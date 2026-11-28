@@ -33,6 +33,7 @@ func after_each() -> void:
 	StartScreen.enter_hook = Callable()
 	StartScreen.new_game_pending = false
 	GameHost.first_run_prompt = false
+	GameHost.opening_pending = false   # M60a: a boot test's fresh save sets it
 	Main.leave_hook = Callable()
 	if _live_host != null and is_instance_valid(_live_host):
 		get_tree().current_scene = _prev_scene
@@ -325,7 +326,8 @@ func test_play_mode_completes_a_cut_line_at_once_and_marks_it() -> void:
 
 
 ## M47.6a (PLAN v9.4 2.4; was "with no bubble"): during play the line is in the bubble and the
-## terminal logs it whole and dim at once; the beat hides the bubble.
+## terminal logs it whole and dim at once. M60a (PLAN v10 0.10.3): the bubble stays on through
+## the beat (it repeats every line; was "the beat hides the bubble").
 func test_the_mascot_speaks_in_the_bubble_and_the_terminal_logs_it_dim() -> void:
 	var h := await _hosted(S4)
 	var m := h.game.mascot
@@ -339,10 +341,10 @@ func test_the_mascot_speaks_in_the_bubble_and_the_terminal_logs_it_dim() -> void
 	assert_eq(last.visible_characters, -1, "logged whole, no typing")
 	assert_eq(last.get_meta(&"tone"), &"dim", "dim: history")
 	h.game._on_report_ready(&"win")
-	assert_false(m.bubble_enabled, "the beat: no bubble")
+	assert_true(m.bubble_enabled, "M60a: the beat keeps the bubble")
 	m.say(Line.make("In the beat.", &"happy"), 3, true)
 	m.step(0.016)
-	assert_false(m._bubble.visible)
+	assert_true(m._bubble.visible)
 	h.game.debrief.close()
 
 

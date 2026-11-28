@@ -1,3 +1,18 @@
+# Next playtest: M60a, the opening (PLAN v10, first step)
+
+Start a **new game** (`-- --new-game`, or a fresh save): this is the first thing a new player sees.
+- **No game window yet.** Only the chat on the desktop and the blob, alone where the game window will be. The blob talks to itself, a line every few seconds ("i'd love to make a game, but i've got no one to try it...").
+- **Type anything and press Enter** (every key types, the movement keys too). The AI answers what you typed: try a hello, "bonjour", a question, an insult, a compliment, its name, keyboard mash, a very long line, or just Enter. Each kind has its own lines, in order (the same kind twice gives the next one).
+- **"do you want to play my game?"** Say no, several times: each no gets a new answer and the ask comes back in new words. Anything like a yes ("ok", "oui", "sure", "why not") passes.
+- **On a first install**, the installer's reduce-flashing question comes right after your yes (1 / 2).
+- **The burst of joy**, then the game window fades in beside the chat and S0 starts as before. With reduce flashing: no flash, no sparks, only a soft ring.
+- **Every line the AI says is in its bubble too**, in the opening and after it (the lines before a session, the replies to what you type, the lines after a session).
+- **Continue** after the opening never shows it again; a save with progress never sees it.
+
+One-liners (defaults taken): are the lines right (all drafts: edit them)? Is the installer's question in the right place, between your yes and the burst? Is one line every 5 s right for the blob alone? S0 after it is still today's (the caret in the corner, "hi. i'm the ai making this game."): M60b replaces S0-S3.
+
+---
+
 # Next playtest: M48.6f, the Survival dock (last of six UI steps: the whole cabinet)
 
 What changed since M48.6e (play S9 on Survival past its `skin ui` moment, then S10 and S11 on Survival; let the revolver run dry and reload, pick up a gun from a crate, and in S11 take the batteries):

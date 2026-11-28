@@ -33,6 +33,13 @@ extends Control
 ## emptied during the beat (clear_field: leftovers pop out, HP refills). A death, a retry, a
 ## chapter, a restart, a resume or another arena still reloads visibly at player_start.
 ##
+## M60a (PLAN v10 0.10.2-0.10.3): a fresh campaign's boot (opening_pending) opens on the chat
+## and the blob alone (Opening, OpeningStage): no game instance yet, every key types into the
+## chat, the reply matcher answers. O4 reveals the game window and attaches S0, which then runs
+## as above. Every line the AI says reaches the bubble too: the chat's own lines (a gate's, a
+## beat's, a reply) are repeated in the game's bubble (TerminalPanel.voiced -> Mascot.echo) or,
+## before the game window, the blob's.
+##
 ## Layout, in window pixels while live (the root's content scale off). M47.6b (PLAN v9.4 0.8,
 ## design 2.1): the dev desktop (DevDesktop) draws two windows and a taskbar; the game column
 ## sits in the game window under its title bar, the terminal (or, after S2, the chat) fills
@@ -76,6 +83,13 @@ static var auto_beats := true
 static var first_run_prompt := false
 ## M47.6a (PLAN v9.4 2.5): the play gate releases at once (--autostart, the export's smoke).
 static var auto_play := false
+## M60a (PLAN v10 0.10.2): StartScreen's boot sets it on a fresh campaign (StartScreen.opening_due):
+## the next host (not a tool's) opens on the chat and the blob alone (Opening, O1-O4) and
+## attaches S0 only when the opening reveals the game window. Consumed by that host.
+static var opening_pending := false
+## M60a: the game window's fade-in after the opening (real seconds).
+const REVEAL_S := 0.8
+const OPENING_PLACEHOLDER := "say something..."
 const FIRST_RUN_LINE := "patchnotes first run: reduce flashing and screen shake?"
 const FIRST_RUN_OPTIONS: Array[String] = ["no", "yes"]
 
@@ -129,6 +143,10 @@ var _chapter_rows := false      ## the session's rows wait (for the card to clos
 var seamless := false           ## M47.6c2: the swap in flight carries the player (no glitch)
 var puffs: Puffs                ## M47.6c2: the leftovers' pops over the game column
 var cleared := 0                ## M47.6c2: leftovers popped at the last beat (tests)
+## M60a: the opening while it plays (null otherwise) and the blob's stage in the game column.
+var opening: Opening
+var opening_stage: OpeningStage
+var revealing := false          ## M60a: the game window is fading in after the opening
 
 
 ## M47.6c2: the pops over the game column, in host pixels; each fades over PUFF_S (real
@@ -261,6 +279,7 @@ func _ready() -> void:
 	terminal.chat_input.move_pressed.connect(_on_activity)
 	terminal.chat_input.pause_pressed.connect(_on_chat_pause)
 	terminal.upgraded.connect(_dress_desktop)   # M47.6b: the chat window's frame and title
+	terminal.voiced.connect(_on_voiced)   # M60a: every line the AI says is in the bubble too
 	if "--autostart" in OS.get_cmdline_user_args():
 		auto_play = true
 	if is_live():
@@ -273,6 +292,11 @@ func _ready() -> void:
 		_pending = null
 		_attach(g)
 	elif not tools:
+		var open := opening_pending and auto_beats and not auto_play   # never a bot chain or --autostart
+		opening_pending = false
+		if open:   # M60a: a fresh campaign opens on the chat alone; S0 comes after
+			begin_opening()
+			return
 		if first_run_prompt:   # the installer first: the session's rows wait for the answer
 			first_run_prompt = false
 			asking_first_run = true
@@ -344,6 +368,9 @@ func relayout(window := Vector2.ZERO) -> void:
 	for r: Control in [_glitch, _fade, puffs]:
 		r.position = g.position
 		r.size = g.size
+	if opening_stage != null and is_instance_valid(opening_stage):   # M60a: where the game window will be
+		opening_stage.position = g.position
+		opening_stage.size = g.size
 	var t: Rect2 = layout.terminal
 	terminal.position = t.position
 	terminal.size = t.size
@@ -391,6 +418,102 @@ func rail_window(on: bool) -> void:
 ## The game column's rect in this host's coordinates.
 func game_rect() -> Rect2:
 	return Rect2(view.position, view.size)
+
+
+# --- The opening (M60a, PLAN v10 0.10.2) ----------------------------------------------------
+
+## The chat and the blob alone: no game instance, no game window (the desktop draws only the
+## chat window), every key types into the chat. The installer's first-run question, when due,
+## is asked inside it (between the yes and the burst); S0 attaches at the reveal.
+func begin_opening() -> void:
+	opening_stage = OpeningStage.new()
+	add_child(opening_stage)
+	move_child(opening_stage, view.get_index())
+	opening = Opening.new()
+	opening.terminal = terminal
+	opening.stage = opening_stage
+	opening.installer_due = first_run_prompt
+	first_run_prompt = false
+	add_child(opening)
+	opening.installer_wanted.connect(_on_opening_installer)
+	opening.reveal_wanted.connect(reveal_game)
+	view.visible = false
+	desktop.game_alpha = 0.0
+	terminal.set_version(SaveGame.version().label())
+	terminal.set_speaker("ai", true, &"blob")
+	relayout()
+	opening.begin()
+	terminal.chat_input.open_free(OPENING_PLACEHOLDER)
+
+
+## The opening plays (O1 to O4, until the game window is in).
+func in_opening() -> bool:
+	return opening != null and is_instance_valid(opening)
+
+
+func _on_opening_installer() -> void:
+	terminal.chat_input.close_free()
+	ask_first_run()
+
+
+## O4's end: the beat is saved (a Continue never replays the opening), the game window fades
+## in with S0 inside it, and S0 starts as a boot into it does today (its lines, then on its own).
+func reveal_game() -> void:
+	if not in_opening() or revealing:
+		return
+	revealing = true
+	SaveGame.set_campaign_beat(Opening.DONE_BEAT)
+	terminal.chat_input.close_free()
+	view.visible = true
+	view.modulate.a = 0.0
+	_attach(load(GAME_SCENE).instantiate() as Main)
+	if gate_due():
+		hold(true)   # S0, the campaign's first session: an auto_start hold (its lines, no gate)
+	if not is_inside_tree():
+		return
+	var tw := create_tween().set_ignore_time_scale(true).set_parallel(true)
+	tw.tween_property(desktop, ^"game_alpha", 1.0, REVEAL_S)
+	tw.tween_property(view, ^"modulate:a", 1.0, REVEAL_S)
+	if opening_stage != null and is_instance_valid(opening_stage):
+		tw.tween_property(opening_stage, ^"modulate:a", 0.0, REVEAL_S * 0.6)
+	tw.chain().tween_callback(end_opening)
+
+
+## The window is in: the opening's nodes go (tests call it to skip the fade).
+func end_opening() -> void:
+	revealing = false
+	desktop.game_alpha = 1.0
+	view.modulate.a = 1.0
+	if opening != null and is_instance_valid(opening):
+		opening.finish()
+		opening.queue_free()
+	opening = null
+	if opening_stage != null and is_instance_valid(opening_stage):
+		opening_stage.queue_free()
+	opening_stage = null
+	desktop.queue_redraw()
+
+
+## M60a (PLAN v10 0.10.3, "The bubble"): a line the chat said that the bubble does not have yet
+## (the corner's own lines are in it already): the game's bubble repeats it, or, before the
+## game window, the opening's blob.
+func _on_voiced(text: String, expression: StringName) -> void:
+	if game != null and is_instance_valid(game) and game.mascot != null:
+		game.mascot.echo(Line.make(text, expression))
+	elif opening_stage != null and is_instance_valid(opening_stage):
+		opening_stage.say(text, expression)
+
+
+## The opening's input: open and focused while a beat takes typing, else closed.
+func _opening_step() -> void:
+	var input := terminal.chat_input
+	if opening.wants_input() and not asking_first_run:
+		if not input.free:
+			input.open_free(OPENING_PLACEHOLDER)
+		elif not input.has_focus() and terminal.visible:
+			input.take_focus()
+	elif input.free:
+		input.close_free()
 
 
 # --- Sessions ------------------------------------------------------------------------------
@@ -739,6 +862,9 @@ static func gate_lines(s: SessionDef, chat := false, fallback := true) -> Array[
 ## Anything typed at a gate that is not play: the row, then a canned reply (counted, never logged).
 func _on_typed(text: String) -> void:
 	_on_activity()
+	if in_opening():   # M60a: the opening answers whatever was typed (the reply matcher)
+		opening.submit(text)
+		return
 	if not gate:
 		return
 	chat_typed += 1
@@ -831,6 +957,8 @@ func answer_first_run(reduce: bool) -> void:
 		RunState.set_pause(HANDOFF, false)
 	elif not chapter:
 		_open_hold()   # M47.6a: the AI's first lines, then the input (M47.7a: or no gate)
+	if in_opening():   # M60a: asked inside the opening, between the yes and the burst
+		opening.installer_done()
 
 
 ## M47.6b: the desktop's live texts: the version, the session and its newest basic, the chat's
@@ -849,7 +977,7 @@ func _dress_desktop() -> void:
 
 ## The chat window is the active one at a gate, a beat or the installer's question.
 func _chat_focus() -> bool:
-	return gate or asking_first_run or (game != null and is_instance_valid(game) and game.debrief != null
+	return gate or asking_first_run or in_opening() or (game != null and is_instance_valid(game) and game.debrief != null
 			and game.debrief.is_open())
 
 
@@ -867,6 +995,8 @@ func _process(_delta: float) -> void:
 	if desktop != null and desktop.visible and (_chat_focus() != desktop.chat_focus
 			or terminal.style != desktop.chat_style or terminal.header_name() != desktop.chat_name):
 		_dress_desktop()
+	if in_opening() and not revealing:
+		_opening_step()
 	if asking_first_run:
 		if Input.is_action_just_pressed(&"choose_1"):
 			answer_first_run(false)

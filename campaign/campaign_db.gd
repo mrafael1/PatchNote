@@ -56,6 +56,26 @@ func reload() -> void:
 	reactions.sort_custom(func(a: ReactionDef, b: ReactionDef) -> bool: return String(a.id) < String(b.id))
 	for p in problems():
 		push_error(p)
+	# M60a: the opening's data (the reply matcher's buckets, the beats' lines), checked as the
+	# sessions are (a bad line is an ERROR: line in every boot's log).
+	for p in opening_problems():
+		push_error(p)
+
+
+## M60a: what is wrong with campaign/replies/ (ReplyBuckets, OpeningDef), or nothing.
+static func opening_problems() -> Array[String]:
+	var out: Array[String] = []
+	var r := ReplyBuckets.load_default()
+	var o := OpeningDef.load_default()
+	if r == null:
+		out.append("replies: no ReplyBuckets at %s" % ReplyBuckets.DEFAULT_PATH)
+	else:
+		out.append_array(r.problems())
+	if o == null:
+		out.append("opening: no OpeningDef at %s" % OpeningDef.DEFAULT_PATH)
+	else:
+		out.append_array(o.problems())
+	return out
 
 
 func summary_line() -> String:
@@ -351,6 +371,19 @@ func cooking() -> SessionDef:
 ## Has the save started the campaign (a session done or attempted)?
 func started() -> bool:
 	return current_index() > 0 or not (SaveGame.campaign().attempts as Dictionary).is_empty()
+
+
+## M60a (PLAN v10 0.10.2, the opening O1-O4): due on a fresh campaign only: no beat finished,
+## no session done or tried, the save at the first session, and no --session= jump this
+## process. A save with campaign progress from the session structure never sees it (M60a; the
+## old-save rule of 0.10.6 is M60b's). The boot's own checks (--autostart) are StartScreen's.
+func opening_due() -> bool:
+	if campaign == null or jumped:
+		return false
+	var c := SaveGame.campaign()
+	if SaveGame.campaign_beat() != "" or not (c.get("done", []) as Array).is_empty():
+		return false
+	return not started()
 
 
 ## The attempt the save is on at session id (1 = first try).

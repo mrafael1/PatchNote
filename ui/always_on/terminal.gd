@@ -35,6 +35,11 @@ signal upgraded
 ## M48.6b: the AI said a line (any source: the corner during play, a gate, a beat, a reply). The
 ## cabinet caption shows it; `expression` is "" while the AI has no face.
 signal said(text: String, expression: StringName, priority: int)
+## M60a (PLAN v10 0.10.3, "The bubble": every line the AI says is in the chat and the bubble):
+## a line that did not come from the corner's bubble (a gate's or a beat's line, a reply, the
+## opening's). GameHost repeats it in the bubble (Mascot.echo, or the opening's blob).
+## `expression` is the line's own, also while the AI has no face.
+signal voiced(text: String, expression: StringName)
 
 enum Row { SAY, CMD, NOTE, THINK, CHOICE, YOU, SYS, HEAD, TYPE, UPGRADE }
 
@@ -112,6 +117,7 @@ var _log_line: Line
 var _order: Array = []
 var _ask_pills: Array[String] = []
 var _version := ""
+var _from_mascot := false     ## M60a: the say row being made is the corner's (no `voiced`)
 
 
 func _ready() -> void:
@@ -515,7 +521,10 @@ func live_say(line: Line, priority := 2) -> void:
 	_live_line = line
 	_live_cut = false
 	_live_chars = 0.0
+	_flush_queue()   # M60a: queued rows are not the corner's
+	_from_mascot = true   # M60a: already in the bubble
 	_live = say_row(line.text, line.expression, priority)
+	_from_mascot = false
 	if Settings.type_cps() <= 0.0:
 		_live.visible_characters = -1
 
@@ -534,7 +543,10 @@ func log_say(line: Line, priority := 2) -> void:
 	if line == null:
 		return
 	_complete_live()
+	_flush_queue()   # M60a: queued rows are not the corner's
+	_from_mascot = true   # M60a: already in the bubble
 	var l := say_row(line.text, line.expression, priority)
+	_from_mascot = false
 	l.visible_characters = -1
 	_tint(l, &"dim")
 	_log = l
@@ -583,6 +595,8 @@ func _say_row_now(text: String, expression: StringName = &"idle", priority := 2)
 	_close_you()
 	var expr := expression if has_face else &""
 	said.emit(text, expr, priority)
+	if not _from_mascot:
+		voiced.emit(text, expression)
 	var now := Time.get_ticks_usec()
 	var shared: bool = not _last_head.is_empty() and _last_head.speaker == speaker \
 			and _last_head.expression == expr and now - int(_last_head.usec) <= int(SAME_HEADER_S * 1000000.0)
