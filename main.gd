@@ -5,7 +5,7 @@ extends Node2D
 ## and hands the run itself to the genre: arena, world, player, camera, spawner and
 ## pacing all live in the Genre node it builds. It never branches on a genre id.
 
-const BUILD := "M60a"
+const BUILD := "M60b"
 ## M47.5b: menu_quit's target before the front door: the app itself (no start screen to go to).
 const QUIT_GAME := "quit"
 
@@ -25,6 +25,9 @@ static var next_lead := Vector2.ZERO
 ## session before could not move (GameHost.capture_tried; 8 ways, ZERO = none). Carried,
 ## consumed and cleared with next_start.
 static var next_tried := Vector2.ZERO
+## M60b (PLAN v10 0.10.3): the lines a flow chapter had not said yet when it swapped out; the
+## next chapter's runner says them first (speech only, real time). Consumed in _ready.
+static var carried_lines: Array[Line] = []
 ## Tests: called with the scene path instead of changing scene (M47.5a review).
 static var leave_hook := Callable()
 
@@ -76,6 +79,11 @@ var run_loop: RunLoop:
 
 var _notes_saved := false
 var _next_run_seed := -1   ## the seed "Play" starts after a dev session
+## M60b (PLAN v10 0.10.3, "Never frozen"): a flow chapter ended with no debrief (its outcome:
+## won / died / stopped). A live host moves on at once (flow_next); tools and bots call it.
+var flow_over := false
+var flow_outcome: StringName = &""
+var _flow_done := false
 
 
 func _ready() -> void:
@@ -148,6 +156,8 @@ func _ready() -> void:
 		session_runner.name = "SessionRunner"
 		session_runner.session = RunState.session
 		session_runner.genre = genre
+		session_runner.carried = carried_lines.duplicate()   # M60b: the chapter before's unsaid lines
+		carried_lines.clear()
 		add_child(session_runner)
 		mascot = Mascot.new()
 		mascot.name = "Mascot"
@@ -446,6 +456,9 @@ func _on_run_ended(outcome: StringName) -> void:
 
 func _on_report_ready(outcome: StringName) -> void:
 	transition.clear_toast()
+	if RunState.session != null and RunState.session.flow and not flow_debrief_due(RunState.session, outcome):
+		_flow_end(outcome)
+		return
 	if RunState.session != null:
 		if host != null:
 			# M60a (PLAN v10 0.10.3): the bubble stays on through the beat (it repeats the chat's
@@ -458,6 +471,102 @@ func _on_report_ready(outcome: StringName) -> void:
 		debrief.open(RunState.session, outcome, session_runner.hits, event_player.played_ids())
 		return
 	report.open(outcome, genre.run_record())
+
+
+## M60b (PLAN v10 0.10.3): a flow chapter that ended `outcome` still opens today's debrief only
+## for a fork it has to ask (S3's dash pick until M63b), and never after a death: an overrun's
+## death is its way on, any other restarts the chapter with no ask.
+static func flow_debrief_due(s: SessionDef, outcome: StringName) -> bool:
+	if s == null or DebriefScreen.outcome_name(outcome) == &"died":
+		return false
+	for id in CampaignDB.late_forks(s) + s.asked_forks():
+		var f := ChangeDB.get_fork(id)
+		if f != null and not f.is_answered():
+			return true
+	return false
+
+
+## M60b: the chapter is over with no debrief. The room empties as at a seamless beat (leftovers
+## pop, HP refills) when the next chapter carries the player; a live host moves on at once.
+func _flow_end(outcome: StringName) -> void:
+	flow_over = true
+	flow_outcome = DebriefScreen.outcome_name(outcome)
+	if host != null and GameHost.carry_ok(RunState.session, CampaignDB.session(CampaignDB.index_of(RunState.session.id) + 1),
+			flow_outcome):
+		host.clear_field(self)
+	if host != null and host.auto_way_on():
+		flow_next()
+
+
+## The session is over: its debrief is open, or (M60b) a flow chapter ended without one. Tools
+## and bots wait on this.
+func session_over() -> bool:
+	return flow_over or (debrief != null and debrief.is_open())
+
+
+## How the session ended, as the debrief names it (won / died / stopped), "" while it plays.
+func session_outcome() -> StringName:
+	if flow_over:
+		return flow_outcome
+	return debrief.outcome if debrief != null and debrief.is_open() else &""
+
+
+## M60b (PLAN v10 0.10.3): a flow chapter's way on, with no debrief: one telemetry line, then
+## the save moves on (the chapter done, its last beat saved, a patch line in the chat) or, after
+## a death that is not its way on, counts the attempt; the next chapter (or the same one again)
+## swaps in at once and does not hold. What the AI had not said yet carries over. A live host
+## calls it from _flow_end; bots call it (as they choose a debrief's way on, with their seed);
+## tools never do. run_seed: the next chapter's (-1 = random, as the debrief's next_seed).
+func flow_next(run_seed := -1) -> void:
+	var s := RunState.session
+	if s == null or not flow_over or _flow_done:
+		return
+	_flow_done = true
+	var retry := flow_outcome == &"died" and s.goal != SessionDef.OVERRUN
+	var choice := &"retry" if retry else &"next"
+	if is_live_game():
+		Telemetry.append(_flow(CampaignDB.telemetry_record(s, genre.run_record(), flow_outcome, session_runner.hits,
+				choice, BUILD, null, reactions.fired_ids(), rule_book.landed, event_player.played_ids(),
+				[] as Array[Change], path_runner), 0.0))
+	if retry:
+		CampaignDB.retry(s)
+	else:
+		var version := CampaignDB.version_after(s).label()
+		CampaignDB.complete(s)   # saves the chapter's last beat (M60b)
+		if host != null:
+			host.terminal.cmd("patch apply %s" % version, "ok")
+			host.terminal.notes(DebriefScreen.changelog(s))
+	if not is_live_game():
+		return   # a test's copy: the save moved on, nothing reloads
+	var leave := ""
+	if SaveGame.in_replay() and not retry:
+		leave = StartScreen.TITLE_SCENE
+	elif CampaignDB.is_done():
+		leave = CookingScreen.after_campaign_scene()
+	if host != null and leave == "":
+		RunState.set_pause(GameHost.HANDOFF, true)   # the old arena stays frozen until the swap
+	clear_start()
+	if host != null and leave == "" and not retry:
+		next_start = GameHost.capture_start(self, CampaignDB.current())
+		next_tried = GameHost.capture_tried(self, CampaignDB.current())
+		next_lead = camera.get_screen_center_position() - player.global_position \
+				if next_start.is_finite() and camera != null else Vector2.ZERO
+	if leave != "":
+		_leave_to(leave)
+		return
+	carried_lines.clear()
+	var waiting: Array[Line] = []
+	if mascot != null:
+		waiting.append_array(mascot.pending_lines())
+	waiting.append_array(session_runner.queued_lines())
+	for l in waiting:   # each line once (a capture saw one said twice after two carries)
+		if not carried_lines.any(func(c: Line) -> bool: return c.text == l.text):
+			carried_lines.append(l)
+	_reload(run_seed, FLOW_RESPAWN if retry else "")
+
+
+## M60b: the chat's row when a flow chapter starts again after a death (no session name).
+const FLOW_RESPAWN := "respawn"
 
 
 ## The debrief's way on (PLAN v8 1.2): one telemetry line, then the save moves on (next,

@@ -78,7 +78,8 @@ func test_a_harmless_chaser_stops_at_the_player_instead_of_burying_it() -> void:
 func test_the_cue_adds_health_live_with_its_hp_and_a_grace() -> void:
 	var game := await _game(&"s1_02_enemies")
 	game.spawner.enabled = false
-	game.run_loop.goal_clock = 11.1
+	game.session_runner.drop_cues(&"die")   # M60b (B4): the add is live; the scripted death is test_basics'
+	game.run_loop.goal_clock = 15.5
 	await wait_physics_frames(2)
 	assert_true(&"health" in RunState.session_added)
 	assert_true(Unlocks.has_basic(&"health"))
@@ -112,7 +113,7 @@ func test_a_late_first_touch_says_nothing() -> void:
 	EventBus.player_touched.emit()
 	await wait_physics_frames(2)
 	var lines := game.session_runner.said + game.session_runner.queued_lines().map(func(l: Line) -> String: return l.text)
-	assert_false("...?" in lines, "the AI has moved on")
+	assert_false("...they go right through you?" in lines, "the AI has moved on")
 
 
 func test_the_touch_cue_says_its_line_once_something_tried() -> void:
@@ -123,7 +124,7 @@ func test_the_touch_cue_says_its_line_once_something_tried() -> void:
 	await wait_physics_frames(2)
 	assert_eq(game.session_runner.line_count(), before + 1)
 	var lines := game.session_runner.said + game.session_runner.queued_lines().map(func(l: Line) -> String: return l.text)
-	assert_true("...?" in lines)
+	assert_true("...they go right through you?" in lines)
 
 
 func test_a_retry_plays_the_session_without_what_was_added() -> void:
@@ -144,8 +145,11 @@ func test_outside_a_session_health_and_hits_are_always_on() -> void:
 
 # --- hits -------------------------------------------------------------------------
 
+## M60b: S3 ships with hits now (B6's gun works at once), so the no-hits arena is S2's.
 func test_before_hits_shots_pass_through_enemies_and_then_they_hit() -> void:
-	var game := await _game(&"s1_03_shooting")
+	var game := await _game(&"s1_02_enemies")
+	game.spawner.enabled = false
+	game.session_runner.drop_cues(&"spawn")
 	_still(game)
 	assert_false(Unlocks.has_basic(&"hits"))
 	var start: Vector2 = game.player.global_position + Vector2(60, 0)
@@ -181,13 +185,16 @@ func test_s3_says_nothing_before_its_first_kill_and_keeps_no_stale_warning() -> 
 	assert_true("first_kill" in ids, "reactions are back after it")
 
 
+## M60b: no Stage 1 session ships a gun without hits now; the rule is kept (S2 plus a live gun).
 func test_s3_sends_no_crowd_before_the_gun_can_hit() -> void:
-	var game := await _game(&"s1_03_shooting")
-	assert_false(game.spawner.enabled, "only the AI's two chasers")
+	var game := await _game(&"s1_02_enemies")
+	assert_true(game.spawner.enabled, "no gun at all in S2: the overrun runs")
+	RunState.add_basic(&"shooting")
+	assert_false(game.spawner.enabled, "a gun that cannot hit: no crowd")
 	RunState.add_basic(&"hits")
 	assert_true(game.spawner.enabled)
-	var s2 := await _game(&"s1_02_enemies")
-	assert_true(s2.spawner.enabled, "no gun at all in S2: the overrun runs")
+	var s3 := await _game(&"s1_03_shooting")
+	assert_eq(s3.spawner.budget, 0, "S3: only the AI's three, nothing drawn")
 
 
 # --- cues and checks -----------------------------------------------------------------

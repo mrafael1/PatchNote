@@ -331,7 +331,7 @@ func _run_campaign(seeds: Array[int]) -> void:
 				entry["start"] = _start_of(game)
 			lines.append(JSON.stringify(entry))
 			var tag := "session=%s seed=%d" % [id, run_seed]
-			if not game.debrief.is_open() and run_state.session != null and run_state.session.has_end(&"clear"):
+			if not game.call(&"session_over") and run_state.session != null and run_state.session.has_end(&"clear"):
 				failures += 1   # M47.6c1: a fixed set the loop stopped before it cleared
 				print("[runhash] %s FAILED: still playing a clear session after %d s" % [tag, hashes.size()])
 			if compare_path != "":
@@ -467,7 +467,7 @@ func _run_chain(seeds: Array[int]) -> void:
 				failures += 1
 			var start := _start_of(game)
 			lines.append(JSON.stringify({"session": String(id), "seed": run_seed, "start": start, "hashes": hashes}))
-			if not game.debrief.is_open():
+			if not game.call(&"session_over"):
 				failures += 1   # a chain needs every debrief (and a clear set cleared)
 				print("[runhash] %s FAILED: still playing after %d s" % [tag, hashes.size()])
 			if compare_path != "":
@@ -569,7 +569,7 @@ func _play_session(game: Node, run_state: Node) -> Array[String]:
 	var next_second := 1.0
 	var frames := 0
 	var ticks := 0
-	while hashes.size() < seconds and not game.debrief.is_open() and frames < seconds * 60 * 4:
+	while hashes.size() < seconds and not game.call(&"session_over") and frames < seconds * 60 * 4:
 		await _menu_step(game, ticks)
 		if run_state.game_time >= next_second:
 			next_second += 1.0
@@ -589,7 +589,7 @@ func _play_session_frames(game: Node, run_state: Node) -> Array[String]:
 	var frames := 0
 	var path_session := _path_session(run_state)
 	var bot: GDScript = load("res://tools/bot_runs.gd")
-	while run_state.game_time < seconds and not game.debrief.is_open() and frames < seconds * 60 * 4:
+	while run_state.game_time < seconds and not game.call(&"session_over") and frames < seconds * 60 * 4:
 		await _menu_step(game, ticks)
 		if path_session:
 			var panel: Node = game.get(&"pick_panel")

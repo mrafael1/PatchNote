@@ -259,13 +259,14 @@ func test_s6_is_the_playground() -> void:
 	assert_false(s.intro[1].contains("Forty"), "no count in the lines")
 
 
-## M47.6c1 (owner: S3 ends at 3 kills): a clear set of three, the third on the second kill.
+## M47.6c1 (owner: S3 ends at 3 kills): a clear set of three. M60b (B6): the three come at once,
+## right after the gun ships live.
 func test_s3_is_three_kills() -> void:
 	var s := CampaignDB.get_session(&"s1_03_shooting")
 	assert_eq([s.goal, s.enemy_total, s.time_limit], [SessionDef.CLEAR, 0, 120.0])
 	assert_eq(s.cue_spawn_total(), 3)
 	var spawns := s.cue_list().filter(func(c: Cue) -> bool: return c.action == &"spawn")
-	assert_eq(spawns.map(func(c: Cue) -> Array: return [c.when, c.value, c.count]), [[&"at", 0.5, 2], [&"kills", 2.0, 1]])
+	assert_eq(spawns.map(func(c: Cue) -> Array: return [c.when, c.value, c.count]), [[&"at", 7.0, 3]])
 	var says := s.cue_list().filter(func(c: Cue) -> bool: return c.when == &"kills" and c.action == &"say")
 	assert_eq(says.map(func(c: Cue) -> float: return c.value), [1.0, 2.0])
 	assert_eq(s.problems(), [] as Array[String])
@@ -509,33 +510,35 @@ func test_the_first_session_cannot_move_and_has_nothing() -> void:
 	assert_false(game.director.enabled, "no prompts in the campaign")
 	assert_eq(Unlocks.pool(), [] as Array[Mutation])
 	assert_eq(Unlocks.look(), {"tier": 0, "take": ""})
-	assert_eq(game.run_loop.goal, SessionDef.SCRIPT, "M47.6c1: it ends 5 s after its script")
-	assert_eq(game.session_runner.said, ["go on. try the keys."], "the first intro line is said at once")
+	assert_eq(game.run_loop.goal, SessionDef.SCRIPT, "M47.6c1: it ends after its script")
+	assert_eq(game.session_runner.said, ["there. that square is you."], "the first intro line is said at once")
 	assert_string_contains(Main.boot_line(), "session s1_00_nothing")
 
 
+## M60b (B2): movement ships live at 0 s (a cue), then a few seconds of moving alone.
 func test_movement_comes_alone_for_five_seconds() -> void:
 	var game := await _game(&"s1_01_move")
-	assert_false(game.player.movement_locked)
+	assert_false(game.player.movement_locked, "B2 adds movement on its first tick")
+	assert_true(&"movement" in RunState.session_added)
 	assert_true(game.player.shooting_locked)
 	assert_false(game.spawner.enabled, "no enemies basic: nothing spawns")
-	# M47.6c1: a script ending: the last `at` cue (6 s) closes the script, 5 game seconds later
-	# it stops (about 11 s in all).
+	# M47.6c1: a script ending: the last `at` cue (10 s) closes the script, end_after (2 s) of
+	# game time later it stops (about 12 s in all).
 	assert_eq(game.run_loop.goal, SessionDef.SCRIPT)
 	assert_eq(game.hud.goal_shown(), "", "no goal text (owner, 2026-11-23)")
-	assert_eq(game.run_loop.end_after, 5.0)
-	game.run_loop.goal_clock = 3.0
+	assert_eq(game.run_loop.end_after, 2.0)
+	game.run_loop.goal_clock = 7.0
 	await wait_physics_frames(3)
-	assert_eq(game.session_runner.fired_count(), 1, "the AI's line at 3 s")
-	assert_lt(game.run_loop.script_done_at, 0.0, "the 6 s line is still to come")
-	game.run_loop.goal_clock = 6.0
+	assert_eq(game.session_runner.fired_count(), 2, "the add at 0 s and the AI's line at 7 s")
+	assert_lt(game.run_loop.script_done_at, 0.0, "the 10 s line is still to come")
+	game.run_loop.goal_clock = 10.0
 	await wait_physics_frames(3)
 	assert_gte(game.run_loop.script_done_at, 0.0, "the script is done")
 	var done_at: float = game.run_loop.script_done_at
-	RunState.game_time = done_at + 4.9
+	RunState.game_time = done_at + 1.9
 	await wait_physics_frames(1)
-	assert_false(game.run_loop.is_over(), "the quiet tail is 5 s of game time")
-	RunState.game_time = done_at + 5.0
+	assert_false(game.run_loop.is_over(), "the quiet tail is 2 s of game time")
+	RunState.game_time = done_at + 2.0
 	await wait_physics_frames(2)
 	assert_eq(game.run_loop.outcome, RunLoop.STOPPED)
 	assert_eq(game.run_loop.end_reason, &"script")
@@ -551,23 +554,18 @@ func test_enemies_overrun_you_and_dying_is_the_way_on() -> void:
 	game.run_loop.goal_clock = 1.0
 	await wait_physics_frames(3)
 	assert_gte(RunState.count(&"enemy"), 1, "the AI drops the first chaser by hand")
-	game.run_loop.goal_clock = 22.0
+	game.run_loop.goal_clock = 13.0
 	await wait_physics_frames(3)
 	assert_gt(RunState.count(&"enemy"), game.spawner.current_cap(),
 			"the cues pile on past the spawner's cap")
-	game.run_loop.end(&"lose")
+	# M60b (B4): the fix kills; the death is the way on, with no debrief and no ask.
+	game.run_loop.goal_clock = 15.5
 	await wait_physics_frames(int(Tuning.report_delay * 60) + 5)
-	assert_eq(game.debrief.outcome, &"died")
-	assert_true(game.debrief.death_expected())
-	_through_lines(game)
-	assert_eq(game.debrief.phase, DebriefScreen.FORK, "M47.6b: S2 asks the body first (owner, design 10 Q9)")
-	assert_true(game.debrief.pick(0))
-	game.debrief.finish_lines()
-	assert_eq(game.debrief.choices(), [DebriefScreen.NEXT], "no Retry: going down is the end")
-	assert_false(game.debrief.choose(DebriefScreen.RETRY))
-	var texts := game.debrief.lines.map(func(l: Line) -> String: return l.text)
-	assert_eq(texts[0], "too many. my fault. sorry.")
-	game._end_session(&"next")
+	assert_eq(game.run_loop.outcome, &"lose", "the scripted death")
+	assert_false(game.debrief.is_open(), "no debrief")
+	assert_true(game.flow_over)
+	assert_eq(game.session_outcome(), &"died")
+	game.flow_next()
 	assert_eq(CampaignDB.current().id, &"s1_03_shooting")
 	assert_eq(SaveGame.version().label(), "v0.1.0", "the session counts as done")
 
@@ -581,22 +579,26 @@ func test_an_overrun_survived_to_the_end_is_stopped() -> void:
 
 func test_shooting_comes_with_a_fixed_set_of_three() -> void:
 	var game := await _game(&"s1_03_shooting")
-	assert_false(game.player.shooting_locked)
+	assert_true(game.player.shooting_locked, "M60b (B5): an empty arena first, no gun yet")
 	assert_true(game.player.dash_locked, "the dash ships after this session")
 	assert_eq(game.run_loop.goal, SessionDef.CLEAR)
 	assert_eq(game.hud.goal_shown(), "", "M47.6c1: no goal text in a campaign session")
+	game.run_loop.goal_clock = 6.6
+	await wait_physics_frames(3)
+	assert_false(game.player.shooting_locked, "B6: the gun ships live")
 	RunState.kills = 1
 	await wait_physics_frames(3)
-	assert_eq(game.session_runner.fired_count(), 1, "the first kill: 'Oh. That works.'")
+	assert_eq(game.session_runner.said.has("oh. that works.") or game.session_runner.queued_lines().any(
+			func(l: Line) -> bool: return l.text == "oh. that works."), true, "the first kill: 'oh. that works.'")
 	RunState.kills = 15
 	await wait_physics_frames(3)
 	assert_false(game.run_loop.is_over(), "kills alone never end a clear session: its set is still to come")
-	assert_eq(game.session_runner.pending_spawns(), 2, "the two at 0.5 s (the kills 2 one fired on the kills)")
+	assert_eq(game.session_runner.pending_spawns(), 3, "the three at 7 s")
 
 
+## M60b: S3 is a flow chapter (a death restarts it with no ask), so the death flow is S4's.
 func test_a_death_offers_retry_and_move_on() -> void:
-	var game := await _game(&"s1_03_shooting")
-	assert_eq(game.arena.blocks.size(), 4, "the level ships with this session")
+	var game := await _game(&"s1_04_level")
 	game.run_loop.end(&"lose")
 	await wait_physics_frames(int(Tuning.report_delay * 60) + 5)
 	assert_true(game.debrief.is_open())
@@ -606,13 +608,13 @@ func test_a_death_offers_retry_and_move_on() -> void:
 	assert_null(game.debrief.fork(), "a death does not ask the fork before Move on")
 	assert_eq(game.debrief.choices(), [DebriefScreen.RETRY, DebriefScreen.MOVE_ON])
 	assert_eq(game.debrief.lines.map(func(l: Line) -> String: return l.text)[0],
-			"Too many at once. My fault.", "the died line comes first")
+			"Too many at once. My bad.", "the died line comes first")
 	game._end_session(&"retry")
-	assert_eq(SaveGame.attempts(&"s1_03_shooting"), 1)
-	assert_eq(CampaignDB.current().id, &"s1_03_shooting", "Retry plays the same session")
-	assert_eq(CampaignDB.attempt(&"s1_03_shooting"), 2)
+	assert_eq(SaveGame.attempts(&"s1_04_level"), 1)
+	assert_eq(CampaignDB.current().id, &"s1_04_level", "Retry plays the same session")
+	assert_eq(CampaignDB.attempt(&"s1_04_level"), 2)
 	game._end_session(&"move_on")
-	assert_eq(CampaignDB.current().id, &"s1_04_level", "Move on counts the session as done")
+	assert_eq(CampaignDB.current().id, &"s1_05_wrong", "Move on counts the session as done")
 	assert_eq(SaveGame.version().label(), "v0.1.0")
 
 
@@ -649,7 +651,7 @@ func test_a_won_session_asks_its_fork_then_shows_its_notes() -> void:
 	assert_ne(game.debrief.big_body.id, MascotBody.CARET)
 	var texts := game.debrief.lines.map(func(l: Line) -> String: return l.text)
 	assert_false("Too many at once. My fault." in texts)
-	assert_true("Close enough." in texts, "M47.6c1: the hidden cap says no time")
+	assert_true("close enough." in texts, "M47.6c1: the hidden cap says no time")
 	game.debrief.input_delay = 0.0
 	# M42.1: the dash, in the owner's words, three cards.
 	assert_eq(RunState.session.asked_forks(), [&"fork_dash", &"fork_dash_aim"] as Array[StringName])
@@ -676,7 +678,7 @@ func test_a_won_session_asks_its_fork_then_shows_its_notes() -> void:
 	assert_eq(game.debrief.more_picks().map(func(c: Change) -> StringName: return c.id),
 			[&"dashdir_aim"])
 	assert_eq(DebriefScreen.notes_text(RunState.session, game.debrief.picked, game.debrief.more_picks()),
-			"v0.1.0 · what changed\n  • Bullets that hit things now\n  • A level\n  • Enemies that shoot back\n  • A grappling hook (Shift or right click)\n  • The dash goes where you aim")
+			"v0.1.0 · what changed\n  • A chat window\n  • A level\n  • Enemies that shoot back\n  • A grappling hook (Shift or right click)\n  • The dash goes where you aim")
 	assert_eq(game.debrief._notes.text, DebriefScreen.notes_text(RunState.session, game.debrief.picked,
 			game.debrief.more_picks()))
 	var rec := CampaignDB.telemetry_record(RunState.session, {}, &"stopped", 0, &"next", "", game.debrief.picked,
@@ -701,8 +703,9 @@ func test_a_won_session_asks_its_fork_then_shows_its_notes() -> void:
 	assert_eq(SaveGame.version().label(), "v0.1.0", "one bump for the session, none per pick")
 
 
+## M60b: S3 is a flow chapter (its death restarts it), so Move on is S4's, with fork_enemy.
 func test_move_on_asks_the_fork_then_moves_on() -> void:
-	var game := await _game(&"s1_03_shooting")
+	var game := await _game(&"s1_04_level")
 	game.run_loop.end(&"lose")
 	await wait_physics_frames(int(Tuning.report_delay * 60) + 5)
 	_through_lines(game)
@@ -711,22 +714,16 @@ func test_move_on_asks_the_fork_then_moves_on() -> void:
 	assert_true(game.debrief.choose(DebriefScreen.MOVE_ON))
 	assert_eq(moved.size(), 0, "the fork comes first")
 	game.debrief.finish_lines()
-	assert_eq(game.debrief.phase, DebriefScreen.FORK, "M42.1: the dash (M47.6b: the body was S2's)")
+	assert_eq(game.debrief.phase, DebriefScreen.FORK, "S4's enemy pick")
+	assert_eq(game.debrief.fork().id, &"fork_enemy")
 	assert_eq(moved.size(), 0)
-	assert_true(game.debrief.pick(2))
-	game.debrief.finish_lines()
-	assert_eq(game.debrief.phase, DebriefScreen.FORK, "M42.2: then where it goes")
-	assert_eq(moved.size(), 0)
+	var pick: Change = game.debrief.fork_options()[1]
 	assert_true(game.debrief.pick(1))
 	game.debrief.finish_lines()
 	assert_eq(game.debrief.choices(), [DebriefScreen.NEXT])
-	assert_false(game.debrief._notes.text.contains("A face:"), "S3 ships no body now")
-	assert_string_contains(game.debrief._notes.text, "A teleport (Shift or right click)")
 	assert_true(game.debrief.choose(DebriefScreen.NEXT))
 	assert_eq(moved.size(), 1, "its Next moves on")
-	assert_true(SaveGame.has_shipped(&"dash_teleport"))
-	assert_false(SaveGame.has_shipped(&"dash_classic"))
-	assert_true(SaveGame.has_shipped(&"dashdir_move"))
+	assert_true(SaveGame.has_shipped(pick.id))
 
 
 ## M42.1: Retry asks no fork; a save already past S3 (an old save) is never asked the
@@ -735,10 +732,11 @@ func test_retry_asks_no_fork_and_an_old_save_stays_classic() -> void:
 	var game := await _game(&"s1_03_shooting")
 	game.run_loop.end(&"lose")
 	await wait_physics_frames(int(Tuning.report_delay * 60) + 5)
-	_through_lines(game)
-	assert_null(game.debrief.fork())
-	assert_true(game.debrief.choose(DebriefScreen.RETRY))
-	assert_true(game.debrief.picks.is_empty())
+	# M60b: a flow chapter's death asks nothing and restarts it (no debrief at all).
+	assert_false(game.debrief.is_open())
+	assert_true(game.flow_over)
+	game.flow_next()
+	assert_eq(CampaignDB.attempt(&"s1_03_shooting"), 2)
 	assert_false(ChangeDB.get_fork(&"fork_dash").is_answered())
 	game.queue_free()
 	await wait_physics_frames(2)

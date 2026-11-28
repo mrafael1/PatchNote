@@ -54,6 +54,26 @@ func heal(amount: float) -> void:
 	hp_ratio = minf(1.0, (hp() + amount) / max_hp())
 
 
+## M60b (PLAN v10 0.10.2, B4): a scripted death (the `die` cue). The HP goes to 0 whatever
+## guards a hit (i-frames, the grace, a shield, RunState.invincible): the session asked for it.
+## The usual signals fire, so the death reads as any other. False if already dead.
+func kill(info: DamageInfo) -> bool:
+	if dead:
+		return false
+	hp_ratio = 0.0
+	dead = true
+	var entity := get_parent()
+	EventBus.entity_damaged.emit(entity, info)
+	if entity.is_in_group(&"player"):
+		RunState.log_event(&"player_hit", {"amount": info.amount, "kind": info.kind, "blocked": false})
+		EventBus.player_hit.emit(info)
+		EventBus.player_died.emit()
+	elif entity.is_in_group(&"enemy"):
+		EventBus.enemy_killed.emit(entity, info)
+	died.emit(info)
+	return true
+
+
 ## The only place damage is applied and the only emitter of the damage signals.
 ## Returns true if the damage was applied.
 func take(info: DamageInfo) -> bool:

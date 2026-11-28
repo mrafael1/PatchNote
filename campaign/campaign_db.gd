@@ -386,6 +386,30 @@ func opening_due() -> bool:
 	return not started()
 
 
+## M60b (PLAN v10 0.10.3, "Save and versions"): every beat campaign.beat can hold, in play
+## order: the opening's last (O4, Opening.DONE_BEAT), then the basics' (SessionDef.beats, chapter
+## by chapter). A chapter is the checkpoint: when it is done its last beat is saved, and a Continue
+## resumes at the start of the chapter after it.
+const BEATS: Array[String] = ["o4_joy", "b1_square", "b2_movement", "b3_enemies", "b4_fix", "b5_again",
+		"b6_gun"]
+
+
+## M60b: where beat `id` sits in BEATS (-1: none or unknown).
+func beat_index(id: String) -> int:
+	return BEATS.find(id)
+
+
+## M60b (PLAN v10 0.10.6): the save holds campaign progress from the session structure (before
+## v10): no beat saved, and a session done or attempted or the save past S0. StartScreen starts
+## such a save over at O1 (settings kept; the old file is kept aside, SaveGame.keep_aside_v9).
+func old_progress() -> bool:
+	if campaign == null or SaveGame.campaign_beat() != "":
+		return false
+	var c := SaveGame.campaign()
+	return not (c.get("done", []) as Array).is_empty() or not (c.get("attempts", {}) as Dictionary).is_empty() \
+			or current_index() > 0
+
+
 ## The attempt the save is on at session id (1 = first try).
 func attempt(id: StringName) -> int:
 	return SaveGame.attempts(id) + 1
@@ -664,6 +688,9 @@ func complete(s: SessionDef, pick: Change = null, more_picks: Array[Change] = []
 			SaveGame.set_mascot(c.take.id)
 	var after := session(index_of(s.id) + 1)
 	SaveGame.campaign_done(s.id, s.bump, ships, index_of(s.id) + 1, after.id if after != null else &"")
+	# M60b (PLAN v10 0.10.3): a flow chapter saves its last beat, by its own way on or a debrief's.
+	if s.flow and s.done_beat() != "":
+		SaveGame.set_campaign_beat(s.done_beat())
 
 
 ## A death, then Retry: one more attempt, same session.

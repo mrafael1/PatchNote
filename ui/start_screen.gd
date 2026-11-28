@@ -78,7 +78,9 @@ func _ready() -> void:
 	if boot and new_game_pending and not SaveGame.read_only:
 		new_game_pending = false   # M47.5b review: once per process, not on every return to the title
 		reset_campaign()   # D12: New game before the front door is this flag only
-	var front_door := not legacy_loop and CampaignDB.front_door_open()   # M47.4 (PLAN 1.16)
+	if boot and old_save_restart_due():
+		restart_old_save()   # M60b (PLAN v10 0.10.6): the new flow starts at O1
+	var front_door :=not legacy_loop and CampaignDB.front_door_open()   # M47.4 (PLAN 1.16)
 	var shell := boot and not front_door and not SaveGame.read_only
 	print("[boot] Patch Notes %s, start screen, game %s, %s, %s%s" % [Main.BUILD, SaveGame.version().label(),
 			"real save" if uses_real_save() else "inert save", Main.answers_text(),
@@ -461,6 +463,31 @@ static func opening_due(args := OS.get_cmdline_user_args()) -> bool:
 		if a.begins_with("--session="):
 			return false
 	return CampaignDB.opening_due()
+
+
+## M60b (PLAN v10 0.10.6): a real boot (the real save, or a test that says so) of a save whose
+## campaign progress is from the session structure (CampaignDB.old_progress): not the legacy loop,
+## not a newer build's file, not under --autostart or a --session= jump. Tools and bots never.
+static func old_save_restart_due(args := OS.get_cmdline_user_args()) -> bool:
+	if legacy_loop or SaveGame.read_only or not (uses_real_save() or test_old_saves):
+		return false
+	if "--autostart" in args or Array(args).any(func(a: String) -> bool: return a.begins_with("--session=")):
+		return false
+	return CampaignDB.old_progress()
+
+
+## Tests: the old-save restart runs on their inert save too.
+static var test_old_saves := false
+
+
+## M60b (0.10.6): the old file is kept aside (save.v9.json, nothing deleted), then the campaign
+## starts over with the settings kept (reset_campaign), so the boot opens on O1.
+func restart_old_save() -> void:
+	_go_live()
+	var kept := SaveGame.keep_aside_v9()
+	print("[boot] campaign from the session structure: starting the new flow at O1%s" % (
+			" (kept as %s)" % SaveGame.v9_path() if kept else ""))
+	reset_campaign()
 
 
 ## Tests: called with the scene _enter_shell would change to, instead of changing to it.

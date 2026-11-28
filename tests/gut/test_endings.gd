@@ -46,7 +46,7 @@ func test_stage_1_plays_endings_and_no_session_lists_a_goal_text() -> void:
 		var s := CampaignDB.get_session(id)
 		assert_eq(s.end_kinds(), want[id] as Array[StringName], String(id))
 		assert_eq(s.problems(), [] as Array[String], String(id))
-	assert_eq(CampaignDB.get_session(&"s1_00_nothing").end_after, 5.0, "about 12 s (7 + 5)")
+	assert_eq(CampaignDB.get_session(&"s1_00_nothing").end_after, 2.0, "M60b (B1): about 14 s (12 + 2)")
 	assert_eq(CampaignDB.get_session(&"s2_01_tryout").enemy_total, -1, "S7 keeps no budget in M47.6c1")
 
 
@@ -171,17 +171,21 @@ func test_s3_clears_on_its_third_kill_never_in_between() -> void:
 	var loop := game.run_loop
 	assert_eq(game.session_runner.pending_spawns(), 3)
 	assert_false(loop.wave_closed(), "budget 0 is spent, but the cues are still to come")
-	loop.goal_clock = 1.0
+	loop.goal_clock = 6.0
 	await wait_physics_frames(3)
-	assert_eq(RunState.count(&"enemy"), 2, "the two at 0.5 s")
-	assert_eq(game.session_runner.pending_spawns(), 1, "the one on the second kill")
-	_kill_all()
-	RunState.kills = 2
-	await wait_physics_frames(1)
-	assert_false(loop.is_over(), "the kills 2 spawn fires before the cleared check")
-	await wait_physics_frames(2)
-	assert_eq(RunState.count(&"enemy"), 1, "the third")
+	assert_eq(RunState.count(&"enemy"), 0, "M60b (B5): an empty arena before the gun")
+	assert_false(loop.is_over(), "an empty arena with the set still to come is no clear")
+	loop.goal_clock = 7.0
+	await wait_physics_frames(3)
+	assert_eq(RunState.count(&"enemy"), 3, "B6: the three at 7 s")
+	assert_eq(game.session_runner.pending_spawns(), 0)
 	assert_true(loop.wave_closed())
+	_kill_all()
+	RunState.spawn(Spawner.SCENES[&"chaser"], game.arena.player_start + Vector2(400, 0))
+	RunState.kills = 2
+	await wait_physics_frames(3)
+	assert_false(loop.is_over(), "not in between")
+	assert_eq(RunState.count(&"enemy"), 1, "the third")
 	assert_true(RunState.wave_closed)
 	assert_true(RunState.survivors_chase, "three or fewer left: they come to you")
 	# A spawn still entering the tree (a splitter's child) holds the clear.
@@ -199,7 +203,7 @@ func test_s3_clears_on_its_third_kill_never_in_between() -> void:
 	assert_eq(loop.end_reason, &"cleared")
 	assert_eq([loop.record.end, loop.record.enemy_total, loop.record.spawned], ["cleared", 0, 0])
 	await wait_physics_frames(int(Tuning.report_delay * 60) + 5)
-	assert_eq(game.debrief.outcome, &"won")
+	assert_eq(game.debrief.outcome, &"won", "the dash ask: today's debrief")
 
 
 func test_a_clear_sessions_cap_is_hidden_and_stops_it() -> void:
@@ -267,17 +271,19 @@ func test_s5_cleared_under_the_gravity_still_gets_its_tail() -> void:
 	assert_eq([loop.outcome, loop.end_reason], [&"win", &"cleared"])
 
 
+## M60b (B1): the tail after S0's last line (12 s) is 2 s, and the chapter ends with no debrief.
 func test_s0_ends_five_seconds_after_its_last_line() -> void:
 	var game := await _game(&"s1_00_nothing")
-	game.run_loop.goal_clock = 7.0
+	game.run_loop.goal_clock = 12.0
 	await wait_physics_frames(2)
 	assert_gte(game.run_loop.script_done_at, 0.0)
 	assert_false(game.run_loop.is_over())
-	RunState.game_time = game.run_loop.script_done_at + 5.0
+	RunState.game_time = game.run_loop.script_done_at + 2.0
 	await wait_physics_frames(2)
 	assert_eq(game.run_loop.outcome, RunLoop.STOPPED)
 	await wait_physics_frames(int(Tuning.report_delay * 60) + 5)
-	assert_eq(game.debrief.outcome, &"stopped", "its debrief line reads stopped")
+	assert_false(game.debrief.is_open(), "a flow chapter: no debrief")
+	assert_eq(game.session_outcome(), &"stopped")
 
 
 # --- The last few, the reactions -------------------------------------------------------------

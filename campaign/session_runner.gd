@@ -35,6 +35,9 @@ var touched := false   ## something tried to hurt the player before `health` (cu
 ## meta check.
 var muted := false
 var said: Array[String] = []   ## every line said, in order (tests, F1)
+## M60b (PLAN v10 0.10.3): lines the chapter before had not said yet when it swapped out
+## (Main.carried_lines): said first, before this chapter's intro. Speech only (real time).
+var carried: Array[Line] = []
 
 var _cues: Array[Cue] = []
 var _fired: Array[bool] = []
@@ -76,6 +79,9 @@ func _ready() -> void:
 	_fired.fill(false)
 	EventBus.player_hit.connect(_on_player_hit)
 	EventBus.player_touched.connect(func() -> void: touched = true)
+	for line in carried:
+		say(line)
+	carried.clear()
 	for line in Line.passing(session.intro_lines(), ctx):
 		say(line)
 
@@ -299,6 +305,12 @@ func _fire(cue: Cue, index: int) -> void:
 		&"release":
 			if genre.has_method(&"release_specimens"):
 				genre.call(&"release_specimens")
+		&"die":
+			# M60b (B4): the hurtbox is fixed with the crowd on the player: it dies at once.
+			var p: Node2D = genre.player if genre != null and is_instance_valid(genre.player) else null
+			var h: Health = Component.find(p, Health) as Health if p != null else null
+			if h == null or not h.kill(DamageInfo.make(maxf(h.hp(), 1.0), &"contact", &"enemy", p.global_position)):
+				push_warning("Session %s: die refused (no live player)" % session.id)
 		&"nerf":
 			# M50.4c1: the evolution just made starts too strong; the AI patches it later.
 			if path_runner == null or not path_runner.arm_nerf(cue.seconds):

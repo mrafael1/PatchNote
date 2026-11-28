@@ -342,6 +342,16 @@ func queued() -> int:
 	return _queue.size()
 
 
+## M60b: the lines still waiting at `min_priority` or above, oldest first (a flow chapter's
+## swap carries the script's into the next chapter, so nothing the AI meant to say is lost).
+func pending_lines(min_priority := SessionRunner.PRIORITY) -> Array[Line]:
+	var out: Array[Line] = []
+	for q: Dictionary in _queue:
+		if int(q.priority) >= min_priority:
+			out.append(q.line as Line)
+	return out
+
+
 ## Drops the lines still waiting (the one on screen stays): a scene that jumps to its end.
 func drop_queued() -> void:
 	_queue.clear()

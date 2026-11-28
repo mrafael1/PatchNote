@@ -156,14 +156,14 @@ func test_answer_fork_ships_a_patch_and_the_dash_wrappers_use_it() -> void:
 func test_a_jump_answers_every_earlier_fork_with_option_0() -> void:
 	CampaignDB.answer_fork(&"fork_dash", &"dash_teleport")   # as an --answer= would, first
 	CampaignDB.answer_earlier_forks(&"s1_05_wrong")
-	assert_eq(Unlocks.take(&"fork_mascot"), &"cursor")
-	assert_eq(SaveGame.mascot(), &"cursor")
+	assert_eq(Unlocks.take(&"fork_mascot"), &"", "M60b: no session asks the body now")
+	assert_eq(SaveGame.mascot(), "")
 	assert_eq(Unlocks.dash_answer(), &"teleport", "--answer= wins over option 0")
 	assert_eq(Unlocks.dash_aim_answer(), &"aim")
 	assert_eq(Unlocks.answer(&"fork_enemy").id, &"enemy_tank")
 	SaveGame.use_snapshot("", true)
 	CampaignDB.answer_earlier_forks(&"s1_03_shooting")
-	assert_eq(SaveGame.shipped(), [&"mascot_cursor"] as Array[StringName], "M47.6b: S2's body; S3 asks the dash itself")
+	assert_eq(SaveGame.shipped(), [] as Array[StringName], "M60b: no body; S3 asks the dash itself")
 	SaveGame.use_snapshot("", true)
 	CampaignDB.answer_earlier_forks(&"s1_02_enemies")
 	assert_eq(SaveGame.shipped(), [] as Array[StringName], "S2 asks the body itself")
@@ -174,8 +174,8 @@ func test_shelf_of_stage_1_is_the_unpicked_options() -> void:
 	for id: StringName in [&"mascot_blob", &"dash_grapple", &"dashdir_aim", &"enemy_tank"]:
 		SaveGame.ship(id, GameVersion.PATCH)
 	var ids := CampaignDB.shelf(1).map(func(c: Change) -> StringName: return c.id)
-	assert_eq(ids, [&"mascot_cursor", &"mascot_window", &"dash_classic", &"dash_teleport", &"dashdir_move",
-			&"enemy_bomber", &"enemy_lancer"])
+	assert_eq(ids, [&"dash_classic", &"dash_teleport", &"dashdir_move", &"enemy_bomber", &"enemy_lancer"],
+			"M60b: fork_mascot is asked nowhere, so it shelves nothing")
 	assert_eq(CampaignDB.shelf(2), [] as Array[Change])
 
 
@@ -205,7 +205,8 @@ func test_a_session_jump_ships_its_answers() -> void:
 	assert_true(&"dash_grapple" in shipped, str(shipped))
 	assert_false(&"dash_classic" in shipped, "the alias, not option 0")
 	assert_true(&"enemy_lancer" in shipped, str(shipped))
-	assert_eq(Unlocks.answer(&"fork_mascot"), ChangeDB.get_fork(&"fork_mascot").changes()[0], "earlier forks: option 0")
+	assert_eq(Unlocks.answer(&"fork_dash_aim"), ChangeDB.get_fork(&"fork_dash_aim").changes()[0], "earlier forks: option 0")
+	assert_null(Unlocks.answer(&"fork_mascot"), "M60b: the body is asked nowhere, so a jump answers nothing")
 	assert_false(CampaignDB.read_jump_args(PackedStringArray(["--session=s9_nope"])), "an unknown session")
 
 

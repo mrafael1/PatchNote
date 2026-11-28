@@ -697,5 +697,22 @@ static func old_path() -> String:
 	return save_path.get_basename() + ".v1." + save_path.get_extension()
 
 
+## M60b (PLAN v10 0.10.6): where a save from the session structure is kept before the new flow
+## starts it over (save.v9.json).
+static func v9_path() -> String:
+	return save_path.get_basename() + ".v9." + save_path.get_extension()
+
+
+## M60b (0.10.6, "nothing deleted"): a copy of the file on disk as save.v9.json, before StartScreen
+## starts its campaign over. Only when persist and the file exists; an existing copy is kept (the
+## first one is the old campaign). True when the copy is there.
+static func keep_aside_v9() -> bool:
+	if not persist or read_only or not FileAccess.file_exists(save_path):
+		return false
+	if FileAccess.file_exists(v9_path()):
+		return true
+	return DirAccess.copy_absolute(save_path, v9_path()) == OK
+
+
 static func bad_path() -> String:
 	return save_path.get_basename() + ".bad." + save_path.get_extension()

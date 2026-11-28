@@ -40,6 +40,14 @@ extends Control
 ## beat's, a reply) are repeated in the game's bubble (TerminalPanel.voiced -> Mascot.echo) or,
 ## before the game window, the blob's.
 ##
+## M60b (PLAN v10 0.10.2-0.10.3, the basics): a `flow` chapter (S0-S3 are B1-B6) never holds in a
+## live host: no gate, no auto hold; its lines are said while the sim runs, the next chapter swaps
+## in as soon as one ends (Main.flow_next), and a boot or Continue into it types its `resume`
+## lines instead of gating. During a flow chapter Enter opens the chat's input (talk_open), Enter
+## or Esc closes it, and the square gets no input meanwhile (HumanInput.chat_open); typed words
+## get the reply matcher's lines. Esc with the chat closed is the pause menu, as before. Tool
+## hosts keep the old holds (their swaps hold until the tool's skip_handoff), so hashes replay.
+##
 ## Layout, in window pixels while live (the root's content scale off). M47.6b (PLAN v9.4 0.8,
 ## design 2.1): the dev desktop (DevDesktop) draws two windows and a taskbar; the game column
 ## sits in the game window under its title bar, the terminal (or, after S2, the chat) fills
@@ -92,6 +100,8 @@ const REVEAL_S := 0.8
 const OPENING_PLACEHOLDER := "say something..."
 const FIRST_RUN_LINE := "patchnotes first run: reduce flashing and screen shake?"
 const FIRST_RUN_OPTIONS: Array[String] = ["no", "yes"]
+## M60b: the chat's input placeholder while Enter has it open during play.
+const TALK_PLACEHOLDER := "say something... (enter: send, esc: back)"
 
 var game: Main
 var view: GameView
@@ -147,6 +157,9 @@ var cleared := 0                ## M47.6c2: leftovers popped at the last beat (t
 var opening: Opening
 var opening_stage: OpeningStage
 var revealing := false          ## M60a: the game window is fading in after the opening
+## M60b: the reply matcher's counters for what is typed during play (bucket -> lines given).
+var talk_counts := {}
+var _talk_replies: ReplyBuckets
 
 
 ## M47.6c2: the pops over the game column, in host pixels; each fades over PUFF_S (real
@@ -278,6 +291,7 @@ func _ready() -> void:
 	terminal.chat_input.typed.connect(_on_typed)
 	terminal.chat_input.move_pressed.connect(_on_activity)
 	terminal.chat_input.pause_pressed.connect(_on_chat_pause)
+	terminal.chat_input.talk_closed.connect(close_talk)   # M60b
 	terminal.upgraded.connect(_dress_desktop)   # M47.6b: the chat window's frame and title
 	terminal.voiced.connect(_on_voiced)   # M60a: every line the AI says is in the bubble too
 	if "--autostart" in OS.get_cmdline_user_args():
@@ -303,8 +317,17 @@ func _ready() -> void:
 		_attach(load(GAME_SCENE).instantiate() as Main)
 	if asking_first_run:
 		ask_first_run()
-	if gate_due():   # M47.6a: the first session of a boot waits for play too
-		hold(true)   # M47.7a: a boot gates even an auto_start session (the first one excepted)
+	boot_start()
+
+
+## The first session of a boot or Continue. M47.6a: it waits for play too (M47.7a: even an
+## auto_start session, the first one excepted). M60b: a flow chapter has no gate: the AI says
+## the chapter's resume lines while the sim runs.
+func boot_start() -> void:
+	if gate_due() and flows_live():
+		resume_rows()
+	elif gate_due():
+		hold(true)
 
 
 func _exit_tree() -> void:
@@ -312,6 +335,7 @@ func _exit_tree() -> void:
 		Skins.hub.skin_changed.disconnect(_on_rail_skin)
 	if _window_set:
 		_set_window(false)
+	HumanInput.chat_open = false   # M60b: never leak a muted square to the next scene
 	if held or RunState.is_paused_for(HANDOFF):   # M47.5a review: never leak to the next scene
 		held = false
 		RunState.set_pause(HANDOFF, false)
@@ -330,6 +354,59 @@ func auto_way_on() -> bool:
 ## M47.6a: a live start gates (not under --autostart, not in a bot chain).
 func gate_due() -> bool:
 	return is_live() and auto_beats and not auto_play
+
+
+## M60b (PLAN v10 0.10.3): the session in play is a flow chapter in a live, non-bot host: it
+## never holds, and Enter opens the chat. Tool and bot hosts keep their old holds and timing.
+func flows_live() -> bool:
+	return is_live() and auto_beats and RunState.session != null and RunState.session.flow
+
+
+## M60b: a boot or Continue landed on a flow chapter: no gate; the AI says the chapter's resume
+## lines while the sim runs (the session's own intro follows from its runner).
+func resume_rows() -> void:
+	var s := RunState.session
+	if s == null:
+		return
+	for l in Line.passing(s.resume_lines(), CampaignDB.line_context(s)):
+		terminal.type_line(SessionRunner.with_keys(l))
+
+
+## M60b (PLAN v10 0.10.3, "Input"): Enter may open the chat now: a flow chapter plays, and no
+## opening, gate, hold, installer question, chapter card, debrief or pause menu is up.
+func talk_allowed() -> bool:
+	if not flows_live() or in_opening() or revealing or gate or auto_wait or held or asking_first_run or chapter:
+		return false
+	return game != null and is_instance_valid(game) and not game.session_over() and not _menu_up()
+
+
+## M60b: Enter during play: the chat's input opens and the square stops getting input.
+func open_talk() -> void:
+	if terminal.chat_input.talk or not talk_allowed():
+		return
+	terminal.chat_input.open_talk(TALK_PLACEHOLDER)
+	HumanInput.chat_open = true
+
+
+## M60b: Enter (said) or Esc (dropped) closed it, or play moved past talking: the square moves again.
+func close_talk() -> void:
+	HumanInput.chat_open = false
+	terminal.chat_input.close_talk()
+
+
+func talking() -> bool:
+	return terminal != null and terminal.chat_input.talk
+
+
+## M60b: what was typed during play: the row, then the reply matcher's line (counted, never logged).
+func _on_talk(text: String) -> void:
+	chat_typed += 1
+	terminal.you_said(text)
+	if _talk_replies == null:
+		_talk_replies = ReplyBuckets.load_default()
+	var reply := _talk_replies.reply(text, talk_counts) if _talk_replies != null else ""
+	if reply != "":
+		terminal.type_line(Line.parse(reply))
 
 
 # --- Window and layout ---------------------------------------------------------------------
@@ -467,7 +544,7 @@ func reveal_game() -> void:
 	view.visible = true
 	view.modulate.a = 0.0
 	_attach(load(GAME_SCENE).instantiate() as Main)
-	if gate_due():
+	if gate_due() and not flows_live():   # M60b: B1 is a flow chapter: it runs as the window comes in
 		hold(true)   # S0, the campaign's first session: an auto_start hold (its lines, no gate)
 	if not is_inside_tree():
 		return
@@ -582,6 +659,8 @@ func _session_rows() -> void:
 	if _reload_row != "":
 		terminal.close_cmd("ok")
 		_reload_row = ""
+	if s.flow:
+		return   # M60b: the basics are one flow: no session divider, no `$ run` (PLAN v10 0.10.3)
 	terminal.sys("--- session %d · %s · %s ---" % [CampaignDB.index_of(s.id), s.title, SaveGame.version().label()])
 	terminal.cmd("run %s" % s.id)
 
@@ -610,7 +689,8 @@ const CARRY_STAGES: Array[int] = [1, 2]
 static func capture_start(main: Main, next: SessionDef) -> Vector2:
 	if main == null or not is_instance_valid(main) or main.player == null or main.debrief == null:
 		return Main.NO_START
-	if not carry_ok(RunState.session, next, main.debrief.outcome):
+	# M60b: a flow chapter ends with no debrief (Main.session_outcome reads either).
+	if not carry_ok(RunState.session, next, main.session_outcome() if main.flow_over else main.debrief.outcome):
 		return Main.NO_START
 	return printed_start(main.player.global_position)
 
@@ -730,8 +810,8 @@ func _swap() -> void:
 	# (the play carries over: held for its _ready, released on its first frame, tick 0).
 	var carry := _carry_play
 	_carry_play = false
-	if auto_beats and not carry and not (auto_play and is_live()):
-		hold()
+	if auto_beats and not carry and not (auto_play and is_live()) and not flows_live():
+		hold()   # M60b: a flow chapter never holds in a live host (tools still hold)
 
 
 ## Holds the new session before its first tick until play (tools call skip_handoff on
@@ -865,6 +945,9 @@ func _on_typed(text: String) -> void:
 	if in_opening():   # M60a: the opening answers whatever was typed (the reply matcher)
 		opening.submit(text)
 		return
+	if talking():   # M60b: typed during play
+		_on_talk(text)
+		return
 	if not gate:
 		return
 	chat_typed += 1
@@ -986,6 +1069,11 @@ static func stage_text(s: SessionDef) -> String:
 	if s == null:
 		return ""
 	var i := CampaignDB.index_of(s.id)
+	if s.flow:   # M60b: the basics are one flow: the build as it stands, no session number
+		var on: Array[StringName] = s.basics.duplicate()
+		if RunState.session == s:
+			on.append_array(RunState.session_added)
+		return "empty build" if on.is_empty() else "%s: ON" % on[on.size() - 1]
 	if s.basics.is_empty():
 		return "S%d empty build" % i
 	return "S%d %s: ON" % [i, s.basics[s.basics.size() - 1]]
@@ -1003,10 +1091,21 @@ func _process(_delta: float) -> void:
 		elif Input.is_action_just_pressed(&"choose_2"):
 			answer_first_run(true)
 		return
+	if talking():
+		_talk_step()
 	if gate:
 		_gate_step()
 	elif auto_wait:
 		_auto_step()
+
+
+## M60b: the open chat keeps focus while talking is allowed; past it (a debrief, the swap, the
+## pause menu) it closes and the square moves again.
+func _talk_step() -> void:
+	if not talk_allowed():
+		close_talk()
+	elif not terminal.chat_input.has_focus() and terminal.visible:
+		terminal.chat_input.take_focus()
 
 
 ## The mouse over the terminal still aims: motion outside the game column reaches the game
@@ -1018,6 +1117,13 @@ func _input(event: InputEvent) -> void:
 	if key != null and auto_wait and key.pressed and not key.echo and ChatInput.is_enter(key) \
 			and not _menu_up() and terminal.is_busy():
 		terminal.finish()
+	# M60b (PLAN v10 0.10.3, "Input"): Enter during a flow chapter opens the chat (the open
+	# input itself takes the Enter that sends it, and Esc).
+	if key != null and key.pressed and not key.echo and ChatInput.is_enter(key) and not talking() \
+			and talk_allowed():
+		open_talk()
+		get_viewport().set_input_as_handled()
+		return
 	var motion := event as InputEventMouseMotion
 	if motion == null or game == null:
 		return

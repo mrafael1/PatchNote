@@ -139,6 +139,19 @@ const STAGE_SETS_DIR := "res://levels/stages/"
 ## (S2): after its patch rows the terminal becomes the chat. &"" elsewhere. One session at most
 ## (CampaignDB.problems); a save past it opens on the chat (CampaignDB.chat_style()).
 @export var chat: StringName = &""
+## M60b (PLAN v10 0.10.3, "Beats and chapters", "Never frozen"): a chapter of the one flow (the
+## basics, B1-B6). It starts with no hold and no gate (its lines are intro and cue lines, said
+## while the sim runs); its end has no debrief: the next chapter swaps in at once (Main.flow_next),
+## unless a fork is still to ask (S3's dash pick until M63b: today's debrief). A death in it is
+## the scripted kind: an overrun's death is its way on, any other restarts the chapter at once,
+## with no "again / move on" ask. A boot or Continue into it says `resume` instead of gating.
+@export var flow := false
+## M60b (PLAN v10 0.10.3, "Save and versions"): the beats this chapter plays, in order
+## (CampaignDB.BEATS lists them all). Its last one is saved as campaign.beat when it is done.
+@export var beats: PackedStringArray = []
+## M60b: what the AI says when a boot or Continue lands on this chapter (Line syntax), with no
+## gate: the sim runs while it is said. Empty: nothing.
+@export var resume: PackedStringArray = []
 
 @export_group("After")
 @export var fork: StringName = &""
@@ -175,6 +188,7 @@ var _after_pick: Array[Line] = []
 var _reveal_lines: Array[Line] = []
 var _door_beat: Array[Line] = []
 var _before_play: Array[Line] = []
+var _resume: Array[Line] = []
 var _end_line: Line
 var _parsed := false
 
@@ -249,6 +263,25 @@ func before_play_lines() -> Array[Line]:
 	return _before_play
 
 
+## M60b: the lines a boot or Continue into this chapter says (unfiltered).
+func resume_lines() -> Array[Line]:
+	_parse()
+	return _resume
+
+
+## M60b: a cue of this session adds basic `b` live ("at 0: add movement": B2 ships it).
+func adds_basic(b: StringName) -> bool:
+	for c in cue_list():
+		if c.problem == "" and c.action == &"add" and c.target == b:
+			return true
+	return false
+
+
+## M60b: the beat saved when this chapter is done ("" when it lists none).
+func done_beat() -> String:
+	return beats[beats.size() - 1] if not beats.is_empty() else ""
+
+
 ## M47.6a: the script end's bubble line, or null.
 func end_line_parsed() -> Line:
 	_parse()
@@ -272,6 +305,7 @@ func _parse() -> void:
 	_reveal_lines = Line.parse_all(reveal_lines)
 	_door_beat = Line.parse_all(door_beat)
 	_before_play = Line.parse_all(before_play)
+	_resume = Line.parse_all(resume)
 	_end_line = Line.parse(end_line) if end_line.strip_edges() != "" else null
 
 
@@ -553,6 +587,7 @@ func problems() -> Array[String]:
 		if l.problem != "":
 			out.append("%s: %s" % [where, l.problem])
 	out.append_array(_voice_problems(where))
+	out.append_array(_flow_problems(where))
 	for c in cue_list():
 		if c.problem != "":
 			out.append("%s: %s" % [where, c.problem])
@@ -717,6 +752,27 @@ func _voice_problems(where: String) -> Array[String]:
 		var rows := Mascot.bubble_rows(SessionRunner.with_keys(l).text)
 		if rows > BUBBLE_ROWS:
 			out.append("%s: '%s' takes %d bubble rows (max %d)" % [where, l.text, rows, BUBBLE_ROWS])
+	return out
+
+
+## M60b (PLAN v10 0.10.3): a flow chapter holds nothing, so it has no play-gate lines and no
+## auto_start; its beats are known (CampaignDB.BEATS); a `die` cue needs an overrun chapter
+## (that death is its way on) and a flow chapter (a debrief would ask again / move on).
+func _flow_problems(where: String) -> Array[String]:
+	var out: Array[String] = []
+	for b in beats:
+		if not b in CampaignDB.BEATS:
+			out.append("%s: unknown beat %s" % [where, b])
+	for l in resume_lines():
+		if l.problem != "":
+			out.append("%s: resume: %s" % [where, l.problem])
+	if not resume.is_empty() and not flow:
+		out.append("%s: resume lines are for flow chapters" % where)
+	if flow and (not before_play.is_empty() or auto_start):
+		out.append("%s: a flow chapter has no before_play or auto_start (it never holds)" % where)
+	for c in cue_list():
+		if c.problem == "" and c.action == &"die" and (not flow or goal != OVERRUN):
+			out.append("%s: cue '%s': die needs a flow chapter with an overrun goal" % [where, c.source])
 	return out
 
 

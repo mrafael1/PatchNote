@@ -311,13 +311,13 @@ func test_o4_shows_the_window_then_s0_starts_and_the_beat_is_saved() -> void:
 	assert_true(h.view.visible)
 	assert_eq(RunState.session.id, S0, "today's S0")
 	assert_eq(SaveGame.campaign_beat(), Opening.DONE_BEAT, "saved as soon as the window is in")
-	assert_true(h.held and h.auto_wait, "S0 as a boot into it: its lines, then on its own")
+	assert_false(h.held or h.gate or h.auto_wait, "M60b (B1): S0 starts at once, no hold")
 	await wait_seconds(GameHost.REVEAL_S + 0.2)
 	assert_false(h.in_opening(), "the opening is over")
 	assert_eq(h.desktop.game_alpha, 1.0)
 	assert_eq(h.view.modulate.a, 1.0)
 	h.terminal.finish()
-	assert_true(_rows_with(h, GameHost.gate_lines(RunState.session)[0].text), "S0's own lines follow")
+	assert_true(_rows_with(h, CampaignDB.get_session(S0).intro_lines()[0].text), "S0's own lines follow")
 
 
 func test_the_installer_is_asked_between_the_yes_and_the_burst() -> void:

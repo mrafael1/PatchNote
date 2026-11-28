@@ -206,38 +206,18 @@ func test_pause_reaches_the_pause_menu_through_the_container() -> void:
 	assert_false(g.pause_menu.is_open())
 
 
-## M47.6b (owner, design 10 Q9): the body pick is S2's (its beat then ships the chat, named
-## for the body); S3 asks the dash and its direction.
+## M47.6b: the body pick was S2's. M60b (PLAN v10 0.10.4): fork_mascot is not asked; S2 (B3-B4)
+## ends with no debrief, and the corner is the blob from the first frame. S3 asks the dash.
 func test_s2s_body_pick_and_s3s_two_forks_take_one_key_each_and_land_on_the_corner() -> void:
 	var h := await _hosted(S2)
 	var g := h.game
-	var d := g.debrief
-	d.input_delay = 0.0
-	g._on_report_ready(&"stop")
-	assert_true(d.is_open())
-	assert_null(d.big_body, "terminal view: no big body")
-	assert_true(g.mascot.visible, "the corner body stays for the beat")
-	d.finish_lines()
-	assert_eq(d.phase, DebriefScreen.FORK)
-	assert_eq(g.mascot.body.expression, &"thinking", "thinking lands on the corner body")
-	assert_eq(d.box_count(), 3, "three raw preview boxes over the game")
-	var opts := d.fork_options()
-	assert_eq(opts[0].fork, &"fork_mascot")
-	_key(&"choose_2")
-	await wait_process_frames(1)
-	assert_eq(d.picks.size(), 1, "one key, one pick")
-	var body_id: StringName = opts[1].take.id
-	assert_true(g.mascot.face, "the pick lands on the corner at once")
-	assert_eq(g.mascot.body_id, body_id)
-	assert_eq(h.terminal.speaker, GameHost.speaker_for(body_id), "the prompt renames itself")
-	assert_true(h.terminal.has_face)
-	assert_eq(d.box_count(), 0, "the boxes clear on the pick")
-	d.finish_lines()
-	assert_eq(d.choices(), [DebriefScreen.NEXT] as Array[String], "the labels stay")
-	var rows := h.terminal.rows()
-	assert_true(rows.has("you> 2"), "the answer is printed")
-	assert_true(rows.any(func(r: String) -> bool: return r.begins_with("[1] ")), "numbered choices")
-	d.close()
+	assert_true(g.mascot.face, "the blob, no pick")
+	assert_eq(g.mascot.body_id, &"blob")
+	assert_eq(h.terminal.speaker, GameHost.speaker_for(&"blob"))
+	g._on_report_ready(&"lose")
+	assert_false(g.debrief.is_open(), "no beat, no body pick")
+	assert_true(g.flow_over)
+	assert_true(g.mascot.visible, "the corner body stays")
 
 
 func test_s3_asks_the_dash_then_its_direction() -> void:
@@ -259,27 +239,35 @@ func test_s3_asks_the_dash_then_its_direction() -> void:
 
 # --- The terminal --------------------------------------------------------------------------
 
+## M60b: S0 (B1) is a flow chapter: no frozen beat; its way on still prints the patch line and
+## the changelog. The frozen beat is S4's on (test below, and S3's dash ask).
 func test_a_won_s0_end_prints_frozen_lines_thinking_and_the_patch() -> void:
 	var h := await _hosted(S0)
 	var g := h.game
-	var d := g.debrief
-	d.input_delay = 0.0
 	g._on_report_ready(&"stop")
-	d.finish_lines()
+	assert_false(g.debrief.is_open())
+	var v := CampaignDB.version_after(RunState.session).label()
+	g.flow_next()
 	h.terminal.finish()
 	var rows := h.terminal.rows()
+	assert_false(rows.has("[game frozen]"), "never frozen")
+	assert_false(rows.has("ai is thinking . . ."))
+	assert_true(rows.any(func(r: String) -> bool: return r.begins_with("$ patch apply %s" % v)), "the patch line")
+	assert_true(rows.has("  + Added movement"), "the changelog as notes")
+	assert_eq(SaveGame.campaign_beat(), "b1_square")
+	h.queue_free()
+	await wait_process_frames(2)
+	# The frozen beat with its rows is still the debrief's (S4 on).
+	var h4 := await _hosted(S4)
+	var d := h4.game.debrief
+	d.input_delay = 0.0
+	h4.game._on_report_ready(&"win")
+	d.finish_lines()
+	h4.terminal.finish()
+	rows = h4.terminal.rows()
 	assert_true(rows.has("[game frozen]"))
 	for line in d.said:
 		assert_true(rows.has("  " + line), "said: %s" % line)
-	var head := rows.filter(func(r: String) -> bool: return r.contains("ai@patchnotes"))
-	assert_false(head.is_empty(), "the header names ai@ before the body pick")
-	assert_false(head[0].contains("("), "no expression tag on the caret")
-	var v := CampaignDB.version_after(RunState.session).label()
-	assert_true(rows.has("ai is thinking . . ."))
-	assert_true(rows.has("$ build %s ... ok" % v))
-	assert_true(rows.has("$ patch apply %s" % v))
-	assert_true(rows.has("  + Added movement"), "the changelog as notes")
-	assert_eq(d.choices(), [DebriefScreen.NEXT] as Array[String])
 	d.close()
 
 
