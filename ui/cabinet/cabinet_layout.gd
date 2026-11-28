@@ -12,10 +12,10 @@ extends RefCounted
 ## stretches evenly.
 ##
 ## The deck holds the host's camera box at its left (the AI's body inside), then the mood plate
-## and the caption bubble (M48.6b), then the path's modules (the rail's items / ammo cells at
-## MODULE_K of their rail size, until M48.6e-f restyle them). KILLS / HP / DASH have no cell
-## here: they are on the player and on the view's corner plate. M48.6d: Arcade's HAND and PACK
-## have no cell either: the Arcade dock (CabinetDock) stands there.
+## and the caption bubble (M48.6b), then the path's dock (M48.6d-f: CabinetDock, CabinetAutoDock,
+## CabinetSurvivalDock place themselves from DECK). KILLS / HP / DASH are on the player and on
+## the view's corner plate. M48.6f: no rail module is built in the cabinet, so the layout gives
+## no module strip and no cells.
 ##
 ## M48.6c: the chat column is one pixel dev-chat (chat_parts): the header, the 2-line build
 ## log, the messages, the reply pills (as many rows as they need, none with no pill) and the
@@ -35,14 +35,11 @@ const DECK := Rect2(34, 748, 1152, 128)
 const CHAT := Rect2(1218, 12, 370, 876)
 
 ## The deck: the camera box at its left (the mockup's 44x36 art px), the body inside it, the
-## caption to its right (the mood plate on the bubble's top edge), the path's modules after.
+## caption to its right (the mood plate on the bubble's top edge), the path's dock after.
 const HOST := Rect2(46, 758, 132, 108)
 const BLOB := Rect2(70, 761, 84, 84)
 const CAPTION := Rect2(202, 767, 330, 102)   ## the caption bubble
 const MOOD := Vector2(211, 752)              ## the mood plate's top-left (9 art px tall)
-const MODULES := Rect2(544, 757, 630, 110)
-const MODULE_K := MODULES.size.y / RailLayout.ROW_H   ## the modules' size against the rail's
-const PATH_W := 568.0                        ## the rail's path slot (RailLayout.CELLS)
 ## The view's corner plate: its top-left inside the view.
 const PLATE := Vector2(18, 18)
 ## The chat column's parts, in art px (the mockup's .chat): the frame's ring, the header, the
@@ -82,8 +79,8 @@ static func fit_16_9(r: Rect2) -> Rect2:
 
 
 ## The layout for a window of `window` px: GameHost's keys (k, game, terminal, font), the keys
-## the rail's pieces read (rail, s, px, origin, log, blob, cells) and the cabinet's own
-## (cabinet, art, frame, marquee, view, deck, chat, host, cap, mood, plate, modules, module_s).
+## the rail's pieces read (rail, s, px, origin, log, blob) and the cabinet's own (cabinet, art,
+## frame, marquee, view, deck, chat, host, cap, mood, plate).
 static func layout_for(window: Vector2) -> Dictionary:
 	var s := scale_for(window)
 	var origin := ((window - DESIGN * s) * 0.5).round()
@@ -102,19 +99,11 @@ static func layout_for(window: Vector2) -> Dictionary:
 	out.cap = RailLayout.map(CAPTION, s, origin)
 	out.mood = (origin + MOOD * s).round()
 	out.plate = (out.view.position + PLATE * s).round()
-	out.modules = RailLayout.map(MODULES, s, origin)
-	out.module_s = s * MODULE_K
 	# M48.6c: the terminal's rect is the chat's messages area (no pill showing); its font is
 	# the chat's text size (the docked input draws at it).
 	out.terminal = chat_parts(out.chat, out.art, 0).messages
 	out.log = out.terminal
 	out.font = text_px(2, s)
-	# The path's slot only (no kills / hp / dash cell: RailModules skips a cell it is not given).
-	# M48.6d: no hand / pack cell: the Arcade dock draws the hand and the package.
-	var cells := {}
-	var x := MODULES.position.x
-	cells[&"path"] = RailLayout.map(Rect2(x, MODULES.position.y, PATH_W * MODULE_K, MODULES.size.y), s, origin)
-	out.cells = cells
 	return out
 
 

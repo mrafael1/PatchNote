@@ -18,6 +18,9 @@ extends RailFrame
 ## built here.
 ## M48.6d: Arcade's hand and package are the Arcade dock in the deck (CabinetDock), and a pack
 ## opens on the pack stage over the view (CabinetPacks): every stacked pack on one press.
+## M48.6e: Auto's dock, XP bar and level-ups. M48.6f: Survival's dock (CabinetSurvivalDock) and
+## its pickups flying in (CabinetPickups); the rounds over the head are the player HUD's. Every
+## path has its dock now, so the cabinet builds no rail module at all (`modules` is null).
 ##
 ## Drawn from CabinetArt (the mockup's frames kit, grid for grid) on one pixel grid: 3 screen
 ## px per art px at 1600x900; the cabinet fills the window, so the art px is whole only where
@@ -59,6 +62,17 @@ var auto_dock: CabinetAutoDock
 var xp: CabinetXp
 var levels: CabinetLevels
 
+## M48.6f: Survival's dock in the deck (a child of the frame, in the other docks' place) and the
+## pickups' flights into it (a child of the host over the glass). With all three docks in place
+## the cabinet builds no rail module (_build_modules: `modules` stays null).
+var survival_dock: CabinetSurvivalDock
+var pickups: CabinetPickups
+
+
+## M48.6f: no rail module in the cabinet (the HUD is on the view, the paths have their docks).
+func _build_modules() -> void:
+	modules = null
+
 
 ## The cabinet's chat in place of the rail's (no drawing layer behind the rows, no reply box).
 func _build_chat() -> void:
@@ -75,7 +89,7 @@ func _place_chat(l: Dictionary) -> void:
 
 func _exit_tree() -> void:
 	super()
-	for n: Node in [glass, plate, player_hud, packs, xp, levels]:
+	for n: Node in [glass, plate, player_hud, packs, xp, levels, pickups]:
 		if n != null and is_instance_valid(n):
 			n.queue_free()
 
@@ -122,6 +136,12 @@ func _ensure_parts() -> void:
 		auto_dock.frame = self
 		auto_dock.visible = false
 		add_child(auto_dock)
+	if survival_dock == null:
+		survival_dock = CabinetSurvivalDock.new()
+		survival_dock.name = "SurvivalDock"
+		survival_dock.frame = self
+		survival_dock.visible = false
+		add_child(survival_dock)
 	var fresh := false
 	if plate == null or not is_instance_valid(plate):
 		plate = Plate.new()
@@ -150,6 +170,13 @@ func _ensure_parts() -> void:
 		levels.frame = self
 		host.add_child(levels)
 		fresh = true
+	if pickups == null or not is_instance_valid(pickups):
+		pickups = CabinetPickups.new()
+		pickups.name = "CabinetPickups"
+		pickups.frame = self
+		pickups.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		host.add_child(pickups)
+		fresh = true
 	if fresh:
 		_order_over_view()
 
@@ -161,7 +188,7 @@ func _order_over_view() -> void:
 	if v == null:
 		return
 	var at := v.get_index() + 1
-	for n: Node in [glass, xp, plate, packs, levels]:   # M48.6e: the XP bar under the plate, the level stage last
+	for n: Node in [glass, xp, plate, pickups, packs, levels]:   # M48.6e: the XP bar under the plate, the level stage last
 		if n != null and is_instance_valid(n) and n.get_parent() == host:
 			host.move_child(n, at)
 			at = n.get_index() + 1
@@ -265,7 +292,7 @@ func apply_layout(l: Dictionary) -> void:
 		dock.queue_redraw()
 	if packs != null and is_instance_valid(packs):
 		packs.queue_redraw()
-	for n: CanvasItem in [auto_dock, xp, levels]:
+	for n: CanvasItem in [auto_dock, xp, levels, survival_dock, pickups]:
 		if n != null and is_instance_valid(n):
 			n.queue_redraw()
 

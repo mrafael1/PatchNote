@@ -76,12 +76,18 @@ func _ready() -> void:
 	_start_usec = Time.get_ticks_usec()
 	chrome = _layer("Chrome", _draw_chrome)
 	track = _layer("Track", _draw_track)
+	_build_modules()
+	_build_chat()
+	visible = false
+
+
+## The rail's HUD modules (KILLS, HP, DASH, the path slot). M48.6f: the cabinet builds none (its
+## HUD is on the view and its docks are in the deck), so `modules` is null there.
+func _build_modules() -> void:
 	modules = Modules.new()
 	modules.name = "Modules"
 	modules.frame = self
 	add_child(modules)
-	_build_chat()
-	visible = false
 
 
 ## The chat's pieces: the terminal's dresser, its drawing layer behind the rows, the reply box.
@@ -268,7 +274,8 @@ func apply_layout(l: Dictionary) -> void:
 		t.call(&"_style_back")   # the insets follow the scale
 	chrome.queue_redraw()
 	track.queue_redraw()
-	modules.queue_redraw()
+	if modules != null:
+		modules.queue_redraw()
 
 
 ## The reply box and the chat's layer in their rects (M48.6c: the cabinet places its own chat).
@@ -290,7 +297,8 @@ func refresh() -> void:
 	var h := hash(snap) ^ hash(hotfix)
 	if h != _snap_hash:
 		_snap_hash = h
-		modules.queue_redraw()
+		if modules != null:
+			modules.queue_redraw()
 
 
 func _process(_delta: float) -> void:
@@ -303,7 +311,7 @@ func _process(_delta: float) -> void:
 	track.queue_redraw()
 	if chat_layer != null:
 		chat_layer.queue_redraw()
-	if bool(snap.get("dash", {}).get("on", false)) and not bool(snap.dash.ready):
+	if modules != null and bool(snap.get("dash", {}).get("on", false)) and not bool(snap.dash.ready):
 		modules.queue_redraw()
 
 
@@ -322,16 +330,6 @@ func s() -> float:
 
 func px() -> float:
 	return float(layout.get("px", 2.0))
-
-
-## M48.6a: the modules' own scale and art pixel (the cabinet docks them smaller in its deck;
-## on the rail they are s() and px()).
-func ms() -> float:
-	return float(layout.get("module_s", s()))
-
-
-func mpx() -> float:
-	return RailLayout.art_px(ms()) if layout.has("module_s") else px()
 
 
 ## A design point (the mockup's px) in window px.
@@ -411,7 +409,7 @@ func ticks() -> Dictionary:
 	var current := SaveGame.version()
 	var cur_x := float(layout.get("spine_x", 0.0))
 	var anchors := {}   # minor -> {x, module}
-	var shown: Array = modules.call(&"shown_modules")
+	var shown: Array = modules.call(&"shown_modules") if modules != null else []
 	for m: StringName in shown:
 		var v := RailModel.ship_version(m)
 		if v.major != current.major or v.minor > current.minor or anchors.has(v.minor):

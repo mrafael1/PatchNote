@@ -185,7 +185,7 @@ func test_the_dock_holds_cartridges_tokens_and_free_slots() -> void:
 	var dock := cab.auto_dock
 	assert_true(dock.shown(), "the Auto dock shows")
 	assert_false(cab.dock.shown(), "not the Arcade dock")
-	assert_false(&"path" in cab.modules.shown_modules(), "the rail's ITEMS module is not docked")
+	assert_null(cab.modules, "the rail's ITEMS module is not docked (M48.6f: no rail module at all)")
 	await _kit([[&"pistol", 3], [&"shotgun", 6]], [[&"might", 2]])
 	var ts := dock.tiles()
 	assert_eq(ts.size(), 5, "3 gun slots + 2 passive slots")

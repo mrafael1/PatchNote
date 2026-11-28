@@ -382,21 +382,32 @@ static func _ammo(runner: Node, lo: Loadout) -> Dictionary:
 	var side := lo.sidearm.def.title if lo.sidearm != null else "Pistol"
 	var d := {"title": "", "rank": 1, "cap": Loadout.MAX_RANK, "left": -1, "total": -1, "icon": &"",
 			"sidearm": side, "on_sidearm": lo.on_sidearm(), "crates": 0, "magazine": 0, "mag": 0, "reload": -1.0}
+	# M48.6f (the cabinet's Survival dock): the held gun's id and plain name, the sidearm's id.
+	d.id = &""
+	d.name = ""
+	d.sidearm_id = lo.sidearm.def.id if lo.sidearm != null else &""
 	if runner.has_method(&"crates_taken"):
 		d.crates = int(runner.call(&"crates_taken"))
 	# M51 review: a passive on a battery (S11's orbit): its title and seconds left (0: out).
+	# M48.6f: and its full charge (`battery_full`, seconds) and the session's scripted battery
+	# drops on this path (`battery_drops`).
 	d.battery_title = ""
 	d.battery = -1.0
+	d.battery_full = 0.0
 	for pw in lo.passives:
 		if lo.battery(pw.def.id) >= 0.0:
 			d.battery_title = pw.def.title
 			d.battery = lo.battery(pw.def.id)
+			d.battery_full = float(pw.def.ammo)
 			break
+	d.battery_drops = battery_drops(RunState.session, runner.get(&"path_id"))
 	if w == null:
 		return d
 	d.title = w.label()
 	d.rank = w.rank
 	d.icon = w.def.icon
+	d.id = w.def.id
+	d.name = w.def.title
 	# M48.5b (M47.6d1): the revolver's load ("4/6") and its reload's fill (-1: not reloading).
 	d.magazine = w.def.magazine if w.has_magazine() else 0
 	d.mag = w.mag_left if w.has_magazine() else 0
@@ -407,3 +418,16 @@ static func _ammo(runner: Node, lo: Loadout) -> Dictionary:
 		d.left = w.ammo_left
 		d.total = w.def.ammo
 	return d
+
+
+## M48.6f: how many batteries session `s` drops by script on path `path_id` (its `drop battery`
+## cues that can run there; 0 for none or no session). Reads the session's data only.
+static func battery_drops(s: SessionDef, path_id: Variant) -> int:
+	if s == null:
+		return 0
+	var p: StringName = StringName(String(path_id).trim_prefix("path_")) if path_id != null else &""
+	var n := 0
+	for c in s.cue_list():
+		if c.problem == "" and c.action == &"drop" and c.target == &"battery" and SessionDef._cue_can_run_on(c, p):
+			n += c.count
+	return n

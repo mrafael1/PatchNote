@@ -76,6 +76,17 @@ func _pixel(h: GameHost) -> RailFrame:
 	return h.rail
 
 
+## M48.6f: the cabinet builds no rail module. The bare rail's modules on the rail's own layout,
+## reading `frame`'s snap (a bare RailFrame out of the tree: the game never builds one).
+func _bare_modules(frame: RailFrame) -> Control:
+	var bare: RailFrame = autofree(RailFrame.new())
+	bare.layout = RailLayout.layout_for(Vector2(1600, 900))
+	bare.snap = frame.snap
+	var mods: Control = autofree(RailFrame.Modules.new())
+	mods.set(&"frame", bare)
+	return mods
+
+
 ## The look turns physics interpolation on; the engine warns once per process that the game's
 ## camera moves to physics processing (the look's own known note, test_pixel_skin).
 func _engine_note() -> void:
@@ -267,18 +278,16 @@ func test_modules_exist_only_once_their_basic_is_live() -> void:
 	var h := await _hosted(S1)
 	var rail := _pixel(h)
 	assert_false(rail.snap.kills.on or rail.snap.hp.on or rail.snap.dash.on, "S1: movement only")
-	assert_eq(rail.modules.shown_modules(), [] as Array[StringName])
+	assert_eq(_bare_modules(rail).shown_modules(), [] as Array[StringName])
 	assert_eq(rail.snap.path.kind, &"", "no path in Stage 1")
 	Skins.use(null)
 	var h4 := await _hosted(S4)
 	var rail4 := _pixel(h4)
 	assert_true(rail4.snap.kills.on and rail4.snap.hp.on and rail4.snap.dash.on, "S4: all three are read")
-	# M48.6b: the cabinet gives them no module (they are on the player and the corner plate);
-	# on the rail's own layout they are modules as before.
-	assert_eq(rail4.modules.shown_modules(), [] as Array[StringName], "none in the cabinet's deck")
-	rail4.layout = RailLayout.layout_for(Vector2(1600, 900))
-	assert_eq(rail4.modules.shown_modules(), [&"kills", &"hp", &"dash"] as Array[StringName])
-	rail4.layout = h4.layout
+	# M48.6b: the cabinet shows them on the player and the corner plate; M48.6f: it builds no
+	# rail module at all. On the bare rail's own layout they are modules as before.
+	assert_null(rail4.modules, "none in the cabinet's deck")
+	assert_eq(_bare_modules(rail4).shown_modules(), [&"kills", &"hp", &"dash"] as Array[StringName])
 
 
 # --- Module values follow the game -------------------------------------------------------------

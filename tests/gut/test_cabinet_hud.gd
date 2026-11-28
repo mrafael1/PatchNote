@@ -323,14 +323,18 @@ func test_the_rail_keeps_its_kills_hp_and_dash_modules() -> void:
 	var cab := _pixel(h)
 	for m: StringName in [&"kills", &"hp", &"dash"]:
 		assert_true(cab.snap[m].on, "%s is read" % m)
-		assert_false(m in cab.modules.shown_modules(), "%s: no module in the cabinet's deck" % m)
-	# The same modules on the rail's own layout (the rail code that remains until M48.6f).
-	cab.layout = rail
-	var shown: Array[StringName] = cab.modules.shown_modules()
+	assert_null(cab.modules, "M48.6f: no rail module in the cabinet")
+	# The same reading drawn by the bare rail's modules on the rail's own layout (the rail code
+	# that remains: tests build a bare RailFrame, the game never does).
+	var bare: RailFrame = autofree(RailFrame.new())
+	bare.layout = rail
+	bare.snap = cab.snap
+	var mods: Control = autofree(RailFrame.Modules.new())
+	mods.set(&"frame", bare)
+	var shown: Array[StringName] = mods.shown_modules()
 	for m: StringName in [&"kills", &"hp", &"dash", &"path"]:
 		assert_true(m in shown, "%s is a module on the rail's layout" % m)
-		assert_gt(cab.modules.cell_rect(m).size.x, 0.0)
-	cab.layout = h.layout
+		assert_gt(mods.cell_rect(m).size.x, 0.0)
 
 
 func test_the_hud_grids_are_whole() -> void:
