@@ -417,7 +417,7 @@ func test_the_rail_reads_the_items_as_passives() -> void:
 	var fake := _FakeRunner.new()
 	var d: Dictionary = RailState._items(fake, lo, _auto())
 	fake.free()
-	assert_eq(d.passives, [{"title": "Might", "rank": 2, "icon": &"might"}])
+	assert_eq(d.passives, [{"title": "Might", "rank": 2, "icon": &"might", "id": &"might"}])   # M48.6e: + id (the cabinet's tokens)
 	assert_eq(d.passive_slots, 2)
 
 

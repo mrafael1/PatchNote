@@ -176,7 +176,7 @@ static func wrap_text(t: String, size: int, width: float, bold := false) -> Pack
 ## each (the rule may take two or three rows; every other paragraph one, or its `rows`); a last
 ## option still too long is cut and ends with "..".
 static func text_rows(spec: Dictionary, a: float, s: float) -> Dictionary:
-	var l: Dictionary = ArcadeArt.CARD_LAYOUT[spec.get("tier", &"common")]
+	var l: Dictionary = ArcadePaint.layout(spec.get("tier", &"common"))
 	var bw := float(l.textInner[2]) * a
 	var bh := float(l.textInner[3]) * a
 	var size := CabinetLayout.text_px(2, s)
@@ -211,7 +211,7 @@ static func text_rows(spec: Dictionary, a: float, s: float) -> Dictionary:
 ## The rect the text rows take inside a card whose top-left is at `at` (screen px): for tests
 ## and captures ("the text is inside the paper box").
 static func text_rect(spec: Dictionary, at: Vector2, a: float, s: float) -> Rect2:
-	var l: Dictionary = ArcadeArt.CARD_LAYOUT[spec.get("tier", &"common")]
+	var l: Dictionary = ArcadePaint.layout(spec.get("tier", &"common"))
 	var rows := text_rows(spec, a, s)
 	var w := 0.0
 	for r: Dictionary in rows.rows:
@@ -223,7 +223,7 @@ static func text_rect(spec: Dictionary, at: Vector2, a: float, s: float) -> Rect
 
 ## The paper box (the text's inner rect) of a card at `at`.
 static func paper_rect(spec: Dictionary, at: Vector2, a: float) -> Rect2:
-	var l: Dictionary = ArcadeArt.CARD_LAYOUT[spec.get("tier", &"common")]
+	var l: Dictionary = ArcadePaint.layout(spec.get("tier", &"common"))
 	return Rect2(at + Vector2(l.textInner[0], l.textInner[1]) * a, Vector2(l.textInner[2], l.textInner[3]) * a)
 
 
@@ -253,7 +253,7 @@ static func draw(ci: CanvasItem, spec: Dictionary, at: Vector2, a: float, s: flo
 		ci.draw_texture_rect(ArcadePaint.back_tex(), r, false, tint)
 		return
 	var tier: StringName = spec.get("tier", &"common")
-	var l: Dictionary = ArcadeArt.CARD_LAYOUT[tier]
+	var l := ArcadePaint.layout(tier)
 	ci.draw_texture_rect(ArcadePaint.frame_tex(tier, t % 4), r, false, tint)
 	# The art window: the gun, its muzzle flash two steps in seven; a FUSE card's lightning.
 	var fuse := bool(spec.get("fuse", false))
@@ -264,7 +264,13 @@ static func draw(ci: CanvasItem, spec: Dictionary, at: Vector2, a: float, s: flo
 		anim = 1 + t % 7
 	var ai: Array = l.artInner
 	var art := Rect2(Vector2(r.position.x + ai[0] * cell * sx, at.y + ai[1] * cell), Vector2(ai[2] * cell * sx, ai[3] * cell))
-	ci.draw_texture_rect(ArcadePaint.art_tex(spec.get("id", &""), fuse, anim, spec.get("parents", [])), art, false, tint)
+	var auto_art: StringName = spec.get("art", &"")
+	if auto_art == &"evo":   # M48.6e: the forge card's flames step with the clock
+		anim = 0 if still else t % 8
+	if auto_art != &"":   # M48.6e: an Auto card's window (a passive, the forge, a filler)
+		ci.draw_texture_rect(AutoPaint.art_tex(spec.get("id", &""), auto_art, anim), art, false, tint)
+	else:
+		ci.draw_texture_rect(ArcadePaint.art_tex(spec.get("id", &""), fuse, anim, spec.get("parents", [])), art, false, tint)
 	ci.draw_texture_rect(ArcadePaint.overlay_tex(spec), r, false, tint)
 	var pips: Array = spec.get("pips", [])
 	if not still and pips.size() == 2 and int(pips[1]) > int(pips[0]) and t % 4 < 2:
@@ -304,4 +310,6 @@ static func text_color(role: StringName) -> Color:
 			return CabinetArt.hex(ArcadePaint.WARN_INK)
 		&"keep":
 			return CabinetArt.hex(ArcadePaint.KEEP_INK)
+		&"evo":   # M48.6e: the forge card's parents line
+			return CabinetArt.hex(AutoPaint.EVO_TEXT)
 	return CabinetArt.hex(ArcadePaint.TEXT_INK)

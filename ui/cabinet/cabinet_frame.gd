@@ -53,6 +53,12 @@ var chat_view: Control
 var dock: CabinetDock
 var packs: CabinetPacks
 
+## M48.6e: Auto's dock in the deck (a child of the frame, in the Arcade dock's place), its XP bar
+## on the view's bottom edge and its level-up stage (children of the host over the glass).
+var auto_dock: CabinetAutoDock
+var xp: CabinetXp
+var levels: CabinetLevels
+
 
 ## The cabinet's chat in place of the rail's (no drawing layer behind the rows, no reply box).
 func _build_chat() -> void:
@@ -69,7 +75,7 @@ func _place_chat(l: Dictionary) -> void:
 
 func _exit_tree() -> void:
 	super()
-	for n: Node in [glass, plate, player_hud, packs]:
+	for n: Node in [glass, plate, player_hud, packs, xp, levels]:
 		if n != null and is_instance_valid(n):
 			n.queue_free()
 
@@ -88,7 +94,9 @@ func set_on(want: bool) -> void:
 		plate.call(&"note")
 	if packs != null and is_instance_valid(packs):
 		packs.visible = on
-		_bind_packs()
+	if levels != null and is_instance_valid(levels):
+		levels.visible = on
+	_bind_packs()
 
 
 ## The caption (in the deck, a child of the frame) and the corner plate (a child of the host,
@@ -108,6 +116,12 @@ func _ensure_parts() -> void:
 		dock.frame = self
 		dock.visible = false
 		add_child(dock)
+	if auto_dock == null:
+		auto_dock = CabinetAutoDock.new()
+		auto_dock.name = "AutoDock"
+		auto_dock.frame = self
+		auto_dock.visible = false
+		add_child(auto_dock)
 	var fresh := false
 	if plate == null or not is_instance_valid(plate):
 		plate = Plate.new()
@@ -122,6 +136,20 @@ func _ensure_parts() -> void:
 		packs.frame = self
 		host.add_child(packs)
 		fresh = true
+	if xp == null or not is_instance_valid(xp):
+		xp = CabinetXp.new()
+		xp.name = "CabinetXp"
+		xp.frame = self
+		xp.visible = false
+		xp.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		host.add_child(xp)
+		fresh = true
+	if levels == null or not is_instance_valid(levels):
+		levels = CabinetLevels.new()
+		levels.name = "CabinetLevels"
+		levels.frame = self
+		host.add_child(levels)
+		fresh = true
 	if fresh:
 		_order_over_view()
 
@@ -133,7 +161,7 @@ func _order_over_view() -> void:
 	if v == null:
 		return
 	var at := v.get_index() + 1
-	for n: Node in [glass, plate, packs]:
+	for n: Node in [glass, xp, plate, packs, levels]:   # M48.6e: the XP bar under the plate, the level stage last
 		if n != null and is_instance_valid(n) and n.get_parent() == host:
 			host.move_child(n, at)
 			at = n.get_index() + 1
@@ -190,13 +218,15 @@ func refresh() -> void:
 	_bind_packs()
 
 
-## The pack stage follows the live game's pick panel (made on the path's first use; none
-## between sessions or while the cabinet is off).
+## The pack stage (M48.6e: and the level stage) follows the live game's pick panel (made on the
+## path's first use; none between sessions or while the cabinet is off).
 func _bind_packs() -> void:
-	if packs == null or not is_instance_valid(packs):
-		return
 	var p: Variant = game.get(&"pick_panel") if on and game != null and is_instance_valid(game) else null
-	packs.bind(p as PickPanel if p != null and is_instance_valid(p) else null)
+	var panel: PickPanel = p as PickPanel if p != null and is_instance_valid(p) else null
+	if packs != null and is_instance_valid(packs):
+		packs.bind(panel)
+	if levels != null and is_instance_valid(levels):
+		levels.bind(panel)
 
 
 func _ensure_glass() -> void:
@@ -235,6 +265,9 @@ func apply_layout(l: Dictionary) -> void:
 		dock.queue_redraw()
 	if packs != null and is_instance_valid(packs):
 		packs.queue_redraw()
+	for n: CanvasItem in [auto_dock, xp, levels]:
+		if n != null and is_instance_valid(n):
+			n.queue_redraw()
 
 
 ## One art pixel in screen px.
