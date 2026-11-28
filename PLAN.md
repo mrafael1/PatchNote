@@ -1,4 +1,6 @@
-# Patch Notes - PLAN v9.5: Stage 2, the shooter grows
+# Patch Notes - PLAN v10: one dev session
+
+**v10 (2026-11-28, after M48.6f; campaign-rework-vision-2026-11-28):** **the campaign becomes one dev session that the player drives.** The session structure (a session, the AI talks, the next session) goes. From the first launch to the roguelike mode there is one flow of short beats: the AI is alone and wants a player, you type a word, it builds the square, movement, enemies and the gun in front of you, and then **you** choose what it works on (assets or gameplay first, which look, which HUD, which genre, what to build next). The player can always move, the AI's bubble repeats every line, there is no `play` gate, and play time follows the size of what was added. Choices are cards that expand into a preview when clicked. A full run of your game, with a boss, ends it. **Section 0.10 is the authority for v10 and replaces the session structure of S0 to S11**; the systems built so far (paths, docks, the Pixel look, the cabinet, the slide, bots, hashes) are reused. Built as M60a onward; the first playable slice is M60a + M60b. The header lines below ("Goal of this build", "Milestones continue from") describe v9 and stay for the record.
 
 **v9.5 (2026-11-28, after M51; replay-feedback-2026-11-27, ui-v4-pick-2026-11-27, ui-real-pixel-art-request):** **Stage 1 chains on its own, and the Pixel look gets its real UI.** S0 to S3 no longer wait for `play`: each one starts about a second after the AI's last line, and S0 hands the controls over with a slide that goes too fast until a wall stops it. Real choices (the body pick, the dash pick) still pause. From the S9 reveal, the Pixel look swaps the version rail for **the cabinet**: the game in an arcade frame with a slim marquee, a deck under it with the AI on camera and a dock per path, the dev-chat on the right, hearts and the dash ring on the player, and one corner plate with a skull and the bugs left. Packs open all at once, in rows. The owner approved the pixel mockup on 2026-11-28 (`.check/mockups/ui_v4/concept_pixel.html`). Built as M47.7a, M47.7b, then M48.6a to M48.6f. **Section 0.9 is the authority for v9.5.** The Stage 2 path preview (try a path's final form, then give a verdict) is not in v9.5; it is listed in section 9.
 
@@ -264,6 +266,167 @@ The owner shared a written plan for Stages 2 and 3 and answered the open points 
 | 6.34 / 6.39 packs (Pixel) | one press per pack | one press opens all, in rows |
 
 **Defaults (mine, to confirm at the next playtest):** the gate stays from S4 on; a Continue into S1-S3 gates once; the slide is 3x speed with a 2.0 s safety cap; the slide's line; the corner plate counts the session's fixed set (a `clear` goal) or its kills goal; the marquee shows "STAGE n · Sxx · title"; in the flat look nothing changes.
+
+---
+
+### 0.10 v10: one dev session (this section wins over older text)
+*Owner (2026-11-28), memory campaign-rework-vision-2026-11-28. Nothing here is built yet. Where this section and an older one disagree, this one wins; where it is silent, the older text and the As-built record still describe how a system works today.*
+
+**Why (owner):** the narrative is weak, and the storytelling and visuals are inconsistent. Sessions make the player someone who types `play` or 1 / 2 / 3 and then replays a similar room with one more mechanic. The player should feel connected to the game's development, and the first experience should be denser and cleaner, building up to the roguelike mode.
+
+#### 0.10.1 Rules (owner)
+
+1. **One flow.** The player never sees a session: no `play` gate, no debrief screen, no stage card, no session title. The AI adds or asks one thing at a time (a **beat**).
+2. **The player can always move** once the square can move, also while the AI talks or asks.
+3. **The AI's bubble repeats every line** the AI says; the chat keeps the log.
+4. **The player drives.** After the basics the AI asks what to work on first, assets or gameplay. Both happen, in the player's order. Inside gameplay the AI asks "where do we start?" and the player orders the items.
+5. **Choices are cards.** The cards are static. A click on a card expands it and plays its preview; one preview at a time. A second action confirms.
+6. **Changing your mind:** the look and the HUD can be picked again ("do you like it?" accepts a no). The genre is final once confirmed after its preview.
+7. **Play time follows the size of the addition.** One new enemy does not earn a minute of play. Longer play comes only with a big addition (a genre). Nothing is replayed to fill time.
+8. **Typed words get scripted answers** (no language model). Typing is free at the opening; once the square can move, answers are clicks or number keys, and Enter opens the chat.
+9. **The end:** one full run of the player's own game, with a boss. Then the roguelike mode.
+10. **Mascot:** the blob is the AI; no body pick for now (the other bodies stay in code). **The dash** is one of the gameplay items. **Juice** is not part of this rework; it comes later.
+
+#### 0.10.2 The flow
+
+Every line of the AI is a draft and the owner's to edit. Ids are for the plan; the builder may rename them. "Play" is how long the player plays with the new thing before the AI moves on (defaults of mine, see 0.10.6).
+
+**Opening (no game window yet; the chat and the blob only):**
+
+| Beat | What happens | Ends when |
+|---|---|---|
+| O1 Alone | The blob talks to itself, a few lines on a slow loop: "I'd love to make a game, but I've got no one to try it..." | the player types anything and presses Enter |
+| O2 A voice | The AI reacts to the word (0.10.3, the reply matcher): a greeting, a question, an insult, gibberish and silence each get their own lines | the AI has answered |
+| O3 The ask | "Do you want to play my game?" A no gets a funny answer and the ask again, several different times; anything like a yes passes | a yes |
+| O4 Joy | The AI bursts with joy (it has a player). The game window appears beside the chat | the window is in |
+
+**Basics (the game window; the dev desktop of today, flat look):**
+
+| Beat | What happens | Play |
+|---|---|---|
+| B1 The square | Only the square. It cannot move; it strains toward any key (as S0 today) | until the AI's lines end |
+| B2 Movement | The AI ships movement. On the player's next input the square shoots that way, too fast, until a wall stops it (the M47.7b slide, started by the next input instead of the last S0 try). "...too fast. fixing." Then normal movement | a few seconds of moving |
+| B3 Enemies, broken | The AI needs enemies and makes red squares. They touch the player and nothing happens (the hurtbox is off). The AI adds more to test, and more | until the arena is crowded |
+| B4 The fix | The AI fixes the hurtbox with the whole crowd on the player. The player dies at once. The AI apologises | the death |
+| B5 Again | The player respawns in an empty arena | at once |
+| B6 The gun | The AI ships shooting. Three enemies come; the player's first three kills (as S3 today) | 3 kills |
+
+**The road (the player's order; both branches always happen):**
+
+- **X1:** "What first: how it looks, or how it plays?" Two cards: ASSETS / GAMEPLAY. When the first branch is done the AI moves to the other one with a line of its own (after assets: "it's prettier. there is still no game in here."; after gameplay: "it plays. it still looks like a spreadsheet.").
+
+**Assets branch:**
+
+| Beat | What happens | Play |
+|---|---|---|
+| A1 The style | Three cards: PIXEL / MINIMAL / SPLAT. A click expands a card and plays its preview: the same short recorded fight, drawn in that look | none (roaming) |
+| A2 The look lands | Piece by piece, live, around the roaming player: every enemy that exists so far, then the player and its shots, then the map, then the frame around the game and the chat (1.7.1's transformation and its visual bugs, as S9 today) | roaming; a few enemies to see the look in a fight |
+| A3 "Do you like it?" | Yes keeps it. No goes back to A1 (the current look marked), and the new pick replaces it the same way, faster | none |
+| A4 The HUD | Three cards: ON THE PLAYER / PANEL / CORNER PLATE, each with a preview | none |
+| A5 The HUD lands | Piece by piece (health, then the dash or ammo, then the count), not all at once. The player roams and tries it; the AI asks "keep it, or try another?" until the player confirms | roaming; a few enemies |
+| A6 Done | The AI closes the branch and goes to the other one, or to the finale | — |
+
+**Gameplay branch:**
+
+| Beat | What happens | Play |
+|---|---|---|
+| G1 The genre | Three cards: ARCADE / AUTO / SURVIVAL. A click expands a card and plays its preview: a bot playing the finished genre at full power (Arcade: packs opening and a fuse; Auto: level-ups and an evolve; Survival: the revolver, reloads and pickups). Confirm is final | none |
+| G2 "Where do we start?" | Four items, all of them happen, in the player's order: ENEMIES / THE MAP / THE DASH / YOUR GENRE (named after the pick) | — |
+| G3 Enemies | The AI builds each new enemy in front of the player, one at a time: it appears alone, shows its trick, and the player kills it. Then the player's pick among Tank / Bomber / Lancer (the `fork_enemy` of today); the shielder, the sniper and the swarm all stay | one enemy at a time, about 10 s each |
+| G4 The map | The walls grow in around the player (as S4 today). Three cards for the level's shape (rooms / gauntlet / shifting, the `fork_layout` of today), each with a preview; the pick builds in live | a short walk through it |
+| G5 The dash | The AI gives each dash in turn for a few seconds (classic / grapple / teleport), then the pick and the aim question (`fork_dash`, `fork_dash_aim`) | a few seconds per dash |
+| G6 The genre, built with you | A scripted show of the genre's own mechanics, each step short. **Arcade:** a first pack, opened; six enemies fill the gauge and give another; duplicates rank a card up; the AI stacks the packs so a fuse happens ("I may have stacked that deck."). **Auto:** gems, a level-up pick; the AI pours gems so levels come fast; a scripted evolve. **Survival:** the revolver, a reload under pressure, an ammo crate, a found gun that runs dry, the battery. Then the first longer play of the campaign, with everything the genre has | steps of 10-30 s, then 60-90 s of free play |
+
+**Glitches (between beats, never a beat of their own):** the gravity steps, the inversion with its slow-mo and gravity through the screen survive as accidents. One fires during a transition or while the AI "thinks", lasts 15 s at most, and the AI reacts and fixes it. Two or three in the whole campaign, never during an ask.
+
+**Finale:**
+
+| Beat | What happens | Play |
+|---|---|---|
+| F1 One build | "Everything in. One build. Go." A full run on the player's game: their look, HUD, genre, enemies, map and dash | 3-4 min |
+| F2 The boss | The run ends on the boss (the Big Square of 1.10 / 1.12, tuned per path; unlimited retries at the boss, with the AI's help) | the fight |
+| F3 v1.0 | The AI ships v1.0. The roguelike mode opens | — |
+
+Target length for the whole first experience: 25 to 35 minutes (default of mine).
+
+#### 0.10.3 How it works
+
+**Beats and chapters.** A beat is data: what it adds (changes, rules, a skin piece), its cues, and its end condition. Default for the build: keep `SessionDef`, the cues and `SessionRunner` under the hood. The campaign becomes a few **chapters** (opening, basics, assets, each gameplay item, finale), each a `SessionDef` joined to the next by the no-reload swap of M47.6c2, with no hold and no debrief, and with their order decided by answers. The M60a builder reads the code first and confirms this or reports a better unit before building.
+
+**Never frozen.** Lines are said while the sim runs. The sim pauses only for: the pause menu; an expanded preview (the player cannot see the square under it); a genre's own pick panel (packs, level-ups, as today); the death and respawn (1.5 s at most). A boot or Continue resumes at the last checkpoint with a line from the AI and no gate.
+
+**Asks are safe.** An ask opens only on an empty arena, and nothing spawns while it is open. The player roams meanwhile.
+
+**Answers are inputs.** An answer lands on a sim tick. A run is (seed, data, the answers in order with their ticks, start point). Tools and bots give their configured answers a fixed number of ticks after each ask opens (`--answer=` stays; the order of X1 and G2 is two new answers). Nothing reads a wall clock in gameplay.
+
+**Input.** Before `movement` exists every key types into the chat. After it: Enter opens the chat input, Enter or Esc closes it, and while it is open the square gets no input. Clicks and 1 / 2 / 3 answer an open ask. A genre's pick panel owns 1 / 2 / 3 while it is open; an ask waits for it to close.
+
+**The reply matcher** (`ReplyBuckets`, data in `campaign/replies/`). The text is lowercased, accents and punctuation dropped, then matched to a bucket by word lists: yes, no, hello, a question, an insult, praise, the game's or the AI's name, gibberish, empty, too long, and a fallback. English and French words. Each bucket holds several lines, given in order by a counter (no RNG). O2 and O3 use it; later, a line typed in the chat with no ask open gets a short answer from the same buckets.
+
+**The bubble.** Every `say` goes to the chat and to the bubble (the cabinet's caption when the cabinet is up). No line is chat-only.
+
+**Choice cards and tapes.** A `ChoiceCard` row replaces today's fork rows and preview boxes: static cards, one expanded at a time, a confirm action. A preview is a **tape**: a bot run recorded by a tool (`tools/record_tape.gd`: entity kinds, positions and states at a fixed rate; data, no image file) and replayed as drawings by a `TapePlayer` that uses the look's own drawing code. The look cards share one tape drawn three ways; the HUD cards share one tape with each HUD drawn over it; each genre has its own tape, drawn in the current look. A tape is illustration: it reads no RNG and never touches the sim. `check.ps1` only checks that every tape loads and plays.
+
+**Looks.** The three looks of 1.7 (Pixel / Minimal / Splat), each landing piece by piece through the skin cues of 1.7.1. Only Pixel is built today. A look is a drawing kit for the bodies, the shots, the map, the frame and the genre's UI.
+
+**HUD styles.** A style decides where the vitals show (health, the dash or ammo, the count): ON THE PLAYER (as M48.6b), PANEL (in the deck, beside the dock) or CORNER PLATE (plates on the view's corners). The genre's own UI (the dock, the pack rows, the level-up cards, the evolve and fuse moments) is the same in every style and is drawn with the look's kit. With no look yet (gameplay first) the HUD is today's flat one.
+
+**Save and versions.** The save gains `campaign.beat` (the last finished beat; additive, as every schema change). Continue resumes there, with the world rebuilt from the beats done and the answers given. Each beat that ships something bumps the version and prints a patch line, as sessions do today.
+
+**Determinism.** Every campaign ref is re-recorded on purpose, milestone by milestone, in a new `.check/ref_<milestone>/` folder; the owner's OK for v10 covers these. The legacy loop's refs (`runhash_m41*`) must not move. Until M68 the old sessions stay reachable by `--session=` and keep their refs.
+
+#### 0.10.4 What happens to what exists
+
+| Piece | In v10 |
+|---|---|
+| `SessionDef`, cues, `SessionRunner`, the no-reload swap | kept, as the chapters under the beats |
+| The play gate, `before_play` lines, `auto_start` | gone from the campaign at M60 (no chapter holds); code removed at M68 |
+| The debrief, stage cards, the cooking chat, S7's three tastes | gone; forks become asks in the flow, the tastes become G1's tapes |
+| The slide (M47.7b) | kept; started by the first input after movement lands |
+| S2's overrun | becomes B3 / B4 (the broken hurtbox, then the death) |
+| `fork_mascot` | not asked; the blob is the default; the bodies stay in code |
+| `fork_dash`, `fork_dash_aim`, `fork_enemy`, `fork_layout`, `fork_path`, `fork_hud` | kept as data; asked as cards at G5, G3, G4, G1, A4 |
+| `look_1` and the parked `fork_look` | the look pick returns as A1, over the three code-drawn looks |
+| The three paths, their depth, the docks and their animations (M50.x, M48.6d-f) | kept; shown in G6 and the finale |
+| The cabinet (M48.6a-f) | the Pixel look's frame; it lands as the last piece of A2 |
+| The dev desktop (M47.6b), the flat HUD | what the game looks like before a look is picked |
+| Gravity steps, the inversion, gravity through the screen (M52) | glitches between beats |
+| The boss (M53), without the RPG switch | F2; the 50 % RPG switch stays parked |
+| The title, options and pause menus | kept; no title on the first launch |
+| Bots, `run_hash.gd`, `bot_runs.gd`, the gates | kept; they answer asks as inputs |
+| M52, M53, M54 as written | replaced by M64, M65 and the playtests below |
+
+#### 0.10.5 Milestones
+
+Each is one PR and ends playable. Presentation milestones gate on "no ref changed"; the others record their new refs. Windowed captures for everything the player sees.
+
+| # | Milestone | What it builds |
+|---|---|---|
+| M60a | **The opening** | chapters with no hold; the chat-only start; `ReplyBuckets`; O1 to O4; the bubble repeats every line; the chat-focus input |
+| M60b | **The basics** | B1 to B6: the slide on the next input, the broken hurtbox, the death and respawn, the gun and three kills; `campaign.beat` and Continue. **Playtest G15: the slice** |
+| M61 | **Cards and tapes** | `ChoiceCard`, `record_tape.gd`, `TapePlayer`; X1 |
+| M62a | **Assets: the look** | A1 to A3 on Pixel (Minimal and Splat cards shown as "not built yet" until M66 / M67) |
+| M62b | **Assets: the HUD** | A4 to A6: the three HUD styles on Pixel |
+| M63a | **Gameplay: the genre** | G1 with its three tapes; G2 |
+| M63b | **Gameplay: enemies, map, dash** | G3 to G5 |
+| M63c | **Gameplay: the genre shows** | G6 for Arcade, Auto and Survival |
+| M64 | **Glitches** | the gravity pieces as accidents between beats |
+| M65 | **The finale** | F1 to F3 with the boss. **Playtest G16: the whole flow on Pixel** |
+| M66 | **Minimal** | the look and its frame (a mockup to the owner first) |
+| M67 | **Splat** | the look and its frame (a mockup to the owner first) |
+| M68 | **Clean-up** | the old sessions, the gate and the debrief removed; this plan archived and rewritten as one document |
+
+#### 0.10.6 Defaults (mine, to confirm at G15 or in review)
+
+- **Play sizes:** a small addition (one enemy, one HUD piece) about 10 s; a medium one (the dash, the map, a mechanic step) 10 to 30 s; a genre 60 to 90 s; the finale 3 to 4 min plus the boss; the whole flow 25 to 35 min.
+- **B3 / B4:** "the hurtbox isn't working" is read as: enemies cannot hurt the player, the AI keeps adding them, and the fix kills the player at once.
+- **Previews pause the sim** while a card is expanded.
+- **G3:** the Tank / Bomber / Lancer pick stays a pick and the three later enemies all stay, as today.
+- **The title** shows from the second launch on, with Continue; never on the first launch.
+- **Old saves:** campaign progress from the session structure starts the new flow at O1 (settings kept); nothing in the save is deleted.
+- **The boss** has no RPG switch in the first experience.
+- **Minimal and Splat** show as cards that cannot be picked until they are built.
+- **Typing in the chat mid-game** gets short scripted answers.
 
 ---
 
@@ -2668,6 +2831,7 @@ Built in the `build/m48-6f` worktree on top of M48.6e (ddb5a0b). `BUILD = "M48.6
 ---
 
 ## 9. Still open (each with a proposed default)
+- **v10 defaults (ask at G15 or in review; full list in 0.10.6):** play sizes (about 10 s for a small addition, 10-30 s for a medium one, 60-90 s for a genre, 3-4 min plus the boss for the finale; 25-35 min in all): right? Is the broken hurtbox read correctly (enemies cannot hurt you, the AI adds more, the fix kills you at once)? A preview pauses the game while its card is expanded: fine? The Tank / Bomber / Lancer pick stays a pick and the three later enemies all stay: fine, or keep / bin each enemy? The title shows from the second launch on: fine? An old save starts the new flow at the opening (settings kept): fine? The boss has no RPG switch in the first experience: fine, and where does the RPG go? Minimal and Splat show as cards that cannot be picked until they are built: fine? Lines typed in the chat mid-game get short scripted answers: wanted?
 - **M48.6f defaults (ask at the next playtest):** "battery: n of 3" counts the batteries taken out of the session's scripted drops (only S11 has them): right? The battery tile shows only once a passive runs on a battery: or always on Survival? The gun's name is in the dock, not over the head (the mockup had both): fine? The rail's files stay (the cabinet's base, reading, chat and camera still use them); delete or rename them in a later refactor?
 - **M48.6e defaults (ask at the next playtest):** EVOLVE is a 4th card beside the three draws (the game's offer, unchanged): fine, or should it take a card's place (that changes what a level-up offers and moves every Auto ref)? The evolve moment takes 4 s of paused time: too long? Every level-up's cards fly to the dock (0.62 s): fine? The gems flying into the XP bar: readable or busy?
 - **M48.6d defaults (ask at the next playtest):** one press opens every stacked pack and the stage ends only when the last row is picked: fine, or a way to stop after one? The rows behind are face-down and a row's cards are drawn when the row before is picked (today's draw order, so no hash moves): fine, or deal every row at once (that changes what packs offer and moves every Arsenal ref)? A card says a short form and the full line stands under the row: readable, or bigger cards with fewer on screen? The "which card goes out" step and the AI's gift keep the old panel: redo them in the cabinet's style in M48.6e/f? A click on the dock's pack opens the packs too: keep?
