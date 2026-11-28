@@ -1,3 +1,17 @@
+# Next playtest: M48.6e, the Auto dock (fifth of six UI steps)
+
+What changed since M48.6d (play S9 on Auto past its `skin ui` moment, then S10 on Auto until a gun reaches rank 6 with its passive, and evolve it):
+- **The XP bar is on the screen's bottom edge.** A gold "LV n" plate, a segmented green bar that fills as you pick up gems (each gem flies into it), the percent at its end ("UP!" in gold when a level-up waits), and over it what the next level brings: "NEXT LEVEL: PICK 1 OF 3", or in pink "EVOLVE NEXT: PISTOL + HASTE > MINIGUN".
+- **The Auto dock.** In the deck, right of the AI's caption: one cartridge per gun (its icon, its name, six level lights; gold lights and MAX at rank 6; a small crown on a rare gun; a pink READY on the gun the next level will evolve), then one round-top token per passive (pink lights). A free slot is dashed with "GUN" or "PASSIVE" inside it. Right of them a short hint: the next evolve pair, or EVOLVED / HOTFIXED once made. The old small ITEMS panel is gone from the deck.
+- **Level-ups are cards in the cabinet.** "LEVEL n", then one card per choice: a gun as a cartridge card (NEW, MAX, GIFT tags), a passive as a round-top token card (READY when it completes an evolve), EVOLVE as a burning forge card. Keys 1-4 or click; the card you point at rises and its full line is written under the row. Your pick flies into its slot and the slot flashes "LV 3 > 4".
+- **The evolve moment.** Pick EVOLVE: your gun and its passive fly up out of the dock, stand over a forge, spiral into the fire, a flash and a shake, the evolved cartridge slams in under an "EVOLVED!" stamp with the recipe, then drops into the gun's slot.
+- **The hotfix.** When the AI patches the evolved gun down, a small HOTFIX slip sits on its cartridge.
+- **With reduce flashing:** fades only. **Before S9, and with no look, nothing changes.**
+
+One-liners (defaults taken): EVOLVE is a 4th card next to the three: fine, or should it replace one? Is the evolve moment (4 s, paused) too long? Do the gems flying into the bar help or distract?
+
+---
+
 # Next playtest: M48.6d, the Arcade dock and packs (fourth of six UI steps)
 
 What changed since M48.6c (play S9 on Arcade past its `skin ui` moment, then S10 on Arcade; let two or three packs stack before you open them, and fuse once):

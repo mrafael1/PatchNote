@@ -152,6 +152,9 @@ var _line_gap: Control             ## M50.7 review: room between a pack's title 
 var hand_target: Callable
 ## M48.6d: the cabinet's pack stage (CabinetFrame binds it; null with no cabinet).
 var stage: CabinetPacks
+## M48.6e: the cabinet's level-up stage (CabinetFrame binds it; null with no cabinet).
+var levels: CabinetLevels
+var _level_built := false
 var _dim: ColorRect
 var _hits: Control                 ## M48.6d: the staged pack's hit buttons (placed by the stage's rects)
 var _staged_built := false
@@ -248,6 +251,11 @@ func is_open() -> bool:
 ## M48.6d: the cabinet's pack stage draws this offer (a pack, not a give step, the cabinet live).
 func staged() -> bool:
 	return stage != null and is_instance_valid(stage) and offer != null and offer.pack and not offer.give_step and stage.live()
+
+
+## M48.6e: the cabinet's level stage draws this offer (a dressed level-up, the cabinet live).
+func level_staged() -> bool:
+	return levels != null and is_instance_valid(levels) and dressed() and levels.live()
 
 
 ## M50.2a: a 1-card pack, applied by the PathRunner without a pause: its line shows for
@@ -425,8 +433,9 @@ func _build() -> void:
 	_fuse_faces.clear()
 	_hand_link = 0
 	_staged_built = staged()
+	_level_built = level_staged()
 	var on_stage := _staged_built and _replacing < 0
-	_dim.visible = not on_stage
+	_dim.visible = not (on_stage or _level_built)
 	_pack_art.visible = not _staged_built
 	# M50.7 review: a pack's lifted card (its tier plate) cleared the title only by a few px.
 	_line_gap.custom_minimum_size.y = 26.0 if offer.pack and not offer.give_step and _replacing < 0 else 0.0
@@ -469,6 +478,13 @@ func _build() -> void:
 		_build_fuse_faces()
 		return
 	_line.text = offer.line + waiting_text()
+	if dressed() and _level_built:   # M48.6e: the level stage draws the cards; these are its hit areas
+		_line.visible = false
+		for i in offer.cards.size() + (1 if has_evolve() else 0):
+			_add_hit(choose.bind(i))
+		_place_hits()
+		levels.dealt(self)
+		return
 	if dressed():
 		_build_dressed(hints)
 		return
@@ -541,9 +557,10 @@ func _add_hit(on_press: Callable) -> void:
 
 ## M48.6d: the hit areas follow the stage's cards (the window can resize under an open pack).
 func _place_hits() -> void:
-	if stage == null or not is_instance_valid(stage) or _buttons.is_empty():
+	var src: CabinetPacks = levels if _level_built else stage   # M48.6e: or the level stage's cards
+	if src == null or not is_instance_valid(src) or _buttons.is_empty():
 		return
-	var rects := stage.hit_rects(_buttons.size())
+	var rects := src.hit_rects(_buttons.size())
 	for i in _buttons.size():
 		if _buttons[i].get_parent() == _hits:
 			_buttons[i].position = rects[i].position
@@ -1048,7 +1065,11 @@ func _process(delta: float) -> void:
 		_build()
 		if _locked_for <= 0.0 and _intro <= EPS and _outro <= EPS and _fusing <= 0.0:
 			_unlock()
-	if _staged_built:
+	if offer != null and dressed() and _level_built != level_staged() and _outro <= EPS:   # M48.6e: the same for a level-up
+		_build()
+		if _locked_for <= 0.0:
+			_unlock()
+	if _staged_built or _level_built:
 		_place_hits()
 	if _intro > EPS:   # M50.7: the pack drops and tears; the deal and the lock wait for it
 		var was := beat_phase()
@@ -1141,6 +1162,8 @@ func dismiss() -> void:
 		_toast.visible = false
 	if stage != null and is_instance_valid(stage):
 		stage.closed()
+	if levels != null and is_instance_valid(levels):
+		levels.closed()
 	RunState.set_pause(PAUSE, false)
 
 
@@ -1222,6 +1245,14 @@ func choose(i: int) -> void:
 		if on_stage:
 			stage.picking(self, i)
 		_update_reveal()
+		return
+	if beats and _level_built and level_staged():   # M48.6e: the card's flight, or the evolve moment, still paused
+		for b in _buttons:
+			b.disabled = true
+		_outro_pick = i
+		_outro_total = levels.outro_for(i)
+		_outro = _outro_total
+		levels.picking(self, i)
 		return
 	_land_pick(i)
 

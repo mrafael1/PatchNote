@@ -451,7 +451,9 @@ func test_the_cabinet_is_presentation_only() -> void:
 			"res://ui/cabinet/cabinet_player_hud.gd", "res://ui/cabinet/cabinet_chat.gd",
 			"res://ui/cabinet/cabinet_chat_view.gd", "res://systems/skins/art/cabinet_art.gd",
 			"res://ui/cabinet/cabinet_dock.gd", "res://ui/cabinet/cabinet_packs.gd", "res://ui/cabinet/cabinet_card.gd",
-			"res://systems/skins/art/arcade_art.gd", "res://systems/skins/art/arcade_paint.gd"]:
+			"res://systems/skins/art/arcade_art.gd", "res://systems/skins/art/arcade_paint.gd",
+			"res://ui/cabinet/cabinet_xp.gd", "res://ui/cabinet/cabinet_auto_dock.gd", "res://ui/cabinet/cabinet_levels.gd",
+			"res://systems/skins/art/auto_art.gd", "res://systems/skins/art/auto_paint.gd"]:
 		var code := PackedStringArray()
 		for line in FileAccess.get_file_as_string(path).split("\n"):
 			var cut := line.find("#")

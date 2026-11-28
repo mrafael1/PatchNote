@@ -31,7 +31,8 @@ const CARD_H := 109
 const MINI_W := 24
 const MINI_H := 30
 ## A tier's fx ramp (bursts, rings, sparks).
-const TIER_FX := {&"common": &"white", &"rare": &"gold", &"epic": &"epic", &"fuse": &"fuse"}
+const TIER_FX := {&"common": &"white", &"rare": &"gold", &"epic": &"epic", &"fuse": &"fuse", &"passive": &"warm",
+		&"evo": &"evolve"}   ## M48.6e: + the two Auto tiers
 ## The small flying card's colours per tier: [main, light, shade].
 const MINI := {&"common": ["#6a5290", "#8a76a8", "#4e3866"], &"rare": ["#ffd84a", "#fff0a0", "#c98a2e"],
 		&"epic": ["#c79bff", "#ecdcff", "#7a4fd0"], &"fuse": ["#ff6b8a", "#ffc0d0", "#c23f6e"]}
@@ -70,6 +71,11 @@ static func fx_ramp(ramp: StringName) -> Dictionary:
 
 static func tier_ramp(tier: StringName) -> StringName:
 	return TIER_FX.get(tier, &"white")
+
+
+## M48.6e: a tier's card layout (Arcade's four, AutoArt's passive and evo; common otherwise).
+static func layout(tier: StringName) -> Dictionary:
+	return ArcadeArt.CARD_LAYOUT.get(tier, AutoArt.CARD_LAYOUT.get(tier, ArcadeArt.CARD_LAYOUT[&"common"]))
 
 
 # --- The compositor -------------------------------------------------------------------------------
@@ -169,7 +175,7 @@ static func grid_tex(key: String, grid: Array, ramp: Dictionary) -> ImageTexture
 
 ## A tier's frame at shimmer phase `phase` (0 the still one; common has one).
 static func frame_tex(tier: StringName, phase: int) -> ImageTexture:
-	var c: Dictionary = ArcadeArt.CARD.get(tier, ArcadeArt.CARD[&"common"])
+	var c: Dictionary = ArcadeArt.CARD.get(tier, AutoArt.CARD.get(tier, ArcadeArt.CARD[&"common"]))   # M48.6e: + Auto's
 	var frames: Array = c.frames
 	var p := posmod(phase, frames.size())
 	return grid_tex("frame:%s:%d" % [tier, p], frames[p], c.ramp)
@@ -306,7 +312,7 @@ static func overlay_tex(spec: Dictionary) -> ImageTexture:
 			spec.get("pips", []), spec.get("recipe", "")]
 	return texture(key, func() -> Image:
 		var img := canvas(CARD_W, CARD_H)
-		var l: Dictionary = ArcadeArt.CARD_LAYOUT[tier]
+		var l := layout(tier)
 		if int(spec.get("rank", 0)) > 0:
 			_rank_chip(img, int(l.body[0]) + 2, int(l.body[1]) + 1, int(spec.rank))
 		var cap := String(spec.get("key", ""))
@@ -336,7 +342,7 @@ static func overlay_tex(spec: Dictionary) -> ImageTexture:
 static func pips_hot_tex(tier: StringName, pips: Array) -> ImageTexture:
 	return texture("hot:%s:%s" % [tier, pips], func() -> Image:
 		var img := canvas(CARD_W, CARD_H)
-		var l: Dictionary = ArcadeArt.CARD_LAYOUT[tier]
+		var l := layout(tier)
 		var nxt: Dictionary = CabinetArt.ORN[&"seg_next"]
 		for i in range(int(pips[0]), mini(6, int(pips[1]))):
 			blit(img, nxt.grid, SEG_HOT, int(l.pips[0]) + i * int(l.pipStep), int(l.pips[1]))

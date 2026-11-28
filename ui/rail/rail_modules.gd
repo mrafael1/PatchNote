@@ -63,7 +63,10 @@ func shown_modules() -> Array[StringName]:
 				out.append(&"path")
 			if sn.path.pack.on and (all or cells.has(&"pack")):
 				out.append(&"pack")
-		&"items", &"ammo":
+		&"items":
+			if all:   # M48.6e: the cabinet shows Auto in its own dock and XP bar (CabinetAutoDock, CabinetXp)
+				out.append(&"path")
+		&"ammo":
 			out.append(&"path")
 	return out
 
@@ -116,7 +119,8 @@ func _draw() -> void:
 			else:
 				_empty(cells.pack, "PACK")
 		&"items":
-			_items(cells.path, sn.path.items)
+			if not l.get("cabinet", false):   # M48.6e: the cabinet's Auto dock shows them
+				_items(cells.path, sn.path.items)
 		&"ammo":
 			_ammo(cells.path, sn.path.ammo)
 		_:

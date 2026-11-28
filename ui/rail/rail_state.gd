@@ -237,9 +237,13 @@ static func _items(runner: Node, lo: Loadout, def: PathDef) -> Dictionary:
 		# M50.4a (Auto depth T7): every weapon (passive-mode ones too) in the shared weapon
 		# slots; the passive slots are the items' (M50.4b).
 		for w in lo.weapons():
-			weapons.append({"title": w.def.title, "rank": w.rank, "icon": w.def.icon, "evo": w.def.is_evolution()})
+			# M48.6e: the cabinet's cartridges also read the id, the tier, the live launch numbers
+			# and the shots a second (an aimed gun's; 0 for a passive-mode one).
+			weapons.append({"title": w.def.title, "rank": w.rank, "icon": w.def.icon, "evo": w.def.is_evolution(),
+					"id": w.def.id, "tier": w.def.rarity, "launch": not w.launch.is_empty(),
+					"rate": 0.0 if w.def.is_passive() else PathRunner.fire_rate(float(w.value(&"cooldown")))})
 		for it in lo.items:   # M50.4b: the passive items, rank = their level
-			passives.append({"title": it.def.title, "rank": it.level, "icon": it.def.icon})
+			passives.append({"title": it.def.title, "rank": it.level, "icon": it.def.icon, "id": it.def.id})
 		passive_slots = def.max_items
 	else:
 		for w in lo.slots:
@@ -255,7 +259,49 @@ static func _items(runner: Node, lo: Loadout, def: PathDef) -> Dictionary:
 			"xp": float(meter.call(&"progress")) if meter != null and meter.has_method(&"progress") else 0.0}
 	if def.shared_slots:
 		_preview(d, runner, lo)   # M50.4f: the open level-up's focused choice
+		_auto_more(d, runner, lo, def)
 	return d
+
+
+## M48.6e (the cabinet's XP bar and Auto dock): the gems toward the next level (`gems`, `need`),
+## a level-up owed (`owed`), how many choices the next level-up shows (`next_choices`), the evolve pair (`evo`: {ready,
+## from, catalyst, into, from_title, cat_title, into_title}, {} none) and the evolved weapons
+## the AI's live nerf already patched (`nerfed`). Reads only: PickOffer.candidate and the
+## PathRunner's evolve_option / steer draw nothing.
+static func _auto_more(d: Dictionary, runner: Node, lo: Loadout, def: PathDef) -> void:
+	var meter: RefCounted = runner.call(&"meter")
+	d.gems = int(meter.get(&"gems")) if meter != null else 0
+	d.need = int(meter.call(&"next_need")) if meter != null and meter.has_method(&"next_need") else -1
+	d.owed = runner.has_method(&"pending_picks") and int(runner.call(&"pending_picks")) > 0
+	var n := 0
+	if runner.has_method(&"offer_pool"):
+		var pool: Array[StringName] = runner.call(&"offer_pool")
+		for id in pool:
+			if not PickOffer.candidate(lo, def, id).is_empty():
+				n += 1
+	var ev: Dictionary = runner.call(&"evolve_option") if runner.has_method(&"evolve_option") else {}
+	d.next_choices = (mini(3, n) if n > 0 else 2) + (0 if ev.is_empty() else 1)
+	d.evo = {}
+	var from: StringName = &""
+	if not ev.is_empty():
+		from = ev.from
+	elif runner.has_method(&"evolve_live") and bool(runner.call(&"evolve_live")):
+		var made: Variant = runner.get(&"evolutions")
+		if made is Array and (made as Array).size() < PathRunner.MAX_EVOLUTIONS:
+			from = runner.call(&"steer", lo)
+	if from != &"":
+		var into := WeaponDB.get_weapon(WeaponDB.evolution_for(from))
+		var base := WeaponDB.get_weapon(from)
+		if into != null and base != null:
+			var it := WeaponDB.item(into.catalyst)
+			d.evo = {"ready": not ev.is_empty(), "from": from, "catalyst": into.catalyst, "into": into.id,
+					"from_title": base.title, "cat_title": it.title if it != null else String(into.catalyst),
+					"into_title": into.title}
+	var nerfed: Array[StringName] = []
+	var nerf: Variant = runner.get(&"nerf")
+	if nerf is Dictionary and not (nerf as Dictionary).is_empty() and float((nerf as Dictionary).get("t_landed", -1.0)) >= 0.0:
+		nerfed.append(StringName((nerf as Dictionary).id))
+	d.nerfed = nerfed
 
 
 
