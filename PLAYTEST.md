@@ -1,3 +1,22 @@
+# Next playtest: M48.6f, the Survival dock (last of six UI steps: the whole cabinet)
+
+What changed since M48.6e (play S9 on Survival past its `skin ui` moment, then S10 and S11 on Survival; let the revolver run dry and reload, pick up a gun from a crate, and in S11 take the batteries):
+- **The Survival dock.** In the deck, right of the AI's caption: the gun tile (the held gun's art, its name, a gold rank chip, rank pips, a SIDEARM or FOUND tab), then the revolver's cylinder (six chambers, brass when loaded, dark when spent; an orange arc fills around it while it reloads; "4/6" or "RELOAD" under it). A scavenged gun shows its ammo left instead ("18/24", a six-part bar, "LOW" in red near the end). Then the pickups: CRATES with the count taken, and once a passive runs on a battery its charge (seconds and a bar). A short hint at the end: "battery: 1 of 3" in S11, otherwise what crates or the sidearm do. The old small AMMO panel is gone.
+- **On you.** The rounds over your head are pixel pips now (lighting up in orange as the revolver reloads), clear of the dash ring; a gun's ammo left is a small number there; a battery cell sits beside you while a passive runs on one.
+- **Pickups fly to the dock.** A crate, a battery or ammo flashes where you take it and flies into its tile, which flashes with "+1", "FULL" or "+AMMO". With reduce flashing: the icon only fades where you took it.
+- **The rail is gone from the cabinet.** No small module panel is built any more on any path.
+
+**The whole cabinet, what to look at (S9 to S11):**
+- **Every path, from S9's reveal:** the frame, the marquee (stage, session, path, version plate), the CRT glass; hearts and the dash ring on you; the corner plate (bugs left, or on Survival a clock and the time left); the AI on its deck camera with a caption that types every line; the pixel dev-chat with bubbles, PATCH / HOTFIX slips and reply pills.
+- **Arcade:** the two-card hand and the package in the deck; one press opens every stacked pack in rows; the reveals; the fuse moment.
+- **Auto:** the XP bar on the screen's bottom edge; cartridges and tokens in the deck; level-ups as cards; the evolve moment; the HOTFIX slip.
+- **Survival:** the dock above, the pips over your head, the pickups flying in.
+- **With reduce flashing:** fades only, everywhere. **Before S9, and with no look, nothing changes.**
+
+One-liners (defaults taken): "battery: n of 3" counts the batteries you took out of the session's scripted ones (S11 has 3): right, or should it say something else? Does a pickup flying to the dock help or distract? Should the battery tile show before a passive runs on one?
+
+---
+
 # Next playtest: M48.6e, the Auto dock (fifth of six UI steps)
 
 What changed since M48.6d (play S9 on Auto past its `skin ui` moment, then S10 on Auto until a gun reaches rank 6 with its passive, and evolve it):

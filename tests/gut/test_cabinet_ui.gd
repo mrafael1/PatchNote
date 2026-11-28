@@ -121,27 +121,21 @@ func test_the_view_is_16_9_and_no_piece_overlaps_at_any_window() -> void:
 		for a: String in ["marquee", "view", "deck"]:
 			assert_true(frame.encloses(parts[a]), "%s: %s inside the cabinet" % [win, a])
 		assert_false(frame.intersects(l.chat), "%s: the chat stands beside the cabinet" % win)
-		# The rail's pieces, alive inside: the body and the modules in the deck.
+		# The rail's pieces, alive inside: the body in the deck's camera box.
 		var deck: Rect2 = l.deck
 		assert_true(deck.encloses(l.host), "%s: the camera box in the deck" % win)
 		assert_true((l.host as Rect2).encloses(l.blob), "%s: the body in the camera box" % win)
-		assert_true(deck.encloses(l.modules), "%s: the modules in the deck" % win)
-		assert_false((l.host as Rect2).intersects(l.modules), "%s: beside the camera" % win)
-		for id: StringName in l.cells:
-			assert_true((l.modules as Rect2).grow(1.0).encloses(l.cells[id]), "%s: %s in the module strip" % [win, id])
-		# M48.6b: KILLS / HP / DASH have no cell in the deck; the caption sits between the camera
-		# and the path's modules; the corner plate starts inside the view.
-		for gone: StringName in [&"kills", &"hp", &"dash"]:
-			assert_false(l.cells.has(gone), "%s: no %s cell in the deck" % [win, gone])
-		assert_true(l.cells.has(&"path"), "%s: the path's slot stays" % win)
-		for gone: StringName in [&"hand", &"pack"]:   # M48.6d: the Arcade dock stands there
-			assert_false(l.cells.has(gone), "%s: no %s cell in the deck" % [win, gone])
+		# M48.6f: no module strip and no cell (KILLS / HP / DASH are on the player and the corner
+		# plate, every path has its dock); the caption sits right of the camera; the corner plate
+		# starts inside the view.
+		assert_false(l.has("cells"), "%s: no rail module cell" % win)
+		assert_false(l.has("modules") or l.has("module_s"), "%s: no module strip" % win)
 		var cap: Rect2 = l.cap
 		assert_true(deck.encloses(cap), "%s: the caption in the deck" % win)
 		assert_false(cap.intersects(l.host), "%s: caption / camera" % win)
-		assert_false(cap.intersects(l.modules), "%s: caption / modules" % win)
 		assert_gt(cap.position.x, (l.host as Rect2).end.x, "%s: the caption is right of the camera" % win)
-		assert_lt(cap.end.x, (l.modules as Rect2).position.x + 1.0, "%s: the modules are right of the caption" % win)
+		assert_lt(cap.end.x, l.origin.x + (CabinetLayout.DECK.position.x + CabinetSurvivalDock.AT.x) * float(l.s) + 1.0,
+				"%s: the docks start right of the caption" % win)
 		assert_true(deck.has_point(l.mood), "%s: the mood plate in the deck" % win)
 		assert_true(view.has_point(l.plate), "%s: the corner plate inside the view" % win)
 		var chat: Rect2 = l.chat
@@ -380,26 +374,19 @@ func test_the_rail_pieces_live_on_inside_the_cabinet() -> void:
 	assert_not_null(cab.blob)
 	assert_eq(Rect2(cab.blob.position, cab.blob.size), l.blob as Rect2, "the body in the deck's camera box")
 	assert_false(h.game.hud._label.visible, "the HUD corner docks into the modules")
-	# M48.6b: only the path's modules dock in the deck; the reading still carries the others.
-	# M48.6d: on Arcade the hand and the packs are the Arcade dock's (test_cabinet_arcade.gd), not
-	# the docked HAND / PACK modules.
-	var shown: Array[StringName] = cab.modules.shown_modules()
-	assert_false(&"path" in shown, "Arcade's hand has no docked module")
-	assert_true(cab.dock.shown(), "the Arcade dock shows it")
+	# M48.6b-f: no rail module in the cabinet (M48.6f: none is built); the reading still carries
+	# everything. On Arcade the hand and the packs are the Arcade dock's (test_cabinet_arcade.gd).
+	assert_null(cab.modules, "no rail module is built")
+	assert_null(cab.get_node_or_null(^"Modules"))
+	assert_true(cab.dock.shown(), "the Arcade dock shows the hand")
 	assert_true((l.deck as Rect2).grow(1.0).encloses(cab.dock.rect()), "and stands in the deck")
 	assert_true(cab.snap.path.kind == &"hand", "the hand is still read (RailState)")
 	for m: StringName in [&"kills", &"hp", &"dash"]:
-		assert_false(m in shown, "%s has no module in the cabinet" % m)
-		assert_eq(cab.modules.cell_rect(m), Rect2(), "%s has no cell" % m)
 		assert_true(cab.snap[m].on, "%s is still read (RailState)" % m)
-	assert_lt(cab.ms(), cab.s(), "the modules draw smaller than on the rail")
-	assert_almost_eq(cab.ms(), CabinetLayout.MODULE_K, 0.0001)
-	assert_eq(cab.mpx(), 1.0)
-	# The frame draws (chrome, marquee, glass, modules) without an engine error.
+	# The frame draws (chrome, marquee, glass) without an engine error.
 	cab.chrome.queue_redraw()
 	cab.track.queue_redraw()
 	cab.glass.queue_redraw()
-	cab.modules.queue_redraw()
 	await wait_process_frames(3)
 	Skins.use(null)
 	assert_eq(t.input_row().get_parent(), t.chat.input_slot, "the look off: the input back in the chat")
@@ -453,7 +440,8 @@ func test_the_cabinet_is_presentation_only() -> void:
 			"res://ui/cabinet/cabinet_dock.gd", "res://ui/cabinet/cabinet_packs.gd", "res://ui/cabinet/cabinet_card.gd",
 			"res://systems/skins/art/arcade_art.gd", "res://systems/skins/art/arcade_paint.gd",
 			"res://ui/cabinet/cabinet_xp.gd", "res://ui/cabinet/cabinet_auto_dock.gd", "res://ui/cabinet/cabinet_levels.gd",
-			"res://systems/skins/art/auto_art.gd", "res://systems/skins/art/auto_paint.gd"]:
+			"res://systems/skins/art/auto_art.gd", "res://systems/skins/art/auto_paint.gd",
+			"res://ui/cabinet/cabinet_survival_dock.gd", "res://ui/cabinet/cabinet_pickups.gd"]:
 		var code := PackedStringArray()
 		for line in FileAccess.get_file_as_string(path).split("\n"):
 			var cut := line.find("#")

@@ -2,8 +2,16 @@ extends Node2D
 ## M48.6b: the HUD on the player in the cabinet (PLAN 0.9.2; the mockup's hearts and dashPie):
 ## a row of hearts over the head and a pixel ring around the body that fills as the dash
 ## cools down (mint when ready). On the Survival path the hearts sit under the feet: the rounds
-## are over the head (AmmoOverhead). It shows what the rail's HP and DASH modules showed, from
-## the same reading (RailState, the frame's snap).
+## are over the head. It shows what the rail's HP and DASH modules showed, from the same reading
+## (RailState, the frame's snap).
+##
+## M48.6f (the mockup's ammoHud): on the Survival path the rounds over the head are pixel pips,
+## one per chamber of the revolver's load (brass when loaded, dark when spent; while it reloads
+## they light up in orange, left to right, as the reload runs), in a row 3 art px clear of the
+## dash ring's top. A scavenged gun shows its ammo left in the kit's 3x5 digits (coral when low)
+## in the same place. A passive on a battery (S11's) shows a small cell beside the player,
+## filling with the charge left. The flat look's rounds (AmmoOverhead, added by the path) are
+## hidden while this HUD rides the player and shown again when it goes.
 ##
 ## The CabinetFrame adds it to the live player while the cabinet shows and frees it when it
 ## goes (no gameplay script knows it). Drawn on the view's art grid: one cell is CELL sim px
@@ -16,12 +24,35 @@ const UNDER := 13             ## on the Survival path
 const HEART_STEP := 8         ## a heart is 7 wide, 1 apart
 const MAX_HEARTS := 10
 const RING_R := 10
+## M48.6f: the rounds' row (art px from the player's centre): its top, a pip's size and step.
+const ROUNDS_Y := -19
+const PIP := Vector2i(3, 5)
+const PIP_STEP := 4
+const MAX_PIPS := 8
+## The battery cell beside the player (art px): its top-left, its size (the cap above it).
+const CELL_AT := Vector2i(14, -4)
+const CELL_SIZE := Vector2i(5, 9)
+const LOW := 0.3              ## a battery or a gun's ammo under this share reads low
+const C_LOADED := ["#fff0a0", "#ffd84a", "#c98a2e"]
+const C_SPENT := "#4e3866"
+const C_RELOAD := "#ff9a6b"
+const C_CHARGE := "#6cf0c2"
+const C_LOW := "#ff6b5a"
+const C_WELL := "#33254a"
+const C_AMMO := "#ffd84a"
 
 var frame: Node   ## the CabinetFrame
+var _hid: Node2D  ## the flat rounds this HUD hides (shown again when it goes)
 
 
 func _ready() -> void:
-	z_index = 40   # over the arena's bodies, under the rounds (AmmoOverhead 50)
+	z_index = 50   # over the arena's bodies (and where the flat rounds drew)
+
+
+func _exit_tree() -> void:
+	if _hid != null and is_instance_valid(_hid):
+		_hid.visible = true
+	_hid = null
 
 
 func reading() -> Dictionary:
@@ -56,10 +87,95 @@ func ring() -> Dictionary:
 	return {"on": bool(d.get("on", false)), "ready": bool(d.get("ready", true)), "frac": float(d.get("frac", 1.0))}
 
 
+## The dash ring's box in art px from the player's centre (its outer ink ring included).
+func ring_rect() -> Rect2i:
+	var r := RING_R + 1
+	return Rect2i(-r, -r, 2 * r + 1, 2 * r + 1)
+
+
+# --- M48.6f: the rounds and the battery -----------------------------------------------------------
+
+func _ammo() -> Dictionary:
+	var p: Dictionary = reading().get("path", {})
+	return p.get("ammo", {}) if p.get("kind", &"") == &"ammo" else {}
+
+
+## What the rounds show: {kind: &"pips" / &"count" / &"", n: pips (the load), lit: loaded pips,
+## reload: 0..1 (-1 not reloading), text: a scavenged gun's ammo left, low}.
+func rounds() -> Dictionary:
+	var out := {"kind": &"", "n": 0, "lit": 0, "reload": -1.0, "text": "", "low": false}
+	var d := _ammo()
+	if d.is_empty():
+		return out
+	var mag := int(d.get("magazine", 0))
+	if mag > 0:
+		out.kind = &"pips"
+		out.n = mini(mag, MAX_PIPS)
+		var reload := float(d.get("reload", -1.0))
+		out.reload = reload
+		out.lit = mini(int(out.n), floori(reload * int(out.n) + 0.0001)) if reload >= 0.0 else mini(int(d.get("mag", 0)), int(out.n))
+		out.low = reload < 0.0 and int(d.get("mag", 0)) <= 1
+		return out
+	if int(d.get("total", -1)) > 0:
+		out.kind = &"count"
+		out.text = str(maxi(0, int(d.left)))
+		out.low = float(d.left) <= float(d.total) * LOW
+	return out
+
+
+## The rounds' box in art px from the player's centre (empty with nothing to show).
+func rounds_rect() -> Rect2i:
+	var r := rounds()
+	match r.kind:
+		&"pips":
+			var w := int(r.n) * PIP_STEP - (PIP_STEP - PIP.x)
+			return Rect2i(-(w / 2), ROUNDS_Y, w, PIP.y)
+		&"count":
+			var w2 := String(r.text).length() * 4 - 1 + 2   # 3x5 digits, a 1-cell ink outline
+			return Rect2i(-(w2 / 2), ROUNDS_Y, w2, 7)
+	return Rect2i()
+
+
+## The battery beside the player: {on, frac 0..1 of its charge, low}.
+func battery() -> Dictionary:
+	var d := _ammo()
+	if d.is_empty() or String(d.get("battery_title", "")) == "" or float(d.get("battery", -1.0)) < 0.0:
+		return {"on": false, "frac": 0.0, "low": false}
+	var full := maxf(0.001, float(d.get("battery_full", 0.0)))
+	var f := clampf(float(d.battery) / full, 0.0, 1.0)
+	return {"on": true, "frac": f, "low": f < LOW}
+
+
+func battery_rect() -> Rect2i:
+	return Rect2i(CELL_AT + Vector2i(0, -1), CELL_SIZE + Vector2i(0, 1))
+
+
+## The flat rounds (the path's AmmoOverhead on this player) hide while the cabinet draws its own.
+func _hide_flat() -> void:
+	if _hid != null and is_instance_valid(_hid):
+		if _hid.visible:
+			_hid.visible = false
+		return
+	var p := get_parent()
+	var o: Node = p.get_node_or_null(^"AmmoOverhead") if p != null else null
+	if o is Node2D:
+		_hid = o as Node2D
+		_hid.visible = false
+
+
 func _process(_delta: float) -> void:
 	if global_rotation != 0.0:
 		global_rotation = 0.0
+	_hide_flat()
 	queue_redraw()
+
+
+func _px(cell: Vector2) -> Vector2:
+	return cell * CELL - Vector2(0.5, 0.5) * CELL
+
+
+func _box(at: Vector2i, size: Vector2i, col: Color) -> void:
+	draw_rect(Rect2(_px(Vector2(at)), Vector2(size) * CELL), col)
 
 
 func _draw() -> void:
@@ -73,6 +189,8 @@ func _draw() -> void:
 		var full: bool = r.ready or r.frac >= 1.0
 		CabinetArt.draw_ring(self, -half, RING_R, CELL, CabinetArt.c(&"mint") if full else CabinetArt.c(&"orange"),
 				1.0 if full else r.frac)
+	_draw_rounds()
+	_draw_battery()
 	var row := hearts()
 	if row.is_empty():
 		return
@@ -83,3 +201,44 @@ func _draw() -> void:
 	for i in row.size():
 		var cell := Vector2(at.x + i * HEART_STEP, at.y - (1 if beat and row[i] else 0))
 		CabinetArt.hud(self, &"heart" if row[i] else &"heart_empty", cell * CELL - half, CELL)
+
+
+func _draw_rounds() -> void:
+	var r := rounds()
+	var box := rounds_rect()
+	var ink := CabinetArt.c(&"ink")
+	if r.kind == &"pips":
+		for i in int(r.n):
+			var at := Vector2i(box.position.x + i * PIP_STEP, box.position.y)
+			_box(at, PIP, ink)
+			var inner := at + Vector2i(1, 1)
+			if i < int(r.lit):
+				if float(r.reload) >= 0.0:
+					_box(inner, Vector2i(1, 3), CabinetArt.hex(C_RELOAD))
+				else:
+					for k in 3:
+						_box(inner + Vector2i(0, k), Vector2i.ONE, CabinetArt.hex(C_LOADED[k]))
+			else:
+				_box(inner, Vector2i(1, 3), CabinetArt.hex(C_SPENT))
+	elif r.kind == &"count":
+		var at := _px(Vector2(box.position + Vector2i(1, 1)))
+		var t := String(r.text)
+		for d: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(-1, -1), Vector2(1, 1),
+				Vector2(-1, 1), Vector2(1, -1)]:
+			CabinetArt.draw_digits(self, t, at + d * CELL, CELL, ink)
+		CabinetArt.draw_digits(self, t, at, CELL, CabinetArt.hex(C_LOW if bool(r.low) else C_AMMO))
+
+
+func _draw_battery() -> void:
+	var b := battery()
+	if not b.on:
+		return
+	var ink := CabinetArt.c(&"ink")
+	_box(CELL_AT + Vector2i(1, -1), Vector2i(3, 1), ink)   # the cap
+	_box(CELL_AT, CELL_SIZE, ink)
+	var well := Vector2i(CELL_SIZE.x - 2, CELL_SIZE.y - 2)
+	_box(CELL_AT + Vector2i.ONE, well, CabinetArt.hex(C_WELL))
+	var f := float(b.frac)
+	var n := 0 if f <= 0.0 else maxi(1, roundi(f * well.y))
+	if n > 0:
+		_box(CELL_AT + Vector2i(1, 1 + well.y - n), Vector2i(well.x, n), CabinetArt.hex(C_LOW if bool(b.low) else C_CHARGE))

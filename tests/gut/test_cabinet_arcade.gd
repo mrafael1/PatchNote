@@ -156,12 +156,9 @@ func test_the_dock_shows_the_hand_where_the_modules_were() -> void:
 	var dock := cab.dock
 	assert_not_null(dock)
 	assert_true(dock.shown(), "the dock shows on Arcade")
-	# The rail's HAND / PACK modules have no cell in the cabinet any more.
-	var shown: Array[StringName] = cab.modules.shown_modules()
-	assert_false(&"path" in shown, "no docked HAND module")
-	assert_false(&"pack" in shown, "no docked PACK module")
-	assert_false(cab.layout.cells.has(&"hand"))
-	assert_false(cab.layout.cells.has(&"pack"))
+	# The rail's HAND / PACK modules are not built in the cabinet (M48.6f: no rail module at all).
+	assert_null(cab.modules, "no docked HAND / PACK module")
+	assert_false(cab.layout.has("cells"))
 	# One card: the first slot holds it (active), the second is EMPTY.
 	await _hand([[&"pistol", 1]])
 	var sl := dock.slots()
