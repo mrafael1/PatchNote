@@ -224,11 +224,11 @@ func test_s3_asks_the_dash_then_its_direction() -> void:
 	var h3 := await _hosted(S3)
 	var d3 := h3.game.debrief
 	d3.input_delay = 0.0
-	h3.game._on_report_ready(&"win")
-	for i in 2:
+	h3.game._on_report_ready(&"win")   # M61: with no asks run (the cap's fallback), X1 first
+	for i in 3:
 		d3.finish_lines()
 		assert_eq(d3.phase, DebriefScreen.FORK, "fork %d" % (i + 1))
-		assert_eq(d3.fork().id, [&"fork_dash", &"fork_dash_aim"][i])
+		assert_eq(d3.fork().id, [&"fork_road", &"fork_dash", &"fork_dash_aim"][i])
 		_key(&"choose_1")
 		await wait_process_frames(1)
 		assert_eq(d3.picks.size(), i + 1)

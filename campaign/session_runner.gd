@@ -97,6 +97,27 @@ func say(line: Line) -> void:
 	line_queued.emit(line)
 
 
+## M61 (PLAN v10 0.10.3): a line said next, before the waiting ones (an ask's question, its
+## answer's line). Speech only (real time).
+func say_next(line: Line) -> void:
+	if muted or line == null:
+		return
+	line = with_keys(line)
+	_queue.push_front(line)
+	line_queued.emit(line)
+
+
+## M61: drops the lines still waiting (stale once the set they talk about is dead: B6's kill
+## lines when its asks begin). Speech only.
+func drop_queued() -> void:
+	_queue.clear()
+
+
+## M61: drops one waiting line (an ask's question once it is answered). Speech only.
+func unqueue(line: Line) -> void:
+	_queue.erase(line)
+
+
 ## The lines waiting their turn, oldest first (the intro, queued before anyone listens).
 func queued_lines() -> Array[Line]:
 	return _queue.duplicate()

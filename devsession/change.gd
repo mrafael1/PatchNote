@@ -14,8 +14,10 @@ extends Resource
 ## (the v6 sets, under campaign names). Never the v6 `stages` kind: no genre, campaign only.
 ## hud: the HUD style (PLAN v9 1.8, fork_hud, asked in S11 at M51); its take's id is in HUDS.
 ## Nothing reads the answer until S12 (M53).
+## road: what the game grows first (PLAN v10 0.10.3, X1, fork_road, M61); its take's id is in ROADS.
+## Saved only (CampaignDB.road_first); M62/M63 route on it.
 const KINDS: Array[StringName] = [&"patch", &"enemy", &"look", &"basic", &"stages", &"mascot", &"dash",
-		&"dash_aim", &"path", &"layout", &"hud"]
+		&"dash_aim", &"path", &"layout", &"hud", &"road"]
 ## The HUD styles a hud change can pick (M51; the styles themselves come with M53).
 const HUDS: Array[StringName] = [&"clean", &"arcade", &"onyou"]
 ## The mascot bodies a mascot change can pick (MascotBody.IDS draws them).
@@ -24,6 +26,8 @@ const MASCOTS: Array[StringName] = [&"cursor", &"window", &"blob"]
 const DASHES: Array[StringName] = [&"classic", &"grapple", &"teleport"]
 ## Where the dash goes (M42.2): along the player's aim, or along the move direction.
 const DASH_AIMS: Array[StringName] = [&"aim", &"move"]
+## M61: X1's two roads: how it looks first, or how it plays first.
+const ROADS: Array[StringName] = [&"assets", &"gameplay"]
 
 @export var id: StringName
 @export var title := ""

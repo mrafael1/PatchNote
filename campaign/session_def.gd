@@ -770,6 +770,10 @@ func _flow_problems(where: String) -> Array[String]:
 		out.append("%s: resume lines are for flow chapters" % where)
 	if flow and (not before_play.is_empty() or auto_start):
 		out.append("%s: a flow chapter has no before_play or auto_start (it never holds)" % where)
+	# M61 (PLAN v10 0.10.3): a flow chapter's forks are asked on its empty arena (FlowAsks), so
+	# it clears a set.
+	if flow and not asked_forks().is_empty() and goal != CLEAR:
+		out.append("%s: a flow chapter that asks needs a clear goal (its asks open on the empty arena)" % where)
 	for c in cue_list():
 		if c.problem == "" and c.action == &"die" and (not flow or goal != OVERRUN):
 			out.append("%s: cue '%s': die needs a flow chapter with an overrun goal" % [where, c.source])

@@ -18,6 +18,9 @@ extends Resource
 ## Asked only by a campaign session's debrief (PLAN v8 1.6); the v6 dev session never
 ## offers it.
 @export var campaign := false
+## M61: false: a save that finished its session without answering it is never asked it later
+## (CampaignDB.late_forks skips it). X1's road is only asked at its beat.
+@export var late := true
 
 
 ## The options as changes, in order (unknown ids skipped).

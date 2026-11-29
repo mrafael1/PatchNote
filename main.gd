@@ -5,7 +5,7 @@ extends Node2D
 ## and hands the run itself to the genre: arena, world, player, camera, spawner and
 ## pacing all live in the Genre node it builds. It never branches on a genre id.
 
-const BUILD := "M60b"
+const BUILD := "M61"
 ## M47.5b: menu_quit's target before the front door: the app itself (no start screen to go to).
 const QUIT_GAME := "quit"
 
@@ -48,6 +48,9 @@ var event_player: EventPlayer   ## scripted events (PLAN v8 1.5); null in the ru
 var debug: DebugOverlay        ## F1-F9 tools (tests reach F2 through it)
 var debrief: DebriefScreen          ## after a campaign session (PLAN v8 1.2)
 var stage_card: StageCard   ## before a new stage's first session (PLAN v9 2); null otherwise
+## M61 (PLAN v10 0.10.3): a flow chapter's live asks and their card row; null outside flow chapters.
+var flow_asks: FlowAsks
+var choice_row: ChoiceRow
 ## The live path and its pick panel (PLAN v9 1.5, M45a): only in a session with a path or a
 ## tryout, or once F2's PATH asks (ensure_path_runner). Null in Stage 1 and the v6 loop.
 var path_runner: PathRunner
@@ -84,6 +87,7 @@ var _next_run_seed := -1   ## the seed "Play" starts after a dev session
 var flow_over := false
 var flow_outcome: StringName = &""
 var _flow_done := false
+var _rows_said := false   ## M61: the chapter's patch rows are in the chat (_patch_rows)
 
 
 func _ready() -> void:
@@ -210,6 +214,8 @@ func _ready() -> void:
 		if run_loop != null:
 			run_loop.session_runner = session_runner
 			run_loop.script_window_opened.connect(_on_script_window)
+		if RunState.session.flow and run_loop != null:
+			_make_asks()
 		debrief = DebriefScreen.new()
 		debrief.name = "Debrief"
 		if host != null:   # M47.5a: the session's end is a terminal beat beside the frozen arena
@@ -456,7 +462,8 @@ func _on_run_ended(outcome: StringName) -> void:
 
 func _on_report_ready(outcome: StringName) -> void:
 	transition.clear_toast()
-	if RunState.session != null and RunState.session.flow and not flow_debrief_due(RunState.session, outcome):
+	if RunState.session != null and RunState.session.flow and not flow_debrief_due(RunState.session, outcome,
+			flow_asks.picks if flow_asks != null else [] as Array[Change]):
 		_flow_end(outcome)
 		return
 	if RunState.session != null:
@@ -474,16 +481,51 @@ func _on_report_ready(outcome: StringName) -> void:
 
 
 ## M60b (PLAN v10 0.10.3): a flow chapter that ended `outcome` still opens today's debrief only
-## for a fork it has to ask (S3's dash pick until M63b), and never after a death: an overrun's
-## death is its way on, any other restarts the chapter with no ask.
-static func flow_debrief_due(s: SessionDef, outcome: StringName) -> bool:
+## for a fork it has to ask, and never after a death: an overrun's death is its way on, any other
+## restarts the chapter with no ask. M61: its forks are asked live on the empty arena (FlowAsks,
+## `picked` holds those answers), so this is only the fallback for a chapter that ended another
+## way (S3 cut by its hidden time cap before the third kill).
+static func flow_debrief_due(s: SessionDef, outcome: StringName, picked: Array[Change] = []) -> bool:
 	if s == null or DebriefScreen.outcome_name(outcome) == &"died":
 		return false
 	for id in CampaignDB.late_forks(s) + s.asked_forks():
 		var f := ChangeDB.get_fork(id)
-		if f != null and not f.is_answered():
+		if f != null and not f.is_answered() and not picked.any(func(c: Change) -> bool: return c.fork == id):
 			return true
 	return false
+
+
+## M61: the flow chapter's asks (FlowAsks) and their card row (ChoiceRow), wired: an ask opens the
+## row, a confirm is the ask's answer on the next tick, the row folds when the ask closes.
+func _make_asks() -> void:
+	flow_asks = FlowAsks.new()
+	flow_asks.name = "FlowAsks"
+	flow_asks.session = RunState.session
+	flow_asks.session_runner = session_runner
+	flow_asks.spawner = spawner
+	add_child(flow_asks)
+	run_loop.asks = flow_asks
+	choice_row = ChoiceRow.new()
+	choice_row.name = "ChoiceRow"
+	add_child(choice_row)
+	flow_asks.ask_opened.connect(func(f: Fork) -> void: choice_row.open(f.question, f.changes()))
+	flow_asks.ask_closed.connect(_on_ask_closed)
+	choice_row.confirmed.connect(func(i: int) -> void: flow_asks.answer(i))
+	choice_row.previewed.connect(func(_i: int) -> void: flow_asks.note_preview())
+
+
+## M61: an ask is open (the cards are up): the chat's Enter waits, tools answer it.
+func asking() -> bool:
+	return flow_asks != null and flow_asks.is_open()
+
+
+func _on_ask_closed(_f: Fork, c: Change) -> void:
+	if choice_row != null:
+		choice_row.close()
+	if host != null:
+		host.terminal.you_said(ChoiceCard.title_of(c).to_lower())
+	if player != null and is_instance_valid(player) and player.get(&"input") is HumanInput:
+		(player.get(&"input") as HumanInput).require_fresh_press()   # the confirm's click never fires
 
 
 ## M60b: the chapter is over with no debrief. The room empties as at a seamless beat (leftovers
@@ -495,7 +537,32 @@ func _flow_end(outcome: StringName) -> void:
 			flow_outcome):
 		host.clear_field(self)
 	if host != null and host.auto_way_on():
+		# M61: B6's chapter ships the chat (S3's `chat = upgrade`, today's debrief beat): its rows
+		# play out in the terminal first, then the next chapter swaps in (a reload at once would
+		# open on the chat and skip them).
+		if _patch_rows() and host.terminal.is_busy():
+			host.terminal.idle.connect(func() -> void: flow_next(), CONNECT_ONE_SHOT)
+			return
 		flow_next()
+
+
+## M61: the chapter's patch rows in the chat (once): its version applied, the changelog of what
+## it ships with its picks, and S3's chat upgrade. True when the upgrade was queued here.
+func _patch_rows() -> bool:
+	if _rows_said or host == null or RunState.session == null:
+		return false
+	_rows_said = true
+	var s := RunState.session
+	if flow_outcome == &"died" and s.goal != SessionDef.OVERRUN:
+		return false
+	var picks: Array[Change] = flow_asks.picks if flow_asks != null else [] as Array[Change]
+	host.terminal.cmd("patch apply %s" % CampaignDB.version_after(s).label(), "ok")
+	host.terminal.notes(DebriefScreen.changelog(s, picks[0] if not picks.is_empty() else null, picks.slice(1)))
+	if s.chat == SessionDef.CHAT_UPGRADE and not host.terminal.is_chat():
+		DebriefScreen.chat_upgrade(host.terminal)
+		return true
+	return false
+
 
 
 ## The session is over: its debrief is open, or (M60b) a flow chapter ended without one. Tools
@@ -524,18 +591,22 @@ func flow_next(run_seed := -1) -> void:
 	_flow_done = true
 	var retry := flow_outcome == &"died" and s.goal != SessionDef.OVERRUN
 	var choice := &"retry" if retry else &"next"
+	# M61: the picks of the chapter's live asks ship with it, as a debrief's did.
+	var picks: Array[Change] = flow_asks.picks if flow_asks != null else [] as Array[Change]
+	var pick: Change = picks[0] if not picks.is_empty() else null
+	var more: Array[Change] = picks.slice(1)
 	if is_live_game():
-		Telemetry.append(_flow(CampaignDB.telemetry_record(s, genre.run_record(), flow_outcome, session_runner.hits,
-				choice, BUILD, null, reactions.fired_ids(), rule_book.landed, event_player.played_ids(),
-				[] as Array[Change], path_runner), 0.0))
+		var rec := CampaignDB.telemetry_record(s, genre.run_record(), flow_outcome, session_runner.hits,
+				choice, BUILD, pick, reactions.fired_ids(), rule_book.landed, event_player.played_ids(),
+				more, path_runner)
+		if flow_asks != null and not flow_asks.asked.is_empty():
+			rec["asks"] = flow_asks.asked.duplicate(true)   # M61 (additive): each ask, its pick, its wait
+		Telemetry.append(_flow(rec, 0.0))
 	if retry:
 		CampaignDB.retry(s)
 	else:
-		var version := CampaignDB.version_after(s).label()
-		CampaignDB.complete(s)   # saves the chapter's last beat (M60b)
-		if host != null:
-			host.terminal.cmd("patch apply %s" % version, "ok")
-			host.terminal.notes(DebriefScreen.changelog(s))
+		_patch_rows()   # before complete(): the version is this chapter's
+		CampaignDB.complete(s, pick, more)   # saves the chapter's last beat (M60b)
 	if not is_live_game():
 		return   # a test's copy: the save moved on, nothing reloads
 	var leave := ""
@@ -555,6 +626,10 @@ func flow_next(run_seed := -1) -> void:
 		_leave_to(leave)
 		return
 	carried_lines.clear()
+	var next_s := CampaignDB.current()
+	if next_s == null or not next_s.flow:
+		_reload(run_seed, FLOW_RESPAWN if retry else "")   # M61: only a flow chapter carries the
+		return   # lines on; a session after the basics (S4 after B6's asks) opens on its own intro
 	var waiting: Array[Line] = []
 	if mascot != null:
 		waiting.append_array(mascot.pending_lines())

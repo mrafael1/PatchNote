@@ -198,12 +198,28 @@ func test_s3_clears_on_its_third_kill_never_in_between() -> void:
 	_kill_all()
 	RunState.kills = 3
 	await wait_physics_frames(2)
+	# M61: the empty arena opens the chapter's asks (X1, the dash) first; it ends cleared after.
+	assert_false(loop.is_over(), "the asks hold the clear")
+	assert_true(game.flow_asks.holding())
+	for i in 3:
+		for f in 200:
+			if game.flow_asks.is_open():
+				break
+			await wait_physics_frames(1)
+		assert_true(game.flow_asks.answer(0))
+		await wait_physics_frames(1)
+	for f in FlowAsks.END_TICKS + 10:
+		if loop.is_over():
+			break
+		await wait_physics_frames(1)
 	assert_true(loop.is_over())
 	assert_eq(loop.outcome, &"win")
 	assert_eq(loop.end_reason, &"cleared")
 	assert_eq([loop.record.end, loop.record.enemy_total, loop.record.spawned], ["cleared", 0, 0])
 	await wait_physics_frames(int(Tuning.report_delay * 60) + 5)
-	assert_eq(game.debrief.outcome, &"won", "the dash ask: today's debrief")
+	assert_true(game.flow_over, "a flow chapter's end, no debrief")
+	assert_false(game.debrief.is_open())
+	assert_eq(game.session_outcome(), &"won")
 
 
 func test_a_clear_sessions_cap_is_hidden_and_stops_it() -> void:

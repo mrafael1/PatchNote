@@ -89,6 +89,9 @@ var end_after := 5.0
 var script_done_at := -1.0
 var end_reason: StringName = &""
 var session_runner: Node
+## M61 (PLAN v10 0.10.3): a flow chapter's live asks (FlowAsks, Main sets it): a cleared set waits
+## while they run (holds_end), and nothing else ends the chapter meanwhile (holding).
+var asks: Node
 
 ## M50.3c (PLAN v9 1.8): a clear session played in parts (a stage set of more than one stage).
 ## The set's total splits evenly over the parts (part_budget); the session's own spawn
@@ -228,6 +231,8 @@ func _update_goal() -> void:
 			_goal_waited = true
 			RunState.log_event(&"goal_waited")
 		return
+	if asks != null and bool(asks.call(&"holding")):
+		return   # M61: the asks run on an empty arena; the cap waits, the clear ends after them
 	if goal in SessionDef.ENDINGS:
 		_update_endings(now)
 		return
@@ -267,6 +272,8 @@ func _update_endings(now: float) -> void:
 			RunState.survivors_chase = true   # the last few come to you (latched)
 			RunState.log_event(&"survivors_chase")
 		if closed and enemies_left() == 0:
+			if asks != null and bool(asks.call(&"holds_end")):
+				return   # M61: the chapter's asks open on the empty arena first
 			if not (_goal_waited and has_end(SessionDef.SCRIPT)):
 				end_reason = &"cleared"
 				end(&"win")

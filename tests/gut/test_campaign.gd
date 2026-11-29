@@ -642,6 +642,9 @@ func test_the_cards_ignore_a_press_right_after_they_show() -> void:
 
 func test_a_won_session_asks_its_fork_then_shows_its_notes() -> void:
 	var game := await _game(&"s1_03_shooting")
+	# M61: X1 is answered on its cards in play; with it answered (no bump of its own), the cap's
+	# fallback debrief asks the dash as before.
+	(SaveGame.state().shipped as Array).append("road_assets")
 	game.run_loop.goal_clock = 120.0
 	await wait_physics_frames(int(Tuning.report_delay * 60) + 5)
 	assert_true(game.debrief.is_open())
@@ -654,7 +657,7 @@ func test_a_won_session_asks_its_fork_then_shows_its_notes() -> void:
 	assert_true("close enough." in texts, "M47.6c1: the hidden cap says no time")
 	game.debrief.input_delay = 0.0
 	# M42.1: the dash, in the owner's words, three cards.
-	assert_eq(RunState.session.asked_forks(), [&"fork_dash", &"fork_dash_aim"] as Array[StringName])
+	assert_eq(RunState.session.asked_forks(), [&"fork_road", &"fork_dash", &"fork_dash_aim"] as Array[StringName])
 	game.debrief.finish_lines()
 	assert_eq(game.debrief.phase, DebriefScreen.FORK)
 	assert_eq(game.debrief.said[-1], "I think a dash would feel good. What do you want?", "the question is its last line")

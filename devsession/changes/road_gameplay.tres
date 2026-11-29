@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="Change" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://devsession/change.gd" id="1"]
+[ext_resource type="Script" path="res://devsession/mockup_take.gd" id="2"]
+
+[sub_resource type="Resource" id="take"]
+script = ExtResource("2")
+id = &"gameplay"
+title = "GAMEPLAY"
+line = "plays first. good. the squares can wait."
+tape = &"genre_auto"
+tape_look = &"flat"
+
+[resource]
+script = ExtResource("1")
+id = &"road_gameplay"
+title = "How it plays first"
+pitch = "More to do. More enemies, things to pick up, a reason to keep going."
+kind = &"road"
+bump = &"patch"
+take = SubResource("take")

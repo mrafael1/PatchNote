@@ -85,7 +85,9 @@ func _debrief() -> DebriefScreen:
 func test_s3_asks_the_direction_right_after_the_dash() -> void:
 	SaveGame.go_inert()
 	var s3 := CampaignDB.get_session(&"s1_03_shooting")
-	assert_eq(s3.asked_forks(), [&"fork_dash", &"fork_dash_aim"] as Array[StringName], "M47.6b: the body is S2's")
+	assert_eq(s3.asked_forks(), [&"fork_road", &"fork_dash", &"fork_dash_aim"] as Array[StringName],
+			"M47.6b: the body is S2's; M61: X1 first")
+	(SaveGame.state().shipped as Array).append("road_assets")   # X1 answered on its cards (no bump)
 	var f := ChangeDB.get_fork(&"fork_dash_aim")
 	assert_not_null(f)
 	assert_true(f.campaign)

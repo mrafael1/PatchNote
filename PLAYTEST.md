@@ -1,4 +1,16 @@
-# Next playtest (G15): M60a + M60b, the opening and the basics (PLAN v10)
+# Next playtest (G15): M61, choice cards and tapes (X1), on top of M60a + M60b
+
+Play B6 (the gun and three red squares) as below; the rest of G15 (the opening, B1-B5) is unchanged.
+- **After the third kill, the arena stays empty and the AI asks** "ok. what first: how it looks, or how it plays?". Two cards come up at the bottom of the game: **ASSETS** and **GAMEPLAY**. Nothing spawns, and you can still walk around.
+- **Press 1 (or click ASSETS):** the card opens big and plays a short clip of the game drawn in the Pixel look; the game pauses under it. **Press 2 (or click GAMEPLAY):** the clip changes to a busier fight, drawn flat. Only one clip plays at a time.
+- **Press the same number again, Enter, or click the big card** to pick it. Esc or a click outside closes the big card and play goes on. The AI says a line about your pick ("looks first. ok..." or "plays first. good...").
+- **Then the dash, the same way:** classic / grapple / teleport as three cards (no clip, text only), then "where you aim or where you're moving?". No frozen debrief screen any more.
+- **Then the chat window upgrade and S4**, with its "play" gate as before. Both answers go on into the same S4 for now; the game remembers which one you picked.
+- With **reduce flashing** on, the big card opens with no grow.
+
+One-liners (defaults taken): are the two clips the right ones (ASSETS: a later Stage 1 fight in Pixel; GAMEPLAY: a Stage 2 fight with gems, flat)? Is pausing under the big card right? Should Enter open the chat while the cards are up (default: no, Enter picks)? The wording of the question and the two answers is a draft: edit it?
+
+---# Next playtest (G15): M60a + M60b, the opening and the basics (PLAN v10)
 
 Start a **new game** (`-- --new-game`, or a fresh save) and play from the blob's first line to S4's start. Look for:
 - **The opening** (M60a): the chat and the blob alone, your replies, "do you want to play my game?", the burst, the game window.

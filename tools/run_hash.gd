@@ -290,7 +290,7 @@ func _run_campaign(seeds: Array[int]) -> void:
 			return
 		for run_seed in seeds:
 			save.call(&"go_inert")
-			_answer_forks(save, run_seed)
+			_answer_forks(save, run_seed, db.call(&"get_session", id))
 			_answer_more(save, db.call(&"get_session", id))
 			db.set(&"active", true)
 			db.call(&"jump_to", id)
@@ -418,7 +418,7 @@ func _run_chain(seeds: Array[int]) -> void:
 		for i in session_ids.size():
 			var id := session_ids[i]
 			save.call(&"go_inert")
-			_answer_forks(save, run_seed)
+			_answer_forks(save, run_seed, db.call(&"get_session", id))
 			_answer_more(save, db.call(&"get_session", id))
 			db.set(&"active", true)
 			db.call(&"jump_to", id)
@@ -502,12 +502,16 @@ func _run_chain(seeds: Array[int]) -> void:
 
 
 ## Answers every Stage 1 fork from the seed, the way a debrief pick would (shipped, and
-## the mascot's body set), so the jump answers nothing itself.
-func _answer_forks(save: GDScript, run_seed: int) -> void:
+## the mascot's body set), so the jump answers nothing itself. M61: never a fork the session
+## asks live (a flow chapter's cards: _answer_asks answers it on a tick, the same option).
+func _answer_forks(save: GDScript, run_seed: int, session: Resource = null) -> void:
 	var change_db: Node = root.get_node("ChangeDB")
 	var picks := {&"fork_mascot": run_seed + 2, &"fork_dash": run_seed, &"fork_dash_aim": run_seed,
 			&"fork_enemy": run_seed + 1}
+	var live := live_forks(session)
 	for fork_id: StringName in picks:
+		if fork_id in live:
+			continue
 		var f: Resource = change_db.call(&"get_fork", fork_id)
 		var opts: Array = f.call(&"changes")
 		var pick: Resource = opts[posmod(int(picks[fork_id]), opts.size())]
@@ -519,10 +523,11 @@ func _answer_forks(save: GDScript, run_seed: int) -> void:
 ## M47: the --answer overrides, then fork_path for a fork:fork_path session (option 0).
 func _answer_more(save: GDScript, session: Resource) -> void:
 	var change_db: Node = root.get_node("ChangeDB")
+	var live := live_forks(session)
 	for fork_id: StringName in answers:
 		var f: Resource = change_db.call(&"get_fork", fork_id)
-		if f == null:
-			continue
+		if f == null or fork_id in live:
+			continue   # M61: a live ask takes its --answer= on a tick (_answer_asks)
 		for c: Resource in f.call(&"changes"):
 			(save.call(&"state").shipped as Array).erase(String(c.get(&"id")))
 		save.call(&"ship", answers[fork_id], &"patch")
@@ -559,6 +564,32 @@ func _path_hash(game: Node, run_state: Node) -> String:
 	return "|".join(parts)
 
 
+## M61 (PLAN v10 0.10.3): the forks session asks live (a flow chapter's cards), in order.
+static func live_forks(session: Resource) -> Array[StringName]:
+	var out: Array[StringName] = []
+	if session != null and bool(session.get(&"flow")):
+		out.assign(session.call(&"asked_forks"))
+	return out
+
+
+## M61 (PLAN v10 0.10.3, "Answers are inputs"): an open card ask is answered TOOL_TICKS unpaused
+## ticks after it opened: its --answer= when given, else option posmod(seed + offset, n), the
+## option _answer_forks would have shipped for it.
+func _answer_asks(game: Node) -> void:
+	var asks: Node = game.get(&"flow_asks")
+	if asks == null or not bool(asks.call(&"is_open")) or int(asks.get(&"open_ticks")) < int(asks.get(&"TOOL_TICKS")):
+		return
+	var f: Resource = asks.get(&"fork")
+	var id: StringName = f.get(&"id")
+	if answers.has(id) and bool(asks.call(&"answer_id", answers[id])):
+		return
+	var n: int = (f.call(&"changes") as Array).size()
+	asks.call(&"answer", posmod(int(root.get_node("RunState").get(&"run_seed")) + int(ASK_OFFSETS.get(id, 0)), n))
+
+
+## The seed offsets _answer_forks uses (fork_mascot +2, fork_enemy +1; the dash forks +0).
+const ASK_OFFSETS := {&"fork_mascot": 2, &"fork_enemy": 1}
+
 ## One session, invincible bot, a hash per second of game time until the debrief opens.
 func _play_session(game: Node, run_state: Node) -> Array[String]:
 	run_state.invincible = true
@@ -571,6 +602,7 @@ func _play_session(game: Node, run_state: Node) -> Array[String]:
 	var ticks := 0
 	while hashes.size() < seconds and not game.call(&"session_over") and frames < seconds * 60 * 4:
 		await _menu_step(game, ticks)
+		_answer_asks(game)
 		if run_state.game_time >= next_second:
 			next_second += 1.0
 			hashes.append(_hash(game, run_state))
@@ -591,6 +623,7 @@ func _play_session_frames(game: Node, run_state: Node) -> Array[String]:
 	var bot: GDScript = load("res://tools/bot_runs.gd")
 	while run_state.game_time < seconds and not game.call(&"session_over") and frames < seconds * 60 * 4:
 		await _menu_step(game, ticks)
+		_answer_asks(game)
 		if path_session:
 			var panel: Node = game.get(&"pick_panel")
 			if panel != null and panel.call(&"can_choose"):

@@ -377,7 +377,8 @@ func resume_rows() -> void:
 func talk_allowed() -> bool:
 	if not flows_live() or in_opening() or revealing or gate or auto_wait or held or asking_first_run or chapter:
 		return false
-	return game != null and is_instance_valid(game) and not game.session_over() and not _menu_up()
+	# M61: never while a flow chapter's choice cards are up (their keys and Enter are the answer).
+	return game != null and is_instance_valid(game) and not game.session_over() and not game.asking() and not _menu_up()
 
 
 ## M60b: Enter during play: the chat's input opens and the square stops getting input.

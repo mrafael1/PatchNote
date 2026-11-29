@@ -1207,6 +1207,42 @@ func _event_report(game: Node, rec: Dictionary, cue_at: float, stats: Dictionary
 const FORK_DIV := {&"fork_dash": 3, &"fork_dash_aim": 9}
 
 
+## M61 (PLAN v10 0.10.3, "Answers are inputs"): an open card ask of a flow chapter is answered
+## FlowAsks.TOOL_TICKS unpaused ticks after it opened, by _through_debrief's rule: the k-th ask's
+## index is posmod(floor(pick_seed / div), n), div the earlier asks' option counts multiplied
+## (FORK_DIV resets it for the dash forks, so a chain keeps its dashes); --answer= names one.
+## div: a one-item Array, the session's running divisor. True when it answered.
+static func answer_ask(game: Node, pick_seed: int, div: Array, by_id := {}) -> bool:
+	var asks: Node = game.get(&"flow_asks")
+	if asks == null or not bool(asks.call(&"is_open")) or int(asks.get(&"open_ticks")) < int(asks.get(&"TOOL_TICKS")):
+		return false
+	var f: Resource = asks.get(&"fork")
+	var fork_id: StringName = f.get(&"id")
+	var options: Array = f.call(&"changes")
+	if FORK_DIV.has(fork_id):
+		div[0] = FORK_DIV[fork_id]
+	var index := posmod(floori(float(pick_seed) / float(div[0])), options.size())
+	if by_id.has(fork_id):
+		for k in options.size():
+			if options[k].id == by_id[fork_id]:
+				index = k
+	if not bool(asks.call(&"answer", index)):
+		return false   # one already waits for its tick
+	div[0] = int(div[0]) * options.size()
+	return true
+
+
+## M61: a flow chapter's picks (its card asks, in order), joined by "," as _through_debrief's.
+static func asked_picks(game: Node) -> String:
+	var asks: Node = game.get(&"flow_asks")
+	if asks == null:
+		return ""
+	var ids: Array[String] = []
+	for c: Resource in asks.get(&"picks"):
+		ids.append(String(c.get(&"id")))
+	return ",".join(ids)
+
+
 func _through_debrief(debrief: Node, pick_seed: int) -> String:
 	var picks: Array[String] = []
 	var div := 1
@@ -1279,11 +1315,13 @@ func _run_campaign(spec: String, lines_before: int) -> int:
 		var attempt: int = db.attempt(session.id)
 		var card_stage := _skip_card(game)
 		var opened := false
+		var ask_div := [1]
 		for frame in MAX_FRAMES:
 			if game.session_over():   # M60b: the debrief, or a flow chapter's end (no debrief)
 				opened = true
 				break
 			_choose_pick(game)   # M45a: an in-run pick panel, from pick_rng
+			answer_ask(game, base + step + 1, ask_div, answers)   # M61: a flow chapter's cards
 			await physics_frame
 		played += 1
 		step += 1
@@ -1291,7 +1329,7 @@ func _run_campaign(spec: String, lines_before: int) -> int:
 			print("[botrun] session=%s FAILED: no debrief after %d frames" % [session.id, MAX_FRAMES])
 			return failures + 1
 		var flow: bool = game.flow_over   # M60b: the basics' chapters move on with no debrief
-		var pick := "" if flow else await _through_debrief(game.debrief, base + step)
+		var pick := asked_picks(game) if flow else await _through_debrief(game.debrief, base + step)
 		var outcome: StringName = game.session_outcome()
 		var choices: Array = ["Retry" if outcome == &"died" and session.goal != &"overrun" else "Next"] if flow \
 				else game.debrief.choices()

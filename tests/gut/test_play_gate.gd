@@ -710,6 +710,7 @@ func test_the_body_pick_at_s2s_end_waits_for_its_answer_before_the_chain_goes_on
 	var d := g.debrief
 	d.input_delay = 0.0
 	d.auto_way_on = true   # as Main sets it under a host that is live at its _ready
+	(SaveGame.state().shipped as Array).append("road_assets")   # M61: X1 answered on its cards (no bump)
 	g._on_report_ready(&"win")
 	d.finish_lines()
 	assert_eq(d.phase, DebriefScreen.FORK)

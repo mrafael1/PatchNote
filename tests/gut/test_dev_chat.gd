@@ -157,7 +157,7 @@ func test_s2s_beat_asks_the_body_then_ships_the_chat_named_for_it() -> void:
 	var d := g.debrief
 	d.input_delay = 0.0
 	g._on_report_ready(&"win")
-	for f: StringName in [&"fork_dash", &"fork_dash_aim"]:
+	for f: StringName in [&"fork_road", &"fork_dash", &"fork_dash_aim"]:   # M61: the cap's fallback asks X1 first
 		d.finish_lines()
 		assert_eq(d.fork().id, f)
 		assert_false(h.terminal.is_chat(), "the terminal while it asks")
@@ -312,7 +312,7 @@ func test_a_save_that_finished_s2_before_the_move_gets_the_body_at_its_next_beat
 	d.input_delay = 0.0
 	h.game._on_report_ready(&"win")
 	d.finish_lines()
-	assert_eq(d.fork().id, &"fork_dash", "S3's own first")
+	assert_eq(d.fork().id, &"fork_road", "S3's own first (M61: X1)")
 	d.close()
 
 

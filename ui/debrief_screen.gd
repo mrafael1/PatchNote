@@ -960,7 +960,7 @@ func _terminal_way_on() -> void:
 	terminal.cmd("patch apply %s" % v)
 	terminal.notes(changelog(session, picked, more_picks()))
 	if session.chat == SessionDef.CHAT_UPGRADE and not terminal.is_chat():
-		_chat_upgrade()
+		chat_upgrade(terminal)
 	_auto_wait = auto_way_on
 	_auto_msec = Time.get_ticks_msec()
 
@@ -968,8 +968,8 @@ func _terminal_way_on() -> void:
 ## M47.6b (PLAN v9.4 0.8, design 2.8): S2's beat ships the dev-chat after its patch rows: a
 ## line, the AI thinks, builds it, retires the terminal (collapsed, not deleted), the chat
 ## opens in its place (TerminalPanel.upgrade, a 0.3 s crossfade) and says its first line. All
-## queued, so the way on waits for it.
-func _chat_upgrade() -> void:
+## queued, so the way on waits for it. M61: static, B6's flow chapter queues it too (Main._patch_rows).
+static func chat_upgrade(terminal: TerminalPanel) -> void:
 	var c := CampaignDB.campaign
 	for l in Line.parse_all(c.chat_upgrade_before if c != null else PackedStringArray()):
 		terminal.type_line(l)
