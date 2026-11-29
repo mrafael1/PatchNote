@@ -496,8 +496,8 @@ func test_only_s0_to_s3_start_on_their_own_and_none_asks_for_play() -> void:
 		if sd.flow:
 			flows.append(sd.id)
 	assert_eq(own, [] as Array[StringName])
-	assert_eq(flows, [S0, S1, S2, S3, &"s1_look", &"s1_genre", &"s2_look"] as Array[StringName],
-			"M62a: and the look's chapters; M63a: and the genre's")
+	assert_eq(flows, [S0, S1, S2, S3, &"s1_look", &"s1_genre", &"s1_enemies", &"s1_map", &"s1_dash", &"s2_look"] as Array[StringName],
+			"M62a: and the look's chapters; M63a: and the genre's; M63b: and the items'")
 	assert_false(SessionDef.new().auto_start, "off by default")
 	assert_false(SessionDef.new().flow, "off by default")
 	assert_eq(GameHost.gate_lines(SessionDef.new(), false, false).size(), 0, "an auto start never types the default")
@@ -705,13 +705,13 @@ func test_main_asks_for_the_gate_when_the_player_moves_on_from_a_death() -> void
 ## M60b: the body pick is gone (fork_mascot not asked); the pick that ends the basics is S3's
 ## dash (today's debrief, kept). It waits for its answer; then S4 gates as today.
 func test_the_body_pick_at_s2s_end_waits_for_its_answer_before_the_chain_goes_on() -> void:
-	var h := await _flow(S3)
+	# M63b: the dash forks moved from S3 to G5 (s1_dash): its fallback debrief asks them.
+	var h := await _flow(&"s1_dash")
 	assert_false(h.held)
 	var g := h.game
 	var d := g.debrief
 	d.input_delay = 0.0
 	d.auto_way_on = true   # as Main sets it under a host that is live at its _ready
-	(SaveGame.state().shipped as Array).append("road_gameplay")   # M61: X1 answered on its cards (no bump)
 	g._on_report_ready(&"win")
 	d.finish_lines()
 	assert_eq(d.phase, DebriefScreen.FORK)
@@ -722,7 +722,7 @@ func test_the_body_pick_at_s2s_end_waits_for_its_answer_before_the_chain_goes_on
 	assert_true(d.is_open())
 	assert_eq(h.swaps, 0, "the chain does not go on")
 	assert_false(h._swap_queued)
-	assert_eq(RunState.session.id, S3)
+	assert_eq(RunState.session.id, &"s1_dash")
 	_action(&"choose_2")
 	await wait_process_frames(1)
 	assert_eq(d.picks.size(), 1, "one key, one pick")
@@ -740,6 +740,5 @@ func test_the_body_pick_at_s2s_end_waits_for_its_answer_before_the_chain_goes_on
 		await wait_process_frames(1)
 	assert_eq(h.swaps, 1, "answered: the chain goes on")
 	await wait_process_frames(3)
-	assert_eq(RunState.session.id, &"s1_genre", "M63a: the genre's chapter after X1 (no road: gameplay)")
-	assert_true(RunState.session.flow, "a flow chapter: no play gate")
+	assert_eq(RunState.session.id, S4, "M63b: the last item (no G2: list order), the map not built: S4")
 	h.skip_handoff()

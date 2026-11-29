@@ -64,7 +64,7 @@ static func enemies() -> Array[StringName]:
 ## Whether a basic has shipped (always, while inert).
 static func has_basic(id: StringName) -> bool:
 	if RunState.session != null:
-		return id in RunState.session.basics or id in RunState.session_added
+		return id in RunState.session.basics or id in RunState.session_added or id in RunState.carried_basics
 	if not id in BASICS:
 		return true
 	return SaveGame.unlock_all or shipped_unlocks().has(id)
@@ -103,7 +103,9 @@ static func dash_answer() -> StringName:
 ## The player's dash: the answer in a campaign session, always classic outside one
 ## (the v6 loop, run_hash, B2).
 static func dash_style() -> StringName:
-	return dash_answer() if RunState.session != null else &"classic"
+	if RunState.session == null:
+		return &"classic"
+	return RunState.dash_try if RunState.dash_try != &"" else dash_answer()   # M63b: G5's tries
 
 
 ## fork_dash_aim's answer in the save (aim or move, Change.DASH_AIMS), move while
@@ -116,7 +118,9 @@ static func dash_aim_answer() -> StringName:
 ## The dash goes along the player's aim (M42.2): the aim answer, in a campaign session
 ## only (outside one it always goes where you move: the v6 loop, run_hash, B2).
 static func dash_aims() -> bool:
-	return RunState.session != null and dash_aim_answer() == &"aim"
+	if RunState.session == null:
+		return false
+	return (RunState.dash_aim_try if RunState.dash_aim_try != &"" else dash_aim_answer()) == &"aim"   # M63b: G5's pick
 
 
 ## The stage set the save's shipped Stages take plays (PLAN v6 4, M35); null when the

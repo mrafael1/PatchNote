@@ -10,6 +10,7 @@ id = &"breakout"
 title = "Rooms"
 line = "Rooms. Doors. Keys? No keys."
 preset = ExtResource("3")
+tape = &"layout_rooms"
 
 [resource]
 script = ExtResource("1")

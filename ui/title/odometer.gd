@@ -119,7 +119,7 @@ func _ready() -> void:
 static func version_history(done: Array, cur: GameVersion) -> Array[Dictionary]:
 	var out: Array[Dictionary] = [{"v": [0, 0, 0], "module": "", "session": &""}]
 	var v := GameVersion.make(0, 0, 0)
-	for s: SessionDef in CampaignDB.campaign.sessions:
+	for s: SessionDef in CampaignDB.play_list():   # M63b: the items in the order they shipped
 		if s == null or not String(s.id) in done:
 			continue
 		var next := GameVersion.from_array(v.to_array())
@@ -140,10 +140,11 @@ static func module_of(s: SessionDef) -> String:
 
 
 ## The version session `id` started on (the campaign's bumps before it, from v0.0.0). M62a: a road
-## chapter off the save's road (the look's other chapter) bumps nothing.
+## chapter off the save's road (the look's other chapter) bumps nothing. M63b: the gameplay items
+## fold in the save's G2 order (CampaignDB.play_list), as they ship.
 static func start_version(id: StringName) -> GameVersion:
 	var v := GameVersion.make(0, 0, 0)
-	for s: SessionDef in CampaignDB.campaign.sessions:
+	for s: SessionDef in CampaignDB.play_list():
 		if s == null or s.id == id:
 			break
 		if CampaignDB.plays(s):   # M63a: nor a session a branch chapter replaced (S7 after G1)

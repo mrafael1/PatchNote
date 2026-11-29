@@ -1,4 +1,15 @@
-# Next playtest (G15): M63a, the genre (G1-G2), on top of M62b
+# Next playtest (G15): M63b, enemies, the map and the dash (G3-G5), on top of M63a
+
+Play B6, then the genre (G1) and the order (G2): the three items now play in the order you picked (your genre's own chapter comes in M63c; for now today's sessions play it after them).
+- **G3, the enemies.** The AI builds each new enemy alone in front of you: a shooter ("this one shoots back"), then once it dies a tank, a lancer (it lines up, then charges) and a bomber (it pops when it dies: shoot it from afar), each about 6 tiles in front of you. Then **"the last three: which one goes in the game?"**: three cards, **TANK**, **BOMBER**, **LANCER** (text cards: you just met them). The pick joins the later sessions, as before.
+- **G4, the map.** It starts as a box. "walls. watch." and the walls grow in from the middle; two chasers to walk around. Then **"and the levels: what shape should they be?"**: **ROOMS**, **GAUNTLET**, **SHIFTING**, each card with a short clip of that level. The pick builds in live (its first room grows in), with a short walk; SHIFTING moves once while you walk ("see? it moves.").
+- **G5, the dash.** You get each dash for a few seconds, in turn: classic (shift or right click), then the hook (it grabs a wall and pulls you), then the teleport (through walls). Then **"so. which dash stays?"** and **"and where does it go: where you aim, or where you move?"**; each pick works at once.
+- **After them:** the old S4 is skipped (the items built its walls, dash and enemy); S5 starts at v0.6.0 to v0.6.2 (the map is a minor, the other two patches, so it depends on where the map came) and S6 ends Stage 1 at v0.8.0 as before. B6 no longer asks the dash (only "what first?"). A chapter starts with what the items before it built (the walls after G4, your dash after G5).
+- An older save that picked its dash at B6 skips G5; a save that never played G1-G2 plays the items in the list order (enemies, map, dash).
+
+One-liners (defaults taken): one enemy at a time, each after the last one's death: right pace? Are the layout clips readable? Each dash for about 7 s: long enough? The YOUR GENRE place in your order is saved but not played until M63c: fine? On the assets road you have had a classic dash since the look: fine before G5? The lines are drafts: edit them?
+
+---# Next playtest (G15): M63a, the genre (G1-G2), on top of M62b
 
 Play B6 and pick **GAMEPLAY** (the genre comes right after), or pick **ASSETS** and finish the look and the HUD (the genre comes right after them).
 - **G1: "what kind of game is it? pick carefully: this one stays."** Three cards: **ARCADE**, **AUTO** and **SURVIVAL**. Each opens on a clip of a bot playing that game at full power, drawn in your look (flat, or Pixel if you picked it), with the game's own moments drawn over it: ARCADE the PACK gauge, packs opening and a FUSE; AUTO the XP bar, LEVEL UP cards and an EVOLVE; SURVIVAL the revolver's cylinder, RELOAD and the guns and ammo you find. The pick is final.

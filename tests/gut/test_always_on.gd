@@ -220,15 +220,16 @@ func test_s2s_body_pick_and_s3s_two_forks_take_one_key_each_and_land_on_the_corn
 	assert_true(g.mascot.visible, "the corner body stays")
 
 
-func test_s3_asks_the_dash_then_its_direction() -> void:
+## M63b: S3 asks X1 alone; the dash and its direction are G5's (s1_dash).
+func test_s3_asks_the_road_alone() -> void:
 	var h3 := await _hosted(S3)
 	var d3 := h3.game.debrief
 	d3.input_delay = 0.0
 	h3.game._on_report_ready(&"win")   # M61: with no asks run (the cap's fallback), X1 first
-	for i in 3:
+	for i in 1:
 		d3.finish_lines()
 		assert_eq(d3.phase, DebriefScreen.FORK, "fork %d" % (i + 1))
-		assert_eq(d3.fork().id, [&"fork_road", &"fork_dash", &"fork_dash_aim"][i])
+		assert_eq(d3.fork().id, [&"fork_road"][i])
 		_key(&"choose_1")
 		await wait_process_frames(1)
 		assert_eq(d3.picks.size(), i + 1)

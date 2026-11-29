@@ -147,10 +147,22 @@ if ($BotRuns) {
     # with the last playable session done and the save pointing at the cooking one (S7).
     $nextId = if ($firstCooking -ne '') { $firstCooking } else { '' }
     if ($camp.Text -notmatch ('"next":"' + $nextId + '"') -or $camp.Text -notmatch ('"done":\[[^\]]*"' + $lastPlayable + '"\]')) { $failures += 'bot_campaign: the save did not reach the end of the playable campaign' }
-    # PLAN v8 M39: from S3 on the AI reacts live.
-    if ($camp.Text -notmatch '\[botrun\] session=s1_04_level .*reactions=[1-9]') { $failures += 'bot_campaign: no live reactions in S4' }
-    # PLAN v8 M40: S4 bends its walls at 12 s; the rule book lands it.
-    if ($camp.Text -notmatch '\[botrun\] session=s1_04_level .*edits=1') { $failures += 'bot_campaign: S4 rule edit did not land' }
+    # PLAN v8 M39: from S3 on the AI reacts live. M63b: S4 is passed by in the chain (the items
+    # built its level, dash and enemy), so the chain checks S5's; S4's own run is bot_s4 below.
+    if ($camp.Text -notmatch '\[botrun\] session=s1_05_wrong .*reactions=[1-9]') { $failures += 'bot_campaign: no live reactions in S5' }
+    if ($camp.Text -match 'session=s1_04_level ') { $failures += 'bot_campaign: S4 played after the map''s chapter (M63b: replaced_by s1_map)' }
+    # M63b (PLAN v10 0.10.2 G3-G5): the three gameplay items, each its own chapter, in the G2 order the
+    # chain gave; each asks its fork(s) as cards and bumps its version (the map S4's minor).
+    if ($camp.Text -notmatch 'pick=path_arsenal,order_(\w+),order_(\w+),order_(\w+),order_(\w+) ') { $failures += 'bot_campaign: no G2 order to follow' }
+    else {
+        $itemOrder = @($Matches[1], $Matches[2], $Matches[3], $Matches[4]) | Where-Object { $_ -ne 'genre' }
+        $itemSeen = @([regex]::Matches($camp.Text, '\[botrun\] session=s1_(enemies|map|dash) attempt=1 ') | ForEach-Object { $_.Groups[1].Value })
+        if (($itemSeen -join ',') -ne ($itemOrder -join ',')) { $failures += "bot_campaign: the items played as $($itemSeen -join ',') (G2 said $($itemOrder -join ','))" }
+    }
+    if ($camp.Text -notmatch '\[botrun\] session=s1_enemies attempt=1 \(invincible\) outcome=won .*kills=4 .*pick=enemy_(tank|bomber|lancer) .*end=cleared ') { $failures += 'bot_campaign: G3 did not build its four enemies and ask which one stays' }
+    if ($camp.Text -notmatch '\[botrun\] session=s1_map attempt=1 \(invincible\) outcome=won .*pick=layout_(rooms|gauntlet|shifting) .*version=v0\.\d\.\d->v0\.6\.0 .*end=cleared ') { $failures += 'bot_campaign: G4 did not grow the walls, ask the layout and bump the minor' }
+    if ($camp.Text -notmatch '\[botrun\] session=s1_dash attempt=1 \(invincible\) outcome=won .*pick=dash_(classic|grapple|teleport),dashdir_(aim|move) .*end=cleared ') { $failures += 'bot_campaign: G5 did not hand over the dashes and ask fork_dash then fork_dash_aim' }
+    if ($camp.Text -notmatch '\[botrun\] session=s1_05_wrong attempt=1 \(invincible\) .*version=v0\.6\.[0-2]->v0\.7\.0 ') { $failures += 'bot_campaign: S5 did not start at v0.6.x (the items: a minor, two patches, in G2''s order) and bump to v0.7.0' }
     # PLAN v8 M41: S5 plays wrong_variable; three gravity flips land through the rule book (the speed is the event's own).
     # M47.6c1 (PLAN v9.4 0.8): S5 clears its set or ends 4.5 s after the gravity (script).
     if ($camp.Text -notmatch '\[botrun\] session=s1_05_wrong attempt=1 \(invincible\) outcome=(won|stopped) .*edits=3 events=wrong_variable .* end=(cleared|script) ') { $failures += 'bot_campaign: S5 did not play wrong_variable' }
@@ -160,8 +172,6 @@ if ($BotRuns) {
     if ($camp.Text -notmatch '\[botrun\] session=s1_05_wrong attempt=1 \(invincible\) outcome=(won|stopped) .*choice=next_session') { $failures += 'bot_campaign: S5 is no longer the last session' }
     # M47.6c1: S3 is three kills (a clear set: two at 0.5 s, the third on the second kill).
     if ($camp.Text -notmatch '\[botrun\] session=s1_03_shooting attempt=1 \(invincible\) outcome=won .*kills=3 .* end=cleared spawned=0/0 ') { $failures += 'bot_campaign: S3 did not clear its three' }
-    # M47.6c1: S4 clears its 14 (the walls grow in at 0.8 s).
-    if ($camp.Text -notmatch '\[botrun\] session=s1_04_level attempt=1 \(invincible\) outcome=won .* end=cleared spawned=14/14 ') { $failures += 'bot_campaign: S4 did not clear its 14' }
     # M47.6c2 (PLAN v9.4 0.8): no reload between Stage 1 sessions: S2 starts where S1 ended
     # (the chain's start= is the carried spot, not the arena's player_start 1584,672). M60b: S3
     # (B5) respawns at player_start after B4's scripted death, so the carry is checked at S2, and
@@ -217,7 +227,8 @@ if ($BotRuns) {
     # M60b (PLAN v10 0.10.4): fork_mascot is no longer asked (the blob is the default body).
     if ($camp.Text -match 'pick=mascot_') { $failures += 'bot_campaign: fork_mascot was asked' }
     # M61: S3 (B6's chapter) asks on its empty arena, as choice cards: X1's road first, then the dash.
-    if ($camp.Text -notmatch '\[botrun\] session=s1_03_shooting .*pick=road_(assets|gameplay),dash_(classic|grapple|teleport),dashdir_(aim|move)') { $failures += 'bot_campaign: S3 did not ask fork_road, fork_dash then fork_dash_aim' }
+    # M63b: the dash moved to G5 (s1_dash, checked above): S3 asks X1 alone.
+    if ($camp.Text -notmatch '\[botrun\] session=s1_03_shooting .*pick=road_(assets|gameplay) ') { $failures += 'bot_campaign: S3 did not ask fork_road alone' }
     if ($camp.Text -notmatch '"road_(assets|gameplay)"') { $failures += 'bot_campaign: the save shipped no road' }
     if ($camp.Text -notmatch '"dash_(classic|grapple|teleport)"') { $failures += 'bot_campaign: the save shipped no dash' }
     if ($camp.Text -notmatch '"dashdir_(aim|move)"') { $failures += 'bot_campaign: the save shipped no dash direction' }
@@ -245,6 +256,15 @@ if ($BotRuns) {
         if ($door.Text -notmatch '\[botrun\] chain: sessions=2 attempts=2 ') { $failures += "campaign_door ($fixture): not a 2-session chain" }
         if ($door.Text -notmatch '\[botrun\] summary: campaign, 0 failures') { $failures += "campaign_door ($fixture): summary missing or failures" }
     }
+    # M63b: S4 cold (a jump; the chain passes it by): it reacts live, its walls bend at 12 s through
+    # the rule book, and it clears its 14 (the walls grow in at 0.8 s).
+    $s4 = Invoke-Godot 'bot_s4' '--fixed-fps 60 -s tools/bot_runs.gd -- --campaign --only=s1_04_level 3i'
+    Test-Errors 'bot_s4' $s4
+    Select-String -Path $s4.Log -Pattern '^\[botrun\] session=s1_04_level' | ForEach-Object { Write-Host "    $($_.Line)" }
+    if ($s4.Text -notmatch '\[botrun\] session=s1_04_level seed=3 \(invincible\) .*outcome=win .*edit_bouncy_walls') { $failures += 'bot_s4: S4 did not land its wall edit' }
+    if ($s4.Text -notmatch '\[botrun\] session=s1_04_level seed=3 .* reactions=[1-9]') { $failures += 'bot_s4: no live reactions in S4' }
+    if ($s4.Text -notmatch 'end=cleared spawned=14/14 ') { $failures += 'bot_s4: S4 did not clear its 14' }
+    if ($s4.Text -notmatch '\[botrun\] summary: s1_04_level x1, .* 0 failures') { $failures += 'bot_s4: run failed' }
     # M42.1: S4 with each new dash forced: it wins (invincible) and the dash is used.
     foreach ($style in @('grapple', 'teleport')) {
         $dashRun = Invoke-Godot "bot_dash_$style" "--fixed-fps 60 -s tools/bot_runs.gd -- --campaign --only=s1_04_level --dash=$style 3i"
@@ -350,21 +370,23 @@ if ($BotRuns) {
     # dash on its empty arena (the cards), so S3 moved again (S0-S2, S4-S6 kept): ref_m61. M62a: plus\r
     # s1_look (the look after X1 on the assets road): ref_m62a (every other line kept). M62b: s1_look
     # asks the HUD after the look (A4-A5), so its lines moved: ref_m62b (every other line kept). M63a:
-    # plus s1_genre (G1-G2): ref_m63a (every other line kept).
-    $shell =Invoke-Godot 'hash_shell_campaign' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --shell --compare=.check/ref_m63a/campaign_hash.jsonl 1 2'
+    # plus s1_genre (G1-G2): ref_m63a (every other line kept). M63b: plus s1_enemies, s1_map, s1_dash
+    # (G3-G5), and S3 asks X1 alone (its lines moved): ref_m63b (every other line kept).
+    $shell =Invoke-Godot 'hash_shell_campaign' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --shell --compare=.check/ref_m63b/campaign_hash.jsonl 1 2'
     Test-Errors 'hash_shell_campaign' $shell
-    if ($shell.Text -notmatch '\[runhash\] summary: campaign shell, 18 runs, 0 failures') { $failures += 'hash_shell_campaign: hosted campaign hashes differ' }
+    if ($shell.Text -notmatch '\[runhash\] summary: campaign shell, 24 runs, 0 failures') { $failures += 'hash_shell_campaign: hosted campaign hashes differ' }
     # M47.6c2: S0-S6 chained in one host with the carried start (the chain ref, born in M47.6c2).
     # M47.7b: the chain ref moved once (the bot slides in S1, on purpose): ref_m47_7b. M60b: and
     # again with the basics (B2's slide on the first input, B4's death: S3 starts cold): ref_m60b.
     # M61: and again with S3's asks (S3 runs longer, so S4-S6 start later): ref_m61. M62a: seed 2\r
     # takes the assets road, so it plays s1_look and its S4-S6 start after it: ref_m62a (seed 1 kept).
     # M62b: s1_look runs longer (the HUD's asks and landing), so seed 2 moved again: ref_m62b. M63a:
-    # both seeds play s1_genre after X1 (or the look), so S4-S6 start after it: ref_m63a.
-    if (Test-Path (Join-Path $root '.check/ref_m63a/chain_hash.jsonl')) {
-    $chainHash = Invoke-Godot 'hash_chain' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --chain --compare=.check/ref_m63a/chain_hash.jsonl 1 2'
+    # both seeds play s1_genre after X1 (or the look), so S4-S6 start after it: ref_m63a. M63b: then
+    # the three items in each seed's G2 order, S4 passed by: ref_m63b.
+    if (Test-Path (Join-Path $root '.check/ref_m63b/chain_hash.jsonl')) {
+    $chainHash = Invoke-Godot 'hash_chain' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --chain --compare=.check/ref_m63b/chain_hash.jsonl 1 2'
     Test-Errors 'hash_chain' $chainHash
-    if ($chainHash.Text -notmatch '\[runhash\] summary: campaign chain, 17 runs, 0 failures') { $failures += 'hash_chain: the chained Stage 1 hashes differ' }
+    if ($chainHash.Text -notmatch '\[runhash\] summary: campaign chain, 21 runs, 0 failures') { $failures += 'hash_chain: the chained Stage 1 hashes differ' }
     }
     # M47.6d2: S8's ref moved once (the clear endings): ref_m47_6d2. M50.5: and again with
     # Arcade's pack tuning (M50.2a) on the rework: ref_m50_5.

@@ -166,7 +166,11 @@ func test_a_save_index_passes_road_chapters_by() -> void:
 	camp.done = [String(S3), String(LOOK1)]
 	assert_eq(CampaignDB.current().id, &"s1_genre", "a road chapter done never moves the main line back")
 	camp.done = [String(S3), "s1_genre"]
-	assert_eq(CampaignDB.current().id, S4)
+	assert_eq(CampaignDB.current().id, &"s1_enemies", "M63b: then the items (no G2: list order)")
+	camp.done = [String(S3), "s1_genre", "s1_enemies", "s1_dash"]
+	assert_eq(CampaignDB.current().id, &"s1_map", "the one item left")
+	camp.done = [String(S3), "s1_genre", "s1_enemies", "s1_map", "s1_dash"]
+	assert_eq(CampaignDB.current().id, &"s1_05_wrong", "S4 passed by after the map's chapter")
 
 
 func test_the_session_numbers_skip_the_look_chapters() -> void:

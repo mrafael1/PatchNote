@@ -84,9 +84,10 @@ func _debrief() -> DebriefScreen:
 
 func test_s3_asks_the_direction_right_after_the_dash() -> void:
 	SaveGame.go_inert()
-	var s3 := CampaignDB.get_session(&"s1_03_shooting")
-	assert_eq(s3.asked_forks(), [&"fork_road", &"fork_dash", &"fork_dash_aim"] as Array[StringName],
-			"M47.6b: the body is S2's; M61: X1 first")
+	# M63b: the dash forks moved from S3 to G5 (s1_dash); its fallback debrief asks them in turn.
+	var s3 := CampaignDB.get_session(&"s1_dash")
+	assert_eq(s3.asked_forks(), [&"fork_dash", &"fork_dash_aim"] as Array[StringName],
+			"M47.6b: the body is S2's; M61: X1 first; M63b: the dash is G5's")
 	(SaveGame.state().shipped as Array).append("road_assets")   # X1 answered on its cards (no bump)
 	var f := ChangeDB.get_fork(&"fork_dash_aim")
 	assert_not_null(f)
@@ -107,7 +108,8 @@ func test_s3_asks_the_direction_right_after_the_dash() -> void:
 	assert_eq(d.choices(), [] as Array[String])
 	assert_true(d.pick(1))
 	d.finish_lines()
-	assert_eq(d.said[-1], "Where your feet go. Simple.")
+	assert_true(d.said.has("Where your feet go. Simple."))
+	assert_eq(d.said[-1], "dash in. that one felt good.", "M63b: then G5's after-pick line")
 	assert_eq(d.choices(), [DebriefScreen.NEXT])
 	assert_eq(d.picked.id, &"dash_teleport")
 	assert_eq(d.more_picks().map(func(c: Change) -> StringName: return c.id), [&"dashdir_move"])
@@ -117,7 +119,7 @@ func test_s3_asks_the_direction_right_after_the_dash() -> void:
 	var after := CampaignDB.version_after(s3).label()
 	CampaignDB.complete(s3, d.picked, d.more_picks())
 	assert_true(SaveGame.has_shipped(&"dashdir_move"))
-	assert_eq(SaveGame.version().label(), after, "S3's single bump, none per pick")
+	assert_eq(SaveGame.version().label(), after, "the chapter's single bump, none per pick")
 	d.close()
 
 

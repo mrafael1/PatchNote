@@ -10,6 +10,7 @@ id = &"gauntlet"
 title = "Gauntlet"
 line = "A gauntlet. No breaks. I like your style."
 preset = ExtResource("3")
+tape = &"layout_gauntlet"
 
 [resource]
 script = ExtResource("1")

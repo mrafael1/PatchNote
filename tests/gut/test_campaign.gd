@@ -65,21 +65,25 @@ func test_the_campaign_has_no_problems() -> void:
 	# M62a: 12 sessions plus the look's two road chapters (s1_look after S3 on the assets road,
 	# s2_look before S9 on the other); the player's numbers skip them (number_of).
 	# M63a: plus the gameplay branch's chapter (s1_genre, G1-G2, road `both`) before S4.
-	assert_eq(CampaignDB.size(), 15)
+	# M63b: plus the three item chapters (G3-G5, road `both`) after it.
+	assert_eq(CampaignDB.size(), 18)
 	assert_eq(CampaignDB.session(0).id, &"s1_00_nothing", "S0: nothing")
 	assert_eq(CampaignDB.index_of(&"s1_03_shooting"), 3)
 	assert_eq(CampaignDB.session(4).id, &"s1_look", "the look, X1=ASSETS (M62a)")
 	assert_eq(CampaignDB.session(5).id, &"s1_genre", "the genre, either road (M63a)")
-	assert_eq(CampaignDB.session(6).id, &"s1_04_level")
-	assert_eq(CampaignDB.session(7).id, &"s1_05_wrong")
-	assert_eq(CampaignDB.session(8).id, &"s1_06_playground", "S6 ends Stage 1 (M42)")
-	assert_eq(CampaignDB.session(9).id, &"s2_01_tryout", "S7 opens Stage 2 (M43; passed by after G1, M63a)")
-	assert_eq(CampaignDB.session(10).id, &"s2_02_day_one", "S8 (M47)")
-	assert_eq(CampaignDB.session(11).id, &"s2_look", "the look, X1=GAMEPLAY (M62a)")
-	assert_eq(CampaignDB.session(12).id, &"s2_03_paint", "S9 (M48b)")
-	assert_eq(CampaignDB.session(13).id, &"s2_04_levels", "S10 (M50.3c)")
-	assert_eq(CampaignDB.session(14).id, &"s2_05_depth", "S11 (M51)")
-	assert_null(CampaignDB.session(15))
+	assert_eq(CampaignDB.session(6).id, &"s1_enemies", "G3 (M63b)")
+	assert_eq(CampaignDB.session(7).id, &"s1_map", "G4 (M63b)")
+	assert_eq(CampaignDB.session(8).id, &"s1_dash", "G5 (M63b)")
+	assert_eq(CampaignDB.session(9).id, &"s1_04_level", "passed by after G4 (M63b)")
+	assert_eq(CampaignDB.session(10).id, &"s1_05_wrong")
+	assert_eq(CampaignDB.session(11).id, &"s1_06_playground", "S6 ends Stage 1 (M42)")
+	assert_eq(CampaignDB.session(12).id, &"s2_01_tryout", "S7 opens Stage 2 (M43; passed by after G1, M63a)")
+	assert_eq(CampaignDB.session(13).id, &"s2_02_day_one", "S8 (M47)")
+	assert_eq(CampaignDB.session(14).id, &"s2_look", "the look, X1=GAMEPLAY (M62a)")
+	assert_eq(CampaignDB.session(15).id, &"s2_03_paint", "S9 (M48b)")
+	assert_eq(CampaignDB.session(16).id, &"s2_04_levels", "S10 (M50.3c)")
+	assert_eq(CampaignDB.session(17).id, &"s2_05_depth", "S11 (M51)")
+	assert_null(CampaignDB.session(18))
 	for n in 12:
 		var ids := []
 		for i in CampaignDB.size():
@@ -417,7 +421,8 @@ func test_done_campaign_shows_to_be_continued() -> void:
 	assert_true(&"s2_look" in played)
 	assert_true(&"s1_genre" in played, "M63a: the genre plays on either road")
 	assert_false(&"s2_01_tryout" in played, "M63a: and S7's tastes are passed by after it")
-	assert_eq(played.size(), CampaignDB.size() - 2)
+	assert_true(&"s1_map" in played and not &"s1_04_level" in played, "M63b: and S4 after the map's chapter")
+	assert_eq(played.size(), CampaignDB.size() - 3)
 	assert_eq(SaveGame.version().label(), "v0.8.5", "S8, the look (M62a), S9, S10 (M50.3c) and S11 (M51) are patches")
 	assert_true(StartScreen.campaign_line().ends_with("v0.8.5 · to be continued"), StartScreen.campaign_line())
 	assert_eq(StartScreen.continue_target(), StartScreen.GAME_SCENE)
@@ -663,23 +668,18 @@ func test_the_cards_ignore_a_press_right_after_they_show() -> void:
 
 
 func test_a_won_session_asks_its_fork_then_shows_its_notes() -> void:
-	var game := await _game(&"s1_03_shooting")
-	# M61: X1 is answered on its cards in play; with it answered (no bump of its own), the cap's
-	# fallback debrief asks the dash as before.
-	(SaveGame.state().shipped as Array).append("road_gameplay")
-	game.run_loop.goal_clock = 120.0
+	# M63b: the dash forks left S3 for G5 (s1_dash): its hidden cap's fallback debrief asks them.
+	var game := await _game(&"s1_dash")
+	game.run_loop.goal_clock = 150.0
 	await wait_physics_frames(int(Tuning.report_delay * 60) + 5)
 	assert_true(game.debrief.is_open())
-	assert_eq(game.debrief.outcome, &"stopped", "the time limit ran out before 15 kills")
-	# M47.6b: the body is S2's pick now; S3 has its face (no pick in this save: the default body).
-	assert_eq(game.debrief.big_body.id, DebriefScreen.body_for(RunState.session), "S3 has its face")
+	assert_eq(game.debrief.outcome, &"stopped", "the hidden cap ran out before the tries were cleared")
+	# M47.6b: the body is S2's pick now; the chapter has its face (no pick in this save: the default body).
+	assert_eq(game.debrief.big_body.id, DebriefScreen.body_for(RunState.session), "it has its face")
 	assert_ne(game.debrief.big_body.id, MascotBody.CARET)
-	var texts := game.debrief.lines.map(func(l: Line) -> String: return l.text)
-	assert_false("Too many at once. My fault." in texts)
-	assert_true("close enough." in texts, "M47.6c1: the hidden cap says no time")
 	game.debrief.input_delay = 0.0
 	# M42.1: the dash, in the owner's words, three cards.
-	assert_eq(RunState.session.asked_forks(), [&"fork_road", &"fork_dash", &"fork_dash_aim"] as Array[StringName])
+	assert_eq(RunState.session.asked_forks(), [&"fork_dash", &"fork_dash_aim"] as Array[StringName])
 	game.debrief.finish_lines()
 	assert_eq(game.debrief.phase, DebriefScreen.FORK)
 	assert_eq(game.debrief.said[-1], "I think a dash would feel good. What do you want?", "the question is its last line")
@@ -697,13 +697,15 @@ func test_a_won_session_asks_its_fork_then_shows_its_notes() -> void:
 			[&"dashdir_aim", &"dashdir_move"])
 	assert_true(game.debrief.pick(0))
 	game.debrief.finish_lines()
-	assert_eq(game.debrief.said[-1], "Point and go. I like that.")
+	assert_true(game.debrief.said.has("Point and go. I like that."))
+	assert_eq(game.debrief.said[-1], "dash in. that one felt good.", "M63b: then the chapter's after-pick line")
 	assert_eq(game.debrief.choices(), [DebriefScreen.NEXT])
 	assert_eq(game.debrief.picked.id, &"dash_grapple", "picked: the first pick")
 	assert_eq(game.debrief.more_picks().map(func(c: Change) -> StringName: return c.id),
 			[&"dashdir_aim"])
-	assert_eq(DebriefScreen.notes_text(RunState.session, game.debrief.picked, game.debrief.more_picks()),
-			"v0.1.0 · what changed\n  • A chat window\n  • A level\n  • Enemies that shoot back\n  • A grappling hook (Shift or right click)\n  • The dash goes where you aim")
+	var notes := DebriefScreen.notes_text(RunState.session, game.debrief.picked, game.debrief.more_picks())
+	assert_string_contains(notes, "A grappling hook (Shift or right click)")
+	assert_string_contains(notes, "The dash goes where you aim")
 	assert_eq(game.debrief._notes.text, DebriefScreen.notes_text(RunState.session, game.debrief.picked,
 			game.debrief.more_picks()))
 	var rec := CampaignDB.telemetry_record(RunState.session, {}, &"stopped", 0, &"next", "", game.debrief.picked,
@@ -718,14 +720,14 @@ func test_a_won_session_asks_its_fork_then_shows_its_notes() -> void:
 	game.debrief.next_requested.connect(func() -> void: ended.append(true))
 	assert_true(game.debrief.choose(DebriefScreen.NEXT))
 	assert_eq(ended.size(), 1)
-	assert_eq(CampaignDB.current().id, &"s1_genre", "M63a: the genre's chapter before S4 (no road: gameplay)")
-	assert_eq(SaveGame.campaign().done, ["s1_03_shooting"])
-	assert_false(ChangeDB.get_fork(&"fork_mascot").is_answered(), "S3 never asks the body now")
+	assert_eq(CampaignDB.current().id, &"s1_04_level", "M63b: the last item (no G2: list order), the map not built: S4")
+	assert_eq(SaveGame.campaign().done, ["s1_dash"])
+	assert_false(ChangeDB.get_fork(&"fork_mascot").is_answered(), "nothing asks the body now")
 	assert_true(SaveGame.has_shipped(&"dash_grapple"))
 	assert_eq(Unlocks.dash_answer(), &"grapple")
 	assert_true(SaveGame.has_shipped(&"dashdir_aim"))
 	assert_eq(Unlocks.dash_aim_answer(), &"aim")
-	assert_eq(SaveGame.version().label(), "v0.1.0", "one bump for the session, none per pick")
+	assert_eq(SaveGame.version().label(), "v0.0.1", "one bump for the chapter (a patch), none per pick")
 
 
 ## M60b: S3 is a flow chapter (its death restarts it), so Move on is S4's, with fork_enemy.

@@ -254,6 +254,50 @@ func _build_arena(def: ArenaDef) -> void:
 	move_child(arena, 0)   # drawn under the world, as when it was built first
 
 
+## M63b (PLAN v10 0.10.2 G4, "the pick builds in live"): the layout the player just picked, tried
+## in this chapter (null: none). Its parts are built by try_layout / layout_part.
+var layout_try: StageSet
+
+
+## M63b (G4): stage set `set` (fork_layout's pick) builds in live: its first part's walls grow in
+## around the player, on the same field (nothing is cleared). False for an empty set.
+func try_layout(set: StageSet) -> bool:
+	layout_try = set
+	return layout_part(1)
+
+
+## M63b (G4): part `n` (1-based) of the tried layout grows in where the arena stands (the shifting
+## room rebuilding itself on the walk). False with no layout tried or no such part.
+func layout_part(n: int) -> bool:
+	if layout_try == null or n < 1 or n > layout_try.size() or layout_try.stage(n - 1).arena == null:
+		return false
+	rebuild_arena(layout_try.stage(n - 1).arena)
+	return true
+
+
+## M63b (G4): the arena is replaced live by `def`'s, its walls growing in from the middle out (S4's
+## grow: a wall growing onto a body pushes it to the nearest free tile). The player, the enemies and
+## the shots stay where they are; the spawner, the turn clock and the camera take the new bounds.
+func rebuild_arena(def: ArenaDef) -> void:
+	var old := arena
+	if old != null:
+		remove_child(old)
+		old.queue_free()
+	arena = Arena.new(def)
+	arena.name = "Arena"
+	arena.strip_layout()
+	add_child(arena)
+	move_child(arena, 0)
+	arena.grow_layout()
+	spawner.arena = arena
+	turn_clock.arena = arena
+	if is_instance_valid(player) and not arena.bounds.has_point(player.global_position):
+		player.global_position = arena.player_start
+	var rig := camera as CameraRig
+	if rig != null:
+		rig.set_bounds(arena.bounds)
+
+
 ## The stage is over: its enemies, shots and patch leftovers go; the player stays.
 func _on_stage_cleared(index: int) -> void:
 	_clear_field()
@@ -387,6 +431,32 @@ func spawn_specimens(archetype: StringName, count: int) -> bool:
 	for i in count:
 		var want := arena.player_start + (SPECIMEN_OFFSET + Vector2(0.0, SPECIMEN_GAP * i)) * t
 		var params := {&"from_spawner": true, &"specimen": true}
+		if v != null:
+			params.merge({&"variant": v.id, &"size_mult": v.scale, &"hp_mult": v.hp_mult})
+		RunState.spawn(Spawner.SCENES[base], _nearest_open_tile(want), params)
+	return true
+
+
+## M63b (G3, `spawn <enemy> <n> near`): `count` of `archetype` built in front of the player, in view:
+## NEAR_TILES from it towards the arena's middle (SPECIMEN_GAP apart across), each on the nearest
+## reachable tile centre, no jitter, no RNG. They fight at once (not specimens). Far enough that a
+## bomber does not light its fuse on arrival, near enough to stay in view.
+const NEAR_TILES := 6.0
+
+
+func spawn_near(archetype: StringName, count: int) -> bool:
+	var v := EnemyDB.variant(archetype)
+	var base := v.base if v != null else archetype
+	if not Spawner.SCENES.has(base) or player == null or not is_instance_valid(player):
+		return false
+	var t := Tuning.TILE
+	var from := player.global_position
+	var dir := (arena.bounds.get_center() - from)
+	dir = dir.normalized() if dir.length() > t else Vector2.RIGHT
+	var across := Vector2(-dir.y, dir.x)
+	for i in count:
+		var want := from + dir * NEAR_TILES * t + across * SPECIMEN_GAP * t * (i - (count - 1) * 0.5)
+		var params := {&"from_spawner": true}
 		if v != null:
 			params.merge({&"variant": v.id, &"size_mult": v.scale, &"hp_mult": v.hp_mult})
 		RunState.spawn(Spawner.SCENES[base], _nearest_open_tile(want), params)

@@ -177,6 +177,16 @@ const STAGE_SETS_DIR := "res://levels/stages/"
 ## `hud_reland`: the same, faster, for a style picked again after "try another".
 @export var hud_land: PackedStringArray = []
 @export var hud_reland: PackedStringArray = []
+## M63b (PLAN v10 0.10.2 G3-G6, "Where do we start?"): the gameplay item this chapter builds, one
+## of Change.ORDERS (enemies, map, dash, genre); &"" for every other session. The item chapters sit
+## together in the campaign and play in the order the save's G2 answer gives
+## (CampaignDB.start_order()), not in list order. An item chapter is a flow chapter on road `both`.
+@export var item: StringName = &""
+## M63b (G4, "the pick builds in live"): change id -> the cues that answer plays (ItemBeats adds them
+## to the SessionRunner at the answer's moment, as LookBeats adds a landing): `at` cues counted from
+## the answer, of `say`, `spawn` (no specimen) and `layout <part>` only. A change not listed adds
+## nothing.
+@export var answer_cues: Dictionary = {}
 
 @export_group("After")
 @export var fork: StringName = &""
@@ -316,6 +326,16 @@ func land_cues(again := false) -> Array[Cue]:
 ## `again` (falls back to `hud_land`).
 func hud_land_cues(again := false) -> Array[Cue]:
 	return Cue.parse_all(hud_reland if again and not hud_reland.is_empty() else hud_land)
+
+
+## M63b: the cues answer `change_id` plays (answer_cues), freshly parsed (ItemBeats moves each
+## one's time to the answer's moment).
+func answer_cue_list(change_id: StringName) -> Array[Cue]:
+	return Cue.parse_all(PackedStringArray(answer_cues.get(String(change_id), PackedStringArray())))
+
+
+## M63b: the actions an answer's cues may use (its lines, a few enemies, the picked layout's parts).
+const ANSWER_ACTIONS: Array[StringName] = [&"say", &"spawn", &"layout"]
 
 
 ## M62a: the actions a landing may cue (presentation, plus the specimen and the few enemies).
@@ -638,11 +658,16 @@ func problems() -> Array[String]:
 	out.append_array(_flow_problems(where))
 	out.append_array(_land_problems(where))
 	out.append_array(_hud_land_problems(where))
+	out.append_array(_item_problems(where))
 	for c in cue_list():
 		if c.problem != "":
 			out.append("%s: %s" % [where, c.problem])
 		elif c.action == &"hud":
 			out.append("%s: cue '%s': a hud cue lands a picked style (hud_land only)" % [where, c.source])
+		elif c.action == &"layout":
+			out.append("%s: cue '%s': a layout cue builds a picked layout (answer_cues only)" % [where, c.source])
+		elif c.action == &"dash" and (not flow or not &"fork_dash" in asked_forks()):
+			out.append("%s: cue '%s': dash tries a dash before its pick (a flow chapter that asks fork_dash)" % [where, c.source])
 		elif c.action == &"say" and reads_outcome(c.line.when):
 			out.append("%s: cue '%s' cannot depend on the outcome" % [where, c.source])
 		elif c.action == &"add" and not c.target in Unlocks.CAMPAIGN_BASICS:
@@ -919,6 +944,47 @@ func _hud_land_problems(where: String) -> Array[String]:
 					out.append("%s: takes more than %d bubble rows" % [at, BUBBLE_ROWS])
 		if pieces != HudStyle.PIECES:
 			out.append("%s: %s lands %s, not %s in that order" % [where, pair[0], pieces, HudStyle.PIECES])
+	return out
+
+
+## M63b (PLAN v10 0.10.2 G3-G5): an item chapter names a known item, is a flow chapter on road
+## `both` that asks something (its pick is what it ships); answer_cues are keyed by an option of a
+## fork it asks and hold `at` cues of ANSWER_ACTIONS, no specimen, every line fitting the bubble.
+func _item_problems(where: String) -> Array[String]:
+	var out: Array[String] = []
+	if item != &"":
+		if not item in Change.ORDERS:
+			out.append("%s: unknown item %s (%s)" % [where, item, Change.ORDERS])
+		if not flow or road != &"both":
+			out.append("%s: an item chapter is a flow chapter on road both" % where)
+		if asked_forks().is_empty():
+			out.append("%s: an item chapter asks its pick" % where)
+	var options: Array[StringName] = []
+	for f in asked_forks():
+		var fork := ChangeDB.get_fork(f)
+		if fork != null:
+			options.append_array(fork.options)
+	for k: Variant in answer_cues:
+		var at := "%s: answer_cues[%s]" % [where, k]
+		if not StringName(String(k)) in options:
+			out.append("%s: not an option of a fork this session asks" % at)
+		if item == &"":
+			out.append("%s: answer cues are for item chapters" % at)
+		for c in answer_cue_list(StringName(String(k))):
+			if c.problem != "":
+				out.append("%s: %s" % [at, c.problem])
+				continue
+			if c.when != &"at":
+				out.append("%s '%s': an answer cue is an 'at' cue" % [at, c.source])
+			if not c.action in ANSWER_ACTIONS:
+				out.append("%s '%s': an answer cues %s only" % [at, c.source, ANSWER_ACTIONS])
+			elif c.action == &"spawn" and c.specimen:
+				out.append("%s '%s': an answer spawns no specimen" % [at, c.source])
+			elif c.action == &"say":
+				if reads_outcome(c.line.when) or reads_event(c.line.when):
+					out.append("%s '%s': an answer line cannot depend on the outcome or an event" % [at, c.source])
+				elif Mascot.bubble_rows(SessionRunner.with_keys(c.line).text) > BUBBLE_ROWS:
+					out.append("%s '%s': takes more than %d bubble rows" % [at, c.source, BUBBLE_ROWS])
 	return out
 
 
