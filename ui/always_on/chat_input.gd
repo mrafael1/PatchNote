@@ -32,6 +32,10 @@ const MOVE_ACTIONS: Array[StringName] = [&"move_left", &"move_right", &"move_up"
 		&"dash", &"shoot"]
 
 var gate := false            ## a play gate is up
+## M60a (PLAN v10 0.10.3, "Input"): the opening's free typing (no square yet): enabled and
+## focused, every key types (the movement keys too), Enter says the text whatever it is (also
+## nothing: the opening answers silence), no ghost `play`.
+var free := false
 var arm_at_msec := -1        ## when the empty Enter / `p` count (-1: not armed yet)
 var dim := Palette.TERM_DIM
 var bright := Palette.TERM_YOU
@@ -87,6 +91,26 @@ func armed() -> bool:
 
 func close_gate() -> void:
 	gate = false
+	free = false
+	_set_closed()
+
+
+## M60a: the opening's free typing: enabled, an empty placeholder caret, focused.
+func open_free(placeholder := "") -> void:
+	free = true
+	gate = false
+	editable = true
+	text = ""
+	placeholder_text = placeholder
+	arm_at_msec = -1
+	_tint_ghost(0.0)
+	take_focus()
+
+
+func close_free() -> void:
+	if not free:
+		return
+	free = false
 	_set_closed()
 
 
@@ -135,6 +159,14 @@ static func is_enter(k: InputEventKey) -> bool:
 
 func _gui_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
+	if k != null and free:   # M60a: the opening: every key types; Enter says it; Esc does nothing
+		if k.is_action(&"pause"):
+			accept_event()
+		elif k.pressed and is_enter(k):
+			accept_event()
+			if not k.echo:
+				submit(true)
+		return
 	if k == null or not gate:
 		return
 	if k.is_action(&"pause"):
@@ -163,6 +195,12 @@ func _gui_input(event: InputEvent) -> void:
 
 ## The input's text as said (Enter, or a test). fresh: a new press, not a held key.
 func submit(fresh := true) -> void:
+	if free:   # M60a: the opening says whatever was typed, nothing included
+		var said := text.strip_edges()
+		text = ""
+		typed_lead = ""
+		typed.emit(said)
+		return
 	if not gate:
 		return
 	var t := text.strip_edges().to_lower()

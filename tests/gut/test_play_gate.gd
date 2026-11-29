@@ -115,7 +115,9 @@ func test_the_gate_holds_at_tick_0_and_types_the_before_play_lines() -> void:
 		assert_true(rows.has("  " + l.text), "typed in the chat: %s" % l.text)
 	assert_true(h.terminal.chat_input.has_focus(), "the input is focused at the gate")
 	assert_eq(h.terminal.chat_input.placeholder_text, ChatInput.GHOST, "the ghost play")
-	assert_false(h.game.mascot._bubble.visible, "no bubble before play")
+	# M60a (PLAN v10 0.10.3; was "no bubble before play"): the bubble repeats the gate's lines.
+	assert_true(h.game.mascot._bubble.visible, "the gate's lines are in the bubble too")
+	assert_true(h.game.mascot.shown.has(GameHost.gate_lines(RunState.session)[0].text))
 
 
 func test_typed_play_releases_at_once_and_the_session_starts_at_tick_0() -> void:

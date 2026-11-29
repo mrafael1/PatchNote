@@ -282,6 +282,19 @@ static func campaign() -> Dictionary:
 	return state().campaign
 
 
+## M60a (PLAN v10 0.10.3, "Save and versions"): the last beat the player finished ("" = none
+## yet). A sparse campaign key like `recipes` (new_campaign() leaves it out, so an older file
+## and a new one read the same); only a fresh campaign's opening writes it (Opening.DONE_BEAT).
+static func campaign_beat() -> String:
+	return String(campaign().get("beat", ""))
+
+
+## M60a: beat `id` is finished. Writes (inert: memory only).
+static func set_campaign_beat(id: String) -> void:
+	campaign()["beat"] = id
+	write()
+
+
 ## One more attempt at session `id` (a death, then Retry). Writes.
 static func count_attempt(id: StringName) -> void:
 	var a: Dictionary = campaign().attempts
@@ -592,6 +605,11 @@ static func _parse_campaign(src: Dictionary) -> Variant:
 		if not _is_number(src.packs) or int(src.packs) < 0:
 			return null
 		out["packs"] = mini(int(src.packs), PACKS_MAX)
+	# M60a: the last beat finished (sparse).
+	if src.has("beat"):
+		if not src.beat is String:
+			return null
+		out["beat"] = src.beat
 	return out
 
 

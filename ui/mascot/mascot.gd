@@ -291,6 +291,23 @@ func say(line: Line, priority := 2, cut := false) -> void:
 		_next()
 
 
+## M60a (PLAN v10 0.10.3, "The bubble"): a line the chat said that did not come from this
+## queue (a gate's or a beat's line, a canned reply) shows in the bubble now, replacing the
+## one up (no cut mark: the chat keeps its own row) at the script's priority, with its typing
+## and read time. It is not emitted again (line_started): the chat already has it. The queue
+## stays as it is.
+func echo(line: Line) -> void:
+	if line == null or _label == null:
+		return
+	_end_line()
+	_echoing = true
+	_start(line, SessionRunner.PRIORITY)
+	_echoing = false
+
+
+var _echoing := false
+
+
 ## Glitches the body (an event's "shake or glitch the mascot", PLAN v8 1.5). Gentle with
 ## reduce_flashing: the body only wobbles.
 func glitch(seconds: float) -> void:
@@ -400,7 +417,8 @@ func _start(line: Line, priority: int) -> void:
 	_bubble.visible = bubble_enabled and not _parked and not _captioned
 	body.set_expression(line.expression)
 	body.say_start()
-	line_started.emit(line, priority)
+	if not _echoing:   # M60a: an echo is the chat's line already
+		line_started.emit(line, priority)
 
 
 ## cut: the line leaves before its read time ran out (M47.5a: the terminal marks it).

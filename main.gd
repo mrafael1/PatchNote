@@ -5,7 +5,7 @@ extends Node2D
 ## and hands the run itself to the genre: arena, world, player, camera, spawner and
 ## pacing all live in the Genre node it builds. It never branches on a genre id.
 
-const BUILD := "M48.6f"
+const BUILD := "M60a"
 ## M47.5b: menu_quit's target before the front door: the app itself (no start screen to go to).
 const QUIT_GAME := "quit"
 
@@ -448,7 +448,8 @@ func _on_report_ready(outcome: StringName) -> void:
 	transition.clear_toast()
 	if RunState.session != null:
 		if host != null:
-			mascot.bubble_enabled = false   # M47.6a: between sessions the chat talks, not the bubble
+			# M60a (PLAN v10 0.10.3): the bubble stays on through the beat (it repeats the chat's
+			# lines, Mascot.echo); M47.6a turned it off here.
 			# M47.6c2 (design 2.7): a seamless next session: the room empties during the beat.
 			if GameHost.carry_ok(RunState.session, CampaignDB.session(CampaignDB.index_of(RunState.session.id) + 1),
 					DebriefScreen.outcome_name(outcome)):

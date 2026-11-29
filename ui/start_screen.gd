@@ -433,6 +433,7 @@ func _enter_shell() -> void:
 	SaveGame.end_replay()
 	_go_live()
 	GameHost.first_run_prompt = first_run_due()
+	GameHost.opening_pending = opening_due()   # M60a: a fresh campaign opens on the chat alone
 	CampaignDB.active = true
 	Main.next_seed = -1
 	if enter_hook.is_valid():
@@ -448,6 +449,18 @@ static func first_run_due() -> bool:
 	if bool(SaveGame.setting("asked")) or "--autostart" in OS.get_cmdline_user_args():
 		return false
 	return (SaveGame.campaign().get("done", []) as Array).is_empty()
+
+
+## M60a (PLAN v10 0.10.2): the opening (the chat and the blob, O1-O4) before S0, on a fresh
+## campaign (CampaignDB.opening_due) of a real boot: never under --autostart (the export's
+## smoke) or a --session= jump (tools, captures, dev replays). Bots never come through here.
+static func opening_due(args := OS.get_cmdline_user_args()) -> bool:
+	if "--autostart" in args:
+		return false
+	for a in args:
+		if a.begins_with("--session="):
+			return false
+	return CampaignDB.opening_due()
 
 
 ## Tests: called with the scene _enter_shell would change to, instead of changing to it.

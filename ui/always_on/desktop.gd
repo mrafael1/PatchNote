@@ -28,6 +28,9 @@ var chat_style: StringName = TerminalPanel.RAW
 var chat_name := "AI"            ## the chat app's title ("dev-chat - Blob")
 var chat_focus := true           ## the chat window is the active one (a gate, a beat)
 var clock := "14:00"
+## M60a (PLAN v10 0.10.2, the opening): how much of the game window shows. 0 while the opening
+## plays (the chat alone on the desktop, no game window and no game tab), then it fades in.
+var game_alpha := 1.0
 var fps := 60
 var nodes := 0
 var _refresh := 0.0
@@ -81,20 +84,24 @@ func _draw() -> void:
 		y += GRID
 	var gw: Rect2 = layout.game_window
 	var cw: Rect2 = layout.chat_window
-	for w: Rect2 in [gw, cw]:
-		draw_rect(Rect2(w.position + Vector2(0, 10), w.size + Vector2(0, 8)).grow(4), Palette.DESK_SHADOW)
-	# The game window: border, title bar, status bar.
-	draw_rect(gw.grow(1), Palette.DESK_EDGE)
-	draw_rect(gw, Palette.DESK_WIN)
-	var bar := Rect2(gw.position, Vector2(gw.size.x, GameHost.TITLE_H))
-	_title_bar(bar, title_text(), not chat_focus, font, &"game")
-	var status := Rect2(Vector2(gw.position.x, gw.end.y - GameHost.STATUS_H), Vector2(gw.size.x, GameHost.STATUS_H))
-	draw_rect(status, Palette.DESK_WIN)
-	draw_line(status.position, Vector2(status.end.x, status.position.y), Palette.DESK_EDGE, 1.0)
-	var sy := status.position.y + status.size.y * 0.5 + STATUS_FONT * 0.35
-	draw_string(mono, Vector2(status.position.x + 10, sy), status_text(), HORIZONTAL_ALIGNMENT_LEFT, -1, STATUS_FONT, Palette.DESK_STATUS)
-	draw_string(mono, Vector2(status.position.x + 260, sy), stage_text, HORIZONTAL_ALIGNMENT_LEFT, -1, STATUS_FONT, Palette.DESK_STATUS)
-	draw_string(mono, Vector2(status.position.x, sy), "1280x720", HORIZONTAL_ALIGNMENT_RIGHT, status.size.x - 10, STATUS_FONT, Palette.DESK_STATUS)
+	draw_rect(Rect2(cw.position + Vector2(0, 10), cw.size + Vector2(0, 8)).grow(4), Palette.DESK_SHADOW)
+	if game_alpha > 0.0:
+		# The game window: border, title bar, status bar (M60a: faded in after the opening).
+		if game_alpha < 1.0:
+			draw_set_transform(gw.get_center() * (1.0 - _grow()), 0.0, Vector2.ONE * _grow())
+		draw_rect(Rect2(gw.position + Vector2(0, 10), gw.size + Vector2(0, 8)).grow(4), _ga(Palette.DESK_SHADOW))
+		draw_rect(gw.grow(1), _ga(Palette.DESK_EDGE))
+		draw_rect(gw, _ga(Palette.DESK_WIN))
+		var bar := Rect2(gw.position, Vector2(gw.size.x, GameHost.TITLE_H))
+		_title_bar(bar, title_text(), not chat_focus, font, &"game", game_alpha)
+		var status := Rect2(Vector2(gw.position.x, gw.end.y - GameHost.STATUS_H), Vector2(gw.size.x, GameHost.STATUS_H))
+		draw_rect(status, _ga(Palette.DESK_WIN))
+		draw_line(status.position, Vector2(status.end.x, status.position.y), _ga(Palette.DESK_EDGE), 1.0)
+		var sy := status.position.y + status.size.y * 0.5 + STATUS_FONT * 0.35
+		draw_string(mono, Vector2(status.position.x + 10, sy), status_text(), HORIZONTAL_ALIGNMENT_LEFT, -1, STATUS_FONT, _ga(Palette.DESK_STATUS))
+		draw_string(mono, Vector2(status.position.x + 260, sy), stage_text, HORIZONTAL_ALIGNMENT_LEFT, -1, STATUS_FONT, _ga(Palette.DESK_STATUS))
+		draw_string(mono, Vector2(status.position.x, sy), "1280x720", HORIZONTAL_ALIGNMENT_RIGHT, status.size.x - 10, STATUS_FONT, _ga(Palette.DESK_STATUS))
+		draw_set_transform(Vector2.ZERO)
 	# The chat window: a raw OS frame, or the chat app's rounded one.
 	var cbar := Rect2(cw.position, Vector2(cw.size.x, GameHost.TITLE_H))
 	if chat_style == TerminalPanel.CHAT:
@@ -125,10 +132,22 @@ func _draw() -> void:
 	_taskbar(font, mono)
 
 
-func _title_bar(r: Rect2, text: String, active: bool, font: Font, icon: StringName) -> void:
-	draw_rect(r, Palette.DESK_BAR if active else Palette.DESK_BAR_IDLE)
-	draw_line(Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.end.y), Palette.DESK_EDGE, 1.0)
+## M60a: a colour at the game window's fade.
+func _ga(c: Color) -> Color:
+	return Color(c, c.a * game_alpha)
+
+
+## M60a: the game window's scale while it fades in (0.96 to 1).
+func _grow() -> float:
+	return lerpf(0.96, 1.0, clampf(game_alpha, 0.0, 1.0))
+
+
+func _title_bar(r: Rect2, text: String, active: bool, font: Font, icon: StringName, alpha := 1.0) -> void:
+	var bar := Palette.DESK_BAR if active else Palette.DESK_BAR_IDLE
+	draw_rect(r, Color(bar, bar.a * alpha))
+	draw_line(Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.end.y), Color(Palette.DESK_EDGE, Palette.DESK_EDGE.a * alpha), 1.0)
 	var ink := Palette.DESK_TITLE if active else Palette.DESK_TITLE_IDLE
+	ink = Color(ink, ink.a * alpha)
 	_icon(icon, Vector2(r.position.x + 10, r.position.y + 7), ink)
 	draw_string(font, Vector2(r.position.x + 34, r.position.y + r.size.y * 0.5 + TITLE_FONT * 0.35), text,
 			HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 34 - 140, TITLE_FONT, ink)
@@ -175,7 +194,10 @@ func _taskbar(font: Font, mono: Font) -> void:
 	var cy := t.position.y + t.size.y * 0.5
 	_icon(&"grid", Vector2(t.position.x + 14, cy - 8), Palette.DESK_TAB_LINE)
 	var x := t.position.x + 44
-	for tab: Array in [[&"game", "game", not chat_focus], [&"terminal" if chat_style != TerminalPanel.CHAT else &"chat", "dev-chat", chat_focus]]:
+	var tabs: Array = [[&"game", "game", not chat_focus], [&"terminal" if chat_style != TerminalPanel.CHAT else &"chat", "dev-chat", chat_focus]]
+	if game_alpha <= 0.0:   # M60a: the opening has no game window, so no game tab
+		tabs.pop_front()
+	for tab: Array in tabs:
 		var label: String = tab[1]
 		var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, TITLE_FONT).x + 44
 		var r := Rect2(x, t.position.y + 4, w, t.size.y - 8)
