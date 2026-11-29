@@ -672,7 +672,7 @@ func _run_only_condition(specs: PackedStringArray, cond: String, times := {}) ->
 		var runner: Node = game.get(&"path_runner")
 		var forced_starts := 0
 		for frame in MAX_FRAMES:
-			if game.debrief.is_open():
+			if game.session_over():   # M60b: or a flow chapter's end (no debrief)
 				opened = true
 				break
 			# M45a: --loadout= again after each path start (apply_path resets the loadout),
@@ -1280,7 +1280,7 @@ func _run_campaign(spec: String, lines_before: int) -> int:
 		var card_stage := _skip_card(game)
 		var opened := false
 		for frame in MAX_FRAMES:
-			if game.debrief.is_open():
+			if game.session_over():   # M60b: the debrief, or a flow chapter's end (no debrief)
 				opened = true
 				break
 			_choose_pick(game)   # M45a: an in-run pick panel, from pick_rng
@@ -1290,11 +1290,13 @@ func _run_campaign(spec: String, lines_before: int) -> int:
 		if not opened:
 			print("[botrun] session=%s FAILED: no debrief after %d frames" % [session.id, MAX_FRAMES])
 			return failures + 1
-		var pick := await _through_debrief(game.debrief, base + step)
-		var outcome: StringName = game.debrief.outcome
-		var choices: Array = game.debrief.choices()
+		var flow: bool = game.flow_over   # M60b: the basics' chapters move on with no debrief
+		var pick := "" if flow else await _through_debrief(game.debrief, base + step)
+		var outcome: StringName = game.session_outcome()
+		var choices: Array = ["Retry" if outcome == &"died" and session.goal != &"overrun" else "Next"] if flow \
+				else game.debrief.choices()
 		var choice: String = choices[0]
-		if outcome == &"died" and attempt > 1:
+		if not flow and outcome == &"died" and attempt > 1:
 			choice = "Move on"
 		var rec: Dictionary = game.run_loop.record
 		var version_before: String = load("res://core/save_game.gd").call(&"version").label()
@@ -1312,11 +1314,14 @@ func _run_campaign(spec: String, lines_before: int) -> int:
 		seen[session.id] = true
 		play_sum += float(rec.duration)
 		real_sum += float(rec.real_duration)
-		game.debrief.next_seed = base * 100 + step
-		if not game.debrief.choose(choice):
-			print(line + " FAILED: could not choose")
-			return failures + 1
-		if game.debrief.is_open() and game.debrief.phase != &"done":
+		if flow:
+			game.flow_next(base * 100 + step)   # the chapter's own way on (Main.flow_next)
+		else:
+			game.debrief.next_seed = base * 100 + step
+			if not game.debrief.choose(choice):
+				print(line + " FAILED: could not choose")
+				return failures + 1
+		if not flow and game.debrief.is_open() and game.debrief.phase != &"done":
 			# Move on with a fork to ask: it comes now, then Next moves on.
 			pick = await _through_debrief(game.debrief, base + step)
 			if not game.debrief.choose(game.debrief.choices()[0]):

@@ -11,7 +11,9 @@ var chat: ChatInput
 
 
 func _propagate_input_event(event: InputEvent) -> bool:
-	if event is InputEventKey and chat_has_focus() and not event.is_action(&"pause"):
+	# M60b (PLAN v10 0.10.3): while the chat is open to talk, Esc closes it, so no key at all
+	# (the pause key included) reaches the game.
+	if event is InputEventKey and chat_has_focus() and (chat.talk or not event.is_action(&"pause")):
 		return false
 	return true
 

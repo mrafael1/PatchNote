@@ -6,6 +6,9 @@ extends GutTest
 ## input, until a wall (the 2.0 s cap is a safety only); then the AI says its line once and all
 ## is as usual.
 ## A zero direction touches nothing; a death, a retry, a restart or a boot carry none.
+## M60b (PLAN v10 0.10.4, B2): the carried direction no longer starts the slide. S1 adds movement
+## live (a cue at 0 s) and the slide starts on the player's next input, that way; the start
+## point still carries the tried direction (the tools print it), it just moves nothing.
 
 const Fx := preload("res://tests/gut/fixtures.gd")
 const BotRuns := preload("res://tools/bot_runs.gd")
@@ -80,6 +83,15 @@ func _scripted(g: Main, move := Vector2.ZERO) -> PlayerInput:
 	g.player.set_input(input)
 	input.move = move
 	return input
+
+
+## S1 armed: its 0 s cue added movement, the next input slides.
+func _armed(g: Main) -> void:
+	for f in 10:
+		if g.player.slide_armed():
+			return
+		await wait_physics_frames(1)
+	assert_true(g.player.slide_armed(), "S1's cue armed the slide")
 
 
 ## How many times the session said (or queued) the slide's line.
@@ -183,36 +195,41 @@ func test_a_retry_from_the_debrief_carries_no_direction() -> void:
 
 # --- The slide ---------------------------------------------------------------------------------
 
-## The whole way: a "left" try in S0, Next, and S1 starts with the slide: left at 3x, deaf to
-## the input, to the left wall; then the line once, and speed and input are the usual ones.
+## The whole way: S0 ends (no beat, M60b), S1 starts where S0 left the square; a "left" input
+## slides it left at 3x, deaf to the input, to the left wall; then the line once, and speed and
+## input are the usual ones.
 func test_a_left_try_in_s0_slides_s1_to_the_left_wall() -> void:
 	var h := await _live(S0)
 	var g := h.game
-	_scripted(g, Vector2.LEFT)
+	_scripted(g, Vector2.UP)
 	await wait_physics_frames(3)
-	assert_eq(g.session_runner.last_tried, Vector2.LEFT)
+	assert_eq(g.session_runner.last_tried, Vector2.UP)
 	var wall_x: float = Tuning.TILE
 	g.player.global_position = Vector2(wall_x + 400.0, g.arena.player_start.y)
-	g.debrief.input_delay = 0.0
 	g.run_loop.end(&"stop")
 	for f in 300:
-		if g.debrief.is_open():
+		if g.flow_over:
 			break
 		await wait_physics_frames(1)
-	assert_true(g.debrief.is_open())
-	g.debrief.finish_lines()
-	g._end_session(&"next")
-	assert_eq(Main.next_tried, Vector2.LEFT, "the start point carries the direction")
+	assert_true(g.flow_over)
+	assert_false(g.debrief.is_open(), "M60b: no beat")
+	g.flow_next()
+	assert_eq(Main.next_tried, Vector2.UP, "the start point still carries the direction")
 	await wait_process_frames(3)
 	assert_false(is_instance_valid(g), "a fresh instance")
 	g = h.game
 	assert_eq(RunState.session.id, S1)
-	assert_eq(Main.next_tried, Vector2.ZERO, "consumed")
-	assert_eq(g.run_loop.start_tried, Vector2.LEFT)
+	assert_eq(g.run_loop.start_tried, Vector2.UP)
 	var p := g.player
-	assert_true(p.is_sliding(), "movement landed on a start with a tried direction")
+	var input := _scripted(g)
+	await _armed(g)
+	assert_false(p.is_sliding(), "M60b: the carried try moves nothing; it waits for an input")
+	assert_almost_eq(p.global_position.x, wall_x + 400.0, 0.01, "where S0 left it")
+	input.move = Vector2.LEFT
+	await wait_physics_frames(1)
+	assert_true(p.is_sliding(), "the first input slides")
 	assert_false(p.slid)
-	var input := _scripted(g, Vector2.RIGHT)   # the player pushes the other way: ignored
+	input.move = Vector2.RIGHT   # the player pushes the other way: ignored
 	var normal: float = Tuning.player_speed * RunState.rules.player_speed_mult
 	var peak := 0.0
 	var ticks := 0
@@ -256,10 +273,14 @@ func test_from_s1s_start_every_direction_ends_on_a_wall() -> void:
 	for d: Vector2i in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1),
 			Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
 		var dir := Vector2(d).normalized()
-		var g := await _game(S1, dir)
+		var g := await _game(S1)
 		var p := g.player
-		_scripted(g)
+		var input := _scripted(g)
 		assert_eq(g.run_loop.start_point, g.arena.player_start, "S1's own start")
+		await _armed(g)
+		input.move = dir
+		await wait_physics_frames(1)
+		input.move = Vector2.ZERO
 		var t0 := RunState.game_time
 		var ticks := 0
 		while p.is_sliding() and ticks < 300:
@@ -288,13 +309,17 @@ func test_from_s1s_start_every_direction_ends_on_a_wall() -> void:
 ## room, 61 tiles from the left wall), it ends the slide after Tuning.handover_slide_cap.
 func test_with_no_wall_in_reach_the_cap_ends_the_slide() -> void:
 	var far := Vector2(Tuning.TILE * 62.5, Tuning.TILE * 14.0)
-	var g := await _game(S1, Vector2.LEFT, far)
+	var g := await _game(S1, Vector2.ZERO, far)
 	assert_eq(g.run_loop.start_point, far, "the carried start")
 	var p := g.player
-	assert_true(p.is_sliding())
-	var input := _scripted(g, Vector2.DOWN)
+	var input := _scripted(g)
+	await _armed(g)
 	var from := p.global_position
 	var t0 := RunState.game_time
+	input.move = Vector2.LEFT
+	await wait_physics_frames(1)
+	assert_true(p.is_sliding())
+	input.move = Vector2.DOWN
 	var ticks := 0
 	while p.is_sliding() and ticks < 300:
 		await wait_physics_frames(1)
@@ -303,7 +328,8 @@ func test_with_no_wall_in_reach_the_cap_ends_the_slide() -> void:
 	assert_almost_eq(RunState.game_time - t0, Tuning.handover_slide_cap, 0.05, "the cap, in game time")
 	assert_gt(p.global_position.x, Tuning.TILE * 3.0, "no wall reached")
 	assert_lt(p.global_position.x, from.x - 800.0, "a long way left")
-	assert_almost_eq(p.global_position.y, from.y, 1.0, "the held key did nothing meanwhile")
+	# M60b: 1 px plus the cap tick, which reads the input again (one tick of DOWN at the normal speed).
+	assert_almost_eq(p.global_position.y, from.y, 1.0 + Tuning.player_speed / 60.0, "the held key did nothing meanwhile")
 	assert_lte(p.velocity.length(), Tuning.player_speed + 0.01, "the normal speed at once")
 	input.move = Vector2.ZERO
 	await wait_physics_frames(40)
@@ -312,10 +338,14 @@ func test_with_no_wall_in_reach_the_cap_ends_the_slide() -> void:
 
 
 func test_a_diagonal_slide_ends_at_the_first_wall() -> void:
-	var g := await _game(S1, Vector2(1, 1).normalized())
+	var g := await _game(S1)
 	var p := g.player
-	_scripted(g)
+	var input := _scripted(g)
+	await _armed(g)
 	var from := p.global_position
+	input.move = Vector2(1, 1).normalized()
+	await wait_physics_frames(1)
+	input.move = Vector2.ZERO
 	var ticks := 0
 	while p.is_sliding() and ticks < 200:
 		await wait_physics_frames(1)
@@ -333,12 +363,19 @@ func test_a_diagonal_slide_ends_at_the_first_wall() -> void:
 func test_movement_added_later_starts_the_slide_then() -> void:
 	var g := await _game(S0, Vector2.UP)
 	var p := g.player
-	_scripted(g)
+	var input := _scripted(g)
 	await wait_physics_frames(5)
 	assert_false(p.is_sliding(), "S0 cannot move yet")
 	assert_eq(p.global_position, g.arena.player_start)
 	RunState.add_basic(&"movement")
-	assert_true(p.is_sliding(), "movement granted: it goes")
+	assert_false(p.is_sliding(), "M60b: movement granted, no input yet: armed, not moving")
+	assert_true(p.slide_armed())
+	await wait_physics_frames(3)
+	assert_eq(p.global_position, g.arena.player_start, "the carried UP moves nothing")
+	input.move = Vector2.UP
+	await wait_physics_frames(1)
+	assert_true(p.is_sliding(), "the first input: it goes")
+	input.move = Vector2.ZERO
 	await wait_physics_frames(10)
 	assert_lt(p.global_position.y, g.arena.player_start.y - 10.0)
 	RunState.add_basic(&"movement")
@@ -352,37 +389,31 @@ func test_movement_added_later_starts_the_slide_then() -> void:
 
 # --- Zero is a no-op ---------------------------------------------------------------------------
 
-## The same scripted input on two S1 games: with a zero direction the body is the plain one
-## (no slide state, the normal speed, no line), tick by tick the same as a second zero run;
-## with a direction the same ticks differ (so the comparison would catch a leak).
+## M60b: the carried direction changes nothing now. The same scripted input on three S1 games
+## (carried zero, zero, left) gives the same body tick by tick: each slides on its first input
+## (RIGHT), so the comparison would catch the old carried slide leaking back.
 func test_a_zero_direction_changes_nothing() -> void:
 	var runs: Array = []
 	for tried: Vector2 in [Vector2.ZERO, Vector2.ZERO, Vector2.LEFT]:
 		var g := await _game(S1, tried)
 		var p := g.player
 		var input := _scripted(g)
-		var normal: float = Tuning.player_speed * RunState.rules.player_speed_mult
 		var trace: Array[Vector2] = []
 		for f in 90:
-			input.move = Vector2.RIGHT if f < 30 else (Vector2.UP if f < 60 else Vector2.ZERO)
+			input.move = Vector2.ZERO if f < 5 else (Vector2.RIGHT if f < 30 else (Vector2.UP if f < 60 else Vector2.ZERO))
 			await wait_physics_frames(1)
 			trace.append(p.global_position)
-			if tried == Vector2.ZERO:
-				assert_false(p.is_sliding())
-				assert_eq(p.mover.speed, normal, "the normal speed, every tick")
-				assert_lte(p.velocity.length(), normal + 0.01)
-		if tried == Vector2.ZERO:
-			assert_false(p.slid)
-			assert_eq(p.slide_dir(), Vector2.ZERO)
-			assert_eq(_line_count(g), 0, "no line without a slide")
-			assert_gt(trace[29].x, g.arena.player_start.x + 50.0, "the input moved it")
-			p.start_slide(Vector2.ZERO)
-			assert_false(p.is_sliding(), "a zero slide is nothing")
+			if f < 5:
+				assert_false(p.is_sliding(), "%s: nothing before the input" % tried)
+		assert_true(p.slid, "%s: the input slid it" % tried)
+		assert_gt(trace[29].x, g.arena.player_start.x + 50.0, "right, the input's way")
+		p.start_slide(Vector2.ZERO)
+		assert_false(p.is_sliding(), "a zero slide is nothing")
 		runs.append(trace)
 		g.free()
 		await wait_physics_frames(1)
 	assert_eq(runs[0], runs[1], "zero: the same body tick by tick")
-	assert_ne(runs[0], runs[2], "a direction: another run")
+	assert_eq(runs[0], runs[2], "a carried direction: the same body too")
 
 
 # --- The line, the lean, the tools -------------------------------------------------------------
@@ -399,14 +430,19 @@ func test_the_slid_cue_is_s1s_and_parses_bare() -> void:
 	var mine := s1.cue_list().filter(func(x: Cue) -> bool: return x.when == &"slid")
 	assert_eq(mine.size(), 1)
 	assert_eq(mine[0].line.text, LINE)
-	assert_eq(s1.cue_list().back(), mine[0], "appended last: the older cues keep their index")
+	# M60b: S1's cue list was rewritten for B2, so "appended last" no longer holds.
 	assert_eq(s1.problems(), [] as Array[String])
 
 
 func test_the_square_leans_the_way_it_slides() -> void:
-	var g := await _game(S1, Vector2.LEFT)
+	var g := await _game(S1)
 	var strain := g.player.get_node(^"StrainFX") as StrainFX
-	assert_eq(strain.wanted(), Vector2.LEFT, "pending or running: the lean is the slide's way")
+	var input := _scripted(g)
+	await _armed(g)
+	input.move = Vector2.LEFT
+	await wait_physics_frames(1)
+	input.move = Vector2.ZERO
+	assert_eq(strain.wanted(), Vector2.LEFT, "running: the lean is the slide's way")
 	var ticks := 0
 	while g.player.is_sliding() and ticks < 200:
 		await wait_physics_frames(1)

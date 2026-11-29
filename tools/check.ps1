@@ -155,9 +155,13 @@ if ($BotRuns) {
     if ($camp.Text -notmatch '\[botrun\] session=s1_03_shooting attempt=1 \(invincible\) outcome=won .*kills=3 .* end=cleared spawned=0/0 ') { $failures += 'bot_campaign: S3 did not clear its three' }
     # M47.6c1: S4 clears its 14 (the walls grow in at 0.8 s).
     if ($camp.Text -notmatch '\[botrun\] session=s1_04_level attempt=1 \(invincible\) outcome=won .* end=cleared spawned=14/14 ') { $failures += 'bot_campaign: S4 did not clear its 14' }
-    # M47.6c2 (PLAN v9.4 0.8): no reload between Stage 1 sessions: S3 starts where S2 ended
-    # (the chain's start= is the carried spot, not the arena's player_start 1584,672).
-    if ($camp.Text -notmatch '(?m)\[botrun\] session=s1_03_shooting attempt=1 \(invincible\) .* start=(?!1584\.00,672\.00)\d+\.\d\d,\d+\.\d\d\r?$') { $failures += 'bot_campaign: the chain did not carry the player into S3' }
+    # M47.6c2 (PLAN v9.4 0.8): no reload between Stage 1 sessions: S2 starts where S1 ended
+    # (the chain's start= is the carried spot, not the arena's player_start 1584,672). M60b: S3
+    # (B5) respawns at player_start after B4's scripted death, so the carry is checked at S2, and
+    # S2 (B3-B4) ends on that death and moves on with no ask.
+    if ($camp.Text -notmatch '(?m)\[botrun\] session=s1_02_enemies attempt=1 \(invincible\) .* start=(?!1584\.00,672\.00)\d+\.\d\d,\d+\.\d\d(,-?\d,-?\d)?\r?$') { $failures += 'bot_campaign: the chain did not carry the player into S2' }
+    if ($camp.Text -notmatch '\[botrun\] session=s1_02_enemies attempt=1 \(invincible\) outcome=died .*choice=next ') { $failures += 'bot_campaign: S2 did not end on its scripted death and move on' }
+    if ($camp.Text -notmatch '(?m)\[botrun\] session=s1_03_shooting attempt=1 \(invincible\) .* start=1584\.00,672\.00\r?$') { $failures += 'bot_campaign: S3 did not respawn at player_start' }
     if ($camp.Text -notmatch '\[botrun\] session=s1_06_playground attempt=1 \(invincible\) outcome=won .*choice=next_session .*edits=4 .*landed=edit_gift_explode,edit_big_enemies,edit_inverted,edit_slowmo .*version=v0\.6\.0->v0\.7\.0 .*end=cleared spawned=28/28 ') { $failures += 'bot_campaign: S6 did not end Stage 1 with its 4 edits and its 28 cleared' }
     # M47: S7 is real now (the cooking screen's asserts became S7's): the three tastes at their
     # seconds, nothing left behind, Stage 2's card (with the cook beat), fork_path asked
@@ -187,9 +191,9 @@ if ($BotRuns) {
     # The forced S4 runs below play move (unanswered), plus one classic+aim.
     # M47.6b (owner, design 10 Q9): fork_mascot moved to S2's end (the chat's header names the
     # body); the bot keeps the dash forks' divisors (3 and 9), so the dashes above still hold.
-    if ($camp.Text -notmatch '\[botrun\] session=s1_02_enemies .*pick=mascot_\w+ ') { $failures += 'bot_campaign: S2 did not ask fork_mascot' }
+    # M60b (PLAN v10 0.10.4): fork_mascot is no longer asked (the blob is the default body).
+    if ($camp.Text -match 'pick=mascot_') { $failures += 'bot_campaign: fork_mascot was asked' }
     if ($camp.Text -notmatch '\[botrun\] session=s1_03_shooting .*pick=dash_(classic|grapple|teleport),dashdir_(aim|move)') { $failures += 'bot_campaign: S3 did not ask fork_dash then fork_dash_aim' }
-    if ($camp.Text -notmatch '"mascot":"(cursor|window|blob)"') { $failures += 'bot_campaign: the save has no mascot' }
     if ($camp.Text -notmatch '"dash_(classic|grapple|teleport)"') { $failures += 'bot_campaign: the save shipped no dash' }
     if ($camp.Text -notmatch '"dashdir_(aim|move)"') { $failures += 'bot_campaign: the save shipped no dash direction' }
     $campMortal = Invoke-Godot 'bot_campaign_mortal' '--fixed-fps 60 -s tools/bot_runs.gd -- --campaign --answer=fork_path=path_survival 2'
@@ -316,14 +320,16 @@ if ($BotRuns) {
     # packs moved it off M47's; merge). The refs are local (.check/ is ignored): a fresh clone
     # skips these two.
     if (Test-Path (Join-Path $root '.check/ref_m50_6/s8_arsenal_hash.jsonl')) {
-    # M47.6c1: Stage 1's cold refs moved once (S0-S6, the endings): ref_m47_6c1.
-    $shell =Invoke-Godot 'hash_shell_campaign' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --shell --compare=.check/ref_m47_6c1/campaign_hash.jsonl 1 2'
+    # M47.6c1: Stage 1's cold refs moved once (S0-S6, the endings): ref_m47_6c1. M60b: S0-S3 are
+    # the basics (B1-B6), so their lines moved again (S4-S6 kept): ref_m60b.
+    $shell =Invoke-Godot 'hash_shell_campaign' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --shell --compare=.check/ref_m60b/campaign_hash.jsonl 1 2'
     Test-Errors 'hash_shell_campaign' $shell
     if ($shell.Text -notmatch '\[runhash\] summary: campaign shell, 14 runs, 0 failures') { $failures += 'hash_shell_campaign: hosted campaign hashes differ' }
     # M47.6c2: S0-S6 chained in one host with the carried start (the chain ref, born in M47.6c2).
-    # M47.7b: the chain ref moved once (the bot slides in S1, on purpose): ref_m47_7b.
-    if (Test-Path (Join-Path $root '.check/ref_m47_7b/chain_hash.jsonl')) {
-    $chainHash = Invoke-Godot 'hash_chain' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --chain --compare=.check/ref_m47_7b/chain_hash.jsonl 1 2'
+    # M47.7b: the chain ref moved once (the bot slides in S1, on purpose): ref_m47_7b. M60b: and
+    # again with the basics (B2's slide on the first input, B4's death: S3 starts cold): ref_m60b.
+    if (Test-Path (Join-Path $root '.check/ref_m60b/chain_hash.jsonl')) {
+    $chainHash = Invoke-Godot 'hash_chain' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --chain --compare=.check/ref_m60b/chain_hash.jsonl 1 2'
     Test-Errors 'hash_chain' $chainHash
     if ($chainHash.Text -notmatch '\[runhash\] summary: campaign chain, 14 runs, 0 failures') { $failures += 'hash_chain: the chained Stage 1 hashes differ' }
     }

@@ -1,3 +1,20 @@
+# Next playtest (G15): M60a + M60b, the opening and the basics (PLAN v10)
+
+Start a **new game** (`-- --new-game`, or a fresh save) and play from the blob's first line to S4's start. Look for:
+- **The opening** (M60a): the chat and the blob alone, your replies, "do you want to play my game?", the burst, the game window.
+- **B1: the square.** The window comes in on a white square that strains when you push a key and cannot move. The AI talks in the chat while the game runs; nothing stops for "play".
+- **B2: movement ships.** The AI puts the keys in; your next key shoots the square off, far too fast, to a wall. Then "...too fast. fixing." and it moves normally.
+- **B3: red squares** that go right through you. The AI adds more and more until the arena is crowded. Nothing hurts.
+- **B4: the fix.** The AI turns the hurting on and every square bites at once: you die on the spot. No question. The AI apologises, and a new arena is back within about a second and a half.
+- **B5: the empty arena**, then **B6: the gun** and three red squares. Three kills.
+- **Then the dash pick** (today's: classic / grapple / teleport, then its direction), the chat window upgrade, and S4 starts with its "play" gate as today.
+- **Enter opens the chat** at any time in B1-B6: say something, the AI answers; Enter or Esc closes it. While it is open the square does not move. With the chat closed, Esc opens the pause menu. 1 / 2 / 3 or a click answer the dash pick.
+- **Quit and Continue** in the middle: you come back at the start of the chapter you were in (B1, B2, B3-B4 or B5-B6) with one AI line, no "play".
+- **An old save** (one that played sessions before this build) starts over at the opening; your settings stay, and the old file is kept beside the save as `save.v9.json`.
+
+One-liners (defaults taken): the blob is the body from the start (no body pick): right? Is the B2 slide funny or confusing? Is B3's crowd big enough before the fix? The B4 death has no question and comes back in about 1.25 s: right? Is the dash pick right after B6 the right place (kept as today's beat, with its frozen screen)? Should Continue go back to the chapter's start (default) or to the exact beat? All B1-B6 lines are drafts: edit them?
+
+---
 # Next playtest: M60a, the opening (PLAN v10, first step)
 
 Start a **new game** (`-- --new-game`, or a fresh save): this is the first thing a new player sees.

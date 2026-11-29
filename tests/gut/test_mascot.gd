@@ -249,7 +249,8 @@ func test_fork_mascot_is_for_the_campaign_only() -> void:
 	assert_true(f.campaign)
 	assert_eq(ChangeDB.fork_problems(f), [] as Array[String])
 	assert_false(f in DevSession.ready_forks(), "the v6 dev session never offers it")
-	assert_eq(CampaignDB.get_session(&"s1_02_enemies").fork, &"fork_mascot", "M47.6b: S2's pick")
+	for s in CampaignDB.campaign.sessions:
+		assert_false(&"fork_mascot" in s.asked_forks(), "M60b (PLAN v10 0.10.4): %s does not ask the body" % s.id)
 
 
 func test_a_session_with_a_pick_logs_the_fork_and_the_mascot() -> void:
@@ -266,11 +267,14 @@ func test_completing_with_a_mascot_pick_sets_the_body() -> void:
 	CampaignDB.complete(s, ChangeDB.get_change(&"mascot_cursor"))
 	assert_eq(SaveGame.mascot(), &"cursor")
 	assert_true(SaveGame.has_shipped(&"mascot_cursor"))
-	assert_eq(DebriefScreen.body_for(s), MascotBody.CARET, "S2 itself has no face")
+	assert_eq(DebriefScreen.body_for(s), &"cursor", "M60b: S2 has a face now (the blob from the start)")
 	assert_eq(DebriefScreen.body_for(CampaignDB.get_session(&"s1_03_shooting")), &"cursor", "M47.6b: S3 has it")
+	assert_eq(DebriefScreen.body_for(CampaignDB.get_session(&"s1_00_nothing")), &"cursor")
 	var with_face := SessionDef.new()
 	with_face.face = true
 	assert_eq(DebriefScreen.body_for(with_face), &"cursor")
+	SaveGame.go_inert()
+	assert_eq(DebriefScreen.body_for(CampaignDB.get_session(&"s1_00_nothing")), &"blob", "no pick: the blob is the default")
 
 
 func test_the_campaign_game_speaks_through_the_mascot() -> void:
@@ -280,6 +284,6 @@ func test_the_campaign_game_speaks_through_the_mascot() -> void:
 	add_child_autofree(game)
 	await wait_physics_frames(2)
 	assert_not_null(game.mascot)
-	assert_eq(game.mascot.body.id, MascotBody.CARET)
+	assert_eq(game.mascot.body.id, &"blob", "M60b: the blob from the first chapter")
 	await wait_seconds(0.1)
-	assert_eq(game.mascot.shown, ["there. it moves."], "the intro's first line is in the bubble")
+	assert_eq(game.mascot.shown, ["ok. the keys are in. try now."], "the intro's first line is in the bubble")

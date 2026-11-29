@@ -72,11 +72,11 @@ func _key(action: StringName) -> void:
 
 func test_a_fresh_save_is_on_the_terminal_and_a_save_past_s2_on_the_chat() -> void:
 	assert_eq(CampaignDB.chat_style(), TerminalPanel.RAW, "a fresh save")
-	assert_eq(CampaignDB.get_session(S2).chat, SessionDef.CHAT_UPGRADE, "S2 ships the chat")
-	SaveGame.set_campaign_position(2, S2)
-	assert_eq(CampaignDB.chat_style(), TerminalPanel.RAW, "at S2 (its beat ships it)")
-	_load({"index": 3, "next": "s1_03_shooting", "done": ["s1_00_nothing", "s1_01_move", "s1_02_enemies"]})
-	assert_eq(CampaignDB.chat_style(), TerminalPanel.CHAT, "S2 in done")
+	assert_eq(CampaignDB.get_session(S3).chat, SessionDef.CHAT_UPGRADE, "M60b: S3 ships the chat (S2 has no beat now)")
+	SaveGame.set_campaign_position(3, S3)
+	assert_eq(CampaignDB.chat_style(), TerminalPanel.RAW, "at S3 (its beat ships it)")
+	_load({"index": 4, "next": "s1_04_level", "done": ["s1_00_nothing", "s1_01_move", "s1_02_enemies", "s1_03_shooting"]})
+	assert_eq(CampaignDB.chat_style(), TerminalPanel.CHAT, "S3 in done")
 	_load({"index": 4, "done": []})
 	assert_eq(CampaignDB.current_index(), 4, "an M42.2 save: its index mapped")
 	assert_eq(CampaignDB.chat_style(), TerminalPanel.CHAT, "past S2 by its position, with no done")
@@ -149,22 +149,19 @@ func test_the_2d_rect_is_1280x720_at_every_k() -> void:
 
 # --- S2's beat: the body pick, then the chat ----------------------------------------------------
 
+## M60b (PLAN v10 0.10.4): S2 has no beat and fork_mascot is not asked; S3's beat (the dash
+## ask) ships the chat, named for the blob (the default body).
 func test_s2s_beat_asks_the_body_then_ships_the_chat_named_for_it() -> void:
-	var h := await _hosted(S2)
+	var h := await _hosted(S3)
 	var g := h.game
 	var d := g.debrief
 	d.input_delay = 0.0
-	g._on_report_ready(&"stop")
-	d.finish_lines()
-	assert_eq(d.fork().id, &"fork_mascot", "the body pick moved to S2 (owner, design 10 Q9)")
-	assert_false(h.terminal.is_chat(), "the terminal while it asks")
-	var opts := d.fork_options()
-	var blob := -1
-	for i in opts.size():
-		if opts[i].take.id == &"blob":
-			blob = i
-	assert_gt(blob, -1)
-	assert_true(d.pick(blob))
+	g._on_report_ready(&"win")
+	for f: StringName in [&"fork_dash", &"fork_dash_aim"]:
+		d.finish_lines()
+		assert_eq(d.fork().id, f)
+		assert_false(h.terminal.is_chat(), "the terminal while it asks")
+		assert_true(d.pick(0))
 	d.finish_lines()
 	h.terminal.finish()
 	assert_true(h.terminal.is_chat(), "the chat landed with the patch rows")
@@ -184,17 +181,13 @@ func test_s2s_beat_asks_the_body_then_ships_the_chat_named_for_it() -> void:
 	d.close()
 
 
+## M60b: S3's death is a retry with no ask (a flow chapter), so the chat waits for its win.
 func test_the_upgrade_lands_on_a_death_too_the_overrun_way_on() -> void:
-	var h := await _hosted(S2)
-	var d := h.game.debrief
-	d.input_delay = 0.0
+	var h := await _hosted(S3)
 	h.game._on_report_ready(&"lose")
-	d.finish_lines()
-	assert_true(d.pick(0))
-	d.finish_lines()
+	assert_false(h.game.debrief.is_open(), "no beat on a B6 death")
 	h.terminal.finish()
-	assert_true(h.terminal.is_chat(), "S2's death is the way on: the beat still ships the chat")
-	d.close()
+	assert_false(h.terminal.is_chat(), "the terminal until S3 is won")
 
 
 # --- The chat's asks: pills and keys ---------------------------------------------------------
@@ -312,16 +305,14 @@ func test_the_chats_gate_lines_and_replies_are_capitalised() -> void:
 func test_a_save_that_finished_s2_before_the_move_gets_the_body_at_its_next_beat() -> void:
 	_load({"index": 3, "next": "s1_03_shooting", "done": ["s1_00_nothing", "s1_01_move", "s1_02_enemies"], "mascot": ""})
 	assert_false(ChangeDB.get_fork(&"fork_mascot").is_answered())
-	assert_eq(CampaignDB.late_forks(CampaignDB.get_session(S3)), [&"fork_mascot"] as Array[StringName])
+	assert_eq(CampaignDB.late_forks(CampaignDB.get_session(S3)), [] as Array[StringName],
+			"M60b: no session asks the body, so there is no late body pick (the blob is the default)")
 	var h := await _hosted(S3, false)
 	var d := h.game.debrief
 	d.input_delay = 0.0
 	h.game._on_report_ready(&"win")
 	d.finish_lines()
-	assert_eq(d.fork().id, &"fork_mascot", "first the late body pick")
-	assert_true(d.pick(2))
-	d.finish_lines()
-	assert_eq(d.fork().id, &"fork_dash", "then S3's own")
+	assert_eq(d.fork().id, &"fork_dash", "S3's own first")
 	d.close()
 
 

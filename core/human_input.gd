@@ -8,8 +8,25 @@ var _pending_step := 0   ## a mouse wheel notch (pressed and released in one eve
 
 const SLOT_ACTIONS: Array[StringName] = [&"weapon_1", &"weapon_2", &"weapon_3"]
 
+## M60b (PLAN v10 0.10.3, "Input"): the chat's input is open (GameHost's talk mode): the square
+## gets no input from the keyboard, the mouse or the pad (the aim stays where it was).
+## Only a human's input reads it; a bot's never does.
+static var chat_open := false
+
 
 func _physics_process(_delta: float) -> void:
+	if chat_open:
+		move = Vector2.ZERO
+		fire = false
+		dash_pressed = false
+		jump_pressed = false
+		jump_held = false
+		wait_pressed = false
+		switch_step = 0
+		_pending_step = 0
+		select_slot = -1
+		open_pack_pressed = false
+		return
 	move = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 	fire = Input.is_action_pressed(&"shoot")
 	dash_pressed = Input.is_action_just_pressed(&"dash")

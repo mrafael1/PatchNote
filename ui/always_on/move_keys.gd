@@ -28,17 +28,19 @@ var _fade := 1.0
 
 
 ## How long the keys show in session `s`: -1 while it has no movement, SHOW_S in the first
-## session that has it (the one before it had none), else 0 (never).
+## session that has it (the one before it had none), else 0 (never). M60b: B2 ships movement
+## live (a cue's `add movement`): SHOW_S from its start, and none in the chapter after it.
 static func show_seconds(s: SessionDef) -> float:
 	if s == null:
 		return 0.0
 	if not &"movement" in s.basics:
-		return -1.0
+		return SHOW_S if s.adds_basic(&"movement") else -1.0
 	var i := CampaignDB.index_of(s.id)
 	if i <= 0 or CampaignDB.campaign == null or i > CampaignDB.campaign.sessions.size():
 		return 0.0
 	var before := CampaignDB.campaign.sessions[i - 1]
-	return SHOW_S if before != null and not &"movement" in before.basics else 0.0
+	return SHOW_S if before != null and not &"movement" in before.basics and not before.adds_basic(&"movement") \
+			else 0.0
 
 
 func _ready() -> void:

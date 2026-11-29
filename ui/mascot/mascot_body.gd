@@ -12,7 +12,9 @@ extends Node2D
 
 const IDS: Array[StringName] = Change.MASCOTS
 const CARET := &"caret"   ## before the face (SessionDef.face = false): a blinking caret
-const DEFAULT := &"cursor"
+## M60b (PLAN v10 0.10.4): fork_mascot is no longer asked: the blob is the AI's body unless a save
+## picked another one before (campaign.mascot, kept as it is).
+const DEFAULT := &"blob"
 ## Loaded by path in make(): a preload here would be a cycle (the bodies extend this).
 const SCRIPTS := {
 	&"cursor": "res://ui/mascot/bodies/cursor_body.gd",

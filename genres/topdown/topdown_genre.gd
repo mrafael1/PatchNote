@@ -38,11 +38,9 @@ func apply_basics() -> void:
 		dasher.style = Unlocks.dash_style()
 		dasher.aims = Unlocks.dash_aims()
 	player.set(&"damage_locked", not Unlocks.has_basic(&"health"))
-	# M47.7b (PLAN 0.9.1): movement lands on a player whose start carries a tried direction:
-	# the handover slide, once. A zero direction touches nothing.
-	if carried_tried != Vector2.ZERO and Unlocks.has_basic(&"movement"):
-		player.call(&"start_slide", carried_tried)
-		carried_tried = Vector2.ZERO
+	# M60b (PLAN v10 0.10.4, "The slide"): the M47.7b slide no longer reads the carried tried
+	# direction (carried_tried stays in the start point for the tools); it waits for the
+	# player's next input once movement lands live (_on_basic_added).
 
 
 ## The spawner runs with enemies, but not while the gun cannot hit them yet (S3 before
@@ -57,6 +55,8 @@ func _on_basic_added(id: StringName) -> void:
 	if not is_instance_valid(player):
 		return
 	apply_basics()
+	if id == &"movement" and player.has_method(&"arm_slide"):
+		player.call(&"arm_slide")   # M60b (B2): the next input shoots the square off, too fast
 	if id == &"health":
 		RunState.start_grace(Tuning.health_added_grace)   # the rims light, "run." is said, then the bites
 	if id == &"level" and arena != null and arena.stripped():

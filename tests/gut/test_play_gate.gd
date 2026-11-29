@@ -43,9 +43,38 @@ func after_each() -> void:
 	CampaignDB.jumped = false
 	GameHost.auto_beats = true
 	GameHost.auto_play = false
+	CampaignDB.get_session(S4).auto_start = false
 	SaveGame.go_inert()
 	RunState.reset(0)
 	RunState.world = null
+
+
+## M60b (PLAN v10 0.10.4): no session is auto_start now (S0-S3 are flow chapters, with no hold
+## at all). The auto_start path stays in GameHost; these tests drive it on S4 made auto_start
+## for the test (after_each puts it back).
+func _gate_auto(boot := false) -> GameHost:
+	CampaignDB.get_session(S4).auto_start = true
+	return await _gate(S4, boot)
+
+
+## A live host on a flow chapter, started as a boot or Continue does (GameHost.boot_start).
+func _flow(id: StringName) -> GameHost:
+	Telemetry.log_path = TEST_LOG
+	CampaignDB.active = true
+	assert_true(CampaignDB.jump_to(id))
+	var g: Main = load("res://main.tscn").instantiate()
+	var h := GameHost.host_for_tools(g)
+	_live_host = h
+	get_tree().root.add_child(h)
+	_prev_scene = get_tree().current_scene
+	get_tree().current_scene = h
+	h.tools = false
+	assert_true(h.is_live() and h.flows_live())
+	if g.stage_card != null:
+		g.stage_card.skip()
+	h.boot_start()
+	await wait_process_frames(2)
+	return h
 
 
 ## A live host (the current scene) on session `id`, its gate up as a live start opens it.
@@ -256,15 +285,19 @@ func test_a_session_without_before_play_types_the_default() -> void:
 	assert_eq(lines.size(), CampaignDB.campaign.before_play_default.size())
 	assert_eq(lines[0].text, Line.parse(CampaignDB.campaign.before_play_default[0]).text)
 	for sd: SessionDef in CampaignDB.campaign.sessions:
-		assert_false(sd.before_play.is_empty(), "%s has its own before_play" % sd.id)
+		if sd.flow:
+			assert_true(sd.before_play.is_empty(), "M60b: %s is a flow chapter, no gate lines" % sd.id)
+		else:
+			assert_false(sd.before_play.is_empty(), "%s has its own before_play" % sd.id)
 
 
 # --- The square and the keys -----------------------------------------------------------------
 
-## M47.7a: S0 has no gate now; the keys strain the square while the AI's lines type.
+## M47.7a: S0 has no gate now; the keys strain the square while the AI's lines type. M60b: no
+## hold either (B1 runs at once): the sim runs, the body still never moves.
 func test_z_at_the_s0_gate_types_nothing_and_strains_the_visual_not_the_body() -> void:
-	var h := await _gate(S0)
-	assert_true(h.auto_wait and not h.gate)
+	var h := await _flow(S0)
+	assert_false(h.held or h.auto_wait or h.gate)
 	var p := h.game.player
 	var strain := p.get_node(^"StrainFX") as StrainFX
 	assert_not_null(strain)
@@ -276,16 +309,16 @@ func test_z_at_the_s0_gate_types_nothing_and_strains_the_visual_not_the_body() -
 	assert_lt(strain.offset().y, -1.0, "the square leans up")
 	assert_gt(visual.scale.y, 1.0, "stretched along the push")
 	assert_eq(p.global_position, body, "the body never moves")
-	assert_eq(RunState.game_time, 0.0, "nor does the sim")
-	assert_true(h.held)
+	assert_gt(RunState.game_time, 0.0, "M60b: the sim runs")
 	_key_event(KEY_W, false)
 	await wait_process_frames(40)
 	assert_lt(strain.offset().length(), 0.1, "it springs back")
-	h.skip_handoff()
 
 
+## M60b: S1 adds movement by a cue at 0 s (and the gate holds tick 0), so the build that can
+## move from its first frame is S4's.
 func test_the_strain_is_off_once_the_build_can_move() -> void:
-	var h := await _gate(S1, true)
+	var h := await _gate(S4, true)
 	var p := h.game.player
 	var strain := p.get_node(^"StrainFX") as StrainFX
 	_key_event(KEY_W, true)
@@ -372,8 +405,8 @@ func test_the_bubble_lint_flags_a_three_row_line() -> void:
 
 func test_the_s0_voice_is_lowercase_and_talks_from_the_start() -> void:
 	var s := CampaignDB.get_session(S0)
-	assert_false(s.before_play.is_empty())
-	for l in s.before_play_lines() + s.intro_lines():
+	assert_false(s.intro.is_empty(), "M60b: the intro talks from the start (no before_play)")
+	for l in s.before_play_lines() + s.intro_lines() + s.resume_lines():
 		assert_eq(l.text, l.text.to_lower(), "lowercase before the chat upgrade")
 		assert_false(l.text.contains("<-"), "the mute phase is gone")
 	var s3 := CampaignDB.get_session(&"s1_03_shooting")
@@ -452,27 +485,32 @@ func _quiet(h: GameHost) -> void:
 	await wait_process_frames(2)
 
 
+## M60b (PLAN v10 0.10.4): S0-S3 are flow chapters (no hold at all), so no session is auto_start;
+## the rule itself is unchanged (checked on S4 made auto_start).
 func test_only_s0_to_s3_start_on_their_own_and_none_asks_for_play() -> void:
 	var own: Array[StringName] = []
+	var flows: Array[StringName] = []
 	for sd: SessionDef in CampaignDB.campaign.sessions:
 		if sd.auto_start:
 			own.append(sd.id)
-			assert_false(sd.before_play.is_empty(), "%s talks before it starts" % sd.id)
-			for l in sd.before_play_lines():
-				assert_false(l.text.to_lower().contains("play"), "%s: no 'type play': %s" % [sd.id, l.text])
-	assert_eq(own, [S0, S1, S2, S3] as Array[StringName])
+		if sd.flow:
+			flows.append(sd.id)
+	assert_eq(own, [] as Array[StringName])
+	assert_eq(flows, [S0, S1, S2, S3] as Array[StringName])
 	assert_false(SessionDef.new().auto_start, "off by default")
+	assert_false(SessionDef.new().flow, "off by default")
 	assert_eq(GameHost.gate_lines(SessionDef.new(), false, false).size(), 0, "an auto start never types the default")
-	assert_true(GameHost.auto_start_due(CampaignDB.get_session(S1)))
 	assert_false(GameHost.auto_start_due(CampaignDB.get_session(S4)), "S4 gates")
-	assert_false(GameHost.auto_start_due(CampaignDB.get_session(S1), true), "a boot into S1 gates")
-	assert_true(GameHost.auto_start_due(CampaignDB.get_session(S0), true), "a boot into S0 does not")
-	assert_false(GameHost.auto_start_due(CampaignDB.get_session(S1), false, true), "after a death it gates")
+	var s4 := CampaignDB.get_session(S4)
+	s4.auto_start = true
+	assert_true(GameHost.auto_start_due(s4))
+	assert_false(GameHost.auto_start_due(s4, true), "a boot into it gates (not the first session)")
+	assert_false(GameHost.auto_start_due(s4, false, true), "after a death it gates")
 	assert_false(GameHost.auto_start_due(null))
 
 
 func test_an_auto_start_session_releases_a_second_after_the_chat_is_quiet_with_no_gate() -> void:
-	var h := await _gate(S1)
+	var h := await _gate_auto()
 	var input := h.terminal.chat_input
 	assert_true(h.held and h.auto_wait, "held at tick 0, its lines typing")
 	assert_false(h.gate, "no gate")
@@ -517,7 +555,7 @@ func test_an_auto_start_session_releases_a_second_after_the_chat_is_quiet_with_n
 
 
 func test_no_play_pill_in_the_chat_for_an_auto_start_session() -> void:
-	var h := await _gate(&"s1_03_shooting")
+	var h := await _gate_auto()
 	h.terminal.set_style(TerminalPanel.CHAT)
 	await wait_process_frames(3)
 	assert_true(h.terminal.is_chat())
@@ -529,7 +567,7 @@ func test_no_play_pill_in_the_chat_for_an_auto_start_session() -> void:
 
 
 func test_the_pause_menu_holds_the_auto_start_and_esc_opens_it() -> void:
-	var h := await _gate(S1)
+	var h := await _gate_auto()
 	assert_true(h.game.pause_menu.can_open(), "allowed while the lines type")
 	h.game.pause_menu.open()
 	await _quiet_under_menu(h)
@@ -545,8 +583,9 @@ func _quiet_under_menu(h: GameHost) -> void:
 	assert_eq(h._quiet_usec, -1, "the count waits for the menu")
 
 
+## M60b: the auto_start rule on S4 made auto_start; a boot into S0 is a flow chapter: no hold.
 func test_a_boot_into_s1_gates_and_a_boot_into_s0_does_not() -> void:
-	var h := await _gate(S1, true)
+	var h := await _gate_auto(true)
 	assert_true(h.held and h.gate, "a boot or Continue past S0 gates once")
 	assert_false(h.auto_wait)
 	assert_eq(h.terminal.chat_input.placeholder_text, ChatInput.GHOST)
@@ -560,11 +599,10 @@ func test_a_boot_into_s1_gates_and_a_boot_into_s0_does_not() -> void:
 	h.free()
 	_live_host = null
 	RunState.clear_pauses()
-	var h0 := await _gate(S0, true)
-	assert_true(h0.held and h0.auto_wait, "S0 on a boot: the AI talks, then it starts")
-	assert_false(h0.gate)
-	await _quiet(h0)
-	assert_false(h0.held)
+	var h0 := await _flow(S0)
+	assert_false(h0.held or h0.auto_wait or h0.gate, "S0 on a boot: it starts at once")
+	await wait_physics_frames(3)
+	assert_gt(RunState.game_time, 0.0)
 
 
 func test_the_installer_goes_first_then_s0_starts_on_its_own() -> void:
@@ -579,19 +617,17 @@ func test_the_installer_goes_first_then_s0_starts_on_its_own() -> void:
 	get_tree().current_scene = h
 	h.tools = false
 	h.ask_first_run()
-	h.hold(true)
+	h.boot_start()   # M60b: S0 is a flow chapter: no hold, the installer's pause alone
 	await wait_process_frames(2)
-	assert_true(h.held and h.asking_first_run)
-	assert_false(h.auto_wait or h.gate, "the installer's question first")
-	h.terminal.finish()
-	var first := GameHost.gate_lines(RunState.session)[0].text
-	assert_false(h.terminal.rows().has("  " + first), "the AI waits for the answer")
+	assert_true(h.asking_first_run)
+	assert_false(h.held or h.auto_wait or h.gate, "the installer's question, no gate")
+	assert_true(RunState.is_paused_for(GameHost.HANDOFF), "the sim waits for the answer")
 	h.answer_first_run(false)
 	await wait_process_frames(2)
-	assert_true(h.held and h.auto_wait and not h.gate, "then S0's lines, no gate")
-	await _quiet(h)
 	assert_false(h.held)
-	assert_true(h.terminal.rows().has("  " + first))
+	assert_false(RunState.is_paused_for(GameHost.HANDOFF), "then S0 runs")
+	await wait_physics_frames(3)
+	assert_gt(RunState.game_time, 0.0)
 
 
 func test_s4_still_gates_in_the_chain_and_tools_and_bots_never_start_on_a_timer() -> void:
@@ -616,19 +652,20 @@ func test_s4_still_gates_in_the_chain_and_tools_and_bots_never_start_on_a_timer(
 
 
 func test_move_on_after_a_death_gates_and_again_carries() -> void:
-	var h := await _gate(S1)
+	var h := await _gate_auto()
 	await _quiet(h)
 	assert_false(h.held)
 	# again / restart after play: today's carry, no hold at all.
-	h.next_session("restart s1_01_move (try 2)")
+	h.next_session("restart s1_04_level (try 2)")
 	await wait_process_frames(40)
 	assert_false(h.held, "a retry carries the start")
 	# move on after a death (Main sets gate_next): the next session waits for play.
-	assert_true(CampaignDB.jump_to(S2))
+	CampaignDB.get_session(S4).auto_start = true
+	assert_true(CampaignDB.jump_to(S4))
 	h.gate_next = true
 	h.next_session()
 	await wait_process_frames(40)
-	assert_eq(RunState.session.id, S2)
+	assert_eq(RunState.session.id, S4)
 	assert_true(h.held and h.gate, "it gates, auto_start or not")
 	assert_false(h.auto_wait)
 	assert_false(h.gate_next, "once")
@@ -640,7 +677,7 @@ func test_move_on_after_a_death_gates_and_again_carries() -> void:
 
 
 func test_main_asks_for_the_gate_when_the_player_moves_on_from_a_death() -> void:
-	var h := await _gate(&"s1_03_shooting")
+	var h := await _gate_auto()
 	await _quiet(h)
 	var g := h.game
 	var d := g.debrief
@@ -664,28 +701,33 @@ func test_main_asks_for_the_gate_when_the_player_moves_on_from_a_death() -> void
 	h.give_play()
 
 
+## M60b: the body pick is gone (fork_mascot not asked); the pick that ends the basics is S3's
+## dash (today's debrief, kept). It waits for its answer; then S4 gates as today.
 func test_the_body_pick_at_s2s_end_waits_for_its_answer_before_the_chain_goes_on() -> void:
-	var h := await _gate(S2)
-	await _quiet(h)
+	var h := await _flow(S3)
 	assert_false(h.held)
 	var g := h.game
 	var d := g.debrief
 	d.input_delay = 0.0
 	d.auto_way_on = true   # as Main sets it under a host that is live at its _ready
-	g._on_report_ready(&"stop")
+	g._on_report_ready(&"win")
 	d.finish_lines()
 	assert_eq(d.phase, DebriefScreen.FORK)
-	assert_eq(d.fork().id, &"fork_mascot")
+	assert_eq(d.fork().id, &"fork_dash")
 	h.terminal.finish()
 	await wait_process_frames(90)
 	assert_eq(d.phase, DebriefScreen.FORK, "the pick waits: no timer answers it")
 	assert_true(d.is_open())
 	assert_eq(h.swaps, 0, "the chain does not go on")
 	assert_false(h._swap_queued)
-	assert_eq(RunState.session.id, S2)
+	assert_eq(RunState.session.id, S3)
 	_action(&"choose_2")
 	await wait_process_frames(1)
 	assert_eq(d.picks.size(), 1, "one key, one pick")
+	d.finish_lines()
+	_action(&"choose_1")   # the dash's direction
+	await wait_process_frames(1)
+	assert_eq(d.picks.size(), 2)
 	d.finish_lines()
 	# The live host takes Next by itself once the patch rows are typed; then S3 chains.
 	for i in 600:
@@ -696,6 +738,6 @@ func test_the_body_pick_at_s2s_end_waits_for_its_answer_before_the_chain_goes_on
 		await wait_process_frames(1)
 	assert_eq(h.swaps, 1, "answered: the chain goes on")
 	await wait_process_frames(3)
-	assert_eq(RunState.session.id, &"s1_03_shooting")
-	assert_true(h.held and h.auto_wait and not h.gate, "S3 starts on its own")
+	assert_eq(RunState.session.id, S4)
+	assert_true(h.held and h.gate and not h.auto_wait, "S4 gates as today")
 	h.skip_handoff()

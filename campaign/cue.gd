@@ -76,8 +76,12 @@ const WHENS: Array[StringName] = [&"at", &"kills", &"pct", &"hit", &"touch", &"h
 ##   "answer:path_arsenal give_choice 1: say give_kept thinking: ..."   when the n-th give step
 ##                                            of the attempt closed (any choice; held SAY_GAP
 ##                                            after the previous say cue, like fused)
+## M60b (PLAN v10 0.10.2, B4):
+##   "at 14: die"   the player dies on the spot: the crowd the broken hurtbox let in bites at
+##                  once. A scripted death (i-frames, the grace and RunState.invincible do not
+##                  stop it); only in a flow chapter with an overrun goal (SessionDef problems)
 const ACTIONS: Array[StringName] = [&"say", &"spawn", &"add", &"edit", &"event", &"path", &"give",
-		&"drop", &"look", &"boss", &"skin", &"release", &"fuse", &"nerf"]
+		&"drop", &"look", &"boss", &"skin", &"release", &"fuse", &"nerf", &"die"]
 ## The cue times that take no number (touch takes one or none: a deadline).
 const BARE_WHENS: Array[StringName] = [&"hit", &"slid"]
 const PATH_TARGETS: Array[StringName] = [&"arsenal", &"auto", &"survival", &"off"]
@@ -273,9 +277,9 @@ static func parse(p_source: String) -> Cue:
 			else:
 				c.target = StringName(words[1])
 				c.morph = words.size() == 3
-		&"release":
+		&"release", &"die":
 			if words.size() != 1:
-				c.problem = "cue '%s': release takes nothing" % p_source
+				c.problem = "cue '%s': %s takes nothing" % [p_source, c.action]
 		&"nerf":
 			if words.size() != 2 or not words[1].is_valid_float() or words[1].to_float() <= 0.0:
 				c.problem = "cue '%s': nerf takes seconds (> 0)" % p_source

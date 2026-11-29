@@ -22,6 +22,9 @@ var damage_locked := false
 ## and speed and input are the usual ones: a wall stops the body dead, the cap drops it to
 ## its normal speed. Never started: none of this is touched.
 var slid := false
+## M60b (PLAN v10 0.10.2, B2): movement landed live (a cue's `add movement`): the next input
+## that points somewhere starts the slide that way (8 ways), instead of a carried direction.
+var _slide_armed := false
 var _sliding := false
 var _slide_dir := Vector2.ZERO
 var _slide_left := 0.0
@@ -82,6 +85,22 @@ func start_slide(dir: Vector2) -> void:
 	_slide_left = Tuning.handover_slide_cap
 	_slide_ticks = 0
 	slid = false
+
+
+## M60b: the slide waits for the next input (the genre, when `movement` lands live).
+func arm_slide() -> void:
+	_slide_armed = true
+	slid = false
+
+
+func slide_armed() -> bool:
+	return _slide_armed
+
+
+## An input direction rounded to 8 ways (SessionRunner's rounding for tries), or ZERO.
+static func eight_way(m: Vector2) -> Vector2:
+	var d := Vector2i(signi(roundi(m.x * 1.4)), signi(roundi(m.y * 1.4)))
+	return Vector2(d).normalized() if d != Vector2i.ZERO else Vector2.ZERO
 
 
 ## The slide's direction while it is pending or running (ZERO otherwise).
@@ -148,11 +167,13 @@ func _physics_process(delta: float) -> void:
 		mover.jump_held = false
 	elif _sliding and _slide_step(delta):
 		pass   # M47.7b: the handover slide drives the body; the input waits
+	elif _slide_armed and eight_way(_turned(input.move)) != Vector2.ZERO:
+		# M60b (B2): the first input after movement landed: the slide starts that way, now.
+		_slide_armed = false
+		start_slide(eight_way(_turned(input.move)))
+		_slide_step(delta)
 	else:
-		var move := input.move
-		var turn := fposmod(RunState.rules.input_rotation_deg, 360.0)
-		if turn != 0.0:
-			move = move.rotated(deg_to_rad(turn))   # edit_inverted: the controls turn, aim does not
+		var move := _turned(input.move)
 		mover.wish = move
 		if move.length() > 0.2:
 			_facing = move.normalized()
@@ -176,6 +197,12 @@ func _physics_process(delta: float) -> void:
 		loadout.try_fire(input.aim_dir)
 	elif RunState.rules.auto_attack and loadout.can_fire():
 		auto_fire()
+
+
+## The move input as the body reads it: edit_inverted turns the controls (the aim does not).
+static func _turned(move: Vector2) -> Vector2:
+	var turn := fposmod(RunState.rules.input_rotation_deg, 360.0)
+	return move.rotated(deg_to_rad(turn)) if turn != 0.0 else move
 
 
 ## auto_attack: one shot at the nearest visible enemy. Returns true if it fired.

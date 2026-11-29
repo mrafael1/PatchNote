@@ -20,6 +20,8 @@ signal move_pressed
 ## Esc (the pause action) while focused: the focused input sees keys before the game does, so
 ## it hands the key on (GameHost opens the pause menu).
 signal pause_pressed
+## M60b: the talk mode closed itself (Enter said it, or Esc dropped it); GameHost lets the square go.
+signal talk_closed
 
 const GHOST := "play"
 const IDLE_TEXT := "the AI is watching..."
@@ -36,6 +38,10 @@ var gate := false            ## a play gate is up
 ## focused, every key types (the movement keys too), Enter says the text whatever it is (also
 ## nothing: the opening answers silence), no ghost `play`.
 var free := false
+## M60b (PLAN v10 0.10.3, "Input"): the player opened the chat with Enter during play (GameHost):
+## enabled and focused, every key types; Enter says the text (nothing typed: nothing said) and
+## closes it, Esc closes it. The square gets no input meanwhile (HumanInput.chat_open).
+var talk := false
 var arm_at_msec := -1        ## when the empty Enter / `p` count (-1: not armed yet)
 var dim := Palette.TERM_DIM
 var bright := Palette.TERM_YOU
@@ -92,6 +98,7 @@ func armed() -> bool:
 func close_gate() -> void:
 	gate = false
 	free = false
+	talk = false
 	_set_closed()
 
 
@@ -114,9 +121,29 @@ func close_free() -> void:
 	_set_closed()
 
 
+## M60b: the talk mode (Enter during play): enabled, the placeholder, focused.
+func open_talk(placeholder := "") -> void:
+	talk = true
+	free = false
+	gate = false
+	editable = true
+	text = ""
+	placeholder_text = placeholder
+	arm_at_msec = -1
+	_tint_ghost(0.0)
+	take_focus()
+
+
+func close_talk() -> void:
+	if not talk:
+		return
+	talk = false
+	_set_closed()
+
+
 ## M47.6b: the idle placeholder changed (the chat named the AI): shown now if no gate is up.
 func refresh_idle() -> void:
-	if not gate:
+	if not gate and not talk and not free:
 		placeholder_text = idle_text
 
 
@@ -159,6 +186,17 @@ static func is_enter(k: InputEventKey) -> bool:
 
 func _gui_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
+	if k != null and talk:   # M60b: Enter says it and closes; Esc closes; every other key types
+		if k.is_action(&"pause") or k.keycode == KEY_ESCAPE:
+			accept_event()
+			if k.pressed and not k.echo:
+				text = ""
+				talk_closed.emit()
+		elif k.pressed and is_enter(k):
+			accept_event()
+			if not k.echo:
+				submit(true)
+		return
 	if k != null and free:   # M60a: the opening: every key types; Enter says it; Esc does nothing
 		if k.is_action(&"pause"):
 			accept_event()
@@ -195,6 +233,14 @@ func _gui_input(event: InputEvent) -> void:
 
 ## The input's text as said (Enter, or a test). fresh: a new press, not a held key.
 func submit(fresh := true) -> void:
+	if talk:   # M60b: said (if anything was typed), then the chat closes and the square moves
+		var words := text.strip_edges()
+		text = ""
+		typed_lead = ""
+		if words != "":
+			typed.emit(words)
+		talk_closed.emit()
+		return
 	if free:   # M60a: the opening says whatever was typed, nothing included
 		var said := text.strip_edges()
 		text = ""
