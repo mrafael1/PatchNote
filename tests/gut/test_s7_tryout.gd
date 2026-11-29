@@ -98,7 +98,7 @@ func test_s7_is_real_valid_and_playable() -> void:
 			["The other two go in a drawer. I never throw anything away."])
 	assert_eq(s.notes, PackedStringArray(["The shooter, three ways", "Added a title screen.",
 			"Added options (audio, video, controls, accessibility).", "Added a pause menu."]), "M47.4: v0.8.0 gains the front door")
-	assert_eq(CampaignDB.index_of(S7), 13, "M62a: after the assets road's look chapter; M63a: and the genre's; M63b: and the items'")
+	assert_eq(CampaignDB.index_of(S7), 14, "M64.2: and s1_look_late; M62a: after the assets road's look chapter; M63a: and the genre's; M63b: and the items'")
 	assert_eq(s.replaced_by, &"s1_genre", "M63a: passed by once G1 asked the genre")
 	assert_eq(CampaignDB.number_of(s), 7)
 

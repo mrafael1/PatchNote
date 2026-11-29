@@ -4,8 +4,9 @@ extends Node
 ## (FlowAsks). A1 is fork_look's card row (PIXEL, MINIMAL and SPLAT "not built yet"). A pick of
 ## Pixel lands the look (A2): the chapter's `land` cues are added to the SessionRunner with their
 ## times moved to the pick's moment (the specimen, then every enemy so far, the player and its
-## shots, the map, the frame and the chat, with 1.7.1's bugs, and a few enemies to see it in a
-## fight), and the next ask waits until they have all fired and the arena is empty (`busy`, the
+## shots, the map, with 1.7.1's bugs, and a few enemies to see it in a fight; M64.2: not the
+## frame, the chat or the mascot, which Skins holds until the game HUD pass, so the look lands
+## inside the flat dev desktop), and the next ask waits until they have all fired and the arena is empty (`busy`, the
 ## FlowAsks blocker). A3 is fork_like: "yes" keeps it; "no" asks fork_look again, now with FLAT
 ## (its again option) and Pixel marked current. Pixel again lands it again, faster (`reland`),
 ## and A3 follows; FLAT takes the look off and ends A3. The chapter ships the last look picked.
@@ -76,6 +77,10 @@ func _on_answered(f: Fork, c: Change) -> void:
 	elif f.id == LIKE_FORK and c.take.id == &"no":
 		asks.again(LOOK_FORK)   # A1 again: the row comes back, with FLAT
 	elif f.id == HUD_FORK:
+		# M64.2 (PLAN v10.1 0.11.1 decision 4): the frame, the chat and the mascot land with the game
+		# HUD pass. A live game landed them at the layout answer (HudSetup, just before this ask's
+		# cards); a tool, a bot or a test, which sees no layout cards, lands them here. Presentation.
+		Skins.land_ui()
 		_land_hud(c.take.id)
 		if hud_lands > 1:
 			asks.again(KEEP_FORK)   # "keep it, or try another?" again after a new landing

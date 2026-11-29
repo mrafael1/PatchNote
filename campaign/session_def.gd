@@ -165,6 +165,11 @@ const STAGE_SETS_DIR := "res://levels/stages/"
 ## the chapter `replaced_by` is done (S7's three tastes: G1 asked the genre with its tapes). A save
 ## that never played that chapter (an older one, a jump) plays it as before. &"": never passed by.
 @export var replaced_by: StringName = &""
+## M64.2 (PLAN v10.1 0.11.1 decisions 1-2, 0.11.3): this session is not played on the road any more
+## (the map's chapter and S4: the map is out of the flow). CampaignDB never routes to it; only a
+## save already standing at it (its `campaign.next`) or a `--session=` jump plays it. Its data and
+## refs stay.
+@export var off_road := false
 ## M62a (PLAN v10 0.10.2 A2, "The look lands"): the cues a look pick plays (LookBeats injects them
 ## into the SessionRunner): Cue syntax, every one an `at` cue whose time counts from the pick.
 ## `skin`, `spawn` (specimens too), `release` and `say` only. `reland`: the same, faster, when the
@@ -179,8 +184,9 @@ const STAGE_SETS_DIR := "res://levels/stages/"
 @export var hud_reland: PackedStringArray = []
 ## M63b (PLAN v10 0.10.2 G3-G6, "Where do we start?"): the gameplay item this chapter builds, one
 ## of Change.ORDERS (enemies, map, dash, genre); &"" for every other session. The item chapters sit
-## together in the campaign and play in the order the save's G2 answer gives
-## (CampaignDB.start_order()), not in list order. An item chapter is a flow chapter on road `both`.
+## together in the campaign (the gameplay road's look chapter may sit among them) and play in list
+## order (M64.2: G2 is gone; before it, in the save's G2 order). An item chapter is a flow chapter on
+## road `both`.
 @export var item: StringName = &""
 ## M63b (G4, "the pick builds in live"): change id -> the cues that answer plays (ItemBeats adds them
 ## to the SessionRunner at the answer's moment, as LookBeats adds a landing): `at` cues counted from

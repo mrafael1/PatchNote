@@ -37,6 +37,10 @@ var give_step := false
 ## M50.7: the id a session `give` put first on this level-up (&"" none): its card wears GIFT.
 ## Presentation only (the draw is unchanged).
 var given: StringName = &""
+## M64.2 (PLAN v10.1 0.11.1 decision 6): the AI stacked this pack (a `pack` / `stack` cue, G6's
+## show). It always opens in the panel, even with one card, so the show plays the pack opening as
+## S8-S11 do; a new card on a full hand goes to the slot the offer names (no replace step).
+var rigged := false
 
 const HP := &"hp"
 ## M50.4a (Auto depth design 2.8): the second filler, +Loadout.BOOST_STEP damage this session.

@@ -15,14 +15,13 @@ enemy_total = 0
 face = true
 intro = PackedStringArray("happy: ok. how it plays. the big question first.", "thinking: I've got three games in my head. watch them, then pick one.")
 flow = true
-beats = PackedStringArray("g1_genre", "g2_start")
+beats = PackedStringArray("g1_genre")
 resume = PackedStringArray("happy: you're back. we were picking the game.")
 road = &"both"
 fork = &"fork_path"
-more_forks = Array[StringName]([&"fork_start"])
 questions = {
 "fork_path": "what kind of game is it? pick carefully: this one stays."
 }
 bump = &"minor"
-notes = PackedStringArray("The genre", "A plan, in your order")
-after_pick = PackedStringArray("proud: that's the plan. I wrote it on my hand.")
+notes = PackedStringArray("The genre")
+after_pick = PackedStringArray("proud: good. the dash first. then something to dash away from.")

@@ -139,7 +139,7 @@ func test_the_glitches_are_data_the_campaign_cues() -> void:
 		assert_true(ev.photosensitive, "%s: gentle under reduce flashing" % ev.id)
 		assert_true(ev.lines.has(&"fixed"), "%s: the AI fixes it and says so" % ev.id)
 	assert_false(EventDB.get_event(&"wrong_variable").glitch, "S5's event is no glitch")
-	assert_eq(CampaignDB.glitch_cues(), [[MAP, GRAVITY], [DASH, INVERTED]] as Array[Array])
+	assert_eq(CampaignDB.glitch_cues(), [[DASH, INVERTED], [MAP, GRAVITY]] as Array[Array], "list order (M64.2: the dash first)")
 	assert_between(CampaignDB.glitch_cues().size(), 2, EventPlayer.MAX_GLITCHES, "two or three in the whole campaign")
 	assert_eq(EventPlayer.MAX_GLITCHES, 3)
 	assert_eq(EventPlayer.GLITCH_SECONDS, 15.0)
@@ -363,6 +363,8 @@ func test_a_save_sees_three_glitches_at_most() -> void:
 	var count := 0
 	var which: Array[String] = []
 	for s in CampaignDB.campaign.sessions:
+		if s.off_road:
+			continue   # M64.2: the map's chapter (the gravity glitch) and S4 are not on the road
 		var ctx := CampaignDB.line_context(s)
 		for c in s.cue_list():
 			if not Line.condition_holds(c.cond, ctx):
@@ -376,8 +378,8 @@ func test_a_save_sees_three_glitches_at_most() -> void:
 			if accident:
 				count += 1
 				which.append("%s:%s" % [s.id, c.target])
-	assert_eq(which, ["s1_map:glitch_gravity", "s1_dash:glitch_inverted"] as Array[String],
-			"S5's gravity and S6's flip do not come back after the glitches")
+	assert_eq(which, ["s1_dash:glitch_inverted", "s1_05_wrong:wrong_variable"] as Array[String],
+			"M64.2: no map chapter, so S5 keeps its own gravity; S6's flip does not come back after the dash's glitch")
 	assert_lte(count, EventPlayer.MAX_GLITCHES)
 
 

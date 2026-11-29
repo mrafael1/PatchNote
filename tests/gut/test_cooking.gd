@@ -189,10 +189,10 @@ func test_the_cooking_screen_shows_a_cooking_session_and_writes_nothing() -> voi
 	assert_true(screen.card.is_open())
 	assert_eq(screen.card.title, "The shooter")
 	assert_eq(screen.card.cooking_lines, screen.session.cooking)
-	assert_eq(screen.card.building, "v0.9.0")
+	assert_eq(screen.card.building, "v0.8.0")
 	screen.card.skip()
 	assert_false(get_tree().paused)
-	assert_eq(SaveGame.version().label(), "v0.8.5", "no bump (M51: S11 is v0.8.4; M62a: the look chapter's patch before S9)")
+	assert_eq(SaveGame.version().label(), "v0.7.4", "no bump (M64.2: no map chapter, so Stage 1 ends a minor lower: S11 is v0.7.4)")
 	assert_eq(FileAccess.get_file_as_string(TEST_PATH), save_text, "no save write")
 	assert_false(FileAccess.file_exists(TEST_LOG), "no telemetry")
 

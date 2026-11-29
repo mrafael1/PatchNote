@@ -496,7 +496,7 @@ func test_only_s0_to_s3_start_on_their_own_and_none_asks_for_play() -> void:
 		if sd.flow:
 			flows.append(sd.id)
 	assert_eq(own, [] as Array[StringName])
-	assert_eq(flows, [S0, S1, S2, S3, &"s1_look", &"s1_genre", &"s1_enemies", &"s1_map", &"s1_dash", &"s1_genre_show", &"s2_look"] as Array[StringName],
+	assert_eq(flows, [S0, S1, S2, S3, &"s1_look", &"s1_genre", &"s1_dash", &"s1_enemies", &"s1_map", &"s1_look_late", &"s1_genre_show", &"s2_look"] as Array[StringName],
 			"M62a: and the look's chapters; M63a: and the genre's; M63b: and the items'")
 	assert_false(SessionDef.new().auto_start, "off by default")
 	assert_false(SessionDef.new().flow, "off by default")
@@ -740,5 +740,5 @@ func test_the_body_pick_at_s2s_end_waits_for_its_answer_before_the_chain_goes_on
 		await wait_process_frames(1)
 	assert_eq(h.swaps, 1, "answered: the chain goes on")
 	await wait_process_frames(3)
-	assert_eq(RunState.session.id, S4, "M63b: the last item (no G2: list order), the map not built: S4")
+	assert_eq(RunState.session.id, &"s1_enemies", "M64.2: the enemies after the dash")
 	h.skip_handoff()

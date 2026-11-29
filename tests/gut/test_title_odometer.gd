@@ -63,23 +63,23 @@ func test_the_history_is_the_campaigns_real_versions_and_modules() -> void:
 	var v := GameVersion.make(0, 0, 0)
 	# M63a: the save's own way to S8 (the gameplay road: the genre after X1, S7 passed by). M63c: through
 	# Stage 1 (G6 plays in S8's place, so the walk never meets S8).
-	var s := CampaignDB.session(0)
-	while s != null and s.stage == 1:
+	# M64.2: the fixed road (no G2, no map, no S4; the look before the show).
+	for s in CampaignDB.campaign.sessions:
+		if s.stage != 1 or s.off_road or s.road == &"assets":
+			continue
 		done.append(String(s.id))
 		v.bump(s.bump)
 		expect.append([v.to_array(), (String(s.notes[0]) if not s.notes.is_empty() else s.title).trim_suffix(".")])
-		s = CampaignDB.next_after(s)
-		while s != null and not CampaignDB.plays(s):
-			s = CampaignDB.next_after(s)   # S7: the genre ahead takes its place
+	assert_false("s1_map" in done or "s1_04_level" in done)
 	assert_true("s1_genre" in done)
 	assert_false("s2_01_tryout" in done)
-	var h := TitleOdometer.version_history(done, GameVersion.make(0, 8, 0))
+	var h := TitleOdometer.version_history(done, GameVersion.make(0, 7, 0))
 	assert_eq(h.map(func(e: Dictionary) -> Array: return [e.v, e.module]), expect)
 	assert_eq(h[1].module, "Movement", "S0 shipped movement")
 	assert_eq(h[2].module, "Enemies")
 	assert_eq(h[5].module, "The genre", "M63a: the genre's minor")
-	assert_eq(h.back().v, [0, 8, 0])
-	assert_eq(h.back().module, "A small game, start to finish", "S6 ends on v0.8.0")
+	assert_eq(h.back().v, [0, 7, 0])
+	assert_eq(h.back().module, "A small game, start to finish", "S6 ends on v0.7.0")
 	# An older save that played S7 (no genre chapter) still walks S7's module.
 	var old: Array = []
 	for i in CampaignDB.index_of(&"s2_01_tryout") + 1:
@@ -89,10 +89,10 @@ func test_the_history_is_the_campaigns_real_versions_and_modules() -> void:
 	var oh := TitleOdometer.version_history(old, GameVersion.make(0, 8, 0))
 	assert_eq(oh.back().module, "The shooter, three ways", "S7's first note")
 	# A save past the walk (a dev-session patch step) still lands on its own version.
-	var extra := TitleOdometer.version_history(done, GameVersion.make(0, 8, 2))
-	assert_eq(extra.back().v, [0, 8, 2])
+	var extra := TitleOdometer.version_history(done, GameVersion.make(0, 7, 2))
+	assert_eq(extra.back().v, [0, 7, 2])
 	assert_eq(extra.size(), h.size() + 1)
-	assert_eq(TitleOdometer.start_version(S8).to_array(), [0, 8, 0], "S8 started on v0.8.0")
+	assert_eq(TitleOdometer.start_version(S8).to_array(), [0, 7, 0], "S8 started on v0.7.0")
 
 
 func test_the_boot_rolls_through_the_modules_and_lands_on_the_saves_version() -> void:
@@ -143,16 +143,16 @@ func test_each_card_rolls_the_wheels_to_where_it_leads() -> void:
 	_drive(title, odo.boot_end() + 0.1)
 	assert_false(odo.booting())
 	var cur := SaveGame.version().to_array()
-	assert_eq(cur, [0, 8, 1])
+	assert_eq(cur, [0, 7, 1])
 	assert_eq(title.menu_items().size(), 5)
 	title.continue_button.grab_focus()
 	_drive(title, 1.0)
-	assert_eq(odo.target(), [0, 8, TitleOdometer.SPIN], "Continue: the patch wheel as ?")
-	assert_eq(odo.shown(), "v0.8.?")
+	assert_eq(odo.target(), [0, 7, TitleOdometer.SPIN], "Continue: the patch wheel as ?")
+	assert_eq(odo.shown(), "v0.7.?")
 	var before := odo.wheels[2]
 	_drive(title, 0.5)
 	assert_ne(odo.wheels[2], before, "it spins")
-	assert_eq(odo.readout()[0], "next: v0.8.?")
+	assert_eq(odo.readout()[0], "next: v0.7.?")
 	title.new_button.grab_focus()
 	assert_eq(title.mascot_text(), Line.parse(TitleScreen.FOCUS_LINES[&"new"]).text)
 	_drive(title, 2.0)
@@ -161,15 +161,15 @@ func test_each_card_rolls_the_wheels_to_where_it_leads() -> void:
 	assert_almost_eq(title.mascot_at().x, odo.mascot_x(TitleOdometer.NEW), 1.0, "the mascot walked to the minor wheel")
 	title.replay_button.grab_focus()
 	_drive(title, 2.0)
-	assert_eq(odo.shown(), "v0.8.0", "Replay: the build Day one started on")
+	assert_eq(odo.shown(), "v0.7.0", "Replay: the build Day one started on")
 	assert_ne(odo.target(), cur, "an old build")
 	for b: Button in [title.options_button, title.quit_button]:
 		b.grab_focus()
 		_drive(title, 2.0)
-		assert_eq(odo.shown(), "v0.8.1", "%s keeps the version" % b.text)
-	assert_eq(odo.readout()[0], "saved at v0.8.1")
+		assert_eq(odo.shown(), "v0.7.1", "%s keeps the version" % b.text)
+	assert_eq(odo.readout()[0], "saved at v0.7.1")
 	var subs := title.cards.map(func(c: TitleCard) -> String: return c.sub)
-	assert_eq(subs, ["> v0.8.?", "> v0.0.0", "> v0.8.0", "v0.8.1 tune", "keep v0.8.1"])
+	assert_eq(subs, ["> v0.7.?", "> v0.0.0", "> v0.7.0", "v0.7.1 tune", "keep v0.7.1"])
 
 
 func test_the_new_game_confirm_still_asks_and_keeps_the_red_roll() -> void:

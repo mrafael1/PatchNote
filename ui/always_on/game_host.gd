@@ -472,7 +472,7 @@ func relayout(window := Vector2.ZERO) -> void:
 # --- The version rail (M48.5a) ---------------------------------------------------------------
 
 func _sync_rail() -> void:
-	rail = RailFrame.sync(self, rail, CabinetFrame)
+	rail = RailFrame.sync(self, rail, CabinetFrame, Skins.ui_waiting())
 
 
 func _on_rail_skin(_skin: ArtSkin) -> void:

@@ -753,10 +753,14 @@ func rig_pack(cards: PackedStringArray, now: bool) -> bool:
 
 ## The rigged pack's offer: each card as BoosterPack builds it (a held card ranks up, to its rank
 ## if one is given); a new card with the hand full replaces the lowest card (the first of the
-## lowest), so a 1-card rigged pack still applies as a toast.
+## lowest: the offer names the slot, so the panel asks no replace step).
+## M64.2 (PLAN v10.1 0.11.1 decision 6): a rigged pack is never a toast. M63c applied a 1-card
+## rigged pack at once, so three of the Arcade show's four packs never opened: no drop, no tear, no
+## deal, no slot-in. It opens in the panel like any pack now (PickOffer.rigged), one card or not.
 func _rigged_offer(lo: Loadout, cards: PackedStringArray) -> PickOffer:
 	var offer := PickOffer.new()
 	offer.pack = true
+	offer.rigged = true   # M64.2: it opens in the panel (never a toast): the show plays the opening
 	offer.line = def.pick_line
 	offer.max_slots = lo.max_slots
 	for w in lo.slots:
@@ -1125,9 +1129,10 @@ static func most_fired(lo: Loadout) -> StringName:
 static func toast_pack(offer: PickOffer, lo: Loadout) -> bool:
 	if not offer.pack or offer.cards.size() != 1 or not offer.fuse.is_empty() or lo == null:
 		return false
+	if offer.rigged:
+		return false   # M64.2: the AI's stacked packs open in the panel (the show plays the opening)
 	var c: Dictionary = offer.cards[0]
-	# M63c: a rigged new card that names its replaced slot applies too.
-	return c.kind == &"upgrade" or (c.kind == &"new" and (not lo.hand_full() or c.has("replace")))   # never an `absorb`
+	return c.kind == &"upgrade" or (c.kind == &"new" and not lo.hand_full())   # never an `absorb`
 
 
 func _on_picked(offer: PickOffer, index: int) -> void:
