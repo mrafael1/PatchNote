@@ -14,9 +14,10 @@ const ALL: Array[String] = ["basic_movement", "basic_world", "dash_classic", "da
 		"mascot_cursor", "mascot_window", "patch_auto_attack",
 		"patch_echo", "patch_elite", "patch_horde_mode", "patch_hunter", "patch_magnet",
 		"patch_motion_time", "patch_orbit", "patch_well", "path_arsenal", "path_auto", "path_survival",
+		"road_assets", "road_gameplay",   # M61: fork_road (X1) answers
 		"stages_breakout", "stages_gauntlet", "stages_shifting"]
-const FORKS: Array[String] = ["fork_dash", "fork_dash_aim", "fork_enemy", "fork_hud", "fork_layout", "fork_mascot", "fork_path", "look_1",
-		"stages"]
+const FORKS: Array[String] = ["fork_dash", "fork_dash_aim", "fork_enemy", "fork_hud", "fork_layout", "fork_mascot", "fork_path",
+		"fork_road", "look_1", "stages"]
 ## The questions the v6 loop asks (fork_mascot, fork_dash and fork_dash_aim are campaign-only).
 const LOOP_FORKS: Array[String] = ["fork_enemy", "look_1", "stages"]
 ## The in-run patches the AI builds itself, one per IMPLEMENT session.
@@ -139,9 +140,9 @@ func test_the_changes_and_forks_are_valid() -> void:
 	# Looks, enemies, the Stages step and the campaign's mascot and dash answer a question; basics
 	# and in-run patches answer none (the AI builds those itself, owner feedback after M34).
 	for c in ChangeDB.all:
-		var asked := c.kind in [&"look", &"enemy", &"stages", &"mascot", &"dash", &"dash_aim", &"path", &"layout", &"hud"]
+		var asked := c.kind in [&"look", &"enemy", &"stages", &"mascot", &"dash", &"dash_aim", &"path", &"layout", &"hud", &"road"]
 		assert_eq(c.fork != &"", asked,
-				"%s: in a fork only if a look, an enemy, stages, a mascot, a dash, a dash direction, a path (M47), a layout (M50.3c) or a HUD (M51)" % c.id)
+				"%s: in a fork only if a look, an enemy, stages, a mascot, a dash, a dash direction, a path (M47), a layout (M50.3c), a HUD (M51) or a road (M61)" % c.id)
 	assert_eq(DevSession.new_patches_left().map(func(c: Change) -> String: return String(c.id)), NEW_PATCHES,
 			"a fresh save: every in-run patch is still to build")
 	var look := _fork(&"look_1")
@@ -159,7 +160,8 @@ func test_the_changes_and_forks_are_valid() -> void:
 	assert_eq(Tuning.ai_own_ship_every, 0, "the questions are the player's: the AI answers none")
 	for f in ChangeDB.forks:
 		# M42.2: fork_dash_aim is the owner's own two-way question (aim or move).
-		var answers := 2 if f.id == &"fork_dash_aim" else 3
+		# M61: fork_road (X1) is the owner's two-way question too (how it looks, or how it plays).
+		var answers := 2 if f.id in [&"fork_dash_aim", &"fork_road"] else 3
 		assert_eq(f.options.size(), answers, "%s: %d answers (PLAN v6 3)" % [f.id, answers])
 	# Dependencies sit on forks now (PLAN v6 1.1): no change requires another.
 	for c in ChangeDB.all:

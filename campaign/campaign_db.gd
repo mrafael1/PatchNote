@@ -332,9 +332,18 @@ func late_forks(s: SessionDef) -> Array[StringName]:
 			continue
 		for f in earlier.asked_forks():
 			var fork := ChangeDB.get_fork(f)
-			if fork != null and not fork.is_answered() and not f in out:
+			if fork != null and fork.late and not fork.is_answered() and not f in out:
 				out.append(f)
 	return out
+
+
+## M61 (PLAN v10 0.10.3, X1): what the save grows first, its fork_road answer: &"assets" (how it
+## looks), &"gameplay" (how it plays), &"" before B6's ask (or a save that passed it before M61).
+## M62/M63 route on it.
+static func road_first() -> StringName:
+	var f := ChangeDB.get_fork(&"fork_road")
+	var c := f.answer() if f != null else null
+	return c.take.id if c != null and c.take != null else &""
 
 
 ## Is the save stub-era (M47, D3)? Tests and the report read it.
@@ -390,8 +399,9 @@ func opening_due() -> bool:
 ## order: the opening's last (O4, Opening.DONE_BEAT), then the basics' (SessionDef.beats, chapter
 ## by chapter). A chapter is the checkpoint: when it is done its last beat is saved, and a Continue
 ## resumes at the start of the chapter after it.
+## M61: x1_road (B6's chapter asks X1 after its kills) closes the basics.
 const BEATS: Array[String] = ["o4_joy", "b1_square", "b2_movement", "b3_enemies", "b4_fix", "b5_again",
-		"b6_gun"]
+		"b6_gun", "x1_road"]
 
 
 ## M60b: where beat `id` sits in BEATS (-1: none or unknown).

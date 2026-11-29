@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="Change" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://devsession/change.gd" id="1"]
+[ext_resource type="Script" path="res://devsession/mockup_take.gd" id="2"]
+
+[sub_resource type="Resource" id="take"]
+script = ExtResource("2")
+id = &"assets"
+title = "ASSETS"
+line = "looks first. ok. I'll go find some pixels."
+tape = &"fight"
+tape_look = &"pixel"
+
+[resource]
+script = ExtResource("1")
+id = &"road_assets"
+title = "How it looks first"
+pitch = "Real art. Sprites, tiles, some colour. Same game, nicer to look at."
+kind = &"road"
+bump = &"patch"
+take = SubResource("take")

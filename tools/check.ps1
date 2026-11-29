@@ -193,7 +193,9 @@ if ($BotRuns) {
     # body); the bot keeps the dash forks' divisors (3 and 9), so the dashes above still hold.
     # M60b (PLAN v10 0.10.4): fork_mascot is no longer asked (the blob is the default body).
     if ($camp.Text -match 'pick=mascot_') { $failures += 'bot_campaign: fork_mascot was asked' }
-    if ($camp.Text -notmatch '\[botrun\] session=s1_03_shooting .*pick=dash_(classic|grapple|teleport),dashdir_(aim|move)') { $failures += 'bot_campaign: S3 did not ask fork_dash then fork_dash_aim' }
+    # M61: S3 (B6's chapter) asks on its empty arena, as choice cards: X1's road first, then the dash.
+    if ($camp.Text -notmatch '\[botrun\] session=s1_03_shooting .*pick=road_(assets|gameplay),dash_(classic|grapple|teleport),dashdir_(aim|move)') { $failures += 'bot_campaign: S3 did not ask fork_road, fork_dash then fork_dash_aim' }
+    if ($camp.Text -notmatch '"road_(assets|gameplay)"') { $failures += 'bot_campaign: the save shipped no road' }
     if ($camp.Text -notmatch '"dash_(classic|grapple|teleport)"') { $failures += 'bot_campaign: the save shipped no dash' }
     if ($camp.Text -notmatch '"dashdir_(aim|move)"') { $failures += 'bot_campaign: the save shipped no dash direction' }
     $campMortal = Invoke-Godot 'bot_campaign_mortal' '--fixed-fps 60 -s tools/bot_runs.gd -- --campaign --answer=fork_path=path_survival 2'
@@ -321,15 +323,17 @@ if ($BotRuns) {
     # skips these two.
     if (Test-Path (Join-Path $root '.check/ref_m50_6/s8_arsenal_hash.jsonl')) {
     # M47.6c1: Stage 1's cold refs moved once (S0-S6, the endings): ref_m47_6c1. M60b: S0-S3 are
-    # the basics (B1-B6), so their lines moved again (S4-S6 kept): ref_m60b.
-    $shell =Invoke-Godot 'hash_shell_campaign' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --shell --compare=.check/ref_m60b/campaign_hash.jsonl 1 2'
+    # the basics (B1-B6), so their lines moved again (S4-S6 kept): ref_m60b. M61: S3 asks X1 and the
+    # dash on its empty arena (the cards), so S3 moved again (S0-S2, S4-S6 kept): ref_m61.
+    $shell =Invoke-Godot 'hash_shell_campaign' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --shell --compare=.check/ref_m61/campaign_hash.jsonl 1 2'
     Test-Errors 'hash_shell_campaign' $shell
     if ($shell.Text -notmatch '\[runhash\] summary: campaign shell, 14 runs, 0 failures') { $failures += 'hash_shell_campaign: hosted campaign hashes differ' }
     # M47.6c2: S0-S6 chained in one host with the carried start (the chain ref, born in M47.6c2).
     # M47.7b: the chain ref moved once (the bot slides in S1, on purpose): ref_m47_7b. M60b: and
     # again with the basics (B2's slide on the first input, B4's death: S3 starts cold): ref_m60b.
-    if (Test-Path (Join-Path $root '.check/ref_m60b/chain_hash.jsonl')) {
-    $chainHash = Invoke-Godot 'hash_chain' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --chain --compare=.check/ref_m60b/chain_hash.jsonl 1 2'
+    # M61: and again with S3's asks (S3 runs longer, so S4-S6 start later): ref_m61.
+    if (Test-Path (Join-Path $root '.check/ref_m61/chain_hash.jsonl')) {
+    $chainHash = Invoke-Godot 'hash_chain' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --chain --compare=.check/ref_m61/chain_hash.jsonl 1 2'
     Test-Errors 'hash_chain' $chainHash
     if ($chainHash.Text -notmatch '\[runhash\] summary: campaign chain, 14 runs, 0 failures') { $failures += 'hash_chain: the chained Stage 1 hashes differ' }
     }

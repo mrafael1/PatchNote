@@ -1,7 +1,7 @@
 extends GutTest
 ## M60b (PLAN v10 0.10.2-0.10.6): the basics, B1-B6, right after the opening's window. S0-S3
-## are flow chapters (SessionDef.flow): no hold, gate or debrief inside them (S3's dash pick
-## excepted), lines said while the sim runs, B2's slide on the first input after movement lands,
+## are flow chapters (SessionDef.flow): no hold, gate or debrief inside them (M61: S3's X1 and dash
+## are cards in play, test_choice_cards), lines said while the sim runs, B2's slide on the first input after movement lands,
 ## B3's harmless crowd, B4's scripted death (no ask, respawn within 1.5 s), B6's three kills;
 ## Enter opens the chat (the square then gets no input), Enter or Esc closes it; campaign.beat
 ## per chapter; an old save starts over at O1 with its settings kept.
@@ -121,7 +121,7 @@ func test_the_basics_are_four_flow_chapters_with_known_beats() -> void:
 		all.append_array(s.beats)
 	assert_eq(all, CampaignDB.BEATS, "the beat order: the opening, then B1-B6")
 	assert_false(CampaignDB.get_session(S4).flow, "S4 keeps its gate")
-	assert_eq(CampaignDB.get_session(S3).done_beat(), "b6_gun")
+	assert_eq(CampaignDB.get_session(S3).done_beat(), "x1_road", "M61: B6's chapter ends on X1")
 	assert_eq(CampaignDB.problems(), [] as Array[String])
 
 
@@ -143,11 +143,21 @@ func test_no_hold_gate_or_debrief_from_the_window_to_the_third_kill() -> void:
 		assert_false(get_tree().paused, "the sim runs")
 	assert_eq(RunState.session.id, S3)
 	assert_eq(SaveGame.campaign_beat(), "b4_fix", "the last finished beat")
-	# B6's three kills: the dash pick is today's debrief (an ask, the game frozen).
-	h.game._on_report_ready(&"win")
-	assert_true(h.game.debrief.is_open(), "S3 asks the dash after the third kill")
-	h.game.debrief.finish_lines()
-	assert_eq(h.game.debrief.fork().id, &"fork_dash")
+	# B6's three kills: M61, the arena empties and the cards come up (no debrief, the sim runs).
+	var g3 := h.game
+	RunState.invincible = true
+	g3.run_loop.goal_clock = 7.2
+	await wait_physics_frames(3)
+	for e in get_tree().get_nodes_in_group(&"enemy"):
+		(Component.find(e, Health) as Health).kill(DamageInfo.make(99.0, &"projectile", &"player"))
+	for f in 200:
+		if g3.flow_asks.is_open():
+			break
+		await wait_physics_frames(1)
+	assert_true(g3.flow_asks.is_open(), "S3 asks on its empty arena after the third kill")
+	assert_eq(g3.flow_asks.fork.id, &"fork_road", "X1 first")
+	assert_false(g3.debrief.is_open(), "no debrief")
+	assert_false(get_tree().paused, "the sim runs")
 
 
 func test_the_player_moves_while_the_ai_talks() -> void:
@@ -284,6 +294,19 @@ func test_b6_ends_after_three_kills() -> void:
 		var e: Node = get_tree().get_nodes_in_group(&"enemy")[0]
 		(Component.find(e, Health) as Health).kill(DamageInfo.make(99.0, &"projectile", &"player"))
 		await wait_physics_frames(2)
+	assert_false(g.run_loop.is_over(), "M61: the third kill opens the asks first")
+	assert_true(g.flow_asks.holding())
+	for i in 3:
+		for f in 200:
+			if g.flow_asks.is_open():
+				break
+			await wait_physics_frames(1)
+		assert_true(g.flow_asks.answer(0))
+		await wait_physics_frames(1)
+	for f in 120:
+		if g.run_loop.is_over():
+			break
+		await wait_physics_frames(1)
 	assert_true(g.run_loop.is_over())
 	assert_eq(g.run_loop.outcome, &"win")
 
@@ -377,18 +400,19 @@ func test_a_chapter_saves_its_last_beat_and_continue_resumes_after_it() -> void:
 	assert_false(CampaignDB.opening_due())
 
 
-## B6's win goes through today's debrief (the dash pick): its way on saves the last beat too.
+## M61: a B6 that ends with no asks run (its hidden cap) falls back to today's debrief for X1 and
+## the dash: its way on saves the last beat too.
 func test_the_dash_picks_way_on_saves_b6s_beat() -> void:
 	var g := await _game(S3)
 	g.debrief.input_delay = 0.0
 	g._on_report_ready(&"win")
-	assert_true(g.debrief.is_open(), "the dash ask")
-	for i in 2:
+	assert_true(g.debrief.is_open(), "the fallback ask")
+	for i in 3:
 		g.debrief.finish_lines()
 		assert_true(g.debrief.pick(0))
 	g.debrief.finish_lines()
 	g._end_session(&"next")
-	assert_eq(SaveGame.campaign_beat(), "b6_gun", "the basics are done")
+	assert_eq(SaveGame.campaign_beat(), "x1_road", "the basics are done")
 	assert_eq(CampaignDB.current().id, S4)
 
 
@@ -437,14 +461,17 @@ func test_a_bot_plays_the_basics_with_no_human_input() -> void:
 	var h := await _live(S0, false)
 	RunState.invincible = true
 	var played: Array[String] = []
+	var asked: Array = []
 	for chapter in 4:
 		var g := h.game
 		g.player.set_bot(true)
 		var over := false
+		var div := [1]
 		for f in 60 * 40:
 			if g.session_over():
 				over = true
 				break
+			(load("res://tools/bot_runs.gd") as GDScript).call(&"answer_ask", g, 11, div, {})   # M61: the bot's answers
 			await wait_physics_frames(1)
 		assert_true(over, "%s ended on its own" % RunState.session.id)
 		if not over:
@@ -454,12 +481,15 @@ func test_a_bot_plays_the_basics_with_no_human_input() -> void:
 			assert_true(g.player.slid, "the bot's first move slid the square")
 		if g.debrief.is_open():
 			break
+		if g.flow_asks != null:
+			asked.append_array(g.flow_asks.picks.map(func(c: Change) -> StringName: return c.fork))
 		g.flow_next(11)
 		assert_gte(await _next_game(h, g), 0)
 		await wait_physics_frames(1)
 	assert_eq(played, ["s1_00_nothing:stopped", "s1_01_move:stopped", "s1_02_enemies:died",
 			"s1_03_shooting:won"] as Array[String])
-	assert_eq(h.game.debrief.fork().id, &"fork_dash", "then the dash ask")
+	assert_eq(asked, [&"fork_road", &"fork_dash", &"fork_dash_aim"], "M61: no debrief; X1, then the dash, answered in play")
+	assert_eq(RunState.session.id, S4)
 
 
 func test_the_tools_wait_on_the_flow_end() -> void:
