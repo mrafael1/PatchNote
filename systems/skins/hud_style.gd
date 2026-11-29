@@ -1,20 +1,31 @@
 class_name HudStyle
 extends RefCounted
 ## M62b (PLAN v10 0.10.2 A4-A6, 0.10.3 "HUD styles"): where the cabinet shows the vitals: the
-## health, the dash or the ammo (one piece: the middle one), and the count. A style is a place
-## for each piece:
-##   ON THE PLAYER (`player`, M48.6b): the hearts and the dash ring (or the rounds) ride the
-##     player; the count is the corner plate at the view's top left.
-##   PANEL (`panel`): all three in one panel in the deck, beside the dock (the caption gives it
-##     room); nothing on the view.
-##   CORNER PLATE (`plate`): a plate on a corner of the view each: the count top left, the hearts
-##     top right, the dash or the rounds bottom right.
-## The genre's own UI (the docks, the pack rows, the level-ups) is the same in every style.
+## health, the dash or the ammo, and the count.
 ##
-## The style is the save's fork_hud answer (Main hands it in at every boot: this class reads no
-## save). A5 lands a style piece by piece: land() hides every piece, the landing's `hud` cues
-## reveal them one at a time (SessionRunner), health first. A look chapter that is still to ask
-## fork_hud starts with the pieces hidden (the HUD is not built yet).
+## M62c (PLAN v10 0.10.7, the owner's HUD layout rework): each piece has a place of its own:
+## on the player, in the panel, or on a corner plate of the view (any of the 4 corners; pieces
+## sent to one corner share one plate, in PLACED order). M62b's three styles are presets, a start
+## for every piece:
+##   ON THE PLAYER (`player`, M48.6b): the hearts, the dash ring and the rounds ride the player;
+##     the count is the plate at the view's top left.
+##   PANEL (`panel`): all of them in one panel in the deck (or the side column).
+##   CORNER PLATE (`plate`): the count top left, the hearts top right, the dash and the rounds
+##     bottom right.
+## On the TOP layout a preset's corners mirror top to bottom. A piece moved by hand
+## (`hud_at_<piece>`) keeps its place in every layout and under every preset until a new preset
+## is picked (land() clears the moves).
+## The layout is where the AI sits: BOTTOM (the band under the view, today's), TOP (the band over
+## it) or SIDE (the mockup's A: a side column with the camera, the bubble, the chat and the
+## panel). The genre's own UI (Arcade's hand, Auto's XP bar, Survival's gun) is a strip on the
+## view's bottom edge or sits in the panel.
+##
+## The preset is the save's fork_hud answer (Main hands it in at every boot). The layout, the
+## moves and the genre's place are the player's settings (Settings, the save's `settings` block,
+## sparse: an older save reads every default, which is M62b's screen). A5 lands a preset piece
+## by piece: land() hides every piece, the landing's `hud` cues reveal them one at a time
+## (SessionRunner), health first. A look chapter that is still to ask fork_hud starts with the
+## pieces hidden (the HUD is not built yet).
 ##
 ## Presentation only, as the rest of systems/skins/: nothing here reads or writes the simulation,
 ## an RNG, Tuning or the rules, and no gameplay script reads it. Without the cabinet (no look,
@@ -24,25 +35,48 @@ const PLAYER := &"player"
 const PANEL := &"panel"
 const PLATE := &"plate"
 const STYLES: Array[StringName] = [PLAYER, PANEL, PLATE]
-## The pieces, in the order A5 lands them.
+## The pieces, in the order A5 lands them (the ammo lands with the dash: one cue).
 const HP := &"hp"
-const DASH := &"dash"     ## the dash, or the ammo on Survival
+const DASH := &"dash"
 const COUNT := &"count"
 const PIECES: Array[StringName] = [HP, DASH, COUNT]
+## M62c: Survival's rounds are a piece of their own to place.
+const AMMO := &"ammo"
+## Every piece that has a place, in the order a shared plate shows them.
+const PLACED: Array[StringName] = [HP, COUNT, DASH, AMMO]
 ## Where a piece shows (place()).
 const ON_PLAYER := &"on_player"
 const IN_PANEL := &"in_panel"
 const PLATE_TL := &"plate_tl"
 const PLATE_TR := &"plate_tr"
+const PLATE_BL := &"plate_bl"
 const PLATE_BR := &"plate_br"
+const CORNERS: Array[StringName] = [PLATE_TL, PLATE_TR, PLATE_BL, PLATE_BR]
+## The places in their key order (1-6): a `hud_at_<piece>` setting is the index + 1, 0 = the preset's.
+const PLACES: Array[StringName] = [ON_PLAYER, IN_PANEL, PLATE_TL, PLATE_TR, PLATE_BL, PLATE_BR]
+## M62c: the layouts (the `hud_layout` setting is the index).
+const BOTTOM := &"bottom"
+const TOP := &"top"
+const SIDE := &"side"
+const LAYOUTS: Array[StringName] = [BOTTOM, TOP, SIDE]
+## M62c: the genre's UI (the `hud_genre_ui` setting: 0 not asked, 1 strip, 2 panel).
+const STRIP := &"strip"
+const GENRE_PLACES: Array[StringName] = [STRIP, IN_PANEL]
+
+const _PRESET := {
+	PLAYER: {HP: ON_PLAYER, COUNT: PLATE_TL, DASH: ON_PLAYER, AMMO: ON_PLAYER},
+	PANEL: {HP: IN_PANEL, COUNT: IN_PANEL, DASH: IN_PANEL, AMMO: IN_PANEL},
+	PLATE: {HP: PLATE_TR, COUNT: PLATE_TL, DASH: PLATE_BR, AMMO: PLATE_BR},
+}
+const _VMIRROR := {PLATE_TL: PLATE_BL, PLATE_BL: PLATE_TL, PLATE_TR: PLATE_BR, PLATE_BR: PLATE_TR}
 
 static var style: StringName = PLAYER
 static var _hidden := {}   ## piece -> true while it is not built (A5 lands it)
-## Bumped on every change (the cabinet relayouts when the style changes, redraws on a piece).
+## Bumped on every change made through this class (the cabinet also compares what it reads).
 static var version := 0
 
 
-## The boot's call (Main): the save's style (`picked`, a Change.HUDS take id; anything else is
+## The boot's call (Main): the save's preset (`picked`, a Change.HUDS take id; anything else is
 ## ON THE PLAYER, today's), every piece shown, or every piece hidden when `hold` (a look chapter
 ## that still asks fork_hud: A5 builds the HUD).
 static func apply_session(picked: StringName, hold := false) -> void:
@@ -54,9 +88,11 @@ static func apply_session(picked: StringName, hold := false) -> void:
 	version += 1
 
 
-## A5: style `s` starts landing: every piece hidden until its `hud` cue.
+## A5: preset `s` starts landing: every piece hidden until its `hud` cue. M62c: a new preset is a
+## new start, so the pieces moved by hand go back to it.
 static func land(s: StringName) -> void:
 	style = s if s in STYLES else PLAYER
+	clear_places()
 	for p in PIECES:
 		_hidden[p] = true
 	version += 1
@@ -69,27 +105,134 @@ static func reveal(piece: StringName) -> void:
 		version += 1
 
 
+## M62c: piece `piece` is put away for a moment (HudSetup: it waits for its place); reveal()
+## brings it back.
+static func hide(piece: StringName) -> void:
+	if piece in PLACED and not _hidden.has(piece):
+		_hidden[piece] = true
+		version += 1
+
+
+## Piece `piece` is built (the ammo is built with the dash).
 static func shown(piece: StringName) -> bool:
+	if piece == AMMO and _hidden.has(DASH):
+		return false
 	return not _hidden.has(piece)
 
 
-## Where piece `piece` shows in the current style (&"" while it is hidden).
+## Every piece is built (no landing runs, nothing waits for its place).
+static func built() -> bool:
+	return _hidden.is_empty()
+
+
+# --- M62c: the layout, the places, the genre's UI (the player's settings) -------------------------
+
+static func layout() -> StringName:
+	return LAYOUTS[clampi(int(Settings.get_value("hud_layout")), 0, LAYOUTS.size() - 1)]
+
+
+static func set_layout(id: StringName) -> void:
+	var i := LAYOUTS.find(id)
+	if i < 0 or id == layout():
+		return
+	Settings.set_value("hud_layout", i)
+	version += 1
+
+
+## Where preset `s` puts `piece` on layout `l` (TOP mirrors the corners top to bottom).
+static func preset_place(s: StringName, piece: StringName, l: StringName = BOTTOM) -> StringName:
+	var p: StringName = (_PRESET.get(s, _PRESET[PLAYER]) as Dictionary).get(piece, ON_PLAYER)
+	if l == TOP and _VMIRROR.has(p):
+		return _VMIRROR[p]
+	return p
+
+
+## The place the player moved `piece` to by hand (&"" none: the preset's).
+static func moved(piece: StringName) -> StringName:
+	if not piece in PLACED:
+		return &""
+	var i := int(Settings.get_value("hud_at_" + String(piece)))
+	return PLACES[i - 1] if i >= 1 and i <= PLACES.size() else &""
+
+
+## Moves `piece` to `where` (a PLACES id); &"" gives it back to the preset.
+static func set_place(piece: StringName, where: StringName) -> void:
+	if not piece in PLACED:
+		return
+	var i := PLACES.find(where) + 1
+	if i == int(Settings.get_value("hud_at_" + String(piece))):
+		return
+	Settings.set_value("hud_at_" + String(piece), i)
+	version += 1
+
+
+## Every piece back to the preset's place.
+static func clear_places() -> void:
+	for p in PLACED:
+		set_place(p, &"")
+
+
+## Where `piece` goes once built: the player's move, else the preset's place on this layout.
+static func assigned(piece: StringName) -> StringName:
+	var m := moved(piece)
+	return m if m != &"" else preset_place(style, piece, layout())
+
+
+## Where piece `piece` shows now (&"" while it is hidden).
 static func place(piece: StringName) -> StringName:
 	if not shown(piece):
 		return &""
-	match style:
-		PANEL:
-			return IN_PANEL
-		PLATE:
-			match piece:
-				HP:
-					return PLATE_TR
-				DASH:
-					return PLATE_BR
-			return PLATE_TL
-	return PLATE_TL if piece == COUNT else ON_PLAYER
+	return assigned(piece)
 
 
-## The panel style is on (the deck makes room for it).
+## The corner plates now: corner -> its built pieces, in PLACED order (a corner with none is absent).
+static func plates() -> Dictionary:
+	var out := {}
+	for p in PLACED:
+		var at := place(p)
+		if at in CORNERS:
+			if not out.has(at):
+				out[at] = [] as Array[StringName]
+			(out[at] as Array[StringName]).append(p)
+	return out
+
+
+## A piece other than the ammo is given to the panel (built or not: the deck makes room for it
+## as soon as the preset says so). The ammo counts only where there are rounds (the frame adds it).
 static func panel() -> bool:
-	return style == PANEL
+	for p: StringName in [HP, COUNT, DASH]:
+		if assigned(p) == IN_PANEL:
+			return true
+	return false
+
+
+## The genre's UI as the player set it: STRIP, IN_PANEL, or &"" (not asked: today's places).
+static func genre_ui() -> StringName:
+	var i := int(Settings.get_value("hud_genre_ui"))
+	return GENRE_PLACES[i - 1] if i >= 1 and i <= GENRE_PLACES.size() else &""
+
+
+static func set_genre_ui(where: StringName) -> void:
+	var i := GENRE_PLACES.find(where) + 1
+	if i == int(Settings.get_value("hud_genre_ui")):
+		return
+	Settings.set_value("hud_genre_ui", i)
+	version += 1
+
+
+## The genre's main UI is a strip on the view for path UI `kind` (RailState's path.kind: &"hand"
+## Arcade, &"items" Auto, &"ammo" Survival). Not asked yet: today's places (Auto's XP bar on the
+## view, the two others' docks in the deck).
+static func genre_strip(kind: StringName) -> bool:
+	match genre_ui():
+		STRIP:
+			return true
+		IN_PANEL:
+			return false
+	return kind == &"items"
+
+
+## The player's own settings as one text (the cabinet relayouts when it changes).
+static func key() -> String:
+	return "%s|%s|%s|%s|%s|%s|%s|%d" % [layout(), style, moved(HP), moved(COUNT), moved(DASH), moved(AMMO),
+			genre_ui(), _hidden.size()]

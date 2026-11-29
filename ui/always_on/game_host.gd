@@ -377,6 +377,9 @@ func resume_rows() -> void:
 func talk_allowed() -> bool:
 	if not flows_live() or in_opening() or revealing or gate or auto_wait or held or asking_first_run or chapter:
 		return false
+	# M62c: nor while the HUD's placing screen holds the game (Enter keeps the piece).
+	if rail != null and rail.get(&"setup") != null and is_instance_valid(rail.get(&"setup")) and bool(rail.get(&"setup").call(&"holding")):
+		return false
 	# M61: never while a flow chapter's choice cards are up (their keys and Enter are the answer).
 	return game != null and is_instance_valid(game) and not game.session_over() and not game.asking() and not _menu_up()
 

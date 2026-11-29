@@ -111,12 +111,33 @@ func _view() -> Rect2:
 	return frame.layout.view
 
 
+## M62c (PLAN v10 0.10.7): "inside the panel": the bar leaves the view. In the side column it is
+## the same bar, as wide as the column's dock (`line`); in the deck, right of the cartridges, there
+## is no room for it in one row, so it folds (`fold`): the LV plate and the percent over the track.
+const FOLD_H := 21        ## art px: the plate's row, a gap, the track's row
+const HINT_ROOM := 10     ## art px over the bar for its hint
+
+
 ## The bar's rects in window px: {bar, plate, track, fill, pct, hint_at}.
 func rects() -> Dictionary:
 	var a := _a()
 	var o := _view().position
 	var bar := Rect2(o + BAR.position * a, BAR.size * a)
-	var well := Rect2(o + Vector2(BAR.position.x + PLATE_W + 3, BAR.position.y + 2) * a, Vector2(BAR.size.x - PLATE_W - 3 - PCT_W, BAR.size.y - 4) * a)
+	var place: Dictionary = frame.call(&"xp_place")
+	if place.get("mode", &"") == &"fold":
+		var at: Vector2 = place.at
+		var w := float(place.w)
+		var box := Rect2(at, Vector2(w, FOLD_H) * a)
+		var track := Rect2(at + Vector2(2, 12) * a, Vector2(w - 4, 6) * a)
+		var fw2 := roundf(track.size.x / a * fill()) * a
+		return {"bar": box, "plate": Rect2(at, Vector2(PLATE_W, BAR.size.y) * a), "track": track,
+				"fill": Rect2(track.position, Vector2(fw2, track.size.y)),
+				"pct": Rect2(at + Vector2(PLATE_W + 1, 0) * a, Vector2(w - PLATE_W - 1, BAR.size.y) * a),
+				"hint_at": Vector2(at.x, at.y - 9 * a)}
+	if place.get("mode", &"") == &"line":
+		bar = Rect2(Vector2(place.at), Vector2(float(place.w), BAR.size.y) * a)
+		o = bar.position - BAR.position * a
+	var well := Rect2(o + Vector2(BAR.position.x + PLATE_W + 3, BAR.position.y + 2) * a, Vector2(bar.size.x / a - PLATE_W - 3 - PCT_W, BAR.size.y - 4) * a)
 	var fw := roundf(well.size.x / a * fill()) * a
 	return {"bar": bar, "plate": Rect2(bar.position, Vector2(PLATE_W, BAR.size.y) * a), "track": well,
 			"fill": Rect2(well.position, Vector2(fw, well.size.y)),

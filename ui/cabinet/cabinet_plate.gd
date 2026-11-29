@@ -23,11 +23,12 @@ func reading() -> Dictionary:
 	return frame.snap.get("count", {}) if frame != null else {}
 
 
-## The plate is on screen: the cabinet shows and the session has a count. M62b: and the HUD style
-## puts the count on this corner (ON THE PLAYER and CORNER PLATE; not PANEL), once it has landed.
+## The count is on a corner plate: the cabinet shows, the session has a count, and the HUD puts
+## the count on a corner (M62c: any of the four; CabinetCorners draws the plate, with whatever
+## shares that corner), once it has landed.
 func shown() -> bool:
 	return frame != null and frame.on and bool(reading().get("on", false)) \
-			and HudStyle.place(HudStyle.COUNT) == HudStyle.PLATE_TL
+			and HudStyle.place(HudStyle.COUNT) in HudStyle.CORNERS
 
 
 func icon() -> StringName:
@@ -75,29 +76,37 @@ func number_size() -> int:
 	return CabinetLayout.text_px(4, frame.s())
 
 
+## The number's width in art px (never under 16: the plate does not jump at each digit).
+func number_w_art() -> int:
+	var a: float = frame.art()
+	return ceili(maxf(16.0 * a, RailFrame.text_w(_text, number_size(), true)) / a)
+
+
+## The count's plate alone, in art px (M48.6b's corner plate).
 func width_art() -> int:
-	var a: float = frame.art()
-	var num_w := maxf(16.0 * a, RailFrame.text_w(_text, number_size(), true))
-	return 1 + 8 + 3 + ceili(num_w / a) + 2
+	return 1 + 8 + 3 + number_w_art() + 2
 
 
+## M62c: this control draws nothing: CabinetCorners draws the count's plate (alone or shared) and
+## calls draw_count for the count itself.
 func _draw() -> void:
-	if not shown() or not frame.layout.has("plate"):
-		return
-	var a: float = frame.art()
-	var at: Vector2 = Vector2(frame.layout.plate) - position
-	CabinetArt.draw9(self, &"kill_plate", at, width_art(), H, a)
+	pass
+
+
+## The icon and the number on canvas item `ci`, the icon's left at `at` (on the plate's top
+## edge), as M48.6b drew them.
+func draw_count(ci: CanvasItem, at: Vector2, a: float) -> void:
 	if icon() == &"clock":
-		CabinetArt.hud(self, &"clock", at + Vector2(1, 6) * a, a)
+		CabinetArt.hud(ci, &"clock", at + Vector2(0, 6) * a, a)
 	else:
-		CabinetArt.orn(self, &"skull", at + Vector2(1, 5) * a, a)
+		CabinetArt.orn(ci, &"skull", at + Vector2(0, 5) * a, a)
 	var size := number_size()
 	var font := UiTheme.pixel_font(true)
 	var cap_h := size * 7.0 / 11.0
 	var y := roundf(at.y + (H * a - cap_h) * 0.5 - (font.get_ascent(size) - cap_h))
 	if bumping():
 		y -= 2.0 * a
-	var x := at.x + 12.0 * a
+	var x := at.x + 11.0 * a
 	var color := CabinetArt.c(&"mint") if zero() else (CabinetArt.c(&"orange") if icon() == &"clock" else CabinetArt.c(&"gold"))
-	RailFrame.text(self, Vector2(x + a, y + a), _text, size, CabinetArt.c(&"ink"), true)
-	RailFrame.text(self, Vector2(x, y), _text, size, color, true)
+	RailFrame.text(ci, Vector2(x + a, y + a), _text, size, CabinetArt.c(&"ink"), true)
+	RailFrame.text(ci, Vector2(x, y), _text, size, color, true)

@@ -93,7 +93,9 @@ func test_every_key_round_trips_through_write_and_load() -> void:
 	var values := {"vol_master": 0.35, "vol_sfx": 0.0, "vol_ui": 0.5, "vol_voice": 1.0,
 			"mute_unfocused": true, "window_mode": 2, "vsync": false, "fps_cap": 144,
 			"window_scale": 1.5, "shake": 0.25, "text_speed": 0, "key_hints": false,
-			"chatter": false, "front_door_seen": true}
+			"chatter": false, "front_door_seen": true,
+			"hud_layout": 2, "hud_at_hp": 1, "hud_at_count": 4, "hud_at_dash": 6, "hud_at_ammo": 2,
+			"hud_genre_ui": 1}
 	assert_eq(values.size(), Settings.SPEC.size(), "every SPEC key")
 	for key: String in values:
 		Settings.set_value(key, values[key])

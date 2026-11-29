@@ -142,6 +142,7 @@ func _ready() -> void:
 	options.name = "Options"
 	options.visible = false
 	options.closed.connect(_on_options_closed)
+	options.hud_placing.connect(_on_hud_placing)   # M62c: Options > HUD > move the pieces
 	_root.add_child(options)
 	_dress()
 	Skins.hub.skin_changed.connect(_on_skin_changed)
@@ -409,6 +410,14 @@ func open_options() -> void:
 		return
 	_panel.visible = false
 	options.open()
+
+
+## M62c (PLAN v10 0.10.7): the menu closes and the placing screen opens over the game.
+func _on_hud_placing() -> void:
+	var setup := options.hud_setup()
+	close()
+	if setup != null:
+		setup.call(&"edit")
 
 
 func _on_options_closed() -> void:

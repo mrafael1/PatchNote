@@ -52,7 +52,14 @@ const Corners := preload("res://ui/cabinet/cabinet_corners.gd")
 const Vitals := preload("res://ui/cabinet/cabinet_vitals.gd")
 var corners: Control
 var vitals: Control
-var _hud_panel := false   ## the layout was made for the PANEL style
+var _hud_panel := false   ## the layout was made with the vitals panel
+## M62c (PLAN v10 0.10.7): what the layout was made for (the AI's layout, the panel, the dock in
+## the side column, the genre's strip); a change relayouts. And the placing screen (HudSetup), a
+## child of the host over everything.
+const Setup := preload("res://ui/cabinet/hud_setup.gd")
+const STRIP_INSET := 6    ## art px between a strip and the view's edges
+var setup: Control
+var _layout_key := ""
 
 ## M48.6c: the dev-chat in the chat column (the header, the build log, the messages, the reply
 ## pills, the input line) and the terminal's dresser that hands it the rows.
@@ -98,14 +105,19 @@ func _place_chat(l: Dictionary) -> void:
 
 func _exit_tree() -> void:
 	super()
-	for n: Node in [glass, plate, corners, player_hud, packs, xp, levels, pickups]:
+	for n: Node in [glass, plate, corners, player_hud, packs, xp, levels, pickups, setup]:
 		if n != null and is_instance_valid(n):
 			n.queue_free()
+	for d: Node in [dock, survival_dock]:   # M62c: a strip's dock is the host's child
+		if d != null and is_instance_valid(d) and d.get_parent() != self:
+			d.queue_free()
 
 
 func set_on(want: bool) -> void:
 	if want:
 		_ensure_parts()
+	elif setup != null and is_instance_valid(setup):
+		setup.call(&"close")   # M62c: the cabinet goes: nothing of it keeps asking
 	super(want)
 	if on:
 		_ensure_glass()
@@ -201,6 +213,11 @@ func _ensure_parts() -> void:
 		pickups.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		host.add_child(pickups)
 		fresh = true
+	if setup == null or not is_instance_valid(setup):
+		setup = Setup.new()
+		setup.name = "HudSetup"
+		setup.set(&"frame", self)
+		host.add_child(setup)   # over everything of the host (it holds the screen while it asks)
 	if fresh:
 		_order_over_view()
 
@@ -212,7 +229,9 @@ func _order_over_view() -> void:
 	if v == null:
 		return
 	var at := v.get_index() + 1
-	for n: Node in [glass, xp, plate, corners, pickups, packs, levels]:   # M48.6e: the XP bar under the plate, the level stage last
+	# M48.6e: the XP bar under the plate, the level stage last. M62c: a dock shown as a strip is
+	# the host's child (over the view), right over the XP bar.
+	for n: Node in [glass, xp, dock, survival_dock, plate, corners, pickups, packs, levels]:
 		if n != null and is_instance_valid(n) and n.get_parent() == host:
 			host.move_child(n, at)
 			at = n.get_index() + 1
@@ -229,6 +248,19 @@ func _place_plate() -> void:
 		corners.position = v.position
 		corners.size = v.size
 		corners.queue_redraw()
+
+
+## M62c: the placing screen follows the live game (its asks and its HUD landing).
+func bind(g: Node) -> void:
+	super(g)
+	if setup != null and is_instance_valid(setup):
+		setup.call(&"bind", game)
+
+
+func unbind() -> void:
+	super()
+	if setup != null and is_instance_valid(setup):
+		setup.call(&"bind", null)
 
 
 ## Docked (the cabinet shows on a live game): the rail's docking, and the floating bubble goes
@@ -268,8 +300,9 @@ func refresh() -> void:
 	super()
 	if on:
 		_ensure_player_hud()
-		if HudStyle.panel() != _hud_panel:   # M62b: the PANEL style makes room in the deck
+		if layout_key() != _layout_key:   # M62b / M62c: the panel, the layout, the genre's place
 			host.call(&"relayout")
+		_place_docks()
 	if plate != null and is_instance_valid(plate):
 		plate.call(&"note")
 	_bind_packs()
@@ -309,8 +342,142 @@ func _place_glass() -> void:
 
 
 func layout_for(window: Vector2) -> Dictionary:
-	_hud_panel = HudStyle.panel()
-	return CabinetLayout.layout_for(window, _hud_panel)
+	_hud_panel = panel_used()
+	_layout_key = layout_key()
+	return CabinetLayout.layout_for(window, _hud_panel, HudStyle.layout(), column_dock())
+
+
+# --- M62c (PLAN v10 0.10.7): the layout, the panel, the genre's UI ---------------------------------
+
+## The path's UI kind in this session (RailState: &"hand" Arcade, &"items" Auto, &"ammo" Survival).
+func path_kind() -> StringName:
+	return snap.get("path", {}).get("kind", &"")
+
+
+## Something is in the vitals panel: a piece given to it, or the rounds where there are rounds.
+func panel_used() -> bool:
+	if HudStyle.panel():
+		return true
+	return HudStyle.assigned(HudStyle.AMMO) == HudStyle.IN_PANEL and HudKit.rounds_of(snap).kind != &""
+
+
+## The genre's main UI is a strip on the view (HudStyle.genre_strip for this session's path).
+func genre_strip() -> bool:
+	return HudStyle.genre_strip(path_kind())
+
+
+## The room the path's dock needs in the side column's panel card, in design px (zero: no dock
+## there: another layout, no path, or the dock is a strip). Auto's cartridges are always in the
+## panel; its XP bar joins them there when the genre's UI is in the panel.
+func column_dock() -> Vector2:
+	if HudStyle.layout() != HudStyle.SIDE:
+		return Vector2.ZERO
+	match path_kind():
+		&"items":
+			return Vector2(414, 252 + (0 if genre_strip() else 72))
+		&"hand":
+			return Vector2.ZERO if genre_strip() else Vector2(414, 252)
+		&"ammo":
+			return Vector2.ZERO if genre_strip() else Vector2(414, 246)
+	return Vector2.ZERO
+
+
+func layout_key() -> String:
+	return "%s|%s|%s|%s" % [HudStyle.layout(), panel_used(), column_dock(), genre_strip()]
+
+
+## A dock's top-left in window px. `movable`: it follows the genre's place (a strip on the view's
+## bottom edge, `h_art` art px tall); else it is always in the panel.
+func dock_origin(h_art: int, movable: bool) -> Vector2:
+	if movable and genre_strip() and layout.has("view"):
+		var v: Rect2 = layout.view
+		var a := art()
+		return (v.position + Vector2(STRIP_INSET * a, v.size.y - (h_art + STRIP_INSET) * a)).round()
+	return Vector2(layout.get("dock_at", at(CabinetLayout.DECK.position + CabinetLayout.DOCK_AT)))
+
+
+## The x a dock's hint may reach.
+func dock_end(movable: bool) -> float:
+	if movable and genre_strip() and layout.has("view"):
+		return (layout.view as Rect2).end.x - STRIP_INSET * art()
+	return float(layout.get("dock_end", (layout.get("deck", Rect2()) as Rect2).end.x))
+
+
+## The width a dock must wrap to, in art px (0: one row).
+func dock_wrap(movable: bool) -> int:
+	if movable and genre_strip():
+		return 0
+	return int(layout.get("dock_wrap", 0))
+
+
+## A soft dark band behind a dock shown as a strip, so it reads over the arena.
+func draw_strip_back(ci: CanvasItem, r: Rect2, movable: bool) -> void:
+	if not movable or not genre_strip() or r.size.x <= 0.0:
+		return
+	var a := art()
+	ci.draw_rect(r.grow(3.0 * a), Color(CabinetArt.c(&"night"), 0.6))
+	ci.draw_rect(Rect2(r.position - Vector2(3, 3) * a, Vector2(r.size.x + 6.0 * a, a)), Color(CabinetArt.c(&"hi"), 0.6))
+
+
+## The top of the genre's strip in the view's own px (-1: no strip): the bottom plates rise over it.
+func strip_top() -> float:
+	if not layout.has("view"):
+		return -1.0
+	var a := art()
+	var kind := path_kind()
+	if kind == &"items":
+		if xp != null and is_instance_valid(xp) and xp.visible and bool(xp.call(&"shown")) and xp_place().is_empty():
+			return CabinetXp.BAR.position.y * a
+		return -1.0
+	if not genre_strip():
+		return -1.0
+	var d: Node = dock if kind == &"hand" else (survival_dock if kind == &"ammo" else null)
+	if d == null or not is_instance_valid(d) or not bool(d.call(&"shown")):
+		return -1.0
+	return float((d.call(&"origin") as Vector2).y) - (layout.view as Rect2).position.y - 3.0 * a
+
+
+## Auto's XP bar is in the panel (the genre's UI is not a strip).
+func xp_in_panel() -> bool:
+	return path_kind() == &"items" and not genre_strip()
+
+
+## The art px Auto's cartridges move down in the side column to leave the XP bar its row.
+func xp_room() -> int:
+	return 24 if xp_in_panel() and layout.get("layout", &"bottom") == &"side" else 0
+
+
+## Where Auto's XP bar goes when it is in the panel ({}: on the view): {mode, at (window px), w
+## (art px)}. `line`: the bar as on the view, across the side column's dock. `fold`: in the deck,
+## right of the cartridges (the plate and the percent over the track).
+func xp_place() -> Dictionary:
+	if not xp_in_panel() or auto_dock == null or not layout.has("dock_at"):
+		return {}
+	var a := art()
+	if layout.get("layout", &"bottom") == &"side":
+		return {"mode": &"line", "at": Vector2(layout.dock_at) + Vector2(0, CabinetXp.HINT_ROOM) * a,
+				"w": float(CabinetLayout.SIDE_DOCK_ART)}
+	var room: Rect2 = auto_dock.side_room()
+	if room.size.x < 44.0 * a:
+		return {}   # no room beside the cartridges: the bar stays on the view
+	return {"mode": &"fold", "at": room.position + Vector2(0, CabinetXp.HINT_ROOM) * a, "w": floorf(room.size.x / a)}
+
+
+## A movable dock (Arcade's, Survival's) is the frame's child in the panel (under the game view)
+## and the host's child, over the view, as a strip.
+func _place_docks() -> void:
+	var over := genre_strip()
+	var moved := false
+	for d: Control in [dock, survival_dock]:
+		if d == null or not is_instance_valid(d):
+			continue
+		var want: Node = host if over else self
+		if d.get_parent() != want:
+			d.get_parent().remove_child(d)
+			want.add_child(d)
+			moved = true
+	if moved:
+		_order_over_view()
 
 
 func apply_layout(l: Dictionary) -> void:
@@ -395,8 +562,11 @@ func _draw_chrome(ci: Control) -> void:
 	var view: Rect2 = layout.view
 	ci.draw_rect(view, CabinetArt.c(&"base"))
 	CabinetArt.draw9_rect(ci, &"scr", view.grow(5 * a), a)
-	# The deck and the camera box.
+	# The deck and the camera box. M62c: on the side layout the deck is the column's host card,
+	# and the panel card (when something is in the panel) is a deck of its own.
 	CabinetArt.draw9_rect(ci, &"deck", layout.deck, a)
+	if layout.has("pdeck"):
+		CabinetArt.draw9_rect(ci, &"deck", layout.pdeck, a)
 	_draw_camera(ci)
 
 

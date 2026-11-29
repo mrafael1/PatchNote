@@ -83,33 +83,98 @@ static func fit_16_9(r: Rect2) -> Rect2:
 	return Rect2((r.position + (r.size - size) * 0.5).round(), size)
 
 
+## M62c (PLAN v10 0.10.7): the two other layouts, in design px. TOP is BOTTOM with the deck over
+## the view and the marquee under it. SIDE (the mockup's A) has no deck under the view: a smaller
+## cabinet, and a column holding the host card (a deck 128 tall: the camera and the bubble), the
+## chat (no header of its own) and, when something is in the panel, the panel card at its bottom.
+const TOP_MARQUEE := Rect2(34, 834, 1152, 42)
+const TOP_VIEW := Rect2(34, 174, 1152, 648)
+const TOP_DECK := Rect2(34, 24, 1152, 128)
+const SIDE_CABINET := Rect2(12, 106, 1124, 696)
+const SIDE_MARQUEE := Rect2(34, 118, 1080, 42)
+const SIDE_VIEW := Rect2(38, 172, 1072, 603)
+const SIDE_COLUMN := Rect2(1148, 12, 440, 876)
+const SIDE_DECK := Rect2(1148, 12, 440, 128)
+const SIDE_CAPTION_W := 260.0      ## the bubble beside the camera, to the column's edge
+const SIDE_GAP := 10.0             ## between the column's cards
+const SIDE_PAD := Vector2(12, 10)  ## inside the panel card
+## The path's dock in a deck: its top-left from the deck's (the docks' AT).
+const DOCK_AT := Vector2(513, 3)
+## The side column's panel card gives a dock this much width, in art px (the docks wrap to it).
+const SIDE_DOCK_ART := 138
+
+
 ## The layout for a window of `window` px: GameHost's keys (k, game, terminal, font), the keys
 ## the rail's pieces read (rail, s, px, origin, log, blob) and the cabinet's own (cabinet, art,
 ## frame, marquee, view, deck, chat, host, cap, mood, plate).
-## M62b: `panel` (the PANEL HUD style): the caption is narrower and `vitals` is the panel's rect.
-static func layout_for(window: Vector2, panel := false) -> Dictionary:
+## M62b: `panel` (something is in the panel): the caption is narrower and `vitals` is its rect.
+## M62c: `id` is the layout (HudStyle.LAYOUTS: bottom, top, side) and `dock` the size in design
+## px the path's dock needs in the side column's panel card (zero: none there). More keys:
+## `layout`; `dock_at` (the dock's top-left when it is in the panel), `dock_end` (the x its hint
+## may reach), `dock_wrap` (its width in art px when it must wrap, else 0); on SIDE `column`,
+## `pdeck` (the panel card, when it shows) and `chat_head` false (the chat has no header).
+static func layout_for(window: Vector2, panel := false, id: StringName = &"bottom", dock := Vector2.ZERO) -> Dictionary:
 	var s := scale_for(window)
 	var origin := ((window - DESIGN * s) * 0.5).round()
 	# `px` is the rail pieces' own art pixel (2 design px, RailLayout); `art` the cabinet's.
 	var out := {"rail": true, "cabinet": true, "s": s, "origin": origin, "px": RailLayout.art_px(s),
-			"art": art_px(s)}
-	out.frame = RailLayout.map(CABINET, s, origin)
-	out.marquee = RailLayout.map(MARQUEE, s, origin)
-	out.view = fit_16_9(RailLayout.map(VIEW, s, origin))
-	out.deck = RailLayout.map(DECK, s, origin)
-	out.chat = RailLayout.map(CHAT, s, origin)
+			"art": art_px(s), "layout": id}
+	var cab := CABINET
+	var marquee := MARQUEE
+	var view := VIEW
+	var deck := DECK
+	var chat := CHAT
+	var cap_w := (CAPTION_PANEL if panel else CAPTION).size.x
+	if id == &"top":
+		marquee = TOP_MARQUEE
+		view = TOP_VIEW
+		deck = TOP_DECK
+	elif id == &"side":
+		cab = SIDE_CABINET
+		marquee = SIDE_MARQUEE
+		view = SIDE_VIEW
+		deck = SIDE_DECK
+		cap_w = SIDE_CAPTION_W
+	var off := deck.position - DECK.position   # everything in the deck moves with it
+	out.frame = RailLayout.map(cab, s, origin)
+	out.marquee = RailLayout.map(marquee, s, origin)
+	out.view = fit_16_9(RailLayout.map(view, s, origin))
+	out.deck = RailLayout.map(deck, s, origin)
 	out.game = out.view
 	out.k = out.game.size.y / 720.0
-	out.host = RailLayout.map(HOST, s, origin)
-	out.blob = RailLayout.map(BLOB, s, origin)
-	out.cap = RailLayout.map(CAPTION_PANEL if panel else CAPTION, s, origin)
-	if panel:
-		out.vitals = RailLayout.map(VITALS, s, origin)
-	out.mood = (origin + MOOD * s).round()
+	out.host = RailLayout.map(Rect2(HOST.position + off, HOST.size), s, origin)
+	out.blob = RailLayout.map(Rect2(BLOB.position + off, BLOB.size), s, origin)
+	out.cap = RailLayout.map(Rect2(CAPTION.position + off, Vector2(cap_w, CAPTION.size.y)), s, origin)
+	out.mood = (origin + (MOOD + off) * s).round()
 	out.plate = (out.view.position + PLATE * s).round()
+	out.dock_wrap = 0
+	if id == &"side":
+		var col := SIDE_COLUMN
+		var bottom := col.end.y
+		if panel or dock != Vector2.ZERO:
+			var h := SIDE_PAD.y * 2.0 + (VITALS.size.y if panel else 0.0) + dock.y 					+ (SIDE_GAP if panel and dock != Vector2.ZERO else 0.0)
+			var card := Rect2(col.position.x, col.end.y - h, col.size.x, h)
+			out.pdeck = RailLayout.map(card, s, origin)
+			if panel:
+				out.vitals = RailLayout.map(Rect2(card.position + SIDE_PAD, VITALS.size), s, origin)
+			out.dock_at = (origin + (card.position + SIDE_PAD + Vector2(0, VITALS.size.y + SIDE_GAP if panel else 0.0)) * s).round()
+			bottom = card.position.y - SIDE_GAP
+		else:
+			out.dock_at = (origin + (col.end - Vector2(col.size.x - SIDE_PAD.x, SIDE_PAD.y)) * s).round()
+		chat = Rect2(col.position.x, deck.end.y + SIDE_GAP, col.size.x, bottom - deck.end.y - SIDE_GAP)
+		out.column = RailLayout.map(col, s, origin)
+		out.dock_end = out.column.end.x - roundf(SIDE_PAD.x * s)
+		out.dock_wrap = SIDE_DOCK_ART
+		out.chat_head = false
+	else:
+		if panel:
+			out.vitals = RailLayout.map(Rect2(VITALS.position + off, VITALS.size), s, origin)
+		out.dock_at = (origin + (deck.position + DOCK_AT) * s).round()
+		out.dock_end = out.deck.end.x
+	out.chat = RailLayout.map(chat, s, origin)
 	# M48.6c: the terminal's rect is the chat's messages area (no pill showing); its font is
 	# the chat's text size (the docked input draws at it).
-	out.terminal = chat_parts(out.chat, out.art, 0).messages
+	out.terminal = chat_parts(out.chat, out.art, 0, id != &"side").messages
 	out.log = out.terminal
 	out.font = text_px(2, s)
 	return out
@@ -119,11 +184,12 @@ static func layout_for(window: Vector2, panel := false) -> Dictionary:
 ## art px, with `pill_rows` rows of reply pills: {inner, header, log, messages, pills, input},
 ## stacked top to bottom inside the frame's ring, never overlapping, on whole px. With no pill
 ## the pills rect is empty and the messages take its room.
-static func chat_parts(chat: Rect2, art: float, pill_rows: int) -> Dictionary:
+static func chat_parts(chat: Rect2, art: float, pill_rows: int, head := true) -> Dictionary:
 	var a := art
 	var inner := chat.grow(-roundf(CHAT_RING * a))
 	var out := {"inner": inner}
-	out.header = Rect2(inner.position, Vector2(inner.size.x, roundf(CHAT_HEAD * a)))
+	# M62c: `head` false (the side column): no header, the host card above the chat is its head.
+	out.header = Rect2(inner.position, Vector2(inner.size.x, roundf(CHAT_HEAD * a) if head else 0.0))
 	out.log = Rect2(Vector2(inner.position.x, out.header.end.y), Vector2(inner.size.x, roundf(CHAT_LOG * a)))
 	var input_h := roundf(CHAT_INPUT * a)
 	var pad := roundf(CHAT_PAD * a)

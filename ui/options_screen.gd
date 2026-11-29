@@ -11,7 +11,14 @@ extends Control
 
 signal closed
 
-const TABS: Array[String] = ["Audio", "Video", "Controls", "Accessibility"]
+const TABS: Array[String] = ["Audio", "Video", "Controls", "Accessibility", "HUD"]
+## M62c (PLAN v10 0.10.7): the HUD tab's choices (HudStyle's settings).
+const HUD_LAYOUTS: Array[String] = ["Bottom", "Top", "Side column"]
+const HUD_PLACES: Array[String] = ["As the preset", "On the player", "In the panel", "Top left plate", "Top right plate",
+		"Bottom left plate", "Bottom right plate"]
+const HUD_GENRE: Array[String] = ["Default", "Bottom strip", "In the panel"]
+const HUD_NOTE := "These show in a game with a look (the cabinet). The flat game keeps its own HUD."
+signal hud_placing   ## "Move the pieces on screen": the pause menu closes and HudSetup opens
 const WINDOW_MODES: Array[String] = ["Windowed", "Fullscreen", "Borderless"]
 const FPS_CAPS: Array[int] = [0, 30, 60, 120, 144]
 const SCALES: Array[float] = [1.0, 1.5, 2.0]
@@ -134,6 +141,7 @@ func _ready() -> void:
 	_build_video(_pages[1].get_child(0) as Control)
 	_build_controls(_pages[2].get_child(0) as Control)
 	_build_access(_pages[3].get_child(0) as Control)
+	_build_hud(_pages[4].get_child(0) as Control)
 
 	var foot := HBoxContainer.new()
 	column.add_child(foot)
@@ -182,6 +190,8 @@ func _dress() -> void:
 
 func open(at_tab := 0) -> void:
 	_refresh()
+	if _hud_move != null:
+		_hud_move.disabled = hud_setup() == null
 	visible = true
 	show_tab(at_tab)
 
@@ -446,6 +456,41 @@ func _build_access(page: Control) -> void:
 	_refresh_shake_note()
 
 
+## M62c: where the AI sits, where each HUD piece goes, where the genre's UI goes; and the button
+## that opens the placing screen over the game (drag and drop), when a game with the cabinet is on.
+var _hud_move: Button
+
+
+func _build_hud(page: Control) -> void:
+	_choice(page, 4, "The AI's layout", "hud_layout", HUD_LAYOUTS, [0, 1, 2])
+	_choice(page, 4, "Life", "hud_at_hp", HUD_PLACES, [0, 1, 2, 3, 4, 5, 6])
+	_choice(page, 4, "Kills / timer", "hud_at_count", HUD_PLACES, [0, 1, 2, 3, 4, 5, 6])
+	_choice(page, 4, "Dash", "hud_at_dash", HUD_PLACES, [0, 1, 2, 3, 4, 5, 6])
+	_choice(page, 4, "Ammo", "hud_at_ammo", HUD_PLACES, [0, 1, 2, 3, 4, 5, 6])
+	_choice(page, 4, "The genre's panel", "hud_genre_ui", HUD_GENRE, [0, 1, 2])
+	_hud_move = Button.new()
+	_hud_move.name = "HudMove"
+	_hud_move.text = "Move the pieces on screen"
+	_hud_move.custom_minimum_size = Vector2(300, 40)
+	_hud_move.pressed.connect(func() -> void:
+		close()
+		hud_placing.emit())
+	_row(page, "Drag and drop", _hud_move)
+	_focus[4].append(_hud_move)
+	var note := Label.new()
+	note.text = HUD_NOTE
+	note.add_theme_color_override(&"font_color", Palette.UI_DIM)
+	page.add_child(note)
+
+
+## The placing screen of the game on screen (HudSetup, in the cabinet), or null.
+func hud_setup() -> Node:
+	var n := get_tree().get_first_node_in_group(&"hud_setup") if is_inside_tree() else null
+	if n == null or n.get(&"frame") == null or not bool(n.get(&"frame").get(&"on")):
+		return null
+	return n
+
+
 func _refresh_shake_note() -> void:
 	if _shake_note == null:
 		return
@@ -472,6 +517,8 @@ func _refresh() -> void:
 				"fps_cap": values = Array(FPS_CAPS)
 				"window_scale": values = Array(SCALES)
 				"text_speed": values = Array(TEXT_SPEEDS)
+				"hud_layout", "hud_genre_ui": values = [0, 1, 2]
+				"hud_at_hp", "hud_at_count", "hud_at_dash", "hud_at_ammo": values = [0, 1, 2, 3, 4, 5, 6]
 			(c as OptionButton).selected = maxi(0, _index_of(values, v))
 	_refresh_shake_note()
 

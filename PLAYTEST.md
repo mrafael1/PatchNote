@@ -1,3 +1,17 @@
+# Next playtest (G15): M62c, the HUD layout, on top of M63c
+
+Pick a look (Pixel) and go on to the HUD question. What is new:
+- **First, where the AI sits.** Three cards: BOTTOM (today), TOP (the band over the game), SIDE COLUMN (a column on the right with the camera, the bubble, the chat and the panel). Walk around while they are up; open a card to see that layout drawn small; pick one and the screen moves.
+- **Then the preset** (ON THE PLAYER, PANEL, CORNER PLATE: M62b's three styles), then **"want to move anything?"**.
+  - **Yes:** each piece stops in the middle as it lands (hearts, the dash, the count). Drag it to a place, click a place, press 1-6, or Enter to keep it. Places: around you, the panel, any of the four corners. Two pieces on one corner share one plate. Try: life on you; kills, dash (and ammo) top right.
+  - **No:** the pieces land one by one by themselves, as before.
+- **The genre's own UI.** The first time your genre's panel shows (S8 on, or G6), the AI asks: a strip at the bottom of the game, or in the panel. On Survival it asks where the ammo goes first. Arcade: the hand and the pack gauge. Auto: the XP bar (the cartridges stay in the panel). Survival: the gun, the cylinder, the crates.
+- **Options > HUD** (pause menu): the same six choices, and "Move the pieces on screen" to drag them again.
+- Everything is kept in the save. The flat game (no look) is unchanged.
+
+One-liners (defaults taken): Auto's cartridges stay in the panel, only the XP bar moves: right? On TOP the presets mirror (the count goes bottom left): right? The side column leaves empty room under a short dock: fine? The flat game has none of this: fine? The lines are drafts: edit them?
+
+---
 # Next playtest (G15): M63c, your genre shows (G6), on top of M63b
 
 Play B6, then the genre (G1) and the order (G2): YOUR GENRE now has its own chapter, in the place you gave it.

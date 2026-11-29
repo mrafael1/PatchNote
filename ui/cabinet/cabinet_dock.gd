@@ -159,8 +159,17 @@ func _a() -> float:
 
 
 ## The dock's top-left.
+## M62c: the frame places it: in the deck (or the side column's panel card), or as a strip on the
+## view's bottom edge.
 func origin() -> Vector2:
-	return frame.at(CabinetLayout.DECK.position + AT)
+	return frame.dock_origin(SLOT_H, true)
+
+
+## M62c: the package's place from the dock's top-left, in art px: right of the hand, or under it
+## where the dock must wrap (the side column).
+func pkg_at() -> Vector2:
+	var wrap := int(frame.dock_wrap(true))
+	return Vector2(0, SLOT_H + 2) if wrap > 0 and wrap < PKG_X + 60 else Vector2(PKG_X, 0)
 
 
 ## Slot i (its whole grid: the screen, the plate, the tab's row).
@@ -172,14 +181,14 @@ func slot_rect(i: int) -> Rect2:
 ## The pack art (the top pack of the stack).
 func pack_rect() -> Rect2:
 	var a := _a()
-	return Rect2(origin() + (Vector2(PKG_X, 0) + PACK_AT) * a, Vector2(ArcadeArt.PACK_META.dock_w, ArcadeArt.PACK_META.dock_h) * a)
+	return Rect2(origin() + (pkg_at() + PACK_AT) * a, Vector2(ArcadeArt.PACK_META.dock_w, ArcadeArt.PACK_META.dock_h) * a)
 
 
 ## The call ("[F] OPEN ALL"): 12 art px tall, as wide as its text.
 func call_rect() -> Rect2:
 	var a := _a()
 	var w := ceili(RailFrame.text_w(String(package().call), _text_size()) / a) + 8
-	return Rect2(origin() + Vector2(PKG_X + SIDE_X, 3) * a, Vector2(w, 12) * a)
+	return Rect2(origin() + (pkg_at() + Vector2(SIDE_X, 3)) * a, Vector2(w, 12) * a)
 
 
 ## The whole dock (the hand's bay to the call's right edge).
@@ -232,6 +241,7 @@ func _draw() -> void:
 		return
 	var a := _a()
 	var o := origin()
+	frame.draw_strip_back(self, rect(), true)   # M62c: readable over the arena as a strip
 	var still := SaveGame.reduce_flashing()
 	var t := 0 if still else CabinetCard.tick()
 	var sl := slots()
@@ -283,7 +293,7 @@ func _draw_package(o: Vector2, t: int, still: bool) -> void:
 		return
 	var a := _a()
 	var size := _text_size()
-	var po := o + Vector2(PKG_X, 0) * a
+	var po := o + pkg_at() * a
 	var n := int(pk.waiting)
 	var show := int(pk.stacked)
 	# The stack: it hops while more than one waits; a landed pack drops in.
