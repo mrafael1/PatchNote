@@ -23,7 +23,8 @@ extends SceneTree
 ## The session's Stage 1 forks are answered from the seed (as run_hash), --answer= overrides
 ## them, a fork:fork_path session with no answer gets option 0. Open pick panels are chosen the
 ## bot's way (pick_rng; nothing here draws an RNG of its own), a card ask is answered with its
-## first option. Never the real save or the real log. The file is rewritten each time.
+## first option (M63b: or its --answer=, the fork then left unanswered before the jump). Never the
+## real save or the real log. The file is rewritten each time.
 
 const OUT_DIR := "res://campaign/tapes/"
 const GROUPS: Array[StringName] = [&"player", &"enemy", &"enemy_projectile", &"player_projectile", &"pickup"]
@@ -132,7 +133,10 @@ func _run() -> void:
 		_pick(game, bot, run_state)
 		var asks: Node = game.get(&"flow_asks")
 		if asks != null and bool(asks.call(&"is_open")) and int(asks.get(&"open_ticks")) >= int(asks.get(&"TOOL_TICKS")):
-			asks.call(&"answer", 0)
+			# M63b: a live ask takes its --answer= (G4's layout tapes), else its first option.
+			var open_id: StringName = (asks.get(&"fork") as Resource).get(&"id")
+			if not (answers.has(open_id) and bool(asks.call(&"answer_id", answers[open_id]))):
+				asks.call(&"answer", 0)
 		if game.call(&"session_over"):
 			break
 		if run_state.game_time >= next_at and (scan or run_state.game_time < from_s):
@@ -277,8 +281,10 @@ func _answer(save: GDScript, session: Resource) -> void:
 		if answers.has(fork_id):
 			continue
 		save.call(&"ship", pick.get(&"id"), &"patch")
+	var live: Array = session.call(&"asked_forks") if bool(session.get(&"flow")) else []
 	for fork_id: StringName in answers:
-		save.call(&"ship", answers[fork_id], &"patch")
+		if not fork_id in live:   # M63b: a fork the chapter asks live takes its answer on the card
+			save.call(&"ship", answers[fork_id], &"patch")
 	if String(session.get(&"path")).begins_with("fork:"):
 		var f: Resource = change_db.call(&"get_fork", StringName(String(session.get(&"path")).trim_prefix("fork:")))
 		if f != null and f.call(&"answer") == null:

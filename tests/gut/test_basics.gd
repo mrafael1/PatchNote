@@ -121,8 +121,10 @@ func test_the_basics_are_four_flow_chapters_with_known_beats() -> void:
 		all.append_array(s.beats)
 	all.append_array(CampaignDB.get_session(&"s1_look").beats)   # M62a: then the look (A1-A3)
 	all.append_array(CampaignDB.get_session(&"s1_genre").beats)   # M63a: then the genre (G1-G2)
+	for id in [&"s1_enemies", &"s1_map", &"s1_dash"]:
+		all.append_array(CampaignDB.get_session(id).beats)   # M63b: then the items (G3-G5)
 	assert_eq(CampaignDB.get_session(&"s2_look").beats, CampaignDB.get_session(&"s1_look").beats, "one look, either road")
-	assert_eq(all, CampaignDB.BEATS, "the beat order: the opening, then B1-B6, then A1-A6, then G1-G2")
+	assert_eq(all, CampaignDB.BEATS, "the beat order: the opening, then B1-B6, then A1-A6, then G1-G5")
 	assert_false(CampaignDB.get_session(S4).flow, "S4 keeps its gate")
 	assert_eq(CampaignDB.get_session(S3).done_beat(), "x1_road", "M61: B6's chapter ends on X1")
 	assert_eq(CampaignDB.problems(), [] as Array[String])
@@ -299,7 +301,7 @@ func test_b6_ends_after_three_kills() -> void:
 		await wait_physics_frames(2)
 	assert_false(g.run_loop.is_over(), "M61: the third kill opens the asks first")
 	assert_true(g.flow_asks.holding())
-	for i in 3:
+	for i in 1:   # M63b: X1 alone (the dash moved to G5)
 		for f in 200:
 			if g.flow_asks.is_open():
 				break
@@ -410,7 +412,7 @@ func test_the_dash_picks_way_on_saves_b6s_beat() -> void:
 	g.debrief.input_delay = 0.0
 	g._on_report_ready(&"win")
 	assert_true(g.debrief.is_open(), "the fallback ask")
-	for i in 3:
+	for i in 1:   # M63b: the road alone (the dash moved to G5)
 		g.debrief.finish_lines()
 		assert_true(g.debrief.pick(0))
 	g.debrief.finish_lines()
@@ -491,7 +493,7 @@ func test_a_bot_plays_the_basics_with_no_human_input() -> void:
 		await wait_physics_frames(1)
 	assert_eq(played, ["s1_00_nothing:stopped", "s1_01_move:stopped", "s1_02_enemies:died",
 			"s1_03_shooting:won"] as Array[String])
-	assert_eq(asked, [&"fork_road", &"fork_dash", &"fork_dash_aim"], "M61: no debrief; X1, then the dash, answered in play")
+	assert_eq(asked, [&"fork_road"], "M61: no debrief; X1 answered in play (M63b: the dash moved to G5)")
 	assert_eq(RunState.session.id, &"s1_genre", "M63a: the genre (G1-G2) right after X1=GAMEPLAY, then S4")
 
 

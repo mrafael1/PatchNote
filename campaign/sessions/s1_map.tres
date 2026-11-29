@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="SessionDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/session_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"s1_map"
+stage = 1
+title = "The map"
+basics = Array[StringName]([&"movement", &"shooting", &"enemies", &"health", &"hits"])
+enemies = Array[StringName]([&"chaser"])
+goal = &"clear"
+goal_value = 1.0
+time_limit = 150.0
+enemy_total = 0
+face = true
+intro = PackedStringArray("happy: the map. right now it's a box.")
+cues = PackedStringArray("at 1: say proud: walls. watch.", "at 1.5: add level", "at 5: spawn chaser 2", "at 5.5: say happy: walk around. they have to go around too.")
+flow = true
+beats = PackedStringArray("g4_map")
+resume = PackedStringArray("happy: you're back. the walls held.")
+road = &"both"
+item = &"map"
+answer_cues = {
+"layout_gauntlet": PackedStringArray("at 3: spawn chaser 3", "at 3.5: say thinking: the first arena. take a walk."),
+"layout_rooms": PackedStringArray("at 3: spawn chaser 2", "at 3.5: say thinking: the first room. take a walk. doors come later."),
+"layout_shifting": PackedStringArray("at 3: spawn chaser 2", "at 3.5: say thinking: take a walk. keep an eye on the walls.", "at 7: layout 2", "at 7.5: say surprised: see? it moves.", "at 9: spawn chaser 1")
+}
+fork = &"fork_layout"
+questions = {
+"fork_layout": "and the levels: what shape should they be?"
+}
+bump = &"minor"
+notes = PackedStringArray("A level", "Levels in the shape you picked")
+after_pick = PackedStringArray("proud: there. now it's a map.")

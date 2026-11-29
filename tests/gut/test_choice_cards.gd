@@ -146,7 +146,7 @@ func test_a_tape_player_reads_no_sim_and_runs_while_the_tree_is_paused() -> void
 
 func test_b6_asks_the_road_then_the_dash() -> void:
 	var s := CampaignDB.get_session(S3)
-	assert_eq(s.asked_forks(), [&"fork_road", &"fork_dash", &"fork_dash_aim"] as Array[StringName])
+	assert_eq(s.asked_forks(), [&"fork_road"] as Array[StringName], "M63b: the dash moved to G5 (s1_dash)")
 	assert_eq(s.done_beat(), "x1_road")
 	assert_true("x1_road" in CampaignDB.BEATS)
 	var road := ChangeDB.get_fork(&"fork_road")
@@ -213,12 +213,7 @@ func test_an_answer_lands_on_the_next_tick_then_the_dash_then_the_chapter_ends_w
 	assert_false(g.choice_row.is_open(), "the row folds with the ask")
 	assert_eq(String(g.flow_asks.picks[0].id), "road_gameplay")
 	assert_false(SaveGame.has_shipped(&"road_gameplay"), "shipped with the chapter, not before")
-	for want in [&"fork_dash", &"fork_dash_aim"]:
-		assert_gte(await _until_open(g), 0, "%s opens" % want)
-		assert_eq(g.flow_asks.fork.id, want)
-		assert_eq(g.choice_row.cards.size(), g.flow_asks.fork.changes().size())
-		g.flow_asks.answer(0)
-		await wait_physics_frames(1)
+	# M63b: X1 alone (the dash forks moved to G5)
 	for f in 600:   # END_TICKS, then the run's own report delay
 		if g.flow_over:
 			break
@@ -228,11 +223,10 @@ func test_an_answer_lands_on_the_next_tick_then_the_dash_then_the_chapter_ends_w
 	assert_false(g.debrief.is_open(), "no frozen debrief")
 	assert_eq(g.run_loop.end_reason, &"cleared")
 	assert_false(Main.flow_debrief_due(g.flow_asks.session, &"win", g.flow_asks.picks))
-	assert_eq(g.flow_asks.asked.size(), 3)
+	assert_eq(g.flow_asks.asked.size(), 1)
 	g.flow_next()
 	assert_true(SaveGame.has_shipped(&"road_gameplay"))
-	assert_true(SaveGame.has_shipped(&"dash_classic"))
-	assert_true(SaveGame.has_shipped(&"dashdir_aim"))
+	assert_false(SaveGame.has_shipped(&"dash_classic"), "M63b: no dash at B6")
 	assert_eq(CampaignDB.road_first(), &"gameplay", "the branch is recorded")
 	assert_eq(SaveGame.campaign_beat(), "x1_road")
 	assert_eq(CampaignDB.current().id, &"s1_genre", "GAMEPLAY goes on into the genre (M63a), then S4 (ASSETS into s1_look first, M62a)")
@@ -357,11 +351,10 @@ func test_a_live_b6_ships_the_chat_after_its_asks_then_s4_swaps_in() -> void:
 	var h := await _live(S3)
 	var g := h.game
 	await _kill_the_three(g)
-	# M62a: GAMEPLAY first (ASSETS now leads to the look's chapter, s1_look), then grapple and aim.
-	for i in 3:
-		assert_gte(await _until_open(g), 0, "ask %d" % (i + 1))
-		g.flow_asks.answer([1, 1, 0][i])
-		await wait_physics_frames(1)
+	# M62a: GAMEPLAY (ASSETS now leads to the look's chapter, s1_look). M63b: X1 alone.
+	assert_gte(await _until_open(g), 0, "ask 1")
+	g.flow_asks.answer(1)
+	await wait_physics_frames(1)
 	for f in 600:
 		if g.flow_over:
 			break
@@ -392,5 +385,4 @@ func test_a_live_b6_ships_the_chat_after_its_asks_then_s4_swaps_in() -> void:
 	assert_false(b6_lines.any(func(t: String) -> bool: return s4_lines.has(t)),
 			"B6's stale lines stay in B6: S4 opens on its own intro (the bot's S4 reactions)")
 	assert_eq(CampaignDB.road_first(), &"gameplay")
-	assert_true(SaveGame.has_shipped(&"dash_grapple"), "the dash's second card")
-	assert_true(SaveGame.has_shipped(&"dashdir_aim"))
+	assert_false(ChangeDB.get_fork(&"fork_dash").is_answered(), "M63b: the dash is G5's")

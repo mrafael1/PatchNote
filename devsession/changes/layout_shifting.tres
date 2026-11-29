@@ -10,6 +10,7 @@ id = &"shifting"
 title = "Shifting"
 line = "A room that won't sit still. Perfect."
 preset = ExtResource("3")
+tape = &"layout_shifting"
 
 [resource]
 script = ExtResource("1")

@@ -83,8 +83,15 @@ const WHENS: Array[StringName] = [&"at", &"kills", &"pct", &"hit", &"touch", &"h
 ## M62b (PLAN v10 0.10.2 A5, the HUD lands; presentation only, never the simulation):
 ##   "at 1: hud hp"   one piece of the picked HUD style is built (HudStyle.reveal): hp, dash (the
 ##                  dash or the ammo), count; only in a chapter's hud_land / hud_reland
+## M63b (PLAN v10 0.10.2 G4-G5, the gameplay items):
+##   "at 2: dash grapple"   the AI hands the player that dash to try (the dash basic on, the style
+##                  set, no answer shipped); only in a flow chapter that asks fork_dash (G5's tries)
+##   "at 7: layout 2"   the picked layout's part 2 builds in live (its walls grow in); only in an
+##                  item chapter's answer_cues (G4's walk through the shifting room)
+##   "kills 1: spawn tank 1 near"   built in front of the player: 6 tiles from it towards the
+##                  arena's middle, on the nearest open tile, no RNG (G3: each new enemy in view)
 const ACTIONS: Array[StringName] = [&"say", &"spawn", &"add", &"edit", &"event", &"path", &"give",
-		&"drop", &"look", &"boss", &"skin", &"release", &"fuse", &"nerf", &"die", &"hud"]
+		&"drop", &"look", &"boss", &"skin", &"release", &"fuse", &"nerf", &"die", &"hud", &"dash", &"layout"]
 ## The cue times that take no number (touch takes one or none: a deadline).
 const BARE_WHENS: Array[StringName] = [&"hit", &"slid"]
 const PATH_TARGETS: Array[StringName] = [&"arsenal", &"auto", &"survival", &"off"]
@@ -122,6 +129,7 @@ var tag: StringName = &""      ## [tag]: the weapon a say cue announces
 var rank := 1                  ## give: the rank (1-4)
 var dummy := false             ## boss: the harmless one
 var specimen := false          ## spawn: stands still and harmless until a `release` (M48b)
+var near := false              ## spawn: in front of the player, in view (M63b)
 var morph := false             ## skin: morph in (M48b)
 var bug: StringName = &""      ## skin bug: swap / tiles / flip (M48b); target is then &"bug"
 var held: StringName = &""     ## holds: the item id (M50.4b review)
@@ -209,8 +217,10 @@ static func parse(p_source: String) -> Cue:
 				c.archetype = StringName(words[1])
 				if words.size() == 4 and words[3] == "specimen":
 					c.specimen = true
+				elif words.size() == 4 and words[3] == "near":
+					c.near = true
 				elif words.size() > 3:
-					c.problem = "cue '%s': spawn takes an enemy, a count and optionally 'specimen'" % p_source
+					c.problem = "cue '%s': spawn takes an enemy, a count and optionally 'specimen' or 'near'" % p_source
 				if words.size() >= 3 and c.problem == "":
 					if not words[2].is_valid_int() or words[2].to_int() < 1:
 						c.problem = "cue '%s': bad count" % p_source
@@ -285,6 +295,16 @@ static func parse(p_source: String) -> Cue:
 				c.problem = "cue '%s': hud takes one of %s" % [p_source, HudStyle.PIECES]
 			else:
 				c.target = StringName(words[1])
+		&"dash":
+			if words.size() != 2 or not StringName(words[1]) in Change.DASHES:
+				c.problem = "cue '%s': dash takes one of %s" % [p_source, Change.DASHES]
+			else:
+				c.target = StringName(words[1])
+		&"layout":
+			if words.size() != 2 or not words[1].is_valid_int() or words[1].to_int() < 1:
+				c.problem = "cue '%s': layout takes a part number >= 1" % p_source
+			else:
+				c.count = words[1].to_int()
 		&"release", &"die":
 			if words.size() != 1:
 				c.problem = "cue '%s': %s takes nothing" % [p_source, c.action]

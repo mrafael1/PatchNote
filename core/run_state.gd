@@ -474,6 +474,16 @@ func _update_time_scale() -> void:
 ## Cleared by reset(), so Retry plays the session without them again; the session's
 ## SessionDef is never changed.
 var session_added: Array[StringName] = []
+## M63b (PLAN v10 0.10.3, "the world rebuilt from the beats done and the answers given"): basics an
+## earlier gameplay item left the save (CampaignDB.carried_basics: the walls once fork_layout is
+## answered, the dash once fork_dash is), on for this item chapter from its first frame. Set by Main
+## at boot; cleared by reset().
+var carried_basics: Array[StringName] = []
+## M63b (G5): the dash the AI hands over to try, before or without an answer (a `dash` cue, then the
+## pick as it lands); &"" = the save's answer (Unlocks.dash_style). Cleared by reset().
+var dash_try: StringName = &""
+## M63b (G5): the same for where it goes (fork_dash_aim's pick as it lands); &"" = the save's.
+var dash_aim_try: StringName = &""
 
 
 func add_basic(id: StringName) -> void:
@@ -540,6 +550,9 @@ func reset(new_seed: int, new_genre: StringName = &"") -> void:
 	session = null
 	session_path = &""
 	session_added.clear()
+	carried_basics.clear()
+	dash_try = &""
+	dash_aim_try = &""
 	enemy_shots_refused = 0
 	player_shots_refused = 0
 	wave_closed = false

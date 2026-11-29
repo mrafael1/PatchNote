@@ -5,7 +5,7 @@ extends Node2D
 ## and hands the run itself to the genre: arena, world, player, camera, spawner and
 ## pacing all live in the Genre node it builds. It never branches on a genre id.
 
-const BUILD := "M63a"
+const BUILD := "M63b"
 ## M47.5b: menu_quit's target before the front door: the app itself (no start screen to go to).
 const QUIT_GAME := "quit"
 
@@ -52,6 +52,7 @@ var stage_card: StageCard   ## before a new stage's first session (PLAN v9 2); n
 var flow_asks: FlowAsks
 var choice_row: ChoiceRow
 var look_beats: LookBeats   ## M62a: A1-A3 in a look chapter (null elsewhere)
+var item_beats: ItemBeats   ## M63b: G3-G5 in a gameplay item's chapter (null elsewhere)
 ## The live path and its pick panel (PLAN v9 1.5, M45a): only in a session with a path or a
 ## tryout, or once F2's PATH asks (ensure_path_runner). Null in Stage 1 and the v6 loop.
 var path_runner: PathRunner
@@ -106,6 +107,9 @@ func _ready() -> void:
 	# Only then, so Stage 1 (no floor) sees no extra rules_changed.
 	if RunState.session != null and RunState.session.hp_floor > 0:
 		RunState.recompute()
+	# M63b (PLAN v10 0.10.3): a gameplay item's chapter starts with what the items before it built
+	# (the walls, the dash), read from the save's answers.
+	RunState.carried_basics = CampaignDB.carried_basics(RunState.session)
 	print(boot_line())
 	Look.use(Unlocks.look())   # the save's look (PLAN v5 1.7); punchy while inert
 	Skins.read_args(OS.get_cmdline_user_args())   # `-- --look=pixel`: the Pixel preview (PLAN 1.7)
@@ -548,6 +552,15 @@ func _make_asks() -> void:
 		look_beats.session_runner = session_runner
 		look_beats.session = RunState.session
 		add_child(look_beats)
+	elif RunState.session.item != &"":
+		# M63b (PLAN v10 0.10.2 G3-G5): a gameplay item's chapter lands each pick live (the dash, the
+		# layout) and holds its asks until its tries are over.
+		item_beats = ItemBeats.new()
+		item_beats.name = "ItemBeats"
+		item_beats.asks = flow_asks
+		item_beats.session_runner = session_runner
+		item_beats.session = RunState.session
+		add_child(item_beats)
 	elif RunState.session.road != &"":
 		# M63a (the gameplay branch's chapter): its closing line is said in the chapter, as A6's is
 		# (S4 after it gets no carried line). Speech only.

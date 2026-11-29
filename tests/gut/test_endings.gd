@@ -201,7 +201,7 @@ func test_s3_clears_on_its_third_kill_never_in_between() -> void:
 	# M61: the empty arena opens the chapter's asks (X1, the dash) first; it ends cleared after.
 	assert_false(loop.is_over(), "the asks hold the clear")
 	assert_true(game.flow_asks.holding())
-	for i in 3:
+	for i in 1:   # M63b: X1 alone (the dash is G5's)
 		for f in 200:
 			if game.flow_asks.is_open():
 				break

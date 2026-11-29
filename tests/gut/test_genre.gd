@@ -94,7 +94,7 @@ func test_the_genre_chapter_and_its_forks_are_whole() -> void:
 		assert_true(b in CampaignDB.BEATS)
 	assert_eq(s.bump, &"minor", "the genre stands in for S7's Stage 2 bump")
 	assert_eq(CampaignDB.index_of(GENRE), CampaignDB.index_of(LOOK1) + 1, "after the look's chapter, before S4")
-	assert_eq(CampaignDB.index_of(S4), CampaignDB.index_of(GENRE) + 1)
+	assert_eq(CampaignDB.index_of(&"s1_enemies"), CampaignDB.index_of(GENRE) + 1, "M63b: then the items, then S4")
 	assert_eq(CampaignDB.problems(), [] as Array[String], "fork_path asked by G1 and by S7, which it replaces")
 	var path := ChangeDB.get_fork(&"fork_path")
 	assert_eq(ChangeDB.fork_problems(path), [] as Array[String])
@@ -138,7 +138,7 @@ func test_gameplay_first_plays_the_genre_right_after_x1() -> void:
 	_after_x1(&"road_gameplay")
 	assert_eq(CampaignDB.current().id, GENRE, "G1 right after X1")
 	CampaignDB.complete(CampaignDB.get_session(GENRE), ChangeDB.get_change(&"path_auto"))
-	assert_eq(CampaignDB.current().id, S4, "then today's sessions")
+	assert_eq(CampaignDB.current().id, &"s1_enemies", "then the items (M63b; no order shipped: list order)")
 	assert_eq(SaveGame.campaign_beat(), "g2_start")
 	assert_eq(CampaignDB.number_of(CampaignDB.get_session(S4)), 4, "S4 is still S4")
 
@@ -149,7 +149,7 @@ func test_assets_first_plays_the_genre_right_after_the_look() -> void:
 	CampaignDB.complete(CampaignDB.get_session(LOOK1), ChangeDB.get_change(&"look_pixel"))
 	assert_eq(CampaignDB.current().id, GENRE, "then G1, right after A6")
 	CampaignDB.complete(CampaignDB.get_session(GENRE), ChangeDB.get_change(&"path_survival"))
-	assert_eq(CampaignDB.current().id, S4)
+	assert_eq(CampaignDB.current().id, &"s1_enemies", "M63b: then the items")
 
 
 func test_s7_is_passed_by_once_the_genre_is_picked_and_its_door_beat_moves_to_s8() -> void:

@@ -84,8 +84,11 @@ var hud_style := &""                ## --hud (M62b): a picked HUD style, no bump
 ## M62a: s1_look (the look, after X1 on the assets road): cold for every seed; a chain plays it only
 ## for a seed whose X1 answer is the assets road (on_seed_road). M63a: s1_genre (G1-G2, the gameplay
 ## branch's chapter, road `both`): cold for every seed, and in every seed's chain.
+## M63b: s1_enemies, s1_map, s1_dash (G3-G5, the gameplay items): cold for every seed; a chain plays
+## them in the seed's G2 order (seed_order) and passes S4 by (replaced_by s1_map), as the game does.
 const CAMPAIGN_SESSIONS: Array[StringName] = [&"s1_00_nothing", &"s1_01_move", &"s1_02_enemies",
-		&"s1_03_shooting", &"s1_look", &"s1_genre", &"s1_04_level", &"s1_05_wrong", &"s1_06_playground"]
+		&"s1_03_shooting", &"s1_look", &"s1_genre", &"s1_enemies", &"s1_map", &"s1_dash", &"s1_04_level",
+		&"s1_05_wrong", &"s1_06_playground"]
 const CAMPAIGN_SECONDS := 300
 
 
@@ -532,6 +535,56 @@ func _seed_ids(db: Node, run_seed: int) -> Array[StringName]:
 		var r: StringName = s.get(&"road")
 		if r == &"" or r == &"both" or (r == &"assets") == assets:   # M63a: `both` plays on either road
 			out.append(id)
+	# M63b: the item chapters in the seed's G2 order, where the first of them stood; a session one of
+	# them replaces (S4) is passed by.
+	var items: Array[StringName] = []
+	var at := -1
+	for i in out.size():
+		if StringName(db.call(&"get_session", out[i]).get(&"item")) != &"":
+			items.append(out[i])
+			at = i if at < 0 else at
+	if not items.is_empty():
+		var ordered: Array[StringName] = []
+		for item in seed_order(run_seed):
+			for id in items:
+				if db.call(&"get_session", id).get(&"item") == item:
+					ordered.append(id)
+		for id in items:
+			if not id in ordered:
+				ordered.append(id)
+		for id in items:
+			out.erase(id)
+		for k in ordered.size():
+			out.insert(at + k, ordered[k])
+	var kept: Array[StringName] = []
+	for id in out:
+		var by: StringName = db.call(&"get_session", id).get(&"replaced_by")
+		if by == &"" or not by in out:
+			kept.append(id)
+	return kept
+
+
+## M63b: the seed's G2 order (the item take ids), as _answer_asks places fork_start: the k-th ask
+## (k = 0, 1, 2) takes --answer=fork_start's k-th id, else pickable[posmod(floor(seed / 2^k), n)] of
+## the items not placed yet; the last one left is placed by itself.
+func seed_order(run_seed: int) -> Array[StringName]:
+	var change_db: Node = root.get_node("ChangeDB")
+	var f: Resource = change_db.call(&"get_fork", &"fork_start")
+	var left: Array = (f.call(&"changes") as Array).duplicate()
+	var seq: PackedStringArray = answer_seq.get(&"fork_start", PackedStringArray())
+	var out: Array[StringName] = []
+	var k := 0
+	while left.size() > 1:
+		var pick: Resource = left[posmod(floori(run_seed / float(1 << k)) + int(ASK_OFFSETS.get(&"fork_start", 0)), left.size())]
+		var named: StringName = StringName(seq[k]) if k < seq.size() else (answers.get(&"fork_start", &"") if k == 0 and seq.is_empty() else &"")
+		for c: Resource in left:
+			if named != &"" and c.get(&"id") == named:
+				pick = c
+		out.append(pick.get(&"take").get(&"id"))
+		left.erase(pick)
+		k += 1
+	if left.size() == 1:
+		out.append((left[0] as Resource).get(&"take").get(&"id"))
 	return out
 
 

@@ -174,7 +174,8 @@ func test_shelf_of_stage_1_is_the_unpicked_options() -> void:
 	for id: StringName in [&"mascot_blob", &"dash_grapple", &"dashdir_aim", &"enemy_tank"]:
 		SaveGame.ship(id, GameVersion.PATCH)
 	var ids := CampaignDB.shelf(1).map(func(c: Change) -> StringName: return c.id)
-	assert_eq(ids, [&"dash_classic", &"dash_teleport", &"dashdir_move", &"enemy_bomber", &"enemy_lancer"],
+	# M63b: in list order, G3's chapter (s1_enemies) before G5's (s1_dash).
+	assert_eq(ids, [&"enemy_bomber", &"enemy_lancer", &"dash_classic", &"dash_teleport", &"dashdir_move"],
 			"M60b: fork_mascot is asked nowhere, so it shelves nothing")
 	assert_eq(CampaignDB.shelf(2), [] as Array[Change])
 

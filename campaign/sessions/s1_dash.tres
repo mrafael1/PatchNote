@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="SessionDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/session_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"s1_dash"
+stage = 1
+title = "The dash"
+basics = Array[StringName]([&"movement", &"shooting", &"enemies", &"health", &"hits"])
+enemies = Array[StringName]([&"chaser"])
+goal = &"clear"
+goal_value = 1.0
+time_limit = 150.0
+enemy_total = 0
+face = true
+intro = PackedStringArray("happy: the dash. I made three. you try each one.")
+cues = PackedStringArray("at 1.5: dash classic", "at 2: say happy: classic first. shift or right click.", "at 3: spawn chaser 2", "at 9: dash grapple", "at 9.5: say happy: now a hook. it grabs a wall and pulls you.", "at 10.5: spawn chaser 2", "at 16.5: dash teleport", "at 17: say surprised: and a teleport. through walls, even.", "at 18: spawn chaser 2")
+flow = true
+beats = PackedStringArray("g5_dash")
+resume = PackedStringArray("happy: you're back. the dashes are still warm.")
+road = &"both"
+item = &"dash"
+fork = &"fork_dash"
+more_forks = Array[StringName]([&"fork_dash_aim"])
+questions = {
+"fork_dash": "so. which dash stays?",
+"fork_dash_aim": "and where does it go: where you aim, or where you move?"
+}
+bump = &"patch"
+notes = PackedStringArray("A dash", "The dash you picked")
+after_pick = PackedStringArray("proud: dash in. that one felt good.")

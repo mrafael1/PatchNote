@@ -157,7 +157,7 @@ func test_s2s_beat_asks_the_body_then_ships_the_chat_named_for_it() -> void:
 	var d := g.debrief
 	d.input_delay = 0.0
 	g._on_report_ready(&"win")
-	for f: StringName in [&"fork_road", &"fork_dash", &"fork_dash_aim"]:   # M61: the cap's fallback asks X1 first
+	for f: StringName in [&"fork_road"]:   # M61: the cap's fallback asks X1 (M63b: alone; the dash is G5's)
 		d.finish_lines()
 		assert_eq(d.fork().id, f)
 		assert_false(h.terminal.is_chat(), "the terminal while it asks")

@@ -172,17 +172,24 @@ func problems(c: CampaignDef = campaign) -> Array[String]:
 			# M62a: the look's chapters ask the same forks on the two roads; only one of them plays.
 			var other := get_session_in(c, forks.get(f, &""))
 			var replaced := other != null and s.replaced_by == other.id   # M63a: S7 replaced by G1's chapter
+			# M63b: a branch chapter (road `both`: G1, G3-G5) asks it first; a later numbered session that
+			# asks it again (S4 the enemy, S7 the genre, S9 the layout) asks only a save that never played
+			# the chapter (an older one, a jump): an answered fork is never asked.
+			replaced = replaced or (other != null and other.road == &"both" and s.road == &"")
 			if forks.has(f) and not replaced and not (other != null and other.road != &"" and s.road != &"" and other.road != s.road):
 				out.append("campaign: fork %s is asked twice (%s, %s)" % [f, forks[f], s.id])
 			forks[f] = s.id
 	var upgrades := c.sessions.filter(func(s: SessionDef) -> bool: return s != null and s.chat == SessionDef.CHAT_UPGRADE)
 	if upgrades.size() > 1:   # M47.6b: the chat ships once
 		out.append("campaign: %d sessions ship the chat (chat = upgrade); one at most" % upgrades.size())
+	out.append_array(_item_order_problems(c))
 	for i in c.sessions.size() - 1:
 		var s := c.sessions[i]
 		var next := c.sessions[i + 1]
 		if s == null or next == null:
 			continue
+		if s.item != &"":
+			continue   # M63b: an item chapter's next one follows the save's order; its adds carry (carried_basics)
 		for cue in s.cue_list():
 			# M45a: a path's own basic (PathDef.basics) is per path and per session: each
 			# session adds it again, so it does not carry.
@@ -311,8 +318,29 @@ func _save_index() -> int:
 
 ## M62a: the first session at or after index i that plays on the save's road (a road chapter
 ## off the road, or one already done, is passed by).
-func _on_road_from(i: int, shipping: Array[StringName] = []) -> int:
-	while session(i) != null and not _due(session(i), shipping):
+## M63b: reaching the gameplay items (the item chapters, side by side in the list) plays the next
+## one due in the save's G2 order (next_item_index), wherever it sits among them; none left, the
+## list goes on after them. `exclude`: a chapter being completed (not in `done` yet).
+func _on_road_from(i: int, shipping: Array[StringName] = [], exclude: StringName = &"") -> int:
+	var from := session(index_of(exclude)) if exclude != &"" else null
+	if from != null and from.item != &"":
+		# an item chapter just done: the next item may sit before it in the list (G2's order)
+		var k := next_item_index(shipping, exclude)
+		if k >= 0:
+			return k
+		i = maxi(i, _items_end() + 1)
+	while session(i) != null:
+		if session(i).item != &"":
+			var j := next_item_index(shipping, exclude)
+			if j >= 0:
+				return j
+			i = _items_end() + 1
+			continue
+		if exclude != &"" and session(i).replaced_by == exclude:
+			i += 1   # the chapter being completed replaces it (S4 after the map's), not in `done` yet
+			continue
+		if _due(session(i), shipping):
+			return i
 		i += 1
 	return i
 
@@ -323,6 +351,8 @@ func _due(s: SessionDef, shipping: Array[StringName] = []) -> bool:
 		return false   # M63a: a branch chapter done took its place (S7's tastes after G1)
 	if s.road == &"":
 		return true
+	if s.item != &"" and not item_ready(s, shipping):
+		return false   # M63b: a gameplay item already in the save (its forks answered) is passed by
 	return on_road(s, shipping) and not String(s.id) in (SaveGame.campaign().get("done", []) as Array)
 
 
@@ -347,7 +377,7 @@ func next_after(s: SessionDef, shipping: Array[StringName] = []) -> SessionDef:
 	var i := index_of(s.id) if s != null else -1
 	if i < 0:
 		return null
-	return session(_on_road_from(i + 1, shipping))
+	return session(_on_road_from(i + 1, shipping, s.id))
 
 
 ## M47 (D3): the save finished a stub session in STUB_DONE and nothing after it: a STUB_DONE
@@ -438,12 +468,17 @@ static func hud_pick() -> StringName:
 ## ids: &"enemies", &"map", &"dash", &"genre"), from the save's fork_start answers as shipped; the
 ## ones not placed yet follow in their fork's order. Empty before G2 (or a save that never asked it).
 ## M63b / M63c read it to order G3-G6.
-static func start_order() -> Array[StringName]:
+## M63b: `shipping`, change ids about to ship with the session being completed (G2's places, not in
+## the save yet), read after the save's.
+static func start_order(shipping: Array[StringName] = []) -> Array[StringName]:
 	var out: Array[StringName] = []
 	var f := ChangeDB.get_fork(&"fork_start")
-	if f == null or not f.is_answered():
+	var ids: Array = SaveGame.shipped().duplicate()
+	for id in shipping:
+		ids.append(String(id))
+	if f == null or not (f.is_answered() or shipping.any(func(id: StringName) -> bool: return id in f.options)):
 		return out
-	for id in SaveGame.shipped():
+	for id in ids:
 		var c := ChangeDB.get_change(id)
 		if c != null and c.fork == f.id and c.take != null and not c.take.id in out:
 			out.append(c.take.id)
@@ -458,6 +493,127 @@ static func start_order() -> Array[StringName]:
 func replaced(s: SessionDef) -> bool:
 	return s != null and s.replaced_by != &"" \
 			and String(s.replaced_by) in (SaveGame.campaign().get("done", []) as Array)
+
+
+# --- M63b: the gameplay items (PLAN v10 0.10.2 G3-G6) --------------------------------
+
+## M63b: the item chapters (SessionDef.item), in list order.
+func item_chapters(c: CampaignDef = campaign) -> Array[SessionDef]:
+	var out: Array[SessionDef] = []
+	for s in c.sessions:
+		if s != null and s.item != &"":
+			out.append(s)
+	return out
+
+
+## M63b: the item chapter that builds `item` (a Change.ORDERS take id), or null (YOUR GENRE until
+## M63c: its slot has no chapter yet, so today's genre sessions play it after the others).
+func item_chapter(item: StringName) -> SessionDef:
+	for s in item_chapters():
+		if s.item == item:
+			return s
+	return null
+
+
+## M63b: the campaign's sessions with the item chapters in the save's G2 order (start_order(), the
+## rest in list order) where the first of them stands: the order they play and bump the version in.
+func play_list() -> Array[SessionDef]:
+	var out: Array[SessionDef] = []
+	var items := item_chapters()
+	var ordered: Array[SessionDef] = []
+	for item in start_order():
+		var s := item_chapter(item)
+		if s != null and not s in ordered:
+			ordered.append(s)
+	for s in items:
+		if not s in ordered:
+			ordered.append(s)
+	var placed := false
+	for s in campaign.sessions:
+		if s != null and s.item != &"":
+			if not placed:
+				out.append_array(ordered)
+				placed = true
+			continue
+		out.append(s)
+	return out
+
+
+## M63b: the index of the last item chapter (-1: none).
+func _items_end() -> int:
+	var end := -1
+	for i in size():
+		if session(i).item != &"":
+			end = i
+	return end
+
+
+## M63b: item chapter s is still to play: not done, not replaced, and some fork it asks still
+## unanswered in the save (and not about to ship): a save that already has the item (an older one
+## that picked its dash at B6) passes it by.
+func item_ready(s: SessionDef, shipping: Array[StringName] = []) -> bool:
+	if s == null or s.item == &"" or String(s.id) in (SaveGame.campaign().get("done", []) as Array) or replaced(s):
+		return false
+	for f in s.asked_forks():
+		var fork := ChangeDB.get_fork(f)
+		if fork != null and not fork.is_answered() and not shipping.any(func(id: StringName) -> bool: return id in fork.options):
+			return true
+	return false
+
+
+## M63b (G2 -> G3-G5): the index of the item chapter that plays next, in the save's order
+## (start_order(), the places about to ship read too; no G2 answer: list order), or -1 when none is
+## left. `exclude`: the chapter being completed.
+func next_item_index(shipping: Array[StringName] = [], exclude: StringName = &"") -> int:
+	var order := start_order(shipping)
+	for s in item_chapters():
+		if not s.item in order:
+			order.append(s.item)
+	var from := get_session(exclude) if exclude != &"" else null
+	if from != null and from.item in order:
+		order = order.slice(order.find(from.item) + 1)   # only the items after it (a walk never loops back)
+	for item in order:
+		var s := item_chapter(item)
+		if s != null and s.id != exclude and item_ready(s, shipping):
+			return index_of(s.id)
+	return -1
+
+
+## M63b (PLAN v10 0.10.3, "the world rebuilt from the beats done and the answers given"): the basics
+## an item chapter starts with from the items the save already has: the walls (`level`) once the
+## map's fork_layout is answered, the dash once fork_dash is. Empty for every other session (their
+## data lists what they have). Main hands them to RunState.carried_basics at boot.
+func carried_basics(s: SessionDef) -> Array[StringName]:
+	var out: Array[StringName] = []
+	if s == null or s.item == &"":
+		return out
+	for pair: Array in [[&"fork_layout", &"level"], [&"fork_dash", &"dash"]]:
+		var f := ChangeDB.get_fork(pair[0])
+		if f != null and f.is_answered() and not pair[1] in s.basics:
+			out.append(pair[1])
+	return out
+
+
+## M63b: the item chapters build each item once and sit side by side in the list (the routing plays
+## them in the save's order from the first one).
+func _item_order_problems(c: CampaignDef) -> Array[String]:
+	var out: Array[String] = []
+	var seen := {}
+	var first := -1
+	var last := -1
+	for i in c.sessions.size():
+		var s := c.sessions[i]
+		if s == null or s.item == &"":
+			continue
+		if seen.has(s.item):
+			out.append("campaign: item %s is built twice (%s, %s)" % [s.item, seen[s.item], s.id])
+		seen[s.item] = s.id
+		first = i if first < 0 else first
+		last = i
+	for i in range(maxi(first, 0), last + 1):
+		if c.sessions[i] != null and c.sessions[i].item == &"":
+			out.append("campaign: %s sits among the item chapters" % c.sessions[i].id)
+	return out
 
 
 ## M63a: session s plays on this save, done or still ahead (the title's odometer counts the versions
@@ -567,9 +723,11 @@ func opening_due() -> bool:
 ## M62b: a4_hud, a5_hud_land, a6_done (the HUD, in the same chapter; A6 closes the assets branch).
 ## M63a: g1_genre, g2_start (the gameplay branch's chapter: the genre, then where to start; it plays
 ## after x1_road on the gameplay road, after a6_done on the assets road).
+## M63b: g3_enemies, g4_map, g5_dash (the gameplay items, one chapter each, in list order; they play
+## in the save's G2 order).
 const BEATS: Array[String] = ["o4_joy", "b1_square", "b2_movement", "b3_enemies", "b4_fix", "b5_again",
 		"b6_gun", "x1_road", "a1_style", "a2_land", "a3_like", "a4_hud", "a5_hud_land", "a6_done",
-		"g1_genre", "g2_start"]
+		"g1_genre", "g2_start", "g3_enemies", "g4_map", "g5_dash"]
 
 
 ## M60b: where beat `id` sits in BEATS (-1: none or unknown).
@@ -719,13 +877,25 @@ func answer_earlier_forks(id: StringName) -> void:
 	if i < 0:
 		return
 	for j in i:
-		if session(j).road != &"":
+		if session(j).road != &"" and session(j).item == &"":
 			continue   # M62a: a jump picks no look (the session's own skin plays, as before v10)
 		for f in session(j).asked_forks():
 			var fork := ChangeDB.get_fork(f)
+			if session(j).item != &"" and _numbered_asker(f) != null:
+				continue   # M63b: a gameplay item's fork a numbered session asks is left to it (S4, S9)
 			if fork != null and not fork.is_answered() and not fork.changes().is_empty():
 				answer_fork(f, fork.changes()[0].id)
 	answer_forks(session(i))
+
+
+## M63b: the numbered session (road "") that asks fork `fork_id`, or null: a jump answers a
+## gameplay item's fork where it did before the items existed (fork_enemy at S4, fork_layout at S9;
+## the dash forks, which only G5 asks now, at G5's place).
+func _numbered_asker(fork_id: StringName) -> SessionDef:
+	for s in campaign.sessions:
+		if s != null and s.road == &"" and fork_id in s.asked_forks():
+			return s
+	return null
 
 
 ## Answers, with their first option, the forks a session's enemies name ("fork:<id>")
@@ -744,15 +914,18 @@ func answer_forks(s: SessionDef) -> void:
 
 
 ## Every shelved option of the forks asked by stage `stage`'s sessions, in order (PLAN v9
-## 1.1: the shelf for Phase 8). Empty for a fork still unanswered (Fork.shelf()).
+## 1.1: the shelf for Phase 8). Empty for a fork still unanswered (Fork.shelf()). M63b: each fork
+## once, at its first place (an item chapter asks a fork the session it replaces still lists).
 func shelf(stage: int) -> Array[Change]:
 	var out: Array[Change] = []
+	var seen: Array[StringName] = []
 	for s in campaign.sessions:
 		if s == null or s.stage != stage:
 			continue
 		for f in s.asked_forks():
 			var fork := ChangeDB.get_fork(f)
-			if fork != null:
+			if fork != null and not f in seen:
+				seen.append(f)
 				out.append_array(fork.shelf())
 	return out
 

@@ -323,6 +323,9 @@ func _fire(cue: Cue, index: int) -> void:
 				push_warning("Session %s: the genre has no specimens" % session.id)
 			elif cue.specimen and not genre.call(&"spawn_specimens", archetype, cue.count):
 				push_warning("Session %s: the genre cannot spawn %s" % [session.id, archetype])
+			elif cue.near:   # M63b: in front of the player (G3)
+				if not genre.has_method(&"spawn_near") or not genre.call(&"spawn_near", archetype, cue.count):
+					push_warning("Session %s: the genre cannot spawn %s near the player" % [session.id, archetype])
 			elif not cue.specimen and not genre.spawn_archetype(archetype, cue.count):
 				push_warning("Session %s: the genre cannot spawn %s" % [session.id, archetype])
 		&"release":
@@ -351,6 +354,12 @@ func _fire(cue: Cue, index: int) -> void:
 			hud_cued.emit(cue.target)
 		&"add":
 			RunState.add_basic(cue.target)
+		&"dash":
+			give_dash(cue.target)
+		&"layout":
+			# M63b (G4): the picked layout's next part grows in (ItemBeats named the pick).
+			if genre == null or not genre.has_method(&"layout_part") or not bool(genre.call(&"layout_part", cue.count)):
+				push_warning("Session %s: layout %d refused (no layout picked)" % [session.id, cue.count])
 		&"edit":
 			if rule_book == null or not rule_book.request(cue.target, &"cue", cue.seconds, not cue.quiet):
 				push_warning("Session %s: edit %s refused" % [session.id, cue.target])
@@ -380,6 +389,21 @@ func _fire(cue: Cue, index: int) -> void:
 				push_warning("Session %s: give %s %d refused" % [session.id, cue.target, cue.rank])
 		_:
 			push_warning("Session %s: cue action %s is not built yet" % [session.id, cue.action])
+
+
+## M63b (PLAN v10 0.10.2 G5): the AI hands the player dash `style` (a `dash` cue's try, then the
+## pick as it lands, ItemBeats): the dash basic on (once), the player's dasher re-read. Sim-side: it
+## follows the cues and the answers' ticks only. `aim`: &"" keeps where it goes, else the aim pick.
+func give_dash(style: StringName, aim: StringName = &"") -> void:
+	if style != &"":
+		RunState.dash_try = style
+	if aim != &"":
+		RunState.dash_aim_try = aim
+	if not Unlocks.has_basic(&"dash"):
+		RunState.add_basic(&"dash")   # basic_added: the genre re-reads the player's locks and dasher
+	elif genre != null and genre.has_method(&"apply_basics"):
+		genre.call(&"apply_basics")
+	RunState.log_event(&"dash_try", {"style": String(Unlocks.dash_style()), "aims": Unlocks.dash_aims()})
 
 
 ## A say cue's line context: CampaignDB.line_context plus M50.2b's live hand fact `paired`
@@ -544,6 +568,15 @@ func script_cues_done() -> bool:
 	if rule_book != null and rule_book.busy():
 		return false
 	return event_player == null or not event_player.is_playing()
+
+
+## M63b: every `at` cue (the session's own and any added since) has fired or expired: the
+## script's timed part is over (ItemBeats holds an item chapter's next ask on it).
+func at_cues_done() -> bool:
+	for i in _cues.size():
+		if not _fired[i] and _cues[i].when == &"at":
+			return false
+	return true
 
 
 ## Lines said or waiting their turn: what the session gave the AI to say, whatever the
