@@ -35,6 +35,10 @@ var pills: Array[String] = []    ## the quick replies on show (labels), in order
 var _tabs: PanelContainer
 var _header: PanelContainer
 var _avatar: Control
+## M64.1 (owner: "mascot shouldn't appear multiple times"): the header's small body shows only
+## while no other mascot is on screen. GameHost turns it off while the hosted game has its own
+## (the corner one, which talks); the header then starts at the name, with no gap.
+var avatar_shown := true
 var _name: Label
 var _role: Label
 var _online: Label
@@ -224,6 +228,7 @@ func _build_header() -> void:
 	_avatar.custom_minimum_size = AVATAR
 	_avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_avatar.clip_contents = true
+	_avatar.visible = avatar_shown
 	row.add_child(_avatar)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override(&"separation", 2)
@@ -307,6 +312,13 @@ func set_identity(p_name: String, p_body: StringName, version: String) -> void:
 			var cap := l.get_parent().get_parent().get_node_or_null(^"Caption") as Label
 			if cap != null:
 				cap.text = "%s is thinking..." % speaker_name
+
+
+## M64.1: shows or hides the header's body (hidden, the row closes up: no hole).
+func set_avatar_shown(on: bool) -> void:
+	avatar_shown = on
+	if _avatar != null:
+		_avatar.visible = on
 
 
 ## The header's name (tests).

@@ -9,9 +9,15 @@ extends CanvasLayer
 ## number or card swaps the preview; Esc, or a click on the dim, folds it back and play goes on.
 ## `confirmed(index)` fires once; the ask applies it on the sim's next tick (an input on a tick).
 ##
-## Drawn in code (ChoiceCard, TapePlayer), colours through Palette, the Pixel UI panel once the
-## look's `ui_panel` is on. The expand's grow is a real-time tween, skipped under reduce
-## flashing; nothing flashes. The row never reads or writes the sim besides its pause reason.
+## Drawn in code (ChoiceCard, TapePlayer), colours through Palette. The expand's grow is a
+## real-time tween, skipped under reduce flashing; nothing flashes. The row never reads or writes
+## the sim besides its pause reason.
+##
+## M64.1 (owner: the cards follow the look): the cards, the question and the hint wear the look
+## that is on (ChoiceCard: the dev desktop's style, or the Pixel cabinet's kit). In the Pixel look
+## the question and the hint are drawn in the pixel font at whole screen px (the Labels keep their
+## place and their text, unseen); the big card gets the room over the row, whatever the cards'
+## height; a click on its BACK key folds it, as Esc does.
 ##
 ## M62b (M62a's rough spots): while the player stands under the question or the cards, the column
 ## fades to FADED (it reads player's place on the canvas, set by Main; presentation only), back
@@ -31,6 +37,8 @@ const BOTTOM := 22.0
 const FADED := 0.3
 const FADE_S := 0.15
 const HINT_ALPHA := 0.9
+const SEPARATION := 6        ## between the question, the cards and the hint
+const SEPARATION_PIXEL := 16 ## the Pixel cards' stamps sit on their top edge: more air under the question
 
 var question := ""
 var options: Array[Change] = []
@@ -53,6 +61,8 @@ var _row: HBoxContainer
 var _hint: Label
 var _column: VBoxContainer
 var _big_holder: CenterContainer
+var _ink: Control   ## M64.1: draws the question and the hint in the Pixel look
+var _pixel := false
 
 
 func _ready() -> void:
@@ -75,7 +85,7 @@ func _ready() -> void:
 	_root.add_child(_dim)
 	_big_holder = CenterContainer.new()
 	_big_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_big_holder.offset_bottom = -(ChoiceCard.SMALL.y + BOTTOM + 8.0)
+	_big_holder.offset_bottom = -(ChoiceCard.SMALL.y + BOTTOM + 8.0)   # _fit_holder() keeps it over the row
 	_big_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_big_holder)
 	var column := VBoxContainer.new()
@@ -83,7 +93,7 @@ func _ready() -> void:
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	column.offset_bottom = -BOTTOM
 	column.alignment = BoxContainer.ALIGNMENT_END
-	column.add_theme_constant_override(&"separation", 6)
+	column.add_theme_constant_override(&"separation", SEPARATION)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(column)
 	_head = Label.new()
@@ -110,6 +120,13 @@ func _ready() -> void:
 	_hint.add_theme_constant_override(&"outline_size", 6)
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(_hint)
+	_ink = Control.new()
+	_ink.name = "Ink"
+	_ink.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ink.draw.connect(_draw_ink)
+	_root.add_child(_ink)
+	_restyle()
 	Skins.hub.skin_changed.connect(_on_skin_changed)
 
 
@@ -133,6 +150,7 @@ func open(p_question: String, p_options: Array[Change], p_marks := {}, p_titles 
 	_done = false
 	_opened_msec = Time.get_ticks_msec()
 	_head.text = question
+	_restyle()
 	_build_cards()
 	_set_big(-1)
 	_hint.text = "%s or click: preview" % " / ".join(_keys())
@@ -230,6 +248,61 @@ func _build_cards() -> void:
 				press(i))
 		_row.add_child(card)
 		cards.append(card)
+	_fit_holder()
+
+
+## M64.1: the question and the hint in the look that is on. Flat: the desktop's sans font, an
+## outline over the arena. Pixel: the Labels keep their room (and their text) but draw nothing;
+## _draw_ink() draws them in the pixel font.
+func _restyle() -> void:
+	if _head == null:
+		return
+	_pixel = ChoiceCard.pixel_look()
+	var k := ChoiceCard.scale_of(_root)
+	_dim.color = Color(CabinetArt.c(&"night") if _pixel else Palette.SCRIM, 0.72)
+	_column.add_theme_constant_override(&"separation", SEPARATION_PIXEL if _pixel else SEPARATION)
+	_head.add_theme_font_override(&"font", UiTheme.pixel_font(true) if _pixel else UiTheme.sans_font())
+	_hint.add_theme_font_override(&"font", UiTheme.pixel_font() if _pixel else UiTheme.sans_font())
+	_head.add_theme_font_size_override(&"font_size", ceili(ChoiceCard.px_text(_root) / k) if _pixel else 22)
+	_hint.add_theme_font_size_override(&"font_size", ceili(ChoiceCard.px_small(_root) / k) if _pixel else 14)
+	for l: Label in [_head, _hint]:
+		l.self_modulate.a = 0.0 if _pixel else 1.0
+	_ink.visible = _pixel
+	_ink.queue_redraw()
+
+
+## The Pixel look's question and hint, on the Labels' own rects.
+func _draw_ink() -> void:
+	if not _pixel or not _open:
+		return
+	var specs := [[_head, ChoiceCard.px_text(_ink), CabinetArt.c(&"slip"), true],
+			[_hint, ChoiceCard.px_small(_ink), CabinetArt.c(&"mint_hi"), false]]
+	for s: Array in specs:
+		var l: Label = s[0]
+		if not l.visible or l.text == "":
+			continue
+		var r := l.get_global_rect()
+		var px: int = s[1]
+		ChoiceCard.pixel_text_inked(_ink, Vector2(r.position.x, r.position.y + ChoiceCard.pixel_mid(_ink, r.size.y, px, s[3])),
+				l.text, px, s[2], s[3], HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+
+
+## The cards' row height (the tallest card).
+func row_height() -> float:
+	var h := 0.0
+	for c in cards:
+		h = maxf(h, c.custom_minimum_size.y)
+	return h if h > 0.0 else ChoiceCard.SMALL.y
+
+
+## The big card's room: what is over the row.
+func big_room() -> float:
+	var view_h := _root.size.y if _root.size.y > 1.0 else 720.0
+	return view_h - (row_height() + BOTTOM + 8.0) - 8.0
+
+
+func _fit_holder() -> void:
+	_big_holder.offset_bottom = -(row_height() + BOTTOM + 8.0)
 
 
 func _set_big(i: int) -> void:
@@ -247,6 +320,7 @@ func _set_big(i: int) -> void:
 	var key := ChoiceCard.key_text(i)
 	big = ChoiceCard.new()
 	big.name = "Big"
+	big.room = big_room()
 	big.setup(options[i], i, true, "%s again, Enter or click: pick it   ·   Esc: back" % key,
 			String(titles.get(options[i].id, "")))
 	big.set_mark(StringName(marks.get(options[i].id, &"")))
@@ -254,6 +328,8 @@ func _set_big(i: int) -> void:
 	big.pressed.connect(func() -> void:
 		if ready_for_input():
 			confirm())
+	big.back.connect(collapse)
+	_fit_holder()
 	_big_holder.add_child(big)
 	if not SaveGame.reduce_flashing() and is_inside_tree():
 		big.pivot_offset = big.custom_minimum_size * 0.5
@@ -280,6 +356,9 @@ func _process(delta: float) -> void:
 		return
 	var want := FADED if covered() else 1.0
 	var a := _column.modulate.a
+	if _pixel and _ink != null:
+		_ink.modulate.a = a
+		_ink.queue_redraw()
 	if is_equal_approx(a, want):
 		return
 	if SaveGame.reduce_flashing() or FADE_S <= 0.0:
@@ -297,10 +376,13 @@ func _on_dim_input(event: InputEvent) -> void:
 
 
 func _on_skin_changed(_skin: ArtSkin) -> void:
+	_restyle()
 	for c in cards:
-		c.queue_redraw()
+		c.refresh()
+	_fit_holder()
 	if big != null:
-		big.queue_redraw()
+		big.room = big_room()
+		big.refresh()
 
 
 ## Keys first (_input: before the pause menu's Esc and the game's own reads). Only while open.

@@ -574,3 +574,30 @@ class HudKeysProbe:
 			if HudStyle.shown(p):
 				return false
 		return true
+
+
+## M64.1: "want to move anything?": the two keys are the kit's plates; the one under the mouse
+## lights (gold), neither once the mouse leaves; a new question starts unlit.
+func test_the_move_keys_light_under_the_mouse() -> void:
+	if Skins.disabled:
+		pass_test("--skins=off")
+		return
+	var h := await _hosted(S8, &"path_survival")
+	var cab := await _pixel(h, HudStyle.PLATE)
+	var setup: HudSetup = cab.setup
+	setup.force = true
+	setup.ask_move()
+	assert_eq(setup.move_hover, -1)
+	var bs := setup.move_buttons()
+	assert_false(bs[0].intersects(bs[1]))
+	setup.hover_move(bs[1].get_center())
+	assert_eq(setup.move_hover, 1, "no, lit")
+	setup.hover_move(bs[0].get_center())
+	assert_eq(setup.move_hover, 0, "yes, lit")
+	setup.hover_move(bs[0].position - Vector2(40, 40))
+	assert_eq(setup.move_hover, -1)
+	setup.hover_move(bs[0].get_center())
+	setup.answer_move(false)
+	setup.ask_move()
+	assert_eq(setup.move_hover, -1, "a new question starts unlit")
+	setup.answer_move(false)

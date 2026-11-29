@@ -76,6 +76,7 @@ var force := false                ## tests: ask as a live flow chapter would
 var said: Array[String] = []      ## every line it said, in order (tests)
 var ghost := Vector2.ZERO         ## the waiting piece's centre, window px
 var hover: StringName = &""
+var move_hover := -1              ## M64.1: the yes / no key under the mouse (0 yes, 1 no, -1 none)
 var layout_row: ChoiceRow
 var _layout_asked := false
 var _dragging := false
@@ -258,6 +259,7 @@ func _drop_layout_row() -> void:
 
 func ask_move() -> void:
 	step = MOVE
+	move_hover = -1
 	_hold(true)
 	_say(Q_MOVE)
 	queue_redraw()
@@ -566,6 +568,8 @@ func _gui_input(event: InputEvent) -> void:
 				answer_move(true)
 			elif bs[1].has_point(mb.position):
 				answer_move(false)
+		elif mm != null:
+			hover_move(mm.position)
 		return
 	if _fly >= 0.0:
 		return
@@ -589,6 +593,15 @@ func press(at: Vector2) -> void:
 		if z.has_point(at):
 			place_at(w)
 			return
+
+
+## M64.1: the mouse at `at` over "want to move anything?": the key under it lights.
+func hover_move(at: Vector2) -> void:
+	var bs := move_buttons()
+	var h := 0 if bs[0].has_point(at) else (1 if bs[1].has_point(at) else -1)
+	if h != move_hover:
+		move_hover = h
+		queue_redraw()
 
 
 func drag(at: Vector2) -> void:
@@ -675,10 +688,10 @@ func _text(at: Vector2, t: String, size: int, color: Color, align := HORIZONTAL_
 
 
 func _badge(at: Vector2, label: String, lit: bool) -> void:
+	# M64.1: the kit's key cap (mint, gold when lit), as on the choice cards.
 	var s := _s()
 	var box := Rect2(at, Vector2(36, 36) * s)
-	draw_rect(box, CabinetArt.c(&"ink"))
-	draw_rect(box.grow(-3.0 * s), CabinetArt.c(&"gold") if lit else CabinetArt.c(&"mint"))
+	CabinetArt.draw9_rect(self, &"cap_gold" if lit else &"chip_mint", box, _a())
 	var size := CabinetLayout.text_px(2, s)
 	RailFrame.text(self, Vector2(box.position.x, box.position.y + (box.size.y - size) * 0.5 - s), label, size, CabinetArt.c(&"ink"),
 			true, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
@@ -695,11 +708,13 @@ func _draw() -> void:
 		var bs := move_buttons()
 		var labels := ["yes, let me move things", "no, it's fine"]
 		for i in 2:
+			# M64.1: the cards' own plates: a ring, the gold one under the mouse.
 			var r: Rect2 = bs[i]
-			CabinetArt.draw9_rect(self, &"kill_plate", r, a)
-			_badge(r.position + Vector2(12, 14) * s, ChoiceCard.key_text(i), false)
-			RailFrame.text(self, Vector2(r.position.x + 60.0 * s, r.position.y + (r.size.y - size) * 0.5 - s), labels[i], size,
-					CabinetArt.c(&"slip"), true)
+			var lit := move_hover == i
+			CabinetArt.draw9_rect(self, &"session" if lit else &"corner_plate", r, a)
+			_badge(r.position + Vector2(15, 14) * s, ChoiceCard.key_text(i), lit)
+			RailFrame.text(self, Vector2(r.position.x + 63.0 * s, r.position.y + (r.size.y - size) * 0.5 - s), labels[i], size,
+					CabinetArt.c(&"gold_hi") if lit else CabinetArt.c(&"slip"), true)
 		return
 	var pulse := _pulse()
 	var now := current()

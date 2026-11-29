@@ -276,7 +276,8 @@ func test_a_long_line_wraps_and_scrolls_in_the_caption() -> void:
 	assert_eq(cap.text_size(), 22, "the pixel font on its grid: 2 screen px per font pixel")
 	assert_eq(cap.max_rows(), 3, "three rows at the design size")
 	var width: float = cap.text_width()
-	assert_almost_eq(width, 315.0, 1.0, "about 330 design px wide")
+	# M64.1: 12 design px went to the bigger camera box (CAPTION 318 wide, was 330).
+	assert_almost_eq(width, 303.0, 1.0, "about 318 design px wide")
 	var short: PackedStringArray = cap.wrap_rows("Look at you go.", 22, width)
 	assert_eq(short.size(), 1)
 	var long := "One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen " \

@@ -148,8 +148,12 @@ func test_the_chat_fills_the_column_and_the_rail_chat_is_not_built() -> void:
 	assert_true((p.input as Rect2).encloses(Rect2(row.position, row.size)), "the input row in the input line")
 	assert_lte(row.position.x + row.size.x, (view.send_rect() as Rect2).position.x, "left of the send key")
 	assert_true((p.input as Rect2).encloses(view.send_rect()))
-	assert_true((p.header as Rect2).encloses(view.avatar_rect()), "the AI's body box in the header")
-	assert_not_null(view.avatar.body, "the AI's small body")
+	# M64.1 (owner: "mascot shouldn't appear multiple times"): no body in the chat's header, in
+	# any layout; its texts start at the header's left pad. The camera's body is the only one.
+	assert_null(view.find_child("Avatar", true, false), "no second body in the chat's header")
+	assert_eq(view.find_children("*", "MascotBody", true, false).size(), 0, "no mascot body under the chat at all")
+	assert_lt(view.head_text_x(), (p.header as Rect2).position.x + 8.0 * view.art(), "the header's texts close the gap")
+	assert_not_null(cab.blob.body, "the camera keeps its body")
 	assert_eq(t.chat_input.placeholder_text, "Talk to %s..." % t.header_name())
 	# It draws (frame, header, log, messages, pills, input) without an engine error.
 	t.say_row("hello", &"happy")

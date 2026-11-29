@@ -1,3 +1,16 @@
+# Next playtest (G15): M64.1, one mascot and cards that follow the look, on top of M64
+
+A small patch on your two notes after M64. Nothing in play changed.
+- **One mascot.** Before a look (the dev desktop): the chat's header no longer shows a small Blob; the one in the game's corner, with the bubble, is the only one. After Pixel (the cabinet): the chat's header has no Blob either; the one in the camera box is the only one, in all three layouts. The headers keep their name, role and status, moved to the left.
+- **Bigger in the cabinet.** The camera box and the Blob in it are about a quarter bigger (BOTTOM, TOP and the side column). The bubble is 12 px narrower; nothing else moved.
+- **The cards.** Before a look they are small dev-desktop windows: a key chip, the name, the pitch, a chip for CURRENT / NOT BUILT YET. Opened: a title bar, the preview in a thin frame, and two keys under it (`[1] [Enter] pick it`, `[Esc] back`). After Pixel they are the cabinet's own plates in its pixel font: a key cap, a ring under the mouse, a gold ring on the open one; opened, a small cabinet with the preview in a screen bezel, a gold PICK IT key and a BACK key. The question and the hint over the game are in the pixel font too.
+- **Yes / no.** "want to move anything?" uses the same plates, and the one under the mouse lights up gold.
+- New: a click on BACK closes an open card (Esc still does).
+
+One-liners (defaults taken): is the Blob big enough now? The chat's header without a Blob: fine, or should it be shorter? In Pixel the cards are a little bigger than before and the preview a little smaller when the row is tall: fine? The "B" letter boxes beside the chat's bubbles stay: fine?
+
+---
+
 # Next playtest (G15): M64, the glitches, on top of M62c
 
 Play to the gameplay branch and its items. Two accidents now happen between beats, once each per save:

@@ -34,19 +34,23 @@ const VIEW := Rect2(34, 78, 1152, 648)
 const DECK := Rect2(34, 748, 1152, 128)
 const CHAT := Rect2(1218, 12, 370, 876)
 
-## The deck: the camera box at its left (the mockup's 44x36 art px), the body inside it, the
-## caption to its right (the mood plate on the bubble's top edge), the path's dock after.
-const HOST := Rect2(46, 758, 132, 108)
-const BLOB := Rect2(70, 761, 84, 84)
-const CAPTION := Rect2(202, 767, 330, 102)   ## the caption bubble
-const MOOD := Vector2(211, 752)              ## the mood plate's top-left (9 art px tall)
+## The deck: the camera box at its left, the body inside it, the caption to its right (the mood
+## plate on the bubble's top edge), the path's dock after.
+## M64.1 (owner: "mascot can be a bit bigger on after HUD"): the camera box is 48x38 art px (the
+## mockup's was 44x36) and the body's box 106 design px (it was 84: 26% bigger). The box grew
+## inside the deck (2 art px to its edge), the caption gave up its 12 design px; the dock and
+## the vitals panel keep their place.
+const HOST := Rect2(46, 755, 144, 114)
+const BLOB := Rect2(65, 757, 106, 106)
+const CAPTION := Rect2(214, 767, 318, 102)   ## the caption bubble
+const MOOD := Vector2(223, 752)              ## the mood plate's top-left (9 art px tall)
 ## The view's corner plate: its top-left inside the view.
 const PLATE := Vector2(18, 18)
 ## M62b (PLAN v10 0.10.3, the PANEL HUD style): the vitals panel in the deck, right of the caption
 ## and left of the path's dock (the docks keep their place: Arcade's fills the deck to its end), so
 ## the caption gives up the panel's width.
 const VITALS := Rect2(398, 758, 138, 108)
-const CAPTION_PANEL := Rect2(202, 767, 186, 102)
+const CAPTION_PANEL := Rect2(214, 767, 174, 102)
 ## The chat column's parts, in art px (the mockup's .chat): the frame's ring, the header, the
 ## build log, a pill, the input line and the gaps around them.
 const CHAT_RING := 2
@@ -95,7 +99,7 @@ const SIDE_MARQUEE := Rect2(34, 118, 1080, 42)
 const SIDE_VIEW := Rect2(38, 172, 1072, 603)
 const SIDE_COLUMN := Rect2(1148, 12, 440, 876)
 const SIDE_DECK := Rect2(1148, 12, 440, 128)
-const SIDE_CAPTION_W := 260.0      ## the bubble beside the camera, to the column's edge
+const SIDE_CAPTION_W := 248.0      ## the bubble beside the camera, to the column's edge
 const SIDE_GAP := 10.0             ## between the column's cards
 const SIDE_PAD := Vector2(12, 10)  ## inside the panel card
 ## The path's dock in a deck: its top-left from the deck's (the docks' AT).
