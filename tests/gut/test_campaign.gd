@@ -65,8 +65,8 @@ func test_the_campaign_has_no_problems() -> void:
 	# M62a: 12 sessions plus the look's two road chapters (s1_look after S3 on the assets road,
 	# s2_look before S9 on the other); the player's numbers skip them (number_of).
 	# M63a: plus the gameplay branch's chapter (s1_genre, G1-G2, road `both`) before S4.
-	# M63b: plus the three item chapters (G3-G5, road `both`) after it.
-	assert_eq(CampaignDB.size(), 18)
+	# M63b: plus the three item chapters (G3-G5, road `both`) after it. M63c: plus YOUR GENRE's (G6).
+	assert_eq(CampaignDB.size(), 19)
 	assert_eq(CampaignDB.session(0).id, &"s1_00_nothing", "S0: nothing")
 	assert_eq(CampaignDB.index_of(&"s1_03_shooting"), 3)
 	assert_eq(CampaignDB.session(4).id, &"s1_look", "the look, X1=ASSETS (M62a)")
@@ -74,16 +74,17 @@ func test_the_campaign_has_no_problems() -> void:
 	assert_eq(CampaignDB.session(6).id, &"s1_enemies", "G3 (M63b)")
 	assert_eq(CampaignDB.session(7).id, &"s1_map", "G4 (M63b)")
 	assert_eq(CampaignDB.session(8).id, &"s1_dash", "G5 (M63b)")
-	assert_eq(CampaignDB.session(9).id, &"s1_04_level", "passed by after G4 (M63b)")
-	assert_eq(CampaignDB.session(10).id, &"s1_05_wrong")
-	assert_eq(CampaignDB.session(11).id, &"s1_06_playground", "S6 ends Stage 1 (M42)")
-	assert_eq(CampaignDB.session(12).id, &"s2_01_tryout", "S7 opens Stage 2 (M43; passed by after G1, M63a)")
-	assert_eq(CampaignDB.session(13).id, &"s2_02_day_one", "S8 (M47)")
-	assert_eq(CampaignDB.session(14).id, &"s2_look", "the look, X1=GAMEPLAY (M62a)")
-	assert_eq(CampaignDB.session(15).id, &"s2_03_paint", "S9 (M48b)")
-	assert_eq(CampaignDB.session(16).id, &"s2_04_levels", "S10 (M50.3c)")
-	assert_eq(CampaignDB.session(17).id, &"s2_05_depth", "S11 (M51)")
-	assert_null(CampaignDB.session(18))
+	assert_eq(CampaignDB.session(9).id, &"s1_genre_show", "G6 (M63c)")
+	assert_eq(CampaignDB.session(10).id, &"s1_04_level", "passed by after G4 (M63b)")
+	assert_eq(CampaignDB.session(11).id, &"s1_05_wrong")
+	assert_eq(CampaignDB.session(12).id, &"s1_06_playground", "S6 ends Stage 1 (M42)")
+	assert_eq(CampaignDB.session(13).id, &"s2_01_tryout", "S7 opens Stage 2 (M43; passed by after G1, M63a)")
+	assert_eq(CampaignDB.session(14).id, &"s2_02_day_one", "S8 (M47; passed by after G6, M63c)")
+	assert_eq(CampaignDB.session(15).id, &"s2_look", "the look, X1=GAMEPLAY (M62a)")
+	assert_eq(CampaignDB.session(16).id, &"s2_03_paint", "S9 (M48b)")
+	assert_eq(CampaignDB.session(17).id, &"s2_04_levels", "S10 (M50.3c)")
+	assert_eq(CampaignDB.session(18).id, &"s2_05_depth", "S11 (M51)")
+	assert_null(CampaignDB.session(19))
 	for n in 12:
 		var ids := []
 		for i in CampaignDB.size():
@@ -422,7 +423,9 @@ func test_done_campaign_shows_to_be_continued() -> void:
 	assert_true(&"s1_genre" in played, "M63a: the genre plays on either road")
 	assert_false(&"s2_01_tryout" in played, "M63a: and S7's tastes are passed by after it")
 	assert_true(&"s1_map" in played and not &"s1_04_level" in played, "M63b: and S4 after the map's chapter")
-	assert_eq(played.size(), CampaignDB.size() - 3)
+	# M63c: no genre picked here (nothing answered fork_path), so G6 is passed by and S8 plays.
+	assert_false(&"s1_genre_show" in played)
+	assert_eq(played.size(), CampaignDB.size() - 4)
 	assert_eq(SaveGame.version().label(), "v0.8.5", "S8, the look (M62a), S9, S10 (M50.3c) and S11 (M51) are patches")
 	assert_true(StartScreen.campaign_line().ends_with("v0.8.5 · to be continued"), StartScreen.campaign_line())
 	assert_eq(StartScreen.continue_target(), StartScreen.GAME_SCENE)

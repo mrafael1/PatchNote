@@ -94,8 +94,8 @@ func _variant(id: StringName) -> Array:
 
 func test_s10_is_the_last_session_and_s9_asks_the_layout() -> void:
 	assert_eq(CampaignDB.number_of(CampaignDB.get_session(S10)), 10, "M62a: the look chapters are not counted")
-	assert_eq(CampaignDB.index_of(S10), 16, "M63a: after the genre's chapter too; M63b: and the items'")
-	assert_eq(CampaignDB.size(), 18, "M51: S11 follows S10")
+	assert_eq(CampaignDB.index_of(S10), 17, "M63a: after the genre's chapter too; M63b: and the items'; M63c: and G6")
+	assert_eq(CampaignDB.size(), 19, "M51: S11 follows S10")
 	var s := CampaignDB.get_session(S10)
 	assert_eq(s.problems(), [] as Array[String])
 	assert_eq(CampaignDB.problems(), [] as Array[String], "nothing in the campaign is unbuilt or wrong")

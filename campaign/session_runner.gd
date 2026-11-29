@@ -137,8 +137,51 @@ static func read_seconds(text: String) -> float:
 	return READ_BASE + READ_PER_CHAR * text.length()
 
 
-func _process(_delta: float) -> void:
+## M63c (PLAN v10 0.10.5, "lines at play pace"): an item chapter (SessionDef.item) is paced. Its
+## lines are released on physics ticks, each holding the stage for speak_ticks (typed, then read;
+## never a wall clock), and while one is spoken no cue fires: the script waits for the AI, and its
+## `at` times move on by the ticks held (script_clock). Elsewhere speech keeps its real-time queue.
+func paced() -> bool:
+	return session != null and session.item != &"" and not muted
+
+
+## The physics ticks a paced line holds the stage: the mascot's typing (Settings.type_cps's default
+## 45 cps) plus read_seconds.
+static func speak_ticks(text: String) -> int:
+	return int(ceilf(60.0 * (read_seconds(text) + text.length() / TYPE_CPS)))
+
+
+const TYPE_CPS := 45.0
+var _speak_left := 0      ## M63c: ticks the paced line on stage still holds
+var free_play := false    ## M63c (G6): the `free` cue fired
+var _held_ticks := 0      ## M63c: ticks the paced script waited for speech
+
+
+## M63c: a paced line is on stage or waiting (false when not paced).
+func speaking() -> bool:
+	return paced() and (_speak_left > 0 or not _queue.is_empty())
+
+
+## M63c: the clock the script's `at` cues read: the goal clock minus the ticks it waited for speech.
+func script_clock() -> float:
+	var c := genre.session_clock() if genre != null else 0.0
+	return c - _held_ticks / 60.0
+
+
+func _speak_tick() -> void:
+	if _speak_left > 0:
+		_speak_left -= 1
+		return
 	if _queue.is_empty():
+		return
+	var line: Line = _queue.pop_front()
+	_speak_left = speak_ticks(line.text)
+	said.append(line.text)
+	line_said.emit(line)
+
+
+func _process(_delta: float) -> void:
+	if _queue.is_empty() or paced():
 		return
 	var now := Time.get_ticks_msec()
 	if now < _free_at_msec:
@@ -167,7 +210,13 @@ func _physics_process(_delta: float) -> void:
 	if genre == null or genre.is_over():
 		return
 	_count_tried()
-	var ctx := {"clock": genre.session_clock(), "kills": RunState.kills, "tried": tried,
+	if paced():
+		var busy := speaking()
+		_speak_tick()
+		if busy:
+			_held_ticks += 1
+			return   # M63c: the script waits for the AI (no cue fires or expires)
+	var ctx := {"clock": script_clock(), "kills": RunState.kills, "tried": tried,
 			"pct": genre.session_progress(), "hit": hits > 0, "touched": touched,
 			"hp": _player_hp(), "slid": _slid(),
 			"level": path_runner.level() if path_runner != null else -1,
@@ -387,6 +436,23 @@ func _fire(cue: Cue, index: int) -> void:
 				loadout = Component.find(genre.player, Loadout) as Loadout
 			if loadout == null or not loadout.give(cue.target, cue.rank):
 				push_warning("Session %s: give %s %d refused" % [session.id, cue.target, cue.rank])
+		&"pack", &"stack":
+			# M63c (G6): the AI's stacked deck (PathRunner.rig_pack; no pack_rng drawn).
+			if path_runner == null or not path_runner.rig_pack(cue.cards, cue.action == &"pack"):
+				push_warning("Session %s: %s refused" % [session.id, cue.source])
+		&"gems":
+			if path_runner == null or not path_runner.pour_gems(cue.count):
+				push_warning("Session %s: gems refused" % session.id)
+		&"ready":
+			if path_runner == null or not path_runner.ready_evolve(cue.target, cue.held):
+				push_warning("Session %s: ready %s refused" % [session.id, cue.target])
+		&"free":
+			# M63c (G6): the free play: the spawner's quiet start ends now (its set, the chapter's).
+			var sp: Variant = genre.get(&"spawner") if genre != null else null
+			if sp is Spawner:
+				(sp as Spawner).hold = 0.0
+			free_play = true
+			RunState.log_event(&"free_play")
 		_:
 			push_warning("Session %s: cue action %s is not built yet" % [session.id, cue.action])
 

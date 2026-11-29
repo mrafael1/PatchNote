@@ -1,4 +1,16 @@
-# Next playtest (G15): M63b, enemies, the map and the dash (G3-G5), on top of M63a
+# Next playtest (G15): M63c, your genre shows (G6), on top of M63b
+
+Play B6, then the genre (G1) and the order (G2): YOUR GENRE now has its own chapter, in the place you gave it.
+- **Arcade.** "cards come in packs." A first pack waits: open it (a shotgun). Six chasers come; six kills fill the gauge and give a second pack: a copy of the shotgun ranks it up. Then a laser at rank four ("i may have stacked that deck."), then a pack with **FUSE**: shotgun and laser melt into a Prism. Then "that's arcade. now play it."
+- **Auto.** "kills drop gems." Four chasers, their gems, a level-up pick. Then the AI pours gems in: several level-ups in a row. Then the pistol at rank six with Haste, and the next level-up shows **EVOLVE**: a Minigun. Then "that's auto. now play it."
+- **Survival.** The revolver (six shots, then it reloads), three chasers, then seven at once (count your shots). A crate with a shotgun (it runs dry, the revolver comes back), an ammo crate, then the orbit on a battery and a battery crate. Then crates come on their own and kills heal.
+- **Then the free play:** about a minute of your genre with everything it has (Arcade 45 enemies, Auto 70, Survival 25), and the chapter ends when they are gone.
+- **After it:** S5 and S6 as before (S5 starts one patch later), and the old S8 ("Day one") is skipped: Stage 2 opens on the look's chapter (or S9 on the assets road). An older save past S8 never plays it.
+- **The AI's lines in the items (G3-G6) now wait for each other**: a step comes once the line before it is said, and a question opens only after the lines before it. Lines no longer pile up or get dropped there.
+
+One-liners (defaults taken): the steps are chained on your actions (open the pack, kill the six): right pace? The free play lengths: right? Survival shows the gun before the ammo crate (the revolver never needs ammo): fine? S8 is skipped once the show ran: fine, or keep it as a Stage 2 opener? The lines are drafts: edit them?
+
+---# Next playtest (G15): M63b, enemies, the map and the dash (G3-G5), on top of M63a
 
 Play B6, then the genre (G1) and the order (G2): the three items now play in the order you picked (your genre's own chapter comes in M63c; for now today's sessions play it after them).
 - **G3, the enemies.** The AI builds each new enemy alone in front of you: a shooter ("this one shoots back"), then once it dies a tank, a lancer (it lines up, then charges) and a bomber (it pops when it dies: shoot it from afar), each about 6 tiles in front of you. Then **"the last three: which one goes in the game?"**: three cards, **TANK**, **BOMBER**, **LANCER** (text cards: you just met them). The pick joins the later sessions, as before.

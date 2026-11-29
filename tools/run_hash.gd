@@ -87,7 +87,7 @@ var hud_style := &""                ## --hud (M62b): a picked HUD style, no bump
 ## M63b: s1_enemies, s1_map, s1_dash (G3-G5, the gameplay items): cold for every seed; a chain plays
 ## them in the seed's G2 order (seed_order) and passes S4 by (replaced_by s1_map), as the game does.
 const CAMPAIGN_SESSIONS: Array[StringName] = [&"s1_00_nothing", &"s1_01_move", &"s1_02_enemies",
-		&"s1_03_shooting", &"s1_look", &"s1_genre", &"s1_enemies", &"s1_map", &"s1_dash", &"s1_04_level",
+		&"s1_03_shooting", &"s1_look", &"s1_genre", &"s1_enemies", &"s1_map", &"s1_dash", &"s1_genre_show", &"s1_04_level",
 		&"s1_05_wrong", &"s1_06_playground"]
 const CAMPAIGN_SECONDS := 300
 
@@ -702,12 +702,20 @@ func _play_session(game: Node, run_state: Node) -> Array[String]:
 	var next_second := 1.0
 	var frames := 0
 	var ticks := 0
+	# M63c: a path session (G6, the genre's show, in the campaign) chooses its pick panels as --frames
+	# does and hashes the path too. No ref'd per-second run before it was a path session.
+	var path_session := _path_session(run_state)
 	while hashes.size() < seconds and not game.call(&"session_over") and frames < seconds * 60 * 4:
 		await _menu_step(game, ticks)
 		_answer_asks(game)
+		if path_session:
+			_choose_panel(game, run_state)
 		if run_state.game_time >= next_second:
 			next_second += 1.0
-			hashes.append(_hash(game, run_state))
+			var h := _hash(game, run_state)
+			if path_session:
+				h = (h + "|" + _path_hash(game, run_state)).md5_text()
+			hashes.append(h)
 		await physics_frame
 		frames += 1
 		if not paused:
@@ -722,23 +730,11 @@ func _play_session_frames(game: Node, run_state: Node) -> Array[String]:
 	var ticks := 0
 	var frames := 0
 	var path_session := _path_session(run_state)
-	var bot: GDScript = load("res://tools/bot_runs.gd")
 	while run_state.game_time < seconds and not game.call(&"session_over") and frames < seconds * 60 * 4:
 		await _menu_step(game, ticks)
 		_answer_asks(game)
 		if path_session:
-			var panel: Node = game.get(&"pick_panel")
-			if panel != null and panel.call(&"can_choose"):
-				if bool(panel.get(&"offer").get(&"pack")):
-					bot.call(&"choose_pack", panel, game, "")   # M50.1a: the bot's own pack rule
-				else:
-					var n: int = (panel.get(&"offer").get(&"cards") as Array).size()
-					var drawn: int = bot.call(&"pick_card", run_state.get(&"pick_rng"), n, "")
-					var p: Node = game.get(&"player")
-					var lo: Node = p.get_node_or_null(^"Loadout") if is_instance_valid(p) else null
-					# M50.4b: the bot's own level-up rule after the draw (the drawn card when no
-					# item card shows, so every offer before the first item is the draw).
-					panel.call(&"choose", bot.call(&"auto_choice", panel, lo, "", drawn))
+			_choose_panel(game, run_state)
 		await physics_frame
 		frames += 1
 		if paused:
@@ -750,6 +746,25 @@ func _play_session_frames(game: Node, run_state: Node) -> Array[String]:
 				h = (h + "|" + _path_hash(game, run_state)).md5_text()
 			hashes.append(h)
 	return hashes
+
+
+## M47: an open pick panel chosen by the bot's rules (packs: its pack rule; level-ups: a pick_rng
+## draw, then its level-up rule). M63c: shared by both loops.
+func _choose_panel(game: Node, run_state: Node) -> void:
+	var bot: GDScript = load("res://tools/bot_runs.gd")
+	var panel: Node = game.get(&"pick_panel")
+	if panel == null or not panel.call(&"can_choose"):
+		return
+	if bool(panel.get(&"offer").get(&"pack")):
+		bot.call(&"choose_pack", panel, game, "")   # M50.1a: the bot's own pack rule
+	else:
+		var n: int = (panel.get(&"offer").get(&"cards") as Array).size()
+		var drawn: int = bot.call(&"pick_card", run_state.get(&"pick_rng"), n, "")
+		var p: Node = game.get(&"player")
+		var lo: Node = p.get_node_or_null(^"Loadout") if is_instance_valid(p) else null
+		# M50.4b: the bot's own level-up rule after the draw (the drawn card when no
+		# item card shows, so every offer before the first item is the draw).
+		panel.call(&"choose", bot.call(&"auto_choice", panel, lo, "", drawn))
 
 
 # --- M47.3: the pause menu in a replay ---------------------------------------------------

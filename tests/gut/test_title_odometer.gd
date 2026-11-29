@@ -61,9 +61,10 @@ func test_the_history_is_the_campaigns_real_versions_and_modules() -> void:
 	var done: Array = []
 	var expect: Array = [[[0, 0, 0], ""]]
 	var v := GameVersion.make(0, 0, 0)
-	# M63a: the save's own way to S8 (the gameplay road: the genre after X1, S7 passed by).
+	# M63a: the save's own way to S8 (the gameplay road: the genre after X1, S7 passed by). M63c: through
+	# Stage 1 (G6 plays in S8's place, so the walk never meets S8).
 	var s := CampaignDB.session(0)
-	while s != null and s.id != S8:
+	while s != null and s.stage == 1:
 		done.append(String(s.id))
 		v.bump(s.bump)
 		expect.append([v.to_array(), (String(s.notes[0]) if not s.notes.is_empty() else s.title).trim_suffix(".")])

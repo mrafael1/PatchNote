@@ -138,8 +138,13 @@ func test_before_s7_the_raw_screen_from_s7_the_title() -> void:
 	assert_eq(title.new_button, title.title.new_button)
 	assert_true(title.continue_button.visible)
 	title.free()
+	# M63c: done up to S8 includes G6 (it sits before S8 and replaces it), so the door is the session
+	# after S8's place: open once it is done.
 	_done_upto(S8)
-	assert_true(CampaignDB.front_door_open(), "S8 done")
+	var door := CampaignDB.front_door_session()
+	assert_ne(door.id, S8, "S8 is passed by: the door moved on")
+	_done_upto(door.id)
+	assert_true(CampaignDB.front_door_open(), "the door's session done")
 	_done_upto(&"s2_05_depth")   # M51: S11 is the last session
 	assert_true(CampaignDB.is_done())
 	var done := await _screen()

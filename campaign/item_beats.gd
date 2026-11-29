@@ -41,8 +41,8 @@ func _ready() -> void:
 func busy() -> bool:
 	if session_runner == null:
 		return false
-	if not session_runner.at_cues_done():
-		return true
+	if not session_runner.at_cues_done() or session_runner.speaking():
+		return true   # M63c: an ask opens only once the lines before it are said
 	return _cues.any(func(c: Cue) -> bool: return not session_runner.cue_done(c))
 
 
@@ -71,7 +71,7 @@ func _on_answered(f: Fork, c: Change) -> void:
 func _add_cues(list: Array[Cue]) -> void:
 	if session_runner == null:
 		return
-	var t0 := session_runner.genre.session_clock() if session_runner.genre != null else 0.0
+	var t0 := session_runner.script_clock()   # M63c: the clock the cues read
 	_cues.clear()
 	for c in list:
 		c.value += t0

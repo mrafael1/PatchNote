@@ -29,3 +29,4 @@ debrief = PackedStringArray("won happy: Day one. It works!", "died guilty: Day o
 before_play = PackedStringArray("happy: Day one. You picked it, I built it. Type play.")
 bump = &"patch"
 notes = PackedStringArray("Day one", "The shotgun", "New enemy: the splitter")
+replaced_by = &"s1_genre_show"
