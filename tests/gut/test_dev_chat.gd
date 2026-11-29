@@ -78,7 +78,7 @@ func test_a_fresh_save_is_on_the_terminal_and_a_save_past_s2_on_the_chat() -> vo
 	_load({"index": 4, "next": "s1_04_level", "done": ["s1_00_nothing", "s1_01_move", "s1_02_enemies", "s1_03_shooting"]})
 	assert_eq(CampaignDB.chat_style(), TerminalPanel.CHAT, "S3 in done")
 	_load({"index": 4, "done": []})
-	assert_eq(CampaignDB.current_index(), 4, "an M42.2 save: its index mapped")
+	assert_eq(CampaignDB.current_index(), CampaignDB.index_of(&"s1_04_level"), "an M42.2 save: its index mapped (S4)")
 	assert_eq(CampaignDB.chat_style(), TerminalPanel.CHAT, "past S2 by its position, with no done")
 	SaveGame.use_snapshot(FIXTURE)
 	assert_eq(CampaignDB.chat_style(), TerminalPanel.CHAT, "the M42.2 Stage 1 end fixture (check.ps1's door)")

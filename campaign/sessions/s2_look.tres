@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="SessionDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/session_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"s2_look"
+stage = 2
+title = "The look"
+basics = Array[StringName]([&"movement", &"shooting", &"dash", &"enemies", &"level", &"health", &"hits", &"version"])
+enemies = Array[StringName]([&"chaser", &"shooter", &"fork:fork_enemy"])
+goal = &"clear"
+goal_value = 1.0
+enemy_total = 0
+face = true
+intro = PackedStringArray("happy: Okay. The drawing I promised. Watch.")
+flow = true
+beats = PackedStringArray("a1_style", "a2_land", "a3_like")
+resume = PackedStringArray("happy: You're back. The paint's still wet.")
+road = &"gameplay"
+land = PackedStringArray("at 0.5: spawn chaser 1 specimen", "at 1: skin chaser morph", "at 4: say proud: My first asset! Look at it. LOOK at it.", "at 6: release", "at 8: skin player morph", "at 9: say thinking: Your turn. Hold still. ...Or don't.", "at 10: spawn shooter 1", "at 10: spawn fork:fork_enemy 1", "at 10: spawn chaser 2", "at 10.5: skin shots", "at 10.5: skin enemies", "at 13: skin bug swap 2", "at 14: say surprised: That's you. Why are they all you? Fixing!", "at 17: skin bug flip 1.5", "at 19: say guilty: Upside down. They don't mind. I do.", "at 21: skin arena morph", "at 23: skin bug tiles 2", "at 24: say worried: Too much brick. One second.", "at 26.5: skin ui", "at 28: skin mascot", "at 29: say proud: There. That's us now.", "at 29.5: skin all")
+reland = PackedStringArray("at 0.3: say happy: Again. Faster this time.", "at 0.5: skin chaser morph", "at 1: skin player morph", "at 1.5: skin shots", "at 1.5: skin enemies", "at 2: skin arena morph", "at 2.5: spawn chaser 2", "at 5: skin ui", "at 5.5: skin mascot", "at 6: skin all", "at 6.5: say proud: There. Same paint, quicker.")
+fork = &"fork_look"
+more_forks = Array[StringName]([&"fork_like"])
+bump = &"patch"
+after_pick = PackedStringArray("happy: It plays. And now it looks like something.")

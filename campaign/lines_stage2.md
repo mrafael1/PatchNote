@@ -64,10 +64,10 @@ data (campaign/sessions/*.tres, devsession/, paths/), then regenerate.
 - answer:path_survival kills 5: (proud) And kills heal you. Like I promised.
 - at 30: (happy) The shotgun's in. Close range, big mess.
 - at 50: (surprised) New enemy. It's two enemies. Sort of.
-- !answer:path_survival at 80: (thinking) You know what? It still looks like a prototype.
-- !answer:path_survival at 86: (happy) I'm going to learn to draw. Give me a session.
-- answer:path_survival at 74: (thinking) You know what? It still looks like a prototype.
-- answer:path_survival at 80: (happy) I'm going to learn to draw. Give me a session.
+- !answer:path_survival&!looked at 80: (thinking) You know what? It still looks like a prototype.
+- !answer:path_survival&!looked at 86: (happy) I'm going to learn to draw. Give me a session.
+- answer:path_survival&!looked at 74: (thinking) You know what? It still looks like a prototype.
+- answer:path_survival&!looked at 80: (happy) I'm going to learn to draw. Give me a session.
 - answer:path_arsenal at 16: (thinking) A copy of a card ranks it up. No top rank.
 - answer:path_arsenal at 34: (worried) Two cards max. Anything new means letting one go.
 - answer:path_auto at 18: (thinking) New top: rank six. Every gun learns three tricks on the way.
@@ -81,26 +81,46 @@ data (campaign/sessions/*.tres, devsession/, paths/), then regenerate.
 - answer:path_arsenal (thinking) Cards feel good. I want more of them.
 - answer:path_survival (thinking) You're a good scavenger. Suspiciously good.
 - answer:path_auto (thinking) A maxed gun and its passive... I have an idea for next time.
-- (thinking) Next time, I'll have something to show you. A drawing. My first.
+- !looked (thinking) Next time, I'll have something to show you. A drawing. My first.
+- looked (thinking) Next time, something with teeth.
+
+## s2_look: The look
+### Intro
+- (happy) Okay. The drawing I promised. Watch.
+### Cues
+### The landing (seconds after the Pixel pick)
+- at 4: (proud) My first asset! Look at it. LOOK at it.
+- at 9: (thinking) Your turn. Hold still. ...Or don't.
+- at 14: (surprised) That's you. Why are they all you? Fixing!
+- at 19: (guilty) Upside down. They don't mind. I do.
+- at 24: (worried) Too much brick. One second.
+- at 29: (proud) There. That's us now.
+### The landing again (after a no, then Pixel)
+- at 0.3: (happy) Again. Faster this time.
+- at 6.5: (proud) There. Same paint, quicker.
+### Debrief
+### After the pick
+- (happy) It plays. And now it looks like something.
 
 ## s2_03_paint: Fresh paint
 ### Before play (in the chat, at the play gate)
 - (happy) Day two. Type play.
 ### Intro
-- (happy) I learned to draw. Watch this one.
+- !looked (happy) I learned to draw. Watch this one.
+- looked (happy) Same room, new toys. Watch.
 ### Cues
-- at 6.5: (proud) My first asset! Look at it. LOOK at it.
-- at 9: (happy) Okay. You can shoot it now. Gently.
-- at 14: (thinking) Your turn. Hold still. ...Or don't. I can draw moving things now.
-- at 28.5: (surprised) That's you. Why are they all you? Fixing!
-- at 40: (happy) Now the room.
-- at 44.5: (worried) Too much brick. One second.
-- at 55: (proud) The screen too. Boxes with corners!
-- at 62.5: (guilty) They're upside down. They don't mind. I do.
-- mascot:blob at 70: (surprised) I'm... a different colour? I like it.
-- mascot:cursor at 70: (surprised) My arrow looks great.
-- mascot:window at 70: (surprised) New theme. Finally.
-- at 74: (proud) There. That's us now.
+- !looked at 6.5: (proud) My first asset! Look at it. LOOK at it.
+- !looked at 9: (happy) Okay. You can shoot it now. Gently.
+- !looked at 14: (thinking) Your turn. Hold still. ...Or don't. I can draw moving things now.
+- !looked at 28.5: (surprised) That's you. Why are they all you? Fixing!
+- !looked at 40: (happy) Now the room.
+- !looked at 44.5: (worried) Too much brick. One second.
+- !looked at 55: (proud) The screen too. Boxes with corners!
+- !looked at 62.5: (guilty) They're upside down. They don't mind. I do.
+- mascot:blob&!looked at 70: (surprised) I'm... a different colour? I like it.
+- mascot:cursor&!looked at 70: (surprised) My arrow looks great.
+- mascot:window&!looked at 70: (surprised) New theme. Finally.
+- !looked at 74: (proud) There. That's us now.
 - !answer:path_arsenal at 80: (happy) New gun: the laser. It goes through things.
 - answer:path_auto at 90: (happy) And a nova for you. It pops around you.
 - answer:path_arsenal at 11: (happy) Your shotgun's back. Rank three, on me.
@@ -129,7 +149,7 @@ data (campaign/sessions/*.tres, devsession/, paths/), then regenerate.
 ### Debrief
 - won (proud) It looks like a game now. Almost.
 - died (guilty) The paint was still wet. My fault.
-- (happy) I'm... chunky. I love it.
+- !looked (happy) I'm... chunky. I love it.
 - answer:path_auto (thinking) The cards are still in the drawer. Just saying.
 - answer:path_arsenal (thinking) The gems are still in the drawer.
 - answer:path_survival (thinking) The cards are still in the drawer. And the gems.
@@ -198,6 +218,19 @@ data (campaign/sessions/*.tres, devsession/, paths/), then regenerate.
 - Path: Arcade (cards) · Cards. Every gun is a card; upgrade the card, upgrade the gun. · Cards it is. I'll start printing.
 - Path: Auto · Auto. It shoots for you; you pick upgrades and dodge. · Auto! I'll make more enemies. Many more.
 - Path: Survival (scavenger) · Scavenge. Guns on the ground, ammo runs out, kills heal you. · Scavenger. Good. I'll hide guns everywhere.
+
+## fork_look
+- Question: ok. what should it look like? I only finished one.
+- Asked again: which one, then? or no look at all.
+- Pixel art · Chunky sprites, warm colours, a clean outline. All drawn by me, in code. · pixel. ok. hold still, I'm drawing.
+- Minimal · Clean shapes, thin lines, a lot of white. Not built yet. · 
+- Splat · Soft clouds of colour on black. Very fancy. Not built yet. · 
+- No look · No art. Keep the boxes. The desktop stays the way it was. · flat it is. the boxes stay.
+
+## fork_like
+- Question: so. do you like it?
+- Keep the look · Keep it. It looks like a game now. · good. it stays.
+- Try another · Not this one. Show me the styles again. · oh. ok. back to the drawing board.
 
 ## The title (M51b, the version odometer)
 - The boot lands: proud: Landed. Every number there is something we shipped.

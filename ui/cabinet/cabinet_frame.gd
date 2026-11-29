@@ -313,8 +313,9 @@ func marquee_session() -> Array[String]:
 	out[0] = "STAGE %d · " % int(snap.stage)
 	var s := RunState.session
 	var lit := String(snap.get("title", "")).to_upper()
-	if s != null and CampaignDB.index_of(s.id) >= 0:
-		lit = "S%d · %s" % [CampaignDB.index_of(s.id), lit]
+	# M62a: the number the player reads (CampaignDB.number_of); a road chapter (the look) has none.
+	if s != null and s.road == &"" and CampaignDB.number_of(s) >= 0:
+		lit = "S%d · %s" % [CampaignDB.number_of(s), lit]
 	var level: Dictionary = snap.get("parts", {})
 	if int(level.get("of", 0)) > 1:
 		lit += " · PART %d/%d" % [int(level.part), int(level.of)]

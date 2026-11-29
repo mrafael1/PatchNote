@@ -25,13 +25,15 @@ extends RefCounted
 ## (condition_problem(), condition_holds()). M50.2b: give_kept / give_taken (a give step of this
 ## attempt kept the hand / took the card, from the run log), paired (the hand is a built recipe
 ## pair now: a live hand fact, cue lines only; never in a debrief) and made:<fusion id> (that
-## fusion was made in this attempt).
+## fusion was made in this attempt). M62a: looked (the save picked its look at A1, a fork_look
+## answer: Pixel or flat; S8 and S9 then drop their "I'll learn to draw" lines and S9 its install).
 
 const EXPRESSIONS: Array[StringName] = [&"idle", &"happy", &"proud", &"worried", &"surprised",
 		&"guilty", &"thinking", &"panic"]
 const OUTCOMES: Array[StringName] = [&"won", &"died", &"stopped"]
 const PLAIN_CONDITIONS: Array[StringName] = [&"won", &"died", &"stopped", &"hit_none", &"hit_lots",
-		&"first_try", &"retry", &"ended", &"fused", &"misfused", &"evolved", &"give_kept", &"give_taken", &"paired"]
+		&"first_try", &"retry", &"ended", &"fused", &"misfused", &"evolved", &"give_kept", &"give_taken", &"paired",
+		&"looked"]
 const PREFIX_CONDITIONS: Array[String] = ["mascot:", "answer:", "event:", "dash:", "dash_aim:",
 		"attempts:", "died_in:", "made:"]
 ## The context key each condition reads (a "!" condition fails without it, too).
@@ -40,7 +42,7 @@ const KEYS := {"won": "outcome", "died": "outcome", "stopped": "outcome", "ended
 		"attempts:": "attempt", "answer:": "shipped", "mascot:": "mascot", "event:": "events",
 		"dash:": "dash", "dash_aim:": "dash_aim", "died_in:": "attempts_by_session",
 		"fused": "fused", "misfused": "misfused", "evolved": "evolved", "give_kept": "give_kept", "give_taken": "give_taken",
-		"paired": "paired", "made:": "made"}
+		"paired": "paired", "made:": "made", "looked": "looked"}
 ## Hits taken at or above this are "hit_lots".
 const HIT_LOTS := 3
 
@@ -222,7 +224,7 @@ static func _holds(cond: StringName, ctx: Dictionary) -> bool:
 					or bool(ctx.get("moved_on", false)))
 		&"fused", &"misfused", &"evolved":   # M50.1b: a fusion / the misfuse; M50.4c1: an evolution
 			return bool(ctx.get(String(cond), false))
-		&"give_kept", &"give_taken", &"paired":   # M50.2b
+		&"give_kept", &"give_taken", &"paired", &"looked":   # M50.2b; M62a: looked
 			return ctx.has(String(cond)) and bool(ctx.get(String(cond)))
 	if w.begins_with("made:"):   # M50.2b: that fusion was made this attempt
 		return ctx.has("made") and w.trim_prefix("made:") in (ctx.made as Array)

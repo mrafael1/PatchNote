@@ -152,6 +152,17 @@ const STAGE_SETS_DIR := "res://levels/stages/"
 ## M60b: what the AI says when a boot or Continue lands on this chapter (Line syntax), with no
 ## gate: the sim runs while it is said. Empty: nothing.
 @export var resume: PackedStringArray = []
+## M62a (PLAN v10 0.10.2, "The road"): a road chapter plays only on its road (fork_road's answer,
+## CampaignDB.on_road): &"assets" right after X1 when the player picked how it looks first,
+## &"gameplay" where the look lands on the other road (before S9; also a save with no road).
+## &"" (every other session): always. A road chapter is a flow chapter.
+@export var road: StringName = &""
+## M62a (PLAN v10 0.10.2 A2, "The look lands"): the cues a look pick plays (LookBeats injects them
+## into the SessionRunner): Cue syntax, every one an `at` cue whose time counts from the pick.
+## `skin`, `spawn` (specimens too), `release` and `say` only. `reland`: the same, faster, when the
+## look is picked again after a "no" (A3).
+@export var land: PackedStringArray = []
+@export var reland: PackedStringArray = []
 
 @export_group("After")
 @export var fork: StringName = &""
@@ -275,6 +286,17 @@ func adds_basic(b: StringName) -> bool:
 		if c.problem == "" and c.action == &"add" and c.target == b:
 			return true
 	return false
+
+
+## M62a: the landing's cues, freshly parsed (LookBeats moves each one's time to the pick's moment,
+## so they are never the cached parse): `land`, or `reland` when `again` (falls back to `land`).
+func land_cues(again := false) -> Array[Cue]:
+	return Cue.parse_all(reland if again and not reland.is_empty() else land)
+
+
+## M62a: the actions a landing may cue (presentation, plus the specimen and the few enemies).
+const LAND_ACTIONS: Array[StringName] = [&"say", &"skin", &"spawn", &"release"]
+const ROADS: Array[StringName] = [&"", &"assets", &"gameplay"]
 
 
 ## M60b: the beat saved when this chapter is done ("" when it lists none).
@@ -588,6 +610,7 @@ func problems() -> Array[String]:
 			out.append("%s: %s" % [where, l.problem])
 	out.append_array(_voice_problems(where))
 	out.append_array(_flow_problems(where))
+	out.append_array(_land_problems(where))
 	for c in cue_list():
 		if c.problem != "":
 			out.append("%s: %s" % [where, c.problem])
@@ -780,6 +803,66 @@ func _flow_problems(where: String) -> Array[String]:
 	return out
 
 
+## M62a (PLAN v10 0.10.2 A1-A3): a road chapter is a flow chapter on a known road; a landing is
+## `at` cues of LAND_ACTIONS on a flow chapter that asks fork_look, its skin targets known, each
+## specimen released later in the same list, every line fitting the bubble.
+func _land_problems(where: String) -> Array[String]:
+	var out: Array[String] = []
+	if not road in ROADS:
+		out.append("%s: unknown road %s (%s)" % [where, road, ROADS])
+	elif road != &"" and not flow:
+		out.append("%s: a road chapter is a flow chapter" % where)
+	if land.is_empty():
+		if not reland.is_empty():
+			out.append("%s: reland needs land" % where)
+		return out
+	if not flow or not &"fork_look" in asked_forks():
+		out.append("%s: a landing needs a flow chapter that asks fork_look" % where)
+	if skin != &"":
+		out.append("%s: a landing chapter has no skin of its own (the pick puts the look on)" % where)
+	for pair: Array in [["land", land_cues(false)], ["reland", Cue.parse_all(reland)]]:
+		var list: Array[Cue] = pair[1]
+		for c in list:
+			var at := "%s: %s '%s'" % [where, pair[0], c.source]
+			if c.problem != "":
+				out.append("%s: %s" % [at, c.problem])
+				continue
+			if c.when != &"at":
+				out.append("%s: a landing cue is an 'at' cue" % at)
+			if not c.action in LAND_ACTIONS:
+				out.append("%s: a landing cues %s only" % [at, LAND_ACTIONS])
+			elif c.action == &"spawn" and c.specimen:
+				var base := EnemyDB.base_of(c.archetype) if EnemyDB.has(c.archetype) else &""
+				if not base in SPECIMEN_BASES:
+					out.append("%s: only a walker can be a specimen (%s)" % [at, SPECIMEN_BASES])
+				if not _released(list, c):
+					out.append("%s: a specimen is never released" % at)
+			elif c.action == &"release" and not _specimen_before(list, c):
+				out.append("%s: release needs an earlier specimen spawn" % at)
+			elif c.action == &"say":
+				if reads_outcome(c.line.when) or reads_event(c.line.when):
+					out.append("%s: a landing line cannot depend on the outcome or an event" % at)
+				elif Mascot.bubble_rows(SessionRunner.with_keys(c.line).text) > BUBBLE_ROWS:
+					out.append("%s: takes more than %d bubble rows" % [at, BUBBLE_ROWS])
+	return out
+
+
+## M62a: specimen spawn `sp` has a release at its time or later (no condition, or its own).
+static func _released(list: Array[Cue], sp: Cue) -> bool:
+	for r in list:
+		if r.action == &"release" and r.value >= sp.value and (r.cond == "" or r.cond == sp.cond):
+			return true
+	return false
+
+
+## M62a: release `r` has a specimen spawn at its time or earlier.
+static func _specimen_before(list: Array[Cue], r: Cue) -> bool:
+	for sp in list:
+		if sp.action == &"spawn" and sp.specimen and sp.value <= r.value:
+			return true
+	return false
+
+
 ## M50.4c1: the evolution cue times (Auto's; they need the evolve basic).
 const EVOLVE_WHENS: Array[StringName] = [&"evolve_ready", &"evolved", &"nerfed"]
 ## The enemy bases a `spawn ... specimen` may name (a walker: the chaser and the scripts
@@ -872,6 +955,8 @@ func _skin_problems(where: String) -> Array[String]:
 	for l in reveal_line_list():
 		if l.problem != "":
 			out.append("%s: reveal_lines: %s" % [where, l.problem])
+	for c in land_cues(false) + Cue.parse_all(reland):   # M62a: a landing's `skin enemies` counts
+		enemies_cue = enemies_cue or (c.problem == "" and c.action == &"skin" and c.target == &"enemies")
 	if not reveal_lines.is_empty() and not enemies_cue:
 		out.append("%s: reveal_lines need a 'skin enemies' cue" % where)
 	return out

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="Change" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://devsession/change.gd" id="1"]
+[ext_resource type="Script" path="res://devsession/mockup_take.gd" id="2"]
+
+[sub_resource type="Resource" id="take"]
+script = ExtResource("2")
+id = &"pixel"
+title = "PIXEL"
+line = "pixel. ok. hold still, I'm drawing."
+tape = &"fight"
+tape_look = &"pixel"
+
+[resource]
+script = ExtResource("1")
+id = &"look_pixel"
+title = "Pixel art"
+pitch = "Chunky sprites, warm colours, a clean outline. All drawn by me, in code."
+kind = &"skin"
+bump = &"patch"
+take = SubResource("take")

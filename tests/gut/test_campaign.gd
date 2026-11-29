@@ -62,18 +62,28 @@ func _session(id: StringName, goal := SessionDef.SURVIVE, value := 10.0) -> Sess
 
 func test_the_campaign_has_no_problems() -> void:
 	assert_eq(CampaignDB.problems(), [] as Array[String])
-	assert_eq(CampaignDB.size(), 12)
+	# M62a: 12 sessions plus the look's two road chapters (s1_look after S3 on the assets road,
+	# s2_look before S9 on the other); the player's numbers skip them (number_of).
+	assert_eq(CampaignDB.size(), 14)
 	assert_eq(CampaignDB.session(0).id, &"s1_00_nothing", "S0: nothing")
 	assert_eq(CampaignDB.index_of(&"s1_03_shooting"), 3)
-	assert_eq(CampaignDB.session(4).id, &"s1_04_level")
-	assert_eq(CampaignDB.session(5).id, &"s1_05_wrong")
-	assert_eq(CampaignDB.session(6).id, &"s1_06_playground", "S6 ends Stage 1 (M42)")
-	assert_eq(CampaignDB.session(7).id, &"s2_01_tryout", "S7 opens Stage 2 (M43)")
-	assert_eq(CampaignDB.session(8).id, &"s2_02_day_one", "S8 (M47)")
-	assert_eq(CampaignDB.session(9).id, &"s2_03_paint", "S9 (M48b)")
-	assert_eq(CampaignDB.session(10).id, &"s2_04_levels", "S10 (M50.3c)")
-	assert_eq(CampaignDB.session(11).id, &"s2_05_depth", "S11 (M51)")
-	assert_null(CampaignDB.session(12))
+	assert_eq(CampaignDB.session(4).id, &"s1_look", "the look, X1=ASSETS (M62a)")
+	assert_eq(CampaignDB.session(5).id, &"s1_04_level")
+	assert_eq(CampaignDB.session(6).id, &"s1_05_wrong")
+	assert_eq(CampaignDB.session(7).id, &"s1_06_playground", "S6 ends Stage 1 (M42)")
+	assert_eq(CampaignDB.session(8).id, &"s2_01_tryout", "S7 opens Stage 2 (M43)")
+	assert_eq(CampaignDB.session(9).id, &"s2_02_day_one", "S8 (M47)")
+	assert_eq(CampaignDB.session(10).id, &"s2_look", "the look, X1=GAMEPLAY (M62a)")
+	assert_eq(CampaignDB.session(11).id, &"s2_03_paint", "S9 (M48b)")
+	assert_eq(CampaignDB.session(12).id, &"s2_04_levels", "S10 (M50.3c)")
+	assert_eq(CampaignDB.session(13).id, &"s2_05_depth", "S11 (M51)")
+	assert_null(CampaignDB.session(14))
+	for n in 12:
+		var ids := []
+		for i in CampaignDB.size():
+			if CampaignDB.session(i).road == &"" and CampaignDB.number_of(CampaignDB.session(i)) == n:
+				ids.append(CampaignDB.session(i).id)
+		assert_eq(ids.size(), 1, "one S%d" % n)
 	assert_null(CampaignDB.cooking(), "M47: nothing cooks")
 
 
@@ -389,15 +399,23 @@ func test_s6_retry_does_not_play_the_ending() -> void:
 func test_done_campaign_shows_to_be_continued() -> void:
 	SaveGame.go_live(TEST_PATH, true)
 	assert_eq(CampaignDB.cooking_index(), CampaignDB.size(), "M47: no cooking session")
+	# M62a: the save's own way through (no road picked: the gameplay road, s2_look before S9).
+	var played: Array[StringName] = []
 	for i in CampaignDB.size():
-		assert_false(CampaignDB.is_done(), "not done before session %d" % i)
-		if CampaignDB.session(i).id == &"s2_01_tryout":
+		if CampaignDB.is_done():
+			break
+		var s := CampaignDB.current()
+		played.append(s.id)
+		if s.id == &"s2_01_tryout":
 			assert_eq(SaveGame.version().label(), "v0.7.0")
-			assert_eq(CampaignDB.version_after(CampaignDB.session(i)).label(), "v0.8.0", "S7: v0.8.0")
-		CampaignDB.complete(CampaignDB.session(i))
+			assert_eq(CampaignDB.version_after(s).label(), "v0.8.0", "S7: v0.8.0")
+		CampaignDB.complete(s)
 	assert_true(CampaignDB.is_done())
-	assert_eq(SaveGame.version().label(), "v0.8.4", "S8, S9, S10 (M50.3c) and S11 (M51) are patches")
-	assert_true(StartScreen.campaign_line().ends_with("v0.8.4 · to be continued"), StartScreen.campaign_line())
+	assert_false(&"s1_look" in played, "the assets road's look is passed by")
+	assert_true(&"s2_look" in played)
+	assert_eq(played.size(), CampaignDB.size() - 1)
+	assert_eq(SaveGame.version().label(), "v0.8.5", "S8, the look (M62a), S9, S10 (M50.3c) and S11 (M51) are patches")
+	assert_true(StartScreen.campaign_line().ends_with("v0.8.5 · to be continued"), StartScreen.campaign_line())
 	assert_eq(StartScreen.continue_target(), StartScreen.GAME_SCENE)
 	assert_eq(CookingScreen.after_campaign_scene(), StartScreen.TITLE_SCENE, "nothing cooks: the title")
 	var screen := await _screen()
@@ -644,7 +662,7 @@ func test_a_won_session_asks_its_fork_then_shows_its_notes() -> void:
 	var game := await _game(&"s1_03_shooting")
 	# M61: X1 is answered on its cards in play; with it answered (no bump of its own), the cap's
 	# fallback debrief asks the dash as before.
-	(SaveGame.state().shipped as Array).append("road_assets")
+	(SaveGame.state().shipped as Array).append("road_gameplay")
 	game.run_loop.goal_clock = 120.0
 	await wait_physics_frames(int(Tuning.report_delay * 60) + 5)
 	assert_true(game.debrief.is_open())

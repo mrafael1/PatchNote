@@ -21,6 +21,11 @@ extends Resource
 ## M61: false: a save that finished its session without answering it is never asked it later
 ## (CampaignDB.late_forks skips it). X1's road is only asked at its beat.
 @export var late := true
+## M62a (PLAN v10 0.10.2 A3): options shown only when a flow chapter asks this fork again (FlowAsks
+## .again): fork_look's FLAT card comes back with the row after a "no". They count in `options`.
+@export var again_options: Array[StringName] = []
+## M62a: the question when the fork is asked again in the same chapter ("" = `question`).
+@export var again_question := ""
 
 
 ## The options as changes, in order (unknown ids skipped).

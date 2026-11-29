@@ -189,6 +189,11 @@ static func apply_motion(tree: SceneTree) -> void:
 	var on := current != null
 	var interp := on or bool(ProjectSettings.get_setting("physics/common/physics_interpolation", false))
 	if tree.physics_interpolation != interp:
+		if interp:
+			# M62a: a look landing mid-session (A2) turns interpolation on under a live camera:
+			# say physics mode first, as the engine would force it (no warning), as CameraRig does.
+			for cam in tree.root.find_children("*", "Camera2D", true, false):
+				(cam as Camera2D).process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS
 		tree.physics_interpolation = interp
 		if interp:
 			tree.root.propagate_call(&"reset_physics_interpolation")   # no slide from stale ticks
@@ -440,12 +445,21 @@ static func flipped(id: StringName, now := -1.0) -> bool:
 ## `pixel`: the look on, nothing revealed when manual (S9), everything when not. `""`: a
 ## skin a session put on comes off; a CLI / F10 / console choice stays. `--skins=off`:
 ## nothing. A retry of S9 replays the transformation (the state is reset here).
-static func apply_session(session: Resource) -> void:
+## M62a (PLAN v10 0.10.2 A1-A3): `picked` is the look the save picked at A1 (CampaignDB.look_pick,
+## handed in by Main: Skins reads no save): `pixel` puts Pixel on whole in every session (S9's own
+## install is skipped by its data), `flat` keeps every session flat (S9 to S11 too), `""` follows
+## the session as before.
+static func apply_session(session: Resource, picked: StringName = &"") -> void:
 	if disabled:
 		return
 	var want: StringName = StringName(String(session.get(&"skin"))) if session != null and session.get(&"skin") != null else &""
+	var manual: bool = session != null and session.get(&"look_reveal") == &"manual"
+	if picked == &"pixel":
+		want = &"pixel"
+		manual = false
+	elif picked == &"flat":
+		want = &""
 	if want == &"pixel":
-		var manual: bool = session.get(&"look_reveal") == &"manual"
 		if current != pixel():
 			_swap(pixel(), null)
 			_by_session = true   # M48b review: a CLI / F10 Pixel stays the player's, not the session's
@@ -459,6 +473,27 @@ static func apply_session(session: Resource) -> void:
 		_swap(null, null)
 	else:
 		reveal_all()   # a kept CLI / F10 look: whole again after a manual session
+
+
+## M62a (PLAN v10 0.10.2 A2): the look picked at A1 starts landing: Pixel on with nothing drawn
+## by it yet (the landing's `skin` cues reveal it piece by piece, as S9's do). A pick of Pixel
+## again (after A3's "no") starts over from nothing. The session owns it (a later session with
+## no look takes it off, as apply_session does). `--skins=off`: nothing.
+static func land_pixel() -> void:
+	if disabled:
+		return
+	_by_session = true
+	var fresh := current != pixel()
+	reset_reveal(true)   # nothing drawn by it before it is on (no full-look frame)
+	if fresh:
+		_swap(pixel(), null)
+
+
+## M62a (A1's FLAT): no look. The flat dev desktop and the flat shapes come back.
+static func drop_look() -> void:
+	if disabled:
+		return
+	use(null)
 
 
 ## Bumps `version` (a RectVisual re-reads its id), redraws the SKINNED group (and `root`'s

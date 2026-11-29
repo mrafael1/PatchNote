@@ -103,7 +103,8 @@ func test_s8_validates_in_the_campaign() -> void:
 	var s := CampaignDB.get_session(S8)
 	assert_eq(s.problems(), [] as Array[String])
 	assert_eq(CampaignDB.problems(), [] as Array[String])
-	assert_eq(CampaignDB.index_of(S8), 8, "after S7 (D4); S9 follows since M48b")
+	assert_eq(CampaignDB.index_of(S8), 9, "after S7 (D4); S9 follows since M48b (M62a: s2_look between)")
+	assert_eq(CampaignDB.number_of(s), 8)
 	# M47.6d2 (PLAN v9.4 0.8, design 3): a fixed set per path, no survive clock; a hidden cap.
 	assert_eq([s.stage, s.path, s.goal, s.end_kinds(), s.time_limit, s.hp_floor, s.bump, s.fork],
 			[2, &"fork:fork_path", SessionDef.CLEAR, [SessionDef.CLEAR] as Array[StringName], 180.0, 0, &"patch", &""])
@@ -310,8 +311,9 @@ func test_the_conditioned_intro_and_cues_load_per_path() -> void:
 			assert_eq(intro.any(func(t: String) -> bool: return t.begins_with(mine[q])), q == p, "%s intro, %s line" % [p, q])
 		var cues := s.cue_list().filter(func(c: Cue) -> bool: return Line.condition_holds(c.cond, ctx))
 		for c: Cue in cues:
-			assert_true(c.cond == "" or c.cond == "answer:path_%s" % p
-					or (c.cond.begins_with("!answer:path_") and c.cond != "!answer:path_%s" % p), "%s: %s" % [p, c.cond])
+			var cond := c.cond.trim_suffix("&!looked")   # M62a: the drawing promise, before a look only
+			assert_true(cond == "" or cond == "!looked" or cond == "answer:path_%s" % p
+					or (cond.begins_with("!answer:path_") and cond != "!answer:path_%s" % p), "%s: %s" % [p, c.cond])
 		await _s8(p)
 		assert_eq(RunState.live_path(), p)
 		var start := "revolver:1" if p == &"survival" else "pistol:1"   # M47.6d1: Survival's revolver
@@ -511,7 +513,8 @@ func test_s8_promises_a_drawing_per_path_before_the_goal() -> void:
 				times.append(c.value)
 		assert_eq(times, want[p], String(p))
 		assert_lt(float(times[1]), 90.0, "%s: before the gate's 90 s median clear" % p)
-	assert_eq(s.debrief[s.debrief.size() - 1], "thinking: Next time, I'll have something to show you. A drawing. My first.")
+	assert_eq(s.debrief[s.debrief.size() - 2], "!looked thinking: Next time, I'll have something to show you. A drawing. My first.")
+	assert_eq(s.debrief[s.debrief.size() - 1], "looked thinking: Next time, something with teeth.", "M62a: the look already landed")
 	assert_eq([s.look, s.skin, s.fork, s.more_forks], ["", &"", &"", [] as Array[StringName]], "no look, no try-on, no fork")
 	assert_false(s.cue_list().any(func(c: Cue) -> bool: return c.action in [&"look", &"skin"]))
 

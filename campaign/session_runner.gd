@@ -472,6 +472,31 @@ func inject(text: String) -> Cue:
 	return c
 
 
+## M62a (PLAN v10 0.10.2 A2): adds a parsed cue to this runner (LookBeats' landing, its time
+## already moved to the pick's moment). It fires on the goal clock like the session's own; its
+## condition is checked here, once (a failing one is never added). False when it was not added.
+func add_cue(c: Cue) -> bool:
+	if c == null or c.problem != "" or not Line.condition_holds(c.cond, CampaignDB.line_context(session)):
+		return false
+	_cues.append(c)
+	_fired.append(false)
+	return true
+
+
+## M62a: an added cue has fired (or expired); false for one this runner does not hold.
+func cue_done(c: Cue) -> bool:
+	var i := _cues.find(c)
+	return i < 0 or _fired[i]
+
+
+## M62a: the transformation's bookkeeping starts over (a look picked again after A3's "no" lands
+## again: `skin enemies` arms once more and each enemy is met again). Sim-side, as the rest.
+func rearm_skin() -> void:
+	_disarm_enemies()
+	_enemies_armed = false
+	_met.clear()
+
+
 ## M47.6c1 (design 2.6): enemies the unfired `at` / `kills` spawn cues will still add (both
 ## always fire: time runs and kills only grow). A cue keyed on anything else never holds a
 ## clear ending, nor does a specimen.

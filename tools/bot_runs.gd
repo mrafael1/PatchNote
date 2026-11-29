@@ -1218,17 +1218,23 @@ static func answer_ask(game: Node, pick_seed: int, div: Array, by_id := {}) -> b
 		return false
 	var f: Resource = asks.get(&"fork")
 	var fork_id: StringName = f.get(&"id")
-	var options: Array = f.call(&"changes")
+	# M62a: the open ask's cards (FlowAsks.options: the again options only on a re-ask) and the
+	# ones that can be picked (a "not built yet" card never is). The divisor grows with every ask,
+	# so an ask that comes back (A3's "no") is not tied to its first answer and the loop ends
+	# (past the seed, every ask takes its first pickable card: Pixel, yes). --answer= names the
+	# first ask of a fork only.
+	var options: Array = asks.get(&"options")
+	var pickable: Array = asks.call(&"pickable")
 	if FORK_DIV.has(fork_id):
 		div[0] = FORK_DIV[fork_id]
-	var index := posmod(floori(float(pick_seed) / float(div[0])), options.size())
-	if by_id.has(fork_id):
-		for k in options.size():
-			if options[k].id == by_id[fork_id]:
-				index = k
-	if not bool(asks.call(&"answer", index)):
+	var pick: Resource = pickable[posmod(floori(float(pick_seed) / float(div[0])), pickable.size())]
+	if by_id.has(fork_id) and int(asks.call(&"times_asked", fork_id)) == 1:
+		for c: Resource in options:
+			if c.get(&"id") == by_id[fork_id] and not bool(c.get(&"unbuilt")):
+				pick = c
+	if not bool(asks.call(&"answer", options.find(pick))):
 		return false   # one already waits for its tick
-	div[0] = int(div[0]) * options.size()
+	div[0] = int(div[0]) * pickable.size()
 	return true
 
 

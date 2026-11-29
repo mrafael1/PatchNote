@@ -280,7 +280,7 @@ static func campaign_line() -> String:
 		line = "%s · to be continued" % SaveGame.version().label()
 	elif CampaignDB.started():
 		var s := CampaignDB.current()
-		line = "Stage %d · Session %d · %s" % [s.stage, CampaignDB.current_index(),
+		line = "Stage %d · Session %d · %s" % [s.stage, CampaignDB.number_of(s),
 				SaveGame.version().label()]
 	else:
 		line = "New campaign"

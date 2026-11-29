@@ -131,8 +131,13 @@ func fork_problems(f: Fork) -> Array[String]:
 	var out: Array[String] = []
 	if f.id == &"":
 		out.append("A fork has no id")
-	if f.options.size() < 2 or f.options.size() > 3:
-		out.append("Fork '%s' has %d options, not 2 or 3" % [f.id, f.options.size()])
+	# M62a: an again option (shown only when the fork is asked again) comes on top of the 2 or 3.
+	var first := f.options.filter(func(o: StringName) -> bool: return not o in f.again_options).size()
+	if first < 2 or first > 3 or f.options.size() > 4:
+		out.append("Fork '%s' has %d options, not 2 or 3 (plus one again option)" % [f.id, f.options.size()])
+	for o in f.again_options:
+		if not o in f.options:
+			out.append("Fork '%s': again option '%s' is not one of its options" % [f.id, o])
 	if f.bump != GameVersion.PATCH and f.bump != GameVersion.MINOR:
 		out.append("Fork '%s' has an unknown bump '%s'" % [f.id, f.bump])
 	if f.genre != &"" and GenreDB.get_genre(f.genre) == null:
@@ -218,6 +223,10 @@ func problems(c: Change) -> Array[String]:
 		out.append("Dash-aim change '%s' has no take naming a direction (%s)" % [c.id, Change.DASH_AIMS])
 	if c.kind == &"road" and (c.take == null or not c.take.id in Change.ROADS):
 		out.append("Road change '%s' has no take naming a road (%s)" % [c.id, Change.ROADS])
+	if c.kind == &"skin" and (c.take == null or not c.take.id in Change.SKINS):
+		out.append("Skin change '%s' has no take naming a look (%s)" % [c.id, Change.SKINS])
+	if c.kind == &"like" and (c.take == null or not c.take.id in Change.LIKES):
+		out.append("Like change '%s' has no take naming an answer (%s)" % [c.id, Change.LIKES])
 	if c.take != null and c.take.tape != &"" and Tape.named(c.take.tape) == null:
 		out.append("Change '%s' names a missing tape '%s'" % [c.id, c.take.tape])
 	if c.kind == &"path" and (c.take == null or not PathDB.has(c.take.id)):

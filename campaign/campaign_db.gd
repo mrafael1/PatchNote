@@ -104,6 +104,27 @@ func get_session(id: StringName) -> SessionDef:
 	return session(index_of(id))
 
 
+## The session `id` of campaign `c` (problems() checks any campaign), or null.
+static func get_session_in(c: CampaignDef, id: StringName) -> SessionDef:
+	for s in c.sessions:
+		if s != null and s.id == id:
+			return s
+	return null
+
+
+## M62a: the session's number as the player reads it ("S9"): its place in the campaign, the road
+## chapters before it not counted (they are beats of the one flow, not sessions). -1: not listed.
+func number_of(s: SessionDef) -> int:
+	var i := index_of(s.id) if s != null else -1
+	if i < 0:
+		return -1
+	var n := i
+	for j in i:
+		if session(j).road != &"":
+			n -= 1
+	return n
+
+
 ## Everything wrong with the campaign: each session's own problems, then the order:
 ## unique ids, stages never going back, each fork asked once, every "fork:" field asked
 ## by an earlier session, every stage titled, died_in: naming a session, and (PLAN v9
@@ -146,7 +167,9 @@ func problems(c: CampaignDef = campaign) -> Array[String]:
 			if mine.has(f):
 				continue
 			mine[f] = true
-			if forks.has(f):
+			# M62a: the look's chapters ask the same forks on the two roads; only one of them plays.
+			var other := get_session_in(c, forks.get(f, &""))
+			if forks.has(f) and not (other != null and other.road != &"" and s.road != &"" and other.road != s.road):
 				out.append("campaign: fork %s is asked twice (%s, %s)" % [f, forks[f], s.id])
 			forks[f] = s.id
 	var upgrades := c.sessions.filter(func(s: SessionDef) -> bool: return s != null and s.chat == SessionDef.CHAT_UPGRADE)
@@ -276,8 +299,50 @@ func _save_index() -> int:
 	for d: Variant in (camp.done as Array):
 		if stub and StringName(String(d)) in STUB_DONE:
 			continue
-		furthest = maxi(furthest, index_of(StringName(String(d))))
-	return furthest + 1
+		var at := index_of(StringName(String(d)))
+		if session(at) != null and session(at).road != &"":
+			continue   # M62a: a road chapter is a detour; the main line goes on after the session before it
+		furthest = maxi(furthest, at)
+	return _on_road_from(furthest + 1)
+
+
+## M62a: the first session at or after index i that plays on the save's road (a road chapter
+## off the road, or one already done, is passed by).
+func _on_road_from(i: int, shipping: Array[StringName] = []) -> int:
+	while session(i) != null and not _due(session(i), shipping):
+		i += 1
+	return i
+
+
+## M62a: session s plays now: not a road chapter, or one on the save's road not done yet.
+func _due(s: SessionDef, shipping: Array[StringName] = []) -> bool:
+	if s.road == &"":
+		return true
+	return on_road(s, shipping) and not String(s.id) in (SaveGame.campaign().get("done", []) as Array)
+
+
+## M62a (PLAN v10 0.10.2, "The road"): road chapter s is on the save's road. `assets`: X1 picked
+## how it looks first; `gameplay`: anything else (how it plays first, or no road: a save that
+## passed B6 before X1, a tool's jump), so a look always lands before S9. `shipping`: change ids
+## about to ship with the session being completed (its road is not in the save yet).
+func on_road(s: SessionDef, shipping: Array[StringName] = []) -> bool:
+	if s == null or s.road == &"":
+		return true
+	var first := road_first()
+	for id in shipping:
+		var c := ChangeDB.get_change(id)
+		if c != null and c.kind == &"road" and c.take != null:
+			first = c.take.id
+	return (first == &"assets") == (s.road == &"assets")
+
+
+## M62a: the session after s on the save's road (null past the end): the next one in the list,
+## a road chapter off the road or already done passed by. `shipping`: as on_road.
+func next_after(s: SessionDef, shipping: Array[StringName] = []) -> SessionDef:
+	var i := index_of(s.id) if s != null else -1
+	if i < 0:
+		return null
+	return session(_on_road_from(i + 1, shipping))
 
 
 ## M47 (D3): the save finished a stub session in STUB_DONE and nothing after it: a STUB_DONE
@@ -346,6 +411,15 @@ static func road_first() -> StringName:
 	return c.take.id if c != null and c.take != null else &""
 
 
+## M62a (PLAN v10 0.10.2 A1-A3): the look the save picked, its fork_look answer: &"pixel", &"flat"
+## (no look: the dev desktop), &"" before A1 (Skins.apply_session then follows each session's own
+## skin, as before v10). Presentation reads it at boot (Main -> Skins); no gameplay system does.
+static func look_pick() -> StringName:
+	var f := ChangeDB.get_fork(&"fork_look")
+	var c := f.answer() if f != null else null
+	return c.take.id if c != null and c.take != null else &""
+
+
 ## Is the save stub-era (M47, D3)? Tests and the report read it.
 func stub_era() -> bool:
 	return _stub_era(SaveGame.campaign())
@@ -400,8 +474,9 @@ func opening_due() -> bool:
 ## by chapter). A chapter is the checkpoint: when it is done its last beat is saved, and a Continue
 ## resumes at the start of the chapter after it.
 ## M61: x1_road (B6's chapter asks X1 after its kills) closes the basics.
+## M62a: a1_style, a2_land, a3_like (the look's chapter, on either road).
 const BEATS: Array[String] = ["o4_joy", "b1_square", "b2_movement", "b3_enemies", "b4_fix", "b5_again",
-		"b6_gun", "x1_road"]
+		"b6_gun", "x1_road", "a1_style", "a2_land", "a3_like"]
 
 
 ## M60b: where beat `id` sits in BEATS (-1: none or unknown).
@@ -550,6 +625,8 @@ func answer_earlier_forks(id: StringName) -> void:
 	if i < 0:
 		return
 	for j in i:
+		if session(j).road != &"":
+			continue   # M62a: a jump picks no look (the session's own skin plays, as before v10)
 		for f in session(j).asked_forks():
 			var fork := ChangeDB.get_fork(f)
 			if fork != null and not fork.is_answered() and not fork.changes().is_empty():
@@ -642,7 +719,7 @@ func line_context(s: SessionDef, outcome: StringName = &"", hits := -1, events: 
 		moved_on := false) -> Dictionary:
 	var ctx := {"attempt": attempt(s.id), "mascot": SaveGame.mascot(), "shipped": SaveGame.shipped(),
 			"events": events, "dash": Unlocks.dash_answer(), "dash_aim": Unlocks.dash_aim_answer(),
-			"attempts_by_session": SaveGame.campaign().attempts}
+			"attempts_by_session": SaveGame.campaign().attempts, "looked": look_pick() != &""}
 	if outcome != &"":
 		ctx.outcome = outcome
 		ctx.moved_on = moved_on
@@ -696,8 +773,11 @@ func complete(s: SessionDef, pick: Change = null, more_picks: Array[Change] = []
 		ships.append(c.id)
 		if c.kind == &"mascot":
 			SaveGame.set_mascot(c.take.id)
-	var after := session(index_of(s.id) + 1)
-	SaveGame.campaign_done(s.id, s.bump, ships, index_of(s.id) + 1, after.id if after != null else &"")
+	# M62a: the next session on the save's road (a road chapter is passed by off its road), read
+	# with this session's picks: S3's road ships here.
+	var after := next_after(s, ships)
+	SaveGame.campaign_done(s.id, s.bump, ships, index_of(after.id) if after != null else size(),
+			after.id if after != null else &"")
 	# M60b (PLAN v10 0.10.3): a flow chapter saves its last beat, by its own way on or a debrief's.
 	if s.flow and s.done_beat() != "":
 		SaveGame.set_campaign_beat(s.done_beat())

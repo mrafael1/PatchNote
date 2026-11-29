@@ -103,9 +103,10 @@ func _debrief() -> DebriefScreen:
 # --- Data ----------------------------------------------------------------------------------
 
 func test_s11_follows_s10_and_is_the_last() -> void:
-	assert_eq(CampaignDB.index_of(S11), 11)
-	assert_eq(CampaignDB.size(), 12, "S11 is the last session")
-	assert_eq(CampaignDB.session(11).id, S11)
+	assert_eq(CampaignDB.number_of(CampaignDB.get_session(S11)), 11, "M62a: the look chapters are not counted")
+	assert_eq(CampaignDB.index_of(S11), 13)
+	assert_eq(CampaignDB.size(), 14, "S11 is the last session")
+	assert_eq(CampaignDB.session(13).id, S11)
 	var s := CampaignDB.get_session(S11)
 	assert_eq(s.problems(), [] as Array[String])
 	assert_eq(CampaignDB.problems(), [] as Array[String], "nothing in the campaign is unbuilt or wrong")

@@ -235,7 +235,7 @@ func test_an_answer_lands_on_the_next_tick_then_the_dash_then_the_chapter_ends_w
 	assert_true(SaveGame.has_shipped(&"dashdir_aim"))
 	assert_eq(CampaignDB.road_first(), &"gameplay", "the branch is recorded")
 	assert_eq(SaveGame.campaign_beat(), "x1_road")
-	assert_eq(CampaignDB.current().id, S4, "both roads go on into S4")
+	assert_eq(CampaignDB.current().id, S4, "GAMEPLAY goes on into S4 (ASSETS into s1_look first, M62a)")
 
 
 func test_the_takes_line_acknowledges_the_pick() -> void:
@@ -357,9 +357,10 @@ func test_a_live_b6_ships_the_chat_after_its_asks_then_s4_swaps_in() -> void:
 	var h := await _live(S3)
 	var g := h.game
 	await _kill_the_three(g)
+	# M62a: GAMEPLAY first (ASSETS now leads to the look's chapter, s1_look), then grapple and aim.
 	for i in 3:
 		assert_gte(await _until_open(g), 0, "ask %d" % (i + 1))
-		g.flow_asks.answer(i % 2)
+		g.flow_asks.answer([1, 1, 0][i])
 		await wait_physics_frames(1)
 	for f in 600:
 		if g.flow_over:
@@ -390,6 +391,6 @@ func test_a_live_b6_ships_the_chat_after_its_asks_then_s4_swaps_in() -> void:
 		s4_lines.append(l.text)
 	assert_false(b6_lines.any(func(t: String) -> bool: return s4_lines.has(t)),
 			"B6's stale lines stay in B6: S4 opens on its own intro (the bot's S4 reactions)")
-	assert_eq(CampaignDB.road_first(), &"assets")
+	assert_eq(CampaignDB.road_first(), &"gameplay")
 	assert_true(SaveGame.has_shipped(&"dash_grapple"), "the dash's second card")
 	assert_true(SaveGame.has_shipped(&"dashdir_aim"))

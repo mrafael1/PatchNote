@@ -312,7 +312,7 @@ func open(p_session: SessionDef, run_outcome: StringName, hits: int, p_events: A
 	moved_on = false
 	_asked = &""
 	said.clear()
-	_title.text = "SESSION %d · %s" % [CampaignDB.index_of(session.id), session.title.to_upper()]   # S0 is the first
+	_title.text = "SESSION %d · %s" % [CampaignDB.number_of(session), session.title.to_upper()]   # S0 is the first
 	_clear(_body)
 	_clear(_cards)
 	_clear(_buttons)
@@ -934,7 +934,8 @@ func _finish() -> void:
 		_notes.text = notes_text(session, picked, more_picks())
 		if style == POLISHED:   # M47.4: the notes as a changelog (the text stays for tests)
 			_show_changelog(session, picked, more_picks())
-		var last := CampaignDB.index_of(session.id) + 1 >= CampaignDB.size()
+		# M62a: no session left on the save's road (a draft outside the campaign is never the last).
+		var last := CampaignDB.index_of(session.id) >= 0 and CampaignDB.next_after(session) == null
 		var label := LAST if last else NEXT
 		_add_button(label, func() -> void: choose(label))
 	_buttons_msec = Time.get_ticks_msec()

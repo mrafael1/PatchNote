@@ -1,4 +1,15 @@
-# Next playtest (G15): M61, choice cards and tapes (X1), on top of M60a + M60b
+# Next playtest (G15): M62a, the look (A1-A3), on top of M61
+
+Play B6 and pick **ASSETS** at "what first?" (the look comes right after); or pick **GAMEPLAY** and play on to S8 (the look comes right before S9).
+- **A1: "ok. what should it look like?"** Three cards: **PIXEL**, **MINIMAL** and **SPLAT**. Minimal and Splat are dimmed with NOT BUILT YET; they do not open and cannot be picked. 1 (or a click) opens PIXEL with its clip.
+- **A2: the look lands, live.** Pick Pixel: first one enemy is drawn (it holds still, then you may shoot it), then you, then your shots and the enemies, three more enemies to fight, then the room, then the window's frame and the chat, then the AI's body. On the way the AI's bugs show: everyone drawn as you for a moment, things upside down, too much brick. About 30 seconds.
+- **A3: "so. do you like it?"** once the arena is empty again. **Yes** keeps it and the game goes on in Pixel. **No** brings the row back with a 4th card, **FLAT** (no look: the boxes stay), and Pixel marked CURRENT. Pixel again lands it again, faster (about 6 s), and asks again; FLAT takes the look off for good.
+- **After it:** every session is drawn whole in your look from its first frame (S4 with its square in the middle), or stays flat everywhere (S9 to S11 too). On the gameplay road S8 no longer promises "a drawing", and S9 does not install the look a second time.
+- With **reduce flashing** on, the cards open with no grow.
+
+One-liners (defaults taken): is the look its own short chapter right (one per road)? Is 30 s of landing too long or too short? Should FLAT be offered only after a no (as you said), or from the start? The lines are drafts (the same lowercase ones in Stage 2): edit them? Should a FLAT save ever be offered the look again later?
+
+---# Next playtest (G15): M61, choice cards and tapes (X1), on top of M60a + M60b
 
 Play B6 (the gun and three red squares) as below; the rest of G15 (the opening, B1-B5) is unchanged.
 - **After the third kill, the arena stays empty and the AI asks** "ok. what first: how it looks, or how it plays?". Two cards come up at the bottom of the game: **ASSETS** and **GAMEPLAY**. Nothing spawns, and you can still walk around.
