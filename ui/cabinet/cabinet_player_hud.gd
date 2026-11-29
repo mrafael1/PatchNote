@@ -71,8 +71,9 @@ func hearts() -> Array[bool]:
 
 
 ## The hearts go under the feet on the Survival path (its rounds are over the head).
+## M62c: only while the rounds ride the player too; moved elsewhere, the hearts go back up.
 func hearts_under() -> bool:
-	return reading().get("path", {}).get("kind", &"") == &"ammo"
+	return reading().get("path", {}).get("kind", &"") == &"ammo" and HudStyle.place(HudStyle.AMMO) == HudStyle.ON_PLAYER
 
 
 ## The row's top-left in art px from the player's centre.
@@ -175,9 +176,10 @@ func _draw() -> void:
 		var full: bool = r.ready or r.frac >= 1.0
 		CabinetArt.draw_ring(self, -half, RING_R, CELL, CabinetArt.c(&"mint") if full else CabinetArt.c(&"orange"),
 				1.0 if full else r.frac)
-	if mid:
+	if HudStyle.place(HudStyle.AMMO) == HudStyle.ON_PLAYER:   # M62c: the rounds are a piece of their own
 		_draw_rounds()
 	_draw_battery()
+	_draw_count(r.on and mid)
 	var row := hearts()
 	if row.is_empty() or HudStyle.place(HudStyle.HP) != HudStyle.ON_PLAYER:
 		return
@@ -214,6 +216,35 @@ func _draw_rounds() -> void:
 				Vector2(-1, 1), Vector2(1, -1)]:
 			CabinetArt.draw_digits(self, t, at + d * CELL, CELL, ink)
 		CabinetArt.draw_digits(self, t, at, CELL, CabinetArt.hex(C_LOW if bool(r.low) else C_AMMO))
+
+
+## M62c (PLAN v10 0.10.7): the count beside the player when the player put it there: the skull (or
+## the clock) and the number in the kit's digits, right of the dash ring when that rides the player.
+const COUNT_X := 9
+const COUNT_X_RING := 14
+
+
+## The count rides the player: {on, clock, text, zero, at (art px from the player's centre)}.
+func count() -> Dictionary:
+	var c: Dictionary = reading().get("count", {})
+	var on := bool(c.get("on", false)) and HudStyle.place(HudStyle.COUNT) == HudStyle.ON_PLAYER
+	var ring_on := bool(ring().on) and HudStyle.place(HudStyle.DASH) == HudStyle.ON_PLAYER
+	return {"on": on, "clock": c.get("kind", &"bugs") == &"clock", "text": RailState.count_text(c) if on else "",
+			"zero": int(c.get("n", 0)) <= 0, "at": Vector2i(COUNT_X_RING if ring_on else COUNT_X, -4)}
+
+
+func _draw_count(_ring_on: bool) -> void:
+	var c := count()
+	if not c.on:
+		return
+	var at: Vector2i = c.at
+	HudKit.draw_count_icon(self, _px(Vector2(at)), bool(c.clock), CELL)
+	var p := _px(Vector2(at + Vector2i(10, 2)))
+	var t := String(c.text)
+	var ink := CabinetArt.c(&"ink")
+	for d: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
+		CabinetArt.draw_digits(self, t, p + d * CELL, CELL, ink)
+	CabinetArt.draw_digits(self, t, p, CELL, HudKit.count_color(bool(c.zero), bool(c.clock)))
 
 
 func _draw_battery() -> void:

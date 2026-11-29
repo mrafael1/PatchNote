@@ -61,6 +61,10 @@ extends SceneTree
 ## M62b: --hud=<player|panel|plate> puts that HUD style's change (hud_<style>) in the save with no
 ## version bump (a picked style, as A4 ships it, minus the bump an --answer= adds), so a cold run
 ## draws that style. Presentation only: every hash must equal the run without it.
+##
+## M62c: --hud-layout=<bottom|top|side>, --hud-at=<piece>:<place>,... (hp, count, dash, ammo to
+## on_player, in_panel, plate_tl, plate_tr, plate_bl, plate_br) and --hud-genre=<strip|panel> set
+## the player's HUD settings in the run's inert save (HudStyle). Presentation only, the same rule.
 
 var seconds := 120
 var out_path := ""
@@ -81,6 +85,9 @@ var start_at := Vector2.INF          ## --start (M47.6c2): INF = the arena's pla
 var start_tried := Vector2.ZERO      ## --start's dx,dy (M47.7b): ZERO = no tried direction
 var chain := false                   ## --chain (M47.6c2)
 var hud_style := &""                ## --hud (M62b): a picked HUD style, no bump
+var hud_layout := &""               ## --hud-layout (M62c)
+var hud_at := {}                    ## --hud-at (M62c): piece -> place
+var hud_genre := &""                ## --hud-genre (M62c)
 ## M62a: s1_look (the look, after X1 on the assets road): cold for every seed; a chain plays it only
 ## for a seed whose X1 answer is the assets road (on_seed_road). M63a: s1_genre (G1-G2, the gameplay
 ## branch's chapter, road `both`): cold for every seed, and in every seed's chain.
@@ -124,6 +131,15 @@ func _run() -> void:
 					menus.append([-1 if at_hold[0] == "pick" else int(at_hold[0]), int(at_hold[1])])
 		elif arg.begins_with("--hud="):
 			hud_style = StringName(arg.trim_prefix("--hud="))
+		elif arg.begins_with("--hud-layout="):
+			hud_layout = StringName(arg.trim_prefix("--hud-layout="))
+		elif arg.begins_with("--hud-at="):
+			for entry in arg.trim_prefix("--hud-at=").split(",", false):
+				var kv := entry.split(":")
+				if kv.size() == 2:
+					hud_at[StringName(kv[0])] = StringName(kv[1])
+		elif arg.begins_with("--hud-genre="):
+			hud_genre = StringName(arg.trim_prefix("--hud-genre="))
 		elif arg == "--shell":
 			shell = true
 		elif arg == "--chain":
@@ -626,6 +642,14 @@ func _answer_more(save: GDScript, session: Resource) -> void:
 		var shipped: Array = save.call(&"state").shipped
 		if not shipped.has("hud_%s" % hud_style):
 			shipped.append("hud_%s" % hud_style)   # M62b: --hud, no bump (presentation only)
+	# M62c: the player's HUD settings (the layout, each piece's place, the genre's UI).
+	var hs: GDScript = load("res://systems/skins/hud_style.gd")
+	if hud_layout != &"":
+		hs.call(&"set_layout", hud_layout)
+	for piece: StringName in hud_at:
+		hs.call(&"set_place", piece, hud_at[piece])
+	if hud_genre != &"":
+		hs.call(&"set_genre_ui", &"in_panel" if hud_genre == &"panel" else hud_genre)
 
 
 static func _path_session(run_state: Node) -> bool:

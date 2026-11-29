@@ -64,7 +64,16 @@ func setup(c: Change, i: int, p_big := false, hint := "", title := "") -> void:
 	head.add_child(_title)
 	if big:
 		var t := tape_of(c)
-		if t != null:
+		if t != null and c.kind == &"hud_layout" and c.take != null:
+			# M62c (PLAN v10 0.10.7): a layout card shows that layout drawn small around the tape.
+			var lp := LayoutPreview.new()
+			lp.name = "Layout"
+			lp.custom_minimum_size = TAPE
+			lp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			lp.setup(c.take.id, t)
+			tape_player = lp.player
+			col.add_child(lp)
+		elif t != null:
 			tape_player = TapePlayer.new()
 			tape_player.name = "Tape"
 			tape_player.custom_minimum_size = TAPE

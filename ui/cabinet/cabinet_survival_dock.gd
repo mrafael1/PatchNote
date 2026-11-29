@@ -180,8 +180,10 @@ func _a() -> float:
 	return float(frame.call(&"art"))
 
 
+## M62c: the frame places it: in the deck (or the side column's panel card), or as a strip on the
+## view's bottom edge.
 func origin() -> Vector2:
-	return frame.at(CabinetLayout.DECK.position + AT)
+	return frame.dock_origin(H, true)
 
 
 ## Each tile's rect by slot (&"gun", &"rounds", &"crates", &"battery").
@@ -194,8 +196,13 @@ func tile_rects() -> Dictionary:
 	x += GUN_W + GAP
 	out[&"rounds"] = Rect2(o + Vector2(x, 0) * a, Vector2(ROUNDS_W, H) * a)
 	x += ROUNDS_W + GAP
+	var y := 0
+	var wrap := int(frame.dock_wrap(true))   # M62c: the side column: the pickups on a second row
 	for p: Dictionary in pickups():
-		out[p.slot] = Rect2(o + Vector2(x, 0) * a, Vector2(PICK_W, H) * a)
+		if wrap > 0 and x + PICK_W > wrap:
+			x = 0
+			y += H + GAP
+		out[p.slot] = Rect2(o + Vector2(x, y) * a, Vector2(PICK_W, H) * a)
 		x += PICK_W + GAP
 	return out
 
@@ -212,9 +219,10 @@ func hint_rect() -> Rect2:
 	var right := 0.0
 	for r: Rect2 in tile_rects().values():
 		right = maxf(right, r.end.x)
-	var deck: Rect2 = frame.layout.deck
+	if int(frame.dock_wrap(true)) > 0:
+		return Rect2(origin(), Vector2.ZERO)   # M62c: no room for the hint in the side column
 	var x := right + HINT_GAP * a
-	return Rect2(Vector2(x, origin().y + 4 * a), Vector2(maxf(0.0, deck.end.x - RIGHT_PAD * a - x), 30 * a))
+	return Rect2(Vector2(x, origin().y + 4 * a), Vector2(maxf(0.0, float(frame.dock_end(true)) - RIGHT_PAD * a - x), 30 * a))
 
 
 func rect() -> Rect2:
@@ -295,6 +303,7 @@ func _draw() -> void:
 	if not shown():
 		return
 	var rs := tile_rects()
+	frame.draw_strip_back(self, rect(), true)   # M62c: readable over the arena as a strip
 	for slot: StringName in rs:
 		CabinetArt.draw9_rect(self, &"host", rs[slot], _a())
 	_draw_gun()

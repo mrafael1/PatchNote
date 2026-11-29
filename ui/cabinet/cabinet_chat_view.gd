@@ -116,7 +116,12 @@ func name_size() -> int:
 
 ## The chat's parts in this control's own px (CabinetLayout.chat_parts, with the pills on show).
 func parts() -> Dictionary:
-	return CabinetLayout.chat_parts(Rect2(Vector2.ZERO, size), art(), pill_rows())
+	return CabinetLayout.chat_parts(Rect2(Vector2.ZERO, size), art(), pill_rows(), has_head())
+
+
+## M62c: the chat shows its header (not in the side column: the host card over it is its head).
+func has_head() -> bool:
+	return frame == null or bool(frame.layout.get("chat_head", true))
 
 
 func _place_parts() -> void:
@@ -128,6 +133,7 @@ func _place_parts() -> void:
 	if box != _avatar_rect:
 		_avatar_rect = box
 		avatar.call(&"place", box)
+	avatar.visible = has_head()
 	layout_input()
 
 
@@ -562,7 +568,7 @@ func option_at(local: Vector2) -> int:
 
 func avatar_rect() -> Rect2:
 	var a := art()
-	var h: Rect2 = CabinetLayout.chat_parts(Rect2(Vector2.ZERO, size), a, 0).header
+	var h: Rect2 = CabinetLayout.chat_parts(Rect2(Vector2.ZERO, size), a, 0, has_head()).header
 	return Rect2(h.position + Vector2(3, 2) * a, Vector2(26, 26) * a)
 
 
@@ -640,25 +646,26 @@ func _draw() -> void:
 	CabinetArt.draw9(self, &"chat", Vector2.ZERO, roundi(size.x / a), roundi(size.y / a), a)
 	# The header.
 	var head: Rect2 = p.header
-	CabinetArt.draw9_rect(self, &"chat_head", head, a)
-	var av := avatar_rect()
-	CabinetArt.draw9_rect(self, &"chat_avatar", av, a)
-	var ver := String(frame.call(&"marquee_version"))
-	var plate_w := ceili((text_w(ver) + 6.0 * a) / a)
-	var plate := Rect2(Vector2(head.end.x - (2 + plate_w) * a, head.position.y + a), Vector2(plate_w, 12) * a)
-	CabinetArt.draw9_rect(self, &"plate_gold", plate, a)
-	cap(self, plate.position.x, plate.position.y + roundf((12.0 * a - text_size() * 7.0 / 11.0) * 0.5) - a, ver,
-			CabinetArt.c(&"ink"), false, HORIZONTAL_ALIGNMENT_CENTER, plate.size.x)
-	var x := av.end.x + 3.0 * a
-	var who := t.header_name()
-	var big := name_size()
-	if text_w(who, true, big) > plate.position.x - 2.0 * a - x:
-		big = text_size()   # a long name: one size down, never under the plate
-	cap(self, x, head.position.y + 3.0 * a, who, CabinetArt.c(&"slip"), true, HORIZONTAL_ALIGNMENT_LEFT, -1.0, big)
-	cap(self, x, head.position.y + 13.0 * a, clip(ROLE, head.end.x - 2.0 * a - x), CabinetArt.c(&"c_you_hi"))
-	var live_y := head.position.y + 21.0 * a
-	draw_rect(Rect2(Vector2(x, live_y + a), Vector2(3, 3) * a), CabinetArt.c(&"c_live") if _blink(0.7) else CabinetArt.c(&"mint_lo"))
-	cap(self, x + 5.0 * a, live_y, clip(LIVE, head.end.x - 2.0 * a - x - 5.0 * a), CabinetArt.c(&"c_live"))
+	if has_head():
+		CabinetArt.draw9_rect(self, &"chat_head", head, a)
+		var av := avatar_rect()
+		CabinetArt.draw9_rect(self, &"chat_avatar", av, a)
+		var ver := String(frame.call(&"marquee_version"))
+		var plate_w := ceili((text_w(ver) + 6.0 * a) / a)
+		var plate := Rect2(Vector2(head.end.x - (2 + plate_w) * a, head.position.y + a), Vector2(plate_w, 12) * a)
+		CabinetArt.draw9_rect(self, &"plate_gold", plate, a)
+		cap(self, plate.position.x, plate.position.y + roundf((12.0 * a - text_size() * 7.0 / 11.0) * 0.5) - a, ver,
+				CabinetArt.c(&"ink"), false, HORIZONTAL_ALIGNMENT_CENTER, plate.size.x)
+		var x := av.end.x + 3.0 * a
+		var who := t.header_name()
+		var big := name_size()
+		if text_w(who, true, big) > plate.position.x - 2.0 * a - x:
+			big = text_size()   # a long name: one size down, never under the plate
+		cap(self, x, head.position.y + 3.0 * a, who, CabinetArt.c(&"slip"), true, HORIZONTAL_ALIGNMENT_LEFT, -1.0, big)
+		cap(self, x, head.position.y + 13.0 * a, clip(ROLE, head.end.x - 2.0 * a - x), CabinetArt.c(&"c_you_hi"))
+		var live_y := head.position.y + 21.0 * a
+		draw_rect(Rect2(Vector2(x, live_y + a), Vector2(3, 3) * a), CabinetArt.c(&"c_live") if _blink(0.7) else CabinetArt.c(&"mint_lo"))
+		cap(self, x + 5.0 * a, live_y, clip(LIVE, head.end.x - 2.0 * a - x - 5.0 * a), CabinetArt.c(&"c_live"))
 	# The build log: the last `$` rows.
 	var lg: Rect2 = p.log
 	CabinetArt.draw9_rect(self, &"chat_log", lg, a)

@@ -305,11 +305,11 @@ func test_options_open_from_pause_with_four_tabs_and_close_back() -> void:
 	g.pause_menu.open_options()
 	var o := g.pause_menu.options
 	assert_true(o.visible)
-	assert_eq(o._pages.size(), 4)
+	assert_eq(o._pages.size(), 5)   # M62c: the HUD tab
 	o.show_tab(o.tab + 1)
 	assert_eq(o.tab, 1)
 	o.show_tab(o.tab - 2)
-	assert_eq(o.tab, 3, "wraps")
+	assert_eq(o.tab, 4, "wraps")
 	assert_true((o.control_for("window_mode") as BaseButton).disabled, "video ignored here")
 	(o.control_for("shake") as HSlider).value = 0.4
 	assert_almost_eq(float(Settings.get_value("shake")), 0.4, 0.001)

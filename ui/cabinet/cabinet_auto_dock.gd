@@ -148,8 +148,10 @@ func _a() -> float:
 
 
 ## The dock's top-left.
+## M62c: the frame places it (the cartridges are always in the panel: the deck, or the side
+## column's panel card, under the XP bar when that is in the panel too).
 func origin() -> Vector2:
-	return frame.at(CabinetLayout.DECK.position + AT)
+	return frame.dock_origin(AutoPaint.H, false) + Vector2(0, frame.xp_room()) * _a()
 
 
 ## Each cartridge's rect (its whole 41 art px box, the tags' head-room included), by slot id.
@@ -158,13 +160,18 @@ func tile_rects() -> Dictionary:
 	var a := _a()
 	var o := origin()
 	var x := 0
+	var y := 0
+	var wrap := int(frame.dock_wrap(false))   # M62c: the side column: the passives on a second row
 	var ts := tiles()
 	for i in ts.size():
 		var t: Dictionary = ts[i]
-		if int(t.slot) == PASSIVE_BASE:
-			x += SEP
 		var w := AutoPaint.tile_w(t.kind)
-		out[int(t.slot)] = Rect2(o + Vector2(x, 0) * a, Vector2(w, AutoPaint.H) * a)
+		if wrap > 0 and x > 0 and (int(t.slot) == PASSIVE_BASE or x + w > wrap):
+			x = 0
+			y += AutoPaint.H + GAP
+		elif int(t.slot) == PASSIVE_BASE:
+			x += SEP
+		out[int(t.slot)] = Rect2(o + Vector2(x, y) * a, Vector2(w, AutoPaint.H) * a)
 		x += w + GAP
 	return out
 
@@ -200,6 +207,8 @@ func divider_rect() -> Rect2:
 	if not rs.has(PASSIVE_BASE):
 		return Rect2()
 	var p: Rect2 = rs[PASSIVE_BASE]
+	if int(frame.dock_wrap(false)) > 0:
+		return Rect2()   # M62c: wrapped: the passives are a row of their own
 	return Rect2(Vector2(p.position.x - 2 * a, p.position.y + 12 * a), Vector2(a, 23 * a))
 
 
@@ -209,9 +218,24 @@ func hint_rect() -> Rect2:
 	var right := 0.0
 	for r: Rect2 in tile_rects().values():
 		right = maxf(right, r.end.x)
-	var deck: Rect2 = frame.layout.deck
+	if int(frame.dock_wrap(false)) > 0:
+		return Rect2(origin(), Vector2.ZERO)   # M62c: no room for the hint in the side column
 	var x := right + HINT_GAP * a
-	return Rect2(Vector2(x, origin().y + 2 * a), Vector2(maxf(0.0, deck.end.x - RIGHT_PAD * a - x), 39 * a))
+	var box := Rect2(Vector2(x, origin().y + 2 * a), Vector2(maxf(0.0, float(frame.dock_end(false)) - RIGHT_PAD * a - x), 39 * a))
+	if bool(frame.xp_in_panel()):
+		return Rect2(box.position, Vector2.ZERO)   # M62c: the XP bar is there (CabinetXp), with its own hint
+	return box
+
+
+## M62c: the room right of the cartridges in the deck, whatever shows there (the hint, or the XP
+## bar when it is in the panel).
+func side_room() -> Rect2:
+	var a := _a()
+	var right := 0.0
+	for r: Rect2 in tile_rects().values():
+		right = maxf(right, r.end.x)
+	var x := right + HINT_GAP * a
+	return Rect2(Vector2(x, origin().y + 2 * a), Vector2(maxf(0.0, float(frame.dock_end(false)) - RIGHT_PAD * a - x), 39 * a))
 
 
 ## The whole dock.

@@ -1,11 +1,12 @@
 extends Control
-## M62b (PLAN v10 0.10.3, the PANEL HUD style): the vitals in one panel in the deck, between the
-## caption and the path's dock (CabinetLayout.VITALS, given only while the style is PANEL; the
-## caption gives up that width). The kit's kill plate as its frame; inside, top to bottom: the
-## hearts (five to a row), the dash ring with Survival's rounds beside it, the skull (or the
-## clock) and the count. A piece shows once HudStyle has it in the panel (A5 lands them one by
-## one); the frame shows as soon as the style is PANEL. Nothing of it is on the view. A child of
-## the frame (in the deck); presentation only (it reads the frame's snap).
+## M62b (PLAN v10 0.10.3, the PANEL HUD style), M62c (PLAN v10 0.10.7): the vitals panel, in the
+## deck between the caption and the path's dock (CabinetLayout.VITALS; the caption gives up that
+## width) or in the side column's panel card. It holds every piece the player (or the preset) puts
+## in the panel. The kit's kill plate as its frame; inside, top to bottom: the hearts (five to a
+## row), the dash ring with Survival's rounds beside it, the skull (or the clock) and the count. A
+## row exists for each piece given to the panel; a piece shows once it is built (A5 lands them one
+## by one); the frame shows as soon as something is given to the panel. Nothing of it is on the
+## view. A child of the frame; presentation only (it reads the frame's snap).
 
 const PAD := 4      ## art px inside the frame
 const RING_R := 4   ## the panel's dash ring (art px)
@@ -23,14 +24,17 @@ func reading() -> Dictionary:
 	return frame.snap if frame != null and is_instance_valid(frame) else {}
 
 
-## The panel shows: the cabinet is on, the style is PANEL and the layout made its room.
+## The panel shows: the cabinet is on and the layout made its room (something is in the panel).
 func shown() -> bool:
-	return frame != null and is_instance_valid(frame) and bool(frame.on) and HudStyle.panel() \
-			and frame.layout.has("vitals")
+	return frame != null and is_instance_valid(frame) and bool(frame.on) and frame.layout.has("vitals")
 
 
 func piece_shown(piece: StringName) -> bool:
 	return shown() and HudStyle.place(piece) == HudStyle.IN_PANEL
+
+
+func _in(piece: StringName) -> bool:
+	return HudStyle.assigned(piece) == HudStyle.IN_PANEL
 
 
 func _process(_delta: float) -> void:
@@ -41,12 +45,21 @@ func _process(_delta: float) -> void:
 		queue_redraw()
 
 
-## The rows' tops in art px from the panel's top: hearts, the dash row, the count row.
+## The rows' tops in art px from the panel's top: hearts, the dash row (the ring and the rounds),
+## the count row; -1 for a row no piece of the panel needs.
 func rows() -> Dictionary:
-	var n := mini(int(reading().get("hp", {}).get("max", 0)), HudKit.MAX_HEARTS)
-	var heart_rows := maxi(1, ceili(n / 5.0))
-	var dash_y := PAD + heart_rows * (HudKit.HEART_H + 1) + 1
-	return {"hearts": PAD, "dash": dash_y, "count": dash_y + 2 * (RING_R + 1) + 1 + 2}
+	var out := {"hearts": -1, "dash": -1, "count": -1}
+	var y := PAD
+	if _in(HudStyle.HP):
+		var n := mini(int(reading().get("hp", {}).get("max", 0)), HudKit.MAX_HEARTS)
+		out.hearts = y
+		y += maxi(1, ceili(n / 5.0)) * (HudKit.HEART_H + 1) + 1
+	if _in(HudStyle.DASH) or _in(HudStyle.AMMO):
+		out.dash = y
+		y += 2 * (RING_R + 1) + 1 + 2
+	if _in(HudStyle.COUNT):
+		out.count = y
+	return out
 
 
 func _draw() -> void:
@@ -64,13 +77,14 @@ func _draw() -> void:
 			var beat := left > 0 and left <= 2 and int(hp.get("max", 0)) > 2 and not SaveGame.reduce_flashing() \
 					and sin(Time.get_ticks_msec() / 110.0) > 0.0
 			HudKit.draw_hearts(self, o + Vector2(PAD, int(y.hearts)) * a, left, int(hp.get("max", 0)), a, 5, beat)
+	var x := float(PAD)
 	if piece_shown(HudStyle.DASH):
-		var x := float(PAD)
 		var d: Dictionary = reading().get("dash", {})
 		if bool(d.get("on", false)):
 			HudKit.draw_ring(self, o + Vector2(x + RING_R + 1, int(y.dash) + RING_R + 1) * a, RING_R,
 					float(d.get("frac", 1.0)), bool(d.get("ready", true)), a)
 			x += 2 * (RING_R + 1) + 1 + 3
+	if piece_shown(HudStyle.AMMO):
 		var rr := HudKit.rounds_of(reading())
 		if rr.kind != &"":
 			var h := HudKit.rounds_size(rr).y
