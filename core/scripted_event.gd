@@ -13,6 +13,10 @@ extends Resource
 ## M47.5b (PLAN v9.3 2.9): what the always-on terminal prints when it starts (the command the
 ## AI thinks it types); "" = nothing.
 @export var cmd_text := ""
+## M64 (PLAN v10 0.10.2 "Glitches"): an accident between beats. The EventPlayer keeps a glitch
+## inside GLITCH_SECONDS (its own ticks: real seconds), never starts one while an ask is open or once the save has
+## seen MAX_GLITCHES of them, and takes back every edit and mutation it used when it ends.
+@export var glitch := false
 @export var steps := 1                  ## how many ctx.step(n) a full play reaches (bot, F1, tests)
 ## The event's lines by key, in Line syntax: the owner edits their tone here, not in the
 ## script. Said live, so none may have a condition.

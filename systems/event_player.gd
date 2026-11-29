@@ -16,6 +16,13 @@ extends Node
 ## session's goal cannot end it (Genre.hold_session_goal): a kills goal reached during
 ## the event wins on the first tick after it. A death still ends the session at once.
 
+## M64 (PLAN v10 0.10.2 "Glitches"): a glitch (ScriptedEvent.glitch) is an accident between beats.
+## It lasts GLITCH_SECONDS at most, counted in this node's own physics ticks (the seconds the player
+## lives through: slow motion scales a tick's delta, not how many ticks a second has; the pause stops
+## them), then it is cut short; however it ends (its script, the cap, the session), every edit it
+## asked the rule book for and every mutation it applied is taken back.
+## It never starts while an ask is open (ask_open), and a save sees MAX_GLITCHES of them at most.
+
 signal ticked
 ## M47.5b (PLAN v9.3 2.9): an event started (the always-on terminal prints its cmd_text).
 signal event_started(id: StringName)
@@ -27,6 +34,12 @@ var rule_book: RuleBook
 var sound: Sound
 var transition: Transition
 var muted := false
+## M64: () -> bool, true while an ask's cards are up (Main: FlowAsks.is_open). Unset: never.
+var ask_open := Callable()
+
+const GLITCH_SECONDS := 15.0
+const MAX_GLITCHES := 3
+var max_glitches := MAX_GLITCHES   ## tests lower it; the game never does
 
 var tick := 0
 ## One record per play or skip ({id, by, start, end, steps_done, steps, completed,
@@ -38,6 +51,10 @@ var said: Array[String] = []
 var _ctx: EventContext
 var _clock_holds: Array[StringName] = []
 var _applied: Array[Mutation] = []
+var _glitch_ticks := 0    ## M64: ticks the glitch has played
+var _settle_ticks := 0    ## M64: ticks left for the glitch's last line (the next ask waits for it)
+var _last_said := ""      ## M64: the last line this play said
+var _applied_from := 0    ## M64: _applied's size when the play began (a glitch takes back the rest)
 
 
 func _ready() -> void:
@@ -55,6 +72,27 @@ func is_playing() -> bool:
 	return _ctx != null
 
 
+## M64: a glitch is playing (the asks wait for it, FlowAsks).
+func glitching() -> bool:
+	return _ctx != null and _ctx.event.glitch
+
+
+## M64: a glitch just ended and its last line (the fix) is still being typed and read: the next
+## ask waits for it too. Counted in ticks from the line's length (SessionRunner.speak_ticks), never
+## the wall clock or the mascot; nothing when muted.
+func settling() -> bool:
+	return _settle_ticks > 0
+
+
+## M64: the glitches this save has seen (each is once_per_save, so: the ones it has played).
+static func glitches_seen() -> int:
+	var n := 0
+	for ev in EventDB.all():
+		if ev.glitch and SaveGame.event_seen(ev.id):
+			n += 1
+	return n
+
+
 ## Plays event `id`. by: &"cue", &"console". force: ignore once_per_save and mark
 ## nothing (F2). false: not played (busy, over, unknown, or seen and skipped).
 func play(id: StringName, by := &"cue", force := false) -> bool:
@@ -64,7 +102,11 @@ func play(id: StringName, by := &"cue", force := false) -> bool:
 	if ev == null:
 		push_warning("no event %s" % id)
 		return false
-	if ev.once_per_save and not force and SaveGame.event_seen(id):
+	if ev.glitch and ask_open.is_valid() and bool(ask_open.call()):
+		RunState.log_event(&"event_refused", {"id": String(id), "why": "ask"})   # never during an ask
+		return false
+	var capped := ev.glitch and not force and not SaveGame.event_seen(id) and glitches_seen() >= max_glitches
+	if (ev.once_per_save and not force and SaveGame.event_seen(id)) or capped:
 		played.append({"id": String(id), "by": String(by), "skipped": true,
 				"start": snappedf(RunState.game_time, 0.01), "end": snappedf(RunState.game_time, 0.01),
 				"steps_done": 0, "steps": ev.steps, "completed": false, "aborted": false})
@@ -81,6 +123,14 @@ func play(id: StringName, by := &"cue", force := false) -> bool:
 			"start": snappedf(RunState.game_time, 0.01), "end": -1.0,
 			"steps_done": 0, "steps": ev.steps, "completed": false, "aborted": false}
 	_ctx = ctx
+	_glitch_ticks = 0
+	_settle_ticks = 0
+	_last_said = ""
+	_applied_from = _applied.size()
+	if ev.glitch:
+		ctx.record["glitch"] = true
+		ctx.record["lasted"] = 0.0
+		ctx.record["capped"] = false
 	played.append(ctx.record)
 	RunState.log_event(&"event_started", {"id": String(id), "by": String(by)})
 	event_started.emit(id)
@@ -120,6 +170,16 @@ func _run(ev: ScriptedEvent, ctx: EventContext) -> void:
 
 
 func _finish(ctx: EventContext) -> void:
+	if ctx.event.glitch:
+		# M64: a glitch reverts exactly, however it ended: its edits and mutations go.
+		if is_instance_valid(rule_book):
+			for id in ctx.edits:
+				rule_book.remove(id, &"event")
+		while _applied.size() > _applied_from:
+			RunState.remove_ai(_applied.pop_back(), &"event")
+		ctx.record["lasted"] = snappedf(float(_glitch_ticks) / Engine.physics_ticks_per_second, 0.01)
+		if _last_said != "" and not ctx.aborted:
+			_settle_ticks = SessionRunner.speak_ticks(_last_said)
 	for owner_id in _clock_holds.duplicate():
 		hold_clock(owner_id, false)
 	if reactions != null:
@@ -135,9 +195,19 @@ func _finish(ctx: EventContext) -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	if _ctx == null and _settle_ticks > 0 and not _over():
+		_settle_ticks -= 1
 	if _ctx == null or _over():
 		return
 	tick += 1
+	if _ctx.event.glitch:
+		_glitch_ticks += 1
+		if _glitch_ticks >= roundi(GLITCH_SECONDS * Engine.physics_ticks_per_second) and not _ctx.aborted:
+			# The cap: the script stops at its wait and _finish takes everything back.
+			_ctx.aborted = true
+			_ctx.record.aborted = true
+			_ctx.record["capped"] = true
+			RunState.log_event(&"glitch_capped", {"id": String(_ctx.event.id)})
 	ticked.emit()
 
 
@@ -171,6 +241,7 @@ func speak(line: Line, cut := false) -> void:
 	if line == null or muted:
 		return
 	said.append(line.text)
+	_last_said = line.text
 	if reactions != null:
 		reactions.note_spoken(line, 3, cut)
 	if mascot != null:

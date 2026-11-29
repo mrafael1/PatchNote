@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ScriptedEvent" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://events/glitch_gravity/glitch_gravity.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"glitch_gravity"
+title = "Glitch: gravity"
+once_per_save = true
+photosensitive = true
+glitch = true
+steps = 5
+cmd_text = "think --about levels"
+lines = Dictionary[StringName, String]({
+&"thinking": "thinking: hm. the levels. let me think.",
+&"not_that": "surprised: that's... not a level.",
+&"wrong_one": "panic: wrong file! hold on—",
+&"nope": "panic: no. no no no.",
+&"fixed": "guilty: fixed. gravity's off again. you saw nothing."
+})

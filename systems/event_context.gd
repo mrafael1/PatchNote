@@ -13,6 +13,8 @@ var aborted := false
 ## {id, by, start, end, steps_done, steps, completed, aborted, skipped}; start/end in game time.
 var record := {}
 var start_frame := 0   ## Engine.get_physics_frames() at play(): tests only, never logged
+## M64: every edit this play asked the rule book for (a glitch's are taken back when it ends).
+var edits: Array[StringName] = []
 
 
 ## The gentle variant applies (a photosensitive event, reduce_flashing on).
@@ -41,6 +43,7 @@ func say(key: StringName, cut := false) -> void:
 
 ## The rule book warns with edit as_id's warning, then lands real_id instead.
 func pose_warning(real_id: StringName, as_id: StringName) -> bool:
+	_note(real_id)
 	return player.rule_book != null and player.rule_book.request(real_id, &"event", 0.0, true, as_id)
 
 
@@ -51,11 +54,18 @@ func warn_seconds(edit_id: StringName) -> float:
 
 ## An edit through the rule book (seconds 0: until the session ends).
 func request_edit(id: StringName, seconds := 0.0, warn := false) -> bool:
+	_note(id)
 	return player.rule_book != null and player.rule_book.request(id, &"event", seconds, warn)
 
 
 func swap_edit(old_id: StringName, new_id: StringName) -> bool:
+	_note(new_id)
 	return player.rule_book != null and player.rule_book.swap(old_id, new_id, &"event")
+
+
+func _note(id: StringName) -> void:
+	if not id in edits:
+		edits.append(id)
 
 
 func remove_edit(id: StringName) -> bool:

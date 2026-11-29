@@ -309,7 +309,9 @@ func test_s5_lines_fit_a_kill_goal() -> void:
 	for t in texts:
 		for word in ["Ninety", "Sixty", "seconds"]:
 			assert_false(t.contains(word), "'%s' says %s" % [t, word])
-	assert_true(s.debrief_lines().any(func(l: Line) -> bool: return l.when == &"stopped"), "a time limit needs its line")
+	# M64: S5's stopped line has two wordings (with its gravity, or after the flow's glitch).
+	assert_true(s.debrief_lines().any(func(l: Line) -> bool: return Line.condition_parts(String(l.when)).has("stopped")),
+			"a time limit needs its line")
 
 
 func test_the_quiet_edit_word() -> void:

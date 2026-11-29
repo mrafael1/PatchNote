@@ -170,7 +170,13 @@ if ($BotRuns) {
     if ($camp.Text -match 'session=s2_02_day_one ') { $failures += 'bot_campaign: S8 played after the genre''s show (M63c: replaced_by s1_genre_show)' }
     # PLAN v8 M41: S5 plays wrong_variable; three gravity flips land through the rule book (the speed is the event's own).
     # M47.6c1 (PLAN v9.4 0.8): S5 clears its set or ends 4.5 s after the gravity (script).
-    if ($camp.Text -notmatch '\[botrun\] session=s1_05_wrong attempt=1 \(invincible\) outcome=(won|stopped) .*edits=3 events=wrong_variable .* end=(cleared|script) ') { $failures += 'bot_campaign: S5 did not play wrong_variable' }
+    # M64 (PLAN v10 0.10.2 "Glitches"): the gravity steps are the map chapter's glitch now (once per
+    # save), and the flip with its slow motion the dash chapter's; S5 then plays without wrong_variable
+    # (bot_event still plays it cold) and S6 without its flip (bot_s6_flip still plays it cold).
+    if ($camp.Text -notmatch '\[botrun\] session=s1_map attempt=1 \(invincible\) outcome=won .*edits=3 events=glitch_gravity .*landed=edit_gravity_left,edit_gravity_down,edit_gravity_up ') { $failures += 'bot_campaign: G4 did not play the gravity glitch (left, down, up)' }
+    if ($camp.Text -notmatch '\[botrun\] session=s1_dash attempt=1 \(invincible\) outcome=won .*edits=2 events=glitch_inverted .*landed=edit_inverted,edit_slowmo ') { $failures += 'bot_campaign: G5 did not play the inversion glitch (the flip and its slow motion)' }
+    if (([regex]::Matches($camp.Text, 'events=glitch_\w+')).Count -gt 3) { $failures += 'bot_campaign: more than three glitches in the campaign' }
+    if ($camp.Text -notmatch '\[botrun\] session=s1_05_wrong attempt=1 \(invincible\) outcome=(won|stopped) .*edits=0 events=- .* end=(cleared|script) ') { $failures += 'bot_campaign: S5 played its gravity again after the map''s glitch' }
     # PLAN v8 M42: S5 now offers Next; S6 ends Stage 1 at v0.7.0. M43: S6 offers Next too.
     # M43.2 (G13b): S6 is 40 kills and slow-mo lands with the flip (a quiet cue): the gift,
     # the big enemies, inverted, slow-mo = 4 edits. Then the cooking screen, not S7.
@@ -184,7 +190,7 @@ if ($BotRuns) {
     if ($camp.Text -notmatch '(?m)\[botrun\] session=s1_02_enemies attempt=1 \(invincible\) .* start=(?!1584\.00,672\.00)\d+\.\d\d,\d+\.\d\d(,-?\d,-?\d)?\r?$') { $failures += 'bot_campaign: the chain did not carry the player into S2' }
     if ($camp.Text -notmatch '\[botrun\] session=s1_02_enemies attempt=1 \(invincible\) outcome=died .*choice=next ') { $failures += 'bot_campaign: S2 did not end on its scripted death and move on' }
     if ($camp.Text -notmatch '(?m)\[botrun\] session=s1_03_shooting attempt=1 \(invincible\) .* start=1584\.00,672\.00\r?$') { $failures += 'bot_campaign: S3 did not respawn at player_start' }
-    if ($camp.Text -notmatch '\[botrun\] session=s1_06_playground attempt=1 \(invincible\) outcome=won .*choice=next_session .*edits=4 .*landed=edit_gift_explode,edit_big_enemies,edit_inverted,edit_slowmo .*version=v0\.7\.0->v0\.8\.0 .*end=cleared spawned=28/28 ') { $failures += 'bot_campaign: S6 did not end Stage 1 with its 4 edits and its 28 cleared (M63a: after the genre''s minor, v0.8.0)' }
+    if ($camp.Text -notmatch '\[botrun\] session=s1_06_playground attempt=1 \(invincible\) outcome=won .*choice=next_session .*edits=2 .*landed=edit_gift_explode,edit_big_enemies .*version=v0\.7\.0->v0\.8\.0 .*end=cleared spawned=28/28 ') { $failures += 'bot_campaign: S6 did not end Stage 1 with its 2 edits (M64: the flip is the dash chapter''s glitch) and its 28 cleared (M63a: after the genre''s minor, v0.8.0)' }
     # M47: S7 is real now (the cooking screen's asserts became S7's): the three tastes at their
     # seconds, nothing left behind, Stage 2's card (with the cook beat), fork_path asked
     # (Arsenal), v0.8.0; then S8 on Arsenal, the last playable session, v0.8.1, no card.
