@@ -86,6 +86,7 @@ data (campaign/sessions/*.tres, devsession/, paths/), then regenerate.
 
 ## s2_look: The look
 ### Intro
+- (thinking) It plays. It still looks like a spreadsheet.
 - (happy) Okay. The drawing I promised. Watch.
 ### Cues
 ### The landing (seconds after the Pixel pick)
@@ -109,7 +110,7 @@ data (campaign/sessions/*.tres, devsession/, paths/), then regenerate.
 ### Debrief
 ### After the pick
 - answer:look_pixel (proud) It plays, and now it looks like a game. Back to the toys.
-- answer:look_flat (thinking) It plays. It still looks like a spreadsheet. Fine by me.
+- answer:look_flat (thinking) Still a spreadsheet, then. Fine by me. Back to the toys.
 
 ## s2_03_paint: Fresh paint
 ### Before play (in the chat, at the play gate)
@@ -223,9 +224,9 @@ data (campaign/sessions/*.tres, devsession/, paths/), then regenerate.
 
 ## fork_path
 - Question: Which shooter do we make?
-- Path: Arcade (cards) · Cards. Every gun is a card; upgrade the card, upgrade the gun. · Cards it is. I'll start printing.
-- Path: Auto · Auto. It shoots for you; you pick upgrades and dodge. · Auto! I'll make more enemies. Many more.
-- Path: Survival (scavenger) · Scavenge. Guns on the ground, ammo runs out, kills heal you. · Scavenger. Good. I'll hide guns everywhere.
+- Path: Arcade (cards) · Cards. Every gun is a card; upgrade the card, upgrade the gun. · cards it is. I'll start printing.
+- Path: Auto · Auto. It shoots for you; you pick upgrades and dodge. · auto! I'll make more enemies. many more.
+- Path: Survival (scavenger) · Scavenge. Guns on the ground, ammo runs out, kills heal you. · scavenger. good. I'll hide guns everywhere.
 
 ## fork_look
 - Question: ok. what should it look like? I only finished one.

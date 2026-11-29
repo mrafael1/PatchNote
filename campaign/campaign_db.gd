@@ -160,6 +160,8 @@ func problems(c: CampaignDef = campaign) -> Array[String]:
 			out.append("campaign: %s is playable after %s, which is still cooking" % [s.id, cooking_seen])
 		if s.is_cooking() and cooking_seen == &"":
 			cooking_seen = s.id
+		if s.replaced_by != &"" and (not ids.has(s.replaced_by) or not seen.has(s.replaced_by) or s.replaced_by == s.id):
+			out.append("campaign: %s is replaced_by %s, which is not a session before it" % [s.id, s.replaced_by])
 		for cond in _session_conditions(s):
 			out.append_array(_died_in_problems(cond, ids, "session %s" % s.id))
 		var mine := {}   # a fork repeated within one session is the session's own problem
@@ -169,7 +171,8 @@ func problems(c: CampaignDef = campaign) -> Array[String]:
 			mine[f] = true
 			# M62a: the look's chapters ask the same forks on the two roads; only one of them plays.
 			var other := get_session_in(c, forks.get(f, &""))
-			if forks.has(f) and not (other != null and other.road != &"" and s.road != &"" and other.road != s.road):
+			var replaced := other != null and s.replaced_by == other.id   # M63a: S7 replaced by G1's chapter
+			if forks.has(f) and not replaced and not (other != null and other.road != &"" and s.road != &"" and other.road != s.road):
 				out.append("campaign: fork %s is asked twice (%s, %s)" % [f, forks[f], s.id])
 			forks[f] = s.id
 	var upgrades := c.sessions.filter(func(s: SessionDef) -> bool: return s != null and s.chat == SessionDef.CHAT_UPGRADE)
@@ -316,6 +319,8 @@ func _on_road_from(i: int, shipping: Array[StringName] = []) -> int:
 
 ## M62a: session s plays now: not a road chapter, or one on the save's road not done yet.
 func _due(s: SessionDef, shipping: Array[StringName] = []) -> bool:
+	if replaced(s):
+		return false   # M63a: a branch chapter done took its place (S7's tastes after G1)
 	if s.road == &"":
 		return true
 	return on_road(s, shipping) and not String(s.id) in (SaveGame.campaign().get("done", []) as Array)
@@ -326,8 +331,8 @@ func _due(s: SessionDef, shipping: Array[StringName] = []) -> bool:
 ## passed B6 before X1, a tool's jump), so a look always lands before S9. `shipping`: change ids
 ## about to ship with the session being completed (its road is not in the save yet).
 func on_road(s: SessionDef, shipping: Array[StringName] = []) -> bool:
-	if s == null or s.road == &"":
-		return true
+	if s == null or s.road == &"" or s.road == &"both":
+		return true   # M63a: `both`, the gameplay branch's chapter, plays on either road
 	var first := road_first()
 	for id in shipping:
 		var c := ChangeDB.get_change(id)
@@ -429,6 +434,81 @@ static func hud_pick() -> StringName:
 	return c.take.id if c != null and c.take != null else &""
 
 
+## M63a (PLAN v10 0.10.2 G2): the gameplay branch's items in the player's order (Change.ORDERS take
+## ids: &"enemies", &"map", &"dash", &"genre"), from the save's fork_start answers as shipped; the
+## ones not placed yet follow in their fork's order. Empty before G2 (or a save that never asked it).
+## M63b / M63c read it to order G3-G6.
+static func start_order() -> Array[StringName]:
+	var out: Array[StringName] = []
+	var f := ChangeDB.get_fork(&"fork_start")
+	if f == null or not f.is_answered():
+		return out
+	for id in SaveGame.shipped():
+		var c := ChangeDB.get_change(id)
+		if c != null and c.fork == f.id and c.take != null and not c.take.id in out:
+			out.append(c.take.id)
+	for c in f.changes():
+		if c.take != null and not c.take.id in out:
+			out.append(c.take.id)
+	return out
+
+
+## M63a (owner 2026-11-29): session s is passed by on the way: the branch chapter that replaced it
+## (`replaced_by`) is done in the save (S7 after G1's chapter).
+func replaced(s: SessionDef) -> bool:
+	return s != null and s.replaced_by != &"" \
+			and String(s.replaced_by) in (SaveGame.campaign().get("done", []) as Array)
+
+
+## M63a: session s plays on this save, done or still ahead (the title's odometer counts the versions
+## of the sessions that play): on its road; a session a branch chapter replaces plays only when that
+## chapter does not (S7 on a save that passed Stage 1 before G1 existed); a branch chapter the save
+## went past without playing it does not.
+func plays(s: SessionDef) -> bool:
+	if s == null or not on_road(s):
+		return false
+	if s.replaced_by != &"":
+		return not plays(get_session(s.replaced_by))
+	var done := SaveGame.campaign().get("done", []) as Array
+	if String(s.id) in done or not _replaces_some(s):
+		return true
+	var at := index_of(s.id)
+	for id in done:
+		if index_of(StringName(str(id))) > at:
+			return false   # passed by: the save was past it before it existed
+	return true
+
+
+func _replaces_some(s: SessionDef) -> bool:
+	for o: SessionDef in campaign.sessions:
+		if o != null and o.replaced_by == s.id:
+			return true
+	return false
+
+
+## M63a: the session that opens the front door on this save: FRONT_DOOR_SESSION (S7), or, once a
+## branch chapter replaced it, the session after it on the save's road (S8), whose stage card then
+## plays S7's door beat.
+func front_door_session() -> SessionDef:
+	var s := get_session(FRONT_DOOR_SESSION)
+	if s != null and replaced(s):
+		return next_after(s)
+	return s
+
+
+## M63a: the door beat's lines session s's stage card plays: its own, or S7's when s opens the front
+## door in S7's place (front_door_session).
+func door_lines(s: SessionDef) -> Array[Line]:
+	if s == null:
+		return [] as Array[Line]
+	if not s.door_beat.is_empty():
+		return s.door_beat_lines()
+	var front := get_session(FRONT_DOOR_SESSION)
+	if front != null and front != s and replaced(front) and front_door_session() == s:
+		return front.door_beat_lines()
+	return [] as Array[Line]
+
+
 ## Is the save stub-era (M47, D3)? Tests and the report read it.
 func stub_era() -> bool:
 	return _stub_era(SaveGame.campaign())
@@ -485,8 +565,11 @@ func opening_due() -> bool:
 ## M61: x1_road (B6's chapter asks X1 after its kills) closes the basics.
 ## M62a: a1_style, a2_land, a3_like (the look's chapter, on either road).
 ## M62b: a4_hud, a5_hud_land, a6_done (the HUD, in the same chapter; A6 closes the assets branch).
+## M63a: g1_genre, g2_start (the gameplay branch's chapter: the genre, then where to start; it plays
+## after x1_road on the gameplay road, after a6_done on the assets road).
 const BEATS: Array[String] = ["o4_joy", "b1_square", "b2_movement", "b3_enemies", "b4_fix", "b5_again",
-		"b6_gun", "x1_road", "a1_style", "a2_land", "a3_like", "a4_hud", "a5_hud_land", "a6_done"]
+		"b6_gun", "x1_road", "a1_style", "a2_land", "a3_like", "a4_hud", "a5_hud_land", "a6_done",
+		"g1_genre", "g2_start"]
 
 
 ## M60b: where beat `id` sits in BEATS (-1: none or unknown).
@@ -566,7 +649,8 @@ static func answers_from_args(args: PackedStringArray) -> Dictionary:
 				continue
 			var f := StringName(pair.left(eq))
 			if not out.has(f):
-				out[f] = StringName(pair.substr(eq + 1))
+				# M63a: fork=a,b is the tools' list of a fork's asks in turn (G2); the first answers.
+				out[f] = StringName(pair.substr(eq + 1).get_slice(",", 0))
 	var dash_seen := false   # the first --dash= decides, "none" too (it answers nothing)
 	for a in args:
 		if a.begins_with("--dash="):
@@ -701,14 +785,16 @@ func stage_card_due(s: SessionDef) -> bool:
 ## S7 or later: S7 done (the old stub's done S7 counts) or attempted, the save past it, or
 ## standing at it after the door beat played (quit mid-S7). A save standing at S7 that never
 ## played it (the end of Stage 1) still gets the raw screen: the beat shows it change.
+## M63a: once a branch chapter replaced S7, the session that opens the door in its place (S8) counts.
 func front_door_open() -> bool:
-	var at := index_of(FRONT_DOOR_SESSION)
+	var door := front_door_session()
+	var at := index_of(door.id) if door != null else -1
 	if at < 0:
 		return false
 	var camp := SaveGame.campaign()
-	if String(FRONT_DOOR_SESSION) in (camp.done as Array):
+	if String(door.id) in (camp.done as Array):
 		return true
-	if int((camp.attempts as Dictionary).get(String(FRONT_DOOR_SESSION), 0)) > 0:
+	if int((camp.attempts as Dictionary).get(String(door.id), 0)) > 0:
 		return true
 	var now := current_index()
 	return now > at or (now >= at and bool(Settings.get_value("front_door_seen")))
@@ -716,8 +802,9 @@ func front_door_open() -> bool:
 
 ## M47.4 (PLAN 3.2): S7's stage card plays its door beat first when the save has not seen
 ## the front door yet, or on a dev jump (--session=), which replays it in full.
+## M63a: S8's card plays S7's beat once a branch chapter replaced S7 (door_lines).
 func door_beat_due(s: SessionDef) -> bool:
-	if s == null or s.door_beat.is_empty() or not stage_card_due(s):
+	if s == null or door_lines(s).is_empty() or not stage_card_due(s):
 		return false
 	return jumped or not bool(Settings.get_value("front_door_seen"))
 

@@ -569,7 +569,7 @@ static func changelog(s: SessionDef, pick: Change = null, more: Array[Change] = 
 	var picks: Array[Change] = [pick]
 	picks.append_array(more)
 	for c in picks:
-		if c != null:
+		if c != null and c.kind != &"order":   # M63a: G2's order is a plan, not a change in the build
 			(out["Added"] as Array[String]).append(c.title)
 	return out
 

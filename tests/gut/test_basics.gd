@@ -120,8 +120,9 @@ func test_the_basics_are_four_flow_chapters_with_known_beats() -> void:
 		assert_false(s.resume.is_empty(), "%s says something on a Continue" % id)
 		all.append_array(s.beats)
 	all.append_array(CampaignDB.get_session(&"s1_look").beats)   # M62a: then the look (A1-A3)
+	all.append_array(CampaignDB.get_session(&"s1_genre").beats)   # M63a: then the genre (G1-G2)
 	assert_eq(CampaignDB.get_session(&"s2_look").beats, CampaignDB.get_session(&"s1_look").beats, "one look, either road")
-	assert_eq(all, CampaignDB.BEATS, "the beat order: the opening, then B1-B6, then A1-A3")
+	assert_eq(all, CampaignDB.BEATS, "the beat order: the opening, then B1-B6, then A1-A6, then G1-G2")
 	assert_false(CampaignDB.get_session(S4).flow, "S4 keeps its gate")
 	assert_eq(CampaignDB.get_session(S3).done_beat(), "x1_road", "M61: B6's chapter ends on X1")
 	assert_eq(CampaignDB.problems(), [] as Array[String])
@@ -491,7 +492,7 @@ func test_a_bot_plays_the_basics_with_no_human_input() -> void:
 	assert_eq(played, ["s1_00_nothing:stopped", "s1_01_move:stopped", "s1_02_enemies:died",
 			"s1_03_shooting:won"] as Array[String])
 	assert_eq(asked, [&"fork_road", &"fork_dash", &"fork_dash_aim"], "M61: no debrief; X1, then the dash, answered in play")
-	assert_eq(RunState.session.id, S4)
+	assert_eq(RunState.session.id, &"s1_genre", "M63a: the genre (G1-G2) right after X1=GAMEPLAY, then S4")
 
 
 func test_the_tools_wait_on_the_flow_end() -> void:

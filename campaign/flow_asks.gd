@@ -20,6 +20,12 @@ extends Node
 ## as a card that cannot be picked. `answered` fires on the answer's tick, before the next ask is
 ## decided (LookBeats queues the next one there). The chapter ships each fork's last pick, minus
 ## the `like` answers (shipped_picks).
+##
+## M63a (PLAN v10 0.10.2 G1-G2): an `order` fork (G2, "where do we start?") puts its options in
+## an order: each answer places one and the fork is asked again with the rest (4 cards, then 3,
+## then 2), the last one left placed by itself; every place ships, in order. titles() names the
+## cards that read better than their change (G1's genres in capitals, G2's genre card after the
+## genre picked).
 
 signal ask_opened(fork: Fork)
 signal ask_closed(fork: Fork, pick: Change)
@@ -140,8 +146,52 @@ func choices(f: Fork) -> Array[Change]:
 	for c in f.changes():
 		if c.id in f.again_options and not asked_before:
 			continue
+		if f.order and picks.has(c):
+			continue   # M63a (G2): an order fork's cards already placed are gone from its row
 		out.append(c)
 	return out
+
+
+## M63a (PLAN v10 0.10.2 G2): an order fork's options not placed yet in this chapter, in order.
+func order_left(f: Fork) -> Array[Change]:
+	var out: Array[Change] = []
+	for c in f.changes():
+		if not picks.has(c):
+			out.append(c)
+	return out
+
+
+## M63a: the names the open ask's cards show where a card's own would not do: change id -> title.
+## G1's genre cards in capitals (ARCADE / AUTO / SURVIVAL); G2's genre card named after the genre
+## picked (in this chapter, or the save's fork_path answer): YOUR GENRE before one is.
+func titles() -> Dictionary:
+	var out := {}
+	for c in options:
+		if title_of(c) != ChoiceCard.title_of(c):
+			out[c.id] = title_of(c)
+	return out
+
+
+## M63a: the name change c's card shows (titles()); the chat's `you>` row says it too.
+func title_of(c: Change) -> String:
+	if c == null:
+		return ""
+	if c.kind == &"path":
+		return ChoiceCard.title_of(c).to_upper()
+	if c.kind == &"order" and c.take != null and c.take.id == &"genre":
+		var g := genre_pick()
+		if g != null:
+			return ChoiceCard.title_of(g).to_upper()
+	return ChoiceCard.title_of(c)
+
+
+## M63a: the genre this chapter picked, else the save's (fork_path), else null.
+func genre_pick() -> Change:
+	var c := last_pick(&"fork_path")
+	if c != null:
+		return c
+	var f := ChangeDB.get_fork(&"fork_path")
+	return f.answer() if f != null else null
 
 
 ## M62a: the open ask's cards that can be picked (not `unbuilt`), in order.
@@ -157,6 +207,8 @@ func pickable() -> Array[Change]:
 func question_of(f: Fork) -> String:
 	if f.again_question != "" and times_asked(f.id) > 1:
 		return f.again_question
+	if session != null and session.questions.has(String(f.id)):
+		return String(session.questions[String(f.id)])   # M63a: the chapter's own voice (G1)
 	return f.question
 
 
@@ -188,6 +240,9 @@ func shipped_picks() -> Array[Change]:
 	var out: Array[Change] = []
 	for c in picks:
 		if c.kind == &"like":
+			continue
+		if c.kind == &"order":
+			out.append(c)   # M63a (G2): every place of an order fork ships, in the player's order
 			continue
 		var at := -1
 		for i in out.size():
@@ -318,6 +373,12 @@ func _apply(index: int) -> void:
 	fork = null
 	options = []
 	state = WAIT
+	if f.order:   # M63a (G2): the next place is asked with the rest; the last one left is implied
+		var left := order_left(f)
+		if left.size() > 1:
+			again(f.id)
+		elif left.size() == 1:
+			picks.append(left[0])
 	answered.emit(f, c)   # M62a: LookBeats lands the look or queues the next ask here
 	var more := next_fork() != null
 	if session_runner != null:

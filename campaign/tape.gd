@@ -37,6 +37,23 @@ const VITALS_STRIDE := 5
 @export var data: PackedFloat32Array = []
 ## M62b: the HUD's reading per frame (VITALS_STRIDE floats each), or empty.
 @export var vitals: PackedFloat32Array = []
+## M63a (PLAN v10 0.10.2 G1, the genre cards): a genre tape also holds the genre's own UI, so its
+## moments read over the bodies (TapePlayer draws them). `genre` names the path (&"arsenal",
+## &"auto", &"survival"; &"": none). `meters[f * METER_STRIDE]` is its gauge per frame: Arcade the
+## kills toward the next pack, the pack size, the packs stacked; Auto the level, the XP toward the
+## next one; Survival the revolver's rounds left, its cylinder, the reload's fill (-1: not
+## reloading), or, holding a found gun, its ammo left, minus its full ammo, -1. `moment_frames[i]` / `moment_kinds[i]` / `moment_texts[i]` are its UI moments (a
+## kind of MOMENTS, from that frame on): a pack opened (its cards' names, "|"-joined), a level-up
+## (its choices), a fuse or an evolve (the weapon made), a reload, a pickup (its kind). Additive:
+## the older tapes load as they were (no genre, nothing drawn over them).
+const METER_STRIDE := 3
+const MOMENTS: Array[StringName] = [&"pack", &"level", &"fuse", &"evolve", &"reload", &"pickup"]
+const GENRES: Array[StringName] = [&"", &"arsenal", &"auto", &"survival"]
+@export var genre: StringName = &""
+@export var meters: PackedFloat32Array = []
+@export var moment_frames: PackedInt32Array = []
+@export var moment_kinds: PackedStringArray = []
+@export var moment_texts: PackedStringArray = []
 
 
 func frame_count() -> int:
@@ -87,6 +104,33 @@ func has_vitals() -> bool:
 	return not vitals.is_empty()
 
 
+## M63a: frame f's genre gauge (METER_STRIDE floats), or empty when the tape has none.
+func meter_at(f: int) -> PackedFloat32Array:
+	if meters.is_empty() or f < 0 or f >= frame_count():
+		return PackedFloat32Array()
+	return meters.slice(f * METER_STRIDE, f * METER_STRIDE + METER_STRIDE)
+
+
+## M63a: the moments showing at frame f, each {kind, text, age (frames since it began)}: those that
+## began at most `span` frames before f (newest last). Pure data: TapePlayer draws them.
+func moments_at(f: int, span: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for i in moment_frames.size():
+		var age := f - moment_frames[i]
+		if age >= 0 and age < span:
+			out.append({"kind": StringName(moment_kinds[i]), "text": moment_texts[i], "age": age})
+	return out
+
+
+## M63a: how many moments of `kind` the tape holds.
+func moment_count(kind: StringName) -> int:
+	var n := 0
+	for k in moment_kinds:
+		if StringName(k) == kind:
+			n += 1
+	return n
+
+
 ## What is wrong with this tape (empty = it loads and plays).
 func problems() -> Array[String]:
 	var out: Array[String] = []
@@ -114,6 +158,22 @@ func problems() -> Array[String]:
 		out.append("%s: no player" % where)
 	if has_vitals() and vitals.size() != frame_count() * VITALS_STRIDE:
 		out.append("%s: %d vitals floats for %d frames" % [where, vitals.size(), frame_count()])
+	# M63a: the genre's gauge and moments.
+	if not genre in GENRES:
+		out.append("%s: unknown genre %s (%s)" % [where, genre, GENRES])
+	if not meters.is_empty() and meters.size() != frame_count() * METER_STRIDE:
+		out.append("%s: %d meter floats for %d frames" % [where, meters.size(), frame_count()])
+	if not meters.is_empty() and genre == &"":
+		out.append("%s: a gauge needs a genre" % where)
+	if moment_kinds.size() != moment_frames.size() or moment_texts.size() != moment_frames.size():
+		out.append("%s: %d moment frames, %d kinds, %d texts" % [where, moment_frames.size(),
+				moment_kinds.size(), moment_texts.size()])
+	else:
+		for i in moment_frames.size():
+			if not StringName(moment_kinds[i]) in MOMENTS:
+				out.append("%s: moment %d has an unknown kind %s" % [where, i, moment_kinds[i]])
+			if moment_frames[i] < 0 or moment_frames[i] >= frame_count():
+				out.append("%s: moment %d is at frame %d of %d" % [where, i, moment_frames[i], frame_count()])
 	return out
 
 

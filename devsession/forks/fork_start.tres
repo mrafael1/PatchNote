@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="Fork" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://devsession/fork.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"fork_start"
+question = "where do we start? all four happen. you pick the order."
+options = Array[StringName]([&"order_enemies", &"order_map", &"order_dash", &"order_genre"])
+requires_forks = Array[StringName]([&"fork_path"])
+tags = Array[StringName]([])
+campaign = true
+late = false
+again_question = "and then?"
+order = true

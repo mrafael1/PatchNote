@@ -496,7 +496,8 @@ func test_only_s0_to_s3_start_on_their_own_and_none_asks_for_play() -> void:
 		if sd.flow:
 			flows.append(sd.id)
 	assert_eq(own, [] as Array[StringName])
-	assert_eq(flows, [S0, S1, S2, S3, &"s1_look", &"s2_look"] as Array[StringName], "M62a: and the look's chapters")
+	assert_eq(flows, [S0, S1, S2, S3, &"s1_look", &"s1_genre", &"s2_look"] as Array[StringName],
+			"M62a: and the look's chapters; M63a: and the genre's")
 	assert_false(SessionDef.new().auto_start, "off by default")
 	assert_false(SessionDef.new().flow, "off by default")
 	assert_eq(GameHost.gate_lines(SessionDef.new(), false, false).size(), 0, "an auto start never types the default")
@@ -739,6 +740,6 @@ func test_the_body_pick_at_s2s_end_waits_for_its_answer_before_the_chain_goes_on
 		await wait_process_frames(1)
 	assert_eq(h.swaps, 1, "answered: the chain goes on")
 	await wait_process_frames(3)
-	assert_eq(RunState.session.id, S4)
-	assert_true(h.held and h.gate and not h.auto_wait, "S4 gates as today")
+	assert_eq(RunState.session.id, &"s1_genre", "M63a: the genre's chapter after X1 (no road: gameplay)")
+	assert_true(RunState.session.flow, "a flow chapter: no play gate")
 	h.skip_handoff()

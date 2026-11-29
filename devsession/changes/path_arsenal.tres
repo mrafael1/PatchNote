@@ -7,7 +7,8 @@
 script = ExtResource("2")
 id = &"arsenal"
 title = "Arcade"
-line = "Cards it is. I'll start printing."
+line = "cards it is. I'll start printing."
+tape = &"genre_arcade"
 
 [resource]
 script = ExtResource("1")

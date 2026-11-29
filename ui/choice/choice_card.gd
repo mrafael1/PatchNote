@@ -30,7 +30,8 @@ var _hint: Label
 var _stamp: Label   ## M62a: the mark's stamp (set_mark), or null
 
 
-func setup(c: Change, i: int, p_big := false, hint := "") -> void:
+## M63a: `title` (non-empty) is the name to show instead of the change's own (ChoiceRow's titles).
+func setup(c: Change, i: int, p_big := false, hint := "", title := "") -> void:
 	change = c
 	index = i
 	big = p_big
@@ -59,7 +60,7 @@ func setup(c: Change, i: int, p_big := false, hint := "") -> void:
 	_key = _label("[%s]" % key_text(i), 18 if big else 15, Palette.TERM_CHOICE)
 	_key.add_theme_font_override(&"font", UiTheme.mono_font())
 	head.add_child(_key)
-	_title = _label(title_of(c), 30 if big else 22, Palette.UI_TEXT)
+	_title = _label(title if title != "" else title_of(c), 30 if big else 22, Palette.UI_TEXT)
 	head.add_child(_title)
 	if big:
 		var t := tape_of(c)

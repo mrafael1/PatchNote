@@ -20,8 +20,12 @@ extends Resource
 ## (`flat`: no look, the dev desktop). Not the v6 `look` kind (a juice preset).
 ## like: an answer to "do you like it?" (A3, fork_like, M62a); its take's id is in LIKES. It ships
 ## nothing (FlowAsks.shipped_picks leaves it out): only the look it judged is saved.
+## order: one of the gameplay branch's items (G2, fork_start, M63a); its take's id is in ORDERS.
+## Every place ships, in the player's order (CampaignDB.start_order); it adds no changelog line.
 const KINDS: Array[StringName] = [&"patch", &"enemy", &"look", &"basic", &"stages", &"mascot", &"dash",
-		&"dash_aim", &"path", &"layout", &"hud", &"road", &"skin", &"like"]
+		&"dash_aim", &"path", &"layout", &"hud", &"road", &"skin", &"like", &"order"]
+## M63a (PLAN v10 0.10.2 G2): the gameplay branch's four items, as "where do we start?" names them.
+const ORDERS: Array[StringName] = [&"enemies", &"map", &"dash", &"genre"]
 ## M62a: the looks a skin change can pick (Pixel is built; Minimal and Splat are cards marked
 ## `unbuilt` until M66 / M67; flat keeps the game unstyled).
 const SKINS: Array[StringName] = [&"pixel", &"minimal", &"splat", &"flat"]

@@ -235,7 +235,7 @@ func test_an_answer_lands_on_the_next_tick_then_the_dash_then_the_chapter_ends_w
 	assert_true(SaveGame.has_shipped(&"dashdir_aim"))
 	assert_eq(CampaignDB.road_first(), &"gameplay", "the branch is recorded")
 	assert_eq(SaveGame.campaign_beat(), "x1_road")
-	assert_eq(CampaignDB.current().id, S4, "GAMEPLAY goes on into S4 (ASSETS into s1_look first, M62a)")
+	assert_eq(CampaignDB.current().id, &"s1_genre", "GAMEPLAY goes on into the genre (M63a), then S4 (ASSETS into s1_look first, M62a)")
 
 
 func test_the_takes_line_acknowledges_the_pick() -> void:
@@ -385,7 +385,7 @@ func test_a_live_b6_ships_the_chat_after_its_asks_then_s4_swaps_in() -> void:
 	var rows := h.terminal.rows()
 	assert_gt(rows.find("$ build dev_chat_ui ... ok (it has round corners now)"), -1)
 	assert_true(rows.has("  + Added a chat window"), "the changelog")
-	assert_eq(RunState.session.id, S4)
+	assert_eq(RunState.session.id, &"s1_genre", "M63a: the genre's chapter after X1=GAMEPLAY (S4 after it)")
 	var s4_lines: Array[String] = h.game.session_runner.said.duplicate()
 	for l in h.game.session_runner.queued_lines():
 		s4_lines.append(l.text)

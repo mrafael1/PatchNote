@@ -127,7 +127,7 @@ func test_the_look_chapters_land_the_hud_in_order() -> void:
 			assert_eq(pieces, HudStyle.PIECES, "%s: health, then the dash, then the count" % id)
 		assert_lt(s.hud_land_cues(true).back().value, s.hud_land_cues(false).back().value, "the second landing is faster")
 		assert_eq(Array(s.beats).slice(-3), ["a4_hud", "a5_hud_land", "a6_done"])
-	assert_eq(CampaignDB.BEATS.back(), "a6_done")
+	assert_eq(CampaignDB.BEATS[CampaignDB.BEATS.find("a6_done") + 1], "g1_genre", "M63a: then the genre's G1")
 	assert_true(&"dash" in CampaignDB.get_session(LOOK1).basics, "the dash piece has a dash to show")
 	var keep := ChangeDB.get_fork(&"fork_hud_keep")
 	assert_eq(keep.question, "keep it, or try another?")
@@ -255,7 +255,7 @@ func test_a4_row_then_a5_lands_piece_by_piece_then_another_then_keep() -> void:
 	assert_false(SaveGame.has_shipped(&"hud_keep") or SaveGame.has_shipped(&"hud_another"))
 	assert_eq(CampaignDB.hud_pick(), &"player")
 	assert_eq(SaveGame.campaign_beat(), "a6_done")
-	assert_eq(CampaignDB.current().id, S4)
+	assert_eq(CampaignDB.current().id, &"s1_genre", "M63a: the genre right after A6, then S4")
 
 
 func test_flat_asks_no_hud_and_says_its_own_line() -> void:
@@ -287,7 +287,8 @@ func test_s2_look_closes_toward_s9_with_its_line() -> void:
 	for l in s.after_pick_lines():
 		texts.append(l.text)
 	assert_true(texts.has("It plays, and now it looks like a game. Back to the toys."))
-	assert_true(texts.has("It plays. It still looks like a spreadsheet. Fine by me."))
+	assert_true(texts.has("Still a spreadsheet, then. Fine by me. Back to the toys."), "M63a: the intro says it plays first")
+	assert_eq(s.intro_lines()[0].text, "It plays. It still looks like a spreadsheet.")
 	var ctx := CampaignDB.line_context(s, &"won", 0)
 	ctx.shipped = ["look_pixel", "hud_plate"]
 	var said := Line.passing(s.after_pick_lines(), ctx).map(func(l: Line) -> String: return l.text)

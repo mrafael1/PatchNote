@@ -133,7 +133,14 @@ func fork_problems(f: Fork) -> Array[String]:
 		out.append("A fork has no id")
 	# M62a: an again option (shown only when the fork is asked again) comes on top of the 2 or 3.
 	var first := f.options.filter(func(o: StringName) -> bool: return not o in f.again_options).size()
-	if first < 2 or first > 3 or f.options.size() > 4:
+	if f.order:   # M63a (G2): an order fork places 2 to 4 options, all of them `order` changes
+		if f.options.size() < 2 or f.options.size() > 4 or not f.again_options.is_empty():
+			out.append("Order fork '%s' has %d options (2 to 4, no again option)" % [f.id, f.options.size()])
+		for o in f.options:
+			var oc: Change = _by_id.get(o)
+			if oc != null and oc.kind != &"order":
+				out.append("Order fork '%s': '%s' is not an order change" % [f.id, o])
+	elif first < 2 or first > 3 or f.options.size() > 4:
 		out.append("Fork '%s' has %d options, not 2 or 3 (plus one again option)" % [f.id, f.options.size()])
 	for o in f.again_options:
 		if not o in f.options:
@@ -227,6 +234,8 @@ func problems(c: Change) -> Array[String]:
 		out.append("Skin change '%s' has no take naming a look (%s)" % [c.id, Change.SKINS])
 	if c.kind == &"like" and (c.take == null or not c.take.id in Change.LIKES):
 		out.append("Like change '%s' has no take naming an answer (%s)" % [c.id, Change.LIKES])
+	if c.kind == &"order" and (c.take == null or not c.take.id in Change.ORDERS):
+		out.append("Order change '%s' has no take naming an item (%s)" % [c.id, Change.ORDERS])
 	if c.take != null and c.take.tape != &"" and Tape.named(c.take.tape) == null:
 		out.append("Change '%s' names a missing tape '%s'" % [c.id, c.take.tape])
 	if c.kind == &"path" and (c.take == null or not PathDB.has(c.take.id)):

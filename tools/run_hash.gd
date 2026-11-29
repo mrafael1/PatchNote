@@ -82,9 +82,10 @@ var start_tried := Vector2.ZERO      ## --start's dx,dy (M47.7b): ZERO = no trie
 var chain := false                   ## --chain (M47.6c2)
 var hud_style := &""                ## --hud (M62b): a picked HUD style, no bump
 ## M62a: s1_look (the look, after X1 on the assets road): cold for every seed; a chain plays it only
-## for a seed whose X1 answer is the assets road (on_seed_road).
+## for a seed whose X1 answer is the assets road (on_seed_road). M63a: s1_genre (G1-G2, the gameplay
+## branch's chapter, road `both`): cold for every seed, and in every seed's chain.
 const CAMPAIGN_SESSIONS: Array[StringName] = [&"s1_00_nothing", &"s1_01_move", &"s1_02_enemies",
-		&"s1_03_shooting", &"s1_look", &"s1_04_level", &"s1_05_wrong", &"s1_06_playground"]
+		&"s1_03_shooting", &"s1_look", &"s1_genre", &"s1_04_level", &"s1_05_wrong", &"s1_06_playground"]
 const CAMPAIGN_SECONDS := 300
 
 
@@ -529,7 +530,7 @@ func _seed_ids(db: Node, run_seed: int) -> Array[StringName]:
 	for id in session_ids:
 		var s: Resource = db.call(&"get_session", id)
 		var r: StringName = s.get(&"road")
-		if r == &"" or (r == &"assets") == assets:
+		if r == &"" or r == &"both" or (r == &"assets") == assets:   # M63a: `both` plays on either road
 			out.append(id)
 	return out
 

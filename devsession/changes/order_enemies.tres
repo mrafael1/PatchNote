@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="Change" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://devsession/change.gd" id="1"]
+[ext_resource type="Script" path="res://devsession/mockup_take.gd" id="2"]
+
+[sub_resource type="Resource" id="take"]
+script = ExtResource("2")
+id = &"enemies"
+title = "ENEMIES"
+line = "enemies. they need more than one trick."
+
+[resource]
+script = ExtResource("1")
+id = &"order_enemies"
+title = "Plan: enemies"
+pitch = "New enemies, one at a time, each with its own trick. Then you pick one more."
+kind = &"order"
+bump = &"patch"
+take = SubResource("take")
