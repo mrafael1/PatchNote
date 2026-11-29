@@ -27,6 +27,7 @@ var _key: Label
 var _title: Label
 var _pitch: Label
 var _hint: Label
+var _stamp: Label   ## M62a: the mark's stamp (set_mark), or null
 
 
 func setup(c: Change, i: int, p_big := false, hint := "") -> void:
@@ -40,6 +41,7 @@ func setup(c: Change, i: int, p_big := false, hint := "") -> void:
 		remove_child(child)
 		child.queue_free()
 	tape_player = null
+	_stamp = null
 	var pad := 18.0 if big else 12.0
 	var col := VBoxContainer.new()
 	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -82,6 +84,40 @@ func setup(c: Change, i: int, p_big := false, hint := "") -> void:
 		_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		col.add_child(_hint)
 	queue_redraw()
+
+
+## M62a: the card's stamp. &"current": CURRENT (the look on now, after A3's "no"); &"unbuilt":
+## NOT BUILT YET, the card dimmed (ChoiceRow never expands nor picks it); &"": none.
+var mark: StringName = &""
+const MARK_TEXT := {&"current": "CURRENT", &"unbuilt": "NOT BUILT YET"}
+
+
+func set_mark(m: StringName) -> void:
+	mark = m
+	if _stamp != null:
+		remove_child(_stamp)
+		_stamp.queue_free()
+		_stamp = null
+	modulate.a = 0.5 if m == &"unbuilt" else 1.0
+	if not MARK_TEXT.has(m):
+		return
+	_stamp = _label(MARK_TEXT[m], 14 if not big else 18, Palette.ACCENT if m == &"current" else Palette.UI_TEXT)
+	_stamp.name = "Stamp"
+	_stamp.add_theme_color_override(&"font_outline_color", Palette.OUTLINE)
+	_stamp.add_theme_constant_override(&"outline_size", 4)
+	_stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_stamp.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	# Bottom right (capture review): at the top it ran into a long title (MINIMAL).
+	_stamp.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_stamp.offset_left = -200.0
+	_stamp.offset_right = -10.0
+	_stamp.offset_top = -30.0
+	_stamp.offset_bottom = -6.0
+	add_child(_stamp)
+
+
+func stamp_text() -> String:
+	return _stamp.text if _stamp != null else ""
 
 
 ## Card i's key on the player's layout (as PickPanel names it), its number with key hints off.

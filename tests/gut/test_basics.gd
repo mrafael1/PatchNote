@@ -119,7 +119,9 @@ func test_the_basics_are_four_flow_chapters_with_known_beats() -> void:
 		assert_true(s.face, "%s: the blob from the first frame" % id)
 		assert_false(s.resume.is_empty(), "%s says something on a Continue" % id)
 		all.append_array(s.beats)
-	assert_eq(all, CampaignDB.BEATS, "the beat order: the opening, then B1-B6")
+	all.append_array(CampaignDB.get_session(&"s1_look").beats)   # M62a: then the look (A1-A3)
+	assert_eq(CampaignDB.get_session(&"s2_look").beats, CampaignDB.get_session(&"s1_look").beats, "one look, either road")
+	assert_eq(all, CampaignDB.BEATS, "the beat order: the opening, then B1-B6, then A1-A3")
 	assert_false(CampaignDB.get_session(S4).flow, "S4 keeps its gate")
 	assert_eq(CampaignDB.get_session(S3).done_beat(), "x1_road", "M61: B6's chapter ends on X1")
 	assert_eq(CampaignDB.problems(), [] as Array[String])
@@ -413,7 +415,7 @@ func test_the_dash_picks_way_on_saves_b6s_beat() -> void:
 	g.debrief.finish_lines()
 	g._end_session(&"next")
 	assert_eq(SaveGame.campaign_beat(), "x1_road", "the basics are done")
-	assert_eq(CampaignDB.current().id, S4)
+	assert_eq(CampaignDB.current().id, &"s1_look", "M62a: ASSETS (the first card) plays the look before S4")
 
 
 func test_an_old_save_starts_at_o1_with_its_settings_kept() -> void:

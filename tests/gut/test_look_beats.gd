@@ -1,0 +1,342 @@
+extends GutTest
+## M62a (PLAN v10 0.10.2 "Assets branch" A1-A3): the look's chapter. A1 is a row of style cards
+## (PIXEL, MINIMAL and SPLAT, the last two "not built yet"); a Pixel pick lands the look piece by
+## piece, live, with a few enemies (A2, LookBeats over the SessionRunner); A3 asks "do you like
+## it?": yes keeps it, no brings the row back with FLAT (the dev desktop) and Pixel marked
+## current; Pixel again lands it again, faster; FLAT takes the look off. Routing: X1=ASSETS plays
+## s1_look right after S3; X1=GAMEPLAY (or no road) plays s2_look after S8, where S9 installed the
+## look before; a save that picked its look skips S9's install. The answers are inputs: nothing
+## here reads Skins to decide.
+
+const S3 := &"s1_03_shooting"
+const S4 := &"s1_04_level"
+const S8 := &"s2_02_day_one"
+const S9 := &"s2_03_paint"
+const LOOK1 := &"s1_look"
+const LOOK2 := &"s2_look"
+const TEST_LOG := "user://m62a_test/t.jsonl"
+
+
+func after_each() -> void:
+	Main.carried_lines.clear()
+	Main.clear_start()
+	Telemetry.log_path = Telemetry.DEFAULT_PATH
+	if FileAccess.file_exists(TEST_LOG):
+		DirAccess.remove_absolute(TEST_LOG)
+	RunState.clear_pauses()
+	CampaignDB.active = false
+	CampaignDB.jumped = false
+	SaveGame.go_inert()
+	RunState.invincible = false
+	RunState.reset(0)
+	RunState.world = null
+	Skins.use(null)
+
+
+func _game(id: StringName) -> Main:
+	Telemetry.log_path = TEST_LOG
+	CampaignDB.active = true
+	assert_true(CampaignDB.jump_to(id))
+	Main.next_seed = 7
+	var game: Main = load("res://main.tscn").instantiate()
+	add_child_autofree(game)
+	await wait_physics_frames(1)
+	return game
+
+
+func _until_open(g: Main, frames := 400) -> int:
+	for f in frames:
+		if g.flow_asks.is_open():
+			return f
+		await wait_physics_frames(1)
+	return -1
+
+
+## Answers the open ask with change `id` and lets it land.
+func _answer(g: Main, id: StringName) -> void:
+	assert_true(g.flow_asks.answer_id(id), "%s can be picked" % id)
+	await wait_physics_frames(1)
+
+
+## The landing plays out: its clock jumps past the last cue, then every enemy it brought dies.
+func _land_out(g: Main) -> void:
+	RunState.invincible = true
+	await wait_physics_frames(2)
+	g.run_loop.goal_clock += 60.0
+	for i in 40:
+		await wait_physics_frames(2)
+		for e in get_tree().get_nodes_in_group(&"enemy"):
+			if is_instance_valid(e) and not e.is_queued_for_deletion():
+				var h := Component.find(e, Health) as Health
+				if h != null:
+					h.kill(DamageInfo.make(999.0, &"projectile", &"player"))
+		if not g.look_beats.busy() and RunLoop.enemies_left() == 0:
+			break
+	await wait_physics_frames(2)
+
+
+func _ids(list: Array) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for c: Change in list:
+		out.append(c.id)
+	return out
+
+
+func _ship_road(road: StringName) -> void:
+	SaveGame.ship(road, &"patch")
+
+
+# --- Data -------------------------------------------------------------------------------------
+
+func test_the_look_chapters_and_forks_are_whole() -> void:
+	for id in [LOOK1, LOOK2]:
+		var s := CampaignDB.get_session(id)
+		assert_not_null(s, "%s is in the campaign" % id)
+		assert_eq(s.problems(), [] as Array[String], "%s is whole" % id)
+		assert_true(s.flow, "a flow chapter")
+		assert_eq(s.asked_forks(), [&"fork_look", &"fork_like"] as Array[StringName])
+		assert_false(s.land.is_empty(), "it lands a look")
+		assert_false(s.reland.is_empty(), "and again, faster")
+		assert_lt(s.land_cues(true).size(), s.land_cues(false).size(), "the second landing is shorter")
+		assert_eq(s.skin, &"", "the pick puts the look on, not the chapter")
+	assert_eq(CampaignDB.get_session(LOOK1).road, &"assets")
+	assert_eq(CampaignDB.get_session(LOOK2).road, &"gameplay")
+	assert_eq(CampaignDB.problems(), [] as Array[String], "two chapters ask one fork: one per road")
+	var look := ChangeDB.get_fork(&"fork_look")
+	assert_eq(ChangeDB.fork_problems(look), [] as Array[String])
+	assert_eq(_ids(look.changes()), [&"look_pixel", &"look_minimal", &"look_splat", &"look_flat"] as Array[StringName])
+	assert_eq(look.again_options, [&"look_flat"] as Array[StringName], "FLAT only after a no")
+	assert_true(ChangeDB.get_change(&"look_minimal").unbuilt)
+	assert_true(ChangeDB.get_change(&"look_splat").unbuilt)
+	assert_false(ChangeDB.get_change(&"look_pixel").unbuilt)
+	assert_eq(ChangeDB.get_change(&"look_pixel").take.tape, &"fight", "Pixel expands to the shared fight tape")
+	assert_eq(ChangeDB.get_change(&"look_pixel").take.tape_look, &"pixel")
+	for id in [&"look_pixel", &"look_minimal", &"look_splat", &"look_flat", &"like_yes", &"like_no"]:
+		assert_eq(ChangeDB.problems(ChangeDB.get_change(id)), [] as Array[String], "%s is whole" % id)
+
+
+func test_a_landing_cue_outside_its_grammar_is_a_problem() -> void:
+	var s: SessionDef = CampaignDB.get_session(LOOK1).duplicate()
+	s.land = PackedStringArray(["at 1: give laser", "kills 2: skin ui", "at 1: spawn chaser 1 specimen"])
+	var p := "\n".join(s.problems())
+	assert_string_contains(p, "a landing cues")
+	assert_string_contains(p, "an 'at' cue")
+	assert_string_contains(p, "never released")
+	s = CampaignDB.get_session(LOOK1).duplicate()
+	s.road = &"sideways"
+	assert_string_contains("\n".join(s.problems()), "unknown road")
+
+
+# --- The road ---------------------------------------------------------------------------------
+
+func test_x1_assets_plays_the_look_right_after_s3() -> void:
+	SaveGame.go_inert()
+	var s3 := CampaignDB.get_session(S3)
+	CampaignDB.complete(s3, ChangeDB.get_change(&"road_assets"))
+	assert_eq(CampaignDB.current().id, LOOK1, "the look first")
+	assert_eq(String(SaveGame.campaign().next), String(LOOK1))
+	CampaignDB.complete(CampaignDB.get_session(LOOK1), ChangeDB.get_change(&"look_pixel"))
+	assert_eq(CampaignDB.current().id, S4, "then S4 onward, the look on")
+	assert_eq(CampaignDB.look_pick(), &"pixel")
+	assert_eq(CampaignDB.next_after(CampaignDB.get_session(S8)).id, S9, "no second look chapter")
+
+
+func test_x1_gameplay_and_a_save_with_no_road_land_the_look_before_s9() -> void:
+	SaveGame.go_inert()
+	CampaignDB.complete(CampaignDB.get_session(S3), ChangeDB.get_change(&"road_gameplay"))
+	assert_eq(CampaignDB.current().id, S4, "today's flow")
+	assert_eq(CampaignDB.next_after(CampaignDB.get_session(S8)).id, LOOK2, "the look lands at S9's door")
+	SaveGame.go_inert()   # no road at all (a save that passed X1 before it existed, a jump)
+	assert_eq(CampaignDB.next_after(CampaignDB.get_session(S3)).id, S4)
+	assert_eq(CampaignDB.next_after(CampaignDB.get_session(S8)).id, LOOK2)
+	CampaignDB.complete(CampaignDB.get_session(LOOK2), ChangeDB.get_change(&"look_flat"))
+	assert_eq(CampaignDB.current().id, S9)
+	assert_eq(CampaignDB.look_pick(), &"flat")
+
+
+func test_a_save_index_passes_road_chapters_by() -> void:
+	SaveGame.go_inert()
+	_ship_road(&"road_gameplay")
+	var camp := SaveGame.campaign()
+	camp.next = ""
+	camp.done = [String(S3)]
+	assert_eq(CampaignDB.current().id, S4, "furthest done + 1, off-road chapter passed by")
+	camp.done = [String(S3), String(LOOK1)]
+	assert_eq(CampaignDB.current().id, S4, "a road chapter done never moves the main line back")
+
+
+func test_the_session_numbers_skip_the_look_chapters() -> void:
+	assert_eq(CampaignDB.number_of(CampaignDB.get_session(S3)), 3)
+	assert_eq(CampaignDB.number_of(CampaignDB.get_session(S4)), 4, "S4 is still S4")
+	assert_eq(CampaignDB.number_of(CampaignDB.get_session(S9)), 9, "S9 is still S9")
+	assert_eq(CampaignDB.number_of(CampaignDB.get_session(&"s2_05_depth")), 11)
+	assert_eq(GameHost.stage_text(CampaignDB.get_session(S9)).left(3), "S9 ")
+
+
+func test_a_jump_picks_no_look() -> void:
+	SaveGame.go_inert()
+	CampaignDB.answer_earlier_forks(S9)
+	assert_eq(CampaignDB.look_pick(), &"", "S9 cold installs its own look, as before v10")
+
+
+# --- A1-A3 live -------------------------------------------------------------------------------
+
+func test_a1_shows_three_styles_two_not_built() -> void:
+	SaveGame.go_inert()
+	var g := await _game(LOOK1)
+	assert_not_null(g.look_beats, "a landing chapter plays the look's beats")
+	assert_gte(await _until_open(g), 0, "A1 opens on the empty arena")
+	assert_eq(g.flow_asks.fork.id, &"fork_look")
+	assert_eq(_ids(g.flow_asks.options), [&"look_pixel", &"look_minimal", &"look_splat"] as Array[StringName], "no FLAT yet")
+	assert_eq(_ids(g.flow_asks.pickable()), [&"look_pixel"] as Array[StringName])
+	assert_eq_deep(g.flow_asks.marks(), {&"look_minimal": &"unbuilt", &"look_splat": &"unbuilt"})
+	assert_false(g.flow_asks.answer(1), "MINIMAL cannot be picked")
+	assert_false(g.flow_asks.answer_id(&"look_splat"), "nor SPLAT")
+	assert_eq(g.choice_row.cards.size(), 3)
+	assert_eq(g.choice_row.cards[1].stamp_text(), "NOT BUILT YET")
+	g.choice_row.input_delay = 0.0
+	assert_false(g.choice_row.press(1), "a not-built card never expands")
+	assert_false(g.choice_row.is_expanded())
+	assert_true(g.choice_row.press(0), "PIXEL expands")
+	assert_not_null(g.choice_row.big.tape_player, "with its tape")
+	g.choice_row.collapse()
+
+
+func test_pixel_lands_piece_by_piece_then_a3_yes_keeps_it() -> void:
+	SaveGame.go_inert()
+	var g := await _game(LOOK1)
+	await _until_open(g)
+	var before := g.session_runner.fired_count()
+	await _answer(g, &"look_pixel")
+	if not Skins.disabled:
+		assert_eq(Skins.current, Skins.pixel(), "Pixel is on")
+		assert_false(Skins.is_on(&"player"), "but nothing is drawn by it yet")
+	assert_true(g.look_beats.busy(), "the landing runs")
+	assert_eq(g.look_beats.lands, 1)
+	await wait_physics_frames(80)
+	assert_false(g.flow_asks.is_open(), "no ask while the look lands")
+	await _land_out(g)
+	assert_gt(g.session_runner.fired_count() - before, 10, "the landing's cues fired")
+	if not Skins.disabled:
+		assert_true(Skins.is_on(&"player") and Skins.is_on(&"ui"), "the whole look is on")
+	assert_gte(await _until_open(g), 0, "A3 opens once the arena is empty again")
+	assert_eq(g.flow_asks.fork.id, &"fork_like")
+	assert_eq(g.flow_asks.question_of(g.flow_asks.fork), "so. do you like it?")
+	await _answer(g, &"like_yes")
+	for f in 600:
+		if g.flow_over:
+			break
+		await wait_physics_frames(1)
+	assert_true(g.flow_over, "the chapter ends after A3")
+	assert_eq(g.session_outcome(), &"won")
+	assert_eq(_ids(g.flow_asks.shipped_picks()), [&"look_pixel"] as Array[StringName], "the like ships nothing")
+	g.flow_next()
+	assert_true(SaveGame.has_shipped(&"look_pixel"))
+	assert_false(SaveGame.has_shipped(&"like_yes"))
+	assert_eq(CampaignDB.look_pick(), &"pixel")
+	assert_eq(SaveGame.campaign_beat(), "a3_like")
+
+
+func test_a3_no_brings_the_row_back_with_flat_and_pixel_current() -> void:
+	SaveGame.go_inert()
+	var g := await _game(LOOK1)
+	await _until_open(g)
+	await _answer(g, &"look_pixel")
+	await _land_out(g)
+	await _until_open(g)
+	await _answer(g, &"like_no")
+	assert_gte(await _until_open(g), 0, "A1 again")
+	assert_eq(g.flow_asks.fork.id, &"fork_look")
+	assert_eq(g.flow_asks.question_of(g.flow_asks.fork), "which one, then? or no look at all.")
+	assert_eq(_ids(g.flow_asks.options), [&"look_pixel", &"look_minimal", &"look_splat", &"look_flat"] as Array[StringName], "FLAT is the 4th card")
+	assert_eq(g.flow_asks.marks()[&"look_pixel"], &"current")
+	assert_eq(g.choice_row.cards.size(), 4)
+	assert_eq(g.choice_row.cards[0].stamp_text(), "CURRENT")
+	# Pixel again: lands again, faster, then A3 again.
+	await _answer(g, &"look_pixel")
+	assert_eq(g.look_beats.lands, 2)
+	assert_lt(g.look_beats._cues.size(), CampaignDB.get_session(LOOK1).land_cues(false).size(), "the short landing")
+	await _land_out(g)
+	assert_gte(await _until_open(g), 0, "A3 again")
+	assert_eq(g.flow_asks.fork.id, &"fork_like")
+	await _answer(g, &"like_no")
+	assert_gte(await _until_open(g), 0, "A1 a third time")
+	await _answer(g, &"look_flat")
+	if not Skins.disabled:
+		assert_null(Skins.current, "FLAT: the look comes off")
+	for f in 600:
+		if g.flow_over:
+			break
+		await wait_physics_frames(1)
+	assert_true(g.flow_over, "FLAT ends A3: nothing more is asked")
+	assert_eq(g.flow_asks.asked.size(), 5)
+	assert_eq(_ids(g.flow_asks.shipped_picks()), [&"look_flat"] as Array[StringName], "the last look picked ships")
+	g.flow_next()
+	assert_eq(CampaignDB.look_pick(), &"flat")
+	assert_false(SaveGame.has_shipped(&"look_pixel"))
+
+
+func test_shipped_picks_keep_each_forks_last_pick_and_drop_likes() -> void:
+	var a := FlowAsks.new()
+	var px := ChangeDB.get_change(&"look_pixel")
+	var fl := ChangeDB.get_change(&"look_flat")
+	a.picks.assign([px, ChangeDB.get_change(&"like_no"), fl])
+	assert_eq(_ids(a.shipped_picks()), [&"look_flat"] as Array[StringName])
+	a.picks.assign([ChangeDB.get_change(&"road_assets"), ChangeDB.get_change(&"dash_classic")])
+	assert_eq(_ids(a.shipped_picks()), [&"road_assets", &"dash_classic"] as Array[StringName], "B6: every pick")
+	a.free()
+
+
+# --- After the pick ---------------------------------------------------------------------------
+
+func test_a_picked_look_is_whole_from_the_first_frame_and_flat_stays_flat() -> void:
+	if Skins.disabled:
+		pass_test("--skins=off")
+		return
+	Skins.use(null)
+	Skins.apply_session(CampaignDB.get_session(S4), &"pixel")
+	assert_eq(Skins.current, Skins.pixel())
+	assert_true(Skins.is_on(&"player") and Skins.is_on(&"arena"), "fully revealed")
+	Skins.apply_session(CampaignDB.get_session(S9), &"pixel")
+	assert_true(Skins.is_on(&"player"), "S9 does not install it again")
+	Skins.apply_session(CampaignDB.get_session(S9), &"flat")
+	assert_null(Skins.current, "flat: S9 keeps the dev desktop")
+	Skins.apply_session(CampaignDB.get_session(S9))
+	assert_eq(Skins.current, Skins.pixel(), "no pick: S9's own install, as before")
+	assert_false(Skins.is_on(&"player"), "manual: nothing revealed yet")
+
+
+func test_s9_drops_its_install_once_the_look_was_picked() -> void:
+	var s9 := CampaignDB.get_session(S9)
+	var ctx := CampaignDB.line_context(s9)
+	assert_false(bool(ctx.looked))
+	var install: Array[Cue] = []
+	for c in s9.cue_list():
+		if c.action in [&"skin", &"release"] or (c.action == &"spawn" and c.specimen):
+			install.append(c)
+	assert_gt(install.size(), 10)
+	for c: Cue in install:
+		assert_true(Line.condition_holds(c.cond, ctx), "%s plays cold" % c.source)
+		ctx.looked = true
+		assert_false(Line.condition_holds(c.cond, ctx), "%s is skipped once the look was picked" % c.source)
+		ctx.looked = false
+	var laser := s9.cue_list().filter(func(c: Cue) -> bool: return c.action == &"give" and c.target == &"laser")
+	assert_false(laser.is_empty())
+	ctx.looked = true
+	for c: Cue in laser:
+		if c.cond == "!answer:path_arsenal":
+			assert_true(Line.condition_holds(c.cond, ctx), "the laser still comes")
+	var intro := Line.passing(s9.intro_lines(), ctx)
+	assert_eq(intro.size(), 1)
+	assert_false(intro[0].text.contains("learned to draw"))
+
+
+func test_s8_says_it_will_learn_to_draw_only_before_a_look() -> void:
+	var s8 := CampaignDB.get_session(S8)
+	var ctx := CampaignDB.line_context(s8)
+	ctx.looked = true
+	for l in Line.passing(s8.debrief_lines(), ctx):
+		assert_false(l.text.contains("A drawing"), l.text)
+	for c in s8.cue_list():
+		if c.line != null and c.line.text.contains("learn to draw"):
+			assert_false(Line.condition_holds(c.cond, ctx), c.source)

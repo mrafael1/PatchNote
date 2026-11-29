@@ -115,7 +115,8 @@ func test_s9_is_data_and_matches_the_plan() -> void:
 	var s := CampaignDB.get_session(S9)
 	assert_eq(s.problems(), [] as Array[String])
 	assert_eq(CampaignDB.problems(), [] as Array[String])
-	assert_eq(CampaignDB.index_of(S9), 9, "after S8")
+	assert_eq(CampaignDB.index_of(S9), 11, "after S8 and the gameplay road's look chapter (M62a)")
+	assert_eq(CampaignDB.number_of(s), 9)
 	# M47.6d2 (PLAN v9.4 0.8, design 3): a fixed set per path, a hidden 210 s cap, always cold.
 	assert_eq([s.stage, s.path, s.goal, s.time_limit, s.skin, s.look_reveal, s.spawn_after, s.bump, s.fork, s.look],
 			[2, &"fork:fork_path", SessionDef.CLEAR, 210.0, &"pixel", &"manual", 9.0, &"patch", &"fork_layout", ""])   # M50.3c: the layout is asked in S9's debrief
@@ -126,11 +127,13 @@ func test_s9_is_data_and_matches_the_plan() -> void:
 	assert_eq(s.basics, CampaignDB.get_session(&"s2_02_day_one").basics)
 	assert_true(s.goal_by_path.is_empty(), "no clock on any path")
 	assert_eq(s.reveal_lines.size(), 4)
-	var want := {"at 1: spawn chaser 1 specimen": 1.0, "at 3: skin chaser morph": 3.0, "at 9: release": 9.0,
-			"at 14: skin player morph": 14.0, "at 20: skin shots": 20.0, "at 20: skin enemies": 20.0,
-			"at 28: skin bug swap 3": 28.0, "at 40: skin arena morph": 40.0, "at 44: skin bug tiles 2.5": 44.0,
-			"at 55: skin ui": 55.0, "at 62: skin bug flip 2": 62.0, "at 70: skin mascot": 70.0,
-			"at 72: skin all": 72.0, "!answer:path_arsenal at 80: give laser": 80.0,
+	# M62a: the install plays only when no look was picked before (`!looked`).
+	var want := {"!looked at 1: spawn chaser 1 specimen": 1.0, "!looked at 3: skin chaser morph": 3.0,
+			"!looked at 9: release": 9.0, "!looked at 14: skin player morph": 14.0, "!looked at 20: skin shots": 20.0,
+			"!looked at 20: skin enemies": 20.0, "!looked at 28: skin bug swap 3": 28.0,
+			"!looked at 40: skin arena morph": 40.0, "!looked at 44: skin bug tiles 2.5": 44.0,
+			"!looked at 55: skin ui": 55.0, "!looked at 62: skin bug flip 2": 62.0, "!looked at 70: skin mascot": 70.0,
+			"!looked at 72: skin all": 72.0, "!answer:path_arsenal at 80: give laser": 80.0,
 			"answer:path_arsenal at 86: give laser 3": 86.0}   # M50.1b: Arsenal's laser is a gold card at 86 (review: the 110 s fallback)
 	for src: String in want:
 		var hit := s.cue_list().filter(func(c: Cue) -> bool: return c.source == src)

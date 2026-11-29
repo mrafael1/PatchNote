@@ -5,7 +5,7 @@ extends Node2D
 ## and hands the run itself to the genre: arena, world, player, camera, spawner and
 ## pacing all live in the Genre node it builds. It never branches on a genre id.
 
-const BUILD := "M61"
+const BUILD := "M62a"
 ## M47.5b: menu_quit's target before the front door: the app itself (no start screen to go to).
 const QUIT_GAME := "quit"
 
@@ -51,6 +51,7 @@ var stage_card: StageCard   ## before a new stage's first session (PLAN v9 2); n
 ## M61 (PLAN v10 0.10.3): a flow chapter's live asks and their card row; null outside flow chapters.
 var flow_asks: FlowAsks
 var choice_row: ChoiceRow
+var look_beats: LookBeats   ## M62a: A1-A3 in a look chapter (null elsewhere)
 ## The live path and its pick panel (PLAN v9 1.5, M45a): only in a session with a path or a
 ## tryout, or once F2's PATH asks (ensure_path_runner). Null in Stage 1 and the v6 loop.
 var path_runner: PathRunner
@@ -108,7 +109,9 @@ func _ready() -> void:
 	print(boot_line())
 	Look.use(Unlocks.look())   # the save's look (PLAN v5 1.7); punchy while inert
 	Skins.read_args(OS.get_cmdline_user_args())   # `-- --look=pixel`: the Pixel preview (PLAN 1.7)
-	Skins.apply_session(RunState.session)   # M48b: the session's skin (S9: revealed by cues)
+	# M48b: the session's skin (S9: revealed by cues). M62a: the look the save picked at A1 wins
+	# (Pixel whole from the first frame, or flat everywhere); presentation only.
+	Skins.apply_session(RunState.session, CampaignDB.look_pick() if RunState.session != null else &"")
 
 	var def := GenreDB.get_genre(RunState.genre)
 	genre = def.genre_script.new() as Genre
@@ -286,6 +289,13 @@ func _ready() -> void:
 
 	if RunState.session != null and (RunState.live_path() != &"" or RunState.session.tryout):
 		ensure_path_runner().begin()
+
+	# M62a: with a look on, physics interpolation is on (Skins.apply_motion): the player's start
+	# spot and the camera on it are a teleport. Without this a hosted swap (interpolation already
+	# on, so no reset) drew the first frames lerped from the origin while the gate holds the tree:
+	# no square, the camera on the top-left wall (M61's S4 Pixel capture). Presentation only.
+	if get_tree().physics_interpolation:
+		propagate_call(&"reset_physics_interpolation")
 
 	EventBus.player_died.connect(_on_player_died)
 	EventBus.run_ended.connect(_on_run_ended)
@@ -471,7 +481,7 @@ func _on_report_ready(outcome: StringName) -> void:
 			# M60a (PLAN v10 0.10.3): the bubble stays on through the beat (it repeats the chat's
 			# lines, Mascot.echo); M47.6a turned it off here.
 			# M47.6c2 (design 2.7): a seamless next session: the room empties during the beat.
-			if GameHost.carry_ok(RunState.session, CampaignDB.session(CampaignDB.index_of(RunState.session.id) + 1),
+			if GameHost.carry_ok(RunState.session, CampaignDB.next_after(RunState.session),
 					DebriefScreen.outcome_name(outcome)):
 				host.clear_field(self)
 		mascot.silence(host == null)   # hosted: the body stays in the corner for the beat
@@ -508,10 +518,28 @@ func _make_asks() -> void:
 	choice_row = ChoiceRow.new()
 	choice_row.name = "ChoiceRow"
 	add_child(choice_row)
-	flow_asks.ask_opened.connect(func(f: Fork) -> void: choice_row.open(f.question, f.changes()))
+	flow_asks.ask_opened.connect(func(f: Fork) -> void:
+		choice_row.open(flow_asks.question_of(f), flow_asks.options, flow_asks.marks()))
 	flow_asks.ask_closed.connect(_on_ask_closed)
 	choice_row.confirmed.connect(func(i: int) -> void: flow_asks.answer(i))
 	choice_row.previewed.connect(func(_i: int) -> void: flow_asks.note_preview())
+	# M62a (PLAN v10 0.10.2 A1-A3): a chapter with a landing plays the look's beats over its asks.
+	if not RunState.session.land.is_empty():
+		look_beats = LookBeats.new()
+		look_beats.name = "LookBeats"
+		look_beats.asks = flow_asks
+		look_beats.session_runner = session_runner
+		look_beats.session = RunState.session
+		add_child(look_beats)
+
+
+## M62a: the change ids the chapter's asks will ship (its road, read before they are in the save).
+func _shipped_ids() -> Array[StringName]:
+	var out: Array[StringName] = []
+	if flow_asks != null:
+		for c in flow_asks.shipped_picks():
+			out.append(c.id)
+	return out
 
 
 ## M61: an ask is open (the cards are up): the chat's Enter waits, tools answer it.
@@ -533,8 +561,8 @@ func _on_ask_closed(_f: Fork, c: Change) -> void:
 func _flow_end(outcome: StringName) -> void:
 	flow_over = true
 	flow_outcome = DebriefScreen.outcome_name(outcome)
-	if host != null and GameHost.carry_ok(RunState.session, CampaignDB.session(CampaignDB.index_of(RunState.session.id) + 1),
-			flow_outcome):
+	if host != null and GameHost.carry_ok(RunState.session, CampaignDB.next_after(RunState.session,
+			_shipped_ids()), flow_outcome):
 		host.clear_field(self)
 	if host != null and host.auto_way_on():
 		# M61: B6's chapter ships the chat (S3's `chat = upgrade`, today's debrief beat): its rows
@@ -555,7 +583,7 @@ func _patch_rows() -> bool:
 	var s := RunState.session
 	if flow_outcome == &"died" and s.goal != SessionDef.OVERRUN:
 		return false
-	var picks: Array[Change] = flow_asks.picks if flow_asks != null else [] as Array[Change]
+	var picks: Array[Change] = flow_asks.shipped_picks() if flow_asks != null else [] as Array[Change]
 	host.terminal.cmd("patch apply %s" % CampaignDB.version_after(s).label(), "ok")
 	host.terminal.notes(DebriefScreen.changelog(s, picks[0] if not picks.is_empty() else null, picks.slice(1)))
 	if s.chat == SessionDef.CHAT_UPGRADE and not host.terminal.is_chat():
@@ -591,8 +619,9 @@ func flow_next(run_seed := -1) -> void:
 	_flow_done = true
 	var retry := flow_outcome == &"died" and s.goal != SessionDef.OVERRUN
 	var choice := &"retry" if retry else &"next"
-	# M61: the picks of the chapter's live asks ship with it, as a debrief's did.
-	var picks: Array[Change] = flow_asks.picks if flow_asks != null else [] as Array[Change]
+	# M61: the picks of the chapter's live asks ship with it, as a debrief's did. M62a: each fork's
+	# last pick, A3's like answers left out (FlowAsks.shipped_picks; B6's are all its picks).
+	var picks: Array[Change] = flow_asks.shipped_picks() if flow_asks != null else [] as Array[Change]
 	var pick: Change = picks[0] if not picks.is_empty() else null
 	var more: Array[Change] = picks.slice(1)
 	if is_live_game():

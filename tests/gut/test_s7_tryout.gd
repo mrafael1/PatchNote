@@ -98,7 +98,8 @@ func test_s7_is_real_valid_and_playable() -> void:
 			["The other two go in a drawer. I never throw anything away."])
 	assert_eq(s.notes, PackedStringArray(["The shooter, three ways", "Added a title screen.",
 			"Added options (audio, video, controls, accessibility).", "Added a pause menu."]), "M47.4: v0.8.0 gains the front door")
-	assert_eq(CampaignDB.index_of(S7), 7)
+	assert_eq(CampaignDB.index_of(S7), 8, "M62a: after the assets road's look chapter")
+	assert_eq(CampaignDB.number_of(s), 7)
 
 
 func test_the_cue_order_and_the_d1_times() -> void:
@@ -526,15 +527,19 @@ func _owner_rules(path: String) -> void:
 	assert_eq(CampaignDB.version_after(CampaignDB.current()).label(), "v0.8.1")
 	CampaignDB.complete(CampaignDB.current())
 	assert_eq(SaveGame.version().label(), "v0.8.1")
-	assert_eq(CampaignDB.current().id, &"s2_03_paint", "M48b: S9 follows S8")
-	CampaignDB.complete(CampaignDB.current())
+	# M62a: this save has no road (it passed X1 before it existed): the look lands before S9.
+	assert_eq(CampaignDB.current().id, &"s2_look", "M62a: the look follows S8")
+	CampaignDB.complete(CampaignDB.current(), ChangeDB.get_change(&"look_pixel"))
 	assert_eq(SaveGame.version().label(), "v0.8.2")
-	assert_eq(CampaignDB.current().id, &"s2_04_levels", "M50.3c: S10 follows S9")
+	assert_eq(CampaignDB.current().id, &"s2_03_paint", "M48b: S9 follows")
 	CampaignDB.complete(CampaignDB.current())
 	assert_eq(SaveGame.version().label(), "v0.8.3")
-	assert_eq(CampaignDB.current().id, &"s2_05_depth", "M51: S11 follows S10")
+	assert_eq(CampaignDB.current().id, &"s2_04_levels", "M50.3c: S10 follows S9")
 	CampaignDB.complete(CampaignDB.current())
 	assert_eq(SaveGame.version().label(), "v0.8.4")
+	assert_eq(CampaignDB.current().id, &"s2_05_depth", "M51: S11 follows S10")
+	CampaignDB.complete(CampaignDB.current())
+	assert_eq(SaveGame.version().label(), "v0.8.5")
 	assert_true(CampaignDB.is_done())
 	assert_eq(FileAccess.get_file_as_string(path), before, "a snapshot never writes")
 

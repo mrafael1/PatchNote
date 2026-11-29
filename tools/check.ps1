@@ -51,7 +51,11 @@ $firstCooking = if ($cookingIds.Count -gt 0) { $cookingIds[0] } else { '' }
 $playable = @(if ($firstCooking -ne '') { $sessionIds[0..([array]::IndexOf($sessionIds, $firstCooking) - 1)] } else { $sessionIds })
 $playableCount = $playable.Count
 $lastPlayable = if ($playableCount -gt 0) { $playable[-1] } else { '' }
-Write-Host "campaign: $playableCount playable, cooking: $($cookingIds -join ', ')"
+# M62a: a road chapter (`road = &"..."`, the look's) plays only on its road; the invincible
+# campaign chain (1i) takes the gameplay road, so it passes the assets one by.
+$assetsRoad = @($playable | Where-Object { (Get-Content (Join-Path $root "campaign\sessions\$($_).tres") -Raw) -match '(?m)^road = &"assets"' })
+$chainCount = $playableCount - $assetsRoad.Count
+Write-Host "campaign: $playableCount playable ($chainCount on the gameplay road), cooking: $($cookingIds -join ', ')"
 if ($sessionCount -eq 0) { $failures += 'campaign.tres: no sessions read' }
 
 function Invoke-Godot([string]$name, [string]$godotArgs) {
@@ -174,13 +178,18 @@ if ($BotRuns) {
     # S8 starts where S7 ended (the carry reaches Stage 2), S9 always at player_start (fresh_start).
     if ($camp.Text -notmatch '(?m)\[botrun\] session=s2_02_day_one attempt=1 \(invincible\) outcome=won t=\d+\.\d .*choice=next_session .*version=v0\.8\.0->v0\.8\.1 path=arsenal .* end=cleared spawned=100/100 start=(?!1584\.00,672\.00)\d+\.\d\d,\d+\.\d\d\r?$') { $failures += 'bot_campaign: S8 did not clear its 100 on Arsenal to v0.8.1 from the carried spot' }
     if ($camp.Text -match '\[botrun\] session=s2_02_day_one .* card=') { $failures += 'bot_campaign: S8 showed a stage card' }
-    if ($camp.Text -notmatch '(?m)\[botrun\] session=s2_03_paint attempt=1 \(invincible\) outcome=won t=\d+\.\d .*choice=next_session .*version=v0\.8\.1->v0\.8\.2 path=arsenal .* end=cleared spawned=120/120 start=1584\.00,672\.00\r?$') { $failures += 'bot_campaign: S9 did not clear its 120 on Arsenal to v0.8.2 from player_start' }
+    if ($camp.Text -notmatch '(?m)\[botrun\] session=s2_03_paint attempt=1 \(invincible\) outcome=won t=\d+\.\d .*choice=next_session .*version=v0\.8\.2->v0\.8\.3 path=arsenal .* end=cleared spawned=120/120 start=1584\.00,672\.00\r?$') { $failures += 'bot_campaign: S9 did not clear its 120 on Arsenal to v0.8.3 from player_start (M62a: after the look, v0.8.2)' }
     if ($camp.Text -match '\[botrun\] session=s2_03_paint .* card=') { $failures += 'bot_campaign: S9 showed a stage card' }
     # M50.3c: S9 now leads to S10 ("Level one": three parts, three new enemies).
     # M51: S10 now leads to S11 ("Depth": the three mixed in, the orbit), the last playable session.
-    if ($camp.Text -notmatch '\[botrun\] session=s2_04_levels attempt=1 \(invincible\) outcome=won .*choice=next_session .*version=v0\.8\.2->v0\.8\.3 path=arsenal .* end=cleared ') { $failures += 'bot_campaign: S10 did not clear its level on Arsenal to v0.8.3 and offer Next' }
-    if ($camp.Text -notmatch '\[botrun\] session=s2_05_depth attempt=1 \(invincible\) outcome=won .*choice=to_be_continued .*version=v0\.8\.3->v0\.8\.4 path=arsenal .* end=cleared ') { $failures += 'bot_campaign: S11 did not clear its level on Arsenal as the last session (v0.8.4)' }
-    if ($camp.Text -notmatch "\[botrun\] chain: sessions=$playableCount ") { $failures += 'bot_campaign: no chain total' }
+    if ($camp.Text -notmatch '\[botrun\] session=s2_04_levels attempt=1 \(invincible\) outcome=won .*choice=next_session .*version=v0\.8\.3->v0\.8\.4 path=arsenal .* end=cleared ') { $failures += 'bot_campaign: S10 did not clear its level on Arsenal to v0.8.4 and offer Next' }
+    if ($camp.Text -notmatch '\[botrun\] session=s2_05_depth attempt=1 \(invincible\) outcome=won .*choice=to_be_continued .*version=v0\.8\.4->v0\.8\.5 path=arsenal .* end=cleared ') { $failures += 'bot_campaign: S11 did not clear its level on Arsenal as the last session (v0.8.5)' }
+    if ($camp.Text -notmatch "\[botrun\] chain: sessions=$chainCount ") { $failures += 'bot_campaign: no chain total' }
+    # M62a (PLAN v10 0.10.2 A1-A3): on the gameplay road the look lands before S9 (s2_look): A1
+    # Pixel, A2 the landing, A3 asked; the save ships the look, never a like answer.
+    if ($camp.Text -notmatch '\[botrun\] session=s2_look attempt=1 \(invincible\) outcome=won .*pick=look_(pixel|flat)') { $failures += 'bot_campaign: the look chapter did not land a look before S9' }
+    if ($camp.Text -match 'session=s1_look ') { $failures += 'bot_campaign: the assets road chapter played on the gameplay road' }
+    if ($camp.Text -notmatch '"look_(pixel|flat)"' -or $camp.Text -match '"like_(yes|no)"') { $failures += 'bot_campaign: the save did not ship the look alone' }
     Select-String -Path $camp.Log -Pattern '^\[botrun\] chain:' | ForEach-Object { Write-Host "    $($_.Line)" }
     # PLAN v8 M38: S3's debrief asks fork_mascot; the pick gives the AI its body.
     # M42.1: then fork_dash. The chains pick by seed: this invincible chain (1i) has
@@ -324,18 +333,20 @@ if ($BotRuns) {
     if (Test-Path (Join-Path $root '.check/ref_m50_6/s8_arsenal_hash.jsonl')) {
     # M47.6c1: Stage 1's cold refs moved once (S0-S6, the endings): ref_m47_6c1. M60b: S0-S3 are
     # the basics (B1-B6), so their lines moved again (S4-S6 kept): ref_m60b. M61: S3 asks X1 and the
-    # dash on its empty arena (the cards), so S3 moved again (S0-S2, S4-S6 kept): ref_m61.
-    $shell =Invoke-Godot 'hash_shell_campaign' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --shell --compare=.check/ref_m61/campaign_hash.jsonl 1 2'
+    # dash on its empty arena (the cards), so S3 moved again (S0-S2, S4-S6 kept): ref_m61. M62a: plus\r
+    # s1_look (the look after X1 on the assets road): ref_m62a (every other line kept).
+    $shell =Invoke-Godot 'hash_shell_campaign' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --shell --compare=.check/ref_m62a/campaign_hash.jsonl 1 2'
     Test-Errors 'hash_shell_campaign' $shell
-    if ($shell.Text -notmatch '\[runhash\] summary: campaign shell, 14 runs, 0 failures') { $failures += 'hash_shell_campaign: hosted campaign hashes differ' }
+    if ($shell.Text -notmatch '\[runhash\] summary: campaign shell, 16 runs, 0 failures') { $failures += 'hash_shell_campaign: hosted campaign hashes differ' }
     # M47.6c2: S0-S6 chained in one host with the carried start (the chain ref, born in M47.6c2).
     # M47.7b: the chain ref moved once (the bot slides in S1, on purpose): ref_m47_7b. M60b: and
     # again with the basics (B2's slide on the first input, B4's death: S3 starts cold): ref_m60b.
-    # M61: and again with S3's asks (S3 runs longer, so S4-S6 start later): ref_m61.
-    if (Test-Path (Join-Path $root '.check/ref_m61/chain_hash.jsonl')) {
-    $chainHash = Invoke-Godot 'hash_chain' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --chain --compare=.check/ref_m61/chain_hash.jsonl 1 2'
+    # M61: and again with S3's asks (S3 runs longer, so S4-S6 start later): ref_m61. M62a: seed 2\r
+    # takes the assets road, so it plays s1_look and its S4-S6 start after it: ref_m62a (seed 1 kept).
+    if (Test-Path (Join-Path $root '.check/ref_m62a/chain_hash.jsonl')) {
+    $chainHash = Invoke-Godot 'hash_chain' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --chain --compare=.check/ref_m62a/chain_hash.jsonl 1 2'
     Test-Errors 'hash_chain' $chainHash
-    if ($chainHash.Text -notmatch '\[runhash\] summary: campaign chain, 14 runs, 0 failures') { $failures += 'hash_chain: the chained Stage 1 hashes differ' }
+    if ($chainHash.Text -notmatch '\[runhash\] summary: campaign chain, 15 runs, 0 failures') { $failures += 'hash_chain: the chained Stage 1 hashes differ' }
     }
     # M47.6d2: S8's ref moved once (the clear endings): ref_m47_6d2. M50.5: and again with
     # Arcade's pack tuning (M50.2a) on the rework: ref_m50_5.

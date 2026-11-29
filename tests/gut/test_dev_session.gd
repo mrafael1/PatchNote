@@ -10,13 +10,16 @@ const ALL: Array[String] = ["basic_movement", "basic_world", "dash_classic", "da
 		"dash_teleport", "dashdir_aim", "dashdir_move", "enemy_bomber", "enemy_lancer",
 		"enemy_tank", "hud_arcade", "hud_clean", "hud_onyou",   # M51: fork_hud's answers
 		"layout_gauntlet", "layout_rooms", "layout_shifting",   # M50.3c: fork_layout's answers
-		"look_1_arcade", "look_1_clean", "look_1_punchy", "mascot_blob",
+		"like_no", "like_yes",   # M62a: fork_like (A3) answers
+		"look_1_arcade", "look_1_clean", "look_1_punchy",
+		"look_flat", "look_minimal", "look_pixel", "look_splat",   # M62a: fork_look (A1) answers
+		"mascot_blob",
 		"mascot_cursor", "mascot_window", "patch_auto_attack",
 		"patch_echo", "patch_elite", "patch_horde_mode", "patch_hunter", "patch_magnet",
 		"patch_motion_time", "patch_orbit", "patch_well", "path_arsenal", "path_auto", "path_survival",
 		"road_assets", "road_gameplay",   # M61: fork_road (X1) answers
 		"stages_breakout", "stages_gauntlet", "stages_shifting"]
-const FORKS: Array[String] = ["fork_dash", "fork_dash_aim", "fork_enemy", "fork_hud", "fork_layout", "fork_mascot", "fork_path",
+const FORKS: Array[String] = ["fork_dash", "fork_dash_aim", "fork_enemy", "fork_hud", "fork_layout", "fork_like", "fork_look", "fork_mascot", "fork_path",
 		"fork_road", "look_1", "stages"]
 ## The questions the v6 loop asks (fork_mascot, fork_dash and fork_dash_aim are campaign-only).
 const LOOP_FORKS: Array[String] = ["fork_enemy", "look_1", "stages"]
@@ -140,9 +143,10 @@ func test_the_changes_and_forks_are_valid() -> void:
 	# Looks, enemies, the Stages step and the campaign's mascot and dash answer a question; basics
 	# and in-run patches answer none (the AI builds those itself, owner feedback after M34).
 	for c in ChangeDB.all:
-		var asked := c.kind in [&"look", &"enemy", &"stages", &"mascot", &"dash", &"dash_aim", &"path", &"layout", &"hud", &"road"]
+		var asked := c.kind in [&"look", &"enemy", &"stages", &"mascot", &"dash", &"dash_aim", &"path", &"layout", &"hud", &"road",
+				&"skin", &"like"]
 		assert_eq(c.fork != &"", asked,
-				"%s: in a fork only if a look, an enemy, stages, a mascot, a dash, a dash direction, a path (M47), a layout (M50.3c), a HUD (M51) or a road (M61)" % c.id)
+				"%s: in a fork only if a look, an enemy, stages, a mascot, a dash, a dash direction, a path (M47), a layout (M50.3c), a HUD (M51), a road (M61), a style or a like (M62a)" % c.id)
 	assert_eq(DevSession.new_patches_left().map(func(c: Change) -> String: return String(c.id)), NEW_PATCHES,
 			"a fresh save: every in-run patch is still to build")
 	var look := _fork(&"look_1")
@@ -161,7 +165,8 @@ func test_the_changes_and_forks_are_valid() -> void:
 	for f in ChangeDB.forks:
 		# M42.2: fork_dash_aim is the owner's own two-way question (aim or move).
 		# M61: fork_road (X1) is the owner's two-way question too (how it looks, or how it plays).
-		var answers := 2 if f.id in [&"fork_dash_aim", &"fork_road"] else 3
+		# M62a: fork_like (A3) is yes or no; fork_look (A1) has three styles plus FLAT (shown after a no).
+		var answers := 2 if f.id in [&"fork_dash_aim", &"fork_road", &"fork_like"] else 4 if f.id == &"fork_look" else 3
 		assert_eq(f.options.size(), answers, "%s: %d answers (PLAN v6 3)" % [f.id, answers])
 	# Dependencies sit on forks now (PLAN v6 1.1): no change requires another.
 	for c in ChangeDB.all:

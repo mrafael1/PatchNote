@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="Change" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://devsession/change.gd" id="1"]
+[ext_resource type="Script" path="res://devsession/mockup_take.gd" id="2"]
+
+[sub_resource type="Resource" id="take"]
+script = ExtResource("2")
+id = &"splat"
+title = "SPLAT"
+
+[resource]
+script = ExtResource("1")
+id = &"look_splat"
+title = "Splat"
+pitch = "Soft clouds of colour on black. Very fancy. Not built yet."
+kind = &"skin"
+bump = &"patch"
+take = SubResource("take")
+unbuilt = true

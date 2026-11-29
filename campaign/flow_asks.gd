@@ -12,8 +12,18 @@ extends Node
 ## a fixed TOOL_TICKS after each ask opens replays exactly. The picks are shipped when the chapter
 ## is done (Main.flow_next -> CampaignDB.complete), as a debrief's were.
 
+##
+## M62a (PLAN v10 0.10.2 A1-A3): an ask can come back. again() asks a fork once more in the same
+## chapter (after A3's "no", the look row again; the fork's again_options, FLAT, show only then);
+## `blocker` (LookBeats.busy: the look still landing) and any enemy left hold the next ask, so an
+## ask still opens only on an empty arena with nothing about to spawn; an option `unbuilt` shows
+## as a card that cannot be picked. `answered` fires on the answer's tick, before the next ask is
+## decided (LookBeats queues the next one there). The chapter ships each fork's last pick, minus
+## the `like` answers (shipped_picks).
+
 signal ask_opened(fork: Fork)
 signal ask_closed(fork: Fork, pick: Change)
+signal answered(fork: Fork, pick: Change)
 
 const OPEN_TICKS := 60    ## the arena empty -> the first ask opens (1 s of sim)
 const NEXT_TICKS := 45    ## an answer -> the next ask
@@ -36,6 +46,13 @@ var picks: Array[Change] = []
 ## One entry per answered ask (telemetry): {fork, pick, open_s, previews}.
 var asked: Array[Dictionary] = []
 var previews := 0          ## cards expanded on the open ask (ChoiceRow, via note_preview)
+## M62a: the open ask's cards, in order (its fork's options; the again options only when it is
+## asked again). answer(i) and the ChoiceRow index these.
+var options: Array[Change] = []
+## M62a: () -> bool; true holds the next ask (LookBeats: the look is still landing). Unset: never.
+var blocker := Callable()
+var _again: Array[Fork] = []
+var _times := {}   ## fork id -> times opened in this chapter
 var _wait := 0
 var _pending := -1
 var _spawner_was := true
@@ -69,8 +86,94 @@ func _picked(fork_id: StringName) -> bool:
 
 
 func next_fork() -> Fork:
+	if not _again.is_empty():
+		return _again[0]
 	var due := due_forks()
 	return due[0] if not due.is_empty() else null
+
+
+## M62a: asks fork `fork_id` once more in this chapter, before the forks still due (A3's "no":
+## the look row again). False for an unknown fork or one already queued.
+func again(fork_id: StringName) -> bool:
+	var f := ChangeDB.get_fork(fork_id)
+	if f == null or _again.has(f):
+		return false
+	_again.append(f)
+	return true
+
+
+## M62a: how many times fork `fork_id` was opened in this chapter (the open one counted).
+func times_asked(fork_id: StringName) -> int:
+	return int(_times.get(fork_id, 0))
+
+
+## M62a: the cards fork f shows now: its options, the again options only once it was asked here.
+func choices(f: Fork) -> Array[Change]:
+	var out: Array[Change] = []
+	if f == null:
+		return out
+	var asked_before := times_asked(f.id) > (1 if fork == f else 0)
+	for c in f.changes():
+		if c.id in f.again_options and not asked_before:
+			continue
+		out.append(c)
+	return out
+
+
+## M62a: the open ask's cards that can be picked (not `unbuilt`), in order.
+func pickable() -> Array[Change]:
+	var out: Array[Change] = []
+	for c in options:
+		if not c.unbuilt:
+			out.append(c)
+	return out
+
+
+## M62a: the open ask's question (the fork's again_question once it was asked before here).
+func question_of(f: Fork) -> String:
+	if f.again_question != "" and times_asked(f.id) > 1:
+		return f.again_question
+	return f.question
+
+
+## M62a: the last pick of fork `fork_id` in this chapter, or null (the row marks it CURRENT).
+func last_pick(fork_id: StringName) -> Change:
+	for i in range(picks.size() - 1, -1, -1):
+		if picks[i].fork == fork_id:
+			return picks[i]
+	return null
+
+
+## M62a: the marks the open ask's cards wear (ChoiceRow): change id -> "current" (the last pick
+## of this fork here) or "unbuilt" (not built yet: it cannot be picked).
+func marks() -> Dictionary:
+	var out := {}
+	var cur := last_pick(fork.id) if fork != null else null
+	for c in options:
+		if c.unbuilt:
+			out[c.id] = &"unbuilt"
+		elif cur != null and c == cur:
+			out[c.id] = &"current"
+	return out
+
+
+## M62a: what the chapter ships: each fork's last pick, in the order the forks were first
+## answered, `like` answers left out (A3 judges the look; only the look is saved). Equal to
+## `picks` when nothing was asked twice and nothing is a like (B6).
+func shipped_picks() -> Array[Change]:
+	var out: Array[Change] = []
+	for c in picks:
+		if c.kind == &"like":
+			continue
+		var at := -1
+		for i in out.size():
+			if out[i].fork == c.fork:
+				at = i
+		if at >= 0:
+			out[at] = c
+		else:
+			out.append(c)
+	return out
 
 
 ## The RunLoop's question when the chapter's goal is reached: true while the ending must wait
@@ -100,8 +203,10 @@ func is_open() -> bool:
 ## Answers the open ask with option `index`, on the next tick. False when none is open, the index
 ## is not an option, or an answer is already waiting.
 func answer(index: int) -> bool:
-	if state != OPEN or fork == null or _pending >= 0 or index < 0 or index >= fork.changes().size():
+	if state != OPEN or fork == null or _pending >= 0 or index < 0 or index >= options.size():
 		return false
+	if options[index].unbuilt:
+		return false   # M62a: a "not built yet" card cannot be picked
 	_pending = index
 	return true
 
@@ -110,7 +215,6 @@ func answer(index: int) -> bool:
 func answer_id(change_id: StringName) -> bool:
 	if fork == null:
 		return false
-	var options := fork.changes()
 	for i in options.size():
 		if options[i].id == change_id:
 			return answer(i)
@@ -145,6 +249,9 @@ func _physics_process(_delta: float) -> void:
 				return
 			open_ticks += 1
 		WAIT:
+			if _blocked():
+				_wait = maxi(_wait, OPEN_TICKS)   # M62a: the arena empty and the act over a second first
+				return
 			_wait -= 1
 			if _wait > 0:
 				return
@@ -155,30 +262,43 @@ func _physics_process(_delta: float) -> void:
 			_open(f)
 
 
+## M62a (0.10.3 "Asks are safe"): the next ask waits while the blocker holds (the look landing) or
+## anything hostile is left (a landing's few enemies). B6 empties its arena first: never blocked.
+func _blocked() -> bool:
+	if blocker.is_valid() and bool(blocker.call()):
+		return true
+	return RunLoop.enemies_left() > 0
+
+
 func _open(f: Fork) -> void:
 	state = OPEN
 	fork = f
+	_again.erase(f)
+	_times[f.id] = times_asked(f.id) + 1
+	options = choices(f)
 	open_ticks = 0
 	previews = 0
 	if session_runner != null:
-		_question = Line.make(f.question, &"thinking")
+		_question = Line.make(question_of(f), &"thinking")
 		session_runner.say_next(_question)   # next, before older lines
 	ask_opened.emit(f)
 
 
 func _apply(index: int) -> void:
 	var f := fork
-	var c: Change = f.changes()[index]
+	var c: Change = options[index]
 	picks.append(c)
 	asked.append({"fork": String(f.id), "pick": String(c.id),
 			"open_s": snappedf(open_ticks / float(Engine.physics_ticks_per_second), 0.01), "previews": previews})
 	RunState.log_event(&"ask_answered", {"fork": String(f.id), "pick": String(c.id)})
 	fork = null
+	options = []
 	state = WAIT
 	if session_runner != null:
 		session_runner.unqueue(_question)   # answered before it was said: the cards asked it
 		if c.take != null and c.take.line != "":
 			session_runner.say_next(Line.make(c.take.line, &"happy"))
+	answered.emit(f, c)   # M62a: LookBeats lands the look or queues the next ask here
 	var more := next_fork() != null
 	if not more and session_runner != null:   # the chapter's after_pick lines follow its last pick
 		for l in Line.passing(session.after_pick_lines(), CampaignDB.line_context(session, &"won", session_runner.hits)):
@@ -193,11 +313,12 @@ func _finish() -> void:
 		spawner.enabled = _spawner_was
 
 
-## The first pick, or null (CampaignDB.complete's `pick`).
+## The first shipped pick, or null (CampaignDB.complete's `pick`; M62a: of shipped_picks()).
 func first_pick() -> Change:
-	return picks[0] if not picks.is_empty() else null
+	var s := shipped_picks()
+	return s[0] if not s.is_empty() else null
 
 
-## The picks after the first (CampaignDB.complete's `more_picks`).
+## The shipped picks after the first (CampaignDB.complete's `more_picks`).
 func more_picks() -> Array[Change]:
-	return picks.slice(1)
+	return shipped_picks().slice(1)

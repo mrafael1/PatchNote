@@ -139,13 +139,15 @@ static func module_of(s: SessionDef) -> String:
 	return m.trim_suffix(".")
 
 
-## The version session `id` started on (the campaign's bumps before it, from v0.0.0).
+## The version session `id` started on (the campaign's bumps before it, from v0.0.0). M62a: a road
+## chapter off the save's road (the look's other chapter) bumps nothing.
 static func start_version(id: StringName) -> GameVersion:
 	var v := GameVersion.make(0, 0, 0)
 	for s: SessionDef in CampaignDB.campaign.sessions:
 		if s == null or s.id == id:
 			break
-		v.bump(s.bump)
+		if CampaignDB.on_road(s):
+			v.bump(s.bump)
 	return v
 
 
@@ -168,7 +170,7 @@ func load_save() -> void:
 	if not CampaignDB.is_done():
 		var s := CampaignDB.current()
 		if s != null:
-			play_line = "Stage %d · Session %d" % [s.stage, CampaignDB.current_index()]
+			play_line = "Stage %d · Session %d" % [s.stage, CampaignDB.number_of(s)]
 	queue_redraw()
 
 

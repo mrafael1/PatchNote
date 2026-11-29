@@ -66,6 +66,7 @@ var seconds_set := false
 var session_ids: Array[StringName] = []
 var frames_every := 0                ## --frames (M47): 0 = once per second
 var answers := {}                    ## --answer (M47): fork id -> change id
+var answer_seq := {}                 ## M62a: --answer=fork=a,b: fork id -> its asks' answers in turn
 var menus: Array = []                ## --menu (M47.3): [at tick (-1 = pick), hold frames]
 var _menu_done: Array[bool] = []
 var _menu_opened := 0
@@ -75,8 +76,10 @@ var viewport_size := Vector2i.ZERO   ## --viewport (M47.5a)
 var start_at := Vector2.INF          ## --start (M47.6c2): INF = the arena's player_start
 var start_tried := Vector2.ZERO      ## --start's dx,dy (M47.7b): ZERO = no tried direction
 var chain := false                   ## --chain (M47.6c2)
+## M62a: s1_look (the look, after X1 on the assets road): cold for every seed; a chain plays it only
+## for a seed whose X1 answer is the assets road (on_seed_road).
 const CAMPAIGN_SESSIONS: Array[StringName] = [&"s1_00_nothing", &"s1_01_move", &"s1_02_enemies",
-		&"s1_03_shooting", &"s1_04_level", &"s1_05_wrong", &"s1_06_playground"]
+		&"s1_03_shooting", &"s1_look", &"s1_04_level", &"s1_05_wrong", &"s1_06_playground"]
 const CAMPAIGN_SECONDS := 300
 
 
@@ -129,7 +132,10 @@ func _run() -> void:
 		elif arg.begins_with("--answer="):
 			var pair := arg.trim_prefix("--answer=").split("=")
 			if pair.size() == 2:
-				answers[StringName(pair[0])] = StringName(pair[1])
+				var seq := pair[1].split(",", false)   # M62a: fork=a,b answers its asks in turn
+				answers[StringName(pair[0])] = StringName(seq[0] if not seq.is_empty() else "")
+				if seq.size() > 1:
+					answer_seq[StringName(pair[0])] = seq
 		else:
 			seeds.append(int(arg))
 	if seeds.is_empty():
@@ -415,8 +421,9 @@ func _run_chain(seeds: Array[int]) -> void:
 	for run_seed in seeds:
 		var host: Node = null
 		var game: Node = null
-		for i in session_ids.size():
-			var id := session_ids[i]
+		var ids := _seed_ids(db, run_seed)   # M62a: a road chapter only on the seed's road
+		for i in ids.size():
+			var id := ids[i]
 			save.call(&"go_inert")
 			_answer_forks(save, run_seed, db.call(&"get_session", id))
 			_answer_more(save, db.call(&"get_session", id))
@@ -479,12 +486,12 @@ func _run_chain(seeds: Array[int]) -> void:
 					print("[runhash] %s same run over %d s start=%s" % [tag, hashes.size(), start])
 			else:
 				print("[runhash] %s recorded %d s kills=%d start=%s" % [tag, hashes.size(), run_state.kills, start])
-			if i + 1 < session_ids.size():
+			if i + 1 < ids.size():
 				# The game's own capture, read while the debrief is open (as Main._end_session).
 				main_script.set(&"next_start", host_script.call(&"capture_start", game,
-						db.call(&"get_session", session_ids[i + 1])))
+						db.call(&"get_session", ids[i + 1])))
 				main_script.set(&"next_tried", host_script.call(&"capture_tried", game,
-						db.call(&"get_session", session_ids[i + 1])))   # M47.7b
+						db.call(&"get_session", ids[i + 1])))   # M47.7b
 			if game.debrief.is_open():
 				game.debrief.close()
 		root.remove_child(host)
@@ -499,6 +506,25 @@ func _run_chain(seeds: Array[int]) -> void:
 			(" viewport=%dx%d" % [viewport_size.x, viewport_size.y] if viewport_size != Vector2i.ZERO else "")
 			+ (" handoff=%d" % handoff_frames if handoff_frames > 0 else ""), runs, failures])
 	quit(1 if failures > 0 else 0)
+
+
+## M62a: the chain's sessions for one seed: a road chapter (the look's) only when the seed's X1
+## answer (S3's live fork_road: its --answer=, else option posmod(seed, n), as _answer_asks
+## answers it) is that chapter's road. Every other listed session plays.
+func _seed_ids(db: Node, run_seed: int) -> Array[StringName]:
+	var change_db: Node = root.get_node("ChangeDB")
+	var f: Resource = change_db.call(&"get_fork", &"fork_road")
+	var opts: Array = f.call(&"changes")
+	var road_id: StringName = answers.get(&"fork_road", (opts[posmod(run_seed, opts.size())] as Resource).get(&"id"))
+	var road: Resource = change_db.call(&"get_change", road_id)
+	var assets: bool = road != null and road.get(&"take") != null and road.get(&"take").get(&"id") == &"assets"
+	var out: Array[StringName] = []
+	for id in session_ids:
+		var s: Resource = db.call(&"get_session", id)
+		var r: StringName = s.get(&"road")
+		if r == &"" or (r == &"assets") == assets:
+			out.append(id)
+	return out
 
 
 ## Answers every Stage 1 fork from the seed, the way a debrief pick would (shipped, and
@@ -581,10 +607,21 @@ func _answer_asks(game: Node) -> void:
 		return
 	var f: Resource = asks.get(&"fork")
 	var id: StringName = f.get(&"id")
-	if answers.has(id) and bool(asks.call(&"answer_id", answers[id])):
+	# M62a: an ask can come back in its chapter (A3's "no" asks the look again). The k-th time
+	# (0 first) takes the k-th --answer= of a list (fork=a,b), a plain --answer= the first time
+	# only, else the seed's option among the pickable cards (unbuilt ones skipped):
+	# posmod(floor(seed / 2^k) + offset, n). k = 0 and no unbuilt card: M61's rule, unchanged.
+	var k := int(asks.call(&"times_asked", id)) - 1
+	var seq: PackedStringArray = answer_seq.get(id, PackedStringArray())
+	if k < seq.size() and bool(asks.call(&"answer_id", StringName(seq[k]))):
 		return
-	var n: int = (f.call(&"changes") as Array).size()
-	asks.call(&"answer", posmod(int(root.get_node("RunState").get(&"run_seed")) + int(ASK_OFFSETS.get(id, 0)), n))
+	if seq.is_empty() and k == 0 and answers.has(id) and bool(asks.call(&"answer_id", answers[id])):
+		return
+	var options: Array = asks.get(&"options")
+	var pickable: Array = asks.call(&"pickable")
+	var seed_k := floori(int(root.get_node("RunState").get(&"run_seed")) / float(1 << k))
+	var pick: Resource = pickable[posmod(seed_k + int(ASK_OFFSETS.get(id, 0)), pickable.size())]
+	asks.call(&"answer", options.find(pick))
 
 
 ## The seed offsets _answer_forks uses (fork_mascot +2, fork_enemy +1; the dash forks +0).

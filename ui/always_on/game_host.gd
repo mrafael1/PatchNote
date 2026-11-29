@@ -662,7 +662,7 @@ func _session_rows() -> void:
 		_reload_row = ""
 	if s.flow:
 		return   # M60b: the basics are one flow: no session divider, no `$ run` (PLAN v10 0.10.3)
-	terminal.sys("--- session %d · %s · %s ---" % [CampaignDB.index_of(s.id), s.title, SaveGame.version().label()])
+	terminal.sys("--- session %d · %s · %s ---" % [CampaignDB.number_of(s), s.title, SaveGame.version().label()])
 	terminal.cmd("run %s" % s.id)
 
 
@@ -1069,7 +1069,7 @@ func _chat_focus() -> bool:
 static func stage_text(s: SessionDef) -> String:
 	if s == null:
 		return ""
-	var i := CampaignDB.index_of(s.id)
+	var i := CampaignDB.number_of(s)   # M62a: road chapters are not counted
 	if s.flow:   # M60b: the basics are one flow: the build as it stands, no session number
 		var on: Array[StringName] = s.basics.duplicate()
 		if RunState.session == s:

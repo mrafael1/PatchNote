@@ -16,8 +16,17 @@ extends Resource
 ## Nothing reads the answer until S12 (M53).
 ## road: what the game grows first (PLAN v10 0.10.3, X1, fork_road, M61); its take's id is in ROADS.
 ## Saved only (CampaignDB.road_first); M62/M63 route on it.
+## skin: the game's code-drawn look (PLAN v10 0.10.2 A1, fork_look, M62a); its take's id is in SKINS
+## (`flat`: no look, the dev desktop). Not the v6 `look` kind (a juice preset).
+## like: an answer to "do you like it?" (A3, fork_like, M62a); its take's id is in LIKES. It ships
+## nothing (FlowAsks.shipped_picks leaves it out): only the look it judged is saved.
 const KINDS: Array[StringName] = [&"patch", &"enemy", &"look", &"basic", &"stages", &"mascot", &"dash",
-		&"dash_aim", &"path", &"layout", &"hud", &"road"]
+		&"dash_aim", &"path", &"layout", &"hud", &"road", &"skin", &"like"]
+## M62a: the looks a skin change can pick (Pixel is built; Minimal and Splat are cards marked
+## `unbuilt` until M66 / M67; flat keeps the game unstyled).
+const SKINS: Array[StringName] = [&"pixel", &"minimal", &"splat", &"flat"]
+## M62a: A3's two answers.
+const LIKES: Array[StringName] = [&"yes", &"no"]
 ## The HUD styles a hud change can pick (M51; the styles themselves come with M53).
 const HUDS: Array[StringName] = [&"clean", &"arcade", &"onyou"]
 ## The mascot bodies a mascot change can pick (MascotBody.IDS draws them).
@@ -42,6 +51,8 @@ const ROADS: Array[StringName] = [&"assets", &"gameplay"]
 @export var due_after_run := 0                   ## offered first once runs >= this
 ## An option of a mockup fork (PLAN v6 1.1): its still, line and (for a look) preset.
 @export var take: MockupTake
+## M62a (PLAN v10 0.10.6): shown as a card that cannot be picked ("not built yet": Minimal, Splat).
+@export var unbuilt := false
 
 ## The fork this change answers (set by ChangeDB from devsession/forks/; &"" = none).
 var fork: StringName = &""
