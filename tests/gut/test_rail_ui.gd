@@ -268,8 +268,9 @@ func test_ship_versions_come_from_the_campaign_data() -> void:
 	# M63a: the genre's chapter (a minor, before S4) moves the later Stage 1 ships one minor; S7
 	# (the tryout) is passed by after it, so its path and S8's pack both ship on v0.8.
 	assert_eq(RailModel.ship_label(&"version"), "v0.7")
-	assert_eq(RailModel.ship_label(&"path"), "v0.8", "the tryout's path")
-	assert_eq(RailModel.ship_label(&"pack"), "v0.8", "the first chosen path")
+	# M63c: YOUR GENRE's chapter (G6, in the Stage 1 items) plays the path first, on v0.6.
+	assert_eq(RailModel.ship_label(&"path"), "v0.6", "the genre's show")
+	assert_eq(RailModel.ship_label(&"pack"), "v0.6", "the genre's show")
 	var v := GameVersion.make(0, 4, 0)
 	assert_true(RailModel.shipped(&"dash", v))
 	assert_false(RailModel.shipped(&"path", v))

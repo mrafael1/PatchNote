@@ -16,6 +16,7 @@ const GENRE := &"s1_genre"
 const ENEMIES := &"s1_enemies"
 const MAP := &"s1_map"
 const DASH := &"s1_dash"
+const SHOW := &"s1_genre_show"   # M63c: YOUR GENRE's chapter (test_genre_show)
 const TEST_LOG := "user://m63b_test/t.jsonl"
 
 
@@ -128,8 +129,9 @@ func test_the_item_chapters_are_whole_and_sit_together() -> void:
 	assert_eq(CampaignDB.index_of(ENEMIES), CampaignDB.index_of(GENRE) + 1, "right after G1-G2")
 	assert_eq(CampaignDB.index_of(MAP), CampaignDB.index_of(ENEMIES) + 1)
 	assert_eq(CampaignDB.index_of(DASH), CampaignDB.index_of(MAP) + 1)
-	assert_eq(CampaignDB.index_of(S4), CampaignDB.index_of(DASH) + 1)
-	assert_null(CampaignDB.item_chapter(&"genre"), "YOUR GENRE has no chapter until M63c")
+	assert_eq(CampaignDB.index_of(SHOW), CampaignDB.index_of(DASH) + 1, "M63c: YOUR GENRE's chapter after them")
+	assert_eq(CampaignDB.index_of(S4), CampaignDB.index_of(SHOW) + 1)
+	assert_eq(CampaignDB.item_chapter(&"genre").id, SHOW)
 	assert_eq(CampaignDB.problems(), [] as Array[String], "fork_enemy / fork_layout asked again by S4 / S9")
 	assert_eq(CampaignDB.get_session(S3).asked_forks(), [&"fork_road"] as Array[StringName], "the dash left the basics")
 	assert_eq(CampaignDB.get_session(S4).replaced_by, MAP, "S4's walls, dash and enemy are the items now")
@@ -179,15 +181,17 @@ func test_the_items_play_in_the_players_order_then_s4_is_passed_by() -> void:
 	assert_eq(CampaignDB.current().id, MAP, "G2's first item first")
 	CampaignDB.complete(CampaignDB.get_session(MAP), ChangeDB.get_change(&"layout_gauntlet"))
 	assert_eq(SaveGame.campaign_beat(), "g4_map")
-	assert_eq(CampaignDB.current().id, DASH, "YOUR GENRE has no chapter yet: the dash next")
+	assert_eq(CampaignDB.current().id, SHOW, "M63c: YOUR GENRE's chapter next")
+	CampaignDB.complete(CampaignDB.get_session(SHOW))
+	assert_eq(CampaignDB.current().id, DASH, "then the dash")
 	CampaignDB.complete(CampaignDB.get_session(DASH), ChangeDB.get_change(&"dash_teleport"),
 			[ChangeDB.get_change(&"dashdir_move")] as Array[Change])
 	assert_eq(CampaignDB.current().id, ENEMIES, "then the enemies, back up the list")
 	CampaignDB.complete(CampaignDB.get_session(ENEMIES), ChangeDB.get_change(&"enemy_lancer"))
 	assert_eq(CampaignDB.current().id, S5, "S4 is passed by: the items built its level, dash and enemy")
 	assert_true(CampaignDB.replaced(CampaignDB.get_session(S4)))
-	assert_eq(SaveGame.version().label(), "v0.6.2", "the genre's v0.5.0, the map's minor, two patches")
-	assert_eq(TitleOdometer.start_version(S5).label(), "v0.6.2")
+	assert_eq(SaveGame.version().label(), "v0.6.3", "the genre's v0.5.0, the map's minor, three patches (M63c: the show)")
+	assert_eq(TitleOdometer.start_version(S5).label(), "v0.6.3")
 	assert_eq(CampaignDB.get_session(S5).enemy_types(), [&"chaser", &"shooter", &"lancer"] as Array[StringName],
 			"S5 brings the enemy G3 picked")
 	CampaignDB.complete(CampaignDB.get_session(S5))
@@ -200,12 +204,14 @@ func test_the_map_last_passes_s4_by_as_it_ships() -> void:
 	CampaignDB.complete(CampaignDB.get_session(DASH), ChangeDB.get_change(&"dash_classic"),
 			[ChangeDB.get_change(&"dashdir_aim")] as Array[Change])
 	assert_eq(CampaignDB.current().id, MAP)
-	assert_eq(CampaignDB.next_after(CampaignDB.get_session(MAP)).id, S5,
-			"S4 is passed by while the map's chapter is being completed (not in `done` yet)")
+	assert_eq(CampaignDB.next_after(CampaignDB.get_session(MAP)).id, SHOW,
+			"S4 is passed by while the map's chapter is being completed (not in `done` yet); M63c: the show last")
 	CampaignDB.complete(CampaignDB.get_session(MAP), ChangeDB.get_change(&"layout_rooms"))
+	assert_eq(CampaignDB.current().id, SHOW)
+	CampaignDB.complete(CampaignDB.get_session(SHOW))
 	assert_eq(CampaignDB.current().id, S5)
-	assert_eq(SaveGame.version().label(), "v0.6.0", "two patches, then the map's minor")
-	assert_eq(TitleOdometer.start_version(S5).label(), "v0.6.0", "the odometer folds the same order")
+	assert_eq(SaveGame.version().label(), "v0.6.1", "two patches, the map's minor, then the show's patch")
+	assert_eq(TitleOdometer.start_version(S5).label(), "v0.6.1", "the odometer folds the same order")
 
 
 func test_the_next_item_is_read_with_the_places_about_to_ship() -> void:
@@ -265,6 +271,7 @@ func test_an_item_chapter_starts_with_what_the_items_before_built() -> void:
 func test_g3_builds_each_enemy_alone_then_asks_which_one_stays() -> void:
 	SaveGame.go_inert()
 	var g := await _game(ENEMIES)
+	g.session_runner.muted = true   # M63c: the tries on the goal clock (the pacing: test_genre_show)
 	RunState.invincible = true
 	assert_eq(_alive(), [] as Array[String], "the arena starts empty")
 	g.run_loop.goal_clock = 3.1
@@ -304,6 +311,7 @@ func test_g3_builds_each_enemy_alone_then_asks_which_one_stays() -> void:
 func test_g4_grows_the_walls_then_the_picked_layout_builds_in_live() -> void:
 	SaveGame.go_inert()
 	var g := await _game(MAP)
+	g.session_runner.muted = true   # M63c: the tries on the goal clock (the pacing: test_genre_show)
 	RunState.invincible = true
 	assert_true(g.genre.arena.stripped(), "a box first")
 	g.run_loop.goal_clock = 1.6
@@ -343,6 +351,7 @@ func test_g4_grows_the_walls_then_the_picked_layout_builds_in_live() -> void:
 func test_g5_hands_over_each_dash_then_the_picks_land_at_once() -> void:
 	SaveGame.go_inert()
 	var g := await _game(DASH)
+	g.session_runner.muted = true   # M63c: the tries on the goal clock (the pacing: test_genre_show)
 	RunState.invincible = true
 	var dasher := Component.find(g.player, Dasher) as Dasher
 	assert_true(bool(g.player.get(&"dash_locked")), "no dash yet")

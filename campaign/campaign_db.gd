@@ -554,6 +554,16 @@ func _items_end() -> int:
 func item_ready(s: SessionDef, shipping: Array[StringName] = []) -> bool:
 	if s == null or s.item == &"" or String(s.id) in (SaveGame.campaign().get("done", []) as Array) or replaced(s):
 		return false
+	if s.asked_forks().is_empty():
+		# M63c (G6, the genre's show asks nothing): ready once the genre is picked (or about to ship),
+		# unless the save already played a session it replaces (an older save past S8 passes it by).
+		var done := SaveGame.campaign().get("done", []) as Array
+		for o in campaign.sessions:
+			if o != null and o.replaced_by == s.id and String(o.id) in done:
+				return false
+		var path_fork := ChangeDB.get_fork(&"fork_path")
+		return path_fork != null and (path_fork.is_answered()
+				or shipping.any(func(id: StringName) -> bool: return id in path_fork.options))
 	for f in s.asked_forks():
 		var fork := ChangeDB.get_fork(f)
 		if fork != null and not fork.is_answered() and not shipping.any(func(id: StringName) -> bool: return id in fork.options):
@@ -647,9 +657,15 @@ func _replaces_some(s: SessionDef) -> bool:
 ## plays S7's door beat.
 func front_door_session() -> SessionDef:
 	var s := get_session(FRONT_DOOR_SESSION)
-	if s != null and replaced(s):
-		return next_after(s)
-	return s
+	if s == null or not replaced(s):
+		return s
+	# M63c: the first Stage 2 session that takes its place, done or not (S8 once G1 replaced S7; the
+	# gameplay road's look once G6 replaced S8 too), so the door does not move on as it is done.
+	for i in range(index_of(s.id) + 1, size()):
+		var o := session(i)
+		if o != null and not replaced(o) and (o.road == &"" or on_road(o)):
+			return o
+	return null
 
 
 ## M63a: the door beat's lines session s's stage card plays: its own, or S7's when s opens the front
@@ -727,7 +743,7 @@ func opening_due() -> bool:
 ## in the save's G2 order).
 const BEATS: Array[String] = ["o4_joy", "b1_square", "b2_movement", "b3_enemies", "b4_fix", "b5_again",
 		"b6_gun", "x1_road", "a1_style", "a2_land", "a3_like", "a4_hud", "a5_hud_land", "a6_done",
-		"g1_genre", "g2_start", "g3_enemies", "g4_map", "g5_dash"]
+		"g1_genre", "g2_start", "g3_enemies", "g4_map", "g5_dash", "g6_genre"]
 
 
 ## M60b: where beat `id` sits in BEATS (-1: none or unknown).

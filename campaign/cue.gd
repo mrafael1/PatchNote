@@ -91,7 +91,15 @@ const WHENS: Array[StringName] = [&"at", &"kills", &"pct", &"hit", &"touch", &"h
 ##   "kills 1: spawn tank 1 near"   built in front of the player: 6 tiles from it towards the
 ##                  arena's middle, on the nearest open tile, no RNG (G3: each new enemy in view)
 const ACTIONS: Array[StringName] = [&"say", &"spawn", &"add", &"edit", &"event", &"path", &"give",
-		&"drop", &"look", &"boss", &"skin", &"release", &"fuse", &"nerf", &"die", &"hud", &"dash", &"layout"]
+		&"drop", &"look", &"boss", &"skin", &"release", &"fuse", &"nerf", &"die", &"hud", &"dash", &"layout",
+		&"pack", &"stack", &"gems", &"ready", &"free"]
+## M63c (PLAN v10 0.10.2 G6, the genre shows; the AI's cheats, data, no RNG drawn):
+##   "at 1: pack shotgun:3"    Arsenal: a pack dealt now with exactly these cards (id[:rank]; a held
+##                             card goes to that rank, a new one may replace the lowest card)
+##   "kills 3: stack shotgun:4"  Arsenal: the next pack dealt (the meter's) holds these cards
+##   "level 2: gems 20"        Auto: n gems poured into the level bar (levels come fast)
+##   "level 4: ready pistol haste"  Auto: the weapon to the rank cap and its catalyst held (EVOLVE)
+##   "fused 1: free"           the free play: the spawner starts the chapter's set
 ## The cue times that take no number (touch takes one or none: a deadline).
 const BARE_WHENS: Array[StringName] = [&"hit", &"slid"]
 const PATH_TARGETS: Array[StringName] = [&"arsenal", &"auto", &"survival", &"off"]
@@ -132,7 +140,8 @@ var specimen := false          ## spawn: stands still and harmless until a `rele
 var near := false              ## spawn: in front of the player, in view (M63b)
 var morph := false             ## skin: morph in (M48b)
 var bug: StringName = &""      ## skin bug: swap / tiles / flip (M48b); target is then &"bug"
-var held: StringName = &""     ## holds: the item id (M50.4b review)
+var held: StringName = &""     ## holds: the item id (M50.4b review); ready: the catalyst (M63c)
+var cards: PackedStringArray = []   ## pack / stack: the cards, id[:rank] (M63c)
 var problem := ""
 var source := ""
 
@@ -305,7 +314,28 @@ static func parse(p_source: String) -> Cue:
 				c.problem = "cue '%s': layout takes a part number >= 1" % p_source
 			else:
 				c.count = words[1].to_int()
-		&"release", &"die":
+		&"pack", &"stack":
+			if words.size() < 2:
+				c.problem = "cue '%s': %s takes one or more weapon[:rank]" % [p_source, c.action]
+			for wd in words.slice(1):
+				var bits := wd.split(":")
+				if not WeaponDB.has(StringName(bits[0])) or bits.size() > 2 \
+						or (bits.size() == 2 and (not bits[1].is_valid_int() or bits[1].to_int() < 1)):
+					c.problem = "cue '%s': %s: not a weapon[:rank]" % [p_source, wd]
+				else:
+					c.cards.append(wd)
+		&"gems":
+			if words.size() != 2 or not words[1].is_valid_int() or words[1].to_int() < 1:
+				c.problem = "cue '%s': gems takes a count >= 1" % p_source
+			else:
+				c.count = words[1].to_int()
+		&"ready":
+			if words.size() != 3 or not WeaponDB.has(StringName(words[1])) or WeaponDB.item(StringName(words[2])) == null:
+				c.problem = "cue '%s': ready takes a weapon and its catalyst item" % p_source
+			else:
+				c.target = StringName(words[1])
+				c.held = StringName(words[2])
+		&"release", &"die", &"free":
 			if words.size() != 1:
 				c.problem = "cue '%s': %s takes nothing" % [p_source, c.action]
 		&"nerf":

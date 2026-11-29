@@ -701,6 +701,14 @@ func problems() -> Array[String]:
 			out.append("%s: cue '%s': %s needs the fusion basic" % [where, c.source, c.when])
 		elif c.when == &"holds" and not WeaponDB.item_built(c.held) and not WeaponDB.has(c.held):
 			out.append("%s: cue '%s': holds %s: no built item" % [where, c.source, c.held])
+		elif c.action in [&"pack", &"stack"] and not _arsenal_only(c):
+			out.append("%s: cue '%s': a rigged pack needs answer:path_arsenal" % [where, c.source])
+		elif c.action in [&"gems", &"ready"] and not "answer:path_auto" in c.cond:
+			out.append("%s: cue '%s': %s needs answer:path_auto" % [where, c.source, c.action])
+		elif c.action == &"ready" and WeaponDB.evolution_for(c.target) == &"":
+			out.append("%s: cue '%s': %s has no evolution" % [where, c.source, c.target])
+		elif c.action == &"free" and item != &"genre":
+			out.append("%s: cue '%s': free is the genre show's free play" % [where, c.source])
 		elif c.action == &"fuse" and not _has_basic(&"cards"):
 			out.append("%s: cue '%s': fuse needs the cards basic (a pack path)" % [where, c.source])
 		elif c.when == &"give_choice" and not _has_basic(&"cards"):
@@ -957,7 +965,12 @@ func _item_problems(where: String) -> Array[String]:
 			out.append("%s: unknown item %s (%s)" % [where, item, Change.ORDERS])
 		if not flow or road != &"both":
 			out.append("%s: an item chapter is a flow chapter on road both" % where)
-		if asked_forks().is_empty():
+		# M63c (G6): the genre's show asks nothing (the genre was picked at G1): it shows it, then
+		# lets the player play it free; it needs the free play's `free` cue instead.
+		if item == &"genre":
+			if not cue_list().any(func(c: Cue) -> bool: return c.problem == "" and c.action == &"free"):
+				out.append("%s: the genre's show needs a `free` cue (its free play)" % where)
+		elif asked_forks().is_empty():
 			out.append("%s: an item chapter asks its pick" % where)
 	var options: Array[StringName] = []
 	for f in asked_forks():

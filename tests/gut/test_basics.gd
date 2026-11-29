@@ -121,10 +121,10 @@ func test_the_basics_are_four_flow_chapters_with_known_beats() -> void:
 		all.append_array(s.beats)
 	all.append_array(CampaignDB.get_session(&"s1_look").beats)   # M62a: then the look (A1-A3)
 	all.append_array(CampaignDB.get_session(&"s1_genre").beats)   # M63a: then the genre (G1-G2)
-	for id in [&"s1_enemies", &"s1_map", &"s1_dash"]:
+	for id in [&"s1_enemies", &"s1_map", &"s1_dash", &"s1_genre_show"]:   # M63c: and G6
 		all.append_array(CampaignDB.get_session(id).beats)   # M63b: then the items (G3-G5)
 	assert_eq(CampaignDB.get_session(&"s2_look").beats, CampaignDB.get_session(&"s1_look").beats, "one look, either road")
-	assert_eq(all, CampaignDB.BEATS, "the beat order: the opening, then B1-B6, then A1-A6, then G1-G5")
+	assert_eq(all, CampaignDB.BEATS, "the beat order: the opening, then B1-B6, then A1-A6, then G1-G6")
 	assert_false(CampaignDB.get_session(S4).flow, "S4 keeps its gate")
 	assert_eq(CampaignDB.get_session(S3).done_beat(), "x1_road", "M61: B6's chapter ends on X1")
 	assert_eq(CampaignDB.problems(), [] as Array[String])

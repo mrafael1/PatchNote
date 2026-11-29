@@ -5,7 +5,7 @@ extends Node2D
 ## and hands the run itself to the genre: arena, world, player, camera, spawner and
 ## pacing all live in the Genre node it builds. It never branches on a genre id.
 
-const BUILD := "M63b"
+const BUILD := "M63c"
 ## M47.5b: menu_quit's target before the front door: the app itself (no start screen to go to).
 const QUIT_GAME := "quit"
 
@@ -196,7 +196,9 @@ func _ready() -> void:
 			reactions.note_spoken(line, SessionRunner.PRIORITY)
 		session_runner.line_queued.connect(func(line: Line) -> void:
 			reactions.note_spoken(line, SessionRunner.PRIORITY))
-		session_runner.line_said.connect(func(line: Line) -> void: mascot.say(line, SessionRunner.PRIORITY))
+		session_runner.line_said.connect(func(line: Line) -> void:
+			# M63c: a paced line (an item chapter) takes the stage at once: its step is on screen now.
+			mascot.say(line, SessionRunner.PRIORITY, session_runner.paced()))
 		reactions.line_said.connect(func(line: Line, priority: int) -> void: mascot.say(line, priority))
 		rule_book = RuleBook.new()
 		rule_book.name = "RuleBook"

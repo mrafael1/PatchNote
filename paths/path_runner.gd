@@ -731,6 +731,80 @@ func force_level() -> void:
 	_meter.call(&"add", maxi(1, need - have))
 
 
+# --- The AI's cheats (M63c, PLAN v10 0.10.2 G6) ---------------------------------------------
+# Data only: each is an explicit override of what the path would draw or wait for, and none
+# draws from any RunState stream.
+
+## Rigged packs, oldest first: the next packs opened hold exactly these cards (id[:rank]).
+var _rigged: Array[PackedStringArray] = []
+
+
+## `pack` (now: a pack is dealt) or `stack` (the next pack dealt, the meter's): `cards` rigged.
+## False off a pack path.
+func rig_pack(cards: PackedStringArray, now: bool) -> bool:
+	if not pack_path() or cards.is_empty():
+		return false
+	_rigged.append(cards)
+	if now:
+		want_pick()
+	RunState.log_event(&"pack_rigged", {"cards": Array(cards), "now": now})
+	return true
+
+
+## The rigged pack's offer: each card as BoosterPack builds it (a held card ranks up, to its rank
+## if one is given); a new card with the hand full replaces the lowest card (the first of the
+## lowest), so a 1-card rigged pack still applies as a toast.
+func _rigged_offer(lo: Loadout, cards: PackedStringArray) -> PickOffer:
+	var offer := PickOffer.new()
+	offer.pack = true
+	offer.line = def.pick_line
+	offer.max_slots = lo.max_slots
+	for w in lo.slots:
+		offer.hand.append({"id": w.def.id, "title": w.def.title, "rank": w.rank})
+	for wd in cards:
+		var bits := wd.split(":")
+		var id := StringName(bits[0])
+		var rank := bits[1].to_int() if bits.size() == 2 else 0
+		var c := BoosterPack.card(lo, id)
+		if rank > 0 and c.kind == &"new":
+			c = BoosterPack.give_card(lo, id, rank)
+		elif rank > 0:
+			c.rank = lo.cap(rank)
+			c.title = "%s %d -> %d" % [WeaponDB.get_weapon(id).title, int(c.from), int(c.rank)]
+			c.text = "%s: %s" % [c.title, c.gain]
+			c.rig = true
+		if c.kind == &"new" and lo.hand_full():
+			var low := 0
+			for i in lo.slots.size():
+				if lo.slots[i].rank < lo.slots[low].rank:
+					low = i
+			c.replace = low
+		offer.cards.append(c)
+	return offer
+
+
+## `gems n`: n gems poured into Auto's level bar (as if taken). False off a levels path.
+func pour_gems(n: int) -> bool:
+	if not _levelups() or _meter == null or frozen:
+		return false
+	_meter.call(&"add", n)
+	return true
+
+
+## `ready <weapon> <item>`: the weapon held at the rank cap and its catalyst held, so the next
+## level-up offers EVOLVE (Auto). False off a levels path or for an unknown pair.
+func ready_evolve(w: StringName, item: StringName) -> bool:
+	var lo := loadout()
+	if not _levelups() or lo == null or lo.rank_cap <= 0 or WeaponDB.item(item) == null:
+		return false
+	if not lo.set_weapon(w, lo.rank_cap):
+		return false
+	if lo.item_level(item) <= 0 and not lo.add_item(item):
+		return false
+	RunState.log_event(&"evolve_readied", {"weapon": String(w), "item": String(item)})
+	return true
+
+
 # --- The pool rule (1.2) -----------------------------------------------------------------
 
 ## A `say [w]` cue fired: w may be offered from now on.
@@ -835,6 +909,10 @@ func can_open_now() -> bool:
 	var events: EventPlayer = game.get(&"event_player") if game != null else null
 	if events != null and events.is_playing():
 		return false
+	# M63c: in a paced chapter (an item's) a pick waits for the line before it (false elsewhere).
+	var runner: SessionRunner = game.get(&"session_runner") if game != null else null
+	if runner != null and runner.speaking():
+		return false
 	return not RunState.is_paused_except(PickPanel.PAUSE)
 
 
@@ -915,7 +993,10 @@ func _open_offer() -> void:
 	var offer: PickOffer
 	if pack_path():
 		# M50.2b: no G4. M50.6: epic cards only once the `fusion` basic is live.
-		offer = BoosterPack.draw(lo, def, offer_pool(), {}, RunState.pack_rng, taste, fusion_live())
+		if not _rigged.is_empty():
+			offer = _rigged_offer(lo, _rigged.pop_front())   # M63c: the AI's stacked deck, no draw
+		else:
+			offer = BoosterPack.draw(lo, def, offer_pool(), {}, RunState.pack_rng, taste, fusion_live())
 		offer.fuse = fuse_option()
 		if &"fusion" in def.basics:
 			BoosterPack.mark_keeps(offer, lo)
@@ -1045,7 +1126,8 @@ static func toast_pack(offer: PickOffer, lo: Loadout) -> bool:
 	if not offer.pack or offer.cards.size() != 1 or not offer.fuse.is_empty() or lo == null:
 		return false
 	var c: Dictionary = offer.cards[0]
-	return c.kind == &"upgrade" or (c.kind == &"new" and not lo.hand_full())   # never an `absorb`
+	# M63c: a rigged new card that names its replaced slot applies too.
+	return c.kind == &"upgrade" or (c.kind == &"new" and (not lo.hand_full() or c.has("replace")))   # never an `absorb`
 
 
 func _on_picked(offer: PickOffer, index: int) -> void:
@@ -1358,7 +1440,10 @@ func _take_pack_card(lo: Loadout, card: Dictionary) -> void:
 	var epic := BoosterPack.is_epic(card)
 	var from: Array[String] = []
 	if lo != null:
-		if card.kind == &"upgrade":
+		if card.kind == &"upgrade" and card.get("rig", false):
+			lo.set_weapon(card.id, int(card.rank))   # M63c: a rigged copy goes to its rank
+			pack_picks.upgrade += 1
+		elif card.kind == &"upgrade":
 			lo.upgrade(card.id)
 			pack_picks.upgrade += 1
 		elif card.kind == &"absorb":
