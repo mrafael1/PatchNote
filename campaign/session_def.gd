@@ -660,8 +660,14 @@ func problems() -> Array[String]:
 	out.append_array(_hud_land_problems(where))
 	out.append_array(_item_problems(where))
 	for c in cue_list():
+		for part in Line.condition_parts(c.cond):   # M64: seen:<event id> names a real event
+			if part.begins_with("seen:") and EventDB.get_event(StringName(part.trim_prefix("seen:"))) == null:
+				out.append("%s: cue '%s': unknown event %s" % [where, c.source, part.trim_prefix("seen:")])
 		if c.problem != "":
 			out.append("%s: %s" % [where, c.problem])
+		elif c.action == &"event" and is_glitch(c.target) and (not flow or c.when != &"at"):
+			# M64 (PLAN v10 0.10.2): a glitch is an accident between a flow chapter's beats, on its script.
+			out.append("%s: cue '%s': a glitch plays in a flow chapter, on an `at` cue" % [where, c.source])
 		elif c.action == &"hud":
 			out.append("%s: cue '%s': a hud cue lands a picked style (hud_land only)" % [where, c.source])
 		elif c.action == &"layout":
@@ -1156,6 +1162,21 @@ func _arsenal_only(c: Cue) -> bool:
 		if p != &"arsenal" and _cue_can_run_on(c, p):
 			return false
 	return true
+
+
+## M64: event `id` is a glitch (ScriptedEvent.glitch).
+static func is_glitch(id: StringName) -> bool:
+	var ev := EventDB.get_event(id)
+	return ev != null and ev.glitch
+
+
+## M64: the glitches this session's script cues, in order.
+func glitch_ids() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for c in cue_list():
+		if c.problem == "" and c.action == &"event" and is_glitch(c.target):
+			out.append(c.target)
+	return out
 
 
 ## Whether any part of a line condition reads an event (event:<id>), which an intro or

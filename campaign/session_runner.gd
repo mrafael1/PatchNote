@@ -29,6 +29,8 @@ var genre: Genre
 var hits := 0
 var rule_book: RuleBook   ## set by main.gd: where "edit" cues go
 var event_player: EventPlayer   ## set by main.gd: where "event" cues go
+## M64: set by main.gd in a flow chapter: a glitch's cue waits while an ask is open.
+var asks: FlowAsks
 ## Set by main.gd (M45a) in a session with a path or a tryout: where "path" cues go, the
 ## live pool (give / tagged say) and the level / picks the whens read. Null in Stage 1.
 var path_runner: PathRunner
@@ -294,6 +296,11 @@ func _waits(cue: Cue) -> bool:
 			and cue.action == &"say")) and genre != null and _last_say >= 0.0 \
 			and genre.session_clock() < _last_say + SAY_GAP:
 		return true
+	# M64 (PLAN v10 0.10.2): a glitch never starts during an ask; its cue fires once the cards are down.
+	if cue.action == &"event" and asks != null and asks.is_open():
+		var ev := EventDB.get_event(cue.target)
+		if ev != null and ev.glitch:
+			return true
 	if rule_book == null:
 		return false
 	if cue.when == &"hp":
@@ -634,6 +641,11 @@ func script_cues_done() -> bool:
 	if rule_book != null and rule_book.busy():
 		return false
 	return event_player == null or not event_player.is_playing()
+
+
+## M64: a glitch is playing, or its fix is still being said (FlowAsks holds the next ask until then).
+func glitching() -> bool:
+	return event_player != null and (event_player.glitching() or event_player.settling())
 
 
 ## M63b: every `at` cue (the session's own and any added since) has fired or expired: the

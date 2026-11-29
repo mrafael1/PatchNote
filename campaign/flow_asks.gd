@@ -346,6 +346,8 @@ func _physics_process(_delta: float) -> void:
 func _blocked() -> bool:
 	if blocker.is_valid() and bool(blocker.call()):
 		return true
+	if session_runner != null and session_runner.glitching():
+		return true   # M64: a glitch is never on screen with an ask
 	return RunLoop.enemies_left() > 0
 
 

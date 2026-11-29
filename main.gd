@@ -5,7 +5,7 @@ extends Node2D
 ## and hands the run itself to the genre: arena, world, player, camera, spawner and
 ## pacing all live in the Genre node it builds. It never branches on a genre id.
 
-const BUILD := "M62c"
+const BUILD := "M64"
 ## M47.5b: menu_quit's target before the front door: the app itself (no start screen to go to).
 const QUIT_GAME := "quit"
 
@@ -537,6 +537,8 @@ func _make_asks() -> void:
 	flow_asks.spawner = spawner
 	add_child(flow_asks)
 	run_loop.asks = flow_asks
+	session_runner.asks = flow_asks   # M64: a glitch waits for an open ask, and the asks for a glitch
+	event_player.ask_open = asking
 	choice_row = ChoiceRow.new()
 	choice_row.name = "ChoiceRow"
 	add_child(choice_row)

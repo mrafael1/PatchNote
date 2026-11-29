@@ -70,7 +70,7 @@ func _frames(seconds: float) -> int:
 
 func test_the_events_load_and_are_fine() -> void:
 	var ids: Array = EventDB.all().map(func(e: ScriptedEvent) -> StringName: return e.id)
-	assert_eq(ids, [&"wrong_variable"])
+	assert_eq(ids, [&"glitch_gravity", &"glitch_inverted", &"wrong_variable"])   # M64: plus the two glitches
 	var ev := EventDB.get_event(&"wrong_variable")
 	assert_eq(EventDB.problems(ev), [] as Array[String])
 	assert_true(ev.once_per_save)

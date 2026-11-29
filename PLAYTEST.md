@@ -1,3 +1,17 @@
+# Next playtest (G15): M64, the glitches, on top of M62c
+
+Play to the gameplay branch and its items. Two accidents now happen between beats, once each per save:
+- **In THE MAP (G4)**, after the walls grow in and before the layout cards: the AI says "hm. the levels. let me think." and gravity goes left, then down, then up (about 4 s each). It panics, then fixes it: "fixed. gravity's off again. you saw nothing." About 14 s in all. The chat shows `$ think --about levels`.
+- **In THE DASH (G5)**, after the third dash and before the dash cards: "three dashes. one stays. let me think.", then your keys flip and time slows (the arrows around you show which key goes where). About 9 s, then "there. full speed, keys the right way. sorry."
+- **Never during a question**: the cards wait until the glitch is fixed. Nothing of it stays: gravity off, keys back, full speed. No heal, no speed change.
+- **Reduce flashing** (Options): no screen glitch and the arrows do not pulse.
+- **Not again later.** After these two, "The wrong slider" (S5) no longer flips gravity (it is a short fight with your new enemy, about 22 s), and "Playground" (S6) no longer flips your keys. A save that already saw S5's gravity gets no gravity glitch in the map.
+- **Gravity through the screen is not in.** It was never built (S11 only has its empty slot), and as designed it freezes the game for 9 s, which the new "never frozen" rule forbids. Tell me how you want it (see the questions).
+
+One-liners (defaults taken): two glitches, not three: enough? Their places (the map before its cards, the dash before its cards): right, or elsewhere (a transition between two chapters)? About 14 s and 9 s: too long, too short? The inversion with nothing to dodge but two chasers: does it read? S5 and S6 lose their own accident after the glitches (S5 gets short): fine until the finale replaces them? Gravity through the screen: build it without the freeze, keep the freeze as an exception, or drop it? The lines are drafts: edit them?
+
+---
+
 # Next playtest (G15): M62c, the HUD layout, on top of M63c
 
 Pick a look (Pixel) and go on to the HUD question. What is new:

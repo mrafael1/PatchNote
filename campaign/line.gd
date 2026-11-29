@@ -27,6 +27,8 @@ extends RefCounted
 ## pair now: a live hand fact, cue lines only; never in a debrief) and made:<fusion id> (that
 ## fusion was made in this attempt). M62a: looked (the save picked its look at A1, a fork_look
 ## answer: Pixel or flat; S8 and S9 then drop their "I'll learn to draw" lines and S9 its install).
+## M64: seen:<event id> (the save has seen that scripted event, campaign.events_seen: S5 and S6 drop
+## their gravity and their flip once the flow's glitches showed them).
 
 const EXPRESSIONS: Array[StringName] = [&"idle", &"happy", &"proud", &"worried", &"surprised",
 		&"guilty", &"thinking", &"panic"]
@@ -35,14 +37,14 @@ const PLAIN_CONDITIONS: Array[StringName] = [&"won", &"died", &"stopped", &"hit_
 		&"first_try", &"retry", &"ended", &"fused", &"misfused", &"evolved", &"give_kept", &"give_taken", &"paired",
 		&"looked"]
 const PREFIX_CONDITIONS: Array[String] = ["mascot:", "answer:", "event:", "dash:", "dash_aim:",
-		"attempts:", "died_in:", "made:"]
+		"attempts:", "died_in:", "made:", "seen:"]
 ## The context key each condition reads (a "!" condition fails without it, too).
 const KEYS := {"won": "outcome", "died": "outcome", "stopped": "outcome", "ended": "outcome",
 		"hit_none": "hits", "hit_lots": "hits", "first_try": "attempt", "retry": "attempt",
 		"attempts:": "attempt", "answer:": "shipped", "mascot:": "mascot", "event:": "events",
 		"dash:": "dash", "dash_aim:": "dash_aim", "died_in:": "attempts_by_session",
 		"fused": "fused", "misfused": "misfused", "evolved": "evolved", "give_kept": "give_kept", "give_taken": "give_taken",
-		"paired": "paired", "made:": "made", "looked": "looked"}
+		"paired": "paired", "made:": "made", "looked": "looked", "seen:": "seen"}
 ## Hits taken at or above this are "hit_lots".
 const HIT_LOTS := 3
 
@@ -232,6 +234,8 @@ static func _holds(cond: StringName, ctx: Dictionary) -> bool:
 		return ctx.has("mascot") and String(ctx.mascot) == w.trim_prefix("mascot:")
 	if w.begins_with("answer:"):
 		return ctx.has("shipped") and StringName(w.trim_prefix("answer:")) in (ctx.shipped as Array)
+	if w.begins_with("seen:"):   # M64: the save has seen that scripted event (any attempt, any chapter)
+		return ctx.has("seen") and w.trim_prefix("seen:") in (ctx.seen as Array)
 	if w.begins_with("event:"):
 		return ctx.has("events") and w.trim_prefix("event:") in (ctx.events as Array)
 	if w.begins_with("dash:"):

@@ -183,6 +183,7 @@ func problems(c: CampaignDef = campaign) -> Array[String]:
 	if upgrades.size() > 1:   # M47.6b: the chat ships once
 		out.append("campaign: %d sessions ship the chat (chat = upgrade); one at most" % upgrades.size())
 	out.append_array(_item_order_problems(c))
+	out.append_array(glitch_problems(c))
 	for i in c.sessions.size() - 1:
 		var s := c.sessions[i]
 		var next := c.sessions[i + 1]
@@ -204,6 +205,32 @@ func problems(c: CampaignDef = campaign) -> Array[String]:
 		for r in reactions:
 			out.append_array(r.problems())
 			out.append_array(reaction_problems(r, c))
+	return out
+
+
+## M64 (PLAN v10 0.10.2 "Glitches"): the campaign's glitch cues as (session id, event id) pairs, in
+## the list's order.
+func glitch_cues(c: CampaignDef = campaign) -> Array[Array]:
+	var out: Array[Array] = []
+	for s in c.sessions:
+		if s != null:
+			for id in s.glitch_ids():
+				out.append([s.id, id])
+	return out
+
+
+## M64: "two or three in the whole campaign": EventPlayer.MAX_GLITCHES glitch cues at most, each
+## glitch cued once.
+func glitch_problems(c: CampaignDef = campaign) -> Array[String]:
+	var out: Array[String] = []
+	var cues := glitch_cues(c)
+	if cues.size() > EventPlayer.MAX_GLITCHES:
+		out.append("campaign: %d glitches are cued (%d at most)" % [cues.size(), EventPlayer.MAX_GLITCHES])
+	var where := {}
+	for pair in cues:
+		if where.has(pair[1]):
+			out.append("campaign: glitch %s is cued twice (%s, %s)" % [pair[1], where[pair[1]], pair[0]])
+		where[pair[1]] = pair[0]
 	return out
 
 
@@ -1005,7 +1032,8 @@ func line_context(s: SessionDef, outcome: StringName = &"", hits := -1, events: 
 		moved_on := false) -> Dictionary:
 	var ctx := {"attempt": attempt(s.id), "mascot": SaveGame.mascot(), "shipped": SaveGame.shipped(),
 			"events": events, "dash": Unlocks.dash_answer(), "dash_aim": Unlocks.dash_aim_answer(),
-			"attempts_by_session": SaveGame.campaign().attempts, "looked": look_pick() != &""}
+			"attempts_by_session": SaveGame.campaign().attempts, "looked": look_pick() != &"",
+			"seen": (SaveGame.campaign().events_seen as Array).duplicate()}
 	if outcome != &"":
 		ctx.outcome = outcome
 		ctx.moved_on = moved_on

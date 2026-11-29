@@ -31,6 +31,8 @@ static func problems(ev: ScriptedEvent) -> Array[String]:
 	var where := "event %s" % ev.id
 	if ev.steps < 1:
 		out.append("%s: steps must be >= 1" % where)
+	if ev.glitch and not ev.once_per_save:
+		out.append("%s: a glitch plays once per save" % where)   # M64: the campaign's count rests on it
 	for key: StringName in ev.lines:
 		var l := Line.parse(ev.lines[key])
 		if l.problem != "":
