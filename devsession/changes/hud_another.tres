@@ -5,15 +5,15 @@
 
 [sub_resource type="Resource" id="take"]
 script = ExtResource("2")
-id = &"arcade"
-title = "Arcade"
-line = "Arcade! Numbers go up!"
+id = &"no"
+title = "TRY ANOTHER"
+line = "ok. another one."
 
 [resource]
 script = ExtResource("1")
-id = &"hud_arcade"
-title = "HUD: Arcade"
-pitch = "Arcade. Big bars, a score, a combo."
-kind = &"hud"
-tags = Array[StringName]([&"hud"])
+id = &"hud_another"
+title = "Try another HUD"
+pitch = "Not this one. Show me the HUD styles again."
+kind = &"like"
+bump = &"patch"
 take = SubResource("take")

@@ -46,7 +46,9 @@ static func render() -> String:
 			out.append("- %s%s: %s%s" % [cond, when.strip_edges(), what, _line(c.line)])
 		# M62a: the look's landing (A2), seconds after the Pixel pick; `reland` after a "no".
 		for pair: Array in [["The landing (seconds after the Pixel pick)", s.land_cues(false)],
-				["The landing again (after a no, then Pixel)", Cue.parse_all(s.reland)]]:
+				["The landing again (after a no, then Pixel)", Cue.parse_all(s.reland)],
+				["The HUD lands (seconds after the HUD pick, M62b)", s.hud_land_cues(false)],
+				["The HUD lands again (after try another)", Cue.parse_all(s.hud_reland)]]:
 			var said: Array = (pair[1] as Array).filter(func(c: Cue) -> bool: return c.line != null)
 			if said.is_empty():
 				continue
@@ -65,7 +67,7 @@ static func render() -> String:
 			out.append("### After the pick")
 			for l in s.after_pick_lines():
 				out.append("- %s" % _line(l))
-	for fork_id: StringName in [&"fork_path", &"fork_look", &"fork_like"]:   # M62a: the look's two
+	for fork_id: StringName in [&"fork_path", &"fork_look", &"fork_like", &"fork_hud", &"fork_hud_keep"]:   # M62a: the look's two; M62b: the HUD's two
 		var fork := ChangeDB.get_fork(fork_id)
 		if fork == null:
 			continue

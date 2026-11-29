@@ -12,8 +12,8 @@ extends Resource
 ## path: the shooter path (PLAN v9 1.12, fork_path, M47); its take's id is a PathDB id.
 ## layout: a level's shape (PLAN v9 1.8, fork_layout, M50.3c); its take's preset is a StageSet
 ## (the v6 sets, under campaign names). Never the v6 `stages` kind: no genre, campaign only.
-## hud: the HUD style (PLAN v9 1.8, fork_hud, asked in S11 at M51); its take's id is in HUDS.
-## Nothing reads the answer until S12 (M53).
+## hud: the HUD style (PLAN v10 0.10.2 A4, fork_hud, M62b; S11 asked it at M51 before); its take's
+## id is in HUDS. Presentation reads it at boot (CampaignDB.hud_pick -> HudStyle).
 ## road: what the game grows first (PLAN v10 0.10.3, X1, fork_road, M61); its take's id is in ROADS.
 ## Saved only (CampaignDB.road_first); M62/M63 route on it.
 ## skin: the game's code-drawn look (PLAN v10 0.10.2 A1, fork_look, M62a); its take's id is in SKINS
@@ -27,8 +27,9 @@ const KINDS: Array[StringName] = [&"patch", &"enemy", &"look", &"basic", &"stage
 const SKINS: Array[StringName] = [&"pixel", &"minimal", &"splat", &"flat"]
 ## M62a: A3's two answers.
 const LIKES: Array[StringName] = [&"yes", &"no"]
-## The HUD styles a hud change can pick (M51; the styles themselves come with M53).
-const HUDS: Array[StringName] = [&"clean", &"arcade", &"onyou"]
+## The HUD styles a hud change can pick (M62b, HudStyle.STYLES: on the player, a panel in the deck,
+## plates on the view's corners; M51's clean / arcade / onyou were never built and are gone).
+const HUDS: Array[StringName] = [&"player", &"panel", &"plate"]
 ## The mascot bodies a mascot change can pick (MascotBody.IDS draws them).
 const MASCOTS: Array[StringName] = [&"cursor", &"window", &"blob"]
 ## The dash styles a dash change can pick (Dasher.style plays them).

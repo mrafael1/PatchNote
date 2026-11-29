@@ -10,18 +10,37 @@ extends Node
 ## (its again option) and Pixel marked current. Pixel again lands it again, faster (`reland`),
 ## and A3 follows; FLAT takes the look off and ends A3. The chapter ships the last look picked.
 ##
+## M62b (A4-A6): then the HUD. A4 is fork_hud's row (ON THE PLAYER / PANEL / CORNER PLATE, each
+## card playing the shared `hud` tape with its style drawn over it). A pick lands that style (A5):
+## HudStyle.land hides every piece and the chapter's `hud_land` cues build them one at a time
+## (health, then the dash or the ammo, then the count) around a few enemies; then fork_hud_keep:
+## "keep it, or try another?". Keep ends it (A6: the chapter's after_pick line closes the branch);
+## another asks fork_hud again (the current style marked) and the new pick lands faster
+## (`hud_reland`), then the keep ask again. FLAT at A1 skips the HUD asks: there is no cabinet to
+## place a HUD in, and today's flat HUD stays.
+##
 ## Answers are inputs: every decision here follows the answers and their ticks only, never the
-## look itself, so `--skins=off` plays the same run. Skins is told what to draw (presentation).
+## look itself, so `--skins=off` plays the same run. Skins and HudStyle are told what to draw
+## (presentation).
 
 const LOOK_FORK := &"fork_look"
 const LIKE_FORK := &"fork_like"
+const HUD_FORK := &"fork_hud"
+const KEEP_FORK := &"fork_hud_keep"
+
+## M62b (A6): the chapter's last answer -> its end, 4 s of roaming: the closing line (after_pick,
+## toward the other branch) is said in the chapter, before the next one swaps in (a non-flow next
+## chapter gets no carried line).
+const CLOSE_TICKS := 240
 
 signal landing_started(again: bool)
+signal hud_landing_started(style: StringName, again: bool)
 
 var asks: FlowAsks
 var session_runner: SessionRunner
 var session: SessionDef
 var lands := 0              ## landings started in this chapter (the first one plays `land`)
+var hud_lands := 0          ## M62b: HUD landings started (the first one plays `hud_land`)
 var _cues: Array[Cue] = []  ## the landing's cues, as added to the runner
 
 
@@ -29,6 +48,8 @@ func _ready() -> void:
 	if asks != null:
 		asks.answered.connect(_on_answered)
 		asks.blocker = busy
+		asks.end_ticks = CLOSE_TICKS
+		asks.close_fresh = true
 
 
 ## True while the landing's cues are still to fire (the next ask waits; FlowAsks also waits for
@@ -50,8 +71,16 @@ func _on_answered(f: Fork, c: Change) -> void:
 					asks.again(LIKE_FORK)   # A3 again after a new landing
 			&"flat":
 				Skins.drop_look()   # the flat dev desktop; nothing more to ask
+				asks.skip(HUD_FORK)     # M62b: no look, no cabinet: no HUD to place
+				asks.skip(KEEP_FORK)
 	elif f.id == LIKE_FORK and c.take.id == &"no":
 		asks.again(LOOK_FORK)   # A1 again: the row comes back, with FLAT
+	elif f.id == HUD_FORK:
+		_land_hud(c.take.id)
+		if hud_lands > 1:
+			asks.again(KEEP_FORK)   # "keep it, or try another?" again after a new landing
+	elif f.id == KEEP_FORK and c.take.id == &"no":
+		asks.again(HUD_FORK)   # A4 again, the current style marked
 
 
 ## A2: the look lands, piece by piece, from now (the goal clock).
@@ -63,10 +92,28 @@ func _land() -> void:
 		return
 	if again:
 		session_runner.rearm_skin()
+	_add_cues(session.land_cues(again))
+	landing_started.emit(again)
+
+
+## M62b (A5): the HUD style `style` lands, piece by piece, from now: every piece hidden, then the
+## chapter's `hud_land` cues (or `hud_reland`, faster, after "try another") build them.
+func _land_hud(style: StringName) -> void:
+	hud_lands += 1
+	var again := hud_lands > 1
+	HudStyle.land(style)
+	if session_runner == null or session == null:
+		return
+	_add_cues(session.hud_land_cues(again))
+	hud_landing_started.emit(style, again)
+
+
+## The cues, their times moved to now on the goal clock, added to the runner (the ones whose
+## condition holds); `busy` waits for them.
+func _add_cues(list: Array[Cue]) -> void:
 	var t0 := session_runner.genre.session_clock() if session_runner.genre != null else 0.0
 	_cues.clear()
-	for c in session.land_cues(again):
+	for c in list:
 		c.value += t0
 		if session_runner.add_cue(c):
 			_cues.append(c)
-	landing_started.emit(again)

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="Fork" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://devsession/fork.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"fork_hud_keep"
+question = "keep it, or try another?"
+options = Array[StringName]([&"hud_keep", &"hud_another"])
+requires_forks = Array[StringName]([])
+tags = Array[StringName]([])
+campaign = true
+late = false

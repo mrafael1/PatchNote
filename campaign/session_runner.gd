@@ -15,6 +15,8 @@ signal line_said(line: Line)
 signal line_queued(line: Line)
 ## M47.5b (PLAN v9.3 2.9): a `skin` cue fired (the always-on terminal's "$ skin reveal <group>").
 signal skin_cued(target: StringName)
+## M62b (A5): a `hud <piece>` cue fired (the chat's `$` row).
+signal hud_cued(piece: StringName)
 
 const READ_BASE := 1.2
 ## The script's lines (intro and cues) speak at this priority: reactions below 3 never
@@ -342,6 +344,11 @@ func _fire(cue: Cue, index: int) -> void:
 				path_runner.fuse_fail()
 		&"skin":
 			_fire_skin(cue)
+		&"hud":
+			# M62b (PLAN v10 0.10.2 A5): one piece of the picked HUD style is built. Presentation only:
+			# HudStyle draws nothing in the sim and nothing here reads it back.
+			HudStyle.reveal(cue.target)
+			hud_cued.emit(cue.target)
 		&"add":
 			RunState.add_basic(cue.target)
 		&"edit":

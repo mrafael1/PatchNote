@@ -80,8 +80,11 @@ const WHENS: Array[StringName] = [&"at", &"kills", &"pct", &"hit", &"touch", &"h
 ##   "at 14: die"   the player dies on the spot: the crowd the broken hurtbox let in bites at
 ##                  once. A scripted death (i-frames, the grace and RunState.invincible do not
 ##                  stop it); only in a flow chapter with an overrun goal (SessionDef problems)
+## M62b (PLAN v10 0.10.2 A5, the HUD lands; presentation only, never the simulation):
+##   "at 1: hud hp"   one piece of the picked HUD style is built (HudStyle.reveal): hp, dash (the
+##                  dash or the ammo), count; only in a chapter's hud_land / hud_reland
 const ACTIONS: Array[StringName] = [&"say", &"spawn", &"add", &"edit", &"event", &"path", &"give",
-		&"drop", &"look", &"boss", &"skin", &"release", &"fuse", &"nerf", &"die"]
+		&"drop", &"look", &"boss", &"skin", &"release", &"fuse", &"nerf", &"die", &"hud"]
 ## The cue times that take no number (touch takes one or none: a deadline).
 const BARE_WHENS: Array[StringName] = [&"hit", &"slid"]
 const PATH_TARGETS: Array[StringName] = [&"arsenal", &"auto", &"survival", &"off"]
@@ -277,6 +280,11 @@ static func parse(p_source: String) -> Cue:
 			else:
 				c.target = StringName(words[1])
 				c.morph = words.size() == 3
+		&"hud":
+			if words.size() != 2 or not StringName(words[1]) in HudStyle.PIECES:
+				c.problem = "cue '%s': hud takes one of %s" % [p_source, HudStyle.PIECES]
+			else:
+				c.target = StringName(words[1])
 		&"release", &"die":
 			if words.size() != 1:
 				c.problem = "cue '%s': %s takes nothing" % [p_source, c.action]

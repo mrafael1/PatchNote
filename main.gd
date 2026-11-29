@@ -5,7 +5,7 @@ extends Node2D
 ## and hands the run itself to the genre: arena, world, player, camera, spawner and
 ## pacing all live in the Genre node it builds. It never branches on a genre id.
 
-const BUILD := "M62a"
+const BUILD := "M62b"
 ## M47.5b: menu_quit's target before the front door: the app itself (no start screen to go to).
 const QUIT_GAME := "quit"
 
@@ -112,6 +112,9 @@ func _ready() -> void:
 	# M48b: the session's skin (S9: revealed by cues). M62a: the look the save picked at A1 wins
 	# (Pixel whole from the first frame, or flat everywhere); presentation only.
 	Skins.apply_session(RunState.session, CampaignDB.look_pick() if RunState.session != null else &"")
+	# M62b (PLAN v10 0.10.2 A4-A5): the HUD style the save picked (ON THE PLAYER before any pick);
+	# a chapter still to ask fork_hud starts with the cabinet's HUD unbuilt (A5 lands it).
+	HudStyle.apply_session(CampaignDB.hud_pick() if RunState.session != null else &"", hud_held(RunState.session))
 
 	var def := GenreDB.get_genre(RunState.genre)
 	genre = def.genre_script.new() as Genre
@@ -231,6 +234,7 @@ func _ready() -> void:
 			rule_book.edit_landed.connect(_on_edit_row)
 			event_player.event_started.connect(_on_event_row)
 			session_runner.skin_cued.connect(_on_skin_row)
+			session_runner.hud_cued.connect(_on_hud_row)   # M62b: A5's pieces
 		add_child(debrief)
 		debrief.next_requested.connect(func() -> void: _end_session(&"next"))
 		debrief.move_on_requested.connect(func() -> void: _end_session(&"move_on"))
@@ -473,7 +477,8 @@ func _on_run_ended(outcome: StringName) -> void:
 func _on_report_ready(outcome: StringName) -> void:
 	transition.clear_toast()
 	if RunState.session != null and RunState.session.flow and not flow_debrief_due(RunState.session, outcome,
-			flow_asks.picks if flow_asks != null else [] as Array[Change]):
+			flow_asks.picks if flow_asks != null else [] as Array[Change],
+			flow_asks.skipped() if flow_asks != null else [] as Array[StringName]):
 		_flow_end(outcome)
 		return
 	if RunState.session != null:
@@ -494,15 +499,26 @@ func _on_report_ready(outcome: StringName) -> void:
 ## for a fork it has to ask, and never after a death: an overrun's death is its way on, any other
 ## restarts the chapter with no ask. M61: its forks are asked live on the empty arena (FlowAsks,
 ## `picked` holds those answers), so this is only the fallback for a chapter that ended another
-## way (S3 cut by its hidden time cap before the third kill).
-static func flow_debrief_due(s: SessionDef, outcome: StringName, picked: Array[Change] = []) -> bool:
+## way (S3 cut by its hidden time cap before the third kill). M62b: skipped forks (FlowAsks.skip:
+## the HUD after FLAT) are not owed.
+static func flow_debrief_due(s: SessionDef, outcome: StringName, picked: Array[Change] = [],
+		skipped: Array[StringName] = []) -> bool:
 	if s == null or DebriefScreen.outcome_name(outcome) == &"died":
 		return false
 	for id in CampaignDB.late_forks(s) + s.asked_forks():
 		var f := ChangeDB.get_fork(id)
-		if f != null and not f.is_answered() and not picked.any(func(c: Change) -> bool: return c.fork == id):
+		if f != null and not id in skipped and not f.is_answered() and not picked.any(func(c: Change) -> bool: return c.fork == id):
 			return true
 	return false
+
+
+## M62b: session s is a flow chapter that will ask fork_hud (the save has no answer yet): the
+## cabinet's HUD is not built until its A5 landing.
+static func hud_held(s: SessionDef) -> bool:
+	if s == null or not s.flow or not &"fork_hud" in s.asked_forks():
+		return false
+	var f := ChangeDB.get_fork(&"fork_hud")
+	return f != null and not f.is_answered()
 
 
 ## M61: the flow chapter's asks (FlowAsks) and their card row (ChoiceRow), wired: an ask opens the
@@ -519,6 +535,7 @@ func _make_asks() -> void:
 	choice_row.name = "ChoiceRow"
 	add_child(choice_row)
 	flow_asks.ask_opened.connect(func(f: Fork) -> void:
+		choice_row.player = player as Node2D if is_instance_valid(player) else null   # M62b: fades under it
 		choice_row.open(flow_asks.question_of(f), flow_asks.options, flow_asks.marks()))
 	flow_asks.ask_closed.connect(_on_ask_closed)
 	choice_row.confirmed.connect(func(i: int) -> void: flow_asks.answer(i))
@@ -789,6 +806,12 @@ func _on_event_row(id: StringName) -> void:
 func _on_skin_row(target: StringName) -> void:
 	if host != null and target != &"bug":
 		host.terminal.cmd("skin reveal %s" % target, "ok")
+
+
+## M62b (A5): a HUD piece landed: "$ hud install hp  ok" in the chat.
+func _on_hud_row(piece: StringName) -> void:
+	if host != null:
+		host.terminal.cmd("hud install %s %s" % [HudStyle.style, piece], "ok")
 
 
 ## M47.5b (PLAN v9.3 2.8): a hosted live line says so and how long its beat took (real

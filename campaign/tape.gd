@@ -14,6 +14,11 @@ extends Resource
 
 const DIR := "res://campaign/tapes/"
 const STRIDE := 5
+## M62b (the HUD cards): a tape may also hold the HUD's reading per frame, `vitals[f *
+## VITALS_STRIDE]`: hp, max hp, the dash's cooldown done (0..1; -1: no dash), dash ready (1/0),
+## the count left (-1: none). Empty on a tape recorded without it (the HUD overlay then draws no
+## vitals). Additive: the older tapes load as they were.
+const VITALS_STRIDE := 5
 
 @export var id: StringName
 ## What it was recorded from ("s1_04_level seed 3, 2.0-8.0 s"), for the curious.
@@ -30,6 +35,8 @@ const STRIDE := 5
 @export var cams: PackedVector2Array = []
 @export var offsets: PackedInt32Array = []
 @export var data: PackedFloat32Array = []
+## M62b: the HUD's reading per frame (VITALS_STRIDE floats each), or empty.
+@export var vitals: PackedFloat32Array = []
 
 
 func frame_count() -> int:
@@ -63,6 +70,23 @@ func entities(f: int) -> Array[Dictionary]:
 	return out
 
 
+## M62b: frame f's HUD reading, as RailState gives it (hp, dash, count), or {} when the tape has
+## none. The HUD overlay (HudKit over a TapePlayer) draws it.
+func vitals_at(f: int) -> Dictionary:
+	if not has_vitals() or f < 0 or f >= frame_count():
+		return {}
+	var i := f * VITALS_STRIDE
+	var dash := vitals[i + 2]
+	var count := vitals[i + 4]
+	return {"hp": {"on": true, "hp": int(vitals[i]), "max": int(vitals[i + 1])},
+			"dash": {"on": dash >= 0.0, "frac": maxf(0.0, dash), "ready": vitals[i + 3] > 0.5},
+			"count": {"on": count >= 0.0, "kind": &"bugs", "n": int(count)}, "path": {}}
+
+
+func has_vitals() -> bool:
+	return not vitals.is_empty()
+
+
 ## What is wrong with this tape (empty = it loads and plays).
 func problems() -> Array[String]:
 	var out: Array[String] = []
@@ -88,6 +112,8 @@ func problems() -> Array[String]:
 			break
 	if not kinds.has("player"):
 		out.append("%s: no player" % where)
+	if has_vitals() and vitals.size() != frame_count() * VITALS_STRIDE:
+		out.append("%s: %d vitals floats for %d frames" % [where, vitals.size(), frame_count()])
 	return out
 
 

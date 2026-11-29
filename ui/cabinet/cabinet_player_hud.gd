@@ -103,24 +103,7 @@ func _ammo() -> Dictionary:
 ## What the rounds show: {kind: &"pips" / &"count" / &"", n: pips (the load), lit: loaded pips,
 ## reload: 0..1 (-1 not reloading), text: a scavenged gun's ammo left, low}.
 func rounds() -> Dictionary:
-	var out := {"kind": &"", "n": 0, "lit": 0, "reload": -1.0, "text": "", "low": false}
-	var d := _ammo()
-	if d.is_empty():
-		return out
-	var mag := int(d.get("magazine", 0))
-	if mag > 0:
-		out.kind = &"pips"
-		out.n = mini(mag, MAX_PIPS)
-		var reload := float(d.get("reload", -1.0))
-		out.reload = reload
-		out.lit = mini(int(out.n), floori(reload * int(out.n) + 0.0001)) if reload >= 0.0 else mini(int(d.get("mag", 0)), int(out.n))
-		out.low = reload < 0.0 and int(d.get("mag", 0)) <= 1
-		return out
-	if int(d.get("total", -1)) > 0:
-		out.kind = &"count"
-		out.text = str(maxi(0, int(d.left)))
-		out.low = float(d.left) <= float(d.total) * LOW
-	return out
+	return HudKit.rounds_of(reading())   # M62b: shared with the panel and the corner plate
 
 
 ## The rounds' box in art px from the player's centre (empty with nothing to show).
@@ -182,17 +165,21 @@ func _draw() -> void:
 	if frame == null or not is_instance_valid(frame) or not frame.on:
 		return
 	var half := Vector2(0.5, 0.5) * CELL
+	# M62b (PLAN v10 0.10.3): the HUD style decides what rides the player (ON THE PLAYER: the
+	# hearts and the ring or the rounds, once A5 landed them); the battery cell stays in every style.
+	var mid := HudStyle.place(HudStyle.DASH) == HudStyle.ON_PLAYER
 	var r := ring()
-	if r.on:
+	if r.on and mid:
 		for rr: int in [RING_R - 1, RING_R, RING_R + 1]:
 			CabinetArt.draw_ring(self, -half, rr, CELL, CabinetArt.c(&"ink"))
 		var full: bool = r.ready or r.frac >= 1.0
 		CabinetArt.draw_ring(self, -half, RING_R, CELL, CabinetArt.c(&"mint") if full else CabinetArt.c(&"orange"),
 				1.0 if full else r.frac)
-	_draw_rounds()
+	if mid:
+		_draw_rounds()
 	_draw_battery()
 	var row := hearts()
-	if row.is_empty():
+	if row.is_empty() or HudStyle.place(HudStyle.HP) != HudStyle.ON_PLAYER:
 		return
 	var at := hearts_at()
 	var left := row.count(true)

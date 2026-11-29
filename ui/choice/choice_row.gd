@@ -12,6 +12,11 @@ extends CanvasLayer
 ## Drawn in code (ChoiceCard, TapePlayer), colours through Palette, the Pixel UI panel once the
 ## look's `ui_panel` is on. The expand's grow is a real-time tween, skipped under reduce
 ## flashing; nothing flashes. The row never reads or writes the sim besides its pause reason.
+##
+## M62b (M62a's rough spots): while the player stands under the question or the cards, the column
+## fades to FADED (it reads player's place on the canvas, set by Main; presentation only), back
+## once it walks out; the change eases over FADE_S, instant under reduce flashing. The hint line is
+## brighter, with a thicker outline, so it reads over Pixel's brick wall.
 
 signal confirmed(index: int)
 signal previewed(index: int)
@@ -22,6 +27,10 @@ const INPUT_DELAY := 0.3   ## real seconds after opening before a key or click c
 const GROW_S := 0.14
 const GAP := 16
 const BOTTOM := 22.0
+## M62b: the column's alpha while the player is under it, and the ease's time (real seconds).
+const FADED := 0.3
+const FADE_S := 0.15
+const HINT_ALPHA := 0.9
 
 var question := ""
 var options: Array[Change] = []
@@ -30,6 +39,8 @@ var expanded := -1
 var input_delay := INPUT_DELAY   ## tests set 0
 var cards: Array[ChoiceCard] = []
 var big: ChoiceCard
+## M62b: the live player (Main sets it); the column fades while it stands under it.
+var player: Node2D
 
 var _open := false
 var _done := false
@@ -39,6 +50,7 @@ var _dim: ColorRect
 var _head: Label
 var _row: HBoxContainer
 var _hint: Label
+var _column: VBoxContainer
 var _big_holder: CenterContainer
 
 
@@ -66,6 +78,7 @@ func _ready() -> void:
 	_big_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_big_holder)
 	var column := VBoxContainer.new()
+	_column = column
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	column.offset_bottom = -BOTTOM
 	column.alignment = BoxContainer.ALIGNMENT_END
@@ -91,9 +104,9 @@ func _ready() -> void:
 	_hint.name = "Hint"
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.add_theme_font_size_override(&"font_size", 14)
-	_hint.add_theme_color_override(&"font_color", Color(1, 1, 1, 0.55))
+	_hint.add_theme_color_override(&"font_color", Color(1, 1, 1, HINT_ALPHA))
 	_hint.add_theme_color_override(&"font_outline_color", Palette.OUTLINE)
-	_hint.add_theme_constant_override(&"outline_size", 4)
+	_hint.add_theme_constant_override(&"outline_size", 6)
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(_hint)
 	Skins.hub.skin_changed.connect(_on_skin_changed)
@@ -246,6 +259,31 @@ func _set_big(i: int) -> void:
 		var tw := big.create_tween().set_ignore_time_scale(true).set_parallel(true)
 		tw.tween_property(big, ^"scale", Vector2.ONE, GROW_S)
 		tw.tween_property(big, ^"modulate:a", 1.0, GROW_S)
+
+
+## M62b: the player stands under the question or the cards (row open, nothing expanded).
+func covered() -> bool:
+	if not _open or expanded >= 0 or player == null or not is_instance_valid(player) or not player.is_inside_tree():
+		return false
+	var at := player.get_global_transform_with_canvas().origin
+	for c: Control in [_head, _row]:
+		if c.visible and c.get_global_rect().grow(8.0).has_point(at):
+			return true
+	return false
+
+
+func _process(delta: float) -> void:
+	if _column == null:
+		return
+	var want := FADED if covered() else 1.0
+	var a := _column.modulate.a
+	if is_equal_approx(a, want):
+		return
+	if SaveGame.reduce_flashing() or FADE_S <= 0.0:
+		a = want
+	else:
+		a = move_toward(a, want, delta * (1.0 - FADED) / FADE_S)
+	_column.modulate.a = a
 
 
 func _on_dim_input(event: InputEvent) -> void:

@@ -1,4 +1,16 @@
-# Next playtest (G15): M62a, the look (A1-A3), on top of M61
+# Next playtest (G15): M62b, the HUD (A4-A6), on top of M62a
+
+Play B6, pick **ASSETS**, pick **PIXEL** and say **yes** to "do you like it?" (or play the gameplay road to S8: the same comes right before S9).
+- **A4: "now the HUD. where should your health go?"** Three cards: **ON THE PLAYER** (hearts over your head, the dash ring around you, the count on a plate top left), **PANEL** (everything in one panel in the bottom bar, beside the caption; nothing on the game view) and **CORNER PLATE** (the count top left, the hearts top right, the dash bottom right). Each card opens on the same short clip, with its HUD drawn over it.
+- **A5: the HUD lands, piece by piece**, with a few enemies around: first the health, then the dash, then the count (about 10 s; the chat shows `$ hud install ...` for each). Then **"keep it, or try another?"**: **KEEP IT** ends the chapter; **TRY ANOTHER** brings the three cards back with your current one marked CURRENT, and the new pick lands faster (about 3 s), then the same question.
+- **A6:** the AI closes the chapter ("it's prettier. there is still no game in here.") and S4 starts with your HUD. On the gameplay road the line is "It plays, and now it looks like a game. Back to the toys." and S9 starts with it.
+- **After it:** every session keeps your HUD, Stage 2 too. On **Survival** the revolver's rounds go where the dash goes (over your head, in the panel, or on the bottom-right plate).
+- **FLAT** at A1 (after a no) skips the HUD question: there is no cabinet to put a HUD in, so the flat HUD stays.
+- Smaller fixes: the card row fades when you walk under it; its hint line is brighter over the brick wall.
+
+One-liners (defaults taken): are the three styles placed right (the panel between the caption and the dock; the corner plates top right and bottom right)? Is the landing's pace right (about 10 s, then about 3 s after "try another")? Should FLAT ever get a HUD question? The lines are drafts: edit them?
+
+---# Next playtest (G15): M62a, the look (A1-A3), on top of M61
 
 Play B6 and pick **ASSETS** at "what first?" (the look comes right after); or pick **GAMEPLAY** and play on to S8 (the look comes right before S9).
 - **A1: "ok. what should it look like?"** Three cards: **PIXEL**, **MINIMAL** and **SPLAT**. Minimal and Splat are dimmed with NOT BUILT YET; they do not open and cannot be picked. 1 (or a click) opens PIXEL with its clip.

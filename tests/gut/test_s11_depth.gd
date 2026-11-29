@@ -111,7 +111,7 @@ func test_s11_follows_s10_and_is_the_last() -> void:
 	assert_eq(s.problems(), [] as Array[String])
 	assert_eq(CampaignDB.problems(), [] as Array[String], "nothing in the campaign is unbuilt or wrong")
 	assert_eq([s.title, s.stage, s.goal, s.stages, s.fork, s.bump, s.skin, s.hud], ["Depth", 2, SessionDef.CLEAR,
-			&"fork:fork_layout", &"fork_hud", &"patch", &"pixel", &""])
+			&"fork:fork_layout", &"", &"patch", &"pixel", &""], "M62b: S11 no longer asks fork_hud (the look chapter's A4 does)")
 	assert_eq(s.weapons, [&"pistol", &"shotgun", &"laser", &"launcher", &"orbit"] as Array[StringName])
 	assert_eq(s.known, [&"shotgun", &"laser", &"launcher", &"nova", &"haste", &"area", &"might"] as Array[StringName])
 	assert_eq(s.enemies, [&"chaser", &"shooter", &"fork:fork_enemy", &"shielder", &"sniper", &"swarm"] as Array[StringName])
@@ -137,52 +137,50 @@ func test_s11_follows_s10_and_is_the_last() -> void:
 
 
 func test_fork_hud_is_campaign_data() -> void:
+	# M62b (PLAN v10 0.10.2 A4): fork_hud is the look chapter's HUD row now; M51's three text-only
+	# answers went (never built), the three HudStyle styles took their place, each with the shared
+	# HUD tape.
 	var f := ChangeDB.get_fork(&"fork_hud")
 	assert_not_null(f)
 	assert_true(f.campaign)
-	assert_eq(f.question, "How should the screen show things?")
-	assert_eq(f.options, [&"hud_clean", &"hud_arcade", &"hud_onyou"] as Array[StringName])
-	var want := {&"hud_clean": [&"clean", "Clean. Small numbers in a corner.", "Clean. Just what you need."],
-			&"hud_arcade": [&"arcade", "Arcade. Big bars, a score, a combo.", "Arcade! Numbers go up!"],
-			&"hud_onyou": [&"onyou", "On you. No boxes; it's all around you.", "On you. Look at you. Literally."]}
+	assert_false(f.late, "asked in the look chapter, on its empty arena")
+	assert_eq(f.question, "now the HUD. where should your health go?")
+	assert_eq(f.options, [&"hud_player", &"hud_panel", &"hud_plate"] as Array[StringName])
+	var want := {&"hud_player": [&"player", "ON THE PLAYER"], &"hud_panel": [&"panel", "PANEL"],
+			&"hud_plate": [&"plate", "CORNER PLATE"]}
 	for id: StringName in want:
 		var c := ChangeDB.get_change(id)
 		assert_not_null(c, String(id))
 		assert_eq(c.kind, &"hud")
 		assert_eq(c.fork, &"fork_hud")
-		assert_eq([c.take.id, c.pitch, c.take.line], want[id], String(id))
-		assert_null(c.take.image, "%s: a text-only card (no HudStyle to preview yet)" % id)
+		assert_eq([c.take.id, c.take.title], want[id], String(id))
+		assert_eq([c.take.tape, c.take.tape_look], [&"hud", &"pixel"], "%s: the shared HUD tape, in Pixel" % id)
 		assert_eq(ChangeDB.problems(c), [] as Array[String], String(id))
+	for gone: StringName in [&"hud_clean", &"hud_arcade", &"hud_onyou"]:
+		assert_null(ChangeDB.get_change(gone), "%s went (M51's never-built answers)" % gone)
 	assert_true(&"hud" in Change.KINDS)
-	assert_eq(Change.HUDS, [&"clean", &"arcade", &"onyou"] as Array[StringName])
+	assert_eq(Change.HUDS, HudStyle.STYLES, "every style a take may name is one HudStyle draws")
 	var bad := Change.new()
 	bad.id = &"hud_probe"
 	bad.kind = &"hud"
-	assert_string_contains("
-".join(ChangeDB.problems(bad)), "Hud change 'hud_probe' has no take naming a style")
+	assert_string_contains("\n".join(ChangeDB.problems(bad)), "Hud change 'hud_probe' has no take naming a style")
 	bad.take = MockupTake.new()
 	bad.take.id = &"neon"
-	assert_string_contains("
-".join(ChangeDB.problems(bad)), "no take naming a style")
+	assert_string_contains("\n".join(ChangeDB.problems(bad)), "no take naming a style")
 
 
-func test_s11_asks_fork_hud_after_its_pitch() -> void:
+func test_s11_asks_nothing_after_m62b() -> void:
 	var s := CampaignDB.get_session(S11)
-	assert_eq(s.asked_forks(), [&"fork_hud"] as Array[StringName])
+	assert_eq(s.asked_forks(), [] as Array[StringName], "M62b: the HUD is placed in the look chapter (A4)")
 	assert_eq(Array(s.notes), ["Three new regulars", "Spinning shields"])
 	var debrief := Array(s.debrief)
-	assert_eq(debrief.back(), "thinking: You keep looking for your health. Let me fix the screen.", "the pitch is last")
+	assert_false(" ".join(debrief).contains("fix the screen"), "M51's HUD pitch went with the ask")
 	assert_false(" ".join(debrief).contains("event:"), "the event lines come with the event (M52)")
 	var d := _debrief()
 	d.open(s, &"win", 0)
 	d.finish_lines()
-	var pitch := d.said.find("You keep looking for your health. Let me fix the screen.")
-	assert_gt(pitch, 0, "the pitch is said")
-	assert_eq(d.said.slice(pitch + 1), ["How should the screen show things?"] as Array[String], "then the question")
 	assert_true(d.said.has("All three at once. You handled it."))
-	assert_eq(d.fork().id, &"fork_hud")
-	assert_eq(d.fork_options().map(func(c: Change) -> StringName: return c.id),
-			[&"hud_clean", &"hud_arcade", &"hud_onyou"])
+	assert_null(d.fork(), "no question after S11")
 	d.close()
 	d = _debrief()
 	d.open(s, &"lose", 2)
@@ -192,7 +190,6 @@ func test_s11_asks_fork_hud_after_its_pitch() -> void:
 	var intro := " | ".join(Array(s.intro))
 	assert_string_contains(intro, "happy: The three new ones are regulars now. All mixed in.")
 	assert_string_contains(intro, "died_in:s2_04_levels worried: The level got you last time. This one's kinder. Mostly.")
-
 
 # --- The three enemies, mixed in -------------------------------------------------------------
 
@@ -465,11 +462,13 @@ func test_a_sniper_is_seen_under_its_own_id() -> void:
 	assert_true(seen.has("shooter"), "and still as its base")
 
 
-## The terminal rows of fork_hud's cards do not repeat the style's name.
+## The terminal rows of a card do not repeat the name its pitch starts with (M51's HUD answers
+## did; M62b removed them, so a stand-in keeps the rule tested).
 func test_card_rows_do_not_repeat_the_name() -> void:
-	for id: StringName in [&"hud_clean", &"hud_arcade", &"hud_onyou"]:
-		var c := ChangeDB.get_change(id)
-		assert_eq(DebriefScreen.card_row(c), c.pitch, "%s: the pitch only" % id)
+	var named := Change.new()
+	named.title = "Clean"
+	named.pitch = "Clean. Small numbers in a corner."
+	assert_eq(DebriefScreen.card_row(named), named.pitch, "the pitch only")
 	var other := Change.new()
 	other.title = "Classic dash"
 	other.pitch = "A quick burst."

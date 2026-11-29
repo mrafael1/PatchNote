@@ -57,6 +57,10 @@ extends SceneTree
 ## --start=<x>,<y>,<dx>,<dy> (each of dx, dy is -1, 0 or 1) also starts the session with that
 ## direction; --chain carries it as the game does (GameHost.capture_tried) and prints it in
 ## "start" when it is not zero, so the same text replays the session cold.
+##
+## M62b: --hud=<player|panel|plate> puts that HUD style's change (hud_<style>) in the save with no
+## version bump (a picked style, as A4 ships it, minus the bump an --answer= adds), so a cold run
+## draws that style. Presentation only: every hash must equal the run without it.
 
 var seconds := 120
 var out_path := ""
@@ -76,6 +80,7 @@ var viewport_size := Vector2i.ZERO   ## --viewport (M47.5a)
 var start_at := Vector2.INF          ## --start (M47.6c2): INF = the arena's player_start
 var start_tried := Vector2.ZERO      ## --start's dx,dy (M47.7b): ZERO = no tried direction
 var chain := false                   ## --chain (M47.6c2)
+var hud_style := &""                ## --hud (M62b): a picked HUD style, no bump
 ## M62a: s1_look (the look, after X1 on the assets road): cold for every seed; a chain plays it only
 ## for a seed whose X1 answer is the assets road (on_seed_road).
 const CAMPAIGN_SESSIONS: Array[StringName] = [&"s1_00_nothing", &"s1_01_move", &"s1_02_enemies",
@@ -113,6 +118,8 @@ func _run() -> void:
 				var at_hold := entry.split(":")
 				if at_hold.size() == 2:
 					menus.append([-1 if at_hold[0] == "pick" else int(at_hold[0]), int(at_hold[1])])
+		elif arg.begins_with("--hud="):
+			hud_style = StringName(arg.trim_prefix("--hud="))
 		elif arg == "--shell":
 			shell = true
 		elif arg == "--chain":
@@ -561,6 +568,10 @@ func _answer_more(save: GDScript, session: Resource) -> void:
 		var f: Resource = change_db.call(&"get_fork", StringName(String(session.get(&"path")).trim_prefix("fork:")))
 		if f != null and f.call(&"answer") == null:
 			save.call(&"ship", (f.call(&"changes") as Array)[0].get(&"id"), &"patch")
+	if hud_style != &"" and change_db.call(&"get_change", StringName("hud_%s" % hud_style)) != null:
+		var shipped: Array = save.call(&"state").shipped
+		if not shipped.has("hud_%s" % hud_style):
+			shipped.append("hud_%s" % hud_style)   # M62b: --hud, no bump (presentation only)
 
 
 static func _path_session(run_state: Node) -> bool:
