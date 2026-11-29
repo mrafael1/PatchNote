@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="Change" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://devsession/change.gd" id="1"]
+[ext_resource type="Script" path="res://devsession/mockup_take.gd" id="2"]
+
+[sub_resource type="Resource" id="take"]
+script = ExtResource("2")
+id = &"dash"
+title = "THE DASH"
+line = "the dash. a proper one this time."
+
+[resource]
+script = ExtResource("1")
+id = &"order_dash"
+title = "Plan: the dash"
+pitch = "A proper dash. You try each kind, then keep one."
+kind = &"order"
+bump = &"patch"
+take = SubResource("take")

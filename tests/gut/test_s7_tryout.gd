@@ -98,7 +98,8 @@ func test_s7_is_real_valid_and_playable() -> void:
 			["The other two go in a drawer. I never throw anything away."])
 	assert_eq(s.notes, PackedStringArray(["The shooter, three ways", "Added a title screen.",
 			"Added options (audio, video, controls, accessibility).", "Added a pause menu."]), "M47.4: v0.8.0 gains the front door")
-	assert_eq(CampaignDB.index_of(S7), 8, "M62a: after the assets road's look chapter")
+	assert_eq(CampaignDB.index_of(S7), 9, "M62a: after the assets road's look chapter; M63a: and the genre's")
+	assert_eq(s.replaced_by, &"s1_genre", "M63a: passed by once G1 asked the genre")
 	assert_eq(CampaignDB.number_of(s), 7)
 
 
@@ -604,7 +605,7 @@ func test_the_s7_debrief_asks_fork_path_then_the_take_and_the_drawer_line() -> v
 	assert_false(SaveGame.has_shipped(&"path_arsenal"))
 	assert_true(d.pick(0))
 	d.finish_lines()
-	assert_true(d.said.has("Cards it is. I'll start printing."))
+	assert_true(d.said.has("cards it is. I'll start printing."), "M63a: G1's lowercase take, shared")
 	assert_eq(d.said[-1], "The other two go in a drawer. I never throw anything away.")
 	assert_false(SaveGame.has_shipped(&"path_arsenal"), "nothing ships before the debrief closes")
 	assert_eq(d.choices(), [DebriefScreen.NEXT])

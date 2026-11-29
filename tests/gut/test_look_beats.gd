@@ -138,7 +138,7 @@ func test_x1_assets_plays_the_look_right_after_s3() -> void:
 	assert_eq(CampaignDB.current().id, LOOK1, "the look first")
 	assert_eq(String(SaveGame.campaign().next), String(LOOK1))
 	CampaignDB.complete(CampaignDB.get_session(LOOK1), ChangeDB.get_change(&"look_pixel"))
-	assert_eq(CampaignDB.current().id, S4, "then S4 onward, the look on")
+	assert_eq(CampaignDB.current().id, &"s1_genre", "then the genre (M63a), S4 onward, the look on")
 	assert_eq(CampaignDB.look_pick(), &"pixel")
 	assert_eq(CampaignDB.next_after(CampaignDB.get_session(S8)).id, S9, "no second look chapter")
 
@@ -146,10 +146,10 @@ func test_x1_assets_plays_the_look_right_after_s3() -> void:
 func test_x1_gameplay_and_a_save_with_no_road_land_the_look_before_s9() -> void:
 	SaveGame.go_inert()
 	CampaignDB.complete(CampaignDB.get_session(S3), ChangeDB.get_change(&"road_gameplay"))
-	assert_eq(CampaignDB.current().id, S4, "today's flow")
+	assert_eq(CampaignDB.current().id, &"s1_genre", "today's flow (M63a: the genre first, then S4)")
 	assert_eq(CampaignDB.next_after(CampaignDB.get_session(S8)).id, LOOK2, "the look lands at S9's door")
 	SaveGame.go_inert()   # no road at all (a save that passed X1 before it existed, a jump)
-	assert_eq(CampaignDB.next_after(CampaignDB.get_session(S3)).id, S4)
+	assert_eq(CampaignDB.next_after(CampaignDB.get_session(S3)).id, &"s1_genre", "M63a: the genre on either road")
 	assert_eq(CampaignDB.next_after(CampaignDB.get_session(S8)).id, LOOK2)
 	CampaignDB.complete(CampaignDB.get_session(LOOK2), ChangeDB.get_change(&"look_flat"))
 	assert_eq(CampaignDB.current().id, S9)
@@ -162,9 +162,11 @@ func test_a_save_index_passes_road_chapters_by() -> void:
 	var camp := SaveGame.campaign()
 	camp.next = ""
 	camp.done = [String(S3)]
-	assert_eq(CampaignDB.current().id, S4, "furthest done + 1, off-road chapter passed by")
+	assert_eq(CampaignDB.current().id, &"s1_genre", "furthest done + 1, off-road chapter passed by (M63a: the genre plays on both)")
 	camp.done = [String(S3), String(LOOK1)]
-	assert_eq(CampaignDB.current().id, S4, "a road chapter done never moves the main line back")
+	assert_eq(CampaignDB.current().id, &"s1_genre", "a road chapter done never moves the main line back")
+	camp.done = [String(S3), "s1_genre"]
+	assert_eq(CampaignDB.current().id, S4)
 
 
 func test_the_session_numbers_skip_the_look_chapters() -> void:

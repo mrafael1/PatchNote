@@ -7,7 +7,8 @@
 script = ExtResource("2")
 id = &"survival"
 title = "Survival"
-line = "Scavenger. Good. I'll hide guns everywhere."
+line = "scavenger. good. I'll hide guns everywhere."
+tape = &"genre_survival"
 
 [resource]
 script = ExtResource("1")

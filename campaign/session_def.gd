@@ -156,7 +156,15 @@ const STAGE_SETS_DIR := "res://levels/stages/"
 ## CampaignDB.on_road): &"assets" right after X1 when the player picked how it looks first,
 ## &"gameplay" where the look lands on the other road (before S9; also a save with no road).
 ## &"" (every other session): always. A road chapter is a flow chapter.
+## M63a: &"both": a chapter of a branch that plays on either road, after X1 (gameplay first) or
+## after the look's chapter (assets first): the gameplay branch's (G1-G2). Like the look's, it is a
+## beat of the one flow, not a numbered session, and a jump answers none of its forks.
 @export var road: StringName = &""
+## M63a (owner 2026-11-29: until the finale, after both branches the game plays today's late
+## sessions, skipping the ones the branches replaced): this session is passed by on the way once
+## the chapter `replaced_by` is done (S7's three tastes: G1 asked the genre with its tapes). A save
+## that never played that chapter (an older one, a jump) plays it as before. &"": never passed by.
+@export var replaced_by: StringName = &""
 ## M62a (PLAN v10 0.10.2 A2, "The look lands"): the cues a look pick plays (LookBeats injects them
 ## into the SessionRunner): Cue syntax, every one an `at` cue whose time counts from the pick.
 ## `skin`, `spawn` (specimens too), `release` and `say` only. `reland`: the same, faster, when the
@@ -174,6 +182,10 @@ const STAGE_SETS_DIR := "res://levels/stages/"
 @export var fork: StringName = &""
 ## More forks asked after `fork`, in order (M42.1: S3 asks the face, then the dash).
 @export var more_forks: Array[StringName] = []
+## M63a: fork id -> the question this flow chapter asks it with, in its own voice, the first time
+## (G1 asks fork_path, S7's "Which shooter do we make?", as "what kind of game is it?..."). A fork
+## not listed asks its own question.
+@export var questions: Dictionary = {}
 @export var bump: StringName = &"minor"
 ## The patch notes: what changed with this session.
 @export var notes: PackedStringArray = []
@@ -310,7 +322,7 @@ func hud_land_cues(again := false) -> Array[Cue]:
 const LAND_ACTIONS: Array[StringName] = [&"say", &"skin", &"spawn", &"release"]
 ## M62b: the actions a HUD landing may cue (its lines, a few enemies, the pieces).
 const HUD_LAND_ACTIONS: Array[StringName] = [&"say", &"spawn", &"hud"]
-const ROADS: Array[StringName] = [&"", &"assets", &"gameplay"]
+const ROADS: Array[StringName] = [&"", &"assets", &"gameplay", &"both"]
 
 
 ## M60b: the beat saved when this chapter is done ("" when it lists none).
@@ -814,6 +826,9 @@ func _flow_problems(where: String) -> Array[String]:
 	# it clears a set.
 	if flow and not asked_forks().is_empty() and goal != CLEAR:
 		out.append("%s: a flow chapter that asks needs a clear goal (its asks open on the empty arena)" % where)
+	for k: Variant in questions:   # M63a: a chapter's own question names a fork it asks, live
+		if not flow or not StringName(String(k)) in asked_forks() or String(questions[k]).strip_edges() == "":
+			out.append("%s: questions[%s] needs a flow chapter that asks it, and a question" % [where, k])
 	for c in cue_list():
 		if c.problem == "" and c.action == &"die" and (not flow or goal != OVERRUN):
 			out.append("%s: cue '%s': die needs a flow chapter with an overrun goal" % [where, c.source])

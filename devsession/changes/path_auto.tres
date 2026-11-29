@@ -7,7 +7,8 @@
 script = ExtResource("2")
 id = &"auto"
 title = "Auto"
-line = "Auto! I'll make more enemies. Many more."
+line = "auto! I'll make more enemies. many more."
+tape = &"genre_auto"
 
 [resource]
 script = ExtResource("1")

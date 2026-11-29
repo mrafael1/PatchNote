@@ -79,7 +79,8 @@ func _draw() -> void:
 	var view := tape.view / maxf(zoom, 0.1)
 	var k := minf(size.x / view.x, size.y / view.y)
 	var origin := ((size - view * k) * 0.5).round()
-	var cam := tape.cams[f]
+	var ents := tape.entities(f)
+	var cam := follow(tape.cams[f], ents, view)
 	var shift := origin + (view * 0.5 - cam) * k
 	var skin := _skin()
 	draw_set_transform(shift, 0.0, Vector2(k, k))
@@ -87,7 +88,6 @@ func _draw() -> void:
 		_floor_pixel(skin)
 	else:
 		_floor_flat()
-	var ents := tape.entities(f)
 	ents.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _layer(a.kind) < _layer(b.kind))
 	for e in ents:
 		var at: Vector2 = shift + (e.pos as Vector2) * k
@@ -98,6 +98,22 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	if hud != &"":
 		_draw_hud(f, ents, shift, k, Rect2(origin, view * k))
+	if tape.genre != &"":
+		_draw_genre(f, ents, shift, k, Rect2(origin, view * k))
+
+
+## M63a: the centre the card draws around: the recorded camera, moved just enough to keep the
+## recorded player inside the middle of the closer view (x 18-82 %, y 25-70 %: clear of the moment
+## row on top and the gauges at the bottom). The game's camera shows the whole 1280x720; a card at
+## `zoom` shows less, and a bot pinned to an arena corner left the card's view (the S11 tapes).
+static func follow(cam: Vector2, ents: Array[Dictionary], view: Vector2) -> Vector2:
+	for e in ents:
+		if e.kind == &"player":
+			var p: Vector2 = e.pos
+			var lo := p - view * Vector2(0.32, 0.20)   # the player at 82 % across, 70 % down
+			var hi := p + view * Vector2(0.32, 0.25)   # at 18 % across, 25 % down
+			return Vector2(clampf(cam.x, lo.x, hi.x), clampf(cam.y, lo.y, hi.y))
+	return cam
 
 
 ## M62b: one art px over the tape's view (the game view is 384 art px across), at least 1 px.
@@ -179,6 +195,155 @@ func _hud_count(at: Vector2, count: Dictionary, a: float) -> void:
 	HudKit.draw_plate(self, at, w, a)
 	HudKit.draw_count_icon(self, at + Vector2(1, 5) * a, false, a)
 	CabinetArt.draw_digits(self, text, at + Vector2(12, 8) * a, a, HudKit.count_color(int(count.n) <= 0, false))
+
+
+## M63a (the genre cards, G1): how long a moment shows after its frame (tape seconds).
+const MOMENT_S := 1.6
+## M63a: a level-up's, a fuse's and an evolve's flash, its first frames (none under reduce flashing).
+const FLASH_FRAMES := 3
+const PICKUP_WORDS := {"weapon": "+GUN", "ammo": "+AMMO", "heal": "+HEAL", "battery": "+BATTERY", "crate": "+CRATE"}
+
+
+## M63a: the genre's own UI over frame f (the tape's gauge and its moments), drawn the same in every
+## look apart from the card frames (the Pixel kit's plate in Pixel, flat panels otherwise).
+## Arcade: the pack gauge, a pack's cards as they open, FUSE. Auto: the XP bar and the level, a
+## level-up's choices, EVOLVE. Survival: the revolver's cylinder and its reload (or a found gun's ammo
+## running dry), RELOAD and the pickups over the square.
+func _draw_genre(f: int, ents: Array[Dictionary], shift: Vector2, k: float, view_rect: Rect2) -> void:
+	var a := hud_art(view_rect)
+	var font := get_theme_default_font()
+	var px := int(roundf(8.0 * a))
+	var pad := 6.0 * a
+	var me := Vector2(-1, -1)
+	for e in ents:
+		if e.kind == &"player":
+			me = shift + (e.pos as Vector2) * k
+	var m := tape.meter_at(f)
+	if m.size() == Tape.METER_STRIDE:
+		match tape.genre:
+			&"arsenal":
+				_gauge_pack(view_rect, m, a, font, px, pad)
+			&"auto":
+				_gauge_xp(view_rect, m, a, font, px, pad)
+			&"survival":
+				_gauge_ammo(view_rect, m, a, font, px, pad)
+	var span := maxi(1, roundi(MOMENT_S * tape.rate))
+	var row_y := view_rect.position.y + pad + 14.0 * a
+	for mo in tape.moments_at(f, span):
+		var kind: StringName = mo.kind
+		var age: int = mo.age
+		match kind:
+			&"pack", &"level":
+				_moment_row(view_rect, row_y, "PACK" if kind == &"pack" else "LEVEL UP", String(mo.text).split("|", false), a, font, px)
+			&"fuse", &"evolve":
+				var word := ("FUSE: %s" if kind == &"fuse" else "EVOLVE: %s") % String(mo.text)
+				var col := Palette.CARD_EPIC if kind == &"fuse" else Palette.CARD_EVOLVE
+				_banner(Vector2(view_rect.get_center().x, view_rect.position.y + view_rect.size.y * 0.8), word, col, a, font, px * 2)   # below the kept player (follow)
+			&"reload":
+				if me.x >= 0.0:
+					_word(me + Vector2(0, -26.0 * a), "RELOAD", Palette.ACCENT, font, px)
+			&"pickup":
+				if me.x >= 0.0:
+					_word(me + Vector2(0, -38.0 * a), String(PICKUP_WORDS.get(String(mo.text), "+" + String(mo.text).to_upper())),
+							Palette.GEM, font, px)
+		if kind in [&"level", &"fuse", &"evolve"] and age < FLASH_FRAMES and not SaveGame.reduce_flashing():
+			draw_rect(view_rect, Color(1, 1, 1, 0.16 * (1.0 - float(age) / FLASH_FRAMES)))
+
+
+## Arcade's gauge, bottom left: PACK, the kills toward the next one in segments, the packs stacked.
+func _gauge_pack(view_rect: Rect2, m: PackedFloat32Array, a: float, font: Font, px: int, pad: float) -> void:
+	var every := maxi(1, int(m[1]))
+	var seg := Vector2(7.0, 5.0) * a
+	var box := Rect2(view_rect.position + Vector2(pad, view_rect.size.y - pad - 16.0 * a),
+			Vector2(34.0 * a + every * (seg.x + a) + 22.0 * a, 16.0 * a))
+	_panel(box, Palette.ACCENT, a)
+	draw_string(font, box.position + Vector2(4.0 * a, 11.5 * a), "PACK", HORIZONTAL_ALIGNMENT_LEFT, -1, px, Palette.UI_TEXT)
+	for i in every:
+		var r := Rect2(box.position + Vector2(32.0 * a + i * (seg.x + a), 5.5 * a), seg)
+		draw_rect(r, Palette.GAUGE if i < int(m[0]) else Palette.PIP_BACK)
+	if int(m[2]) > 0:
+		draw_string(font, Vector2(box.end.x - 18.0 * a, box.position.y + 11.5 * a), "x%d" % int(m[2]),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, px, Palette.ACCENT)
+
+
+## Auto's gauge: the XP bar across the top of the view, the level at its left.
+func _gauge_xp(view_rect: Rect2, m: PackedFloat32Array, a: float, font: Font, px: int, pad: float) -> void:
+	var bar := Rect2(view_rect.position + Vector2(pad + 30.0 * a, pad), Vector2(view_rect.size.x - pad * 2.0 - 30.0 * a, 5.0 * a))
+	draw_string(font, view_rect.position + Vector2(pad, pad + 6.0 * a), "LV %d" % int(m[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, px, Palette.UI_TEXT)
+	draw_rect(bar.grow(a), Palette.OUTLINE)
+	draw_rect(bar, Palette.PIP_BACK)
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(m[1], 0.0, 1.0), bar.size.y)), Palette.GEM)
+
+
+## Survival's gauge, bottom left: the revolver's cylinder (rounds left, the reload filling under
+## it), or a found gun's ammo bar running dry.
+func _gauge_ammo(view_rect: Rect2, m: PackedFloat32Array, a: float, font: Font, px: int, pad: float) -> void:
+	var box := Rect2(view_rect.position + Vector2(pad, view_rect.size.y - pad - 18.0 * a), Vector2(76.0 * a, 18.0 * a))
+	_panel(box, Palette.ACCENT, a)
+	if m[1] < 0.0:   # a found gun: left of total
+		var bar := Rect2(box.position + Vector2(4.0 * a, 7.0 * a), Vector2(box.size.x - 8.0 * a, 4.0 * a))
+		draw_rect(bar, Palette.PIP_BACK)
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(m[0] / maxf(1.0, -m[1]), 0.0, 1.0), bar.size.y)), Palette.PICKUP)
+		return
+	var n := clampi(int(m[1]), 0, 8)
+	for i in n:
+		var c := box.position + Vector2(8.0 * a + i * 10.0 * a, 7.0 * a)
+		draw_circle(c, 3.5 * a, Palette.OUTLINE)
+		draw_circle(c, 2.5 * a, Palette.ACCENT if i < int(m[0]) else Palette.PIP_BACK)
+	if m[2] >= 0.0:
+		var bar := Rect2(box.position + Vector2(4.0 * a, 13.0 * a), Vector2((box.size.x - 8.0 * a) * clampf(m[2], 0.0, 1.0), 2.0 * a))
+		draw_rect(bar, Palette.ACCENT)
+	draw_string(font, box.position + Vector2(box.size.x + 4.0 * a, 12.0 * a), "REVOLVER", HORIZONTAL_ALIGNMENT_LEFT, -1, px, Palette.UI_TEXT)
+
+
+## A pack's or a level-up's cards in a row near the top of the view, under its word.
+func _moment_row(view_rect: Rect2, y: float, word: String, names: PackedStringArray, a: float, font: Font, px: int) -> void:
+	var n := mini(names.size(), 4)
+	if n <= 0:
+		return
+	var card := Vector2(70.0, 26.0) * a
+	var gap := 6.0 * a
+	var w := n * card.x + (n - 1) * gap
+	var x0 := view_rect.get_center().x - w * 0.5
+	_word(Vector2(view_rect.get_center().x, y), word, Palette.ACCENT, font, px)
+	for i in n:
+		var r := Rect2(Vector2(x0 + i * (card.x + gap), y + 6.0 * a), card)
+		var name := names[i]
+		var special := name == "FUSE" or name == "EVOLVE"
+		var col := (Palette.CARD_EPIC if name == "FUSE" else Palette.CARD_EVOLVE) if special else Palette.CARD_LIT
+		_panel(r, col, a)
+		var lines := name.split(" ", false, 1)
+		draw_string(font, r.position + Vector2(4.0 * a, 10.5 * a), lines[0] if not lines.is_empty() else name,
+				HORIZONTAL_ALIGNMENT_LEFT, card.x - 8.0 * a, px, col if special else Palette.UI_TEXT)
+		if lines.size() > 1:
+			draw_string(font, r.position + Vector2(4.0 * a, 21.0 * a), lines[1], HORIZONTAL_ALIGNMENT_LEFT,
+					card.x - 8.0 * a, maxi(6, px - 2), Palette.UI_SOFT)
+
+
+## A word centred on `at`, with an outline.
+func _word(at: Vector2, text: String, col: Color, font: Font, px: int) -> void:
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var p := at - Vector2(w * 0.5, 0)
+	draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, maxi(2, px / 4), Palette.OUTLINE)
+	draw_string(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
+
+
+## A banner across the view: the word on a band (the fuse, the evolve).
+func _banner(at: Vector2, text: String, col: Color, a: float, font: Font, px: int) -> void:
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var band := Rect2(at - Vector2(w * 0.5 + 10.0 * a, px * 0.9), Vector2(w + 20.0 * a, px * 1.25))
+	_panel(band, col, a)
+	_word(at, text, col, font, px)
+
+
+## A card or plate frame: the Pixel kit's plate in Pixel, a flat panel otherwise, its edge `edge`.
+func _panel(r: Rect2, edge: Color, a: float) -> void:
+	if drawn_look() == PIXEL:
+		CabinetArt.draw9_rect(self, &"kill_plate", r, a)
+		draw_rect(Rect2(r.position, Vector2(r.size.x, maxf(1.0, r.size.y * 0.08))), Color(edge, 0.7))
+		return
+	draw_rect(r, Color(Palette.UI_PANEL, 0.92))
+	draw_rect(r, edge, false, 1.0)
 
 
 ## Draw order: pickups, enemies, shots, the player on top.

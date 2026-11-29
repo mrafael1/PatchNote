@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="Change" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://devsession/change.gd" id="1"]
+[ext_resource type="Script" path="res://devsession/mockup_take.gd" id="2"]
+
+[sub_resource type="Resource" id="take"]
+script = ExtResource("2")
+id = &"map"
+title = "THE MAP"
+line = "the map. walls first."
+
+[resource]
+script = ExtResource("1")
+id = &"order_map"
+title = "Plan: the map"
+pitch = "Walls, rooms, somewhere to go. You pick the shape."
+kind = &"order"
+bump = &"patch"
+take = SubResource("take")

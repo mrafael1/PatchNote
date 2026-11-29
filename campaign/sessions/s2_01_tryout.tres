@@ -13,6 +13,7 @@ spawn_rate = 1.3
 spawn_cap = 1.3
 weapons = Array[StringName]([&"pistol", &"shotgun"])
 tryout = true
+replaced_by = &"s1_genre"
 hp_floor = 1
 goal = &"script"
 goal_value = 5.0

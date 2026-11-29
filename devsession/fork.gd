@@ -26,6 +26,10 @@ extends Resource
 @export var again_options: Array[StringName] = []
 ## M62a: the question when the fork is asked again in the same chapter ("" = `question`).
 @export var again_question := ""
+## M63a (PLAN v10 0.10.2 G2): the player puts the options in an order (2 to 4 of them, `order`
+## changes): a flow chapter asks it again with the ones left until one is (FlowAsks), and every
+## place ships, in order (CampaignDB.start_order reads it back).
+@export var order := false
 
 
 ## The options as changes, in order (unknown ids skipped).

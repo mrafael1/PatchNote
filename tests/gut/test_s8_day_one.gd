@@ -103,7 +103,7 @@ func test_s8_validates_in_the_campaign() -> void:
 	var s := CampaignDB.get_session(S8)
 	assert_eq(s.problems(), [] as Array[String])
 	assert_eq(CampaignDB.problems(), [] as Array[String])
-	assert_eq(CampaignDB.index_of(S8), 9, "after S7 (D4); S9 follows since M48b (M62a: s2_look between)")
+	assert_eq(CampaignDB.index_of(S8), 10, "after S7 (D4); S9 follows since M48b (M62a: s2_look between; M63a: the genre before S4)")
 	assert_eq(CampaignDB.number_of(s), 8)
 	# M47.6d2 (PLAN v9.4 0.8, design 3): a fixed set per path, no survive clock; a hidden cap.
 	assert_eq([s.stage, s.path, s.goal, s.end_kinds(), s.time_limit, s.hp_floor, s.bump, s.fork],

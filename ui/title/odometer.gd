@@ -146,7 +146,7 @@ static func start_version(id: StringName) -> GameVersion:
 	for s: SessionDef in CampaignDB.campaign.sessions:
 		if s == null or s.id == id:
 			break
-		if CampaignDB.on_road(s):
+		if CampaignDB.plays(s):   # M63a: nor a session a branch chapter replaced (S7 after G1)
 			v.bump(s.bump)
 	return v
 

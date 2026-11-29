@@ -13,6 +13,13 @@ extends SceneTree
 ## tape's `vitals`, for the HUD cards' overlay. --mortal plays the bot mortal (it can take hits, so
 ## the hearts move; the bot never dies in a short window of a tame session).
 ##
+## M63a (the genre cards, G1): --genre also samples the path's own UI into the tape: its gauge per
+## frame (RailState: Arcade's pack meter, Auto's level and XP, Survival's revolver rounds and
+## reload) and its moments (a pack opened and its cards, a level-up and its choices, a fuse, an
+## evolve, a reload starting, a pickup taken), so TapePlayer can draw them over the bodies.
+## --scan prints every moment of the run from 0 to --from + --seconds with its time (to choose a
+## window) and writes nothing.
+##
 ## The session's Stage 1 forks are answered from the seed (as run_hash), --answer= overrides
 ## them, a fork:fork_path session with no answer gets option 0. Open pick panels are chosen the
 ## bot's way (pick_rng; nothing here draws an RNG of its own), a card ask is answered with its
@@ -31,6 +38,13 @@ var rate := 10.0
 var answers := {}
 var with_vitals := false
 var mortal := false
+var with_genre := false   ## M63a: --genre
+var scan := false         ## M63a: --scan
+## M63a: the moments seen so far: [{f, kind, text, t}], and the run log / pickups / reload read last.
+var _moments: Array[Dictionary] = []
+var _log_seen := 0
+var _pickups_seen := {}
+var _reloading := false
 
 
 func _initialize() -> void:
@@ -55,6 +69,11 @@ func _run() -> void:
 			with_vitals = true
 		elif arg == "--mortal":
 			mortal = true
+		elif arg == "--genre":
+			with_genre = true
+		elif arg == "--scan":
+			scan = true
+			with_genre = true
 		elif arg.begins_with("--answer="):
 			var pair := arg.trim_prefix("--answer=").split("=")
 			if pair.size() == 2:
@@ -106,19 +125,26 @@ func _run() -> void:
 	var next_at := from_s
 	var frames := 0
 	var bot: GDScript = load("res://tools/bot_runs.gd")
+	var meters := PackedFloat32Array()
 	while run_state.game_time < from_s + seconds and frames < int((from_s + seconds) * 60.0 * 4.0):
+		if with_genre:
+			_note_moments(game, run_state, cams.size())
 		_pick(game, bot, run_state)
 		var asks: Node = game.get(&"flow_asks")
 		if asks != null and bool(asks.call(&"is_open")) and int(asks.get(&"open_ticks")) >= int(asks.get(&"TOOL_TICKS")):
 			asks.call(&"answer", 0)
 		if game.call(&"session_over"):
 			break
-		if run_state.game_time >= next_at:
+		if run_state.game_time >= next_at and (scan or run_state.game_time < from_s):
 			next_at += 1.0 / rate
+		elif run_state.game_time >= next_at:
+			next_at += 1.0 / rate
+			if with_genre:
+				meters.append_array(_meter(game, rail_state, peak))
 			if cams.is_empty():
 				_arena(game, tape)   # the level as it stands at the first frame (S4's walls grow in first)
 			var cam: Node = game.get(&"camera")
-			cams.append(cam.call(&"get_screen_center_position") if cam != null else game.player.global_position)
+			cams.append(_center(cam, tape.view) if cam != null else game.player.global_position)
 			offsets.append(data.size())
 			if with_vitals:
 				var snap: Dictionary = rail_state.call(&"read", game, peak)
@@ -142,7 +168,31 @@ func _run() -> void:
 							1.0 if rec.flash else 0.0]))
 		await physics_frame
 		frames += 1
+	if scan:   # M63a: the run's moments and their times, to choose a window; nothing written
+		for m in _moments:
+			print("[tape] scan t=%.1f %s %s" % [m.t, m.kind, m.text])
+		print("[tape] scan: %d moments to %.1f s" % [_moments.size(), run_state.game_time])
+		root.remove_child(game)
+		game.free()
+		quit(0)
+		return
 	offsets.append(data.size())
+	if with_genre:
+		var runner: Node = game.get(&"path_runner")
+		tape.genre = StringName(String(runner.get(&"path_id")).trim_prefix("path_")) if runner != null else &""
+		tape.meters = meters
+		var mf := PackedInt32Array()
+		var mk := PackedStringArray()
+		var mt := PackedStringArray()
+		for m in _moments:
+			if float(m.t) >= from_s and int(m.f) < cams.size():
+				mf.append(int(m.f))
+				mk.append(String(m.kind))
+				mt.append(String(m.text))
+		tape.moment_frames = mf
+		tape.moment_kinds = mk
+		tape.moment_texts = mt
+		print("[tape] genre %s: %d moments (%s)" % [tape.genre, mf.size(), ",".join(mk)])
 	tape.kinds = kinds
 	tape.sizes = sizes
 	tape.colors = colors
@@ -163,6 +213,18 @@ func _run() -> void:
 	root.remove_child(game)
 	game.free()
 	quit(0 if err == OK else 1)
+
+
+## M63a: the camera's centre for the tape's view (1280x720, the game's), not the headless window's
+## (square, 1280x1280: every arena taller than 720 px pinned the centre to its middle row).
+func _center(cam: Node, view: Vector2) -> Vector2:
+	var z: Vector2 = cam.get(&"zoom")
+	var half := view / Vector2(maxf(z.x, 0.01), maxf(z.y, 0.01)) * 0.5
+	var p: Vector2 = cam.get(&"global_position") + cam.get(&"offset")
+	var lo := Vector2(float(cam.get(&"limit_left")), float(cam.get(&"limit_top"))) + half
+	var hi := Vector2(float(cam.get(&"limit_right")), float(cam.get(&"limit_bottom"))) - half
+	return Vector2(clampf(p.x, lo.x, maxf(lo.x, hi.x)) if hi.x >= lo.x else (lo.x + hi.x) * 0.5,
+			clampf(p.y, lo.y, maxf(lo.y, hi.y)) if hi.y >= lo.y else (lo.y + hi.y) * 0.5)
 
 
 ## The arena's bounds and blocks, in world px (the arena's own rects sit at its position).
@@ -221,6 +283,95 @@ func _answer(save: GDScript, session: Resource) -> void:
 		var f: Resource = change_db.call(&"get_fork", StringName(String(session.get(&"path")).trim_prefix("fork:")))
 		if f != null and f.call(&"answer") == null:
 			save.call(&"ship", (f.call(&"changes") as Array)[0].get(&"id"), &"patch")
+
+
+## M63a (--genre): the genre's moments since the last call, at frame `f` (the next one sampled): an
+## open pick panel (a pack or a level-up, before the bot chooses it), the run log's fuses and
+## evolves, a reload starting, a pickup taken.
+func _note_moments(game: Node, run_state: Node, f: int) -> void:
+	var t: float = run_state.game_time
+	var panel: Node = game.get(&"pick_panel")
+	if panel != null and panel.call(&"can_choose"):
+		var offer: RefCounted = panel.get(&"offer")
+		if offer != null and not bool(offer.get(&"give_step")):
+			var names: Array[String] = []
+			for card: Dictionary in offer.get(&"cards"):
+				names.append(_card_title(card))
+			if not (offer.get(&"evolve") as Dictionary).is_empty():
+				names.append("EVOLVE")
+			if not (offer.get(&"fuse") as Dictionary).is_empty():
+				names.append("FUSE")
+			_moment(f, t, &"pack" if bool(offer.get(&"pack")) else &"level", "|".join(names))
+	var log: Array = run_state.get(&"run_log")
+	while _log_seen < log.size():
+		var e: Dictionary = log[_log_seen]
+		_log_seen += 1
+		match e.get("event"):
+			&"fused":
+				_moment(f, t, &"fuse", _weapon_title(StringName(String(e.get("weapon", "")))))
+			&"evolved":
+				_moment(f, t, &"evolve", _weapon_title(StringName(String(e.get("weapon", "")))))
+	var runner: Node = game.get(&"path_runner")
+	if runner == null:
+		return
+	var kinds: Dictionary = runner.get(&"pickup_kinds")
+	for k: String in kinds:
+		var was := int(_pickups_seen.get(k, 0))
+		if int(kinds[k]) > was and k != "gem":   # gems feed Auto's XP bar (the gauge), not a moment each
+			_moment(f, t, &"pickup", k)
+		_pickups_seen[k] = int(kinds[k])
+	var lo: Object = runner.call(&"loadout")
+	var w: Object = lo.call(&"current") if lo != null else null
+	var now := w != null and bool(w.call(&"has_magazine")) and bool(w.call(&"reloading"))
+	if now and not _reloading:
+		_moment(f, t, &"reload", String(w.get(&"def").get(&"title")))
+	_reloading = now
+
+
+func _moment(f: int, t: float, kind: StringName, text: String) -> void:
+	if not _moments.is_empty() and is_equal_approx(float(_moments.back().t), t) and _moments.back().kind == kind \
+			and String(_moments.back().text) == text:
+		return   # the same panel still open (its replace step): one moment
+	_moments.append({"f": f, "t": t, "kind": kind, "text": text})
+
+
+## M63a (--genre): the path's gauge now (Tape.METER_STRIDE floats; see Tape.meters).
+func _meter(game: Node, rail_state: GDScript, peak: Dictionary) -> PackedFloat32Array:
+	var snap: Dictionary = rail_state.call(&"read", game, peak)
+	var path: Dictionary = snap.path
+	match path.get("kind", &""):
+		&"hand":
+			var pack: Dictionary = path.pack
+			return PackedFloat32Array([float(pack.x), float(pack.every), float(pack.stack)])
+		&"items":
+			var items: Dictionary = path.items
+			return PackedFloat32Array([float(items.level), float(items.xp), 0.0])
+		&"ammo":
+			var ammo: Dictionary = path.ammo
+			if int(ammo.magazine) <= 0 and int(ammo.total) > 0:   # a found gun: its ammo running dry
+				return PackedFloat32Array([float(ammo.left), -float(ammo.total), -1.0])
+			return PackedFloat32Array([float(ammo.mag), float(ammo.magazine), float(ammo.reload)])
+	return PackedFloat32Array([0.0, 0.0, 0.0])
+
+
+static func _card_title(card: Dictionary) -> String:
+	if String(card.get("title", "")) != "":
+		return String(card.title)
+	var id := StringName(String(card.get("id", "")))
+	if id == &"hp":
+		return "+1 HP"
+	if id == &"boost":
+		return "+DMG"
+	return _weapon_title(id)
+
+
+static func _weapon_title(id: StringName) -> String:
+	var db: GDScript = load("res://weapons/weapon_db.gd")   # by path: a tool compiles before the autoloads
+	var w: Object = db.call(&"get_weapon", id)
+	if w != null:
+		return String(w.get(&"title"))
+	var it: Object = db.call(&"item", id)
+	return String(it.get(&"title")) if it != null else String(id).capitalize()
 
 
 func _pick(game: Node, bot: GDScript, run_state: Node) -> void:

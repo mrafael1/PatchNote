@@ -35,6 +35,7 @@ const HINT_ALPHA := 0.9
 var question := ""
 var options: Array[Change] = []
 var marks := {}   ## M62a: change id -> &"current" / &"unbuilt"
+var titles := {}  ## M63a: change id -> the name its card shows (FlowAsks.titles), else its own
 var expanded := -1
 var input_delay := INPUT_DELAY   ## tests set 0
 var cards: Array[ChoiceCard] = []
@@ -122,10 +123,11 @@ func _exit_tree() -> void:
 ## Shows the question and its cards (static, nothing expanded). M62a: `p_marks` (change id ->
 ## &"current" or &"unbuilt", FlowAsks.marks) stamps cards: CURRENT (the last pick of this fork), or
 ## NOT BUILT YET (shown, dimmed, never expanded nor picked).
-func open(p_question: String, p_options: Array[Change], p_marks := {}) -> void:
+func open(p_question: String, p_options: Array[Change], p_marks := {}, p_titles := {}) -> void:
 	question = p_question
 	options = p_options.duplicate()
 	marks = p_marks.duplicate()
+	titles = p_titles.duplicate()
 	expanded = -1
 	_open = true
 	_done = false
@@ -163,7 +165,7 @@ func press(i: int) -> bool:
 	if not _open or _done or i < 0 or i >= options.size():
 		return false
 	if locked(i):   # M62a: not built yet: it stays small, the hint says so
-		_hint.text = "%s: not built yet" % ChoiceCard.title_of(options[i])
+		_hint.text = "%s: not built yet" % String(titles.get(options[i].id, ChoiceCard.title_of(options[i])))
 		return false
 	if expanded == i:
 		return confirm()
@@ -221,7 +223,7 @@ func _build_cards() -> void:
 	for i in options.size():
 		var card := ChoiceCard.new()
 		card.name = "Card%d" % (i + 1)
-		card.setup(options[i], i)
+		card.setup(options[i], i, false, "", String(titles.get(options[i].id, "")))
 		card.set_mark(StringName(marks.get(options[i].id, &"")))
 		card.pressed.connect(func() -> void:
 			if ready_for_input():
@@ -245,7 +247,8 @@ func _set_big(i: int) -> void:
 	var key := ChoiceCard.key_text(i)
 	big = ChoiceCard.new()
 	big.name = "Big"
-	big.setup(options[i], i, true, "%s again, Enter or click: pick it   ·   Esc: back" % key)
+	big.setup(options[i], i, true, "%s again, Enter or click: pick it   ·   Esc: back" % key,
+			String(titles.get(options[i].id, "")))
 	big.set_mark(StringName(marks.get(options[i].id, &"")))
 	big.lit = true
 	big.pressed.connect(func() -> void:

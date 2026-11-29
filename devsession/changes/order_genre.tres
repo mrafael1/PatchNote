@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="Change" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://devsession/change.gd" id="1"]
+[ext_resource type="Script" path="res://devsession/mockup_take.gd" id="2"]
+
+[sub_resource type="Resource" id="take"]
+script = ExtResource("2")
+id = &"genre"
+title = "YOUR GENRE"
+line = "the big one. the genre's own toys."
+
+[resource]
+script = ExtResource("1")
+id = &"order_genre"
+title = "Plan: the genre"
+pitch = "The genre's own toys, one at a time. Then a long play."
+kind = &"order"
+bump = &"patch"
+take = SubResource("take")

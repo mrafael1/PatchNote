@@ -1,4 +1,14 @@
-# Next playtest (G15): M62b, the HUD (A4-A6), on top of M62a
+# Next playtest (G15): M63a, the genre (G1-G2), on top of M62b
+
+Play B6 and pick **GAMEPLAY** (the genre comes right after), or pick **ASSETS** and finish the look and the HUD (the genre comes right after them).
+- **G1: "what kind of game is it? pick carefully: this one stays."** Three cards: **ARCADE**, **AUTO** and **SURVIVAL**. Each opens on a clip of a bot playing that game at full power, drawn in your look (flat, or Pixel if you picked it), with the game's own moments drawn over it: ARCADE the PACK gauge, packs opening and a FUSE; AUTO the XP bar, LEVEL UP cards and an EVOLVE; SURVIVAL the revolver's cylinder, RELOAD and the guns and ammo you find. The pick is final.
+- **G2: "where do we start? all four happen. you pick the order."** Four cards: **ENEMIES**, **THE MAP**, **THE DASH** and your genre's name. Pick one, then "and then?" with three, then two; the last one is placed for you. The AI closes with "that's the plan. I wrote it on my hand."
+- **After it:** S4, S5 and S6 play as today (the order you picked is saved for the next builds, not played yet). The three tastes (old S7) are skipped: your genre is already picked, and S8 opens Stage 2 with its card and the title screen's beat. On the gameplay road, the look's chapter before S9 now opens with "It plays. It still looks like a spreadsheet."
+- A save that never played G1 (an older one) still gets the three tastes in S7.
+
+One-liners (defaults taken): are the three clips readable (the packs, the level-ups, the revolver)? Is "you pick the order" with the last one placed for you right? S4-S6 keep today's order for now: fine until M63b? Losing S7's tastes (and its title-screen notes) once G1 has picked: fine? The lines are drafts: edit them?
+
+---# Next playtest (G15): M62b, the HUD (A4-A6), on top of M62a
 
 Play B6, pick **ASSETS**, pick **PIXEL** and say **yes** to "do you like it?" (or play the gameplay road to S8: the same comes right before S9).
 - **A4: "now the HUD. where should your health go?"** Three cards: **ON THE PLAYER** (hearts over your head, the dash ring around you, the count on a plate top left), **PANEL** (everything in one panel in the bottom bar, beside the caption; nothing on the game view) and **CORNER PLATE** (the count top left, the hearts top right, the dash bottom right). Each card opens on the same short clip, with its HUD drawn over it.

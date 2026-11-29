@@ -5,7 +5,7 @@ extends Node2D
 ## and hands the run itself to the genre: arena, world, player, camera, spawner and
 ## pacing all live in the Genre node it builds. It never branches on a genre id.
 
-const BUILD := "M62b"
+const BUILD := "M63a"
 ## M47.5b: menu_quit's target before the front door: the app itself (no start screen to go to).
 const QUIT_GAME := "quit"
 
@@ -244,7 +244,7 @@ func _ready() -> void:
 			stage_card = StageCard.new()
 			stage_card.name = "StageCard"
 			if CampaignDB.door_beat_due(RunState.session):   # M47.4: the front door, built first
-				stage_card.setup_door(RunState.session.door_beat_lines())
+				stage_card.setup_door(CampaignDB.door_lines(RunState.session))   # M63a: S7's, on S8 once S7 is passed by
 			if not RunState.session.cook_beat.is_empty():   # M47 (D2): the AI cooking it first
 				stage_card.setup_beat(RunState.session.cook_beat, CampaignDB.version_after(RunState.session).label())
 			stage_card.setup(RunState.session.stage, CampaignDB.campaign.stage_titles[RunState.session.stage])
@@ -536,7 +536,7 @@ func _make_asks() -> void:
 	add_child(choice_row)
 	flow_asks.ask_opened.connect(func(f: Fork) -> void:
 		choice_row.player = player as Node2D if is_instance_valid(player) else null   # M62b: fades under it
-		choice_row.open(flow_asks.question_of(f), flow_asks.options, flow_asks.marks()))
+		choice_row.open(flow_asks.question_of(f), flow_asks.options, flow_asks.marks(), flow_asks.titles()))
 	flow_asks.ask_closed.connect(_on_ask_closed)
 	choice_row.confirmed.connect(func(i: int) -> void: flow_asks.answer(i))
 	choice_row.previewed.connect(func(_i: int) -> void: flow_asks.note_preview())
@@ -548,6 +548,11 @@ func _make_asks() -> void:
 		look_beats.session_runner = session_runner
 		look_beats.session = RunState.session
 		add_child(look_beats)
+	elif RunState.session.road != &"":
+		# M63a (the gameplay branch's chapter): its closing line is said in the chapter, as A6's is
+		# (S4 after it gets no carried line). Speech only.
+		flow_asks.end_ticks = LookBeats.CLOSE_TICKS
+		flow_asks.close_fresh = true
 
 
 ## M62a: the change ids the chapter's asks will ship (its road, read before they are in the save).
@@ -568,7 +573,7 @@ func _on_ask_closed(_f: Fork, c: Change) -> void:
 	if choice_row != null:
 		choice_row.close()
 	if host != null:
-		host.terminal.you_said(ChoiceCard.title_of(c).to_lower())
+		host.terminal.you_said(flow_asks.title_of(c).to_lower())   # M63a: G2's genre card says the genre
 	if player != null and is_instance_valid(player) and player.get(&"input") is HumanInput:
 		(player.get(&"input") as HumanInput).require_fresh_press()   # the confirm's click never fires
 

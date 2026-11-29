@@ -38,7 +38,8 @@ static func _build() -> void:
 			_ships[&"path"] = GameVersion.from_array(v.to_array())
 		if not _ships.has(&"pack") and s.path != &"":
 			_ships[&"pack"] = GameVersion.from_array(v.to_array())
-		v.bump(s.bump)
+		if s.replaced_by == &"":
+			v.bump(s.bump)   # M63a: a session a branch chapter replaces (S7) took no minor of its own
 
 
 ## The minor versions on the rail up to `current` (v0.1 .. v0.M), each {minor, label}.

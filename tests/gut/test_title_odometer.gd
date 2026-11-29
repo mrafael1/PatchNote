@@ -61,17 +61,32 @@ func test_the_history_is_the_campaigns_real_versions_and_modules() -> void:
 	var done: Array = []
 	var expect: Array = [[[0, 0, 0], ""]]
 	var v := GameVersion.make(0, 0, 0)
-	for i in CampaignDB.index_of(&"s2_01_tryout") + 1:
-		var s := CampaignDB.session(i)
+	# M63a: the save's own way to S8 (the gameplay road: the genre after X1, S7 passed by).
+	var s := CampaignDB.session(0)
+	while s != null and s.id != S8:
 		done.append(String(s.id))
 		v.bump(s.bump)
 		expect.append([v.to_array(), (String(s.notes[0]) if not s.notes.is_empty() else s.title).trim_suffix(".")])
+		s = CampaignDB.next_after(s)
+		while s != null and not CampaignDB.plays(s):
+			s = CampaignDB.next_after(s)   # S7: the genre ahead takes its place
+	assert_true("s1_genre" in done)
+	assert_false("s2_01_tryout" in done)
 	var h := TitleOdometer.version_history(done, GameVersion.make(0, 8, 0))
 	assert_eq(h.map(func(e: Dictionary) -> Array: return [e.v, e.module]), expect)
 	assert_eq(h[1].module, "Movement", "S0 shipped movement")
 	assert_eq(h[2].module, "Enemies")
+	assert_eq(h[5].module, "The genre", "M63a: the genre's minor")
 	assert_eq(h.back().v, [0, 8, 0])
-	assert_eq(h.back().module, "The shooter, three ways", "S7's first note")
+	assert_eq(h.back().module, "A small game, start to finish", "S6 ends on v0.8.0")
+	# An older save that played S7 (no genre chapter) still walks S7's module.
+	var old: Array = []
+	for i in CampaignDB.index_of(&"s2_01_tryout") + 1:
+		var o := CampaignDB.session(i)
+		if o.road == &"":
+			old.append(String(o.id))
+	var oh := TitleOdometer.version_history(old, GameVersion.make(0, 8, 0))
+	assert_eq(oh.back().module, "The shooter, three ways", "S7's first note")
 	# A save past the walk (a dev-session patch step) still lands on its own version.
 	var extra := TitleOdometer.version_history(done, GameVersion.make(0, 8, 2))
 	assert_eq(extra.back().v, [0, 8, 2])
@@ -117,8 +132,10 @@ func test_landing_thunks_with_sparks_and_the_mascot_drops_in() -> void:
 
 func test_each_card_rolls_the_wheels_to_where_it_leads() -> void:
 	SaveGame.go_live(TEST_PATH, true)
-	for i in CampaignDB.index_of(S8) + 1:
-		CampaignDB.complete(CampaignDB.session(i))
+	for i in CampaignDB.index_of(S8) + 1:   # M63a: the save's own way (the genre, S7 passed by)
+		if String(S8) in (SaveGame.campaign().get("done", []) as Array):
+			break
+		CampaignDB.complete(CampaignDB.current())
 	Settings.set_value("front_door_seen", true)
 	var title := await _title()
 	var odo := title.odometer

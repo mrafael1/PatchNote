@@ -172,8 +172,10 @@ func _cook_out() -> void:
 
 func test_the_cooking_screen_shows_a_cooking_session_and_writes_nothing() -> void:
 	SaveGame.go_live(TEST_PATH, true)
-	for i in CampaignDB.size():
-		CampaignDB.complete(CampaignDB.session(i))
+	for i in CampaignDB.size():   # M63a: the save's own way through (S7 passed by after the genre)
+		if CampaignDB.is_done():
+			break
+		CampaignDB.complete(CampaignDB.current())
 	assert_eq(CookingScreen.after_campaign_scene(), StartScreen.TITLE_SCENE, "M47: nothing cooks")
 	_cook_in()
 	assert_eq(CookingScreen.after_campaign_scene(), CookingScreen.SCENE)

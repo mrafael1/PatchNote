@@ -221,6 +221,7 @@ var dash_arg := ""                           ## --dash (M42.1): "" = by the seed
 var dash_aim_arg := ""                       ## --dash-aim (M42.2): "" = by the seed / move
 ## --answer (PLAN v9 M43) and the dash aliases: fork id -> change id.
 var answers := {}
+var answer_lists := {}   ## M63a: --answer=fork=a,b: fork id -> its live asks' answers in turn
 ## --loadout (M44): [[id, rank], ...]
 var loadout_arg: Array = []
 var draft_arg := ""                          ## --draft (M45a)
@@ -342,12 +343,17 @@ func _run() -> void:
 		elif arg.begins_with("--answer="):
 			var pair := arg.trim_prefix("--answer=")
 			var fork_id := StringName(pair.get_slice("=", 0))
-			var change_id := StringName(pair.get_slice("=", 1) if "=" in pair else "")
+			var listed := (pair.get_slice("=", 1) if "=" in pair else "").split(",", false)
 			var fork: Resource = root.get_node("ChangeDB").get_fork(fork_id)
-			if fork == null or not change_id in (fork.get(&"options") as Array):
-				print("[botrun] FAILED: bad %s (--answer=<fork>=<one of its options>)" % arg)
+			var bad := fork == null or listed.is_empty()
+			for one in listed:
+				bad = bad or not StringName(one) in (fork.get(&"options") as Array)
+			if bad:
+				print("[botrun] FAILED: bad %s (--answer=<fork>=<one of its options>[,<the next ask's>...])" % arg)
 				quit(1)
 				return
+			if listed.size() > 1 and not answer_lists.has(fork_id):
+				answer_lists[fork_id] = listed   # M63a: fork=a,b answers a fork's asks in turn (G2)
 		elif arg.begins_with("--look=") or arg == "--skins=off":
 			pass   # M48b: read by main at boot (Skins.read_args), visual only
 		else:
@@ -1212,7 +1218,8 @@ const FORK_DIV := {&"fork_dash": 3, &"fork_dash_aim": 9}
 ## index is posmod(floor(pick_seed / div), n), div the earlier asks' option counts multiplied
 ## (FORK_DIV resets it for the dash forks, so a chain keeps its dashes); --answer= names one.
 ## div: a one-item Array, the session's running divisor. True when it answered.
-static func answer_ask(game: Node, pick_seed: int, div: Array, by_id := {}) -> bool:
+## M63a: lists (--answer=fork=a,b) answers the k-th ask of a fork with its k-th id (G2's asks).
+static func answer_ask(game: Node, pick_seed: int, div: Array, by_id := {}, lists := {}) -> bool:
 	var asks: Node = game.get(&"flow_asks")
 	if asks == null or not bool(asks.call(&"is_open")) or int(asks.get(&"open_ticks")) < int(asks.get(&"TOOL_TICKS")):
 		return false
@@ -1228,10 +1235,15 @@ static func answer_ask(game: Node, pick_seed: int, div: Array, by_id := {}) -> b
 	if FORK_DIV.has(fork_id):
 		div[0] = FORK_DIV[fork_id]
 	var pick: Resource = pickable[posmod(floori(float(pick_seed) / float(div[0])), pickable.size())]
-	if by_id.has(fork_id) and int(asks.call(&"times_asked", fork_id)) == 1:
-		for c: Resource in options:
-			if c.get(&"id") == by_id[fork_id] and not bool(c.get(&"unbuilt")):
-				pick = c
+	var k := int(asks.call(&"times_asked", fork_id)) - 1
+	var named: StringName = &""
+	if lists.has(fork_id):
+		named = StringName((lists[fork_id] as PackedStringArray)[k]) if k < (lists[fork_id] as PackedStringArray).size() else &""
+	elif by_id.has(fork_id) and k == 0:
+		named = by_id[fork_id]
+	for c: Resource in options:
+		if named != &"" and c.get(&"id") == named and not bool(c.get(&"unbuilt")):
+			pick = c
 	if not bool(asks.call(&"answer", options.find(pick))):
 		return false   # one already waits for its tick
 	div[0] = int(div[0]) * pickable.size()
@@ -1327,7 +1339,7 @@ func _run_campaign(spec: String, lines_before: int) -> int:
 				opened = true
 				break
 			_choose_pick(game)   # M45a: an in-run pick panel, from pick_rng
-			answer_ask(game, base + step + 1, ask_div, answers)   # M61: a flow chapter's cards
+			answer_ask(game, base + step + 1, ask_div, answers, answer_lists)   # M61: a flow chapter's cards
 			await physics_frame
 		played += 1
 		step += 1
