@@ -70,6 +70,8 @@ func setup(c: Change, i: int, p_big := false, hint := "") -> void:
 			tape_player.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			tape_player.look = c.take.tape_look if c.take != null else &""
 			tape_player.tape = t
+			if c.kind == &"hud" and c.take != null:   # M62b: the style drawn over the shared tape
+				tape_player.hud = c.take.id
 			col.add_child(tape_player)
 	_pitch = _label(c.pitch if c != null else "", 20 if big else 13, Color(1, 1, 1, 0.78))
 	_pitch.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

@@ -5,15 +5,17 @@
 
 [sub_resource type="Resource" id="take"]
 script = ExtResource("2")
-id = &"clean"
-title = "Clean"
-line = "Clean. Just what you need."
+id = &"player"
+title = "ON THE PLAYER"
+line = "on you. hearts over your head, the dash around you."
+tape = &"hud"
+tape_look = &"pixel"
 
 [resource]
 script = ExtResource("1")
-id = &"hud_clean"
-title = "HUD: Clean"
-pitch = "Clean. Small numbers in a corner."
+id = &"hud_player"
+title = "HUD: on the player"
+pitch = "Hearts over your head, the dash ring around you, the count in a corner."
 kind = &"hud"
-tags = Array[StringName]([&"hud"])
+bump = &"patch"
 take = SubResource("take")

@@ -51,7 +51,13 @@ var previews := 0          ## cards expanded on the open ask (ChoiceRow, via not
 var options: Array[Change] = []
 ## M62a: () -> bool; true holds the next ask (LookBeats: the look is still landing). Unset: never.
 var blocker := Callable()
+## M62b: the last answer -> the chapter may end (END_TICKS; LookBeats gives A6's closing line time).
+var end_ticks := END_TICKS
+## M62b: the last answer drops the lines still queued (a look chapter's landing chatter), so its take
+## line and its after_pick line (A6) are said before the chapter ends. Presentation only.
+var close_fresh := false
 var _again: Array[Fork] = []
+var _skipped := {}  ## M62b: fork id -> true: not asked in this chapter (skip())
 var _times := {}   ## fork id -> times opened in this chapter
 var _wait := 0
 var _pending := -1
@@ -69,7 +75,7 @@ func due_forks() -> Array[Fork]:
 	ids.append_array(session.asked_forks())
 	for id in ids:
 		var f := ChangeDB.get_fork(id)
-		if f == null or f.is_answered() or _picked(id) or out.has(f) or f.changes().is_empty():
+		if f == null or f.is_answered() or _picked(id) or out.has(f) or f.changes().is_empty() or _skipped.has(id):
 			continue
 		var ready := true
 		for r in f.requires_forks:
@@ -100,6 +106,24 @@ func again(fork_id: StringName) -> bool:
 		return false
 	_again.append(f)
 	return true
+
+
+## M62b: fork `fork_id` is not asked in this chapter (A1's FLAT: no look, so no HUD to place).
+## Queued again() asks of it are dropped too.
+func skip(fork_id: StringName) -> void:
+	_skipped[fork_id] = true
+	for i in range(_again.size() - 1, -1, -1):
+		if _again[i].id == fork_id:
+			_again.remove_at(i)
+
+
+## M62b: the forks skip() took out of this chapter, sorted (Main.flow_debrief_due owes none of them).
+func skipped() -> Array[StringName]:
+	var ids: Array = _skipped.keys()
+	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
+	var out: Array[StringName] = []
+	out.assign(ids)
+	return out
 
 
 ## M62a: how many times fork `fork_id` was opened in this chapter (the open one counted).
@@ -294,16 +318,25 @@ func _apply(index: int) -> void:
 	fork = null
 	options = []
 	state = WAIT
-	if session_runner != null:
-		session_runner.unqueue(_question)   # answered before it was said: the cards asked it
-		if c.take != null and c.take.line != "":
-			session_runner.say_next(Line.make(c.take.line, &"happy"))
 	answered.emit(f, c)   # M62a: LookBeats lands the look or queues the next ask here
 	var more := next_fork() != null
+	if session_runner != null:
+		session_runner.unqueue(_question)   # answered before it was said: the cards asked it
+		if not more and close_fresh:
+			session_runner.drop_queued()   # M62b: the chapter's last word is said now, not after the backlog
+		if c.take != null and c.take.line != "":
+			session_runner.say_next(Line.make(c.take.line, &"happy"))
 	if not more and session_runner != null:   # the chapter's after_pick lines follow its last pick
-		for l in Line.passing(session.after_pick_lines(), CampaignDB.line_context(session, &"won", session_runner.hits)):
+		# M62b: their `answer:` conditions see this chapter's picks too (each fork's last one), not
+		# yet in the save (A6's line differs after Pixel and after FLAT).
+		var ctx := CampaignDB.line_context(session, &"won", session_runner.hits)
+		var shipped: Array = (ctx.get("shipped", []) as Array).duplicate()
+		for p in shipped_picks():
+			shipped.append(String(p.id))
+		ctx.shipped = shipped
+		for l in Line.passing(session.after_pick_lines(), ctx):
 			session_runner.say(l)
-	_wait = NEXT_TICKS if more else END_TICKS
+	_wait = NEXT_TICKS if more else end_ticks
 	ask_closed.emit(f, c)
 
 

@@ -8,6 +8,12 @@ extends Control
 ## wall rim, every sprite at the RectVisual's scale, its white silhouette on a flash). `look` &""
 ## follows the game: Pixel while Skins.current is on, else flat. Presentation only: it reads no
 ## RNG, never touches the sim, and a tape never changes while it plays.
+##
+## M62b (the HUD cards, PLAN v10 0.10.2 A4): hud names a HUD style (HudStyle.STYLES) to draw over
+## the tape, in Pixel's kit (HudKit), from the tape's recorded vitals: ON THE PLAYER rides the
+## recorded player at the tape's zoom, CORNER PLATE puts the count, the hearts and the dash on the
+## view's corners, PANEL draws a strip of deck under the view with the vitals panel in it (the view
+## clean). Every card of the row plays the same tape; only the style over it differs.
 
 const FLAT := &"flat"
 const PIXEL := &"pixel"
@@ -19,6 +25,11 @@ var tape: Tape:
 		t = 0.0
 		queue_redraw()
 var look: StringName = &""
+## M62b: the HUD style drawn over the tape (&"": none).
+var hud: StringName = &"":
+	set(value):
+		hud = value
+		queue_redraw()
 ## Closer than the game's camera (the tape's view / zoom around the recorded camera): a card is
 ## smaller than the game view, so the bodies stay readable.
 var zoom := 1.5
@@ -85,6 +96,89 @@ func _draw() -> void:
 		else:
 			_body_flat(e, at, k)
 	draw_set_transform(Vector2.ZERO)
+	if hud != &"":
+		_draw_hud(f, ents, shift, k, Rect2(origin, view * k))
+
+
+## M62b: one art px over the tape's view (the game view is 384 art px across), at least 1 px.
+func hud_art(view_rect: Rect2) -> float:
+	return maxf(1.0, floorf(view_rect.size.x / 384.0 * 2.0) / 2.0)
+
+
+## M62b: the overlay's measures on this card: {art: one art px, panel: PANEL's deck strip (else
+## empty)} (tests read it).
+func hud_parts(view_rect: Rect2) -> Dictionary:
+	var a := hud_art(view_rect)
+	var out := {"art": a, "panel": Rect2()}
+	if hud == HudStyle.PANEL:
+		var h := roundf(36.0 * a)
+		out.panel = Rect2(view_rect.position.x, view_rect.end.y - h, view_rect.size.x, h)
+	return out
+
+
+## M62b: the style's vitals over frame f (the tape's recorded hp, dash and count).
+func _draw_hud(f: int, ents: Array[Dictionary], shift: Vector2, k: float, view_rect: Rect2) -> void:
+	var v := tape.vitals_at(f)
+	if v.is_empty():
+		return
+	var a := hud_art(view_rect)
+	var hp: Dictionary = v.hp
+	var dash: Dictionary = v.dash
+	var count: Dictionary = v.count
+	var pad := 6.0 * a
+	match hud:
+		HudStyle.PLAYER:
+			var me: Dictionary = {}
+			for e in ents:
+				if e.kind == &"player":
+					me = e
+			if not me.is_empty():
+				var cell := (720.0 / 216.0) * k   # one game art px, at the tape's zoom
+				var at: Vector2 = shift + (me.pos as Vector2) * k
+				if bool(dash.on):
+					HudKit.draw_ring(self, at - Vector2(0.5, 0.5) * cell, HudKit.RING_R, float(dash.frac), bool(dash.ready), cell)
+				var n := mini(int(hp.max), HudKit.MAX_HEARTS)
+				HudKit.draw_hearts(self, at + Vector2(-((n * HudKit.HEART_STEP - 1) / 2) - 0.5, -20.5) * cell,
+						int(hp.hp), int(hp.max), cell)
+			_hud_count(view_rect.position + Vector2(pad, pad), count, a)
+		HudStyle.PLATE:
+			_hud_count(view_rect.position + Vector2(pad, pad), count, a)
+			var hw := HudKit.hearts_w(int(hp.max)) + 8
+			var ht := Vector2(view_rect.end.x - pad - hw * a, view_rect.position.y + pad)
+			HudKit.draw_plate(self, ht, hw, a)
+			HudKit.draw_hearts(self, ht + Vector2(4, 6) * a, int(hp.hp), int(hp.max), a)
+			if bool(dash.on):
+				var dw := 4 + 13 + 4
+				var dt := Vector2(view_rect.end.x - pad - dw * a, view_rect.end.y - pad - HudKit.PLATE_H * a)
+				HudKit.draw_plate(self, dt, dw, a)
+				HudKit.draw_ring(self, dt + Vector2(10, 9) * a, 5, float(dash.frac), bool(dash.ready), a)
+		HudStyle.PANEL:
+			var band: Rect2 = hud_parts(view_rect).panel
+			draw_rect(band, CabinetArt.c(&"deck"))
+			draw_rect(Rect2(band.position, Vector2(band.size.x, a)), CabinetArt.c(&"hi"))
+			var box := Rect2(band.position + Vector2(pad, 3.0 * a), Vector2(110.0 * a, band.size.y - 6.0 * a))
+			CabinetArt.draw9_rect(self, &"kill_plate", box, a)
+			var o := box.position + Vector2(4, 0) * a
+			var mid := o.y + (box.size.y - 7.0 * a) * 0.5
+			HudKit.draw_hearts(self, Vector2(o.x, mid), int(hp.hp), int(hp.max), a)
+			var x := o.x + (HudKit.hearts_w(int(hp.max)) + 6) * a
+			if bool(dash.on):
+				HudKit.draw_ring(self, Vector2(x + 5.0 * a, mid + 3.0 * a), 4, float(dash.frac), bool(dash.ready), a)
+				x += 15.0 * a
+			if bool(count.on):
+				HudKit.draw_count_icon(self, Vector2(x, mid - 0.5 * a), false, a)
+				CabinetArt.draw_digits(self, str(int(count.n)), Vector2(x + 10.0 * a, mid + a), a, HudKit.count_color(int(count.n) <= 0, false))
+
+
+## M62b: the count's plate (the skull and the bugs left) with its top-left at `at`.
+func _hud_count(at: Vector2, count: Dictionary, a: float) -> void:
+	if not bool(count.on):
+		return
+	var text := str(int(count.n))
+	var w := 1 + 8 + 3 + text.length() * 4 + 4
+	HudKit.draw_plate(self, at, w, a)
+	HudKit.draw_count_icon(self, at + Vector2(1, 5) * a, false, a)
+	CabinetArt.draw_digits(self, text, at + Vector2(12, 8) * a, a, HudKit.count_color(int(count.n) <= 0, false))
 
 
 ## Draw order: pickups, enemies, shots, the player on top.

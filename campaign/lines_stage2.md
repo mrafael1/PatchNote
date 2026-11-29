@@ -98,9 +98,18 @@ data (campaign/sessions/*.tres, devsession/, paths/), then regenerate.
 ### The landing again (after a no, then Pixel)
 - at 0.3: (happy) Again. Faster this time.
 - at 6.5: (proud) There. Same paint, quicker.
+### The HUD lands (seconds after the HUD pick, M62b)
+- at 0.3: (happy) Health first.
+- at 3.5: (thinking) Then the dash.
+- at 6.5: (thinking) Then the count. It goes down as they go.
+- at 11: (proud) There. Try it in a fight.
+### The HUD lands again (after try another)
+- at 0.3: (happy) Again. Faster.
+- at 3: (proud) There. Try it.
 ### Debrief
 ### After the pick
-- (happy) It plays. And now it looks like something.
+- answer:look_pixel (proud) It plays, and now it looks like a game. Back to the toys.
+- answer:look_flat (thinking) It plays. It still looks like a spreadsheet. Fine by me.
 
 ## s2_03_paint: Fresh paint
 ### Before play (in the chat, at the play gate)
@@ -211,7 +220,6 @@ data (campaign/sessions/*.tres, devsession/, paths/), then regenerate.
 ### Debrief
 - won (proud) All three at once. You handled it.
 - died (guilty) That's on me.
-- (thinking) You keep looking for your health. Let me fix the screen.
 
 ## fork_path
 - Question: Which shooter do we make?
@@ -231,6 +239,18 @@ data (campaign/sessions/*.tres, devsession/, paths/), then regenerate.
 - Question: so. do you like it?
 - Keep the look · Keep it. It looks like a game now. · good. it stays.
 - Try another · Not this one. Show me the styles again. · oh. ok. back to the drawing board.
+
+## fork_hud
+- Question: now the HUD. where should your health go?
+- Asked again: which one, then?
+- HUD: on the player · Hearts over your head, the dash ring around you, the count in a corner. · on you. hearts over your head, the dash around you.
+- HUD: panel · Everything in one panel under the game, beside the dock. Nothing on the view. · a panel in the deck. the view stays clean.
+- HUD: corner plates · A plate on each corner of the view: the count, your health, the dash. · plates on the corners. count, health, dash.
+
+## fork_hud_keep
+- Question: keep it, or try another?
+- Keep the HUD · Keep it. I can find my health now. · 
+- Try another HUD · Not this one. Show me the HUD styles again. · ok. another one.
 
 ## The title (M51b, the version odometer)
 - The boot lands: proud: Landed. Every number there is something we shipped.

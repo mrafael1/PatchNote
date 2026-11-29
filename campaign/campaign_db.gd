@@ -420,6 +420,15 @@ static func look_pick() -> StringName:
 	return c.take.id if c != null and c.take != null else &""
 
 
+## M62b (PLAN v10 0.10.2 A4-A5): the HUD style the save picked, its fork_hud answer: a Change.HUDS
+## take id (&"player", &"panel", &"plate"), &"" before A4 (or after FLAT: no HUD asked;
+## HudStyle then shows ON THE PLAYER, today's). Presentation reads it at boot (Main -> HudStyle).
+static func hud_pick() -> StringName:
+	var f := ChangeDB.get_fork(&"fork_hud")
+	var c := f.answer() if f != null else null
+	return c.take.id if c != null and c.take != null else &""
+
+
 ## Is the save stub-era (M47, D3)? Tests and the report read it.
 func stub_era() -> bool:
 	return _stub_era(SaveGame.campaign())
@@ -475,8 +484,9 @@ func opening_due() -> bool:
 ## resumes at the start of the chapter after it.
 ## M61: x1_road (B6's chapter asks X1 after its kills) closes the basics.
 ## M62a: a1_style, a2_land, a3_like (the look's chapter, on either road).
+## M62b: a4_hud, a5_hud_land, a6_done (the HUD, in the same chapter; A6 closes the assets branch).
 const BEATS: Array[String] = ["o4_joy", "b1_square", "b2_movement", "b3_enemies", "b4_fix", "b5_again",
-		"b6_gun", "x1_road", "a1_style", "a2_land", "a3_like"]
+		"b6_gun", "x1_road", "a1_style", "a2_land", "a3_like", "a4_hud", "a5_hud_land", "a6_done"]
 
 
 ## M60b: where beat `id` sits in BEATS (-1: none or unknown).

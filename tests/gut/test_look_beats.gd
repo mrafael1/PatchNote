@@ -31,6 +31,7 @@ func after_each() -> void:
 	RunState.reset(0)
 	RunState.world = null
 	Skins.use(null)
+	HudStyle.apply_session(&"")   # M62b: a look chapter holds the HUD unbuilt
 
 
 func _game(id: StringName) -> Main:
@@ -94,7 +95,8 @@ func test_the_look_chapters_and_forks_are_whole() -> void:
 		assert_not_null(s, "%s is in the campaign" % id)
 		assert_eq(s.problems(), [] as Array[String], "%s is whole" % id)
 		assert_true(s.flow, "a flow chapter")
-		assert_eq(s.asked_forks(), [&"fork_look", &"fork_like"] as Array[StringName])
+		assert_eq(s.asked_forks(), [&"fork_look", &"fork_like", &"fork_hud", &"fork_hud_keep"] as Array[StringName],
+				"M62b: then the HUD (A4) and keep-or-another (A5)")
 		assert_false(s.land.is_empty(), "it lands a look")
 		assert_false(s.reland.is_empty(), "and again, faster")
 		assert_lt(s.land_cues(true).size(), s.land_cues(false).size(), "the second landing is shorter")
@@ -223,18 +225,11 @@ func test_pixel_lands_piece_by_piece_then_a3_yes_keeps_it() -> void:
 	assert_eq(g.flow_asks.fork.id, &"fork_like")
 	assert_eq(g.flow_asks.question_of(g.flow_asks.fork), "so. do you like it?")
 	await _answer(g, &"like_yes")
-	for f in 600:
-		if g.flow_over:
-			break
-		await wait_physics_frames(1)
-	assert_true(g.flow_over, "the chapter ends after A3")
-	assert_eq(g.session_outcome(), &"won")
+	# M62b: A3's yes goes on to the HUD (A4) in the same chapter; test_hud_styles plays it out.
+	assert_gte(await _until_open(g), 0, "A4 opens after the yes")
+	assert_eq(g.flow_asks.fork.id, &"fork_hud")
+	assert_false(g.flow_over, "the chapter goes on after A3")
 	assert_eq(_ids(g.flow_asks.shipped_picks()), [&"look_pixel"] as Array[StringName], "the like ships nothing")
-	g.flow_next()
-	assert_true(SaveGame.has_shipped(&"look_pixel"))
-	assert_false(SaveGame.has_shipped(&"like_yes"))
-	assert_eq(CampaignDB.look_pick(), &"pixel")
-	assert_eq(SaveGame.campaign_beat(), "a3_like")
 
 
 func test_a3_no_brings_the_row_back_with_flat_and_pixel_current() -> void:
@@ -261,7 +256,14 @@ func test_a3_no_brings_the_row_back_with_flat_and_pixel_current() -> void:
 	assert_eq(g.flow_asks.fork.id, &"fork_like")
 	await _answer(g, &"like_no")
 	assert_gte(await _until_open(g), 0, "A1 a third time")
+	assert_gt(g.session_runner.queued_lines().size(), 0, "the fast-forwarded landings left a backlog")
 	await _answer(g, &"look_flat")
+	# M62b: the chapter's last answer drops that backlog, so its closing line is said next.
+	var said: Array[String] = []
+	for l in g.session_runner.queued_lines():
+		said.append(l.text)
+	assert_eq(said, ["flat it is. the boxes stay.", "ok. boxes it is. there is still no game in here."] as Array[String],
+			"FLAT's take line, then its after_pick line, and nothing stale around them")
 	if not Skins.disabled:
 		assert_null(Skins.current, "FLAT: the look comes off")
 	for f in 600:
@@ -271,6 +273,7 @@ func test_a3_no_brings_the_row_back_with_flat_and_pixel_current() -> void:
 	assert_true(g.flow_over, "FLAT ends A3: nothing more is asked")
 	assert_eq(g.flow_asks.asked.size(), 5)
 	assert_eq(_ids(g.flow_asks.shipped_picks()), [&"look_flat"] as Array[StringName], "the last look picked ships")
+	assert_eq(g.flow_asks.skipped(), [&"fork_hud", &"fork_hud_keep"] as Array[StringName], "M62b: FLAT skips the HUD")
 	g.flow_next()
 	assert_eq(CampaignDB.look_pick(), &"flat")
 	assert_false(SaveGame.has_shipped(&"look_pixel"))

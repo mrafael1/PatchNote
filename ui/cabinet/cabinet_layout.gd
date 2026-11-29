@@ -42,6 +42,11 @@ const CAPTION := Rect2(202, 767, 330, 102)   ## the caption bubble
 const MOOD := Vector2(211, 752)              ## the mood plate's top-left (9 art px tall)
 ## The view's corner plate: its top-left inside the view.
 const PLATE := Vector2(18, 18)
+## M62b (PLAN v10 0.10.3, the PANEL HUD style): the vitals panel in the deck, right of the caption
+## and left of the path's dock (the docks keep their place: Arcade's fills the deck to its end), so
+## the caption gives up the panel's width.
+const VITALS := Rect2(398, 758, 138, 108)
+const CAPTION_PANEL := Rect2(202, 767, 186, 102)
 ## The chat column's parts, in art px (the mockup's .chat): the frame's ring, the header, the
 ## build log, a pill, the input line and the gaps around them.
 const CHAT_RING := 2
@@ -81,7 +86,8 @@ static func fit_16_9(r: Rect2) -> Rect2:
 ## The layout for a window of `window` px: GameHost's keys (k, game, terminal, font), the keys
 ## the rail's pieces read (rail, s, px, origin, log, blob) and the cabinet's own (cabinet, art,
 ## frame, marquee, view, deck, chat, host, cap, mood, plate).
-static func layout_for(window: Vector2) -> Dictionary:
+## M62b: `panel` (the PANEL HUD style): the caption is narrower and `vitals` is the panel's rect.
+static func layout_for(window: Vector2, panel := false) -> Dictionary:
 	var s := scale_for(window)
 	var origin := ((window - DESIGN * s) * 0.5).round()
 	# `px` is the rail pieces' own art pixel (2 design px, RailLayout); `art` the cabinet's.
@@ -96,7 +102,9 @@ static func layout_for(window: Vector2) -> Dictionary:
 	out.k = out.game.size.y / 720.0
 	out.host = RailLayout.map(HOST, s, origin)
 	out.blob = RailLayout.map(BLOB, s, origin)
-	out.cap = RailLayout.map(CAPTION, s, origin)
+	out.cap = RailLayout.map(CAPTION_PANEL if panel else CAPTION, s, origin)
+	if panel:
+		out.vitals = RailLayout.map(VITALS, s, origin)
 	out.mood = (origin + MOOD * s).round()
 	out.plate = (out.view.position + PLATE * s).round()
 	# M48.6c: the terminal's rect is the chat's messages area (no pill showing); its font is

@@ -44,6 +44,15 @@ const PlayerHud := preload("res://ui/cabinet/cabinet_player_hud.gd")
 var cap_box: Control
 var plate: Control
 var player_hud: Node2D
+## M62b (PLAN v10 0.10.3, "HUD styles"): the CORNER PLATE style's hearts and dash plates (a child
+## of the host over the view, beside the count's plate) and the PANEL style's vitals panel (a child
+## of the frame, in the deck). HudStyle says which pieces show where; a change of style relayouts
+## the deck (the panel takes width from the caption).
+const Corners := preload("res://ui/cabinet/cabinet_corners.gd")
+const Vitals := preload("res://ui/cabinet/cabinet_vitals.gd")
+var corners: Control
+var vitals: Control
+var _hud_panel := false   ## the layout was made for the PANEL style
 
 ## M48.6c: the dev-chat in the chat column (the header, the build log, the messages, the reply
 ## pills, the input line) and the terminal's dresser that hands it the rows.
@@ -89,7 +98,7 @@ func _place_chat(l: Dictionary) -> void:
 
 func _exit_tree() -> void:
 	super()
-	for n: Node in [glass, plate, player_hud, packs, xp, levels, pickups]:
+	for n: Node in [glass, plate, corners, player_hud, packs, xp, levels, pickups]:
 		if n != null and is_instance_valid(n):
 			n.queue_free()
 
@@ -106,6 +115,8 @@ func set_on(want: bool) -> void:
 	if plate != null and is_instance_valid(plate):
 		_place_plate()
 		plate.call(&"note")
+	if corners != null and is_instance_valid(corners):
+		_place_plate()
 	if packs != null and is_instance_valid(packs):
 		packs.visible = on
 	if levels != null and is_instance_valid(levels):
@@ -142,7 +153,20 @@ func _ensure_parts() -> void:
 		survival_dock.frame = self
 		survival_dock.visible = false
 		add_child(survival_dock)
+	if vitals == null or not is_instance_valid(vitals):
+		vitals = Vitals.new()
+		vitals.name = "Vitals"
+		vitals.set(&"frame", self)
+		vitals.visible = false
+		add_child(vitals)
 	var fresh := false
+	if corners == null or not is_instance_valid(corners):
+		corners = Corners.new()
+		corners.name = "CabinetCorners"
+		corners.set(&"frame", self)
+		corners.visible = false
+		host.add_child(corners)
+		fresh = true
 	if plate == null or not is_instance_valid(plate):
 		plate = Plate.new()
 		plate.name = "CabinetPlate"
@@ -188,7 +212,7 @@ func _order_over_view() -> void:
 	if v == null:
 		return
 	var at := v.get_index() + 1
-	for n: Node in [glass, xp, plate, pickups, packs, levels]:   # M48.6e: the XP bar under the plate, the level stage last
+	for n: Node in [glass, xp, plate, corners, pickups, packs, levels]:   # M48.6e: the XP bar under the plate, the level stage last
 		if n != null and is_instance_valid(n) and n.get_parent() == host:
 			host.move_child(n, at)
 			at = n.get_index() + 1
@@ -201,6 +225,10 @@ func _place_plate() -> void:
 	plate.position = v.position
 	plate.size = v.size
 	plate.queue_redraw()
+	if corners != null and is_instance_valid(corners):   # M62b: the other corners, over the same view
+		corners.position = v.position
+		corners.size = v.size
+		corners.queue_redraw()
 
 
 ## Docked (the cabinet shows on a live game): the rail's docking, and the floating bubble goes
@@ -240,6 +268,8 @@ func refresh() -> void:
 	super()
 	if on:
 		_ensure_player_hud()
+		if HudStyle.panel() != _hud_panel:   # M62b: the PANEL style makes room in the deck
+			host.call(&"relayout")
 	if plate != null and is_instance_valid(plate):
 		plate.call(&"note")
 	_bind_packs()
@@ -279,7 +309,8 @@ func _place_glass() -> void:
 
 
 func layout_for(window: Vector2) -> Dictionary:
-	return CabinetLayout.layout_for(window)
+	_hud_panel = HudStyle.panel()
+	return CabinetLayout.layout_for(window, _hud_panel)
 
 
 func apply_layout(l: Dictionary) -> void:
@@ -292,7 +323,7 @@ func apply_layout(l: Dictionary) -> void:
 		dock.queue_redraw()
 	if packs != null and is_instance_valid(packs):
 		packs.queue_redraw()
-	for n: CanvasItem in [auto_dock, xp, levels, survival_dock, pickups]:
+	for n: CanvasItem in [auto_dock, xp, levels, survival_dock, pickups, vitals, corners]:
 		if n != null and is_instance_valid(n):
 			n.queue_redraw()
 

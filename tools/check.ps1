@@ -190,6 +190,10 @@ if ($BotRuns) {
     if ($camp.Text -notmatch '\[botrun\] session=s2_look attempt=1 \(invincible\) outcome=won .*pick=look_(pixel|flat)') { $failures += 'bot_campaign: the look chapter did not land a look before S9' }
     if ($camp.Text -match 'session=s1_look ') { $failures += 'bot_campaign: the assets road chapter played on the gameplay road' }
     if ($camp.Text -notmatch '"look_(pixel|flat)"' -or $camp.Text -match '"like_(yes|no)"') { $failures += 'bot_campaign: the save did not ship the look alone' }
+    # M62b (A4-A6): after Pixel the same chapter places the HUD (fork_hud) and keeps it; the save ships
+    # the style, never a keep-or-another answer.
+    if ($camp.Text -match '"look_pixel"' -and $camp.Text -notmatch '"hud_(player|panel|plate)"') { $failures += 'bot_campaign: the look chapter did not place a HUD after Pixel' }
+    if ($camp.Text -match '"hud_(keep|another)"') { $failures += 'bot_campaign: the save shipped a keep-or-another answer' }
     Select-String -Path $camp.Log -Pattern '^\[botrun\] chain:' | ForEach-Object { Write-Host "    $($_.Line)" }
     # PLAN v8 M38: S3's debrief asks fork_mascot; the pick gives the AI its body.
     # M42.1: then fork_dash. The chains pick by seed: this invincible chain (1i) has
@@ -334,8 +338,9 @@ if ($BotRuns) {
     # M47.6c1: Stage 1's cold refs moved once (S0-S6, the endings): ref_m47_6c1. M60b: S0-S3 are
     # the basics (B1-B6), so their lines moved again (S4-S6 kept): ref_m60b. M61: S3 asks X1 and the
     # dash on its empty arena (the cards), so S3 moved again (S0-S2, S4-S6 kept): ref_m61. M62a: plus\r
-    # s1_look (the look after X1 on the assets road): ref_m62a (every other line kept).
-    $shell =Invoke-Godot 'hash_shell_campaign' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --shell --compare=.check/ref_m62a/campaign_hash.jsonl 1 2'
+    # s1_look (the look after X1 on the assets road): ref_m62a (every other line kept). M62b: s1_look
+    # asks the HUD after the look (A4-A5), so its lines moved: ref_m62b (every other line kept).
+    $shell =Invoke-Godot 'hash_shell_campaign' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --shell --compare=.check/ref_m62b/campaign_hash.jsonl 1 2'
     Test-Errors 'hash_shell_campaign' $shell
     if ($shell.Text -notmatch '\[runhash\] summary: campaign shell, 16 runs, 0 failures') { $failures += 'hash_shell_campaign: hosted campaign hashes differ' }
     # M47.6c2: S0-S6 chained in one host with the carried start (the chain ref, born in M47.6c2).
@@ -343,8 +348,9 @@ if ($BotRuns) {
     # again with the basics (B2's slide on the first input, B4's death: S3 starts cold): ref_m60b.
     # M61: and again with S3's asks (S3 runs longer, so S4-S6 start later): ref_m61. M62a: seed 2\r
     # takes the assets road, so it plays s1_look and its S4-S6 start after it: ref_m62a (seed 1 kept).
-    if (Test-Path (Join-Path $root '.check/ref_m62a/chain_hash.jsonl')) {
-    $chainHash = Invoke-Godot 'hash_chain' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --chain --compare=.check/ref_m62a/chain_hash.jsonl 1 2'
+    # M62b: s1_look runs longer (the HUD's asks and landing), so seed 2 moved again: ref_m62b.
+    if (Test-Path (Join-Path $root '.check/ref_m62b/chain_hash.jsonl')) {
+    $chainHash = Invoke-Godot 'hash_chain' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --chain --compare=.check/ref_m62b/chain_hash.jsonl 1 2'
     Test-Errors 'hash_chain' $chainHash
     if ($chainHash.Text -notmatch '\[runhash\] summary: campaign chain, 15 runs, 0 failures') { $failures += 'hash_chain: the chained Stage 1 hashes differ' }
     }

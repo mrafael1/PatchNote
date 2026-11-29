@@ -7,7 +7,11 @@ extends SceneTree
 ##
 ##   godot --headless --path . --fixed-fps 60 -s tools/record_tape.gd -- --id=fight
 ##       --session=s1_04_level [--seed=3] [--from=2] [--seconds=6] [--rate=10]
-##       [--answer=<fork>=<change> ...]
+##       [--answer=<fork>=<change> ...] [--vitals] [--mortal]
+##
+## M62b: --vitals also samples the HUD's reading (RailState: hp, the dash, the count) into the
+## tape's `vitals`, for the HUD cards' overlay. --mortal plays the bot mortal (it can take hits, so
+## the hearts move; the bot never dies in a short window of a tame session).
 ##
 ## The session's Stage 1 forks are answered from the seed (as run_hash), --answer= overrides
 ## them, a fork:fork_path session with no answer gets option 0. Open pick panels are chosen the
@@ -25,6 +29,8 @@ var from_s := 2.0
 var seconds := 6.0
 var rate := 10.0
 var answers := {}
+var with_vitals := false
+var mortal := false
 
 
 func _initialize() -> void:
@@ -45,6 +51,10 @@ func _run() -> void:
 			seconds = float(arg.trim_prefix("--seconds="))
 		elif arg.begins_with("--rate="):
 			rate = float(arg.trim_prefix("--rate="))
+		elif arg == "--vitals":
+			with_vitals = true
+		elif arg == "--mortal":
+			mortal = true
 		elif arg.begins_with("--answer="):
 			var pair := arg.trim_prefix("--answer=").split("=")
 			if pair.size() == 2:
@@ -76,7 +86,7 @@ func _run() -> void:
 	if card != null and card.call(&"is_open"):
 		card.call(&"skip")
 	var run_state := root.get_node("RunState")
-	run_state.invincible = true
+	run_state.invincible = not mortal
 	game.player.set_bot(true)
 	var tape: Resource = load("res://campaign/tape.gd").new()
 	tape.id = StringName(tape_id)
@@ -90,6 +100,9 @@ func _run() -> void:
 	var cams := PackedVector2Array()
 	var offsets := PackedInt32Array()
 	var data := PackedFloat32Array()
+	var vitals := PackedFloat32Array()
+	var peak := {}
+	var rail_state: GDScript = load("res://ui/rail/rail_state.gd")
 	var next_at := from_s
 	var frames := 0
 	var bot: GDScript = load("res://tools/bot_runs.gd")
@@ -107,6 +120,11 @@ func _run() -> void:
 			var cam: Node = game.get(&"camera")
 			cams.append(cam.call(&"get_screen_center_position") if cam != null else game.player.global_position)
 			offsets.append(data.size())
+			if with_vitals:
+				var snap: Dictionary = rail_state.call(&"read", game, peak)
+				vitals.append_array(PackedFloat32Array([float(snap.hp.hp), float(snap.hp.max),
+						float(snap.dash.frac) if bool(snap.dash.on) else -1.0, 1.0 if bool(snap.dash.ready) else 0.0,
+						float(snap.count.n) if bool(snap.count.on) else -1.0]))
 			for g in GROUPS:
 				for e: Node in get_nodes_in_group(g):
 					if not is_instance_valid(e) or e.is_queued_for_deletion() or not e is Node2D:
@@ -131,6 +149,7 @@ func _run() -> void:
 	tape.cams = cams
 	tape.offsets = offsets
 	tape.data = data
+	tape.vitals = vitals
 	var problems: Array = tape.call(&"problems")
 	if not problems.is_empty():
 		print("[tape] FAILED: %s" % "; ".join(problems))

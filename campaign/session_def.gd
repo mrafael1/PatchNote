@@ -163,6 +163,12 @@ const STAGE_SETS_DIR := "res://levels/stages/"
 ## look is picked again after a "no" (A3).
 @export var land: PackedStringArray = []
 @export var reland: PackedStringArray = []
+## M62b (PLAN v10 0.10.2 A5, "The HUD lands"): the cues a fork_hud pick plays (LookBeats injects
+## them as it does `land`'s): `at` cues counted from the pick, of `say`, `spawn` (no specimen) and
+## `hud <piece>` only, every piece once, health first, then the dash (or the ammo), then the count.
+## `hud_reland`: the same, faster, for a style picked again after "try another".
+@export var hud_land: PackedStringArray = []
+@export var hud_reland: PackedStringArray = []
 
 @export_group("After")
 @export var fork: StringName = &""
@@ -294,8 +300,16 @@ func land_cues(again := false) -> Array[Cue]:
 	return Cue.parse_all(reland if again and not reland.is_empty() else land)
 
 
+## M62b: the HUD landing's cues, freshly parsed (as land_cues): `hud_land`, or `hud_reland` when
+## `again` (falls back to `hud_land`).
+func hud_land_cues(again := false) -> Array[Cue]:
+	return Cue.parse_all(hud_reland if again and not hud_reland.is_empty() else hud_land)
+
+
 ## M62a: the actions a landing may cue (presentation, plus the specimen and the few enemies).
 const LAND_ACTIONS: Array[StringName] = [&"say", &"skin", &"spawn", &"release"]
+## M62b: the actions a HUD landing may cue (its lines, a few enemies, the pieces).
+const HUD_LAND_ACTIONS: Array[StringName] = [&"say", &"spawn", &"hud"]
 const ROADS: Array[StringName] = [&"", &"assets", &"gameplay"]
 
 
@@ -611,9 +625,12 @@ func problems() -> Array[String]:
 	out.append_array(_voice_problems(where))
 	out.append_array(_flow_problems(where))
 	out.append_array(_land_problems(where))
+	out.append_array(_hud_land_problems(where))
 	for c in cue_list():
 		if c.problem != "":
 			out.append("%s: %s" % [where, c.problem])
+		elif c.action == &"hud":
+			out.append("%s: cue '%s': a hud cue lands a picked style (hud_land only)" % [where, c.source])
 		elif c.action == &"say" and reads_outcome(c.line.when):
 			out.append("%s: cue '%s' cannot depend on the outcome" % [where, c.source])
 		elif c.action == &"add" and not c.target in Unlocks.CAMPAIGN_BASICS:
@@ -844,6 +861,49 @@ func _land_problems(where: String) -> Array[String]:
 					out.append("%s: a landing line cannot depend on the outcome or an event" % at)
 				elif Mascot.bubble_rows(SessionRunner.with_keys(c.line).text) > BUBBLE_ROWS:
 					out.append("%s: takes more than %d bubble rows" % [at, BUBBLE_ROWS])
+	return out
+
+
+## M62b (PLAN v10 0.10.2 A5): a HUD landing is `at` cues of HUD_LAND_ACTIONS on a flow chapter
+## that asks fork_hud; no specimen; every piece of HudStyle.PIECES landed once, in that order
+## (health, then the dash or the ammo, then the count); every line fitting the bubble.
+func _hud_land_problems(where: String) -> Array[String]:
+	var out: Array[String] = []
+	if hud_land.is_empty():
+		if not hud_reland.is_empty():
+			out.append("%s: hud_reland needs hud_land" % where)
+		return out
+	if not flow or not &"fork_hud" in asked_forks():
+		out.append("%s: a HUD landing needs a flow chapter that asks fork_hud" % where)
+	for pair: Array in [["hud_land", hud_land_cues(false)], ["hud_reland", Cue.parse_all(hud_reland)]]:
+		var list: Array[Cue] = pair[1]
+		if list.is_empty():
+			continue
+		var pieces: Array[StringName] = []
+		var last_t := -1.0
+		for c in list:
+			var at := "%s: %s '%s'" % [where, pair[0], c.source]
+			if c.problem != "":
+				out.append("%s: %s" % [at, c.problem])
+				continue
+			if c.when != &"at":
+				out.append("%s: a landing cue is an 'at' cue" % at)
+			if not c.action in HUD_LAND_ACTIONS:
+				out.append("%s: a HUD landing cues %s only" % [at, HUD_LAND_ACTIONS])
+			elif c.action == &"spawn" and c.specimen:
+				out.append("%s: a HUD landing spawns no specimen" % at)
+			elif c.action == &"hud":
+				if c.target in pieces or c.value < last_t:
+					out.append("%s: each piece lands once, in order (%s)" % [at, HudStyle.PIECES])
+				pieces.append(c.target)
+				last_t = c.value
+			elif c.action == &"say":
+				if reads_outcome(c.line.when) or reads_event(c.line.when):
+					out.append("%s: a landing line cannot depend on the outcome or an event" % at)
+				elif Mascot.bubble_rows(SessionRunner.with_keys(c.line).text) > BUBBLE_ROWS:
+					out.append("%s: takes more than %d bubble rows" % [at, BUBBLE_ROWS])
+		if pieces != HudStyle.PIECES:
+			out.append("%s: %s lands %s, not %s in that order" % [where, pair[0], pieces, HudStyle.PIECES])
 	return out
 
 

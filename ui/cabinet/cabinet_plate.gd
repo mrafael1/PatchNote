@@ -23,9 +23,11 @@ func reading() -> Dictionary:
 	return frame.snap.get("count", {}) if frame != null else {}
 
 
-## The plate is on screen: the cabinet shows and the session has a count.
+## The plate is on screen: the cabinet shows and the session has a count. M62b: and the HUD style
+## puts the count on this corner (ON THE PLAYER and CORNER PLATE; not PANEL), once it has landed.
 func shown() -> bool:
-	return frame != null and frame.on and bool(reading().get("on", false))
+	return frame != null and frame.on and bool(reading().get("on", false)) \
+			and HudStyle.place(HudStyle.COUNT) == HudStyle.PLATE_TL
 
 
 func icon() -> StringName:
@@ -62,6 +64,8 @@ func note() -> void:
 
 
 func _process(_delta: float) -> void:
+	if visible != shown():
+		note()   # M62b: the count lands (A5) or moves to the panel between two refreshes
 	if visible and Time.get_ticks_msec() - _bump_at < BUMP_MS:
 		queue_redraw()
 

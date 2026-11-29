@@ -8,7 +8,8 @@ extends GutTest
 const TEST_PATH := "user://save_session_test/save.json"
 const ALL: Array[String] = ["basic_movement", "basic_world", "dash_classic", "dash_grapple",
 		"dash_teleport", "dashdir_aim", "dashdir_move", "enemy_bomber", "enemy_lancer",
-		"enemy_tank", "hud_arcade", "hud_clean", "hud_onyou",   # M51: fork_hud's answers
+		"enemy_tank", "hud_another", "hud_keep",   # M62b: fork_hud_keep (A5) answers
+		"hud_panel", "hud_plate", "hud_player",   # M62b: fork_hud's answers (A4; M51's three went)
 		"layout_gauntlet", "layout_rooms", "layout_shifting",   # M50.3c: fork_layout's answers
 		"like_no", "like_yes",   # M62a: fork_like (A3) answers
 		"look_1_arcade", "look_1_clean", "look_1_punchy",
@@ -19,7 +20,7 @@ const ALL: Array[String] = ["basic_movement", "basic_world", "dash_classic", "da
 		"patch_motion_time", "patch_orbit", "patch_well", "path_arsenal", "path_auto", "path_survival",
 		"road_assets", "road_gameplay",   # M61: fork_road (X1) answers
 		"stages_breakout", "stages_gauntlet", "stages_shifting"]
-const FORKS: Array[String] = ["fork_dash", "fork_dash_aim", "fork_enemy", "fork_hud", "fork_layout", "fork_like", "fork_look", "fork_mascot", "fork_path",
+const FORKS: Array[String] = ["fork_dash", "fork_dash_aim", "fork_enemy", "fork_hud", "fork_hud_keep", "fork_layout", "fork_like", "fork_look", "fork_mascot", "fork_path",
 		"fork_road", "look_1", "stages"]
 ## The questions the v6 loop asks (fork_mascot, fork_dash and fork_dash_aim are campaign-only).
 const LOOP_FORKS: Array[String] = ["fork_enemy", "look_1", "stages"]
@@ -166,7 +167,8 @@ func test_the_changes_and_forks_are_valid() -> void:
 		# M42.2: fork_dash_aim is the owner's own two-way question (aim or move).
 		# M61: fork_road (X1) is the owner's two-way question too (how it looks, or how it plays).
 		# M62a: fork_like (A3) is yes or no; fork_look (A1) has three styles plus FLAT (shown after a no).
-		var answers := 2 if f.id in [&"fork_dash_aim", &"fork_road", &"fork_like"] else 4 if f.id == &"fork_look" else 3
+		# M62b: fork_hud_keep (A5) is keep it or try another.
+		var answers := 2 if f.id in [&"fork_dash_aim", &"fork_road", &"fork_like", &"fork_hud_keep"] else 4 if f.id == &"fork_look" else 3
 		assert_eq(f.options.size(), answers, "%s: %d answers (PLAN v6 3)" % [f.id, answers])
 	# Dependencies sit on forks now (PLAN v6 1.1): no change requires another.
 	for c in ChangeDB.all:
