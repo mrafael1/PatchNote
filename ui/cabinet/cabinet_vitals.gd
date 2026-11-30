@@ -33,6 +33,56 @@ func piece_shown(piece: StringName) -> bool:
 	return shown() and HudStyle.place(piece) == HudStyle.IN_PANEL
 
 
+## M64.5 (owner, "HUD sizes"): the panel's pieces drawn at this many times their art size, so they
+## fill the box instead of sitting small in its corner: the largest half step (1 to 3) at which
+## the content (five hearts wide, its rows tall) still fits inside the frame's padding.
+func scale_k() -> float:
+	if frame == null or not is_instance_valid(frame) or not frame.layout.has("vitals"):
+		return 1.0
+	var a: float = frame.art()
+	var r: Rect2 = frame.layout.vitals
+	var w := float(PAD * 2 + HudKit.hearts_w(5))
+	var h := float(content_h() + PAD * 2)
+	var k := minf(r.size.x / (w * a), r.size.y / (h * a))
+	return clampf(floorf(k * 2.0) / 2.0, 1.0, 3.0)
+
+
+## The content's height in art px (its rows; the count row is 8 tall).
+func content_h() -> int:
+	var y := rows()
+	var end := PAD
+	if int(y.hearts) >= 0:
+		end = int(y.hearts) + (HudKit.HEART_H + 1) * maxi(1, ceili(mini(int(reading().get("hp", {}).get("max", 0)), HudKit.MAX_HEARTS) / 5.0))
+	if int(y.dash) >= 0:
+		end = int(y.dash) + 2 * (RING_R + 1) + 1
+	if int(y.count) >= 0:
+		end = int(y.count) + 8
+	return end - PAD
+
+
+## Where the content's art grid starts (window px): left at the frame, centred in its height.
+func content_origin() -> Vector2:
+	var r: Rect2 = frame.layout.vitals
+	var ak: float = frame.art() * scale_k()
+	var h := (content_h() + PAD * 2) * ak
+	var x := (r.size.x - (PAD * 2 + HudKit.hearts_w(5)) * ak) * 0.5
+	return (r.position + Vector2(maxf(0.0, x), maxf(0.0, (r.size.y - h) * 0.5))).round()
+
+
+## M64.5 (G3): a piece is in the panel now (else its room is only held open for a pass's drop).
+func holds_a_piece() -> bool:
+	for p: StringName in [HudStyle.HP, HudStyle.COUNT, HudStyle.DASH, HudStyle.AMMO]:
+		if piece_shown(p):
+			return true
+	return false
+
+
+## A pass is placing pieces and may drop one here: the room shows as a dashed "drop here".
+func reserved() -> bool:
+	var st: Variant = frame.get(&"setup")
+	return st != null and is_instance_valid(st) and bool((st as Node).call(&"reserves_panel"))
+
+
 func _in(piece: StringName) -> bool:
 	return HudStyle.assigned(piece) == HudStyle.IN_PANEL
 
@@ -67,9 +117,21 @@ func _draw() -> void:
 		return
 	var a: float = frame.art()
 	var r: Rect2 = frame.layout.vitals
+	if not holds_a_piece():   # M64.5 (the flow review's G3): no empty box in the band
+		if not reserved():
+			return
+		var col := Color(CabinetArt.c(&"mint_hi"), 0.6)
+		var c := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+		for i in 4:
+			draw_dashed_line(c[i], c[(i + 1) % 4], col, maxf(1.0, a * 0.5), 3.0 * a)
+		var fs := CabinetLayout.text_px(2, frame.s())
+		RailFrame.text(self, Vector2(r.position.x, r.get_center().y - fs * 0.5), "drop here", fs, col, false,
+				HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		return
 	CabinetArt.draw9_rect(self, &"kill_plate", r, a)
 	var y := rows()
-	var o := r.position
+	var o := content_origin()
+	a *= scale_k()   # M64.5 (owner): the pieces fill their box (bigger hearts, ring and count)
 	if piece_shown(HudStyle.HP):
 		var hp: Dictionary = reading().get("hp", {})
 		if bool(hp.get("on", false)):
@@ -94,7 +156,7 @@ func _draw() -> void:
 		if bool(c.get("on", false)):
 			var clock: bool = c.get("kind", &"bugs") == &"clock"
 			HudKit.draw_count_icon(self, o + Vector2(PAD, int(y.count)) * a, clock, a)
-			var size := CabinetLayout.text_px(3, frame.s())
+			var size := roundi(CabinetLayout.text_px(3, frame.s()) * scale_k())
 			var font := UiTheme.pixel_font(true)
 			var cap_h := size * 7.0 / 11.0
 			var ty := roundf(o.y + int(y.count) * a + (8.0 * a - cap_h) * 0.5 - (font.get_ascent(size) - cap_h))

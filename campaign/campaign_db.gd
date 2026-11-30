@@ -554,6 +554,54 @@ func item_chapters(c: CampaignDef = campaign) -> Array[SessionDef]:
 	return out
 
 
+## M64.5 (the road's end, until the finale M65 is built; PLAN 0.10.1 rule 1: no stage card): in a
+## live host the cooking finale is not a card but a calm roam in the player's own game. A runtime
+## copy of `cooking_def` (the save stays at it; tools and bots still stop at its card): a flow
+## chapter in Stage 1 with the genre live (fork_path's answer, the show's weapons and enemies), a
+## slow spawner, no ending (a death respawns it), its intro the road-end lines. `roam` marks it.
+func roam_session(cooking_def: SessionDef) -> SessionDef:
+	var r := cooking_def.duplicate() as SessionDef
+	var show := item_chapter(&"genre")
+	r.roam = true
+	r.cooking = PackedStringArray()
+	r.flow = true
+	r.stage = show.stage if show != null else 1
+	r.title = ROAM_TITLE
+	r.before_play = PackedStringArray()
+	r.auto_start = false
+	r.path = &"fork:fork_path"
+	if show != null:
+		r.weapons = show.weapons.duplicate()
+		r.enemies = show.enemies.duplicate()
+	r.goal = SessionDef.SURVIVE
+	r.goal_value = ROAM_FOREVER
+	r.time_limit = 0.0
+	r.enemy_total = -1
+	r.enemy_total_by_path = {}
+	r.spawn_after = 4.0
+	r.spawn_rate = ROAM_SPAWN_RATE
+	r.spawn_cap = ROAM_SPAWN_CAP
+	r.intro = PackedStringArray(ROAM_INTRO)
+	r.resume = PackedStringArray(ROAM_RESUME)
+	r.cues = PackedStringArray(ROAM_CUES)
+	r.debrief = PackedStringArray()
+	r.fork = &""
+	r.more_forks = [] as Array[StringName]
+	return r
+
+
+const ROAM_TITLE := "The finale"
+const ROAM_FOREVER := 1.0e9
+const ROAM_SPAWN_RATE := 0.35
+const ROAM_SPAWN_CAP := 0.5
+const ROAM_INTRO := ["happy: that's your game. a small one, but yours.",
+		"proud: next: one full build, start to end. i'm still building that part.",
+		"thinking: stay as long as you like. a few of them will wander in."]
+const ROAM_RESUME := ["happy: you're back. the finale's still cooking. the game's yours meanwhile."]
+const ROAM_CUES := ["at 90: say thinking: still building. the boss has a face now. no body yet.",
+		"at 240: say happy: still here? good. it's nice having a player."]
+
+
 ## M63b: the item chapter that builds `item` (a Change.ORDERS take id), or null (YOUR GENRE until
 ## M63c: its slot has no chapter yet, so today's genre sessions play it after the others).
 func item_chapter(item: StringName) -> SessionDef:

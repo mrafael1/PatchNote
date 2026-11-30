@@ -75,7 +75,7 @@ const ROLE_ID := {
 	&"lancer_line": &"lancer", &"pip_back": &"ui_panel", &"ui_text": &"ui_panel", &"ui_panel": &"ui_panel",
 }
 const BUGS: Array[StringName] = [&"swap", &"tiles", &"flip"]
-const BUG_MAX := 3.0
+const BUG_MAX := 6.0   ## M64.5 (owner): long enough to stay on while the AI talks about it (was 3)
 
 
 ## Holds the skin_changed signal (a static class has none; EventBus's signal list is

@@ -175,6 +175,7 @@ func test_each_row_kind_is_its_item() -> void:
 	var cab := _pixel(h)
 	var view: Control = cab.chat_view
 	var t := h.terminal
+	var history: int = view.items().size()   # M64.5 (T5): the chat so far comes first
 	t.sys("--- session 8 · Day one · v0.8.0 ---")
 	t.say_row("Cards come in packs now.", &"proud")
 	t.say_row("Six kills, one pack.", &"proud")
@@ -185,8 +186,8 @@ func test_each_row_kind_is_its_item() -> void:
 	t.cmd("nerf minigun", "ok")
 	t.finish()
 	cab.chat.step()
-	var items: Array[Dictionary] = view.items()
-	var kinds: Array[StringName] = view.kinds()
+	var items: Array[Dictionary] = view.items().slice(history)
+	var kinds: Array[StringName] = view.kinds().slice(history)
 	assert_eq(kinds, [&"divider", &"ai", &"ai", &"patch", &"you", &"hotfix"] as Array[StringName], "one item per message")
 	assert_eq(String(items[0].text), "session 8 · Day one · v0.8.0", "a divider without its dashes")
 	assert_eq(String(items[1].text), "Cards come in packs now.")
@@ -363,6 +364,9 @@ func test_long_lines_wrap_inside_their_bubble_at_every_window() -> void:
 	var cab := _pixel(h)
 	var view: Control = cab.chat_view
 	var t := h.terminal
+	var history := {}   # M64.5 (T5): the chat so far (its own short lines) stays above
+	for it: Dictionary in view.items():
+		history[it.id] = true
 	t.say_row(LONG, &"happy")
 	t.you_said(LONG)
 	t.cmd("patch apply v0.9.0")
@@ -396,7 +400,7 @@ func test_long_lines_wrap_inside_their_bubble_at_every_window() -> void:
 				for i in lines.size():
 					var bold: bool = it.kind == &"option" and i < int(it.get("head_rows", 0))
 					assert_lte(view.text_w(lines[i], bold), room + 0.5, "%s: a %s row fits its box: '%s'" % [win, it.kind, lines[i]])
-				if it.kind in [&"ai", &"you", &"hotfix"]:
+				if it.kind in [&"ai", &"you", &"hotfix"] and not history.has(it.id):
 					assert_gt(lines.size(), 2, "%s: the long %s line wraps" % [win, it.kind])
 					assert_gte((it.box as Rect2).size.y, lines.size() * 7.0 * a, "%s: the %s box holds every row" % [win, it.kind])
 			if it.kind == &"patch":
@@ -485,3 +489,27 @@ func test_the_chat_scripts_are_presentation_only() -> void:
 				"WorldRules", "Engine.time_scale"]:
 			assert_false(src.contains(word), "%s reads no %s" % [path, word])
 		assert_false(src.contains("Color(\"") or src.contains("Color.html"), "%s: colours come from the art tables" % path)
+
+
+## M64.5 (the flow review's T5): the lines said in the flat chat before the cabinet stay in the
+## cabinet's chat (and the terminal's rows from before the upgrade), in order, each once in rows().
+func test_the_chat_history_survives_the_cabinet() -> void:
+	var h := await _hosted(S8)
+	assert_true(h.terminal.is_chat(), "a save past S3 opens on the flat chat")
+	h.terminal.type_line(Line.parse("happy: said in the flat chat."))
+	h.terminal.you_said("gameplay")
+	h.terminal.finish()
+	var cab := _pixel(h)
+	var view: Control = cab.get(&"chat_view")
+	var texts: Array[String] = []
+	for it: Dictionary in view.call(&"items"):
+		texts.append(String(it.get("text", "")))
+	assert_true(texts.has("said in the flat chat."), "the AI's line is still there")
+	assert_true(texts.has("gameplay"), "and the player's answer")
+	assert_eq(h.terminal.rows().count("  said in the flat chat."), 1, "rows() lists it once")
+	h.terminal.type_line(Line.parse("happy: said in the cabinet."))
+	h.terminal.finish()
+	texts.clear()
+	for it: Dictionary in view.call(&"items"):
+		texts.append(String(it.get("text", "")))
+	assert_gt(texts.find("said in the cabinet."), texts.find("said in the flat chat."), "new lines after the history")

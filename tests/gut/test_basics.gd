@@ -96,6 +96,15 @@ func _next_game(h: GameHost, old: Main, frames := 120) -> int:
 	return -1
 
 
+## M64.5 (T2): a live S3 upgrades the chat once the AI's lines are said, and speech runs on the
+## wall clock: release it each frame so the headless run does not outrun it.
+func _release(g: Main, h: GameHost) -> void:
+	if g.upgrade_first(RunState.session) or h.terminal.is_busy():
+		g.session_runner._free_at_msec = 0
+		g.mascot.step(5.0)
+		h.terminal.finish()
+
+
 func _still(h: GameHost) -> bool:
 	return h.held or h.gate or h.auto_wait or RunState.is_paused_for(GameHost.HANDOFF)
 
@@ -159,8 +168,10 @@ func test_no_hold_gate_or_debrief_from_the_window_to_the_third_kill() -> void:
 	for f in 200:
 		if g3.flow_asks.is_open():
 			break
+		_release(g3, h)
 		await wait_physics_frames(1)
 	assert_true(g3.flow_asks.is_open(), "S3 asks on its empty arena after the third kill")
+	assert_true(h.terminal.is_chat(), "M64.5 (T2): the chat upgraded before X1")
 	assert_eq(g3.flow_asks.fork.id, &"fork_road", "X1 first")
 	assert_false(g3.debrief.is_open(), "no debrief")
 	assert_false(get_tree().paused, "the sim runs")
@@ -478,6 +489,7 @@ func test_a_bot_plays_the_basics_with_no_human_input() -> void:
 				over = true
 				break
 			(load("res://tools/bot_runs.gd") as GDScript).call(&"answer_ask", g, 11, div, {})   # M61: the bot's answers
+			_release(g, h)
 			await wait_physics_frames(1)
 		assert_true(over, "%s ended on its own" % RunState.session.id)
 		if not over:

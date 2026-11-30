@@ -350,6 +350,24 @@ func test_g4_grows_the_walls_then_the_picked_layout_builds_in_live() -> void:
 
 # --- G5 live ----------------------------------------------------------------------------------
 
+## M64.5 (the flow review's A4): the generic reactions stay out of the bubble while a chapter's own
+## script runs, and the clean-up line never shows where the chapter has no set of its own.
+func test_stray_reactions_are_muted_while_the_script_runs() -> void:
+	SaveGame.go_inert()
+	var g := await _game(DASH)
+	assert_true(g.reaction_muted(&"streak_3"), "the tries are still to come")
+	assert_true(g.reaction_muted(&"wave_done"), "no set of its own: nothing to clean up")
+	g.session_runner.muted = true   # the tries on the goal clock
+	g.run_loop.goal_clock = 200.0
+	for f in 120:
+		await wait_physics_frames(1)
+		if g.session_runner.at_cues_done():
+			break
+	assert_true(g.session_runner.at_cues_done())
+	assert_false(g.reaction_muted(&"streak_3"), "the script is over: the pool may speak")
+	assert_true(g.reaction_muted(&"wave_done"), "still no set")
+
+
 func test_g5_hands_over_each_dash_then_the_picks_land_at_once() -> void:
 	SaveGame.go_inert()
 	var g := await _game(DASH)

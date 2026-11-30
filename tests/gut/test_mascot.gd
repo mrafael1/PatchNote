@@ -209,8 +209,10 @@ func test_a_line_is_typed_then_held_then_the_next_comes() -> void:
 	assert_true(m.body.talking, "it talks while it types")
 	m.step(12.0 / Mascot.TYPE_CPS + 0.01)
 	assert_false(m.body.talking, "typed")
-	m.step(SessionRunner.read_seconds("Hello there.") - 0.1)
+	# M64.5 (owner, "lines a tad late"): a line with another waiting is read for the short busy time.
+	m.step(SessionRunner.busy_seconds("Hello there.") - 0.1)
 	assert_eq(m.current_text(), "Hello there.", "still held")
+	assert_lt(SessionRunner.busy_seconds("Hello there."), SessionRunner.read_seconds("Hello there."), "shorter than a lone line's read")
 	m.step(0.2)
 	assert_eq(m.current_text(), "Second.")
 	assert_eq(m.shown, ["Hello there.", "Second."])
@@ -287,3 +289,20 @@ func test_the_campaign_game_speaks_through_the_mascot() -> void:
 	assert_eq(game.mascot.body.id, &"blob", "M60b: the blob from the first chapter")
 	await wait_seconds(0.1)
 	assert_eq(game.mascot.shown, ["ok. the keys are in. try now."], "the intro's first line is in the bubble")
+
+
+## M64.5 (owner, "lines a tad late"): the runner's real-time slot is the bubble's (typed, then read)
+## and shrinks to the busy read once another line waits, so a cue's line comes with its moment.
+func test_a_waiting_line_shortens_the_one_on_screen() -> void:
+	var r := SessionRunner.new()   # not in the tree: only its speech queue runs
+	var first := "ok. a gun. should have started with that."
+	r.say(Line.parse("happy: " + first))
+	r._process(0.0)
+	assert_eq(r.said, [first] as Array[String])
+	var full := r._free_at_msec - r._said_at_msec
+	assert_almost_eq(full, int((first.length() / SessionRunner.TYPE_CPS + SessionRunner.read_seconds(first)) * 1000.0), 2)
+	r.say(Line.parse("happy: three of them. aim and shoot."))
+	var busy := r._free_at_msec - r._said_at_msec
+	assert_almost_eq(busy, int((first.length() / SessionRunner.TYPE_CPS + SessionRunner.busy_seconds(first)) * 1000.0), 2)
+	assert_lt(busy, full, "the next line comes sooner")
+	r.free()

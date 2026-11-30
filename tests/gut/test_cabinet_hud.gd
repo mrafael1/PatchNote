@@ -90,7 +90,7 @@ func test_the_plate_counts_the_fixed_set_down_on_a_clear_session() -> void:
 	assert_eq(plate.text(), str(set_size - RunState.kills))
 	assert_eq(plate.get_parent(), h, "a child of the host")
 	assert_gt(plate.get_index(), cab.glass.get_index(), "over the view's glass")
-	assert_eq(plate.position + Vector2(18, 18), Vector2(h.layout.plate), "18 design px inside the view's top left")
+	assert_eq(plate.position + Vector2(30, 30), Vector2(h.layout.plate), "M64.5: 30 design px inside the view's top left")
 	# Reduce flashing: the number changes with no bump.
 	SaveGame.set_setting("reduce_flashing", true)
 	RunState.kills += 1

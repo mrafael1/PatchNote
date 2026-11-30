@@ -85,6 +85,11 @@ func _until_open(g: Main, frames := 200) -> int:
 	for f in frames:
 		if g.flow_asks.is_open():
 			return f
+		if g.upgrade_first(RunState.session) and g.host != null:
+			# M64.5 (T2): S3's chat upgrade waits for the AI's lines (wall clock): release them now.
+			g.session_runner._free_at_msec = 0
+			g.mascot.step(5.0)
+			g.host.terminal.finish()
 		await wait_physics_frames(1)
 	return -1
 
@@ -354,26 +359,92 @@ func test_enter_waits_while_the_cards_are_up_and_the_confirm_is_said_in_the_chat
 	assert_false(g.flow_asks.is_open())
 
 
-## M64.4 (coordinator): after the genre's show the road ends; the AI says the finale is next in
-## the chat (the cooking stub's intro), then the cooking card. Not before: B6's next is no stub.
-func test_the_show_ends_the_road_with_the_finale_line() -> void:
-	var h := await _live(S3)
-	assert_false(h.game._say_road_end(), "S3's next is a chapter, not the finale")
-	get_tree().current_scene = _prev_scene
-	h.free()
-	_host = null
-	h = await _live(&"s1_genre_show")
+## M64.5 (PLAN 0.10.1 rule 1: no stage card): after the genre's show the road ends in the game. A live
+## host on a save at the cooking finale roams it: a flow chapter in Stage 1 with the genre live, no
+## ending, the road-end lines as its intro, the version pill "finale in progress". A tool host keeps
+## the cooking session as data (its card).
+func test_the_road_ends_in_the_game_a_live_host_roams_the_finale() -> void:
+	Telemetry.log_path = TEST_LOG
+	SaveGame.go_inert()
+	SaveGame.set_campaign_beat(Opening.DONE_BEAT)
+	CampaignDB.active = true
+	assert_true(CampaignDB.jump_to(&"s1_genre_show"))
 	for id in [&"road_gameplay", &"look_pixel", &"path_arsenal", &"dash_classic", &"dashdir_move", &"enemy_tank"]:
 		SaveGame.ship(id, &"patch")
 	for id: StringName in [&"s1_genre", &"s1_dash", &"s1_enemies", &"s1_look_late"]:   # the road behind it
 		SaveGame.campaign_done(id, &"patch", [] as Array[StringName], CampaignDB.index_of(&"s1_genre_show"), &"s1_genre_show")
-	assert_eq(CampaignDB.next_after(RunState.session).id, &"s2_06_finale")
-	assert_true(h.game._say_road_end(), "the show's next is the finale's stub")
-	assert_false(h.game._say_road_end(), "said once")
+	assert_eq(CampaignDB.next_after(CampaignDB.current()).id, &"s2_06_finale")
+	CampaignDB.complete(CampaignDB.current(), null, [] as Array[Change])
+	assert_true(CampaignDB.is_done(), "the save stands at the cooking finale")
+	assert_eq(StartScreen.continue_target(), StartScreen.GAME_SCENE, "Continue goes into the game")
+	var g: Main = load("res://main.tscn").instantiate()
+	var h := GameHost.host_for_tools(g)
+	h.tools = false
+	_host = h
+	get_tree().root.add_child(h)
+	_prev_scene = get_tree().current_scene
+	get_tree().current_scene = h
+	h.boot_start()
+	await wait_physics_frames(3)
+	var s := RunState.session
+	assert_true(s.roam, "the road's end roams")
+	assert_eq(s.id, &"s2_06_finale")
+	assert_true(s.flow and not s.is_cooking(), "a flow chapter, not the card")
+	assert_eq(s.stage, 1, "no Stage 2 card")
+	assert_null(h.game.stage_card, "no stage card")
+	assert_eq(RunState.live_path(), &"arsenal", "the genre is live")
+	var lines: Array[String] = h.game.session_runner.said.duplicate()
+	for l in h.game.session_runner.queued_lines():
+		lines.append(l.text)
+	assert_true(lines.has("next: one full build, start to end. i'm still building that part."), "the road-end lines")
+	assert_string_contains(h.terminal.title_text(), GameHost.ROAM_PILL.strip_edges(), "the version pill")
+	var reading := RailState.read(h.game, {})
+	assert_eq(String(reading.get("version_note", "")), GameHost.ROAM_PILL, "the marquee's pill carries the note")
+	assert_eq(String(reading.version), SaveGame.version().label(), "the version itself stays plain (hotfix labels, patch rows)")
+	assert_eq(reading.count.kind, &"bugs", "no goal clock: the plate counts the kills")
+	await wait_physics_frames(120)
+	assert_false(h.game.session_over(), "no ending")
+	# A tool host never roams: it keeps the cooking session (its card, the bots' end).
+	h.tools = true
+	assert_false(Main.roams_live(h))
+
+
+## M64.5 (the flow review's T2): in a live host the chat upgrade lands before X1, once B6's won
+## lines are said, so the road question is the first thing in the new window.
+func test_a_live_b6_upgrades_the_chat_before_x1() -> void:
+	var h := await _live(S3)
+	var g := h.game
+	assert_true(g.upgrade_first(RunState.session), "S3 ships the chat")
+	await _kill_the_three(g)
+	var opened := false
+	for f in 3000:
+		h.terminal.finish()
+		g.session_runner._free_at_msec = 0   # speech runs on the wall clock: release it now
+		g.mascot.step(5.0)
+		if g.flow_asks.is_open():
+			opened = true
+			break
+		await wait_physics_frames(1)
+	assert_true(opened, "X1 opens")
+	assert_true(h.terminal.is_chat(), "the chat is up when X1 opens")
+	for f in 600:
+		if not g._question_unsaid(g.flow_asks.fork):
+			break
+		g.session_runner._free_at_msec = 0
+		g.mascot.step(5.0)
+		await wait_physics_frames(1)
 	h.terminal.finish()
-	var rows := "
-".join(h.terminal.rows())
-	assert_string_contains(rows, "next: one full build, start to end. i'm still building that part.")
+	var rows := h.terminal.rows()
+	var won := rows.find("  three for three. that's shooting.")
+	var built := rows.find("$ build dev_chat_ui ... ok (it has round corners now)")
+	var first := rows.find("  new window. round corners. proud of them.")
+	var q := rows.find("  " + g.flow_asks.question_of(g.flow_asks.fork))
+	assert_gt(won, -1, "B6's win line")
+	assert_gt(built, won, "the upgrade after it")
+	assert_gt(first, built)
+	assert_gt(q, first, "the road question is the first line in the new window")
+	h.tools = true
+	assert_false(g.upgrade_first(RunState.session), "a tool host has no upgrade hold")
 
 
 func test_a_live_b6_ships_the_chat_after_its_asks_then_s4_swaps_in() -> void:
@@ -383,22 +454,16 @@ func test_a_live_b6_ships_the_chat_after_its_asks_then_s4_swaps_in() -> void:
 	# M62a: GAMEPLAY (ASSETS now leads to the look's chapter, s1_look). M63b: X1 alone.
 	assert_gte(await _until_open(g), 0, "ask 1")
 	g.flow_asks.answer(1)
-	await wait_physics_frames(1)
-	for f in 600:
-		if g.flow_over:
-			break
-		await wait_physics_frames(1)
-	assert_true(g.flow_over)
-	assert_false(g.debrief.is_open(), "no frozen beat")
-	assert_eq(h.game, g, "the swap waits for the upgrade rows")
+	# M64.5 (T2): the chat shipped before X1, so nothing holds the swap at the chapter's end.
 	var b6_lines: Array[String] = []
-	for l in g.session_runner.queued_lines():
-		b6_lines.append(l.text)
-	assert_false(b6_lines.is_empty(), "B6's take and after-pick lines are still waiting (real time)")
 	var swapped := false
-	for f in 600:
+	for f in 900:
+		if is_instance_valid(g) and not g.is_queued_for_deletion():
+			for l in g.session_runner.queued_lines():
+				if not b6_lines.has(l.text):
+					b6_lines.append(l.text)
 		h.terminal.finish()
-		await wait_process_frames(1)
+		await wait_physics_frames(1)
 		if h.game != g and h.game != null and is_instance_valid(h.game):
 			swapped = true
 			break
@@ -411,8 +476,10 @@ func test_a_live_b6_ships_the_chat_after_its_asks_then_s4_swaps_in() -> void:
 	var s4_lines: Array[String] = h.game.session_runner.said.duplicate()
 	for l in h.game.session_runner.queued_lines():
 		s4_lines.append(l.text)
-	assert_false(b6_lines.any(func(t: String) -> bool: return s4_lines.has(t)),
-			"B6's stale lines stay in B6: S4 opens on its own intro (the bot's S4 reactions)")
+	# M64.5: the swap comes at once now (the chat shipped before X1), so B6's unsaid take line is
+	# carried into the next chapter (M60b's carry), each line once.
+	for t in b6_lines:
+		assert_lte(s4_lines.count(t), 1, "carried at most once: %s" % t)
 	assert_eq(CampaignDB.road_first(), &"gameplay")
 	assert_false(ChangeDB.get_fork(&"fork_dash").is_answered(), "M63b: the dash is G5's")
 

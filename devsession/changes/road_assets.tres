@@ -7,7 +7,7 @@
 script = ExtResource("2")
 id = &"assets"
 title = "ASSETS"
-line = "looks first. ok. i'll go find some pixels."
+line = "looks first. ok. i'll go find some paint."
 tape = &"fight"
 tape_look = &"pixel"
 
@@ -15,7 +15,7 @@ tape_look = &"pixel"
 script = ExtResource("1")
 id = &"road_assets"
 title = "How it looks first"
-pitch = "Real art. Sprites, tiles, some colour. Same game, nicer to look at."
+pitch = "Real art, then your HUD: you place every piece. Same game, nicer to look at."
 kind = &"road"
 bump = &"patch"
 take = SubResource("take")

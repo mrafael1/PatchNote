@@ -49,6 +49,8 @@ var _fired: Array[bool] = []
 var _bound := {}   ## cue index -> true
 var _queue: Array[Line] = []
 var _free_at_msec := 0
+var _said_at_msec := 0     ## M64.5: when the last real-time line was let out, and its text
+var _said_text := ""
 ## M48b (PLAN 1.7.1): the transformation's bookkeeping. Sim-side and the same with skins on
 ## or off (Skins.reveal is a no-op without a look), so the lines never depend on the look.
 var _morphs := 0                ## `skin ... morph` cues fired (the first one morphs 3 s)
@@ -97,6 +99,11 @@ func say(line: Line) -> void:
 	if muted or line == null:
 		return
 	line = with_keys(line)
+	if _queue.is_empty() and _said_text != "":
+		# M64.5: the line on screen took the full read; one waits now: it ends at the busy read.
+		var busy := _said_at_msec + int((_said_text.length() / TYPE_CPS + busy_seconds(_said_text)) * 1000.0)
+		if busy < _free_at_msec and _held_at < 0:
+			_free_at_msec = busy
 	_queue.append(line)
 	line_queued.emit(line)
 
@@ -137,6 +144,17 @@ static func with_keys(line: Line, to_label := Callable()) -> Line:
 
 static func read_seconds(text: String) -> float:
 	return READ_BASE + READ_PER_CHAR * text.length()
+
+
+## M64.5 (owner, "lines a tad late"): a line with another one waiting behind it is read for this
+## long once typed (not the full read_seconds), so a backlog never pushes a line seconds past its
+## moment. Speech only (real time; nothing in the sim reads it).
+const BUSY_BASE := 0.7
+const BUSY_PER_CHAR := 0.02
+
+
+static func busy_seconds(text: String) -> float:
+	return minf(read_seconds(text), BUSY_BASE + BUSY_PER_CHAR * text.length())
 
 
 ## M63c (PLAN v10 0.10.5, "lines at play pace"): an item chapter (SessionDef.item) is paced. Its
@@ -189,7 +207,12 @@ func _process(_delta: float) -> void:
 	if now < _free_at_msec:
 		return
 	var line: Line = _queue.pop_front()
-	_free_at_msec = now + int(read_seconds(line.text) * 1000.0)
+	# M64.5: the slot is what the bubble needs (typed, then read); with lines waiting behind it the
+	# read is the short busy one, so the next line comes with its moment instead of after a backlog.
+	var read := busy_seconds(line.text) if not _queue.is_empty() else read_seconds(line.text)
+	_free_at_msec = now + int((line.text.length() / TYPE_CPS + read) * 1000.0)
+	_said_at_msec = now
+	_said_text = line.text
 	said.append(line.text)
 	line_said.emit(line)
 

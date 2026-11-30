@@ -9,7 +9,7 @@ extends Control
 ## frame's `plate`); a plate holding only the count is M48.6b's corner plate, pixel for pixel.
 ## A child of the host over the view's glass; presentation only (it reads the frame's snap).
 
-const INSET := 6          ## art px from the view's edges (CabinetLayout.PLATE: 18 design px)
+const INSET := 10         ## art px from the view's edges (CabinetLayout.PLATE: 30 design px; M64.5: was 6, too close)
 const PAD := 4            ## art px inside the plate, left and right
 const MID_R := 5          ## the small dash ring's radius (art px)
 const GAP := 7            ## between two pieces of one plate (a rule in the middle)

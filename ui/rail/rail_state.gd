@@ -13,6 +13,8 @@ extends RefCounted
 static func read(game: Node, peak: Dictionary) -> Dictionary:
 	var out := {"version": SaveGame.version().label(), "stage": 0, "title": ""}
 	var s := RunState.session
+	if s != null and s.roam:
+		out.version_note = GameHost.ROAM_PILL   # M64.5: the road's end roams while the finale is built (the marquee's pill only)
 	if s != null:
 		out.stage = s.stage
 		out.title = s.title
@@ -40,6 +42,10 @@ static func _count(game: Node, path: Dictionary) -> Dictionary:
 	var genre: Variant = game.get(&"genre") if game != null else null
 	var loop: Variant = genre.get(&"run_loop") if genre is Node and is_instance_valid(genre) else null
 	if s == null or loop == null or loop.goal == &"":
+		return d
+	if s.roam:   # M64.5: the road's end has no goal: the plate counts the kills up
+		d.on = true
+		d.n = RunState.kills
 		return d
 	var clear: bool = loop.has_end(SessionDef.CLEAR) and int(loop.enemy_total) >= 0
 	var survive: bool = loop.goal == SessionDef.SURVIVE

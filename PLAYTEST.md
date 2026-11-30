@@ -1,3 +1,22 @@
+# Next playtest (G15b): M64.5, the start, polished, on top of M64.4
+
+The rest of the flow review, plus your M64.4 notes. Start a new game (or `--autostart`) and play through to the end of the road.
+- **Lines on time.** In S0-S3 each line now comes with its moment: a line with another waiting behind it is read for a short time, not the full read, so they no longer pile up (S3's "three of them. aim and shoot." came 3.7 s after the enemies; now at once).
+- **The opening.** Say yes: the AI's joy ("yes! a player! i have a player!") comes right away, then the installer's question; the burst and "ok ok ok. stay there. i'm making the window." after your answer.
+- **The new chat comes before X1.** S3's "three for three" lines finish, the chat window opens, then the question and its cards in it.
+- **Old lines rewritten** (no fake gun, no walls to hook): see PLAN section 9 for the list; edit any.
+- **The look's bugs are on screen.** At the landing three red squares come in near you, and they look like you for as long as the AI talks about it ("that's you. why are they all you? fixing!"); the upside-down bug lasts through its line too.
+- **HUD sizes.** Pieces in the PANEL now fill their box (bigger hearts, ring and number); the corner plates sit further from the view's edge. Check BOTTOM, TOP and SIDE.
+- **Less chatter.** The generic reactions ("more coming.", "Ooh, that one.") stay quiet while a chapter's script runs.
+- **Labels and pitches.** The marquee reads "STAGE 1 · YOUR GENRE" (no S-number); the version only in its pill. New pitches on the X1 and genre cards; Arcade's P4 line ends "1 and 2 swap them. q too."
+- **The chat survives the cabinet.** What the AI said in the plain chat is still there once the cabinet builds itself.
+- **The road's end is in the game.** No cooking card: you roam your game, the AI says the road-end lines, the marquee's version pill reads "· finale in progress", the corner plate counts your kills (no clock), a few enemies wander in. Continue on a finished save lands there too.
+- **Visual fixes.** No empty box in the band (a dashed "drop here" while a pass is open); the rework and tray tips fit their box and stay off your ring; the pack's card line moves above the cards when your hand is a strip; Survival's dock says "open a crate: a new gun." / "batteries: 0 of 1 found"; a Haste card that changes nothing reads "still 5.5/s (lv 3: 6/s)"; the strip's place says it covers the arena's bottom.
+
+One-liners (defaults taken): joy before the installer, burst after it: right order? The rewritten lines: edit them? The road's end lines and "finale in progress": edit them? The strip stays an overlay (labelled), not a reserved band: fine?
+
+---
+
 # Next playtest (G15b): M64.4, flow fixes, on top of M64.3
 
 The flow review's fixes. Start a new game (or `--autostart`) and play through to the genre's show.

@@ -340,9 +340,75 @@ func set_dresser(d: RefCounted) -> void:
 	dress()
 	set_font_size(_font_size)
 	if d != null:
+		if _draws_rows():
+			_copy_history()   # M64.5 (T5): the chat so far stays in the cabinet's chat
 		d.call(&"attach", self)
 	else:
 		dock_input(null)
+
+
+## M64.5: the dresser draws every row itself (the cabinet's chat).
+func _draws_rows() -> bool:
+	return dresser != null and dresser.has_method(&"draws_rows") and bool(dresser.call(&"draws_rows"))
+
+
+var _history_copied := false
+
+
+## M64.5 (the flow review's T5): the cabinet's chat draws the terminal's raw rows; the lines said
+## since the chat upgrade live in the ChatPanel instead. Once, when the cabinet first dresses this
+## panel, each message (not the `$` commands: the build log starts at the cabinet) gets a raw twin (said in full, `ordered` and `history`, so rows() still lists
+## the original once) after the rows from before the upgrade, which row_nodes() then lists too: the
+## whole conversation stays, in order. Presentation only.
+func _copy_history() -> void:
+	if _history_copied or chat == null or _list == null:
+		return
+	_history_copied = true
+	for e: Variant in _order:
+		var row: Control = null
+		if e is String:
+			var t := e as String
+			if t.begins_with("[") and t.contains("@patchnotes"):
+				row = _history_label(Row.HEAD, t, &"dim")
+		elif is_instance_valid(e) and e is Label and _chat_owns(e as Node):
+			var l := e as Label
+			var kind := int(l.get_meta(&"kind", -1))
+			var text := String(l.get_meta(&"row_text", l.text))
+			if kind == Row.SYS:
+				row = _history_label(Row.SYS, text, &"dim")
+			elif kind == Row.YOU:
+				if text != "you> _" and text != "you>":
+					row = _history_label(Row.YOU, text, &"you")
+			elif kind == -1 and l.has_meta(&"row_prefix"):
+				row = _history_say(l.text, String(l.get_meta(&"tone", "text")) == "dim")
+			elif kind == -1 and l.has_meta(&"row_text"):
+				row = _history_label(Row.NOTE, String(l.get_meta(&"row_text")), &"note")
+		if row != null:
+			row.set_meta(&"ordered", true)
+			row.set_meta(&"history", true)
+			_list.add_child(row)
+
+
+func _history_label(kind: Row, text: String, tone: StringName) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tint(l, tone)
+	l.set_meta(&"kind", kind)
+	return l
+
+
+func _history_say(text: String, dim: bool) -> Control:
+	var row := HBoxContainer.new()
+	row.set_meta(&"kind", Row.SAY)
+	var l := Label.new()
+	l.name = "Text"
+	l.text = text
+	l.visible_characters = -1
+	l.clip_text = dim
+	_tint(l, &"dim" if dim else &"text")
+	row.add_child(l)
+	return row
 
 
 ## M48.5b: which body shows: the raw rows (raw, or dressed by the rail) or the ChatPanel. The
@@ -407,8 +473,9 @@ func row_nodes() -> Array[Node]:
 	var out: Array[Node] = []
 	if _list == null:
 		return out
+	var all := _draws_rows() and _history_copied   # M64.5 (T5): the cabinet shows the whole chat
 	for r in _list.get_children():
-		if not r.has_meta(&"pre_chat"):
+		if all or not r.has_meta(&"pre_chat"):
 			out.append(r)
 	return out
 

@@ -496,9 +496,9 @@ static var enter_hook := Callable()
 
 ## Where the campaign goes on (M43.2): the game, or the cooking screen once nothing
 ## playable is left and the next session is still cooking.
+## M64.5: a save at the cooking finale continues into the game too: the host roams the road's end
+## (Main.roams_live; PLAN 0.10.1 rule 1, no stage card).
 static func continue_target() -> String:
-	if CampaignDB.is_done() and CampaignDB.cooking() != null:
-		return CookingScreen.SCENE
 	return GAME_SCENE
 
 

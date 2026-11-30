@@ -1198,6 +1198,9 @@ func _pick(offer: PickOffer, index: int) -> void:
 		# M50.1a: no "good pick" each pack (the `picked n` cues speak).
 		return
 	if pick_line_due(picks):   # M50.7: fewer pick lines (presentation: speech is not hashed)
+		# M64.5 (the flow review's A4): a live host keeps the generic line out while a show's script runs.
+		if game != null and game.has_method(&"live_muted") and bool(game.call(&"live_muted", &"pick_line")):
+			return
 		_speak(Line.parse(PICK_LINES[(picks - 1) % PICK_LINES.size()]), 1)
 
 
