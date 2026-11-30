@@ -183,6 +183,9 @@ func test_hud_style_places_each_piece_per_style() -> void:
 ## chat); the chapter ends on P3's answer and ships the look alone (no style, no pass answer).
 func test_a4_row_then_a5_lands_piece_by_piece_then_another_then_keep() -> void:
 	SaveGame.go_inert()
+	SaveGame.ship(&"dash_classic", &"patch")   # M64.6: an older save that played the dash's chapter (its P3 teaches none)
+	SaveGame.ship(&"dashdir_move", &"patch")
+	(SaveGame.campaign().done as Array).append("s1_dash")
 	var g := await _game(LOOK1)
 	assert_true(Main.hud_held(RunState.session), "the chapter asks the HUD: none built yet")
 	assert_false(HudStyle.shown(HudStyle.HP))

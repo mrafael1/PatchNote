@@ -80,12 +80,10 @@ func _after_g2(order: Array[StringName]) -> void:
 
 
 func test_the_show_plays_last_after_the_look_whatever_g2_said() -> void:
-	# M64.2: an older save that put the genre first in G2 still gets the dash, the enemies and
-	# the look before the show (the HUD comes before the genre is explained).
+	# M64.2: an older save that put the genre first in G2 still gets the enemies and the look before
+	# the show (the HUD comes before the genre is explained). M64.6: no dash chapter (taught in P3).
 	_after_g2([&"genre", &"enemies", &"map", &"dash"] as Array[StringName])
-	assert_eq(CampaignDB.current().id, &"s1_dash", "the fixed order, not G2's")
-	CampaignDB.complete(CampaignDB.get_session(&"s1_dash"), ChangeDB.get_change(&"dash_classic"),
-			[ChangeDB.get_change(&"dashdir_aim")] as Array[Change])
+	assert_eq(CampaignDB.current().id, &"s1_enemies", "the fixed order, not G2's")
 	CampaignDB.complete(CampaignDB.get_session(&"s1_enemies"), ChangeDB.get_change(&"enemy_tank"))
 	assert_eq(CampaignDB.current().id, &"s1_look_late", "the look before the show")
 	CampaignDB.complete(CampaignDB.get_session(&"s1_look_late"), ChangeDB.get_change(&"look_pixel"))

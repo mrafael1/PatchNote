@@ -182,19 +182,18 @@ func test_the_items_play_in_list_order_whatever_an_older_save_answered_g2() -> v
 	# M64.2: no G2. The road is the dash, the enemies, the look, the show; a saved G2 order (an
 	# older save's) no longer routes; the map and S4 are off the road.
 	_after_g2([&"map", &"genre", &"dash", &"enemies"] as Array[StringName])
-	assert_eq(CampaignDB.current().id, DASH, "the dash first, not G2's first item")
-	CampaignDB.complete(CampaignDB.get_session(DASH), ChangeDB.get_change(&"dash_teleport"),
-			[ChangeDB.get_change(&"dashdir_move")] as Array[Change])
-	assert_eq(SaveGame.campaign_beat(), "g5_dash")
-	assert_eq(CampaignDB.current().id, ENEMIES, "then the enemies")
+	# M64.6: the dash's chapter is off the road too: the enemies first, the dash taught in the look's P3.
+	assert_eq(CampaignDB.current().id, ENEMIES, "the enemies first, not G2's first item")
 	CampaignDB.complete(CampaignDB.get_session(ENEMIES), ChangeDB.get_change(&"enemy_lancer"))
 	assert_eq(CampaignDB.current().id, LOOK_LATE, "then the look and the HUD, before the genre is shown")
+	CampaignDB.answer_fork(&"fork_dash", DashLesson.BASIC)   # its P3 ships the dash (a patch)
 	CampaignDB.complete(CampaignDB.get_session(LOOK_LATE), ChangeDB.get_change(&"look_pixel"))
 	assert_eq(CampaignDB.current().id, SHOW, "then YOUR GENRE's chapter")
 	CampaignDB.complete(CampaignDB.get_session(SHOW))
 	assert_eq(CampaignDB.current().id, &"s2_06_finale", "M64.4: the road ends on the finale (the map, S4-S6 are off the road)")
 	assert_false(CampaignDB.plays(CampaignDB.get_session(MAP)) or CampaignDB.plays(CampaignDB.get_session(S4)))
-	assert_eq(SaveGame.version().label(), "v0.5.4", "the genre's v0.5.0, then four patches (no map: no minor)")
+	assert_eq(SaveGame.version().label(), "v0.5.4", "the genre's v0.5.0, then four patches: the enemies, the dash in P3, the look, the show (no map: no minor)")
+	assert_eq(TitleOdometer.start_version(&"s2_06_finale").label(), "v0.5.4", "the odometer folds the dash's patch")
 	assert_eq(CampaignDB.get_session(S5).enemy_types(), [&"chaser", &"shooter", &"lancer"] as Array[StringName],
 			"S5 brings the enemy G3 picked (a jump still plays it)")
 
@@ -219,9 +218,9 @@ func test_a_played_map_still_passes_s4_by_and_counts_its_minor() -> void:
 func test_the_next_item_is_the_lists_next() -> void:
 	SaveGame.go_inert()
 	var places: Array[StringName] = [&"order_map", &"order_enemies", &"order_dash", &"order_genre"]
-	assert_eq(CampaignDB.next_item_index(places), CampaignDB.index_of(DASH), "M64.2: places about to ship route nothing")
-	assert_eq(CampaignDB.next_item_index(), CampaignDB.index_of(DASH), "list order")
-	assert_eq(CampaignDB.next_after(CampaignDB.get_session(GENRE), places).id, DASH)
+	assert_eq(CampaignDB.next_item_index(places), CampaignDB.index_of(ENEMIES), "M64.2: places about to ship route nothing (M64.6: no dash chapter)")
+	assert_eq(CampaignDB.next_item_index(), CampaignDB.index_of(ENEMIES), "list order")
+	assert_eq(CampaignDB.next_after(CampaignDB.get_session(GENRE), places).id, ENEMIES)
 	assert_eq(CampaignDB.next_after(CampaignDB.get_session(DASH), [&"dash_classic", &"dashdir_aim"] as Array[StringName]).id, ENEMIES,
 			"the chapter being completed is not next")
 

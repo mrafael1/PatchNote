@@ -188,6 +188,9 @@ func test_a_tool_plays_the_look_then_p2_then_p3() -> void:
 		pass_test("--skins=off")
 		return
 	SaveGame.ship(&"road_gameplay", &"patch")
+	SaveGame.ship(&"dash_classic", &"patch")   # M64.6: an older save that played the dash's chapter (its P3 teaches none)
+	SaveGame.ship(&"dashdir_move", &"patch")
+	(SaveGame.campaign().done as Array).append("s1_dash")
 	var g := await _game(LOOK_LATE)
 	assert_eq(HudStyle.unbuilt(), [&"hp", &"count", &"dash"] as Array[StringName], "the player HUD waits for P3")
 	await _to_p2(g)
@@ -370,6 +373,9 @@ func test_p2_under_reduce_flashing_answers_at_once() -> void:
 		pass_test("--skins=off")
 		return
 	SaveGame.ship(&"road_gameplay", &"patch")
+	SaveGame.ship(&"dash_classic", &"patch")   # M64.6: an older save that played the dash's chapter (its P3 teaches none)
+	SaveGame.ship(&"dashdir_move", &"patch")
+	(SaveGame.campaign().done as Array).append("s1_dash")
 	SaveGame.set_setting("reduce_flashing", true)
 	var gh := await _hosted(LOOK_LATE)
 	var g: Main = gh[0]
@@ -397,6 +403,9 @@ func test_p3_pieces_are_dragged_while_roaming_and_confirm_shows_in_the_chat() ->
 		pass_test("--skins=off")
 		return
 	SaveGame.ship(&"road_gameplay", &"patch")
+	SaveGame.ship(&"dash_classic", &"patch")   # M64.6: an older save that played the dash's chapter (its P3 teaches none)
+	SaveGame.ship(&"dashdir_move", &"patch")
+	(SaveGame.campaign().done as Array).append("s1_dash")
 	SaveGame.set_setting("reduce_flashing", true)
 	var gh := await _hosted(LOOK_LATE)
 	var g: Main = gh[0]
@@ -724,6 +733,9 @@ func test_a_save_resumes_at_the_pass_it_was_in() -> void:
 	if Skins.disabled:
 		return
 	SaveGame.ship(&"road_gameplay", &"patch")
+	SaveGame.ship(&"dash_classic", &"patch")   # M64.6: an older save that played the dash's chapter (its P3 teaches none)
+	SaveGame.ship(&"dashdir_move", &"patch")
+	(SaveGame.campaign().done as Array).append("s1_dash")
 	var g := await _game(LOOK_LATE)
 	assert_eq(g.flow_asks.picks.size(), 2, "the look's pass is restored")
 	assert_true(Skins.is_on(&"player") and Skins.ui_waiting(), "the look whole, the frame still waiting for P2")

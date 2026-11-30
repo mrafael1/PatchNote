@@ -51,10 +51,12 @@ func _reset() -> void:
 		Settings.set_value(key, 0)
 
 
-func _hosted(id: StringName, path := &"") -> GameHost:
+func _hosted(id: StringName, path := &"", dash := false) -> GameHost:
 	SaveGame.go_inert()
 	if path != &"":
 		assert_true(CampaignDB.answer_fork(&"fork_path", path))
+	if dash:
+		SaveGame.ship(&"dash_classic", &"patch")   # M64.6: a save that has its dash (its P3 teaches none)
 	CampaignDB.active = true
 	assert_true(CampaignDB.jump_to(id))
 	Main.next_seed = 7
@@ -336,7 +338,7 @@ func test_autos_xp_bar_is_a_strip_or_joins_its_cartridges() -> void:
 ## s1_look hosted in the cabinet up to P2 (M64.3: fork_hud_base open), the setup showing it as a
 ## live chapter would.
 func _to_a4(live: bool) -> GameHost:
-	var h := await _hosted(LOOK1)
+	var h := await _hosted(LOOK1, &"", true)
 	var g := h.game
 	assert_gte(await _until_open(g), 0)
 	assert_true(g.flow_asks.answer_id(&"look_pixel"))

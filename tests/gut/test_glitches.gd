@@ -378,8 +378,8 @@ func test_a_save_sees_three_glitches_at_most() -> void:
 			if accident:
 				count += 1
 				which.append("%s:%s" % [s.id, c.target])
-	assert_eq(which, ["s1_dash:glitch_inverted"] as Array[String],
-			"M64.4: S5 and S6 are off the road too: the dash's flip is the road's one glitch")
+	assert_eq(which, [] as Array[String],
+			"M64.4: S5 and S6 are off the road; M64.6: the dash's chapter too: no glitch is left on the road")
 	assert_lte(count, EventPlayer.MAX_GLITCHES)
 
 

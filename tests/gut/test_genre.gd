@@ -138,7 +138,7 @@ func test_gameplay_first_plays_the_genre_right_after_x1() -> void:
 	_after_x1(&"road_gameplay")
 	assert_eq(CampaignDB.current().id, GENRE, "G1 right after X1")
 	CampaignDB.complete(CampaignDB.get_session(GENRE), ChangeDB.get_change(&"path_auto"))
-	assert_eq(CampaignDB.current().id, &"s1_dash", "then the items (M64.2: the dash first)")
+	assert_eq(CampaignDB.current().id, &"s1_enemies", "then the items (M64.6: the enemies; the dash is taught in P3)")
 	assert_eq(SaveGame.campaign_beat(), "g1_genre")
 	assert_eq(CampaignDB.number_of(CampaignDB.get_session(S4)), 4, "S4 is still S4")
 
@@ -149,7 +149,7 @@ func test_assets_first_plays_the_genre_right_after_the_look() -> void:
 	CampaignDB.complete(CampaignDB.get_session(LOOK1), ChangeDB.get_change(&"look_pixel"))
 	assert_eq(CampaignDB.current().id, GENRE, "then G1, right after A6")
 	CampaignDB.complete(CampaignDB.get_session(GENRE), ChangeDB.get_change(&"path_survival"))
-	assert_eq(CampaignDB.current().id, &"s1_dash", "M63b: then the items (M64.2: the dash first)")
+	assert_eq(CampaignDB.current().id, &"s1_enemies", "M63b: then the items (M64.6: the enemies; the dash was taught in the look's P3)")
 
 
 func test_s7_is_passed_by_once_the_genre_is_picked_and_its_door_beat_moves_to_s8() -> void:
@@ -230,7 +230,7 @@ func test_g2_is_never_asked_and_the_chapter_ends_after_the_genre() -> void:
 		await wait_physics_frames(1)
 	assert_true(g.session_over(), "the chapter ends after its one answer")
 	assert_eq(g.session_outcome(), &"won")
-	assert_true(_heard(g, said, "the dash first"), "the closing line names the fixed order")
+	assert_true(_heard(g, said, "something to shoot at"), "the closing line names what comes next (M64.6: the enemies)")
 	assert_eq(_ids(g.flow_asks.shipped_picks()), [&"path_survival"] as Array[StringName])
 	assert_eq(g.flow_asks.asked.size(), 1)
 	assert_eq(CampaignDB.start_order(), [] as Array[StringName], "nothing saved before the chapter ships")

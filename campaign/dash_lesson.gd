@@ -105,9 +105,10 @@ func _on_ask_opened(f: Fork) -> void:
 	_start(false)
 
 
-## FlowAsks.finish_hold: nothing more to ask. FLAT skipped P3, so the lesson plays now.
+## FlowAsks.finish_hold: nothing more to ask. FLAT skipped P3 (or a resumed chapter restored P3's
+## answer from before the dash existed), so the lesson plays now, without the HUD step.
 func _finish_hold() -> bool:
-	if state == IDLE and needed() and PLAYER_FORK in asks.skipped():
+	if state == IDLE and needed() and (PLAYER_FORK in asks.skipped() or asks.last_pick(PLAYER_FORK) != null):
 		_start(true)
 	return holding()
 

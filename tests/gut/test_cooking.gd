@@ -175,6 +175,8 @@ func test_the_cooking_screen_shows_a_cooking_session_and_writes_nothing() -> voi
 	for i in CampaignDB.size():   # M63a: the save's own way through (S7 passed by after the genre)
 		if CampaignDB.is_done():
 			break
+		if DashLesson.teaches(CampaignDB.current()) and not ChangeDB.get_fork(&"fork_dash").is_answered():
+			CampaignDB.answer_fork(&"fork_dash", DashLesson.BASIC)   # M64.6: its P3 ships the dash (a patch)
 		CampaignDB.complete(CampaignDB.current())
 	# M64.4: the finale cooks (s2_06_finale, M65): the road ends on its card.
 	assert_eq(CookingScreen.after_campaign_scene(), CookingScreen.SCENE)

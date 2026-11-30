@@ -69,6 +69,8 @@ func _done(id: StringName, road := &"") -> void:
 		ids = [road]
 	for c: StringName in ids:
 		list.append(ChangeDB.get_change(c))
+	if DashLesson.teaches(CampaignDB.get_session(id)) and not ChangeDB.get_fork(&"fork_dash").is_answered():
+		CampaignDB.answer_fork(&"fork_dash", DashLesson.BASIC)   # M64.6: its P3 ships the dash
 	CampaignDB.complete(CampaignDB.get_session(id), list[0] if not list.is_empty() else null, list.slice(1))
 
 
@@ -138,6 +140,7 @@ func test_the_road_is_whole_with_no_g2_no_map_and_one_look_per_road() -> void:
 	for s in CampaignDB.campaign.sessions:
 		assert_false(&"fork_start" in s.asked_forks(), "%s never asks where to start" % s.id)
 	assert_true(CampaignDB.get_session(MAP).off_road and CampaignDB.get_session(S4).off_road, "the map and S4 are out of the flow")
+	assert_true(CampaignDB.get_session(DASH).off_road, "M64.6: the dash's chapter too (taught in P3)")
 	assert_eq(CampaignDB.get_session(MAP).problems(), [] as Array[String], "the map's chapter is still whole (jumps, older saves)")
 	var ids: Array[StringName] = []
 	for s in CampaignDB.campaign.sessions:
@@ -164,7 +167,7 @@ func test_the_road_is_whole_with_no_g2_no_map_and_one_look_per_road() -> void:
 func test_the_gameplay_road_plays_the_dash_the_enemies_the_look_then_the_show() -> void:
 	CampaignDB.active = true
 	var played := _walk(&"road_gameplay", FINALE)
-	assert_eq(played, BASICS + ([GENRE, DASH, ENEMIES, LOOK_LATE, SHOW] as Array[StringName]))
+	assert_eq(played, BASICS + ([GENRE, ENEMIES, LOOK_LATE, SHOW] as Array[StringName]), "M64.6: no dash chapter")
 	assert_eq(CampaignDB.current().id, FINALE, "M64.4: then the road ends (S5, S6, S9-S11 off the road); the look is not asked again")
 	assert_true(CampaignDB.is_done(), "the finale cooks")
 	assert_true(CampaignDB.replaced(CampaignDB.get_session(LOOK2)))
@@ -177,7 +180,7 @@ func test_the_gameplay_road_plays_the_dash_the_enemies_the_look_then_the_show() 
 func test_the_assets_road_plays_the_look_first_and_never_again() -> void:
 	CampaignDB.active = true
 	var played := _walk(&"road_assets", FINALE)
-	assert_eq(played, BASICS + ([LOOK1, GENRE, DASH, ENEMIES, SHOW] as Array[StringName]))
+	assert_eq(played, BASICS + ([LOOK1, GENRE, ENEMIES, SHOW] as Array[StringName]), "M64.6: no dash chapter")
 	assert_eq(CampaignDB.current().id, FINALE)
 	assert_false(CampaignDB.on_road(CampaignDB.get_session(LOOK_LATE)), "the late look is the gameplay road's")
 
@@ -191,8 +194,8 @@ func test_the_road_as_each_chapter_ships_its_road() -> void:
 	assert_eq(CampaignDB.next_after(s3, [&"road_gameplay"] as Array[StringName]).id, GENRE)
 	assert_eq(CampaignDB.next_after(s3, [&"road_assets"] as Array[StringName]).id, LOOK1)
 	_done(S3, &"road_gameplay")
-	assert_eq(CampaignDB.next_after(CampaignDB.get_session(GENRE), [&"path_auto"] as Array[StringName]).id, DASH)
-	assert_eq(CampaignDB.next_item_index(), CampaignDB.index_of(DASH), "list order: the dash first")
+	assert_eq(CampaignDB.next_after(CampaignDB.get_session(GENRE), [&"path_auto"] as Array[StringName]).id, ENEMIES)
+	assert_eq(CampaignDB.next_item_index(), CampaignDB.index_of(ENEMIES), "list order: the enemies first (M64.6: no dash chapter)")
 
 
 # --- Older saves ------------------------------------------------------------------------------
@@ -209,8 +212,9 @@ func test_an_older_save_mid_road_in_its_own_order_goes_on() -> void:
 	SaveGame.set_campaign_position(CampaignDB.index_of(MAP), MAP)
 	assert_eq(CampaignDB.start_order(), [&"enemies", &"map", &"dash", &"genre"] as Array[StringName], "its order still loads")
 	assert_eq(CampaignDB.current().id, MAP, "a save standing at the map still plays it")
-	assert_eq(_walk(&"", FINALE), [MAP, DASH, LOOK_LATE, SHOW] as Array[StringName],
-			"then the dash it left behind, the look, the show; never S4")
+	assert_eq(_walk(&"", FINALE), [MAP, LOOK_LATE, SHOW] as Array[StringName],
+			"then the look (M64.6: its P3 teaches the dash it left behind), the show; never S4")
+	assert_eq(Unlocks.take(&"fork_dash"), &"classic")
 	assert_eq(CampaignDB.current().id, FINALE)
 
 
@@ -222,8 +226,8 @@ func test_an_older_save_that_skipped_the_map_never_gets_it() -> void:
 	_done(GENRE)
 	for id in [&"order_dash", &"order_map", &"order_enemies", &"order_genre"]:
 		SaveGame.ship(id, &"patch")
-	assert_eq(CampaignDB.current().id, DASH)
-	assert_eq(_walk(&"", FINALE), [DASH, ENEMIES, LOOK_LATE, SHOW] as Array[StringName])
+	assert_eq(CampaignDB.current().id, ENEMIES, "M64.6: the dash's chapter is off the road")
+	assert_eq(_walk(&"", FINALE), [ENEMIES, LOOK_LATE, SHOW] as Array[StringName])
 
 
 func test_an_older_save_past_the_road_gets_its_look_once_before_s9() -> void:
