@@ -109,7 +109,8 @@ func name_size() -> int:
 
 ## The chat's parts in this control's own px (CabinetLayout.chat_parts, with the pills on show).
 func parts() -> Dictionary:
-	return CabinetLayout.chat_parts(Rect2(Vector2.ZERO, size), art(), pill_rows(), has_head(), pill_h())
+	return CabinetLayout.chat_parts(Rect2(Vector2.ZERO, size), art(), pill_rows(), has_head(), pill_h(),
+			not log_rows().is_empty())   # M64.3: no `$` row, no empty build-log strip
 
 
 ## M64.3 (PLAN v10.1 0.11.3): how the open ask's propositions are drawn: &"" pills (as before),
@@ -686,7 +687,8 @@ func _draw() -> void:
 		cap(self, x + 5.0 * a, live_y, clip(LIVE, head.end.x - 2.0 * a - x - 5.0 * a), CabinetArt.c(&"c_live"))
 	# The build log: the last `$` rows.
 	var lg: Rect2 = p.log
-	CabinetArt.draw9_rect(self, &"chat_log", lg, a)
+	if lg.size.y > 0.0:
+		CabinetArt.draw9_rect(self, &"chat_log", lg, a)
 	var sigil_w := text_w("$ ")
 	var lrows := log_rows()
 	for i in lrows.size():

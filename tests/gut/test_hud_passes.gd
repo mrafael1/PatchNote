@@ -397,6 +397,20 @@ func test_p3_pieces_are_dragged_while_roaming_and_confirm_shows_in_the_chat() ->
 	assert_eq(setup.tray, [&"hp", &"count", &"dash"] as Array[StringName], "life, kills and dash side by side")
 	assert_true(setup.said.has("your life.") and setup.said.has("your dash."))
 	assert_false(g.chat_ask.is_open(), "no CONFIRM while a piece waits")
+	# M64.3 fix: while the pieces wait, the panel's room is open in every layout and its zone is
+	# clear of the AI's bubble (it was drawn over the full-width bubble on BOTTOM and TOP).
+	var picked := HudStyle.layout()
+	for id: StringName in HudStyle.LAYOUTS:
+		HudStyle.set_layout(id)
+		cab.refresh()
+		await wait_process_frames(2)
+		assert_true(cab.panel_used(), "%s: the panel's room is open while arranging" % id)
+		var z := setup.zone_of(HudStyle.IN_PANEL, &"dash")
+		assert_gt(z.size.x, 0.0)
+		assert_false(z.intersects(cab.layout.cap as Rect2), "%s: the panel's zone is clear of the bubble" % id)
+	HudStyle.set_layout(picked)
+	cab.refresh()
+	await wait_process_frames(2)
 	# Drag life to the top right corner, kills onto the player, dash into the panel.
 	var slot: Vector2 = setup.tray_slots()[&"hp"]
 	assert_eq(setup.piece_at(slot), &"hp")
@@ -416,6 +430,22 @@ func test_p3_pieces_are_dragged_while_roaming_and_confirm_shows_in_the_chat() ->
 			break
 		await wait_process_frames(1)
 	assert_eq(h.terminal.ask_style, &"confirm", "drawn large")
+	# M64.3 fix: while the CONFIRM is up, the AI's chatter stays out of the chat (an important line
+	# still comes through); Reactions itself is untouched.
+	assert_true(g.chat_ask.on_screen())
+	var chatter := Line.new()
+	chatter.text = "You dodge well."
+	g.reactions.line_said.emit(chatter, 1)
+	assert_false(g.mascot._current == chatter or g.mascot.pending_lines(0).has(chatter), "no chatter under the ask")
+	var warn := Line.new()
+	warn.text = "Watch out."
+	g.reactions.line_said.emit(warn, 3)
+	assert_true(g.mascot._current == warn or g.mascot.pending_lines(0).has(warn), "a priority 3 line still speaks")
+	# The empty build-log strip is gone (no `$` row): the messages start under the header.
+	var chat_view: Node = cab.get(&"chat_view")
+	if chat_view != null:
+		var cp: Dictionary = chat_view.call(&"parts")
+		assert_eq((cp.log as Rect2).size.y, 0.0, "no `$` row: no build-log strip")
 	# A placed piece can be picked up again from where it sits.
 	await wait_process_frames(2)
 	var box := setup.piece_box(&"hp")
@@ -532,6 +562,11 @@ func test_chat_buttons_answer_by_click_or_number() -> void:
 	assert_false(ask.press(1))
 	ask.close(0)
 	assert_false(ask.is_open())
+	var with_log := CabinetLayout.chat_parts(Rect2(0, 0, 370, 876), 3.0, 0)
+	var no_log := CabinetLayout.chat_parts(Rect2(0, 0, 370, 876), 3.0, 0, true, CabinetLayout.CHAT_PILL, false)
+	assert_eq((no_log.log as Rect2).size.y, 0.0, "no `$` row: the build log takes no room")
+	assert_eq((no_log.messages as Rect2).position.y, (no_log.header as Rect2).end.y)
+	assert_gt((no_log.messages as Rect2).size.y, (with_log.messages as Rect2).size.y)
 	assert_eq(CabinetLayout.chat_parts(Rect2(0, 0, 370, 876), 3.0, 1, true, CabinetLayout.CHAT_CONFIRM).pills.size.y,
 			roundf((CabinetLayout.CHAT_CONFIRM + 1) * 3.0), "the CONFIRM row is the large one")
 

@@ -191,14 +191,15 @@ static func layout_for(window: Vector2, panel := false, id: StringName = &"botto
 ## M48.6c: the chat column's parts for the chat rect `chat` (window px) at `art` screen px per
 ## art px, with `pill_rows` rows of reply pills: {inner, header, log, messages, pills, input},
 ## stacked top to bottom inside the frame's ring, never overlapping, on whole px. With no pill
-## the pills rect is empty and the messages take its room.
-static func chat_parts(chat: Rect2, art: float, pill_rows: int, head := true, pill_h := CHAT_PILL) -> Dictionary:
+## the pills rect is empty and the messages take its room. M64.3 fix: `log_on` false (no `$` row
+## to show): the build log is zero tall and the messages start under the header.
+static func chat_parts(chat: Rect2, art: float, pill_rows: int, head := true, pill_h := CHAT_PILL, log_on := true) -> Dictionary:
 	var a := art
 	var inner := chat.grow(-roundf(CHAT_RING * a))
 	var out := {"inner": inner}
 	# M62c: `head` false (the side column): no header, the host card above the chat is its head.
 	out.header = Rect2(inner.position, Vector2(inner.size.x, roundf(CHAT_HEAD * a) if head else 0.0))
-	out.log = Rect2(Vector2(inner.position.x, out.header.end.y), Vector2(inner.size.x, roundf(CHAT_LOG * a)))
+	out.log = Rect2(Vector2(inner.position.x, out.header.end.y), Vector2(inner.size.x, roundf(CHAT_LOG * a) if log_on else 0.0))
 	var input_h := roundf(CHAT_INPUT * a)
 	var pad := roundf(CHAT_PAD * a)
 	out.input = Rect2(Vector2(inner.position.x + pad, inner.end.y - pad - input_h), Vector2(inner.size.x - 2.0 * pad, input_h))

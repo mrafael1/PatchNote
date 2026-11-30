@@ -35,6 +35,11 @@ func is_open() -> bool:
 	return _open
 
 
+## The buttons are up in a real chat (a live host's terminal), not just open for keys and tests.
+func on_screen() -> bool:
+	return _open and _shown and terminal != null and is_instance_valid(terminal)
+
+
 ## Shows `p_labels` as the chat's propositions: `confirm` draws one large CONFIRM, else wide
 ## buttons. No terminal: nothing shows, but the ask is open for keys and tests. `wait`: the
 ## buttons show once it returns false.

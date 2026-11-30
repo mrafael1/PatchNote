@@ -564,6 +564,8 @@ func path_kind() -> StringName:
 func panel_used() -> bool:
 	if HudStyle.panel():
 		return true
+	if setup != null and is_instance_valid(setup) and bool(setup.call(&"reserves_panel")):
+		return true   # M64.3: a pass is arranging a piece that may go in the panel: its room shows
 	return HudStyle.assigned(HudStyle.AMMO) == HudStyle.IN_PANEL and HudKit.rounds_of(snap).kind != &""
 
 

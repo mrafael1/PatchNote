@@ -377,6 +377,18 @@ func begin_arrange(fork_id: StringName, pieces: Array[StringName]) -> void:
 	queue_redraw()
 
 
+## M64.3 fix: while a pass arranges a piece that may go in the panel (life, kills, dash, the
+## ammo), the frame keeps the panel's room open (CabinetFrame.panel_used): the caption gives it up
+## and the empty panel shows where the piece would land, so its drop zone never covers the bubble.
+func reserves_panel() -> bool:
+	if step != ARRANGE:
+		return false
+	for p in arranging:
+		if p != GENRE_PIECE:
+			return true
+	return false
+
+
 ## Piece `p` has no place yet in this pass (P3: not built; P4: the genre's UI never placed, or the
 ## ammo not built). On a rework everything is placed already.
 func _fresh(p: StringName) -> bool:

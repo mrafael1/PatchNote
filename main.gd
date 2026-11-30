@@ -211,7 +211,13 @@ func _ready() -> void:
 		session_runner.line_said.connect(func(line: Line) -> void:
 			# M63c: a paced line (an item chapter) takes the stage at once: its step is on screen now.
 			mascot.say(line, SessionRunner.PRIORITY, session_runner.paced()))
-		reactions.line_said.connect(func(line: Line, priority: int) -> void: mascot.say(line, priority))
+		reactions.line_said.connect(func(line: Line, priority: int) -> void:
+			# M64.3 fix: while a chat ask is up on screen, the AI's chatter stays out of the chat (it would
+			# land between the question and its buttons). Presentation only: Reactions decided and
+			# logged the line on game time as before; a tool has no terminal, so nothing changes there.
+			if priority < 3 and chat_ask != null and chat_ask.on_screen():
+				return
+			mascot.say(line, priority))
 		rule_book = RuleBook.new()
 		rule_book.name = "RuleBook"
 		rule_book.game = self
