@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"kills_10"
 trigger = "kills_at_least 10"
-lines = PackedStringArray("happy: Ten!", "proud: That's ten.")
+lines = PackedStringArray("happy: ten!", "proud: that's ten.")
 priority = 1
 cooldown = 30.0
 once_per_session = true

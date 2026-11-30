@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"first_hit"
 trigger = "player_hit"
-lines = PackedStringArray("surprised: Ow!", "worried: You okay?")
+lines = PackedStringArray("surprised: ow!", "worried: you okay?")
 priority = 1
 cooldown = 30.0
 once_per_session = true

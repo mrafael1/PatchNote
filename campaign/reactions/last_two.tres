@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"last_two"
 trigger = "last_few 2"
-lines = PackedStringArray("proud: Two left. Finish it.")
+lines = PackedStringArray("proud: two left. finish it.")
 priority = 2
 cooldown = 30.0
 once_per_session = true

@@ -11,6 +11,7 @@ const S4 := &"s1_04_level"
 const S5 := &"s1_05_wrong"
 const S6 := &"s1_06_playground"
 const S9 := &"s2_03_paint"
+const FINALE := &"s2_06_finale"   # M64.4: the road ends after the show on the finale's cooking card
 const LOOK1 := &"s1_look"
 const LOOK_LATE := &"s1_look_late"
 const LOOK2 := &"s2_look"
@@ -147,7 +148,7 @@ func test_the_road_is_whole_with_no_g2_no_map_and_one_look_per_road() -> void:
 	var late := CampaignDB.get_session(LOOK_LATE)
 	assert_eq([late.road, late.stage, late.flow], [&"gameplay", 1, true])
 	assert_eq(late.asked_forks(), CampaignDB.get_session(LOOK1).asked_forks(), "the same asks as the assets road's look")
-	assert_true(late.intro[0].contains("HUD"), "the AI says the HUD comes first: %s" % late.intro[0])
+	assert_true(late.intro[0].contains("hud"), "the AI says the HUD comes first: %s" % late.intro[0])
 	assert_eq(CampaignDB.get_session(LOOK2).replaced_by, LOOK_LATE, "Stage 2's look is passed by once this one is done")
 	# P1: no look chapter lands the frame, the chat or the mascot.
 	for id in [LOOK1, LOOK_LATE, LOOK2]:
@@ -162,9 +163,10 @@ func test_the_road_is_whole_with_no_g2_no_map_and_one_look_per_road() -> void:
 
 func test_the_gameplay_road_plays_the_dash_the_enemies_the_look_then_the_show() -> void:
 	CampaignDB.active = true
-	var played := _walk(&"road_gameplay", S9)
-	assert_eq(played, BASICS + ([GENRE, DASH, ENEMIES, LOOK_LATE, SHOW, S5, S6] as Array[StringName]))
-	assert_eq(CampaignDB.current().id, S9, "then today's late sessions; the look is not asked again")
+	var played := _walk(&"road_gameplay", FINALE)
+	assert_eq(played, BASICS + ([GENRE, DASH, ENEMIES, LOOK_LATE, SHOW] as Array[StringName]))
+	assert_eq(CampaignDB.current().id, FINALE, "M64.4: then the road ends (S5, S6, S9-S11 off the road); the look is not asked again")
+	assert_true(CampaignDB.is_done(), "the finale cooks")
 	assert_true(CampaignDB.replaced(CampaignDB.get_session(LOOK2)))
 	assert_eq(CampaignDB.look_pick(), &"pixel")
 	assert_false(ChangeDB.get_fork(&"fork_start").is_answered(), "G2 was never asked")
@@ -174,9 +176,9 @@ func test_the_gameplay_road_plays_the_dash_the_enemies_the_look_then_the_show() 
 
 func test_the_assets_road_plays_the_look_first_and_never_again() -> void:
 	CampaignDB.active = true
-	var played := _walk(&"road_assets", S9)
-	assert_eq(played, BASICS + ([LOOK1, GENRE, DASH, ENEMIES, SHOW, S5, S6] as Array[StringName]))
-	assert_eq(CampaignDB.current().id, S9)
+	var played := _walk(&"road_assets", FINALE)
+	assert_eq(played, BASICS + ([LOOK1, GENRE, DASH, ENEMIES, SHOW] as Array[StringName]))
+	assert_eq(CampaignDB.current().id, FINALE)
 	assert_false(CampaignDB.on_road(CampaignDB.get_session(LOOK_LATE)), "the late look is the gameplay road's")
 
 
@@ -207,9 +209,9 @@ func test_an_older_save_mid_road_in_its_own_order_goes_on() -> void:
 	SaveGame.set_campaign_position(CampaignDB.index_of(MAP), MAP)
 	assert_eq(CampaignDB.start_order(), [&"enemies", &"map", &"dash", &"genre"] as Array[StringName], "its order still loads")
 	assert_eq(CampaignDB.current().id, MAP, "a save standing at the map still plays it")
-	assert_eq(_walk(&"", S9), [MAP, DASH, LOOK_LATE, SHOW, S5, S6] as Array[StringName],
+	assert_eq(_walk(&"", FINALE), [MAP, DASH, LOOK_LATE, SHOW] as Array[StringName],
 			"then the dash it left behind, the look, the show; never S4")
-	assert_eq(CampaignDB.current().id, S9)
+	assert_eq(CampaignDB.current().id, FINALE)
 
 
 func test_an_older_save_that_skipped_the_map_never_gets_it() -> void:
@@ -221,7 +223,7 @@ func test_an_older_save_that_skipped_the_map_never_gets_it() -> void:
 	for id in [&"order_dash", &"order_map", &"order_enemies", &"order_genre"]:
 		SaveGame.ship(id, &"patch")
 	assert_eq(CampaignDB.current().id, DASH)
-	assert_eq(_walk(&"", S9), [DASH, ENEMIES, LOOK_LATE, SHOW, S5, S6] as Array[StringName])
+	assert_eq(_walk(&"", FINALE), [DASH, ENEMIES, LOOK_LATE, SHOW] as Array[StringName])
 
 
 func test_an_older_save_past_the_road_gets_its_look_once_before_s9() -> void:
@@ -232,8 +234,10 @@ func test_an_older_save_past_the_road_gets_its_look_once_before_s9() -> void:
 	for id in [GENRE, ENEMIES, MAP, DASH, SHOW]:
 		_done(id)
 	SaveGame.set_campaign_position(CampaignDB.index_of(S5), S5)
-	assert_eq(_walk(&"", S9), [S5, S6, LOOK2] as Array[StringName], "the late Stage 1 look is not gone back to")
-	assert_eq(CampaignDB.current().id, S9)
+	# M64.4: a save standing at S5 past the show: S5 and S6 are off the road now, so the look
+	# it missed, then the road's end.
+	assert_eq(_walk(&"", FINALE), [LOOK2] as Array[StringName], "the late Stage 1 look is not gone back to")
+	assert_eq(CampaignDB.current().id, FINALE)
 	assert_eq(CampaignDB.look_pick(), &"pixel")
 
 

@@ -148,7 +148,7 @@ func test_x1_assets_plays_the_look_right_after_s3() -> void:
 	CampaignDB.complete(CampaignDB.get_session(LOOK1), ChangeDB.get_change(&"look_pixel"))
 	assert_eq(CampaignDB.current().id, &"s1_genre", "then the genre (M63a), S4 onward, the look on")
 	assert_eq(CampaignDB.look_pick(), &"pixel")
-	assert_eq(CampaignDB.next_after(CampaignDB.get_session(S8)).id, S9, "no second look chapter")
+	assert_eq(CampaignDB.next_after(CampaignDB.get_session(S8)).id, &"s2_06_finale", "no second look chapter (M64.4: S9 is off the road)")
 
 
 func test_x1_gameplay_and_a_save_with_no_road_land_the_look_before_s9() -> void:
@@ -160,7 +160,7 @@ func test_x1_gameplay_and_a_save_with_no_road_land_the_look_before_s9() -> void:
 	assert_eq(CampaignDB.next_after(CampaignDB.get_session(S3)).id, &"s1_genre", "M63a: the genre on either road")
 	assert_eq(CampaignDB.next_after(CampaignDB.get_session(S8)).id, LOOK2)
 	CampaignDB.complete(CampaignDB.get_session(LOOK2), ChangeDB.get_change(&"look_flat"))
-	assert_eq(CampaignDB.current().id, S9)
+	assert_eq(CampaignDB.current().id, &"s2_06_finale", "M64.4: S9 is off the road; the road ends")
 	assert_eq(CampaignDB.look_pick(), &"flat")
 
 
@@ -178,7 +178,7 @@ func test_a_save_index_passes_road_chapters_by() -> void:
 	camp.done = [String(S3), "s1_genre", "s1_enemies", "s1_dash"]
 	assert_eq(CampaignDB.current().id, &"s1_look_late", "M64.2: no map chapter: the gameplay road's look next")
 	camp.done = [String(S3), "s1_genre", "s1_enemies", "s1_map", "s1_dash", "s1_look_late"]
-	assert_eq(CampaignDB.current().id, &"s1_05_wrong", "S4 is off the road (no genre picked here: no show)")
+	assert_eq(CampaignDB.current().id, &"s2_02_day_one", "S4 to S6 are off the road (M64.4); no genre picked here: no show, so S8")
 
 
 func test_the_session_numbers_skip_the_look_chapters() -> void:

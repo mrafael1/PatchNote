@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"camping"
 trigger = "camping"
-lines = PackedStringArray("thinking: That corner again?", "thinking: I see you hiding.", "thinking: Comfy there?")
+lines = PackedStringArray("thinking: that corner again?", "thinking: i see you hiding.", "thinking: comfy there?")
 priority = 1
 cooldown = 40.0
 once_per_session = false

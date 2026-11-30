@@ -106,11 +106,11 @@ func test_a_save_with_next_reads_the_id() -> void:
 	_load({"index": 9, "done": _done(7) + ["s2_01_tryout", "s2_02_day_one"], "next": ""})
 	assert_eq(CampaignDB.current().id, &"s2_look", "M62a: after S8 (no road picked) the look lands")
 	_load({"index": 9, "done": _done(7) + ["s2_01_tryout", "s2_02_day_one", "s2_look"], "next": ""})
-	assert_eq(CampaignDB.current().id, &"s2_03_paint", "M48b: then S9")
+	assert_eq(CampaignDB.current().id, &"s2_06_finale", "M64.4: then the road ends (S9-S11 off the road)")
 	_load({"index": 10, "done": _done(7) + ["s2_01_tryout", "s2_02_day_one", "s2_03_paint"], "next": ""})
-	assert_eq(CampaignDB.current().id, &"s2_04_levels", "M50.3c: after S9 comes S10")
+	assert_eq(CampaignDB.current().id, &"s2_06_finale", "M64.4: a save past S9 lands on the road's end")
 	_load({"index": 11, "done": _done(7) + ["s2_01_tryout", "s2_02_day_one", "s2_03_paint", "s2_04_levels"], "next": ""})
-	assert_eq(CampaignDB.current().id, &"s2_05_depth", "M51: after S10 comes S11")
+	assert_eq(CampaignDB.current().id, &"s2_06_finale", "M64.4: a save past S10 too")
 	_load({"index": 12, "done": _done(7) + ["s2_01_tryout", "s2_02_day_one", "s2_03_paint", "s2_04_levels",
 			"s2_05_depth"], "next": ""})
 	assert_true(CampaignDB.is_done(), "next \"\": after the furthest done")
@@ -177,7 +177,7 @@ func test_the_end_of_stage_1_save_continues_at_s7_with_the_card() -> void:
 	assert_eq(SaveGame.last_load, SaveGame.LOADED)
 	assert_eq(SaveGame.version().label(), "v0.7.0")
 	assert_true(CampaignDB.started() and not CampaignDB.is_done(), "S7 is playable (M47)")
-	assert_null(CampaignDB.cooking(), "nothing cooks")
+	assert_eq(CampaignDB.cooking().id, &"s2_06_finale", "M64.4: the finale cooks")
 	assert_eq(StartScreen.continue_target(), StartScreen.GAME_SCENE, "Continue plays S7")
 	assert_eq(CampaignDB.version_after(CampaignDB.current()).label(), "v0.8.0", "S7 ships v0.8.0")
 	var s7 := CampaignDB.current()
@@ -345,8 +345,8 @@ func test_a_dev_jump_still_plays_the_s7_auto_stub_draft() -> void:
 	assert_true(s.cue_list().any(func(c: Cue) -> bool: return c.action == &"path" and c.target == &"auto"),
 			"M45a: the stub is an Auto taste")
 	CampaignDB.campaign.sessions.insert(CampaignDB.cooking_index(), s)
-	assert_eq(CampaignDB.index_of(s.id), CampaignDB.size() - 1, "inserted after S9 (C2.12)")
-	for pair: Array in [[STUB, DebriefScreen.LAST], [&"s1_06_playground", DebriefScreen.NEXT]]:
+	assert_eq(CampaignDB.index_of(s.id), CampaignDB.size() - 2, "inserted after S11, before the finale's stub (M64.4)")
+	for pair: Array in [[STUB, DebriefScreen.NEXT], [&"s1_06_playground", DebriefScreen.NEXT]]:   # M64.4: the finale cooks after it
 		var d := DebriefScreen.new()
 		add_child_autofree(d)
 		d.input_delay = 0.0
@@ -438,9 +438,9 @@ func test_the_clamp_holds_for_every_save_past_stage_1() -> void:
 	assert_false(CampaignDB.is_done(), "M48b: after S8, S9 plays (M62a: the look first)")
 	assert_eq(CampaignDB.current().id, &"s2_look")
 	_load({"index": 10, "done": _done(7) + ["s2_01_tryout", "s2_02_day_one", "s2_03_paint"], "next": ""})
-	assert_false(CampaignDB.is_done(), "M50.3c: after S9, S10 plays")
+	assert_true(CampaignDB.is_done(), "M64.4: after S9 the road ends on the finale")
 	_load({"index": 11, "done": _done(7) + ["s2_01_tryout", "s2_02_day_one", "s2_03_paint", "s2_04_levels"], "next": ""})
-	assert_false(CampaignDB.is_done(), "M51: after S10, S11 plays")
+	assert_true(CampaignDB.is_done(), "M64.4: after S10 too")
 	_load({"index": 12, "done": _done(7) + ["s2_01_tryout", "s2_02_day_one", "s2_03_paint", "s2_04_levels",
 			"s2_05_depth"], "next": ""})
 	assert_true(CampaignDB.is_done(), "after S11: to be continued")
@@ -465,7 +465,7 @@ func test_nothing_playable_comes_after_a_cooking_session() -> void:
 	extra.stage = 2
 	extra.title = "After"
 	copy.sessions.append(extra)
-	assert_string_contains(str(CampaignDB.problems(copy)), "s2_99_after is playable after s2_98_cook")
+	assert_string_contains(str(CampaignDB.problems(copy)), "s2_99_after is playable after s2_06_finale")   # M64.4: the first cooking one
 	var blank := CampaignDB.get_session(&"s2_01_tryout").duplicate() as SessionDef
 	blank.cooking = PackedStringArray(["ok", " "])
 	blank.cook_beat = PackedStringArray(["ok", ""])
@@ -480,4 +480,4 @@ func test_the_end_of_stage_1_goes_to_s7() -> void:
 	assert_eq(SaveGame.campaign().next, "s2_01_tryout", "the save points at S7")
 	assert_false(CampaignDB.is_done(), "M47: S7 is playable")
 	assert_true(CampaignDB.stage_card_due(CampaignDB.current()))
-	assert_eq(CookingScreen.after_campaign_scene(), StartScreen.TITLE_SCENE, "nothing cooks: the title")
+	assert_eq(CookingScreen.after_campaign_scene(), CookingScreen.SCENE, "M64.4: the finale cooks")

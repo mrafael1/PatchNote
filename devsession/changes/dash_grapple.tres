@@ -7,7 +7,7 @@
 script = ExtResource("2")
 id = &"grapple"
 title = "Grappling hook"
-line = "A hook! I've always wanted to throw something."
+line = "a hook! i've always wanted to throw something."
 
 [resource]
 script = ExtResource("1")

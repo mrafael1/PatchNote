@@ -7,7 +7,7 @@
 script = ExtResource("2")
 id = &"move"
 title = "Where I move"
-line = "Where your feet go. Simple."
+line = "where your feet go. simple."
 
 [resource]
 script = ExtResource("1")

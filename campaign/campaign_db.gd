@@ -321,7 +321,10 @@ func _save_index() -> int:
 	var camp := SaveGame.campaign()
 	var next := String(camp.get("next", ""))
 	if next != "" and index_of(StringName(next)) >= 0:
-		return index_of(StringName(next))
+		var at_next := index_of(StringName(next))
+		if _past_the_road(at_next, camp):
+			return _on_road_from(at_next)   # M64.4: a late session off the road, on a save past the show
+		return at_next
 	if not camp.has("next"):
 		var old := int(camp.get("index", 0))
 		var mapped := -1
@@ -343,6 +346,25 @@ func _save_index() -> int:
 	return _on_road_from(furthest + 1)
 
 
+## M64.4 (coordinator, PLAN 0.10.1 rule 9): after the genre's show comes the finale (M65), not the
+## late sessions (S4-S6, S9-S11, all `off_road`). A save standing at one of them that is already past
+## the show (it played the show, or the S8 the show replaces) lands on the road's end instead (the
+## finale's cooking card, until M65). A jump (--session=, a test, a tool) never played the show: it
+## still plays the session it stands at, so the cold runs and their refs keep their data.
+func _past_the_road(at: int, camp: Dictionary) -> bool:
+	var s := session(at)
+	var show := item_chapter(&"genre")
+	if s == null or not s.off_road or show == null or at <= index_of(show.id):
+		return false
+	var done: Array = camp.get("done", [])
+	if String(show.id) in done:
+		return true
+	for o in campaign.sessions:
+		if o != null and o.replaced_by == show.id and String(o.id) in done:
+			return true
+	return false
+
+
 ## M62a: the first session at or after index i that plays on the save's road (a road chapter
 ## off the road, or one already done, is passed by).
 ## M64.2 (PLAN v10.1 0.11.1 decision 1): the gameplay items play in list order (the dash, the
@@ -353,12 +375,17 @@ func _on_road_from(i: int, shipping: Array[StringName] = [], exclude: StringName
 	var at := index_of(exclude) if exclude != &"" else -1
 	if at >= 0 and at >= _items_start() and at <= _items_end():
 		i = _items_start()
+	# M64.4: a save inside the off-road stretch (a jump to S4-S6 or S9-S11, a save standing there that
+	# never played the show) plays on through it as before; the road itself passes it by.
+	var off_stretch := at >= 0 and session(at).off_road and session(at).item == &""
 	while session(i) != null:
 		var s := session(i)
 		if exclude != &"" and (s.id == exclude or s.replaced_by == exclude):
 			i += 1   # the chapter being completed, or one it replaces (not in `done` yet)
 			continue
 		if _due(s, shipping):
+			return i
+		if off_stretch and s.off_road and s.item == &"" and s.road == &"" and not replaced(s):
 			return i
 		i += 1
 	return i
@@ -624,7 +651,9 @@ func next_item_index(shipping: Array[StringName] = [], exclude: StringName = &""
 ## data lists what they have). Main hands them to RunState.carried_basics at boot.
 func carried_basics(s: SessionDef) -> Array[StringName]:
 	var out: Array[StringName] = []
-	if s == null or s.item == &"":
+	# M64.4 (the flow review's C3): the assets road's look chapter (before the dash's) lists no dash
+	# of its own, so it carries the dash only from a save that already has it.
+	if s == null or (s.item == &"" and s.road != &"assets"):
 		return out
 	for pair: Array in [[&"fork_layout", &"level"], [&"fork_dash", &"dash"]]:
 		var f := ChangeDB.get_fork(pair[0])

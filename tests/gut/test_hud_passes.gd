@@ -93,6 +93,15 @@ func _until_fork(g: Main, id: StringName, frames := 900) -> bool:
 	return false
 
 
+## M64.4: the card row opens once the AI has started its question (Main._present_ask).
+func _until_row(g: Main, frames := 900) -> bool:
+	for f in frames:
+		if g.choice_row.is_open():
+			return true
+		await wait_physics_frames(1)
+	return false
+
+
 func _answer(g: Main, id: StringName) -> void:
 	assert_true(g.flow_asks.answer_id(id), "%s can be picked" % id)
 	await wait_physics_frames(1)
@@ -183,7 +192,7 @@ func test_a_tool_plays_the_look_then_p2_then_p3() -> void:
 	assert_eq(HudStyle.unbuilt(), [&"hp", &"count", &"dash"] as Array[StringName], "the player HUD waits for P3")
 	await _to_p2(g)
 	assert_true(Skins.ui_waiting(), "the frame waits for P2")
-	assert_true(g.choice_row.is_open(), "no host: the pass's one card")
+	assert_true(await _until_row(g), "no host: the pass's one card")
 	await _answer(g, &"hud_base_done")
 	assert_false(Skins.ui_waiting(), "P2's answer lands the frame, the chat and the mascot")
 	assert_gte(await _until_open(g), 0)
@@ -551,6 +560,100 @@ func test_p4_in_the_show_places_the_genre_ui_then_confirms() -> void:
 	g.chat_ask.press(0)
 	assert_true(await _until_fork(g, HudBeats.CHECK), "then the last ask")
 	SaveGame.set_setting("reduce_flashing", false)
+
+
+## M64.4 (the flow review's T4): in the show, I WANT TO REWORK A PART -> PLAYER HUD reopens P3 (asked in
+## the look's chapter, so the first time in this one) as a rework: one line (its again question, no
+## "all placed?" and no second "move whatever"), every piece where it is and outlined as draggable,
+## moved again, CONFIRM, then the last ask again; BASE HUD shows the layout cards again.
+func test_a_rework_in_the_show_reopens_the_pass_with_its_pieces() -> void:
+	if Skins.disabled:
+		pass_test("--skins=off")
+		return
+	SaveGame.set_setting("reduce_flashing", true)
+	CampaignDB.active = true
+	assert_true(CampaignDB.jump_to(SHOW))
+	SaveGame.ship(&"look_pixel", &"patch")
+	SaveGame.ship(&"path_arsenal", &"patch")
+	SaveGame.ship(&"dash_classic", &"patch")
+	Main.next_seed = 7
+	var g: Main = load("res://main.tscn").instantiate()
+	var h := GameHost.host_for_tools(g)
+	add_child_autofree(h)
+	await wait_physics_frames(2)
+	h.skip_handoff()
+	h.relayout(Vector2(1600, 900))
+	await wait_process_frames(3)
+	var cab := h.rail as CabinetFrame
+	assert_not_null(cab)
+	var setup: HudSetup = cab.setup
+	setup.force = true
+	HudStyle.build_all()   # P3 was confirmed in the look's chapter
+	HudStyle.set_place(&"hp", HudStyle.PLATE_TR)
+	assert_true(await _until_fork(g, HudBeats.GENRE))
+	await wait_process_frames(2)
+	for f in 400:
+		if setup.tray.size() == 1:
+			break
+		await wait_process_frames(1)
+	setup.pick_up(HudSetup.GENRE_PIECE, setup.tray_slots()[HudSetup.GENRE_PIECE])
+	assert_true(setup.drop_at(HudStyle.STRIP))
+	await wait_process_frames(3)
+	g.chat_ask.press(0)
+	assert_true(await _until_fork(g, HudBeats.CHECK))
+	await _answer(g, &"hud_rework")
+	assert_true(await _until_fork(g, HudBeats.REWORK))
+	await _answer(g, &"hud_rework_player")
+	assert_true(await _until_fork(g, HudBeats.PLAYER), "the rework reopens P3")
+	var fork := ChangeDB.get_fork(HudBeats.PLAYER)
+	assert_true(g.flow_asks.is_rework(HudBeats.PLAYER), "a rework, though P3 was never asked in this chapter")
+	assert_eq(g.flow_asks.question_of(g.flow_asks.fork), fork.again_question, "its again question, not 'now your pieces'")
+	var before := setup.said.size()
+	await wait_process_frames(3)
+	assert_eq(setup.step, HudSetup.ARRANGE)
+	assert_true(setup.reworking())
+	assert_eq(setup.pass_fork, HudBeats.PLAYER)
+	assert_eq(setup.arranging, [&"hp", &"count", &"dash"] as Array[StringName], "the dash has shipped: it is offered")
+	assert_true(setup.tray.is_empty(), "the pieces stay where they are")
+	for p: StringName in setup.arranging:
+		assert_gt(setup.piece_box(p).size.x, 0.0, "%s is on screen, ready to be dragged" % p)
+	assert_false(setup.said.slice(before).has(HudSetup.P_READY), "no 'all placed?' on a rework")
+	assert_false(setup.said.slice(before).has(HudSetup.P_REWORK), "the again question says it once")
+	assert_true(g.chat_ask.is_open(), "its CONFIRM is up")
+	var box := setup.piece_box(&"hp")
+	assert_eq(setup.piece_at(box.get_center()), &"hp")
+	setup.pick_up(&"hp", box.get_center())
+	assert_true(setup.drop_at(HudStyle.PLATE_BL))
+	assert_eq(HudStyle.place(&"hp"), HudStyle.PLATE_BL, "moved again")
+	g.chat_ask.press(0)
+	assert_true(await _until_fork(g, HudBeats.CHECK), "then the last ask comes back")
+	assert_eq(g.flow_asks.question_of(g.flow_asks.fork), ChangeDB.get_fork(HudBeats.CHECK).again_question)
+	await _answer(g, &"hud_rework")
+	assert_true(await _until_fork(g, HudBeats.REWORK))
+	await _answer(g, &"hud_rework_base")
+	assert_true(await _until_fork(g, HudBeats.BASE))
+	await wait_process_frames(3)
+	assert_eq(setup.step, HudSetup.LAYOUT, "BASE HUD shows the layout cards")
+	assert_eq(g.flow_asks.question_of(g.flow_asks.fork), ChangeDB.get_fork(HudBeats.BASE).again_question)
+	SaveGame.set_setting("reduce_flashing", false)
+
+
+## M64.4 (the flow review's C3): P3 offers the dash only once it has shipped; a dash that ships later
+## sits by the player's life.
+func test_p3_offers_the_dash_only_once_it_exists() -> void:
+	RunState.carried_basics = [] as Array[StringName]
+	var s := SessionDef.new()
+	s.basics = [&"movement", &"shooting"] as Array[StringName]
+	RunState.session = s
+	assert_eq(HudSetup.player_pieces(), [&"hp", &"count"] as Array[StringName], "no dash yet: life and kills")
+	s.basics.append(&"dash")
+	assert_eq(HudSetup.player_pieces(), [&"hp", &"count", &"dash"] as Array[StringName])
+	RunState.session = null
+	var look := CampaignDB.get_session(LOOK1)
+	assert_false(&"dash" in look.basics, "the assets road's look chapter comes before the dash's")
+	assert_eq(CampaignDB.carried_basics(look), [] as Array[StringName])
+	SaveGame.ship(&"dash_classic", &"patch")
+	assert_eq(CampaignDB.carried_basics(look), [&"dash"] as Array[StringName], "a save with a dash keeps it there")
 
 
 # --- The chat's buttons --------------------------------------------------------------------------

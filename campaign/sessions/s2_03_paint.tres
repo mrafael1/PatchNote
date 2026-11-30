@@ -33,5 +33,6 @@ cues = PackedStringArray("answer:path_arsenal at 0: add cards", "answer:path_ars
 debrief = PackedStringArray("won proud: It looks like a game now. Almost.", "died guilty: The paint was still wet. My fault.", "!looked happy: I'm... chunky. I love it.", "answer:path_auto thinking: The cards are still in the drawer. Just saying.", "answer:path_arsenal thinking: The gems are still in the drawer.", "answer:path_survival thinking: The cards are still in the drawer. And the gems.", "answer:path_arsenal&fused proud: You fused one. I'm keeping the recipe.", "answer:path_arsenal&!fused thinking: No fusion today. The recipe's still there.", "answer:path_auto&evolved proud: You evolved one. I only nerfed it a little.", "thinking: It's one room. Games have levels.")
 fork = &"fork_layout"
 before_play = PackedStringArray("happy: Day two. Type play.")
+off_road = true
 bump = &"patch"
 notes = PackedStringArray("A new look: Pixel", "The laser")

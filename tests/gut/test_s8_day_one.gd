@@ -526,4 +526,4 @@ func test_lines_file_is_up_to_date() -> void:
 	assert_eq(FileAccess.get_file_as_string("res://campaign/lines_stage2.md"), now,
 			"regenerate: godot --headless --path . -s tools/lines_file.gd")
 	assert_string_contains(now, "Version one. Your guns are cards.")
-	assert_string_contains(now, "Which shooter do we make?")
+	assert_string_contains(now, "which shooter do we make?")

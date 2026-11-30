@@ -77,5 +77,5 @@ func _on_answered(f: Fork, c: Change) -> void:
 		REWORK:
 			var pass_id: StringName = PASS_OF.get(c.take.id, &"")
 			if pass_id != &"":
-				asks.again(pass_id)
+				asks.again(pass_id, true)   # M64.4: a rework, even when the pass was answered in an earlier chapter
 				asks.again(CHECK)

@@ -20,5 +20,6 @@ intro = PackedStringArray("proud: Okay. I think I get it now.", "happy: One last
 cues = PackedStringArray("at 8: edit edit_gift_explode", "kills 10: edit edit_big_enemies", "!seen:glitch_inverted kills 18: edit edit_inverted", "!seen:glitch_inverted kills 18: edit edit_slowmo 10 quiet")
 debrief = PackedStringArray("died guilty: That one's on me. Want another go, or should I just patch it?", "stopped thinking: Close enough.", "hit_none surprised: Zero hits? I'll have to try harder.", "ended happy: Okay. It's a game. A small one.", "ended thinking: Next: what kind of shooter is it?")
 before_play = PackedStringArray("happy: Last one for Stage 1. Type play.")
+off_road = true
 bump = &"minor"
 notes = PackedStringArray("A small game, start to finish")

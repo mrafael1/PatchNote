@@ -166,6 +166,10 @@ var pack_rare_weight := 0.5       # a rare weapon's card weighs this much of a c
 var pack_held_weight := 2.0       # a held weapon's card weighs this much more (after card 1)
 var pack_nudge_at := 3            # the AI says the path's pack_stack_line at this many stacked
 var pack_stack_max := 99          # the stack never counts past this (the HUD's two digits)
+# M64.4 (the flow review's D1): in a flow chapter (the genre's show) a pick panel (a pack, a
+# level-up) opens at least this long after the last one closed (game seconds), so the show is not
+# a stream of pauses. Sessions outside the flow (S8-S11, the v6 loop) never wait.
+var flow_pick_gap := 2.5
 
 # --- Pickups (PLAN v9 1.6, M45a) ---
 var pickup_pull_gem := 3.0 * TILE      # gems fly to the player from this close

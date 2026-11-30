@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"fork_hud"
-question = "now the HUD. where should your health go?"
+question = "now the hud. where should your health go?"
 options = Array[StringName]([&"hud_player", &"hud_panel", &"hud_plate"])
 requires_forks = Array[StringName]([])
 tags = Array[StringName]([])

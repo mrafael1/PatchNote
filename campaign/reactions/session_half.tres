@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"session_half"
 trigger = "session_half"
-lines = PackedStringArray("happy: Halfway. Nice.", "thinking: Half done. It's fun, right? It's fun.")
+lines = PackedStringArray("happy: halfway. nice.", "thinking: half done. it's fun, right? it's fun.")
 priority = 1
 cooldown = 30.0
 once_per_session = true

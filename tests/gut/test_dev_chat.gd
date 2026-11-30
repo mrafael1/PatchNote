@@ -171,7 +171,7 @@ func test_s2s_beat_asks_the_body_then_ships_the_chat_named_for_it() -> void:
 	var at_patch := rows.find("$ patch apply %s" % CampaignDB.version_after(RunState.session).label())
 	assert_gt(at_build, at_patch, "after the patch rows")
 	assert_gt(at_retire, at_build)
-	assert_true(rows.has("  New window. Round corners. Proud of them."), "its first line, in the chat")
+	assert_true(rows.has("  new window. round corners. proud of them."), "its first line, in the chat")
 	assert_true(rows.has("  + Added a chat window"), "the note")
 	assert_eq(h.terminal.chat.name_text(), "Blob", "the header names the picked body")
 	assert_eq(h.terminal.chat.avatar_body().id, &"blob")

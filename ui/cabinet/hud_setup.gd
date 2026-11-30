@@ -61,7 +61,7 @@ const P3_LINE := {&"hp": "your life.", &"count": "your kills.", &"dash": "your d
 ## the hand's dock, Auto's cartridges always stay in the panel.
 const P4_PIECES := {&"hand": [&"genre"], &"items": [&"genre"], &"ammo": [&"genre", &"ammo"]}
 const P4_LINES := {
-	&"hand": {&"genre": ["your hand: the cards you shoot with. 1, 2, 3 swap them.",
+	&"hand": {&"genre": ["your hand: two cards. the one you shoot, and the one waiting. 1 and 2 swap them.",
 			"and the pack gauge beside it: six kills fill it, a full one is a pack. it rides with the hand."]},
 	&"items": {&"genre": ["the xp bar: gems fill it, and a full bar is a level. a level is a pick.",
 			"the cartridges are what you carry. they live in the panel."]},
@@ -144,6 +144,7 @@ var confirm_up := false            ## the CONFIRM shows in the chat
 var _to_show: Array[StringName] = []   ## pieces still to appear (with their lines)
 var _show_wait := 0.0
 var _morph_wait := -1.0            ## P2: seconds until the answer (-1: none owed)
+var _opened_placed := false        ## M64.4: the pass opened with every piece placed already
 var _pressed := false              ## a press of ours is down (the shot is held: HumanInput.hud_drag)
 var _press_at := Vector2.ZERO
 
@@ -246,7 +247,7 @@ func _on_ask_opened(f: Fork) -> void:
 		BASE_FORK:
 			open_layouts()
 		PLAYER_FORK:
-			begin_arrange(PLAYER_FORK, P3_PIECES)
+			begin_arrange(PLAYER_FORK, player_pieces())
 		GENRE_FORK:
 			var list: Array[StringName] = []
 			list.assign(P4_PIECES.get(frame.path_kind(), [GENRE_PIECE]))
@@ -354,6 +355,24 @@ func _answer_pass() -> void:
 
 # --- M64.3: P3 and P4, the pieces placed while the player roams ---------------------------------------
 
+## M64.4 (the flow review's C3): P3's pieces that exist now: life and kills, the dash only once it
+## has shipped (on the assets road P3 comes before the dash's chapter). A dash that ships later
+## lands where the player's life went (end_arrange; the plan's default, PLAN section 9).
+static func player_pieces() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for p in P3_PIECES:
+		if p != HudStyle.DASH or Unlocks.has_basic(&"dash"):
+			out.append(p)
+	return out
+
+
+## M64.4: the open pass is a rework (the last ask sent the player back to it): its pieces open
+## where they are, outlined as draggable, and the AI says one line (the pass's again question).
+func reworking() -> bool:
+	var asks := game.get(&"flow_asks") as FlowAsks if game != null and is_instance_valid(game) else null
+	return step == ARRANGE and asks != null and asks.is_rework(pass_fork)
+
+
 ## The pass `fork_id` opens with `pieces`: the ones not built yet appear in the tray one after the
 ## other (P4: each with its lines); the ones already built stay where they are (a rework) and the
 ## CONFIRM shows once nothing is left in the tray.
@@ -372,8 +391,9 @@ func begin_arrange(fork_id: StringName, pieces: Array[StringName]) -> void:
 				HudStyle.hide(p)
 			_to_show.append(p)
 	_show_wait = 0.6
-	if _to_show.is_empty():
-		_say(P_REWORK)
+	_opened_placed = _to_show.is_empty()
+	if _opened_placed and not reworking():
+		_say(P_REWORK)   # M64.4: a rework's own question already says it (one line, not three)
 	queue_redraw()
 
 
@@ -393,8 +413,8 @@ func reserves_panel() -> bool:
 ## ammo not built). On a rework everything is placed already.
 func _fresh(p: StringName) -> bool:
 	var asks := game.get(&"flow_asks") as FlowAsks if game != null and is_instance_valid(game) else null
-	if asks != null and asks.times_asked(pass_fork) > 1:
-		return false
+	if asks != null and asks.is_rework(pass_fork):
+		return false   # M64.4: also a rework of a pass answered in an earlier chapter (P3 in the show)
 	if p == GENRE_PIECE:
 		return HudStyle.genre_ui() == &""
 	return not HudStyle.shown(p) or pass_fork == GENRE_FORK
@@ -409,6 +429,8 @@ func end_arrange() -> void:
 	if held != &"" and held != GENRE_PIECE:
 		HudStyle.reveal(held)
 	if pass_fork == PLAYER_FORK:
+		if not HudStyle.DASH in arranging and HudStyle.moved(HudStyle.DASH) == &"":
+			HudStyle.set_place(HudStyle.DASH, HudStyle.assigned(HudStyle.HP))   # M64.4: by your life
 		HudStyle.build_all()
 	Settings.commit()
 	tray.clear()
@@ -448,7 +470,7 @@ func _check_ready() -> void:
 	if asks == null or not asks.is_open() or asks.fork == null or asks.fork.id != pass_fork:
 		return
 	confirm_up = true
-	if asks.times_asked(pass_fork) <= 1:
+	if not asks.is_rework(pass_fork) and not _opened_placed:
 		_say(P_READY)
 	if game.has_method(&"open_chat"):
 		game.call(&"open_chat", asks.fork)
@@ -1205,9 +1227,18 @@ func _draw_arrange() -> void:
 	var slots := tray_slots()
 	for p: StringName in slots:
 		_draw_ghost(slots[p], p, 2.0)
-	if not tray.is_empty() and held == &"":
+	var moving_again := reworking() and held == &"" and _fly < 0.0 and tray.is_empty()
+	if moving_again:   # M64.4: a rework shows what can move: each placed piece in a dashed outline
+		var col := Color(CabinetArt.c(&"mint_hi"), 0.55 + 0.45 * _pulse())
+		for p in arranging:
+			var b := piece_box(p)
+			if b.size.x > 0.0:
+				_dashed_rect(b.grow(5.0 * s), col, maxf(2.0, 2.0 * s), 8.0 * s)
+	if (not tray.is_empty() or moving_again) and held == &"":
 		var v := view_rect()
 		var tip := "drag a piece where you want it (or click it, then a place)"
+		if moving_again:
+			tip = "drag an outlined piece. confirm in the chat."
 		var tw := 640.0 * s
 		var box := Rect2(v.get_center().x - tw * 0.5, v.position.y + 140.0 * s, tw, 30.0 * s)
 		draw_rect(box, Color(CabinetArt.c(&"ink"), 0.8))
@@ -1218,6 +1249,13 @@ func _draw_arrange() -> void:
 	elif _fly >= 0.0:
 		var k := clampf(_fly / FLY_S, 0.0, 1.0)
 		_draw_ghost(_fly_from.lerp(_fly_to, 1.0 - pow(1.0 - k, 3.0)), _fly_piece, 2.0 - k)
+
+
+## M64.4: a dashed outline (a rework's draggable pieces).
+func _dashed_rect(r: Rect2, col: Color, w: float, dash: float) -> void:
+	var c := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	for i in 4:
+		draw_dashed_line(c[i], c[(i + 1) % 4], col, w, dash)
 
 
 ## A piece on its own (being placed): a plate holding just it, centred on `at`, `k` times the art px.

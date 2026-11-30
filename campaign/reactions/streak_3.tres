@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"streak_3"
 trigger = "kill_streak 3"
-lines = PackedStringArray("happy: Okay, okay!", "happy: Combo!", "proud: Look at you go.")
+lines = PackedStringArray("happy: okay, okay!", "happy: combo!", "proud: look at you go.")
 priority = 1
 cooldown = 30.0
 once_per_session = false

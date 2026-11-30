@@ -123,7 +123,9 @@ func test_the_look_chapters_land_the_hud_in_order() -> void:
 		assert_true(s.hud_land_cues(false).is_empty() and s.hud_land_cues(true).is_empty(), "%s: no preset landing" % id)
 		assert_eq(Array(s.beats).slice(-3), ["a4_hud", "a5_hud_land", "a6_done"])
 	assert_eq(CampaignDB.BEATS[CampaignDB.BEATS.find("a6_done") + 1], "g1_genre", "M63a: then the genre's G1")
-	assert_true(&"dash" in CampaignDB.get_session(LOOK1).basics, "the dash piece has a dash to show")
+	# M64.4 (the flow review): the assets road's look comes before the dash ships, so it carries the
+	# dash only once fork_dash is answered (CampaignDB.carried_basics); P3 offers what exists.
+	assert_false(&"dash" in CampaignDB.get_session(LOOK1).basics, "no dash before it ships")
 	# The presets stay for Options > HUD; their keep-or-another fork stays whole, asked nowhere.
 	var keep := ChangeDB.get_fork(&"fork_hud_keep")
 	assert_eq(_ids(keep.changes()), [&"hud_keep", &"hud_another"] as Array[StringName])

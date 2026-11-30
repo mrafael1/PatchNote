@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"streak_broken"
 trigger = "streak_broken 30"
-lines = PackedStringArray("guilty: Ouch. Streak's over.", "guilty: Aw. You were doing so well.")
+lines = PackedStringArray("guilty: ouch. streak's over.", "guilty: aw. you were doing so well.")
 priority = 1
 cooldown = 30.0
 once_per_session = false

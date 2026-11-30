@@ -7,7 +7,7 @@
 script = ExtResource("2")
 id = &"assets"
 title = "ASSETS"
-line = "looks first. ok. I'll go find some pixels."
+line = "looks first. ok. i'll go find some pixels."
 tape = &"fight"
 tape_look = &"pixel"
 

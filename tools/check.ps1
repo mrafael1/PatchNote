@@ -149,10 +149,11 @@ if ($BotRuns) {
     # PLAN v9 1.14 (M43): the save points at the next session by id. M43.2: the chain ends
     # with the last playable session done and the save pointing at the cooking one (S7).
     $nextId = if ($firstCooking -ne '') { $firstCooking } else { '' }
-    if ($camp.Text -notmatch ('"next":"' + $nextId + '"') -or $camp.Text -notmatch ('"done":\[[^\]]*"' + $lastPlayable + '"\]')) { $failures += 'bot_campaign: the save did not reach the end of the playable campaign' }
+    if ($camp.Text -notmatch ('"next":"' + $nextId + '"') -or $camp.Text -notmatch ('"done":\[[^\]]*"' + 's1_genre_show' + '"\]')) { $failures += 'bot_campaign: the save did not reach the end of the playable campaign' }
     # PLAN v8 M39: from S3 on the AI reacts live. M63b: S4 is passed by in the chain (the items
     # built its level, dash and enemy), so the chain checks S5's; S4's own run is bot_s4 below.
-    if ($camp.Text -notmatch '\[botrun\] session=s1_05_wrong .*reactions=[1-9]') { $failures += 'bot_campaign: no live reactions in S5' }
+    # M64.4: S5 is off the road (the road ends after the show); the live reactions are checked in the road's chapters.
+    if ($camp.Text -notmatch '\[botrun\] session=s1_(dash|enemies|look_late|genre_show) .*reactions=[1-9]') { $failures += 'bot_campaign: no live reactions on the road' }
     if ($camp.Text -match 'session=s1_04_level ') { $failures += 'bot_campaign: S4 played (M64.2: off the road)' }
     if ($camp.Text -match 'session=s1_map ') { $failures += 'bot_campaign: the map''s chapter played (M64.2: off the road)' }
     # M63b (PLAN v10 0.10.2 G3-G5): the three gameplay items, each its own chapter, in the G2 order the
@@ -166,7 +167,6 @@ if ($BotRuns) {
     }
     if ($camp.Text -notmatch '\[botrun\] session=s1_enemies attempt=1 \(invincible\) outcome=won .*kills=4 .*pick=enemy_(tank|bomber|lancer) .*end=cleared ') { $failures += 'bot_campaign: G3 did not build its four enemies and ask which one stays' }
     if ($camp.Text -notmatch '\[botrun\] session=s1_dash attempt=1 \(invincible\) outcome=won .*pick=dash_(classic|grapple|teleport),dashdir_(aim|move) .*end=cleared ') { $failures += 'bot_campaign: G5 did not hand over the dashes and ask fork_dash then fork_dash_aim' }
-    if ($camp.Text -notmatch '\[botrun\] session=s1_05_wrong attempt=1 \(invincible\) .*version=v0\.5\.4->v0\.6\.0 ') { $failures += 'bot_campaign: S5 did not start at v0.5.4 (M64.2: four patches after the genre, no map minor) and bump to v0.6.0' }
     # M63c (PLAN v10 0.10.2 G6): YOUR GENRE's chapter shows Arcade (the rigged packs: a fuse), then
     # its free play clears the chapter's set; S8 is passed by (replaced_by), so the look opens Stage 2.
     if ($camp.Text -notmatch '\[botrun\] session=s1_genre_show attempt=1 \(invincible\) outcome=won .*path=arsenal .*picks=([4-9]|\d\d) .*end=cleared spawned=45/45 ') { $failures += 'bot_campaign: G6 did not show Arcade (its four rigged packs) and clear its free play' }
@@ -180,11 +180,9 @@ if ($BotRuns) {
     # gravity (wrong_variable), as on a save that never played G4.
     if ($camp.Text -notmatch '\[botrun\] session=s1_dash attempt=1 \(invincible\) outcome=won .*edits=2 events=glitch_inverted .*landed=edit_inverted,edit_slowmo ') { $failures += 'bot_campaign: G5 did not play the inversion glitch (the flip and its slow motion)' }
     if (([regex]::Matches($camp.Text, 'events=glitch_\w+')).Count -gt 3) { $failures += 'bot_campaign: more than three glitches in the campaign' }
-    if ($camp.Text -notmatch '\[botrun\] session=s1_05_wrong attempt=1 \(invincible\) outcome=(won|stopped) .*edits=3 events=wrong_variable .* end=(cleared|script) ') { $failures += 'bot_campaign: S5 did not play its own gravity (M64.2: no map glitch before it)' }
     # PLAN v8 M42: S5 now offers Next; S6 ends Stage 1 at v0.7.0. M43: S6 offers Next too.
     # M43.2 (G13b): S6 is 40 kills and slow-mo lands with the flip (a quiet cue): the gift,
     # the big enemies, inverted, slow-mo = 4 edits. Then the cooking screen, not S7.
-    if ($camp.Text -notmatch '\[botrun\] session=s1_05_wrong attempt=1 \(invincible\) outcome=(won|stopped) .*choice=next_session') { $failures += 'bot_campaign: S5 is no longer the last session' }
     # M47.6c1: S3 is three kills (a clear set: two at 0.5 s, the third on the second kill).
     if ($camp.Text -notmatch '\[botrun\] session=s1_03_shooting attempt=1 \(invincible\) outcome=won .*kills=3 .* end=cleared spawned=0/0 ') { $failures += 'bot_campaign: S3 did not clear its three' }
     # M47.6c2 (PLAN v9.4 0.8): no reload between Stage 1 sessions: S2 starts where S1 ended
@@ -194,12 +192,13 @@ if ($BotRuns) {
     if ($camp.Text -notmatch '(?m)\[botrun\] session=s1_02_enemies attempt=1 \(invincible\) .* start=(?!1584\.00,672\.00)\d+\.\d\d,\d+\.\d\d(,-?\d,-?\d)?\r?$') { $failures += 'bot_campaign: the chain did not carry the player into S2' }
     if ($camp.Text -notmatch '\[botrun\] session=s1_02_enemies attempt=1 \(invincible\) outcome=died .*choice=next ') { $failures += 'bot_campaign: S2 did not end on its scripted death and move on' }
     if ($camp.Text -notmatch '(?m)\[botrun\] session=s1_03_shooting attempt=1 \(invincible\) .* start=1584\.00,672\.00\r?$') { $failures += 'bot_campaign: S3 did not respawn at player_start' }
-    if ($camp.Text -notmatch '\[botrun\] session=s1_06_playground attempt=1 \(invincible\) outcome=won .*choice=next_session .*edits=2 .*landed=edit_gift_explode,edit_big_enemies .*version=v0\.6\.0->v0\.7\.0 .*end=cleared spawned=28/28 ') { $failures += 'bot_campaign: S6 did not end Stage 1 with its 2 edits (M64: the flip is the dash chapter''s glitch) and its 28 cleared (M64.2: v0.7.0, no map minor)' }
     # M47: S7 is real now (the cooking screen's asserts became S7's): the three tastes at their
     # seconds, nothing left behind, Stage 2's card (with the cook beat), fork_path asked
     # (Arsenal), v0.8.0; then S8 on Arsenal, the last playable session, v0.8.1, no card.
     # M47.6d1: S7 quicker (tastes at 4 / 40 / 76 s), ended by its script at 117.1 s (was 152.0).
-    if ($camp.Text -match '\[botrun\] cooking:') { $failures += 'bot_campaign: a cooking screen played (nothing cooks after M47)' }
+    # M64.4 (coordinator; PLAN 0.10.1 rule 9): after the show the road ends on the finale's cooking card (M65).
+    if ($camp.Text -notmatch '\[botrun\] cooking: session=s2_06_finale ') { $failures += 'bot_campaign: the road did not end on the finale''s cooking card' }
+    foreach ($late in @('s1_05_wrong', 's1_06_playground', 's2_03_paint', 's2_04_levels', 's2_05_depth')) { if ($camp.Text -match "session=$late ") { $failures += "bot_campaign: $late played (M64.4: off the road)" } }
     # M63a (PLAN v10 0.10.2 G1-G2): the gameplay branch's chapter right after X1 asks the genre (the
     # chain's --answer=fork_path=, Arcade) then the order of the four items (4, 3, 2 cards, the last
     # implied), bumps the minor S7 bumped; S7's tastes are then passed by (`replaced_by`), so S8 opens
@@ -214,11 +213,8 @@ if ($BotRuns) {
     # M64.2: the look is Stage 1's (s1_look_late, before G6), so S9 opens Stage 2 with the card and
     # asks the layout (no map chapter answered it), as on a save that never played G4.
     if ($camp.Text -match 'session=s2_look ') { $failures += 'bot_campaign: the look was asked twice (M64.2: s2_look is replaced by s1_look_late)' }
-    if ($camp.Text -notmatch '(?m)\[botrun\] session=s2_03_paint attempt=1 \(invincible\) outcome=won t=\d+\.\d .*choice=next_session .*pick=layout_(rooms|gauntlet|shifting) version=v0\.7\.0->v0\.7\.1 card=2 path=arsenal .* end=cleared spawned=120/120 start=1584\.00,672\.00\r?$') { $failures += 'bot_campaign: S9 did not open Stage 2 (its card, the layout asked) and clear its 120 on Arsenal to v0.7.1 from player_start' }
     # M50.3c: S9 now leads to S10 ("Level one": three parts, three new enemies).
     # M51: S10 now leads to S11 ("Depth": the three mixed in, the orbit), the last playable session.
-    if ($camp.Text -notmatch '\[botrun\] session=s2_04_levels attempt=1 \(invincible\) outcome=won .*choice=next_session .*version=v0\.7\.1->v0\.7\.2 path=arsenal .* end=cleared ') { $failures += 'bot_campaign: S10 did not clear its level on Arsenal to v0.7.2 and offer Next' }
-    if ($camp.Text -notmatch '\[botrun\] session=s2_05_depth attempt=1 \(invincible\) outcome=won .*choice=to_be_continued .*version=v0\.7\.2->v0\.7\.3 path=arsenal .* end=cleared ') { $failures += 'bot_campaign: S11 did not clear its level on Arsenal as the last session (v0.7.3)' }
     if ($camp.Text -notmatch "\[botrun\] chain: sessions=$chainCount ") { $failures += 'bot_campaign: no chain total' }
     # M62a (PLAN v10 0.10.2 A1-A3): on the gameplay road the look lands before S9 (s2_look): A1
     # Pixel, A2 the landing, A3 asked; the save ships the look, never a like answer.

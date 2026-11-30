@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"near_miss"
 trigger = "near_miss"
-lines = PackedStringArray("surprised: Close!", "surprised: Whoa. That was close.", "mascot:cursor surprised: Missed you by a pixel.")
+lines = PackedStringArray("surprised: close!", "surprised: whoa. that was close.", "mascot:cursor surprised: missed you by a pixel.")
 priority = 1
 cooldown = 20.0
 once_per_session = false
