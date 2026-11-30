@@ -644,6 +644,10 @@ static func live_forks(session: Resource) -> Array[StringName]:
 	var out: Array[StringName] = []
 	if session != null and bool(session.get(&"flow")):
 		out.assign(session.call(&"asked_forks"))
+		# M64.6 (PLAN v10.3 0.15.1 item 4): a chapter that teaches the dash in its P3 (DashLesson:
+		# it asks P3 and lists no dash) ships the dash itself, so the dash forks are not answered first.
+		if &"fork_hud_player" in out and not &"dash" in (session.get(&"basics") as Array):
+			out.append_array([&"fork_dash", &"fork_dash_aim"] as Array[StringName])
 	return out
 
 

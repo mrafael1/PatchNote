@@ -124,6 +124,8 @@ static func version_history(done: Array, cur: GameVersion) -> Array[Dictionary]:
 			continue
 		var next := GameVersion.from_array(v.to_array())
 		next.bump(s.bump)
+		if CampaignDB.taught_dash(s):
+			next.bump(GameVersion.PATCH)   # M64.6: the dash shipped in its P3, a patch of its own
 		if _after(next, cur):
 			break
 		v = next
@@ -149,6 +151,8 @@ static func start_version(id: StringName) -> GameVersion:
 			break
 		if CampaignDB.plays(s):   # M63a: nor a session a branch chapter replaced (S7 after G1)
 			v.bump(s.bump)
+			if CampaignDB.taught_dash(s):
+				v.bump(GameVersion.PATCH)   # M64.6: the dash shipped in its P3
 	return v
 
 

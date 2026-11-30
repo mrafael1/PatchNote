@@ -191,6 +191,9 @@ func bind(g: Node) -> void:
 	var runner: Variant = game.get(&"session_runner")
 	if runner != null and is_instance_valid(runner) and (runner as Node).has_signal(&"hud_cued"):
 		(runner as Node).connect(&"hud_cued", _on_hud_cued)
+	var lesson: Variant = game.get(&"dash_lesson")
+	if lesson != null and is_instance_valid(lesson):
+		(lesson as DashLesson).offered.connect(_on_dash_offered)
 
 
 ## It may open by itself: a live flow chapter in the cabinet (or a test's `force`).
@@ -356,8 +359,9 @@ func _answer_pass() -> void:
 # --- M64.3: P3 and P4, the pieces placed while the player roams ---------------------------------------
 
 ## M64.4 (the flow review's C3): P3's pieces that exist now: life and kills, the dash only once it
-## has shipped (on the assets road P3 comes before the dash's chapter). A dash that ships later
-## lands where the player's life went (end_arrange; the plan's default, PLAN section 9).
+## has shipped. M64.6: on a save with no dash, P3 teaches it (DashLesson) and its piece joins the
+## tray then (_on_dash_offered). A dash that never went through a P3 (an older save) lands where the
+## player's life went (end_arrange; the plan's default, PLAN section 9).
 static func player_pieces() -> Array[StringName]:
 	var out: Array[StringName] = []
 	for p in P3_PIECES:
@@ -462,9 +466,28 @@ func _arrange_step(delta: float) -> void:
 	_check_ready()
 
 
+## M64.6 (PLAN v10.3 0.15.1 item 4): the dash was just taught in P3 ("where do you want it?"): its
+## piece joins the tray now (the AI's question is its line), to be placed like the others.
+func _on_dash_offered() -> void:
+	if step != ARRANGE or pass_fork != PLAYER_FORK or HudStyle.DASH in arranging:
+		return
+	arranging.append(HudStyle.DASH)
+	HudStyle.hide(HudStyle.DASH)
+	tray.append(HudStyle.DASH)
+	queue_redraw()
+
+
+## M64.6: the dash lesson still runs in P3 (its piece is not offered yet): no CONFIRM.
+func _lesson_holds() -> bool:
+	var lesson: Variant = game.get(&"dash_lesson") if game != null and is_instance_valid(game) else null
+	return lesson != null and is_instance_valid(lesson) and (lesson as DashLesson).holds_confirm()
+
+
 ## Every piece of the pass has a place: the CONFIRM shows in the chat (once).
 func _check_ready() -> void:
 	if confirm_up or not _to_show.is_empty() or not tray.is_empty() or held != &"" or _fly >= 0.0:
+		return
+	if pass_fork == PLAYER_FORK and _lesson_holds():
 		return
 	var asks := game.get(&"flow_asks") as FlowAsks if game != null and is_instance_valid(game) else null
 	if asks == null or not asks.is_open() or asks.fork == null or asks.fork.id != pass_fork:

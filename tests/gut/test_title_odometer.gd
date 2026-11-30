@@ -64,13 +64,18 @@ func test_the_history_is_the_campaigns_real_versions_and_modules() -> void:
 	# M63a: the save's own way to S8 (the gameplay road: the genre after X1, S7 passed by). M63c: through
 	# Stage 1 (G6 plays in S8's place, so the walk never meets S8).
 	# M64.2: the fixed road (no G2, no map, no S4; the look before the show).
+	# M64.6: no dash chapter; the look's P3 shipped the dash (fork_dash answered, a patch of its own),
+	# so the walk folds that patch with the look's chapter.
+	CampaignDB.answer_fork(&"fork_dash", DashLesson.BASIC)
 	for s in CampaignDB.campaign.sessions:
 		if s.stage != 1 or s.off_road or s.road == &"assets":
 			continue
 		done.append(String(s.id))
 		v.bump(s.bump)
+		if s.id == &"s1_look_late":
+			v.bump(&"patch")
 		expect.append([v.to_array(), (String(s.notes[0]) if not s.notes.is_empty() else s.title).trim_suffix(".")])
-	assert_false("s1_map" in done or "s1_04_level" in done)
+	assert_false("s1_map" in done or "s1_04_level" in done or "s1_dash" in done)
 	assert_true("s1_genre" in done)
 	assert_false("s2_01_tryout" in done)
 	# M64.4: S5 and S6 are off the road too: Stage 1's road ends on the show.
@@ -139,6 +144,8 @@ func test_each_card_rolls_the_wheels_to_where_it_leads() -> void:
 	for i in CampaignDB.index_of(S8) + 1:   # M63a: the save's own way (the genre, S7 passed by)
 		if String(S8) in (SaveGame.campaign().get("done", []) as Array):
 			break
+		if DashLesson.teaches(CampaignDB.current()) and not ChangeDB.get_fork(&"fork_dash").is_answered():
+			CampaignDB.answer_fork(&"fork_dash", DashLesson.BASIC)   # M64.6: its P3 ships the dash
 		CampaignDB.complete(CampaignDB.current())
 	Settings.set_value("front_door_seen", true)
 	var title := await _title()

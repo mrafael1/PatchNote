@@ -421,8 +421,11 @@ func test_done_campaign_shows_to_be_continued() -> void:
 			break
 		var s := CampaignDB.current()
 		played.append(s.id)
+		if DashLesson.teaches(s) and not ChangeDB.get_fork(&"fork_dash").is_answered():
+			CampaignDB.answer_fork(&"fork_dash", DashLesson.BASIC)   # M64.6: its P3 ships the dash (a patch)
 		CampaignDB.complete(s)
 	assert_true(CampaignDB.is_done())
+	assert_false(&"s1_dash" in played, "M64.6: the dash's chapter is off the road")
 	assert_false(&"s1_look" in played, "the assets road's look is passed by")
 	assert_true(&"s1_look_late" in played and not &"s2_look" in played, "M64.2: the look once, before G6's slot")
 	assert_true(&"s1_genre" in played, "M63a: the genre plays on either road")
@@ -435,8 +438,8 @@ func test_done_campaign_shows_to_be_continued() -> void:
 	for late: StringName in [&"s1_05_wrong", &"s1_06_playground", &"s2_03_paint", &"s2_04_levels", &"s2_05_depth"]:
 		assert_false(late in played, "%s is off the road (M64.4)" % late)
 	assert_true(&"s2_02_day_one" in played)
-	assert_eq(played.size(), 9)
-	assert_eq(SaveGame.version().label(), "v0.5.4", "the genre's minor, then four patches")
+	assert_eq(played.size(), 8)
+	assert_eq(SaveGame.version().label(), "v0.5.4", "the genre's minor, then four patches (M64.6: the dash's inside the look's chapter)")
 	assert_true(StartScreen.campaign_line().ends_with("v0.5.4 · to be continued"), StartScreen.campaign_line())
 	assert_eq(StartScreen.continue_target(), StartScreen.GAME_SCENE, "M64.5: Continue roams the game while the finale cooks")
 	assert_eq(CookingScreen.after_campaign_scene(), CookingScreen.SCENE)
