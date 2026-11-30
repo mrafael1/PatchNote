@@ -231,7 +231,7 @@ data (campaign/sessions/*.tres, devsession/, paths/), then regenerate.
 - Path: Survival (scavenger) · Scavenge. Guns on the ground, ammo runs out, kills heal you. · scavenger. good. I'll hide guns everywhere.
 
 ## fork_look
-- Question: ok. what should it look like? I only finished one.
+- Question: ok. what should it look like? I finished two. the third is still drying.
 - Asked again: which one, then? or no look at all.
 - Pixel art · Chunky sprites, warm colours, a clean outline. All drawn by me, in code. · pixel. ok. hold still, I'm drawing.
 - Minimal · Paper, ink and one colour each. Flat shapes, a thin line, a lot of white. · minimal. paper and ink. hold still, I'm ruling lines.
