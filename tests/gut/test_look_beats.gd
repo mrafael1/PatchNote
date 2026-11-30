@@ -6,7 +6,8 @@ extends GutTest
 ## current; Pixel again lands it again, faster; FLAT takes the look off. Routing: X1=ASSETS plays
 ## s1_look right after S3; X1=GAMEPLAY (or no road) plays s2_look after S8, where S9 installed the
 ## look before; a save that picked its look skips S9's install. The answers are inputs: nothing
-## here reads Skins to decide.
+## here reads Skins to decide. M66: MINIMAL is built: it can be picked, lands the same way and
+## swaps with Pixel on a re-pick; only SPLAT is "not built yet". Tools never pick it on their own.
 
 const S3 := &"s1_03_shooting"
 const S4 := &"s1_04_level"
@@ -108,7 +109,10 @@ func test_the_look_chapters_and_forks_are_whole() -> void:
 	assert_eq(ChangeDB.fork_problems(look), [] as Array[String])
 	assert_eq(_ids(look.changes()), [&"look_pixel", &"look_minimal", &"look_splat", &"look_flat"] as Array[StringName])
 	assert_eq(look.again_options, [&"look_flat"] as Array[StringName], "FLAT only after a no")
-	assert_true(ChangeDB.get_change(&"look_minimal").unbuilt)
+	assert_false(ChangeDB.get_change(&"look_minimal").unbuilt, "M66: Minimal is built")
+	assert_true(ChangeDB.get_change(&"look_minimal").tools_skip, "M66: tools keep their refs' answer")
+	assert_eq(ChangeDB.get_change(&"look_minimal").take.tape, &"fight", "M66: Minimal plays the fight tape too")
+	assert_eq(ChangeDB.get_change(&"look_minimal").take.tape_look, &"minimal")
 	assert_true(ChangeDB.get_change(&"look_splat").unbuilt)
 	assert_false(ChangeDB.get_change(&"look_pixel").unbuilt)
 	assert_eq(ChangeDB.get_change(&"look_pixel").take.tape, &"fight", "Pixel expands to the shared fight tape")
@@ -189,25 +193,82 @@ func test_a_jump_picks_no_look() -> void:
 
 # --- A1-A3 live -------------------------------------------------------------------------------
 
-func test_a1_shows_three_styles_two_not_built() -> void:
+func test_a1_shows_three_styles_one_not_built() -> void:
 	SaveGame.go_inert()
 	var g := await _game(LOOK1)
 	assert_not_null(g.look_beats, "a landing chapter plays the look's beats")
 	assert_gte(await _until_open(g), 0, "A1 opens on the empty arena")
 	assert_eq(g.flow_asks.fork.id, &"fork_look")
 	assert_eq(_ids(g.flow_asks.options), [&"look_pixel", &"look_minimal", &"look_splat"] as Array[StringName], "no FLAT yet")
-	assert_eq(_ids(g.flow_asks.pickable()), [&"look_pixel"] as Array[StringName])
-	assert_eq_deep(g.flow_asks.marks(), {&"look_minimal": &"unbuilt", &"look_splat": &"unbuilt"})
-	assert_false(g.flow_asks.answer(1), "MINIMAL cannot be picked")
-	assert_false(g.flow_asks.answer_id(&"look_splat"), "nor SPLAT")
+	assert_eq(_ids(g.flow_asks.pickable()), [&"look_pixel", &"look_minimal"] as Array[StringName], "M66: Minimal can be picked")
+	assert_eq_deep(g.flow_asks.marks(), {&"look_splat": &"unbuilt"})
+	assert_false(g.flow_asks.answer(2), "SPLAT cannot be picked")
 	assert_eq(g.choice_row.cards.size(), 3)
-	assert_eq(g.choice_row.cards[1].stamp_text(), "NOT BUILT YET")
+	assert_eq(g.choice_row.cards[1].stamp_text(), "", "M66: no stamp on MINIMAL")
+	assert_eq(g.choice_row.cards[2].stamp_text(), "NOT BUILT YET")
 	g.choice_row.input_delay = 0.0
-	assert_false(g.choice_row.press(1), "a not-built card never expands")
+	assert_false(g.choice_row.press(2), "a not-built card never expands")
 	assert_false(g.choice_row.is_expanded())
 	assert_true(g.choice_row.press(0), "PIXEL expands")
 	assert_not_null(g.choice_row.big.tape_player, "with its tape")
+	assert_eq(g.choice_row.big.tape_player.drawn_look(), &"pixel")
 	g.choice_row.collapse()
+	assert_true(g.choice_row.press(1), "M66: MINIMAL expands")
+	assert_not_null(g.choice_row.big.tape_player, "with its tape")
+	if not Skins.disabled:
+		assert_eq(g.choice_row.big.tape_player.drawn_look(), &"minimal", "drawn in Minimal")
+		assert_true(g.choice_row.big.tape_player._skin() is MinimalSkin)
+	g.choice_row.collapse()
+
+
+## M66: MINIMAL lands as Pixel does (nothing drawn by it at first, piece by piece, then the whole
+## look), says its own lines, and A3's no brings the row back with MINIMAL current; PIXEL then swaps
+## the look, and FLAT takes it off.
+func test_minimal_lands_piece_by_piece_and_a_repick_swaps_it() -> void:
+	SaveGame.go_inert()
+	var g := await _game(LOOK1)
+	await _until_open(g)
+	await _answer(g, &"look_minimal")
+	if not Skins.disabled:
+		assert_true(Skins.current is MinimalSkin, "Minimal is on")
+		assert_eq(Skins.current, Skins.minimal())
+		assert_false(Skins.is_on(&"player"), "but nothing is drawn by it yet")
+		assert_true(Skins.ui_held, "the frame waits for the landing's ui cue")
+	assert_true(g.look_beats.busy(), "the landing runs")
+	assert_eq(g.look_beats.lands, 1)
+	await _land_out(g)
+	if not Skins.disabled:
+		assert_true(Skins.is_on(&"player") and Skins.is_on(&"ui"), "the whole look is on")
+		assert_eq(Skins.ui_kit(), &"", "the frame waits for the layout answer (M64.2)")
+		Skins.land_ui()
+		assert_eq(Skins.ui_kit(), &"minimal", "then the UI wears Minimal's paper")
+	var said: Array[String] = []
+	for l in g.session_runner.queued_lines():
+		said.append(l.text)
+	assert_false("too much brick. one second." in said, "Pixel's brick line is Pixel's only")
+	assert_gte(await _until_open(g), 0, "A3")
+	assert_eq(g.flow_asks.fork.id, &"fork_like")
+	await _answer(g, &"like_no")
+	assert_gte(await _until_open(g), 0, "A1 again")
+	assert_eq(g.flow_asks.marks()[&"look_minimal"], &"current")
+	await _answer(g, &"look_pixel")
+	if not Skins.disabled:
+		assert_eq(Skins.current, Skins.pixel(), "a re-pick swaps the look")
+		assert_true(Skins.ui_held, "the frame waits for Pixel's ui cue")
+	await _land_out(g)
+	assert_gte(await _until_open(g), 0, "A3 again")
+	await _answer(g, &"like_no")
+	assert_gte(await _until_open(g), 0, "A1 a third time")
+	await _answer(g, &"look_minimal")
+	if not Skins.disabled:
+		assert_true(Skins.current is MinimalSkin, "and back to Minimal")
+	await _land_out(g)
+	await _until_open(g)
+	await _answer(g, &"like_no")
+	await _until_open(g)
+	await _answer(g, &"look_flat")
+	if not Skins.disabled:
+		assert_null(Skins.current, "FLAT: the look comes off")
 
 
 func test_pixel_lands_piece_by_piece_then_a3_yes_keeps_it() -> void:
@@ -313,6 +374,13 @@ func test_a_picked_look_is_whole_from_the_first_frame_and_flat_stays_flat() -> v
 	Skins.apply_session(CampaignDB.get_session(S9))
 	assert_eq(Skins.current, Skins.pixel(), "no pick: S9's own install, as before")
 	assert_false(Skins.is_on(&"player"), "manual: nothing revealed yet")
+	# M66: a save that picked Minimal boots in Minimal, whole, and S9 keeps it.
+	Skins.use(null)
+	Skins.apply_session(CampaignDB.get_session(S4), &"minimal")
+	assert_true(Skins.current is MinimalSkin, "Minimal from the first frame")
+	assert_true(Skins.is_on(&"player") and Skins.is_on(&"arena"), "fully revealed")
+	Skins.apply_session(CampaignDB.get_session(S9), &"minimal")
+	assert_true(Skins.current is MinimalSkin and Skins.is_on(&"player"), "S9 does not install Pixel over it")
 
 
 func test_s9_drops_its_install_once_the_look_was_picked() -> void:

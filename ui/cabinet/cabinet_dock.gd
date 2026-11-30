@@ -256,6 +256,10 @@ func _draw() -> void:
 			CabinetArt.orn(self, &"screw_s", o + p * a, a)
 	var lk := link()
 	var bad := misfusing()
+	if CabinetArt.minimal():   # M66: Minimal's paper cards (the kit's baked pixel art would clash)
+		_draw_minimal_slots(o, sl, lk, bad, t, still)
+		_draw_package(o, t, still)
+		return
 	if lk > 0 or bad:   # under the slots, as the kit draws it
 		_tex(ArcadePaint.link_tex(lk == 2 or bad, t), o + Vector2(SLOT_X + int(l.link[0]), int(l.link[1])) * a)
 	for i in n:
@@ -287,6 +291,74 @@ func _draw() -> void:
 	_draw_package(o, t, still)
 
 
+## M66: the hand in Minimal (the mockup's cards): a paper card per slot with a hairline, its key in
+## a small box, the weapon's glyph, its name and rank in the sans, a rarity rule (gold rare, violet
+## epic, a dashed teal one while it can fuse); an empty slot is a dashed outline.
+func _draw_minimal_slots(o: Vector2, sl: Array[Dictionary], lk: int, bad: bool, t: int, still: bool) -> void:
+	var a := _a()
+	var l: Dictionary = ArcadeArt.SLOT_LAYOUT
+	var size := _text_size()
+	for i in sl.size():
+		var d := sl[i]
+		var at := o + Vector2(SLOT_X + i * int(l.next), 0) * a
+		if bad and not still:
+			at.x += (1.0 if i == 0 else -1.0) * float(t % 2) * a
+		var r := Rect2(at + Vector2(3, 3) * a, Vector2(41, 33) * a)
+		if d.state == &"empty":
+			MinimalArt.dashed_line(self, r.position, Vector2(r.end.x, r.position.y), MinimalArt.a(MinimalArt.INK, 0.35), 1.0, 4.0, 3.0)
+			MinimalArt.dashed_line(self, Vector2(r.end.x, r.position.y), r.end, MinimalArt.a(MinimalArt.INK, 0.35), 1.0, 4.0, 3.0)
+			MinimalArt.dashed_line(self, r.end, Vector2(r.position.x, r.end.y), MinimalArt.a(MinimalArt.INK, 0.35), 1.0, 4.0, 3.0)
+			MinimalArt.dashed_line(self, Vector2(r.position.x, r.end.y), r.position, MinimalArt.a(MinimalArt.INK, 0.35), 1.0, 4.0, 3.0)
+			RailFrame.text(self, Vector2(r.position.x, _text_y(r.position.y, r.size.y / a, size)), "EMPTY", size,
+					MinimalArt.MUTED_LIGHT, false, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		else:
+			var active: bool = d.state == &"active"
+			var rule := {&"rare": MinimalArt.GOLD, &"epic": MinimalArt.EPIC}.get(d.tier, MinimalArt.INK) as Color
+			MinimalArt.panel(self, r, 4.0 * a, MinimalArt.CARD, active, false, rule if d.tier in [&"rare", &"epic"] else MinimalArt.INK, a / 3.0)
+			if d.tier in [&"rare", &"epic"]:
+				draw_rect(Rect2(r.position + Vector2(3, 2) * a, Vector2(r.size.x - 6 * a, a * 0.6)), rule)
+			if lk > 0 and not bad:   # can fuse: the dashed teal rule
+				MinimalArt.dashed_line(self, r.position + Vector2(2 * a, r.size.y - 2 * a), r.end - Vector2(2 * a, 2 * a), MinimalArt.PLAYER, 1.5, 4.0, 3.0)
+			var g := r.position + Vector2(r.size.x * 0.5, 12.0 * a)
+			if not MinimalArt.glyph(self, StringName(d.id), g, 0.7 * a):
+				MinimalArt.glyph(self, &"dot", g, 0.7 * a)
+			var label := String(d.name)
+			var ns := RailFrame.fit(label, size, r.size.x - 4 * a, false, 11)
+			RailFrame.text(self, Vector2(r.position.x, r.position.y + 21 * a), label, ns, MinimalArt.INK, false, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			RailFrame.text(self, Vector2(r.end.x - 9 * a, r.position.y + 1.5 * a), "R%d" % int(d.rank), maxi(10, size - 4),
+					MinimalArt.MUTED, true, HORIZONTAL_ALIGNMENT_RIGHT, 7 * a)
+			if active and not bad:
+				MinimalArt.fill(self, PackedVector2Array([r.position + Vector2(r.size.x * 0.5 - 3 * a, r.size.y + 2 * a),
+						r.position + Vector2(r.size.x * 0.5 + 3 * a, r.size.y + 2 * a), r.position + Vector2(r.size.x * 0.5, r.size.y + 0.5 * a)]), MinimalArt.PLAYER)
+		var kb := Rect2(at + Vector2(0, 0), Vector2(7, 8) * a)
+		MinimalArt.key_box(self, kb, d.state == &"active")
+		RailFrame.text(self, Vector2(kb.position.x, _text_y(kb.position.y, 8, maxi(10, size - 4))), String(d.key), maxi(10, size - 4),
+				MinimalArt.INK, true, HORIZONTAL_ALIGNMENT_CENTER, kb.size.x)
+	if bad:
+		RailFrame.text(self, o + Vector2(SLOT_X, 37) * a, "MISFUSE", maxi(10, size - 4), MinimalArt.DANGER, true,
+				HORIZONTAL_ALIGNMENT_CENTER, (int(l.next) + SLOT_W) * a)
+
+
+## M66: the pack in Minimal: a paper sleeve with a perforated tear strip, its count, the gauge's
+## six segments.
+func _draw_minimal_pack(po: Vector2, n: int, show: int, lift: float, pk: Dictionary) -> void:
+	var a := _a()
+	for j in range(show - 1, -1, -1):
+		var r := Rect2(po + (PACK_AT + Vector2(j * 2, -j + lift)) * a, Vector2(22, 28) * a)
+		MinimalArt.panel(self, r, 2.0 * a, MinimalArt.SLEEVE if n > 0 else MinimalArt.SLEEVE_BACK, false, false, MinimalArt.INK, a / 3.0)
+		MinimalArt.dashed_line(self, r.position + Vector2(2, 6) * a, Vector2(r.end.x - 2 * a, r.position.y + 6 * a), MinimalArt.a(MinimalArt.INK, 0.45), 1.0, 3.0, 3.0)
+		if j == 0:
+			MinimalArt.disc(self, r.position + Vector2(11, 17) * a, 4.0 * a, MinimalArt.a(MinimalArt.GOLD, 0.25 if n > 0 else 0.1), MinimalArt.GOLD, 1.2)
+	if String(pk.badge) != "":
+		var bp := po + (PACK_AT + Vector2(19 + (show - 1) * 2, -3 - (show - 1) + lift)) * a
+		MinimalArt.disc(self, bp, 4.5 * a, MinimalArt.INK, MinimalArt.INK, 1.0)
+		RailFrame.text(self, bp - Vector2(4.5, 3.5) * a, String(pk.badge), maxi(10, _text_size() - 4), MinimalArt.PAPER_WHITE, true,
+				HORIZONTAL_ALIGNMENT_CENTER, 9 * a)
+	for k in 6:
+		var sr := Rect2(po + (PACK_AT + Vector2(-1 + k * 3.8, 30)) * a, Vector2(3, 2) * a)
+		MinimalArt.fill(self, MinimalArt.rrect_pts(sr, a * 0.5), MinimalArt.GOLD if k < int(pk.lit) else MinimalArt.a(MinimalArt.INK, 0.15))
+
+
 func _draw_package(o: Vector2, t: int, still: bool) -> void:
 	var pk := package()
 	if not bool(pk.on):
@@ -304,13 +376,18 @@ func _draw_package(o: Vector2, t: int, still: bool) -> void:
 			lift = [-8.0, -4.0, 1.0, 0.0][mini(3, int(since * 4.0 / DROP_MS))]
 		elif n > 1 and t % 10 == 0:
 			lift = -1.0
+	if CabinetArt.minimal():
+		_draw_minimal_pack(po, n, show, lift, pk)
 	for j in range(show - 1, -1, -1):
+		if CabinetArt.minimal():
+			break
 		_tex(ArcadePaint.dock_pack_tex(n == 0), po + (PACK_AT + Vector2(j * 2, -j + lift)) * a)
-	if String(pk.badge) != "":
+	if String(pk.badge) != "" and not CabinetArt.minimal():
 		var at: Array = ArcadeArt.PACK_META.badge_at
 		_tex(ArcadePaint.badge_tex(String(pk.badge)), po + (PACK_AT + Vector2(int(at[0]) - 1 + (show - 1) * 2, int(at[1]) - 1 - (show - 1) + lift)) * a)
 	var gp: Array = ArcadeArt.PACK_META.gauge_at
-	_tex(ArcadePaint.gauge_tex(int(pk.lit)), po + (PACK_AT + Vector2(int(gp[0]), int(gp[1]))) * a)
+	if not CabinetArt.minimal():
+		_tex(ArcadePaint.gauge_tex(int(pk.lit)), po + (PACK_AT + Vector2(int(gp[0]), int(gp[1]))) * a)
 	# The call, then the two lines.
 	var cr := call_rect()
 	var live := bool(pk.live)

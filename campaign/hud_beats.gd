@@ -36,9 +36,15 @@ func _ready() -> void:
 		skip_all(asks)
 
 
-## The save has a look (the cabinet exists): its fork_look answer is Pixel.
+## The save has a look (the cabinet exists): its fork_look answer is a drawn look (Pixel,
+## Minimal or Splat), not FLAT and not unasked.
 static func look_on() -> bool:
-	return CampaignDB.look_pick() == &"pixel"
+	return drawn(CampaignDB.look_pick())
+
+
+## A fork_look take id that builds the cabinet: anything but FLAT (or no answer).
+static func drawn(look: StringName) -> bool:
+	return look != &"" and look != &"flat"
 
 
 ## Session s asks any of the passes.

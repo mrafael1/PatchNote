@@ -408,7 +408,12 @@ func _draw() -> void:
 		if panel != null:
 			# M48a: the look's UI panel (Pixel: the 9-slice, gold-rimmed when equipped);
 			# a joining card fades in, a dimmed one is greyed.
-			panel.modulate_color = panel_modulate(lit, a, join_flash(i))
+			if panel is StyleBoxTexture:
+				(panel as StyleBoxTexture).modulate_color = panel_modulate(lit, a, join_flash(i))
+			elif panel is StyleBoxFlat:   # M66: Minimal's paper card fades by its own colours
+				var m := panel_modulate(lit, a, join_flash(i))
+				(panel as StyleBoxFlat).bg_color = Color((panel as StyleBoxFlat).bg_color, m.a)
+				(panel as StyleBoxFlat).border_color = Color((panel as StyleBoxFlat).border_color, m.a)
 			draw_style_box(panel, r)
 		else:
 			var box := StyleBoxFlat.new()
@@ -568,7 +573,7 @@ static func panel_modulate(lit: bool, a: float, flash: float) -> Color:
 
 ## M48a: this widget's own copy of the look's UI panel (it sets the copy's modulate per
 ## card); null with no look.
-func _skin_panel(lit: bool) -> StyleBoxTexture:
+func _skin_panel(lit: bool) -> StyleBox:
 	if not Skins.is_on(&"ui_panel") or Skins.current.ui_panel(lit) == null:
 		return null
 	if _panel_version != Skins.version:

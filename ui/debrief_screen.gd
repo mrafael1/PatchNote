@@ -373,7 +373,7 @@ func _set_body(body_id: StringName) -> void:
 		_big_view = null
 	big_body = MascotBody.make(body_id)
 	big_body.gentle = SaveGame.reduce_flashing()
-	if Skins.is_on(&"mascot"):   # M48a: the look's body style (Pixel: 3x nearest; M48b: once revealed)
+	if Skins.pixel_mascot():   # M48a: the look's body style (Pixel: 3x nearest; M48b: once revealed)
 		_big_view = PixelBodyView.wrap(big_body, BIG)
 		_stage.add_child(_big_view)
 		_place_body()
@@ -491,7 +491,7 @@ func _chat_row(bubble: PanelContainer) -> HBoxContainer:
 		var small := MascotBody.make(body_id)
 		small.gentle = true
 		small.process_mode = Node.PROCESS_MODE_DISABLED   # a still portrait
-		if Skins.is_on(&"mascot"):
+		if Skins.pixel_mascot():
 			var avatar_view := PixelBodyView.wrap(small, AVATAR_SCALE)
 			avatar_view.position = Vector2(AVATAR, AVATAR) * 0.5
 			holder.add_child(avatar_view)
@@ -816,7 +816,7 @@ func _preview(c: Change, index: int) -> Dictionary:
 		var preview := MascotBody.make(c.take.id)
 		preview.gentle = SaveGame.reduce_flashing()
 		preview.t = 0.4 * index   # out of step with each other
-		if Skins.is_on(&"mascot"):   # M48a (review): the preview wears the look's body style too
+		if Skins.pixel_mascot():   # M48a (review): the preview wears the look's body style too
 			var pview := PixelBodyView.wrap(preview, PREVIEW)
 			pview.position = PREVIEW_AT
 			holder.add_child(pview)

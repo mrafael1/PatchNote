@@ -233,6 +233,8 @@ func _draw() -> void:
 	var hat: Vector2 = r.hint_at
 	var hy := _text_y(hat.y, 7 * a, hs)
 	for d: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 1)]:
+		if CabinetArt.minimal():
+			break   # M66: type on paper needs no outline
 		RailFrame.text(self, Vector2(hat.x, hy) + d * a, ht, hs, ink)
 	RailFrame.text(self, Vector2(hat.x, hy), ht, hs, CabinetArt.hex(C_EVO if bool(h[1]) else C_TEXT))
 	# The gems on their way in.

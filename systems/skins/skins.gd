@@ -15,9 +15,12 @@ extends RefCounted
 const PIXEL_ART := "res://systems/skins/art/grids.gd"
 const TOGGLE_KEY := KEY_F10
 const ARG_PIXEL := "--look=pixel"
+const ARG_MINIMAL := "--look=minimal"   ## M66
 const SKINNED := &"skinned"
-## The looks the F2 console offers (M48a: Pixel only; v9.2 parks the others).
-const LOOKS: Array[StringName] = [&"off", &"pixel"]
+## The looks the F2 console offers (M48a: Pixel only; v9.2 parks the others; M66: Minimal).
+const LOOKS: Array[StringName] = [&"off", &"pixel", &"minimal"]
+## M66: the looks a save can pick at A1 and wear (the take ids of fork_look's skin changes).
+const PICKABLE: Array[StringName] = [&"pixel", &"minimal"]
 ## M48b: `--skins=off` keeps every look off for the process (the S9 hash gate: visuals
 ## never touch the simulation).
 const ARG_OFF := "--skins=off"
@@ -85,6 +88,7 @@ static var version := 0          ## bumped on every swap (a node can cache per v
 static var hub := Hub.new()
 static var bake_msec := -1.0     ## the Pixel bake's wall time (ms), -1 before it
 static var _pixel: ArtSkin
+static var _minimal: ArtSkin   ## M66: the Minimal look, made on first use (sized from Pixel's grids)
 static var _args_read := false
 ## M48b (PLAN 1.7.1): which ids are drawn by the skin. `_all` (the default, and every CLI /
 ## F10 / console swap) reveals everything; a manual session (S9) starts with nothing and
@@ -113,6 +117,43 @@ static func pixel() -> ArtSkin:
 		for p in _pixel.problems:
 			push_warning("pixel art: " + p)
 	return _pixel
+
+
+## M66: the Minimal look (MinimalSkin), made on first use. Its bodies take their sizes from
+## Pixel's grids, so Pixel is baked first.
+static func minimal() -> ArtSkin:
+	if _minimal == null:
+		_minimal = MinimalSkin.make(pixel())
+	return _minimal
+
+
+## M66: a look by its name (`pixel` / `minimal`), null for any other (`off`, `flat`, "").
+static func look(look_name: StringName) -> ArtSkin:
+	match look_name:
+		&"pixel":
+			return pixel()
+		&"minimal":
+			return minimal()
+	return null
+
+
+## M66: which kit dresses the UI now: &"pixel", &"minimal", or &"" (no look's UI: the flat
+## desktop). The cabinet's art (CabinetArt), the cards and the fonts read it.
+static func ui_kit() -> StringName:
+	if not is_on(&"ui_panel"):
+		return &""
+	return &"minimal" if current is MinimalSkin else &"pixel"
+
+
+## M66: the mascot wears Pixel's body style (PixelBodyView: chunky pixels). Minimal's mascot is the
+## flat body with a thin ink line (CreatureBody reads minimal_mascot()), so it is not wrapped.
+static func pixel_mascot() -> bool:
+	return is_on(&"mascot") and not current is MinimalSkin
+
+
+## M66: the mascot is revealed in Minimal (the flat creature, a 1.5 px ink line).
+static func minimal_mascot() -> bool:
+	return is_on(&"mascot") and current is MinimalSkin
 
 
 ## Swaps the skin: every SKINNED node redraws (and so re-reads its id), hub.skin_changed
@@ -146,9 +187,9 @@ static func _swap(skin: ArtSkin, root: Node) -> void:
 	hub.skin_changed.emit(skin)
 
 
-## The look by name (`off` / `pixel`), for the console and the command line.
-static func use_named(look: StringName, root: Node = null) -> void:
-	use(pixel() if look == &"pixel" else null, root)
+## The look by name (`off` / `pixel` / `minimal`), for the console and the command line.
+static func use_named(look_name: StringName, root: Node = null) -> void:
+	use(look(look_name), root)
 
 
 static func current_name() -> StringName:
@@ -212,7 +253,8 @@ static func toggle(root: Node = null) -> void:
 	use(null if current != null else pixel(), root)
 
 
-## Reads `--look=pixel` and `--skins=off` once per process (main calls it at every boot).
+## Reads `--look=pixel` (M66: or `--look=minimal`) and `--skins=off` once per process (main
+## calls it at every boot).
 static func read_args(args: PackedStringArray) -> void:
 	if _args_read:
 		return
@@ -224,6 +266,9 @@ static func read_args(args: PackedStringArray) -> void:
 	if ARG_PIXEL in args:
 		use(pixel())
 		print("[skins] look=pixel, %d sprites baked in %.1f ms" % [current.ids().size(), bake_msec])
+	elif ARG_MINIMAL in args:
+		use(minimal())
+		print("[skins] look=minimal, %d ids drawn" % current.ids().size())
 
 
 ## True for a key event that toggles the look.
@@ -465,15 +510,15 @@ static func apply_session(session: Resource, picked: StringName = &"") -> void:
 		return
 	var want: StringName = StringName(String(session.get(&"skin"))) if session != null and session.get(&"skin") != null else &""
 	var manual: bool = session != null and session.get(&"look_reveal") == &"manual"
-	if picked == &"pixel":
-		want = &"pixel"
+	if picked in PICKABLE:   # M66: Pixel or Minimal, whole
+		want = picked
 		manual = false
 	elif picked == &"flat":
 		want = &""
 	ui_held = false   # M64.2: a boot never holds the UI (a save past its look chapter has its frame)
-	if want == &"pixel":
-		if current != pixel():
-			_swap(pixel(), null)
+	if want in PICKABLE:
+		if current != look(want):
+			_swap(look(want), null)
 			_by_session = true   # M48b review: a CLI / F10 Pixel stays the player's, not the session's
 		reset_reveal(manual)
 	elif _by_session:
@@ -492,14 +537,23 @@ static func apply_session(session: Resource, picked: StringName = &"") -> void:
 ## again (after A3's "no") starts over from nothing. The session owns it (a later session with
 ## no look takes it off, as apply_session does). `--skins=off`: nothing.
 static func land_pixel() -> void:
+	land_look(&"pixel")
+
+
+## M66: the look `look_name` (Pixel or Minimal) starts landing, as land_pixel() does for Pixel. A
+## landing of another look than the one on swaps it, with nothing drawn by it yet.
+static func land_look(look_name: StringName) -> void:
 	if disabled:
 		return
+	var skin := look(look_name)
+	if skin == null:
+		return
 	_by_session = true
-	var fresh := current != pixel()
+	var fresh := current != skin
 	ui_held = true   # M64.2 (P1): the frame, the chat and the mascot wait for land_ui()
 	reset_reveal(true)   # nothing drawn by it before it is on (no full-look frame)
 	if fresh:
-		_swap(pixel(), null)
+		_swap(skin, null)
 
 
 ## M64.3: a save resumed after the look's pass but before the game HUD's: the look is whole, the

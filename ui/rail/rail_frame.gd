@@ -359,6 +359,8 @@ func rect(d: Rect2) -> Rect2:
 static func text(ci: CanvasItem, top_left: Vector2, t: String, size: int, color: Color, bold := false,
 		align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
 	var f := UiTheme.pixel_font(bold)
+	if CabinetArt.minimal():
+		color = MinimalArt.text_color(color)   # M66: type on paper is ink
 	# M48.5b: the font draws 0-9 from the rail's own pixel digits (UiTheme.pixel_digits).
 	ci.draw_string(f, Vector2(top_left.x, top_left.y + f.get_ascent(size)), t, align, width, size, color)
 

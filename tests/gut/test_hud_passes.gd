@@ -279,6 +279,25 @@ func test_the_show_with_no_look_plays_at_once() -> void:
 	assert_gt(g.run_loop.goal_clock, 0.5, "FLAT: no pass, the show runs")
 
 
+func test_every_drawn_look_gets_p4_and_the_last_ask() -> void:
+	assert_true(HudBeats.drawn(&"pixel"))
+	assert_true(HudBeats.drawn(&"minimal"), "Minimal builds the cabinet: P4 and the last ask run")
+	assert_true(HudBeats.drawn(&"splat"))
+	assert_false(HudBeats.drawn(&"flat"))
+	assert_false(HudBeats.drawn(&""))
+	CampaignDB.active = true
+	assert_true(CampaignDB.jump_to(SHOW))
+	SaveGame.unship(&"look_pixel")
+	SaveGame.ship(&"look_minimal", &"patch")
+	SaveGame.ship(&"path_auto", &"patch")
+	Main.next_seed = 7
+	var g: Main = load("res://main.tscn").instantiate()
+	add_child_autofree(g)
+	await wait_physics_frames(1)
+	assert_true(g.flow_asks.pre, "Minimal: the show starts with its passes")
+	assert_gte(await _until_open(g), 0)
+	assert_eq(g.flow_asks.fork.id, HudBeats.GENRE)
+
 # --- The presentation: P2's transform, P3's drag and drop ------------------------------------------
 
 func test_p2_cards_preview_the_hud_only_and_the_pick_transforms_part_by_part() -> void:

@@ -95,6 +95,7 @@ data (campaign/sessions/*.tres, devsession/, paths/), then regenerate.
 - at 14: (surprised) That's you. Why are they all you? Fixing!
 - at 19: (guilty) Upside down. They don't mind. I do.
 - at 24: (worried) Too much brick. One second.
+- at 24: (worried) Too much paper. The floor is a wall now. One second.
 - at 27: (proud) There. Now it looks like a game in there.
 ### The landing again (after a no, then Pixel)
 - at 0.3: (happy) Again. Faster this time.
@@ -102,6 +103,7 @@ data (campaign/sessions/*.tres, devsession/, paths/), then regenerate.
 ### Debrief
 ### After the pick
 - answer:look_pixel (proud) It plays, and now it looks like a game. Back to the toys.
+- answer:look_minimal (proud) It plays, and now it looks drawn on purpose. Back to the toys.
 - answer:look_flat (thinking) Still a spreadsheet, then. Fine by me. Back to the toys.
 
 ## s2_03_paint: Fresh paint
@@ -221,10 +223,10 @@ data (campaign/sessions/*.tres, devsession/, paths/), then regenerate.
 - Path: Survival (scavenger) · Scavenge. Guns on the ground, ammo runs out, kills heal you. · scavenger. good. I'll hide guns everywhere.
 
 ## fork_look
-- Question: ok. what should it look like? I only finished one.
+- Question: ok. what should it look like? I finished two. the third is still drying.
 - Asked again: which one, then? or no look at all.
 - Pixel art · Chunky sprites, warm colours, a clean outline. All drawn by me, in code. · pixel. ok. hold still, I'm drawing.
-- Minimal · Clean shapes, thin lines, a lot of white. Not built yet. · 
+- Minimal · Paper, ink and one colour each. Flat shapes, a thin line, a lot of white. · minimal. paper and ink. hold still, I'm ruling lines.
 - Splat · Soft clouds of colour on black. Very fancy. Not built yet. · 
 - No look · No art. Keep the boxes. The desktop stays the way it was. · flat it is. the boxes stay.
 

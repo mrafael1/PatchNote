@@ -122,6 +122,8 @@ static var _pixel := {}
 
 
 static func pixel_font(bold := false) -> Font:
+	if Skins.ui_kit() == &"minimal":
+		return sans_font(bold)   # M66: Minimal's UI sets the cabinet's type in the sans
 	if not _pixel.has(bold):
 		var base := load(PIXEL_FONT) as FontFile
 		if base == null:

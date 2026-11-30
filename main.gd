@@ -125,7 +125,7 @@ func _ready() -> void:
 		if c.kind == &"skin" and c.take != null:
 			look = c.take.id
 	Skins.apply_session(RunState.session, look)
-	if look == &"pixel" and not _resume.is_empty() and not _resume.any(func(c: Change) -> bool: return c.fork == HudBeats.BASE):
+	if HudBeats.drawn(look) and not _resume.is_empty() and not _resume.any(func(c: Change) -> bool: return c.fork == HudBeats.BASE):
 		Skins.hold_ui()   # the look's pass was done, the game HUD's was not
 	# M62b (PLAN v10 0.10.2 A4-A5): the HUD style the save picked (ON THE PLAYER before any pick);
 	# a chapter still to ask fork_hud starts with the cabinet's HUD unbuilt (A5 lands it).

@@ -33,7 +33,8 @@ static func c(role: StringName) -> Color:
 	if _cache.is_empty():
 		for k: StringName in HEX:
 			_cache[k] = Color.html(HEX[k])
-	return _cache.get(role, Color.MAGENTA)
+	var v: Color = _cache.get(role, Color.MAGENTA)
+	return MinimalArt.remap(v) if CabinetArt.minimal() else v   # M66: Minimal's paper and ink
 
 
 ## The chat's terminal tokens on paper (TerminalPanel.colors while the rail dresses it).

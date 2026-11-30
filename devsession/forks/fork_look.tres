@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"fork_look"
-question = "ok. what should it look like? I only finished one."
+question = "ok. what should it look like? I finished two. the third is still drying."
 options = Array[StringName]([&"look_pixel", &"look_minimal", &"look_splat", &"look_flat"])
 requires_forks = Array[StringName]([])
 tags = Array[StringName]([])

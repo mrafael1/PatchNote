@@ -204,6 +204,8 @@ static func snap(ci: CanvasItem, p: Vector2) -> Vector2:
 static func pixel_text(ci: CanvasItem, p: Vector2, t: String, px: int, color: Color, bold := false,
 		align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
 	var f := UiTheme.pixel_font(bold)
+	if CabinetArt.minimal():
+		color = MinimalArt.text_color(color)   # M66: type on paper is ink
 	var k := scale_of(ci)
 	ci.draw_set_transform(snap(ci, p), 0.0, Vector2.ONE / k)
 	ci.draw_string(f, Vector2(0, f.get_ascent(px)), t, align, width * k if width >= 0.0 else -1.0, px, color,
@@ -215,6 +217,9 @@ static func pixel_text(ci: CanvasItem, p: Vector2, t: String, px: int, color: Co
 static func pixel_text_inked(ci: CanvasItem, p: Vector2, t: String, px: int, color: Color, bold := false,
 		align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
 	var a := art_unit(ci)
+	if CabinetArt.minimal():   # M66: paper needs no ink around its type
+		pixel_text(ci, p, t, px, color, bold, align, width)
+		return
 	for off: Vector2 in [Vector2(a, a), Vector2(-a, 0), Vector2(a, 0), Vector2(0, -a), Vector2(0, a)]:
 		pixel_text(ci, p + off, t, px, CabinetArt.c(&"ink"), bold, align, width)
 	pixel_text(ci, p, t, px, color, bold, align, width)
@@ -592,6 +597,8 @@ func _px_stamp() -> void:
 
 func _px_pitch(r: Rect2, px: int, color: Color) -> void:
 	var f := UiTheme.pixel_font()
+	if CabinetArt.minimal():
+		color = MinimalArt.text_color(color)   # M66
 	var k := scale_of(self)
 	draw_set_transform(snap(self, r.position), 0.0, Vector2.ONE / k)
 	draw_multiline_string(f, Vector2(0, f.get_ascent(px)), _pitch, HORIZONTAL_ALIGNMENT_LEFT, r.size.x * k, px, -1, color,

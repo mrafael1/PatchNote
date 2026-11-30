@@ -1,4 +1,4 @@
-# Next playtest (G15b): M64.3, the HUD passes, on top of M64.2
+# Next playtest (G15b): M64.3, the HUD passes, with M66 Minimal
 
 Start a new game (or `--autostart`) and pick Pixel at the look. The HUD is now built by you, in three passes, and the old presets (on the player / panel / plates) are no longer asked (they stay in Options > HUD).
 - **P2, where the AI sits.** After "do you like it?" the three layout cards (BOTTOM / TOP / SIDE COLUMN) show the HUD alone, no gameplay clip. Pick one: the cabinet builds itself part by part (the marquee, the view's border, the band or column, the AI's camera, the chat), about 2.4 s. With Reduce flashing on it is instant.
@@ -9,6 +9,17 @@ Start a new game (or `--autostart`) and pick Pixel at the look. The HUD is now b
 - **Quit in the middle**: a reload resumes at the pass you were in.
 
 One-liners (defaults taken): FLAT skips the passes: fine? P4 and the last ask at the start of the show (both roads), and Stage 2's look chapter only asks P2 and P3: fine? The pack gauge and the cartridges are not placed on their own: fine? The P4 lines are mine: edit any. The transform's speed? The number keys answer the chat's buttons and still swap weapons: fine?
+
+## Also in G15b: M66, the Minimal look
+
+A1 ("ok. what should it look like?") now has two looks you can pick: PIXEL and **MINIMAL**. SPLAT is still "not built yet".
+- **Open MINIMAL** (2 or a click): the same fight clip, drawn on paper: flat bodies of one colour each with a thin ink line and one white eye, a teal player, paper slabs for walls, coral rings for enemy shots.
+- **Pick it:** it lands piece by piece, as Pixel does (the specimen, you, the shots and the enemies, the two bugs, then the room), with its own lines ("minimal. paper and ink. hold still, I'm ruling lines.", "too much paper. the floor is a wall now."). The frame, the chat and the Blob land on the first HUD question, as with Pixel.
+- **The cabinet in Minimal:** a paper sheet on a dotted desk, the view in a thin ink frame with crop marks, the chat a white sheet, the Blob flat with a thin line, gold-ruled version pills, the Arcade hand as paper cards.
+- **"do you like it?"** NO brings the row back with MINIMAL marked CURRENT; PIXEL then swaps the look, FLAT takes it off.
+- **Reduce flashing:** softer hit flashes, a half-strength blast disc, four shards instead of seven.
+
+One-liners (defaults taken): the Auto cartridges and the Survival revolver / crate docks keep Pixel's drawings in Minimal's colours (not redrawn yet): fine for now? Minimal's lines: edit them? The F10 key still toggles Pixel only (Minimal is in the F2 console): fine?
 
 ---
 
