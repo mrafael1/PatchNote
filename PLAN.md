@@ -480,7 +480,7 @@ In A the column is, top to bottom: the host card (the camera and the bubble, a b
 #### 0.11.1 Owner decisions
 
 1. **No "where do we start?".** G2 is gone: an order that changes nothing is not a choice. The gameplay order is fixed: the genre pick (G1), **the dash** (G5), then **the enemies** (G3).
-2. **The map is out of this flow.** It "will be done another way with more interesting choices" (no design yet). Until then the arena is the plain box: no walls, no layout pick on the new road.
+2. **The map is out of this flow.** It "will be done another way with more interesting choices" (no design yet). Until then the arena is the plain box: no walls, no layout pick on the new road. **Designed in 0.12 (v10.2): Doors with rewards.**
 3. **The genre comes after the HUD.** Once the dash and the enemies are done the AI goes to the picked genre and says that before it can explain it, the HUD needs work. On the gameplay road that line leads into the asset passes.
 4. **Assets are four passes**, each its own choice:
    - **P1, the look.** As A1-A3 (the look lands piece by piece, "do you like it?" stays), but it does **not** change the game HUD: the bodies, the shots and the room only. The frame, the chat and the mascot stay as the dev desktop until P2.
@@ -518,6 +518,44 @@ Both roads end the same way (P4, the last ask, G6). Until M65, today's late sess
 | M64.1 | **One mascot, cards that follow the look** | decisions 7 and 8; presentation only, no ref moves |
 | M64.2 | **The road, straightened** | decisions 1 to 3 and 6: no G2, the dash then the enemies, no map, the look without the frame, the show after the passes with its animations, the two roads of 0.11.2 (P2 to P4 still as M62c's screens); built: 6.66 |
 | M64.3 | **The HUD passes** | decisions 4 and 5: P2's transform, P3 and P4 by drag and drop while roaming, CONFIRM in the chat, the last ask and the rework loop. **Playtest G15b**; built: 6.67 |
+
+### 0.12 v10.2: the map, Doors with rewards (this section wins over older map text)
+*Owner (2026-11-30), memory map-feedback-2026-11-30. Mockup: `.check/mockups/v10_2/map_v2.html` ("map v2 is good": the page and its ten defaults are approved). It replaces the v9 layout fork (`fork_layout`, S9) and the old `s1_map` walls-and-layout chapter, which stay `off_road`. Not built yet.*
+
+#### 0.12.1 Owner decisions
+
+1. **Doors.** The map is a road of rooms. A room is one screen; once it is clear, its right wall opens on **2 or 3 doors**. Each door has a **sign**: the reward's icon, its name and its risk (skulls). Walking close to a door opens a **peek** of the room behind it; **walking through the gap is the pick** (no menu, the player never stops). Then a short fight (10-20 s), the prize in the middle (walk on it), the next wall. A **route strip** shows the road so far, one icon per step. Doors are the classic roguelike shape and carry into the roguelike mode.
+2. **One reward system, shared by every map shape.** Every room has one reward and its icon is on the door before the pick. Fights pay in the path's own currency, so a reward always feeds the build the player has:
+
+| Door | In the room | Arcade | Auto | Survival | Risk |
+|---|---|---|---|---|---|
+| HEAL | two weak enemies, then a heart | 2 hearts back | 2 hearts back | 2 hearts back | low |
+| GENRE | a normal fight, the prize in the middle | PACK (3 cards, keep 1) | GEM PILE (about one level, then the level-up pick) | AMMO CRATE (a full cylinder, +2 rounds for the run) | normal |
+| GUARDED | a tank sits on the prize | RANK UP (+1 rank on a held card) | PASSIVE (pick 1 of 3) | GUN PART (pick 1 of 3 revolver parts) | normal+ |
+| ELITE | one big enemy and two guards | RARE PACK (one card is epic) | EVOLVE ITEM (a maxed weapon evolves now) | RARE PART (the speed loader) | high |
+| PATCH | no fight | pick 1 of 2 trade-offs (e.g. "+1 damage, -1 max heart") | same | same | a cost |
+| ??? | bouncy walls, a short fight | not finished: two rewards, or another path's reward | same | same | unknown |
+| BOSS | the end of the road | - | - | - | - |
+
+3. **Pick rules.** 2 doors in the campaign's map beat, 3 after. Never two doors with the same reward in one pick. At most one risky door (ELITE or ???) per pick. **Pity heal:** with 2 hearts or less, one door is always HEAL.
+4. **The AI adds it live.** Map beat (after the enemies): the box becomes room one, two doors (HEAL or GENRE), then the AI adds ELITE for the second pick ("that was too easy. i made a harder door."). Later chapters add GUARDED and PATCH one at a time, each with its line. **???** arrives once before the finale as an accident (a door the AI did not make; it fits the glitches) and may give another path's reward. **PATCH** is offered from the finale run on (2 cards). The finale run: all doors, 3 per pick, 5-6 picks, then the boss door. The mockup's lines are drafts.
+5. **Survival gets gun parts**: 3 revolver parts (reload, damage, a second chamber) plus the rare speed loader, not a second weapon drop.
+6. **Skip** (the chat's skip): the AI picks the safest door.
+7. **The Dungeon is kept for later, as a roguelike floor type**: a floor of 7-9 one-screen rooms on a grid, walked freely, fight rooms locking until clear, rooms drawn by the AI as the player walks in (wireframes on a minimap before), walking back allowed (cleared rooms stay empty), the same reward table (treasure rooms = GENRE prizes without the fight). A run may mix "road of doors" stages with "dungeon floor" stages. Too long for the campaign beat; not scheduled.
+8. **The roguelike later:** offers from `pick_rng`, drops from `loot_rng` (Contracts). Depth raises the ELITE share and the prize tier; the AI director can relabel a door or add a ??? mid-run. Roguelike-only doors: a SHOP spending scrap from kills, a cursed door, a locked door that costs a heart. The ladder's harder levels change the doors, not only the enemies.
+
+#### 0.12.2 How it works (defaults of mine; the builder confirms against the code)
+
+- Built on what exists: `StageSet` / `StageDef` play rooms in order, `ExitGate` ends a part, `ArenaDef` rooms (`problems()`) and `TopdownGenre.rebuild_arena()`, `Pickup` kinds (gem, weapon, ammo, heal, battery), `BoosterPack`, Auto's `gems.gd`, Survival's `drops.gd`, `PickOffer` (with Auto's EVOLVE), `PickupField`.
+- New: several gates per room, each holding a room and a reward; the sign and the peek (presentation, in each look); the reward table per path (data); RANK UP, PASSIVE and GUN PART as rewards; RARE PACK and RARE PART; PATCH and ???; the route strip. **The door walked into is a gameplay event on a tick**, so runs replay; bots get a rule ("walk to gate n", the safest by default, as skip).
+- Power stays in the run (ROADMAP 1.9.7): rewards are run-scoped, like the hand and the ranks.
+
+#### 0.12.3 Milestones
+
+| # | Milestone | What it builds |
+|---|---|---|
+| M68 | **Doors** | decisions 1 to 6 without PATCH and ???: the doors, signs, peek, route strip, the reward table per path (with RANK UP, PASSIVE, GUN PART, RARE PACK, EVOLVE ITEM, RARE PART), pity heal, the map beat back on the road after the enemies, bots and hashes. Refs move on purpose (the road gains the map beat) |
+| M68.1 | **PATCH and ???** | the two story doors, ??? as an accident before the finale, PATCH in the finale run |
 
 ---
 
