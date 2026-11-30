@@ -1,3 +1,16 @@
+# Next playtest (G15b): M67, the Splat look, on top of M66.1
+
+A1 ("ok. what should it look like? I made three. pick one, they all still smell of paint.") now has three looks you can pick: PIXEL, MINIMAL and **SPLAT**.
+- **Open SPLAT** (3 or a click): the same fight clip as a 3D scan rebuilt live: a dark ground with a dotted lattice, bodies made of soft colour points with a film of colour that turns with the view, walls with height leaning away from the view's centre.
+- **Pick it:** it lands piece by piece, as the other two do. Each new piece runs the **scan line** once down the view with a "+ chaser" / "+ player" tag; each single body gathers from scattered points over **0.9 s** inside its own autofocus brackets ("SCAN n%"). Its own lines: "splat. a scan of a room that never existed. hold still, it's still focusing." and "too many points. the floor is a wall now. rescanning." The frame, the chat and the Blob land on the first HUD question; the scan line runs again then.
+- **In play:** a kill falls apart (its points puff out, drop and fade, 0.75 s); a hit tears the body (its scan rows slide apart) instead of a white flash; your shots are cyan with pink and blue fringes, theirs warm orbs; the cabinet is a dark glass "scan viewer" with a splat counter, an axis gizmo and the Blob as a cloud on a projector pad.
+- **"do you like it?"** NO brings the row back with SPLAT marked CURRENT; MINIMAL or PIXEL then swaps the look, FLAT takes it off.
+- **Reduce flashing:** no hit tear, no glow on the scan line, the film and the foil stand still, fewer blast points.
+
+Please judge the timings in play (owner, 2026-11-29): the 0.9 s gather, the 0.75 s fall apart, the 1.25 s scan line. One-liners (defaults taken): A1's new line and Splat's lines: edit them? The Arcade / Auto / Survival UI is Minimal's layout on dark glass (no new pieces): enough of its own identity?
+
+---
+
 # Next playtest (G15b): M66.1, Minimal finished, on top of M66
 
 Pick MINIMAL at A1, then play to a genre show (or S8). Nothing in Minimal should look like Pixel's drawings now.

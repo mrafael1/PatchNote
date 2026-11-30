@@ -7,13 +7,16 @@
 script = ExtResource("2")
 id = &"splat"
 title = "SPLAT"
+line = "splat. a scan of a room that never existed. hold still, it's still focusing."
+tape = &"fight"
+tape_look = &"splat"
 
 [resource]
 script = ExtResource("1")
 id = &"look_splat"
 title = "Splat"
-pitch = "Soft clouds of colour on black. Very fancy. Not built yet."
+pitch = "Soft clouds of colour on black, rebuilt live like a 3D scan. A film of colour that turns with the view."
 kind = &"skin"
 bump = &"patch"
 take = SubResource("take")
-unbuilt = true
+tools_skip = true

@@ -10,10 +10,16 @@ extends RefCounted
 ## token. The one thing that moves by itself is a rare card's shimmer, off under reduce flashing.
 ## Presentation only: no RNG, no Tuning, no rules.
 
-const TIER_RULE := {&"rare": MinimalArt.GOLD, &"epic": MinimalArt.EPIC, &"fuse": MinimalArt.PLAYER,
-	&"evo": MinimalArt.GOLD}
-const ROLE_INK := {&"pitch": MinimalArt.MUTED, &"warn": MinimalArt.DANGER, &"keep": MinimalArt.PLAYER,
-	&"evo": MinimalArt.WARM}
+## A tier's rule colour (M67: a function, the kit's colours change with the look).
+static func tier_rule() -> Dictionary:
+	return {&"rare": MinimalArt.GOLD, &"epic": MinimalArt.EPIC, &"fuse": MinimalArt.PLAYER, &"evo": MinimalArt.GOLD}
+
+
+## A body row's ink by its role (M67: a function, as tier_rule).
+static func role_ink() -> Dictionary:
+	return {&"pitch": MinimalArt.MUTED, &"warn": MinimalArt.DANGER, &"keep": MinimalArt.PLAYER, &"evo": MinimalArt.WARM}
+
+
 const SHIMMER_S := 2.4     ## a rare card's shimmer crosses it every this many seconds
 
 
@@ -104,10 +110,10 @@ static func body(ci: CanvasItem, r: Rect2, kind: StringName, rad: float, tier: S
 					MinimalArt.a(MinimalArt.SHADOW, (0.2 if sel else 0.1) / n))
 	MinimalArt.fill(ci, pts, _fade(fill, alpha))
 	MinimalArt.stroke(ci, shape_pts(r.grow(-0.5), kind, rad), _fade(MinimalArt.INK if sel else MinimalArt.HAIR, alpha), 1.5 if sel else 1.0)
-	if TIER_RULE.has(tier):
+	if tier_rule().has(tier):
 		var ins := maxf(3.0, 5.0 * u) if r.size.y >= 160.0 else 3.0
 		var inner := shape_pts(r.grow(-ins), kind, maxf(2.0, rad - ins))
-		var col := _fade(TIER_RULE[tier], alpha)
+		var col := _fade(tier_rule()[tier], alpha)
 		if tier == &"fuse":
 			dashed_poly(ci, inner, col, 1.0, 5.0, 3.0)
 		else:
@@ -178,9 +184,9 @@ static func card(ci: CanvasItem, spec: Dictionary, r: Rect2, a: float, s: float,
 		tier = &"fuse"
 	var kind := &"token" if tier == &"passive" else (&"cart" if tier == &"evo" else &"card")
 	body(ci, r, kind, rad, tier, bool(o.get("sel", false)), alpha, fill, u)
-	if TIER_RULE.has(tier) and not bool(o.get("still", false)) and tier != &"fuse":
-		shimmer(ci, r, kind, rad, TIER_RULE[tier], alpha)
-	var rule: Color = TIER_RULE.get(tier, MinimalArt.MUTED)
+	if tier_rule().has(tier) and not bool(o.get("still", false)) and tier != &"fuse":
+		shimmer(ci, r, kind, rad, tier_rule()[tier], alpha)
+	var rule: Color = tier_rule().get(tier, MinimalArt.MUTED)
 	var w := r.size.x
 	var h := r.size.y
 	var cx := r.position.x + w * 0.5
@@ -221,7 +227,7 @@ static func card(ci: CanvasItem, spec: Dictionary, r: Rect2, a: float, s: float,
 	var bs := roundi(size * 0.62)
 	var by := ty + bs * 1.5
 	for row: Dictionary in rows_of(spec, bs, tw, int((r.end.y - 30 * u - by) / (bs * 1.35)) + 1):
-		text(ci, x, by, String(row.t), bs, _fade(ROLE_INK.get(row.c, MinimalArt.INK_SOFT), alpha))
+		text(ci, x, by, String(row.t), bs, _fade(role_ink().get(row.c, MinimalArt.INK_SOFT), alpha))
 		by += bs * 1.35
 	# The foot: rank pips (or the recipe), the tier word, the key.
 	var fy := r.end.y - 22 * u

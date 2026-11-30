@@ -66,7 +66,7 @@ func _on_answered(f: Fork, c: Change) -> void:
 		return
 	if f.id == LOOK_FORK:
 		match c.take.id:
-			&"pixel", &"minimal":   # M66: Minimal lands the same way, piece by piece
+			&"pixel", &"minimal", &"splat":   # M66: Minimal lands the same way, piece by piece (M67: Splat too)
 				_land(c.take.id)
 				if lands > 1:
 					asks.again(LIKE_FORK)   # A3 again after a new landing

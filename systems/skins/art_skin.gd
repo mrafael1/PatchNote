@@ -291,6 +291,40 @@ func draw_sparkle(_ci: CanvasItem, _id: StringName, _at: Vector2, _scale: float,
 	return false
 
 
+## M67: SkinMorph's whole morph in this look's own drawing (Splat: the flat rect shakes and fades
+## while the cloud gathers); false: SkinMorph's four steps.
+func draw_whole_morph(_ci: CanvasItem, _id: StringName, _at: Vector2, _scale: float, _frame: int, _u: float,
+		_fill: Color, _rect_size: Vector2, _reduce: bool, _alpha := 1.0) -> bool:
+	return false
+
+
+## M67: a new piece of this look landed (Skins.reveal, land_ui), `label` its name. Splat runs its
+## scan line; the other looks do nothing.
+func on_reveal(_label: String, _now := -1.0) -> void:
+	pass
+
+
+## M67: true while the look draws something over the whole view (Splat's scan line): SkinOverlay
+## redraws every frame while it is.
+func overlay_live(_now := -1.0) -> bool:
+	return false
+
+
+## M67: the look's view-wide layer over `view` (world px), drawn by SkinOverlay.
+func draw_overlay(_ci: CanvasItem, _view: Rect2, _now := -1.0) -> void:
+	pass
+
+
+## M67: true when the arena's floor and walls change every frame (Splat's wall lean).
+func live_floor() -> bool:
+	return false
+
+
+## M67: how long a one-shot id lives in this look (s), -1: the node's own length.
+func life_of(_id: StringName) -> float:
+	return -1.0
+
+
 ## Draws SkinMorph's `kind` (&"mosaic" / &"outline") picture of `id` like draw() does.
 func draw_morph(ci: CanvasItem, kind: StringName, id: StringName, at: Vector2, scale: float,
 		tint := Color.WHITE) -> void:
