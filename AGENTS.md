@@ -25,6 +25,7 @@ For code conventions (names, APIs, patterns, commands), follow the existing code
 - Always pass `--fixed-fps 60` to tests, bots and hashes. Without it, results do not replay.
 - Headless Godot can exit 0 on a broken script, so the log scan is the real gate. Any `SCRIPT ERROR`, `Parse Error`, `ERROR:`, `Could not find type` or `Failed to load script` line is a failure. check.ps1 scans for these; scan yourself when you run godot by hand.
 - Script arguments go after `--` (for example `-- --inert-save`). Before `--`, Godot swallows them.
+- Tool runs (`-s`: bots, captures, hashes, tests) play no sound. Add `-- --sound` to hear one.
 - A timeout is not a failure. Re-run the command in the background; never cut a gate to fit a timeout.
 - Windowed checks never go into check.ps1. Run them separately, open every PNG, describe what you saw in the report, and compare with the previous milestone's shots. Required for looks, skins, UI, menus and hosting changes.
 

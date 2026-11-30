@@ -211,6 +211,21 @@ func test_the_buses_exist_and_sounds_route_to_them() -> void:
 		assert_eq(p.volume_db, -6.0, String(key) + " stays at -6 dB")
 
 
+func test_tool_runs_play_no_sound() -> void:
+	var game := PackedStringArray(["--path", "."])
+	var tool := PackedStringArray(["--path", ".", "-s", "tools/bot_runs.gd"])
+	assert_false(Sound.silent_for(game, PackedStringArray()), "the game plays its sounds")
+	assert_true(Sound.silent_for(tool, PackedStringArray()), "a bot or capture tool is silent")
+	assert_true(Sound.silent_for(PackedStringArray(["--script", "x.gd"]), PackedStringArray()))
+	assert_false(Sound.silent_for(tool, PackedStringArray(["--sound"])), "-- --sound keeps it")
+	var sound := Sound.new()
+	add_child_autofree(sound)
+	assert_true(sound.silent, "GUT runs under -s: silent")
+	sound.play(&"kill")
+	assert_true(sound._last_ms.has(&"kill"), "the bookkeeping still runs")
+	assert_false((sound._players[&"kill"] as AudioStreamPlayer).playing, "nothing reaches the speakers")
+
+
 func test_volumes_reach_the_buses() -> void:
 	Settings.set_value("vol_sfx", 0.5)
 	assert_almost_eq(AudioBuses.volume(&"SFX"), 0.5, 0.001)
