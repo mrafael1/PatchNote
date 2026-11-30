@@ -108,5 +108,5 @@ func draw_count(ci: CanvasItem, at: Vector2, a: float) -> void:
 		y -= 2.0 * a
 	var x := at.x + 11.0 * a
 	var color := CabinetArt.c(&"mint") if zero() else (CabinetArt.c(&"orange") if icon() == &"clock" else CabinetArt.c(&"gold"))
-	RailFrame.text(ci, Vector2(x + a, y + a), _text, size, CabinetArt.c(&"ink"), true)
-	RailFrame.text(ci, Vector2(x, y), _text, size, color, true)
+	RailFrame.drop_text(ci, Vector2(x, y), _text, size, color, CabinetArt.c(&"ink"), a, true, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
+			not zero())

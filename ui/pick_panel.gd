@@ -1049,6 +1049,7 @@ static func card_text(p_offer: PickOffer, i: int, to_label := Callable(), hints 
 
 
 func _process(delta: float) -> void:
+	UiTheme.paper_labels([_line, _toast], Skins.paper_floor())   # M66.1
 	if _toast_left > 0.0:
 		_toast_left -= delta / maxf(Engine.time_scale, 0.001)   # real time
 		_toast.modulate = Color(1, 1, 1, clampf(_toast_left / TOAST_FADE, 0.0, 1.0))

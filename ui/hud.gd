@@ -242,6 +242,7 @@ func banner_shown() -> bool:
 
 
 func _process(delta: float) -> void:
+	UiTheme.paper_labels([_label, _banner, _goal, _gauge_label], Skins.paper_floor())   # M66.1
 	var incoming := director != null and director.patch_incoming()
 	_banner.visible = incoming
 	if incoming:

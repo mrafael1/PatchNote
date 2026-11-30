@@ -151,6 +151,11 @@ static func pixel_mascot() -> bool:
 	return is_on(&"mascot") and not current is MinimalSkin
 
 
+## M66.1: the arena is paper (Minimal's floor is revealed): text drawn over it is ink, unoutlined.
+static func paper_floor() -> bool:
+	return current is MinimalSkin and is_on(&"arena")
+
+
 ## M66: the mascot is revealed in Minimal (the flat creature, a 1.5 px ink line).
 static func minimal_mascot() -> bool:
 	return is_on(&"mascot") and current is MinimalSkin

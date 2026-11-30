@@ -253,6 +253,7 @@ static func evolve_spec(ev: Dictionary, key := "", nerf_s := 0.0) -> Dictionary:
 	var short := eff.replace(", a sweeping stream", "").replace("fire rate ", "")
 	return {"tier": &"evo", "art": &"evo", "id": StringName(ev.get("into", &"")), "fuse": false, "kind": LevelCard.KIND_EVOLVE,
 			"name": String(d.title).to_upper(), "rank": 0, "key": key, "pips": [6, 6], "recipe": "", "parents": [],
+			"parent_ids": [ev.get("from", &""), ev.get("catalyst", &"")],
 			"tags": [["FORGE", ArcadePaint.GOLD, ArcadePaint.INK]], "sparks": true, "max": true,
 			"text": [{"opts": ["%s %d + %s" % [d.from_title, int(d.rank), d.item_title], "%s + %s" % [d.from_title, d.item_title]], "c": &"evo"},
 					{"opts": [short + ".", eff.get_slice(",", 0) + ".", "evolves"], "c": &"ink"}],
@@ -638,9 +639,11 @@ func _draw_row() -> void:
 		var k := _steps((out_t - POP) / (OUTRO - POP), 10)
 		var mid := (from2 + to) * 0.5 - Vector2(0, 20.0 * a)
 		var pos := from2.lerp(mid, k).lerp(mid.lerp(to, k), k)
-		var tex := AutoPaint.mini_tex(specs[out_i].get("id", &""), specs[out_i].get("tier", &"common"))
-		draw_texture_rect(tex, Rect2(_snap(pos - Vector2(ArcadePaint.MINI_W, ArcadePaint.MINI_H) * a * 0.5),
-				Vector2(ArcadePaint.MINI_W, ArcadePaint.MINI_H) * a), false)
+		var mr := Rect2(_snap(pos - Vector2(ArcadePaint.MINI_W, ArcadePaint.MINI_H) * a * 0.5), Vector2(ArcadePaint.MINI_W, ArcadePaint.MINI_H) * a)
+		if CabinetArt.minimal():
+			MinimalCards.mini(self, specs[out_i].get("id", &""), specs[out_i].get("tier", &"common"), mr)
+		else:
+			draw_texture_rect(AutoPaint.mini_tex(specs[out_i].get("id", &""), specs[out_i].get("tier", &"common")), mr, false)
 	if out_i < 0 and (_t >= RISE or not beats):
 		var small := CabinetLayout.text_px(2, s)
 		var width := v.size.x - 16 * a
@@ -649,8 +652,8 @@ func _draw_row() -> void:
 		var detail := focus_detail()
 		if detail != "":
 			var ds := RailFrame.fit(detail, small, width, false, 11)
-			RailFrame.text(self, Vector2(x + a, fy + a), detail, ds, CabinetArt.c(&"ink"), false, HORIZONTAL_ALIGNMENT_CENTER, width)
-			RailFrame.text(self, Vector2(x, fy), detail, ds, CabinetArt.c(&"slip"), false, HORIZONTAL_ALIGNMENT_CENTER, width)
+			RailFrame.drop_text(self, Vector2(x, fy), detail, ds, CabinetArt.c(&"slip"), CabinetArt.c(&"ink"), a, false,
+					HORIZONTAL_ALIGNMENT_CENTER, width)
 		var keys := footer()
 		RailFrame.text(self, Vector2(x, fy + 10 * a), keys, RailFrame.fit(keys, small, width, false, 11),
 				CabinetArt.c(&"metal"), false, HORIZONTAL_ALIGNMENT_CENTER, width)
@@ -661,11 +664,14 @@ func _draw_row() -> void:
 func _draw_tile(t: Dictionary, at: Vector2, k: float, alpha := 1.0) -> void:
 	var a := _a() * k
 	var d := _dock()
-	var tex := AutoPaint.tile_tex({"kind": t.get("kind", &"weapon"), "id": t.get("id", &""), "rank": int(t.get("rank", 0)),
+	var spec := {"kind": t.get("kind", &"weapon"), "id": t.get("id", &""), "rank": int(t.get("rank", 0)),
 			"rare": bool(t.get("rare", false)), "rate": String(t.get("rate", "")), "nerfed": false,
-			"phase": 0 if _reduce() else int(_t * 7.0) % 5})
-	var r := Rect2(_snap(at), Vector2(tex.get_size()) * a)
-	draw_texture_rect(tex, r, false, Color(1, 1, 1, alpha))
+			"phase": 0 if _reduce() else int(_t * 7.0) % 5}
+	var r := Rect2(_snap(at), Vector2(AutoPaint.tile_w(spec.kind), AutoPaint.H) * a)
+	if CabinetArt.minimal():   # M66.1: the paper cartridge
+		MinimalCards.tile(self, spec, r, a, alpha)
+	else:
+		draw_texture_rect(AutoPaint.tile_tex(spec), r, false, Color(1, 1, 1, alpha))
 	if d == null:
 		return
 	var nr: Rect2 = d.call(&"name_rect", t, Rect2(Vector2.ZERO, r.size / k))
@@ -699,7 +705,12 @@ func _draw_evolve() -> void:
 		falpha = clampf((t - E_UP) / 0.2, 0.0, 1.0)
 	elif phase == &"home":   # the fire dies down as the cartridge drops home
 		falpha = clampf(1.0 - (t - E_FLY) / 0.3, 0.0, 1.0)
-	if phase != &"drop" and fh > 0.0:
+	if phase != &"drop" and fh > 0.0 and CabinetArt.minimal():   # M66.1: the forge as two rings
+		var fc := Vector2(c.x, c.y + 20 * a + FORGE.y * 0.5 * a) + off
+		var grow := 0.0 if reduce else 0.06 * sin(t * 9.0)
+		MinimalArt.disc(self, fc, fh * a * (0.45 + grow), MinimalArt.a(MinimalArt.GOLD, 0.18 * falpha), Color(MinimalArt.GOLD, falpha), 2.0)
+		MinimalArt.ring(self, fc, fh * a * 0.28, Color(MinimalArt.WARM, 0.8 * falpha), 1.5)
+	elif phase != &"drop" and fh > 0.0:
 		for rr: Array in AutoPaint.forge_rects(fh, 0 if reduce else int(t * 7.0)):
 			draw_rect(Rect2(fo + Vector2(rr[0], rr[1]) * a, Vector2(rr[2], rr[3]) * a), Color(CabinetArt.hex(rr[4]), falpha))
 	# The level cards dropping away (the first beat).
@@ -726,7 +737,10 @@ func _draw_evolve() -> void:
 	var st := stamp_now()
 	if not st.is_empty():
 		var alpha2 := float(st[2])
-		draw_texture_rect(AutoPaint.evolved_tex(), st[0], false, Color(1, 1, 1, alpha2))
+		if CabinetArt.minimal():
+			MinimalCards.word(self, st[0], "EVOLVED!", MinimalArt.GOLD, alpha2)
+		else:
+			draw_texture_rect(AutoPaint.evolved_tex(), st[0], false, Color(1, 1, 1, alpha2))
 		var lr: Rect2 = st[1]
 		if alpha2 >= 0.99:
 			CabinetArt.draw9_rect(self, &"cap_ink", lr, a)

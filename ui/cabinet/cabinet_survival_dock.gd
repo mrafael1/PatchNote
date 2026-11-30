@@ -314,6 +314,9 @@ func _draw() -> void:
 
 
 func _draw_gun() -> void:
+	if CabinetArt.minimal():
+		_draw_gun_minimal()
+		return
 	var g := gun()
 	var a := _a()
 	var win := window_rect()
@@ -339,6 +342,9 @@ func _draw_gun() -> void:
 
 
 func _draw_rounds() -> void:
+	if CabinetArt.minimal():
+		_draw_rounds_minimal()
+		return
 	var r := rounds()
 	var t := slot_rect(&"rounds")
 	var a := _a()
@@ -392,6 +398,9 @@ func _draw_rounds() -> void:
 
 
 func _draw_pickup(p: Dictionary) -> void:
+	if CabinetArt.minimal():
+		_draw_pickup_minimal(p)
+		return
 	var t := slot_rect(p.slot)
 	var a := _a()
 	var tab := ArcadePaint.tab_tex(String(p.label), false)
@@ -426,3 +435,89 @@ func _draw_hint() -> void:
 		var col := CabinetArt.hex(C_PINK) if row.c == &"pink" else CabinetArt.hex(C_TEXT)
 		RailFrame.text(self, Vector2(box.position.x, _text_y(y, 8 * a, fs)), t, fs, col)
 		y += 9 * a
+
+
+# --- M66.1: the dock in Minimal (the mockup's dockSurv: paper, ink, one colour) -------------------
+
+## A small-caps label centred over a tile's top (the SIDEARM / FOUND tab, CRATES, BATTERY).
+func _label_minimal(t: Rect2, s: String, col := MinimalArt.MUTED) -> void:
+	var a := _a()
+	var fs := MinimalCards.fit(s.to_upper(), roundi(a * 2.8), t.size.x - 4 * a, true)
+	MinimalCards.label(self, t.position.x, t.position.y + 6 * a, s, fs, col, HORIZONTAL_ALIGNMENT_CENTER, t.size.x)
+
+
+## The gun tile: its glyph in a hairline window, the tab over it, rank pips, the name under it.
+func _draw_gun_minimal() -> void:
+	var g := gun()
+	var a := _a()
+	var win := window_rect()
+	MinimalArt.stroke(self, MinimalArt.rrect_pts(win.grow(-0.5), 2.0 * a), MinimalArt.HAIR, 1.0)
+	if g.is_empty():
+		_row(name_rect(), "EMPTY", MinimalArt.MUTED_LIGHT)
+		return
+	MinimalCards.glyph(self, g.id, win.get_center() + Vector2(0, a), a * 0.75)
+	var tab := String(g.tab)
+	MinimalCards.label(self, win.position.x + 2 * a, win.position.y + 4.5 * a, tab, roundi(a * 2.6),
+			MinimalArt.MUTED if bool(g.sidearm) else MinimalArt.GOLD)
+	var cap := int(g.cap)
+	MinimalCards.pips(self, win.end.x - (cap - 0.5) * 4 * a, win.end.y - 3 * a, 4 * a, 1.1 * a, int(g.rank), 0, cap, 1.0)
+	_row(name_rect(), String(g.name), MinimalArt.INK)
+
+
+## The rounds: the cylinder (a paper drum, a gold round per loaded chamber, the teal reload arc),
+## a scavenged gun's ammo (its count and a thin bar), or the gun's glyph.
+func _draw_rounds_minimal() -> void:
+	var r := rounds()
+	var t := slot_rect(&"rounds")
+	var a := _a()
+	var row := row_rect(&"rounds")
+	match r.kind:
+		&"cylinder":
+			var c := t.position + Vector2(CYL) * a
+			MinimalArt.disc(self, c, (CYL_R + 0.5) * a, MinimalArt.CARD, MinimalArt.INK, 1.3)
+			for ch: Dictionary in chambers():
+				var at: Vector2i = ch.at
+				var p := c + Vector2(at) * a
+				if bool(ch.loaded):
+					MinimalArt.disc(self, p, 2.2 * a, MinimalArt.GOLD, MinimalArt.INK, 1.1)
+				else:
+					MinimalArt.ring(self, p, 2.2 * a, MinimalArt.a(MinimalArt.INK, 0.35), 1.0)
+			draw_circle(c, 1.2 * a, MinimalArt.INK, true, -1.0, true)
+			var reload := float(r.reload)
+			if reload >= 0.0:
+				MinimalArt.ring(self, c, (CYL_R + 2) * a, MinimalArt.a(MinimalArt.INK, 0.15), 1.0)
+				draw_arc(c, (CYL_R + 2) * a, -PI / 2.0, -PI / 2.0 + TAU * clampf(reload, 0.0, 1.0), 32, MinimalArt.PLAYER, 2.0, true)
+			_row(row, String(r.text), MinimalArt.PLAYER if reload >= 0.0 else (MinimalArt.DANGER if bool(r.low) else MinimalArt.INK), true)
+		&"ammo":
+			var low := bool(r.low)
+			var big := CabinetLayout.text_px(3, float(frame.s()))
+			var small := _text_size()
+			var n := str(int(r.left))
+			var rest := "/%d" % int(r.total)
+			var w := MinimalCards.text_w(n, big, true) + MinimalCards.text_w(rest, small)
+			var x := roundf(t.get_center().x - w * 0.5)
+			var base := t.position.y + 5 * a + big * 0.8
+			MinimalCards.text(self, x, base, n, big, MinimalArt.DANGER if low else MinimalArt.INK, true)
+			MinimalCards.text(self, x + MinimalCards.text_w(n, big, true), base, rest, small, MinimalArt.MUTED)
+			var well := Rect2(t.position + Vector2(floorf((ROUNDS_W - 31) * 0.5), 23) * a, Vector2(31, 1) * a)
+			draw_rect(well, MinimalArt.a(MinimalArt.INK, 0.12))
+			draw_rect(Rect2(well.position, Vector2(well.size.x * ammo_segments() / 6.0, well.size.y)), MinimalArt.DANGER if low else MinimalArt.INK)
+			_row(row, String(r.text), MinimalArt.DANGER if low else MinimalArt.MUTED, true)
+		_:
+			MinimalCards.glyph(self, StringName(gun().get("id", &"")), t.position + Vector2(ROUNDS_W * 0.5, 16) * a, a * 0.6)
+			_row(row, String(r.text), MinimalArt.MUTED, true)
+
+
+## A pickup tile: its label, the crate or the battery cell, its count (or the charge's seconds).
+func _draw_pickup_minimal(p: Dictionary) -> void:
+	var t := slot_rect(p.slot)
+	var a := _a()
+	_label_minimal(t, String(p.label))
+	var row := row_rect(p.slot)
+	var c := t.position + Vector2(PICK_W * 0.5, 17) * a
+	if p.slot == &"battery":
+		MinimalCards.cell(self, c, a * 0.5, float(p.frac))
+		_row(row, String(p.value), MinimalArt.WARM if bool(p.low) else MinimalArt.PLAYER, true)
+	else:
+		MinimalCards.crate(self, c, a * 0.55)
+		_row(row, String(p.value), MinimalArt.INK, true)

@@ -294,7 +294,8 @@ func _on_picked(o: PickOffer, index: int) -> void:
 		var c: Dictionary = o.cards[index]
 		var slot := slot_for(o, index)
 		if _out_slot < 0 and _beats() and not _reduce():   # picked through the replace step: no flight yet
-			fly(ArcadePaint.mini_tex(c.get("id", &""), CabinetCard.tier_of(c)), _view().get_center(), _slot_point(slot), 0.3, 12.0)
+			fly(ArcadePaint.mini_tex(c.get("id", &""), CabinetCard.tier_of(c)), _view().get_center(), _slot_point(slot), 0.3, 12.0, 0.0,
+					[c.get("id", &""), CabinetCard.tier_of(c)])
 		slot_flash(slot, land_label(c), ArcadePaint.tier_ramp(CabinetCard.tier_of(c)))
 	_out_slot = -1
 	done += 1
@@ -330,7 +331,8 @@ func toasted(o: PickOffer) -> void:
 		return
 	var c: Dictionary = o.cards[0]
 	var from := _view().get_center() if active else _dock_pack()
-	fly(ArcadePaint.mini_tex(c.get("id", &""), CabinetCard.tier_of(c)), from, _slot_point(slot_for(o, 0)), 0.43, 20.0)
+	fly(ArcadePaint.mini_tex(c.get("id", &""), CabinetCard.tier_of(c)), from, _slot_point(slot_for(o, 0)), 0.43, 20.0, 0.0,
+			[c.get("id", &""), CabinetCard.tier_of(c)])
 	slot_flash(slot_for(o, 0), land_label(c), ArcadePaint.tier_ramp(CabinetCard.tier_of(c)))
 	if active:
 		done += 1
@@ -486,7 +488,8 @@ func _step_fuse(dt: float) -> void:
 			burst(c + Vector2(0, 46) * _a(), [&"epic", &"mint", &"white"], 20, 220.0, CONFETTI)
 		if k >= 0.84 and not _events.has("home"):   # it drops into the hand
 			_events["home"] = true
-			fly(ArcadePaint.mini_tex(_fuse.get("id", &""), &"fuse"), c, _slot_point(0), (1.0 - 0.84) * _fuse_len, 20.0)
+			fly(ArcadePaint.mini_tex(_fuse.get("id", &""), &"fuse"), c, _slot_point(0), (1.0 - 0.84) * _fuse_len, 20.0, 0.0,
+					[_fuse.get("id", &""), &"fuse"])
 	if _fuse_t >= _fuse_len:
 		slot_flash(0, "FUSED · RANK %d" % int(_fuse.get("rank", 0)), &"fuse")
 		_fuse_t = -1.0
@@ -695,8 +698,8 @@ func shake(amp: float) -> void:
 
 
 ## A sprite flying from `from` to `to` (its centre) in `dur` seconds over an arc.
-func fly(tex: Texture2D, from: Vector2, to: Vector2, dur: float, arc := 0.0, wait := 0.0) -> void:
-	_flights.append({"tex": tex, "from": from, "to": to, "dur": maxf(0.01, dur), "arc": arc, "age": -wait})
+func fly(tex: Texture2D, from: Vector2, to: Vector2, dur: float, arc := 0.0, wait := 0.0, mini: Array = []) -> void:
+	_flights.append({"tex": tex, "from": from, "to": to, "dur": maxf(0.01, dur), "arc": arc, "age": -wait, "mini": mini})
 
 
 func _step_fx(dt: float) -> void:
@@ -777,8 +780,8 @@ func _draw_stage() -> void:
 	var big := CabinetLayout.text_px(3, s)
 	var small := CabinetLayout.text_px(2, s)
 	var hy := v.position.y + 5 * a
-	RailFrame.text(self, Vector2(v.position.x + a, hy + a), head[0], big, CabinetArt.c(&"ink"), true, HORIZONTAL_ALIGNMENT_CENTER, v.size.x)
-	RailFrame.text(self, Vector2(v.position.x, hy), head[0], big, CabinetArt.c(&"slip"), true, HORIZONTAL_ALIGNMENT_CENTER, v.size.x)
+	RailFrame.drop_text(self, Vector2(v.position.x, hy), head[0], big, CabinetArt.c(&"slip"), CabinetArt.c(&"ink"), a, true,
+			HORIZONTAL_ALIGNMENT_CENTER, v.size.x)
 	RailFrame.text(self, Vector2(v.position.x, hy + 13 * a), head[1], small, CabinetArt.c(&"metal"), false, HORIZONTAL_ALIGNMENT_CENTER, v.size.x)
 	var mt := more_text()
 	if mt != "":
@@ -814,8 +817,8 @@ func _draw_stage() -> void:
 		var detail := focus_detail()
 		if detail != "":
 			var ds := RailFrame.fit(detail, small, width, false, 11)
-			RailFrame.text(self, Vector2(x + a, fy + a), detail, ds, CabinetArt.c(&"ink"), false, HORIZONTAL_ALIGNMENT_CENTER, width)
-			RailFrame.text(self, Vector2(x, fy), detail, ds, CabinetArt.c(&"slip"), false, HORIZONTAL_ALIGNMENT_CENTER, width)
+			RailFrame.drop_text(self, Vector2(x, fy), detail, ds, CabinetArt.c(&"slip"), CabinetArt.c(&"ink"), a, false,
+					HORIZONTAL_ALIGNMENT_CENTER, width)
 		var keys := footer()
 		RailFrame.text(self, Vector2(x, fy + 9 * a), keys, RailFrame.fit(keys, small, width, false, 11),
 				CabinetArt.c(&"metal"), false, HORIZONTAL_ALIGNMENT_CENTER, width)
@@ -884,9 +887,32 @@ func _draw_front(off: Vector2, come: float) -> void:
 		var k := _steps((out_t - POP) / (OUTRO - POP), 10)
 		var mid := (from2 + to) * 0.5 - Vector2(0, 20.0 * a)
 		var pos := from2.lerp(mid, k).lerp(mid.lerp(to, k), k)
-		var tex := ArcadePaint.mini_tex(specs[out_i].get("id", &""), specs[out_i].get("tier", &"common"))
-		draw_texture_rect(tex, Rect2(_snap(pos - Vector2(ArcadePaint.MINI_W, ArcadePaint.MINI_H) * a * 0.5),
-				Vector2(ArcadePaint.MINI_W, ArcadePaint.MINI_H) * a), false)
+		var mr := Rect2(_snap(pos - Vector2(ArcadePaint.MINI_W, ArcadePaint.MINI_H) * a * 0.5), Vector2(ArcadePaint.MINI_W, ArcadePaint.MINI_H) * a)
+		if CabinetArt.minimal():
+			MinimalCards.mini(self, specs[out_i].get("id", &""), specs[out_i].get("tier", &"common"), mr)
+		else:
+			draw_texture_rect(ArcadePaint.mini_tex(specs[out_i].get("id", &""), specs[out_i].get("tier", &"common")), mr, false)
+
+
+## M66.1: a pack piece (ArcadePaint.pack_tex's kind and frame) in the look's kit: the baked pixel
+## pack, or Minimal's paper pack (L.pack) drawn in the same rect.
+func _pack(kind: StringName, i: int, r: Rect2, alpha := 1.0) -> void:
+	if not CabinetArt.minimal():
+		draw_texture_rect(ArcadePaint.pack_tex(kind, i), r, false, Color(1, 1, 1, alpha))
+		return
+	var a := _a()
+	var body := Vector2(30, 42) * a
+	match kind:
+		&"strip":
+			MinimalCards.strip(self, r, alpha)
+		&"peek":   # 30x61 from 19 art px over the pack
+			MinimalCards.pack(self, Rect2(r.position + Vector2(0, 19) * a, body), {"open": true, "peek": (i + 1) / 5.0, "alpha": alpha})
+		&"open":   # 30x35 from 7 art px under the pack's top
+			MinimalCards.pack(self, Rect2(r.position - Vector2(0, 7) * a, body), {"open": true, "alpha": alpha})
+		&"tear":   # 30x45 from 3 art px over it
+			MinimalCards.pack(self, Rect2(r.position + Vector2(0, 3) * a, body), {"tear": clampf((i + 1) / 3.0, 0.0, 1.0), "alpha": alpha})
+		_:
+			MinimalCards.pack(self, r, {"alpha": alpha})
 
 
 ## The packs' flight: out of the dock, three shakes, the tear, the cards peeking, the deal.
@@ -899,8 +925,7 @@ func _draw_packs() -> void:
 		var alpha := clampf(k * 2.0, 0.0, 1.0) if k < 0.5 else clampf(2.0 - k * 2.0, 0.0, 1.0)
 		for b in n:
 			var at := pack_spot(b, n)
-			draw_texture_rect(ArcadePaint.pack_tex(&"peek", 4), Rect2(at - Vector2(0, 19) * a, Vector2(30, 61) * a), false,
-					Color(1, 1, 1, alpha))
+			_pack(&"peek", 4, Rect2(at - Vector2(0, 19) * a, Vector2(30, 61) * a), alpha)
 		return
 	var from := _dock_pack() - size * 0.5
 	for b in n:
@@ -910,7 +935,7 @@ func _draw_packs() -> void:
 			var k2 := _steps((_t - b * 0.03) / T_FLY, 9)
 			var mid := _vp(177.0 + (b - (n - 1) * 0.5) * 3.0, 4.0)
 			at = from.lerp(mid, k2).lerp(mid.lerp(spot, k2), k2)
-			draw_texture_rect(ArcadePaint.pack_tex(&"full"), Rect2(_snap(at), size), false)
+			_pack(&"full", 0, Rect2(_snap(at), size))
 			continue
 		if _t < T_SHAKE0:   # the landing's squash
 			at.y += [3.0, -2.0, 0.0][mini(2, int((_t - T_FLY) / 0.03))] * a
@@ -922,10 +947,9 @@ func _draw_packs() -> void:
 		elif _t < T_TEAR:
 			at.y += 2.0 * a
 		if _t < T_TEAR:
-			draw_texture_rect(ArcadePaint.pack_tex(&"full"), Rect2(_snap(at), size), false)
+			_pack(&"full", 0, Rect2(_snap(at), size))
 		elif _t < T_RIP:
-			draw_texture_rect(ArcadePaint.pack_tex(&"tear", int((_t - T_TEAR) / 0.045)),
-					Rect2(_snap(at - Vector2(0, 3) * a), Vector2(30, 45) * a), false)
+			_pack(&"tear", int((_t - T_TEAR) / 0.045), Rect2(_snap(at - Vector2(0, 3) * a), Vector2(30, 45) * a))
 		else:
 			# Open: the strip flings away, the cards peek, then the empty pack drops out.
 			var drop := 0.0
@@ -935,17 +959,15 @@ func _draw_packs() -> void:
 				drop = 50.0 * e * e * a
 				alpha2 = 1.0 - e
 			if _t < T_PEEK:
-				draw_texture_rect(ArcadePaint.pack_tex(&"open"), Rect2(_snap(at + Vector2(0, 7) * a), Vector2(30, 35) * a), false)
+				_pack(&"open", 0, Rect2(_snap(at + Vector2(0, 7) * a), Vector2(30, 35) * a))
 			else:
 				var pf := mini(4, int((_t - T_PEEK) / 0.036))
-				draw_texture_rect(ArcadePaint.pack_tex(&"peek", pf), Rect2(_snap(at + Vector2(0, drop - 19 * a)), Vector2(30, 61) * a),
-						false, Color(1, 1, 1, alpha2))
+				_pack(&"peek", pf, Rect2(_snap(at + Vector2(0, drop - 19 * a)), Vector2(30, 61) * a), alpha2)
 			var sk := (_t - T_RIP) / 0.42
 			if sk < 1.0:
 				var e3 := _steps(sk, 7)
 				var sp := Vector2(36.0 * e3, -36.0 * sin(e3 * PI) + 14.0 * e3) * a
-				draw_texture_rect(ArcadePaint.pack_tex(&"strip"), Rect2(_snap(at + sp), Vector2(30, 8) * a), false,
-						Color(1, 1, 1, 1.0 - maxf(0.0, e3 - 0.7) / 0.3))
+				_pack(&"strip", 0, Rect2(_snap(at + sp), Vector2(30, 8) * a), 1.0 - maxf(0.0, e3 - 0.7) / 0.3)
 			# The front row's cards shoot out of the first pack as small card-backs.
 			if b == 0 and _t >= T_DEAL:
 				for i in specs.size():
@@ -957,11 +979,18 @@ func _draw_packs() -> void:
 					var dst := card_rect(i, specs.size()).get_center()
 					var m2 := (src + dst) * 0.5 - Vector2(0, 30) * a
 					var pos := src.lerp(m2, e4).lerp(m2.lerp(dst, e4), e4)
-					draw_texture_rect(ArcadePaint.mini_back_tex(), Rect2(_snap(pos - Vector2(11, 13) * a), Vector2(22, 26) * a), false)
+					var mr := Rect2(_snap(pos - Vector2(11, 13) * a), Vector2(22, 26) * a)
+					if CabinetArt.minimal():
+						MinimalCards.back(self, mr, 2.0 * a, MinimalArt.CARD, 1.0, a / 3.0)
+					else:
+						draw_texture_rect(ArcadePaint.mini_back_tex(), mr, false)
 	if _t >= T_TEAR and _t < T_DEAL:   # the rip word, under the packs (gone before a card is dealt)
-		var rip := ArcadePaint.fx_tex(&"rip_word", int(_t * 8.0) % 2, &"gold")
 		var rs := Vector2(34, 12) * a * 2.0
-		draw_texture_rect(rip, Rect2(_snap(Vector2(_view().get_center().x - rs.x * 0.5, _view().position.y + 92 * a)), rs), false)
+		var rr := Rect2(_snap(Vector2(_view().get_center().x - rs.x * 0.5, _view().position.y + 92 * a)), rs)
+		if CabinetArt.minimal():
+			MinimalCards.word(self, rr, "RIP!", MinimalArt.GOLD)
+		else:
+			draw_texture_rect(ArcadePaint.fx_tex(&"rip_word", int(_t * 8.0) % 2, &"gold"), rr, false)
 
 
 ## The fuse moment: the two hand cards up in the view, meeting; the flash; the fused card with
@@ -1011,7 +1040,10 @@ func _draw_fuse() -> void:
 	CabinetCard.draw(self, spec, _snap(at2), a, s, o2)
 	var alpha := float(o2.get("alpha", 1.0))
 	# The stamp over the card's top edge, never on its face.
-	draw_texture_rect(ArcadePaint.fx_tex(&"banner_fused", 0, &"fuse"), lay.stamp, false, Color(1, 1, 1, alpha))
+	if CabinetArt.minimal():
+		MinimalCards.word(self, lay.stamp, "FUSED!", MinimalArt.PLAYER, alpha)
+	else:
+		draw_texture_rect(ArcadePaint.fx_tex(&"banner_fused", 0, &"fuse"), lay.stamp, false, Color(1, 1, 1, alpha))
 	# The note beside the card: what it keeps, what it loses.
 	var box: Rect2 = lay.note
 	if alpha >= 0.99:
@@ -1082,6 +1114,9 @@ func _draw_fx() -> void:
 		var last := t > 0.8
 		var ramp := ArcadePaint.fx_ramp(rg.ramp)
 		var c := _snap(rg.p)
+		if CabinetArt.minimal():   # M66.1: one smooth ring in the tier's colour, fading as it grows
+			MinimalArt.ring(self, c, radius * a, Color(CabinetArt.hex(ramp.get("P", ArcadePaint.GOLD)), 1.0 - t), 2.0 * (1.0 - t) + 0.5)
+			continue
 		var bands := [[radius + 2, "K"], [radius + 1, "S"], [radius, "P"], [radius - 1, "W"], [radius - 2, "H"], [radius - 3, "K"]]
 		for bi in bands.size():
 			var rr := int(bands[bi][0])
@@ -1103,6 +1138,13 @@ func _draw_fx() -> void:
 		var f := int(float(p.age) * float(p.fps)) if bool(p.once) else int(p.f) + int(float(p.age) * float(p.fps))
 		if bool(p.once) and f >= n:
 			continue
+		if CabinetArt.minimal():   # M66.1: four short ticks opening out (Minimal's sparkle)
+			var k := clampf(float(p.age) * float(p.fps) / maxf(1.0, n), 0.0, 1.0) if bool(p.once) else fmod(float(f), 4.0) / 4.0
+			var col := Color(CabinetArt.hex(ArcadePaint.fx_ramp(p.ramp).get("P", ArcadePaint.GOLD)), 1.0 - k)
+			for q in 4:
+				var dv := Vector2.from_angle(q * PI * 0.5 + PI * 0.25)
+				draw_line((p.p as Vector2) + dv * (2.0 + 6.0 * k) * a, (p.p as Vector2) + dv * (4.0 + 8.0 * k) * a, col, 1.5, true)
+			continue
 		var tex := ArcadePaint.fx_tex(p.sheet, f, p.ramp)
 		var sz := Vector2(tex.get_size()) * a
 		draw_texture_rect(tex, Rect2(_snap((p.p as Vector2) - sz * 0.5), sz), false)
@@ -1114,17 +1156,28 @@ func _draw_fx() -> void:
 		var to: Vector2 = fl.to
 		var tex2: Texture2D = fl.tex
 		var sz2 := Vector2(tex2.get_size()) * a
+		var mini: Array = fl.get("mini", [])
+		var paper := CabinetArt.minimal() and mini.size() == 2   # M66.1: Minimal's small paper card
 		if _reduce():
-			draw_texture_rect(tex2, Rect2(_snap(to - sz2 * 0.5), sz2), false, Color(1, 1, 1, sin(k * PI)))
+			if paper:
+				MinimalCards.mini(self, mini[0], mini[1], Rect2(_snap(to - sz2 * 0.5), sz2), sin(k * PI))
+			else:
+				draw_texture_rect(tex2, Rect2(_snap(to - sz2 * 0.5), sz2), false, Color(1, 1, 1, sin(k * PI)))
 			continue
 		var mid := (from + to) * 0.5 - Vector2(0, float(fl.arc) * a)
-		draw_texture_rect(tex2, Rect2(_snap(from.lerp(mid, k).lerp(mid.lerp(to, k), k) - sz2 * 0.5), sz2), false)
+		if paper:
+			MinimalCards.mini(self, mini[0], mini[1], Rect2(_snap(from.lerp(mid, k).lerp(mid.lerp(to, k), k) - sz2 * 0.5), sz2))
+		else:
+			draw_texture_rect(tex2, Rect2(_snap(from.lerp(mid, k).lerp(mid.lerp(to, k), k) - sz2 * 0.5), sz2), false)
 	_draw_slot_flashes()
 	if not _flash.is_empty():
 		var levels: Array = _flash.levels
 		var li := mini(levels.size() - 1, int(float(_flash.age) / float(_flash.step)))
 		var frames: Array = ArcadeArt.FX[&"flash_dither"].frames
 		var lv := clampi(int(levels[li]), 0, frames.size() - 1)
+		if CabinetArt.minimal():   # M66.1: a plain wash of the flash's colour, no dither
+			draw_rect(_view(), Color(CabinetArt.hex(String(_flash.col)), 0.5 * lv / 16.0))
+			return
 		draw_texture_rect(CabinetArt.tile(StringName("flash_%d_%s" % [lv, _flash.col]), frames[lv], {"W": String(_flash.col)}, a),
 				_view(), true)
 
@@ -1144,7 +1197,9 @@ func _draw_slot_flashes() -> void:
 		if not reduce:
 			var levels: Array[int] = [16, 12, 8, 5, 3, 1]
 			var li := int(age / 0.06)
-			if li < levels.size():
+			if li < levels.size() and CabinetArt.minimal():   # M66.1: a teal wash over the slot
+				MinimalArt.fill(self, MinimalArt.rrect_pts(r, 3.0 * a), MinimalArt.a(MinimalArt.PLAYER, 0.25 * levels[li] / 16.0))
+			elif li < levels.size():
 				var frames: Array = ArcadeArt.FX[&"flash_dither"].frames
 				draw_texture_rect(CabinetArt.tile(StringName("flash_%d_%s" % [levels[li], ArcadePaint.SLIP]), frames[levels[li]],
 						{"W": ArcadePaint.SLIP}, a), r, true)
@@ -1154,5 +1209,5 @@ func _draw_slot_flashes() -> void:
 		var rise := 0.0 if reduce else _steps(k, 8) * 12.0 * a
 		var at := Vector2(roundf(r.get_center().x - w * 0.5), roundf(r.position.y - 4 * a - rise))
 		var alpha := clampf((1.0 - k) * 3.0, 0.0, 1.0)
-		RailFrame.text(self, at + Vector2(a, a), label, size, Color(CabinetArt.c(&"ink"), alpha), true)
-		RailFrame.text(self, at, label, size, Color(CabinetArt.hex(ArcadePaint.fx_ramp(f.ramp).get("P", ArcadePaint.GOLD)), alpha), true)
+		RailFrame.drop_text(self, at, label, size, Color(CabinetArt.hex(ArcadePaint.fx_ramp(f.ramp).get("P", ArcadePaint.GOLD)), alpha),
+				Color(CabinetArt.c(&"ink"), alpha), a, true)

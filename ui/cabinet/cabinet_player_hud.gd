@@ -196,7 +196,15 @@ func _draw_rounds() -> void:
 	var r := rounds()
 	var box := rounds_rect()
 	var ink := CabinetArt.c(&"ink")
-	if r.kind == &"pips":
+	if r.kind == &"pips" and CabinetArt.minimal():   # M66.1: brass capsules, a teal outline while reloading
+		var s := PIP.y * CELL / 14.0
+		for i in int(r.n):
+			var c := _px(Vector2(box.position.x + i * PIP_STEP, box.position.y) + Vector2(PIP) * 0.5)
+			if i < int(r.lit) and float(r.reload) >= 0.0:
+				MinimalArt.stroke(self, MinimalArt.rrect_pts(Rect2(c - Vector2(3, 7) * s, Vector2(6, 14) * s), 3.0 * s), MinimalArt.PLAYER, 1.2)
+			else:
+				MinimalArt.round_pip(self, c, s, i < int(r.lit))
+	elif r.kind == &"pips":
 		for i in int(r.n):
 			var at := Vector2i(box.position.x + i * PIP_STEP, box.position.y)
 			_box(at, PIP, ink)
@@ -214,6 +222,8 @@ func _draw_rounds() -> void:
 		var t := String(r.text)
 		for d: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(-1, -1), Vector2(1, 1),
 				Vector2(-1, 1), Vector2(1, -1)]:
+			if CabinetArt.minimal():
+				break   # M66.1: type on paper needs no outline
 			CabinetArt.draw_digits(self, t, at + d * CELL, CELL, ink)
 		CabinetArt.draw_digits(self, t, at, CELL, CabinetArt.hex(C_LOW if bool(r.low) else C_AMMO))
 

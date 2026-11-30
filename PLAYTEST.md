@@ -1,3 +1,16 @@
+# Next playtest (G15b): M66.1, Minimal finished, on top of M66
+
+Pick MINIMAL at A1, then play to a genre show (or S8). Nothing in Minimal should look like Pixel's drawings now.
+- **Arcade:** the pack is a paper envelope with a "v" seal; it tears with a RIP! pill and deals hatched card backs that flip into paper cards (a glyph in a circle, the name, two lines, rank dots, the tier word at the foot). FUSE shows the two parents' glyphs joined by "+".
+- **Auto:** the dock is paper cartridges (cut-corner weapons, round-top passives, dots for ranks, a star for rare, "max" when capped); empty slots are dashed. The XP bar is a thin paper bar with a teal fill ("LV 7  63%", gold UP!). The level-up and EVOLVE cards are paper cards; EVOLVED! is a pill.
+- **Survival:** the revolver is a glyph tile; the cylinder has gold chambers and a teal arc while reloading; crates and the found gun are flat paper icons; the rounds are small capsules.
+- **Lettering:** ARCADE / AUTO / SURVIVAL and the counts are plain ink, no gold outline. The flat HUD ("HP 5 / dash ready") and the "do you like it?" row are ink on paper, no white outline.
+- **Pixel is unchanged.** Reduce flashing: no card shimmer, softer washes.
+
+One-liners (defaults taken): the marquee title as plain ink text: fine, or do you want a drawn title? The "+" between the two parents on FUSE / EVOLVE: clear? Soft washes instead of white flashes in Minimal: enough?
+
+---
+
 # Next playtest (G15b): M66, the Minimal look, on top of M64.2
 
 A1 ("ok. what should it look like?") now has two looks you can pick: PIXEL and **MINIMAL**. SPLAT is still "not built yet".

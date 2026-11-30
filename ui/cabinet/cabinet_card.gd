@@ -119,7 +119,7 @@ static func fuse_spec(f: Dictionary, key := "") -> Dictionary:
 	return {"tier": &"fuse", "id": id, "fuse": true, "name": (String(fw.title) if fw != null else "FUSE").to_upper(),
 			"rank": int(f.get("rank", 0)), "key": key, "pips": [], "recipe": "RANK %d" % int(f.get("rank", 0)),
 			"tags": [["PERMANENT", ArcadePaint.GOLD, ArcadePaint.INK]], "text": text, "sparks": true,
-			"parents": _parents(id), "detail": String(f.get("text", f.get("title", ""))).replace("\n", " · ")}
+			"parents": _parents(id), "parent_ids": [f.get("a", &""), f.get("b", &"")], "detail": String(f.get("text", f.get("title", ""))).replace("\n", " · ")}
 
 
 ## A held card's face ({id, title, rank}): the fuse moment's two parents.
@@ -142,7 +142,7 @@ static func fused_spec(id: StringName, rank: int) -> Dictionary:
 	return {"tier": &"fuse", "id": id, "fuse": true, "name": (String(w.title) if w != null else String(id)).to_upper(),
 			"rank": rank, "key": "", "pips": [], "recipe": "RANK %d" % rank,
 			"tags": [["PERMANENT", ArcadePaint.GOLD, ArcadePaint.INK]], "sparks": true, "parents": _parents(id),
-			"text": text, "detail": ""}
+			"parent_ids": Array(w.parents) if w != null and w.parents.size() == 2 else [], "text": text, "detail": ""}
 
 
 # --- Text -----------------------------------------------------------------------------------------
@@ -249,6 +249,10 @@ static func draw(ci: CanvasItem, spec: Dictionary, at: Vector2, a: float, s: flo
 	var size := Vector2(W, H) * cell
 	var mid := at.x + size.x * 0.5
 	var r := Rect2(Vector2(mid - size.x * 0.5 * sx, at.y), Vector2(size.x * sx, size.y))
+	if CabinetArt.minimal():   # M66.1: the paper card (the mockup's L.card) in the same rect
+		MinimalCards.card(ci, spec, r, a, s, {"back": bool(o.get("back", false)) or sx < 0.05, "shade": shade, "alpha": alpha,
+				"still": still, "small": sx < 0.9 or cell < a - 0.01, "sel": bool(o.get("sel", false))})
+		return
 	if bool(o.get("back", false)) or sx < 0.05:
 		ci.draw_texture_rect(ArcadePaint.back_tex(), r, false, tint)
 		return
