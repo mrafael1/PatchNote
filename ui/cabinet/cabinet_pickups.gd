@@ -189,7 +189,9 @@ func _draw() -> void:
 		var r := d.slot_rect(l.slot)
 		var k := clampf(float(l.age) / LAND, 0.0, 1.0)
 		# A light dither over the tile (level 6 of the kit's 16 at most), gone by 40 %.
-		if not bool(l.fade) and k < 0.4:
+		if not bool(l.fade) and k < 0.4 and CabinetArt.minimal():   # M66.1: a soft teal wash, no dither
+			MinimalArt.fill(self, MinimalArt.rrect_pts(r, 3.0 * a), MinimalArt.a(MinimalArt.PLAYER, 0.18 * (1.0 - k / 0.4)))
+		elif not bool(l.fade) and k < 0.4:
 			var lv := clampi(roundi(FLASH_LV * (1.0 - k / 0.4)), 0, frames.size() - 1)
 			if lv > 0:
 				draw_texture_rect(CabinetArt.tile(StringName("flash_%d_%s" % [lv, C_FLASH]), frames[lv], {"W": C_FLASH}, a), r, true)
@@ -201,8 +203,10 @@ func _draw() -> void:
 		var alpha := clampf((1.0 - k) * 2.5, 0.0, 1.0) if not bool(l.fade) else clampf(minf(k * 4.0, (1.0 - k) * 2.5), 0.0, 1.0)
 		var ink := Color(CabinetArt.c(&"ink"), alpha)
 		for o: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 1)]:
+			if CabinetArt.minimal():
+				break   # M66.1: type on paper needs no outline
 			RailFrame.text(self, at + o * a, label, size, ink, true)
-		RailFrame.text(self, at, label, size, Color(CabinetArt.hex(C_LABEL), alpha), true)
+		RailFrame.text(self, at, label, size, Color(MinimalArt.GOLD if CabinetArt.minimal() else CabinetArt.hex(C_LABEL), alpha), true)
 	for f: Dictionary in flights:
 		var tex := CabinetSurvivalDock.icon_tex(f.icon)
 		var sz := Vector2(tex.get_size()) * a
@@ -210,6 +214,9 @@ func _draw() -> void:
 		var p: Vector2 = pa[0]
 		var alpha := float(pa[1])
 		var r := Rect2(((p - sz * 0.5) / a).floor() * a, sz)
+		if CabinetArt.minimal():   # M66.1: the crate, the cell or the glyph, no flash
+			MinimalCards.icon(self, f.icon, p, a * 0.55, alpha)
+			continue
 		draw_texture_rect(tex, r, false, Color(1, 1, 1, alpha))
 		if not bool(f.fade) and float(f.age) < FLASH:
 			var lv := clampi(roundi(14.0 * (1.0 - float(f.age) / FLASH)), 1, frames.size() - 1)

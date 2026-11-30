@@ -354,6 +354,17 @@ static func text(ci: CanvasItem, top_left: Vector2, t: String, size: int, color:
 	ci.draw_string(f, Vector2(top_left.x, top_left.y + f.get_ascent(size)), t, align, width, size, color)
 
 
+## M66.1: text over the Pixel kit's one-px drop (`drop` its colour, `off` its offset in px). In
+## Minimal type on paper has no drop; `ink` makes it ink there (a gold title, a gold count).
+static func drop_text(ci: CanvasItem, top_left: Vector2, t: String, size: int, color: Color, drop: Color, off: float,
+		bold := false, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0, ink := false) -> void:
+	if CabinetArt.minimal():
+		text(ci, top_left, t, size, Color(MinimalArt.INK, color.a) if ink else color, bold, align, width)
+		return
+	text(ci, top_left + Vector2(off, off), t, size, drop, bold, align, width)
+	text(ci, top_left, t, size, color, bold, align, width)
+
+
 static func text_w(t: String, size: int, bold := false) -> float:
 	return UiTheme.pixel_font(bold).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 

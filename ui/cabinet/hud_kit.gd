@@ -91,7 +91,16 @@ static func rounds_size(r: Dictionary) -> Vector2i:
 ## The rounds (rounds_of) with their top-left at `at`.
 static func draw_rounds(ci: CanvasItem, at: Vector2, r: Dictionary, a: float) -> void:
 	var ink := CabinetArt.c(&"ink")
-	if r.get("kind", &"") == &"pips":
+	if r.get("kind", &"") == &"pips" and CabinetArt.minimal():   # M66.1: brass capsules (the mockup's L.pips)
+		var s := PIP.y * a / 14.0
+		for i in int(r.n):
+			var c := at + (Vector2(i * PIP_STEP, 0) + Vector2(PIP) * 0.5) * a
+			var on := i < int(r.lit)
+			if on and float(r.reload) >= 0.0:
+				MinimalArt.stroke(ci, MinimalArt.rrect_pts(Rect2(c - Vector2(3, 7) * s, Vector2(6, 14) * s), 3.0 * s), MinimalArt.PLAYER, 1.2)
+			else:
+				MinimalArt.round_pip(ci, c, s, on)
+	elif r.get("kind", &"") == &"pips":
 		for i in int(r.n):
 			var p := at + Vector2(i * PIP_STEP, 0) * a
 			ci.draw_rect(Rect2(p, Vector2(PIP) * a), ink)
@@ -109,6 +118,8 @@ static func draw_rounds(ci: CanvasItem, at: Vector2, r: Dictionary, a: float) ->
 		var p2 := at + Vector2(a, a)
 		for d: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(-1, -1), Vector2(1, 1),
 				Vector2(-1, 1), Vector2(1, -1)]:
+			if CabinetArt.minimal():
+				break   # M66.1: type on paper needs no outline
 			CabinetArt.draw_digits(ci, t, p2 + d * a, a, ink)
 		CabinetArt.draw_digits(ci, t, p2, a, CabinetArt.hex(C_LOW if bool(r.low) else C_AMMO))
 
@@ -129,8 +140,8 @@ static func draw_count_icon(ci: CanvasItem, at: Vector2, clock: bool, a: float) 
 ## A number in the pixel font, bold, with a one-art-px ink drop; `color` the kit's gold (mint at 0,
 ## orange on a clock) as the plate draws it.
 static func draw_number(ci: CanvasItem, at: Vector2, text: String, size: int, color: Color, a: float) -> void:
-	RailFrame.text(ci, at + Vector2(a, a), text, size, CabinetArt.c(&"ink"), true)
-	RailFrame.text(ci, at, text, size, color, true)
+	RailFrame.drop_text(ci, at, text, size, color, CabinetArt.c(&"ink"), a, true, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
+			color == CabinetArt.c(&"gold"))
 
 
 ## The count's number colour: mint at zero, orange on a clock, else gold.

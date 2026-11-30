@@ -99,7 +99,7 @@ static func arc_pts(c: Vector2, r: float, a0: float, a1: float, n := 12) -> Pack
 
 ## A rounded rect's outline (the canvas rr()).
 static func rrect_pts(r: Rect2, rad: float, steps := 4) -> PackedVector2Array:
-	var k := minf(rad, minf(r.size.x, r.size.y) * 0.5)
+	var k := minf(rad, minf(r.size.x, r.size.y) * 0.5 - 0.05)   # M66.1: a full half doubled points (a pill failed to fill)
 	var out := PackedVector2Array()
 	if k <= 0.25:
 		return PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])

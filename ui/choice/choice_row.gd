@@ -354,6 +354,7 @@ func covered() -> bool:
 func _process(delta: float) -> void:
 	if _column == null:
 		return
+	UiTheme.paper_labels([_head, _hint], Skins.paper_floor())   # M66.1: the question over a paper arena
 	var want := FADED if covered() else 1.0
 	var a := _column.modulate.a
 	if _pixel and _ink != null:

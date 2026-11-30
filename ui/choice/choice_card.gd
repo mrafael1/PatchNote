@@ -632,8 +632,11 @@ func _draw_pixel() -> void:
 	if pixel_w(self, _title, name_px, true) > title_end - 2.0 * a - title_at.x:
 		name_px = px
 	var ty := title_at.y + pixel_mid(self, bar.size.y, name_px, true)
-	pixel_text(self, Vector2(title_at.x + a, ty + a), _title, name_px, CabinetArt.c(&"rust"), true)
-	pixel_text(self, Vector2(title_at.x, ty), _title, name_px, CabinetArt.c(&"gold"), true)
+	if CabinetArt.minimal():   # M66.1: the title in ink on the paper bar, no drop
+		pixel_text(self, Vector2(title_at.x, ty), _title, name_px, MinimalArt.INK, true)
+	else:
+		pixel_text(self, Vector2(title_at.x + a, ty + a), _title, name_px, CabinetArt.c(&"rust"), true)
+		pixel_text(self, Vector2(title_at.x, ty), _title, name_px, CabinetArt.c(&"gold"), true)
 	_px_stamp()
 	if _r.has("bezel"):
 		draw_rect(_r.tape, CabinetArt.c(&"night"))
