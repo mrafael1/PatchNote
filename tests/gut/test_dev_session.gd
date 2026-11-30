@@ -8,8 +8,9 @@ extends GutTest
 const TEST_PATH := "user://save_session_test/save.json"
 const ALL: Array[String] = ["basic_movement", "basic_world", "dash_classic", "dash_grapple",
 		"dash_teleport", "dashdir_aim", "dashdir_move", "enemy_bomber", "enemy_lancer",
-		"enemy_tank", "hud_another", "hud_keep",   # M62b: fork_hud_keep (A5) answers
-		"hud_panel", "hud_plate", "hud_player",   # M62b: fork_hud's answers (A4; M51's three went)
+		"enemy_tank", "hud_another", "hud_base_done", "hud_genre_done", "hud_keep",   # M62b: fork_hud_keep (A5) answers
+		"hud_panel", "hud_perfect", "hud_plate", "hud_player",   # M62b: fork_hud's answers (A4; M51's three went)
+		"hud_player_done", "hud_rework", "hud_rework_base", "hud_rework_genre", "hud_rework_player",   # M64.3: the passes
 		"layout_gauntlet", "layout_rooms", "layout_shifting",   # M50.3c: fork_layout's answers
 		"like_no", "like_yes",   # M62a: fork_like (A3) answers
 		"look_1_arcade", "look_1_clean", "look_1_punchy",
@@ -22,7 +23,8 @@ const ALL: Array[String] = ["basic_movement", "basic_world", "dash_classic", "da
 		"patch_motion_time", "patch_orbit", "patch_well", "path_arsenal", "path_auto", "path_survival",
 		"road_assets", "road_gameplay",   # M61: fork_road (X1) answers
 		"stages_breakout", "stages_gauntlet", "stages_shifting"]
-const FORKS: Array[String] = ["fork_dash", "fork_dash_aim", "fork_enemy", "fork_hud", "fork_hud_keep", "fork_layout", "fork_like", "fork_look", "fork_mascot", "fork_path",
+const FORKS: Array[String] = ["fork_dash", "fork_dash_aim", "fork_enemy", "fork_hud", "fork_hud_base", "fork_hud_check", "fork_hud_genre", "fork_hud_keep", "fork_hud_player",
+		"fork_hud_rework", "fork_layout", "fork_like", "fork_look", "fork_mascot", "fork_path",
 		"fork_road", "fork_start", "look_1", "stages"]
 ## The questions the v6 loop asks (fork_mascot, fork_dash and fork_dash_aim are campaign-only).
 const LOOP_FORKS: Array[String] = ["fork_enemy", "look_1", "stages"]
@@ -147,7 +149,7 @@ func test_the_changes_and_forks_are_valid() -> void:
 	# and in-run patches answer none (the AI builds those itself, owner feedback after M34).
 	for c in ChangeDB.all:
 		var asked := c.kind in [&"look", &"enemy", &"stages", &"mascot", &"dash", &"dash_aim", &"path", &"layout", &"hud", &"road",
-				&"skin", &"like", &"order"]
+				&"skin", &"like", &"order", &"hud_pass"]
 		assert_eq(c.fork != &"", asked,
 				"%s: in a fork only if a look, an enemy, stages, a mascot, a dash, a dash direction, a path (M47), a layout (M50.3c), a HUD (M51), a road (M61), a style or a like (M62a), a place in the order (M63a)" % c.id)
 	assert_eq(DevSession.new_patches_left().map(func(c: Change) -> String: return String(c.id)), NEW_PATCHES,
@@ -171,7 +173,8 @@ func test_the_changes_and_forks_are_valid() -> void:
 		# M62a: fork_like (A3) is yes or no; fork_look (A1) has three styles plus FLAT (shown after a no).
 		# M62b: fork_hud_keep (A5) is keep it or try another.
 		# M63a: fork_start (G2) orders four items.
-		var answers := 2 if f.id in [&"fork_dash_aim", &"fork_road", &"fork_like", &"fork_hud_keep"] else 4 if f.id in [&"fork_look", &"fork_start"] else 3
+		# M64.3: a HUD pass has one answer (CONFIRM); the last ask is perfect or rework.
+		var answers := 1 if f.confirm else 2 if f.id in [&"fork_dash_aim", &"fork_road", &"fork_like", &"fork_hud_keep", &"fork_hud_check"] else 4 if f.id in [&"fork_look", &"fork_start"] else 3
 		assert_eq(f.options.size(), answers, "%s: %d answers (PLAN v6 3)" % [f.id, answers])
 	# Dependencies sit on forks now (PLAN v6 1.1): no change requires another.
 	for c in ChangeDB.all:
@@ -688,7 +691,9 @@ func test_no_question_left_but_a_shelf_is_a_rework_only_session() -> void:
 	assert_true(s.can_rework())
 	assert_string_contains(s.opening, DevSession.REWORK_LINE)
 	var rows := DevSession.rework_rows()
-	assert_eq(rows.map(func(r: Dictionary) -> String: return String((r.fork as Fork).id)), FORKS)
+	# M64.3: the HUD passes are never reworked here.
+	assert_eq(rows.map(func(r: Dictionary) -> String: return String((r.fork as Fork).id)),
+			FORKS.filter(func(id: String) -> bool: return not StringName(id) in HudBeats.FORKS))
 	assert_eq((rows[0].to as Array).size(), 2, "fork_enemy: two options on the shelf")
 	assert_true(s.keep())
 	assert_true(SaveGame.version().equals(before), "keep it as it is: no bump")

@@ -324,6 +324,8 @@ static func campaign_done(id: StringName, bump: StringName, ships: Array[StringN
 			(state().shipped as Array).append(String(s))
 	c.index = index_after
 	c["next"] = String(next_after)
+	if c.get("hud_pass") is Dictionary and String((c.hud_pass as Dictionary).get("session", "")) == String(id):
+		c.erase("hud_pass")   # M64.3: the chapter is done; nothing left to resume
 	write()
 
 
@@ -332,6 +334,24 @@ static func campaign_done(id: StringName, bump: StringName, ships: Array[StringN
 static func set_campaign_position(index: int, next: StringName) -> void:
 	campaign().index = maxi(0, index)
 	campaign()["next"] = String(next)
+
+
+## M64.3 (PLAN v10.1 0.11.3: "a save resumes at the pass it was in"): the HUD passes a flow chapter
+## finished before the player left it: {session, picks} (the change ids, each pass's last answer). A
+## sparse campaign key: an older file has none (the chapter starts at its first ask, as before); a
+## malformed one is dropped. Cleared when that chapter is done.
+static func hud_pass_picks(id: StringName) -> Array[StringName]:
+	var out: Array[StringName] = []
+	var hp: Variant = campaign().get("hud_pass")
+	if hp is Dictionary and String((hp as Dictionary).get("session", "")) == String(id):
+		for x: Variant in (hp as Dictionary).get("picks", []):
+			out.append(StringName(String(x)))
+	return out
+
+
+static func set_hud_pass(id: StringName, picks: Array[String]) -> void:
+	campaign()["hud_pass"] = {"session": String(id), "picks": picks.duplicate()}
+	write()
 
 
 ## M50.1b (Arsenal depth design 7, Q9): the fusion recipes the player has made, in the order
@@ -605,6 +625,13 @@ static func _parse_campaign(src: Dictionary) -> Variant:
 		if not _is_number(src.packs) or int(src.packs) < 0:
 			return null
 		out["packs"] = mini(int(src.packs), PACKS_MAX)
+	# M64.3: the HUD passes done in a chapter left mid-way (sparse; a malformed one is dropped).
+	if src.get("hud_pass") is Dictionary and (src.hud_pass as Dictionary).get("session") is String 			and (src.hud_pass as Dictionary).get("picks") is Array:
+		var ids: Array[String] = []
+		for x: Variant in (src.hud_pass as Dictionary).picks:
+			if x is String:
+				ids.append(x)
+		out["hud_pass"] = {"session": (src.hud_pass as Dictionary).session, "picks": ids}
 	# M60a: the last beat finished (sparse).
 	if src.has("beat"):
 		if not src.beat is String:

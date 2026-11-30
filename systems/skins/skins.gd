@@ -586,6 +586,15 @@ static func land_look(look_name: StringName) -> void:
 		_swap(skin, null)
 
 
+## M64.3: a save resumed after the look's pass but before the game HUD's: the look is whole, the
+## frame, the chat and the mascot wait for P2 again (as after land_pixel).
+static func hold_ui() -> void:
+	if current == null or ui_held:
+		return
+	ui_held = true
+	_redraw(null, true)
+
+
 ## M64.2 (PLAN v10.1 0.11.1 decision 4, P2): the look's frame, chat and mascot are waiting for the
 ## game HUD pass (a look landed by land_pixel, the UI still held).
 static func ui_waiting() -> bool:

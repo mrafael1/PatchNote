@@ -101,14 +101,6 @@ data (campaign/sessions/*.tres, devsession/, paths/), then regenerate.
 ### The landing again (after a no, then Pixel)
 - at 0.3: (happy) Again. Faster this time.
 - at 5.5: (proud) There. Same paint, quicker.
-### The HUD lands (seconds after the HUD pick, M62b)
-- at 0.3: (happy) Health first.
-- at 3.5: (thinking) Then the dash.
-- at 6.5: (thinking) Then the count. It goes down as they go.
-- at 11: (proud) There. Try it in a fight.
-### The HUD lands again (after try another)
-- at 0.3: (happy) Again. Faster.
-- at 3: (proud) There. Try it.
 ### Debrief
 ### After the pick
 - answer:look_pixel (proud) It plays, and now it looks like a game. Back to the toys.

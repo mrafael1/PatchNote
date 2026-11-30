@@ -58,6 +58,10 @@ const CHAT_HEAD := 30
 const CHAT_LOG := 17
 const CHAT_PILL := 11
 const CHAT_PILL_GAP := 2
+## M64.3 (PLAN v10.1 0.11.3, "Chat propositions"): the HUD passes' propositions are buttons, one to a
+## row across the chat (CHAT_BUTTON art px tall), and the CONFIRM is drawn large (CHAT_CONFIRM).
+const CHAT_BUTTON := 15
+const CHAT_CONFIRM := 26
 const CHAT_INPUT := 14
 const CHAT_PAD := 3
 
@@ -187,21 +191,22 @@ static func layout_for(window: Vector2, panel := false, id: StringName = &"botto
 ## M48.6c: the chat column's parts for the chat rect `chat` (window px) at `art` screen px per
 ## art px, with `pill_rows` rows of reply pills: {inner, header, log, messages, pills, input},
 ## stacked top to bottom inside the frame's ring, never overlapping, on whole px. With no pill
-## the pills rect is empty and the messages take its room.
-static func chat_parts(chat: Rect2, art: float, pill_rows: int, head := true) -> Dictionary:
+## the pills rect is empty and the messages take its room. M64.3 fix: `log_on` false (no `$` row
+## to show): the build log is zero tall and the messages start under the header.
+static func chat_parts(chat: Rect2, art: float, pill_rows: int, head := true, pill_h := CHAT_PILL, log_on := true) -> Dictionary:
 	var a := art
 	var inner := chat.grow(-roundf(CHAT_RING * a))
 	var out := {"inner": inner}
 	# M62c: `head` false (the side column): no header, the host card above the chat is its head.
 	out.header = Rect2(inner.position, Vector2(inner.size.x, roundf(CHAT_HEAD * a) if head else 0.0))
-	out.log = Rect2(Vector2(inner.position.x, out.header.end.y), Vector2(inner.size.x, roundf(CHAT_LOG * a)))
+	out.log = Rect2(Vector2(inner.position.x, out.header.end.y), Vector2(inner.size.x, roundf(CHAT_LOG * a) if log_on else 0.0))
 	var input_h := roundf(CHAT_INPUT * a)
 	var pad := roundf(CHAT_PAD * a)
 	out.input = Rect2(Vector2(inner.position.x + pad, inner.end.y - pad - input_h), Vector2(inner.size.x - 2.0 * pad, input_h))
 	var rows := maxi(0, pill_rows)
 	var pills_h := 0.0
 	if rows > 0:
-		pills_h = roundf((rows * CHAT_PILL + (rows - 1) * CHAT_PILL_GAP + 1) * a)
+		pills_h = roundf((rows * pill_h + (rows - 1) * CHAT_PILL_GAP + 1) * a)
 	var pills_y: float = out.input.position.y - roundf(1.0 * a) - pills_h
 	out.pills = Rect2(Vector2(inner.position.x + pad, pills_y), Vector2(inner.size.x - 2.0 * pad, pills_h))
 	out.messages = Rect2(Vector2(inner.position.x, out.log.end.y), Vector2(inner.size.x, maxf(0.0, pills_y - out.log.end.y)))

@@ -24,8 +24,8 @@ const TEST_LOG := "user://m64_2_test/t.jsonl"
 ## What each chapter ships when it is done (its asks' picks).
 const PICKS := {
 	&"s1_genre": [&"path_arsenal"], &"s1_dash": [&"dash_classic", &"dashdir_aim"],
-	&"s1_enemies": [&"enemy_tank"], &"s1_look": [&"look_pixel", &"hud_player"],
-	&"s1_look_late": [&"look_pixel", &"hud_player"], &"s2_look": [&"look_pixel", &"hud_player"],
+	&"s1_enemies": [&"enemy_tank"], &"s1_look": [&"look_pixel"],   # M64.3: the HUD passes ship nothing
+	&"s1_look_late": [&"look_pixel"], &"s2_look": [&"look_pixel"],
 	&"s1_map": [&"layout_rooms"],
 }
 
@@ -304,9 +304,9 @@ func test_the_look_lands_inside_the_flat_desktop_and_the_hud_answer_brings_the_f
 	assert_false(ChoiceCard.pixel_look())
 	await _answer(g, &"like_yes")
 	assert_gte(await _until_open(g), 0)
-	assert_eq(g.flow_asks.fork.id, &"fork_hud")
+	assert_eq(g.flow_asks.fork.id, &"fork_hud_base")
 	assert_true(Skins.ui_waiting(), "still flat while the HUD question is up")
-	await _answer(g, &"hud_player")
+	await _answer(g, &"hud_base_done")
 	assert_true(Skins.is_on(&"ui_panel") and Skins.is_on(&"mascot") and not Skins.ui_waiting(),
 			"a tool's HUD answer lands the frame (no layout cards there)")
 
@@ -365,19 +365,24 @@ func test_the_layout_cards_open_on_the_flat_desktop_and_the_pick_lands_the_frame
 	assert_gte(await _until_open(g), 0)
 	await _answer(g, &"like_yes")
 	assert_gte(await _until_open(g), 0)
-	assert_eq(g.flow_asks.fork.id, &"fork_hud")
+	assert_eq(g.flow_asks.fork.id, &"fork_hud_base")
 	await wait_process_frames(2)
 	assert_eq(setup.step, HudSetup.LAYOUT, "the layout question comes on the flat desktop")
 	assert_true(setup.layout_row.is_open() and not g.choice_row.is_open())
 	assert_false(cab.on)
+	SaveGame.set_setting("reduce_flashing", true)   # M64.3: no transform here (test_hud_passes plays it)
 	setup.pick_layout(1)
 	await wait_process_frames(3)
+	SaveGame.set_setting("reduce_flashing", false)
 	assert_true(cab.on, "the answer lands the frame, the chat and the mascot")
 	assert_true(Skins.is_on(&"ui_panel") and Skins.is_on(&"mascot"))
 	assert_eq(HudStyle.layout(), HudStyle.TOP)
 	assert_eq(cab.layout.layout, HudStyle.TOP, "in the layout just picked")
-	assert_true(g.choice_row.is_open(), "then the HUD's own row")
-	assert_true(g.flow_asks.is_open(), "the sim's ask was never answered by the layout")
+	# M64.3: P2's one answer follows the pick (no preset row): then P3.
+	await wait_physics_frames(2)
+	assert_true(g.flow_asks.picks.any(func(c: Change) -> bool: return c.id == &"hud_base_done"), "the pick answers P2")
+	assert_gte(await _until_open(g), 0)
+	assert_eq(g.flow_asks.fork.id, &"fork_hud_player")
 
 
 # --- G6: the stacked packs open ---------------------------------------------------------------

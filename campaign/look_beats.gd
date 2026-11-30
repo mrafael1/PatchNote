@@ -20,6 +20,10 @@ extends Node
 ## (`hud_reland`), then the keep ask again. FLAT at A1 skips the HUD asks: there is no cabinet to
 ## place a HUD in, and today's flat HUD stays.
 ##
+## M64.3 (PLAN v10.1 0.11.1 decision 4): the look chapters no longer ask fork_hud or fork_hud_keep:
+## after A3 come P2 (fork_hud_base) and P3 (fork_hud_player), the HUD passes (HudBeats; the
+## cabinet's HudSetup shows them). The M62b code below stays for an older chapter that asks them.
+##
 ## Answers are inputs: every decision here follows the answers and their ticks only, never the
 ## look itself, so `--skins=off` plays the same run. Skins and HudStyle are told what to draw
 ## (presentation).
@@ -74,6 +78,7 @@ func _on_answered(f: Fork, c: Change) -> void:
 				Skins.drop_look()   # the flat dev desktop; nothing more to ask
 				asks.skip(HUD_FORK)     # M62b: no look, no cabinet: no HUD to place
 				asks.skip(KEEP_FORK)
+				HudBeats.skip_all(asks)   # M64.3: nor the HUD passes
 	elif f.id == LIKE_FORK and c.take.id == &"no":
 		asks.again(LOOK_FORK)   # A1 again: the row comes back, with FLAT
 	elif f.id == HUD_FORK:

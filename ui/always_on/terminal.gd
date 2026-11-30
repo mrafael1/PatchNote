@@ -116,6 +116,10 @@ var _log_line: Line
 ## e.g. a header), for rows(); the open ask's choices (the pills).
 var _order: Array = []
 var _ask_pills: Array[String] = []
+## M64.3 (PLAN v10.1 0.11.3): how the cabinet's chat draws the open ask's propositions: &"" pills,
+## &"buttons" (one wide button to a row) or &"confirm" (one large CONFIRM). ChatAsk sets it before
+## ask(); an answer clears it.
+var ask_style: StringName = &""
 var _version := ""
 var _from_mascot := false     ## M60a: the say row being made is the corner's (no `voiced`)
 
@@ -733,6 +737,7 @@ func answer(text: String) -> void:
 			_you.text = "you> " + text
 	_you = null
 	_ask_pills.clear()
+	ask_style = &""
 	_sync_input_row()
 
 

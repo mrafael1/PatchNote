@@ -589,7 +589,8 @@ func _items_end() -> int:
 func item_ready(s: SessionDef, shipping: Array[StringName] = []) -> bool:
 	if s == null or s.item == &"" or s.off_road or String(s.id) in (SaveGame.campaign().get("done", []) as Array) or replaced(s):
 		return false   # M64.2: an off-road item (the map) is never ready
-	if s.asked_forks().is_empty():
+	# M64.3: the HUD passes a chapter asks at its start (pre_forks: the show's P4) never make it ready.
+	if s.end_forks().is_empty():
 		# M63c (G6, the genre's show asks nothing): ready once the genre is picked (or about to ship),
 		# unless the save already played a session it replaces (an older save past S8 passes it by).
 		var done := SaveGame.campaign().get("done", []) as Array
@@ -599,7 +600,7 @@ func item_ready(s: SessionDef, shipping: Array[StringName] = []) -> bool:
 		var path_fork := ChangeDB.get_fork(&"fork_path")
 		return path_fork != null and (path_fork.is_answered()
 				or shipping.any(func(id: StringName) -> bool: return id in path_fork.options))
-	for f in s.asked_forks():
+	for f in s.end_forks():
 		var fork := ChangeDB.get_fork(f)
 		if fork != null and not fork.is_answered() and not shipping.any(func(id: StringName) -> bool: return id in fork.options):
 			return true

@@ -96,8 +96,8 @@ func test_the_look_chapters_and_forks_are_whole() -> void:
 		assert_not_null(s, "%s is in the campaign" % id)
 		assert_eq(s.problems(), [] as Array[String], "%s is whole" % id)
 		assert_true(s.flow, "a flow chapter")
-		assert_eq(s.asked_forks(), [&"fork_look", &"fork_like", &"fork_hud", &"fork_hud_keep"] as Array[StringName],
-				"M62b: then the HUD (A4) and keep-or-another (A5)")
+		assert_eq(s.asked_forks(), [&"fork_look", &"fork_like", &"fork_hud_base", &"fork_hud_player"] as Array[StringName],
+				"M64.3: then the HUD passes P2 and P3")
 		assert_false(s.land.is_empty(), "it lands a look")
 		assert_false(s.reland.is_empty(), "and again, faster")
 		assert_lt(s.land_cues(true).size(), s.land_cues(false).size(), "the second landing is shorter")
@@ -339,8 +339,8 @@ func test_pixel_lands_piece_by_piece_then_a3_yes_keeps_it() -> void:
 	assert_eq(g.flow_asks.question_of(g.flow_asks.fork), "so. do you like it?")
 	await _answer(g, &"like_yes")
 	# M62b: A3's yes goes on to the HUD (A4) in the same chapter; test_hud_styles plays it out.
-	assert_gte(await _until_open(g), 0, "A4 opens after the yes")
-	assert_eq(g.flow_asks.fork.id, &"fork_hud")
+	assert_gte(await _until_open(g), 0, "P2 opens after the yes")
+	assert_eq(g.flow_asks.fork.id, &"fork_hud_base")
 	assert_false(g.flow_over, "the chapter goes on after A3")
 	assert_eq(_ids(g.flow_asks.shipped_picks()), [&"look_pixel"] as Array[StringName], "the like ships nothing")
 
@@ -386,7 +386,7 @@ func test_a3_no_brings_the_row_back_with_flat_and_pixel_current() -> void:
 	assert_true(g.flow_over, "FLAT ends A3: nothing more is asked")
 	assert_eq(g.flow_asks.asked.size(), 5)
 	assert_eq(_ids(g.flow_asks.shipped_picks()), [&"look_flat"] as Array[StringName], "the last look picked ships")
-	assert_eq(g.flow_asks.skipped(), [&"fork_hud", &"fork_hud_keep"] as Array[StringName], "M62b: FLAT skips the HUD")
+	assert_eq(g.flow_asks.skipped(), [&"fork_hud", &"fork_hud_base", &"fork_hud_check", &"fork_hud_genre", &"fork_hud_keep", &"fork_hud_player", &"fork_hud_rework"] as Array[StringName], "M64.3: FLAT skips every HUD pass and the last ask")
 	g.flow_next()
 	assert_eq(CampaignDB.look_pick(), &"flat")
 	assert_false(SaveGame.has_shipped(&"look_pixel"))

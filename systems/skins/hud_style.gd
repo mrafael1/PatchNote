@@ -105,6 +105,22 @@ static func reveal(piece: StringName) -> void:
 		version += 1
 
 
+## M64.3 (P3's CONFIRM, or a tool's answer): every piece is built, wherever it was placed.
+static func build_all() -> void:
+	if not _hidden.is_empty():
+		_hidden.clear()
+		version += 1
+
+
+## M64.3 (P3): the pieces not built yet (they wait in the placing tray), in PLACED order.
+static func unbuilt() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for p in PLACED:
+		if _hidden.has(p):
+			out.append(p)
+	return out
+
+
 ## M62c: piece `piece` is put away for a moment (HudSetup: it waits for its place); reveal()
 ## brings it back.
 static func hide(piece: StringName) -> void:

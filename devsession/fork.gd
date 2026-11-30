@@ -30,6 +30,12 @@ extends Resource
 ## changes): a flow chapter asks it again with the ones left until one is (FlowAsks), and every
 ## place ships, in order (CampaignDB.start_order reads it back).
 @export var order := false
+## M64.3 (PLAN v10.1 0.11.1 decisions 4-5): one option, the pass's CONFIRM (P2 to P4, `hud_pass`
+## changes). The answer says only "this pass is done"; where the pieces went is presentation.
+@export var confirm := false
+## M64.3 (0.11.3 "Chat propositions"): the options are buttons in the chat (clicks or number keys),
+## not a card row (Main's ChatAsk; the cabinet's HUD setup opens P3's and P4's itself).
+@export var in_chat := false
 
 
 ## The options as changes, in order (unknown ids skipped).

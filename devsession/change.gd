@@ -22,8 +22,14 @@ extends Resource
 ## nothing (FlowAsks.shipped_picks leaves it out): only the look it judged is saved.
 ## order: one of the gameplay branch's items (G2, fork_start, M63a); its take's id is in ORDERS.
 ## Every place ships, in the player's order (CampaignDB.start_order); it adds no changelog line.
+## hud_pass: an answer of the HUD passes (PLAN v10.1 0.11.1 decisions 4-5, M64.3): a pass's CONFIRM,
+## the last ask (perfect / rework) or the part to rework; its take's id is in HUD_PASSES. Like a
+## `like`, it ships nothing (FlowAsks.shipped_picks leaves it out): where the pieces sit is the
+## player's settings.
 const KINDS: Array[StringName] = [&"patch", &"enemy", &"look", &"basic", &"stages", &"mascot", &"dash",
-		&"dash_aim", &"path", &"layout", &"hud", &"road", &"skin", &"like", &"order"]
+		&"dash_aim", &"path", &"layout", &"hud", &"road", &"skin", &"like", &"order", &"hud_pass"]
+## M64.3: the HUD passes' answers.
+const HUD_PASSES: Array[StringName] = [&"confirm", &"perfect", &"rework", &"base", &"player", &"genre"]
 ## M63a (PLAN v10 0.10.2 G2): the gameplay branch's four items, as "where do we start?" names them.
 const ORDERS: Array[StringName] = [&"enemies", &"map", &"dash", &"genre"]
 ## M62a: the looks a skin change can pick (Pixel is built; Minimal and Splat are cards marked

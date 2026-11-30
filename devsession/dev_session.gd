@@ -257,6 +257,8 @@ func can_pick() -> bool:
 static func rework_rows() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for f in ChangeDB.forks:
+		if f.changes().any(func(c: Change) -> bool: return c.kind == &"hud_pass"):
+			continue   # M64.3: the HUD passes are answers about the HUD's places, never reworked here
 		var shelf := f.shelf()
 		if f.is_answered() and not shelf.is_empty():
 			out.append({"fork": f, "from": f.answer(), "to": shelf})

@@ -20,6 +20,12 @@ func _init() -> void:
 
 func setup(id: StringName, tape: Tape) -> void:
 	layout_id = id if id in HudStyle.LAYOUTS else HudStyle.BOTTOM
+	if tape == null:   # M64.3 (P2): the HUD only, an empty screen in the view
+		if player != null:
+			player.queue_free()
+			player = null
+		queue_redraw()
+		return
 	if player == null:
 		player = TapePlayer.new()
 		player.name = "Tape"
@@ -60,6 +66,8 @@ func _draw() -> void:
 	CabinetArt.draw9_rect(self, &"cab", l.frame, a)
 	CabinetArt.draw9_rect(self, &"marq", l.marquee, a)
 	CabinetArt.draw9_rect(self, &"scr", (l.view as Rect2).grow(5.0 * a), a)
+	if player == null:
+		_draw_screen(l.view as Rect2, a)
 	CabinetArt.draw9_rect(self, &"chat", l.chat, a)
 	_lines(l.chat as Rect2, a, 6, CabinetArt.c(&"c_text"))
 	CabinetArt.draw9_rect(self, &"deck", l.deck, a)
@@ -77,6 +85,41 @@ func _draw() -> void:
 	_lines(l.cap as Rect2, a, 2, CabinetArt.c(&"plum_d"))
 	if l.has("vitals"):
 		CabinetArt.draw9_rect(self, &"kill_plate", l.vitals, a)
+
+
+## M64.3 (P2, no tape): the empty arena on the screen: its floor, the player, and the HUD's
+## pieces where they sit now (the plates on their corners, the hearts and the ring on the player).
+func _draw_screen(v: Rect2, a: float) -> void:
+	draw_rect(v, CabinetArt.c(&"night"))
+	var step := maxf(4.0 * a, v.size.x / 16.0)
+	var x := v.position.x + step
+	while x < v.end.x - 1.0:
+		draw_rect(Rect2(x, v.position.y, maxf(1.0, a * 0.5), v.size.y), Color(CabinetArt.c(&"base"), 0.5))
+		x += step
+	var y := v.position.y + step
+	while y < v.end.y - 1.0:
+		draw_rect(Rect2(v.position.x, y, v.size.x, maxf(1.0, a * 0.5)), Color(CabinetArt.c(&"base"), 0.5))
+		y += step
+	var c := v.get_center().round()
+	var body := Rect2(c - Vector2(4, 4) * a, Vector2(8, 8) * a)
+	draw_rect(body.grow(a), CabinetArt.c(&"ink"))
+	draw_rect(body, CabinetArt.c(&"mint"))
+	for corner: StringName in HudStyle.CORNERS:
+		var n := 0
+		for p in HudStyle.PLACED:
+			if p != HudStyle.AMMO and HudStyle.assigned(p) == corner:
+				n += 1
+		if n == 0:
+			continue
+		var w := (10.0 + 14.0 * n) * a
+		var h := 9.0 * a
+		var left := corner == HudStyle.PLATE_TL or corner == HudStyle.PLATE_BL
+		var up := corner == HudStyle.PLATE_TL or corner == HudStyle.PLATE_TR
+		var r := Rect2(v.position.x + 3.0 * a if left else v.end.x - 3.0 * a - w, v.position.y + 3.0 * a if up else v.end.y - 3.0 * a - h, w, h)
+		CabinetArt.draw9_rect(self, &"kill_plate", r, maxf(1.0, a * 0.5))
+	if HudStyle.assigned(HudStyle.HP) == HudStyle.ON_PLAYER:
+		for i in 3:
+			draw_rect(Rect2(c + Vector2(-7 + 5 * i, -9) * a, Vector2(3, 3) * a), CabinetArt.c(&"pink_hi"))
 
 
 ## A few rows of "text" inside r: thin bars of uneven length.

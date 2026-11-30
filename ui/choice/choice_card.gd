@@ -91,8 +91,9 @@ func setup(c: Change, i: int, p_big := false, hint := "", title := "") -> void:
 	_preview = null
 	if big:
 		var t := tape_of(c)
-		if t != null and c.kind == &"hud_layout" and c.take != null:
-			# M62c (PLAN v10 0.10.7): a layout card shows that layout drawn small around the tape.
+		if c.kind == &"hud_layout" and c.take != null:
+			# M62c (PLAN v10 0.10.7): a layout card shows that layout drawn small. M64.3 (P2): the HUD
+			# only, no gameplay tape (none is named; an older take's tape still plays).
 			var lp := LayoutPreview.new()
 			lp.name = "Layout"
 			lp.size = TAPE

@@ -140,6 +140,13 @@ func fork_problems(f: Fork) -> Array[String]:
 			var oc: Change = _by_id.get(o)
 			if oc != null and oc.kind != &"order":
 				out.append("Order fork '%s': '%s' is not an order change" % [f.id, o])
+	elif f.confirm:   # M64.3: a HUD pass's CONFIRM: one option, a hud_pass change
+		if f.options.size() != 1 or not f.again_options.is_empty():
+			out.append("Confirm fork '%s' has %d options (exactly 1)" % [f.id, f.options.size()])
+		for o in f.options:
+			var cc: Change = _by_id.get(o)
+			if cc != null and cc.kind != &"hud_pass":
+				out.append("Confirm fork '%s': '%s' is not a hud_pass change" % [f.id, o])
 	elif first < 2 or first > 3 or f.options.size() > 4:
 		out.append("Fork '%s' has %d options, not 2 or 3 (plus one again option)" % [f.id, f.options.size()])
 	for o in f.again_options:
@@ -234,6 +241,8 @@ func problems(c: Change) -> Array[String]:
 		out.append("Skin change '%s' has no take naming a look (%s)" % [c.id, Change.SKINS])
 	if c.kind == &"like" and (c.take == null or not c.take.id in Change.LIKES):
 		out.append("Like change '%s' has no take naming an answer (%s)" % [c.id, Change.LIKES])
+	if c.kind == &"hud_pass" and (c.take == null or not c.take.id in Change.HUD_PASSES):
+		out.append("Hud pass change '%s' has no take naming an answer (%s)" % [c.id, Change.HUD_PASSES])
 	if c.kind == &"order" and (c.take == null or not c.take.id in Change.ORDERS):
 		out.append("Order change '%s' has no take naming an item (%s)" % [c.id, Change.ORDERS])
 	if c.take != null and c.take.tape != &"" and Tape.named(c.take.tape) == null:

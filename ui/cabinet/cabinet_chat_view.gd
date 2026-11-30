@@ -54,6 +54,7 @@ var _total := 0.0
 var _drawn_total := 0.0         ## the content's height at the last draw (a change snaps to the end)
 var _start_usec := 0
 var _next_id := 1               ## a row's own number (its `chat_id` meta), given when first read
+var hover_pill := -1            ## M64.3: the pill or button under the mouse (-1 none)
 
 
 func _ready() -> void:
@@ -108,7 +109,27 @@ func name_size() -> int:
 
 ## The chat's parts in this control's own px (CabinetLayout.chat_parts, with the pills on show).
 func parts() -> Dictionary:
-	return CabinetLayout.chat_parts(Rect2(Vector2.ZERO, size), art(), pill_rows(), has_head())
+	return CabinetLayout.chat_parts(Rect2(Vector2.ZERO, size), art(), pill_rows(), has_head(), pill_h(),
+			not log_rows().is_empty())   # M64.3: no `$` row, no empty build-log strip
+
+
+## M64.3 (PLAN v10.1 0.11.3): how the open ask's propositions are drawn: &"" pills (as before),
+## &"buttons" one wide button to a row, &"confirm" one large gold CONFIRM (the terminal's ask_style).
+func button_style() -> StringName:
+	var t := terminal()
+	if t == null or (state().choices as Array).is_empty():
+		return &""
+	return t.ask_style
+
+
+## A pill's (or button's) height in art px.
+func pill_h() -> int:
+	match button_style():
+		&"buttons":
+			return CabinetLayout.CHAT_BUTTON
+		&"confirm":
+			return CabinetLayout.CHAT_CONFIRM
+	return CabinetLayout.CHAT_PILL
 
 
 ## M62c: the chat shows its header (not in the side column: the host card over it is its head).
@@ -487,6 +508,10 @@ func pill_labels() -> Array[String]:
 func _flow(labels: Array[String], room: float) -> Array[Rect2]:
 	var a := art()
 	var out: Array[Rect2] = []
+	if button_style() != &"":   # M64.3: one button to a row, the chat's whole width
+		for i in labels.size():
+			out.append(Rect2(0.0, i * (pill_h() + CabinetLayout.CHAT_PILL_GAP) * a, room, pill_h() * a))
+		return out
 	var x := 0.0
 	var y := 0.0
 	for l in labels:
@@ -508,7 +533,7 @@ func pill_rows() -> int:
 	var rects := _flow(pill_labels(), _pill_room())
 	if rects.is_empty():
 		return 0
-	return roundi(rects[rects.size() - 1].position.y / ((CabinetLayout.CHAT_PILL + CabinetLayout.CHAT_PILL_GAP) * art())) + 1
+	return roundi(rects[rects.size() - 1].position.y / ((pill_h() + CabinetLayout.CHAT_PILL_GAP) * art())) + 1
 
 
 ## The pills' rects (local), in order.
@@ -581,6 +606,13 @@ func layout_input() -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	var mm := event as InputEventMouseMotion
+	if mm != null:
+		var h := pill_at(mm.position)
+		if h != hover_pill:
+			hover_pill = h
+			queue_redraw()
+		return
 	var m := event as InputEventMouseButton
 	if m == null or not m.pressed:
 		return
@@ -655,7 +687,8 @@ func _draw() -> void:
 		cap(self, x + 5.0 * a, live_y, clip(LIVE, head.end.x - 2.0 * a - x - 5.0 * a), CabinetArt.c(&"c_live"))
 	# The build log: the last `$` rows.
 	var lg: Rect2 = p.log
-	CabinetArt.draw9_rect(self, &"chat_log", lg, a)
+	if lg.size.y > 0.0:
+		CabinetArt.draw9_rect(self, &"chat_log", lg, a)
 	var sigil_w := text_w("$ ")
 	var lrows := log_rows()
 	for i in lrows.size():
@@ -666,6 +699,9 @@ func _draw() -> void:
 	# The reply pills: the first one lit.
 	var labels := pill_labels()
 	var rects := pill_rects()
+	if button_style() != &"":
+		_draw_buttons(labels, rects, a)
+		rects = []
 	for i in rects.size():
 		var r := rects[i]
 		CabinetArt.draw9_rect(self, &"pill_lit" if i == 0 else &"pill", r, a)
@@ -682,6 +718,33 @@ func _draw() -> void:
 	if hint != "":
 		cap(self, box.position.x + 3.0 * a, box.position.y + roundf((box.size.y - text_size() * 7.0 / 11.0) * 0.5), hint,
 				CabinetArt.c(&"c_dim"))
+
+
+## M64.3 (PLAN v10.1 0.11.3): the HUD passes' propositions: wide buttons (the cards' plate, the gold
+## ring under the mouse, the key cap at the left), or the one large CONFIRM (the gold PICK IT key of
+## the choice cards, its key cap, the word in the big pixel size).
+func _draw_buttons(labels: Array[String], rects: Array[Rect2], a: float) -> void:
+	var big := button_style() == &"confirm"
+	for i in rects.size():
+		var r := rects[i]
+		var lit := hover_pill == i
+		var label := labels[i]
+		var key := label.substr(1, label.find("]") - 1) if label.begins_with("[") else str(i + 1)
+		var word := label.substr(label.find("] ") + 2) if label.find("] ") >= 0 else label
+		if big:
+			CabinetArt.draw9_rect(self, &"cta_live" if lit else &"cta", r, a)
+		else:
+			CabinetArt.draw9_rect(self, &"session" if lit else &"corner_plate", r, a)
+		var cap_h := 9.0 * a
+		var kb := Rect2(r.position + Vector2(4.0 * a, roundf((r.size.y - cap_h) * 0.5)), Vector2(9, 9) * a)
+		CabinetArt.draw9_rect(self, &"cap_ink" if big else (&"cap_gold" if lit else &"chip_mint"), kb, a)
+		cap(self, kb.position.x, kb.position.y + roundf((kb.size.y - text_size() * 7.0 / 11.0) * 0.5) - a, key,
+				CabinetArt.c(&"gold_hi") if big else CabinetArt.c(&"ink"), false, HORIZONTAL_ALIGNMENT_CENTER, kb.size.x)
+		var size := name_size() if big else text_size()
+		var room := r.end.x - kb.end.x - 8.0 * a
+		var color := CabinetArt.c(&"ink") if big else (CabinetArt.c(&"gold_hi") if lit else CabinetArt.c(&"slip"))
+		cap(self, kb.end.x + 4.0 * a, r.position.y + roundf((r.size.y - size * 7.0 / 11.0) * 0.5) - a, clip(word, room, big),
+				color, big, HORIZONTAL_ALIGNMENT_CENTER if big else HORIZONTAL_ALIGNMENT_LEFT, room if big else -1.0, size)
 
 
 ## The messages (clipped to their area): the rows on show, the scroll thumb.

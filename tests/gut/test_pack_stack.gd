@@ -603,6 +603,12 @@ func test_the_bot_takes_an_epic_that_melts_a_card_and_never_one_that_costs_a_car
 	lo.slots[0].shots = 50
 	var at := _open_with(r, BoosterPack.epic_card(lo, &"prism"))
 	var panel := game.pick_panel
+	# M64.3: the drawn pack depends on the seed the suite left; another epic drawn beside this
+	# one would be taken first, so the pack keeps only its plain cards around the epic.
+	var plain: Array = panel.offer.cards.slice(0, at).filter(func(c: Dictionary) -> bool: return c.get("rarity") != &"epic")
+	plain.append(panel.offer.cards[at])
+	panel.offer.cards.assign(plain)
+	at = plain.size() - 1
 	assert_eq(BotRuns.pack_choice(panel, lo, ""), at, "an absorb epic is taken")
 	assert_ne(BotRuns.pack_choice(panel, lo, "no_fuse"), at, "never with no_fuse")
 	panel.offer.cards[at] = BoosterPack.epic_card(_deep([&"pistol", &"launcher"]), &"prism")
