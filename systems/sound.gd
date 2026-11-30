@@ -15,6 +15,9 @@ const MIN_GAP_MS := {&"shoot": 45, &"enemy_shoot": 60, &"hit": 35, &"bounce": 40
 enum Wave { SQUARE, SAW, SINE, TRIANGLE, NOISE }
 
 var muted := false
+## Under a tool script (-s: bots, captures, hashes, tests) nothing reaches the speakers; the
+## play bookkeeping still runs. `-- --sound` keeps the sound for a tool run (owner, 2026-11-30).
+var silent := Sound.silent_for(OS.get_cmdline_args(), OS.get_cmdline_user_args())
 ## name -> AudioStreamWAV, synthesized when the node enters the tree (about 85 ms).
 var streams := {}
 
@@ -77,9 +80,18 @@ func play(key: StringName, pitch_jitter := 0.04) -> void:
 	if gap > 0 and now - int(_last_ms.get(key, -100000)) < gap:
 		return
 	_last_ms[key] = now
+	if silent:
+		return
 	var p := _players[key] as AudioStreamPlayer
 	p.pitch_scale = (1.0 + _rng.randf_range(-pitch_jitter, pitch_jitter)) * pitch_for(RunState.felt_time_scale())
 	p.play()
+
+
+## True when a tool script drives the game (`-s` / `--script`) and `--sound` was not given.
+static func silent_for(args: PackedStringArray, user_args: PackedStringArray) -> bool:
+	if "--sound" in user_args:
+		return false
+	return "-s" in args or "--script" in args
 
 
 ## SFX pitch follows the time scale (B1), down to an octave and a bit below normal.
