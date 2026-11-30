@@ -18,12 +18,14 @@ extends Control
 const FLAT := &"flat"
 const PIXEL := &"pixel"
 const MINIMAL := &"minimal"   ## M66
+const SPLAT := &"splat"   ## M67
 const PICKUPS: Array[StringName] = [&"gem", &"weapon", &"ammo", &"heal", &"battery"]
 
 var tape: Tape:
 	set(value):
 		tape = value
 		t = 0.0
+		_born.clear()
 		queue_redraw()
 var look: StringName = &""
 ## M62b: the HUD style drawn over the tape (&"": none).
@@ -38,6 +40,7 @@ var playing := true
 var t := 0.0              ## seconds into the tape (real time)
 var drawn_frames := 0     ## frames drawn so far (tests: it plays)
 var last_frame := -1
+var _born := {}           ## M67: entity k -> the tape time it first showed (Splat's 0.9 s gather)
 
 
 func _init() -> void:
@@ -51,8 +54,8 @@ func _init() -> void:
 func drawn_look() -> StringName:
 	var want := look
 	if want == &"":
-		want = MINIMAL if Skins.current is MinimalSkin else (PIXEL if Skins.current != null else FLAT)
-	if (want == PIXEL or want == MINIMAL) and Skins.disabled:
+		want = MINIMAL if Skins.current is MinimalSkin else (SPLAT if Skins.current is SplatSkin else (PIXEL if Skins.current != null else FLAT))
+	if (want == PIXEL or want == MINIMAL or want == SPLAT) and Skins.disabled:
 		return FLAT   # `--skins=off`: no look in this process
 	return want
 
@@ -61,7 +64,7 @@ func _process(delta: float) -> void:
 	if not playing or tape == null or not is_visible_in_tree():
 		return
 	t += delta
-	if tape.frame_at(t) != last_frame:
+	if tape.frame_at(t) != last_frame or drawn_look() == SPLAT:   # M67: Splat's film and gathers move
 		queue_redraw()
 
 
@@ -75,6 +78,8 @@ func _draw() -> void:
 	if tape == null or tape.frame_count() == 0 or size.x < 2.0 or size.y < 2.0:
 		return
 	var f := tape.frame_at(t)
+	if f < last_frame:
+		_born.clear()   # M67: the tape looped: its bodies gather again
 	last_frame = f
 	drawn_frames += 1
 	var view := tape.view / maxf(zoom, 0.1)
@@ -343,6 +348,10 @@ func _panel(r: Rect2, edge: Color, a: float) -> void:
 		MinimalArt.panel(self, r, 6.0, Color(MinimalArt.CARD, a))
 		draw_rect(Rect2(r.position + Vector2(4, 0), Vector2(r.size.x - 8, maxf(1.0, r.size.y * 0.06))), Color(edge, 0.7 * a))
 		return
+	if drawn_look() == SPLAT:   # M67: dark glass with a foil hairline and an accent rule
+		SplatArt.panel(self, r, 6.0, Color(SplatArt.GLASS, a))
+		draw_rect(Rect2(r.position + Vector2(4, 0), Vector2(r.size.x - 8, maxf(1.0, r.size.y * 0.06))), Color(edge, 0.7 * a))
+		return
 	if drawn_look() == PIXEL:
 		CabinetArt.draw9_rect(self, &"kill_plate", r, a)
 		draw_rect(Rect2(r.position, Vector2(r.size.x, maxf(1.0, r.size.y * 0.08))), Color(edge, 0.7))
@@ -454,8 +463,14 @@ func _body_pixel(skin: ArtSkin, e: Dictionary, at: Vector2, k: float) -> void:
 	var off := Vector2(-skin.tail_of(kind) * s * 0.5, 0.0)
 	if skin is MinimalSkin:   # M66: vectors face the recorded heading (there is no node to read)
 		(skin as MinimalSkin).heading = float(e.rot) if upright else 0.0
+	if skin is SplatSkin:   # M67: a body's age from its first frame on the tape (there is no node)
+		if not _born.has(i):
+			_born[i] = now
+		(skin as SplatSkin).age = now - float(_born[i])
 	skin.draw(self, kind, off, s, frame)
 	if bool(e.flash):
 		skin.draw_silhouette(self, kind, off, s, frame, Color(1, 1, 1, 0.9))
 	if skin is MinimalSkin:
 		(skin as MinimalSkin).heading = NAN
+	if skin is SplatSkin:
+		(skin as SplatSkin).age = NAN

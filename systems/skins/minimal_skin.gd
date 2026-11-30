@@ -258,13 +258,25 @@ func _raster(id: StringName) -> Image:
 # --- Drawing ---------------------------------------------------------------------------------------
 
 func draw(ci: CanvasItem, id: StringName, at: Vector2, scale: float, frame := 0, tint := Color.WHITE) -> void:
+	var dark := _paper()
 	_paint(ci, id, at, scale, frame, tint, false)
+	MinimalArt.use_kit(dark)
+
+
+## M67: Minimal's world is always paper (a Minimal tape plays under Splat's dark UI kit): the kit
+## goes to paper for the draw; returns whether it was dark, to put back after.
+static func _paper() -> bool:
+	var dark := MinimalArt.dark()
+	MinimalArt.use_kit(false)
+	return dark
 
 
 ## The hit flash and a telegraph's glow: the body's shape lifted toward white (the mockup's 45%
 ## lift; under reduce flashing a soft one only).
 func draw_silhouette(ci: CanvasItem, id: StringName, at: Vector2, scale: float, frame := 0, tint := Color.WHITE) -> void:
+	var dark := _paper()
 	_paint(ci, id, at, scale, frame, Color(1, 1, 1, silhouette_alpha(tint.a)), true)
+	MinimalArt.use_kit(dark)
 
 
 ## The white lift over a body for a flash of `a` (0..1): half of it, a quarter at most under
@@ -291,14 +303,18 @@ func draw_morph(ci: CanvasItem, kind: StringName, id: StringName, at: Vector2, s
 		return
 	var r: float = _r.get(id, 7.0) * scale
 	var pts := Transform2D(0.0, Vector2(r, r), 0.0, at) * outline_unit(id)
+	var dark := _paper()
 	MinimalArt.stroke(ci, pts, MinimalArt.a(MinimalArt.INK, tint.a), MinimalArt.STROKE)
+	MinimalArt.use_kit(dark)
 
 
 ## The morph's last step: four teal ticks around the body (the adapter's sparkle).
 func draw_sparkle(ci: CanvasItem, id: StringName, at: Vector2, scale: float, alpha: float) -> bool:
 	var r: float = _r.get(id, 7.0) * scale
 	var k := 1.0 - alpha
+	var dark := _paper()
 	var col := MinimalArt.a(MinimalArt.PLAYER, alpha)
+	MinimalArt.use_kit(dark)
 	for i in 4:
 		var t := i * PI / 2.0 + PI / 4.0
 		var p := at + Vector2(cos(t), sin(t)) * (r + 6.0 + k * 12.0)
@@ -308,6 +324,12 @@ func draw_sparkle(ci: CanvasItem, id: StringName, at: Vector2, scale: float, alp
 
 
 func draw_tile(ci: CanvasItem, id: StringName, rect: Rect2, tint := Color.WHITE) -> void:
+	var dark := _paper()
+	_tile(ci, id, rect, tint)
+	MinimalArt.use_kit(dark)
+
+
+func _tile(ci: CanvasItem, id: StringName, rect: Rect2, tint: Color) -> void:
 	match id:
 		&"floor_a":
 			_floor(ci, rect, tint)

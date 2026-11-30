@@ -14,41 +14,132 @@ extends RefCounted
 ## own (a caller passes the time), no Tuning, no rules.
 
 # --- The palette (part_minimal.js C and the adapter's COL), every colour of the look -----------
-const BG := Color("#eeebe5")          ## warm paper, L* ~93
-const BG_EDGE := Color("#e4e0d8")
-const GRID := Color(40.0 / 255.0, 36.0 / 255.0, 30.0 / 255.0, 0.075)
-const GRID_MAJOR := Color(40.0 / 255.0, 36.0 / 255.0, 30.0 / 255.0, 0.12)
-const INK := Color("#1f2127")
-const INK_SOFT := Color("#5b5e66")
-const MUTED := Color("#6f7178")      ## the adapter's muted (labels)
-const MUTED_LIGHT := Color("#8a8c93")
-const WALL := Color("#d9d3c8")        ## a slab's top face
-const WALL_SIDE := Color("#a79e90")   ## a slab's front face (its thickness)
-const SHADOW := Color(28.0 / 255.0, 24.0 / 255.0, 20.0 / 255.0, 1.0)   ## alpha at the use
-const PLAYER := Color("#0a6f69")      ## the only cool body (the faction rule); ~5:1 on paper
-const PLAYER_LIGHT := Color("#bff0ea")
-const PSHOT := Color("#08655f")
-const ESHOT := Color("#e2462e")
-const CARD := Color("#faf8f4")
-const SHEET := Color("#f7f5f0")
-const CHAT_SHEET := Color("#fbfaf7")
-const PAPER_WHITE := Color("#ffffff")
-const HAIR := Color(31.0 / 255.0, 33.0 / 255.0, 39.0 / 255.0, 0.16)
-const GEM := Color("#1fa968")
-const GOLD := Color("#c9971c")
-const FUSE := Color("#f2b01e")
-const CHEEK := Color("#f4a3b8")
-const SWEAT := Color("#3aa8d8")
-const DESK := Color("#e2ddd3")
-const DANGER := Color("#e0475b")
-const WARM := Color("#cf4128")
-const EPIC := Color("#7a4fd0")
-const PULL := Color("#2a2430")        ## an accent is its sprite's P pulled 14% toward this
-const SLEEVE := Color("#f6f4ef")      ## a pack's paper sleeve
-const SLEEVE_BACK := Color("#efece6")
+static var BG := Color("#eeebe5")          ## warm paper, L* ~93
+static var BG_EDGE := Color("#e4e0d8")
+static var GRID := Color(40.0 / 255.0, 36.0 / 255.0, 30.0 / 255.0, 0.075)
+static var GRID_MAJOR := Color(40.0 / 255.0, 36.0 / 255.0, 30.0 / 255.0, 0.12)
+static var INK := Color("#1f2127")
+static var INK_SOFT := Color("#5b5e66")
+static var MUTED := Color("#6f7178")      ## the adapter's muted (labels)
+static var MUTED_LIGHT := Color("#8a8c93")
+static var WALL := Color("#d9d3c8")        ## a slab's top face
+static var WALL_SIDE := Color("#a79e90")   ## a slab's front face (its thickness)
+static var SHADOW := Color(28.0 / 255.0, 24.0 / 255.0, 20.0 / 255.0, 1.0)   ## alpha at the use
+static var PLAYER := Color("#0a6f69")      ## the only cool body (the faction rule); ~5:1 on paper
+static var PLAYER_LIGHT := Color("#bff0ea")
+static var PSHOT := Color("#08655f")
+static var ESHOT := Color("#e2462e")
+static var CARD := Color("#faf8f4")
+static var SHEET := Color("#f7f5f0")
+static var CHAT_SHEET := Color("#fbfaf7")
+static var PAPER_WHITE := Color("#ffffff")
+static var HAIR := Color(31.0 / 255.0, 33.0 / 255.0, 39.0 / 255.0, 0.16)
+static var GEM := Color("#1fa968")
+static var GOLD := Color("#c9971c")
+static var FUSE := Color("#f2b01e")
+static var CHEEK := Color("#f4a3b8")
+static var SWEAT := Color("#3aa8d8")
+static var DESK := Color("#e2ddd3")
+static var DANGER := Color("#e0475b")
+static var WARM := Color("#cf4128")
+static var EPIC := Color("#7a4fd0")
+static var PULL := Color("#2a2430")        ## an accent is its sprite's P pulled 14% toward this
+static var SLEEVE := Color("#f6f4ef")      ## a pack's paper sleeve
+static var SLEEVE_BACK := Color("#efece6")
 
 const STROKE := 1.5                   ## the one ink rule (world px at the game's 1280x720)
 const TAU_N := 28                     ## segments of a full circle
+
+
+## M67: which palette the kit draws in: &"paper" (Minimal) or &"splat" (Splat's dark glass, its
+## colours from SplatArt.KIT). The same vector kit dresses both looks' UI; Skins swaps it with the
+## look (and MinimalSkin forces paper for its own world, e.g. a Minimal tape under Splat).
+static var kit: StringName = &"paper"
+const PAPER := {
+	"BG": Color("#eeebe5"),
+	"BG_EDGE": Color("#e4e0d8"),
+	"GRID": Color(40.0 / 255.0, 36.0 / 255.0, 30.0 / 255.0, 0.075),
+	"GRID_MAJOR": Color(40.0 / 255.0, 36.0 / 255.0, 30.0 / 255.0, 0.12),
+	"INK": Color("#1f2127"),
+	"INK_SOFT": Color("#5b5e66"),
+	"MUTED": Color("#6f7178"),
+	"MUTED_LIGHT": Color("#8a8c93"),
+	"WALL": Color("#d9d3c8"),
+	"WALL_SIDE": Color("#a79e90"),
+	"SHADOW": Color(28.0 / 255.0, 24.0 / 255.0, 20.0 / 255.0, 1.0),
+	"PLAYER": Color("#0a6f69"),
+	"PLAYER_LIGHT": Color("#bff0ea"),
+	"PSHOT": Color("#08655f"),
+	"ESHOT": Color("#e2462e"),
+	"CARD": Color("#faf8f4"),
+	"SHEET": Color("#f7f5f0"),
+	"CHAT_SHEET": Color("#fbfaf7"),
+	"PAPER_WHITE": Color("#ffffff"),
+	"HAIR": Color(31.0 / 255.0, 33.0 / 255.0, 39.0 / 255.0, 0.16),
+	"GEM": Color("#1fa968"),
+	"GOLD": Color("#c9971c"),
+	"FUSE": Color("#f2b01e"),
+	"CHEEK": Color("#f4a3b8"),
+	"SWEAT": Color("#3aa8d8"),
+	"DESK": Color("#e2ddd3"),
+	"DANGER": Color("#e0475b"),
+	"WARM": Color("#cf4128"),
+	"EPIC": Color("#7a4fd0"),
+	"PULL": Color("#2a2430"),
+	"SLEEVE": Color("#f6f4ef"),
+	"SLEEVE_BACK": Color("#efece6"),
+}
+
+
+## M67: puts the kit on paper (false) or on Splat's dark glass (true). Caches are kept per kit.
+static func use_kit(dark: bool) -> void:
+	var want: StringName = &"splat" if dark else &"paper"
+	if want == kit:
+		return
+	kit = want
+	var src := {}
+	if dark:
+		for k: String in SplatArt.KIT:
+			src[k] = Color(String(SplatArt.KIT[k]))
+	else:
+		src = PAPER
+	BG = src["BG"]
+	BG_EDGE = src["BG_EDGE"]
+	GRID = src["GRID"]
+	GRID_MAJOR = src["GRID_MAJOR"]
+	INK = src["INK"]
+	INK_SOFT = src["INK_SOFT"]
+	MUTED = src["MUTED"]
+	MUTED_LIGHT = src["MUTED_LIGHT"]
+	WALL = src["WALL"]
+	WALL_SIDE = src["WALL_SIDE"]
+	SHADOW = src["SHADOW"]
+	PLAYER = src["PLAYER"]
+	PLAYER_LIGHT = src["PLAYER_LIGHT"]
+	PSHOT = src["PSHOT"]
+	ESHOT = src["ESHOT"]
+	CARD = src["CARD"]
+	SHEET = src["SHEET"]
+	CHAT_SHEET = src["CHAT_SHEET"]
+	PAPER_WHITE = src["PAPER_WHITE"]
+	HAIR = src["HAIR"]
+	GEM = src["GEM"]
+	GOLD = src["GOLD"]
+	FUSE = src["FUSE"]
+	CHEEK = src["CHEEK"]
+	SWEAT = src["SWEAT"]
+	DESK = src["DESK"]
+	DANGER = src["DANGER"]
+	WARM = src["WARM"]
+	EPIC = src["EPIC"]
+	PULL = src["PULL"]
+	SLEEVE = src["SLEEVE"]
+	SLEEVE_BACK = src["SLEEVE_BACK"]
+
+
+## M67: true while the kit is on Splat's dark glass.
+static func dark() -> bool:
+	return kit == &"splat"
 
 
 ## A Pixel sprite's main colour as Minimal's calm accent (mix toward ink by 14%).
@@ -213,6 +304,9 @@ static func soft_shadow(ci: CanvasItem, r: Rect2, rad: float, alpha: float, spre
 ## focused). `px` is the screen px per design px (the 1600x900 design: 1).
 static func panel(ci: CanvasItem, r: Rect2, rad := 10.0, fill_col := CARD, focus := false, flat := false,
 		edge := INK, px := 1.0) -> void:
+	if dark():   # M67: dark glass with a foil hairline (a coloured rule when focused on one)
+		SplatArt.panel(ci, r, rad, fill_col, focus, flat, edge if focus and edge != INK else Color(0, 0, 0, 0), px)
+		return
 	if not flat:
 		soft_shadow(ci, r, rad, 0.16 if focus else 0.09, (16.0 if focus else 8.0) * px, (5.0 if focus else 2.0) * px)
 	fill(ci, rrect_pts(r, rad), fill_col)
@@ -304,6 +398,8 @@ static func star(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
 ## Draws the picture of weapon icon / item key `name` centred at c, `s` the scale (1: a 40 px
 ## wide glyph). `tint` dims it (a card's ink brightness). True when the name has a glyph.
 static func glyph(ci: CanvasItem, name: StringName, c: Vector2, s: float, tint := Color.WHITE) -> bool:
+	if dark():
+		SplatArt.splat(ci, PSHOT, c, 24.0 * s, 0.16 * tint.a)   # M67: a soft glow behind the glyph on glass
 	var ink := INK * tint
 	ink.a = tint.a
 	var acc := PSHOT * tint
@@ -444,6 +540,8 @@ static var _remap_cache := {}
 ## greyish purple is a surface (paper, lighter the darker it was), a light cool one is text (ink),
 ## a light warm one is paper, a saturated one is the nearest of Minimal's few accents.
 static func remap(c: Color) -> Color:
+	if dark():
+		return SplatArt.remap(c)   # M67: the kit on Splat's dark glass
 	var key := c.to_html(false)
 	var hit: Variant = _remap_cache.get(key)
 	if hit == null:
@@ -479,7 +577,7 @@ static var _ramp_cache := {}
 
 
 static func ramp(r: Dictionary) -> Dictionary:
-	var key := str(r)
+	var key := String(kit) + str(r)
 	if _ramp_cache.has(key):
 		return _ramp_cache[key]
 	var out := {}
@@ -504,6 +602,8 @@ static func overlay_ramp(r: Dictionary) -> bool:
 ## A text colour of the Pixel kit on paper: the kit's light type (its cream, its pale mint) reads as
 ## ink, or as the teal accent when it was a coloured one; darker colours as remap() gives them.
 static func text_color(c: Color) -> Color:
+	if dark():   # M67: on Splat's glass a dark kit colour (a paper surface's ink) reads as light type
+		return Color(INK, c.a) if c.get_luminance() < 0.3 else c
 	if c.get_luminance() > 0.72:
 		return Color(PLAYER if c.s > 0.18 and c.h > 0.35 and c.h < 0.6 else INK, c.a)
 	return c
@@ -513,6 +613,8 @@ static func text_color(c: Color) -> Color:
 ## `r` is the asked rect in screen px (the drop shadow outside it, as the kit's outset), px the
 ## screen px per art px (3 at the 1600x900 design, so a design px is px / 3).
 static func nine(ci: CanvasItem, slice: StringName, r: Rect2, px: float) -> void:
+	if dark() and SplatArt.nine(ci, slice, r, px):
+		return   # M67: Splat's own chrome (the viewer window, its toolbar, the hologram host)
 	var u := px / 3.0
 	match slice:
 		&"cab":   # the cabinet: a paper sheet on the desk (the adapter's frame())
@@ -686,6 +788,8 @@ static var _desk := {}
 
 
 static func desk(px: float) -> ImageTexture:
+	if dark():
+		return SplatArt.desk(px)   # M67: the void with a faint dot
 	var p := maxi(1, roundi(px * 8.0))   # 24 design px = 8 art px
 	if _desk.has(p):
 		return _desk[p]

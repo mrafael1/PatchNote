@@ -113,7 +113,11 @@ func test_the_look_chapters_and_forks_are_whole() -> void:
 	assert_true(ChangeDB.get_change(&"look_minimal").tools_skip, "M66: tools keep their refs' answer")
 	assert_eq(ChangeDB.get_change(&"look_minimal").take.tape, &"fight", "M66: Minimal plays the fight tape too")
 	assert_eq(ChangeDB.get_change(&"look_minimal").take.tape_look, &"minimal")
-	assert_true(ChangeDB.get_change(&"look_splat").unbuilt)
+	assert_false(ChangeDB.get_change(&"look_splat").unbuilt, "M67: Splat is built")
+	assert_true(ChangeDB.get_change(&"look_splat").tools_skip, "M67: tools keep their refs' answer")
+	assert_eq(ChangeDB.get_change(&"look_splat").take.tape, &"fight", "M67: Splat plays the fight tape too")
+	assert_eq(ChangeDB.get_change(&"look_splat").take.tape_look, &"splat")
+	assert_false(look.question.contains("still drying"), "M67: the A1 line counts three looks")
 	assert_false(ChangeDB.get_change(&"look_pixel").unbuilt)
 	assert_eq(ChangeDB.get_change(&"look_pixel").take.tape, &"fight", "Pixel expands to the shared fight tape")
 	assert_eq(ChangeDB.get_change(&"look_pixel").take.tape_look, &"pixel")
@@ -193,22 +197,20 @@ func test_a_jump_picks_no_look() -> void:
 
 # --- A1-A3 live -------------------------------------------------------------------------------
 
-func test_a1_shows_three_styles_one_not_built() -> void:
+func test_a1_shows_three_styles_all_built() -> void:
 	SaveGame.go_inert()
 	var g := await _game(LOOK1)
 	assert_not_null(g.look_beats, "a landing chapter plays the look's beats")
 	assert_gte(await _until_open(g), 0, "A1 opens on the empty arena")
 	assert_eq(g.flow_asks.fork.id, &"fork_look")
 	assert_eq(_ids(g.flow_asks.options), [&"look_pixel", &"look_minimal", &"look_splat"] as Array[StringName], "no FLAT yet")
-	assert_eq(_ids(g.flow_asks.pickable()), [&"look_pixel", &"look_minimal"] as Array[StringName], "M66: Minimal can be picked")
-	assert_eq_deep(g.flow_asks.marks(), {&"look_splat": &"unbuilt"})
-	assert_false(g.flow_asks.answer(2), "SPLAT cannot be picked")
+	assert_eq(_ids(g.flow_asks.pickable()), [&"look_pixel", &"look_minimal", &"look_splat"] as Array[StringName],
+			"M66: Minimal can be picked; M67: Splat too")
+	assert_eq_deep(g.flow_asks.marks(), {})   # M67: nothing is marked not built
 	assert_eq(g.choice_row.cards.size(), 3)
 	assert_eq(g.choice_row.cards[1].stamp_text(), "", "M66: no stamp on MINIMAL")
-	assert_eq(g.choice_row.cards[2].stamp_text(), "NOT BUILT YET")
+	assert_eq(g.choice_row.cards[2].stamp_text(), "", "M67: no stamp on SPLAT")
 	g.choice_row.input_delay = 0.0
-	assert_false(g.choice_row.press(2), "a not-built card never expands")
-	assert_false(g.choice_row.is_expanded())
 	assert_true(g.choice_row.press(0), "PIXEL expands")
 	assert_not_null(g.choice_row.big.tape_player, "with its tape")
 	assert_eq(g.choice_row.big.tape_player.drawn_look(), &"pixel")
@@ -218,6 +220,12 @@ func test_a1_shows_three_styles_one_not_built() -> void:
 	if not Skins.disabled:
 		assert_eq(g.choice_row.big.tape_player.drawn_look(), &"minimal", "drawn in Minimal")
 		assert_true(g.choice_row.big.tape_player._skin() is MinimalSkin)
+	g.choice_row.collapse()
+	assert_true(g.choice_row.press(2), "M67: SPLAT expands")
+	assert_not_null(g.choice_row.big.tape_player, "with its tape")
+	if not Skins.disabled:
+		assert_eq(g.choice_row.big.tape_player.drawn_look(), &"splat", "drawn in Splat")
+		assert_true(g.choice_row.big.tape_player._skin() is SplatSkin)
 	g.choice_row.collapse()
 
 
@@ -269,6 +277,44 @@ func test_minimal_lands_piece_by_piece_and_a_repick_swaps_it() -> void:
 	await _answer(g, &"look_flat")
 	if not Skins.disabled:
 		assert_null(Skins.current, "FLAT: the look comes off")
+
+
+## M67: SPLAT lands as Minimal does (nothing drawn by it at first, piece by piece with its scan line
+## on each new piece, then the frame on the layout answer in Splat's glass), says its own lines, and
+## a re-pick of MINIMAL swaps the look and puts the kit back on paper.
+func test_splat_lands_piece_by_piece_with_its_scan_line_and_a_repick_swaps_it() -> void:
+	SaveGame.go_inert()
+	var g := await _game(LOOK1)
+	await _until_open(g)
+	await _answer(g, &"look_splat")
+	if not Skins.disabled:
+		assert_true(Skins.current is SplatSkin, "Splat is on")
+		assert_eq(Skins.current, Skins.splat())
+		assert_false(Skins.is_on(&"player"), "but nothing is drawn by it yet")
+		assert_true(Skins.ui_held, "the frame waits for the landing's ui cue")
+		assert_eq((Skins.current as SplatSkin).sweeps().size(), 0, "no scan line before a piece lands")
+	assert_true(g.look_beats.busy(), "the landing runs")
+	await _land_out(g)
+	if not Skins.disabled:
+		assert_true(Skins.is_on(&"player") and Skins.is_on(&"ui"), "the whole look is on")
+		assert_gt((Skins.current as SplatSkin).sweeps().size(), 0, "each new piece ran the scan line")
+		Skins.land_ui()
+		assert_eq(Skins.ui_kit(), &"splat", "then the UI wears Splat's glass")
+		assert_true(CabinetArt.minimal(), "drawn by the vector kit")
+		assert_true(MinimalArt.dark(), "on its dark palette")
+	var said: Array[String] = []
+	for l in g.session_runner.queued_lines():
+		said.append(l.text)
+	assert_false("too much brick. one second." in said, "Pixel's brick line is Pixel's only")
+	assert_false("too much paper. the floor is a wall now. one second." in said, "Minimal's line is Minimal's only")
+	assert_gte(await _until_open(g), 0, "A3")
+	await _answer(g, &"like_no")
+	assert_gte(await _until_open(g), 0, "A1 again")
+	assert_eq(g.flow_asks.marks()[&"look_splat"], &"current")
+	await _answer(g, &"look_minimal")
+	if not Skins.disabled:
+		assert_eq(Skins.current, Skins.minimal(), "a re-pick swaps the look")
+		assert_false(MinimalArt.dark(), "the kit is paper again")
 
 
 func test_pixel_lands_piece_by_piece_then_a3_yes_keeps_it() -> void:

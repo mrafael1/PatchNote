@@ -297,7 +297,8 @@ func _process(_delta: float) -> void:
 			queue_redraw()
 	if Skins.current == null:
 		return
-	var busy := Skins.morphing(&"floor_a") or Skins.glitch_kind() == &"tiles"
+	var busy := Skins.morphing(&"floor_a") or Skins.glitch_kind() == &"tiles" or (Skins.is_on(&"floor_a") and Skins.current.live_floor())   # M67: Splat's walls lean with the view
+	SkinOverlay.ensure(self)   # M67: a look's view-wide layer (Splat's scan line)
 	if busy or _was_busy:
 		queue_redraw()
 	_was_busy = busy
