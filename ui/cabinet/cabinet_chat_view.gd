@@ -2,8 +2,8 @@ extends Control
 ## M48.6c: the cabinet's dev-chat (PLAN 0.9.2 "The chat"; the owner-approved pixel mockup's
 ## .chat block), filling the chat column beside the cabinet. Top to bottom, inside the kit's
 ## `chat` frame (CabinetLayout.chat_parts):
-## - the header: the AI's small body in its box, its name, "your developer (AI)", a status dot
-##   and "live · patching", the version on a gold plate;
+## - the header: the AI's name, "your developer (AI)", a status dot and "live · patching", the
+##   version on a gold plate (M64.1, owner: no body here; the one in the camera box is the AI);
 ## - the build log: the last two `$` rows;
 ## - the messages: the AI's rows (its name and mood over the first bubble of a run, a letter
 ##   box beside each bubble), the player's replies as right-aligned bubbles, dividers, PATCH
@@ -26,7 +26,6 @@ extends Control
 
 const Chat := preload("res://ui/rail/rail_chat.gd")
 const Reply := preload("res://ui/rail/rail_reply.gd")
-const Blob := preload("res://ui/rail/rail_blob.gd")
 
 const ROW := 7                  ## a text row's step, art px
 const PAD := 3                  ## the messages' side pad, art px
@@ -43,7 +42,6 @@ const TAGS := {"Added": [&"tag_add", "ADD", &"t_add_ink"], "Changed": [&"tag_chg
 		"Fixed": [&"tag_fix", "FIX", &"t_fix_ink"]}
 
 var frame: Node                 ## the CabinetFrame
-var avatar: Control             ## the AI's body in the header (the rail's body holder)
 var messages: Control           ## the clipped messages area
 var scroll := 0.0               ## px scrolled back from the newest row (0: at the end)
 var gentle := false             ## nothing moves whatever the setting (tests)
@@ -54,7 +52,6 @@ var _primed := false            ## rows already there when the chat showed do no
 var _laid: Array[Dictionary] = []
 var _total := 0.0
 var _drawn_total := 0.0         ## the content's height at the last draw (a change snaps to the end)
-var _avatar_rect := Rect2()
 var _start_usec := 0
 var _next_id := 1               ## a row's own number (its `chat_id` meta), given when first read
 
@@ -69,11 +66,6 @@ func _ready() -> void:
 	messages.clip_contents = true
 	messages.draw.connect(_draw_messages)
 	add_child(messages)
-	avatar = Blob.new()
-	avatar.name = "Avatar"
-	avatar.set(&"frame", frame)
-	add_child(avatar)
-	avatar.visible = true
 
 
 func _notification(what: int) -> void:
@@ -129,11 +121,6 @@ func _place_parts() -> void:
 	var m: Rect2 = p.messages
 	messages.position = m.position
 	messages.size = m.size
-	var box := avatar_rect().grow(-2.0 * art())
-	if box != _avatar_rect:
-		_avatar_rect = box
-		avatar.call(&"place", box)
-	avatar.visible = has_head()
 	layout_input()
 
 
@@ -566,10 +553,12 @@ func option_at(local: Vector2) -> int:
 	return -1
 
 
-func avatar_rect() -> Rect2:
+## M64.1: where the header's texts start (local x): the header's left pad. Before, a body box
+## stood here and the texts began after it.
+func head_text_x() -> float:
 	var a := art()
 	var h: Rect2 = CabinetLayout.chat_parts(Rect2(Vector2.ZERO, size), a, 0, has_head()).header
-	return Rect2(h.position + Vector2(3, 2) * a, Vector2(26, 26) * a)
+	return h.position.x + 5.0 * a
 
 
 ## The send key (local), at the input line's right end.
@@ -648,15 +637,13 @@ func _draw() -> void:
 	var head: Rect2 = p.header
 	if has_head():
 		CabinetArt.draw9_rect(self, &"chat_head", head, a)
-		var av := avatar_rect()
-		CabinetArt.draw9_rect(self, &"chat_avatar", av, a)
 		var ver := String(frame.call(&"marquee_version"))
 		var plate_w := ceili((text_w(ver) + 6.0 * a) / a)
 		var plate := Rect2(Vector2(head.end.x - (2 + plate_w) * a, head.position.y + a), Vector2(plate_w, 12) * a)
 		CabinetArt.draw9_rect(self, &"plate_gold", plate, a)
 		cap(self, plate.position.x, plate.position.y + roundf((12.0 * a - text_size() * 7.0 / 11.0) * 0.5) - a, ver,
 				CabinetArt.c(&"ink"), false, HORIZONTAL_ALIGNMENT_CENTER, plate.size.x)
-		var x := av.end.x + 3.0 * a
+		var x := head_text_x()
 		var who := t.header_name()
 		var big := name_size()
 		if text_w(who, true, big) > plate.position.x - 2.0 * a - x:

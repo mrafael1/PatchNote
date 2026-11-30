@@ -386,3 +386,123 @@ func test_a_live_b6_ships_the_chat_after_its_asks_then_s4_swaps_in() -> void:
 			"B6's stale lines stay in B6: S4 opens on its own intro (the bot's S4 reactions)")
 	assert_eq(CampaignDB.road_first(), &"gameplay")
 	assert_false(ChangeDB.get_fork(&"fork_dash").is_answered(), "M63b: the dash is G5's")
+
+
+# --- M64.1: the cards follow the look ---------------------------------------------------------------
+
+## Owner: "mockups preview & buttons should be polished to match asset change". No look: the dev
+## desktop's card at M61's sizes. The look's UI on: the cabinet's kit on its pixel grid, the
+## preview in the screen's bezel, the two keys inside the card, the card inside its room.
+func test_the_cards_follow_the_look() -> void:
+	if Skins.disabled:
+		pass_test("--skins=off")
+		return
+	var was := Skins.current
+	Skins.use(null)
+	# The row in a game view as the host stretches it: 1280x720 units on 1152x648 px.
+	var view := SubViewport.new()
+	view.size = Vector2i(1152, 648)
+	view.size_2d_override = Vector2i(1280, 720)
+	view.size_2d_override_stretch = true
+	add_child_autofree(view)
+	var row := ChoiceRow.new()
+	view.add_child(row)
+	row.input_delay = 0.0
+	row.open(ChangeDB.get_fork(&"fork_road").question, ChangeDB.get_fork(&"fork_road").changes())
+	await wait_process_frames(2)
+	assert_almost_eq(ChoiceCard.scale_of(row.cards[0]), 0.9, 0.001, "the view's stretch")
+	assert_false(ChoiceCard.pixel_look())
+	var card := row.cards[0]
+	assert_eq(card.custom_minimum_size.x, ChoiceCard.SMALL.x, "flat: M61's width")
+	assert_gte(card.custom_minimum_size.y, ChoiceCard.SMALL.y)
+	assert_true(card.rect_of("chip").has_area(), "a key chip")
+	row.press(0)
+	await wait_process_frames(2)
+	var big := row.big
+	assert_eq(big.custom_minimum_size, ChoiceCard.BIG, "flat: M61's big card")
+	assert_eq(big.rect_of("tape").size, ChoiceCard.TAPE, "and its preview's size")
+	var face := Rect2(Vector2.ZERO, big.size)
+	for key in ["bar", "tape", "pick", "back"]:
+		assert_true(face.encloses(big.rect_of(key)), "flat: %s inside the card" % key)
+	for key in ["pick", "back"]:
+		assert_false(big.rect_of(key).intersects(big.rect_of("tape")), "flat: %s under the preview" % key)
+	assert_false(big.rect_of("pick").intersects(big.rect_of("back")))
+	assert_false(big.rect_of("bezel").has_area(), "flat: no cabinet bezel")
+	# The look lands while the row is up: every card re-dresses.
+	Skins.use(Skins.pixel())
+	await wait_process_frames(2)
+	assert_true(ChoiceCard.pixel_look())
+	var a := ChoiceCard.art_unit(card)
+	assert_almost_eq(card.custom_minimum_size.x, ChoiceCard.PX_SMALL_W * a, 0.01, "pixel: whole art px wide")
+	assert_almost_eq(fposmod(card.custom_minimum_size.y / a + 0.5, 1.0), 0.5, 0.01, "pixel: whole art px tall")
+	big = row.big
+	assert_almost_eq(big.custom_minimum_size.x, ChoiceCard.PX_BIG_W * a, 0.01)
+	assert_lte(big.custom_minimum_size.y, row.big_room() + 0.5, "pixel: the big card fits over the row")
+	var tape := big.rect_of("tape")
+	assert_almost_eq(tape.size.x * 9.0, tape.size.y * 16.0, a * 9.0, "pixel: the preview stays 16:9")
+	assert_true(big.rect_of("bezel").encloses(tape), "pixel: the preview in the screen's bezel")
+	face = Rect2(Vector2.ZERO, big.custom_minimum_size)
+	for key in ["bar", "bezel", "pick", "back"]:
+		assert_true(face.encloses(big.rect_of(key)), "pixel: %s inside the card" % key)
+	for key in ["pick", "back"]:
+		assert_false(big.rect_of(key).intersects(big.rect_of("bezel")), "pixel: %s under the preview" % key)
+	assert_false(big.rect_of("pick").intersects(big.rect_of("back")))
+	assert_eq(row._head.self_modulate.a, 0.0, "pixel: the question is drawn in the pixel font, not by its Label")
+	Skins.use(null)
+	await wait_process_frames(2)
+	assert_eq(row._head.self_modulate.a, 1.0, "flat again")
+	assert_eq(row.cards[0].custom_minimum_size.x, ChoiceCard.SMALL.x)
+	row.close()
+	Skins.use(was)
+
+
+## M64.1: the big card's BACK key folds the preview (as Esc does); a click anywhere else on it
+## still picks.
+func test_the_big_cards_back_key_folds_it_and_the_rest_picks() -> void:
+	var row := _row()
+	var got: Array[int] = []
+	row.confirmed.connect(func(i: int) -> void: got.append(i))
+	row.press(0)
+	await wait_process_frames(2)
+	var big := row.big
+	assert_eq(big.key_at(big.rect_of("back").get_center()), ChoiceCard.BACK)
+	assert_eq(big.key_at(big.rect_of("pick").get_center()), ChoiceCard.PICK)
+	assert_eq(big.key_at(big.rect_of("tape").get_center()), ChoiceCard.PICK, "a click on the card picks, as before")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = big.rect_of("back").get_center()
+	big._gui_input(click)
+	assert_false(row.is_expanded(), "BACK folds it")
+	assert_true(row.is_open(), "the cards stay")
+	assert_true(got.is_empty(), "and nothing is picked")
+	assert_false(RunState.is_paused_for(ChoiceRow.PAUSE))
+	row.press(1)
+	await wait_process_frames(2)
+	click.position = row.big.rect_of("pick").get_center()
+	row.big._gui_input(click)
+	assert_eq(got, [1] as Array[int], "PICK IT confirms")
+
+
+## M64.1: a stamp is the card's mark in either look, and a not-built card stays dim.
+func test_a_stamp_reads_in_both_looks() -> void:
+	if Skins.disabled:
+		pass_test("--skins=off")
+		return
+	var was := Skins.current
+	for skin: ArtSkin in [null, Skins.pixel()]:
+		Skins.use(skin)
+		var card := ChoiceCard.new()
+		add_child_autofree(card)
+		card.setup(ChangeDB.get_fork(&"fork_road").changes()[0], 0)
+		card.set_mark(&"current")
+		assert_eq(card.stamp_text(), "CURRENT")
+		assert_true(card.rect_of("stamp").has_area(), "a plate for it")
+		assert_false(card.rect_of("stamp").intersects(card.rect_of("chip")), "off the key")
+		card.set_mark(&"unbuilt")
+		assert_eq(card.stamp_text(), "NOT BUILT YET")
+		assert_eq(card.modulate.a, 0.5)
+		card.set_mark(&"")
+		assert_false(card.rect_of("stamp").has_area())
+		assert_eq(card.modulate.a, 1.0)
+	Skins.use(was)

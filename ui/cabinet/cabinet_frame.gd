@@ -570,13 +570,19 @@ func _draw_chrome(ci: Control) -> void:
 	_draw_camera(ci)
 
 
+## M64.1: the camera's floor row (art px from the box's top): 8 rows over its bottom edge, so it
+## follows the box's height (it was the fixed row 28 of a 36 px box).
+func _camera_floor() -> int:
+	return roundi((layout.host as Rect2).size.y / art()) - 8
+
+
 ## The host camera box in the deck: its frame, its floor, its brackets.
 func _draw_camera(ci: Control) -> void:
 	var a := art()
 	var hb: Rect2 = layout.host
 	CabinetArt.draw9_rect(ci, &"host", hb, a)
 	var floor_w := CabinetArt.orn_size(&"host_floor").x
-	CabinetArt.orn(ci, &"host_floor", hb.position + Vector2(floorf((hb.size.x / a - floor_w) * 0.5), 28) * a, a)
+	CabinetArt.orn(ci, &"host_floor", hb.position + Vector2(floorf((hb.size.x / a - floor_w) * 0.5), _camera_floor()) * a, a)
 	CabinetArt.orn(ci, &"bracket_tl", hb.position + Vector2(3, 3) * a, a)
 	CabinetArt.orn(ci, &"bracket_tr", Vector2(hb.end.x - 9 * a, hb.position.y + 3 * a), a)
 
@@ -634,8 +640,8 @@ func _draw_track(ci: Control) -> void:
 		# M48.6b: the camera lights up while the host talks (a gold ring around the box).
 		CabinetArt.draw9_rect(ci, &"host_talk", hb.grow(2 * a), a)
 		_draw_camera(ci)
-	CabinetArt.orn(ci, &"rec_dot" if blink(1.0) else &"rec_off", hb.position + Vector2(3, 28) * a, a)
-	CabinetArt.draw_digits(ci, "REC", Vector2(hb.end.x - 14 * a, hb.position.y + 28 * a), a, CabinetArt.c(&"pink_hi"))
+	CabinetArt.orn(ci, &"rec_dot" if blink(1.0) else &"rec_off", hb.position + Vector2(3, _camera_floor()) * a, a)
+	CabinetArt.draw_digits(ci, "REC", Vector2(hb.end.x - 14 * a, hb.position.y + _camera_floor() * a), a, CabinetArt.c(&"pink_hi"))
 
 
 ## The CRT glass over the game: scanlines (every third art row), the glare streak top-left,

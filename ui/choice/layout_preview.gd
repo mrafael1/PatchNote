@@ -33,7 +33,8 @@ func setup(id: StringName, tape: Tape) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_RESIZED:
+	# M64.1: also on entering the tree (a size set before that sends no RESIZED).
+	if what == NOTIFICATION_RESIZED or what == NOTIFICATION_ENTER_TREE:
 		_place()
 		queue_redraw()
 

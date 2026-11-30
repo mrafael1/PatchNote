@@ -1087,6 +1087,8 @@ func _process(_delta: float) -> void:
 	if desktop != null and desktop.visible and (_chat_focus() != desktop.chat_focus
 			or terminal.style != desktop.chat_style or terminal.header_name() != desktop.chat_name):
 		_dress_desktop()
+	if terminal != null and terminal.chat != null and terminal.chat.avatar_shown == mascot_on_screen():
+		terminal.chat.set_avatar_shown(not mascot_on_screen())
 	if in_opening() and not revealing:
 		_opening_step()
 	if asking_first_run:
@@ -1101,6 +1103,12 @@ func _process(_delta: float) -> void:
 		_gate_step()
 	elif auto_wait:
 		_auto_step()
+
+
+## M64.1: the hosted game has its own mascot (the one that talks: the corner body, or the cabinet's
+## camera mirroring it), so the chat's header draws no second body.
+func mascot_on_screen() -> bool:
+	return game != null and is_instance_valid(game) and game.mascot != null and is_instance_valid(game.mascot)
 
 
 ## M60b: the open chat keeps focus while talking is allowed; past it (a debrief, the swap, the

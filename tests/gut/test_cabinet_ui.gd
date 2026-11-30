@@ -451,3 +451,29 @@ func test_the_cabinet_is_presentation_only() -> void:
 	var dir := DirAccess.open("res://ui/cabinet")
 	for f in dir.get_files():
 		assert_true(f.ends_with(".gd") or f.ends_with(".gd.uid"), "ui/cabinet/%s: scripts only, no image file" % f)
+
+
+## M64.1 (owner: "mascot can be a bit bigger on after HUD"): the camera's body is 20-30% bigger
+## than M64's 84 px box, in each layout and at each window; the camera box grew inside the deck
+## (or the side column's host card), never over the view, and the caption stays beside it.
+func test_the_camera_body_is_bigger_and_stays_in_its_band() -> void:
+	var grew := CabinetLayout.BLOB.size.x / 84.0
+	assert_between(grew, 1.2, 1.3, "20-30% bigger")
+	assert_eq(CabinetLayout.BLOB.size.x, CabinetLayout.BLOB.size.y, "a square box")
+	for id: StringName in [&"bottom", &"top", &"side"]:
+		for win in WINDOWS:
+			for panel in [false, true]:
+				var l := CabinetLayout.layout_for(win, panel, id)
+				var where := "%s %s panel=%s" % [id, win, panel]
+				var host: Rect2 = l.host
+				var cap: Rect2 = l.cap
+				assert_true((l.deck as Rect2).encloses(host), "%s: the camera box in its band" % where)
+				assert_true(host.encloses(l.blob), "%s: the body in the camera box" % where)
+				assert_false(host.intersects(l.view), "%s: never over the view" % where)
+				assert_gt(cap.position.x, host.end.x, "%s: the bubble right of the camera" % where)
+				assert_true((l.deck as Rect2).encloses(cap), "%s: the bubble in the band" % where)
+				if l.has("vitals") and id != &"side":
+					assert_lt(cap.end.x, (l.vitals as Rect2).position.x, "%s: the bubble before the vitals panel" % where)
+				if id != &"side":
+					assert_lte(cap.end.x, float(l.dock_at.x), "%s: the bubble before the dock" % where)
+				assert_gte(float(l.blob.size.x), 84.0 * 1.2 * float(l.s) - 1.0, "%s: bigger on screen" % where)

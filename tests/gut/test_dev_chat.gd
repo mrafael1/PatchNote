@@ -379,3 +379,25 @@ func test_the_chat_lists_rows_as_the_terminal_and_keeps_the_raw_rows() -> void:
 			"  + Added shooting", "[1] a", "[2] b", "you> 2", "you> play"]:
 		assert_true(rows.has(want), "row %s" % want)
 	assert_eq(t.chat.log_rows().back(), "$ patch apply v0.3.0")
+
+
+## M64.1 (owner: "mascot shouldn't appear multiple times => remove chat mascot and only keep the
+## one talking"): hosted, the game's corner mascot is the one that talks, so the chat's header
+## draws no second body and its name closes the gap; a chat with no game keeps its own.
+func test_the_chat_header_has_no_second_mascot_while_the_game_has_one() -> void:
+	var h := await _hosted(&"s1_04_level")
+	assert_true(h.terminal.is_chat(), "S4 opens on the chat")
+	await wait_process_frames(3)
+	assert_not_null(h.game.mascot, "the corner mascot")
+	assert_true(h.mascot_on_screen())
+	var avatar := h.terminal.chat.find_child("Avatar", true, false) as Control
+	assert_false(avatar.visible, "no body in the chat's header")
+	assert_false(h.terminal.chat.avatar_shown)
+	var who := h.terminal.chat.find_child("Name", true, false) as Control
+	assert_lt(who.global_position.x - h.terminal.chat.global_position.x, 24.0, "the name starts at the header's pad")
+	var alone := ChatPanel.new()
+	add_child_autofree(alone)
+	alone.set_identity("Blob", &"blob", "v0.1.0")
+	await wait_process_frames(2)
+	assert_true((alone.find_child("Avatar", true, false) as Control).visible, "a chat with no game keeps its body")
+	assert_eq(alone.avatar_body().id, &"blob")
