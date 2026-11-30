@@ -391,7 +391,7 @@ Target length for the whole first experience: 25 to 35 minutes (default of mine)
 | The cabinet (M48.6a-f) | the Pixel look's frame; it lands as the last piece of A2 |
 | The dev desktop (M47.6b), the flat HUD | what the game looks like before a look is picked |
 | Gravity steps, the inversion, gravity through the screen (M52) | glitches between beats |
-| The boss (M53), without the RPG switch | F2; the 50 % RPG switch stays parked |
+| The boss (M53), without the RPG switch | F2; the 50 % RPG switch stays parked. **Replaced by 0.13 (v10.2): The Count, turns after the defeat** |
 | The title, options and pause menus | kept; no title on the first launch |
 | Bots, `run_hash.gd`, `bot_runs.gd`, the gates | kept; they answer asks as inputs |
 | M52, M53, M54 as written | replaced by M64, M65 and the playtests below |
@@ -415,7 +415,7 @@ Each is one PR and ends playable. Presentation milestones gate on "no ref change
 | M64.1 | **One mascot, cards that follow the look** | owner feedback on M64: the chat draws no second mascot, the cabinet's one is bigger, the choice cards and the yes / no keys wear the look that is on (built: 6.65) |
 | M64.2 | **The road, straightened** | PLAN v10.1 0.11: no G2 (the dash, then the enemies), no map chapter, the look lands without the frame, the look and the HUD before the genre's show on both roads, the show plays its animations (built: 6.66) |
 | M64.3 | **The HUD passes** | PLAN v10.1 0.11, decisions 4 and 5: P2's cards and the cabinet's transform, P3 and P4 by drag and drop while roaming, CONFIRM in the chat, the last ask and its rework loop; the presets leave the flow (built: 6.67) |
-| M65 | **The finale** | F1 to F3 with the boss. **Playtest G16: the whole flow on Pixel** |
+| M65 | **The finale** | F1 to F3 with the boss (the boss as 0.13, v10.2). **Playtest G16: the whole flow on Pixel** |
 | M66 | **Minimal** | the look and its frame (the owner approved the mockup `looks_v10/minimal.html`; built: 6.68) |
 | M66.1 | **Minimal, finished** | the pieces M66 left in Pixel's drawings redrawn in paper: the big cards, the packs, the Auto cartridges and XP bar, the Survival dock, the gold lettering, the flat HUD over paper (built: 6.70) |
 | M67 | **Splat** | the look and its frame (the owner approved the mockup `looks_v10/splat_v2.html`; built: 6.71) |
@@ -429,7 +429,7 @@ Each is one PR and ends playable. Presentation milestones gate on "no ref change
 - **G3:** the Tank / Bomber / Lancer pick stays a pick and the three later enemies all stay, as today.
 - **The title** shows from the second launch on, with Continue; never on the first launch.
 - **Old saves:** campaign progress from the session structure starts the new flow at O1 (settings kept); nothing in the save is deleted.
-- **The boss** has no RPG switch in the first experience.
+- **The boss** has no RPG switch in the first experience. *(Superseded 2026-11-30 by 0.13: no switch during the fight, turns after the defeat.)*
 - **Minimal and Splat** show as cards that cannot be picked until they are built.
 - **Typing in the chat mid-game** gets short scripted answers.
 
@@ -480,7 +480,7 @@ In A the column is, top to bottom: the host card (the camera and the bubble, a b
 #### 0.11.1 Owner decisions
 
 1. **No "where do we start?".** G2 is gone: an order that changes nothing is not a choice. The gameplay order is fixed: the genre pick (G1), **the dash** (G5), then **the enemies** (G3).
-2. **The map is out of this flow.** It "will be done another way with more interesting choices" (no design yet). Until then the arena is the plain box: no walls, no layout pick on the new road.
+2. **The map is out of this flow.** It "will be done another way with more interesting choices" (no design yet). Until then the arena is the plain box: no walls, no layout pick on the new road. **Designed in 0.12 (v10.2): Doors with rewards.**
 3. **The genre comes after the HUD.** Once the dash and the enemies are done the AI goes to the picked genre and says that before it can explain it, the HUD needs work. On the gameplay road that line leads into the asset passes.
 4. **Assets are four passes**, each its own choice:
    - **P1, the look.** As A1-A3 (the look lands piece by piece, "do you like it?" stays), but it does **not** change the game HUD: the bodies, the shots and the room only. The frame, the chat and the mascot stay as the dev desktop until P2.
@@ -518,6 +518,103 @@ Both roads end the same way (P4, the last ask, G6). Until M65, today's late sess
 | M64.1 | **One mascot, cards that follow the look** | decisions 7 and 8; presentation only, no ref moves |
 | M64.2 | **The road, straightened** | decisions 1 to 3 and 6: no G2, the dash then the enemies, no map, the look without the frame, the show after the passes with its animations, the two roads of 0.11.2 (P2 to P4 still as M62c's screens); built: 6.66 |
 | M64.3 | **The HUD passes** | decisions 4 and 5: P2's transform, P3 and P4 by drag and drop while roaming, CONFIRM in the chat, the last ask and the rework loop. **Playtest G15b**; built: 6.67 |
+
+### 0.12 v10.2: the map, Doors with rewards (this section wins over older map text)
+*Owner (2026-11-30), memory map-feedback-2026-11-30. Mockup: `.check/mockups/v10_2/map_v2.html` ("map v2 is good": the page and its ten defaults are approved). It replaces the v9 layout fork (`fork_layout`, S9) and the old `s1_map` walls-and-layout chapter, which stay `off_road`. Not built yet.*
+
+#### 0.12.1 Owner decisions
+
+1. **Doors.** The map is a road of rooms. A room is one screen; once it is clear, its right wall opens on **2 or 3 doors**. Each door has a **sign**: the reward's icon, its name and its risk (skulls). Walking close to a door opens a **peek** of the room behind it; **walking through the gap is the pick** (no menu, the player never stops). Then a short fight (10-20 s), the prize in the middle (walk on it), the next wall. A **route strip** shows the road so far, one icon per step. Doors are the classic roguelike shape and carry into the roguelike mode.
+2. **One reward system, shared by every map shape.** Every room has one reward and its icon is on the door before the pick. Fights pay in the path's own currency, so a reward always feeds the build the player has:
+
+| Door | In the room | Arcade | Auto | Survival | Risk |
+|---|---|---|---|---|---|
+| HEAL | two weak enemies, then a heart | 2 hearts back | 2 hearts back | 2 hearts back | low |
+| GENRE | a normal fight, the prize in the middle | PACK (3 cards, keep 1) | GEM PILE (about one level, then the level-up pick) | AMMO CRATE (a full cylinder, +2 rounds for the run) | normal |
+| GUARDED | a tank sits on the prize | RANK UP (+1 rank on a held card) | PASSIVE (pick 1 of 3) | GUN PART (pick 1 of 3 revolver parts) | normal+ |
+| ELITE | one big enemy and two guards | RARE PACK (one card is epic) | EVOLVE ITEM (a maxed weapon evolves now) | RARE PART (the speed loader) | high |
+| PATCH | no fight | pick 1 of 2 trade-offs (e.g. "+1 damage, -1 max heart") | same | same | a cost |
+| ??? | bouncy walls, a short fight | not finished: two rewards, or another path's reward | same | same | unknown |
+| BOSS | the end of the road | - | - | - | - |
+
+3. **Pick rules.** 2 doors in the campaign's map beat, 3 after. Never two doors with the same reward in one pick. At most one risky door (ELITE or ???) per pick. **Pity heal:** with 2 hearts or less, one door is always HEAL.
+4. **The AI adds it live.** Map beat (after the enemies): the box becomes room one, two doors (HEAL or GENRE), then the AI adds ELITE for the second pick ("that was too easy. i made a harder door."). Later chapters add GUARDED and PATCH one at a time, each with its line. **???** arrives once before the finale as an accident (a door the AI did not make; it fits the glitches) and may give another path's reward. **PATCH** is offered from the finale run on (2 cards). The finale run: all doors, 3 per pick, 5-6 picks, then the boss door. The mockup's lines are drafts.
+5. **Survival gets gun parts**: 3 revolver parts (reload, damage, a second chamber) plus the rare speed loader, not a second weapon drop.
+6. **Skip** (the chat's skip): the AI picks the safest door.
+7. **The Dungeon is kept for later, as a roguelike floor type**: a floor of 7-9 one-screen rooms on a grid, walked freely, fight rooms locking until clear, rooms drawn by the AI as the player walks in (wireframes on a minimap before), walking back allowed (cleared rooms stay empty), the same reward table (treasure rooms = GENRE prizes without the fight). A run may mix "road of doors" stages with "dungeon floor" stages. Too long for the campaign beat; not scheduled.
+8. **The roguelike later:** offers from `pick_rng`, drops from `loot_rng` (Contracts). Depth raises the ELITE share and the prize tier; the AI director can relabel a door or add a ??? mid-run. Roguelike-only doors: a SHOP spending scrap from kills, a cursed door, a locked door that costs a heart. The ladder's harder levels change the doors, not only the enemies.
+
+#### 0.12.2 How it works (defaults of mine; the builder confirms against the code)
+
+- Built on what exists: `StageSet` / `StageDef` play rooms in order, `ExitGate` ends a part, `ArenaDef` rooms (`problems()`) and `TopdownGenre.rebuild_arena()`, `Pickup` kinds (gem, weapon, ammo, heal, battery), `BoosterPack`, Auto's `gems.gd`, Survival's `drops.gd`, `PickOffer` (with Auto's EVOLVE), `PickupField`.
+- New: several gates per room, each holding a room and a reward; the sign and the peek (presentation, in each look); the reward table per path (data); RANK UP, PASSIVE and GUN PART as rewards; RARE PACK and RARE PART; PATCH and ???; the route strip. **The door walked into is a gameplay event on a tick**, so runs replay; bots get a rule ("walk to gate n", the safest by default, as skip).
+- Power stays in the run (ROADMAP 1.9.7): rewards are run-scoped, like the hand and the ranks.
+
+#### 0.12.3 Milestones
+
+| # | Milestone | What it builds |
+|---|---|---|
+| M68 | **Doors** | decisions 1 to 6 without PATCH and ???: the doors, signs, peek, route strip, the reward table per path (with RANK UP, PASSIVE, GUN PART, RARE PACK, EVOLVE ITEM, RARE PART), pity heal, the map beat back on the road after the enemies, bots and hashes. Refs move on purpose (the road gains the map beat) |
+| M68.1 | **PATCH and ???** | the two story doors, ??? as an accident before the finale, PATCH in the finale run |
+
+### 0.13 v10.2: the boss, The Count (this section wins over older boss text)
+*Owner (2026-11-30), memory boss-feedback-2026-11-30. Mockup: `.check/mockups/v10_2/boss_c2.html` ("I really like boss C2": the page, its recommended options and its nine defaults are approved). It is concept C of `boss.html` ("the frame fights back") rebuilt on two owner notes: the skull **morphs** into the boss (not an overlay), and the genre change comes **when you beat it**: it does not die, and turn-based play unlocks one piece per turn. It replaces the Big Square of 1.10 / 1.12 for F2, the 2026-11-25 "RPG at 50 %" and 0.10.6's "no RPG switch". Not built yet.*
+
+#### 0.13.1 Owner decisions
+
+1. **The boss is the kill plate.** The boss door opens on an empty room ("i made a boss. i know i made a boss."). The kill plate (where P3 placed it) rattles, its panel cracks and falls, and the skull **morphs** into **THE COUNT**, about 6 s, staged: the plate rattles and its number flickers to "?" (0-1.2 s); the panel cracks and falls, the skull pops out (1.2-2 s); it drifts to the arena and swells, its number counting up from the player's kills to its HP (2-3.6 s); cracks run across it (3.6-4.6 s); a jaw, horns, arms and red eyes grow (4.6-6 s). The player can move during the morph; it does not attack yet. Reduce flashing: no shake, a still "!" instead of the rattle.
+2. **The fight is all shooter.** P1 (100 to 70 %): bone volleys (3 bursts of 3, aimed) and a telegraphed slam (a red ring where the player stands, 0.8 s or more, a blast ring), open x3 for 2.2 s after a slam. **Second morph at 70 %** (about 3 s): it **eats the genre HUD** from where P4 docked it and grows (a crown of digits, longer horns); the frame closes 2 tiles in. P2 (70 to 0 %): the path attack made from what it ate, 10 % faster. Only the HUD piece is eaten; the weapons keep working.
+3. **The defeat that isn't.** At 0 it shatters and the AI starts shipping v1.0, then the number goes 0, -1, 99 and it reforms (the bugs, not the AI: "i didn't do that. that's not mine."). The walls, hearts, bar, genre HUD and floor are removed one at a time until only `> ATTACK` is left (about 9 s, skippable).
+4. **Turns unlock one piece per turn** (the campaign's rule: nothing exists by default). Turn 1 is only ATTACK, plain text, no HP bars (its forehead reads "??"). Each turn after, the AI adds one piece with a chat line, a PATCH slip, a NEW ring and a version (`v1.0.0-rc.t1`, `t2`, ...). **Order A:** attack, then the HP bars and its next move, then dodge, then the player's kit as commands, then items and the battle frame. Until the last piece is in the player cannot die (held at 1 HP). **Last form** at 35 HP: the top of the skull lifts off and a glitching BUG shows inside; its hits are 30 % bigger. About 8-12 turns.
+5. **The ending: win in turns.** The last form is beaten in the turn mode, v1.0 ships, and **the turn mode stays in the build** ("i didn't write turns. ...i'm keeping them."): the seed of the Stage 3 RPG. Until Stage 3 it shows only as a line in the v1.0 notes, nothing playable.
+6. **Per path** (speed / telegraph / HP multipliers as 1.18):
+
+| Path | What it eats (P2) | Its path attack | The kit as commands (turns) |
+|---|---|---|---|
+| Arcade | the hand (two cards stick in its teeth) | gold card fans (3 x 5 shots) | play a card from the hand, draw the next (Pistol 10, Shotgun 3 x 4, Laser 14 ignores its guard, Launcher 20) |
+| Auto | the XP bar (worn as a collar) | the bar sweeps the room as a laser (thin, then wide) | Nova (8 damage, +40 % XP) fills the bar, Evolve (28) spends it |
+| Survival | the cylinder (in its right eye) | six rounds, then it reloads and stays open | Fire (13, one round), Reload (refills 6, costs the turn) |
+
+7. **Checkpoints and retries.** Each morph plays once and never replays after a death (skippable on a replay). A P1 death restarts P1 at full HP; a P2 death restarts P2 at 70 % with the second morph done and the frame where it was. The fake death is a checkpoint: once seen, the shooter half is never fought again. In the turns, a death (only possible once every piece is in) restarts the turns with every piece kept, from the last form if reached. Help from the second death: "go again" / "go again, with help" (+2 hearts, its number x0.8, the frame held open; in the turns +15 max HP). The save keeps the phase (an additive key).
+8. **Its HP shows twice:** the number on its forehead (the kill count turned HP) and the boss bar at the top.
+9. **FLAT** (no plate, no cabinet): the flat HUD's `KILLS` text morphs (the letters fade, the digits swell into the skull), and the dev desktop's windows close in instead of the frame.
+10. **Length** (defaults; tuned with invincible bots plus a turn bot, pacing only): about 60-90 s of shooter, about 9 s of fake death, about 60-90 s of turns, per path. The mockup's lines are drafts.
+
+#### 0.13.2 How it works (defaults of mine; the builder confirms against the code)
+
+- Builds on M64.3's HUD passes: the boss starts from the kill plate's placement (`hud_at_count`) and P2 eats the genre piece from its dock (`hud_genre_ui`). The morph and the shatter are code-drawn (a skull with parts: cranium, jaw, horns, arms, eyes, crown) in each look's kit; presentation only, the sim sees one boss body whose HP and phases are data.
+- The frame squeeze as border walls through `TopdownGenre.rebuild_arena()`.
+- **A small `TurnBattle` in `genres/rpg/`, built to grow into Stage 3:** an intent loop, commands as data, features switched on one at a time (bars, dodge, kit, items, frame), a path-to-commands map. Turn picks are answers on a tick (runs replay); a turn bot for the bot runs. Its RNG, if any, from the `RunState` streams.
+- The boss's phase checkpoint: an additive save key.
+
+#### 0.13.3 Milestones
+
+| # | Milestone | What it builds |
+|---|---|---|
+| M65 | **The finale** (with 0.13) | F1 the full run, F2 The Count (the morph, P1, the second morph, P2, the fake death), the turns of 0.13.1 (4-5) with `TurnBattle`, F3 v1.0; checkpoints and help; FLAT. May split as M65a (F1 + the shooter fight) and M65b (the turns + v1.0) |
+
+### 0.14 v10.2: genre depth, one piece per path (this section wins over older depth text)
+*Owner (2026-11-30), memory genre-depth-feedback-2026-11-30. Mockups: `.check/mockups/v10_2/review/genre_arcade.html`, `genre_auto.html`, `genre_survival.html` (two ideas each; the owner kept idea 2 on each page and **dropped idea 1**: Arcade's packs dealt on the floor, Auto's evolution road, Survival's holster). It answers the flow review's "thin after the show" and replaces 1.17's Survival holster as the path's depth piece. Not built yet.*
+
+#### 0.14.1 Owner decisions
+
+1. **Arcade: quick-draw you can see.** Quick-draw exists (`quick_draw` basic, `Loadout.quick_draw_mult`: the first shot after a switch hits harder) but nothing shows it. Now the hand of two is a rhythm: while one card fires, **the holstered card charges, shown as a ring filling around its slot** in the band; full, it glows. Switching (Q, 1, 2) fires that card's **draw shot**, a signature version per card (e.g. the laser draws as one beam through the whole room). An AI line explains it once ("switching cards always had a trick... nobody knew. it was invisible. my fault."). Owner: "the current switch wasn't doing much"; this adds a fun layer on top of the build.
+2. **Auto: the gold one.** Every 45-60 s a **gold elite carrying a chest** spawns at the edge. It does not attack; it **flees** and leaves after 12 s. Caught (auto-fire kills it once close), the chest opens as **one reel** on the floor (owner's pick, 2026-11-30, over three reels): it spins and stops on **a small prize most of the time and a rare jackpot** (prize list below, to polish). No menu, no pause; the level-up picks stay as they are. In G6, one gold elite after the evolve ("one more thing"), then free play has them on a timer. Missed: "it got away. it'll be back. probably."
+3. **Survival: the hot reload.** When the cylinder empties, a short **sweep bar** runs over the player with a **gold zone**. R in the gold is a **perfect reload**: instant, plus **two hot rounds** (they hit like a small blast). R outside it: a short jam (+0.45 s). Nothing: today's plain 1.2 s reload. R only; firing while empty does nothing, as today. The dock counts perfect / missed. Owner: "the best idea".
+
+#### 0.14.2 How it works (defaults of mine; the builder confirms against the code)
+
+- **The reel's prizes (default, owner to polish):** small (most spins): a gem pile (about half a level), +1 heart, a short magnet that pulls every gem. Jackpot (rare, about 1 in 8): a free rank on a held weapon, or the next evolve made ready. Spin about 1.2 s; under reduce flashing it stops without the shine and the elite has no trail.
+- **RNG:** the gold elite's spawn from `director_rng`, the reel's result from `loot_rng` (a drop). New draws move Auto's hashes on purpose (new refs, stated). Quick-draw's ring and Survival's sweep bar draw no RNG; the perfect window is a fixed tick window, so runs replay.
+- **Presentation vs sim:** the charge ring and the sweep bar are presentation of sim state (the charge and the reload window live on `Loadout` / the weapon); every look draws them (Pixel, Minimal, Splat, FLAT text). Tweens and flashes respect `reduce_flashing`.
+- **Bots:** Arcade's bot switches on a full ring; Auto's bot chases the gold elite when it is near; Survival's bot presses R on a fixed offset into the gold zone (a perfect rate set per bot, reported as a bot number).
+- **Each piece lands live**, in the AI's voice, in G6 (the show) on its path.
+
+#### 0.14.3 Milestones
+
+| # | Milestone | What it builds |
+|---|---|---|
+| M69 | **Genre depth** | 0.14.1: Arcade's charge ring and draw shots, Auto's gold elite and its reel, Survival's hot reload; their G6 beats and lines; bots; refs move on purpose (the three paths' plays change). May split per path (M69a/b/c) |
 
 ---
 
