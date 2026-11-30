@@ -24,4 +24,4 @@ questions = {
 }
 bump = &"minor"
 notes = PackedStringArray("The genre")
-after_pick = PackedStringArray("proud: good. the dash first. then something to dash away from.")
+after_pick = PackedStringArray("proud: good. next: something to shoot at.")

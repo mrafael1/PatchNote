@@ -5,7 +5,7 @@ extends Node2D
 ## and hands the run itself to the genre: arena, world, player, camera, spawner and
 ## pacing all live in the Genre node it builds. It never branches on a genre id.
 
-const BUILD := "M64.5"
+const BUILD := "M64.6"
 ## M47.5b: menu_quit's target before the front door: the app itself (no start screen to go to).
 const QUIT_GAME := "quit"
 
@@ -54,6 +54,7 @@ var choice_row: ChoiceRow
 var look_beats: LookBeats   ## M62a: A1-A3 in a look chapter (null elsewhere)
 var item_beats: ItemBeats   ## M63b: G3-G5 in a gameplay item's chapter (null elsewhere)
 var hud_beats: HudBeats     ## M64.3: the HUD passes (P2-P4, the last ask) in a chapter that asks them
+var dash_lesson: DashLesson ## M64.6: the dash taught in P3 (or at a FLAT look chapter's end); null elsewhere
 var chat_ask: ChatAsk       ## M64.3: an ask's options as buttons in the chat (in_chat forks)
 var _resume: Array[Change] = []   ## M64.3: the passes this chapter finished before it was left
 ## The live path and its pick panel (PLAN v9 1.5, M45a): only in a session with a path or a
@@ -612,7 +613,27 @@ func _make_asks() -> void:
 		add_child(hud_beats)
 		flow_asks.restore(_resume)
 		flow_asks.answered.connect(_note_pass)
+	# M64.6 (PLAN v10.3 0.15.1 item 4): a chapter that asks P3 teaches the dash there when the save
+	# has none yet (DashLesson).
+	if DashLesson.teaches(RunState.session):
+		dash_lesson = DashLesson.new()
+		dash_lesson.name = "DashLesson"
+		dash_lesson.asks = flow_asks
+		dash_lesson.session_runner = session_runner
+		dash_lesson.session = RunState.session
+		add_child(dash_lesson)
+		dash_lesson.shipped.connect(_on_dash_shipped)
 	flow_asks.begin_pre()
+
+
+## M64.6: the dash shipped live in P3: its own patch row in the chat (the version it bumped to and
+## its note), as a chapter's ship writes them. Presentation only.
+func _on_dash_shipped() -> void:
+	if host == null or not is_instance_valid(host) or host.terminal == null:
+		return
+	var c := ChangeDB.get_change(DashLesson.BASIC)
+	host.terminal.cmd("patch apply %s" % SaveGame.version().label(), "ok")
+	host.terminal.notes({"Added": [c.title if c != null else "A dash"] as Array[String]})
 
 
 ## M64.5 (the flow review's A4): a reaction `id` below priority 3 is kept out of the bubble and
@@ -721,6 +742,9 @@ func _present_ask(f: Fork) -> void:
 	if _hud_presents(f):
 		return
 	if f.in_chat:
+		if dash_lesson != null and dash_lesson.holds_confirm():
+			dash_lesson.offered.connect(open_chat.bind(f), CONNECT_ONE_SHOT)   # M64.6: after the dash's lesson
+			return
 		open_chat(f)
 		return
 	if host != null and is_instance_valid(host) and not host.tools and _question_unsaid(f):

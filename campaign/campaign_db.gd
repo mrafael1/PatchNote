@@ -699,15 +699,61 @@ func next_item_index(shipping: Array[StringName] = [], exclude: StringName = &""
 ## data lists what they have). Main hands them to RunState.carried_basics at boot.
 func carried_basics(s: SessionDef) -> Array[StringName]:
 	var out: Array[StringName] = []
+	if s == null or (s.item == &"" and s.road == &""):
+		return out
 	# M64.4 (the flow review's C3): the assets road's look chapter (before the dash's) lists no dash
 	# of its own, so it carries the dash only from a save that already has it.
-	if s == null or (s.item == &"" and s.road != &"assets"):
-		return out
-	for pair: Array in [[&"fork_layout", &"level"], [&"fork_dash", &"dash"]]:
-		var f := ChangeDB.get_fork(pair[0])
-		if f != null and f.is_answered() and not pair[1] in s.basics:
-			out.append(pair[1])
+	var item_like := s.item != &"" or s.road == &"assets"
+	var layout := ChangeDB.get_fork(&"fork_layout")
+	if item_like and layout != null and layout.is_answered() and not &"level" in s.basics:
+		out.append(&"level")
+	if not &"dash" in s.basics and dash_carried(s, item_like):
+		out.append(&"dash")
 	return out
+
+
+## M64.6 (PLAN v10.3 0.15.1 item 4): road chapter s starts with the dash: an item chapter or the
+## assets road's look once fork_dash is answered (as M64.4); any road chapter once the save got its
+## dash by playing (the dash's old chapter done, or a chapter that asks P3 done: the dash was taught
+## there, or an older save placed its HUD before the dash existed and gets the basic one). A jump
+## (no `done`) to the gameplay road's look leaves the dash to its P3, so the lesson plays there.
+func dash_carried(s: SessionDef, item_like: bool) -> bool:
+	var f := ChangeDB.get_fork(&"fork_dash")
+	if item_like and f != null and f.is_answered():
+		return true
+	return dash_played()
+
+
+## M64.6: the save played its way to a dash: the dash's chapter (s1_dash, off the road since M64.6)
+## or a chapter that asks P3 (the dash is taught there) is done.
+func dash_played() -> bool:
+	var done := SaveGame.campaign().get("done", []) as Array
+	for o in campaign.sessions:
+		if o == null or not String(o.id) in done:
+			continue
+		if o.item == &"dash" or DashLesson.PLAYER_FORK in o.asked_forks():
+			return true
+	return false
+
+
+## M64.6: session s is where this save got its dash from the AI (DashLesson: fork_dash answered with a
+## patch of its own, inside the chapter): the first session in play order that asks P3 and plays on
+## the save, on a save that has the dash and never played the dash's own chapter. The version folds
+## (the title's odometer) add that patch after s.
+func taught_dash(s: SessionDef) -> bool:
+	if s == null or not DashLesson.teaches(s):
+		return false
+	var f := ChangeDB.get_fork(&"fork_dash")
+	if f == null or not f.is_answered():
+		return false
+	var done := SaveGame.campaign().get("done", []) as Array
+	var dash_chapter := item_chapter(&"dash")
+	if dash_chapter != null and String(dash_chapter.id) in done:
+		return false
+	for o in play_list():
+		if o != null and DashLesson.teaches(o) and plays(o):
+			return o == s
+	return false
 
 
 ## M63b: the item chapters build each item once and sit side by side in the list (the routing plays

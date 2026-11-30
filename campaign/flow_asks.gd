@@ -64,6 +64,13 @@ var previews := 0          ## cards expanded on the open ask (ChoiceRow, via not
 var options: Array[Change] = []
 ## M62a: () -> bool; true holds the next ask (LookBeats: the look is still landing). Unset: never.
 var blocker := Callable()
+## M64.6 (PLAN v10.3 0.15.1 item 4): () -> bool; true while the open ask cannot be answered yet (the
+## dash lesson inside P3): answer() refuses and open_ticks does not count, so a tool answers TOOL_TICKS
+## after it lets go. Unset: never.
+var hold_answer := Callable()
+## M64.6: () -> bool, asked once nothing is left to ask (not in the pre phase); true holds the
+## chapter's end (FLAT's dash lesson, where P3 would have been). Unset: never.
+var finish_hold := Callable()
 ## M62b: the last answer -> the chapter may end (END_TICKS; LookBeats gives A6's closing line time).
 var end_ticks := END_TICKS
 ## M62b: the last answer drops the lines still queued (a look chapter's landing chatter), so its take
@@ -353,6 +360,8 @@ func answer(index: int) -> bool:
 		return false
 	if options[index].unbuilt:
 		return false   # M62a: a "not built yet" card cannot be picked
+	if answer_held():
+		return false   # M64.6: the dash lesson runs inside P3
 	_pending = index
 	return true
 
@@ -365,6 +374,11 @@ func answer_id(change_id: StringName) -> bool:
 		if options[i].id == change_id:
 			return answer(i)
 	return false
+
+
+## M64.6: the open ask cannot be answered yet (hold_answer).
+func answer_held() -> bool:
+	return hold_answer.is_valid() and bool(hold_answer.call())
 
 
 func note_preview() -> void:
@@ -393,6 +407,8 @@ func _physics_process(_delta: float) -> void:
 				_pending = -1
 				_apply(i)
 				return
+			if answer_held():
+				return   # M64.6: the open ask's clock waits for the dash lesson
 			open_ticks += 1
 		WAIT:
 			if _blocked():
@@ -405,7 +421,7 @@ func _physics_process(_delta: float) -> void:
 			if f == null:
 				if pre:
 					_finish_pre()
-				else:
+				elif not (finish_hold.is_valid() and bool(finish_hold.call())):   # M64.6: FLAT's dash lesson
 					_finish()
 				return
 			_open(f)
