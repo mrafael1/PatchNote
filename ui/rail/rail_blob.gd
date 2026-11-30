@@ -43,7 +43,7 @@ func body_id() -> StringName:
 func _process(_delta: float) -> void:
 	if not visible:
 		return
-	var want := "%s|%s|%s" % [body_id(), Skins.is_on(&"mascot"), size]
+	var want := "%s|%s|%s" % [body_id(), Skins.pixel_mascot(), size]
 	if want != _key:
 		_rebuild()
 		_key = want
@@ -66,7 +66,7 @@ func _rebuild() -> void:
 	body.gentle = SaveGame.reduce_flashing()
 	var scale_k := minf(size.x, size.y) / 100.0 * 0.85
 	var centre := size * 0.5
-	if Skins.is_on(&"mascot"):
+	if Skins.pixel_mascot():   # M66: Minimal's mascot is the flat body, a thin line
 		_view = PixelBodyView.wrap(body, scale_k)
 		_view.position = centre
 		add_child(_view)

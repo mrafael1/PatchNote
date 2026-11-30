@@ -17,6 +17,7 @@ extends Control
 
 const FLAT := &"flat"
 const PIXEL := &"pixel"
+const MINIMAL := &"minimal"   ## M66
 const PICKUPS: Array[StringName] = [&"gem", &"weapon", &"ammo", &"heal", &"battery"]
 
 var tape: Tape:
@@ -50,8 +51,8 @@ func _init() -> void:
 func drawn_look() -> StringName:
 	var want := look
 	if want == &"":
-		want = PIXEL if Skins.current != null else FLAT
-	if want == PIXEL and Skins.disabled:
+		want = MINIMAL if Skins.current is MinimalSkin else (PIXEL if Skins.current != null else FLAT)
+	if (want == PIXEL or want == MINIMAL) and Skins.disabled:
 		return FLAT   # `--skins=off`: no look in this process
 	return want
 
@@ -64,9 +65,9 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-## The skin a pixel tape draws with (baked on first use), null for flat.
+## The skin a pixel tape draws with (baked on first use), null for flat. M66: or Minimal's.
 func _skin() -> ArtSkin:
-	return Skins.pixel() if drawn_look() == PIXEL else null
+	return Skins.look(drawn_look())
 
 
 func _draw() -> void:
@@ -338,6 +339,10 @@ func _banner(at: Vector2, text: String, col: Color, a: float, font: Font, px: in
 
 ## A card or plate frame: the Pixel kit's plate in Pixel, a flat panel otherwise, its edge `edge`.
 func _panel(r: Rect2, edge: Color, a: float) -> void:
+	if drawn_look() == MINIMAL:   # M66: a hairline paper card with an accent rule
+		MinimalArt.panel(self, r, 6.0, Color(MinimalArt.CARD, a))
+		draw_rect(Rect2(r.position + Vector2(4, 0), Vector2(r.size.x - 8, maxf(1.0, r.size.y * 0.06))), Color(edge, 0.7 * a))
+		return
 	if drawn_look() == PIXEL:
 		CabinetArt.draw9_rect(self, &"kill_plate", r, a)
 		draw_rect(Rect2(r.position, Vector2(r.size.x, maxf(1.0, r.size.y * 0.08))), Color(edge, 0.7))
@@ -447,6 +452,10 @@ func _body_pixel(skin: ArtSkin, e: Dictionary, at: Vector2, k: float) -> void:
 	var upright := Skins.upright(kind)
 	draw_set_transform(at, 0.0 if upright else float(e.rot), Vector2(k, k))
 	var off := Vector2(-skin.tail_of(kind) * s * 0.5, 0.0)
+	if skin is MinimalSkin:   # M66: vectors face the recorded heading (there is no node to read)
+		(skin as MinimalSkin).heading = float(e.rot) if upright else 0.0
 	skin.draw(self, kind, off, s, frame)
 	if bool(e.flash):
 		skin.draw_silhouette(self, kind, off, s, frame, Color(1, 1, 1, 0.9))
+	if skin is MinimalSkin:
+		(skin as MinimalSkin).heading = NAN

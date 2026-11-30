@@ -99,6 +99,24 @@ static func pixel_colors() -> Dictionary:
 	out[&"log_bg"] = t.bg.darkened(0.35)
 	out[&"legacy"] = t.bg.darkened(0.2)
 	out[&"accent"] = t.choice
+	if Skins.current is MinimalSkin:   # M66: the mockup's paper chat (light bubbles, a teal "me")
+		var ink := MinimalArt.INK
+		out[&"top"] = MinimalArt.CARD
+		out[&"bar"] = MinimalArt.SHEET
+		out[&"edge"] = MinimalArt.HAIR
+		out[&"ai"] = MinimalArt.PAPER_WHITE
+		out[&"ai_edge"] = MinimalArt.HAIR
+		out[&"me"] = MinimalArt.PLAYER
+		out[&"me_text"] = MinimalArt.PAPER_WHITE
+		out[&"pill"] = MinimalArt.PAPER_WHITE
+		out[&"pill_edge"] = MinimalArt.a(ink, 0.3)
+		out[&"pill_on"] = MinimalArt.PLAYER_LIGHT
+		out[&"input"] = MinimalArt.PAPER_WHITE
+		out[&"card"] = MinimalArt.CARD
+		out[&"card_head"] = MinimalArt.SHEET
+		out[&"log_bg"] = MinimalArt.SHEET
+		out[&"legacy"] = MinimalArt.SHEET
+		out[&"accent"] = MinimalArt.PLAYER
 	return out
 
 
@@ -299,7 +317,7 @@ func set_identity(p_name: String, p_body: StringName, version: String) -> void:
 		var body := MascotBody.make(p_body if MascotBody.is_body(p_body) else MascotBody.CARET)
 		body.gentle = SaveGame.reduce_flashing()
 		var at := AVATAR * 0.5 + Vector2(0, 4)
-		if Skins.is_on(&"mascot"):
+		if Skins.pixel_mascot():
 			var v := PixelBodyView.wrap(body, AVATAR_SCALE)
 			v.position = at
 			_avatar.add_child(v)

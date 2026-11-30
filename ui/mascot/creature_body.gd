@@ -19,6 +19,7 @@ const C := 100.0 / CANVAS     ## a cell in the flat look, in body units
 const FLOOR := 25             ## the canvas row under the feet (room for the flat shadow)
 const TICK := 0.42            ## the mockup's frame (s)
 const LINE_W := 0.9           ## the flat outline, in cells
+const MINIMAL_LINE_W := 0.5   ## M66: Minimal's thin ink line (the mockup's mochi)
 
 ## E ink, G glint, R cheek, C sweat. 10 x 6, at the body's face_at().
 const FACES := {
@@ -449,7 +450,7 @@ func _bean(c: Vector2, r: Vector2, fill: Color, cu: float) -> void:
 	var pts := _oval_pts(c, r, 22)
 	draw_colored_polygon(pts, col(fill))
 	pts.append(pts[0])
-	draw_polyline(pts, col(DARK), LINE_W * cu, true)
+	draw_polyline(pts, col(DARK), _line_w() * cu, true)
 
 
 ## The cached flat shapes of this body (cell space).
@@ -479,7 +480,7 @@ func fill(polys: Array, color: Color) -> void:
 func ink(poly: PackedVector2Array, cu: float) -> void:
 	var pts := poly.duplicate()
 	pts.append(pts[0])
-	draw_polyline(pts, col(DARK), LINE_W * cu, true)
+	draw_polyline(pts, col(DARK), _line_w() * cu, true)
 
 
 ## Chaikin's corner cutting on a closed polygon: soft corners, same shape.
@@ -509,3 +510,8 @@ static func rim(polys: Array, toward: Vector2) -> Array:
 	for poly: PackedVector2Array in polys:
 		out.append_array(Geometry2D.clip_polygons(poly, Transform2D(0.0, toward) * poly))
 	return out
+
+
+## M66: the outline's weight, in cells: thin while the mascot wears Minimal.
+func _line_w() -> float:
+	return MINIMAL_LINE_W if not pixel and Skins.minimal_mascot() else LINE_W
