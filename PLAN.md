@@ -391,7 +391,7 @@ Target length for the whole first experience: 25 to 35 minutes (default of mine)
 | The cabinet (M48.6a-f) | the Pixel look's frame; it lands as the last piece of A2 |
 | The dev desktop (M47.6b), the flat HUD | what the game looks like before a look is picked |
 | Gravity steps, the inversion, gravity through the screen (M52) | glitches between beats |
-| The boss (M53), without the RPG switch | F2; the 50 % RPG switch stays parked |
+| The boss (M53), without the RPG switch | F2; the 50 % RPG switch stays parked. **Replaced by 0.13 (v10.2): The Count, turns after the defeat** |
 | The title, options and pause menus | kept; no title on the first launch |
 | Bots, `run_hash.gd`, `bot_runs.gd`, the gates | kept; they answer asks as inputs |
 | M52, M53, M54 as written | replaced by M64, M65 and the playtests below |
@@ -415,7 +415,7 @@ Each is one PR and ends playable. Presentation milestones gate on "no ref change
 | M64.1 | **One mascot, cards that follow the look** | owner feedback on M64: the chat draws no second mascot, the cabinet's one is bigger, the choice cards and the yes / no keys wear the look that is on (built: 6.65) |
 | M64.2 | **The road, straightened** | PLAN v10.1 0.11: no G2 (the dash, then the enemies), no map chapter, the look lands without the frame, the look and the HUD before the genre's show on both roads, the show plays its animations (built: 6.66) |
 | M64.3 | **The HUD passes** | PLAN v10.1 0.11, decisions 4 and 5: P2's cards and the cabinet's transform, P3 and P4 by drag and drop while roaming, CONFIRM in the chat, the last ask and its rework loop; the presets leave the flow (built: 6.67) |
-| M65 | **The finale** | F1 to F3 with the boss. **Playtest G16: the whole flow on Pixel** |
+| M65 | **The finale** | F1 to F3 with the boss (the boss as 0.13, v10.2). **Playtest G16: the whole flow on Pixel** |
 | M66 | **Minimal** | the look and its frame (the owner approved the mockup `looks_v10/minimal.html`; built: 6.68) |
 | M66.1 | **Minimal, finished** | the pieces M66 left in Pixel's drawings redrawn in paper: the big cards, the packs, the Auto cartridges and XP bar, the Survival dock, the gold lettering, the flat HUD over paper (built: 6.70) |
 | M67 | **Splat** | the look and its frame (the owner approved the mockup `looks_v10/splat_v2.html`; built: 6.71) |
@@ -429,7 +429,7 @@ Each is one PR and ends playable. Presentation milestones gate on "no ref change
 - **G3:** the Tank / Bomber / Lancer pick stays a pick and the three later enemies all stay, as today.
 - **The title** shows from the second launch on, with Continue; never on the first launch.
 - **Old saves:** campaign progress from the session structure starts the new flow at O1 (settings kept); nothing in the save is deleted.
-- **The boss** has no RPG switch in the first experience.
+- **The boss** has no RPG switch in the first experience. *(Superseded 2026-11-30 by 0.13: no switch during the fight, turns after the defeat.)*
 - **Minimal and Splat** show as cards that cannot be picked until they are built.
 - **Typing in the chat mid-game** gets short scripted answers.
 
@@ -556,6 +556,42 @@ Both roads end the same way (P4, the last ask, G6). Until M65, today's late sess
 |---|---|---|
 | M68 | **Doors** | decisions 1 to 6 without PATCH and ???: the doors, signs, peek, route strip, the reward table per path (with RANK UP, PASSIVE, GUN PART, RARE PACK, EVOLVE ITEM, RARE PART), pity heal, the map beat back on the road after the enemies, bots and hashes. Refs move on purpose (the road gains the map beat) |
 | M68.1 | **PATCH and ???** | the two story doors, ??? as an accident before the finale, PATCH in the finale run |
+
+### 0.13 v10.2: the boss, The Count (this section wins over older boss text)
+*Owner (2026-11-30), memory boss-feedback-2026-11-30. Mockup: `.check/mockups/v10_2/boss_c2.html` ("I really like boss C2": the page, its recommended options and its nine defaults are approved). It is concept C of `boss.html` ("the frame fights back") rebuilt on two owner notes: the skull **morphs** into the boss (not an overlay), and the genre change comes **when you beat it**: it does not die, and turn-based play unlocks one piece per turn. It replaces the Big Square of 1.10 / 1.12 for F2, the 2026-11-25 "RPG at 50 %" and 0.10.6's "no RPG switch". Not built yet.*
+
+#### 0.13.1 Owner decisions
+
+1. **The boss is the kill plate.** The boss door opens on an empty room ("i made a boss. i know i made a boss."). The kill plate (where P3 placed it) rattles, its panel cracks and falls, and the skull **morphs** into **THE COUNT**, about 6 s, staged: the plate rattles and its number flickers to "?" (0-1.2 s); the panel cracks and falls, the skull pops out (1.2-2 s); it drifts to the arena and swells, its number counting up from the player's kills to its HP (2-3.6 s); cracks run across it (3.6-4.6 s); a jaw, horns, arms and red eyes grow (4.6-6 s). The player can move during the morph; it does not attack yet. Reduce flashing: no shake, a still "!" instead of the rattle.
+2. **The fight is all shooter.** P1 (100 to 70 %): bone volleys (3 bursts of 3, aimed) and a telegraphed slam (a red ring where the player stands, 0.8 s or more, a blast ring), open x3 for 2.2 s after a slam. **Second morph at 70 %** (about 3 s): it **eats the genre HUD** from where P4 docked it and grows (a crown of digits, longer horns); the frame closes 2 tiles in. P2 (70 to 0 %): the path attack made from what it ate, 10 % faster. Only the HUD piece is eaten; the weapons keep working.
+3. **The defeat that isn't.** At 0 it shatters and the AI starts shipping v1.0, then the number goes 0, -1, 99 and it reforms (the bugs, not the AI: "i didn't do that. that's not mine."). The walls, hearts, bar, genre HUD and floor are removed one at a time until only `> ATTACK` is left (about 9 s, skippable).
+4. **Turns unlock one piece per turn** (the campaign's rule: nothing exists by default). Turn 1 is only ATTACK, plain text, no HP bars (its forehead reads "??"). Each turn after, the AI adds one piece with a chat line, a PATCH slip, a NEW ring and a version (`v1.0.0-rc.t1`, `t2`, ...). **Order A:** attack, then the HP bars and its next move, then dodge, then the player's kit as commands, then items and the battle frame. Until the last piece is in the player cannot die (held at 1 HP). **Last form** at 35 HP: the top of the skull lifts off and a glitching BUG shows inside; its hits are 30 % bigger. About 8-12 turns.
+5. **The ending: win in turns.** The last form is beaten in the turn mode, v1.0 ships, and **the turn mode stays in the build** ("i didn't write turns. ...i'm keeping them."): the seed of the Stage 3 RPG. Until Stage 3 it shows only as a line in the v1.0 notes, nothing playable.
+6. **Per path** (speed / telegraph / HP multipliers as 1.18):
+
+| Path | What it eats (P2) | Its path attack | The kit as commands (turns) |
+|---|---|---|---|
+| Arcade | the hand (two cards stick in its teeth) | gold card fans (3 x 5 shots) | play a card from the hand, draw the next (Pistol 10, Shotgun 3 x 4, Laser 14 ignores its guard, Launcher 20) |
+| Auto | the XP bar (worn as a collar) | the bar sweeps the room as a laser (thin, then wide) | Nova (8 damage, +40 % XP) fills the bar, Evolve (28) spends it |
+| Survival | the cylinder (in its right eye) | six rounds, then it reloads and stays open | Fire (13, one round), Reload (refills 6, costs the turn) |
+
+7. **Checkpoints and retries.** Each morph plays once and never replays after a death (skippable on a replay). A P1 death restarts P1 at full HP; a P2 death restarts P2 at 70 % with the second morph done and the frame where it was. The fake death is a checkpoint: once seen, the shooter half is never fought again. In the turns, a death (only possible once every piece is in) restarts the turns with every piece kept, from the last form if reached. Help from the second death: "go again" / "go again, with help" (+2 hearts, its number x0.8, the frame held open; in the turns +15 max HP). The save keeps the phase (an additive key).
+8. **Its HP shows twice:** the number on its forehead (the kill count turned HP) and the boss bar at the top.
+9. **FLAT** (no plate, no cabinet): the flat HUD's `KILLS` text morphs (the letters fade, the digits swell into the skull), and the dev desktop's windows close in instead of the frame.
+10. **Length** (defaults; tuned with invincible bots plus a turn bot, pacing only): about 60-90 s of shooter, about 9 s of fake death, about 60-90 s of turns, per path. The mockup's lines are drafts.
+
+#### 0.13.2 How it works (defaults of mine; the builder confirms against the code)
+
+- Builds on M64.3's HUD passes: the boss starts from the kill plate's placement (`hud_at_count`) and P2 eats the genre piece from its dock (`hud_genre_ui`). The morph and the shatter are code-drawn (a skull with parts: cranium, jaw, horns, arms, eyes, crown) in each look's kit; presentation only, the sim sees one boss body whose HP and phases are data.
+- The frame squeeze as border walls through `TopdownGenre.rebuild_arena()`.
+- **A small `TurnBattle` in `genres/rpg/`, built to grow into Stage 3:** an intent loop, commands as data, features switched on one at a time (bars, dodge, kit, items, frame), a path-to-commands map. Turn picks are answers on a tick (runs replay); a turn bot for the bot runs. Its RNG, if any, from the `RunState` streams.
+- The boss's phase checkpoint: an additive save key.
+
+#### 0.13.3 Milestones
+
+| # | Milestone | What it builds |
+|---|---|---|
+| M65 | **The finale** (with 0.13) | F1 the full run, F2 The Count (the morph, P1, the second morph, P2, the fake death), the turns of 0.13.1 (4-5) with `TurnBattle`, F3 v1.0; checkpoints and help; FLAT. May split as M65a (F1 + the shooter fight) and M65b (the turns + v1.0) |
 
 ---
 
