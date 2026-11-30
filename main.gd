@@ -5,7 +5,7 @@ extends Node2D
 ## and hands the run itself to the genre: arena, world, player, camera, spawner and
 ## pacing all live in the Genre node it builds. It never branches on a genre id.
 
-const BUILD := "M64.4"
+const BUILD := "M64.5"
 ## M47.5b: menu_quit's target before the front door: the app itself (no start screen to go to).
 const QUIT_GAME := "quit"
 
@@ -106,6 +106,8 @@ func _ready() -> void:
 	clear_start()
 	# PLAN v8 1.2: the campaign's session, when the campaign is active (else the v6 loop).
 	RunState.session = CampaignDB.session_for_game()
+	if RunState.session != null and RunState.session.is_cooking() and roams_live(host):
+		RunState.session = CampaignDB.roam_session(RunState.session)   # M64.5: the road's end, in the game
 	# PLAN v9 1.2: reset() recomputed with no session; a session's HP floor is base rules.
 	# Only then, so Stage 1 (no floor) sees no extra rules_changed.
 	if RunState.session != null and RunState.session.hp_floor > 0:
@@ -216,6 +218,12 @@ func _ready() -> void:
 			# land between the question and its buttons). Presentation only: Reactions decided and
 			# logged the line on game time as before; a tool has no terminal, so nothing changes there.
 			if priority < 3 and chat_ask != null and chat_ask.on_screen():
+				return
+			# M64.5 (the flow review's A4): the generic pool stays quiet while the chapter's own script
+			# runs, and the clean-up lines stay out of a chapter with no set of its own. Presentation
+			# only, as above (Reactions appends the line to `fired` before it emits it).
+			if priority < 3 and host != null and not reactions.fired.is_empty() \
+					and reaction_muted(StringName(String(reactions.fired.back().id))):
 				return
 			mascot.say(line, priority))
 		rule_book = RuleBook.new()
@@ -592,6 +600,8 @@ func _make_asks() -> void:
 		# (S4 after it gets no carried line). Speech only.
 		flow_asks.end_ticks = LookBeats.CLOSE_TICKS
 		flow_asks.close_fresh = true
+	if RunState.session.chat == SessionDef.CHAT_UPGRADE and not flow_asks.blocker.is_valid():
+		flow_asks.blocker = _upgrade_waits   # M64.5 (T2): the chat upgrade, then X1 in the new window
 	# M64.3 (PLAN v10.1 0.11.1 decisions 4-5): the HUD passes (with the look's beats, or alone at the
 	# start of the genre's show), then the chapter's start asks, if it has any.
 	if HudBeats.asks_passes(RunState.session):
@@ -603,6 +613,67 @@ func _make_asks() -> void:
 		flow_asks.restore(_resume)
 		flow_asks.answered.connect(_note_pass)
 	flow_asks.begin_pre()
+
+
+## M64.5 (the flow review's A4): a reaction `id` below priority 3 is kept out of the bubble and
+## the chat: in a flow chapter while its script runs (an `at` cue still to fire, or a show before
+## its free play), and a wave's clean-up line where the chapter has no set of its own (its
+## enemies all come from its cues: the dash's tries). Presentation only (Reactions decided it).
+func reaction_muted(id: StringName) -> bool:
+	var s := RunState.session
+	if s == null or not s.flow or session_runner == null:
+		return false
+	if id in CLEAN_UP_REACTIONS and _set_size(s) <= 0:
+		return true
+	if not session_runner.at_cues_done():
+		return true
+	return s.cue_list().any(func(c: Cue) -> bool: return c.action == &"free") and not session_runner.free_play
+
+
+## M64.5 (A4): reaction_muted on a live host only (a tool host's speech stays as it was: the bots'
+## and the hashes' runs see no change).
+func live_muted(id: StringName) -> bool:
+	return host != null and is_instance_valid(host) and not host.tools and reaction_muted(id)
+
+
+## The chapter's own enemy set on the live path (a session's per-path total; -1 or 0: none).
+func _set_size(s: SessionDef) -> int:
+	var path := RunState.path_def()
+	return s.enemy_total_for(path.id if path != null else &"")
+
+
+const CLEAN_UP_REACTIONS: Array[StringName] = [&"wave_done", &"last_one", &"last_two"]
+
+
+## M64.5 (the flow review's T2): in a live host, the chapter that ships the chat (S3's `chat =
+## upgrade`) upgrades it before its ask (X1), once its won lines are said, so the road question is
+## the first thing in the new window. Presentation only: a tool host has no terminal to wait for
+## and asks at its fixed ticks as before.
+func upgrade_first(s: SessionDef) -> bool:
+	return s != null and s.chat == SessionDef.CHAT_UPGRADE and host != null and is_instance_valid(host) \
+			and not host.tools and host.terminal != null and not host.terminal.is_chat()
+
+
+var _upgrade_started := false
+
+
+## M64.5 (T2): FlowAsks' blocker while the chat upgrade is due: true until the AI's lines before it
+## are said, then the upgrade is typed (DebriefScreen.chat_upgrade) and the ask waits for it.
+func _upgrade_waits() -> bool:
+	if host == null or not is_instance_valid(host) or host.terminal == null:
+		return false
+	if not _upgrade_started:
+		if not upgrade_first(RunState.session):
+			return false   # a tool host, or the chat is already up
+		var quiet := session_runner == null or session_runner.queued_lines().is_empty()
+		quiet = quiet and (mascot == null or (not mascot.is_speaking() and mascot.queued() == 0))
+		if not quiet:
+			return true
+		_upgrade_started = true
+		if not host.terminal.is_chat():
+			DebriefScreen.chat_upgrade(host.terminal)
+		return true
+	return host.terminal.is_busy() or not host.terminal.is_chat()
 
 
 ## M64.3: the saved passes of session s that still resolve (none outside a chapter with passes).
@@ -764,39 +835,14 @@ func _flow_end(outcome: StringName) -> void:
 		if _patch_rows() and host.terminal.is_busy():
 			host.terminal.idle.connect(func() -> void: flow_next(), CONNECT_ONE_SHOT)
 			return
-		if _say_road_end():
-			if host.terminal.is_busy():
-				host.terminal.idle.connect(_leave_after_road_end, CONNECT_ONE_SHOT)
-			else:
-				_leave_after_road_end()
-			return
 		flow_next()
 
 
-## M64.4 (coordinator; PLAN 0.10.1 rule 9): the road ends after the genre's show until the finale
-## (M65) is built: when the next session is still cooking, the AI says that session's intro in the
-## chat (the finale is next) before the cooking card. Presentation only (a live host's terminal):
-## tools and bots move on as before. True when lines were said.
-func _say_road_end() -> bool:
-	if host == null or flow_outcome == &"died" or _road_end_said:
-		return false
-	var next_s := CampaignDB.next_after(RunState.session, _shipped_ids())
-	if next_s == null or not next_s.is_cooking() or next_s.intro_lines().is_empty():
-		return false
-	_road_end_said = true
-	for l in next_s.intro_lines():
-		host.terminal.type_line(l)
-	return true
-
-
-var _road_end_said := false
-const ROAD_END_HOLD_S := 2.5   ## the last line stays on screen this long before the card
-
-
-func _leave_after_road_end() -> void:
-	await get_tree().create_timer(ROAD_END_HOLD_S).timeout
-	if is_inside_tree():
-		flow_next()
+## M64.5 (PLAN 0.10.1 rule 1: no stage card): the road's end is played in a live host, not shown
+## as the cooking card: the save stands at the cooking finale and the game roams it
+## (CampaignDB.roam_session). Tools, bots and tests keep the card (their host is a tool's).
+static func roams_live(p_host: GameHost) -> bool:
+	return p_host != null and is_instance_valid(p_host) and not p_host.tools and CampaignDB.cooking() != null
 
 
 ## M61: the chapter's patch rows in the chat (once): its version applied, the changelog of what
@@ -866,7 +912,7 @@ func flow_next(run_seed := -1) -> void:
 	var leave := ""
 	if SaveGame.in_replay() and not retry:
 		leave = StartScreen.TITLE_SCENE
-	elif CampaignDB.is_done():
+	elif CampaignDB.is_done() and not roams_live(host):   # M64.5: a live host roams the road's end
 		leave = CookingScreen.after_campaign_scene()
 	if host != null and leave == "":
 		RunState.set_pause(GameHost.HANDOFF, true)   # the old arena stays frozen until the swap
@@ -881,7 +927,7 @@ func flow_next(run_seed := -1) -> void:
 		return
 	carried_lines.clear()
 	var next_s := CampaignDB.current()
-	if next_s == null or not next_s.flow:
+	if next_s == null or not (next_s.flow or (next_s.is_cooking() and roams_live(host))):
 		_reload(run_seed, FLOW_RESPAWN if retry else "")   # M61: only a flow chapter carries the
 		return   # lines on; a session after the basics (S4 after B6's asks) opens on its own intro
 	var waiting: Array[Line] = []

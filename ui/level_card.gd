@@ -193,12 +193,14 @@ static func paired_now(pairs: StringName, lo: Loadout) -> StringName:
 
 ## M50.7: Haste from level `from` to `to` on a gun firing every `cd` s: the real shots/s on the
 ## 60 Hz clock before and after (a cooldown rounds up to whole ticks, so a step can change
-## nothing), then the next level that does: "5.5/s -> 5.5/s (lv 3: 6/s)".
+## nothing), then the next level that does. M64.5 (the flow review's G6): a step that changes
+## nothing shows no arrow: "still 5.5/s (lv 3: 6/s)".
 static func haste_rate_text(cd: float, from: int, to: int, per_level: float) -> String:
 	var a := PathRunner.fire_rate(cd * (1.0 + per_level * from))
 	var b := PathRunner.fire_rate(cd * (1.0 + per_level * to))
 	var t := "%s/s -> %s/s" % [WeaponCurve.num(a), WeaponCurve.num(b)]
 	if b <= a:
+		t = "still %s/s" % WeaponCurve.num(b)
 		for lv in range(to + 1, to + 7):
 			var c := PathRunner.fire_rate(cd * (1.0 + per_level * lv))
 			if c > b:

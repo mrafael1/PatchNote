@@ -649,12 +649,16 @@ func _exit_chapter(_card: StageCard) -> void:
 		_open_hold()
 
 
+## M64.5: the version pill's tail while the road's end roams (the finale is still being built).
+const ROAM_PILL := " · finale in progress"
+
+
 ## The terminal's rows for a session that just started: the speaker, the version, then
 ## "--- session 4 · Level · v0.4.0 ---" and "$ run <id>".
 func _session_rows() -> void:
 	var s := RunState.session
 	terminal.session_index = CampaignDB.current_index() if s != null else 0
-	terminal.set_version(SaveGame.version().label())
+	terminal.set_version(SaveGame.version().label() + (ROAM_PILL if s != null and s.roam else ""))
 	if s == null:
 		return
 	var body := DebriefScreen.body_for(s)

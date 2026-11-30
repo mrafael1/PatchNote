@@ -339,6 +339,34 @@ func test_the_installer_is_asked_between_the_yes_and_the_burst() -> void:
 	assert_true(h.opening_stage.gentle, "the burst reads the answer just given")
 
 
+## M64.5 (the flow review's O3/O4): the yes is not cut by the installer. The joy's first line
+## follows the yes, then the installer's question; the burst and the other joy lines wait for
+## the answer.
+func test_the_joy_follows_the_yes_before_the_installer_asks() -> void:
+	GameHost.first_run_prompt = true
+	var h := await _opening_host()
+	var def := OpeningDef.load_default()
+	h.opening.submit("hi")
+	await _settle(h)
+	h.opening.submit("yes")
+	await _settle(h)
+	var rows := h.terminal.rows()
+	var yes_at := rows.find("  " + _line_text(def.yes_lines[0]))
+	var joy_at := rows.find("  " + _line_text(def.joy[0]))
+	var inst_at := rows.find("  " + _line_text(def.installer[0]))
+	assert_gt(yes_at, -1, "the yes")
+	assert_gt(joy_at, yes_at, "the joy right after the yes")
+	assert_gt(inst_at, joy_at, "then the installer")
+	assert_false(_rows_with(h, _line_text(def.joy[1])), "the rest of the joy waits for the answer")
+	assert_false(h.opening_stage.bursting(), "no burst before the answer")
+	h.answer_first_run(false)
+	h.terminal.finish()
+	assert_true(h.opening_stage.bursting(), "the burst after the answer")
+	rows = h.terminal.rows()
+	assert_eq(rows.count("  " + _line_text(def.joy[0])), 1, "the joy's first line is said once")
+	assert_gt(rows.find("  " + _line_text(def.joy[1])), inst_at, "the window line after the installer")
+
+
 func test_the_joy_burst_respects_reduce_flashing() -> void:
 	var st := OpeningStage.new()
 	add_child_autofree(st)

@@ -350,7 +350,7 @@ func test_the_cue_grammar() -> void:
 	for bad: String in ["room 0: say x", "room 2 at: say x", "boss_hp 101: say x", "level 0: say x",
 			"at 3: path nowhere", "at 3: give shotgun 5", "at 3: drop", "at 3: look clean 0",
 			"at 3: boss x y", "attempts:0 at 3: say x", "at 3 []: say x", "soon: say x",
-			"at 3: skin", "at 3: skin nothing", "at 3: skin chaser slowly", "at 3: skin bug swap 4",
+			"at 3: skin", "at 3: skin nothing", "at 3: skin chaser slowly", "at 3: skin bug swap 7",
 			"at 3: skin bug swap 0", "at 3: skin bug melt 1", "at 3: skin bug swap", "at 3: release now",
 			"at 3: spawn chaser 1 frozen", "at 3: spawn chaser specimen"]:
 		assert_ne(Cue.parse(bad).problem, "", bad)

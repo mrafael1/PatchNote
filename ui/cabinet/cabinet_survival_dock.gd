@@ -149,7 +149,9 @@ func batteries_taken() -> int:
 	return int((pk as Node).get(&"batteries")) if pk != null and is_instance_valid(pk) else 0
 
 
-## The hint right of the tiles: [{t, c}] rows (c: &"plain" / &"pink").
+## The hint right of the tiles: [{t, c}] rows (c: &"plain" / &"pink"). M64.5 (the flow review's
+## G4): each says what the player does and gets, in words a newcomer reads ("batteries:" /
+## "0 of 1 found", "open a crate:" / "a new gun.").
 func hint() -> Array[Dictionary]:
 	var d := ammo()
 	var out: Array[Dictionary] = []
@@ -158,19 +160,19 @@ func hint() -> Array[Dictionary]:
 	var drops := int(d.get("battery_drops", 0))
 	if String(d.get("battery_title", "")) != "":
 		if drops > 0:
-			out.append({"t": "battery:", "c": &"plain"})
-			out.append({"t": "%d of %d" % [mini(batteries_taken(), drops), drops], "c": &"pink"})
+			out.append({"t": "batteries:", "c": &"plain"})
+			out.append({"t": "%d of %d found" % [mini(batteries_taken(), drops), drops], "c": &"pink"})
 		else:
-			out.append({"t": "batteries", "c": &"plain"})
-			out.append({"t": "refill it.", "c": &"pink"})
+			out.append({"t": "batteries:", "c": &"plain"})
+			out.append({"t": "they refill it.", "c": &"pink"})
 		return out
 	var g := gun()
 	if not g.is_empty() and not bool(g.sidearm):
-		out.append({"t": "run dry:", "c": &"plain"})
+		out.append({"t": "gun runs dry:", "c": &"plain"})
 		out.append({"t": "%s back." % String(d.get("sidearm", "Revolver")), "c": &"pink"})
 		return out
-	out.append({"t": "crates:", "c": &"plain"})
-	out.append({"t": "new guns.", "c": &"pink"})
+	out.append({"t": "open a crate:", "c": &"plain"})
+	out.append({"t": "a new gun.", "c": &"pink"})
 	return out
 
 

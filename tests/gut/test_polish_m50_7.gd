@@ -574,7 +574,9 @@ func test_item12_breakpoints_read_the_path_hp_and_haste_reads_ticks() -> void:
 	assert_true("haste_rate_text" in (LevelCard as Script).get_script_method_list().map(func(m: Dictionary) -> String: return m.name))
 	if "haste_rate_text" in (LevelCard as Script).get_script_method_list().map(func(m: Dictionary) -> String: return m.name):
 		var t := String(_sc(LevelCard, &"haste_rate_text", [0.18, 0, 1, -0.06]))
-		assert_string_contains(t, "5.5/s -> 5.5/s", "a 0% step reads honestly: " + t)
+		assert_string_contains(t, "still 5.5/s", "a 0% step reads honestly: " + t)
+		assert_false(t.contains("->"), "M64.5 (G6): no arrow when nothing changes: " + t)
+		assert_string_contains(t, "(lv ", "and the level that does")
 
 
 func _hits_sum(t: String) -> int:

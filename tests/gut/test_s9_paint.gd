@@ -107,8 +107,8 @@ func test_the_session_refuses_bad_transformation_data() -> void:
 	assert_string_contains("\n".join(s.problems()), "reveal_lines need a 'skin enemies' cue")
 	s.spawn_after = -1.0
 	assert_string_contains("\n".join(s.problems()), "spawn_after must be >= 0")
-	assert_eq(Cue.parse("at 3: skin bug flip 3").problem, "", "3 s is the longest bug")
-	assert_ne(Cue.parse("at 3: skin bug flip 3.5").problem, "")
+	assert_eq(Cue.parse("at 3: skin bug flip 6").problem, "", "6 s is the longest bug (M64.5: Skins.BUG_MAX)")
+	assert_ne(Cue.parse("at 3: skin bug flip 6.5").problem, "")
 
 
 func test_s9_is_data_and_matches_the_plan() -> void:
@@ -324,7 +324,7 @@ func test_each_bug_restores_the_exact_draw_state() -> void:
 		assert_eq(enemy.draw_key(), before, "%s: the exact draw state again" % kind)
 		assert_eq([arena.tile_key(floor_cell.x, floor_cell.y), arena.tile_key(wall_cell.x, wall_cell.y)], tiles_before)
 	Skins.glitch(&"swap", 10.0)
-	assert_eq(Skins.glitch_kind(RunState.real_time() + 3.01), &"", "capped at 3 s")
+	assert_eq(Skins.glitch_kind(RunState.real_time() + Skins.BUG_MAX + 0.01), &"", "capped at BUG_MAX (M64.5: 6 s)")
 
 
 func test_s9s_bugs_fire_with_their_lines() -> void:

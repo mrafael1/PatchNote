@@ -229,9 +229,9 @@ data (campaign/sessions/*.tres, devsession/, paths/), then regenerate.
 
 ## fork_path
 - Question: which shooter do we make?
-- Path: Arcade (cards) · Cards. Every gun is a card; upgrade the card, upgrade the gun. · cards it is. i'll start printing.
-- Path: Auto · Auto. It shoots for you; you pick upgrades and dodge. · auto! i'll make more enemies. many more.
-- Path: Survival (scavenger) · Scavenge. Guns on the ground, ammo runs out, kills heal you. · scavenger. good. i'll hide guns everywhere.
+- Path: Arcade (cards) · Cards. Every gun is a card in a hand of two. Packs rank them up; two at four fuse. · cards it is. i'll start printing.
+- Path: Auto · Auto. It shoots for you; you pick upgrades and dodge. · auto! it shoots for you. you collect, you level, it evolves.
+- Path: Survival (scavenger) · Scavenge. A revolver that never runs dry, found guns that do. Kills heal you. · survival. good. i'll hide guns everywhere.
 
 ## fork_look
 - Question: ok. what should it look like? i made three. pick one, they all still smell of paint.

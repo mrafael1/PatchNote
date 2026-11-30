@@ -439,6 +439,16 @@ func test_p3_pieces_are_dragged_while_roaming_and_confirm_shows_in_the_chat() ->
 	HudStyle.set_layout(picked)
 	cab.refresh()
 	await wait_process_frames(2)
+	# M64.5 (the flow review's G3): the room held open for a drop is a dashed "drop here", never an
+	# empty plate; (h) the tray tip's box holds its whole line; (g) it never sits on the player's ring.
+	var vit: Node = cab.get(&"vitals")
+	assert_false(vit.call(&"holds_a_piece"), "nothing in the panel yet")
+	assert_true(vit.call(&"reserved"), "a pass holds its room: drop here")
+	var tip := "drag a piece where you want it (or click it, then a place)"
+	var size := CabinetLayout.text_px(2, cab.s())
+	var tb: Rect2 = setup.tip_box(tip, size)
+	assert_lte(RailFrame.text_w(tip, RailFrame.fit(tip, size, tb.size.x - 24.0 * cab.s(), false, 9)), tb.size.x, "the tip fits its box")
+	assert_false(tb.intersects(setup.zone_of(HudStyle.ON_PLAYER)), "the tip is clear of the player's ring")
 	# Drag life to the top right corner, kills onto the player, dash into the panel.
 	var slot: Vector2 = setup.tray_slots()[&"hp"]
 	assert_eq(setup.piece_at(slot), &"hp")
@@ -452,6 +462,7 @@ func test_p3_pieces_are_dragged_while_roaming_and_confirm_shows_in_the_chat() ->
 	await wait_process_frames(3)
 	assert_eq([HudStyle.place(&"hp"), HudStyle.place(&"count"), HudStyle.place(&"dash")],
 			[HudStyle.PLATE_TR, HudStyle.ON_PLAYER, HudStyle.IN_PANEL])
+	assert_true(vit.call(&"holds_a_piece"), "M64.5: the dash in it: the panel's plate")
 	assert_true(g.chat_ask.is_open(), "every piece placed: the CONFIRM")
 	for f in 600:
 		if g.chat_ask._shown:

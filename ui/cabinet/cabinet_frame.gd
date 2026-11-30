@@ -720,7 +720,8 @@ func marquee_session() -> Array[String]:
 	var s := RunState.session
 	var lit := String(snap.get("title", "")).to_upper()
 	# M62a: the number the player reads (CampaignDB.number_of); a road chapter (the look) has none.
-	if s != null and s.road == &"" and CampaignDB.number_of(s) >= 0:
+	# M64.5 (the flow review's C7): nor a flow chapter: "STAGE 1 · YOUR GENRE", one scheme.
+	if s != null and s.road == &"" and not s.flow and CampaignDB.number_of(s) >= 0:
 		lit = "S%d · %s" % [CampaignDB.number_of(s), lit]
 	var level: Dictionary = snap.get("parts", {})
 	if int(level.get("of", 0)) > 1:
@@ -739,9 +740,14 @@ func marquee_path() -> String:
 	return String(path.get("title", path.id)).to_upper()
 
 
+## M64.5: the chat header's plate: the version alone (the road's end note is the marquee's).
+func chat_version() -> String:
+	return String(snap.get("version", SaveGame.version().label()))
+
+
 ## The version plate's text.
 func marquee_version() -> String:
-	return String(snap.get("version", SaveGame.version().label()))
+	return String(snap.get("version", SaveGame.version().label())) + String(snap.get("version_note", ""))
 
 
 # --- Drawing ------------------------------------------------------------------------------------

@@ -45,7 +45,7 @@ const BLOB := Rect2(65, 757, 106, 106)
 const CAPTION := Rect2(214, 767, 318, 102)   ## the caption bubble
 const MOOD := Vector2(223, 752)              ## the mood plate's top-left (9 art px tall)
 ## The view's corner plate: its top-left inside the view.
-const PLATE := Vector2(18, 18)
+const PLATE := Vector2(30, 30)   # M64.5 (owner): a margin from the view's edge (was 18)
 ## M62b (PLAN v10 0.10.3, the PANEL HUD style): the vitals panel in the deck, right of the caption
 ## and left of the path's dock (the docks keep their place: Arcade's fills the deck to its end), so
 ## the caption gives up the panel's width.

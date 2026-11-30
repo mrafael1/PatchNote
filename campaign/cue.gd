@@ -44,7 +44,7 @@ extends RefCounted
 ## M48b (PLAN 1.7.1, the transformation; presentation only, never the simulation):
 ##   "at 3: skin chaser morph"      reveal a group / an id / all in the session's skin,
 ##                                  morphing (3 s the session's first morph, 1 s later)
-##   "at 28: skin bug swap 3"       a scripted visual bug: swap | tiles | flip, 0 < s <= 3
+##   "at 28: skin bug swap 3"       a scripted visual bug: swap | tiles | flip, 0 < s <= 6 (Skins.BUG_MAX)
 ##   "at 1: spawn chaser 1 specimen"  stands still, takes and deals no damage until...
 ##   "at 9: release"                ...every specimen fights
 ## M50.1b (Arsenal's fusion, Arsenal depth design 6):

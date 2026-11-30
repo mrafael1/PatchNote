@@ -10,7 +10,8 @@ extends Node
 ##   a no gets the next of no_lines and the ask again with the next ask line; anything else the
 ##   next of `unclear` and the ask again. Typing more in O2 gets another reply first.
 ## - O4 JOY: the yes lands (yes_lines); when the installer's first-run question is due (a fresh
-##   install, StartScreen.first_run_due) the AI hands over to it (`installer` lines, then
+##   install, StartScreen.first_run_due) the joy's first line follows the yes (M64.5), then the
+##   AI hands over to it (`installer` lines, then
 ##   `installer_wanted`; GameHost asks it and calls installer_done()), so the burst that follows
 ##   already reads the answer; then the burst (OpeningStage.burst, reduce flashing respected)
 ##   and the joy lines; JOY_HOLD_S after they are typed, `reveal_wanted`: the host saves the
@@ -94,7 +95,7 @@ func submit(text: String) -> void:
 ## GameHost: the installer's question was answered.
 func installer_done() -> void:
 	if beat == Beat.INSTALL:
-		_joy()
+		_joy(1)
 
 
 ## GameHost: the game window is in; the opening is over.
@@ -163,11 +164,17 @@ func _answer(text: String) -> void:
 	_after_quiet(ASK_GAP_S, _ask)
 
 
+## M64.5 (the flow review's O3/O4: "ok yes" was cut by the installer): the joy's first line
+## follows the yes at once; when the installer's question is due it comes after that line, and
+## the burst (which reads its answer: reduce flashing) waits for the answer, with the joy's
+## other lines.
 func _yes() -> void:
 	for src in def.yes_lines:
 		_say_src(src)
 	if installer_due:
 		beat = Beat.INSTALL
+		if not def.joy.is_empty():
+			_say_src(def.joy[0])
 		for src in def.installer:
 			_say_src(src)
 		_after_quiet(HANDOVER_S, func() -> void: installer_wanted.emit())
@@ -175,12 +182,14 @@ func _yes() -> void:
 	_joy()
 
 
-func _joy() -> void:
+## The burst and the joy's lines from `from` on (1 after the installer: its first was said
+## right after the yes).
+func _joy(from := 0) -> void:
 	beat = Beat.JOY
 	if stage != null and is_instance_valid(stage):
 		stage.burst(SaveGame.reduce_flashing())
-	for src in def.joy:
-		_say_src(src)
+	for i in range(from, def.joy.size()):
+		_say_src(def.joy[i])
 	_after_quiet(JOY_HOLD_S, func() -> void: reveal_wanted.emit())
 
 

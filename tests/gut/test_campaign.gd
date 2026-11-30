@@ -438,7 +438,7 @@ func test_done_campaign_shows_to_be_continued() -> void:
 	assert_eq(played.size(), 9)
 	assert_eq(SaveGame.version().label(), "v0.5.4", "the genre's minor, then four patches")
 	assert_true(StartScreen.campaign_line().ends_with("v0.5.4 · to be continued"), StartScreen.campaign_line())
-	assert_eq(StartScreen.continue_target(), CookingScreen.SCENE, "M64.4: Continue shows the finale cooking")
+	assert_eq(StartScreen.continue_target(), StartScreen.GAME_SCENE, "M64.5: Continue roams the game while the finale cooks")
 	assert_eq(CookingScreen.after_campaign_scene(), CookingScreen.SCENE)
 	var screen := await _screen()
 	assert_true(screen.continue_button.visible, "the cooking card is left to continue to")

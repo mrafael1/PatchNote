@@ -12,7 +12,7 @@ extends Control
 ##        places lit: drag it onto one, click one, press its number (1 around you, 2 the panel,
 ##        3-6 the corners), or Enter to keep it. After a no the pieces land by themselves.
 ##   the genre  the first time a genre's dock shows in the cabinet: on Survival where the ammo
-##        goes, then "a strip at the bottom, or in the panel?" for the genre's own UI.
+##        goes, then "a strip over the arena's bottom, or in the panel?" for the genre's own UI.
 ##   Options > HUD opens the same placing for every piece on screen (edit()).
 ##
 ## M64.3 (PLAN v10.1 0.11.1 decisions 4-5, 0.11.3): the HUD passes. These are asks of the sim now
@@ -61,7 +61,7 @@ const P3_LINE := {&"hp": "your life.", &"count": "your kills.", &"dash": "your d
 ## the hand's dock, Auto's cartridges always stay in the panel.
 const P4_PIECES := {&"hand": [&"genre"], &"items": [&"genre"], &"ammo": [&"genre", &"ammo"]}
 const P4_LINES := {
-	&"hand": {&"genre": ["your hand: two cards. the one you shoot, and the one waiting. 1 and 2 swap them.",
+	&"hand": {&"genre": ["your hand: two cards. the one you shoot, and the one waiting. 1 and 2 swap them. q too.",
 			"and the pack gauge beside it: six kills fill it, a full one is a pack. it rides with the hand."]},
 	&"items": {&"genre": ["the xp bar: gems fill it, and a full bar is a level. a level is a pick.",
 			"the cartridges are what you carry. they live in the panel."]},
@@ -87,9 +87,9 @@ const Q_PIECE := {
 	&"ammo": "here's your ammo. where does it go?",
 }
 const Q_GENRE := {
-	&"hand": "here's your hand of cards. a strip at the bottom, or in the panel?",
-	&"items": "here's your xp bar. a strip at the bottom, or in the panel?",
-	&"ammo": "and the gun: a strip at the bottom, or in the panel?",
+	&"hand": "here's your hand of cards. a strip over the arena's bottom, or in the panel?",
+	&"items": "here's your xp bar. a strip over the arena's bottom, or in the panel?",
+	&"ammo": "and the gun: a strip over the arena's bottom, or in the panel?",
 }
 const A_PLACED := "got it."
 const A_MERGED := "same corner: they share one plate now."
@@ -103,7 +103,7 @@ const LAYOUT_PITCH := {
 const LAYOUT_LINE := {&"bottom": "down here it is.", &"top": "up top. nice view.", &"side": "a column of my own. cozy."}
 const PLACE_LABEL := {&"on_player": "around you", &"in_panel": "the panel", &"plate_tl": "top left",
 		&"plate_tr": "top right", &"plate_bl": "bottom left", &"plate_br": "bottom right",
-		&"strip": "a strip at the bottom"}
+		&"strip": "a strip over the arena's bottom"}   # M64.5 (G2): it overlays the play area
 const GENRE_LABEL := {&"hand": "HAND + PACKS", &"items": "XP BAR", &"ammo": "GUN + ROUNDS"}
 const ZONE := Vector2(250, 110)   ## a corner's drop zone, design px
 const NEAR := 150.0               ## a drop this close to a zone's centre still lands in it (design px)
@@ -512,8 +512,9 @@ func piece_box(p: StringName) -> Rect2:
 			var top := int(rows.get(key.get(p, ""), -1))
 			if top < 0:
 				return r
-			var a := _a()
-			return Rect2(r.position.x, r.position.y + top * a, r.size.x, 14.0 * a)
+			var a := _a() * float(vit.call(&"scale_k"))   # M64.5: the panel's pieces at their drawn size
+			var o: Vector2 = vit.call(&"content_origin")
+			return Rect2(r.position.x, o.y + top * a, r.size.x, 14.0 * a)
 	elif at == HudStyle.ON_PLAYER:
 		return zone_of(HudStyle.ON_PLAYER, p)
 	return Rect2()
@@ -1239,16 +1240,29 @@ func _draw_arrange() -> void:
 		var tip := "drag a piece where you want it (or click it, then a place)"
 		if moving_again:
 			tip = "drag an outlined piece. confirm in the chat."
-		var tw := 640.0 * s
-		var box := Rect2(v.get_center().x - tw * 0.5, v.position.y + 140.0 * s, tw, 30.0 * s)
+		var box := tip_box(tip, size)
+		var ts := RailFrame.fit(tip, size, box.size.x - 24.0 * s, false, 9)
 		draw_rect(box, Color(CabinetArt.c(&"ink"), 0.8))
-		RailFrame.text(self, Vector2(box.position.x, box.position.y + (box.size.y - size) * 0.5 - s), tip, size,
+		RailFrame.text(self, Vector2(box.position.x, box.position.y + (box.size.y - ts) * 0.5 - s), tip, ts,
 				CabinetArt.c(&"mint_hi"), false, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
 	if held != &"":
 		_draw_ghost(ghost, held, 2.0)
 	elif _fly >= 0.0:
 		var k := clampf(_fly / FLY_S, 0.0, 1.0)
 		_draw_ghost(_fly_from.lerp(_fly_to, 1.0 - pow(1.0 - k, 3.0)), _fly_piece, 2.0 - k)
+
+
+## M64.5 (the flow review's rework tip and P3 tray tip): the tip's box, wide enough for its line
+## (the text shrinks to fit when the view is narrow, never cut by the box), in the view's upper part,
+## or its lower part when the player's ring would sit under it.
+func tip_box(tip: String, size: int) -> Rect2:
+	var s := _s()
+	var v := view_rect()
+	var tw := minf(v.size.x - 40.0 * s, maxf(640.0 * s, RailFrame.text_w(tip, size, false) + 48.0 * s))
+	var box := Rect2(v.get_center().x - tw * 0.5, v.position.y + 140.0 * s, tw, 30.0 * s)
+	if box.intersects(zone_of(HudStyle.ON_PLAYER).grow(24.0 * s)):
+		box.position.y = v.end.y - 200.0 * s
+	return box
 
 
 ## M64.4: a dashed outline (a rework's draggable pieces).

@@ -570,6 +570,12 @@ func footer() -> String:
 	return "%s   %s" % ["  ".join(keys), what]
 
 
+## M64.5 (G1): the genre's pieces sit in a strip over the view's bottom edge: the footer (the focused
+## card's line, the keys) goes above the front row instead of over the hand.
+func footer_above() -> bool:
+	return frame != null and is_instance_valid(frame) and frame.has_method(&"genre_strip") and bool(frame.call(&"genre_strip"))
+
+
 ## Card i of an n-card front row.
 func card_rect(i: int, n: int) -> Rect2:
 	var w := n * CabinetCard.W + (n - 1) * GAP
@@ -814,6 +820,8 @@ func _draw_stage() -> void:
 		var width := v.size.x - 16 * a
 		var x := v.position.x + 8 * a
 		var fy := v.position.y + (ROW_Y + CabinetCard.H + 3) * a
+		if footer_above():   # M64.5 (the flow review's G1): never over a hand in the strip
+			fy = v.position.y + (ROW_Y - 22) * a
 		var detail := focus_detail()
 		if detail != "":
 			var ds := RailFrame.fit(detail, small, width, false, 11)

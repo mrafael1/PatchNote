@@ -223,6 +223,8 @@ const STAGE_SETS_DIR := "res://levels/stages/"
 ## "To be continued"). A dev jump (--session=, the bot's --only=) still plays its data.
 ## Empty = a playable session. The real session's milestone clears it (M47 for S7).
 @export var cooking: PackedStringArray = []
+## M64.5: a runtime copy that roams the road's end (CampaignDB.roam_session; never saved as data).
+var roam := false
 ## M47 (D2): progress lines the stage card shows before its title when it plays before this
 ## session (the AI cooking it, a short beat; S7). Empty = the plain card.
 @export var cook_beat: PackedStringArray = []

@@ -669,7 +669,7 @@ func _draw() -> void:
 	var head: Rect2 = p.header
 	if has_head():
 		CabinetArt.draw9_rect(self, &"chat_head", head, a)
-		var ver := String(frame.call(&"marquee_version"))
+		var ver := String(frame.call(&"chat_version"))
 		var plate_w := ceili((text_w(ver) + 6.0 * a) / a)
 		var plate := Rect2(Vector2(head.end.x - (2 + plate_w) * a, head.position.y + a), Vector2(plate_w, 12) * a)
 		CabinetArt.draw9_rect(self, &"plate_gold", plate, a)

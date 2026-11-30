@@ -7,14 +7,14 @@
 script = ExtResource("2")
 id = &"survival"
 title = "Survival"
-line = "scavenger. good. i'll hide guns everywhere."
+line = "survival. good. i'll hide guns everywhere."
 tape = &"genre_survival"
 
 [resource]
 script = ExtResource("1")
 id = &"path_survival"
 title = "Path: Survival (scavenger)"
-pitch = "Scavenge. Guns on the ground, ammo runs out, kills heal you."
+pitch = "Scavenge. A revolver that never runs dry, found guns that do. Kills heal you."
 kind = &"path"
 tags = Array[StringName]([&"path"])
 take = SubResource("take")

@@ -375,6 +375,9 @@ func _process(delta: float) -> void:
 
 
 ## One tick of speech; tests call it with a chosen delta.
+var _read_for := 0.0   ## M64.5: seconds the typed line has been read
+
+
 func step(delta: float) -> void:
 	if _current == null:
 		if not _queue.is_empty():
@@ -397,6 +400,11 @@ func step(delta: float) -> void:
 		return
 	if not Input.is_key_pressed(KEY_TAB):
 		_hold -= delta
+		_read_for += delta
+	# M64.5 (owner, "lines a tad late"): another line waits: the one on screen is read for the short
+	# busy time only (SessionRunner.busy_seconds), so a backlog never builds up behind it.
+	if not _queue.is_empty() and _read_for >= SessionRunner.busy_seconds(_current.text):
+		_hold = 0.0
 	if _hold <= 0.0:
 		_end_line()
 		_next()
@@ -416,6 +424,7 @@ func _start(line: Line, priority: int) -> void:
 	_chars = 0.0
 	_shown_for = 0.0
 	_hold = SessionRunner.read_seconds(line.text)
+	_read_for = 0.0
 	shown.append(line.text)
 	_label.text = clamp_text(line.text)
 	_label.visible_characters = 0
