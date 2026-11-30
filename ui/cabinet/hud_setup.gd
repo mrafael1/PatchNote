@@ -141,6 +141,20 @@ func auto_on() -> bool:
 	return h != null and h.has_method(&"flows_live") and bool(h.call(&"flows_live"))
 
 
+## M64.2 (PLAN v10.1 0.11.1 decision 4, P2's stand-in): the layout cards may open by themselves: as
+## auto_on(), or with the cabinet still off while the look's UI waits for this very answer (the
+## look landed inside the flat dev desktop; the pick lands the frame).
+func layout_on() -> bool:
+	if auto_on():
+		return true
+	if frame == null or not is_instance_valid(frame) or game == null or not is_instance_valid(game) or not Skins.ui_waiting():
+		return false
+	if force:
+		return true
+	var h: Node = frame.host
+	return h != null and h.has_method(&"flows_live") and bool(h.call(&"flows_live"))
+
+
 func is_open() -> bool:
 	return step != IDLE
 
@@ -151,7 +165,7 @@ func holding() -> bool:
 
 
 func _on_ask_opened(f: Fork) -> void:
-	if f == null or f.id != FORK or _layout_asked or not auto_on():
+	if f == null or f.id != FORK or _layout_asked or not layout_on():
 		return
 	var asks := game.get(&"flow_asks") as FlowAsks
 	if asks == null or asks.times_asked(FORK) > 1:
@@ -235,6 +249,9 @@ func pick_layout(i: int) -> void:
 	Settings.commit()
 	_drop_layout_row()
 	step = IDLE
+	# M64.2 (PLAN v10.1 0.11.1 decision 4): the game HUD lands on this answer: the frame, the chat
+	# and the mascot take the look now, in the layout just picked (nothing when they already had).
+	Skins.land_ui()
 	var t: Variant = frame.host.get(&"terminal") if frame != null and frame.host != null else null
 	if t != null and is_instance_valid(t):
 		(t as Node).call(&"you_said", String(LAYOUT_NAME[id]).to_lower())

@@ -345,28 +345,20 @@ func _save_index() -> int:
 
 ## M62a: the first session at or after index i that plays on the save's road (a road chapter
 ## off the road, or one already done, is passed by).
-## M63b: reaching the gameplay items (the item chapters, side by side in the list) plays the next
-## one due in the save's G2 order (next_item_index), wherever it sits among them; none left, the
-## list goes on after them. `exclude`: a chapter being completed (not in `done` yet).
+## M64.2 (PLAN v10.1 0.11.1 decision 1): the gameplay items play in list order (the dash, the
+## enemies, then the genre's show; G2's saved order is not read here). `exclude`: a chapter being
+## completed (not in `done` yet). When it sits among the item chapters the walk starts again at the
+## first of them: an older save that played them in its own G2 order may have left one behind it.
 func _on_road_from(i: int, shipping: Array[StringName] = [], exclude: StringName = &"") -> int:
-	var from := session(index_of(exclude)) if exclude != &"" else null
-	if from != null and from.item != &"":
-		# an item chapter just done: the next item may sit before it in the list (G2's order)
-		var k := next_item_index(shipping, exclude)
-		if k >= 0:
-			return k
-		i = maxi(i, _items_end() + 1)
+	var at := index_of(exclude) if exclude != &"" else -1
+	if at >= 0 and at >= _items_start() and at <= _items_end():
+		i = _items_start()
 	while session(i) != null:
-		if session(i).item != &"":
-			var j := next_item_index(shipping, exclude)
-			if j >= 0:
-				return j
-			i = _items_end() + 1
+		var s := session(i)
+		if exclude != &"" and (s.id == exclude or s.replaced_by == exclude):
+			i += 1   # the chapter being completed, or one it replaces (not in `done` yet)
 			continue
-		if exclude != &"" and session(i).replaced_by == exclude:
-			i += 1   # the chapter being completed replaces it (S4 after the map's), not in `done` yet
-			continue
-		if _due(session(i), shipping):
+		if _due(s, shipping):
 			return i
 		i += 1
 	return i
@@ -374,6 +366,8 @@ func _on_road_from(i: int, shipping: Array[StringName] = [], exclude: StringName
 
 ## M62a: session s plays now: not a road chapter, or one on the save's road not done yet.
 func _due(s: SessionDef, shipping: Array[StringName] = []) -> bool:
+	if s.off_road:
+		return false   # M64.2: out of the flow (the map's chapter, S4); a jump or a save at it plays it
 	if replaced(s):
 		return false   # M63a: a branch chapter done took its place (S7's tastes after G1)
 	if s.road == &"":
@@ -548,6 +542,12 @@ func play_list() -> Array[SessionDef]:
 	var out: Array[SessionDef] = []
 	var items := item_chapters()
 	var ordered: Array[SessionDef] = []
+	if start_order().is_empty():
+		# M64.2: no G2 any more: a save that never answered it shipped in the campaign's order.
+		for s in campaign.sessions:
+			if s != null:
+				out.append(s)
+		return out
 	for item in start_order():
 		var s := item_chapter(item)
 		if s != null and not s in ordered:
@@ -566,6 +566,14 @@ func play_list() -> Array[SessionDef]:
 	return out
 
 
+## M64.2: the index of the first item chapter (-1: none).
+func _items_start() -> int:
+	for i in size():
+		if session(i).item != &"":
+			return i
+	return -1
+
+
 ## M63b: the index of the last item chapter (-1: none).
 func _items_end() -> int:
 	var end := -1
@@ -579,8 +587,8 @@ func _items_end() -> int:
 ## unanswered in the save (and not about to ship): a save that already has the item (an older one
 ## that picked its dash at B6) passes it by.
 func item_ready(s: SessionDef, shipping: Array[StringName] = []) -> bool:
-	if s == null or s.item == &"" or String(s.id) in (SaveGame.campaign().get("done", []) as Array) or replaced(s):
-		return false
+	if s == null or s.item == &"" or s.off_road or String(s.id) in (SaveGame.campaign().get("done", []) as Array) or replaced(s):
+		return false   # M64.2: an off-road item (the map) is never ready
 	if s.asked_forks().is_empty():
 		# M63c (G6, the genre's show asks nothing): ready once the genre is picked (or about to ship),
 		# unless the save already played a session it replaces (an older save past S8 passes it by).
@@ -598,20 +606,13 @@ func item_ready(s: SessionDef, shipping: Array[StringName] = []) -> bool:
 	return false
 
 
-## M63b (G2 -> G3-G5): the index of the item chapter that plays next, in the save's order
-## (start_order(), the places about to ship read too; no G2 answer: list order), or -1 when none is
-## left. `exclude`: the chapter being completed.
+## M63b (G3-G6): the index of the item chapter that plays next, or -1 when none is left.
+## M64.2 (PLAN v10.1 0.11.1 decision 1): in list order (the dash, the enemies, the genre's show),
+## whatever G2 order an older save holds; the off-road map is never one. `exclude`: the chapter
+## being completed.
 func next_item_index(shipping: Array[StringName] = [], exclude: StringName = &"") -> int:
-	var order := start_order(shipping)
 	for s in item_chapters():
-		if not s.item in order:
-			order.append(s.item)
-	var from := get_session(exclude) if exclude != &"" else null
-	if from != null and from.item in order:
-		order = order.slice(order.find(from.item) + 1)   # only the items after it (a walk never loops back)
-	for item in order:
-		var s := item_chapter(item)
-		if s != null and s.id != exclude and item_ready(s, shipping):
+		if s.id != exclude and item_ready(s, shipping):
 			return index_of(s.id)
 	return -1
 
@@ -648,7 +649,8 @@ func _item_order_problems(c: CampaignDef) -> Array[String]:
 		first = i if first < 0 else first
 		last = i
 	for i in range(maxi(first, 0), last + 1):
-		if c.sessions[i] != null and c.sessions[i].item == &"":
+		# M64.2: a road chapter may sit among them (the gameplay road's look, before the genre's show)
+		if c.sessions[i] != null and c.sessions[i].item == &"" and c.sessions[i].road == &"":
 			out.append("campaign: %s sits among the item chapters" % c.sessions[i].id)
 	return out
 
@@ -660,6 +662,8 @@ func _item_order_problems(c: CampaignDef) -> Array[String]:
 func plays(s: SessionDef) -> bool:
 	if s == null or not on_road(s):
 		return false
+	if s.off_road:
+		return String(s.id) in (SaveGame.campaign().get("done", []) as Array)   # M64.2: only if it was played
 	if s.replaced_by != &"":
 		return not plays(get_session(s.replaced_by))
 	var done := SaveGame.campaign().get("done", []) as Array

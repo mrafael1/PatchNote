@@ -1,3 +1,19 @@
+# Next playtest (G15b): M64.2, the road straightened, on top of M64.1
+
+Start a new game (or `--autostart`); the road after "how it looks / how it plays" changed.
+- **No "where do we start?".** After the genre pick the AI says "the dash first. then something to dash away from." and builds the dash, then the enemies.
+- **No map chapter, no S4.** The arena stays the plain box until "The wrong slider" (S5), which has its walls and its gravity gag again.
+- **The look does not touch the HUD.** Pick Pixel: the room, you, the shots and the enemies turn Pixel inside the dev desktop window. The window, the chat and the Blob stay as they were. "do you like it?" and FLAT work there.
+- **The frame lands on the first HUD question.** "first: where do i sit while you play?" (BOTTOM / TOP / SIDE COLUMN) is asked on the dev desktop; on your pick the cabinet, the camera and the chat fade in. Then the HUD questions as in M62c.
+- **Your genre is shown after the HUD, on both roads.** How it plays first: genre, dash, enemies, then "your genre next. ...I can't explain it on this HUD.", the look, the HUD, then the show. How it looks first: the look and the HUD, "it's prettier. there is still no game in here.", genre, dash, enemies, then the show.
+- **The show plays its animations.** Arcade: all four of the AI's packs drop, tear and deal a card into your hand (three used to be a line of text), then the fuse. Auto: the gems, the level-up cards, EVOLVE. Survival: the reload, the crate, the found gun.
+- **The look is asked once.** Stage 2 no longer opens on a second look chapter; "Fresh paint" (S9) opens it and asks the level layout.
+- The version reads v0.7.0 at the end of Stage 1 (it was v0.8.0: the map's step is gone).
+
+One-liners (defaults taken): the frame landing on the BOTTOM / TOP / SIDE pick: right moment? Four pack openings in the Arcade show: good, or too many pauses? S5's gravity is back because the map's glitch is gone: fine for now? An old save's "where do we start?" order is no longer followed: fine? v0.7.0 at the end of Stage 1: fine? My new lines: edit any.
+
+---
+
 # Next playtest (G15): M64.1, one mascot and cards that follow the look, on top of M64
 
 A small patch on your two notes after M64. Nothing in play changed.

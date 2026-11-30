@@ -96,6 +96,12 @@ static var _glitch_kind: StringName = &""
 static var _glitch_until := -1.0
 static var disabled := false     ## `--skins=off`: no look for the whole process
 static var _by_session := false  ## the current skin was put on by a session (apply_session)
+## M64.2 (PLAN v10.1 0.11.1 decision 4, P1): the look's landing does not touch the game HUD. While
+## held, the frame, the chat and the mascot (UI_IDS) are not drawn by the look whatever is revealed:
+## the bodies, the shots and the room are Pixel inside the flat dev desktop. land_pixel() holds
+## them; land_ui() (the layout answer, P2) lets them land; a boot, a swap or FLAT clears the hold.
+static var ui_held := false
+const UI_IDS: Array[StringName] = [&"ui_panel", &"ui_panel_lit", &"mascot"]
 
 
 ## The Pixel skin, baked on first use.
@@ -115,7 +121,8 @@ static func use(skin: ArtSkin, root: Node = null) -> void:
 	if disabled:
 		skin = null
 	_by_session = false
-	var was_all := _all and _morph.is_empty() and _glitch_kind == &""
+	var was_all := _all and _morph.is_empty() and _glitch_kind == &"" and not ui_held
+	ui_held = false
 	_all = true
 	revealed.clear()
 	_morph.clear()
@@ -288,6 +295,8 @@ static func cell_hash(cx: int, cy: int) -> int:
 ## True when `id` is drawn by the current skin (a look is on and the id is revealed). Every
 ## hook's tier-0 path runs when this is false.
 static func is_on(id: StringName) -> bool:
+	if ui_held and id in UI_IDS:
+		return false   # M64.2: the game HUD waits for its own pass
 	return current != null and (_all or revealed.has(id))
 
 
@@ -301,15 +310,17 @@ static func on(id: StringName) -> ArtSkin:
 static func role_on(role: StringName) -> bool:
 	if current == null:
 		return false
+	var id: StringName = ROLE_ID.get(role, &"")
+	if ui_held:   # M64.2: the UI's roles, and the roles that follow `all`, stay flat with the desktop
+		return id != &"" and not id in UI_IDS and (_all or revealed.has(id))
 	if _all:
 		return true
-	var id: StringName = ROLE_ID.get(role, &"")
 	return id != &"" and revealed.has(id)
 
 
 ## True while every id is revealed (no manual reveal pending).
 static func all_on() -> bool:
-	return current != null and _all
+	return current != null and _all and not ui_held
 
 
 ## The ids a `skin` cue target names: a group, an enemy id or a sprite id of a group;
@@ -459,6 +470,7 @@ static func apply_session(session: Resource, picked: StringName = &"") -> void:
 		manual = false
 	elif picked == &"flat":
 		want = &""
+	ui_held = false   # M64.2: a boot never holds the UI (a save past its look chapter has its frame)
 	if want == &"pixel":
 		if current != pixel():
 			_swap(pixel(), null)
@@ -484,9 +496,27 @@ static func land_pixel() -> void:
 		return
 	_by_session = true
 	var fresh := current != pixel()
+	ui_held = true   # M64.2 (P1): the frame, the chat and the mascot wait for land_ui()
 	reset_reveal(true)   # nothing drawn by it before it is on (no full-look frame)
 	if fresh:
 		_swap(pixel(), null)
+
+
+## M64.2 (PLAN v10.1 0.11.1 decision 4, P2): the look's frame, chat and mascot are waiting for the
+## game HUD pass (a look landed by land_pixel, the UI still held).
+static func ui_waiting() -> bool:
+	return current != null and ui_held
+
+
+## M64.2 (P2): the game HUD lands: the frame, the chat and the mascot take the look, with the
+## reveal a `skin ui` cue always had (the hub's skin_changed: the host swaps the desktop for the
+## cabinet, which fades in). Nothing when they are not held.
+static func land_ui() -> void:
+	if not ui_held:
+		return
+	ui_held = false
+	if current != null:
+		_redraw(null, true)
 
 
 ## M62a (A1's FLAT): no look. The flat dev desktop and the flat shapes come back.

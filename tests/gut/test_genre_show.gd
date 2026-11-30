@@ -79,10 +79,17 @@ func _after_g2(order: Array[StringName]) -> void:
 	CampaignDB.complete(CampaignDB.get_session(GENRE), ChangeDB.get_change(&"path_auto"), more)
 
 
-func test_the_show_plays_in_its_g2_slot() -> void:
+func test_the_show_plays_last_after_the_look_whatever_g2_said() -> void:
+	# M64.2: an older save that put the genre first in G2 still gets the dash, the enemies and
+	# the look before the show (the HUD comes before the genre is explained).
 	_after_g2([&"genre", &"enemies", &"map", &"dash"] as Array[StringName])
-	assert_eq(CampaignDB.current().id,
-			SHOW, "genre first in G2: the show plays first")
+	assert_eq(CampaignDB.current().id, &"s1_dash", "the fixed order, not G2's")
+	CampaignDB.complete(CampaignDB.get_session(&"s1_dash"), ChangeDB.get_change(&"dash_classic"),
+			[ChangeDB.get_change(&"dashdir_aim")] as Array[Change])
+	CampaignDB.complete(CampaignDB.get_session(&"s1_enemies"), ChangeDB.get_change(&"enemy_tank"))
+	assert_eq(CampaignDB.current().id, &"s1_look_late", "the look before the show")
+	CampaignDB.complete(CampaignDB.get_session(&"s1_look_late"), ChangeDB.get_change(&"look_pixel"))
+	assert_eq(CampaignDB.current().id, SHOW)
 
 
 func test_a_save_past_s8_passes_the_show_by() -> void:
@@ -107,11 +114,11 @@ func test_a_rigged_pack_draws_nothing() -> void:
 	assert_eq(RunState.pack_rng.state, before, "no pack_rng draw")
 	assert_eq(offer.cards.size(), 1)
 	assert_eq([offer.cards[0].id, offer.cards[0].kind, int(offer.cards[0].rank)], [&"shotgun", &"new", 3])
-	assert_true(PathRunner.toast_pack(offer, lo), "a 1-card rigged pack applies at once")
+	assert_false(PathRunner.toast_pack(offer, lo), "M64.2: a stacked pack opens in the panel, never a toast")
 	lo.slots.append(Weapon.new(WeaponDB.get_weapon(&"shotgun"), 3, lo.curve))
 	var full: PickOffer = pr.call(&"_rigged_offer", lo, PackedStringArray(["laser:4"]))
 	assert_eq(int(full.cards[0].get("replace", -1)), 0, "a full hand: the lowest card goes")
-	assert_true(PathRunner.toast_pack(full, lo), "and it still applies at once")
+	assert_false(PathRunner.toast_pack(full, lo), "and it opens too")
 	var up: PickOffer = pr.call(&"_rigged_offer", lo, PackedStringArray(["shotgun:5"]))
 	assert_eq([up.cards[0].kind, int(up.cards[0].rank), up.cards[0].get("rig", false)], [&"upgrade", 5, true])
 	pr.free()

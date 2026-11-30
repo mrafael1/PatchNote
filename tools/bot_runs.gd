@@ -1757,6 +1757,9 @@ static func pack_choice(panel: Node, lo: Node, probe: String) -> int:
 		return -1
 	if cards.is_empty():
 		return -1
+	# M64.2: the AI's stacked 1-card pack (G6's show) opens in the panel now and has one answer.
+	if bool(offer.get(&"rigged")) and cards.size() == 1 and (offer.get(&"fuse") as Dictionary).is_empty():
+		return 0
 	if probe == "first_pick":
 		return 0
 	if probe != "no_fuse" and not (offer.get(&"fuse") as Dictionary).is_empty():

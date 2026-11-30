@@ -88,13 +88,13 @@ func test_the_genre_chapter_and_its_forks_are_whole() -> void:
 	assert_eq(s.problems(), [] as Array[String])
 	assert_true(s.flow)
 	assert_eq(s.road, &"both", "it plays on either road")
-	assert_eq(s.asked_forks(), [&"fork_path", &"fork_start"] as Array[StringName], "G1, then G2")
-	assert_eq(s.beats, PackedStringArray(["g1_genre", "g2_start"]))
+	assert_eq(s.asked_forks(), [&"fork_path"] as Array[StringName], "G1 alone (M64.2: no G2)")
+	assert_eq(s.beats, PackedStringArray(["g1_genre"]))
 	for b in s.beats:
 		assert_true(b in CampaignDB.BEATS)
 	assert_eq(s.bump, &"minor", "the genre stands in for S7's Stage 2 bump")
 	assert_eq(CampaignDB.index_of(GENRE), CampaignDB.index_of(LOOK1) + 1, "after the look's chapter, before S4")
-	assert_eq(CampaignDB.index_of(&"s1_enemies"), CampaignDB.index_of(GENRE) + 1, "M63b: then the items, then S4")
+	assert_eq(CampaignDB.index_of(&"s1_dash"), CampaignDB.index_of(GENRE) + 1, "M63b: then the items (M64.2: the dash first)")
 	assert_eq(CampaignDB.problems(), [] as Array[String], "fork_path asked by G1 and by S7, which it replaces")
 	var path := ChangeDB.get_fork(&"fork_path")
 	assert_eq(ChangeDB.fork_problems(path), [] as Array[String])
@@ -138,8 +138,8 @@ func test_gameplay_first_plays_the_genre_right_after_x1() -> void:
 	_after_x1(&"road_gameplay")
 	assert_eq(CampaignDB.current().id, GENRE, "G1 right after X1")
 	CampaignDB.complete(CampaignDB.get_session(GENRE), ChangeDB.get_change(&"path_auto"))
-	assert_eq(CampaignDB.current().id, &"s1_enemies", "then the items (M63b; no order shipped: list order)")
-	assert_eq(SaveGame.campaign_beat(), "g2_start")
+	assert_eq(CampaignDB.current().id, &"s1_dash", "then the items (M64.2: the dash first)")
+	assert_eq(SaveGame.campaign_beat(), "g1_genre")
 	assert_eq(CampaignDB.number_of(CampaignDB.get_session(S4)), 4, "S4 is still S4")
 
 
@@ -149,7 +149,7 @@ func test_assets_first_plays_the_genre_right_after_the_look() -> void:
 	CampaignDB.complete(CampaignDB.get_session(LOOK1), ChangeDB.get_change(&"look_pixel"))
 	assert_eq(CampaignDB.current().id, GENRE, "then G1, right after A6")
 	CampaignDB.complete(CampaignDB.get_session(GENRE), ChangeDB.get_change(&"path_survival"))
-	assert_eq(CampaignDB.current().id, &"s1_enemies", "M63b: then the items")
+	assert_eq(CampaignDB.current().id, &"s1_dash", "M63b: then the items (M64.2: the dash first)")
 
 
 func test_s7_is_passed_by_once_the_genre_is_picked_and_its_door_beat_moves_to_s8() -> void:
@@ -215,54 +215,24 @@ func test_g1_shows_three_genre_cards_with_their_tapes() -> void:
 	assert_true(_heard(g, said, "auto!"), "the take line")
 
 
-func test_g2_orders_the_four_items_and_the_last_is_implied() -> void:
-	SaveGame.go_inert()
-	var g := await _game(GENRE)
-	await _until_open(g)
-	await _answer(g, &"path_survival")
-	assert_gte(await _until_open(g), 0, "G2 opens")
-	assert_eq(g.flow_asks.fork.id, &"fork_start")
-	assert_eq(g.flow_asks.options.size(), 4)
-	assert_eq(g.choice_row.cards[3].title_text(), "SURVIVAL", "the genre card is named after the pick")
-	await _answer(g, &"order_map")
-	assert_gte(await _until_open(g), 0, "asked again")
-	assert_eq(g.flow_asks.fork.id, &"fork_start")
-	assert_eq(_ids(g.flow_asks.options), [&"order_enemies", &"order_dash", &"order_genre"] as Array[StringName],
-			"three left, the map gone")
-	assert_eq(g.flow_asks.question_of(g.flow_asks.fork), "and then?")
-	await _answer(g, &"order_genre")
-	assert_gte(await _until_open(g), 0)
-	assert_eq(_ids(g.flow_asks.options), [&"order_enemies", &"order_dash"] as Array[StringName], "two left")
-	await _answer(g, &"order_dash")
-	for i in 30:
-		await wait_physics_frames(1)
-		assert_false(g.flow_asks.is_open(), "no fourth ask: the last one is implied")
-	assert_eq(_ids(g.flow_asks.shipped_picks()), [&"path_survival", &"order_map", &"order_genre", &"order_dash",
-			&"order_enemies"] as Array[StringName], "the genre, then every place in order")
-	assert_eq(g.flow_asks.asked.size(), 4, "four asks answered")
-	var log := DebriefScreen.changelog(RunState.session, g.flow_asks.first_pick(), g.flow_asks.more_picks())
-	assert_false(str(log).contains("Plan:"), "the order is a plan, not a changelog line")
-	CampaignDB.complete(RunState.session, g.flow_asks.first_pick(), g.flow_asks.more_picks())
-	assert_eq(CampaignDB.start_order(), [&"map", &"genre", &"dash", &"enemies"] as Array[StringName])
-	assert_eq(ChangeDB.get_fork(&"fork_path").answer().id, &"path_survival", "the genre is saved")
-	assert_eq(SaveGame.campaign_beat(), "g2_start")
-
-
-func test_the_chapter_ends_on_its_own_after_g2_with_its_closing_line() -> void:
+func test_g2_is_never_asked_and_the_chapter_ends_after_the_genre() -> void:
+	# M64.2 (PLAN v10.1 0.11.1 decision 1): the order is fixed; the chapter is G1 and its closing line.
 	SaveGame.go_inert()
 	var g := await _game(GENRE)
 	var said: Array[String] = []
 	g.session_runner.line_said.connect(func(l: Line) -> void: said.append(l.text))
-	for id in [&"path_arsenal", &"order_enemies", &"order_map", &"order_dash"]:
-		assert_gte(await _until_open(g), 0, "%s's ask opens" % id)
-		await _answer(g, id)
-	assert_true(_heard(g, said, "that's the plan"), "the closing line is said in the chapter")
+	assert_gte(await _until_open(g), 0, "G1 opens")
+	await _answer(g, &"path_survival")
 	for i in 400:
+		assert_false(g.flow_asks.is_open(), "no second ask: nobody asks where to start")
 		if g.session_over():
 			break
 		await wait_physics_frames(1)
-	assert_true(g.session_over(), "the chapter ends after its last answer")
+	assert_true(g.session_over(), "the chapter ends after its one answer")
 	assert_eq(g.session_outcome(), &"won")
+	assert_true(_heard(g, said, "the dash first"), "the closing line names the fixed order")
+	assert_eq(_ids(g.flow_asks.shipped_picks()), [&"path_survival"] as Array[StringName])
+	assert_eq(g.flow_asks.asked.size(), 1)
 	assert_eq(CampaignDB.start_order(), [] as Array[StringName], "nothing saved before the chapter ships")
 
 

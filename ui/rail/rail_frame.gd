@@ -51,10 +51,12 @@ static func wanted(p_host: Node) -> bool:
 ## The host's one call (skin change, attach, chapter in / out): returns the frame (built on
 ## first need) with its state matching wanted().
 ## M48.6a: `kind` is the frame's script (GameHost builds the CabinetFrame; default the rail).
-static func sync(p_host: Node, frame: RailFrame, kind: Script = null) -> RailFrame:
+## M64.2: `early` builds the frame before it is wanted, kept off (the cabinet's HUD setup asks its
+## layout question on the flat desktop, while the look's UI still waits: Skins.ui_waiting).
+static func sync(p_host: Node, frame: RailFrame, kind: Script = null, early := false) -> RailFrame:
 	var want := wanted(p_host)
 	if frame == null:
-		if not want:
+		if not want and not early:
 			return null
 		frame = (kind.new() as RailFrame) if kind != null else RailFrame.new()
 		frame.host = p_host

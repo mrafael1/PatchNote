@@ -113,9 +113,18 @@ func _exit_tree() -> void:
 			d.queue_free()
 
 
+var _binding: Node = null   # the game a bind() is moving to (see unbind)
+
+
 func set_on(want: bool) -> void:
 	if want:
 		_ensure_parts()
+	elif Skins.ui_waiting():
+		# M64.2 (PLAN v10.1 0.11.1 decision 4): the look landed without the game HUD. The cabinet
+		# stays off, but its HUD setup is there to ask the layout on the flat desktop; the answer
+		# lands the frame (HudSetup.pick_layout -> Skins.land_ui).
+		_ensure_setup()
+		setup.call(&"bind", host.get(&"game"))
 	elif setup != null and is_instance_valid(setup):
 		setup.call(&"close")   # M62c: the cabinet goes: nothing of it keeps asking
 	super(want)
@@ -213,13 +222,17 @@ func _ensure_parts() -> void:
 		pickups.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		host.add_child(pickups)
 		fresh = true
+	_ensure_setup()
+	if fresh:
+		_order_over_view()
+
+
+func _ensure_setup() -> void:
 	if setup == null or not is_instance_valid(setup):
 		setup = Setup.new()
 		setup.name = "HudSetup"
 		setup.set(&"frame", self)
 		host.add_child(setup)   # over everything of the host (it holds the screen while it asks)
-	if fresh:
-		_order_over_view()
 
 
 ## The glass right over the game view, the corner plate over the glass (both under the glitch
@@ -252,14 +265,18 @@ func _place_plate() -> void:
 
 ## M62c: the placing screen follows the live game (its asks and its HUD landing).
 func bind(g: Node) -> void:
+	_binding = g
 	super(g)
+	_binding = null
 	if setup != null and is_instance_valid(setup):
 		setup.call(&"bind", game)
 
 
 func unbind() -> void:
 	super()
-	if setup != null and is_instance_valid(setup):
+	# M64.2: the setup may already follow this game (bound early, the cabinet off, to ask the
+	# layout on the flat desktop): the frame landing mid-question must not reset it.
+	if setup != null and is_instance_valid(setup) and (_binding == null or setup.get(&"game") != _binding):
 		setup.call(&"bind", null)
 
 

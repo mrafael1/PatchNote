@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CampaignDef" load_steps=22 format=3]
+[gd_resource type="Resource" script_class="CampaignDef" load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://campaign/campaign_def.gd" id="1"]
 [ext_resource type="Script" path="res://campaign/session_def.gd" id="2"]
@@ -21,10 +21,11 @@
 [ext_resource type="Resource" path="res://campaign/sessions/s1_map.tres" id="map1"]
 [ext_resource type="Resource" path="res://campaign/sessions/s1_dash.tres" id="dash1"]
 [ext_resource type="Resource" path="res://campaign/sessions/s1_genre_show.tres" id="show1"]
+[ext_resource type="Resource" path="res://campaign/sessions/s1_look_late.tres" id="look1b"]
 
 [resource]
 script = ExtResource("1")
-sessions = Array[ExtResource("2")]([ExtResource("s0"), ExtResource("s1"), ExtResource("s2"), ExtResource("s3"), ExtResource("look1"), ExtResource("genre1"), ExtResource("enemies1"), ExtResource("map1"), ExtResource("dash1"), ExtResource("show1"), ExtResource("s4"), ExtResource("s5"), ExtResource("s6"), ExtResource("s7"), ExtResource("s8"), ExtResource("look2"), ExtResource("s9"), ExtResource("s10"), ExtResource("s11")])
+sessions = Array[ExtResource("2")]([ExtResource("s0"), ExtResource("s1"), ExtResource("s2"), ExtResource("s3"), ExtResource("look1"), ExtResource("genre1"), ExtResource("dash1"), ExtResource("enemies1"), ExtResource("map1"), ExtResource("look1b"), ExtResource("show1"), ExtResource("s4"), ExtResource("s5"), ExtResource("s6"), ExtResource("s7"), ExtResource("s8"), ExtResource("look2"), ExtResource("s9"), ExtResource("s10"), ExtResource("s11")])
 stage_titles = Dictionary[int, String]({
 1: "The prototype",
 2: "The shooter"

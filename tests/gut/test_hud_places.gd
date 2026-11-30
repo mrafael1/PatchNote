@@ -345,7 +345,7 @@ func _to_a4(live: bool) -> GameHost:
 			e.handled = true
 	h.relayout(Vector2(1600, 900))
 	var cab := h.rail as CabinetFrame
-	assert_true(cab.on, "the cabinet is on after Pixel")
+	assert_false(cab.on, "M64.2: the look landed without the frame: the cabinet waits for the HUD's first answer")
 	assert_not_null(cab.setup)
 	cab.setup.force = live
 	assert_gte(await _until_open(g), 0)

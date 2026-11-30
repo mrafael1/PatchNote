@@ -95,10 +95,10 @@ data (campaign/sessions/*.tres, devsession/, paths/), then regenerate.
 - at 14: (surprised) That's you. Why are they all you? Fixing!
 - at 19: (guilty) Upside down. They don't mind. I do.
 - at 24: (worried) Too much brick. One second.
-- at 29: (proud) There. That's us now.
+- at 27: (proud) There. Now it looks like a game in there.
 ### The landing again (after a no, then Pixel)
 - at 0.3: (happy) Again. Faster this time.
-- at 6.5: (proud) There. Same paint, quicker.
+- at 5.5: (proud) There. Same paint, quicker.
 ### The HUD lands (seconds after the HUD pick, M62b)
 - at 0.3: (happy) Health first.
 - at 3.5: (thinking) Then the dash.

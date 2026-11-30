@@ -1229,7 +1229,7 @@ func choose(i: int) -> void:
 	elif i < 0 or i >= offer.cards.size():
 		return
 	elif offer.pack and offer.cards[i].get("kind") == &"new" and offer.hand.size() >= offer.max_slots \
-			and offer.max_slots > 0:
+			and offer.max_slots > 0 and not (offer.rigged and offer.cards[i].has("replace")):   # M64.2: a rigged card names its slot
 		_replacing = i
 		_build()
 		_relock()
