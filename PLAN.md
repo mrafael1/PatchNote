@@ -420,7 +420,7 @@ Each is one PR and ends playable. Presentation milestones gate on "no ref change
 | M66 | **Minimal** | the look and its frame (the owner approved the mockup `looks_v10/minimal.html`; built: 6.68) |
 | M66.1 | **Minimal, finished** | the pieces M66 left in Pixel's drawings redrawn in paper: the big cards, the packs, the Auto cartridges and XP bar, the Survival dock, the gold lettering, the flat HUD over paper (built: 6.70) |
 | M67 | **Splat** | the look and its frame (the owner approved the mockup `looks_v10/splat_v2.html`; built: 6.71) |
-| M68 | **Clean-up** | the old sessions, the gate and the debrief removed; this plan archived and rewritten as one document |
+| M70 | **Clean-up** (was M68; renumbered 2026-11-30, M68 is Doors in 0.12) | the old sessions, the gate and the debrief removed; this plan archived and rewritten as one document |
 
 #### 0.10.6 Defaults (mine, to confirm at G15 or in review)
 
