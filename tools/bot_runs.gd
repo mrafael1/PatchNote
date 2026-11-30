@@ -105,6 +105,8 @@ extends SceneTree
 ##                                By default the bot here walks to the last enemies of a closed set.
 ##   --probe=human_open           (M50.7, measure only) a stacked pack is opened only every
 ##                                BotInput.HUMAN_OPEN_TICKS (8 s), a human's hoarding cadence
+##   --probe=save_gold            (M64.7, measure only) a stacked pack is asked for only once the
+##                                stack holds a gold pack or better (the panel session then opens all)
 ##   --probe=give_keep            (M50.2b) a give step always keeps the hand
 ##   --probe=give_swap            (M50.2b) a give step replaces the given card's recipe partner
 ##   (M50.2b) A give step is chosen by BotRuns.give_choice (shared with tools/run_hash.gd); the
@@ -229,7 +231,7 @@ var probe_arg := ""                          ## --probe (M45a): "" or afk; M46 n
 var fp_arg := false                          ## --fp (M46)
 var max_sessions := 0                        ## --max-sessions (M47): 0 = no limit
 const PROBES := ["afk", "no_switch", "first_pick", "no_pickup", "no_fuse", "skip_new", "human_pace", "human",
-		"random_picks", "no_evolve", "give_keep", "give_swap", "hoard", "nohunt", "human_open"]
+		"random_picks", "no_evolve", "give_keep", "give_swap", "hoard", "nohunt", "human_open", "save_gold"]
 ## M50.4b: human_pace's Auto level thresholds (PathDef.threshold_mult).
 const HUMAN_PACE_LEVELS := 1.5
 ## M50.1a: the packs a run should open (invincible; reported, the bot is a proxy).
@@ -646,6 +648,10 @@ func _run_only_condition(specs: PackedStringArray, cond: String, times := {}) ->
 		_bot_on(game)
 		if probe_arg != "":
 			game.player.input.set(&"probe", StringName(probe_arg))
+		if probe_arg == "save_gold":   # M64.7: open only once the stack holds a gold pack or better
+			game.player.input.set(&"open_when", func() -> bool:
+				var r: Node = game.get(&"path_runner")
+				return r != null and is_instance_valid(r) and r.has_method(&"stack_of") and int(r.call(&"stack_of", 1)) + int(r.call(&"stack_of", 2)) > 0)
 		dash_count.uses = 0
 		dash_count.misses = 0
 		dash_count.fizzles = 0
@@ -806,6 +812,7 @@ func _run_only_condition(specs: PackedStringArray, cond: String, times := {}) ->
 				# epic cards shown.
 				landed_text += " earned=%d opened=%d left=%d stack_peak=%d epics=%d" % [int(ar.earned), int(ar.opened),
 						int(ar.left), int(ar.stack_peak), int(ar.epics)]
+				landed_text += " golds=%d plats=%d" % [int(ar.golds), int(ar.plats)]   # M64.7: the merges
 				landed_text += " give=%s" % ar.give   # M50.2b: at the very end
 				# M50.3a: the launcher's mines laid / blown (after give=).
 				var laid: int = (run_state.get(&"run_log") as Array).filter(func(e: Dictionary) -> bool: return e.get("event") == &"mine_laid").size()
@@ -967,6 +974,10 @@ func _run_only_condition(specs: PackedStringArray, cond: String, times := {}) ->
 			",".join(arsenal_runs.map(func(r: Dictionary) -> String: return str(r.stack_peak))),
 			",".join(arsenal_runs.map(func(r: Dictionary) -> String: return str(r.max_rank))),
 			",".join(arsenal_runs.map(func(r: Dictionary) -> String: return str(r.epics)))])
+		# M64.7 (item 8): the packs melted into gold / platinum per seed.
+		print("[botrun] merges: %s golds_per_seed=%s plats_per_seed=%s" % [only,
+			",".join(arsenal_runs.map(func(r: Dictionary) -> String: return str(r.golds))),
+			",".join(arsenal_runs.map(func(r: Dictionary) -> String: return str(r.plats)))])
 	elif not arsenal_runs.is_empty():
 		var in_band := arsenal_runs.filter(func(r: Dictionary) -> bool: return bool(r.ok)).size()
 		var fired2 := arsenal_runs.filter(func(r: Dictionary) -> bool: return int(r.fired) >= 2).size()
@@ -1061,7 +1072,9 @@ static func _pack_run(run: Dictionary, runner: Node, lo: Node, session_id: Strin
 			"packs_toast": int(runner.get(&"packs_toast")), "rares_shown": int(runner.get(&"rares_shown")),
 			"earned": int(runner.call(&"packs")), "opened": int(runner.get(&"packs_opened")),
 			"left": int(runner.call(&"pack_stack")), "stack_peak": int(runner.get(&"stack_peak")),
-			"epics": int(runner.get(&"epics_shown"))}
+			"epics": int(runner.get(&"epics_shown")),
+			"golds": int(runner.get(&"golds_made")) if runner.get(&"golds_made") != null else 0,
+			"plats": int(runner.get(&"plats_made")) if runner.get(&"plats_made") != null else 0}
 
 
 static func _shots_parts(shots: Dictionary) -> Array:

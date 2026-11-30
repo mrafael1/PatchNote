@@ -255,6 +255,17 @@ func _physics_process(_delta: float) -> void:
 			"nerfed": path_runner.nerfs_landed if path_runner != null else 0,
 			"give_choices": path_runner.give_steps() if path_runner != null else 0,
 			"room": room(), "room_clock": room_clock()}
+	if path_runner != null:   # M64.7: the show's tips and nudges (PathRunner's counters)
+		ctx.packs = path_runner.packs()
+		ctx.rankups = path_runner.rankups
+		ctx.stack = path_runner.pack_stack()
+		ctx.left = set_left()
+		ctx.lying = path_runner.gems_lying_s
+		ctx.reloads = path_runner.reloads
+		ctx.lows = path_runner.lows
+		ctx.crates = path_runner.crates_seen()
+		ctx.dries = path_runner.dries
+		ctx.crate_near = path_runner.crate_near_s
 	for i in _cues.size():
 		if _fired[i]:
 			continue
@@ -268,6 +279,16 @@ func _physics_process(_delta: float) -> void:
 			_fire(_cues[i], i)
 		elif _cues[i].expired(ctx):
 			_fired[i] = true   # dropped, not said
+
+
+## M64.7: the enemies a clear session's set still holds: the spawner's budget not spent yet plus the
+## enemies alive (-1: no set, or the free play has not started).
+func set_left() -> int:
+	var sp: Variant = genre.get(&"spawner") if genre != null else null
+	if not sp is Spawner or (sp as Spawner).budget < 0 or (session != null and session.item == &"genre" and not free_play):
+		return -1
+	var s := sp as Spawner
+	return maxi(0, s.budget - s.spawned) + RunLoop.enemies_left() + pending_spawns()
 
 
 ## M47.6a: a press counts when the input's direction (rounded per axis) changes to a new
@@ -478,11 +499,25 @@ func _fire(cue: Cue, index: int) -> void:
 				push_warning("Session %s: ready %s refused" % [session.id, cue.target])
 		&"free":
 			# M63c (G6): the free play: the spawner's quiet start ends now (its set, the chapter's).
+			# M64.7: once (a fallback `free` after the first is a no-op).
+			if free_play:
+				return
 			var sp: Variant = genre.get(&"spawner") if genre != null else null
 			if sp is Spawner:
 				(sp as Spawner).hold = 0.0
 			free_play = true
 			RunState.log_event(&"free_play")
+		&"gift":
+			# M64.7 (PLAN v10.3 0.15.1 item 6): the show's one small gift, nothing rigged.
+			var ok := false
+			if path_runner != null:
+				ok = path_runner.gift_pack() if cue.target == &"pack" else path_runner.gift_level()
+			if not ok:
+				push_warning("Session %s: gift %s refused" % [session.id, cue.target])
+		&"point":
+			# M64.7: the AI points (an ignore-nudge); nothing to point at: skipped, logged.
+			if path_runner == null or not path_runner.point(cue.target):
+				RunState.log_event(&"point_skipped", {"at": String(cue.target)})
 		_:
 			push_warning("Session %s: cue action %s is not built yet" % [session.id, cue.action])
 

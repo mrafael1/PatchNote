@@ -73,7 +73,7 @@ const KIT := {
 	"PAPER_WHITE": "#0b0f20", "HAIR": "#8f9bbd4d", "GEM": "#9cff8a", "GOLD": "#ffe08a",
 	"FUSE": "#ffd38a", "CHEEK": "#ff8fb4", "SWEAT": "#27c0e0", "DESK": "#03040a",
 	"DANGER": "#ff4f7a", "WARM": "#ff9a5a", "EPIC": "#c98cff", "PULL": "#03040a",
-	"SLEEVE": "#0b0f20", "SLEEVE_BACK": "#121833",
+	"SLEEVE": "#0b0f20", "SLEEVE_BACK": "#121833", "PLAT": "#bcd6ff",
 	"GRID": "#788cc81f", "GRID_MAJOR": "#96aae64d",
 }
 

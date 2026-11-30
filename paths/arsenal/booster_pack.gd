@@ -43,6 +43,59 @@ const FUSE_RANK := 4
 const RARE := &"rare"
 const COMMON := &"common"
 const EPIC := &"epic"   ## M50.6: a fused weapon's tier
+## M64.7 (PLAN v10.3 0.15.1 item 8): a pack's tier on the stack. Tuning.pack_merge_at plain packs
+## melt into a GOLD one, as many gold into a PLATINUM one (the top: it only stacks).
+const PLAIN := 0
+const GOLD := 1
+const PLAT := 2
+const TIER_NAMES: Array[String] = ["pack", "gold", "platinum"]
+const TIER_TAGS: Array[String] = ["", "GOLD", "PLAT"]
+
+
+## M64.7: the ranks one pick of a `tier` pack gives (+1, Tuning's +3 / +5); a new card joins at it.
+static func tier_gain(tier: int) -> int:
+	match tier:
+		GOLD:
+			return maxi(1, Tuning.pack_gold_gain)
+		PLAT:
+			return maxi(1, Tuning.pack_plat_gain)
+	return 1
+
+
+## M64.7: a gold or platinum card's top tag, "GOLD · +3" / "PLAT · +5" ("" for a plain pack's).
+static func tier_tag(tier: int) -> String:
+	if tier <= PLAIN or tier >= TIER_TAGS.size():
+		return ""
+	return "%s · +%d" % [TIER_TAGS[tier], tier_gain(tier)]
+
+
+## M64.7 (the mockup's chips): one chip per tier that holds packs, best first: {tier, n, dots: the
+## packs toward the next merge (plain and gold; -1 for platinum, the top), of: Tuning.pack_merge_at,
+## tag: "PACK" / "GOLD" / "PLAT"}. Pure data (the dock and the flat hand draw it).
+static func stack_chips(tiers: PackedInt32Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var at := maxi(2, Tuning.pack_merge_at)
+	for t in range(mini(tiers.size(), 3) - 1, -1, -1):
+		if tiers[t] > 0:
+			out.append({"tier": t, "n": tiers[t], "dots": tiers[t] if t < PLAT else -1, "of": at,
+					"tag": "PACK" if t == PLAIN else TIER_TAGS[t]})
+	return out
+
+
+## M64.7: the stack in words, best first ("1 plat · 2 gold · 2 packs"; plain alone: "2 packs" as
+## before M64.7; "" when empty).
+static func stack_label(tiers: PackedInt32Array) -> String:
+	var parts := PackedStringArray()
+	for ch in stack_chips(tiers):
+		var n := int(ch.n)
+		match int(ch.tier):
+			PLAT:
+				parts.append("%d plat" % n)
+			GOLD:
+				parts.append("%d gold" % n)
+			_:
+				parts.append("%d pack%s" % [n, "" if n == 1 else "s"])
+	return " · ".join(parts)
 
 
 ## The pack for `loadout` on path `def`. `give` (G4): {} or {id, rank}. `epics` (M50.6): the
@@ -50,33 +103,51 @@ const EPIC := &"epic"   ## M50.6: a fused weapon's tier
 ## gives), from (the held rank, 0 for new), kind (upgrade | new | absorb), rarity, title, gain,
 ## text}; an `absorb` card adds `absorbs` (the held parent ids it melts, 1 or 2).
 ## test-only (M50.2b: G4 retired, the runner passes {}): a full-hand give opens the give step.
+## M64.7: `tier` (PLAIN, GOLD, PLAT): every card gives tier_gain ranks (a new one joins at it) and
+## carries `pack_tier`; a gold or platinum pack weighs a rare weapon Tuning.pack_tier_rare_weight and
+## shows at least one rare (the last card that is not card 1 becomes the rare the last id roll
+## picks, when a rare candidate is left); a platinum pack with its epic rolls live shows at least one
+## epic (the same slot, the fusion picked by rolls[3]). `gift`: the show's free pack, NEW cards at
+## rank 1 only (no held card, no epic; an empty one falls back to a plain draw). Still exactly DRAWS
+## numbers, in the same order: a plain pack draws as before.
 static func draw(loadout: Loadout, def: PathDef, pool: Array[StringName], give: Dictionary,
-		rng: RandomNumberGenerator, taste: Taste, epics := false) -> PickOffer:
+		rng: RandomNumberGenerator, taste: Taste, epics := false, tier := PLAIN, gift := false) -> PickOffer:
 	var rolls: Array[float] = []
 	for i in DRAWS:
 		rolls.append(rng.randf())
-	var chance := def.epic_chance if def != null and epics else 0.0
+	var gain := tier_gain(tier)
+	var rare_w := Tuning.pack_rare_weight if tier == PLAIN else Tuning.pack_tier_rare_weight
+	var chance := def.epic_chance if def != null and epics and not gift else 0.0
 	var fusions: Array[StringName] = []
-	if chance > 0.0:
+	if chance > 0.0 or (tier == PLAT and epics):
 		fusions = epic_ids(loadout, pool)
 	var offer := PickOffer.new()
 	offer.pack = true
+	offer.tier = tier
 	offer.line = def.pick_line if def != null else "Pack. Pick one."
 	offer.max_slots = loadout.max_slots
 	for w in loadout.slots:
 		offer.hand.append({"id": w.def.id, "title": w.def.title, "rank": w.rank})
 	var cands := candidates(loadout, pool)
+	if gift:
+		var news := cands.filter(func(c: Dictionary) -> bool: return c.kind == &"new")
+		if not news.is_empty():
+			offer.gift = true
+			cands = news
 	# G1: card 1 is a held card (M50.1b: the lower half of a recipe pair first). Never an epic.
-	var first := recipe_low_half(loadout)
-	if first == &"":
-		first = most_fired(loadout)
-	if first == &"":
-		for c: Dictionary in cands:
-			if c.kind == &"upgrade":
-				first = c.id
-				break
+	# M64.7: the gift has none (its cards are all new).
+	var first: StringName = &""
+	if not offer.gift:
+		first = recipe_low_half(loadout)
+		if first == &"":
+			first = most_fired(loadout)
+		if first == &"":
+			for c: Dictionary in cands:
+				if c.kind == &"upgrade":
+					first = c.id
+					break
 	if first != &"":
-		offer.cards.append(card(loadout, first))
+		offer.cards.append(card(loadout, first, gain))
 	var rest := cands.filter(func(c: Dictionary) -> bool: return c.id != first)
 	# Card 2: G4, else G3, else any.
 	var given: StringName = give.get("id", &"")
@@ -86,28 +157,64 @@ static func draw(loadout: Loadout, def: PathDef, pool: Array[StringName], give: 
 	else:
 		var from := rest
 		if not loadout.hand_full():
-			var news := rest.filter(func(c: Dictionary) -> bool: return c.kind == &"new")
-			if not news.is_empty():
-				from = news
-		_take(offer, loadout, from, rest, rolls[2], rolls[3], chance, fusions, taste)
+			var news2 := rest.filter(func(c: Dictionary) -> bool: return c.kind == &"new")
+			if not news2.is_empty():
+				from = news2
+		_take(offer, loadout, from, rest, rolls[2], rolls[3], chance, fusions, taste, gain, rare_w)
 	# Card 3.
-	_take(offer, loadout, rest, rest, rolls[4], rolls[5], chance, fusions, taste)
+	_take(offer, loadout, rest, rest, rolls[4], rolls[5], chance, fusions, taste, gain, rare_w)
+	if tier > PLAIN:
+		_guarantee(offer, loadout, rest, rolls, fusions, tier, gain, epics)
+		for c: Dictionary in offer.cards:
+			c["pack_tier"] = tier
 	return offer
+
+
+## M64.7: a gold or platinum pack's promise, with no extra draw: platinum (its epic rolls live) shows
+## an epic, else (or gold) a rare. The card to change is the last one that is not card 1 (a 1-card
+## pack gets a second card instead); the rare is the one rolls[5] picks among the rare candidates
+## left in `rest`, the epic the one rolls[3] picks among `fusions`. Nothing to promise: no change.
+static func _guarantee(offer: PickOffer, loadout: Loadout, rest: Array, rolls: Array[float],
+		fusions: Array[StringName], tier: int, gain: int, epics: bool) -> void:
+	var at := offer.cards.size() - 1 if offer.cards.size() >= 2 else offer.cards.size()
+	if tier == PLAT and epics:
+		if offer.cards.any(is_epic):
+			return
+		if not fusions.is_empty():
+			var e := epic_card(loadout, fusions[mini(int(rolls[3] * fusions.size()), fusions.size() - 1)], gain)
+			if at < offer.cards.size():
+				offer.cards[at] = e
+			else:
+				offer.cards.append(e)
+			return
+	if offer.cards.any(func(c: Dictionary) -> bool: return c.get("rarity") in [RARE, EPIC]):
+		return
+	var rares := rest.filter(func(c: Dictionary) -> bool: return c.get("rarity") == RARE)
+	if rares.is_empty():
+		return
+	var r: Dictionary = rares[mini(int(rolls[5] * rares.size()), rares.size() - 1)]
+	var rc := card(loadout, r.id, gain)
+	if at < offer.cards.size():
+		offer.cards[at] = rc
+	else:
+		offer.cards.append(rc)
 
 
 ## One card slot. M50.6: an epic card when its roll is under `chance`, a fusion is eligible and
 ## the pack shows none yet (the id roll picks it; `rest` is untouched). Else one card from
 ## `from` by weight (removed from `rest`), or no card when `from` is empty (G2').
+## M64.7: `gain` ranks a card (its pack's tier), `rare_w` a rare weapon's weight.
 static func _take(offer: PickOffer, loadout: Loadout, from: Array, rest: Array, epic_roll: float,
-		id_roll: float, chance: float, fusions: Array[StringName], taste: Taste) -> void:
+		id_roll: float, chance: float, fusions: Array[StringName], taste: Taste, gain := 1,
+		rare_w := -1.0) -> void:
 	if epic_roll < chance and not fusions.is_empty() and not offer.cards.any(is_epic):
-		offer.cards.append(epic_card(loadout, fusions[mini(int(id_roll * fusions.size()), fusions.size() - 1)]))
+		offer.cards.append(epic_card(loadout, fusions[mini(int(id_roll * fusions.size()), fusions.size() - 1)], gain))
 		return
 	if from.is_empty():
 		return
-	var pick := weighted(from, id_roll, taste)
+	var pick := weighted(from, id_roll, taste, rare_w)
 	var id: StringName = from[pick].id
-	offer.cards.append(card(loadout, id))
+	offer.cards.append(card(loadout, id, gain))
 	for i in rest.size():
 		if rest[i].id == id:
 			rest.remove_at(i)
@@ -141,7 +248,8 @@ static func epic_ids(loadout: Loadout, pool: Array[StringName]) -> Array[StringN
 ## M50.6: the epic card for fusion `id`. Both parents held: the hand-made fuse of the two (the
 ## average, rounded up), never below FUSE_RANK. One held: it takes that card's slot and keeps
 ## its rank when higher. Neither: a new card at FUSE_RANK (a full hand: the replace step).
-static func epic_card(loadout: Loadout, id: StringName) -> Dictionary:
+## M64.7: from a gold or platinum pack it arrives at its tier's gain at least (platinum: rank 5).
+static func epic_card(loadout: Loadout, id: StringName, at_least := 1) -> Dictionary:
 	var f := WeaponDB.get_weapon(id)
 	var held_parents: Array[StringName] = []
 	var parts: Array[String] = []
@@ -170,7 +278,7 @@ static func epic_card(loadout: Loadout, id: StringName) -> Dictionary:
 		rank = maxi(FUSE_RANK, top)
 		kind = &"absorb"
 		gain = recipe + "; takes your %s's slot" % parts[0]
-	rank = loadout.cap(rank)
+	rank = loadout.cap(maxi(rank, at_least))
 	var title := "%s %d" % [f.title, rank]
 	var c := {"id": id, "rank": rank, "from": 0, "kind": kind, "rarity": EPIC, "title": title, "gain": gain,
 			"text": "%s: %s" % [title, gain]}
@@ -181,13 +289,15 @@ static func epic_card(loadout: Loadout, id: StringName) -> Dictionary:
 
 ## The index `roll` (0..1) picks out of `cands` by cumulative weight (PickOffer's loop). M50.6:
 ## a held weapon weighs Tuning.pack_held_weight, a rare one Tuning.pack_rare_weight.
-static func weighted(cands: Array, roll: float, taste: Taste) -> int:
+## M64.7: a rare one weighs `rare_w` instead when >= 0 (a gold or platinum pack's).
+static func weighted(cands: Array, roll: float, taste: Taste, rare_w := -1.0) -> int:
 	var weights: Array[float] = []
 	var total := 0.0
+	var rw := rare_w if rare_w >= 0.0 else Tuning.pack_rare_weight
 	for c: Dictionary in cands:
 		var w := (taste.weight_mult_raw(c.id, []) if taste != null else 1.0) \
 				* (Tuning.pack_held_weight if c.kind == &"upgrade" else 1.0) \
-				* (Tuning.pack_rare_weight if c.get("rarity") == RARE else 1.0)
+				* (rw if c.get("rarity") == RARE else 1.0)
 		weights.append(w)
 		total += w
 	var left := roll * total
@@ -349,17 +459,18 @@ static func most_fired(loadout: Loadout) -> StringName:
 
 
 ## The card for weapon `id` (held: +1 rank; else new at rank 1). Its rarity is the weapon's.
-static func card(loadout: Loadout, id: StringName) -> Dictionary:
+## M64.7: `by` (a gold or platinum pack's gain): held +by, new at rank by.
+static func card(loadout: Loadout, id: StringName, by := 1) -> Dictionary:
 	var w := WeaponDB.get_weapon(id)
 	var held := loadout.held(id)
 	var rarity: StringName = w.rarity
 	if held != null:
-		var to := loadout.cap(held.rank + 1)
+		var to := loadout.cap(held.rank + by)
 		var title := "%s %d -> %d" % [w.title, held.rank, to]
 		var gain := WeaponCurve.gain_text(w, held.rank, to) if held.deep() else PickOffer.card_line(w, mini(to, w.max_rank()), true)
 		return {"id": id, "rank": to, "from": held.rank, "kind": &"upgrade", "rarity": rarity,
 				"title": title, "gain": gain, "text": "%s: %s" % [title, gain]}
-	var rank := loadout.cap(1)
+	var rank := loadout.cap(by)
 	var title2 := "%s %d" % [w.title, rank]
 	var gain2 := ("joins your hand" if not loadout.hand_full() else "replaces a card")
 	var have := WeaponCurve.have_text(w, rank) if loadout.curve == WeaponCurve.DEEP else w.pitch

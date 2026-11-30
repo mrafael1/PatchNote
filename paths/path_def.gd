@@ -72,6 +72,10 @@ const THRESHOLD_STEP := 20
 ## and once when the stack reaches Tuning.pack_nudge_at.
 @export var pack_first_line := ""
 @export var pack_stack_line := ""
+## M64.7 (PLAN v10.3 0.15.1 item 8): said once a session when stacked packs first melt into a gold
+## pack (it replaces pack_stack_line's nag, kept as data) and when gold first melts into platinum.
+@export var pack_merge_line := ""
+@export var pack_plat_line := ""
 ## M50.6a: in a tryout's taste (S7) a pack opens by itself on the first free tick, as before
 ## M50.6: a player who never presses the key still gets the taste's cards. The key and the
 ## stack are taught where the path is built for real (S8's first pack). The pack lines above
@@ -155,7 +159,7 @@ func problems(file_id: StringName = id) -> Array[String]:
 	if growth == &"cards" and pack_every <= 0 and level_thresholds.size() < max_picks:
 		out.append("%s: a cards path needs a threshold for each of its %d picks" % [where, max_picks])
 	for pair: Array in [["warn_line", warn_line], ["full_line", full_line], ["pack_first_line", pack_first_line],
-			["pack_stack_line", pack_stack_line]]:
+			["pack_stack_line", pack_stack_line], ["pack_merge_line", pack_merge_line], ["pack_plat_line", pack_plat_line]]:
 		var text: String = pair[1]
 		if text != "" and Line.parse(text).problem != "":
 			out.append("%s: %s: %s" % [where, pair[0], Line.parse(text).problem])

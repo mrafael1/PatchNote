@@ -144,8 +144,14 @@ func test_packs_need_player_kills_and_stack_until_asked() -> void:
 	assert_true(game.pick_panel.is_open(), "asked: it opens on the next free tick")
 	game.pick_panel.choose(0)
 	assert_eq(r.pending_picks(), 1)
+	# M64.7 (item 7): the one press opened the stack as a panel session: the second pack follows in
+	# the same panel (no PACK_GAP timer), then nothing more opens.
+	await wait_physics_frames(2)
+	assert_true(game.pick_panel.is_open(), "the session's second pack")
+	game.pick_panel.choose(0)
 	await wait_physics_frames(150)
-	assert_false(game.pick_panel.is_open(), "the next one waits to be asked too (no chain, no PACK_GAP timer)")
+	assert_eq(r.pending_picks(), 0)
+	assert_false(game.pick_panel.is_open(), "the stack is empty: nothing opens by itself")
 
 
 # --- 2. The pack draw ------------------------------------------------------------------------

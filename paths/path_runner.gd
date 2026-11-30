@@ -81,6 +81,12 @@ signal swap_requested(path_id: StringName)
 ## M50.7: the live nerf landed (its patch note and the weapon): the rail chat's hotfix slip and the
 ## flat HUD's toast listen. Presentation only: emitted after the run log's two events.
 signal nerf_landed(text: String, weapon: StringName)
+## M64.7 (PLAN v10.3 0.15.1 item 8): stacked packs melted into one of `tier` (BoosterPack.GOLD or
+## PLAT): the dock's chips slide and one word floats over the player. Presentation listens only.
+signal merged(tier: int)
+## M64.7 (item 6, the show's ignore-nudges): the AI points at `what` (&"packs", &"gems", &"crate")
+## at world position `at` (Vector2.INF: a HUD piece). A live host pauses and draws the pointer.
+signal pointed(what: StringName, at: Vector2)
 
 const Gems := preload("res://paths/auto/gems.gd")
 const LevelMeter := preload("res://paths/auto/level_meter.gd")
@@ -180,6 +186,29 @@ var evolutions: Array[Dictionary] = []
 var evolve_ready_count := 0
 var evolve_ready_t := -1.0
 var nerfs_landed := 0
+## M64.7 (PLAN v10.3 0.15.1 item 8): the stack by tier, [plain, gold, platinum] (BoosterPack.PLAIN,
+## GOLD, PLAT); pack_stack() is their sum. Tuning.pack_merge_at plain packs melt into one gold at
+## once (a merge counts packs only: cards are drawn when a pack opens), as many gold into one
+## platinum; platinum only stacks. golds_made / plats_made: the merges this session.
+var tiers := PackedInt32Array([0, 0, 0])
+var golds_made := 0
+var plats_made := 0
+var merge_said := false
+var plat_said := false
+## M64.7 (item 7): the panel session that opens the whole stack, best tier first: its size when it
+## began and the packs opened in it so far (0: no session).
+var session_total := 0
+var session_index := 0
+## M64.7 (item 6): the show's tip counters (sim-side, no RNG; the cue times read them).
+var rankups := 0                 ## pack picks that ranked a held card up
+var reloads := 0                 ## times the held magazine gun emptied and began to reload
+var lows := 0                    ## times a found gun's ammo fell to a third or less
+var dries := 0                   ## found guns run dry (back to the sidearm)
+var gems_lying_s := 0.0          ## seconds 3+ gems have been lying on the floor, unbroken
+var crate_near_s := 0.0          ## seconds on the sidearm with a crate in reach, unbroken
+## M64.7: what the AI points at now (presentation; &"" none) and until when (real msec).
+var pointing: StringName = &""
+var point_until_msec := 0
 ## M50.4c1: the live nerf ({} none): {id, t_armed, t_landed (-1 pending), text}.
 var nerf := {}
 
@@ -218,6 +247,12 @@ var _misfuse_left := 0           ## M50.1b: physics ticks the misfuse has left (
 var _misfuse_before := ""
 var _evolve_was_ready := false
 var _nerf_left := 0              ## M50.4c1: physics ticks until the nerf lands (0: none pending)
+var _gift_packs := 0             ## M64.7: plain packs on the stack that are the show's gift
+var _was_reloading := false
+var _was_low := false
+var _gun_held := false
+var _gems_lying_ticks := 0
+var _crate_near_ticks := 0
 
 
 func _ready() -> void:
@@ -334,9 +369,71 @@ func pending_picks() -> int:
 	return _want
 
 
-## M50.6: the booster packs waiting to be opened (0 off a pack path).
+## M50.6: the booster packs waiting to be opened (0 off a pack path). M64.7: each tier counted once
+## (a gold pack is one pack to open).
 func pack_stack() -> int:
 	return _want if pack_path() else 0
+
+
+## M64.7: the stack's packs of `tier` (BoosterPack.PLAIN, GOLD, PLAT).
+func stack_of(tier: int) -> int:
+	return tiers[tier] if pack_path() and tier >= 0 and tier < tiers.size() else 0
+
+
+## M64.7: the best tier on the stack (-1: none), the one that opens first.
+func top_tier() -> int:
+	for t in range(tiers.size() - 1, -1, -1):
+		if tiers[t] > 0:
+			return t
+	return -1
+
+
+## M64.7: the stack as plain packs (a gold is Tuning.pack_merge_at of them): what bank_packs keeps,
+## so a banked stack melts back into the same tiers in the next session.
+func stack_worth() -> int:
+	var at := maxi(2, Tuning.pack_merge_at)
+	return tiers[0] + tiers[1] * at + tiers[2] * at * at
+
+
+## M64.7: one plain pack lands on the stack, then the merges. `quiet`: no merge line (carried in).
+func _stack_pack(quiet := false) -> bool:
+	if pack_stack() >= Tuning.pack_stack_max:
+		return false
+	tiers[0] += 1
+	_merge(quiet)
+	_want = tiers[0] + tiers[1] + tiers[2]
+	stack_peak = maxi(stack_peak, _want)
+	return true
+
+
+## M64.7: Tuning.pack_merge_at plain packs melt into one gold, as many gold into one platinum (the
+## top tier: it only stacks). The show's gift melts like any plain pack (it is then gold, no gift).
+func _merge(quiet := false) -> void:
+	var at := maxi(2, Tuning.pack_merge_at)
+	while tiers[0] >= at:
+		tiers[0] -= at
+		tiers[1] += 1
+		golds_made += 1
+		_gift_packs = 0
+		_merged(BoosterPack.GOLD, quiet)
+	while tiers[1] >= at:
+		tiers[1] -= at
+		tiers[2] += 1
+		plats_made += 1
+		_merged(BoosterPack.PLAT, quiet)
+
+
+func _merged(tier: int, quiet: bool) -> void:
+	RunState.log_event(&"pack_merged", {"tier": BoosterPack.TIER_NAMES[tier], "stack": Array(tiers)})
+	merged.emit(tier)
+	if quiet or auto_opens() or def == null:
+		return
+	if tier == BoosterPack.GOLD and not merge_said and def.pack_merge_line != "":
+		merge_said = true
+		_speak(SessionRunner.with_keys(Line.parse(def.pack_merge_line)), SessionRunner.PRIORITY, true)
+	elif tier == BoosterPack.PLAT and not plat_said and def.pack_plat_line != "":
+		plat_said = true
+		_speak(SessionRunner.with_keys(Line.parse(def.pack_plat_line)), SessionRunner.PRIORITY, true)
 
 
 ## M50.7: 1 while a pack's panel is open (opened, so counted in packs_opened, but still on the
@@ -345,6 +442,17 @@ func pack_on_screen() -> int:
 	if not pack_path() or panel == null or not is_instance_valid(panel) or not panel.is_open():
 		return 0
 	return 1 if panel.offer != null and panel.offer.pack and not panel.offer.give_step else 0
+
+
+## M64.7: the stack by tier less the pack whose panel is open (what the chips count).
+func tiers_waiting() -> PackedInt32Array:
+	if not pack_path():
+		return PackedInt32Array([0, 0, 0])
+	var t := tiers.duplicate()
+	if pack_on_screen() > 0:
+		var k := clampi(panel.offer.tier, 0, t.size() - 1)
+		t[k] = maxi(0, t[k] - 1)
+	return t
 
 
 ## M50.6: asks for the top pack of the stack (the open_pack action; tests). It opens on the
@@ -366,7 +474,7 @@ static func open_key() -> String:
 func bank_packs() -> void:
 	if RunState.session == null or RunState.session.tryout or not pack_path() or SaveGame.in_replay():
 		return
-	SaveGame.bank_packs(pack_stack())
+	SaveGame.bank_packs(stack_worth())   # M64.7: as plain packs; they melt again on the way in
 
 
 func swap_pending() -> bool:
@@ -637,8 +745,8 @@ func _build_cards() -> void:
 	if pack_path() and RunState.session != null and not RunState.session.tryout and not frozen and not SaveGame.in_replay():
 		# M50.6: the packs the last session left unopened.
 		packs_carried = SaveGame.packs_banked()
-		_want = mini(_want + packs_carried, Tuning.pack_stack_max)
-		stack_peak = maxi(stack_peak, _want)
+		for i in packs_carried:   # M64.7: plain packs, melted into their tiers again (no line)
+			_stack_pack(true)
 	_feed_cards(true)
 	_widget = HandWidget.new()
 	_widget.name = "HandWidget"
@@ -685,6 +793,10 @@ func _clear_growth() -> void:
 		_widget.queue_free()
 	_widget = null
 	_want = 0
+	tiers = PackedInt32Array([0, 0, 0])
+	_gift_packs = 0
+	session_total = 0
+	session_index = 0
 	_open_req = false
 	_gives.clear()
 	_end_misfuse(false)
@@ -712,6 +824,7 @@ func _on_pickup_taken(kind: StringName, _id: StringName) -> void:
 func freeze() -> void:
 	frozen = true
 	_want = 0
+	tiers = PackedInt32Array([0, 0, 0])
 	_feed_cards(false)   # Arsenal: no kills fill the card meter either
 	if is_instance_valid(_gems):
 		_gems.queue_free()
@@ -787,6 +900,34 @@ func _rigged_offer(lo: Loadout, cards: PackedStringArray) -> PickOffer:
 			c.replace = low
 		offer.cards.append(c)
 	return offer
+
+
+## M64.7 (PLAN v10.3 0.15.1 item 6, `gift pack`): the show's free pack lands on the stack now. It is a
+## real pack (drawn from pack_rng when it opens) whose cards are NEW at rank 1 only (BoosterPack.draw's
+## `gift`): nothing rigged. It is not a meter pack (`packs n` counts those) and its own line is the
+## show's (the path's first-pack line is spent). False off a pack path.
+func gift_pack() -> bool:
+	if not pack_path() or frozen or _stopped:
+		return false
+	first_pack_said = true
+	if not _stack_pack():
+		return false
+	_gift_packs += 1
+	RunState.log_event(&"pack_gift")
+	return true
+
+
+## M64.7 (`gift level`): Auto's one free level-up: exactly the gems the next level needs, poured once.
+## False off a levels path.
+func gift_level() -> bool:
+	if not _levelups() or _meter == null or frozen or _stopped:
+		return false
+	var need := int(_meter.call(&"next_need"))
+	if need < 0:
+		return false
+	_meter.call(&"add", maxi(1, need - gems()))
+	RunState.log_event(&"level_gift")
+	return true
 
 
 ## `gems n`: n gems poured into Auto's level bar (as if taken). False off a levels path.
@@ -881,16 +1022,14 @@ func want_pick() -> void:
 	if not pack_path():
 		_want += 1
 		return
-	_want = mini(_want + 1, Tuning.pack_stack_max)
-	stack_peak = maxi(stack_peak, _want)
+	# M64.7: the pack lands plain and may melt. The merge says its own line, which replaces M50.6's
+	# nag for a waiting stack (pack_stack_line is kept as data, never said).
+	_stack_pack()
 	if auto_opens():
 		return   # M50.6a: nothing to teach, the taste's packs open by themselves
 	if not first_pack_said and def.pack_first_line != "":
 		first_pack_said = true
 		_speak(SessionRunner.with_keys(Line.parse(def.pack_first_line)), SessionRunner.PRIORITY, true)
-	elif not stack_nudged and _want >= Tuning.pack_nudge_at and def.pack_stack_line != "":
-		stack_nudged = true
-		_speak(SessionRunner.with_keys(Line.parse(def.pack_stack_line)), SessionRunner.PRIORITY, true)
 
 
 ## M50.6a: this path's packs open by themselves here (a tryout's taste, PathDef.taste_auto_open).
@@ -966,6 +1105,8 @@ func _physics_process(_delta: float) -> void:
 		_nerf_left -= 1
 		if _nerf_left == 0:
 			_land_nerf()
+	if not _stopped and def != null:
+		_count_tips()
 	if evolve_live() and not _stopped:
 		var ready_e := not evolve_option().is_empty()
 		if ready_e and not _evolve_was_ready:
@@ -1000,19 +1141,32 @@ func _gap_ok() -> bool:
 
 
 ## Deferred (never pause inside a physics callback); checks again, as the run can end in the
-## frame the meter asked.
-func _open_offer() -> void:
+## frame the meter asked. M64.7 (item 7): `more` opens the next pack of the stack's panel session
+## (the panel stays up: no other check than the session's end; see _continue_session).
+func _open_offer(more := false) -> void:
 	_opening = false
 	var lo := loadout()
-	if _want <= 0 or lo == null or not can_open_now():
+	if _want <= 0 or lo == null or (not more and not can_open_now()):
 		return
 	var offer: PickOffer
 	if pack_path():
+		# M64.7 (item 7): one press opens the whole stack, best tier first, in one panel session.
+		if session_total <= 0:
+			session_total = pack_stack()
+			session_index = 0
+		session_index += 1
+		var tier := maxi(0, top_tier())
+		var gift := tier == BoosterPack.PLAIN and _gift_packs > 0
 		# M50.2b: no G4. M50.6: epic cards only once the `fusion` basic is live.
-		if not _rigged.is_empty():
+		if not _rigged.is_empty() and tier == BoosterPack.PLAIN:
 			offer = _rigged_offer(lo, _rigged.pop_front())   # M63c: the AI's stacked deck, no draw
 		else:
-			offer = BoosterPack.draw(lo, def, offer_pool(), {}, RunState.pack_rng, taste, fusion_live())
+			offer = BoosterPack.draw(lo, def, offer_pool(), {}, RunState.pack_rng, taste, fusion_live(), tier, gift)
+		if offer.gift:
+			offer.line = "A free pack. Pick one."
+		offer.tier = tier
+		offer.session_index = session_index
+		offer.session_total = maxi(session_total, session_index)
 		offer.fuse = fuse_option()
 		if &"fusion" in def.basics:
 			BoosterPack.mark_keeps(offer, lo)
@@ -1165,11 +1319,22 @@ func _pick(offer: PickOffer, index: int) -> void:
 		_take_evolve(lo, offer.evolve)
 		return
 	var card: Dictionary = offer.cards[index]
-	_want = maxi(0, _want - 1)
+	if offer.pack and pack_path() and tiers[0] + tiers[1] + tiers[2] > 0:
+		# M64.7: the opened pack leaves its tier (the gift its count).
+		var t := clampi(offer.tier, 0, tiers.size() - 1)
+		if tiers[t] <= 0:
+			t = maxi(0, top_tier())
+		tiers[t] = maxi(0, tiers[t] - 1)
+		if offer.gift:
+			_gift_packs = maxi(0, _gift_packs - 1)
+		_want = tiers[0] + tiers[1] + tiers[2]
+	else:
+		_want = maxi(0, _want - 1)
 	picks += 1
 	picks_on_path += 1
 	if offer.pack:
 		_take_pack_card(lo, card)
+		_continue_session()
 	elif card.get("item", false) and lo != null:
 		# M50.4b: a passive item joins (level 1) or levels up.
 		if card.kind == &"new":
@@ -1453,9 +1618,57 @@ func evolve_hint() -> String:
 	return "%s lv %d/%d + %s -> %s" % [s_id, lo.rank_of(s_id), lo.rank_cap, into.catalyst, into.title.to_upper()]
 
 
+## M64.7 (item 7): after a pack's pick, the next pack of the stack opens in the same panel session
+## (best tier first) until the stack is empty: the pick panel's pause is held across the gap (no
+## physics tick passes) and the next pack is drawn when it opens, for the hand as it is then. The
+## session ends when the stack is empty or the session cannot go on (the run ended, no panel).
+func _continue_session() -> void:
+	if session_total <= 0:
+		return
+	if pack_stack() <= 0 or not _session_may_go():
+		session_total = 0
+		session_index = 0
+		return
+	RunState.set_pause(PickPanel.PAUSE, true)   # held until the next pack opens (or the session ends)
+	_open_req = false
+	_next_in_session.call_deferred()
+
+
+func _next_in_session() -> void:
+	RunState.set_pause(PickPanel.PAUSE, false)   # the panel takes it again on open (no tick between)
+	_open_req = false
+	if session_total <= 0 or pack_stack() <= 0 or not _session_may_go():
+		session_total = 0
+		session_index = 0
+		return
+	_open_offer(true)
+	if panel != null and not panel.is_open() and session_total > 0 and pack_stack() <= 0:
+		session_total = 0
+		session_index = 0
+
+
+## M64.7: the next pack of a panel session may open: can_open_now() less its two waits that a
+## session passes (a line being said, the pick's own pause): the run is on, no swap, no misfuse,
+## no rule-book warning, no event, no panel up.
+func _session_may_go() -> bool:
+	if _stopped or _over() or _swap_tick >= 0 or panel == null or not is_instance_valid(panel) or panel.is_open() 			or _misfuse_left > 0:
+		return false
+	var book: RuleBook = game.get(&"rule_book") if game != null else null
+	if book != null and book.warning_pending():
+		return false
+	var events: EventPlayer = game.get(&"event_player") if game != null else null
+	return events == null or not events.is_playing()
+
+
+## M64.7: the panel session is still opening the stack (tests, the HUD).
+func in_session() -> bool:
+	return session_total > 0
+
+
 ## M50.1a: a pack card goes to the hand: a held weapon ranks up (M50.6: always +1), a new one
 ## joins at the card's rank or replaces the slot the panel's replace step chose. M50.6: an epic
 ## card melts the held parents into its fusion (`absorb`) or is a new card at rank 4.
+## M64.7: a gold or platinum card ranks a held weapon to its rank (+3 / +5 at once).
 func _take_pack_card(lo: Loadout, card: Dictionary) -> void:
 	var rare: bool = card.get("rarity") == BoosterPack.RARE
 	var epic := BoosterPack.is_epic(card)
@@ -1464,9 +1677,11 @@ func _take_pack_card(lo: Loadout, card: Dictionary) -> void:
 		if card.kind == &"upgrade" and card.get("rig", false):
 			lo.set_weapon(card.id, int(card.rank))   # M63c: a rigged copy goes to its rank
 			pack_picks.upgrade += 1
+			rankups += 1
 		elif card.kind == &"upgrade":
-			lo.upgrade(card.id)
+			lo.upgrade(card.id, maxi(1, int(card.rank) - int(card.get("from", 0))))   # M64.7: +3 / +5 at once
 			pack_picks.upgrade += 1
+			rankups += 1
 		elif card.kind == &"absorb":
 			var ab: Array = card.get("absorbs", [])
 			for a: StringName in ab:
@@ -1497,6 +1712,123 @@ func _take_pack_card(lo: Loadout, card: Dictionary) -> void:
 		if SaveGame.learn_recipe(card.id):
 			RunState.log_event(&"patch_note", {"text": "New recipe: %s" % WeaponDB.get_weapon(card.id).title})
 		_fuse_was_ready = false
+
+
+## M64.7 (item 6): the show's tip counters, once a tick (sim-side, no RNG): Survival's magazine
+## emptied (`reload n`), a found gun's ammo at a third or less (`low n`), a found gun run dry (`dry
+## n`), a crate in reach while on the sidearm (`crate_near s`); Auto's gems lying (`lying s`).
+func _count_tips() -> void:
+	var lo := loadout()
+	if lo == null:
+		return
+	var tick_s := 1.0 / Engine.physics_ticks_per_second
+	if def.growth == &"pickups":
+		var w := lo.current()
+		var rel := w != null and w.reloading()
+		if rel and not _was_reloading:
+			reloads += 1
+		_was_reloading = rel
+		var found := w != null and not lo.on_sidearm() and w.def.ammo > 0
+		var low := found and w.ammo_left > 0 and w.ammo_left * 3 <= w.def.ammo
+		if low and not _was_low:
+			lows += 1
+		_was_low = low
+		if _gun_held and lo.on_sidearm():
+			dries += 1   # the found gun ran dry (or was dropped): the sidearm again
+		_gun_held = found
+		if lo.on_sidearm() and _crate_in_reach():
+			_crate_near_ticks += 1
+		else:
+			_crate_near_ticks = 0
+		crate_near_s = _crate_near_ticks * tick_s
+	elif def.growth == &"levelups" and is_instance_valid(_gems):
+		var n := 0
+		for g in get_tree().get_nodes_in_group(Pickup.GEM_GROUP):
+			if not g.is_queued_for_deletion():
+				n += 1
+		_gems_lying_ticks = _gems_lying_ticks + 1 if n >= GEMS_LYING else 0
+		gems_lying_s = _gems_lying_ticks * tick_s
+
+
+## M64.7: a `lying s` nudge counts while this many gems lie on the floor.
+const GEMS_LYING := 3
+## M64.7: a crate this close (tiles) is "near" for `crate_near s`.
+const CRATE_REACH := 8.0
+
+
+## M64.7: the crates that came down so far (Survival; 0 elsewhere).
+func crates_seen() -> int:
+	return int(_drops.get(&"crates_made")) if is_instance_valid(_drops) else 0
+
+
+func _crate_in_reach() -> bool:
+	return _nearest_crate() != Vector2.INF
+
+
+## M64.7: the nearest crate within CRATE_REACH of the player (Vector2.INF: none).
+func _nearest_crate() -> Vector2:
+	var p: Node = game.get(&"player") if game != null else null
+	if not is_instance_valid(p):
+		return Vector2.INF
+	var at := (p as Node2D).global_position
+	var best := Vector2.INF
+	var reach := CRATE_REACH * Tuning.TILE
+	for n in get_tree().get_nodes_in_group(&"pickup"):
+		if n is Pickup and (n as Pickup).crate and not n.is_queued_for_deletion():
+			var q := (n as Node2D).global_position
+			if q.distance_to(at) <= reach and (best == Vector2.INF or q.distance_to(at) < best.distance_to(at)):
+				best = q
+	return best
+
+
+## M64.7: the gem nearest the player (Vector2.INF: none).
+func _nearest_gem() -> Vector2:
+	var p: Node = game.get(&"player") if game != null else null
+	if not is_instance_valid(p):
+		return Vector2.INF
+	var at := (p as Node2D).global_position
+	var best := Vector2.INF
+	for g in get_tree().get_nodes_in_group(Pickup.GEM_GROUP):
+		if g is Node2D and not g.is_queued_for_deletion():
+			var q := (g as Node2D).global_position
+			if best == Vector2.INF or q.distance_to(at) < best.distance_to(at):
+				best = q
+	return best
+
+
+## M64.7 (item 6, the show's `point` cue): the AI points at the packs, the nearest gem or the nearest
+## crate. Logged and signalled (a live host pauses and draws the pointer: presentation only). False
+## when there is nothing to point at (no pack waiting, no gem, no crate in reach).
+func point(what: StringName) -> bool:
+	var at := Vector2.INF
+	match what:
+		&"packs":
+			if pack_stack() <= 0:
+				return false
+		&"gems":
+			at = _nearest_gem()
+			if at == Vector2.INF:
+				return false
+		&"crate":
+			at = _nearest_crate()
+			if at == Vector2.INF:
+				return false
+		_:
+			return false
+	pointing = what
+	point_until_msec = Time.get_ticks_msec() + int(POINT_SECONDS * 1000.0)
+	RunState.log_event(&"pointed", {"at": String(what)})
+	pointed.emit(what, at)
+	return true
+
+
+## M64.7: how long the pointer shows (real seconds; the live host's pause lasts as long).
+const POINT_SECONDS := 2.6
+
+
+## M64.7: the pointer is up (presentation reads it).
+func pointing_at(what: StringName) -> bool:
+	return pointing == what and Time.get_ticks_msec() < point_until_msec
 
 
 ## M50.1a: the pack panel's Back (the replace step, back to the same pack).

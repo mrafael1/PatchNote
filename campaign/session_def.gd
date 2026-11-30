@@ -751,6 +751,9 @@ func problems() -> Array[String]:
 			out.append("%s: cue '%s': an evolution cue needs answer:path_auto (it can run on another path)" % [where, c.source])
 		elif c.action == &"nerf" and c.when != &"evolved":
 			out.append("%s: cue '%s': nerf sits on an `evolved n` cue" % [where, c.source])
+		elif _tip_path(c) != &"" and not _path_only(c, _tip_path(c)):
+			# M64.7 (PLAN v10.3 0.15.1 item 6): a show tip, gift or nudge reads one path's pieces.
+			out.append("%s: cue '%s': needs answer:path_%s (it can run on another path)" % [where, c.source, _tip_path(c)])
 		elif c.action == &"say" and reads_hand(c.line.when) and not _arsenal_only(c):
 			out.append("%s: cue '%s': a give / paired / made: line needs answer:path_arsenal" % [where, c.source])
 	# M43.2: a quiet edit says nothing itself, so an earlier warned edit cue with the same
@@ -1185,6 +1188,30 @@ func _arsenal_only(c: Cue) -> bool:
 		return path == &"arsenal"
 	for p in PATHS:
 		if p != &"arsenal" and _cue_can_run_on(c, p):
+			return false
+	return true
+
+
+## M64.7: the path a show tip's time, gift or pointer belongs to (&"" any).
+static func _tip_path(c: Cue) -> StringName:
+	if c.when in [&"packs", &"rankups", &"unopened"] or (c.action == &"gift" and c.target == &"pack") \
+			or (c.action == &"point" and c.target == &"packs"):
+		return &"arsenal"
+	if c.when == &"lying" or (c.action == &"gift" and c.target == &"level") or (c.action == &"point" and c.target == &"gems"):
+		return &"auto"
+	if c.when in [&"reload", &"low", &"crates", &"dry", &"crate_near"] or (c.action == &"point" and c.target == &"crate"):
+		return &"survival"
+	return &""
+
+
+## M64.7: cue c runs on path `p` only (as _arsenal_only, for any path).
+func _path_only(c: Cue, p: StringName) -> bool:
+	if path == &"":
+		return true
+	if fork_of(path) == &"":
+		return path == p
+	for q in PATHS:
+		if q != p and _cue_can_run_on(c, q):
 			return false
 	return true
 

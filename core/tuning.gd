@@ -166,6 +166,14 @@ var pack_rare_weight := 0.5       # a rare weapon's card weighs this much of a c
 var pack_held_weight := 2.0       # a held weapon's card weighs this much more (after card 1)
 var pack_nudge_at := 3            # the AI says the path's pack_stack_line at this many stacked
 var pack_stack_max := 99          # the stack never counts past this (the HUD's two digits)
+# M64.7 (PLAN v10.3 0.15.1 item 8, owner 2026-11-30): this many stacked packs of one tier melt
+# into one of the next (3 packs -> GOLD, 3 gold -> PLATINUM; platinum is the top and just stacks).
+var pack_merge_at := 3
+var pack_gold_gain := 3           # a gold pack's pick gives +3 ranks (a new card joins at rank 3)
+var pack_plat_gain := 5           # a platinum pack's pick gives +5 (a new card joins at rank 5)
+# A gold or platinum pack's rare weapon weighs this much of a common one's (each such pack also
+# shows at least one rare; on the show's pool a card is rare about 0.45 of the time).
+var pack_tier_rare_weight := 1.5
 # M64.4 (the flow review's D1): in a flow chapter (the genre's show) a pick panel (a pack, a
 # level-up) opens at least this long after the last one closed (game seconds), so the show is not
 # a stream of pauses. Sessions outside the flow (S8-S11, the v6 loop) never wait.

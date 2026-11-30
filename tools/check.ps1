@@ -170,9 +170,10 @@ if ($BotRuns) {
     if ($camp.Text -notmatch '\[botrun\] session=s1_enemies attempt=1 \(invincible\) outcome=won .*kills=4 .*pick=enemy_(tank|bomber|lancer) .*end=cleared ') { $failures += 'bot_campaign: G3 did not build its four enemies and ask which one stays' }
     # M64.6: no dash choice: the basic dash ships inside P3 (the look's chapter), never as a pick.
     if ($camp.Text -match 'pick=\S*dash(dir)?_(classic|grapple|teleport|aim|move)') { $failures += 'bot_campaign: a dash was asked (M64.6: the basic dash only, taught in P3)' }
-    # M63c (PLAN v10 0.10.2 G6): YOUR GENRE's chapter shows Arcade (the rigged packs: a fuse), then
-    # its free play clears the chapter's set; S8 is passed by (replaced_by), so the look opens Stage 2.
-    if ($camp.Text -notmatch '\[botrun\] session=s1_genre_show attempt=1 \(invincible\) outcome=won .*path=arsenal .*picks=([4-9]|\d\d) .*end=cleared spawned=45/45 ') { $failures += 'bot_campaign: G6 did not show Arcade (its four rigged packs) and clear its free play' }
+    # M63c (PLAN v10 0.10.2 G6): YOUR GENRE's chapter shows Arcade, then its free play clears the
+    # chapter's set; S8 is passed by (replaced_by), so the look opens Stage 2. M64.7: taught by play:
+    # the gift pack, then natural packs (every 6 kills of 36: 1 gift + 6 earned picks at least).
+    if ($camp.Text -notmatch '\[botrun\] session=s1_genre_show attempt=1 \(invincible\) outcome=won .*path=arsenal .*picks=([4-9]|\d\d) .*end=cleared spawned=36/36 ') { $failures += 'bot_campaign: G6 did not show Arcade (its gift and natural packs) and clear its free play' }
     if ($camp.Text -match 'session=s2_02_day_one ') { $failures += 'bot_campaign: S8 played after the genre''s show (M63c: replaced_by s1_genre_show)' }
     # PLAN v8 M41: S5 plays wrong_variable; three gravity flips land through the rule book (the speed is the event's own).
     # M47.6c1 (PLAN v9.4 0.8): S5 clears its set or ends 4.5 s after the gravity (script).

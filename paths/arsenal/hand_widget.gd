@@ -261,6 +261,8 @@ func waiting_count() -> int:
 
 func stack_text() -> String:
 	var n := waiting_count()
+	if n > 0 and runner != null and is_instance_valid(runner) and runner.has_method(&"tiers_waiting"):
+		return BoosterPack.stack_label(runner.call(&"tiers_waiting"))   # M64.7: "1 gold · 2 packs"
 	return "" if n <= 0 else "%d pack%s" % [n, "" if n == 1 else "s"]
 
 
@@ -470,6 +472,13 @@ func _draw() -> void:
 				20 if big else 16, Color(LIT, sg))
 		draw_string(font, m.position + Vector2(0, -8 if big else -6), stack_hint(), HORIZONTAL_ALIGNMENT_LEFT, -1,
 				19 if big else 14, Color(LIT, sg))
+		if runner != null and is_instance_valid(runner) and runner.has_method(&"pointing_at") \
+				and bool(runner.call(&"pointing_at", &"packs")):
+			# M64.7 (item 6): the AI points at the closed packs (an arrow left of the stack line).
+			var bob := 0.0 if SaveGame.reduce_flashing() else sin(Time.get_ticks_msec() / 110.0) * 4.0
+			var tip := m.position + Vector2(-8 + bob, -36 if big else -29)
+			draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-14, -9), tip + Vector2(-14, 9)]), Palette.color(&"pointer"))
+			draw_rect(Rect2(tip + Vector2(-30, -3), Vector2(17, 6)), Palette.color(&"pointer"))
 	var bar_at := Rect2(m.position + Vector2(0, m.size.y - BAR.y), BAR)
 	draw_rect(bar_at, Color(1, 1, 1, 0.15))
 	draw_rect(Rect2(bar_at.position, Vector2(BAR.x * clampf(bar(), 0.0, 1.0), BAR.y)), BAR_FILL)

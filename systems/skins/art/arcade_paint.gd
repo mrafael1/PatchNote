@@ -15,6 +15,7 @@ extends RefCounted
 const INK := "#1e1424"
 const MINT := "#6cf0c2"
 const GOLD := "#ffd84a"
+const PLAT := "#b4d2f0"         ## M64.7: a platinum pack, silver-blue (its chip, its cards' tag)
 const PINK := "#ff6b8a"
 const SLIP := "#fff8ec"
 const TEXT_INK := "#2a1d3a"     ## a card's text row, on the paper

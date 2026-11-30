@@ -270,6 +270,7 @@ data (campaign/sessions/*.tres, devsession/, paths/), then regenerate.
 ## The paths
 - arsenal: warn "happy: new version. your guns are cards." · full "thinking: that's enough cards for one test." · pick "Pack. Pick one."
   - first pack "happy: a pack! {key:open_pack} opens it. no rush." · 3 packs stacked "thinking: three packs waiting. {key:open_pack} opens one."
+  - first gold "thinking: you're saving them? at three they melt into gold." · first platinum "surprised: three gold, one platinum. plus five, and an epic inside."
 - auto: warn "worried: new version. hands off the trigger." · full "" · pick "Level up. Pick one."
 - survival: warn "happy: new version. guns are lying around." · full "" · pick "Level up. Pick one."
 - Pick lines: happy: Ooh, that one. · proud: Good pick.

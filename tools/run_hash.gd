@@ -636,6 +636,10 @@ func _path_hash(game: Node, run_state: Node) -> String:
 		pk.append("%.2f,%.2f" % [pos.x, pos.y])
 	pk.sort()
 	parts.append("pk%d:%s" % [pk.size(), ";".join(pk)])
+	# M64.7 (PLAN v10.3 0.15.1 item 8): a pack path's stack by tier, once a pack ever merged (so a
+	# run with no merge hashes as before M64.7).
+	if runner != null and runner.get(&"golds_made") != null and int(runner.get(&"golds_made")) > 0:
+		parts.append("tiers=%s" % ",".join(Array(runner.get(&"tiers")).map(func(n: int) -> String: return str(n))))
 	return "|".join(parts)
 
 

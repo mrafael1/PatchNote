@@ -477,7 +477,7 @@ func _build() -> void:
 			return
 		_build_fuse_faces()
 		return
-	_line.text = offer.line + waiting_text()
+	_line.text = session_text(offer) + offer.line + waiting_text()
 	if dressed() and _level_built:   # M48.6e: the level stage draws the cards; these are its hit areas
 		_line.visible = false
 		for i in offer.cards.size() + (1 if has_evolve() else 0):
@@ -632,6 +632,19 @@ func choice_faces() -> Array[CardFace]:
 func _hover(b: Button) -> void:
 	if is_instance_valid(b) and not b.disabled and b.is_inside_tree():
 		b.grab_focus()
+
+
+## M64.7 (PLAN v10.3 0.15.1 items 7-8): the pack's place in the panel session and its tier, before
+## its line: "PACK 2 of 3 · GOLD · +3 · " ("" for a lone plain pack and every other offer).
+static func session_text(p_offer: PickOffer) -> String:
+	if p_offer == null or not p_offer.pack:
+		return ""
+	var out := ""
+	if p_offer.session_total > 1:
+		out += "PACK %d of %d · " % [p_offer.session_index, p_offer.session_total]
+	if p_offer.tier > BoosterPack.PLAIN:
+		out += BoosterPack.tier_tag(p_offer.tier) + " · "
+	return out
 
 
 ## M50.7: " 2 more waiting." after the pack's line while more packs are stacked.
