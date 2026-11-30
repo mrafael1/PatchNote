@@ -165,7 +165,7 @@ func test_the_first_kill_is_noticed_once() -> void:
 	_kill()
 	game.reactions.tick()
 	assert_eq(_ids(game), ["first_kill"])
-	assert_true(game.reactions.fired[0].text in ["First one!", "Got one!"])
+	assert_true(game.reactions.fired[0].text in ["first one!", "got one!"])
 	assert_eq(game.reactions.fired[0].priority, 2)
 
 
@@ -390,9 +390,9 @@ func test_a_mascot_with_its_own_lines_says_those() -> void:
 	var game := await _quiet_game()
 	var d: ReactionDef = CampaignDB.reactions.filter(func(r: ReactionDef) -> bool: return r.id == &"hp_last")[0]
 	for nth in 5:
-		assert_eq(game.reactions.pick_line(d, nth).text, "Eep! Careful!")
+		assert_eq(game.reactions.pick_line(d, nth).text, "eep! careful!")
 	SaveGame.set_mascot(&"cursor")
-	assert_eq(game.reactions.pick_line(d, 0).text, "I'm pointing at your health. It's low.")
+	assert_eq(game.reactions.pick_line(d, 0).text, "i'm pointing at your health. it's low.")
 	var shared: ReactionDef = CampaignDB.reactions.filter(func(r: ReactionDef) -> bool: return r.id == &"streak_3")[0]
 	assert_eq(game.reactions.pick_line(shared, 2).text, game.reactions.pick_line(shared, 2).text, "the seed picks")
 
@@ -516,10 +516,10 @@ func test_first_dash_speaks_for_the_dash_picked() -> void:
 	assert_not_null(d)
 	var s4 := CampaignDB.get_session(&"s1_04_level")
 	var expected := {
-		&"": ["Whoosh!", "Oh, the dash works!"],
-		&"classic": ["Whoosh!", "Oh, the dash works!"],
-		&"grapple": ["Yoink!", "It caught! It actually caught."],
-		&"teleport": ["Where did you... oh. There.", "Bwip!"],
+		&"": ["whoosh!", "oh, the dash works!"],
+		&"classic": ["whoosh!", "oh, the dash works!"],
+		&"grapple": ["yoink!", "it caught! it actually caught."],
+		&"teleport": ["where did you... oh. there.", "bwip!"],
 	}
 	for style: StringName in expected:
 		SaveGame.go_inert()

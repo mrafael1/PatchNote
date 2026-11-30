@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"hp_last"
 trigger = "player_hp_at_most 1"
-lines = PackedStringArray("worried: Careful!", "panic: That's your last one.", "mascot:window panic: Not responding— I mean, careful!", "mascot:blob panic: Eep! Careful!", "mascot:cursor worried: I'm pointing at your health. It's low.")
+lines = PackedStringArray("worried: careful!", "panic: that's your last one.", "mascot:window panic: not responding— i mean, careful!", "mascot:blob panic: eep! careful!", "mascot:cursor worried: i'm pointing at your health. it's low.")
 priority = 3
 cooldown = 60.0
 once_per_session = false

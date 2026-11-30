@@ -207,6 +207,8 @@ var late_sweep := true
 var _late_swept := 0
 var _fp_base := [0, 0, 0]   ## picks, switches, pickups when the taste started
 var _still_tick := -1
+## M64.4: the tick of the last pick (the flow's gap between two pick panels, _gap_ok()).
+var _last_pick_tick := -1000000
 var _open_req := false           ## M50.6: open_pack() was asked (read on the next tick)
 ## M50.2b: full-hand gives waiting for their give step ({id, rank}, in cue order).
 var _gives: Array[Dictionary] = []
@@ -982,9 +984,19 @@ func _physics_process(_delta: float) -> void:
 	if not _gives.is_empty() and not _opening and _tick > _misfuse_end_tick and can_open_now():
 		_opening = true
 		_open_give.call_deferred()
-	elif _want > 0 and asked and not _opening and can_open_now():
+	elif _want > 0 and asked and not _opening and can_open_now() and _gap_ok():
 		_opening = true
 		_open_offer.call_deferred()
+
+
+## M64.4 (the flow review's D1): in a flow chapter (the genre's show) the next pack or level-up
+## waits Tuning.flow_pick_gap game seconds after the last pick: the AI's poured levels and the
+## stacked packs come one by one, not as a burst of pauses. Anywhere else: no wait (S8-S11 replay).
+func _gap_ok() -> bool:
+	var s := RunState.session
+	if s == null or not s.flow:
+		return true
+	return _tick - _last_pick_tick >= int(Tuning.flow_pick_gap * Engine.physics_ticks_per_second)
 
 
 ## Deferred (never pause inside a physics callback); checks again, as the run can end in the
@@ -1136,6 +1148,7 @@ static func toast_pack(offer: PickOffer, lo: Loadout) -> bool:
 
 
 func _on_picked(offer: PickOffer, index: int) -> void:
+	_last_pick_tick = _tick   # M64.4: the flow's gap counts from here
 	fp.menu_close()
 	# The key that picked card n must not also pick slot n (keys 1-3, M46).
 	var p: Node = game.get(&"player") if game != null else null

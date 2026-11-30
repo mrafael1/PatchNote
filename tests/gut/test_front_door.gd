@@ -149,7 +149,7 @@ func test_before_s7_the_raw_screen_from_s7_the_title() -> void:
 	assert_true(CampaignDB.is_done())
 	var done := await _screen()
 	assert_not_null(done.title, "a finished campaign")
-	assert_false(done.continue_button.visible, "nothing to continue")
+	assert_true(done.continue_button.visible, "M64.4: the finale's cooking card to continue to")
 	done.free()
 	SaveGame.use_snapshot(OWNER)
 	StartScreen.legacy_loop = true

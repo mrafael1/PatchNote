@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"fork_path"
-question = "Which shooter do we make?"
+question = "which shooter do we make?"
 options = Array[StringName]([&"path_arsenal", &"path_auto", &"path_survival"])
 requires_forks = Array[StringName]([])
 tags = Array[StringName]([])

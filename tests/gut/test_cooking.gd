@@ -176,8 +176,7 @@ func test_the_cooking_screen_shows_a_cooking_session_and_writes_nothing() -> voi
 		if CampaignDB.is_done():
 			break
 		CampaignDB.complete(CampaignDB.current())
-	assert_eq(CookingScreen.after_campaign_scene(), StartScreen.TITLE_SCENE, "M47: nothing cooks")
-	_cook_in()
+	# M64.4: the finale cooks (s2_06_finale, M65): the road ends on its card.
 	assert_eq(CookingScreen.after_campaign_scene(), CookingScreen.SCENE)
 	SaveGame.write()
 	var save_text := FileAccess.get_file_as_string(TEST_PATH)
@@ -185,14 +184,14 @@ func test_the_cooking_screen_shows_a_cooking_session_and_writes_nothing() -> voi
 	var screen: CookingScreen = load(CookingScreen.SCENE).instantiate()
 	add_child_autofree(screen)
 	assert_not_null(screen.card)
-	assert_eq(screen.session.id, COOK_ID)
+	assert_eq(screen.session.id, &"s2_06_finale")
 	assert_true(screen.card.is_open())
 	assert_eq(screen.card.title, "The shooter")
 	assert_eq(screen.card.cooking_lines, screen.session.cooking)
-	assert_eq(screen.card.building, "v0.8.0")
+	assert_eq(screen.card.building, "v0.6.0", "the finale is a minor")
 	screen.card.skip()
 	assert_false(get_tree().paused)
-	assert_eq(SaveGame.version().label(), "v0.7.4", "no bump (M64.2: no map chapter, so Stage 1 ends a minor lower: S11 is v0.7.4)")
+	assert_eq(SaveGame.version().label(), "v0.5.4", "no bump (M64.4: the road ends after S8 on this save with no genre)")
 	assert_eq(FileAccess.get_file_as_string(TEST_PATH), save_text, "no save write")
 	assert_false(FileAccess.file_exists(TEST_LOG), "no telemetry")
 

@@ -1,3 +1,18 @@
+# Next playtest (G15b): M64.4, flow fixes, on top of M64.3
+
+The flow review's fixes. Start a new game (or `--autostart`) and play through to the genre's show.
+- **The cards wait for the question.** B6 ("ok. what first: how it looks, or how it plays?") and every card row now open only once the AI has started saying the question.
+- **P3 on the assets road** offers your life and your kills only: the dash is not built yet. When the dash ships later it sits next to your life (move it with a rework).
+- **Rework a part.** At "so. is everything fine?" pick I WANT TO REWORK A PART, then PLAYER or GENRE HUD: no tray this time. Every piece stays where it is, outlined, and you drag any of them again ("drag an outlined piece. confirm in the chat."). BASE HUD shows the three layout cards again. After CONFIRM the last ask comes back ("and now? is everything fine?").
+- **The AI's voice** is lowercase on the whole new road (S0-S3, the look, the genre, the dash, the enemies, the show, the reactions). Buttons stay in CAPS.
+- **No terminal tab** above the chat any more.
+- **The show (Arcade).** Packs and level-ups never pop back to back: at least 2.5 s between two pick panels. Check Auto's level-ups too.
+- **After the show the road ends.** The AI says "that's your game. a small one, but yours." and "next: one full build, start to end. i'm still building that part.", then the finale's cooking card. S5, S6 and S9-S11 no longer play on a new save; an older save already past the show lands on that card. `--session=` still jumps to any of them.
+
+One-liners (defaults taken): the dash by the life when it ships after P3: fine? 2.5 s between two pick panels in the show: right? The end line and the cooking card's three lines are my drafts: edit them? The stage card still says "Okay. Now we make it a real game." in capitals: lowercase it too?
+
+---
+
 # Next playtest (G15b): M64.3, the HUD passes, on top of M67
 
 Start a new game (or `--autostart`) and pick a look (Pixel, Minimal or Splat). The HUD is now built by you, in three passes, and the old presets (on the player / panel / plates) are no longer asked (they stay in Options > HUD).

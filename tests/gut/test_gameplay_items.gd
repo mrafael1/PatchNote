@@ -192,13 +192,11 @@ func test_the_items_play_in_list_order_whatever_an_older_save_answered_g2() -> v
 	CampaignDB.complete(CampaignDB.get_session(LOOK_LATE), ChangeDB.get_change(&"look_pixel"))
 	assert_eq(CampaignDB.current().id, SHOW, "then YOUR GENRE's chapter")
 	CampaignDB.complete(CampaignDB.get_session(SHOW))
-	assert_eq(CampaignDB.current().id, S5, "the map's chapter and S4 are not on the road")
+	assert_eq(CampaignDB.current().id, &"s2_06_finale", "M64.4: the road ends on the finale (the map, S4-S6 are off the road)")
 	assert_false(CampaignDB.plays(CampaignDB.get_session(MAP)) or CampaignDB.plays(CampaignDB.get_session(S4)))
 	assert_eq(SaveGame.version().label(), "v0.5.4", "the genre's v0.5.0, then four patches (no map: no minor)")
 	assert_eq(CampaignDB.get_session(S5).enemy_types(), [&"chaser", &"shooter", &"lancer"] as Array[StringName],
-			"S5 brings the enemy G3 picked")
-	CampaignDB.complete(CampaignDB.get_session(S5))
-	assert_eq(SaveGame.version().label(), "v0.6.0")
+			"S5 brings the enemy G3 picked (a jump still plays it)")
 
 
 func test_a_played_map_still_passes_s4_by_and_counts_its_minor() -> void:
@@ -213,9 +211,9 @@ func test_a_played_map_still_passes_s4_by_and_counts_its_minor() -> void:
 	assert_eq(CampaignDB.current().id, LOOK_LATE)
 	CampaignDB.complete(CampaignDB.get_session(LOOK_LATE), ChangeDB.get_change(&"look_pixel"))
 	CampaignDB.complete(CampaignDB.get_session(SHOW))
-	assert_eq(CampaignDB.current().id, S5)
+	assert_eq(CampaignDB.current().id, &"s2_06_finale", "M64.4: then the road's end")
 	assert_eq(SaveGame.version().label(), "v0.6.2", "two patches, the map's minor, the look's and the show's patches")
-	assert_eq(TitleOdometer.start_version(S5).label(), "v0.6.2", "the odometer folds the same order")
+	assert_eq(TitleOdometer.start_version(&"s2_06_finale").label(), "v0.6.2", "the odometer folds the same order")
 
 
 func test_the_next_item_is_the_lists_next() -> void:

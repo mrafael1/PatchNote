@@ -72,6 +72,7 @@ var close_fresh := false
 var _again: Array[Fork] = []
 var _skipped := {}  ## M62b: fork id -> true: not asked in this chapter (skip())
 var _times := {}   ## fork id -> times opened in this chapter
+var _reworks := {}  ## M64.4: fork id -> true: asked again by a rework (again(id, true))
 var _wait := 0
 var _pending := -1
 var _spawner_was := true
@@ -121,12 +122,21 @@ func next_fork() -> Fork:
 
 ## M62a: asks fork `fork_id` once more in this chapter, before the forks still due (A3's "no":
 ## the look row again). False for an unknown fork or one already queued.
-func again(fork_id: StringName) -> bool:
+func again(fork_id: StringName, rework := false) -> bool:
 	var f := ChangeDB.get_fork(fork_id)
 	if f == null or _again.has(f):
 		return false
 	_again.append(f)
+	if rework:
+		_reworks[fork_id] = true
 	return true
+
+
+## M64.4: fork `fork_id` is asked again here as a rework (the last ask's answer, HudBeats): its pass
+## was answered before, in this chapter or an earlier one (P3 is answered in the look's chapter and
+## reworked in the show's), so it asks its again_question and opens with every piece where it is.
+func is_rework(fork_id: StringName) -> bool:
+	return _reworks.has(fork_id) or times_asked(fork_id) > 1
 
 
 ## M62b: fork `fork_id` is not asked in this chapter (A1's FLAT: no look, so no HUD to place).
@@ -220,8 +230,8 @@ func pickable() -> Array[Change]:
 
 ## M62a: the open ask's question (the fork's again_question once it was asked before here).
 func question_of(f: Fork) -> String:
-	if f.again_question != "" and times_asked(f.id) > 1:
-		return f.again_question
+	if f.again_question != "" and is_rework(f.id):
+		return f.again_question   # M64.4: a rework asks its again question in any chapter
 	if session != null and session.questions.has(String(f.id)):
 		return String(session.questions[String(f.id)])   # M63a: the chapter's own voice (G1)
 	return f.question
@@ -426,7 +436,7 @@ func _open(f: Fork) -> void:
 	previews = 0
 	if session_runner != null:
 		_question = Line.make(question_of(f), &"thinking")
-		session_runner.say_next(_question)   # next, before older lines
+		session_runner.say_next(_question)   # next, before older lines (M64.4: the cards wait for it)
 	ask_opened.emit(f)
 
 

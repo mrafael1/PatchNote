@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"fork_dash_aim"
-question = "And should it go where you aim, or where you're moving?"
+question = "and should it go where you aim, or where you're moving?"
 options = Array[StringName]([&"dashdir_aim", &"dashdir_move"])
 requires_forks = Array[StringName]([&"fork_dash"])
 tags = Array[StringName]([&"move"])

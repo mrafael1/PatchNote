@@ -7,7 +7,7 @@
 script = ExtResource("2")
 id = &"pixel"
 title = "PIXEL"
-line = "pixel. ok. hold still, I'm drawing."
+line = "pixel. ok. hold still, i'm drawing."
 tape = &"fight"
 tape_look = &"pixel"
 

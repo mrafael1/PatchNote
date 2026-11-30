@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"quiet_25"
 trigger = "quiet 25"
-lines = PackedStringArray("happy: This is nice.", "thinking: I like watching you play.", "thinking: Hm hm hm...", "mascot:window thinking: Still running. Don't worry.", "mascot:blob happy: I'm just wobbling. Ignore me.", "thinking: Is the music on? There's no music. Note to self.")
+lines = PackedStringArray("happy: this is nice.", "thinking: i like watching you play.", "thinking: hm hm hm...", "mascot:window thinking: still running. don't worry.", "mascot:blob happy: i'm just wobbling. ignore me.", "thinking: is the music on? there's no music. note to self.")
 priority = 1
 cooldown = 45.0
 once_per_session = false

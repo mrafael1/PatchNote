@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"first_dash"
 trigger = "first_dash"
-lines = PackedStringArray("dash:classic happy: Whoosh!", "dash:classic surprised: Oh, the dash works!", "dash:grapple happy: Yoink!", "dash:grapple surprised: It caught! It actually caught.", "dash:teleport surprised: Where did you... oh. There.", "dash:teleport happy: Bwip!")
+lines = PackedStringArray("dash:classic happy: whoosh!", "dash:classic surprised: oh, the dash works!", "dash:grapple happy: yoink!", "dash:grapple surprised: it caught! it actually caught.", "dash:teleport surprised: where did you... oh. there.", "dash:teleport happy: bwip!")
 priority = 2
 cooldown = 30.0
 once_per_session = true

@@ -117,10 +117,10 @@ func test_the_chat_fills_the_column_and_the_rail_chat_is_not_built() -> void:
 	Skins.use(null)
 	var h := await _hosted(S8, &"path_arsenal")
 	var t := h.terminal
-	# The flat look keeps the dev-chat and its legacy tab.
+	# The flat look keeps the dev-chat; M64.4 hides its legacy tab (the node stays).
 	var tab := t.chat.find_child("LegacyTab", true, false) as Control
 	assert_not_null(tab)
-	assert_true(tab.is_visible_in_tree(), "flat look: the terminal (legacy) tab stays")
+	assert_false(tab.is_visible_in_tree(), "M64.4: no terminal (legacy) tab on the flat look either")
 	assert_null(h.rail)
 	var before := t.rows()
 	var cab := _pixel(h)
@@ -162,7 +162,7 @@ func test_the_chat_fills_the_column_and_the_rail_chat_is_not_built() -> void:
 	await wait_process_frames(3)
 	# The look off: the flat chat, its tab and its input are back as they were.
 	Skins.use(null)
-	assert_true(tab.is_visible_in_tree(), "the tab back with the flat look")
+	assert_false(tab.is_visible_in_tree(), "M64.4: the legacy tab stays hidden with the flat look too")
 	assert_eq(t.input_row().get_parent(), t.chat.input_slot)
 	assert_eq(t.mouse_filter, Control.MOUSE_FILTER_STOP)
 	assert_null(t.dresser)

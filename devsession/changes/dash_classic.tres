@@ -7,7 +7,7 @@
 script = ExtResource("2")
 id = &"classic"
 title = "Classic dash"
-line = "Classic. Can't go wrong with classic."
+line = "classic. can't go wrong with classic."
 
 [resource]
 script = ExtResource("1")

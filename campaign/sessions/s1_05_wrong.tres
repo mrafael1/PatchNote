@@ -25,5 +25,6 @@ cues = PackedStringArray("at 3: spawn fork:fork_enemy 2", "at 8: spawn fork:fork
 debrief = PackedStringArray("event:wrong_variable guilty: So. About the gravity thing.", "event:wrong_variable guilty: Let's never speak of it.", "died guilty: Ouch. That one's on me.", "won happy: All of them. Made it.", "stopped&!seen:glitch_gravity happy: Gravity's back. Good enough.", "stopped&seen:glitch_gravity happy: Good enough. They work.", "hit_none proud: You didn't even get hit. Show-off.")
 end_line = "happy: Okay. That's the test."
 before_play = PackedStringArray("proud: New enemy. Lots of them. Type play.")
+off_road = true
 bump = &"minor"
 notes = PackedStringArray("Gravity fixed (mostly)")

@@ -21,4 +21,4 @@ widget = &"ammo"
 bot_policy = &"survival"
 basics = Array[StringName]([&"pickups", &"kill_heal"])
 max_picks = 0
-warn_line = "happy: New version. Guns are lying around."
+warn_line = "happy: new version. guns are lying around."

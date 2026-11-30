@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"fork_dash"
-question = "I think a dash would feel good. What do you want?"
+question = "i think a dash would feel good. what do you want?"
 options = Array[StringName]([&"dash_classic", &"dash_grapple", &"dash_teleport"])
 requires_forks = Array[StringName]([])
 tags = Array[StringName]([&"move"])

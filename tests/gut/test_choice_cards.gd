@@ -338,6 +338,13 @@ func test_enter_waits_while_the_cards_are_up_and_the_confirm_is_said_in_the_chat
 	await _kill_the_three(g)
 	assert_gte(await _until_open(g), 0)
 	assert_false(h.talk_allowed(), "the cards' keys and Enter are the answer")
+	# M64.4 (the flow review's T1): the cards open once the AI has started the question.
+	assert_false(g.choice_row.is_open(), "the cards wait for the question")
+	var t0 := Time.get_ticks_msec()
+	while not g.choice_row.is_open() and Time.get_ticks_msec() - t0 < 15000:   # the queue reads the wall clock
+		await wait_physics_frames(1)
+	assert_true(g.choice_row.is_open())
+	assert_false(g._question_unsaid(g.flow_asks.fork), "the question is said (or being said) first")
 	g.choice_row.input_delay = 0.0
 	g.choice_row.press(1)
 	g.choice_row.press(1)
@@ -345,6 +352,28 @@ func test_enter_waits_while_the_cards_are_up_and_the_confirm_is_said_in_the_chat
 	h.terminal.finish()
 	assert_true(h.terminal.rows().any(func(r: String) -> bool: return r.contains("you> gameplay")), "you said it")
 	assert_false(g.flow_asks.is_open())
+
+
+## M64.4 (coordinator): after the genre's show the road ends; the AI says the finale is next in
+## the chat (the cooking stub's intro), then the cooking card. Not before: B6's next is no stub.
+func test_the_show_ends_the_road_with_the_finale_line() -> void:
+	var h := await _live(S3)
+	assert_false(h.game._say_road_end(), "S3's next is a chapter, not the finale")
+	get_tree().current_scene = _prev_scene
+	h.free()
+	_host = null
+	h = await _live(&"s1_genre_show")
+	for id in [&"road_gameplay", &"look_pixel", &"path_arsenal", &"dash_classic", &"dashdir_move", &"enemy_tank"]:
+		SaveGame.ship(id, &"patch")
+	for id: StringName in [&"s1_genre", &"s1_dash", &"s1_enemies", &"s1_look_late"]:   # the road behind it
+		SaveGame.campaign_done(id, &"patch", [] as Array[StringName], CampaignDB.index_of(&"s1_genre_show"), &"s1_genre_show")
+	assert_eq(CampaignDB.next_after(RunState.session).id, &"s2_06_finale")
+	assert_true(h.game._say_road_end(), "the show's next is the finale's stub")
+	assert_false(h.game._say_road_end(), "said once")
+	h.terminal.finish()
+	var rows := "
+".join(h.terminal.rows())
+	assert_string_contains(rows, "next: one full build, start to end. i'm still building that part.")
 
 
 func test_a_live_b6_ships_the_chat_after_its_asks_then_s4_swaps_in() -> void:

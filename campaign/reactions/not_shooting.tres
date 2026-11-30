@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"not_shooting"
 trigger = "not_shooting"
-lines = PackedStringArray("thinking: You can shoot, you know.", "thinking: The gun works. I checked.")
+lines = PackedStringArray("thinking: you can shoot, you know.", "thinking: the gun works. i checked.")
 priority = 1
 cooldown = 40.0
 once_per_session = false

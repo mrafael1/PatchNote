@@ -7,7 +7,7 @@
 script = ExtResource("2")
 id = &"aim"
 title = "Where I aim"
-line = "Point and go. I like that."
+line = "point and go. i like that."
 
 [resource]
 script = ExtResource("1")

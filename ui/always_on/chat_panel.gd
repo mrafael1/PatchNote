@@ -198,6 +198,11 @@ func _ready() -> void:
 	set_font_px(px)
 
 
+## M64.4 (the flow review's T2; owner: drop the legacy tab): the "terminal (legacy)" tab and its
+## "collapsed, not deleted" note are built but hidden; only the chat's own tab shows.
+const LEGACY_TAB := false
+
+
 func _build_tabs() -> void:
 	_tabs = PanelContainer.new()
 	_tabs.name = "Tabs"
@@ -223,6 +228,7 @@ func _build_tabs() -> void:
 	_ink(legacy_l, &"dim")
 	legacy.add_child(legacy_l)
 	row.add_child(legacy)
+	legacy.visible = LEGACY_TAB   # M64.4: hidden on the new road (the node stays for older code)
 	var note := Label.new()
 	note.name = "Collapsed"
 	note.text = "collapsed, not deleted"
@@ -232,6 +238,7 @@ func _build_tabs() -> void:
 	_fit(note)
 	_ink(note, &"dim")
 	row.add_child(note)
+	note.visible = LEGACY_TAB
 
 
 func _build_header() -> void:

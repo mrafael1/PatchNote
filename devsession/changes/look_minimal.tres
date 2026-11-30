@@ -7,7 +7,7 @@
 script = ExtResource("2")
 id = &"minimal"
 title = "MINIMAL"
-line = "minimal. paper and ink. hold still, I'm ruling lines."
+line = "minimal. paper and ink. hold still, i'm ruling lines."
 tape = &"fight"
 tape_look = &"minimal"
 

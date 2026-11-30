@@ -104,7 +104,7 @@ func test_the_fork_and_its_changes_load() -> void:
 	var f := ChangeDB.get_fork(&"fork_dash")
 	assert_not_null(f)
 	assert_true(f.campaign)
-	assert_eq(f.question, "I think a dash would feel good. What do you want?")
+	assert_eq(f.question, "i think a dash would feel good. what do you want?")
 	assert_eq(f.changes().map(func(c: Change) -> StringName: return c.take.id), Change.DASHES)
 	for c in f.changes():
 		assert_eq(c.kind, &"dash")

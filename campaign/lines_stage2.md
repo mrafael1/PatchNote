@@ -218,17 +218,26 @@ data (campaign/sessions/*.tres, devsession/, paths/), then regenerate.
 - won (proud) All three at once. You handled it.
 - died (guilty) That's on me.
 
+## s2_06_finale: One build
+### Before play (in the chat, at the play gate)
+- (proud) one build. start to end. type play.
+### Intro
+- (happy) that's your game. a small one, but yours.
+- (proud) next: one full build, start to end. i'm still building that part.
+### Cues
+### Debrief
+
 ## fork_path
-- Question: Which shooter do we make?
-- Path: Arcade (cards) · Cards. Every gun is a card; upgrade the card, upgrade the gun. · cards it is. I'll start printing.
-- Path: Auto · Auto. It shoots for you; you pick upgrades and dodge. · auto! I'll make more enemies. many more.
-- Path: Survival (scavenger) · Scavenge. Guns on the ground, ammo runs out, kills heal you. · scavenger. good. I'll hide guns everywhere.
+- Question: which shooter do we make?
+- Path: Arcade (cards) · Cards. Every gun is a card; upgrade the card, upgrade the gun. · cards it is. i'll start printing.
+- Path: Auto · Auto. It shoots for you; you pick upgrades and dodge. · auto! i'll make more enemies. many more.
+- Path: Survival (scavenger) · Scavenge. Guns on the ground, ammo runs out, kills heal you. · scavenger. good. i'll hide guns everywhere.
 
 ## fork_look
-- Question: ok. what should it look like? I made three. pick one, they all still smell of paint.
+- Question: ok. what should it look like? i made three. pick one, they all still smell of paint.
 - Asked again: which one, then? or no look at all.
-- Pixel art · Chunky sprites, warm colours, a clean outline. All drawn by me, in code. · pixel. ok. hold still, I'm drawing.
-- Minimal · Paper, ink and one colour each. Flat shapes, a thin line, a lot of white. · minimal. paper and ink. hold still, I'm ruling lines.
+- Pixel art · Chunky sprites, warm colours, a clean outline. All drawn by me, in code. · pixel. ok. hold still, i'm drawing.
+- Minimal · Paper, ink and one colour each. Flat shapes, a thin line, a lot of white. · minimal. paper and ink. hold still, i'm ruling lines.
 - Splat · Soft clouds of colour on black, rebuilt live like a 3D scan. A film of colour that turns with the view. · splat. a scan of a room that never existed. hold still, it's still focusing.
 - No look · No art. Keep the boxes. The desktop stays the way it was. · flat it is. the boxes stay.
 
@@ -238,7 +247,7 @@ data (campaign/sessions/*.tres, devsession/, paths/), then regenerate.
 - Try another · Not this one. Show me the styles again. · oh. ok. back to the drawing board.
 
 ## fork_hud
-- Question: now the HUD. where should your health go?
+- Question: now the hud. where should your health go?
 - Asked again: which one, then?
 - HUD: on the player · Hearts over your head, the dash ring around you, the count in a corner. · on you. hearts over your head, the dash around you.
 - HUD: panel · Everything in one panel under the game, beside the dock. Nothing on the view. · a panel in the deck. the view stays clean.
@@ -259,8 +268,8 @@ data (campaign/sessions/*.tres, devsession/, paths/), then regenerate.
 - The unveil: guilty: You missed it. I made this while you were away.
 
 ## The paths
-- arsenal: warn "happy: New version. Your guns are cards." · full "thinking: That's enough cards for one test." · pick "Pack. Pick one."
-  - first pack "happy: A pack! {key:open_pack} opens it. No rush." · 3 packs stacked "thinking: Three packs waiting. {key:open_pack} opens one."
-- auto: warn "worried: New version. Hands off the trigger." · full "" · pick "Level up. Pick one."
-- survival: warn "happy: New version. Guns are lying around." · full "" · pick "Level up. Pick one."
+- arsenal: warn "happy: new version. your guns are cards." · full "thinking: that's enough cards for one test." · pick "Pack. Pick one."
+  - first pack "happy: a pack! {key:open_pack} opens it. no rush." · 3 packs stacked "thinking: three packs waiting. {key:open_pack} opens one."
+- auto: warn "worried: new version. hands off the trigger." · full "" · pick "Level up. Pick one."
+- survival: warn "happy: new version. guns are lying around." · full "" · pick "Level up. Pick one."
 - Pick lines: happy: Ooh, that one. · proud: Good pick.

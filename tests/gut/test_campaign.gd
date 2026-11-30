@@ -67,7 +67,8 @@ func test_the_campaign_has_no_problems() -> void:
 	# M63a: plus the gameplay branch's chapter (s1_genre, G1-G2, road `both`) before S4.
 	# M63b: plus the three item chapters (G3-G5, road `both`) after it. M63c: plus YOUR GENRE's (G6).
 	# M64.2: plus the gameplay road's look before G6 (s1_look_late); the dash before the enemies.
-	assert_eq(CampaignDB.size(), 20)
+	# M64.4: plus the finale's cooking stub (s2_06_finale) at the end: the road ends there until M65.
+	assert_eq(CampaignDB.size(), 21)
 	assert_eq(CampaignDB.session(0).id, &"s1_00_nothing", "S0: nothing")
 	assert_eq(CampaignDB.index_of(&"s1_03_shooting"), 3)
 	assert_eq(CampaignDB.session(4).id, &"s1_look", "the look, X1=ASSETS (M62a)")
@@ -86,14 +87,17 @@ func test_the_campaign_has_no_problems() -> void:
 	assert_eq(CampaignDB.session(17).id, &"s2_03_paint", "S9 (M48b)")
 	assert_eq(CampaignDB.session(18).id, &"s2_04_levels", "S10 (M50.3c)")
 	assert_eq(CampaignDB.session(19).id, &"s2_05_depth", "S11 (M51)")
-	assert_null(CampaignDB.session(20))
+	assert_eq(CampaignDB.session(20).id, &"s2_06_finale", "the finale, cooking (M64.4)")
+	assert_null(CampaignDB.session(21))
+	for id: StringName in [&"s1_05_wrong", &"s1_06_playground", &"s2_03_paint", &"s2_04_levels", &"s2_05_depth"]:
+		assert_true(CampaignDB.get_session(id).off_road, "%s is off the road (M64.4)" % id)
 	for n in 12:
 		var ids := []
 		for i in CampaignDB.size():
 			if CampaignDB.session(i).road == &"" and CampaignDB.number_of(CampaignDB.session(i)) == n:
 				ids.append(CampaignDB.session(i).id)
 		assert_eq(ids.size(), 1, "one S%d" % n)
-	assert_null(CampaignDB.cooking(), "M47: nothing cooks")
+	assert_eq(CampaignDB.cooking().id, &"s2_06_finale", "M64.4: the finale cooks (M65 builds it)")
 
 
 func test_lines_parse_a_condition_an_expression_and_the_text() -> void:
@@ -405,11 +409,11 @@ func test_s6_retry_does_not_play_the_ending() -> void:
 	d.close()
 
 
-## M47: the campaign is done after S8 (nothing cooks): eight minor bumps and S8's patch
-## (v0.8.1), the title says "to be continued", Continue is gone and the title comes back.
+## M47: the campaign is done after its last playable session; the title says "to be continued".
+## M64.4: the finale cooks (s2_06_finale, M65), so Continue shows its card.
 func test_done_campaign_shows_to_be_continued() -> void:
 	SaveGame.go_live(TEST_PATH, true)
-	assert_eq(CampaignDB.cooking_index(), CampaignDB.size(), "M47: no cooking session")
+	assert_eq(CampaignDB.cooking_index(), CampaignDB.size() - 1, "M64.4: the finale cooks, last")
 	# M62a: the save's own way through (no road picked: the gameplay road, s2_look before S9).
 	var played: Array[StringName] = []
 	for i in CampaignDB.size():
@@ -417,9 +421,6 @@ func test_done_campaign_shows_to_be_continued() -> void:
 			break
 		var s := CampaignDB.current()
 		played.append(s.id)
-		if s.id == &"s1_06_playground":
-			assert_eq(SaveGame.version().label(), "v0.6.0")
-			assert_eq(CampaignDB.version_after(s).label(), "v0.7.0", "M64.2: S6 ends on v0.7.0 (no map chapter: its minor is not shipped)")
 		CampaignDB.complete(s)
 	assert_true(CampaignDB.is_done())
 	assert_false(&"s1_look" in played, "the assets road's look is passed by")
@@ -429,13 +430,18 @@ func test_done_campaign_shows_to_be_continued() -> void:
 	assert_false(&"s1_map" in played or &"s1_04_level" in played, "M64.2: no map chapter, no S4")
 	# M63c: no genre picked here (nothing answered fork_path), so G6 is passed by and S8 plays.
 	assert_false(&"s1_genre_show" in played)
-	assert_eq(played.size(), CampaignDB.size() - 6)
-	assert_eq(SaveGame.version().label(), "v0.7.4", "S8, S9, S10 (M50.3c) and S11 (M51) are patches")
-	assert_true(StartScreen.campaign_line().ends_with("v0.7.4 · to be continued"), StartScreen.campaign_line())
-	assert_eq(StartScreen.continue_target(), StartScreen.GAME_SCENE)
-	assert_eq(CookingScreen.after_campaign_scene(), StartScreen.TITLE_SCENE, "nothing cooks: the title")
+	# M64.4: S5, S6 and S9-S11 are off the road (the finale comes after the show); with no genre here
+	# S8 still plays (the show it is replaced by never did), then the road ends on the finale's card.
+	for late: StringName in [&"s1_05_wrong", &"s1_06_playground", &"s2_03_paint", &"s2_04_levels", &"s2_05_depth"]:
+		assert_false(late in played, "%s is off the road (M64.4)" % late)
+	assert_true(&"s2_02_day_one" in played)
+	assert_eq(played.size(), 9)
+	assert_eq(SaveGame.version().label(), "v0.5.4", "the genre's minor, then four patches")
+	assert_true(StartScreen.campaign_line().ends_with("v0.5.4 · to be continued"), StartScreen.campaign_line())
+	assert_eq(StartScreen.continue_target(), CookingScreen.SCENE, "M64.4: Continue shows the finale cooking")
+	assert_eq(CookingScreen.after_campaign_scene(), CookingScreen.SCENE)
 	var screen := await _screen()
-	assert_false(screen.continue_button.visible, "nothing left to continue")
+	assert_true(screen.continue_button.visible, "the cooking card is left to continue to")
 
 
 func test_a_broken_campaign_reports_each_problem() -> void:
@@ -689,22 +695,22 @@ func test_a_won_session_asks_its_fork_then_shows_its_notes() -> void:
 	assert_eq(RunState.session.asked_forks(), [&"fork_dash", &"fork_dash_aim"] as Array[StringName])
 	game.debrief.finish_lines()
 	assert_eq(game.debrief.phase, DebriefScreen.FORK)
-	assert_eq(game.debrief.said[-1], "I think a dash would feel good. What do you want?", "the question is its last line")
+	assert_eq(game.debrief.said[-1], "i think a dash would feel good. what do you want?", "the question is its last line")
 	assert_eq(game.debrief.fork_options().map(func(c: Change) -> StringName: return c.id),
 			[&"dash_classic", &"dash_grapple", &"dash_teleport"])
 	assert_eq(game.debrief.choices(), [] as Array[String], "no way on before the second pick")
 	assert_true(game.debrief.pick(1))
 	game.debrief.finish_lines()
-	assert_true(game.debrief.said.has("A hook! I've always wanted to throw something."))
+	assert_true(game.debrief.said.has("a hook! i've always wanted to throw something."))
 	# M42.2: then where it goes, two cards, aim first.
 	assert_eq(game.debrief.phase, DebriefScreen.FORK)
 	assert_eq(game.debrief.choices(), [] as Array[String], "no way on before the third pick")
-	assert_eq(game.debrief.said[-1], "And should it go where you aim, or where you're moving?")
+	assert_eq(game.debrief.said[-1], "and should it go where you aim, or where you're moving?")
 	assert_eq(game.debrief.fork_options().map(func(c: Change) -> StringName: return c.id),
 			[&"dashdir_aim", &"dashdir_move"])
 	assert_true(game.debrief.pick(0))
 	game.debrief.finish_lines()
-	assert_true(game.debrief.said.has("Point and go. I like that."))
+	assert_true(game.debrief.said.has("point and go. i like that."))
 	assert_eq(game.debrief.said[-1], "dash in. that one felt good.", "M63b: then the chapter's after-pick line")
 	assert_eq(game.debrief.choices(), [DebriefScreen.NEXT])
 	assert_eq(game.debrief.picked.id, &"dash_grapple", "picked: the first pick")

@@ -105,7 +105,7 @@ func _debrief() -> DebriefScreen:
 func test_s11_follows_s10_and_is_the_last() -> void:
 	assert_eq(CampaignDB.number_of(CampaignDB.get_session(S11)), 11, "M62a: the look chapters are not counted")
 	assert_eq(CampaignDB.index_of(S11), 19, "M64.2: and s1_look_late; M63a: after the genre's chapter too; M63b: and the items'; M63c: and G6")
-	assert_eq(CampaignDB.size(), 20, "S11 is the last session")
+	assert_eq(CampaignDB.size(), 21, "M64.4: plus the finale's cooking stub; S11 is the last session")
 	assert_eq(CampaignDB.session(19).id, S11)
 	var s := CampaignDB.get_session(S11)
 	assert_eq(s.problems(), [] as Array[String])
@@ -144,7 +144,7 @@ func test_fork_hud_is_campaign_data() -> void:
 	assert_not_null(f)
 	assert_true(f.campaign)
 	assert_false(f.late, "asked in the look chapter, on its empty arena")
-	assert_eq(f.question, "now the HUD. where should your health go?")
+	assert_eq(f.question, "now the hud. where should your health go?")
 	assert_eq(f.options, [&"hud_player", &"hud_panel", &"hud_plate"] as Array[StringName])
 	var want := {&"hud_player": [&"player", "ON THE PLAYER"], &"hud_panel": [&"panel", "PANEL"],
 			&"hud_plate": [&"plate", "CORNER PLATE"]}
@@ -450,7 +450,7 @@ func test_a_sniper_is_seen_under_its_own_id() -> void:
 	var r := CampaignDB.reactions.filter(func(d: ReactionDef) -> bool: return d.id == &"sniper_seen")
 	assert_eq(r.size(), 1)
 	assert_eq([r[0].trigger, r[0].after, r[0].until], ["enemy_seen sniper", S11, S11])
-	assert_string_contains(str(Array(r[0].lines)), "Red line! Move!")
+	assert_string_contains(str(Array(r[0].lines)), "red line! move!")
 	await _s11(&"arsenal")
 	await _quiet()
 	game.spawner.weights = {&"sniper": 0.999999}

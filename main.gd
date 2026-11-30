@@ -5,7 +5,7 @@ extends Node2D
 ## and hands the run itself to the genre: arena, world, player, camera, spawner and
 ## pacing all live in the Genre node it builds. It never branches on a genre id.
 
-const BUILD := "M64.3"
+const BUILD := "M64.4"
 ## M47.5b: menu_quit's target before the front door: the app itself (no start screen to go to).
 const QUIT_GAME := "quit"
 
@@ -652,8 +652,35 @@ func _present_ask(f: Fork) -> void:
 	if f.in_chat:
 		open_chat(f)
 		return
+	if host != null and is_instance_valid(host) and not host.tools and _question_unsaid(f):
+		_row_waits = f   # M64.4 (the flow review's T1): the cards open once the AI has asked
+		_row_waits_since = Time.get_ticks_msec()
+		return
+	_open_row(f)
+
+
+## M64.4: the card row of ask f (its question said).
+func _open_row(f: Fork) -> void:
+	_row_waits = null
+	if flow_asks == null or not flow_asks.is_open() or flow_asks.fork != f:
+		return
 	choice_row.player = player as Node2D if is_instance_valid(player) else null   # M62b: fades under it
 	choice_row.open(flow_asks.question_of(f), flow_asks.options, flow_asks.marks(), flow_asks.titles())
+
+
+## M64.4: an ask whose cards wait for its question to be said (presentation; tools answer at their
+## fixed tick whatever the row does).
+var _row_waits: Fork
+var _row_waits_since := 0
+## M64.4: the longest the cards wait for their question (wall clock, as the speech queue's): a
+## stuck queue never hides the answer.
+const ROW_WAIT_MAX_MSEC := 12000
+
+
+func _process(_delta: float) -> void:
+	if _row_waits != null and (not _question_unsaid(_row_waits)
+			or Time.get_ticks_msec() - _row_waits_since > ROW_WAIT_MAX_MSEC):
+		_open_row(_row_waits)
 
 
 ## M64.3: the cabinet's HUD setup will show ask f (a live host's HUD pass).
@@ -737,6 +764,38 @@ func _flow_end(outcome: StringName) -> void:
 		if _patch_rows() and host.terminal.is_busy():
 			host.terminal.idle.connect(func() -> void: flow_next(), CONNECT_ONE_SHOT)
 			return
+		if _say_road_end():
+			if host.terminal.is_busy():
+				host.terminal.idle.connect(_leave_after_road_end, CONNECT_ONE_SHOT)
+			else:
+				_leave_after_road_end()
+			return
+		flow_next()
+
+
+## M64.4 (coordinator; PLAN 0.10.1 rule 9): the road ends after the genre's show until the finale
+## (M65) is built: when the next session is still cooking, the AI says that session's intro in the
+## chat (the finale is next) before the cooking card. Presentation only (a live host's terminal):
+## tools and bots move on as before. True when lines were said.
+func _say_road_end() -> bool:
+	if host == null or flow_outcome == &"died" or _road_end_said:
+		return false
+	var next_s := CampaignDB.next_after(RunState.session, _shipped_ids())
+	if next_s == null or not next_s.is_cooking() or next_s.intro_lines().is_empty():
+		return false
+	_road_end_said = true
+	for l in next_s.intro_lines():
+		host.terminal.type_line(l)
+	return true
+
+
+var _road_end_said := false
+const ROAD_END_HOLD_S := 2.5   ## the last line stays on screen this long before the card
+
+
+func _leave_after_road_end() -> void:
+	await get_tree().create_timer(ROAD_END_HOLD_S).timeout
+	if is_inside_tree():
 		flow_next()
 
 
