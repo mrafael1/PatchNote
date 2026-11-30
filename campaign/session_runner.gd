@@ -579,8 +579,16 @@ func inject(text: String) -> Cue:
 ## M62a (PLAN v10 0.10.2 A2): adds a parsed cue to this runner (LookBeats' landing, its time
 ## already moved to the pick's moment). It fires on the goal clock like the session's own; its
 ## condition is checked here, once (a failing one is never added). False when it was not added.
-func add_cue(c: Cue) -> bool:
-	if c == null or c.problem != "" or not Line.condition_holds(c.cond, CampaignDB.line_context(session)):
+## M66: `picked`, change ids an `answer:` condition also sees (a look being landed, not shipped yet).
+func add_cue(c: Cue, picked: Array = []) -> bool:
+	if c == null or c.problem != "":
+		return false
+	var ctx := CampaignDB.line_context(session)
+	if not picked.is_empty():
+		var shipped: Array = (ctx.get("shipped", []) as Array).duplicate()
+		shipped.append_array(picked)
+		ctx.shipped = shipped
+	if not Line.condition_holds(c.cond, ctx):
 		return false
 	_cues.append(c)
 	_fired.append(false)

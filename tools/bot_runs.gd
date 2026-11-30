@@ -1231,7 +1231,10 @@ static func answer_ask(game: Node, pick_seed: int, div: Array, by_id := {}, list
 	# (past the seed, every ask takes its first pickable card: Pixel, yes). --answer= names the
 	# first ask of a fork only.
 	var options: Array = asks.get(&"options")
-	var pickable: Array = asks.call(&"pickable")
+	# M66: a `tools_skip` card (Minimal) is never the bot's own pick (its numbers stay), only a named one.
+	var pickable: Array = (asks.call(&"pickable") as Array).filter(func(c: Resource) -> bool: return not bool(c.get(&"tools_skip")))
+	if pickable.is_empty():
+		pickable = asks.call(&"pickable")
 	if FORK_DIV.has(fork_id):
 		div[0] = FORK_DIV[fork_id]
 	var pick: Resource = pickable[posmod(floori(float(pick_seed) / float(div[0])), pickable.size())]

@@ -66,8 +66,8 @@ func _on_answered(f: Fork, c: Change) -> void:
 		return
 	if f.id == LOOK_FORK:
 		match c.take.id:
-			&"pixel":
-				_land()
+			&"pixel", &"minimal":   # M66: Minimal lands the same way, piece by piece
+				_land(c.take.id)
 				if lands > 1:
 					asks.again(LIKE_FORK)   # A3 again after a new landing
 			&"flat":
@@ -88,16 +88,19 @@ func _on_answered(f: Fork, c: Change) -> void:
 		asks.again(HUD_FORK)   # A4 again, the current style marked
 
 
-## A2: the look lands, piece by piece, from now (the goal clock).
-func _land() -> void:
+## A2: the look lands, piece by piece, from now (the goal clock). M66: `look` is the picked take
+## (pixel or minimal); the cues are the chapter's, whichever look lands.
+func _land(look: StringName = &"pixel") -> void:
 	lands += 1
 	var again := lands > 1
-	Skins.land_pixel()
+	Skins.land_look(look)
 	if session_runner == null or session == null:
 		return
 	if again:
 		session_runner.rearm_skin()
-	_add_cues(session.land_cues(again))
+	# M66: the landing's `answer:` cues see the look being landed (not shipped yet), so Pixel and
+	# Minimal each say their own line.
+	_add_cues(session.land_cues(again), ["look_" + String(look)])
 	landing_started.emit(again)
 
 
@@ -115,10 +118,10 @@ func _land_hud(style: StringName) -> void:
 
 ## The cues, their times moved to now on the goal clock, added to the runner (the ones whose
 ## condition holds); `busy` waits for them.
-func _add_cues(list: Array[Cue]) -> void:
+func _add_cues(list: Array[Cue], picked: Array = []) -> void:
 	var t0 := session_runner.genre.session_clock() if session_runner.genre != null else 0.0
 	_cues.clear()
 	for c in list:
 		c.value += t0
-		if session_runner.add_cue(c):
+		if session_runner.add_cue(c, picked):
 			_cues.append(c)

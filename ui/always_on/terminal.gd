@@ -180,6 +180,10 @@ static func raw_colors() -> Dictionary:
 ## The same tokens in the Pixel look: its own roles where it has one (ui_text, accent,
 ## pickup, danger), else colours from its sprites' ramps (outline, wall, the cursor's shade).
 static func pixel_colors() -> Dictionary:
+	if Skins.current is MinimalSkin:   # M66: Minimal's paper terminal (ink on white, teal commands)
+		return {&"bg": MinimalArt.CHAT_SHEET, &"rule": MinimalArt.HAIR, &"text": MinimalArt.INK,
+				&"dim": MinimalArt.MUTED, &"cmd": MinimalArt.PLAYER, &"note": MinimalArt.INK_SOFT,
+				&"choice": MinimalArt.GOLD, &"you": MinimalArt.INK, &"err": MinimalArt.DANGER}
 	var out := {&"bg": Color("#1e1424"), &"rule": Color("#5c3452"), &"text": Color("#fff8ec"),
 			&"dim": Color("#a08cc8"), &"cmd": Color("#3ff2d2"), &"note": Color("#ddd0ee"),
 			&"choice": Color("#ffc83a"), &"you": Color("#fff8ec"), &"err": Color("#f2402e")}
@@ -197,15 +201,17 @@ static func pixel_colors() -> Dictionary:
 ## Every row already shown takes the new colours too.
 func dress() -> void:
 	var want: StringName = &"pixel" if Skins.is_on(&"ui_panel") else &"raw"
+	if want == &"pixel" and Skins.ui_kit() == &"minimal":
+		want = &"minimal"   # M66
 	if dresser != null:
-		want = &"rail"
+		want = &"rail" if Skins.ui_kit() != &"minimal" else &"rail_minimal"
 	if want == palette_name:
 		return
 	palette_name = want
-	if want == &"rail":
+	if want == &"rail" or want == &"rail_minimal":
 		colors = dresser.call(&"chat_colors")
 	else:
-		colors = pixel_colors() if want == &"pixel" else raw_colors()
+		colors = raw_colors() if want == &"raw" else pixel_colors()
 	if chat != null:
 		chat.recolor(ChatPanel.pixel_colors() if Skins.is_on(&"ui_panel") else ChatPanel.raw_colors())
 	_style_back()

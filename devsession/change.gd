@@ -27,7 +27,7 @@ const KINDS: Array[StringName] = [&"patch", &"enemy", &"look", &"basic", &"stage
 ## M63a (PLAN v10 0.10.2 G2): the gameplay branch's four items, as "where do we start?" names them.
 const ORDERS: Array[StringName] = [&"enemies", &"map", &"dash", &"genre"]
 ## M62a: the looks a skin change can pick (Pixel is built; Minimal and Splat are cards marked
-## `unbuilt` until M66 / M67; flat keeps the game unstyled).
+## `unbuilt` until M66 / M67 (M66: Minimal is built); flat keeps the game unstyled).
 const SKINS: Array[StringName] = [&"pixel", &"minimal", &"splat", &"flat"]
 ## M62a: A3's two answers.
 const LIKES: Array[StringName] = [&"yes", &"no"]
@@ -58,6 +58,10 @@ const ROADS: Array[StringName] = [&"assets", &"gameplay"]
 @export var take: MockupTake
 ## M62a (PLAN v10 0.10.6): shown as a card that cannot be picked ("not built yet": Minimal, Splat).
 @export var unbuilt := false
+## M66: a card tools and bots never pick on their own (run_hash, bot_runs: a look newer than their
+## refs, Minimal, so every recorded run keeps the answer it had); `--answer=` still names it, and a
+## player picks it as any card.
+@export var tools_skip := false
 
 ## The fork this change answers (set by ChangeDB from devsession/forks/; &"" = none).
 var fork: StringName = &""

@@ -667,10 +667,17 @@ func _answer_asks(game: Node) -> void:
 	if seq.is_empty() and k == 0 and answers.has(id) and bool(asks.call(&"answer_id", answers[id])):
 		return
 	var options: Array = asks.get(&"options")
-	var pickable: Array = asks.call(&"pickable")
+	var pickable: Array = _tool_pickable(asks.call(&"pickable"))
 	var seed_k := floori(int(root.get_node("RunState").get(&"run_seed")) / float(1 << k))
 	var pick: Resource = pickable[posmod(seed_k + int(ASK_OFFSETS.get(id, 0)), pickable.size())]
 	asks.call(&"answer", options.find(pick))
+
+
+## M66: the cards a tool picks among on its own: the pickable ones but a `tools_skip` card (a look
+## newer than the refs, Minimal), so every recorded run keeps its answer; --answer= still names it.
+static func _tool_pickable(pickable: Array) -> Array:
+	var out := pickable.filter(func(c: Resource) -> bool: return not bool(c.get(&"tools_skip")))
+	return out if not out.is_empty() else pickable
 
 
 ## The seed offsets _answer_forks uses (fork_mascot +2, fork_enemy +1; the dash forks +0).

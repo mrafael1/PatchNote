@@ -80,6 +80,8 @@ static func _draw_step(ci: CanvasItem, skin: ArtSkin, id: StringName, at: Vector
 ## A small 4-point star at the sprite's top-right corner (white, fading).
 static func _draw_sparkle(ci: CanvasItem, skin: ArtSkin, id: StringName, at: Vector2, scale: float,
 		alpha: float) -> void:
+	if skin.draw_sparkle(ci, id, at, scale, alpha):
+		return   # M66: the look's own sparkle (Minimal: four teal ticks)
 	var half := skin.size_of(id) * scale * 0.5
 	var c := at + Vector2(half.x, -half.y) * 0.8
 	var arm := maxf(3.0, scale * 3.0)

@@ -120,7 +120,7 @@ static func neutral(src: Image, ref: Color) -> Image:
 ## M48a: the UI panel, a 9-slice of the `ui_panel` (or `ui_panel_lit`) grid pre-scaled to
 ## UI_SCALE so its margins draw 1:1 (crisp under any filter) and its plain centre tiles.
 ## Shared and cached: a caller that changes it (modulate) takes a duplicate().
-func ui_panel(lit := false) -> StyleBoxTexture:
+func ui_panel(lit := false) -> StyleBox:
 	if _panels.has(lit):
 		return _panels[lit]
 	var id := &"ui_panel_lit" if lit and has(&"ui_panel_lit") else &"ui_panel"
@@ -284,6 +284,11 @@ func outline(id: StringName) -> Image:
 			if edge:
 				img.set_pixel(x, y, ink)
 	return img
+
+
+## M66: SkinMorph's sparkle in this look's own drawing; false: SkinMorph draws its white star.
+func draw_sparkle(_ci: CanvasItem, _id: StringName, _at: Vector2, _scale: float, _alpha: float) -> bool:
+	return false
 
 
 ## Draws SkinMorph's `kind` (&"mosaic" / &"outline") picture of `id` like draw() does.

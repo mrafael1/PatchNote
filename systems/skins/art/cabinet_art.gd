@@ -18,6 +18,14 @@ static var _colors := {}
 static var _tiles := {}
 
 
+## M66: true while the Minimal look dresses the UI (Skins.ui_kit()): every call of this kit then
+## draws Minimal's paper instead (MinimalArt: the colours remapped, the 9-slices as paper panels,
+## the ornaments as vectors or nothing), so the whole cabinet follows the look with no change to
+## the code that lays it out. Pixel and no look: today's kit, untouched.
+static func minimal() -> bool:
+	return Skins.ui_kit() == &"minimal"
+
+
 ## A kit colour by its palette role (MAGENTA for a typo, as Palette does).
 static func c(role: StringName) -> Color:
 	if PAL.has(role):
@@ -25,13 +33,13 @@ static func c(role: StringName) -> Color:
 	return hex(HUD_PAL[role]) if HUD_PAL.has(role) else Color.MAGENTA
 
 
-## A "#rrggbb" / "#rrggbbaa" colour, cached.
+## A "#rrggbb" / "#rrggbbaa" colour, cached. M66: Minimal's answer while it dresses the UI.
 static func hex(h: String) -> Color:
 	var v: Variant = _colors.get(h)
 	if v == null:
 		v = Color.html(h)
 		_colors[h] = v
-	return v
+	return MinimalArt.remap(v) if minimal() else v
 
 
 ## The size of a grid in art px.
@@ -60,12 +68,16 @@ static func flip_v(grid: Array) -> Array:
 ## Draws `grid` with its top-left at `at` (screen px), one cell = `px` screen px. '.' and chars
 ## the ramp does not know are skipped. Runs of one colour in a row are one rect.
 static func draw(ci: CanvasItem, grid: Array, ramp: Dictionary, at: Vector2, px: float) -> void:
+	if minimal() and MinimalArt.overlay_ramp(ramp):
+		return   # M66: paper has no scanlines, glare or vignette
 	var size := grid_size(grid)
 	_blit(ci, grid, ramp, 0, 0, size.x, size.y, at, px)
 
 
 ## An ornament by name.
 static func orn(ci: CanvasItem, orn_name: StringName, at: Vector2, px: float) -> void:
+	if minimal() and MinimalArt.orn(ci, orn_name, at, Vector2(orn_size(orn_name)) * px, px):
+		return   # M66: Minimal's own ornament (or none)
 	var o: Dictionary = ORN[orn_name]
 	draw(ci, o.grid, o.ramp, at, px)
 
@@ -91,6 +103,9 @@ static func _blit(ci: CanvasItem, grid: Array, ramp: Dictionary, sx: int, sy: in
 ## slice's outset) is drawn outside the asked size. An edge whose rows (or columns) are one
 ## colour across is one rect per row (or column).
 static func draw9(ci: CanvasItem, slice: StringName, at: Vector2, w: int, h: int, px: float) -> void:
+	if minimal():
+		MinimalArt.nine(ci, slice, Rect2(at, Vector2(w, h) * px), px)   # M66: a paper panel
+		return
 	var sp: Dictionary = NINE[slice]
 	var g: Array = sp.grid
 	var gs := grid_size(g)
@@ -159,6 +174,10 @@ static func _cols_plain(g: Array, sx: int, sy: int, sw: int, sh: int) -> bool:
 static func tile(key: StringName, grid: Array, ramp: Dictionary, px: float) -> ImageTexture:
 	var p := maxi(1, roundi(px))
 	var id := "%s|%d" % [key, p]
+	if minimal():
+		id = "mn|" + id   # M66: the remapped colours (an overlay: clear)
+		if MinimalArt.overlay_ramp(ramp) or key == &"cab_grain":
+			grid = ["."]
 	if _tiles.has(id):
 		return _tiles[id]
 	var size := grid_size(grid)
@@ -187,12 +206,19 @@ const BACKDROP_RAMP := {"a": "#140e1c", "b": "#1a1224"}
 
 
 static func backdrop(px: float) -> ImageTexture:
+	if minimal():
+		return MinimalArt.desk(px)   # M66: the dotted paper desk
 	return tile(&"backdrop", BACKDROP, BACKDROP_RAMP, px)
 
 
 ## Text in the kit's 3x5 pixel letters (DIGITS: 0-9, + and the capitals it has), its top-left
 ## at `at`, one cell = `px` screen px, a 1-cell gap between letters. Returns the width in px.
 static func draw_digits(ci: CanvasItem, text: String, at: Vector2, px: float, color: Color) -> float:
+	if minimal():   # M66: the look's sans, a label's small caps
+		var f := UiTheme.sans_font(true)
+		var fs := maxi(8, roundi(px * 4.0))
+		ci.draw_string(f, at + Vector2(0, px * 5.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
+		return f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var x := 0
 	for ch in text:
 		var g: Array = DIGITS.get(ch, [])
@@ -242,6 +268,14 @@ static var _rings := {}
 ## A HUD grid by name.
 static func hud(ci: CanvasItem, hud_name: StringName, at: Vector2, px: float) -> void:
 	var o: Dictionary = HUD[hud_name]
+	if minimal():   # M66: the ink-edged hearts, a ring clock
+		var sz := Vector2(grid_size(o.grid)) * px
+		if hud_name == &"clock":
+			MinimalArt.ring(ci, at + sz * 0.5, sz.x * 0.42, MinimalArt.INK, 1.3)
+			ci.draw_line(at + sz * 0.5, at + sz * 0.5 + Vector2(0, -sz.y * 0.3), MinimalArt.INK, 1.3, true)
+		else:
+			MinimalArt.heart(ci, at + sz * Vector2(0.5, 0.55), sz.x * 0.36, hud_name == &"heart")
+		return
 	draw(ci, o.grid, o.ramp, at, px)
 
 
@@ -262,6 +296,11 @@ static func ring_cells(r: int) -> Array:
 ## A pixel ring centred on the cell at `centre`; `frac` < 1 draws only its first part, clockwise
 ## from the top.
 static func draw_ring(ci: CanvasItem, centre: Vector2, r: int, px: float, color: Color, frac := 1.0) -> void:
+	if minimal():   # M66: a smooth arc, clockwise from the top
+		if frac > 0.0:
+			ci.draw_arc(centre + Vector2(px, px) * 0.5, r * px, -PI / 2.0, -PI / 2.0 + TAU * clampf(frac, 0.0, 1.0),
+					maxi(4, int(32 * frac)), color, maxf(1.5, px * 0.6), true)
+		return
 	for cell: Array in ring_cells(r):
 		if frac < 1.0 and float(cell[2]) > frac * TAU:
 			continue
