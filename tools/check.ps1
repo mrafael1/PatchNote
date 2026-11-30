@@ -225,9 +225,10 @@ if ($BotRuns) {
     if ($camp.Text -notmatch '\[botrun\] session=s1_look_late attempt=1 \(invincible\) outcome=won .*pick=look_(pixel|flat).*version=v0\.5\.2->v0\.5\.3') { $failures += 'bot_campaign: the look chapter did not land a look before G6 (M64.2)' }
     if ($camp.Text -match 'session=s1_look ') { $failures += 'bot_campaign: the assets road chapter played on the gameplay road' }
     if ($camp.Text -notmatch '"look_(pixel|flat)"' -or $camp.Text -match '"like_(yes|no)"') { $failures += 'bot_campaign: the save did not ship the look alone' }
-    # M62b (A4-A6): after Pixel the same chapter places the HUD (fork_hud) and keeps it; the save ships
-    # the style, never a keep-or-another answer.
-    if ($camp.Text -match '"look_pixel"' -and $camp.Text -notmatch '"hud_(player|panel|plate)"') { $failures += 'bot_campaign: the look chapter did not place a HUD after Pixel' }
+    # M64.3 (PLAN v10.1 0.11.1 decisions 4-5): the presets left the flow and the HUD passes ship nothing
+    # (where the pieces sit is the player's settings): no preset, no pass answer in the save.
+    if ($camp.Text -match '"hud_(player|panel|plate)"') { $failures += 'bot_campaign: the save shipped a HUD preset (M64.3: no preset in the flow)' }
+    if ($camp.Text -match '"hud_(base_done|player_done|genre_done|perfect|rework)') { $failures += 'bot_campaign: the save shipped a HUD pass answer' }
     if ($camp.Text -match '"hud_(keep|another)"') { $failures += 'bot_campaign: the save shipped a keep-or-another answer' }
     Select-String -Path $camp.Log -Pattern '^\[botrun\] chain:' | ForEach-Object { Write-Host "    $($_.Line)" }
     # PLAN v8 M38: S3's debrief asks fork_mascot; the pick gives the AI its body.
@@ -390,7 +391,7 @@ if ($BotRuns) {
     # s1_genre_show (G6), and the items' lines at play pace (G3-G5 moved): ref_m63c. M64.2 (with M64's
     # glitches in s1_map and s1_dash): no G2 (s1_genre), the look without the frame (s1_look), the show's
     # packs open (s1_genre_show), plus s1_look_late: ref_m64_2 (every other line kept).
-    $shell =Invoke-Godot 'hash_shell_campaign' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --shell --compare=.check/ref_m64_2/campaign_hash.jsonl 1 2'
+    $shell =Invoke-Godot 'hash_shell_campaign' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --shell --compare=.check/ref_m64_3/campaign_hash.jsonl 1 2'
     Test-Errors 'hash_shell_campaign' $shell
     if ($shell.Text -notmatch '\[runhash\] summary: campaign shell, 28 runs, 0 failures') { $failures += 'hash_shell_campaign: hosted campaign hashes differ' }
     # M47.6c2: S0-S6 chained in one host with the carried start (the chain ref, born in M47.6c2).
@@ -403,8 +404,8 @@ if ($BotRuns) {
     # the three items in each seed's G2 order, S4 passed by: ref_m63b. M63c: G6 in each seed's G2 slot,
     # the items' lines at play pace: ref_m63c. M64.2: the fixed road (the dash, the enemies, the look
     # before the show on the gameplay seed; no map, no S4): ref_m64_2.
-    if (Test-Path (Join-Path $root '.check/ref_m64_2/chain_hash.jsonl')) {
-    $chainHash = Invoke-Godot 'hash_chain' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --chain --compare=.check/ref_m64_2/chain_hash.jsonl 1 2'
+    if (Test-Path (Join-Path $root '.check/ref_m64_3/chain_hash.jsonl')) {
+    $chainHash = Invoke-Godot 'hash_chain' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --chain --compare=.check/ref_m64_3/chain_hash.jsonl 1 2'
     Test-Errors 'hash_chain' $chainHash
     if ($chainHash.Text -notmatch '\[runhash\] summary: campaign chain, 22 runs, 0 failures') { $failures += 'hash_chain: the chained Stage 1 hashes differ' }
     }

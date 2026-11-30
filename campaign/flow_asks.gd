@@ -27,6 +27,13 @@ extends Node
 ## cards that read better than their change (G1's genres in capitals, G2's genre card after the
 ## genre picked).
 
+##
+## M64.3 (PLAN v10.1 0.11.2): a chapter's `pre_forks` are asked at its start (begin_pre), before it
+## plays: the arena is empty, nothing spawns and the chapter's clock is held (its cues wait) until
+## the last of them is answered; then the chapter plays and its end asks (if any) come at its goal.
+## again() works the same in both phases (the last ask's rework). The HUD passes' answers
+## (`hud_pass` changes) ship nothing, as `like` answers.
+
 signal ask_opened(fork: Fork)
 signal ask_closed(fork: Fork, pick: Change)
 signal answered(fork: Fork, pick: Change)
@@ -69,6 +76,10 @@ var _wait := 0
 var _pending := -1
 var _spawner_was := true
 var _question: Line   ## the open ask's question as queued (dropped if still unsaid at the answer)
+## M64.3: the pre phase runs (the chapter's pre_forks, before it plays).
+var pre := false
+const CLOCK_OWNER := &"flow_asks"
+signal pre_done
 
 
 ## The forks still to ask here, in order: not answered in the save, not picked here, each one's
@@ -77,8 +88,12 @@ func due_forks() -> Array[Fork]:
 	var out: Array[Fork] = []
 	if session == null:
 		return out
-	var ids: Array[StringName] = CampaignDB.late_forks(session)
-	ids.append_array(session.asked_forks())
+	var ids: Array[StringName] = []
+	if pre:
+		ids.append_array(session.pre_forks)   # M64.3: the start's asks
+	else:
+		ids = CampaignDB.late_forks(session)
+		ids.append_array(session.end_forks())
 	for id in ids:
 		var f := ChangeDB.get_fork(id)
 		if f == null or f.is_answered() or _picked(id) or out.has(f) or f.changes().is_empty() or _skipped.has(id):
@@ -239,7 +254,7 @@ func marks() -> Dictionary:
 func shipped_picks() -> Array[Change]:
 	var out: Array[Change] = []
 	for c in picks:
-		if c.kind == &"like":
+		if c.kind == &"like" or c.kind == &"hud_pass":   # M64.3: the HUD passes ship nothing
 			continue
 		if c.kind == &"order":
 			out.append(c)   # M63a (G2): every place of an order fork ships, in the player's order
@@ -273,6 +288,48 @@ func holds_end() -> bool:
 ## The asks run (between the first and the end): no ending, no cap.
 func holding() -> bool:
 	return state == WAIT or state == OPEN
+
+
+## M64.3 (0.11.3, "a save resumes at the pass it was in"): answers this chapter already gave before
+## the player left it (Main reads them from the save): they count as picked, nothing is replayed.
+func restore(list: Array[Change]) -> void:
+	for c in list:
+		if c != null and not picks.has(c):
+			picks.append(c)
+
+
+## M64.3 (0.11.2): the chapter's pre_forks start now (Main, once the chapter is built): the first
+## opens OPEN_TICKS later, the spawner and the chapter's clock are held until the last is
+## answered. False (nothing done) when none is due (FLAT skipped them, or there are none).
+func begin_pre() -> bool:
+	if session == null or session.pre_forks.is_empty() or state != IDLE:
+		return false
+	pre = true
+	if next_fork() == null:
+		pre = false
+		return false
+	state = WAIT
+	_wait = OPEN_TICKS
+	if spawner != null:
+		_spawner_was = spawner.enabled
+		spawner.enabled = false
+	_hold_clock(true)
+	return true
+
+
+func _hold_clock(on: bool) -> void:
+	var g: Variant = session_runner.genre if session_runner != null else null
+	if g != null and is_instance_valid(g) and (g as Object).has_method(&"hold_session_clock"):
+		(g as Object).call(&"hold_session_clock", CLOCK_OWNER, on)
+
+
+func _finish_pre() -> void:
+	pre = false
+	state = IDLE
+	if spawner != null:
+		spawner.enabled = _spawner_was
+	_hold_clock(false)
+	pre_done.emit()
 
 
 func is_open() -> bool:
@@ -336,7 +393,10 @@ func _physics_process(_delta: float) -> void:
 				return
 			var f := next_fork()
 			if f == null:
-				_finish()
+				if pre:
+					_finish_pre()
+				else:
+					_finish()
 				return
 			_open(f)
 
@@ -344,7 +404,12 @@ func _physics_process(_delta: float) -> void:
 ## M62a (0.10.3 "Asks are safe"): the next ask waits while the blocker holds (the look landing) or
 ## anything hostile is left (a landing's few enemies). B6 empties its arena first: never blocked.
 func _blocked() -> bool:
-	if blocker.is_valid() and bool(blocker.call()):
+	# M64.3: the start's asks (pre) wait for the lines being said only: the chapter's own cues are
+	# held with its clock, so a blocker that waits for them (ItemBeats.busy) would never let go.
+	if pre:
+		if session_runner != null and session_runner.speaking():
+			return true
+	elif blocker.is_valid() and bool(blocker.call()):
 		return true
 	if session_runner != null and session_runner.glitching():
 		return true   # M64: a glitch is never on screen with an ask
@@ -385,11 +450,11 @@ func _apply(index: int) -> void:
 	var more := next_fork() != null
 	if session_runner != null:
 		session_runner.unqueue(_question)   # answered before it was said: the cards asked it
-		if not more and close_fresh:
+		if not more and close_fresh and not pre:
 			session_runner.drop_queued()   # M62b: the chapter's last word is said now, not after the backlog
 		if c.take != null and c.take.line != "":
 			session_runner.say_next(Line.make(c.take.line, &"happy"))
-	if not more and session_runner != null:   # the chapter's after_pick lines follow its last pick
+	if not more and session_runner != null and not pre:   # the chapter's after_pick lines follow its last pick
 		# M62b: their `answer:` conditions see this chapter's picks too (each fork's last one), not
 		# yet in the save (A6's line differs after Pixel and after FLAT).
 		var ctx := CampaignDB.line_context(session, &"won", session_runner.hits)
@@ -399,7 +464,7 @@ func _apply(index: int) -> void:
 		ctx.shipped = shipped
 		for l in Line.passing(session.after_pick_lines(), ctx):
 			session_runner.say(l)
-	_wait = NEXT_TICKS if more else end_ticks
+	_wait = NEXT_TICKS if more else (END_TICKS if pre else end_ticks)
 	ask_closed.emit(f, c)
 
 

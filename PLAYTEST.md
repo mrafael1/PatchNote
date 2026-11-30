@@ -1,3 +1,17 @@
+# Next playtest (G15b): M64.3, the HUD passes, on top of M64.2
+
+Start a new game (or `--autostart`) and pick Pixel at the look. The HUD is now built by you, in three passes, and the old presets (on the player / panel / plates) are no longer asked (they stay in Options > HUD).
+- **P2, where the AI sits.** After "do you like it?" the three layout cards (BOTTOM / TOP / SIDE COLUMN) show the HUD alone, no gameplay clip. Pick one: the cabinet builds itself part by part (the marquee, the view's border, the band or column, the AI's camera, the chat), about 2.4 s. With Reduce flashing on it is instant.
+- **P3, your HUD.** Your life, kills and dash appear side by side over the game, one line each. Drag each one where you want it (on you, the panel, or one of the four corners), or click it then a place. Pick a placed one up again as often as you like. You can move and shoot the whole time. When all three are placed, a big CONFIRM shows in the chat: click it or press 1.
+- **P4, your genre's HUD.** At the start of the genre's show: Arcade the hand (the pack gauge rides with it), Auto the XP bar (the cartridges stay in the panel), Survival the gun with its cylinder, then the ammo. Each comes with one line from the AI; place it the same way (the strip at the bottom or the panel; the ammo goes anywhere your life can), then CONFIRM.
+- **The last ask.** "so. is everything fine?" with IT'S PERFECT / I WANT TO REWORK A PART as buttons in the chat (click, or 1 / 2). Rework: BASE HUD / PLAYER HUD / GENRE HUD reopens that pass with everything where it is, then the question comes back. IT'S PERFECT starts the show.
+- **FLAT** skips all of it, as before.
+- **Quit in the middle**: a reload resumes at the pass you were in.
+
+One-liners (defaults taken): FLAT skips the passes: fine? P4 and the last ask at the start of the show (both roads), and Stage 2's look chapter only asks P2 and P3: fine? The pack gauge and the cartridges are not placed on their own: fine? The P4 lines are mine: edit any. The transform's speed? The number keys answer the chat's buttons and still swap weapons: fine?
+
+---
+
 # Next playtest (G15b): M64.2, the road straightened, on top of M64.1
 
 Start a new game (or `--autostart`); the road after "how it looks / how it plays" changed.

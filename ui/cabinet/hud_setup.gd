@@ -15,6 +15,23 @@ extends Control
 ##        goes, then "a strip at the bottom, or in the panel?" for the genre's own UI.
 ##   Options > HUD opens the same placing for every piece on screen (edit()).
 ##
+## M64.3 (PLAN v10.1 0.11.1 decisions 4-5, 0.11.3): the HUD passes. These are asks of the sim now
+## (HudBeats), and this node shows them in a live host (presents()):
+##   P2  fork_hud_base: the three layout cards (the HUD alone, no gameplay tape); a pick starts the
+##       cabinet's transform (CabinetFrame.begin_morph: every part moves into its new place, one
+##       after the other) and the ask's one answer is given when it ends (at once with reduce
+##       flashing).
+##   P3  fork_hud_player: life, kills and dash appear side by side in a tray over the view; the
+##       player drags each one to a place of 0.10.7 (or clicks it, then a place), and can pick up a
+##       placed piece again as often as wanted. The player roams the whole time (nothing is held).
+##       Once every piece has a place, a big CONFIRM shows in the chat (Main.open_chat); it is the
+##       ask's answer.
+##   P4  fork_hud_genre: the genre's own pieces appear one by one, each with one line from the AI
+##       saying what it is for, and are placed the same way (the genre's UI: the strip or the
+##       panel; Survival's ammo: P3's places); the same CONFIRM.
+## On a rework (the last ask's answer, HudBeats) the pass opens again with every piece where it is.
+## Where a piece sits stays presentation (the settings); only the answers reach the sim.
+##
 ## Presentation only. It never answers an ask and never touches the sim: while it asks it holds
 ## the tree with its own pause reason (as an expanded preview does), which takes no sim tick. It
 ## opens by itself only in a live flow chapter (GameHost.flows_live): tools, bots, hashes and
@@ -29,6 +46,34 @@ const PLACE := &"place"      ## a piece waits for its place
 const GENRE := &"genre"      ## the genre's UI waits for its place (as a piece: `piece` is GENRE_PIECE)
 const GENRE_PIECE := &"genre"
 const FORK := &"fork_hud"
+## M64.3: P2's transform plays (the layout picked; the answer waits for its end).
+const MORPH := &"morph"
+## M64.3: P3 / P4: the pieces wait in the tray or sit at their places; the player roams.
+const ARRANGE := &"arrange"
+const BASE_FORK := &"fork_hud_base"
+const PLAYER_FORK := &"fork_hud_player"
+const GENRE_FORK := &"fork_hud_genre"
+## P3's pieces, in the tray's order, and the line each one appears with.
+const P3_PIECES: Array[StringName] = [&"hp", &"count", &"dash"]
+const P3_LINE := {&"hp": "your life.", &"count": "your kills.", &"dash": "your dash."}
+## P4: per genre (RailState's path kind), the pieces placed and the lines the AI says as they
+## appear (my drafts). Pieces that ride with another are named in its lines: Arcade's gauge is in
+## the hand's dock, Auto's cartridges always stay in the panel.
+const P4_PIECES := {&"hand": [&"genre"], &"items": [&"genre"], &"ammo": [&"genre", &"ammo"]}
+const P4_LINES := {
+	&"hand": {&"genre": ["your hand: the cards you shoot with. 1, 2, 3 swap them.",
+			"and the pack gauge beside it: six kills fill it, a full one is a pack. it rides with the hand."]},
+	&"items": {&"genre": ["the xp bar: gems fill it, and a full bar is a level. a level is a pick.",
+			"the cartridges are what you carry. they live in the panel."]},
+	&"ammo": {&"genre": ["the gun and its cylinder: six heavy shots, then it reloads by itself."],
+			&"ammo": ["and your ammo: what's left in a gun you find. it can go anywhere, like your life."]},
+}
+const P_READY := "all placed? confirm in the chat. you can still move them."
+const P_REWORK := "move whatever you want. confirm when it's right."
+const APPEAR_S := 0.45            ## P3: between two pieces appearing in the tray
+const LINE_S := 1.6               ## P4: between two pieces (their lines are read)
+const MORPH_TAIL_S := 0.25        ## P2: the transform's end -> the answer
+const CLICK_PX := 6.0             ## a press and release closer than this (design px) is a click
 
 const Q_LAYOUT := "first: where do i sit while you play? pick one."
 const Q_PRESET := "now your hud. pick a start; you can move any piece after."
@@ -88,6 +133,19 @@ var _fly_piece: StringName = &""
 var _genre_wait := 0.0
 var _edit := false                ## opened from the options (no question about the genre is owed)
 var _start_usec := 0
+## M64.3: the pass being arranged (P3, P4), its pieces, the ones still in the tray, the one picked up
+## (dragged, or clicked and waiting for a place) and where it came from.
+var pass_fork: StringName = &""
+var arranging: Array[StringName] = []
+var tray: Array[StringName] = []
+var held: StringName = &""
+var held_from: StringName = &""   ## &"tray", or the place it was picked up from
+var confirm_up := false            ## the CONFIRM shows in the chat
+var _to_show: Array[StringName] = []   ## pieces still to appear (with their lines)
+var _show_wait := 0.0
+var _morph_wait := -1.0            ## P2: seconds until the answer (-1: none owed)
+var _pressed := false              ## a press of ours is down (the shot is held: HumanInput.hud_drag)
+var _press_at := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -101,6 +159,8 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_drop_layout_row()
+	if _pressed:
+		_release_press()
 	if RunState.is_paused_for(PAUSE):
 		RunState.set_pause(PAUSE, false)   # never leak the hold to the next scene
 
@@ -116,6 +176,7 @@ func bind(g: Node) -> void:
 	moving = false
 	_layout_asked = false
 	_genre_wait = 0.0
+	_morph_wait = -1.0
 	if game == null or not is_instance_valid(game):
 		game = null
 		return
@@ -164,20 +225,43 @@ func holding() -> bool:
 	return step == MOVE or step == PLACE or step == GENRE
 
 
+## M64.3: this node shows ask `f` itself (Main then shows nothing for it): a HUD pass in a live host.
+func presents(f: Fork) -> bool:
+	if f == null:
+		return false
+	match f.id:
+		BASE_FORK:
+			return layout_on()
+		PLAYER_FORK:
+			return auto_on()
+		GENRE_FORK:
+			return auto_on() and frame.path_kind() != &""
+	return false
+
+
 func _on_ask_opened(f: Fork) -> void:
-	if f == null or f.id != FORK or _layout_asked or not layout_on():
+	if f == null or not presents(f):
 		return
-	var asks := game.get(&"flow_asks") as FlowAsks
-	if asks == null or asks.times_asked(FORK) > 1:
-		return
-	_layout_asked = true
-	open_layouts()
+	match f.id:
+		BASE_FORK:
+			open_layouts()
+		PLAYER_FORK:
+			begin_arrange(PLAYER_FORK, P3_PIECES)
+		GENRE_FORK:
+			var list: Array[StringName] = []
+			list.assign(P4_PIECES.get(frame.path_kind(), [GENRE_PIECE]))
+			begin_arrange(GENRE_FORK, list)
 
 
 func _on_ask_closed(_f: Fork, _c: Change) -> void:
 	if step == LAYOUT:
 		_drop_layout_row()   # a tool answered the ask under the cards
 		step = IDLE
+	elif step == MORPH:
+		step = IDLE
+		_morph_wait = -1.0
+	elif step == ARRANGE:
+		end_arrange()
 
 
 func _on_hud_landing(_style: StringName, _again: bool) -> void:
@@ -205,8 +289,7 @@ static func layout_changes() -> Array[Change]:
 		take.id = id
 		take.title = LAYOUT_NAME[id]
 		take.line = LAYOUT_LINE[id]
-		take.tape = &"hud"
-		take.tape_look = &"pixel"
+		# M64.3 (P2): the cards preview the HUD only (LayoutPreview), with no gameplay tape.
 		var c := Change.new()
 		c.id = StringName("hud_layout_%s" % id)
 		c.title = "Layout: %s" % String(LAYOUT_NAME[id]).to_lower()
@@ -226,29 +309,28 @@ func open_layouts() -> void:
 	if own != null and is_instance_valid(own):
 		(own as ChoiceRow).close()
 	var asks := game.get(&"flow_asks") as FlowAsks
-	var runner: Variant = game.get(&"session_runner")
-	if asks != null and runner != null and is_instance_valid(runner):
-		(runner as SessionRunner).unqueue(asks.get(&"_question"))   # the preset's question waits its turn
 	step = LAYOUT
 	layout_row = ChoiceRow.new()
 	layout_row.name = "LayoutRow"
 	game.add_child(layout_row)
 	layout_row.player = game.get(&"player") as Node2D
 	var marks := {StringName("hud_layout_%s" % HudStyle.layout()): &"current"}
-	layout_row.open(Q_LAYOUT, layout_changes(), marks)
+	# M64.3: P2 is the sim's ask now: FlowAsks says its question (the again one on a rework).
+	var q := asks.question_of(asks.fork) if asks != null and asks.fork != null else Q_LAYOUT
+	layout_row.open(q, layout_changes(), marks)
 	layout_row.confirmed.connect(pick_layout)
-	_say(Q_LAYOUT)
 
 
-## Layout card `i` is the answer: the cabinet relayouts, then the preset row shows.
+## Layout card `i` is picked: the cabinet transforms into it (M64.3), then P2's ask is answered.
 func pick_layout(i: int) -> void:
 	if step != LAYOUT or i < 0 or i >= HudStyle.LAYOUTS.size():
 		return
 	var id := HudStyle.LAYOUTS[i]
+	_drop_layout_row()
+	# M64.3 (P2): every part of the HUD moves from where it is now, one after the other.
+	var morph := frame != null and bool(frame.call(&"begin_morph"))
 	HudStyle.set_layout(id)
 	Settings.commit()
-	_drop_layout_row()
-	step = IDLE
 	# M64.2 (PLAN v10.1 0.11.1 decision 4): the game HUD lands on this answer: the frame, the chat
 	# and the mascot take the look now, in the layout just picked (nothing when they already had).
 	Skins.land_ui()
@@ -256,13 +338,284 @@ func pick_layout(i: int) -> void:
 	if t != null and is_instance_valid(t):
 		(t as Node).call(&"you_said", String(LAYOUT_NAME[id]).to_lower())
 	_say(LAYOUT_LINE[id], &"happy")
-	if game == null or not is_instance_valid(game):
+	step = MORPH
+	_morph_wait = (CabinetFrame.morph_s() + MORPH_TAIL_S) if morph else 0.0
+	if not morph:
+		_answer_pass()
+
+
+## M64.3: the open HUD pass is done: its one answer (FlowAsks applies it on its next tick).
+func _answer_pass() -> void:
+	_morph_wait = -1.0
+	var asks := game.get(&"flow_asks") as FlowAsks if game != null and is_instance_valid(game) else null
+	if asks != null and asks.is_open() and asks.fork != null and asks.fork.confirm:
+		asks.answer(0)
+
+
+# --- M64.3: P3 and P4, the pieces placed while the player roams ---------------------------------------
+
+## The pass `fork_id` opens with `pieces`: the ones not built yet appear in the tray one after the
+## other (P4: each with its lines); the ones already built stay where they are (a rework) and the
+## CONFIRM shows once nothing is left in the tray.
+func begin_arrange(fork_id: StringName, pieces: Array[StringName]) -> void:
+	close()
+	pass_fork = fork_id
+	step = ARRANGE
+	arranging = pieces.duplicate()
+	tray.clear()
+	_to_show.clear()
+	held = &""
+	confirm_up = false
+	for p in arranging:
+		if _fresh(p):
+			if p != GENRE_PIECE:
+				HudStyle.hide(p)
+			_to_show.append(p)
+	_show_wait = 0.6
+	if _to_show.is_empty():
+		_say(P_REWORK)
+	queue_redraw()
+
+
+## Piece `p` has no place yet in this pass (P3: not built; P4: the genre's UI never placed, or the
+## ammo not built). On a rework everything is placed already.
+func _fresh(p: StringName) -> bool:
+	var asks := game.get(&"flow_asks") as FlowAsks if game != null and is_instance_valid(game) else null
+	if asks != null and asks.times_asked(pass_fork) > 1:
+		return false
+	if p == GENRE_PIECE:
+		return HudStyle.genre_ui() == &""
+	return not HudStyle.shown(p) or pass_fork == GENRE_FORK
+
+
+## The pass closed (its CONFIRM, or a tool's answer): every piece is where it was put; one still in
+## the tray goes to its place (the default one).
+func end_arrange() -> void:
+	for p in tray + _to_show:
+		if p != GENRE_PIECE:
+			HudStyle.reveal(p)
+	if held != &"" and held != GENRE_PIECE:
+		HudStyle.reveal(held)
+	if pass_fork == PLAYER_FORK:
+		HudStyle.build_all()
+	Settings.commit()
+	tray.clear()
+	_to_show.clear()
+	arranging.clear()
+	held = &""
+	piece = &""
+	pass_fork = &""
+	confirm_up = false
+	_fly = -1.0
+	_release_press()
+	step = IDLE
+	queue_redraw()
+
+
+func _arrange_step(delta: float) -> void:
+	if not _to_show.is_empty():
+		_show_wait -= delta
+		if _show_wait <= 0.0:
+			var p: StringName = _to_show.pop_front()
+			tray.append(p)
+			if pass_fork == GENRE_FORK:
+				for l: String in (P4_LINES.get(frame.path_kind(), {}) as Dictionary).get(p, []):
+					_say(l, &"happy")
+				_show_wait = LINE_S
+			else:
+				_say(String(P3_LINE.get(p, "")), &"happy")
+				_show_wait = APPEAR_S
+	_check_ready()
+
+
+## Every piece of the pass has a place: the CONFIRM shows in the chat (once).
+func _check_ready() -> void:
+	if confirm_up or not _to_show.is_empty() or not tray.is_empty() or held != &"" or _fly >= 0.0:
 		return
-	var asks := game.get(&"flow_asks") as FlowAsks
-	var own: Variant = game.get(&"choice_row")
-	if asks != null and asks.is_open() and asks.fork != null and own != null and is_instance_valid(own):
-		(own as ChoiceRow).open(Q_PRESET, asks.options, asks.marks(), asks.titles())
-		_say(Q_PRESET)
+	var asks := game.get(&"flow_asks") as FlowAsks if game != null and is_instance_valid(game) else null
+	if asks == null or not asks.is_open() or asks.fork == null or asks.fork.id != pass_fork:
+		return
+	confirm_up = true
+	if asks.times_asked(pass_fork) <= 1:
+		_say(P_READY)
+	if game.has_method(&"open_chat"):
+		game.call(&"open_chat", asks.fork)
+
+
+## The tray's slots: piece -> its centre (window px), side by side over the view's top.
+func tray_slots() -> Dictionary:
+	var out := {}
+	var s := _s()
+	var v := view_rect()
+	var gap := 190.0 * s
+	var y := v.position.y + 92.0 * s
+	var x0 := v.get_center().x - gap * (tray.size() - 1) * 0.5
+	for i in tray.size():
+		out[tray[i]] = Vector2(x0 + gap * i, y).round()
+	return out
+
+
+## The box a piece sits in now, to pick it up again (window px; zero size: not on screen).
+func piece_box(p: StringName) -> Rect2:
+	if tray.has(p):
+		var c: Vector2 = tray_slots()[p]
+		return Rect2(c - Vector2(85, 45) * _s(), Vector2(170, 90) * _s())
+	if p == GENRE_PIECE:
+		return zone_of(current_of(p), p)
+	var at := HudStyle.place(p)
+	if at in HudStyle.CORNERS:
+		var cn: Control = frame.get(&"corners")
+		if cn != null and is_instance_valid(cn):
+			var r: Rect2 = cn.call(&"piece_rect", p)
+			return Rect2(r.position + cn.position, r.size).grow(6.0 * _s())
+	elif at == HudStyle.IN_PANEL:
+		var vr: Variant = frame.layout.get("vitals")
+		if vr is Rect2:
+			var r := vr as Rect2
+			var vit: Node = frame.get(&"vitals")
+			var rows: Dictionary = vit.call(&"rows") if vit != null else {}
+			var key := {HudStyle.HP: "hearts", HudStyle.COUNT: "count", HudStyle.DASH: "dash", HudStyle.AMMO: "dash"}
+			var top := int(rows.get(key.get(p, ""), -1))
+			if top < 0:
+				return r
+			var a := _a()
+			return Rect2(r.position.x, r.position.y + top * a, r.size.x, 14.0 * a)
+	elif at == HudStyle.ON_PLAYER:
+		return zone_of(HudStyle.ON_PLAYER, p)
+	return Rect2()
+
+
+## Where piece p is placed now (the genre's UI: its setting, the default one before).
+func current_of(p: StringName) -> StringName:
+	if p == GENRE_PIECE:
+		return HudStyle.STRIP if frame.genre_strip() else HudStyle.IN_PANEL
+	return HudStyle.assigned(p)
+
+
+## The piece under window point `at` (the tray first, then the placed ones), &"" none.
+func piece_at(at: Vector2) -> StringName:
+	for p in tray:
+		if piece_box(p).has_point(at):
+			return p
+	for p in arranging:
+		if tray.has(p) or _to_show.has(p):
+			continue
+		var b := piece_box(p)
+		if b.size.x > 0.0 and b.has_point(at):
+			return p
+	return &""
+
+
+## Picks piece p up (a press on it): it follows the mouse until dropped.
+func pick_up(p: StringName, at: Vector2) -> void:
+	held = p
+	piece = p
+	held_from = &"tray" if tray.has(p) else current_of(p)
+	tray.erase(p)
+	if p != GENRE_PIECE:
+		HudStyle.hide(p)
+	ghost = at
+	_grab = Vector2.ZERO
+	_dragging = true
+	hover = &""
+	queue_redraw()
+
+
+## The held piece goes to `where` (a drop, or a click on a place). False: not one of its places.
+func drop_at(where: StringName) -> bool:
+	if held == &"" or not where in places():
+		return false
+	var p := held
+	if p == GENRE_PIECE:
+		HudStyle.set_genre_ui(where)
+	else:
+		HudStyle.set_place(p, where)
+	var merged := false
+	if where in HudStyle.CORNERS and p != GENRE_PIECE:
+		for o in HudStyle.PLACED:
+			if o != p and HudStyle.place(o) == where:
+				merged = true
+	if merged:
+		_say(A_MERGED, &"happy")
+	_fly_piece = p
+	_fly_from = ghost
+	_fly_to = zone_of(where, p).get_center() if where != HudStyle.ON_PLAYER else player_at()
+	held = &""
+	hover = &""
+	_dragging = false
+	if SaveGame.reduce_flashing():
+		_land()
+	else:
+		_fly = 0.0
+	queue_redraw()
+	return true
+
+
+## The held piece goes back where it came from (a drop on nothing).
+func put_back() -> void:
+	if held == &"":
+		return
+	var p := held
+	held = &""
+	piece = &""
+	_dragging = false
+	hover = &""
+	if held_from == &"tray":
+		tray.append(p)
+	elif p != GENRE_PIECE:
+		HudStyle.reveal(p)
+	queue_redraw()
+
+
+func _release_press() -> void:
+	_pressed = false
+	HumanInput.hud_drag = false
+
+
+func _arrange_input(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	var mm := event as InputEventMouseMotion
+	if mm != null:
+		if held != &"":
+			ghost = mm.position
+			hover = hit(mm.position)
+			queue_redraw()
+		return
+	if mb == null or mb.button_index != MOUSE_BUTTON_LEFT or _fly >= 0.0:
+		return
+	if mb.pressed:
+		if held != &"" and not _dragging:   # picked up by a click: this click puts it down
+			var w := hit(mb.position)
+			if w == &"" or not drop_at(w):
+				put_back()
+			_press(mb.position)
+			return
+		var p := piece_at(mb.position)
+		if p != &"":
+			pick_up(p, mb.position)
+			_press(mb.position)
+		return
+	if not _pressed:
+		return
+	_release_press()
+	get_viewport().set_input_as_handled()
+	if held == &"":
+		return
+	if mb.position.distance_to(_press_at) < CLICK_PX * _s():
+		_dragging = false   # a click: the piece stays picked up and follows the mouse to a place
+		return
+	var w := hit(mb.position)
+	if w != &"" and drop_at(w):
+		return
+	put_back()
+
+
+func _press(at: Vector2) -> void:
+	_pressed = true
+	_press_at = at
+	HumanInput.hud_drag = true   # the press is ours: no shot while it is down
+	get_viewport().set_input_as_handled()
+
 
 
 func _drop_layout_row() -> void:
@@ -357,6 +710,9 @@ func _finish() -> void:
 ## Closes whatever is up, the waiting piece back where it was (a new session, the cabinet off).
 func close() -> void:
 	_drop_layout_row()
+	if step == ARRANGE:
+		end_arrange()
+	_morph_wait = -1.0
 	if piece != &"" and piece != GENRE_PIECE:
 		HudStyle.reveal(piece)
 	queue.clear()
@@ -370,9 +726,16 @@ func close() -> void:
 
 ## The places the waiting piece can go, in key order.
 func places() -> Array[StringName]:
-	if step == GENRE:
+	if _genre_active():
 		return HudStyle.GENRE_PLACES
-	return HudStyle.PLACES if step == PLACE else [] as Array[StringName]
+	if step == PLACE or (step == ARRANGE and held != &""):
+		return HudStyle.PLACES
+	return [] as Array[StringName]
+
+
+## The piece being placed is the genre's UI (M62c's question, or P4's held piece).
+func _genre_active() -> bool:
+	return step == GENRE or (step == ARRANGE and held == GENRE_PIECE)
 
 
 ## Where the waiting piece is now (Enter keeps it).
@@ -421,6 +784,10 @@ func _land() -> void:
 		HudStyle.reveal(_fly_piece)
 	_fly_piece = &""
 	piece = &""
+	if step == ARRANGE:   # M64.3: the pass goes on (the player roams; the CONFIRM once all are placed)
+		_check_ready()
+		queue_redraw()
+		return
 	_next()
 
 
@@ -479,15 +846,16 @@ func _full_layout() -> Dictionary:
 
 
 ## The drop zone of place `where` (the player's: the box around its circle).
-func zone_of(where: StringName) -> Rect2:
+func zone_of(where: StringName, p: StringName = &"") -> Rect2:
 	var s := _s()
 	var v := view_rect()
+	var genre := _genre_active() or p == GENRE_PIECE
 	match where:
 		HudStyle.ON_PLAYER:
 			var c := player_at()
 			return Rect2(c - Vector2.ONE * PLAYER_R * s, Vector2.ONE * PLAYER_R * 2.0 * s)
 		HudStyle.IN_PANEL:
-			if step == GENRE:
+			if genre:
 				var l := _full_layout()
 				var at := Vector2(l.dock_at)
 				if l.has("pdeck"):
@@ -545,6 +913,9 @@ func move_buttons() -> Array[Rect2]:
 # --- Input ------------------------------------------------------------------------------------------
 
 func _input(event: InputEvent) -> void:
+	if step == ARRANGE:   # M64.3: the player roams; only the presses on the pieces are ours
+		_arrange_input(event)
+		return
 	if not holding() or event.is_echo():
 		return
 	var key := event as InputEventKey
@@ -651,6 +1022,13 @@ func release(at: Vector2) -> void:
 # --- The genre's question, the flight, the redraw -----------------------------------------------------
 
 func _process(delta: float) -> void:
+	if step == MORPH and _morph_wait >= 0.0:   # M64.3 (P2): the transform plays, then the answer
+		_morph_wait -= delta
+		if _morph_wait <= 0.0:
+			_answer_pass()
+	if step == ARRANGE:   # M64.3 (P3, P4)
+		_arrange_step(delta)
+		queue_redraw()
 	if _fly >= 0.0:
 		_fly += delta
 		if _fly >= FLY_S:
@@ -684,6 +1062,10 @@ func _genre_step(delta: float) -> void:
 func genre_due() -> bool:
 	if not auto_on() or HudStyle.genre_ui() != &"" or frame.path_kind() == &"" or not HudStyle.built():
 		return false
+	# M64.3: a chapter that asks the genre HUD (P4) places it there, not by this question.
+	var s: Variant = game.get(&"flow_asks").get(&"session") if game.get(&"flow_asks") != null else null
+	if s is SessionDef and GENRE_FORK in (s as SessionDef).asked_forks():
+		return false
 	if get_tree().paused or bool(game.call(&"asking")) or bool(game.call(&"session_over")):
 		return false
 	var panel: Variant = game.get(&"pick_panel")
@@ -715,7 +1097,12 @@ func _badge(at: Vector2, label: String, lit: bool) -> void:
 
 
 func _draw() -> void:
-	if not holding() or frame == null:
+	if frame == null:
+		return
+	if step == ARRANGE:
+		_draw_arrange()
+		return
+	if not holding():
 		return
 	var s := _s()
 	var a := _a()
@@ -772,6 +1159,53 @@ func _draw() -> void:
 		draw_rect(box, Color(CabinetArt.c(&"ink"), 0.85))
 		RailFrame.text(self, Vector2(box.position.x, box.position.y + (box.size.y - size) * 0.5 - s), tip, size,
 				CabinetArt.c(&"mint_hi"), false, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+
+
+## M64.3: P3 / P4 over the live game: the tray's pieces side by side, the places lit while a piece
+## is held (the one under it in gold), the held piece under the mouse, its flight to its place.
+func _draw_arrange() -> void:
+	var s := _s()
+	var size := CabinetLayout.text_px(2, s)
+	if held != &"":
+		var pulse := _pulse()
+		var list := places()
+		for i in list.size():
+			var w := list[i]
+			var z := zone_of(w, held)
+			var lit := hover == w
+			var col := CabinetArt.c(&"gold") if lit else CabinetArt.c(&"mint")
+			var fill := Color(col, 0.06 + 0.1 * pulse + (0.15 if lit else 0.0))
+			if w == HudStyle.ON_PLAYER:
+				draw_circle(z.get_center(), z.size.x * 0.5, fill)
+				draw_arc(z.get_center(), z.size.x * 0.5, 0.0, TAU, 48, col, maxf(2.0, 3.0 * s))
+			else:
+				draw_rect(z, fill)
+				draw_rect(z, col, false, maxf(2.0, 3.0 * s))
+			var at := z.position + Vector2(8, 8) * s
+			if w == HudStyle.ON_PLAYER:
+				at = Vector2(z.get_center().x - 60.0 * s, z.position.y - 30.0 * s)
+			elif w == HudStyle.PLATE_TL or w == HudStyle.PLATE_TR:
+				at.y = z.end.y - 30.0 * s
+			elif w == HudStyle.IN_PANEL and z.position.y > self.size.y * 0.4:
+				at.y = z.position.y - 30.0 * s
+			_text(at, String(PLACE_LABEL.get(w, "")) + ("  (now)" if w == held_from else ""), size,
+					CabinetArt.c(&"gold_hi") if lit else CabinetArt.c(&"mint_hi"))
+	var slots := tray_slots()
+	for p: StringName in slots:
+		_draw_ghost(slots[p], p, 2.0)
+	if not tray.is_empty() and held == &"":
+		var v := view_rect()
+		var tip := "drag a piece where you want it (or click it, then a place)"
+		var tw := 640.0 * s
+		var box := Rect2(v.get_center().x - tw * 0.5, v.position.y + 140.0 * s, tw, 30.0 * s)
+		draw_rect(box, Color(CabinetArt.c(&"ink"), 0.8))
+		RailFrame.text(self, Vector2(box.position.x, box.position.y + (box.size.y - size) * 0.5 - s), tip, size,
+				CabinetArt.c(&"mint_hi"), false, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+	if held != &"":
+		_draw_ghost(ghost, held, 2.0)
+	elif _fly >= 0.0:
+		var k := clampf(_fly / FLY_S, 0.0, 1.0)
+		_draw_ghost(_fly_from.lerp(_fly_to, 1.0 - pow(1.0 - k, 3.0)), _fly_piece, 2.0 - k)
 
 
 ## A piece on its own (being placed): a plate holding just it, centred on `at`, `k` times the art px.

@@ -460,7 +460,7 @@ func relayout(window := Vector2.ZERO) -> void:
 		terminal.set_font_size(int(layout.font))
 	# M47.6b: a chapter is the game alone on black. M48.5b: the version rail is its own machine
 	# (it draws the whole window), so the desktop hides under it.
-	desktop.visible = not chapter and not (rail != null and rail.on)
+	desktop.visible = not chapter and not (rail != null and rail.on and rail.covers_desktop())
 	desktop.position = Vector2.ZERO
 	desktop.size = window
 	desktop.layout = layout

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Fork" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://devsession/fork.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"fork_hud_player"
+question = "now your pieces. drag each one where you want it."
+options = Array[StringName]([&"hud_player_done"])
+requires_forks = Array[StringName]([])
+tags = Array[StringName]([])
+campaign = true
+late = false
+confirm = true
+in_chat = true
+again_question = "move whatever you want. confirm when it's right."

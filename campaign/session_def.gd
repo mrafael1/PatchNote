@@ -202,6 +202,11 @@ const STAGE_SETS_DIR := "res://levels/stages/"
 ## (G1 asks fork_path, S7's "Which shooter do we make?", as "what kind of game is it?..."). A fork
 ## not listed asks its own question.
 @export var questions: Dictionary = {}
+## M64.3 (PLAN v10.1 0.11.2): forks a flow chapter asks at its start, before it plays (the genre's
+## show asks P4 and the last ask before the show): the arena is empty, nothing spawns and the
+## chapter's clock is held until they are answered (FlowAsks.begin_pre). They count in
+## asked_forks(), after the ones asked at its end.
+@export var pre_forks: Array[StringName] = []
 @export var bump: StringName = &"minor"
 ## The patch notes: what changed with this session.
 @export var notes: PackedStringArray = []
@@ -480,6 +485,16 @@ func asked_forks() -> Array[StringName]:
 	if fork != &"":
 		out.append(fork)
 	out.append_array(more_forks)
+	out.append_array(pre_forks)   # M64.3
+	return out
+
+
+## M64.3: the forks asked at the end (the goal reached): asked_forks() without pre_forks.
+func end_forks() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for f in asked_forks():
+		if not f in pre_forks:
+			out.append(f)
 	return out
 
 
@@ -871,6 +886,8 @@ func _flow_problems(where: String) -> Array[String]:
 	# it clears a set.
 	if flow and not asked_forks().is_empty() and goal != CLEAR:
 		out.append("%s: a flow chapter that asks needs a clear goal (its asks open on the empty arena)" % where)
+	if not pre_forks.is_empty() and not flow:   # M64.3
+		out.append("%s: pre_forks are for flow chapters" % where)
 	for k: Variant in questions:   # M63a: a chapter's own question names a fork it asks, live
 		if not flow or not StringName(String(k)) in asked_forks() or String(questions[k]).strip_edges() == "":
 			out.append("%s: questions[%s] needs a flow chapter that asks it, and a question" % [where, k])

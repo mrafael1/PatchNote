@@ -12,6 +12,9 @@ const SLOT_ACTIONS: Array[StringName] = [&"weapon_1", &"weapon_2", &"weapon_3"]
 ## gets no input from the keyboard, the mouse or the pad (the aim stays where it was).
 ## Only a human's input reads it; a bot's never does.
 static var chat_open := false
+## M64.3 (PLAN v10.1 0.11.1 decision 4, P3-P4): a press on a HUD piece being placed (HudSetup) is
+## down: it is not a shot. Only a human's input reads it; a bot's never does.
+static var hud_drag := false
 
 
 func _physics_process(_delta: float) -> void:
@@ -28,7 +31,7 @@ func _physics_process(_delta: float) -> void:
 		open_pack_pressed = false
 		return
 	move = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
-	fire = Input.is_action_pressed(&"shoot")
+	fire = Input.is_action_pressed(&"shoot") and not hud_drag
 	dash_pressed = Input.is_action_just_pressed(&"dash")
 	jump_pressed = Input.is_action_just_pressed(&"jump")
 	jump_held = Input.is_action_pressed(&"jump")

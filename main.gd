@@ -5,7 +5,7 @@ extends Node2D
 ## and hands the run itself to the genre: arena, world, player, camera, spawner and
 ## pacing all live in the Genre node it builds. It never branches on a genre id.
 
-const BUILD := "M64.2"
+const BUILD := "M64.3"
 ## M47.5b: menu_quit's target before the front door: the app itself (no start screen to go to).
 const QUIT_GAME := "quit"
 
@@ -53,6 +53,9 @@ var flow_asks: FlowAsks
 var choice_row: ChoiceRow
 var look_beats: LookBeats   ## M62a: A1-A3 in a look chapter (null elsewhere)
 var item_beats: ItemBeats   ## M63b: G3-G5 in a gameplay item's chapter (null elsewhere)
+var hud_beats: HudBeats     ## M64.3: the HUD passes (P2-P4, the last ask) in a chapter that asks them
+var chat_ask: ChatAsk       ## M64.3: an ask's options as buttons in the chat (in_chat forks)
+var _resume: Array[Change] = []   ## M64.3: the passes this chapter finished before it was left
 ## The live path and its pick panel (PLAN v9 1.5, M45a): only in a session with a path or a
 ## tryout, or once F2's PATH asks (ensure_path_runner). Null in Stage 1 and the v6 loop.
 var path_runner: PathRunner
@@ -115,10 +118,19 @@ func _ready() -> void:
 	Skins.read_args(OS.get_cmdline_user_args())   # `-- --look=pixel`: the Pixel preview (PLAN 1.7)
 	# M48b: the session's skin (S9: revealed by cues). M62a: the look the save picked at A1 wins
 	# (Pixel whole from the first frame, or flat everywhere); presentation only.
-	Skins.apply_session(RunState.session, CampaignDB.look_pick() if RunState.session != null else &"")
+	# M64.3: a chapter left mid-way through its HUD passes resumes at the pass it was in.
+	_resume = resume_picks(RunState.session)
+	var look := CampaignDB.look_pick() if RunState.session != null else &""
+	for c in _resume:
+		if c.kind == &"skin" and c.take != null:
+			look = c.take.id
+	Skins.apply_session(RunState.session, look)
+	if look == &"pixel" and not _resume.is_empty() and not _resume.any(func(c: Change) -> bool: return c.fork == HudBeats.BASE):
+		Skins.hold_ui()   # the look's pass was done, the game HUD's was not
 	# M62b (PLAN v10 0.10.2 A4-A5): the HUD style the save picked (ON THE PLAYER before any pick);
 	# a chapter still to ask fork_hud starts with the cabinet's HUD unbuilt (A5 lands it).
-	HudStyle.apply_session(CampaignDB.hud_pick() if RunState.session != null else &"", hud_held(RunState.session))
+	HudStyle.apply_session(CampaignDB.hud_pick() if RunState.session != null else &"", hud_held(RunState.session)
+			and not _resume.any(func(c: Change) -> bool: return c.fork == HudBeats.PLAYER))
 
 	var def := GenreDB.get_genre(RunState.genre)
 	genre = def.genre_script.new() as Genre
@@ -521,6 +533,8 @@ static func flow_debrief_due(s: SessionDef, outcome: StringName, picked: Array[C
 ## M62b: session s is a flow chapter that will ask fork_hud (the save has no answer yet): the
 ## cabinet's HUD is not built until its A5 landing.
 static func hud_held(s: SessionDef) -> bool:
+	if s != null and s.flow and HudBeats.PLAYER in s.asked_forks():
+		return true   # M64.3 (P3): the player HUD is built by its own pass
 	if s == null or not s.flow or not &"fork_hud" in s.asked_forks():
 		return false
 	var f := ChangeDB.get_fork(&"fork_hud")
@@ -542,9 +556,11 @@ func _make_asks() -> void:
 	choice_row = ChoiceRow.new()
 	choice_row.name = "ChoiceRow"
 	add_child(choice_row)
-	flow_asks.ask_opened.connect(func(f: Fork) -> void:
-		choice_row.player = player as Node2D if is_instance_valid(player) else null   # M62b: fades under it
-		choice_row.open(flow_asks.question_of(f), flow_asks.options, flow_asks.marks(), flow_asks.titles()))
+	chat_ask = ChatAsk.new()
+	chat_ask.name = "ChatAsk"
+	add_child(chat_ask)
+	chat_ask.confirmed.connect(func(i: int) -> void: flow_asks.answer(i))
+	flow_asks.ask_opened.connect(_present_ask)
 	flow_asks.ask_closed.connect(_on_ask_closed)
 	choice_row.confirmed.connect(func(i: int) -> void: flow_asks.answer(i))
 	choice_row.previewed.connect(func(_i: int) -> void: flow_asks.note_preview())
@@ -570,6 +586,109 @@ func _make_asks() -> void:
 		# (S4 after it gets no carried line). Speech only.
 		flow_asks.end_ticks = LookBeats.CLOSE_TICKS
 		flow_asks.close_fresh = true
+	# M64.3 (PLAN v10.1 0.11.1 decisions 4-5): the HUD passes (with the look's beats, or alone at the
+	# start of the genre's show), then the chapter's start asks, if it has any.
+	if HudBeats.asks_passes(RunState.session):
+		hud_beats = HudBeats.new()
+		hud_beats.name = "HudBeats"
+		hud_beats.asks = flow_asks
+		hud_beats.session = RunState.session
+		add_child(hud_beats)
+		flow_asks.restore(_resume)
+		flow_asks.answered.connect(_note_pass)
+	flow_asks.begin_pre()
+
+
+## M64.3: the saved passes of session s that still resolve (none outside a chapter with passes).
+static func resume_picks(s: SessionDef) -> Array[Change]:
+	var out: Array[Change] = []
+	if not HudBeats.asks_passes(s):
+		return out
+	for id in SaveGame.hud_pass_picks(s.id):
+		var c := ChangeDB.get_change(id)
+		if c != null and c.fork in s.asked_forks():
+			out.append(c)
+	return out
+
+
+## M64.3: what this chapter's finished passes are now: each fork's last answer, the look's "no" and
+## the last ask's answers left out (a resume asks those again).
+static func pass_ids(picks: Array[Change]) -> Array[String]:
+	var last := {}
+	var order: Array[StringName] = []
+	for c in picks:
+		if c.fork == HudBeats.CHECK or c.fork == HudBeats.REWORK:
+			continue
+		if not last.has(c.fork):
+			order.append(c.fork)
+		last[c.fork] = c
+	var out: Array[String] = []
+	for f in order:
+		var c: Change = last[f]
+		if c.id != &"like_no":
+			out.append(String(c.id))
+	return out
+
+
+## M64.3: an answer in a chapter with passes: a live game saves where the player is (a tool never).
+func _note_pass(_f: Fork, _c: Change) -> void:
+	if host == null or not is_instance_valid(host) or bool(host.get(&"tools")) or RunState.session == null:
+		return
+	SaveGame.set_hud_pass(RunState.session.id, pass_ids(flow_asks.picks))
+
+
+## M64.3 (0.11.3): an ask opened: the cabinet's HUD setup shows a HUD pass itself (P2's cards, P3's
+## and P4's placing, their CONFIRM in the chat); an in_chat fork's options are buttons in the chat;
+## every other ask is the card row (M61).
+func _present_ask(f: Fork) -> void:
+	if _hud_presents(f):
+		return
+	if f.in_chat:
+		open_chat(f)
+		return
+	choice_row.player = player as Node2D if is_instance_valid(player) else null   # M62b: fades under it
+	choice_row.open(flow_asks.question_of(f), flow_asks.options, flow_asks.marks(), flow_asks.titles())
+
+
+## M64.3: the cabinet's HUD setup will show ask f (a live host's HUD pass).
+func _hud_presents(f: Fork) -> bool:
+	if host == null or not is_instance_valid(host):
+		return false
+	var r: Variant = host.get(&"rail")
+	if r == null or not is_instance_valid(r) or not (r is CabinetFrame):
+		return false
+	var setup: Variant = (r as CabinetFrame).setup
+	return setup != null and is_instance_valid(setup) and bool((setup as Node).call(&"presents", f))
+
+
+## M64.3: the open ask's options as buttons in the chat (a pass's one CONFIRM drawn large).
+func open_chat(f: Fork) -> void:
+	if flow_asks == null or not flow_asks.is_open() or flow_asks.fork != f:
+		return
+	chat_ask.terminal = host.terminal if host != null and is_instance_valid(host) else null
+	var labels: Array[String] = []
+	for c in flow_asks.options:
+		labels.append(chat_label(c))
+	chat_ask.open(labels, f.confirm, _question_unsaid.bind(f))
+
+
+## M64.3: ask f's question still waits to be said (in the runner's queue or the mascot's): the
+## chat's buttons go under it, so they wait for it. Matched by its text (the runner may copy it).
+func _question_unsaid(f: Fork) -> bool:
+	if flow_asks == null or flow_asks.fork != f or mascot == null or not is_instance_valid(mascot):
+		return false
+	var q := flow_asks.question_of(f)
+	var waiting: Array[Line] = mascot.pending_lines(0)
+	if session_runner != null:
+		waiting.append_array(session_runner._queue)
+	return waiting.any(func(l: Line) -> bool: return l != null and l.text == q)
+
+
+## M64.3: a chat button's word: the take's title (CONFIRM, IT'S PERFECT, BASE HUD).
+static func chat_label(c: Change) -> String:
+	if c == null:
+		return ""
+	return c.take.title if c.take != null and c.take.title != "" else c.title
 
 
 ## M62a: the change ids the chapter's asks will ship (its road, read before they are in the save).
@@ -586,10 +705,12 @@ func asking() -> bool:
 	return flow_asks != null and flow_asks.is_open()
 
 
-func _on_ask_closed(_f: Fork, c: Change) -> void:
+func _on_ask_closed(f: Fork, c: Change) -> void:
 	if choice_row != null:
 		choice_row.close()
-	if host != null:
+	if chat_ask != null and chat_ask.is_open():
+		chat_ask.close(chat_ask.labels.find(chat_label(c)))   # M64.3: the chat's row reads the answer
+	elif host != null and not (f != null and f.confirm):   # M64.3: P2's card already said its layout
 		host.terminal.you_said(flow_asks.title_of(c).to_lower())   # M63a: G2's genre card says the genre
 	if player != null and is_instance_valid(player) and player.get(&"input") is HumanInput:
 		(player.get(&"input") as HumanInput).require_fresh_press()   # the confirm's click never fires

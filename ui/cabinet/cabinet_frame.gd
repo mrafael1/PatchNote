@@ -61,6 +61,22 @@ const STRIP_INSET := 6    ## art px between a strip and the view's edges
 var setup: Control
 var _layout_key := ""
 
+## M64.3 (PLAN v10.1 0.11.1 decision 4, P2): the game HUD's transform. On a layout pick every part
+## of the HUD moves into its new shape and place, one after the other, from where it was (the flat
+## dev desktop's windows the first time, the old layout on a rework): MORPH_PARTS in order, each
+## MORPH_PART_S long, MORPH_STEP_S after the one before. Coming from the desktop, a part not started
+## yet is not drawn and the desktop stays under the cabinet until the chat (the last part) has come
+## over; the terminal keeps its flat dress until then. Reduce flashing: no transform (the frame's
+## short fade, as before). Presentation only, real time.
+const MORPH_PARTS: Array[StringName] = [&"marquee", &"view", &"band", &"camera", &"chat"]
+const MORPH_STEP_S := 0.45
+const MORPH_PART_S := 0.6
+var _morph_from := {}
+var _morph_t := -1.0
+var _morph_flat := false
+var _morph_dressed := false
+var _morph_docked := false
+
 ## M48.6c: the dev-chat in the chat column (the header, the build log, the messages, the reply
 ## pills, the input line) and the terminal's dresser that hands it the rows.
 const ChatDress := preload("res://ui/cabinet/cabinet_chat.gd")
@@ -282,8 +298,8 @@ func unbind() -> void:
 
 ## Docked (the cabinet shows on a live game): the rail's docking, and the floating bubble goes
 ## (the caption shows the lines) and the player gets its hearts and dash ring. Undocked: back.
-func _dock(docked: bool) -> void:
-	super(docked)
+func _dock_now(docked: bool) -> void:
+	super._dock(docked)
 	if game == null or not is_instance_valid(game):
 		return
 	var mascot: Node = game.get(&"mascot")
@@ -361,7 +377,180 @@ func _place_glass() -> void:
 func layout_for(window: Vector2) -> Dictionary:
 	_hud_panel = panel_used()
 	_layout_key = layout_key()
-	return CabinetLayout.layout_for(window, _hud_panel, HudStyle.layout(), column_dock())
+	var l := CabinetLayout.layout_for(window, _hud_panel, HudStyle.layout(), column_dock())
+	return morph_layout(l) if morphing() else l
+
+
+# --- M64.3 (PLAN v10.1 0.11.1 decision 4): the game HUD's transform -------------------------------
+
+## Starts the transform from the layout the host shows now (call it before the layout changes or the
+## frame lands). False (nothing starts) under reduce flashing or with nothing laid out yet.
+func begin_morph() -> bool:
+	_morph_t = -1.0
+	var from: Variant = host.get(&"layout") if host != null else null
+	if SaveGame.reduce_flashing() or not (from is Dictionary) or not (from as Dictionary).has("game"):
+		return false
+	_morph_from = (from as Dictionary).duplicate()
+	_morph_flat = not on or not _morph_from.get("cabinet", false)
+	_morph_dressed = not _morph_flat
+	_morph_docked = not _morph_flat
+	_morph_t = 0.0
+	return true
+
+
+func morphing() -> bool:
+	return _morph_t >= 0.0
+
+
+## The transform's length in seconds.
+static func morph_s() -> float:
+	return MORPH_STEP_S * (MORPH_PARTS.size() - 1) + MORPH_PART_S
+
+
+## Part `part`'s progress, 0 (not started) to 1 (in place), eased; 1 with no transform.
+func morph_k(part: StringName) -> float:
+	if not morphing():
+		return 1.0
+	var i := MORPH_PARTS.find(part)
+	var k := clampf((_morph_t - MORPH_STEP_S * i) / MORPH_PART_S, 0.0, 1.0)
+	return 1.0 - pow(1.0 - k, 3.0)
+
+
+## Part `part` has started moving (from the desktop, a part not started is not drawn).
+func morph_started(part: StringName) -> bool:
+	return not morphing() or not _morph_flat or _morph_t >= MORPH_STEP_S * MORPH_PARTS.find(part)
+
+
+static func _round_rect(r: Rect2) -> Rect2:
+	return Rect2(r.position.round(), r.size.round())
+
+
+static func _lerp_rect(a: Rect2, b: Rect2, k: float) -> Rect2:
+	return Rect2(a.position.lerp(b.position, k), a.size.lerp(b.size, k)).abs()
+
+
+## The target layout `to` with every part at its point of the transform.
+func morph_layout(to: Dictionary) -> Dictionary:
+	var l := to.duplicate()
+	var f := _morph_from
+	var fg: Rect2 = f.get("game", to.view)
+	var gw: Rect2 = f.get("game_window", fg) if _morph_flat else f.get("frame", fg)
+	# The marquee and the cabinet's body: from the desktop's game window (its title bar).
+	var k := morph_k(&"marquee")
+	var mq_from: Rect2 = Rect2(gw.position, Vector2(gw.size.x, (to.marquee as Rect2).size.y)) if _morph_flat else f.get("marquee", to.marquee)
+	l.marquee = _lerp_rect(mq_from, to.marquee, k)
+	l.frame = _lerp_rect(gw if _morph_flat else f.get("frame", to.frame), to.frame, k)
+	# The view's border and the game view in it.
+	k = morph_k(&"view")
+	var v_from: Rect2 = fg if _morph_flat else f.get("view", fg)
+	l.view = _round_rect(_lerp_rect(v_from, to.view, k))
+	l.game = l.view
+	l.k = (l.game as Rect2).size.y / 720.0
+	l.plate = ((l.view as Rect2).position + (Vector2(to.plate) - (to.view as Rect2).position)).round()
+	# The band (or the column's host card and panel card), with what sits in it.
+	k = morph_k(&"band")
+	var d_to: Rect2 = to.deck
+	var d_from: Rect2 = f.get("deck", d_to)
+	if _morph_flat:
+		var cw: Rect2 = f.get("chat_window", fg)
+		match to.get("layout", &"bottom"):
+			&"top":
+				d_from = Rect2(Vector2(fg.position.x, gw.position.y), Vector2(fg.size.x, d_to.size.y))
+			&"side":
+				d_from = Rect2(cw.position, Vector2(cw.size.x, d_to.size.y))
+			_:
+				d_from = Rect2(Vector2(fg.position.x, fg.end.y - d_to.size.y), Vector2(fg.size.x, d_to.size.y))
+	l.deck = _lerp_rect(d_from, d_to, k)
+	var off: Vector2 = (l.deck as Rect2).position - d_to.position
+	for key: String in ["cap", "vitals", "pdeck", "column"]:
+		if l.has(key):
+			var r: Rect2 = l[key]
+			l[key] = Rect2(r.position + off, r.size)
+	for key: String in ["mood", "dock_at"]:
+		if l.has(key):
+			l[key] = Vector2(l[key]) + off
+	if l.has("dock_end"):
+		l.dock_end = float(l.dock_end) + off.x
+	# The AI's camera (the box and the body in it): from the desktop's corner mascot, or the old box.
+	k = morph_k(&"camera")
+	var h_to: Rect2 = to.host
+	var h_from: Rect2 = f.get("host", h_to)
+	if _morph_flat:
+		# the desktop's corner mascot sits at the game window's top right
+		h_from = Rect2(Vector2(fg.end.x - h_to.size.x - 8.0, fg.position.y + 8.0), h_to.size)
+	l.host = _lerp_rect(h_from, h_to, k)
+	var hoff: Vector2 = (l.host as Rect2).position - h_to.position
+	l.blob = Rect2((to.blob as Rect2).position + hoff, (to.blob as Rect2).size)
+	# The chat: from the desktop's chat window, or the old column.
+	k = morph_k(&"chat")
+	var c_from: Rect2 = f.get("chat_window", f.get("terminal", to.chat)) if _morph_flat else f.get("chat", to.chat)
+	l.chat = _round_rect(_lerp_rect(c_from, to.chat, k))
+	if _morph_flat and not morph_started(&"chat"):
+		for key: String in ["terminal", "log", "font"]:
+			if f.has(key):
+				l[key] = f[key]
+	else:
+		var parts := CabinetLayout.chat_parts(l.chat, float(l.art), 0, bool(l.get("chat_head", true)))
+		l.terminal = parts.messages
+		l.log = l.terminal
+	if _morph_flat:   # the desktop's windows stay drawn under the cabinet until the chat came over
+		for key: String in ["game_window", "chat_window", "taskbar"]:
+			if f.has(key):
+				l[key] = f[key]
+	l.morph = true
+	return l
+
+
+## The transform's clock and what shows of each part while it runs.
+func _morph_step(delta: float) -> void:
+	if not morphing():
+		return
+	_morph_t += delta
+	var done := _morph_t >= morph_s()
+	if done:
+		_morph_t = -1.0
+	if _morph_flat and not _morph_docked and morph_started(&"camera") and game != null and is_instance_valid(game):
+		_morph_docked = true
+		_dock(true)
+	if _morph_flat and not _morph_dressed and morph_started(&"chat"):
+		_morph_dressed = true
+		var t: TerminalPanel = host.get(&"terminal")
+		if t != null and on:
+			t.set_dresser(chat)
+	_morph_show()
+	host.call(&"relayout")
+
+
+## M64.3: from the desktop, a part not started is not drawn; the backdrop fades in with the chat.
+func _morph_show() -> void:
+	var groups := {&"view": [glass, plate, corners], &"band": [cap_box, vitals, dock, auto_dock, survival_dock],
+			&"camera": [blob], &"chat": [chat_view]}
+	for part: StringName in groups:
+		var shown := morph_started(part)
+		for n: Variant in groups[part]:
+			if n != null and is_instance_valid(n):
+				(n as CanvasItem).modulate.a = 1.0 if shown else 0.0
+	chrome.queue_redraw()
+	track.queue_redraw()
+
+
+func defer_dress() -> bool:
+	return morphing() and _morph_flat and not _morph_dressed
+
+
+func covers_desktop() -> bool:
+	return not (morphing() and _morph_flat)
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	_morph_step(delta)
+
+
+func _dock(docked: bool) -> void:
+	if docked and morphing() and _morph_flat and not _morph_docked:
+		return   # M64.3: the desktop's mascot and HUD stay until the camera's part of the transform
+	_dock_now(docked)
 
 
 # --- M62c (PLAN v10 0.10.7): the layout, the panel, the genre's UI ---------------------------------
@@ -561,7 +750,12 @@ func _draw_chrome(ci: Control) -> void:
 	if not layout.get("cabinet", false):
 		return
 	var a := art()
-	ci.draw_texture_rect(CabinetArt.backdrop(a), Rect2(Vector2.ZERO, ci.size), true)
+	# M64.3: during the transform from the desktop the backdrop fades in with the chat (the last
+	# part) and a part not started yet is not drawn.
+	if morph_started(&"chat"):
+		ci.draw_texture_rect(CabinetArt.backdrop(a), Rect2(Vector2.ZERO, ci.size), true, Color(1, 1, 1, morph_k(&"chat") if _morph_flat else 1.0))
+	if not morph_started(&"marquee"):
+		return
 	var cab: Rect2 = layout.frame
 	CabinetArt.draw9_rect(ci, &"cab", cab, a)
 	# The grain over the body's fill, inside its bevel.
@@ -577,14 +771,18 @@ func _draw_chrome(ci: Control) -> void:
 		CabinetArt.orn(ci, &"rivet", corner, a)
 	# The screen's bezel: 5 art px around the view, the glass itself behind the game.
 	var view: Rect2 = layout.view
-	ci.draw_rect(view, CabinetArt.c(&"base"))
-	CabinetArt.draw9_rect(ci, &"scr", view.grow(5 * a), a)
+	if morph_started(&"view"):
+		ci.draw_rect(view, CabinetArt.c(&"base"))
+		CabinetArt.draw9_rect(ci, &"scr", view.grow(5 * a), a)
+	if not morph_started(&"band"):
+		return
 	# The deck and the camera box. M62c: on the side layout the deck is the column's host card,
 	# and the panel card (when something is in the panel) is a deck of its own.
 	CabinetArt.draw9_rect(ci, &"deck", layout.deck, a)
 	if layout.has("pdeck"):
 		CabinetArt.draw9_rect(ci, &"deck", layout.pdeck, a)
-	_draw_camera(ci)
+	if morph_started(&"camera"):
+		_draw_camera(ci)
 
 
 ## M64.1: the camera's floor row (art px from the box's top): 8 rows over its bottom edge, so it
@@ -610,6 +808,8 @@ func _draw_track(ci: Control) -> void:
 	if not layout.get("cabinet", false):
 		return
 	var a := art()
+	if not morph_started(&"marquee"):
+		return
 	var m: Rect2 = layout.marquee
 	CabinetArt.draw9_rect(ci, &"marq", m, a)
 	CabinetArt.orn(ci, &"marq_cap_l", m.position - Vector2(2 * a, 0), a)
@@ -652,6 +852,8 @@ func _draw_track(ci: Control) -> void:
 			text(ci, Vector2(tx, ty), cap, big, CabinetArt.c(&"gold"), true)
 			CabinetArt.orn(ci, &"marq_chev_l", Vector2(tx + cw + 3 * a, chev_y), a)
 	# The camera's REC: the dot blinks (steady under reduce flashing), the letters stay.
+	if not morph_started(&"camera"):
+		return
 	var hb: Rect2 = layout.host
 	if cap_box != null and bool(cap_box.call(&"talking")):
 		# M48.6b: the camera lights up while the host talks (a gold ring around the box).

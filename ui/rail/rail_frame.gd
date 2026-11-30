@@ -140,8 +140,19 @@ func set_on(want: bool) -> void:
 	host.call(&"rail_window", on)
 	host.call(&"relayout")
 	if on:
-		t.set_dresser(chat)
+		if not defer_dress():
+			t.set_dresser(chat)
 		_show_fade()
+
+
+## M64.3: the terminal keeps its own look a while longer (the cabinet's transform: the chat comes last).
+func defer_dress() -> bool:
+	return false
+
+
+## M64.3: the frame covers the whole window now (the dev desktop under it hides).
+func covers_desktop() -> bool:
+	return true
 
 
 func _show_fade() -> void:

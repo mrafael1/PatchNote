@@ -58,6 +58,10 @@ const CHAT_HEAD := 30
 const CHAT_LOG := 17
 const CHAT_PILL := 11
 const CHAT_PILL_GAP := 2
+## M64.3 (PLAN v10.1 0.11.3, "Chat propositions"): the HUD passes' propositions are buttons, one to a
+## row across the chat (CHAT_BUTTON art px tall), and the CONFIRM is drawn large (CHAT_CONFIRM).
+const CHAT_BUTTON := 15
+const CHAT_CONFIRM := 26
 const CHAT_INPUT := 14
 const CHAT_PAD := 3
 
@@ -188,7 +192,7 @@ static func layout_for(window: Vector2, panel := false, id: StringName = &"botto
 ## art px, with `pill_rows` rows of reply pills: {inner, header, log, messages, pills, input},
 ## stacked top to bottom inside the frame's ring, never overlapping, on whole px. With no pill
 ## the pills rect is empty and the messages take its room.
-static func chat_parts(chat: Rect2, art: float, pill_rows: int, head := true) -> Dictionary:
+static func chat_parts(chat: Rect2, art: float, pill_rows: int, head := true, pill_h := CHAT_PILL) -> Dictionary:
 	var a := art
 	var inner := chat.grow(-roundf(CHAT_RING * a))
 	var out := {"inner": inner}
@@ -201,7 +205,7 @@ static func chat_parts(chat: Rect2, art: float, pill_rows: int, head := true) ->
 	var rows := maxi(0, pill_rows)
 	var pills_h := 0.0
 	if rows > 0:
-		pills_h = roundf((rows * CHAT_PILL + (rows - 1) * CHAT_PILL_GAP + 1) * a)
+		pills_h = roundf((rows * pill_h + (rows - 1) * CHAT_PILL_GAP + 1) * a)
 	var pills_y: float = out.input.position.y - roundf(1.0 * a) - pills_h
 	out.pills = Rect2(Vector2(inner.position.x + pad, pills_y), Vector2(inner.size.x - 2.0 * pad, pills_h))
 	out.messages = Rect2(Vector2(inner.position.x, out.log.end.y), Vector2(inner.size.x, maxf(0.0, pills_y - out.log.end.y)))

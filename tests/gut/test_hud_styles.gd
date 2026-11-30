@@ -114,27 +114,21 @@ func _to_a4(g: Main) -> void:
 # --- Data -------------------------------------------------------------------------------------
 
 func test_the_look_chapters_land_the_hud_in_order() -> void:
+	# M64.3: the presets left the flow. The look chapters ask P2 and P3 (HudBeats); no preset lands.
 	for id in [LOOK1, LOOK2]:
 		var s := CampaignDB.get_session(id)
 		assert_eq(s.problems(), [] as Array[String], "%s is whole" % id)
-		assert_true(&"fork_hud" in s.asked_forks() and &"fork_hud_keep" in s.asked_forks(), String(id))
-		for again in [false, true]:
-			var pieces: Array[StringName] = []
-			for c in s.hud_land_cues(again):
-				assert_eq(c.problem, "", c.source)
-				if c.action == &"hud":
-					pieces.append(c.target)
-			assert_eq(pieces, HudStyle.PIECES, "%s: health, then the dash, then the count" % id)
-		assert_lt(s.hud_land_cues(true).back().value, s.hud_land_cues(false).back().value, "the second landing is faster")
+		assert_false(&"fork_hud" in s.asked_forks() or &"fork_hud_keep" in s.asked_forks(), String(id))
+		assert_true(HudBeats.BASE in s.asked_forks() and HudBeats.PLAYER in s.asked_forks(), String(id))
+		assert_true(s.hud_land_cues(false).is_empty() and s.hud_land_cues(true).is_empty(), "%s: no preset landing" % id)
 		assert_eq(Array(s.beats).slice(-3), ["a4_hud", "a5_hud_land", "a6_done"])
 	assert_eq(CampaignDB.BEATS[CampaignDB.BEATS.find("a6_done") + 1], "g1_genre", "M63a: then the genre's G1")
 	assert_true(&"dash" in CampaignDB.get_session(LOOK1).basics, "the dash piece has a dash to show")
+	# The presets stay for Options > HUD; their keep-or-another fork stays whole, asked nowhere.
 	var keep := ChangeDB.get_fork(&"fork_hud_keep")
-	assert_eq(keep.question, "keep it, or try another?")
-	assert_eq(_ids(keep.changes()), [&"hud_keep", &"hud_another"] as Array[StringName], "KEEP first: the tools keep")
+	assert_eq(_ids(keep.changes()), [&"hud_keep", &"hud_another"] as Array[StringName])
 	for c in keep.changes():
 		assert_eq(c.kind, &"like", "%s: a judgement, never shipped" % c.id)
-	assert_eq(ChangeDB.get_fork(&"fork_hud").again_question, "which one, then?")
 	assert_eq(CampaignDB.problems(), [] as Array[String])
 
 
@@ -183,79 +177,35 @@ func test_hud_style_places_each_piece_per_style() -> void:
 
 # --- A4-A6 live --------------------------------------------------------------------------------
 
+## M64.3: the look chapter's HUD is P2 (one card in a tool, the layouts live) and P3 (CONFIRM in the
+## chat); the chapter ends on P3's answer and ships the look alone (no style, no pass answer).
 func test_a4_row_then_a5_lands_piece_by_piece_then_another_then_keep() -> void:
 	SaveGame.go_inert()
 	var g := await _game(LOOK1)
 	assert_true(Main.hud_held(RunState.session), "the chapter asks the HUD: none built yet")
 	assert_false(HudStyle.shown(HudStyle.HP))
 	await _to_a4(g)
-	assert_eq(g.flow_asks.fork.id, &"fork_hud")
-	assert_eq(g.flow_asks.question_of(g.flow_asks.fork), "now the HUD. where should your health go?")
-	assert_eq(_ids(g.flow_asks.options), [&"hud_player", &"hud_panel", &"hud_plate"] as Array[StringName])
-	assert_eq(_ids(g.flow_asks.pickable()).size(), 3, "all three built")
-	g.choice_row.input_delay = 0.0
-	for i in 3:
-		assert_true(g.choice_row.press(i))
-		var tp := g.choice_row.big.tape_player
-		assert_not_null(tp, "card %d plays a tape" % i)
-		assert_eq(tp.tape.id, &"hud", "one shared tape")
-		assert_eq(tp.hud, HudStyle.STYLES[i], "its style drawn over it")
-	g.choice_row.collapse()
-	# A5: PANEL lands piece by piece.
-	await _answer(g, &"hud_panel")
-	assert_eq(HudStyle.style, HudStyle.PANEL)
-	assert_eq(g.look_beats.hud_lands, 1)
-	assert_true(g.look_beats.busy(), "the HUD lands")
-	var t0: float = g.look_beats._cues[0].value - 0.3
-	for piece in HudStyle.PIECES:
-		assert_false(HudStyle.shown(piece), "%s not built yet" % piece)
-	await _clock_to(g, t0, 1.2)
-	assert_true(HudStyle.shown(HudStyle.HP), "health first")
-	assert_false(HudStyle.shown(HudStyle.DASH))
-	await _clock_to(g, t0, 4.7)
-	assert_true(HudStyle.shown(HudStyle.DASH), "then the dash")
-	assert_false(HudStyle.shown(HudStyle.COUNT))
-	await _clock_to(g, t0, 7.7)
-	assert_true(HudStyle.shown(HudStyle.COUNT), "then the count")
-	assert_true(_lines(g).has("health first."))
-	assert_true(_lines(g).has("then the dash."))
-	await _land_out(g)
-	assert_gte(await _until_open(g), 0, "keep it, or try another?")
-	assert_eq(g.flow_asks.fork.id, &"fork_hud_keep")
-	await _answer(g, &"hud_another")
-	assert_gte(await _until_open(g), 0, "A4 again")
-	assert_eq(g.flow_asks.fork.id, &"fork_hud")
-	assert_eq(g.flow_asks.question_of(g.flow_asks.fork), "which one, then?")
-	assert_eq(g.flow_asks.marks()[&"hud_panel"], &"current", "the current style marked")
-	await _answer(g, &"hud_player")
-	assert_eq(g.look_beats.hud_lands, 2)
-	assert_eq(HudStyle.style, HudStyle.PLAYER)
-	assert_false(HudStyle.shown(HudStyle.HP), "built again, from nothing")
-	assert_lt(g.look_beats._cues.back().value - g.look_beats._cues[0].value,
-			CampaignDB.get_session(LOOK1).hud_land_cues(false).back().value - 0.3, "faster")
-	await _land_out(g)
+	assert_eq(g.flow_asks.fork.id, HudBeats.BASE)
+	assert_eq(g.flow_asks.question_of(g.flow_asks.fork), "first: where do i sit while you play? pick one.")
+	assert_eq(_ids(g.flow_asks.options), [&"hud_base_done"] as Array[StringName])
+	await _answer(g, &"hud_base_done")
+	assert_gte(await _until_open(g), 0, "P3")
+	assert_eq(g.flow_asks.fork.id, HudBeats.PLAYER)
+	assert_false(HudStyle.shown(HudStyle.HP), "not built before P3's CONFIRM")
+	await _answer(g, &"hud_player_done")
 	for piece in HudStyle.PIECES:
 		assert_true(HudStyle.shown(piece), "%s built" % piece)
-	assert_gte(await _until_open(g), 0, "keep it, or try another? again")
-	assert_eq(g.flow_asks.fork.id, &"fork_hud_keep")
-	await _answer(g, &"hud_keep")
 	for f in 900:
 		if g.flow_over:
 			break
 		await wait_physics_frames(1)
-	assert_true(g.flow_over, "keep ends the chapter")
+	assert_true(g.flow_over, "P3 ends the chapter")
 	assert_eq(g.session_outcome(), &"won")
-	assert_true(_lines(g).has("it's prettier. there is still no game in here."), "A6, toward S4")
-	assert_false(_lines(g).has("ok. boxes it is. there is still no game in here."))
-	assert_eq(_ids(g.flow_asks.shipped_picks()), [&"look_pixel", &"hud_player"] as Array[StringName],
-			"the look and the last style ship, never a keep or another")
+	assert_eq(_ids(g.flow_asks.shipped_picks()), [&"look_pixel"] as Array[StringName], "the look alone ships")
 	g.flow_next()
-	assert_true(SaveGame.has_shipped(&"hud_player"))
-	assert_false(SaveGame.has_shipped(&"hud_panel"))
-	assert_false(SaveGame.has_shipped(&"hud_keep") or SaveGame.has_shipped(&"hud_another"))
-	assert_eq(CampaignDB.hud_pick(), &"player")
+	assert_false(SaveGame.has_shipped(&"hud_base_done") or SaveGame.has_shipped(&"hud_player_done"))
+	assert_false(SaveGame.has_shipped(&"hud_player") or SaveGame.has_shipped(&"hud_panel") or SaveGame.has_shipped(&"hud_plate"))
 	assert_eq(SaveGame.campaign_beat(), "a6_done")
-	assert_eq(CampaignDB.current().id, &"s1_genre", "M63a: the genre right after A6, then S4")
 
 
 func test_flat_asks_no_hud_and_says_its_own_line() -> void:

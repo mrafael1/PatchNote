@@ -333,7 +333,8 @@ func test_autos_xp_bar_is_a_strip_or_joins_its_cartridges() -> void:
 
 # --- The questions (HudSetup) -------------------------------------------------------------------
 
-## s1_look hosted in the cabinet up to A4 (fork_hud open), the setup asking as a live chapter would.
+## s1_look hosted in the cabinet up to P2 (M64.3: fork_hud_base open), the setup showing it as a
+## live chapter would.
 func _to_a4(live: bool) -> GameHost:
 	var h := await _hosted(LOOK1)
 	var g := h.game
@@ -351,12 +352,14 @@ func _to_a4(live: bool) -> GameHost:
 	assert_gte(await _until_open(g), 0)
 	assert_true(g.flow_asks.answer_id(&"like_yes"))
 	await wait_physics_frames(1)
-	assert_gte(await _until_open(g), 0, "A4 opens")
-	assert_eq(g.flow_asks.fork.id, &"fork_hud")
+	assert_gte(await _until_open(g), 0, "P2 opens")
+	assert_eq(g.flow_asks.fork.id, &"fork_hud_base")
 	await wait_process_frames(2)
 	return h
 
 
+## M64.3: a tool's host shows each pass as plain asks (P2's one card, P3's chat CONFIRM); the setup
+## never opens, says nothing and writes no setting.
 func test_a_tool_or_a_test_never_sees_the_questions() -> void:
 	if Skins.disabled:
 		pass_test("--skins=off")
@@ -366,18 +369,24 @@ func test_a_tool_or_a_test_never_sees_the_questions() -> void:
 	var setup: HudSetup = (h.rail as CabinetFrame).setup
 	assert_false(setup.auto_on(), "a tool's host is not a live flow chapter")
 	assert_eq(setup.step, HudSetup.IDLE)
-	assert_true(g.choice_row.is_open(), "the preset row is up at once, as in M62b")
-	assert_true(g.flow_asks.answer_id(&"hud_plate"))
+	assert_true(g.choice_row.is_open(), "P2's one card is up at once")
+	assert_true(g.flow_asks.answer_id(&"hud_base_done"))
 	await wait_physics_frames(3)
-	assert_eq(setup.step, HudSetup.IDLE, "no question about moving")
+	assert_gte(await _until_open(g), 0)
+	assert_eq(g.flow_asks.fork.id, &"fork_hud_player")
+	assert_eq(setup.step, HudSetup.IDLE, "no arranging")
+	assert_true(g.chat_ask.is_open())
+	assert_true(g.flow_asks.answer_id(&"hud_player_done"))
+	await wait_physics_frames(2)
 	assert_false(get_tree().paused)
-	await _land_out(g)
-	assert_true(HudStyle.built(), "the pieces landed by themselves")
+	assert_true(HudStyle.built(), "P3's answer builds the pieces")
 	assert_eq(setup.said, [] as Array[String])
 	for key in HUD_KEYS:
 		assert_eq(int(Settings.get_value(key)), 0, key + " untouched")
 
 
+## M64.3: P2's cards are the three layouts, drawn small (the HUD alone); the player roams while they
+## are up; a pick moves the cabinet (the transform's order: test_hud_passes).
 func test_the_layout_is_asked_first_then_the_preset_then_no_lands_piece_by_piece() -> void:
 	if Skins.disabled:
 		pass_test("--skins=off")
@@ -386,9 +395,9 @@ func test_the_layout_is_asked_first_then_the_preset_then_no_lands_piece_by_piece
 	var g := h.game
 	var cab := h.rail as CabinetFrame
 	var setup: HudSetup = cab.setup
-	# A4a: the layout cards, the preset's row waiting; the ask itself stays open and unanswered.
+	SaveGame.set_setting("reduce_flashing", true)
 	assert_eq(setup.step, HudSetup.LAYOUT)
-	assert_false(g.choice_row.is_open(), "the preset row waits")
+	assert_false(g.choice_row.is_open(), "the setup shows P2 itself")
 	assert_true(setup.layout_row.is_open())
 	assert_eq(setup.layout_row.cards.size(), 3, "BOTTOM, TOP, the side column")
 	assert_false(setup.holding(), "the player roams while the cards are up")
@@ -407,114 +416,17 @@ func test_the_layout_is_asked_first_then_the_preset_then_no_lands_piece_by_piece
 	await wait_process_frames(3)
 	assert_eq(HudStyle.layout(), HudStyle.SIDE)
 	assert_eq(cab.layout.layout, HudStyle.SIDE, "the cabinet moved")
-	assert_eq(setup.step, HudSetup.IDLE)
-	assert_true(g.choice_row.is_open(), "now the preset row")
-	assert_eq(g.choice_row.cards.size(), 3)
 	assert_null(setup.layout_row)
-	# A4b: the preset; A4c: "want to move anything?" holds the fight.
-	assert_true(g.flow_asks.answer_id(&"hud_plate"))
 	await wait_physics_frames(2)
-	assert_eq(setup.step, HudSetup.MOVE)
-	assert_true(setup.holding() and get_tree().paused, "the fight is held while it asks")
-	assert_false(h.talk_allowed(), "Enter is not the chat's now")
-	assert_true(HudKeysProbe.none_built(), "nothing landed yet")
-	setup.answer_move(false)
-	assert_false(get_tree().paused)
-	assert_eq(setup.step, HudSetup.IDLE)
-	# "no, it's fine": the pieces still land one by one, on their cues.
-	var t0: float = g.run_loop.goal_clock
-	var order: Array[StringName] = []
-	for i in 600:
-		g.run_loop.goal_clock += 0.1
-		await wait_physics_frames(1)
-		assert_ne(setup.step, HudSetup.PLACE, "no piece stops for placing")
-		for p in HudStyle.PIECES:
-			if HudStyle.shown(p) and not p in order:
-				order.append(p)
-		var n := order.size()
-		if n == 3:
-			break
-		assert_true(n == 0 or g.run_loop.goal_clock > t0, "")
-	assert_eq(order, HudStyle.PIECES, "health, then the dash, then the count: one at a time")
-	assert_true(setup.said.has(HudSetup.Q_LAYOUT) and setup.said.has(HudSetup.Q_MOVE) and setup.said.has(HudSetup.A_MOVE_NO))
-	# The layout is asked once: "try another" brings the presets back, not the layouts.
-	await _land_out(g)
 	assert_gte(await _until_open(g), 0)
-	assert_eq(g.flow_asks.fork.id, &"fork_hud_keep")
-	assert_true(g.flow_asks.answer_id(&"hud_another"))
-	await wait_physics_frames(1)
-	assert_gte(await _until_open(g), 0)
-	await wait_process_frames(2)
-	assert_eq(g.flow_asks.fork.id, &"fork_hud")
-	assert_eq(setup.step, HudSetup.IDLE, "not the layouts again")
-	assert_true(g.choice_row.is_open())
-
-
-func test_yes_stops_each_piece_for_its_place() -> void:
-	if Skins.disabled:
-		pass_test("--skins=off")
-		return
-	var h := await _to_a4(true)
-	var g := h.game
-	var cab := h.rail as CabinetFrame
-	var setup: HudSetup = cab.setup
-	SaveGame.set_setting("reduce_flashing", true)   # no flight: a place is taken at once
-	setup.pick_layout(0)
-	await wait_process_frames(2)
-	assert_true(g.flow_asks.answer_id(&"hud_plate"))
-	await wait_physics_frames(2)
-	setup.answer_move(true)
-	assert_true(setup.moving)
-	# The hearts land: they stop in the middle, the fight held, six places lit.
-	for i in 600:
-		if setup.step == HudSetup.PLACE:
-			break
-		g.run_loop.goal_clock += 0.1
-		await wait_physics_frames(1)
-	assert_eq(setup.step, HudSetup.PLACE)
-	assert_eq(setup.piece, HudStyle.HP, "health first")
-	assert_true(get_tree().paused, "held")
-	assert_eq(setup.places(), HudStyle.PLACES)
-	assert_eq(setup.current(), HudStyle.PLATE_TR, "the preset's place is the one Enter keeps")
-	assert_eq(HudStyle.place(HudStyle.HP), &"", "the real hearts wait while the ghost is up")
+	assert_eq(g.flow_asks.fork.id, &"fork_hud_player", "then P3, not a preset row")
+	assert_false(g.choice_row.is_open())
+	# P3's places: the corners on the view, the panel off it.
 	var view: Rect2 = cab.layout.view
 	for w in HudStyle.CORNERS:
 		assert_true(view.grow(1.0).encloses(setup.zone_of(w)), "%s: its zone on the view" % w)
 	assert_false(view.intersects(setup.zone_of(HudStyle.IN_PANEL)), "the panel's zone off the view")
-	# A drag: grabbed in the middle, dropped near the bottom-left corner.
-	setup.press(setup.centre())
-	var bl := setup.zone_of(HudStyle.PLATE_BL).get_center()
-	setup.drag(bl + Vector2(30, -20))
-	assert_eq(setup.hover, HudStyle.PLATE_BL)
-	setup.release(bl + Vector2(30, -20))
-	assert_eq(HudStyle.moved(HudStyle.HP), HudStyle.PLATE_BL, "dropped there")
-	assert_eq(HudStyle.place(HudStyle.HP), HudStyle.PLATE_BL, "and built")
-	assert_false(get_tree().paused, "the fight goes on")
-	assert_eq(setup.step, HudSetup.IDLE)
-	# The dash: a key; then the count: a click on the corner the hearts took (one shared plate).
-	for i in 600:
-		if setup.step == HudSetup.PLACE:
-			break
-		g.run_loop.goal_clock += 0.1
-		await wait_physics_frames(1)
-	assert_eq(setup.piece, HudStyle.DASH)
-	assert_false(setup.place_at(HudStyle.STRIP), "a strip is not a piece's place")
-	assert_true(setup.place_at(HudStyle.ON_PLAYER))
-	assert_eq(HudStyle.place(HudStyle.DASH), HudStyle.ON_PLAYER)
-	for i in 600:
-		if setup.step == HudSetup.PLACE:
-			break
-		g.run_loop.goal_clock += 0.1
-		await wait_physics_frames(1)
-	assert_eq(setup.piece, HudStyle.COUNT)
-	setup.press(setup.zone_of(HudStyle.PLATE_BL).position + Vector2(4, 4))
-	assert_eq(HudStyle.plates().get(HudStyle.PLATE_BL), [HudStyle.HP, HudStyle.COUNT] as Array[StringName])
-	assert_true(setup.said.has(HudSetup.A_MERGED), "the AI says they share a plate")
-	assert_eq(setup.step, HudSetup.IDLE)
-	assert_false(get_tree().paused)
-	assert_true(HudStyle.built())
-	await wait_process_frames(2)
-	assert_eq(cab.corners.items(HudStyle.PLATE_BL), [HudStyle.HP, HudStyle.COUNT] as Array[StringName], "drawn as one plate")
+	SaveGame.set_setting("reduce_flashing", false)
 
 
 func test_the_genre_question_and_the_options_edit() -> void:

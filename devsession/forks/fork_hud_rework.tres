@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="Fork" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://devsession/fork.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"fork_hud_rework"
+question = "which part?"
+options = Array[StringName]([&"hud_rework_base", &"hud_rework_player", &"hud_rework_genre"])
+requires_forks = Array[StringName]([])
+tags = Array[StringName]([])
+campaign = true
+late = false
+in_chat = true
