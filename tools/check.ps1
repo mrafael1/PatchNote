@@ -392,7 +392,9 @@ if ($BotRuns) {
     # s1_genre_show (G6), and the items' lines at play pace (G3-G5 moved): ref_m63c. M64.2 (with M64's
     # glitches in s1_map and s1_dash): no G2 (s1_genre), the look without the frame (s1_look), the show's
     # packs open (s1_genre_show), plus s1_look_late: ref_m64_2 (every other line kept).
-    $shell =Invoke-Godot 'hash_shell_campaign' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --shell --compare=.check/ref_m64_6/campaign_hash.jsonl 1 2'
+    # M64.7: the show is natural play with a gift, tips and nudges (s1_genre_show), and the chain
+    # plays it: ref_m64_7 (every other line kept).
+    $shell =Invoke-Godot 'hash_shell_campaign' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --shell --compare=.check/ref_m64_7/campaign_hash.jsonl 1 2'
     Test-Errors 'hash_shell_campaign' $shell
     if ($shell.Text -notmatch '\[runhash\] summary: campaign shell, 28 runs, 0 failures') { $failures += 'hash_shell_campaign: hosted campaign hashes differ' }
     # M47.6c2: S0-S6 chained in one host with the carried start (the chain ref, born in M47.6c2).
@@ -405,8 +407,8 @@ if ($BotRuns) {
     # the three items in each seed's G2 order, S4 passed by: ref_m63b. M63c: G6 in each seed's G2 slot,
     # the items' lines at play pace: ref_m63c. M64.2: the fixed road (the dash, the enemies, the look
     # before the show on the gameplay seed; no map, no S4): ref_m64_2.
-    if (Test-Path (Join-Path $root '.check/ref_m64_6/chain_hash.jsonl')) {
-    $chainHash = Invoke-Godot 'hash_chain' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --chain --compare=.check/ref_m64_6/chain_hash.jsonl 1 2'
+    if (Test-Path (Join-Path $root '.check/ref_m64_7/chain_hash.jsonl')) {
+    $chainHash = Invoke-Godot 'hash_chain' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --chain --compare=.check/ref_m64_7/chain_hash.jsonl 1 2'
     Test-Errors 'hash_chain' $chainHash
     if ($chainHash.Text -notmatch '\[runhash\] summary: campaign chain, 22 runs, 0 failures') { $failures += 'hash_chain: the chained Stage 1 hashes differ' }
     }

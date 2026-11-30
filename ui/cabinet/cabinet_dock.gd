@@ -33,8 +33,8 @@ var _stack_seen := -1
 var _drop_at := -100000
 ## M64.7 (item 8): the merge slide: the merges seen, when the last one landed, and its tier.
 const MERGE_MS := 800
-const CHIP_W := 24            ## a tier chip (art px), under the package
-const CHIP_H := 9
+const CHIP_W := 18            ## a tier chip (art px), in place of the queue line
+const CHIP_H := 11
 var _merges_seen := -1
 var _merge_at := -100000
 var _merge_tier := 1
@@ -167,7 +167,37 @@ func package() -> Dictionary:
 func chip_rect(k: int) -> Rect2:
 	var a := _a()
 	var cr := call_rect()
-	return Rect2(Vector2(cr.position.x + k * (CHIP_W + 2) * a, cr.position.y + 32 * a), Vector2(CHIP_W, CHIP_H) * a)
+	var chips: Array = package().get("chips", [])
+	var x := cr.position.x
+	for i in mini(k, chips.size()):
+		x += (_chip_w(chips[i]) + 1) * a
+	var w := _chip_w(chips[k]) if k < chips.size() else CHIP_W
+	return Rect2(Vector2(x, cr.position.y + 22 * a), Vector2(w, CHIP_H) * a)
+
+
+func _chip_label(ch: Dictionary) -> String:
+	return "%s %d" % [ch.tag, int(ch.n)]
+
+
+## A chip's width (art px): the baked chip in Pixel, the sans label plus its margin in Minimal / Splat.
+func _chip_w(ch: Dictionary) -> int:
+	if CabinetArt.minimal():
+		return ceili(RailFrame.text_w(_chip_label(ch), _chip_size()) / _a()) + 5
+	return ArcadePaint.text_w(_chip_label(ch)) + 6
+
+
+func _chip_size() -> int:
+	return maxi(9, _text_size() - 4)
+
+
+## M64.7: a tier's chip fill in the Pixel kit (a hex for the baked chip).
+func _chip_hex(tier: int) -> String:
+	match tier:
+		BoosterPack.GOLD:
+			return ArcadePaint.GOLD
+		BoosterPack.PLAT:
+			return ArcadePaint.PLAT
+	return ArcadePaint.SLIP
 
 
 ## M64.7: a tier's chip colours [fill, ink] in the live look (Pixel's kit hexes, Minimal/Splat's kit).
@@ -192,7 +222,7 @@ func _chip_cols(tier: int) -> Array[Color]:
 func _draw_chips(pk: Dictionary, still: bool) -> void:
 	var a := _a()
 	var chips: Array = pk.get("chips", [])
-	var size := maxi(10, _text_size() - 2)
+	var size := _chip_size()
 	var slide := float(pk.get("slide", -1.0))
 	for k in chips.size():
 		var ch: Dictionary = chips[k]
@@ -201,13 +231,17 @@ func _draw_chips(pk: Dictionary, still: bool) -> void:
 		var landed := slide >= 0.0 and int(ch.tier) == int(pk.slide_tier)
 		if landed and not still:
 			r = r.grow(a * (1.0 - slide))
-		draw_rect(r, cols[0])
-		draw_rect(r, CabinetArt.hex(ArcadePaint.INK) if not CabinetArt.minimal() else MinimalArt.INK, false, maxf(1.0, a * 0.5))
-		RailFrame.text(self, r.position + Vector2(1.5, 0.5) * a, "%s x%d" % [ch.tag, int(ch.n)], size, cols[1])
 		var dots := int(ch.dots)
-		for j in (int(ch.of) if dots >= 0 else 0):
-			var dp := Vector2(r.end.x - (int(ch.of) - j) * 2.6 * a, r.end.y - 1.8 * a)
-			draw_rect(Rect2(dp, Vector2(1.6, 1.0) * a), cols[1] if j < dots else Color(cols[1], 0.3))
+		if not CabinetArt.minimal():   # Pixel: the baked chip in the 3x5 capitals
+			var tex := ArcadePaint.chip_tex(_chip_label(ch), maxi(0, dots), int(ch.of) if dots >= 0 else 0,
+					_chip_hex(int(ch.tier)), ArcadePaint.INK)
+			draw_texture_rect(tex, Rect2(r.position, Vector2(tex.get_size()) * (r.size.x / tex.get_width())), false)
+		else:
+			MinimalArt.panel(self, r, 1.5 * a, cols[0], false, false, MinimalArt.INK, a / 3.0)
+			RailFrame.text(self, r.position + Vector2(0, -1.0) * a, _chip_label(ch), size, cols[1], false, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			for j in (int(ch.of) if dots >= 0 else 0):
+				var dp := r.position + Vector2(r.size.x * 0.5 + (j - (int(ch.of) - 1) * 0.5) * 2.6 * a, r.size.y - 1.8 * a)
+				draw_circle(dp, 0.7 * a, cols[1] if j < dots else Color(cols[1], 0.3))
 		if landed and still:
 			draw_rect(r.grow(a), cols[0], false, a)
 	if slide >= 0.0 and not still and not chips.is_empty():
@@ -495,5 +529,6 @@ func _draw_package(o: Vector2, t: int, still: bool) -> void:
 			CabinetArt.c(&"ink") if live else CabinetArt.hex(ArcadePaint.DOCK_OFF), false, HORIZONTAL_ALIGNMENT_CENTER, cr.size.x)
 	var x := cr.position.x
 	RailFrame.text(self, Vector2(x, _text_y(cr.position.y + 15 * a, 7.0, size)), String(pk.next), size, CabinetArt.hex(ArcadePaint.DOCK_LINE))
-	RailFrame.text(self, Vector2(x, _text_y(cr.position.y + 24 * a, 7.0, size)), String(pk.queue), size, CabinetArt.hex(ArcadePaint.DOCK_QUEUE))
+	if (pk.get("chips", []) as Array).is_empty():   # M64.7: the chips take the queue line's place
+		RailFrame.text(self, Vector2(x, _text_y(cr.position.y + 24 * a, 7.0, size)), String(pk.queue), size, CabinetArt.hex(ArcadePaint.DOCK_QUEUE))
 	_draw_chips(pk, still)

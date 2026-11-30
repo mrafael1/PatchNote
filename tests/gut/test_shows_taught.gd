@@ -426,8 +426,13 @@ func test_the_ai_points_only_at_what_is_there() -> void:
 func test_a_live_host_pauses_for_the_pointer_then_lets_go() -> void:
 	var r := await _arena()
 	_packs(r, 1)
-	game.host = GameHost.new()   # a stand-in: only `host != null` matters to the nudge
+	game.host = GameHost.new()   # a stand-in: a live host (not tools)
 	autofree(game.host)
+	game.host.tools = true
+	assert_true(r.point(&"packs"))
+	assert_false(RunState.is_paused_for(Main.NUDGE_PAUSE), "a tool host (run_hash --shell) never pauses")
+	game.host.tools = false
+	r.point_until_msec = 0
 	assert_true(r.point(&"packs"))
 	assert_true(RunState.is_paused_for(Main.NUDGE_PAUSE), "the AI pauses while it points")
 	await get_tree().create_timer(PathRunner.POINT_SECONDS + 0.3, true, false, true).timeout

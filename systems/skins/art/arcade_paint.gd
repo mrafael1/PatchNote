@@ -501,6 +501,22 @@ static func badge_tex(t: String, zero := false) -> ImageTexture:
 		return img)
 
 
+## M64.7: a pack tier's chip ("GOLD 1" in the 3x5 capitals on `bg`, an ink rim; `of` dots under it,
+## `dots` of them lit, none when `of` is 0).
+static func chip_tex(t: String, dots: int, of: int, bg: String, fg: String) -> ImageTexture:
+	return texture("chip:%s:%d:%d:%s:%s" % [t, dots, of, bg, fg], func() -> Image:
+		var tw := text_w(t)
+		var h := 11 if of > 0 else 9
+		var img := canvas(tw + 6, h)
+		box(img, 0, 0, tw + 6, h, INK)
+		box(img, 1, 1, tw + 4, h - 2, bg)
+		text(img, t, 3, 2, fg)
+		var x0 := ((tw + 6) - (of * 2 - 1)) >> 1
+		for j in of:
+			img.set_pixel(x0 + j * 2, 8, hex(fg) if j < dots else hex(fg).lerp(hex(bg), 0.65))
+		return img)
+
+
 ## The kills gauge (23x7, six segments) with `lit` of them on.
 static func gauge_tex(lit: int) -> ImageTexture:
 	var n := clampi(lit, 0, 6)

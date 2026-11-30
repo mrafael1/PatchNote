@@ -310,6 +310,9 @@ static func toast_text(c: Dictionary) -> String:
 		text = "Pack: %s +%d" % [title, int(c.get("rank", 0)) - int(c.get("from", 0))]
 	else:
 		text = "Pack: %s %d joins" % [title, int(c.get("rank", 1))]
+	var pt := int(c.get("pack_tier", 0))   # M64.7: "Gold pack: Pistol +3"
+	if pt > BoosterPack.PLAIN:
+		text = text.replace("Pack:", "%s pack:" % BoosterPack.TIER_TAGS[pt].capitalize())
 	return text + ("  " + String(tier).to_upper() if tier != BoosterPack.COMMON else "")
 
 

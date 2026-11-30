@@ -81,6 +81,9 @@ static func spec_of(c: Dictionary, key := "", replaces := false) -> Dictionary:
 			text.append({"opts": ["swaps a card"], "c": &"warn"})
 	var pt := int(c.get("pack_tier", 0))   # M64.7 (item 8): a gold or platinum pack's card wears its tier
 	if pt > BoosterPack.PLAIN and pt < BoosterPack.TIER_TAGS.size():
+		for t: Array in tags:   # two tags must fit the art box: "NEW TRICK" says "TRICK" beside the tier
+			if t[0] == "NEW TRICK":
+				t[0] = "TRICK"
 		tags.push_front(["%s +%d" % [BoosterPack.TIER_TAGS[pt], BoosterPack.tier_gain(pt)],
 				ArcadePaint.GOLD if pt == BoosterPack.GOLD else ArcadePaint.PLAT, ArcadePaint.INK])
 	return {"tier": tier, "id": id, "fuse": false, "name": (String(w.title) if w != null else String(id)).to_upper(),

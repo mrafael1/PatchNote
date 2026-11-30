@@ -1072,10 +1072,10 @@ func _on_pack_merged(tier: int) -> void:
 
 
 ## M64.7 (item 6): the AI points at what the player left. A live host pauses the game for the
-## pointer's time (real seconds) and draws it (the packs: the dock or the flat hand draws it). The
-## pause is a presentation pause: no physics tick passes, so no hash can move. Tools draw nothing.
+## pointer's time (real seconds) and draws it (the packs: the dock or the flat hand draws it). A tool
+## host (run_hash --shell, the bots) never pauses: the paused frames would shift its per-second hash.
 func _on_pointed(what: StringName, at: Vector2) -> void:
-	if host == null:
+	if host == null or not is_instance_valid(host) or host.tools:
 		return
 	if at != Vector2.INF:
 		var p := _pointer()
