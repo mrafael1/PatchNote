@@ -71,7 +71,24 @@ extends RefCounted
 
 const WHENS: Array[StringName] = [&"at", &"kills", &"pct", &"hit", &"touch", &"hp", &"room", &"boss_hp",
 		&"level", &"picked", &"fused", &"fuse_ready", &"tried", &"holds", &"evolve_ready", &"evolved", &"nerfed",
-		&"give_choice", &"slid"]
+		&"give_choice", &"slid", &"packs", &"rankups", &"unopened", &"lying", &"reload", &"low", &"crates", &"dry",
+		&"crate_near"]
+## M64.7 (PLAN v10.3 0.15.1 item 6, the genre shows taught by play: the AI's tips on the event):
+##   "packs 1: say ..."        Arcade: once n packs were earned (the meter's; the gift is not one)
+##   "rankups 1: say ..."      Arcade: once n pack picks ranked a held card up
+##   "unopened 6: point packs" Arcade: packs wait on the stack and the set has <= 6 enemies left
+##   "lying 8: point gems"     Auto: 3+ gems have lain on the floor for 8 s, unbroken
+##   "reload 1: say ..."       Survival: once the held magazine gun emptied (reloading) n times
+##   "low 1: say ..."          Survival: once a found gun's ammo fell to a third n times
+##   "crates 1: say ..."       Survival: once n crates came down
+##   "dry 1: say ..."          Survival: once n found guns ran dry (the revolver again)
+##   "crate_near 5: point crate"  Survival: on the revolver with a crate in reach for 5 s, unbroken
+## M64.7 actions: "gift pack" (Arcade: the show's free pack, level-1 cards; PathRunner.gift_pack),
+## "gift level" (Auto: one level-up, the gems poured once; gift_level), "point packs|gems|crate"
+## (the AI pauses and points at it on a live host; PathRunner.point).
+const TIP_COUNT_WHENS: Array[StringName] = [&"packs", &"rankups", &"reload", &"low", &"crates", &"dry"]
+const GIFTS: Array[StringName] = [&"pack", &"level"]
+const POINTS: Array[StringName] = [&"packs", &"gems", &"crate"]
 ## M50.2b (the give step):
 ##   "answer:path_arsenal give_choice 1: say give_kept thinking: ..."   when the n-th give step
 ##                                            of the attempt closed (any choice; held SAY_GAP
@@ -92,7 +109,7 @@ const WHENS: Array[StringName] = [&"at", &"kills", &"pct", &"hit", &"touch", &"h
 ##                  arena's middle, on the nearest open tile, no RNG (G3: each new enemy in view)
 const ACTIONS: Array[StringName] = [&"say", &"spawn", &"add", &"edit", &"event", &"path", &"give",
 		&"drop", &"look", &"boss", &"skin", &"release", &"fuse", &"nerf", &"die", &"hud", &"dash", &"layout",
-		&"pack", &"stack", &"gems", &"ready", &"free"]
+		&"pack", &"stack", &"gems", &"ready", &"free", &"gift", &"point"]
 ## M63c (PLAN v10 0.10.2 G6, the genre shows; the AI's cheats, data, no RNG drawn):
 ##   "at 1: pack shotgun:3"    Arsenal: a pack dealt now with exactly these cards (id[:rank]; a held
 ##                             card goes to that rank, a new one may replace the lowest card)
@@ -183,7 +200,8 @@ static func parse(p_source: String) -> Cue:
 			return c
 		c.value = head[1].to_int()
 		c.at_seconds = head[3].to_float() if head.size() == 4 else -1.0
-	elif c.when in [&"level", &"picked", &"boss_hp", &"fused", &"fuse_ready", &"tried", &"evolve_ready", &"evolved", &"nerfed", &"give_choice"]:
+	elif c.when in [&"level", &"picked", &"boss_hp", &"fused", &"fuse_ready", &"tried", &"evolve_ready", &"evolved", &"nerfed", &"give_choice"] \
+			or c.when in TIP_COUNT_WHENS:
 		var low := 0 if c.when == &"boss_hp" else 1
 		var high := 100 if c.when == &"boss_hp" else 1000000
 		if head.size() != 2 or not head[1].is_valid_int() or head[1].to_int() < low or head[1].to_int() > high:
@@ -329,6 +347,16 @@ static func parse(p_source: String) -> Cue:
 				c.problem = "cue '%s': gems takes a count >= 1" % p_source
 			else:
 				c.count = words[1].to_int()
+		&"gift":
+			if words.size() != 2 or not StringName(words[1]) in GIFTS:
+				c.problem = "cue '%s': gift takes one of %s" % [p_source, GIFTS]
+			else:
+				c.target = StringName(words[1])
+		&"point":
+			if words.size() != 2 or not StringName(words[1]) in POINTS:
+				c.problem = "cue '%s': point takes one of %s" % [p_source, POINTS]
+			else:
+				c.target = StringName(words[1])
 		&"ready":
 			if words.size() != 3 or not WeaponDB.has(StringName(words[1])) or WeaponDB.item(StringName(words[2])) == null:
 				c.problem = "cue '%s': ready takes a weapon and its catalyst item" % p_source
@@ -428,6 +456,25 @@ func due(ctx: Dictionary) -> bool:
 			return held in (ctx.get("items", []) as Array) or held in (ctx.get("weapons", []) as Array)
 		&"give_choice":   # M50.2b: give steps closed this attempt (PathRunner.give_steps)
 			return int(ctx.get("give_choices", 0)) >= int(value)
+		&"packs":   # M64.7: the PathRunner's tip counters
+			return int(ctx.get("packs", 0)) >= int(value)
+		&"rankups":
+			return int(ctx.get("rankups", 0)) >= int(value)
+		&"unopened":
+			var left := int(ctx.get("left", -1))
+			return int(ctx.get("stack", 0)) > 0 and left >= 0 and left <= int(value)
+		&"lying":
+			return float(ctx.get("lying", 0.0)) >= value
+		&"reload":
+			return int(ctx.get("reloads", 0)) >= int(value)
+		&"low":
+			return int(ctx.get("lows", 0)) >= int(value)
+		&"crates":
+			return int(ctx.get("crates", 0)) >= int(value)
+		&"dry":
+			return int(ctx.get("dries", 0)) >= int(value)
+		&"crate_near":
+			return float(ctx.get("crate_near", 0.0)) >= value
 	return false
 
 

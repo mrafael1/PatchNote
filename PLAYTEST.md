@@ -1,3 +1,17 @@
+# Next playtest (G15b): M64.7, the genre shows taught by play, on top of M64.6
+
+The show after the HUD passes is no longer a rigged demo: you get one small gift, then a real fight of 30-40 enemies, and the AI explains things as they happen. Play it once on each genre if you can (a new game, or `--autostart`).
+- **Arcade.** "here. a free pack. F opens it.": one free pack of level-1 cards (nothing rigged). Pick one and the fight starts; every 6 kills is a real pack. Tips as they happen: your first earned pack, the first copy that ranks a card up, and the first time two cards sit at rank 4 (the fuse). If packs are still closed when about 6 enemies are left, the AI pauses for a moment and points at them.
+- **Packs merge.** Keep packs closed: at three they melt into one GOLD pack ("you're saving them? at three they melt into gold."), and three gold melt into one PLATINUM. The chips under the pack show each tier with its count and dots toward the next merge; the word GOLD floats over you when it happens (no slow-mo). A gold pick is +3 ranks (a new card starts at 3) with at least one rare; platinum is +5 with at least one epic when a fusion is possible (else a rare). Cards wear `GOLD · +3` / `PLAT · +5`.
+- **One press opens the whole stack**, best tier first, in one panel ("PACK 2 of 3"); the panel stays up until every pack's pick is done (Pixel, Minimal, Splat and FLAT).
+- **Auto.** "kills drop gems. a full bar is a level. here, one on me.": one free level-up, then 40 enemies with real gems. Tips: your first earned level, and the first gun at rank 6 with its partner item (the evolve). Gems left lying on the floor for a while: the AI points at the nearest one.
+- **Survival.** The revolver, then 32 enemies with real crates and found guns. Tips: the first empty cylinder (it reloads by itself), the first crate, a found gun running low, a found gun running dry. On the revolver with a crate near you for 5 s: the AI pauses and points at it.
+- **The end** is the last enemy, then the road-end lines as before.
+
+One-liners (defaults taken): all the show's lines are drafts: edit them? 36 / 40 / 32 enemies (Arcade / Auto / Survival): right length? F opens the whole stack: fine? The fuse and evolve tips come only if you get there in the show (else later in the run): fine? Platinum is silver-blue and does not merge further: fine?
+
+---
+
 # Next playtest (G15b): M64.6, the dash in the HUD pass, on top of M64.5
 
 No dash choice any more: the dash comes with your HUD. Start a new game (or `--autostart`) and play through to the genre's show, once on each road if you can.

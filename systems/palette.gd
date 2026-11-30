@@ -201,6 +201,9 @@ const ODO_TEAL := Color("#5fe0b0")                ## Replay: an old build
 const ODO_TEAL_DARK := Color("#2aa888")
 const ODO_LAV := Color("#d8c6e8")                 ## Options, Quit, the readout's second line
 const ODO_LAV_DIM := Color("#9c88b4")
+const PACK_GOLD := Color("#ffd84a")               ## M64.7: a gold pack (its chip, its word, its tag)
+const PACK_PLAT := Color("#b4d2f0")               ## M64.7: a platinum pack, silver-blue
+const POINTER := Color("#ffe066")                 ## M64.7: the AI's pointer at what you left
 
 ## 1.7's roles: every look must name each of these (test_pixel_skin).
 const CORE: Array[StringName] = [&"bg", &"grid", &"wall", &"player", &"player_shot", &"enemy",
@@ -238,6 +241,7 @@ const TIER_0 := {
 	&"window_face": WINDOW_FACE, &"window_face_shade": WINDOW_FACE_SHADE, &"window_feet": WINDOW_FEET,
 	&"blob_body": BLOB_BODY, &"blob_shade": BLOB_SHADE, &"blob_light": BLOB_LIGHT,
 	&"blob_shine": BLOB_SHINE, &"blob_leaf": BLOB_LEAF, &"blob_feet": BLOB_FEET,
+	&"pack_gold": PACK_GOLD, &"pack_plat": PACK_PLAT, &"pointer": POINTER,
 }
 
 

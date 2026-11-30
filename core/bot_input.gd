@@ -16,6 +16,8 @@ var keep_distance := 220.0
 ## survival policy never detours to pickups; it still takes what it walks over).
 var policy: StringName = &""
 var probe: StringName = &""
+## M64.7 (--probe=save_gold, measure only): bot_runs sets it; true when the stack holds a gold pack.
+var open_when := Callable()
 var _tick := 0
 ## M50.7: the path policies (Arsenal, Auto, Survival) walk to the last enemies once a clear
 ## session's set is all out (_hunting), as the default policy does since M47.6c1. Off by
@@ -66,6 +68,8 @@ func _physics_process(_delta: float) -> void:
 	open_pack_pressed = probe != &"afk" and probe != &"hoard"
 	if probe == &"human_open":
 		open_pack_pressed = _tick % HUMAN_OPEN_TICKS == 0
+	if probe == &"save_gold":   # M64.7: waits until the stack holds a gold pack or better
+		open_pack_pressed = open_when.is_valid() and bool(open_when.call())
 	if RunState.rules.turn_based:
 		_turn_policy()
 		return

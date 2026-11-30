@@ -25,6 +25,7 @@ var pickups_on := false
 var heal_on := false
 var heals := 0
 var crates_taken := 0
+var crates_made := 0          ## M64.7: crates that came down (the show's `crates n` tip)
 var _heal_kills := 0
 var _tick := 0
 var _next_crate := -1
@@ -142,8 +143,8 @@ func _heal(counted := true) -> void:
 
 
 func _crate(id: StringName, tiles: Array[Vector2]) -> void:
-	if id != &"" and not tiles.is_empty():
-		spawn_pickup(&"weapon", id, tiles[0], true)
+	if id != &"" and not tiles.is_empty() and spawn_pickup(&"weapon", id, tiles[0], true) != null:
+		crates_made += 1
 
 
 func _crates_down() -> int:
@@ -166,7 +167,10 @@ func drop_now(what: StringName, n: int) -> int:
 ## `give` on Survival (1.3): a crate at the free pickup tile nearest the player.
 func crate_near_player(id: StringName) -> bool:
 	var tiles := _free_tiles(_nearest_first())
-	return not tiles.is_empty() and spawn_pickup(&"weapon", id, tiles[0], true) != null
+	if tiles.is_empty() or spawn_pickup(&"weapon", id, tiles[0], true) == null:
+		return false
+	crates_made += 1
+	return true
 
 
 func _loadout() -> Loadout:

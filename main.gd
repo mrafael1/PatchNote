@@ -5,7 +5,7 @@ extends Node2D
 ## and hands the run itself to the genre: arena, world, player, camera, spawner and
 ## pacing all live in the Genre node it builds. It never branches on a genre id.
 
-const BUILD := "M64.6"
+const BUILD := "M64.7"
 ## M47.5b: menu_quit's target before the front door: the app itself (no start screen to go to).
 const QUIT_GAME := "quit"
 
@@ -356,6 +356,8 @@ func ensure_path_runner() -> PathRunner:
 	pick_panel.sound = sound          # M50.7: the pack beats' sounds
 	pick_panel.hand_target = pick_hand_target   # M50.7 review: the slot-in flies to the real hand
 	path_runner.nerf_landed.connect(_on_nerf_row)
+	path_runner.merged.connect(_on_pack_merged)   # M64.7: the merge's word over the player
+	path_runner.pointed.connect(_on_pointed)      # M64.7: the AI's nudge pause and pointer
 	path_runner.muted = session_runner != null and session_runner.muted
 	add_child(path_runner)
 	if session_runner != null:
@@ -1040,6 +1042,53 @@ static func edit_row_text(edit: RuleEdit) -> String:
 ## M50.7 (plan item 8): the live nerf's row, like a rule edit's: `$ hotfix minigun ... ok` in the
 ## terminal (the rail draws it as a hotfix slip carrying the patch note), and on the flat HUD
 ## (no rail) the note as a toast. Presentation only: no cue, no say, no RunState write.
+## M64.7 (PLAN v10.3 0.15.1 item 6): the AI's pause that goes with an ignore-nudge's pointer (real time).
+const NUDGE_PAUSE := &"nudge"
+var ai_pointer: AiPointer
+
+
+## M64.7: the world's pointer and merge word (made on first use; a live host only).
+func _pointer() -> AiPointer:
+	if ai_pointer != null and is_instance_valid(ai_pointer) and ai_pointer.is_inside_tree():
+		return ai_pointer
+	var w := world
+	if w == null:
+		return null
+	ai_pointer = AiPointer.new()
+	ai_pointer.name = "AiPointer"
+	w.add_child(ai_pointer)
+	return ai_pointer
+
+
+## M64.7 (item 8): packs melted into gold or platinum mid-fight: no slow-mo, one word over the
+## player (the dock's chips slide by themselves). Presentation only; tools and bots draw nothing.
+func _on_pack_merged(tier: int) -> void:
+	if host == null:
+		return
+	var p := _pointer()
+	if p != null and is_instance_valid(player):
+		p.word("PLATINUM" if tier == BoosterPack.PLAT else "GOLD",
+				Palette.color(&"pack_plat") if tier == BoosterPack.PLAT else Palette.color(&"pack_gold"), player)
+
+
+## M64.7 (item 6): the AI points at what the player left. A live host pauses the game for the
+## pointer's time (real seconds) and draws it (the packs: the dock or the flat hand draws it). A tool
+## host (run_hash --shell, the bots) never pauses: the paused frames would shift its per-second hash.
+func _on_pointed(what: StringName, at: Vector2) -> void:
+	if host == null or not is_instance_valid(host) or host.tools:
+		return
+	if at != Vector2.INF:
+		var p := _pointer()
+		if p != null:
+			p.point(at, PathRunner.POINT_SECONDS)
+	if RunState.is_paused_for(NUDGE_PAUSE):
+		return
+	RunState.set_pause(NUDGE_PAUSE, true)
+	get_tree().create_timer(PathRunner.POINT_SECONDS, true, false, true).timeout.connect(
+			func() -> void: RunState.set_pause(NUDGE_PAUSE, false))
+	RunState.log_event(&"nudge_pause", {"at": String(what)})
+
+
 func _on_nerf_row(text: String, weapon: StringName) -> void:
 	var rail: Node = host.get(&"rail") if host != null else null
 	if host != null:

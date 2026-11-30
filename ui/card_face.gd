@@ -77,6 +77,8 @@ static func face_of(c: Dictionary, key := "", give := false) -> Dictionary:
 	elif tier == BoosterPack.EPIC:
 		style = &"card_epic"
 	var ribbon := "GOLD CARD" if give else String(tier).to_upper()
+	if not give and int(c.get("pack_tier", 0)) > BoosterPack.PLAIN:   # M64.7: "GOLD · +3" / "PLAT · +5"
+		ribbon = BoosterPack.tier_tag(int(c.pack_tier))
 	# M50.7: the mechanic an upgrade's rank unlocks or strengthens (the gain line's pink icon).
 	var mech: StringName = &""
 	if upgrade and w != null and not w.is_fusion() and not w.is_evolution():

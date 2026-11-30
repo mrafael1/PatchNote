@@ -211,6 +211,11 @@ static func _pack(runner: Node, def: PathDef) -> Dictionary:
 	# The pack on screen is in packs_opened and still on the stack until its pick: counted once.
 	var showing := int(runner.call(&"pack_on_screen")) if runner.has_method(&"pack_on_screen") else 0
 	d.waiting = maxi(0, d.stack - showing)
+	# M64.7 (item 8): the waiting packs by tier and the merges so far (the dock's chips and slide).
+	d.tiers = runner.call(&"tiers_waiting") if runner.has_method(&"tiers_waiting") else PackedInt32Array([d.waiting, 0, 0])
+	d.golds = int(runner.get(&"golds_made")) if runner.get(&"golds_made") != null else 0
+	d.plats = int(runner.get(&"plats_made")) if runner.get(&"plats_made") != null else 0
+	d.pointing = runner.has_method(&"pointing_at") and bool(runner.call(&"pointing_at", &"packs"))
 	var opened: int = int(runner.get(&"packs_opened")) if runner.get(&"packs_opened") != null else cards - d.stack
 	d.next = maxi(cards, opened + d.stack - showing) + 1
 	var lo: Loadout = runner.call(&"loadout") if runner.has_method(&"loadout") else null

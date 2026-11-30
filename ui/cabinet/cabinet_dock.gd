@@ -31,6 +31,14 @@ var frame: Node               ## the CabinetFrame
 var _open: Button             ## the click area over the package
 var _stack_seen := -1
 var _drop_at := -100000
+## M64.7 (item 8): the merge slide: the merges seen, when the last one landed, and its tier.
+const MERGE_MS := 800
+const CHIP_W := 18            ## a tier chip (art px), in place of the queue line
+const CHIP_H := 11
+var _merges_seen := -1
+var _merge_at := -100000
+var _merge_tier := 1
+var _plats_seen := 0
 
 
 func _ready() -> void:
@@ -141,7 +149,119 @@ func package() -> Dictionary:
 	var left := int(d.left)
 	out.next = "%d kill%s to next" % [left, "" if left == 1 else "s"] if left >= 0 else "no more packs"
 	out.queue = "%d waiting" % n if n > 0 else "none yet"
+	# M64.7 (item 8): one chip per tier holding packs (BoosterPack.stack_chips), the merge slide's
+	# phase (0..1, -1 none) and tier, and the AI's pointer at the packs.
+	var tiers: PackedInt32Array = d.get("tiers", PackedInt32Array([n, 0, 0]))
+	out.chips = BoosterPack.stack_chips(tiers)
+	out.merges = int(d.get("golds", 0)) + int(d.get("plats", 0))
+	out.slide = -1.0
+	var since := Time.get_ticks_msec() - _merge_at
+	if since >= 0 and since < MERGE_MS:
+		out.slide = since / float(MERGE_MS)
+	out.slide_tier = _merge_tier
+	out.pointing = bool(d.get("pointing", false))
 	return out
+
+
+## M64.7: chip k's rect (window px), left to right under the package's lines.
+func chip_rect(k: int) -> Rect2:
+	var a := _a()
+	var cr := call_rect()
+	var chips: Array = package().get("chips", [])
+	var x := cr.position.x
+	for i in mini(k, chips.size()):
+		x += (_chip_w(chips[i]) + 1) * a
+	var w := _chip_w(chips[k]) if k < chips.size() else CHIP_W
+	return Rect2(Vector2(x, cr.position.y + 22 * a), Vector2(w, CHIP_H) * a)
+
+
+func _chip_label(ch: Dictionary) -> String:
+	return "%s %d" % [ch.tag, int(ch.n)]
+
+
+## A chip's width (art px): the baked chip in Pixel, the sans label plus its margin in Minimal / Splat.
+func _chip_w(ch: Dictionary) -> int:
+	if CabinetArt.minimal():
+		return ceili(RailFrame.text_w(_chip_label(ch), _chip_size()) / _a()) + 5
+	return ArcadePaint.text_w(_chip_label(ch)) + 6
+
+
+func _chip_size() -> int:
+	return maxi(9, _text_size() - 4)
+
+
+## M64.7: a tier's chip fill in the Pixel kit (a hex for the baked chip).
+func _chip_hex(tier: int) -> String:
+	match tier:
+		BoosterPack.GOLD:
+			return ArcadePaint.GOLD
+		BoosterPack.PLAT:
+			return ArcadePaint.PLAT
+	return ArcadePaint.SLIP
+
+
+## M64.7: a tier's chip colours [fill, ink] in the live look (Pixel's kit hexes, Minimal/Splat's kit).
+func _chip_cols(tier: int) -> Array[Color]:
+	if CabinetArt.minimal():
+		match tier:
+			BoosterPack.GOLD:
+				return [MinimalArt.GOLD, MinimalArt.PAPER_WHITE]
+			BoosterPack.PLAT:
+				return [MinimalArt.PLAT, MinimalArt.PAPER_WHITE]
+		return [MinimalArt.SLEEVE, MinimalArt.INK]
+	match tier:
+		BoosterPack.GOLD:
+			return [CabinetArt.hex(ArcadePaint.GOLD), CabinetArt.hex(ArcadePaint.INK)]
+		BoosterPack.PLAT:
+			return [CabinetArt.hex(ArcadePaint.PLAT), CabinetArt.hex(ArcadePaint.INK)]
+	return [CabinetArt.hex(ArcadePaint.SLIP), CabinetArt.hex(ArcadePaint.INK)]
+
+
+## M64.7: the chips ("GOLD x1 ●●○"), the merge slide (a plain chip melting into the new tier's, 0.8 s;
+## still under reduce flashing: only the new chip's outline) and the pointer over the pack.
+func _draw_chips(pk: Dictionary, still: bool) -> void:
+	var a := _a()
+	var chips: Array = pk.get("chips", [])
+	var size := _chip_size()
+	var slide := float(pk.get("slide", -1.0))
+	for k in chips.size():
+		var ch: Dictionary = chips[k]
+		var r := chip_rect(k)
+		var cols := _chip_cols(int(ch.tier))
+		var landed := slide >= 0.0 and int(ch.tier) == int(pk.slide_tier)
+		if landed and not still:
+			r = r.grow(a * (1.0 - slide))
+		var dots := int(ch.dots)
+		if not CabinetArt.minimal():   # Pixel: the baked chip in the 3x5 capitals
+			var tex := ArcadePaint.chip_tex(_chip_label(ch), maxi(0, dots), int(ch.of) if dots >= 0 else 0,
+					_chip_hex(int(ch.tier)), ArcadePaint.INK)
+			draw_texture_rect(tex, Rect2(r.position, Vector2(tex.get_size()) * (r.size.x / tex.get_width())), false)
+		else:
+			MinimalArt.panel(self, r, 1.5 * a, cols[0], false, false, MinimalArt.INK, a / 3.0)
+			RailFrame.text(self, r.position + Vector2(0, -1.0) * a, _chip_label(ch), size, cols[1], false, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			for j in (int(ch.of) if dots >= 0 else 0):
+				var dp := r.position + Vector2(r.size.x * 0.5 + (j - (int(ch.of) - 1) * 0.5) * 2.6 * a, r.size.y - 1.8 * a)
+				draw_circle(dp, 0.7 * a, cols[1] if j < dots else Color(cols[1], 0.3))
+		if landed and still:
+			draw_rect(r.grow(a), cols[0], false, a)
+	if slide >= 0.0 and not still and not chips.is_empty():
+		# The melted packs: a plain chip slides from the right edge into the new tier's chip, fading.
+		var to := chip_rect(0)
+		for k in chips.size():
+			if int(chips[k].tier) == int(pk.slide_tier):
+				to = chip_rect(k)
+		var from := to.position + Vector2((CHIP_W + 2) * a * 2.0, 0)
+		var at := from.lerp(to.position, minf(1.0, slide * 1.4))
+		var cols := _chip_cols(BoosterPack.PLAIN if int(pk.slide_tier) == BoosterPack.GOLD else BoosterPack.GOLD)
+		draw_rect(Rect2(at, to.size), Color(cols[0], 1.0 - slide))
+	if bool(pk.get("pointing", false)):
+		# M64.7 (item 6): the AI points at the closed packs: an arrow over the pack art.
+		var pr := pack_rect()
+		var bob := 0.0 if still else roundf(sin(Time.get_ticks_msec() / 120.0) * 2.0) * a
+		var tip := Vector2(pr.get_center().x, pr.position.y - 2 * a + bob)
+		var col := Palette.color(&"pointer")
+		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-5, -7) * a, tip + Vector2(5, -7) * a]), col)
+		draw_rect(Rect2(tip + Vector2(-1.5, -13) * a, Vector2(3, 6) * a), col)
 
 
 ## Asks for the packs (the call's click; the same ask as the key). False when none may open.
@@ -194,8 +314,11 @@ func call_rect() -> Rect2:
 ## The whole dock (the hand's bay to the call's right edge).
 func rect() -> Rect2:
 	var r := Rect2(origin(), Vector2(112, SLOT_H) * _a())
-	if bool(package().on):
+	var pk := package()
+	if bool(pk.on):
 		r = r.merge(pack_rect()).merge(call_rect())
+		for k in (pk.get("chips", []) as Array).size():   # M64.7: the tier chips
+			r = r.merge(chip_rect(k))
 	return r
 
 
@@ -220,6 +343,13 @@ func _process(_delta: float) -> void:
 	if _stack_seen >= 0 and n > _stack_seen:   # a pack landed: it drops onto the stack
 		_drop_at = Time.get_ticks_msec()
 	_stack_seen = n
+	var m := int(pk.get("merges", 0))   # M64.7: a merge landed: the chips slide
+	if _merges_seen >= 0 and m > _merges_seen:
+		_merge_at = Time.get_ticks_msec()
+		var d := _pack()
+		_merge_tier = BoosterPack.PLAT if int(d.get("plats", 0)) > _plats_seen else BoosterPack.GOLD
+	_merges_seen = m
+	_plats_seen = int(_pack().get("plats", 0))
 	queue_redraw()
 
 
@@ -399,4 +529,6 @@ func _draw_package(o: Vector2, t: int, still: bool) -> void:
 			CabinetArt.c(&"ink") if live else CabinetArt.hex(ArcadePaint.DOCK_OFF), false, HORIZONTAL_ALIGNMENT_CENTER, cr.size.x)
 	var x := cr.position.x
 	RailFrame.text(self, Vector2(x, _text_y(cr.position.y + 15 * a, 7.0, size)), String(pk.next), size, CabinetArt.hex(ArcadePaint.DOCK_LINE))
-	RailFrame.text(self, Vector2(x, _text_y(cr.position.y + 24 * a, 7.0, size)), String(pk.queue), size, CabinetArt.hex(ArcadePaint.DOCK_QUEUE))
+	if (pk.get("chips", []) as Array).is_empty():   # M64.7: the chips take the queue line's place
+		RailFrame.text(self, Vector2(x, _text_y(cr.position.y + 24 * a, 7.0, size)), String(pk.queue), size, CabinetArt.hex(ArcadePaint.DOCK_QUEUE))
+	_draw_chips(pk, still)

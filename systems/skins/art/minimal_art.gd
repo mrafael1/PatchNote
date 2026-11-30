@@ -46,6 +46,7 @@ static var EPIC := Color("#7a4fd0")
 static var PULL := Color("#2a2430")        ## an accent is its sprite's P pulled 14% toward this
 static var SLEEVE := Color("#f6f4ef")      ## a pack's paper sleeve
 static var SLEEVE_BACK := Color("#efece6")
+static var PLAT := Color("#6f8fb4")        ## M64.7: a platinum pack (silver-blue), ~3.5:1 on paper
 
 const STROKE := 1.5                   ## the one ink rule (world px at the game's 1280x720)
 const TAU_N := 28                     ## segments of a full circle
@@ -88,6 +89,7 @@ const PAPER := {
 	"PULL": Color("#2a2430"),
 	"SLEEVE": Color("#f6f4ef"),
 	"SLEEVE_BACK": Color("#efece6"),
+	"PLAT": Color("#6f8fb4"),
 }
 
 
@@ -135,6 +137,7 @@ static func use_kit(dark: bool) -> void:
 	PULL = src["PULL"]
 	SLEEVE = src["SLEEVE"]
 	SLEEVE_BACK = src["SLEEVE_BACK"]
+	PLAT = src["PLAT"]
 
 
 ## M67: true while the kit is on Splat's dark glass.

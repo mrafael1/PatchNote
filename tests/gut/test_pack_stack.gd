@@ -112,18 +112,24 @@ func test_a_pack_joins_the_stack_and_never_opens_by_itself() -> void:
 	var state := RunState.pack_rng.state
 	_kill(r, _arsenal().pack_every)
 	assert_eq(r.pack_stack(), 1, "six kills: one pack on the stack")
-	_kill(r, _arsenal().pack_every * 2)
-	assert_eq(r.pack_stack(), 3, "eighteen kills: three")
-	assert_eq(r.stack_peak, 3)
+	_kill(r, _arsenal().pack_every)
+	assert_eq(r.pack_stack(), 2, "twelve kills: two")
+	_kill(r, _arsenal().pack_every)
+	# M64.7 (item 8): the third melts the three into one gold pack.
+	assert_eq(r.pack_stack(), 1, "eighteen kills: three packs, melted into one gold")
+	assert_eq(r.stack_of(BoosterPack.GOLD), 1)
+	assert_eq(r.stack_peak, 2)
 	await wait_physics_frames(roundi(PathRunner.PACK_GAP * 60.0) + 60)
 	assert_false(panel.is_open(), "no pack opened by itself")
 	assert_false(RunState.is_paused_for(PickPanel.PAUSE), "the game never paused")
 	assert_eq(r.packs_opened, 0)
 	assert_eq(r.offers.size(), 0)
 	assert_eq(RunState.pack_rng.state, state, "nothing drawn until a pack opens")
-	assert_eq(r.pack_stack(), 3, "all three still wait")
+	assert_eq(r.pack_stack(), 1, "the gold pack still waits")
 
 
+## M64.7 (item 7): one press opens the whole stack in one panel session ("pack 2 of 2"); after
+## the last pick nothing follows (M50.6: no pack ever opens by itself).
 func test_the_open_action_opens_one_pack_and_pauses_and_no_other_follows() -> void:
 	var r := await _arena()
 	var panel := game.pick_panel
@@ -138,16 +144,22 @@ func test_the_open_action_opens_one_pack_and_pauses_and_no_other_follows() -> vo
 	assert_true(RunState.is_paused_for(PickPanel.PAUSE), "with the usual pause")
 	assert_eq(r.packs_opened, 1)
 	assert_eq(r.pack_stack(), 2, "the open pack is still on the stack until a card is taken")
+	assert_eq([panel.offer.session_index, panel.offer.session_total], [1, 2], "pack 1 of 2")
+	assert_string_contains(PickPanel.session_text(panel.offer), "PACK 1 of 2")
 	panel.choose(0)
 	await wait_physics_frames(2)
-	assert_false(panel.is_open())
 	assert_eq(r.pack_stack(), 1, "one pack left")
-	await wait_physics_frames(roundi(PathRunner.PACK_GAP * 60.0) + 60)
-	assert_false(panel.is_open(), "the next pack does not chain-open")
-	assert_eq(r.packs_opened, 1)
-	assert_true(r.open_pack(), "asked again (the API the key uses)")
+	assert_true(panel.is_open(), "the session goes on: the second pack, the panel stays up")
+	assert_eq([panel.offer.session_index, panel.offer.session_total], [2, 2], "pack 2 of 2")
+	assert_eq(r.packs_opened, 2)
+	panel.choose(0)
 	await wait_physics_frames(2)
-	assert_true(panel.is_open(), "the second pack")
+	assert_eq(r.pack_stack(), 0)
+	await wait_physics_frames(roundi(PathRunner.PACK_GAP * 60.0) + 60)
+	assert_false(panel.is_open(), "the stack is empty: the session ends")
+	assert_false(r.in_session())
+	assert_false(RunState.is_paused_for(PickPanel.PAUSE))
+	assert_false(r.open_pack(), "nothing left to ask for")
 	panel.choose(0)
 	await wait_physics_frames(2)
 	assert_eq(r.pack_stack(), 0)
@@ -220,6 +232,8 @@ func test_the_hud_shows_the_count_and_the_key() -> void:
 	assert_true(d.on)
 
 
+## M64.7 (item 8): at three the packs melt and the AI says the merge line once (it replaces M50.6's
+## stack nag, which is never said now).
 func test_the_ai_teaches_the_key_at_the_first_pack_and_nudges_once_at_three() -> void:
 	var r := await _arena()
 	var def := _arsenal()
@@ -230,7 +244,7 @@ func test_the_ai_teaches_the_key_at_the_first_pack_and_nudges_once_at_three() ->
 	_kill(r, def.pack_every)
 	assert_eq(r.said.size(), 1, "two stacked: quiet")
 	_kill(r, def.pack_every)
-	assert_eq(r.said[1], "three packs waiting. %s opens one." % key, "three stacked: the nudge")
+	assert_eq(r.said[1], "you're saving them? at three they melt into gold.", "three stacked: they melt, the AI says so")
 	_kill(r, def.pack_every * 3)
 	assert_eq(r.said.size(), 2, "only once")
 	r.open_pack()
@@ -285,10 +299,13 @@ func test_unopened_packs_wait_in_the_save_for_the_next_session() -> void:
 	if game.pick_panel.is_open():   # (a 1-card pack is a toast: no panel)
 		game.pick_panel.choose(0)
 	await wait_physics_frames(2)
-	assert_eq(r2.packs_opened, 1, "a carried pack opens like any other")
-	assert_eq(r2.pack_stack(), 1)
+	if game.pick_panel.is_open():   # M64.7 (item 7): the same panel session opens the second
+		game.pick_panel.choose(0)
+	await wait_physics_frames(2)
+	assert_eq(r2.packs_opened, 2, "carried packs open like any other, in one session")
+	assert_eq(r2.pack_stack(), 0)
 	r2.bank_packs()
-	assert_eq(SaveGame.packs_banked(), 1, "the bank follows what is left")
+	assert_eq(SaveGame.packs_banked(), 0, "the bank follows what is left")
 	assert_eq(SaveGame.write(), ERR_UNAVAILABLE, "inert: nothing written")
 
 
@@ -653,7 +670,7 @@ func test_the_bot_opens_each_pack_at_once_and_a_seed_replays() -> void:
 	var c := await _bot_run(77, &"")
 	assert_ne(a, c, "another seed plays differently")
 	var h := await _bot_run(4242, &"hoard")
-	assert_string_contains(h, "opened=0|left=5", "the hoard probe never opens one")
+	assert_string_contains(h, "opened=0|left=3", "the hoard probe never opens one (M64.7: 5 packs = 1 gold + 2)")
 
 
 # --- 9. M50.6a: the tryout's taste opens its packs by itself -----------------------------------

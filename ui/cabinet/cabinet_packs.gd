@@ -550,7 +550,14 @@ func more_text() -> String:
 func header() -> Array[String]:
 	var all := maxi(total, done + behind() + (1 if front() else 0))
 	var title := "%d PACKS · PICK 1 FROM EACH" % all if all > 1 else "PACK · PICK 1"
-	return [title, "game paused · pack %d of %d" % [mini(done + 1, all), all]]
+	var o: PickOffer = panel.offer if panel != null and panel.is_open() else null
+	var at := mini(done + 1, all)
+	if o != null and o.pack and o.session_total > 0:   # M64.7 (item 7): the runner's panel session
+		all = maxi(all, o.session_total)
+		at = o.session_index
+	if o != null and o.pack and o.tier > BoosterPack.PLAIN:   # M64.7 (item 8): GOLD · +3 / PLAT · +5
+		title = "%s PACK · %s" % [BoosterPack.TIER_TAGS[o.tier], "+%d" % BoosterPack.tier_gain(o.tier)]
+	return [title, "game paused · pack %d of %d" % [at, all]]
 
 
 ## The focused card's full line ("Shotgun 4 -> 5: one-shots shooters ..."), "" with no focus.

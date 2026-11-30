@@ -91,5 +91,7 @@ static func render() -> String:
 		out.append("- %s: warn \"%s\" · full \"%s\" · pick \"%s\"" % [id, d.warn_line, d.full_line, d.pick_line])
 		if d.pack_first_line != "" or d.pack_stack_line != "":   # M50.6: the stacked packs
 			out.append("  - first pack \"%s\" · %d packs stacked \"%s\"" % [d.pack_first_line, Tuning.pack_nudge_at, d.pack_stack_line])
+		if d.pack_merge_line != "" or d.pack_plat_line != "":   # M64.7: the packs melt
+			out.append("  - first gold \"%s\" · first platinum \"%s\"" % [d.pack_merge_line, d.pack_plat_line])
 	out.append("- Pick lines: %s" % " · ".join(PathRunner.PICK_LINES))
 	return "\n".join(out) + "\n"

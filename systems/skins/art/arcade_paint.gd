@@ -15,6 +15,7 @@ extends RefCounted
 const INK := "#1e1424"
 const MINT := "#6cf0c2"
 const GOLD := "#ffd84a"
+const PLAT := "#b4d2f0"         ## M64.7: a platinum pack, silver-blue (its chip, its cards' tag)
 const PINK := "#ff6b8a"
 const SLIP := "#fff8ec"
 const TEXT_INK := "#2a1d3a"     ## a card's text row, on the paper
@@ -497,6 +498,22 @@ static func badge_tex(t: String, zero := false) -> ImageTexture:
 			rows.append(r.left(3) + r[3].repeat(tw) + r.right(3))
 		blit(img, rows, ArcadeArt.PACK_RAMP, 0, 0)
 		text(img, t, 3, 2, "#a08cb8" if zero else SLIP)
+		return img)
+
+
+## M64.7: a pack tier's chip ("GOLD 1" in the 3x5 capitals on `bg`, an ink rim; `of` dots under it,
+## `dots` of them lit, none when `of` is 0).
+static func chip_tex(t: String, dots: int, of: int, bg: String, fg: String) -> ImageTexture:
+	return texture("chip:%s:%d:%d:%s:%s" % [t, dots, of, bg, fg], func() -> Image:
+		var tw := text_w(t)
+		var h := 11 if of > 0 else 9
+		var img := canvas(tw + 6, h)
+		box(img, 0, 0, tw + 6, h, INK)
+		box(img, 1, 1, tw + 4, h - 2, bg)
+		text(img, t, 3, 2, fg)
+		var x0 := ((tw + 6) - (of * 2 - 1)) >> 1
+		for j in of:
+			img.set_pixel(x0 + j * 2, 8, hex(fg) if j < dots else hex(fg).lerp(hex(bg), 0.65))
 		return img)
 
 

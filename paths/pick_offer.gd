@@ -41,6 +41,13 @@ var given: StringName = &""
 ## show). It always opens in the panel, even with one card, so the show plays the pack opening as
 ## S8-S11 do; a new card on a full hand goes to the slot the offer names (no replace step).
 var rigged := false
+## M64.7 (PLAN v10.3 0.15.1 items 7-8): a pack's tier (BoosterPack.PLAIN, GOLD, PLAT; its pick
+## gives BoosterPack.tier_gain ranks), whether it is the show's free gift (level-1 cards only), and
+## its place in the panel session that opens the whole stack ("PACK 2 of 3": index 1-based, 0 none).
+var tier := 0
+var gift := false
+var session_index := 0
+var session_total := 0
 
 const HP := &"hp"
 ## M50.4a (Auto depth design 2.8): the second filler, +Loadout.BOOST_STEP damage this session.

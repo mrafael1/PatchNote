@@ -314,8 +314,8 @@ func _flow(staged: bool, n: int) -> Dictionary:
 	if staged:
 		assert_true(cab.dock.open_all())
 	for k in n:
-		if not staged:
-			assert_true(runner.open_pack(), "a press a pack")
+		if not staged and k == 0:   # M64.7 (item 7): one press opens the whole stack, flat too
+			assert_true(runner.open_pack(), "the one press")
 		if not await _row():
 			break
 		offers.append(_offer_ids())
@@ -586,6 +586,7 @@ func test_reduce_flashing_leaves_fades_only() -> void:
 
 # --- 6. Off the cabinet ---------------------------------------------------------------------------
 
+## M64.7 (item 7): the flat panel opens the whole stack too, one panel session ("PACK 2 of 3").
 func test_the_flat_look_keeps_its_panel_and_one_pack_a_press() -> void:
 	await _arcade(5, false)
 	assert_false(host.rail is CabinetFrame, "no cabinet on the flat look")
@@ -595,8 +596,14 @@ func test_the_flat_look_keeps_its_panel_and_one_pack_a_press() -> void:
 	assert_true(runner.open_pack())
 	assert_true(await _row())
 	assert_gt(panel._faces.size(), 0, "the flat panel's own card faces")
+	assert_string_contains(panel._line.text, "PACK 1 of 3")
+	await _pick(0)
+	assert_true(await _row(), "the session goes on: the next pack in the same panel")
+	assert_string_contains(panel._line.text, "PACK 2 of 3")
+	await _pick(0)
+	assert_true(await _row())
 	await _pick(0)
 	for i in 40:
 		await wait_physics_frames(1)
-	assert_false(panel.is_open(), "a press opens one pack")
-	assert_eq(runner.pack_stack(), 2, "the others wait for theirs")
+	assert_false(panel.is_open(), "the stack is empty: the session ends")
+	assert_eq(runner.pack_stack(), 0)

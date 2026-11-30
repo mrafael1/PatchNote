@@ -170,9 +170,10 @@ if ($BotRuns) {
     if ($camp.Text -notmatch '\[botrun\] session=s1_enemies attempt=1 \(invincible\) outcome=won .*kills=4 .*pick=enemy_(tank|bomber|lancer) .*end=cleared ') { $failures += 'bot_campaign: G3 did not build its four enemies and ask which one stays' }
     # M64.6: no dash choice: the basic dash ships inside P3 (the look's chapter), never as a pick.
     if ($camp.Text -match 'pick=\S*dash(dir)?_(classic|grapple|teleport|aim|move)') { $failures += 'bot_campaign: a dash was asked (M64.6: the basic dash only, taught in P3)' }
-    # M63c (PLAN v10 0.10.2 G6): YOUR GENRE's chapter shows Arcade (the rigged packs: a fuse), then
-    # its free play clears the chapter's set; S8 is passed by (replaced_by), so the look opens Stage 2.
-    if ($camp.Text -notmatch '\[botrun\] session=s1_genre_show attempt=1 \(invincible\) outcome=won .*path=arsenal .*picks=([4-9]|\d\d) .*end=cleared spawned=45/45 ') { $failures += 'bot_campaign: G6 did not show Arcade (its four rigged packs) and clear its free play' }
+    # M63c (PLAN v10 0.10.2 G6): YOUR GENRE's chapter shows Arcade, then its free play clears the
+    # chapter's set; S8 is passed by (replaced_by), so the look opens Stage 2. M64.7: taught by play:
+    # the gift pack, then natural packs (every 6 kills of 36: 1 gift + 6 earned picks at least).
+    if ($camp.Text -notmatch '\[botrun\] session=s1_genre_show attempt=1 \(invincible\) outcome=won .*path=arsenal .*picks=([4-9]|\d\d) .*end=cleared spawned=36/36 ') { $failures += 'bot_campaign: G6 did not show Arcade (its gift and natural packs) and clear its free play' }
     if ($camp.Text -match 'session=s2_02_day_one ') { $failures += 'bot_campaign: S8 played after the genre''s show (M63c: replaced_by s1_genre_show)' }
     # PLAN v8 M41: S5 plays wrong_variable; three gravity flips land through the rule book (the speed is the event's own).
     # M47.6c1 (PLAN v9.4 0.8): S5 clears its set or ends 4.5 s after the gravity (script).
@@ -391,7 +392,9 @@ if ($BotRuns) {
     # s1_genre_show (G6), and the items' lines at play pace (G3-G5 moved): ref_m63c. M64.2 (with M64's
     # glitches in s1_map and s1_dash): no G2 (s1_genre), the look without the frame (s1_look), the show's
     # packs open (s1_genre_show), plus s1_look_late: ref_m64_2 (every other line kept).
-    $shell =Invoke-Godot 'hash_shell_campaign' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --shell --compare=.check/ref_m64_6/campaign_hash.jsonl 1 2'
+    # M64.7: the show is natural play with a gift, tips and nudges (s1_genre_show), and the chain
+    # plays it: ref_m64_7 (every other line kept).
+    $shell =Invoke-Godot 'hash_shell_campaign' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --shell --compare=.check/ref_m64_7/campaign_hash.jsonl 1 2'
     Test-Errors 'hash_shell_campaign' $shell
     if ($shell.Text -notmatch '\[runhash\] summary: campaign shell, 28 runs, 0 failures') { $failures += 'hash_shell_campaign: hosted campaign hashes differ' }
     # M47.6c2: S0-S6 chained in one host with the carried start (the chain ref, born in M47.6c2).
@@ -404,8 +407,8 @@ if ($BotRuns) {
     # the three items in each seed's G2 order, S4 passed by: ref_m63b. M63c: G6 in each seed's G2 slot,
     # the items' lines at play pace: ref_m63c. M64.2: the fixed road (the dash, the enemies, the look
     # before the show on the gameplay seed; no map, no S4): ref_m64_2.
-    if (Test-Path (Join-Path $root '.check/ref_m64_6/chain_hash.jsonl')) {
-    $chainHash = Invoke-Godot 'hash_chain' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --chain --compare=.check/ref_m64_6/chain_hash.jsonl 1 2'
+    if (Test-Path (Join-Path $root '.check/ref_m64_7/chain_hash.jsonl')) {
+    $chainHash = Invoke-Godot 'hash_chain' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --chain --compare=.check/ref_m64_7/chain_hash.jsonl 1 2'
     Test-Errors 'hash_chain' $chainHash
     if ($chainHash.Text -notmatch '\[runhash\] summary: campaign chain, 22 runs, 0 failures') { $failures += 'hash_chain: the chained Stage 1 hashes differ' }
     }
