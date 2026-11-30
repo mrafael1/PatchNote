@@ -422,7 +422,7 @@ Each is one PR and ends playable. Presentation milestones gate on "no ref change
 | M66 | **Minimal** | the look and its frame (the owner approved the mockup `looks_v10/minimal.html`; built: 6.68) |
 | M66.1 | **Minimal, finished** | the pieces M66 left in Pixel's drawings redrawn in paper: the big cards, the packs, the Auto cartridges and XP bar, the Survival dock, the gold lettering, the flat HUD over paper (built: 6.70) |
 | M67 | **Splat** | the look and its frame (the owner approved the mockup `looks_v10/splat_v2.html`; built: 6.71) |
-| M68 | **Clean-up** | the old sessions, the gate and the debrief removed; this plan archived and rewritten as one document |
+| M70 | **Clean-up** (was M68; renumbered 2026-11-30, M68 is Doors in 0.12) | the old sessions, the gate and the debrief removed; this plan archived and rewritten as one document |
 
 #### 0.10.6 Defaults (mine, to confirm at G15 or in review)
 
@@ -621,6 +621,37 @@ Both roads end the same way (P4, the last ask, G6). Until M65, today's late sess
 | # | Milestone | What it builds |
 |---|---|---|
 | M69 | **Genre depth** | 0.14.1: Arcade's charge ring and draw shots, Auto's gold elite and its reel, Survival's hot reload; their G6 beats and lines; bots; refs move on purpose (the three paths' plays change). May split per path (M69a/b/c) |
+
+### 0.15 v10.3: the start, polished (this section wins over 0.10.2 G5 / G6 and 0.11's dash and show text)
+*Owner (2026-11-30, after playing M64.4), memories m64-4-playtest-feedback-2026-11-30 and start-polish-first-2026-11-30. **No M65 / M68 / M69 work until the start (the opening to the end of the genre show) is polished.** Order: M64.5, M64.6, M64.7, then a full replay review of the start by the coordinator, then the owner's playtest.*
+
+#### 0.15.1 Owner decisions
+
+1. **The basics and the opening are good.** Lines must land with their moment (some arrive a tad late), and lines written for the old sessions are rewritten for the new flow (e.g. "ok. a gun. for real this time.").
+2. **The look's "everyone looks like you" bug must be seen:** the enemies it hits are on screen while the AI talks about it; the fix lands after the player saw it.
+3. **HUD sizes:** in the PANEL the kills, the dash and the health fill their boxes (no tiny digits in a big box); the corner PLATE keeps a margin from the edge.
+4. **No dash choice.** The flow gives the **basic dash only**; classic / grapple / teleport stay in code for the paths or the roguelike (`fork_dash` and `fork_dash_aim` leave the flow, as the presets did). **The dash is taught during P3** (the player HUD pass), in free roam, on both roads: "oh. i forgot to tell you about the dash." The player tries it, then places it like the other pieces, then CONFIRM.
+5. **The gameplay road is the genre and the enemies:** G1 the genre, G3 the enemies (unchanged: "perfect, no change"), then the HUD passes, then the genre show. No dash chapter.
+6. **The genre show teaches through play, not a rigged demo.** One small gift, then **30-40 enemies of natural play** with the AI giving tips as things happen; mechanics the player has not met yet (the fuse, the evolve) are **explained when the player first meets them**, later, not forced in the show.
+
+| | Arcade | Auto | Survival |
+|---|---|---|---|
+| The gift | one free pack, level-1 cards only | one level-up (gems poured once) | the revolver; the reload taught at the first empty cylinder |
+| Natural play | 30-40 enemies, real packs (6 kills = a pack) | 30-40 enemies, real gems and level-ups | 30-40 enemies, real crates and found guns |
+| Tips (on the event) | a pack is earned; a duplicate ranks a card up; two at rank 4 can fuse | gems make a level; rank 6 plus its passive evolves | ammo is low; a crate refills; a found gun runs dry |
+| If the player ignores it | packs left closed a long time, or near the end: the AI pauses and points at them | gems left on the floor: the AI points at them | empty with a crate near: the AI pauses and points at it |
+| The end | the last enemy, then the road-end lines | same | same |
+
+7. **Arcade: a stack of packs is opened in one go.** Opening several stacked packs keeps the pick panel open until every pack's pick is done (today it closes after the first).
+8. **Arcade: packs merge** (owner idea, 2026-11-30; tunable). **3 stacked packs merge into a GOLD pack, 3 gold into a PLATINUM.** A gold pack is one pick at **+3 ranks**, a rare chance of about 0.45 and at least one rare card in the offer; a platinum is **+5** with at least one epic. The trade-off: open early for several cards at +1 (wide), or wait for one card at +3 (deep, a faster road to the fuse at rank 4). The merge is automatic, with a short slide of the chips into the gold one; the AI's first line: "you're saving them? at three they melt into gold." (it replaces the nag for unopened packs; the nag stays only near the show's end, for packs never opened). **The stack reads at a glance:** one chip per tier with its count and the dots toward the next merge (`[GOLD x1] [pack x2 ●●○]`); a new normal pack fills a dot; opening opens the whole stack, highest tier first, in one panel session (item 7); each card's tag says what it gives (`GOLD · +3`). The merge only counts packs; cards are rolled when the pack opens, from `pick_rng` as today. Mockup first: `.check/mockups/v10_3/booster_merge.html`.
+
+#### 0.15.2 Milestones
+
+| # | Milestone | What it builds |
+|---|---|---|
+| M64.5 | **The start, polished** | the flow review's remaining start items (the yes not cut, the chat upgrade before X1, the Arcade P4 line, stray reactions, pitches, one label scheme, the chat history through P2, the road-end in the game instead of a stage card, the show's animations checked in every look, the visual leftovers) plus 0.15.1 items 1-3 |
+| M64.6 | **The dash in the HUD pass** | 0.15.1 items 4-5: the basic dash only, taught and placed in P3 on both roads; the dash chapter leaves the gameplay road. Refs move on purpose |
+| M64.7 | **The genre shows, taught by play** | 0.15.1 items 6-8 for the three paths (8: Arcade's pack merge, after its mockup). Refs move on purpose |
 
 ---
 
