@@ -1,3 +1,16 @@
+# Next playtest (G15b): M64.6, the dash in the HUD pass, on top of M64.5
+
+No dash choice any more: the dash comes with your HUD. Start a new game (or `--autostart`) and play through to the genre's show, once on each road if you can.
+- **The gameplay road is shorter.** After X1 "how it plays": the genre, then the enemies (no dash chapter, no dash yet), then the look and the HUD passes, then the show. The genre's closing line is now "good. next: something to shoot at."
+- **The dash is taught in P3** (the player HUD pass), on both roads. Your life and kills appear in the tray; a few seconds later the AI says "oh. i forgot to tell you about the dash.", the dash ships (a patch row in the chat, the version goes up one patch), "shift or right click. go on, try it." Dash once: the AI goes on a second later (or after about 7 s if you don't), asks "where do you want it?" and the dash piece appears in the tray. Place it like the others; CONFIRM shows once all three are placed.
+- **It is the basic dash only:** a quick burst where you move. The hook and the teleport are not offered (they stay in the code for the paths or the roguelike).
+- **FLAT** (say no to the look, then FLAT): there is no HUD to place, so the same three lines play at the end of the look chapter and the flat HUD shows "dash ready" from then on ("there. it sits with the rest of your stats.").
+- **An older save** that already picked a dash (grapple, teleport, aim) keeps it and is never taught again.
+
+One-liners (defaults taken): the three lesson lines and FLAT's closing line are drafts: edit them? The AI waits for one dash, or 7 s: right length? The dash keeps its own patch (the look chapter ships two): fine?
+
+---
+
 # Next playtest (G15b): M64.5, the start, polished, on top of M64.4
 
 The rest of the flow review, plus your M64.4 notes. Start a new game (or `--autostart`) and play through to the end of the road.
