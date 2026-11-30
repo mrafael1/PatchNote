@@ -194,6 +194,9 @@ func _draw() -> void:
 	var r := rects()
 	var bar: Rect2 = r.bar
 	var size := CabinetLayout.text_px(2, float(frame.s()))
+	if CabinetArt.minimal():
+		_draw_minimal(r, size)
+		return
 	var ink := CabinetArt.hex(ArcadePaint.INK)
 	draw_rect(bar.grow(a), ink)
 	draw_rect(bar, CabinetArt.hex(C_BACK))
@@ -247,3 +250,42 @@ func _draw() -> void:
 		var from: Vector2 = fl.from
 		var p := from.lerp(to, t) - Vector2(0, sin(k * PI) * 24.0 * a)
 		draw_texture_rect(gem, Rect2(((p - gs * 0.5) / a).floor() * a, gs), false)
+
+
+## M66.1: the bar in Minimal (the mockup's L.bar xp): a paper well with an ink top rule and a
+## hairline tick per segment, the teal fill (gold once it is up), "LV n" in ink on the left, the
+## percent or UP! on the right, the hint in ink over it; the gems fly in as small green diamonds.
+func _draw_minimal(r: Dictionary, size: int) -> void:
+	var a := _a()
+	var bar: Rect2 = r.bar
+	var well: Rect2 = r.track
+	var lit := up()
+	MinimalArt.panel(self, bar.grow(a), 3.0 * a, MinimalArt.CARD, false, false, MinimalArt.INK, a / 3.0)
+	var f: Rect2 = well if lit else r.fill
+	draw_rect(well, MinimalArt.a(MinimalArt.INK, 0.06))
+	if f.size.x > 0.0:
+		draw_rect(f, MinimalArt.GOLD if lit else MinimalArt.PLAYER)
+	draw_rect(Rect2(well.position, Vector2(well.size.x, 1)), MinimalArt.INK)
+	for i in range(1, SEGMENTS):
+		draw_rect(Rect2(Vector2(well.position.x + roundf(well.size.x * i / SEGMENTS), well.position.y), Vector2(1, well.size.y)),
+				MinimalArt.a(MinimalArt.INK, 0.25))
+	var plate: Rect2 = r.plate
+	var pt := plate_text()
+	var ps := MinimalCards.fit(pt, size, plate.size.x - 2 * a, true)
+	MinimalCards.text(self, plate.position.x, plate.get_center().y + ps * 0.36, pt, ps, MinimalArt.INK, true, HORIZONTAL_ALIGNMENT_CENTER,
+			plate.size.x)
+	var pc: Rect2 = r.pct
+	MinimalCards.text(self, pc.position.x, pc.get_center().y + size * 0.36, pct_text(), size, MinimalArt.GOLD if lit else MinimalArt.INK_SOFT,
+			true, HORIZONTAL_ALIGNMENT_CENTER, pc.size.x)
+	var h := hint()
+	var ht := String(h[0])
+	var hs := MinimalCards.fit(ht, size, bar.size.x - (PLATE_W + 3) * a)
+	var hat: Vector2 = r.hint_at
+	MinimalCards.text(self, hat.x, hat.y + 3.5 * a + hs * 0.36, ht, hs, MinimalArt.WARM if bool(h[1]) else MinimalArt.INK)
+	var to := Vector2((well if lit else f).end.x, well.get_center().y)
+	for fl: Dictionary in flights:
+		var k := clampf(float(fl.age) / FLY, 0.0, 1.0)
+		var from: Vector2 = fl.from
+		var p := from.lerp(to, k * k) - Vector2(0, sin(k * PI) * 24.0 * a)
+		MinimalArt.shape(self, PackedVector2Array([p + Vector2(0, -2.5) * a, p + Vector2(2, 0) * a, p + Vector2(0, 2.5) * a,
+				p + Vector2(-2, 0) * a]), MinimalArt.GEM, MinimalArt.INK, 1.0)

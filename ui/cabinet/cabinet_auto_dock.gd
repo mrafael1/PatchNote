@@ -292,6 +292,14 @@ func _tex(t: Texture2D, at: Vector2) -> void:
 	draw_texture_rect(t, Rect2(at, Vector2(t.get_size()) * _a()), false)
 
 
+## M66.1: a cartridge in the look's kit (AutoPaint's baked one, or Minimal's paper one).
+func _tile(t: Dictionary, r: Rect2) -> void:
+	if CabinetArt.minimal():
+		MinimalCards.tile(self, t, Rect2(r.position, Vector2(AutoPaint.tile_w(t.kind), AutoPaint.H) * _a()), _a())
+	else:
+		_tex(AutoPaint.tile_tex(t), r.position)
+
+
 func _draw() -> void:
 	if not shown():
 		return
@@ -302,15 +310,15 @@ func _draw() -> void:
 	var rs := tile_rects()
 	var div := divider_rect()
 	if div.size.x > 0.0:
-		draw_rect(div, CabinetArt.c(&"plum_d"))
+		draw_rect(div, MinimalArt.HAIR if CabinetArt.minimal() else CabinetArt.c(&"plum_d"))
 	for t: Dictionary in tiles():
 		var r: Rect2 = rs[int(t.slot)]
 		if bool(t.hidden):
 			# Up in the view: the slot waits, dashed.
-			_tex(AutoPaint.tile_tex({"kind": &"empty_pas" if t.kind == &"pas" else &"empty"}), r.position)
+			_tile({"kind": &"empty_pas" if t.kind == &"pas" else &"empty"}, r)
 			continue
-		_tex(AutoPaint.tile_tex({"kind": t.kind, "id": t.id, "rank": t.rank, "rare": t.rare, "rate": t.rate,
-				"nerfed": t.nerfed, "phase": tick % 5 if t.kind == &"evo" else 0}), r.position)
+		_tile({"kind": t.kind, "id": t.id, "rank": t.rank, "rare": t.rare, "rate": t.rate,
+				"nerfed": t.nerfed, "phase": tick % 5 if t.kind == &"evo" else 0}, r)
 		if t.kind == &"empty" or t.kind == &"empty_pas":
 			var lr := label_rect(r)
 			var label := String(t.label)
@@ -328,10 +336,15 @@ func _draw() -> void:
 			col = CabinetArt.c(&"ink")
 		RailFrame.text(self, Vector2(nr.position.x, _text_y(nr.position.y, nr.size.y, ns)), name, ns, col, false,
 				HORIZONTAL_ALIGNMENT_CENTER, nr.size.x)
-		if bool(t.ready):   # READY over the top edge, centred (it covers the MAX tag: a ready gun is maxed)
+		if bool(t.ready) and CabinetArt.minimal():   # M66.1: a pink chip on the top edge
+			var cw := MinimalCards.text_w("READY", roundi(a * 2.6), true) + roundi(a * 2.6)
+			MinimalCards.chip(self, Vector2(r.get_center().x - cw * 0.5, r.position.y), "ready", roundi(a * 2.6), MinimalArt.DANGER)
+		elif bool(t.ready):   # READY over the top edge, centred (it covers the MAX tag: a ready gun is maxed)
 			var rd := AutoPaint.tag_tex("READY", ArcadePaint.PINK)
 			_tex(rd, Vector2(roundf(r.get_center().x / a - rd.get_width() * 0.5) * a, r.position.y))
-		if bool(t.nerfed):   # the slip on the cartridge's bottom-right, inside its box
+		if bool(t.nerfed) and CabinetArt.minimal():
+			MinimalCards.chip(self, slip_rect(r).position, "hotfix", roundi(a * 2.6), MinimalArt.DANGER)
+		elif bool(t.nerfed):   # the slip on the cartridge's bottom-right, inside its box
 			_tex(AutoPaint.hotfix_tex(), slip_rect(r).position)
 	_draw_hint(size)
 
@@ -345,7 +358,11 @@ func _draw_hint(size: int) -> void:
 	var a := _a()
 	var y := box.position.y
 	var chip := String(h.chip)
-	if chip != "":
+	if chip != "" and CabinetArt.minimal():   # M66.1: the chip in paper
+		MinimalCards.chip(self, Vector2(box.position.x, y), chip, roundi(a * 2.6),
+				MinimalArt.DANGER if chip in ["READY", "HOTFIXED"] else MinimalArt.GOLD)
+		y += 10 * a
+	elif chip != "":
 		var ct := AutoPaint.tag_tex(chip, ArcadePaint.PINK if chip == "READY" else (ArcadePaint.GOLD if chip == "EVOLVED" else ArcadePaint.SLIP),
 				ArcadePaint.INK if chip != "HOTFIXED" else AutoPaint.HOTFIX_INK)
 		_tex(ct, Vector2(box.position.x, y))

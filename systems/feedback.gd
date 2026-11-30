@@ -66,7 +66,7 @@ func _on_enemy_killed(enemy: Node, _info: RefCounted) -> void:
 	var color := _body_color(visual)
 	var pos := (enemy as Node2D).global_position
 	puff(pos, color)
-	kill_pop(pos, color)
+	kill_pop(pos, color, Skins.id_for(visual) if visual != null else &"")
 	hit_stop(Look.preset.hit_stop * KILL_STOP_SHARE)
 
 
@@ -234,13 +234,14 @@ func _shot_fx(id: StringName, pos: Vector2) -> ShotFx:
 
 
 ## The kill confirmation, in every look: never skipped by the effect cap.
-func kill_pop(pos: Vector2, color: Color) -> void:
+func kill_pop(pos: Vector2, color: Color, body_id: StringName = &"") -> void:
 	kill_pops += 1
 	if not is_instance_valid(effects_parent):
 		return
 	var pop := KillPop.new()
 	pop.color = color
 	pop.scale_mult = Look.preset.kill_pop_scale
+	pop.body_id = body_id   # M67: Splat's pop is the body's own points falling apart
 	pop.position = pos
 	effects_parent.add_child(pop)
 

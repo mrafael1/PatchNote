@@ -16,11 +16,12 @@ const PIXEL_ART := "res://systems/skins/art/grids.gd"
 const TOGGLE_KEY := KEY_F10
 const ARG_PIXEL := "--look=pixel"
 const ARG_MINIMAL := "--look=minimal"   ## M66
+const ARG_SPLAT := "--look=splat"   ## M67
 const SKINNED := &"skinned"
-## The looks the F2 console offers (M48a: Pixel only; v9.2 parks the others; M66: Minimal).
-const LOOKS: Array[StringName] = [&"off", &"pixel", &"minimal"]
+## The looks the F2 console offers (M48a: Pixel only; v9.2 parks the others; M66: Minimal; M67: Splat).
+const LOOKS: Array[StringName] = [&"off", &"pixel", &"minimal", &"splat"]
 ## M66: the looks a save can pick at A1 and wear (the take ids of fork_look's skin changes).
-const PICKABLE: Array[StringName] = [&"pixel", &"minimal"]
+const PICKABLE: Array[StringName] = [&"pixel", &"minimal", &"splat"]
 ## M48b: `--skins=off` keeps every look off for the process (the S9 hash gate: visuals
 ## never touch the simulation).
 const ARG_OFF := "--skins=off"
@@ -89,6 +90,7 @@ static var hub := Hub.new()
 static var bake_msec := -1.0     ## the Pixel bake's wall time (ms), -1 before it
 static var _pixel: ArtSkin
 static var _minimal: ArtSkin   ## M66: the Minimal look, made on first use (sized from Pixel's grids)
+static var _splat: ArtSkin     ## M67: the Splat look, made on first use (its clouds from Pixel's grids)
 static var _args_read := false
 ## M48b (PLAN 1.7.1): which ids are drawn by the skin. `_all` (the default, and every CLI /
 ## F10 / console swap) reveals everything; a manual session (S9) starts with nothing and
@@ -127,13 +129,22 @@ static func minimal() -> ArtSkin:
 	return _minimal
 
 
-## M66: a look by its name (`pixel` / `minimal`), null for any other (`off`, `flat`, "").
+## M67: the Splat look (SplatSkin), made on first use, sized from Pixel's grids as Minimal is.
+static func splat() -> ArtSkin:
+	if _splat == null:
+		_splat = SplatSkin.make(pixel())
+	return _splat
+
+
+## M66: a look by its name (`pixel` / `minimal` / M67 `splat`), null for any other (`off`, `flat`, "").
 static func look(look_name: StringName) -> ArtSkin:
 	match look_name:
 		&"pixel":
 			return pixel()
 		&"minimal":
 			return minimal()
+		&"splat":
+			return splat()
 	return null
 
 
@@ -142,18 +153,30 @@ static func look(look_name: StringName) -> ArtSkin:
 static func ui_kit() -> StringName:
 	if not is_on(&"ui_panel"):
 		return &""
+	if current is SplatSkin:
+		return &"splat"   # M67: Minimal's vector kit on dark glass (MinimalArt.use_kit)
 	return &"minimal" if current is MinimalSkin else &"pixel"
 
 
 ## M66: the mascot wears Pixel's body style (PixelBodyView: chunky pixels). Minimal's mascot is the
 ## flat body with a thin ink line (CreatureBody reads minimal_mascot()), so it is not wrapped.
 static func pixel_mascot() -> bool:
-	return is_on(&"mascot") and not current is MinimalSkin
+	return is_on(&"mascot") and not current is MinimalSkin and not current is SplatSkin
+
+
+## M66.1: the arena is paper (Minimal's floor is revealed): text drawn over it is ink, unoutlined.
+static func paper_floor() -> bool:
+	return current is MinimalSkin and is_on(&"arena")
 
 
 ## M66: the mascot is revealed in Minimal (the flat creature, a 1.5 px ink line).
 static func minimal_mascot() -> bool:
 	return is_on(&"mascot") and current is MinimalSkin
+
+
+## M67: the mascot is revealed in Splat (a gaussian cloud of its grid, a crisp face).
+static func splat_mascot() -> bool:
+	return is_on(&"mascot") and current is SplatSkin
 
 
 ## Swaps the skin: every SKINNED node redraws (and so re-reads its id), hub.skin_changed
@@ -177,6 +200,7 @@ static func use(skin: ArtSkin, root: Node = null) -> void:
 
 static func _swap(skin: ArtSkin, root: Node) -> void:
 	current = skin
+	MinimalArt.use_kit(skin is SplatSkin)   # M67: Splat's UI is Minimal's vector kit on dark glass
 	version += 1
 	var tree := Engine.get_main_loop() as SceneTree
 	apply_motion(tree)
@@ -269,6 +293,9 @@ static func read_args(args: PackedStringArray) -> void:
 	elif ARG_MINIMAL in args:
 		use(minimal())
 		print("[skins] look=minimal, %d ids drawn" % current.ids().size())
+	elif ARG_SPLAT in args:
+		use(splat())
+		print("[skins] look=splat, %d ids drawn" % current.ids().size())
 
 
 ## True for a key event that toggles the look.
@@ -408,15 +435,18 @@ static func reveal(target: Variant, morph_s := 0.0, now := -1.0) -> void:
 		now = RunState.real_time()
 	var fresh := false
 	var dressed := false
+	var landed: Array[StringName] = []
 	for id in ids:
 		if revealed.has(id):
 			continue
 		revealed[id] = true
 		fresh = true
+		landed.append(id)
 		dressed = dressed or id in [&"mascot", &"ui_panel", &"ui_panel_lit"]
 		if morph_s > 0.0:
 			_morph[id] = [now, morph_s]
 	if fresh and current != null:
+		current.on_reveal(reveal_label(target, landed), now)   # M67: Splat's scan line
 		_redraw(null, dressed)
 
 
@@ -579,7 +609,18 @@ static func land_ui() -> void:
 		return
 	ui_held = false
 	if current != null:
+		current.on_reveal("interface")   # M67: Splat's scan line over the frame landing
 		_redraw(null, true)
+
+
+## M67: the scan line's tag for a reveal: the group's name, else the one id's ("" for none).
+static func reveal_label(target: Variant, ids: Array[StringName]) -> String:
+	if target is Array:
+		return String(target[0]) if (target as Array).size() == 1 else "%d pieces" % ids.size()
+	var t := String(target)
+	if t == "" and ids.size() == 1:
+		t = String(ids[0])
+	return t.replace("_", " ")
 
 
 ## M62a (A1's FLAT): no look. The flat dev desktop and the flat shapes come back.

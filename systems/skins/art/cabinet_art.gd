@@ -22,8 +22,17 @@ static var _tiles := {}
 ## draws Minimal's paper instead (MinimalArt: the colours remapped, the 9-slices as paper panels,
 ## the ornaments as vectors or nothing), so the whole cabinet follows the look with no change to
 ## the code that lays it out. Pixel and no look: today's kit, untouched.
+## M67: Splat dresses the UI with the same vector kit on dark glass (MinimalArt.use_kit), so this is
+## true in both looks: "the vector kit". splat() tells them apart.
 static func minimal() -> bool:
-	return Skins.ui_kit() == &"minimal"
+	var k := Skins.ui_kit()
+	MinimalArt.use_kit(k == &"splat")
+	return k == &"minimal" or k == &"splat"
+
+
+## M67: the vector kit is on Splat's dark glass.
+static func splat() -> bool:
+	return Skins.ui_kit() == &"splat"
 
 
 ## A kit colour by its palette role (MAGENTA for a typo, as Palette does).
@@ -175,7 +184,7 @@ static func tile(key: StringName, grid: Array, ramp: Dictionary, px: float) -> I
 	var p := maxi(1, roundi(px))
 	var id := "%s|%d" % [key, p]
 	if minimal():
-		id = "mn|" + id   # M66: the remapped colours (an overlay: clear)
+		id = ("sp|" if MinimalArt.dark() else "mn|") + id   # M66 (M67: per kit): the remapped colours (an overlay: clear)
 		if MinimalArt.overlay_ramp(ramp) or key == &"cab_grain":
 			grid = ["."]
 	if _tiles.has(id):

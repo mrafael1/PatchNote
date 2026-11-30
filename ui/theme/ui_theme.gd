@@ -122,8 +122,8 @@ static var _pixel := {}
 
 
 static func pixel_font(bold := false) -> Font:
-	if Skins.ui_kit() == &"minimal":
-		return sans_font(bold)   # M66: Minimal's UI sets the cabinet's type in the sans
+	if Skins.ui_kit() == &"minimal" or Skins.ui_kit() == &"splat":
+		return sans_font(bold)   # M66: Minimal's UI sets the cabinet's type in the sans (M67: Splat's too)
 	if not _pixel.has(bold):
 		var base := load(PIXEL_FONT) as FontFile
 		if base == null:
@@ -243,3 +243,31 @@ static func key_chip(text: String) -> Label:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	return l
+
+
+## M66.1: labels drawn over a paper arena (Minimal's floor while the flat HUD shows): their light
+## type turns ink (MinimalArt.text_color) and loses its outline; off puts back what they had.
+## Called every frame by their owner (a colour set since then is inked again; it is idempotent).
+static func paper_labels(labels: Array, on: bool) -> void:
+	for l: Label in labels:
+		if l == null:
+			continue
+		var was := l.has_meta(&"paper_keep")
+		if on:
+			if not was:
+				l.set_meta(&"paper_keep", [l.has_theme_color_override(&"font_color"), l.get_theme_color(&"font_color"),
+						l.get_theme_constant(&"outline_size")])
+			var c := l.get_theme_color(&"font_color")
+			var ink := MinimalArt.text_color(c)
+			if ink != c or not l.has_theme_color_override(&"font_color"):
+				l.add_theme_color_override(&"font_color", ink)
+			if l.get_theme_constant(&"outline_size") != 0:
+				l.add_theme_constant_override(&"outline_size", 0)
+		elif was:
+			var k: Array = l.get_meta(&"paper_keep")
+			if bool(k[0]):
+				l.add_theme_color_override(&"font_color", k[1])
+			else:
+				l.remove_theme_color_override(&"font_color")
+			l.add_theme_constant_override(&"outline_size", int(k[2]))
+			l.remove_meta(&"paper_keep")

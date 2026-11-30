@@ -156,7 +156,7 @@ static func text(img: Image, t: String, x: int, y: int, col: String, align := 0,
 ## A cached texture: `make` returns its Image the first time `key` is asked.
 static func texture(key: String, make: Callable) -> ImageTexture:
 	if CabinetArt.minimal():
-		key = "mn|" + key   # M66: baked in Minimal's remapped colours
+		key = ("sp|" if MinimalArt.dark() else "mn|") + key   # M66 (M67: per kit): baked in Minimal's remapped colours
 	var t: Variant = _tex.get(key)
 	if t == null:
 		if _tex.size() > 600:

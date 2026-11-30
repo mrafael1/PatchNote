@@ -99,7 +99,8 @@ static func pixel_colors() -> Dictionary:
 	out[&"log_bg"] = t.bg.darkened(0.35)
 	out[&"legacy"] = t.bg.darkened(0.2)
 	out[&"accent"] = t.choice
-	if Skins.current is MinimalSkin:   # M66: the mockup's paper chat (light bubbles, a teal "me")
+	if Skins.current is MinimalSkin or Skins.current is SplatSkin:   # M66: the mockup's paper chat (light bubbles, a teal "me")
+		MinimalArt.use_kit(Skins.current is SplatSkin)   # M67: Splat's chat is the same kit on dark glass
 		var ink := MinimalArt.INK
 		out[&"top"] = MinimalArt.CARD
 		out[&"bar"] = MinimalArt.SHEET

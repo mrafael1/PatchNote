@@ -37,6 +37,8 @@ static func sparkle(u: float, reduce: bool) -> float:
 ## everything (a fading node).
 static func draw(ci: CanvasItem, skin: ArtSkin, id: StringName, at: Vector2, scale: float,
 		frame: int, u: float, fill: Color, rect_size: Vector2, reduce: bool, alpha := 1.0) -> void:
+	if skin.draw_whole_morph(ci, id, at, scale, frame, u, fill, rect_size, reduce, alpha):
+		return   # M67: the look draws its own landing (Splat's gather)
 	var k := step(u)
 	if not reduce:
 		_draw_step(ci, skin, id, at, scale, frame, k, fill, rect_size, alpha)

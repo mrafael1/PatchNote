@@ -153,6 +153,13 @@ func _paint() -> void:
 		if pointing():
 			_pixel_arm(o + m, cu)
 		return
+	if Skins.splat_mascot():   # M67: a gaussian cloud of its own grid, the face crisp over it
+		_splat_grid(feet(), ramp(), feet_o, cu, 0)
+		_splat_grid(g, ramp(), o + m, cu, feet().size())
+		_grid(face_grid(), FACE_RAMP, face_o, cu)
+		if pointing():
+			_pixel_arm(o + m, cu)
+		return
 	var sh := shapes()
 	_oval(Vector2(0, (FLOOR - 13.4) * cu), Vector2(g[0].length() * 0.4, 0.7) * cu, col(Color(Palette.SHADOW, SHADOW_A)))
 	_paint_flat_feet(o, cu, sh)
@@ -355,6 +362,31 @@ func _grid(rows: Array, colors: Dictionary, o: Vector2, cu: float) -> void:
 				var c: Color = colors.get(ch, Color.MAGENTA)
 				draw_rect(Rect2(o + Vector2(x, y) * cu, Vector2(x1 - x, 1) * cu), col(c))
 			x = x1
+
+
+## M67 (Splat): `rows` as soft splats, one per cell but the outline (K), a hashed jitter, a film
+## sheen on the highlights and a soft halo; no RNG (the scatter is a hash of the cell).
+func _splat_grid(rows: Array, colors: Dictionary, o: Vector2, cu: float, salt: int) -> void:
+	if rows.is_empty():
+		return
+	var ph := SplatSkin.phase()
+	var w: float = String(rows[0]).length()
+	var main: Color = colors.get("P", colors.get("H", Color.WHITE))
+	SplatArt.splat(self, col(main), o + Vector2(w, rows.size()) * cu * 0.5, maxf(w, rows.size()) * cu * 0.75, 0.14)
+	for y in rows.size():
+		var row: String = rows[y]
+		for x in row.length():
+			var ch := row[x]
+			if ch == "." or ch == "K":
+				continue
+			var i := (y + salt * 31) * 64 + x
+			var j := Vector2(SplatArt.h01(i, 71) - 0.5, SplatArt.h01(i, 72) - 0.5) * 0.5
+			var c := o + (Vector2(x, y) + Vector2(0.5, 0.5) + j) * cu
+			var cc: Color = colors.get(ch, Color.WHITE)
+			var wgt: float = SplatSkin.WEIGHT.get(ch, 0.5)
+			SplatArt.splat(self, col(cc), c, cu * 1.5, wgt)
+			if ch in SplatSkin.SHEEN_CH:
+				SplatArt.splat(self, col(SplatArt.band(ph + float(x) / w * 0.3, &"cool")), c, cu * 1.25, wgt * 0.45)
 
 
 ## The arm's tip, in grid cells: three cells past the core's edge toward the point.

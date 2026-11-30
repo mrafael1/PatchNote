@@ -1,6 +1,6 @@
-# Next playtest (G15b): M64.3, the HUD passes, with M66 Minimal
+# Next playtest (G15b): M64.3, the HUD passes, on top of M67
 
-Start a new game (or `--autostart`) and pick Pixel at the look. The HUD is now built by you, in three passes, and the old presets (on the player / panel / plates) are no longer asked (they stay in Options > HUD).
+Start a new game (or `--autostart`) and pick a look (Pixel, Minimal or Splat). The HUD is now built by you, in three passes, and the old presets (on the player / panel / plates) are no longer asked (they stay in Options > HUD).
 - **P2, where the AI sits.** After "do you like it?" the three layout cards (BOTTOM / TOP / SIDE COLUMN) show the HUD alone, no gameplay clip. Pick one: the cabinet builds itself part by part (the marquee, the view's border, the band or column, the AI's camera, the chat), about 2.4 s. With Reduce flashing on it is instant.
 - **P3, your HUD.** Your life, kills and dash appear side by side over the game, one line each. Drag each one where you want it (on you, the panel, or one of the four corners), or click it then a place. Pick a placed one up again as often as you like. You can move and shoot the whole time. When all three are placed, a big CONFIRM shows in the chat: click it or press 1.
 - **P4, your genre's HUD.** At the start of the genre's show: Arcade the hand (the pack gauge rides with it), Auto the XP bar (the cartridges stay in the panel), Survival the gun with its cylinder, then the ammo. Each comes with one line from the AI; place it the same way (the strip at the bottom or the panel; the ammo goes anywhere your life can), then CONFIRM.
@@ -10,7 +10,33 @@ Start a new game (or `--autostart`) and pick Pixel at the look. The HUD is now b
 
 One-liners (defaults taken): FLAT skips the passes: fine? P4 and the last ask at the start of the show (both roads), and Stage 2's look chapter only asks P2 and P3: fine? The pack gauge and the cartridges are not placed on their own: fine? The P4 lines are mine: edit any. The transform's speed? The number keys answer the chat's buttons and still swap weapons: fine?
 
-## Also in G15b: M66, the Minimal look
+# Next playtest (G15b): M67, the Splat look, on top of M66.1
+
+A1 ("ok. what should it look like? I made three. pick one, they all still smell of paint.") now has three looks you can pick: PIXEL, MINIMAL and **SPLAT**.
+- **Open SPLAT** (3 or a click): the same fight clip as a 3D scan rebuilt live: a dark ground with a dotted lattice, bodies made of soft colour points with a film of colour that turns with the view, walls with height leaning away from the view's centre.
+- **Pick it:** it lands piece by piece, as the other two do. Each new piece runs the **scan line** once down the view with a "+ chaser" / "+ player" tag; each single body gathers from scattered points over **0.9 s** inside its own autofocus brackets ("SCAN n%"). Its own lines: "splat. a scan of a room that never existed. hold still, it's still focusing." and "too many points. the floor is a wall now. rescanning." The frame, the chat and the Blob land on the first HUD question; the scan line runs again then.
+- **In play:** a kill falls apart (its points puff out, drop and fade, 0.75 s); a hit tears the body (its scan rows slide apart) instead of a white flash; your shots are cyan with pink and blue fringes, theirs warm orbs; the cabinet is a dark glass "scan viewer" with a splat counter, an axis gizmo and the Blob as a cloud on a projector pad.
+- **"do you like it?"** NO brings the row back with SPLAT marked CURRENT; MINIMAL or PIXEL then swaps the look, FLAT takes it off.
+- **Reduce flashing:** no hit tear, no glow on the scan line, the film and the foil stand still, fewer blast points.
+
+Please judge the timings in play (owner, 2026-11-29): the 0.9 s gather, the 0.75 s fall apart, the 1.25 s scan line. One-liners (defaults taken): A1's new line and Splat's lines: edit them? The Arcade / Auto / Survival UI is Minimal's layout on dark glass (no new pieces): enough of its own identity?
+
+---
+
+# Next playtest (G15b): M66.1, Minimal finished, on top of M66
+
+Pick MINIMAL at A1, then play to a genre show (or S8). Nothing in Minimal should look like Pixel's drawings now.
+- **Arcade:** the pack is a paper envelope with a "v" seal; it tears with a RIP! pill and deals hatched card backs that flip into paper cards (a glyph in a circle, the name, two lines, rank dots, the tier word at the foot). FUSE shows the two parents' glyphs joined by "+".
+- **Auto:** the dock is paper cartridges (cut-corner weapons, round-top passives, dots for ranks, a star for rare, "max" when capped); empty slots are dashed. The XP bar is a thin paper bar with a teal fill ("LV 7  63%", gold UP!). The level-up and EVOLVE cards are paper cards; EVOLVED! is a pill.
+- **Survival:** the revolver is a glyph tile; the cylinder has gold chambers and a teal arc while reloading; crates and the found gun are flat paper icons; the rounds are small capsules.
+- **Lettering:** ARCADE / AUTO / SURVIVAL and the counts are plain ink, no gold outline. The flat HUD ("HP 5 / dash ready") and the "do you like it?" row are ink on paper, no white outline.
+- **Pixel is unchanged.** Reduce flashing: no card shimmer, softer washes.
+
+One-liners (defaults taken): the marquee title as plain ink text: fine, or do you want a drawn title? The "+" between the two parents on FUSE / EVOLVE: clear? Soft washes instead of white flashes in Minimal: enough?
+
+---
+
+# Next playtest (G15b): M66, the Minimal look, on top of M64.2
 
 A1 ("ok. what should it look like?") now has two looks you can pick: PIXEL and **MINIMAL**. SPLAT is still "not built yet".
 - **Open MINIMAL** (2 or a click): the same fight clip, drawn on paper: flat bodies of one colour each with a thin ink line and one white eye, a teal player, paper slabs for walls, coral rings for enemy shots.

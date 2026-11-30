@@ -850,8 +850,8 @@ func _draw_track(ci: Control) -> void:
 			CabinetArt.orn(ci, &"marq_chev_r", Vector2(cx, chev_y), a)
 			var ty := roundf(m.position.y + (m.size.y - font.get_height(big)) * 0.5)
 			var tx := cx + chev.x + 3 * a
-			text(ci, Vector2(tx + a, ty + a), cap, big, RailArt.c(&"who"), true)
-			text(ci, Vector2(tx, ty), cap, big, CabinetArt.c(&"gold"), true)
+			RailFrame.drop_text(ci, Vector2(tx, ty), cap, big, CabinetArt.c(&"gold"), RailArt.c(&"who"), a, true,
+					HORIZONTAL_ALIGNMENT_LEFT, -1.0, true)
 			CabinetArt.orn(ci, &"marq_chev_l", Vector2(tx + cw + 3 * a, chev_y), a)
 	# The camera's REC: the dot blinks (steady under reduce flashing), the letters stay.
 	if not morph_started(&"camera"):
