@@ -336,8 +336,8 @@ func test_controls_tab_shows_layout_keys_and_pad_names() -> void:
 # --- The debrief on actions -------------------------------------------------------
 
 func test_the_debrief_takes_the_physical_1_and_enter() -> void:
-	var g := await _game(&"s1_03_shooting")
-	g.run_loop.goal_clock = 120.0
+	var g := await _game(&"s1_dash")   # M64.8: S3 asks nothing now; s1_dash's fallback debrief still asks
+	g.run_loop.goal_clock = 150.0
 	await wait_physics_frames(int(Tuning.report_delay * 60) + 5)
 	var d := g.debrief
 	assert_true(d.is_open())

@@ -135,7 +135,7 @@ func test_the_item_chapters_are_whole_and_sit_together() -> void:
 	assert_eq(CampaignDB.index_of(S4), CampaignDB.index_of(SHOW) + 1)
 	assert_eq(CampaignDB.item_chapter(&"genre").id, SHOW)
 	assert_eq(CampaignDB.problems(), [] as Array[String], "fork_enemy / fork_layout asked again by S4 / S9")
-	assert_eq(CampaignDB.get_session(S3).asked_forks(), [&"fork_road"] as Array[StringName], "the dash left the basics")
+	assert_eq(CampaignDB.get_session(S3).asked_forks(), [] as Array[StringName], "the dash left the basics (M64.8: X1 too)")
 	assert_eq(CampaignDB.get_session(S4).replaced_by, MAP, "S4's walls, dash and enemy are the items now")
 	var bumps := [CampaignDB.get_session(ENEMIES).bump, CampaignDB.get_session(MAP).bump, CampaignDB.get_session(DASH).bump]
 	assert_eq(bumps.count(&"minor"), 1, "the items share S4's one minor")
@@ -165,7 +165,7 @@ func test_the_item_rules_are_checked() -> void:
 	assert_string_contains(Cue.parse("at 1: dash jetpack").problem, "dash takes one of")
 	assert_string_contains(Cue.parse("at 1: layout 0").problem, "part number")
 	assert_true(Cue.parse("kills 1: spawn tank 1 near").near, "G3's enemies are built in front of the player")
-	assert_string_contains(Cue.parse("kills 1: spawn tank 1 far").problem, "'specimen' or 'near'")
+	assert_string_contains(Cue.parse("kills 1: spawn tank 1 far").problem, "'specimen', 'near'")
 	var c := CampaignDef.new()
 	c.stage_titles = CampaignDB.campaign.stage_titles
 	var twin: SessionDef = CampaignDB.get_session(DASH).duplicate()

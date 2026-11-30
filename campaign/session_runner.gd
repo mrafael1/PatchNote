@@ -239,7 +239,11 @@ func _physics_process(_delta: float) -> void:
 		var busy := speaking()
 		_speak_tick()
 		if busy:
-			_held_ticks += 1
+			# M64.8 (PLAN v10.4 0.15.3 item 4): the start's asks (FlowAsks.pre) hold the chapter's clock
+			# themselves, so their lines must not wind the script back too: the show's first cue came
+			# 14-24 s after the last HUD ask (the passes' speech, counted against a clock that never ran).
+			if asks == null or not asks.pre:
+				_held_ticks += 1
 			return   # M63c: the script waits for the AI (no cue fires or expires)
 	var ctx := {"clock": script_clock(), "kills": RunState.kills, "tried": tried,
 			"pct": genre.session_progress(), "hit": hits > 0, "touched": touched,
@@ -259,6 +263,7 @@ func _physics_process(_delta: float) -> void:
 		ctx.packs = path_runner.packs()
 		ctx.rankups = path_runner.rankups
 		ctx.stack = path_runner.pack_stack()
+		ctx.stack_held = path_runner.stack_held_s   # M64.8
 		ctx.left = set_left()
 		ctx.lying = path_runner.gems_lying_s
 		ctx.reloads = path_runner.reloads
@@ -401,7 +406,8 @@ func _fire(cue: Cue, index: int) -> void:
 	match cue.action:
 		&"say":
 			if cue.tag != &"" and path_runner != null:
-				path_runner.announce(cue.tag)   # M45a, the pool rule: said, so it may be offered
+				for t in cue.tags():   # M64.8: a tag may name several
+					path_runner.announce(t)   # M45a, the pool rule: said, so it may be offered
 			if cue.line.passes(cue_context()):
 				# M50.2b: only a line actually said starts the SAY_GAP (a give_choice n has three
 				# lines, one per branch: the two silent ones must not hold the third back).
@@ -419,6 +425,9 @@ func _fire(cue: Cue, index: int) -> void:
 			var archetype := _resolve_archetype(cue.archetype)
 			if archetype == &"":
 				push_warning("Session %s: %s has no answer yet, nothing spawned" % [session.id, cue.archetype])
+			elif cue.specimen and cue.near:   # M64.8: specimens in front of the player (the look's bug)
+				if not genre.has_method(&"spawn_near") or not genre.call(&"spawn_near", archetype, cue.count, true):
+					push_warning("Session %s: the genre cannot spawn %s specimens near the player" % [session.id, archetype])
 			elif cue.specimen and not genre.has_method(&"spawn_specimens"):
 				push_warning("Session %s: the genre has no specimens" % session.id)
 			elif cue.specimen and not genre.call(&"spawn_specimens", archetype, cue.count):

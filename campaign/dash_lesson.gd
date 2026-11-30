@@ -21,6 +21,11 @@ extends Node
 ## lesson gives the save's own dash (Unlocks.dash_answer(): classic unless one was picked) and
 ## never answers fork_dash over an answer. Everything here follows the ticks, the asks and the
 ## player's dashes (EventBus.player_dashed, a sim signal): it replays exactly.
+##
+## M64.8 (PLAN v10.4 0.15.3 item 7): in a live host the lesson waits for the player to place the
+## life and the kills first (`pieces_ready`, set by the cabinet's HudSetup), then PIECES_GAP more,
+## or PIECES_MAX after P3 opened at the latest. Unset (tools, bots, tests, FLAT) it starts at
+## LINE_AT as before, so the hashed runs do not move.
 
 signal shipped    ## the dash just shipped (Main writes its patch row in the chat)
 signal offered    ## the dash piece goes in P3's tray now (HudSetup); FLAT: the lesson is over
@@ -37,6 +42,8 @@ const TRY_MIN := 90         ## the ship -> the earliest the AI goes on after a d
 const AFTER_DASH := 60      ## a dash -> the AI goes on (it lets it land)
 const TRY_MAX := 420        ## the ship -> the AI goes on anyway (no dash tried)
 const FLAT_TAIL := 150      ## FLAT: the closing line -> the chapter may end
+const PIECES_GAP := 45      ## M64.8: the life and the kills placed -> "oh. i forgot..."
+const PIECES_MAX := 1500    ## M64.8: P3 opens -> the lesson starts anyway, placed or not (25 s)
 
 const L_FORGOT := "oh. i forgot to tell you about the dash."
 const L_TRY := "shift or right click. go on, try it."
@@ -57,6 +64,11 @@ var flat := false            ## played at the chapter's end (FLAT), not inside P
 var dashes := 0              ## the player's dashes since the ship
 var _t := 0
 var _dashed_at := -1
+## M64.8: () -> bool, true once P3's first pieces (the life, the kills) are placed (a live host's
+## HudSetup). Unset: they count as placed at once.
+var pieces_ready := Callable()
+var _ready_at := -1     ## M64.8: the tick the pieces were placed (or the wait gave up)
+var _said_at := -1      ## M64.8: the tick "oh. i forgot..." was said
 
 
 ## Session s may teach the dash: a flow chapter that asks P3 and does not list the dash in its own
@@ -118,6 +130,8 @@ func _start(at_end: bool) -> void:
 	state = INTRO
 	_t = 0
 	_dashed_at = -1
+	_ready_at = -1
+	_said_at = -1
 	dashes = 0
 	RunState.log_event(&"dash_lesson", {"flat": flat})
 
@@ -129,9 +143,15 @@ func _physics_process(_delta: float) -> void:
 	var line_at := LINE_AT_FLAT if flat else LINE_AT
 	match state:
 		INTRO:
-			if _t == line_at:
-				_say(L_FORGOT, &"surprised")
-			elif _t >= line_at + SHIP_AFTER:
+			if _said_at < 0:
+				# M64.8: the life and the kills placed first (a live host), PIECES_MAX at most.
+				if _ready_at < 0 and (flat or not _pieces_wait() or _t >= PIECES_MAX):
+					_ready_at = _t
+				var gap := PIECES_GAP if not flat and pieces_ready.is_valid() else 0
+				if _ready_at >= 0 and _t >= maxi(line_at, _ready_at + gap):
+					_said_at = _t
+					_say(L_FORGOT, &"surprised")
+			elif _t >= _said_at + SHIP_AFTER:
 				_ship()
 		TRY:
 			var tried := _dashed_at >= 0 and _t >= maxi(TRY_MIN, _dashed_at + AFTER_DASH)
@@ -169,6 +189,11 @@ func _offer() -> void:
 		state = DONE
 		_say(L_WHERE, &"thinking")
 	offered.emit()
+
+
+## M64.8: the lesson still waits for P3's first pieces to be placed.
+func _pieces_wait() -> bool:
+	return pieces_ready.is_valid() and not bool(pieces_ready.call())
 
 
 func _on_dashed() -> void:

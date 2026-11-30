@@ -20,6 +20,8 @@ const GENRE := &"fork_hud_genre"
 const CHECK := &"fork_hud_check"
 const REWORK := &"fork_hud_rework"
 const FORKS: Array[StringName] = [BASE, PLAYER, GENRE, CHECK, REWORK]
+## M64.8: the AI's answer to IT'S PERFECT, typed in the chat by a live host (Main._on_ask_closed).
+const PERFECT_LINE := "perfect. let's play."
 ## The rework answer's take id -> the pass it asks again.
 const PASS_OF := {&"base": BASE, &"player": PLAYER, &"genre": GENRE}
 

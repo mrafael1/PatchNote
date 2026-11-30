@@ -136,7 +136,7 @@ func test_the_basics_are_four_flow_chapters_with_known_beats() -> void:
 	assert_eq(CampaignDB.get_session(&"s2_look").beats, CampaignDB.get_session(&"s1_look").beats, "one look, either road")
 	assert_eq(all, CampaignDB.BEATS, "the beat order: the opening, then B1-B6, then A1-A6, then G1-G6")
 	assert_false(CampaignDB.get_session(S4).flow, "S4 keeps its gate")
-	assert_eq(CampaignDB.get_session(S3).done_beat(), "x1_road", "M61: B6's chapter ends on X1")
+	assert_eq(CampaignDB.get_session(S3).done_beat(), "x1_road", "M61: B6's chapter ends on X1 (M64.8: the beat's name stays, X1 is not asked)")
 	assert_eq(CampaignDB.problems(), [] as Array[String])
 
 
@@ -165,15 +165,19 @@ func test_no_hold_gate_or_debrief_from_the_window_to_the_third_kill() -> void:
 	await wait_physics_frames(3)
 	for e in get_tree().get_nodes_in_group(&"enemy"):
 		(Component.find(e, Health) as Health).kill(DamageInfo.make(99.0, &"projectile", &"player"))
-	for f in 200:
-		if g3.flow_asks.is_open():
+	# M64.8 (PLAN v10.4 0.15.3 item 1): no X1: S3 ends on its kills, the chat upgrades as it ships,
+	# then the genre's chapter swaps in.
+	for f in 600:
+		if h.game != g3 and h.game != null and is_instance_valid(h.game) and h.game.is_inside_tree():
 			break
-		_release(g3, h)
+		if is_instance_valid(g3):
+			assert_false(g3.flow_asks.is_open(), "S3 asks nothing")
+			assert_false(g3.debrief.is_open(), "no debrief")
+			_release(g3, h)
+		h.terminal.finish()
 		await wait_physics_frames(1)
-	assert_true(g3.flow_asks.is_open(), "S3 asks on its empty arena after the third kill")
-	assert_true(h.terminal.is_chat(), "M64.5 (T2): the chat upgraded before X1")
-	assert_eq(g3.flow_asks.fork.id, &"fork_road", "X1 first")
-	assert_false(g3.debrief.is_open(), "no debrief")
+	assert_eq(RunState.session.id, &"s1_genre", "the genre right after B6")
+	assert_true(h.terminal.is_chat(), "the chat upgraded with S3's ship")
 	assert_false(get_tree().paused, "the sim runs")
 
 
@@ -311,15 +315,7 @@ func test_b6_ends_after_three_kills() -> void:
 		var e: Node = get_tree().get_nodes_in_group(&"enemy")[0]
 		(Component.find(e, Health) as Health).kill(DamageInfo.make(99.0, &"projectile", &"player"))
 		await wait_physics_frames(2)
-	assert_false(g.run_loop.is_over(), "M61: the third kill opens the asks first")
-	assert_true(g.flow_asks.holding())
-	for i in 1:   # M63b: X1 alone (the dash moved to G5)
-		for f in 200:
-			if g.flow_asks.is_open():
-				break
-			await wait_physics_frames(1)
-		assert_true(g.flow_asks.answer(0))
-		await wait_physics_frames(1)
+	# M64.8 (PLAN v10.4 0.15.3 item 1): no X1 to ask: the third kill ends it.
 	for f in 120:
 		if g.run_loop.is_over():
 			break
@@ -423,14 +419,15 @@ func test_the_dash_picks_way_on_saves_b6s_beat() -> void:
 	var g := await _game(S3)
 	g.debrief.input_delay = 0.0
 	g._on_report_ready(&"win")
-	assert_true(g.debrief.is_open(), "the fallback ask")
-	for i in 1:   # M63b: the road alone (the dash moved to G5)
+	# M64.8 (PLAN v10.4 0.15.3 item 1): nothing to ask (no X1): the way on saves the beat all the same.
+	if g.debrief.is_open():
 		g.debrief.finish_lines()
-		assert_true(g.debrief.pick(0))
-	g.debrief.finish_lines()
-	g._end_session(&"next")
+		assert_eq(g.debrief.picks.size(), 0, "no road card")
+		g._end_session(&"next")
+	else:
+		g.flow_next()   # nothing to ask: the flow chapter's own way on
 	assert_eq(SaveGame.campaign_beat(), "x1_road", "the basics are done")
-	assert_eq(CampaignDB.current().id, &"s1_look", "M62a: ASSETS (the first card) plays the look before S4")
+	assert_eq(CampaignDB.current().id, &"s1_genre", "the gameplay order: the genre next")
 
 
 func test_an_old_save_starts_at_o1_with_its_settings_kept() -> void:
@@ -506,8 +503,8 @@ func test_a_bot_plays_the_basics_with_no_human_input() -> void:
 		await wait_physics_frames(1)
 	assert_eq(played, ["s1_00_nothing:stopped", "s1_01_move:stopped", "s1_02_enemies:died",
 			"s1_03_shooting:won"] as Array[String])
-	assert_eq(asked, [&"fork_road"], "M61: no debrief; X1 answered in play (M63b: the dash moved to G5)")
-	assert_eq(RunState.session.id, &"s1_genre", "M63a: the genre (G1-G2) right after X1=GAMEPLAY, then S4")
+	assert_eq(asked, [], "M64.8: no road question; no debrief")
+	assert_eq(RunState.session.id, &"s1_genre", "the genre right after B6")
 
 
 func test_the_tools_wait_on_the_flow_end() -> void:

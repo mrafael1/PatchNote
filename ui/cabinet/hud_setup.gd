@@ -194,6 +194,8 @@ func bind(g: Node) -> void:
 	var lesson: Variant = game.get(&"dash_lesson")
 	if lesson != null and is_instance_valid(lesson):
 		(lesson as DashLesson).offered.connect(_on_dash_offered)
+		# M64.8 (PLAN v10.4 0.15.3 item 7): in a live host the lesson waits for the pieces placed here.
+		(lesson as DashLesson).pieces_ready = player_pieces_placed
 
 
 ## It may open by itself: a live flow chapter in the cabinet (or a test's `force`).
@@ -251,6 +253,9 @@ func _on_ask_opened(f: Fork) -> void:
 			open_layouts()
 		PLAYER_FORK:
 			begin_arrange(PLAYER_FORK, player_pieces())
+			var lesson: Variant = game.get(&"dash_lesson")
+			if lesson != null and is_instance_valid(lesson):
+				(lesson as DashLesson).pieces_ready = player_pieces_placed   # M64.8 (item 7)
 		GENRE_FORK:
 			var list: Array[StringName] = []
 			list.assign(P4_PIECES.get(frame.path_kind(), [GENRE_PIECE]))
@@ -475,6 +480,15 @@ func _on_dash_offered() -> void:
 	HudStyle.hide(HudStyle.DASH)
 	tray.append(HudStyle.DASH)
 	queue_redraw()
+
+
+## M64.8 (PLAN v10.4 0.15.3 item 7): P3's first pieces (the life, the kills) are all placed: none
+## still to appear, in the tray, held or flying. True outside P3's arranging (nothing to wait for),
+## and where this node does not present P3 (a tool host: the hashed runs keep their timing).
+func player_pieces_placed() -> bool:
+	if step != ARRANGE or pass_fork != PLAYER_FORK or not auto_on():
+		return true
+	return _to_show.is_empty() and tray.is_empty() and held == &"" and _fly < 0.0
 
 
 ## M64.6: the dash lesson still runs in P3 (its piece is not offered yet): no CONFIRM.

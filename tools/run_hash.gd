@@ -538,14 +538,13 @@ func _run_chain(seeds: Array[int]) -> void:
 
 
 ## M62a: the chain's sessions for one seed: a road chapter (the look's) only when the seed's X1
-## answer (S3's live fork_road: its --answer=, else option posmod(seed, n), as _answer_asks
-## answers it) is that chapter's road. Every other listed session plays, in list order (M64.2: the
+## answer is that chapter's road (M64.8: X1 is not asked any more; its --answer=, else gameplay). Every other listed session plays, in list order (M64.2: the
 ## game's fixed order), the off-road ones and the ones a listed chapter replaces left out.
-func _seed_ids(db: Node, run_seed: int) -> Array[StringName]:
+func _seed_ids(db: Node, _run_seed: int) -> Array[StringName]:
 	var change_db: Node = root.get_node("ChangeDB")
-	var f: Resource = change_db.call(&"get_fork", &"fork_road")
-	var opts: Array = f.call(&"changes")
-	var road_id: StringName = answers.get(&"fork_road", (opts[posmod(run_seed, opts.size())] as Resource).get(&"id"))
+	# M64.8 (PLAN v10.4 0.15.3 item 1): S3 no longer asks fork_road, so every seed takes the gameplay
+	# road; only an --answer=fork_road= (an older save's answer, shipped before the run) picks one.
+	var road_id: StringName = answers.get(&"fork_road", &"road_gameplay")
 	var road: Resource = change_db.call(&"get_change", road_id)
 	var assets: bool = road != null and road.get(&"take") != null and road.get(&"take").get(&"id") == &"assets"
 	var out: Array[StringName] = []

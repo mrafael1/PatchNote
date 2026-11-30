@@ -14,7 +14,14 @@ var _host: GameHost
 var _prev_scene: Node
 
 
+## M64.8 (PLAN v10.4 0.15.3 item 1): S3 asks nothing on the road any more. The ask mechanics below
+## were built on it; they give B6's chapter its X1 back (fork_road is kept as data) to test them.
+func _with_x1() -> void:
+	CampaignDB.get_session(S3).fork = &"fork_road"
+
+
 func after_each() -> void:
+	CampaignDB.get_session(S3).fork = &""
 	if _host != null and is_instance_valid(_host):
 		get_tree().current_scene = _prev_scene
 		_host.free()
@@ -151,8 +158,8 @@ func test_a_tape_player_reads_no_sim_and_runs_while_the_tree_is_paused() -> void
 
 func test_b6_asks_the_road_then_the_dash() -> void:
 	var s := CampaignDB.get_session(S3)
-	assert_eq(s.asked_forks(), [&"fork_road"] as Array[StringName], "M63b: the dash moved to G5 (s1_dash)")
-	assert_eq(s.done_beat(), "x1_road")
+	assert_eq(s.asked_forks(), [] as Array[StringName], "M64.8: X1 left the flow (fork_road kept as data)")
+	assert_eq(s.done_beat(), "x1_road", "the beat's name stays (older saves hold it)")
 	assert_true("x1_road" in CampaignDB.BEATS)
 	var road := ChangeDB.get_fork(&"fork_road")
 	assert_eq(road.question.to_lower().contains("looks") and road.question.to_lower().contains("plays"), true)
@@ -181,6 +188,7 @@ func test_the_road_is_saved_and_never_a_late_fork() -> void:
 
 func test_a_flow_chapter_that_asks_needs_a_clear_goal() -> void:
 	var s := CampaignDB.get_session(S3).duplicate() as SessionDef
+	s.fork = &"fork_road"   # M64.8: S3 asks nothing now; a chapter that asks
 	s.goal = SessionDef.SCRIPT
 	assert_true(s._flow_problems("x").any(func(p: String) -> bool: return p.contains("needs a clear goal")))
 
@@ -188,6 +196,7 @@ func test_a_flow_chapter_that_asks_needs_a_clear_goal() -> void:
 # --- The asks in the sim ----------------------------------------------------------------------
 
 func test_the_asks_open_on_the_empty_arena_and_nothing_spawns_meanwhile() -> void:
+	_with_x1()
 	var g := await _game(S3)
 	assert_not_null(g.flow_asks)
 	await _kill_the_three(g)
@@ -207,6 +216,7 @@ func test_the_asks_open_on_the_empty_arena_and_nothing_spawns_meanwhile() -> voi
 
 
 func test_an_answer_lands_on_the_next_tick_then_the_dash_then_the_chapter_ends_won() -> void:
+	_with_x1()
 	var g := await _game(S3)
 	await _kill_the_three(g)
 	assert_gte(await _until_open(g), 0)
@@ -238,6 +248,7 @@ func test_an_answer_lands_on_the_next_tick_then_the_dash_then_the_chapter_ends_w
 
 
 func test_the_takes_line_acknowledges_the_pick() -> void:
+	_with_x1()
 	var g := await _game(S3)
 	await _kill_the_three(g)
 	await _until_open(g)
@@ -251,6 +262,7 @@ func test_the_takes_line_acknowledges_the_pick() -> void:
 
 
 func test_a_report_with_no_asks_run_keeps_the_debrief_fallback() -> void:
+	_with_x1()
 	var g := await _game(S3)
 	g.debrief.input_delay = 0.0
 	g._on_report_ready(&"stop")   # the hidden cap before the third kill
@@ -338,6 +350,7 @@ func test_the_row_draws_in_palette_and_no_image_files() -> void:
 # --- The host ---------------------------------------------------------------------------------
 
 func test_enter_waits_while_the_cards_are_up_and_the_confirm_is_said_in_the_chat() -> void:
+	_with_x1()
 	var h := await _live(S3)
 	var g := h.game
 	await _kill_the_three(g)
@@ -412,6 +425,7 @@ func test_the_road_ends_in_the_game_a_live_host_roams_the_finale() -> void:
 ## M64.5 (the flow review's T2): in a live host the chat upgrade lands before X1, once B6's won
 ## lines are said, so the road question is the first thing in the new window.
 func test_a_live_b6_upgrades_the_chat_before_x1() -> void:
+	_with_x1()
 	var h := await _live(S3)
 	var g := h.game
 	assert_true(g.upgrade_first(RunState.session), "S3 ships the chat")
@@ -448,6 +462,7 @@ func test_a_live_b6_upgrades_the_chat_before_x1() -> void:
 
 
 func test_a_live_b6_ships_the_chat_after_its_asks_then_s4_swaps_in() -> void:
+	_with_x1()
 	var h := await _live(S3)
 	var g := h.game
 	await _kill_the_three(g)

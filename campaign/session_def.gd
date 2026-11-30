@@ -532,14 +532,17 @@ func _weapon_problems(where: String) -> Array[String]:
 			out.append("%s: cue '%s': give %s: not in the session's weapons" % [where, c.source, c.target])
 	# M45a (the pool rule): a [tag] names a weapon the session lists or a path's extra.
 	for c in cue_list():
-		if c.problem != "" or c.tag == &"" or c.tag in weapons:
+		if c.problem != "" or c.tag == &"":
 			continue
-		if WeaponDB.has_item(c.tag) and not WeaponDB.item_built(c.tag):
-			out.append("%s: cue '%s': [%s] is %s" % [where, c.source, c.tag, WeaponDB.item(c.tag).built_in])
-			continue
-		if not PathDB.all().any(func(p: PathDef) -> bool: return c.tag in p.offer_pool_extra):
-			out.append("%s: cue '%s': [%s] is not in the session's weapons or a path's offer_pool_extra"
-					% [where, c.source, c.tag])
+		for t in c.tags():   # M64.8: "[a,b]" names several
+			if t in weapons:
+				continue
+			if WeaponDB.has_item(t) and not WeaponDB.item_built(t):
+				out.append("%s: cue '%s': [%s] is %s" % [where, c.source, t, WeaponDB.item(t).built_in])
+				continue
+			if not PathDB.all().any(func(p: PathDef) -> bool: return t in p.offer_pool_extra):
+				out.append("%s: cue '%s': [%s] is not in the session's weapons or a path's offer_pool_extra"
+						% [where, c.source, t])
 	return out
 
 

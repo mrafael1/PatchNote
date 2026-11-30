@@ -206,6 +206,9 @@ var lows := 0                    ## times a found gun's ammo fell to a third or 
 var dries := 0                   ## found guns run dry (back to the sidearm)
 var gems_lying_s := 0.0          ## seconds 3+ gems have been lying on the floor, unbroken
 var crate_near_s := 0.0          ## seconds on the sidearm with a crate in reach, unbroken
+## M64.8 (PLAN v10.4 0.15.3 item 6): seconds the stack has held a pack unopened, unbroken (the
+## oldest one's wait: an open empties the stack and starts it over). Arcade's `unopened` nudge reads it.
+var stack_held_s := 0.0
 ## M64.7: what the AI points at now (presentation; &"" none) and until when (real msec).
 var pointing: StringName = &""
 var point_until_msec := 0
@@ -252,6 +255,7 @@ var _was_reloading := false
 var _was_low := false
 var _gun_held := false
 var _gems_lying_ticks := 0
+var _stack_held_ticks := 0
 var _crate_near_ticks := 0
 
 
@@ -407,7 +411,8 @@ func _stack_pack(quiet := false) -> bool:
 
 
 ## M64.7: Tuning.pack_merge_at plain packs melt into one gold, as many gold into one platinum (the
-## top tier: it only stacks). The show's gift melts like any plain pack (it is then gold, no gift).
+## top tier: it only stacks). M64.8: the platinum step only with RunState.rules.pack_platinum (a
+## roguelike augment); without it gold is the top and just stacks. The show's gift melts like any plain pack (it is then gold, no gift).
 func _merge(quiet := false) -> void:
 	var at := maxi(2, Tuning.pack_merge_at)
 	while tiers[0] >= at:
@@ -416,7 +421,7 @@ func _merge(quiet := false) -> void:
 		golds_made += 1
 		_gift_packs = 0
 		_merged(BoosterPack.GOLD, quiet)
-	while tiers[1] >= at:
+	while tiers[1] >= at and BoosterPack.platinum_on():   # M64.8: gold is the top unless a rule says so
 		tiers[1] -= at
 		tiers[2] += 1
 		plats_made += 1
@@ -1722,6 +1727,9 @@ func _count_tips() -> void:
 	if lo == null:
 		return
 	var tick_s := 1.0 / Engine.physics_ticks_per_second
+	if pack_path():   # M64.8: how long the stack has waited unopened
+		_stack_held_ticks = _stack_held_ticks + 1 if pack_stack() > 0 else 0
+		stack_held_s = _stack_held_ticks * tick_s
 	if def.growth == &"pickups":
 		var w := lo.current()
 		var rel := w != null and w.reloading()
