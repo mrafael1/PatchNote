@@ -593,6 +593,29 @@ Both roads end the same way (P4, the last ask, G6). Until M65, today's late sess
 |---|---|---|
 | M65 | **The finale** (with 0.13) | F1 the full run, F2 The Count (the morph, P1, the second morph, P2, the fake death), the turns of 0.13.1 (4-5) with `TurnBattle`, F3 v1.0; checkpoints and help; FLAT. May split as M65a (F1 + the shooter fight) and M65b (the turns + v1.0) |
 
+### 0.14 v10.2: genre depth, one piece per path (this section wins over older depth text)
+*Owner (2026-11-30), memory genre-depth-feedback-2026-11-30. Mockups: `.check/mockups/v10_2/review/genre_arcade.html`, `genre_auto.html`, `genre_survival.html` (two ideas each; the owner kept idea 2 on each page and **dropped idea 1**: Arcade's packs dealt on the floor, Auto's evolution road, Survival's holster). It answers the flow review's "thin after the show" and replaces 1.17's Survival holster as the path's depth piece. Not built yet.*
+
+#### 0.14.1 Owner decisions
+
+1. **Arcade: quick-draw you can see.** Quick-draw exists (`quick_draw` basic, `Loadout.quick_draw_mult`: the first shot after a switch hits harder) but nothing shows it. Now the hand of two is a rhythm: while one card fires, **the holstered card charges, shown as a ring filling around its slot** in the band; full, it glows. Switching (Q, 1, 2) fires that card's **draw shot**, a signature version per card (e.g. the laser draws as one beam through the whole room). An AI line explains it once ("switching cards always had a trick... nobody knew. it was invisible. my fault."). Owner: "the current switch wasn't doing much"; this adds a fun layer on top of the build.
+2. **Auto: the gold one.** Every 45-60 s a **gold elite carrying a chest** spawns at the edge. It does not attack; it **flees** and leaves after 12 s. Caught (auto-fire kills it once close), the chest opens as **one reel** on the floor (owner's pick, 2026-11-30, over three reels): it spins and stops on **a small prize most of the time and a rare jackpot** (prize list below, to polish). No menu, no pause; the level-up picks stay as they are. In G6, one gold elite after the evolve ("one more thing"), then free play has them on a timer. Missed: "it got away. it'll be back. probably."
+3. **Survival: the hot reload.** When the cylinder empties, a short **sweep bar** runs over the player with a **gold zone**. R in the gold is a **perfect reload**: instant, plus **two hot rounds** (they hit like a small blast). R outside it: a short jam (+0.45 s). Nothing: today's plain 1.2 s reload. R only; firing while empty does nothing, as today. The dock counts perfect / missed. Owner: "the best idea".
+
+#### 0.14.2 How it works (defaults of mine; the builder confirms against the code)
+
+- **The reel's prizes (default, owner to polish):** small (most spins): a gem pile (about half a level), +1 heart, a short magnet that pulls every gem. Jackpot (rare, about 1 in 8): a free rank on a held weapon, or the next evolve made ready. Spin about 1.2 s; under reduce flashing it stops without the shine and the elite has no trail.
+- **RNG:** the gold elite's spawn from `director_rng`, the reel's result from `loot_rng` (a drop). New draws move Auto's hashes on purpose (new refs, stated). Quick-draw's ring and Survival's sweep bar draw no RNG; the perfect window is a fixed tick window, so runs replay.
+- **Presentation vs sim:** the charge ring and the sweep bar are presentation of sim state (the charge and the reload window live on `Loadout` / the weapon); every look draws them (Pixel, Minimal, Splat, FLAT text). Tweens and flashes respect `reduce_flashing`.
+- **Bots:** Arcade's bot switches on a full ring; Auto's bot chases the gold elite when it is near; Survival's bot presses R on a fixed offset into the gold zone (a perfect rate set per bot, reported as a bot number).
+- **Each piece lands live**, in the AI's voice, in G6 (the show) on its path.
+
+#### 0.14.3 Milestones
+
+| # | Milestone | What it builds |
+|---|---|---|
+| M69 | **Genre depth** | 0.14.1: Arcade's charge ring and draw shots, Auto's gold elite and its reel, Survival's hot reload; their G6 beats and lines; bots; refs move on purpose (the three paths' plays change). May split per path (M69a/b/c) |
+
 ---
 
 ## 1. Contracts
