@@ -639,6 +639,7 @@ Both roads end the same way (P4, the last ask, G6). Until M65, today's late sess
 | The end | the last enemy, then the road-end lines | same | same |
 
 7. **Arcade: a stack of packs is opened in one go.** Opening several stacked packs keeps the pick panel open until every pack's pick is done (today it closes after the first).
+8. **Arcade: packs merge** (owner idea, 2026-11-30; tunable). **3 stacked packs merge into a GOLD pack, 3 gold into a PLATINUM.** A gold pack is one pick at **+3 ranks**, a rare chance of about 0.45 and at least one rare card in the offer; a platinum is **+5** with at least one epic. The trade-off: open early for several cards at +1 (wide), or wait for one card at +3 (deep, a faster road to the fuse at rank 4). The merge is automatic, with a short slide of the chips into the gold one; the AI's first line: "you're saving them? at three they melt into gold." (it replaces the nag for unopened packs; the nag stays only near the show's end, for packs never opened). **The stack reads at a glance:** one chip per tier with its count and the dots toward the next merge (`[GOLD x1] [pack x2 ●●○]`); a new normal pack fills a dot; opening opens the whole stack, highest tier first, in one panel session (item 7); each card's tag says what it gives (`GOLD · +3`). The merge only counts packs; cards are rolled when the pack opens, from `pick_rng` as today. Mockup first: `.check/mockups/v10_3/booster_merge.html`.
 
 #### 0.15.2 Milestones
 
@@ -646,7 +647,7 @@ Both roads end the same way (P4, the last ask, G6). Until M65, today's late sess
 |---|---|---|
 | M64.5 | **The start, polished** | the flow review's remaining start items (the yes not cut, the chat upgrade before X1, the Arcade P4 line, stray reactions, pitches, one label scheme, the chat history through P2, the road-end in the game instead of a stage card, the show's animations checked in every look, the visual leftovers) plus 0.15.1 items 1-3 |
 | M64.6 | **The dash in the HUD pass** | 0.15.1 items 4-5: the basic dash only, taught and placed in P3 on both roads; the dash chapter leaves the gameplay road. Refs move on purpose |
-| M64.7 | **The genre shows, taught by play** | 0.15.1 items 6-7 for the three paths. Refs move on purpose |
+| M64.7 | **The genre shows, taught by play** | 0.15.1 items 6-8 for the three paths (8: Arcade's pack merge, after its mockup). Refs move on purpose |
 
 ---
 
