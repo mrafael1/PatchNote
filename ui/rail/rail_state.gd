@@ -43,6 +43,19 @@ static func _count(game: Node, path: Dictionary) -> Dictionary:
 	var loop: Variant = genre.get(&"run_loop") if genre is Node and is_instance_valid(genre) else null
 	if s == null or loop == null or loop.goal == &"":
 		return d
+	# M65a (PLAN 0.13.1 decision 1): the boss is the kill plate. Until it leaves its corner the plate
+	# shows the player's kills; rattling, its number flickers to "?" (reduce flashing: a still "!").
+	var fight: Variant = genre.get(&"count_fight") if genre is Node and is_instance_valid(genre) else null
+	if fight != null and is_instance_valid(fight):
+		d.on = bool(fight.call(&"plate_shown"))
+		d.n = int(fight.get(&"kills_from"))
+		if bool(fight.call(&"plate_rattles")):
+			d["shake"] = true
+			if SaveGame.reduce_flashing():
+				d["text"] = "%d!" % d.n
+			elif (Time.get_ticks_msec() / 166) % 3 == 0:
+				d["text"] = "?"
+		return d
 	if s.roam:   # M64.5: the road's end has no goal: the plate counts the kills up
 		d.on = true
 		d.n = RunState.kills
@@ -68,6 +81,8 @@ static func _count(game: Node, path: Dictionary) -> Dictionary:
 ## M48.6b: the corner plate's text: the bugs left ("13"), or the time left ("1:12").
 static func count_text(d: Dictionary) -> String:
 	var n := int(d.get("n", 0))
+	if d.has("text"):
+		return String(d.text)   # M65a: the rattling plate's "?" / "!"
 	return "%d:%02d" % [n / 60, n % 60] if d.get("kind", &"bugs") == &"clock" else str(n)
 
 

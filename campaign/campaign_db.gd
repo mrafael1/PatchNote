@@ -304,9 +304,10 @@ static func _unbuilt_problems(s: SessionDef) -> Array[String]:
 		out.append("%s: stages are not built yet (M50)" % where)
 	if s.hud != &"":
 		out.append("%s: hud is not built yet (M51)" % where)
-	if s.boss != &"" or s.goal == SessionDef.BOSS:
-		out.append("%s: boss is not built yet (M49)" % where)
-	if s.checkpoint:
+	# M65a (PLAN 0.13): The Count is the one boss built; its checkpoints are the fight's own.
+	if (s.boss != &"" or s.goal == SessionDef.BOSS) and s.boss != CountFight.ID:
+		out.append("%s: boss %s is not built (only %s is, M65)" % [where, s.boss, CountFight.ID])
+	if s.checkpoint and s.boss != CountFight.ID:
 		out.append("%s: checkpoint is not built yet (M49)" % where)
 	return out
 
@@ -1037,7 +1038,7 @@ func opening_due() -> bool:
 const BEATS: Array[String] = ["o4_joy", "b1_square", "b2_movement", "b3_enemies", "b4_fix", "b5_again",
 		"b6_gun", "x1_road", "a1_style", "a2_land", "a3_like", "a4_hud", "a5_hud_land", "a6_done",
 		"g1_genre", "g2_start", "g3_enemies", "g4_map", "g5_dash", "g6_genre",
-		"t1_explore", "t2_tryout", "t3_tryout", "t4_tryout", "t5_genre_hud", "t6_doors"]
+		"t1_explore", "t2_tryout", "t3_tryout", "t4_tryout", "t5_genre_hud", "t6_doors", "f2_count"]
 
 
 ## M60b: where beat `id` sits in BEATS (-1: none or unknown).
@@ -1377,6 +1378,8 @@ func complete(s: SessionDef, pick: Change = null, more_picks: Array[Change] = []
 	# M62a: the next session on the save's road (a road chapter is passed by off its road), read
 	# with this session's picks: S3's road ships here.
 	var after := next_after(s, ships)
+	if not s.roam:
+		SaveGame.add_campaign_kills(RunState.kills)   # M65a: the number The Count counts up from
 	SaveGame.campaign_done(s.id, s.bump, ships, index_of(after.id) if after != null else size(),
 			after.id if after != null else &"")
 	# M60b (PLAN v10 0.10.3): a flow chapter saves its last beat, by its own way on or a debrief's.

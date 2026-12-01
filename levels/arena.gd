@@ -103,6 +103,36 @@ func grow_layout(seconds := GROW_SECONDS) -> void:
 	_grow_step()
 
 
+## M65a (PLAN 0.13, the boss's frame squeeze): more blocks (tiles) grow onto the standing layout
+## over `seconds` of game time, in the order given; the walls that stand stay. A block growing onto
+## a body pushes it to the nearest free tile, as S4's grow does.
+func grow_blocks(tiles: Array[Rect2], seconds := GROW_SECONDS) -> void:
+	var t := Tuning.TILE
+	_grow = []
+	for r in tiles:
+		_grow.append(Rect2(r.position * t, r.size * t))
+	_grown = 0
+	_grow_from = RunState.game_time
+	_grow_seconds = maxf(seconds, 0.0)
+	_grow_step()
+
+
+## M65a (the fake death, "the walls are removed"): every block but the border goes, its collision
+## too. The camera's bounds are the def's, so the view does not move.
+func drop_walls() -> void:
+	blocks.resize(mini(blocks.size(), 4))
+	_stripped.clear()
+	_grow = []
+	_grown = 0
+	_appear.clear()
+	_reach = PackedByteArray()
+	if _body != null:
+		var shapes := _body.get_children()
+		for i in range(4, shapes.size()):
+			shapes[i].queue_free()
+	queue_redraw()
+
+
 ## M47.6c1: blocks still to grow (tests).
 func growing() -> bool:
 	return _grown < _grow.size()

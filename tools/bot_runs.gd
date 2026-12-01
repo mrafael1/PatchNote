@@ -1497,7 +1497,38 @@ static func end_text(game: Node) -> String:
 	var d: Vector2 = game.run_loop.start_tried
 	var tried := ",%d,%d" % [roundi(signf(roundf(d.x * 1.4))), roundi(signf(roundf(d.y * 1.4)))] if d != Vector2.ZERO else ""
 	return " end=%s spawned=%d/%d start=%.2f,%.2f" % [String(rec.get("end", "")) if String(rec.get("end", "")) != "" else "-",
-			int(sp.get(&"spawned")) if sp != null else 0, int(sp.get(&"budget")) if sp != null else -1, start.x, start.y] + tried
+			int(sp.get(&"spawned")) if sp != null else 0, int(sp.get(&"budget")) if sp != null else -1, start.x, start.y] + tried 			+ count_text(game)
+
+
+## M65a (PLAN 0.13, a boss session only, else ""): " count=<phase>@<t>,... fight=<s> slams=<n>
+## volleys=<n> path_attacks=<n> hp=<left>/<max>": when each phase began (game seconds), the shooter
+## half's length (the first morph's start to the fake death's, or to the run's end), and its attacks.
+static func count_text(game: Node) -> String:
+	var genre: Variant = game.get(&"genre")
+	var fight: Variant = genre.get(&"count_fight") if genre is Node else null
+	if fight == null or not is_instance_valid(fight):
+		return ""
+	var marks: Array[String] = []
+	var from := -1.0
+	var to := -1.0
+	var run_state: Node = game.get_tree().root.get_node("RunState")
+	for e: Dictionary in run_state.run_log:
+		if e.get("event") != &"count_phase":
+			continue
+		var t := float(e.get("time", 0.0))
+		marks.append("%s@%.1f" % [e.get("phase", ""), t])
+		if String(e.get("phase", "")) in ["morph1", "p1", "p2"] and from < 0.0:
+			from = t
+		if String(e.get("phase", "")) == "defeat":
+			to = t
+	if to < 0.0:
+		to = float(run_state.game_time)
+	var b: Variant = fight.get(&"boss")
+	var live: bool = b != null and is_instance_valid(b)
+	return " count=%s fight=%.1f slams=%d volleys=%d path_attacks=%d hp=%d/%d" % [",".join(marks),
+			maxf(0.0, to - from) if from >= 0.0 else 0.0, int(b.get(&"slams")) if live else 0,
+			int(b.get(&"volleys")) if live else 0, int(b.get(&"path_attacks")) if live else 0,
+			ceili(float(b.call(&"hp"))) if live else 0, int(fight.get(&"hp_max"))]
 
 
 ## M47: on a tryout, " swaps=<id>@<t>,... leftovers=<n>" (else "").

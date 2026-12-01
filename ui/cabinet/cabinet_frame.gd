@@ -686,8 +686,58 @@ func _process(delta: float) -> void:
 	super(delta)
 	_morph_step(delta)
 	_chat_step(delta)
+	_count_show()
 	if on and blob != null and is_instance_valid(blob):
 		blob.visible = not cam_hidden()
+
+
+var _count_touched := false
+
+
+## M65a (PLAN 0.13): while THE COUNT is on screen, tell its drawing where the kill count and the
+## genre's piece sit (CountShow, game viewport px), and put away what it took: the piece it ate, then
+## in the fake death the vitals, then the rest of the genre's HUD.
+func _count_show() -> void:
+	if not CountShow.live and not _count_touched:
+		return
+	_count_touched = CountShow.live
+	var live := CountShow.live and on and layout.has("game")
+	var k: float = float(layout.get("k", 1.0)) if live else 1.0
+	var o: Vector2 = (layout.game as Rect2).position if live else Vector2.ZERO
+	if live:
+		var w := CountShow.NOWHERE
+		match HudStyle.place(HudStyle.COUNT):
+			HudStyle.ON_PLAYER:
+				pass
+			HudStyle.IN_PANEL:
+				if vitals != null and is_instance_valid(vitals):
+					w = (vitals.call(&"piece_rect", HudStyle.COUNT) as Rect2).get_center()
+			_:
+				if corners != null and is_instance_valid(corners):
+					var r: Rect2 = corners.call(&"piece_rect", HudStyle.COUNT)
+					if r.size.x > 0.0:
+						w = corners.global_position + r.get_center()
+		CountShow.plate_vp = (w - o) / k if w != CountShow.NOWHERE else CountShow.NOWHERE
+		var d := Rect2()
+		match path_kind():
+			&"hand":
+				d = dock.rect() if dock != null else d
+			&"items":
+				d = (xp.rects() as Dictionary).get("bar", d) if xp != null else d
+			&"ammo":
+				d = survival_dock.rect() if survival_dock != null else d
+		CountShow.dock_vp = (d.get_center() - o) / k if d.size.x > 0.0 else CountShow.NOWHERE
+	var ate := live and (CountShow.eaten or CountShow.eat_k >= 0.0)
+	var all := live and CountShow.cut >= 3
+	var kind := path_kind()
+	for pair: Array in [[dock, &"hand"], [packs, &"hand"], [xp, &"items"], [auto_dock, &"items"], [levels, &"items"],
+			[survival_dock, &"ammo"], [pickups, &"ammo"]]:
+		var n: Variant = pair[0]
+		if n != null and is_instance_valid(n):
+			(n as CanvasItem).modulate.a = 0.0 if all or (ate and kind == pair[1] and n in [dock, xp, survival_dock]) else 1.0
+	for n: Variant in [corners, vitals, player_hud]:
+		if n != null and is_instance_valid(n):
+			(n as CanvasItem).modulate.a = 0.0 if live and CountShow.cut >= 1 else 1.0
 
 
 ## M64.13: P2 is seating the AI: its camera is the piece in the player's hand (HudSetup draws it), so
