@@ -473,6 +473,11 @@ func relayout(window := Vector2.ZERO) -> void:
 
 func _sync_rail() -> void:
 	rail = RailFrame.sync(self, rail, CabinetFrame, Skins.ui_waiting())
+	# M64.9 (PLAN v10.5 0.15.4 item 4): on the newcomer's road the raw terminal lasts until the look's
+	# cabinet morph (P2's pick lands the frame, the chat and the mascot): the chat changes there, once.
+	# A save past S3 on an older road is already the chat. Presentation only.
+	if rail != null and rail.on and terminal != null and not terminal.is_chat():
+		terminal.set_style(TerminalPanel.CHAT, true)
 
 
 func _on_rail_skin(_skin: ArtSkin) -> void:

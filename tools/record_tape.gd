@@ -7,7 +7,13 @@ extends SceneTree
 ##
 ##   godot --headless --path . --fixed-fps 60 -s tools/record_tape.gd -- --id=fight
 ##       --session=s1_04_level [--seed=3] [--from=2] [--seconds=6] [--rate=10]
-##       [--answer=<fork>=<change> ...] [--vitals] [--mortal]
+##       [--answer=<fork>=<change> ...] [--vitals] [--mortal] [--only-enemy=<kind>]
+##
+## M64.9 (PLAN v10.5 0.15.4 item 2, the enemy cards' previews): --only-enemy=tank keeps that enemy
+## alone on the tape (every other enemy and every enemy shot dropped; the player and its shots kept).
+## The window then starts when that enemy first shows (--from is ignored) and the bot stands still and
+## holds its fire through it (BotInput's afk probe), so the card shows the enemy walking, charging or
+## popping at the player rather than dying at once.
 ##
 ## M62b: --vitals also samples the HUD's reading (RailState: hp, the dash, the count) into the
 ## tape's `vitals`, for the HUD cards' overlay. --mortal plays the bot mortal (it can take hits, so
@@ -41,6 +47,7 @@ var with_vitals := false
 var mortal := false
 var with_genre := false   ## M63a: --genre
 var scan := false         ## M63a: --scan
+var only_enemy := ""       ## M64.9: --only-enemy=<kind>
 ## M63a: the moments seen so far: [{f, kind, text, t}], and the run log / pickups / reload read last.
 var _moments: Array[Dictionary] = []
 var _log_seen := 0
@@ -72,6 +79,8 @@ func _run() -> void:
 			mortal = true
 		elif arg == "--genre":
 			with_genre = true
+		elif arg.begins_with("--only-enemy="):
+			only_enemy = arg.trim_prefix("--only-enemy=")
 		elif arg == "--scan":
 			scan = true
 			with_genre = true
@@ -127,7 +136,20 @@ func _run() -> void:
 	var frames := 0
 	var bot: GDScript = load("res://tools/bot_runs.gd")
 	var meters := PackedFloat32Array()
-	while run_state.game_time < from_s + seconds and frames < int((from_s + seconds) * 60.0 * 4.0):
+	if only_enemy != "":
+		from_s = 1.0e9   # M64.9: set when the enemy shows
+	var limit := 60.0 * 60.0 * 4.0
+	while run_state.game_time < from_s + seconds and frames < int(limit):
+		if only_enemy != "" and from_s > 1.0e8:
+			for e: Node in get_nodes_in_group(&"enemy"):
+				var rec := _record(e as Node2D, &"enemy") if e is Node2D else {}
+				if not rec.is_empty() and only_enemy in String(rec.kind):
+					from_s = run_state.game_time + 0.1
+					next_at = from_s
+					(game.player.get(&"input") as Object).set(&"probe", &"afk")
+					tape.source = "%s seed %d, %.1f-%.1f s, %s alone, the player still" % [session_id, run_seed,
+							from_s, from_s + seconds, only_enemy]
+					break
 		if with_genre:
 			_note_moments(game, run_state, cams.size())
 		_pick(game, bot, run_state)
@@ -162,6 +184,8 @@ func _run() -> void:
 					var rec := _record(e as Node2D, g)
 					if rec.is_empty():
 						continue
+					if only_enemy != "" and (g == &"enemy_projectile" or (g == &"enemy" and not only_enemy in String(rec.kind))):
+						continue   # M64.9: that enemy alone
 					var key: String = rec.kind
 					if not kind_index.has(key):
 						kind_index[key] = kinds.size()

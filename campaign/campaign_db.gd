@@ -176,6 +176,12 @@ func problems(c: CampaignDef = campaign) -> Array[String]:
 			# asks it again (S4 the enemy, S7 the genre, S9 the layout) asks only a save that never played
 			# the chapter (an older one, a jump): an answered fork is never asked.
 			replaced = replaced or (other != null and other.road == &"both" and s.road == &"")
+			# M64.9: the newcomer's road asks the genre at its own place (the third tryout's end), as
+			# the gameplay branch did: a later numbered session (S7) asks only a save that never did.
+			replaced = replaced or (other != null and other.road == SessionDef.NEWCOMER and s.road == &"")
+			# M64.9: a series fork (the tryouts) is asked once in each chapter that lists it, by design.
+			var sf := ChangeDB.get_fork(f)
+			replaced = replaced or (sf != null and sf.series)
 			if forks.has(f) and not replaced and not (other != null and other.road != &"" and s.road != &"" and other.road != s.road):
 				out.append("campaign: fork %s is asked twice (%s, %s)" % [f, forks[f], s.id])
 			forks[f] = s.id
@@ -189,8 +195,9 @@ func problems(c: CampaignDef = campaign) -> Array[String]:
 		var next := c.sessions[i + 1]
 		if s == null or next == null:
 			continue
-		if s.item != &"":
+		if s.item != &"" or s.is_show():
 			continue   # M63b: an item chapter's next one follows the save's order; its adds carry (carried_basics)
+			# M64.9: a tryout's adds are its genre's own (each tryout starts fresh), as the show's
 		for cue in s.cue_list():
 			# M45a: a path's own basic (PathDef.basics) is per path and per session: each
 			# session adds it again, so it does not carry.
@@ -409,13 +416,21 @@ func _due(s: SessionDef, shipping: Array[StringName] = []) -> bool:
 ## passed B6 before X1, a tool's jump), so a look always lands before S9. `shipping`: change ids
 ## about to ship with the session being completed (its road is not in the save yet).
 func on_road(s: SessionDef, shipping: Array[StringName] = []) -> bool:
-	if s == null or s.road == &"" or s.road == &"both":
-		return true   # M63a: `both`, the gameplay branch's chapter, plays on either road
+	if s == null or s.road == &"":
+		return true
 	var first := road_first()
 	for id in shipping:
 		var c := ChangeDB.get_change(id)
 		if c != null and c.kind == &"road" and c.take != null:
 			first = c.take.id
+	# M64.9 (PLAN v10.5 0.15.4): the newcomer's road plays its own chapters and the older ones flagged
+	# `newcomer` (the look, the enemies); the older roads never play the newcomer's.
+	if first == NEWCOMER:
+		return s.on_newcomer_road()
+	if s.road == SessionDef.NEWCOMER:
+		return false
+	if s.road == &"both":
+		return true   # M63a: `both`, the gameplay branch's chapter, plays on either road
 	return (first == &"assets") == (s.road == &"assets")
 
 
@@ -455,6 +470,12 @@ func _stub_era(camp: Dictionary = SaveGame.campaign()) -> bool:
 func chat_style() -> StringName:
 	if campaign == null:
 		return &"raw"
+	# M64.9 (PLAN v10.5 0.15.4 item 4): on the newcomer's road the raw terminal stays until the look's
+	# chapter (the cabinet's morph upgrades it there, GameHost; FLAT at that chapter's end): the chat
+	# once the save has its look (fork_look answered), never at S3.
+	if road_first() == NEWCOMER:
+		var look := ChangeDB.get_fork(&"fork_look")
+		return &"chat" if look != null and look.is_answered() else &"raw"
 	for i in campaign.sessions.size():
 		var s := campaign.sessions[i]
 		if s != null and s.chat == SessionDef.CHAT_UPGRADE:
@@ -463,6 +484,17 @@ func chat_style() -> StringName:
 				return &"chat"
 			return &"raw"
 	return &"raw"
+
+
+## M64.9 (PLAN v10.5 0.15.4 item 4): session s's end ships the chat (DebriefScreen.chat_upgrade): its
+## `chat = upgrade` (S3) on an older road; on the newcomer's road the look's chapter instead (its
+## cabinet morph already upgraded it with a drawn look: then nothing is left to do; FLAT: here).
+func ships_chat(s: SessionDef) -> bool:
+	if s == null:
+		return false
+	if road_first() == NEWCOMER:
+		return s.on_newcomer_road() and &"fork_look" in s.asked_forks()
+	return s.chat == SessionDef.CHAT_UPGRADE
 
 
 ## M47.6b (owner answer, design 10 Q9): the forks of earlier sessions the save finished
@@ -488,10 +520,51 @@ func late_forks(s: SessionDef) -> Array[StringName]:
 ## M61 (PLAN v10 0.10.3, X1): what the save grows first, its fork_road answer: &"assets" (how it
 ## looks), &"gameplay" (how it plays), &"" before B6's ask (or a save that passed it before M61).
 ## M62/M63 route on it.
-static func road_first() -> StringName:
+## M64.9 (PLAN v10.5 0.15.4): with no fork_road answer, NEWCOMER (the newcomer's road: the look, the
+## enemies, the tryouts) unless the save already started the older order (legacy_order(): the
+## gameplay road, &"" as before). An answered fork_road (an older save's ASSETS) keeps its road.
+func road_first() -> StringName:
 	var f := ChangeDB.get_fork(&"fork_road")
 	var c := f.answer() if f != null else null
-	return c.take.id if c != null and c.take != null else &""
+	if c != null and c.take != null:
+		return c.take.id
+	return &"" if legacy_order() else NEWCOMER
+
+
+const NEWCOMER := SessionDef.NEWCOMER
+
+
+## M64.9 (PLAN v10.5 0.15.4, "a save standing in an older chapter keeps its order"): the save stands at,
+## or finished, a session after S3 that the newcomer's road never plays (the genre's G1, the gameplay
+## road's look, the show, S4 to S11 on an older save or a jump). Its `next` and its `done` are read;
+## the finale's cooking stub and the chapters the newcomer's road shares are not counted.
+func legacy_order() -> bool:
+	if campaign == null:
+		return false
+	var camp := SaveGame.campaign()
+	var ids: Array = (camp.get("done", []) as Array).duplicate()
+	ids.append(String(camp.get("next", "")))
+	if not camp.has("next"):   # an M42.2 save: its index in the old order (as _save_index maps it)
+		var old := int(camp.get("index", 0))
+		ids.append(String(M42_2_ORDER[mini(old, M42_2_ORDER.size() - 1)]) if old > 3 else "")
+	var first := _newcomer_start()
+	if first < 0:
+		return true
+	for id: Variant in ids:
+		var at := index_of(StringName(String(id)))
+		var o := session(at)
+		if o == null or at < first or o.on_newcomer_road() or o.is_cooking():
+			continue
+		return true
+	return false
+
+
+## M64.9: the index of the first chapter on the newcomer's road (-1: none).
+func _newcomer_start() -> int:
+	for i in size():
+		if session(i) != null and session(i).road != &"" and session(i).on_newcomer_road():
+			return i
+	return -1
 
 
 ## M62a (PLAN v10 0.10.2 A1-A3): the look the save picked, its fork_look answer: &"pixel", &"flat"
@@ -539,8 +612,14 @@ static func start_order(shipping: Array[StringName] = []) -> Array[StringName]:
 ## M63a (owner 2026-11-29): session s is passed by on the way: the branch chapter that replaced it
 ## (`replaced_by`) is done in the save (S7 after G1's chapter).
 func replaced(s: SessionDef) -> bool:
-	return s != null and s.replaced_by != &"" \
-			and String(s.replaced_by) in (SaveGame.campaign().get("done", []) as Array)
+	if s == null or s.replaced_by == &"":
+		return false
+	if String(s.replaced_by) in (SaveGame.campaign().get("done", []) as Array):
+		return true
+	# M64.9: on the newcomer's road the chapter that replaced it never plays (the genre's G1 and show,
+	# the gameplay road's look): the newcomer's own chapters stand for it, so it is passed by too.
+	var by := get_session(s.replaced_by)
+	return by != null and by.road != &"" and not by.on_newcomer_road() and road_first() == NEWCOMER
 
 
 # --- M63b: the gameplay items (PLAN v10 0.10.2 G3-G6) --------------------------------
@@ -561,7 +640,7 @@ func item_chapters(c: CampaignDef = campaign) -> Array[SessionDef]:
 ## slow spawner, no ending (a death respawns it), its intro the road-end lines. `roam` marks it.
 func roam_session(cooking_def: SessionDef) -> SessionDef:
 	var r := cooking_def.duplicate() as SessionDef
-	var show := item_chapter(&"genre")
+	var show := genre_chapter()
 	r.roam = true
 	r.cooking = PackedStringArray()
 	r.flow = true
@@ -600,6 +679,16 @@ const ROAM_INTRO := ["happy: that's your game. a small one, but yours.",
 const ROAM_RESUME := ["happy: you're back. the finale's still cooking. the game's yours meanwhile."]
 const ROAM_CUES := ["at 90: say thinking: still building. the boss has a face now. no body yet.",
 		"at 240: say happy: still here? good. it's nice having a player."]
+
+
+## M64.9: the chapter the road's end takes its genre from: on the newcomer's road the one that places
+## the chosen genre's pieces (its path fork:fork_path, after the tryouts), else the genre's show.
+func genre_chapter() -> SessionDef:
+	if road_first() == NEWCOMER:
+		for s in campaign.sessions:
+			if s != null and s.road == SessionDef.NEWCOMER and s.path == &"fork:fork_path":
+				return s
+	return item_chapter(&"genre")
 
 
 ## M63b: the item chapter that builds `item` (a Change.ORDERS take id), or null (YOUR GENRE until
@@ -789,6 +878,8 @@ func plays(s: SessionDef) -> bool:
 	if s.off_road:
 		return String(s.id) in (SaveGame.campaign().get("done", []) as Array)   # M64.2: only if it was played
 	if s.replaced_by != &"":
+		if road_first() == NEWCOMER and replaced(s):   # M64.9: passed by on the newcomer's road
+			return String(s.id) in (SaveGame.campaign().get("done", []) as Array)
 		return not plays(get_session(s.replaced_by))
 	var done := SaveGame.campaign().get("done", []) as Array
 	if String(s.id) in done or not _replaces_some(s):
@@ -898,7 +989,8 @@ func opening_due() -> bool:
 ## in the save's G2 order).
 const BEATS: Array[String] = ["o4_joy", "b1_square", "b2_movement", "b3_enemies", "b4_fix", "b5_again",
 		"b6_gun", "x1_road", "a1_style", "a2_land", "a3_like", "a4_hud", "a5_hud_land", "a6_done",
-		"g1_genre", "g2_start", "g3_enemies", "g4_map", "g5_dash", "g6_genre"]
+		"g1_genre", "g2_start", "g3_enemies", "g4_map", "g5_dash", "g6_genre",
+		"t1_explore", "t2_tryout", "t3_tryout", "t4_tryout", "t5_genre_hud"]
 
 
 ## M60b: where beat `id` sits in BEATS (-1: none or unknown).
@@ -1013,6 +1105,13 @@ func answer_fork(fork_id: StringName, change_id: StringName) -> bool:
 	if not change_id in f.options or ChangeDB.get_change(change_id) == null:
 		push_warning("%s is not an option of %s (%s)" % [change_id, fork_id, f.options])
 		return false
+	if f.series:   # M64.9: a place, unless placed; the last one left follows the second pick
+		if not f.is_answered() and not SaveGame.has_shipped(change_id):
+			SaveGame.ship(change_id, GameVersion.PATCH)
+			var rest := f.unplaced()
+			if rest.size() == 1 and f.changes().size() > 1:
+				SaveGame.ship(rest[0].id, GameVersion.PATCH)
+		return true
 	if not f.is_answered():
 		SaveGame.ship(change_id, GameVersion.PATCH)
 		var c := ChangeDB.get_change(change_id)
@@ -1047,15 +1146,20 @@ func answer_earlier_forks(id: StringName) -> void:
 	var i := index_of(id)
 	if i < 0:
 		return
+	# M64.9: a jump to a chapter of the newcomer's road answers that road's earlier asks too (the
+	# tryouts' places, the genre), never the look; a jump anywhere else answers them never.
+	var to_newcomer := session(i).road == SessionDef.NEWCOMER
 	for j in i:
-		if session(j).road != &"" and session(j).item == &"":
+		var new_road := to_newcomer and session(j).road == SessionDef.NEWCOMER
+		if session(j).road != &"" and session(j).item == &"" and not new_road:
 			continue   # M62a: a jump picks no look (the session's own skin plays, as before v10)
 		for f in session(j).asked_forks():
 			var fork := ChangeDB.get_fork(f)
 			if session(j).item != &"" and _numbered_asker(f) != null:
 				continue   # M63b: a gameplay item's fork a numbered session asks is left to it (S4, S9)
 			if fork != null and not fork.is_answered() and not fork.changes().is_empty():
-				answer_fork(f, fork.changes()[0].id)
+				var first: Change = fork.unplaced()[0] if fork.series else fork.changes()[0]
+				answer_fork(f, first.id)
 	answer_forks(session(i))
 
 
@@ -1162,6 +1266,14 @@ func line_context(s: SessionDef, outcome: StringName = &"", hits := -1, events: 
 			"events": events, "dash": Unlocks.dash_answer(), "dash_aim": Unlocks.dash_aim_answer(),
 			"attempts_by_session": SaveGame.campaign().attempts, "looked": look_pick() != &"",
 			"seen": (SaveGame.campaign().events_seen as Array).duplicate()}
+	# M64.9: a tryout's `answer:path_<id>` lines read the genre it tries (the show's own cues, unchanged),
+	# as if that genre were picked; nothing is shipped.
+	if s != null and s.tryout_slot > 0:
+		var tried := s.resolve(&"path")
+		if tried != &"" and not StringName("path_%s" % tried) in (ctx.shipped as Array):
+			var shipped: Array = (ctx.shipped as Array).duplicate()
+			shipped.append(StringName("path_%s" % tried))
+			ctx.shipped = shipped
 	if outcome != &"":
 		ctx.outcome = outcome
 		ctx.moved_on = moved_on

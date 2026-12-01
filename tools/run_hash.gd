@@ -97,7 +97,14 @@ var hud_genre := &""                ## --hud-genre (M62c)
 ## any more) and leaves out the off-road sessions (s1_map, S4), which keep their cold runs here.
 const CAMPAIGN_SESSIONS: Array[StringName] = [&"s1_00_nothing", &"s1_01_move", &"s1_02_enemies",
 		&"s1_03_shooting", &"s1_look", &"s1_genre", &"s1_dash", &"s1_enemies", &"s1_map", &"s1_look_late",
-		&"s1_genre_show", &"s1_04_level", &"s1_05_wrong", &"s1_06_playground"]
+		&"s1_genre_show", &"s1_explore", &"s1_tryout_1", &"s1_tryout_2", &"s1_tryout_3", &"s1_genre_hud",
+		&"s1_04_level", &"s1_05_wrong", &"s1_06_playground"]
+## M64.9 (PLAN v10.5 0.15.4): + the newcomer's road (s1_explore, the three tryouts, s1_genre_hud). A
+## chain with no --answer=fork_road= plays that road (S3, the look, the enemies, the tryouts, P4);
+## --answer=fork_road=road_gameplay (or road_assets) plays an older save's order. The tryouts' order
+## is fixed (each ask takes its first card left: Arcade, Auto, Survival), the genre is the seed's
+## (fork_path's live ask, as G1's), the enemies the seed's one (fork_enemy +1); a many ask takes a
+## "+" list as one answer (--answer=fork_enemy=enemy_tank+enemy_bomber).
 const CAMPAIGN_SECONDS := 300
 
 
@@ -544,6 +551,7 @@ func _seed_ids(db: Node, _run_seed: int) -> Array[StringName]:
 	var change_db: Node = root.get_node("ChangeDB")
 	# M64.8 (PLAN v10.4 0.15.3 item 1): S3 no longer asks fork_road, so every seed takes the gameplay
 	# road; only an --answer=fork_road= (an older save's answer, shipped before the run) picks one.
+	var newcomer := not answers.has(&"fork_road")   # M64.9: the newcomer's road unless one is named
 	var road_id: StringName = answers.get(&"fork_road", &"road_gameplay")
 	var road: Resource = change_db.call(&"get_change", road_id)
 	var assets: bool = road != null and road.get(&"take") != null and road.get(&"take").get(&"id") == &"assets"
@@ -553,6 +561,12 @@ func _seed_ids(db: Node, _run_seed: int) -> Array[StringName]:
 		var r: StringName = s.get(&"road")
 		if bool(s.get(&"off_road")):
 			continue   # M64.2: out of the flow (the map's chapter, S4): cold runs only
+		if newcomer:
+			if r == &"" or bool(s.call(&"on_newcomer_road")):
+				out.append(id)
+			continue
+		if r == &"newcomer":
+			continue
 		if r == &"" or r == &"both" or (r == &"assets") == assets:   # M63a: `both` plays on either road
 			out.append(id)
 	var kept: Array[StringName] = []
@@ -592,9 +606,27 @@ func _answer_more(save: GDScript, session: Resource) -> void:
 			continue   # M61: a live ask takes its --answer= on a tick (_answer_asks)
 		for c: Resource in f.call(&"changes"):
 			(save.call(&"state").shipped as Array).erase(String(c.get(&"id")))
-		save.call(&"ship", answers[fork_id], &"patch")
-	if String(session.get(&"path")).begins_with("fork:"):
-		var f: Resource = change_db.call(&"get_fork", StringName(String(session.get(&"path")).trim_prefix("fork:")))
+		for one: String in String(answers[fork_id]).split("+"):   # M64.9: a many fork's "+" list
+			save.call(&"ship", StringName(one), &"patch")
+	var path := String(session.get(&"path"))
+	if path.begins_with("fork:") and "@" in path:
+		# M64.9: a tryout (fork:fork_tryout@n): the first n places in the fixed order (the asks'
+		# own: option order, or an --answer=fork_tryout=a,b list), the last one implied.
+		var f: Resource = change_db.call(&"get_fork", StringName(path.trim_prefix("fork:").get_slice("@", 0)))
+		var n := path.get_slice("@", 1).to_int()
+		if f != null and bool(f.get(&"series")):
+			var order: Array[StringName] = []
+			for id: String in answer_seq.get(f.get(&"id"), PackedStringArray()):
+				order.append(StringName(id))
+			for c: Resource in f.call(&"changes"):
+				if not c.get(&"id") in order:
+					order.append(c.get(&"id"))
+			for i in mini(n, order.size()):
+				save.call(&"ship", order[i], &"patch")
+			if n == order.size() - 1:
+				save.call(&"ship", order[n], &"patch")
+	elif path.begins_with("fork:"):
+		var f: Resource = change_db.call(&"get_fork", StringName(path.trim_prefix("fork:")))
 		if f != null and f.call(&"answer") == null:
 			save.call(&"ship", (f.call(&"changes") as Array)[0].get(&"id"), &"patch")
 	if hud_style != &"" and change_db.call(&"get_change", StringName("hud_%s" % hud_style)) != null:
@@ -669,6 +701,22 @@ func _answer_asks(game: Node) -> void:
 	# posmod(floor(seed / 2^k) + offset, n). k = 0 and no unbuilt card: M61's rule, unchanged.
 	var k := int(asks.call(&"times_asked", id)) - 1
 	var seq: PackedStringArray = answer_seq.get(id, PackedStringArray())
+	# M64.9: a many ask (fork_enemy) takes a "+" list as one answer.
+	var named: String = seq[k] if k < seq.size() else (String(answers[id]) if seq.is_empty() and k == 0 and answers.has(id) else "")
+	if bool(f.get(&"many")) and "+" in named:
+		if bool(asks.call(&"answer_ids", Array(named.split("+")))):
+			return
+	if bool(f.get(&"series")):
+		# M64.9: the tryouts' order is fixed: the --answer= list's next place still open, else the
+		# first card left (option order).
+		var left: Array = _tool_pickable(asks.call(&"pickable"))
+		for id_s: String in seq:
+			for c: Resource in left:
+				if String(c.get(&"id")) == id_s:
+					asks.call(&"answer", (asks.get(&"options") as Array).find(c))
+					return
+		asks.call(&"answer", (asks.get(&"options") as Array).find(left[0]))
+		return
 	if k < seq.size() and bool(asks.call(&"answer_id", StringName(seq[k]))):
 		return
 	if seq.is_empty() and k == 0 and answers.has(id) and bool(asks.call(&"answer_id", answers[id])):

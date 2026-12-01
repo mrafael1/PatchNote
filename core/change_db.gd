@@ -247,7 +247,7 @@ func problems(c: Change) -> Array[String]:
 		out.append("Order change '%s' has no take naming an item (%s)" % [c.id, Change.ORDERS])
 	if c.take != null and c.take.tape != &"" and Tape.named(c.take.tape) == null:
 		out.append("Change '%s' names a missing tape '%s'" % [c.id, c.take.tape])
-	if c.kind == &"path" and (c.take == null or not PathDB.has(c.take.id)):
+	if c.kind in [&"path", &"tryout"] and (c.take == null or not PathDB.has(c.take.id)):
 		out.append("Path change '%s' has no take naming a path (%s)" % [c.id, PathDB.ids()])
 	if c.kind == &"layout" and (c.take == null or not c.take.preset is StageSet):
 		out.append("Layout change '%s' has no take with a stage set" % c.id)

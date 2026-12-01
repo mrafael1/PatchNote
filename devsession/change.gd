@@ -26,8 +26,11 @@ extends Resource
 ## the last ask (perfect / rework) or the part to rework; its take's id is in HUD_PASSES. Like a
 ## `like`, it ships nothing (FlowAsks.shipped_picks leaves it out): where the pieces sit is the
 ## player's settings.
+## tryout: a genre to try (PLAN v10.5 0.15.4 item 3, fork_tryout, M64.9): its take's id is a PathDB id. Its
+## places ship in the player's order (Fork.series); the tryout chapters play them (SessionDef.path
+## "fork:fork_tryout@n"). It adds no changelog line: the genre itself ships at "which one is your game?".
 const KINDS: Array[StringName] = [&"patch", &"enemy", &"look", &"basic", &"stages", &"mascot", &"dash",
-		&"dash_aim", &"path", &"layout", &"hud", &"road", &"skin", &"like", &"order", &"hud_pass"]
+		&"dash_aim", &"path", &"layout", &"hud", &"road", &"skin", &"like", &"order", &"hud_pass", &"tryout"]
 ## M64.3: the HUD passes' answers.
 const HUD_PASSES: Array[StringName] = [&"confirm", &"perfect", &"rework", &"base", &"player", &"genre"]
 ## M63a (PLAN v10 0.10.2 G2): the gameplay branch's four items, as "where do we start?" names them.

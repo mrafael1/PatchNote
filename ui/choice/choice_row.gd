@@ -26,6 +26,8 @@ extends CanvasLayer
 
 signal confirmed(index: int)
 signal previewed(index: int)
+## M64.9 (PLAN v10.5 0.15.4 item 2): a many ask's answer, the cards toggled on (option order), once.
+signal confirmed_many(indices: Array[int])
 
 const LAYER := 74     ## over the HUD (50), the mascot (60) and the pick panel (72), under the debrief (95)
 const PAUSE := &"preview"
@@ -44,6 +46,11 @@ var question := ""
 var options: Array[Change] = []
 var marks := {}   ## M62a: change id -> &"current" / &"unbuilt"
 var titles := {}  ## M63a: change id -> the name its card shows (FlowAsks.titles), else its own
+## M64.9 (a many ask, fork_enemy): each card toggles on or off (its preview's key adds it or takes it
+## out); CONFIRM (a button under the cards, or Enter) answers with every card on, once one is.
+var multi := false
+var picked: Array[bool] = []
+var confirm_button: Button
 var expanded := -1
 var input_delay := INPUT_DELAY   ## tests set 0
 var cards: Array[ChoiceCard] = []
@@ -120,6 +127,22 @@ func _ready() -> void:
 	_hint.add_theme_constant_override(&"outline_size", 6)
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(_hint)
+	# M64.9: a many ask's CONFIRM (hidden otherwise), between the cards and the hint.
+	var holder := CenterContainer.new()
+	holder.name = "Confirm"
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(holder)
+	column.move_child(holder, _hint.get_index())
+	confirm_button = Button.new()
+	confirm_button.name = "ConfirmButton"
+	confirm_button.text = "CONFIRM"
+	confirm_button.custom_minimum_size = Vector2(220, 40)
+	confirm_button.focus_mode = Control.FOCUS_NONE
+	confirm_button.visible = false
+	confirm_button.pressed.connect(func() -> void:
+		if ready_for_input():
+			confirm_many())
+	holder.add_child(confirm_button)
 	_ink = Control.new()
 	_ink.name = "Ink"
 	_ink.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -140,11 +163,15 @@ func _exit_tree() -> void:
 ## Shows the question and its cards (static, nothing expanded). M62a: `p_marks` (change id ->
 ## &"current" or &"unbuilt", FlowAsks.marks) stamps cards: CURRENT (the last pick of this fork), or
 ## NOT BUILT YET (shown, dimmed, never expanded nor picked).
-func open(p_question: String, p_options: Array[Change], p_marks := {}, p_titles := {}) -> void:
+func open(p_question: String, p_options: Array[Change], p_marks := {}, p_titles := {}, p_multi := false) -> void:
 	question = p_question
 	options = p_options.duplicate()
 	marks = p_marks.duplicate()
 	titles = p_titles.duplicate()
+	multi = p_multi
+	picked.clear()
+	picked.resize(options.size())
+	picked.fill(false)
 	expanded = -1
 	_open = true
 	_done = false
@@ -153,7 +180,8 @@ func open(p_question: String, p_options: Array[Change], p_marks := {}, p_titles 
 	_restyle()
 	_build_cards()
 	_set_big(-1)
-	_hint.text = "%s or click: preview" % " / ".join(_keys())
+	_hint.text = _row_hint()
+	_sync_confirm()
 	_root.visible = true
 
 
@@ -161,6 +189,7 @@ func close() -> void:
 	_open = false
 	expanded = -1
 	_set_big(-1)
+	_sync_confirm()
 	_root.visible = false
 	RunState.set_pause(PAUSE, false)
 
@@ -186,9 +215,68 @@ func press(i: int) -> bool:
 		_hint.text = "%s: not built yet" % String(titles.get(options[i].id, ChoiceCard.title_of(options[i])))
 		return false
 	if expanded == i:
-		return confirm()
+		return toggle(i) if multi else confirm()
 	expand(i)
 	return true
+
+
+## M64.9 (multi): card i goes in or out of the picks; its big card folds back, the row stays open.
+func toggle(i: int) -> bool:
+	if not multi or not _open or _done or i < 0 or i >= options.size() or locked(i):
+		return false
+	picked[i] = not picked[i]
+	collapse()
+	_refresh_marks()
+	_sync_confirm()
+	_hint.text = _row_hint()
+	return true
+
+
+## M64.9 (multi): the cards toggled on, in option order.
+func picked_indices() -> Array[int]:
+	var out: Array[int] = []
+	for i in picked.size():
+		if picked[i]:
+			out.append(i)
+	return out
+
+
+## M64.9 (multi): CONFIRM, with at least one card on: the row folds, the ask applies them (once).
+func confirm_many() -> bool:
+	if not multi or not _open or _done or picked_indices().is_empty():
+		return false
+	_done = true
+	collapse()
+	_hint.text = ""
+	_sync_confirm()
+	confirmed_many.emit(picked_indices())
+	return true
+
+
+func _row_hint() -> String:
+	var h := "%s or click: preview" % " / ".join(_keys())
+	if multi:
+		h += "   ·   Enter: confirm" if not picked_indices().is_empty() else "   ·   pick one, two or all three"
+	return h
+
+
+func _refresh_marks() -> void:
+	for j in cards.size():
+		var m := StringName(marks.get(options[j].id, &""))
+		if multi and j < picked.size() and picked[j]:
+			m = &"picked"
+		cards[j].set_mark(m)
+		cards[j].lit = (j == expanded) or (multi and j < picked.size() and picked[j])
+
+
+## M64.9 (multi): the CONFIRM button shows under the cards, enabled once a card is on.
+func _sync_confirm() -> void:
+	if confirm_button == null:
+		return
+	confirm_button.visible = _open and multi and not _done
+	confirm_button.disabled = picked_indices().is_empty()
+	var n := picked_indices().size()
+	confirm_button.text = "CONFIRM" if n == 0 else "CONFIRM (%d)" % n
 
 
 ## M62a: card i cannot be picked (marked unbuilt).
@@ -307,7 +395,7 @@ func _fit_holder() -> void:
 
 func _set_big(i: int) -> void:
 	for j in cards.size():
-		cards[j].lit = j == i
+		cards[j].lit = j == i or (multi and j < picked.size() and picked[j])
 	if big != null:
 		_big_holder.remove_child(big)
 		big.queue_free()
@@ -321,13 +409,20 @@ func _set_big(i: int) -> void:
 	big = ChoiceCard.new()
 	big.name = "Big"
 	big.room = big_room()
-	big.setup(options[i], i, true, "%s again, Enter or click: pick it   ·   Esc: back" % key,
+	var verb := "pick it"
+	if multi:
+		verb = "take it out" if picked[i] else "add it"
+		big.pick_word = verb.to_upper()
+	big.setup(options[i], i, true, "%s again, Enter or click: %s   ·   Esc: back" % [key, verb],
 			String(titles.get(options[i].id, "")))
 	big.set_mark(StringName(marks.get(options[i].id, &"")))
 	big.lit = true
 	big.pressed.connect(func() -> void:
 		if ready_for_input():
-			confirm())
+			if multi:
+				toggle(i)
+			else:
+				confirm())
 	big.back.connect(collapse)
 	_fit_holder()
 	_big_holder.add_child(big)
@@ -397,7 +492,17 @@ func _input(event: InputEvent) -> void:
 	if expanded >= 0 and event is InputEventKey and event.is_action_pressed(&"ui_accept"):
 		get_viewport().set_input_as_handled()
 		if ready_for_input():
-			confirm()
+			if multi:
+				toggle(expanded)
+			else:
+				confirm()
+		return
+	# M64.9 (multi): Enter with no card open is CONFIRM, once a card is on.
+	if multi and expanded < 0 and event is InputEventKey and event.is_action_pressed(&"ui_accept") \
+			and not picked_indices().is_empty():
+		get_viewport().set_input_as_handled()
+		if ready_for_input():
+			confirm_many()
 		return
 	for i in options.size():
 		if event.is_action_pressed(StringName("choose_%d" % (i + 1))):

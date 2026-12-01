@@ -152,6 +152,8 @@ func test_the_2d_rect_is_1280x720_at_every_k() -> void:
 ## M60b (PLAN v10 0.10.4): S2 has no beat and fork_mascot is not asked; S3's beat (the dash
 ## ask) ships the chat, named for the blob (the default body).
 func test_s2s_beat_asks_the_body_then_ships_the_chat_named_for_it() -> void:
+	# M64.9: an older save (it played the map's old chapter) keeps S3's chat; a newcomer's waits for the look.
+	(SaveGame.campaign().done as Array).append("s1_map")
 	var h := await _hosted(S3)
 	var g := h.game
 	var d := g.debrief

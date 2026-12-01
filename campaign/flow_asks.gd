@@ -82,6 +82,9 @@ var _times := {}   ## fork id -> times opened in this chapter
 var _reworks := {}  ## M64.4: fork id -> true: asked again by a rework (again(id, true))
 var _wait := 0
 var _pending := -1
+var _pending_many: Array[int] = []   ## M64.9: a many fork's picks waiting for the next tick
+## M64.9: the last answer's picks (a many fork's whole set; else the one pick). Main's chat row reads it.
+var last_answer: Array[Change] = []
 var _spawner_was := true
 var _question: Line   ## the open ask's question as queued (dropped if still unsaid at the answer)
 ## M64.3: the pre phase runs (the chapter's pre_forks, before it plays).
@@ -180,6 +183,8 @@ func choices(f: Fork) -> Array[Change]:
 			continue
 		if f.order and picks.has(c):
 			continue   # M63a (G2): an order fork's cards already placed are gone from its row
+		if f.series and (SaveGame.has_shipped(c.id) or picks.has(c)):
+			continue   # M64.9: a series fork's cards already placed (an earlier chapter's) are gone too
 		out.append(c)
 	return out
 
@@ -208,7 +213,7 @@ func titles() -> Dictionary:
 func title_of(c: Change) -> String:
 	if c == null:
 		return ""
-	if c.kind == &"path":
+	if c.kind == &"path" or c.kind == &"tryout":   # M64.9: the tryouts' cards too
 		return ChoiceCard.title_of(c).to_upper()
 	if c.kind == &"order" and c.take != null and c.take.id == &"genre":
 		var g := genre_pick()
@@ -273,9 +278,9 @@ func shipped_picks() -> Array[Change]:
 	for c in picks:
 		if c.kind == &"like" or c.kind == &"hud_pass":   # M64.3: the HUD passes ship nothing
 			continue
-		if c.kind == &"order":
+		if c.kind == &"order" or _keeps_all(c):
 			out.append(c)   # M63a (G2): every place of an order fork ships, in the player's order
-			continue
+			continue   # M64.9: and every pick of a many or series fork (the enemies, the tryouts)
 		var at := -1
 		for i in out.size():
 			if out[i].fork == c.fork:
@@ -285,6 +290,12 @@ func shipped_picks() -> Array[Change]:
 		else:
 			out.append(c)
 	return out
+
+
+## M64.9: change c's fork ships every pick (Fork.many, Fork.series), not only its last one.
+static func _keeps_all(c: Change) -> bool:
+	var f := ChangeDB.fork_of(c)
+	return f != null and (f.many or f.series)
 
 
 ## The RunLoop's question when the chapter's goal is reached: true while the ending must wait
@@ -354,7 +365,7 @@ func is_open() -> bool:
 
 
 ## Answers the open ask with option `index`, on the next tick. False when none is open, the index
-## is not an option, or an answer is already waiting.
+## is not an option, or an answer is already waiting. M64.9: on a `many` fork it picks that one card.
 func answer(index: int) -> bool:
 	if state != OPEN or fork == null or _pending >= 0 or index < 0 or index >= options.size():
 		return false
@@ -363,7 +374,39 @@ func answer(index: int) -> bool:
 	if answer_held():
 		return false   # M64.6: the dash lesson runs inside P3
 	_pending = index
+	_pending_many = [] as Array[int]
 	return true
+
+
+## M64.9 (PLAN v10.5 0.15.4 item 2): answers the open `many` ask with every option in `indices` (1 to
+## all of them, each once; ChoiceRow's CONFIRM, a tool's list), on the next tick, in option order.
+## False as answer() is, or when the fork is not `many` or the list is empty or holds a bad index.
+func answer_many(indices: Array[int]) -> bool:
+	if state != OPEN or fork == null or not fork.many or _pending >= 0 or indices.is_empty() or answer_held():
+		return false
+	var list: Array[int] = []
+	for i in indices:
+		if i < 0 or i >= options.size() or options[i].unbuilt or list.has(i):
+			return false
+		list.append(i)
+	list.sort()
+	_pending = list[0]
+	_pending_many = list
+	return true
+
+
+## M64.9: answer_many by change ids (tools' --answer=fork_enemy=a,b). False if any id is not a card.
+func answer_ids(change_ids: Array) -> bool:
+	var list: Array[int] = []
+	for id: Variant in change_ids:
+		var at := -1
+		for i in options.size():
+			if options[i].id == StringName(String(id)):
+				at = i
+		if at < 0:
+			return false
+		list.append(at)
+	return answer_many(list)
 
 
 ## Answers the open ask with the option whose id is `change_id` (tools' --answer=).
@@ -404,8 +447,10 @@ func _physics_process(_delta: float) -> void:
 		OPEN:
 			if _pending >= 0:
 				var i := _pending
+				var many := _pending_many.duplicate()
 				_pending = -1
-				_apply(i)
+				_pending_many = [] as Array[int]
+				_apply(i, many)
 				return
 			if answer_held():
 				return   # M64.6: the open ask's clock waits for the dash lesson
@@ -456,13 +501,23 @@ func _open(f: Fork) -> void:
 	ask_opened.emit(f)
 
 
-func _apply(index: int) -> void:
+func _apply(index: int, many: Array[int] = []) -> void:
 	var f := fork
 	var c: Change = options[index]
-	picks.append(c)
-	asked.append({"fork": String(f.id), "pick": String(c.id),
+	last_answer = [] as Array[Change]
+	if many.size() > 1:   # M64.9: a many fork's whole set, in option order (c is the first)
+		for i in many:
+			picks.append(options[i])
+			last_answer.append(options[i])
+	else:
+		picks.append(c)
+		last_answer.append(c)
+	var pick_ids: Array[String] = []
+	for p in last_answer:
+		pick_ids.append(String(p.id))
+	asked.append({"fork": String(f.id), "pick": ",".join(pick_ids),
 			"open_s": snappedf(open_ticks / float(Engine.physics_ticks_per_second), 0.01), "previews": previews})
-	RunState.log_event(&"ask_answered", {"fork": String(f.id), "pick": String(c.id)})
+	RunState.log_event(&"ask_answered", {"fork": String(f.id), "pick": ",".join(pick_ids)})
 	fork = null
 	options = []
 	state = WAIT
@@ -472,6 +527,10 @@ func _apply(index: int) -> void:
 			again(f.id)
 		elif left.size() == 1:
 			picks.append(left[0])
+	if f.series:   # M64.9: the last genre left to try is placed by itself with the second pick
+		var rest := choices(f)
+		if rest.size() == 1 and f.changes().size() > 1:
+			picks.append(rest[0])
 	answered.emit(f, c)   # M62a: LookBeats lands the look or queues the next ask here
 	var more := next_fork() != null
 	if session_runner != null:

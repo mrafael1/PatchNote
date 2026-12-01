@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="SessionDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/session_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"s1_genre_hud"
+stage = 1
+title = "Your genre's hud"
+basics = Array[StringName]([&"movement", &"shooting", &"enemies", &"health", &"hits"])
+enemies = Array[StringName]([&"chaser", &"shooter", &"fork:fork_enemy"])
+path = &"fork:fork_path"
+weapons = Array[StringName]([&"pistol", &"shotgun", &"laser", &"orbit"])
+spawn_after = 100000.0
+goal = &"clear"
+goal_value = 1.0
+enemy_total = 0
+face = true
+intro = PackedStringArray("answer:path_arsenal proud: arcade. good pick. its pieces go on the hud now.", "answer:path_auto proud: auto. good pick. its pieces go on the hud now.", "answer:path_survival proud: survival. good pick. its pieces go on the hud now.")
+flow = true
+pre_forks = Array[StringName]([&"fork_hud_genre", &"fork_hud_check"])
+beats = PackedStringArray("t5_genre_hud")
+resume = PackedStringArray("happy: you're back. your genre's pieces are still on the table.")
+road = &"newcomer"
+bump = &"patch"
+notes = PackedStringArray("The genre's pieces on the hud")

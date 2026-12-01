@@ -251,7 +251,7 @@ func test_a_save_from_before_x1_and_the_m43_file_still_load() -> void:
 	for id in BASICS.slice(0, 3):
 		_done(id)
 	assert_eq(CampaignDB.current().id, S3)
-	assert_eq(CampaignDB.road_first(), &"")
+	assert_eq(CampaignDB.road_first(), SessionDef.NEWCOMER, "M64.9: a save at S3 is the newcomer's")
 	# The owner-shaped M43 file (session structure): it loads; nothing of the road is in it.
 	var text := FileAccess.get_file_as_string("res://tests/gut/save_m43_owner_shape.json")
 	var data: Variant = JSON.parse_string(text)

@@ -56,9 +56,13 @@ func _game(id: StringName) -> Main:
 	return game
 
 
-func _live(id: StringName) -> GameHost:
+func _live(id: StringName, old_order := false) -> GameHost:
 	Telemetry.log_path = TEST_LOG
 	SaveGame.go_inert()
+	if old_order:
+		# M64.9: an older save (it played the map's old chapter): it keeps the order it started, so
+		# S3 still ships the chat there (on the newcomer's road the chat waits for the look).
+		(SaveGame.campaign().done as Array).append("s1_map")
 	SaveGame.set_campaign_beat(Opening.DONE_BEAT)
 	CampaignDB.active = true
 	assert_true(CampaignDB.jump_to(id))
@@ -177,7 +181,7 @@ func test_b6_asks_the_road_then_the_dash() -> void:
 
 func test_the_road_is_saved_and_never_a_late_fork() -> void:
 	SaveGame.go_inert()
-	assert_eq(CampaignDB.road_first(), &"")
+	assert_eq(CampaignDB.road_first(), SessionDef.NEWCOMER, "M64.9: a fresh save is the newcomer's")
 	for id in [&"s1_00_nothing", &"s1_01_move", &"s1_02_enemies", S3]:
 		CampaignDB.complete(CampaignDB.get_session(id))
 	assert_false(&"fork_road" in CampaignDB.late_forks(CampaignDB.get_session(S4)),
@@ -426,7 +430,7 @@ func test_the_road_ends_in_the_game_a_live_host_roams_the_finale() -> void:
 ## lines are said, so the road question is the first thing in the new window.
 func test_a_live_b6_upgrades_the_chat_before_x1() -> void:
 	_with_x1()
-	var h := await _live(S3)
+	var h := await _live(S3, true)
 	var g := h.game
 	assert_true(g.upgrade_first(RunState.session), "S3 ships the chat")
 	await _kill_the_three(g)
@@ -463,7 +467,7 @@ func test_a_live_b6_upgrades_the_chat_before_x1() -> void:
 
 func test_a_live_b6_ships_the_chat_after_its_asks_then_s4_swaps_in() -> void:
 	_with_x1()
-	var h := await _live(S3)
+	var h := await _live(S3, true)
 	var g := h.game
 	await _kill_the_three(g)
 	# M62a: GAMEPLAY (ASSETS now leads to the look's chapter, s1_look). M63b: X1 alone.

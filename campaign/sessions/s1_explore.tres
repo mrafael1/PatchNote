@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="SessionDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/session_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"s1_explore"
+stage = 1
+title = "Three games"
+basics = Array[StringName]([&"movement", &"shooting", &"enemies", &"health", &"hits"])
+enemies = Array[StringName]([&"chaser"])
+goal = &"clear"
+goal_value = 1.0
+enemy_total = 0
+face = true
+cues = PackedStringArray("at 0.5: say happy: ok. now the game itself.", "at 3.5: say thinking: i've got three ideas. you play each one, then you pick.")
+flow = true
+beats = PackedStringArray("t1_explore")
+resume = PackedStringArray("happy: you're back. we were picking a game to try.")
+road = &"newcomer"
+fork = &"fork_tryout"
+questions = {
+"fork_tryout": "three games in my head. which one do we explore first?"
+}
+bump = &"patch"
+notes = PackedStringArray("Three games to try")
+after_pick = PackedStringArray("happy: good. loading it.")

@@ -162,7 +162,8 @@ static func busy_seconds(text: String) -> float:
 ## never a wall clock), and while one is spoken no cue fires: the script waits for the AI, and its
 ## `at` times move on by the ticks held (script_clock). Elsewhere speech keeps its real-time queue.
 func paced() -> bool:
-	return session != null and session.item != &"" and not muted
+	# M64.9: a tryout too, and every chapter of the newcomer's road (its ask waits for its lines)
+	return session != null and (session.item != &"" or session.road == SessionDef.NEWCOMER) and not muted
 
 
 ## The physics ticks a paced line holds the stage: the mascot's typing (Settings.type_cps's default
@@ -294,7 +295,7 @@ func _physics_process(_delta: float) -> void:
 ## enemies alive (-1: no set, or the free play has not started).
 func set_left() -> int:
 	var sp: Variant = genre.get(&"spawner") if genre != null else null
-	if not sp is Spawner or (sp as Spawner).budget < 0 or (session != null and session.item == &"genre" and not free_play):
+	if not sp is Spawner or (sp as Spawner).budget < 0 or (session != null and session.is_show() and not free_play):
 		return -1
 	var s := sp as Spawner
 	return maxi(0, s.budget - s.spawned) + RunLoop.enemies_left() + pending_spawns()

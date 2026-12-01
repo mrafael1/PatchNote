@@ -22,10 +22,11 @@ const ALL: Array[String] = ["basic_movement", "basic_world", "dash_classic", "da
 		"patch_echo", "patch_elite", "patch_horde_mode", "patch_hunter", "patch_magnet",
 		"patch_motion_time", "patch_orbit", "patch_well", "path_arsenal", "path_auto", "path_survival",
 		"road_assets", "road_gameplay",   # M61: fork_road (X1) answers
-		"stages_breakout", "stages_gauntlet", "stages_shifting"]
+		"stages_breakout", "stages_gauntlet", "stages_shifting",
+		"try_arsenal", "try_auto", "try_survival"]   # M64.9: fork_tryout's answers
 const FORKS: Array[String] = ["fork_dash", "fork_dash_aim", "fork_enemy", "fork_hud", "fork_hud_base", "fork_hud_check", "fork_hud_genre", "fork_hud_keep", "fork_hud_player",
 		"fork_hud_rework", "fork_layout", "fork_like", "fork_look", "fork_mascot", "fork_path",
-		"fork_road", "fork_start", "look_1", "stages"]
+		"fork_road", "fork_start", "fork_tryout", "look_1", "stages"]   # M64.9: fork_tryout
 ## The questions the v6 loop asks (fork_mascot, fork_dash and fork_dash_aim are campaign-only).
 const LOOP_FORKS: Array[String] = ["fork_enemy", "look_1", "stages"]
 ## The in-run patches the AI builds itself, one per IMPLEMENT session.
@@ -149,7 +150,7 @@ func test_the_changes_and_forks_are_valid() -> void:
 	# and in-run patches answer none (the AI builds those itself, owner feedback after M34).
 	for c in ChangeDB.all:
 		var asked := c.kind in [&"look", &"enemy", &"stages", &"mascot", &"dash", &"dash_aim", &"path", &"layout", &"hud", &"road",
-				&"skin", &"like", &"order", &"hud_pass"]
+				&"skin", &"like", &"order", &"hud_pass", &"tryout"]   # M64.9: a tryout's place
 		assert_eq(c.fork != &"", asked,
 				"%s: in a fork only if a look, an enemy, stages, a mascot, a dash, a dash direction, a path (M47), a layout (M50.3c), a HUD (M51), a road (M61), a style or a like (M62a), a place in the order (M63a)" % c.id)
 	assert_eq(DevSession.new_patches_left().map(func(c: Change) -> String: return String(c.id)), NEW_PATCHES,
@@ -693,7 +694,7 @@ func test_no_question_left_but_a_shelf_is_a_rework_only_session() -> void:
 	var rows := DevSession.rework_rows()
 	# M64.3: the HUD passes are never reworked here.
 	assert_eq(rows.map(func(r: Dictionary) -> String: return String((r.fork as Fork).id)),
-			FORKS.filter(func(id: String) -> bool: return not StringName(id) in HudBeats.FORKS))
+			FORKS.filter(func(id: String) -> bool: return not StringName(id) in HudBeats.FORKS and id != "fork_tryout"))   # M64.9: a series never reworks
 	assert_eq((rows[0].to as Array).size(), 2, "fork_enemy: two options on the shelf")
 	assert_true(s.keep())
 	assert_true(SaveGame.version().equals(before), "keep it as it is: no bump")

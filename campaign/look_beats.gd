@@ -62,6 +62,8 @@ func _ready() -> void:
 func busy() -> bool:
 	if session_runner == null:
 		return false
+	if lands == 0 and not session_runner.at_cues_done():
+		return true   # M64.9 (PLAN v10.5 0.15.4 item 1): the chapter's own lines (S3's breathing) come first
 	return _cues.any(func(c: Cue) -> bool: return not session_runner.cue_done(c))
 
 

@@ -312,7 +312,7 @@ func test_only_the_show_adds_it_on_survival_at_the_first_empty_cylinder() -> voi
 	assert_true(Array(show.cues).has("answer:path_survival perfect 1: say proud: perfect. those next two rounds are hot."))
 	for i in CampaignDB.size():
 		var s := CampaignDB.session(i)
-		if s.id == SHOW:
+		if s.id == SHOW or s.tryout_slot > 0:   # M64.9: a tryout plays the show's own cues
 			continue
 		assert_false(&"hot_reload" in s.basics, "%s lists it" % s.id)
 		for c in s.cue_list():
