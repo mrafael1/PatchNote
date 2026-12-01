@@ -117,10 +117,10 @@ func test_the_dock_stands_where_the_ammo_module_was() -> void:
 	var g := dock.gun()
 	assert_eq([g.id, g.name, g.rank, g.tab], [&"revolver", "Revolver", 1, "SIDEARM"])
 	assert_true(ArcadePaint.has_splash(&"revolver"), "its splash art")
-	# In the deck, right of the caption, the tiles side by side.
+	# In the deck, right of the camera, the tiles side by side.
 	var deck: Rect2 = cab.layout.deck
 	assert_true(deck.grow(1.0).encloses(dock.rect()), "the dock in the deck")
-	assert_gt(dock.rect().position.x, (cab.layout.cap as Rect2).end.x - 1.0, "right of the caption")
+	assert_gt(dock.rect().position.x, (cab.layout.host as Rect2).end.x - 1.0, "right of the camera (M64.10: the caption is on the arena)")
 	var rs: Dictionary = dock.tile_rects()
 	var keys := rs.keys()
 	for i in keys.size():

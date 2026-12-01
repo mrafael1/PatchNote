@@ -8,10 +8,13 @@ extends Control
 ## word, not only a colour); a free slot says EMPTY. Between the two slots the fuse link: none
 ## before the fusion basic or off a recipe pair, idle on a pair below the fuse rank, charged
 ## (lit) only when the pair can fuse now.
-## The package: the pack art (up to three stacked), a red xN badge when more than one waits,
-## the kills gauge (k of N to the next pack), the "[F] OPEN ALL" call (live while one waits),
-## "n kills to next" and "n waiting". A click on the pack or the call asks for the packs, as
-## the key does.
+## The package (M64.10, PLAN v10.5 0.15.4, the owner's booster dock mockup): a 16x19 booster per tier
+## that waits, gold then plain side by side, each with its big count ("x1" too; red for plain, dark
+## gold for gold), one dimmed booster when none waits (owner), the "[F] OPEN ALL" call (live while one
+## waits) and under it a six-segment kill gauge that turns gold, with a mini gold booster at its end,
+## while two plain boosters wait (the next pack makes a gold). No "kills to next", no "PACK 1 of 3".
+## A merge plays as the mockup's: slide, squash, a gold pop with sparks (reduce flashing: the slide
+## only). A click on the boosters or the call asks for the packs, as the key does.
 ##
 ## M69b (Arcade's draw shot): once it is live, the holstered slot has a charge ring around it (a dark
 ## track filling orange clockwise from the top while the card in hand fires; full, gold with a halo
@@ -27,8 +30,6 @@ const SLOT_X := 5             ## the first slot's left in the dock (art px)
 const SLOT_W := 47
 const SLOT_H := 42
 const PKG_X := 114            ## the package's left
-const PACK_AT := Vector2(5, 10)   ## the pack art inside it
-const SIDE_X := 44            ## the call and the two lines, right of the pack art
 const SLOTS := 2              ## the bay's width: the hand never shows more
 const DROP_MS := 420
 
@@ -36,14 +37,23 @@ var frame: Node               ## the CabinetFrame
 var _open: Button             ## the click area over the package
 var _stack_seen := -1
 var _drop_at := -100000
-## M64.7 (item 8): the merge slide: the merges seen, when the last one landed, and its tier.
+## M64.7 (item 8): the merges seen and when the last one landed. M64.10: the merge animation (the
+## booster dock mockup): MERGE_MS long, the slide to MERGE_SLIDE_END, the squash to MERGE_SQUASH_END,
+## then the gold's pop with MERGE_SPARKS pixel sparks.
 const MERGE_MS := 800
-const CHIP_W := 18            ## a tier chip (art px), in place of the queue line
-const CHIP_H := 11
+const MERGE_SLIDE_END := 0.45
+const MERGE_SQUASH_END := 0.7
+const MERGE_SPARKS := 10
 var _merges_seen := -1
 var _merge_at := -100000
-var _merge_tier := 1
-var _plats_seen := 0
+## M64.10 (PLAN v10.5 0.15.4, the booster dock mockup): the boosters (16x19 sprites, BOOSTER_SCALE art
+## px a sprite pixel), their place in the package and their gap (art px), the call's gap after them
+## (room for the badges), a gauge segment (art px).
+const BOOSTER_SCALE := 5.0 / 3.0
+const BOOSTER_AT := Vector2(3, 6)
+const BOOSTER_GAP := 7.0
+const CALL_GAP := 9.0
+const GAUGE_SEG := Vector2(6, 4)
 
 
 func _ready() -> void:
@@ -130,11 +140,15 @@ func misfusing() -> bool:
 	return shown() and bool(_hand().misfuse) and (_hand().cards as Array).size() >= 2
 
 
-## The package: {on, waiting, stacked: packs drawn (1..3; one dim pack when none waits), badge:
-## "x3" or "", kills, every, lit: gauge segments of 6, live: the call is live, call, next, queue}.
+## The package: {on, waiting, plain, gold, boosters: [{tier, n, dim, badge}] left to right (gold, then
+## plain; one dim plain booster when none waits), kills, every, lit: gauge segments of 6, goldy: the
+## next pack melts two plain into a gold (the gauge turns gold), live: the call is live, call, slide:
+## the merge's phase (0..1, -1 none), pointing}.
+## M64.10 (PLAN v10.5 0.15.4, the booster dock mockup): a big count on every booster ("x1" too), the
+## gauge under the call with no text, gold and plain side by side; no "kills to next", no chips.
 func package() -> Dictionary:
-	var out := {"on": false, "waiting": 0, "stacked": 1, "badge": "", "kills": 0, "every": 1, "lit": 0, "live": false,
-			"call": "", "next": "", "queue": ""}
+	var out := {"on": false, "waiting": 0, "plain": 0, "gold": 0, "boosters": [], "kills": 0, "every": 1, "lit": 0,
+			"goldy": false, "live": false, "call": "", "slide": -1.0, "pointing": false}
 	if not shown():
 		return out
 	var d := _pack()
@@ -143,131 +157,30 @@ func package() -> Dictionary:
 		return out
 	var n := int(d.get("waiting", d.get("stack", 0)))
 	out.waiting = n
-	out.stacked = clampi(n, 1, 3)
-	out.badge = "x%d" % n if n > 1 else ""
+	var tiers: PackedInt32Array = d.get("tiers", PackedInt32Array([n, 0, 0]))
+	out.plain = tiers[0] if tiers.size() > 0 else n
+	out.gold = (tiers[1] if tiers.size() > 1 else 0) + (tiers[2] if tiers.size() > 2 else 0)   # platinum (a future rule) shows as gold
+	var boosters: Array[Dictionary] = []
+	if int(out.gold) > 0:
+		boosters.append({"tier": BoosterPack.GOLD, "n": int(out.gold), "dim": false, "badge": "x%d" % int(out.gold)})
+	if int(out.plain) > 0:
+		boosters.append({"tier": BoosterPack.PLAIN, "n": int(out.plain), "dim": false, "badge": "x%d" % int(out.plain)})
+	if boosters.is_empty():   # owner (2026-12-01): no booster waits -> one dimmed booster, no count
+		boosters.append({"tier": BoosterPack.PLAIN, "n": 0, "dim": true, "badge": ""})
+	out.boosters = boosters
 	out.kills = int(d.x)
 	out.every = maxi(1, int(d.every))
 	out.lit = clampi(floori(6.0 * out.kills / out.every), 0, 6)
+	out.goldy = int(out.plain) == BoosterPack.merge_at() - 1
 	var st := _stage()
 	out.live = n > 0 and not (st != null and bool(st.get(&"active")))
 	var key := String(d.get("key", ""))
 	out.call = "[%s] OPEN ALL" % key.to_upper() if key != "" else "OPEN ALL"
-	var left := int(d.left)
-	out.next = "%d kill%s to next" % [left, "" if left == 1 else "s"] if left >= 0 else "no more packs"
-	out.queue = "%d waiting" % n if n > 0 else "none yet"
-	# M64.7 (item 8): one chip per tier holding packs (BoosterPack.stack_chips), the merge slide's
-	# phase (0..1, -1 none) and tier, and the AI's pointer at the packs.
-	var tiers: PackedInt32Array = d.get("tiers", PackedInt32Array([n, 0, 0]))
-	out.chips = BoosterPack.stack_chips(tiers)
-	out.merges = int(d.get("golds", 0)) + int(d.get("plats", 0))
-	out.slide = -1.0
 	var since := Time.get_ticks_msec() - _merge_at
 	if since >= 0 and since < MERGE_MS:
 		out.slide = since / float(MERGE_MS)
-	out.slide_tier = _merge_tier
 	out.pointing = bool(d.get("pointing", false))
 	return out
-
-
-## M64.7: chip k's rect (window px), left to right under the package's lines.
-func chip_rect(k: int) -> Rect2:
-	var a := _a()
-	var cr := call_rect()
-	var chips: Array = package().get("chips", [])
-	var x := cr.position.x
-	for i in mini(k, chips.size()):
-		x += (_chip_w(chips[i]) + 1) * a
-	var w := _chip_w(chips[k]) if k < chips.size() else CHIP_W
-	return Rect2(Vector2(x, cr.position.y + 22 * a), Vector2(w, CHIP_H) * a)
-
-
-func _chip_label(ch: Dictionary) -> String:
-	return "%s %d" % [ch.tag, int(ch.n)]
-
-
-## A chip's width (art px): the baked chip in Pixel, the sans label plus its margin in Minimal / Splat.
-func _chip_w(ch: Dictionary) -> int:
-	if CabinetArt.minimal():
-		return ceili(RailFrame.text_w(_chip_label(ch), _chip_size()) / _a()) + 5
-	return ArcadePaint.text_w(_chip_label(ch)) + 6
-
-
-func _chip_size() -> int:
-	return maxi(9, _text_size() - 4)
-
-
-## M64.7: a tier's chip fill in the Pixel kit (a hex for the baked chip).
-func _chip_hex(tier: int) -> String:
-	match tier:
-		BoosterPack.GOLD:
-			return ArcadePaint.GOLD
-		BoosterPack.PLAT:
-			return ArcadePaint.PLAT
-	return ArcadePaint.SLIP
-
-
-## M64.7: a tier's chip colours [fill, ink] in the live look (Pixel's kit hexes, Minimal/Splat's kit).
-func _chip_cols(tier: int) -> Array[Color]:
-	if CabinetArt.minimal():
-		match tier:
-			BoosterPack.GOLD:
-				return [MinimalArt.GOLD, MinimalArt.PAPER_WHITE]
-			BoosterPack.PLAT:
-				return [MinimalArt.PLAT, MinimalArt.PAPER_WHITE]
-		return [MinimalArt.SLEEVE, MinimalArt.INK]
-	match tier:
-		BoosterPack.GOLD:
-			return [CabinetArt.hex(ArcadePaint.GOLD), CabinetArt.hex(ArcadePaint.INK)]
-		BoosterPack.PLAT:
-			return [CabinetArt.hex(ArcadePaint.PLAT), CabinetArt.hex(ArcadePaint.INK)]
-	return [CabinetArt.hex(ArcadePaint.SLIP), CabinetArt.hex(ArcadePaint.INK)]
-
-
-## M64.7: the chips ("GOLD x1 ●●○"), the merge slide (a plain chip melting into the new tier's, 0.8 s;
-## still under reduce flashing: only the new chip's outline) and the pointer over the pack.
-func _draw_chips(pk: Dictionary, still: bool) -> void:
-	var a := _a()
-	var chips: Array = pk.get("chips", [])
-	var size := _chip_size()
-	var slide := float(pk.get("slide", -1.0))
-	for k in chips.size():
-		var ch: Dictionary = chips[k]
-		var r := chip_rect(k)
-		var cols := _chip_cols(int(ch.tier))
-		var landed := slide >= 0.0 and int(ch.tier) == int(pk.slide_tier)
-		if landed and not still:
-			r = r.grow(a * (1.0 - slide))
-		var dots := int(ch.dots)
-		if not CabinetArt.minimal():   # Pixel: the baked chip in the 3x5 capitals
-			var tex := ArcadePaint.chip_tex(_chip_label(ch), maxi(0, dots), int(ch.of) if dots >= 0 else 0,
-					_chip_hex(int(ch.tier)), ArcadePaint.INK)
-			draw_texture_rect(tex, Rect2(r.position, Vector2(tex.get_size()) * (r.size.x / tex.get_width())), false)
-		else:
-			MinimalArt.panel(self, r, 1.5 * a, cols[0], false, false, MinimalArt.INK, a / 3.0)
-			RailFrame.text(self, r.position + Vector2(0, -1.0) * a, _chip_label(ch), size, cols[1], false, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-			for j in (int(ch.of) if dots >= 0 else 0):
-				var dp := r.position + Vector2(r.size.x * 0.5 + (j - (int(ch.of) - 1) * 0.5) * 2.6 * a, r.size.y - 1.8 * a)
-				draw_circle(dp, 0.7 * a, cols[1] if j < dots else Color(cols[1], 0.3))
-		if landed and still:
-			draw_rect(r.grow(a), cols[0], false, a)
-	if slide >= 0.0 and not still and not chips.is_empty():
-		# The melted packs: a plain chip slides from the right edge into the new tier's chip, fading.
-		var to := chip_rect(0)
-		for k in chips.size():
-			if int(chips[k].tier) == int(pk.slide_tier):
-				to = chip_rect(k)
-		var from := to.position + Vector2((CHIP_W + 2) * a * 2.0, 0)
-		var at := from.lerp(to.position, minf(1.0, slide * 1.4))
-		var cols := _chip_cols(BoosterPack.PLAIN if int(pk.slide_tier) == BoosterPack.GOLD else BoosterPack.GOLD)
-		draw_rect(Rect2(at, to.size), Color(cols[0], 1.0 - slide))
-	if bool(pk.get("pointing", false)):
-		# M64.7 (item 6): the AI points at the closed packs: an arrow over the pack art.
-		var pr := pack_rect()
-		var bob := 0.0 if still else roundf(sin(Time.get_ticks_msec() / 120.0) * 2.0) * a
-		var tip := Vector2(pr.get_center().x, pr.position.y - 2 * a + bob)
-		var col := Palette.color(&"pointer")
-		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-5, -7) * a, tip + Vector2(5, -7) * a]), col)
-		draw_rect(Rect2(tip + Vector2(-1.5, -13) * a, Vector2(3, 6) * a), col)
 
 
 ## Asks for the packs (the call's click; the same ask as the key). False when none may open.
@@ -328,17 +241,70 @@ func _draw_rings(sl: Array[Dictionary], bad: bool) -> void:
 			HudKit.draw_charge_ring(self, ring_rect(i), float(d.ring), bool(d.full), ring_glow() if bool(d.full) else 0.0, _a())
 
 
-## The pack art (the top pack of the stack).
-func pack_rect() -> Rect2:
+## M64.10: one booster sprite pixel in screen px (5 at the design size: 80x95 px, as the mockup).
+func booster_px() -> float:
+	return maxf(1.0, roundf(_a() * BOOSTER_SCALE))
+
+
+## M64.10: the mini gold booster at the gauge's end, one sprite pixel in screen px.
+func mini_px() -> float:
+	return maxf(1.0, roundf(_a() / 3.0))
+
+
+## M64.10: booster k's rect (k: its index in package().boosters, left to right).
+func booster_rect(k: int) -> Rect2:
 	var a := _a()
-	return Rect2(origin() + (pkg_at() + PACK_AT) * a, Vector2(ArcadeArt.PACK_META.dock_w, ArcadeArt.PACK_META.dock_h) * a)
+	var bp := booster_px()
+	var size := Vector2(ArcadePaint.BOOSTER_W, ArcadePaint.BOOSTER_H) * bp
+	var at := origin() + (pkg_at() + BOOSTER_AT) * a + Vector2(k * (size.x + BOOSTER_GAP * a), 0)
+	return Rect2(at.round(), size)
 
 
-## The call ("[F] OPEN ALL"): 12 art px tall, as wide as its text.
+## The boosters (every one drawn, the dim one too).
+func pack_rect() -> Rect2:
+	var n := maxi(1, (package().get("boosters", []) as Array).size())
+	var r := booster_rect(0)
+	for k in range(1, n):
+		r = r.merge(booster_rect(k))
+	return r
+
+
+## M64.10: booster k's count badge (its top-right corner, overlapping it).
+func badge_rect(k: int, label: String) -> Rect2:
+	var a := _a()
+	var b := booster_rect(k)
+	var w := RailFrame.text_w(label, _badge_size(), true) + 6.0 * a
+	var h := roundf(_badge_size() * 0.7 + 3.0 * a)
+	return Rect2(Vector2(b.end.x - w + 4.0 * a, b.position.y - 3.0 * a), Vector2(w, h)).abs()
+
+
+func _badge_size() -> int:
+	return CabinetLayout.text_px(3, float(frame.s()))   # big: a third of the booster's height (the mockup's)
+
+
+## The call ("[F] OPEN ALL"): 12 art px tall, as wide as its text, right of the boosters.
 func call_rect() -> Rect2:
 	var a := _a()
 	var w := ceili(RailFrame.text_w(String(package().call), _text_size()) / a) + 8
-	return Rect2(origin() + (pkg_at() + Vector2(SIDE_X, 3)) * a, Vector2(w, 12) * a)
+	var x := pack_rect().end.x + CALL_GAP * a
+	return Rect2(Vector2(x, origin().y + (pkg_at().y + 6) * a), Vector2(w, 12) * a)
+
+
+## M64.10: the kill gauge under the call: six segments (and the mini gold booster when goldy).
+func gauge_rect() -> Rect2:
+	var a := _a()
+	var cr := call_rect()
+	var w := (GAUGE_SEG.x * 6 + 5) * a
+	if bool(package().get("goldy", false)):
+		w += 2.0 * a + ArcadePaint.BOOSTER_W * mini_px()
+	return Rect2(Vector2(cr.position.x, cr.end.y + 5.0 * a), Vector2(w, GAUGE_SEG.y * a))
+
+
+## Segment i of the gauge.
+func seg_rect(i: int) -> Rect2:
+	var a := _a()
+	var g := gauge_rect()
+	return Rect2(g.position + Vector2(i * (GAUGE_SEG.x + 1), 0) * a, GAUGE_SEG * a)
 
 
 ## The whole dock (the hand's bay to the call's right edge).
@@ -346,9 +312,11 @@ func rect() -> Rect2:
 	var r := Rect2(origin(), Vector2(112, SLOT_H) * _a())
 	var pk := package()
 	if bool(pk.on):
-		r = r.merge(pack_rect()).merge(call_rect())
-		for k in (pk.get("chips", []) as Array).size():   # M64.7: the tier chips
-			r = r.merge(chip_rect(k))
+		r = r.merge(pack_rect()).merge(call_rect()).merge(gauge_rect())
+		var bs: Array = pk.boosters
+		for k in bs.size():
+			if String(bs[k].badge) != "":
+				r = r.merge(badge_rect(k, String(bs[k].badge)))
 	return r
 
 
@@ -363,7 +331,7 @@ func _process(_delta: float) -> void:
 	if not on:
 		return
 	var pk := package()
-	_open.visible = bool(pk.on)
+	_open.visible = bool(pk.on) and self_modulate.a > 0.5   # M64.10: not under the open chat (SIDE)
 	if _open.visible:
 		var r := pack_rect().merge(call_rect())
 		_open.position = r.position
@@ -373,16 +341,18 @@ func _process(_delta: float) -> void:
 	if _stack_seen >= 0 and n > _stack_seen:   # a pack landed: it drops onto the stack
 		_drop_at = Time.get_ticks_msec()
 	_stack_seen = n
-	var m := int(pk.get("merges", 0))   # M64.7: a merge landed: the chips slide
+	var d := _pack()
+	var m := int(d.get("golds", 0)) + int(d.get("plats", 0))   # M64.7: a merge landed: M64.10's merge plays
 	if _merges_seen >= 0 and m > _merges_seen:
 		_merge_at = Time.get_ticks_msec()
-		var d := _pack()
-		_merge_tier = BoosterPack.PLAT if int(d.get("plats", 0)) > _plats_seen else BoosterPack.GOLD
 	_merges_seen = m
-	_plats_seen = int(_pack().get("plats", 0))
 	queue_redraw()
 
 
+## Tests and captures: the merge animation at phase `k` (0..1) now.
+func play_merge(k := 0.0) -> void:
+	_merge_at = Time.get_ticks_msec() - int(clampf(k, 0.0, 0.999) * MERGE_MS)
+	queue_redraw()
 # --- Drawing --------------------------------------------------------------------------------------
 
 ## The pixel font's row of 7-px capitals centred in a box `h` art px tall.
@@ -502,56 +472,132 @@ func _draw_minimal_slots(o: Vector2, sl: Array[Dictionary], lk: int, bad: bool, 
 				HORIZONTAL_ALIGNMENT_CENTER, (int(l.next) + SLOT_W) * a)
 
 
-## M66: the pack in Minimal: a paper sleeve with a perforated tear strip, its count, the gauge's
-## six segments.
-func _draw_minimal_pack(po: Vector2, n: int, show: int, lift: float, pk: Dictionary) -> void:
+## M64.10: one booster, `kind` &"plain" / &"gold" / &"dim", in rect `r` (a squash scales `r`); `white`
+## (0..1) blinks it toward white (the merge's pop; never under reduce flashing).
+func _draw_booster(r: Rect2, kind: StringName, white := 0.0) -> void:
+	if CabinetArt.minimal():   # M66 / M67: the vector kit's sleeve in the tier's colour
+		var a := _a()
+		var fill: Color = MinimalArt.SLEEVE_BACK
+		var rule: Color = MinimalArt.INK
+		match kind:
+			&"plain":
+				fill = MinimalArt.DANGER
+			&"gold":
+				fill = MinimalArt.GOLD
+		MinimalArt.panel(self, r, 2.0 * a, fill, false, false, rule, a / 3.0)
+		MinimalArt.dashed_line(self, r.position + Vector2(2 * a, r.size.y * 0.18), Vector2(r.end.x - 2 * a, r.position.y + r.size.y * 0.18),
+				MinimalArt.a(MinimalArt.PAPER_WHITE, 0.6 if kind != &"dim" else 0.25), 1.0, 3.0, 3.0)
+		var c := r.position + r.size * Vector2(0.5, 0.55)
+		var dm := r.size.x * 0.18
+		MinimalArt.fill(self, PackedVector2Array([c + Vector2(0, -dm), c + Vector2(dm, 0), c + Vector2(0, dm), c + Vector2(-dm, 0)]),
+				MinimalArt.a(MinimalArt.PAPER_WHITE, 0.85 if kind != &"dim" else 0.3))
+	else:
+		draw_texture_rect(ArcadePaint.booster_tex(kind), r, false)
+	if white > 0.0:
+		draw_rect(r, Color(1, 1, 1, clampf(white, 0.0, 1.0) * 0.6))
+
+
+## M64.10: a booster's count, big, on a red (plain) or dark gold (gold) plate with an ink edge and drop.
+func _draw_badge(r: Rect2, label: String, gold: bool) -> void:
 	var a := _a()
-	for j in range(show - 1, -1, -1):
-		var r := Rect2(po + (PACK_AT + Vector2(j * 2, -j + lift)) * a, Vector2(22, 28) * a)
-		MinimalArt.panel(self, r, 2.0 * a, MinimalArt.SLEEVE if n > 0 else MinimalArt.SLEEVE_BACK, false, false, MinimalArt.INK, a / 3.0)
-		MinimalArt.dashed_line(self, r.position + Vector2(2, 6) * a, Vector2(r.end.x - 2 * a, r.position.y + 6 * a), MinimalArt.a(MinimalArt.INK, 0.45), 1.0, 3.0, 3.0)
-		if j == 0:
-			MinimalArt.disc(self, r.position + Vector2(11, 17) * a, 4.0 * a, MinimalArt.a(MinimalArt.GOLD, 0.25 if n > 0 else 0.1), MinimalArt.GOLD, 1.2)
-	if String(pk.badge) != "":
-		var bp := po + (PACK_AT + Vector2(19 + (show - 1) * 2, -3 - (show - 1) + lift)) * a
-		MinimalArt.disc(self, bp, 4.5 * a, MinimalArt.INK, MinimalArt.INK, 1.0)
-		RailFrame.text(self, bp - Vector2(4.5, 3.5) * a, String(pk.badge), maxi(10, _text_size() - 4), MinimalArt.PAPER_WHITE, true,
-				HORIZONTAL_ALIGNMENT_CENTER, 9 * a)
-	for k in 6:
-		var sr := Rect2(po + (PACK_AT + Vector2(-1 + k * 3.8, 30)) * a, Vector2(3, 2) * a)
-		MinimalArt.fill(self, MinimalArt.rrect_pts(sr, a * 0.5), MinimalArt.GOLD if k < int(pk.lit) else MinimalArt.a(MinimalArt.INK, 0.15))
+	var size := _badge_size()
+	var plate := CabinetArt.hex(ArcadePaint.BADGE_GOLD if gold else ArcadePaint.BADGE_PLAIN)
+	if CabinetArt.minimal():
+		MinimalArt.panel(self, r, 2.0 * a, MinimalArt.GOLD if gold else MinimalArt.DANGER, false, false, MinimalArt.INK, a / 3.0)
+	else:
+		draw_rect(Rect2(r.position + Vector2(a, a), r.size), CabinetArt.c(&"ink"))   # the drop
+		draw_rect(r.grow(a * 0.67), CabinetArt.c(&"ink"))
+		draw_rect(r, plate)
+	var font := UiTheme.pixel_font(true)
+	var ty := roundf(r.position.y + (r.size.y - font.get_height(size)) * 0.5)
+	RailFrame.text(self, Vector2(r.position.x, ty), label, size, CabinetArt.hex(ArcadePaint.SLIP) if not CabinetArt.minimal() else MinimalArt.PAPER_WHITE,
+			true, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 
 
-func _draw_package(o: Vector2, t: int, still: bool) -> void:
+## M64.10: the merge (the booster dock mockup's section 3): three plain boosters slide together (0 to
+## SLIDE_END), squash (to SQUASH_END), then pop out as one gold with sparks (to 1). Under reduce flashing
+## only the slide plays: no squash, no white blink, no sparks; the gold is there after it.
+func _draw_merge(r: Rect2, k: float, still: bool) -> void:
+	var w := r.size.x
+	if k < MERGE_SLIDE_END:
+		var e := 1.0 - pow(1.0 - k / MERGE_SLIDE_END, 3.0)
+		for dx: float in [-1.1, 1.1, 0.0]:
+			_draw_booster(Rect2(r.position + Vector2(dx * w * (1.0 - e), 0), r.size), &"plain")
+		return
+	if still:
+		_draw_booster(r, &"gold")
+		return
+	if k < MERGE_SQUASH_END:
+		var q := (k - MERGE_SLIDE_END) / (MERGE_SQUASH_END - MERGE_SLIDE_END)
+		var sz := r.size * Vector2(1.0 + 0.25 * q, 1.0 - 0.2 * q)
+		_draw_booster(Rect2(r.get_center() - sz * Vector2(0.5, 0.5) + Vector2(0, (r.size.y - sz.y) * 0.5), sz).abs(), &"plain")
+		return
+	var p := (k - MERGE_SQUASH_END) / (1.0 - MERGE_SQUASH_END)
+	var gs := r.size * Vector2(1.3 - 0.3 * p, 0.8 + 0.2 * p)
+	_draw_booster(Rect2(r.get_center() - gs * 0.5 + Vector2(0, (r.size.y - gs.y) * 0.5), gs).abs(), &"gold", 1.0 - p)
+	var a := _a()
+	var gold := CabinetArt.hex(ArcadePaint.GOLD)
+	for i in MERGE_SPARKS:
+		var ang := TAU * i / MERGE_SPARKS
+		var reach := (6.0 + (i % 3) * 2.5) * a * p
+		var at := (r.get_center() + Vector2(cos(ang), sin(ang)) * (w * 0.45 + reach)).round()
+		draw_rect(Rect2(at, Vector2(a, a) * 0.67).abs(), Color(gold, 1.0 - p * 0.6))
+
+
+## M64.10: the six-segment kill gauge (teal; gold with a mini gold booster when the next pack melts two
+## plain into a gold).
+func _draw_gauge(pk: Dictionary) -> void:
+	var a := _a()
+	var goldy := bool(pk.goldy)
+	var lit := int(pk.lit)
+	for i in 6:
+		var sr := seg_rect(i)
+		var on := i < lit
+		if CabinetArt.minimal():
+			var col: Color = (MinimalArt.GOLD if goldy else MinimalArt.PLAYER) if on else MinimalArt.a(MinimalArt.INK, 0.15)
+			MinimalArt.fill(self, MinimalArt.rrect_pts(sr, a * 0.5), col)
+			continue
+		draw_rect(sr.grow(a * 0.67), CabinetArt.hex(ArcadePaint.SEG_EDGE_GOLD if goldy else ArcadePaint.SEG_EDGE))
+		draw_rect(sr, CabinetArt.hex((ArcadePaint.SEG_GOLD if goldy else ArcadePaint.SEG_TEAL) if on else ArcadePaint.SEG_OFF))
+		if on and goldy:
+			draw_rect(Rect2(sr.position + Vector2(0, sr.size.y - a), Vector2(sr.size.x, a)), CabinetArt.hex(ArcadePaint.BADGE_GOLD))
+	if goldy:
+		var mp := mini_px()
+		var g := gauge_rect()
+		var ms := Vector2(ArcadePaint.BOOSTER_W, ArcadePaint.BOOSTER_H) * mp
+		_draw_booster(Rect2(Vector2(g.end.x - ms.x, roundf(g.get_center().y - ms.y * 0.5)), ms), &"gold")
+
+
+func _draw_package(_o: Vector2, _t: int, still: bool) -> void:
 	var pk := package()
 	if not bool(pk.on):
 		return
 	var a := _a()
 	var size := _text_size()
-	var po := o + pkg_at() * a
-	var n := int(pk.waiting)
-	var show := int(pk.stacked)
-	# The stack: it hops while more than one waits; a landed pack drops in.
+	# A landed pack drops onto its booster (still under reduce flashing).
 	var lift := 0.0
 	if not still:
 		var since := Time.get_ticks_msec() - _drop_at
 		if since < DROP_MS:
-			lift = [-8.0, -4.0, 1.0, 0.0][mini(3, int(since * 4.0 / DROP_MS))]
-		elif n > 1 and t % 10 == 0:
-			lift = -1.0
-	if CabinetArt.minimal():
-		_draw_minimal_pack(po, n, show, lift, pk)
-	for j in range(show - 1, -1, -1):
-		if CabinetArt.minimal():
-			break
-		_tex(ArcadePaint.dock_pack_tex(n == 0), po + (PACK_AT + Vector2(j * 2, -j + lift)) * a)
-	if String(pk.badge) != "" and not CabinetArt.minimal():
-		var at: Array = ArcadeArt.PACK_META.badge_at
-		_tex(ArcadePaint.badge_tex(String(pk.badge)), po + (PACK_AT + Vector2(int(at[0]) - 1 + (show - 1) * 2, int(at[1]) - 1 - (show - 1) + lift)) * a)
-	var gp: Array = ArcadeArt.PACK_META.gauge_at
-	if not CabinetArt.minimal():
-		_tex(ArcadePaint.gauge_tex(int(pk.lit)), po + (PACK_AT + Vector2(int(gp[0]), int(gp[1]))) * a)
-	# The call, then the two lines.
+			lift = [-8.0, -4.0, 1.0, 0.0][mini(3, int(since * 4.0 / DROP_MS))] * a
+	var slide := float(pk.slide)
+	var bs: Array = pk.boosters
+	for k in bs.size():
+		var b: Dictionary = bs[k]
+		var r := booster_rect(k)
+		var gold := int(b.tier) != BoosterPack.PLAIN
+		if gold and slide >= 0.0:   # M64.10: the merge plays where the gold booster lands
+			_draw_merge(r, slide, still)
+			continue
+		var kind: StringName = &"dim" if bool(b.dim) else (&"gold" if gold else &"plain")
+		_draw_booster(Rect2(r.position + Vector2(0, lift if k == bs.size() - 1 else 0.0), r.size), kind)
+	for k in bs.size():   # the counts over every booster (none on the dim one, none on a gold mid-merge)
+		var b: Dictionary = bs[k]
+		var gold := int(b.tier) != BoosterPack.PLAIN
+		if String(b.badge) == "" or (gold and slide >= 0.0 and slide < 1.0):
+			continue
+		_draw_badge(badge_rect(k, String(b.badge)), String(b.badge), gold)
+	# The call, then the gauge under it.
 	var cr := call_rect()
 	var live := bool(pk.live)
 	if live:
@@ -560,8 +606,12 @@ func _draw_package(o: Vector2, t: int, still: bool) -> void:
 		CabinetArt.draw9_rect(self, &"cta_off", Rect2(cr.position, cr.size - Vector2(0, a)), a)
 	RailFrame.text(self, Vector2(cr.position.x, _text_y(cr.position.y, 11.0, size)), String(pk.call), size,
 			CabinetArt.c(&"ink") if live else CabinetArt.hex(ArcadePaint.DOCK_OFF), false, HORIZONTAL_ALIGNMENT_CENTER, cr.size.x)
-	var x := cr.position.x
-	RailFrame.text(self, Vector2(x, _text_y(cr.position.y + 15 * a, 7.0, size)), String(pk.next), size, CabinetArt.hex(ArcadePaint.DOCK_LINE))
-	if (pk.get("chips", []) as Array).is_empty():   # M64.7: the chips take the queue line's place
-		RailFrame.text(self, Vector2(x, _text_y(cr.position.y + 24 * a, 7.0, size)), String(pk.queue), size, CabinetArt.hex(ArcadePaint.DOCK_QUEUE))
-	_draw_chips(pk, still)
+	_draw_gauge(pk)
+	if bool(pk.get("pointing", false)):
+		# M64.7 (item 6): the AI points at the closed packs: an arrow over the boosters.
+		var pr := pack_rect()
+		var bob := 0.0 if still else roundf(sin(Time.get_ticks_msec() / 120.0) * 2.0) * a
+		var tip := Vector2(pr.get_center().x, pr.position.y - 4 * a + bob)
+		var col := Palette.color(&"pointer")
+		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-5, -7) * a, tip + Vector2(5, -7) * a]), col)
+		draw_rect(Rect2(tip + Vector2(-1.5, -13) * a, Vector2(3, 6) * a), col)

@@ -801,7 +801,7 @@ func places() -> Array[StringName]:
 	if _genre_active():
 		return HudStyle.GENRE_PLACES
 	if step == PLACE or (step == ARRANGE and held != &""):
-		return HudStyle.PLACES
+		return HudStyle.open_places()   # M64.10: never the AI's corner
 	return [] as Array[StringName]
 
 
@@ -1195,6 +1195,8 @@ func _draw() -> void:
 	var pulse := _pulse()
 	var now := current()
 	var list := places()
+	if step == PLACE:
+		_draw_no_zone()
 	for i in list.size():
 		var w := list[i]
 		var z := zone_of(w)
@@ -1224,7 +1226,7 @@ func _draw() -> void:
 		at_ghost = _fly_from.lerp(_fly_to, 1.0 - pow(1.0 - k, 3.0))
 	_draw_ghost(at_ghost, _fly_piece if _fly >= 0.0 else piece, 2.0 - clampf(_fly / FLY_S, 0.0, 1.0) if _fly >= 0.0 else 2.0)
 	if _fly < 0.0:
-		var tip := "drag it, click a place, or press 1-2" if step == GENRE else "drag it, click a place, press 1-6, or enter to keep"
+		var tip := "drag it, click a place, or press 1-2" if step == GENRE else "drag it, click a place, press 1-%d, or enter to keep" % list.size()
 		var c := centre()
 		var tw := 560.0 * s
 		var box := Rect2(c.x - tw * 0.5, c.y + 84.0 * s, tw, 34.0 * s)
@@ -1241,6 +1243,8 @@ func _draw_arrange() -> void:
 	if held != &"":
 		var pulse := _pulse()
 		var list := places()
+		if not _genre_active():
+			_draw_no_zone()
 		for i in list.size():
 			var w := list[i]
 			var z := zone_of(w, held)
@@ -1300,6 +1304,36 @@ func tip_box(tip: String, size: int) -> Rect2:
 	if box.intersects(zone_of(HudStyle.ON_PLAYER).grow(24.0 * s)):
 		box.position.y = v.end.y - 200.0 * s
 	return box
+
+
+## M64.10 (PLAN v10.5 0.15.4 item 6, the chat tab mockup's hatched corner): while a piece is placed,
+## the AI's corner shows as no place: coral hatching and "no HUD here: the AI talks".
+const NO_ZONE := "no HUD here: the AI talks"
+
+
+func no_zone() -> Rect2:
+	return CabinetLayout.mascot_zone(frame.layout) if frame != null and frame.layout.has("cap") else Rect2()
+
+
+func _draw_no_zone() -> void:
+	var z := no_zone()
+	if z.size.x <= 0.0 or z.size.y <= 0.0:
+		return
+	var s := _s()
+	var col := CabinetArt.c(&"coral")
+	draw_rect(z, Color(col, 0.12))
+	var step_px := 16.0 * s
+	var x := -z.size.y
+	while x < z.size.x:   # 45-degree hatching, clipped to the zone
+		var a0 := Vector2(maxf(x, 0.0), z.size.y + minf(x, 0.0))
+		var b0 := Vector2(minf(x + z.size.y, z.size.x), z.size.y - (minf(x + z.size.y, z.size.x) - x))
+		draw_line(z.position + a0, z.position + b0, Color(col, 0.35), maxf(1.0, 3.0 * s))
+		x += step_px
+	_dashed_rect(z, col, maxf(2.0, 2.0 * s), 8.0 * s)
+	var size := CabinetLayout.text_px(2, s)
+	var ts := RailFrame.fit(NO_ZONE, size, z.size.x - 12.0 * s, false, 9)
+	draw_rect(Rect2(Vector2(z.position.x, z.end.y - ts - 10.0 * s), Vector2(z.size.x, ts + 8.0 * s)), Color(CabinetArt.c(&"ink"), 0.7))
+	RailFrame.text(self, Vector2(z.position.x, z.end.y - ts - 8.0 * s), NO_ZONE, ts, col, false, HORIZONTAL_ALIGNMENT_CENTER, z.size.x)
 
 
 ## M64.4: a dashed outline (a rework's draggable pieces).

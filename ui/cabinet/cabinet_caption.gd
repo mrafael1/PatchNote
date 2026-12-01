@@ -1,7 +1,10 @@
 extends Control
-## M48.6b: the host's caption in the cabinet's deck (PLAN 0.9.2; the mockup's `.cap`): right of
-## the camera box, a cream bubble with its tail on the camera and, on its top edge, the mood
-## plate (the AI's name on gold, the line's mood on ink). It shows EVERY line the AI says, from
+## M48.6b: the host's caption (PLAN 0.9.2; the mockup's `.cap`): a cream bubble with its tail
+## toward the camera and, on its top edge, the mood plate (the AI's name on gold, the line's mood on
+## ink). M64.10 (PLAN v10.5 0.15.4 item 6, the chat tab mockup): it is on the arena now, a child of
+## the host over the view: its bottom-left corner beside the deck's camera (BOTTOM), its top-left
+## (TOP), or left of the camera in the view's top-right corner (SIDE, where it draws the camera box
+## too). HUD pieces are never placed there (HudStyle.blocked). It shows EVERY line the AI says, from
 ## the terminal's `said` signal (the corner's lines during play, also under a pick panel; the
 ## gate's and the beat's lines between sessions; canned replies), so the floating bubble in the
 ## view is not needed in the cabinet (Mascot.set_captioned).
@@ -53,12 +56,20 @@ func idle() -> bool:
 	return text == "" or (not talking() and _hold <= 0.0)
 
 
+## M64.10: the bubble is on the arena: not before the AI's first line, and not while the chat is open
+## (the chat shows the line; on BOTTOM the bubble would cover an ask's cards).
+func bubble_shown() -> bool:
+	return text != "" and frame != null and not bool(frame.call(&"chat_open"))
+
+
 func _process(_delta: float) -> void:
 	var now := Time.get_ticks_usec()
 	var dt := (now - _last_usec) / 1000000.0
 	_last_usec = now
 	if is_visible_in_tree():
 		step(dt)
+		if frame != null and bool(frame.layout.get("cam_on_view", false)):
+			queue_redraw()   # M64.10: the camera's REC dot blinks here on SIDE
 
 
 ## One tick of the typing and the read time (tests call it with a chosen delta).
@@ -126,6 +137,17 @@ func rows() -> PackedStringArray:
 	return out.slice(out.size() - most) if out.size() > most else out
 
 
+## M64.10: where the bubble's tail points: at the camera beside it. "right" (SIDE: the camera on
+## its right), "left_low" (BOTTOM: the camera under and left of its bottom-left corner), "left"
+## (TOP: above and left of its top-left).
+func tail_side() -> StringName:
+	if frame == null:
+		return &"left"
+	if bool(frame.layout.get("cam_on_view", false)):
+		return &"right"
+	return &"left" if frame.layout.get("layout", &"bottom") == &"top" else &"left_low"
+
+
 ## The plate's name: the body's ("BLOB"), "AI" while a caret.
 func host_name() -> String:
 	var t: Node = frame.host.get(&"terminal") if frame != null and frame.host != null else null
@@ -133,13 +155,24 @@ func host_name() -> String:
 
 
 func _draw() -> void:
-	if frame == null or not frame.layout.has("cap"):
+	if frame == null or not frame.layout.has("cap") or not bool(frame.get(&"on")) or not frame.layout.get("cabinet", false):
 		return
 	var a: float = frame.art()
 	var sc: float = frame.s()
 	var bub: Rect2 = frame.layout.cap
+	if bool(frame.layout.get("cam_on_view", false)):   # M64.10: SIDE: the camera in the view's corner
+		frame.call(&"_draw_camera", self)
+		frame.call(&"draw_camera_live", self)
+	if not bubble_shown():
+		return
 	CabinetArt.draw9_rect(self, &"bubble", bub, a)
-	CabinetArt.orn(self, &"bub_tail_l", bub.position + Vector2(-6, 7) * a, a)
+	match tail_side():
+		&"right":
+			CabinetArt.orn(self, &"bub_tail_r", Vector2(bub.end.x - 3.0 * a, bub.position.y + 7.0 * a), a)
+		&"left_low":
+			CabinetArt.orn(self, &"bub_tail_l", Vector2(bub.position.x - 6.0 * a, bub.end.y - 16.0 * a), a)
+		_:
+			CabinetArt.orn(self, &"bub_tail_l", bub.position + Vector2(-6, 7) * a, a)
 	# The mood plate on the bubble's top edge: the name on gold, the mood on ink.
 	var size := text_size()
 	var font := UiTheme.pixel_font()

@@ -546,18 +546,15 @@ func more_text() -> String:
 	return "+%d more pack%s waiting" % [n, "" if n == 1 else "s"] if n > 0 else ""
 
 
-## The header's two lines.
+## The header: its title, its small line and the pack's tier tag ("" for a plain pack).
+## M64.10 (PLAN v10.5 0.15.4, the booster dock mockup's section 4): "PICK 1" with the tier's tag beside
+## it ("GOLD +3"), "game paused" under it; no "pack 1 of 3" (the dock shows the stack).
 func header() -> Array[String]:
-	var all := maxi(total, done + behind() + (1 if front() else 0))
-	var title := "%d PACKS · PICK 1 FROM EACH" % all if all > 1 else "PACK · PICK 1"
 	var o: PickOffer = panel.offer if panel != null and panel.is_open() else null
-	var at := mini(done + 1, all)
-	if o != null and o.pack and o.session_total > 0:   # M64.7 (item 7): the runner's panel session
-		all = maxi(all, o.session_total)
-		at = o.session_index
-	if o != null and o.pack and o.tier > BoosterPack.PLAIN:   # M64.7 (item 8): GOLD · +3 / PLAT · +5
-		title = "%s PACK · %s" % [BoosterPack.TIER_TAGS[o.tier], "+%d" % BoosterPack.tier_gain(o.tier)]
-	return [title, "game paused · pack %d of %d" % [at, all]]
+	var tag := ""
+	if o != null and o.pack and o.tier > BoosterPack.PLAIN:   # M64.7 (item 8): GOLD +3 / PLAT +5
+		tag = "%s +%d" % [BoosterPack.TIER_TAGS[o.tier], BoosterPack.tier_gain(o.tier)]
+	return ["PICK 1", "game paused", tag]
 
 
 ## The focused card's full line ("Shotgun 4 -> 5: one-shots shooters ..."), "" with no focus.
@@ -793,8 +790,17 @@ func _draw_stage() -> void:
 	var big := CabinetLayout.text_px(3, s)
 	var small := CabinetLayout.text_px(2, s)
 	var hy := v.position.y + 5 * a
-	RailFrame.drop_text(self, Vector2(v.position.x, hy), head[0], big, CabinetArt.c(&"slip"), CabinetArt.c(&"ink"), a, true,
-			HORIZONTAL_ALIGNMENT_CENTER, v.size.x)
+	var tag_w := 0.0
+	if head[2] != "":   # M64.10: the tier's tag, a gold plate right of "PICK 1"
+		tag_w = RailFrame.text_w(head[2], small) + 6.0 * a
+	var title_w := RailFrame.text_w(head[0], big, true)
+	var tx := roundf(v.get_center().x - (title_w + (tag_w + 4.0 * a if tag_w > 0.0 else 0.0)) * 0.5)
+	RailFrame.drop_text(self, Vector2(tx, hy), head[0], big, CabinetArt.c(&"slip"), CabinetArt.c(&"ink"), a, true)
+	if tag_w > 0.0:
+		var tr := Rect2(Vector2(tx + title_w + 4.0 * a, hy + 2.0 * a), Vector2(tag_w, 9.0 * a))
+		draw_rect(tr, CabinetArt.c(&"gold"))
+		RailFrame.text(self, Vector2(tr.position.x, roundf(tr.position.y + (tr.size.y - UiTheme.pixel_font().get_height(small)) * 0.5)),
+				head[2], small, CabinetArt.c(&"ink"), false, HORIZONTAL_ALIGNMENT_CENTER, tr.size.x)
 	RailFrame.text(self, Vector2(v.position.x, hy + 13 * a), head[1], small, CabinetArt.c(&"metal"), false, HORIZONTAL_ALIGNMENT_CENTER, v.size.x)
 	var mt := more_text()
 	if mt != "":

@@ -606,6 +606,10 @@ const ORN := {
 	&"bub_tail_l": {"ramp": {"K": "#1e1424", "C": "#fff8ec", "E": "#e6d3a8", "D": "#1e1424"},
 		"grid": [
 			"......K", "....KKC", "..KKCCC", "KKCCCCC", ".DKKCCC", "..DDKKE", "....DDK"]},
+	## M64.10: the same tail pointing right (the SIDE layout's bubble, at the camera on its right).
+	&"bub_tail_r": {"ramp": {"K": "#1e1424", "C": "#fff8ec", "E": "#e6d3a8", "D": "#1e1424"},
+		"grid": [
+			"K......", "CKK....", "CCCKK..", "CCCCCKK", "CCCKKD.", "EKKDD..", "KDD...."]},
 	&"tail_ai": {"ramp": {"O": "#463c7e", "B": "#2b2550", "D": "#0e0b1e"},
 		"grid": [
 			"OBBO..", "OBOD..", "OOD...", ".D...."]},

@@ -1,7 +1,7 @@
 extends Control
 ## M62b (PLAN v10 0.10.3, the PANEL HUD style), M62c (PLAN v10 0.10.7): the vitals panel, in the
-## deck between the caption and the path's dock (CabinetLayout.VITALS; the caption gives up that
-## width) or in the side column's panel card. It holds every piece the player (or the preset) puts
+## deck between the camera and the path's dock (CabinetLayout.VITALS; M64.10: the caption is on the
+## arena now) or in the side column's panel card. It holds every piece the player (or the preset) puts
 ## in the panel. The kit's kill plate as its frame; inside, top to bottom: the hearts (five to a
 ## row), the dash ring with Survival's rounds beside it, the skull (or the clock) and the count. A
 ## row exists for each piece given to the panel; a piece shows once it is built (A5 lands them one

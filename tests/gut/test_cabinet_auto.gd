@@ -194,10 +194,10 @@ func test_the_dock_holds_cartridges_tokens_and_free_slots() -> void:
 	assert_eq([ts[2].kind, ts[2].label], [&"empty", "GUN"])
 	assert_eq([ts[3].kind, ts[3].id, ts[3].rank], [&"pas", &"might", 2], "the passive token")
 	assert_eq([ts[4].kind, ts[4].label], [&"empty_pas", "PASSIVE"])
-	# In the deck, right of the caption, no two cartridges overlapping; a free slot's word inside it.
+	# In the deck, right of the camera, no two cartridges overlapping; a free slot's word inside it.
 	var deck: Rect2 = cab.layout.deck
 	assert_true(deck.grow(1.0).encloses(dock.rect()), "the dock in the deck")
-	assert_gt(dock.rect().position.x, (cab.layout.cap as Rect2).end.x - 1.0, "right of the caption")
+	assert_gt(dock.rect().position.x, (cab.layout.host as Rect2).end.x - 1.0, "right of the camera (M64.10: the caption is on the arena)")
 	var rs := dock.tile_rects()
 	var keys := rs.keys()
 	for i in keys.size():
