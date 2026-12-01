@@ -25,6 +25,11 @@ const C_SPENT := "#4e3866"
 const C_RELOAD := "#ff9a6b"
 const C_LOW := "#ff6b5a"
 const C_AMMO := "#ffd84a"
+## M69a (Survival's hot reload): a hot round's pip, the sweep bar's gold zone, its cursor.
+const C_HOT := "#ff5a2e"
+const C_GOLD := "#ffd84a"
+const C_CURSOR := "#fff0a0"
+const SWEEP := Vector2i(27, 5)   ## the sweep bar's box (art px, its ink border included)
 
 
 ## A row of hearts n wide, in art px.
@@ -57,7 +62,7 @@ static func draw_ring(ci: CanvasItem, centre: Vector2, r: int, frac: float, read
 ## What Survival's rounds show for a reading's path.ammo (M48.6f's logic): {kind: &"pips" /
 ## &"count" / &"", n, lit, reload (0..1, -1 not reloading), text, low}.
 static func rounds_of(snap: Dictionary) -> Dictionary:
-	var out := {"kind": &"", "n": 0, "lit": 0, "reload": -1.0, "text": "", "low": false}
+	var out := {"kind": &"", "n": 0, "lit": 0, "reload": -1.0, "text": "", "low": false, "hot": 0}
 	var p: Dictionary = snap.get("path", {})
 	var d: Dictionary = p.get("ammo", {}) if p.get("kind", &"") == &"ammo" else {}
 	if d.is_empty():
@@ -70,6 +75,8 @@ static func rounds_of(snap: Dictionary) -> Dictionary:
 		out.reload = reload
 		out.lit = mini(int(out.n), floori(reload * int(out.n) + 0.0001)) if reload >= 0.0 else mini(int(d.get("mag", 0)), int(out.n))
 		out.low = reload < 0.0 and int(d.get("mag", 0)) <= 1
+		# M69a: the hot rounds are the next to fire: the last `hot` lit pips.
+		out.hot = clampi(int((d.get("sweep", {}) as Dictionary).get("hot", 0)), 0, int(out.lit)) if reload < 0.0 else 0
 		return out
 	if int(d.get("total", -1)) > 0:
 		out.kind = &"count"
@@ -96,7 +103,9 @@ static func draw_rounds(ci: CanvasItem, at: Vector2, r: Dictionary, a: float) ->
 		for i in int(r.n):
 			var c := at + (Vector2(i * PIP_STEP, 0) + Vector2(PIP) * 0.5) * a
 			var on := i < int(r.lit)
-			if on and float(r.reload) >= 0.0:
+			if on and i >= int(r.lit) - int(r.get("hot", 0)):   # M69a: a hot round
+				MinimalArt.disc(ci, c, 3.2 * s, MinimalArt.WARM, MinimalArt.INK, 1.1)
+			elif on and float(r.reload) >= 0.0:
 				MinimalArt.stroke(ci, MinimalArt.rrect_pts(Rect2(c - Vector2(3, 7) * s, Vector2(6, 14) * s), 3.0 * s), MinimalArt.PLAYER, 1.2)
 			else:
 				MinimalArt.round_pip(ci, c, s, on)
@@ -108,6 +117,8 @@ static func draw_rounds(ci: CanvasItem, at: Vector2, r: Dictionary, a: float) ->
 			if i < int(r.lit):
 				if float(r.reload) >= 0.0:
 					ci.draw_rect(Rect2(inner, Vector2(1, 3) * a), CabinetArt.hex(C_RELOAD))
+				elif i >= int(r.lit) - int(r.get("hot", 0)):   # M69a: a hot round
+					ci.draw_rect(Rect2(inner, Vector2(1, 3) * a), CabinetArt.hex(C_HOT))
 				else:
 					for k in 3:
 						ci.draw_rect(Rect2(inner + Vector2(0, k) * a, Vector2(a, a)), CabinetArt.hex(C_LOADED[k]))
@@ -122,6 +133,42 @@ static func draw_rounds(ci: CanvasItem, at: Vector2, r: Dictionary, a: float) ->
 				break   # M66.1: type on paper needs no outline
 			CabinetArt.draw_digits(ci, t, p2 + d * a, a, ink)
 		CabinetArt.draw_digits(ci, t, p2, a, CabinetArt.hex(C_LOW if bool(r.low) else C_AMMO))
+
+
+## M69a: the hot reload's sweep in a reading's path.ammo (HotReload.sweep: on, at, from, to, try,
+## hot, perfect, missed, live); {} off the Survival path.
+static func sweep_of(snap: Dictionary) -> Dictionary:
+	var p: Dictionary = snap.get("path", {})
+	var d: Dictionary = p.get("ammo", {}) if p.get("kind", &"") == &"ammo" else {}
+	return d.get("sweep", {})
+
+
+## M69a: the sweep bar (SWEEP art px) with its top-left at `at`: a dark well, the gold zone, the
+## cursor at `at` along it; a jam turns the well and the cursor coral. Pixel: the kit's ink box and
+## px cells; Minimal (and Splat's dark glass): a hairline pill, the gold zone, an ink rule.
+static func draw_sweep(ci: CanvasItem, at: Vector2, s: Dictionary, a: float) -> void:
+	if not bool(s.get("on", false)):
+		return
+	var jam := StringName(s.get("try", &"")) == &"jam"
+	var inner := Vector2(SWEEP.x - 2, SWEEP.y - 2)
+	var g0 := roundi(float(s.from) * inner.x)
+	var g1 := maxi(g0 + 1, roundi(float(s.to) * inner.x))
+	var cur := clampi(roundi(float(s.at) * (inner.x - 1)), 0, int(inner.x) - 1)
+	if CabinetArt.minimal():
+		var box := Rect2(at, Vector2(SWEEP) * a)
+		MinimalArt.fill(ci, MinimalArt.rrect_pts(box, box.size.y * 0.5), MinimalArt.CARD)
+		var gold := Rect2(at + Vector2(1 + g0, 1) * a, Vector2(g1 - g0, inner.y) * a)
+		ci.draw_rect(gold, MinimalArt.a(MinimalArt.DANGER, 0.35) if jam else MinimalArt.GOLD)
+		MinimalArt.stroke(ci, MinimalArt.rrect_pts(box, box.size.y * 0.5), MinimalArt.DANGER if jam else MinimalArt.INK, 1.2)
+		var x := at.x + (1.5 + cur) * a
+		ci.draw_line(Vector2(x, at.y - a), Vector2(x, at.y + (SWEEP.y + 1) * a), MinimalArt.DANGER if jam else MinimalArt.PLAYER, 2.0, true)
+		return
+	ci.draw_rect(Rect2(at, Vector2(SWEEP) * a), CabinetArt.c(&"ink"))
+	ci.draw_rect(Rect2(at + Vector2(a, a), inner * a), CabinetArt.hex(C_LOW if jam else C_SPENT))
+	if not jam:
+		ci.draw_rect(Rect2(at + Vector2(1 + g0, 1) * a, Vector2(g1 - g0, inner.y) * a), CabinetArt.hex(C_GOLD))
+	ci.draw_rect(Rect2(at + Vector2(1 + cur, -1) * a, Vector2(1, SWEEP.y + 2) * a), CabinetArt.c(&"ink"))
+	ci.draw_rect(Rect2(at + Vector2(1 + cur, 0) * a, Vector2(1, SWEEP.y) * a), CabinetArt.hex(C_LOW if jam else C_CURSOR))
 
 
 ## The kill plate's 9-slice, `w` art px wide, PLATE_H tall, its top-left at `at`.

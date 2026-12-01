@@ -666,6 +666,8 @@ func _grow() -> void:
 	if lo != null and def.quick_draw_mult > 1.0 and &"quick_draw" in def.basics \
 			and Unlocks.has_basic(&"quick_draw"):
 		lo.quick_draw_mult = def.quick_draw_mult
+	if lo != null and &"hot_reload" in def.basics and Unlocks.has_basic(&"hot_reload"):
+		lo.hot_reload = true   # M69a: Survival's hot reload (HotReload)
 	# The crowd overlay only on its own path (D6, M46): outside a session every basic is on.
 	if _overlay == null and _crowd_wanted():
 		_overlay = PathOverlay.make(def)
@@ -811,7 +813,7 @@ func _clear_growth() -> void:
 
 
 func _on_basic_added(id: StringName) -> void:
-	if id in [&"levelups", &"crowd", &"cards", &"quick_draw", &"pickups", &"kill_heal", &"fusion"]:
+	if id in [&"levelups", &"crowd", &"cards", &"quick_draw", &"pickups", &"kill_heal", &"fusion", &"hot_reload"]:
 		_grow()
 
 
@@ -1717,6 +1719,12 @@ func _take_pack_card(lo: Loadout, card: Dictionary) -> void:
 		if SaveGame.learn_recipe(card.id):
 			RunState.log_event(&"patch_note", {"text": "New recipe: %s" % WeaponDB.get_weapon(card.id).title})
 		_fuse_was_ready = false
+
+
+## M69a: the perfect reloads of the live Loadout (the `perfect n` cue; 0 without one).
+func perfect_reloads() -> int:
+	var lo := loadout()
+	return lo.perfect_reloads if lo != null else 0
 
 
 ## M64.7 (item 6): the show's tip counters, once a tick (sim-side, no RNG): Survival's magazine

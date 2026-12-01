@@ -29,6 +29,7 @@ func _physics_process(_delta: float) -> void:
 		_pending_step = 0
 		select_slot = -1
 		open_pack_pressed = false
+		reload_pressed = false
 		return
 	move = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 	fire = Input.is_action_pressed(&"shoot") and not hud_drag
@@ -48,6 +49,8 @@ func _physics_process(_delta: float) -> void:
 				break
 	# M50.6: the top stacked pack, never while a panel (or anything) pauses play.
 	open_pack_pressed = Input.is_action_just_pressed(&"open_pack") and not RunState.is_paused_except(&"")
+	# M69a: the reload (Survival's hot reload), never while a panel (or anything) pauses play.
+	reload_pressed = Input.is_action_just_pressed(&"reload") and not RunState.is_paused_except(&"")
 	if _wait_release:
 		if fire or jump_held or Input.is_action_pressed(&"dash") or _slot_held():
 			fire = false
@@ -57,6 +60,7 @@ func _physics_process(_delta: float) -> void:
 			wait_pressed = false
 			switch_step = 0
 			select_slot = -1
+			reload_pressed = false
 		else:
 			_wait_release = false
 			# A digit tapped and released before this tick still reads just-pressed now.

@@ -1202,7 +1202,7 @@ static func _tip_path(c: Cue) -> StringName:
 		return &"arsenal"
 	if c.when == &"lying" or (c.action == &"gift" and c.target == &"level") or (c.action == &"point" and c.target == &"gems"):
 		return &"auto"
-	if c.when in [&"reload", &"low", &"crates", &"dry", &"crate_near"] or (c.action == &"point" and c.target == &"crate"):
+	if c.when in [&"reload", &"low", &"crates", &"dry", &"crate_near", &"perfect"] or (c.action == &"point" and c.target == &"crate"):
 		return &"survival"
 	return &""
 

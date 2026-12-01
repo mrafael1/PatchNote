@@ -60,8 +60,10 @@ func try_fire(dir: Vector2, auto := false) -> Node:
 ## M50.1b (Arsenal's misfuse, an overlay): `aim_turn` turns the shot off the aim (radians; 0 is
 ## today's shot, not even rotated) and `skin` names each pellet's sprite (&"": its weapon's).
 ## The pellets keep the weapon's damage, traits, weapon_id and source_patch.
+## M69a: `extra` (Survival's hot round, HotReload.shot_params) overrides pellet params before the
+## traits see them; {} (every other shot) is today's shot.
 func fire(weapon: Weapon, dir: Vector2, auto := false, damage_mult := 1.0, aim_turn := 0.0,
-		skin: StringName = &"") -> Array[Node]:
+		skin: StringName = &"", extra := {}) -> Array[Node]:
 	var out: Array[Node] = []
 	if dir == Vector2.ZERO or weapon == null:
 		return out
@@ -95,6 +97,8 @@ func fire(weapon: Weapon, dir: Vector2, auto := false, damage_mult := 1.0, aim_t
 			&"source_patch": source,
 			&"origin": muzzle,
 		}
+		for k: StringName in extra:
+			params[k] = extra[k] if k != &"damage" else float(extra[k]) * damage_mult
 		for t in weapon.traits:
 			t.shot(weapon, i, params)
 		var projectile := RunState.spawn(PROJECTILE, muzzle, params)

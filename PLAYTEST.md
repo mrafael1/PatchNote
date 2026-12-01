@@ -1,3 +1,16 @@
+# Next playtest (G15b): M69a, Survival's hot reload, on top of M64.8
+
+Genre depth, Survival first (PLAN 0.14.1 item 3, "the best idea"). Start a new game (or `--autostart`), pick SURVIVAL at the genre question and play the show.
+- **The first empty cylinder teaches it.** The AI: "empty. it reloads by itself. or hit R in the gold: instant." From then on, every time the revolver empties a short bar runs over your head with a gold zone (about half a second in).
+- **R in the gold: a perfect reload.** The cylinder is full at once and the next two rounds are hot (orange pips; they blow up where they land, a small blast). The first one gets "perfect. those next two rounds are hot."
+- **R outside the gold: a jam** (the bar turns red, the reload takes 0.45 s longer). One press per reload. No press: the plain 1.2 s reload as before. Clicking while empty still does nothing.
+- **The dock counts them:** a RELOAD tile beside CRATES (perfect big in gold, MISS n under it); while the bar runs the hint says "R in the gold: instant, 2 hot.". In FLAT the bar is text over your head ("--|---===----") and the corner line says "reload: perfect n · missed n". Pad: B.
+- Arcade and Auto are unchanged (their pieces are M69b and M69c).
+
+One-liners (defaults taken): the bar is the reload itself (1.2 s, 0.9 s once the revolver is rank II) with the gold at 0.5-0.7 s: too easy, too hard? The two hot rounds are the next two of the new six (not two extra rounds): fine? MISS counts only presses outside the gold (a reload you let run is not a miss): fine? The lines are drafts. Stage 2's sessions (off the road today) do not have the hot reload: add it there when they come back?
+
+---
+
 # Next playtest (G15b): M64.8, the start's last fixes, on top of M64.7
 
 The coordinator's replay review of M64.7, with your decisions of 2026-11-30. Start a new game (or `--autostart`) and play to the end of the genre's show.

@@ -13,6 +13,10 @@ extends Control
 ## bar), then a short hint ("battery:" / "2 of 3" for the session's scripted batteries;
 ## otherwise what the sidearm or the crates do).
 ##
+## M69a (Survival's hot reload): once the hot reload is live, a RELOAD tile joins the pickups row:
+## the perfect reloads big in gold, "MISS n" (the jams) under them; while the sweep runs the hint
+## says what R does there.
+##
 ## It draws RailFrame.snap (RailState's AMMO) and the pickups' count of batteries taken
 ## (CabinetPickups), and writes nothing. A tile flashes when a pickup lands in it (CabinetPickups
 ## draws that). What moves by itself: nothing. Presentation only: no RNG, no Tuning, no rules.
@@ -135,6 +139,10 @@ func pickups() -> Array[Dictionary]:
 		return out
 	out.append({"slot": &"crates", "label": "CRATES", "value": str(int(d.get("crates", 0))), "n": int(d.get("crates", 0)),
 			"frac": 0.0, "low": false})
+	var sw: Dictionary = d.get("sweep", {})
+	if bool(sw.get("live", false)):   # M69a: the hot reload's count
+		out.append({"slot": &"reload", "label": "RELOAD", "value": "MISS %d" % int(sw.get("missed", 0)),
+				"n": int(sw.get("perfect", 0)), "frac": 0.0, "low": int(sw.get("missed", 0)) > 0})
 	if String(d.get("battery_title", "")) != "" and float(d.get("battery", -1.0)) >= 0.0:
 		var left := float(d.battery)
 		var f := clampf(left / maxf(0.001, float(d.get("battery_full", 0.0))), 0.0, 1.0)
@@ -158,6 +166,10 @@ func hint() -> Array[Dictionary]:
 	if d.is_empty():
 		return out
 	var drops := int(d.get("battery_drops", 0))
+	if bool((d.get("sweep", {}) as Dictionary).get("on", false)):   # M69a: the sweep runs
+		out.append({"t": "%s in the gold:" % InputSetup.key_label(&"reload"), "c": &"plain"})
+		out.append({"t": "instant, 2 hot.", "c": &"pink"})
+		return out
 	if String(d.get("battery_title", "")) != "":
 		if drops > 0:
 			out.append({"t": "batteries:", "c": &"plain"})
@@ -407,8 +419,15 @@ func _draw_pickup(p: Dictionary) -> void:
 	var a := _a()
 	var tab := ArcadePaint.tab_tex(String(p.label), false)
 	_tex(tab, Vector2(roundf(t.get_center().x / a - tab.get_width() * 0.5) * a, t.position.y + 2 * a))
-	_tex(icon_tex(&"ammo" if p.slot == &"crates" else &"battery"), t.position + Vector2(5, 10) * a)
 	var row := row_rect(p.slot)
+	if p.slot == &"reload":   # M69a: the perfect reloads, big in gold; the misses under them
+		var big := CabinetLayout.text_px(3, float(frame.s()))
+		var n := str(int(p.n))
+		RailFrame.text(self, Vector2(roundf(t.get_center().x - RailFrame.text_w(n, big, true) * 0.5), t.position.y + 12 * a),
+				n, big, CabinetArt.hex(C_GOLD), true)
+		_row(row, String(p.value), CabinetArt.hex(C_LOW if bool(p.low) else C_DIM), true)
+		return
+	_tex(icon_tex(&"ammo" if p.slot == &"crates" else &"battery"), t.position + Vector2(5, 10) * a)
 	if p.slot == &"battery":
 		# The charge: a bar under the icon (mint, coral when low).
 		var bar := Rect2(t.position + Vector2(4, 25) * a, Vector2(PICK_W - 8, 3) * a)
@@ -517,7 +536,12 @@ func _draw_pickup_minimal(p: Dictionary) -> void:
 	_label_minimal(t, String(p.label))
 	var row := row_rect(p.slot)
 	var c := t.position + Vector2(PICK_W * 0.5, 17) * a
-	if p.slot == &"battery":
+	if p.slot == &"reload":   # M69a: the perfect reloads in gold, the misses under them
+		var big := CabinetLayout.text_px(3, float(frame.s()))
+		var n := str(int(p.n))
+		MinimalCards.text(self, roundf(c.x - MinimalCards.text_w(n, big, true) * 0.5), c.y + big * 0.35, n, big, MinimalArt.GOLD, true)
+		_row(row, String(p.value), MinimalArt.DANGER if bool(p.low) else MinimalArt.MUTED, true)
+	elif p.slot == &"battery":
 		MinimalCards.cell(self, c, a * 0.5, float(p.frac))
 		_row(row, String(p.value), MinimalArt.WARM if bool(p.low) else MinimalArt.PLAYER, true)
 	else:

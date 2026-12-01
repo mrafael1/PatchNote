@@ -15,6 +15,14 @@ var ammo_left := -1
 ## left of an automatic reload (0: not reloading). Sim state, never saved.
 var mag_left := 0
 var reload_left := 0.0
+## M69a (the hot reload, HotReload): the reload's full length in game seconds (a jam adds to it),
+## the physics ticks since it began (-1: not reloading), what one press did this reload (&"": none
+## yet, &"perfect", &"jam") and the hot rounds left (a perfect reload's next shots). Sim state, never
+## saved; only HotReload writes the last three, and only while the `hot_reload` basic is live.
+var reload_total := 0.0
+var reload_ticks := -1
+var reload_try: StringName = &""
+var hot_left := 0
 var ready_in := 0.0        ## seconds until it may fire again (its own cooldown)
 var shots := 0             ## shots fired (heavy round counts them)
 var traits: Array[WeaponTrait] = []
@@ -76,16 +84,29 @@ func spend_round() -> void:
 	mag_left = maxi(0, mag_left - 1)
 	if mag_left == 0:
 		reload_left = float(value(&"reload_s"))
+		reload_total = reload_left
+		reload_ticks = 0
+		reload_try = &""
 
 
-## M47.6d1: `delta` game seconds of reload; full again when it runs out.
+## M47.6d1: `delta` game seconds of reload; full again when it runs out. M69a: one tick more of it.
 func tick_reload(delta: float) -> void:
 	if reload_left <= 0.0:
 		return
+	reload_ticks += 1
 	reload_left -= delta
 	if reload_left <= 0.0:
 		reload_left = 0.0
+		reload_ticks = -1
 		mag_left = def.magazine
+
+
+## M69a: the reload done, 0..1 (-1: not reloading), over its full length (a jam included).
+func reload_frac() -> float:
+	if not reloading():
+		return -1.0
+	return clampf(1.0 - reload_left / maxf(0.001, maxf(reload_total, float(value(&"reload_s")))), 0.0, 1.0)
+
 ## M50.3b (Cluster): after the Loadout fired `shots` for `faction`, a weapon with a burst gives
 ## each player shell its ClusterMod (after the traits' mods, so it reads point blank's damage).
 ## Only the Loadout calls this, and not for the misfuse: Shooter.fire (shared with enemies and

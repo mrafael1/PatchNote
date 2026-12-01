@@ -8,7 +8,7 @@ const ACTIONS: Array[StringName] = [
 	&"move_left", &"move_right", &"move_up", &"move_down",
 	&"aim_left", &"aim_right", &"aim_up", &"aim_down",
 	&"shoot", &"dash", &"jump", &"wait", &"weapon_prev", &"weapon_next",
-	&"weapon_1", &"weapon_2", &"weapon_3", &"open_pack",
+	&"weapon_1", &"weapon_2", &"weapon_3", &"open_pack", &"reload",
 	&"patch_history", &"pause",
 	&"choose_1", &"choose_2", &"choose_3", &"choose_4",
 	&"debug_overlay", &"debug_console", &"debug_invincible", &"debug_spawn",
@@ -42,6 +42,9 @@ func _init() -> void:
 	# M50.6 (stacked packs): opens the top booster pack of Arsenal's stack. F and the pad's X
 	# were free; a no-op with no pack stacked or off a pack path.
 	_bind(&"open_pack", [_key(KEY_F), _pad(JOY_BUTTON_X)])
+	# M69a (PLAN 0.14.1 item 3): Survival's hot reload. R and the pad's B were free; a no-op unless
+	# the hot reload is live and the gun in hand reloads.
+	_bind(&"reload", [_key(KEY_R), _pad(JOY_BUTTON_B)])
 	_bind(&"patch_history", [_key(KEY_TAB), _pad(JOY_BUTTON_BACK)])
 	_bind(&"pause", [_key(KEY_ESCAPE), _pad(JOY_BUTTON_START)])
 	_bind(&"choose_1", [_key(KEY_1)])
