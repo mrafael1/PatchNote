@@ -652,6 +652,18 @@ func roam_session(cooking_def: SessionDef) -> SessionDef:
 	if show != null:
 		r.weapons = show.weapons.duplicate()
 		r.enemies = show.enemies.duplicate()
+	# M64.11 (owner 2026-12-01): the roam keeps the chosen genre's mechanics. Its cues are the road-end
+	# lines, so the genre's pieces the road's chapter added by cue (the show's or the kept tryout's
+	# `answer:path_<id> ...: add <basic>`: packs and the draw shot, gems and levels, crates and the hot
+	# reload) are on from the start, and the picked enemies spawn at that chapter's weight.
+	var played := genre_played()
+	if played != null:
+		r.basics = r.basics.duplicate()
+		for b in genre_adds(played):
+			if not b in r.basics:
+				r.basics.append(b)
+		if not played.spawn_weights.is_empty():
+			r.spawn_weights = played.spawn_weights.duplicate()
 	r.goal = SessionDef.SURVIVE
 	r.goal_value = ROAM_FOREVER
 	r.time_limit = 0.0
@@ -689,6 +701,41 @@ func genre_chapter() -> SessionDef:
 			if s != null and s.road == SessionDef.NEWCOMER and s.path == &"fork:fork_path":
 				return s
 	return item_chapter(&"genre")
+
+
+## M64.11: the chapter where the save's genre was played: on the newcomer's road the tryout that
+## tried the genre kept (fork_path's answer), else the genre's show. Null with no genre picked.
+func genre_played() -> SessionDef:
+	var picked := Unlocks.answer(&"fork_path")
+	if picked == null:
+		return null
+	var path := StringName(String(picked.id).trim_prefix("path_"))
+	if road_first() == NEWCOMER:
+		for s in campaign.sessions:
+			if s != null and s.tryout_slot > 0 and s.resolve(&"path") == path:
+				return s
+	return item_chapter(&"genre")
+
+
+## M64.11: the genre's own basics chapter `s` adds by cue for the save's genre (its cues whose
+## `answer:path_<id>` parts hold for that genre), in cue order. Data only; nothing is shipped.
+func genre_adds(s: SessionDef) -> Array[StringName]:
+	var out: Array[StringName] = []
+	var picked := Unlocks.answer(&"fork_path")
+	if s == null or picked == null:
+		return out
+	for c in s.cue_list():
+		if c.problem != "" or c.action != &"add" or c.target in out or PathDB.owner_of_basic(c.target) == &"":
+			continue
+		var ok := true
+		for part in c.cond.split("&", false):
+			var neg := part.begins_with("!")
+			var p := part.trim_prefix("!")
+			if p.begins_with("answer:path_") and (StringName(p.trim_prefix("answer:")) == picked.id) == neg:
+				ok = false
+		if ok:
+			out.append(c.target)
+	return out
 
 
 ## M63b: the item chapter that builds `item` (a Change.ORDERS take id), or null (YOUR GENRE until

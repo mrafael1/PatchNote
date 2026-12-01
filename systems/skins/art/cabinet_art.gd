@@ -610,6 +610,14 @@ const ORN := {
 	&"bub_tail_r": {"ramp": {"K": "#1e1424", "C": "#fff8ec", "E": "#e6d3a8", "D": "#1e1424"},
 		"grid": [
 			"K......", "CKK....", "CCCKK..", "CCCCCKK", "CCCKKD.", "EKKDD..", "KDD...."]},
+	## M64.11 (owner): the arena bubble's tail toward the camera under it (BOTTOM: down and left) and
+	## over it (TOP: up and left). The cream row on the bubble's edge opens its border.
+	&"bub_tail_d": {"ramp": {"K": "#1e1424", "C": "#fff8ec", "E": "#e6d3a8", "D": "#1e1424"},
+		"grid": [
+			"KCCCCCK", "KCCCCKD", "KCCCKD.", "KCCKD..", "KCKD...", "KKD....", "K......"]},
+	&"bub_tail_u": {"ramp": {"K": "#1e1424", "C": "#fff8ec", "E": "#e6d3a8", "D": "#1e1424"},
+		"grid": [
+			"K......", "KK.....", "KCK....", "KCCK...", "KCCCK..", "KCCCCK.", "KCCCCCK"]},
 	&"tail_ai": {"ramp": {"O": "#463c7e", "B": "#2b2550", "D": "#0e0b1e"},
 		"grid": [
 			"OBBO..", "OBOD..", "OOD...", ".D...."]},

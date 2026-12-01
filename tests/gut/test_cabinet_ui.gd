@@ -99,7 +99,8 @@ func test_the_plan_rects_at_the_design_size() -> void:
 	assert_eq(l.chat, Rect2(1604, 12, 480, 876), "the closed chat, off the right edge")
 	var o := CabinetLayout.layout_for(Vector2(1600, 900), false, &"bottom", Vector2.ZERO, 1.0)
 	assert_eq(o.chat, Rect2(1108, 12, 480, 876), "the open chat")
-	assert_eq(o.frame, Rect2(12, 12, 1086, 876), "the cabinet beside it")
+	assert_eq(o.frame, l.frame, "M64.11: the cabinet keeps its place under it")
+	assert_eq(o.open_view, Rect2(198, 78, 900, 648), "the view's open part ends 10 px left of the chat")
 	assert_eq(l.game, l.view, "the game is the view")
 	assert_almost_eq(float(l.k), 648.0 / 720.0, 0.0001)
 	assert_eq(float(l.s), 1.0)
@@ -117,7 +118,7 @@ func test_the_view_is_16_9_and_no_piece_overlaps_at_any_window() -> void:
 		assert_eq(view.size.x * 9.0, view.size.y * 16.0, "%s: the view is exactly 16:9" % win)
 		assert_almost_eq(float(l.k), view.size.y / 720.0, 0.0001)
 		var window := Rect2(Vector2.ZERO, win)
-		var parts := {"marquee": l.marquee, "view": l.view, "deck": l.deck, "chat": l.chat}
+		var parts := {"marquee": l.marquee, "view": l.view, "deck": l.deck}   # M64.11: the open chat overlays
 		for a: String in parts:
 			assert_true(window.encloses(parts[a]), "%s: %s inside the window" % [win, a])
 			for b: String in parts:
@@ -126,7 +127,8 @@ func test_the_view_is_16_9_and_no_piece_overlaps_at_any_window() -> void:
 		var frame: Rect2 = l.frame
 		for a: String in ["marquee", "view", "deck"]:
 			assert_true(frame.encloses(parts[a]), "%s: %s inside the cabinet" % [win, a])
-		assert_false(frame.intersects(l.chat), "%s: the chat stands beside the cabinet" % win)
+		assert_true(window.encloses(l.chat), "%s: the chat inside the window" % win)
+		assert_false((l.open_view as Rect2).intersects(l.chat), "%s: the view's open part is clear of the chat" % win)
 		# The rail's pieces, alive inside: the body in the deck's camera box.
 		var deck: Rect2 = l.deck
 		assert_true(deck.encloses(l.host), "%s: the camera box in the deck" % win)

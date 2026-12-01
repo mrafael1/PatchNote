@@ -1149,7 +1149,7 @@ func _input(event: InputEvent) -> void:
 		return
 	# M64.10 (PLAN 0.15.4 item 5): a click on the game view closes a chat the tab opened.
 	var click := event as InputEventMouseButton
-	if click != null and click.pressed and rail != null and rail.get(&"pinned") == true and game_rect().has_point(click.position):
+	if click != null and click.pressed and rail != null and rail.get(&"pinned") == true and game_rect().has_point(click.position) 			and not (layout.get("chat", Rect2()) as Rect2).has_point(click.position):   # M64.11: the chat lies over it
 		rail.call(&"unpin")
 	var motion := event as InputEventMouseMotion
 	if motion == null or game == null:

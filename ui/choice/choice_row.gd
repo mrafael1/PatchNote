@@ -435,6 +435,42 @@ func _set_big(i: int) -> void:
 		tw.tween_property(big, ^"modulate:a", 1.0, GROW_S)
 
 
+## M64.11 (owner: the open chat overlays the cabinet's view): `share` of the view's width on its
+## right is under the chat: the question, the cards, CONFIRM, the hint and the big card centre in
+## what is left (0: the whole view). Presentation only.
+var cover := 0.0
+
+
+func set_cover(share: float) -> void:
+	share = clampf(share, 0.0, 0.9)
+	if is_equal_approx(share, cover):
+		return
+	cover = share
+	_fit_cover()
+
+
+func _fit_cover() -> void:
+	if _column == null:
+		return
+	var w := _root.size.x if _root.size.x > 1.0 else 1280.0
+	var room_w := w - roundf(w * cover)
+	_column.offset_right = -roundf(w * cover)
+	_big_holder.offset_right = -roundf(w * cover)
+	# A row wider than the open part (the Pixel cards) shrinks around the part's bottom centre.
+	_column.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	var need := maxf(_row.get_combined_minimum_size().x, _head.get_combined_minimum_size().x)
+	var k := 1.0 if cover <= 0.0 or need <= room_w - 24.0 else maxf(0.5, (room_w - 24.0) / need)
+	_column.pivot_offset = Vector2(_column.size.x * 0.5, _column.size.y)
+	_column.scale = Vector2(k, k)
+
+
+## The rect the question, cards and hint may use, in the row's own coordinates.
+func room() -> Rect2:
+	var w := _root.size.x if _root.size.x > 1.0 else 1280.0
+	var h := _root.size.y if _root.size.y > 1.0 else 720.0
+	return Rect2(0, 0, w - roundf(w * cover), h)
+
+
 ## M62b: the player stands under the question or the cards (row open, nothing expanded).
 func covered() -> bool:
 	if not _open or expanded >= 0 or player == null or not is_instance_valid(player) or not player.is_inside_tree():
@@ -449,6 +485,8 @@ func covered() -> bool:
 func _process(delta: float) -> void:
 	if _column == null:
 		return
+	if cover > 0.0:
+		_fit_cover()   # M64.11: the view's size may have changed under the chat
 	UiTheme.paper_labels([_head, _hint], Skins.paper_floor())   # M66.1: the question over a paper arena
 	var want := FADED if covered() else 1.0
 	var a := _column.modulate.a
