@@ -195,6 +195,13 @@ var hot_round_damage_mult := 1.5      # a hot round's blast damage, times the sh
 var hot_round_blast_tiles := 1.1      # its blast radius, in tiles
 var hot_round_size_mult := 1.6        # visual only: a hot round reads bigger
 
+# --- The draw shot (M69b, PLAN 0.14.1 item 1, Arcade) ---
+# While the card in hand fires, the holstered card charges (a ring around its slot). Full, a switch to
+# it (Q, 1, 2) makes its next shot its draw shot: a signature version of that card (DrawShot.SHAPES).
+# A switch without a full ring is today's quick-draw only. No RNG.
+var draw_charge_s := 3.0              # seconds of firing the other card to fill a holstered card's ring
+var draw_shot_damage_mult := 2.0      # a draw shot's damage, times the shot's (in place of quick-draw's)
+
 # --- Pickups (PLAN v9 1.6, M45a) ---
 var pickup_pull_gem := 3.0 * TILE      # gems fly to the player from this close
 var pickup_pull_other := 0.6 * TILE    # other pickups only from this close

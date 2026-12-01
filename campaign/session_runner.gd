@@ -272,6 +272,9 @@ func _physics_process(_delta: float) -> void:
 		ctx.dries = path_runner.dries
 		ctx.crate_near = path_runner.crate_near_s
 		ctx.perfect = path_runner.perfect_reloads()   # M69a
+		ctx.hand = path_runner.hand_size()   # M69b
+		ctx.charged = path_runner.rings_filled()
+		ctx.drawn = path_runner.draw_shots()
 	for i in _cues.size():
 		if _fired[i]:
 			continue

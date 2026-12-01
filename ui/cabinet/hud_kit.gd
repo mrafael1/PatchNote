@@ -30,6 +30,10 @@ const C_HOT := "#ff5a2e"
 const C_GOLD := "#ffd84a"
 const C_CURSOR := "#fff0a0"
 const SWEEP := Vector2i(27, 5)   ## the sweep bar's box (art px, its ink border included)
+## M69b (Arcade's draw shot): the holstered card's charge ring (orange filling, as the dash ring's
+## cooldown; not the mint of the active slot), full (gold, glowing).
+const C_CHARGE := "#ff9a6b"
+const C_TRACK := "#2a1d3a"
 
 
 ## A row of hearts n wide, in art px.
@@ -169,6 +173,53 @@ static func draw_sweep(ci: CanvasItem, at: Vector2, s: Dictionary, a: float) -> 
 		ci.draw_rect(Rect2(at + Vector2(1 + g0, 1) * a, Vector2(g1 - g0, inner.y) * a), CabinetArt.hex(C_GOLD))
 	ci.draw_rect(Rect2(at + Vector2(1 + cur, -1) * a, Vector2(1, SWEEP.y + 2) * a), CabinetArt.c(&"ink"))
 	ci.draw_rect(Rect2(at + Vector2(1 + cur, 0) * a, Vector2(1, SWEEP.y) * a), CabinetArt.hex(C_LOW if jam else C_CURSOR))
+
+
+## M69b: the draw shot's charge ring around box `r` (screen px), `a` px per art px: a dark track
+## round the whole box, filled clockwise from the top's middle over `frac` of it; full, it is gold
+## and glows (`glow` 0..1: its outer halo's strength; the caller holds it steady under reduce
+## flashing). Pixel: the kit's ink track and px cells; Minimal (and Splat's dark glass): a hairline
+## track and a thicker warm rule. frac < 0: nothing.
+static func draw_charge_ring(ci: CanvasItem, r: Rect2, frac: float, full: bool, glow: float, a: float) -> void:
+	if frac < 0.0:
+		return
+	var vec := CabinetArt.minimal()
+	var th := a if not vec else maxf(1.5, a * 0.75)
+	var track := CabinetArt.c(&"ink") if not vec else MinimalArt.a(MinimalArt.INK, 0.25)
+	var on := (CabinetArt.hex(C_GOLD) if full else CabinetArt.hex(C_CHARGE)) if not vec else (MinimalArt.GOLD if full else MinimalArt.WARM)
+	if full and glow > 0.0:
+		var halo := Color(on, 0.35 * glow)
+		for k in 2:
+			var g := r.grow(th * (k + 1))
+			_ring_part(ci, g, 1.0, th, Color(halo, halo.a * (1.0 - 0.45 * k)))
+	_ring_part(ci, r, 1.0, th, track if not full else on)
+	if not full:
+		_ring_part(ci, r, frac, th, on)
+
+
+## The first `frac` of box `r`'s outline, `th` thick, clockwise from the top's middle.
+static func _ring_part(ci: CanvasItem, r: Rect2, frac: float, th: float, col: Color) -> void:
+	var tl := r.position
+	var br := r.end - Vector2(th, th)
+	var tr := Vector2(br.x, tl.y)
+	var bl := Vector2(tl.x, br.y)
+	var mid := Vector2(roundf((tl.x + br.x) * 0.5), tl.y)
+	var path: Array[Vector2] = [mid, tr, br, bl, tl, mid]
+	var total := 0.0
+	for k in path.size() - 1:
+		total += path[k].distance_to(path[k + 1])
+	var left := total * clampf(frac, 0.0, 1.0)
+	for k in path.size() - 1:
+		if left <= 0.0:
+			return
+		var p := path[k]
+		var q := path[k + 1]
+		var seg := p.distance_to(q)
+		var e := q if left >= seg else p + (q - p).normalized() * left
+		left -= seg
+		var lo := Vector2(minf(p.x, e.x), minf(p.y, e.y))
+		var hi := Vector2(maxf(p.x, e.x), maxf(p.y, e.y))
+		ci.draw_rect(Rect2(lo, hi - lo + Vector2(th, th)), col)
 
 
 ## The kill plate's 9-slice, `w` art px wide, PLATE_H tall, its top-left at `at`.

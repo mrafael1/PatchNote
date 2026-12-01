@@ -803,6 +803,10 @@ func _run_only_condition(specs: PackedStringArray, cond: String, times := {}) ->
 		if path_text != "" and loadout != null and bool(loadout.get(&"hot_reload")):
 			print("[hot_reload] session=%s seed=%d perfect=%d missed=%d" % [only, run_seed,
 					int(loadout.get(&"perfect_reloads")), int(loadout.get(&"missed_reloads"))])
+		# M69b: Arcade's draw shot, once live (the bot switches on a full ring): its own line. Bot numbers.
+		if path_text != "" and loadout != null and bool(loadout.get(&"draw_shot")):
+			print("[draw_shot] session=%s seed=%d draws=%d rings=%d switches=%d" % [only, run_seed,
+					int(loadout.get(&"draw_shots")), int(loadout.get(&"rings_filled")), int(loadout.get(&"switches"))])
 		# M46: Arsenal's cards, at the very end (Auto's lines are unchanged).
 		if path_text != "" and runner.get(&"def") != null and runner.get(&"def").get(&"growth") == &"cards":
 			var ar := _arsenal_run(cards_run, duration)

@@ -668,6 +668,8 @@ func _grow() -> void:
 		lo.quick_draw_mult = def.quick_draw_mult
 	if lo != null and &"hot_reload" in def.basics and Unlocks.has_basic(&"hot_reload"):
 		lo.hot_reload = true   # M69a: Survival's hot reload (HotReload)
+	if lo != null and &"draw_shot" in def.basics and Unlocks.has_basic(&"draw_shot"):
+		lo.draw_shot = true   # M69b: Arcade's draw shot (DrawShot)
 	# The crowd overlay only on its own path (D6, M46): outside a session every basic is on.
 	if _overlay == null and _crowd_wanted():
 		_overlay = PathOverlay.make(def)
@@ -813,7 +815,7 @@ func _clear_growth() -> void:
 
 
 func _on_basic_added(id: StringName) -> void:
-	if id in [&"levelups", &"crowd", &"cards", &"quick_draw", &"pickups", &"kill_heal", &"fusion", &"hot_reload"]:
+	if id in [&"levelups", &"crowd", &"cards", &"quick_draw", &"pickups", &"kill_heal", &"fusion", &"hot_reload", &"draw_shot"]:
 		_grow()
 
 
@@ -1725,6 +1727,23 @@ func _take_pack_card(lo: Loadout, card: Dictionary) -> void:
 func perfect_reloads() -> int:
 	var lo := loadout()
 	return lo.perfect_reloads if lo != null else 0
+
+
+## M69b: the live Loadout's aimed cards (the `hand n` cue), the holstered rings filled (`charged n`)
+## and the draw shots fired (`drawn n`); 0 without one.
+func hand_size() -> int:
+	var lo := loadout()
+	return lo.slots.size() if lo != null else 0
+
+
+func rings_filled() -> int:
+	var lo := loadout()
+	return lo.rings_filled if lo != null else 0
+
+
+func draw_shots() -> int:
+	var lo := loadout()
+	return lo.draw_shots if lo != null else 0
 
 
 ## M64.7 (item 6): the show's tip counters, once a tick (sim-side, no RNG): Survival's magazine

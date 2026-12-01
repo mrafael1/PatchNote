@@ -23,6 +23,9 @@ var reload_total := 0.0
 var reload_ticks := -1
 var reload_try: StringName = &""
 var hot_left := 0
+## M69b (Arcade's draw shot, DrawShot): game seconds of charge while this card sat holstered and the
+## card in hand fired (Tuning.draw_charge_s is full). Sim state, never saved; only DrawShot writes it.
+var charge := 0.0
 var ready_in := 0.0        ## seconds until it may fire again (its own cooldown)
 var shots := 0             ## shots fired (heavy round counts them)
 var traits: Array[WeaponTrait] = []

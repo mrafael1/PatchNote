@@ -13,6 +13,11 @@ extends Control
 ## "n kills to next" and "n waiting". A click on the pack or the call asks for the packs, as
 ## the key does.
 ##
+## M69b (Arcade's draw shot): once it is live, the holstered slot has a charge ring around it (a dark
+## track filling orange clockwise from the top while the card in hand fires; full, gold with a halo
+## that breathes, steady under reduce flashing) and the card in hand reads DRAW! on its tab while
+## its draw shot is armed.
+##
 ## It draws RailFrame.snap (RailState.read()) and writes nothing but that one ask. What moves
 ## by itself: the charged link, the active slot's arrow, the waiting stack's hop, a landed
 ## pack's drop; all still under reduce flashing. Presentation only: no RNG, no Tuning, no rules.
@@ -94,13 +99,14 @@ func slots() -> Array[Dictionary]:
 		var key := InputSetup.expand_keys("{key:weapon_%d}" % (i + 1)).left(1).to_upper()
 		if hidden or i >= cards.size():
 			out.append({"state": &"empty", "id": &"", "name": "EMPTY", "rank": 0, "tier": &"common", "key": key, "tab": "",
-					"parents": []})
+					"parents": [], "ring": -1.0, "full": false})
 			continue
 		var c: Dictionary = cards[i]
 		var tier: StringName = c.get("tier", &"common")
 		out.append({"state": &"active" if c.active else &"idle", "id": c.get("id", &""), "name": String(c.title).to_upper(),
 				"rank": int(c.rank), "tier": tier if tier in [&"rare", &"epic"] else &"common", "key": key,
-				"tab": "ACTIVE" if c.active else "HELD", "parents": c.get("parent_ids", [])})
+				"tab": ("DRAW!" if bool(c.get("armed", false)) else "ACTIVE") if c.active else "HELD", "parents": c.get("parent_ids", []),
+				"ring": float(c.get("ring", -1.0)), "full": bool(c.get("full", false))})
 	return out
 
 
@@ -298,6 +304,30 @@ func slot_rect(i: int) -> Rect2:
 	return Rect2(origin() + Vector2(SLOT_X + clampi(i, 0, SLOTS - 1) * int(ArcadeArt.SLOT_LAYOUT.next), 0) * a, Vector2(SLOT_W, SLOT_H) * a)
 
 
+## M69b: slot i's charge ring's box (the slot's body, one art px out).
+func ring_rect(i: int) -> Rect2:
+	var a := _a()
+	var b: Array = ArcadeArt.SLOT_LAYOUT.slot
+	return Rect2(slot_rect(i).position + Vector2(int(b[0]) - 1, int(b[1]) - 1) * a, Vector2(int(b[2]) + 2, int(b[3]) + 2) * a)
+
+
+## M69b: a full ring's halo now, 0.55..1 (1, steady, under reduce flashing).
+static func ring_glow() -> float:
+	if SaveGame.reduce_flashing():
+		return 1.0
+	return 0.775 + 0.225 * sin(Time.get_ticks_msec() / 1000.0 * TAU * 1.2)
+
+
+## M69b: every slot's charge ring (none while the misfuse holds the hand).
+func _draw_rings(sl: Array[Dictionary], bad: bool) -> void:
+	if bad:
+		return
+	for i in sl.size():
+		var d := sl[i]
+		if float(d.get("ring", -1.0)) >= 0.0:
+			HudKit.draw_charge_ring(self, ring_rect(i), float(d.ring), bool(d.full), ring_glow() if bool(d.full) else 0.0, _a())
+
+
 ## The pack art (the top pack of the stack).
 func pack_rect() -> Rect2:
 	var a := _a()
@@ -388,6 +418,7 @@ func _draw() -> void:
 	var bad := misfusing()
 	if CabinetArt.minimal():   # M66: Minimal's paper cards (the kit's baked pixel art would clash)
 		_draw_minimal_slots(o, sl, lk, bad, t, still)
+		_draw_rings(sl, bad)
 		_draw_package(o, t, still)
 		return
 	if lk > 0 or bad:   # under the slots, as the kit draws it
@@ -399,6 +430,8 @@ func _draw() -> void:
 			at.x += (1.0 if i == 0 else -1.0) * float(t % 2) * a
 		var held: bool = d.state != &"empty"
 		_tex(ArcadePaint.slot_tex(d.tier, d.state, t >> 1), at)
+		if float(d.get("ring", -1.0)) >= 0.0 and not bad:   # M69b: under the name and the tab
+			HudKit.draw_charge_ring(self, ring_rect(i), float(d.ring), bool(d.full), ring_glow() if bool(d.full) else 0.0, a)
 		_tex(ArcadePaint.keycap_tex(String(d.key), d.state == &"active", not held), at)
 		if not held:
 			RailFrame.text(self, Vector2(at.x + int(l.screen[0]) * a, _text_y(at.y + int(l.screen[1]) * a, float(l.screen[3]), size)),

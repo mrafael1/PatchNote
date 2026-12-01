@@ -38,6 +38,8 @@ var pop_at_end := false
 ## M69a: a hot round (Survival's perfect reload, HotReload): its blast is blast_radius; this only
 ## tints it (spawn param &"hot"). false is every shot so far.
 var hot := false
+## M69b: a draw shot (Arcade's, DrawShot): only tints it (spawn param &"draw_shot"). false is every shot so far.
+var draw_shot := false
 
 var _pierced: Array[RID] = []    ## entities already passed through (skipped by every ray)
 var _mods: Array[ProjectileMod] = []
@@ -52,6 +54,8 @@ func _ready() -> void:
 	($Visual as RectVisual).color = COLOR_PLAYER if faction == &"player" else COLOR_ENEMY
 	if hot:
 		($Visual as RectVisual).color = Palette.BLAST
+	if draw_shot:
+		($Visual as RectVisual).color = Palette.CARD_LIT
 	rotation = velocity.angle()
 	_trail = faction == &"player" and Look.preset.trail   # presentation only (PLAN v5 1.7)
 	_trail_scale = Look.preset.trail_scale

@@ -45,5 +45,5 @@ static func line_for(lo: Loadout) -> String:
 	var side := lo.sidearm.label() if lo.sidearm != null else "Pistol"
 	var out := "%s\n+ %s ∞" % [top, side] if not lo.on_sidearm() else "%s ∞" % top
 	if lo.hot_reload:   # M69a: the hot reload's count (FLAT's dock)
-		out += "\nreload: perfect %d · missed %d" % [lo.perfect_reloads, lo.missed_reloads]
+		out += "\nin the gold %d · miss %d" % [lo.perfect_reloads, lo.missed_reloads]   # M69b: "reload" reads once
 	return out

@@ -1197,7 +1197,7 @@ func _arsenal_only(c: Cue) -> bool:
 
 ## M64.7: the path a show tip's time, gift or pointer belongs to (&"" any).
 static func _tip_path(c: Cue) -> StringName:
-	if c.when in [&"packs", &"rankups", &"unopened"] or (c.action == &"gift" and c.target == &"pack") \
+	if c.when in [&"packs", &"rankups", &"unopened", &"hand", &"charged", &"drawn"] or (c.action == &"gift" and c.target == &"pack") \
 			or (c.action == &"point" and c.target == &"packs"):
 		return &"arsenal"
 	if c.when == &"lying" or (c.action == &"gift" and c.target == &"level") or (c.action == &"point" and c.target == &"gems"):
