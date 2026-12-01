@@ -411,8 +411,9 @@ func test_a_tool_or_a_test_never_sees_the_questions() -> void:
 		assert_eq(int(Settings.get_value(key)), 0, key + " untouched")
 
 
-## M64.3: P2's cards are the three layouts, drawn small (the HUD alone); the player roams while they
-## are up; a pick moves the cabinet (the transform's order: test_hud_passes).
+## M64.3: P2 asks first; the player roams meanwhile; a pick moves the cabinet (the transform's order:
+## test_hud_passes). M64.12 (owner): no cards: the AI's camera is dragged onto a seat (the bottom band,
+## the top band, the side column); the seat under the held camera previews its layout.
 func test_the_layout_is_asked_first_then_the_preset_then_no_lands_piece_by_piece() -> void:
 	if Skins.disabled:
 		pass_test("--skins=off")
@@ -424,21 +425,13 @@ func test_the_layout_is_asked_first_then_the_preset_then_no_lands_piece_by_piece
 	SaveGame.set_setting("reduce_flashing", true)
 	assert_eq(setup.step, HudSetup.LAYOUT)
 	assert_false(g.choice_row.is_open(), "the setup shows P2 itself")
-	assert_true(setup.layout_row.is_open())
-	assert_eq(setup.layout_row.cards.size(), 3, "BOTTOM, TOP, the side column")
-	assert_false(setup.holding(), "the player roams while the cards are up")
+	assert_null(setup.layout_row, "no layout cards any more")
+	assert_eq(setup.seats().size(), 3, "BOTTOM, TOP, the side column")
+	assert_false(setup.holding(), "the player roams while the camera waits")
 	assert_false(get_tree().paused)
 	assert_true(g.flow_asks.is_open())
-	for c in setup.layout_row.cards:
-		assert_eq(c.change.kind, &"hud_layout")
-	setup.layout_row.expand(2)
-	await wait_process_frames(2)
-	var lp := setup.layout_row.find_child("Layout", true, false) as LayoutPreview
-	assert_not_null(lp, "the expanded card previews its layout")
-	assert_eq(lp.layout_id, HudStyle.SIDE)
-	assert_gt((lp.rects().column as Rect2).position.x, (lp.rects().view as Rect2).end.x)
-	setup.layout_row.collapse()
-	setup.pick_layout(2)
+	assert_true(setup.cam_rect().has_point(setup.cam_home()), "the camera waits in the view's middle")
+	assert_true(setup.drop_cam(HudStyle.SIDE), "the camera dropped on the side column")
 	await wait_process_frames(3)
 	assert_eq(HudStyle.layout(), HudStyle.SIDE)
 	assert_eq(cab.layout.layout, HudStyle.SIDE, "the cabinet moved")
@@ -453,6 +446,59 @@ func test_the_layout_is_asked_first_then_the_preset_then_no_lands_piece_by_piece
 		assert_true(view.grow(1.0).encloses(setup.zone_of(w)), "%s: its zone on the view" % w)
 	assert_false(view.intersects(setup.zone_of(HudStyle.IN_PANEL)), "the panel's zone off the view")
 	SaveGame.set_setting("reduce_flashing", false)
+
+## M64.12 (owner): P2 is a drag: the camera picked up in the view's middle, the seat under it lit with
+## its layout previewed, the drop picks that layout (BOTTOM / TOP / SIDE by the seat). A drop on
+## nothing puts it back. The fork's answer is unchanged.
+func test_p2_drags_the_camera_onto_a_seat() -> void:
+	if Skins.disabled:
+		pass_test("--skins=off")
+		return
+	var h := await _to_a4(true)
+	var setup: HudSetup = (h.rail as CabinetFrame).setup
+	SaveGame.set_setting("reduce_flashing", true)
+	assert_eq(setup.step, HudSetup.LAYOUT)
+	var seats := setup.seats()
+	for id in HudStyle.LAYOUTS:
+		assert_eq(setup.seat_at((seats[id] as Rect2).get_center()), id, "%s's seat" % id)
+	assert_gt((seats[HudStyle.BOTTOM] as Rect2).position.y, (seats[HudStyle.TOP] as Rect2).end.y, "the bottom band under the top one")
+	assert_gt((seats[HudStyle.SIDE] as Rect2).position.x, setup.size.x * 0.6, "the side column on the right")
+	# A drag onto nothing (the view's middle-left): back home, nothing picked.
+	var nowhere := Vector2(setup.size.x * 0.3, setup.size.y * 0.45)
+	_mouse(setup, setup.cam_home(), true)
+	assert_true(setup.cam_held)
+	_move(setup, nowhere)
+	assert_eq(setup.seat_hover, &"", "no seat there")
+	_mouse(setup, nowhere, false)
+	assert_false(setup.cam_held)
+	assert_eq(setup.step, HudSetup.LAYOUT, "still asking")
+	# A drag onto the top band: the seat lights (its layout previewed), the drop picks TOP.
+	_mouse(setup, setup.cam_home(), true)
+	var top: Vector2 = (seats[HudStyle.TOP] as Rect2).get_center()
+	_move(setup, top)
+	assert_eq(setup.seat_hover, HudStyle.TOP, "the seat under the camera lights")
+	_mouse(setup, top, false)
+	await wait_process_frames(3)
+	assert_eq(HudStyle.layout(), HudStyle.TOP, "the top band gives TOP")
+	assert_ne(setup.step, HudSetup.LAYOUT, "the pick is made")
+	await wait_physics_frames(2)
+	assert_gte(await _until_open(h.game), 0)
+	assert_eq(h.game.flow_asks.fork.id, &"fork_hud_player", "P2's one answer given (hud_base_done): P3 next")
+
+
+func _mouse(setup: HudSetup, at: Vector2, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = down
+	e.position = at
+	setup._seat_input(e)
+
+
+func _move(setup: HudSetup, at: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = at
+	setup._seat_input(e)
+
 
 
 func test_the_genre_question_and_the_options_edit() -> void:

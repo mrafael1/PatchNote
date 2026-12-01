@@ -17,7 +17,11 @@ extends Control
 ##
 ## M64.3 (PLAN v10.1 0.11.1 decisions 4-5, 0.11.3): the HUD passes. These are asks of the sim now
 ## (HudBeats), and this node shows them in a live host (presents()):
-##   P2  fork_hud_base: the three layout cards (the HUD alone, no gameplay tape); a pick starts the
+##   P2  fork_hud_base: M64.12 (owner): no cards. The AI's camera is the first piece placed: it waits
+##       in the view's middle and the player drags it (or clicks it, then a seat) onto a seat: the
+##       bottom band (BOTTOM), the top band (TOP) or the side column (SIDE); while it is held the
+##       seat under it previews its layout (the cabinet's outline, the camera in its box). The drop
+##       is the pick (pick_layout, unchanged): it starts the
 ##       cabinet's transform (CabinetFrame.begin_morph: every part moves into its new place, one
 ##       after the other) and the ask's one answer is given when it ends (at once with reduce
 ##       flashing).
@@ -40,7 +44,7 @@ extends Control
 
 const PAUSE := &"hud_setup"
 const IDLE := &"idle"
-const LAYOUT := &"layout"    ## the layout cards are up (a ChoiceRow in the game; no hold)
+const LAYOUT := &"layout"    ## P2: the camera waits for its seat (M64.12: dragged; no hold, the player roams)
 const MOVE := &"move"        ## "want to move anything?"
 const PLACE := &"place"      ## a piece waits for its place
 const GENRE := &"genre"      ## the genre's UI waits for its place (as a piece: `piece` is GENRE_PIECE)
@@ -76,6 +80,10 @@ const MORPH_TAIL_S := 0.25        ## P2: the transform's end -> the answer
 const CLICK_PX := 6.0             ## a press and release closer than this (design px) is a click
 
 const Q_LAYOUT := "first: where do i sit while you play? pick one."
+## M64.12 (owner): P2 is a drag: the AI's line and the tip over the view.
+const Q_SEAT := "first: where do i sit while you play? drag me there."
+const TIP_SEAT := "drag the camera to a seat: the bottom band, the top band, or the side column"
+const SEAT_LABEL := {&"bottom": "BOTTOM BAND", &"top": "TOP BAND", &"side": "SIDE COLUMN"}
 const Q_PRESET := "now your hud. pick a start; you can move any piece after."
 const Q_MOVE := "want to move anything?"
 const A_MOVE_YES := "ok. each piece stops by you as it lands. put it where you like."
@@ -145,6 +153,11 @@ var _to_show: Array[StringName] = []   ## pieces still to appear (with their lin
 var _show_wait := 0.0
 var _morph_wait := -1.0            ## P2: seconds until the answer (-1: none owed)
 var _opened_placed := false        ## M64.4: the pass opened with every piece placed already
+## M64.12 (P2): the camera piece: where it is (window px), held (dragged or clicked), the seat under it.
+var cam_at := Vector2.ZERO
+var cam_held := false
+var seat_hover: StringName = &""
+var _cam_drag := false
 var _pressed := false              ## a press of ours is down (the shot is held: HumanInput.hud_drag)
 var _press_at := Vector2.ZERO
 
@@ -264,8 +277,10 @@ func _on_ask_opened(f: Fork) -> void:
 
 func _on_ask_closed(_f: Fork, _c: Change) -> void:
 	if step == LAYOUT:
-		_drop_layout_row()   # a tool answered the ask under the cards
+		_drop_layout_row()   # a tool answered the ask before a seat was picked
+		cam_held = false
 		step = IDLE
+		queue_redraw()
 	elif step == MORPH:
 		step = IDLE
 		_morph_wait = -1.0
@@ -309,7 +324,7 @@ static func layout_changes() -> Array[Change]:
 	return out
 
 
-## The layout row over the game, in place of the preset row for now.
+## M64.12 (owner): P2 opens: the AI's camera waits in the view's middle for its seat (no cards).
 func open_layouts() -> void:
 	if game == null or not is_instance_valid(game):
 		return
@@ -319,15 +334,190 @@ func open_layouts() -> void:
 		(own as ChoiceRow).close()
 	var asks := game.get(&"flow_asks") as FlowAsks
 	step = LAYOUT
-	layout_row = ChoiceRow.new()
-	layout_row.name = "LayoutRow"
-	game.add_child(layout_row)
-	layout_row.player = game.get(&"player") as Node2D
-	var marks := {StringName("hud_layout_%s" % HudStyle.layout()): &"current"}
-	# M64.3: P2 is the sim's ask now: FlowAsks says its question (the again one on a rework).
-	var q := asks.question_of(asks.fork) if asks != null and asks.fork != null else Q_LAYOUT
-	layout_row.open(q, layout_changes(), marks)
-	layout_row.confirmed.connect(pick_layout)
+	cam_held = false
+	_cam_drag = false
+	seat_hover = &""
+	cam_at = cam_home()
+	var rework := asks != null and asks.fork != null and asks.is_rework(BASE_FORK)
+	_say(asks.question_of(asks.fork) if rework else Q_SEAT)
+	queue_redraw()
+
+
+## The seats, in HudStyle.LAYOUTS order: where the camera may be dropped, window px (the band
+## under the view, the band over it, the side column between them).
+func seats() -> Dictionary:
+	var out := {}
+	for id in HudStyle.LAYOUTS:
+		var l := CabinetLayout.layout_for(size, false, id)
+		match id:
+			HudStyle.SIDE:
+				var c: Rect2 = l.column
+				var top := (CabinetLayout.layout_for(size, false, HudStyle.TOP).deck as Rect2).end.y + 8.0
+				var bottom := (CabinetLayout.layout_for(size, false, HudStyle.BOTTOM).deck as Rect2).position.y - 8.0
+				out[id] = Rect2(c.position.x, top, c.size.x, bottom - top)
+			_:
+				out[id] = l.deck
+	return out
+
+
+## The camera's box in layout `id` (where it lands), window px.
+func seat_cam(id: StringName) -> Rect2:
+	var l := CabinetLayout.layout_for(size, false, id)
+	if id == HudStyle.SIDE:
+		return Rect2((seats()[id] as Rect2).get_center() - (l.host as Rect2).size * 0.5, (l.host as Rect2).size)
+	return l.host
+
+
+## The seat under window point `at` (or the nearest within reach), &"" none.
+func seat_at(at: Vector2) -> StringName:
+	var all := seats()
+	var best: StringName = &""
+	var best_d := NEAR * CabinetLayout.scale_for(size)
+	for id: StringName in all:
+		var r: Rect2 = all[id]
+		if r.has_point(at):
+			return id
+		var d := at.distance_to(Vector2(clampf(at.x, r.position.x, r.end.x), clampf(at.y, r.position.y, r.end.y)))
+		if d < best_d:
+			best_d = d
+			best = id
+	return best
+
+
+## Where the camera waits: the game view's middle, a little up.
+func cam_home() -> Vector2:
+	var v: Rect2 = Rect2(Vector2.ZERO, size)
+	if frame != null and frame.host != null and frame.host.has_method(&"game_rect"):
+		v = frame.host.call(&"game_rect")
+	if v.size.x <= 0.0:
+		v = Rect2(Vector2.ZERO, size)
+	return (v.get_center() - Vector2(0, v.size.y * 0.15)).round()
+
+
+## The camera piece's box around `cam_at` (what a press grabs).
+func cam_rect() -> Rect2:
+	var sz := CabinetLayout.HOST.size * CabinetLayout.scale_for(size)
+	return Rect2((cam_at - sz * 0.5).round(), sz.round())
+
+
+## M64.12: the camera dropped on seat `id`: its layout is the pick.
+func drop_cam(id: StringName) -> bool:
+	var i := HudStyle.LAYOUTS.find(id)
+	if step != LAYOUT or i < 0:
+		return false
+	cam_held = false
+	_cam_drag = false
+	seat_hover = &""
+	pick_layout(i)
+	return true
+
+
+func _seat_input(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	var mm := event as InputEventMouseMotion
+	if mm != null:
+		if cam_held:
+			cam_at = mm.position
+			seat_hover = seat_at(mm.position)
+			queue_redraw()
+		return
+	if mb == null or mb.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if mb.pressed:
+		if cam_held and not _cam_drag:   # picked up by a click: this click seats it
+			var w := seat_at(mb.position)
+			_press(mb.position)
+			if w == &"" or not drop_cam(w):
+				cam_held = false
+				cam_at = cam_home()
+			return
+		if cam_rect().has_point(mb.position):
+			cam_held = true
+			_cam_drag = true
+			cam_at = mb.position
+			seat_hover = &""
+			_press(mb.position)
+		return
+	if not _pressed:
+		return
+	_release_press()
+	get_viewport().set_input_as_handled()
+	if not cam_held:
+		return
+	if mb.position.distance_to(_press_at) < CLICK_PX * CabinetLayout.scale_for(size):
+		_cam_drag = false   # a click: the camera follows the mouse to a seat
+		return
+	var w := seat_at(mb.position)
+	if w != &"" and drop_cam(w):
+		return
+	cam_held = false
+	_cam_drag = false
+	seat_hover = &""
+	cam_at = cam_home()
+	queue_redraw()
+
+
+## M64.12: P2 on screen: the three seats (mint, the one under the held camera gold), the layout that
+## seat gives previewed as an outline (the cabinet, the view, the band or the column, the chat tab, the
+## camera's box), the tip, and the camera itself.
+func _draw_seats() -> void:
+	var sc := CabinetLayout.scale_for(size)
+	var a := CabinetLayout.art_px(sc)
+	var size_t := CabinetLayout.text_px(2, sc)
+	var pulse := _pulse()
+	var all := seats()
+	if cam_held and seat_hover != &"":
+		var l := CabinetLayout.layout_for(size, false, seat_hover)
+		var gold := CabinetArt.c(&"gold")
+		draw_rect(l.view, Color(CabinetArt.c(&"night"), 0.35))
+		for key: String in ["frame", "marquee", "view", "tab"]:
+			_dashed_rect(l[key], Color(gold, 0.9), maxf(2.0, 2.0 * sc), 10.0 * sc)
+		_dashed_rect(l.deck if seat_hover != HudStyle.SIDE else all[seat_hover], Color(gold, 0.9), maxf(2.0, 2.0 * sc), 10.0 * sc)
+		var box := seat_cam(seat_hover)
+		draw_rect(box, Color(CabinetArt.c(&"mint"), 0.25))
+		draw_rect(box, CabinetArt.c(&"mint_hi"), false, maxf(2.0, 2.0 * sc))
+	for id: StringName in all:
+		var r: Rect2 = all[id]
+		var lit := cam_held and seat_hover == id
+		var col := CabinetArt.c(&"gold") if lit else CabinetArt.c(&"mint")
+		draw_rect(r, Color(col, 0.06 + 0.08 * pulse + (0.15 if lit else 0.0)))
+		_dashed_rect(r, col, maxf(2.0, 3.0 * sc), 12.0 * sc)
+		var label := String(SEAT_LABEL[id]) + ("  (now)" if id == HudStyle.layout() and _rework() else "")
+		var tw := RailFrame.text_w(label, size_t, true)
+		_text(Vector2(r.get_center().x - tw * 0.5, r.get_center().y - size_t * 0.5), label, size_t,
+				CabinetArt.c(&"gold_hi") if lit else CabinetArt.c(&"mint_hi"), HORIZONTAL_ALIGNMENT_LEFT)
+	# The tip, over the view's middle.
+	var tip := TIP_SEAT
+	var v := Rect2(cam_home() - Vector2(320, 0) * sc, Vector2(640, 0) * sc)
+	var bx := Rect2(Vector2(v.position.x, cam_at.y + 90.0 * sc if not cam_held else cam_home().y + 90.0 * sc), Vector2(v.size.x, 30.0 * sc))
+	var ts := RailFrame.fit(tip, size_t, bx.size.x - 24.0 * sc, false, 9)
+	draw_rect(bx, Color(CabinetArt.c(&"ink"), 0.8))
+	RailFrame.text(self, Vector2(bx.position.x, bx.position.y + (bx.size.y - ts) * 0.5 - sc), tip, ts,
+			CabinetArt.c(&"mint_hi"), false, HORIZONTAL_ALIGNMENT_CENTER, bx.size.x)
+	_draw_cam(cam_rect(), a)
+
+
+## The AI's camera as a piece: the cabinet's camera plate with its corner brackets and the body.
+func _draw_cam(r: Rect2, a: float) -> void:
+	CabinetArt.draw9_rect(self, &"corner_plate", r, a)
+	var ink := CabinetArt.c(&"ink")
+	var gold := CabinetArt.c(&"gold")
+	var l := 4.0 * a
+	for c: Vector2 in [r.position + Vector2(3, 3) * a, Vector2(r.end.x - 3.0 * a, r.position.y + 3.0 * a)]:
+		var sx := 1.0 if c.x < r.get_center().x else -1.0
+		draw_rect(Rect2(c - Vector2(0 if sx > 0 else a, 0), Vector2(a, l)), gold)
+		draw_rect(Rect2(Vector2(c.x if sx > 0 else c.x - l, c.y), Vector2(l, a)), gold)
+	var body := r.get_center() + Vector2(0, 4.0 * a)
+	var rad := minf(r.size.x, r.size.y) * 0.28
+	draw_circle(body, rad, CabinetArt.c(&"mint"))
+	draw_rect(Rect2(body + Vector2(-rad * 0.4, -rad * 0.25), Vector2(a, 2.0 * a)), ink)
+	draw_rect(Rect2(body + Vector2(rad * 0.4 - a, -rad * 0.25), Vector2(a, 2.0 * a)), ink)
+	draw_rect(Rect2(Vector2(r.position.x + 3.0 * a, r.end.y - 6.0 * a), Vector2(2, 2) * a), CabinetArt.c(&"coral"))
+
+
+func _rework() -> bool:
+	var asks := game.get(&"flow_asks") as FlowAsks if game != null and is_instance_valid(game) else null
+	return asks != null and asks.fork != null and asks.is_rework(BASE_FORK)
 
 
 ## Layout card `i` is picked: the cabinet transforms into it (M64.3), then P2's ask is answered.
@@ -988,6 +1178,9 @@ func _input(event: InputEvent) -> void:
 	if step == ARRANGE:   # M64.3: the player roams; only the presses on the pieces are ours
 		_arrange_input(event)
 		return
+	if step == LAYOUT:   # M64.12: P2, the camera to a seat (the player roams)
+		_seat_input(event)
+		return
 	if not holding() or event.is_echo():
 		return
 	var key := event as InputEventKey
@@ -1101,6 +1294,8 @@ func _process(delta: float) -> void:
 	if step == ARRANGE:   # M64.3 (P3, P4)
 		_arrange_step(delta)
 		queue_redraw()
+	elif step == LAYOUT:
+		queue_redraw()   # M64.12: the seats' pulse
 	if _fly >= 0.0:
 		_fly += delta
 		if _fly >= FLY_S:
@@ -1173,6 +1368,9 @@ func _draw() -> void:
 		return
 	if step == ARRANGE:
 		_draw_arrange()
+		return
+	if step == LAYOUT:
+		_draw_seats()
 		return
 	if not holding():
 		return

@@ -1,5 +1,6 @@
-# Next playtest (G15b): M64.11 (feedback on M64.10), then M64.10, the chat tab and the bubble on the arena, on top of M64.9
+# Next playtest (G15b): M64.12 and M64.11 (feedback on M64.10), then M64.10, the chat tab and the bubble on the arena, on top of M64.9
 
+- **M64.12.** P2 is drag and drop now: the AI's camera waits in the middle of the game; drag it (or click it, then a seat) to the bottom band, the top band or the side column. While you hold it, the seat lights up and the layout it gives is outlined. Dropping it there sets the layout.
 - **M64.11.** The bubble's tail points at the AI's camera (down on the bottom layout, up on top, right on side), and the bubble never covers an ask's cards or the pack panel. The open chat now lies over the right of the game instead of pushing it: cards, CONFIRM and the hint centre in what is left. A gold arrow on the open chat's left edge (or a click on the tab) slides it shut. At the road's end the free roam plays your genre: Arcade packs and draw shots, Auto gems and levels, Survival crates and the hot reload.
 
 PLAN 0.15.4 items 5-6 and the booster dock mockup. Start a new game (or `--autostart`) and play past the look (P2's cabinet), then into the Arcade tryout.
