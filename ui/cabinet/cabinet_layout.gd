@@ -17,7 +17,7 @@ extends RefCounted
 ## BOTTOM, top-left on TOP; on SIDE the camera and its bubble take the view's top-right corner, and
 ## HudStyle keeps every HUD piece out of that corner). The chat is a slide-out tab: closed, a slim tab
 ## on the right edge and the cabinet reaches it; open (an ask, Enter, a tab click), the chat slides in
-## and the cabinet narrows beside it (on SIDE it lies over the column). KILLS / HP / DASH are on the player and on
+## over the cabinet's right part (M64.11; on SIDE over the column). KILLS / HP / DASH are on the player and on
 ## the view's corner plate. M48.6f: no rail module is built in the cabinet, so the layout gives
 ## no module strip and no cells.
 ##
@@ -165,9 +165,10 @@ static func layout_for(window: Vector2, panel := false, id: StringName = &"botto
 			marquee = TOP_MARQUEE
 			view = TOP_VIEW
 			deck = TOP_DECK
-		# The cabinet reaches the tab (or the sliding chat): the bands stretch, the view stays 16:9
-		# (it is as tall as before, so it centres in the wider slot, and narrows only past it).
-		var right := minf(TAB.position.x, chat.position.x) - TAB_GAP
+		# The cabinet reaches the tab: the bands stretch, the view stays 16:9 (it is as tall as before,
+		# so it centres in the wider slot). M64.11 (owner): the open chat overlays the cabinet's right
+		# part (the mockup), as on SIDE: nothing moves as it slides.
+		var right := TAB.position.x - TAB_GAP
 		var grow := right - CABINET.end.x
 		cab = Rect2(cab.position, Vector2(cab.size.x + grow, cab.size.y))
 		marquee = Rect2(marquee.position, Vector2(marquee.size.x + grow, marquee.size.y))
@@ -223,6 +224,7 @@ static func layout_for(window: Vector2, panel := false, id: StringName = &"botto
 		out.dock_end = out.deck.end.x
 	out.mood = ((out.cap as Rect2).position + MOOD_OFF * s).round()
 	out.chat = RailLayout.map(chat, s, origin)
+	out.open_view = open_view(out.view, out.chat, s)
 	out.chat_head = true
 	# M48.6c: the terminal's rect is the chat's messages area (no pill showing); its font is
 	# the chat's text size (the docked input draws at it).
@@ -230,6 +232,14 @@ static func layout_for(window: Vector2, panel := false, id: StringName = &"botto
 	out.log = out.terminal
 	out.font = text_px(2, s)
 	return out
+
+
+## M64.11 (owner: the open chat overlays): the part of the view the chat leaves uncovered (window
+## px), where an ask's cards, its CONFIRM and hint, and the pack stage lay out. The whole view while
+## the chat is off it.
+static func open_view(view: Rect2, chat: Rect2, s: float) -> Rect2:
+	var right := minf(view.end.x, chat.position.x - roundf(TAB_GAP * s))
+	return Rect2(view.position, Vector2(maxf(0.0, right - view.position.x), view.size.y))
 
 
 ## M64.10: the arena's corner the AI's bubble (and on SIDE its camera) takes, in window px, with a

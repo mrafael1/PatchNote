@@ -502,8 +502,19 @@ func _a() -> float:
 	return float(frame.call(&"art"))
 
 
+## M64.11 (owner: the open chat overlays the view): the stage lays out in the part of the view the
+## chat leaves uncovered (`open_view`); the scrim and the panel's buttons use the whole view.
 func _view() -> Rect2:
+	return frame.layout.get("open_view", frame.layout.view)
+
+
+func _full() -> Rect2:
 	return frame.layout.view
+
+
+## The stage's width in art px (384: the whole view).
+func _room() -> float:
+	return _view().size.x / _a()
 
 
 ## A view point in art px, as window px.
@@ -582,8 +593,17 @@ func footer_above() -> bool:
 
 ## Card i of an n-card front row.
 func card_rect(i: int, n: int) -> Rect2:
-	var w := n * CabinetCard.W + (n - 1) * GAP
-	return Rect2(_vp((384 - w) * 0.5 + i * (CabinetCard.W + GAP), ROW_Y), Vector2(CabinetCard.W, CabinetCard.H) * _a())
+	var gap := row_gap(n)
+	var w := n * CabinetCard.W + (n - 1) * gap
+	return Rect2(_vp(floorf((_room() - w) * 0.5) + i * (CabinetCard.W + gap), ROW_Y), Vector2(CabinetCard.W, CabinetCard.H) * _a())
+
+
+## M64.11: the gap between the front row's cards: GAP, narrower when a 4-card row (the fuse card)
+## would not fit in the view the open chat leaves.
+func row_gap(n: int) -> float:
+	if n <= 1:
+		return float(GAP)
+	return clampf(floorf((_room() - 4.0 - n * CabinetCard.W) / (n - 1)), 1.0, float(GAP))
 
 
 ## Card i of the three face-down cards of the row `depth` rows behind (1..).
@@ -592,13 +612,13 @@ func back_rect(i: int, depth: float) -> Rect2:
 	var cw := CabinetCard.W * k
 	var w := 3 * cw + 2 * GAP * k
 	var up := BACK_FIRST * clampf(depth, 0.0, 1.0) + BACK_STEP * maxf(0.0, depth - 1.0)
-	return Rect2(_vp((384 - w) * 0.5 + i * (cw + GAP * k), ROW_Y - up), Vector2(cw, CabinetCard.H * k) * _a())
+	return Rect2(_vp((_room() - w) * 0.5 + i * (cw + GAP * k), ROW_Y - up), Vector2(cw, CabinetCard.H * k) * _a())
 
 
 ## The front row's cards in the game view's own coordinates (the panel's buttons go there).
 func hit_rects(n: int) -> Array[Rect2]:
 	var out: Array[Rect2] = []
-	var v := _view()
+	var v := _full()
 	var k := 1280.0 / maxf(1.0, v.size.x)
 	for i in n:
 		var r := card_rect(i, n)
@@ -613,7 +633,7 @@ func packs_shown() -> int:
 ## Where pack b of n lands in the view (its top-left).
 func pack_spot(b: int, n: int) -> Vector2:
 	var gap := minf(54.0, 320.0 / maxf(1.0, n - 1.0)) if n > 1 else 0.0
-	return _vp(192.0 - ((n - 1) * gap + 30.0) * 0.5 + b * gap, 40.0)
+	return _vp(_room() * 0.5 - ((n - 1) * gap + 30.0) * 0.5 + b * gap, 40.0)
 
 
 func _dock() -> Node:
@@ -779,7 +799,7 @@ func _draw_stage() -> void:
 	var a := _a()
 	var s: float = frame.s()
 	var v := _view()
-	draw_rect(v, Color(CabinetArt.c(&"night"), SCRIM))
+	draw_rect(_full(), Color(CabinetArt.c(&"night"), SCRIM))
 	if in_fuse():
 		_draw_fuse()
 		return
@@ -954,7 +974,7 @@ func _draw_packs() -> void:
 		var at := spot
 		if _t < T_FLY + b * 0.03:
 			var k2 := _steps((_t - b * 0.03) / T_FLY, 9)
-			var mid := _vp(177.0 + (b - (n - 1) * 0.5) * 3.0, 4.0)
+			var mid := _vp(_room() * 0.5 - 15.0 + (b - (n - 1) * 0.5) * 3.0, 4.0)
 			at = from.lerp(mid, k2).lerp(mid.lerp(spot, k2), k2)
 			_pack(&"full", 0, Rect2(_snap(at), size))
 			continue

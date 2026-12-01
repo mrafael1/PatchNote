@@ -99,12 +99,18 @@ func test_the_closed_chat_is_a_slim_tab_and_the_game_gets_the_width() -> void:
 		assert_true(Rect2(Vector2.ZERO, WINDOW).grow(1.0).encloses(open.chat), "%s: open, on screen" % id)
 		assert_lt((closed.view as Rect2).end.x, tab.position.x, "%s: the view stops left of the tab" % id)
 		assert_lt((closed.frame as Rect2).end.x, tab.position.x + 1.0, "%s: the cabinet too" % id)
-	# BOTTOM / TOP: the game gets the width while it is closed, and makes room when it opens.
+	# BOTTOM / TOP: the game gets the width. M64.11 (owner): the open chat overlays the cabinet's right
+	# part: nothing moves, and the view's open part (where an ask lays out) stops left of the chat.
 	for id: StringName in [&"bottom", &"top"]:
 		var closed := CabinetLayout.layout_for(WINDOW, false, id, Vector2.ZERO, 0.0)
 		var open := CabinetLayout.layout_for(WINDOW, false, id, Vector2.ZERO, 1.0)
-		assert_gt((closed.frame as Rect2).size.x, (open.frame as Rect2).size.x + 300.0, "%s: wider closed" % id)
-		assert_lt((open.frame as Rect2).end.x, (open.chat as Rect2).position.x + 1.0, "%s: open, the chat beside it" % id)
+		for key: String in ["frame", "marquee", "view", "deck", "host", "cap"]:
+			assert_eq(open[key], closed[key], "%s: the %s keeps its place under the open chat" % [id, key])
+		assert_true((open.chat as Rect2).intersects(open.view), "%s: the open chat covers the view's right part" % id)
+		assert_eq(closed.open_view, closed.view, "%s: closed, the whole view is open" % id)
+		var ov: Rect2 = open.open_view
+		assert_lt(ov.end.x, (open.chat as Rect2).position.x, "%s: the open part stops left of the chat" % id)
+		assert_gt(ov.size.x, 0.7 * (open.view as Rect2).size.x, "%s: most of the view stays open" % id)
 		assert_gt((closed.view as Rect2).size.x, 1100.0, "%s: a big view" % id)
 
 
@@ -130,7 +136,9 @@ func test_the_chat_is_closed_in_play_and_opens_on_an_ask() -> void:
 	await _settle(40)
 	assert_true(cab.asks_open())
 	assert_eq(cab.chat_k, 1.0, "the ask opened it")
-	assert_false(cab.tab.visible, "no tab while it is open")
+	assert_true(cab.tab.visible, "M64.11: open, the tab is the close arrow")
+	assert_eq(Rect2(cab.tab.position, cab.tab.size), cab.handle_rect(cab.layout), "on the chat's left edge")
+	assert_lt(cab.tab.position.x, (cab.layout.chat as Rect2).position.x, "left of the chat")
 	cab.cap_box.text = "which one?"
 	assert_false(cab.cap_box.bubble_shown(), "the open chat shows the line: no bubble over the ask's cards")
 	assert_almost_eq((cab.layout.chat as Rect2).size.x / (WINDOW.x * float(cab.layout.s)), 0.30, 0.02, "about 30% of the screen")
@@ -321,3 +329,141 @@ func test_the_merge_plays_once_and_its_sparks_wait_on_reduce_flashing() -> void:
 	var src := FileAccess.get_file_as_string("res://ui/cabinet/cabinet_dock.gd")
 	assert_true(src.contains("if still:\n\t\t_draw_booster(r, &\"gold\")"), "reduce flashing: straight to the gold, no blink")
 	assert_false(src.contains("randf") or src.contains("randi"), "no RNG in the dock")
+
+
+# --- M64.11 (owner 2026-12-01): the tail, the bubble off the asks, the overlay, the close arrow -------
+
+## S8 is no flow chapter: the game gets the row a flow chapter builds (Main._ready).
+func _row() -> void:
+	if game.choice_row == null:
+		game.choice_row = ChoiceRow.new()
+		game.add_child(game.choice_row)
+		await wait_process_frames(1)
+		host.relayout(WINDOW)
+
+func test_the_tail_points_at_the_camera_per_layout() -> void:
+	var want := {0: &"down", 1: &"up", 2: &"right"}
+	for layout: int in want:
+		await _cabinet(layout)
+		await _settle(3)
+		assert_eq(cab.cap_box.tail_side(), want[layout], "layout %d: the tail toward the camera" % layout)
+		var cap: Rect2 = cab.layout.cap
+		var cam: Rect2 = cab.layout.host
+		match want[layout]:
+			&"down":
+				assert_gt(cam.position.y, cap.end.y, "BOTTOM: the camera is under the bubble")
+			&"up":
+				assert_lt(cam.end.y, cap.position.y, "TOP: the camera is over the bubble")
+			_:
+				assert_gt(cam.position.x, cap.end.x - 1.0, "SIDE: the camera is right of the bubble")
+		host.queue_free()
+		await wait_physics_frames(2)
+	for orn: StringName in [&"bub_tail_d", &"bub_tail_u"]:
+		assert_true(CabinetArt.ORN.has(orn), "Pixel draws %s" % orn)
+		var ci := Control.new()
+		var drawn := []
+		ci.draw.connect(func() -> void: drawn.append(MinimalArt.orn(ci, orn, Vector2.ZERO, Vector2(21, 21), 3.0)))
+		add_child_autofree(ci)
+		ci.queue_redraw()
+		await wait_process_frames(2)
+		assert_eq(drawn.slice(0, 1), [true], "Minimal and Splat draw %s" % orn)
+
+
+func test_the_bubble_never_covers_an_asks_cards_or_the_pack_stage() -> void:
+	await _cabinet()
+	await _settle(3)
+	await _row()
+	cab.snap_chat(false)
+	cab.cap_box.text = "the last three: which ones go in the game?"
+	cab.cap_box._chars = 0.0   # a line still typing out
+	assert_true(cab.cap_box.bubble_shown(), "in play the bubble is on the arena")
+	var f := ChangeDB.get_fork(&"fork_enemy")
+	game.choice_row.open("which ones?", f.changes(), {}, {}, true)
+	await _settle(2)
+	assert_eq(cab.chat_k, 0.0, "the chat is closed (the row opened alone)")
+	assert_false(cab.cap_box.bubble_shown(), "cards up, chat closed: no bubble over them")
+	cab.snap_chat(true)
+	assert_false(cab.cap_box.bubble_shown(), "nor with the chat open")
+	game.choice_row.close()
+	cab.snap_chat(false)
+	assert_true(cab.cap_box.bubble_shown(), "back once the cards are gone")
+	cab.packs.active = true
+	assert_false(cab.cap_box.bubble_shown(), "no bubble over the pack stage")
+	cab.packs.active = false
+
+
+func test_the_open_chat_overlays_and_the_cards_centre_beside_it() -> void:
+	for layout: int in [0, 1]:
+		await _cabinet(layout)
+		await _settle(3)
+		await _row()
+		cab.snap_chat(false)
+		var closed: Dictionary = cab.layout.duplicate()
+		cab.snap_chat(true)
+		await _settle(2)
+		var l: Dictionary = cab.layout
+		for key: String in ["frame", "view", "deck", "marquee"]:
+			assert_eq(l[key], closed[key], "layout %d: the %s stays put" % [layout, key])
+		var v: Rect2 = l.view
+		var ov: Rect2 = l.open_view
+		assert_lt(ov.end.x, (l.chat as Rect2).position.x, "the open part is left of the chat")
+		assert_gt(game.choice_row.cover, 0.1, "the row is told the chat's share")
+		var f := ChangeDB.get_fork(&"fork_enemy")
+		game.choice_row.input_delay = 0.0
+		game.choice_row.open("the last three: which ones go in the game? one, two, or all three.", f.changes(), {}, {}, true)
+		await _settle(3)
+		# The row's own coordinates (the game's, over the view): the open part's right edge there.
+		var room: Rect2 = game.choice_row.room()
+		var limit := room.end.x
+		assert_almost_eq(limit / room.size.x, 1.0, 0.001)
+		assert_almost_eq(game.choice_row._root.size.x * (1.0 - game.choice_row.cover), limit, 1.0)
+		assert_almost_eq(game.choice_row.cover, 1.0 - (ov.end.x - v.position.x) / v.size.x, 0.002, "the chat's share of the view")
+		var parts: Array[Control] = []
+		for c in game.choice_row.cards:
+			parts.append(c)
+		parts.append_array([game.choice_row.confirm_button, game.choice_row._hint, game.choice_row._head])
+		for c: Control in parts:
+			var r := c.get_global_rect()
+			assert_lte(r.end.x, limit + 0.5, "layout %d: %s clear of the chat" % [layout, c.name])
+			assert_gte(r.position.x, 0.0)
+		var mid := game.choice_row._row.get_global_rect().get_center().x
+		assert_almost_eq(mid, limit * 0.5, 4.0, "the cards centre in the open part")
+		# The pack stage: a 4-card front row (the fuse card) fits it too.
+		for i in 4:
+			var cr: Rect2 = cab.packs.card_rect(i, 4)
+			assert_true(ov.encloses(cr), "layout %d: pack card %d inside the open part" % [layout, i])
+		game.choice_row.close()
+		cab.snap_chat(false)
+		assert_eq(game.choice_row.cover, 0.0, "closed: the whole view")
+		host.queue_free()
+		await wait_physics_frames(2)
+
+
+func test_the_close_arrow_shuts_the_chat() -> void:
+	await _cabinet()
+	await _settle(3)
+	cab.tab_pressed()   # a tool host: the tab pins it open
+	await _settle(40)
+	assert_eq(cab.chat_k, 1.0)
+	assert_true(cab.tab.visible, "the close arrow shows on the open chat")
+	cab.tab_pressed()   # the arrow, or the tab clicked again
+	await _settle(40)
+	assert_eq(cab.chat_k, 0.0, "it slid shut")
+	# During an ask: shut until the ask ends; the tab opens it again; a new ask opens it.
+	host.gate = true
+	await _settle(40)
+	assert_eq(cab.chat_k, 1.0, "the ask opened it")
+	cab.tab_pressed()
+	await _settle(40)
+	assert_eq(cab.chat_k, 0.0, "the arrow shut it over the ask")
+	cab.tab_pressed()
+	await _settle(40)
+	assert_eq(cab.chat_k, 1.0, "the tab opens it again")
+	cab.tab_pressed()
+	await _settle(40)
+	host.gate = false
+	await _settle(5)
+	assert_false(cab.dismissed, "the ask's end forgets it")
+	host.gate = true
+	await _settle(40)
+	assert_eq(cab.chat_k, 1.0, "a new ask opens it")

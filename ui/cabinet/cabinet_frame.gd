@@ -109,7 +109,12 @@ var pickups: CabinetPickups
 ## counts the AI's lines said while it was closed (`unread`). Presentation only, real time.
 const SLIDE_S := 0.22
 var chat_k := 0.0       ## the slide now: 0 closed (the tab), 1 open
+const HANDLE_H := 60.0   ## M64.11: the close arrow's tab, design px tall
+const HANDLE_Y := 120.0  ## and its top under the chat's top
 var pinned := false     ## the tab was clicked open
+## M64.11 (owner): the open chat's close arrow (or the tab clicked again) shut it during an ask; it
+## stays shut until that ask ends or the tab opens it again.
+var dismissed := false
 var unread := 0         ## lines the AI said while the chat was closed
 var tab: Control
 var _asked := false     ## an ask held the chat open last frame (its end clears the pin)
@@ -147,12 +152,42 @@ func _build_chat() -> void:
 	chat_view = ChatView.new()
 	chat_view.name = "Chat"
 	chat_view.set(&"frame", self)
+	chat_view.top_level = true   # M64.11 (owner): the open chat lies over the view and what is on it
 	add_child(chat_view)
 
 
 func _place_chat(l: Dictionary) -> void:
 	chat_view.call(&"place", l.chat)
 	_place_tab(l)
+	_place_asks(l)
+
+
+## M64.11 (owner: the open chat overlays the view): an ask's cards, its CONFIRM and its hint lay out
+## in the part of the view the chat leaves uncovered (the game's ChoiceRow is told the covered share
+## of the view's width; the pack stage reads `open_view` itself).
+func _place_asks(l: Dictionary) -> void:
+	if game == null or not is_instance_valid(game):
+		return
+	var row: Variant = game.get(&"choice_row")
+	if row == null or not is_instance_valid(row):
+		return
+	var v: Rect2 = l.get("view", Rect2())
+	var open: Rect2 = l.get("open_view", v)
+	var cover := 0.0 if v.size.x <= 0.0 else clampf((v.end.x - open.end.x) / v.size.x, 0.0, 1.0)
+	(row as ChoiceRow).set_cover(cover if on else 0.0)
+
+
+## M64.11: the open chat, an ask's cards or a pack stage is up: the AI's bubble on the arena hides
+## (the owner saw it over the enemies' cards and CONFIRM; the chat shows the same line).
+func bubble_blocked() -> bool:
+	if chat_open():
+		return true
+	if packs != null and is_instance_valid(packs) and (packs.active or packs.showing()):
+		return true
+	if game == null or not is_instance_valid(game):
+		return false
+	var row: Variant = game.get(&"choice_row")
+	return row != null and is_instance_valid(row) and (row as ChoiceRow).is_open()
 
 
 func _exit_tree() -> void:
@@ -221,6 +256,7 @@ func _ensure_parts() -> void:
 		tab = ChatTab.new()
 		tab.name = "ChatTab"
 		tab.set(&"frame", self)
+		tab.top_level = true   # M64.11: over the view too (the cabinet reaches it)
 		add_child(tab)
 	if dock == null:
 		dock = CabinetDock.new()
@@ -647,7 +683,7 @@ func chat_open() -> bool:
 func chat_wanted() -> bool:
 	if not on or host == null or not is_instance_valid(host):
 		return false
-	return asks_open() or bool(host.call(&"talking")) or pinned
+	return (asks_open() and not dismissed) or bool(host.call(&"talking")) or pinned
 
 
 ## The AI asks something the chat shows (or the game holds for).
@@ -673,6 +709,7 @@ func _chat_step(delta: float) -> void:
 	var asking := asks_open()
 	if _asked and not asking:
 		pinned = false   # an ask's end: play resumes, the chat goes back to its tab
+		dismissed = false
 	_asked = asking
 	var want := 1.0 if chat_wanted() else 0.0
 	if want > 0.0:
@@ -703,10 +740,25 @@ func snap_chat(open: bool) -> void:
 func tab_pressed() -> void:
 	if not on:
 		return
+	if chat_open():   # M64.11 (owner): the open chat's arrow (the tab, clicked again) shuts it
+		close_chat()
+		return
+	dismissed = false
+	if asks_open():
+		return   # the ask opens it again
 	if bool(host.call(&"talk_allowed")):
 		host.call(&"open_talk")
 	else:
 		pinned = true
+
+
+## M64.11: the chat slides shut now (the close arrow): the talk closes, the pin goes, an ask's hold
+## is dismissed until the ask ends.
+func close_chat() -> void:
+	pinned = false
+	dismissed = asks_open()
+	if bool(host.call(&"talking")):
+		host.call(&"close_talk")
 
 
 ## A click on the game view, or the talk closing: a pinned chat goes back to its tab.
@@ -726,11 +778,21 @@ func _place_tab(l: Dictionary) -> void:
 	if tab == null:
 		return
 	var r: Rect2 = l.get("tab", Rect2())
+	if float(l.get("chat_k", 0.0)) > 0.0:
+		r = handle_rect(l)   # M64.11: open, the tab is the close arrow on the chat's left edge
 	tab.position = r.position
 	tab.size = r.size
-	tab.visible = on and l.get("cabinet", false) and float(l.get("chat_k", 0.0)) < 1.0
-	tab.modulate.a = 1.0 - float(l.get("chat_k", 0.0))
+	tab.visible = on and l.get("cabinet", false)
+	tab.modulate.a = 1.0
 	tab.queue_redraw()
+
+
+## M64.11 (owner): the open chat's close arrow: a short tab on its left edge, under its header.
+func handle_rect(l: Dictionary) -> Rect2:
+	var c: Rect2 = l.get("chat", Rect2())
+	var sc := float(l.get("s", 1.0))
+	var size := (Vector2(CabinetLayout.TAB.size.x, HANDLE_H) * sc).round()
+	return Rect2(Vector2(c.position.x - size.x + roundf(2.0 * sc), c.position.y + roundf(HANDLE_Y * sc)), size)
 
 
 ## M64.10: on SIDE the open chat lies over the column, whose docks are the host's children over the
@@ -752,6 +814,10 @@ func draw_tab(ci: Control) -> void:
 	var r := Rect2(Vector2.ZERO, ci.size)
 	CabinetArt.draw9_rect(ci, &"chat", r, a)
 	var cx := roundf(r.size.x * 0.5)
+	if chat_open():   # M64.11: the close arrow, the tab's own mirrored (the chat goes back right)
+		var t2 := Vector2(cx + 3.0 * a, roundf(r.size.y * 0.5))
+		ci.draw_colored_polygon(PackedVector2Array([t2, t2 + Vector2(-5, -4) * a, t2 + Vector2(-5, 4) * a]), CabinetArt.c(&"gold"))
+		return
 	# The arrow (the chat comes from the right).
 	var tip := Vector2(cx - 3.0 * a, 10.0 * a)
 	var arrow := PackedVector2Array([tip, tip + Vector2(5, -4) * a, tip + Vector2(5, 4) * a])

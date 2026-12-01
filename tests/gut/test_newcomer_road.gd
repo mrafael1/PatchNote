@@ -387,3 +387,45 @@ func test_a_newcomer_save_mid_tryouts_loads_and_continues() -> void:
 	assert_eq(CampaignDB.get_session(TRY[2]).resolve(&"path"), &"survival")
 	SaveGame.go_inert()
 	DirAccess.remove_absolute(path)
+
+
+# --- M64.11 (owner 2026-12-01): the road's end keeps the chosen genre's mechanics --------------
+
+func _to_the_end(path: StringName) -> void:
+	_to_explore()
+	_done(EXPLORE, [&"try_arsenal"])
+	_done(TRY[0], [&"try_auto", &"try_survival"])
+	_done(TRY[1])
+	_done(TRY[2], [StringName("path_%s" % path)])
+	_done(GENRE_HUD)
+	assert_eq(CampaignDB.current().id, FINALE, "at the road's end")
+
+
+func _roam_has(path: StringName) -> void:
+	_to_the_end(path)
+	var roam := CampaignDB.roam_session(CampaignDB.get_session(FINALE))
+	assert_eq(CampaignDB.genre_played().resolve(&"path"), path, "the tryout that played %s" % path)
+	assert_eq(roam.resolve(&"path"), path)
+	RunState.session = roam
+	for p in PathDB.ids():
+		for b in PathDB.get_def(p).basics:
+			if p == path:
+				assert_true(Unlocks.has_basic(b), "%s's roam has %s" % [path, b])
+			else:
+				assert_false(Unlocks.has_basic(b), "no %s piece (%s) on %s" % [p, b, path])
+	assert_true(&"fork:fork_enemy" in roam.enemies, "the picked enemies")
+	assert_true(roam.spawn_weights.has("fork:fork_enemy"), "at the tryout's weight")
+	assert_false(&"cards" in CampaignDB.get_session(FINALE).basics, "the finale's data is untouched")
+	RunState.session = null
+
+
+func test_the_road_end_roam_keeps_arcade_packs_and_the_draw_shot() -> void:
+	_roam_has(&"arsenal")
+
+
+func test_the_road_end_roam_keeps_auto_gems_and_levels() -> void:
+	_roam_has(&"auto")
+
+
+func test_the_road_end_roam_keeps_survival_crates_and_the_hot_reload() -> void:
+	_roam_has(&"survival")

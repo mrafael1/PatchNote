@@ -57,9 +57,10 @@ func idle() -> bool:
 
 
 ## M64.10: the bubble is on the arena: not before the AI's first line, and not while the chat is open
-## (the chat shows the line; on BOTTOM the bubble would cover an ask's cards).
+## (the chat shows the line; on BOTTOM the bubble would cover an ask's cards). M64.11 (owner): nor
+## while an ask's cards or a pack stage are up, whatever the chat does (CabinetFrame.bubble_blocked).
 func bubble_shown() -> bool:
-	return text != "" and frame != null and not bool(frame.call(&"chat_open"))
+	return text != "" and frame != null and not bool(frame.call(&"bubble_blocked"))
 
 
 func _process(_delta: float) -> void:
@@ -138,14 +139,14 @@ func rows() -> PackedStringArray:
 
 
 ## M64.10: where the bubble's tail points: at the camera beside it. "right" (SIDE: the camera on
-## its right), "left_low" (BOTTOM: the camera under and left of its bottom-left corner), "left"
-## (TOP: above and left of its top-left).
+## its right). M64.11 (owner): "down" (BOTTOM: the camera in the panel under it), "up" (TOP: the
+## camera in the band over it).
 func tail_side() -> StringName:
 	if frame == null:
 		return &"left"
 	if bool(frame.layout.get("cam_on_view", false)):
 		return &"right"
-	return &"left" if frame.layout.get("layout", &"bottom") == &"top" else &"left_low"
+	return &"up" if frame.layout.get("layout", &"bottom") == &"top" else &"down"
 
 
 ## The plate's name: the body's ("BLOB"), "AI" while a caret.
@@ -169,8 +170,10 @@ func _draw() -> void:
 	match tail_side():
 		&"right":
 			CabinetArt.orn(self, &"bub_tail_r", Vector2(bub.end.x - 3.0 * a, bub.position.y + 7.0 * a), a)
-		&"left_low":
-			CabinetArt.orn(self, &"bub_tail_l", Vector2(bub.position.x - 6.0 * a, bub.end.y - 16.0 * a), a)
+		&"down":   # M64.11 (owner): BOTTOM: down and left, at the camera in the panel
+			CabinetArt.orn(self, &"bub_tail_d", Vector2(bub.position.x + 4.0 * a, bub.end.y - 1.0 * a), a)
+		&"up":   # TOP: up and left, at the camera in the band over the view (left of the mood plate)
+			CabinetArt.orn(self, &"bub_tail_u", Vector2(bub.position.x - 3.0 * a, bub.position.y - 6.0 * a), a)
 		_:
 			CabinetArt.orn(self, &"bub_tail_l", bub.position + Vector2(-6, 7) * a, a)
 	# The mood plate on the bubble's top edge: the name on gold, the mood on ink.

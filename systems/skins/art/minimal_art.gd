@@ -783,6 +783,12 @@ static func orn(ci: CanvasItem, orn_name: StringName, at: Vector2, size: Vector2
 					at + Vector2(0, size.y * 0.85)]), PAPER_WHITE)
 			stroke(ci, PackedVector2Array([at + Vector2(0, size.y * 0.15), at + Vector2(size.x, size.y * 0.5),
 					at + Vector2(0, size.y * 0.85)]), HAIR, 1.0, false)
+		&"bub_tail_d", &"bub_tail_u":   # M64.11: BOTTOM / TOP: toward the camera under / over the bubble
+			var down := orn_name == &"bub_tail_d"
+			var y0 := 0.0 if down else size.y
+			var pts := PackedVector2Array([at + Vector2(size.x * 0.15, y0), at + Vector2(0, size.y - y0), at + Vector2(size.x * 0.9, y0)])
+			fill(ci, pts, PAPER_WHITE)
+			stroke(ci, PackedVector2Array([pts[0], pts[1], pts[2]]), HAIR, 1.0, false)
 		&"tail_ai", &"tail_you", &"dv_rule", &"pc_tab", &"marq_cap_l", &"marq_cap_r", &"marq_chev_r", &"marq_chev_l", \
 				&"rivet", &"screw", &"screw_s", &"cab_grain", &"scr_glare", &"crt_scan", &"vignette":
 			return true   # none on paper

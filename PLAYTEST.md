@@ -1,4 +1,6 @@
-# Next playtest (G15b): M64.10, the chat tab and the bubble on the arena, on top of M64.9
+# Next playtest (G15b): M64.11 (feedback on M64.10), then M64.10, the chat tab and the bubble on the arena, on top of M64.9
+
+- **M64.11.** The bubble's tail points at the AI's camera (down on the bottom layout, up on top, right on side), and the bubble never covers an ask's cards or the pack panel. The open chat now lies over the right of the game instead of pushing it: cards, CONFIRM and the hint centre in what is left. A gold arrow on the open chat's left edge (or a click on the tab) slides it shut. At the road's end the free roam plays your genre: Arcade packs and draw shots, Auto gems and levels, Survival crates and the hot reload.
 
 PLAN 0.15.4 items 5-6 and the booster dock mockup. Start a new game (or `--autostart`) and play past the look (P2's cabinet), then into the Arcade tryout.
 - **The chat is a tab.** Once the cabinet is on, the chat is a slim CHAT tab on the right edge while you play, and the game takes the width. The tab counts the lines said while it is closed. It slides open (about a third of the screen) when the AI asks something (the game pauses), when you press Enter to talk, or when you click the tab; it slides closed when play goes on, on Enter, or when you click the game. With reduce flashing it opens and closes at once. While you place HUD pieces (P3, P4) it stays closed until the CONFIRM. The raw terminal before the look is as before.
