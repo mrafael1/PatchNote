@@ -685,6 +685,9 @@ func _path_hash(game: Node, run_state: Node) -> String:
 	if fight != null and is_instance_valid(fight):
 		var b: Variant = fight.get(&"boss")
 		parts.append("count=%s:%.2f" % [fight.get(&"phase"), float(b.call(&"hp")) if b != null and is_instance_valid(b) else -1.0])
+		var battle: Variant = fight.get(&"battle")   # M65b: the turns
+		if battle != null:
+			parts.append("turns=%s" % battle.call(&"digest"))
 	var pk: Array[String] = []
 	for p: Node in run_state.get_tree().get_nodes_in_group(&"pickup"):
 		var pos: Vector2 = (p as Node2D).global_position

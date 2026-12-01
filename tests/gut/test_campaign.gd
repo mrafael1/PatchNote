@@ -446,8 +446,8 @@ func test_done_campaign_shows_to_be_continued() -> void:
 	assert_eq(played.size(), 13)   # M65a: + the boss; M68: + the doors
 	# M64.9: the look's two patches (its own, the dash's in P3), the enemies', the explore's and two
 	# tryouts', the genre's minor at the third tryout, P4's patch.
-	assert_eq(SaveGame.version().label(), "v0.5.3", "the genre's minor, P4's patch, the map's (M68), the boss's (M65a)")
-	assert_true(StartScreen.campaign_line().ends_with("v0.5.3 · to be continued"), StartScreen.campaign_line())
+	assert_eq(SaveGame.version().label(), "v1.0.0", "M65b: the boss ships v1.0; before it: the genre's minor, P4's patch, the map's (M68), the boss's (M65a)")
+	assert_true(StartScreen.campaign_line().ends_with("v1.0.0 · to be continued"), StartScreen.campaign_line())
 	assert_eq(StartScreen.continue_target(), StartScreen.GAME_SCENE, "M64.5: Continue roams the game while the finale cooks")
 	assert_eq(CookingScreen.after_campaign_scene(), CookingScreen.SCENE)
 	var screen := await _screen()

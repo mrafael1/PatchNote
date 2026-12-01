@@ -158,9 +158,69 @@ func test_p2_ends_in_the_defeat_that_is_not_and_the_session_is_won() -> void:
 	await wait_physics_frames(3)
 	assert_true(fight.walls_gone, "the walls are the first thing taken")
 	assert_eq(fight.defeat_step(), 12, "one word is left")
-	assert_true(await _until(g, CountFight.DONE, 200))
+	assert_true(await _until(g, CountFight.TURNS, 200), "M65b: the turns start, the session goes on")
+	assert_false(g.run_loop.is_over())
+
+
+func test_the_turns_are_won_and_v1_ships() -> void:
+	var g := await _game(&"arsenal", "turns")
+	var fight := _fight(g)
+	assert_true(await _until(g, CountFight.TURNS, 300), "the shooter half is never fought again")
+	var b := fight.battle
+	assert_eq(b.pieces(), 1, "turn 1: one word")
+	assert_eq(fight.forehead(), "??", "no numbers yet")
+	assert_eq(g.player.process_mode, Node.PROCESS_MODE_DISABLED, "real time is gone")
+	assert_true(fight.pick_turn(0))
+	await wait_physics_frames(240)
+	assert_true(b.has.has(&"bars"), "the AI adds the numbers")
+	assert_eq(fight.forehead(), str(b.b_hp))
+	assert_eq(int(SaveGame.boss().pieces), 2, "the pieces are on the save")
+	assert_eq(fight.rc_version(), "v1.0.0-rc.t2")
+	for i in 40:   # play it out with the turn bot's picks
+		for f in 600:
+			if b.over() or (b.state == TurnBattle.PICK and (b.all_in() or b.turn < b.pieces())):
+				break
+			await wait_physics_frames(1)
+		if b.over():
+			break
+		fight.pick_turn(b.bot_pick())
+		await wait_physics_frames(2)
+	assert_eq(b.state, TurnBattle.WIN)
+	assert_true(fight.won)
+	assert_eq(fight.rc_version(), "v1.0.0")
+	assert_true(await _until(g, CountFight.DONE, 400))
 	assert_true(g.run_loop.is_over())
 	assert_eq(g.run_loop.end_reason, &"boss")
+	assert_eq(CampaignDB.version_after(CampaignDB.session(CampaignDB.index_of(BOSS))).label(), "v1.0.0", "v1.0 ships")
+
+
+func test_a_turn_death_keeps_every_piece_and_help_is_15_hp() -> void:
+	var g := await _game(&"auto", "turns")
+	SaveGame.set_boss_turns(5, true, 0)
+	SaveGame.set_boss("turns", 2, 0)
+	g.queue_free()
+	await wait_physics_frames(3)
+	Main.clear_start()
+	CampaignDB.active = true
+	Main.next_seed = 7
+	g = load("res://main.tscn").instantiate()
+	add_child_autofree(g)
+	await wait_physics_frames(2)
+	var fight := _fight(g)
+	assert_true(await _until(g, CountFight.TURNS, 300))
+	var b := fight.battle
+	assert_true(b.all_in() and b.last, "every piece kept, from its last form")
+	assert_true(fight.asking, "two deaths: the offer")
+	fight.answer_help(1)
+	await wait_physics_frames(3)
+	assert_eq(b.p_max, 40 + TurnBattle.HELP_HP, "+15 max HP")
+	assert_eq(int(SaveGame.boss().thp), 1)
+	b.p_hp = 1
+	b.li = 0
+	assert_true(fight.pick_turn(0))
+	await wait_physics_frames(150)
+	assert_eq(b.state, TurnBattle.LOSE)
+	assert_eq(int(SaveGame.boss().deaths), 1, "the death is on the save")
 
 
 func test_a_death_counts_and_help_is_offered_from_the_second() -> void:
@@ -216,11 +276,12 @@ func test_each_path_has_its_own_number_and_speed() -> void:
 
 func test_the_checkpoint_is_an_additive_save_key() -> void:
 	SaveGame.go_inert()
-	assert_eq(SaveGame.boss(), {"phase": "", "deaths": 0, "help": 0}, "an old save has none")
+	assert_eq(SaveGame.boss(), {"phase": "", "deaths": 0, "help": 0, "pieces": 0, "last": false, "thp": 0}, "an old save has none")
 	SaveGame.set_boss("p2", 3, 2)
-	assert_eq(SaveGame.boss(), {"phase": "p2", "deaths": 3, "help": 2})
+	assert_eq(SaveGame.boss(), {"phase": "p2", "deaths": 3, "help": 2, "pieces": 0, "last": false, "thp": 0})
+	SaveGame.set_boss_turns(4, true, 9)
 	SaveGame.set_boss("nonsense", -4, 99)
-	assert_eq(SaveGame.boss(), {"phase": "", "deaths": 0, "help": 3}, "sanitized")
+	assert_eq(SaveGame.boss(), {"phase": "", "deaths": 0, "help": 3, "pieces": 4, "last": true, "thp": 3}, "sanitized; the turns' keys kept")
 	SaveGame.add_campaign_kills(12)
 	SaveGame.add_campaign_kills(5)
 	assert_eq(SaveGame.campaign_kills(), 17)

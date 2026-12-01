@@ -296,6 +296,39 @@ static func number(ci: CanvasItem, at: Vector2, text: String, size: int, c: Colo
 	ci.draw_string(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, c)
 
 
+## Left-aligned text at `at` (its baseline).
+static func text(ci: CanvasItem, at: Vector2, s: String, size: int, c: Color, bold := false) -> void:
+	ci.draw_string(UiTheme.pixel_font(bold), at, s, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, c)
+
+
+static func text_w(s: String, size: int, bold := false) -> float:
+	return UiTheme.pixel_font(bold).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x
+
+
+## A panel in the look's kit (the battle frame's boxes, the patch slip).
+static func panel(ci: CanvasItem, r: Rect2, look_name: StringName) -> void:
+	var look := look_of(look_name)
+	if look == SPLAT:
+		SplatArt.panel(ci, r, 9.0)
+	elif look == PIXEL:
+		ci.draw_rect(r.grow(3.0), col(look, "ink"))
+		ci.draw_rect(r, col(look, "panel"))
+		ci.draw_rect(r.grow(-3.0), col(look, "frame"), false, 2.0)
+	elif look == MINIMAL:
+		ci.draw_colored_polygon(MinimalArt.rrect_pts(r.grow(1.5), 10.0), col(look, "ink"))
+		ci.draw_colored_polygon(MinimalArt.rrect_pts(r, 9.0), col(look, "panel"))
+	else:
+		ci.draw_rect(r, col(look, "panel"))
+		ci.draw_rect(r, col(look, "frame"), false, 2.0)
+
+
+## A plain bar: `k` 0..1 filled with role `fill`.
+static func meter(ci: CanvasItem, r: Rect2, k: float, fill: String, look_name: StringName) -> void:
+	var look := look_of(look_name)
+	ci.draw_rect(r, col(look, "ink") if look != MINIMAL else Color(col(look, "ink"), 0.15))
+	ci.draw_rect(Rect2(r.position + Vector2(2, 2), Vector2((r.size.x - 4.0) * clampf(k, 0.0, 1.0), r.size.y - 4.0)), col(look, fill))
+
+
 ## The glitching BUG inside (the turns' last form; drawn here so every look has it). `k` 0..1 open.
 static func draw_bug(ci: CanvasItem, at: Vector2, R: float, k: float, step: int, look_name: StringName) -> void:
 	var look := look_of(look_name)

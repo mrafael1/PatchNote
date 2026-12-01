@@ -707,8 +707,8 @@ func problems() -> Array[String]:
 	out.append_array(_field_problems(where))
 	if spawn_rate <= 0.0 or spawn_cap <= 0.0:
 		out.append("%s: spawn_rate and spawn_cap must be > 0" % where)
-	if not bump in [GameVersion.PATCH, GameVersion.MINOR]:
-		out.append("%s: bump must be patch or minor" % where)
+	if not bump in [GameVersion.PATCH, GameVersion.MINOR] and not (bump == GameVersion.MAJOR and boss != &""):
+		out.append("%s: bump must be patch or minor (major: a boss chapter only)" % where)
 	var asked := {}
 	for f in asked_forks():
 		if f == &"" or ChangeDB.get_fork(f) == null:

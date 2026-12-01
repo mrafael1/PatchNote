@@ -279,9 +279,12 @@ func test_version_bumps_and_labels() -> void:
 	assert_eq(v.label(), "v0.0.2")
 	assert_true(v.bump(GameVersion.MINOR))
 	assert_eq(v.label(), "v0.1.0", "a minor step resets the patch number")
-	assert_false(v.bump(&"major"))
+	assert_false(v.bump(&"epic"), "an unknown kind changes nothing")
 	assert_eq(v.short(), "0.1.0")
 	assert_eq(v.to_array(), [0, 1, 0])
+	var one := GameVersion.make(0, 5, 3)
+	assert_true(one.bump(GameVersion.MAJOR), "M65b: v1.0 (the boss chapter)")
+	assert_eq(one.label(), "v1.0.0", "a major step resets the minor and the patch")
 	assert_true(GameVersion.from_array([1, 2, 3]).equals(GameVersion.make(1, 2, 3)))
 	for bad: Variant in [null, [], [0, 1], ["a", 0, 0], [0, -1, 0], {"a": 1}]:
 		assert_eq(GameVersion.from_array(bad).label(), "v0.0.0", str(bad))

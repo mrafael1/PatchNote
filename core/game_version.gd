@@ -6,6 +6,7 @@ extends RefCounted
 
 const PATCH := &"patch"
 const MINOR := &"minor"
+const MAJOR := &"major"   ## M65b: v1.0 (major + 1, minor and patch back to 0)
 
 var major := 0
 var minor := 0
@@ -43,6 +44,10 @@ func bump(kind: StringName) -> bool:
 			patch += 1
 		MINOR:
 			minor += 1
+			patch = 0
+		MAJOR:
+			major += 1
+			minor = 0
 			patch = 0
 		_:
 			return false
