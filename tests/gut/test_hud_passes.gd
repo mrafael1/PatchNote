@@ -11,7 +11,7 @@ const LOOK_LATE := &"s1_look_late"
 const LOOK2 := &"s2_look"
 const SHOW := &"s1_genre_show"
 const TEST_LOG := "user://m64_3_test/t.jsonl"
-const KEYS := ["hud_layout", "hud_at_hp", "hud_at_count", "hud_at_dash", "hud_at_ammo", "hud_genre_ui"]
+const KEYS := ["hud_layout", "hud_at_hp", "hud_at_count", "hud_at_dash", "hud_at_ammo", "hud_genre_ui", "hud_panel_look"]
 
 var _was: ArtSkin
 
@@ -468,6 +468,11 @@ func test_p3_pieces_are_dragged_while_roaming_and_confirm_shows_in_the_chat() ->
 	setup.pick_up(&"dash", setup.tray_slots()[&"dash"])
 	assert_false(setup.drop_at(HudStyle.STRIP), "the strip is the genre's place, not the dash's")
 	assert_true(setup.drop_at(HudStyle.IN_PANEL))
+	# M64.14: the first piece in the panel asks its look first; the pass goes on after the pick.
+	assert_eq(setup.step, HudSetup.LOOK, "the panel's look is asked")
+	assert_false(g.chat_ask.is_open(), "no CONFIRM while the look is asked")
+	setup.answer_look(0)
+	assert_eq(setup.step, HudSetup.ARRANGE, "back to the pass")
 	await wait_process_frames(3)
 	assert_eq([HudStyle.place(&"hp"), HudStyle.place(&"count"), HudStyle.place(&"dash")],
 			[HudStyle.PLATE_TR, HudStyle.ON_PLAYER, HudStyle.IN_PANEL])

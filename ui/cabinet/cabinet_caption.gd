@@ -144,8 +144,12 @@ func rows() -> PackedStringArray:
 func tail_side() -> StringName:
 	if frame == null:
 		return &"left"
-	if bool(frame.layout.get("cam_on_view", false)):
-		return &"left" if frame.layout.get("layout", &"") == HudStyle.LEFT else &"right"
+	# M64.14: on SIDE and LEFT the camera is in the column beside the bubble's corner.
+	match frame.layout.get("layout", &"bottom"):
+		HudStyle.SIDE, CabinetLayout.NONE:
+			return &"right"
+		HudStyle.LEFT:
+			return &"left"
 	return &"up" if frame.layout.get("layout", &"bottom") == &"top" else &"down"
 
 

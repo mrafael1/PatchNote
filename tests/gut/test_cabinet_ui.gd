@@ -110,9 +110,12 @@ func test_the_plan_rects_at_the_design_size() -> void:
 	assert_eq((n.deck as Rect2).size.y, 0.0, "NONE: no band")
 	for id: StringName in [HudStyle.SIDE, HudStyle.LEFT]:
 		var c := CabinetLayout.layout_for(Vector2(1600, 900), false, id)
-		assert_eq((c.column as Rect2).size, Vector2(440, 876), "%s: a full-height column" % id)
+		# M64.14 (owner): a column as narrow as the camera box with the band's margins, the AI in it.
+		assert_eq((c.column as Rect2).size, Vector2(CabinetLayout.COLUMN_W, 876), "%s: a narrow full-height column" % id)
 		assert_false((c.column as Rect2).intersects(c.frame), "%s: the column beside the cabinet" % id)
-		assert_true((c.view as Rect2).encloses(c.host), "%s: the camera in the view's corner" % id)
+		assert_true((c.column as Rect2).encloses(c.host), "%s: the camera in its column" % id)
+		assert_false((c.view as Rect2).intersects(c.host), "%s: the camera off the view" % id)
+		assert_false(bool(c.cam_on_view), "%s: the camera is the column's, as a band's" % id)
 	assert_lt((CabinetLayout.layout_for(Vector2(1600, 900), false, HudStyle.LEFT).column as Rect2).position.x, 100.0, "LEFT: on the left")
 	assert_eq(float(l.s), 1.0)
 	assert_eq(float(l.art), 3.0, "3 screen px per art px at the design size")
@@ -481,7 +484,7 @@ func test_the_camera_body_is_bigger_and_stays_in_its_band() -> void:
 	var grew := CabinetLayout.BLOB.size.x / 84.0
 	assert_between(grew, 1.2, 1.3, "20-30% bigger")
 	assert_eq(CabinetLayout.BLOB.size.x, CabinetLayout.BLOB.size.y, "a square box")
-	for id: StringName in [&"bottom", &"top", &"side"]:
+	for id: StringName in [&"bottom", &"top", &"side", &"left"]:
 		for win in WINDOWS:
 			for panel in [false, true]:
 				var l := CabinetLayout.layout_for(win, panel, id)
@@ -489,12 +492,16 @@ func test_the_camera_body_is_bigger_and_stays_in_its_band() -> void:
 				var host: Rect2 = l.host
 				var cap: Rect2 = l.cap
 				assert_true(host.encloses(l.blob), "%s: the body in the camera box" % where)
-				# M64.10: the bubble is on the arena; on SIDE the camera is too (the view's top-right).
+				# M64.10: the bubble is on the arena. M64.14: on SIDE and LEFT the camera is in the column.
 				assert_true((l.view as Rect2).encloses(cap), "%s: the bubble on the arena" % where)
 				assert_false(cap.intersects(host), "%s: bubble / camera" % where)
-				if id == &"side":
-					assert_true((l.view as Rect2).encloses(host), "%s: the camera in the view's corner" % where)
-					assert_lt(cap.end.x, host.position.x + 1.0, "%s: the bubble left of the camera" % where)
+				if id == &"side" or id == &"left":
+					assert_true((l.column as Rect2).encloses(host), "%s: the camera in its column" % where)
+					assert_false(host.intersects(l.view), "%s: never over the view" % where)
+					if id == &"side":
+						assert_lt(cap.end.x, host.position.x + 1.0, "%s: the bubble left of the camera" % where)
+					else:
+						assert_gt(cap.position.x, host.end.x - 1.0, "%s: the bubble right of the camera" % where)
 				else:
 					assert_true((l.deck as Rect2).encloses(host), "%s: the camera box in its band" % where)
 					assert_false(host.intersects(l.view), "%s: never over the view" % where)

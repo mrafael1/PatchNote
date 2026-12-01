@@ -12,7 +12,7 @@ const LOOK1 := &"s1_look"
 const TEST_LOG := "user://m62c_test/t.jsonl"
 const TEST_SAVE := "user://m62c_test/save.json"
 const OLD_SAVE := "res://tests/gut/save_m43_owner_shape.json"
-const HUD_KEYS: Array[String] = ["hud_layout", "hud_at_hp", "hud_at_count", "hud_at_dash", "hud_at_ammo", "hud_genre_ui"]
+const HUD_KEYS: Array[String] = ["hud_layout", "hud_at_hp", "hud_at_count", "hud_at_dash", "hud_at_ammo", "hud_genre_ui", "hud_panel_look"]
 const WINDOWS: Array[Vector2] = [Vector2(1600, 900), Vector2(1920, 1080), Vector2(1280, 720)]
 
 var _was: ArtSkin
@@ -121,10 +121,10 @@ func test_each_layout_keeps_the_view_whole_and_nothing_over_it() -> void:
 				assert_almost_eq(float(l.game_px.x) / l.game_px.y, v.size.x / v.size.y, 0.01, tag + ": the game has the view's shape (M64.13)")
 				assert_true(l.game_px.x >= 1280 and l.game_px.y >= 720, tag + ": never less world than 1280x720")
 				# M64.10: the chat checked open (closed it is a tab beside the cabinet); the bubble is on
-				# the arena, and on SIDE the camera too.
+				# the arena. M64.14: the camera never is (SIDE and LEFT seat it in the column).
 				var o := CabinetLayout.layout_for(w, panel, id, Vector2(414, 252) if HudStyle.column(id) else Vector2.ZERO, 1.0)
-				var on_view: Array = ["cap", "host"] if HudStyle.column(id) else ["cap"]
-				var off_view: Array = ["deck"] if HudStyle.column(id) else ["deck", "host"]
+				var on_view: Array = ["cap"]
+				var off_view: Array = ["deck", "host"]
 				for part: String in on_view:
 					assert_true(v.encloses(l[part]), "%s: %s on the arena" % [tag, part])
 				for part: String in off_view:
@@ -148,12 +148,18 @@ func test_each_layout_keeps_the_view_whole_and_nothing_over_it() -> void:
 	assert_eq((t.view as Rect2).size, (b.view as Rect2).size, "TOP: the same view size")
 	var s := CabinetLayout.layout_for(w0, true, HudStyle.SIDE, Vector2(414, 252))
 	assert_gt((s.column as Rect2).position.x, (s.view as Rect2).end.x, "SIDE: the column right of the view")
-	for part: String in ["deck", "pdeck", "vitals"]:
+	for part: String in ["deck", "pdeck", "vitals", "host"]:
 		assert_true((s.column as Rect2).grow(1.0).encloses(s[part]), "SIDE: %s in the column" % part)
-	# M64.10: the AI (camera and bubble) in the view's top-right corner; the open chat lies over the column.
-	for part: String in ["host", "cap"]:
-		assert_true((s.view as Rect2).encloses(s[part]), "SIDE: %s on the arena" % part)
-	assert_false(CabinetLayout.layout_for(w0, false, HudStyle.SIDE).has("pdeck"), "SIDE: no panel card with nothing in it")
+	# M64.14 (owner): the camera at the column's top, the panel card under it; the bubble on the view's
+	# top-right corner beside the column.
+	assert_gt((s.pdeck as Rect2).position.y, (s.host as Rect2).end.y - 1.0, "SIDE: the panel card under the camera")
+	assert_true((s.view as Rect2).encloses(s.cap), "SIDE: the bubble on the arena")
+	assert_lt((s.view as Rect2).end.x - (s.cap as Rect2).end.x, 40.0, "SIDE: the bubble by the column")
+	var narrow := CabinetLayout.layout_for(w0, true, HudStyle.SIDE)
+	assert_false(narrow.has("pdeck"), "SIDE: no panel card with no dock in it")
+	assert_eq((narrow.column as Rect2).size.x, CabinetLayout.COLUMN_W, "SIDE: narrow with no dock")
+	assert_gt((narrow.vitals as Rect2).position.y, (narrow.host as Rect2).end.y - 1.0, "SIDE: the vitals under the camera")
+	assert_true((narrow.column as Rect2).encloses(narrow.vitals), "SIDE: the vitals in the column")
 
 
 # --- HudStyle: presets, moves, plates -----------------------------------------------------------
@@ -321,6 +327,7 @@ func test_the_genre_dock_is_a_strip_on_the_view_or_in_the_panel() -> void:
 				assert_true((cab.layout.deck as Rect2).has_point(d.origin()), tag + ": in the deck")
 			HudStyle.set_genre_ui(HudStyle.STRIP)
 			cab = await _pixel(h, HudStyle.PLAYER)
+			v = cab.layout.view   # M64.14: a column narrows (the view widens) once the dock leaves it
 			assert_eq(d.get_parent(), h, tag + ": a strip is the host's, over the view")
 			assert_true(v.has_point(d.origin()), tag + ": on the view")
 			assert_gt(d.origin().y, v.get_center().y, tag + ": always the bottom edge")

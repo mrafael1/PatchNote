@@ -14,8 +14,8 @@ extends RefCounted
 ## The deck holds the host's camera box at its left (the AI's body inside), then the path's dock
 ## (M48.6d-f: CabinetDock, CabinetAutoDock, CabinetSurvivalDock place themselves from DECK).
 ## M64.10 (PLAN v10.5 0.15.4): the mood plate and the caption bubble are on the arena (bottom-left on
-## BOTTOM, top-left on TOP; on SIDE the camera and its bubble take the view's top-right corner, and
-## HudStyle keeps every HUD piece out of that corner). The chat is a slide-out tab: closed, a slim tab
+## BOTTOM, top-left on TOP; M64.14: on SIDE and LEFT the bubble takes the view's top corner by the
+## column, the camera in the column; HudStyle keeps every HUD piece out of that corner). The chat is a slide-out tab: closed, a slim tab
 ## on the right edge and the cabinet reaches it; open (an ask, Enter, a tab click), the chat slides in
 ## over the cabinet's right part (M64.11; on SIDE over the column). KILLS / HP / DASH are on the player and on
 ## the view's corner plate. M48.6f: no rail module is built in the cabinet, so the layout gives
@@ -63,6 +63,71 @@ const PLATE := Vector2(30, 30)   # M64.5 (owner): a margin from the view's edge 
 ## M62b (PLAN v10 0.10.3, the PANEL HUD style): the vitals panel in the deck, right of the camera
 ## (M64.10: where the caption was) and left of the path's dock.
 const VITALS := Rect2(214, 758, 138, 108)
+const DOCK_GAP := 16.0   ## the path's dock after the vitals panel in a band (design px)
+## M64.14 (owner): the panel's pieces per look (HudStyle.panel_look) and per edge, in art px. Flat in
+## a band: the hearts in rows of ten, the dash bar under them, the count beside; the camcorder's two
+## OSD rows (REC, the battery packs, the counter; D, the tick meter, READY, the rounds). Upright in a
+## column: stacks of ten hearts with the dash tube beside, the count under; the packs two wide with
+## the meter beside, the counter under. The box follows max health (`hp_max`, at most 20): the
+## hearts' rows or stacks, the packs. The dash bar and the meter keep one size.
+const PANEL_PAD := 4
+const PANEL_MAX_HP := 20
+const HEART_STEP := 8     ## HudKit.HEART_STEP: a heart is 7 wide, 1 apart
+const HEART_ROW := 8      ## HudKit.HEART_H + 1
+const DASH_SEGS := 5
+const DASH_SEG := Vector2i(8, 4)
+const PACK_CELLS := 5
+const PACK_CELL := 4
+const PACK_STEP := 27     ## a flat pack and its gap (PACK_CELLS * PACK_CELL + 7)
+const METER_TICKS := 22
+
+
+## M64.14: each piece's box (Rect2i, art px from the panel box's top-left) and the box's own size
+## (`size`, Vector2i) for panel look `look`, a column or a band, and `hp_max` health.
+static func panel_slots(look: StringName, upright: bool, hp_max: int) -> Dictionary:
+	var p := PANEL_PAD
+	var mx := clampi(hp_max, 1, PANEL_MAX_HP)
+	var dash_len := DASH_SEGS * (DASH_SEG.x + 1) - 1
+	if look == HudStyle.CAMCORDER:
+		var packs := ceili(mx / float(PACK_CELLS))
+		if not upright:
+			var pw := packs * PACK_STEP - 1
+			var cx := p + 18 + maxi(pw, 26) + 8
+			var w := maxi(cx + 30 + p, p + 8 + METER_TICKS * 2 + 26 + 44 + p)
+			return {HudStyle.HP: Rect2i(p + 18, p + 5, pw, 7), HudStyle.COUNT: Rect2i(cx, p + 4, 30, 9),
+					HudStyle.DASH: Rect2i(p + 8, p + 18, METER_TICKS * 2, 5),
+					HudStyle.AMMO: Rect2i(p + 8 + METER_TICKS * 2 + 26, p + 16, 44, 9), "size": Vector2i(w, 36)}
+		var ph := ceili(packs / 2.0) * (PACK_CELLS * PACK_CELL + 8) - 2
+		var body := maxi(ph, METER_TICKS * 2)
+		var cy := p + 12 + body + 5
+		return {HudStyle.HP: Rect2i(p + 2, p + 12, 17, ph), HudStyle.DASH: Rect2i(p + 24, p + 12, 5, METER_TICKS * 2),
+				HudStyle.COUNT: Rect2i(p + 2, cy, 36, 9), HudStyle.AMMO: Rect2i(p + 2, cy + 12, 36, 8),
+				"size": Vector2i(46, cy + 12 + 8 + p)}
+	var per := mini(mx, 10)
+	if not upright:
+		var rows := ceili(mx / 10.0)
+		var hw := per * HEART_STEP - 1
+		var hh := rows * HEART_ROW - 1
+		var top := (36 - (hh + 3 + DASH_SEG.y)) / 2
+		var cx := p + maxi(hw, dash_len) + 8
+		var ax := p + dash_len + 5
+		return {HudStyle.HP: Rect2i(p, top, hw, hh), HudStyle.DASH: Rect2i(p, top + hh + 3, dash_len, DASH_SEG.y),
+				HudStyle.COUNT: Rect2i(cx, top, 32, 9), HudStyle.AMMO: Rect2i(ax, top + hh + 1, 40, 8),
+				"size": Vector2i(maxi(cx + 32, ax + 40) + p, 36)}
+	var stacks := ceili(mx / 10.0)
+	var sh := maxi(per * HEART_ROW - 1, dash_len)
+	var cy := p + sh + 5
+	return {HudStyle.HP: Rect2i(p, p, stacks * HEART_STEP - 1, per * HEART_ROW - 1),
+			HudStyle.DASH: Rect2i(p + 2 * HEART_STEP + 5, p, DASH_SEG.y, dash_len),
+			HudStyle.COUNT: Rect2i(p, cy, 36, 9), HudStyle.AMMO: Rect2i(p, cy + 12, 36, 8),
+			"size": Vector2i(46, cy + 12 + 8 + p)}
+
+
+## M64.14: the vitals box's size (design px) for layout `id`, panel look `look` (&"": the player's)
+## and `hp_max` health.
+static func vitals_size(id: StringName, look: StringName = &"", hp_max := 5) -> Vector2:
+	var l := look if look != &"" else HudStyle.panel_look()
+	return Vector2(panel_slots(l, HudStyle.column(id), hp_max).size) * ART
 ## The chat column's parts, in art px (the mockup's .chat): the frame's ring, the header, the
 ## build log, a pill, the input line and the gaps around them.
 const CHAT_RING := 2
@@ -116,6 +181,12 @@ const SIDE_CABINET := Rect2(12, 120, 1072, 660)
 const SIDE_MARQUEE := Rect2(34, 132, 1028, 42)
 const SIDE_VIEW := Rect2(44, 186, 1008, 567)
 const SIDE_COLUMN := Rect2(1096, 120, 440, 660)
+## M64.14 (owner: "left side and right side are way too big ... mascot should sit inside it like top
+## & bottom ones"): a column is as narrow as the AI's camera box with the band's margins (HOST's
+## 144 + 12 each side), the camera at its top as in a band; the vitals panel under the camera. It
+## widens only when a path's dock is in it (the dock's panel card needs its width).
+const COLUMN_W := 168.0
+const COL_HOST := Vector2(12, 7)   ## the camera's top-left in the column (the band's HOST - DECK)
 const SIDE_GAP := 10.0             ## between the column's cards
 ## M64.13: the gap between a full-height column (SIDE, LEFT) and the cabinet; NONE is the layout before
 ## P2 seats the AI (no band, no column: the view under the marquee, the AI in its top-right corner).
@@ -147,8 +218,10 @@ static func chat_at(k: float) -> Rect2:
 ## `pdeck` (the panel card, when it shows).
 ## M64.10: `chat_k` is the chat's slide (0 closed, 1 open): `chat` is where it is now, `tab` the
 ## tab on the right edge, `chat_k` read back; `cap` (the bubble) and `mood` are on the view, and
-## `cam_on_view` is true on SIDE (the camera box and the body in the view's top-right corner).
-static func layout_for(window: Vector2, panel := false, id: StringName = &"bottom", dock := Vector2.ZERO, chat_k := 0.0) -> Dictionary:
+## M64.14: `hp_max` (the player's max health) sizes the vitals box (panel_slots).
+## `cam_on_view` is true on NONE only (the camera box and the body in the view's top-right corner;
+## M64.14: SIDE and LEFT seat the camera at the top of their column).
+static func layout_for(window: Vector2, panel := false, id: StringName = &"bottom", dock := Vector2.ZERO, chat_k := 0.0, hp_max := 5) -> Dictionary:
 	var s := scale_for(window)
 	var origin := ((window - DESIGN * s) * 0.5).round()
 	# `px` is the rail pieces' own art pixel (2 design px, RailLayout); `art` the cabinet's.
@@ -163,7 +236,8 @@ static func layout_for(window: Vector2, panel := false, id: StringName = &"botto
 	var cab := Rect2(CABINET.position, Vector2(right - CABINET.position.x, CABINET.size.y))
 	var col := Rect2()
 	if id == HudStyle.SIDE or id == HudStyle.LEFT:
-		col = Rect2(Vector2(right - SIDE_COLUMN.size.x, CABINET.position.y), Vector2(SIDE_COLUMN.size.x, CABINET.size.y))
+		var col_w := maxf(COLUMN_W, dock.x + 2.0 * SIDE_PAD.x) if dock != Vector2.ZERO else COLUMN_W
+		col = Rect2(Vector2(right - col_w, CABINET.position.y), Vector2(col_w, CABINET.size.y))
 		if id == HudStyle.SIDE:
 			cab = Rect2(cab.position, Vector2(col.position.x - COLUMN_GAP - cab.position.x, cab.size.y))
 		else:
@@ -197,39 +271,50 @@ static func layout_for(window: Vector2, panel := false, id: StringName = &"botto
 	out.dock_wrap = 0
 	var v: Rect2 = out.view
 	var pad := roundf(BUBBLE_PAD * s)
-	if id == HudStyle.SIDE or id == HudStyle.LEFT or id == NONE:
-		# The AI in the view's top corner by its column (SIDE, NONE: right; LEFT: left), its bubble
-		# beside it, the tail on the camera.
+	if id == NONE:
+		# Before P2 seats the AI: the AI in the view's top-right corner, its bubble beside it, the
+		# tail on the camera.
 		out.cam_on_view = true
 		var hs := (HOST.size * s).round()
 		var bw := roundf(BUBBLE_SIDE_W * s)
 		var gap := roundf(14.0 * s)
 		var cy := v.position.y + pad - roundf(MOOD_OFF.y * s)
-		if id == HudStyle.LEFT:
-			out.host = Rect2(Vector2(v.position.x + pad, v.position.y + pad), hs)
-			out.cap = Rect2(Vector2((out.host as Rect2).end.x + gap, cy), Vector2(bw, roundf(BUBBLE.y * s)))
-		else:
-			out.host = Rect2(Vector2(v.end.x - pad - hs.x, v.position.y + pad), hs)
-			out.cap = Rect2(Vector2((out.host as Rect2).position.x - gap - bw, cy), Vector2(bw, roundf(BUBBLE.y * s)))
+		out.host = Rect2(Vector2(v.end.x - pad - hs.x, v.position.y + pad), hs)
+		out.cap = Rect2(Vector2((out.host as Rect2).position.x - gap - bw, cy), Vector2(bw, roundf(BUBBLE.y * s)))
 		out.blob = Rect2((out.host as Rect2).position + ((BLOB.position - HOST.position) * s).round(), (BLOB.size * s).round())
-		if id == NONE:
-			out.dock_at = (out.deck as Rect2).position
-			out.dock_end = (out.deck as Rect2).end.x
+		out.dock_at = (out.deck as Rect2).position
+		out.dock_end = (out.deck as Rect2).end.x
+	elif id == HudStyle.SIDE or id == HudStyle.LEFT:
+		# M64.14: the AI sits in its column as in a band: the camera at the column's top, its bubble
+		# on the view's top corner beside the column (SIDE: top-right; LEFT: top-left), the tail
+		# toward the camera.
+		out.cam_on_view = false
+		var host := Rect2(col.position + COL_HOST, HOST.size)
+		out.host = RailLayout.map(host, s, origin)
+		out.blob = RailLayout.map(Rect2(host.position + (BLOB.position - HOST.position), BLOB.size), s, origin)
+		var size := (BUBBLE * s).round()
+		var cy := v.position.y + pad - roundf(MOOD_OFF.y * s)
+		var bx := v.end.x - pad - size.x if id == HudStyle.SIDE else v.position.x + pad
+		out.cap = Rect2(Vector2(bx, cy), size)
+		var below := Vector2(col.position.x, host.end.y + SIDE_GAP)   # under the camera
+		var vs := vitals_size(id, &"", hp_max)
+		if dock != Vector2.ZERO:
+			# The path's dock (and the vitals over it) on a panel card under the camera.
+			var h := SIDE_PAD.y * 2.0 + (vs.y if panel else 0.0) + dock.y \
+					+ (SIDE_GAP if panel else 0.0)
+			var card := Rect2(below, Vector2(col.size.x, h))
+			out.pdeck = RailLayout.map(card, s, origin)
+			out.deck = out.pdeck
+			if panel:
+				out.vitals = RailLayout.map(Rect2(card.position + SIDE_PAD, vs), s, origin)
+			out.dock_at = (origin + (card.position + SIDE_PAD + Vector2(0, vs.y + SIDE_GAP if panel else 0.0)) * s).round()
 		else:
-			if panel or dock != Vector2.ZERO:
-				var h := SIDE_PAD.y * 2.0 + (VITALS.size.y if panel else 0.0) + dock.y \
-						+ (SIDE_GAP if panel and dock != Vector2.ZERO else 0.0)
-				var card := Rect2(col.position, Vector2(col.size.x, h))
-				out.pdeck = RailLayout.map(card, s, origin)
-				out.deck = out.pdeck
-				if panel:
-					out.vitals = RailLayout.map(Rect2(card.position + SIDE_PAD, VITALS.size), s, origin)
-				out.dock_at = (origin + (card.position + SIDE_PAD + Vector2(0, VITALS.size.y + SIDE_GAP if panel else 0.0)) * s).round()
-			else:
-				out.dock_at = (origin + (col.position + SIDE_PAD) * s).round()
-			out.column = RailLayout.map(col, s, origin)
-			out.dock_end = out.column.end.x - roundf(SIDE_PAD.x * s)
-			out.dock_wrap = SIDE_DOCK_ART
+			if panel:   # the vitals panel under the camera, centred in the column
+				out.vitals = RailLayout.map(Rect2(Vector2(col.get_center().x - vs.x * 0.5, below.y), vs), s, origin)
+			out.dock_at = (origin + (below + SIDE_PAD) * s).round()
+		out.column = RailLayout.map(col, s, origin)
+		out.dock_end = out.column.end.x - roundf(SIDE_PAD.x * s)
+		out.dock_wrap = SIDE_DOCK_ART
 	else:
 		out.cam_on_view = false
 		out.host = RailLayout.map(Rect2(HOST.position + off, HOST.size), s, origin)
@@ -239,9 +324,12 @@ static func layout_for(window: Vector2, panel := false, id: StringName = &"botto
 		var size := (BUBBLE * s).round()
 		var y := v.end.y - pad - size.y if id != &"top" else v.position.y + pad - roundf(MOOD_OFF.y * s)
 		out.cap = Rect2(Vector2(v.position.x + pad, y), size)
+		var vs := vitals_size(id, &"", hp_max)
 		if panel:
-			out.vitals = RailLayout.map(Rect2(VITALS.position + off, VITALS.size), s, origin)
-		out.dock_at = (origin + (deck.position + (DOCK_AT_PANEL if panel else DOCK_AT)) * s).round()
+			out.vitals = RailLayout.map(Rect2(VITALS.position + off, vs), s, origin)
+		# M64.14: the dock after the vitals box, whatever its look's width (DOCK_AT_PANEL was the old box's).
+		var dock_x := VITALS.position.x - DECK.position.x + vs.x + DOCK_GAP if panel else DOCK_AT.x
+		out.dock_at = (origin + (deck.position + Vector2(dock_x, DOCK_AT.y)) * s).round()
 		out.dock_end = out.deck.end.x
 	out.mood = ((out.cap as Rect2).position + MOOD_OFF * s).round()
 	out.chat = RailLayout.map(chat, s, origin)

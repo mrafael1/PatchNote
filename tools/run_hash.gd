@@ -65,6 +65,7 @@ extends SceneTree
 ## M62c: --hud-layout=<bottom|top|side>, --hud-at=<piece>:<place>,... (hp, count, dash, ammo to
 ## on_player, in_panel, plate_tl, plate_tr, plate_bl, plate_br) and --hud-genre=<strip|panel> set
 ## the player's HUD settings in the run's inert save (HudStyle). Presentation only, the same rule.
+## M64.14: --hud-panel-look=<hearts|camcorder> sets how the panel draws its pieces, the same way.
 
 var seconds := 120
 var out_path := ""
@@ -88,6 +89,7 @@ var hud_style := &""                ## --hud (M62b): a picked HUD style, no bump
 var hud_layout := &""               ## --hud-layout (M62c)
 var hud_at := {}                    ## --hud-at (M62c): piece -> place
 var hud_genre := &""                ## --hud-genre (M62c)
+var hud_panel_look := &""           ## --hud-panel-look=<hearts|camcorder> (M64.14)
 ## M62a: s1_look (the look, after X1 on the assets road): cold for every seed; a chain plays it only
 ## for a seed whose X1 answer is the assets road (on_seed_road). M63a: s1_genre (G1-G2, the gameplay
 ## branch's chapter, road `both`): cold for every seed, and in every seed's chain.
@@ -149,6 +151,8 @@ func _run() -> void:
 					hud_at[StringName(kv[0])] = StringName(kv[1])
 		elif arg.begins_with("--hud-genre="):
 			hud_genre = StringName(arg.trim_prefix("--hud-genre="))
+		elif arg.begins_with("--hud-panel-look="):
+			hud_panel_look = StringName(arg.trim_prefix("--hud-panel-look="))
 		elif arg == "--shell":
 			shell = true
 		elif arg == "--chain":
@@ -641,6 +645,8 @@ func _answer_more(save: GDScript, session: Resource) -> void:
 		hs.call(&"set_place", piece, hud_at[piece])
 	if hud_genre != &"":
 		hs.call(&"set_genre_ui", &"in_panel" if hud_genre == &"panel" else hud_genre)
+	if hud_panel_look != &"":   # M64.14: the panel's look (presentation only, the same rule)
+		hs.call(&"set_panel_look", hud_panel_look)
 
 
 static func _path_session(run_state: Node) -> bool:

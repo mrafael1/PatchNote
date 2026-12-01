@@ -18,7 +18,7 @@ const SHOW := &"s1_genre_show"
 const FINALE := &"s2_06_finale"
 const BASICS: Array[StringName] = [&"s1_00_nothing", &"s1_01_move", &"s1_02_enemies", S3]
 const TEST_LOG := "user://m64_9_test/t.jsonl"
-const HUD_KEYS := ["hud_layout", "hud_at_hp", "hud_at_count", "hud_at_dash", "hud_at_ammo", "hud_genre_ui"]
+const HUD_KEYS := ["hud_layout", "hud_at_hp", "hud_at_count", "hud_at_dash", "hud_at_ammo", "hud_genre_ui", "hud_panel_look"]
 
 var _was: ArtSkin
 
