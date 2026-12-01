@@ -13,6 +13,10 @@ extends Node2D
 ## filling with the charge left. The flat look's rounds (AmmoOverhead, added by the path) are
 ## hidden while this HUD rides the player and shown again when it goes.
 ##
+## M69a (Survival's hot reload): while the sweep runs (HotReload.sweep in the snap), its bar rides
+## over the player's head (HudKit.draw_sweep, SWEEP_Y), in every style; the hot rounds of a perfect
+## reload are the last lit pips, drawn hot.
+##
 ## The CabinetFrame adds it to the live player while the cabinet shows and frees it when it
 ## goes (no gameplay script knows it). Drawn on the view's art grid: one cell is CELL sim px
 ## (the 1280x720 sim is 384x216 art px). Presentation only: it reads the snap, writes nothing,
@@ -26,6 +30,7 @@ const MAX_HEARTS := 10
 const RING_R := 10
 ## M48.6f: the rounds' row (art px from the player's centre): its top, a pip's size and step.
 const ROUNDS_Y := -19
+const SWEEP_Y := -28          ## M69a: the sweep bar's top (art px), clear of the rounds and the hearts
 const PIP := Vector2i(3, 5)
 const PIP_STEP := 4
 const MAX_PIPS := 8
@@ -178,6 +183,7 @@ func _draw() -> void:
 				1.0 if full else r.frac)
 	if HudStyle.place(HudStyle.AMMO) == HudStyle.ON_PLAYER:   # M62c: the rounds are a piece of their own
 		_draw_rounds()
+	_draw_sweep()
 	_draw_battery()
 	_draw_count(r.on and mid)
 	var row := hearts()
@@ -192,15 +198,34 @@ func _draw() -> void:
 		CabinetArt.hud(self, &"heart" if row[i] else &"heart_empty", cell * CELL - half, CELL)
 
 
+## M69a: the hot reload's sweep: {} or HotReload.sweep's dictionary (on while it runs).
+func sweep() -> Dictionary:
+	return HudKit.sweep_of(reading())
+
+
+## The sweep bar's box in art px from the player's centre.
+func sweep_rect() -> Rect2i:
+	return Rect2i(-(HudKit.SWEEP.x / 2), SWEEP_Y, HudKit.SWEEP.x, HudKit.SWEEP.y)
+
+
+func _draw_sweep() -> void:
+	var s := sweep()
+	if bool(s.get("on", false)):
+		HudKit.draw_sweep(self, _px(Vector2(sweep_rect().position)), s, CELL)
+
+
 func _draw_rounds() -> void:
 	var r := rounds()
 	var box := rounds_rect()
 	var ink := CabinetArt.c(&"ink")
+	var hot_from := int(r.lit) - int(r.get("hot", 0))   # M69a: the hot rounds are the last lit pips
 	if r.kind == &"pips" and CabinetArt.minimal():   # M66.1: brass capsules, a teal outline while reloading
 		var s := PIP.y * CELL / 14.0
 		for i in int(r.n):
 			var c := _px(Vector2(box.position.x + i * PIP_STEP, box.position.y) + Vector2(PIP) * 0.5)
-			if i < int(r.lit) and float(r.reload) >= 0.0:
+			if i < int(r.lit) and i >= hot_from:
+				MinimalArt.disc(self, c, 3.2 * s, MinimalArt.WARM, MinimalArt.INK, 1.1)
+			elif i < int(r.lit) and float(r.reload) >= 0.0:
 				MinimalArt.stroke(self, MinimalArt.rrect_pts(Rect2(c - Vector2(3, 7) * s, Vector2(6, 14) * s), 3.0 * s), MinimalArt.PLAYER, 1.2)
 			else:
 				MinimalArt.round_pip(self, c, s, i < int(r.lit))
@@ -212,6 +237,8 @@ func _draw_rounds() -> void:
 			if i < int(r.lit):
 				if float(r.reload) >= 0.0:
 					_box(inner, Vector2i(1, 3), CabinetArt.hex(C_RELOAD))
+				elif i >= hot_from:
+					_box(inner, Vector2i(1, 3), CabinetArt.hex(HudKit.C_HOT))
 				else:
 					for k in 3:
 						_box(inner + Vector2i(0, k), Vector2i.ONE, CabinetArt.hex(C_LOADED[k]))

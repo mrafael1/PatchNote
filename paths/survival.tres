@@ -19,6 +19,6 @@ kill_goal_mult = 1.0
 boss_hp_mult = 0.9
 widget = &"ammo"
 bot_policy = &"survival"
-basics = Array[StringName]([&"pickups", &"kill_heal"])
+basics = Array[StringName]([&"pickups", &"kill_heal", &"hot_reload"])
 max_picks = 0
 warn_line = "happy: new version. guns are lying around."

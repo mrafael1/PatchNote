@@ -798,6 +798,11 @@ func _run_only_condition(specs: PackedStringArray, cond: String, times := {}) ->
 					"crates": int(runner.call(&"crates_taken"))})
 		if probe_arg != "":
 			landed_text += " probe=%s" % probe_arg
+		# M69a: Survival's hot reload, once live (the bot presses into the gold 3 reloads in 4): its own
+		# line, so no [botrun] pattern moves. Bot numbers.
+		if path_text != "" and loadout != null and bool(loadout.get(&"hot_reload")):
+			print("[hot_reload] session=%s seed=%d perfect=%d missed=%d" % [only, run_seed,
+					int(loadout.get(&"perfect_reloads")), int(loadout.get(&"missed_reloads"))])
 		# M46: Arsenal's cards, at the very end (Auto's lines are unchanged).
 		if path_text != "" and runner.get(&"def") != null and runner.get(&"def").get(&"growth") == &"cards":
 			var ar := _arsenal_run(cards_run, duration)

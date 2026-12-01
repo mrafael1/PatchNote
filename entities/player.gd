@@ -193,6 +193,8 @@ func _physics_process(delta: float) -> void:
 		loadout.switch(input.switch_step)
 	if input.select_slot >= 0:
 		loadout.select_slot(input.select_slot)   # M46: keys 1-3 (a no-op with one slot)
+	if input.reload_pressed:
+		loadout.press_reload()   # M69a: Survival's hot reload (a no-op unless it is live and reloading)
 	if input.fire:
 		loadout.try_fire(input.aim_dir)
 	elif RunState.rules.auto_attack and loadout.can_fire():

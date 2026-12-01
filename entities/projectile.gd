@@ -35,6 +35,9 @@ var blast_knockback := 0.0
 ## M50.3b: at the end of its lifetime the shot blows (explode) instead of going quietly
 ## (Cluster's bomblets; spawn param &"pop_at_end"). false is every shot so far.
 var pop_at_end := false
+## M69a: a hot round (Survival's perfect reload, HotReload): its blast is blast_radius; this only
+## tints it (spawn param &"hot"). false is every shot so far.
+var hot := false
 
 var _pierced: Array[RID] = []    ## entities already passed through (skipped by every ray)
 var _mods: Array[ProjectileMod] = []
@@ -47,6 +50,8 @@ var _trail_scale := 1.0
 
 func _ready() -> void:
 	($Visual as RectVisual).color = COLOR_PLAYER if faction == &"player" else COLOR_ENEMY
+	if hot:
+		($Visual as RectVisual).color = Palette.BLAST
 	rotation = velocity.angle()
 	_trail = faction == &"player" and Look.preset.trail   # presentation only (PLAN v5 1.7)
 	_trail_scale = Look.preset.trail_scale

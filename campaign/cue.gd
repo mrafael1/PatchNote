@@ -75,7 +75,7 @@ extends RefCounted
 const WHENS: Array[StringName] = [&"at", &"kills", &"pct", &"hit", &"touch", &"hp", &"room", &"boss_hp",
 		&"level", &"picked", &"fused", &"fuse_ready", &"tried", &"holds", &"evolve_ready", &"evolved", &"nerfed",
 		&"give_choice", &"slid", &"packs", &"rankups", &"unopened", &"lying", &"reload", &"low", &"crates", &"dry",
-		&"crate_near"]
+		&"crate_near", &"perfect"]
 ## M64.7 (PLAN v10.3 0.15.1 item 6, the genre shows taught by play: the AI's tips on the event):
 ##   "packs 1: say ..."        Arcade: once n packs were earned (the meter's; the gift is not one)
 ##   "rankups 1: say ..."      Arcade: once n pack picks ranked a held card up
@@ -87,10 +87,12 @@ const WHENS: Array[StringName] = [&"at", &"kills", &"pct", &"hit", &"touch", &"h
 ##   "crates 1: say ..."       Survival: once n crates came down
 ##   "dry 1: say ..."          Survival: once n found guns ran dry (the revolver again)
 ##   "crate_near 5: point crate"  Survival: on the revolver with a crate in reach for 5 s, unbroken
+## M69a (PLAN 0.14.1 item 3, Survival's hot reload):
+##   "perfect 1: say ..."      Survival: once n perfect reloads were made (R in the gold)
 ## M64.7 actions: "gift pack" (Arcade: the show's free pack, level-1 cards; PathRunner.gift_pack),
 ## "gift level" (Auto: one level-up, the gems poured once; gift_level), "point packs|gems|crate"
 ## (the AI pauses and points at it on a live host; PathRunner.point).
-const TIP_COUNT_WHENS: Array[StringName] = [&"packs", &"rankups", &"reload", &"low", &"crates", &"dry"]
+const TIP_COUNT_WHENS: Array[StringName] = [&"packs", &"rankups", &"reload", &"low", &"crates", &"dry", &"perfect"]
 const GIFTS: Array[StringName] = [&"pack", &"level"]
 const POINTS: Array[StringName] = [&"packs", &"gems", &"crate"]
 ## M50.2b (the give step):
@@ -485,6 +487,8 @@ func due(ctx: Dictionary) -> bool:
 			return int(ctx.get("dries", 0)) >= int(value)
 		&"crate_near":
 			return float(ctx.get("crate_near", 0.0)) >= value
+		&"perfect":   # M69a: the Loadout's perfect reloads (the hot reload)
+			return int(ctx.get("perfect", 0)) >= int(value)
 	return false
 
 

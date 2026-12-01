@@ -58,6 +58,13 @@ const BOOST_STEP := 0.05
 var items: Array[Item] = []
 var max_items := 0
 
+## M69a (Survival's hot reload, HotReload): set by PathRunner once the `hot_reload` basic is live on
+## the path (apply_path resets it); the reload action then counts while the gun in hand reloads.
+## The perfect reloads and the jams (a press outside the gold) of this session, for the dock.
+var hot_reload := false
+var perfect_reloads := 0
+var missed_reloads := 0
+
 var _drawn := false
 
 var _passive_nodes := {}   ## weapon id -> its node on the host
@@ -108,10 +115,11 @@ func try_fire(dir: Vector2, auto := false) -> bool:
 	if misfuse_skin != &"":
 		shots = s.fire(w, dir, auto, m, misfuse_turn(misfuse_shots), misfuse_skin)
 	else:
-		shots = s.fire(w, dir, auto, m)
+		shots = s.fire(w, dir, auto, m, 0.0, &"", HotReload.shot_params(w))
 		w.attach(shots, s.faction)   # M50.3b: Cluster's burst (never on the misfuse)
 	if shots.is_empty():
 		return false   # refused at the cap: still armed, nothing logged
+	HotReload.spent(w)   # M69a: a hot round fired (none: nothing)
 	if misfuse_skin != &"":
 		misfuse_shots += 1
 	QuickDraw.spent(self, m)
@@ -131,6 +139,12 @@ static func misfuse_turn(n: int) -> float:
 	if n % 2 == 0:
 		return 0.0
 	return MISFUSE_TURNS[floori(n / 2.0) % MISFUSE_TURNS.size()]
+
+
+## M69a: the reload action (Survival's hot reload): &"perfect", &"jam" or &"" (nothing happened:
+## not live, nothing reloading, or already pressed this reload).
+func press_reload() -> StringName:
+	return HotReload.press(self)
 
 
 ## M47: the held weapon ran dry (or is dropped): the sidearm again, at once.
@@ -430,6 +444,9 @@ func apply_path(def: PathDef) -> void:
 	start_id = def.start[0] if def != null and not def.start.is_empty() else PISTOL
 	clear()
 	quick_draw_mult = 1.0
+	hot_reload = false
+	perfect_reloads = 0
+	missed_reloads = 0
 	sidearm = null
 	_battery.clear()
 	fire_mode = def.fire_mode if def != null else &"manual_one"

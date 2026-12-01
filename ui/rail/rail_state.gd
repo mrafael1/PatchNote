@@ -412,6 +412,9 @@ static func _ammo(runner: Node, lo: Loadout) -> Dictionary:
 			d.battery_full = float(pw.def.ammo)
 			break
 	d.battery_drops = battery_drops(RunState.session, runner.get(&"path_id"))
+	# M69a: the hot reload's sweep and counts (HotReload.sweep: on, at, from, to, try, hot, perfect,
+	# missed, live); every look draws it from here.
+	d.sweep = HotReload.sweep(lo)
 	if w == null:
 		return d
 	d.title = w.label()
@@ -422,9 +425,7 @@ static func _ammo(runner: Node, lo: Loadout) -> Dictionary:
 	# M48.5b (M47.6d1): the revolver's load ("4/6") and its reload's fill (-1: not reloading).
 	d.magazine = w.def.magazine if w.has_magazine() else 0
 	d.mag = w.mag_left if w.has_magazine() else 0
-	d.reload = -1.0
-	if w.reloading():
-		d.reload = clampf(1.0 - w.reload_left / maxf(0.001, float(w.value(&"reload_s"))), 0.0, 1.0)
+	d.reload = w.reload_frac()   # M69a: over the reload's full length (a jam included)
 	if w.def.ammo > 0 and not lo.on_sidearm():
 		d.left = w.ammo_left
 		d.total = w.def.ammo

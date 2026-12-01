@@ -94,7 +94,7 @@ func test_the_survival_data_is_valid() -> void:
 	assert_eq(PathDB.ids(), [&"arsenal", &"auto", &"survival"] as Array[StringName])
 	var s := _survival()
 	assert_eq([s.fire_mode, s.growth, s.max_slots, s.max_passives], [&"manual_ammo", &"pickups", 1, 1])
-	assert_eq(s.basics, [&"pickups", &"kill_heal"] as Array[StringName])
+	assert_eq(s.basics, [&"pickups", &"kill_heal", &"hot_reload"] as Array[StringName], "M69a: + the hot reload")
 	assert_true(Unlocks.CAMPAIGN_BASICS.has(&"pickups") and Unlocks.CAMPAIGN_BASICS.has(&"kill_heal"))
 	assert_eq(Cue.parse("at 3: path survival").unbuilt(), "")
 	for ok: String in ["at 3: drop shotgun", "at 3: drop ammo", "at 3: drop heal", "at 3: drop heal 2"]:
@@ -456,7 +456,8 @@ func test_pickup_tiles_problems_and_the_fallback() -> void:
 func test_the_ammo_widget_text() -> void:
 	await _arena()
 	var lo := _lo()
-	assert_eq(AmmoWidget.line_for(lo), "Revolver I ●○○ 6/6 ∞")
+	# M69a: outside a session every basic is on, the hot reload too: its count on a line of its own.
+	assert_eq(AmmoWidget.line_for(lo), "Revolver I ●○○ 6/6 ∞\nreload: perfect 0 · missed 0")
 	lo.give(&"shotgun")
 	lo.upgrade(&"shotgun")
 	lo.current().ammo_left = 18

@@ -271,6 +271,7 @@ func _physics_process(_delta: float) -> void:
 		ctx.crates = path_runner.crates_seen()
 		ctx.dries = path_runner.dries
 		ctx.crate_near = path_runner.crate_near_s
+		ctx.perfect = path_runner.perfect_reloads()   # M69a
 	for i in _cues.size():
 		if _fired[i]:
 			continue

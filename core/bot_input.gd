@@ -52,6 +52,15 @@ var _field_tick := -1000000
 ## dropped gun is never walked back to while another aimed gun is in hand).
 var _dropped: StringName = &""
 var _held: StringName = &""
+## M69a (PLAN 0.14.2 "Bots"): Survival's hot reload. The bot presses the reload HOT_PRESS_INTO ticks
+## into the gold zone, except every HOT_MISS_EVERY-th reload, which it presses HOT_MISS_LATE ticks
+## after the zone (a jam): a set perfect rate of 3 in 4, a bot number. No RNG. A no-op until the
+## hot reload is live (HotReload.open).
+const HOT_PRESS_INTO := 3
+const HOT_MISS_EVERY := 4
+const HOT_MISS_LATE := 4
+var _hot_reloads := 0
+var _last_reload_tick := -1
 
 
 func _physics_process(_delta: float) -> void:
@@ -63,6 +72,7 @@ func _physics_process(_delta: float) -> void:
 	jump_pressed = false
 	wait_pressed = false
 	select_slot = -1   # M46: only the arsenal policy sets it
+	reload_pressed = false   # M69a: only the survival policy sets it
 	# M50.6: the bot opens a stacked pack as soon as it may (asked every tick; the PathRunner
 	# opens on its first free tick, so a seed replays). `afk` and `hoard` never open one.
 	open_pack_pressed = probe != &"afk" and probe != &"hoard"
@@ -296,6 +306,7 @@ func _survival_policy() -> void:
 			best = d
 			nearest = n
 	var gate := get_tree().get_first_node_in_group(ExitGate.GROUP) as ExitGate
+	reload_pressed = _hot_reload_press(Component.find(get_parent(), Loadout) as Loadout)
 	var to_pickup := _pickup_dir(here) if probe != &"no_pickup" else Vector2.ZERO
 	if nearest == null:
 		fire = false
@@ -328,6 +339,21 @@ func _survival_policy() -> void:
 	jump_pressed = _tick % 90 == 0
 	dash_pressed = _tick % 150 == 75
 	jump_held = _tick % 90 < 12
+
+
+## M69a: true on the tick the bot presses the reload (see HOT_PRESS_INTO).
+func _hot_reload_press(lo: Loadout) -> bool:
+	var w := lo.current() if lo != null else null
+	var tick := w.reload_ticks if w != null and w.reloading() else -1
+	if tick >= 0 and (_last_reload_tick < 0 or tick < _last_reload_tick):
+		_hot_reloads += 1   # a new reload began (its clock started again)
+	_last_reload_tick = tick
+	if not HotReload.open(lo):
+		return false
+	var at := HotReload.gold_from() + HOT_PRESS_INTO
+	if _hot_reloads % HOT_MISS_EVERY == 0:
+		at = HotReload.gold_to() + HOT_MISS_LATE
+	return w.reload_ticks == at
 
 
 ## Toward the best pickup (ZERO: none). The field is rebuilt every FIELD_EVERY ticks.

@@ -182,6 +182,19 @@ var pack_nudge_held_s := 10.0
 # a stream of pauses. Sessions outside the flow (S8-S11, the v6 loop) never wait.
 var flow_pick_gap := 2.5
 
+# --- The hot reload (M69a, PLAN 0.14.1 item 3, Survival) ---
+# While a magazine gun reloads, a sweep runs over its reload (the weapon's own reload_s: 1.2 s at
+# rank 1, so no press is today's plain reload). The gold zone is a fixed tick window from the
+# reload's start (no RNG): R inside it reloads at once and makes the next hot_rounds shots hot
+# (each a small blast); R outside it jams the reload for hot_reload_jam_s more. One press a reload.
+var hot_reload_gold_at_s := 0.5       # the gold zone starts this long into the reload (tick 30)
+var hot_reload_gold_s := 0.2          # and lasts this long (12 ticks)
+var hot_reload_jam_s := 0.45          # R outside the gold: the reload takes this much longer
+var hot_rounds := 2                   # a perfect reload's hot shots
+var hot_round_damage_mult := 1.5      # a hot round's blast damage, times the shot's damage
+var hot_round_blast_tiles := 1.1      # its blast radius, in tiles
+var hot_round_size_mult := 1.6        # visual only: a hot round reads bigger
+
 # --- Pickups (PLAN v9 1.6, M45a) ---
 var pickup_pull_gem := 3.0 * TILE      # gems fly to the player from this close
 var pickup_pull_other := 0.6 * TILE    # other pickups only from this close
