@@ -699,7 +699,8 @@ func asks_open() -> bool:
 		return true
 	if not bool(game.call(&"asking")):
 		return false
-	return not (setup != null and is_instance_valid(setup) and setup.get(&"step") == Setup.ARRANGE)
+	# M64.12: P2's seat drag too (the side column is a seat: the chat stays on its tab).
+	return not (setup != null and is_instance_valid(setup) and setup.get(&"step") in [Setup.ARRANGE, Setup.LAYOUT])
 
 
 ## One frame of the slide: toward open while wanted, else closed; the host relayouts as it moves.

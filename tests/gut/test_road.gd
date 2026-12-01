@@ -376,7 +376,7 @@ func test_the_layout_cards_open_on_the_flat_desktop_and_the_pick_lands_the_frame
 	assert_eq(g.flow_asks.fork.id, &"fork_hud_base")
 	await wait_process_frames(2)
 	assert_eq(setup.step, HudSetup.LAYOUT, "the layout question comes on the flat desktop")
-	assert_true(setup.layout_row.is_open() and not g.choice_row.is_open())
+	assert_true(setup.cam_rect().size.x > 0.0 and not g.choice_row.is_open(), "M64.12: the camera waits for its seat")
 	assert_false(cab.on)
 	SaveGame.set_setting("reduce_flashing", true)   # M64.3: no transform here (test_hud_passes plays it)
 	setup.pick_layout(1)
