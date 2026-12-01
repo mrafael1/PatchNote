@@ -5,7 +5,7 @@ extends Node2D
 ## and hands the run itself to the genre: arena, world, player, camera, spawner and
 ## pacing all live in the Genre node it builds. It never branches on a genre id.
 
-const BUILD := "M68"
+const BUILD := "M65a"
 ## M47.5b: menu_quit's target before the front door: the app itself (no start screen to go to).
 const QUIT_GAME := "quit"
 
@@ -841,7 +841,28 @@ func _shipped_ids() -> Array[StringName]:
 
 ## M61: an ask is open (the cards are up): the chat's Enter waits, tools answer it.
 func asking() -> bool:
-	return flow_asks != null and flow_asks.is_open()
+	return (flow_asks != null and flow_asks.is_open()) or (count_ask != null and count_ask.is_open())
+
+
+## M65a (PLAN 0.13.1 decision 7): the boss's help offer, as two buttons in the chat ("go again" /
+## "go again, with help"); `on_pick(index)` gets the answer. The player roams meanwhile.
+var count_ask: ChatAsk
+
+
+func ask_count_help(labels: Array, on_pick: Callable) -> void:
+	if count_ask == null:
+		count_ask = ChatAsk.new()
+		count_ask.name = "CountAsk"
+		add_child(count_ask)
+	for c in count_ask.confirmed.get_connections():
+		count_ask.confirmed.disconnect(c.callable)
+	count_ask.confirmed.connect(func(i: int) -> void:
+		count_ask.close(i)
+		on_pick.call(i))
+	count_ask.terminal = host.terminal if host != null and is_instance_valid(host) else null
+	var list: Array[String] = []
+	list.assign(labels)
+	count_ask.open(list)
 
 
 func _on_ask_closed(f: Fork, c: Change) -> void:

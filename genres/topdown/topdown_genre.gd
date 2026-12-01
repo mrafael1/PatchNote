@@ -20,6 +20,8 @@ var stages: StageSet
 var hot_edges: HotEdges
 ## M68 (PLAN 0.12): the road of rooms and doors, in a session that lists `doors` (null otherwise).
 var door_road: DoorRoad
+## M65a (PLAN 0.13): the fight with The Count, in a session whose `boss` is `count` (null otherwise).
+var count_fight: CountFight
 
 
 ## World nodes a stage change keeps where they are (the player is always kept).
@@ -205,6 +207,12 @@ func begin_run() -> void:
 		add_child(door_road)
 		door_road.setup(self, session)
 		run_loop.hold_goal(&"doors", true)
+	if session != null and session.boss == CountFight.ID:
+		# M65a: the boss owns the session's ending (goal boss never ends on the clock).
+		count_fight = CountFight.new()
+		count_fight.name = "CountFight"
+		add_child(count_fight)
+		count_fight.setup(self, session)
 	var missing := Unlocks.missing_basics()
 	if session == null and not missing.is_empty():
 		# A build that misses a basic (PLAN v5 4.8) plays a short smoke test: no prompts.

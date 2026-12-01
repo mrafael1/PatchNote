@@ -100,7 +100,8 @@ var hud_panel_look := &""           ## --hud-panel-look=<hearts|camcorder> (M64.
 const CAMPAIGN_SESSIONS: Array[StringName] = [&"s1_00_nothing", &"s1_01_move", &"s1_02_enemies",
 		&"s1_03_shooting", &"s1_look", &"s1_genre", &"s1_dash", &"s1_enemies", &"s1_map", &"s1_look_late",
 		&"s1_genre_show", &"s1_explore", &"s1_tryout_1", &"s1_tryout_2", &"s1_tryout_3", &"s1_genre_hud",
-		&"s1_doors", &"s1_04_level", &"s1_05_wrong", &"s1_06_playground"]
+		&"s1_doors", &"s1_boss", &"s1_04_level", &"s1_05_wrong", &"s1_06_playground"]
+## M65a (PLAN 0.13): + s1_boss (The Count, after the doors on the newcomer's road).
 ## M68 (PLAN 0.12): + s1_doors (the doors chapter, after s1_genre_hud on the newcomer's road).
 ## M64.9 (PLAN v10.5 0.15.4): + the newcomer's road (s1_explore, the three tryouts, s1_genre_hud). A
 ## chain with no --answer=fork_road= plays that road (S3, the look, the enemies, the tryouts, P4);
@@ -678,6 +679,12 @@ func _path_hash(game: Node, run_state: Node) -> String:
 			doors.append("=%s" % e.get("id", ""))
 	if not doors.is_empty():
 		parts.append("doors=%s" % ",".join(doors))
+	# M65a (PLAN 0.13): the boss's phase and HP, in a boss session only.
+	var genre_node: Variant = game.get(&"genre")
+	var fight: Variant = genre_node.get(&"count_fight") if genre_node is Node else null
+	if fight != null and is_instance_valid(fight):
+		var b: Variant = fight.get(&"boss")
+		parts.append("count=%s:%.2f" % [fight.get(&"phase"), float(b.call(&"hp")) if b != null and is_instance_valid(b) else -1.0])
 	var pk: Array[String] = []
 	for p: Node in run_state.get_tree().get_nodes_in_group(&"pickup"):
 		var pos: Vector2 = (p as Node2D).global_position

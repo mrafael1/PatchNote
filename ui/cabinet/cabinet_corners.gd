@@ -196,6 +196,10 @@ func _draw_item(piece: StringName, at: Vector2, a: float) -> void:
 		HudStyle.COUNT:
 			var cp := _count_plate()
 			if cp != null:
+				var c: Dictionary = reading().get("count", {})   # M65a: the plate rattles before THE COUNT leaves it
+				if bool(c.get("shake", false)) and not SaveGame.reduce_flashing():
+					var ms := Time.get_ticks_msec()
+					at += Vector2(roundf(sin(ms / 23.0) * 1.5), roundf(cos(ms / 17.0))) * a
 				cp.call(&"draw_count", self, at, a)
 		HudStyle.DASH:
 			var d: Dictionary = reading().get("dash", {})
