@@ -79,7 +79,7 @@ func test_the_campaign_has_no_problems() -> void:
 	assert_eq(CampaignDB.session(9).id, &"s1_look_late", "the look, X1=GAMEPLAY (M64.2)")
 	assert_eq(CampaignDB.session(10).id, &"s1_genre_show", "G6 (M63c)")
 	for i in 5:
-		assert_eq(CampaignDB.session(11 + i).id, [&"s1_explore", &"s1_tryout_1", &"s1_tryout_2", &"s1_tryout_3", &"s1_genre_hud"][i], "M64.9: the newcomer's road")
+		assert_eq(CampaignDB.session(11 + i).id, [&"s1_genre_hud", &"s1_explore", &"s1_tryout_1", &"s1_tryout_2", &"s1_tryout_3"][i], "M64.9: the newcomer's road (M64.15: the genre's slot first)")
 	assert_eq(CampaignDB.session(16).id, &"s1_doors", "M68: the map, doors with rewards")
 	assert_eq(CampaignDB.session(17).id, &"s1_boss", "M65a: the boss, after the doors")
 	assert_eq(CampaignDB.session(18).id, &"s1_04_level", "off the road (M64.2)")

@@ -33,7 +33,7 @@
 
 [resource]
 script = ExtResource("1")
-sessions = Array[ExtResource("2")]([ExtResource("s0"), ExtResource("s1"), ExtResource("s2"), ExtResource("s3"), ExtResource("look1"), ExtResource("genre1"), ExtResource("dash1"), ExtResource("enemies1"), ExtResource("map1"), ExtResource("look1b"), ExtResource("show1"), ExtResource("explore1"), ExtResource("try1"), ExtResource("try2"), ExtResource("try3"), ExtResource("ghud1"), ExtResource("doors1"), ExtResource("boss1"), ExtResource("s4"), ExtResource("s5"), ExtResource("s6"), ExtResource("s7"), ExtResource("s8"), ExtResource("look2"), ExtResource("s9"), ExtResource("s10"), ExtResource("s11"), ExtResource("finale")])
+sessions = Array[ExtResource("2")]([ExtResource("s0"), ExtResource("s1"), ExtResource("s2"), ExtResource("s3"), ExtResource("look1"), ExtResource("genre1"), ExtResource("dash1"), ExtResource("enemies1"), ExtResource("map1"), ExtResource("look1b"), ExtResource("show1"), ExtResource("ghud1"), ExtResource("explore1"), ExtResource("try1"), ExtResource("try2"), ExtResource("try3"), ExtResource("doors1"), ExtResource("boss1"), ExtResource("s4"), ExtResource("s5"), ExtResource("s6"), ExtResource("s7"), ExtResource("s8"), ExtResource("look2"), ExtResource("s9"), ExtResource("s10"), ExtResource("s11"), ExtResource("finale")])
 stage_titles = Dictionary[int, String]({
 1: "The prototype",
 2: "The shooter"

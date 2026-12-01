@@ -133,7 +133,7 @@ func rects() -> Dictionary:
 		return {"bar": box, "plate": Rect2(at, Vector2(PLATE_W, BAR.size.y) * a), "track": track,
 				"fill": Rect2(track.position, Vector2(fw2, track.size.y)),
 				"pct": Rect2(at + Vector2(PLATE_W + 1, 0) * a, Vector2(w - PLATE_W - 1, BAR.size.y) * a),
-				"hint_at": Vector2(at.x, at.y - 9 * a)}
+				"hint_at": Vector2(at.x, at.y - 9 * a), "no_hint": bool(place.get("no_hint", false))}
 	if place.get("mode", &"") == &"line":
 		bar = Rect2(Vector2(place.at), Vector2(float(place.w), BAR.size.y) * a)
 		o = bar.position - BAR.position * a
@@ -231,7 +231,7 @@ func _draw() -> void:
 			CabinetArt.hex(C_UP if lit else C_TEXT), true, HORIZONTAL_ALIGNMENT_CENTER, pc.size.x)
 	# The hint over the bar, outlined.
 	var h := hint()
-	var ht := String(h[0])
+	var ht := "" if bool(r.get("no_hint", false)) else String(h[0])   # M64.15: no room in a column
 	var hs := RailFrame.fit(ht, size, bar.size.x - (PLATE_W + 3) * a, false, 11)
 	var hat: Vector2 = r.hint_at
 	var hy := _text_y(hat.y, 7 * a, hs)
@@ -278,7 +278,7 @@ func _draw_minimal(r: Dictionary, size: int) -> void:
 	MinimalCards.text(self, pc.position.x, pc.get_center().y + size * 0.36, pct_text(), size, MinimalArt.GOLD if lit else MinimalArt.INK_SOFT,
 			true, HORIZONTAL_ALIGNMENT_CENTER, pc.size.x)
 	var h := hint()
-	var ht := String(h[0])
+	var ht := "" if bool(r.get("no_hint", false)) else String(h[0])
 	var hs := MinimalCards.fit(ht, size, bar.size.x - (PLATE_W + 3) * a)
 	var hat: Vector2 = r.hint_at
 	MinimalCards.text(self, hat.x, hat.y + 3.5 * a + hs * 0.36, ht, hs, MinimalArt.WARM if bool(h[1]) else MinimalArt.INK)

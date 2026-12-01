@@ -356,7 +356,7 @@ func test_autos_xp_bar_is_a_strip_or_joins_its_cartridges() -> void:
 	assert_true((cab.layout.deck as Rect2).has_point(cab.xp_place().at), "TOP: in the band over the view")
 	HudStyle.set_layout(HudStyle.SIDE)
 	cab = await _pixel(h, HudStyle.PLAYER)
-	assert_eq(cab.xp_place().mode, &"line", "SIDE: a line over the cartridges")
+	assert_eq(cab.xp_place().mode, &"fold", "SIDE (M64.15): folded over the stacked cartridges")
 	assert_true((cab.layout.pdeck as Rect2).has_point(cab.xp_place().at))
 	HudStyle.set_genre_ui(HudStyle.STRIP)
 	cab = await _pixel(h, HudStyle.PLAYER)

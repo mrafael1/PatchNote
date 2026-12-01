@@ -50,6 +50,13 @@ const STAGE_SETS_DIR := "res://levels/stages/"
 ## (Tuning.max_enemies). S2 dodges a few chasers with no gun: a low cap.
 @export var spawn_rate := 1.0
 @export var spawn_cap := 1.0
+## M64.15 (owner: the Auto tryout spawns quicker): path id -> the spawn_rate on that path ({} =
+## spawn_rate on every path), as enemy_total_by_path. Each value > 0.
+@export var spawn_rate_by_path: Dictionary[StringName, float] = {}
+## M64.15 (owner: no hot-reload step between S2 and S3): the swap into this session prints no
+## "$ hot-reload game" row in the chat (the glitch still covers the fresh arena). A restart prints its
+## own row as before. Presentation only.
+@export var quiet_start := false
 ## The look take ("punchy", "clean", "arcade") at tier 1; "" is tier 0 (squares).
 ## PLAN v9 1.2: also "fork:<id>" (the answer's take) and an "@<tier>" suffix (look_spec()).
 @export var look := ""
@@ -298,6 +305,12 @@ func goal_for(path_id: StringName) -> float:
 ## enemy_total; &"" = no path).
 func enemy_total_for(path_id: StringName) -> int:
 	return int(enemy_total_by_path.get(path_id, enemy_total))
+
+
+## M64.15: the spawner's rate multiplier this session plays on path `path_id` (spawn_rate_by_path,
+## else spawn_rate; &"" = no path).
+func spawn_rate_for(path_id: StringName) -> float:
+	return float(spawn_rate_by_path.get(path_id, spawn_rate))
 
 
 func intro_lines() -> Array[Line]:
@@ -707,6 +720,11 @@ func problems() -> Array[String]:
 	out.append_array(_field_problems(where))
 	if spawn_rate <= 0.0 or spawn_cap <= 0.0:
 		out.append("%s: spawn_rate and spawn_cap must be > 0" % where)
+	for k: Variant in spawn_rate_by_path:   # M64.15
+		if typeof(k) != TYPE_STRING_NAME or not StringName(k) in PATHS:
+			out.append("%s: spawn_rate_by_path: unknown path %s (%s)" % [where, k, PATHS])
+		elif float(spawn_rate_by_path[k]) <= 0.0:
+			out.append("%s: spawn_rate_by_path: %s must be > 0" % [where, k])
 	if not bump in [GameVersion.PATCH, GameVersion.MINOR] and not (bump == GameVersion.MAJOR and boss != &""):
 		out.append("%s: bump must be patch or minor (major: a boss chapter only)" % where)
 	var asked := {}

@@ -785,12 +785,22 @@ func next_session(restart := "") -> void:
 		gate_next = true   # M47.7a: a restart from a gate gates again, auto_start or not
 	_close_gate()
 	_reload_row = restart if restart != "" else "hot-reload game"
-	terminal.cmd_open(_reload_row)
+	# M64.15 (owner: no hot-reload step between S2 and S3): a session marked quiet_start prints no row.
+	if restart == "" and quiet_next():
+		_reload_row = ""
+	else:
+		terminal.cmd_open(_reload_row)
 	if is_live() and auto_beats and not seamless:
 		_pulse()
 		get_tree().create_timer(GLITCH_S, true, false, true).timeout.connect(_swap)
 	else:
 		_swap.call_deferred()
+
+
+## M64.15: the session the swap goes to (the save's next one) asks for no hot-reload row.
+static func quiet_next() -> bool:
+	var s := CampaignDB.current()
+	return s != null and s.quiet_start
 
 
 func _pulse() -> void:
