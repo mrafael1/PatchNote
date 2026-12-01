@@ -669,6 +669,25 @@ Both roads end the same way (P4, the last ask, G6). Until M65, today's late sess
 6. **Arcade's ignore-nudge only for packs never opened:** "wait. packs, still closed." needs a pack held unopened for 10 s (`Tuning.pack_nudge_held_s`) as well as the near-the-end rule.
 7. **The dash lesson waits for the pieces.** In P3 "oh. i forgot to tell you about the dash." comes only once the life and the kills are placed (25 s at most, so it never stalls).
 
+#### 0.15.4 v10.5: the newcomer's road (this subsection wins over older text, 0.15.3 item 1's gameplay order included)
+*Owner (2026-12-01, after playing M64.8 on Arcade), memory m64-8-arcade-playtest-2026-12-01. Kept as they are ("perfect"): the basics and the opening, the look and its bug, the HUD passes (life, kills, the dash). Not built yet.*
+
+**Why (owner):** for a newcomer the play is weird: the genre and the enemies are picked out of nowhere right after the gun; a bot-played preview does not show what a genre is like; the chat cannot be read while playing; the mascot's bubble in the bottom panel is hard to read.
+
+**The flow, one order for everyone:**
+1. **S3, then breathing lines, then the look.** After the gun's kills the AI talks a little longer before moving on (drafts): "i've got some ideas for you!" / "hmmm. but i need assets first..." / "ok. first, a proper scene." Then the look chapter (the look, "do you like it?", P2 the layout, P3 the player pieces with the dash lesson), unchanged.
+2. **Then the enemies.** "ok. now we need some enemies." / "here's what i've got in mind." The current enemies chapter (G3), but its last ask takes **several picks: any 1 to 3**. Each card toggles on or off; a card's preview shows **the enemy's own asset** (in the chosen look) walking and doing its thing; CONFIRM once at least one is on. Every picked enemy joins the game.
+3. **Then the genre, played, not previewed.** The AI asks which of the three to **explore first**; the player plays each path's tutorial (the show, shortened: the gift, its tips, **about 15 enemies, 60-75 s**) in the order they choose: the first pick, then the AI offers the remaining two, then the last. After the third: "so. which one is your game?" The pick is final. Then P4: the genre's pieces, **default placement in the panel**, then CONFIRM. Then the road's end.
+4. **No chat upgrade in the introduction.** The raw terminal stays until the look's cabinet morph; the chat changes once, not twice.
+
+**The UI (judged on Pixel; Minimal and Splat follow the same layout):**
+5. **The chat is a slide-out tab.** In play it is collapsed to a slim tab and the game takes the space. It slides open when the AI asks a choice, when the player presses Enter, or on a click of the tab; it slides closed when play resumes. The chat keeps the full log.
+6. **The mascot's bubble moves onto the game screen**, next to the mascot, out of the bottom panel. Every AI line shows there (rule 0.10.1 item 3). HUD placement (P2-P4) has no zone in the mascot's corner. A plain HTML mockup of the tab and the on-screen bubble comes before the build (owner prefers HTML mockups).
+
+**Defaults of mine (section 9, ask at the next playtest):** the breathing lines and the enemy / genre lines are drafts; the tryouts reuse each show's gift and tips, and the M69 depth piece of that path (Survival's hot reload, Arcade's quick-draw) comes in a tryout only if its moment happens; the picked enemies are the only new enemies in the tryouts; a save standing in an older chapter keeps its order; the tryouts' kills and cards do not carry into the chosen genre (each tryout starts fresh).
+
+**Milestones:** M64.9 the newcomer's road (items 1-4; refs move on purpose), then M64.10 the chat tab and the on-screen bubble (items 5-6, mockup first; presentation, no hash moves). M69b (Arcade's quick-draw, built during this revision) lands as its own PR; **M69c (Auto's gold elite) waits until M64.10 is done** (owner, 2026-12-01). Then M68, then M65.
+
 ---
 
 ## 1. Contracts
