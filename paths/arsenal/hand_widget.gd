@@ -30,6 +30,10 @@ extends Control
 ## and a "RANK n!" tag over it, fading (a steady highlight under reduce flashing); a landed pack
 ## pulses the stack chip once (STACK_PULSE; steady under reduce flashing), and the "[F] open"
 ## prompt reads larger on tier 0.
+##
+## M69b (Arcade's draw shot, FLAT's text): once the draw shot is live, the holstered card's charge
+## reads over it as text ("ring ●●●○○", gold "DRAW READY" when full) and the card in hand reads
+## "DRAW!" while its draw shot is armed (ring_text; also a suffix in text()).
 
 const CARD := Vector2(64, 92)
 const GAP := 8.0
@@ -240,10 +244,32 @@ func text() -> String:
 			out.append("[%s] %s %d %s" % [key_label(i), card_title(i), card_rank(i), dots_text(card_levels(i))])
 		else:
 			out.append("[%s] %s %s" % [key_label(i), card_title(i), pips(card_rank(i))])
+		if ring_text(i) != "":   # M69b
+			out[out.size() - 1] += " · " + ring_text(i)
 	out.append(meter_text())
 	if waiting_count() > 0:
 		out.append("%s %s" % [stack_text(), stack_hint()])
 	return "\n".join(out)
+
+
+## M69b: card i's draw-shot text: "ring ●●●○○" while it charges, "DRAW READY" full, "DRAW!" on the
+## card in hand while its draw shot is armed; "" when the draw shot is not live (or no ring).
+func ring_text(i: int) -> String:
+	var d := DrawShot.ring(loadout if is_instance_valid(loadout) else null, i)
+	if bool(d.armed):
+		return "DRAW!"
+	if float(d.ring) < 0.0:
+		return ""
+	if bool(d.full):
+		return "DRAW READY"
+	return ring_text_partial(i)
+
+
+## The charging form of ring_text ("ring ●●○○○", five cells).
+func ring_text_partial(i: int) -> String:
+	var d := DrawShot.ring(loadout if is_instance_valid(loadout) else null, i)
+	var n := clampi(floori(float(d.ring) * 5.0), 0, 5)
+	return "ring " + "●".repeat(n) + "○".repeat(5 - n)
 
 
 ## M50.6: the packs stacked ("2 packs", "" with none) and the key line under it ("[F] open",
@@ -457,6 +483,13 @@ func _draw() -> void:
 			var tr := Rect2(Vector2(r.get_center().x - tw * 0.5, r.position.y - 22.0), Vector2(tw, 18.0))
 			draw_rect(tr, Color(Palette.color(&"card_rare"), maxf(rg, 0.6)))
 			draw_string(font, tr.position + Vector2(5, 14), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Palette.color(&"shadow"))
+		var rt := ring_text(i)
+		if rt != "" and rank_glow(i) <= 0.0:   # M69b: the draw shot's ring, as text over the card
+			var col := LIT if rt != ring_text_partial(i) else DIM
+			var tw := font.get_string_size(rt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x   # centred, never clipped
+			var at := Vector2(roundf(r.get_center().x - tw * 0.5), r.position.y - 6.0)
+			draw_string_outline(font, at, rt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Palette.OUTLINE)
+			draw_string(font, at, rt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, col)
 		if _glitch_out > 0.0 and not SaveGame.reduce_flashing():
 			var k := _glitch_out / GLITCH_OUT
 			draw_rect(Rect2(r.position + Vector2(6.0 * k, 10.0), Vector2(r.size.x, 6.0)), Color(Palette.color(&"danger"), 0.5 * k))

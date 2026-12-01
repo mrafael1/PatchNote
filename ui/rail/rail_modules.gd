@@ -343,6 +343,14 @@ func _card(cr: Rect2, c: Dictionary) -> void:
 	var sub := "rank %d · %s" % [rank, "active" if lit else ("fuse rank" if rank >= 4 else "held")]
 	if c.fused:
 		sub = " + ".join(c.parents).to_lower()
+	# M69b: the draw shot's ring (once live): how full the holstered card is, or ready / armed.
+	if bool(c.get("armed", false)):
+		sub = "draw shot armed"
+	elif float(c.get("ring", -1.0)) >= 0.0:
+		sub = "DRAW READY · switch" if bool(c.get("full", false)) else "ring %d%%" % roundi(float(c.ring) * 100.0)
+	if float(c.get("ring", -1.0)) >= 0.0:
+		HudKit.draw_charge_ring(self, cr.grow(2 * p), float(c.ring), bool(c.get("full", false)),
+				CabinetDock.ring_glow() if bool(c.get("full", false)) else 0.0, p)
 	RailFrame.text(self, Vector2(tx, cr.position.y + 30 * sc), sub, RailFrame.fit(sub, RailLayout.text_px(12, sc), tw, false, 6), RailArt.c(&"hi"))
 	# M50.5a: the hand card shows its gun (CardArt, as Auto's rail slots do), not its shot.
 	WeaponGlyph.draw_card(self, c.icon, cr.position + Vector2(cr.size.x * 0.5, 76 * sc),

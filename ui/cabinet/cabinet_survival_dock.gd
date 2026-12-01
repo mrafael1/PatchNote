@@ -13,9 +13,10 @@ extends Control
 ## bar), then a short hint ("battery:" / "2 of 3" for the session's scripted batteries;
 ## otherwise what the sidearm or the crates do).
 ##
-## M69a (Survival's hot reload): once the hot reload is live, a RELOAD tile joins the pickups row:
+## M69a (Survival's hot reload): once the hot reload is live, a GOLD tile joins the pickups row:
 ## the perfect reloads big in gold, "MISS n" (the jams) under them; while the sweep runs the hint
-## says what R does there.
+## says what R does there. M69b: the tile's title is GOLD (it was RELOAD, read twice beside the
+## cylinder's own "RELOAD" while reloading): the word RELOAD shows once, under the cylinder.
 ##
 ## It draws RailFrame.snap (RailState's AMMO) and the pickups' count of batteries taken
 ## (CabinetPickups), and writes nothing. A tile flashes when a pickup lands in it (CabinetPickups
@@ -141,7 +142,7 @@ func pickups() -> Array[Dictionary]:
 			"frac": 0.0, "low": false})
 	var sw: Dictionary = d.get("sweep", {})
 	if bool(sw.get("live", false)):   # M69a: the hot reload's count
-		out.append({"slot": &"reload", "label": "RELOAD", "value": "MISS %d" % int(sw.get("missed", 0)),
+		out.append({"slot": &"reload", "label": "GOLD", "value": "MISS %d" % int(sw.get("missed", 0)),
 				"n": int(sw.get("perfect", 0)), "frac": 0.0, "low": int(sw.get("missed", 0)) > 0})
 	if String(d.get("battery_title", "")) != "" and float(d.get("battery", -1.0)) >= 0.0:
 		var left := float(d.battery)

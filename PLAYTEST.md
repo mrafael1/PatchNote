@@ -1,3 +1,17 @@
+# Next playtest (G15b): M69b, Arcade's draw shot, on top of M69a
+
+Genre depth, Arcade's turn (PLAN 0.14.1 item 1; you said "the current switch wasn't doing much"). Start a new game (or `--autostart`), pick ARCADE at the genre question and play the show.
+- **Two cards in your hand, then a ring.** Once your hand holds two cards, the card you are not using gets a ring around its slot in the dock. It fills while you shoot with the other card (about 3 s of shooting) and holds when you stop. Full, it turns gold and glows (steady with reduce flashing on).
+- **Full ring: switch.** Switch to it (Q, 1, 2) and its next shot is its **draw shot**, one per card: the pistol fires a 5-shot fan, the shotgun a wall (twice the pellets), the laser one beam through the whole room, the launcher a big shell (twice the blast), the Prism a 9-beam spectrum, the Cluster a carpet. The card's tab reads DRAW! until it fires. Switching before the ring is full is the old quick-draw (the next shot hits twice as hard), as before.
+- **The AI explains it once**, on your first full ring: "switching cards always had a trick. nobody knew. it was invisible. my fault." then "see the ring? it filled while you fired. full: switch to it."; your first draw shot gets "that was its draw shot. every card has its own."
+- **FLAT** shows it as text over the card ("ring ●●○○○", "DRAW READY", "DRAW!").
+- **Survival's dock fix:** while the revolver reloads the word RELOAD shows once (under the cylinder); the hot reload's tile is now called GOLD (perfect count, MISS n). FLAT's corner line reads "in the gold n · miss n".
+- Auto is unchanged (its piece is M69c).
+
+One-liners (defaults taken): 3 s of shooting to fill a ring: right? x2 damage plus the shape: strong enough, too strong? The shapes per card: any you'd change? The lines are drafts. GOLD for the reload tile: fine?
+
+---
+
 # Next playtest (G15b): M69a, Survival's hot reload, on top of M64.8
 
 Genre depth, Survival first (PLAN 0.14.1 item 3, "the best idea"). Start a new game (or `--autostart`), pick SURVIVAL at the genre question and play the show.

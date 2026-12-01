@@ -457,7 +457,7 @@ func test_the_ammo_widget_text() -> void:
 	await _arena()
 	var lo := _lo()
 	# M69a: outside a session every basic is on, the hot reload too: its count on a line of its own.
-	assert_eq(AmmoWidget.line_for(lo), "Revolver I ●○○ 6/6 ∞\nreload: perfect 0 · missed 0")
+	assert_eq(AmmoWidget.line_for(lo), "Revolver I ●○○ 6/6 ∞\nin the gold 0 · miss 0")
 	lo.give(&"shotgun")
 	lo.upgrade(&"shotgun")
 	lo.current().ammo_left = 18

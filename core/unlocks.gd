@@ -26,10 +26,11 @@ const BASICS: Array[StringName] = [&"movement", &"enemies", &"level"]
 ## `kill_heal` (every 5th kill heals 1), Survival's path basics. M50.1b: + `fusion` (Arsenal's
 ## FUSE and the hand's link; S9 adds it at 94 s). M50.4c1: + `evolve` (Auto's EVOLVE choice and
 ## its steering; S9 adds it at 84 s). M69a: + `hot_reload` (Survival's sweep and perfect reload; the
-## genre show adds it at the first empty cylinder).
+## genre show adds it at the first empty cylinder). M69b: + `draw_shot` (Arcade's charge ring and draw
+## shots; the genre show adds it once the hand holds two cards).
 const CAMPAIGN_BASICS: Array[StringName] = [&"movement", &"shooting", &"dash", &"enemies", &"level",
 		&"health", &"hits", &"version", &"levelups", &"crowd", &"cards", &"quick_draw", &"pickups",
-		&"kill_heal", &"fusion", &"evolve", &"hot_reload"]
+		&"kill_heal", &"fusion", &"evolve", &"hot_reload", &"draw_shot"]
 
 
 ## Patches that may be offered: the starters plus what shipped changes unlock, never

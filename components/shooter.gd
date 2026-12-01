@@ -5,6 +5,8 @@ extends Component
 ## never stacks.
 
 const PROJECTILE := preload("res://entities/projectile.tscn")
+## M69b: `extra` keys that shape the whole shot (read once, never copied into a pellet's params).
+const SHOT_KEYS: Array[StringName] = [&"pellets", &"spread_deg", &"speed"]
 
 var cooldown := 0.18
 var projectile_speed := 900.0
@@ -61,7 +63,8 @@ func try_fire(dir: Vector2, auto := false) -> Node:
 ## today's shot, not even rotated) and `skin` names each pellet's sprite (&"": its weapon's).
 ## The pellets keep the weapon's damage, traits, weapon_id and source_patch.
 ## M69a: `extra` (Survival's hot round, HotReload.shot_params) overrides pellet params before the
-## traits see them; {} (every other shot) is today's shot.
+## traits see them; {} (every other shot) is today's shot. M69b (Arcade's draw shot, DrawShot.params):
+## its SHOT_KEYS shape the shot itself (the pellet count, the fan, the speed) instead of a pellet.
 func fire(weapon: Weapon, dir: Vector2, auto := false, damage_mult := 1.0, aim_turn := 0.0,
 		skin: StringName = &"", extra := {}) -> Array[Node]:
 	var out: Array[Node] = []
@@ -76,15 +79,16 @@ func fire(weapon: Weapon, dir: Vector2, auto := false, damage_mult := 1.0, aim_t
 	var query := PhysicsRayQueryParameters2D.create(from, muzzle, Tuning.LAYER_WORLD)
 	if not shooter.get_world_2d().direct_space_state.intersect_ray(query).is_empty():
 		muzzle = from
-	var n := int(weapon.value(&"pellets"))
-	var spread := float(weapon.value(&"spread_deg"))
+	var n := int(extra.get(&"pellets", weapon.value(&"pellets")))
+	var spread := float(extra.get(&"spread_deg", weapon.value(&"spread_deg")))
+	var speed := float(extra.get(&"speed", weapon.value(&"speed")))
 	var source := StringName("weapon:%s" % weapon.id())
 	for i in n:
 		var a := 0.0 if n <= 1 else deg_to_rad(-spread / 2.0 + spread * i / (n - 1))
 		var params := {
 			&"kind": &"player_projectile" if faction == &"player" else &"enemy_projectile",
 			&"faction": faction,
-			&"velocity": aim.rotated(a) * float(weapon.value(&"speed")),
+			&"velocity": aim.rotated(a) * speed,
 			&"damage": float(weapon.value(&"damage")) * damage_mult,
 			&"auto_fired": auto,
 			&"pierce_left": int(weapon.value(&"pierce")),
@@ -98,6 +102,8 @@ func fire(weapon: Weapon, dir: Vector2, auto := false, damage_mult := 1.0, aim_t
 			&"origin": muzzle,
 		}
 		for k: StringName in extra:
+			if k in SHOT_KEYS:
+				continue
 			params[k] = extra[k] if k != &"damage" else float(extra[k]) * damage_mult
 		for t in weapon.traits:
 			t.shot(weapon, i, params)

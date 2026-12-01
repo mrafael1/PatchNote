@@ -154,6 +154,7 @@ static func _hand(runner: Node, lo: Loadout) -> Dictionary:
 	var cards: Array[Dictionary] = []
 	for i in lo.slots.size():
 		var w := lo.slots[i]
+		var dr := DrawShot.ring(lo, i)   # M69b: the draw shot's ring (every look draws it from here)
 		var parents: Array[String] = []
 		for p in w.def.parents:
 			var pd := WeaponDB.get_weapon(p)
@@ -163,7 +164,8 @@ static func _hand(runner: Node, lo: Loadout) -> Dictionary:
 				"levels": WeaponCurve.levels_of(w.def, w.rank) if w.deep() else ([] as Array[int]),
 				"fused": w.def.is_fusion(), "parents": parents, "icon": w.def.icon,
 				"key": InputSetup.expand_keys("{key:weapon_%d}" % (i + 1)),
-				"id": w.def.id, "tier": w.def.rarity, "parent_ids": Array(w.def.parents)})
+				"id": w.def.id, "tier": w.def.rarity, "parent_ids": Array(w.def.parents),
+				"ring": float(dr.ring), "full": bool(dr.full), "armed": bool(dr.armed), "draw": String(dr.shape)})
 	# M50.7 review: while the pack's fuse shows its two parents, the rail's hand shows them too
 	# (the fused card would give the result away before it flips in).
 	var panel: Node = runner.get(&"panel")
@@ -176,11 +178,12 @@ static func _hand(runner: Node, lo: Loadout) -> Dictionary:
 				cards.append({"title": String(h.title), "rank": int(h.rank), "active": false, "deep": false,
 						"levels": [] as Array[int], "fused": false, "parents": [] as Array[String],
 						"icon": pw.icon if pw != null else &"", "key": "",
-						"id": StringName(h.id), "tier": pw.rarity if pw != null else &"common", "parent_ids": []})
+						"id": StringName(h.id), "tier": pw.rarity if pw != null else &"common", "parent_ids": [],
+						"ring": -1.0, "full": false, "armed": false, "draw": ""})
 	var link := int(runner.call(&"link_state")) if runner.has_method(&"link_state") else 0
 	var widget: Node = runner.call(&"widget")
 	var misfuse := is_instance_valid(widget) and widget.has_method(&"misfusing") and bool(widget.call(&"misfusing"))
-	var d := {"cards": cards, "max": maxi(lo.max_slots, 1), "link": link, "misfuse": misfuse,
+	var d := {"cards": cards, "max": maxi(lo.max_slots, 1), "link": link, "misfuse": misfuse, "draw_live": lo.draw_shot,
 			"misfuse_title": String(widget.call(&"misfuse_title")) if misfuse else "", "recipe": "", "pair": "",
 			"pack_open": runner.has_method(&"pack_on_screen") and int(runner.call(&"pack_on_screen")) > 0}
 	if link > 0:

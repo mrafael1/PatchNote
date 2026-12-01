@@ -65,6 +65,15 @@ var hot_reload := false
 var perfect_reloads := 0
 var missed_reloads := 0
 
+## M69b (Arcade's draw shot, DrawShot): set by PathRunner once the `draw_shot` basic is live on the
+## path (apply_path resets it); the holstered card then charges while the card in hand fires. A switch
+## onto a full ring arms the draw shot (draw_armed); the draw shots fired and the rings filled this
+## session (the show's `drawn n` / `charged n` cues, the bot line).
+var draw_shot := false
+var draw_armed := false
+var draw_shots := 0
+var rings_filled := 0
+
 var _drawn := false
 
 var _passive_nodes := {}   ## weapon id -> its node on the host
@@ -76,6 +85,8 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if draw_shot:
+		DrawShot.tick(self, delta)   # M69b: before the cooldowns run down (a no-op unless live)
 	for w in slots:
 		w.ready_in = maxf(0.0, w.ready_in - delta)
 	for w in passives:
@@ -111,19 +122,26 @@ func try_fire(dir: Vector2, auto := false) -> bool:
 	if w == null or w.ready_in > 0.0 or dir == Vector2.ZERO or w.reloading():
 		return false
 	var m := QuickDraw.mult(self)
+	var drawing := DrawShot.armed(self)   # M69b: a switch onto a full ring: its draw shot
+	if drawing:
+		m = Tuning.draw_shot_damage_mult
 	var shots: Array[Node]
 	if misfuse_skin != &"":
 		shots = s.fire(w, dir, auto, m, misfuse_turn(misfuse_shots), misfuse_skin)
 	else:
-		shots = s.fire(w, dir, auto, m, 0.0, &"", HotReload.shot_params(w))
+		shots = s.fire(w, dir, auto, m, 0.0, &"", DrawShot.params(w) if drawing else HotReload.shot_params(w))
 		w.attach(shots, s.faction)   # M50.3b: Cluster's burst (never on the misfuse)
 	if shots.is_empty():
 		return false   # refused at the cap: still armed, nothing logged
 	HotReload.spent(w)   # M69a: a hot round fired (none: nothing)
 	if misfuse_skin != &"":
 		misfuse_shots += 1
-	QuickDraw.spent(self, m)
+	if drawing:
+		DrawShot.spent(self, w)
+	else:
+		QuickDraw.spent(self, m)
 	_drawn = false
+	draw_armed = false
 	w.ready_in = float(w.value(&"cooldown"))
 	w.shots += 1
 	w.spend_round()
@@ -408,6 +426,7 @@ func drawn() -> bool:
 func _switched() -> void:
 	switches += 1
 	_drawn = true
+	DrawShot.on_switch(self)   # M69b: a full ring arms the draw shot (false unless live)
 
 
 ## Makes the aimed weapon `id` active (bot, bench, tests).
@@ -427,6 +446,7 @@ func clear() -> void:
 	slots = [Weapon.new(WeaponDB.get_weapon(start_id), 1, curve)]
 	active = 0
 	_drawn = false
+	draw_armed = false
 	_battery.clear()
 	boost = 0
 	items.clear()
@@ -447,6 +467,9 @@ func apply_path(def: PathDef) -> void:
 	hot_reload = false
 	perfect_reloads = 0
 	missed_reloads = 0
+	draw_shot = false
+	draw_shots = 0
+	rings_filled = 0
 	sidearm = null
 	_battery.clear()
 	fire_mode = def.fire_mode if def != null else &"manual_one"

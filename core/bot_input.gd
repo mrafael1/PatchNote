@@ -240,7 +240,8 @@ func _level_hunting() -> bool:
 ## slot order); a choice is held HOLD_TICKS. It switches through select_slot, as keys 1-3 do.
 ## The flank rule (contract for M50's shielder): a target with `shield_arc_deg` > 0 whose
 ## front arc (around `facing`) covers the bot is stepped around (90 degrees, the shorter way
-## out) with fire held. No RNG.
+## out) with fire held. M69b: with the draw shot live, a holstered card whose ring is full is the
+## card at once (full_ring), so its next shot is its draw shot. No RNG.
 func _arsenal_policy() -> void:
 	var here := origin()
 	var nearest: Node2D = null
@@ -269,6 +270,11 @@ func _arsenal_policy() -> void:
 		move = aim_dir.rotated(1.2) * 0.6
 	var lo := Component.find(get_parent(), Loadout) as Loadout
 	var group_at := _choose_card(lo, here, to_enemy.length())
+	var ring := full_ring(lo)   # M69b: a full ring wins the choice (its draw shot)
+	if ring != &"":
+		_card = ring
+		_card_tick = _tick
+		group_at = null
 	if group_at != null:   # the launcher (or Cluster) aims at its group
 		aim_dir = (group_at.global_position - here).normalized()
 	if lo != null and probe != &"no_switch":
@@ -462,6 +468,17 @@ func _choose_card(lo: Loadout, here: Vector2, nearest_d: float) -> Node2D:
 		_card = want
 		_card_tick = _tick
 	return group_at if lc != null and _card == lc.def.id else null
+
+
+## M69b (PLAN 0.14.2 "Bots", Arcade's draw shot): the first holstered card (slot order) whose ring
+## is full while the draw shot is live, else &"". The bot switches to it at once (a bot rule, no RNG).
+static func full_ring(lo: Loadout) -> StringName:
+	if lo == null or not lo.draw_shot:
+		return &""
+	for i in lo.slots.size():
+		if i != lo.active and DrawShot.full(lo.slots[i]):
+			return lo.slots[i].def.id
+	return &""
 
 
 ## The densest group within auto-attack range with >= GROUP enemies inside `w`'s blast, or null.
