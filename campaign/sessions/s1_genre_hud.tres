@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"s1_genre_hud"
 stage = 1
-title = "Your genre's hud"
+title = "A spot for the game"
 basics = Array[StringName]([&"movement", &"shooting", &"enemies", &"health", &"hits"])
 enemies = Array[StringName]([&"chaser", &"shooter", &"fork:fork_enemy"])
 path = &"fork:fork_path"
@@ -16,11 +16,14 @@ goal = &"clear"
 goal_value = 1.0
 enemy_total = 0
 face = true
-intro = PackedStringArray("answer:path_arsenal proud: arcade. good pick. its pieces go on the hud now.", "answer:path_auto proud: auto. good pick. its pieces go on the hud now.", "answer:path_survival proud: survival. good pick. its pieces go on the hud now.")
+intro = PackedStringArray("!answer:path_arsenal&!answer:path_auto&!answer:path_survival thinking: one more thing before the games.", "!answer:path_arsenal&!answer:path_auto&!answer:path_survival happy: the next thing i build is big. a whole way to play. it needs room on your hud.", "answer:path_arsenal proud: arcade. good pick. its pieces go on the hud now.", "answer:path_auto proud: auto. good pick. its pieces go on the hud now.", "answer:path_survival proud: survival. good pick. its pieces go on the hud now.")
+questions = {
+"fork_hud_genre": "save a spot for the new gameplay. put its slot where you want it."
+}
 flow = true
 pre_forks = Array[StringName]([&"fork_hud_genre", &"fork_hud_check"])
 beats = PackedStringArray("t5_genre_hud")
-resume = PackedStringArray("happy: you're back. your genre's pieces are still on the table.")
+resume = PackedStringArray("happy: you're back. the new gameplay still needs its spot.")
 road = &"newcomer"
 bump = &"patch"
-notes = PackedStringArray("The genre's pieces on the hud")
+notes = PackedStringArray("A spot on the hud for the game")

@@ -79,7 +79,7 @@ func test_the_campaign_has_no_problems() -> void:
 	assert_eq(CampaignDB.session(9).id, &"s1_look_late", "the look, X1=GAMEPLAY (M64.2)")
 	assert_eq(CampaignDB.session(10).id, &"s1_genre_show", "G6 (M63c)")
 	for i in 5:
-		assert_eq(CampaignDB.session(11 + i).id, [&"s1_explore", &"s1_tryout_1", &"s1_tryout_2", &"s1_tryout_3", &"s1_genre_hud"][i], "M64.9: the newcomer's road")
+		assert_eq(CampaignDB.session(11 + i).id, [&"s1_genre_hud", &"s1_explore", &"s1_tryout_1", &"s1_tryout_2", &"s1_tryout_3"][i], "M64.9: the newcomer's road (M64.15: the genre's slot first)")
 	assert_eq(CampaignDB.session(16).id, &"s1_doors", "M68: the map, doors with rewards")
 	assert_eq(CampaignDB.session(17).id, &"s1_04_level", "off the road (M64.2)")
 	assert_eq(CampaignDB.session(18).id, &"s1_05_wrong")
@@ -445,8 +445,8 @@ func test_done_campaign_shows_to_be_continued() -> void:
 	assert_eq(played.size(), 12)   # M68: + the doors
 	# M64.9: the look's two patches (its own, the dash's in P3), the enemies', the explore's and two
 	# tryouts', the genre's minor at the third tryout, P4's patch.
-	assert_eq(SaveGame.version().label(), "v0.5.2", "the genre's minor, P4's patch, then the map's (M68)")
-	assert_true(StartScreen.campaign_line().ends_with("v0.5.2 · to be continued"), StartScreen.campaign_line())
+	assert_eq(SaveGame.version().label(), "v0.5.1", "M64.15: the slot's patch comes before the genre's minor; then the map's (M68)")
+	assert_true(StartScreen.campaign_line().ends_with("v0.5.1 · to be continued"), StartScreen.campaign_line())
 	assert_eq(StartScreen.continue_target(), StartScreen.GAME_SCENE, "M64.5: Continue roams the game while the finale cooks")
 	assert_eq(CookingScreen.after_campaign_scene(), CookingScreen.SCENE)
 	var screen := await _screen()

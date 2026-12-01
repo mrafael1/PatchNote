@@ -116,7 +116,12 @@ func test_the_new_chapters_are_whole() -> void:
 		assert_eq(t.path, StringName("fork:fork_tryout@%d" % (i + 1)))
 		assert_true(t.is_show(), "a tryout plays as the show does")
 		for p in [&"arsenal", &"auto", &"survival"]:
-			assert_between(t.enemy_total_for(p), 12, 20, "about 15 enemies on %s" % p)
+			if p == &"auto":   # M64.15 (owner): twice the crowd, a quicker spawner
+				assert_between(t.enemy_total_for(p), 36, 44, "about 40 enemies on auto")
+				assert_gt(t.spawn_rate_for(p), t.spawn_rate_for(&"arsenal") * 1.5, "auto spawns quicker")
+			else:
+				assert_between(t.enemy_total_for(p), 12, 20, "about 15 enemies on %s" % p)
+				assert_eq(t.spawn_rate_for(p), 0.45, "%s as it was" % p)
 	assert_true(ChangeDB.get_fork(&"fork_enemy").many, "the enemies take 1 to 3 picks")
 	assert_true(ChangeDB.get_fork(&"fork_tryout").series, "the tryouts are placed in turn")
 	assert_eq(CampaignDB.get_session(TRY[2]).asked_forks(), [&"fork_path"] as Array[StringName], "the genre at the last tryout's end")
@@ -145,7 +150,8 @@ func test_the_whole_road_in_order() -> void:
 			break
 		order.append(s.id)
 		_done(s.id, picks.get(s.id, []))
-	assert_eq(order, [LOOK, ENEMIES, EXPLORE, TRY[0], TRY[1], TRY[2], GENRE_HUD, DOORS] as Array[StringName], "M68: the doors after the genre")
+	assert_eq(order, [LOOK, ENEMIES, GENRE_HUD, EXPLORE, TRY[0], TRY[1], TRY[2], DOORS] as Array[StringName],
+			"M64.15: the genre's spot on the HUD before the tryouts; M68: the doors after the genre")
 	assert_eq(CampaignDB.current().id, FINALE, "then the road's end")
 	assert_false(String(GENRE) in (SaveGame.campaign().done as Array), "no G1 on the newcomer's road")
 
@@ -249,10 +255,15 @@ func test_enemy_previews_show_the_enemy_asset() -> void:
 
 # --- The tryouts ------------------------------------------------------------------------------
 
-func _to_explore() -> void:
+func _to_explore(slot_first := true) -> void:
 	_basics()
 	_done(LOOK, [&"look_pixel"])
 	_done(ENEMIES, [&"enemy_tank"])
+	if slot_first:   # M64.15: the genre's slot is placed before the tryouts
+		assert_eq(CampaignDB.current().id, GENRE_HUD, "M64.15: the HUD is finished before the genres")
+		_done(GENRE_HUD)
+	else:   # a save from M64.9 to M68: it went from the enemies straight to the tryouts
+		SaveGame.set_campaign_position(CampaignDB.index_of(EXPLORE), EXPLORE)
 
 
 func test_explore_first_then_the_two_left_then_the_last() -> void:
@@ -303,7 +314,7 @@ func test_each_tryout_starts_fresh_with_about_15_enemies() -> void:
 		var g := await _game(TRY[i])
 		assert_eq(RunState.live_path(), want[i], "tryout %d tries %s" % [i + 1, want[i]])
 		var sp := g.spawner as Spawner
-		assert_between(sp.budget, 12, 20, "about 15 enemies")
+		assert_between(sp.budget, 12 if want[i] != &"auto" else 36, 20 if want[i] != &"auto" else 44, "about 15 enemies (auto: 40)")
 		assert_false(g.session_runner.free_play, "its show starts from the gift, not carried")
 		g.queue_free()
 		await wait_physics_frames(2)
@@ -311,8 +322,31 @@ func test_each_tryout_starts_fresh_with_about_15_enemies() -> void:
 
 # --- The genre and P4 -------------------------------------------------------------------------
 
-func test_which_one_is_your_game_then_p4_in_the_panel_then_the_end() -> void:
-	_to_explore()
+func test_the_slot_is_placed_before_the_tryouts_and_the_kept_genre_is_just_there() -> void:
+	_basics()
+	_done(LOOK, [&"look_pixel"])
+	_done(ENEMIES, [&"enemy_tank"])
+	assert_eq(CampaignDB.current().id, GENRE_HUD)
+	var slot := CampaignDB.get_session(GENRE_HUD)
+	assert_eq(slot.resolve(&"path"), &"", "no genre yet: the pass places a slot")
+	assert_eq(slot.asked_forks()[0], &"fork_hud_genre")
+	var g := await _game(GENRE_HUD)
+	assert_eq(RunState.live_path(), &"", "no genre runs while the slot is placed")
+	assert_eq(HudStyle.genre_ui(), &"", "nothing placed for the player: the slot waits")
+	g.queue_free()
+	await wait_physics_frames(2)
+	_done(GENRE_HUD)
+	_done(EXPLORE, [&"try_arsenal"])
+	_done(TRY[0], [&"try_auto", &"try_survival"])
+	_done(TRY[1])
+	assert_null(CampaignDB.hud_pass_owed(CampaignDB.get_session(TRY[2])), "the pass was played: not owed")
+	_done(TRY[2], [&"path_auto"])
+	assert_eq(CampaignDB.current().id, DOORS, "no second placing pass: the map comes next")
+	assert_eq(CampaignDB.current().resolve(&"path"), &"auto")
+
+
+func test_a_save_that_tried_the_genres_first_still_gets_p4_then_the_end() -> void:
+	_to_explore(false)
 	_done(EXPLORE, [&"try_arsenal"])
 	_done(TRY[0], [&"try_auto", &"try_survival"])
 	_done(TRY[1])
@@ -401,7 +435,6 @@ func _to_the_end(path: StringName) -> void:
 	_done(TRY[0], [&"try_auto", &"try_survival"])
 	_done(TRY[1])
 	_done(TRY[2], [StringName("path_%s" % path)])
-	_done(GENRE_HUD)
 	_done(DOORS)
 	assert_eq(CampaignDB.current().id, FINALE, "at the road's end")
 

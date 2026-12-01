@@ -9,6 +9,7 @@ stage = 1
 title = "Shooting"
 basics = Array[StringName]([&"movement", &"enemies", &"health", &"hits"])
 enemies = Array[StringName]([&"chaser"])
+quiet_start = true
 goal = &"clear"
 goal_value = 3.0
 time_limit = 120.0

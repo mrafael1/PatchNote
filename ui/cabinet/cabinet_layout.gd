@@ -198,7 +198,14 @@ const SIDE_PAD := Vector2(12, 10)  ## inside the panel card
 const DOCK_AT := Vector2(180, 3)
 const DOCK_AT_PANEL := Vector2(334, 3)
 ## The side column's panel card gives a dock this much width, in art px (the docks wrap to it).
-const SIDE_DOCK_ART := 138
+const SIDE_DOCK_ART := 62
+## M64.15 (owner: a genre piece in a column is stacked, not the band's row): a column's dock is
+## COL_DOCK_ART art px wide (a card slot, the gun tile, two cartridges) and as tall as it needs.
+const COL_DOCK_ART := SIDE_DOCK_ART
+## M64.15 (owner: "the mascot sits too high compared to its bubble"): a column starts COLUMN_TOP down
+## the screen, so the camera at its top is level with the bubble on the view's top corner. It grows
+## back up (to the cabinet's top at most) only when what it holds needs the height.
+const COLUMN_TOP := 83.0
 
 
 ## M64.10: the chat's rect (design px) at slide `k` (0 closed: just off the right edge; 1 open).
@@ -238,6 +245,15 @@ static func layout_for(window: Vector2, panel := false, id: StringName = &"botto
 	if id == HudStyle.SIDE or id == HudStyle.LEFT:
 		var col_w := maxf(COLUMN_W, dock.x + 2.0 * SIDE_PAD.x) if dock != Vector2.ZERO else COLUMN_W
 		col = Rect2(Vector2(right - col_w, CABINET.position.y), Vector2(col_w, CABINET.size.y))
+		# M64.15: the column is shorter (the camera level with its bubble) while its stack fits.
+		var vsz := vitals_size(id, &"", hp_max)
+		var stack := (vsz.y if panel else 0.0)
+		if dock != Vector2.ZERO:
+			stack = SIDE_PAD.y * 2.0 + dock.y + ((vsz.y + SIDE_GAP) if panel else 0.0)
+		var need := COL_HOST.y + HOST.size.y + SIDE_GAP + stack + SIDE_PAD.y
+		var col_top := clampf(CABINET.end.y - need, CABINET.position.y, COLUMN_TOP)
+		col.position.y = col_top
+		col.size.y = CABINET.end.y - col_top
 		if id == HudStyle.SIDE:
 			cab = Rect2(cab.position, Vector2(col.position.x - COLUMN_GAP - cab.position.x, cab.size.y))
 		else:
@@ -293,7 +309,7 @@ static func layout_for(window: Vector2, panel := false, id: StringName = &"botto
 		out.host = RailLayout.map(host, s, origin)
 		out.blob = RailLayout.map(Rect2(host.position + (BLOB.position - HOST.position), BLOB.size), s, origin)
 		var size := (BUBBLE * s).round()
-		var cy := v.position.y + pad - roundf(MOOD_OFF.y * s)
+		var cy := v.position.y + roundf(3.0 * s) - roundf(MOOD_OFF.y * s)   # M64.15: up by the camera
 		var bx := v.end.x - pad - size.x if id == HudStyle.SIDE else v.position.x + pad
 		out.cap = Rect2(Vector2(bx, cy), size)
 		var below := Vector2(col.position.x, host.end.y + SIDE_GAP)   # under the camera

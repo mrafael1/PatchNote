@@ -181,6 +181,56 @@ var seat_hover: StringName = &""
 var _cam_drag := false
 var _pressed := false              ## a press of ours is down (the shot is held: HumanInput.hud_drag)
 var _press_at := Vector2.ZERO
+## M64.15 (owner: the true mascot in the dragged camera, and it reacts): the face it wears while it is
+## carried (&"": its own), its sway (radians; none under reduce flashing), and the clocks behind them:
+## the pick-up wobble, dizzy after a fast move or a shake, the happy settle after the drop, how long
+## it has hung in the hand. No RNG: every reaction follows the mouse and real time.
+const CAM_FAST := 2200.0           ## design px a second: faster than this is "too quick"
+const CAM_SHAKES := 4              ## this many quick turns in a row is a shake
+const CAM_SHAKE_S := 0.45          ## a turn later than this starts the count again
+const CAM_HANG_S := 7.0            ## held this long with no seat: "you can put me down"
+const CAM_WOBBLE_S := 0.45
+const CAM_SETTLE_S := 1.4
+const A_CAM_SHAKE := "hey. HEY. not so fast. i get dizzy."
+const A_CAM_HANG := "...you can put me down. any edge will do."
+const A_CAM_BACK := "not there. an edge. bottom, top, or a side."
+var cam_face: StringName = &""
+var body_carried := false          ## the frame's body rides the camera in the hand (else a stand-in is drawn)
+var cam_tilt := 0.0
+var _cam_prev := Vector2.ZERO
+var _cam_vel := Vector2.ZERO
+var _cam_wobble := 0.0
+var _cam_dizzy := 0.0
+var _cam_settle := 0.0
+var _cam_hang := 0.0
+var _cam_turns := 0
+var _cam_turn_t := 0.0
+var _cam_dir := 0.0
+var _cam_t := 0.0
+var _cam_told_shake := false
+var _cam_told_hang := false
+## M64.15 (owner: no pile of pieces): a piece of P3 shows where the game shows it, then comes loose and
+## falls a little (DETACH_S, FALL_S, FALL_PX design px); the player picks it up from where it lies.
+## `loose`: piece -> {from, to (window px), t (seconds into the fall)}.
+const DETACH_S := 1.0
+const FALL_S := 0.6
+const FALL_PX := 104.0
+var loose := {}
+## M64.15 (owner: the HUD is finalized before the genres): P4 with no genre live places the slot of
+## "the new gameplay"; once placed it previews one genre's pieces (Survival first) and a switch swaps
+## the preview (GenrePreview.KINDS).
+const SLOT_LABEL := "NEW GAMEPLAY"
+const SLOT_LINES := ["this is its slot. a strip over the arena's bottom, or in my panel. your call."]
+const SLOT_PLACED := "there. that's survival's piece in it, to see the size. the switch shows the other two."
+const SLOT_SHOW := {&"ammo": "survival: your gun, its cylinder, the crates.",
+		&"hand": "arcade: a hand of two cards, and the packs.", &"items": "auto: an xp bar, and what you carry."}
+var slot_mode := false
+var preview_kind: StringName = &"ammo"
+var _slot_told := false
+## M64.15 (owner: the panel's style is part of the customization, and stays changeable): a small switch
+## on the panel while a pass is open (and during the last ask): HEARTS / CAMERA.
+const Q_SWITCH := "that's my panel. hearts, or my camera's screen: the switch on it changes the style. any time."
+var _switch_told := false
 
 
 func _ready() -> void:
@@ -209,6 +259,8 @@ func bind(g: Node) -> void:
 	close()
 	game = g
 	moving = false
+	slot_mode = false
+	_sync_preview()
 	_layout_asked = false
 	_genre_wait = 0.0
 	_morph_wait = -1.0
@@ -275,7 +327,7 @@ func presents(f: Fork) -> bool:
 		PLAYER_FORK:
 			return auto_on()
 		GENRE_FORK:
-			return auto_on() and frame.path_kind() != &""
+			return auto_on()   # M64.15: with no genre live it places the slot
 	return false
 
 
@@ -292,7 +344,8 @@ func _on_ask_opened(f: Fork) -> void:
 				(lesson as DashLesson).pieces_ready = player_pieces_placed   # M64.8 (item 7)
 		GENRE_FORK:
 			var list: Array[StringName] = []
-			list.assign(P4_PIECES.get(frame.path_kind(), [GENRE_PIECE]))
+			slot_mode = live_kind() == &""
+			list.assign([GENRE_PIECE] if slot_mode else P4_PIECES.get(frame.path_kind(), [GENRE_PIECE]))
 			begin_arrange(GENRE_FORK, list)
 
 
@@ -362,6 +415,7 @@ func open_layouts() -> void:
 	_cam_drag = false
 	seat_hover = &""
 	cam_at = cam_home()
+	_cam_reset()
 	var rework := asks != null and asks.fork != null and asks.is_rework(BASE_FORK)
 	# M64.13 (owner): before the AI is seated, the game takes the whole screen under the marquee (the
 	# frame lands now, in NONE: no band, no column); the drop pops the border where it lands.
@@ -447,6 +501,9 @@ func drop_cam(id: StringName) -> bool:
 	cam_held = false
 	_cam_drag = false
 	seat_hover = &""
+	_cam_settle = CAM_SETTLE_S   # M64.15: seated: a happy face while it settles
+	cam_face = &"happy"
+	cam_tilt = 0.0
 	pick_layout(i)
 	queue_redraw()   # M64.13: the seats and the held camera go at once (the frame's camera takes over)
 	return true
@@ -474,6 +531,7 @@ func _seat_input(event: InputEvent) -> void:
 		if cam_rect().has_point(mb.position):
 			cam_held = true
 			_cam_drag = true
+			_cam_picked()
 			cam_at = mb.position
 			seat_hover = &""
 			_press(mb.position)
@@ -494,7 +552,131 @@ func _seat_input(event: InputEvent) -> void:
 	_cam_drag = false
 	seat_hover = &""
 	cam_at = cam_home()
+	_cam_back()
 	queue_redraw()
+
+
+## M64.15: the camera was just picked up: a little wobble, a surprised face.
+func _cam_picked() -> void:
+	_cam_wobble = CAM_WOBBLE_S
+	_cam_hang = 0.0
+	_cam_turns = 0
+	_cam_prev = cam_at
+	_cam_vel = Vector2.ZERO
+
+
+## M64.15: let go over no seat: back to the middle, with a word.
+func _cam_back() -> void:
+	_cam_dizzy = 0.0
+	_cam_wobble = 0.0
+	cam_tilt = 0.0
+	cam_face = &""
+	_say(A_CAM_BACK, &"thinking")
+
+
+func _cam_reset() -> void:
+	cam_face = &""
+	cam_tilt = 0.0
+	_cam_wobble = 0.0
+	_cam_dizzy = 0.0
+	_cam_settle = 0.0
+	_cam_hang = 0.0
+	_cam_turns = 0
+	_cam_told_shake = false
+	_cam_told_hang = false
+	_cam_prev = cam_at
+	_cam_vel = Vector2.ZERO
+
+
+## M64.15: one step of the carried AI's reactions (real seconds; tests call it): dizzy when moved too
+## quickly or shaken (with a line, once a hold), surprised and wobbling when picked up, worried (with a
+## line) when left hanging. Under reduce flashing the faces and lines stay, the sway does not.
+func seat_step(dt: float) -> void:
+	if dt <= 0.0:
+		return
+	_cam_t += dt
+	if not cam_held:
+		_cam_prev = cam_at
+		cam_tilt = 0.0
+		if _cam_settle > 0.0:
+			_cam_settle -= dt
+			cam_face = &"happy" if _cam_settle > 0.0 else &""
+		elif step == LAYOUT:
+			cam_face = &""
+		return
+	var sc := CabinetLayout.scale_for(size)
+	var v := (cam_at - _cam_prev) / dt / maxf(sc, 0.01)
+	_cam_prev = cam_at
+	_cam_vel = _cam_vel.lerp(v, clampf(dt * 14.0, 0.0, 1.0))
+	_cam_hang += dt
+	_cam_turn_t += dt
+	_cam_wobble = maxf(0.0, _cam_wobble - dt)
+	_cam_dizzy = maxf(0.0, _cam_dizzy - dt)
+	if v.length() > CAM_FAST:
+		_cam_dizzy = maxf(_cam_dizzy, 0.9)
+		_cam_hang = 0.0
+	var dir := signf(v.x) if absf(v.x) > CAM_FAST * 0.3 else 0.0
+	if dir != 0.0:
+		if _cam_dir != 0.0 and dir != _cam_dir:
+			_cam_turns = _cam_turns + 1 if _cam_turn_t <= CAM_SHAKE_S else 1
+			_cam_turn_t = 0.0
+		_cam_dir = dir
+	if _cam_turns >= CAM_SHAKES:
+		_cam_turns = 0
+		_cam_dizzy = 2.0
+		if not _cam_told_shake:
+			_cam_told_shake = true
+			_say(A_CAM_SHAKE, &"panic")
+	if _cam_hang >= CAM_HANG_S and not _cam_told_hang:
+		_cam_told_hang = true
+		_say(A_CAM_HANG, &"worried")
+	if _cam_dizzy > 0.0:
+		cam_face = &"panic"
+	elif _cam_wobble > 0.0:
+		cam_face = &"surprised"
+	elif _cam_told_hang and _cam_hang >= CAM_HANG_S:
+		cam_face = &"worried"
+	else:
+		cam_face = &"surprised" if _cam_vel.length() > CAM_FAST * 0.35 else &"idle"
+	if SaveGame.reduce_flashing():
+		cam_tilt = 0.0
+		return
+	# The body lags behind the hand, wobbles when grabbed, and reels while dizzy.
+	var sway := clampf(-_cam_vel.x / 3200.0, -0.5, 0.5)
+	sway += sin(_cam_t * 34.0) * 0.22 * (_cam_wobble / CAM_WOBBLE_S)
+	if _cam_dizzy > 0.0:
+		sway += sin(_cam_t * 11.0) * 0.16
+	cam_tilt = lerpf(cam_tilt, sway, clampf(dt * 16.0, 0.0, 1.0))
+
+
+## M64.15: the frame's own body (the real mascot, in the look) rides the camera in the hand: over this
+## node's plate, at the camera's box, tilted by its sway, wearing its reaction. Back to the frame's
+## after the seat. False: there is no body to move (the plain stand-in is drawn).
+func _carry_body() -> bool:
+	var b: Variant = frame.get(&"blob") if frame != null and is_instance_valid(frame) else null
+	if b == null or not is_instance_valid(b):
+		return false
+	var blob := b as Control
+	var carried := step == LAYOUT
+	blob.set(&"mood_override", cam_face if (carried or _cam_settle > 0.0) else &"")
+	if not carried:
+		if blob.z_index != 0:
+			blob.z_index = 0
+			blob.rotation = 0.0
+			if frame.layout.has("blob"):
+				blob.call(&"place", frame.layout.blob)
+		return false
+	var sc := CabinetLayout.scale_for(size)
+	var r := cam_rect()
+	var at := (r.position + (CabinetLayout.BLOB.position - CabinetLayout.HOST.position) * sc).round()
+	var want := (CabinetLayout.BLOB.size * sc).round()
+	if blob.size != want:
+		blob.call(&"place", Rect2(at, want))
+	blob.position = at
+	blob.pivot_offset = Vector2(want.x * 0.5, want.y * 0.85)
+	blob.rotation = cam_tilt
+	blob.z_index = 2
+	return blob.visible
 
 
 ## M64.12/M64.13: P2 on screen: the four edge seats (mint, the one the camera is held toward gold),
@@ -559,11 +741,12 @@ func _draw_cam(r: Rect2, a: float) -> void:
 		var sx := 1.0 if c.x < r.get_center().x else -1.0
 		draw_rect(Rect2(c - Vector2(0 if sx > 0 else a, 0), Vector2(a, l)), gold)
 		draw_rect(Rect2(Vector2(c.x if sx > 0 else c.x - l, c.y), Vector2(l, a)), gold)
-	var body := r.get_center() + Vector2(0, 4.0 * a)
-	var rad := minf(r.size.x, r.size.y) * 0.28
-	draw_circle(body, rad, CabinetArt.c(&"mint"))
-	draw_rect(Rect2(body + Vector2(-rad * 0.4, -rad * 0.25), Vector2(a, 2.0 * a)), ink)
-	draw_rect(Rect2(body + Vector2(rad * 0.4 - a, -rad * 0.25), Vector2(a, 2.0 * a)), ink)
+	if not body_carried:   # M64.15: no frame body to carry (a bare test): the plain stand-in
+		var body := r.get_center() + Vector2(0, 4.0 * a)
+		var rad := minf(r.size.x, r.size.y) * 0.28
+		draw_circle(body, rad, CabinetArt.c(&"mint"))
+		draw_rect(Rect2(body + Vector2(-rad * 0.4, -rad * 0.25), Vector2(a, 2.0 * a)), ink)
+		draw_rect(Rect2(body + Vector2(rad * 0.4 - a, -rad * 0.25), Vector2(a, 2.0 * a)), ink)
 	draw_rect(Rect2(Vector2(r.position.x + 3.0 * a, r.end.y - 6.0 * a), Vector2(2, 2) * a), CabinetArt.c(&"coral"))
 
 
@@ -646,12 +829,13 @@ func begin_arrange(fork_id: StringName, pieces: Array[StringName]) -> void:
 	_to_show.clear()
 	held = &""
 	confirm_up = false
+	loose.clear()
 	for p in arranging:
 		if _fresh(p):
 			if p != GENRE_PIECE:
-				HudStyle.hide(p)
+				HudStyle.reveal(p)   # M64.15: it shows where the game shows it, then comes loose
 			_to_show.append(p)
-	_show_wait = 0.6
+	_show_wait = DETACH_S
 	_opened_placed = _to_show.is_empty()
 	if _opened_placed and not reworking():
 		_say(P_REWORK)   # M64.4: a rework's own question already says it (one line, not three)
@@ -695,6 +879,7 @@ func end_arrange() -> void:
 		HudStyle.build_all()
 	Settings.commit()
 	tray.clear()
+	loose.clear()
 	_to_show.clear()
 	arranging.clear()
 	held = &""
@@ -708,12 +893,18 @@ func end_arrange() -> void:
 
 
 func _arrange_step(delta: float) -> void:
+	for lp: StringName in loose:   # M64.15: the loose pieces fall
+		loose[lp].t = float(loose[lp].t) + delta
 	if not _to_show.is_empty():
 		_show_wait -= delta
 		if _show_wait <= 0.0:
 			var p: StringName = _to_show.pop_front()
-			tray.append(p)
-			if pass_fork == GENRE_FORK:
+			_detach(p)
+			if pass_fork == GENRE_FORK and slot_mode:
+				for l: String in SLOT_LINES:
+					_say(l, &"happy")
+				_show_wait = LINE_S
+			elif pass_fork == GENRE_FORK:
 				for l: String in (P4_LINES.get(frame.path_kind(), {}) as Dictionary).get(p, []):
 					_say(l, &"happy")
 				_show_wait = LINE_S
@@ -729,8 +920,9 @@ func _on_dash_offered() -> void:
 	if step != ARRANGE or pass_fork != PLAYER_FORK or HudStyle.DASH in arranging:
 		return
 	arranging.append(HudStyle.DASH)
-	HudStyle.hide(HudStyle.DASH)
-	tray.append(HudStyle.DASH)
+	HudStyle.reveal(HudStyle.DASH)   # M64.15: it shows around the player, then comes loose like the others
+	_to_show.append(HudStyle.DASH)
+	_show_wait = DETACH_S
 	queue_redraw()
 
 
@@ -765,17 +957,54 @@ func _check_ready() -> void:
 		game.call(&"open_chat", asks.fork)
 
 
-## The tray's slots: piece -> its centre (window px), side by side over the view's top.
+## M64.15 (owner: no pile): piece `p` comes loose from where the game shows it and falls a little; it
+## lies there (in `tray`, the pieces with no place yet) until the player picks it up.
+func _detach(p: StringName) -> void:
+	var v := view_rect()
+	var s := _s()
+	var from := Vector2(v.get_center().x, v.end.y - 260.0 * s)   # the genre's: over the arena's bottom
+	if p != GENRE_PIECE:
+		var b := piece_box(p)
+		if b.size.x > 0.0:
+			from = b.get_center()
+		HudStyle.hide(p)
+	var to := from + Vector2(0, FALL_PX * s)
+	to.x = clampf(to.x, v.position.x + 110.0 * s, v.end.x - 110.0 * s)
+	to.y = clampf(to.y, v.position.y + 70.0 * s, v.end.y - 90.0 * s)
+	for q: StringName in loose:   # never one on another
+		if tray.has(q) and (loose[q].to as Vector2).distance_to(to) < 180.0 * s:
+			to.x += 200.0 * s if to.x + 200.0 * s < v.end.x - 110.0 * s else -200.0 * s
+	tray.append(p)
+	loose[p] = {"from": from, "to": to.round(), "t": FALL_S if SaveGame.reduce_flashing() else 0.0}
+
+
+## M64.15: a fall's progress 0..1 with one small bounce at the end.
+static func fall_k(t: float) -> float:
+	var k := clampf(t / FALL_S, 0.0, 1.0)
+	if k < 0.7:
+		return pow(k / 0.7, 2.0)
+	return 1.0 - 0.1 * sin((k - 0.7) / 0.3 * PI)
+
+
+## The loose pieces: piece -> its centre now (window px), where it fell (mid-fall: on its way).
 func tray_slots() -> Dictionary:
 	var out := {}
-	var s := _s()
-	var v := view_rect()
-	var gap := 190.0 * s
-	var y := v.position.y + 92.0 * s
-	var x0 := v.get_center().x - gap * (tray.size() - 1) * 0.5
-	for i in tray.size():
-		out[tray[i]] = Vector2(x0 + gap * i, y).round()
+	for p in tray:
+		var l: Dictionary = loose.get(p, {})
+		if l.is_empty():
+			out[p] = centre()
+			continue
+		out[p] = (l.from as Vector2).lerp(l.to, fall_k(float(l.t))).round()
 	return out
+
+
+## M64.15: a loose piece lies a little crooked (none under reduce flashing; by its place in PLACED, no RNG).
+func loose_tilt(p: StringName) -> float:
+	if SaveGame.reduce_flashing():
+		return 0.0
+	var l: Dictionary = loose.get(p, {})
+	var k := fall_k(float(l.get("t", FALL_S)))
+	return (0.16 if HudStyle.PLACED.find(p) % 2 == 0 else -0.13) * k
 
 
 ## The box a piece sits in now, to pick it up again (window px; zero size: not on screen).
@@ -877,6 +1106,8 @@ func put_back() -> void:
 	hover = &""
 	if held_from == &"tray":
 		tray.append(p)
+		if loose.has(p) and view_rect().grow(-40.0 * _s()).has_point(ghost):
+			loose[p] = {"from": ghost, "to": ghost.round(), "t": FALL_S}   # M64.15: it lies where it was let go
 	elif p != GENRE_PIECE:
 		HudStyle.reveal(p)
 	queue_redraw()
@@ -957,8 +1188,8 @@ func answer_move(yes: bool) -> void:
 	step = IDLE
 	_hold(false)
 	_say(A_MOVE_YES if yes else A_MOVE_NO, &"happy")
-	if not yes and wants_look():   # M64.14: the preset puts pieces in the panel: its look first
-		ask_look()
+	if not yes:
+		_tell_switch()   # M64.15: the preset may fill the panel: its style is the switch on it
 	queue_redraw()
 
 
@@ -1010,6 +1241,162 @@ func _close_look() -> void:
 		elif piece == &"" and step != IDLE:
 			_finish()
 	queue_redraw()
+
+
+# --- M64.15: the panel's style switch, the slot's preview switch ---------------------------------------
+
+## The frame's real path kind (never the slot's preview).
+func live_kind() -> StringName:
+	if frame == null or not is_instance_valid(frame):
+		return &""
+	if frame.get(&"preview_kind") != &"" and frame.get(&"live_kind") == &"":
+		return &""
+	return frame.path_kind()
+
+
+## The slot previews a genre now: placed, at rest, no genre live.
+func preview_on() -> bool:
+	if not slot_mode or HudStyle.genre_ui() == &"" or game == null or not is_instance_valid(game):
+		return false
+	return held != GENRE_PIECE and not tray.has(GENRE_PIECE) and not _to_show.has(GENRE_PIECE) \
+			and not (_fly >= 0.0 and _fly_piece == GENRE_PIECE)
+
+
+func _sync_preview() -> void:
+	if frame != null and is_instance_valid(frame):
+		frame.set(&"preview_kind", preview_kind if preview_on() else &"")
+
+
+## The slot's switch shows: the genre pass is open on a placed slot.
+func slot_switch_on() -> bool:
+	return preview_on() and step == ARRANGE and pass_fork == GENRE_FORK
+
+
+## The slot previews genre `kind` (a GenrePreview.KINDS id); the AI names it.
+func set_preview(kind: StringName) -> void:
+	if not kind in GenrePreview.KINDS or kind == preview_kind:
+		return
+	preview_kind = kind
+	_sync_preview()
+	_say(String(SLOT_SHOW.get(kind, "")), &"happy")
+	queue_redraw()
+
+
+## The first time something is in the panel and its style was never picked: one line about the switch.
+func _tell_switch() -> void:
+	if _switch_told or HudStyle.panel_look_picked() != &"" or not HudStyle.panel():
+		return
+	_switch_told = true
+	_say(Q_SWITCH)
+
+
+## The panel's style switch shows: something is in the panel and HUD customization is open (a pass, the
+## options' placing, or the last ask and its rework ask), and the chat is not over it.
+func style_switch_on() -> bool:
+	if frame == null or not is_instance_valid(frame) or not bool(frame.on) or not frame.layout.has("vitals"):
+		return false
+	if not HudStyle.panel() or step == LAYOUT or step == MORPH or step == LOOK or step == MOVE:
+		return false
+	if step == ARRANGE or step == PLACE or step == GENRE:
+		return true
+	var asks := game.get(&"flow_asks") as FlowAsks if game != null and is_instance_valid(game) else null
+	if asks == null or not asks.is_open() or asks.fork == null or not auto_on():
+		return false
+	return asks.fork.id in [HudBeats.CHECK, HudBeats.REWORK] and not (HudStyle.layout() == HudStyle.SIDE and bool(frame.call(&"chat_open")))
+
+
+## A row of `n` chips `w` design px wide beside zone `z`: over a low band, under a high one, into the
+## view from a column. `dx`: design px along the zone.
+func _chips(z: Rect2, n: int, w: float, dx := 0.0) -> Array[Rect2]:
+	var s := _s()
+	var h := 32.0 * s
+	var total := n * w * s + (n - 1) * 4.0 * s
+	var at := Vector2(z.position.x + dx * s, z.position.y - h - 26.0 * s)   # clear of the band's border
+	match HudStyle.layout():
+		HudStyle.TOP:
+			at.y = z.end.y + 26.0 * s
+		HudStyle.SIDE:
+			at = Vector2(z.position.x - total - 30.0 * s, z.position.y + dx * s)
+		HudStyle.LEFT:
+			at = Vector2(z.end.x + 30.0 * s, z.position.y + dx * s)
+	# Never under the AI's bubble: past its end.
+	var cap: Rect2 = frame.layout.get("cap", Rect2())
+	if cap.size.x > 0.0 and cap.grow(6.0 * s).intersects(Rect2(at, Vector2(total, h))):
+		at.x = cap.end.x + 14.0 * s
+	var out: Array[Rect2] = []
+	for i in n:
+		out.append(Rect2(Vector2(at.x + i * (w + 4.0) * s, at.y).round(), Vector2(w * s, h).round()))
+	return out
+
+
+## The style switch's two chips (HudStyle.PANEL_LOOKS order), window px.
+func style_chips() -> Array[Rect2]:
+	return _chips(frame.layout.vitals, 2, 124.0)
+
+
+## The slot switch's chips (GenrePreview.KINDS order), window px: by the slot's place.
+func slot_chips() -> Array[Rect2]:
+	var z := zone_of(current_of(GENRE_PIECE), GENRE_PIECE)
+	if current_of(GENRE_PIECE) == HudStyle.STRIP:
+		var s := _s()
+		var out: Array[Rect2] = []
+		for i in 3:
+			out.append(Rect2(Vector2(z.end.x - (3 - i) * 154.0 * s, z.position.y - 40.0 * s).round(), Vector2(150, 32) * s))
+		return out
+	return _chips(z, 3, 150.0, 40.0 if HudStyle.column() else 200.0)
+
+
+## Panel look `i` is picked on the switch.
+func pick_style(i: int) -> void:
+	if i < 0 or i >= HudStyle.PANEL_LOOKS.size() or HudStyle.PANEL_LOOKS[i] == HudStyle.panel_look_picked():
+		return
+	_switch_told = true
+	HudStyle.set_panel_look(HudStyle.PANEL_LOOKS[i])
+	Settings.commit()
+	_say(String(A_LOOK[HudStyle.PANEL_LOOKS[i]]), &"happy")
+	queue_redraw()
+
+
+## A left press at `at` on one of the switches: handled here (true). Nothing while a piece is in the hand.
+func switch_press(at: Vector2) -> bool:
+	if held != &"" or _fly >= 0.0:
+		return false
+	if style_switch_on():
+		var cs := style_chips()
+		for i in cs.size():
+			if cs[i].has_point(at):
+				pick_style(i)
+				return true
+	if slot_switch_on():
+		var ks := slot_chips()
+		for i in ks.size():
+			if ks[i].has_point(at):
+				set_preview(GenrePreview.KINDS[i])
+				return true
+	return false
+
+
+func _draw_chip(r: Rect2, label: String, lit: bool) -> void:
+	var s := _s()
+	draw_rect(r.grow(2.0 * s), CabinetArt.c(&"ink"))
+	draw_rect(r, CabinetArt.c(&"gold") if lit else CabinetArt.c(&"metal_lo"))
+	# The pixel font's own sizes only (a size in between draws broken letters).
+	var size := CabinetLayout.text_px(2, s)
+	if RailFrame.text_w(label, size, true) > r.size.x - 6.0:
+		size = CabinetLayout.text_px(1, s)
+	RailFrame.text(self, Vector2(r.position.x, r.position.y + (r.size.y - size) * 0.5 - 6.0 * s), label, size,
+			CabinetArt.c(&"ink") if lit else CabinetArt.c(&"mint_hi"), true, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+
+
+func _draw_switches() -> void:
+	if style_switch_on():
+		var cs := style_chips()
+		for i in cs.size():
+			_draw_chip(cs[i], String(LOOK_NAME[HudStyle.PANEL_LOOKS[i]]), HudStyle.panel_look() == HudStyle.PANEL_LOOKS[i])
+	if slot_switch_on():
+		var ks := slot_chips()
+		for i in ks.size():
+			_draw_chip(ks[i], String(GenrePreview.NAMES[GenrePreview.KINDS[i]]), preview_kind == GenrePreview.KINDS[i])
 
 
 ## The two look cards over the view, window px (HudStyle.PANEL_LOOKS order).
@@ -1194,9 +1581,11 @@ func _land() -> void:
 		HudStyle.reveal(_fly_piece)
 	_fly_piece = &""
 	piece = &""
-	if landed != GENRE_PIECE and HudStyle.assigned(landed) == HudStyle.IN_PANEL and wants_look():
-		ask_look()   # M64.14: the first piece in the panel: its look first, then the placing goes on
-		return
+	if landed != GENRE_PIECE and HudStyle.assigned(landed) == HudStyle.IN_PANEL:
+		_tell_switch()   # M64.15: no question: the panel's style is the switch on it
+	if landed == GENRE_PIECE and slot_mode and not _slot_told:
+		_slot_told = true
+		_say(SLOT_PLACED, &"happy")
 	if step == ARRANGE:   # M64.3: the pass goes on (the player roams; the CONFIRM once all are placed)
 		_check_ready()
 		queue_redraw()
@@ -1253,8 +1642,9 @@ func player_at() -> Vector2:
 ## places nothing is in yet).
 func _full_layout() -> Dictionary:
 	var dock := Vector2.ZERO
-	if HudStyle.column() and frame.path_kind() != &"":
-		dock = Vector2(414, 252)
+	var kind: StringName = frame.path_kind() if frame.path_kind() != &"" else (preview_kind if slot_mode else &"")
+	if HudStyle.column() and kind != &"":
+		dock = frame.call(&"column_dock_for", kind, false)   # M64.15: the stacked dock's own room
 	return CabinetLayout.layout_for(size, true, HudStyle.layout(), dock)
 
 
@@ -1326,6 +1716,13 @@ func move_buttons() -> Array[Rect2]:
 # --- Input ------------------------------------------------------------------------------------------
 
 func _input(event: InputEvent) -> void:
+	var smb := event as InputEventMouseButton   # M64.15: the switches (the panel's style, the slot's preview)
+	if smb != null and smb.button_index == MOUSE_BUTTON_LEFT:
+		if smb.pressed and switch_press(smb.position):
+			_press(smb.position)
+			return
+		if not smb.pressed and _pressed and step != ARRANGE and step != LAYOUT:
+			_release_press()
 	if step == ARRANGE:   # M64.3: the player roams; only the presses on the pieces are ours
 		_arrange_input(event)
 		return
@@ -1457,11 +1854,16 @@ func _process(delta: float) -> void:
 		_morph_wait -= delta
 		if _morph_wait <= 0.0:
 			_answer_pass()
+	seat_step(delta)   # M64.15: the carried AI reacts (and settles after the drop)
+	body_carried = _carry_body()
+	_sync_preview()
 	if step == ARRANGE:   # M64.3 (P3, P4)
 		_arrange_step(delta)
 		queue_redraw()
 	elif step == LAYOUT:
 		queue_redraw()   # M64.12: the seats' pulse
+	elif step == IDLE and style_switch_on():
+		queue_redraw()
 	if _fly >= 0.0:
 		_fly += delta
 		if _fly >= FLY_S:
@@ -1532,6 +1934,11 @@ func _badge(at: Vector2, label: String, lit: bool) -> void:
 func _draw() -> void:
 	if frame == null:
 		return
+	_draw_step()
+	_draw_switches()
+
+
+func _draw_step() -> void:
 	if step == ARRANGE:
 		_draw_arrange()
 		return
@@ -1634,8 +2041,10 @@ func _draw_arrange() -> void:
 			_text(at, String(PLACE_LABEL.get(w, "")) + ("  (now)" if w == held_from else ""), size,
 					CabinetArt.c(&"gold_hi") if lit else CabinetArt.c(&"mint_hi"))
 	var slots := tray_slots()
-	for p: StringName in slots:
-		_draw_ghost(slots[p], p, 2.0)
+	for p: StringName in slots:   # M64.15: loose where it fell, a little crooked, asking to be picked up
+		draw_set_transform(slots[p], loose_tilt(p))
+		_draw_ghost(Vector2.ZERO, p, 2.0)
+		draw_set_transform(Vector2.ZERO, 0.0)
 	var moving_again := reworking() and held == &"" and _fly < 0.0 and tray.is_empty()
 	if moving_again:   # M64.4: a rework shows what can move: each placed piece in a dashed outline
 		var col := Color(CabinetArt.c(&"mint_hi"), 0.55 + 0.45 * _pulse())
@@ -1645,7 +2054,9 @@ func _draw_arrange() -> void:
 				_dashed_rect(b.grow(5.0 * s), col, maxf(2.0, 2.0 * s), 8.0 * s)
 	if (not tray.is_empty() or moving_again) and held == &"":
 		var v := view_rect()
-		var tip := "drag a piece where you want it (or click it, then a place)"
+		var tip := "they came loose: drag each one where you want it (or click it, then a place)"
+		if slot_mode:
+			tip = "drag the slot where the new gameplay goes (or click it, then a place)"
 		if moving_again:
 			tip = "drag an outlined piece. confirm in the chat."
 		var box := tip_box(tip, size)
@@ -1710,6 +2121,11 @@ func _dashed_rect(r: Rect2, col: Color, w: float, dash: float) -> void:
 		draw_dashed_line(c[i], c[(i + 1) % 4], col, w, dash)
 
 
+## The genre piece's name on its plate: the slot's while no genre is live.
+func _genre_label() -> String:
+	return SLOT_LABEL if slot_mode else String(GENRE_LABEL.get(frame.path_kind(), ""))
+
+
 ## A piece on its own (being placed): a plate holding just it, centred on `at`, `k` times the art px.
 func _draw_ghost(at: Vector2, p: StringName, k: float) -> void:
 	if p == &"":
@@ -1727,7 +2143,7 @@ func _draw_ghost(at: Vector2, p: StringName, k: float) -> void:
 		HudStyle.AMMO:
 			w = HudKit.rounds_size(HudKit.rounds_of(snap)).x + 8
 		GENRE_PIECE:
-			w = 8 + ceili(RailFrame.text_w(String(GENRE_LABEL.get(frame.path_kind(), "")), CabinetLayout.text_px(2, _s() * k), true) / a)
+			w = 8 + ceili(RailFrame.text_w(_genre_label(), CabinetLayout.text_px(2, _s() * k), true) / a)
 	var o := (at - Vector2(w, HudKit.PLATE_H) * a * 0.5).round()
 	HudKit.draw_plate(self, o, w, a)
 	match p:
@@ -1747,5 +2163,5 @@ func _draw_ghost(at: Vector2, p: StringName, k: float) -> void:
 			HudKit.draw_rounds(self, o + Vector2(4, floorf((HudKit.PLATE_H - 1 - HudKit.rounds_size(rr).y) * 0.5)) * a, rr, a)
 		GENRE_PIECE:
 			var size := CabinetLayout.text_px(2, _s() * k)
-			RailFrame.text(self, Vector2(o.x, o.y + (HudKit.PLATE_H * a - size) * 0.5 - a), String(GENRE_LABEL.get(frame.path_kind(), "")),
+			RailFrame.text(self, Vector2(o.x, o.y + (HudKit.PLATE_H * a - size) * 0.5 - a), _genre_label(),
 					size, CabinetArt.c(&"gold"), true, HORIZONTAL_ALIGNMENT_CENTER, w * a)

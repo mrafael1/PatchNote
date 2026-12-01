@@ -60,6 +60,9 @@ const Setup := preload("res://ui/cabinet/hud_setup.gd")
 const STRIP_INSET := 6    ## art px between a strip and the view's edges
 var setup: Control
 var _layout_key := ""
+## M64.15: the genre the slot previews (&"": none; a RailState path kind) and the game's real one.
+var preview_kind: StringName = &""
+var live_kind: StringName = &""
 
 ## M64.3 (PLAN v10.1 0.11.1 decision 4, P2): the game HUD's transform. On a layout pick every part
 ## of the HUD moves into its new shape and place, one after the other, from where it was (the flat
@@ -423,6 +426,11 @@ func _ensure_player_hud() -> void:
 ## the player's HUD follow it.
 func refresh() -> void:
 	super()
+	# M64.15 (owner: the genre's slot is placed before the genres are tried): with no genre live, the
+	# slot previews one genre's pieces from a sample reading (HudSetup sets preview_kind).
+	live_kind = snap.get("path", {}).get("kind", &"")
+	if preview_kind != &"" and live_kind == &"" and on:
+		snap["path"] = GenrePreview.path(preview_kind)
 	if on:
 		_ensure_player_hud()
 		if layout_key() != _layout_key:   # M62b / M62c: the panel, the layout, the genre's place
@@ -687,7 +695,7 @@ func _process(delta: float) -> void:
 	_morph_step(delta)
 	_chat_step(delta)
 	if on and blob != null and is_instance_valid(blob):
-		blob.visible = not cam_hidden()
+		blob.visible = true   # M64.15: P2 shows the real body in the dragged camera (HudSetup moves it)
 
 
 ## M64.13: P2 is seating the AI: its camera is the piece in the player's hand (HudSetup draws it), so
@@ -916,13 +924,22 @@ func genre_strip() -> bool:
 func column_dock() -> Vector2:
 	if not HudStyle.column() or unseated:
 		return Vector2.ZERO
-	match path_kind():
+	return column_dock_for(path_kind(), genre_strip())
+
+
+## M64.15 (owner: a genre piece in a column is stacked): the room path UI `kind` needs in a column, in
+## design px (zero: none there). COL_DOCK_ART wide; as tall as its stack (the docks' own col_h).
+func column_dock_for(kind: StringName, strip: bool) -> Vector2:
+	var w := float(CabinetLayout.COL_DOCK_ART)
+	match kind:
 		&"items":
-			return Vector2(414, 252 + (0 if genre_strip() else 72))
+			var h := auto_dock.col_h() if auto_dock != null else 3 * (AutoPaint.H + 1)
+			return Vector2(w, h + (0 if strip else XP_COL_ROOM)) * CabinetLayout.ART
 		&"hand":
-			return Vector2.ZERO if genre_strip() else Vector2(414, 252)
+			return Vector2.ZERO if strip else Vector2(w, CabinetDock.COL_H) * CabinetLayout.ART
 		&"ammo":
-			return Vector2.ZERO if genre_strip() else Vector2(414, 246)
+			var h2 := survival_dock.col_h() if survival_dock != null else 3 * (CabinetSurvivalDock.H + 2)
+			return Vector2.ZERO if strip else Vector2(w, h2) * CabinetLayout.ART
 	return Vector2.ZERO
 
 
@@ -996,7 +1013,10 @@ func xp_in_panel() -> bool:
 
 ## The art px Auto's cartridges move down in the side column to leave the XP bar its row.
 func xp_room() -> int:
-	return 24 if xp_in_panel() and HudStyle.column(layout.get("layout", &"bottom")) else 0
+	return XP_COL_ROOM if xp_in_panel() and HudStyle.column(layout.get("layout", &"bottom")) else 0
+
+
+const XP_COL_ROOM := 24   ## the folded XP bar over the cartridges in a column (CabinetXp.FOLD_H + 3)
 
 
 ## Where Auto's XP bar goes when it is in the panel ({}: on the view): {mode, at (window px), w
@@ -1007,8 +1027,8 @@ func xp_place() -> Dictionary:
 		return {}
 	var a := art()
 	if HudStyle.column(layout.get("layout", &"bottom")):
-		return {"mode": &"line", "at": Vector2(layout.dock_at) + Vector2(0, CabinetXp.HINT_ROOM) * a,
-				"w": float(CabinetLayout.SIDE_DOCK_ART)}
+		# M64.15: a column is narrow: the bar folds (the plate and the percent over the track), no hint.
+		return {"mode": &"fold", "at": Vector2(layout.dock_at), "w": float(CabinetLayout.COL_DOCK_ART), "no_hint": true}
 	var room: Rect2 = auto_dock.side_room()
 	if room.size.x < 44.0 * a:
 		return {}   # no room beside the cartridges: the bar stays on the view

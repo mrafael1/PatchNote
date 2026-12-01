@@ -155,13 +155,13 @@ func origin() -> Vector2:
 
 
 ## Each cartridge's rect (its whole 41 art px box, the tags' head-room included), by slot id.
-func tile_rects() -> Dictionary:
+func tile_rects(wrap_in := -1) -> Dictionary:
 	var out := {}
 	var a := _a()
 	var o := origin()
 	var x := 0
 	var y := 0
-	var wrap := int(frame.dock_wrap(false))   # M62c: the side column: the passives on a second row
+	var wrap := wrap_in if wrap_in >= 0 else int(frame.dock_wrap(false))   # M62c: the side column: the passives on a second row
 	var ts := tiles()
 	for i in ts.size():
 		var t: Dictionary = ts[i]
@@ -174,6 +174,15 @@ func tile_rects() -> Dictionary:
 		out[int(t.slot)] = Rect2(o + Vector2(x, y) * a, Vector2(w, AutoPaint.H) * a)
 		x += w + GAP
 	return out
+
+
+## M64.15: the cartridges' height in a column, art px (two to a row, the passives on rows of their own).
+func col_h() -> int:
+	var o := origin()
+	var bottom := o.y
+	for r: Rect2 in tile_rects(CabinetLayout.COL_DOCK_ART).values():
+		bottom = maxf(bottom, r.end.y)
+	return maxi(AutoPaint.H, ceili((bottom - o.y) / _a()))
 
 
 ## Slot `slot`'s rect (weapons 0.., passives PASSIVE_BASE..); the level stage flies to it.

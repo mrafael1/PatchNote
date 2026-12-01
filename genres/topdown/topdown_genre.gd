@@ -89,7 +89,7 @@ func build(p_shell: Node) -> void:
 		stages = RunState.session.stage_set()
 	elif RunState.session != null:
 		stages = StageSet.single(RunState.session.arena_def())
-		stages.stage(0).spawn_rate = RunState.session.spawn_rate
+		stages.stage(0).spawn_rate = RunState.session.spawn_rate_for(RunState.session.resolve(&"path"))   # M64.15: per path
 		stages.stage(0).spawn_cap = RunState.session.spawn_cap
 	elif Unlocks.missing_basics().is_empty():
 		stages = StageSet.for_run()
