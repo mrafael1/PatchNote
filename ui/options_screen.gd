@@ -13,7 +13,7 @@ signal closed
 
 const TABS: Array[String] = ["Audio", "Video", "Controls", "Accessibility", "HUD"]
 ## M62c (PLAN v10 0.10.7): the HUD tab's choices (HudStyle's settings).
-const HUD_LAYOUTS: Array[String] = ["Bottom", "Top", "Side column"]
+const HUD_LAYOUTS: Array[String] = ["Bottom", "Top", "Side column", "Left column"]
 const HUD_PLACES: Array[String] = ["As the preset", "On the player", "In the panel", "Top left plate", "Top right plate",
 		"Bottom left plate", "Bottom right plate"]
 const HUD_GENRE: Array[String] = ["Default", "Bottom strip", "In the panel"]
@@ -463,7 +463,7 @@ var _hud_move: Button
 
 
 func _build_hud(page: Control) -> void:
-	_choice(page, 4, "The AI's layout", "hud_layout", HUD_LAYOUTS, [0, 1, 2])
+	_choice(page, 4, "The AI's layout", "hud_layout", HUD_LAYOUTS, [0, 1, 2, 3])
 	_choice(page, 4, "Life", "hud_at_hp", HUD_PLACES, [0, 1, 2, 3, 4, 5, 6])
 	_choice(page, 4, "Kills / timer", "hud_at_count", HUD_PLACES, [0, 1, 2, 3, 4, 5, 6])
 	_choice(page, 4, "Dash", "hud_at_dash", HUD_PLACES, [0, 1, 2, 3, 4, 5, 6])
@@ -518,7 +518,8 @@ func _refresh() -> void:
 				"fps_cap": values = Array(FPS_CAPS)
 				"window_scale": values = Array(SCALES)
 				"text_speed": values = Array(TEXT_SPEEDS)
-				"hud_layout", "hud_genre_ui": values = [0, 1, 2]
+				"hud_layout": values = [0, 1, 2, 3]
+				"hud_genre_ui": values = [0, 1, 2]
 				"hud_at_hp", "hud_at_count", "hud_at_dash", "hud_at_ammo": values = [0, 1, 2, 3, 4, 5, 6]
 			(c as OptionButton).selected = maxi(0, _index_of(values, v))
 	_refresh_shake_note()

@@ -117,6 +117,10 @@ const SIDE_MARQUEE := Rect2(34, 132, 1028, 42)
 const SIDE_VIEW := Rect2(44, 186, 1008, 567)
 const SIDE_COLUMN := Rect2(1096, 120, 440, 660)
 const SIDE_GAP := 10.0             ## between the column's cards
+## M64.13: the gap between a full-height column (SIDE, LEFT) and the cabinet; NONE is the layout before
+## P2 seats the AI (no band, no column: the view under the marquee, the AI in its top-right corner).
+const COLUMN_GAP := 12.0
+const NONE := &"none"
 const SIDE_PAD := Vector2(12, 10)  ## inside the panel card
 ## The path's dock in a deck: its top-left from the deck's (the docks' AT). M64.10: the caption's
 ## room is the dock's now (DOCK_AT_PANEL: right of the vitals panel when it shows).
@@ -151,64 +155,81 @@ static func layout_for(window: Vector2, panel := false, id: StringName = &"botto
 	var out := {"rail": true, "cabinet": true, "s": s, "origin": origin, "px": RailLayout.art_px(s),
 			"art": art_px(s), "layout": id, "chat_k": clampf(chat_k, 0.0, 1.0)}
 	var chat := chat_at(chat_k)
-	var cab := CABINET
-	var marquee := MARQUEE
-	var view := VIEW
-	var deck := DECK
-	if id == &"side":
-		cab = SIDE_CABINET
-		marquee = SIDE_MARQUEE
-		view = SIDE_VIEW
-		deck = Rect2(SIDE_COLUMN.position, Vector2(SIDE_COLUMN.size.x, 0.0))
-	else:
-		if id == &"top":
-			marquee = TOP_MARQUEE
-			view = TOP_VIEW
-			deck = TOP_DECK
-		# The cabinet reaches the tab: the bands stretch, the view stays 16:9 (it is as tall as before,
-		# so it centres in the wider slot). M64.11 (owner): the open chat overlays the cabinet's right
-		# part (the mockup), as on SIDE: nothing moves as it slides.
-		var right := TAB.position.x - TAB_GAP
-		var grow := right - CABINET.end.x
-		cab = Rect2(cab.position, Vector2(cab.size.x + grow, cab.size.y))
-		marquee = Rect2(marquee.position, Vector2(marquee.size.x + grow, marquee.size.y))
-		view = Rect2(view.position, Vector2(view.size.x + grow, view.size.y))
-		deck = Rect2(deck.position, Vector2(deck.size.x + grow, deck.size.y))
+	# M64.13 (owner): the view fills what the border leaves (no 16:9 box, no side margins), the
+	# cabinet reaching the tab. NONE (before P2 seats the AI): the whole screen under the marquee.
+	# SIDE and LEFT: a full-height column on the right or the left, the cabinet beside it.
+	var right := TAB.position.x - TAB_GAP
+	var ring := MARQUEE.position.x - CABINET.position.x                          # 22
+	var cab := Rect2(CABINET.position, Vector2(right - CABINET.position.x, CABINET.size.y))
+	var col := Rect2()
+	if id == HudStyle.SIDE or id == HudStyle.LEFT:
+		col = Rect2(Vector2(right - SIDE_COLUMN.size.x, CABINET.position.y), Vector2(SIDE_COLUMN.size.x, CABINET.size.y))
+		if id == HudStyle.SIDE:
+			cab = Rect2(cab.position, Vector2(col.position.x - COLUMN_GAP - cab.position.x, cab.size.y))
+		else:
+			col.position.x = CABINET.position.x
+			cab = Rect2(Vector2(col.end.x + COLUMN_GAP, cab.position.y), Vector2(right - col.end.x - COLUMN_GAP, cab.size.y))
+	var w := cab.size.x - 2.0 * ring
+	var x := cab.position.x + ring
+	var marquee := Rect2(x, MARQUEE.position.y, w, MARQUEE.size.y)
+	var view := Rect2(x, VIEW.position.y, w, DECK.end.y - VIEW.position.y)   # 78..876: down to where the deck ended
+	var deck := Rect2(Vector2(col.position.x, col.position.y), Vector2(col.size.x, 0.0))
+	match id:
+		&"bottom":
+			view = Rect2(x, VIEW.position.y, w, VIEW.size.y)
+			deck = Rect2(x, DECK.position.y, w, DECK.size.y)
+		&"top":
+			marquee = Rect2(x, TOP_MARQUEE.position.y, w, TOP_MARQUEE.size.y)
+			view = Rect2(x, TOP_VIEW.position.y, w, TOP_VIEW.size.y)
+			deck = Rect2(x, TOP_DECK.position.y, w, TOP_DECK.size.y)
+		NONE:
+			deck = Rect2(x, view.end.y, w, 0.0)
 	var off := deck.position - DECK.position   # everything in the deck moves with it
 	out.frame = RailLayout.map(cab, s, origin)
 	out.marquee = RailLayout.map(marquee, s, origin)
-	out.view = fit_16_9(RailLayout.map(view, s, origin))
+	out.view = RailLayout.map(view, s, origin)
 	out.deck = RailLayout.map(deck, s, origin)
 	out.game = out.view
-	out.k = out.game.size.y / 720.0
+	out.game_px = game_px(out.view.size)
+	out.k = out.game.size.y / float(out.game_px.y)
 	out.plate = (out.view.position + PLATE * s).round()
 	out.tab = RailLayout.map(TAB, s, origin)
 	out.dock_wrap = 0
 	var v: Rect2 = out.view
 	var pad := roundf(BUBBLE_PAD * s)
-	if id == &"side":
-		# The AI in the view's top-right corner, its bubble to its left, the tail on the camera.
+	if id == HudStyle.SIDE or id == HudStyle.LEFT or id == NONE:
+		# The AI in the view's top corner by its column (SIDE, NONE: right; LEFT: left), its bubble
+		# beside it, the tail on the camera.
 		out.cam_on_view = true
-		out.host = Rect2(Vector2(v.end.x - pad - roundf(HOST.size.x * s), v.position.y + pad), (HOST.size * s).round())
-		out.blob = Rect2((out.host as Rect2).position + ((BLOB.position - HOST.position) * s).round(), (BLOB.size * s).round())
+		var hs := (HOST.size * s).round()
 		var bw := roundf(BUBBLE_SIDE_W * s)
-		out.cap = Rect2(Vector2((out.host as Rect2).position.x - roundf(14.0 * s) - bw, v.position.y + pad - roundf(MOOD_OFF.y * s)),
-				Vector2(bw, roundf(BUBBLE.y * s)))
-		var col := SIDE_COLUMN
-		if panel or dock != Vector2.ZERO:
-			var h := SIDE_PAD.y * 2.0 + (VITALS.size.y if panel else 0.0) + dock.y \
-					+ (SIDE_GAP if panel and dock != Vector2.ZERO else 0.0)
-			var card := Rect2(col.position, Vector2(col.size.x, h))
-			out.pdeck = RailLayout.map(card, s, origin)
-			out.deck = out.pdeck
-			if panel:
-				out.vitals = RailLayout.map(Rect2(card.position + SIDE_PAD, VITALS.size), s, origin)
-			out.dock_at = (origin + (card.position + SIDE_PAD + Vector2(0, VITALS.size.y + SIDE_GAP if panel else 0.0)) * s).round()
+		var gap := roundf(14.0 * s)
+		var cy := v.position.y + pad - roundf(MOOD_OFF.y * s)
+		if id == HudStyle.LEFT:
+			out.host = Rect2(Vector2(v.position.x + pad, v.position.y + pad), hs)
+			out.cap = Rect2(Vector2((out.host as Rect2).end.x + gap, cy), Vector2(bw, roundf(BUBBLE.y * s)))
 		else:
-			out.dock_at = (origin + (col.position + SIDE_PAD) * s).round()
-		out.column = RailLayout.map(col, s, origin)
-		out.dock_end = out.column.end.x - roundf(SIDE_PAD.x * s)
-		out.dock_wrap = SIDE_DOCK_ART
+			out.host = Rect2(Vector2(v.end.x - pad - hs.x, v.position.y + pad), hs)
+			out.cap = Rect2(Vector2((out.host as Rect2).position.x - gap - bw, cy), Vector2(bw, roundf(BUBBLE.y * s)))
+		out.blob = Rect2((out.host as Rect2).position + ((BLOB.position - HOST.position) * s).round(), (BLOB.size * s).round())
+		if id == NONE:
+			out.dock_at = (out.deck as Rect2).position
+			out.dock_end = (out.deck as Rect2).end.x
+		else:
+			if panel or dock != Vector2.ZERO:
+				var h := SIDE_PAD.y * 2.0 + (VITALS.size.y if panel else 0.0) + dock.y \
+						+ (SIDE_GAP if panel and dock != Vector2.ZERO else 0.0)
+				var card := Rect2(col.position, Vector2(col.size.x, h))
+				out.pdeck = RailLayout.map(card, s, origin)
+				out.deck = out.pdeck
+				if panel:
+					out.vitals = RailLayout.map(Rect2(card.position + SIDE_PAD, VITALS.size), s, origin)
+				out.dock_at = (origin + (card.position + SIDE_PAD + Vector2(0, VITALS.size.y + SIDE_GAP if panel else 0.0)) * s).round()
+			else:
+				out.dock_at = (origin + (col.position + SIDE_PAD) * s).round()
+			out.column = RailLayout.map(col, s, origin)
+			out.dock_end = out.column.end.x - roundf(SIDE_PAD.x * s)
+			out.dock_wrap = SIDE_DOCK_ART
 	else:
 		out.cam_on_view = false
 		out.host = RailLayout.map(Rect2(HOST.position + off, HOST.size), s, origin)
@@ -232,6 +253,18 @@ static func layout_for(window: Vector2, panel := false, id: StringName = &"botto
 	out.log = out.terminal
 	out.font = text_px(2, s)
 	return out
+
+
+## M64.13 (owner: the view fills the screen): the game's own size (its SubViewport's 2D size) for a
+## view of `view` window px: 720 tall and as wide as the view's shape, never under 1280x720 (a
+## narrow view shows more height instead). Presentation only: the sim never reads it.
+static func game_px(view: Vector2) -> Vector2i:
+	if view.x <= 0.0 or view.y <= 0.0:
+		return Vector2i(1280, 720)
+	var aspect := view.x / view.y
+	if aspect >= 16.0 / 9.0:
+		return Vector2i(roundi(720.0 * aspect), 720)
+	return Vector2i(1280, roundi(1280.0 / aspect))
 
 
 ## M64.11 (owner: the open chat overlays): the part of the view the chat leaves uncovered (window

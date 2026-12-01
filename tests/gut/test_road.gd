@@ -341,7 +341,7 @@ func test_a_no_then_flat_still_works_on_the_flat_desktop() -> void:
 	assert_eq(g.flow_asks.next_fork(), null, "no HUD to place: the chapter ends")
 
 
-func test_the_layout_cards_open_on_the_flat_desktop_and_the_pick_lands_the_frame() -> void:
+func test_the_layout_cards_open_on_the_flat_desktop_and_the_pick_lands_the_frame() -> void:   # M64.13: lands at P2's open
 	if Skins.disabled:
 		pass_test("--skins=off")
 		return
@@ -375,14 +375,17 @@ func test_the_layout_cards_open_on_the_flat_desktop_and_the_pick_lands_the_frame
 	assert_gte(await _until_open(g), 0)
 	assert_eq(g.flow_asks.fork.id, &"fork_hud_base")
 	await wait_process_frames(2)
-	assert_eq(setup.step, HudSetup.LAYOUT, "the layout question comes on the flat desktop")
+	assert_eq(setup.step, HudSetup.LAYOUT, "the layout question comes")
 	assert_true(setup.cam_rect().size.x > 0.0 and not g.choice_row.is_open(), "M64.12: the camera waits for its seat")
-	assert_false(cab.on)
+	# M64.13 (owner): P2 lands the frame as it opens, unseated: the game under the marquee, no border yet.
+	assert_true(cab.on, "P2 lands the frame")
+	assert_true(cab.unseated)
+	assert_eq(cab.layout.layout, CabinetLayout.NONE, "no band, no column before the seat")
 	SaveGame.set_setting("reduce_flashing", true)   # M64.3: no transform here (test_hud_passes plays it)
 	setup.pick_layout(1)
 	await wait_process_frames(3)
 	SaveGame.set_setting("reduce_flashing", false)
-	assert_true(cab.on, "the answer lands the frame, the chat and the mascot")
+	assert_true(cab.on and not cab.unseated, "the seat pops the border")
 	assert_true(Skins.is_on(&"ui_panel") and Skins.is_on(&"mascot"))
 	assert_eq(HudStyle.layout(), HudStyle.TOP)
 	assert_eq(cab.layout.layout, HudStyle.TOP, "in the layout just picked")

@@ -119,7 +119,7 @@ func _on_pickup(kind: StringName, id: StringName) -> void:
 		return
 	var v: Rect2 = frame.layout.view
 	var at := (p as Node2D).get_global_transform_with_canvas().origin
-	flights.append({"icon": icon, "from": v.position + at * (v.size.x / 1280.0), "slot": slot, "label": label, "age": 0.0,
+	flights.append({"icon": icon, "from": v.position + at * float(frame.layout.get("k", v.size.x / 1280.0)), "slot": slot, "label": label, "age": 0.0,
 			"fade": SaveGame.reduce_flashing()})
 
 

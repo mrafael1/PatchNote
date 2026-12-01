@@ -446,6 +446,9 @@ func relayout(window := Vector2.ZERO) -> void:
 	# The viewport first: with stretch off, the container's minimum size is the viewport's, so
 	# shrinking the window (1080p back to the base) would keep the old, larger column.
 	viewport.size = Vector2i(g.size) if _view_size_override == Vector2i.ZERO else _view_size_override
+	# M64.13 (owner: the view fills the screen): the cabinet's view is any shape now; the game shows
+	# as much more world as it is wider (CabinetLayout.game_px). Presentation only: the sim never reads it.
+	viewport.size_2d_override = layout.get("game_px", Vector2i(GAME_SIZE))
 	view.position = g.position
 	view.size = g.size
 	for r: Control in [_glitch, _fade, puffs]:
@@ -501,6 +504,11 @@ func rail_window(on: bool) -> void:
 	Settings.apply()
 	if live:
 		DisplayServer.window_set_position(was_pos + (was_size - DisplayServer.window_get_size()) / 2)
+
+
+## M64.13: the game's own 2D size now (1280x720, or wider in the cabinet's wide view).
+func game_size() -> Vector2:
+	return Vector2(viewport.size_2d_override) if viewport != null else GAME_SIZE
 
 
 ## The game column's rect in this host's coordinates.
@@ -734,8 +742,8 @@ func clear_field(main: Main) -> void:
 	if main == null or not is_instance_valid(main) or not main.is_inside_tree():
 		return
 	var at: Array[Vector2] = []
-	var k := view.size / GAME_SIZE
-	var on_screen := Rect2(Vector2.ZERO, GAME_SIZE)   # Puffs does not clip: off-view leftovers draw no pop
+	var k := view.size / game_size()
+	var on_screen := Rect2(Vector2.ZERO, game_size())   # Puffs does not clip: off-view leftovers draw no pop
 	for g in CLEAR_GROUPS:
 		for n in get_tree().get_nodes_in_group(g):
 			if not main.is_ancestor_of(n) or n.is_queued_for_deletion():

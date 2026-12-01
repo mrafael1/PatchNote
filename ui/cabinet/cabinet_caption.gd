@@ -145,7 +145,7 @@ func tail_side() -> StringName:
 	if frame == null:
 		return &"left"
 	if bool(frame.layout.get("cam_on_view", false)):
-		return &"right"
+		return &"left" if frame.layout.get("layout", &"") == HudStyle.LEFT else &"right"
 	return &"up" if frame.layout.get("layout", &"bottom") == &"top" else &"down"
 
 
@@ -161,7 +161,7 @@ func _draw() -> void:
 	var a: float = frame.art()
 	var sc: float = frame.s()
 	var bub: Rect2 = frame.layout.cap
-	if bool(frame.layout.get("cam_on_view", false)):   # M64.10: SIDE: the camera in the view's corner
+	if bool(frame.layout.get("cam_on_view", false)) and not bool(frame.call(&"cam_hidden")):   # M64.10: SIDE: the camera in the view's corner
 		frame.call(&"_draw_camera", self)
 		frame.call(&"draw_camera_live", self)
 	if not bubble_shown():

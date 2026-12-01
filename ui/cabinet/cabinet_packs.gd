@@ -519,7 +519,9 @@ func _room() -> float:
 
 ## A view point in art px, as window px.
 func _vp(x: float, y: float) -> Vector2:
-	return _view().position + Vector2(x, y) * _a()
+	var v := _view()
+	var drop := maxf(0.0, roundf((v.size.y / _a() - 216.0) * 0.5))   # M64.13: a taller view: the stage in its middle
+	return v.position + Vector2(x, y + drop) * _a()
 
 
 ## The front row is on screen (a pack's own step; not the replace step, the give step or the
@@ -619,7 +621,7 @@ func back_rect(i: int, depth: float) -> Rect2:
 func hit_rects(n: int) -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	var v := _full()
-	var k := 1280.0 / maxf(1.0, v.size.x)
+	var k := 1.0 / maxf(0.001, float(frame.layout.get("k", v.size.x / 1280.0)))   # M64.13: the game may be wider than 1280
 	for i in n:
 		var r := card_rect(i, n)
 		out.append(Rect2((r.position - v.position) * k, r.size * k))

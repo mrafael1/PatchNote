@@ -89,20 +89,31 @@ func _engine_note() -> void:
 
 func test_the_plan_rects_at_the_design_size() -> void:
 	# M64.10 (PLAN v10.5 0.15.4 item 5): the chat closed (a tab on the right edge), the cabinet reaches
-	# the tab, the view 16:9 centred in its slot; open, the chat is 480 wide and the cabinet narrows.
+	# the tab; open, the chat is 480 wide over it. M64.13 (owner): the view fills its slot (no 16:9 box):
+	# the game is as much wider (game_px), at the same height.
 	var l := CabinetLayout.layout_for(Vector2(1600, 900))
 	assert_eq(l.frame, Rect2(12, 12, 1524, 876), "cabinet")
 	assert_eq(l.marquee, Rect2(34, 24, 1480, 42), "marquee")
-	assert_eq(l.view, Rect2(198, 78, 1152, 648), "view")
+	assert_eq(l.view, Rect2(34, 78, 1480, 648), "view")
 	assert_eq(l.deck, Rect2(34, 748, 1480, 128), "deck")
 	assert_eq(l.tab, Rect2(1546, 12, 42, 876), "tab")
 	assert_eq(l.chat, Rect2(1604, 12, 480, 876), "the closed chat, off the right edge")
 	var o := CabinetLayout.layout_for(Vector2(1600, 900), false, &"bottom", Vector2.ZERO, 1.0)
 	assert_eq(o.chat, Rect2(1108, 12, 480, 876), "the open chat")
 	assert_eq(o.frame, l.frame, "M64.11: the cabinet keeps its place under it")
-	assert_eq(o.open_view, Rect2(198, 78, 900, 648), "the view's open part ends 10 px left of the chat")
+	assert_eq(o.open_view, Rect2(34, 78, 1064, 648), "the view's open part ends 10 px left of the chat")
 	assert_eq(l.game, l.view, "the game is the view")
 	assert_almost_eq(float(l.k), 648.0 / 720.0, 0.0001)
+	assert_eq(l.game_px, Vector2i(1644, 720), "M64.13: the game 720 tall, as wide as the view's shape")
+	var n := CabinetLayout.layout_for(Vector2(1600, 900), false, CabinetLayout.NONE)
+	assert_eq(n.view, Rect2(34, 78, 1480, 798), "NONE: the view down to the cabinet's bottom")
+	assert_eq((n.deck as Rect2).size.y, 0.0, "NONE: no band")
+	for id: StringName in [HudStyle.SIDE, HudStyle.LEFT]:
+		var c := CabinetLayout.layout_for(Vector2(1600, 900), false, id)
+		assert_eq((c.column as Rect2).size, Vector2(440, 876), "%s: a full-height column" % id)
+		assert_false((c.column as Rect2).intersects(c.frame), "%s: the column beside the cabinet" % id)
+		assert_true((c.view as Rect2).encloses(c.host), "%s: the camera in the view's corner" % id)
+	assert_lt((CabinetLayout.layout_for(Vector2(1600, 900), false, HudStyle.LEFT).column as Rect2).position.x, 100.0, "LEFT: on the left")
 	assert_eq(float(l.s), 1.0)
 	assert_eq(float(l.art), 3.0, "3 screen px per art px at the design size")
 	assert_eq(CabinetLayout.BASE, Vector2i(1600, 900), "the window base")
@@ -115,7 +126,7 @@ func test_the_view_is_16_9_and_no_piece_overlaps_at_any_window() -> void:
 	for win in WINDOWS:
 		var l := CabinetLayout.layout_for(win, false, &"bottom", Vector2.ZERO, 1.0)   # M64.10: the chat open
 		var view: Rect2 = l.view
-		assert_eq(view.size.x * 9.0, view.size.y * 16.0, "%s: the view is exactly 16:9" % win)
+		assert_almost_eq(float(l.game_px.x) / l.game_px.y, view.size.x / view.size.y, 0.01, "%s: the game has the view's shape" % win)
 		assert_almost_eq(float(l.k), view.size.y / 720.0, 0.0001)
 		var window := Rect2(Vector2.ZERO, win)
 		var parts := {"marquee": l.marquee, "view": l.view, "deck": l.deck}   # M64.11: the open chat overlays
@@ -174,12 +185,9 @@ func test_the_scale_fills_the_window_and_snaps_only_when_cheap() -> void:
 		assert_almost_eq(float(l.art), float(want[win]), 0.0001, "%s: art px" % win)
 		assert_almost_eq(float(l.s), float(want[win]) / 3.0, 0.0001, "%s: s is art / 3" % win)
 		var view: Rect2 = l.view
-		assert_eq(view.size.x * 9.0, view.size.y * 16.0, "%s: the view is exactly 16:9" % win)
-		assert_almost_eq(view.size.x, 1152.0 * float(l.s), 16.0, "%s: the view is 1152 design px wide" % win)
+		assert_almost_eq(view.size.x, 1480.0 * float(l.s), 16.0, "%s: the view is 1480 design px wide" % win)
 		assert_lte(float(l.s), minf(win.x / 1600.0, win.y / 900.0) + 0.0001, "%s: never over the fit" % win)
-	assert_eq((CabinetLayout.layout_for(Vector2(1600, 900)).view as Rect2).size, Vector2(1152, 648))
-	assert_eq((CabinetLayout.layout_for(Vector2(1920, 1080)).view as Rect2).size, Vector2(1376, 774), "1080p: 16 x 86 by 9 x 86")
-	assert_eq((CabinetLayout.layout_for(Vector2(3840, 2160)).view as Rect2).size, Vector2(384, 216) * 7.0)
+	assert_eq((CabinetLayout.layout_for(Vector2(1600, 900)).view as Rect2).size, Vector2(1480, 648))
 	# A window too small for one art px keeps the plain fit (no snap), still 16:9 and inside.
 	var tiny := CabinetLayout.layout_for(Vector2(400, 225))
 	assert_almost_eq(float(tiny.s), 0.25, 0.0001)
@@ -217,7 +225,10 @@ func test_the_cabinet_arrives_with_skin_ui_and_hides_under_a_chapter_card() -> v
 	assert_true(h.layout.get("cabinet", false))
 	assert_eq(h.layout, CabinetLayout.layout_for(win), "the host lays out with the cabinet's layout")
 	assert_eq(h.game_rect(), h.layout.view as Rect2, "the game view sits in the cabinet's screen")
-	assert_eq(h.viewport.size_2d_override, Vector2i(1280, 720), "the sim size never moves")
+	# M64.13 (owner: the view fills the screen): the game shows as much more world as the view is wider
+	# (presentation: the sim never reads the viewport), always 720 tall here.
+	assert_eq(h.viewport.size_2d_override, h.layout.game_px as Vector2i, "the game as wide as the view")
+	assert_eq(h.viewport.size_2d_override.y, 720)
 	assert_false(h.desktop.visible, "the dev desktop hides under it")
 	assert_not_null(cab.glass, "the CRT glass")
 	assert_true(cab.glass.visible)
@@ -309,7 +320,7 @@ func test_the_mouse_maps_into_the_view() -> void:
 		await wait_process_frames(1)
 		var r := h.game_rect()
 		assert_eq(r, CabinetLayout.layout_for(window).view as Rect2)
-		var k := r.size.x / 1280.0
+		var k := r.size.y / 720.0
 		_motion(r.position + Vector2(640, 200) * k)
 		await wait_process_frames(1)
 		assert_false(probe.seen.is_empty(), "the motion reached the game")
@@ -327,11 +338,11 @@ func test_the_mouse_maps_into_the_view() -> void:
 	h.relayout(Vector2(1600, 900))
 	await wait_process_frames(1)
 	probe.seen.clear()
-	_motion(Vector2(1400, 78 + 324))
+	_motion(Vector2(1560, 78 + 324))   # M64.13: the view reaches 1514: over the tab
 	await wait_process_frames(1)
 	assert_eq(probe.seen.size(), 1, "one motion reaches the game (the host's push)")
 	if not probe.seen.is_empty():
-		assert_almost_eq(probe.seen.back().x, 1279.0, 1.5, "clamped to the view's right edge")
+		assert_almost_eq(probe.seen.back().x, h.game_size().x - 1.0, 1.5, "clamped to the view's right edge")
 		assert_almost_eq(probe.seen.back().y, 360.0, 1.5)
 	RunState.set_pause(&"debrief", false)
 	if gut_layer != null:
