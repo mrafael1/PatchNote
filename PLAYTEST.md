@@ -1,3 +1,15 @@
+# Next playtest (G15b): M64.10, the chat tab and the bubble on the arena, on top of M64.9
+
+PLAN 0.15.4 items 5-6 and the booster dock mockup. Start a new game (or `--autostart`) and play past the look (P2's cabinet), then into the Arcade tryout.
+- **The chat is a tab.** Once the cabinet is on, the chat is a slim CHAT tab on the right edge while you play, and the game takes the width. The tab counts the lines said while it is closed. It slides open (about a third of the screen) when the AI asks something (the game pauses), when you press Enter to talk, or when you click the tab; it slides closed when play goes on, on Enter, or when you click the game. With reduce flashing it opens and closes at once. While you place HUD pieces (P3, P4) it stays closed until the CONFIRM. The raw terminal before the look is as before.
+- **The AI's bubble is on the game screen.** Bottom layout: bottom-left of the arena, its camera still in the panel. Top layout: top-left. Side layout: the AI's camera and its bubble in the arena's top-right corner. While the chat is open the bubble steps aside (the chat has the line). When you place HUD pieces that corner is hatched ("no HUD here: the AI talks") and offers no place; a piece that used to sit there moves to the corner across.
+- **Arcade's boosters.** The packs waiting show as boosters with a big count on each ("x1" too): red for plain, gold for gold, side by side. With none waiting, one dimmed booster. Under [F] OPEN ALL, a six-segment kill gauge; it turns gold with a little gold booster at its end when the next pack will melt two plain into a gold. A merge plays as three boosters sliding together, a squash, then a gold pop with sparks (reduce flashing: no sparks, no blink). The pack panel reads "PICK 1" (with a GOLD +3 tag on a gold pack) and "game paused".
+- Minimal and Splat use the same layout in their own style.
+
+One-liners (defaults taken): the open chat pushes the game aside on the bottom and top layouts (the mockup laid it over the game): fine, or overlay? The chat stays shut while you place HUD pieces: fine? A tab click during an ask keeps it open until you click the game or press Enter: fine? The unread count on the tab: keep? The slide (0.22 s): right speed?
+
+---
+
 # Next playtest (G15b): M64.9, the newcomer's road, on top of M69b
 
 PLAN 0.15.4 items 1-4 (your M64.8 Arcade playtest of 2026-12-01). Start a new game (or `--autostart`) and play to the road's end.

@@ -107,6 +107,13 @@ func _hand(cards: Array) -> void:
 		cab.refresh()
 
 
+## M64.10: the stack's tiers as the runner keeps them (plain, gold), and the dock refreshed.
+func _tiers(plain: int, gold: int) -> void:
+	runner.tiers = PackedInt32Array([plain, gold, 0])
+	runner._want = plain + gold
+	cab.refresh()
+
+
 func _stack(n: int) -> void:
 	runner._want = n
 	if cab != null:
@@ -187,10 +194,11 @@ func test_the_dock_shows_the_hand_where_the_modules_were() -> void:
 	cab.refresh()
 	sl = dock.slots()
 	assert_eq([sl[0].state, sl[1].state], [&"idle", &"active"], "the ACTIVE tag follows the active card")
-	# The layout: in the deck, right of the caption, the slots and the package apart.
+	# The layout: in the deck, right of the camera (M64.10: the caption is on the arena now), the
+	# slots and the package apart.
 	var l := cab.layout
 	assert_true((l.deck as Rect2).grow(1.0).encloses(dock.rect()), "the dock in the deck")
-	assert_gt(dock.rect().position.x, (l.cap as Rect2).end.x - 1.0, "right of the caption")
+	assert_gt(dock.rect().position.x, (l.host as Rect2).end.x - 1.0, "right of the camera")
 	assert_false(dock.slot_rect(0).intersects(dock.slot_rect(1)), "slot / slot")
 	assert_false(dock.slot_rect(1).intersects(dock.pack_rect()), "hand / package")
 	assert_false(dock.pack_rect().intersects(dock.call_rect()), "pack / call")
@@ -215,41 +223,62 @@ func test_the_fuse_link_lights_only_when_the_pair_can_fuse() -> void:
 	assert_false(dock.link_lit())
 
 
-func test_the_package_shows_its_badge_gauge_and_call() -> void:
+func test_the_package_shows_its_boosters_counts_and_gauge() -> void:
+	# M64.10 (PLAN v10.5 0.15.4 item 6, the booster dock mockup): a big count on every booster ("x1"
+	# too), gold and plain side by side, the gauge under the call with no text; none waiting: one dim
+	# booster and no count.
 	await _arcade()
 	var dock := cab.dock
 	await _hand([[&"shotgun", 2], [&"laser", 3]])
-	_stack(0)
+	_tiers(0, 0)
 	var pk := dock.package()
 	assert_true(pk.on, "the package is there once packs are")
-	assert_eq(pk.badge, "", "no badge with no pack")
+	assert_eq((pk.boosters as Array).size(), 1, "none waiting: one booster")
+	assert_true(pk.boosters[0].dim, "and it is dimmed")
+	assert_eq(pk.boosters[0].badge, "", "with no count")
 	assert_false(pk.live, "the call sleeps with no pack")
-	assert_eq(pk.queue, "none yet")
 	assert_false(dock.open_all(), "nothing to open")
+	assert_false(pk.has("next") or pk.has("queue") or pk.has("badge"), "no kills-to-next text, no queue line")
 	var every: int = pk.every
 	assert_gt(every, 1)
-	assert_eq(pk.next, "%d kills to next" % (every - int(pk.kills)))
-	# Kills fill the gauge.
+	# Kills fill the gauge (six segments).
 	for i in 2:
 		runner._on_enemy_killed(null, DamageInfo.make(1.0, &"projectile", &"player"))
 	cab.refresh()
 	pk = dock.package()
 	assert_eq(pk.kills, 2, "the gauge counts the kills")
 	assert_eq(pk.lit, floori(6.0 * 2 / every))
-	assert_eq(pk.next, "%d kills to next" % (every - 2))
-	# One pack: the call wakes, no badge yet (the badge says more than one).
-	_stack(1)
+	assert_false(pk.goldy)
+	# One plain: its count says x1, the call wakes.
+	_tiers(1, 0)
 	pk = dock.package()
 	assert_eq(pk.waiting, 1)
-	assert_eq(pk.badge, "")
+	assert_eq((pk.boosters as Array).size(), 1)
+	assert_false(pk.boosters[0].dim)
+	assert_eq(pk.boosters[0].badge, "x1", "a count on one booster too")
+	assert_eq(int(pk.boosters[0].tier), BoosterPack.PLAIN)
 	assert_true(pk.live)
 	assert_eq(pk.call, "[%s] OPEN ALL" % PathRunner.open_key().to_upper())
-	assert_eq(pk.queue, "1 waiting")
-	_stack(3)
+	assert_false(pk.goldy, "one plain: the next does not melt yet")
+	# Two plain: the next pack melts them into a gold, the gauge turns gold.
+	_tiers(BoosterPack.merge_at() - 1, 0)
 	pk = dock.package()
-	assert_eq(pk.badge, "x3", "the red badge counts the stack")
-	assert_eq(pk.stacked, 3)
-	assert_eq(pk.queue, "3 waiting")
+	assert_eq(pk.boosters[0].badge, "x%d" % (BoosterPack.merge_at() - 1))
+	assert_true(pk.goldy, "the gauge turns gold")
+	var plain_w := dock.gauge_rect().size.x
+	_tiers(1, 0)
+	assert_gt(plain_w, dock.gauge_rect().size.x, "the gold gauge has its mini booster at the end")
+	# Gold and plain side by side, each with its own count (gold first).
+	_tiers(1, 2)
+	pk = dock.package()
+	assert_eq((pk.boosters as Array).size(), 2)
+	assert_eq([int(pk.boosters[0].tier), pk.boosters[0].badge], [BoosterPack.GOLD, "x2"])
+	assert_eq([int(pk.boosters[1].tier), pk.boosters[1].badge], [BoosterPack.PLAIN, "x1"])
+	assert_lt(dock.booster_rect(0).end.x, dock.booster_rect(1).position.x, "side by side")
+	assert_gt(dock.badge_rect(0, "x2").size.y, dock.booster_rect(0).size.y * 0.25, "a big count")
+	assert_true(dock.badge_rect(1, "x1").intersects(dock.booster_rect(1)), "on its booster's corner")
+	assert_lt(dock.pack_rect().end.x, dock.call_rect().position.x, "the call right of the boosters")
+	assert_gt(dock.gauge_rect().position.y, dock.call_rect().end.y - 1.0, "the gauge under the call")
 	assert_true((cab.layout.deck as Rect2).grow(1.0).encloses(dock.call_rect()), "the call in the deck")
 
 
@@ -285,8 +314,10 @@ func test_one_press_opens_every_stacked_pack() -> void:
 				assert_lt((rows[k].rects[0] as Rect2).position.y, (rows[0].rects[0] as Rect2).position.y, "higher")
 			assert_eq(packs.more(), maxi(0, left - (CabinetPacks.SHOWN - 1)))
 			assert_eq(packs.more_text(), "+2 more packs waiting" if left == 5 else ("+1 more pack waiting" if left == 4 else ""))
-			assert_eq(packs.header()[0], "%d PACKS · PICK 1 FROM EACH" % n if n > 1 else "PACK · PICK 1")
-			assert_eq(packs.header()[1], "game paused · pack %d of %d" % [rows_seen, n])
+			# M64.10: "PICK 1" (a tier's tag beside it), "game paused", no "pack n of N".
+			assert_eq(packs.header()[0], "PICK 1")
+			assert_eq(packs.header()[1], "game paused")
+			assert_eq(packs.header()[2], "", "a plain pack has no tag")
 			# Only the front row has buttons: one per card, under the cards.
 			assert_eq(panel._buttons.size(), panel.offer.cards.size(), "%d: one button a front card" % n)
 			var hits := packs.hit_rects(panel._buttons.size())

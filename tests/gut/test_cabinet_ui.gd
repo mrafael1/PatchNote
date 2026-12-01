@@ -88,12 +88,18 @@ func _engine_note() -> void:
 # --- Layout ------------------------------------------------------------------------------------
 
 func test_the_plan_rects_at_the_design_size() -> void:
+	# M64.10 (PLAN v10.5 0.15.4 item 5): the chat closed (a tab on the right edge), the cabinet reaches
+	# the tab, the view 16:9 centred in its slot; open, the chat is 480 wide and the cabinet narrows.
 	var l := CabinetLayout.layout_for(Vector2(1600, 900))
-	assert_eq(l.frame, Rect2(12, 12, 1196, 876), "cabinet")
-	assert_eq(l.marquee, Rect2(34, 24, 1152, 42), "marquee")
-	assert_eq(l.view, Rect2(34, 78, 1152, 648), "view")
-	assert_eq(l.deck, Rect2(34, 748, 1152, 128), "deck")
-	assert_eq(l.chat, Rect2(1218, 12, 370, 876), "chat")
+	assert_eq(l.frame, Rect2(12, 12, 1524, 876), "cabinet")
+	assert_eq(l.marquee, Rect2(34, 24, 1480, 42), "marquee")
+	assert_eq(l.view, Rect2(198, 78, 1152, 648), "view")
+	assert_eq(l.deck, Rect2(34, 748, 1480, 128), "deck")
+	assert_eq(l.tab, Rect2(1546, 12, 42, 876), "tab")
+	assert_eq(l.chat, Rect2(1604, 12, 480, 876), "the closed chat, off the right edge")
+	var o := CabinetLayout.layout_for(Vector2(1600, 900), false, &"bottom", Vector2.ZERO, 1.0)
+	assert_eq(o.chat, Rect2(1108, 12, 480, 876), "the open chat")
+	assert_eq(o.frame, Rect2(12, 12, 1086, 876), "the cabinet beside it")
 	assert_eq(l.game, l.view, "the game is the view")
 	assert_almost_eq(float(l.k), 648.0 / 720.0, 0.0001)
 	assert_eq(float(l.s), 1.0)
@@ -106,7 +112,7 @@ func test_the_plan_rects_at_the_design_size() -> void:
 
 func test_the_view_is_16_9_and_no_piece_overlaps_at_any_window() -> void:
 	for win in WINDOWS:
-		var l := CabinetLayout.layout_for(win)
+		var l := CabinetLayout.layout_for(win, false, &"bottom", Vector2.ZERO, 1.0)   # M64.10: the chat open
 		var view: Rect2 = l.view
 		assert_eq(view.size.x * 9.0, view.size.y * 16.0, "%s: the view is exactly 16:9" % win)
 		assert_almost_eq(float(l.k), view.size.y / 720.0, 0.0001)
@@ -126,17 +132,19 @@ func test_the_view_is_16_9_and_no_piece_overlaps_at_any_window() -> void:
 		assert_true(deck.encloses(l.host), "%s: the camera box in the deck" % win)
 		assert_true((l.host as Rect2).encloses(l.blob), "%s: the body in the camera box" % win)
 		# M48.6f: no module strip and no cell (KILLS / HP / DASH are on the player and the corner
-		# plate, every path has its dock); the caption sits right of the camera; the corner plate
-		# starts inside the view.
+		# plate, every path has its dock); the corner plate starts inside the view. M64.10: the caption
+		# and its mood plate are on the arena (bottom-left), the docks start right of the camera.
 		assert_false(l.has("cells"), "%s: no rail module cell" % win)
 		assert_false(l.has("modules") or l.has("module_s"), "%s: no module strip" % win)
 		var cap: Rect2 = l.cap
-		assert_true(deck.encloses(cap), "%s: the caption in the deck" % win)
+		assert_true(view.encloses(cap), "%s: the caption on the arena" % win)
 		assert_false(cap.intersects(l.host), "%s: caption / camera" % win)
-		assert_gt(cap.position.x, (l.host as Rect2).end.x, "%s: the caption is right of the camera" % win)
-		assert_lt(cap.end.x, l.origin.x + (CabinetLayout.DECK.position.x + CabinetSurvivalDock.AT.x) * float(l.s) + 1.0,
-				"%s: the docks start right of the caption" % win)
-		assert_true(deck.has_point(l.mood), "%s: the mood plate in the deck" % win)
+		assert_gt(l.origin.x + (CabinetLayout.DECK.position.x + CabinetSurvivalDock.AT.x) * float(l.s) + 1.0, (l.host as Rect2).end.x,
+				"%s: the docks start right of the camera" % win)
+		assert_true(view.has_point(l.mood), "%s: the mood plate on the arena" % win)
+		var shut := CabinetLayout.layout_for(win)
+		assert_true(window.encloses(shut.tab), "%s: the closed chat's tab inside the window" % win)
+		assert_false((shut.frame as Rect2).intersects(shut.tab), "%s: the tab beside the cabinet" % win)
 		assert_true(view.has_point(l.plate), "%s: the corner plate inside the view" % win)
 		var chat: Rect2 = l.chat
 		# M48.6c: the chat column is one dev-chat (test_cabinet_chat.gd); the terminal's rect is
@@ -467,13 +475,14 @@ func test_the_camera_body_is_bigger_and_stays_in_its_band() -> void:
 				var where := "%s %s panel=%s" % [id, win, panel]
 				var host: Rect2 = l.host
 				var cap: Rect2 = l.cap
-				assert_true((l.deck as Rect2).encloses(host), "%s: the camera box in its band" % where)
 				assert_true(host.encloses(l.blob), "%s: the body in the camera box" % where)
-				assert_false(host.intersects(l.view), "%s: never over the view" % where)
-				assert_gt(cap.position.x, host.end.x, "%s: the bubble right of the camera" % where)
-				assert_true((l.deck as Rect2).encloses(cap), "%s: the bubble in the band" % where)
-				if l.has("vitals") and id != &"side":
-					assert_lt(cap.end.x, (l.vitals as Rect2).position.x, "%s: the bubble before the vitals panel" % where)
-				if id != &"side":
-					assert_lte(cap.end.x, float(l.dock_at.x), "%s: the bubble before the dock" % where)
+				# M64.10: the bubble is on the arena; on SIDE the camera is too (the view's top-right).
+				assert_true((l.view as Rect2).encloses(cap), "%s: the bubble on the arena" % where)
+				assert_false(cap.intersects(host), "%s: bubble / camera" % where)
+				if id == &"side":
+					assert_true((l.view as Rect2).encloses(host), "%s: the camera in the view's corner" % where)
+					assert_lt(cap.end.x, host.position.x + 1.0, "%s: the bubble left of the camera" % where)
+				else:
+					assert_true((l.deck as Rect2).encloses(host), "%s: the camera box in its band" % where)
+					assert_false(host.intersects(l.view), "%s: never over the view" % where)
 				assert_gte(float(l.blob.size.x), 84.0 * 1.2 * float(l.s) - 1.0, "%s: bigger on screen" % where)

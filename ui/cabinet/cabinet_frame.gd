@@ -100,6 +100,41 @@ var levels: CabinetLevels
 var survival_dock: CabinetSurvivalDock
 var pickups: CabinetPickups
 
+## M64.10 (PLAN v10.5 0.15.4 item 5, the chat tab mockup): the chat is a slide-out tab. While the
+## game plays it is closed to the slim tab on the window's right edge (the cabinet takes the width);
+## it slides open (CabinetLayout.CHAT, 30% of the screen) while the AI asks (an ask's cards or its
+## buttons, a debrief's options, the play gate), while the player talks (Enter), or after a click on
+## the tab (`pinned`: a click on the view, Enter or an ask's end closes it), and slides closed when
+## play resumes. It keeps the whole log. SLIDE_S long, eased; instant under reduce flashing. The tab
+## counts the AI's lines said while it was closed (`unread`). Presentation only, real time.
+const SLIDE_S := 0.22
+var chat_k := 0.0       ## the slide now: 0 closed (the tab), 1 open
+var pinned := false     ## the tab was clicked open
+var unread := 0         ## lines the AI said while the chat was closed
+var tab: Control
+var _asked := false     ## an ask held the chat open last frame (its end clears the pin)
+
+
+## The tab on the right edge: a click opens the chat (and its input, where talking is allowed).
+class ChatTab:
+	extends Control
+	var frame: Node
+
+	func _ready() -> void:
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		focus_mode = Control.FOCUS_NONE
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+	func _gui_input(event: InputEvent) -> void:
+		var mb := event as InputEventMouseButton
+		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			frame.call(&"tab_pressed")
+			accept_event()
+
+	func _draw() -> void:
+		frame.call(&"draw_tab", self)
+
 
 ## M48.6f: no rail module in the cabinet (the HUD is on the view, the paths have their docks).
 func _build_modules() -> void:
@@ -117,11 +152,12 @@ func _build_chat() -> void:
 
 func _place_chat(l: Dictionary) -> void:
 	chat_view.call(&"place", l.chat)
+	_place_tab(l)
 
 
 func _exit_tree() -> void:
 	super()
-	for n: Node in [glass, plate, corners, player_hud, packs, xp, levels, pickups, setup]:
+	for n: Node in [glass, plate, corners, player_hud, packs, xp, levels, pickups, setup, cap_box]:
 		if n != null and is_instance_valid(n):
 			n.queue_free()
 	for d: Node in [dock, survival_dock]:   # M62c: a strip's dock is the host's child
@@ -158,20 +194,34 @@ func set_on(want: bool) -> void:
 		packs.visible = on
 	if levels != null and is_instance_valid(levels):
 		levels.visible = on
+	if cap_box != null and is_instance_valid(cap_box):   # M64.10: the host's child now (over the view)
+		cap_box.visible = on
+	if not on:
+		chat_k = 0.0
+		pinned = false
 	_bind_packs()
 
 
-## The caption (in the deck, a child of the frame) and the corner plate (a child of the host,
-## over the view), built on first need; the caption hears every line the terminal says.
+## The caption (M64.10: the AI's bubble on the arena, a child of the host over the view) and the
+## corner plate (a child of the host, over the view), built on first need; the caption hears every
+## line the terminal says (and the tab counts them while the chat is closed).
 func _ensure_parts() -> void:
-	if cap_box == null:
+	if cap_box == null or not is_instance_valid(cap_box):
 		cap_box = Caption.new()
 		cap_box.name = "Caption"
 		cap_box.set(&"frame", self)
-		add_child(cap_box)
+		host.add_child(cap_box)
 		var t: Node = host.get(&"terminal")
 		if t != null and t.has_signal(&"said"):
 			t.connect(&"said", cap_box.say)
+			if not t.is_connected(&"said", _on_said):
+				t.connect(&"said", _on_said)
+		_order_over_view()
+	if tab == null:
+		tab = ChatTab.new()
+		tab.name = "ChatTab"
+		tab.set(&"frame", self)
+		add_child(tab)
 	if dock == null:
 		dock = CabinetDock.new()
 		dock.name = "Dock"
@@ -260,7 +310,7 @@ func _order_over_view() -> void:
 	var at := v.get_index() + 1
 	# M48.6e: the XP bar under the plate, the level stage last. M62c: a dock shown as a strip is
 	# the host's child (over the view), right over the XP bar.
-	for n: Node in [glass, xp, dock, survival_dock, plate, corners, pickups, packs, levels]:
+	for n: Node in [glass, xp, dock, survival_dock, plate, corners, cap_box, pickups, packs, levels]:
 		if n != null and is_instance_valid(n) and n.get_parent() == host:
 			host.move_child(n, at)
 			at = n.get_index() + 1
@@ -377,8 +427,27 @@ func _place_glass() -> void:
 func layout_for(window: Vector2) -> Dictionary:
 	_hud_panel = panel_used()
 	_layout_key = layout_key()
-	var l := CabinetLayout.layout_for(window, _hud_panel, HudStyle.layout(), column_dock())
+	var l := CabinetLayout.layout_for(window, _hud_panel, HudStyle.layout(), column_dock(), slide_k())
+	# M64.10: on BOTTOM the bubble sits over the genre's strip (the hand, the gun, the XP bar).
+	var lift := strip_room() * float(l.art) if l.layout == HudStyle.BOTTOM else 0.0
+	if lift > 0.0:
+		l.cap = Rect2((l.cap as Rect2).position - Vector2(0, lift), (l.cap as Rect2).size)
+		l.mood = Vector2(l.mood) - Vector2(0, lift)
 	return morph_layout(l) if morphing() else l
+
+
+## M64.10: how far the genre's strip on the view's bottom edge rises, in art px (0: no strip).
+func strip_room() -> float:
+	if path_kind() == &"" or not genre_strip():
+		return 0.0
+	match path_kind():
+		&"hand":
+			return CabinetDock.SLOT_H + STRIP_INSET + 4.0
+		&"ammo":
+			return CabinetSurvivalDock.H + STRIP_INSET + 4.0
+		&"items":
+			return 216.0 - CabinetXp.BAR.position.y + CabinetXp.HINT_ROOM
+	return 0.0
 
 
 # --- M64.3 (PLAN v10.1 0.11.1 decision 4): the game HUD's transform -------------------------------
@@ -462,11 +531,15 @@ func morph_layout(to: Dictionary) -> Dictionary:
 				d_from = Rect2(Vector2(fg.position.x, fg.end.y - d_to.size.y), Vector2(fg.size.x, d_to.size.y))
 	l.deck = _lerp_rect(d_from, d_to, k)
 	var off: Vector2 = (l.deck as Rect2).position - d_to.position
-	for key: String in ["cap", "vitals", "pdeck", "column"]:
+	for key: String in ["vitals", "pdeck", "column"]:
 		if l.has(key):
 			var r: Rect2 = l[key]
 			l[key] = Rect2(r.position + off, r.size)
-	for key: String in ["mood", "dock_at"]:
+	# M64.10: the bubble rides the view (it is on the arena now).
+	var voff: Vector2 = (l.view as Rect2).position - (to.view as Rect2).position
+	l.cap = Rect2((to.cap as Rect2).position + voff, (to.cap as Rect2).size)
+	l.mood = Vector2(to.mood) + voff
+	for key: String in ["dock_at"]:
 		if l.has(key):
 			l[key] = Vector2(l[key]) + off
 	if l.has("dock_end"):
@@ -475,6 +548,8 @@ func morph_layout(to: Dictionary) -> Dictionary:
 	k = morph_k(&"camera")
 	var h_to: Rect2 = to.host
 	var h_from: Rect2 = f.get("host", h_to)
+	if bool(to.get("cam_on_view", false)):
+		h_from = Rect2(h_from.position + voff, h_from.size) if not _morph_flat else h_from
 	if _morph_flat:
 		# the desktop's corner mascot sits at the game window's top right
 		h_from = Rect2(Vector2(fg.end.x - h_to.size.x - 8.0, fg.position.y + 8.0), h_to.size)
@@ -490,7 +565,7 @@ func morph_layout(to: Dictionary) -> Dictionary:
 			if f.has(key):
 				l[key] = f[key]
 	else:
-		var parts := CabinetLayout.chat_parts(l.chat, float(l.art), 0, bool(l.get("chat_head", true)))
+		var parts := CabinetLayout.chat_parts(l.chat, float(l.art), 0)
 		l.terminal = parts.messages
 		l.log = l.terminal
 	if _morph_flat:   # the desktop's windows stay drawn under the cabinet until the chat came over
@@ -523,8 +598,8 @@ func _morph_step(delta: float) -> void:
 
 ## M64.3: from the desktop, a part not started is not drawn; the backdrop fades in with the chat.
 func _morph_show() -> void:
-	var groups := {&"view": [glass, plate, corners], &"band": [cap_box, vitals, dock, auto_dock, survival_dock],
-			&"camera": [blob], &"chat": [chat_view]}
+	var groups := {&"view": [glass, plate, corners], &"band": [vitals, dock, auto_dock, survival_dock],
+			&"camera": [blob, cap_box], &"chat": [chat_view, tab]}
 	for part: StringName in groups:
 		var shown := morph_started(part)
 		for n: Variant in groups[part]:
@@ -545,12 +620,156 @@ func covers_desktop() -> bool:
 func _process(delta: float) -> void:
 	super(delta)
 	_morph_step(delta)
+	_chat_step(delta)
 
 
 func _dock(docked: bool) -> void:
 	if docked and morphing() and _morph_flat and not _morph_docked:
 		return   # M64.3: the desktop's mascot and HUD stay until the camera's part of the transform
 	_dock_now(docked)
+
+
+# --- M64.10 (PLAN v10.5 0.15.4 item 5): the chat tab ------------------------------------------------
+
+## The slide as the layout reads it (eased: it starts and lands softly).
+func slide_k() -> float:
+	return smoothstep(0.0, 1.0, chat_k)
+
+
+## The chat is open (or opening).
+func chat_open() -> bool:
+	return chat_k > 0.0
+
+
+## The chat should be open now: the AI asks (a flow ask's cards or buttons, the chat's own options, a
+## debrief, the play gate, the installer), the player talks, or the tab was clicked. A HUD pass that
+## lets the player roam (P3, P4) keeps it closed until its CONFIRM is in the chat.
+func chat_wanted() -> bool:
+	if not on or host == null or not is_instance_valid(host):
+		return false
+	return asks_open() or bool(host.call(&"talking")) or pinned
+
+
+## The AI asks something the chat shows (or the game holds for).
+func asks_open() -> bool:
+	if bool(host.get(&"gate")) or bool(host.get(&"asking_first_run")):
+		return true
+	if chat_view != null and is_instance_valid(chat_view) and not (chat_view.call(&"state").get("choices", []) as Array).is_empty():
+		return true
+	if game == null or not is_instance_valid(game):
+		return false
+	var d: Variant = game.get(&"debrief")
+	if d != null and is_instance_valid(d) and bool((d as Node).call(&"is_open")):
+		return true
+	if not bool(game.call(&"asking")):
+		return false
+	return not (setup != null and is_instance_valid(setup) and setup.get(&"step") == Setup.ARRANGE)
+
+
+## One frame of the slide: toward open while wanted, else closed; the host relayouts as it moves.
+func _chat_step(delta: float) -> void:
+	if not on:
+		return
+	var asking := asks_open()
+	if _asked and not asking:
+		pinned = false   # an ask's end: play resumes, the chat goes back to its tab
+	_asked = asking
+	var want := 1.0 if chat_wanted() else 0.0
+	if want > 0.0:
+		unread = 0
+	if chat_k == want:
+		return
+	if SaveGame.reduce_flashing() or delta <= 0.0:
+		chat_k = want
+	else:
+		chat_k = move_toward(chat_k, want, delta / SLIDE_S)
+	if tab != null:
+		tab.queue_redraw()
+	host.call(&"relayout")
+
+
+## Tests and captures: the chat to `open` at once (no slide).
+func snap_chat(open: bool) -> void:
+	pinned = open and not chat_wanted()
+	chat_k = 1.0 if open else 0.0
+	if open:
+		unread = 0
+	if host != null and is_instance_valid(host):
+		host.call(&"relayout")
+
+
+## A click on the tab: the chat opens with its input where talking is allowed (as Enter does),
+## else it stays open until a click on the view or Enter.
+func tab_pressed() -> void:
+	if not on:
+		return
+	if bool(host.call(&"talk_allowed")):
+		host.call(&"open_talk")
+	else:
+		pinned = true
+
+
+## A click on the game view, or the talk closing: a pinned chat goes back to its tab.
+func unpin() -> void:
+	pinned = false
+
+
+func _on_said(_text: String, _expression: StringName = &"", _priority := 2) -> void:
+	if chat_k < 1.0 and on:
+		unread += 1
+		if tab != null:
+			tab.queue_redraw()
+
+
+func _place_tab(l: Dictionary) -> void:
+	_fade_column(l)
+	if tab == null:
+		return
+	var r: Rect2 = l.get("tab", Rect2())
+	tab.position = r.position
+	tab.size = r.size
+	tab.visible = on and l.get("cabinet", false) and float(l.get("chat_k", 0.0)) < 1.0
+	tab.modulate.a = 1.0 - float(l.get("chat_k", 0.0))
+	tab.queue_redraw()
+
+
+## M64.10: on SIDE the open chat lies over the column, whose docks are the host's children over the
+## view (so over the chat's frame): they fade out as it slides in and back as it goes.
+func _fade_column(l: Dictionary) -> void:
+	var a := 1.0
+	if l.get("layout", &"bottom") == &"side":
+		a = 1.0 - float(l.get("chat_k", 0.0))
+	for n: Variant in [dock, auto_dock, survival_dock, vitals]:
+		if n != null and is_instance_valid(n):
+			(n as CanvasItem).self_modulate.a = a
+
+
+## The tab: the chat's frame, an arrow, CHAT down its length, and the lines not read yet.
+func draw_tab(ci: Control) -> void:
+	if not on or not layout.get("cabinet", false):
+		return
+	var a := art()
+	var r := Rect2(Vector2.ZERO, ci.size)
+	CabinetArt.draw9_rect(ci, &"chat", r, a)
+	var cx := roundf(r.size.x * 0.5)
+	# The arrow (the chat comes from the right).
+	var tip := Vector2(cx - 3.0 * a, 10.0 * a)
+	var arrow := PackedVector2Array([tip, tip + Vector2(5, -4) * a, tip + Vector2(5, 4) * a])
+	ci.draw_colored_polygon(arrow, CabinetArt.c(&"gold"))
+	# CHAT, one letter a row.
+	var size := CabinetLayout.text_px(2, s())
+	var y := 20.0 * a
+	for ch in "CHAT":
+		RailFrame.text(ci, Vector2(0, y), ch, size, CabinetArt.c(&"slip"), true, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		y += 9.0 * a
+	# The lines said since it was last open.
+	if unread > 0:
+		var label := str(mini(unread, 99))
+		var w := ceili((RailFrame.text_w(label, size, true) + 4.0 * a) / a)
+		var chip := Rect2(Vector2(roundf((r.size.x - w * a) * 0.5), y + 3.0 * a), Vector2(w, 10) * a)
+		ci.draw_rect(chip, CabinetArt.c(&"coral"))
+		RailFrame.text(ci, Vector2(chip.position.x, chip.position.y + roundf((chip.size.y - UiTheme.pixel_font().get_height(size)) * 0.5)),
+				label, size, CabinetArt.c(&"ink"), true, HORIZONTAL_ALIGNMENT_CENTER, chip.size.x)
 
 
 # --- M62c (PLAN v10 0.10.7): the layout, the panel, the genre's UI ---------------------------------
@@ -591,7 +810,7 @@ func column_dock() -> Vector2:
 
 
 func layout_key() -> String:
-	return "%s|%s|%s|%s" % [HudStyle.layout(), panel_used(), column_dock(), genre_strip()]
+	return "%s|%s|%s|%s|%s" % [HudStyle.layout(), panel_used(), column_dock(), genre_strip(), path_kind()]
 
 
 ## A dock's top-left in window px. `movable`: it follows the genre's place (a strip on the view's
@@ -784,12 +1003,13 @@ func _draw_chrome(ci: Control) -> void:
 		CabinetArt.draw9_rect(ci, &"scr", view.grow(5 * a), a)
 	if not morph_started(&"band"):
 		return
-	# The deck and the camera box. M62c: on the side layout the deck is the column's host card,
-	# and the panel card (when something is in the panel) is a deck of its own.
-	CabinetArt.draw9_rect(ci, &"deck", layout.deck, a)
-	if layout.has("pdeck"):
+	# The deck and the camera box. M62c: on the side layout the panel card (when something is in
+	# the panel) is a deck of its own. M64.10: there the camera is on the view (the caption draws it).
+	if (layout.deck as Rect2).size.y >= 1.0:
+		CabinetArt.draw9_rect(ci, &"deck", layout.deck, a)
+	if layout.has("pdeck") and layout.pdeck != layout.deck:
 		CabinetArt.draw9_rect(ci, &"deck", layout.pdeck, a)
-	if morph_started(&"camera"):
+	if morph_started(&"camera") and not bool(layout.get("cam_on_view", false)):
 		_draw_camera(ci)
 
 
@@ -799,8 +1019,9 @@ func _camera_floor() -> int:
 	return roundi((layout.host as Rect2).size.y / art()) - 8
 
 
-## The host camera box in the deck: its frame, its floor, its brackets.
-func _draw_camera(ci: Control) -> void:
+## The host camera box in the deck (M64.10: on SIDE in the view's corner): its frame, its floor, its
+## brackets.
+func _draw_camera(ci: CanvasItem) -> void:
 	var a := art()
 	var hb: Rect2 = layout.host
 	CabinetArt.draw9_rect(ci, &"host", hb, a)
@@ -860,10 +1081,17 @@ func _draw_track(ci: Control) -> void:
 					HORIZONTAL_ALIGNMENT_LEFT, -1.0, true)
 			CabinetArt.orn(ci, &"marq_chev_l", Vector2(tx + cw + 3 * a, chev_y), a)
 	# The camera's REC: the dot blinks (steady under reduce flashing), the letters stay.
-	if not morph_started(&"camera"):
+	if not morph_started(&"camera") or bool(layout.get("cam_on_view", false)):
 		return
+	draw_camera_live(ci)
+
+
+## The camera's live parts: the gold ring while the host talks (M48.6b), the REC dot and letters.
+## M64.10: the caption calls it too, with the camera on the view (SIDE).
+func draw_camera_live(ci: CanvasItem) -> void:
+	var a := art()
 	var hb: Rect2 = layout.host
-	if cap_box != null and bool(cap_box.call(&"talking")):
+	if cap_box != null and is_instance_valid(cap_box) and bool(cap_box.call(&"talking")):
 		# M48.6b: the camera lights up while the host talks (a gold ring around the box).
 		CabinetArt.draw9_rect(ci, &"host_talk", hb.grow(2 * a), a)
 		_draw_camera(ci)

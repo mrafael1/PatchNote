@@ -325,14 +325,15 @@ func test_each_style_draws_where_it_says_and_survival_ammo_goes_with_the_dash() 
 	# PANEL: the deck makes room; nothing on the view.
 	cab = await _pixel(h, HudStyle.PANEL)
 	assert_true(cab.layout.has("vitals"), "the layout made the panel's room")
-	assert_lt(cab.layout.cap.size.x, CabinetLayout.layout_for(Vector2(1600, 900)).cap.size.x, "the caption narrower")
+	# M64.10: the caption is on the arena: the panel no longer narrows it.
+	assert_true((cab.layout.view as Rect2).encloses(cab.layout.cap), "the caption on the arena")
 	assert_true(cab.vitals.visible and cab.vitals.shown())
 	assert_false(cab.plate.visible, "no plate on the view")
 	assert_false(cab.corners.visible)
 	var v: Rect2 = cab.layout.vitals
-	var dock_x := CabinetLayout.DECK.position.x + 513.0
+	var dock_x := CabinetLayout.DECK.position.x + CabinetLayout.DOCK_AT_PANEL.x
 	assert_lt(CabinetLayout.VITALS.end.x, dock_x, "left of the dock")
-	assert_gt(CabinetLayout.VITALS.position.x, CabinetLayout.CAPTION_PANEL.end.x, "right of the caption")
+	assert_gt(CabinetLayout.VITALS.position.x, CabinetLayout.HOST.end.x, "right of the camera")
 	assert_gt(v.size.x, 0.0)
 	# Back to ON THE PLAYER: the deck is the caption's again.
 	cab = await _pixel(h, HudStyle.PLAYER)

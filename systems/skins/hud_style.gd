@@ -69,6 +69,12 @@ const _PRESET := {
 	PLATE: {HP: PLATE_TR, COUNT: PLATE_TL, DASH: PLATE_BR, AMMO: PLATE_BR},
 }
 const _VMIRROR := {PLATE_TL: PLATE_BL, PLATE_BL: PLATE_TL, PLATE_TR: PLATE_BR, PLATE_BR: PLATE_TR}
+## M64.10 (PLAN v10.5 0.15.4 item 6): the view's corner the AI's bubble takes on each layout (beside
+## the deck's camera: bottom left on BOTTOM, top left on TOP; the camera itself on SIDE, top right).
+## No piece shows there: a piece whose place it is goes to the corner across (_AWAY), and the
+## placing screen offers it nowhere (open_places).
+const MASCOT_CORNER := {BOTTOM: PLATE_BL, TOP: PLATE_TL, SIDE: PLATE_TR}
+const _AWAY := {PLATE_BL: PLATE_BR, PLATE_BR: PLATE_BL, PLATE_TL: PLATE_TR, PLATE_TR: PLATE_TL}
 
 static var style: StringName = PLAYER
 static var _hidden := {}   ## piece -> true while it is not built (A5 lands it)
@@ -189,9 +195,25 @@ static func clear_places() -> void:
 
 
 ## Where `piece` goes once built: the player's move, else the preset's place on this layout.
+## M64.10: never the AI's corner (that piece goes to the corner across).
 static func assigned(piece: StringName) -> StringName:
 	var m := moved(piece)
-	return m if m != &"" else preset_place(style, piece, layout())
+	var at := m if m != &"" else preset_place(style, piece, layout())
+	return _AWAY[at] if at == blocked() else at
+
+
+## M64.10: the corner the AI's bubble takes on layout `l` (this one by default).
+static func blocked(l: StringName = &"") -> StringName:
+	return MASCOT_CORNER.get(l if l != &"" else layout(), PLATE_BL)
+
+
+## M64.10: the places a piece can be put on this layout (PLACES without the AI's corner).
+static func open_places() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for p in PLACES:
+		if p != blocked():
+			out.append(p)
+	return out
 
 
 ## Where piece `piece` shows now (&"" while it is hidden).

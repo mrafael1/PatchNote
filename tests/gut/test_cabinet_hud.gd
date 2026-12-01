@@ -222,7 +222,7 @@ func test_the_caption_shows_a_line_said_under_a_pick_panel_and_no_bubble_floats(
 	var cab := _pixel(h)
 	var mascot := h.game.mascot
 	var cap := cab.cap_box
-	assert_not_null(cap, "the caption is in the deck")
+	assert_not_null(cap, "the caption is there (on the arena since M64.10)")
 	assert_true(mascot.captioned(), "the cabinet captions the lines")
 	# A pick panel opens (a pack), then the AI speaks.
 	var panel := h.game.ensure_path_runner().panel
@@ -276,8 +276,9 @@ func test_a_long_line_wraps_and_scrolls_in_the_caption() -> void:
 	assert_eq(cap.text_size(), 22, "the pixel font on its grid: 2 screen px per font pixel")
 	assert_eq(cap.max_rows(), 3, "three rows at the design size")
 	var width: float = cap.text_width()
-	# M64.1: 12 design px went to the bigger camera box (CAPTION 318 wide, was 330).
-	assert_almost_eq(width, 303.0, 1.0, "about 318 design px wide")
+	# M64.1: 12 design px went to the bigger camera box (CAPTION 318 wide, was 330). M64.10: the bubble
+	# is on the arena, CabinetLayout.BUBBLE 420 design px wide (its text 405).
+	assert_almost_eq(width, 405.0, 1.0, "about 420 design px wide")
 	var short: PackedStringArray = cap.wrap_rows("Look at you go.", 22, width)
 	assert_eq(short.size(), 1)
 	var long := "One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen " \

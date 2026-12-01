@@ -778,6 +778,11 @@ static func orn(ci: CanvasItem, orn_name: StringName, at: Vector2, size: Vector2
 					at + Vector2(size.x, size.y * 0.85)]), PAPER_WHITE)
 			stroke(ci, PackedVector2Array([at + Vector2(size.x, size.y * 0.15), at + Vector2(0, size.y * 0.5),
 					at + Vector2(size.x, size.y * 0.85)]), HAIR, 1.0, false)
+		&"bub_tail_r":   # M64.10: the SIDE layout's bubble points right, at the camera
+			fill(ci, PackedVector2Array([at + Vector2(0, size.y * 0.15), at + Vector2(size.x, size.y * 0.5),
+					at + Vector2(0, size.y * 0.85)]), PAPER_WHITE)
+			stroke(ci, PackedVector2Array([at + Vector2(0, size.y * 0.15), at + Vector2(size.x, size.y * 0.5),
+					at + Vector2(0, size.y * 0.85)]), HAIR, 1.0, false)
 		&"tail_ai", &"tail_you", &"dv_rule", &"pc_tab", &"marq_cap_l", &"marq_cap_r", &"marq_chev_r", &"marq_chev_l", \
 				&"rivet", &"screw", &"screw_s", &"cab_grain", &"scr_glare", &"crt_scan", &"vignette":
 			return true   # none on paper

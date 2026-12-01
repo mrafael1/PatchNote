@@ -119,10 +119,21 @@ func test_each_layout_keeps_the_view_whole_and_nothing_over_it() -> void:
 				var v: Rect2 = l.view
 				assert_true(Rect2(Vector2.ZERO, w).encloses(v), tag + ": the view in the window")
 				assert_almost_eq(v.size.x / v.size.y, 16.0 / 9.0, 0.02, tag + ": 16:9")
-				for part: String in ["deck", "chat", "host", "cap"]:
+				# M64.10: the chat checked open (closed it is a tab beside the cabinet); the bubble is on
+				# the arena, and on SIDE the camera too.
+				var o := CabinetLayout.layout_for(w, panel, id, Vector2(414, 252) if id == HudStyle.SIDE else Vector2.ZERO, 1.0)
+				var on_view: Array = ["cap", "host"] if id == HudStyle.SIDE else ["cap"]
+				var off_view: Array = ["deck"] if id == HudStyle.SIDE else ["deck", "host"]
+				for part: String in on_view:
+					assert_true(v.encloses(l[part]), "%s: %s on the arena" % [tag, part])
+				for part: String in off_view:
 					assert_true(Rect2(Vector2.ZERO, w).grow(1.0).encloses(l[part]), "%s: %s in the window" % [tag, part])
 					assert_false(v.intersects(l[part]), "%s: %s not over the view" % [tag, part])
-				assert_false((l.chat as Rect2).intersects(l.deck), tag + ": the chat beside the deck")
+				assert_true(Rect2(Vector2.ZERO, w).grow(1.0).encloses(o.chat), tag + ": the open chat in the window")
+				assert_false((o.view as Rect2).intersects(o.chat), tag + ": the open chat not over the view")
+				assert_true(Rect2(Vector2.ZERO, w).grow(1.0).encloses(l.tab), tag + ": the tab in the window")
+				if id != HudStyle.SIDE:
+					assert_false((o.chat as Rect2).intersects(o.deck), tag + ": the open chat beside the deck")
 				assert_eq(l.has("vitals"), panel, tag + ": the panel's room only when used")
 				if panel:
 					assert_false(v.intersects(l.vitals), tag + ": the panel not over the view")
@@ -136,9 +147,11 @@ func test_each_layout_keeps_the_view_whole_and_nothing_over_it() -> void:
 	assert_eq((t.view as Rect2).size, (b.view as Rect2).size, "TOP: the same view size")
 	var s := CabinetLayout.layout_for(w0, true, HudStyle.SIDE, Vector2(414, 252))
 	assert_gt((s.column as Rect2).position.x, (s.view as Rect2).end.x, "SIDE: the column right of the view")
-	for part: String in ["deck", "chat", "host", "cap", "pdeck", "vitals"]:
+	for part: String in ["deck", "pdeck", "vitals"]:
 		assert_true((s.column as Rect2).grow(1.0).encloses(s[part]), "SIDE: %s in the column" % part)
-	assert_false((s.pdeck as Rect2).intersects(s.chat), "SIDE: the panel card under the chat")
+	# M64.10: the AI (camera and bubble) in the view's top-right corner; the open chat lies over the column.
+	for part: String in ["host", "cap"]:
+		assert_true((s.view as Rect2).encloses(s[part]), "SIDE: %s on the arena" % part)
 	assert_false(CabinetLayout.layout_for(w0, false, HudStyle.SIDE).has("pdeck"), "SIDE: no panel card with nothing in it")
 
 
@@ -155,15 +168,17 @@ func test_presets_are_a_start_and_each_piece_moves_on_its_own() -> void:
 	assert_eq(HudStyle.place(HudStyle.HP), HudStyle.ON_PLAYER)
 	assert_eq(HudStyle.plates(), {HudStyle.PLATE_TR: [HudStyle.COUNT, HudStyle.DASH, HudStyle.AMMO]}, "one shared plate")
 	assert_false(HudStyle.panel())
-	# No blocked corner: every piece can go to every place.
+	# M64.10: every piece can go to every place but the AI's corner (BOTTOM: bottom-left), which
+	# sends it to the corner across.
 	for p in HudStyle.PLACED:
 		for where in HudStyle.PLACES:
 			HudStyle.set_place(p, where)
-			assert_eq(HudStyle.place(p), where, "%s -> %s" % [p, where])
+			var want: StringName = HudStyle.PLATE_BR if where == HudStyle.PLATE_BL else where
+			assert_eq(HudStyle.place(p), want, "%s -> %s" % [p, where])
 	# A move outlives a session's boot; a new preset (land) is a new start.
-	HudStyle.set_place(HudStyle.HP, HudStyle.PLATE_BL)
+	HudStyle.set_place(HudStyle.HP, HudStyle.PLATE_TL)
 	HudStyle.apply_session(&"panel")
-	assert_eq(HudStyle.place(HudStyle.HP), HudStyle.PLATE_BL, "the move stays under another preset")
+	assert_eq(HudStyle.place(HudStyle.HP), HudStyle.PLATE_TL, "the move stays under another preset")
 	HudStyle.land(&"panel")
 	for p in HudStyle.PLACED:
 		assert_eq(HudStyle.moved(p), &"", "%s back to the preset" % p)
@@ -179,10 +194,12 @@ func test_top_mirrors_a_presets_corners_and_keeps_a_move() -> void:
 	assert_eq(HudStyle.place(HudStyle.COUNT), HudStyle.PLATE_BL)
 	assert_eq(HudStyle.place(HudStyle.HP), HudStyle.PLATE_BR)
 	assert_eq(HudStyle.place(HudStyle.DASH), HudStyle.PLATE_TR)
+	HudStyle.set_place(HudStyle.COUNT, HudStyle.PLATE_BR)
+	assert_eq(HudStyle.place(HudStyle.COUNT), HudStyle.PLATE_BR, "a piece moved by hand is where the player put it")
 	HudStyle.set_place(HudStyle.COUNT, HudStyle.PLATE_TL)
-	assert_eq(HudStyle.place(HudStyle.COUNT), HudStyle.PLATE_TL, "a piece moved by hand is where the player put it")
+	assert_eq(HudStyle.place(HudStyle.COUNT), HudStyle.PLATE_TR, "M64.10: the AI's corner on TOP (top-left) sends it across")
 	HudStyle.set_layout(HudStyle.SIDE)
-	assert_eq(HudStyle.place(HudStyle.HP), HudStyle.PLATE_TR, "SIDE: as BOTTOM")
+	assert_eq(HudStyle.place(HudStyle.HP), HudStyle.PLATE_TL, "SIDE: as BOTTOM, but the AI's corner (top-right) sends it across")
 	HudStyle.set_layout(&"mascot_in_arena")
 	assert_eq(HudStyle.layout(), HudStyle.SIDE, "an unknown layout changes nothing (the mockup's C is not built)")
 	assert_eq(HudStyle.LAYOUTS.size(), 3, "exactly three layouts")
@@ -246,20 +263,27 @@ func test_a_custom_placement_draws_one_shared_plate_and_the_hearts_on_the_player
 		HudStyle.set_layout(id)
 		var cab := await _pixel(h, HudStyle.PLATE)
 		assert_eq(cab.layout.layout, id, "the cabinet took the layout")
-		assert_eq(cab.corners.items(HudStyle.PLATE_TR), [HudStyle.COUNT, HudStyle.DASH, HudStyle.AMMO] as Array[StringName], String(id))
-		for c: StringName in [HudStyle.PLATE_TL, HudStyle.PLATE_BL, HudStyle.PLATE_BR]:
-			assert_true(cab.corners.items(c).is_empty(), "%s: nothing on %s" % [id, c])
-		var r: Rect2 = cab.corners.plate_rect(HudStyle.PLATE_TR)
+		# M64.10: the AI's corner on SIDE is the top-right: the shared plate goes top-left there.
+		var at: StringName = HudStyle.PLATE_TL if id == HudStyle.SIDE else HudStyle.PLATE_TR
+		assert_eq(cab.corners.items(at), [HudStyle.COUNT, HudStyle.DASH, HudStyle.AMMO] as Array[StringName], String(id))
+		for c: StringName in [HudStyle.PLATE_TL, HudStyle.PLATE_TR, HudStyle.PLATE_BL, HudStyle.PLATE_BR]:
+			if c != at:
+				assert_true(cab.corners.items(c).is_empty(), "%s: nothing on %s" % [id, c])
+		var r: Rect2 = cab.corners.plate_rect(at)
 		assert_true(Rect2(Vector2.ZERO, cab.corners.size).encloses(r), "%s: the plate inside the view" % id)
-		assert_gt(r.position.x, cab.corners.size.x * 0.5)
+		if at == HudStyle.PLATE_TR:
+			assert_gt(r.position.x, cab.corners.size.x * 0.5)
+		else:
+			assert_lt(r.end.x, cab.corners.size.x * 0.5)
 		assert_lt(r.end.y, cab.corners.size.y * 0.5)
 		assert_true(cab.player_hud.hearts_under() or HudStyle.place(HudStyle.HP) == HudStyle.ON_PLAYER, "the hearts ride the player")
 		assert_false(cab.layout.has("vitals"), "%s: no panel, nothing is in it" % id)
 		assert_false(cab.vitals.visible)
-	# Every corner takes a plate, and two plates never overlap.
-	var places := [HudStyle.PLATE_TL, HudStyle.PLATE_TR, HudStyle.PLATE_BL, HudStyle.PLATE_BR]
+	# Every open corner takes a plate (M64.10: not the AI's, bottom-left on BOTTOM), two plates never overlap.
+	var places := [HudStyle.PLATE_TL, HudStyle.PLATE_TR, HudStyle.PLATE_BR]
 	HudStyle.set_layout(HudStyle.BOTTOM)
-	for i in 4:
+	HudStyle.set_place(HudStyle.PLACED[3], HudStyle.ON_PLAYER)
+	for i in 3:
 		HudStyle.set_place(HudStyle.PLACED[i], places[i])
 	var cab2 := await _pixel(h, HudStyle.PLATE)
 	var seen: Array[Rect2] = []

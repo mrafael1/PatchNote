@@ -11,9 +11,13 @@ extends RefCounted
 ## art px is 3.6 screen px). The view is always exactly 16:9 in whole px, so the 1280x720 sim
 ## stretches evenly.
 ##
-## The deck holds the host's camera box at its left (the AI's body inside), then the mood plate
-## and the caption bubble (M48.6b), then the path's dock (M48.6d-f: CabinetDock, CabinetAutoDock,
-## CabinetSurvivalDock place themselves from DECK). KILLS / HP / DASH are on the player and on
+## The deck holds the host's camera box at its left (the AI's body inside), then the path's dock
+## (M48.6d-f: CabinetDock, CabinetAutoDock, CabinetSurvivalDock place themselves from DECK).
+## M64.10 (PLAN v10.5 0.15.4): the mood plate and the caption bubble are on the arena (bottom-left on
+## BOTTOM, top-left on TOP; on SIDE the camera and its bubble take the view's top-right corner, and
+## HudStyle keeps every HUD piece out of that corner). The chat is a slide-out tab: closed, a slim tab
+## on the right edge and the cabinet reaches it; open (an ask, Enter, a tab click), the chat slides in
+## and the cabinet narrows beside it (on SIDE it lies over the column). KILLS / HP / DASH are on the player and on
 ## the view's corner plate. M48.6f: no rail module is built in the cabinet, so the layout gives
 ## no module strip and no cells.
 ##
@@ -32,25 +36,33 @@ const CABINET := Rect2(12, 12, 1196, 876)
 const MARQUEE := Rect2(34, 24, 1152, 42)
 const VIEW := Rect2(34, 78, 1152, 648)
 const DECK := Rect2(34, 748, 1152, 128)
-const CHAT := Rect2(1218, 12, 370, 876)
+## M64.10 (PLAN v10.5 0.15.4 item 5): the chat is a slide-out tab. CHAT is its rect when open (30%
+## of the screen, at the right edge); closed it slides off the right edge and only TAB shows, a
+## slim tab on the edge. BOTTOM and TOP make room for the chat as it slides (the cabinet ends
+## TAB_GAP before the tab or the chat, so the view never goes under it); SIDE's chat slides over its
+## column (the view keeps its place).
+const CHAT := Rect2(1108, 12, 480, 876)
+const TAB := Rect2(1546, 12, 42, 876)
+const TAB_GAP := 10.0
 
-## The deck: the camera box at its left, the body inside it, the caption to its right (the mood
-## plate on the bubble's top edge), the path's dock after.
+## The deck: the camera box at its left, the body inside it, the path's dock after.
 ## M64.1 (owner: "mascot can be a bit bigger on after HUD"): the camera box is 48x38 art px (the
-## mockup's was 44x36) and the body's box 106 design px (it was 84: 26% bigger). The box grew
-## inside the deck (2 art px to its edge), the caption gave up its 12 design px; the dock and
-## the vitals panel keep their place.
+## mockup's was 44x36) and the body's box 106 design px (it was 84: 26% bigger).
+## M64.10 (PLAN 0.15.4 item 6): the caption left the deck: the AI's bubble is on the arena (BUBBLE),
+## beside the camera; the vitals panel and the path's dock moved left into its room.
 const HOST := Rect2(46, 755, 144, 114)
 const BLOB := Rect2(65, 757, 106, 106)
-const CAPTION := Rect2(214, 767, 318, 102)   ## the caption bubble
-const MOOD := Vector2(223, 752)              ## the mood plate's top-left (9 art px tall)
+## M64.10: the bubble on the arena, design px: its size, its gap to the view's edges, the mood
+## plate's offset from its top-left (on its top edge).
+const BUBBLE := Vector2(420, 102)
+const BUBBLE_SIDE_W := 400.0
+const BUBBLE_PAD := 18.0
+const MOOD_OFF := Vector2(9, -15)
 ## The view's corner plate: its top-left inside the view.
 const PLATE := Vector2(30, 30)   # M64.5 (owner): a margin from the view's edge (was 18)
-## M62b (PLAN v10 0.10.3, the PANEL HUD style): the vitals panel in the deck, right of the caption
-## and left of the path's dock (the docks keep their place: Arcade's fills the deck to its end), so
-## the caption gives up the panel's width.
-const VITALS := Rect2(398, 758, 138, 108)
-const CAPTION_PANEL := Rect2(214, 767, 174, 102)
+## M62b (PLAN v10 0.10.3, the PANEL HUD style): the vitals panel in the deck, right of the camera
+## (M64.10: where the caption was) and left of the path's dock.
+const VITALS := Rect2(214, 758, 138, 108)
 ## The chat column's parts, in art px (the mockup's .chat): the frame's ring, the header, the
 ## build log, a pill, the input line and the gaps around them.
 const CHAT_RING := 2
@@ -93,56 +105,74 @@ static func fit_16_9(r: Rect2) -> Rect2:
 
 ## M62c (PLAN v10 0.10.7): the two other layouts, in design px. TOP is BOTTOM with the deck over
 ## the view and the marquee under it. SIDE (the mockup's A) has no deck under the view: a smaller
-## cabinet, and a column holding the host card (a deck 128 tall: the camera and the bubble), the
-## chat (no header of its own) and, when something is in the panel, the panel card at its bottom.
+## cabinet and a column beside it holding the panel card when something is in the panel.
+## M64.10 (PLAN 0.15.4 items 5-6, the chat tab mockup's B): the column no longer holds the camera,
+## the bubble or the chat: the AI sits in the view's top-right corner with its bubble beside it, the
+## chat is the tab's. The cabinet is a little smaller so the column fits left of the tab.
 const TOP_MARQUEE := Rect2(34, 834, 1152, 42)
 const TOP_VIEW := Rect2(34, 174, 1152, 648)
 const TOP_DECK := Rect2(34, 24, 1152, 128)
-const SIDE_CABINET := Rect2(12, 106, 1124, 696)
-const SIDE_MARQUEE := Rect2(34, 118, 1080, 42)
-const SIDE_VIEW := Rect2(38, 172, 1072, 603)
-const SIDE_COLUMN := Rect2(1148, 12, 440, 876)
-const SIDE_DECK := Rect2(1148, 12, 440, 128)
-const SIDE_CAPTION_W := 248.0      ## the bubble beside the camera, to the column's edge
+const SIDE_CABINET := Rect2(12, 120, 1072, 660)
+const SIDE_MARQUEE := Rect2(34, 132, 1028, 42)
+const SIDE_VIEW := Rect2(44, 186, 1008, 567)
+const SIDE_COLUMN := Rect2(1096, 120, 440, 660)
 const SIDE_GAP := 10.0             ## between the column's cards
 const SIDE_PAD := Vector2(12, 10)  ## inside the panel card
-## The path's dock in a deck: its top-left from the deck's (the docks' AT).
-const DOCK_AT := Vector2(513, 3)
+## The path's dock in a deck: its top-left from the deck's (the docks' AT). M64.10: the caption's
+## room is the dock's now (DOCK_AT_PANEL: right of the vitals panel when it shows).
+const DOCK_AT := Vector2(180, 3)
+const DOCK_AT_PANEL := Vector2(334, 3)
 ## The side column's panel card gives a dock this much width, in art px (the docks wrap to it).
 const SIDE_DOCK_ART := 138
+
+
+## M64.10: the chat's rect (design px) at slide `k` (0 closed: just off the right edge; 1 open).
+static func chat_at(k: float) -> Rect2:
+	var x := lerpf(DESIGN.x + 4.0, CHAT.position.x, clampf(k, 0.0, 1.0))
+	return Rect2(Vector2(roundf(x), CHAT.position.y), CHAT.size)
 
 
 ## The layout for a window of `window` px: GameHost's keys (k, game, terminal, font), the keys
 ## the rail's pieces read (rail, s, px, origin, log, blob) and the cabinet's own (cabinet, art,
 ## frame, marquee, view, deck, chat, host, cap, mood, plate).
-## M62b: `panel` (something is in the panel): the caption is narrower and `vitals` is its rect.
+## M62b: `panel` (something is in the panel): `vitals` is its rect.
 ## M62c: `id` is the layout (HudStyle.LAYOUTS: bottom, top, side) and `dock` the size in design
 ## px the path's dock needs in the side column's panel card (zero: none there). More keys:
 ## `layout`; `dock_at` (the dock's top-left when it is in the panel), `dock_end` (the x its hint
-## may reach), `dock_wrap` (its width in art px when it must wrap, else 0); on SIDE `column`,
-## `pdeck` (the panel card, when it shows) and `chat_head` false (the chat has no header).
-static func layout_for(window: Vector2, panel := false, id: StringName = &"bottom", dock := Vector2.ZERO) -> Dictionary:
+## may reach), `dock_wrap` (its width in art px when it must wrap, else 0); on SIDE `column` and
+## `pdeck` (the panel card, when it shows).
+## M64.10: `chat_k` is the chat's slide (0 closed, 1 open): `chat` is where it is now, `tab` the
+## tab on the right edge, `chat_k` read back; `cap` (the bubble) and `mood` are on the view, and
+## `cam_on_view` is true on SIDE (the camera box and the body in the view's top-right corner).
+static func layout_for(window: Vector2, panel := false, id: StringName = &"bottom", dock := Vector2.ZERO, chat_k := 0.0) -> Dictionary:
 	var s := scale_for(window)
 	var origin := ((window - DESIGN * s) * 0.5).round()
 	# `px` is the rail pieces' own art pixel (2 design px, RailLayout); `art` the cabinet's.
 	var out := {"rail": true, "cabinet": true, "s": s, "origin": origin, "px": RailLayout.art_px(s),
-			"art": art_px(s), "layout": id}
+			"art": art_px(s), "layout": id, "chat_k": clampf(chat_k, 0.0, 1.0)}
+	var chat := chat_at(chat_k)
 	var cab := CABINET
 	var marquee := MARQUEE
 	var view := VIEW
 	var deck := DECK
-	var chat := CHAT
-	var cap_w := (CAPTION_PANEL if panel else CAPTION).size.x
-	if id == &"top":
-		marquee = TOP_MARQUEE
-		view = TOP_VIEW
-		deck = TOP_DECK
-	elif id == &"side":
+	if id == &"side":
 		cab = SIDE_CABINET
 		marquee = SIDE_MARQUEE
 		view = SIDE_VIEW
-		deck = SIDE_DECK
-		cap_w = SIDE_CAPTION_W
+		deck = Rect2(SIDE_COLUMN.position, Vector2(SIDE_COLUMN.size.x, 0.0))
+	else:
+		if id == &"top":
+			marquee = TOP_MARQUEE
+			view = TOP_VIEW
+			deck = TOP_DECK
+		# The cabinet reaches the tab (or the sliding chat): the bands stretch, the view stays 16:9
+		# (it is as tall as before, so it centres in the wider slot, and narrows only past it).
+		var right := minf(TAB.position.x, chat.position.x) - TAB_GAP
+		var grow := right - CABINET.end.x
+		cab = Rect2(cab.position, Vector2(cab.size.x + grow, cab.size.y))
+		marquee = Rect2(marquee.position, Vector2(marquee.size.x + grow, marquee.size.y))
+		view = Rect2(view.position, Vector2(view.size.x + grow, view.size.y))
+		deck = Rect2(deck.position, Vector2(deck.size.x + grow, deck.size.y))
 	var off := deck.position - DECK.position   # everything in the deck moves with it
 	out.frame = RailLayout.map(cab, s, origin)
 	out.marquee = RailLayout.map(marquee, s, origin)
@@ -150,42 +180,66 @@ static func layout_for(window: Vector2, panel := false, id: StringName = &"botto
 	out.deck = RailLayout.map(deck, s, origin)
 	out.game = out.view
 	out.k = out.game.size.y / 720.0
-	out.host = RailLayout.map(Rect2(HOST.position + off, HOST.size), s, origin)
-	out.blob = RailLayout.map(Rect2(BLOB.position + off, BLOB.size), s, origin)
-	out.cap = RailLayout.map(Rect2(CAPTION.position + off, Vector2(cap_w, CAPTION.size.y)), s, origin)
-	out.mood = (origin + (MOOD + off) * s).round()
 	out.plate = (out.view.position + PLATE * s).round()
+	out.tab = RailLayout.map(TAB, s, origin)
 	out.dock_wrap = 0
+	var v: Rect2 = out.view
+	var pad := roundf(BUBBLE_PAD * s)
 	if id == &"side":
+		# The AI in the view's top-right corner, its bubble to its left, the tail on the camera.
+		out.cam_on_view = true
+		out.host = Rect2(Vector2(v.end.x - pad - roundf(HOST.size.x * s), v.position.y + pad), (HOST.size * s).round())
+		out.blob = Rect2((out.host as Rect2).position + ((BLOB.position - HOST.position) * s).round(), (BLOB.size * s).round())
+		var bw := roundf(BUBBLE_SIDE_W * s)
+		out.cap = Rect2(Vector2((out.host as Rect2).position.x - roundf(14.0 * s) - bw, v.position.y + pad - roundf(MOOD_OFF.y * s)),
+				Vector2(bw, roundf(BUBBLE.y * s)))
 		var col := SIDE_COLUMN
-		var bottom := col.end.y
 		if panel or dock != Vector2.ZERO:
-			var h := SIDE_PAD.y * 2.0 + (VITALS.size.y if panel else 0.0) + dock.y 					+ (SIDE_GAP if panel and dock != Vector2.ZERO else 0.0)
-			var card := Rect2(col.position.x, col.end.y - h, col.size.x, h)
+			var h := SIDE_PAD.y * 2.0 + (VITALS.size.y if panel else 0.0) + dock.y \
+					+ (SIDE_GAP if panel and dock != Vector2.ZERO else 0.0)
+			var card := Rect2(col.position, Vector2(col.size.x, h))
 			out.pdeck = RailLayout.map(card, s, origin)
+			out.deck = out.pdeck
 			if panel:
 				out.vitals = RailLayout.map(Rect2(card.position + SIDE_PAD, VITALS.size), s, origin)
 			out.dock_at = (origin + (card.position + SIDE_PAD + Vector2(0, VITALS.size.y + SIDE_GAP if panel else 0.0)) * s).round()
-			bottom = card.position.y - SIDE_GAP
 		else:
-			out.dock_at = (origin + (col.end - Vector2(col.size.x - SIDE_PAD.x, SIDE_PAD.y)) * s).round()
-		chat = Rect2(col.position.x, deck.end.y + SIDE_GAP, col.size.x, bottom - deck.end.y - SIDE_GAP)
+			out.dock_at = (origin + (col.position + SIDE_PAD) * s).round()
 		out.column = RailLayout.map(col, s, origin)
 		out.dock_end = out.column.end.x - roundf(SIDE_PAD.x * s)
 		out.dock_wrap = SIDE_DOCK_ART
-		out.chat_head = false
 	else:
+		out.cam_on_view = false
+		out.host = RailLayout.map(Rect2(HOST.position + off, HOST.size), s, origin)
+		out.blob = RailLayout.map(Rect2(BLOB.position + off, BLOB.size), s, origin)
+		# The bubble on the arena beside the camera: its bottom-left corner (BOTTOM), its top-left
+		# (TOP: the mood plate inside the view).
+		var size := (BUBBLE * s).round()
+		var y := v.end.y - pad - size.y if id != &"top" else v.position.y + pad - roundf(MOOD_OFF.y * s)
+		out.cap = Rect2(Vector2(v.position.x + pad, y), size)
 		if panel:
 			out.vitals = RailLayout.map(Rect2(VITALS.position + off, VITALS.size), s, origin)
-		out.dock_at = (origin + (deck.position + DOCK_AT) * s).round()
+		out.dock_at = (origin + (deck.position + (DOCK_AT_PANEL if panel else DOCK_AT)) * s).round()
 		out.dock_end = out.deck.end.x
+	out.mood = ((out.cap as Rect2).position + MOOD_OFF * s).round()
 	out.chat = RailLayout.map(chat, s, origin)
+	out.chat_head = true
 	# M48.6c: the terminal's rect is the chat's messages area (no pill showing); its font is
 	# the chat's text size (the docked input draws at it).
-	out.terminal = chat_parts(out.chat, out.art, 0, id != &"side").messages
+	out.terminal = chat_parts(out.chat, out.art, 0).messages
 	out.log = out.terminal
 	out.font = text_px(2, s)
 	return out
+
+
+## M64.10: the arena's corner the AI's bubble (and on SIDE its camera) takes, in window px, with a
+## small margin, clipped to the view. No HUD piece is placed there (HudStyle.blocked).
+static func mascot_zone(l: Dictionary) -> Rect2:
+	var r: Rect2 = l.get("cap", Rect2())
+	if bool(l.get("cam_on_view", false)):
+		r = r.merge(l.host)
+	r = r.merge(Rect2(Vector2(l.mood), Vector2(1, 1)))
+	return r.grow(roundf(6.0 * float(l.get("s", 1.0)))).intersection(l.view)
 
 
 ## M48.6c: the chat column's parts for the chat rect `chat` (window px) at `art` screen px per

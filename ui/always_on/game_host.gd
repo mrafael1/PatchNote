@@ -396,6 +396,8 @@ func open_talk() -> void:
 func close_talk() -> void:
 	HumanInput.chat_open = false
 	terminal.chat_input.close_talk()
+	if rail != null and rail.has_method(&"unpin"):   # M64.10: the chat tab closes with the talk
+		rail.call(&"unpin")
 
 
 func talking() -> bool:
@@ -1145,6 +1147,10 @@ func _input(event: InputEvent) -> void:
 		open_talk()
 		get_viewport().set_input_as_handled()
 		return
+	# M64.10 (PLAN 0.15.4 item 5): a click on the game view closes a chat the tab opened.
+	var click := event as InputEventMouseButton
+	if click != null and click.pressed and rail != null and rail.get(&"pinned") == true and game_rect().has_point(click.position):
+		rail.call(&"unpin")
 	var motion := event as InputEventMouseMotion
 	if motion == null or game == null:
 		return

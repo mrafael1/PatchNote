@@ -25,6 +25,44 @@ const EPIC_FLASH := "#e3cbff"   ## the dither flash under an epic card
 const DOCK_LINE := "#d9c9e8"    ## the dock: "n kills to next"
 const DOCK_QUEUE := "#ffc0d0"   ## the dock: "n waiting"
 const DOCK_OFF := "#a08cb8"     ## the dock: the call while no pack waits
+## M64.10 (PLAN v10.5 0.15.4, the owner's booster dock mockup): the dock's booster, 16x19, one grid in
+## three palettes (plain red, gold, and dim: no booster waits), its count badge's plates and the kill
+## gauge's segments (teal; gold while the next pack makes a gold).
+const BOOSTER_W := 16
+const BOOSTER_H := 19
+const BOOSTER := [
+	"..oooooooooooo..",
+	".olbdlbdlbdlbdo.",
+	".oooooooooooooo.",
+	".olllbbbbbbbbdo.",
+	".ollbbbbbbbbbdo.",
+	".olbbbbeebbbbdo.",
+	".olbbbeeeebbbdo.",
+	".olbbeeeeeebbdo.",
+	".olbbbeeeebbbdo.",
+	".olbbbbeebbbbdo.",
+	".olbbbbbbbbbbdo.",
+	".olbllbbbbbbbdo.",
+	".obllbbbbbbbbdo.",
+	".olbbbbbbbbbbdo.",
+	".odbbbbbbbbbddo.",
+	".oddddddddddddo.",
+	".oooooooooooooo.",
+	".olbdlbdlbdlbdo.",
+	"..oooooooooooo..",
+]
+const BOOSTER_RAMPS := {
+	&"plain": {"o": "#2a1f3d", "b": "#e8566c", "l": "#ff9aa8", "d": "#a8324a", "e": "#fff6e3"},
+	&"gold": {"o": "#2a1f3d", "b": "#f5c542", "l": "#fff0b8", "d": "#b88a1e", "e": "#ffffff"},
+	&"dim": {"o": "#2a1f3d", "b": "#5a4176", "l": "#6a5290", "d": "#45305c", "e": "#8a76a8"},
+}
+const BADGE_PLAIN := "#e8364f"
+const BADGE_GOLD := "#b88a1e"
+const SEG_TEAL := "#5ee0c0"
+const SEG_GOLD := "#f5c542"
+const SEG_OFF := "#241a37"
+const SEG_EDGE := "#2a1f3d"
+const SEG_EDGE_GOLD := "#6b4f10"
 const ART_W := 58
 const ART_H := 34
 const CARD_W := 72
@@ -165,6 +203,11 @@ static func texture(key: String, make: Callable) -> ImageTexture:
 		t = ImageTexture.create_from_image(make.call())
 		_tex[key] = t
 	return t
+
+
+## M64.10: the dock's booster sprite in `kind`'s palette (&"plain", &"gold", &"dim").
+static func booster_tex(kind: StringName) -> ImageTexture:
+	return grid_tex("booster_%s" % kind, BOOSTER, BOOSTER_RAMPS.get(kind, BOOSTER_RAMPS[&"plain"]))
 
 
 static func grid_tex(key: String, grid: Array, ramp: Dictionary) -> ImageTexture:

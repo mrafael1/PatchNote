@@ -58,6 +58,12 @@ static func platinum_on() -> bool:
 	return RunState.rules != null and RunState.rules.pack_platinum
 
 
+## M64.10: how many packs of one tier melt into one of the next (Tuning.pack_merge_at, at least 2).
+## Pure (the dock's gold gauge reads it: the next pack melts merge_at() - 1 waiting plain ones).
+static func merge_at() -> int:
+	return maxi(2, Tuning.pack_merge_at)
+
+
 ## M64.7: the ranks one pick of a `tier` pack gives (+1, Tuning's +3 / +5); a new card joins at it.
 static func tier_gain(tier: int) -> int:
 	match tier:
