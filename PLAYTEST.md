@@ -1,3 +1,17 @@
+# Next playtest (G15b): M64.8, the start's last fixes, on top of M64.7
+
+The coordinator's replay review of M64.7, with your decisions of 2026-11-30. Start a new game (or `--autostart`) and play to the end of the genre's show.
+- **No road question.** After S3's "three for three" the chat upgrades and the genre's question comes next ("ok. now the game itself. the big question first."). Everyone plays the same order: the genre, the enemies, the look with the HUD passes (and the dash in P3), then the show. An older save that picked "how it looks first" keeps its road.
+- **The look's bug is on screen.** Just before "that's you. why are they all you? fixing!" three enemies appear near you and stand still (they can't hurt you and you can't hurt them) while they look like you, then while they are upside down; after "upside down. they don't mind. i do." they come for you.
+- **The dash lesson waits for you.** In P3 place your life and your kills first; the AI talks about the dash a moment after both are placed (or after 25 s anyway).
+- **No dead air before the show.** Right after IT'S PERFECT the AI answers in the chat ("perfect. let's play.") and the gift comes about 2 s later (it was 14 s, 24 s after a rework).
+- **Auto's gift** opens a normal level-up with three cards (drawn from the shotgun, haste, area and your pistol's upgrade), not a single card.
+- **Arcade's packs only merge to GOLD.** Three gold stay three gold: no platinum (kept for the roguelike). "wait. packs, still closed." now only comes near the end for a pack you left closed at least 10 s.
+
+One-liners (defaults taken): the gameplay order for everyone (not the assets order): fine? "perfect. let's play." is a draft. The bug's enemies stand still while frozen: fine, or should they wander harmlessly? 10 s before the pack nudge, 25 s before the dash lesson gives up waiting: right lengths?
+
+---
+
 # Next playtest (G15b): M64.7, the genre shows taught by play, on top of M64.6
 
 The show after the HUD passes is no longer a rigged demo: you get one small gift, then a real fight of 30-40 enemies, and the AI explains things as they happen. Play it once on each genre if you can (a new game, or `--autostart`).

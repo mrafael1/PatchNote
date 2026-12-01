@@ -174,6 +174,9 @@ var pack_plat_gain := 5           # a platinum pack's pick gives +5 (a new card 
 # A gold or platinum pack's rare weapon weighs this much of a common one's (each such pack also
 # shows at least one rare; on the show's pool a card is rare about 0.45 of the time).
 var pack_tier_rare_weight := 1.5
+# M64.8 (PLAN v10.4 0.15.3 item 6): Arcade's "packs, still closed" nudge waits for a pack held
+# unopened this long (game seconds, unbroken), so a pack just earned is never pointed at.
+var pack_nudge_held_s := 10.0
 # M64.4 (the flow review's D1): in a flow chapter (the genre's show) a pick panel (a pack, a
 # level-up) opens at least this long after the last one closed (game seconds), so the show is not
 # a stream of pauses. Sessions outside the flow (S8-S11, the v6 loop) never wait.

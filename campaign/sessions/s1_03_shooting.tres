@@ -21,6 +21,5 @@ flow = true
 beats = PackedStringArray("b5_again", "b6_gun", "x1_road")
 resume = PackedStringArray("happy: you're back. still in one piece?")
 chat = &"upgrade"
-fork = &"fork_road"
 bump = &"minor"
 notes = PackedStringArray("A chat window", "A level", "Enemies that shoot back")

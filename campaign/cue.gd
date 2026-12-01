@@ -32,6 +32,7 @@ extends RefCounted
 ##                                            session start when it fails (never half-fired)
 ##   "room 2 at 5: ..."  "boss_hp 50: ..."  "level 3: ..."  "picked 1: ..."
 ##   "at 25 [laser]: say ..."                 the weapon a say cue announces (the pool rule)
+##   "at 1.5 [shotgun,haste]: say ..."        M64.8: several at once (Auto's gift: a full offer)
 ##   actions: path <arsenal|auto|survival|off> [<line>], give <weapon> [rank 1-4],
 ##   drop <weapon|ammo|heal> [n], look <take|fork:fork_look[@tier]> [seconds],
 ##   boss <id|fork:fork_boss> [dummy]
@@ -47,6 +48,8 @@ extends RefCounted
 ##   "at 28: skin bug swap 3"       a scripted visual bug: swap | tiles | flip, 0 < s <= 6 (Skins.BUG_MAX)
 ##   "at 1: spawn chaser 1 specimen"  stands still, takes and deals no damage until...
 ##   "at 9: release"                ...every specimen fights
+##   "at 11.5: spawn chaser 3 near specimen"  M64.8: specimens in front of the player (the look's
+##                                  bug: on screen, unhurt, until the release)
 ## M50.1b (Arsenal's fusion, Arsenal depth design 6):
 ##   "answer:path_arsenal at 79: fuse fail"   the misfuse (PathRunner.fuse_fail; skipped
 ##                                            with fewer than 2 cards, logged)
@@ -77,6 +80,7 @@ const WHENS: Array[StringName] = [&"at", &"kills", &"pct", &"hit", &"touch", &"h
 ##   "packs 1: say ..."        Arcade: once n packs were earned (the meter's; the gift is not one)
 ##   "rankups 1: say ..."      Arcade: once n pack picks ranked a held card up
 ##   "unopened 6: point packs" Arcade: packs wait on the stack and the set has <= 6 enemies left
+##                             (M64.8: and the stack has waited Tuning.pack_nudge_held_s unopened)
 ##   "lying 8: point gems"     Auto: 3+ gems have lain on the floor for 8 s, unbroken
 ##   "reload 1: say ..."       Survival: once the held magazine gun emptied (reloading) n times
 ##   "low 1: say ..."          Survival: once a found gun's ammo fell to a third n times
@@ -150,7 +154,7 @@ var seconds := -1.0            ## edit / look: how long it stays (-1: its own du
 var quiet := false             ## edit: no warning of its own (M43.2; another edit's line announced it)
 var cond := ""                 ## a Line condition ("" = always); failing at start drops the cue
 var at_seconds := -1.0         ## room N at s: s seconds after part N starts (-1: at its start)
-var tag: StringName = &""      ## [tag]: the weapon a say cue announces
+var tag: StringName = &""      ## [tag]: the weapon a say cue announces (M64.8: several, "[a,b]")
 var rank := 1                  ## give: the rank (1-4)
 var dummy := false             ## boss: the harmless one
 var specimen := false          ## spawn: stands still and harmless until a `release` (M48b)
@@ -246,8 +250,11 @@ static func parse(p_source: String) -> Cue:
 					c.specimen = true
 				elif words.size() == 4 and words[3] == "near":
 					c.near = true
+				elif words.size() == 5 and words[3] == "near" and words[4] == "specimen":
+					c.near = true   # M64.8: both, in this order
+					c.specimen = true
 				elif words.size() > 3:
-					c.problem = "cue '%s': spawn takes an enemy, a count and optionally 'specimen' or 'near'" % p_source
+					c.problem = "cue '%s': spawn takes an enemy, a count and optionally 'specimen', 'near' or 'near specimen'" % p_source
 				if words.size() >= 3 and c.problem == "":
 					if not words[2].is_valid_int() or words[2].to_int() < 1:
 						c.problem = "cue '%s': bad count" % p_source
@@ -461,8 +468,11 @@ func due(ctx: Dictionary) -> bool:
 		&"rankups":
 			return int(ctx.get("rankups", 0)) >= int(value)
 		&"unopened":
+			# M64.8 (PLAN v10.4 0.15.3 item 6): near the end AND a pack held unopened a real while
+			# (Tuning.pack_nudge_held_s), never one just earned.
 			var left := int(ctx.get("left", -1))
-			return int(ctx.get("stack", 0)) > 0 and left >= 0 and left <= int(value)
+			return int(ctx.get("stack", 0)) > 0 and left >= 0 and left <= int(value) \
+					and float(ctx.get("stack_held", 0.0)) >= Tuning.pack_nudge_held_s
 		&"lying":
 			return float(ctx.get("lying", 0.0)) >= value
 		&"reload":
@@ -486,3 +496,11 @@ func expired(ctx: Dictionary) -> bool:
 	if when == &"evolve_ready":   # M50.4c1: the n-th EVOLVE was already taken
 		return int(ctx.get("evolved", 0)) >= int(value)
 	return when == &"touch" and value > 0.0 and float(ctx.get("clock", 0.0)) >= value
+
+
+## M64.8: the ids a [tag] announces, in order ("[shotgun,haste]": both; "" none).
+func tags() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for t in String(tag).split(",", false):
+		out.append(StringName(t.strip_edges()))
+	return out

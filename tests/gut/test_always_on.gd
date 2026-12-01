@@ -221,20 +221,15 @@ func test_s2s_body_pick_and_s3s_two_forks_take_one_key_each_and_land_on_the_corn
 
 
 ## M63b: S3 asks X1 alone; the dash and its direction are G5's (s1_dash).
-func test_s3_asks_the_road_alone() -> void:
+## M64.8 (PLAN v10.4 0.15.3 item 1): S3 asks nothing (X1 left the flow): its fallback debrief goes on.
+func test_s3_asks_no_road() -> void:
 	var h3 := await _hosted(S3)
 	var d3 := h3.game.debrief
 	d3.input_delay = 0.0
-	h3.game._on_report_ready(&"win")   # M61: with no asks run (the cap's fallback), X1 first
-	for i in 1:
-		d3.finish_lines()
-		assert_eq(d3.phase, DebriefScreen.FORK, "fork %d" % (i + 1))
-		assert_eq(d3.fork().id, [&"fork_road"][i])
-		_key(&"choose_1")
-		await wait_process_frames(1)
-		assert_eq(d3.picks.size(), i + 1)
+	h3.game._on_report_ready(&"win")   # M61: with no asks run (the cap's fallback)
 	d3.finish_lines()
-	assert_eq(d3.choices(), [DebriefScreen.NEXT] as Array[String])
+	assert_ne(d3.phase, DebriefScreen.FORK, "no fork_road card")
+	assert_eq(d3.picks.size(), 0)
 	d3.close()
 
 

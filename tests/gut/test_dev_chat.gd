@@ -157,12 +157,10 @@ func test_s2s_beat_asks_the_body_then_ships_the_chat_named_for_it() -> void:
 	var d := g.debrief
 	d.input_delay = 0.0
 	g._on_report_ready(&"win")
-	for f: StringName in [&"fork_road"]:   # M61: the cap's fallback asks X1 (M63b: alone; the dash is G5's)
-		d.finish_lines()
-		assert_eq(d.fork().id, f)
-		assert_false(h.terminal.is_chat(), "the terminal while it asks")
-		assert_true(d.pick(0))
-	d.finish_lines()
+	# M64.8: the cap's fallback asks nothing (no X1): no debrief; the flow end's patch rows ship the chat.
+	assert_false(d.is_open(), "nothing to ask: no debrief")
+	assert_true(g.flow_over)
+	g._patch_rows()   # once: a no-op when the flow end already said them
 	h.terminal.finish()
 	assert_true(h.terminal.is_chat(), "the chat landed with the patch rows")
 	var rows := h.terminal.rows()
@@ -177,8 +175,6 @@ func test_s2s_beat_asks_the_body_then_ships_the_chat_named_for_it() -> void:
 	assert_eq(h.terminal.chat.avatar_body().id, &"blob")
 	assert_eq(h.terminal.chat_input.placeholder_text, "Talk to Blob...")
 	assert_eq(h.desktop.chat_title(), "dev-chat - Blob")
-	assert_eq(d.choices(), [DebriefScreen.NEXT] as Array[String])
-	d.close()
 
 
 ## M60b: S3's death is a retry with no ask (a flow chapter), so the chat waits for its win.
@@ -312,7 +308,7 @@ func test_a_save_that_finished_s2_before_the_move_gets_the_body_at_its_next_beat
 	d.input_delay = 0.0
 	h.game._on_report_ready(&"win")
 	d.finish_lines()
-	assert_eq(d.fork().id, &"fork_road", "S3's own first (M61: X1)")
+	assert_ne(d.phase, DebriefScreen.FORK, "M64.8: nothing to ask (no X1, no body)")
 	d.close()
 
 

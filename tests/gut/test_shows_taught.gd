@@ -108,8 +108,11 @@ func _rng(s: int) -> RandomNumberGenerator:
 
 # --- Item 8: the merge ------------------------------------------------------------------------
 
+## M64.8 (PLAN v10.4 0.15.3 item 2): platinum only under the roguelike rule (WorldRules.pack_platinum):
+## this test turns it on; test_start_fixes proves gold is the top without it.
 func test_three_packs_melt_into_gold_and_three_gold_into_platinum() -> void:
 	var r := await _arena()
+	RunState.rules.pack_platinum = true
 	assert_eq(Tuning.pack_merge_at, 3)
 	_packs(r, 2)
 	assert_eq(Array(r.tiers), [2, 0, 0], "two plain packs wait")
@@ -143,6 +146,7 @@ func test_the_merge_draws_nothing_and_a_seed_replays_the_stack() -> void:
 
 func test_the_first_merge_line_is_said_once() -> void:
 	var r := await _arena()
+	RunState.rules.pack_platinum = true   # M64.8: the platinum line only under the roguelike rule
 	_packs(r, 3)
 	var line := "you're saving them? at three they melt into gold."
 	assert_eq(r.said.count(line), 1)
@@ -245,6 +249,7 @@ func test_one_press_opens_the_whole_stack_best_tier_first() -> void:
 
 func test_the_chips_and_the_flat_stack_line() -> void:
 	var tiers := PackedInt32Array([2, 1, 1])
+	RunState.rules.pack_platinum = true   # M64.8: gold's dots toward platinum only under the rule
 	var chips := BoosterPack.stack_chips(tiers)
 	assert_eq(chips.map(func(c: Dictionary) -> String: return "%s%d/%d" % [c.tag, c.n, c.dots]),
 			["PLAT1/-1", "GOLD1/1", "PACK2/2"], "best first; dots toward the next merge")
@@ -307,7 +312,8 @@ func test_the_new_cue_times_parse_and_fire_on_their_event() -> void:
 	assert_false(due.call("unopened 6: say a.", {"stack": 0, "left": 3}), "no pack waiting")
 	assert_false(due.call("unopened 6: say a.", {"stack": 2, "left": 9}), "not near the end yet")
 	assert_false(due.call("unopened 6: say a.", {"stack": 2, "left": -1}), "no set")
-	assert_true(due.call("unopened 6: say a.", {"stack": 2, "left": 6}))
+	assert_false(due.call("unopened 6: say a.", {"stack": 2, "left": 6}), "M64.8: a pack just earned")
+	assert_true(due.call("unopened 6: say a.", {"stack": 2, "left": 6, "stack_held": 10.0}))
 	assert_false(due.call("lying 8: say a.", {"lying": 7.9}))
 	assert_true(due.call("lying 8: say a.", {"lying": 8.0}))
 	assert_true(due.call("reload 1: say a.", {"reloads": 1}))

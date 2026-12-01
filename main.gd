@@ -5,7 +5,7 @@ extends Node2D
 ## and hands the run itself to the genre: arena, world, player, camera, spawner and
 ## pacing all live in the Genre node it builds. It never branches on a genre id.
 
-const BUILD := "M64.7"
+const BUILD := "M64.8"
 ## M47.5b: menu_quit's target before the front door: the app itself (no start screen to go to).
 const QUIT_GAME := "quit"
 
@@ -842,6 +842,11 @@ func _on_ask_closed(f: Fork, c: Change) -> void:
 		chat_ask.close(chat_ask.labels.find(chat_label(c)))   # M64.3: the chat's row reads the answer
 	elif host != null and not (f != null and f.confirm):   # M64.3: P2's card already said its layout
 		host.terminal.you_said(flow_asks.title_of(c).to_lower())   # M63a: G2's genre card says the genre
+	# M64.8 (PLAN v10.4 0.15.3 item 4): IT'S PERFECT gets its answer in the chat at once, so the last
+	# ask's question does not sit in the bubble until the show's first line. Speech only, a live host.
+	if f != null and f.id == HudBeats.CHECK and c != null and c.take != null and c.take.id == &"perfect" \
+			and host != null and is_instance_valid(host) and not host.tools and host.terminal != null:
+		host.terminal.type_line(Line.make(HudBeats.PERFECT_LINE, &"happy"))
 	if player != null and is_instance_valid(player) and player.get(&"input") is HumanInput:
 		(player.get(&"input") as HumanInput).require_fresh_press()   # the confirm's click never fires
 

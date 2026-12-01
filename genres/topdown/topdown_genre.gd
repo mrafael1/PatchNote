@@ -441,13 +441,17 @@ func spawn_specimens(archetype: StringName, count: int) -> bool:
 ## NEAR_TILES from it towards the arena's middle (SPECIMEN_GAP apart across), each on the nearest
 ## reachable tile centre, no jitter, no RNG. They fight at once (not specimens). Far enough that a
 ## bomber does not light its fuse on arrival, near enough to stay in view.
+## M64.8 (`spawn <enemy> <n> near specimen`): `specimen` makes them specimens (a walker only): they
+## stand there unhurt and harmless until release_specimens() (the look's bug, seen on them).
 const NEAR_TILES := 6.0
 
 
-func spawn_near(archetype: StringName, count: int) -> bool:
+func spawn_near(archetype: StringName, count: int, specimen := false) -> bool:
 	var v := EnemyDB.variant(archetype)
 	var base := v.base if v != null else archetype
 	if not Spawner.SCENES.has(base) or player == null or not is_instance_valid(player):
+		return false
+	if specimen and not base in SessionDef.SPECIMEN_BASES:
 		return false
 	var t := Tuning.TILE
 	var from := player.global_position
@@ -457,6 +461,8 @@ func spawn_near(archetype: StringName, count: int) -> bool:
 	for i in count:
 		var want := from + dir * NEAR_TILES * t + across * SPECIMEN_GAP * t * (i - (count - 1) * 0.5)
 		var params := {&"from_spawner": true}
+		if specimen:
+			params[&"specimen"] = true
 		if v != null:
 			params.merge({&"variant": v.id, &"size_mult": v.scale, &"hp_mult": v.hp_mult})
 		RunState.spawn(Spawner.SCENES[base], _nearest_open_tile(want), params)

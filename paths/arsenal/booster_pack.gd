@@ -52,6 +52,12 @@ const TIER_NAMES: Array[String] = ["pack", "gold", "platinum"]
 const TIER_TAGS: Array[String] = ["", "GOLD", "PLAT"]
 
 
+## M64.8 (PLAN v10.4 0.15.3 item 2): gold melts on into platinum only under the rule a future
+## roguelike augment turns on (WorldRules.pack_platinum); in the campaign gold is the top tier.
+static func platinum_on() -> bool:
+	return RunState.rules != null and RunState.rules.pack_platinum
+
+
 ## M64.7: the ranks one pick of a `tier` pack gives (+1, Tuning's +3 / +5); a new card joins at it.
 static func tier_gain(tier: int) -> int:
 	match tier:
@@ -77,7 +83,8 @@ static func stack_chips(tiers: PackedInt32Array) -> Array[Dictionary]:
 	var at := maxi(2, Tuning.pack_merge_at)
 	for t in range(mini(tiers.size(), 3) - 1, -1, -1):
 		if tiers[t] > 0:
-			out.append({"tier": t, "n": tiers[t], "dots": tiers[t] if t < PLAT else -1, "of": at,
+			var top := PLAT if platinum_on() else GOLD   # M64.8: no dots past the top tier
+			out.append({"tier": t, "n": tiers[t], "dots": tiers[t] if t < top else -1, "of": at,
 					"tag": "PACK" if t == PLAIN else TIER_TAGS[t]})
 	return out
 

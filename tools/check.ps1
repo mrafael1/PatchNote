@@ -245,8 +245,9 @@ if ($BotRuns) {
     if ($camp.Text -match 'pick=mascot_') { $failures += 'bot_campaign: fork_mascot was asked' }
     # M61: S3 (B6's chapter) asks on its empty arena, as choice cards: X1's road first, then the dash.
     # M63b: the dash moved to G5 (s1_dash, checked above): S3 asks X1 alone.
-    if ($camp.Text -notmatch '\[botrun\] session=s1_03_shooting .*pick=road_(assets|gameplay) ') { $failures += 'bot_campaign: S3 did not ask fork_road alone' }
-    if ($camp.Text -notmatch '"road_(assets|gameplay)"') { $failures += 'bot_campaign: the save shipped no road' }
+    # M64.8 (PLAN v10.4 0.15.3 item 1): X1 left the flow: S3 asks nothing, the save ships no road.
+    if ($camp.Text -match '\[botrun\] session=s1_03_shooting .*pick=road_') { $failures += 'bot_campaign: S3 asked fork_road (M64.8: no road question)' }
+    if ($camp.Text -match '"road_(assets|gameplay)"') { $failures += 'bot_campaign: the save shipped a road (M64.8: no road question)' }
     if ($camp.Text -notmatch '"dash_classic"') { $failures += 'bot_campaign: the save shipped no basic dash (M64.6: taught in P3)' }
     if ($camp.Text -match '"dashdir_(aim|move)"') { $failures += 'bot_campaign: the save shipped a dash direction (M64.6: no aim question)' }
     $campMortal = Invoke-Godot 'bot_campaign_mortal' '--fixed-fps 60 -s tools/bot_runs.gd -- --campaign --answer=fork_path=path_survival 2'
@@ -393,8 +394,9 @@ if ($BotRuns) {
     # glitches in s1_map and s1_dash): no G2 (s1_genre), the look without the frame (s1_look), the show's
     # packs open (s1_genre_show), plus s1_look_late: ref_m64_2 (every other line kept).
     # M64.7: the show is natural play with a gift, tips and nudges (s1_genre_show), and the chain
-    # plays it: ref_m64_7 (every other line kept).
-    $shell =Invoke-Godot 'hash_shell_campaign' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --shell --compare=.check/ref_m64_7/campaign_hash.jsonl 1 2'
+    # plays it: ref_m64_7 (every other line kept). M64.8: no road question (S3), the look's bug on
+    # specimens (s1_look, s1_look_late), the show's gift on time and Auto's full offer: ref_m64_8.
+    $shell =Invoke-Godot 'hash_shell_campaign' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --shell --compare=.check/ref_m64_8/campaign_hash.jsonl 1 2'
     Test-Errors 'hash_shell_campaign' $shell
     if ($shell.Text -notmatch '\[runhash\] summary: campaign shell, 28 runs, 0 failures') { $failures += 'hash_shell_campaign: hosted campaign hashes differ' }
     # M47.6c2: S0-S6 chained in one host with the carried start (the chain ref, born in M47.6c2).
@@ -407,8 +409,8 @@ if ($BotRuns) {
     # the three items in each seed's G2 order, S4 passed by: ref_m63b. M63c: G6 in each seed's G2 slot,
     # the items' lines at play pace: ref_m63c. M64.2: the fixed road (the dash, the enemies, the look
     # before the show on the gameplay seed; no map, no S4): ref_m64_2.
-    if (Test-Path (Join-Path $root '.check/ref_m64_7/chain_hash.jsonl')) {
-    $chainHash = Invoke-Godot 'hash_chain' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --chain --compare=.check/ref_m64_7/chain_hash.jsonl 1 2'
+    if (Test-Path (Join-Path $root '.check/ref_m64_8/chain_hash.jsonl')) {
+    $chainHash = Invoke-Godot 'hash_chain' '--fixed-fps 60 -s tools/run_hash.gd -- --campaign --chain --compare=.check/ref_m64_8/chain_hash.jsonl 1 2'
     Test-Errors 'hash_chain' $chainHash
     if ($chainHash.Text -notmatch '\[runhash\] summary: campaign chain, 22 runs, 0 failures') { $failures += 'hash_chain: the chained Stage 1 hashes differ' }
     }

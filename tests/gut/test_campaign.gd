@@ -664,8 +664,9 @@ func test_a_death_offers_retry_and_move_on() -> void:
 ## A Space tap meant for the line before the cards cannot press the focused card: the
 ## cards wait input_delay like the buttons (M42.1 review).
 func test_the_cards_ignore_a_press_right_after_they_show() -> void:
-	var game := await _game(&"s1_03_shooting")
-	game.run_loop.goal_clock = 120.0
+	# M64.8: S3 asks nothing now; G5's chapter (s1_dash, off the road) still has a fallback debrief that asks.
+	var game := await _game(&"s1_dash")
+	game.run_loop.goal_clock = 150.0
 	await wait_physics_frames(int(Tuning.report_delay * 60) + 5)
 	var d := game.debrief
 	d.input_delay = 0.0
