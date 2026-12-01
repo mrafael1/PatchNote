@@ -49,7 +49,7 @@ static func press(lo: Loadout) -> StringName:
 		w.reload_try = &"perfect"
 		w.reload_left = 0.0
 		w.reload_ticks = -1
-		w.mag_left = w.def.magazine
+		w.mag_left = w.magazine()
 		w.hot_left = Tuning.hot_rounds
 		lo.perfect_reloads += 1
 	else:

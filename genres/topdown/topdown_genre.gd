@@ -18,6 +18,8 @@ var turn_clock: TurnClock
 var run_loop: RunLoop
 var stages: StageSet
 var hot_edges: HotEdges
+## M68 (PLAN 0.12): the road of rooms and doors, in a session that lists `doors` (null otherwise).
+var door_road: DoorRoad
 
 
 ## World nodes a stage change keeps where they are (the player is always kept).
@@ -121,7 +123,7 @@ func build(p_shell: Node) -> void:
 
 	var rig := CameraRig.new()
 	rig.target = player
-	rig.set_bounds(arena.bounds)
+	rig.set_bounds(arena.camera_bounds())
 	add_child(rig)
 	rig.make_current()
 	camera = rig
@@ -196,6 +198,13 @@ func begin_run() -> void:
 			run_loop.part_rate = session.part_rate    # M51: S11's part 3 at x0.8
 		shell.director.enabled = false
 	run_loop.begin()
+	if session != null and not session.doors.is_empty():
+		# M68: the doors hold the session's clear ending until the road is done.
+		door_road = DoorRoad.new()
+		door_road.name = "DoorRoad"
+		add_child(door_road)
+		door_road.setup(self, session)
+		run_loop.hold_goal(&"doors", true)
 	var missing := Unlocks.missing_basics()
 	if session == null and not missing.is_empty():
 		# A build that misses a basic (PLAN v5 4.8) plays a short smoke test: no prompts.
@@ -307,7 +316,7 @@ func rebuild_arena(def: ArenaDef) -> void:
 		player.global_position = arena.player_start
 	var rig := camera as CameraRig
 	if rig != null:
-		rig.set_bounds(arena.bounds)
+		rig.set_bounds(arena.camera_bounds())
 
 
 ## The stage is over: its enemies, shots and patch leftovers go; the player stays.
@@ -329,7 +338,7 @@ func _on_stage_starting(_index: int, stage: StageDef) -> void:
 		player.global_position = arena.player_start
 	player.velocity = Vector2.ZERO
 	var rig := camera as CameraRig
-	rig.set_bounds(arena.bounds)
+	rig.set_bounds(arena.camera_bounds())
 	rig.global_position = player.global_position
 	rig.reset_smoothing()
 	for node in get_tree().get_nodes_in_group(FOLLOW_GROUP):
@@ -479,6 +488,34 @@ func spawn_near(archetype: StringName, count: int, specimen := false) -> bool:
 			params.merge({&"variant": v.id, &"size_mult": v.scale, &"hp_mult": v.hp_mult})
 		RunState.spawn(Spawner.SCENES[base], _nearest_open_tile(want), params)
 	return true
+
+
+## M68 (the doors' rooms): one `archetype` at `at` (the nearest open tile), `size` and `hp` times
+## the usual. No RNG. It fights at once. False for an unknown enemy.
+func spawn_at(archetype: StringName, at: Vector2, size := 1.0, hp := 1.0) -> bool:
+	var v := EnemyDB.variant(archetype)
+	var base := v.base if v != null else archetype
+	if not Spawner.SCENES.has(base):
+		return false
+	var params := {&"from_spawner": true}
+	if v != null:
+		params.merge({&"variant": v.id, &"size_mult": v.scale * size, &"hp_mult": v.hp_mult * hp})
+	elif size != 1.0 or hp != 1.0:
+		params.merge({&"size_mult": size, &"hp_mult": hp})
+	RunState.spawn(Spawner.SCENES[base], _nearest_open_tile(at), params)
+	return true
+
+
+## M68: the player stands at `at` now (a door walked through), still, the camera on it.
+func place_player(at: Vector2) -> void:
+	if not is_instance_valid(player):
+		return
+	player.global_position = _nearest_open_tile(at)
+	player.velocity = Vector2.ZERO
+	var rig := camera as CameraRig
+	if rig != null:
+		rig.global_position = player.global_position
+		rig.reset_smoothing()
 
 
 ## The centre of the reachable tile nearest `p` (rings of growing radius, row-major).

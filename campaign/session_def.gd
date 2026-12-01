@@ -202,6 +202,13 @@ const STAGE_SETS_DIR := "res://levels/stages/"
 ## the answer, of `say`, `spawn` (no specimen) and `layout <part>` only. A change not listed adds
 ## nothing.
 @export var answer_cues: Dictionary = {}
+## M68 (PLAN 0.12, Doors with rewards): the session is a road of rooms and doors (DoorRoad). One
+## entry per pick: the kinds on offer, comma-separated (heal, genre, guarded, hard); a kind marked
+## `!` is always offered (the door the AI just added). Empty: no doors. `door_count`: doors per pick
+## (2 in the campaign's map beat, 3 after). `door_lines`: the line said as pick i's doors open.
+@export var doors := PackedStringArray()
+@export var door_count := 2
+@export var door_lines := PackedStringArray()
 
 @export_group("After")
 @export var fork: StringName = &""
@@ -676,6 +683,15 @@ func problems() -> Array[String]:
 	if time_limit < 0.0 or (time_limit > 0.0 and goal != KILLS and not has_end(CLEAR)):
 		out.append("%s: time_limit is for kills and clear goals only" % where)
 	out.append_array(_ending_problems(where))
+	if not doors.is_empty():
+		for p: String in DoorRoad.parse(doors).problems:
+			out.append("%s: %s" % [where, p])
+		if door_count < 2 or door_count > 3:
+			out.append("%s: door_count is 2 or 3" % where)
+		if not has_end(CLEAR) or enemy_total != 0:
+			out.append("%s: a doors session clears a set of 0 (the road holds its end)" % where)
+		if door_lines.size() > doors.size() + 1:
+			out.append("%s: more door_lines than picks (plus the one said when the road is done)" % where)
 	for b in basics:
 		if not b in Unlocks.CAMPAIGN_BASICS:
 			out.append("%s: unknown basic %s" % [where, b])

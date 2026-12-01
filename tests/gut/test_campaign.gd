@@ -68,7 +68,7 @@ func test_the_campaign_has_no_problems() -> void:
 	# M63b: plus the three item chapters (G3-G5, road `both`) after it. M63c: plus YOUR GENRE's (G6).
 	# M64.2: plus the gameplay road's look before G6 (s1_look_late); the dash before the enemies.
 	# M64.4: plus the finale's cooking stub (s2_06_finale) at the end: the road ends there until M65.
-	assert_eq(CampaignDB.size(), 26)   # M64.9: + the newcomer's five (s1_explore, three tryouts, s1_genre_hud)
+	assert_eq(CampaignDB.size(), 27)   # M64.9: + the newcomer's five (s1_explore, three tryouts, s1_genre_hud)
 	assert_eq(CampaignDB.session(0).id, &"s1_00_nothing", "S0: nothing")
 	assert_eq(CampaignDB.index_of(&"s1_03_shooting"), 3)
 	assert_eq(CampaignDB.session(4).id, &"s1_look", "the look, X1=ASSETS (M62a)")
@@ -80,17 +80,18 @@ func test_the_campaign_has_no_problems() -> void:
 	assert_eq(CampaignDB.session(10).id, &"s1_genre_show", "G6 (M63c)")
 	for i in 5:
 		assert_eq(CampaignDB.session(11 + i).id, [&"s1_explore", &"s1_tryout_1", &"s1_tryout_2", &"s1_tryout_3", &"s1_genre_hud"][i], "M64.9: the newcomer's road")
-	assert_eq(CampaignDB.session(16).id, &"s1_04_level", "off the road (M64.2)")
-	assert_eq(CampaignDB.session(17).id, &"s1_05_wrong")
-	assert_eq(CampaignDB.session(18).id, &"s1_06_playground", "S6 ends Stage 1 (M42)")
-	assert_eq(CampaignDB.session(19).id, &"s2_01_tryout", "S7 opens Stage 2 (M43; passed by after G1, M63a)")
-	assert_eq(CampaignDB.session(20).id, &"s2_02_day_one", "S8 (M47; passed by after G6, M63c)")
-	assert_eq(CampaignDB.session(21).id, &"s2_look", "the look for a save that missed it in Stage 1 (M62a)")
-	assert_eq(CampaignDB.session(22).id, &"s2_03_paint", "S9 (M48b)")
-	assert_eq(CampaignDB.session(23).id, &"s2_04_levels", "S10 (M50.3c)")
-	assert_eq(CampaignDB.session(24).id, &"s2_05_depth", "S11 (M51)")
-	assert_eq(CampaignDB.session(25).id, &"s2_06_finale", "the finale, cooking (M64.4)")
-	assert_null(CampaignDB.session(26))
+	assert_eq(CampaignDB.session(16).id, &"s1_doors", "M68: the map, doors with rewards")
+	assert_eq(CampaignDB.session(17).id, &"s1_04_level", "off the road (M64.2)")
+	assert_eq(CampaignDB.session(18).id, &"s1_05_wrong")
+	assert_eq(CampaignDB.session(19).id, &"s1_06_playground", "S6 ends Stage 1 (M42)")
+	assert_eq(CampaignDB.session(20).id, &"s2_01_tryout", "S7 opens Stage 2 (M43; passed by after G1, M63a)")
+	assert_eq(CampaignDB.session(21).id, &"s2_02_day_one", "S8 (M47; passed by after G6, M63c)")
+	assert_eq(CampaignDB.session(22).id, &"s2_look", "the look for a save that missed it in Stage 1 (M62a)")
+	assert_eq(CampaignDB.session(23).id, &"s2_03_paint", "S9 (M48b)")
+	assert_eq(CampaignDB.session(24).id, &"s2_04_levels", "S10 (M50.3c)")
+	assert_eq(CampaignDB.session(25).id, &"s2_05_depth", "S11 (M51)")
+	assert_eq(CampaignDB.session(26).id, &"s2_06_finale", "the finale, cooking (M64.4)")
+	assert_null(CampaignDB.session(27))
 	for id: StringName in [&"s1_05_wrong", &"s1_06_playground", &"s2_03_paint", &"s2_04_levels", &"s2_05_depth"]:
 		assert_true(CampaignDB.get_session(id).off_road, "%s is off the road (M64.4)" % id)
 	for n in 12:
@@ -441,11 +442,11 @@ func test_done_campaign_shows_to_be_continued() -> void:
 	for late: StringName in [&"s1_05_wrong", &"s1_06_playground", &"s2_03_paint", &"s2_04_levels", &"s2_05_depth"]:
 		assert_false(late in played, "%s is off the road (M64.4)" % late)
 	assert_false(&"s2_02_day_one" in played, "M64.9: S8 is passed by on the newcomer's road")
-	assert_eq(played.size(), 11)
+	assert_eq(played.size(), 12)   # M68: + the doors
 	# M64.9: the look's two patches (its own, the dash's in P3), the enemies', the explore's and two
 	# tryouts', the genre's minor at the third tryout, P4's patch.
-	assert_eq(SaveGame.version().label(), "v0.5.1", "the genre's minor, then P4's patch")
-	assert_true(StartScreen.campaign_line().ends_with("v0.5.1 · to be continued"), StartScreen.campaign_line())
+	assert_eq(SaveGame.version().label(), "v0.5.2", "the genre's minor, P4's patch, then the map's (M68)")
+	assert_true(StartScreen.campaign_line().ends_with("v0.5.2 · to be continued"), StartScreen.campaign_line())
 	assert_eq(StartScreen.continue_target(), StartScreen.GAME_SCENE, "M64.5: Continue roams the game while the finale cooks")
 	assert_eq(CookingScreen.after_campaign_scene(), CookingScreen.SCENE)
 	var screen := await _screen()

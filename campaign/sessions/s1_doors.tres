@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="SessionDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/session_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"s1_doors"
+stage = 1
+title = "The map"
+basics = Array[StringName]([&"movement", &"shooting", &"enemies", &"health", &"hits"])
+enemies = Array[StringName]([&"chaser", &"shooter", &"tank"])
+path = &"fork:fork_path"
+weapons = Array[StringName]([&"pistol", &"shotgun", &"laser", &"orbit"])
+spawn_after = 100000.0
+goal = &"clear"
+goal_value = 1.0
+enemy_total = 0
+face = true
+intro = PackedStringArray("happy: the map. right now it's a box.", "proud: rooms. and doors. watch.")
+cues = PackedStringArray("answer:path_arsenal at 0.5: add cards", "answer:path_arsenal at 0.5: add fusion", "answer:path_arsenal at 0.5: add quick_draw", "answer:path_auto at 0.5: add levelups", "answer:path_auto at 0.5: add crowd", "answer:path_auto at 0.5: add evolve")
+doors = PackedStringArray("heal,genre", "heal,genre,!hard", "heal,genre,hard,!guarded")
+door_lines = PackedStringArray("happy: two doors. the sign says what's behind. walk through one.", "thinking: that was too easy. i made a harder door.", "proud: one more kind. something guards its prize.", "proud: there. now it's a map.")
+flow = true
+beats = PackedStringArray("t6_doors")
+resume = PackedStringArray("happy: you're back. the doors are still here.")
+road = &"newcomer"
+bump = &"patch"
+notes = PackedStringArray("Rooms and doors", "A reward behind each door")

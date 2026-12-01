@@ -699,6 +699,9 @@ func pending_spawns() -> int:
 ## M50.3c (PLAN v9 1.3): the part being played, 1-based (-1 outside a level in parts), and
 ## the game seconds since it began: what `room N [at s]` cues read.
 func room() -> int:
+	var road: Variant = genre.get(&"door_road") if genre != null else null
+	if road != null and is_instance_valid(road):
+		return int(road.room)   # M68: a door road's rooms (1: the first)
 	var loop: Variant = genre.get(&"run_loop") if genre != null else null
 	if loop == null or loop.stages == null or loop.stages.size() <= 1:
 		return -1
@@ -706,6 +709,9 @@ func room() -> int:
 
 
 func room_clock() -> float:
+	var road: Variant = genre.get(&"door_road") if genre != null else null
+	if road != null and is_instance_valid(road):
+		return float(road.call(&"room_clock"))
 	var loop: Variant = genre.get(&"run_loop") if genre != null else null
 	if loop == null or room() < 0 or loop.phase != RunLoop.PLAY:
 		return -1.0

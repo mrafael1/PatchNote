@@ -1037,7 +1037,7 @@ func opening_due() -> bool:
 const BEATS: Array[String] = ["o4_joy", "b1_square", "b2_movement", "b3_enemies", "b4_fix", "b5_again",
 		"b6_gun", "x1_road", "a1_style", "a2_land", "a3_like", "a4_hud", "a5_hud_land", "a6_done",
 		"g1_genre", "g2_start", "g3_enemies", "g4_map", "g5_dash", "g6_genre",
-		"t1_explore", "t2_tryout", "t3_tryout", "t4_tryout", "t5_genre_hud"]
+		"t1_explore", "t2_tryout", "t3_tryout", "t4_tryout", "t5_genre_hud", "t6_doors"]
 
 
 ## M60b: where beat `id` sits in BEATS (-1: none or unknown).
@@ -1486,6 +1486,11 @@ func path_record(s: SessionDef, runner: Node = null) -> Dictionary:
 						"offer": e.get("offer", []), "pick": e.get("pick", "")})
 			&"kill_heal":
 				out.kill_heal = int(out.kill_heal) + 1
+			&"door":   # M68 (additive, only in a doors session): [{at, offer, pick}]
+				if not out.has("doors"):
+					out.doors = []
+				(out.doors as Array).append({"at": snappedf(float(e.get("time", 0.0)), 0.1),
+						"offer": e.get("offer", []), "pick": e.get("pick", "")})
 	if runner == null:
 		return out
 	out.pickups = (runner.get(&"pickup_kinds") as Dictionary).duplicate()
