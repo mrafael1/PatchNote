@@ -1,3 +1,16 @@
+# Next playtest (G15b): M64.9, the newcomer's road, on top of M69b
+
+PLAN 0.15.4 items 1-4 (your M64.8 Arcade playtest of 2026-12-01). Start a new game (or `--autostart`) and play to the road's end.
+- **After S3, the look.** No genre question and no chat upgrade at S3. The AI breathes first ("i've got some ideas for you!", "hmmm. but i need assets first...", "ok. first, a proper scene."), then the look's question, "do you like it?", P2 and P3 (the dash lesson) as before. The chat changes once, at P2's cabinet morph (in FLAT, with the look's patch).
+- **The enemies: pick 1 to 3.** "ok. now we need some enemies." / "here's what i've got in mind.", the three new ones shown, then "which ones go in the game? one, two, or all three." Each card's preview shows that enemy alone in your look; ADD IT (the card's number again) marks a card IN THE GAME, again to take it out; CONFIRM (n) needs at least one. Every one you pick shows up from then on.
+- **Three games, played.** "ok. now the game itself." then "which one do we explore first?" (Arcade, Auto, Survival). Each tryout is a fresh short round (about 15 enemies, roughly a minute) with the show's gift and tips, and your picked enemies in it. After the first: "two left. which one next?"; the last one follows by itself. The genre's dock sits in the bottom panel without asking.
+- **Then your pick.** At the third tryout's end: "so. which one is your game? this one stays." Then P4 (your genre's pieces, already in the panel; move them or CONFIRM), IT'S PERFECT or REWORK, and the road's end.
+- An older save already past S3 keeps the M64.8 order; a save at S3 or earlier takes this road.
+
+One-liners (defaults taken): the new lines are drafts. Tryout length (15 / 19 / 13 enemies, about a minute each): right? Your picked enemies share 30% of the tryouts' spawns: right mix? The genre question bumps the version (v0.5.0): fine? P4 still says "before i show it: your genre's own pieces." after three tryouts: reword? On the old gameplay road the enemies chapter also takes 1 to 3 picks now: fine?
+
+---
+
 # Next playtest (G15b): M69b, Arcade's draw shot, on top of M69a
 
 Genre depth, Arcade's turn (PLAN 0.14.1 item 1; you said "the current switch wasn't doing much"). Start a new game (or `--autostart`), pick ARCADE at the genre question and play the show.

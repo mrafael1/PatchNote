@@ -14,18 +14,19 @@ goal_value = 1.0
 time_limit = 150.0
 enemy_total = 0
 face = true
-intro = PackedStringArray("happy: ok. enemies. all i have is the red square.", "thinking: let me build you some. one at a time.")
+intro = PackedStringArray("happy: ok. now we need some enemies.", "thinking: here's what i've got in mind.")
 cues = PackedStringArray("at 3: spawn shooter 1 near", "at 3.5: say happy: this one shoots back. kill it.", "kills 1: spawn tank 1 near", "kills 1: say thinking: a tank. slow, and it takes a lot of hits.", "kills 2: spawn lancer 1 near", "kills 2: say surprised: a lancer. it lines up, then it charges.", "kills 3: spawn bomber 1 near", "kills 3: say worried: a bomber. it pops when it dies. shoot it from afar.")
 debrief = PackedStringArray("won proud: that's all of them.")
 flow = true
 beats = PackedStringArray("g3_enemies")
 resume = PackedStringArray("happy: you're back. i was building enemies.")
 road = &"both"
+newcomer = true
 item = &"enemies"
 fork = &"fork_enemy"
 questions = {
-"fork_enemy": "the last three: which one goes in the game?"
+"fork_enemy": "the last three: which ones go in the game? one, two, or all three."
 }
 bump = &"patch"
-notes = PackedStringArray("Enemies that shoot back", "A new enemy, your pick")
-after_pick = PackedStringArray("thinking: the other two go in a drawer. for now.")
+notes = PackedStringArray("Enemies that shoot back", "New enemies, your picks")
+after_pick = PackedStringArray("proud: in they go. you'll meet them from now on.")

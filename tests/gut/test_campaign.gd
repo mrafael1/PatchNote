@@ -68,7 +68,7 @@ func test_the_campaign_has_no_problems() -> void:
 	# M63b: plus the three item chapters (G3-G5, road `both`) after it. M63c: plus YOUR GENRE's (G6).
 	# M64.2: plus the gameplay road's look before G6 (s1_look_late); the dash before the enemies.
 	# M64.4: plus the finale's cooking stub (s2_06_finale) at the end: the road ends there until M65.
-	assert_eq(CampaignDB.size(), 21)
+	assert_eq(CampaignDB.size(), 26)   # M64.9: + the newcomer's five (s1_explore, three tryouts, s1_genre_hud)
 	assert_eq(CampaignDB.session(0).id, &"s1_00_nothing", "S0: nothing")
 	assert_eq(CampaignDB.index_of(&"s1_03_shooting"), 3)
 	assert_eq(CampaignDB.session(4).id, &"s1_look", "the look, X1=ASSETS (M62a)")
@@ -78,17 +78,19 @@ func test_the_campaign_has_no_problems() -> void:
 	assert_eq(CampaignDB.session(8).id, &"s1_map", "G4 (M63b; off the road since M64.2)")
 	assert_eq(CampaignDB.session(9).id, &"s1_look_late", "the look, X1=GAMEPLAY (M64.2)")
 	assert_eq(CampaignDB.session(10).id, &"s1_genre_show", "G6 (M63c)")
-	assert_eq(CampaignDB.session(11).id, &"s1_04_level", "off the road (M64.2)")
-	assert_eq(CampaignDB.session(12).id, &"s1_05_wrong")
-	assert_eq(CampaignDB.session(13).id, &"s1_06_playground", "S6 ends Stage 1 (M42)")
-	assert_eq(CampaignDB.session(14).id, &"s2_01_tryout", "S7 opens Stage 2 (M43; passed by after G1, M63a)")
-	assert_eq(CampaignDB.session(15).id, &"s2_02_day_one", "S8 (M47; passed by after G6, M63c)")
-	assert_eq(CampaignDB.session(16).id, &"s2_look", "the look for a save that missed it in Stage 1 (M62a)")
-	assert_eq(CampaignDB.session(17).id, &"s2_03_paint", "S9 (M48b)")
-	assert_eq(CampaignDB.session(18).id, &"s2_04_levels", "S10 (M50.3c)")
-	assert_eq(CampaignDB.session(19).id, &"s2_05_depth", "S11 (M51)")
-	assert_eq(CampaignDB.session(20).id, &"s2_06_finale", "the finale, cooking (M64.4)")
-	assert_null(CampaignDB.session(21))
+	for i in 5:
+		assert_eq(CampaignDB.session(11 + i).id, [&"s1_explore", &"s1_tryout_1", &"s1_tryout_2", &"s1_tryout_3", &"s1_genre_hud"][i], "M64.9: the newcomer's road")
+	assert_eq(CampaignDB.session(16).id, &"s1_04_level", "off the road (M64.2)")
+	assert_eq(CampaignDB.session(17).id, &"s1_05_wrong")
+	assert_eq(CampaignDB.session(18).id, &"s1_06_playground", "S6 ends Stage 1 (M42)")
+	assert_eq(CampaignDB.session(19).id, &"s2_01_tryout", "S7 opens Stage 2 (M43; passed by after G1, M63a)")
+	assert_eq(CampaignDB.session(20).id, &"s2_02_day_one", "S8 (M47; passed by after G6, M63c)")
+	assert_eq(CampaignDB.session(21).id, &"s2_look", "the look for a save that missed it in Stage 1 (M62a)")
+	assert_eq(CampaignDB.session(22).id, &"s2_03_paint", "S9 (M48b)")
+	assert_eq(CampaignDB.session(23).id, &"s2_04_levels", "S10 (M50.3c)")
+	assert_eq(CampaignDB.session(24).id, &"s2_05_depth", "S11 (M51)")
+	assert_eq(CampaignDB.session(25).id, &"s2_06_finale", "the finale, cooking (M64.4)")
+	assert_null(CampaignDB.session(26))
 	for id: StringName in [&"s1_05_wrong", &"s1_06_playground", &"s2_03_paint", &"s2_04_levels", &"s2_05_depth"]:
 		assert_true(CampaignDB.get_session(id).off_road, "%s is off the road (M64.4)" % id)
 	for n in 12:
@@ -426,21 +428,24 @@ func test_done_campaign_shows_to_be_continued() -> void:
 		CampaignDB.complete(s)
 	assert_true(CampaignDB.is_done())
 	assert_false(&"s1_dash" in played, "M64.6: the dash's chapter is off the road")
-	assert_false(&"s1_look" in played, "the assets road's look is passed by")
-	assert_true(&"s1_look_late" in played and not &"s2_look" in played, "M64.2: the look once, before G6's slot")
-	assert_true(&"s1_genre" in played, "M63a: the genre plays on either road")
-	assert_false(&"s2_01_tryout" in played, "M63a: and S7's tastes are passed by after it")
+	# M64.9 (PLAN v10.5 0.15.4): a fresh save is the newcomer's: S3, the look, the enemies, the three
+	# tryouts and the genre's HUD; the gameplay road's G1, look and show, S7 and S8 are passed by.
+	assert_true(&"s1_look" in played, "M64.9: the look right after S3")
+	assert_false(&"s1_look_late" in played or &"s2_look" in played, "the look once")
+	assert_false(&"s1_genre" in played, "M64.9: no G1: the genre is played, not picked out of nowhere")
+	for id: StringName in [&"s1_enemies", &"s1_explore", &"s1_tryout_1", &"s1_tryout_2", &"s1_tryout_3", &"s1_genre_hud"]:
+		assert_true(id in played, "M64.9: %s plays" % id)
+	assert_false(&"s2_01_tryout" in played, "M63a: and S7's tastes are passed by")
 	assert_false(&"s1_map" in played or &"s1_04_level" in played, "M64.2: no map chapter, no S4")
-	# M63c: no genre picked here (nothing answered fork_path), so G6 is passed by and S8 plays.
-	assert_false(&"s1_genre_show" in played)
-	# M64.4: S5, S6 and S9-S11 are off the road (the finale comes after the show); with no genre here
-	# S8 still plays (the show it is replaced by never did), then the road ends on the finale's card.
+	assert_false(&"s1_genre_show" in played, "M64.9: the tryouts stand for the show")
 	for late: StringName in [&"s1_05_wrong", &"s1_06_playground", &"s2_03_paint", &"s2_04_levels", &"s2_05_depth"]:
 		assert_false(late in played, "%s is off the road (M64.4)" % late)
-	assert_true(&"s2_02_day_one" in played)
-	assert_eq(played.size(), 8)
-	assert_eq(SaveGame.version().label(), "v0.5.4", "the genre's minor, then four patches (M64.6: the dash's inside the look's chapter)")
-	assert_true(StartScreen.campaign_line().ends_with("v0.5.4 · to be continued"), StartScreen.campaign_line())
+	assert_false(&"s2_02_day_one" in played, "M64.9: S8 is passed by on the newcomer's road")
+	assert_eq(played.size(), 11)
+	# M64.9: the look's two patches (its own, the dash's in P3), the enemies', the explore's and two
+	# tryouts', the genre's minor at the third tryout, P4's patch.
+	assert_eq(SaveGame.version().label(), "v0.5.1", "the genre's minor, then P4's patch")
+	assert_true(StartScreen.campaign_line().ends_with("v0.5.1 · to be continued"), StartScreen.campaign_line())
 	assert_eq(StartScreen.continue_target(), StartScreen.GAME_SCENE, "M64.5: Continue roams the game while the finale cooks")
 	assert_eq(CookingScreen.after_campaign_scene(), CookingScreen.SCENE)
 	var screen := await _screen()

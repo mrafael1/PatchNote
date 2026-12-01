@@ -66,9 +66,11 @@ func test_the_history_is_the_campaigns_real_versions_and_modules() -> void:
 	# M64.2: the fixed road (no G2, no map, no S4; the look before the show).
 	# M64.6: no dash chapter; the look's P3 shipped the dash (fork_dash answered, a patch of its own),
 	# so the walk folds that patch with the look's chapter.
+	# M64.9: an older save's road (the gameplay order it started); a fresh one is the newcomer's.
+	(SaveGame.state().shipped as Array).append("road_gameplay")   # no bump
 	CampaignDB.answer_fork(&"fork_dash", DashLesson.BASIC)
 	for s in CampaignDB.campaign.sessions:
-		if s.stage != 1 or s.off_road or s.road == &"assets":
+		if s.stage != 1 or s.off_road or s.road == &"assets" or s.road == SessionDef.NEWCOMER:   # M64.9: the gameplay road
 			continue
 		done.append(String(s.id))
 		v.bump(s.bump)
@@ -141,6 +143,7 @@ func test_landing_thunks_with_sparks_and_the_mascot_drops_in() -> void:
 
 func test_each_card_rolls_the_wheels_to_where_it_leads() -> void:
 	SaveGame.go_live(TEST_PATH, true)
+	(SaveGame.state().shipped as Array).append("road_gameplay")   # M64.9: an older save's road, no bump
 	for i in CampaignDB.index_of(S8) + 1:   # M63a: the save's own way (the genre, S7 passed by)
 		if String(S8) in (SaveGame.campaign().get("done", []) as Array):
 			break

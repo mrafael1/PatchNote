@@ -170,6 +170,15 @@ const STAGE_SETS_DIR := "res://levels/stages/"
 ## save already standing at it (its `campaign.next`) or a `--session=` jump plays it. Its data and
 ## refs stay.
 @export var off_road := false
+## M64.9 (PLAN v10.5 0.15.4, "the newcomer's road"): this chapter plays on the newcomer's road (every
+## save that did not start an older order, CampaignDB.road_first). A chapter on road NEWCOMER plays
+## only there; one of the older roads with this flag (the look's `s1_look`, the enemies' `s1_enemies`)
+## plays there too. Every other road chapter (`s1_genre`, `s1_look_late`, the show) does not.
+@export var newcomer := false
+## M64.9 (0.15.4 item 3): the n-th genre tryout (1 to 3; 0: not one). Its `path` is
+## "fork:fork_tryout@n" (the n-th genre placed); it plays as the genre's show does (paced lines, the
+## free play's set), on its own set, and its `answer:path_<id>` lines read the genre it tries.
+@export var tryout_slot := 0
 ## M62a (PLAN v10 0.10.2 A2, "The look lands"): the cues a look pick plays (LookBeats injects them
 ## into the SessionRunner): Cue syntax, every one an `at` cue whose time counts from the pick.
 ## `skin`, `spawn` (specimens too), `release` and `say` only. `reland`: the same, faster, when the
@@ -355,7 +364,20 @@ const ANSWER_ACTIONS: Array[StringName] = [&"say", &"spawn", &"layout"]
 const LAND_ACTIONS: Array[StringName] = [&"say", &"skin", &"spawn", &"release"]
 ## M62b: the actions a HUD landing may cue (its lines, a few enemies, the pieces).
 const HUD_LAND_ACTIONS: Array[StringName] = [&"say", &"spawn", &"hud"]
-const ROADS: Array[StringName] = [&"", &"assets", &"gameplay", &"both"]
+const ROADS: Array[StringName] = [&"", &"assets", &"gameplay", &"both", &"newcomer"]
+## M64.9: the newcomer's road (0.15.4): S3, the look, the enemies, the three tryouts, the genre, P4.
+const NEWCOMER := &"newcomer"
+
+
+## M64.9: the chapter plays as the genre's show does (the show itself, or a tryout of one genre):
+## paced lines, a set held until its free play, no carry of what it adds.
+func is_show() -> bool:
+	return item == &"genre" or tryout_slot > 0
+
+
+## M64.9: the chapter is on the newcomer's road (its own road, or flagged).
+func on_newcomer_road() -> bool:
+	return road == NEWCOMER or newcomer
 
 
 ## M60b: the beat saved when this chapter is done ("" when it lists none).
@@ -422,8 +444,10 @@ func enemy_types() -> Array[StringName]:
 	for e in enemies:
 		var fork_id := fork_of(e)
 		if fork_id != &"":
-			var answer := Unlocks.answer(fork_id)
-			if answer != null:
+			var f := ChangeDB.get_fork(fork_id)
+			# M64.9: a many fork's every pick (fork_enemy: 1 to 3 enemies), in option order.
+			var all: Array[Change] = f.answers() if f != null else [] as Array[Change]
+			for answer in all:
 				for u in answer.unlocks:
 					if u in Unlocks.ARCHETYPES and not out.has(u):
 						out.append(u)
@@ -445,7 +469,25 @@ static func fork_of(value: Variant) -> StringName:
 func resolve(field: StringName) -> StringName:
 	var value := StringName(String(get(field)))
 	var fork_id := fork_of(value)
-	return Unlocks.take(fork_id) if fork_id != &"" else value
+	if fork_id == &"":
+		return value
+	var n := place_of(value)
+	if n > 0:   # M64.9: "fork:<series fork>@n", the n-th place (a tryout's genre)
+		var f := ChangeDB.get_fork(fork_id)
+		var placed: Array[Change] = f.answers_in_order() if f != null else [] as Array[Change]
+		var c := placed[n - 1] if n <= placed.size() else null
+		return c.take.id if c != null and c.take != null else &""
+	return Unlocks.take(fork_id)
+
+
+## M64.9: the n of a "fork:<id>@n" value on a series fork (0: none, or not a series fork: the look's
+## "@n" is a tier, look_spec()).
+static func place_of(value: Variant) -> int:
+	var s := String(value)
+	if not s.begins_with("fork:") or not "@" in s:
+		return 0
+	var f := ChangeDB.get_fork(fork_of(s))
+	return maxi(0, s.get_slice("@", 1).to_int()) if f != null and f.series else 0
 
 
 ## Every fork this session names in a field or a cue ("fork:<id>"), once each, in field
@@ -739,7 +781,7 @@ func problems() -> Array[String]:
 			out.append("%s: cue '%s': %s needs answer:path_auto" % [where, c.source, c.action])
 		elif c.action == &"ready" and WeaponDB.evolution_for(c.target) == &"":
 			out.append("%s: cue '%s': %s has no evolution" % [where, c.source, c.target])
-		elif c.action == &"free" and item != &"genre":
+		elif c.action == &"free" and not is_show():   # M64.9: a tryout plays its genre's show
 			out.append("%s: cue '%s': free is the genre show's free play" % [where, c.source])
 		elif c.action == &"fuse" and not _has_basic(&"cards"):
 			out.append("%s: cue '%s': fuse needs the cards basic (a pack path)" % [where, c.source])
@@ -1002,6 +1044,14 @@ func _item_problems(where: String) -> Array[String]:
 			out.append("%s: unknown item %s (%s)" % [where, item, Change.ORDERS])
 		if not flow or road != &"both":
 			out.append("%s: an item chapter is a flow chapter on road both" % where)
+	if tryout_slot > 0:   # M64.9: a tryout is a flow chapter on the newcomer's road, on its place's genre
+		if not flow or road != NEWCOMER:
+			out.append("%s: a tryout is a flow chapter on road %s" % [where, NEWCOMER])
+		if place_of(path) != tryout_slot:
+			out.append("%s: a tryout's path is fork:<series fork>@%d" % [where, tryout_slot])
+		if not cue_list().any(func(c: Cue) -> bool: return c.problem == "" and c.action == &"free"):
+			out.append("%s: a tryout needs a `free` cue (its free play)" % where)
+	if item != &"":
 		# M63c (G6): the genre's show asks nothing (the genre was picked at G1): it shows it, then
 		# lets the player play it free; it needs the free play's `free` cue instead.
 		if item == &"genre":

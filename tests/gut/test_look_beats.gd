@@ -156,8 +156,10 @@ func test_x1_gameplay_and_a_save_with_no_road_land_the_look_before_s9() -> void:
 	CampaignDB.complete(CampaignDB.get_session(S3), ChangeDB.get_change(&"road_gameplay"))
 	assert_eq(CampaignDB.current().id, &"s1_genre", "today's flow (M63a: the genre first, then S4)")
 	assert_eq(CampaignDB.next_after(CampaignDB.get_session(S8)).id, LOOK2, "the look lands at S9's door")
-	SaveGame.go_inert()   # no road at all (a save that passed X1 before it existed, a jump)
-	assert_eq(CampaignDB.next_after(CampaignDB.get_session(S3)).id, &"s1_genre", "M63a: the genre on either road")
+	SaveGame.go_inert()   # no road at all: M64.9: a fresh save is the newcomer's, the look after S3
+	assert_eq(CampaignDB.next_after(CampaignDB.get_session(S3)).id, LOOK1, "M64.9: the newcomer's look")
+	# a save that passed X1 before it existed, standing at S8 (a jump): it keeps the order it started
+	SaveGame.set_campaign_position(CampaignDB.index_of(S8), S8)
 	assert_eq(CampaignDB.next_after(CampaignDB.get_session(S8)).id, LOOK2)
 	CampaignDB.complete(CampaignDB.get_session(LOOK2), ChangeDB.get_change(&"look_flat"))
 	assert_eq(CampaignDB.current().id, &"s2_06_finale", "M64.4: S9 is off the road; the road ends")

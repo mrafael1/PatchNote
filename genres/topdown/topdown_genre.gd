@@ -223,6 +223,18 @@ static func enemy_total_now(session: SessionDef) -> int:
 static func spawn_weights_for(session: SessionDef) -> Dictionary:
 	var out := {}
 	for k: Variant in session.spawn_weights:
+		# M64.9 (PLAN v10.5 0.15.4 item 2): a many fork's weight is shared by every pick (fork_enemy: the
+		# 1 to 3 enemies picked), in option order; one pick reads as before.
+		var fork_id := SessionDef.fork_of(k)
+		var f := ChangeDB.get_fork(fork_id) if fork_id != &"" else null
+		if f != null and f.many and f.answers().size() > 1:
+			var picks: Array[Change] = f.answers()
+			for c in picks:
+				for u in c.unlocks:
+					if u in Unlocks.ARCHETYPES:
+						out[u] = float(out.get(u, 0.0)) + float(session.spawn_weights[k]) / picks.size()
+						break
+			continue
 		var arch := SessionRunner._resolve_archetype(StringName(String(k)))
 		# M51 (PLAN v9 1.9): a variant (S11's shielder / sniper / swarm) keeps its weight too.
 		if arch != &"" and (Spawner.SCENES.has(arch) or EnemyDB.variant(arch) != null):

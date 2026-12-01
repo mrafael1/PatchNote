@@ -34,7 +34,7 @@ const PX_TAPE := Vector2i(192, 108)    ## TAPE on the art grid at the cabinet's 
 const PX_BEZEL := 5                    ## the screen's bezel around the preview, as the cabinet's
 const PICK := &"pick"
 const BACK := &"back"
-const MARK_TEXT := {&"current": "CURRENT", &"unbuilt": "NOT BUILT YET"}
+const MARK_TEXT := {&"current": "CURRENT", &"unbuilt": "NOT BUILT YET", &"picked": "IN THE GAME"}
 
 var change: Change
 var index := 0
@@ -51,6 +51,8 @@ var mark: StringName = &""
 ## Big only: the most height it may take, in its own units (0: no limit). The Pixel card's
 ## preview shrinks (still 16:9) to fit under it.
 var room := 0.0
+## M64.9 (a many ask): the big card's pick key word (ADD IT / TAKE IT OUT); "PICK IT" elsewhere.
+var pick_word := "PICK IT"
 
 var _key := ""
 var _title := ""
@@ -142,10 +144,14 @@ static func title_of(c: Change) -> String:
 	return c.short_name() if c != null else ""
 
 
-## The option's tape (its take names it), or null.
+## The option's tape (its take names it), or null. M64.9 (PLAN v10.5 0.15.4 item 2): an enemy card
+## with no take plays the tape named after the change (enemy_tank: that enemy alone, walking and
+## doing its thing; TapePlayer draws it in the look that is on).
 static func tape_of(c: Change) -> Tape:
-	if c == null or c.take == null or c.take.tape == &"":
+	if c == null:
 		return null
+	if c.take == null or c.take.tape == &"":
+		return Tape.named(c.id) if c.kind == &"enemy" and c.take == null else null
 	return Tape.named(c.take.tape)
 
 
@@ -378,7 +384,7 @@ func _px_pitch_h(width: int, px: int) -> int:
 
 
 func _px_pick_w() -> int:
-	return 3 + _px_badge_w(_key) + 3 + _cells("PICK IT", px_text(self), true) + 6
+	return 3 + _px_badge_w(_key) + 3 + _cells(pick_word, px_text(self), true) + 6
 
 
 func _px_back_w() -> int:
@@ -647,7 +653,7 @@ func _draw_pixel() -> void:
 	CabinetArt.draw9_rect(self, &"cta_live" if _hot == PICK else &"cta", pick, a)
 	var kb := Rect2(pick.position + Vector2(3, 2) * a, Vector2(_px_badge_w(_key), 9) * a)
 	_px_badge(kb, _key, &"cap_ink", CabinetArt.c(&"gold_hi"))
-	pixel_text(self, Vector2(kb.end.x + 3.0 * a, pick.position.y + pixel_mid(self, 12.0 * a, px, true)), "PICK IT", px,
+	pixel_text(self, Vector2(kb.end.x + 3.0 * a, pick.position.y + pixel_mid(self, 12.0 * a, px, true)), pick_word, px,
 			CabinetArt.c(&"ink"), true)
 	var back_r: Rect2 = _r.back
 	var hot_back := _hot == BACK

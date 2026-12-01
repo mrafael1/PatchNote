@@ -36,6 +36,15 @@ extends Resource
 ## M64.3 (0.11.3 "Chat propositions"): the options are buttons in the chat (clicks or number keys),
 ## not a card row (Main's ChatAsk; the cabinet's HUD setup opens P3's and P4's itself).
 @export var in_chat := false
+## M64.9 (PLAN v10.5 0.15.4 item 2): several options may ship from one ask: the player toggles any 1
+## to all of the cards, then CONFIRM (fork_enemy: every picked enemy joins the game). answer() stays
+## the first one shipped (option order); answers() lists them all. A save with one pick reads as before.
+@export var many := false
+## M64.9 (0.15.4 item 3): the options are placed one ask at a time, across chapters (fork_tryout: the
+## genre to explore first, then next, the last one left placed by itself). Each chapter that lists it
+## asks it once, with the options not shipped yet; it is answered once every option but one is
+## shipped (the last one ships with the second pick). answers_in_order() reads the places back.
+@export var series := false
 
 
 ## The options as changes, in order (unknown ids skipped).
@@ -57,13 +66,43 @@ func answer() -> Change:
 
 
 func is_answered() -> bool:
+	if series:   # M64.9: answered once at most one option is left unplaced
+		return answers().size() >= maxi(1, changes().size() - 1)
 	return answer() != null
+
+
+## M64.9: every shipped option, in option order (one at most on a plain fork).
+func answers() -> Array[Change]:
+	var out: Array[Change] = []
+	for c in changes():
+		if SaveGame.has_shipped(c.id):
+			out.append(c)
+	return out
+
+
+## M64.9 (series): the shipped options in the order they shipped (the save's shipped list).
+func answers_in_order() -> Array[Change]:
+	var out: Array[Change] = []
+	for id in SaveGame.shipped():
+		var c := ChangeDB.get_change(id)
+		if c != null and c.id in options and not out.has(c):
+			out.append(c)
+	return out
+
+
+## M64.9 (series): the options not shipped yet, in option order.
+func unplaced() -> Array[Change]:
+	var out: Array[Change] = []
+	for c in changes():
+		if not SaveGame.has_shipped(c.id):
+			out.append(c)
+	return out
 
 
 ## The options not shipped of an answered fork (empty while unanswered).
 func shelf() -> Array[Change]:
 	var out: Array[Change] = []
-	if not is_answered():
+	if not is_answered() or series:   # M64.9: the tryouts' places are an order, never a rework
 		return out
 	for c in changes():
 		if not SaveGame.has_shipped(c.id):

@@ -537,6 +537,21 @@ static func speaker_name(body_id: StringName) -> String:
 	return "AI"
 
 
+## M64.9 (PLAN v10.5 0.15.4 item 4): the chapter's own notes, the chat window's where it ships: S3's
+## "A chat window" only when S3 ships it (an older road), the look's chapter on the newcomer's road.
+const CHAT_NOTE := "A chat window"
+static func session_notes(s: SessionDef) -> Array[String]:
+	var out: Array[String] = []
+	var ships := CampaignDB.ships_chat(s)
+	for n in s.notes:
+		if n == CHAT_NOTE and not ships:
+			continue
+		out.append(n)
+	if ships and not CHAT_NOTE in out:
+		out.append(CHAT_NOTE)
+	return out
+
+
 ## The patch notes as a changelog: a note starting "Added " / "Changed " / "Fixed " goes
 ## to that section (the verb dropped, the next letter capitalised); any other note and every
 ## fork pick go to Added. Merge (M47.5b + M50.1b): the run's own patch-note lines (Arsenal's
@@ -546,9 +561,7 @@ static func changelog(s: SessionDef, pick: Change = null, more: Array[Change] = 
 	var out := {}
 	for k in SECTIONS:
 		out[k] = [] as Array[String]
-	var notes: Array[String] = []
-	for n in s.notes:
-		notes.append(n)
+	var notes: Array[String] = session_notes(s)
 	for e: Dictionary in RunState.run_log:
 		if e.get("event") == &"patch_note":
 			notes.append(String(e.get("text", "")))
@@ -569,7 +582,7 @@ static func changelog(s: SessionDef, pick: Change = null, more: Array[Change] = 
 	var picks: Array[Change] = [pick]
 	picks.append_array(more)
 	for c in picks:
-		if c != null and c.kind != &"order":   # M63a: G2's order is a plan, not a change in the build
+		if c != null and c.kind != &"order" and c.kind != &"tryout":   # M63a: G2's order is a plan, not a change in the build (M64.9: a tryout neither)
 			(out["Added"] as Array[String]).append(c.title)
 	return out
 
@@ -960,7 +973,7 @@ func _terminal_way_on() -> void:
 	terminal.cmd("build %s" % v, "ok")
 	terminal.cmd("patch apply %s" % v)
 	terminal.notes(changelog(session, picked, more_picks()))
-	if session.chat == SessionDef.CHAT_UPGRADE and not terminal.is_chat():
+	if CampaignDB.ships_chat(session) and not terminal.is_chat():   # M64.9: as the flow's (Main._patch_rows)
 		chat_upgrade(terminal)
 	_auto_wait = auto_way_on
 	_auto_msec = Time.get_ticks_msec()
@@ -1034,7 +1047,7 @@ func _on_row_chosen(index: int) -> void:
 ## "v0.2.0 · what changed" and a bullet per note, then one per fork pick, in order.
 static func notes_text(s: SessionDef, pick: Change = null, more: Array[Change] = []) -> String:
 	var text := "%s · what changed" % CampaignDB.version_after(s).label()
-	for n in s.notes:
+	for n in session_notes(s):
 		text += "\n  • " + n
 	# M50.1b: the run's own patch-note lines (Arsenal's misfuse fix, a new recipe), in order.
 	for e: Dictionary in RunState.run_log:

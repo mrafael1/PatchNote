@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CampaignDef" load_steps=24 format=3]
+[gd_resource type="Resource" script_class="CampaignDef" load_steps=29 format=3]
 
 [ext_resource type="Script" path="res://campaign/campaign_def.gd" id="1"]
 [ext_resource type="Script" path="res://campaign/session_def.gd" id="2"]
@@ -21,12 +21,17 @@
 [ext_resource type="Resource" path="res://campaign/sessions/s1_map.tres" id="map1"]
 [ext_resource type="Resource" path="res://campaign/sessions/s1_dash.tres" id="dash1"]
 [ext_resource type="Resource" path="res://campaign/sessions/s1_genre_show.tres" id="show1"]
+[ext_resource type="Resource" path="res://campaign/sessions/s1_explore.tres" id="explore1"]
+[ext_resource type="Resource" path="res://campaign/sessions/s1_tryout_1.tres" id="try1"]
+[ext_resource type="Resource" path="res://campaign/sessions/s1_tryout_2.tres" id="try2"]
+[ext_resource type="Resource" path="res://campaign/sessions/s1_tryout_3.tres" id="try3"]
+[ext_resource type="Resource" path="res://campaign/sessions/s1_genre_hud.tres" id="ghud1"]
 [ext_resource type="Resource" path="res://campaign/sessions/s1_look_late.tres" id="look1b"]
 [ext_resource type="Resource" path="res://campaign/sessions/s2_06_finale.tres" id="finale"]
 
 [resource]
 script = ExtResource("1")
-sessions = Array[ExtResource("2")]([ExtResource("s0"), ExtResource("s1"), ExtResource("s2"), ExtResource("s3"), ExtResource("look1"), ExtResource("genre1"), ExtResource("dash1"), ExtResource("enemies1"), ExtResource("map1"), ExtResource("look1b"), ExtResource("show1"), ExtResource("s4"), ExtResource("s5"), ExtResource("s6"), ExtResource("s7"), ExtResource("s8"), ExtResource("look2"), ExtResource("s9"), ExtResource("s10"), ExtResource("s11"), ExtResource("finale")])
+sessions = Array[ExtResource("2")]([ExtResource("s0"), ExtResource("s1"), ExtResource("s2"), ExtResource("s3"), ExtResource("look1"), ExtResource("genre1"), ExtResource("dash1"), ExtResource("enemies1"), ExtResource("map1"), ExtResource("look1b"), ExtResource("show1"), ExtResource("explore1"), ExtResource("try1"), ExtResource("try2"), ExtResource("try3"), ExtResource("ghud1"), ExtResource("s4"), ExtResource("s5"), ExtResource("s6"), ExtResource("s7"), ExtResource("s8"), ExtResource("look2"), ExtResource("s9"), ExtResource("s10"), ExtResource("s11"), ExtResource("finale")])
 stage_titles = Dictionary[int, String]({
 1: "The prototype",
 2: "The shooter"

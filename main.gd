@@ -5,7 +5,7 @@ extends Node2D
 ## and hands the run itself to the genre: arena, world, player, camera, spawner and
 ## pacing all live in the Genre node it builds. It never branches on a genre id.
 
-const BUILD := "M69b"
+const BUILD := "M64.9"
 ## M47.5b: menu_quit's target before the front door: the app itself (no start screen to go to).
 const QUIT_GAME := "quit"
 
@@ -134,6 +134,11 @@ func _ready() -> void:
 	# a chapter still to ask fork_hud starts with the cabinet's HUD unbuilt (A5 lands it).
 	HudStyle.apply_session(CampaignDB.hud_pick() if RunState.session != null else &"", hud_held(RunState.session)
 			and not _resume.any(func(c: Change) -> bool: return c.fork == HudBeats.PLAYER))
+	# M64.9 (PLAN v10.5 0.15.4 item 3): the newcomer's genre chapters (the tryouts, P4) show the genre's
+	# own UI in the panel until the player places it (no ask before the tryouts). Presentation only.
+	if RunState.session != null and RunState.session.road == SessionDef.NEWCOMER and RunState.session.path != &"" \
+			and HudStyle.genre_ui() == &"":
+		HudStyle.set_genre_ui(HudStyle.IN_PANEL)
 
 	var def := GenreDB.get_genre(RunState.genre)
 	genre = def.genre_script.new() as Genre
@@ -580,6 +585,7 @@ func _make_asks() -> void:
 	flow_asks.ask_opened.connect(_present_ask)
 	flow_asks.ask_closed.connect(_on_ask_closed)
 	choice_row.confirmed.connect(func(i: int) -> void: flow_asks.answer(i))
+	choice_row.confirmed_many.connect(func(list: Array[int]) -> void: flow_asks.answer_many(list))   # M64.9
 	choice_row.previewed.connect(func(_i: int) -> void: flow_asks.note_preview())
 	# M62a (PLAN v10 0.10.2 A1-A3): a chapter with a landing plays the look's beats over its asks.
 	if not RunState.session.land.is_empty():
@@ -589,9 +595,10 @@ func _make_asks() -> void:
 		look_beats.session_runner = session_runner
 		look_beats.session = RunState.session
 		add_child(look_beats)
-	elif RunState.session.item != &"":
+	elif RunState.session.item != &"" or RunState.session.road == SessionDef.NEWCOMER:
 		# M63b (PLAN v10 0.10.2 G3-G5): a gameplay item's chapter lands each pick live (the dash, the
-		# layout) and holds its asks until its tries are over.
+		# layout) and holds its asks until its tries are over. M64.9: a tryout's end ask (the next genre,
+		# the genre) waits the same way for its lines.
 		item_beats = ItemBeats.new()
 		item_beats.name = "ItemBeats"
 		item_beats.asks = flow_asks
@@ -603,7 +610,8 @@ func _make_asks() -> void:
 		# (S4 after it gets no carried line). Speech only.
 		flow_asks.end_ticks = LookBeats.CLOSE_TICKS
 		flow_asks.close_fresh = true
-	if RunState.session.chat == SessionDef.CHAT_UPGRADE and not flow_asks.blocker.is_valid():
+	if CampaignDB.ships_chat(RunState.session) and RunState.session.chat == SessionDef.CHAT_UPGRADE \
+			and not flow_asks.blocker.is_valid():   # M64.9: never on the newcomer's road (S3 keeps the raw terminal)
 		flow_asks.blocker = _upgrade_waits   # M64.5 (T2): the chat upgrade, then X1 in the new window
 	# M64.3 (PLAN v10.1 0.11.1 decisions 4-5): the HUD passes (with the look's beats, or alone at the
 	# start of the genre's show), then the chapter's start asks, if it has any.
@@ -673,7 +681,8 @@ const CLEAN_UP_REACTIONS: Array[StringName] = [&"wave_done", &"last_one", &"last
 ## the first thing in the new window. Presentation only: a tool host has no terminal to wait for
 ## and asks at its fixed ticks as before.
 func upgrade_first(s: SessionDef) -> bool:
-	return s != null and s.chat == SessionDef.CHAT_UPGRADE and host != null and is_instance_valid(host) \
+	return s != null and s.chat == SessionDef.CHAT_UPGRADE and CampaignDB.ships_chat(s) and host != null \
+			and is_instance_valid(host) \
 			and not host.tools and host.terminal != null and not host.terminal.is_chat()
 
 
@@ -762,7 +771,7 @@ func _open_row(f: Fork) -> void:
 	if flow_asks == null or not flow_asks.is_open() or flow_asks.fork != f:
 		return
 	choice_row.player = player as Node2D if is_instance_valid(player) else null   # M62b: fades under it
-	choice_row.open(flow_asks.question_of(f), flow_asks.options, flow_asks.marks(), flow_asks.titles())
+	choice_row.open(flow_asks.question_of(f), flow_asks.options, flow_asks.marks(), flow_asks.titles(), f.many)
 
 
 ## M64.4: an ask whose cards wait for its question to be said (presentation; tools answer at their
@@ -841,7 +850,11 @@ func _on_ask_closed(f: Fork, c: Change) -> void:
 	if chat_ask != null and chat_ask.is_open():
 		chat_ask.close(chat_ask.labels.find(chat_label(c)))   # M64.3: the chat's row reads the answer
 	elif host != null and not (f != null and f.confirm):   # M64.3: P2's card already said its layout
-		host.terminal.you_said(flow_asks.title_of(c).to_lower())   # M63a: G2's genre card says the genre
+		# M63a: G2's genre card says the genre. M64.9: a many ask says every card picked.
+		var said: Array[String] = []
+		for p in (flow_asks.last_answer if f != null and f.many and not flow_asks.last_answer.is_empty() else [c]):
+			said.append(flow_asks.title_of(p).to_lower())
+		host.terminal.you_said(", ".join(said))
 	# M64.8 (PLAN v10.4 0.15.3 item 4): IT'S PERFECT gets its answer in the chat at once, so the last
 	# ask's question does not sit in the bubble until the show's first line. Speech only, a live host.
 	if f != null and f.id == HudBeats.CHECK and c != null and c.take != null and c.take.id == &"perfect" \
@@ -888,7 +901,7 @@ func _patch_rows() -> bool:
 	var picks: Array[Change] = flow_asks.shipped_picks() if flow_asks != null else [] as Array[Change]
 	host.terminal.cmd("patch apply %s" % CampaignDB.version_after(s).label(), "ok")
 	host.terminal.notes(DebriefScreen.changelog(s, picks[0] if not picks.is_empty() else null, picks.slice(1)))
-	if s.chat == SessionDef.CHAT_UPGRADE and not host.terminal.is_chat():
+	if CampaignDB.ships_chat(s) and not host.terminal.is_chat():   # M64.9: S3, or the newcomer's look
 		DebriefScreen.chat_upgrade(host.terminal)
 		return true
 	return false

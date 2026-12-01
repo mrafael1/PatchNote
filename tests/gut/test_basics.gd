@@ -47,9 +47,11 @@ func after_each() -> void:
 
 ## A live player's host (the current scene, auto_beats on) on chapter `id`, as a boot or a
 ## Continue lands on it (boot_start): the save says the opening is done.
-func _live(id: StringName, boot := true) -> GameHost:
+func _live(id: StringName, boot := true, old_road := false) -> GameHost:
 	Telemetry.log_path = TEST_LOG
 	SaveGame.go_inert()
+	if old_road:
+		SaveGame.ship(&"road_gameplay", &"patch")   # M64.9: an older save's road (S3 ships the chat there)
 	SaveGame.set_campaign_beat(Opening.DONE_BEAT)
 	CampaignDB.active = true
 	assert_true(CampaignDB.jump_to(id))
@@ -133,6 +135,8 @@ func test_the_basics_are_four_flow_chapters_with_known_beats() -> void:
 	all.append("g2_start")   # M64.2: G2 is asked nowhere; its beat stays known (an older save may hold it)
 	for id in [&"s1_enemies", &"s1_map", &"s1_dash", &"s1_genre_show"]:   # M63c: and G6
 		all.append_array(CampaignDB.get_session(id).beats)   # M63b: then the items (G3-G5)
+	for id in [&"s1_explore", &"s1_tryout_1", &"s1_tryout_2", &"s1_tryout_3", &"s1_genre_hud"]:
+		all.append_array(CampaignDB.get_session(id).beats)   # M64.9: then the newcomer's tryouts and P4
 	assert_eq(CampaignDB.get_session(&"s2_look").beats, CampaignDB.get_session(&"s1_look").beats, "one look, either road")
 	assert_eq(all, CampaignDB.BEATS, "the beat order: the opening, then B1-B6, then A1-A6, then G1-G6")
 	assert_false(CampaignDB.get_session(S4).flow, "S4 keeps its gate")
@@ -176,8 +180,8 @@ func test_no_hold_gate_or_debrief_from_the_window_to_the_third_kill() -> void:
 			_release(g3, h)
 		h.terminal.finish()
 		await wait_physics_frames(1)
-	assert_eq(RunState.session.id, &"s1_genre", "the genre right after B6")
-	assert_true(h.terminal.is_chat(), "the chat upgraded with S3's ship")
+	assert_eq(RunState.session.id, &"s1_look", "M64.9: the look right after B6 (the newcomer's road)")
+	assert_false(h.terminal.is_chat(), "M64.9: no chat upgrade in the introduction: the raw terminal stays")
 	assert_false(get_tree().paused, "the sim runs")
 
 
@@ -373,7 +377,7 @@ func test_enter_opens_the_chat_and_the_square_gets_no_input_until_it_closes() ->
 
 
 func test_enter_does_not_open_the_chat_at_a_gate_or_a_debrief() -> void:
-	var h := await _live(S3)
+	var h := await _live(S3, true, true)   # M64.9: an older save's road: S3's chat upgrade holds its end
 	h._input(_key(KEY_ENTER))
 	assert_true(h.talking())
 	h.game._on_report_ready(&"win")   # the dash ask: 1/2/3 and clicks answer it
@@ -427,7 +431,7 @@ func test_the_dash_picks_way_on_saves_b6s_beat() -> void:
 	else:
 		g.flow_next()   # nothing to ask: the flow chapter's own way on
 	assert_eq(SaveGame.campaign_beat(), "x1_road", "the basics are done")
-	assert_eq(CampaignDB.current().id, &"s1_genre", "the gameplay order: the genre next")
+	assert_eq(CampaignDB.current().id, &"s1_look", "M64.9: the newcomer's order: the look next")
 
 
 func test_an_old_save_starts_at_o1_with_its_settings_kept() -> void:
@@ -504,7 +508,7 @@ func test_a_bot_plays_the_basics_with_no_human_input() -> void:
 	assert_eq(played, ["s1_00_nothing:stopped", "s1_01_move:stopped", "s1_02_enemies:died",
 			"s1_03_shooting:won"] as Array[String])
 	assert_eq(asked, [], "M64.8: no road question; no debrief")
-	assert_eq(RunState.session.id, &"s1_genre", "the genre right after B6")
+	assert_eq(RunState.session.id, &"s1_look", "M64.9: the look right after B6")
 
 
 func test_the_tools_wait_on_the_flow_end() -> void:

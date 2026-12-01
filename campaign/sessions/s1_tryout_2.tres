@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="SessionDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/session_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"s1_tryout_2"
+stage = 1
+title = "Tryout 2"
+basics = Array[StringName]([&"movement", &"shooting", &"enemies", &"health", &"hits"])
+enemies = Array[StringName]([&"chaser", &"shooter", &"fork:fork_enemy"])
+path = &"fork:fork_tryout@2"
+weapons = Array[StringName]([&"pistol", &"shotgun", &"laser", &"orbit"])
+spawn_weights = {
+"fork:fork_enemy": 0.3
+}
+spawn_rate = 0.45
+spawn_after = 100000.0
+goal = &"clear"
+goal_value = 1.0
+time_limit = 180.0
+enemy_total = 15
+enemy_total_by_path = Dictionary[StringName, int]({
+&"arsenal": 15,
+&"auto": 19,
+&"survival": 13
+})
+face = true
+intro = PackedStringArray("happy: next one. fresh start.", "answer:path_arsenal happy: arcade. guns are cards, and cards come in packs.", "answer:path_auto happy: auto. it shoots for you. you walk, you collect.", "answer:path_survival happy: survival. you, a revolver, and what you find.")
+cues = PackedStringArray("answer:path_arsenal at 1: add cards", "answer:path_arsenal at 1: add fusion", "answer:path_arsenal at 1: add quick_draw", "answer:path_arsenal at 1 [laser]: say happy: a hand holds two cards. one is your pistol.", "answer:path_arsenal at 1.5 [shotgun]: say happy: here. a free pack. {key:open_pack} opens it.", "answer:path_arsenal at 1.5: gift pack", "answer:path_arsenal picked 1: say happy: in your hand. six kills make the next pack. go.", "answer:path_arsenal picked 1: free", "answer:path_arsenal at 25: free", "answer:path_arsenal packs 1: say happy: a pack. you earned that one. open it, or keep it.", "answer:path_arsenal rankups 1: say thinking: a copy of a card you hold ranks it up. same gun, harder.", "answer:path_arsenal fuse_ready 1: say surprised: two cards at rank four. the next pack can fuse them.", "answer:path_arsenal unopened 6: say worried: wait. packs, still closed. we're almost done.", "answer:path_arsenal unopened 6: point packs", "answer:path_arsenal hand 2: add draw_shot", "answer:path_arsenal charged 1: say guilty: switching cards always had a trick. nobody knew. it was invisible. my fault.", "answer:path_arsenal charged 1: say happy: see the ring? it filled while you fired. full: switch to it.", "answer:path_arsenal drawn 1: say proud: that was its draw shot. every card has its own.", "answer:path_auto at 1: add levelups", "answer:path_auto at 1: add crowd", "answer:path_auto at 1: add evolve", "answer:path_auto at 1.5 [shotgun,haste,area]: say happy: kills drop gems. a full bar is a level. here, one on me.", "answer:path_auto at 1.5: gift level", "answer:path_auto picked 1: say happy: one pick a level. now earn the next one.", "answer:path_auto picked 1: free", "answer:path_auto at 25: free", "answer:path_auto level 3: say proud: that one you earned. walk over the gems, the bar fills.", "answer:path_auto evolve_ready 1: say surprised: a gun at six, with its partner item. next level, it evolves.", "answer:path_auto lying 8: say worried: gems on the floor. walk over them. they're your levels.", "answer:path_auto lying 8: point gems", "answer:path_survival at 1 [shotgun]: say happy: your gift: a revolver. six heavy shots, then it reloads.", "answer:path_survival at 1: free", "answer:path_survival reload 1 [laser]: say thinking: empty. it reloads by itself. or hit {key:reload} in the gold: instant.", "answer:path_survival reload 1: add hot_reload", "answer:path_survival perfect 1: say proud: perfect. those next two rounds are hot.", "answer:path_survival reload 1: add pickups", "answer:path_survival reload 1: add kill_heal", "answer:path_survival kills 6: add pickups", "answer:path_survival kills 6: add kill_heal", "answer:path_survival crates 1: say happy: a crate. a real gun inside. walk over it.", "answer:path_survival low 1: say worried: that gun's running low. ammo drops from kills.", "answer:path_survival dry 1: say thinking: dry. the revolver's back. crates hold more guns.", "answer:path_survival crate_near 5: say worried: hey. a crate, right there. go get it.", "answer:path_survival crate_near 5: point crate")
+flow = true
+beats = PackedStringArray("t3_tryout")
+resume = PackedStringArray("happy: you're back. a fresh run of it.")
+road = &"newcomer"
+tryout_slot = 2
+bump = &"patch"

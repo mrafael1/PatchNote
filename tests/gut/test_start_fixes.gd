@@ -82,11 +82,13 @@ func test_the_road_question_is_asked_nowhere_and_the_gameplay_order_plays() -> v
 		if s != null:
 			assert_false(&"fork_road" in s.asked_forks(), "%s asks no road" % s.id)
 	assert_eq(CampaignDB.get_session(S3).fork, &"", "S3 ends on its kills, no X1")
-	assert_eq(CampaignDB.road_first(), &"", "a new save has no road answer")
-	# A new save takes the gameplay order: the genre right after B6, the late look on its road.
-	assert_eq(CampaignDB.next_after(CampaignDB.get_session(S3)).id, GENRE, "the genre right after B6")
-	assert_true(CampaignDB.on_road(CampaignDB.get_session(LOOK_LATE)), "the look comes after the enemies")
-	assert_false(CampaignDB.on_road(CampaignDB.get_session(LOOK1)), "the assets road's look is passed by")
+	# M64.9 (PLAN v10.5 0.15.4, wins over 0.15.3 item 1): a new save takes the newcomer's road: the
+	# look right after B6; G1 and the gameplay road's look are passed by.
+	assert_eq(CampaignDB.road_first(), SessionDef.NEWCOMER, "a new save is the newcomer's")
+	assert_eq(CampaignDB.next_after(CampaignDB.get_session(S3)).id, LOOK1, "the look right after B6")
+	assert_false(CampaignDB.on_road(CampaignDB.get_session(LOOK_LATE)), "the gameplay road's look is passed by")
+	assert_false(CampaignDB.on_road(CampaignDB.get_session(GENRE)), "and G1")
+	assert_true(CampaignDB.on_road(CampaignDB.get_session(LOOK1)), "the look on the newcomer's road")
 
 
 func test_an_older_save_that_picked_assets_keeps_its_road() -> void:

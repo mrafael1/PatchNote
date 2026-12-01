@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="Change" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://devsession/change.gd" id="1"]
+[ext_resource type="Script" path="res://devsession/mockup_take.gd" id="2"]
+
+[sub_resource type="Resource" id="take"]
+script = ExtResource("2")
+id = &"arsenal"
+title = "Arcade"
+
+[resource]
+script = ExtResource("1")
+id = &"try_arsenal"
+title = "Try: Arcade (cards)"
+pitch = "Guns are cards in a hand of two. Kills earn packs; a pack is a new card or a rank up."
+kind = &"tryout"
+tags = Array[StringName]([&"path"])
+take = SubResource("take")
