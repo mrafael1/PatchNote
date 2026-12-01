@@ -961,10 +961,15 @@ const DOOR_NAMES := {
 var door_parts: Array[StringName] = []
 
 
-## The name on a door's sign for reward `kind` on this path ("" off a path).
+## The name on a door's sign for reward `kind` on this path ("" off a path). A kind with nothing
+## left to pay (door_options falls back to the GENRE prize) is signed with what the room pays.
 func door_reward_name(kind: StringName) -> String:
 	if def == null:
 		return ""
+	if kind != DOOR_GENRE and loadout() != null:
+		var opts := door_options(kind)
+		if opts.size() == 1 and opts[0].id == DOOR_GENRE:
+			kind = DOOR_GENRE
 	return String((DOOR_NAMES.get(def.growth, {}) as Dictionary).get(kind, ""))
 
 
@@ -1079,7 +1084,15 @@ func _door_evolve(lo: Loadout) -> bool:
 	if ev.is_empty() and evolve_live() and evolutions.size() < MAX_EVOLUTIONS:
 		for w in lo.weapons():
 			var into := _evolve_target(lo, w)
-			if into != &"" and ready_evolve(w.def.id, WeaponDB.get_weapon(into).catalyst):
+			if into == &"":
+				continue
+			var cat: StringName = WeaponDB.get_weapon(into).catalyst
+			var cat_def := WeaponDB.item(cat)
+			# The catalyst must fit first: ready_evolve ranks the weapon up before adding it.
+			if lo.item(cat) == null and (cat_def == null or not cat_def.built() \
+					or lo.items.size() >= lo.max_items):
+				continue
+			if ready_evolve(w.def.id, cat):
 				ev = evolve_option()
 				break
 	if ev.is_empty():

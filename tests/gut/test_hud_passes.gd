@@ -347,7 +347,7 @@ func test_p2_cards_preview_the_hud_only_and_the_pick_transforms_part_by_part() -
 	assert_eq(setup.step, HudSetup.MORPH)
 	assert_true(cab.on and cab.morphing(), "the cabinet transforms")
 	assert_true(g.flow_asks.is_open(), "the answer waits for the transform")
-	assert_false(h.desktop.visible == false, "the desktop stays under it until the chat came over")
+	assert_false(h.desktop.visible, "M64.13: P2 lands the frame when it opens, so the desktop is already gone")
 	# One part after the other: the marquee first, the chat last.
 	var started: Array[StringName] = []
 	for f in 400:

@@ -325,6 +325,33 @@ func test_survival_pays_rounds_parts_and_the_speed_loader() -> void:
 	assert_true(runner.door_reward(PathRunner.DOOR_RARE_PART))
 	assert_almost_eq(float(gun.value(&"reload_s")), reload * 0.4, 0.001, "the speed loader")
 	assert_eq(runner.door_options(DoorRoad.HARD)[0].id, PathRunner.DOOR_GENRE, "nothing rare left: the genre's prize")
+	assert_eq(runner.door_reward_name(DoorRoad.HARD), "AMMO CRATE", "the sign names what the room pays")
+
+
+func test_auto_evolve_with_full_slots_ranks_nothing_up() -> void:
+	var g := await _game(&"auto")
+	await _mechanics_on(g)
+	var runner := g.path_runner
+	var lo := runner.loadout()
+	assert_true(runner.evolve_live(), "the evolve basic is on")
+	var catalysts := []
+	for w in lo.weapons():
+		var into: StringName = runner._evolve_target(lo, w)
+		if into != &"":
+			catalysts.append(WeaponDB.get_weapon(into).catalyst)
+	assert_gt(catalysts.size(), 0, "a held weapon has a built evolution")
+	for it in WeaponDB.items():
+		if lo.items.size() < lo.max_items and it.built() and not it.id in catalysts:
+			lo.add_item(it.id)
+	assert_eq(lo.items.size(), lo.max_items, "the item slots are full, no catalyst among them")
+	var ranks := {}
+	for w in lo.weapons():
+		ranks[w.def.id] = w.rank
+	assert_true(runner.door_reward(&"evolve"), "the hard door still pays (a level)")
+	for w in lo.weapons():
+		if ranks.has(w.def.id):
+			assert_eq(w.rank, ranks[w.def.id], "%s keeps its rank: no room for its catalyst" % w.def.id)
+	assert_eq(runner.evolutions.size(), 0, "nothing evolved")
 
 
 func test_heal_gives_two_hearts() -> void:
