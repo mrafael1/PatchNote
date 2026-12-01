@@ -10,6 +10,8 @@ var frame: Node   ## the RailFrame
 var body: MascotBody
 var _view: PixelBodyView
 var _key := ""
+## M64.15 (P2: the AI in the dragged camera): a face worn instead of the corner body's (&"": its own).
+var mood_override: StringName = &""
 
 
 func _ready() -> void:
@@ -49,8 +51,9 @@ func _process(_delta: float) -> void:
 		_key = want
 	var src := source()
 	if src != null and src.body != null and body != null:
-		if body.expression != src.body.expression:
-			body.set_expression(src.body.expression)
+		var want_face: StringName = mood_override if mood_override != &"" else src.body.expression
+		if body.expression != want_face:
+			body.set_expression(want_face)
 		body.talking = src.body.talking
 	if body != null:
 		body.gentle = SaveGame.reduce_flashing()

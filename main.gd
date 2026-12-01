@@ -5,7 +5,7 @@ extends Node2D
 ## and hands the run itself to the genre: arena, world, player, camera, spawner and
 ## pacing all live in the Genre node it builds. It never branches on a genre id.
 
-const BUILD := "M65a"
+const BUILD := "M65a + M64.15"
 ## M47.5b: menu_quit's target before the front door: the app itself (no start screen to go to).
 const QUIT_GAME := "quit"
 
@@ -136,7 +136,7 @@ func _ready() -> void:
 			and not _resume.any(func(c: Change) -> bool: return c.fork == HudBeats.PLAYER))
 	# M64.9 (PLAN v10.5 0.15.4 item 3): the newcomer's genre chapters (the tryouts, P4) show the genre's
 	# own UI in the panel until the player places it (no ask before the tryouts). Presentation only.
-	if RunState.session != null and RunState.session.road == SessionDef.NEWCOMER and RunState.session.path != &"" \
+	if RunState.session != null and RunState.session.road == SessionDef.NEWCOMER and RunState.session.resolve(&"path") != &"" \
 			and HudStyle.genre_ui() == &"":
 		HudStyle.set_genre_ui(HudStyle.IN_PANEL)
 

@@ -111,7 +111,9 @@ func test_the_plan_rects_at_the_design_size() -> void:
 	for id: StringName in [HudStyle.SIDE, HudStyle.LEFT]:
 		var c := CabinetLayout.layout_for(Vector2(1600, 900), false, id)
 		# M64.14 (owner): a column as narrow as the camera box with the band's margins, the AI in it.
-		assert_eq((c.column as Rect2).size, Vector2(CabinetLayout.COLUMN_W, 876), "%s: a narrow full-height column" % id)
+		# M64.15 (owner): shorter from the top, so the camera in it is level with its bubble.
+		assert_eq((c.column as Rect2).size, Vector2(CabinetLayout.COLUMN_W, 888 - CabinetLayout.COLUMN_TOP), "%s: a narrow column" % id)
+		assert_almost_eq((c.host as Rect2).get_center().y, (c.cap as Rect2).get_center().y, 12.0, "%s: the camera level with its bubble" % id)
 		assert_false((c.column as Rect2).intersects(c.frame), "%s: the column beside the cabinet" % id)
 		assert_true((c.column as Rect2).encloses(c.host), "%s: the camera in its column" % id)
 		assert_false((c.view as Rect2).intersects(c.host), "%s: the camera off the view" % id)

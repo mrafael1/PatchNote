@@ -109,7 +109,7 @@ func test_the_doors_chapter_is_valid_data_after_the_genres_hud() -> void:
 	assert_eq(s.door_count, 2, "2 doors a pick in the map beat (decision 3)")
 	assert_true(s.flow and s.road == SessionDef.NEWCOMER)
 	assert_eq(s.path, &"fork:fork_path", "played on the genre the player kept")
-	assert_eq(CampaignDB.index_of(DOORS), CampaignDB.index_of(&"s1_genre_hud") + 1, "right after the genre's pieces")
+	assert_eq(CampaignDB.index_of(DOORS), CampaignDB.index_of(&"s1_tryout_3") + 1, "M64.15: right after the genre is kept")
 	var parsed := DoorRoad.parse(s.doors)
 	assert_eq(parsed.problems, [] as Array[String])
 	assert_eq((parsed.offers[0].kinds as Array), [DoorRoad.HEAL, DoorRoad.GENRE] as Array[StringName], "first: HEAL or GENRE")

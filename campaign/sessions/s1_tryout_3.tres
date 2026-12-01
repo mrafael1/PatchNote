@@ -15,6 +15,9 @@ spawn_weights = {
 "fork:fork_enemy": 0.3
 }
 spawn_rate = 0.45
+spawn_rate_by_path = Dictionary[StringName, float]({
+&"auto": 0.9
+})
 spawn_after = 100000.0
 goal = &"clear"
 goal_value = 1.0
@@ -22,7 +25,7 @@ time_limit = 180.0
 enemy_total = 15
 enemy_total_by_path = Dictionary[StringName, int]({
 &"arsenal": 15,
-&"auto": 19,
+&"auto": 40,
 &"survival": 13
 })
 face = true
@@ -39,3 +42,4 @@ questions = {
 }
 bump = &"minor"
 notes = PackedStringArray("Your genre")
+after_pick = PackedStringArray("answer:path_arsenal proud: arcade. it's yours. its pieces already sit in your spot.", "answer:path_auto proud: auto. it's yours. its pieces already sit in your spot.", "answer:path_survival proud: survival. it's yours. its pieces already sit in your spot.")

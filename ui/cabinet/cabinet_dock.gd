@@ -207,13 +207,26 @@ func origin() -> Vector2:
 ## M62c: the package's place from the dock's top-left, in art px: right of the hand, or under it
 ## where the dock must wrap (the side column).
 func pkg_at() -> Vector2:
-	var wrap := int(frame.dock_wrap(true))
-	return Vector2(0, SLOT_H + 2) if wrap > 0 and wrap < PKG_X + 60 else Vector2(PKG_X, 0)
+	return Vector2(0, SLOTS * SLOT_H + 2) if col() else Vector2(PKG_X, 0)
+
+
+## M64.15 (owner: a genre piece in a column is stacked): the dock is in a column: the two slots one
+## over the other, the boosters under them, then the call, then the gauge. COL_H art px tall.
+const COL_H := 143
+const COL_SLOT_X := 7         ## a slot centred in the column's dock (CabinetLayout.COL_DOCK_ART)
+const COL_BOOSTER_AT := Vector2(3, 4)
+const COL_BOOSTER_GAP := 3.0
+
+
+func col() -> bool:
+	return frame != null and int(frame.dock_wrap(true)) > 0
 
 
 ## Slot i (its whole grid: the screen, the plate, the tab's row).
 func slot_rect(i: int) -> Rect2:
 	var a := _a()
+	if col():
+		return Rect2(origin() + Vector2(COL_SLOT_X, clampi(i, 0, SLOTS - 1) * SLOT_H) * a, Vector2(SLOT_W, SLOT_H) * a)
 	return Rect2(origin() + Vector2(SLOT_X + clampi(i, 0, SLOTS - 1) * int(ArcadeArt.SLOT_LAYOUT.next), 0) * a, Vector2(SLOT_W, SLOT_H) * a)
 
 
@@ -257,6 +270,8 @@ func booster_rect(k: int) -> Rect2:
 	var bp := booster_px()
 	var size := Vector2(ArcadePaint.BOOSTER_W, ArcadePaint.BOOSTER_H) * bp
 	var at := origin() + (pkg_at() + BOOSTER_AT) * a + Vector2(k * (size.x + BOOSTER_GAP * a), 0)
+	if col():
+		at = origin() + (pkg_at() + COL_BOOSTER_AT) * a + Vector2(k * (size.x + COL_BOOSTER_GAP * a), 0)
 	return Rect2(at.round(), size)
 
 
@@ -287,6 +302,8 @@ func call_rect() -> Rect2:
 	var a := _a()
 	var w := ceili(RailFrame.text_w(String(package().call), _text_size()) / a) + 8
 	var x := pack_rect().end.x + CALL_GAP * a
+	if col():   # under the boosters, centred
+		return Rect2(Vector2(origin().x + roundf((CabinetLayout.COL_DOCK_ART - w) * 0.5) * a, pack_rect().end.y + 2.0 * a), Vector2(w, 12) * a)
 	return Rect2(Vector2(x, origin().y + (pkg_at().y + 6) * a), Vector2(w, 12) * a)
 
 
@@ -297,6 +314,8 @@ func gauge_rect() -> Rect2:
 	var w := (GAUGE_SEG.x * 6 + 5) * a
 	if bool(package().get("goldy", false)):
 		w += 2.0 * a + ArcadePaint.BOOSTER_W * mini_px()
+	if col():
+		return Rect2(Vector2(origin().x + roundf((CabinetLayout.COL_DOCK_ART * a - w) * 0.5), cr.end.y + 3.0 * a), Vector2(w, GAUGE_SEG.y * a))
 	return Rect2(Vector2(cr.position.x, cr.end.y + 5.0 * a), Vector2(w, GAUGE_SEG.y * a))
 
 
@@ -309,7 +328,7 @@ func seg_rect(i: int) -> Rect2:
 
 ## The whole dock (the hand's bay to the call's right edge).
 func rect() -> Rect2:
-	var r := Rect2(origin(), Vector2(112, SLOT_H) * _a())
+	var r := Rect2(origin(), (Vector2(CabinetLayout.COL_DOCK_ART, SLOTS * SLOT_H) if col() else Vector2(112, SLOT_H)) * _a())
 	var pk := package()
 	if bool(pk.on):
 		r = r.merge(pack_rect()).merge(call_rect()).merge(gauge_rect())
@@ -380,7 +399,11 @@ func _draw() -> void:
 	var size := _text_size()
 	# The hand's bay and its screws.
 	var bay_w := SLOT_X * 2 + (n - 1) * int(l.next) + SLOT_W + 1 if n > 0 else 0
-	if n > 0:
+	var up := col()
+	if n > 0 and up:   # M64.15: the bay stands (the slots stacked)
+		bay_w = SLOT_X * 2 + SLOT_W + 1
+		CabinetArt.draw9(self, &"hand_bay", o + Vector2(COL_SLOT_X - SLOT_X, 1) * a, bay_w, n * SLOT_H - 3, a)
+	elif n > 0:
 		CabinetArt.draw9(self, &"hand_bay", o + Vector2(0, 1) * a, bay_w, 39, a)
 		for p: Vector2 in [Vector2(2, 3), Vector2(bay_w - 5, 3), Vector2(2, 35), Vector2(bay_w - 5, 35)]:
 			CabinetArt.orn(self, &"screw_s", o + p * a, a)
@@ -391,11 +414,16 @@ func _draw() -> void:
 		_draw_rings(sl, bad)
 		_draw_package(o, t, still)
 		return
-	if lk > 0 or bad:   # under the slots, as the kit draws it
+	if (lk > 0 or bad) and up:   # M64.15: stacked: a short bar between the two slots (gold when charged)
+		var lit := lk == 2 or bad
+		var lr := Rect2(o + Vector2(COL_SLOT_X + 21, SLOT_H - 4) * a, Vector2(5, 7) * a)
+		draw_rect(lr.grow(a), CabinetArt.c(&"ink"))
+		draw_rect(lr, CabinetArt.c(&"gold") if lit else CabinetArt.c(&"metal_lo"))
+	elif lk > 0 or bad:   # under the slots, as the kit draws it
 		_tex(ArcadePaint.link_tex(lk == 2 or bad, t), o + Vector2(SLOT_X + int(l.link[0]), int(l.link[1])) * a)
 	for i in n:
 		var d := sl[i]
-		var at := o + Vector2(SLOT_X + i * int(l.next), 0) * a
+		var at := slot_rect(i).position
 		if bad and not still:   # the misfuse: the two cards pull at each other
 			at.x += (1.0 if i == 0 else -1.0) * float(t % 2) * a
 		var held: bool = d.state != &"empty"
@@ -433,7 +461,7 @@ func _draw_minimal_slots(o: Vector2, sl: Array[Dictionary], lk: int, bad: bool, 
 	var size := _text_size()
 	for i in sl.size():
 		var d := sl[i]
-		var at := o + Vector2(SLOT_X + i * int(l.next), 0) * a
+		var at := slot_rect(i).position
 		if bad and not still:
 			at.x += (1.0 if i == 0 else -1.0) * float(t % 2) * a
 		var r := Rect2(at + Vector2(3, 3) * a, Vector2(41, 33) * a)

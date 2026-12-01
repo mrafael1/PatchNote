@@ -207,6 +207,15 @@ func tile_rects() -> Dictionary:
 	var o := origin()
 	var out := {}
 	var x := 0
+	if col():   # M64.15: stacked: the gun, the rounds under it, the pickups two to a row
+		out[&"gun"] = Rect2(o, Vector2(GUN_W, H) * a)
+		out[&"rounds"] = Rect2(o + Vector2((GUN_W - ROUNDS_W) / 2, H + GAP) * a, Vector2(ROUNDS_W, H) * a)
+		var ps := pickups()
+		for i in ps.size():
+			var alone := i == ps.size() - 1 and i % 2 == 0
+			var px := (GUN_W - PICK_W) / 2 if alone else (i % 2) * (PICK_W + GAP)
+			out[ps[i].slot] = Rect2(o + Vector2(px, (2 + i / 2) * (H + GAP)) * a, Vector2(PICK_W, H) * a)
+		return out
 	out[&"gun"] = Rect2(o, Vector2(GUN_W, H) * a)
 	x += GUN_W + GAP
 	out[&"rounds"] = Rect2(o + Vector2(x, 0) * a, Vector2(ROUNDS_W, H) * a)
@@ -220,6 +229,16 @@ func tile_rects() -> Dictionary:
 		out[p.slot] = Rect2(o + Vector2(x, y) * a, Vector2(PICK_W, H) * a)
 		x += PICK_W + GAP
 	return out
+
+
+## M64.15 (owner: a genre piece in a column is stacked): the dock is in a column.
+func col() -> bool:
+	return frame != null and int(frame.dock_wrap(true)) > 0
+
+
+## M64.15: the stacked dock's height in art px (the gun, the rounds, the pickups' rows).
+func col_h() -> int:
+	return (2 + ceili(maxi(1, pickups().size()) / 2.0)) * (H + GAP) - GAP
 
 
 ## A tile's rect (the gun's when the slot is not shown): the pickups fly there.

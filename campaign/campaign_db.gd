@@ -441,7 +441,25 @@ func next_after(s: SessionDef, shipping: Array[StringName] = []) -> SessionDef:
 	var i := index_of(s.id) if s != null else -1
 	if i < 0:
 		return null
+	var owed := hud_pass_owed(s)
+	if owed != null:
+		return owed
 	return session(_on_road_from(i + 1, shipping, s.id))
+
+
+## M64.15 (owner: the HUD is finalized before the genres are explored): the genre's HUD pass sits
+## before the tryouts now. A save that played its tryouts in the older order (M64.9 to M68) never met
+## it: after its last tryout (the one that asks the genre) it still plays that pass, then goes on.
+func hud_pass_owed(s: SessionDef) -> SessionDef:
+	if s == null or s.tryout_slot <= 0 or s.fork != &"fork_path" or road_first() != NEWCOMER:
+		return null
+	var done := SaveGame.campaign().get("done", []) as Array
+	var at := index_of(s.id)
+	for j in at:
+		var g := session(j)
+		if g != null and g.road == SessionDef.NEWCOMER and HudBeats.GENRE in g.pre_forks and not String(g.id) in done:
+			return g
+	return null
 
 
 ## M47 (D3): the save finished a stub session in STUB_DONE and nothing after it: a STUB_DONE
