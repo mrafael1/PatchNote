@@ -155,7 +155,7 @@ func _on_pickup(kind: StringName, _id: StringName) -> void:
 		return
 	var v := _view()
 	var at := (p as Node2D).get_global_transform_with_canvas().origin
-	flights.append({"from": v.position + at * (v.size.x / 1280.0), "age": 0.0})
+	flights.append({"from": v.position + at * float(frame.layout.get("k", v.size.x / 1280.0)), "age": 0.0})
 
 
 func _process(delta: float) -> void:

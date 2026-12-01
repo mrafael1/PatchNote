@@ -25,7 +25,7 @@ const SPEC := {
 	"chatter": [TYPE_BOOL, true],
 	"front_door_seen": [TYPE_BOOL, false],            ## read by the title (M47.4)
 	## M62c (PLAN v10 0.10.7): the HUD layout, read by HudStyle (presentation only).
-	"hud_layout": [TYPE_INT, 0, [0, 1, 2]],           ## bottom / top / side column
+	"hud_layout": [TYPE_INT, 0, [0, 1, 2, 3]],        ## bottom / top / side column / left column (M64.13)
 	"hud_at_hp": [TYPE_INT, 0, [0, 1, 2, 3, 4, 5, 6]],     ## 0 = the preset's place; 1 the player,
 	"hud_at_count": [TYPE_INT, 0, [0, 1, 2, 3, 4, 5, 6]],  ## 2 the panel, 3-6 a corner plate
 	"hud_at_dash": [TYPE_INT, 0, [0, 1, 2, 3, 4, 5, 6]],   ## (top left, top right, bottom left,

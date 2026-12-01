@@ -114,16 +114,17 @@ func test_each_layout_keeps_the_view_whole_and_nothing_over_it() -> void:
 	for w in WINDOWS:
 		for id in HudStyle.LAYOUTS:
 			for panel: bool in [false, true]:
-				var l := CabinetLayout.layout_for(w, panel, id, Vector2(414, 252) if id == HudStyle.SIDE else Vector2.ZERO)
+				var l := CabinetLayout.layout_for(w, panel, id, Vector2(414, 252) if HudStyle.column(id) else Vector2.ZERO)
 				var tag := "%s %s panel=%s" % [w, id, panel]
 				var v: Rect2 = l.view
 				assert_true(Rect2(Vector2.ZERO, w).encloses(v), tag + ": the view in the window")
-				assert_almost_eq(v.size.x / v.size.y, 16.0 / 9.0, 0.02, tag + ": 16:9")
+				assert_almost_eq(float(l.game_px.x) / l.game_px.y, v.size.x / v.size.y, 0.01, tag + ": the game has the view's shape (M64.13)")
+				assert_true(l.game_px.x >= 1280 and l.game_px.y >= 720, tag + ": never less world than 1280x720")
 				# M64.10: the chat checked open (closed it is a tab beside the cabinet); the bubble is on
 				# the arena, and on SIDE the camera too.
-				var o := CabinetLayout.layout_for(w, panel, id, Vector2(414, 252) if id == HudStyle.SIDE else Vector2.ZERO, 1.0)
-				var on_view: Array = ["cap", "host"] if id == HudStyle.SIDE else ["cap"]
-				var off_view: Array = ["deck"] if id == HudStyle.SIDE else ["deck", "host"]
+				var o := CabinetLayout.layout_for(w, panel, id, Vector2(414, 252) if HudStyle.column(id) else Vector2.ZERO, 1.0)
+				var on_view: Array = ["cap", "host"] if HudStyle.column(id) else ["cap"]
+				var off_view: Array = ["deck"] if HudStyle.column(id) else ["deck", "host"]
 				for part: String in on_view:
 					assert_true(v.encloses(l[part]), "%s: %s on the arena" % [tag, part])
 				for part: String in off_view:
@@ -202,7 +203,7 @@ func test_top_mirrors_a_presets_corners_and_keeps_a_move() -> void:
 	assert_eq(HudStyle.place(HudStyle.HP), HudStyle.PLATE_TL, "SIDE: as BOTTOM, but the AI's corner (top-right) sends it across")
 	HudStyle.set_layout(&"mascot_in_arena")
 	assert_eq(HudStyle.layout(), HudStyle.SIDE, "an unknown layout changes nothing (the mockup's C is not built)")
-	assert_eq(HudStyle.LAYOUTS.size(), 3, "exactly three layouts")
+	assert_eq(HudStyle.LAYOUTS.size(), 4, "exactly four layouts (M64.13: LEFT)")
 
 
 func test_the_genre_ui_is_a_strip_or_in_the_panel() -> void:
@@ -426,7 +427,7 @@ func test_the_layout_is_asked_first_then_the_preset_then_no_lands_piece_by_piece
 	assert_eq(setup.step, HudSetup.LAYOUT)
 	assert_false(g.choice_row.is_open(), "the setup shows P2 itself")
 	assert_null(setup.layout_row, "no layout cards any more")
-	assert_eq(setup.seats().size(), 3, "BOTTOM, TOP, the side column")
+	assert_eq(setup.seats().size(), 4, "BOTTOM, TOP, the right and the left column")
 	assert_false(setup.holding(), "the player roams while the camera waits")
 	assert_false(get_tree().paused)
 	assert_true(g.flow_asks.is_open())
@@ -463,8 +464,18 @@ func test_p2_drags_the_camera_onto_a_seat() -> void:
 		assert_eq(setup.seat_at((seats[id] as Rect2).get_center()), id, "%s's seat" % id)
 	assert_gt((seats[HudStyle.BOTTOM] as Rect2).position.y, (seats[HudStyle.TOP] as Rect2).end.y, "the bottom band under the top one")
 	assert_gt((seats[HudStyle.SIDE] as Rect2).position.x, setup.size.x * 0.6, "the side column on the right")
-	# A drag onto nothing (the view's middle-left): back home, nothing picked.
-	var nowhere := Vector2(setup.size.x * 0.3, setup.size.y * 0.45)
+	assert_lt((seats[HudStyle.LEFT] as Rect2).end.x, setup.size.x * 0.4, "the left column on the left")
+	for a: StringName in seats:
+		for b: StringName in seats:
+			if String(a) < String(b):
+				assert_false((seats[a] as Rect2).intersects(seats[b]), "M64.13: %s and %s never overlap" % [a, b])
+	# M64.13: before the seat, the view under the marquee, no band, and no second camera under the held one.
+	var cab := h.rail as CabinetFrame
+	assert_true(cab.unseated, "not seated yet")
+	assert_eq(cab.layout.layout, CabinetLayout.NONE, "NONE: no border yet")
+	assert_true(cab.cam_hidden(), "the frame draws no camera while it is in the hand")
+	# A drag onto nothing (the view's middle): back home, nothing picked.
+	var nowhere := setup.seat_view().get_center()
 	_mouse(setup, setup.cam_home(), true)
 	assert_true(setup.cam_held)
 	_move(setup, nowhere)
@@ -480,6 +491,8 @@ func test_p2_drags_the_camera_onto_a_seat() -> void:
 	_mouse(setup, top, false)
 	await wait_process_frames(3)
 	assert_eq(HudStyle.layout(), HudStyle.TOP, "the top band gives TOP")
+	assert_false(cab.unseated, "seated: the border is there")
+	assert_eq(cab.layout.layout, HudStyle.TOP)
 	assert_ne(setup.step, HudSetup.LAYOUT, "the pick is made")
 	await wait_physics_frames(2)
 	assert_gte(await _until_open(h.game), 0)

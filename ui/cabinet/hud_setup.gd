@@ -82,8 +82,8 @@ const CLICK_PX := 6.0             ## a press and release closer than this (desig
 const Q_LAYOUT := "first: where do i sit while you play? pick one."
 ## M64.12 (owner): P2 is a drag: the AI's line and the tip over the view.
 const Q_SEAT := "first: where do i sit while you play? drag me there."
-const TIP_SEAT := "drag the camera to a seat: the bottom band, the top band, or the side column"
-const SEAT_LABEL := {&"bottom": "BOTTOM BAND", &"top": "TOP BAND", &"side": "SIDE COLUMN"}
+const TIP_SEAT := "drag the camera to an edge: its border pops in there"
+const SEAT_LABEL := {&"bottom": "BOTTOM BAND", &"top": "TOP BAND", &"side": "RIGHT COLUMN", &"left": "LEFT COLUMN"}
 const Q_PRESET := "now your hud. pick a start; you can move any piece after."
 const Q_MOVE := "want to move anything?"
 const A_MOVE_YES := "ok. each piece stops by you as it lands. put it where you like."
@@ -102,19 +102,22 @@ const Q_GENRE := {
 const A_PLACED := "got it."
 const A_MERGED := "same corner: they share one plate now."
 const A_DONE := "that's your hud. options > hud has all of this if you change your mind."
-const LAYOUT_NAME := {&"bottom": "BOTTOM", &"top": "TOP", &"side": "SIDE COLUMN"}
+const LAYOUT_NAME := {&"bottom": "BOTTOM", &"top": "TOP", &"side": "SIDE COLUMN", &"left": "LEFT COLUMN"}
 const LAYOUT_PITCH := {
 	&"bottom": "As today: I sit in the band under the game, my bubble beside me.",
 	&"top": "The same, on top: the band, me and the bubble over the game.",
 	&"side": "A column down the right: me, my bubble, the chat and the panel, like a stream.",
+	&"left": "The same column, down the left.",
 }
-const LAYOUT_LINE := {&"bottom": "down here it is.", &"top": "up top. nice view.", &"side": "a column of my own. cozy."}
+const LAYOUT_LINE := {&"bottom": "down here it is.", &"top": "up top. nice view.", &"side": "a column of my own. cozy.", &"left": "left side. my good side."}
 const PLACE_LABEL := {&"on_player": "around you", &"in_panel": "the panel", &"plate_tl": "top left",
 		&"plate_tr": "top right", &"plate_bl": "bottom left", &"plate_br": "bottom right",
 		&"strip": "a strip over the arena's bottom"}   # M64.5 (G2): it overlays the play area
 const GENRE_LABEL := {&"hand": "HAND + PACKS", &"items": "XP BAR", &"ammo": "GUN + ROUNDS"}
 const ZONE := Vector2(250, 110)   ## a corner's drop zone, design px
 const NEAR := 150.0               ## a drop this close to a zone's centre still lands in it (design px)
+const SEAT_DEPTH := 90.0          ## M64.13: an edge seat's depth into the view (design px)
+const SEAT_REACH := 260.0         ## M64.13: the camera this close to an edge previews its border (design px)
 const PLAYER_R := 78.0            ## the zone around the player (design px)
 const FLY_S := 0.3
 const GENRE_WAIT_S := 1.5         ## the genre's dock shows this long before its question
@@ -279,6 +282,7 @@ func _on_ask_closed(_f: Fork, _c: Change) -> void:
 	if step == LAYOUT:
 		_drop_layout_row()   # a tool answered the ask before a seat was picked
 		cam_held = false
+		_unseat_done()
 		step = IDLE
 		queue_redraw()
 	elif step == MORPH:
@@ -339,58 +343,73 @@ func open_layouts() -> void:
 	seat_hover = &""
 	cam_at = cam_home()
 	var rework := asks != null and asks.fork != null and asks.is_rework(BASE_FORK)
+	# M64.13 (owner): before the AI is seated, the game takes the whole screen under the marquee (the
+	# frame lands now, in NONE: no band, no column); the drop pops the border where it lands.
+	if not rework and frame != null and is_instance_valid(frame) and not bool(frame.get(&"unseated")):
+		if Skins.ui_waiting():
+			frame.call(&"begin_morph")
+		else:
+			frame.call(&"begin_pop")
+		frame.set(&"unseated", true)
+		Skins.land_ui()
+		if frame.host != null and frame.host.has_method(&"relayout"):
+			frame.host.call(&"relayout")
+	cam_at = cam_home()
 	_say(asks.question_of(asks.fork) if rework else Q_SEAT)
 	queue_redraw()
 
 
-## The seats, in HudStyle.LAYOUTS order: where the camera may be dropped, window px (the band
-## under the view, the band over it, the side column between them).
+## M64.13 (owner: the AI's seat pops its border): the seats are the view's four edges, in
+## HudStyle.LAYOUTS order, window px: a strip along the bottom and the top, and along the right and
+## the left between them (they never overlap).
 func seats() -> Dictionary:
-	var out := {}
-	for id in HudStyle.LAYOUTS:
-		var l := CabinetLayout.layout_for(size, false, id)
-		match id:
-			HudStyle.SIDE:
-				var c: Rect2 = l.column
-				var top := (CabinetLayout.layout_for(size, false, HudStyle.TOP).deck as Rect2).end.y + 8.0
-				var bottom := (CabinetLayout.layout_for(size, false, HudStyle.BOTTOM).deck as Rect2).position.y - 8.0
-				out[id] = Rect2(c.position.x, top, c.size.x, bottom - top)
-			_:
-				out[id] = l.deck
-	return out
+	var v := seat_view()
+	var d := roundf(SEAT_DEPTH * CabinetLayout.scale_for(size))
+	var mid_h := maxf(0.0, v.size.y - 2.0 * d)
+	return {
+		HudStyle.BOTTOM: Rect2(v.position.x, v.end.y - d, v.size.x, d),
+		HudStyle.TOP: Rect2(v.position, Vector2(v.size.x, d)),
+		HudStyle.SIDE: Rect2(v.end.x - d, v.position.y + d, d, mid_h),
+		HudStyle.LEFT: Rect2(v.position.x, v.position.y + d, d, mid_h),
+	}
+
+
+## M64.13: the view the seats are on: the layout's own (not mid-transform), NONE before the seat.
+func seat_view() -> Rect2:
+	var id: StringName = CabinetLayout.NONE if frame != null and bool(frame.get(&"unseated")) else HudStyle.layout()
+	return CabinetLayout.layout_for(size, false, id).view
 
 
 ## The camera's box in layout `id` (where it lands), window px.
 func seat_cam(id: StringName) -> Rect2:
-	var l := CabinetLayout.layout_for(size, false, id)
-	if id == HudStyle.SIDE:
-		return Rect2((seats()[id] as Rect2).get_center() - (l.host as Rect2).size * 0.5, (l.host as Rect2).size)
-	return l.host
+	return CabinetLayout.layout_for(size, false, id).host
 
 
-## The seat under window point `at` (or the nearest within reach), &"" none.
-func seat_at(at: Vector2) -> StringName:
-	var all := seats()
+## The view's edge nearest window point `at`, if within SEAT_REACH (&"" none), and how near (0 at the
+## reach, 1 on the edge).
+func _edge(at: Vector2) -> Array:
+	var v := seat_view()
+	var reach := SEAT_REACH * CabinetLayout.scale_for(size)
+	var dist := {HudStyle.BOTTOM: v.end.y - at.y, HudStyle.TOP: at.y - v.position.y,
+			HudStyle.SIDE: v.end.x - at.x, HudStyle.LEFT: at.x - v.position.x}
 	var best: StringName = &""
-	var best_d := NEAR * CabinetLayout.scale_for(size)
-	for id: StringName in all:
-		var r: Rect2 = all[id]
-		if r.has_point(at):
-			return id
-		var d := at.distance_to(Vector2(clampf(at.x, r.position.x, r.end.x), clampf(at.y, r.position.y, r.end.y)))
-		if d < best_d:
-			best_d = d
+	var best_d := reach
+	for id: StringName in HudStyle.LAYOUTS:
+		var dd := float(dist[id])
+		if dd < best_d:
+			best_d = dd
 			best = id
-	return best
+	return [best, clampf(1.0 - maxf(0.0, best_d) / reach, 0.0, 1.0)]
+
+
+## The seat under window point `at`: the edge it is held toward (&"" none).
+func seat_at(at: Vector2) -> StringName:
+	return _edge(at)[0]
 
 
 ## Where the camera waits: the game view's middle, a little up.
 func cam_home() -> Vector2:
-	var v: Rect2 = Rect2(Vector2.ZERO, size)
-	if frame != null and frame.host != null and frame.host.has_method(&"game_rect"):
-		v = frame.host.call(&"game_rect")
-	if v.size.x <= 0.0:
-		v = Rect2(Vector2.ZERO, size)
+	var v := seat_view()
 	return (v.get_center() - Vector2(0, v.size.y * 0.15)).round()
 
 
@@ -409,6 +428,7 @@ func drop_cam(id: StringName) -> bool:
 	_cam_drag = false
 	seat_hover = &""
 	pick_layout(i)
+	queue_redraw()   # M64.13: the seats and the held camera go at once (the frame's camera takes over)
 	return true
 
 
@@ -457,9 +477,9 @@ func _seat_input(event: InputEvent) -> void:
 	queue_redraw()
 
 
-## M64.12: P2 on screen: the three seats (mint, the one under the held camera gold), the layout that
-## seat gives previewed as an outline (the cabinet, the view, the band or the column, the chat tab, the
-## camera's box), the tip, and the camera itself.
+## M64.12/M64.13: P2 on screen: the four edge seats (mint, the one the camera is held toward gold),
+## that seat's border growing in from its edge as the camera nears it (the band or the column the
+## drop pops), the tip at the view's top (off the player), and the camera itself.
 func _draw_seats() -> void:
 	var sc := CabinetLayout.scale_for(size)
 	var a := CabinetLayout.art_px(sc)
@@ -467,29 +487,41 @@ func _draw_seats() -> void:
 	var pulse := _pulse()
 	var all := seats()
 	if cam_held and seat_hover != &"":
+		var g := float(_edge(cam_at)[1])
 		var l := CabinetLayout.layout_for(size, false, seat_hover)
-		var gold := CabinetArt.c(&"gold")
-		draw_rect(l.view, Color(CabinetArt.c(&"night"), 0.35))
-		for key: String in ["frame", "marquee", "view", "tab"]:
-			_dashed_rect(l[key], Color(gold, 0.9), maxf(2.0, 2.0 * sc), 10.0 * sc)
-		_dashed_rect(l.deck if seat_hover != HudStyle.SIDE else all[seat_hover], Color(gold, 0.9), maxf(2.0, 2.0 * sc), 10.0 * sc)
-		var box := seat_cam(seat_hover)
-		draw_rect(box, Color(CabinetArt.c(&"mint"), 0.25))
-		draw_rect(box, CabinetArt.c(&"mint_hi"), false, maxf(2.0, 2.0 * sc))
+		var r: Rect2 = l.get("column", l.deck)
+		var at := r.position + CabinetFrame.pop_offset(l) * (1.0 - g)
+		CabinetArt.draw9_rect(self, &"deck", Rect2(at.round(), r.size), a)
+		if g > 0.6:
+			var box := seat_cam(seat_hover)
+			box.position += CabinetFrame.pop_offset(l) * (1.0 - g) if not bool(l.get("cam_on_view", false)) else Vector2.ZERO
+			draw_rect(box, Color(CabinetArt.c(&"mint"), 0.25))
+			draw_rect(box, CabinetArt.c(&"mint_hi"), false, maxf(2.0, 2.0 * sc))
 	for id: StringName in all:
 		var r: Rect2 = all[id]
 		var lit := cam_held and seat_hover == id
 		var col := CabinetArt.c(&"gold") if lit else CabinetArt.c(&"mint")
-		draw_rect(r, Color(col, 0.06 + 0.08 * pulse + (0.15 if lit else 0.0)))
-		_dashed_rect(r, col, maxf(2.0, 3.0 * sc), 12.0 * sc)
+		draw_rect(r, Color(col, 0.05 + 0.06 * pulse + (0.12 if lit else 0.0)))
+		var edge := r
+		match id:
+			HudStyle.BOTTOM:
+				edge = Rect2(r.position.x, r.end.y - 3.0 * a, r.size.x, 3.0 * a)
+			HudStyle.TOP:
+				edge = Rect2(r.position, Vector2(r.size.x, 3.0 * a))
+			HudStyle.SIDE:
+				edge = Rect2(r.end.x - 3.0 * a, r.position.y, 3.0 * a, r.size.y)
+			_:
+				edge = Rect2(r.position, Vector2(3.0 * a, r.size.y))
+		draw_rect(edge, Color(col, 0.55 + 0.3 * pulse))
 		var label := String(SEAT_LABEL[id]) + ("  (now)" if id == HudStyle.layout() and _rework() else "")
 		var tw := RailFrame.text_w(label, size_t, true)
 		_text(Vector2(r.get_center().x - tw * 0.5, r.get_center().y - size_t * 0.5), label, size_t,
 				CabinetArt.c(&"gold_hi") if lit else CabinetArt.c(&"mint_hi"), HORIZONTAL_ALIGNMENT_LEFT)
-	# The tip, over the view's middle.
+	# The tip: at the view's top, under the top seat (the player is in the middle).
 	var tip := TIP_SEAT
-	var v := Rect2(cam_home() - Vector2(320, 0) * sc, Vector2(640, 0) * sc)
-	var bx := Rect2(Vector2(v.position.x, cam_at.y + 90.0 * sc if not cam_held else cam_home().y + 90.0 * sc), Vector2(v.size.x, 30.0 * sc))
+	var top: Rect2 = all[HudStyle.TOP]
+	var bw := 560.0 * sc
+	var bx := Rect2(Vector2(roundf(top.get_center().x - 150.0 * sc - bw * 0.5), top.end.y + roundf(10.0 * sc)), Vector2(bw, roundf(30.0 * sc)))
 	var ts := RailFrame.fit(tip, size_t, bx.size.x - 24.0 * sc, false, 9)
 	draw_rect(bx, Color(CabinetArt.c(&"ink"), 0.8))
 	RailFrame.text(self, Vector2(bx.position.x, bx.position.y + (bx.size.y - ts) * 0.5 - sc), tip, ts,
@@ -526,9 +558,11 @@ func pick_layout(i: int) -> void:
 		return
 	var id := HudStyle.LAYOUTS[i]
 	_drop_layout_row()
-	# M64.3 (P2): every part of the HUD moves from where it is now, one after the other.
-	var morph := frame != null and bool(frame.call(&"begin_morph"))
+	# M64.3 (P2): every part of the HUD moves from where it is now, one after the other. M64.13: a drop
+	# pops the border in at once (short), the camera flying from where it was let go.
+	var morph := frame != null and bool(frame.call(&"begin_pop", cam_rect()) if not Skins.ui_waiting() else frame.call(&"begin_morph"))
 	HudStyle.set_layout(id)
+	_unseat_done()
 	Settings.commit()
 	# M64.2 (PLAN v10.1 0.11.1 decision 4): the game HUD lands on this answer: the frame, the chat
 	# and the mascot take the look now, in the layout just picked (nothing when they already had).
@@ -538,9 +572,17 @@ func pick_layout(i: int) -> void:
 		(t as Node).call(&"you_said", String(LAYOUT_NAME[id]).to_lower())
 	_say(LAYOUT_LINE[id], &"happy")
 	step = MORPH
-	_morph_wait = (CabinetFrame.morph_s() + MORPH_TAIL_S) if morph else 0.0
+	_morph_wait = (float(frame.call(&"morph_len")) + MORPH_TAIL_S) if morph else 0.0
 	if not morph:
 		_answer_pass()
+
+
+## M64.13: the AI is seated (or the ask was answered without it): the frame leaves NONE.
+func _unseat_done() -> void:
+	if frame != null and is_instance_valid(frame) and bool(frame.get(&"unseated")):
+		frame.set(&"unseated", false)
+		if frame.host != null and frame.host.has_method(&"relayout"):
+			frame.host.call(&"relayout")
 
 
 ## M64.3: the open HUD pass is done: its one answer (FlowAsks applies it on its next tick).
@@ -1102,7 +1144,7 @@ func player_at() -> Vector2:
 ## places nothing is in yet).
 func _full_layout() -> Dictionary:
 	var dock := Vector2.ZERO
-	if HudStyle.layout() == HudStyle.SIDE and frame.path_kind() != &"":
+	if HudStyle.column() and frame.path_kind() != &"":
 		dock = Vector2(414, 252)
 	return CabinetLayout.layout_for(size, true, HudStyle.layout(), dock)
 

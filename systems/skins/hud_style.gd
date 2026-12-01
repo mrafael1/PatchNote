@@ -58,7 +58,8 @@ const PLACES: Array[StringName] = [ON_PLAYER, IN_PANEL, PLATE_TL, PLATE_TR, PLAT
 const BOTTOM := &"bottom"
 const TOP := &"top"
 const SIDE := &"side"
-const LAYOUTS: Array[StringName] = [BOTTOM, TOP, SIDE]
+const LEFT := &"left"   ## M64.13: SIDE's mirror, a column on the left (the setting's 3)
+const LAYOUTS: Array[StringName] = [BOTTOM, TOP, SIDE, LEFT]
 ## M62c: the genre's UI (the `hud_genre_ui` setting: 0 not asked, 1 strip, 2 panel).
 const STRIP := &"strip"
 const GENRE_PLACES: Array[StringName] = [STRIP, IN_PANEL]
@@ -73,7 +74,8 @@ const _VMIRROR := {PLATE_TL: PLATE_BL, PLATE_BL: PLATE_TL, PLATE_TR: PLATE_BR, P
 ## the deck's camera: bottom left on BOTTOM, top left on TOP; the camera itself on SIDE, top right).
 ## No piece shows there: a piece whose place it is goes to the corner across (_AWAY), and the
 ## placing screen offers it nowhere (open_places).
-const MASCOT_CORNER := {BOTTOM: PLATE_BL, TOP: PLATE_TL, SIDE: PLATE_TR}
+const MASCOT_CORNER := {BOTTOM: PLATE_BL, TOP: PLATE_TL, SIDE: PLATE_TR, LEFT: PLATE_TL}
+const _HMIRROR := {PLATE_TL: PLATE_TR, PLATE_TR: PLATE_TL, PLATE_BL: PLATE_BR, PLATE_BR: PLATE_BL}
 const _AWAY := {PLATE_BL: PLATE_BR, PLATE_BR: PLATE_BL, PLATE_TL: PLATE_TR, PLATE_TR: PLATE_TL}
 
 static var style: StringName = PLAYER
@@ -153,6 +155,11 @@ static func layout() -> StringName:
 	return LAYOUTS[clampi(int(Settings.get_value("hud_layout")), 0, LAYOUTS.size() - 1)]
 
 
+## M64.13: layout `l` (this one by default) is a full-height column (SIDE, LEFT).
+static func column(l: StringName = &"") -> bool:
+	return (l if l != &"" else layout()) in [SIDE, LEFT]
+
+
 static func set_layout(id: StringName) -> void:
 	var i := LAYOUTS.find(id)
 	if i < 0 or id == layout():
@@ -166,6 +173,8 @@ static func preset_place(s: StringName, piece: StringName, l: StringName = BOTTO
 	var p: StringName = (_PRESET.get(s, _PRESET[PLAYER]) as Dictionary).get(piece, ON_PLAYER)
 	if l == TOP and _VMIRROR.has(p):
 		return _VMIRROR[p]
+	if l == LEFT and _HMIRROR.has(p):   # M64.13: LEFT mirrors SIDE's corners left to right
+		return _HMIRROR[p]
 	return p
 
 

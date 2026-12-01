@@ -76,6 +76,12 @@ var _morph_t := -1.0
 var _morph_flat := false
 var _morph_dressed := false
 var _morph_docked := false
+## M64.13 (owner: the AI's seat pops its border): a drop on a seat is a short pop (every part at once,
+## POP_S, a little overshoot) instead of the part-by-part transform. `unseated`: P2 has not seated the
+## AI yet: the layout is CabinetLayout.NONE (the view under the marquee, no band, no column).
+const POP_S := 0.4
+var _morph_pop := false
+var unseated := false
 
 ## M48.6c: the dev-chat in the chat column (the header, the build log, the messages, the reply
 ## pills, the input line) and the terminal's dresser that hands it the rows.
@@ -463,7 +469,7 @@ func _place_glass() -> void:
 func layout_for(window: Vector2) -> Dictionary:
 	_hud_panel = panel_used()
 	_layout_key = layout_key()
-	var l := CabinetLayout.layout_for(window, _hud_panel, HudStyle.layout(), column_dock(), slide_k())
+	var l := CabinetLayout.layout_for(window, _hud_panel, CabinetLayout.NONE if unseated else HudStyle.layout(), column_dock(), slide_k())
 	# M64.10: on BOTTOM the bubble sits over the genre's strip (the hand, the gun, the XP bar).
 	var lift := strip_room() * float(l.art) if l.layout == HudStyle.BOTTOM else 0.0
 	if lift > 0.0:
@@ -492,6 +498,7 @@ func strip_room() -> float:
 ## frame lands). False (nothing starts) under reduce flashing or with nothing laid out yet.
 func begin_morph() -> bool:
 	_morph_t = -1.0
+	_morph_pop = false
 	var from: Variant = host.get(&"layout") if host != null else null
 	if SaveGame.reduce_flashing() or not (from is Dictionary) or not (from as Dictionary).has("game"):
 		return false
@@ -501,6 +508,22 @@ func begin_morph() -> bool:
 	_morph_docked = not _morph_flat
 	_morph_t = 0.0
 	return true
+
+
+## M64.13: the border pops in where the AI was dropped (`cam`: the camera's box at the drop, window px:
+## the camera flies from there into its seat). False under reduce flashing (the layout just changes).
+func begin_pop(cam := Rect2()) -> bool:
+	if not begin_morph():
+		return false
+	_morph_pop = true
+	if cam.size.x > 0.0:
+		_morph_from.host = cam
+	return true
+
+
+## The running transform's length (the pop's or the part-by-part one's).
+func morph_len() -> float:
+	return POP_S if _morph_pop else morph_s()
 
 
 func morphing() -> bool:
@@ -516,6 +539,9 @@ static func morph_s() -> float:
 func morph_k(part: StringName) -> float:
 	if not morphing():
 		return 1.0
+	if _morph_pop:   # every part at once, easing out past the mark and back (a pop)
+		var p := clampf(_morph_t / POP_S, 0.0, 1.0) - 1.0
+		return 1.0 + 2.70158 * p * p * p + 1.70158 * p * p
 	var i := MORPH_PARTS.find(part)
 	var k := clampf((_morph_t - MORPH_STEP_S * i) / MORPH_PART_S, 0.0, 1.0)
 	return 1.0 - pow(1.0 - k, 3.0)
@@ -565,6 +591,8 @@ func morph_layout(to: Dictionary) -> Dictionary:
 				d_from = Rect2(cw.position, Vector2(cw.size.x, d_to.size.y))
 			_:
 				d_from = Rect2(Vector2(fg.position.x, fg.end.y - d_to.size.y), Vector2(fg.size.x, d_to.size.y))
+	elif f.get("layout", &"") == CabinetLayout.NONE:
+		d_from = Rect2(d_to.position + pop_offset(to), d_to.size)   # M64.13: the border grows in from its edge
 	l.deck = _lerp_rect(d_from, d_to, k)
 	var off: Vector2 = (l.deck as Rect2).position - d_to.position
 	for key: String in ["vitals", "pdeck", "column"]:
@@ -617,7 +645,7 @@ func _morph_step(delta: float) -> void:
 	if not morphing():
 		return
 	_morph_t += delta
-	var done := _morph_t >= morph_s()
+	var done := _morph_t >= morph_len()
 	if done:
 		_morph_t = -1.0
 	if _morph_flat and not _morph_docked and morph_started(&"camera") and game != null and is_instance_valid(game):
@@ -657,6 +685,27 @@ func _process(delta: float) -> void:
 	super(delta)
 	_morph_step(delta)
 	_chat_step(delta)
+	if on and blob != null and is_instance_valid(blob):
+		blob.visible = not cam_hidden()
+
+
+## M64.13: P2 is seating the AI: its camera is the piece in the player's hand (HudSetup draws it), so
+## the frame draws neither its box nor the body (no second camera under the one dragged).
+func cam_hidden() -> bool:
+	return setup != null and is_instance_valid(setup) and setup.get(&"step") == Setup.LAYOUT
+
+
+## M64.13: where a band or column starts its pop from NONE: just past its own edge of the screen.
+static func pop_offset(to: Dictionary) -> Vector2:
+	var d: Rect2 = to.get("column", to.deck)
+	match to.get("layout", &"bottom"):
+		&"top":
+			return Vector2(0, -d.size.y)
+		&"side":
+			return Vector2(d.size.x, 0)
+		&"left":
+			return Vector2(-d.size.x, 0)
+	return Vector2(0, d.size.y)
 
 
 func _dock(docked: bool) -> void:
@@ -700,7 +749,7 @@ func asks_open() -> bool:
 	if not bool(game.call(&"asking")):
 		return false
 	# M64.12: P2's seat drag too (the side column is a seat: the chat stays on its tab).
-	return not (setup != null and is_instance_valid(setup) and setup.get(&"step") in [Setup.ARRANGE, Setup.LAYOUT])
+	return not (setup != null and is_instance_valid(setup) and setup.get(&"step") in [Setup.ARRANGE, Setup.LAYOUT, Setup.MORPH])
 
 
 ## One frame of the slide: toward open while wanted, else closed; the host relayouts as it moves.
@@ -864,7 +913,7 @@ func genre_strip() -> bool:
 ## there: another layout, no path, or the dock is a strip). Auto's cartridges are always in the
 ## panel; its XP bar joins them there when the genre's UI is in the panel.
 func column_dock() -> Vector2:
-	if HudStyle.layout() != HudStyle.SIDE:
+	if not HudStyle.column() or unseated:
 		return Vector2.ZERO
 	match path_kind():
 		&"items":
@@ -938,7 +987,7 @@ func xp_in_panel() -> bool:
 
 ## The art px Auto's cartridges move down in the side column to leave the XP bar its row.
 func xp_room() -> int:
-	return 24 if xp_in_panel() and layout.get("layout", &"bottom") == &"side" else 0
+	return 24 if xp_in_panel() and HudStyle.column(layout.get("layout", &"bottom")) else 0
 
 
 ## Where Auto's XP bar goes when it is in the panel ({}: on the view): {mode, at (window px), w
@@ -948,7 +997,7 @@ func xp_place() -> Dictionary:
 	if not xp_in_panel() or auto_dock == null or not layout.has("dock_at"):
 		return {}
 	var a := art()
-	if layout.get("layout", &"bottom") == &"side":
+	if HudStyle.column(layout.get("layout", &"bottom")):
 		return {"mode": &"line", "at": Vector2(layout.dock_at) + Vector2(0, CabinetXp.HINT_ROOM) * a,
 				"w": float(CabinetLayout.SIDE_DOCK_ART)}
 	var room: Rect2 = auto_dock.side_room()
@@ -1072,11 +1121,14 @@ func _draw_chrome(ci: Control) -> void:
 		return
 	# The deck and the camera box. M62c: on the side layout the panel card (when something is in
 	# the panel) is a deck of its own. M64.10: there the camera is on the view (the caption draws it).
+	# M64.13: a column (SIDE, LEFT) is the AI's border: always drawn, the panel card on it when used.
+	if layout.has("column"):
+		CabinetArt.draw9_rect(ci, &"deck", layout.column, a)
 	if (layout.deck as Rect2).size.y >= 1.0:
 		CabinetArt.draw9_rect(ci, &"deck", layout.deck, a)
 	if layout.has("pdeck") and layout.pdeck != layout.deck:
 		CabinetArt.draw9_rect(ci, &"deck", layout.pdeck, a)
-	if morph_started(&"camera") and not bool(layout.get("cam_on_view", false)):
+	if morph_started(&"camera") and not bool(layout.get("cam_on_view", false)) and not cam_hidden():
 		_draw_camera(ci)
 
 
@@ -1148,7 +1200,7 @@ func _draw_track(ci: Control) -> void:
 					HORIZONTAL_ALIGNMENT_LEFT, -1.0, true)
 			CabinetArt.orn(ci, &"marq_chev_l", Vector2(tx + cw + 3 * a, chev_y), a)
 	# The camera's REC: the dot blinks (steady under reduce flashing), the letters stay.
-	if not morph_started(&"camera") or bool(layout.get("cam_on_view", false)):
+	if not morph_started(&"camera") or bool(layout.get("cam_on_view", false)) or cam_hidden():
 		return
 	draw_camera_live(ci)
 
