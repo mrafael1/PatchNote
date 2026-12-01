@@ -130,10 +130,10 @@ func test_each_layout_keeps_the_view_whole_and_nothing_over_it() -> void:
 					assert_true(Rect2(Vector2.ZERO, w).grow(1.0).encloses(l[part]), "%s: %s in the window" % [tag, part])
 					assert_false(v.intersects(l[part]), "%s: %s not over the view" % [tag, part])
 				assert_true(Rect2(Vector2.ZERO, w).grow(1.0).encloses(o.chat), tag + ": the open chat in the window")
-				assert_false((o.view as Rect2).intersects(o.chat), tag + ": the open chat not over the view")
+				# M64.11 (owner): the open chat overlays the view's right part; asks use what it leaves.
+				assert_false((o.open_view as Rect2).intersects(o.chat), tag + ": the view's open part clear of the open chat")
+				assert_eq(o.view, l.view, tag + ": the view keeps its place under the open chat")
 				assert_true(Rect2(Vector2.ZERO, w).grow(1.0).encloses(l.tab), tag + ": the tab in the window")
-				if id != HudStyle.SIDE:
-					assert_false((o.chat as Rect2).intersects(o.deck), tag + ": the open chat beside the deck")
 				assert_eq(l.has("vitals"), panel, tag + ": the panel's room only when used")
 				if panel:
 					assert_false(v.intersects(l.vitals), tag + ": the panel not over the view")
