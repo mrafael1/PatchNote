@@ -295,6 +295,44 @@ static func set_campaign_beat(id: String) -> void:
 	write()
 
 
+## M65a (PLAN 0.13.1 decision 7, the boss's checkpoints): where the fight with The Count stands. A
+## sparse campaign key like `beat` (an older file has none: the fight starts at its door). `phase`:
+## "" (not met), "p1" (the first morph seen), "p2" (the second morph seen, the frame closed),
+## "turns" (the fake death seen: the shooter half is never fought again). `deaths`: deaths in the
+## phase it stands in; `help`: the help steps taken (0-3).
+const BOSS_PHASES: Array[String] = ["", "p1", "p2", "turns"]
+
+
+static func boss() -> Dictionary:
+	var b: Variant = campaign().get("boss")
+	var out := {"phase": "", "deaths": 0, "help": 0}
+	if b is Dictionary:
+		if String((b as Dictionary).get("phase", "")) in BOSS_PHASES:
+			out.phase = String((b as Dictionary).get("phase", ""))
+		out.deaths = maxi(0, int((b as Dictionary).get("deaths", 0)))
+		out.help = clampi(int((b as Dictionary).get("help", 0)), 0, 3)
+	return out
+
+
+## M65a: the fight's checkpoint. Writes (inert: memory only).
+static func set_boss(phase: String, deaths: int, help: int) -> void:
+	campaign()["boss"] = {"phase": phase if phase in BOSS_PHASES else "", "deaths": maxi(0, deaths),
+			"help": clampi(help, 0, 3)}
+	write()
+
+
+## M65a: every kill of the campaign's sessions so far (sparse; the number The Count counts up from).
+static func campaign_kills() -> int:
+	return maxi(0, int(campaign().get("kills", 0)))
+
+
+## M65a: `n` more kills (a session's, added when it is done). No write of its own: the caller's
+## campaign_done() writes.
+static func add_campaign_kills(n: int) -> void:
+	if n > 0:
+		campaign()["kills"] = campaign_kills() + n
+
+
 ## One more attempt at session `id` (a death, then Retry). Writes.
 static func count_attempt(id: StringName) -> void:
 	var a: Dictionary = campaign().attempts
@@ -632,6 +670,14 @@ static func _parse_campaign(src: Dictionary) -> Variant:
 			if x is String:
 				ids.append(x)
 		out["hud_pass"] = {"session": (src.hud_pass as Dictionary).session, "picks": ids}
+	# M65a: the boss's checkpoint and the campaign's kills (sparse; a malformed one is dropped).
+	if src.get("boss") is Dictionary:
+		var bs := src.boss as Dictionary
+		if bs.get("phase") is String and String(bs.phase) in BOSS_PHASES:
+			out["boss"] = {"phase": bs.phase, "deaths": maxi(0, int(bs.get("deaths", 0))) if _is_number(bs.get("deaths", 0)) else 0,
+					"help": clampi(int(bs.get("help", 0)), 0, 3) if _is_number(bs.get("help", 0)) else 0}
+	if src.has("kills") and _is_number(src.kills) and int(src.kills) > 0:
+		out["kills"] = int(src.kills)
 	# M60a: the last beat finished (sparse).
 	if src.has("beat"):
 		if not src.beat is String:

@@ -13,6 +13,7 @@ const EXPLORE := &"s1_explore"
 const TRY: Array[StringName] = [&"s1_tryout_1", &"s1_tryout_2", &"s1_tryout_3"]
 const GENRE_HUD := &"s1_genre_hud"
 const DOORS := &"s1_doors"   # M68: the map, after the genre's pieces
+const BOSS := &"s1_boss"   # M65a: the boss, at the road's end
 const GENRE := &"s1_genre"
 const LOOK_LATE := &"s1_look_late"
 const SHOW := &"s1_genre_show"
@@ -150,8 +151,8 @@ func test_the_whole_road_in_order() -> void:
 			break
 		order.append(s.id)
 		_done(s.id, picks.get(s.id, []))
-	assert_eq(order, [LOOK, ENEMIES, GENRE_HUD, EXPLORE, TRY[0], TRY[1], TRY[2], DOORS] as Array[StringName],
-			"M64.15: the genre's spot on the HUD before the tryouts; M68: the doors after the genre")
+	assert_eq(order, [LOOK, ENEMIES, GENRE_HUD, EXPLORE, TRY[0], TRY[1], TRY[2], DOORS, BOSS] as Array[StringName],
+			"M64.15: the genre's spot on the HUD before the tryouts; M68: the doors after the genre; M65a: then the boss")
 	assert_eq(CampaignDB.current().id, FINALE, "then the road's end")
 	assert_false(String(GENRE) in (SaveGame.campaign().done as Array), "no G1 on the newcomer's road")
 
@@ -366,6 +367,7 @@ func test_a_save_that_tried_the_genres_first_still_gets_p4_then_the_end() -> voi
 	assert_eq(CampaignDB.current().id, DOORS, "M68: then the map, on the genre the player kept")
 	assert_eq(CampaignDB.current().resolve(&"path"), &"auto")
 	_done(DOORS)
+	_done(BOSS)
 	assert_eq(CampaignDB.current().id, FINALE)
 	assert_eq(CampaignDB.genre_chapter().id, GENRE_HUD, "the road's end plays the genre the player kept")
 
@@ -436,6 +438,7 @@ func _to_the_end(path: StringName) -> void:
 	_done(TRY[1])
 	_done(TRY[2], [StringName("path_%s" % path)])
 	_done(DOORS)
+	_done(BOSS)
 	assert_eq(CampaignDB.current().id, FINALE, "at the road's end")
 
 
