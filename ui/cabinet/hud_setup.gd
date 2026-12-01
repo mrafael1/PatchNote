@@ -428,6 +428,7 @@ func drop_cam(id: StringName) -> bool:
 	_cam_drag = false
 	seat_hover = &""
 	pick_layout(i)
+	queue_redraw()   # M64.13: the seats and the held camera go at once (the frame's camera takes over)
 	return true
 
 

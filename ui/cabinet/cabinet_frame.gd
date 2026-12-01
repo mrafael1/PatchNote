@@ -749,7 +749,7 @@ func asks_open() -> bool:
 	if not bool(game.call(&"asking")):
 		return false
 	# M64.12: P2's seat drag too (the side column is a seat: the chat stays on its tab).
-	return not (setup != null and is_instance_valid(setup) and setup.get(&"step") in [Setup.ARRANGE, Setup.LAYOUT])
+	return not (setup != null and is_instance_valid(setup) and setup.get(&"step") in [Setup.ARRANGE, Setup.LAYOUT, Setup.MORPH])
 
 
 ## One frame of the slide: toward open while wanted, else closed; the host relayouts as it moves.
@@ -1121,6 +1121,9 @@ func _draw_chrome(ci: Control) -> void:
 		return
 	# The deck and the camera box. M62c: on the side layout the panel card (when something is in
 	# the panel) is a deck of its own. M64.10: there the camera is on the view (the caption draws it).
+	# M64.13: a column (SIDE, LEFT) is the AI's border: always drawn, the panel card on it when used.
+	if layout.has("column"):
+		CabinetArt.draw9_rect(ci, &"deck", layout.column, a)
 	if (layout.deck as Rect2).size.y >= 1.0:
 		CabinetArt.draw9_rect(ci, &"deck", layout.deck, a)
 	if layout.has("pdeck") and layout.pdeck != layout.deck:
