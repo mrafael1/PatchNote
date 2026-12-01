@@ -214,7 +214,7 @@ func test_reduce_flashing_opens_and_closes_at_once() -> void:
 # --- 3. The bubble on the arena -------------------------------------------------------------------
 
 func test_the_bubble_sits_on_the_arena_per_layout() -> void:
-	for id in LAYOUTS:
+	for id in HudStyle.LAYOUTS:
 		var l := CabinetLayout.layout_for(WINDOW, false, id, Vector2.ZERO, 0.0)
 		var v: Rect2 = l.view
 		var cap: Rect2 = l.cap
@@ -229,14 +229,18 @@ func test_the_bubble_sits_on_the_arena_per_layout() -> void:
 				assert_lt(cap.position.x - v.position.x, 40.0, "top: on the left")
 				assert_lt(cap.position.y, v.get_center().y, "top: high")
 				assert_false(l.cam_on_view, "top: the cam stays in the panel")
-			&"side":
-				assert_true(l.cam_on_view, "side: the cam is on the arena")
+			&"side", &"left":
+				# M64.14 (owner): the cam in the column, as in a band; the bubble in the view's top
+				# corner beside the column.
+				assert_false(l.cam_on_view, "%s: the cam stays in the column" % id)
 				var h: Rect2 = l.host
-				assert_true(v.encloses(h), "side: the cam on the arena")
-				assert_lt(v.end.x - h.end.x, 40.0, "side: right")
-				assert_lt(h.position.y - v.position.y, 40.0, "side: top")
-				assert_lt(cap.end.x, h.position.x + 1.0, "side: the bubble left of the cam")
-				assert_lt(cap.position.y, v.get_center().y, "side: high")
+				assert_true((l.column as Rect2).encloses(h), "%s: the cam in the column" % id)
+				assert_false(v.intersects(h), "%s: the cam is not on the view" % id)
+				if id == &"side":
+					assert_lt(v.end.x - cap.end.x, 40.0, "side: the bubble by the column (right)")
+				else:
+					assert_lt(cap.position.x - v.position.x, 40.0, "left: the bubble by the column (left)")
+				assert_lt(cap.position.y, v.get_center().y, "%s: high" % id)
 		var z := CabinetLayout.mascot_zone(l)
 		assert_true(z.encloses(cap), "%s: the AI's zone covers its bubble" % id)
 
@@ -246,7 +250,7 @@ func test_the_live_caption_follows_the_layout() -> void:
 		await _cabinet(i)
 		var v: Rect2 = cab.layout.view
 		assert_true(v.grow(1.0).encloses(cab.layout.cap), "%s: the caption on the view" % LAYOUTS[i])
-		assert_eq(cab.layout.cam_on_view, i == 2, "%s: the cam on the view only on SIDE" % LAYOUTS[i])
+		assert_false(bool(cab.layout.cam_on_view), "%s: the cam never on the view once seated (M64.14)" % LAYOUTS[i])
 		assert_true(game.mascot.captioned(), "%s: no second floating bubble" % LAYOUTS[i])
 		host.queue_free()
 		host = null

@@ -37,7 +37,7 @@ func before_each() -> void:
 	_was = Skins.current
 	Telemetry.log_path = TEST_LOG
 	SaveGame.go_inert()
-	for key in ["hud_layout", "hud_at_hp", "hud_at_count", "hud_at_dash", "hud_at_ammo", "hud_genre_ui"]:
+	for key in ["hud_layout", "hud_at_hp", "hud_at_count", "hud_at_dash", "hud_at_ammo", "hud_genre_ui", "hud_panel_look"]:
 		Settings.set_value(key, 0)
 
 
@@ -52,7 +52,7 @@ func after_each() -> void:
 	CampaignDB.active = false
 	CampaignDB.jumped = false
 	SaveGame.go_inert()
-	for key in ["hud_layout", "hud_at_hp", "hud_at_count", "hud_at_dash", "hud_at_ammo", "hud_genre_ui"]:
+	for key in ["hud_layout", "hud_at_hp", "hud_at_count", "hud_at_dash", "hud_at_ammo", "hud_genre_ui", "hud_panel_look"]:
 		Settings.set_value(key, 0)
 	RunState.invincible = false
 	RunState.reset(0)

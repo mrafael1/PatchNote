@@ -61,6 +61,15 @@ func _init(p_def: ArenaDef = null) -> void:
 	player_start = def.player_start * t
 
 
+## M68: what the camera may show, px: the def's room and one tile of wall around it, else the
+## whole arena.
+func camera_bounds() -> Rect2:
+	if def == null or def.room.size.x <= 0.0 or def.room.size.y <= 0.0:
+		return bounds
+	var t := Tuning.TILE
+	return Rect2(def.room.position * t, def.room.size * t).grow(1.0 * t).intersection(bounds)
+
+
 ## The first builds have no level yet (PLAN v5 4.8): only the border stays. Call it
 ## before the arena enters the tree (its collision is built in _ready).
 func strip_layout() -> void:

@@ -14,6 +14,11 @@ extends Control
 ##   the genre  the first time a genre's dock shows in the cabinet: on Survival where the ammo
 ##        goes, then "a strip over the arena's bottom, or in the panel?" for the genre's own UI.
 ##   Options > HUD opens the same placing for every piece on screen (edit()).
+##   M64.14 the panel's look: the first time a piece lands in the panel (placed there, or a preset
+##        that puts it there) and the look was never picked, "your panel: hearts, or my camera's
+##        screen?" with two cards over the held fight, each drawing its look in the player's own
+##        panel shape (a band or a column, CabinetVitals.draw_look). 1 / 2 or a click picks
+##        (HudStyle.set_panel_look); the placing goes on where it was. Options > HUD has it too.
 ##
 ## M64.3 (PLAN v10.1 0.11.1 decisions 4-5, 0.11.3): the HUD passes. These are asks of the sim now
 ## (HudBeats), and this node shows them in a live host (presents()):
@@ -46,6 +51,7 @@ const PAUSE := &"hud_setup"
 const IDLE := &"idle"
 const LAYOUT := &"layout"    ## P2: the camera waits for its seat (M64.12: dragged; no hold, the player roams)
 const MOVE := &"move"        ## "want to move anything?"
+const LOOK := &"look"        ## M64.14: "hearts, or my camera's screen?" (the panel's look)
 const PLACE := &"place"      ## a piece waits for its place
 const GENRE := &"genre"      ## the genre's UI waits for its place (as a piece: `piece` is GENRE_PIECE)
 const GENRE_PIECE := &"genre"
@@ -88,6 +94,15 @@ const Q_PRESET := "now your hud. pick a start; you can move any piece after."
 const Q_MOVE := "want to move anything?"
 const A_MOVE_YES := "ok. each piece stops by you as it lands. put it where you like."
 const A_MOVE_NO := "fine. watch them land."
+## M64.14 (owner: "we could propose the 2 options to user"): the panel's look, asked once.
+const Q_LOOK := "your panel: hearts, or my camera's screen? 1 or 2."
+const A_LOOK := {&"hearts": "hearts it is. one per hit.", &"camcorder": "my camera, then. the tape keeps rolling."}
+const LOOK_NAME := {&"hearts": "HEARTS", &"camcorder": "CAMERA"}
+const LOOK_PITCH := {&"hearts": "a heart per hit", &"camcorder": "a battery pack every five health"}
+## The look cards' sample reading: 4 of 5 health, the dash charging, 12 kills.
+const LOOK_SAMPLE := {"hp": {"on": true, "hp": 4, "max": 5}, "dash": {"on": true, "frac": 0.6, "ready": false},
+		"count": {"on": true, "n": 12, "kind": &"bugs"}}
+const Vitals := preload("res://ui/cabinet/cabinet_vitals.gd")
 const Q_PIECE := {
 	&"hp": "where do you want your hearts?",
 	&"dash": "the dash ring. where?",
@@ -133,6 +148,9 @@ var said: Array[String] = []      ## every line it said, in order (tests)
 var ghost := Vector2.ZERO         ## the waiting piece's centre, window px
 var hover: StringName = &""
 var move_hover := -1              ## M64.1: the yes / no key under the mouse (0 yes, 1 no, -1 none)
+var look_hover := -1              ## M64.14: the look card under the mouse (HudStyle.PANEL_LOOKS index)
+var _look_back: StringName = &"idle"   ## M64.14: the step the look question interrupted
+var _look_filter := Control.MOUSE_FILTER_IGNORE
 var layout_row: ChoiceRow
 var _layout_asked := false
 var _dragging := false
@@ -244,7 +262,7 @@ func is_open() -> bool:
 
 ## It holds the screen (every step but the layout cards, where the player roams).
 func holding() -> bool:
-	return step == MOVE or step == PLACE or step == GENRE
+	return step == MOVE or step == PLACE or step == GENRE or step == LOOK
 
 
 ## M64.3: this node shows ask `f` itself (Main then shows nothing for it): a HUD pass in a live host.
@@ -279,6 +297,8 @@ func _on_ask_opened(f: Fork) -> void:
 
 
 func _on_ask_closed(_f: Fork, _c: Change) -> void:
+	if step == LOOK:   # M64.14: a tool answered the pass while the look was asked: it stays unpicked
+		_close_look()
 	if step == LAYOUT:
 		_drop_layout_row()   # a tool answered the ask before a seat was picked
 		cam_held = false
@@ -772,18 +792,9 @@ func piece_box(p: StringName) -> Rect2:
 			var r: Rect2 = cn.call(&"piece_rect", p)
 			return Rect2(r.position + cn.position, r.size).grow(6.0 * _s())
 	elif at == HudStyle.IN_PANEL:
-		var vr: Variant = frame.layout.get("vitals")
-		if vr is Rect2:
-			var r := vr as Rect2
-			var vit: Node = frame.get(&"vitals")
-			var rows: Dictionary = vit.call(&"rows") if vit != null else {}
-			var key := {HudStyle.HP: "hearts", HudStyle.COUNT: "count", HudStyle.DASH: "dash", HudStyle.AMMO: "dash"}
-			var top := int(rows.get(key.get(p, ""), -1))
-			if top < 0:
-				return r
-			var a := _a() * float(vit.call(&"scale_k"))   # M64.5: the panel's pieces at their drawn size
-			var o: Vector2 = vit.call(&"content_origin")
-			return Rect2(r.position.x, o.y + top * a, r.size.x, 14.0 * a)
+		var vit: Node = frame.get(&"vitals")
+		if vit != null and is_instance_valid(vit):   # M64.14: the piece's own slot in the panel's look
+			return vit.call(&"piece_rect", p)
 	elif at == HudStyle.ON_PLAYER:
 		return zone_of(HudStyle.ON_PLAYER, p)
 	return Rect2()
@@ -946,7 +957,101 @@ func answer_move(yes: bool) -> void:
 	step = IDLE
 	_hold(false)
 	_say(A_MOVE_YES if yes else A_MOVE_NO, &"happy")
+	if not yes and wants_look():   # M64.14: the preset puts pieces in the panel: its look first
+		ask_look()
 	queue_redraw()
+
+
+# --- M64.14: the panel's look ---------------------------------------------------------------------------
+
+## The panel's look is still to ask: never picked, something is given to the panel, and this node may
+## ask (a live flow chapter, a test's `force`, or the options' placing).
+func wants_look() -> bool:
+	return HudStyle.panel_look_picked() == &"" and HudStyle.panel() and (auto_on() or _edit)
+
+
+func ask_look() -> void:
+	if step == LOOK:
+		return
+	_look_back = step
+	_look_filter = mouse_filter
+	step = LOOK
+	look_hover = -1
+	_hold(true)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_say(Q_LOOK)
+	queue_redraw()
+
+
+## Look `i` (HudStyle.PANEL_LOOKS index) is picked; the placing goes on where it was.
+func answer_look(i: int) -> void:
+	if step != LOOK or i < 0 or i >= HudStyle.PANEL_LOOKS.size():
+		return
+	var look := HudStyle.PANEL_LOOKS[i]
+	HudStyle.set_panel_look(look)
+	Settings.commit()
+	_say(String(A_LOOK[look]), &"happy")
+	_close_look()
+
+
+## The look question closes: back to the step it interrupted (the placing's next piece, or P3's tray).
+func _close_look() -> void:
+	step = _look_back
+	_look_back = IDLE
+	look_hover = -1
+	mouse_filter = _look_filter
+	if not holding():
+		_hold(false)
+	if step == ARRANGE:
+		_check_ready()
+	elif step == PLACE or step == GENRE or step == IDLE:
+		if piece == &"" and not queue.is_empty():
+			_next()
+		elif piece == &"" and step != IDLE:
+			_finish()
+	queue_redraw()
+
+
+## The two look cards over the view, window px (HudStyle.PANEL_LOOKS order).
+func look_cards() -> Array[Rect2]:
+	var s := _s()
+	var v := view_rect()
+	var w := 460.0 * s
+	var h := 420.0 * s
+	var x := v.get_center().x - w - 15.0 * s
+	var y := v.get_center().y - h * 0.5
+	return [Rect2(x, y, w, h), Rect2(x + w + 30.0 * s, y, w, h)]
+
+
+func hover_look(at: Vector2) -> void:
+	var cs := look_cards()
+	var h := 0 if cs[0].has_point(at) else (1 if cs[1].has_point(at) else -1)
+	if h != look_hover:
+		look_hover = h
+		queue_redraw()
+
+
+func _draw_look_cards(size: int) -> void:
+	var s := _s()
+	var a := _a()
+	var up := HudStyle.column()
+	var cs := look_cards()
+	var on := {HudStyle.HP: true, HudStyle.COUNT: true, HudStyle.DASH: true, HudStyle.AMMO: false}
+	for i in cs.size():
+		var r := cs[i]
+		var look := HudStyle.PANEL_LOOKS[i]
+		var lit := look_hover == i
+		CabinetArt.draw9_rect(self, &"session" if lit else &"corner_plate", r, a)
+		_badge(r.position + Vector2(15, 14) * s, ChoiceCard.key_text(i), lit)
+		_text(r.position + Vector2(63, 14) * s, String(LOOK_NAME[look]), size, CabinetArt.c(&"gold_hi") if lit else CabinetArt.c(&"slip"))
+		RailFrame.text(self, r.position + Vector2(20, r.size.y / s - 44.0) * s, String(LOOK_PITCH[look]), size,
+				CabinetArt.c(&"mint_hi"), false, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 40.0 * s)
+		# The look itself, in this layout's shape (a band: flat; a column: upright), from a sample reading.
+		var box := Vector2(CabinetLayout.panel_slots(look, up, 5).size) * a
+		var room := Rect2(r.position + Vector2(20, 64) * s, r.size - Vector2(40, 118) * s)
+		var at := (room.get_center() - box * 0.5).round()
+		Vitals.draw_look(self, Rect2(at, box), a, look, up, {"snap": LOOK_SAMPLE, "on": on, "s": s, "room": 5,
+				"slow": true, "fast": true})
 
 
 # --- A5: placing --------------------------------------------------------------------------------------
@@ -1084,10 +1189,14 @@ func keep() -> bool:
 
 func _land() -> void:
 	_fly = -1.0
+	var landed := _fly_piece
 	if _fly_piece != GENRE_PIECE:
 		HudStyle.reveal(_fly_piece)
 	_fly_piece = &""
 	piece = &""
+	if landed != GENRE_PIECE and HudStyle.assigned(landed) == HudStyle.IN_PANEL and wants_look():
+		ask_look()   # M64.14: the first piece in the panel: its look first, then the placing goes on
+		return
 	if step == ARRANGE:   # M64.3: the pass goes on (the player roams; the CONFIRM once all are placed)
 		_check_ready()
 		queue_redraw()
@@ -1231,6 +1340,12 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()   # the held game gets no key
 		return
 	get_viewport().set_input_as_handled()
+	if step == LOOK:
+		if key.physical_keycode == KEY_1 or key.physical_keycode == KEY_KP_1 or event.is_action_pressed(&"choose_1"):
+			answer_look(0)
+		elif key.physical_keycode == KEY_2 or key.physical_keycode == KEY_KP_2 or event.is_action_pressed(&"choose_2"):
+			answer_look(1)
+		return
 	if step == MOVE:
 		if key.physical_keycode == KEY_Y or event.is_action_pressed(&"choose_1"):
 			answer_move(true)
@@ -1256,6 +1371,15 @@ func _gui_input(event: InputEvent) -> void:
 	accept_event()
 	var mb := event as InputEventMouseButton
 	var mm := event as InputEventMouseMotion
+	if step == LOOK:
+		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			var cs := look_cards()
+			for i in cs.size():
+				if cs[i].has_point(mb.position):
+					answer_look(i)
+		elif mm != null:
+			hover_look(mm.position)
+		return
 	if step == MOVE:
 		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 			var bs := move_buttons()
@@ -1420,6 +1544,9 @@ func _draw() -> void:
 	var a := _a()
 	var size := CabinetLayout.text_px(2, s)
 	draw_rect(Rect2(Vector2.ZERO, self.size), Color(CabinetArt.c(&"night"), 0.3))
+	if step == LOOK:
+		_draw_look_cards(size)
+		return
 	if step == MOVE:
 		var bs := move_buttons()
 		var labels := ["yes, let me move things", "no, it's fine"]

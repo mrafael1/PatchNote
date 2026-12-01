@@ -115,7 +115,7 @@ func test_s9_is_data_and_matches_the_plan() -> void:
 	var s := CampaignDB.get_session(S9)
 	assert_eq(s.problems(), [] as Array[String])
 	assert_eq(CampaignDB.problems(), [] as Array[String])
-	assert_eq(CampaignDB.index_of(S9), 22, " M64.9: + the newcomer's five; M64.2: s1_look_late too; after S8 and the gameplay road's look chapter (M62a; M63a: the genre before S4; M63b: the items)")
+	assert_eq(CampaignDB.index_of(S9), 23, " M68: + the doors; M64.9: + the newcomer's five; M64.2: s1_look_late too; after S8 and the gameplay road's look chapter (M62a; M63a: the genre before S4; M63b: the items)")
 	assert_eq(CampaignDB.number_of(s), 9)
 	# M47.6d2 (PLAN v9.4 0.8, design 3): a fixed set per path, a hidden 210 s cap, always cold.
 	assert_eq([s.stage, s.path, s.goal, s.time_limit, s.skin, s.look_reveal, s.spawn_after, s.bump, s.fork, s.look],

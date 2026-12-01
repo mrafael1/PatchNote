@@ -135,8 +135,8 @@ func test_the_basics_are_four_flow_chapters_with_known_beats() -> void:
 	all.append("g2_start")   # M64.2: G2 is asked nowhere; its beat stays known (an older save may hold it)
 	for id in [&"s1_enemies", &"s1_map", &"s1_dash", &"s1_genre_show"]:   # M63c: and G6
 		all.append_array(CampaignDB.get_session(id).beats)   # M63b: then the items (G3-G5)
-	for id in [&"s1_explore", &"s1_tryout_1", &"s1_tryout_2", &"s1_tryout_3", &"s1_genre_hud"]:
-		all.append_array(CampaignDB.get_session(id).beats)   # M64.9: then the newcomer's tryouts and P4
+	for id in [&"s1_explore", &"s1_tryout_1", &"s1_tryout_2", &"s1_tryout_3", &"s1_genre_hud", &"s1_doors"]:
+		all.append_array(CampaignDB.get_session(id).beats)   # M64.9: then the newcomer's tryouts and P4; M68: the doors
 	assert_eq(CampaignDB.get_session(&"s2_look").beats, CampaignDB.get_session(&"s1_look").beats, "one look, either road")
 	assert_eq(all, CampaignDB.BEATS, "the beat order: the opening, then B1-B6, then A1-A6, then G1-G6")
 	assert_false(CampaignDB.get_session(S4).flow, "S4 keeps its gate")

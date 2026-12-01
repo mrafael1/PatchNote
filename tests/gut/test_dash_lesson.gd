@@ -18,7 +18,7 @@ const SHOW := &"s1_genre_show"
 const FINALE := &"s2_06_finale"
 const BASICS: Array[StringName] = [&"s1_00_nothing", &"s1_01_move", &"s1_02_enemies", S3]
 const TEST_LOG := "user://m64_6_test/t.jsonl"
-const KEYS := ["hud_layout", "hud_at_hp", "hud_at_count", "hud_at_dash", "hud_at_ammo", "hud_genre_ui"]
+const KEYS := ["hud_layout", "hud_at_hp", "hud_at_count", "hud_at_dash", "hud_at_ammo", "hud_genre_ui", "hud_panel_look"]
 ## What each chapter ships when it is done (its asks' picks; a P3 chapter's lesson ships the dash).
 const PICKS := {
 	&"s1_genre": [&"path_arsenal"], &"s1_enemies": [&"enemy_tank"], &"s1_look": [&"look_pixel"],
@@ -369,6 +369,8 @@ func test_the_dash_piece_joins_the_tray_after_it_ships() -> void:
 	assert_false(g.chat_ask.is_open(), "a piece waits: no CONFIRM")
 	setup.pick_up(&"dash", setup.tray_slots()[&"dash"])
 	assert_true(setup.drop_at(HudStyle.IN_PANEL))
+	assert_eq(setup.step, HudSetup.LOOK, "M64.14: the panel's look first")
+	setup.answer_look(0)
 	await wait_process_frames(3)
 	assert_eq(HudStyle.place(&"dash"), HudStyle.IN_PANEL)
 	assert_true(g.chat_ask.is_open(), "every piece placed: the CONFIRM")

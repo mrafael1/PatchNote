@@ -38,6 +38,13 @@ var mods := {}
 ## launch_values) while a `nerf` cue holds them, read before mods; {} = the steady numbers.
 var launch := {}
 
+## M68 (PLAN 0.12 decision 5, Survival's gun parts): what the doors' rewards changed on this gun for
+## the run: field -> multiplier (`reload_s`, `damage`), read by value() before the mods, and
+## `mag_bonus`, rounds added to the def's magazine (magazine()). Empty and 0: exactly the old numbers.
+## Runtime only, never saved: power stays in the session.
+var parts := {}
+var mag_bonus := 0
+
 ## M50.4b: the field each item role scales when the def names none.
 const DEFAULT_FIELDS := {&"haste": &"cooldown", &"might": &"damage", &"area": &"blast_radius"}
 
@@ -49,6 +56,11 @@ func _init(p_def: WeaponDef = null, p_rank := 1, p_curve: StringName = &"classic
 		ammo_left = def.ammo
 		mag_left = def.magazine
 		set_rank(p_rank)
+
+
+## M68: the rounds in a full load (the def's magazine plus the run's bonus).
+func magazine() -> int:
+	return def.magazine + mag_bonus if def != null and def.magazine > 0 else 0
 
 
 func deep() -> bool:
@@ -101,7 +113,7 @@ func tick_reload(delta: float) -> void:
 	if reload_left <= 0.0:
 		reload_left = 0.0
 		reload_ticks = -1
-		mag_left = def.magazine
+		mag_left = magazine()
 
 
 ## M69a: the reload done, 0..1 (-1: not reloading), over its full length (a jam included).
@@ -135,6 +147,8 @@ func value(field: StringName) -> Variant:
 	var v: Variant = WeaponCurve.value(def, field, rank) if deep() else def.value(field, rank)
 	if not launch.is_empty() and launch.has(field):
 		v = launch[field]
+	if not parts.is_empty() and parts.has(field):   # M68: the run's gun parts
+		v = float(v) * float(parts[field])
 	if mods.is_empty():
 		return v
 	var map: Dictionary = def.stat_fields if not def.stat_fields.is_empty() else DEFAULT_FIELDS

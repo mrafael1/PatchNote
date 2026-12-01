@@ -14,6 +14,17 @@ const ARROW_FROM := 72.0     ## px from the player, the arrow that points to the
 const COLOR := Palette.GATE
 
 var player: Node2D
+## M68 (PLAN 0.12, the doors): a room can hold several gates. `index` is this one's place among
+## them; `bot_pick` marks the one a bot walks to (for_bot); `reach_tiles` is how close reaches it.
+## A gate that appears with the player already inside its reach (`setup_at` with `arm_away`) arms
+## only once the player has stepped ARM_EXTRA tiles out of it, or after `arm_after` game seconds
+## when that is set (a prize): standing where a door opens is never a pick.
+const ARM_EXTRA := 0.4
+var index := 0
+var bot_pick := false
+var reach_tiles := RADIUS
+var armed := true
+var arm_after := -1.0
 var _arena: Arena
 var _dist := PackedInt32Array()   ## steps to the gate per tile, -1 = blocked or cut off
 var _done := false
@@ -37,6 +48,31 @@ func setup(p_arena: Arena, p_player: Node2D) -> Vector2:
 	return at
 
 
+## M68: places the gate at `at` (px) instead of the farthest marker. `arm_away`: it arms only once
+## the player is ARM_TILES from it.
+func setup_at(p_arena: Arena, p_player: Node2D, at: Vector2, arm_away := false) -> void:
+	_arena = p_arena
+	player = p_player
+	global_position = at
+	_dist = _field(_tile_of(at))
+	armed = not arm_away or p_player.global_position.distance_to(at) > reach_tiles * Tuning.TILE
+
+
+## M68: the gate a bot walks to: the one marked `bot_pick`, else the first in the tree (the only
+## one, before the doors).
+static func for_bot(tree: SceneTree) -> ExitGate:
+	var first: ExitGate = null
+	for n in tree.get_nodes_in_group(GROUP):
+		var g := n as ExitGate
+		if g == null or g.is_queued_for_deletion():
+			continue
+		if g.bot_pick:
+			return g
+		if first == null:
+			first = g
+	return first
+
+
 func _ready() -> void:
 	add_to_group(GROUP)
 	add_to_group(Skins.SKINNED)   # M48a: the look's live swap redraws it
@@ -48,7 +84,11 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 	if _done or not is_instance_valid(player):
 		return
-	if player.global_position.distance_to(global_position) <= RADIUS * Tuning.TILE:
+	var d := player.global_position.distance_to(global_position)
+	if not armed:
+		armed = d >= (reach_tiles + ARM_EXTRA) * Tuning.TILE or (arm_after >= 0.0 and _t >= arm_after)
+		return
+	if d <= reach_tiles * Tuning.TILE:
 		_done = true
 		reached.emit()
 

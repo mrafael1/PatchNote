@@ -41,7 +41,7 @@ static func line_for(lo: Loadout) -> String:
 	if w.def.ammo > 0 and not lo.on_sidearm():
 		top += " %d/%d %s" % [w.ammo_left, w.def.ammo, "▮".repeat(ceili(w.ammo_left / 10.0))]
 	elif w.has_magazine():
-		top += " reloading" if w.reloading() else " %d/%d" % [w.mag_left, w.def.magazine]
+		top += " reloading" if w.reloading() else " %d/%d" % [w.mag_left, w.magazine()]
 	var side := lo.sidearm.label() if lo.sidearm != null else "Pistol"
 	var out := "%s\n+ %s ∞" % [top, side] if not lo.on_sidearm() else "%s ∞" % top
 	if lo.hot_reload:   # M69a: the hot reload's count (FLAT's dock)

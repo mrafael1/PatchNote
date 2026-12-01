@@ -18,6 +18,9 @@ extends Resource
 ## The genres this layout is checked for (problems()). Only the top-down rules exist;
 ## arena_0's gravity reachability is tests/gut/test_gravity.gd's own check.
 @export var genres: Array[StringName] = [&"topdown"]
+## M68 (PLAN 0.12, the doors): the room the play happens in, in tiles (zero size: the whole arena).
+## The camera stays on it (Arena.camera_bounds); the door road reads its right wall and its middle.
+@export var room := Rect2()
 
 const MIN_SPAWNS := 8
 const MIN_PICKUP_TILES := 4   ## M47: when pickup_tiles is set, 4-8 of them

@@ -113,7 +113,7 @@ func _physics_process(_delta: float) -> void:
 			best = d
 			nearest = n
 	# Breakout (M35): an open exit gate is where to go; shoot on the way.
-	var gate := get_tree().get_first_node_in_group(ExitGate.GROUP) as ExitGate
+	var gate := ExitGate.for_bot(get_tree())
 	if nearest == null:
 		fire = false
 		move = gate.direction_from(here) if gate else Vector2.RIGHT.rotated(_tick * 0.01)
@@ -190,7 +190,7 @@ func _auto_policy() -> void:
 		if d < best:
 			best = d
 			nearest = n
-	var gate := get_tree().get_first_node_in_group(ExitGate.GROUP) as ExitGate
+	var gate := ExitGate.for_bot(get_tree())
 	var gem := _nearest_gem(here)
 	if nearest == null:
 		# The open gate wins over a gem here too (review M45a).
@@ -254,7 +254,7 @@ func _arsenal_policy() -> void:
 		if d < best:
 			best = d
 			nearest = n
-	var gate := get_tree().get_first_node_in_group(ExitGate.GROUP) as ExitGate
+	var gate := ExitGate.for_bot(get_tree())
 	if nearest == null:
 		fire = false
 		move = gate.direction_from(here) if gate else Vector2.RIGHT.rotated(_tick * 0.01)
@@ -311,7 +311,7 @@ func _survival_policy() -> void:
 		if d < best:
 			best = d
 			nearest = n
-	var gate := get_tree().get_first_node_in_group(ExitGate.GROUP) as ExitGate
+	var gate := ExitGate.for_bot(get_tree())
 	reload_pressed = _hot_reload_press(Component.find(get_parent(), Loadout) as Loadout)
 	var to_pickup := _pickup_dir(here) if probe != &"no_pickup" else Vector2.ZERO
 	if nearest == null:

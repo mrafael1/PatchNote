@@ -939,6 +939,169 @@ func gift_level() -> bool:
 	return true
 
 
+# --- M68 (PLAN 0.12, Doors with rewards): what a door's room pays on this path ------------------------
+
+## The doors' reward kinds a path pays (HEAL is the room's own: DoorRoad heals).
+const DOOR_GENRE := &"genre"
+const DOOR_GUARDED := &"guarded"
+const DOOR_HARD := &"hard"
+## Survival's gun parts (decision 5): id -> [title, what it does]. The rare one is the hard door's.
+const DOOR_PARTS := {
+	&"part_reload": ["QUICK HANDS", "reload 30% faster"],
+	&"part_damage": ["HEAVY ROUNDS", "+30% damage"],
+	&"part_chamber": ["SECOND CHAMBER", "+3 rounds"],
+}
+const DOOR_RARE_PART := &"part_loader"
+const DOOR_NAMES := {
+	&"cards": {&"genre": "PACK", &"guarded": "RANK UP", &"hard": "RARE PACK"},
+	&"levelups": {&"genre": "GEM PILE", &"guarded": "PASSIVE", &"hard": "EVOLVE"},
+	&"pickups": {&"genre": "AMMO CRATE", &"guarded": "GUN PART", &"hard": "RARE PART"},
+}
+## The gun parts taken this run (run-scoped, never saved).
+var door_parts: Array[StringName] = []
+
+
+## The name on a door's sign for reward `kind` on this path ("" off a path). A kind with nothing
+## left to pay (door_options falls back to the GENRE prize) is signed with what the room pays.
+func door_reward_name(kind: StringName) -> String:
+	if def == null:
+		return ""
+	if kind != DOOR_GENRE and loadout() != null:
+		var opts := door_options(kind)
+		if opts.size() == 1 and opts[0].id == DOOR_GENRE:
+			kind = DOOR_GENRE
+	return String((DOOR_NAMES.get(def.growth, {}) as Dictionary).get(kind, ""))
+
+
+## The prizes a room of `kind` puts in its middle: [{id, title, text}], one to walk on. Several:
+## taking one is the pick (Auto's passives, Survival's parts: "pick 1 of 3" with no menu). No RNG:
+## the path's own order. Never empty on a path (a path with nothing left pays its GENRE prize).
+func door_options(kind: StringName) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var lo := loadout()
+	if def == null or lo == null:
+		return out
+	match kind:
+		DOOR_GUARDED:
+			if pack_path():
+				var w := lo.current()
+				if w != null:
+					out.append({"id": w.def.id, "title": "RANK UP", "text": "%s +1 rank" % w.def.title})
+			elif _levelups():
+				for id in def.offer_pool_extra:
+					if out.size() < 3 and WeaponDB.has_item(id) and not PickOffer.item_candidate(lo, def, id).is_empty():
+						out.append({"id": id, "title": WeaponDB.item(id).title.to_upper(), "text": WeaponDB.item(id).effect(lo.item_level(id) + 1)})
+			elif def.growth == &"pickups":
+				for id: StringName in DOOR_PARTS:
+					if not id in door_parts:
+						out.append({"id": id, "title": DOOR_PARTS[id][0], "text": DOOR_PARTS[id][1]})
+		DOOR_HARD:
+			if pack_path():
+				out.append({"id": &"gold_pack", "title": "RARE PACK", "text": "a gold pack"})
+			elif _levelups():
+				out.append({"id": &"evolve", "title": "EVOLVE", "text": "a weapon evolves now"})
+			elif def.growth == &"pickups" and not DOOR_RARE_PART in door_parts:
+				out.append({"id": DOOR_RARE_PART, "title": "SPEED LOADER", "text": "reload 60% faster"})
+	if out.is_empty():
+		out.append({"id": DOOR_GENRE, "title": door_reward_name(DOOR_GENRE), "text": ""})
+	return out
+
+
+## The prize `id` (one of door_options) is taken: it pays into this path's build, for the run.
+## Logged `door_reward`. False when nothing could be paid.
+func door_reward(id: StringName) -> bool:
+	var lo := loadout()
+	if def == null or lo == null or _stopped:
+		return false
+	var ok := false
+	if id == DOOR_GENRE:
+		if pack_path():
+			ok = _stack_pack()
+		elif _levelups():
+			ok = gift_level()
+		elif def.growth == &"pickups":
+			ok = _door_rounds(lo, 2)
+	elif id == &"gold_pack":
+		if pack_path() and pack_stack() < Tuning.pack_stack_max:
+			tiers[BoosterPack.GOLD] += 1
+			_want = tiers[0] + tiers[1] + tiers[2]
+			stack_peak = maxi(stack_peak, _want)
+			ok = true
+	elif id == &"evolve":
+		ok = _door_evolve(lo)
+	elif id == DOOR_RARE_PART or DOOR_PARTS.has(id):
+		ok = _door_part(lo, id)
+	elif WeaponDB.has_item(id):
+		ok = lo.level_item(id) if lo.item_level(id) > 0 else lo.add_item(id)
+	elif lo.held(id) != null:
+		ok = lo.upgrade(id)
+	RunState.log_event(&"door_reward", {"id": String(id), "ok": ok})
+	return ok
+
+
+## Survival's gun (the sidearm, else the gun in hand).
+func _door_gun(lo: Loadout) -> Weapon:
+	return lo.sidearm if lo.sidearm != null else lo.current()
+
+
+## +n rounds in the gun's load for the run, and a full load now.
+func _door_rounds(lo: Loadout, n: int) -> bool:
+	var w := _door_gun(lo)
+	if w == null or not w.has_magazine():
+		return false
+	w.mag_bonus += n
+	w.mag_left = w.magazine()
+	w.reload_left = 0.0
+	w.reload_ticks = -1
+	return true
+
+
+func _door_part(lo: Loadout, id: StringName) -> bool:
+	var w := _door_gun(lo)
+	if w == null or id in door_parts:
+		return false
+	match id:
+		&"part_reload":
+			w.parts[&"reload_s"] = float(w.parts.get(&"reload_s", 1.0)) * 0.7
+		&"part_damage":
+			w.parts[&"damage"] = float(w.parts.get(&"damage", 1.0)) * 1.3
+		&"part_chamber":
+			if not _door_rounds(lo, 3):
+				return false
+		DOOR_RARE_PART:
+			w.parts[&"reload_s"] = float(w.parts.get(&"reload_s", 1.0)) * 0.4
+		_:
+			return false
+	door_parts.append(id)
+	return true
+
+
+## A held weapon evolves now: the EVOLVE that is ready, else the first held weapon with a built
+## evolution is readied (the rank cap, its catalyst) and evolves. Nothing to evolve (no `evolve`
+## basic, two made already, no room for the catalyst): a level instead.
+func _door_evolve(lo: Loadout) -> bool:
+	var ev := evolve_option()
+	if ev.is_empty() and evolve_live() and evolutions.size() < MAX_EVOLUTIONS:
+		for w in lo.weapons():
+			var into := _evolve_target(lo, w)
+			if into == &"":
+				continue
+			var cat: StringName = WeaponDB.get_weapon(into).catalyst
+			var cat_def := WeaponDB.item(cat)
+			# The catalyst must fit first: ready_evolve ranks the weapon up before adding it.
+			if lo.item(cat) == null and (cat_def == null or not cat_def.built() \
+					or lo.items.size() >= lo.max_items):
+				continue
+			if ready_evolve(w.def.id, cat):
+				ev = evolve_option()
+				break
+	if ev.is_empty():
+		return gift_level()
+	_want += 1   # _take_evolve spends a level-up
+	_take_evolve(lo, ev)
+	return true
+
+
 ## `gems n`: n gems poured into Auto's level bar (as if taken). False off a levels path.
 func pour_gems(n: int) -> bool:
 	if not _levelups() or _meter == null or frozen:

@@ -18,7 +18,7 @@ const GENRE := &"s1_genre"
 const ENEMIES := &"s1_enemies"
 const SHOW := &"s1_genre_show"
 const TEST_LOG := "user://m64_8_test/t.jsonl"
-const KEYS := ["hud_layout", "hud_at_hp", "hud_at_count", "hud_at_dash", "hud_at_ammo", "hud_genre_ui"]
+const KEYS := ["hud_layout", "hud_at_hp", "hud_at_count", "hud_at_dash", "hud_at_ammo", "hud_genre_ui", "hud_panel_look"]
 const T := 48.0
 const OPEN := Vector2(34, 20)
 

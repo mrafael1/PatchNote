@@ -93,7 +93,7 @@ func test_every_arena_passes_its_genre_checks() -> void:
 		for g in def.genres:
 			assert_eq(def.problems(g), [] as Array[String], "%s for %s" % [f, g])
 		ids.append(f.get_basename())
-	assert_eq(ids, ["arena_0", "arena_1", "arena_2", "arena_3a", "arena_3b", "arena_3c"])
+	assert_eq(ids, ["arena_0", "arena_1", "arena_2", "arena_3a", "arena_3b", "arena_3c", "arena_room"])
 
 
 func test_arena_0_is_the_m14_arena() -> void:

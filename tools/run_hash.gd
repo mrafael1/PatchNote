@@ -65,6 +65,7 @@ extends SceneTree
 ## M62c: --hud-layout=<bottom|top|side>, --hud-at=<piece>:<place>,... (hp, count, dash, ammo to
 ## on_player, in_panel, plate_tl, plate_tr, plate_bl, plate_br) and --hud-genre=<strip|panel> set
 ## the player's HUD settings in the run's inert save (HudStyle). Presentation only, the same rule.
+## M64.14: --hud-panel-look=<hearts|camcorder> sets how the panel draws its pieces, the same way.
 
 var seconds := 120
 var out_path := ""
@@ -88,6 +89,7 @@ var hud_style := &""                ## --hud (M62b): a picked HUD style, no bump
 var hud_layout := &""               ## --hud-layout (M62c)
 var hud_at := {}                    ## --hud-at (M62c): piece -> place
 var hud_genre := &""                ## --hud-genre (M62c)
+var hud_panel_look := &""           ## --hud-panel-look=<hearts|camcorder> (M64.14)
 ## M62a: s1_look (the look, after X1 on the assets road): cold for every seed; a chain plays it only
 ## for a seed whose X1 answer is the assets road (on_seed_road). M63a: s1_genre (G1-G2, the gameplay
 ## branch's chapter, road `both`): cold for every seed, and in every seed's chain.
@@ -98,7 +100,8 @@ var hud_genre := &""                ## --hud-genre (M62c)
 const CAMPAIGN_SESSIONS: Array[StringName] = [&"s1_00_nothing", &"s1_01_move", &"s1_02_enemies",
 		&"s1_03_shooting", &"s1_look", &"s1_genre", &"s1_dash", &"s1_enemies", &"s1_map", &"s1_look_late",
 		&"s1_genre_show", &"s1_explore", &"s1_tryout_1", &"s1_tryout_2", &"s1_tryout_3", &"s1_genre_hud",
-		&"s1_04_level", &"s1_05_wrong", &"s1_06_playground"]
+		&"s1_doors", &"s1_04_level", &"s1_05_wrong", &"s1_06_playground"]
+## M68 (PLAN 0.12): + s1_doors (the doors chapter, after s1_genre_hud on the newcomer's road).
 ## M64.9 (PLAN v10.5 0.15.4): + the newcomer's road (s1_explore, the three tryouts, s1_genre_hud). A
 ## chain with no --answer=fork_road= plays that road (S3, the look, the enemies, the tryouts, P4);
 ## --answer=fork_road=road_gameplay (or road_assets) plays an older save's order. The tryouts' order
@@ -149,6 +152,8 @@ func _run() -> void:
 					hud_at[StringName(kv[0])] = StringName(kv[1])
 		elif arg.begins_with("--hud-genre="):
 			hud_genre = StringName(arg.trim_prefix("--hud-genre="))
+		elif arg.begins_with("--hud-panel-look="):
+			hud_panel_look = StringName(arg.trim_prefix("--hud-panel-look="))
 		elif arg == "--shell":
 			shell = true
 		elif arg == "--chain":
@@ -641,6 +646,8 @@ func _answer_more(save: GDScript, session: Resource) -> void:
 		hs.call(&"set_place", piece, hud_at[piece])
 	if hud_genre != &"":
 		hs.call(&"set_genre_ui", &"in_panel" if hud_genre == &"panel" else hud_genre)
+	if hud_panel_look != &"":   # M64.14: the panel's look (presentation only, the same rule)
+		hs.call(&"set_panel_look", hud_panel_look)
 
 
 static func _path_session(run_state: Node) -> bool:
@@ -661,6 +668,16 @@ func _path_hash(game: Node, run_state: Node) -> String:
 		if e.get("event") == &"pick":
 			picks.append(String(e.get("pick", "")))
 	parts.append("picks=%s" % ",".join(picks))
+	# M68 (PLAN 0.12): the doors walked into and the prizes taken, once a door was offered (so a run
+	# with no door hashes as before M68).
+	var doors: Array[String] = []
+	for e: Dictionary in run_state.run_log:
+		if e.get("event") == &"door":
+			doors.append("%s>%s" % ["+".join(e.get("offer", [])), e.get("pick", "")])
+		elif e.get("event") == &"door_prize":
+			doors.append("=%s" % e.get("id", ""))
+	if not doors.is_empty():
+		parts.append("doors=%s" % ",".join(doors))
 	var pk: Array[String] = []
 	for p: Node in run_state.get_tree().get_nodes_in_group(&"pickup"):
 		var pos: Vector2 = (p as Node2D).global_position

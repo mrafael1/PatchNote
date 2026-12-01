@@ -17,6 +17,8 @@ const HUD_LAYOUTS: Array[String] = ["Bottom", "Top", "Side column", "Left column
 const HUD_PLACES: Array[String] = ["As the preset", "On the player", "In the panel", "Top left plate", "Top right plate",
 		"Bottom left plate", "Bottom right plate"]
 const HUD_GENRE: Array[String] = ["Default", "Bottom strip", "In the panel"]
+## M64.14: how the panel draws its pieces (HudStyle.PANEL_LOOKS; not asked draws the hearts).
+const HUD_PANEL_LOOKS: Array[String] = ["Default (hearts)", "Hearts", "Camcorder"]
 const HUD_NOTE := "These show in a game with a look (the cabinet). The flat game keeps its own HUD."
 signal hud_placing   ## "Move the pieces on screen": the pause menu closes and HudSetup opens
 const WINDOW_MODES: Array[String] = ["Windowed", "Fullscreen", "Borderless"]
@@ -469,6 +471,7 @@ func _build_hud(page: Control) -> void:
 	_choice(page, 4, "Dash", "hud_at_dash", HUD_PLACES, [0, 1, 2, 3, 4, 5, 6])
 	_choice(page, 4, "Ammo", "hud_at_ammo", HUD_PLACES, [0, 1, 2, 3, 4, 5, 6])
 	_choice(page, 4, "The genre's panel", "hud_genre_ui", HUD_GENRE, [0, 1, 2])
+	_choice(page, 4, "The panel's look", "hud_panel_look", HUD_PANEL_LOOKS, [0, 1, 2])
 	_hud_move = Button.new()
 	_hud_move.name = "HudMove"
 	_hud_move.text = "Move the pieces on screen"
@@ -519,7 +522,7 @@ func _refresh() -> void:
 				"window_scale": values = Array(SCALES)
 				"text_speed": values = Array(TEXT_SPEEDS)
 				"hud_layout": values = [0, 1, 2, 3]
-				"hud_genre_ui": values = [0, 1, 2]
+				"hud_genre_ui", "hud_panel_look": values = [0, 1, 2]
 				"hud_at_hp", "hud_at_count", "hud_at_dash", "hud_at_ammo": values = [0, 1, 2, 3, 4, 5, 6]
 			(c as OptionButton).selected = maxi(0, _index_of(values, v))
 	_refresh_shake_note()

@@ -70,8 +70,11 @@ func _draw() -> void:
 		_draw_screen(l.view as Rect2, a)
 	CabinetArt.draw9_rect(self, &"chat", l.chat, a)
 	_lines(l.chat as Rect2, a, 6, CabinetArt.c(&"c_text"))
-	CabinetArt.draw9_rect(self, &"deck", l.deck, a)
-	if l.has("pdeck"):
+	if l.has("column"):   # M64.14: the AI's column (SIDE, LEFT)
+		CabinetArt.draw9_rect(self, &"deck", l.column, a)
+	if (l.deck as Rect2).size.y >= 1.0:
+		CabinetArt.draw9_rect(self, &"deck", l.deck, a)
+	if l.has("pdeck") and l.pdeck != l.deck:
 		CabinetArt.draw9_rect(self, &"deck", l.pdeck, a)
 	var hb: Rect2 = l.host
 	CabinetArt.draw9_rect(self, &"host", hb, a)

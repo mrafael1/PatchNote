@@ -12,13 +12,14 @@ const ENEMIES := &"s1_enemies"
 const EXPLORE := &"s1_explore"
 const TRY: Array[StringName] = [&"s1_tryout_1", &"s1_tryout_2", &"s1_tryout_3"]
 const GENRE_HUD := &"s1_genre_hud"
+const DOORS := &"s1_doors"   # M68: the map, after the genre's pieces
 const GENRE := &"s1_genre"
 const LOOK_LATE := &"s1_look_late"
 const SHOW := &"s1_genre_show"
 const FINALE := &"s2_06_finale"
 const BASICS: Array[StringName] = [&"s1_00_nothing", &"s1_01_move", &"s1_02_enemies", S3]
 const TEST_LOG := "user://m64_9_test/t.jsonl"
-const HUD_KEYS := ["hud_layout", "hud_at_hp", "hud_at_count", "hud_at_dash", "hud_at_ammo", "hud_genre_ui"]
+const HUD_KEYS := ["hud_layout", "hud_at_hp", "hud_at_count", "hud_at_dash", "hud_at_ammo", "hud_genre_ui", "hud_panel_look"]
 
 var _was: ArtSkin
 
@@ -144,7 +145,7 @@ func test_the_whole_road_in_order() -> void:
 			break
 		order.append(s.id)
 		_done(s.id, picks.get(s.id, []))
-	assert_eq(order, [LOOK, ENEMIES, EXPLORE, TRY[0], TRY[1], TRY[2], GENRE_HUD] as Array[StringName])
+	assert_eq(order, [LOOK, ENEMIES, EXPLORE, TRY[0], TRY[1], TRY[2], GENRE_HUD, DOORS] as Array[StringName], "M68: the doors after the genre")
 	assert_eq(CampaignDB.current().id, FINALE, "then the road's end")
 	assert_false(String(GENRE) in (SaveGame.campaign().done as Array), "no G1 on the newcomer's road")
 
@@ -328,6 +329,9 @@ func test_which_one_is_your_game_then_p4_in_the_panel_then_the_end() -> void:
 	g.queue_free()
 	await wait_physics_frames(2)
 	_done(GENRE_HUD)
+	assert_eq(CampaignDB.current().id, DOORS, "M68: then the map, on the genre the player kept")
+	assert_eq(CampaignDB.current().resolve(&"path"), &"auto")
+	_done(DOORS)
 	assert_eq(CampaignDB.current().id, FINALE)
 	assert_eq(CampaignDB.genre_chapter().id, GENRE_HUD, "the road's end plays the genre the player kept")
 
@@ -398,6 +402,7 @@ func _to_the_end(path: StringName) -> void:
 	_done(TRY[1])
 	_done(TRY[2], [StringName("path_%s" % path)])
 	_done(GENRE_HUD)
+	_done(DOORS)
 	assert_eq(CampaignDB.current().id, FINALE, "at the road's end")
 
 

@@ -180,7 +180,7 @@ func test_the_look_turns_the_rail_on_and_off_and_the_rows_stay() -> void:
 	assert_eq(t.input_row().get_parent(), (rail as CabinetFrame).chat_view, "M48.6c: the input sits in the chat's input line")
 	assert_true(h.layout.get("rail", false))
 	assert_eq(h.game_rect(), h.layout.game as Rect2, "the game view sits in the rail's frame")
-	assert_eq(h.viewport.size_2d_override, Vector2i(1280, 720), "the sim size never moves")
+	assert_eq(h.viewport.size_2d_override, CabinetLayout.game_px((h.layout.game as Rect2).size), "M64.13: the sim takes the view's shape")
 	assert_false(h.game.hud._label.visible, "the HUD corner docks into the modules")
 	assert_false(h.game.hud.path_widget.visible, "so does the hand")
 	assert_true(h.game.mascot.docked(), "the AI sits on the rail")
@@ -593,7 +593,7 @@ func test_a_tool_host_keeps_its_view_size_and_the_window() -> void:
 	var h := await _hosted(S8, &"path_arsenal", Vector2i(1560, 878))
 	_pixel(h)
 	assert_eq(h.viewport.size, Vector2i(1560, 878), "the tool's override holds")
-	assert_eq(h.viewport.size_2d_override, Vector2i(1280, 720))
+	assert_eq(h.viewport.size_2d_override, CabinetLayout.game_px((h.layout.game as Rect2).size), "M64.13: the view's shape")
 	assert_eq(Settings._base_size, base, "no window change from a tool host")
 
 

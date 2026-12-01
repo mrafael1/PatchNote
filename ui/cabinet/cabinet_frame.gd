@@ -469,7 +469,8 @@ func _place_glass() -> void:
 func layout_for(window: Vector2) -> Dictionary:
 	_hud_panel = panel_used()
 	_layout_key = layout_key()
-	var l := CabinetLayout.layout_for(window, _hud_panel, CabinetLayout.NONE if unseated else HudStyle.layout(), column_dock(), slide_k())
+	var l := CabinetLayout.layout_for(window, _hud_panel, CabinetLayout.NONE if unseated else HudStyle.layout(), column_dock(), slide_k(),
+			hp_room())
 	# M64.10: on BOTTOM the bubble sits over the genre's strip (the hand, the gun, the XP bar).
 	var lift := strip_room() * float(l.art) if l.layout == HudStyle.BOTTOM else 0.0
 	if lift > 0.0:
@@ -926,7 +927,15 @@ func column_dock() -> Vector2:
 
 
 func layout_key() -> String:
-	return "%s|%s|%s|%s|%s" % [HudStyle.layout(), panel_used(), column_dock(), genre_strip(), path_kind()]
+	return "%s|%s|%s|%s|%s|%s|%d" % [HudStyle.layout(), panel_used(), column_dock(), genre_strip(), path_kind(),
+			HudStyle.panel_look(), hp_room()]
+
+
+## M64.14: the max health the vitals box makes room for (the reading's, 1 to 20; 5 before health shows).
+func hp_room() -> int:
+	var hp: Dictionary = snap.get("hp", {})
+	var m := int(hp.get("max", 0))
+	return clampi(m, 1, CabinetLayout.PANEL_MAX_HP) if m > 0 else 5
 
 
 ## A dock's top-left in window px. `movable`: it follows the genre's place (a strip on the view's

@@ -132,7 +132,7 @@ func test_the_item_chapters_are_whole_and_sit_together() -> void:
 	assert_eq(CampaignDB.index_of(MAP), CampaignDB.index_of(ENEMIES) + 1)
 	assert_eq(CampaignDB.index_of(LOOK_LATE), CampaignDB.index_of(MAP) + 1, "M64.2: the gameplay road's look, then the show")
 	assert_eq(CampaignDB.index_of(SHOW), CampaignDB.index_of(LOOK_LATE) + 1, "M63c: YOUR GENRE's chapter after them")
-	assert_eq(CampaignDB.index_of(S4), CampaignDB.index_of(SHOW) + 6, "M64.9: the newcomer's five between")
+	assert_eq(CampaignDB.index_of(S4), CampaignDB.index_of(SHOW) + 7, "M64.9: the newcomer's five between; M68: and the doors")
 	assert_eq(CampaignDB.item_chapter(&"genre").id, SHOW)
 	assert_eq(CampaignDB.problems(), [] as Array[String], "fork_enemy / fork_layout asked again by S4 / S9")
 	assert_eq(CampaignDB.get_session(S3).asked_forks(), [] as Array[StringName], "the dash left the basics (M64.8: X1 too)")

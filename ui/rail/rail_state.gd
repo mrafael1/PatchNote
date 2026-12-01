@@ -426,7 +426,7 @@ static func _ammo(runner: Node, lo: Loadout) -> Dictionary:
 	d.id = w.def.id
 	d.name = w.def.title
 	# M48.5b (M47.6d1): the revolver's load ("4/6") and its reload's fill (-1: not reloading).
-	d.magazine = w.def.magazine if w.has_magazine() else 0
+	d.magazine = w.magazine() if w.has_magazine() else 0
 	d.mag = w.mag_left if w.has_magazine() else 0
 	d.reload = w.reload_frac()   # M69a: over the reload's full length (a jam included)
 	if w.def.ammo > 0 and not lo.on_sidearm():

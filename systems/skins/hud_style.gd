@@ -63,6 +63,15 @@ const LAYOUTS: Array[StringName] = [BOTTOM, TOP, SIDE, LEFT]
 ## M62c: the genre's UI (the `hud_genre_ui` setting: 0 not asked, 1 strip, 2 panel).
 const STRIP := &"strip"
 const GENRE_PLACES: Array[StringName] = [STRIP, IN_PANEL]
+## M64.14 (owner: "panels sides should differ from [on the player] and have elements integrated
+## corresponding to their panel"): how the panel draws the pieces it holds (the `hud_panel_look`
+## setting: 0 not asked, 1 HEARTS, 2 CAMCORDER). HEARTS: the hearts in rows (a band) or stacks (a
+## column) of ten, a segmented dash bar of one size, the count. CAMCORDER: the AI's viewfinder,
+## health as battery packs of five cells, the dash a tick meter, the count a tape counter. Not
+## asked draws HEARTS. Shapes follow the panel: flat in a band, upright in a column.
+const HEARTS := &"hearts"
+const CAMCORDER := &"camcorder"
+const PANEL_LOOKS: Array[StringName] = [HEARTS, CAMCORDER]
 
 const _PRESET := {
 	PLAYER: {HP: ON_PLAYER, COUNT: PLATE_TL, DASH: ON_PLAYER, AMMO: ON_PLAYER},
@@ -279,7 +288,27 @@ static func genre_strip(kind: StringName) -> bool:
 	return kind == &"items"
 
 
+## M64.14: the panel's look as the player picked it (&"": not asked yet).
+static func panel_look_picked() -> StringName:
+	var i := int(Settings.get_value("hud_panel_look"))
+	return PANEL_LOOKS[i - 1] if i >= 1 and i <= PANEL_LOOKS.size() else &""
+
+
+## M64.14: the panel's look as drawn (not asked: HEARTS).
+static func panel_look() -> StringName:
+	var l := panel_look_picked()
+	return l if l != &"" else HEARTS
+
+
+static func set_panel_look(look: StringName) -> void:
+	var i := PANEL_LOOKS.find(look) + 1
+	if i == 0 or i == int(Settings.get_value("hud_panel_look")):
+		return
+	Settings.set_value("hud_panel_look", i)
+	version += 1
+
+
 ## The player's own settings as one text (the cabinet relayouts when it changes).
 static func key() -> String:
-	return "%s|%s|%s|%s|%s|%s|%s|%d" % [layout(), style, moved(HP), moved(COUNT), moved(DASH), moved(AMMO),
-			genre_ui(), _hidden.size()]
+	return "%s|%s|%s|%s|%s|%s|%s|%d|%s" % [layout(), style, moved(HP), moved(COUNT), moved(DASH), moved(AMMO),
+			genre_ui(), _hidden.size(), panel_look()]
