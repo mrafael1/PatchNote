@@ -119,6 +119,9 @@ func _exit_tree() -> void:
 		root.content_scale_mode = _prev_scale[0]
 		root.content_scale_aspect = _prev_scale[1]
 		root.content_scale_size = _prev_scale[2]
+	if card != null:
+		for i in card.size():
+			card.eject(i)   # modules let go of what they hold
 	RunState.clear_pauses()
 	RunState.clear_time_factor(&"card_slow")
 	RunState.world = null
