@@ -13,6 +13,7 @@ var room: StageRoom
 var door_kinds := {}
 ## M71b (the Anticipation module): the stage whose rooms the door signs read (null: no signs).
 var signs: Stage
+var signs_at := -100000      ## M71b.2: msec the signs came on (they pop in one by one)
 var _tex: Texture2D
 var _racks: Array[int] = []
 var _baked := {}      ## room index -> [Texture2D, racks]
@@ -124,11 +125,16 @@ func _draw() -> void:
 		var kind: String = door_kinds.get(side, "open")
 		var tex := KitArt.tex_of("door|%s|%s" % [side, kind], func() -> KitBuf: return KitArt.door(side, kind))
 		draw_texture_rect(tex, Rect2(Vector2(KitArt.door_pos(side, StageRoom.cols, StageRoom.rows)) * PX, tex.get_size() * PX), false)
-		if signs != null:
+		var order := room.doors.keys().find(side)
+		var sign_age := (Time.get_ticks_msec() - signs_at) / 1000.0 - 0.12 * order
+		if signs != null and sign_age < 0.3:
+			queue_redraw.call_deferred()
+		if signs != null and sign_age >= 0.0:
 			var behind := signs.rooms[room.doors[side]]
 			var sign_tex := KitArt.tex_of("sign|%d|%d|%s" % [behind.spawns.size(), int(behind.cleared), behind.kind], func() -> KitBuf:
 				return KitCard.door_sign(behind.spawns.size(), behind.cleared or behind.spawns.is_empty(), behind.kind))
-			draw_texture_rect(sign_tex, Rect2(sign_pos(side) * PX, sign_tex.get_size() * PX), false)
+			var sign_pop := Vector2(0, -3 if sign_age < 0.06 else (1 if sign_age < 0.12 else 0))
+			draw_texture_rect(sign_tex, Rect2((sign_pos(side) + sign_pop) * PX, sign_tex.get_size() * PX), false)
 		if room.cleared and kind == "open":
 			var f := (k / 2) % 3
 			var lit := KitArt.tex_of("lit|%s|%d" % [side, f], func() -> KitBuf:

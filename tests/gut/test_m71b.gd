@@ -583,3 +583,83 @@ func test_every_weapon_has_a_magazine_and_reloads() -> void:
 	assert_true(w.reloading(), "still reloading after the pick")
 	await wait_physics_frames(int(Tuning.card_reload_s * 60.0 / Tuning.card_slow_factor) + 10)   # game time is slowed
 	assert_eq(w.mag_left, w.magazine())
+
+
+# --- M71b.2 ------------------------------------------------------------------------------------
+
+func test_install_sequence_phases_and_the_seat() -> void:
+	assert_eq(Tower.phase_at(-0.1), "out")
+	assert_eq(Tower.phase_at(0.1), "fly")
+	assert_eq(Tower.phase_at(0.3), "seat")
+	assert_eq(Tower.phase_at(0.7), "build")
+	assert_eq(Tower.phase_at(1.0), "sweep")
+	assert_eq(Tower.phase_at(Tower.IN_TIME), "")
+	assert_eq(Tower.phase_at(0.1, true), "fly")
+	assert_eq(Tower.phase_at(Tower.PLAIN_TIME, true), "", "reduce_flashing: a quick slide and fade")
+	assert_between(Tower.IN_TIME, 0.9, 1.2)
+	var seat := Vector2(70, 100)
+	assert_eq(Tower.fly_pos(Vector2(300, 200), seat, 0.0), Vector2(300, 200))
+	assert_eq(Tower.fly_pos(Vector2(300, 200), seat, 1.0).round(), seat, "the chip lands in its bay")
+	assert_lt(Tower.fly_pos(Vector2(300, 200), seat, 0.5).y, 150.0, "on an arc")
+	await _boot()
+	game.card.slot_in("booster")
+	assert_true(game.card.has("booster"), "the mechanic is live at once")
+	assert_eq(game.tower.phase_of(0), "fly")
+	assert_eq(game.installs, 0)
+	game.tower.time_shift += int((Tower.FLY + 0.05) * 1000.0)
+	await wait_process_frames(2)
+	assert_eq(game.installs, 1, "the chip seated: the game got its hit")
+	assert_eq(game.tower.phase_of(0), "seat")
+	game.tower.time_shift += int(Tower.IN_TIME * 1000.0)
+	OS.delay_msec(80)
+	await wait_process_frames(3)
+	assert_eq(game.tower.phase_of(0), "", "the sequence ends")
+	assert_false(RunState.has_time_factor(CardGame.HITSTOP), "the hit-stop is over")
+	game.card.eject(0)
+	assert_eq(game.tower.widget_of(0), "")
+	# A sweep runs each widget's gauge once without touching the module.
+	for id in CardModules.ids():
+		var s := {"fill": 0.0, "xp": 0.0}
+		var mid := KitCard.sweep_state(id, s, 0.5)
+		assert_ne(mid, s, "%s sweeps" % id)
+		assert_eq(s, {"fill": 0.0, "xp": 0.0})
+
+
+func test_rounds_are_bullets_and_the_reload_is_a_ring() -> void:
+	var seen := {}
+	for kind: String in ["pistol", "shotgun", "launcher", "laser"]:
+		var full := KitCard.ammo_row(kind, 4, 4, 0)
+		var spent := KitCard.ammo_row(kind, 1, 4, 0)
+		assert_eq(full.w, 4 * KitCard.round_width(kind) + 1, "%s: a compact row" % kind)
+		assert_ne(full.img.get_data(), spent.img.get_data(), "%s: spent rounds are dim outlines" % kind)
+		var key := KitCard.round_buf(kind).img.get_data().hex_encode()
+		assert_false(seen.has(key), "%s has its own round" % kind)
+		seen[key] = true
+	var ring0 := KitCard.reload_ring("pistol", 0.1)
+	var ring1 := KitCard.reload_ring("pistol", 0.9)
+	assert_eq(Vector2i(ring0.w, ring0.h), Vector2i(KitCard.RING, KitCard.RING))
+	assert_ne(ring0.img.get_data(), ring1.img.get_data(), "it fills")
+	assert_ne(KitCard.reload_ring("pistol", 0.5, 0.4, 0.6).img.get_data(), KitCard.reload_ring("pistol", 0.5).img.get_data(), "the window is drawn")
+	assert_ne(KitCard.reload_ring("pistol", 0.5, 0.4, 0.6, true).img.get_data(), KitCard.reload_ring("pistol", 0.5, 0.4, 0.6).img.get_data(), "a jam is red")
+	await _boot()
+	var kit := game.player.get_node(^"Kit") as KitActor
+	var w := game.loadout().current()
+	await wait_process_frames(2)
+	assert_eq(kit.ammo_kind, "pistol")
+	assert_false(kit.reload_ring_shown(), "the bullets show")
+	w.spend_round()
+	game.reload_now()
+	await wait_process_frames(2)
+	assert_true(kit.reload_ring_shown(), "reloading: the ring takes their place")
+	assert_eq(kit.ammo_to, 0.0, "no window without Time-reload")
+	game.card.slot_in("time_reload")
+	await wait_process_frames(2)
+	assert_gt(kit.ammo_to, kit.ammo_from, "Time-reload: the gold arc")
+	w.reload_ticks = 1
+	game.loadout().press_reload()
+	await wait_process_frames(2)
+	assert_true(kit.ammo_jam, "a miss jams the ring")
+	game.loadout().select_slot(1)
+	await wait_process_frames(2)
+	assert_eq(kit.ammo_kind, "shotgun")
+	assert_false(kit.reload_ring_shown())

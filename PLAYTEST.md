@@ -1,4 +1,6 @@
-# Next playtest: M71b.1 on M71b, the Game Card (PLAN 0.16)
+# Next playtest: M71b.2 on M71b, the Game Card (PLAN 0.16)
+
+**M71b.2 (your second pass).** The offered chip is small again (the player's size). Taking it is an event now: the chip flies to its bay, snaps in, the traces light, the widget builds and sweeps once, the mascot hops, a ring opens under you; a pair stamps its x2 tab. The rounds over your head are bullets (shells for the shotgun), and a reload is a small ring that fills; with Time-reload the ring carries the gold arc: press R when the marker is on it.
 
 **M71b.1 (your feedback).** Shots now hit what is drawn (head and flanks of every bug; before, only the small box in the middle counted). The offered module is a big floating chip: walk near it, the E key pops and the tower lights the bay it would take; no name card. Every weapon has a magazine: the pips over your head are the rounds, R reloads, empty reloads by itself (1.3 s); Time-reload adds the gold timing window on top. Below, read "Time-reload" and the offer with that in mind.
 

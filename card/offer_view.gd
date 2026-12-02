@@ -1,13 +1,14 @@
 class_name OfferView
 extends Node2D
-## M71b / M71b.1 (PLAN 0.16): the AI's offer in the room (art px; its origin is the chip's spot
-## on the floor): the module's chip floating over its shadow, drawn big so its pictogram reads,
+## M71b / M71b.1 / M71b.2 (PLAN 0.16): the AI's offer in the room (art px; its origin is the chip's
+## spot on the floor): the module's chip floating over its shadow at its own size,
 ## the mascot beside it, and the E key cap that pops over the chip when the player is close.
 ## No words but one short line as the mascot hops in. Presentation only: the game decides the
 ## offer and takes it.
 
 const LINE_TIME := 2.5
-const CHIP_SCALE := 2.0
+const MASCOT_DX := 34       ## art px from the chip to the mascot: two tiles, a clear one between them
+const CHIP_SCALE := 1.0
 
 var offer := {}              ## {id, flavour, line} ({}: nothing shown)
 var from := Vector2.ZERO     ## the ledge, relative to this node (the trail starts there)
@@ -19,6 +20,7 @@ var near := false:           ## the player is close enough to take it (the key c
 var full := false            ## the swap is open: the mascot asks which one goes
 var _t0 := 0
 var _near0 := 0
+var chip_top := 0.0          ## the chip's top above the spot, art px (the flight to the bay starts there)
 
 
 func _ready() -> void:
@@ -52,7 +54,7 @@ func _draw() -> void:
 	var tag := CardModules.tag_of(id)
 	var age := (Time.get_ticks_msec() - _t0) / 1000.0
 	var k := int(Time.get_ticks_msec() / 125.0)
-	var mascot := Vector2(36, 2)
+	var mascot := Vector2(MASCOT_DX, 2)
 	if age < LINE_TIME:
 		for q: Array in KitCard.hop_trail(Vector2i(mascot - from)):
 			draw_rect(Rect2(from.x + q[0], from.y + q[1], q[2], q[3]), q[4])
@@ -60,12 +62,13 @@ func _draw() -> void:
 	var bob := [0, 1, 2, 2, 2, 1, 0, 0][k % 8] as int
 	var chip := KitArt.tex_of("chip|%s" % id, func() -> KitBuf: return KitCard.chip(id, tag).outlined(KitArt.ink()))
 	var cs := chip.get_size() * CHIP_SCALE
-	var shadow := KitArt.shadow_tex(26 - bob * 2, 5)
+	var shadow := KitArt.shadow_tex(18 - bob * 2, 4)
 	draw_texture(shadow, Vector2(-shadow.get_width() / 2.0, -2))
 	var glow: Color = KitCard.tag_ramp(tag)[3]
-	draw_rect(Rect2(-8 + bob, 0, 16 - bob * 2, 1), glow)
+	draw_rect(Rect2(-5 + bob, 0, 10 - bob * 2, 1), glow)
 	var top := -cs.y - 6 - bob
 	draw_texture_rect(chip, Rect2(Vector2(-cs.x / 2.0, top), cs), false)
+	chip_top = top
 	# The mascot beside it.
 	var blob := KitArt.tex("blob", KitArt.BLOB_THINKING if full else KitArt.BLOB_HAPPY)
 	var bs := blob.get_size()

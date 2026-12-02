@@ -12,6 +12,7 @@ const BUBBLE_TIME := 2.6
 var mood := KitArt.BLOB_HAPPY
 var line := ""               ## the bubble's line ("" = no bubble)
 var lines_said := 0
+var _hop_at := -1000         ## M71b.2: msec, a module seated: one happy hop
 var away := false            ## M71b: it hopped into the room with an offer (the ledge is empty)
 var _mood_left := 0.0
 var _bubble_left := 0.0
@@ -33,6 +34,12 @@ func on_room_entered(has_enemies: bool) -> void:
 	_bubble_left = 0.0
 	if has_enemies:
 		_mood(KitArt.BLOB_THINKING, MOOD_TIME)
+
+
+## A module seated on the card: a happy hop.
+func on_installed() -> void:
+	_hop_at = Time.get_ticks_msec()
+	_mood(KitArt.BLOB_HAPPY, 1.0)
 
 
 func on_room_cleared() -> void:
@@ -65,6 +72,8 @@ func _process(delta: float) -> void:
 		if _bubble_left <= 0.0:
 			line = ""
 			queue_redraw()
+	if Time.get_ticks_msec() - _hop_at < 400:
+		queue_redraw()
 	var t := int(RunState.real_time() * 4.0)
 	if t != _tick:
 		_tick = t
@@ -79,6 +88,9 @@ func _draw() -> void:
 	var blob := KitArt.tex("blob", mood)
 	var size := blob.get_size()
 	var bob := 1 if (maxi(_tick, 0) % 4) == 3 else 0
+	var hop := (Time.get_ticks_msec() - _hop_at) / 350.0
+	if hop >= 0.0 and hop < 1.0:
+		bob = -roundi(sin(hop * PI) * 7.0)
 	draw_texture(blob, Vector2(-roundf(size.x / 2.0), -size.y + 1 + bob))
 	if line != "":
 		var said := line

@@ -517,28 +517,150 @@ static func offered_chip(id: String, tag: String, bob: int) -> KitBuf:
 	return g
 
 
-## The rounds over the player's head: a row of pips for the weapon in hand (`hot` of them, the
-## next to fire, orange); while it reloads (`frac` >= 0) the pips are dim and a bar fills.
-static func ammo_row(rounds: int, size: int, hot: int, frac: float) -> KitBuf:
-	var n := clampi(size, 1, 12)
-	var pw := 2 if n <= 8 else 1
-	var w := n * (pw + 1) + 1
-	var g := KitBuf.new(w, 7)
+## One cartridge's width in the row (art px, its ink outline shared with the next).
+static func round_width(kind: String) -> int:
+	return {"shotgun": 4, "launcher": 5}.get(kind, 3)
+
+
+## One round of weapon `kind` at (x, y), 7 px tall: a pistol round (casing and tip), a fatter
+## shotgun shell, a rocket for the launcher, a cell for the laser. `live` false: a dim outline.
+static func round_shape(g: KitBuf, kind: String, x: int, y: int, live: bool, hot: bool) -> void:
 	var k := KitArt.ink()
-	g.rect(0, 0, w, 6, k)
-	var loading := frac >= 0.0
-	for i in n:
-		var live := i < rounds and not loading
-		var col: Color = KitArt.c("ink", 2)
-		if live:
-			col = KitArt.c("orange", 3) if i >= rounds - hot else KitArt.c("gold", 4)
-		g.rect(1 + i * (pw + 1), 1, pw, 4, col)
-		if live:
-			g.rect(1 + i * (pw + 1), 1, pw, 1, Color.WHITE)
-	if loading:
-		var fw := clampi(roundi((w - 2) * frac), 0, w - 2)
-		g.rect(1, 2, w - 2, 2, KitArt.c("ink", 1)).rect(1, 2, fw, 2, KitArt.c("cyan", 3))
+	var w := round_width(kind)
+	if not live:
+		var dim := KitArt.c("ink", 3)
+		g.rect(x, y + 1, w + 1, 6, KitArt.alpha(k, 0.55))
+		g.rect(x, y + 1, 1, 6, dim).rect(x + w, y + 1, 1, 6, dim).rect(x, y + 1, w + 1, 1, dim).rect(x, y + 6, w + 1, 1, dim)
+		return
+	match kind:
+		"shotgun":
+			var r := KitArt.ramp("red")
+			g.rect(x, y, w + 1, 7, k)
+			g.rect(x + 1, y + 1, 3, 3, Color.WHITE if hot else r[3]).rect(x + 1, y + 1, 1, 3, Color.WHITE if hot else r[4])
+			g.rect(x + 1, y + 4, 3, 2, KitArt.c("gold", 3)).rect(x + 1, y + 4, 3, 1, KitArt.c("gold", 4))
+		"launcher":
+			var o := KitArt.ramp("orange")
+			g.rect(x + 1, y, 3, 7, k).rect(x, y + 4, 5, 3, k)
+			g.rect(x + 2, y, 1, 1, k).rect(x + 2, y + 1, 1, 2, Color.WHITE if hot else o[3])
+			g.rect(x + 2, y + 3, 1, 3, KitArt.c("grey", 3)).rect(x + 1, y + 5, 1, 1, o[2]).rect(x + 3, y + 5, 1, 1, o[2])
+		"laser":
+			var c := KitArt.ramp("cyan")
+			g.rect(x, y, w + 1, 7, k)
+			g.rect(x + 1, y + 1, 2, 5, Color.WHITE if hot else c[3]).rect(x + 1, y + 1, 1, 5, c[4]).rect(x + 1, y + 3, 2, 1, c[1])
+		_:
+			var gd := KitArt.ramp("gold")
+			g.rect(x, y + 1, w + 1, 6, k).rect(x + 1, y, 2, 1, k)
+			g.rect(x + 1, y + 1, 2, 2, Color.WHITE if hot else KitArt.c("orange", 3))
+			g.rect(x + 1, y + 3, 2, 3, gd[3]).rect(x + 1, y + 3, 1, 3, gd[4])
+
+
+## The rounds over the player's head, as bullets of the weapon in hand (`kind`: its id). `hot` of
+## them, the next to fire, have white tips; spent ones are dim outlines.
+static func ammo_row(kind: String, rounds: int, size: int, hot: int) -> KitBuf:
+	var n := clampi(size, 1, 12)
+	var w := round_width(kind)
+	var g := KitBuf.new(n * w + 1, 7)
+	for i in range(n - 1, -1, -1):
+		if i >= rounds:
+			round_shape(g, kind, i * w, 0, false, false)
+	for i in mini(rounds, n):
+		round_shape(g, kind, i * w, 0, true, i >= rounds - hot)
 	return g
+
+
+## A single live round (the one that pops off the row when fired).
+static func round_buf(kind: String) -> KitBuf:
+	var g := KitBuf.new(round_width(kind) + 1, 7)
+	round_shape(g, kind, 0, 0, true, false)
+	return g
+
+
+## The colour a weapon's reload ring fills with.
+static func round_color(kind: String) -> Color:
+	return KitArt.c({"shotgun": "red", "launcher": "orange", "laser": "cyan"}.get(kind, "gold"), 3)
+
+
+const RING := 11
+## The reload ring's 28 cells, clockwise from the top.
+static func ring_cells() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for i in 28:
+		var a := -PI / 2.0 + TAU * (i + 0.5) / 28.0
+		var p := Vector2i(roundi(5 + cos(a) * 4.4), roundi(5 + sin(a) * 4.4))
+		if not out.has(p):
+			out.append(p)
+	return out
+
+
+## The reload over the player's head: a small ring filling clockwise in the weapon's colour on a
+## dark track. With the timing window (`from` < `to`, 0..1 of the turn): the window is a gold arc
+## and a white marker sweeps round at `frac` (no fill); `jam`: the ring is red.
+static func reload_ring(kind: String, frac: float, from := 0.0, to := 0.0, jam := false) -> KitBuf:
+	var g := KitBuf.new(RING, RING)
+	var cells := ring_cells()
+	var n := cells.size()
+	var k := KitArt.ink()
+	for p in cells:
+		g.rect(p.x - 1, p.y - 1, 3, 3, k)
+	var window := to > from
+	var at := clampi(floori(frac * n), 0, n - 1)
+	for i in n:
+		var u := (i + 0.5) / n
+		var col: Color = KitArt.c("ink", 2)
+		if jam:
+			col = KitArt.c("red", 3) if i <= at else KitArt.c("red", 1)
+		elif window:
+			if u >= from and u <= to:
+				col = KitArt.c("gold", 4)
+			elif i < at:
+				col = KitArt.c("ink", 3)
+		elif i <= at:
+			col = round_color(kind)
+		g.put(cells[i].x, cells[i].y, col)
+	if window and not jam:
+		g.put(cells[at].x, cells[at].y, Color.WHITE)
+		var q := cells[at] + Vector2i(signi(cells[at].x - 5), signi(cells[at].y - 5))
+		g.put(q.x, q.y, Color.WHITE)
+	elif not jam:
+		g.put(cells[at].x, cells[at].y, Color.WHITE)
+	return g
+
+
+## A thin ring of radius r (art px) in a tag's colour: the flash under the player when a module
+## seats. A pixel outline, nothing filled.
+static func tag_ring(tag: String, r: int) -> KitBuf:
+	var g := KitBuf.new(r * 2 + 3, r + 3)
+	var col: Color = tag_ramp(tag)[4]
+	var n := maxi(16, r * 5)
+	for i in n:
+		if i % 4 == 3:
+			continue
+		var a := TAU * i / n
+		g.put(roundi(r + 1 + cos(a) * r), roundi((r + 1) / 2.0 + sin(a) * r / 2.0), col)
+	return g
+
+
+## A widget's state `u` (0..1) through its one install sweep: the gauge runs up (and the
+## booster's empties again), the reel turns, the lamps come on one by one.
+static func sweep_state(id: String, s: Dictionary, u: float) -> Dictionary:
+	var o := s.duplicate()
+	var up := sin(u * PI)
+	match id:
+		"booster":
+			o["fill"] = up
+		"level_up":
+			o["xp"] = up
+		"slow_motion":
+			o["fill"] = u
+			o["active"] = true
+		"time_reload":
+			o["on"] = true
+			o["pos"] = u
+		"gold":
+			o["spin"] = u < 0.85
+		"anticipation":
+			o["tells"] = mini(3, int(u * 4.0))
+	return o
 
 
 ## The hop's trail from the ledge to the offer's spot: [[x, y, w, h, Color]] around (0, 0) = from.

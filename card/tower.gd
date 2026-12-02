@@ -4,12 +4,43 @@ extends Node2D
 ## node): the kit's fixed tower art, the live board's lights, the two weapon cards read from the
 ## player's Loadout, and the Game Card: each slotted module's live widget on its mount, its
 ## chip in its bay, its traces lit in its tag's colour, the gold pair link and its "x2" tab
-## between two modules of one tag. A module seats with a short animation (the chip drops in,
-## the widget builds) and leaves with one (the chip pops, the widget powers down); under
-## reduce_flashing both are skipped.
+## between two modules of one tag.
+##
+## M71b.2, the install (seconds since the module was slotted; the mechanic is live from 0):
+##   0.00 - 0.28  FLY    the chip arcs from the room (fly_from) to its bay, a short trail behind
+##   0.28         SEAT   the chip snaps in (pressed 1 px for 2 frames), `seated` is emitted: the
+##                       tower shakes 0.12 s, pin sparks fly until 0.46
+##   0.30 - 0.56  TRACES the three traces light one after the other, bay to mount
+##   0.50 - 0.60  FRAME  the widget's frame draws in
+##   0.60 - 0.84  PANELS three panels drop in, left to right, each with a 1 px overshoot
+##   0.84 - 0.90  BLINK  its lights blink on once
+##   0.86 - 1.12  SWEEP  its gauge sweeps once (KitCard.sweep_state)
+##   0.55 - 1.00  PULSE  a pulse in the tag's colour runs down the rail
+##   0.92 - 1.11  PAIR   if it made a pair: the rail links, then the "x2" tab stamps in
+## The eject is the mirror, 0.35 s: the widget powers down and folds, the chip pops out and
+## tumbles off with three sparks; after a swap the install starts when it ends.
+## Under reduce_flashing: the chip slides to its bay in 0.2 s and the widget fades in over 0.2 s;
+## no shake, no sparks, no blink, no pulse.
 
-const IN_TIME := 0.5
+signal seated(index: int, id: String)
+
+const FLY := 0.28
+const SPARKS_END := 0.46
+const TRACE_AT := 0.30
+const FRAME_AT := 0.50
+const PANELS_AT := 0.60
+const BLINK_AT := 0.84
+const SWEEP_AT := 0.86
+const SWEEP_END := 1.12
+const PULSE_AT := 0.55
+const PULSE_END := 1.0
+const PAIR_AT := 0.92
+const TAB_AT := 1.05
+const IN_TIME := 1.15
 const OUT_TIME := 0.35
+const PLAIN_FLY := 0.2
+const PLAIN_TIME := 0.4
+const SHAKE := 0.12
 
 var loadout: Loadout
 var game_card: GameCard:
@@ -29,10 +60,16 @@ var preview := "":
 		if v != preview:
 			preview = v
 			queue_redraw()
+## Where the next slotted chip flies from (art px; ZERO: from just beside its bay).
+var fly_from := Vector2.ZERO
 var _base: Texture2D
 var _tick := -1
-var _anims := {}     ## bay -> {out: {id, tag, state} or null, t0 (msec), into: bool}
+var _anims := {}     ## bay -> {t0 (msec), into, plain, from, out: {id, tag} or absent, seated}
 var _widgets: Array[ImageTexture] = []
+var _shake_until := 0
+var time_shift := 0   ## msec added to the install's clock (tests)
+var _clock := 0
+var _last_msec := -1
 
 
 func _ready() -> void:
@@ -51,7 +88,6 @@ func bay_count() -> int:
 
 
 ## What a card slot shows: {id, active, rank, rounds, max_rounds} or {} when the slot is empty.
-## max_rounds is 0 unless the weapon has a magazine (the Time-reload module): a plain tray.
 func card(i: int) -> Dictionary:
 	if loadout == null or i < 0 or i >= loadout.slots.size():
 		return {}
@@ -66,6 +102,26 @@ func widget_of(i: int) -> String:
 	return m.id if m != null else ""
 
 
+## The install's phase in bay `i` now: "" (none), "out", "fly", "seat", "build", "sweep".
+func phase_of(i: int) -> String:
+	return phase_at(_since(i), bool(_anims.get(i, {}).get("plain", false))) if _anims.has(i) else ""
+
+
+## The install's phase `since` seconds after the module was slotted.
+static func phase_at(since: float, plain := false) -> String:
+	if since < 0.0:
+		return "out"
+	if plain:
+		return "fly" if since < PLAIN_FLY else ("build" if since < PLAIN_TIME else "")
+	if since < FLY:
+		return "fly"
+	if since < FRAME_AT:
+		return "seat"
+	if since < SWEEP_AT:
+		return "build"
+	return "sweep" if since < IN_TIME else ""
+
+
 ## The bay under a point of the tower (art px), -1 none.
 func bay_at(p: Vector2) -> int:
 	if p.x < 0 or p.x >= KitTower.W:
@@ -77,30 +133,61 @@ func bay_at(p: Vector2) -> int:
 
 
 func _on_slotted(index: int, _id: String) -> void:
-	if SaveGame.reduce_flashing():
-		_anims.erase(index)
-		return
 	var a: Dictionary = _anims.get(index, {})
+	var bay := KitTower.bay_rect(index)
+	var from := fly_from if fly_from != Vector2.ZERO else Vector2(bay.position) + Vector2(70, 24)
+	var fresh := {"t0": _now(), "into": true, "plain": SaveGame.reduce_flashing(), "from": from, "seated": false}
 	if a.has("out") and _elapsed(a) < OUT_TIME:
-		a["into"] = true
-	else:
-		a = {"t0": Time.get_ticks_msec(), "into": true}
-	_anims[index] = a
+		fresh["out"] = a["out"]
+		fresh["t0"] = a["t0"]
+	_anims[index] = fresh
 
 
 func _on_ejected(index: int, id: String) -> void:
-	if SaveGame.reduce_flashing():
-		_anims.erase(index)
-		return
-	_anims[index] = {"out": {"id": id, "tag": CardModules.tag_of(id)}, "t0": Time.get_ticks_msec(), "into": false}
+	_anims[index] = {"out": {"id": id, "tag": CardModules.tag_of(id)}, "t0": _now(), "into": false,
+		"plain": SaveGame.reduce_flashing(), "seated": true}
 
 
-static func _elapsed(a: Dictionary) -> float:
-	return (Time.get_ticks_msec() - int(a["t0"])) / 1000.0
+## The install's clock, msec: real time, but a slow frame counts 50 ms at most (the first
+## install builds its textures: the flight must not be skipped), and a test moves it on with
+## time_shift.
+func _now() -> int:
+	return _clock + time_shift
+
+
+func clock() -> int:
+	return _clock
+
+
+func _elapsed(a: Dictionary) -> float:
+	return (_now() - int(a["t0"])) / 1000.0
+
+
+## Seconds since bay `i`'s module began its install (negative while the eject before it runs).
+func _since(i: int) -> float:
+	var a: Dictionary = _anims.get(i, {})
+	if a.is_empty() or not bool(a.get("into", false)):
+		return IN_TIME
+	return _elapsed(a) - (OUT_TIME if a.has("out") else 0.0)
 
 
 func _process(_delta: float) -> void:
-	var t := int(Time.get_ticks_msec() / 66.0)
+	var real := Time.get_ticks_msec()
+	if _last_msec >= 0:
+		_clock += mini(real - _last_msec, 50)
+	_last_msec = real
+	for i: int in _anims.keys():
+		var a: Dictionary = _anims[i]
+		if bool(a.get("into", false)) and not bool(a["seated"]) and _since(i) >= (PLAIN_FLY if bool(a["plain"]) else FLY):
+			a["seated"] = true
+			var m := game_card.at(i) if game_card != null else null
+			if m != null:
+				if not bool(a["plain"]):
+					_shake_until = _now() + int(SHAKE * 1000.0)
+				seated.emit(i, m.id)
+	var shaking := _now() < _shake_until
+	position = Vector2([1, -1, 0, 1][int(_now() / 30.0) % 4], [0, 1, -1, 0][int(_now() / 30.0) % 4]) if shaking else Vector2.ZERO
+	var t := int(_now() / (33.0 if not _anims.is_empty() else 66.0))
 	if t != _tick:
 		_tick = t
 		queue_redraw()
@@ -119,11 +206,37 @@ func _draw() -> void:
 	for p: Array in game_card.pairs():
 		if maxi(p[0], p[1]) >= KitTower.UNITS:
 			continue
-		for q: Array in KitCard.pair_rects(KitTower.unit_y(p[0]), KitTower.unit_y(p[1]), t):
-			draw_rect(Rect2(q[0], q[1], q[2], q[3]), q[4])
-		var lit := int(t * 4.0) % 2 == 1
-		draw_texture(KitArt.tex_of("pair_tab|%d" % int(lit), func() -> KitBuf: return KitCard.pair_tab(lit)),
-				Vector2(82, KitTower.unit_y(p[0]) + 48))
+		_draw_pair(p, t)
+	# Above everything: the chips in the air.
+	for i: int in _anims.keys():
+		_draw_flight(i)
+
+
+func _draw_pair(p: Array, t: float) -> void:
+	# A pair just made waits for its install, then links and stamps.
+	var since := minf(_since(p[0]), _since(p[1]))
+	var plain := bool(_anims.get(p[0], {}).get("plain", false)) or bool(_anims.get(p[1], {}).get("plain", false))
+	if plain:
+		since = IN_TIME if since >= PLAIN_TIME else -1.0
+	if since < PAIR_AT:
+		return
+	var ya := KitTower.unit_y(p[0])
+	var yb := KitTower.unit_y(p[1])
+	var grow := clampf((since - PAIR_AT) / (TAB_AT - PAIR_AT), 0.0, 1.0)
+	var cut := ya + 27 + (yb + 35 - ya - 27) * grow
+	for q: Array in KitCard.pair_rects(ya, yb, t):
+		var h := minf(q[3], cut - q[1])
+		if h > 0.0:
+			draw_rect(Rect2(q[0], q[1], q[2], h), q[4])
+	if since < TAB_AT:
+		return
+	var lit := int(t * 4.0) % 2 == 1 or since < IN_TIME
+	var tab := KitArt.tex_of("pair_tab|%d" % int(lit), func() -> KitBuf: return KitCard.pair_tab(lit))
+	var drop := -4 if since < TAB_AT + 0.03 else (1 if since < TAB_AT + 0.06 else 0)
+	draw_texture(tab, Vector2(82, ya + 48 + drop))
+	if since >= TAB_AT + 0.03 and since < TAB_AT + 0.06:
+		draw_rect(Rect2(80, ya + 47, 20, 1), Color.WHITE)
+		draw_rect(Rect2(80, ya + 61, 20, 1), Color.WHITE)
 
 
 func _draw_weapons(t: float) -> void:
@@ -149,6 +262,60 @@ static func _bay_tex(id: String, tag: String, n: int, lift: int, mark: String, b
 		return KitCard.bay_with_chip(id, tag, n, lift, mark, blink))
 
 
+static func _chip_tex(id: String, turn: int) -> Texture2D:
+	return KitArt.tex_of("chipfly|%s|%d" % [id, turn], func() -> KitBuf:
+		var b := KitCard.chip(id, CardModules.tag_of(id))
+		for i in posmod(turn, 4):
+			b = b.rot90()
+		return b.outlined(KitArt.ink()))
+
+
+## Where the flying chip is `u` (0..1) of the way from `from` to its bay: an arc.
+static func fly_pos(from: Vector2, to: Vector2, u: float) -> Vector2:
+	var e := 1.0 - (1.0 - u) * (1.0 - u)   # fast out of the room, easing into the bay
+	return from.lerp(to, e) - Vector2(0, sin(u * PI) * 26.0)
+
+
+func _draw_flight(i: int) -> void:
+	var a: Dictionary = _anims[i]
+	var bay := KitTower.bay_rect(i)
+	var seat := Vector2(bay.position) + Vector2(3, 2)
+	if a.has("out") and _elapsed(a) < OUT_TIME:
+		# The old chip pops out and tumbles off.
+		var old: Dictionary = a["out"]
+		var u := _elapsed(a) / OUT_TIME
+		if u < 0.23:
+			return   # still lifting in its bay
+		var v := (u - 0.23) / 0.77
+		var plain := bool(a["plain"])
+		var at := seat + Vector2(-8, -8) + Vector2(-30.0 * v, -18.0 * sin(v * PI * 0.6) + 46.0 * v * v)
+		var tex := _chip_tex(String(old["id"]), 0 if plain else int(v * 5.0))
+		draw_texture(tex, at.round(), Color(1, 1, 1, 1.0 - v) if plain else Color.WHITE)
+		if not plain:
+			var gd: Color = KitCard.tag_ramp(String(old["tag"]))[4]
+			for s in 3:
+				var d := Vector2([-9, 4, 11][s], [-12, -15, -8][s]) * v + Vector2(0, 14.0 * v * v)
+				draw_rect(Rect2((seat + Vector2(11, 0) + d).round(), Vector2(1, 1) if v > 0.6 else Vector2(2, 2)), Color.WHITE if s == 1 else gd)
+		return
+	if not bool(a.get("into", false)):
+		return
+	var m := game_card.at(i)
+	var since := _since(i)
+	var plain_in := bool(a["plain"])
+	var fly := PLAIN_FLY if plain_in else FLY
+	if m == null or since < 0.0 or since >= fly:
+		return
+	var from: Vector2 = a["from"]
+	var u2 := since / fly
+	var at2 := from.lerp(seat, u2) if plain_in else fly_pos(from, seat, u2)
+	if not plain_in:
+		var col: Color = KitCard.tag_ramp(m.tag)[3]
+		for s in range(1, 5):
+			var back := fly_pos(from, seat, maxf(0.0, u2 - s * 0.07)) + Vector2(10, 12)
+			draw_rect(Rect2(back.round(), Vector2(3, 3) if s < 3 else Vector2(2, 2)), Color.WHITE if s == 1 else col)
+	draw_texture(_chip_tex(m.id, 0), (at2 - Vector2(1, 1)).round())
+
+
 func _draw_unit(i: int, t: float) -> void:
 	var m := game_card.at(i)
 	var a: Dictionary = _anims.get(i, {})
@@ -161,14 +328,22 @@ func _draw_unit(i: int, t: float) -> void:
 	var blink := int(t * 3.0) % 2 == 1
 	if mark == "" and preview != "" and game_card.full():
 		mark = "swap"
-	# Leaving: the old widget powers down, its chip pops out of the bay.
+	# Leaving: the old widget powers down and folds; its chip lifts, then _draw_flight throws it.
 	if a.has("out") and _elapsed(a) < OUT_TIME:
 		var old: Dictionary = a["out"]
 		var u := _elapsed(a) / OUT_TIME
 		var old_id: String = old["id"]
-		draw_texture(KitArt.tex_of("off|%s" % old_id, func() -> KitBuf: return KitCard.widget_off(old_id, {}, false)), Vector2(mount.position))
-		var lift := roundi(u * 8.0)
-		draw_texture(_bay_tex(old_id, String(old["tag"]), i, lift, "", false), bay_at_px)
+		var off := KitArt.tex_of("off|%s" % old_id, func() -> KitBuf: return KitCard.widget_off(old_id, {}, false))
+		var keep := 1.0 if u < 0.35 else clampf(1.0 - (u - 0.35) / 0.5, 0.0, 1.0)
+		var rows := roundi(KitCard.WH * keep)
+		if rows > 0:
+			var top := (KitCard.WH - rows) / 2
+			draw_texture_rect_region(off, Rect2(mount.position.x, mount.position.y + top, KitCard.WW, rows), Rect2(0, top, KitCard.WW, rows),
+					Color(1, 1, 1, 1.0 - u) if bool(a["plain"]) else Color.WHITE)
+			if not bool(a["plain"]) and rows < KitCard.WH:
+				draw_rect(Rect2(mount.position.x, mount.position.y + top, KitCard.WW, 1), KitCard.tag_ramp(String(old["tag"]))[3])
+		if u < 0.23:
+			draw_texture(_bay_tex(old_id, String(old["tag"]), i, roundi(u / 0.23 * 8.0), "", false), bay_at_px)
 		return
 	if m == null:
 		_anims.erase(i)
@@ -180,38 +355,105 @@ func _draw_unit(i: int, t: float) -> void:
 		if mark != "":
 			draw_texture(_bay_tex("", "", i, 0, mark, blink), bay_at_px)
 		return
-	var since := _elapsed(a) - (OUT_TIME if a.has("out") else 0.0) if a.get("into", false) else IN_TIME
-	if since >= IN_TIME:
+	var since := _since(i)
+	var plain := bool(a.get("plain", false))
+	if since >= (PLAIN_TIME if plain else IN_TIME):
 		_anims.erase(i)
-	var live := since >= 0.2
-	# Its three traces, in its tag's colour once the chip is seated.
-	if live:
-		var col: Color = KitCard.tag_ramp(m.tag)[3]
-		var wy := KitTower.unit_y(i)
-		for k in 3:
-			var tx := 67 + 6 + k * 7
-			var ty := wy + 12 - k * 4
-			draw_rect(Rect2(tx, ty, 1, wy + 16 - ty), col)
-			draw_rect(Rect2(64, ty, tx - 64, 1), col)
-			var length := (wy + 16 - ty) + (tx - 64)
+		since = IN_TIME
+		plain = false
+	var ramp := KitCard.tag_ramp(m.tag)
+	var col: Color = ramp[3]
+	var wy := KitTower.unit_y(i)
+	var fly := PLAIN_FLY if plain else FLY
+	if since < fly:
+		return   # the chip is in the air
+	# The chip in its bay: pressed 1 px as it snaps in.
+	var snap := 1 if not plain and since < FLY + 0.07 else 0
+	draw_texture(_bay_tex(m.id, m.tag, i, 0, mark, blink), bay_at_px + Vector2(0, snap))
+	if not plain and since < SPARKS_END:
+		var u := (since - FLY) / (SPARKS_END - FLY)
+		for s in 6:
+			var dir := Vector2([-7, -4, -1, 2, 5, 8][s], [-9, -13, -11, -14, -10, -8][s])
+			var p := Vector2(bay.position) + Vector2(4 + s * 4, 26) + dir * u + Vector2(0, 16.0 * u * u)
+			draw_rect(Rect2(p.round(), Vector2(2, 2) if u < 0.5 else Vector2(1, 1)), Color.WHITE if s % 2 == 0 else ramp[4])
+	# Its three traces, lighting one after the other from the bay to the mount.
+	for k in 3:
+		var tx := 67 + 6 + k * 7
+		var ty := wy + 12 - k * 4
+		var up := wy + 16 - ty
+		var length := up + (tx - 64)
+		var lit := 1.0 if plain else clampf((since - TRACE_AT - k * 0.07) / 0.12, 0.0, 1.0)
+		var n := roundi(length * lit)
+		if n <= 0:
+			continue
+		var n_up := mini(n, up)
+		draw_rect(Rect2(tx, wy + 16 - n_up, 1, n_up), col)
+		if n > up:
+			draw_rect(Rect2(tx - (n - up), ty, n - up, 1), col)
+		if lit < 1.0:
+			var head := Vector2(tx, wy + 16 - n_up) if n <= up else Vector2(tx - (n - up), ty)
+			draw_rect(Rect2(head - Vector2(1, 1), Vector2(3, 3)), Color.WHITE)
+		else:
 			var ph := (int(t * 14.0) + k * 9) % (length + 10)
-			if ph < wy + 16 - ty:
+			if ph < up:
 				draw_rect(Rect2(tx, wy + 15 - ph, 1, 2), Color.WHITE)
 			elif ph < length:
-				draw_rect(Rect2(tx - (ph - (wy + 16 - ty)) - 1, ty, 2, 1), Color.WHITE)
-	# The widget: building from the top while it seats, live after.
+				draw_rect(Rect2(tx - (ph - up) - 1, ty, 2, 1), Color.WHITE)
+	# A pulse in the tag's colour runs down the rail.
+	if not plain and since >= PULSE_AT and since < PULSE_END:
+		var u3 := (since - PULSE_AT) / (PULSE_END - PULSE_AT)
+		var py := wy + 30 + (height - wy - 40) * u3
+		draw_rect(Rect2(95, py, 2, 7), col)
+		draw_rect(Rect2(95, py + 5, 2, 2), Color.WHITE)
+	# The widget.
 	var lose := swap_on and i == swap_sel
-	var buf := KitCard.widget_off(m.id, m.widget_state(), true) if lose else KitCard.widget(m.id, m.widget_state(), t)
+	var state := m.widget_state()
+	if not plain and since >= SWEEP_AT and since < SWEEP_END:
+		state = KitCard.sweep_state(m.id, state, (since - SWEEP_AT) / (SWEEP_END - SWEEP_AT))
+	var buf := KitCard.widget_off(m.id, state, true) if lose else KitCard.widget(m.id, state, t)
 	while _widgets.size() <= i:
 		_widgets.append(null)
 	if _widgets[i] == null:
 		_widgets[i] = ImageTexture.create_from_image(buf.img)
 	else:
 		_widgets[i].update(buf.img)
-	var rows := KitCard.WH if since >= IN_TIME else clampi(roundi((since - 0.15) / 0.3 * KitCard.WH), 0, KitCard.WH)
-	if rows > 0:
-		draw_texture_rect_region(_widgets[i], Rect2(mount.position, Vector2(KitCard.WW, rows)), Rect2(0, 0, KitCard.WW, rows))
-	if since < IN_TIME and rows > 0 and rows < KitCard.WH:
-		draw_rect(Rect2(mount.position.x, mount.position.y + rows, KitCard.WW, 1), Color.WHITE)
-	var lift_in := 0 if since >= 0.2 else roundi((1.0 - since / 0.2) * 8.0)
-	draw_texture(_bay_tex(m.id, m.tag, i, lift_in, mark, blink), bay_at_px)
+	var at := Vector2(mount.position)
+	if plain:
+		draw_texture(_widgets[i], at, Color(1, 1, 1, clampf((since - PLAIN_FLY) / (PLAIN_TIME - PLAIN_FLY), 0.0, 1.0)))
+		return
+	if since < FRAME_AT:
+		return
+	if since < PANELS_AT:
+		# The frame draws in from two corners.
+		var u4 := (since - FRAME_AT) / (PANELS_AT - FRAME_AT)
+		var w := roundi(KitCard.WW * u4)
+		var h := roundi(KitCard.WH * u4)
+		draw_rect(Rect2(at.x, at.y, w, 1), Color.WHITE)
+		draw_rect(Rect2(at.x, at.y, 1, h), Color.WHITE)
+		draw_rect(Rect2(at.x + KitCard.WW - w, at.y + KitCard.WH - 1, w, 1), col)
+		draw_rect(Rect2(at.x + KitCard.WW - 1, at.y + KitCard.WH - h, 1, h), col)
+		return
+	if since < BLINK_AT:
+		draw_rect(Rect2(at, Vector2(KitCard.WW, KitCard.WH)), KitArt.c("ink", 0))
+		draw_rect(Rect2(at.x, at.y, KitCard.WW, 1), col)
+		draw_rect(Rect2(at.x, at.y + KitCard.WH - 1, KitCard.WW, 1), col)
+		# Three panels drop in, left to right, each landing 1 px low before it settles.
+		for j in 3:
+			var x0 := [0, 21, 43][j] as int
+			var x1 := [21, 43, KitCard.WW][j] as int
+			var u5 := (since - PANELS_AT - j * 0.06) / 0.12
+			if u5 <= 0.0:
+				continue
+			var off := 0
+			if u5 < 0.75:
+				off = -roundi((1.0 - u5 / 0.75) * KitCard.WH * 0.6)
+			elif u5 < 1.0:
+				off = 1
+			if off < 0:
+				draw_texture_rect_region(_widgets[i], Rect2(at.x + x0, at.y, x1 - x0, KitCard.WH + off), Rect2(x0, -off, x1 - x0, KitCard.WH + off))
+			else:
+				draw_texture_rect_region(_widgets[i], Rect2(at.x + x0, at.y + off, x1 - x0, KitCard.WH - off), Rect2(x0, 0, x1 - x0, KitCard.WH - off))
+		return
+	draw_texture(_widgets[i], at)
+	if since < BLINK_AT + 0.06:
+		draw_rect(Rect2(at + Vector2(1, 1), Vector2(KitCard.WW - 2, KitCard.WH - 2)), Color(1, 1, 1, 0.4))

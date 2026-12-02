@@ -26,6 +26,20 @@ var ammo := 0
 var ammo_max := 0
 var ammo_hot := 0
 var ammo_frac := -1.0
+## M71b.2: the weapon in hand (its rounds' shape), the timing window on the reload ring (Time-
+## reload: ammo_to > ammo_from, ammo_pos the marker), a jam.
+var ammo_kind := "pistol"
+var ammo_from := 0.0
+var ammo_to := 0.0
+var ammo_pos := 0.0
+var ammo_jam := false
+var _ammo_was := -1
+var _ammo_kind_was := ""
+var _shot_at := -1000        ## msec: a round left the row
+var _full_at := -1000        ## msec: the row came back full
+var _row_flash_at := -1000
+var _ring_tag := ""
+var _ring_at := -1000
 var _flash := 0.0
 var _hit := 0.0
 var _flip := false
@@ -162,13 +176,67 @@ func _draw() -> void:
 	var at := Vector2(-roundf(size.x / 2.0), ground - size.y + px - lift * px)
 	draw_texture_rect(tex, Rect2(at, size), false)
 	if mode == &"player" and ammo_max > 0:
-		var a := ammo
-		var m := ammo_max
-		var h := ammo_hot
-		var f := ammo_frac
-		var row := KitArt.tex_of("ammo|%d|%d|%d|%d" % [a, m, h, roundi(f * 24.0)], func() -> KitBuf: return KitCard.ammo_row(a, m, h, f))
-		var rs := row.get_size() * PX
-		draw_texture_rect(row, Rect2(Vector2(-roundf(rs.x / 2.0), at.y - rs.y - PX), rs), false)
+		_draw_ammo(at.y)
+
+
+## M71b.2: a module seated: a ring in its tag's colour opens under the feet once (0.3 s).
+func flash_ring(tag: String) -> void:
+	_ring_tag = tag
+	_ring_at = Time.get_ticks_msec()
+
+
+## The rounds row blinks once (Time-reload seated).
+func flash_row() -> void:
+	_row_flash_at = Time.get_ticks_msec()
+
+
+## True while the reload ring is shown in place of the rounds.
+func reload_ring_shown() -> bool:
+	return mode == &"player" and ammo_max > 0 and ammo_frac >= 0.0
+
+
+func _draw_ammo(top: float) -> void:
+	var now := Time.get_ticks_msec()
+	var calm := SaveGame.reduce_flashing()
+	if ammo_kind == _ammo_kind_was and _ammo_was >= 0:
+		if ammo < _ammo_was and ammo_frac < 0.0:
+			_shot_at = now
+		elif ammo > _ammo_was and ammo == ammo_max:
+			_full_at = now
+	_ammo_was = ammo
+	_ammo_kind_was = ammo_kind
+	var kind := ammo_kind
+	if ammo_frac >= 0.0:
+		# Reloading: the ring in the row's place.
+		var window := ammo_to > ammo_from
+		var f := ammo_pos if window else ammo_frac
+		var from := ammo_from
+		var to := ammo_to
+		var jam := ammo_jam
+		var ring := KitArt.tex_of("reload|%s|%d|%d|%d|%d" % [kind, roundi(f * 56.0), roundi(from * 100.0), roundi(to * 100.0), int(jam)],
+				func() -> KitBuf: return KitCard.reload_ring(kind, f, from, to, jam))
+		var rs := ring.get_size() * PX
+		var stutter := PX * ([1, 0, -1, 0][int(now / 50.0) % 4] as int) if jam and not calm else 0.0
+		draw_texture_rect(ring, Rect2(Vector2(-roundf(rs.x / 2.0) + stutter, top - rs.y - PX), rs), false)
+		return
+	var a := ammo
+	var m := ammo_max
+	var h := ammo_hot
+	var row := KitArt.tex_of("ammo|%s|%d|%d|%d" % [kind, a, m, h], func() -> KitBuf: return KitCard.ammo_row(kind, a, m, h))
+	var size := row.get_size() * PX
+	var pop := -PX if not calm and now - _full_at < 100 else 0.0
+	var origin := Vector2(-roundf(size.x / 2.0), top - size.y - PX + pop)
+	var blink := not calm and now - _row_flash_at < 300 and int((now - _row_flash_at) / 60.0) % 2 == 0
+	draw_texture_rect(row, Rect2(origin, size), false)
+	if blink:
+		draw_rect(Rect2(origin, size - Vector2(PX, 0)), Color(1, 1, 1, 0.7))
+	if not calm and now - _shot_at < 150 and a < m:
+		# The round just fired pops off the row.
+		var u := (now - _shot_at) / 150.0
+		var one := KitArt.tex_of("round|%s" % kind, func() -> KitBuf: return KitCard.round_buf(kind))
+		var w := KitCard.round_width(kind) * PX
+		var p := origin + Vector2(a * w + roundf(u * 4.0) * PX, -roundf(sin(u * PI) * 5.0) * PX)
+		draw_texture_rect(one, Rect2(p, one.get_size() * PX), false, Color(1, 1, 1, 1.0 - u * 0.6))
 
 
 ## The drawn body around the parent's position (world px; the sprite's box, the float left out):
@@ -193,6 +261,12 @@ func _draw_ground() -> void:
 		else:
 			ring_tex = KitArt.tex_of("ring|%d|%d" % [int(_dash_ready() * 44.0), tick() % 15 if _dash_ready() >= 1.0 else 0],
 					func() -> KitBuf: return KitProps.dash_ring(_dash_ready(), tick() % 15))
+		if _ring_tag != "" and not SaveGame.reduce_flashing() and Time.get_ticks_msec() - _ring_at < 300:
+			var r := 8 + int((Time.get_ticks_msec() - _ring_at) / 300.0 * 14.0)
+			var tag := _ring_tag
+			var burst := KitArt.tex_of("tagring|%s|%d" % [tag, r], func() -> KitBuf: return KitCard.tag_ring(tag, r))
+			var bs := burst.get_size() * PX
+			_shadow.draw_texture_rect(burst, Rect2(Vector2(-roundf(bs.x / 2.0), ground - roundf(bs.y / 2.0)), bs), false)
 		var rs := ring_tex.get_size() * PX
 		_shadow.draw_texture_rect(ring_tex, Rect2(Vector2(-roundf(rs.x / 2.0), ground - roundf(rs.y / 2.0) - PX), rs), false)
 		return

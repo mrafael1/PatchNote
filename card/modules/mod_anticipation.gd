@@ -12,6 +12,7 @@ func on_slot() -> void:
 	_marks.name = "TellMarks"
 	game.world.add_child(_marks)
 	game.room_view.signs = game.stage
+	game.room_view.signs_at = Time.get_ticks_msec() + (int(Tower.FLY * 1000.0) if not SaveGame.reduce_flashing() else -100000)
 	game.room_view.queue_redraw()
 
 

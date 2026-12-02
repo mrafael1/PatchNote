@@ -113,6 +113,10 @@ func _run() -> void:
 	for i in 6:
 		await process_frame
 
+	if "--b2" in OS.get_cmdline_user_args():
+		await _b2()
+		quit()
+		return
 	if "--b1" in OS.get_cmdline_user_args():
 		await _b1()
 		quit()
@@ -239,3 +243,63 @@ func _b1() -> void:
 	await _fight()
 	await _wait(30)
 	await _shot("6_fight")
+
+
+var _slot_at := 0
+
+## Puts the install's clock `since` seconds after the slot, then one frame.
+func _at(since: float) -> void:
+	for i in 3:
+		_game.tower.time_shift = int(since * 1000.0) - (_game.tower.clock() - _slot_at)
+		await process_frame
+
+
+func _crop(image: Image, name: String) -> void:
+	var c := image.get_region(Rect2i(0, 150, 330, 420))
+	c.resize(660, 840, Image.INTERPOLATE_NEAREST)
+	c.save_png("%s/%s_tower.png" % [_dir, name])
+
+
+## M71b.2: the 1x chip, the install frame by frame, the bullets and the reload ring.
+func _b2() -> void:
+	await _boot(["slow_motion"])
+	_game.tower.time_shift = 5000
+	await _wait(4)
+	_game._show_offer({"id": "anticipation", "flavour": "plain", "line": "Try this?"})
+	_game.player.global_position = _game.offer_spot + Vector2(60, 40)
+	await _wait(170)
+	await _shot("1_chip_near")
+	_game.tower.time_shift = 0
+	_slot_at = _game.tower.clock()
+	_game.take_offer()
+	var n := 2
+	for step: Array in [[0.14, "fly"], [0.33, "seat"], [0.42, "traces"], [0.56, "frame"], [0.72, "panels"], [0.98, "sweep"], [1.08, "pair"], [1.4, "done"]]:
+		await _at(step[0])
+		var image := await _shot("%d_install_%s" % [n, step[1]])
+		_crop(image, "%d_install_%s" % [n, step[1]])
+		n += 1
+	_slot_at = _game.tower.clock()
+	_game.tower.time_shift = 0
+	_game.card.eject(1)
+	await _at(0.2)
+	_crop(await _shot("10_eject"), "10_eject")
+	await _wait(40)
+	_game.player.global_position += Vector2(200, -100)
+	await _wait(6)
+	await _shot("11_pistol_full")
+	var w: RefCounted = _game.loadout().current()
+	w.set(&"mag_left", 2)
+	await _wait(6)
+	await _shot("12_pistol_spent")
+	_game.reload_now()
+	await _wait(36)
+	await _shot("13_ring_plain")
+	_game.loadout().select_slot(1)
+	_game.loadout().current().set(&"mag_left", 3)
+	await _wait(6)
+	await _shot("14_shotgun_spent")
+	_game.card.slot_in("time_reload")
+	_game.tower.time_shift = 5000
+	_game.reload_now()
+	await _wait(22)
+	await _shot("15_ring_window")

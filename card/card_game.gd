@@ -28,6 +28,7 @@ const PLAYER_SCENE := preload("res://entities/player.tscn")
 const PICKUP_SCENE := preload("res://entities/pickup.tscn")
 const DOOR := &"door"
 const END := &"end"
+const HITSTOP := &"card_install"      ## the install's hit-stop (a RunState time factor, 3 frames)
 const BIT := &"bit"                    ## a bit pickup's id (a Level-up gem has none)
 const MUZZLE := 27.0                   ## world px from the player's middle to the gun's tip
 
@@ -71,6 +72,9 @@ var _pick_cards: Array[Dictionary] = []
 var _pick_take := Callable()
 var _stolen_keys: Array[InputEvent] = []
 var _made_interact := false
+var _hitstop_until := 0                ## msec: the install's hit-stop ends
+var _kick_until := 0                   ## msec: the install's screen kick ends
+var installs := 0                      ## modules that seated (tests)
 
 
 func _ready() -> void:
@@ -124,6 +128,7 @@ func _exit_tree() -> void:
 			card.eject(i)   # modules let go of what they hold
 	RunState.clear_pauses()
 	RunState.clear_time_factor(&"card_slow")
+	RunState.clear_time_factor(HITSTOP)
 	RunState.world = null
 	if _made_interact and InputMap.has_action(&"interact"):
 		InputMap.erase_action(&"interact")
@@ -275,6 +280,7 @@ func _build(seed_n: int) -> void:
 	card = GameCard.new(self)
 	offers = CardOffers.new()
 	tower.game_card = card
+	tower.seated.connect(_on_seated)
 	_ui.add_child(tower)
 	perch = Perch.new()
 	perch.name = "Perch"
@@ -420,6 +426,17 @@ func _process(delta: float) -> void:
 			kit.ammo = w.mag_left
 			kit.ammo_hot = w.hot_left
 			kit.ammo_frac = w.reload_frac()
+			kit.ammo_kind = String(w.def.id)
+			kit.ammo_jam = w.reload_try == &"jam"
+			var timed := loadout().hot_reload and w.reloading()
+			var total := float(maxi(1, HotReload.ticks(maxf(w.reload_total, 0.01))))
+			kit.ammo_from = clampf(HotReload.gold_from() / total, 0.0, 1.0) if timed else 0.0
+			kit.ammo_to = clampf(HotReload.gold_to() / total, 0.0, 1.0) if timed else 0.0
+			kit.ammo_pos = clampf(w.reload_ticks / total, 0.0, 1.0)
+	if _hitstop_until > 0 and Time.get_ticks_msec() >= _hitstop_until:
+		_hitstop_until = 0
+		RunState.clear_time_factor(HITSTOP)
+	camera.offset = Vector2(0, WORLD_PX) if Time.get_ticks_msec() < _kick_until else Vector2.ZERO
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -601,6 +618,30 @@ func _show_offer(o: Dictionary) -> void:
 	offer_view.show_offer(o)
 
 
+## Where the offered chip floats, on the art frame (its top-left): the flight to the bay starts there.
+func chip_at() -> Vector2:
+	return offer_view.position + Vector2(-KitCard.CHIP.x / 2.0, offer_view.chip_top)
+
+
+## M71b.2: a chip snapped into its bay (Tower.seated): the hit that sells it. Three frames of
+## hit-stop, a 1 px screen kick, the mascot's hop, a ring in the tag's colour under the player
+## (Time-reload: the rounds blink instead). Nothing of it under reduce_flashing.
+func _on_seated(_index: int, id: String) -> void:
+	installs += 1
+	perch.on_installed()
+	if SaveGame.reduce_flashing():
+		return
+	var now := Time.get_ticks_msec()
+	_kick_until = now + 60
+	_hitstop_until = now + 50
+	RunState.set_time_factor(HITSTOP, 0.05)
+	var kit := player.get_node_or_null(^"Kit") as KitActor if is_instance_valid(player) else null
+	if kit != null:
+		kit.flash_ring(CardModules.tag_of(id))
+		if id == "time_reload":
+			kit.flash_row()
+
+
 ## The offer is taken: into a free bay, or the swap on a full card. False without an offer.
 func take_offer() -> bool:
 	if offer.is_empty() or panels.mode != &"":
@@ -612,7 +653,9 @@ func take_offer() -> bool:
 	if card.full():
 		open_swap()
 		return true
+	tower.fly_from = chip_at()
 	card.slot_in(id)
+	tower.fly_from = Vector2.ZERO
 	_show_offer({})
 	return true
 
@@ -631,7 +674,9 @@ func _on_swap_chosen(index: int) -> void:
 		return
 	var id := String(offer["id"])
 	if index >= 0:
+		tower.fly_from = chip_at()
 		card.swap(index, id)
+		tower.fly_from = Vector2.ZERO
 		close_swap()
 		_show_offer({})
 		return
