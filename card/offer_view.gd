@@ -1,16 +1,24 @@
 class_name OfferView
 extends Node2D
-## M71b (PLAN 0.16): the AI's offer in the room (art px; its origin is the offer's spot, the
-## mascot's feet): the mascot off its ledge, the chip beside it, the module's name card, one
-## short line in a bubble and the key that takes it, with the hop's trail from the ledge.
-## Presentation only: the game decides the offer and takes it.
+## M71b / M71b.1 (PLAN 0.16): the AI's offer in the room (art px; its origin is the chip's spot
+## on the floor): the module's chip floating over its shadow, drawn big so its pictogram reads,
+## the mascot beside it, and the E key cap that pops over the chip when the player is close.
+## No words but one short line as the mascot hops in. Presentation only: the game decides the
+## offer and takes it.
+
+const LINE_TIME := 2.5
+const CHIP_SCALE := 2.0
 
 var offer := {}              ## {id, flavour, line} ({}: nothing shown)
 var from := Vector2.ZERO     ## the ledge, relative to this node (the trail starts there)
-var near := false            ## the player is close enough to take it (the key cap lights)
-var pair := false            ## taking it would make a pair
-var full := false            ## the card is full: the line asks which one goes
+var near := false:           ## the player is close enough to take it (the key cap shows)
+	set(v):
+		if v and not near:
+			_near0 = Time.get_ticks_msec()
+		near = v
+var full := false            ## the swap is open: the mascot asks which one goes
 var _t0 := 0
+var _near0 := 0
 
 
 func _ready() -> void:
@@ -21,9 +29,15 @@ func _ready() -> void:
 
 func show_offer(p_offer: Dictionary) -> void:
 	offer = p_offer
+	near = false
 	_t0 = Time.get_ticks_msec()
 	visible = not offer.is_empty()
 	queue_redraw()
+
+
+## True while the key cap is drawn.
+func cap_shown() -> bool:
+	return near and not offer.is_empty() and not full
 
 
 func _process(_delta: float) -> void:
@@ -38,25 +52,34 @@ func _draw() -> void:
 	var tag := CardModules.tag_of(id)
 	var age := (Time.get_ticks_msec() - _t0) / 1000.0
 	var k := int(Time.get_ticks_msec() / 125.0)
-	if age < 2.5:
-		for q: Array in KitCard.hop_trail(Vector2i(-from)):
+	var mascot := Vector2(36, 2)
+	if age < LINE_TIME:
+		for q: Array in KitCard.hop_trail(Vector2i(mascot - from)):
 			draw_rect(Rect2(from.x + q[0], from.y + q[1], q[2], q[3]), q[4])
-	var blob := KitArt.tex("blob", KitArt.BLOB_HAPPY if not full else KitArt.BLOB_THINKING)
+	# The chip: a gentle float over its shadow, its tag's glow under it.
+	var bob := [0, 1, 2, 2, 2, 1, 0, 0][k % 8] as int
+	var chip := KitArt.tex_of("chip|%s" % id, func() -> KitBuf: return KitCard.chip(id, tag).outlined(KitArt.ink()))
+	var cs := chip.get_size() * CHIP_SCALE
+	var shadow := KitArt.shadow_tex(26 - bob * 2, 5)
+	draw_texture(shadow, Vector2(-shadow.get_width() / 2.0, -2))
+	var glow: Color = KitCard.tag_ramp(tag)[3]
+	draw_rect(Rect2(-8 + bob, 0, 16 - bob * 2, 1), glow)
+	var top := -cs.y - 6 - bob
+	draw_texture_rect(chip, Rect2(Vector2(-cs.x / 2.0, top), cs), false)
+	# The mascot beside it.
+	var blob := KitArt.tex("blob", KitArt.BLOB_THINKING if full else KitArt.BLOB_HAPPY)
 	var bs := blob.get_size()
-	var bob := 1 if k % 4 == 3 else 0
-	var shadow := KitArt.shadow_tex(20, 5)
-	draw_texture(shadow, Vector2(-shadow.get_width() / 2.0, -3))
-	draw_texture(blob, Vector2(-roundf(bs.x / 2.0), -bs.y + 1 + bob))
-	var chip_bob := 1 if k % 4 < 2 else 0
-	var chip := KitArt.tex_of("offered|%s|%d" % [id, chip_bob], func() -> KitBuf: return KitCard.offered_chip(id, tag, chip_bob))
-	draw_texture(chip, Vector2(-bs.x / 2.0 - 30, -30))
-	var with_pair := pair
-	var title := CardModules.title_of(id)
-	var card := KitArt.tex_of("name|%s|%d" % [id, int(with_pair)], func() -> KitBuf: return KitCard.name_card(title, tag, with_pair))
-	draw_texture(card, Vector2(bs.x / 2.0 + 6, -22))
-	var said: String = CardOffers.FULL if full else String(offer["line"])
-	var bubble := KitArt.tex_of("bubble|" + said, func() -> KitBuf: return KitProps.bubble(said, 12, 8))
-	draw_texture(bubble, Vector2(-14, -bs.y - bubble.get_height() + 2))
-	var lit := near and k % 2 == 0
-	var cap := KitArt.tex_of("keycap|E|%d" % int(lit), func() -> KitBuf: return KitCard.key_buf("E", lit))
-	draw_texture(cap, Vector2(bs.x / 2.0 + 8 + card.get_width(), -18))
+	var ms := KitArt.shadow_tex(20, 5)
+	draw_texture(ms, mascot + Vector2(-ms.get_width() / 2.0, -3))
+	draw_texture(blob, mascot + Vector2(-roundf(bs.x / 2.0), -bs.y + 1 + (1 if k % 4 == 3 else 0)))
+	var said := CardOffers.FULL if full else (String(offer.get("line", "")) if age < LINE_TIME else "")
+	if said != "":
+		var bubble := KitArt.tex_of("bubble|" + said, func() -> KitBuf: return KitProps.bubble(said, 12, 8))
+		draw_texture(bubble, mascot + Vector2(-8, -bs.y - bubble.get_height() + 2))
+	if cap_shown():
+		# The key pops in (no pop under reduce_flashing).
+		var since := (Time.get_ticks_msec() - _near0) / 1000.0
+		var pop := 0 if SaveGame.reduce_flashing() or since > 0.18 else (3 if since < 0.06 else (-2 if since < 0.12 else 1))
+		var lit := k % 4 < 2
+		var cap := KitArt.tex_of("keycap|E|%d" % int(lit), func() -> KitBuf: return KitCard.key_buf("E", lit))
+		draw_texture(cap, Vector2(-5, top - 15 + pop))

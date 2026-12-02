@@ -22,6 +22,13 @@ var height := 300   ## the art frame's height (the game sets it before the tower
 ## The swap: every bay is a target, `swap_sel` the chosen one (-1: no swap).
 var swap_on := false
 var swap_sel := -1
+## M71b.1: the offered module while the player stands by its chip ("" none): the bay it would
+## take is lit and its widget shows dimmed there (a full card: every bay could give way).
+var preview := "":
+	set(v):
+		if v != preview:
+			preview = v
+			queue_redraw()
 var _base: Texture2D
 var _tick := -1
 var _anims := {}     ## bay -> {out: {id, tag, state} or null, t0 (msec), into: bool}
@@ -152,6 +159,8 @@ func _draw_unit(i: int, t: float) -> void:
 	if swap_on:
 		mark = "hl" if i == swap_sel else "swap"
 	var blink := int(t * 3.0) % 2 == 1
+	if mark == "" and preview != "" and game_card.full():
+		mark = "swap"
 	# Leaving: the old widget powers down, its chip pops out of the bay.
 	if a.has("out") and _elapsed(a) < OUT_TIME:
 		var old: Dictionary = a["out"]
@@ -163,6 +172,11 @@ func _draw_unit(i: int, t: float) -> void:
 		return
 	if m == null:
 		_anims.erase(i)
+		if preview != "" and not swap_on and i == game_card.free_slot():
+			var pid := preview
+			draw_texture(KitArt.tex_of("ghost|%s" % pid, func() -> KitBuf: return KitCard.widget_off(pid, {}, false)), Vector2(mount.position))
+			draw_texture(_bay_tex(pid, CardModules.tag_of(pid), i, 4 if blink else 5, "hl", blink), bay_at_px)
+			return
 		if mark != "":
 			draw_texture(_bay_tex("", "", i, 0, mark, blink), bay_at_px)
 		return

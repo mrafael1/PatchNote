@@ -517,6 +517,30 @@ static func offered_chip(id: String, tag: String, bob: int) -> KitBuf:
 	return g
 
 
+## The rounds over the player's head: a row of pips for the weapon in hand (`hot` of them, the
+## next to fire, orange); while it reloads (`frac` >= 0) the pips are dim and a bar fills.
+static func ammo_row(rounds: int, size: int, hot: int, frac: float) -> KitBuf:
+	var n := clampi(size, 1, 12)
+	var pw := 2 if n <= 8 else 1
+	var w := n * (pw + 1) + 1
+	var g := KitBuf.new(w, 7)
+	var k := KitArt.ink()
+	g.rect(0, 0, w, 6, k)
+	var loading := frac >= 0.0
+	for i in n:
+		var live := i < rounds and not loading
+		var col: Color = KitArt.c("ink", 2)
+		if live:
+			col = KitArt.c("orange", 3) if i >= rounds - hot else KitArt.c("gold", 4)
+		g.rect(1 + i * (pw + 1), 1, pw, 4, col)
+		if live:
+			g.rect(1 + i * (pw + 1), 1, pw, 1, Color.WHITE)
+	if loading:
+		var fw := clampi(roundi((w - 2) * frac), 0, w - 2)
+		g.rect(1, 2, w - 2, 2, KitArt.c("ink", 1)).rect(1, 2, fw, 2, KitArt.c("cyan", 3))
+	return g
+
+
 ## The hop's trail from the ledge to the offer's spot: [[x, y, w, h, Color]] around (0, 0) = from.
 static func hop_trail(to: Vector2i) -> Array:
 	var out: Array = []

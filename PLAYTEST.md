@@ -1,4 +1,6 @@
-# Next playtest: M71b, the Game Card (PLAN 0.16)
+# Next playtest: M71b.1 on M71b, the Game Card (PLAN 0.16)
+
+**M71b.1 (your feedback).** Shots now hit what is drawn (head and flanks of every bug; before, only the small box in the middle counted). The offered module is a big floating chip: walk near it, the E key pops and the tower lights the bay it would take; no name card. Every weapon has a magazine: the pips over your head are the rounds, R reloads, empty reloads by itself (1.3 s); Time-reload adds the gold timing window on top. Below, read "Time-reload" and the offer with that in mind.
 
 Clear the first fight room: the mascot hops off its ledge with a chip. Walk to it and press **E** to slot the module; walk out a door to say no. Offers come after cleared rooms 1, 3 and 5.
 - **Booster (F).** 6 kills make a pack (3 wait at most); F opens it: pick 1 of up to 3 (1-3 or click).

@@ -7,18 +7,13 @@ extends RefCounted
 ## time; a slow clear: more firepower). The flavour (plain, "untested", reactive) is in the
 ## line only: no risk is attached yet.
 
-const REACT_HITS := "You keep getting hit. Want to see\nattacks coming?"
-const REACT_SLOW := "That took a while. Want\nmore firepower?"
-const REACT_TIME := "Too fast for you? I can\nslow it all down."
+## One short line as the mascot hops in (M71b.1: the chip and the key say the rest).
+const REACT_HITS := "This helps."
+const REACT_SLOW := "More firepower?"
+const REACT_TIME := "Too fast?"
 const FULL := "Card's full. Which one goes?"
-const LINES := {
-	"anticipation": ["Clean room. Want to see\nwhat's coming?", "Untested build: it shows\nattacks early. Try it?"],
-	"booster": ["Clean room. Want\nsome packs?", "Untested build: kills make\npacks. Try it?"],
-	"gold": ["Feeling lucky? Gold bugs,\ngold reel.", "Untested build: everything\nturns gold. Risky."],
-	"level_up": ["Clean room. Want\nto level up?", "Untested build: bugs drop\nXP. Try it?"],
-	"slow_motion": ["Trade your dash for\nslow motion?", "Untested build: time on\na leash. No dash."],
-	"time_reload": ["Want magazines? Time the\nreload, get hot rounds.", "Untested build: timed\nreloads. Try it?"],
-}
+const PLAIN := "Try this?"
+const UNTESTED := "Untested build."
 
 var cleared := 0             ## rooms cleared this run
 var made: Array[String] = [] ## every module offered, in order
@@ -52,7 +47,7 @@ func make(card: GameCard, hits: int, seconds: float, rng: RandomNumberGenerator)
 		return {}
 	var id := cands[roll % cands.size()]
 	var flavour := "untested" if untested else "plain"
-	var line := String(LINES[id][1 if untested else 0])
+	var line := UNTESTED if untested else PLAIN
 	if hits >= Tuning.card_hits_reactive and "anticipation" in cands:
 		id = "anticipation"
 		flavour = "reactive"
@@ -76,5 +71,5 @@ func debug_next(card: GameCard) -> Dictionary:
 		var id := ids[(debug_at + i) % ids.size()]
 		if not card.has(id):
 			debug_at = (debug_at + i + 1) % ids.size()
-			return {"id": id, "flavour": "plain", "line": String(LINES[id][0])}
+			return {"id": id, "flavour": "plain", "line": PLAIN}
 	return {}

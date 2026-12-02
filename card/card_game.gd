@@ -387,6 +387,8 @@ func _physics_process(delta: float) -> void:
 	for action: StringName in [&"open_pack", &"reload", &"interact"]:
 		if Input.is_action_just_pressed(action):
 			press(action)
+	lend_magazines()
+	assist_shots(delta)
 	card.each(&"tick", [delta])
 	var side := r.leaving_side(player.global_position)
 	if side != "":
@@ -409,8 +411,15 @@ func _process(delta: float) -> void:
 			kit.ring_active = bool(slow.get(&"active"))
 	if not offer.is_empty():
 		offer_view.near = offer_near()
-		offer_view.pair = card.would_pair(String(offer["id"]))
 		offer_view.full = panels.mode == &"swap"
+	tower.preview = String(offer["id"]) if offer_near() else ""
+	if kit != null:
+		var w := loadout().current()
+		kit.ammo_max = w.magazine() if w != null else 0
+		if w != null:
+			kit.ammo = w.mag_left
+			kit.ammo_hot = w.hot_left
+			kit.ammo_frac = w.reload_frac()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -446,8 +455,107 @@ func loadout() -> Loadout:
 ## An action reached the run: the slotted modules hear it; `interact` takes the offer.
 func press(action: StringName) -> void:
 	card.each(&"on_action", [action])
+	if action == &"reload":
+		# After this tick: the player's own reload press (Time-reload's timing) must not see it.
+		reload_now.call_deferred()
 	if action == &"interact" and offer_near():
 		take_offer()
+
+
+## M71b.1: every weapon of the card run has a magazine and reloads (a weapon with its own keeps
+## it). Called every tick: a pack can deal a new weapon at any time.
+func lend_magazines() -> void:
+	for w in loadout().slots:
+		if w.def.magazine <= 0 and w.card_mag <= 0:
+			w.card_mag = mag_of(w.def.id)
+			w.card_reload_s = Tuning.card_reload_s
+			w.mag_left = w.magazine()
+
+
+## The rounds the card run gives a weapon with no magazine of its own.
+static func mag_of(id: StringName) -> int:
+	match id:
+		&"shotgun":
+			return Tuning.card_mag_shotgun
+		&"launcher":
+			return Tuning.card_mag_launcher
+		&"laser":
+			return Tuning.card_mag_laser
+	return Tuning.card_mag_default
+
+
+## R on a magazine that is not full: a plain reload starts. False if nothing started.
+func reload_now() -> bool:
+	if not is_instance_valid(player) or ended != &"":
+		return false
+	var w := loadout().current()
+	return w != null and w.start_reload()
+
+
+## M71b.1: a player's shot hits what is DRAWN. An enemy's body (30 px square, for walls and
+## contact) is about half its sprite, so a shot through the head or the flank used to pass. Each
+## tick, before the shots move, a shot whose path crosses an enemy's drawn body (a little
+## fatter: Tuning.card_shot_grace) lands there, through the shot's own hit code. Walls still stop
+## it first. Returns the hits made.
+func assist_shots(delta: float) -> int:
+	var hits := 0
+	var space := world.get_world_2d().direct_space_state
+	for p in get_tree().get_nodes_in_group(&"player_projectile"):
+		var shot := p as Node2D
+		if shot == null or shot.is_queued_for_deletion() or bool(shot.get(&"_dead")) or bool(shot.get(&"_held")):
+			continue
+		var vel: Vector2 = shot.get(&"velocity")
+		var a := shot.global_position
+		var b := a + vel * delta
+		var best: Node2D = null
+		var best_t := 2.0
+		var pierced: Array = shot.get(&"_pierced")
+		for e in get_tree().get_nodes_in_group(&"enemy"):
+			var foe := e as CollisionObject2D
+			var kit := e.get_node_or_null(^"Kit") as KitActor
+			if foe == null or kit == null or foe.is_queued_for_deletion() or foe.get_rid() in pierced:
+				continue
+			var mover := Component.find(foe, Mover) as Mover
+			if mover != null and mover.is_airborne():
+				continue
+			var box := kit.body_rect().grow(Tuning.card_shot_grace)
+			box.position += foe.global_position
+			var t := _segment_enters(a, b, box)
+			if t >= 0.0 and t < best_t:
+				best_t = t
+				best = foe
+		if best == null:
+			continue
+		var at := a.lerp(b, best_t)
+		if best_t > 0.0:
+			var query := PhysicsRayQueryParameters2D.create(a, at, Tuning.LAYER_WORLD)
+			if not space.intersect_ray(query).is_empty():
+				continue   # a wall first: the shot's own sweep handles it
+		shot.global_position = at
+		shot.call(&"_hit_entity", best, at, vel.normalized(), (best as CollisionObject2D).get_rid())
+		hits += 1
+	return hits
+
+
+## Where along a -> b (0..1) the segment enters `box` (0 if a is inside); -1 if it misses.
+static func _segment_enters(a: Vector2, b: Vector2, box: Rect2) -> float:
+	var t0 := 0.0
+	var t1 := 1.0
+	var d := b - a
+	for axis in 2:
+		var lo := box.position[axis]
+		var hi := box.end[axis]
+		if absf(d[axis]) < 0.0001:
+			if a[axis] < lo or a[axis] > hi:
+				return -1.0
+			continue
+		var u := (lo - a[axis]) / d[axis]
+		var v := (hi - a[axis]) / d[axis]
+		t0 = maxf(t0, minf(u, v))
+		t1 = minf(t1, maxf(u, v))
+		if t0 > t1:
+			return -1.0
+	return t0
 
 
 func offer_near() -> bool:
@@ -465,8 +573,8 @@ func _offer_tile() -> Vector2i:
 		for col in range(4, StageRoom.cols - 9):
 			var free := true
 			for q: Array in r.blocks:
-				# Room for the chip on its left, the name card on its right, the bubble above.
-				if col >= int(q[0]) - 7 and col <= int(q[0]) + int(q[2]) + 3 and row >= int(q[1]) - 1 and row <= int(q[1]) + int(q[3]) + 3:
+				# Room for the floating chip, the mascot on its right and the line above.
+				if col >= int(q[0]) - 3 and col <= int(q[0]) + int(q[2]) + 1 and row >= int(q[1]) - 1 and row <= int(q[1]) + int(q[3]) + 4:
 					free = false
 					break
 			var d := absi(col - want.x) + absi(row - want.y)

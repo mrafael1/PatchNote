@@ -21,6 +21,11 @@ var gold := false           ## M71b (the Gold module): the sprite in the gold ra
 var ring := &"dash"
 var ring_v := 1.0
 var ring_active := false
+## M71b.1: the rounds row over the player's head (the game sets it each frame; ammo_max 0: none).
+var ammo := 0
+var ammo_max := 0
+var ammo_hot := 0
+var ammo_frac := -1.0
 var _flash := 0.0
 var _hit := 0.0
 var _flip := false
@@ -154,7 +159,23 @@ func _draw() -> void:
 	if mode == &"shot":
 		draw_texture_rect(tex, Rect2(-size / 2.0, size), false)
 		return
-	draw_texture_rect(tex, Rect2(Vector2(-roundf(size.x / 2.0), ground - size.y + px - lift * px), size), false)
+	var at := Vector2(-roundf(size.x / 2.0), ground - size.y + px - lift * px)
+	draw_texture_rect(tex, Rect2(at, size), false)
+	if mode == &"player" and ammo_max > 0:
+		var a := ammo
+		var m := ammo_max
+		var h := ammo_hot
+		var f := ammo_frac
+		var row := KitArt.tex_of("ammo|%d|%d|%d|%d" % [a, m, h, roundi(f * 24.0)], func() -> KitBuf: return KitCard.ammo_row(a, m, h, f))
+		var rs := row.get_size() * PX
+		draw_texture_rect(row, Rect2(Vector2(-roundf(rs.x / 2.0), at.y - rs.y - PX), rs), false)
+
+
+## The drawn body around the parent's position (world px; the sprite's box, the float left out):
+## what a shot should hit.
+func body_rect() -> Rect2:
+	var size := Vector2(_size()) * px
+	return Rect2(Vector2(-roundf(size.x / 2.0), ground - size.y + px), size)
 
 
 func _draw_ground() -> void:

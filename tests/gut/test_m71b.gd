@@ -79,11 +79,8 @@ func test_empty_card_has_nothing_active() -> void:
 	assert_null(game.get_node_or_null(^"CardGems"), "no XP gems")
 	assert_null(game.world.get_node_or_null(^"TellMarks"), "no tells")
 	assert_null(game.room_view.signs, "no door signs")
-	for w in lo.slots:
-		assert_false(w.has_magazine(), "%s has no magazine" % w.def.id)
 	for i in 4:
 		assert_eq(game.tower.widget_of(i), "")
-		assert_eq(int(game.tower.card(0)["max_rounds"]), 0, "a plain rounds tray")
 	var side: String = game.room().doors.keys()[0]
 	await _go(side)
 	for e in get_tree().get_nodes_in_group(&"enemy"):
@@ -189,36 +186,36 @@ func test_level_up_gems_fill_levels_and_eject_stops_them() -> void:
 	assert_eq((Component.find(game.player, Health) as Health).max_hp(), hp2)
 
 
-func test_time_reload_lends_magazines_and_takes_them_back() -> void:
+func test_time_reload_adds_the_window_and_eject_keeps_plain_reloads() -> void:
 	await _boot()
 	var lo := game.loadout()
-	game.card.slot_in("time_reload")
-	var m := game.card.module("time_reload")
-	assert_true(lo.hot_reload)
-	for w in lo.slots:
-		assert_true(w.has_magazine(), "%s has a magazine" % w.def.id)
-		assert_eq(w.mag_left, w.magazine())
-	assert_eq(lo.held(&"pistol").magazine(), Tuning.card_mag_default)
-	assert_eq(lo.held(&"shotgun").magazine(), Tuning.card_mag_shotgun)
-	assert_eq(int(game.tower.card(0)["max_rounds"]), lo.slots[0].magazine(), "the tray is real")
 	var w := lo.current()
-	assert_false(m.call(&"reload_now"), "a full magazine does not reload")
 	w.spend_round()
-	assert_true(m.call(&"reload_now"), "R reloads early")
+	assert_true(game.reload_now())
+	w.reload_ticks = HotReload.gold_from()
+	assert_eq(lo.press_reload(), &"", "no window without the module")
 	assert_true(w.reloading())
-	assert_almost_eq(w.reload_total, Tuning.card_reload_s, 0.001)
+	w.reload_left = 0.001
+	await wait_physics_frames(2)
+	assert_eq(w.hot_left, 0)
+	game.card.slot_in("time_reload")
+	assert_true(lo.hot_reload)
+	w.spend_round()
+	assert_true(game.reload_now())
 	w.reload_ticks = HotReload.gold_from()
 	assert_eq(lo.press_reload(), &"perfect", "R in the gold window")
 	assert_false(w.reloading())
 	assert_eq(w.mag_left, w.magazine())
 	assert_gt(w.hot_left, 0, "hot rounds")
+	w.spend_round()
+	game.reload_now()
+	w.reload_ticks = 1
+	assert_eq(lo.press_reload(), &"jam", "R outside it jams")
 	game.card.eject(0)
-	assert_false(lo.hot_reload)
-	for w2 in lo.slots:
-		assert_false(w2.has_magazine(), "%s fires as before" % w2.def.id)
-		assert_eq(w2.hot_left, 0)
-		assert_false(w2.reloading())
-	assert_eq(int(game.tower.card(0)["max_rounds"]), 0)
+	assert_false(lo.hot_reload, "ejected: no window")
+	assert_eq(w.hot_left, 0, "and no hot rounds")
+	assert_true(w.has_magazine(), "the magazine stays")
+	assert_true(w.reloading(), "a plain reload goes on")
 
 
 func test_slow_motion_replaces_the_dash_and_gives_it_back() -> void:
@@ -401,14 +398,23 @@ func test_offer_only_after_a_clear_take_and_decline() -> void:
 	assert_true(game.perch.away, "the mascot left its ledge")
 	var id := String(game.offer["id"])
 	game.player.global_position = game.offer_spot + Vector2(Tuning.card_offer_reach * 3.0, 0)
+	await wait_process_frames(2)
 	game.press(&"interact")
 	assert_false(game.card.has(id), "too far to take")
-	game.player.global_position = game.offer_spot + Vector2(30, 0)
+	assert_false(game.offer_view.cap_shown(), "no key far away")
+	await wait_process_frames(2)
+	assert_eq(game.tower.preview, "")
+	game.player.global_position = game.offer_spot + Vector2(Tuning.TILE * 1.9, 0)
+	await wait_process_frames(2)
+	assert_true(game.offer_view.cap_shown(), "the E cap pops when close")
+	assert_eq(game.tower.preview, id, "the tower shows where it would go")
 	game.press(&"interact")
 	assert_true(game.card.has(id), "E takes it")
 	assert_true(game.offer.is_empty())
 	assert_false(game.perch.away)
 	assert_eq(game.tower.widget_of(game.card.find(id)), id, "its widget is on the tower")
+	await wait_process_frames(2)
+	assert_eq(game.tower.preview, "")
 	# Walking out declines.
 	game._show_offer(game.offers.debug_next(game.card))
 	var other := String(game.offer["id"])
@@ -467,3 +473,113 @@ func test_a_widget_and_a_chip_per_module() -> void:
 		game.card.slot_in(id)
 	for i in 4:
 		assert_eq(game.tower.widget_of(i), game.card.at(i).id)
+
+
+# --- M71b.1 ------------------------------------------------------------------------------------
+
+func _fire(from: Vector2, dir: Vector2) -> Node2D:
+	return RunState.spawn(preload("res://entities/projectile.tscn"), from, {&"velocity": dir * Tuning.projectile_speed,
+		&"faction": &"player", &"kind": &"player_projectile", &"damage": 0.01}) as Node2D
+
+
+func _fly(shot: Node2D, frames: int) -> void:
+	for i in frames:
+		if not is_instance_valid(shot) or shot.is_queued_for_deletion():
+			return
+		await wait_physics_frames(1)
+
+
+func test_a_shot_at_the_drawn_body_always_hits() -> void:
+	await _boot()
+	RunState.invincible = true
+	var c := StageRoom.floor_rect().get_center()
+	for id: String in CardFoes.IDS:
+		for gold: bool in [false, true]:
+			if gold:
+				game.card.slot_in("gold")
+			for dist: float in [40.0, 160.0, 300.0]:
+				# Aimed at the middle, at the head (above the body's own box) and grazing each flank.
+				for spot: String in ["mid", "head", "left", "right"]:
+					for e in get_tree().get_nodes_in_group(&"enemy"):
+						e.free()
+					for s in get_tree().get_nodes_in_group(&"player_projectile"):
+						s.free()
+					var foe := CardFoes.spawn(id, c) as Node2D
+					foe.set_physics_process(false)
+					await wait_physics_frames(2)
+					var box := (foe.get_node(^"Kit") as KitActor).body_rect()
+					box.position += foe.global_position
+					var hp := Component.find(foe, Health) as Health
+					var before := hp.hp()
+					var target := box.get_center()
+					var from := target + Vector2(0, dist + box.size.y / 2.0)
+					var dir := Vector2.UP
+					match spot:
+						"head":
+							target = Vector2(box.get_center().x, box.position.y + 4.0)
+							from = target + Vector2(-(dist + box.size.x / 2.0), 0)
+							dir = Vector2.RIGHT
+						"left":
+							from.x = box.position.x + 2.0
+						"right":
+							from.x = box.end.x - 2.0
+					var shot := _fire(from, dir)
+					await _fly(shot, 60)
+					assert_lt(hp.hp(), before, "%s%s at %d px, %s" % [id, " (gold)" if gold else "", int(dist), spot])
+			if gold:
+				game.card.eject(0)
+
+
+func test_a_shot_past_the_sprite_misses_and_walls_still_stop_it() -> void:
+	await _boot()
+	var c := StageRoom.floor_rect().get_center()
+	var foe := CardFoes.spawn("beetle", c) as Node2D
+	foe.set_physics_process(false)
+	await wait_physics_frames(2)
+	var box := (foe.get_node(^"Kit") as KitActor).body_rect()
+	box.position += foe.global_position
+	var hp := Component.find(foe, Health) as Health
+	var before := hp.hp()
+	var shot := _fire(Vector2(box.end.x + Tuning.card_shot_grace + 6.0, box.end.y + 200.0), Vector2.UP)
+	await _fly(shot, 30)
+	assert_eq(hp.hp(), before, "a shot beside the sprite does not hit")
+	assert_eq(CardGame._segment_enters(Vector2(0, 0), Vector2(10, 0), Rect2(4, -1, 2, 2)), 0.4)
+	assert_eq(CardGame._segment_enters(Vector2(0, 5), Vector2(10, 5), Rect2(4, -1, 2, 2)), -1.0)
+
+
+func test_every_weapon_has_a_magazine_and_reloads() -> void:
+	await _boot()
+	var lo := game.loadout()
+	assert_false(lo.hot_reload, "no timing window in the base game")
+	assert_eq(lo.held(&"pistol").magazine(), Tuning.card_mag_default)
+	assert_eq(lo.held(&"shotgun").magazine(), Tuning.card_mag_shotgun)
+	assert_eq(int(game.tower.card(0)["max_rounds"]), Tuning.card_mag_default, "the tower's tray is real")
+	var w := lo.current()
+	for i in w.magazine():
+		assert_false(w.reloading())
+		w.spend_round()
+	assert_true(w.reloading(), "an empty magazine reloads by itself")
+	assert_false(lo.can_fire(), "no shot while it reloads")
+	assert_almost_eq(w.reload_total, Tuning.card_reload_s, 0.001)
+	await wait_process_frames(2)
+	var kit := game.player.get_node(^"Kit") as KitActor
+	assert_eq(kit.ammo_max, w.magazine(), "the rounds show over the player")
+	assert_gte(kit.ammo_frac, 0.0, "dimmed with a fill while reloading")
+	lo.select_slot(1)
+	await wait_physics_frames(int(Tuning.card_reload_s * 60.0) + 4)
+	assert_eq(w.mag_left, w.magazine(), "the holstered weapon finished its reload")
+	lo.select_slot(0)
+	assert_false(game.reload_now(), "a full magazine does not reload")
+	w.spend_round()
+	assert_true(game.reload_now(), "R reloads early")
+	lo.replace_slot(1, &"launcher", 1)
+	await wait_physics_frames(2)
+	assert_eq(lo.slots[1].magazine(), Tuning.card_mag_launcher, "a weapon a pack dealt gets one too")
+	# A pick or slow motion mid-reload leaves it running.
+	game.card.slot_in("slow_motion")
+	game.card.module("slow_motion").set(&"held", true)
+	game.open_pick("X", [{"id": &"hp", "rank": 0, "kind": &"hp"}] as Array[Dictionary], func(_c: Dictionary) -> void: pass)
+	game._on_picked(0)
+	assert_true(w.reloading(), "still reloading after the pick")
+	await wait_physics_frames(int(Tuning.card_reload_s * 60.0 / Tuning.card_slow_factor) + 10)   # game time is slowed
+	assert_eq(w.mag_left, w.magazine())

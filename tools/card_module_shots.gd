@@ -1,7 +1,7 @@
 extends SceneTree
 ## M71b: windowed captures of the Game Card's modules (PLAN 0.16), for the builder to look at.
 ##
-##   godot --path . -s tools/card_module_shots.gd -- [out_dir] [--seed=N] [--size=WxH | --fullscreen]
+##   godot --path . -s tools/card_module_shots.gd -- [out_dir] [--seed=N] [--size=WxH | --fullscreen] [--b1]
 ##
 ## Never opens the save (the run scene does not). One shot per module slotted and in use, the
 ## pick of a pack, a full card mid-fight, the offer in a cleared room, the swap, the tower.
@@ -113,6 +113,11 @@ func _run() -> void:
 	for i in 6:
 		await process_frame
 
+	if "--b1" in OS.get_cmdline_user_args():
+		await _b1()
+		quit()
+		return
+
 	# Booster: packs waiting, then the pack open.
 	await _boot(["booster"])
 	await _fight()
@@ -207,3 +212,30 @@ func _run() -> void:
 	await _wait(50)
 	await _shot("9c_swapped")
 	quit()
+
+
+## M71b.1: the floating chip (far, near with its key), the rounds over the player.
+func _b1() -> void:
+	await _boot([])
+	_game._show_offer({"id": "gold", "flavour": "plain", "line": "Try this?"})
+	_game.player.global_position = _game.offer_spot + Vector2(330, 60)
+	await _wait(20)
+	await _shot("1_chip_far")
+	await _wait(170)
+	await _shot("1b_chip_far_quiet")
+	_game.player.global_position = _game.offer_spot + Vector2(70, 30)
+	await _wait(30)
+	await _shot("2_chip_near")
+	_game._show_offer({})
+	await _wait(10)
+	await _shot("3_ammo_full")
+	var w: RefCounted = _game.loadout().current()
+	w.set(&"mag_left", 2)
+	await _wait(6)
+	await _shot("4_ammo_spent")
+	_game.reload_now()
+	await _wait(40)
+	await _shot("5_ammo_reloading")
+	await _fight()
+	await _wait(30)
+	await _shot("6_fight")
