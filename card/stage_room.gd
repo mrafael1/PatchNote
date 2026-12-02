@@ -1,0 +1,136 @@
+class_name StageRoom
+extends RefCounted
+## M71a (PLAN 0.16): one room of a stage. One room is one screen: COLS x ROWS tiles of
+## Tuning.TILE, row 0 the north wall cap, row 1 its brick face, the last row and the first and
+## last columns the wall caps. Built by StageGen from the seed; `visited` and `cleared` are the
+## run's own state.
+
+const COLS := 27
+const ROWS := 18
+const START := "start"
+const NORMAL := "normal"
+const EXIT := "exit"
+
+var index := 0
+var cell := Vector2i.ZERO          ## its place on the stage grid (the minimap's)
+var kind := NORMAL
+var depth := 0                     ## rooms from the start
+var doors := {}                    ## side ("n", "e", "s", "w") -> the room index behind it
+var blocks: Array = []             ## interior walls, [[col, row, w, h]] in tiles
+var props: Array = []              ## floor props against the walls, [[kind, x, y]] in art px
+var spawns: Array = []             ## [[enemy id, col, row]], in spawn order
+var salt := 0                      ## varies what is only looked at (the dressing)
+var visited := false
+var cleared := false
+
+
+## A tile's centre in world px.
+static func tile_center(col: int, row: int) -> Vector2:
+	return Vector2((col + 0.5) * Tuning.TILE, (row + 0.5) * Tuning.TILE)
+
+
+## The floor: everything inside the walls, in world px.
+static func floor_rect() -> Rect2:
+	return Rect2(Tuning.TILE, 2 * Tuning.TILE, (COLS - 2) * Tuning.TILE, (ROWS - 3) * Tuning.TILE)
+
+
+static func door_col() -> int:
+	return COLS / 2 - 1
+
+
+static func door_row() -> int:
+	return (ROWS + 1) / 2 - 1
+
+
+## A door's opening in the wall, in world px (two tiles wide, as deep as its wall).
+static func door_gap(side: String) -> Rect2:
+	var t := Tuning.TILE
+	match side:
+		"n":
+			return Rect2(door_col() * t, 0, 2 * t, 2 * t)
+		"s":
+			return Rect2(door_col() * t, (ROWS - 1) * t, 2 * t, t)
+		"w":
+			return Rect2(0, door_row() * t, t, 2 * t)
+	return Rect2((COLS - 1) * t, door_row() * t, t, 2 * t)
+
+
+## Where the player stands after coming in through `side`: just inside that door.
+static func entry_point(side: String) -> Vector2:
+	var gap := door_gap(side)
+	var c := gap.get_center()
+	var inset := Tuning.TILE * 0.9
+	match side:
+		"n":
+			return Vector2(c.x, gap.end.y + inset)
+		"s":
+			return Vector2(c.x, gap.position.y - inset)
+		"w":
+			return Vector2(gap.end.x + inset, c.y)
+	return Vector2(gap.position.x - inset, c.y)
+
+
+## The side a body at `pos` is leaving through (it is past the door's threshold), or "".
+func leaving_side(pos: Vector2) -> String:
+	for side: String in doors:
+		var gap := door_gap(side)
+		if pos.x < gap.position.x or pos.x > gap.end.x or pos.y < gap.position.y or pos.y > gap.end.y:
+			continue
+		var half := Tuning.TILE * 0.5
+		match side:
+			"n":
+				if pos.y < gap.end.y - half:
+					return side
+			"s":
+				if pos.y > gap.position.y + half:
+					return side
+			"w":
+				if pos.x < gap.end.x - half:
+					return side
+			"e":
+				if pos.x > gap.position.x + half:
+					return side
+	return ""
+
+
+## Every wall piece as a world rect: the outer walls with a gap per door, the interior
+## blocks and the floor props.
+func wall_rects() -> Array[Rect2]:
+	var t := Tuning.TILE
+	var w := COLS * t
+	var h := ROWS * t
+	var out: Array[Rect2] = []
+	_wall(out, "n", Rect2(0, 0, w, 2 * t))
+	_wall(out, "s", Rect2(0, h - t, w, t))
+	_wall(out, "w", Rect2(0, 0, t, h))
+	_wall(out, "e", Rect2(w - t, 0, t, h))
+	for q: Array in blocks:
+		out.append(Rect2(q[0] * t, q[1] * t, q[2] * t, q[3] * t))
+	var px := t / 16.0
+	for q: Array in props:
+		var size := Vector2(16, 17) if String(q[0]).begins_with("crate") else Vector2(10, 15)
+		out.append(Rect2(Vector2(q[1], q[2] + 4) * px, (size - Vector2(0, 4)) * px))
+	return out
+
+
+func _wall(out: Array[Rect2], side: String, r: Rect2) -> void:
+	if not doors.has(side):
+		out.append(r)
+		return
+	var gap := door_gap(side)
+	if side == "n" or side == "s":
+		out.append(Rect2(r.position.x, r.position.y, gap.position.x - r.position.x, r.size.y))
+		out.append(Rect2(gap.end.x, r.position.y, r.end.x - gap.end.x, r.size.y))
+	else:
+		out.append(Rect2(r.position.x, r.position.y, r.size.x, gap.position.y - r.position.y))
+		out.append(Rect2(r.position.x, gap.end.y, r.size.x, r.end.y - gap.end.y))
+
+
+## One line per fact, for the determinism check.
+func text() -> String:
+	var d: Array[String] = []
+	for side: String in ["n", "e", "s", "w"]:
+		if doors.has(side):
+			d.append("%s%d" % [side, doors[side]])
+	return "%d %s cell=%d,%d depth=%d doors=%s blocks=%s props=%s spawns=%s salt=%d" % [index, kind, cell.x, cell.y,
+		depth, ",".join(d), str(blocks), str(props), str(spawns), salt]

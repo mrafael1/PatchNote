@@ -429,6 +429,7 @@ Each is one PR and ends playable. Presentation milestones gate on "no ref change
 | M64.15 | **Feedback patch: the HUD before the genres** | Owner 2026-12-01, eight points: no hot-reload row between S2 and S3; the true mascot in the dragged camera, reacting; P3's pieces come loose from where the game shows them (no pile); a column's camera level with its bubble and its genre piece stacked; the panel's style a switch on the panel; the genre's slot placed before the tryouts, previewing a genre; the Pixel "no animations" report looked into; the Auto tryout at 40 enemies, spawning quicker (built: 6.86) |
 | M65 | **The finale** | F1 to F3 with the boss (the boss as 0.13, v10.2). **Playtest G16: the whole flow on Pixel** |
 | M64.16 | **Feedback patch: pieces that fall, a cartridge to fill** | Owner 2026-12-01, twelve points: hit boxes are what is drawn; the bubble follows the dragged camera; loose pieces fall out of the game picture; the panel fits its pieces; the seat can be changed during HUD setup; Auto's XP bar right of the bubble on a bottom band; the bubble fits its sentence; the enemies after the genre's slot; enemies and genre dragged into a game cartridge; the tryouts in a fixed order with no ask; asks no longer open the chat; one icon per genre (built: 6.89) |
+| M71a | **The Game Card run, the foundation** | PLAN 0.16 (owner pivot 2026-12-02): the new run boots instead of the campaign: one seeded stage of 7 connected rooms (one room a screen), the raw shooter (two weapon slots, dash, hearts) on the existing player, weapons and enemies, the six bug looks, bits, the minimap, the left tower with two weapon cards and four empty bays, the mascot on its ledge; the v13 art kit ported to GDScript. No module, offer, elite, key, fountain, boss or terminal yet (M71b, M71c) (built: 6.90) |
 | M65a | **The Count, the shooter half** | the boss door after the doors chapter, the kill plate morphing into The Count, P1, the second morph (it eats the genre's piece, the frame closes in), P2 with a path attack, the fake death up to the last word; checkpoints and help; every look and FLAT. **Built: 6.86** |
 | M65b | **The Count's turns, v1.0** | `TurnBattle` in `genres/rpg/` (intent loop, commands as data, one piece per turn), each path's kit as commands, the last form beaten in turns, v1.0 ships, the turn checkpoint and help, a turn bot. **Built: 6.88** (BUILD "M65"). F1, the full finale run, is still open |
 | M66 | **Minimal** | the look and its frame (the owner approved the mockup `looks_v10/minimal.html`; built: 6.68) |
@@ -711,6 +712,77 @@ Both roads end the same way (P4, the last ask, G6). Until M65, today's late sess
 **Defaults of mine (section 9, ask at the next playtest):** the breathing lines and the enemy / genre lines are drafts; the tryouts reuse each show's gift and tips, and the M69 depth piece of that path (Survival's hot reload, Arcade's quick-draw) comes in a tryout only if its moment happens; the picked enemies are the only new enemies in the tryouts; a save standing in an older chapter keeps its order; the tryouts' kills and cards do not carry into the chosen genre (each tryout starts fresh).
 
 **Milestones:** M64.9 the newcomer's road (items 1-4; refs move on purpose), then M64.10 the chat tab and the on-screen bubble (items 5-6, mockup first; presentation, no hash moves). M69b (Arcade's quick-draw, built during this revision) lands as its own PR; **M69c (Auto's gold elite) waits until M64.10 is done** (owner, 2026-12-01). Then M68, then M65.
+
+### 0.16 v11: the Game Card (this section wins over all older text)
+
+Owner pivot, 2026-12-02 (design page `.check/design/cartridge_pivot.md`; approved mockups `.check/mockups/v13/`: `assets.html`, `map.html`, `cabinet3.html`, shared kit `kit.js`). Everything above this section describes the old game; where the two disagree, this one wins. Lines marked **(open)** are undecided; **(default)** is the builder's proposal.
+
+**0.16.1 The idea.** A fast top-down roguelike. The AI developer (the green blob mascot) knows bugs and malware still lurk in its game and sends the player in as its antivirus. A run starts as a raw shooter. During the run the player builds their own game by slotting up to 4 **modules** into the **Game Card**. A module is one mechanic plus one widget that physically appears on the machine. A full card forces swaps. Every run is a fresh start.
+
+Cut: the branching campaign and its scripted sessions, the dev-session trees, HUD customization and the layout choice, the Minimal and Splat looks, the chat, the bottom band. The code stays in the repo and is not reachable from boot (M71a); nothing is deleted yet.
+
+**0.16.2 The run.**
+- Intro: very quick, basics only. **(open: its content)**
+- Raw start: two weapon slots, a classic dash, hearts. No module.
+- 3 stages. A stage is a grid of rooms ending in a boss; the boss leads to the diagnostic terminal, then the next stage.
+- Rooms per stage 7 / 9 / 11, a run of about 20 to 25 minutes **(default)**.
+- Currency: bits, dropped by enemies.
+
+**0.16.3 The card's rules.**
+- A module gives a mechanic, never a weapon or a plain damage increase.
+- 4 slots, free (any module in any slot). A 5th slot is a possible late unlock; the first run may have fewer. **(open: how slots unlock)**
+- A module can replace a default: Auto-fire replaces manual fire; Slow motion, Teleport and Grapple replace the dash.
+- Eject / swap: weapons are always kept. What a module gave stays (Booster's weapon upgrades); what a module does stops (Auto-fire's behaviour, Time-reload's upgrade).
+- Tags: each module has one (working labels). The same tag twice gives a bonus, ideally a small new mechanic, not a number; all-different may give another; specific combinations make special effects.
+- Combo ideas: two LOOT is "gambling" (a slot machine); Level-up + Slow motion + Anticipation is turn-by-turn combat; both together a slot-machine turn-based fight; Path + Booster deals the next room as a choice of 3 cards; Path + slot machine lets the reel pick the next room; Grapple + Auto-fire grabs every enemy.
+- Weapon ranks do not depend on a module: the terminal and stage rewards raise them, so Fusion and Evolve always have material.
+
+**0.16.4 The modules** (20 confirmed and Flask, 21 with it; tags are working labels):
+
+| Tag | Module | What it does |
+|---|---|---|
+| LOOT | Booster | kills fill a gauge; packs upgrade current weapons and offer new ones |
+| LOOT | Level-up | gems, an XP bar, pick one on level (the kit draws it as FORGE: **open**) |
+| LOOT | Crates | crates on the map give health, bits or small buffs |
+| FORGE | Fusion | merge two ranked weapons into one |
+| FORGE | Evolve | a max-rank weapon transforms |
+| CONTROL | Auto-fire | weapons fire by themselves |
+| CONTROL | Time-reload | timed reload; a perfect one gives hot rounds |
+| CONTROL | Quick-draw | switching weapon at the right moment fires a special shot |
+| TIME | Slow motion | replaces the dash; hold to slow time, with a meter |
+| TIME | Anticipation | enemies show their attack before attacking; doors show what is behind them |
+| MOVE | Teleport | replaces the dash; you blink and explode where you left |
+| MOVE | Grapple | replaces the dash; damages and grabs enemies, no pull to walls |
+| RISK | Gold | every enemy turns gold and tougher; each kill spins a reel (low rewards) |
+| RISK | Swarm | more, weaker enemies (the kit tags it CHAOS: **open**) |
+| RISK | Champion | one tougher enemy per room with a fixed reward |
+| RISK | Timer | each room has a par time; beat it for a reward (the kit tags it TIME: **open**) |
+| RISK | Locked room | rooms seal until every enemy is dead; a data cache at the end |
+| MAP | Shop | a shop appears; spends bits |
+| MAP | Path | leaving a room shows a route choice instead of a normal transition |
+| CHAOS | Mutation | each room gets one random rule (no gravity for now) |
+| (none yet) | Flask | a rechargeable heal in the HUD. **Not confirmed (open: in or out)** |
+
+Gravity is not a module: it is a boss or map event (the "bugs").
+
+**0.16.5 Where modules come from.** (1) Each boss gives one. (2) The diagnostic terminal between stages can hold one. (3) The AI offers one, only after a room is cleared, never mid-fight: *reactive* (it comments on how you played) or *experimental* (an untested build with a risk attached). On a full card the player picks which module to replace and sees, in icons, what is lost and gained. Rhythm **(default)**: 7 to 10 offers per run for 4 slots, so the card fills around the middle of stage 2.
+
+**0.16.6 The map.** One room is one screen; exits on the room's sides; a minimap by default. Special rooms: elite (drops the boss key card), fountain (a restore station), boss (its door needs the key card). Doors are linked to circuit traces on the floor; a cleared room lights its doors. Map modules act on this base without changing the rooms. The diagnostic terminal (the armory): spend bits to raise weapon ranks; may offer a module; previews the next stage.
+
+**0.16.7 The machine.** One layout on a 534 x 300 art grid at whole-pixel scale: a left tower 102 art px wide, the game view 432 x 300. The tower holds the two weapon cards and the Game Card: 4 units, each a widget plus the chip's bay on the room side; empty bays are real slots on a live board. In the view: hearts, bits and the key-card slot top-left; the minimap top-right, off the wall corner; the dash as a ring under the player (a slow-motion meter when that module is slotted). The mascot is a free character: perched on a ledge during fights, hopping into the room to make an offer. Pixel art is the only style: crisp, vibrant, strong contrast, readable action, no halos. Folded in: no duplicate mascot sticker, a stronger hop trail, redrawn Swarm and Teleport widgets.
+
+**0.16.8 Lore.** The inside of a game being debugged: circuit traces, data pipes, memory blocks, corrupted pixels. Enemies are bugs and malware (beetle, worm, trojan, glitch, spy, bomb; a virus elite; a hacked-module mimic). Keys are key cards, chests are data caches, the fountain is a restore station.
+
+**0.16.9 Bosses (sketch).** One per stage; which ones, and what the last one does (the gravity / bug events), is **open**. Each gives a module.
+
+**0.16.10 Still open (the owner's list).** The intro; meta progression (later runs start with a random or chosen first module; the slot count grows); actor size (full-screen rooms as drawn, or a closer camera); tags in detail; Flask; the 5th slot; what the terminal sells besides ranks and how the Shop differs; the bosses.
+
+**0.16.11 The first slice, in three milestones.**
+- **M71a, the foundation (built: 6.90).** The new run boots: one seeded stage of 7 connected rooms, the raw shooter on the existing player, weapons and enemies under the kit's six looks, bits, hearts, the minimap, the left tower with two weapon cards and four empty bays, the mascot on its ledge. The art kit ported to GDScript (`systems/skins/art/kit_*.gd`).
+- **M71b, the Game Card.** Modules as data, the four slots, the widgets on the tower, the AI's offer after a cleared room, the swap. First six, all on existing mechanics: Booster, Level-up, Time-reload, Slow motion, Gold, Anticipation.
+- **M71c, the stage's ends.** The elite and its key card, the fountain, the boss and its door, the diagnostic terminal.
+
+Hashes: the old refs (`.check/ref_*`) describe the old game and do not apply to the card run; new refs come with the first milestone that needs replay gates.
 
 ---
 
@@ -3693,6 +3765,16 @@ Built on M65 (6.88) from the owner's twelve points of 2026-12-01. BUILD "M64.16"
 - **Numbers.** Hash gates and full GUT not run (owner: quick iteration). New `test_m64_16.gd`, 18 tests; the GUT files that touch the changed code were run (see the report). Hashes expected to move: the newcomer chain from `s1_look` on (order), `s1_explore` and `s1_tryout_1` (no ask: the place is taken on the same tick), `s1_tryout_2` and `s1_tryout_3` (Survival then Auto, was Auto then Survival). No ref recorded.
 - **Review.** One build agent, own tests and captures; no reviewer pass (feedback patch).
 
+### 6.90 As built (M71a): the Game Card run, the foundation
+Built on M64.16 (6.89) from PLAN 0.16. BUILD "M71a". The game boots `res://card/card_game.tscn`; the old campaign, start screen and looks stay in the repo, unreachable from boot, and their tests still pass.
+
+- **What is in.** `card/`: `CardGame` (the scene: the run, rooms, transitions, pause, the end panel), `StageGen` / `Stage` / `StageRoom` (the seeded stage, drawn from `RunState.director_rng`), `RoomView` (the baked room, doors, the cleared light, the wall bodies), `CardFoes` (the six looks on existing behaviours), `KitActor` / `KitFx` (the kit's sprites on bodies, one-shot effects), `Tower`, `ViewHud`, `Perch`. `systems/skins/art/`: `KitBuf`, `KitArt`, `KitProps`, `KitTower` (the v13 kit ported: tiles, walls, posts, doors, blocks, player, six enemies, shots, bit, heart, mascot, props, traces, fonts, minimap, tower). `tools/card_shots.gd` (windowed captures, hard quit timer). Tuning: the `card_*` block.
+- **Enemy mapping.** beetle = chaser, worm = lancer, trojan = tank, glitch = the splitter variant of the chaser, spy = shooter, bomb = bomber. No behaviour, Tuning or hit rule of theirs changed.
+- **Scale.** The root's content scaling is off while the scene lives; the 534 x 300 art grid is shown at a whole number of screen px per art px (3 at 1602 x 900, the size a windowed boot takes when the screen holds it). The world keeps `Tuning.TILE` 48 (16 art px x 3).
+- **Deviations.** (1) No title at all: boot lands in the start room. (2) The weapon cards' rounds tray is always full (there is no ammo). (3) Not drawn yet: the key-card slot, the special rooms' minimap icons, locked and boss doors in play (the art is ported, `RoomView.door_kinds`), the mascot's hop. (4) The muzzle flash starts at the player's centre, not at the gun's tip. (5) A glitch's halves are the glitch sprite at 2 world px per art px, so they are whole-pixel only at 3x. (6) Enemies stop at the doors (a plug layer only they collide with); they never follow into the next room. (7) Options, the save and telemetry are not reachable or written from the new run. (8) Sounds are the old game's, through `Sound`.
+- **Numbers.** GUT 1914/1914 (112 scripts, 131155 asserts, 450 s), `test_m71a.gd` 14/14; no old test needed a change. Hash gates not run (new game; old refs do not apply). `check.ps1`, `-BotRuns` and `export.ps1` not run (milestone brief). A real boot with `-- --inert-save` for 240 frames: clean log.
+- **Review.** One build agent, no reviewer pass. Windowed captures at 1602 x 900, seed 7 (`.check/m71a/`): start room, a fight, the cleared room with lit doors and the mascot's line, the next room with the minimap moved, the tower crop, the end panel; compared with `cab3_scene1.png`. Found and fixed from the captures: the hearts and minimap sat 6 px low over the wall rim, the minimap let the racks show through, the old aim barrel still drew on the player.
+
 ## 7. What v9 must answer (M43 report, G14a, G14b, G14)
 **Asked in the M43 report (one line each; none blocks M43–M50; unanswered = the default in 9):**
 1. **Length:** Stage 1 is ~7 min against ~20, Stage 2 is planned at 30–40 against 45, and the campaign target is ~2 h 30. Grow now (a session in a stage's middle) or later?
@@ -3755,6 +3837,7 @@ Built on M65 (6.88) from the owner's twelve points of 2026-12-01. BUILD "M64.16"
 ---
 
 ## 9. Still open (each with a proposed default)
+- **M71a defaults (ask at the next playtest):** the raw start is pistol + shotgun: right pair? 4 hearts (the mockup's; the old game had 5): fine? Doors are never locked and enemies stay in their room; a room left before it is clean refills, and bits left on the floor are gone: fine? 3 enemies in a room next to the start, one more per room further, 7 at most; mix beetle 34 / spy 18 / worm 16 / glitch 12 / bomb 12 / trojan 8; 2 bits a kill, a heart 8% of the time: right amounts (untuned)? The exit is the room furthest from the start and ends the stage when entered, until M71c's boss: fine? The minimap shows every room's cell from the start (dark until seen): or hide the unknown ones? No title and no options menu; a windowed boot takes 1602 x 900: fine for now? The weapon cards' rounds tray is decoration (always full): keep, or wait for Time-reload? The mascot's clear lines are drafts ("CLEAN." / "ROOM SCRUBBED." / "NICE SWEEP." / "ONE LESS NEST." / "DOORS ARE LIT." / "THAT ONE WAS UGLY."): edit them? The design page lists 20 modules and Flask, the brief says 21: is Flask in? When is the old game's code deleted?
 - **M64.16 defaults (ask at the next playtest):** the loose pieces rest on the cabinet's bottom edge, right of the AI's panel on a bottom band: the right place? The cartridge is used on the newcomer's road only (older saves keep the card row): fine? The play gate, the installer question and the debrief still open the chat; every other ask stays in the view: right split? A card-row ask still hides the bubble (the row shows the question): fine? Re-seating the camera is allowed in a pass and on the last ask and its rework ask, not in normal play: right? Auto's bar sits right of the bubble on a bottom band only: fine? The tryouts always go Arcade, Survival, Auto: right order? The new lines are drafts ("i've got three ideas. you play all three, then you pick." / "arcade first. then survival. then auto." / "loading the first one." / "that was one. next." / "the last three: drag the ones you want into the cartridge. one, two, or all three." / "so. which one is your game? drop it in the cartridge. this one stays." / "they fell out of the game: pick each one up and put it where you want it", and the one-line hover texts in `CartridgePick.LINES`): edit them?
 - **M65b defaults (ask at the next playtest):** order A for the pieces, 40 HP against 99, the mockup's numbers: right length (bot numbers only: 11 to 16 turns, about 60 to 85 s with a bot that waits 3 s a pick)? Keys 1 to 9 (or a click) pick a command: fine? The version of each piece shows in the view's corner, not the marquee: fine? The boss ships v1.0.0 as a major bump, so the cooking card after it reads v1.1.0: fine until the roguelike? The turn lines are the mockup's drafts plus four of mine (`turn_last`, `turn_ship`, `turn_again`, `turn_help`): keep? F1 (the 5 to 6 pick finale run before the boss) is still not built: next, or after the playtest?
 - **M65a defaults (ask at the next playtest):** the boss door follows the three-pick doors chapter (no longer finale run yet): fine until F1? The frame closes 1 row top and bottom and 2 columns each side (not 2 tiles all round): fair, or tighter? Its HP is 440 x the path's multiplier (bot numbers only: about 60 to 85 s of shooting): right length and difficulty on your genre? A save with no counted kills shows 87 on the plate: fine? Help comes as chat buttons from the second death in a phase (+2 hearts, then its number x0.8, then the frame held open): right order? Space skips the fake death and a replay's morphs: fine? The AI's boss lines are drafts of mine (`CountFight.LINES`): keep? FLAT keeps the hand widget after it is "eaten": fix in M65b?

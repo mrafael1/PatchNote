@@ -1,0 +1,42 @@
+class_name CardFoes
+extends RefCounted
+## M71a (PLAN 0.16): the six common enemies of the Game Card run, each an existing behaviour
+## under a new look:
+##   beetle -> the chaser (runs at you, hurts on contact)
+##   worm   -> the lancer (telegraphs a line, then lunges along it)
+##   trojan -> the tank (slow, tough)
+##   glitch -> the splitter variant of the chaser (breaks into two small ones)
+##   spy    -> the shooter (keeps its distance, telegraphs each aimed shot)
+##   bomb   -> the bomber (lights its fuse close to you, then blows)
+## Nothing here is a new behaviour: the scenes, their Tuning and their hit rules are untouched.
+
+const IDS: Array[String] = ["beetle", "worm", "trojan", "glitch", "spy", "bomb"]
+const BASE := {"beetle": &"chaser", "worm": &"lancer", "trojan": &"tank", "glitch": &"chaser", "spy": &"shooter", "bomb": &"bomber"}
+const SPLITTER := &"splitter"
+## Enemies also stop at the doors (a plug the player and the shots pass): this body layer.
+const PLUG_LAYER := 1 << 5
+
+
+## Spawns one enemy of the stage's id at a world point (through RunState.spawn, under the caps).
+static func spawn(id: String, at: Vector2) -> Node:
+	if not BASE.has(id):
+		return null
+	if id == "glitch":
+		return Spawner.spawn_variant(EnemyDB.variant(SPLITTER), at, Vector2.ZERO)
+	return RunState.spawn(Spawner.SCENES[BASE[id]], at, {&"from_spawner": true})
+
+
+## The look an enemy body wears (the kit's sprite name).
+static func look_of(enemy: Node) -> String:
+	if enemy.get(&"archetype") == null:
+		return "spy"
+	match StringName(enemy.get(&"archetype")):
+		&"tank":
+			return "trojan"
+		&"bomber":
+			return "bomb"
+		&"lancer":
+			return "worm"
+	if StringName(enemy.get(&"variant")) == SPLITTER or int(enemy.get(&"generation")) > 0:
+		return "glitch"
+	return "beetle"

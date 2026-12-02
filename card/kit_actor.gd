@@ -1,0 +1,147 @@
+class_name KitActor
+extends Node2D
+## M71a (PLAN 0.16): the kit's sprite on a body. A child of the player, an enemy, a shot or a
+## pickup: it hides the body's placeholder and draws the kit's frames, three world px to the art
+## px, feet on the body's ground line, a flat shadow under it. Presentation only: it reads the
+## body (its facing, its telegraph, its dash) and never writes it.
+
+const PX := 3.0
+const HIT_TIME := 0.25      ## the player's hit frame
+const FLASH_TIME := 0.09    ## an enemy's white hit frame
+const FACING: Array[String] = ["worm", "trojan", "spy"]
+
+var look := "beetle"
+var mode := &"enemy"        ## &"player", &"enemy", &"shot", &"pickup"
+var ground := 15.0          ## the feet line below the body's centre, world px
+var px := PX                ## world px per art px (a half-size body draws at 2)
+var lift := 0.0             ## a floating body's height above its shadow, art px
+var _flash := 0.0
+var _hit := 0.0
+var _flip := false
+var _frame := 0
+var _shadow: Node2D
+var _key := ""
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if mode != &"shot":
+		_shadow = Node2D.new()
+		_shadow.name = "Ground"
+		_shadow.z_index = -1
+		_shadow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_shadow.draw.connect(_draw_ground)
+		add_child(_shadow)
+	EventBus.entity_damaged.connect(_on_damaged)
+
+
+func _on_damaged(target: Node, _info: RefCounted) -> void:
+	if target != get_parent():
+		return
+	if mode == &"player":
+		_hit = HIT_TIME
+	elif not SaveGame.reduce_flashing():
+		_flash = FLASH_TIME
+
+
+## 8 ticks a second of unpaused real time: the kit's animation clock.
+static func tick() -> int:
+	return int(RunState.real_time() * 8.0)
+
+
+func _process(delta: float) -> void:
+	_flash = maxf(0.0, _flash - delta)
+	_hit = maxf(0.0, _hit - delta)
+	var body := get_parent() as Node2D
+	if body == null:
+		return
+	if mode != &"shot":
+		# Whole world px: the art never lands between two screen pixels at the design size.
+		global_position = body.global_position.round()
+		global_rotation = 0.0
+	var k := tick()
+	match mode:
+		&"player":
+			_player_frame(body, k)
+		&"enemy":
+			_enemy_frame(body, k)
+		&"pickup":
+			_frame = k % KitArt.frames(look)
+			lift = [0.0, 2.0, 3.0, 1.0][k % 4] if look == "bit" else 1.0
+		_:
+			_frame = k % 2
+	var key := "%s|%d|%d|%d|%d" % [look, _frame, int(_flash > 0.0), int(_flip), int(_dash_ready() * 44.0)]
+	if key != _key or mode == &"player":
+		_key = key
+		queue_redraw()
+		if _shadow != null:
+			_shadow.queue_redraw()
+
+
+func _player_frame(body: Node2D, k: int) -> void:
+	var input: Variant = body.get(&"input")
+	if input is PlayerInput and absf((input as PlayerInput).aim_dir.x) > 0.15:
+		_flip = (input as PlayerInput).aim_dir.x < 0.0
+	var mover := Component.find(body, Mover) as Mover
+	var vel := (body as CharacterBody2D).velocity if body is CharacterBody2D else Vector2.ZERO
+	if _hit > 0.0:
+		_frame = KitArt.ANIM_PLAYER["hit"][0]
+	elif mover != null and float(mover.get(&"_dash_left")) > 0.0:
+		_frame = KitArt.ANIM_PLAYER["dash"][0]
+		if absf(vel.x) > 10.0:
+			_flip = vel.x < 0.0
+	elif vel.length() > 30.0:
+		_frame = KitArt.ANIM_PLAYER["run"][k % 4]
+	else:
+		_frame = KitArt.ANIM_PLAYER["idle"][(k >> 2) % 2]
+
+
+func _enemy_frame(body: Node2D, k: int) -> void:
+	# The side-view bodies face the player; the others are lit from the left and never mirror.
+	if look in FACING:
+		var p := get_tree().get_first_node_in_group(&"player") as Node2D
+		if p != null and absf(p.global_position.x - body.global_position.x) > 4.0:
+			_flip = p.global_position.x < body.global_position.x
+	var visual := body.get_node_or_null(^"Visual") as RectVisual
+	var tell := visual != null and (visual.telegraph > 0.02 or visual.rim > 0.75)
+	_frame = 2 if tell else (k + int(body.get_index())) % 2
+
+
+## 0..1: how far the dash has cooled (1: ready). 1 for anything that has none.
+func _dash_ready() -> float:
+	if mode != &"player":
+		return 1.0
+	var dasher := Component.find(get_parent(), Dasher) as Dasher
+	if dasher == null:
+		return 1.0
+	var left := float(dasher.get(&"_cooldown_left"))
+	return clampf(1.0 - left / maxf(Tuning.dash_cooldown, 0.001), 0.0, 1.0)
+
+
+func _draw() -> void:
+	var tex := KitArt.tex(look, _frame, _flash > 0.0, _flip)
+	if tex == null:
+		return
+	var size := tex.get_size() * px
+	if mode == &"shot":
+		draw_texture_rect(tex, Rect2(-size / 2.0, size), false)
+		return
+	draw_texture_rect(tex, Rect2(Vector2(-roundf(size.x / 2.0), ground - size.y + px - lift * px), size), false)
+
+
+func _draw_ground() -> void:
+	var w := KitArt.size(look).x
+	if mode == &"player":
+		var under := KitArt.shadow_tex(roundi(w * 0.8), maxi(3, roundi(w / 5.0)))
+		var us := under.get_size() * PX
+		_shadow.draw_texture_rect(under, Rect2(Vector2(-roundf(us.x / 2.0), ground - roundf(us.y / 2.0)), us), false)
+		var ring := KitArt.tex_of("ring|%d|%d" % [int(_dash_ready() * 44.0), tick() % 15 if _dash_ready() >= 1.0 else 0],
+				func() -> KitBuf: return KitProps.dash_ring(_dash_ready(), tick() % 15))
+		var rs := ring.get_size() * PX
+		_shadow.draw_texture_rect(ring, Rect2(Vector2(-roundf(rs.x / 2.0), ground - roundf(rs.y / 2.0) - PX), rs), false)
+		return
+	var sw := roundi(w * 0.8) if mode == &"enemy" else w
+	var sh := maxi(3, roundi(w / 5.0)) if mode == &"enemy" else 3
+	var tex := KitArt.shadow_tex(sw, sh)
+	var size := tex.get_size() * px
+	_shadow.draw_texture_rect(tex, Rect2(Vector2(-roundf(size.x / 2.0), ground - roundf(size.y / 2.0)), size), false)

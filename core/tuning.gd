@@ -288,3 +288,14 @@ var grid_shot_turns := 8          # B2: turns an enemy shot lives
 # these turns, aims for one: a shot every 7 turns, 1.75 s of game time at a 0.25 s turn,
 # close to shooter_fire_interval (1.8 s) / turn_duration.
 var grid_shooter_cooldown := 6
+
+# --- The Game Card run (PLAN 0.16, M71a) ----------------------------------------------------
+var card_hearts := 4                 # the raw start's hearts
+var card_rooms := 7                  # rooms in a stage: start, normals, exit
+var card_room_enemies := 3           # a normal room next to the start has this many...
+var card_room_enemies_per_depth := 1 # ...plus this many per room further from it
+var card_room_enemies_max := 7
+var card_room_grace := 0.7           # seconds no enemy hurts after a room is entered
+var card_bits_per_kill := 2          # bits an enemy drops
+var card_heart_chance := 0.08        # ...and its chance to drop a heart (loot_rng)
+var card_door_swap := 0.32           # seconds a room transition takes (real time)

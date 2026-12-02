@@ -1,3 +1,16 @@
+# Next playtest: M71a, the Game Card run's foundation (PLAN 0.16)
+
+The old campaign no longer boots. Start the game: you are in the start room of a 7-room stage, no title, no chat.
+- **Controls.** WASD move, mouse aim, left click shoot, Shift or right click dash, 1 / 2 or the wheel to change weapon, Esc pause.
+- **The room.** One room fills the view. Walk through a door to change room. Enemies wait in every room but the first and the exit; the doors are never locked, but they only light up (mint arrows) once the room is clean. A room you leave before cleaning is full again when you come back.
+- **The six bugs.** Beetle (runs at you), worm (lines up, then lunges), trojan (slow and tough), glitch (splits in two), spy (shoots), bomb (lights its fuse near you).
+- **The machine.** Left tower: your two weapon cards (pistol, shotgun; the one in hand is lit) and the Game Card with four empty bays (nothing goes in yet: that is M71b). In the view: hearts and bits top-left, the minimap top-right (gold = you, blue = seen, dark = not yet), a ring under your feet for the dash. The mascot sits bottom-left and reacts when you are hit and when a room is clean.
+- **The end.** The exit room (the arrow on the minimap) ends the stage for now; Space runs again on a new seed. No elite, key, fountain, boss, terminal or module yet.
+
+One-liners (defaults taken, PLAN 9): pistol + shotgun at the start: right pair? 4 hearts: fine? Enemies do not follow you through a door and an uncleaned room refills: fine? 3 to 7 enemies per room, more the further from the start: right amount? The actors at the mockup's size on a full-screen room: readable, or a closer camera? The window opens at 1602 x 900 (3 screen px per art px): fine?
+
+---
+
 # Next playtest (G15b): M64.12 and M64.11 (feedback on M64.10), then M64.10, the chat tab and the bubble on the arena, on top of M64.9
 
 - **M64.16.** P2: the bubble stays beside the camera you drag and flips near an edge; it is as big as its sentence. P3 / P4: the pieces fall out of the game and lie on the cabinet's bottom edge; grab each one by what you see. Put only the dash in the panel: the box is the dash's size. During a pass, grab the AI's camera again and drop it on another edge. Then the NEW GAMEPLAY slot, then the enemies: drag one to three into the cartridge (hover for a line; 1 / 2 / 3 and Enter work), CONFIRM. The three games play Arcade, Survival, Auto with no question between. "Which one is your game?": drop one icon in the cartridge. The chat stays on its tab for all of it (Enter or the tab opens it). Auto on a bottom band: the XP bar is right of the bubble. To check: do the pieces land in a good place? Is the cartridge clear? Is anything missed with the chat closed?
