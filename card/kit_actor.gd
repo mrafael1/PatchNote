@@ -15,6 +15,12 @@ var mode := &"enemy"        ## &"player", &"enemy", &"shot", &"pickup"
 var ground := 15.0          ## the feet line below the body's centre, world px
 var px := PX                ## world px per art px (a half-size body draws at 2)
 var lift := 0.0             ## a floating body's height above its shadow, art px
+var gold := false           ## M71b (the Gold module): the sprite in the gold ramp
+## M71b: what the ring under the player is: &"dash" (ready / cooling), or &"cells" (Slow
+## motion's meter, set by the game each frame with ring_v and ring_active).
+var ring := &"dash"
+var ring_v := 1.0
+var ring_active := false
 var _flash := 0.0
 var _hit := 0.0
 var _flip := false
@@ -66,11 +72,11 @@ func _process(delta: float) -> void:
 		&"enemy":
 			_enemy_frame(body, k)
 		&"pickup":
-			_frame = k % KitArt.frames(look)
-			lift = [0.0, 2.0, 3.0, 1.0][k % 4] if look == "bit" else 1.0
+			_frame = k % _frames()
+			lift = [0.0, 2.0, 3.0, 1.0][k % 4] if look != "heart" else 1.0
 		_:
 			_frame = k % 2
-	var key := "%s|%d|%d|%d|%d" % [look, _frame, int(_flash > 0.0), int(_flip), int(_dash_ready() * 44.0)]
+	var key := "%s|%d|%d|%d|%d|%d" % [look, _frame, int(_flash > 0.0), int(_flip), int(_dash_ready() * 44.0), int(gold)]
 	if key != _key or mode == &"player":
 		_key = key
 		queue_redraw()
@@ -118,8 +124,30 @@ func _dash_ready() -> float:
 	return clampf(1.0 - left / maxf(Tuning.dash_cooldown, 0.001), 0.0, 1.0)
 
 
+func _frames() -> int:
+	return 2 if look == "xp" else KitArt.frames(look)
+
+
+func _size() -> Vector2i:
+	return Vector2i(9, 9) if look == "xp" else KitArt.size(look)
+
+
+## The frame to draw: the kit's, a Level-up gem, or the frame gilded.
+func _tex() -> Texture2D:
+	if look == "xp":
+		var f := _frame % 2
+		return KitArt.tex_of("xp|%d" % f, func() -> KitBuf: return KitCard.xp_gem(f))
+	if gold and _flash <= 0.0:
+		var name := look
+		var frame := _frame
+		var flip := _flip
+		return KitArt.tex_of("gold|%s|%d|%d" % [name, frame, int(flip)], func() -> KitBuf:
+			return KitCard.gilded(KitArt.sprite(name, frame, false, flip)))
+	return KitArt.tex(look, _frame, _flash > 0.0, _flip)
+
+
 func _draw() -> void:
-	var tex := KitArt.tex(look, _frame, _flash > 0.0, _flip)
+	var tex := _tex()
 	if tex == null:
 		return
 	var size := tex.get_size() * px
@@ -130,15 +158,22 @@ func _draw() -> void:
 
 
 func _draw_ground() -> void:
-	var w := KitArt.size(look).x
+	var w := _size().x
 	if mode == &"player":
 		var under := KitArt.shadow_tex(roundi(w * 0.8), maxi(3, roundi(w / 5.0)))
 		var us := under.get_size() * PX
 		_shadow.draw_texture_rect(under, Rect2(Vector2(-roundf(us.x / 2.0), ground - roundf(us.y / 2.0)), us), false)
-		var ring := KitArt.tex_of("ring|%d|%d" % [int(_dash_ready() * 44.0), tick() % 15 if _dash_ready() >= 1.0 else 0],
-				func() -> KitBuf: return KitProps.dash_ring(_dash_ready(), tick() % 15))
-		var rs := ring.get_size() * PX
-		_shadow.draw_texture_rect(ring, Rect2(Vector2(-roundf(rs.x / 2.0), ground - roundf(rs.y / 2.0) - PX), rs), false)
+		var ring_tex: Texture2D
+		if ring == &"cells":
+			var v := ring_v
+			var on := ring_active
+			var kk := tick() % 3
+			ring_tex = KitArt.tex_of("cells|%d|%d|%d" % [roundi(v * 5.0), int(on), kk], func() -> KitBuf: return KitCard.cell_ring(v, kk, on))
+		else:
+			ring_tex = KitArt.tex_of("ring|%d|%d" % [int(_dash_ready() * 44.0), tick() % 15 if _dash_ready() >= 1.0 else 0],
+					func() -> KitBuf: return KitProps.dash_ring(_dash_ready(), tick() % 15))
+		var rs := ring_tex.get_size() * PX
+		_shadow.draw_texture_rect(ring_tex, Rect2(Vector2(-roundf(rs.x / 2.0), ground - roundf(rs.y / 2.0) - PX), rs), false)
 		return
 	var sw := roundi(w * 0.8) if mode == &"enemy" else w
 	var sh := maxi(3, roundi(w / 5.0)) if mode == &"enemy" else 3

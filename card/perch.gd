@@ -12,6 +12,7 @@ const BUBBLE_TIME := 2.6
 var mood := KitArt.BLOB_HAPPY
 var line := ""               ## the bubble's line ("" = no bubble)
 var lines_said := 0
+var away := false            ## M71b: it hopped into the room with an offer (the ledge is empty)
 var _mood_left := 0.0
 var _bubble_left := 0.0
 var _then_happy := false
@@ -73,6 +74,8 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var ledge := KitArt.tex_of("ledge", func() -> KitBuf: return KitTower.ledge())
 	draw_texture(ledge, Vector2(-14, 0))
+	if away:
+		return
 	var blob := KitArt.tex("blob", mood)
 	var size := blob.get_size()
 	var bob := 1 if (maxi(_tick, 0) % 4) == 3 else 0

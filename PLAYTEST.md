@@ -1,3 +1,20 @@
+# Next playtest: M71b, the Game Card (PLAN 0.16)
+
+Clear the first fight room: the mascot hops off its ledge with a chip. Walk to it and press **E** to slot the module; walk out a door to say no. Offers come after cleared rooms 1, 3 and 5.
+- **Booster (F).** 6 kills make a pack (3 wait at most); F opens it: pick 1 of up to 3 (1-3 or click).
+- **Level-up.** Enemies drop orange gems; a full bar is a pick for your two weapons.
+- **Time-reload (R).** Weapons have magazines (6, shotgun 4). R reloads early; R again when the marker is in the gold zone is a perfect reload (hot rounds). Outside it jams.
+- **Slow motion (hold Shift / right mouse).** Takes the dash's place. The violet cells under you are the meter.
+- **Gold.** Enemies are gold and tougher; each kill spins the reel (bits, a heart, a rank on a 7, or nothing).
+- **Anticipation.** Pins, the spy's line, the bomb's circle; doors show how many wait behind them.
+- **Pair.** Slow motion + Anticipation light the x2 tab: a kill in slow motion gives meter back.
+- **Full card.** Take a 5th module: the game stops, 1-4 or up / down picks the bay, Enter confirms, Esc cancels.
+- **Dev aid (not shown in the UI).** F1 makes the mascot offer the next module at once. `-- --modules=booster,gold` boots with modules slotted.
+
+One-liners (defaults taken, PLAN 9): offer rhythm 1 / 3 / 5? The TIME x2 bonus? A pack's new weapon replaces the one not in hand? Rank cap 3? Gold's odds and HP x1.5? Slow motion 0.4 for about 2.2 s? E no longer switches weapon?
+
+---
+
 # Next playtest: M71a, the Game Card run's foundation (PLAN 0.16)
 
 The old campaign no longer boots. Start the game: you are in the start room of a 7-room stage, no title, no chat.

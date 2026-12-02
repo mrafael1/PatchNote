@@ -1,0 +1,59 @@
+class_name CardModule
+extends RefCounted
+## M71b (PLAN 0.16): a module of the Game Card: one mechanic, one widget on the tower, one chip
+## in its bay, one tag. A module does nothing until it is slotted (GameCard.slot_in calls
+## on_slot) and stops doing it when ejected (on_eject). The rule of an eject: what the module
+## GAVE stays (ranks, weapons, hearts), what it DOES stops. Everything here is a no-op; a module
+## overrides the hooks it needs.
+
+var id := ""
+var tag := ""
+var title := ""
+var game: CardGame          ## the run it is slotted in
+var slot := -1              ## its bay, 0..3 (-1: not slotted)
+
+
+func on_slot() -> void:
+	pass
+
+
+func on_eject() -> void:
+	pass
+
+
+## A room was entered (its enemies are on their way in).
+func on_room_entered(_room: StageRoom) -> void:
+	pass
+
+
+func on_room_cleared(_room: StageRoom) -> void:
+	pass
+
+
+func on_enemy_spawned(_enemy: Node) -> void:
+	pass
+
+
+## The player killed an enemy.
+func on_kill(_enemy: Node, _info: DamageInfo) -> void:
+	pass
+
+
+## An action was pressed this tick (&"open_pack", &"reload", &"interact").
+func on_action(_action: StringName) -> void:
+	pass
+
+
+## One physics tick of unpaused play.
+func tick(_delta: float) -> void:
+	pass
+
+
+## True for a module that takes the dash's place (the dash is locked while it is slotted).
+func replaces_dash() -> bool:
+	return false
+
+
+## What its widget shows now (KitCard.widget reads it). Plain values only.
+func widget_state() -> Dictionary:
+	return {}

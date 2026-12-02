@@ -44,6 +44,10 @@ var launch := {}
 ## Runtime only, never saved: power stays in the session.
 var parts := {}
 var mag_bonus := 0
+## M71b (PLAN 0.16, the Time-reload module): a magazine and a reload time the Game Card lends a
+## weapon whose def has none (0: none, exactly the old weapon). Runtime only, never saved.
+var card_mag := 0
+var card_reload_s := 0.0
 
 ## M50.4b: the field each item role scales when the def names none.
 const DEFAULT_FIELDS := {&"haste": &"cooldown", &"might": &"damage", &"area": &"blast_radius"}
@@ -60,6 +64,8 @@ func _init(p_def: WeaponDef = null, p_rank := 1, p_curve: StringName = &"classic
 
 ## M68: the rounds in a full load (the def's magazine plus the run's bonus).
 func magazine() -> int:
+	if def != null and def.magazine <= 0 and card_mag > 0:
+		return card_mag
 	return def.magazine + mag_bonus if def != null and def.magazine > 0 else 0
 
 
@@ -84,7 +90,7 @@ func id() -> StringName:
 
 ## M47.6d1: a magazine weapon (the revolver).
 func has_magazine() -> bool:
-	return def.magazine > 0
+	return def.magazine > 0 or card_mag > 0
 
 
 ## M47.6d1: empty and reloading (a magazine weapon only).
@@ -98,10 +104,25 @@ func spend_round() -> void:
 		return
 	mag_left = maxi(0, mag_left - 1)
 	if mag_left == 0:
-		reload_left = float(value(&"reload_s"))
-		reload_total = reload_left
-		reload_ticks = 0
-		reload_try = &""
+		start_reload()
+
+
+## The seconds a reload of this weapon takes (M71b: the card's when it lent the magazine).
+func reload_seconds() -> float:
+	return card_reload_s if def.magazine <= 0 and card_mag > 0 else float(value(&"reload_s"))
+
+
+## M71b: the reload begins (the last round spent, or the Time-reload module's R on a load that
+## is not full). False when there is no magazine, it is full, or it already reloads.
+func start_reload() -> bool:
+	if not has_magazine() or reloading() or mag_left >= magazine():
+		return false
+	mag_left = 0
+	reload_left = reload_seconds()
+	reload_total = reload_left
+	reload_ticks = 0
+	reload_try = &""
+	return true
 
 
 ## M47.6d1: `delta` game seconds of reload; full again when it runs out. M69a: one tick more of it.

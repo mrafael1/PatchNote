@@ -209,8 +209,9 @@ func test_an_uncleared_room_respawns_its_whole_list() -> void:
 
 func test_bits_are_counted_and_the_exit_ends_the_run() -> void:
 	await _boot()
-	EventBus.pickup_taken.emit(&"gem", &"")
-	EventBus.pickup_taken.emit(&"gem", &"")
+	EventBus.pickup_taken.emit(&"gem", CardGame.BIT)
+	EventBus.pickup_taken.emit(&"gem", CardGame.BIT)
+	EventBus.pickup_taken.emit(&"gem", &"")   # M71b: a Level-up gem is not a bit
 	assert_eq(game.bits, 2)
 	assert_eq(game.ended, &"")
 	game.enter_room(game.stage.exit, "n")

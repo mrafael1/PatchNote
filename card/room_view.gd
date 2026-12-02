@@ -11,6 +11,8 @@ var room: StageRoom
 ## What each door of the shown room looks like: side -> "open" (the default), "locked" or
 ## "boss". M71a never locks one; M71c's key door will.
 var door_kinds := {}
+## M71b (the Anticipation module): the stage whose rooms the door signs read (null: no signs).
+var signs: Stage
 var _tex: Texture2D
 var _racks: Array[int] = []
 var _baked := {}      ## room index -> [Texture2D, racks]
@@ -40,6 +42,29 @@ func show_room(p_room: StageRoom) -> void:
 ## True once the shown room's doors wear the cleared light.
 func doors_lit() -> bool:
 	return room != null and room.cleared
+
+
+## Where a door's sign hangs (art px, the sign's top-left): on the floor beside the door.
+static func sign_pos(side: String) -> Vector2:
+	var gap := StageRoom.door_gap(side)
+	var a := gap.position / PX
+	var b := gap.end / PX
+	match side:
+		"n":
+			return Vector2(b.x + 4, b.y + 3)
+		"s":
+			return Vector2(b.x + 4, a.y - 16)
+		"w":
+			return Vector2(b.x + 3, a.y - 16)
+	return Vector2(a.x - 25, a.y - 16)
+
+
+## What a door's sign says: {count, safe, kind} ({} without Anticipation).
+func sign_of(side: String) -> Dictionary:
+	if signs == null or room == null or not room.doors.has(side):
+		return {}
+	var behind := signs.rooms[room.doors[side]]
+	return {"count": behind.spawns.size(), "safe": behind.cleared or behind.spawns.is_empty(), "kind": behind.kind}
 
 
 func _build_walls() -> void:
@@ -99,6 +124,11 @@ func _draw() -> void:
 		var kind: String = door_kinds.get(side, "open")
 		var tex := KitArt.tex_of("door|%s|%s" % [side, kind], func() -> KitBuf: return KitArt.door(side, kind))
 		draw_texture_rect(tex, Rect2(Vector2(KitArt.door_pos(side, StageRoom.cols, StageRoom.rows)) * PX, tex.get_size() * PX), false)
+		if signs != null:
+			var behind := signs.rooms[room.doors[side]]
+			var sign_tex := KitArt.tex_of("sign|%d|%d|%s" % [behind.spawns.size(), int(behind.cleared), behind.kind], func() -> KitBuf:
+				return KitCard.door_sign(behind.spawns.size(), behind.cleared or behind.spawns.is_empty(), behind.kind))
+			draw_texture_rect(sign_tex, Rect2(sign_pos(side) * PX, sign_tex.get_size() * PX), false)
 		if room.cleared and kind == "open":
 			var f := (k / 2) % 3
 			var lit := KitArt.tex_of("lit|%s|%d" % [side, f], func() -> KitBuf:

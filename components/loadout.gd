@@ -111,7 +111,7 @@ func current() -> Weapon:
 ## No path and the active weapon is the pistol at rank 1: today's gun, today's call.
 func legacy_pistol() -> bool:
 	var w := current()
-	return Weapon._no_path() and w != null and w.def.id == PISTOL and w.rank == 1
+	return Weapon._no_path() and w != null and w.def.id == PISTOL and w.rank == 1 and w.card_mag <= 0
 
 
 func try_fire(dir: Vector2, auto := false) -> bool:
