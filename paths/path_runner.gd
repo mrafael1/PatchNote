@@ -242,6 +242,9 @@ var _still_tick := -1
 ## M64.4: the tick of the last pick (the flow's gap between two pick panels, _gap_ok()).
 var _last_pick_tick := -1000000
 var _open_req := false           ## M50.6: open_pack() was asked (read on the next tick)
+## M64.17: the open was asked (the key, the dock's button) while the AI's paced line held the pick:
+## it is kept, and the pack opens on the first tick it may (the press is not lost).
+var _open_held := false
 ## M50.2b: full-hand gives waiting for their give step ({id, rank}, in cue order).
 var _gives: Array[Dictionary] = []
 var _misfuse_end_tick := -1      ## M50.2b: the tick the misfuse ended (the give step waits a tick)
@@ -463,6 +466,8 @@ func tiers_waiting() -> PackedInt32Array:
 ## M50.6: asks for the top pack of the stack (the open_pack action; tests). It opens on the
 ## next physics tick if it may. False with no pack stacked or when nothing may open now.
 func open_pack() -> bool:
+	if pack_stack() > 0 and _line_holds():
+		_open_held = true   # M64.17: kept until the AI's line is over
 	if pack_stack() <= 0 or not can_open_now():
 		return false
 	_open_req = true
@@ -1293,13 +1298,28 @@ func _physics_process(_delta: float) -> void:
 	if not asked and is_instance_valid(p):
 		var input := p.get(&"input") as PlayerInput
 		asked = input != null and input.open_pack_pressed
+	# M64.17 (owner: the pack never opened): a press during the AI's paced line was dropped, with the
+	# dock's OPEN lit. It is kept now and opens the stack when the line is over.
+	if _want <= 0 or not pack_path():
+		_open_held = false
+	elif asked and _line_holds():
+		_open_held = true
+	elif _open_held:
+		asked = true
 	# M50.2b: a waiting give step opens first (never on the misfuse's last tick), then packs.
 	if not _gives.is_empty() and not _opening and _tick > _misfuse_end_tick and can_open_now():
 		_opening = true
 		_open_give.call_deferred()
 	elif _want > 0 and asked and not _opening and can_open_now() and _gap_ok():
 		_opening = true
+		_open_held = false
 		_open_offer.call_deferred()
+
+
+## M64.17: the AI's paced line is what holds a pick now (can_open_now()'s M63c wait).
+func _line_holds() -> bool:
+	var runner: SessionRunner = game.get(&"session_runner") if game != null else null
+	return runner != null and runner.speaking()
 
 
 ## M64.4 (the flow review's D1): in a flow chapter (the genre's show) the next pack or level-up
