@@ -1,15 +1,22 @@
 class_name StageRoom
 extends RefCounted
-## M71a (PLAN 0.16): one room of a stage. One room is one screen: COLS x ROWS tiles of
+## M71a (PLAN 0.16): one room of a stage. One room is one screen: cols x rows tiles of
 ## Tuning.TILE, row 0 the north wall cap, row 1 its brick face, the last row and the first and
 ## last columns the wall caps. Built by StageGen from the seed; `visited` and `cleared` are the
 ## run's own state.
 
-const COLS := 27
-const ROWS := 18
+const BASE_COLS := 27               ## the 534 x 300 frame's room (a 1602 x 900 window)
+const BASE_ROWS := 18
+const MIN_COLS := 21
+const MIN_ROWS := 15
 const START := "start"
 const NORMAL := "normal"
 const EXIT := "exit"
+
+## The room's size in tiles: every room of a run has it. The run sets it once at boot from the
+## art frame the screen gives (CardGame.frame_for); a stage is built for one size.
+static var cols := BASE_COLS
+static var rows := BASE_ROWS
 
 var index := 0
 var cell := Vector2i.ZERO          ## its place on the stage grid (the minimap's)
@@ -24,6 +31,16 @@ var visited := false
 var cleared := false
 
 
+static func set_size(p_cols: int, p_rows: int) -> void:
+	cols = maxi(MIN_COLS, p_cols)
+	rows = maxi(MIN_ROWS, p_rows)
+
+
+## The room in art px.
+static func art_size() -> Vector2i:
+	return Vector2i(cols, rows) * 16
+
+
 ## A tile's centre in world px.
 static func tile_center(col: int, row: int) -> Vector2:
 	return Vector2((col + 0.5) * Tuning.TILE, (row + 0.5) * Tuning.TILE)
@@ -31,15 +48,15 @@ static func tile_center(col: int, row: int) -> Vector2:
 
 ## The floor: everything inside the walls, in world px.
 static func floor_rect() -> Rect2:
-	return Rect2(Tuning.TILE, 2 * Tuning.TILE, (COLS - 2) * Tuning.TILE, (ROWS - 3) * Tuning.TILE)
+	return Rect2(Tuning.TILE, 2 * Tuning.TILE, (cols - 2) * Tuning.TILE, (rows - 3) * Tuning.TILE)
 
 
 static func door_col() -> int:
-	return COLS / 2 - 1
+	return cols / 2 - 1
 
 
 static func door_row() -> int:
-	return (ROWS + 1) / 2 - 1
+	return (rows + 1) / 2 - 1
 
 
 ## A door's opening in the wall, in world px (two tiles wide, as deep as its wall).
@@ -49,10 +66,10 @@ static func door_gap(side: String) -> Rect2:
 		"n":
 			return Rect2(door_col() * t, 0, 2 * t, 2 * t)
 		"s":
-			return Rect2(door_col() * t, (ROWS - 1) * t, 2 * t, t)
+			return Rect2(door_col() * t, (rows - 1) * t, 2 * t, t)
 		"w":
 			return Rect2(0, door_row() * t, t, 2 * t)
-	return Rect2((COLS - 1) * t, door_row() * t, t, 2 * t)
+	return Rect2((cols - 1) * t, door_row() * t, t, 2 * t)
 
 
 ## Where the player stands after coming in through `side`: just inside that door.
@@ -97,8 +114,8 @@ func leaving_side(pos: Vector2) -> String:
 ## blocks and the floor props.
 func wall_rects() -> Array[Rect2]:
 	var t := Tuning.TILE
-	var w := COLS * t
-	var h := ROWS * t
+	var w := cols * t
+	var h := rows * t
 	var out: Array[Rect2] = []
 	_wall(out, "n", Rect2(0, 0, w, 2 * t))
 	_wall(out, "s", Rect2(0, h - t, w, t))

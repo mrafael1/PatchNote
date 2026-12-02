@@ -1,7 +1,7 @@
 extends SceneTree
 ## M71a: windowed captures of the Game Card run (PLAN 0.16), for the builder to look at.
 ##
-##   godot --path . -s tools/card_shots.gd -- [out_dir] [--seed=N]
+##   godot --path . -s tools/card_shots.gd -- [out_dir] [--seed=N] [--size=WxH | --fullscreen]
 ##
 ## Real window at 1602 x 900 (3 screen px per art px). Never opens the save (the run scene
 ## does not). Shots: 1_start, 2_fight, 3_cleared, 4_next_room, 5_tower (a crop), 6_end.
@@ -48,8 +48,21 @@ func _run() -> void:
 		elif not a.begins_with("--"):
 			_dir = a
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir))
-	DisplayServer.window_set_size(Vector2i(1602, 900))
-	await process_frame
+	var size := Vector2i(1602, 900)
+	var fullscreen := false
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--size="):
+			var parts := a.trim_prefix("--size=").split("x")
+			size = Vector2i(int(parts[0]), int(parts[1]))
+		elif a == "--fullscreen":
+			fullscreen = true
+	if fullscreen:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	else:
+		DisplayServer.window_set_size(size)
+	for i in 6:
+		await process_frame
+	print("[card_shots] window %s mode %d screen %s" % [root.size, DisplayServer.window_get_mode(), DisplayServer.screen_get_size()])
 	load("res://card/card_game.gd").next_seed = seed_n
 	_game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
 	root.add_child(_game)
@@ -57,6 +70,14 @@ func _run() -> void:
 	await _wait(30)
 	print("[card_shots] seed %d\n%s" % [seed_n, _game.stage.text()])
 	await _shot("1_start")
+	# The aim: put the cursor on a known world point and read what the player would aim at.
+	var want := Vector2(900, 300)
+	var screen: Vector2 = root.get_canvas_transform() * want
+	Input.warp_mouse(screen)
+	await _wait(6)
+	var got: Vector2 = _game.player.get_global_mouse_position()
+	print("[card_shots] aim: cursor at screen %s for world %s, the player reads %s (off by %.2f); art %s k %d room %dx%d" % [screen, want, got,
+			got.distance_to(want), _game.art, _game.k, _game.room_view.room.cols, _game.room_view.room.rows])
 	root.get_node("RunState").invincible = true
 	var side: String = _game.room().doors.keys()[0]
 	await _through(side)
@@ -75,7 +96,7 @@ func _run() -> void:
 		_kill(e)
 	await _wait(40)
 	var image := await _shot("3_cleared")
-	var tower := image.get_region(Rect2i(0, 0, 130 * 3, 900))
+	var tower := image.get_region(Rect2i(0, 0, mini(130 * 3, image.get_width()), image.get_height()))
 	tower.save_png("%s/5_tower.png" % _dir)
 	# On to a room not seen yet when there is one, else back.
 	var next := ""

@@ -6,13 +6,14 @@ extends Node2D
 ## empty in M71a: M71b's widgets and chips land on KitTower.mount_rect / bay_rect.
 
 var loadout: Loadout
+var height := 300   ## the art frame's height (the game sets it before the tower enters the tree)
 var _base: Texture2D
 var _tick := -1
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_base = KitArt.tex_of("tower|base", func() -> KitBuf: return KitTower.base())
+	_base = KitArt.tex_of("tower|base|%d" % height, func() -> KitBuf: return KitTower.base(height))
 
 
 ## The parts a test (and M71b) can ask for: the weapon card slots and the four bays.

@@ -5,10 +5,10 @@ extends Node2D
 ## ones, the ones not seen yet). Presentation only: it reads the player's Health, the run's
 ## bits and the stage.
 
-const VIEW_W := 432
 const HEARTS_AT := Vector2i(9, 9)
 const MAP_MARGIN := Vector2i(21, 9)   ## from the view's top-right, clear of the wall corner
 
+var view_w := 432                     ## the room's width in art px (the game sets it)
 var health: Health
 var stage: Stage
 var current := 0
@@ -41,7 +41,7 @@ func room_state(i: int) -> String:
 
 func map_origin() -> Vector2i:
 	var sz := KitProps.minimap_size(Stage.GRID.x, Stage.GRID.y)
-	return Vector2i(VIEW_W - MAP_MARGIN.x - sz.x, MAP_MARGIN.y)
+	return Vector2i(view_w - MAP_MARGIN.x - sz.x, MAP_MARGIN.y)
 
 
 func _process(_delta: float) -> void:

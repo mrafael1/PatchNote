@@ -5,15 +5,20 @@ extends Node2D
 ## existing player, weapons and enemies; the machine around the view (the left tower, the
 ## hearts, bits and minimap in the view, the mascot on its ledge).
 ##
-## The art grid is 534 x 300 (tower 102, view 432); the window shows it at a whole number of
-## screen px per art px (K), so the root's content scaling is switched off while this scene
+## The art frame is between 534 x 300 (the mockup: 3 screen px per art px in a 1602 x 900
+## window) and 640 x 360 (3 px on a 1920 x 1080 screen): frame_for(the screen) picks it once at
+## boot, and the room takes what the frame gives beyond the tower (27 x 18 tiles to 33 x 21).
+## The window shows the frame at a whole number of screen px per art px (k), centred, the
+## case's dark tone around it; the root's content scaling is switched off while this scene
 ## lives and put back when it leaves. The world keeps Tuning.TILE = 48 = 16 art px x 3.
+## A real boot is borderless fullscreen (`-- --windowed` for a window; F11 or Alt+Enter swaps).
 ##
 ## The save is never opened here (SaveGame stays inert): every run is a fresh start.
 
-const ART := Vector2i(534, 300)
+const ART_MIN := Vector2i(534, 300)
+const ART_MAX := Vector2i(640, 360)
 const TOWER_W := 102
-const ROOM_AT := Vector2i(102, 6)      ## the room's top-left on the art grid
+const BAR_MIN := 6                     ## the case bar above and under the room, at least
 const WORLD_PX := 3.0                  ## world px per art px
 const PLAYER_SCENE := preload("res://entities/player.tscn")
 const PICKUP_SCENE := preload("res://entities/pickup.tscn")
@@ -21,6 +26,8 @@ const DOOR := &"door"
 const END := &"end"
 
 static var next_seed := 0              ## a test or a tool sets the run's seed (0: from the clock)
+static var force_art := Vector2i.ZERO  ## a test or a tool sets the art frame (ZERO: from the screen)
+static var _window_set := false        ## the window mode is chosen once, at the first boot
 
 var stage: Stage
 var current := 0
@@ -36,6 +43,8 @@ var hud: ViewHud
 var perch: Perch
 var camera: Camera2D
 var k := 1                             ## screen px per art px
+var art := ART_MIN                     ## the art frame this run was built for
+var room_at := Vector2i(102, 6)        ## the room's top-left on the art frame
 var _ui: Node2D
 var _veil: ColorRect
 var _end: Node2D
@@ -52,8 +61,22 @@ func _ready() -> void:
 	var root := get_tree().root
 	_prev_scale = [root.content_scale_mode, root.content_scale_aspect, root.content_scale_size]
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
-	if Settings.window_applies() and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
-		_fit_window()
+	var target := Vector2i(root.size)
+	var args := OS.get_cmdline_user_args()
+	if Settings.window_applies() and not _window_set:
+		_window_set = true
+		# A real boot: borderless fullscreen, unless a window was asked for. Nothing is saved.
+		if "--windowed" in args:
+			art = ART_MIN
+			target = _fit_window()
+		else:
+			target = DisplayServer.screen_get_size()
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	art = frame_for(target) if force_art == Vector2i.ZERO else force_art.clamp(ART_MIN, ART_MAX)
+	var tiles := room_tiles(art)
+	StageRoom.set_size(tiles.x, tiles.y)
+	var room_px := StageRoom.art_size()
+	room_at = Vector2i(TOWER_W + (art.x - TOWER_W - room_px.x) / 2, (art.y - room_px.y) / 2)
 	RenderingServer.set_default_clear_color(KitArt.c("ink", 0))
 	var seed_n := next_seed
 	next_seed = 0
@@ -77,13 +100,40 @@ func _exit_tree() -> void:
 	RunState.world = null
 
 
-## The biggest whole-pixel window the screen holds (3 screen px per art px when it fits).
-func _fit_window() -> void:
+## The art frame a screen (or window) of `size` px gets: its size over the largest whole scale
+## that still shows the mockup's 534 x 300, kept between ART_MIN and ART_MAX.
+## 1920 x 1080 -> 640 x 360 at 3; 1602 x 900 -> 534 x 300 at 3; 2560 x 1440 -> 640 x 360 at 4.
+static func frame_for(size: Vector2i) -> Vector2i:
+	var scale_n := maxi(1, mini(size.x / ART_MIN.x, size.y / ART_MIN.y))
+	return (size / scale_n).clamp(ART_MIN, ART_MAX)
+
+
+## The room, in tiles, an art frame holds right of the tower and between the case bars.
+static func room_tiles(frame: Vector2i) -> Vector2i:
+	return Vector2i((frame.x - TOWER_W) / KitArt.T, (frame.y - 2 * BAR_MIN) / KitArt.T)
+
+
+## The biggest whole-pixel window of the run's art frame the screen holds (3 px at most).
+func _fit_window() -> Vector2i:
 	var screen := DisplayServer.screen_get_usable_rect()
-	var fit := mini((screen.size.x - 16) / ART.x, (screen.size.y - 48) / ART.y)
-	var size := ART * clampi(fit, 1, 3)
+	var fit := mini((screen.size.x - 16) / art.x, (screen.size.y - 48) / art.y)
+	var size := art * clampi(fit, 1, 3)
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	DisplayServer.window_set_size(size)
 	DisplayServer.window_set_position(screen.position + (screen.size - size) / 2)
+	return size
+
+
+func toggle_fullscreen() -> void:
+	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	else:
+		_fit_window()
+
+
+## The world point under a screen point (what the mouse aims at).
+func screen_to_world(p: Vector2) -> Vector2:
+	return (p - _ui.position - Vector2(room_at * k)) * WORLD_PX / k
 
 
 func _build(seed_n: int) -> void:
@@ -139,31 +189,44 @@ func _build(seed_n: int) -> void:
 	_ui.name = "Art"
 	_ui.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	layer.add_child(_ui)
+	var room_px := StageRoom.art_size()
+	var view_w := art.x - TOWER_W
+	# The case around the room: its side strips, then the bars above and under it.
+	for x: int in [TOWER_W, room_at.x + room_px.x]:
+		var strip := ColorRect.new()
+		strip.color = KitArt.c("brick", 0)
+		strip.position = Vector2(x, 0)
+		strip.size = Vector2(maxi(0, room_at.x - TOWER_W if x == TOWER_W else art.x - x), art.y)
+		strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_ui.add_child(strip)
 	for top: bool in [true, false]:
+		var bar_h := room_at.y if top else art.y - room_at.y - room_px.y
 		var bar := Sprite2D.new()
 		bar.centered = false
-		bar.texture = KitArt.tex_of("bar|%d" % int(top), func() -> KitBuf: return KitTower.frame_bar(ART.x - TOWER_W, top))
-		bar.position = Vector2(TOWER_W, 0 if top else ART.y - 6)
+		bar.texture = KitArt.tex_of("bar|%d|%d|%d" % [int(top), view_w, bar_h], func() -> KitBuf: return KitTower.frame_bar(view_w, top, bar_h))
+		bar.position = Vector2(TOWER_W, 0 if top else art.y - bar_h)
 		_ui.add_child(bar)
 	hud = ViewHud.new()
 	hud.name = "Hud"
-	hud.position = Vector2(TOWER_W, 0)
+	hud.view_w = room_px.x
+	hud.position = Vector2(room_at.x, room_at.y - BAR_MIN)
 	hud.health = health
 	hud.stage = stage
 	_ui.add_child(hud)
 	_veil = ColorRect.new()
 	_veil.color = KitArt.alpha(KitArt.c("ink", 0), 0.0)
-	_veil.position = Vector2(ROOM_AT)
-	_veil.size = Vector2(ART.x - TOWER_W, StageRoom.ROWS * KitArt.T)
+	_veil.position = Vector2(room_at)
+	_veil.size = Vector2(room_px)
 	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(_veil)
 	tower = Tower.new()
 	tower.name = "Tower"
 	tower.loadout = loadout
+	tower.height = art.y
 	_ui.add_child(tower)
 	perch = Perch.new()
 	perch.name = "Perch"
-	perch.position = Vector2(KitTower.PERCH)
+	perch.position = Vector2(room_at + Vector2i(0, room_px.y) + KitTower.PERCH)
 	_ui.add_child(perch)
 	_end = Node2D.new()
 	_end.name = "End"
@@ -175,15 +238,15 @@ func _build(seed_n: int) -> void:
 
 func _layout() -> void:
 	var size := Vector2i(get_tree().root.size)
-	k = maxi(1, mini(size.x / ART.x, size.y / ART.y))
-	var origin := Vector2i((size.x - ART.x * k) / 2, (size.y - ART.y * k) / 2)
+	k = maxi(1, mini(size.x / art.x, size.y / art.y))
+	var origin := Vector2i((size.x - art.x * k) / 2, (size.y - art.y * k) / 2)
 	if _ui == null:
 		return
 	_ui.position = Vector2(origin)
 	_ui.scale = Vector2(k, k)
 	var zoom := k / WORLD_PX
 	camera.zoom = Vector2(zoom, zoom)
-	camera.position = -Vector2(origin + ROOM_AT * k) / zoom
+	camera.position = -Vector2(origin + room_at * k) / zoom
 	_bars.queue_redraw()
 
 
@@ -191,7 +254,7 @@ func _layout() -> void:
 func _draw_bars() -> void:
 	var size := Vector2(get_tree().root.size)
 	var a := _ui.position
-	var b := a + Vector2(ART * k)
+	var b := a + Vector2(art * k)
 	var col := KitArt.c("ink", 0)
 	_bars.draw_rect(Rect2(0, 0, size.x, a.y), col)
 	_bars.draw_rect(Rect2(0, b.y, size.x, size.y - b.y), col)
@@ -267,6 +330,11 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var key := event as InputEventKey
+		if key.keycode == KEY_F11 or (key.keycode == KEY_ENTER and key.alt_pressed):
+			toggle_fullscreen()
+			return
 	if ended != &"":
 		if event.is_action_pressed(&"jump") or event.is_action_pressed(&"reload") \
 				or (event is InputEventKey and event.pressed and (event as InputEventKey).keycode == KEY_ENTER):
@@ -307,8 +375,8 @@ func _draw_end() -> void:
 		for i in rows.size():
 			KitArt.text(b, String(rows[i]), (w - KitArt.text_width(String(rows[i]))) / 2, 28 + i * 10, KitArt.c("bone", 4))
 		return b)
-	_end.draw_rect(Rect2(Vector2(ROOM_AT), Vector2(ART.x - TOWER_W, StageRoom.ROWS * KitArt.T)), KitArt.alpha(KitArt.c("ink", 0), 0.55))
-	_end.draw_texture(buf, Vector2(TOWER_W + (ART.x - TOWER_W - w) / 2, (ART.y - h) / 2))
+	_end.draw_rect(Rect2(Vector2(room_at), Vector2(StageRoom.art_size())), KitArt.alpha(KitArt.c("ink", 0), 0.55))
+	_end.draw_texture(buf, Vector2(TOWER_W + (art.x - TOWER_W - w) / 2, (art.y - h) / 2))
 
 
 # --- what the run reacts to ------------------------------------------------------------------

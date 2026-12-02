@@ -4,11 +4,11 @@ extends RefCounted
 ## weapon bay and its two weapon cards (gun drawing, key cap, rank pips, rounds tray, active or
 ## held), the Game Card board with its four units (a bare widget mount, three traces and the
 ## chip's bay on the room side), the pair rail, the board furniture, the brass trim, the frame
-## bars above and under the view and the mascot's ledge. Art px; the tower is 102 x 300.
+## bars above and under the view and the mascot's ledge. Art px; the tower is 102 wide and as
+## tall as the art frame (300 in the mockup; a taller frame adds plain board under bay 4).
 ## Presentation only. The board is live: lights(t) lists the pixels that flicker.
 
 const W := 102
-const H := 300
 const UNITS := 4
 const WY0 := 66        ## the first unit's top
 const PITCH := 57
@@ -22,7 +22,7 @@ const WW := 64         ## a widget mount
 const WH := 44
 const BAY_W := 28
 const BAY_H := 32
-const PERCH := Vector2i(115, 291)    ## the ledge: x its centre, y its top (canvas art px)
+const PERCH := Vector2i(13, -3)      ## the ledge: x its centre, y its top, from the room's bottom-left (art px)
 
 const GUNS := {
 	"pistol": [
@@ -97,7 +97,8 @@ static func _led(g: KitBuf, x: int, y: int, r: Array, on: bool) -> void:
 
 ## Everything of the tower that does not move: the case, the weapon bay's plate, the board with
 ## its four empty units and its furniture, the rail and the trim. Cards and lights go on top.
-static func base() -> KitBuf:
+static func base(H := 300) -> KitBuf:
+	H = maxi(H, 300)
 	var g := KitBuf.new(W, H)
 	var mint := KitArt.ramp("mint")
 	var cyan := KitArt.ramp("cyan")
@@ -110,10 +111,10 @@ static func base() -> KitBuf:
 			g.rect(2 + i, 4 + j, 1, 1, KitArt.BAY_DOT)
 	# The Game Card.
 	var cy := WP_H + 1
-	_plate_c(g, -1, cy, 100, 302 - cy, mint[0], mint[1], KitArt.DEEP, mint[1])
-	for i in 26:
+	_plate_c(g, -1, cy, 100, H + 2 - cy, mint[0], mint[1], KitArt.DEEP, mint[1])
+	for i in 26 * H / 300:
 		var h := KitArt.hash3(i, 3, 17)
-		g.rect(2 + h % 92, cy + 4 + (h >> 8) % (292 - cy), 1 + (h >> 4) % 3, 1, KitArt.BOARD_SPECK)
+		g.rect(2 + h % 92, cy + 4 + (h >> 8) % (H - 8 - cy), 1 + (h >> 4) % 3, 1, KitArt.BOARD_SPECK)
 	_ribbon_v(g, 73, WP_H - 3, cy + 6)
 	screw(g, 2, cy + 2)
 	screw(g, 60, cy + 2)
@@ -132,7 +133,9 @@ static func base() -> KitBuf:
 	_led(g, 52, g1 + 4, mint, false)
 	_led(g, 58, g1 + 4, KitArt.ramp("gold"), false)
 	_ribbon(g, 8, g2 + 1, 54, g2 + 1, 2)
-	_fingers(g, 3, 293, 46, 7)
+	_fingers(g, 3, H - 7, 46, 7)
+	if H >= 340:
+		_spare(g, 300, H - 12)
 	g.rect(4, g3 + 3, 30, 1, mint[1]).rect(4, g3 + 3, 1, 4, mint[1]).rect(33, g3, 1, 4, mint[1])
 	# The pair rail down the room side of the bays.
 	var rx := 95
@@ -148,6 +151,25 @@ static func base() -> KitBuf:
 	for i in range(0, H, 50):
 		g.rect(W - 3, i + 24, 2, 2, KitArt.c("gold", 4)).rect(W - 3, i + 26, 2, 1, k)
 	return g
+
+
+## The board under bay 4 on a taller frame: no bay yet (a fifth may come), only a dashed silk
+## outline where one would sit, its three stub traces, a row of test pads and two screws.
+static func _spare(g: KitBuf, y0: int, y1: int) -> void:
+	var m := KitArt.ramp("mint")
+	var k := KitArt.ink()
+	for i in range(2, 62, 4):
+		g.rect(1 + i, y0, 2, 1, m[1]).rect(1 + i, y1 - 1, 2, 1, m[1])
+	for i in range(2, y1 - y0 - 2, 4):
+		g.rect(1, y0 + i, 1, 2, m[1]).rect(64, y0 + i, 1, 2, m[1])
+	for i in 3:
+		g.rect(70 + i * 7, y0 + 6 + i * 5, 1, y1 - y0 - 10 - i * 5, m[1])
+		g.rect(69 + i * 7, y0 + 5 + i * 5, 3, 3, m[1]).rect(70 + i * 7, y0 + 6 + i * 5, 1, 1, k)
+	for i in 6:
+		g.rect(10 + i * 6, y0 + 10, 4, 4, m[1]).rect(11 + i * 6, y0 + 11, 2, 2, KitArt.c("gold", 2))
+	g.rect(10, y0 + 22, 40, 1, m[1]).rect(49, y0 + 22, 1, 10, m[1]).rect(10, y0 + 22, 1, 6, m[1])
+	screw(g, 4, y0 + 4)
+	screw(g, 58, y1 - 8)
 
 
 ## One empty unit: three idle traces from the mount to the bay, the bare mount, the empty bay.
@@ -422,16 +444,18 @@ static func _key(g: KitBuf, x: int, y: int, ch: String, lit: bool) -> void:
 # --- the frame around the view and the ledge -------------------------------------------------
 
 ## The case bar above (top = true) or under the view, view_w x 6, with its screws.
-static func frame_bar(view_w: int, top: bool) -> KitBuf:
-	var g := KitBuf.new(view_w, 6)
-	g.rect(0, 0, view_w, 6, KitArt.c("brick", 0))
+static func frame_bar(view_w: int, top: bool, bar_h := 6) -> KitBuf:
+	bar_h = maxi(bar_h, 4)
+	var g := KitBuf.new(view_w, bar_h)
+	g.rect(0, 0, view_w, bar_h, KitArt.c("brick", 0))
 	if top:
-		g.rect(0, 5, view_w, 1, KitArt.ink())
+		g.rect(0, bar_h - 1, view_w, 1, KitArt.ink())
 	else:
 		g.rect(0, 0, view_w, 1, KitArt.ink()).rect(0, 1, view_w, 1, KitArt.c("brick", 1))
-	for i in 10:
-		if top or i > 0:
-			screw(g, 48 + i * 40, 1 if top else 2)
+	var sy := (bar_h - 3) / 2 + (0 if top else 1)
+	for x in range(48, view_w - 8, 40):
+		if top or x > 48:
+			screw(g, x, sy)
 	return g
 
 

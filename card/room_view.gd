@@ -28,8 +28,8 @@ func show_room(p_room: StageRoom) -> void:
 	door_kinds.clear()
 	if not _baked.has(room.index):
 		var sides: Array = room.doors.keys()
-		var buf := KitArt.room(StageRoom.COLS, StageRoom.ROWS, sides, room.blocks, room.salt)
-		var racks := KitProps.dress(buf, StageRoom.COLS, StageRoom.ROWS, sides, room.blocks, room.props, room.salt)
+		var buf := KitArt.room(StageRoom.cols, StageRoom.rows, sides, room.blocks, room.salt)
+		var racks := KitProps.dress(buf, StageRoom.cols, StageRoom.rows, sides, room.blocks, room.props, room.salt)
 		_baked[room.index] = [buf.texture(), racks]
 	_tex = _baked[room.index][0]
 	_racks = _baked[room.index][1]
@@ -98,9 +98,9 @@ func _draw() -> void:
 	for side: String in room.doors:
 		var kind: String = door_kinds.get(side, "open")
 		var tex := KitArt.tex_of("door|%s|%s" % [side, kind], func() -> KitBuf: return KitArt.door(side, kind))
-		draw_texture_rect(tex, Rect2(Vector2(KitArt.door_pos(side, StageRoom.COLS, StageRoom.ROWS)) * PX, tex.get_size() * PX), false)
+		draw_texture_rect(tex, Rect2(Vector2(KitArt.door_pos(side, StageRoom.cols, StageRoom.rows)) * PX, tex.get_size() * PX), false)
 		if room.cleared and kind == "open":
 			var f := (k / 2) % 3
 			var lit := KitArt.tex_of("lit|%s|%d" % [side, f], func() -> KitBuf:
-				return KitProps.door_lit(side, StageRoom.COLS, StageRoom.ROWS, f))
-			draw_texture_rect(lit, Rect2(Vector2(KitProps.door_lit_origin(side, StageRoom.COLS, StageRoom.ROWS)) * PX, lit.get_size() * PX), false)
+				return KitProps.door_lit(side, StageRoom.cols, StageRoom.rows, f))
+			draw_texture_rect(lit, Rect2(Vector2(KitProps.door_lit_origin(side, StageRoom.cols, StageRoom.rows)) * PX, lit.get_size() * PX), false)

@@ -8,6 +8,8 @@ var game: CardGame
 
 func before_each() -> void:
 	RunState.reset(1)
+	StageRoom.set_size(StageRoom.BASE_COLS, StageRoom.BASE_ROWS)
+	CardGame.force_art = CardGame.ART_MIN
 
 
 func after_each() -> void:
@@ -16,6 +18,8 @@ func after_each() -> void:
 	game = null
 	RunState.reset(0)
 	RunState.world = null
+	StageRoom.set_size(StageRoom.BASE_COLS, StageRoom.BASE_ROWS)
+	CardGame.force_art = Vector2i.ZERO
 
 
 func _rng(seed_n: int) -> RandomNumberGenerator:
@@ -48,10 +52,12 @@ func _go(side: String) -> void:
 # --- the stage ---------------------------------------------------------------------------------
 
 func test_same_seed_same_layout_and_spawn_list() -> void:
-	for seed_n in [1, 7, 42, 2026]:
-		var a := StageGen.generate(_rng(seed_n))
-		var b := StageGen.generate(_rng(seed_n))
-		assert_eq(a.text(), b.text(), "seed %d builds one stage" % seed_n)
+	for size: Vector2i in [Vector2i(27, 18), Vector2i(33, 21)]:
+		StageRoom.set_size(size.x, size.y)
+		for seed_n in [1, 7, 42, 2026]:
+			var a := StageGen.generate(_rng(seed_n))
+			var b := StageGen.generate(_rng(seed_n))
+			assert_eq(a.text(), b.text(), "seed %d builds one stage at %s" % [seed_n, size])
 	assert_ne(StageGen.generate(_rng(1)).text(), StageGen.generate(_rng(2)).text(), "another seed, another stage")
 
 
@@ -77,7 +83,9 @@ func test_every_stage_is_seven_connected_rooms_with_one_start_and_one_exit() -> 
 
 
 func test_spawns_sit_on_free_floor_and_only_in_normal_rooms() -> void:
-	for seed_n in range(1, 61):
+	for seed_n in range(1, 121):
+		var big := seed_n > 60   # the second half at the 1080p frame's room
+		StageRoom.set_size(33 if big else 27, 21 if big else 18)
 		var s := StageGen.generate(_rng(seed_n))
 		for r in s.rooms:
 			if r.kind != StageRoom.NORMAL:
@@ -93,6 +101,7 @@ func test_spawns_sit_on_free_floor_and_only_in_normal_rooms() -> void:
 					assert_false(w.grow(8.0).has_point(p), "seed %d: a spawn inside a wall" % seed_n)
 			for side: String in r.doors:
 				for b: Array in r.blocks:
+					assert_true(Rect2i(1, 2, StageRoom.cols - 2, StageRoom.rows - 3).encloses(Rect2i(b[0], b[1], b[2], b[3])), "a block on the floor")
 					var block := Rect2(b[0] * 48.0, b[1] * 48.0, b[2] * 48.0, b[3] * 48.0)
 					assert_false(block.intersects(Rect2(StageRoom.entry_point(side) - Vector2(30, 30), Vector2(60, 60))),
 							"seed %d: a block in front of a door" % seed_n)
@@ -276,12 +285,13 @@ func test_tiles_doors_and_rooms_are_whole_grids() -> void:
 		for kind in KitArt.DOOR_KINDS:
 			assert_gt(KitArt.door(side, kind).count(), 0, "door %s %s" % [side, kind])
 		assert_ne(KitArt.door(side, "open").img.get_data(), KitArt.door(side, "locked").img.get_data())
-		assert_gt(KitProps.door_lit(side, StageRoom.COLS, StageRoom.ROWS, 0).count(), 0, "the cleared light, %s" % side)
+		assert_gt(KitProps.door_lit(side, StageRoom.cols, StageRoom.rows, 0).count(), 0, "the cleared light, %s" % side)
 	var s := StageGen.generate(_rng(7))
 	var r := s.rooms[1]
-	var room := KitArt.room(StageRoom.COLS, StageRoom.ROWS, r.doors.keys(), r.blocks, r.salt)
+	var room := KitArt.room(StageRoom.cols, StageRoom.rows, r.doors.keys(), r.blocks, r.salt)
 	assert_eq(Vector2i(room.w, room.h), Vector2i(432, 288), "27 x 18 tiles of 16")
-	KitProps.dress(room, StageRoom.COLS, StageRoom.ROWS, r.doors.keys(), r.blocks, r.props, r.salt)
+	assert_eq(StageRoom.art_size(), Vector2i(432, 288))
+	KitProps.dress(room, StageRoom.cols, StageRoom.rows, r.doors.keys(), r.blocks, r.props, r.salt)
 	assert_eq(room.count(), 432 * 288)
 	var cells: Array = []
 	var kinds: Array = []
@@ -293,3 +303,46 @@ func test_tiles_doors_and_rooms_are_whole_grids() -> void:
 	assert_ne(a.img.get_data(), b.img.get_data(), "the minimap shows where you are and where you have been")
 	assert_gt(KitProps.dash_ring(1.0, 0).count(), 0)
 	assert_ne(KitProps.dash_ring(1.0, 0).img.get_data(), KitProps.dash_ring(0.3, 0).img.get_data(), "ready and cooling differ")
+
+
+# --- M71a.1: the art frame follows the screen --------------------------------------------------
+
+func test_the_art_frame_and_the_room_follow_the_screen() -> void:
+	assert_eq(CardGame.frame_for(Vector2i(1920, 1080)), Vector2i(640, 360), "1080p: 640 x 360 at 3")
+	assert_eq(CardGame.frame_for(Vector2i(1602, 900)), Vector2i(534, 300), "the mockup's window")
+	assert_eq(CardGame.frame_for(Vector2i(2560, 1440)), Vector2i(640, 360), "1440p: the same frame at 4")
+	assert_eq(CardGame.frame_for(Vector2i(1280, 720)), Vector2i(640, 360))
+	assert_eq(CardGame.frame_for(Vector2i(800, 480)), Vector2i(640, 360), "a small window: the frame at 1")
+	assert_eq(CardGame.frame_for(Vector2i(500, 280)), Vector2i(534, 300), "never under the mockup's frame")
+	assert_eq(CardGame.room_tiles(Vector2i(640, 360)), Vector2i(33, 21))
+	assert_eq(CardGame.room_tiles(Vector2i(534, 300)), Vector2i(27, 18))
+
+
+func test_a_1080p_run_has_a_bigger_room_the_same_tower_and_true_aim() -> void:
+	CardGame.force_art = Vector2i(640, 360)
+	await _boot()
+	assert_eq(Vector2i(StageRoom.cols, StageRoom.rows), Vector2i(33, 21))
+	assert_eq(game.room_view.room, game.room())
+	var room_px := StageRoom.art_size()
+	assert_eq(room_px, Vector2i(528, 336))
+	assert_true(Rect2i(Vector2i(CardGame.TOWER_W, 0), game.art - Vector2i(CardGame.TOWER_W, 0)).encloses(Rect2i(game.room_at, room_px)),
+			"the room sits in the view, right of the tower")
+	assert_eq(game.tower.height, 360)
+	assert_eq(game.tower.bay_count(), 4)
+	assert_eq(KitTower.base(360).h, 360)
+	assert_eq(game.hud.view_w, 528)
+	assert_true(Rect2i(Vector2i.ZERO, room_px).encloses(Rect2i(game.hud.map_origin(), KitProps.minimap_size(Stage.GRID.x, Stage.GRID.y))),
+			"the minimap stays in the view's top-right")
+	# The aim: the screen point of a world point maps back onto it, and it is what the engine
+	# gives the player for the mouse.
+	for p: Vector2 in [Vector2.ZERO, Vector2(700, 400), Vector2(room_px) * 3.0]:
+		var screen: Vector2 = game.get_viewport().get_canvas_transform() * p
+		assert_almost_eq(game.screen_to_world(screen), p, Vector2(0.01, 0.01), "the cursor and the aim point agree")
+	var at_room := game.get_viewport().get_canvas_transform() * Vector2.ZERO
+	assert_almost_eq(at_room, game._ui.position + Vector2(game.room_at * game.k), Vector2(0.01, 0.01), "the world's origin is the room's corner on the frame")
+	# The doors and the way through them follow the room's size.
+	var side: String = game.room().doors.keys()[0]
+	var to: int = game.room().doors[side]
+	await _go(side)
+	assert_eq(game.current, to)
+	assert_true(StageRoom.floor_rect().has_point(game.player.global_position))
