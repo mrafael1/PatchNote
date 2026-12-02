@@ -305,19 +305,34 @@ const BOSS_PHASES: Array[String] = ["", "p1", "p2", "turns"]
 
 static func boss() -> Dictionary:
 	var b: Variant = campaign().get("boss")
-	var out := {"phase": "", "deaths": 0, "help": 0}
+	var out := {"phase": "", "deaths": 0, "help": 0, "pieces": 0, "last": false, "thp": 0}
 	if b is Dictionary:
 		if String((b as Dictionary).get("phase", "")) in BOSS_PHASES:
 			out.phase = String((b as Dictionary).get("phase", ""))
 		out.deaths = maxi(0, int((b as Dictionary).get("deaths", 0)))
 		out.help = clampi(int((b as Dictionary).get("help", 0)), 0, 3)
+		out.pieces = clampi(int((b as Dictionary).get("pieces", 0)), 0, 5)
+		out.last = bool((b as Dictionary).get("last", false))
+		out.thp = clampi(int((b as Dictionary).get("thp", 0)), 0, 3)
 	return out
 
 
 ## M65a: the fight's checkpoint. Writes (inert: memory only).
 static func set_boss(phase: String, deaths: int, help: int) -> void:
+	var was := boss()
 	campaign()["boss"] = {"phase": phase if phase in BOSS_PHASES else "", "deaths": maxi(0, deaths),
-			"help": clampi(help, 0, 3)}
+			"help": clampi(help, 0, 3), "pieces": was.pieces, "last": was.last, "thp": was.thp}
+	write()
+
+
+## M65b: the turns' progress (sparse, additive): the pieces switched on (0-5), the last form
+## reached, the +15 max HP helps taken (0-3). A retry keeps them. Writes.
+static func set_boss_turns(pieces: int, last: bool, thp: int) -> void:
+	var b := boss()
+	b.pieces = clampi(pieces, 0, 5)
+	b.last = last
+	b.thp = clampi(thp, 0, 3)
+	campaign()["boss"] = b
 	write()
 
 
@@ -676,6 +691,11 @@ static func _parse_campaign(src: Dictionary) -> Variant:
 		if bs.get("phase") is String and String(bs.phase) in BOSS_PHASES:
 			out["boss"] = {"phase": bs.phase, "deaths": maxi(0, int(bs.get("deaths", 0))) if _is_number(bs.get("deaths", 0)) else 0,
 					"help": clampi(int(bs.get("help", 0)), 0, 3) if _is_number(bs.get("help", 0)) else 0}
+			if _is_number(bs.get("pieces", 0)):
+				out["boss"]["pieces"] = clampi(int(bs.get("pieces", 0)), 0, 5)
+			out["boss"]["last"] = bs.get("last", false) is bool and bool(bs.get("last", false))
+			if _is_number(bs.get("thp", 0)):
+				out["boss"]["thp"] = clampi(int(bs.get("thp", 0)), 0, 3)
 	if src.has("kills") and _is_number(src.kills) and int(src.kills) > 0:
 		out["kills"] = int(src.kills)
 	# M60a: the last beat finished (sparse).

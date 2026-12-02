@@ -45,6 +45,13 @@ extends Resource
 ## asks it once, with the options not shipped yet; it is answered once every option but one is
 ## shipped (the last one ships with the second pick). answers_in_order() reads the places back.
 @export var series := false
+## M64.16 (owner: no "which one first" choice): the fork is never shown. Each time a chapter would ask
+## it, FlowAsks answers it itself with the first of these ids still on offer (fork_tryout: ARCADE,
+## SURVIVAL, AUTO). Empty: the player is asked, as before.
+@export var auto_order: Array[StringName] = []
+## M64.16 (owner: the enemies and the genre are picked by drag and drop): on the newcomer's road the
+## options are loose pieces dragged into the game cartridge (CartridgePick), not a card row.
+@export var cartridge := false
 
 
 ## The options as changes, in order (unknown ids skipped).
@@ -93,8 +100,22 @@ func answers_in_order() -> Array[Change]:
 ## M64.9 (series): the options not shipped yet, in option order.
 func unplaced() -> Array[Change]:
 	var out: Array[Change] = []
-	for c in changes():
+	for c in placing_order():
 		if not SaveGame.has_shipped(c.id):
+			out.append(c)
+	return out
+
+
+## M64.16: the options in the order they are placed when nobody chooses: `auto_order` first, then the
+## rest in option order.
+func placing_order() -> Array[Change]:
+	var out: Array[Change] = []
+	for id in auto_order:
+		var c := ChangeDB.get_change(id)
+		if c != null and id in options and not out.has(c):
+			out.append(c)
+	for c in changes():
+		if not out.has(c):
 			out.append(c)
 	return out
 

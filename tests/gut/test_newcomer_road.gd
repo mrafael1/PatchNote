@@ -151,8 +151,8 @@ func test_the_whole_road_in_order() -> void:
 			break
 		order.append(s.id)
 		_done(s.id, picks.get(s.id, []))
-	assert_eq(order, [LOOK, ENEMIES, GENRE_HUD, EXPLORE, TRY[0], TRY[1], TRY[2], DOORS, BOSS] as Array[StringName],
-			"M64.15: the genre's spot on the HUD before the tryouts; M68: the doors after the genre; M65a: then the boss")
+	assert_eq(order, [LOOK, GENRE_HUD, ENEMIES, EXPLORE, TRY[0], TRY[1], TRY[2], DOORS, BOSS] as Array[StringName],
+			"M64.16: the genre's slot, then the enemies, then the tryouts; M68: the doors after the genre; M65a: then the boss")
 	assert_eq(CampaignDB.current().id, FINALE, "then the road's end")
 	assert_false(String(GENRE) in (SaveGame.campaign().done as Array), "no G1 on the newcomer's road")
 
@@ -267,42 +267,40 @@ func _to_explore(slot_first := true) -> void:
 		SaveGame.set_campaign_position(CampaignDB.index_of(EXPLORE), EXPLORE)
 
 
-func test_explore_first_then_the_two_left_then_the_last() -> void:
+## M64.16 (owner: no "which one do we explore first"): the tryouts play Arcade, Survival, Auto; each
+## place is taken with no ask.
+func test_the_tryouts_place_themselves_in_order() -> void:
 	_to_explore()
 	assert_eq(CampaignDB.current().id, EXPLORE)
 	var g := await _game(EXPLORE)
-	assert_gt(await _until_open(g), -1, "which one do we explore first?")
-	assert_eq(g.flow_asks.fork.id, &"fork_tryout")
+	var asked: Array[StringName] = []
+	g.flow_asks.ask_opened.connect(func(f: Fork) -> void: asked.append(f.id))
+	for i in 1500:
+		await wait_physics_frames(1)
+		if not g.flow_asks.picks.is_empty():
+			break
 	assert_true(g.session_runner.at_cues_done(), "only once its lines are said")
-	assert_string_contains(g.flow_asks.question_of(g.flow_asks.fork), "explore first")
-	assert_eq(_ids(g.flow_asks.options), [&"try_arsenal", &"try_auto", &"try_survival"] as Array[StringName])
-	assert_true(g.flow_asks.answer_id(&"try_survival"))
-	await wait_physics_frames(2)
+	assert_false(asked.has(&"fork_tryout"), "no question")
 	var picks := g.flow_asks.shipped_picks()
-	assert_eq(_ids(picks), [&"try_survival"] as Array[StringName])
+	assert_eq(_ids(picks), [&"try_arsenal"] as Array[StringName], "arcade first")
 	CampaignDB.complete(CampaignDB.get_session(EXPLORE), picks[0])
 	assert_eq(CampaignDB.current().id, TRY[0])
-	assert_eq(CampaignDB.get_session(TRY[0]).resolve(&"path"), &"survival", "the first tryout is the one picked")
+	assert_eq(CampaignDB.get_session(TRY[0]).resolve(&"path"), &"arsenal", "the first tryout is arcade")
 	g.queue_free()
 	await wait_physics_frames(2)
 	var t := await _game(TRY[0])
-	assert_eq(RunState.live_path(), &"survival")
-	assert_eq(HudStyle.genre_ui(), HudStyle.IN_PANEL, "the genre's UI in the panel, not asked")
+	assert_eq(RunState.live_path(), &"arsenal")
 	assert_false(ChangeDB.get_fork(&"fork_path").is_answered(), "a tryout picks no genre")
 	t.run_loop.goal_clock = 30.0   # past the show's fallback `free` (25 s), under the time limit
 	await wait_physics_frames(5)
-	t.spawner.budget = t.spawner.spawned   # its set spent: the rest of the 15 played out
+	t.spawner.budget = t.spawner.spawned   # its set spent: the rest played out
 	for i in 2400:
 		await wait_physics_frames(1)
 		_kill_all()
-		if t.flow_asks.is_open():
+		if not t.flow_asks.picks.is_empty():
 			break
-	assert_true(t.flow_asks.is_open(), "the first tryout ends on an ask")
-	assert_string_contains(t.flow_asks.question_of(t.flow_asks.fork), "which one next")
-	assert_eq(_ids(t.flow_asks.options), [&"try_arsenal", &"try_auto"] as Array[StringName], "the remaining two")
-	assert_true(t.flow_asks.answer_id(&"try_auto"))
-	await wait_physics_frames(2)
-	assert_eq(_ids(t.flow_asks.shipped_picks()), [&"try_auto", &"try_arsenal"] as Array[StringName], "then the last one")
+	assert_false(asked.has(&"fork_tryout"))
+	assert_eq(_ids(t.flow_asks.shipped_picks()), [&"try_survival", &"try_auto"] as Array[StringName], "then survival, then auto")
 
 
 func test_each_tryout_starts_fresh_with_about_15_enemies() -> void:

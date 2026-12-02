@@ -69,7 +69,7 @@ func _process(_delta: float) -> void:
 	_last_usec = now
 	if is_visible_in_tree():
 		step(dt)
-		if frame != null and bool(frame.layout.get("cam_on_view", false)):
+		if frame != null and (bool(frame.layout.get("cam_on_view", false)) or carried_cam().size.x > 0.0):
 			queue_redraw()   # M64.10: the camera's REC dot blinks here on SIDE
 
 
@@ -94,13 +94,65 @@ func row_step() -> float:
 	return maxf(roundf(7.0 * frame.art()), roundf(text_size() * 21.0 / 22.0))
 
 
+## M64.16 (owner: the bubble follows the mascot while it is positioned): the camera in the player's
+## hand (HudSetup: P2's drag, or a later re-seat), window px; zero size: it is in its seat.
+func carried_cam() -> Rect2:
+	var st: Variant = frame.get(&"setup") if frame != null else null
+	if st == null or not is_instance_valid(st) or not bool((st as Node).call(&"cam_in_hand")):
+		return Rect2()
+	return (st as Node).call(&"cam_rect")
+
+
+## The bubble's largest box (window px): the layout's, or beside the carried camera: on its left, on
+## its right when the screen's left edge is too near, always inside the window.
+func full_rect() -> Rect2:
+	var cap: Rect2 = frame.layout.get("cap", Rect2())
+	var cam := carried_cam()
+	if cam.size.x <= 0.0:
+		return cap
+	var sc: float = frame.s()
+	var size := (Vector2(CabinetLayout.BUBBLE_SIDE_W, CabinetLayout.BUBBLE.y) * sc).round()
+	var gap := roundf(14.0 * sc)
+	var x := cam.position.x - gap - size.x
+	if x < gap:
+		x = cam.end.x + gap
+	var win := get_viewport_rect().size if is_inside_tree() else size * 4.0
+	var y := clampf(cam.position.y + roundf(8.0 * sc), roundf(20.0 * sc), maxf(roundf(20.0 * sc), win.y - size.y - gap))
+	return Rect2(Vector2(x, y).round(), size)
+
+
+## M64.16 (owner: the bubble matches its sentence): the bubble as drawn: as wide as the line's longest
+## row and as tall as its rows (the final line's, sized up front so it does not jump while typing),
+## never under the mood plate's width nor over full_rect(), and anchored on the side its tail is.
+func bubble_rect() -> Rect2:
+	var full := full_rect()
+	if text == "" or full.size.x <= 0.0:
+		return full
+	var sc: float = frame.s()
+	_rows_key()
+	var size := text_size()
+	var widest := 0.0
+	for row in _wrapped:
+		widest = maxf(widest, RailFrame.text_w(row, size))
+	var plate := RailFrame.text_w(host_name(), size) + RailFrame.text_w(String(mood), size) + 14.0 * float(frame.art())
+	var w := clampf(maxf(widest + 18.0 * sc, plate + CabinetLayout.MOOD_OFF.x * 2.0 * sc), 120.0 * sc, full.size.x)
+	var n := clampi(_wrapped.size(), 1, max_rows())
+	var h := minf(full.size.y, roundf((TOP + 6.0) * sc + size * 0.86 + (n - 1) * row_step()))
+	match tail_side():
+		&"down":
+			return Rect2(Vector2(full.position.x, full.end.y - h), Vector2(roundf(w), h))
+		&"right":
+			return Rect2(Vector2(full.end.x - roundf(w), full.position.y), Vector2(roundf(w), h))
+	return Rect2(full.position, Vector2(roundf(w), h))
+
+
 func max_rows() -> int:
-	var bub: Rect2 = frame.layout.get("cap", Rect2())
+	var bub := full_rect()
 	return clampi(int((bub.size.y - (TOP + 6.0) * frame.s() - text_size() * 0.86) / row_step()) + 1, 1, MAX_ROWS)
 
 
 func text_width() -> float:
-	var bub: Rect2 = frame.layout.get("cap", Rect2())
+	var bub := full_rect()
 	return bub.size.x - 15.0 * frame.s()
 
 
@@ -122,11 +174,15 @@ static func wrap_rows(t: String, size: int, width: float) -> PackedStringArray:
 
 ## The rows on screen now: the line's rows cut at the typed characters, the last max_rows()
 ## of them.
-func rows() -> PackedStringArray:
+func _rows_key() -> void:
 	var key := "%s|%d|%d" % [text, text_size(), int(text_width())]
 	if key != _wrap_key:
 		_wrap_key = key
 		_wrapped = wrap_rows(text, text_size(), text_width())
+
+
+func rows() -> PackedStringArray:
+	_rows_key()
 	var out := PackedStringArray()
 	var left := int(_chars)
 	for row in _wrapped:
@@ -144,6 +200,9 @@ func rows() -> PackedStringArray:
 func tail_side() -> StringName:
 	if frame == null:
 		return &"left"
+	var cam := carried_cam()   # M64.16: beside the carried camera, the tail toward it
+	if cam.size.x > 0.0:
+		return &"right" if full_rect().position.x < cam.position.x else &"left"
 	# M64.14: on SIDE and LEFT the camera is in the column beside the bubble's corner.
 	match frame.layout.get("layout", &"bottom"):
 		HudStyle.SIDE, CabinetLayout.NONE:
@@ -164,7 +223,7 @@ func _draw() -> void:
 		return
 	var a: float = frame.art()
 	var sc: float = frame.s()
-	var bub: Rect2 = frame.layout.cap
+	var bub := bubble_rect()
 	if bool(frame.layout.get("cam_on_view", false)) and not bool(frame.call(&"cam_hidden")):   # M64.10: SIDE: the camera in the view's corner
 		frame.call(&"_draw_camera", self)
 		frame.call(&"draw_camera_live", self)
@@ -183,7 +242,7 @@ func _draw() -> void:
 	# The mood plate on the bubble's top edge: the name on gold, the mood on ink.
 	var size := text_size()
 	var font := UiTheme.pixel_font()
-	var at: Vector2 = frame.layout.mood
+	var at: Vector2 = (bub.position + CabinetLayout.MOOD_OFF * sc).round()
 	var who := host_name()
 	var who_w := ceili((RailFrame.text_w(who, size) + 4.0 * a) / a)
 	var text_y := roundf(at.y + (9.0 * a - font.get_height(size)) * 0.5)

@@ -41,4 +41,4 @@ questions = {
 "fork_tryout": "two left. which one next?"
 }
 bump = &"patch"
-after_pick = PackedStringArray("happy: ok. loading it.")
+after_pick = PackedStringArray("happy: that was one. next.")

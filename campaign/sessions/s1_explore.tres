@@ -13,7 +13,7 @@ goal = &"clear"
 goal_value = 1.0
 enemy_total = 0
 face = true
-cues = PackedStringArray("at 0.5: say happy: ok. now the game itself.", "at 3.5: say thinking: i've got three ideas. you play each one, then you pick.")
+cues = PackedStringArray("at 0.5: say happy: ok. now the game itself.", "at 3.5: say thinking: i've got three ideas. you play all three, then you pick.", "at 7: say happy: arcade first. then survival. then auto.")
 flow = true
 beats = PackedStringArray("t1_explore")
 resume = PackedStringArray("happy: you're back. we were picking a game to try.")
@@ -24,4 +24,4 @@ questions = {
 }
 bump = &"patch"
 notes = PackedStringArray("Three games to try")
-after_pick = PackedStringArray("happy: good. loading it.")
+after_pick = PackedStringArray("happy: loading the first one.")

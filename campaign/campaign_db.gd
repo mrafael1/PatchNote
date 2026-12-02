@@ -444,22 +444,47 @@ func next_after(s: SessionDef, shipping: Array[StringName] = []) -> SessionDef:
 	var owed := hud_pass_owed(s)
 	if owed != null:
 		return owed
+	# M64.16 (owner: look, the genre's slot, the enemies, the genres): on the newcomer's road the
+	# enemies' chapter plays after the slot's. The list keeps its order (the older roads and every
+	# saved index are as they were); only this walk defers it.
+	var slot := slot_chapter()
+	var en := item_chapter(&"enemies")
+	if road_first() == NEWCOMER and slot != null and en != null and index_of(en.id) < index_of(slot.id):
+		if s.id == slot.id:
+			if _due(en, shipping):
+				return en
+		elif s.id == en.id:
+			return session(_on_road_from(index_of(slot.id) + 1, shipping, s.id))
+		elif s.on_newcomer_road():
+			var n := _on_road_from(i + 1, shipping, s.id)
+			if n == index_of(en.id) and not String(slot.id) in (SaveGame.campaign().get("done", []) as Array):
+				n = _on_road_from(n + 1, shipping)
+			return session(n)
 	return session(_on_road_from(i + 1, shipping, s.id))
+
+
+## M64.16: the newcomer's chapter that places the genre's slot (the genre's HUD pass), or null.
+func slot_chapter() -> SessionDef:
+	for g in campaign.sessions:
+		if g != null and g.road == SessionDef.NEWCOMER and HudBeats.GENRE in g.pre_forks:
+			return g
+	return null
 
 
 ## M64.15 (owner: the HUD is finalized before the genres are explored): the genre's HUD pass sits
 ## before the tryouts now. A save that played its tryouts in the older order (M64.9 to M68) never met
 ## it: after its last tryout (the one that asks the genre) it still plays that pass, then goes on.
+## M64.16 (owner: the enemies come after the genre's slot): the enemies' chapter sits after the pass
+## too. A save that played its enemies first (M64.9 to M64.15) and had not reached the pass plays it
+## right after them.
 func hud_pass_owed(s: SessionDef) -> SessionDef:
-	if s == null or s.tryout_slot <= 0 or s.fork != &"fork_path" or road_first() != NEWCOMER:
+	if s == null or road_first() != NEWCOMER:
+		return null
+	if not (s.tryout_slot > 0 and s.fork == &"fork_path") and not (s.item == &"enemies" and s.on_newcomer_road()):
 		return null
 	var done := SaveGame.campaign().get("done", []) as Array
-	var at := index_of(s.id)
-	for j in at:
-		var g := session(j)
-		if g != null and g.road == SessionDef.NEWCOMER and HudBeats.GENRE in g.pre_forks and not String(g.id) in done:
-			return g
-	return null
+	var g := slot_chapter()
+	return g if g != null and g.id != s.id and not String(g.id) in done else null
 
 
 ## M47 (D3): the save finished a stub session in STUB_DONE and nothing after it: a STUB_DONE
@@ -777,6 +802,17 @@ func play_list() -> Array[SessionDef]:
 		for s in campaign.sessions:
 			if s != null:
 				out.append(s)
+		# M64.16: the newcomer's enemies shipped after the genre's slot (unless the save, an older
+		# one, has them done first).
+		var slot := slot_chapter()
+		var en := item_chapter(&"enemies")
+		if road_first() == NEWCOMER and slot != null and en != null and out.find(en) < out.find(slot):
+			var done := SaveGame.campaign().get("done", []) as Array
+			var e_at := done.find(String(en.id))
+			var s_at := done.find(String(slot.id))
+			if not (e_at >= 0 and (s_at < 0 or e_at < s_at)):
+				out.erase(en)
+				out.insert(out.find(slot) + 1, en)
 		return out
 	for item in start_order():
 		var s := item_chapter(item)
@@ -1224,7 +1260,7 @@ func answer_earlier_forks(id: StringName) -> void:
 			if session(j).item != &"" and _numbered_asker(f) != null:
 				continue   # M63b: a gameplay item's fork a numbered session asks is left to it (S4, S9)
 			if fork != null and not fork.is_answered() and not fork.changes().is_empty():
-				var first: Change = fork.unplaced()[0] if fork.series else fork.changes()[0]
+				var first: Change = fork.unplaced()[0] if fork.series else fork.placing_order()[0]
 				answer_fork(f, first.id)
 	answer_forks(session(i))
 

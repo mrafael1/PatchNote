@@ -148,6 +148,8 @@ static func band_rect(view: Vector2) -> Rect2:
 func layout_path_widget(view: Vector2) -> void:
 	if not is_instance_valid(path_widget):
 		return
+	# M65b: THE COUNT ate the genre's piece (and the fake death takes the rest of the HUD).
+	path_widget.modulate.a = 0.0 if CountShow.live and (CountShow.eaten or CountShow.eat_k >= 0.0 or CountShow.cut >= 3) else 1.0
 	if path_widget.has_method(&"hand_rect"):
 		var r: Rect2 = path_widget.call(&"hand_rect", view)
 		path_widget.position = r.position

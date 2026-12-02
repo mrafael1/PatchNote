@@ -31,6 +31,7 @@ const P1 := &"p1"
 const MORPH2 := &"morph2"
 const P2 := &"p2"
 const DEFEAT := &"defeat"
+const TURNS := &"turns"
 const DONE := &"done"
 
 const DOOR_AT := 1.2          ## game seconds: the boss door opens
@@ -42,6 +43,9 @@ const DEFEAT_S := 9.5
 const RESUME_S := 1.6         ## a checkpoint start: it waits this long before it fights
 const P2_AT := 0.7            ## its HP share where P1 ends
 const KILLS_DEFAULT := 87
+const BOT_THINK := 3.0        ## game seconds a turn bot waits before its pick (a human reads the menu)
+const WIN_S := 5.0            ## after the last hit: the AI keeps the turns, v1.0 ships
+const TURN_SPOT := Vector2(0.5, 0.36)   ## where it stands in the turns, as a share of the room
 const HELP_FROM := 2          ## deaths in a phase before help is offered
 const HELP_HEARTS := 2.0
 const HELP_HP := 0.8
@@ -84,6 +88,17 @@ const LINES := {
 	&"wrong": "worried: ...wait. the number's going the wrong way.",
 	&"not_mine": "guilty: i didn't do that. that's not mine.",
 	&"word": "thinking: one word left. 'attack'. ...it wants turns? press it?",
+	&"turn_bars": "worried: i can't see anything. here: numbers. yours, its, and what it does next.",
+	&"turn_dodge": "worried: it's winding up. the next one is big. i'm adding a dodge. ...in.",
+	&"turn_kit_arsenal": "thinking: your hand. i put your cards in the menu. play one, draw one.",
+	&"turn_kit_auto": "thinking: your guns level here too. nova fills the bar, evolve spends it.",
+	&"turn_kit_survival": "thinking: your revolver. six rounds. reload costs a turn. count them.",
+	&"turn_items": "happy: items: two hotfixes. and a frame. it looked like a spreadsheet.",
+	&"turn_last": "panic: its head opened. that's the bug. it hits harder now.",
+	&"turn_win": "thinking: i didn't write turns. ...i'm keeping them.",
+	&"turn_ship": "happy: v1.0. shipped. for real this time.",
+	&"turn_again": "guilty: it got you. every piece is still in. again.",
+	&"turn_help": "happy: +15 hp. don't tell it.",
 	&"again_p1": "guilty: ow. my fault. it hits hard. again.",
 	&"again_p2": "guilty: again? again. it kept what it ate.",
 	&"hint_p1": "thinking: the red ring is where it lands. step out, then shoot it while it's open.",
@@ -112,6 +127,11 @@ var _said := {}
 var _answer := -1
 var _door: DoorGate
 var _ended := false
+var battle: TurnBattle        ## M65b: the turns (null before them)
+var turn_help := 0            ## +15 max HP helps taken in the turns
+var won := false
+var _think := 0.0
+var _win_clock := 0.0
 var _resume_phase: StringName = &""   ## the phase a checkpoint start stands in (it waits RESUME_S there)
 
 
@@ -155,6 +175,9 @@ func setup(p_genre: Node, _session: SessionDef) -> void:
 			boss.set_hp_ratio(0.0)
 			_squeeze(0.0)
 			eaten = true
+			turn_help = int(saved.thp)
+			for id in ["down", "wrong", "word"]:   # seen once already: no lines again
+				_said["%s/%s" % [DEFEAT, id]] = true
 			_to(DEFEAT)
 			_clock = D_FLOOR   # seen once already: only the last word plays
 			_strip()
@@ -213,7 +236,7 @@ func morph_k() -> float:
 func grow_k() -> float:
 	if phase == MORPH2:
 		return clampf((_clock - EAT_AT) / (MORPH2_S - EAT_AT), 0.0, 1.0)
-	return 1.0 if phase in [P2, DEFEAT, DONE] else 0.0
+	return 1.0 if phase in [P2, DEFEAT, TURNS, DONE] else 0.0
 
 
 ## The number on its forehead: the player's kills, counting up to its HP during the morph, then its
@@ -311,6 +334,8 @@ func _physics_process(delta: float) -> void:
 				boss.rest(1.2)
 		DEFEAT:
 			_defeat_step()
+		TURNS:
+			_turns_step(delta)
 
 
 func _open_door() -> void:
@@ -349,8 +374,18 @@ func skip() -> bool:
 	return true
 
 
-## Space skips a skippable beat (the fake death once seen; a replay's morphs).
+## Space skips a skippable beat (the fake death once seen; a replay's morphs). In the turns the
+## number keys pick a command (Space or Enter: the first one, "press it?").
 func _unhandled_input(event: InputEvent) -> void:
+	if phase == TURNS and battle != null:
+		if event is InputEventKey and event.pressed and not event.echo:
+			var k: int = (event as InputEventKey).physical_keycode
+			if k >= KEY_1 and k <= KEY_9:
+				pick_turn(k - KEY_1)
+				get_viewport().set_input_as_handled()
+			elif event.is_action_pressed(&"ui_accept"):
+				pick_turn(0)
+		return
 	if skippable and phase in [MORPH1, MORPH2, DEFEAT] and event.is_action_pressed(&"ui_accept"):
 		skip()
 
@@ -437,11 +472,106 @@ func _defeat_step() -> void:
 	if _clock >= D_WALLS:
 		_strip()
 	_say_at(&"word", D_HEARTS)
-	if _clock >= DEFEAT_S and not _ended:
-		_ended = true
-		_to(DONE)
-		genre.run_loop.end_reason = &"boss"
-		genre.run_loop.end(&"win")
+	if _clock >= DEFEAT_S and battle == null:
+		_begin_turns()
+
+
+# --- The turns (M65b, decisions 4-5) -------------------------------------------------------------
+
+func _begin_turns() -> void:
+	var saved := SaveGame.boss()
+	battle = TurnBattle.new()
+	battle.path = path
+	battle.p_max += TurnBattle.HELP_HP * turn_help
+	battle.p_hp = battle.p_max
+	if int(saved.pieces) > 1:
+		battle.restore(int(saved.pieces), bool(saved.last))   # a retry keeps every piece
+	battle.unlocked.connect(_on_unlocked)
+	battle.acted.connect(func(c: Dictionary, dmg: int) -> void:
+		RunState.log_event(&"count_turn", {"turn": battle.turn, "cmd": String(c.id), "dmg": dmg, "hp": battle.b_hp}))
+	battle.ended.connect(_on_battle_ended)
+	var r := room_px()
+	boss.global_position = r.position + TURN_SPOT * r.size
+	_to(TURNS)
+	skippable = false
+	_think = 0.0
+	if int(saved.deaths) > 0 and resumed:
+		_say(&"turn_again")
+		if int(saved.deaths) >= HELP_FROM and turn_help < 3:
+			asking = true
+			_offer_help()
+
+
+## The pick for command `i` (a key, a click, the bot). False: not now.
+func pick_turn(i: int) -> bool:
+	return battle != null and phase == TURNS and not asking and battle.pick(i)
+
+
+func _turns_step(delta: float) -> void:
+	if won:
+		_win_clock += delta
+		battle.t += delta   # the drawing's clock for the win
+		_say_at(&"turn_ship", 2.4)
+		if _win_clock >= WIN_S and not _ended:
+			_ended = true
+			_to(DONE)
+			genre.run_loop.end_reason = &"boss"
+			genre.run_loop.end(&"win")
+		return
+	var was_last := battle.last
+	battle.step(delta)
+	if battle.last and not was_last:
+		SaveGame.set_boss_turns(battle.pieces(), true, turn_help)
+		_say(&"turn_last")
+	if battle.state == TurnBattle.PICK and genre.player != null and genre.player.is_bot():
+		_think += delta
+		if _think >= BOT_THINK:
+			_think = 0.0
+			battle.pick(battle.bot_pick())
+	else:
+		_think = 0.0
+
+
+func _on_unlocked(f: StringName) -> void:
+	SaveGame.set_boss_turns(battle.pieces(), battle.last, turn_help)
+	RunState.log_event(&"count_piece", {"piece": String(f), "turn": battle.turn})
+	var id := StringName("turn_%s" % f)
+	if f == &"kit":
+		id = StringName("turn_kit_%s" % path) if LINES.has(StringName("turn_kit_%s" % path)) else &"turn_kit_arsenal"
+	_say(id)
+
+
+func _on_battle_ended(win: bool) -> void:
+	if win:
+		won = true
+		_win_clock = 0.0
+		_clock = 0.0
+		_said.clear()
+		SaveGame.set_boss_turns(battle.pieces(), true, turn_help)
+		RunState.log_event(&"count_won", {"turns": battle.turn})
+		_say(&"turn_win")
+	else:
+		var saved := SaveGame.boss()
+		SaveGame.set_boss("turns", int(saved.deaths) + 1, help)
+		RunState.log_event(&"count_death", {"phase": "turns", "turn": battle.turn})
+		genre.run_loop.end(&"lose")
+
+
+## What its forehead reads: its HP as the kill number; "??" in the turns until the bars are in.
+func forehead() -> String:
+	if battle != null:
+		return str(battle.b_hp) if battle.has.has(&"bars") else "??"
+	if phase == DEFEAT:
+		return "99"
+	var n := number()
+	return str(n) if n >= 0 else ""
+
+
+## The version the turns stand at ("v1.0.0-rc.t3"; "v1.0.0" once won; "" outside the turns).
+func rc_version() -> String:
+	if battle == null:
+		return ""
+	return "v1.0.0" if won else "v1.0.0-rc.t%d" % maxi(1, battle.pieces())
 
 
 ## The walls are removed (the first of the things the bugs take).
@@ -450,13 +580,15 @@ func _strip() -> void:
 		return
 	walls_gone = true
 	(genre.arena as Arena).drop_walls()
+	if genre.player != null:   # real time goes with the walls: nobody walks off the screen
+		genre.player.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 ## The fake death's step now: 0 fighting, 1 shattered, 2 the number is 0, 3 it is -1, 4 it is 99,
 ## 5 it reforms, 6 reformed, 7 walls gone, 8 hearts gone, 9 the bar gone, 10 the genre HUD gone,
 ## 11 the floor gone, 12 one word is left.
 func defeat_step() -> int:
-	if phase == DONE:
+	if phase == DONE or phase == TURNS:
 		return 12
 	if phase != DEFEAT:
 		return 0
@@ -510,6 +642,15 @@ func _take_help(i: int) -> void:
 	if ask != null and is_instance_valid(ask) and ask.is_open():
 		ask.close(i)   # answered from elsewhere (a tool, a key): the chat's buttons go
 	if i != 1:
+		return
+	if phase == TURNS:   # in the turns help is +15 max HP (decision 7)
+		turn_help = mini(3, turn_help + 1)
+		battle.p_max += TurnBattle.HELP_HP
+		battle.p_hp = battle.p_max
+		SaveGame.set_boss("turns", 0, help)
+		SaveGame.set_boss_turns(battle.pieces(), battle.last, turn_help)
+		RunState.log_event(&"count_help", {"turns": turn_help})
+		_say(&"turn_help")
 		return
 	help = mini(3, help + 1)
 	SaveGame.set_boss(String(SaveGame.boss().phase), 0, help)

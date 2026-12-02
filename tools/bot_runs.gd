@@ -1525,10 +1525,22 @@ static func count_text(game: Node) -> String:
 		to = float(run_state.game_time)
 	var b: Variant = fight.get(&"boss")
 	var live: bool = b != null and is_instance_valid(b)
-	return " count=%s fight=%.1f slams=%d volleys=%d path_attacks=%d hp=%d/%d" % [",".join(marks),
+	var battle: Variant = fight.get(&"battle")   # M65b: " turns=<picks> turn_s=<s> left=<its hp>/<yours>"
+	var turns_text := ""
+	if battle != null:
+		var t0 := -1.0
+		var t1 := float(run_state.game_time)
+		for e: Dictionary in run_state.run_log:
+			if e.get("event") == &"count_phase" and String(e.get("phase", "")) == "turns":
+				t0 = float(e.get("time", 0.0))
+			if e.get("event") == &"count_won":
+				t1 = float(e.get("time", 0.0))
+		turns_text = " turns=%d turn_s=%.1f left=%d/%d" % [int(battle.get(&"turn")), maxf(0.0, t1 - t0) if t0 >= 0.0 else 0.0,
+				int(battle.get(&"b_hp")), int(battle.get(&"p_hp"))]
+	return " count=%s fight=%.1f slams=%d volleys=%d path_attacks=%d hp=%d/%d%s" % [",".join(marks),
 			maxf(0.0, to - from) if from >= 0.0 else 0.0, int(b.get(&"slams")) if live else 0,
 			int(b.get(&"volleys")) if live else 0, int(b.get(&"path_attacks")) if live else 0,
-			ceili(float(b.call(&"hp"))) if live else 0, int(fight.get(&"hp_max"))]
+			ceili(float(b.call(&"hp"))) if live else 0, int(fight.get(&"hp_max")), turns_text]
 
 
 ## M47: on a tryout, " swaps=<id>@<t>,... leftovers=<n>" (else "").

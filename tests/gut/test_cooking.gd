@@ -190,10 +190,10 @@ func test_the_cooking_screen_shows_a_cooking_session_and_writes_nothing() -> voi
 	assert_true(screen.card.is_open())
 	assert_eq(screen.card.title, "The shooter")
 	assert_eq(screen.card.cooking_lines, screen.session.cooking)
-	assert_eq(screen.card.building, "v0.6.0", "the finale is a minor")
+	assert_eq(screen.card.building, "v1.1.0", "the finale is a minor (M65b: after the boss's v1.0)")
 	screen.card.skip()
 	assert_false(get_tree().paused)
-	assert_eq(SaveGame.version().label(), "v0.5.2", "no bump here (M64.15: the slot's patch comes before the genre's minor; M65a: the boss's patch too; M64.9: the newcomer's road; M68: the doors chapter's patch came before the cooking card)")
+	assert_eq(SaveGame.version().label(), "v1.0.0", "no bump here (M65b: the boss shipped v1.0; M65a: the boss's patch too; M64.9: the newcomer's road; M68: the doors chapter's patch came before the cooking card)")
 	assert_eq(FileAccess.get_file_as_string(TEST_PATH), save_text, "no save write")
 	assert_false(FileAccess.file_exists(TEST_LOG), "no telemetry")
 

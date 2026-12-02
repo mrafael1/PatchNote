@@ -84,50 +84,133 @@ const METER_TICKS := 22
 
 ## M64.14: each piece's box (Rect2i, art px from the panel box's top-left) and the box's own size
 ## (`size`, Vector2i) for panel look `look`, a column or a band, and `hp_max` health.
-static func panel_slots(look: StringName, upright: bool, hp_max: int) -> Dictionary:
+## M64.16 (owner: "the panel fits its contents"): `pieces` are the pieces in the panel ([]: all four,
+## the room a drop needs); the box is exactly as big as they are: only the dash is the dash's size,
+## only the count the count's, and so on for every set, in both looks, flat and upright. A piece that
+## is not in `pieces` still has a (zero-size) entry at the box's corner.
+static func panel_slots(look: StringName, upright: bool, hp_max: int, pieces: Array = []) -> Dictionary:
 	var p := PANEL_PAD
 	var mx := clampi(hp_max, 1, PANEL_MAX_HP)
 	var dash_len := DASH_SEGS * (DASH_SEG.x + 1) - 1
+	var has := {}
+	for id: StringName in [HudStyle.HP, HudStyle.DASH, HudStyle.COUNT, HudStyle.AMMO]:
+		has[id] = pieces.is_empty() or id in pieces
+	var out := {HudStyle.HP: Rect2i(p, p, 0, 0), HudStyle.DASH: Rect2i(p, p, 0, 0), HudStyle.COUNT: Rect2i(p, p, 0, 0),
+			HudStyle.AMMO: Rect2i(p, p, 0, 0)}
 	if look == HudStyle.CAMCORDER:
 		var packs := ceili(mx / float(PACK_CELLS))
 		if not upright:
-			var pw := packs * PACK_STEP - 1
-			var cx := p + 18 + maxi(pw, 26) + 8
-			var w := maxi(cx + 30 + p, p + 8 + METER_TICKS * 2 + 26 + 44 + p)
-			return {HudStyle.HP: Rect2i(p + 18, p + 5, pw, 7), HudStyle.COUNT: Rect2i(cx, p + 4, 30, 9),
-					HudStyle.DASH: Rect2i(p + 8, p + 18, METER_TICKS * 2, 5),
-					HudStyle.AMMO: Rect2i(p + 8 + METER_TICKS * 2 + 26, p + 16, 44, 9), "size": Vector2i(w, 36)}
+			# Row one: REC, the packs, the counter. Row two: D, the meter, READY, the rounds.
+			var cx := p + 18
+			if has[HudStyle.HP]:
+				out[HudStyle.HP] = Rect2i(cx, p + 5, packs * PACK_STEP - 1, 7)
+				cx += packs * PACK_STEP - 1 + 8
+			if has[HudStyle.COUNT]:
+				out[HudStyle.COUNT] = Rect2i(cx, p + 4, 30, 9)
+				cx += 30
+			var row2: bool = has[HudStyle.DASH] or has[HudStyle.AMMO]
+			var x2 := p
+			if has[HudStyle.DASH]:
+				out[HudStyle.DASH] = Rect2i(p + 8, p + 18, METER_TICKS * 2, 5)
+				x2 = p + 8 + METER_TICKS * 2 + 26
+			if has[HudStyle.AMMO]:
+				out[HudStyle.AMMO] = Rect2i(x2, p + 16, 44, 9)
+				x2 += 44
+			out["size"] = Vector2i(maxi(cx, x2) + p, 36 if row2 else p + 5 + 9 + p)
+			return out
+		# Upright: REC on top, the packs two wide with the meter beside, the counter and the rounds under.
 		var ph := ceili(packs / 2.0) * (PACK_CELLS * PACK_CELL + 8) - 2
-		var body := maxi(ph, METER_TICKS * 2)
-		var cy := p + 12 + body + 5
-		return {HudStyle.HP: Rect2i(p + 2, p + 12, 17, ph), HudStyle.DASH: Rect2i(p + 24, p + 12, 5, METER_TICKS * 2),
-				HudStyle.COUNT: Rect2i(p + 2, cy, 36, 9), HudStyle.AMMO: Rect2i(p + 2, cy + 12, 36, 8),
-				"size": Vector2i(46, cy + 12 + 8 + p)}
+		var ux := p + 2
+		var ubody := 0
+		if has[HudStyle.HP]:
+			out[HudStyle.HP] = Rect2i(ux, p + 12, 17, ph)
+			ux += 17 + 5
+			ubody = ph
+		if has[HudStyle.DASH]:
+			out[HudStyle.DASH] = Rect2i(ux, p + 12, 5, METER_TICKS * 2)
+			ux += 5 + 2
+			ubody = maxi(ubody, METER_TICKS * 2)
+		var uy := p + 12 + (ubody + 5 if ubody > 0 else 0)
+		var uw := maxi(ux, p + 22)
+		if has[HudStyle.COUNT]:
+			out[HudStyle.COUNT] = Rect2i(p + 2, uy, 36, 9)
+			uy += 12
+			uw = maxi(uw, p + 2 + 36)
+		if has[HudStyle.AMMO]:
+			out[HudStyle.AMMO] = Rect2i(p + 2, uy, 36, 8)
+			uy += 11
+			uw = maxi(uw, p + 2 + 36)
+		out["size"] = Vector2i(uw + p, maxi(uy - 3, p + 9) + p)
+		return out
 	var per := mini(mx, 10)
 	if not upright:
+		# Two columns side by side: the hearts over the dash bar; the count over the rounds.
 		var rows := ceili(mx / 10.0)
 		var hw := per * HEART_STEP - 1
 		var hh := rows * HEART_ROW - 1
-		var top := (36 - (hh + 3 + DASH_SEG.y)) / 2
-		var cx := p + maxi(hw, dash_len) + 8
-		var ax := p + dash_len + 5
-		return {HudStyle.HP: Rect2i(p, top, hw, hh), HudStyle.DASH: Rect2i(p, top + hh + 3, dash_len, DASH_SEG.y),
-				HudStyle.COUNT: Rect2i(cx, top, 32, 9), HudStyle.AMMO: Rect2i(ax, top + hh + 1, 40, 8),
-				"size": Vector2i(maxi(cx + 32, ax + 40) + p, 36)}
+		var wa := 0
+		var ha := 0
+		if has[HudStyle.HP]:
+			wa = hw
+			ha = hh
+		if has[HudStyle.DASH]:
+			wa = maxi(wa, dash_len)
+			ha += (3 if ha > 0 else 0) + DASH_SEG.y
+		var wb := 0
+		var hb := 0
+		if has[HudStyle.COUNT]:
+			wb = 32
+			hb = 9
+		if has[HudStyle.AMMO]:
+			wb = maxi(wb, 40)
+			hb += (3 if hb > 0 else 0) + 8
+		var h := maxi(maxi(ha, hb), 4) + 2 * p
+		var ya := (h - ha) / 2
+		if has[HudStyle.HP]:
+			out[HudStyle.HP] = Rect2i(p, ya, hw, hh)
+			ya += hh + 3
+		if has[HudStyle.DASH]:
+			out[HudStyle.DASH] = Rect2i(p, ya, dash_len, DASH_SEG.y)
+		var xb := p + wa + (8 if wa > 0 and wb > 0 else 0)
+		var yb := (h - hb) / 2
+		if has[HudStyle.COUNT]:
+			out[HudStyle.COUNT] = Rect2i(xb, yb, 32, 9)
+			yb += 12
+		if has[HudStyle.AMMO]:
+			out[HudStyle.AMMO] = Rect2i(xb, yb, 40, 8)
+		out["size"] = Vector2i(xb + wb + p, h)
+		return out
+	# Upright: the heart stacks with the dash tube beside, the count and the rounds under.
 	var stacks := ceili(mx / 10.0)
-	var sh := maxi(per * HEART_ROW - 1, dash_len)
-	var cy := p + sh + 5
-	return {HudStyle.HP: Rect2i(p, p, stacks * HEART_STEP - 1, per * HEART_ROW - 1),
-			HudStyle.DASH: Rect2i(p + 2 * HEART_STEP + 5, p, DASH_SEG.y, dash_len),
-			HudStyle.COUNT: Rect2i(p, cy, 36, 9), HudStyle.AMMO: Rect2i(p, cy + 12, 36, 8),
-			"size": Vector2i(46, cy + 12 + 8 + p)}
+	var x := p
+	var body := 0
+	if has[HudStyle.HP]:
+		out[HudStyle.HP] = Rect2i(x, p, stacks * HEART_STEP - 1, per * HEART_ROW - 1)
+		x += stacks * HEART_STEP - 1 + 5
+		body = per * HEART_ROW - 1
+	if has[HudStyle.DASH]:
+		out[HudStyle.DASH] = Rect2i(x, p, DASH_SEG.y, dash_len)
+		x += DASH_SEG.y + 5
+		body = maxi(body, dash_len)
+	var w := maxi(x - 5, p)
+	var y := p + (body + 5 if body > 0 else 0)
+	if has[HudStyle.COUNT]:
+		out[HudStyle.COUNT] = Rect2i(p, y, 36, 9)
+		y += 12
+		w = maxi(w, p + 36)
+	if has[HudStyle.AMMO]:
+		out[HudStyle.AMMO] = Rect2i(p, y, 36, 8)
+		y += 11
+		w = maxi(w, p + 36)
+	out["size"] = Vector2i(w + p, maxi(y - 3, p + 4) + p)
+	return out
 
 
 ## M64.14: the vitals box's size (design px) for layout `id`, panel look `look` (&"": the player's)
-## and `hp_max` health.
-static func vitals_size(id: StringName, look: StringName = &"", hp_max := 5) -> Vector2:
+## and `hp_max` health. M64.16: `pieces`: what is in the panel ([]: all).
+static func vitals_size(id: StringName, look: StringName = &"", hp_max := 5, pieces: Array = []) -> Vector2:
 	var l := look if look != &"" else HudStyle.panel_look()
-	return Vector2(panel_slots(l, HudStyle.column(id), hp_max).size) * ART
+	return Vector2(panel_slots(l, HudStyle.column(id), hp_max, pieces).size) * ART
 ## The chat column's parts, in art px (the mockup's .chat): the frame's ring, the header, the
 ## build log, a pill, the input line and the gaps around them.
 const CHAT_RING := 2
@@ -228,7 +311,8 @@ static func chat_at(k: float) -> Rect2:
 ## M64.14: `hp_max` (the player's max health) sizes the vitals box (panel_slots).
 ## `cam_on_view` is true on NONE only (the camera box and the body in the view's top-right corner;
 ## M64.14: SIDE and LEFT seat the camera at the top of their column).
-static func layout_for(window: Vector2, panel := false, id: StringName = &"bottom", dock := Vector2.ZERO, chat_k := 0.0, hp_max := 5) -> Dictionary:
+static func layout_for(window: Vector2, panel := false, id: StringName = &"bottom", dock := Vector2.ZERO, chat_k := 0.0, hp_max := 5,
+		pieces: Array = []) -> Dictionary:
 	var s := scale_for(window)
 	var origin := ((window - DESIGN * s) * 0.5).round()
 	# `px` is the rail pieces' own art pixel (2 design px, RailLayout); `art` the cabinet's.
@@ -246,7 +330,7 @@ static func layout_for(window: Vector2, panel := false, id: StringName = &"botto
 		var col_w := maxf(COLUMN_W, dock.x + 2.0 * SIDE_PAD.x) if dock != Vector2.ZERO else COLUMN_W
 		col = Rect2(Vector2(right - col_w, CABINET.position.y), Vector2(col_w, CABINET.size.y))
 		# M64.15: the column is shorter (the camera level with its bubble) while its stack fits.
-		var vsz := vitals_size(id, &"", hp_max)
+		var vsz := vitals_size(id, &"", hp_max, pieces)
 		var stack := (vsz.y if panel else 0.0)
 		if dock != Vector2.ZERO:
 			stack = SIDE_PAD.y * 2.0 + dock.y + ((vsz.y + SIDE_GAP) if panel else 0.0)
@@ -313,7 +397,7 @@ static func layout_for(window: Vector2, panel := false, id: StringName = &"botto
 		var bx := v.end.x - pad - size.x if id == HudStyle.SIDE else v.position.x + pad
 		out.cap = Rect2(Vector2(bx, cy), size)
 		var below := Vector2(col.position.x, host.end.y + SIDE_GAP)   # under the camera
-		var vs := vitals_size(id, &"", hp_max)
+		var vs := vitals_size(id, &"", hp_max, pieces)
 		if dock != Vector2.ZERO:
 			# The path's dock (and the vitals over it) on a panel card under the camera.
 			var h := SIDE_PAD.y * 2.0 + (vs.y if panel else 0.0) + dock.y \
@@ -322,7 +406,7 @@ static func layout_for(window: Vector2, panel := false, id: StringName = &"botto
 			out.pdeck = RailLayout.map(card, s, origin)
 			out.deck = out.pdeck
 			if panel:
-				out.vitals = RailLayout.map(Rect2(card.position + SIDE_PAD, vs), s, origin)
+				out.vitals = RailLayout.map(Rect2(Vector2(card.get_center().x - vs.x * 0.5, card.position.y + SIDE_PAD.y), vs), s, origin)
 			out.dock_at = (origin + (card.position + SIDE_PAD + Vector2(0, vs.y + SIDE_GAP if panel else 0.0)) * s).round()
 		else:
 			if panel:   # the vitals panel under the camera, centred in the column
@@ -340,9 +424,10 @@ static func layout_for(window: Vector2, panel := false, id: StringName = &"botto
 		var size := (BUBBLE * s).round()
 		var y := v.end.y - pad - size.y if id != &"top" else v.position.y + pad - roundf(MOOD_OFF.y * s)
 		out.cap = Rect2(Vector2(v.position.x + pad, y), size)
-		var vs := vitals_size(id, &"", hp_max)
+		var vs := vitals_size(id, &"", hp_max, pieces)
 		if panel:
-			out.vitals = RailLayout.map(Rect2(VITALS.position + off, vs), s, origin)
+			# M64.16: the box fits its pieces: centred on the band's row.
+			out.vitals = RailLayout.map(Rect2(VITALS.position + off + Vector2(0, roundf((VITALS.size.y - vs.y) * 0.5)), vs), s, origin)
 		# M64.14: the dock after the vitals box, whatever its look's width (DOCK_AT_PANEL was the old box's).
 		var dock_x := VITALS.position.x - DECK.position.x + vs.x + DOCK_GAP if panel else DOCK_AT.x
 		out.dock_at = (origin + (deck.position + Vector2(dock_x, DOCK_AT.y)) * s).round()

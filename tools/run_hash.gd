@@ -624,7 +624,7 @@ func _answer_more(save: GDScript, session: Resource) -> void:
 			var order: Array[StringName] = []
 			for id: String in answer_seq.get(f.get(&"id"), PackedStringArray()):
 				order.append(StringName(id))
-			for c: Resource in f.call(&"changes"):
+			for c: Resource in f.call(&"placing_order"):   # M64.16: the fork's own fixed order, then the rest
 				if not c.get(&"id") in order:
 					order.append(c.get(&"id"))
 			for i in mini(n, order.size()):
@@ -685,6 +685,9 @@ func _path_hash(game: Node, run_state: Node) -> String:
 	if fight != null and is_instance_valid(fight):
 		var b: Variant = fight.get(&"boss")
 		parts.append("count=%s:%.2f" % [fight.get(&"phase"), float(b.call(&"hp")) if b != null and is_instance_valid(b) else -1.0])
+		var battle: Variant = fight.get(&"battle")   # M65b: the turns
+		if battle != null:
+			parts.append("turns=%s" % battle.call(&"digest"))
 	var pk: Array[String] = []
 	for p: Node in run_state.get_tree().get_nodes_in_group(&"pickup"):
 		var pos: Vector2 = (p as Node2D).global_position

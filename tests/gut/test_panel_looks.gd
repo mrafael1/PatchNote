@@ -159,12 +159,12 @@ func test_the_live_panel_draws_the_picked_look_in_its_box() -> void:
 			assert_true(cab.vitals.shown(), tag + ": the panel shows")
 			assert_eq(cab.vitals.upright(), id == HudStyle.SIDE, tag)
 			var box: Rect2 = cab.layout.vitals
-			var want := Vector2(CabinetLayout.panel_slots(look, id == HudStyle.SIDE, cab.hp_room()).size) * cab.art()
+			var want := Vector2(CabinetLayout.panel_slots(look, id == HudStyle.SIDE, cab.hp_room(), cab.panel_pieces()).size) * cab.art()
 			assert_almost_eq(box.size, want, Vector2(1.5, 1.5), tag + ": the look's box (whole px)")
 			for p: StringName in [HudStyle.HP, HudStyle.DASH, HudStyle.COUNT]:
 				var r: Rect2 = cab.vitals.piece_rect(p)
 				assert_true(box.grow(1.0).encloses(r), "%s: %s in the box" % [tag, p])
-				assert_eq(cab.setup.piece_box(p), r, "%s: %s is picked up where it is drawn" % [tag, p])
+				assert_eq(cab.setup.piece_box(p), r.grow(HudSetup.GRAB * cab.s()), "%s: %s is picked up where it is drawn (M64.16: plus the grab margin)" % [tag, p])
 
 
 # --- The question ---------------------------------------------------------------------------------------
@@ -206,7 +206,7 @@ func test_the_first_piece_in_the_panel_asks_the_look_once() -> void:
 	assert_eq(setup.step, HudSetup.IDLE, "the placing goes on (nothing left: it closes)")
 	assert_false(get_tree().paused)
 	await wait_process_frames(2)
-	var want := Vector2(CabinetLayout.panel_slots(HudStyle.CAMCORDER, false, cab.hp_room()).size) * cab.art()
+	var want := Vector2(CabinetLayout.panel_slots(HudStyle.CAMCORDER, false, cab.hp_room(), cab.panel_pieces()).size) * cab.art()
 	assert_almost_eq((cab.layout.vitals as Rect2).size, want, Vector2(1.5, 1.5), "the panel redrew in the camera's look")
 	# Asked once: the next piece in the panel goes there without the question.
 	setup.place_pieces([HudStyle.COUNT] as Array[StringName])

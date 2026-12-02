@@ -5,7 +5,7 @@ extends Node2D
 ## and hands the run itself to the genre: arena, world, player, camera, spawner and
 ## pacing all live in the Genre node it builds. It never branches on a genre id.
 
-const BUILD := "M65a + M64.15"
+const BUILD := "M64.16"
 ## M47.5b: menu_quit's target before the front door: the app itself (no start screen to go to).
 const QUIT_GAME := "quit"
 
@@ -56,6 +56,7 @@ var item_beats: ItemBeats   ## M63b: G3-G5 in a gameplay item's chapter (null el
 var hud_beats: HudBeats     ## M64.3: the HUD passes (P2-P4, the last ask) in a chapter that asks them
 var dash_lesson: DashLesson ## M64.6: the dash taught in P3 (or at a FLAT look chapter's end); null elsewhere
 var chat_ask: ChatAsk       ## M64.3: an ask's options as buttons in the chat (in_chat forks)
+var cartridge_pick: CartridgePick   ## M64.16: a `cartridge` fork's options, dragged into the game cartridge
 var _resume: Array[Change] = []   ## M64.3: the passes this chapter finished before it was left
 ## The live path and its pick panel (PLAN v9 1.5, M45a): only in a session with a path or a
 ## tryout, or once F2's PATH asks (ensure_path_runner). Null in Stage 1 and the v6 loop.
@@ -581,6 +582,10 @@ func _make_asks() -> void:
 	chat_ask = ChatAsk.new()
 	chat_ask.name = "ChatAsk"
 	add_child(chat_ask)
+	cartridge_pick = CartridgePick.new()
+	cartridge_pick.name = "CartridgePick"
+	add_child(cartridge_pick)
+	cartridge_pick.confirmed.connect(_on_cartridge)
 	chat_ask.confirmed.connect(func(i: int) -> void: flow_asks.answer(i))
 	flow_asks.ask_opened.connect(_present_ask)
 	flow_asks.ask_closed.connect(_on_ask_closed)
@@ -770,8 +775,26 @@ func _open_row(f: Fork) -> void:
 	_row_waits = null
 	if flow_asks == null or not flow_asks.is_open() or flow_asks.fork != f:
 		return
+	if uses_cartridge(f):   # M64.16: the enemies and the genre are dropped into the game cartridge
+		cartridge_pick.open(flow_asks.question_of(f), flow_asks.options, flow_asks.titles(), f.many)
+		return
 	choice_row.player = player as Node2D if is_instance_valid(player) else null   # M62b: fades under it
 	choice_row.open(flow_asks.question_of(f), flow_asks.options, flow_asks.marks(), flow_asks.titles(), f.many)
+
+
+## M64.16 (owner: drag and drop, no card buttons): ask f shows as loose pieces and the game cartridge:
+## a `cartridge` fork on the newcomer's road (an older road keeps its card row).
+func uses_cartridge(f: Fork) -> bool:
+	return f != null and f.cartridge and CampaignDB.road_first() == SessionDef.NEWCOMER
+
+
+## M64.16: the cartridge's CONFIRM: the pieces in it are the answer (one, or a many fork's set).
+func _on_cartridge(list: Array[int]) -> void:
+	if flow_asks == null or not flow_asks.is_open() or list.is_empty():
+		return
+	var ok := flow_asks.answer_many(list) if flow_asks.fork.many else flow_asks.answer(list[0])
+	if not ok:
+		cartridge_pick.set(&"_done", false)   # the ask is held (a lesson): confirm again later
 
 
 ## M64.4: an ask whose cards wait for its question to be said (presentation; tools answer at their
@@ -868,6 +891,8 @@ func ask_count_help(labels: Array, on_pick: Callable) -> void:
 func _on_ask_closed(f: Fork, c: Change) -> void:
 	if choice_row != null:
 		choice_row.close()
+	if cartridge_pick != null:
+		cartridge_pick.close()
 	if chat_ask != null and chat_ask.is_open():
 		chat_ask.close(chat_ask.labels.find(chat_label(c)))   # M64.3: the chat's row reads the answer
 	elif host != null and not (f != null and f.confirm):   # M64.3: P2's card already said its layout

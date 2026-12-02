@@ -725,8 +725,8 @@ func problems() -> Array[String]:
 			out.append("%s: spawn_rate_by_path: unknown path %s (%s)" % [where, k, PATHS])
 		elif float(spawn_rate_by_path[k]) <= 0.0:
 			out.append("%s: spawn_rate_by_path: %s must be > 0" % [where, k])
-	if not bump in [GameVersion.PATCH, GameVersion.MINOR]:
-		out.append("%s: bump must be patch or minor" % where)
+	if not bump in [GameVersion.PATCH, GameVersion.MINOR] and not (bump == GameVersion.MAJOR and boss != &""):
+		out.append("%s: bump must be patch or minor (major: a boss chapter only)" % where)
 	var asked := {}
 	for f in asked_forks():
 		if f == &"" or ChangeDB.get_fork(f) == null:

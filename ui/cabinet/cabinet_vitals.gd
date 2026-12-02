@@ -83,7 +83,7 @@ func _process(_delta: float) -> void:
 ## (CabinetLayout.panel_slots, the same geometry the layout sized the box with). HudSetup picks a
 ## placed piece up from it.
 func slots() -> Dictionary:
-	return CabinetLayout.panel_slots(HudStyle.panel_look(), upright(), int(frame.hp_room()))
+	return CabinetLayout.panel_slots(HudStyle.panel_look(), upright(), int(frame.hp_room()), frame.panel_pieces())
 
 
 ## Piece `p`'s box in window px (zero size: no panel).
@@ -121,7 +121,7 @@ func _draw() -> void:
 	for p: StringName in [HudStyle.HP, HudStyle.COUNT, HudStyle.DASH, HudStyle.AMMO]:
 		on[p] = piece_shown(p)
 	draw_look(self, r, a, HudStyle.panel_look(), upright(), {"snap": reading(), "on": on, "s": frame.s(),
-			"room": int(frame.hp_room()), "slow": frame.blink(0.8), "fast": frame.blink(1.5)})
+			"room": int(frame.hp_room()), "pieces": frame.panel_pieces(), "slow": frame.blink(0.8), "fast": frame.blink(1.5)})
 
 
 ## M64.14: draws panel look `look` in box `r` (window px) at `a` screen px per art px, upright in a
@@ -162,7 +162,7 @@ static func _on(v: Dictionary, p: StringName) -> bool:
 
 
 static func _slots(look: StringName, up: bool, v: Dictionary) -> Dictionary:
-	return CabinetLayout.panel_slots(look, up, int(v.get("room", 5)))
+	return CabinetLayout.panel_slots(look, up, int(v.get("room", 5)), v.get("pieces", []))
 
 
 ## The low-health beat (two hearts or fewer of more than two), steady under reduce flashing.

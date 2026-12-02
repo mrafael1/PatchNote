@@ -38,7 +38,7 @@ road = &"newcomer"
 tryout_slot = 3
 fork = &"fork_path"
 questions = {
-"fork_path": "so. which one is your game? this one stays."
+"fork_path": "so. which one is your game? drop it in the cartridge. this one stays."
 }
 bump = &"minor"
 notes = PackedStringArray("Your genre")

@@ -296,7 +296,7 @@ func test_g3_builds_each_enemy_alone_then_asks_which_one_stays() -> void:
 	assert_eq(RunState.kills, 4)
 	assert_gte(await _until_open(g), 0, "the pick opens on the empty arena")
 	assert_eq(g.flow_asks.fork.id, &"fork_enemy")
-	assert_eq(g.flow_asks.question_of(g.flow_asks.fork), "the last three: which ones go in the game? one, two, or all three.")   # M64.9: 1 to 3 picks
+	assert_eq(g.flow_asks.question_of(g.flow_asks.fork), "the last three: drag the ones you want into the cartridge. one, two, or all three.")   # M64.9: 1 to 3 picks
 	assert_eq(_ids(g.flow_asks.options), [&"enemy_tank", &"enemy_bomber", &"enemy_lancer"] as Array[StringName])
 	await _answer(g, &"enemy_bomber")
 	for f in 400:
