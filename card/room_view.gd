@@ -9,8 +9,16 @@ const PX := 3.0   ## world px per art px (Tuning.TILE / KitArt.T)
 
 var room: StageRoom
 ## What each door of the shown room looks like: side -> "open" (the default), "locked" or
-## "boss". M71a never locks one; M71c's key door will.
+## "boss". M71c: a door that is not open is a wall (the boss door until the key card, the boss
+## room's doors while the boss lives); the game sets it with set_door.
 var door_kinds := {}
+const SHAKE_MS := 320        ## a locked door tried: it shakes this long
+const OPEN_MS := 480         ## the boss door slides away in this long
+const GLITCH_MS := 170       ## the room's tiles tear this long at a boss attack
+var flow := false            ## M71c: the fountain's coolant runs in its channels
+var _shake := {}             ## side -> msec the shake ends
+var _opening := {}           ## side -> [msec it began, the kind sliding away]
+var _glitch_until := 0
 ## M71b (the Anticipation module): the stage whose rooms the door signs read (null: no signs).
 var signs: Stage
 var signs_at := -100000      ## M71b.2: msec the signs came on (they pop in one by one)
@@ -29,15 +37,62 @@ func _ready() -> void:
 func show_room(p_room: StageRoom) -> void:
 	room = p_room
 	door_kinds.clear()
+	_shake.clear()
+	_opening.clear()
+	_glitch_until = 0
+	flow = false
 	if not _baked.has(room.index):
-		var sides: Array = room.doors.keys()
+		var sides: Array = room.sides()
 		var buf := KitArt.room(StageRoom.cols, StageRoom.rows, sides, room.blocks, room.salt)
-		var racks := KitProps.dress(buf, StageRoom.cols, StageRoom.rows, sides, room.blocks, room.props, room.salt)
+		var racks := KitProps.dress(buf, StageRoom.cols, StageRoom.rows, sides, room.blocks, room.props, room.salt, room.kind)
 		_baked[room.index] = [buf.texture(), racks]
 	_tex = _baked[room.index][0]
 	_racks = _baked[room.index][1]
 	_build_walls()
 	queue_redraw()
+
+
+## M71c: a door's state: "open", "locked" or "boss". Anything but open is a wall. `slide`: a
+## door that opens slides away (the boss door taking the key card).
+func set_door(side: String, kind: String, slide := false) -> void:
+	var was: String = door_kinds.get(side, "open")
+	if was == kind:
+		return
+	door_kinds[side] = kind
+	if slide and kind == "open" and not SaveGame.reduce_flashing():
+		_opening[side] = [Time.get_ticks_msec(), was]
+	_build_walls()
+	queue_redraw()
+
+
+func door_kind(side: String) -> String:
+	return door_kinds.get(side, "open")
+
+
+## True while a door is shut: a body cannot pass.
+func door_shut(side: String) -> bool:
+	return door_kind(side) != "open"
+
+
+## A locked door was tried: it shakes (nothing under reduce_flashing).
+func shake_door(side: String) -> void:
+	if not SaveGame.reduce_flashing():
+		_shake[side] = Time.get_ticks_msec() + SHAKE_MS
+		queue_redraw()
+
+
+func shaking(side: String) -> bool:
+	return int(_shake.get(side, 0)) > Time.get_ticks_msec()
+
+
+## The room's tiles tear for a moment (a boss attack lands). Nothing under reduce_flashing.
+func glitch() -> void:
+	if not SaveGame.reduce_flashing():
+		_glitch_until = Time.get_ticks_msec() + GLITCH_MS
+
+
+func glitching() -> bool:
+	return _glitch_until > Time.get_ticks_msec()
 
 
 ## True once the shown room's doors wear the cleared light.
@@ -78,9 +133,9 @@ func _build_walls() -> void:
 	for r in room.wall_rects():
 		_walls.add_child(_body(r, Tuning.LAYER_WORLD))
 	var t := Tuning.TILE
-	for side: String in room.doors:
+	for side: String in room.sides():
 		var gap := StageRoom.door_gap(side)
-		_walls.add_child(_body(gap, CardFoes.PLUG_LAYER))
+		_walls.add_child(_body(gap, CardFoes.PLUG_LAYER | (Tuning.LAYER_WORLD if door_shut(side) else 0)))
 		# A stop behind the opening: a shot that leaves through a door ends there.
 		var stop := Rect2(gap.position.x, -t, gap.size.x, t)
 		match side:
@@ -108,7 +163,7 @@ func _body(r: Rect2, layer: int) -> StaticBody2D:
 
 func _process(_delta: float) -> void:
 	var t := int(RunState.real_time() * 8.0)
-	if t != _tick:
+	if t != _tick or glitching() or not _shake.is_empty() or not _opening.is_empty():
 		_tick = t
 		queue_redraw()
 
@@ -118,13 +173,29 @@ func _draw() -> void:
 		return
 	draw_texture_rect(_tex, Rect2(Vector2.ZERO, _tex.get_size() * PX), false)
 	var k := maxi(_tick, 0)
+	var now := Time.get_ticks_msec()
+	if glitching():
+		_draw_glitch(now)
+	if flow:
+		for q: Array in KitStage.flow_marks(StageRoom.cols, StageRoom.rows, k):
+			draw_rect(Rect2(Vector2(q[0], q[1]) * PX, Vector2(q[2], q[3]) * PX), KitStage.flow_color())
 	for x in _racks:
 		for q: Array in KitProps.rack_leds(x, k):
 			draw_rect(Rect2(Vector2(q[0], q[1]) * PX, Vector2(1, 2) * PX), q[2])
-	for side: String in room.doors:
+	for side: String in room.sides():
 		var kind: String = door_kinds.get(side, "open")
 		var tex := KitArt.tex_of("door|%s|%s" % [side, kind], func() -> KitBuf: return KitArt.door(side, kind))
-		draw_texture_rect(tex, Rect2(Vector2(KitArt.door_pos(side, StageRoom.cols, StageRoom.rows)) * PX, tex.get_size() * PX), false)
+		var door_at := Vector2(KitArt.door_pos(side, StageRoom.cols, StageRoom.rows))
+		if int(_shake.get(side, 0)) > now:
+			var j := 1.0 if int(now / 40.0) % 2 == 0 else -1.0
+			door_at += Vector2(j, 0) if side == "n" or side == "s" else Vector2(0, j)
+		elif _shake.has(side):
+			_shake.erase(side)
+		draw_texture_rect(tex, Rect2(door_at * PX, tex.get_size() * PX), false)
+		if _opening.has(side):
+			_draw_opening(side, door_at, now)
+		if not room.doors.has(side):
+			continue   # the way out to the terminal: no room behind it, no sign
 		var order := room.doors.keys().find(side)
 		var sign_age := (Time.get_ticks_msec() - signs_at) / 1000.0 - 0.12 * order
 		if signs != null and sign_age < 0.3:
@@ -140,3 +211,49 @@ func _draw() -> void:
 			var lit := KitArt.tex_of("lit|%s|%d" % [side, f], func() -> KitBuf:
 				return KitProps.door_lit(side, StageRoom.cols, StageRoom.rows, f))
 			draw_texture_rect(lit, Rect2(Vector2(KitProps.door_lit_origin(side, StageRoom.cols, StageRoom.rows)) * PX, lit.get_size() * PX), false)
+
+
+## M71c: the door that just opened, its plate sliding into the wall over the open door.
+func _draw_opening(side: String, door_at: Vector2, now: int) -> void:
+	var began: int = _opening[side][0]
+	var was: String = _opening[side][1]
+	var u := (now - began) / float(OPEN_MS)
+	if u >= 1.0:
+		_opening.erase(side)
+		return
+	var tex := KitArt.tex_of("door|%s|%s" % [side, was], func() -> KitBuf: return KitArt.door(side, was))
+	var size := tex.get_size()
+	var cut := Vector2(roundf(size.x * u), roundf(size.y * u))
+	var src := Rect2(Vector2.ZERO, size)
+	var at := door_at
+	match side:
+		"n":
+			src = Rect2(0, cut.y, size.x, size.y - cut.y)
+		"s":
+			src = Rect2(0, 0, size.x, size.y - cut.y)
+			at.y += cut.y
+		"w":
+			src = Rect2(cut.x, 0, size.x - cut.x, size.y)
+		_:
+			src = Rect2(0, 0, size.x - cut.x, size.y)
+			at.x += cut.x
+	draw_texture_rect_region(tex, Rect2(at * PX, src.size * PX), src)
+
+
+## M71c: the tiles torn: a few bands of the room slide sideways by whole art pixels and bad
+## pixels crackle on the floor. KitArt.hash3 on the clock picks them: no stream.
+func _draw_glitch(now: int) -> void:
+	var size := _tex.get_size()
+	var k := int(now / 45.0)
+	for i in 7:
+		var h := KitArt.hash3(i, k, 61)
+		var y := 34 + h % int(size.y - 60)
+		var bh := 3 + (h >> 8) % 8
+		var dx := ((h >> 12) % 9 - 4) * 2
+		if dx == 0:
+			dx = 3
+		draw_texture_rect_region(_tex, Rect2(Vector2(dx, y) * PX, Vector2(size.x, bh) * PX), Rect2(0, y, size.x, bh))
+	for i in 22:
+		var h2 := KitArt.hash3(i, k, 62)
+		var p := Vector2(18 + h2 % int(size.x - 40), 36 + (h2 >> 10) % int(size.y - 60))
+		draw_rect(Rect2(p * PX, Vector2(2 + (h2 >> 20) % 3, 1 + (h2 >> 24) % 2) * PX), KitStage.glitch_color(h2 >> 4))

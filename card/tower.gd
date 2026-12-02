@@ -92,7 +92,7 @@ func card(i: int) -> Dictionary:
 	if loadout == null or i < 0 or i >= loadout.slots.size():
 		return {}
 	var w := loadout.slots[i]
-	return {"id": String(w.def.id), "active": i == loadout.active, "rank": w.rank,
+	return {"id": String(w.def.id), "active": i == loadout.active, "rank": w.rank, "pips": loadout.rank_cap if loadout.rank_cap > 0 else Loadout.MAX_RANK,
 		"rounds": w.mag_left if w.has_magazine() else 0, "max_rounds": w.magazine()}
 
 
@@ -251,8 +251,9 @@ func _draw_weapons(t: float) -> void:
 			var rounds: int = c["rounds"]
 			var max_rounds: int = c["max_rounds"]
 			var bob := active and (int(t * 2.0) % 2) == 1
-			var tex := KitArt.tex_of("card|%s|%d|%d|%d|%d|%d|%d" % [id, int(active), i, int(c["rank"]), int(bob), rounds, max_rounds], func() -> KitBuf:
-				return KitTower.weapon_card(id, active, i + 1, int(c["rank"]), rounds, max_rounds, bob))
+			var pips: int = c["pips"]
+			var tex := KitArt.tex_of("card|%s|%d|%d|%d|%d|%d|%d|%d" % [id, int(active), i, int(c["rank"]), int(bob), rounds, max_rounds, pips], func() -> KitBuf:
+				return KitTower.weapon_card(id, active, i + 1, int(c["rank"]), rounds, max_rounds, bob, pips))
 			draw_texture(tex, Vector2(KitTower.CARD_X[i] - KitTower.CARD_PAD.x, KitTower.CARD_Y - KitTower.CARD_PAD.y))
 
 

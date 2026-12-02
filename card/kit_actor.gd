@@ -33,6 +33,11 @@ var ammo_from := 0.0
 var ammo_to := 0.0
 var ammo_pos := 0.0
 var ammo_jam := false
+## M71c: a body that tears (the boss reads 0..1 from its `glitch`); what a shot hits when it is
+## not the whole sprite (the elite's ball, the boss's body); a small health bar under an elite.
+var glitch := 0.0
+var hit := Rect2()
+var bar := false
 var _ammo_was := -1
 var _ammo_kind_was := ""
 var _shot_at := -1000        ## msec: a round left the row
@@ -89,14 +94,19 @@ func _process(delta: float) -> void:
 		&"player":
 			_player_frame(body, k)
 		&"enemy":
+			var worn: Variant = body.get(&"card_look")   # M71c: the boss changes its sprite at phase 2
+			if worn != null and String(worn) != "":
+				look = String(worn)
 			_enemy_frame(body, k)
 		&"pickup":
 			_frame = k % _frames()
 			lift = [0.0, 2.0, 3.0, 1.0][k % 4] if look != "heart" else 1.0
 		_:
 			_frame = k % 2
+	var torn: Variant = body.get(&"glitch") if mode == &"enemy" else null
+	glitch = float(torn) if torn != null and not SaveGame.reduce_flashing() else 0.0
 	var key := "%s|%d|%d|%d|%d|%d" % [look, _frame, int(_flash > 0.0), int(_flip), int(_dash_ready() * 44.0), int(gold)]
-	if key != _key or mode == &"player":
+	if key != _key or mode == &"player" or glitch > 0.0 or bar or look == "keycard":
 		_key = key
 		queue_redraw()
 		if _shadow != null:
@@ -174,9 +184,47 @@ func _draw() -> void:
 		draw_texture_rect(tex, Rect2(-size / 2.0, size), false)
 		return
 	var at := Vector2(-roundf(size.x / 2.0), ground - size.y + px - lift * px)
-	draw_texture_rect(tex, Rect2(at, size), false)
+	if glitch > 0.0:
+		_draw_torn(tex, at)
+	else:
+		draw_texture_rect(tex, Rect2(at, size), false)
+	if bar:
+		var h := Component.find(get_parent(), Health) as Health
+		if h != null and h.hp_ratio < 1.0:
+			var filled := clampi(roundi(h.hp_ratio * 44.0), 0, 44)
+			var bt := KitArt.tex_of("smallbar|%d" % filled, func() -> KitBuf: return KitStage.small_bar(filled))
+			draw_texture_rect(bt, Rect2(Vector2(-roundf(bt.get_width() * PX / 2.0), ground + 2.0 * PX), bt.get_size() * PX), false)
+	if look == "keycard":
+		# The key card on the floor: gold brackets around it, a glint now and then. No halo.
+		var br := KitArt.tex_of("keybrackets", func() -> KitBuf: return KitStage.key_brackets())
+		var bs := br.get_size() * PX
+		draw_texture_rect(br, Rect2(Vector2(-roundf(bs.x / 2.0), at.y - 4.0 * PX), bs), false)
+		var gk := tick() % 12
+		if gk < 3 and not SaveGame.reduce_flashing():
+			draw_texture_rect(KitArt.tex("fx_glint", gk), Rect2(at + Vector2(size.x - 2.0 * PX, -3.0 * PX), Vector2(5, 5) * PX), false)
 	if mode == &"player" and ammo_max > 0:
 		_draw_ammo(at.y)
+
+
+## M71c: the sprite torn (the boss's glitch): strips of it slide sideways by whole art pixels,
+## and from a strong tear on, a cyan and a magenta ghost stand either side of it. What tears
+## is picked by KitArt.hash3 on the clock: no stream. Never under reduce_flashing (glitch is 0).
+func _draw_torn(tex: Texture2D, at: Vector2) -> void:
+	var size := tex.get_size()
+	var k := int(RunState.real_time() * 20.0)
+	var strip := 4
+	var split := KitStage.split_colors()
+	for j in ceili(size.y / strip):
+		var h := KitArt.hash3(j, k, 81)
+		var dx := 0.0
+		if h % 100 < int(glitch * 70.0):
+			dx = float((h >> 8) % 7 - 3) * px * (2.0 if glitch > 0.8 else 1.0)
+		var src := Rect2(0, j * strip, size.x, minf(strip, size.y - j * strip))
+		var dst := Rect2(at + Vector2(dx, j * strip * px), src.size * px)
+		if glitch >= 0.5 and dx != 0.0:
+			draw_texture_rect_region(tex, Rect2(dst.position + Vector2(-2.0 * px, 0), dst.size), src, split[0])
+			draw_texture_rect_region(tex, Rect2(dst.position + Vector2(2.0 * px, 0), dst.size), src, split[1])
+		draw_texture_rect_region(tex, dst, src)
 
 
 ## M71b.2: a module seated: a ring in its tag's colour opens under the feet once (0.3 s).
@@ -242,6 +290,8 @@ func _draw_ammo(top: float) -> void:
 ## The drawn body around the parent's position (world px; the sprite's box, the float left out):
 ## what a shot should hit.
 func body_rect() -> Rect2:
+	if hit.has_area():
+		return hit
 	var size := Vector2(_size()) * px
 	return Rect2(Vector2(-roundf(size.x / 2.0), ground - size.y + px), size)
 

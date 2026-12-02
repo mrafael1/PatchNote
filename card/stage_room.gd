@@ -11,7 +11,12 @@ const MIN_COLS := 21
 const MIN_ROWS := 15
 const START := "start"
 const NORMAL := "normal"
-const EXIT := "exit"
+const EXIT := "exit"                ## M71a's last room; since M71c the stage ends in the BOSS room
+const ELITE := KitStage.ELITE           ## M71c: the virus elite and its key card
+const FOUNTAIN := "fountain"        ## M71c: the restore station
+const BOSS := "boss"                ## M71c: behind the boss door; its far door leads to the terminal
+## The restore station's foot on the floor, art px around the room's middle (it blocks the way).
+const STATION_FOOT := Rect2i(-11, -4, 22, 8)
 
 ## The room's size in tiles: every room of a run has it. The run sets it once at boot from the
 ## art frame the screen gives (CardGame.frame_for); a stage is built for one size.
@@ -23,6 +28,7 @@ var cell := Vector2i.ZERO          ## its place on the stage grid (the minimap's
 var kind := NORMAL
 var depth := 0                     ## rooms from the start
 var doors := {}                    ## side ("n", "e", "s", "w") -> the room index behind it
+var exit_side := ""                ## M71c: the boss room's way out to the terminal ("" none): a door to no room
 var blocks: Array = []             ## interior walls, [[col, row, w, h]] in tiles
 var props: Array = []              ## floor props against the walls, [[kind, x, y]] in art px
 var spawns: Array = []             ## [[enemy id, col, row]], in spawn order
@@ -87,9 +93,28 @@ static func entry_point(side: String) -> Vector2:
 	return Vector2(gap.position.x - inset, c.y)
 
 
+## Every side with an opening: the doors, and the boss room's way out.
+func sides() -> Array:
+	var out: Array = doors.keys()
+	if exit_side != "" and not out.has(exit_side):
+		out.append(exit_side)
+	return out
+
+
+## The room's middle on the floor, in world px (the elite's ring, the station, the boss).
+static func middle() -> Vector2:
+	return floor_rect().get_center()
+
+
+## The restore station's foot, in world px.
+static func station_rect() -> Rect2:
+	var px := Tuning.TILE / 16.0
+	return Rect2(middle() + Vector2(STATION_FOOT.position) * px, Vector2(STATION_FOOT.size) * px)
+
+
 ## The side a body at `pos` is leaving through (it is past the door's threshold), or "".
 func leaving_side(pos: Vector2) -> String:
-	for side: String in doors:
+	for side: String in sides():
 		var gap := door_gap(side)
 		if pos.x < gap.position.x or pos.x > gap.end.x or pos.y < gap.position.y or pos.y > gap.end.y:
 			continue
@@ -123,6 +148,8 @@ func wall_rects() -> Array[Rect2]:
 	_wall(out, "e", Rect2(w - t, 0, t, h))
 	for q: Array in blocks:
 		out.append(Rect2(q[0] * t, q[1] * t, q[2] * t, q[3] * t))
+	if kind == FOUNTAIN:
+		out.append(station_rect())
 	var px := t / 16.0
 	for q: Array in props:
 		var size := Vector2(16, 17) if String(q[0]).begins_with("crate") else Vector2(10, 15)
@@ -131,7 +158,7 @@ func wall_rects() -> Array[Rect2]:
 
 
 func _wall(out: Array[Rect2], side: String, r: Rect2) -> void:
-	if not doors.has(side):
+	if not sides().has(side):
 		out.append(r)
 		return
 	var gap := door_gap(side)
@@ -149,5 +176,5 @@ func text() -> String:
 	for side: String in ["n", "e", "s", "w"]:
 		if doors.has(side):
 			d.append("%s%d" % [side, doors[side]])
-	return "%d %s cell=%d,%d depth=%d doors=%s blocks=%s props=%s spawns=%s salt=%d" % [index, kind, cell.x, cell.y,
-		depth, ",".join(d), str(blocks), str(props), str(spawns), salt]
+	return "%d %s cell=%d,%d depth=%d doors=%s exit=%s blocks=%s props=%s spawns=%s salt=%d" % [index, kind, cell.x, cell.y,
+		depth, ",".join(d), exit_side, str(blocks), str(props), str(spawns), salt]

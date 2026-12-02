@@ -17,6 +17,12 @@ extends Node2D
 ## room (E takes it, walking out declines), the swap on a full card, the pick panel of a pack
 ## or a level. `-- --modules=booster,gold` boots with modules slotted; F1 offers the next one.
 ##
+## M71c: the stage's ends. The elite room (the virus elite drops the boss key card; the HUD's
+## slot holds it), the fountain room (E at the restore station, once a stage), the boss door
+## (shut until the card is held), the boss (CardBoss) and its reward (a module chip, through the
+## offer and the swap), then the way out to the diagnostic terminal (CardTerminal) and the end
+## of the run with its summary. `-- --room=elite|fountain|door|boss|terminal` boots there.
+##
 ## The save is never opened here (SaveGame stays inert): every run is a fresh start.
 
 const ART_MIN := Vector2i(534, 300)
@@ -31,9 +37,14 @@ const END := &"end"
 const HITSTOP := &"card_install"      ## the install's hit-stop (a RunState time factor, 3 frames)
 const BIT := &"bit"                    ## a bit pickup's id (a Level-up gem has none)
 const MUZZLE := 27.0                   ## world px from the player's middle to the gun's tip
+const KEY := &"keycard"                ## the key card pickup's id
+const TERMINAL := &"card_terminal"     ## the terminal's pause
+const DEV_ROOMS: Array[String] = [StageRoom.ELITE, "fountain", "door", "boss", "terminal"]
+const BUMP_MS := 900                   ## a shut door answers a push this often at most
 
 static var next_seed := 0              ## a test or a tool sets the run's seed (0: from the clock)
 static var force_art := Vector2i.ZERO  ## a test or a tool sets the art frame (ZERO: from the screen)
+static var next_room := ""             ## M71c: a test or a tool boots into a room (`-- --room=` does too)
 static var _window_set := false        ## the window mode is chosen once, at the first boot
 
 var stage: Stage
@@ -75,6 +86,24 @@ var _made_interact := false
 var _hitstop_until := 0                ## msec: the install's hit-stop ends
 var _kick_until := 0                   ## msec: the install's screen kick ends
 var installs := 0                      ## modules that seated (tests)
+var bits_found := 0                    ## every bit picked up this run (the end's summary)
+## M71c: the key card (&"none", &"floor", &"held", &"used"), the stage's special things.
+var key := &"none"
+var key_spot := Vector2.ZERO           ## where the card lies while it is on the floor
+var station: CardStation
+var terminal: CardTerminal
+var boss: Node                         ## the boss while it lives
+var boss_dead := false
+var reward := ""                       ## the boss's module ("" before it is drawn)
+var reward_taken := false
+var locked_bumps := 0                  ## pushes at a shut door (tests)
+var play_msec := 0                     ## unpaused real time of the run
+var _death_done := false
+var _bump_at := -100000
+var _door_hold := 0                    ## msec: a door that just opened lets nobody through before this
+var _boss_seen := 0                    ## attacks of the boss already answered by the room's glitch
+var _boss_phase := 1
+var _last_msec := -1
 
 
 func _ready() -> void:
@@ -109,10 +138,16 @@ func _ready() -> void:
 		seed_n = int(Time.get_unix_time_from_system()) % 1000000 + 1
 	_bind_interact()
 	_build(seed_n)
+	var boot_room := next_room
+	next_room = ""
 	for a: String in args:
 		if a.begins_with("--modules="):
 			for id in a.trim_prefix("--modules=").split(",", false):
 				card.slot_in(id.strip_edges())
+		elif a.begins_with("--room="):
+			boot_room = a.trim_prefix("--room=")
+	if boot_room != "":
+		dev_room(boot_room)
 	root.size_changed.connect(_layout)
 	_layout()
 
@@ -297,6 +332,12 @@ func _build(seed_n: int) -> void:
 	panels.swap_chosen.connect(_on_swap_chosen)
 	panels.cancelled.connect(close_swap)
 	_ui.add_child(panels)
+	terminal = CardTerminal.new()
+	terminal.name = "Terminal"
+	terminal.position = Vector2(TOWER_W, 0)
+	terminal.size = Vector2i(art.x - TOWER_W, art.y)
+	terminal.deployed.connect(_on_deployed)
+	_ui.add_child(terminal)
 	_end = Node2D.new()
 	_end.name = "End"
 	_end.visible = false
@@ -347,8 +388,10 @@ func enter_room(index: int, from: String) -> void:
 				e.get_parent().remove_child(e)
 			e.queue_free()
 	for c in world.get_children():
-		if c is KitFx or c is Explosion or c is LanceLine:
+		if c is KitFx or c is Explosion or c is LanceLine or c is BossDeath:
 			c.queue_free()
+	if boss_dead:
+		_death_done = true
 	_show_offer({})   # walking out declines
 	room_hits = 0
 	current = index
@@ -360,8 +403,20 @@ func enter_room(index: int, from: String) -> void:
 	if from != "":
 		player.global_position = StageRoom.entry_point(from)
 		player.velocity = Vector2.ZERO
-	if r.kind != StageRoom.NORMAL or r.spawns.is_empty():
+	if r.spawns.is_empty():
 		r.cleared = true
+	_doors(r)
+	if is_instance_valid(station):
+		station.queue_free()
+	station = null
+	boss = null
+	if r.kind == StageRoom.FOUNTAIN:
+		station = CardStation.new()
+		station.name = "Station"
+		station.position = StageRoom.middle().round()
+		station.used = stage.fountain_used
+		world.add_child(station)
+		room_view.flow = not stage.fountain_used
 	if not r.cleared:
 		RunState.start_grace(Tuning.card_room_grace)
 		for s: Array in r.spawns:
@@ -369,8 +424,21 @@ func enter_room(index: int, from: String) -> void:
 	_spawned_frame = Engine.get_physics_frames()
 	perch.on_room_entered(not r.cleared)
 	card.each(&"on_room_entered", [r])
-	if r.kind == StageRoom.EXIT and from != "":
-		_finish(&"clean")
+	if key == &"floor" and r.kind == StageRoom.ELITE:
+		_drop_key(key_spot)   # left behind: it waits where it fell
+	if r.kind == StageRoom.BOSS and r.cleared:
+		_reward()
+
+
+## M71c: the room's doors as the run stands: the boss door is shut until the key card opened
+## it; the boss room is sealed while the boss lives (its way out to the terminal too).
+func _doors(r: StageRoom) -> void:
+	var gate := stage.gate()
+	if gate.size() == 2 and int(gate[0]) == r.index and not stage.boss_open:
+		room_view.set_door(gate[1], "boss")
+	if r.kind == StageRoom.BOSS and not r.cleared:
+		for side: String in r.sides():
+			room_view.set_door(side, "locked")
 
 
 ## Enemies of this room still alive or on their way in.
@@ -386,18 +454,34 @@ func _physics_process(delta: float) -> void:
 		r.cleared = true
 		rooms_cleared += 1
 		room_view.queue_redraw()
-		perch.on_room_cleared()
 		card.each(&"on_room_cleared", [r])
-		var secs := (Engine.get_physics_frames() - _spawned_frame) / 60.0
-		_show_offer(offers.room_cleared(card, room_hits, secs, RunState.pick_rng))
+		if r.kind == StageRoom.BOSS:
+			# The boss is down: the arena unseals; its reward comes when it has glitched out.
+			for s: String in r.sides():
+				room_view.set_door(s, "open", true)
+			_door_hold = Time.get_ticks_msec() + RoomView.OPEN_MS
+			perch.say("IT IS GONE.", KitArt.BLOB_SURPRISED)
+			_reward()
+		else:
+			perch.on_room_cleared()
+			var secs := (Engine.get_physics_frames() - _spawned_frame) / 60.0
+			_show_offer(offers.room_cleared(card, room_hits, secs, RunState.pick_rng))
 	for action: StringName in [&"open_pack", &"reload", &"interact"]:
 		if Input.is_action_just_pressed(action):
 			press(action)
 	lend_magazines()
 	assist_shots(delta)
 	card.each(&"tick", [delta])
+	if is_instance_valid(station):
+		station.near = station_near()
+	for shut: String in r.sides():
+		if room_view.door_shut(shut) and StageRoom.door_gap(shut).grow(Tuning.TILE * 0.55).has_point(player.global_position):
+			try_door(shut)
 	var side := r.leaving_side(player.global_position)
-	if side != "":
+	if side != "" and not room_view.door_shut(side) and Time.get_ticks_msec() >= _door_hold:
+		if side == r.exit_side:
+			open_terminal()
+			return
 		_veil.color.a = 1.0
 		_swap_left = Tuning.card_door_swap
 		enter_room(r.doors[side], Stage.OPPOSITE[side])
@@ -408,6 +492,12 @@ func _process(delta: float) -> void:
 		_swap_left = maxf(0.0, _swap_left - delta)
 		_veil.color.a = _swap_left / maxf(Tuning.card_door_swap, 0.001)
 	hud.bits = bits
+	hud.key = key == &"held"
+	var now_msec := Time.get_ticks_msec()
+	if _last_msec >= 0 and ended == &"" and not get_tree().paused:
+		play_msec += now_msec - _last_msec
+	_last_msec = now_msec
+	_watch_boss()
 	var kit := player.get_node_or_null(^"Kit") as KitActor if is_instance_valid(player) else null
 	if kit != null:
 		var slow := card.module("slow_motion")
@@ -419,6 +509,8 @@ func _process(delta: float) -> void:
 		offer_view.near = offer_near()
 		offer_view.full = panels.mode == &"swap"
 	tower.preview = String(offer["id"]) if offer_near() else ""
+	if terminal.is_open and terminal.sel == terminal.module_index() and terminal.module_id != "" and not terminal.module_sold:
+		tower.preview = terminal.module_id
 	if kit != null:
 		var w := loadout().current()
 		kit.ammo_max = w.magazine() if w != null else 0
@@ -441,12 +533,15 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		var key := event as InputEventKey
-		if key.keycode == KEY_F11 or (key.keycode == KEY_ENTER and key.alt_pressed):
+		var pressed := event as InputEventKey
+		if pressed.keycode == KEY_F11 or (pressed.keycode == KEY_ENTER and pressed.alt_pressed):
 			toggle_fullscreen()
 			return
 	if panels.mode != &"":
 		_panel_input(event)
+		return
+	if terminal.is_open and ended == &"":
+		_terminal_input(event)
 		return
 	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F1 \
 			and ended == &"" and not get_tree().paused:
@@ -475,8 +570,11 @@ func press(action: StringName) -> void:
 	if action == &"reload":
 		# After this tick: the player's own reload press (Time-reload's timing) must not see it.
 		reload_now.call_deferred()
-	if action == &"interact" and offer_near():
-		take_offer()
+	if action == &"interact":
+		if offer_near():
+			take_offer()
+		elif station_near():
+			use_station()
 
 
 ## M71b.1: every weapon of the card run has a magazine and reloads (a weapon with its own keeps
@@ -576,7 +674,7 @@ static func _segment_enters(a: Vector2, b: Vector2, box: Rect2) -> float:
 
 
 func offer_near() -> bool:
-	return not offer.is_empty() and is_instance_valid(player) \
+	return not offer.is_empty() and String(offer.get("flavour", "")) != "terminal" and is_instance_valid(player) \
 			and player.global_position.distance_to(offer_spot) <= Tuning.card_offer_reach
 
 
@@ -620,6 +718,8 @@ func _show_offer(o: Dictionary) -> void:
 
 ## Where the offered chip floats, on the art frame (its top-left): the flight to the bay starts there.
 func chip_at() -> Vector2:
+	if String(offer.get("flavour", "")) == "terminal":
+		return terminal.position + Vector2(KitTerm.chip_at(terminal.size.x))
 	return offer_view.position + Vector2(-KitCard.CHIP.x / 2.0, offer_view.chip_top)
 
 
@@ -656,8 +756,18 @@ func take_offer() -> bool:
 	tower.fly_from = chip_at()
 	card.slot_in(id)
 	tower.fly_from = Vector2.ZERO
+	_offer_taken()
 	_show_offer({})
 	return true
+
+
+## The offer's module is on the card: the boss's reward is taken, the terminal's is paid.
+func _offer_taken() -> void:
+	match String(offer.get("flavour", "")):
+		"boss":
+			reward_taken = true
+		"terminal":
+			terminal.module_paid()
 
 
 func open_swap() -> void:
@@ -675,8 +785,10 @@ func _on_swap_chosen(index: int) -> void:
 	var id := String(offer["id"])
 	if index >= 0:
 		tower.fly_from = chip_at()
-		card.swap(index, id)
+		var swapped := card.swap(index, id)
 		tower.fly_from = Vector2.ZERO
+		if swapped:
+			_offer_taken()
 		close_swap()
 		_show_offer({})
 		return
@@ -696,6 +808,8 @@ func close_swap() -> void:
 	tower.swap_sel = -1
 	if panels.mode == &"swap":
 		panels.close()
+	if String(offer.get("flavour", "")) == "terminal":
+		offer = {}   # the socket keeps its module
 
 
 ## True when a pick may open now (nothing else has stopped the game).
@@ -778,19 +892,39 @@ func _finish(how: StringName) -> void:
 	_end.queue_redraw()
 
 
+## The end screen's lines: the run's summary (M71c: rooms, kills, bits, modules, time).
+func end_rows() -> Array:
+	var sum := summary()
+	var secs := int(sum["seconds"])
+	return ["ROOMS CLEANED %d" % int(sum["rooms"]), "BUGS REMOVED %d" % int(sum["kills"]), "BITS FOUND %d" % int(sum["bits"]),
+		"TIME %d:%02d" % [secs / 60, secs % 60], "MODULES %d" % (sum["modules"] as Array).size(), "", "PRESS SPACE TO RUN AGAIN"]
+
+
 func _draw_end() -> void:
 	var paused := ended == &""
 	var title := "PAUSED" if paused else ("STAGE CLEAN" if ended == &"clean" else "CRASHED")
-	var rows: Array = ["ESC TO GO ON"] if paused else ["ROOMS CLEANED %d" % rooms_cleared, "BUGS REMOVED %d" % kills, "BITS %d" % bits, "", "PRESS SPACE TO RUN AGAIN"]
+	var sum := summary()
+	var mods: Array = sum["modules"]
+	var rows: Array = ["ESC TO GO ON"] if paused else end_rows()
+	var chips := 0 if paused or mods.is_empty() else KitCard.CHIP.y + 8
 	var w := 170
-	var h := 34 + rows.size() * 10
-	var buf := KitArt.tex_of("end|%s|%s" % [title, str(rows)], func() -> KitBuf:
+	var h := 34 + rows.size() * 10 + chips
+	var buf := KitArt.tex_of("end|%s|%s|%s" % [title, str(rows), str(mods)], func() -> KitBuf:
 		var b := KitBuf.new(w + 3, h + 3)
 		b.tint(3, 3, w, h, KitArt.SHADE)
 		KitArt.panel(b, 0, 0, w, h, "plum")
 		KitArt.text(b, title, (w - KitArt.text_width(title, true)) / 2, 8, KitArt.c("gold", 4), true, null, KitArt.ink())
+		var y := 28
 		for i in rows.size():
-			KitArt.text(b, String(rows[i]), (w - KitArt.text_width(String(rows[i]))) / 2, 28 + i * 10, KitArt.c("bone", 4))
+			if chips > 0 and String(rows[i]) == "":
+				# The modules the run ended with, as their chips.
+				var x := (w - mods.size() * (KitCard.CHIP.x + 4) + 4) / 2
+				for id: String in mods:
+					b.blit(KitCard.chip(id, CardModules.tag_of(id)).outlined(KitArt.ink()), x - 1, y + 1)
+					x += KitCard.CHIP.x + 4
+				y += chips
+			KitArt.text(b, String(rows[i]), (w - KitArt.text_width(String(rows[i]))) / 2, y, KitArt.c("bone", 4))
+			y += 10
 		return b)
 	_end.draw_rect(Rect2(Vector2(room_at), Vector2(StageRoom.art_size())), KitArt.alpha(KitArt.c("ink", 0), 0.55))
 	_end.draw_texture(buf, Vector2(TOWER_W + (art.x - TOWER_W - w) / 2, (art.y - h) / 2))
@@ -814,6 +948,13 @@ func _dress(entity: Node) -> void:
 			(entity as CollisionObject2D).collision_mask |= CardFoes.PLUG_LAYER
 			if int(entity.get(&"generation")) > 0:
 				actor.px = 2.0
+			if entity.get(&"kit_hit") != null:
+				actor.hit = entity.get(&"kit_hit")
+			actor.bar = entity.get(&"kit_bar") == true
+			if entity.get(&"card_boss") == true:
+				boss = entity
+				_boss_seen = 0
+				_boss_phase = 1
 		&"player_projectile":
 			actor.mode = &"shot"
 			actor.look = "bullet"
@@ -823,7 +964,9 @@ func _dress(entity: Node) -> void:
 		&"pickup":
 			actor.mode = &"pickup"
 			actor.look = "heart" if StringName(entity.get(&"pickup_kind")) == &"heal" else "bit"
-			if actor.look == "bit" and StringName(entity.get(&"weapon_id")) != BIT:
+			if actor.look == "bit" and StringName(entity.get(&"weapon_id")) == KEY:
+				actor.look = "keycard"
+			elif actor.look == "bit" and StringName(entity.get(&"weapon_id")) != BIT:
 				actor.look = "xp"   # a Level-up gem
 			actor.ground = 6.0
 		_:
@@ -832,6 +975,8 @@ func _dress(entity: Node) -> void:
 	var shape := _half_height(entity)
 	if shape > 0.0 and kind != &"pickup":
 		actor.ground = shape
+	if entity.get(&"kit_ground") != null:
+		actor.ground = float(entity.get(&"kit_ground"))
 	(entity as CanvasItem).self_modulate.a = 0.0
 	var visual := entity.get_node_or_null(^"Visual") as CanvasItem
 	if visual != null:
@@ -859,8 +1004,20 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 	if info is DamageInfo and (info as DamageInfo).faction == &"player":
 		card.each(&"on_kill", [enemy, info])
 	var at := (enemy as Node2D).global_position if enemy is Node2D else Vector2.ZERO
-	KitFx.play(world, "fx_poof", at, 10.0)
 	var inside := StageRoom.floor_rect().grow(-12.0)
+	if enemy.get(&"card_boss") == true:
+		_boss_down(enemy as Node2D)
+		return
+	KitFx.play(world, "fx_poof", at, 10.0)
+	if enemy.get(&"card_elite") == true:
+		# The elite: more bits in a ring, and the boss key card where it fell. No stream.
+		key = &"floor"
+		key_spot = _clamp(at, inside.grow(-24.0))
+		_drop_key(key_spot)
+		perch.say("A KEY CARD.", KitArt.BLOB_SURPRISED)
+		for i in Tuning.card_elite_bits:
+			var a := TAU * i / maxf(1.0, Tuning.card_elite_bits)
+			_drop(&"gem", _clamp(at + Vector2(cos(a), sin(a)) * 44.0, inside))
 	for i in Tuning.card_bits_per_kill:
 		var off := Vector2(RunState.loot_rng.randf_range(-22.0, 22.0), RunState.loot_rng.randf_range(-16.0, 16.0))
 		_drop(&"gem", _clamp(at + off, inside))
@@ -877,9 +1034,244 @@ func _drop(what: StringName, at: Vector2) -> void:
 	RunState.spawn(PICKUP_SCENE, at, {&"pickup_kind": what, &"serial": _serial, &"weapon_id": BIT if what == &"gem" else &""})
 
 
+## The key card on the floor (a pickup that never expires and flies to the player from close).
+func _drop_key(at: Vector2) -> void:
+	_serial += 1
+	RunState.spawn(PICKUP_SCENE, at, {&"pickup_kind": &"gem", &"serial": _serial, &"weapon_id": KEY})
+
+
+# --- M71c: the stage's ends ------------------------------------------------------------------
+
+## The player pushes at a shut door. The boss door with the key card held: it takes the card and
+## slides open (true). Anything else: the door shakes; the boss door also makes the key slot ask.
+func try_door(side: String) -> bool:
+	var r := room()
+	var gate := stage.gate()
+	var now := Time.get_ticks_msec()
+	var is_gate := gate.size() == 2 and int(gate[0]) == r.index and String(gate[1]) == side and not stage.boss_open
+	if is_gate and key == &"held":
+		key = &"used"
+		stage.boss_open = true
+		room_view.set_door(side, "open", true)
+		_door_hold = 0 if SaveGame.reduce_flashing() else now + RoomView.OPEN_MS
+		hud.pop_key()
+		perch.say("OPEN. CAREFUL IN THERE.", KitArt.BLOB_SURPRISED)
+		if not SaveGame.reduce_flashing():
+			KitFx.play(world, "fx_glint", StageRoom.door_gap(side).get_center(), 12.0)
+		return true
+	if now - _bump_at < BUMP_MS:
+		return false
+	_bump_at = now
+	locked_bumps += 1
+	room_view.shake_door(side)
+	if is_gate:
+		hud.want_key()
+		perch.say("LOCKED. FIND THE KEY CARD.")
+	return false
+
+
+func station_near() -> bool:
+	return is_instance_valid(station) and not stage.fountain_used and is_instance_valid(player) \
+			and player.global_position.distance_to(station.position) <= Tuning.card_station_reach
+
+
+## E at the restore station: Tuning.card_fountain_heal hearts (all of them), once a stage.
+## Nothing missing: it refuses and stays lit. True when it healed.
+func use_station() -> bool:
+	if stage.fountain_used or not is_instance_valid(station):
+		return false
+	var h := Component.find(player, Health) as Health
+	var had := ceili(h.hp() - 0.001)
+	var missing := roundi(h.max_hp()) - had
+	if missing <= 0:
+		station.refuse()
+		perch.say("YOU ARE FINE. SAVE IT.")
+		return false
+	var gave := mini(missing, Tuning.card_fountain_heal)
+	h.heal(float(gave))
+	stage.fountain_used = true
+	station.use(gave)
+	room_view.flow = false
+	hud.refill(had)
+	perch.say("ALL PATCHED UP.", KitArt.BLOB_HAPPY)
+	return true
+
+
+## The boss as the run watches it: its bar, the room's tiles tearing at each attack, the phase.
+func _watch_boss() -> void:
+	if not is_instance_valid(boss) or boss.is_queued_for_deletion():
+		hud.boss_frac = -1.0
+		return
+	var h := Component.find(boss, Health) as Health
+	hud.boss_frac = h.hp_ratio if h != null else 0.0
+	hud.boss_mark = Tuning.card_boss_phase2
+	var done: Array = boss.get(&"attacks_done")
+	if done.size() > _boss_seen:
+		_boss_seen = done.size()
+		room_view.glitch()
+	if int(boss.get(&"phase")) != _boss_phase:
+		_boss_phase = int(boss.get(&"phase"))
+		room_view.glitch()
+		perch.say("IT IS MUTATING!", KitArt.BLOB_SURPRISED)
+
+
+## The boss died: what it called goes with it, its shots too; it glitches out (BossDeath), bits
+## burst in a ring (no stream), a beat of hit-stop. The reward comes when it is gone.
+func _boss_down(body: Node2D) -> void:
+	boss_dead = true
+	boss = null
+	hud.boss_frac = -1.0
+	var at := body.global_position.round()
+	for group: StringName in [&"enemy", &"enemy_projectile"]:
+		for e in get_tree().get_nodes_in_group(group):
+			if e == body or e.is_queued_for_deletion():
+				continue
+			if group == &"enemy" and e is Node2D:
+				KitFx.play(world, "fx_poof", (e as Node2D).global_position, 10.0)
+			if e.get_parent() != null:
+				e.get_parent().remove_child(e)
+			e.queue_free()
+	var inside := StageRoom.floor_rect().grow(-12.0)
+	for i in Tuning.card_boss_bits:
+		var a := TAU * i / maxf(1.0, Tuning.card_boss_bits)
+		var reach := Tuning.card_bits_boss_burst_r * (1.0 if i % 2 == 0 else 0.6)
+		_drop(&"gem", _clamp(at + Vector2(cos(a), sin(a) * 0.7) * reach, inside))
+	room_view.glitch()
+	var gone := BossDeath.new()
+	gone.name = "BossDeath"
+	gone.tex = KitArt.tex(String(body.get(&"card_look")), 0)
+	var size := gone.tex.get_size() * WORLD_PX
+	gone.origin = Vector2(-roundf(size.x / 2.0), float(body.get(&"kit_ground")) - size.y + WORLD_PX)
+	gone.position = at
+	gone.done.connect(_on_boss_gone)
+	world.add_child(gone)
+	if not SaveGame.reduce_flashing():
+		_hitstop_until = Time.get_ticks_msec() + 120
+		RunState.set_time_factor(HITSTOP, 0.05)
+
+
+func _on_boss_gone() -> void:
+	_death_done = true
+	if ended == &"" and room().kind == StageRoom.BOSS:
+		_reward()
+
+
+## The boss's reward: one module the card does not hold, drawn once from RunState.pick_rng.
+## It floats in the arena until it is taken (walking out leaves it there).
+func _reward() -> void:
+	if not boss_dead or reward_taken:
+		return
+	if reward == "":
+		var roll := RunState.pick_rng.randi_range(0, 9999)
+		var cands := _unslotted()
+		if cands.is_empty():
+			reward_taken = true
+			return
+		reward = cands[roll % cands.size()]
+	elif card.has(reward):
+		var left := _unslotted()   # slotted since (the F1 aid): the next one, no draw
+		if left.is_empty():
+			reward_taken = true
+			return
+		reward = left[0]
+	if _death_done and offer.is_empty():
+		_show_offer({"id": reward, "flavour": "boss", "line": "You earned this."})
+
+
+## Module ids the card does not hold, sorted as Strings.
+func _unslotted() -> Array[String]:
+	var out: Array[String] = []
+	for id in CardModules.ids():
+		if not card.has(id):
+			out.append(String(id))
+	out.sort()
+	return out
+
+
+## Through the boss room's far door: the diagnostic terminal (the run waits behind it).
+func open_terminal() -> void:
+	if terminal.is_open or ended != &"":
+		return
+	_show_offer({})
+	RunState.set_pause(TERMINAL, true)
+	terminal.open(self, RunState.pick_rng, 1)
+
+
+func _on_deployed() -> void:
+	terminal.close()
+	RunState.set_pause(TERMINAL, false)
+	_finish(&"clean")
+
+
+## The terminal's module on a full card: the swap decides (the bits go when a bay is chosen).
+func offer_from_terminal(id: String) -> void:
+	offer = {"id": id, "flavour": "terminal", "line": CardOffers.FULL}
+	open_swap()
+
+
+func _terminal_input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		var at := ((event as InputEventMouse).position - _ui.position) / k - terminal.position
+		if event is InputEventMouseMotion:
+			terminal.hover(at)
+		elif event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			terminal.click(at)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		terminal.key(event as InputEventKey)
+	get_viewport().set_input_as_handled()
+
+
+## The run so far, for the end screen: {rooms, kills, bits, modules, seconds}.
+func summary() -> Dictionary:
+	return {"rooms": rooms_cleared, "kills": kills, "bits": bits_found, "modules": card.ids().filter(func(id: String) -> bool: return id != ""),
+		"seconds": play_msec / 1000}
+
+
+## The dev aid (`-- --room=`, CardGame.next_room): straight to one of the stage's special rooms.
+## The elite's room, "fountain"; "door": the room before the boss door, emptied, the key card held;
+## "boss": inside, the door already open; "terminal": the boss beaten, 60 bits to spend.
+func dev_room(what: String) -> bool:
+	if not (what in DEV_ROOMS) or stage == null or stage.boss < 0:
+		return false
+	var gate := stage.gate()
+	match what:
+		StageRoom.ELITE, "fountain":
+			var r := stage.rooms[stage.elite if what == StageRoom.ELITE else stage.fountain]
+			enter_room(r.index, String(r.doors.keys()[0]))
+		"door":
+			var before := stage.rooms[int(gate[0])]
+			before.cleared = true
+			key = &"held"
+			enter_room(before.index, "")
+			player.global_position = StageRoom.entry_point(String(gate[1])).lerp(StageRoom.middle(), 0.45)
+		"boss":
+			key = &"used"
+			stage.boss_open = true
+			enter_room(stage.boss, Stage.OPPOSITE[String(gate[1])])
+		"terminal":
+			key = &"used"
+			stage.boss_open = true
+			stage.rooms[stage.boss].cleared = true
+			boss_dead = true
+			_death_done = true
+			reward_taken = true
+			bits += 60
+			enter_room(stage.boss, Stage.OPPOSITE[String(gate[1])])
+			open_terminal()
+	return true
+
+
 func _on_pickup(what: StringName, id: StringName) -> void:
 	if what == &"gem" and id == BIT:
 		bits += 1
+		bits_found += 1
+	elif what == &"gem" and id == KEY:
+		# The key card: into the HUD's slot, with a little shine. No halo.
+		key = &"held"
+		hud.pop_key()
+		perch.say("NOW THE BIG DOOR.", KitArt.BLOB_HAPPY)
+		if is_instance_valid(player) and not SaveGame.reduce_flashing():
+			KitFx.play(world, "fx_glint", player.global_position + Vector2(0, -40), 12.0)
 	elif what == &"heal":
 		(Component.find(player, Health) as Health).heal(1.0)
 

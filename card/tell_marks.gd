@@ -39,6 +39,20 @@ func marks() -> Array[Dictionary]:
 	return out
 
 
+## M71c: the tells an enemy states itself (`card_tells`: the elite's ring, the boss's four
+## attacks): [{enemy, kind ("ring", "lane", "spot", "zone"), ...}].
+func stated() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for e in get_tree().get_nodes_in_group(&"enemy"):
+		if e == null or e.is_queued_for_deletion() or not e.has_method(&"card_tells"):
+			continue
+		for t: Dictionary in e.call(&"card_tells"):
+			var m := t.duplicate()
+			m["enemy"] = e
+			out.append(m)
+	return out
+
+
 func _process(_delta: float) -> void:
 	queue_redraw()
 
@@ -60,7 +74,29 @@ func _draw() -> void:
 					var a := TAU * i / steps
 					draw_rect(Rect2((at + Vector2(cos(a), sin(a)) * r).round() - Vector2(PX, PX), Vector2(PX, PX) * 2.0), red)
 		var pin := KitArt.tex_of("tell_pin|%d" % (k % 2), func() -> KitBuf: return KitCard.tell_pin(k % 2 == 0))
-		draw_texture_rect(pin, Rect2(at + Vector2(-10, -72 - (k % 2) * PX), pin.get_size() * PX), false)
+		var kit := n.get_node_or_null(^"Kit") as KitActor
+		var top := kit.body_rect().position.y - 30.0 if kit != null and kit.hit.has_area() else -72.0
+		draw_texture_rect(pin, Rect2(at + Vector2(-10, top - (k % 2) * PX), pin.get_size() * PX), false)
+	for t in stated():
+		match String(t["kind"]):
+			"ring":
+				var from: Vector2 = (t["at"] as Vector2).round()
+				for a: float in t["angles"]:
+					var dir := Vector2.from_angle(a)
+					_dashes(from + dir * 48.0, from + dir * float(t["reach"]), red, k)
+			"lane":
+				_dashes((t["from"] as Vector2).round(), (t["to"] as Vector2).round(), red, k)
+			"spot":
+				_circle((t["at"] as Vector2).round(), 30.0, red, k, 16)
+			"zone":
+				_circle((t["at"] as Vector2).round(), float(t["r"]) + 2.0 * PX, red, k, 40)
+
+
+func _circle(at: Vector2, r: float, col: Color, k: int, steps: int) -> void:
+	for i in steps:
+		if (i + k) % 2 == 0:
+			var a := TAU * i / steps
+			draw_rect(Rect2((at + Vector2(cos(a), sin(a)) * r).round() - Vector2(PX, PX), Vector2(PX, PX) * 2.0), col)
 
 
 func _dashes(from: Vector2, to: Vector2, col: Color, k: int) -> void:

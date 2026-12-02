@@ -363,7 +363,8 @@ static func gun_of(weapon_id: String) -> String:
 ## `num` its key; `rank` 0..4 pips; `rounds` of `max_rounds` lit in the tray; `bob` lifts the
 ## active gun one pixel (its idle). Active: the mint ring and a gold key cap. Held: sunk 2 px,
 ## dimmed, a bone key cap.
-static func weapon_card(kind: String, active: bool, num: int, rank: int, rounds: int, max_rounds: int, bob := false) -> KitBuf:
+## M71c: `pips` is the rank cap (three: the card used to draw four while the cap was three).
+static func weapon_card(kind: String, active: bool, num: int, rank: int, rounds: int, max_rounds: int, bob := false, pips := 3) -> KitBuf:
 	var g := KitBuf.new(CARD_W + CARD_PAD.x * 2 + 1, CARD_H + CARD_PAD.y * 2 + 2)
 	var x := CARD_PAD.x
 	var y := CARD_PAD.y
@@ -406,12 +407,13 @@ static func weapon_card(kind: String, active: bool, num: int, rank: int, rounds:
 	for d: Vector2i in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
 		g.grid(gr, ink_map, gx + d.x, gy + d.y)
 	g.grid(gr, map, gx, gy)
-	# Rank: four pips.
+	# Rank: a pip per rank up to the cap.
 	var ry := y + ah + 6
-	for i in 4:
+	var pw := 9 if pips <= 3 else 7
+	for i in pips:
 		var on := i < rank
-		g.rect(x + 4 + i * 7, ry + 1, 6, 5, k).rect(x + 5 + i * 7, ry + 2, 4, 3, KitArt.c("gold", 3) if on else KitArt.c("ink", 2))
-		g.rect(x + 5 + i * 7, ry + 2, 4, 1, KitArt.c("gold", 4) if on else KitArt.c("ink", 1))
+		g.rect(x + 4 + i * pw, ry + 1, pw - 1, 5, k).rect(x + 5 + i * pw, ry + 2, pw - 3, 3, KitArt.c("gold", 3) if on else KitArt.c("ink", 2))
+		g.rect(x + 5 + i * pw, ry + 2, pw - 3, 1, KitArt.c("gold", 4) if on else KitArt.c("ink", 1))
 	g.rect(x + 33, ry + 2, 7, 3, k).rect(x + 34, ry + 3, 5, 1, col[3 if active else 1])
 	# The rounds tray.
 	var ay := y + h - 13

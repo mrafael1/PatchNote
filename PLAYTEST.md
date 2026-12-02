@@ -1,3 +1,19 @@
+# Next playtest: M71c, the stage's ends (PLAN 0.16)
+
+A stage is now 9 rooms and has an end. On the minimap, special rooms show an icon once you have seen them (stood next to them): the virus (elite), the cross (fountain), the skull (boss) with a gold lock on its door.
+- **Elite room.** A big virus with three bugs. It hops at you and, every few seconds, stops and throws a ring of shots. Dead, it drops the **boss key card**: walk over it, the slot beside your bits fills.
+- **Fountain.** No enemy. Stand by the station and press **E**: every heart back, once a stage. At full hearts it refuses and keeps its charge.
+- **Boss door.** Without the card it shakes and the key slot blinks. With the card it opens and takes it. The room closes behind you.
+- **Boss: VIRUS.EXE.** Bar at the top. Four attacks, each shown on the floor first: a ring of shots with two gaps (stand in a gap), a rush along a lit lane (step off it), two spots where bugs land, and from half its life on, zones of bad pixels on and around you (walk out before they burn). At half life it tears itself open for a second (no damage then) and speeds up. It glitches; with "reduce flashing" on, none of that shows.
+- **Reward.** The mascot brings a module chip: **E** takes it (full card: the swap).
+- **Terminal.** Walk out by the far door of the boss room. Spend bits: a rank for either weapon (20, then 40; three ranks at most), a heart (15), one module (50). Up / down + Enter, 1-5, or the mouse. **DEPLOY** ends the run for now: the end screen shows rooms, kills, bits, time and your modules.
+- **Also.** Weapon cards show 3 rank pips (the real cap). Nothing hangs behind the minimap or the hearts any more.
+- **Dev aid.** `-- --room=elite`, `fountain`, `door` (before the boss door, card held), `boss`, `terminal` (60 bits) boot straight there; they combine with `--seed=` and `--modules=`.
+
+One-liners (defaults taken, PLAN 9): 9 rooms? Full heal at the fountain? Elite and boss toughness and the boss's tell lengths? One random module as the boss's reward? Terminal prices (20 x rank / 15 / 50)? Is the boss readable: which attack is not?
+
+---
+
 # Next playtest: M71b.2 on M71b, the Game Card (PLAN 0.16)
 
 **M71b.2 (your second pass).** The offered chip is small again (the player's size). Taking it is an event now: the chip flies to its bay, snaps in, the traces light, the widget builds and sweeps once, the mascot hops, a ring opens under you; a pair stamps its x2 tab. The rounds over your head are bullets (shells for the shotgun), and a reload is a small ring that fills; with Time-reload the ring carries the gold arc: press R when the marker is on it.

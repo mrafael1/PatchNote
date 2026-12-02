@@ -9,6 +9,7 @@ extends RefCounted
 const WW := 64
 const WH := 44
 const CHIP := Vector2i(22, 26)
+const RANK_PIPS := 3        ## M71c: a weapon's rank pips, the card run's rank cap (Loadout.MAX_RANK)
 ## Tag -> the palette ramp its chips and name cards wear.
 const TAGS := {"LOOT": "gold", "FORGE": "orange", "CONTROL": "cyan", "TIME": "violet", "MOVE": "lime", "RISK": "red",
 	"MAP": "bone", "CHAOS": "magenta"}
@@ -758,10 +759,10 @@ static func pick_card(c: Dictionary, num: int, hot: bool) -> KitBuf:
 	if kind == "upgrade" or kind == "new":
 		var from := int(c.get("from", 0))
 		var rank := int(c.get("rank", 1))
-		for i in 4:
+		for i in RANK_PIPS:
 			var on := i < rank
 			var fresh := on and i >= from
-			g.rect(x + 9 + i * 7, y + 41, 6, 5, k).rect(x + 10 + i * 7, y + 42, 4, 3, (KitArt.c("mint", 3) if fresh else KitArt.c("gold", 3)) if on else KitArt.c("ink", 2))
+			g.rect(x + 13 + i * 7, y + 41, 6, 5, k).rect(x + 10 + i * 7, y + 42, 4, 3, (KitArt.c("mint", 3) if fresh else KitArt.c("gold", 3)) if on else KitArt.c("ink", 2))
 		var tag := "NEW" if kind == "new" else "RANK UP"
 		KitArt.text(g, tag, x + (w - KitArt.text_width(tag)) / 2, y + 49, col[2] if kind == "new" else KitArt.c("ink", 3))
 	else:
@@ -810,6 +811,14 @@ static func door_sign(count: int, safe: bool, kind: String) -> KitBuf:
 	if kind == "exit":
 		g.grid(["..X..", ".XXX.", "XXXXX", ".XXX.", ".XXX."], {"X": KitArt.c("lime", 3)}, 3, 4)
 		g.grid(["X.X", "XXX", "X.X"], {"X": cy[3]}, 12, 5)
+	elif kind == "fountain":
+		KitProps.icon(g, "fountain", 7, 3)   # M71c: the restore station waits there
+	elif kind == "boss":
+		KitProps.icon(g, "boss", 3, 3)
+		KitProps.icon(g, "skull", 12, 3)
+	elif kind == "elite" and not safe:
+		KitProps.icon(g, "elite", 3, 3)
+		KitProps.icon(g, "key", 12, 3)
 	elif safe:
 		g.grid(["......X", ".....XX", "X...XX.", "XX.XX..", ".XXX...", "..X...."], {"X": KitArt.c("mint", 3)}, 7, 4)
 	else:

@@ -31,8 +31,8 @@ func on_eject() -> void:
 
 
 func on_enemy_spawned(enemy: Node) -> void:
-	if enemy.has_meta(META):
-		return
+	if enemy.has_meta(META) or enemy.get(&"card_plain") == true:
+		return   # M71c: the elite and the boss are never gilded
 	enemy.set_meta(META, true)
 	var h := Component.find(enemy, Health) as Health
 	if h != null:

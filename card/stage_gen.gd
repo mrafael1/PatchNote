@@ -5,6 +5,8 @@ extends RefCounted
 ## is connected by construction; the exit is the room furthest from the start. Each room then
 ## draws its interior blocks, its floor props and its spawn list. Same stream state in, same
 ## stage out: nothing here reads the clock, a node or another stream.
+## M71c: a stage has one elite room, one fountain room and one boss room behind the boss door
+## (_assign); the fights are the normal rooms.
 
 ## The six common enemies and how often each is drawn (per 100).
 const FOES := [["beetle", 34], ["worm", 16], ["spy", 18], ["glitch", 12], ["bomb", 12], ["trojan", 8]]
@@ -49,6 +51,29 @@ static func generate(rng: RandomNumberGenerator, count := -1) -> Stage:
 	if count <= 0:
 		count = Tuning.card_rooms
 	count = clampi(count, 2, Stage.GRID.x * Stage.GRID.y)
+	# M71c: a layout that cannot hold the special rooms (an elite and a boss two doors or more
+	# from the start, the boss behind a single door) is drawn again from the same stream.
+	var stage: Stage = null
+	for attempt in 60:
+		stage = _layout(rng, count)
+		if count < MIN_SPECIAL or _assign(stage, rng):
+			break
+	_loop(stage, rng)
+	_depths(stage)
+	for r in stage.rooms:
+		r.salt = rng.randi_range(1, 9999)
+		_blocks(r, rng)
+		_props(r, rng)
+		_spawns(r, rng)
+	return stage
+
+
+## The fewest rooms a stage with an elite, a fountain and a boss has (start, one fight, them).
+const MIN_SPECIAL := 5
+
+
+## The rooms, grown from the start cell one neighbour at a time: a tree, connected by construction.
+static func _layout(rng: RandomNumberGenerator, count: int) -> Stage:
 	var stage := Stage.new()
 	var sides: Array[String] = ["n", "e", "s", "w"]
 	var first := StageRoom.new()
@@ -67,29 +92,84 @@ static func generate(rng: RandomNumberGenerator, count := -1) -> Stage:
 		room.cell = cell
 		stage.rooms.append(room)
 		_link(stage, from, room, side)
-	# One more door between two neighbours, sometimes: a loop to walk.
-	var spare: Array = []
-	for a in stage.rooms:
-		for side: String in ["e", "s"]:
-			var b := stage.room_at(a.cell + Stage.DIRS[side])
-			if b != null and not a.doors.has(side):
-				spare.append([a.index, b.index, side])
-	if not spare.is_empty() and rng.randf() < 0.5:
-		var pick: Array = spare[rng.randi_range(0, spare.size() - 1)]
-		_link(stage, stage.rooms[pick[0]], stage.rooms[pick[1]], pick[2])
 	_depths(stage)
 	stage.start = 0
 	stage.exit = 0
 	for r in stage.rooms:
+		r.kind = StageRoom.START if r.index == stage.start else StageRoom.NORMAL
 		if r.depth >= stage.rooms[stage.exit].depth and r.index != stage.start:
 			stage.exit = r.index
-	for r in stage.rooms:
-		r.kind = StageRoom.START if r.index == stage.start else (StageRoom.EXIT if r.index == stage.exit else StageRoom.NORMAL)
-		r.salt = rng.randi_range(1, 9999)
-		_blocks(r, rng)
-		_props(r, rng)
-		_spawns(r, rng)
 	return stage
+
+
+## M71c: the special rooms of a tree layout. The boss: the deepest dead end, two doors or more
+## from the start (its one door is the boss door; the far side is the way out to the terminal).
+## The elite: any other room two doors or more from the start (so the key card never needs the
+## boss door). The fountain: off the ways to the boss and to the elite where a room is. False
+## when the layout has no place for the boss or the elite.
+static func _assign(stage: Stage, rng: RandomNumberGenerator) -> bool:
+	var boss := -1
+	for r in stage.rooms:
+		if r.index != stage.start and r.doors.size() == 1 and r.depth >= 2 and (boss < 0 or r.depth > stage.rooms[boss].depth):
+			boss = r.index
+	if boss < 0:
+		return false
+	var elites: Array[int] = []
+	for r in stage.rooms:
+		if r.index != stage.start and r.index != boss and r.depth >= 2:
+			elites.append(r.index)
+	if elites.is_empty():
+		return false
+	var elite := elites[rng.randi_range(0, elites.size() - 1)]
+	var to_boss := stage.path(stage.start, boss)
+	var to_elite := stage.path(stage.start, elite)
+	var tiers: Array = [[], [], []]
+	for r in stage.rooms:
+		if r.index == stage.start or r.index == boss or r.index == elite:
+			continue
+		(tiers[2] as Array).append(r.index)
+		if not r.index in to_boss:
+			(tiers[1] as Array).append(r.index)
+			if not r.index in to_elite:
+				(tiers[0] as Array).append(r.index)
+	var fountain := -1
+	for tier: Array in tiers:
+		if not tier.is_empty():
+			fountain = tier[rng.randi_range(0, tier.size() - 1)]
+			break
+	if fountain < 0:
+		return false
+	stage.boss = boss
+	stage.elite = elite
+	stage.fountain = fountain
+	stage.exit = boss
+	stage.rooms[boss].kind = StageRoom.BOSS
+	stage.rooms[elite].kind = StageRoom.ELITE
+	stage.rooms[fountain].kind = StageRoom.FOUNTAIN
+	var way_in: String = stage.rooms[boss].doors.keys()[0]
+	stage.rooms[boss].exit_side = Stage.OPPOSITE[way_in]
+	return true
+
+
+## One more door between two neighbours, sometimes: a loop to walk. Never into the boss room
+## (it has one way in), never from the start into the elite's.
+static func _loop(stage: Stage, rng: RandomNumberGenerator) -> void:
+	var spare: Array = []
+	for a in stage.rooms:
+		for side: String in ["e", "s"]:
+			var b := stage.room_at(a.cell + Stage.DIRS[side])
+			if b == null or a.doors.has(side):
+				continue
+			if a.index == stage.boss or b.index == stage.boss:
+				continue
+			if (a.index == stage.start and b.index == stage.elite) or (b.index == stage.start and a.index == stage.elite):
+				continue
+			spare.append([a.index, b.index, side])
+	var roll := rng.randf()
+	var pick_at := rng.randi_range(0, maxi(0, spare.size() - 1))
+	if not spare.is_empty() and roll < 0.5:
+		var pick: Array = spare[pick_at]
+		_link(stage, stage.rooms[pick[0]], stage.rooms[pick[1]], pick[2])
 
 
 static func _link(stage: Stage, a: StageRoom, b: StageRoom, side: String) -> void:
@@ -142,7 +222,9 @@ static func _props(room: StageRoom, rng: RandomNumberGenerator) -> void:
 	var want := rng.randi_range(1, 3)
 	for i in want:
 		var key: String = keys.pop_at(rng.randi_range(0, keys.size() - 1))
-		if key == "bm" and room.doors.has("s"):
+		if room.kind == StageRoom.BOSS:
+			continue   # the arena is bare
+		if key == "bm" and room.sides().has("s"):
 			continue
 		var fits := true
 		var set_now := cluster(key)
@@ -157,16 +239,28 @@ static func _props(room: StageRoom, rng: RandomNumberGenerator) -> void:
 
 
 ## The room's enemies, in spawn order: more of them further from the start, each on a free
-## floor tile away from every door and from the others.
+## floor tile away from every door and from the others. M71c: the elite's room is the elite in
+## the middle and a few commons around it; the boss's room is the boss alone.
 static func _spawns(room: StageRoom, rng: RandomNumberGenerator) -> void:
-	if room.kind != StageRoom.NORMAL:
-		return
-	var n := Tuning.card_room_enemies + (room.depth - 1) * Tuning.card_room_enemies_per_depth + rng.randi_range(0, 1)
-	n = clampi(n, 1, Tuning.card_room_enemies_max)
+	var mid := Vector2i(StageRoom.cols / 2, (StageRoom.rows + 1) / 2)
+	var n := 0
+	var taken: Array[Vector2i] = []
+	match room.kind:
+		StageRoom.NORMAL:
+			n = Tuning.card_room_enemies + (room.depth - 1) * Tuning.card_room_enemies_per_depth + rng.randi_range(0, 1)
+			n = clampi(n, 1, Tuning.card_room_enemies_max)
+		StageRoom.ELITE:
+			room.spawns.append([StageRoom.ELITE, mid.x, mid.y])
+			taken.append(mid)
+			n = Tuning.card_elite_adds
+		StageRoom.BOSS:
+			room.spawns.append(["boss", mid.x, mid.y - 2])
+			return
+		_:
+			return
 	var total := 0
 	for f: Array in FOES:
 		total += int(f[1])
-	var taken: Array[Vector2i] = []
 	for i in n:
 		var roll := rng.randi_range(0, total - 1)
 		var id := String(FOES[0][0])
@@ -178,7 +272,7 @@ static func _spawns(room: StageRoom, rng: RandomNumberGenerator) -> void:
 		var spot := Vector2i(-1, -1)
 		for attempt in 60:
 			var c := Vector2i(rng.randi_range(3, StageRoom.cols - 4), rng.randi_range(4, StageRoom.rows - 4))
-			if _free(room, c, taken):
+			if _free(room, c, taken) and (room.kind != StageRoom.ELITE or Vector2(c - mid).length() >= 5.0):
 				spot = c
 				break
 		if spot.x < 0:
@@ -196,7 +290,7 @@ static func _free(room: StageRoom, c: Vector2i, taken: Array[Vector2i]) -> bool:
 			return false
 	var fronts := {"n": Vector2i(StageRoom.door_col(), 2), "s": Vector2i(StageRoom.door_col(), StageRoom.rows - 2),
 		"w": Vector2i(1, StageRoom.door_row()), "e": Vector2i(StageRoom.cols - 2, StageRoom.door_row())}
-	for side: String in room.doors:
+	for side: String in room.sides():
 		var f: Vector2i = fronts[side]
 		if Vector2(c - f).length() < 6.0:
 			return false

@@ -13,7 +13,20 @@ const ICON := {
 	"start": ["...L...", "..LLL..", ".LLLLL.", "LLLLLLL", ".ll.ll.", ".ll.ll.", "......."],
 	"unknown": ["..EEE..", ".E...E.", ".....E.", "...EE..", "...E...", ".......", "...E..."],
 	"heart": [".......", ".rr.rr.", "rqrrrrr", "rrrrrrr", ".rrrrr.", "..rrr..", "...r..."],
+	# M71c: the special rooms and the boss door's lock (the map mockup's icons).
+	"elite": ["..M.M..", "M.mmm.M", ".mmmmm.", "mmwmwmm", ".mmmmm.", "M.mmm.M", "..M.M.."],
+	"fountain": ["..ttt..", "..tTt..", "tttTttt", "tTTTTTt", "tttTttt", "..tTt..", "..ttt.."],
+	"boss": [".GGGGG.", ".G...G.", ".G...G.", "rrrrrrr", "rwrrrwr", "rrrkrrr", "RRRRRRR"],
+	"lock": ["..EEE..", ".E...E.", ".E...E.", "ggggggg", "gGGkGGg", "gGGkGGg", "ggggggg"],
+	"key": [".......", "GGGGGGG", "GyyyyGg", "GkkGkGg", "GyyyyGg", "ggggggg", "......."],
+	"skull": [".bbbbb.", "bbbbbbb", "bkkbkkb", "bkkbkkb", "bbbkbbb", ".bbbbb.", ".bkbkb."],
+	"term": ["ccccccc", "ckkkkkc", "ckTkkkc", "ckkTTkc", "ccccccc", "..ddd..", ".ddddd."],
 }
+## M71c: the minimap's corner of a room (art px from the room's right edge): no rack, monitor,
+## lamp or vent hangs on the north wall there, so nothing shows through or beside the minimap.
+const MAP_KEEP := 106
+## ...and the same on the left, under the hearts, the bits and the key slot.
+const HUD_KEEP := 132
 ## Minimap cell and gap sizes (the mockup's).
 const MAP_CW := 13
 const MAP_CH := 9
@@ -275,16 +288,21 @@ static func _hits(r: Rect2i, blocks: Array, grow := 3) -> bool:
 ## Dresses a baked room in place. `doors`: the sides with a door. `blocks`: [[c, r, w, h]].
 ## `props`: [[kind, x, y]] floor props (the caller's data: they block the way). `salt` varies
 ## what is only looked at. Returns the racks' x positions (their LEDs blink).
-static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, props: Array, salt: int) -> Array[int]:
+static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, props: Array, salt: int, kind := "normal") -> Array[int]:
 	var w := cols * T
 	var hgt := rows * T
 	var racks: Array[int] = []
 	var mid := Vector2i(w / 2, (2 * T + hgt - T) / 2)
+	var special := kind == "elite" or kind == "fountain" or kind == "boss"
 	# The floor first: the zone, the traces from each door, drains and corruption.
 	var zw := (4 + KitArt.hash3(salt, 1, 40) % 3 * 2) * T
 	var zh := (3 + KitArt.hash3(salt, 2, 40) % 2) * T
 	var zr := Rect2i(((mid.x - zw / 2) / T) * T + 8, ((mid.y - zh / 2) / T) * T, zw, zh)
-	if not _hits(zr, blocks, 6):
+	if special:
+		# M71c: the room's own floor (the ring, the pool, the arena) takes the middle.
+		KitStage.floor_of(g, kind, cols, rows)
+		zr = Rect2i(mid.x - 124, mid.y - 90, 248, 180)
+	elif not _hits(zr, blocks, 6):
 		zone(g, zr.position.x, zr.position.y, zr.size.x, zr.size.y, 3 + salt % 5)
 	for side: String in doors:
 		var fr := KitArt.door_front(side, cols, rows)
@@ -304,7 +322,7 @@ static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, 
 			if _hits(Rect2i(p.x - 2, p.y - 2, 8, 8), blocks, 2):
 				clear = false
 				break
-		if not clear:
+		if not clear or special:
 			pts = [[a.x, a.y], [(a + d * 20).x, (a + d * 20).y]]
 		bus(g, pts, 2)
 		threshold(g, side, cols, rows)
@@ -323,23 +341,33 @@ static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, 
 		var dx := KitArt.door_col(cols) * T
 		segs = [[T + 4, dx - 4], [dx + 36, w - T - 4]]
 	var gold := KitArt.c("gold", 3)
+	var lamp_col := gold
+	if special:
+		lamp_col = KitArt.c("mint" if kind == "fountain" else "red", 3)
 	for si in segs.size():
 		var x0: int = segs[si][0]
 		var x1: int = segs[si][1]
-		pipe_h(g, x0, x1, 25, KitArt.c("cyan", 2) if KitArt.hash3(salt, si, 46) % 3 else null)
+		var flow: Variant = KitArt.c("cyan", 2) if KitArt.hash3(salt, si, 46) % 3 else null
+		if special:
+			flow = KitArt.c({"elite": "magenta", "fountain": "mint", "boss": "red"}[kind], 2)
+		pipe_h(g, x0, x1, 25, flow)
 		var slots := (x1 - x0 - 8) / 24
 		var racked := false
 		for s in slots:
 			var x := x0 + 6 + s * 24
 			var roll := KitArt.hash3(salt, si * 31 + s, 47) % 20
+			if x + 22 > w - MAP_KEEP or x < HUD_KEEP:
+				continue   # the minimap's corner and the hearts' stay bare
+			if kind == "boss" and absi(x + 8 - w / 2) < 140:
+				continue   # ...and so does the wall under the boss's bar
 			if roll < 4 or (not racked and s == slots / 2):
 				rack(g, x)
 				racks.append(x)
 				racked = true
 			elif roll < 7:
-				monitor(g, x + 2, 13, "warn" if roll == 6 else "ok")
+				monitor(g, x + 2, 13, "warn" if roll == 6 or kind == "elite" or kind == "boss" else "ok")
 			elif roll < 9:
-				lamp(g, x + 8, 15, gold)
+				lamp(g, x + 8, 15, lamp_col)
 			elif roll == 9:
 				vent(g, x + 3, 15)
 	# One cable drops from the first rack onto the floor, when the way is clear.
@@ -352,14 +380,14 @@ static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, 
 			if _hits(Rect2i(p.x - 3, p.y - 3, 7, 7), blocks, 2):
 				ok = false
 				break
-		if ok and not ("n" in doors and absi(cx - KitArt.door_col(cols) * T - 16) < 30):
+		if ok and not special and not ("n" in doors and absi(cx - KitArt.door_col(cols) * T - 16) < 30):
 			cable(g, pts2, KitArt.c("red", 1) if salt % 2 else null)
 	# The side walls: two lamps each (off the doors), a conduit down the east cap.
 	for side: String in ["w", "e"]:
 		for y: int in [5 * T + 4, hgt - 5 * T]:
 			if side in doors and absi(y - KitArt.door_row(rows) * T - 12) < 40:
 				continue
-			side_lamp(g, side, cols, y, gold)
+			side_lamp(g, side, cols, y, lamp_col)
 	var top := (KitArt.door_row(rows) + 3) * T
 	conduit(g, w - 7, top, top + 80)
 	for q: Array in props:
@@ -417,8 +445,11 @@ static func minimap_cell(cell: Vector2i) -> Vector2i:
 ## The minimap: every room of the stage (cells: Array[Vector2i], kinds: "start", "normal",
 ## "exit"), links [[a, b]], the current room and the visited ones. Current: a bone cell with the
 ## player's dot (the caller blinks its ring); visited: floor blue; not yet seen: dark.
+## M71c: a special room's icon (elite, fountain, boss) shows once the room is SEEN (`seen`:
+## been in it, or in a room next to it; a visited room is always seen); the boss door is the
+## gold lock on its link (`gate`: [a, b]) until it is open; the key slot is bottom-right.
 static func minimap(gw: int, gh: int, cells: Array, kinds: Array, links: Array, cur: int, visited: Array,
-		stage_no := 1) -> KitBuf:
+		stage_no := 1, seen: Array = [], gate: Array = [], gate_open := false, key := false) -> KitBuf:
 	var sz := minimap_size(gw, gh)
 	var g := KitBuf.new(sz.x, sz.y)
 	var w := sz.x
@@ -435,10 +466,18 @@ static func minimap(gw: int, gh: int, cells: Array, kinds: Array, links: Array, 
 		var b := minimap_cell(cells[l[1]])
 		var lit: bool = (l[0] in visited or l[0] == cur) and (l[1] in visited or l[1] == cur)
 		var col: Color = f[4] if lit else KitArt.c("ink", 4)
+		var locked: bool = gate.size() == 2 and not gate_open and mini(gate[0], gate[1]) == l[0] and maxi(gate[0], gate[1]) == l[1] \
+				and (l[0] in seen or l[1] in seen or l[0] in visited or l[1] in visited or l[0] == cur or l[1] == cur)
 		if a.y == b.y:
-			g.rect(mini(a.x, b.x) + MAP_CW, a.y + 3, MAP_GAP, 3, col)
+			var x0 := mini(a.x, b.x) + MAP_CW
+			g.rect(x0, a.y + 3, MAP_GAP, 3, col)
+			if locked:
+				g.rect(x0 + 1, a.y + 2, 3, 5, KitArt.c("gold", 3)).put(x0 + 2, a.y + 4, KitArt.ink())
 		else:
-			g.rect(a.x + 5, mini(a.y, b.y) + MAP_CH, 3, MAP_GAP, col)
+			var y0 := mini(a.y, b.y) + MAP_CH
+			g.rect(a.x + 5, y0, 3, MAP_GAP, col)
+			if locked:
+				g.rect(a.x + 4, y0 + 1, 5, 3, KitArt.c("gold", 3)).put(a.x + 6, y0 + 2, KitArt.ink())
 	for id in cells.size():
 		var p := minimap_cell(cells[id])
 		var v: bool = id in visited
@@ -455,10 +494,13 @@ static func minimap(gw: int, gh: int, cells: Array, kinds: Array, links: Array, 
 				g.rect(p.x + 5, p.y + 4, 3, 1, f[4])
 		else:
 			g.rect(p.x, p.y, MAP_CW, MAP_CH, KitArt.c("ink", 2)).rect(p.x, p.y, MAP_CW, 1, i3)
-			if kinds[id] != "normal":
+			if kinds[id] != "normal" and id in seen:
 				icon(g, kinds[id], p.x + 3, p.y + 1, false)
 	for i in 3:
 		g.rect(5 + i * 8, h - 9, 7, 5, KitArt.ink()).rect(6 + i * 8, h - 8, 5, 3, KitArt.c("gold", 3) if i < stage_no else i3)
+	g.rect(w - 15, h - 9, 10, 5, KitArt.c("gold", 3) if key else i3).rect(w - 14, h - 8, 8, 3, KitArt.ink())
+	if key:
+		g.rect(w - 14, h - 8, 8, 3, KitArt.c("gold", 2)).rect(w - 13, h - 8, 3, 1, KitArt.c("gold", 4))
 	return g
 
 

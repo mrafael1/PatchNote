@@ -50,6 +50,15 @@ func on_room_cleared() -> void:
 	_bubble_left = BUBBLE_TIME
 
 
+## M71c: one short line in the bubble (a locked door, the key card, the station).
+func say(s: String, m := -1) -> void:
+	line = s
+	_bubble_left = BUBBLE_TIME
+	if m >= 0:
+		_mood(m, MOOD_TIME)
+	queue_redraw()
+
+
 func _mood(m: int, seconds: float) -> void:
 	mood = m
 	_mood_left = seconds

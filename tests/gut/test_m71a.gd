@@ -61,10 +61,11 @@ func test_same_seed_same_layout_and_spawn_list() -> void:
 	assert_ne(StageGen.generate(_rng(1)).text(), StageGen.generate(_rng(2)).text(), "another seed, another stage")
 
 
-func test_every_stage_is_seven_connected_rooms_with_one_start_and_one_exit() -> void:
+## M71c: nine rooms (Tuning.card_rooms), the stage ends in the boss room; test_m71c checks the specials.
+func test_every_stage_is_nine_connected_rooms_with_one_start_and_one_way_out() -> void:
 	for seed_n in range(1, 201):
 		var s := StageGen.generate(_rng(seed_n))
-		assert_eq(s.rooms.size(), 7, "seed %d: 7 rooms" % seed_n)
+		assert_eq(s.rooms.size(), 9, "seed %d: 9 rooms" % seed_n)
 		assert_true(s.connected(), "seed %d: every room is reached" % seed_n)
 		var kinds := {}
 		var cells := {}
@@ -75,26 +76,28 @@ func test_every_stage_is_seven_connected_rooms_with_one_start_and_one_exit() -> 
 				var other := s.rooms[r.doors[side]]
 				assert_eq(other.cell, r.cell + Stage.DIRS[side], "a door leads to the neighbour on its side")
 				assert_eq(other.doors.get(Stage.OPPOSITE[side], -1), r.index, "and that room has the door back")
-		assert_eq(cells.size(), 7, "one room per cell")
+		assert_eq(cells.size(), 9, "one room per cell")
 		assert_eq(kinds.get(StageRoom.START, 0), 1)
-		assert_eq(kinds.get(StageRoom.EXIT, 0), 1)
+		assert_eq(kinds.get(StageRoom.BOSS, 0), 1)
 		assert_eq(kinds.get(StageRoom.NORMAL, 0), 5)
 		assert_ne(s.start, s.exit)
+		assert_eq(s.exit, s.boss, "the stage ends in the boss room")
 
 
-func test_spawns_sit_on_free_floor_and_only_in_normal_rooms() -> void:
+func test_spawns_sit_on_free_floor_and_only_in_fight_rooms() -> void:
 	for seed_n in range(1, 121):
 		var big := seed_n > 60   # the second half at the 1080p frame's room
 		StageRoom.set_size(33 if big else 27, 21 if big else 18)
 		var s := StageGen.generate(_rng(seed_n))
 		for r in s.rooms:
-			if r.kind != StageRoom.NORMAL:
+			if r.kind == StageRoom.START or r.kind == StageRoom.FOUNTAIN:
 				assert_eq(r.spawns.size(), 0, "no enemy in the %s room" % r.kind)
 				continue
-			assert_between(r.spawns.size(), 1, Tuning.card_room_enemies_max)
+			if r.kind == StageRoom.NORMAL:
+				assert_between(r.spawns.size(), 1, Tuning.card_room_enemies_max)
 			var walls := r.wall_rects()
 			for sp: Array in r.spawns:
-				assert_true(String(sp[0]) in CardFoes.IDS, "a known enemy: %s" % sp[0])
+				assert_true(String(sp[0]) in CardFoes.IDS or String(sp[0]) in ["elite", "boss"], "a known enemy: %s" % sp[0])
 				var p := StageRoom.tile_center(sp[1], sp[2])
 				assert_true(StageRoom.floor_rect().has_point(p))
 				for w in walls:
@@ -164,7 +167,7 @@ func test_a_door_leads_to_the_next_room_and_the_minimap_follows() -> void:
 	var unseen := 0
 	for r in game.stage.rooms:
 		unseen += int(game.hud.room_state(r.index) == "unseen")
-	assert_eq(unseen, 5)
+	assert_eq(unseen, 7)
 
 
 func test_a_room_clears_when_its_enemies_are_dead_and_lights_its_doors() -> void:
@@ -207,7 +210,7 @@ func test_an_uncleared_room_respawns_its_whole_list() -> void:
 	assert_eq(game.enemies_left(), n)
 
 
-func test_bits_are_counted_and_the_exit_ends_the_run() -> void:
+func test_bits_are_counted_and_the_terminal_ends_the_run() -> void:
 	await _boot()
 	EventBus.pickup_taken.emit(&"gem", CardGame.BIT)
 	EventBus.pickup_taken.emit(&"gem", CardGame.BIT)
@@ -215,7 +218,11 @@ func test_bits_are_counted_and_the_exit_ends_the_run() -> void:
 	assert_eq(game.bits, 2)
 	assert_eq(game.ended, &"")
 	game.enter_room(game.stage.exit, "n")
-	assert_eq(game.ended, &"clean", "the exit room ends the stage")
+	await wait_physics_frames(3)
+	assert_eq(game.ended, &"", "M71c: the last room is the boss's; the run ends at the terminal")
+	game.open_terminal()
+	game.terminal.buy(game.terminal.deploy_index())
+	assert_eq(game.ended, &"clean", "DEPLOY ends the stage")
 	assert_true(get_tree().paused)
 	RunState.clear_pauses()
 

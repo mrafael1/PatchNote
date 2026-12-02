@@ -39,8 +39,11 @@ const FRAMES := {
 	"player": 8, "beetle": 3, "worm": 3, "trojan": 3, "glitch": 3, "spy": 3, "bomb": 3,
 	"blob": 4, "bullet": 2, "bullet_enemy": 2, "bit": 4, "heart": 1,
 	"fx_muzzle": 3, "fx_spark": 3, "fx_poof": 2, "fx_casing": 2, "fx_tell": 1,
+	# M71c (KitStage): the elite, the boss and its cracked phase-2 body, the key card, the
+	# restore station (frame 2: used), the terminal's cabinet, the glint.
+	"elite": 3, "boss": 3, "boss2": 3, "keycard": 1, "station": 3, "terminal": 2, "fx_glint": 3,
 }
-const NO_OUTLINE: Array[String] = ["fx_muzzle", "fx_spark", "fx_poof"]
+const NO_OUTLINE: Array[String] = ["fx_muzzle", "fx_spark", "fx_poof", "fx_glint"]
 const ANIM_PLAYER := {"idle": [0, 1], "run": [2, 3, 4, 5], "dash": [6], "hit": [7]}
 ## The six common enemies of the pivot, in the design page's order.
 const ENEMIES: Array[String] = ["beetle", "worm", "trojan", "glitch", "spy", "bomb"]
@@ -262,6 +265,8 @@ static func _draw_sprite(name: String, f: int) -> KitBuf:
 				p.disc(3.5, 4.5, 2.6, y[3]).disc(9.5, 3.5, 2.2, y[4]).disc(8.5, 9.5, 2.6, y[3])
 				p.disc(3.5, 10, 1.6, y[4]).disc(6.5, 6.5, 1.2, KitBuf.CLEAR)
 			return p
+	if name in KitStage.NAMES:
+		return KitStage.draw(name, f)
 	return KitBuf.new(8, 8).rect(0, 0, 8, 8, Color.MAGENTA)
 
 

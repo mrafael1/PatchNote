@@ -13,12 +13,20 @@ extends RefCounted
 const IDS: Array[String] = ["beetle", "worm", "trojan", "glitch", "spy", "bomb"]
 const BASE := {"beetle": &"chaser", "worm": &"lancer", "trojan": &"tank", "glitch": &"chaser", "spy": &"shooter", "bomb": &"bomber"}
 const SPLITTER := &"splitter"
+## M71c: the virus elite (a walker with a bullet ring, card/card_elite.gd) and the stage's boss
+## (card/card_boss.gd). Not common enemies: IDS stays the six.
+const ELITE_SCENE := preload("res://card/elite.tscn")
+const BOSS_SCENE := preload("res://card/boss.tscn")
 ## Enemies also stop at the doors (a plug the player and the shots pass): this body layer.
 const PLUG_LAYER := 1 << 5
 
 
 ## Spawns one enemy of the stage's id at a world point (through RunState.spawn, under the caps).
 static func spawn(id: String, at: Vector2) -> Node:
+	if id == KitStage.ELITE:
+		return RunState.spawn(ELITE_SCENE, at, {&"from_spawner": true})
+	if id == "boss":
+		return RunState.spawn(BOSS_SCENE, at, {&"from_spawner": true})
 	if not BASE.has(id):
 		return null
 	if id == "glitch":
@@ -28,6 +36,8 @@ static func spawn(id: String, at: Vector2) -> Node:
 
 ## The look an enemy body wears (the kit's sprite name).
 static func look_of(enemy: Node) -> String:
+	if enemy.get(&"card_look") != null:
+		return String(enemy.get(&"card_look"))   # M71c: the elite, the boss
 	if enemy.get(&"archetype") == null:
 		return "spy"
 	match StringName(enemy.get(&"archetype")):
@@ -40,3 +50,16 @@ static func look_of(enemy: Node) -> String:
 	if StringName(enemy.get(&"variant")) == SPLITTER or int(enemy.get(&"generation")) > 0:
 		return "glitch"
 	return "beetle"
+
+
+## M71c: one enemy bullet from `from` along `dir` (the shooter's projectile, through RunState.spawn
+## and under its caps), `out` px ahead of the point. Returns it (null at the cap).
+static func shoot(from: Vector2, dir: Vector2, speed: float, out := 0.0) -> Node:
+	if dir == Vector2.ZERO:
+		return null
+	var aim := dir.normalized()
+	var shot := RunState.spawn(Shooter.PROJECTILE, from + aim * out, {&"kind": &"enemy_projectile", &"faction": &"enemy",
+		&"velocity": aim * speed, &"damage": 1.0})
+	if shot != null:
+		EventBus.projectile_fired.emit(shot)
+	return shot
