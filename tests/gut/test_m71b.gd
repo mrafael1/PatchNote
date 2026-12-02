@@ -631,7 +631,7 @@ func test_rounds_are_bullets_and_the_reload_is_a_ring() -> void:
 		var full := KitCard.ammo_row(kind, 4, 4, 0)
 		var spent := KitCard.ammo_row(kind, 1, 4, 0)
 		assert_eq(full.w, 4 * KitCard.round_width(kind) + 1, "%s: a compact row" % kind)
-		assert_ne(full.img.get_data(), spent.img.get_data(), "%s: spent rounds are dim outlines" % kind)
+		assert_ne(full.img.get_data(), spent.img.get_data(), "%s: spent rounds are gone from the row" % kind)
 		var key := KitCard.round_buf(kind).img.get_data().hex_encode()
 		assert_false(seen.has(key), "%s has its own round" % kind)
 		seen[key] = true

@@ -555,14 +555,11 @@ static func round_shape(g: KitBuf, kind: String, x: int, y: int, live: bool, hot
 
 
 ## The rounds over the player's head, as bullets of the weapon in hand (`kind`: its id). `hot` of
-## them, the next to fire, have white tips; spent ones are dim outlines.
+## them, the next to fire, have white tips; spent ones are not drawn (owner: no empty boxes).
 static func ammo_row(kind: String, rounds: int, size: int, hot: int) -> KitBuf:
 	var n := clampi(size, 1, 12)
 	var w := round_width(kind)
 	var g := KitBuf.new(n * w + 1, 7)
-	for i in range(n - 1, -1, -1):
-		if i >= rounds:
-			round_shape(g, kind, i * w, 0, false, false)
 	for i in mini(rounds, n):
 		round_shape(g, kind, i * w, 0, true, i >= rounds - hot)
 	return g
