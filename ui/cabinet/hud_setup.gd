@@ -78,7 +78,7 @@ const P4_LINES := {
 	&"ammo": {&"genre": ["the gun and its cylinder: six heavy shots, then it reloads by itself."],
 			&"ammo": ["and your ammo: what's left in a gun you find. it can go anywhere, like your life."]},
 }
-const P_READY := "all placed? confirm in the chat. you can still move them."
+const P_READY := "all placed? confirm when it is right. you can still move them."
 const P_REWORK := "move whatever you want. confirm when it's right."
 const APPEAR_S := 0.45            ## P3: between two pieces appearing in the tray
 const LINE_S := 1.6               ## P4: between two pieces (their lines are read)
@@ -225,6 +225,15 @@ const SLOT_PLACED := "there. that's survival's piece in it, to see the size. the
 const SLOT_SHOW := {&"ammo": "survival: your gun, its cylinder, the crates.",
 		&"hand": "arcade: a hand of two cards, and the packs.", &"items": "auto: an xp bar, and what you carry."}
 var slot_mode := false
+## M64.16 (owner: the mascot's seat can be changed again during HUD setup): the frame's camera was
+## picked up outside P2 (a pass is open, or the last ask and its rework ask): it is carried as in P2
+## and a drop on another edge pops the border there (no answer: only the setting changes).
+var reseat := false
+## M64.16 (owner: the pieces "drop from the screen, like out of the game"): a loose piece falls out of
+## the game picture and comes to rest on the cabinet's bottom edge. GRAB: a hit box's margin (design px).
+const GRAB := 8.0
+const FALL_MAX_S := 1.5
+const TIP_LOOSE := "they fell out of the game: pick each one up and put it where you want it"
 var preview_kind: StringName = &"ammo"
 var _slot_told := false
 ## M64.15 (owner: the panel's style is part of the customization, and stays changeable): a small switch
@@ -493,6 +502,92 @@ func cam_rect() -> Rect2:
 	return Rect2((cam_at - sz * 0.5).round(), sz.round())
 
 
+## M64.16: the camera is the piece in the player's hand: P2 (it waits or is dragged), or a re-seat.
+func cam_in_hand() -> bool:
+	return step == LAYOUT or reseat
+
+
+## M64.16: the seat may be changed now: a pass is open with nothing in the hand, or the last ask (or
+## its rework ask) is up, in a seated cabinet that is not mid-pop.
+func reseat_on() -> bool:
+	if frame == null or not is_instance_valid(frame) or not bool(frame.on) or bool(frame.get(&"unseated")):
+		return false
+	if bool(frame.call(&"morphing")) or not frame.layout.has("host"):
+		return false
+	if step == ARRANGE:
+		return held == &"" and _fly < 0.0
+	if step != IDLE or not auto_on():
+		return false
+	var asks := game.get(&"flow_asks") as FlowAsks if game != null and is_instance_valid(game) else null
+	return asks != null and asks.is_open() and asks.fork != null and asks.fork.id in [HudBeats.CHECK, HudBeats.REWORK]
+
+
+## M64.16: the frame's camera is picked up at window point `at` (false: not allowed now).
+func begin_reseat(at: Vector2) -> bool:
+	if reseat or not reseat_on():
+		return false
+	reseat = true
+	cam_held = true
+	_cam_drag = true
+	cam_at = at
+	seat_hover = seat_at(at)
+	_cam_reset()
+	_cam_picked()
+	queue_redraw()
+	return true
+
+
+## M64.16: the carried camera is let go toward seat `id` (&"": nowhere): another edge pops the border
+## there and every placed piece adapts (HudStyle keeps the AI's corner free); the same edge or none
+## puts it back. True when the layout changed.
+func end_reseat(id: StringName) -> bool:
+	if not reseat:
+		return false
+	var box := cam_rect()
+	reseat = false
+	cam_held = false
+	_cam_drag = false
+	seat_hover = &""
+	cam_tilt = 0.0
+	var changed := id in HudStyle.LAYOUTS and id != HudStyle.layout()
+	if changed:
+		frame.call(&"begin_pop", box)
+		HudStyle.set_layout(id)
+		Settings.commit()
+		if frame.host != null and frame.host.has_method(&"relayout"):
+			frame.host.call(&"relayout")
+		_cam_settle = CAM_SETTLE_S
+		cam_face = &"happy"
+		_say(LAYOUT_LINE[id], &"happy")
+		_relay_loose()
+	else:
+		cam_face = &""
+	queue_redraw()
+	return changed
+
+
+func _reseat_input(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	var mm := event as InputEventMouseMotion
+	if mm != null:
+		cam_at = mm.position
+		seat_hover = seat_at(mm.position)
+		queue_redraw()
+		return
+	if mb == null or mb.button_index != MOUSE_BUTTON_LEFT:
+		return
+	get_viewport().set_input_as_handled()
+	if mb.pressed:   # picked up by a click: this click seats it
+		_press(mb.position)
+		end_reseat(seat_at(mb.position))
+		return
+	_release_press()
+	if mb.position.distance_to(_press_at) < CLICK_PX * CabinetLayout.scale_for(size):
+		_cam_drag = false   # a click: the camera follows the mouse to an edge
+		return
+	end_reseat(seat_at(mb.position))
+
+
 ## M64.12: the camera dropped on seat `id`: its layout is the pick.
 func drop_cam(id: StringName) -> bool:
 	var i := HudStyle.LAYOUTS.find(id)
@@ -657,7 +752,7 @@ func _carry_body() -> bool:
 	if b == null or not is_instance_valid(b):
 		return false
 	var blob := b as Control
-	var carried := step == LAYOUT
+	var carried := cam_in_hand()
 	blob.set(&"mood_override", cam_face if (carried or _cam_settle > 0.0) else &"")
 	if not carried:
 		if blob.z_index != 0:
@@ -715,7 +810,7 @@ func _draw_seats() -> void:
 			_:
 				edge = Rect2(r.position, Vector2(3.0 * a, r.size.y))
 		draw_rect(edge, Color(col, 0.55 + 0.3 * pulse))
-		var label := String(SEAT_LABEL[id]) + ("  (now)" if id == HudStyle.layout() and _rework() else "")
+		var label := String(SEAT_LABEL[id]) + ("  (now)" if id == HudStyle.layout() and (_rework() or reseat) else "")
 		var tw := RailFrame.text_w(label, size_t, true)
 		_text(Vector2(r.get_center().x - tw * 0.5, r.get_center().y - size_t * 0.5), label, size_t,
 				CabinetArt.c(&"gold_hi") if lit else CabinetArt.c(&"mint_hi"), HORIZONTAL_ALIGNMENT_LEFT)
@@ -957,8 +1052,10 @@ func _check_ready() -> void:
 		game.call(&"open_chat", asks.fork)
 
 
-## M64.15 (owner: no pile): piece `p` comes loose from where the game shows it and falls a little; it
-## lies there (in `tray`, the pieces with no place yet) until the player picks it up.
+## M64.15 (owner: no pile): piece `p` comes loose from where the game shows it. M64.16 (owner: "drop
+## from the screen, like out of the game"): it falls out of the game picture, past the arena, and
+## comes to rest on the cabinet's bottom edge (floor_spot); it lies there (in `tray`, the pieces with
+## no place yet) until the player picks it up.
 func _detach(p: StringName) -> void:
 	var v := view_rect()
 	var s := _s()
@@ -968,19 +1065,67 @@ func _detach(p: StringName) -> void:
 		if b.size.x > 0.0:
 			from = b.get_center()
 		HudStyle.hide(p)
-	var to := from + Vector2(0, FALL_PX * s)
-	to.x = clampf(to.x, v.position.x + 110.0 * s, v.end.x - 110.0 * s)
-	to.y = clampf(to.y, v.position.y + 70.0 * s, v.end.y - 90.0 * s)
-	for q: StringName in loose:   # never one on another
-		if tray.has(q) and (loose[q].to as Vector2).distance_to(to) < 180.0 * s:
-			to.x += 200.0 * s if to.x + 200.0 * s < v.end.x - 110.0 * s else -200.0 * s
 	tray.append(p)
-	loose[p] = {"from": from, "to": to.round(), "t": FALL_S if SaveGame.reduce_flashing() else 0.0}
+	_drop_loose(p, from)
 
 
-## M64.15: a fall's progress 0..1 with one small bounce at the end.
-static func fall_k(t: float) -> float:
-	var k := clampf(t / FALL_S, 0.0, 1.0)
+## M64.16: loose piece `p` falls from `from` to its spot on the floor (at once under reduce flashing).
+func _drop_loose(p: StringName, from: Vector2) -> void:
+	var to := floor_spot(p, from.x)
+	var dur := clampf(FALL_S * sqrt(maxf(1.0, absf(to.y - from.y)) / (FALL_PX * _s())), FALL_S, FALL_MAX_S)
+	loose[p] = {"from": from, "to": to, "t": dur if SaveGame.reduce_flashing() else 0.0, "dur": dur}
+
+
+## M64.16: the floor the loose pieces lie on: the cabinet's bottom edge, outside the game picture
+## (window px: its y, and the x span clear of the AI's camera and panel on a bottom band).
+func floor_line() -> Rect2:
+	var s := _s()
+	var f: Rect2 = frame.layout.get("frame", Rect2(Vector2.ZERO, size))
+	var v := view_rect()
+	var left := f.position.x + 30.0 * s
+	if HudStyle.layout() == HudStyle.BOTTOM:
+		var l := _full_layout()
+		left = maxf(left, ((l.vitals as Rect2).end.x if l.has("vitals") else (l.host as Rect2).end.x) + 30.0 * s)
+	var y := maxf(v.end.y, f.end.y - 4.0 * s)
+	return Rect2(left, y, maxf(1.0, f.end.x - 30.0 * s - left), 0.0)
+
+
+## M64.16: where loose piece `p` comes to rest when it falls at window x `x`: standing on the floor,
+## inside its span, never on another loose piece.
+func floor_spot(p: StringName, x: float) -> Vector2:
+	var s := _s()
+	var line := floor_line()
+	var sz := ghost_size(p, 2.0)
+	var lo := line.position.x + sz.x * 0.5
+	var hi := maxf(lo, line.end.x - sz.x * 0.5)
+	var at := Vector2(clampf(x, lo, hi), line.position.y - sz.y * 0.5)
+	for n in 6:   # step aside from the ones already lying there
+		var hit := false
+		for q: StringName in loose:
+			if q == p or not tray.has(q):
+				continue
+			var gap := (sz.x + ghost_size(q, 2.0).x) * 0.5 + (2.0 * GRAB + 12.0) * s
+			var qx: float = (loose[q].to as Vector2).x
+			if absf(qx - at.x) < gap:
+				at.x = qx + gap if qx + gap <= hi else qx - gap
+				hit = true
+		if not hit:
+			break
+	at.x = clampf(at.x, lo, hi)
+	return at.round()
+
+
+## M64.16: the layout changed under the loose pieces (a re-seat): each one lies on the new floor.
+func _relay_loose() -> void:
+	for q: StringName in loose.keys():
+		if tray.has(q):
+			var to := floor_spot(q, (loose[q].to as Vector2).x)
+			loose[q] = {"from": to, "to": to, "t": FALL_S, "dur": FALL_S}
+
+
+## M64.15: a fall's progress 0..1 with one small bounce at the end (M64.16: it speeds up as it falls).
+static func fall_k(t: float, dur := FALL_S) -> float:
+	var k := clampf(t / maxf(dur, 0.001), 0.0, 1.0)
 	if k < 0.7:
 		return pow(k / 0.7, 2.0)
 	return 1.0 - 0.1 * sin((k - 0.7) / 0.3 * PI)
@@ -994,7 +1139,7 @@ func tray_slots() -> Dictionary:
 		if l.is_empty():
 			out[p] = centre()
 			continue
-		out[p] = (l.from as Vector2).lerp(l.to, fall_k(float(l.t))).round()
+		out[p] = (l.from as Vector2).lerp(l.to, fall_k(float(l.t), float(l.get("dur", FALL_S)))).round()
 	return out
 
 
@@ -1003,15 +1148,20 @@ func loose_tilt(p: StringName) -> float:
 	if SaveGame.reduce_flashing():
 		return 0.0
 	var l: Dictionary = loose.get(p, {})
-	var k := fall_k(float(l.get("t", FALL_S)))
+	var k := fall_k(float(l.get("t", FALL_S)), float(l.get("dur", FALL_S)))
 	return (0.16 if HudStyle.PLACED.find(p) % 2 == 0 else -0.13) * k
 
 
 ## The box a piece sits in now, to pick it up again (window px; zero size: not on screen).
+## M64.16 (owner: the hit boxes match what is drawn): a loose piece's box is its drawn plate; a piece
+## on the view is its drawn box on its corner plate or around the player (the hearts' row, the dash's
+## ring, the count); a piece in the panel is its own slot, flat or upright; each with GRAB around it.
 func piece_box(p: StringName) -> Rect2:
+	var g := GRAB * _s()
 	if tray.has(p):
 		var c: Vector2 = tray_slots()[p]
-		return Rect2(c - Vector2(85, 45) * _s(), Vector2(170, 90) * _s())
+		var sz := ghost_size(p, 2.0)
+		return Rect2(c - sz * 0.5, sz).grow(g)
 	if p == GENRE_PIECE:
 		return zone_of(current_of(p), p)
 	var at := HudStyle.place(p)
@@ -1019,14 +1169,41 @@ func piece_box(p: StringName) -> Rect2:
 		var cn: Control = frame.get(&"corners")
 		if cn != null and is_instance_valid(cn):
 			var r: Rect2 = cn.call(&"piece_rect", p)
-			return Rect2(r.position + cn.position, r.size).grow(6.0 * _s())
+			return Rect2(r.position + cn.position, r.size).grow(g) if r.size.x > 0.0 else Rect2()
 	elif at == HudStyle.IN_PANEL:
 		var vit: Node = frame.get(&"vitals")
 		if vit != null and is_instance_valid(vit):   # M64.14: the piece's own slot in the panel's look
-			return vit.call(&"piece_rect", p)
+			var r: Rect2 = vit.call(&"piece_rect", p)
+			return r.grow(g) if r.size.x > 0.0 else r
 	elif at == HudStyle.ON_PLAYER:
-		return zone_of(HudStyle.ON_PLAYER, p)
+		return player_piece_box(p).grow(g)
 	return Rect2()
+
+
+## M64.16: piece `p` as it is drawn around the player (CabinetPlayerHud's own geometry), window px;
+## the whole zone around the player when there is no player HUD to read.
+func player_piece_box(p: StringName) -> Rect2:
+	var ph: Variant = frame.get(&"player_hud") if frame != null else null
+	if ph == null or not is_instance_valid(ph) or not (ph as Node).is_inside_tree():
+		return zone_of(HudStyle.ON_PLAYER, p)
+	var hud := ph as Node
+	var cell: float = float(hud.get(&"CELL")) * float(frame.layout.get("k", 1.0))   # one art px on screen
+	var c := player_at()
+	var r := Rect2i()
+	match p:
+		HudStyle.HP:
+			var n: int = maxi(1, (hud.call(&"hearts") as Array).size())
+			r = Rect2i(hud.call(&"hearts_at"), Vector2i(n * HudKit.HEART_STEP - 1, HudKit.HEART_H))
+		HudStyle.DASH:
+			r = hud.call(&"ring_rect")
+		HudStyle.COUNT:
+			var cd: Dictionary = hud.call(&"count")
+			r = Rect2i(cd.at, Vector2i(10 + maxi(1, String(cd.text).length()) * 4, 8))
+		HudStyle.AMMO:
+			r = hud.call(&"rounds_rect")
+	if r.size.x <= 0:
+		return zone_of(HudStyle.ON_PLAYER, p)
+	return Rect2(c + Vector2(r.position) * cell, Vector2(r.size) * cell)
 
 
 ## Where piece p is placed now (the genre's UI: its setting, the default one before).
@@ -1036,18 +1213,21 @@ func current_of(p: StringName) -> StringName:
 	return HudStyle.assigned(p)
 
 
-## The piece under window point `at` (the tray first, then the placed ones), &"" none.
+## The piece under window point `at`, &"" none. M64.16: where two boxes overlap, the piece whose box's
+## centre is nearest wins (a loose piece, a placed one, the genre's zone alike).
 func piece_at(at: Vector2) -> StringName:
-	for p in tray:
-		if piece_box(p).has_point(at):
-			return p
+	var best: StringName = &""
+	var best_d := INF
 	for p in arranging:
-		if tray.has(p) or _to_show.has(p):
+		if _to_show.has(p):
 			continue
 		var b := piece_box(p)
 		if b.size.x > 0.0 and b.has_point(at):
-			return p
-	return &""
+			var d := at.distance_to(b.get_center())
+			if d < best_d:
+				best_d = d
+				best = p
+	return best
 
 
 ## Picks piece p up (a press on it): it follows the mouse until dropped.
@@ -1106,8 +1286,7 @@ func put_back() -> void:
 	hover = &""
 	if held_from == &"tray":
 		tray.append(p)
-		if loose.has(p) and view_rect().grow(-40.0 * _s()).has_point(ghost):
-			loose[p] = {"from": ghost, "to": ghost.round(), "t": FALL_S}   # M64.15: it lies where it was let go
+		_drop_loose(p, ghost)   # M64.16: let go over nothing, it falls back to the floor
 	elif p != GENRE_PIECE:
 		HudStyle.reveal(p)
 	queue_redraw()
@@ -1506,6 +1685,9 @@ func _finish() -> void:
 ## Closes whatever is up, the waiting piece back where it was (a new session, the cabinet off).
 func close() -> void:
 	_drop_layout_row()
+	if reseat:
+		reseat = false
+		cam_held = false
 	if step == ARRANGE:
 		end_arrange()
 	_morph_wait = -1.0
@@ -1721,8 +1903,17 @@ func _input(event: InputEvent) -> void:
 		if smb.pressed and switch_press(smb.position):
 			_press(smb.position)
 			return
-		if not smb.pressed and _pressed and step != ARRANGE and step != LAYOUT:
+		if not smb.pressed and _pressed and step != ARRANGE and step != LAYOUT and not reseat:
 			_release_press()
+	if reseat:   # M64.16: the camera is in the hand again: only its drop is ours
+		_reseat_input(event)
+		return
+	# M64.16: a press on the AI's camera while the HUD is being set up picks it up again.
+	if smb != null and smb.button_index == MOUSE_BUTTON_LEFT and smb.pressed and reseat_on():
+		if (frame.layout.host as Rect2).has_point(smb.position) and (step != ARRANGE or piece_at(smb.position) == &""):
+			if begin_reseat(smb.position):
+				_press(smb.position)
+				return
 	if step == ARRANGE:   # M64.3: the player roams; only the presses on the pieces are ours
 		_arrange_input(event)
 		return
@@ -1857,10 +2048,12 @@ func _process(delta: float) -> void:
 	seat_step(delta)   # M64.15: the carried AI reacts (and settles after the drop)
 	body_carried = _carry_body()
 	_sync_preview()
+	if reseat and not cam_held:
+		reseat = false
 	if step == ARRANGE:   # M64.3 (P3, P4)
 		_arrange_step(delta)
 		queue_redraw()
-	elif step == LAYOUT:
+	elif step == LAYOUT or reseat:
 		queue_redraw()   # M64.12: the seats' pulse
 	elif step == IDLE and style_switch_on():
 		queue_redraw()
@@ -1936,6 +2129,8 @@ func _draw() -> void:
 		return
 	_draw_step()
 	_draw_switches()
+	if reseat:   # M64.16: the camera carried again: the four edges, the one it is held toward
+		_draw_seats()
 
 
 func _draw_step() -> void:
@@ -2054,7 +2249,7 @@ func _draw_arrange() -> void:
 				_dashed_rect(b.grow(5.0 * s), col, maxf(2.0, 2.0 * s), 8.0 * s)
 	if (not tray.is_empty() or moving_again) and held == &"":
 		var v := view_rect()
-		var tip := "they came loose: drag each one where you want it (or click it, then a place)"
+		var tip := TIP_LOOSE
 		if slot_mode:
 			tip = "drag the slot where the new gameplay goes (or click it, then a place)"
 		if moving_again:
@@ -2124,6 +2319,30 @@ func _dashed_rect(r: Rect2, col: Color, w: float, dash: float) -> void:
 ## The genre piece's name on its plate: the slot's while no genre is live.
 func _genre_label() -> String:
 	return SLOT_LABEL if slot_mode else String(GENRE_LABEL.get(frame.path_kind(), ""))
+
+
+## M64.16: the width, in art px, of the plate piece `p` is drawn on when it is on its own.
+func ghost_w(p: StringName, k: float) -> int:
+	var a := _a() * k
+	var snap: Dictionary = frame.snap
+	var w := 24
+	match p:
+		HudStyle.HP:
+			w = HudKit.hearts_w(int(snap.get("hp", {}).get("max", 3))) + 8
+		HudStyle.COUNT:
+			w = 8 + 3 + maxi(1, RailState.count_text(snap.get("count", {})).length()) * 4 + 8
+		HudStyle.DASH:
+			w = 13 + 8
+		HudStyle.AMMO:
+			w = HudKit.rounds_size(HudKit.rounds_of(snap)).x + 8
+		GENRE_PIECE:
+			w = 8 + ceili(RailFrame.text_w(_genre_label(), CabinetLayout.text_px(2, _s() * k), true) / a)
+	return w
+
+
+## M64.16: that plate's size on screen (what _draw_ghost draws, so what a press may grab).
+func ghost_size(p: StringName, k: float) -> Vector2:
+	return Vector2(ghost_w(p, k), HudKit.PLATE_H) * _a() * k
 
 
 ## A piece on its own (being placed): a plate holding just it, centred on `at`, `k` times the art px.

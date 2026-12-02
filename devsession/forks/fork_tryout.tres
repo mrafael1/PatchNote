@@ -12,3 +12,4 @@ tags = Array[StringName]([])
 campaign = true
 late = false
 series = true
+auto_order = Array[StringName]([&"try_arsenal", &"try_survival", &"try_auto"])

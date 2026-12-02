@@ -624,7 +624,7 @@ func _answer_more(save: GDScript, session: Resource) -> void:
 			var order: Array[StringName] = []
 			for id: String in answer_seq.get(f.get(&"id"), PackedStringArray()):
 				order.append(StringName(id))
-			for c: Resource in f.call(&"changes"):
+			for c: Resource in f.call(&"placing_order"):   # M64.16: the fork's own fixed order, then the rest
 				if not c.get(&"id") in order:
 					order.append(c.get(&"id"))
 			for i in mini(n, order.size()):

@@ -52,6 +52,10 @@ const Corners := preload("res://ui/cabinet/cabinet_corners.gd")
 const Vitals := preload("res://ui/cabinet/cabinet_vitals.gd")
 var corners: Control
 var vitals: Control
+## M64.16 (owner: the chat does not slide out for each choice): an ask's chat propositions as buttons
+## in the game view while the chat is on its tab (a child of the host over the view).
+const ViewAsks := preload("res://ui/cabinet/view_asks.gd")
+var view_asks: Control
 var _hud_panel := false   ## the layout was made with the vitals panel
 ## M62c (PLAN v10 0.10.7): what the layout was made for (the AI's layout, the panel, the dock in
 ## the side column, the genre's strip); a change relayouts. And the placing screen (HudSetup), a
@@ -184,6 +188,9 @@ func _place_asks(l: Dictionary) -> void:
 	var open: Rect2 = l.get("open_view", v)
 	var cover := 0.0 if v.size.x <= 0.0 else clampf((v.end.x - open.end.x) / v.size.x, 0.0, 1.0)
 	(row as ChoiceRow).set_cover(cover if on else 0.0)
+	var cart: Variant = game.get(&"cartridge_pick")   # M64.16: the loose pieces and the cartridge too
+	if cart != null and is_instance_valid(cart):
+		(cart as CartridgePick).set_cover(cover if on else 0.0)
 
 
 ## M64.11: the open chat, an ask's cards or a pack stage is up: the AI's bubble on the arena hides
@@ -201,7 +208,7 @@ func bubble_blocked() -> bool:
 
 func _exit_tree() -> void:
 	super()
-	for n: Node in [glass, plate, corners, player_hud, packs, xp, levels, pickups, setup, cap_box]:
+	for n: Node in [glass, plate, corners, player_hud, packs, xp, levels, pickups, setup, cap_box, view_asks]:
 		if n != null and is_instance_valid(n):
 			n.queue_free()
 	for d: Node in [dock, survival_dock]:   # M62c: a strip's dock is the host's child
@@ -333,6 +340,13 @@ func _ensure_parts() -> void:
 		pickups.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		host.add_child(pickups)
 		fresh = true
+	if view_asks == null or not is_instance_valid(view_asks):
+		view_asks = ViewAsks.new()
+		view_asks.name = "ViewAsks"
+		view_asks.set(&"frame", self)
+		view_asks.visible = false
+		host.add_child(view_asks)
+		fresh = true
 	_ensure_setup()
 	if fresh:
 		_order_over_view()
@@ -355,7 +369,7 @@ func _order_over_view() -> void:
 	var at := v.get_index() + 1
 	# M48.6e: the XP bar under the plate, the level stage last. M62c: a dock shown as a strip is
 	# the host's child (over the view), right over the XP bar.
-	for n: Node in [glass, xp, dock, survival_dock, plate, corners, cap_box, pickups, packs, levels]:
+	for n: Node in [glass, xp, dock, survival_dock, plate, corners, cap_box, pickups, packs, levels, view_asks]:
 		if n != null and is_instance_valid(n) and n.get_parent() == host:
 			host.move_child(n, at)
 			at = n.get_index() + 1
@@ -478,7 +492,7 @@ func layout_for(window: Vector2) -> Dictionary:
 	_hud_panel = panel_used()
 	_layout_key = layout_key()
 	var l := CabinetLayout.layout_for(window, _hud_panel, CabinetLayout.NONE if unseated else HudStyle.layout(), column_dock(), slide_k(),
-			hp_room())
+			hp_room(), panel_pieces())
 	# M64.10: on BOTTOM the bubble sits over the genre's strip (the hand, the gun, the XP bar).
 	var lift := strip_room() * float(l.art) if l.layout == HudStyle.BOTTOM else 0.0
 	if lift > 0.0:
@@ -497,7 +511,8 @@ func strip_room() -> float:
 		&"ammo":
 			return CabinetSurvivalDock.H + STRIP_INSET + 4.0
 		&"items":
-			return 216.0 - CabinetXp.BAR.position.y + CabinetXp.HINT_ROOM
+			# M64.16 (owner): on the bottom band the XP bar starts right of the bubble: it never lifts it.
+			return 0.0 if HudStyle.layout() == HudStyle.BOTTOM else 216.0 - CabinetXp.BAR.position.y + CabinetXp.HINT_ROOM
 	return 0.0
 
 
@@ -751,7 +766,7 @@ func _count_show() -> void:
 ## M64.13: P2 is seating the AI: its camera is the piece in the player's hand (HudSetup draws it), so
 ## the frame draws neither its box nor the body (no second camera under the one dragged).
 func cam_hidden() -> bool:
-	return setup != null and is_instance_valid(setup) and setup.get(&"step") == Setup.LAYOUT
+	return setup != null and is_instance_valid(setup) and bool(setup.call(&"cam_in_hand"))   # M64.16: a re-seat too
 
 
 ## M64.13: where a band or column starts its pop from NONE: just past its own edge of the screen.
@@ -791,7 +806,23 @@ func chat_open() -> bool:
 func chat_wanted() -> bool:
 	if not on or host == null or not is_instance_valid(host):
 		return false
-	return (asks_open() and not dismissed) or bool(host.call(&"talking")) or pinned
+	# M64.16 (owner: "the chat panel does not slide out for each choice"): an ask no longer opens it.
+	# The question is in the bubble and the choice lives in the game view (the cards, the cartridge,
+	# ViewAsks' buttons). What still needs the chat itself opens it: the play gate (it is typed), the
+	# installer's question and a debrief.
+	return (chat_needed() and not dismissed) or bool(host.call(&"talking")) or pinned
+
+
+## M64.16: something only the chat can show is up: the play gate, the installer's question, a debrief.
+func chat_needed() -> bool:
+	if host == null or not is_instance_valid(host):
+		return false
+	if bool(host.get(&"gate")) or bool(host.get(&"asking_first_run")):
+		return true
+	if game == null or not is_instance_valid(game):
+		return false
+	var d: Variant = game.get(&"debrief")
+	return d != null and is_instance_valid(d) and bool((d as Node).call(&"is_open"))
 
 
 ## The AI asks something the chat shows (or the game holds for).
@@ -815,9 +846,9 @@ func asks_open() -> bool:
 func _chat_step(delta: float) -> void:
 	if not on:
 		return
-	var asking := asks_open()
+	var asking := chat_needed()
 	if _asked and not asking:
-		pinned = false   # an ask's end: play resumes, the chat goes back to its tab
+		pinned = false   # the gate's or a debrief's end: play resumes, the chat goes back to its tab
 		dismissed = false
 	_asked = asking
 	var want := 1.0 if chat_wanted() else 0.0
@@ -853,8 +884,8 @@ func tab_pressed() -> void:
 		close_chat()
 		return
 	dismissed = false
-	if asks_open():
-		return   # the ask opens it again
+	if chat_needed():
+		return   # the gate or a debrief opens it again
 	if bool(host.call(&"talk_allowed")):
 		host.call(&"open_talk")
 	else:
@@ -865,7 +896,7 @@ func tab_pressed() -> void:
 ## is dismissed until the ask ends.
 func close_chat() -> void:
 	pinned = false
-	dismissed = asks_open()
+	dismissed = chat_needed()
 	if bool(host.call(&"talking")):
 		host.call(&"close_talk")
 
@@ -994,8 +1025,21 @@ func column_dock_for(kind: StringName, strip: bool) -> Vector2:
 
 
 func layout_key() -> String:
-	return "%s|%s|%s|%s|%s|%s|%d" % [HudStyle.layout(), panel_used(), column_dock(), genre_strip(), path_kind(),
-			HudStyle.panel_look(), hp_room()]
+	return "%s|%s|%s|%s|%s|%s|%d|%s" % [HudStyle.layout(), panel_used(), column_dock(), genre_strip(), path_kind(),
+			HudStyle.panel_look(), hp_room(), panel_pieces()]
+
+
+## M64.16 (owner: the panel fits its contents): the pieces given to the panel, in HudStyle.PLACED
+## order (the rounds only where there are rounds). Empty: nothing is in it yet (a pass holds its room
+## open for a drop: the whole box).
+func panel_pieces() -> Array:
+	var out := []
+	for p: StringName in [HudStyle.HP, HudStyle.COUNT, HudStyle.DASH]:
+		if HudStyle.assigned(p) == HudStyle.IN_PANEL:
+			out.append(p)
+	if HudStyle.assigned(HudStyle.AMMO) == HudStyle.IN_PANEL and HudKit.rounds_of(snap).kind != &"":
+		out.append(HudStyle.AMMO)
+	return out
 
 
 ## M64.14: the max health the vitals box makes room for (the reading's, 1 to 20; 5 before health shows).
@@ -1045,8 +1089,8 @@ func strip_top() -> float:
 	var a := art()
 	var kind := path_kind()
 	if kind == &"items":
-		if xp != null and is_instance_valid(xp) and xp.visible and bool(xp.call(&"shown")) and xp_place().is_empty():
-			return CabinetXp.BAR.position.y * a
+		if xp != null and is_instance_valid(xp) and xp.visible and bool(xp.call(&"shown")) 				and (xp_place().is_empty() or bool(xp_place().get("on_view", false))):
+			return (float(xp_place().at.y) - (layout.view as Rect2).position.y - CabinetXp.HINT_ROOM * a) if not xp_place().is_empty() 					else CabinetXp.BAR.position.y * a
 		return -1.0
 	if not genre_strip():
 		return -1.0
@@ -1073,6 +1117,12 @@ const XP_COL_ROOM := 24   ## the folded XP bar over the cartridges in a column (
 ## (art px)}. `line`: the bar as on the view, across the side column's dock. `fold`: in the deck,
 ## right of the cartridges (the plate and the percent over the track).
 func xp_place() -> Dictionary:
+	if path_kind() == &"items" and layout.get("layout", &"") == HudStyle.BOTTOM and layout.has("cap") and layout.has("view"):
+		var folds := false
+		if xp_in_panel() and auto_dock != null and layout.has("dock_at"):
+			folds = (auto_dock.side_room() as Rect2).size.x >= 44.0 * art()
+		if not folds:
+			return xp_beside_bubble()
 	if not xp_in_panel() or auto_dock == null or not layout.has("dock_at"):
 		return {}
 	var a := art()
@@ -1083,6 +1133,19 @@ func xp_place() -> Dictionary:
 	if room.size.x < 44.0 * a:
 		return {}   # no room beside the cartridges: the bar stays on the view
 	return {"mode": &"fold", "at": room.position + Vector2(0, CabinetXp.HINT_ROOM) * a, "w": floorf(room.size.x / a)}
+
+
+## M64.16 (owner: "auto on the bottom panel: the XP bar goes to the right of the bubble so it never
+## raises the bubble"): the bar on the view's bottom edge of a BOTTOM layout: the same bar, from the
+## bubble's right edge (its largest box) to the view's, so nothing is added over the band.
+func xp_beside_bubble() -> Dictionary:
+	var a := art()
+	var v: Rect2 = layout.view
+	var cap: Rect2 = layout.cap
+	var x := maxf(v.position.x + CabinetXp.BAR.position.x * a, cap.end.x + 6.0 * a)
+	var right := v.end.x - CabinetXp.BAR.position.x * a
+	var y := v.end.y - (216.0 - CabinetXp.BAR.position.y) * a
+	return {"mode": &"line", "at": Vector2(x, y).round(), "w": floorf(maxf(60.0, (right - x) / a)), "on_view": true}
 
 
 ## A movable dock (Arcade's, Survival's) is the frame's child in the panel (under the game view)

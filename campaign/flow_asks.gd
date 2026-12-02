@@ -495,13 +495,31 @@ func _open(f: Fork) -> void:
 	options = choices(f)
 	open_ticks = 0
 	previews = 0
+	# M64.16 (owner: no "which one do we explore first"): a fork with an auto_order is never shown:
+	# it is answered here, on this tick, with the first of its order still on offer. No question, no
+	# ask_opened / ask_closed (nothing presents it, no tool sees it); `answered` fires as for any answer.
+	var auto := auto_index(f)
+	if auto >= 0:
+		_apply(auto, [] as Array[int], true)
+		return
 	if session_runner != null:
 		_question = Line.make(question_of(f), &"thinking")
 		session_runner.say_next(_question)   # next, before older lines (M64.4: the cards wait for it)
 	ask_opened.emit(f)
 
 
-func _apply(index: int, many: Array[int] = []) -> void:
+## M64.16: the option an auto_order fork takes now (its order's first one still on offer), -1: asked.
+func auto_index(f: Fork) -> int:
+	if f == null or f.auto_order.is_empty():
+		return -1
+	for c in f.placing_order():
+		var i := options.find(c)
+		if i >= 0 and not options[i].unbuilt:
+			return i
+	return -1
+
+
+func _apply(index: int, many: Array[int] = [], auto := false) -> void:
 	var f := fork
 	var c: Change = options[index]
 	last_answer = [] as Array[Change]
@@ -534,7 +552,8 @@ func _apply(index: int, many: Array[int] = []) -> void:
 	answered.emit(f, c)   # M62a: LookBeats lands the look or queues the next ask here
 	var more := next_fork() != null
 	if session_runner != null:
-		session_runner.unqueue(_question)   # answered before it was said: the cards asked it
+		if not auto:
+			session_runner.unqueue(_question)   # answered before it was said: the cards asked it
 		if not more and close_fresh and not pre:
 			session_runner.drop_queued()   # M62b: the chapter's last word is said now, not after the backlog
 		if c.take != null and c.take.line != "":
@@ -550,7 +569,8 @@ func _apply(index: int, many: Array[int] = []) -> void:
 		for l in Line.passing(session.after_pick_lines(), ctx):
 			session_runner.say(l)
 	_wait = NEXT_TICKS if more else (END_TICKS if pre else end_ticks)
-	ask_closed.emit(f, c)
+	if not auto:
+		ask_closed.emit(f, c)
 
 
 func _finish() -> void:

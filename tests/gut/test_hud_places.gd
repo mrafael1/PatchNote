@@ -345,7 +345,7 @@ func test_autos_xp_bar_is_a_strip_or_joins_its_cartridges() -> void:
 		return
 	var h := await _hosted(S8, &"path_auto")
 	var cab := await _pixel(h, HudStyle.PLAYER)
-	assert_true(cab.xp_place().is_empty(), "not asked: the bar on the view, as before")
+	assert_true(bool(cab.xp_place().get("on_view", false)), "not asked: the bar on the view (M64.16: right of the bubble on a bottom band)")
 	assert_eq(cab.auto_dock.get_parent(), cab, "the cartridges always in the panel")
 	HudStyle.set_genre_ui(HudStyle.IN_PANEL)
 	cab = await _pixel(h, HudStyle.PLAYER)

@@ -10,3 +10,4 @@ options = Array[StringName]([&"path_arsenal", &"path_auto", &"path_survival"])
 requires_forks = Array[StringName]([])
 tags = Array[StringName]([])
 campaign = true
+cartridge = true

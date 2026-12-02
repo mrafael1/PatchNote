@@ -25,7 +25,7 @@ newcomer = true
 item = &"enemies"
 fork = &"fork_enemy"
 questions = {
-"fork_enemy": "the last three: which ones go in the game? one, two, or all three."
+"fork_enemy": "the last three: drag the ones you want into the cartridge. one, two, or all three."
 }
 bump = &"patch"
 notes = PackedStringArray("Enemies that shoot back", "New enemies, your picks")
