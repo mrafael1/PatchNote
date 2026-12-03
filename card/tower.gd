@@ -782,4 +782,4 @@ func _draw_unit(i: int, t: float) -> void:
 		draw_rect(Rect2(at + Vector2(1, 1), Vector2(KitCard.WW - 2, KitCard.WH - 2)), Color(1, 1, 1, 0.4))
 	if m.has_meta(&"card_evolved"):
 		# M77 (Evolve overclocked): the evolved module's widget wears an "EVOLVED" tab on its top edge.
-		draw_texture(KitArt.tex_of("evolved_tab", func() -> KitBuf: return KitForge.evolved_tab()), at + Vector2(KitCard.WW - 34, -3))
+		draw_texture(KitArt.tex_of("evolved_tab", func() -> KitBuf: return KitForge.evolved_tab()), at + Vector2(KitCard.WW - 34, -4))

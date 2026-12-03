@@ -149,6 +149,11 @@ func _draw() -> void:
 	if not calm and now - _key_pop < 300:
 		var gf := mini(2, int((now - _key_pop) / 100.0))
 		draw_texture(KitArt.tex("fx_glint", gf), Vector2(key_at()) + Vector2(12, -2))
+	if not buffs.is_empty():
+		# M77b: one dark plate under the buffs, as the bits count has (they sat bare on the north
+		# wall's orange rail, where the icons' outlines and the mint bars were hard to read).
+		var p0 := Vector2(buff_at(0)) - Vector2(2, 2)
+		draw_rect(Rect2(p0, Vector2(buffs.size() * BUFF_STEP + 2, 12)), KitArt.ink())
 	for i in buffs.size():
 		_draw_buff(i, buffs[i] as Array, calm)
 	if boss_frac >= 0.0:

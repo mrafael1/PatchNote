@@ -13,7 +13,7 @@ const NAMES: Array[String] = ["cache", "loot_crate", "crown"]
 const ICONS := {
 	"crates": ["", "", "..wwwwwwwwwwww", "..wXXXXXXXXXXo", "..wXWXooooXWXo", "..wXoWXooXWoXo", "..wXooWXXWooXo", "..wXoooWWoooXo",
 		"..wXooWXXWooXo", "..wXoWXooXWoXo", "..wXWXooooXWXo", "..wXXXXXXXXXXo", "..oooooooooooo"],
-	"auto_fire": ["", ".......XX", ".....XXXXXX", "....XX.XX.XX", "...XX..XX..XX", "...X........X", "..XX........XX", ".XXXXX.WW.XXXXX",
+	"auto_fire": [".......XX", ".....XXXXXX", "....XX.XX.XX", "...XX..XX..XX", "...X........X", "..XX........XX", ".XXXXX.WW.XXXXX",
 		".XXXXX.WW.XXXXX", "..XX........XX", "...X........X", "...XX..XX..XX", "....XX.XX.XX", ".....XXXXXX", ".......XX"],
 	"swarm": ["", "....X.X", "...XXXXX", "...XWXWX..X.X", "...XXXXX.XXXXX", "....X.X..XWXWX", ".........XXXXX", "..X.X.....X.X",
 		".XXXXX", ".XWXWX...X.X", ".XXXXX..XXXXX", "..X.X...XWXWX", "........XXXXX", ".........X.X"],

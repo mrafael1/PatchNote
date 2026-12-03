@@ -2019,6 +2019,13 @@ func level_beat() -> LevelBeat:
 	var beat := LevelBeat.new()
 	beat.name = "LevelBeat"
 	beat.game = self
+	# M77b: beats that land together (a level to the cap with Evolve: LVL UP or MAX, then EVOLVED;
+	# a fusion that evolves) play one after the other instead of on top of each other: a new one
+	# waits until the last one starts to fade.
+	for n in _ui.get_children():
+		var other := n as LevelBeat
+		if other != null and not other.is_queued_for_deletion():
+			beat.delay = maxf(beat.delay, other.left_to_fade())   # counts its own wait too
 	_ui.add_child(beat)
 	return beat
 
