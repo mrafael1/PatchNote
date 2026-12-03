@@ -722,7 +722,7 @@ func test_a_pack_into_a_full_hand_asks_for_the_slot_and_carries_its_rank() -> vo
 	assert_false(game.tower.replace_on)
 	assert_false(get_tree().paused)
 	assert_eq(String(lo.slots[1].def.id), gun, "slot 2 holds the new weapon")
-	assert_eq(lo.slots[1].rank, 3, "at the rank of the weapon it replaced")
+	assert_eq(lo.slots[1].rank, 1, "M71c.2: at the stage's rank (stage 1), not the replaced weapon's")
 	assert_eq(String(lo.slots[0].def.id), "pistol")
 	assert_eq(lo.slots[0].rank, 1)
 	# Esc at the slot question: skipped too.
@@ -779,12 +779,29 @@ func test_a_level_ranks_only_the_chosen_weapon_and_never_offers_a_maxed_one() ->
 	assert_eq(game.panels.mode, &"level", "the next level asks in turn")
 	var h := Component.find(game.player, Health) as Health
 	var max_hp := h.max_hp()
-	assert_eq(game.tower.opt_at(game.tower.tile_rect().get_center()), 2)
+	# M71c.2: the tile is in the game view, right under the hearts row.
+	assert_eq(game.panels.tile, "hp")
+	var tile := game.panels.tile_rect()
+	var hearts := game.hud.position + Vector2(ViewHud.HEARTS_AT)
+	assert_between(tile.position.y - hearts.y, 10.0, 16.0, "directly under the hearts")
+	assert_almost_eq(tile.position.x, hearts.x, 3.0)
+	assert_gt(tile.position.x, float(KitTower.W), "in the game view, not on the tower")
+	assert_eq(game.tower.opt_at(tile.get_center()), -1)
+	assert_ne(KitCard.level_tile("hp", false).img.get_data(), KitCard.level_tile("boost", false).img.get_data())
 	assert_eq(game.tower.opt_at(game.tower.card_rect(0).get_center()), -1, "the gold card is not clickable")
 	assert_eq(game.tower.opt_at(game.tower.card_rect(1).get_center()), 1)
 	game.panels.key(_key(KEY_3))
 	assert_eq(h.max_hp(), max_hp + 1.0)
 	assert_eq(lo.slots[1].rank, 2)
+	# A click on the tile answers too.
+	m.set(&"waiting", int(m.get(&"waiting")) + 1)
+	await wait_physics_frames(2)
+	assert_eq(game.panels.mode, &"level")
+	game.panels.hover(game.panels.tile_rect().get_center())
+	assert_true(game.panels.tile_hot)
+	assert_true(game.panels.click(game.panels.tile_rect().get_center()))
+	assert_eq(h.max_hp(), max_hp + 2.0)
+	assert_eq(game.panels.mode, &"")
 	# Everything maxed and the hearts at their cap: it still asks, with the damage tile.
 	lo.set_weapon(&"shotgun", Tuning.card_rank_cap)
 	h.base_max_hp = float(Tuning.card_hearts_cap)
@@ -793,6 +810,7 @@ func test_a_level_ranks_only_the_chosen_weapon_and_never_offers_a_maxed_one() ->
 	assert_eq(String(opts[0]["kind"]), "boost")
 	await wait_physics_frames(2)
 	assert_eq(game.panels.mode, &"level")
+	assert_eq(game.panels.tile, "boost", "the damage tile stays under the hearts")
 	game.panels.key(_key(KEY_3))
 	assert_eq(lo.boost, 1)
 	assert_eq(lo.slots[1].rank, Tuning.card_rank_cap, "never past the cap")
@@ -899,4 +917,209 @@ func test_the_terminal_sells_a_second_weapon_and_shows_a_price_too_high() -> voi
 	for i in t.count():
 		assert_true(Rect2(Vector2.ZERO, Vector2(t.size)).encloses(t.item_rect(i)), "item %d is on the screen" % i)
 	RunState.clear_pauses()
+
+
+# --- M71c.2: the slow screen, the chip on the floor, the pack's rank, the Booster widget ----------
+
+func test_the_slow_screen_shows_only_while_slow_motion_runs() -> void:
+	await _boot()
+	var veil := game.slow_veil
+	await wait_process_frames(3)
+	assert_false(veil.on, "no module: nothing")
+	assert_false(veil.shown())
+	assert_false(veil.tint.visible)
+	assert_eq(game.player.z_index, 0)
+	game.card.slot_in("slow_motion")
+	var m := game.card.module("slow_motion")
+	await wait_process_frames(3)
+	assert_false(veil.on, "slotted but not held: nothing")
+	assert_false(veil.shown())
+	m.set(&"held", true)
+	await wait_physics_frames(3)
+	await wait_process_frames(2)
+	assert_true(bool(m.get(&"active")))
+	assert_true(veil.on)
+	veil.advance(SlowVeil.IN)
+	assert_eq(veil.level, 1.0, "fully in after 0.1 s")
+	assert_true(veil.shown())
+	assert_true(veil.tint.visible)
+	assert_not_null(veil.tint.material, "the room is desaturated by the shader")
+	assert_eq(veil.tint.get_parent(), game.world, "the wash is in the room, not over the tower")
+	assert_eq(veil.view, Rect2(Vector2(game.room_at), Vector2(StageRoom.art_size())), "the frame is the room's, not the tower's")
+	assert_gt(game.hud.z_index, veil.z_index, "the hearts stay above it")
+	await wait_process_frames(2)
+	assert_gt(game.player.z_index, veil.tint.z_index, "the player draws above the wash")
+	assert_eq(veil.step_px(0), SlowVeil.STEP)
+	veil.meter = 0.1
+	assert_eq(veil.step_px(0), SlowVeil.STEP + 1, "nearly empty: the frame pulses")
+	assert_eq(veil.step_px(150), SlowVeil.STEP)
+	m.set(&"held", false)
+	await wait_physics_frames(3)
+	await wait_process_frames(2)
+	assert_false(veil.on)
+	veil.advance(SlowVeil.OUT)
+	assert_eq(veil.level, 0.0, "out after 0.15 s")
+	assert_false(veil.tint.visible)
+	await wait_process_frames(2)
+	assert_eq(game.player.z_index, 0)
+	# reduce_flashing: a flat mild tint, no shader.
+	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = true
+	veil.on = true
+	veil.advance(1.0)
+	assert_null(veil.tint.material)
+	assert_between(veil.tint.color.a, 0.05, 0.25)
+	veil.on = false
+	veil.advance(1.0)
+
+
+func test_an_ejected_module_lands_in_the_room_and_can_be_taken_back() -> void:
+	await _boot()
+	await _kill_all()
+	for id: String in ["booster", "level_up", "time_reload", "anticipation"]:
+		game.card.slot_in(id)
+	assert_true(game.card.full())
+	game.card.module("booster").set(&"packs", 2)
+	game._show_offer({"id": "gold", "flavour": "", "line": ""})
+	assert_true(game.take_offer())
+	assert_eq(game.panels.mode, &"swap")
+	game._on_swap_chosen(0)
+	assert_eq(game.panels.mode, &"")
+	assert_true(game.card.has("gold"))
+	assert_false(game.card.has("booster"))
+	assert_eq(game.dropped.size(), 1, "the ejected module is not lost")
+	var d: Dictionary = game.dropped[0]
+	assert_eq(String(d["id"]), "booster")
+	assert_eq(int(d["room"]), game.current)
+	var spot: Vector2 = d["spot"]
+	assert_true(StageRoom.floor_rect().grow(-71.0).has_point(spot), "on the floor, clear of the walls and doors")
+	for side: String in ["n", "e", "s", "w"]:
+		assert_gt(StageRoom.door_gap(side).get_center().distance_to(spot), 90.0, "never in a doorway (%s)" % side)
+	assert_eq(game._drop_views.size(), 1)
+	assert_false(game._drop_views[0].landed(), "it arcs in from its bay")
+	game._drop_views[0].time_shift = 1000
+	assert_true(game._drop_views[0].landed())
+	# The same press cannot take it back.
+	game.player.global_position = spot
+	assert_eq(game.drop_near(), -1, "locked for a moment")
+	game.press(&"interact")
+	assert_false(game.card.has("booster"))
+	game.dropped[0]["lock"] = 0
+	assert_eq(game.drop_near(), 0)
+	game.player.global_position = spot + Vector2(Tuning.card_offer_reach + 30.0, 0)
+	assert_eq(game.drop_near(), -1, "only from close")
+	# It stays in its room: gone from view next door, back on return.
+	var home := game.current
+	game.enter_room(game.stage.fountain, "")
+	await wait_physics_frames(3)
+	assert_eq(game.dropped.size(), 1)
+	assert_eq(game.drop_near(), -1)
+	assert_eq(game._drop_views.size(), 0, "not carried to other rooms")
+	game.enter_room(home, "")
+	await wait_physics_frames(3)
+	assert_eq(game._drop_views.size(), 1)
+	assert_eq(game._drop_views[0].from, Vector2.ZERO, "lying there, no arc")
+	# Taken back on a full card: the swap again; what it pushes out lands in turn.
+	game.player.global_position = spot
+	game.press(&"interact")
+	assert_eq(game.panels.mode, &"swap")
+	game._on_swap_chosen(1)
+	assert_eq(game.panels.mode, &"")
+	assert_true(game.card.has("booster"))
+	assert_eq(game.card.find("booster"), 1)
+	assert_eq(int(game.card.module("booster").get(&"packs")), 0, "a fresh install: its counters start again")
+	assert_eq(game.dropped.size(), 1)
+	assert_eq(String(game.dropped[0]["id"]), "level_up")
+	# Into a free bay: straight in.
+	game.card.eject(3)
+	game.dropped[0]["lock"] = 0
+	game.player.global_position = Vector2(game.dropped[0]["spot"])
+	game.press(&"interact")
+	assert_true(game.card.has("level_up"))
+	assert_eq(game.dropped.size(), 0)
+	assert_eq(game._drop_views.size(), 0)
+	assert_eq(game.panels.mode, &"")
+
+
+func test_a_terminal_purchase_that_ejects_drops_the_chip_on_its_floor() -> void:
+	await _boot(7, "terminal")
+	var t := game.terminal
+	var ids: Array[String] = []
+	for id in CardModules.ids():
+		if id != t.module_id and ids.size() < Tuning.card_slots:
+			ids.append(id)
+	for id in ids:
+		game.card.slot_in(id)
+	assert_true(game.card.full())
+	game.bits = 500
+	var out := game.card.at(0).id
+	assert_true(t.buy(t.module_index()))
+	assert_eq(game.panels.mode, &"swap")
+	game._on_swap_chosen(0)
+	assert_true(game.card.has(t.module_id))
+	assert_eq(game.dropped.size(), 1)
+	assert_eq(String(game.dropped[0]["id"]), out)
+	assert_eq(int(game.dropped[0]["room"]), CardGame.TERMINAL_ROOM)
+	assert_eq(game.drops_in(CardGame.TERMINAL_ROOM).size(), 1)
+	assert_eq(game._drop_views.size(), 0, "it is on the terminal's floor, not in the boss room")
+	RunState.clear_pauses()
+
+
+func test_a_pack_weapon_arrives_at_the_stages_rank() -> void:
+	await _boot()
+	game.card.slot_in("booster")
+	var m := game.card.module("booster")
+	var lo := game.loadout()
+	assert_eq(game.stage_no, 1)
+	for c: Dictionary in m.call(&"deal"):
+		assert_eq(int(c["rank"]), 1, "stage 1: rank 1")
+	game.stage_no = 2
+	for c: Dictionary in m.call(&"deal"):
+		assert_eq(int(c["rank"]), 2, "stage 2: rank 2")
+	m.set(&"packs", 2)
+	assert_true(m.call(&"open"))
+	game.panels.skip_open()
+	assert_eq(int(game.panels.cards[0]["rank"]), 2, "the card shows it")
+	assert_ne(KitCard.pick_card(game.panels.cards[0], 1, false).img.get_data(),
+			KitCard.pick_card(game.panels.cards[0].merged({"rank": 1}, true), 1, false).img.get_data(), "as pips")
+	game.panels.key(_key(KEY_1))
+	assert_eq(lo.slots[1].rank, 2, "into the empty slot at the stage's rank")
+	# Replacing a rank 4 weapon: still the stage's rank.
+	lo.set_weapon(lo.slots[1].def.id, 4)
+	assert_true(m.call(&"open"))
+	game.panels.skip_open()
+	game.panels.key(_key(KEY_1))
+	game.panels.key(_key(KEY_2))
+	assert_eq(lo.slots[1].rank, 2, "not the replaced weapon's rank")
+	game.stage_no = 9
+	for c: Dictionary in m.call(&"deal"):
+		assert_eq(int(c["rank"]), Tuning.card_rank_cap, "never past the cap")
+
+
+func test_the_booster_widget_is_one_pack_with_its_count() -> void:
+	var none := KitCard.widget("booster", {"packs": 0, "fill": 0.5}, 0.0)
+	var one := KitCard.widget("booster", {"packs": 1, "fill": 0.5}, 0.0)
+	var three := KitCard.widget("booster", {"packs": 3, "fill": 0.5}, 0.0)
+	assert_ne(none.img.get_data(), one.img.get_data())
+	assert_ne(one.img.get_data(), three.img.get_data())
+	# One pack whatever the count: 1 and 3 differ only in the number's box (top-right of the pack).
+	var lo := Vector2i(999, 999)
+	var hi := Vector2i(-1, -1)
+	for y in one.h:
+		for x in one.w:
+			if one.at(x, y) != three.at(x, y):
+				lo = Vector2i(mini(lo.x, x), mini(lo.y, y))
+				hi = Vector2i(maxi(hi.x, x), maxi(hi.y, y))
+	assert_lt(hi.x - lo.x, 14, "only the digit changes")
+	assert_lt(hi.y - lo.y, 14)
+	assert_gt(lo.x, one.w / 3, "the count sits to the pack's right")
+	assert_lt(hi.y, one.h / 2, "at its top")
+	# At 0 there is no number: the pack is only dimmed.
+	var magenta := 0
+	var magenta_none := 0
+	for y in one.h:
+		for x in one.w:
+			magenta += int(one.at(x, y) == KitArt.c("magenta", 2))
+			magenta_none += int(none.at(x, y) == KitArt.c("magenta", 2))
+	assert_gt(magenta, 40, "the pack")
+	assert_eq(magenta_none, 0, "dimmed at 0")
 

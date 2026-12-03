@@ -36,6 +36,11 @@ var pair := false
 var view := Rect2()          ## the room on the art frame (the panels sit in it)
 var level_keys := {}         ## a level's keys: 0 / 1 (the weapon cards), 2 (the tile) -> option index
 var pop_at := Vector2.ZERO   ## the "LEVEL" pop's place (art px, over the player)
+## M71c.2: a level's third answer (key 3) sits in the game view under the hearts: "hp" /
+## "boost" ("" none), its top-left on the art frame, the cursor on it.
+var tile := ""
+var tile_at := Vector2.ZERO
+var tile_hot := false
 var held: Dictionary = {}    ## the card waiting for its slot (&"replace")
 var time_shift := 0          ## msec added to the panel's clock (tests)
 var _opened := 0
@@ -94,6 +99,8 @@ func close() -> void:
 	cards = []
 	held = {}
 	level_keys = {}
+	tile = ""
+	tile_hot = false
 	queue_redraw()
 
 
@@ -156,8 +163,17 @@ func card_rect(i: int) -> Rect2:
 	return Rect2(roundf(view.position.x + (view.size.x - total) / 2.0 + i * (w + gap)), roundf(view.position.y + (view.size.y - hh - 14.0) / 2.0), w, hh)
 
 
+func tile_rect() -> Rect2:
+	return Rect2(tile_at, Vector2(KitCard.TILE))
+
+
 ## The cursor moved to `p` (art px): the card under it.
 func hover(p: Vector2) -> void:
+	if mode == &"level":
+		var over := tile != "" and tile_rect().has_point(p)
+		if over != tile_hot:
+			tile_hot = over
+			queue_redraw()
 	if mode != &"pick":
 		return
 	var was := hot
@@ -179,6 +195,9 @@ func click(p: Vector2) -> bool:
 			if card_rect(i).has_point(p):
 				picked.emit(i)
 				return true
+	if mode == &"level" and tile != "" and level_keys.has(2) and tile_rect().has_point(p):
+		picked.emit(int(level_keys[2]))
+		return true
 	return false
 
 
@@ -335,6 +354,10 @@ func _draw() -> void:
 			return KitArt.text_buf(title, KitArt.c("gold", 4), true, null, KitArt.ink()))
 		var u := 1.0 if SaveGame.reduce_flashing() else clampf(since_open() / 0.18, 0.0, 1.0)
 		draw_texture(lv, (pop_at - Vector2(lv.get_width() / 2.0, 30.0 + 6.0 * u)).round(), Color(1, 1, 1, u))
+		if tile != "":
+			var kind := tile
+			var is_hot := tile_hot
+			draw_texture(KitArt.tex_of("leveltile|%s|%d" % [kind, int(is_hot)], func() -> KitBuf: return KitCard.level_tile(kind, is_hot)), tile_at)
 		return
 	draw_rect(view, KitArt.alpha(KitArt.c("ink", 0), 0.6))
 	if mode == &"pick":

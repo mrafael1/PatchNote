@@ -56,8 +56,10 @@ func deal() -> Array[Dictionary]:
 		ids[i] = ids[j]
 		ids[j] = tmp
 	var cards: Array[Dictionary] = []
+	# M71c.2 (owner): a pack's weapons are of the stage's level (stage 1: rank 1, stage 2: rank 2...).
+	var rank := lo.cap(game.stage_no)
 	for i in mini(ids.size(), 3):
-		cards.append({"id": StringName(ids[i]), "rank": 1, "from": 0, "kind": &"new"})
+		cards.append({"id": StringName(ids[i]), "rank": rank, "from": 0, "kind": &"new"})
 	return cards
 
 
@@ -75,17 +77,17 @@ func open() -> bool:
 	return true
 
 
-## A pack's card taken. In an empty slot the weapon arrives at rank 1. With both slots full the
-## player chose the slot ("slot"): the new weapon arrives at the rank of the one it replaces, so
-## a swap never costs ranks.
+## A pack's card taken, at the card's rank (the stage's number; M71c.2: no longer the rank of
+## the weapon it replaces). With both slots full the player chose the slot ("slot").
 func take(c: Dictionary) -> void:
 	var lo := game.loadout()
 	var wid := StringName(c.get("id", &""))
 	var slot := int(c.get("slot", -1))
+	var rank := int(c.get("rank", 1))
 	if slot >= 0 and slot < lo.slots.size():
-		lo.replace_slot(slot, wid, lo.slots[slot].rank)
+		lo.replace_slot(slot, wid, rank)
 	elif not lo.hand_full():
-		lo.give(wid, 1)
+		lo.give(wid, rank)
 
 
 func widget_state() -> Dictionary:

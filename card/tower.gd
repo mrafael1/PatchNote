@@ -91,14 +91,14 @@ func card_rect(i: int) -> Rect2:
 	return Rect2(KitTower.CARD_X[i], KitTower.CARD_Y, KitTower.CARD_W, KitTower.CARD_H)
 
 
-func tile_rect() -> Rect2:
-	return Rect2((KitTower.W - KitCard.TILE.x) / 2, KitTower.CARD_Y + KitTower.CARD_H + 3, KitCard.TILE.x, KitCard.TILE.y)
+## Where bay `i`'s chip sits on the tower (its middle): an ejected chip leaves from there.
+func bay_chip_at(i: int) -> Vector2:
+	return Vector2(KitTower.W - 22, KitTower.unit_y(i) + 24)
 
 
-## What a point of the tower chooses now: 0 / 1 a weapon card, 2 the level's tile, -1 nothing.
+## What a point of the tower chooses now: 0 / 1 a weapon card, -1 nothing (M71c.2: the level's
+## tile is in the game view, under the hearts: CardPanels).
 func opt_at(p: Vector2) -> int:
-	if not level_opts.is_empty() and tile_rect().has_point(p):
-		return 2
 	for i in card_count():
 		if card_rect(i).has_point(p):
 			if replace_on or (not level_opts.is_empty() and bool((level_opts["slots"] as Array)[i])):
@@ -259,10 +259,6 @@ func _draw() -> void:
 		if maxi(p[0], p[1]) >= KitTower.UNITS:
 			continue
 		_draw_pair(p, t)
-	if not level_opts.is_empty():
-		var kind := String(level_opts.get("tile", "hp"))
-		var is_hot := hot_opt == 2
-		draw_texture(KitArt.tex_of("leveltile|%s|%d" % [kind, int(is_hot)], func() -> KitBuf: return KitCard.level_tile(kind, is_hot)), tile_rect().position)
 	# Above everything: the chips in the air.
 	for i: int in _anims.keys():
 		_draw_flight(i)

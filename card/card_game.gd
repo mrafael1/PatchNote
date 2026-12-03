@@ -81,7 +81,18 @@ var panels: CardPanels
 var room_hits := 0                     ## hits the player took in this room
 var _pick_cards: Array[Dictionary] = []
 var _pick_take := Callable()
+## M71c.2: the stage's number (a pack's weapons arrive at this rank); the modules the card gave
+## up, lying where they fell: [{id, room (TERMINAL_ROOM: the terminal's floor), spot (world px),
+## lock (msec: not takeable before)}], and their views in the room shown now.
+const TERMINAL_ROOM := -1
+const DROP_LOCK_MS := 600
+var stage_no := 1
+var dropped: Array[Dictionary] = []
+var slow_veil: SlowVeil
+var _drop_views: Array[ChipDrop] = []
+var _offer_keep := {}
 var _pick_held := -1                   ## the pack card waiting for its slot
+var _shots_raised := false
 var _stolen_keys: Array[InputEvent] = []
 var _made_interact := false
 var _hitstop_until := 0                ## msec: the install's hit-stop ends
@@ -307,6 +318,7 @@ func _build(seed_n: int) -> void:
 	hud.health = health
 	hud.stage = stage
 	_ui.add_child(hud)
+	hud.z_index = 3   # M71c.2: above the slow wash (the hearts keep their colour)
 	_veil = ColorRect.new()
 	_veil.color = KitArt.alpha(KitArt.c("ink", 0), 0.0)
 	_veil.position = Vector2(room_at)
@@ -336,6 +348,12 @@ func _build(seed_n: int) -> void:
 	panels.picked.connect(_on_picked)
 	panels.swap_chosen.connect(_on_swap_chosen)
 	panels.replaced.connect(_on_replaced)
+	slow_veil = SlowVeil.new()
+	slow_veil.name = "SlowVeil"
+	slow_veil.view = Rect2(Vector2(room_at), Vector2(room_px))
+	slow_veil.world_px = WORLD_PX
+	_ui.add_child(slow_veil)
+	world.add_child(slow_veil.make_tint(Vector2(room_px) * WORLD_PX))
 	panels.cancelled.connect(close_swap)
 	_ui.add_child(panels)
 	terminal = CardTerminal.new()
@@ -401,6 +419,7 @@ func enter_room(index: int, from: String) -> void:
 	_show_offer({})   # walking out declines
 	room_hits = 0
 	current = index
+	_show_drops()
 	var r := room()
 	r.visited = true
 	room_view.show_room(r)
@@ -511,6 +530,20 @@ func _process(delta: float) -> void:
 		if slow != null:
 			kit.ring_v = float(slow.get(&"meter"))
 			kit.ring_active = bool(slow.get(&"active"))
+	var slow_now := card.module("slow_motion")
+	slow_veil.on = slow_now != null and bool(slow_now.get(&"active"))
+	slow_veil.meter = float(slow_now.get(&"meter")) if slow_now != null else 1.0
+	# While the room is washed out the player and its shots draw above the wash.
+	var above := 2 if slow_veil.shown() or slow_veil.on else 0
+	if is_instance_valid(player) and player.z_index != above:
+		player.z_index = above
+	if above > 0 or _shots_raised:
+		_shots_raised = above > 0
+		for s in get_tree().get_nodes_in_group(&"player_projectile"):
+			(s as Node2D).z_index = above
+	var near_drop := drop_near()
+	for v in _drop_views:
+		v.near = near_drop >= 0 and String(dropped[near_drop]["id"]) == v.id and not offer_near()
 	if not offer.is_empty():
 		offer_view.near = offer_near()
 		offer_view.full = panels.mode == &"swap"
@@ -583,6 +616,8 @@ func press(action: StringName) -> void:
 	if action == &"interact":
 		if offer_near():
 			take_offer()
+		elif drop_near() >= 0:
+			take_drop(drop_near())
 		elif station_near():
 			use_station()
 
@@ -728,6 +763,8 @@ func _show_offer(o: Dictionary) -> void:
 
 ## Where the offered chip floats, on the art frame (its top-left): the flight to the bay starts there.
 func chip_at() -> Vector2:
+	if String(offer.get("flavour", "")) == "drop":
+		return Vector2(room_at) + (Vector2(offer["spot"]) / WORLD_PX).round() + Vector2(-KitCard.CHIP.x / 2.0, -KitCard.CHIP.y - 6.0)
 	if String(offer.get("flavour", "")) == "terminal":
 		return terminal.position + Vector2(KitTerm.chip_at(terminal.size.x, terminal.size.y))
 	return offer_view.position + Vector2(-KitCard.CHIP.x / 2.0, offer_view.chip_top)
@@ -794,13 +831,20 @@ func _on_swap_chosen(index: int) -> void:
 		return
 	var id := String(offer["id"])
 	if index >= 0:
+		var out_id := card.at(index).id if card.at(index) != null else ""
+		var flavour := String(offer.get("flavour", ""))
 		tower.fly_from = chip_at()
 		var swapped := card.swap(index, id)
 		tower.fly_from = Vector2.ZERO
 		if swapped:
 			_offer_taken()
+			if flavour == "drop":
+				_forget_drop(id)
+			# M71c.2: what the bay gave up is not lost: it lands in the room.
+			drop_chip(out_id, index, TERMINAL_ROOM if flavour == "terminal" else current)
 		close_swap()
-		_show_offer({})
+		if flavour != "drop":
+			_show_offer({})
 		return
 	tower.swap_sel = panels.sel
 	var out := card.at(panels.sel)
@@ -820,6 +864,130 @@ func close_swap() -> void:
 		panels.close()
 	if String(offer.get("flavour", "")) == "terminal":
 		offer = {}   # the socket keeps its module
+	elif String(offer.get("flavour", "")) == "drop":
+		offer = _offer_keep   # the mascot's offer, if one stands, is still there
+		_offer_keep = {}
+
+
+# --- M71c.2: an ejected module lies in the room ------------------------------------------------
+
+## The card gave up module `id` from bay `bay`: it lands near the player in room `in_room` (the
+## terminal: on its floor) and stays there for the rest of the stage. Not takeable for
+## DROP_LOCK_MS (the press that swapped it out must not take it back).
+func drop_chip(id: String, bay: int, in_room: int) -> void:
+	if id == "":
+		return
+	var spot := _drop_spot() if in_room != TERMINAL_ROOM else Vector2.ZERO
+	dropped.append({"id": id, "room": in_room, "spot": spot, "lock": Time.get_ticks_msec() + DROP_LOCK_MS})
+	if in_room == current and in_room != TERMINAL_ROOM:
+		_add_drop_view(dropped.back(), bay)
+	terminal.queue_redraw()
+
+
+## The chips lying in room `in_room`.
+func drops_in(in_room: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for d in dropped:
+		if int(d["room"]) == in_room:
+			out.append(d)
+	return out
+
+
+## A floor spot for a dropped chip: near the player, toward the room's middle, off the blocks,
+## away from the walls (so never in a doorway), from the offer and from the other chips.
+func _drop_spot() -> Vector2:
+	var floor_r := StageRoom.floor_rect().grow(-72.0)
+	var here := player.global_position if is_instance_valid(player) else floor_r.get_center()
+	var toward := (floor_r.get_center() - here).normalized() if here.distance_to(floor_r.get_center()) > 1.0 else Vector2.RIGHT
+	for radius: float in [78.0, 120.0, 170.0, 230.0]:
+		for turn: float in [0.0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2, PI]:
+			var p := here + toward.rotated(turn) * radius
+			if not floor_r.has_point(p) or _spot_taken(p):
+				continue
+			return p.round()
+	return floor_r.get_center().round()
+
+
+func _spot_taken(p: Vector2) -> bool:
+	for q: Array in room().blocks:
+		var r := Rect2(Vector2(StageRoom.tile_center(int(q[0]), int(q[1]))) - Vector2(24, 24), Vector2(int(q[2]), int(q[3])) * 48.0).grow(30.0)
+		if r.has_point(p):
+			return true
+	if not offer.is_empty() and p.distance_to(offer_spot) < 150.0:
+		return true
+	for d in drops_in(current):
+		if p.distance_to(Vector2(d["spot"])) < 70.0:
+			return true
+	return false
+
+
+func _add_drop_view(d: Dictionary, bay := -1) -> void:
+	var v := ChipDrop.new()
+	v.id = String(d["id"])
+	v.position = Vector2(room_at) + (Vector2(d["spot"]) / WORLD_PX).round()
+	if bay >= 0:
+		v.from = tower.bay_chip_at(bay) - v.position
+	_ui.add_child(v)
+	_drop_views.append(v)
+
+
+## The chips of the room shown now.
+func _show_drops() -> void:
+	for v in _drop_views:
+		if is_instance_valid(v):
+			v.queue_free()
+	_drop_views = []
+	for d in drops_in(current):
+		_add_drop_view(d)
+
+
+## The dropped chip the player can take now (an index of `dropped`), -1 none.
+func drop_near() -> int:
+	if not is_instance_valid(player) or terminal.is_open:
+		return -1
+	var now := Time.get_ticks_msec()
+	var best := -1
+	var best_d: float = Tuning.card_offer_reach
+	for i in dropped.size():
+		var d := dropped[i]
+		if int(d["room"]) != current or now < int(d["lock"]):
+			continue
+		var dist := player.global_position.distance_to(Vector2(d["spot"]))
+		if dist <= best_d:
+			best_d = dist
+			best = i
+	return best
+
+
+func _forget_drop(id: String) -> void:
+	for i in dropped.size():
+		if String(dropped[i]["id"]) == id and int(dropped[i]["room"]) == current:
+			dropped.remove_at(i)
+			break
+	_show_drops()
+
+
+## Takes dropped chip `i` back: into a free bay, or through the swap on a full card. A module
+## taken back is a fresh install: what it gave stays, what it does resumes, its counters (the
+## Booster's gauge and packs, the level bar, the slow meter) start again.
+func take_drop(i: int) -> bool:
+	if i < 0 or i >= dropped.size() or panels.mode != &"":
+		return false
+	var d := dropped[i]
+	var id := String(d["id"])
+	if card.has(id):
+		_forget_drop(id)
+		return false
+	if card.full():
+		_offer_keep = offer
+		offer = {"id": id, "flavour": "drop", "spot": d["spot"], "line": CardOffers.FULL}
+		open_swap()
+		return true
+	tower.fly_from = Vector2(room_at) + (Vector2(d["spot"]) / WORLD_PX).round() + Vector2(-KitCard.CHIP.x / 2.0, -KitCard.CHIP.y - 6.0)
+	card.slot_in(id)
+	tower.fly_from = Vector2.ZERO
+	_forget_drop(id)
+	return true
 
 
 ## True when a pick may open now (nothing else has stopped the game).
@@ -857,7 +1025,7 @@ func open_level(title: String, opts: Array[Dictionary], take: Callable) -> void:
 	_pick_take = take
 	var keys := {}
 	var slots: Array[bool] = [false, false]
-	var tile := "hp"
+	var tile := ""
 	for i in opts.size():
 		if String(opts[i].get("kind", "")) == "upgrade":
 			keys[int(opts[i]["slot"])] = i
@@ -870,6 +1038,9 @@ func open_level(title: String, opts: Array[Dictionary], take: Callable) -> void:
 	tower.hot_opt = -1
 	var at := Vector2(room_at) + (player.global_position / WORLD_PX).round() if is_instance_valid(player) else panels.view.get_center()
 	panels.open_level(title, keys, at)
+	# M71c.2: the third answer sits under the hearts, in the game view.
+	panels.tile = tile
+	panels.tile_at = hud.position + Vector2(ViewHud.HEARTS_AT) + Vector2(-2, 13)
 
 
 func _on_picked(index: int) -> void:
@@ -937,6 +1108,8 @@ func _panel_input(event: InputEvent) -> void:
 			var o := tower.opt_at(at)
 			if panels.level_keys.has(o):
 				_on_picked(int(panels.level_keys[o]))
+			else:
+				panels.click(at)
 		elif panels.mode == &"replace":
 			if tower.opt_at(at) >= 0:
 				_on_replaced(tower.opt_at(at))
@@ -1300,7 +1473,7 @@ func open_terminal() -> void:
 		return
 	_show_offer({})
 	RunState.set_pause(TERMINAL, true)
-	terminal.open(self, RunState.pick_rng, 1)
+	terminal.open(self, RunState.pick_rng, stage_no)
 
 
 func _on_deployed() -> void:

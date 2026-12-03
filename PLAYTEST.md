@@ -1,4 +1,12 @@
-# Next playtest: M71c.1, your feedback on the stage (PLAN 6.92)
+# Next playtest: M71c.2, juice on your feedback (PLAN 6.92)
+
+- Hold Slow motion: the room turns violet-grey with a pixel frame, you and your shots keep their colours, enemy shots trail. Strong enough? Too much?
+- Level up: the +1 heart tile (key 3) is under the hearts now.
+- Swap a module out: its chip lands on the floor near you; E takes it back (its counters restart). It stays in that room.
+- Open a pack: the cards show their rank as pips (stage 1 = rank 1).
+- Booster widget: one pack with its count top-right.
+
+# Earlier: M71c.1, your feedback on the stage (PLAN 6.92)
 
 - **Gun in hand.** The player holds its weapon toward the mouse (16 drawn directions, behind the body when you aim up); shots still go exactly where you aim. Each weapon has its own drawing, the same on the tower.
 - **Pistol only.** You start with the pistol; slot 2 is an empty seat. A second weapon: a Booster pack, or the terminal (40 bits).

@@ -283,6 +283,15 @@ func _draw() -> void:
 		var chip := KitArt.tex_of("termchip|" + id, func() -> KitBuf: return KitCard.chip(id, CardModules.tag_of(id)).outlined(KitArt.ink()))
 		var bob := 0.0 if plain else roundf(sin(Time.get_ticks_msec() / 320.0) * 2.0)
 		draw_texture(chip, Vector2(KitTerm.chip_at(size.x, size.y)) + Vector2(-1, -1 + bob))
+	# M71c.2: modules a purchase pushed off the card lie on the floor here.
+	var lying := game.drops_in(CardGame.TERMINAL_ROOM)
+	for j in lying.size():
+		var did := String(lying[j]["id"])
+		var dt := KitArt.tex_of("chip|%s" % did, func() -> KitBuf: return KitCard.chip(did, CardModules.tag_of(did)).outlined(KitArt.ink()))
+		var dp := Vector2(pad.x + 60 + j * 30, pad.y - 4)
+		var sh := KitArt.shadow_tex(18, 4)
+		draw_texture(sh, dp + Vector2(-sh.get_width() / 2.0, -2))
+		draw_texture(dt, dp + Vector2(-dt.get_width() / 2.0, -dt.get_height() - 4 - (0 if plain else int(k / 2) % 2)))
 	if spending() and not plain:
 		var from := Vector2(KitTerm.bits_at(size.x, size.y)) + Vector2(4, 4)
 		var bit := KitArt.tex("bit", 0)

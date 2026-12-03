@@ -231,37 +231,34 @@ static func widget_off(id: String, s: Dictionary, lose: bool) -> KitBuf:
 
 ## BOOSTER: a brass pack dispenser. s: packs (waiting), fill (0..1 toward the next).
 static func _booster(g: KitBuf, s: Dictionary, t: float) -> void:
+	# M71c.2 (owner): ONE pack with its count, big, at its top-right corner (no row of empty
+	# slots; no number and a dimmed pack at 0), the kill gauge under it, the F key beside it.
 	var gd := KitArt.ramp("gold")
 	var k := KitArt.ink()
 	var n := int(s.get("packs", 0))
 	var fill := float(s.get("fill", 0.0))
 	_plate(g, 0, 0, WW, WH, gd)
-	g.rect(3, 3, 34, 31, k).rect(4, 4, 32, 29, KitArt.c("ink", 1)).rect(4, 4, 32, 2, KitArt.c("ink", 0))
-	for i in 3:
-		if i < n:
-			big_pack(g, 6 + i * 9, 10 - (i % 2) * 3)
-		else:
-			g.rect(7 + i * 9, 12, 9, 1, KitArt.c("ink", 2)).rect(7 + i * 9, 26, 9, 1, KitArt.c("ink", 2)).rect(7 + i * 9, 12, 1, 15, KitArt.c("ink", 2))
-	g.rect(5, 6, 1, 9, KitArt.c("ink", 4)).rect(6, 6, 2, 1, KitArt.c("ink", 4))
-	g.rect(3, 35, 34, 6, k).rect(4, 36, 32, 4, gd[0]).rect(4, 39, 32, 1, gd[1])
-	if n > 0:
-		g.rect(13, 36, 14, 3, KitArt.c("magenta", 2)).rect(13, 36, 14, 1, KitArt.c("magenta", 4))
-		for i in 6:
-			g.rect(14 + i * 2, 38, 1, 1, KitArt.c("magenta", 0))
-	var tx := 40
-	var fh := roundi(34 * clampf(fill, 0.0, 1.0))
+	g.rect(3, 3, 44, 30, k).rect(4, 4, 42, 28, KitArt.c("ink", 1)).rect(4, 4, 42, 2, KitArt.c("ink", 0))
+	var px := 15
+	var py := 9 - (1 if n > 0 and floori(t * 2) % 2 == 0 else 0)
+	big_pack(g, px, py)
+	if n <= 0:
+		g.tint(px, py, 13, 19, KitArt.alpha(KitArt.c("ink", 1), 0.7))
+	else:
+		var num := str(mini(n, 9))
+		var nx := px + 14
+		g.rect(nx - 2, 5, KitArt.text_width(num, true) + 4, 15, k)
+		KitArt.text(g, num, nx, 7, gd[4], true, Color.WHITE)
+	# The gauge: kills toward the next pack.
 	var m := KitArt.ramp("mint")
-	g.rect(tx, 3, 8, 38, k).rect(tx + 1, 4, 6, 36, KitArt.c("ink", 1))
-	if fh > 0:
-		g.rect(tx + 1, 39 - fh, 6, fh + 1, m[2]).rect(tx + 1, 39 - fh, 2, fh + 1, m[3]).rect(tx + 1, 39 - fh, 6, 1, m[4])
-		g.rect(tx + 4, 38 - (floori(t * 6) % maxi(2, fh)), 1, 2, m[4])
+	var fw := roundi(42 * clampf(fill, 0.0, 1.0))
+	g.rect(3, 35, 44, 6, k).rect(4, 36, 42, 4, KitArt.c("ink", 1))
+	if fw > 0:
+		g.rect(4, 36, fw, 4, m[2]).rect(4, 36, fw, 1, m[4]).rect(4 + (floori(t * 8) % maxi(2, fw)), 38, 2, 1, m[4])
 	for i in range(1, 6):
-		g.rect(tx + 5, 4 + i * 6, 2, 1, k)
-	g.rect(tx - 1, 2, 10, 2, gd[4]).rect(tx - 1, 2, 10, 1, Color.WHITE).rect(tx - 1, 40, 10, 2, gd[1])
-	skull(g, 51, 4, KitArt.c("bone", 4))
-	key(g, 51, 14, "F", n > 0 and floori(t * 3) % 2 == 0)
-	_lcd(g, 50, 29, 12, 11)
-	KitArt.digits(g, str(mini(n, 9)), 55, 32, gd[3] if n > 0 else KitArt.c("ink", 3))
+		g.rect(4 + i * 7, 38, 1, 2, k)
+	skull(g, 51, 5, KitArt.c("bone", 4))
+	key(g, 50 + (12 - KEY.x) / 2, 20, "F", n > 0 and floori(t * 3) % 2 == 0)
 
 
 ## LEVEL-UP: a heat bar and a level drum on a steel plate. s: xp (0..1), lv, pips (picks waiting).
@@ -794,6 +791,11 @@ static func pick_card(c: Dictionary, num: int, hot: bool) -> KitBuf:
 			else:
 				g.rect(bx + i * bw, py + 1, 7, 6, KitArt.c("red", 2)).rect(bx + i * bw, py + 1, 7, 1, KitArt.c("red", 4)).rect(bx + i * bw, py + 5, 7, 2, KitArt.c("gold", 3))
 		_new_stamp(g, x + w, wy)
+		# M71c.2: the rank it arrives at (the stage's number), as pips in the window's foot.
+		var n_pips := int(c.get("pips", RANK_PIPS))
+		var rx := x + (w - n_pips * 6 + 1) / 2
+		for i in n_pips:
+			g.rect(rx + i * 6, wy + wh - 6, 5, 4, k).rect(rx + 1 + i * 6, wy + wh - 5, 3, 2, KitArt.c("gold", 4) if i < int(c.get("rank", 1)) else KitArt.c("ink", 2))
 	elif kind == "upgrade" or kind == "new":
 		var from := int(c.get("from", 0))
 		var rank := int(c.get("rank", 1))
