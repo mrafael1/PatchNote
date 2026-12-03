@@ -1,12 +1,14 @@
 class_name GrappleHook
 extends Node2D
 ## M75: the Grapple module's hook in the world. It flies from the player along `dir` at
-## Tuning.card_hook_speed up to Tuning.card_hook_range; a wall stops it (it comes back empty).
+## Tuning.card_hook_speed up to Tuning.card_hook_range. M75b (owner): a hook that hits a wall pulls
+## the PLAYER to that point (Tuning.card_hook_zip_speed), stopping Tuning.card_hook_wall_stop short
+## of it; the body moves by move_and_collide, so it never ends inside a wall or a body.
 ## The first enemy its line crosses (the drawn body, like a shot) takes Tuning.card_hook_damage;
 ## a normal enemy is then pulled to the player (it is inactive while it flies; 1.0: stunned
 ## after), an elite, a champion or the boss is only hurt. Overclocked: from the enemy it caught
-## the hook jumps once to the nearest other enemy within Tuning.card_hook_chain. The player is
-## never pulled. Drawn as a chain of links and a lime claw; nothing stops the game.
+## the hook jumps once to the nearest other enemy within Tuning.card_hook_chain. Enemies never
+## pull the player (only a wall does). Drawn as a chain of links and a lime claw; nothing stops the game.
 
 const LINK := 4.0            ## art px between two links of the chain
 const BACK_S := 0.12         ## an empty hook winds back this fast
@@ -16,7 +18,7 @@ var module: CardModule
 var dir := Vector2.RIGHT
 var from := Vector2.ZERO     ## where this leg starts (world px; the player, or the first enemy)
 var head := Vector2.ZERO
-var phase := "out"           ## "out", "pull", "back"
+var phase := "out"           ## "out", "pull", "zip" (M75b: the player to a wall), "back"
 var caught: Node2D           ## the enemy on the hook
 var chain_left := 0          ## more legs it may jump (overclocked)
 var travelled := 0.0
@@ -26,6 +28,9 @@ var _pull_to := Vector2.ZERO
 var _froze: Array[Node] = []
 var _back_from := Vector2.ZERO
 var _second := false         ## this leg starts at the first enemy (overclocked's jump)
+var _zip_to := Vector2.ZERO  ## M75b: where the player is pulled (world px)
+var zipped := false          ## the player was pulled to a wall
+var auto := false            ## thrown by Auto-fire: a wall only stops it (no pull the player did not ask for)
 
 
 func _ready() -> void:
@@ -46,6 +51,8 @@ func _physics_process(delta: float) -> void:
 			_fly(delta)
 		"pull":
 			_pull(delta)
+		"zip":
+			_zip(delta)
 		_:
 			var u := clampf(age / BACK_S, 0.0, 1.0)
 			head = _back_from.lerp(_anchor(), u)
@@ -78,7 +85,10 @@ func _fly(delta: float) -> void:
 	var hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(a, wall_to, Tuning.LAYER_WORLD))
 	if not hit.is_empty():
 		head = hit["position"]
-		_go_back()
+		if not _second and not auto and is_instance_valid(game.player):
+			_start_zip()
+		else:
+			_go_back()
 		return
 	if best != null:
 		head = a.lerp(b, best_t)
@@ -87,6 +97,37 @@ func _fly(delta: float) -> void:
 	head = b
 	if travelled >= Tuning.card_hook_range - 0.5:
 		_go_back()
+
+
+## M75b: the hook bit a wall: the player is pulled along the chain to just short of it.
+func _start_zip() -> void:
+	var body := game.player as CharacterBody2D
+	var to := head - dir * Tuning.card_hook_wall_stop
+	var span := to - body.global_position
+	if span.dot(dir) <= 1.0:
+		_go_back()   # already that close to the wall
+		return
+	phase = "zip"
+	age = 0.0
+	_zip_to = to
+	zipped = true
+	if module != null:
+		module.set(&"zips", int(module.get(&"zips")) + 1)
+
+
+func _zip(delta: float) -> void:
+	var body := game.player as CharacterBody2D
+	if body == null or not is_instance_valid(body) or age >= Tuning.card_hook_zip_s:
+		_go_back()
+		return
+	var left := _zip_to - body.global_position
+	var step := Tuning.card_hook_zip_speed * delta
+	if left.length() <= step or left.dot(dir) <= 0.0:
+		body.move_and_collide(left.project(dir) if left.dot(dir) > 0.0 else Vector2.ZERO)
+		_go_back()
+		return
+	if body.move_and_collide(dir * step) != null:
+		_go_back()   # a wall corner or a body in the way: it stops against it, never in it
 
 
 func _go_back() -> void:
@@ -201,6 +242,8 @@ func _exit_tree() -> void:
 
 func _draw() -> void:
 	var a := from if phase == "out" and _second else _anchor()
+	if phase == "zip":
+		a = _anchor()
 	var b := head
 	var px := CardGame.WORLD_PX
 	var link := KitArt.tex_of("hook_link", func() -> KitBuf: return KitMods2.hook_link())

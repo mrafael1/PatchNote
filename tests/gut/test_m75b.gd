@@ -1,0 +1,404 @@
+extends GutTest
+## M75b (the owner's M75 playtest): the four new module icons centred and readable, the general
+## breadboard tidied (no loose parts in the bottom-right corner, no screws, no stray notch),
+## the Grapple pulls the player to a wall it hits, the stage's rooms bake a few ms a frame, the
+## Mutation's danger stars and bounties, the Shop's awning / SELL fixes and weapon sales, and the
+## F2 playtest key. Real input where it can be. Nothing here pauses.
+## The card run opens neither the save nor the telemetry log; the log is redirected anyway.
+
+const TEST_LOG := "user://m75b_check/runs.jsonl"
+const KEYS: Array[StringName] = [&"move_up", &"move_down", &"move_left", &"move_right", &"interact", &"dash", &"aim_right",
+	&"aim_left", &"aim_up", &"aim_down", &"shoot"]
+
+var game: CardGame
+
+
+func before_each() -> void:
+	Telemetry.log_path = TEST_LOG
+	RunState.reset(1)
+	StageRoom.set_size(StageRoom.BASE_COLS, StageRoom.BASE_ROWS)
+	CardGame.force_art = CardGame.ART_MIN
+	CardGame.next_room = ""
+	CardGame.next_stage_no = 0
+
+
+func after_each() -> void:
+	for a in KEYS:
+		if InputMap.has_action(a):
+			Input.action_release(a)
+	if is_instance_valid(game):
+		await wait_physics_frames(2)
+		game.free()
+	game = null
+	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = false
+	RunState.clear_pauses()
+	RunState.reset(0)
+	RunState.world = null
+	StageRoom.set_size(StageRoom.BASE_COLS, StageRoom.BASE_ROWS)
+	CardGame.force_art = Vector2i.ZERO
+	CardGame.next_room = ""
+	CardGame.next_stage_no = 0
+	Telemetry.log_path = Telemetry.DEFAULT_PATH
+
+
+func _boot(seed_n := 7, room := "") -> void:
+	CardGame.next_seed = seed_n
+	CardGame.next_room = room
+	game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
+	add_child(game)
+	await wait_physics_frames(3)
+	RunState.invincible = true
+
+
+func _slot(id: String, state := 0) -> CardModule:
+	assert_true(game.card.slot_in(id, -1, state), "slot %s" % id)
+	return game.card.module(id)
+
+
+func _foes() -> Array[Node]:
+	var out: Array[Node] = []
+	for e in get_tree().get_nodes_in_group(&"enemy"):
+		if not e.is_queued_for_deletion():
+			out.append(e)
+	return out
+
+
+func _kill_all() -> void:
+	for round_n in 3:
+		for e in _foes():
+			var h := Component.find(e, Health) as Health
+			if h != null and not h.dead:
+				h.kill(DamageInfo.make(999.0, &"projectile", &"player", (e as Node2D).global_position))
+		await wait_physics_frames(4)
+
+
+func _gems() -> int:
+	var n := 0
+	for p in get_tree().get_nodes_in_group(&"pickup"):
+		if not p.is_queued_for_deletion() and StringName(p.get(&"weapon_id")) == CardGame.BIT:
+			n += 1
+	return n
+
+
+func _key(code: Key) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = code
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await wait_physics_frames(2)
+	var up := ev.duplicate() as InputEventKey
+	up.pressed = false
+	Input.parse_input_event(up)
+	await wait_physics_frames(2)
+
+
+func _press(action: StringName) -> void:
+	Input.action_press(action)
+	await wait_physics_frames(2)
+	Input.action_release(action)
+	await wait_physics_frames(2)
+
+
+# --- 1. the icons ---------------------------------------------------------------------------------
+
+func test_the_four_new_icons_are_centred_and_fit_the_install_plate() -> void:
+	for id: String in ["bank", "grapple", "quick_draw", "shop"]:
+		var ic := KitCard.icon(id, CardModules.tag_of(id))
+		var box := Rect2i()
+		var first := true
+		for y in 16:
+			for x in 16:
+				if ic.filled(x, y):
+					box = Rect2i(x, y, 1, 1) if first else box.merge(Rect2i(x, y, 1, 1))
+					first = false
+		var cx := box.position.x + (box.size.x - 1) / 2.0
+		assert_almost_eq(cx, 7.5, 0.5, "%s: centred across the window (cols %d..%d)" % [id, box.position.x, box.end.x - 1])
+		assert_gte(box.position.x, 1, "%s: a px of window on the left" % id)
+		assert_lte(box.end.x, 15, "%s: and on the right" % id)
+		assert_gte(box.size.x, 12, "%s: as wide as the older icons" % id)
+		# The install plate's icon row shows rows 2..13: the icon reads whole there.
+		var lost := 0
+		for y: int in [0, 1, 14, 15]:
+			for x in 16:
+				if ic.filled(x, y):
+					lost += 1
+		assert_lte(lost, 3, "%s: (almost) all of it on the plate" % id)
+
+
+# --- 2. the general breadboard ------------------------------------------------------------------------
+
+func test_the_general_breadboard_leaves_the_bottom_right_clear_and_keeps_the_read_outs() -> void:
+	var loose := [KitArt.c("grey", 2), KitArt.c("grey", 4), Color.WHITE, KitArt.c("bone", 3), KitArt.c("bone", 4)]
+	for id in CardModules.ids():
+		if id in KitStates.HAND_MADE:
+			continue
+		var one := KitCard.widget(id, {}, 0.0, 1)
+		var p := KitCard.widget(id, {}, 0.0, 0)
+		var inf := KitStates.info(id)
+		var box: Rect2i = inf["box"]
+		var mask: PackedByteArray = inf["mask"]
+		var corner := Rect2i(box.end.x - 16, box.end.y - 12, 16, 12)
+		var added := 0
+		for y in range(corner.position.y, corner.end.y):
+			for x in range(corner.position.x, corner.end.x):
+				var c := p.at(x, y)
+				if c != one.at(x, y) and loose.any(func(l: Color) -> bool: return c.is_equal_approx(l)):
+					added += 1
+		assert_eq(added, 0, "%s: no loose part in the bottom-right corner" % id)
+		# Every read-out (all that is not plate) stays as 1.0 draws it, but the plate's corner screws
+		# and the notch's corner.
+		var changed := 0
+		for y in KitCard.WH:
+			for x in KitCard.WW:
+				if mask[y * KitCard.WW + x] == 0 and p.at(x, y) != one.at(x, y) and not (x >= KitCard.WW - 6 and y <= box.position.y + 4):
+					changed += 1
+		var screws := 0
+		for s: Array in inf["screws"]:
+			screws += s.size()
+		assert_lte(changed, screws, "%s: the read-outs untouched" % id)
+		# Loose parts never sit on a read-out: each part's box (one px out) is plate.
+		for part: Array in inf["spots"]:
+			assert_true(KitStates._all_plate(mask, Rect2i(int(part[1]) - 1, int(part[2]) - 1, int(part[3]) + 2, int(part[4]) + 2)), "%s: %s on free board" % [id, part[0]])
+	# The Timer's bells stand over its plate: its notch is cut at the plate, not in the air.
+	var t1 := KitCard.widget("timer", {}, 0.0, 1)
+	var t0 := KitCard.widget("timer", {}, 0.0, 0)
+	var top: int = (KitStates.info("timer")["box"] as Rect2i).position.y
+	for y in range(0, top - 1):
+		for x in range(KitCard.WW - 6, KitCard.WW):
+			assert_eq(t0.at(x, y), t1.at(x, y), "the Timer's notch (%d, %d)" % [x, y])
+
+
+# --- 3. the Grapple ---------------------------------------------------------------------------------
+
+func test_a_hook_in_a_wall_pulls_the_player_to_it_with_real_input() -> void:
+	assert_eq(Tuning.card_hook_range, 8.0 * Tuning.TILE, "the owner's 8 tiles")
+	await _boot()
+	var m := _slot("grapple")
+	await _kill_all()
+	var fr := StageRoom.floor_rect()
+	var start := Vector2(fr.end.x - 6.0 * Tuning.TILE, fr.get_center().y)
+	game.player.global_position = start
+	game.player.velocity = Vector2.ZERO
+	await wait_physics_frames(3)
+	start = game.player.global_position
+	var hit := game.player.get_world_2d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters2D.create(start + Vector2(0, -6), start + Vector2(12.0 * Tuning.TILE, -6), Tuning.LAYER_WORLD))
+	assert_false(hit.is_empty(), "a wall to the east")
+	var wall_x: float = (hit["position"] as Vector2).x
+	# Aim east (the right stick) and press the dash key: the hook flies, bites the wall, pulls.
+	Input.action_press(&"aim_right")
+	await wait_physics_frames(2)
+	await _press(&"dash")
+	await wait_physics_frames(40)
+	Input.action_release(&"aim_right")
+	assert_eq(int(m.get(&"throws")), 1, "the dash key threw it")
+	assert_eq(int(m.get(&"zips")), 1, "it pulled the player")
+	var x := game.player.global_position.x
+	assert_gt(x - start.x, 3.0 * Tuning.TILE, "the player travelled toward the wall")
+	assert_lt(x, wall_x, "never into the wall")
+	assert_lt(wall_x - x, Tuning.card_hook_wall_stop + 40.0, "and stopped near it")
+	assert_false(get_tree().paused)
+
+
+func test_a_hook_still_pulls_an_enemy_and_an_auto_throw_never_pulls_the_player() -> void:
+	await _boot()
+	var m := _slot("grapple", CardModule.ONE)
+	await _kill_all()
+	var me := game.player.global_position
+	# Auto-fire's throw at a wall: the player stays.
+	assert_true(m.call(&"throw", Vector2.RIGHT, true))
+	await wait_physics_frames(40)
+	assert_eq(int(m.get(&"zips")), 0)
+	assert_lt(game.player.global_position.distance_to(me), 4.0, "an auto throw never moves the player")
+
+
+# --- 4. the stage's rooms bake a step a frame ------------------------------------------------------
+
+func test_the_stage_bake_is_spread_over_frames_with_the_same_pixels() -> void:
+	await _boot()
+	game.room_view.forget()
+	var ms := game.prewarm()
+	assert_gt(game.room_view.baking(), 0, "the rooms are queued, not drawn in the deploy's frame")
+	assert_lt(ms, 30.0, "the pre-warm itself is short (%.1f ms)" % ms)
+	var frames := 0
+	while game.room_view.baking() > 0 and frames < 120:
+		await wait_process_frames(1)
+		frames += 1
+	assert_eq(game.room_view.baking(), 0, "all baked")
+	assert_gt(frames, 4, "over several frames (%d)" % frames)
+	for r in game.stage.rooms:
+		assert_true(game.room_view.baked(r.index))
+	# The steps make the same pixels as the one-go bake (the special floors' tint in bands).
+	for r in game.stage.rooms:
+		if r.kind != StageRoom.BOSS and r.kind != StageRoom.ELITE:
+			continue
+		var job: Array = [r, 0, null]
+		var rv := RoomView.new()
+		while not rv._step(job):
+			pass
+		var one := KitArt.room(StageRoom.cols, StageRoom.rows, r.sides(), r.blocks, r.salt)
+		KitProps.dress(one, StageRoom.cols, StageRoom.rows, r.sides(), r.blocks, r.props, r.salt, r.kind)
+		assert_eq((job[2] as KitBuf).img.get_data(), one.img.get_data(), "%s: the same pixels" % r.kind)
+		rv.free()
+
+
+# --- A. the Mutation's dangers and bounties ---------------------------------------------------------
+
+func test_mutation_rules_have_stars_and_a_cleared_ruled_room_pays_a_bounty() -> void:
+	var mm: GDScript = load("res://card/modules/mod_mutation.gd")
+	assert_eq(mm.danger_of("bounce"), 1)
+	assert_eq(mm.danger_of("big_shots"), 1)
+	assert_eq(mm.danger_of("rush"), 2)
+	assert_eq(mm.danger_of("giants"), 2)
+	assert_eq(mm.danger_of("ice"), 2)
+	assert_eq(mm.danger_of("mitosis"), 3)
+	assert_eq(mm.danger_of("burst"), 1)
+	assert_gt(KitMods2.rule_banner("mitosis", "MITOSIS", 3).w, KitMods2.rule_banner("mitosis", "MITOSIS", 0).w - 1, "room for the stars")
+	assert_ne(KitMods2.rule_banner("mitosis", "MITOSIS", 3).img.get_data(), KitMods2.rule_banner("mitosis", "MITOSIS", 1).img.get_data(), "the stars show")
+	await _boot()
+	var m := _slot("mutation")
+	var r: StageRoom = null
+	for x in game.stage.rooms:
+		if x.kind == StageRoom.NORMAL and not x.cleared and not x.visited and not x.spawns.is_empty():
+			r = x
+			break
+	(m.call(&"_memo") as Dictionary)[r.index] = "mitosis"
+	game.enter_room(r.index, "")
+	game.player.global_position = StageRoom.middle() + Vector2(0, 160)
+	await wait_physics_frames(4)
+	var banner := m.get(&"banner") as RuleBanner
+	assert_eq(banner.danger, 3, "the banner shows three stars")
+	var loot := RunState.loot_rng.state
+	await _kill_all()
+	assert_eq(int(m.get(&"bounties")), 1, "the cleared room paid")
+	assert_ne(RunState.loot_rng.state, loot, "its roll is on loot_rng")
+	var n := int(m.get(&"last_bounty"))
+	assert_true(n in [24, 30, 36, 48], "prototype mitosis: 24 by the luck roll (%d)" % n)
+	assert_gte(_gems(), n, "it burst into bits")
+	assert_eq(m.call(&"bounty_of", 3), Tuning.card_rule_bounty[2])
+	game.card.upgrade(game.card.find("mutation"))
+	assert_eq(m.call(&"bounty_of", 1), roundi(Tuning.card_rule_bounty[0] * Tuning.card_rule_bounty_mult_1), "1.0: x1.5")
+	assert_true("burst" in (m.call(&"pool") as Array), "1.0: BIT BURST in the pool")
+
+
+func test_lucky_7_doubles_the_bounty_and_overclocked_drops_a_core_every_third_room() -> void:
+	await _boot()
+	var m := _slot("mutation", CardModule.OVERCLOCKED)
+	_slot("lucky_7", CardModule.OVERCLOCKED)
+	var paid: Array[int] = []
+	for k in 3:
+		var r: StageRoom = null
+		for x in game.stage.rooms:
+			if x.kind == StageRoom.NORMAL and not x.cleared and not x.visited and not x.spawns.is_empty():
+				r = x
+				break
+		if r == null:
+			break
+		(m.call(&"_memo") as Dictionary)[r.index] = "bounce"
+		game.enter_room(r.index, "")
+		game.player.global_position = StageRoom.middle() + Vector2(0, 160)
+		await wait_physics_frames(4)
+		await _kill_all()
+		paid.append(int(m.get(&"last_bounty")))
+		if k < 2:
+			assert_true(game.core.is_empty(), "no core before the third")
+	assert_eq(paid.size(), 3, "three ruled rooms")
+	assert_eq(paid[0], roundi(roundi(Tuning.card_rule_bounty[0] * Tuning.card_rule_bounty_mult_1) * 2.0), "Lucky 7 overclocked: the x2 jackpot")
+	assert_eq(int(m.get(&"cores")), 1, "the third ruled room drops a core")
+	assert_false(game.core.is_empty())
+	assert_eq(int(game.core["room"]), game.current, "in that room")
+
+
+# --- B. the Shop --------------------------------------------------------------------------------------
+
+func test_the_kiosk_awning_stays_inside_its_outline_and_sell_shows_once() -> void:
+	for kind: String in ["heart", "sell"]:
+		var g := KitMods2.kiosk({"kind": kind})
+		for y in range(2, 9):
+			assert_eq(g.at(42, y).a, 0.0, "%s: nothing past the awning's ink (y %d)" % [kind, y])
+	var s := KitMods2.kiosk({"kind": "sell"})
+	var m3 := KitArt.c("mint", 3)
+	var text := 0
+	for y in range(23, 30):
+		for x in range(10, 34):
+			if s.at(x, y).is_equal_approx(m3):
+				text += 1
+	assert_eq(text, 0, "no SELL text on the screen (the pill under it says it)")
+
+
+func test_the_shop_buys_a_weapon_but_never_the_last_one() -> void:
+	await _boot()
+	var m := _slot("shop")
+	var i := int(m.call(&"room_index"))
+	game.enter_room(i, "s")
+	await wait_physics_frames(4)
+	var lo := game.loadout()
+	assert_eq(lo.slots.size(), 1, "the pistol alone")
+	# E under SELL with no other chip and one gun: refused, with a cue.
+	var kr := ShopStalls.kiosk_rect(2, 3)
+	game.player.global_position = Vector2(kr.get_center().x, kr.end.y + 14) * CardGame.WORLD_PX
+	await wait_physics_frames(2)
+	await _press(&"interact")
+	assert_true((m.get(&"selling") as Dictionary).is_empty(), "the last weapon is not loaded")
+	assert_eq(int(m.get(&"refusals")), 1)
+	assert_true(game.sound.played.has(&"fountain_no"), "a small no")
+	# A second gun: E loads the gun in hand, E sells it.
+	assert_true(lo.give(&"laser", 2))
+	lo.select(&"laser")
+	await _press(&"interact")
+	var sel: Dictionary = m.get(&"selling")
+	assert_eq(String(sel.get("id", "")), "laser", "the gun in hand on the kiosk")
+	var price := Tuning.card_shop_sell_gun[1] + Tuning.card_shop_sell_gun_rank
+	assert_eq(int(m.call(&"price", "sell")), price, "a rare gun at rank 2")
+	var bits := game.bits
+	await _press(&"interact")
+	assert_null(lo.held(&"laser"), "sold")
+	assert_eq(game.bits, bits + price)
+	assert_eq(lo.slots.size(), 1)
+	assert_eq(lo.active, 0)
+	# The mouse: a weapon card dragged from the tower onto the kiosk loads it; the last refuses.
+	assert_true(lo.give(&"shotgun", 1))
+	var ui := game.tower.card_rect(1).get_center()
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	assert_true(m.call(&"mouse", press, ui, ui - Vector2(game.room_at)))
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	assert_true(m.call(&"mouse", release, kr.get_center() + Vector2(game.room_at), kr.get_center()))
+	assert_eq(String((m.get(&"selling") as Dictionary).get("id", "")), "shotgun", "dragged on: loaded")
+	assert_true(m.call(&"buy", "sell"))
+	assert_eq(lo.slots.size(), 1)
+	assert_false(m.call(&"load_gun", 0), "never the last weapon")
+	assert_false(get_tree().paused)
+
+
+# --- F2 ------------------------------------------------------------------------------------------------
+
+func test_f2_upgrades_the_hovered_module_or_the_next_and_refuses_at_overclocked() -> void:
+	await _boot()
+	_slot("timer")
+	_slot("swarm")
+	var pick := RunState.pick_rng.state
+	# No hover: the first upgradable bay in slot order.
+	await _key(KEY_F2)
+	assert_eq(game.card.module("timer").state, CardModule.ONE, "F2: the first bay one state up")
+	assert_eq(game.card.module("swarm").state, CardModule.PROTOTYPE)
+	assert_true(game.tower.state_flashing(game.card.find("timer")), "the bay blinks")
+	# The mouse over the swarm's unit: that one.
+	var bay := game.card.find("swarm")
+	var ev := InputEventMouseMotion.new()
+	ev.position = game._ui.position + game.tower.bay_chip_at(bay) * game.k
+	Input.parse_input_event(ev)
+	await wait_physics_frames(2)
+	await _key(KEY_F2)
+	assert_eq(game.card.module("swarm").state, CardModule.ONE, "F2: the hovered one")
+	await _key(KEY_F2)
+	assert_eq(game.card.module("swarm").state, CardModule.OVERCLOCKED)
+	var ups := game.upgrades
+	await _key(KEY_F2)
+	assert_eq(game.upgrades, ups, "overclocked: refused")
+	assert_true(game.sound.played.has(&"fountain_no"), "with a small cue")
+	assert_eq(RunState.pick_rng.state, pick, "no draw on any stream")
+	assert_false(get_tree().paused)

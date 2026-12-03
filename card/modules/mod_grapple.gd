@@ -1,8 +1,8 @@
 extends CardModule
 ## GRAPPLE (MOVE, M75): takes the dash's place (the module slotted last owns the dash key). The
 ## dash key throws a hook toward the aim (GrappleHook): it hurts the first enemy it meets and
-## pulls a normal one to the player; an elite, a champion or the boss is only hurt. It never
-## pulls the player anywhere. A cooldown, shown on the ring under the player and on the widget.
+## pulls a normal one to the player; an elite, a champion or the boss is only hurt. M75b (owner):
+## a hook that hits a wall pulls the player to it instead (GrappleHook, "zip"). A cooldown, shown on the ring under the player and on the widget.
 ## With Auto-fire slotted too, the hook throws itself at the nearest enemy in reach every
 ## Tuning.card_hook_auto_s.
 ## Ejected: the dash is back; a hook in flight finishes.
@@ -14,6 +14,7 @@ var throws := 0
 var hits := 0                ## enemies it bit (the hook writes it)
 var pulls := 0               ## enemies it pulled
 var chains := 0              ## overclocked: jumps
+var zips := 0                ## M75b: the player pulled to a wall
 var stuns := 0
 var auto_throws := 0
 var pressed := false         ## a test or a tool presses it; play reads the dash action
@@ -56,12 +57,12 @@ func tick(delta: float) -> void:
 		if _auto_left <= 0.0:
 			_auto_left = Tuning.card_hook_auto_s
 			var target := _nearest()
-			if target != null and throw((target.global_position - game.player.global_position).normalized()):
+			if target != null and throw((target.global_position - game.player.global_position).normalized(), true):
 				auto_throws += 1
 
 
 ## One throw (`dir` ZERO: the aim). False while it cools, a hook flies, or in the armory.
-func throw(dir := Vector2.ZERO) -> bool:
+func throw(dir := Vector2.ZERO, auto := false) -> bool:
 	if cooldown > 0.0 or is_instance_valid(hook) or not is_instance_valid(game.player) or game.terminal.is_open:
 		return false
 	if dir == Vector2.ZERO:
@@ -77,6 +78,7 @@ func throw(dir := Vector2.ZERO) -> bool:
 	hook.dir = dir.normalized()
 	hook.from = game.player.global_position + Vector2(0, -6)
 	hook.chain_left = 1 if state >= OVERCLOCKED else 0
+	hook.auto = auto
 	game.world.add_child(hook)
 	cooldown = Tuning.card_hook_cooldown
 	throws += 1

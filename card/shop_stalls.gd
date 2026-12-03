@@ -45,6 +45,7 @@ func view(i: int) -> Dictionary:
 	return {"kind": kind, "item": String(shop.call(&"item", kind)), "price": int(shop.call(&"price", kind)), "can": bool(shop.call(&"can_buy", kind)),
 		"sold": bool(shop.call(&"sold", kind)), "near": int(shop.call(&"near")) == i,
 		"st": int((shop.get(&"selling") as Dictionary).get("state", 0)) if kind == "sell" else 0,
+		"gun": kind == "sell" and (shop.get(&"selling") as Dictionary).has("gun"),
 		"tag": CardModules.tag_of(String(shop.call(&"item", kind))) if kind == "sell" else "",
 		"no": int(shop.call(&"near")) == i and now - int(shop.get(&"deny_at")) < 400,
 		"flash": now - bought_at < 250 and not SaveGame.reduce_flashing()}
@@ -78,7 +79,12 @@ func _draw() -> void:
 	var drag: Dictionary = shop.get(&"dragging")
 	if not drag.is_empty():
 		var id := String(drag["id"])
+		var at: Vector2 = drag["at"]
+		if drag.has("gun"):
+			# M75b: a weapon card dragged from the tower: the gun follows the mouse.
+			var gun := KitArt.tex_of("draggun|%s" % id, func() -> KitBuf: return KitMods2.gun_buf(id).outlined(KitArt.ink()))
+			draw_texture_rect(gun, Rect2((at - gun.get_size() / 2.0).round() * px, gun.get_size() * px), false)
+			return
 		var st := int(drag["state"])
 		var chip := KitArt.tex_of("dragchip|%s|%d" % [id, st], func() -> KitBuf: return KitCard.chip(id, CardModules.tag_of(id), st).outlined(KitArt.ink()))
-		var at: Vector2 = drag["at"]
 		draw_texture_rect(chip, Rect2((at - Vector2(12, 14)).round() * px, chip.get_size() * px), false)

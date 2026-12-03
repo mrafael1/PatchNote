@@ -9,18 +9,23 @@ extends RefCounted
 
 const IDS: Array[String] = ["bank", "flask", "grapple", "mutation", "quick_draw", "shop"]
 const ICONS := {
-	"quick_draw": ["", "...XXXXXXX", "..XX.....XX", ".XX..WW...XX", ".X..WWWW...X", ".X...WW....X", ".X..........X", ".X..ooooo...X",
-		".XX.oXXXo..XX", "..XX.ooo..XX", "...XXXXXXXX", "", "..wwwwwwwwwww", "..ooooooooooo"],
-	"grapple": ["", "..........XX", ".........XWX", "........XX.X", "...o...XX", "..oo..XX", "..o..XX", ".o..XX", ".o.XX", "o..X", "o.XWX",
-		"oXXWX", ".XXX"],
+	# M75b (owner: "logos need polish"): a pistol out of the holster, speed lines behind it.
+	"quick_draw": ["", "", ".....wWWWWWWWWW.", ".ww..XXXXXXXXXX.", ".....XXXXXXXXXX.", "..www.XXXXooooo.", "......XXXX.o.o..",
+		".ww..XXXX..oo...", ".....XXXX.......", "....XXXX........", "....XXXX........", "....oooo........"],
+	# M75b: a grappling hook (two barbed flukes) on its chain.
+	"grapple": [".......Wx.......", ".......Xx.......", "......XWWX......", ".....XX..XX.....", "......XXXX......", ".......WX.......",
+		".......WX.......", "..W....WX....W..", ".XWX...WX...XWX.", ".XXX...WX...XXX.", "..XXX..WX..XXX..", "...XXXXXXXXXX...",
+		".....oXXXXo....."],
 	"flask": ["", "......XXXX", "......XwwX", ".......XX", "......XWWX", ".....XooooX", "....XooooooX", "...XxxxxxxxxX", "...XxWxxxxxxX",
 		"...XxWxxxxxxX", "...XxxxxxxxxX", "....XxxxxxxX", ".....XXXXXX"],
 	"mutation": ["", "...X.......X", "...XX.....XX", "....XWWWWWX", ".....X...X", "......XWX", ".......X", "......XWX", ".....X...X",
 		"....XWWWWWX", "...XX.....XX", "...X.......X"],
-	"bank": ["", "", ".....WWWW", "..XXXXXXXXXX", ".XXXXXXXXXXXX..", "XXkXXXXXXXXXXXo", "XXXXXXXXXXXXXXo", ".XXXXXXXXXXXXX", "..XXXXXXXXXXX",
-		"..XX.XX..XX.XX", "..oo.oo..oo.oo"],
-	"shop": ["", "XwXwXwXwXwXwXw", "XwXwXwXwXwXwXw", ".oooooooooooo", ".o..........o", ".o..XXXXXX..o", ".o..XwwwwX..o", ".o..XXXXXX..o", ".o..........o",
-		".oooooooooooo", ".XXXXXXXXXXXX"],
+	# M75b: a piggy bank, a coin dropping into its slot.
+	"bank": ["", ".......wWw......", ".......oWo......", "....wXXkkkXX....", "...XWWXXXXXXXX..", "..XXkXXXXXXXXXo.", ".xxXXXXXXXXXXX..",
+		".kxXXXXXXXXXXX..", ".xxXXXXXXXXXXX..", "..XXXXXXXXXXXX..", "...xxxxxxxxxxx..", "...XX.....XX....", "...oo.....oo...."],
+	# M75b: a market stall, centred: a striped awning, two posts, goods on the counter.
+	"shop": ["", "", "..oooooooooooo..", ".WWXXWWXXWWXXWW.", ".WWXXWWXXWWXXWW.", ".wwxxwwxxwwxxww.", "..oooooooooooo..",
+		"..x....WW....x..", "..x...WwwW...x..", "..x....WW....x..", ".wwwwwwwwwwwwww.", ".XXXXXXXXXXXXXX.", ".oooooooooooooo."],
 }
 ## The room rules' 9 x 9 icons (X their colour, W white) and their colours.
 const RULE_ICONS := {
@@ -35,6 +40,7 @@ const RULE_ICONS := {
 const RULE_COLOUR := {"rush": "orange", "mitosis": "lime", "bounce": "cyan", "ice": "cyan", "giants": "red", "big_shots": "gold", "burst": "mint"}
 ## The six rules of every state, then the 1.0 bonus rule (owner, M75 review).
 const RULES: Array[String] = ["big_shots", "bounce", "giants", "ice", "mitosis", "rush", "burst"]
+const STAR := ["...k...", "..kWk..", "kkkXkkk", "kXXXXXk", ".kXXXk.", ".kXkXk.", ".k...k."]
 const STARS := ["..X......X......X..", ".XWX....XWX....XWX.", "..X......X......X.."]
 
 
@@ -433,12 +439,14 @@ static func piggy(f: int, tier: int, flip: bool, lit: bool) -> KitBuf:
 	return g.flip_x() if flip else g
 
 
-## The banner as a room with a rule opens: the icon, "ROOM RULE" small, the rule's name.
-static func rule_banner(rule: String, title: String) -> KitBuf:
+## The banner as a room with a rule opens: the icon, "ROOM RULE" small, the rule's name. M75b:
+## `stars` (its danger) gold stars after "ROOM RULE".
+static func rule_banner(rule: String, title: String, stars := 0) -> KitBuf:
 	var m := KitArt.ramp("magenta")
 	var k := KitArt.ink()
 	var head := "ROOM RULE"
-	var w := maxi(KitArt.text_width(title, true), KitArt.text_width(head)) + 36
+	var sw := stars * 8 + (3 if stars > 0 else 0)
+	var w := maxi(KitArt.text_width(title, true), KitArt.text_width(head) + sw) + 36
 	var h := 27
 	var g := KitBuf.new(w + 2, h + 2)
 	g.tint(2, 2, w, h, KitArt.SHADE)
@@ -446,8 +454,16 @@ static func rule_banner(rule: String, title: String) -> KitBuf:
 	g.rect(3, 3, 22, 21, k).rect(4, 4, 20, 19, KitArt.c("ink", 1))
 	rule_icon(g, rule, 5, 5, 2)
 	KitArt.text(g, head, 30, 3, m[4])
+	for i in stars:
+		star(g, 30 + KitArt.text_width(head) + 4 + i * 8, 3)
 	KitArt.text(g, title, 30, 12, Color.WHITE, true, null, k)
 	return g
+
+
+## M75b: a 7 x 7 gold star (a rule's danger) at (x, y).
+static func star(g: KitBuf, x: int, y: int) -> void:
+	var gd := KitArt.ramp("gold")
+	g.grid(STAR, {"X": gd[3], "W": gd[4], "k": KitArt.ink()}, x, y)
 
 
 ## The ice rule's frost over the floor of a `w` x `h` room (art px): a pale wash, frost streaks
@@ -471,6 +487,15 @@ static func frost(w: int, h: int) -> KitBuf:
 	return g
 
 
+## M75b: a weapon's big drawing (the armory's) as its own buffer: the SELL kiosk's weapon, and
+## the weapon dragged to it.
+static func gun_buf(gun: String) -> KitBuf:
+	var rows: Array = KitGuns.big_rows(gun)
+	var g := KitBuf.new(String(rows[0]).length(), rows.size())
+	g.grid(rows, KitGuns.map(KitGuns.kind_of(gun)), 0, 0)
+	return g
+
+
 ## A shop kiosk (44 x 50; its body 40 x 46 at (2, 2)) from `v` (plain values): kind ("heart",
 ## "weapon", "mod", "reroll"), item (the gun or the card's mod id), price, can, sold, near (white
 ## brackets), no (a refused purchase: the pill red), flash (just bought).
@@ -484,11 +509,16 @@ static func kiosk(v: Dictionary) -> KitBuf:
 	var kind := String(v.get("kind", "heart"))
 	var item := String(v.get("item", ""))
 	var sold := bool(v.get("sold", false))
-	# The awning (the SELL kiosk's is mint: it pays you), the cabinet, the screen.
+	# The awning (the SELL kiosk's is mint: it pays you), the cabinet, the screen. M75b (owner:
+	# the stripes ran a px past the awning's outline): 3 + 8 x 4 + 3 px of stripes inside the
+	# ink, each with a lit top row.
 	var aw := KitArt.ramp("mint") if kind == "sell" else rd
 	g.rect(x, y, 40, 7, k)
+	var sx := x + 1
 	for i in 10:
-		g.rect(x + 1 + i * 4, y + 1, 4, 5, aw[2] if i % 2 == 0 else Color.WHITE)
+		var sw := 3 if i == 0 or i == 9 else 4
+		g.rect(sx, y + 1, sw, 5, aw[2] if i % 2 == 0 else Color.WHITE).rect(sx, y + 1, sw, 1, aw[3] if i % 2 == 0 else KitArt.c("bone", 4))
+		sx += sw
 	g.rect(x + 2, y + 7, 36, 39, k).rect(x + 3, y + 7, 34, 38, gy[1]).rect(x + 3, y + 7, 1, 38, gy[3]).rect(x + 36, y + 7, 1, 38, gy[0])
 	g.rect(x + 4, y + 9, 32, 22, k).rect(x + 5, y + 10, 30, 20, KitTerm.SCREEN)
 	var cx := x + 20
@@ -511,14 +541,17 @@ static func kiosk(v: Dictionary) -> KitBuf:
 			"reroll":
 				KitTerm.dice(g, cx - 6, cy - 6)
 			"sell":
-				if item != "":
+				if item != "" and bool(v.get("gun", false)):
+					var gb := gun_buf(item)
+					g.blit(gb, cx - gb.w / 2, cy - gb.h / 2)   # M75b: a weapon for sale
+				elif item != "":
 					var ch := KitCard.chip(item, String(v.get("tag", "")), int(v.get("st", 0)))
 					g.blit(ch, cx - ch.w / 2, cy - ch.h / 2)
 				else:
-					# An empty socket with an arrow down into it.
-					g.rect(cx - 8, cy - 2, 16, 10, KitArt.c("mint", 2)).rect(cx - 7, cy - 1, 14, 8, KitTerm.SCREEN)
-					g.grid(["XXXXX", ".XXX.", "..X.."], {"X": KitArt.c("mint", 3)}, cx - 2, cy - 7)
-					KitArt.text(g, "SELL", cx - KitArt.text_width("SELL") / 2, cy + 1, KitArt.c("mint", 3))
+					# An empty socket with an arrow down into it (M75b: the word SELL only on the
+					# pill under it, not twice).
+					g.rect(cx - 8, cy - 1, 16, 9, KitArt.c("mint", 2)).rect(cx - 7, cy, 14, 7, KitTerm.SCREEN).rect(cx - 5, cy + 3, 10, 1, KitArt.c("mint", 1))
+					g.grid(["XXXXX", ".XXX.", "..X.."], {"X": KitArt.c("mint", 3)}, cx - 2, cy - 6)
 	for yy in range(y + 11, y + 30, 2):
 		g.tint(x + 5, yy, 30, 1, KitArt.alpha(KitArt.c("mint", 3), 0.05))
 	# The price (the SELL kiosk: what it pays).

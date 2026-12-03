@@ -143,22 +143,119 @@ static func info(id: String) -> Dictionary:
 	var nxt: Color = r[mini(int(st[0]) + 1, 4)]
 	var o := {"mask": mask, "base": base, "hi": hi, "mid": mid, "lo": lo, "keys": keys,
 		"lift": base.lerp(nxt, 0.25 if String(pl[0]) == "gold" else 0.6),
-		"rim_hi": r[st[4]], "rim_lo": r[st[5]], "spots": _spots(mask)}
+		"rim_hi": r[st[4]], "rim_lo": r[st[5]]}
+	# M75b (owner: the general breadboards read "weird and unpolished, especially bottom right"):
+	# the plate's own box (the Timer's starts under its bells), its corner screws, the read-outs'
+	# pin legs, then the loose parts on what is left.
+	var box := _box(mask)
+	var comps := _comps(mask)
+	var pins: Array[Vector2i] = []
+	var screws: Array = []
+	for cm: Dictionary in comps:
+		var cr: Rect2i = cm["rect"]
+		if int(cm["n"]) <= 9 and _near_corner(cr, box):   # a screw (3 x 3 at most; a lamp is bigger)
+			screws.append(cm["px"])
+		elif cr.size.x >= 10 and cr.size.y >= 6:
+			pins.append_array(_legs(mask, cr))
+	o["box"] = box
+	o["screws"] = screws
+	o["pins"] = pins
+	o["spots"] = _spots(mask, box, pins)
 	_info[id] = o
 	return o
 
 
-## Free board for the breadboard's loose parts: [kind, x, y], greedily, bottom rows first.
-static func _spots(mask: PackedByteArray) -> Array:
+## The plate's bounding box (mask pixels).
+static func _box(mask: PackedByteArray) -> Rect2i:
+	var x0 := WW
+	var y0 := WH
+	var x1 := -1
+	var y1 := -1
+	for y in WH:
+		for x in WW:
+			if mask[y * WW + x] == 1:
+				x0 = mini(x0, x)
+				y0 = mini(y0, y)
+				x1 = maxi(x1, x)
+				y1 = maxi(y1, y)
+	return Rect2i(x0, y0, x1 - x0 + 1, y1 - y0 + 1)
+
+
+## The things on the plate: 4-connected non-plate pixels inside the widget's ink ring, each
+## {rect, n, px}; anything touching the widget's edge (the frame, the Timer's bells) is left out.
+static func _comps(mask: PackedByteArray) -> Array:
+	var seen := PackedByteArray()
+	seen.resize(WW * WH)
+	var out: Array = []
+	for sy in WH:
+		for sx in WW:
+			if mask[sy * WW + sx] == 1 or seen[sy * WW + sx] == 1:
+				continue
+			var px: Array[Vector2i] = []
+			var edge := false
+			var todo: Array[Vector2i] = [Vector2i(sx, sy)]
+			seen[sy * WW + sx] = 1
+			while not todo.is_empty():
+				var p: Vector2i = todo.pop_back()
+				px.append(p)
+				if p.x == 0 or p.y == 0 or p.x == WW - 1 or p.y == WH - 1:
+					edge = true
+				for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+					var q := p + d
+					if q.x < 0 or q.y < 0 or q.x >= WW or q.y >= WH:
+						continue
+					var i := q.y * WW + q.x
+					if mask[i] == 0 and seen[i] == 0:
+						seen[i] = 1
+						todo.append(q)
+			if edge:
+				continue
+			var r := Rect2i(px[0], Vector2i.ONE)
+			for p in px:
+				r = r.merge(Rect2i(p, Vector2i.ONE))
+			out.append({"rect": r, "n": px.size(), "px": px})
+	return out
+
+
+static func _near_corner(r: Rect2i, box: Rect2i) -> bool:
+	var c := r.get_center()
+	for q: Vector2i in [box.position, Vector2i(box.end.x, box.position.y), Vector2i(box.position.x, box.end.y), box.end]:
+		if absi(c.x - q.x) <= 6 and absi(c.y - q.y) <= 6:
+			return true
+	return false
+
+
+## A read-out's pin legs: two px of grey under it on every hole column, where the board under it
+## is free (and a free row under the legs).
+static func _legs(mask: PackedByteArray, r: Rect2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var y := r.end.y
+	if not _all_plate(mask, Rect2i(r.position.x, y, r.size.x, 3)):
+		return out
+	for x in range(r.position.x + 2, r.end.x - 2):
+		if x % 4 == 3:
+			out.append(Vector2i(x, y))
+	return out
+
+
+## Free board for the loose parts: [kind, x, y, w, h]. A resistor with its solder at both ends,
+## then a strip of tape; each on the plate's lower half, one px clear of every read-out, pin and
+## part, never in the bottom-right corner (the bay's jumpers start there), left first.
+static func _spots(mask: PackedByteArray, box: Rect2i, pins: Array[Vector2i]) -> Array:
 	var out: Array = []
 	var used: Array[Rect2i] = []
-	for part: Array in [["resistor", 16, 5], ["tape", 12, 6], ["blob", 3, 3], ["blob", 3, 3], ["blob", 3, 3]]:
+	for p in pins:
+		used.append(Rect2i(p, Vector2i(1, 2)))
+	var corner := Rect2i(box.end.x - 16, box.end.y - 12, 16, 12)
+	for part: Array in [["resistor", 21, 5], ["tape", 12, 6]]:
 		var w: int = part[1]
 		var h: int = part[2]
 		var done := false
-		for y in range(WH - 3 - h, 1, -1):
-			for x in range(2, WW - 2 - w):
+		for y in range(box.end.y - 3 - h, box.position.y + box.size.y / 2 - 1, -1):
+			for x in range(box.position.x + 2, box.end.x - 2 - w):
 				var r := Rect2i(x - 1, y - 1, w + 2, h + 2)
+				if r.intersects(corner):
+					continue
 				var ok := true
 				for u in used:
 					if u.intersects(r):
@@ -211,29 +308,46 @@ static func _breadboard(src: KitBuf, inf: Dictionary) -> KitBuf:
 	var b := KitArt.ramp("bone")
 	var pf := perf()
 	var lo_c: Color = inf["lo"]
+	var box: Rect2i = inf["box"]
 	for y in WH:
 		for x in WW:
 			if mask[y * WW + x] == 0:
 				continue
 			var c := src.at(x, y)
-			if y == 1:
+			if y == box.position.y:
 				g.put(x, y, b[1])
-			elif c.is_equal_approx(lo_c) and (y == WH - 2 or x == WW - 2):
+			elif c.is_equal_approx(lo_c) and (y == box.end.y - 1 or x == box.end.x - 1):
 				g.put(x, y, b[0])
-			elif x % 4 == 3 and y % 4 == 0:
-				g.put(x, y, b[0])   # the perfboard's holes
+			elif x % 4 == 3 and y % 4 == 0 and _clear(mask, x, y):
+				g.put(x, y, b[0])   # the perfboard's holes (none touching a read-out)
 			else:
 				g.put(x, y, pf)
+	# M75b: the 1.0 plate's corner screws are not on a perfboard.
+	for px: Array in inf["screws"]:
+		for p: Vector2i in px:
+			g.put(p.x, p.y, pf)
+	var gy3 := KitArt.c("grey", 3)
+	for p: Vector2i in inf["pins"]:
+		g.rect(p.x, p.y, 1, 2, gy3)
 	for p: Array in inf["spots"]:
 		match String(p[0]):
 			"resistor":
-				resistor(g, p[1], p[2], p[3])
+				resistor(g, p[1] + 1, p[2], p[3] - 3)
+				blob(g, p[1], p[2] + 1)
+				blob(g, p[1] + p[3] - 3, p[2] + 1)
 			"tape":
 				tape(g, p[1], p[2], p[3], p[4])
-			_:
-				blob(g, p[1], p[2])
-	_notch(g)
+	_notch(g, box)
 	return g
+
+
+## A hole only where its four neighbours are board.
+static func _clear(mask: PackedByteArray, x: int, y: int) -> bool:
+	for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		var q := Vector2i(x, y) + d
+		if q.x < 0 or q.y < 0 or q.x >= WW or q.y >= WH or mask[q.y * WW + q.x] == 0:
+			return false
+	return true
 
 
 static func _overclock(id: String, src: KitBuf, inf: Dictionary, scan: int) -> KitBuf:
@@ -319,11 +433,13 @@ static func dbox(g: KitBuf, x: int, y: int, w: int, h: int, c: Color) -> void:
 
 
 ## The perfboard's cut corner (top right): the board shows through.
-static func _notch(g: KitBuf) -> void:
+## M75b: at the plate's own top (`box`, the plate's pixels; the Timer's sits under its bells).
+static func _notch(g: KitBuf, box := Rect2i(1, 1, WW - 2, WH - 2)) -> void:
 	var k := KitArt.ink()
 	var bd := board()
-	g.rect(WW - 6, 0, 6, 1, bd).rect(WW - 3, 1, 3, 1, bd).rect(WW - 1, 2, 1, 2, bd)
-	g.rect(WW - 6, 1, 3, 1, k).rect(WW - 3, 2, 2, 1, k).rect(WW - 2, 3, 1, 2, k)
+	var y := box.position.y - 1
+	g.rect(WW - 6, y, 6, 1, bd).rect(WW - 3, y + 1, 3, 1, bd).rect(WW - 1, y + 2, 1, 2, bd)
+	g.rect(WW - 6, y + 1, 3, 1, k).rect(WW - 3, y + 2, 2, 1, k).rect(WW - 2, y + 3, 1, 2, k)
 
 
 ## The bare perfboard (the hand-made breadboards' base).
