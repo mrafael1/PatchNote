@@ -6,8 +6,11 @@ extends RefCounted
 ## scan pad. One buffer per state, w x h art px (the game view right of the tower). Icons over
 ## words: a row is its picture, its pips and its price. Presentation only.
 ##
-## `st` (plain values): bits; rows: [{kind ("rank" | "heal"), gun, name, rank, cap, price, can,
-## hearts, max}]; module: {id, tag, title, price, can, sold} ({}: the socket is empty);
+## M74: the rows are two weapons on sale ("weapon": gun, sold), the heart ("heal"), an upgrade
+## for a random module ("up_random": a chip, a die, the up arrow) and one for a module you
+## choose ("up_pick": a chip, a pointing hand's arrow at a bay, the up arrow; `choosing`: it
+## waits for its bay). No rank rows.
+## `st` (plain values): bits; rows: [{kind, gun, price, can, sold, hearts, max}]; module: {id, tag, title, price, can, sold} ({}: the socket is empty);
 ## sel: the chosen item (rows, then the module, then DEPLOY); stage_no: the stage just cleaned.
 
 const FLOOR_H := 84       ## M71c.1: more of the room: the floor, the pad and the player under the computer
@@ -200,11 +203,30 @@ static func screen(w: int, h: int, st: Dictionary) -> KitBuf:
 					g.grid([".X.", "XXX", ".X."], {"X": m[4] if on else m[2]}, px + 3 + p * 11, py + 5)
 		elif kind == "weapon":
 			_gun(g, String(r.get("gun", "")), bx, y + 4, 52, rr.size.y - 8)
-			KitCard._new_stamp(g, bx + 52, y + 5)
-			# Slot 2, empty: the plus is what the row sells.
+			# A new weapon, rank 1: one lit pip and the plus.
 			g.rect(px, py, 9, 12, k).rect(px + 1, py + 1, 7, 10, m[3] if on else m[2]).rect(px + 2, py + 2, 5, 8, ink[2])
 			g.grid([".X.", "XXX", ".X."], {"X": m[4] if on else m[2]}, px + 3, py + 5)
-			KitArt.text(g, "2", px + 14, py + 2, KitArt.c("bone", 3))
+			KitArt.text(g, String(r.get("gun", "")).to_upper(), px + 14, py + 3, KitArt.c("bone", 3))
+		elif kind == "up_random" or kind == "up_pick":
+			# A small chip going one state up: the three pips, the arrow; a die (random) or a
+			# bay bracket with its pointer (chosen).
+			var ux := bx + 8
+			var uy := y + (rr.size.y - 12) / 2
+			g.rect(ux, uy, 12, 12, m[1]).rect(ux, uy, 12, 1, m[3]).rect(ux + 2, uy + 2, 8, 6, k).rect(ux + 1, uy + 10, 10, 2, gd[2])
+			g.grid(["..X..", ".XXX.", "XXXXX", "..X..", "..X.."], {"X": gd[4] if on else gd[3]}, ux + 16, uy + 3)
+			if kind == "up_random":
+				g.rect(ux + 28, uy + 1, 11, 11, KitArt.c("bone", 4)).rect(ux + 28, uy + 11, 11, 1, KitArt.c("bone", 2))
+				for q: Array in [[2, 2], [8, 2], [5, 5], [2, 8], [8, 8]]:
+					g.put(ux + 28 + int(q[0]), uy + 1 + int(q[1]), k)
+			else:
+				for q: Array in [[0, 0, 4, 1], [0, 0, 1, 4], [7, 0, 4, 1], [10, 0, 1, 4], [0, 10, 4, 1], [0, 7, 1, 4], [7, 10, 4, 1], [10, 7, 1, 4]]:
+					g.rect(ux + 28 + int(q[0]), uy + 1 + int(q[1]), q[2], q[3], Color.WHITE)
+				g.rect(ux + 31, uy + 4, 5, 5, m[3])
+			g.blit(KitCard.state_pips(1), px, py + 4)
+			g.grid(["X..", "XX.", "XXX", "XX.", "X.."], {"X": KitArt.c("bone", 3)}, px + 16, py + 3)
+			g.blit(KitCard.state_pips(2), px + 22, py + 4)
+			if bool(r.get("choosing", false)):
+				KitArt.text(g, "PICK A BAY", px + 40, py + 3, Color.WHITE)
 		else:
 			KitCard.heart_icon(g, bx + 19, y + (rr.size.y - 12) / 2, 2)
 			var have := int(r.get("hearts", 0))
@@ -214,7 +236,7 @@ static func screen(w: int, h: int, st: Dictionary) -> KitBuf:
 				else:
 					g.blit(KitProps.heart_empty(), px + p * 11 - 2, py)
 		var price := int(r.get("price", -1))
-		_price(g, x + rr.size.x - 56, y + (rr.size.y - 15) / 2, 50, price, bool(r.get("can", false)), ("MAX" if kind == "rank" else "FULL") if price < 0 else "")
+		_price(g, x + rr.size.x - 56, y + (rr.size.y - 15) / 2, 50, price, bool(r.get("can", false)), ("SOLD" if bool(r.get("sold", false)) else ("FULL" if kind == "heal" else "MAX")) if price < 0 else "")
 	# Beside the computer: the module on sale floats (the node draws the chip, bobbing); here
 	# its shadow, its price tag and its key.
 	var sd := side(w, h)

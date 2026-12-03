@@ -417,39 +417,11 @@ func test_the_way_out_of_the_boss_room_opens_the_terminal() -> void:
 	assert_eq(game.ended, &"")
 
 
-func test_terminal_ranks_cost_more_each_rank_and_stop_at_the_cap() -> void:
-	await _boot(7, "terminal")
-	var t := game.terminal
-	assert_true(t.is_open)
-	var lo := game.loadout()
-	assert_eq(t.rows().size(), 3, "the pistol, the weapon for the empty slot, the heart")
-	var w := lo.slots[0]
-	assert_eq(w.rank, 1)
-	game.bits = Tuning.card_term_rank_price - 1
-	assert_false(t.buy(0), "one bit short")
-	assert_eq(w.rank, 1)
-	assert_eq(game.bits, Tuning.card_term_rank_price - 1, "nothing is spent")
-	game.bits = 1000
-	assert_true(t.buy(0))
-	assert_eq(w.rank, 2)
-	assert_eq(game.bits, 1000 - Tuning.card_term_rank_price)
-	assert_eq(int(t.rows()[0]["price"]), Tuning.card_term_rank_price * 2, "the next rank costs more")
-	assert_true(t.buy(0))
-	assert_true(t.buy(0))
-	assert_true(t.buy(0))
-	assert_eq(w.rank, Tuning.card_rank_cap, "M71c.1: the card run's cap is 5")
-	assert_eq(game.bits, 1000 - Tuning.card_term_rank_price * (1 + 2 + 3 + 4))
-	assert_eq(int(t.rows()[0]["price"]), -1, "at the cap: nothing to buy")
-	assert_false(t.buy(0))
-	assert_eq(w.rank, Tuning.card_rank_cap, "never past the cap")
-	assert_eq(game.bits, 1000 - Tuning.card_term_rank_price * 10)
-	assert_true(game.tower.gold_card(0), "the maxed weapon's card is gold")
-
-
 func test_terminal_heal_and_module() -> void:
 	await _boot(7, "terminal")
 	var t := game.terminal
-	var heal := t.rows().size() - 1
+	var heal := t.weapon_ids.size()   # M74: the rows are the weapons on sale, the heart, the two upgrades
+	assert_eq(String(t.rows()[heal]["kind"]), "heal")
 	game.bits = 500
 	assert_false(t.buy(heal), "no heart missing")
 	assert_eq(game.bits, 500)
@@ -660,165 +632,6 @@ func test_the_boss_door_threshold_sits_on_the_floor_line() -> void:
 		assert_gt(KitArt.door(side, "boss").count(), 200)
 
 
-func test_a_pack_is_new_weapons_only() -> void:
-	await _boot()
-	game.card.slot_in("booster")
-	var m := game.card.module("booster")
-	var lo := game.loadout()
-	for round_n in 12:
-		if round_n == 4:
-			lo.give(&"laser")
-		if round_n == 8:
-			lo.upgrade(&"pistol")
-		var cards: Array[Dictionary] = m.call(&"deal")
-		assert_eq(cards.size(), 3)
-		var ids := {}
-		for c in cards:
-			assert_eq(String(c["kind"]), "new", "never a rank-up")
-			assert_null(lo.held(c["id"]), "never a held weapon")
-			ids[c["id"]] = true
-		assert_eq(ids.size(), 3, "three different weapons")
-
-
-func test_a_pack_into_a_full_hand_asks_for_the_slot_and_carries_its_rank() -> void:
-	await _boot()
-	game.card.slot_in("booster")
-	var m := game.card.module("booster")
-	var lo := game.loadout()
-	lo.give(&"shotgun")
-	lo.set_weapon(&"shotgun", 3)
-	m.set(&"packs", 3)
-	# The opening: a key during it only ends it.
-	assert_true(m.call(&"open"))
-	assert_true(game.panels.opening())
-	assert_eq(game.panels.phase(), "rise")
-	game.panels.time_shift = 300
-	assert_eq(game.panels.phase(), "shake")
-	game.panels.time_shift = 450
-	assert_eq(game.panels.phase(), "tear")
-	game.panels.time_shift = 600
-	assert_eq(game.panels.phase(), "fan")
-	game.panels.time_shift = 0
-	assert_true(game.panels.key(_key(KEY_1)), "a key skips the opening")
-	assert_false(game.panels.opening())
-	assert_eq(game.panels.mode, &"pick", "and takes nothing")
-	assert_lt(CardPanels.OPEN, 0.85, "the opening is short")
-	# Esc: the pack is spent, the hand is as it was.
-	game.panels.key(_key(KEY_ESCAPE))
-	assert_eq(game.panels.mode, &"")
-	assert_false(get_tree().paused)
-	assert_eq(int(m.get(&"packs")), 2)
-	assert_eq([String(lo.slots[0].def.id), String(lo.slots[1].def.id)], ["pistol", "shotgun"])
-	# Both slots full: the card asks which weapon it replaces.
-	assert_true(m.call(&"open"))
-	game.panels.skip_open()
-	var gun := String(game.panels.cards[1]["gun"])
-	game.panels.key(_key(KEY_2))
-	assert_eq(game.panels.mode, &"replace")
-	assert_true(game.tower.replace_on, "the tower's weapon cards ask")
-	assert_true(get_tree().paused)
-	assert_eq(String(lo.slots[1].def.id), "shotgun", "nothing yet")
-	game.panels.key(_key(KEY_2))
-	assert_eq(game.panels.mode, &"")
-	assert_false(game.tower.replace_on)
-	assert_false(get_tree().paused)
-	assert_eq(String(lo.slots[1].def.id), gun, "slot 2 holds the new weapon")
-	assert_eq(lo.slots[1].rank, 1, "M71c.2: at the stage's rank (stage 1), not the replaced weapon's")
-	assert_eq(String(lo.slots[0].def.id), "pistol")
-	assert_eq(lo.slots[0].rank, 1)
-	# Esc at the slot question: skipped too.
-	assert_true(m.call(&"open"))
-	game.panels.skip_open()
-	game.panels.key(_key(KEY_1))
-	assert_eq(game.panels.mode, &"replace")
-	game.panels.key(_key(KEY_ESCAPE))
-	assert_eq(game.panels.mode, &"")
-	assert_eq([String(lo.slots[0].def.id), String(lo.slots[1].def.id)], ["pistol", gun])
-	assert_eq(int(m.get(&"packs")), 0)
-	# reduce_flashing: no opening, the cards fade in.
-	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = true
-	m.set(&"packs", 1)
-	assert_true(m.call(&"open"))
-	assert_eq(game.panels.phase(), "fade")
-	game.panels.time_shift = 200
-	assert_eq(game.panels.phase(), "")
-	game.panels.time_shift = 0
-	game.panels.skip_open()
-	game.panels.key(_key(KEY_ESCAPE))
-
-
-func test_a_level_ranks_only_the_chosen_weapon_and_never_offers_a_maxed_one() -> void:
-	await _boot()
-	game.card.slot_in("level_up")
-	var m := game.card.module("level_up")
-	var lo := game.loadout()
-	lo.give(&"shotgun")
-	lo.set_weapon(&"pistol", Tuning.card_rank_cap)
-	assert_true(game.tower.gold_card(0), "a maxed weapon's card is gold")
-	assert_false(game.tower.gold_card(1))
-	assert_ne(KitTower.weapon_card("pistol", true, 1, 5, 6, 6, false, 5, true).img.get_data(),
-			KitTower.weapon_card("pistol", true, 1, 5, 6, 6, false, 5, false).img.get_data(), "gold is drawn")
-	var opts: Array[Dictionary] = m.call(&"deal")
-	assert_eq(opts.size(), 2, "the shotgun's rank and the tile")
-	assert_eq(String(opts[0]["id"]), "shotgun")
-	assert_eq(String(opts[1]["kind"]), "hp")
-	m.set(&"waiting", 3)
-	await wait_physics_frames(2)
-	assert_eq(game.panels.mode, &"level")
-	assert_true(get_tree().paused)
-	assert_eq(game.tower.level_opts["slots"], [false, true] as Array[bool])
-	assert_false(game.panels.key(_key(KEY_1)), "the maxed pistol is not an answer")
-	assert_eq(game.panels.mode, &"level")
-	assert_true(game.panels.key(_key(KEY_2)))
-	assert_eq(lo.slots[1].rank, 2, "the chosen weapon ranks up")
-	assert_eq(lo.slots[0].rank, Tuning.card_rank_cap, "the other does not move")
-	assert_true(game.tower.sweeping(1), "the band across its card")
-	assert_true(game.tower.level_opts.is_empty())
-	assert_false(get_tree().paused)
-	# The tile: +1 heart; a click on a card works too.
-	await wait_physics_frames(2)
-	assert_eq(game.panels.mode, &"level", "the next level asks in turn")
-	var h := Component.find(game.player, Health) as Health
-	var max_hp := h.max_hp()
-	# M71c.2: the tile is in the game view, right under the hearts row.
-	assert_eq(game.panels.tile, "hp")
-	var tile := game.panels.tile_rect()
-	var hearts := game.hud.position + Vector2(ViewHud.HEARTS_AT)
-	assert_between(tile.position.y - hearts.y, 10.0, 16.0, "directly under the hearts")
-	assert_almost_eq(tile.position.x, hearts.x, 3.0)
-	assert_gt(tile.position.x, float(KitTower.W), "in the game view, not on the tower")
-	assert_eq(game.tower.opt_at(tile.get_center()), -1)
-	assert_ne(KitCard.level_tile("hp", false).img.get_data(), KitCard.level_tile("boost", false).img.get_data())
-	assert_eq(game.tower.opt_at(game.tower.card_rect(0).get_center()), -1, "the gold card is not clickable")
-	assert_eq(game.tower.opt_at(game.tower.card_rect(1).get_center()), 1)
-	game.panels.key(_key(KEY_3))
-	assert_eq(h.max_hp(), max_hp + 1.0)
-	assert_eq(lo.slots[1].rank, 2)
-	# A click on the tile answers too.
-	m.set(&"waiting", int(m.get(&"waiting")) + 1)
-	await wait_physics_frames(2)
-	assert_eq(game.panels.mode, &"level")
-	game.panels.hover(game.panels.tile_rect().get_center())
-	assert_true(game.panels.tile_hot)
-	assert_true(game.panels.click(game.panels.tile_rect().get_center()))
-	assert_eq(h.max_hp(), max_hp + 2.0)
-	assert_eq(game.panels.mode, &"")
-	# Everything maxed and the hearts at their cap: it still asks, with the damage tile.
-	lo.set_weapon(&"shotgun", Tuning.card_rank_cap)
-	h.base_max_hp = float(Tuning.card_hearts_cap)
-	opts = m.call(&"deal")
-	assert_eq(opts.size(), 1)
-	assert_eq(String(opts[0]["kind"]), "boost")
-	await wait_physics_frames(2)
-	assert_eq(game.panels.mode, &"level")
-	assert_eq(game.panels.tile, "boost", "the damage tile stays under the hearts")
-	game.panels.key(_key(KEY_3))
-	assert_eq(lo.boost, 1)
-	assert_eq(lo.slots[1].rank, Tuning.card_rank_cap, "never past the cap")
-	# Gold's seven on a maxed weapon is a no-op, not a crash.
-	assert_false(lo.upgrade(&"pistol"))
-
-
 func test_rank_five_is_the_deep_curve_in_the_card_run_only() -> void:
 	await _boot()
 	var lo := game.loadout()
@@ -846,7 +659,7 @@ func test_the_reel_pops_over_the_kill_and_its_result_goes_where_it_applies() -> 
 	assert_eq(game.reel_pop(at, 2, "+6").to, coin.to)
 	var heart := game.reel_pop(at, 3, "+1")
 	assert_lt(heart.to.x, coin.to.x, "a heart flies to the hearts")
-	assert_eq(game.reel_pop(at, 1, "+1").to, game.tower.card_rect(game.loadout().active).get_center(), "a seven to the weapon card")
+	assert_eq(game.reel_pop(at, 1, "+77").to, coin.to, "M74: a seven pays bits: it flies to the count too")
 	assert_eq(coin.phase(), "spin")
 	assert_eq(coin.sym_at(), coin.at + Vector2(0, -14), "over the corpse")
 	coin.time_shift = 450
@@ -908,7 +721,11 @@ func test_the_terminal_sells_a_second_weapon_and_shows_a_price_too_high() -> voi
 	assert_eq(game.bits, 100 - Tuning.card_term_weapon_price)
 	assert_true("weapon:%s" % gun in t.bought)
 	rows = t.rows()
-	assert_eq([String(rows[0]["kind"]), String(rows[1]["kind"]), String(rows[2]["kind"])], ["rank", "rank", "heal"], "no weapon row with a full hand")
+	# M74: no rank rows; the weapon rows stay (a sold one says so), then the heart and the upgrades.
+	assert_eq([String(rows[0]["kind"]), String(rows[1]["kind"]), String(rows[2]["kind"])], ["weapon", "weapon", "heal"])
+	assert_true(bool(rows[1]["sold"]))
+	assert_eq(int(rows[1]["price"]), -1)
+	assert_false(t.buy(1), "sold once")
 	# The computer is smaller: the room shows round it.
 	var crt := KitTerm.crt_rect(t.size.x, t.size.y)
 	assert_between(float(crt.size.x) / t.size.x, 0.6, 0.65)
@@ -1063,37 +880,6 @@ func test_a_terminal_purchase_that_ejects_drops_the_chip_on_its_floor() -> void:
 	assert_eq(game.drops_in(CardGame.TERMINAL_ROOM).size(), 1)
 	assert_eq(game._drop_views.size(), 0, "it is on the terminal's floor, not in the boss room")
 	RunState.clear_pauses()
-
-
-func test_a_pack_weapon_arrives_at_the_stages_rank() -> void:
-	await _boot()
-	game.card.slot_in("booster")
-	var m := game.card.module("booster")
-	var lo := game.loadout()
-	assert_eq(game.stage_no, 1)
-	for c: Dictionary in m.call(&"deal"):
-		assert_eq(int(c["rank"]), 1, "stage 1: rank 1")
-	game.stage_no = 2
-	for c: Dictionary in m.call(&"deal"):
-		assert_eq(int(c["rank"]), 2, "stage 2: rank 2")
-	m.set(&"packs", 2)
-	assert_true(m.call(&"open"))
-	game.panels.skip_open()
-	assert_eq(int(game.panels.cards[0]["rank"]), 2, "the card shows it")
-	assert_ne(KitCard.pick_card(game.panels.cards[0], 1, false).img.get_data(),
-			KitCard.pick_card(game.panels.cards[0].merged({"rank": 1}, true), 1, false).img.get_data(), "as pips")
-	game.panels.key(_key(KEY_1))
-	assert_eq(lo.slots[1].rank, 2, "into the empty slot at the stage's rank")
-	# Replacing a rank 4 weapon: still the stage's rank.
-	lo.set_weapon(lo.slots[1].def.id, 4)
-	assert_true(m.call(&"open"))
-	game.panels.skip_open()
-	game.panels.key(_key(KEY_1))
-	game.panels.key(_key(KEY_2))
-	assert_eq(lo.slots[1].rank, 2, "not the replaced weapon's rank")
-	game.stage_no = 9
-	for c: Dictionary in m.call(&"deal"):
-		assert_eq(int(c["rank"]), Tuning.card_rank_cap, "never past the cap")
 
 
 func test_the_booster_widget_is_one_pack_with_its_count() -> void:

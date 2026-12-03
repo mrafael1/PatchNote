@@ -1,15 +1,19 @@
 class_name CardCache
-extends Node2D
+extends StaticBody2D
 ## M73 (the Locked room module): the data cache a sealed room leaves when it is beaten. It
 ## drops in with a small bounce (DROP seconds; not under reduce_flashing), waits closed with a
-## glint now and then, and stands open once the player walked onto it. Presentation and its
-## two flags: the module owns the reward.
+## glint now and then, and stands open once it was opened. Presentation and its flags: the
+## module owns the reward.
+## M74: it is solid, like a wall (the player and shots stop on it: Tuning.card_cache_size), and
+## opens with the interact key from beside it: the E key cap pops over it while the player is
+## close (`near`, set by the module), as over a module chip.
 
 const DROP := 0.3
 const PX := 3.0
 
 var fresh := false            ## it just appeared (false: it was waiting in this room)
 var open := false
+var near := false             ## the player is close enough to open it (the key cap shows)
 var time_shift := 0           ## msec (tests)
 var _t0 := 0
 
@@ -17,6 +21,24 @@ var _t0 := 0
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_t0 = Time.get_ticks_msec()
+	collision_layer = Tuning.LAYER_WORLD
+	collision_mask = 0
+	var shape := RectangleShape2D.new()
+	shape.size = Tuning.card_cache_size
+	var cs := CollisionShape2D.new()
+	cs.shape = shape
+	cs.position = Vector2(0, 27.0 - Tuning.card_cache_size.y / 2.0)   # its foot on the floor line
+	add_child(cs)
+
+
+## Its body in the room (world px).
+func rect() -> Rect2:
+	return Rect2(position + Vector2(-Tuning.card_cache_size.x / 2.0, 27.0 - Tuning.card_cache_size.y), Tuning.card_cache_size)
+
+
+## True while the E key cap is drawn over it.
+func cap_shown() -> bool:
+	return near and not open and ready()
 
 
 func since() -> float:
@@ -54,3 +76,8 @@ func _draw() -> void:
 	var k := int(Time.get_ticks_msec() / 125.0) % 14
 	if not open and ready() and k < 3 and not SaveGame.reduce_flashing():
 		draw_texture_rect(KitArt.tex("fx_glint", k), Rect2(at + Vector2(size.x - 4.0 * PX, -2.0 * PX), Vector2(5, 5) * PX), false)
+	if cap_shown():
+		var lit := int(Time.get_ticks_msec() / 125.0) % 4 < 2
+		var cap := KitArt.tex_of("keycap|E|%d" % int(lit), func() -> KitBuf: return KitCard.key_buf("E", lit))
+		var cs := cap.get_size() * PX
+		draw_texture_rect(cap, Rect2(Vector2(-roundf(cs.x / 2.0), at.y - cs.y - 2.0 * PX), cs), false)

@@ -9,6 +9,7 @@ const ARC := 0.4
 const BOUNCE := 0.16
 
 var id := ""
+var state := 0               ## M74: the module's state (the chip keeps it)
 var from := Vector2.ZERO     ## the bay, relative to this node (ZERO: it was already lying here)
 var near := false
 var time_shift := 0          ## msec (tests)
@@ -44,7 +45,8 @@ func _draw() -> void:
 		return
 	var tag := CardModules.tag_of(id)
 	var chip_id := id
-	var chip := KitArt.tex_of("chip|%s" % chip_id, func() -> KitBuf: return KitCard.chip(chip_id, tag).outlined(KitArt.ink()))
+	var chip_state := state
+	var chip := KitArt.tex_of("chip|%s|%d" % [chip_id, chip_state], func() -> KitBuf: return KitCard.chip(chip_id, tag, chip_state).outlined(KitArt.ink()))
 	var cs := chip.get_size()
 	var k := int(Time.get_ticks_msec() / 125.0)
 	if not landed():

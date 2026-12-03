@@ -38,6 +38,15 @@ func _rng(seed_n: int) -> RandomNumberGenerator:
 	return r
 
 
+## M74: these tests were written for the modules as they were built, which is their "1.0"
+## state now (a module is found as a prototype): slot it and upgrade it once.
+func _slot1(id: String, index := -1) -> bool:
+	if not game.card.slot_in(id, index):
+		return false
+	game.card.upgrade(game.card.find(id))
+	return true
+
+
 func _boot(seed_n := 7, room := "") -> void:
 	CardGame.next_seed = seed_n
 	CardGame.next_room = room
@@ -124,7 +133,8 @@ func _key(code: Key) -> InputEventKey:
 
 func test_thirteen_modules_each_with_a_tag_an_icon_a_chip_and_a_live_widget() -> void:
 	var ids := CardModules.ids()
-	assert_eq(ids, ["anticipation", "auto_fire", "booster", "champion", "crates", "gold", "level_up", "locked_room", "slow_motion",
+	assert_eq(ids, ["anticipation", "auto_fire", "booster", "champion", "crates", "gold", "infinite_ammo", "level_up", "locked_room", "lucky_7",
+		"slow_motion",
 		"swarm", "teleport", "time_reload", "timer"] as Array[String])
 	assert_eq(CardModules.tag_of("teleport"), "MOVE")
 	assert_eq(CardModules.tag_of("auto_fire"), "CONTROL")
@@ -185,7 +195,7 @@ func test_nothing_of_the_seven_exists_on_an_empty_card() -> void:
 
 func test_auto_fire_shoots_the_nearest_enemy_in_sight_and_takes_manual_fire() -> void:
 	await _boot()
-	assert_true(game.card.slot_in("auto_fire"))
+	assert_true(_slot1("auto_fire"))
 	var m := game.card.module("auto_fire")
 	assert_true(bool(game.player.get(&"fire_locked")), "manual fire is off")
 	# No enemy: the fire button does nothing.
@@ -231,7 +241,7 @@ func test_auto_fire_shoots_the_nearest_enemy_in_sight_and_takes_manual_fire() ->
 
 func test_teleport_blinks_stops_before_walls_and_blasts_where_it_left() -> void:
 	await _boot()
-	assert_true(game.card.slot_in("teleport"))
+	assert_true(_slot1("teleport"))
 	var m := game.card.module("teleport")
 	assert_true(bool(game.player.get(&"dash_locked")), "it takes the dash's place")
 	var from := StageRoom.middle()
@@ -249,6 +259,7 @@ func test_teleport_blinks_stops_before_walls_and_blasts_where_it_left() -> void:
 	assert_eq(int(m.widget_state()["charges"]), 0)
 	# A wall: it stops before it.
 	m.set(&"cooldown", 0.0)
+	m.set(&"charges", 1)   # M74: a blink spends a charge
 	var floor_r := StageRoom.floor_rect()
 	game.player.global_position = Vector2(floor_r.end.x - Tuning.TILE * 1.5, floor_r.position.y + Tuning.TILE * 2.0)
 	var before := game.player.global_position
@@ -257,6 +268,7 @@ func test_teleport_blinks_stops_before_walls_and_blasts_where_it_left() -> void:
 	assert_lt(game.player.global_position.x - before.x, Tuning.card_teleport_distance - 10.0, "shorter than a free blink")
 	# Against the wall: nothing happens and nothing is spent.
 	m.set(&"cooldown", 0.0)
+	m.set(&"charges", 1)   # M74: a blink spends a charge
 	var used := int(m.get(&"used"))
 	assert_false(m.call(&"blink", Vector2.RIGHT))
 	assert_eq(int(m.get(&"used")), used)
@@ -273,6 +285,7 @@ func test_teleport_blinks_stops_before_walls_and_blasts_where_it_left() -> void:
 	assert_almost_eq(h.hp(), hp - Tuning.card_teleport_blast_damage, 0.01, "the blast")
 	# The dash key itself.
 	m.set(&"cooldown", 0.0)
+	m.set(&"charges", 1)   # M74: a blink spends a charge
 	m.set(&"pressed", true)
 	used = int(m.get(&"used"))
 	(game.player.get(&"input") as PlayerInput).aim_dir = Vector2.UP
@@ -287,10 +300,10 @@ func test_teleport_blinks_stops_before_walls_and_blasts_where_it_left() -> void:
 
 func test_the_dash_key_has_one_owner_the_module_slotted_last() -> void:
 	await _boot()
-	game.card.slot_in("slow_motion")
+	_slot1("slow_motion")
 	var slow := game.card.module("slow_motion")
 	assert_eq(game.card.dash_owner(), slow)
-	game.card.slot_in("teleport")
+	_slot1("teleport")
 	var tele := game.card.module("teleport")
 	assert_eq(game.card.dash_owner(), tele, "the newer one owns the key")
 	slow.set(&"held", true)
@@ -307,9 +320,9 @@ func test_the_dash_key_has_one_owner_the_module_slotted_last() -> void:
 	assert_true(bool(slow.get(&"active")), "and it wakes")
 	slow.set(&"held", false)
 	# The other order: Slow motion slotted last owns it.
-	game.card.slot_in("teleport")
+	_slot1("teleport")
 	game.card.eject(game.card.find("slow_motion"))
-	game.card.slot_in("slow_motion")
+	_slot1("slow_motion")
 	tele = game.card.module("teleport")
 	assert_eq(game.card.dash_owner().id, "slow_motion")
 	tele.set(&"pressed", true)
@@ -325,7 +338,7 @@ func test_the_dash_key_has_one_owner_the_module_slotted_last() -> void:
 
 func test_crates_stand_on_free_tiles_break_under_a_shot_and_give_their_loot() -> void:
 	await _boot()
-	game.card.slot_in("crates")
+	_slot1("crates")
 	var m := game.card.module("crates")
 	assert_eq(_crates().size(), 0, "none in the start room")
 	var loot := _rng(1)
@@ -347,7 +360,7 @@ func test_crates_stand_on_free_tiles_break_under_a_shot_and_give_their_loot() ->
 		assert_true(StageRoom.floor_rect().grow(-40.0).has_point(StageRoom.tile_center(c.x, c.y)), "on the floor")
 		for b: Array in r.blocks:
 			assert_false(Rect2i(b[0], b[1], b[2], b[3]).has_point(c), "off the blocks")
-		assert_true(String(q[2]) in ["bits", "heart", "feet", "hands"])
+		assert_eq(String(q[2]), "", "M74: what a crate holds is drawn when it breaks (a luck draw)")
 	# The same room again: the same crates.
 	var text := str(list)
 	game.enter_room(r.index, "")
@@ -415,7 +428,7 @@ func test_crates_stand_on_free_tiles_break_under_a_shot_and_give_their_loot() ->
 	assert_eq(float(game.player.get(&"speed_mult")), 1.0)
 	assert_eq(game.bits, 9, "what it gave stays")
 	# Slotted again: this stage's rooms keep what was broken.
-	game.card.slot_in("crates")
+	_slot1("crates")
 	game.enter_room(r.index, "")
 	await wait_physics_frames(3)
 	assert_eq(_crates().size(), 0, "an eject does not refill a room")
@@ -429,7 +442,7 @@ func test_the_same_seed_deals_the_same_crates() -> void:
 	var texts: Array[String] = []
 	for round_n in 2:
 		await _boot(21)
-		game.card.slot_in("crates")
+		_slot1("crates")
 		var r := await _fight()
 		texts.append(str(game.card.module("crates").call(&"crates_of", r)))
 		game.free()
@@ -442,7 +455,7 @@ func test_the_same_seed_deals_the_same_crates() -> void:
 
 func test_swarm_brings_more_enemies_each_weaker() -> void:
 	await _boot()
-	game.card.slot_in("swarm")
+	_slot1("swarm")
 	var m := game.card.module("swarm")
 	var r := await _fight()
 	var extra: int = m.get_script().extra_for(r.spawns.size())
@@ -487,7 +500,7 @@ func _champion() -> Node:
 
 func test_champion_crowns_one_enemy_a_room_and_pays_a_rank_once() -> void:
 	await _boot()
-	game.card.slot_in("champion")
+	_slot1("champion")
 	var m := game.card.module("champion")
 	var r := await _fight()
 	var crowned := 0
@@ -503,12 +516,16 @@ func test_champion_crowns_one_enemy_a_room_and_pays_a_rank_once() -> void:
 	assert_almost_eq(h.max_hp(), float(plain[CardFoes.look_of(champ)]) * Tuning.card_champion_hp, 0.01, "tougher")
 	assert_gt(float(m.widget_state()["hp"]), 0.0)
 	assert_eq(m.call(&"champion"), champ)
-	# Its death pays +1 rank to the weapon in hand.
+	# M74: its death pays bits (and, at 1.0, a heart); never a weapon rank.
 	var w := game.loadout().current()
-	var rank := w.rank
+	var rank := w.rank - 1
+	var bounty := _bits_on_floor()
+	var bounty_hearts := _hearts_on_floor()
 	_kill(champ)
 	await wait_physics_frames(4)
-	assert_eq(w.rank, rank + 1, "the bounty")
+	assert_eq(w.rank, rank + 1, "no rank from the bounty")
+	assert_eq(_bits_on_floor() - bounty, Tuning.card_champion_bits + Tuning.card_bits_per_kill, "the bounty")
+	assert_eq(_hearts_on_floor() - bounty_hearts, 1, "and a heart at 1.0")
 	assert_eq(int(m.get(&"paid")), 1)
 	assert_eq(float(m.widget_state()["hp"]), 0.0)
 	# The room is not clean yet: leaving and coming back does not bring a second bounty.
@@ -552,7 +569,7 @@ func test_champion_crowns_one_enemy_a_room_and_pays_a_rank_once() -> void:
 
 func test_locked_room_seals_on_entry_and_leaves_a_cache() -> void:
 	await _boot()
-	game.card.slot_in("locked_room")
+	_slot1("locked_room")
 	var m := game.card.module("locked_room")
 	assert_false(game.room_sealed(), "the start room is not sealed")
 	var r := await _fight()
@@ -596,12 +613,17 @@ func test_locked_room_seals_on_entry_and_leaves_a_cache() -> void:
 	cache = m.get(&"_cache")
 	var bits := _bits_on_floor()
 	var loot := RunState.loot_rng.state
-	game.player.global_position = cache.position + Vector2(20, 0)
+	# M74: the cache is solid and opens with E from beside it.
+	game.player.global_position = cache.position + Vector2(Tuning.card_cache_size.x / 2.0 + 20.0, 0)
 	await wait_physics_frames(4)
-	assert_true(cache.open, "walking onto it opens it")
+	assert_false(cache.open, "standing by it does not open it")
+	assert_true(cache.near, "the E cap shows")
+	game.press(&"interact")
+	await wait_physics_frames(2)
+	assert_true(cache.open, "E opens it")
 	assert_eq(int(m.get(&"opened")), 1)
-	assert_eq(_bits_on_floor() - bits, Tuning.card_cache_bits, "its bits")
-	assert_ne(RunState.loot_rng.state, loot, "the heart's chance is a loot_rng draw")
+	assert_eq(_bits_on_floor() - bits, Tuning.card_cache_bits + (Tuning.card_cache_rich_bits if bool(m.get(&"rich")) else 0), "its bits")
+	assert_ne(RunState.loot_rng.state, loot, "the rich cache is a loot_rng draw")
 	assert_false(m.call(&"open_cache"), "once")
 	game.enter_room(other.index, "")
 	game.player.global_position = far
@@ -634,7 +656,7 @@ func _par_tag() -> ParTag:
 
 func test_timer_pays_a_clear_under_par_and_never_punishes() -> void:
 	await _boot()
-	game.card.slot_in("timer")
+	_slot1("timer")
 	var m := game.card.module("timer")
 	var tag := _par_tag()
 	assert_not_null(tag, "the small clock in the room")
@@ -655,7 +677,7 @@ func test_timer_pays_a_clear_under_par_and_never_punishes() -> void:
 	await wait_physics_frames(6)
 	assert_true(r.cleared)
 	assert_eq(int(m.get(&"beaten")), 1, "under par")
-	assert_eq(String(m.get(&"state")), "won")
+	assert_eq(String(m.get(&"clock")), "won")
 	assert_eq(_bits_on_floor() - bits, Tuning.card_timer_bits, "it pays bits")
 	assert_eq(tag.shown(), "won")
 	# Over par: nothing is paid, nothing is taken.
@@ -669,7 +691,7 @@ func test_timer_pays_a_clear_under_par_and_never_punishes() -> void:
 	m.set(&"left", 0.02)
 	await wait_physics_frames(4)
 	assert_eq(int(m.get(&"passed")), 1)
-	assert_eq(String(m.get(&"state")), "lost")
+	assert_eq(String(m.get(&"clock")), "lost")
 	bits = _bits_on_floor()
 	var held := game.bits
 	var lying := bits - held
@@ -682,7 +704,7 @@ func test_timer_pays_a_clear_under_par_and_never_punishes() -> void:
 	assert_lte(game.bits - held, lying, "only bits that already lay there")
 	assert_eq(h.hp(), hp)
 	# Swarm's extra enemies count in the par.
-	game.card.slot_in("swarm")
+	_slot1("swarm")
 	var third := await _fight()
 	await wait_physics_frames(2)
 	var extra: int = game.card.module("swarm").get(&"extra")
@@ -703,21 +725,21 @@ func test_the_offers_the_dev_key_and_the_boot_flag_can_deal_all_thirteen() -> vo
 	for i in 400:
 		var o := offers.make(card, 0, 1.0, rng)
 		seen[String(o["id"])] = true
-	assert_eq(seen.size(), 13, "the AI can offer every module")
+	assert_eq(seen.size(), 15, "the AI can offer every module (M74: fifteen)")
 	var dev := {}
-	for i in 13:
+	for i in 15:
 		dev[String(offers.debug_next(card)["id"])] = true
-	assert_eq(dev.size(), 13, "F1 walks all of them")
+	assert_eq(dev.size(), 15, "F1 walks all of them")
 	await _boot()
 	for id in KitMods.IDS.slice(0, 4):
-		assert_true(game.card.slot_in(id), id)
+		assert_true(_slot1(id), id)
 	await wait_process_frames(3)
 	for i in 4:
 		assert_eq(game.tower.widget_of(i), KitMods.IDS[i], "its widget is on the tower")
 	for i in 4:
 		game.card.eject(i)
 	for id in KitMods.IDS.slice(4):
-		assert_true(game.card.slot_in(id), id)
+		assert_true(_slot1(id), id)
 	await wait_process_frames(3)
 	assert_eq(game.card.pairs().size(), 1, "Swarm and Timer are both RISK: the rail links them")
 
@@ -726,8 +748,8 @@ func test_the_offers_the_dev_key_and_the_boot_flag_can_deal_all_thirteen() -> vo
 
 func test_deploy_leads_to_stage_two_then_three_then_the_end() -> void:
 	await _boot(7, "terminal")
-	game.card.slot_in("crates")
-	game.card.slot_in("timer")
+	_slot1("crates")
+	_slot1("timer")
 	game.bits = 33
 	var lo := game.loadout()
 	lo.upgrade(lo.current().def.id)
@@ -813,7 +835,7 @@ func _fx() -> int:
 
 func test_reduce_flashing_drops_the_new_flashes() -> void:
 	await _boot()
-	game.card.slot_in("teleport")
+	_slot1("teleport")
 	var m := game.card.module("teleport")
 	game.player.global_position = StageRoom.middle()
 	var before := _fx()
@@ -822,6 +844,7 @@ func test_reduce_flashing_drops_the_new_flashes() -> void:
 	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = true
 	await wait_physics_frames(40)
 	m.set(&"cooldown", 0.0)
+	m.set(&"charges", 1)   # M74: a blink spends a charge
 	before = _fx()
 	game.blink_fx(Vector2.ZERO, StageRoom.middle())
 	assert_eq(_fx(), before, "none under reduce_flashing")

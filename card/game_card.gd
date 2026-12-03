@@ -10,6 +10,7 @@ signal ejected(index: int, id: String)
 var game: CardGame
 var slots: Array[CardModule] = []
 var _seq := 0   ## M73: counts installs (the newest dash-replacing module owns the dash key)
+var out_state := 0   ## M74: the state of the module the last eject gave up (its chip keeps it)
 
 
 func _init(p_game: CardGame = null, count := 0) -> void:
@@ -67,15 +68,16 @@ func free_slot() -> int:
 
 
 ## Slots module `id` in bay `index` (-1: the first free one). False when it is unknown, already
-## slotted, or the bay is taken.
-func slot_in(id: String, index := -1) -> bool:
+## slotted, or the bay is taken. M74: `state` is the chip's (a prototype unless it was upgraded
+## before it was ejected).
+func slot_in(id: String, index := -1, state := 0) -> bool:
 	if not CardModules.has(id) or has(id):
 		return false
 	if index < 0:
 		index = free_slot()
 	if index < 0 or index >= slots.size() or slots[index] != null:
 		return false
-	var m := CardModules.make(id)
+	var m := CardModules.make(id, state)
 	m.game = game
 	m.slot = index
 	_seq += 1
@@ -94,6 +96,7 @@ func eject(index: int) -> String:
 	if m == null:
 		return ""
 	slots[index] = null
+	out_state = m.state
 	if game != null:
 		m.on_eject()
 	m.slot = -1
@@ -103,11 +106,37 @@ func eject(index: int) -> String:
 
 
 ## The full card's swap: bay `index` gives up its module for `id`.
-func swap(index: int, id: String) -> bool:
+func swap(index: int, id: String, state := 0) -> bool:
 	if not CardModules.has(id) or has(id) or at(index) == null:
 		return false
 	eject(index)
-	return slot_in(id, index)
+	var gone := out_state
+	var ok := slot_in(id, index, state)
+	out_state = gone
+	return ok
+
+
+## M74: bay `index`'s module goes one state up (false: empty or overclocked).
+func upgrade(index: int) -> bool:
+	var m := at(index)
+	return m != null and m.upgrade()
+
+
+## M74: the bays whose module is below overclocked, in slot order.
+func upgradable() -> Array[int]:
+	var out: Array[int] = []
+	for i in slots.size():
+		if slots[i] != null and slots[i].state < CardModule.OVERCLOCKED:
+			out.append(i)
+	return out
+
+
+## M74: the slotted modules' states, in slot order (-1 for an empty bay).
+func states() -> Array[int]:
+	var out: Array[int] = []
+	for m in slots:
+		out.append(m.state if m != null else -1)
+	return out
 
 
 ## The dash belongs to the player unless a slotted module took its place.

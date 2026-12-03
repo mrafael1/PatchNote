@@ -1,16 +1,22 @@
 extends CardModule
 ## LEVEL-UP (FORGE): enemies drop gems, gems fill the XP bar (the Auto path's Gems and
-## LevelMeter), each level is a choice on the tower's weapon cards: a rank for a held weapon,
-## or the tile (+1 heart, then +damage). No draw.
+## LevelMeter). M74 (owner 2026-12-03): it is the ONLY source of weapon ranks in the run, and a
+## level is no choice any more: no panel, no pause. Each level ranks up one held gun under the
+## cap at once; when every held gun is at the cap it gives a heart (then +damage once the hearts
+## reach Tuning.card_hearts_cap). A small pop flies from this widget to the weapon's card.
 ## Ejected: no more gems or levels; the ranks, hearts and damage it gave stay.
+## States: PROTOTYPE a random held gun under the cap (RunState.pick_rng, slots in index order);
+## 1.0 the gun in hand (the other one if that is maxed); OVERCLOCKED as 1.0, and the rank cap
+## is Tuning.card_level_cap_bonus higher while it is slotted.
 
 const Gems := preload("res://paths/auto/gems.gd")
 const LevelMeter := preload("res://paths/auto/level_meter.gd")
 
 var meter: RefCounted
-var waiting := 0            ## level-ups not picked yet
-var picks := 0
-var flash_at := -100000     ## msec: a level was answered (the bar's flourish)
+var waiting := 0            ## levels reached and not given yet (given at the next tick)
+var picks := 0              ## levels given
+var last := {}              ## what the last level gave: {kind: "upgrade" / "hp" / "boost", slot, rank}
+var flash_at := -100000     ## msec: a level was given (the bar's flourish)
 var _gems: Node
 
 
@@ -22,6 +28,7 @@ func on_slot() -> void:
 	_gems.name = "CardGems"
 	_gems.gem_taken.connect(_on_gem)
 	game.add_child(_gems)
+	_cap()
 
 
 func on_eject() -> void:
@@ -30,6 +37,17 @@ func on_eject() -> void:
 	_gems = null
 	meter = null
 	waiting = 0
+	if is_instance_valid(game.player):
+		game.loadout().rank_cap = Tuning.card_rank_cap
+
+
+func on_state_changed() -> void:
+	_cap()
+
+
+## The rank cap while it is slotted (one higher when overclocked).
+func _cap() -> void:
+	game.loadout().rank_cap = Tuning.card_rank_cap + (Tuning.card_level_cap_bonus if state >= OVERCLOCKED else 0)
 
 
 func _on_gem(value: int) -> void:
@@ -38,45 +56,47 @@ func _on_gem(value: int) -> void:
 
 
 func tick(_delta: float) -> void:
-	if waiting > 0 and game.can_pick():
-		open()
+	while waiting > 0:
+		waiting -= 1
+		level_now()
 
 
-## M71c.1 (owner 2026-12-03): the level's options for the hand as it is now, no draw: a rank-up
-## for each held weapon under the cap (a maxed one is not offered: its card is gold), and
-## always the tile: +1 heart, or +damage once the hearts reach Tuning.card_hearts_cap.
-func deal() -> Array[Dictionary]:
+## The held slots a level may rank up (under the cap), in index order.
+func open_slots() -> Array[int]:
 	var lo := game.loadout()
-	var opts: Array[Dictionary] = []
+	var out: Array[int] = []
 	for i in lo.slots.size():
-		var w := lo.slots[i]
-		if lo.rank_cap <= 0 or w.rank < lo.rank_cap:
-			opts.append({"kind": "upgrade", "slot": i, "id": w.def.id, "rank": w.rank + 1, "from": w.rank})
-	var h := Component.find(game.player, Health) as Health
-	var capped := h != null and h.base_max_hp >= float(Tuning.card_hearts_cap)
-	opts.append({"kind": String(PickOffer.BOOST) if capped else String(PickOffer.HP)})
-	return opts
+		if lo.rank_cap <= 0 or lo.slots[i].rank < lo.rank_cap:
+			out.append(i)
+	return out
 
 
-func open() -> bool:
-	if waiting <= 0 or not game.can_pick():
-		return false
-	waiting -= 1
-	picks += 1
-	game.open_level("LEVEL %d" % meter.level, deal(), take)
-	return true
-
-
-func take(c: Dictionary) -> void:
+## One level, given now: a rank for one held gun under the cap (which one: the state), else a
+## heart, else +damage. Returns what it gave.
+func level_now() -> Dictionary:
 	var lo := game.loadout()
+	picks += 1
 	flash_at = Time.get_ticks_msec()
-	match String(c.get("kind", "")):
-		"upgrade":
-			lo.upgrade(StringName(c["id"]))
-		String(PickOffer.BOOST):
-			lo.add_boost()
-		_:
-			game.gain_heart()
+	var open := open_slots()
+	if not open.is_empty():
+		var i := open[0]
+		if state == PROTOTYPE:
+			i = open[RunState.pick_rng.randi_range(0, open.size() - 1)]
+		elif lo.active in open:
+			i = lo.active
+		lo.upgrade(lo.slots[i].def.id)
+		last = {"kind": "upgrade", "slot": i, "rank": lo.slots[i].rank}
+		game.level_fx(slot, i)
+		return last
+	var h := Component.find(game.player, Health) as Health
+	if h != null and h.base_max_hp < float(Tuning.card_hearts_cap):
+		game.gain_heart()
+		last = {"kind": "hp"}
+	else:
+		lo.add_boost()
+		last = {"kind": "boost"}
+	game.level_fx(slot, -1)
+	return last
 
 
 func widget_state() -> Dictionary:

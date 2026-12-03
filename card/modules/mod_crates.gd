@@ -5,10 +5,18 @@ extends CardModule
 ## bits, a heart, or a buff that lasts until the room is left: "feet" (move faster) or "hands"
 ## (reload quicker).
 ## Ejected: the crates still standing go and the buffs end; what was picked up stays.
+## M74: what a crate holds is drawn when it BREAKS (a luck draw: CardGame.luck_roll on
+## RunState.loot_rng), so its state and the Lucky 7 module count at that moment.
+## States: PROTOTYPE one crate a room, bits or a heart only; 1.0 up to the max, buffs too;
+## OVERCLOCKED a broken crate also blasts the enemies near it (Tuning.card_crate_blast_*).
 
 const KINDS: Array[String] = ["bits", "heart", "feet", "hands"]
+const ALL := "all"           ## the jackpot: bits, a heart and a buff
+const SCORE := {"bits": 0.0, "feet": 1.0, "hands": 1.0, "heart": 2.0, "all": 3.0}
 
 var broken := 0
+var blasts := 0              ## crates that blew (overclocked)
+var last := ""               ## what the last broken crate held
 var buffs := 0               ## buffs given so far
 var buff := ""               ## the last buff still running ("" none)
 var _nodes: Array[CardCrate] = []
@@ -57,7 +65,12 @@ func _end_buffs() -> void:
 	game.reload_mult = 1.0
 
 
+func on_state_changed() -> void:
+	_show(game.room())
+
+
 ## The crates of `room`: [[col, row, kind, broken]], dealt the first time (fight rooms only).
+## `kind` is "" until the crate breaks (a test or a tool may set it before).
 func crates_of(room: StageRoom) -> Array:
 	var memo := _memo()
 	if memo.has(room.index):
@@ -68,17 +81,11 @@ func crates_of(room: StageRoom) -> Array:
 		var n := RunState.loot_rng.randi_range(1, maxi(1, Tuning.card_crates_max))
 		for i in n:
 			var at := RunState.loot_rng.randi_range(0, 9999)
-			var roll := RunState.loot_rng.randf()
 			if tiles.is_empty():
 				continue
 			var c: Vector2i = tiles.pop_at(at % tiles.size())
 			tiles = tiles.filter(func(t: Vector2i) -> bool: return absi(t.x - c.x) + absi(t.y - c.y) >= 3)
-			var kind := "bits"
-			if roll < Tuning.card_crate_heart:
-				kind = "heart"
-			elif roll < Tuning.card_crate_heart + Tuning.card_crate_buff:
-				kind = "feet" if int(roll * 1000.0) % 2 == 0 else "hands"
-			list.append([c.x, c.y, kind, false])
+			list.append([c.x, c.y, "", false])
 	memo[room.index] = list
 	return list
 
@@ -117,7 +124,7 @@ func _tiles(room: StageRoom) -> Array[Vector2i]:
 func _show(room: StageRoom) -> void:
 	_clear_nodes()
 	var list := crates_of(room)
-	for i in list.size():
+	for i in mini(list.size(), shown_max()):
 		var q: Array = list[i]
 		if bool(q[3]):
 			continue
@@ -127,6 +134,24 @@ func _show(room: StageRoom) -> void:
 		n.position = StageRoom.tile_center(int(q[0]), int(q[1])).round()
 		game.world.add_child(n)
 		_nodes.append(n)
+
+
+## Crates of a room's list that stand (a prototype shows the first one only).
+func shown_max() -> int:
+	return 1 if state == PROTOTYPE else 99
+
+
+## One crate's content, a luck draw on RunState.loot_rng: "bits", "heart", or (1.0 and up) a
+## buff; the jackpot is ALL.
+func content() -> String:
+	var buffs := state >= ONE
+	return String(game.luck_roll(RunState.loot_rng, func(rng: RandomNumberGenerator) -> String:
+		var roll := rng.randf()
+		if roll < Tuning.card_crate_heart:
+			return "heart"
+		if buffs and roll < Tuning.card_crate_heart + Tuning.card_crate_buff:
+			return "feet" if int(roll * 1000.0) % 2 == 0 else "hands"
+		return "bits", func(v: Variant) -> float: return float(SCORE.get(String(v), 0.0)), ALL))
 
 
 ## Crates still standing in the room shown now.
@@ -162,9 +187,21 @@ func break_crate(n: CardCrate) -> void:
 	broken += 1
 	_open_until = RunState.real_time() + 0.6
 	var kind := String(list[n.index][2])
+	if kind == "":
+		kind = content()
+	if state == PROTOTYPE and (kind == "feet" or kind == "hands"):
+		kind = "bits"
+	list[n.index][2] = kind
+	last = kind
 	var at := n.position
 	_nodes.erase(n)
 	n.queue_free()
+	if kind == ALL:
+		# The jackpot: bits and a heart, and the buff a 1.0 crate can hold.
+		kind = "feet" if state >= ONE else "heart"
+		game.drop_bits(at, Tuning.card_crate_bits, 26.0)
+		if state >= ONE:
+			game.drop_heart(at + Vector2(0, 18))
 	game.crate_fx(at, kind)
 	match kind:
 		"heart":
@@ -180,6 +217,10 @@ func break_crate(n: CardCrate) -> void:
 	if kind == "feet" or kind == "hands":
 		buff = kind
 		buffs += 1
+	if state >= OVERCLOCKED:
+		blasts += 1
+		Explosion.blast(at, Tuning.card_crate_blast_radius, Tuning.card_crate_blast_damage, Tuning.card_crate_blast_knockback,
+				&"blast", &"", false)
 
 
 func has_buff(kind: String) -> bool:

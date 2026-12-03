@@ -461,6 +461,7 @@ func test_offers_the_swap_and_the_chip_on_the_floor_are_heard() -> void:
 	await _frames(1)
 	game.take_offer()
 	await _frames(1)
+	await _real(0.12)   # M74: past chip_take's rate limit (the four installs above are that recent)
 	game._on_swap_chosen(0)
 	assert_eq(_n(&"eject"), 1)
 	assert_gt(_n(&"chip_take"), 1)
@@ -495,55 +496,51 @@ func test_the_pack_the_level_and_the_reel_are_heard() -> void:
 	assert_eq(_n(&"pack_ready"), 1, "a pack waits")
 	m.set(&"packs", 2)
 	await _frames(1)
+	# M74: the pack tears open over the player's head and deals bullet-mod cards on the floor:
+	# the lift and the tear, a flick as a card lands, the take, the rattle of one that fizzles.
 	assert_true(m.call(&"open"))
 	await _frames(1)
 	assert_eq(_n(&"pack_rise"), 1)
-	game.panels.time_shift += int(CardPanels.RISE * 1000.0) + 20
-	await wait_process_frames(2)
-	assert_eq(_n(&"pack_shake"), 1)
-	game.panels.time_shift += int((CardPanels.SHAKE_END - CardPanels.RISE) * 1000.0)
-	await wait_process_frames(2)
 	assert_eq(_n(&"pack_rip"), 1, "the tear")
-	assert_eq(_n(&"pack_flip"), 0)
-	await _real(CardPanels.OPEN - CardPanels.SHAKE_END + 0.15)
-	assert_eq(_n(&"pack_flip"), 3, "three cards turn")
-	game.panels.hot = 1
-	await wait_process_frames(2)
-	assert_eq(_n(&"pick_hover"), 1)
-	game.panels.key(_key(KEY_1))
+	assert_eq(game.panels.mode, &"", "no panel")
+	var cards: Array = m.get(&"cards")
+	assert_eq(cards.size(), 1)
+	(cards[0] as ModCard).time_shift = 1000
+	await _frames(1)
+	assert_eq(_n(&"pack_flip"), 1, "the card lands")
+	assert_true(m.call(&"take", cards[0]))
+	await _frames(1)
 	assert_eq(_n(&"pick_take"), 1)
-	await _real(0.4)
 	assert_true(m.call(&"open"))
-	game.panels.skip_open()
-	await wait_process_frames(2)
-	game.panels.picked.emit(-1)
-	assert_eq(_n(&"pick_skip"), 1)
-	await _real(0.4)
-	# Both slots full: the card asks for a slot (the question), then lands.
-	m.set(&"packs", 1)
+	await _frames(1)
+	m.call(&"_fizzle_all")
+	await _frames(1)
+	assert_eq(_n(&"pack_shake"), 1, "a card left on the floor fizzles")
+	# A new weapon into a full hand asks for its slot (the question), Esc keeps the hand.
 	if game.loadout().slots.size() < 2:
 		game.loadout().give(&"shotgun", 1)
-	await _frames(2)
-	assert_true(m.call(&"open"))
-	game.panels.skip_open()
-	await wait_process_frames(2)
 	var asks := _n(&"swap_open")
-	var takes := _n(&"pick_take")
-	game.panels.key(_key(KEY_1))
-	assert_eq(_n(&"swap_open"), asks + 1)
+	game.ask_replace(&"laser", func(_c: Dictionary) -> void: pass)
 	await wait_process_frames(2)
-	game.panels.key(_key(KEY_2))
-	assert_eq(_n(&"pick_take"), takes + 1)
+	assert_eq(_n(&"swap_open"), asks + 1)
+	game.tower.hot_opt = 1
+	await wait_process_frames(2)
+	assert_eq(_n(&"pick_hover"), 1)
+	game.panels.key(_key(KEY_ESCAPE))
+	assert_eq(_n(&"pick_skip"), 1)
 	await _real(0.4)
-	# The level.
+	# The level: its sting as it is given, the snap as the new rank cell lights.
 	game.card.slot_in("level_up")
 	var lv := game.card.module("level_up")
 	lv.set(&"waiting", 1)
 	await _frames(3)
-	assert_eq(game.panels.mode, &"level")
+	assert_eq(game.panels.mode, &"")
 	assert_eq(_n(&"level_sting"), 1)
-	game.panels.key(_key(KEY_3))
+	game.tower.time_shift += int(LevelPop.FLY * 1000.0) + 30
+	await _frames(2)
 	assert_eq(_n(&"level_ok"), 1)
+	game.tower.time_shift += 1000
+	await _frames(1)
 	await _real(0.3)
 	game.loadout().set_weapon(game.loadout().slots[0].def.id, Tuning.card_rank_cap)
 	await _frames(3)
@@ -704,6 +701,8 @@ func test_the_second_batch_of_modules_is_heard() -> void:
 	RunState.invincible = true
 	for id: String in ["teleport", "crates", "champion", "locked_room"]:
 		game.card.slot_in(id)
+	for i in 4:
+		game.card.upgrade(i)   # M74: the blast, a crate's buff are 1.0's
 	await _tower(Tower.IN_TIME + 0.3)
 	assert_eq(_n(&"inst_done_move"), 1, "MOVE has its chord")
 	var side: String = game.room().doors.keys()[0]

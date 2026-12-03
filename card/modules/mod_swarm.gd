@@ -4,13 +4,18 @@ extends CardModule
 ## no draw), each weaker (HP times Tuning.card_swarm_hp, to a whole point). More kills, so more
 ## bits and more of whatever kills feed.
 ## Ejected: rooms come in at their own count again; what the kills gave stays.
+## M74 states: PROTOTYPE as above; 1.0 the extra enemies pay double bits; OVERCLOCKED an extra
+## enemy pops in a small blast when it dies (Tuning.card_swarm_blast_*: it hurts enemies only).
 
 const META := &"card_swarm"
+const EXTRA := &"card_swarm_extra"   ## an enemy this module added
 const NEAR: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1),
 	Vector2i(1, -1), Vector2i(-1, -1), Vector2i(2, 0), Vector2i(0, 2), Vector2i(-2, 0), Vector2i(0, -2)]
 
 var extra := 0               ## enemies it added to the room shown now
 var added := 0               ## ...and in all
+var bonus_bits := 0          ## bits the extras paid on top (1.0)
+var pops := 0                ## extras that popped (overclocked)
 
 
 func on_slot() -> void:
@@ -43,10 +48,26 @@ func on_room_entered(room: StageRoom) -> void:
 			if taken.has(c) or not _floor(room, c):
 				continue
 			taken[c] = true
-			if CardFoes.spawn(String(src[0]), StageRoom.tile_center(c.x, c.y)) != null:
+			var foe := CardFoes.spawn(String(src[0]), StageRoom.tile_center(c.x, c.y))
+			if foe != null:
+				foe.set_meta(EXTRA, true)
 				extra += 1
 				added += 1
 			break
+
+
+func on_enemy_died(enemy: Node) -> void:
+	if not enemy.has_meta(EXTRA) or not (enemy is Node2D):
+		return
+	var at := (enemy as Node2D).global_position
+	enemy.remove_meta(EXTRA)
+	if state >= ONE:
+		bonus_bits += Tuning.card_bits_per_kill
+		game.drop_bits(at, Tuning.card_bits_per_kill, 18.0)
+	if state >= OVERCLOCKED:
+		pops += 1
+		Explosion.blast(at, Tuning.card_swarm_blast_radius, Tuning.card_swarm_blast_damage, Tuning.card_swarm_blast_knockback,
+				&"blast", &"", false)
 
 
 static func _floor(room: StageRoom, c: Vector2i) -> bool:

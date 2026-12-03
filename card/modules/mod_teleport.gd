@@ -5,9 +5,13 @@ extends CardModule
 ## hurts the enemies around. A cooldown, shown on the ring under the player and on the widget.
 ## Ejected: the dash is back.
 ## With another dash-replacing module slotted (Slow motion), the one slotted last owns the key.
+## M74 states: PROTOTYPE the blink only, no blast; 1.0 the blast where the player left;
+## OVERCLOCKED Tuning.card_teleport_charges charges (each cools on its own, one after the other).
 
-var cooldown := 0.0
+var cooldown := 0.0          ## seconds until the next charge is back (0: all are)
+var charges := 1
 var used := 0
+var blasts := 0              ## blasts it left behind (1.0 and up)
 var pressed := false         ## a test or a tool presses it; play reads the dash action
 var last_from := Vector2.ZERO
 var last_to := Vector2.ZERO
@@ -17,8 +21,21 @@ func replaces_dash() -> bool:
 	return true
 
 
-## 0..1: how far it has cooled (1: ready).
+## Charges it holds at most.
+func max_charges() -> int:
+	return maxi(1, Tuning.card_teleport_charges) if state >= OVERCLOCKED else 1
+
+
+func on_state_changed() -> void:
+	charges = mini(charges, max_charges())
+	if charges < max_charges() and cooldown <= 0.0:
+		cooldown = Tuning.card_teleport_cooldown
+
+
+## 0..1: how far it has cooled (1: a blink is ready).
 func ready() -> float:
+	if charges > 0:
+		return 1.0
 	return clampf(1.0 - cooldown / maxf(Tuning.card_teleport_cooldown, 0.001), 0.0, 1.0)
 
 
@@ -27,7 +44,11 @@ func owns_key() -> bool:
 
 
 func tick(delta: float) -> void:
-	cooldown = maxf(0.0, cooldown - delta)
+	if charges < max_charges():
+		cooldown = maxf(0.0, cooldown - delta)
+		if cooldown <= 0.0:
+			charges += 1
+			cooldown = Tuning.card_teleport_cooldown if charges < max_charges() else 0.0
 	var want := pressed or Input.is_action_just_pressed(&"dash")
 	pressed = false
 	if want and owns_key():
@@ -68,7 +89,7 @@ func landing(dir: Vector2) -> Vector2:
 ## One blink (`dir` ZERO: the move input, else the aim). False if it is cooling, has no
 ## direction, or a wall is right there (nothing is spent).
 func blink(dir := Vector2.ZERO) -> bool:
-	if cooldown > 0.0 or not is_instance_valid(game.player):
+	if charges <= 0 or not is_instance_valid(game.player):
 		return false
 	var body := game.player
 	if dir == Vector2.ZERO:
@@ -89,15 +110,21 @@ func blink(dir := Vector2.ZERO) -> bool:
 	var health := Component.find(body, Health) as Health
 	if health != null:
 		health.grant_invulnerability(Tuning.card_teleport_iframes)
-	cooldown = Tuning.card_teleport_cooldown
+	charges -= 1
+	if cooldown <= 0.0:
+		cooldown = Tuning.card_teleport_cooldown
 	used += 1
 	last_from = from
 	last_to = to
-	Explosion.blast(from, Tuning.card_teleport_blast_radius, Tuning.card_teleport_blast_damage,
-			Tuning.card_teleport_blast_knockback, &"blast", &"", false)
+	if state >= ONE:
+		blasts += 1
+		Explosion.blast(from, Tuning.card_teleport_blast_radius, Tuning.card_teleport_blast_damage,
+				Tuning.card_teleport_blast_knockback, &"blast", &"", false)
 	game.blink_fx(from, to)
 	return true
 
 
 func widget_state() -> Dictionary:
-	return {"charges": int(ready() * 3.0 + 0.001), "side": used % 2, "asleep": not owns_key()}
+	var cooled := clampf(1.0 - cooldown / maxf(Tuning.card_teleport_cooldown, 0.001), 0.0, 1.0) if charges < max_charges() else 1.0
+	return {"charges": 3 if charges > 0 else int(cooled * 3.0 + 0.001), "side": used % 2, "asleep": not owns_key(), "held": charges,
+		"max": max_charges()}

@@ -48,6 +48,14 @@ var mag_bonus := 0
 ## weapon whose def has none (0: none, exactly the old weapon). Runtime only, never saved.
 var card_mag := 0
 var card_reload_s := 0.0
+## M74 (the Infinite ammo module): no round is spent and nothing reloads while it is true.
+## Runtime only, never saved. false: exactly the old weapon.
+var card_endless := false
+## M74 (the Booster's bullet-mod cards, CardBullets): the mods on this gun, oldest first:
+## [{id: String, gold: bool}]. They belong to this Weapon object (replacing the weapon loses
+## them). `card_mag_scale`: the big magazine's share of extra rounds (0.0: none). Runtime only.
+var card_mods: Array[Dictionary] = []
+var card_mag_scale := 0.0
 
 ## M50.4b: the field each item role scales when the def names none.
 const DEFAULT_FIELDS := {&"haste": &"cooldown", &"might": &"damage", &"area": &"blast_radius"}
@@ -64,9 +72,12 @@ func _init(p_def: WeaponDef = null, p_rank := 1, p_curve: StringName = &"classic
 
 ## M68: the rounds in a full load (the def's magazine plus the run's bonus).
 func magazine() -> int:
+	var n := 0
 	if def != null and def.magazine <= 0 and card_mag > 0:
-		return card_mag
-	return def.magazine + mag_bonus if def != null and def.magazine > 0 else 0
+		n = card_mag
+	elif def != null and def.magazine > 0:
+		n = def.magazine + mag_bonus
+	return n + roundi(n * card_mag_scale) if card_mag_scale > 0.0 else n
 
 
 func deep() -> bool:
@@ -100,7 +111,7 @@ func reloading() -> bool:
 
 ## M47.6d1: one round spent; the last one starts the reload (reload_s at this rank).
 func spend_round() -> void:
-	if not has_magazine():
+	if not has_magazine() or card_endless:
 		return
 	mag_left = maxi(0, mag_left - 1)
 	if mag_left == 0:
@@ -115,7 +126,7 @@ func reload_seconds() -> float:
 ## M71b: the reload begins (the last round spent, or the Time-reload module's R on a load that
 ## is not full). False when there is no magazine, it is full, or it already reloads.
 func start_reload() -> bool:
-	if not has_magazine() or reloading() or mag_left >= magazine():
+	if not has_magazine() or reloading() or mag_left >= magazine() or card_endless:
 		return false
 	mag_left = 0
 	reload_left = reload_seconds()

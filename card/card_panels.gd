@@ -1,9 +1,11 @@
 class_name CardPanels
 extends Node2D
 ## M71b (PLAN 0.16): the two panels that stop the game (art px; its origin is the art frame's):
-## the pick (a pack's or a level's cards: 1-3 or a click) and the swap on a full card (pick the
+## the pick (cards: 1-3 or a click) and the swap on a full card (pick the
 ## bay that gives up its module: 1-4 or up / down, then confirm; cancel keeps the card), with
 ## the lose / gain panel in icons. The game owns the pause and what a choice does.
+## M74: a level is no choice any more (the level mode is gone) and a pack no longer opens a
+## pick; what the run still uses here is the swap and "replace" (a new weapon asks for a slot).
 
 signal picked(index: int)        ## a pack card or a level option (-1: the pack was skipped)
 signal replaced(slot: int)       ## the weapon slot a new weapon takes (-1: skipped)
@@ -25,7 +27,7 @@ const OPEN := TEAR_END + FLIP_STEP * 2.0 + FLIP
 const PLAIN_FADE := 0.15
 const LEAVE := 0.24
 
-var mode := &""              ## &"", &"pick" (a pack), &"replace", &"level", &"swap"
+var mode := &""              ## &"", &"pick" (cards), &"replace", &"swap"
 var title := ""
 var cards: Array[Dictionary] = []   ## the pack's cards, as KitCard.pick_card reads them
 var hot := -1                ## the card under the cursor
@@ -34,13 +36,6 @@ var lose := {}
 var gain := {}
 var pair := false
 var view := Rect2()          ## the room on the art frame (the panels sit in it)
-var level_keys := {}         ## a level's keys: 0 / 1 (the weapon cards), 2 (the tile) -> option index
-var pop_at := Vector2.ZERO   ## the "LEVEL" pop's place (art px, over the player)
-## M71c.2: a level's third answer (key 3) sits in the game view under the hearts: "hp" /
-## "boost" ("" none), its top-left on the art frame, the cursor on it.
-var tile := ""
-var tile_at := Vector2.ZERO
-var tile_hot := false
 var held: Dictionary = {}    ## the card waiting for its slot (&"replace")
 var time_shift := 0          ## msec added to the panel's clock (tests)
 var _opened := 0
@@ -77,16 +72,6 @@ func open_replace(c: Dictionary) -> void:
 	queue_redraw()
 
 
-func open_level(p_title: String, keys: Dictionary, at: Vector2) -> void:
-	mode = &"level"
-	title = p_title
-	level_keys = keys
-	pop_at = at
-	_left = []
-	_opened = _now()
-	queue_redraw()
-
-
 func open_swap(p_sel: int) -> void:
 	mode = &"swap"
 	sel = p_sel
@@ -98,9 +83,6 @@ func close() -> void:
 	mode = &""
 	cards = []
 	held = {}
-	level_keys = {}
-	tile = ""
-	tile_hot = false
 	queue_redraw()
 
 
@@ -163,17 +145,8 @@ func card_rect(i: int) -> Rect2:
 	return Rect2(roundf(view.position.x + (view.size.x - total) / 2.0 + i * (w + gap)), roundf(view.position.y + (view.size.y - hh - 14.0) / 2.0), w, hh)
 
 
-func tile_rect() -> Rect2:
-	return Rect2(tile_at, Vector2(KitCard.TILE))
-
-
 ## The cursor moved to `p` (art px): the card under it.
 func hover(p: Vector2) -> void:
-	if mode == &"level":
-		var over := tile != "" and tile_rect().has_point(p)
-		if over != tile_hot:
-			tile_hot = over
-			queue_redraw()
 	if mode != &"pick":
 		return
 	var was := hot
@@ -195,9 +168,6 @@ func click(p: Vector2) -> bool:
 			if card_rect(i).has_point(p):
 				picked.emit(i)
 				return true
-	if mode == &"level" and tile != "" and level_keys.has(2) and tile_rect().has_point(p):
-		picked.emit(int(level_keys[2]))
-		return true
 	return false
 
 
@@ -223,12 +193,6 @@ func key(event: InputEventKey) -> bool:
 			KEY_ESCAPE, KEY_BACKSPACE:
 				replaced.emit(-1)
 				return true
-		return false
-	if mode == &"level":
-		var n := event.keycode - KEY_1
-		if level_keys.has(n):
-			picked.emit(int(level_keys[n]))
-			return true
 		return false
 	if mode != &"swap":
 		return false
@@ -258,7 +222,7 @@ func _process(_delta: float) -> void:
 	if not _left.is_empty() and not leaving():
 		_left = []
 		queue_redraw()
-	if mode == &"pick" or mode == &"level" or mode == &"replace" or not _left.is_empty():
+	if mode == &"pick" or mode == &"replace" or not _left.is_empty():
 		queue_redraw()
 
 
@@ -347,17 +311,6 @@ func _draw() -> void:
 		_draw_leaving()
 		return
 	if mode == &"":
-		return
-	if mode == &"level":
-		# No veil, no cards: only the word over the player (it rises a little as it appears).
-		var lv := KitArt.tex_of("leveltitle|" + title, func() -> KitBuf:
-			return KitArt.text_buf(title, KitArt.c("gold", 4), true, null, KitArt.ink()))
-		var u := 1.0 if SaveGame.reduce_flashing() else clampf(since_open() / 0.18, 0.0, 1.0)
-		draw_texture(lv, (pop_at - Vector2(lv.get_width() / 2.0, 30.0 + 6.0 * u)).round(), Color(1, 1, 1, u))
-		if tile != "":
-			var kind := tile
-			var is_hot := tile_hot
-			draw_texture(KitArt.tex_of("leveltile|%s|%d" % [kind, int(is_hot)], func() -> KitBuf: return KitCard.level_tile(kind, is_hot)), tile_at)
 		return
 	draw_rect(view, KitArt.alpha(KitArt.c("ink", 0), 0.6))
 	if mode == &"pick":

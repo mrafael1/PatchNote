@@ -1,8 +1,11 @@
 extends CardModule
 ## GOLD (RISK): every enemy turns gold and tougher; each gold kill spins the one reel for a
-## small reward (RunState.loot_rng): a coin or a gem (bits), a heart, a 7 (the weapon in hand
-## ranks up), or a skull (nothing).
-## Ejected: enemies come in plain again and no reel turns; the bits, hearts and ranks stay.
+## small reward (a luck draw: CardGame.luck_roll on RunState.loot_rng): a coin or a gem (bits),
+## a heart, a 7 (M74: Tuning.card_gold_seven_bits bits; it no longer ranks a weapon up), or a
+## skull (nothing).
+## Ejected: enemies come in plain again and no reel turns; the bits and hearts stay.
+## M74 states: PROTOTYPE the reel as it was; 1.0 fewer skulls; OVERCLOCKED no skull (the coin
+## takes their places on the strip: Tuning.card_gold_skull*).
 
 const COIN := 0
 const SEVEN := 1
@@ -10,8 +13,10 @@ const GEM := 2
 const HEART := 3
 const SKULL := 4
 const META := &"card_gold"
-## The reel's strip, out of 100.
+## The reel's strip, out of 100, at the prototype's skull count (odds() is the live strip).
 const ODDS := [[COIN, 45], [GEM, 18], [HEART, 10], [SEVEN, 5], [SKULL, 22]]
+## How good a symbol is (the luck draw keeps the better of two).
+const SCORE := {SKULL: 0.0, COIN: 1.0, GEM: 2.0, HEART: 3.0, SEVEN: 4.0}
 
 var spins := 0
 var paid := 0
@@ -53,15 +58,26 @@ func on_kill(enemy: Node, _info: DamageInfo) -> void:
 			game.reel_pop((enemy as Node2D).global_position, got, label_of(got))
 
 
+## The strip at this module's state: the skulls it loses become coins.
+func odds() -> Array:
+	var skulls: int = [Tuning.card_gold_skull, Tuning.card_gold_skull_1, Tuning.card_gold_skull_2][state]
+	return [[COIN, 45 + 22 - skulls], [GEM, 18], [HEART, 10], [SEVEN, 5], [SKULL, skulls]]
+
+
+## The symbol a roll of 0..99 lands on, on strip `strip`.
+static func symbol(strip: Array, roll: int) -> int:
+	for o: Array in strip:
+		if roll < int(o[1]):
+			return int(o[0])
+		roll -= int(o[1])
+	return COIN
+
+
 ## One turn of the reel: the reward is given now, the widget shows it when the reel stops.
 func spin() -> int:
-	var roll := RunState.loot_rng.randi_range(0, 99)
-	var got := SKULL
-	for o: Array in ODDS:
-		if roll < int(o[1]):
-			got = o[0]
-			break
-		roll -= int(o[1])
+	var strip := odds()
+	var got := int(game.luck_roll(RunState.loot_rng, func(rng: RandomNumberGenerator) -> int: return symbol(strip, rng.randi_range(0, 99)),
+			func(v: Variant) -> float: return float(SCORE[int(v)]), SEVEN, SKULL))
 	spins += 1
 	last = got
 	results.append(got)
@@ -74,9 +90,7 @@ func spin() -> int:
 		HEART:
 			game.heal_heart()
 		SEVEN:
-			var w := game.loadout().current()
-			if w != null:
-				game.loadout().upgrade(w.def.id)
+			game.bits += Tuning.card_gold_seven_bits
 	if got != SKULL:
 		paid += 1
 	return got
@@ -89,7 +103,9 @@ static func label_of(got: int) -> String:
 			return "+%d" % Tuning.card_gold_bits
 		GEM:
 			return "+%d" % Tuning.card_gold_gem_bits
-		HEART, SEVEN:
+		SEVEN:
+			return "+%d" % Tuning.card_gold_seven_bits
+		HEART:
 			return "+1"
 	return ""
 

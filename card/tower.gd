@@ -71,12 +71,18 @@ var time_shift := 0   ## msec added to the install's clock (tests)
 var _clock := 0
 var _last_msec := -1
 const GILD_TIME := 0.4   ## M71c.1: the sweep over a card that just reached the rank cap
-## M71c.1: a level's choice lives here: {"slots": [bool, bool] (the cards that may rank up),
-## "tile": "hp" / "boost"}; {} none. `replace_on`: a pack's weapon asks for a slot (both cards
-## blink in brackets). `hot_opt`: the option under the cursor (0 / 1 a card, 2 the tile).
-var level_opts := {}
+const STATE_FLASH := 0.6 ## M74: a module that changed state: its bay and pips blink this long
+const RANK_FLASH := 0.45 ## M74: a rank Level-up just gave: its cell blinks this long
+## `replace_on`: a new weapon asks for a slot (both cards blink in brackets). `hot_opt`: the
+## card under the cursor (0 / 1). (M74: a level is no choice any more: no level options here.)
 var replace_on := false
 var hot_opt := -1
+var _state_at := {}      ## M74: bay -> msec its module changed state
+## M74: the terminal's "upgrade a module you choose": the bays that can go up are targets,
+## `choose_sel` the chosen one.
+var choose_on := false
+var choose_sel := -1
+var _rank_at := {}       ## M74: slot -> msec its new rank cell starts to blink
 var _sweep_at := {}      ## slot -> msec a bright band started across the card
 var _was_maxed := {}     ## slot -> its card was gold at the last draw
 var _gild_at := {}       ## slot -> msec the card turned gold
@@ -96,14 +102,40 @@ func bay_chip_at(i: int) -> Vector2:
 	return Vector2(KitTower.W - 22, KitTower.unit_y(i) + 24)
 
 
-## What a point of the tower chooses now: 0 / 1 a weapon card, -1 nothing (M71c.2: the level's
-## tile is in the game view, under the hearts: CardPanels).
+## What a point of the tower chooses now: 0 / 1 a weapon card (a new weapon asks for its
+## slot), -1 nothing.
 func opt_at(p: Vector2) -> int:
 	for i in card_count():
-		if card_rect(i).has_point(p):
-			if replace_on or (not level_opts.is_empty() and bool((level_opts["slots"] as Array)[i])):
-				return i
+		if card_rect(i).has_point(p) and replace_on:
+			return i
 	return -1
+
+
+## M74: bay `i`'s module just changed state (an upgrade): the bay's corners and its pips blink
+## (STATE_FLASH seconds; the tower shakes once). Under reduce_flashing only the pips change.
+func state_flash(i: int) -> void:
+	_state_at[i] = Time.get_ticks_msec()
+	if not SaveGame.reduce_flashing():
+		_shake_until = _now() + int(SHAKE * 1000.0)
+	queue_redraw()
+
+
+## True while bay `i` shows that its module changed state.
+func state_flashing(i: int) -> bool:
+	return (Time.get_ticks_msec() + time_shift - int(_state_at.get(i, -100000))) / 1000.0 < STATE_FLASH
+
+
+## M74: weapon card `i` just gained a rank from Level-up: its newest rank cell blinks, starting
+## `delay_ms` from now (when the pop lands). Nothing blinks under reduce_flashing.
+func rank_flash(i: int, delay_ms := 0) -> void:
+	_rank_at[i] = Time.get_ticks_msec() + delay_ms
+	queue_redraw()
+
+
+## True while card `i`'s newest rank cell blinks.
+func rank_flashing(i: int) -> bool:
+	var since := (Time.get_ticks_msec() + time_shift - int(_rank_at.get(i, -100000))) / 1000.0
+	return since >= 0.0 and since < RANK_FLASH and not SaveGame.reduce_flashing()
 
 
 ## A weapon card just changed (a rank, a new weapon): the seat's snap and a band across it.
@@ -139,13 +171,17 @@ func bay_count() -> int:
 
 
 ## What a card slot shows: {id, active, rank, rounds, max_rounds} or {} when the slot is empty.
+## M74: `mods` (the gun's bullet mods: [[id, gold]], oldest first), `endless` (Infinite ammo).
 func card(i: int) -> Dictionary:
 	if loadout == null or i < 0 or i >= loadout.slots.size():
 		return {}
 	var w := loadout.slots[i]
 	var cap := loadout.rank_cap if loadout.rank_cap > 0 else Loadout.MAX_RANK
-	return {"id": String(w.def.id), "active": i == loadout.active, "rank": w.rank, "pips": cap, "maxed": w.rank >= cap,
-		"rounds": w.mag_left if w.has_magazine() else 0, "max_rounds": w.magazine()}
+	var mods: Array = []
+	for m in w.card_mods:
+		mods.append([String(m["id"]), bool(m["gold"])])
+	return {"id": String(w.def.id), "active": i == loadout.active, "rank": w.rank, "pips": maxi(cap, w.rank), "maxed": w.rank >= cap,
+		"rounds": w.mag_left if w.has_magazine() else 0, "max_rounds": w.magazine(), "mods": mods, "endless": w.card_endless}
 
 
 ## The module id whose widget bay `i` shows now ("" none).
@@ -196,8 +232,8 @@ func _on_slotted(index: int, _id: String) -> void:
 
 
 func _on_ejected(index: int, id: String) -> void:
-	_anims[index] = {"out": {"id": id, "tag": CardModules.tag_of(id)}, "t0": _now(), "into": false,
-		"plain": SaveGame.reduce_flashing(), "seated": true}
+	_anims[index] = {"out": {"id": id, "tag": CardModules.tag_of(id), "state": game_card.out_state if game_card != null else 0},
+		"t0": _now(), "into": false, "plain": SaveGame.reduce_flashing(), "seated": true}
 
 
 ## The install's clock, msec: real time, but a slow frame counts 50 ms at most (the first
@@ -316,12 +352,27 @@ func _draw_weapons(t: float) -> void:
 			var tex := KitArt.tex_of("card|%s|%d|%d|%d|%d|%d|%d|%d|%d" % [id, int(active), i, int(c["rank"]), int(bob), rounds, max_rounds, pips, int(maxed)], func() -> KitBuf:
 				return KitTower.weapon_card(id, active, i + 1, int(c["rank"]), rounds, max_rounds, bob, pips, maxed))
 			var at := Vector2(KitTower.CARD_X[i] - KitTower.CARD_PAD.x, KitTower.CARD_Y - KitTower.CARD_PAD.y)
-			var asked := not level_opts.is_empty() and bool((level_opts["slots"] as Array)[i])
-			if asked:
-				at.y -= 2.0   # the card lifts: it is an answer
 			draw_texture(tex, at)
-			if asked or replace_on:
-				_draw_ask(i, at + Vector2(KitTower.CARD_PAD.x, KitTower.CARD_PAD.y + (0 if active else 2)), int(c["rank"]), pips, t, asked)
+			var face := at + Vector2(KitTower.CARD_PAD.x, KitTower.CARD_PAD.y + (0 if active else 2))
+			# M74: the gun's bullet mods, small tiles in the window's top-right corner.
+			var mods: Array = c.get("mods", [])
+			for j in mods.size():
+				var mid := String(mods[j][0])
+				var mgold := bool(mods[j][1])
+				draw_texture(KitArt.tex_of("modtile|%s|%d" % [mid, int(mgold)], func() -> KitBuf: return KitCard.mod_tile(mid, mgold)),
+						face + Vector2(KitTower.CARD_W - 12 - j * 10, 3))
+			if bool(c.get("endless", false)):
+				# M74 (Infinite ammo): the tray shows the infinity mark, not a count.
+				draw_texture(KitArt.tex_of("endless_tray", func() -> KitBuf: return KitCard.endless_tray()), face + Vector2(4, KitTower.CARD_H - 12),
+						Color.WHITE if active else Color(1, 1, 1, 0.7))
+			if rank_flashing(i) and int(c["rank"]) > 0 and int(Time.get_ticks_msec() / 60.0) % 2 == 0:
+				# M74: the rank cell Level-up just gave blinks.
+				var pw := 9 if pips <= 3 else 7
+				draw_rect(Rect2(face + Vector2(5 + (int(c["rank"]) - 1) * pw, KitTower.CARD_H - 26 + 8), Vector2(pw - 3, 3)), Color.WHITE)
+			if rank_flashing(i):
+				queue_redraw.call_deferred()
+			if replace_on:
+				_draw_ask(i, face, t)
 			# The gilding: the moment a card turns gold a bright band sweeps across it once.
 			if maxed and not bool(_was_maxed.get(i, false)):
 				_gild_at[i] = Time.get_ticks_msec()
@@ -337,21 +388,16 @@ func _draw_weapons(t: float) -> void:
 				queue_redraw.call_deferred()
 
 
-## A card that is an answer (a level's rank-up, a pack's replace): its key lit, a bright frame
-## under the cursor, the next pip blinking (a level) or brackets blinking (a replace).
-func _draw_ask(i: int, at: Vector2, rank: int, pips: int, t: float, level: bool) -> void:
+## A card that is an answer (a new weapon's slot): its key lit, a bright frame under the
+## cursor, brackets blinking.
+func _draw_ask(i: int, at: Vector2, t: float) -> void:
 	var w := KitTower.CARD_W
 	var h := KitTower.CARD_H
 	var on := int(t * 5.0) % 2 == 0 or SaveGame.reduce_flashing()
 	if hot_opt == i:
 		for q: Rect2 in [Rect2(-1, -1, w + 2, 1), Rect2(-1, h, w + 2, 1), Rect2(-1, 0, 1, h), Rect2(w, 0, 1, h)]:
 			draw_rect(Rect2(at + q.position, q.size), Color.WHITE)
-	if level:
-		if rank < pips:
-			# The pip on offer: always lit, pulsing between two mints.
-			var pw := 9 if pips <= 3 else 7
-			draw_rect(Rect2(at + Vector2(5 + rank * pw, h - 26 + 8), Vector2(pw - 3, 3)), KitArt.c("mint", 4 if on else 2))
-	elif on:
+	if on:
 		for q: Rect2 in [Rect2(-2, -2, 6, 2), Rect2(-2, -2, 2, 6), Rect2(w - 4, -2, 6, 2), Rect2(w, -2, 2, 6),
 				Rect2(-2, h, 6, 2), Rect2(-2, h - 4, 2, 6), Rect2(w - 4, h, 6, 2), Rect2(w, h - 4, 2, 6)]:
 			draw_rect(Rect2(at + q.position, q.size), KitArt.c("gold", 4))
@@ -360,14 +406,14 @@ func _draw_ask(i: int, at: Vector2, rank: int, pips: int, t: float, level: bool)
 
 
 ## A bay's frame, cached (a texture made inside _draw would be freed before it is drawn).
-static func _bay_tex(id: String, tag: String, n: int, lift: int, mark: String, blink: bool) -> Texture2D:
-	return KitArt.tex_of("bay|%s|%d|%d|%s|%d" % [id, n, lift, mark, int(blink)], func() -> KitBuf:
-		return KitCard.bay_with_chip(id, tag, n, lift, mark, blink))
+static func _bay_tex(id: String, tag: String, n: int, lift: int, mark: String, blink: bool, state := 0) -> Texture2D:
+	return KitArt.tex_of("bay|%s|%d|%d|%s|%d|%d" % [id, n, lift, mark, int(blink), state], func() -> KitBuf:
+		return KitCard.bay_with_chip(id, tag, n, lift, mark, blink, state))
 
 
-static func _chip_tex(id: String, turn: int) -> Texture2D:
-	return KitArt.tex_of("chipfly|%s|%d" % [id, turn], func() -> KitBuf:
-		var b := KitCard.chip(id, CardModules.tag_of(id))
+static func _chip_tex(id: String, turn: int, state := 0) -> Texture2D:
+	return KitArt.tex_of("chipfly|%s|%d|%d" % [id, turn, state], func() -> KitBuf:
+		var b := KitCard.chip(id, CardModules.tag_of(id), state)
 		for i in posmod(turn, 4):
 			b = b.rot90()
 		return b.outlined(KitArt.ink()))
@@ -392,7 +438,7 @@ func _draw_flight(i: int) -> void:
 		var v := (u - 0.23) / 0.77
 		var plain := bool(a["plain"])
 		var at := seat + Vector2(-8, -8) + Vector2(-30.0 * v, -18.0 * sin(v * PI * 0.6) + 46.0 * v * v)
-		var tex := _chip_tex(String(old["id"]), 0 if plain else int(v * 5.0))
+		var tex := _chip_tex(String(old["id"]), 0 if plain else int(v * 5.0), int(old.get("state", 0)))
 		draw_texture(tex, at.round(), Color(1, 1, 1, 1.0 - v) if plain else Color.WHITE)
 		if not plain:
 			var gd: Color = KitCard.tag_ramp(String(old["tag"]))[4]
@@ -416,7 +462,7 @@ func _draw_flight(i: int) -> void:
 		for s in range(1, 5):
 			var back := fly_pos(from, seat, maxf(0.0, u2 - s * 0.07)) + Vector2(10, 12)
 			draw_rect(Rect2(back.round(), Vector2(3, 3) if s < 3 else Vector2(2, 2)), Color.WHITE if s == 1 else col)
-	draw_texture(_chip_tex(m.id, 0), (at2 - Vector2(1, 1)).round())
+	draw_texture(_chip_tex(m.id, 0, m.state), (at2 - Vector2(1, 1)).round())
 
 
 func _draw_unit(i: int, t: float) -> void:
@@ -431,6 +477,8 @@ func _draw_unit(i: int, t: float) -> void:
 	var blink := int(t * 3.0) % 2 == 1
 	if mark == "" and preview != "" and game_card.full():
 		mark = "swap"
+	if choose_on and m != null and m.state < CardModule.OVERCLOCKED:
+		mark = "hl" if i == choose_sel else "swap"
 	# Leaving: the old widget powers down and folds; its chip lifts, then _draw_flight throws it.
 	if a.has("out") and _elapsed(a) < OUT_TIME:
 		var old: Dictionary = a["out"]
@@ -446,7 +494,7 @@ func _draw_unit(i: int, t: float) -> void:
 			if not bool(a["plain"]) and rows < KitCard.WH:
 				draw_rect(Rect2(mount.position.x, mount.position.y + top, KitCard.WW, 1), KitCard.tag_ramp(String(old["tag"]))[3])
 		if u < 0.23:
-			draw_texture(_bay_tex(old_id, String(old["tag"]), i, roundi(u / 0.23 * 8.0), "", false), bay_at_px)
+			draw_texture(_bay_tex(old_id, String(old["tag"]), i, roundi(u / 0.23 * 8.0), "", false, int(old.get("state", 0))), bay_at_px)
 		return
 	if m == null:
 		_anims.erase(i)
@@ -472,7 +520,18 @@ func _draw_unit(i: int, t: float) -> void:
 		return   # the chip is in the air
 	# The chip in its bay: pressed 1 px as it snaps in.
 	var snap := 1 if not plain and since < FLY + 0.07 else 0
-	draw_texture(_bay_tex(m.id, m.tag, i, 0, mark, blink), bay_at_px + Vector2(0, snap))
+	# M74: its state changed: the bay's corners blink white for a moment.
+	var changed := state_flashing(i) and not SaveGame.reduce_flashing()
+	if changed and mark == "":
+		mark = "hl" if int(Time.get_ticks_msec() / 80.0) % 2 == 0 else ""
+	draw_texture(_bay_tex(m.id, m.tag, i, 0, mark, blink, m.state), bay_at_px + Vector2(0, snap))
+	# M74: the state, as pips under the bay (1 orange, 2 mint, 3 gold).
+	var st := m.state
+	var pips_lit := changed and int(Time.get_ticks_msec() / 80.0) % 2 == 1
+	draw_texture(KitArt.tex_of("statepips|%d|%d" % [st, int(pips_lit)], func() -> KitBuf: return KitCard.state_pips(st, pips_lit)),
+			Vector2(bay.position.x + 1, bay.end.y + 2))
+	if state_flashing(i):
+		queue_redraw.call_deferred()
 	if not plain and since < SPARKS_END:
 		var u := (since - FLY) / (SPARKS_END - FLY)
 		for s in 6:
