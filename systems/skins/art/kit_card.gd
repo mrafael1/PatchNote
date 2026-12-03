@@ -9,7 +9,9 @@ extends RefCounted
 const WW := 64
 const WH := 44
 const CHIP := Vector2i(22, 26)
-const RANK_PIPS := 3        ## M71c: a weapon's rank pips, the card run's rank cap (Loadout.MAX_RANK)
+const PICK_W := 54          ## M71c.1: a pick card (its key cap sits under it)
+const PICK_H := 60
+const RANK_PIPS := 5        ## M71c: a weapon's rank pips, the card run's rank cap (Loadout.MAX_RANK)
 ## Tag -> the palette ramp its chips and name cards wear.
 const TAGS := {"LOOT": "gold", "FORGE": "orange", "CONTROL": "cyan", "TIME": "violet", "MOVE": "lime", "RISK": "red",
 	"MAP": "bone", "CHAOS": "magenta"}
@@ -58,15 +60,24 @@ static func _grid_s(g: KitBuf, rows: Array, map: Dictionary, x: int, y: int, s: 
 				g.rect(x + i * s, y + j * s, s, s, map[row[i]])
 
 
-## A key cap (10 x 12) with its letter.
+## A key cap (9 x 12) with its letter. M71c.1: the face is 7 x 9 so a 5 x 7 letter sits in its
+## middle with a pixel of cap all round (it used to touch the cap's top).
+const KEY := Vector2i(9, 12)
 static func key(g: KitBuf, x: int, y: int, ch: String, lit: bool) -> void:
-	g.rect(x, y, 10, 12, KitArt.ink()).rect(x + 1, y + 1, 8, 8, KitArt.c("gold", 4) if lit else KitArt.c("bone", 3)).rect(x + 1, y + 1, 8, 1, Color.WHITE)
-	g.rect(x + 1, y + 9, 8, 2, KitArt.c("gold", 1) if lit else KitArt.c("bone", 1)).rect(x + 1, y + 8, 8, 1, KitArt.c("gold", 2) if lit else KitArt.c("bone", 2))
-	KitArt.text(g, ch, x + 5 - KitArt.text_width(ch) / 2, y + 1, KitArt.ink())
+	g.rect(x, y, KEY.x, KEY.y, KitArt.ink()).rect(x + 1, y + 1, 7, 9, KitArt.c("gold", 4) if lit else KitArt.c("bone", 3)).rect(x + 1, y + 1, 7, 1, Color.WHITE)
+	g.rect(x + 1, y + 10, 7, 1, KitArt.c("gold", 1) if lit else KitArt.c("bone", 1)).rect(x + 1, y + 9, 7, 1, KitArt.c("gold", 2) if lit else KitArt.c("bone", 2))
+	var at := key_glyph_at(ch)
+	KitArt.text(g, ch, x + at.x, y + at.y, KitArt.ink())
+
+
+## Where a key cap's letter goes in the cap: centred on the 7 px face, a cap pixel above and
+## below it (the small font's capitals and digits are 7 tall).
+static func key_glyph_at(ch: String) -> Vector2i:
+	return Vector2i(1 + (7 - KitArt.text_width(ch)) / 2, 2)
 
 
 static func key_buf(ch: String, lit: bool) -> KitBuf:
-	var g := KitBuf.new(10, 12)
+	var g := KitBuf.new(KEY.x, KEY.y)
 	key(g, 0, 0, ch, lit)
 	return g
 
@@ -284,6 +295,9 @@ static func _level_up(g: KitBuf, s: Dictionary, t: float) -> void:
 			g.rect(48, sy + 1, 7, 1, KitArt.c("ink", 1))
 	screw(g, 58, 20)
 	screw(g, 58, 38)
+	if bool(s.get("flash", false)):
+		# A level was answered: the bar flashes white end to end as it resets.
+		g.rect(5, 6, 54, 7, Color.WHITE).rect(5, 12, 54, 1, o[4])
 
 
 ## TIME-RELOAD: the rounds, the R key and the timing bar. s: ammo, max, on (reloading), pos
@@ -390,6 +404,9 @@ static func _gold(g: KitBuf, s: Dictionary, t: float) -> void:
 			win.tint(2 + i * 5, (i * 11 + floori(t * 40)) % 26, 1, 6, KitArt.alpha(KitArt.c("ink", 0), 0.22))
 	else:
 		sym(win, sy, 5, 6, 2)
+		if bool(s.get("hit", false)) and floori(t * 10) % 2 == 0:
+			# The result just landed: the window's rim blinks.
+			win.rect(0, 0, 28, 2, gd[4]).rect(0, 28, 28, 2, gd[4]).rect(0, 0, 2, 30, gd[4]).rect(26, 0, 2, 30, gd[4])
 	g.blit(win, wx + 1, wy + 1)
 	g.rect(wx + 1, wy + 1, 28, 4, KitArt.c("bone", 2)).rect(wx + 1, wy + 27, 28, 4, KitArt.c("bone", 2)).rect(wx + 1, wy + 1, 28, 2, KitArt.c("bone", 1)).rect(wx + 1, wy + 29, 28, 2, KitArt.c("bone", 1))
 	for j in 4:
@@ -725,50 +742,116 @@ static func swap_panel(lose: Dictionary, gain: Dictionary, pair: bool) -> KitBuf
 ## "hp", "boost"), gun (a weapon id or ""), from, rank}; `num` its key; `hot` it is under the
 ## cursor.
 static func pick_card(c: Dictionary, num: int, hot: bool) -> KitBuf:
-	var w := 46
-	var h := 60
-	var g := KitBuf.new(w + 4, h + 6)
+	var w := PICK_W
+	var h := PICK_H
+	var g := KitBuf.new(w + 4, h + 8 + KEY.y)
 	var k := KitArt.ink()
 	var x := 2
-	var y := 4
-	g.tint(x + 2, y + 2, w, h, KitArt.SHADE)
-	if hot:
-		g.rect(x - 1, y - 2, w + 2, h + 4, k).rect(x - 2, y - 1, w + 4, h + 2, k).rect(x - 1, y - 1, w + 2, h + 2, KitArt.c("mint", 3))
-	KitArt.panel(g, x, y, w, h, "paper")
+	var y := 3
 	var kind := String(c.get("kind", "upgrade"))
-	var col: Array = KitArt.ramp("cyan") if kind == "upgrade" else (KitArt.ramp("orange") if kind == "new" else KitArt.ramp("red"))
-	g.rect(x + 3, y + 3, w - 6, 24, k).rect(x + 4, y + 4, w - 8, 22, col[1]).rect(x + 4, y + 4, w - 8, 1, col[0])
 	var gun := String(c.get("gun", ""))
+	var col: Array = KitArt.ramp("red")
 	if gun != "":
-		var rows: Array = KitTower.GUNS[KitTower.gun_of(gun)]
-		var gx := x + (w - String(rows[0]).length()) / 2
-		var gy := y + 4 + (22 - rows.size()) / 2
-		var ink_map := {}
-		var map := KitTower._gun_map(false)
-		for key_s: String in map:
-			ink_map[key_s] = k
-		for d: Vector2i in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
-			g.grid(rows, ink_map, gx + d.x, gy + d.y)
-		g.grid(rows, map, gx, gy)
-	elif kind == "hp":
-		heart_icon(g, x + 16, y + 9, 2)
+		col = KitArt.ramp("orange") if gun == "shotgun" else KitArt.ramp(String(KitGuns.HELD[KitGuns.kind_of(gun)]["a"]))
+	elif kind != "hp":
+		col = KitArt.ramp("gold")
+	g.tint(x + 2, y + 2, w, h, KitArt.SHADE)
+	# The frame: ink, then bright when the card is under the cursor.
+	g.rect(x - 1, y, w + 2, h, k).rect(x, y - 1, w, h + 2, k)
+	if hot:
+		g.rect(x, y, w, h, Color.WHITE)
 	else:
-		_grid_s(g, ["..X..", ".XXX.", "XXXXX", "..X..", "..X.."], {"X": KitArt.c("gold", 4)}, x + 16, y + 8, 3)
+		g.rect(x, y, w, h, KitArt.c("bone", 1))
+	g.rect(x + 1, y + 1, w - 2, h - 2, KitArt.c("bone", 3)).rect(x + 1, y + h - 3, w - 2, 2, KitArt.c("bone", 2))
+	# The header strip in the card's colour: the name, nothing more.
+	g.rect(x + 1, y + 1, w - 2, 11, col[2]).rect(x + 1, y + 1, w - 2, 1, col[4]).rect(x + 1, y + 11, w - 2, 1, col[0])
 	var title := String(c.get("title", "")).to_upper()
-	KitArt.text(g, title, x + (w - KitArt.text_width(title)) / 2, y + 30, k)
-	if kind == "upgrade" or kind == "new":
+	KitArt.text(g, title, x + (w - KitArt.text_width(title)) / 2, y + 3, k)
+	# The window and its pictogram.
+	var wy := y + 13
+	var wh := 28
+	g.rect(x + 2, wy, w - 4, wh, k).rect(x + 3, wy + 1, w - 6, wh - 2, col[1]).rect(x + 3, wy + 1, w - 6, 1, col[0])
+	g.rect(x + 3, wy + wh - 6, w - 6, 5, col[0])
+	if gun != "":
+		var art := KitGuns.big(gun)
+		g.blit(art, x + (w - art.w) / 2, wy + (wh - art.h) / 2)
+	elif kind == "hp":
+		heart_icon(g, x + (w - 14) / 2, wy + 7, 2)
+	else:
+		_grid_s(g, ["..X..", ".XXX.", "XXXXX", "..X..", "..X.."], {"X": KitArt.c("gold", 4)}, x + (w - 15) / 2, wy + 6, 3)
+	# Under the window: a new weapon's magazine as rounds; or the rank, before -> after, the
+	# gained pip lit; or the gain in two glyphs.
+	var py := y + h - 13
+	var mag := int(c.get("mag", 0))
+	if mag > 0:
+		var slim := mag > 4
+		var bw := 5 if slim else 8
+		var bx := x + (w - mag * bw + 1) / 2
+		g.rect(bx - 2, py - 1, mag * bw + 3, 10, k).rect(bx - 1, py, mag * bw + 1, 8, KitArt.c("ink", 1))
+		for i in mag:
+			if slim:
+				g.rect(bx + i * bw, py + 1, 4, 6, KitArt.c("gold", 2)).rect(bx + i * bw, py + 1, 1, 6, KitArt.c("gold", 4)).rect(bx + i * bw, py + 1, 4, 2, KitArt.c("orange", 3))
+			else:
+				g.rect(bx + i * bw, py + 1, 7, 6, KitArt.c("red", 2)).rect(bx + i * bw, py + 1, 7, 1, KitArt.c("red", 4)).rect(bx + i * bw, py + 5, 7, 2, KitArt.c("gold", 3))
+		_new_stamp(g, x + w, wy)
+	elif kind == "upgrade" or kind == "new":
 		var from := int(c.get("from", 0))
 		var rank := int(c.get("rank", 1))
-		for i in RANK_PIPS:
+		var pips := int(c.get("pips", RANK_PIPS))
+		var pw := 7 if pips <= 5 else 5
+		var px := x + (w - pips * pw + 1) / 2
+		for i in pips:
 			var on := i < rank
 			var fresh := on and i >= from
-			g.rect(x + 13 + i * 7, y + 41, 6, 5, k).rect(x + 10 + i * 7, y + 42, 4, 3, (KitArt.c("mint", 3) if fresh else KitArt.c("gold", 3)) if on else KitArt.c("ink", 2))
-		var tag := "NEW" if kind == "new" else "RANK UP"
-		KitArt.text(g, tag, x + (w - KitArt.text_width(tag)) / 2, y + 49, col[2] if kind == "new" else KitArt.c("ink", 3))
+			g.rect(px + i * pw, py + (0 if fresh else 1), pw - 1, 7 if fresh else 5, k)
+			g.rect(px + 1 + i * pw, py + (1 if fresh else 2), pw - 3, 5 if fresh else 3,
+					(KitArt.c("mint", 3) if fresh else KitArt.c("gold", 3)) if on else KitArt.c("ink", 2))
+			if on:
+				g.rect(px + 1 + i * pw, py + (1 if fresh else 2), pw - 3, 1, Color.WHITE if fresh else KitArt.c("gold", 4))
+		if kind == "new":
+			_new_stamp(g, x + w, wy)
 	else:
-		var tag2 := "+1 HEART" if kind == "hp" else "+DAMAGE"
-		KitArt.text(g, tag2, x + (w - KitArt.text_width(tag2)) / 2, y + 44, KitArt.c("ink", 3))
-	key(g, x - 2, y - 4, str(num), hot)
+		var gain := "+1"
+		KitArt.text(g, gain, x + (w - KitArt.text_width(gain)) / 2, py - 1, k)
+	# The key, centred under the card (none for a card that is only shown).
+	if num > 0:
+		key(g, x + (w - KEY.x) / 2, y + h + 3, str(num), hot)
+	return g
+
+
+## The stamp on a weapon the hand does not hold yet (its right edge at `xr`).
+static func _new_stamp(g: KitBuf, xr: int, wy: int) -> void:
+	var sw := KitArt.text_width("NEW") + 4
+	g.rect(xr - sw - 1, wy - 2, sw + 2, 12, KitArt.ink()).rect(xr - sw, wy - 1, sw, 10, KitArt.c("red", 3)).rect(xr - sw, wy - 1, sw, 1, KitArt.c("red", 4))
+	KitArt.text(g, "NEW", xr - sw + 2, wy, Color.WHITE)
+
+
+## A pack card's back (the same buffer size as its face).
+static func pick_back() -> KitBuf:
+	var g := KitBuf.new(PICK_W + 4, PICK_H + 8 + KEY.y)
+	var m := KitArt.ramp("magenta")
+	var k := KitArt.ink()
+	g.rect(1, 3, PICK_W + 2, PICK_H, k).rect(2, 2, PICK_W, PICK_H + 2, k).rect(2, 3, PICK_W, PICK_H, m[1]).rect(4, 5, PICK_W - 4, PICK_H - 4, m[2])
+	for j in range(0, PICK_H - 8, 6):
+		for i in range(0, PICK_W - 8, 6):
+			g.rect(6 + i + (3 if (j / 6) % 2 == 1 else 0), 7 + j, 2, 2, m[3])
+	g.rect(PICK_W / 2 + 1, PICK_H / 2 - 5, 2, 14, KitArt.c("gold", 4)).rect(PICK_W / 2 - 4, PICK_H / 2, 12, 3, KitArt.c("gold", 4))
+	return g
+
+
+## M71c.1: the level's third option, under the tower's weapon cards: +1 heart, or +damage.
+const TILE := Vector2i(46, 16)
+static func level_tile(kind: String, hot: bool) -> KitBuf:
+	var g := KitBuf.new(TILE.x, TILE.y)
+	var k := KitArt.ink()
+	g.rect(0, 1, TILE.x, TILE.y - 2, k).rect(1, 0, TILE.x - 2, TILE.y, k)
+	g.rect(1, 1, TILE.x - 2, TILE.y - 2, Color.WHITE if hot else KitArt.c("bone", 1)).rect(2, 2, TILE.x - 4, TILE.y - 4, KitArt.c("bone", 3))
+	key(g, 3, 2, "3", true)
+	if kind == "hp":
+		heart_icon(g, 16, 5, 1)
+	else:
+		g.grid(["..X..", ".XXX.", "XXXXX", "..X..", "..X..", "..X.."], {"X": KitArt.c("gold", 2)}, 17, 5)
+	KitArt.text(g, "+1", 27, 4, k)
 	return g
 
 

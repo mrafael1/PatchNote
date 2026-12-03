@@ -1,8 +1,7 @@
 extends CardModule
 ## BOOSTER (LOOT): kills fill a gauge; a full gauge drops a pack on the stack; F opens one.
-## The pack is the Arcade path's (PackMeter counts, BoosterPack.draw deals: a held weapon's
-## rank-up first, then a new weapon or another rank-up), drawn from RunState.pack_rng.
-## Ejected: the gauge and the waiting packs go; the ranks and weapons it gave stay.
+## The gauge is the Arcade path's (PackMeter counts). M71c.1: a pack deals new weapons only.
+## Ejected: the gauge and the waiting packs go; the weapons it gave stay.
 
 const PackMeter := preload("res://paths/arsenal/pack_meter.gd")
 ## The aimed weapons a pack may deal.
@@ -41,40 +40,52 @@ func on_action(action: StringName) -> void:
 		open()
 
 
-## The pack's cards for the hand as it is now (BoosterPack's dictionaries).
+## M71c.1 (owner 2026-12-03): a pack holds NEW WEAPONS ONLY: up to 3 different weapons of the
+## pool that the hand does not hold, never a rank-up (ranks come from Level-up, the terminal
+## and Gold's seven). Ids sorted as Strings, then shuffled on RunState.pick_rng.
 func deal() -> Array[Dictionary]:
-	var offer := BoosterPack.draw(game.loadout(), PathDB.get_def(&"arsenal"), POOL, {}, RunState.pack_rng, Taste.new())
-	return offer.cards
+	var lo := game.loadout()
+	var ids: Array[String] = []
+	for id in POOL:
+		if lo.held(id) == null:
+			ids.append(String(id))
+	ids.sort()
+	for i in range(ids.size() - 1, 0, -1):
+		var j := RunState.pick_rng.randi_range(0, i)
+		var tmp := ids[i]
+		ids[i] = ids[j]
+		ids[j] = tmp
+	var cards: Array[Dictionary] = []
+	for i in mini(ids.size(), 3):
+		cards.append({"id": StringName(ids[i]), "rank": 1, "from": 0, "kind": &"new"})
+	return cards
 
 
-## Opens the top pack: a pick of its cards. False with no pack or while another panel is up.
+## Opens the top pack: its opening, then a pick of its cards. False with no pack or while
+## another panel is up.
 func open() -> bool:
 	if packs <= 0 or not game.can_pick():
 		return false
 	var cards := deal()
 	if cards.is_empty():
-		cards = [{"id": PickOffer.HP, "rank": 0, "kind": PickOffer.HP}]
+		return false
 	packs -= 1
 	opened += 1
 	game.open_pick("PACK", cards, take)
 	return true
 
 
-## A pack's card taken: a held weapon ranks up; a new one joins the hand, or takes the place of
-## the weapon that is not in hand.
+## A pack's card taken. In an empty slot the weapon arrives at rank 1. With both slots full the
+## player chose the slot ("slot"): the new weapon arrives at the rank of the one it replaces, so
+## a swap never costs ranks.
 func take(c: Dictionary) -> void:
 	var lo := game.loadout()
 	var wid := StringName(c.get("id", &""))
-	match StringName(c.get("kind", &"")):
-		&"upgrade":
-			lo.set_weapon(wid, int(c["rank"]))
-		&"new":
-			if lo.hand_full():
-				lo.replace_slot(1 - lo.active if lo.slots.size() > 1 else 0, wid, int(c["rank"]))
-			else:
-				lo.give(wid, int(c["rank"]))
-		_:
-			game.gain_heart()
+	var slot := int(c.get("slot", -1))
+	if slot >= 0 and slot < lo.slots.size():
+		lo.replace_slot(slot, wid, lo.slots[slot].rank)
+	elif not lo.hand_full():
+		lo.give(wid, 1)
 
 
 func widget_state() -> Dictionary:

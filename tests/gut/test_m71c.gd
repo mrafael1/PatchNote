@@ -139,9 +139,9 @@ func test_minimap_shows_a_special_room_only_once_it_is_seen_and_the_lock() -> vo
 
 
 func test_weapon_cards_and_pick_cards_draw_the_rank_cap() -> void:
-	assert_eq(KitCard.RANK_PIPS, Loadout.MAX_RANK, "three pips for a cap of three")
+	assert_eq(KitCard.RANK_PIPS, Tuning.card_rank_cap, "a pip per rank of the card run's cap")
 	await _boot()
-	assert_eq(int(game.tower.card(0)["pips"]), Loadout.MAX_RANK)
+	assert_eq(int(game.tower.card(0)["pips"]), Tuning.card_rank_cap)
 	assert_ne(KitTower.weapon_card("pistol", true, 1, 1, 6, 6, false, 3).img.get_data(),
 			KitTower.weapon_card("pistol", true, 1, 1, 6, 6, false, 4).img.get_data())
 
@@ -422,7 +422,7 @@ func test_terminal_ranks_cost_more_each_rank_and_stop_at_the_cap() -> void:
 	var t := game.terminal
 	assert_true(t.is_open)
 	var lo := game.loadout()
-	assert_eq(t.rows().size(), lo.slots.size() + 1, "a row per held weapon, and the heart")
+	assert_eq(t.rows().size(), 3, "the pistol, the weapon for the empty slot, the heart")
 	var w := lo.slots[0]
 	assert_eq(w.rank, 1)
 	game.bits = Tuning.card_term_rank_price - 1
@@ -435,15 +435,15 @@ func test_terminal_ranks_cost_more_each_rank_and_stop_at_the_cap() -> void:
 	assert_eq(game.bits, 1000 - Tuning.card_term_rank_price)
 	assert_eq(int(t.rows()[0]["price"]), Tuning.card_term_rank_price * 2, "the next rank costs more")
 	assert_true(t.buy(0))
-	assert_eq(w.rank, Loadout.MAX_RANK)
-	assert_eq(game.bits, 1000 - Tuning.card_term_rank_price * 3)
+	assert_true(t.buy(0))
+	assert_true(t.buy(0))
+	assert_eq(w.rank, Tuning.card_rank_cap, "M71c.1: the card run's cap is 5")
+	assert_eq(game.bits, 1000 - Tuning.card_term_rank_price * (1 + 2 + 3 + 4))
 	assert_eq(int(t.rows()[0]["price"]), -1, "at the cap: nothing to buy")
 	assert_false(t.buy(0))
-	assert_eq(w.rank, Loadout.MAX_RANK, "never past the cap")
-	assert_eq(game.bits, 1000 - Tuning.card_term_rank_price * 3)
-	if lo.slots.size() > 1:
-		assert_true(t.key(_key(KEY_2)), "the keys buy too")
-		assert_eq(lo.slots[1].rank, 2)
+	assert_eq(w.rank, Tuning.card_rank_cap, "never past the cap")
+	assert_eq(game.bits, 1000 - Tuning.card_term_rank_price * 10)
+	assert_true(game.tower.gold_card(0), "the maxed weapon's card is gold")
 
 
 func test_terminal_heal_and_module() -> void:
@@ -550,3 +550,341 @@ func test_the_dev_room_flags() -> void:
 	await _boot(5)
 	assert_eq(game.current, game.stage.start, "no flag: the start room")
 	assert_false(game.dev_room("nowhere"))
+
+
+# --- M71c.1: the held gun, the pistol alone, the pack, the level, the reel ------------------------
+
+var _shots: Array[Node] = []
+
+
+func _on_fired(p: Node) -> void:
+	_shots.append(p)
+
+
+func test_the_gun_art_snaps_to_16_directions_and_the_shot_keeps_the_exact_aim() -> void:
+	await _boot()
+	var kit := game.player.get_node(^"Kit") as KitActor
+	await wait_process_frames(2)
+	_shots = []
+	EventBus.projectile_fired.connect(_on_fired)
+	for angle: float in [0.37, 2.9, -1.33]:
+		var aim := Vector2.from_angle(angle)
+		assert_eq(kit.gun, "pistol", "the weapon in hand is drawn apart from the body")
+		kit.aim = aim   # what the game copies from the input every frame
+		var idx := kit.gun_index()
+		assert_eq(idx, KitGuns.dir_index(aim))
+		assert_gt(absf(angle_difference(KitGuns.dir_of(idx).angle(), angle)), 0.01, "the art is snapped: not the aim's angle")
+		assert_lt(absf(angle_difference(KitGuns.dir_of(idx).angle(), angle)), TAU / 32.0 + 0.001, "to the nearest of 16")
+		assert_lt((kit.gun_tip() - aim * kit.gun_out()).length(), kit.px, "the barrel's tip sits on the aim line, to the art pixel")
+		assert_gt(kit.gun_out(), 30.0, "held out of the body's silhouette")
+		var w := game.loadout().current()
+		w.ready_in = 0.0
+		var n := _shots.size()
+		assert_true(game.loadout().try_fire(aim))
+		assert_eq(_shots.size(), n + 1)
+		var shot := _shots[n] as Node2D
+		var vel: Vector2 = shot.get(&"velocity")
+		assert_almost_eq(vel.angle(), angle, 0.0001, "the shot flies along the exact aim")
+		var off := shot.global_position - game.player.global_position
+		assert_almost_eq(off.normalized().cross(aim), 0.0, 0.001, "and is born on the aim line")
+		assert_almost_eq(off.length(), 26.0, 1.5, "near the muzzle (Shooter's offset, unchanged)")
+		assert_lt(off.length(), kit.gun_out() + 0.1, "never ahead of the barrel")
+	EventBus.projectile_fired.disconnect(_on_fired)
+
+
+func test_held_guns_are_drawn_for_every_weapon_and_never_upside_down() -> void:
+	for id: StringName in [&"pistol", &"shotgun", &"revolver", &"launcher", &"laser"] as Array[StringName]:
+		var kind := KitGuns.kind_of(String(id))
+		assert_eq(kind, String(id), "%s has its own drawing" % id)
+		assert_gt(KitGuns.big(kind).count(), 60, "%s: a card drawing" % id)
+		var seen := {}
+		for i in KitGuns.DIRS:
+			var h := KitGuns.held(kind, i)
+			seen[(h["buf"] as KitBuf).img.get_data()] = true
+			assert_gt((h["buf"] as KitBuf).count(), 20)
+		assert_gt(seen.size(), 12, "%s: the directions differ" % id)
+		# The left half is the right half mirrored.
+		for i: int in [0, 1, 2, 3, 13, 14, 15]:
+			var right := KitGuns.held(kind, i)
+			var left := KitGuns.held(kind, posmod(8 - i, 16))
+			assert_eq((left["buf"] as KitBuf).img.get_data(), (right["buf"] as KitBuf).flip_x().img.get_data(), "%s %d" % [id, i])
+	assert_true(KitGuns.behind(12), "aiming up: the gun is behind the body")
+	assert_false(KitGuns.behind(4))
+	assert_false(KitGuns.behind(0))
+	assert_eq(KitGuns.dir_index(Vector2.RIGHT), 0)
+	assert_eq(KitGuns.dir_index(Vector2.DOWN), 4)
+	assert_eq(KitGuns.dir_index(Vector2.UP), 12)
+
+
+func test_key_cap_letters_are_centred_with_a_pixel_of_cap_above_and_below() -> void:
+	for ch: String in ["F", "R", "S", "E", "Q", "W", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]:
+		var g := KitCard.key_buf(ch, false)
+		assert_eq(Vector2i(g.w, g.h), KitCard.KEY)
+		var lo := Vector2i(99, 99)
+		var hi := Vector2i(-1, -1)
+		for y in range(1, 10):
+			for x in range(1, 8):
+				if g.at(x, y) == KitArt.ink():
+					lo = Vector2i(mini(lo.x, x), mini(lo.y, y))
+					hi = Vector2i(maxi(hi.x, x), maxi(hi.y, y))
+		assert_gt(hi.x, 0, "%s is drawn" % ch)
+		assert_gte(lo.y, 2, "%s: a pixel of cap above" % ch)
+		assert_lte(hi.y, 8, "%s: a pixel of cap below" % ch)
+		assert_gte(lo.x, 2, "%s: a pixel of cap left" % ch)
+		assert_lte(hi.x, 6, "%s: a pixel of cap right" % ch)
+		assert_lte(absi((lo.x - 1) - (7 - hi.x)), 1, "%s is centred" % ch)
+
+
+func test_the_boss_door_threshold_sits_on_the_floor_line() -> void:
+	for th: int in [16, 32]:
+		var b := KitArt._gate(th, "boss")
+		var jamb := b.at(1, th - 1)
+		for x in range(4, 28):
+			assert_eq(b.at(x, th - 1), KitArt.c("gold", 0), "th %d x %d: the threshold reaches the bottom row" % [th, x])
+			assert_eq(b.at(x, th - 4), KitArt.c("gold", 4), "its lit edge")
+		assert_true(jamb.a > 0.0)
+	for side: String in KitArt.SIDES:
+		assert_gt(KitArt.door(side, "boss").count(), 200)
+
+
+func test_a_pack_is_new_weapons_only() -> void:
+	await _boot()
+	game.card.slot_in("booster")
+	var m := game.card.module("booster")
+	var lo := game.loadout()
+	for round_n in 12:
+		if round_n == 4:
+			lo.give(&"laser")
+		if round_n == 8:
+			lo.upgrade(&"pistol")
+		var cards: Array[Dictionary] = m.call(&"deal")
+		assert_eq(cards.size(), 3)
+		var ids := {}
+		for c in cards:
+			assert_eq(String(c["kind"]), "new", "never a rank-up")
+			assert_null(lo.held(c["id"]), "never a held weapon")
+			ids[c["id"]] = true
+		assert_eq(ids.size(), 3, "three different weapons")
+
+
+func test_a_pack_into_a_full_hand_asks_for_the_slot_and_carries_its_rank() -> void:
+	await _boot()
+	game.card.slot_in("booster")
+	var m := game.card.module("booster")
+	var lo := game.loadout()
+	lo.give(&"shotgun")
+	lo.set_weapon(&"shotgun", 3)
+	m.set(&"packs", 3)
+	# The opening: a key during it only ends it.
+	assert_true(m.call(&"open"))
+	assert_true(game.panels.opening())
+	assert_eq(game.panels.phase(), "rise")
+	game.panels.time_shift = 300
+	assert_eq(game.panels.phase(), "shake")
+	game.panels.time_shift = 450
+	assert_eq(game.panels.phase(), "tear")
+	game.panels.time_shift = 600
+	assert_eq(game.panels.phase(), "fan")
+	game.panels.time_shift = 0
+	assert_true(game.panels.key(_key(KEY_1)), "a key skips the opening")
+	assert_false(game.panels.opening())
+	assert_eq(game.panels.mode, &"pick", "and takes nothing")
+	assert_lt(CardPanels.OPEN, 0.85, "the opening is short")
+	# Esc: the pack is spent, the hand is as it was.
+	game.panels.key(_key(KEY_ESCAPE))
+	assert_eq(game.panels.mode, &"")
+	assert_false(get_tree().paused)
+	assert_eq(int(m.get(&"packs")), 2)
+	assert_eq([String(lo.slots[0].def.id), String(lo.slots[1].def.id)], ["pistol", "shotgun"])
+	# Both slots full: the card asks which weapon it replaces.
+	assert_true(m.call(&"open"))
+	game.panels.skip_open()
+	var gun := String(game.panels.cards[1]["gun"])
+	game.panels.key(_key(KEY_2))
+	assert_eq(game.panels.mode, &"replace")
+	assert_true(game.tower.replace_on, "the tower's weapon cards ask")
+	assert_true(get_tree().paused)
+	assert_eq(String(lo.slots[1].def.id), "shotgun", "nothing yet")
+	game.panels.key(_key(KEY_2))
+	assert_eq(game.panels.mode, &"")
+	assert_false(game.tower.replace_on)
+	assert_false(get_tree().paused)
+	assert_eq(String(lo.slots[1].def.id), gun, "slot 2 holds the new weapon")
+	assert_eq(lo.slots[1].rank, 3, "at the rank of the weapon it replaced")
+	assert_eq(String(lo.slots[0].def.id), "pistol")
+	assert_eq(lo.slots[0].rank, 1)
+	# Esc at the slot question: skipped too.
+	assert_true(m.call(&"open"))
+	game.panels.skip_open()
+	game.panels.key(_key(KEY_1))
+	assert_eq(game.panels.mode, &"replace")
+	game.panels.key(_key(KEY_ESCAPE))
+	assert_eq(game.panels.mode, &"")
+	assert_eq([String(lo.slots[0].def.id), String(lo.slots[1].def.id)], ["pistol", gun])
+	assert_eq(int(m.get(&"packs")), 0)
+	# reduce_flashing: no opening, the cards fade in.
+	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = true
+	m.set(&"packs", 1)
+	assert_true(m.call(&"open"))
+	assert_eq(game.panels.phase(), "fade")
+	game.panels.time_shift = 200
+	assert_eq(game.panels.phase(), "")
+	game.panels.time_shift = 0
+	game.panels.skip_open()
+	game.panels.key(_key(KEY_ESCAPE))
+
+
+func test_a_level_ranks_only_the_chosen_weapon_and_never_offers_a_maxed_one() -> void:
+	await _boot()
+	game.card.slot_in("level_up")
+	var m := game.card.module("level_up")
+	var lo := game.loadout()
+	lo.give(&"shotgun")
+	lo.set_weapon(&"pistol", Tuning.card_rank_cap)
+	assert_true(game.tower.gold_card(0), "a maxed weapon's card is gold")
+	assert_false(game.tower.gold_card(1))
+	assert_ne(KitTower.weapon_card("pistol", true, 1, 5, 6, 6, false, 5, true).img.get_data(),
+			KitTower.weapon_card("pistol", true, 1, 5, 6, 6, false, 5, false).img.get_data(), "gold is drawn")
+	var opts: Array[Dictionary] = m.call(&"deal")
+	assert_eq(opts.size(), 2, "the shotgun's rank and the tile")
+	assert_eq(String(opts[0]["id"]), "shotgun")
+	assert_eq(String(opts[1]["kind"]), "hp")
+	m.set(&"waiting", 3)
+	await wait_physics_frames(2)
+	assert_eq(game.panels.mode, &"level")
+	assert_true(get_tree().paused)
+	assert_eq(game.tower.level_opts["slots"], [false, true] as Array[bool])
+	assert_false(game.panels.key(_key(KEY_1)), "the maxed pistol is not an answer")
+	assert_eq(game.panels.mode, &"level")
+	assert_true(game.panels.key(_key(KEY_2)))
+	assert_eq(lo.slots[1].rank, 2, "the chosen weapon ranks up")
+	assert_eq(lo.slots[0].rank, Tuning.card_rank_cap, "the other does not move")
+	assert_true(game.tower.sweeping(1), "the band across its card")
+	assert_true(game.tower.level_opts.is_empty())
+	assert_false(get_tree().paused)
+	# The tile: +1 heart; a click on a card works too.
+	await wait_physics_frames(2)
+	assert_eq(game.panels.mode, &"level", "the next level asks in turn")
+	var h := Component.find(game.player, Health) as Health
+	var max_hp := h.max_hp()
+	assert_eq(game.tower.opt_at(game.tower.tile_rect().get_center()), 2)
+	assert_eq(game.tower.opt_at(game.tower.card_rect(0).get_center()), -1, "the gold card is not clickable")
+	assert_eq(game.tower.opt_at(game.tower.card_rect(1).get_center()), 1)
+	game.panels.key(_key(KEY_3))
+	assert_eq(h.max_hp(), max_hp + 1.0)
+	assert_eq(lo.slots[1].rank, 2)
+	# Everything maxed and the hearts at their cap: it still asks, with the damage tile.
+	lo.set_weapon(&"shotgun", Tuning.card_rank_cap)
+	h.base_max_hp = float(Tuning.card_hearts_cap)
+	opts = m.call(&"deal")
+	assert_eq(opts.size(), 1)
+	assert_eq(String(opts[0]["kind"]), "boost")
+	await wait_physics_frames(2)
+	assert_eq(game.panels.mode, &"level")
+	game.panels.key(_key(KEY_3))
+	assert_eq(lo.boost, 1)
+	assert_eq(lo.slots[1].rank, Tuning.card_rank_cap, "never past the cap")
+	# Gold's seven on a maxed weapon is a no-op, not a crash.
+	assert_false(lo.upgrade(&"pistol"))
+
+
+func test_rank_five_is_the_deep_curve_in_the_card_run_only() -> void:
+	await _boot()
+	var lo := game.loadout()
+	assert_eq(lo.rank_cap, 5)
+	assert_eq(lo.curve, WeaponCurve.DEEP)
+	assert_eq(Loadout.MAX_RANK, 3, "the old game's cap is untouched")
+	var w := lo.slots[0]
+	var base := float(w.value(&"damage"))
+	lo.set_weapon(&"pistol", 2)
+	assert_almost_eq(float(lo.slots[0].value(&"damage")), base, 0.001, "rank 2: a mechanic, no damage")
+	lo.set_weapon(&"pistol", 3)
+	assert_almost_eq(float(lo.slots[0].value(&"damage")), base * 1.5, 0.001, "rank 3: damage x1.5")
+	lo.set_weapon(&"pistol", 5)
+	assert_almost_eq(float(lo.slots[0].value(&"damage")), base * 2.0, 0.001, "rank 5: damage x2")
+	lo.set_weapon(&"pistol", 9)
+	assert_eq(lo.slots[0].rank, 5)
+
+
+func test_the_reel_pops_over_the_kill_and_its_result_goes_where_it_applies() -> void:
+	await _boot()
+	game.card.slot_in("gold")
+	var at := StageRoom.floor_rect().get_center()
+	var coin := game.reel_pop(at, 0, "+3")
+	assert_eq(coin.to, game.hud.position + Vector2(game.hud.bits_at()) + Vector2(8, 5), "bits fly to the count")
+	assert_eq(game.reel_pop(at, 2, "+6").to, coin.to)
+	var heart := game.reel_pop(at, 3, "+1")
+	assert_lt(heart.to.x, coin.to.x, "a heart flies to the hearts")
+	assert_eq(game.reel_pop(at, 1, "+1").to, game.tower.card_rect(game.loadout().active).get_center(), "a seven to the weapon card")
+	assert_eq(coin.phase(), "spin")
+	assert_eq(coin.sym_at(), coin.at + Vector2(0, -14), "over the corpse")
+	coin.time_shift = 450
+	assert_eq(coin.phase(), "hold", "stopped on the result after 0.4 s")
+	coin.time_shift = 650
+	assert_eq(coin.phase(), "fly")
+	coin.time_shift = 2000
+	assert_eq(coin.phase(), "")
+	assert_eq(coin.sym_at(), coin.to)
+	var seven := game.reel_pop(at, 1, "+1")
+	assert_gt(seven.total(), coin.total(), "a rare result holds a moment longer")
+	assert_lt(seven.total(), 1.1, "and is still fast")
+	var skull := game.reel_pop(at, 4, "")
+	skull.time_shift = 2000
+	assert_gt(skull.sym_at().y, skull.at.y - 14.0, "a skull falls where it is")
+	assert_eq(skull.sym_at().x, skull.at.x)
+	var m := game.card.module("gold")
+	assert_eq(m.call(&"label_of", 0), "+%d" % Tuning.card_gold_bits)
+	assert_eq(m.call(&"label_of", 4), "")
+	# A gold kill makes one.
+	var foe := CardFoes.spawn("beetle", at) as Node2D
+	await wait_physics_frames(2)
+	var before := 0
+	for c in game._ui.get_children():
+		before += int(c is ReelPop)
+	var spins := int(m.get(&"spins"))
+	(Component.find(foe, Health) as Health).kill(DamageInfo.make(999.0, &"projectile", &"player", at))
+	await wait_physics_frames(2)
+	var after := 0
+	for c in game._ui.get_children():
+		after += int(c is ReelPop and not c.is_queued_for_deletion())
+	assert_eq(int(m.get(&"spins")), spins + 1)
+	assert_gte(after, 1)
+	assert_true(m.widget_state().has("hit"))
+	assert_almost_eq(Tuning.card_gold_spin_s, ReelPop.SPIN, 0.001, "the widget's reel stops when the room's does")
+
+
+func test_the_terminal_sells_a_second_weapon_and_shows_a_price_too_high() -> void:
+	await _boot(7, "terminal")
+	var t := game.terminal
+	var lo := game.loadout()
+	assert_eq(lo.slots.size(), 1)
+	var rows := t.rows()
+	assert_eq(String(rows[1]["kind"]), "weapon", "slot 2 is empty: a weapon is on sale")
+	var gun := String(rows[1]["gun"])
+	assert_ne(gun, "pistol")
+	assert_eq(int(rows[1]["price"]), Tuning.card_term_weapon_price)
+	game.bits = Tuning.card_term_weapon_price - 1
+	assert_false(t.buy(1))
+	assert_true(t.denied(), "the count flashes")
+	assert_eq(lo.slots.size(), 1)
+	assert_eq(game.bits, Tuning.card_term_weapon_price - 1)
+	game.bits = 100
+	assert_true(t.buy(1))
+	assert_true(t.spending(), "the bits fly to the row")
+	assert_eq(lo.slots.size(), 2)
+	assert_eq(String(lo.slots[1].def.id), gun)
+	assert_eq(lo.slots[1].rank, 1)
+	assert_eq(game.bits, 100 - Tuning.card_term_weapon_price)
+	assert_true("weapon:%s" % gun in t.bought)
+	rows = t.rows()
+	assert_eq([String(rows[0]["kind"]), String(rows[1]["kind"]), String(rows[2]["kind"])], ["rank", "rank", "heal"], "no weapon row with a full hand")
+	# The computer is smaller: the room shows round it.
+	var crt := KitTerm.crt_rect(t.size.x, t.size.y)
+	assert_between(float(crt.size.x) / t.size.x, 0.6, 0.65)
+	assert_lt(float(crt.size.y) / t.size.y, 0.65)
+	assert_gt(KitTerm.FLOOR_H, 60)
+	assert_gt(KitTerm.screen(t.size.x, t.size.y, {"bits": 5, "rows": rows, "module": t.module_state(), "sel": 0, "stage_no": 1}).count(), 1000)
+	for i in t.count():
+		assert_true(Rect2(Vector2.ZERO, Vector2(t.size)).encloses(t.item_rect(i)), "item %d is on the screen" % i)
+	RunState.clear_pauses()
+

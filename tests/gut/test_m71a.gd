@@ -131,15 +131,21 @@ func test_the_game_boots_into_the_card_run_and_leaves_the_save_alone() -> void:
 	assert_true(game.player.has_node(^"Kit"), "the player wears the kit's sprite")
 
 
-func test_two_weapon_slots_pistol_and_shotgun() -> void:
+func test_two_weapon_slots_the_pistol_alone_at_the_start() -> void:
 	await _boot()
 	var loadout := Component.find(game.player, Loadout) as Loadout
 	assert_eq(loadout.max_slots, 2)
-	assert_eq(loadout.slots.size(), 2)
+	# M71c.1: the raw start is the pistol alone; slot 2 is an honest empty card.
+	assert_eq(loadout.slots.size(), 1)
 	assert_eq(loadout.slots[0].def.id, &"pistol")
-	assert_eq(loadout.slots[1].def.id, &"shotgun")
+	assert_eq(loadout.slots[0].rank, 1)
+	assert_true(game.tower.card(1).is_empty(), "slot 2 is empty")
+	assert_gt(KitTower.empty_card(2).count(), 200, "and drawn as an empty seat")
+	assert_ne(KitTower.empty_card(2).img.get_data(), KitTower.weapon_card("pistol", false, 2, 1, 6, 6).img.get_data())
 	assert_eq(loadout.active, 0)
 	assert_true(game.tower.card(0)["active"])
+	loadout.give(&"shotgun")
+	assert_eq(loadout.slots[1].def.id, &"shotgun", "a second weapon takes the empty slot")
 	loadout.select_slot(1)
 	assert_false(game.tower.card(0)["active"], "the tower's cards follow the hand")
 	assert_true(game.tower.card(1)["active"])

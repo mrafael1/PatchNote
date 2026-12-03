@@ -284,8 +284,9 @@ static func _player(f: int) -> KitBuf:
 		"..dddKKKKKKK..",
 		"...cdddddcc..."]
 	var head_hit: Array = head.slice(0, 5) + ["..eedK5KKK5K..", "..eddKK5K5KK..", "..dddKKKKKKK..", "...cdddddcc..."]
-	var body_a := [".DDC334431....", "DC..33443beeeeeC", "....23333bccc..."]
-	var body_b := ["DDDC334431....", "....33443beeeeeC", "....23333bccc..."]
+	# M71c.1: no gun in the sprite: the weapon in hand is KitGuns' (KitActor draws it).
+	var body_a := [".DDC334431....", "DC..33443.....", "....23333....."]
+	var body_b := ["DDDC334431....", "....33443.....", "....23333....."]
 	var legs := {
 		"idle": ["....22.22.....", "...ddd.ddd...."],
 		"a": ["...22...22....", "..dd....ddd..."],
@@ -301,8 +302,8 @@ static func _player(f: int) -> KitBuf:
 		".......dddK5wK5wK.",
 		"CDDC...cddK54K54K.",
 		".CDDDC33ddKKKKKK..",
-		"...CD33344beeeeeC.",
-		"..22233333bccc....",
+		"...CD33344........",
+		"..22233333........",
 		".dd222............"]
 	match f:
 		0:
@@ -660,7 +661,8 @@ static func _gate(th: int, kind: String) -> KitBuf:
 		b.rect(14, th - 10, 4, 1, k).rect(14, th - 8, 2, 1, WHITE).put(17, th - 8, gd[3])
 	if kind == "boss":
 		b.rect(4, gy, 24, gh, r[1]).rect(4, gy, 24, 1, r[3]).rect(4, gy + 1, 1, gh - 1, r[2]).rect(27, gy, 1, gh, r[0]).rect(15, gy, 2, gh, r[0])
-		b.rect(4, th - 4, 24, 2, gd[2]).rect(4, th - 4, 24, 1, gd[4])
+		# M71c.1: the gold threshold sits on the floor line, level with the jambs' feet.
+		b.rect(4, th - 4, 24, 4, gd[2]).rect(4, th - 4, 24, 1, gd[4]).rect(4, th - 1, 24, 1, gd[0])
 		for q: Array in [[6, gy + 2], [24, gy + 2], [6, th - 8], [24, th - 8]]:
 			b.rect(q[0], q[1], 2, 2, gd[3]).put(q[0], q[1], gd[4])
 		b.disc(16, th - 10, 4.6, k).disc(16, th - 10, 3.6, gd[3]).rect(13, th - 13, 3, 1, gd[4]).disc(16, th - 10.6, 1.5, k).rect(15, th - 10, 2, 3, k)

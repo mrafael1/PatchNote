@@ -52,6 +52,11 @@ func room_state(i: int) -> String:
 
 
 ## Where the key-card slot sits (art px, its top-left).
+## The bits' box (M71c.1: the Gold reel's coins fly there).
+func bits_at() -> Vector2i:
+	return Vector2i(HEARTS_AT.x + hearts_max() * 11 + 4, HEARTS_AT.y - 1)
+
+
 func key_at() -> Vector2i:
 	return Vector2i(HEARTS_AT.x + hearts_max() * 11 + 4 + 40, HEARTS_AT.y - 1)
 

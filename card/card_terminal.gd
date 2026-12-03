@@ -12,7 +12,12 @@ extends Node2D
 
 signal deployed
 
-const LINES: Array[String] = ["SCAN DONE. SPEND YOUR BITS.", "RANKED UP.", "PATCHED UP.", "MODULE SEATED.", "NOT ENOUGH BITS."]
+## M71c.1: no text line: a buy sends bits flying from the count to what was bought; a price
+## that is too high flashes the count red.
+const FLY := 0.32
+const DENY := 0.35
+## The weapons the "add weapon" row may sell (the Booster's pool).
+const POOL: Array[String] = ["laser", "launcher", "pistol", "revolver", "shotgun"]
 
 var game: CardGame
 var is_open := false
@@ -22,7 +27,11 @@ var module_sold := false
 var stage_no := 1
 var bought: Array[String] = []   ## what was bought, in order ("rank:pistol", "heal", "module:gold")
 var size := Vector2i(432, 300)
-var _line := 0
+var weapon_id := ""          ## the weapon the "add weapon" row sells while slot 2 is empty
+var _happy := false
+var _deny_at := -100000
+var _fly_at := -100000
+var _fly_to := Vector2.ZERO
 var _tex: Texture2D
 var _key := ""
 var _opened := 0
@@ -46,8 +55,15 @@ func open(p_game: CardGame, rng: RandomNumberGenerator, p_stage_no := 1) -> void
 			cands.append(id)
 	module_id = cands[roll % cands.size()] if not cands.is_empty() else ""
 	module_sold = false
+	# The weapon on sale while a slot is empty: the same draw picks it (no second draw), among
+	# the pool's weapons the hand does not hold, ids in String order.
+	var guns: Array[String] = []
+	for id in POOL:
+		if game.loadout().held(StringName(id)) == null:
+			guns.append(id)
+	weapon_id = guns[(roll / 7) % guns.size()] if not guns.is_empty() else ""
 	sel = 0
-	_line = 0
+	_happy = false
 	is_open = true
 	visible = true
 	_opened = Time.get_ticks_msec()
@@ -83,6 +99,8 @@ func rows() -> Array[Dictionary]:
 		var price := rank_price(w, _cap())
 		out.append({"kind": "rank", "gun": String(w.def.id), "name": String(w.def.id), "rank": w.rank, "cap": _cap(), "price": price,
 			"can": price >= 0 and game.bits >= price})
+	if not lo.hand_full() and weapon_id != "" and lo.held(StringName(weapon_id)) == null:
+		out.append({"kind": "weapon", "gun": weapon_id, "price": Tuning.card_term_weapon_price, "can": game.bits >= Tuning.card_term_weapon_price})
 	var h := _health()
 	var missing := roundi(h.max_hp()) - ceili(h.hp() - 0.001)
 	out.append({"kind": "heal", "hearts": ceili(h.hp() - 0.001), "max": roundi(h.max_hp()), "price": Tuning.card_term_heal_price if missing > 0 else -1,
@@ -124,36 +142,60 @@ func buy(i: int) -> bool:
 		return false
 	var r := list[i]
 	if not bool(r["can"]):
-		_line = 4
+		if int(r["price"]) >= 0:
+			_deny_at = Time.get_ticks_msec()
 		queue_redraw()
 		return false
 	var price := int(r["price"])
-	if String(r["kind"]) == "rank":
+	_spend_to(i)
+	if String(r["kind"]) == "weapon":
+		if not game.loadout().give(StringName(weapon_id), 1):
+			return false
+		game.bits -= price
+		bought.append("weapon:%s" % weapon_id)
+		game.tower.stamp(game.loadout().slots.size() - 1)
+	elif String(r["kind"]) == "rank":
 		var w := game.loadout().slots[i]
 		if not game.loadout().upgrade(w.def.id):
 			return false
 		game.bits -= price
 		bought.append("rank:%s" % w.def.id)
-		_line = 1
+		game.tower.stamp(i)
 	else:
 		game.heal_heart()
 		game.bits -= price
 		bought.append("heal")
-		_line = 2
+	_happy = true
 	queue_redraw()
 	return true
+
+
+## The bits fly from the count to item `i`.
+func _spend_to(i: int) -> void:
+	_fly_at = Time.get_ticks_msec()
+	var r := item_rect(i)
+	_fly_to = Vector2(r.end.x - 30, r.get_center().y) if i < rows().size() else r.get_center()
+
+
+func denied() -> bool:
+	return (Time.get_ticks_msec() - _deny_at) / 1000.0 < DENY
+
+
+func spending() -> bool:
+	return (Time.get_ticks_msec() - _fly_at) / 1000.0 < FLY
 
 
 func _buy_module() -> bool:
 	var st := module_state()
 	if st.is_empty() or module_sold or not bool(st["can"]) or game.card.has(module_id):
-		_line = 4
+		if not st.is_empty() and not module_sold:
+			_deny_at = Time.get_ticks_msec()
 		queue_redraw()
 		return false
 	if game.card.full():
 		game.offer_from_terminal(module_id)   # the swap: the bits go when a bay is chosen
 		return true
-	game.tower.fly_from = Vector2(position) + Vector2(KitTerm.chip_at(size.x))
+	game.tower.fly_from = Vector2(position) + Vector2(KitTerm.chip_at(size.x, size.y))
 	var ok := game.card.slot_in(module_id)
 	game.tower.fly_from = Vector2.ZERO
 	if ok:
@@ -165,8 +207,9 @@ func _buy_module() -> bool:
 func module_paid() -> void:
 	game.bits -= Tuning.card_term_module_price
 	bought.append("module:%s" % module_id)
+	_spend_to(module_index())
 	module_sold = true
-	_line = 3
+	_happy = true
 	queue_redraw()
 
 
@@ -217,25 +260,35 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	if not is_open or game == null:
 		return
-	var st := {"bits": game.bits, "rows": rows(), "module": module_state(), "sel": sel, "stage_no": stage_no, "line": LINES[_line]}
+	var st := {"bits": game.bits, "rows": rows(), "module": module_state(), "sel": sel, "stage_no": stage_no, "deny": denied()}
 	var key_s := str(st) + str(size)
 	if key_s != _key:
 		_key = key_s
 		_tex = KitTerm.screen(size.x, size.y, st).texture()
 	draw_texture(_tex, Vector2.ZERO)
-	# What moves: the scan beam on the pad, the player in it, the mascot watching.
+	# What moves: the scan beam on the pad, the player in it, the mascot watching, the module
+	# floating beside the computer, the bits of a buy.
 	var k := int(Time.get_ticks_msec() / 125.0)
-	var fy := size.y - KitTerm.FLOOR_H
-	var pad := Vector2(54, fy + 26)
+	var plain := SaveGame.reduce_flashing()
+	var pad := Vector2(KitTerm.pad_at(size.x, size.y))
 	var hero := KitArt.tex("player", KitArt.ANIM_PLAYER["idle"][(k >> 2) % 2])
 	draw_texture(hero, pad + Vector2(-roundf(hero.get_width() / 2.0), -hero.get_height() + 2))
-	if not SaveGame.reduce_flashing():
-		var beam := KitArt.alpha(KitArt.c("mint", 3), 0.22)
-		draw_rect(Rect2(pad.x - 17, fy - 3, 34, 28), beam)
-		draw_rect(Rect2(pad.x - 17, fy - 3 + (k * 2) % 26, 34, 1), KitArt.alpha(KitArt.c("mint", 4), 0.7))
-	var blob := KitArt.tex("blob", KitArt.BLOB_THINKING if _line == 0 else KitArt.BLOB_HAPPY)
-	draw_texture(blob, Vector2(110, size.y - 8 - blob.get_height() + (1 if k % 4 == 3 else 0)))
-	if (k >> 1) % 2 == 0:
-		var crt := KitTerm.crt_rect(size.x, size.y)
-		var tw := KitArt.text_width("> " + LINES[_line])
-		draw_rect(Rect2(crt.position.x + 12 + tw, crt.end.y - 14, 4, 7), KitArt.c("mint", 3))
+	if not plain:
+		draw_rect(Rect2(pad.x - 17, pad.y - 30, 34, 30), KitArt.alpha(KitArt.c("mint", 3), 0.2))
+		draw_rect(Rect2(pad.x - 17, pad.y - 30 + (k * 2) % 28, 34, 1), KitArt.alpha(KitArt.c("mint", 4), 0.7))
+	var blob := KitArt.tex("blob", KitArt.BLOB_HAPPY if _happy else KitArt.BLOB_THINKING)
+	draw_texture(blob, Vector2(KitTerm.crt_rect(size.x, size.y).end.x + 20, size.y - 14 - blob.get_height() + (1 if k % 4 == 3 else 0)))
+	if module_id != "" and not module_sold:
+		var id := module_id
+		var chip := KitArt.tex_of("termchip|" + id, func() -> KitBuf: return KitCard.chip(id, CardModules.tag_of(id)).outlined(KitArt.ink()))
+		var bob := 0.0 if plain else roundf(sin(Time.get_ticks_msec() / 320.0) * 2.0)
+		draw_texture(chip, Vector2(KitTerm.chip_at(size.x, size.y)) + Vector2(-1, -1 + bob))
+	if spending() and not plain:
+		var from := Vector2(KitTerm.bits_at(size.x, size.y)) + Vector2(4, 4)
+		var bit := KitArt.tex("bit", 0)
+		for j in 5:
+			var u := clampf(((Time.get_ticks_msec() - _fly_at) / 1000.0 - j * 0.03) / (FLY - 0.12), 0.0, 1.0)
+			if u <= 0.0 or u >= 1.0:
+				continue
+			var p := from.lerp(_fly_to, u * u) + Vector2(0, -sin(u * PI) * (8.0 + j * 2.0))
+			draw_texture(bit, p.round())

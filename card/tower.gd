@@ -70,6 +70,57 @@ var _shake_until := 0
 var time_shift := 0   ## msec added to the install's clock (tests)
 var _clock := 0
 var _last_msec := -1
+const GILD_TIME := 0.4   ## M71c.1: the sweep over a card that just reached the rank cap
+## M71c.1: a level's choice lives here: {"slots": [bool, bool] (the cards that may rank up),
+## "tile": "hp" / "boost"}; {} none. `replace_on`: a pack's weapon asks for a slot (both cards
+## blink in brackets). `hot_opt`: the option under the cursor (0 / 1 a card, 2 the tile).
+var level_opts := {}
+var replace_on := false
+var hot_opt := -1
+var _sweep_at := {}      ## slot -> msec a bright band started across the card
+var _was_maxed := {}     ## slot -> its card was gold at the last draw
+var _gild_at := {}       ## slot -> msec the card turned gold
+
+
+## True while slot `i`'s card is gold (its weapon is at the rank cap).
+func gold_card(i: int) -> bool:
+	return bool(card(i).get("maxed", false))
+
+
+func card_rect(i: int) -> Rect2:
+	return Rect2(KitTower.CARD_X[i], KitTower.CARD_Y, KitTower.CARD_W, KitTower.CARD_H)
+
+
+func tile_rect() -> Rect2:
+	return Rect2((KitTower.W - KitCard.TILE.x) / 2, KitTower.CARD_Y + KitTower.CARD_H + 3, KitCard.TILE.x, KitCard.TILE.y)
+
+
+## What a point of the tower chooses now: 0 / 1 a weapon card, 2 the level's tile, -1 nothing.
+func opt_at(p: Vector2) -> int:
+	if not level_opts.is_empty() and tile_rect().has_point(p):
+		return 2
+	for i in card_count():
+		if card_rect(i).has_point(p):
+			if replace_on or (not level_opts.is_empty() and bool((level_opts["slots"] as Array)[i])):
+				return i
+	return -1
+
+
+## A weapon card just changed (a rank, a new weapon): the seat's snap and a band across it.
+func stamp(i: int) -> void:
+	_sweep_at[i] = Time.get_ticks_msec()
+	if not SaveGame.reduce_flashing():
+		_shake_until = _now() + int(SHAKE * 1000.0)
+
+
+## True while a band sweeps slot `i`'s card.
+func sweeping(i: int) -> bool:
+	return (Time.get_ticks_msec() - int(_sweep_at.get(i, -100000))) / 1000.0 < GILD_TIME
+
+
+## True while the gilding sweep runs over slot `i`.
+func gilding(i: int) -> bool:
+	return gold_card(i) and (Time.get_ticks_msec() - int(_gild_at.get(i, -100000))) / 1000.0 < GILD_TIME
 
 
 func _ready() -> void:
@@ -92,7 +143,8 @@ func card(i: int) -> Dictionary:
 	if loadout == null or i < 0 or i >= loadout.slots.size():
 		return {}
 	var w := loadout.slots[i]
-	return {"id": String(w.def.id), "active": i == loadout.active, "rank": w.rank, "pips": loadout.rank_cap if loadout.rank_cap > 0 else Loadout.MAX_RANK,
+	var cap := loadout.rank_cap if loadout.rank_cap > 0 else Loadout.MAX_RANK
+	return {"id": String(w.def.id), "active": i == loadout.active, "rank": w.rank, "pips": cap, "maxed": w.rank >= cap,
 		"rounds": w.mag_left if w.has_magazine() else 0, "max_rounds": w.magazine()}
 
 
@@ -207,6 +259,10 @@ func _draw() -> void:
 		if maxi(p[0], p[1]) >= KitTower.UNITS:
 			continue
 		_draw_pair(p, t)
+	if not level_opts.is_empty():
+		var kind := String(level_opts.get("tile", "hp"))
+		var is_hot := hot_opt == 2
+		draw_texture(KitArt.tex_of("leveltile|%s|%d" % [kind, int(is_hot)], func() -> KitBuf: return KitCard.level_tile(kind, is_hot)), tile_rect().position)
 	# Above everything: the chips in the air.
 	for i: int in _anims.keys():
 		_draw_flight(i)
@@ -244,7 +300,15 @@ func _draw_weapons(t: float) -> void:
 	for pass_active: bool in [false, true]:
 		for i in card_count():
 			var c := card(i)
-			if c.is_empty() or bool(c["active"]) != pass_active:
+			if c.is_empty():
+				_was_maxed.erase(i)
+				if not pass_active:
+					# M71c.1: an honest empty slot (the raw start holds the pistol only).
+					var n := i + 1
+					draw_texture(KitArt.tex_of("card|empty|%d" % n, func() -> KitBuf: return KitTower.empty_card(n)),
+							Vector2(KitTower.CARD_X[i] - KitTower.CARD_PAD.x, KitTower.CARD_Y - KitTower.CARD_PAD.y))
+				continue
+			if bool(c["active"]) != pass_active:
 				continue
 			var id: String = c["id"]
 			var active: bool = c["active"]
@@ -252,9 +316,51 @@ func _draw_weapons(t: float) -> void:
 			var max_rounds: int = c["max_rounds"]
 			var bob := active and (int(t * 2.0) % 2) == 1
 			var pips: int = c["pips"]
-			var tex := KitArt.tex_of("card|%s|%d|%d|%d|%d|%d|%d|%d" % [id, int(active), i, int(c["rank"]), int(bob), rounds, max_rounds, pips], func() -> KitBuf:
-				return KitTower.weapon_card(id, active, i + 1, int(c["rank"]), rounds, max_rounds, bob, pips))
-			draw_texture(tex, Vector2(KitTower.CARD_X[i] - KitTower.CARD_PAD.x, KitTower.CARD_Y - KitTower.CARD_PAD.y))
+			var maxed: bool = c["maxed"]
+			var tex := KitArt.tex_of("card|%s|%d|%d|%d|%d|%d|%d|%d|%d" % [id, int(active), i, int(c["rank"]), int(bob), rounds, max_rounds, pips, int(maxed)], func() -> KitBuf:
+				return KitTower.weapon_card(id, active, i + 1, int(c["rank"]), rounds, max_rounds, bob, pips, maxed))
+			var at := Vector2(KitTower.CARD_X[i] - KitTower.CARD_PAD.x, KitTower.CARD_Y - KitTower.CARD_PAD.y)
+			var asked := not level_opts.is_empty() and bool((level_opts["slots"] as Array)[i])
+			if asked:
+				at.y -= 2.0   # the card lifts: it is an answer
+			draw_texture(tex, at)
+			if asked or replace_on:
+				_draw_ask(i, at + Vector2(KitTower.CARD_PAD.x, KitTower.CARD_PAD.y + (0 if active else 2)), int(c["rank"]), pips, t, asked)
+			# The gilding: the moment a card turns gold a bright band sweeps across it once.
+			if maxed and not bool(_was_maxed.get(i, false)):
+				_gild_at[i] = Time.get_ticks_msec()
+				_sweep_at[i] = _gild_at[i]
+			_was_maxed[i] = maxed
+			var since := (Time.get_ticks_msec() - int(_sweep_at.get(i, -100000))) / 1000.0
+			if since < GILD_TIME and not SaveGame.reduce_flashing():
+				var bx := roundf(lerpf(-6.0, KitTower.CARD_W + 2.0, since / GILD_TIME))
+				for j in KitTower.CARD_H:
+					var px := KitTower.CARD_PAD.x + bx + (KitTower.CARD_H - j) / 4
+					if px >= KitTower.CARD_PAD.x and px + 3 <= KitTower.CARD_PAD.x + KitTower.CARD_W:
+						draw_rect(Rect2(at + Vector2(px, KitTower.CARD_PAD.y + j + (0 if active else 2)), Vector2(3, 1)), Color(1, 1, 1, 0.7))
+				queue_redraw.call_deferred()
+
+
+## A card that is an answer (a level's rank-up, a pack's replace): its key lit, a bright frame
+## under the cursor, the next pip blinking (a level) or brackets blinking (a replace).
+func _draw_ask(i: int, at: Vector2, rank: int, pips: int, t: float, level: bool) -> void:
+	var w := KitTower.CARD_W
+	var h := KitTower.CARD_H
+	var on := int(t * 5.0) % 2 == 0 or SaveGame.reduce_flashing()
+	if hot_opt == i:
+		for q: Rect2 in [Rect2(-1, -1, w + 2, 1), Rect2(-1, h, w + 2, 1), Rect2(-1, 0, 1, h), Rect2(w, 0, 1, h)]:
+			draw_rect(Rect2(at + q.position, q.size), Color.WHITE)
+	if level:
+		if rank < pips:
+			# The pip on offer: always lit, pulsing between two mints.
+			var pw := 9 if pips <= 3 else 7
+			draw_rect(Rect2(at + Vector2(5 + rank * pw, h - 26 + 8), Vector2(pw - 3, 3)), KitArt.c("mint", 4 if on else 2))
+	elif on:
+		for q: Rect2 in [Rect2(-2, -2, 6, 2), Rect2(-2, -2, 2, 6), Rect2(w - 4, -2, 6, 2), Rect2(w, -2, 2, 6),
+				Rect2(-2, h, 6, 2), Rect2(-2, h - 4, 2, 6), Rect2(w - 4, h, 6, 2), Rect2(w, h - 4, 2, 6)]:
+			draw_rect(Rect2(at + q.position, q.size), KitArt.c("gold", 4))
+	var n := i + 1
+	draw_texture(KitArt.tex_of("askkey|%d" % n, func() -> KitBuf: return KitCard.key_buf(str(n), true)), at + Vector2(-2, -3))
 
 
 ## A bay's frame, cached (a texture made inside _draw would be freed before it is drawn).

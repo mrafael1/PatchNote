@@ -38,6 +38,12 @@ var ammo_jam := false
 var glitch := 0.0
 var hit := Rect2()
 var bar := false
+## M71c.1: the weapon in hand, drawn apart from the body (KitGuns): its id ("" none), the exact
+## aim (the art snaps to 16 directions; the shot does not), the recoil of the last shot.
+const KICK_TIME := 0.09
+var gun := ""
+var aim := Vector2.RIGHT
+var _kick_at := -100000
 var _ammo_was := -1
 var _ammo_kind_was := ""
 var _shot_at := -1000        ## msec: a round left the row
@@ -184,10 +190,15 @@ func _draw() -> void:
 		draw_texture_rect(tex, Rect2(-size / 2.0, size), false)
 		return
 	var at := Vector2(-roundf(size.x / 2.0), ground - size.y + px - lift * px)
+	var armed := mode == &"player" and gun != ""
+	if armed and KitGuns.behind(gun_index()):
+		_draw_gun()
 	if glitch > 0.0:
 		_draw_torn(tex, at)
 	else:
 		draw_texture_rect(tex, Rect2(at, size), false)
+	if armed and not KitGuns.behind(gun_index()):
+		_draw_gun()
 	if bar:
 		var h := Component.find(get_parent(), Health) as Health
 		if h != null and h.hp_ratio < 1.0:
@@ -204,6 +215,45 @@ func _draw() -> void:
 			draw_texture_rect(KitArt.tex("fx_glint", gk), Rect2(at + Vector2(size.x - 2.0 * PX, -3.0 * PX), Vector2(5, 5) * PX), false)
 	if mode == &"player" and ammo_max > 0:
 		_draw_ammo(at.y)
+
+
+## M71c.1: a shot left: the gun kicks back for a moment.
+func kick() -> void:
+	_kick_at = Time.get_ticks_msec()
+
+
+## The direction the gun is drawn in (0..15, KitGuns.dir_index).
+func gun_index() -> int:
+	return KitGuns.dir_index(aim)
+
+
+## From the body's middle to the barrel's tip (world px): the hand held out, then the gun.
+func gun_out() -> float:
+	return KitGuns.reach(gun) * px
+
+
+## Where the barrel's tip is drawn, from the body's middle (world px), without the recoil. It
+## sits on the exact aim line (to the art pixel): the drawing snaps to 16 directions around
+## that point, so a shot leaves the barrel with no sideways step. The shot itself is born on
+## the same line a little inside the barrel (Shooter.muzzle_offset, unchanged).
+func gun_tip() -> Vector2:
+	return (aim.normalized() * KitGuns.reach(gun)).round() * px
+
+
+## The gun's top-left (world px from the body's middle) as it is drawn now.
+func gun_at() -> Vector2:
+	var idx := gun_index()
+	var h := KitGuns.held(gun, idx)
+	var back := Vector2.ZERO
+	var since := (Time.get_ticks_msec() - _kick_at) / 1000.0
+	if since < KICK_TIME and not SaveGame.reduce_flashing():
+		back = (KitGuns.dir_of(idx) * (2.0 if since < KICK_TIME / 2.0 else 1.0)).round()
+	return gun_tip() - (Vector2(h["tip"] as Vector2i) + back) * px
+
+
+func _draw_gun() -> void:
+	var tex := KitGuns.held_tex(gun, gun_index())
+	draw_texture_rect(tex, Rect2(gun_at(), tex.get_size() * px), false)
 
 
 ## M71c: the sprite torn (the boss's glitch): strips of it slide sideways by whole art pixels,

@@ -1,3 +1,18 @@
+# Next playtest: M71c.1, your feedback on the stage (PLAN 6.92)
+
+- **Gun in hand.** The player holds its weapon toward the mouse (16 drawn directions, behind the body when you aim up); shots still go exactly where you aim. Each weapon has its own drawing, the same on the tower.
+- **Pistol only.** You start with the pistol; slot 2 is an empty seat. A second weapon: a Booster pack, or the terminal (40 bits).
+- **Booster (F).** A pack now opens (rise, shake, tear, three cards flip; any key skips) and holds **new weapons only**. 1-3 or click. With two weapons it asks which one to replace (1 / 2 or click its tower card; the new one keeps that rank). Esc: keep your hand.
+- **Level-up.** No cards: "LEVEL" pops over you and the answer is on the tower: 1 or 2 ranks that weapon up, 3 is the heart tile.
+- **Ranks.** Five pips now. A weapon at rank 5 turns its card gold.
+- **Gold.** The reel pops over the kill and its result flies to where it counts.
+- **Terminal.** Smaller computer, the room around it, big bits count, the module floating beside it, prices dimmed when you cannot pay.
+- **Also.** Key cap letters are centred; the boss door's gold threshold sits on the floor.
+
+One-liners (PLAN 9): rank 5 or back to 3, and is rank 5 too strong? Level-up pauses the room: OK? Pack weapon takes the replaced weapon's rank: OK? No Booster means pistol-only for the whole stage: add another source? Does the held gun match your mockup (I could not open it here)?
+
+---
+
 # Next playtest: M71c, the stage's ends (PLAN 0.16)
 
 A stage is now 9 rooms and has an end. On the minimap, special rooms show an icon once you have seen them (stood next to them): the virus (elite), the cross (fountain), the skull (boss) with a gold lock on its door.

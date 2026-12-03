@@ -1,8 +1,7 @@
 extends CardModule
-## LEVEL-UP (FORGE): enemies drop gems, gems fill the XP bar, each level is a pick of up to
-## three (the Auto path's: Gems drops, LevelMeter counts on its thresholds, PickOffer.draw
-## deals from the weapons in hand: a rank-up each, then +1 heart or +damage when they are
-## topped out), drawn from RunState.pick_rng.
+## LEVEL-UP (FORGE): enemies drop gems, gems fill the XP bar (the Auto path's Gems and
+## LevelMeter), each level is a choice on the tower's weapon cards: a rank for a held weapon,
+## or the tile (+1 heart, then +damage). No draw.
 ## Ejected: no more gems or levels; the ranks, hearts and damage it gave stay.
 
 const Gems := preload("res://paths/auto/gems.gd")
@@ -11,6 +10,7 @@ const LevelMeter := preload("res://paths/auto/level_meter.gd")
 var meter: RefCounted
 var waiting := 0            ## level-ups not picked yet
 var picks := 0
+var flash_at := -100000     ## msec: a level was answered (the bar's flourish)
 var _gems: Node
 
 
@@ -42,37 +42,43 @@ func tick(_delta: float) -> void:
 		open()
 
 
-## The level's cards for the hand as it is now (PickOffer's dictionaries).
+## M71c.1 (owner 2026-12-03): the level's options for the hand as it is now, no draw: a rank-up
+## for each held weapon under the cap (a maxed one is not offered: its card is gold), and
+## always the tile: +1 heart, or +damage once the hearts reach Tuning.card_hearts_cap.
 func deal() -> Array[Dictionary]:
 	var lo := game.loadout()
-	var pool: Array[StringName] = []
-	for w in lo.slots:
-		pool.append(w.def.id)
-	return PickOffer.draw(lo, PathDB.get_def(&"auto"), pool, &"", RunState.pick_rng, Taste.new()).cards
+	var opts: Array[Dictionary] = []
+	for i in lo.slots.size():
+		var w := lo.slots[i]
+		if lo.rank_cap <= 0 or w.rank < lo.rank_cap:
+			opts.append({"kind": "upgrade", "slot": i, "id": w.def.id, "rank": w.rank + 1, "from": w.rank})
+	var h := Component.find(game.player, Health) as Health
+	var capped := h != null and h.base_max_hp >= float(Tuning.card_hearts_cap)
+	opts.append({"kind": String(PickOffer.BOOST) if capped else String(PickOffer.HP)})
+	return opts
 
 
 func open() -> bool:
 	if waiting <= 0 or not game.can_pick():
 		return false
-	var cards := deal()
-	if cards.is_empty() or (cards.size() == 1 and StringName(cards[0].get("kind", &"")) == PickOffer.HP):
-		cards = [{"id": PickOffer.HP, "rank": 0, "kind": PickOffer.HP}, {"id": PickOffer.BOOST, "rank": 0, "kind": PickOffer.BOOST}]
 	waiting -= 1
 	picks += 1
-	game.open_pick("LEVEL %d" % meter.level, cards, take)
+	game.open_level("LEVEL %d" % meter.level, deal(), take)
 	return true
 
 
 func take(c: Dictionary) -> void:
 	var lo := game.loadout()
-	match StringName(c.get("kind", &"")):
-		&"upgrade":
+	flash_at = Time.get_ticks_msec()
+	match String(c.get("kind", "")):
+		"upgrade":
 			lo.upgrade(StringName(c["id"]))
-		PickOffer.BOOST:
+		String(PickOffer.BOOST):
 			lo.add_boost()
 		_:
 			game.gain_heart()
 
 
 func widget_state() -> Dictionary:
-	return {"xp": meter.progress() if meter != null else 0.0, "lv": meter.level if meter != null else 1, "pips": waiting}
+	return {"xp": meter.progress() if meter != null else 0.0, "lv": meter.level if meter != null else 1, "pips": waiting,
+		"flash": Time.get_ticks_msec() - flash_at < 300}

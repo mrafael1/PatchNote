@@ -364,21 +364,25 @@ static func gun_of(weapon_id: String) -> String:
 ## active gun one pixel (its idle). Active: the mint ring and a gold key cap. Held: sunk 2 px,
 ## dimmed, a bone key cap.
 ## M71c: `pips` is the rank cap (three: the card used to draw four while the cap was three).
-static func weapon_card(kind: String, active: bool, num: int, rank: int, rounds: int, max_rounds: int, bob := false, pips := 3) -> KitBuf:
+## M71c.1: the drawing is KitGuns' big one; `maxed` (the rank is at the cap) turns the card
+## gold: gold plate, gold frame, white-gold pips.
+static func weapon_card(kind: String, active: bool, num: int, rank: int, rounds: int, max_rounds: int, bob := false, pips := 3,
+		maxed := false) -> KitBuf:
 	var g := KitBuf.new(CARD_W + CARD_PAD.x * 2 + 1, CARD_H + CARD_PAD.y * 2 + 2)
 	var x := CARD_PAD.x
 	var y := CARD_PAD.y
 	var w := CARD_W
 	var h := CARD_H
-	var bone := KitArt.ramp("bone")
-	var col := KitArt.ramp("cyan") if kind == "pistol" else KitArt.ramp("orange")
+	var bone := KitArt.ramp("gold") if maxed else KitArt.ramp("bone")
+	var col := KitArt.ramp(String(KitGuns.HELD[KitGuns.kind_of(kind)]["a"])) if kind != "shotgun" else KitArt.ramp("orange")
 	var k := KitArt.ink()
 	var ah := h - 26
+	var ring := KitArt.ramp("gold") if maxed else KitArt.ramp("mint")
 	if not active:
 		y += 2
 	else:
 		g.rect(x - 1, y - 2, w + 2, h + 4, k).rect(x - 2, y - 1, w + 4, h + 2, k)
-		g.rect(x - 1, y - 1, w + 2, h + 2, KitArt.c("mint", 3)).rect(x - 1, y - 1, w + 2, 1, KitArt.c("mint", 4)).rect(x - 1, y + h, w + 2, 1, KitArt.c("mint", 1))
+		g.rect(x - 1, y - 1, w + 2, h + 2, ring[3]).rect(x - 1, y - 1, w + 2, 1, ring[4]).rect(x - 1, y + h, w + 2, 1, ring[1])
 	if active:
 		_plate(g, x, y, w, h, bone)
 	else:
@@ -391,13 +395,13 @@ static func weapon_card(kind: String, active: bool, num: int, rank: int, rounds:
 	g.rect(x + 3, y + ah - 2, w - 6, 5, col[0]).rect(x + 3, y + ah - 2, w - 6, 1, col[2] if active else col[1])
 	for i in range(0, w - 8, 4):
 		g.rect(x + 4 + i, y + ah + 1, 2, 1, col[1] if active else k)
-	var gr: Array = GUNS[gun_of(kind)]
+	var gr: Array = KitGuns.big_rows(kind)
 	var gw := String(gr[0]).length()
 	var gx := x + ((w - gw) >> 1) + 2
 	var gy := y + 3 + ((ah - 3 - gr.size()) >> 1) + (-1 if active and bob else 0)
 	var shade := KitArt.alpha(KitArt.ink(), 0.5)
 	var ink_map := {}
-	var map := _gun_map(not active)
+	var map := KitGuns.map(kind, not active)
 	for key: String in map:
 		ink_map[key] = k
 	for j in gr.size():
@@ -413,8 +417,9 @@ static func weapon_card(kind: String, active: bool, num: int, rank: int, rounds:
 	for i in pips:
 		var on := i < rank
 		g.rect(x + 4 + i * pw, ry + 1, pw - 1, 5, k).rect(x + 5 + i * pw, ry + 2, pw - 3, 3, KitArt.c("gold", 3) if on else KitArt.c("ink", 2))
-		g.rect(x + 5 + i * pw, ry + 2, pw - 3, 1, KitArt.c("gold", 4) if on else KitArt.c("ink", 1))
-	g.rect(x + 33, ry + 2, 7, 3, k).rect(x + 34, ry + 3, 5, 1, col[3 if active else 1])
+		g.rect(x + 5 + i * pw, ry + 2, pw - 3, 1, (Color.WHITE if maxed else KitArt.c("gold", 4)) if on else KitArt.c("ink", 1))
+	if pips <= 3:
+		g.rect(x + 33, ry + 2, 7, 3, k).rect(x + 34, ry + 3, 5, 1, col[3 if active else 1])
 	# The rounds tray.
 	var ay := y + h - 13
 	g.rect(x + 3, ay, w - 6, 10, k).rect(x + 4, ay + 1, w - 8, 8, KitArt.c("ink", 1))
@@ -437,10 +442,35 @@ static func weapon_card(kind: String, active: bool, num: int, rank: int, rounds:
 	return g
 
 
+## M71c.1: a weapon slot with nothing in it: the dim outline of a card, like an empty bay.
+static func empty_card(num: int) -> KitBuf:
+	var g := KitBuf.new(CARD_W + CARD_PAD.x * 2 + 1, CARD_H + CARD_PAD.y * 2 + 2)
+	var x := CARD_PAD.x
+	var y := CARD_PAD.y + 2
+	var k := KitArt.ink()
+	var i1 := KitArt.c("ink", 1)
+	var i3 := KitArt.c("ink", 3)
+	g.rect(x, y, CARD_W, CARD_H, k).rect(x + 1, y + 1, CARD_W - 2, CARD_H - 2, i1)
+	for i in range(2, CARD_W - 2, 4):
+		g.rect(x + i, y + 1, 2, 1, i3).rect(x + i, y + CARD_H - 2, 2, 1, i3)
+	for j in range(2, CARD_H - 2, 4):
+		g.rect(x + 1, y + j, 1, 2, i3).rect(x + CARD_W - 2, y + j, 1, 2, i3)
+	# The seat: a dim gun outline and the contacts.
+	var rows := KitGuns.big_rows("other")
+	var gx := x + (CARD_W - String(rows[0]).length()) / 2
+	var m := {}
+	for key_s: String in KitGuns.map("other"):
+		m[key_s] = KitArt.c("ink", 2)
+	g.grid(rows, m, gx, y + 10)
+	for i in 5:
+		g.rect(x + 6 + i * 7, y + CARD_H - 9, 4, 3, KitArt.c("gold", 1)).put(x + 6 + i * 7, y + CARD_H - 9, KitArt.c("gold", 2))
+	g.grid([".X.", "XXX", ".X."], {"X": i3}, x + CARD_W / 2 - 1, y + 26)
+	_key(g, x - 2, y - 5, str(num), false)
+	return g
+
+
 static func _key(g: KitBuf, x: int, y: int, ch: String, lit: bool) -> void:
-	g.rect(x, y, 10, 12, KitArt.ink()).rect(x + 1, y + 1, 8, 8, KitArt.c("gold", 4) if lit else KitArt.c("bone", 3)).rect(x + 1, y + 1, 8, 1, Color.WHITE)
-	g.rect(x + 1, y + 9, 8, 2, KitArt.c("gold", 1) if lit else KitArt.c("bone", 1)).rect(x + 1, y + 8, 8, 1, KitArt.c("gold", 2) if lit else KitArt.c("bone", 2))
-	KitArt.text(g, ch, x + 5 - KitArt.text_width(ch) / 2, y + 1, KitArt.ink())
+	KitCard.key(g, x, y, ch, lit)
 
 
 # --- the frame around the view and the ledge -------------------------------------------------

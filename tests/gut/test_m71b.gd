@@ -111,7 +111,7 @@ func test_slot_eject_swap_rules() -> void:
 
 # --- the six modules ---------------------------------------------------------------------------
 
-func test_booster_packs_from_kills_and_eject_keeps_ranks() -> void:
+func test_booster_packs_from_kills_and_eject_keeps_weapons() -> void:
 	await _boot()
 	game.card.slot_in("booster")
 	var m := game.card.module("booster")
@@ -122,30 +122,23 @@ func test_booster_packs_from_kills_and_eject_keeps_ranks() -> void:
 	assert_eq(int(m.get(&"packs")), 1, "six kills, a pack")
 	assert_eq(int(m.widget_state()["packs"]), 1)
 	var lo := game.loadout()
-	var before := {}
-	for w in lo.slots:
-		before[w.def.id] = w.rank
+	assert_eq(lo.slots.size(), 1)
 	assert_true(m.call(&"open"), "F opens it")
 	assert_eq(game.panels.mode, &"pick")
-	assert_true(get_tree().paused, "the pick stops the game")
-	assert_gt(game.panels.cards.size(), 0)
+	assert_true(get_tree().paused, "the pack stops the game")
+	assert_eq(game.panels.cards.size(), 3)
+	var first := String(game.panels.cards[0]["gun"])
 	game._on_picked(0)
 	assert_false(get_tree().paused)
 	assert_eq(int(m.get(&"packs")), 0)
-	var gained := false
-	for w in lo.slots:
-		if not before.has(w.def.id) or w.rank > int(before[w.def.id]):
-			gained = true
-	assert_true(gained, "the card gave a rank or a weapon")
-	var after := {}
-	for w in lo.slots:
-		after[w.def.id] = w.rank
+	assert_eq(lo.slots.size(), 2, "the new weapon took the empty slot")
+	assert_eq(String(lo.slots[1].def.id), first)
+	assert_eq(lo.slots[1].rank, 1)
 	for i in 3:
 		m.on_kill(null, _hit())
 	game.card.eject(0)
-	for w in lo.slots:
-		assert_eq(w.rank, int(after[w.def.id]), "what it gave stays")
-	assert_eq(lo.slots.size(), after.size())
+	assert_eq(lo.slots.size(), 2, "the weapons it gave stay")
+	assert_eq(String(lo.slots[1].def.id), first)
 	assert_false(m.call(&"open"), "ejected: nothing to open")
 	game.press(&"open_pack")
 	assert_eq(game.panels.mode, &"")
@@ -166,16 +159,17 @@ func test_level_up_gems_fill_levels_and_eject_stops_them() -> void:
 	var ranks := 0
 	for w in lo.slots:
 		ranks += w.rank
-	var hp := (Component.find(game.player, Health) as Health).max_hp()
 	await wait_physics_frames(2)
-	assert_eq(game.panels.mode, &"pick", "a level is a pick")
-	assert_between(game.panels.cards.size(), 1, 3)
+	assert_eq(game.panels.mode, &"level", "a level asks on the tower, not with cards")
+	assert_eq(game.panels.cards.size(), 0)
+	assert_false(game.tower.level_opts.is_empty())
 	game._on_picked(0)
 	var ranks2 := 0
 	for w in lo.slots:
 		ranks2 += w.rank
 	var hp2 := (Component.find(game.player, Health) as Health).max_hp()
-	assert_true(ranks2 > ranks or hp2 > hp or lo.boosts > 0, "the pick gave something")
+	assert_eq(ranks2, ranks + 1, "the first option is the pistol's rank")
+	assert_true(bool(m.widget_state()["flash"]), "the bar's flourish")
 	game.card.eject(0)
 	await wait_physics_frames(2)
 	assert_false(is_instance_valid(gems) and gems.is_inside_tree(), "no more gems")
@@ -550,6 +544,8 @@ func test_a_shot_past_the_sprite_misses_and_walls_still_stop_it() -> void:
 func test_every_weapon_has_a_magazine_and_reloads() -> void:
 	await _boot()
 	var lo := game.loadout()
+	lo.give(&"shotgun")
+	await wait_physics_frames(2)
 	assert_false(lo.hot_reload, "no timing window in the base game")
 	assert_eq(lo.held(&"pistol").magazine(), Tuning.card_mag_default)
 	assert_eq(lo.held(&"shotgun").magazine(), Tuning.card_mag_shotgun)
@@ -642,6 +638,7 @@ func test_rounds_are_bullets_and_the_reload_is_a_ring() -> void:
 	assert_ne(KitCard.reload_ring("pistol", 0.5, 0.4, 0.6).img.get_data(), KitCard.reload_ring("pistol", 0.5).img.get_data(), "the window is drawn")
 	assert_ne(KitCard.reload_ring("pistol", 0.5, 0.4, 0.6, true).img.get_data(), KitCard.reload_ring("pistol", 0.5, 0.4, 0.6).img.get_data(), "a jam is red")
 	await _boot()
+	game.loadout().give(&"shotgun")
 	var kit := game.player.get_node(^"Kit") as KitActor
 	var w := game.loadout().current()
 	await wait_process_frames(2)

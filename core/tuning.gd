@@ -291,6 +291,8 @@ var grid_shooter_cooldown := 6
 
 # --- The Game Card run (PLAN 0.16, M71a) ----------------------------------------------------
 var card_hearts := 4                 # the raw start's hearts
+var card_hearts_cap := 8             # M71c.1: a level's tile is +1 heart up to this many containers, then +damage
+var card_rank_cap := 5               # M71c.1: the card run's top weapon rank, on the deep curve (2 and 4 unlock a mechanic, 3 and 5 are damage x1.5 and x2)
 var card_rooms := 9                  # rooms in a stage: start, normals, one elite, one fountain, the boss (M71c: 7 left 3 fights)
 var card_room_enemies := 3           # a normal room next to the start has this many...
 var card_room_enemies_per_depth := 1 # ...plus this many per room further from it
@@ -321,7 +323,7 @@ var card_slow_min := 0.15            # ...meter needed to start
 var card_gold_hp := 1.5              # Gold: enemy HP times this
 var card_gold_bits := 3              # Gold: the reel's coin
 var card_gold_gem_bits := 6          # ...its gem
-var card_gold_spin_s := 0.7          # ...seconds the reel turns (presentation)
+var card_gold_spin_s := 0.4          # ...seconds the reel turns (presentation; M71c.1: the room's reel pop turns as long)
 var card_pair_time_refund := 0.12    # TIME x2 (Slow motion + Anticipation): meter back per kill made in slow motion
 # M71c (PLAN 0.16.11): the stage's ends. Every number is a first guess (PLAN 9).
 var card_elite_hp := 30.0            # the virus elite (a tank has 12)
@@ -357,6 +359,7 @@ var card_boss_shift := 1.2           # seconds the change to phase 2 takes (it t
 var card_station_reach := 96.0       # world px: E works this close to the restore station
 var card_fountain_heal := 99         # hearts the restore station gives (99: all of them), once a stage
 var card_bits_boss_burst_r := 90.0   # how wide the bits burst
-var card_term_rank_price := 20       # terminal: a rank costs this times the weapon's rank
+var card_term_weapon_price := 40     # ...a second weapon while slot 2 is empty (M71c.1)
+var card_term_rank_price := 15       # terminal: a rank costs this times the weapon's rank
 var card_term_heal_price := 15       # ...a heart
 var card_term_module_price := 50     # ...the module in the socket

@@ -48,7 +48,9 @@ func _look(enemy: Node, on: bool) -> void:
 
 func on_kill(enemy: Node, _info: DamageInfo) -> void:
 	if enemy.has_meta(META):
-		spin()
+		var got := spin()
+		if enemy is Node2D:
+			game.reel_pop((enemy as Node2D).global_position, got, label_of(got))
 
 
 ## One turn of the reel: the reward is given now, the widget shows it when the reel stops.
@@ -80,5 +82,19 @@ func spin() -> int:
 	return got
 
 
+## The small number a result shows in the room ("" none).
+static func label_of(got: int) -> String:
+	match got:
+		COIN:
+			return "+%d" % Tuning.card_gold_bits
+		GEM:
+			return "+%d" % Tuning.card_gold_gem_bits
+		HEART, SEVEN:
+			return "+1"
+	return ""
+
+
+## M71c.1: `hit`: the reel just stopped (the widget's window blinks as the room's symbol lands).
 func widget_state() -> Dictionary:
-	return {"spin": RunState.real_time() < _spin_until, "sym": last, "paid": paid}
+	var now := RunState.real_time()
+	return {"spin": now < _spin_until, "sym": last, "paid": paid, "hit": spins > 0 and now >= _spin_until and now < _spin_until + 0.35}

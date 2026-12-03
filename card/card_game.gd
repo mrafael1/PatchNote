@@ -81,6 +81,7 @@ var panels: CardPanels
 var room_hits := 0                     ## hits the player took in this room
 var _pick_cards: Array[Dictionary] = []
 var _pick_take := Callable()
+var _pick_held := -1                   ## the pack card waiting for its slot
 var _stolen_keys: Array[InputEvent] = []
 var _made_interact := false
 var _hitstop_until := 0                ## msec: the install's hit-stop ends
@@ -263,8 +264,12 @@ func _build(seed_n: int) -> void:
 	health.base_max_hp = Tuning.card_hearts
 	health.heal(Tuning.card_hearts)
 	var loadout := Component.find(player, Loadout) as Loadout
+	# M71c.1: the raw start is the pistol alone, slot 2 empty. The card run's ranks go to
+	# Tuning.card_rank_cap on the deep curve (the old game keeps its own cap and curve).
 	loadout.max_slots = 2
-	loadout.give(&"shotgun")
+	loadout.rank_cap = Tuning.card_rank_cap
+	loadout.curve = WeaponCurve.DEEP
+	loadout.clear()
 	loadout.select_slot(0)
 
 	var layer := CanvasLayer.new()
@@ -330,6 +335,7 @@ func _build(seed_n: int) -> void:
 	panels.view = Rect2(Vector2(room_at), Vector2(room_px))
 	panels.picked.connect(_on_picked)
 	panels.swap_chosen.connect(_on_swap_chosen)
+	panels.replaced.connect(_on_replaced)
 	panels.cancelled.connect(close_swap)
 	_ui.add_child(panels)
 	terminal = CardTerminal.new()
@@ -513,6 +519,10 @@ func _process(delta: float) -> void:
 		tower.preview = terminal.module_id
 	if kit != null:
 		var w := loadout().current()
+		kit.gun = String(w.def.id) if w != null else ""
+		var input: Variant = player.get(&"input")
+		if input is PlayerInput and (input as PlayerInput).aim_dir != Vector2.ZERO:
+			kit.aim = (input as PlayerInput).aim_dir
 		kit.ammo_max = w.magazine() if w != null else 0
 		if w != null:
 			kit.ammo = w.mag_left
@@ -719,7 +729,7 @@ func _show_offer(o: Dictionary) -> void:
 ## Where the offered chip floats, on the art frame (its top-left): the flight to the bay starts there.
 func chip_at() -> Vector2:
 	if String(offer.get("flavour", "")) == "terminal":
-		return terminal.position + Vector2(KitTerm.chip_at(terminal.size.x))
+		return terminal.position + Vector2(KitTerm.chip_at(terminal.size.x, terminal.size.y))
 	return offer_view.position + Vector2(-KitCard.CHIP.x / 2.0, offer_view.chip_top)
 
 
@@ -819,6 +829,9 @@ func can_pick() -> bool:
 
 ## A pick of `cards` (a pack's, a level's: BoosterPack / PickOffer dictionaries); `take` gets
 ## the chosen one.
+## M71c.1: a PACK's pick: new weapons as cards, on the veil, after the pack's opening. `take`
+## gets the taken card, with "slot" set when both weapon slots were full (the player chose the
+## one it replaces); Esc skips (nothing is taken).
 func open_pick(title: String, cards: Array[Dictionary], take: Callable) -> void:
 	_pick_cards = cards
 	_pick_take = take
@@ -828,20 +841,81 @@ func open_pick(title: String, cards: Array[Dictionary], take: Callable) -> void:
 		var id := String(c.get("id", ""))
 		var is_gun := kind == "upgrade" or kind == "new"
 		shown.append({"title": id.capitalize() if is_gun else ("Heart" if kind == "hp" else "Power"), "kind": kind,
-			"gun": id if is_gun else "", "rank": int(c.get("rank", 1)), "from": int(c.get("from", int(c.get("rank", 1)) - 1))})
+			"gun": id if is_gun else "", "rank": int(c.get("rank", 1)), "from": int(c.get("from", int(c.get("rank", 1)) - 1)),
+			"pips": Tuning.card_rank_cap, "mag": mag_of(StringName(id)) if kind == "new" else 0})
 	RunState.set_pause(&"card_pick", true)
 	panels.open_pick(title, shown)
 
 
+## M71c.1: a LEVEL's choice, on the tower's weapon cards (no cards, no veil). `opts`: the
+## options ({kind: "upgrade", slot, id} a card; {kind: "hp" / "boost"} the tile). The room is
+## paused while it asks, like a pack: keys 1 and 2 pick a weapon in play, so a slow that leaves
+## the room running would fire them twice, and the time scale has other owners (Slow motion,
+## the hit-stop).
+func open_level(title: String, opts: Array[Dictionary], take: Callable) -> void:
+	_pick_cards = opts
+	_pick_take = take
+	var keys := {}
+	var slots: Array[bool] = [false, false]
+	var tile := "hp"
+	for i in opts.size():
+		if String(opts[i].get("kind", "")) == "upgrade":
+			keys[int(opts[i]["slot"])] = i
+			slots[int(opts[i]["slot"])] = true
+		else:
+			keys[2] = i
+			tile = String(opts[i]["kind"])
+	RunState.set_pause(&"card_pick", true)
+	tower.level_opts = {"slots": slots, "tile": tile}
+	tower.hot_opt = -1
+	var at := Vector2(room_at) + (player.global_position / WORLD_PX).round() if is_instance_valid(player) else panels.view.get_center()
+	panels.open_level(title, keys, at)
+
+
 func _on_picked(index: int) -> void:
 	var cards := _pick_cards
+	var level := panels.mode == &"level"
+	if not level and index >= 0 and index < cards.size() and String(cards[index].get("kind", "")) == "new" and loadout().hand_full():
+		# Both slots hold a weapon: which one does it replace?
+		_pick_held = index
+		panels.open_replace(panels.cards[index])
+		tower.replace_on = true
+		return
+	_end_pick(index, -1)
+
+
+func _on_replaced(slot: int) -> void:
+	_end_pick(_pick_held if slot >= 0 else -1, slot)
+
+
+func _end_pick(index: int, slot: int) -> void:
+	var cards := _pick_cards
 	var take := _pick_take
+	var level := panels.mode == &"level"
 	_pick_cards = []
 	_pick_take = Callable()
-	panels.close()
+	tower.level_opts = {}
+	tower.replace_on = false
+	tower.hot_opt = -1
+	var ok := index >= 0 and index < cards.size() and take.is_valid()
+	var c: Dictionary = cards[index].duplicate() if ok else {}
+	if ok and slot >= 0:
+		c["slot"] = slot
+	# Where the change lands on the tower: the chosen slot, the first empty one, or the card's.
+	var to := -1
+	if ok and level:
+		to = int(c.get("slot", -1))
+	elif ok and String(c.get("kind", "")) == "new":
+		to = slot if slot >= 0 else loadout().slots.size()
+	if level or panels.mode == &"replace":
+		panels.close()
+	else:
+		panels.confirm(index, tower.card_rect(to).position - Vector2(2, 3) if to >= 0 and to < tower.card_count() else Vector2.INF)
 	RunState.set_pause(&"card_pick", false)
-	if index >= 0 and index < cards.size() and take.is_valid():
-		take.call(cards[index])
+	if ok:
+		take.call(c)
+		if to >= 0:
+			tower.stamp(to)
 
 
 func _panel_input(event: InputEvent) -> void:
@@ -850,6 +924,7 @@ func _panel_input(event: InputEvent) -> void:
 		at = ((event as InputEventMouse).position - _ui.position) / k
 	if event is InputEventMouseMotion:
 		panels.hover(at)
+		tower.hot_opt = tower.opt_at(at) if panels.mode == &"level" or panels.mode == &"replace" else -1
 	elif event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		if panels.mode == &"swap":
 			var bay := tower.bay_at(at)
@@ -858,11 +933,42 @@ func _panel_input(event: InputEvent) -> void:
 			elif bay >= 0:
 				panels.sel = bay
 				_on_swap_chosen(-1)
+		elif panels.mode == &"level":
+			var o := tower.opt_at(at)
+			if panels.level_keys.has(o):
+				_on_picked(int(panels.level_keys[o]))
+		elif panels.mode == &"replace":
+			if tower.opt_at(at) >= 0:
+				_on_replaced(tower.opt_at(at))
 		else:
 			panels.click(at)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		panels.key(event as InputEventKey)
 	get_viewport().set_input_as_handled()
+
+
+## M71c.1: the Gold reel's result over a kill at `world` (a ReelPop): where it flies depends on
+## what it is. The widget's reel stops on the same symbol when the room's does.
+func reel_pop(world: Vector2, sym: int, label: String) -> ReelPop:
+	var pop := ReelPop.new()
+	pop.at = Vector2(room_at) + (world / WORLD_PX).round()
+	pop.sym = sym
+	pop.label = label
+	pop.to = reel_target(sym)
+	_ui.add_child(pop)
+	return pop
+
+
+## Where a reel's symbol applies (art px): the bits' count, the hearts, the weapon card in hand.
+func reel_target(sym: int) -> Vector2:
+	match sym:
+		0, 2:
+			return hud.position + Vector2(hud.bits_at()) + Vector2(8, 5)
+		3:
+			return hud.position + Vector2(ViewHud.HEARTS_AT) + Vector2(hud.hearts() * 11, 4)
+		1:
+			return tower.card_rect(loadout().active).get_center()
+	return Vector2.ZERO
 
 
 ## +1 heart container, filled (a pick's heart).
@@ -1292,6 +1398,11 @@ func _on_shot(projectile: Node) -> void:
 	var dir := Vector2.RIGHT.rotated(p.global_rotation)
 	# At the gun's tip, not where the shot was born.
 	var tip := player.global_position + dir * MUZZLE if is_instance_valid(player) else p.global_position
+	var held := player.get_node_or_null(^"Kit") as KitActor if is_instance_valid(player) else null
+	if held != null:
+		held.kick()
+		if held.gun != "":
+			tip = player.global_position + dir * held.gun_out()   # the flash at the drawn barrel's tip
 	var fx := KitFx.play(world, "fx_muzzle", tip, 24.0, false, false)
 	fx.rotation = dir.angle()
 
