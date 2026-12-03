@@ -159,10 +159,11 @@ func _run() -> void:
 	await _real(1.2)
 	_end()
 
-	_hand(["shotgun"], [5])
-	await _real(0.3)
+	# M77c: Evolve evolves the gun in hand at once and each gun drawn after: a new hand, then Q.
 	_begin("evolve")
-	_game.loadout().call(&"upgrade", &"shotgun")
+	_hand(["shotgun", "revolver"], [5, 1])
+	await _real(0.6)
+	await _key(KEY_Q)
 	await _real(1.2)
 	_end()
 
@@ -175,9 +176,22 @@ func _run() -> void:
 	await _real(0.8)
 	_end()
 
+	# M77c: a full hand: E swaps the floor gun with the gun in hand, which drops.
+	_begin("swap")
+	_game.drop_epic(_game.player.global_position + Vector2(80, 0), Vector2.ZERO)
+	await _real(0.6)
+	_game.player.global_position = _game.floor_guns.guns[-1]["spot"] if not _game.floor_guns.guns.is_empty() else _game.player.global_position
+	await _real(0.2)
+	await _key(KEY_E)
+	await _real(0.8)
+	_end()
+
 	_begin("armory")
 	_game.dev_room("terminal")
 	await _real(1.5)
+	_game.bits = 999
+	_game.terminal.call(&"buy", 0)
+	await _real(1.0)
 	_end()
 	_log("[m77_hitch] KitArt built %.0f ms in all this process" % (int(_kit.get(&"built_us")) / 1000.0))
 	_flush()

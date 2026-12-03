@@ -11,6 +11,8 @@ const GONE := 0.25
 
 var game: CardGame
 var gun := ""
+var look := ""               ## M77c: the drawing ("<id>@evo" an evolved gun; "": the id's)
+var armory := false          ## M77c: it lies on the armory's floor (shown only while it is open)
 var from := Vector2.ZERO     ## where it pops out from, relative to this node (ZERO: it is just there)
 var near := false
 var taken := false
@@ -56,10 +58,11 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	if gun == "" or (game != null and game.terminal != null and game.terminal.is_open):
+	if gun == "" or (game != null and game.terminal != null and game.terminal.is_open != armory):
 		return
 	var id := gun
-	var tex := KitArt.tex_of("gundrop|%s" % id, func() -> KitBuf: return KitGuns.big(id))
+	var art := look if look != "" else gun
+	var tex := KitArt.tex_of("gundrop|%s" % art, func() -> KitBuf: return KitGuns.big(art))
 	var sz := tex.get_size()
 	var k := int(Time.get_ticks_msec() / 125.0)
 	if taken:

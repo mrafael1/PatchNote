@@ -230,7 +230,7 @@ static func room_bg(w: int, h: int) -> KitBuf:
 		var cy := l.y - 20 + (24 if n > 1 else 0)
 		g.rect(cx, cy, 6, 2, gd[1]).rect(cx + (4 if n % 2 else 0), cy - (4 if n > 1 else 0), 2, 6, gd[1])
 	KitProps.crate(g, 10, h - 22, KitArt.c("cyan", 2))
-	KitProps.canister(g, 30, h - 17, "orange")
+	KitProps.canister(g, 52, h - 17, "orange")   # M77c: 22 px right, off the mascot's ledge
 	KitProps.pipe_h(g, station_at(w).x + STATION.x + 2, w, 102, KitArt.c("cyan", 2))
 	KitProps.conduit(g, w - 10, 14, 120)
 	return g

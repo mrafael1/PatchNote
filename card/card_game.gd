@@ -1284,7 +1284,7 @@ func _spot_taken(p: Vector2) -> bool:
 		for d in drops_in(TERMINAL_ROOM):
 			if p.distance_to(Vector2(d["spot"])) < 70.0:
 				return true
-		return false
+		return _gun_at(p)
 	for q: Array in room().blocks:
 		var r := Rect2(Vector2(StageRoom.tile_center(int(q[0]), int(q[1]))) - Vector2(24, 24), Vector2(int(q[2]), int(q[3])) * 48.0).grow(30.0)
 		if r.has_point(p):
@@ -1293,6 +1293,16 @@ func _spot_taken(p: Vector2) -> bool:
 		return true
 	for d in drops_in(current):
 		if p.distance_to(Vector2(d["spot"])) < 70.0:
+			return true
+	return _gun_at(p)
+
+
+## M77c: a gun lies within 70 world px of `p` in the room the player is in.
+func _gun_at(p: Vector2) -> bool:
+	if floor_guns == null:
+		return false
+	for d in floor_guns.guns:
+		if int(d["room"]) == here() and p.distance_to(Vector2(d["spot"])) < 70.0:
 			return true
 	return false
 
@@ -1841,13 +1851,13 @@ func open_terminal() -> void:
 	hud.visible = false
 	if gun_fx != null:
 		gun_fx.clear()
-	if floor_guns != null:
-		floor_guns.hide()
 	terminal.open(self, RunState.pick_rng, stage_no)
 	player.global_position = terminal.entry_world()
 	player.velocity = Vector2.ZERO
 	player.shooting_locked = true
 	_show_drops()
+	if floor_guns != null:
+		floor_guns.show_room()   # M77c: the room's guns go; the armory's (bought) show
 	perch.say("THE ARMORY. SHOP, THEN TAKE THE DOOR.")
 
 
@@ -2249,6 +2259,47 @@ func drop_epic(at: Vector2, off := Vector2(0, 70)) -> String:
 	floor_guns.place(id, current, spot, at)
 	perch.say("AN EPIC GUN!", KitArt.BLOB_SURPRISED)
 	return id
+
+
+## M77c: the share of its time the dash takes to come back: Tuning.card_evo_dash_recovery with
+## Evolve at 1.0 or more slotted, else 1. The modules that own the dash divide their recharge by it.
+func dash_recovery() -> float:
+	var e := card.module("evolve") if card != null else null
+	return maxf(0.05, Tuning.card_evo_dash_recovery) if e != null and e.state >= CardModule.ONE else 1.0
+
+
+## M77c (owner 2026-12-04): a gun from the floor goes into the hand the way a module chip does:
+## the free slot when there is one, else it takes the EQUIPPED gun's place (the gun in hand) and
+## that gun drops to the floor where the new one lay (`spot`, world px), kept as it was: its rank,
+## bullet mods, rarity and evolution (CardGunFloor). A gun the other slot already holds takes that
+## slot's place instead (never two of one gun). No panel, no pause. `w`: the gun as it lay (null:
+## a new rank-1 `id`). Returns the gun now in the hand (null: refused).
+func hand_gun(id: String, w: Weapon, spot: Vector2) -> Weapon:
+	if not is_instance_valid(player):
+		return null
+	var lo := loadout()
+	if w == null:
+		var def := WeaponDB.get_weapon(StringName(id))
+		if def == null or def.is_passive():
+			return null
+		w = Weapon.new(def, 1, lo.curve)
+	var at := -1
+	for i in lo.slots.size():
+		if lo.slots[i].def.id == w.def.id:
+			at = i
+	if at < 0 and not lo.hand_full():
+		lo.slots.append(w)
+		at = lo.slots.size() - 1
+	else:
+		if at < 0:
+			at = lo.active
+		var old := lo.slots[at]
+		lo.slots[at] = w
+		floor_guns.place(String(old.def.id), here(), spot, Vector2.INF, old, DROP_LOCK_MS)
+	w.card_charge = 0.0
+	tower.stamp(at)
+	EventBus.weapon_changed.emit(lo.current().def.id, lo.current().rank)
+	return w
 
 
 func ui_add(node: Node2D, at: Vector2) -> void:

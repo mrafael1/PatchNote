@@ -856,7 +856,9 @@ func test_the_terminal_rows_and_the_two_weapons_from_one_draw() -> void:
 	assert_eq(t.module_state()["price"], Tuning.card_term_module_price)
 
 
-func test_a_terminal_weapon_is_rank_one_and_a_full_hand_asks_which_slot() -> void:
+## M77c: a weapon bought drops on the armory's floor (paid at once); E there fills the free slot,
+## else swaps it with the gun in hand, which drops with its ranks and mods (no "which slot" panel).
+func test_a_terminal_weapon_is_rank_one_and_a_full_hand_swaps_the_gun_in_hand() -> void:
 	await _boot(7, "terminal")
 	var t := game.terminal
 	var lo := game.loadout()
@@ -865,26 +867,24 @@ func test_a_terminal_weapon_is_rank_one_and_a_full_hand_asks_which_slot() -> voi
 	game.bits = 1000
 	var first := t.weapon_ids[0]
 	assert_true(t.buy(0))
+	assert_eq(game.bits, 1000 - CardTerminal.gun_price(first))
+	assert_false(t.buy(0), "sold")
+	assert_true(game.floor_guns.take(0))
 	assert_eq(lo.slots.size(), 2)
 	assert_eq(String(lo.slots[1].def.id), first)
 	assert_eq(lo.slots[1].rank, 1, "rank 1 whatever the stage")
-	assert_eq(game.bits, 1000 - Tuning.card_term_weapon_price)
-	assert_false(t.buy(0), "sold")
-	# The hand is full: the second weapon asks which slot it replaces.
 	var second := t.weapon_ids[1]
 	assert_true(t.buy(1))
-	assert_eq(game.panels.mode, &"replace", "which slot?")
-	assert_eq(game.bits, 1000 - Tuning.card_term_weapon_price, "nothing is paid yet")
-	game.panels.key(_key(KEY_ESCAPE))
-	assert_eq(game.panels.mode, &"")
-	assert_eq(String(lo.slots[0].def.id), "pistol", "Esc keeps the hand")
-	assert_eq(game.bits, 1000 - Tuning.card_term_weapon_price)
-	assert_true(t.buy(1))
-	game.panels.key(_key(KEY_1))
-	assert_eq(String(lo.slots[0].def.id), second, "slot 1 is the new weapon")
-	assert_eq(lo.slots[0].rank, 1, "the old one's ranks go with it")
-	assert_eq(lo.slots[0].card_mods.size(), 0, "and its bullet mods")
-	assert_eq(game.bits, 1000 - 2 * Tuning.card_term_weapon_price)
+	assert_eq(game.panels.mode, &"", "no panel")
+	lo.active = 0
+	assert_true(game.floor_guns.take(0))
+	assert_eq(String(lo.slots[0].def.id), second, "the gun in hand is swapped")
+	assert_eq(lo.slots[0].rank, 1)
+	var old: Weapon = game.floor_guns.guns[0]["weapon"]
+	assert_eq(String(old.def.id), "pistol", "the pistol dropped")
+	assert_eq(old.rank, 3, "with its ranks")
+	assert_eq(old.card_mods.size(), 1, "and its bullet mods")
+	assert_eq(game.bits, 1000 - CardTerminal.gun_price(first) - CardTerminal.gun_price(second))
 	assert_true("weapon:%s" % second in t.bought)
 	assert_true(bool(t.rows()[1]["sold"]))
 

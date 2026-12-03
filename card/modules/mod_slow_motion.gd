@@ -90,7 +90,7 @@ func tick(delta: float) -> void:
 	elif want and not _must_release and meter >= Tuning.card_slow_min:
 		_start()
 	else:
-		meter = minf(1.0, meter + Tuning.card_slow_refill * real)
+		meter = minf(1.0, meter + Tuning.card_slow_refill * real / game.dash_recovery())   # M77c: Evolve 1.0
 
 
 func on_kill(_enemy: Node, _info: DamageInfo) -> void:

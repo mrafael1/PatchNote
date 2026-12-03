@@ -1,4 +1,15 @@
-# Next playtest: M77b, the polish review (PLAN 6.105)
+# Next playtest: M77c, your M77 feedback (PLAN 6.106)
+
+Straight in: `godot --path . -- --inert-save --modules=fusion:0,evolve:1,lucky_7:0,mutation:0`. **F1** / **F2** work as before.
+
+- **Guns swap like modules:** E on a gun on the floor puts it in your hand; the gun you held drops where it lay, with its rank, bullet mods, rarity and evolution, so you can take it back. With a free slot, E just fills it. No "which slot" panel any more. The armory and the Shop drop the gun you buy on the floor (paid at once), like a bought module; walk over and press E. A gun left on the armory's floor is lost at DEPLOY (the mascot warns once).
+- **Fusion:** any two guns fuse at any rank, no Level-up needed (prototype: the result is rank 1; 1.0: the higher rank; overclocked: also both rank-6 tricks). Fusing drops both guns' evolutions; the mascot says so.
+- **Evolve:** prototype: the gun in your hand evolves at once, and every gun you switch to or pick up after (one evolved form per gun; a fused gun too). 1.0: no burning trail any more: the dash comes back faster (x0.6 time), and so does Slow motion's meter, Teleport's charge or Grapple's hook when they own the dash.
+- **Looks:** the Mutation banner shows its danger as red bars (like Path and the door plates); Gold's icon is a coin, Lucky 7's 7 is red; the route screen says "YOUR CALL."; the offer line "TRY THIS?"; the prototype chip redrawn after the v14 mockup (a DIP die with pins, a thin red jumper, a socketed LED, the stray pixels by the "1" gone); a cleared door's chevron hides behind Anticipation's plate; the armory's canister moved off the mascot's ledge; the Evolve prototype's "D" reads.
+
+One-liners (PLAN 9, M77c): bought guns drop on the floor (one more E) rather than going straight to the hand: right? The holstered gun evolves only when drawn: fine? A legendary still never fuses again: keep?
+
+# Earlier: M77b, the polish review (PLAN 6.105)
 
 Nothing new to learn: the same run, tidied. Straight in: `godot --path . -- --inert-save --modules=level_up:2,evolve:2,fusion:1,crates:2`.
 

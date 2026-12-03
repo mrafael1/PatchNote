@@ -531,19 +531,13 @@ func test_the_overclocked_cache_gives_a_weapon_taken_with_e() -> void:
 	assert_eq(String(game.loadout().slots[1].def.id), want, "taken")
 	assert_eq(int(m.get(&"guns_given")), 1)
 	assert_eq(String(m.call(&"gun_waiting")), "")
-	# A full hand: the next one asks which slot it replaces; Esc keeps the hand and the gun waits.
+	# A full hand (M77c): the next one waits in its room until taken, then swaps with the gun in
+	# hand, which drops where it lay (no "which slot" panel).
 	var r2 := await _fight(1)
 	await _kill_all()
 	(m.get(&"_cache") as CardCache).time_shift = 1000
 	assert_true(m.call(&"open_cache"))
 	var gun2 := String(m.call(&"gun_waiting"))
-	(m.get(&"_gun") as GunDrop).time_shift = 1000
-	game.player.global_position = m.call(&"gun_spot") + Vector2(0, 30.0)
-	await wait_physics_frames(2)
-	await _press(&"interact")
-	assert_eq(game.panels.mode, &"replace", "which slot?")
-	game._on_replaced(-1)
-	assert_eq(String(m.call(&"gun_waiting")), gun2, "kept on the floor")
 	# It waits in its room.
 	await _fight(2)
 	assert_eq(String(m.call(&"gun_waiting")), "")
@@ -553,9 +547,11 @@ func test_the_overclocked_cache_gives_a_weapon_taken_with_e() -> void:
 	game.player.global_position = m.call(&"gun_spot") + Vector2(0, 30.0)
 	(m.get(&"_gun") as GunDrop).time_shift = 1000
 	await wait_physics_frames(2)
+	var held := String(game.loadout().current().def.id)
 	await _press(&"interact")
-	game._on_replaced(0)
-	assert_eq(String(game.loadout().slots[0].def.id), gun2, "it replaced slot 1")
+	assert_eq(game.panels.mode, &"", "no panel")
+	assert_eq(String(game.loadout().current().def.id), gun2, "it took the gun in hand's slot")
+	assert_eq(String(game.floor_guns.guns[0]["gun"]), held, "the gun in hand dropped")
 
 
 # --- 8. Timer: the par beat -------------------------------------------------------------------------

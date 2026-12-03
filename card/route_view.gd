@@ -5,7 +5,7 @@ extends Node2D
 ## Left: the rooms behind (the last ones entered, dimmed, ticked) and the room the player stands
 ## in. Middle: the next room's cards, the chosen one in a gold frame with its wire running.
 ## Right: the rest of the stage as question marks wired to the boss room and its lock; the key
-## card's line runs from an ELITE card to the lock. Footer: the mascot's "your call." and the
+## card's line runs from an ELITE card to the lock. Footer: the mascot's "YOUR CALL." and the
 ## keys. Up / down (W / S) choose, E (Enter, Space) goes, R rerolls (overclocked); the mouse
 ## points and clicks. The game waits while it is up (CardGame.open_route).
 ## Drawn in art px at the room's top-left. Everything still is a cached texture (the backdrop is

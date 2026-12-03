@@ -142,6 +142,9 @@ static func info(id: String) -> Dictionary:
 		mask[p.y * WW + p.x] = 1
 		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			todo.append(p + d)
+	# M77c: a letter's closed counter in the plate's colour (the Evolve lamp label "D") is plate too:
+	# left out, it kept the 1.0 plate's colour inside the letter on the perfboard.
+	_counters(src, set, mask)
 	var keys: Array = KEYS.get(id, [])
 	var nxt: Color = r[mini(int(st[0]) + 1, 4)]
 	var o := {"mask": mask, "base": base, "hi": hi, "mid": mid, "lo": lo, "keys": keys,
@@ -166,6 +169,36 @@ static func info(id: String) -> Dictionary:
 	o["spots"] = _spots(mask, box, pins)
 	_info[id] = o
 	return o
+
+
+## M77c: small regions (COUNTER_MAX px at most) in a plate colour that the edge flood did not
+## reach join the mask: a letter's counter, never a read-out's glass.
+const COUNTER_MAX := 16
+static func _counters(src: KitBuf, set: Dictionary, mask: PackedByteArray) -> void:
+	var seen := PackedByteArray()
+	seen.resize(WW * WH)
+	for sy in range(1, WH - 1):
+		for sx in range(1, WW - 1):
+			var i0 := sy * WW + sx
+			if mask[i0] == 1 or seen[i0] == 1 or not set.has(src.at(sx, sy).to_rgba32()):
+				continue
+			var px: Array[Vector2i] = []
+			var todo: Array[Vector2i] = [Vector2i(sx, sy)]
+			seen[i0] = 1
+			while not todo.is_empty():
+				var p: Vector2i = todo.pop_back()
+				px.append(p)
+				for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+					var q := p + d
+					if q.x < 0 or q.y < 0 or q.x >= WW or q.y >= WH:
+						continue
+					var i := q.y * WW + q.x
+					if mask[i] == 0 and seen[i] == 0 and set.has(src.at(q.x, q.y).to_rgba32()):
+						seen[i] = 1
+						todo.append(q)
+			if px.size() <= COUNTER_MAX:
+				for p in px:
+					mask[p.y * WW + p.x] = 1
 
 
 ## The plate's bounding box (mask pixels).

@@ -351,16 +351,16 @@ func buy(i: int) -> bool:
 	var price := int(r["price"])
 	match String(r["kind"]):
 		"weapon":
+			# M77c (owner 2026-12-04): paid now, the gun drops onto the armory's floor under its
+			# screen, as a bought module drops out of the hatch; E there takes it (the free slot, or
+			# a swap with the gun in hand, which drops in its place). No "which slot" panel.
 			var gun := String(r["gun"])
-			if game.loadout().hand_full():
-				# Both slots hold one: which one does it replace? The bits go when a slot is chosen.
-				game.ask_replace(StringName(gun), func(c: Dictionary) -> void: _weapon_bought(i, gun, int(c.get("slot", -1))))
-				return true
-			if not game.loadout().give(StringName(gun), 1):
-				return false
 			_spend_to(i)
 			_weapon_paid(i, gun)
-			game.tower.stamp(game.loadout().slots.size() - 1)
+			var px := CardGame.WORLD_PX
+			# Out of E's reach from the wall (REACH), so the next E there still buys.
+			var under := Vector2(item_rect(i).get_center().x * px, floor_world().position.y + (REACH + 40.0) * px)
+			game.floor_guns.place(gun, CardGame.TERMINAL_ROOM, game.free_spot(under), item_rect(i).get_center() * px)
 		"up_random":
 			var roll := RunState.pick_rng.randi_range(0, 9999)
 			var open_bays := game.card.upgradable()
@@ -401,15 +401,6 @@ func _weapon_paid(i: int, gun: String) -> void:
 	queue_redraw()
 
 
-## The slot a new weapon replaces was chosen (a full hand): a weapon bought is rank 1, and what
-## it replaces goes with its ranks and its bullet mods.
-func _weapon_bought(i: int, gun: String, slot: int) -> void:
-	if slot < 0 or game.bits < gun_price(gun) or not game.loadout().replace_slot(slot, StringName(gun), 1):
-		return
-	_spend_to(i)
-	_weapon_paid(i, gun)
-
-
 ## The socket's module: paid, it drops out of the hatch onto the floor as a prototype chip.
 func _buy_module() -> bool:
 	var st := module_state()
@@ -435,9 +426,10 @@ func _deploy() -> bool:
 	if not flashing.is_empty():
 		return false
 	var now := Time.get_ticks_msec()
-	if not game.drops_in(CardGame.TERMINAL_ROOM).is_empty() and now - _ask_at > ASK_MS:
+	var guns := game.floor_guns.count_in(CardGame.TERMINAL_ROOM) if game.floor_guns != null else 0
+	if (guns > 0 or not game.drops_in(CardGame.TERMINAL_ROOM).is_empty()) and now - _ask_at > ASK_MS:
 		_ask_at = now
-		game.perch.say("A CHIP IS ON THE FLOOR! IN AGAIN TO GO.", KitArt.BLOB_SURPRISED)
+		game.perch.say("A %s IS ON THE FLOOR! IN AGAIN TO GO." % ("CHIP" if guns == 0 else "GUN"), KitArt.BLOB_SURPRISED)
 		queue_redraw()
 		return false
 	cancel()

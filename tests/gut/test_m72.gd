@@ -678,6 +678,7 @@ func test_the_terminal_and_the_ends_are_heard() -> void:
 	await _frames(1)
 	assert_eq(_n(&"term_buy"), 1)
 	game.stage_no = Tuning.card_stages   # M73: the last stage's terminal ends the run
+	game.floor_guns.clear()   # M77c: a bought gun lies on the floor (DEPLOY would ask first)
 	t.buy(t.deploy_index())
 	assert_eq(_n(&"term_deploy"), 1)
 	await _frames(2)

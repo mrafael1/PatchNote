@@ -148,6 +148,8 @@ static func sym(g: KitBuf, k: int, x: int, y: int, s := 1) -> void:
 static func icon(id: String, tag: String) -> KitBuf:
 	var r := tag_ramp(tag)
 	var b := KitBuf.new(16, 16)
+	if id == "lucky_7":
+		r = KitArt.ramp("red")   # M77c (owner): Lucky 7's 7 is red, like its pop and its module colour
 	if ICONS.has(id):
 		return b.grid(ICONS[id], {"X": r[3], "x": r[2], "o": r[1], "w": r[4], "W": Color.WHITE, "k": KitArt.ink()}, 0, 1)
 	if KitMods.has(id):
@@ -159,9 +161,11 @@ static func icon(id: String, tag: String) -> KitBuf:
 	if KitForge.has(id):
 		return KitForge.icon(id, r)   # M77
 	if id == "gold":
-		b.disc(8, 8, 6.6, r[1]).disc(8, 7.6, 6.2, r[3]).disc(8, 7.6, 4.8, r[2])
-		b.rect(6, 5, 5, 1, Color.WHITE).put(10, 6, Color.WHITE).put(9, 7, Color.WHITE).put(9, 8, Color.WHITE).put(8, 9, Color.WHITE).put(8, 10, Color.WHITE)
-		b.put(3, 5, r[4]).put(4, 4, r[4])
+		# M77c (owner): a coin, not a 7 (the 7 is Lucky 7's): a rim, a stamped ring and a square
+		# hole, a shine on its upper left.
+		b.disc(8, 8, 6.6, r[1]).disc(8, 7.6, 6.2, r[3]).disc(8, 7.6, 4.4, r[2]).disc(8, 7.6, 3.4, r[3])
+		b.rect(7, 7, 2, 2, KitArt.ink()).put(7, 6, r[1]).put(8, 6, r[1]).put(9, 7, r[4]).put(9, 8, r[4])
+		b.put(3, 5, r[4]).put(4, 4, r[4]).put(5, 3, Color.WHITE).put(3, 6, r[4])
 	else:
 		b.rect(4, 4, 8, 8, r[3]).rect(6, 6, 4, 4, Color.WHITE)
 	return b
@@ -251,25 +255,41 @@ static func _chip_oc(id: String, tag: String, heat := -1) -> KitBuf:
 ## M74: a prototype's chip: the bare dev board. Green board, the icon on its dark die, solder
 ## pads down its left side, a red jumper at its corner, three copper pads for contacts. M74b: the
 ## paper tape "V0.1" is a small strip in the lower-left corner, under the die (the icon whole).
+## M77c: redrawn after the v14 mockup's prototype (modules4.html, mod2_base.js `protoCanvas`), as
+## far as 22 x 26 allows: one mint board down to the bottom row (no dark contact strip), the die a
+## DIP package (18 wide, its 16 x 15 window holding the icon one row lower, four grey pins on each
+## side), a thin red jumper wire looping round the top-right corner (was a 2 px block), a socketed
+## orange LED with mint traces to the pads (was a gold square), gold pads on the board, ink nicks
+## at two corners. The tape's two ink nicks beside the "1" are gone (owner: stray pixels).
 static func _chip_proto(id: String, tag: String) -> KitBuf:
 	var b := KitBuf.new(CHIP.x, CHIP.y)
 	var m := KitArt.ramp("mint")
+	var gd := KitArt.ramp("gold")
+	var rd := KitArt.ramp("red")
 	var k := KitArt.ink()
-	b.rect(0, 0, 22, 22, m[1]).rect(0, 0, 22, 1, m[2]).rect(0, 0, 1, 22, m[2]).rect(21, 1, 1, 21, m[0]).rect(1, 21, 21, 1, m[0])
-	b.rect(3, 1, 17, 17, k).rect(4, 2, 15, 15, KitArt.c("ink", 1))
-	b.blit(icon(id, tag), 3, 1)
+	b.rect(0, 0, 22, 26, m[1]).rect(0, 0, 22, 1, m[2]).rect(0, 0, 1, 26, m[2]).rect(0, 25, 22, 1, m[0]).rect(21, 0, 1, 26, m[0])
+	b.put(21, 0, KitBuf.CLEAR).put(1, 1, k)
+	# The die: a DIP package, its window the 1.0 chip's (the icon's rows 0..14, one row down).
+	b.rect(2, 1, 18, 17, k).rect(3, 2, 16, 15, KitArt.c("ink", 1))
+	var ic := icon(id, tag)
+	for y in 15:
+		for x in 16:
+			if ic.filled(x, y):
+				b.put(3 + x, 2 + y, ic.at(x, y))
 	for j in 4:
-		b.rect(1, 3 + j * 4, 1, 2, KitArt.c("bone", 4))
-	b.rect(20, 0, 2, 7, KitArt.c("red", 2)).put(20, 0, KitArt.c("red", 4))
-	b.rect(18, 18, 3, 3, KitArt.c("gold", 3)).put(18, 18, Color.WHITE)
-	# The contacts: bare copper on the board's edge.
-	b.rect(1, 22, 20, 4, m[0]).rect(1, 22, 20, 1, k)
+		b.rect(2, 3 + j * 4, 1, 2, KitArt.c("grey", 4)).rect(19, 4 + j * 4, 1, 2, KitArt.c("grey", 3))
+	# Exposed traces, the pads, the LED in its socket.
+	b.rect(16, 18, 1, 5, m[3]).rect(20, 18, 1, 3, m[3]).rect(17, 22, 2, 1, m[3])
 	for i in 5:
-		b.rect(2 + i * 4, 23, 2, 3, KitArt.c("orange", 2)).put(2 + i * 4, 23, KitArt.c("gold", 3))
-	b.put(0, 25, KitBuf.CLEAR).put(21, 25, KitBuf.CLEAR)
+		b.rect(2 + i * 4, 23, 2, 3, gd[1]).rect(2 + i * 4, 23, 2, 1, gd[3])
+	b.rect(17, 18, 4, 4, k).rect(18, 19, 2, 2, KitArt.c("orange", 4)).put(18, 19, Color.WHITE)
+	# A jumper wire looping round the top-right corner (inside the board: the outline goes round it).
+	for p: Vector2i in [Vector2i(19, 0), Vector2i(20, 0)]:
+		b.put(p.x, p.y, rd[3])
+	for p: Vector2i in [Vector2i(21, 1), Vector2i(21, 2), Vector2i(21, 3), Vector2i(21, 4), Vector2i(21, 5), Vector2i(21, 6), Vector2i(20, 7), Vector2i(20, 8)]:
+		b.put(p.x, p.y, rd[2])
 	# The tape: a small strip in the lower-left corner, under the die.
 	b.rect(0, 17, 16, 9, k).rect(0, 18, 15, 7, KitArt.c("bone", 3)).rect(0, 24, 15, 1, KitArt.c("bone", 2))
-	b.put(14, 19, k).put(14, 23, k)
 	var x := 1
 	for ch: String in ["V", "0", ".", "1"]:
 		var rows: Array = TAPE[ch]

@@ -40,7 +40,6 @@ const RULE_ICONS := {
 const RULE_COLOUR := {"rush": "orange", "mitosis": "lime", "bounce": "cyan", "ice": "cyan", "giants": "red", "big_shots": "gold", "burst": "mint"}
 ## The six rules of every state, then the 1.0 bonus rule (owner, M75 review).
 const RULES: Array[String] = ["big_shots", "bounce", "giants", "ice", "mitosis", "rush", "burst"]
-const STAR := ["...k...", "..kWk..", "kkkXkkk", "kXXXXXk", ".kXXXk.", ".kXkXk.", ".k...k."]
 const STARS := ["..X......X......X..", ".XWX....XWX....XWX.", "..X......X......X.."]
 
 
@@ -445,7 +444,7 @@ static func rule_banner(rule: String, title: String, stars := 0) -> KitBuf:
 	var m := KitArt.ramp("magenta")
 	var k := KitArt.ink()
 	var head := "ROOM RULE"
-	var sw := stars * 8 + (3 if stars > 0 else 0)
+	var sw := 19 if stars > 0 else 0   # M77c: the danger as Path's red bars (15 px), not gold stars
 	var w := maxi(KitArt.text_width(title, true), KitArt.text_width(head) + sw) + 36
 	var h := 27
 	var g := KitBuf.new(w + 2, h + 2)
@@ -454,16 +453,10 @@ static func rule_banner(rule: String, title: String, stars := 0) -> KitBuf:
 	g.rect(3, 3, 22, 21, k).rect(4, 4, 20, 19, KitArt.c("ink", 1))
 	rule_icon(g, rule, 5, 5, 2)
 	KitArt.text(g, head, 30, 3, m[4])
-	for i in stars:
-		star(g, 30 + KitArt.text_width(head) + 4 + i * 8, 3)
+	if stars > 0:
+		KitPath.danger_small(g, 30 + KitArt.text_width(head) + 4, 1, stars, false)
 	KitArt.text(g, title, 30, 12, Color.WHITE, true, null, k)
 	return g
-
-
-## M75b: a 7 x 7 gold star (a rule's danger) at (x, y).
-static func star(g: KitBuf, x: int, y: int) -> void:
-	var gd := KitArt.ramp("gold")
-	g.grid(STAR, {"X": gd[3], "W": gd[4], "k": KitArt.ink()}, x, y)
 
 
 ## The ice rule's frost over the floor of a `w` x `h` room (art px): a pale wash, frost streaks

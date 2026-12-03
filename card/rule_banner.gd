@@ -1,7 +1,7 @@
 class_name RuleBanner
 extends Node2D
 ## M75: the Mutation module's banner as a room with a rule is entered: the rule's icon and name
-## (M75b: and its danger in gold stars after the name)
+## (M75b: and its danger after the name; M77c: as Path's red bars, the one danger look)
 ## on a magenta strip at the top of the room view, centred on this node. It drops in (0.15 s),
 ## holds, and fades (LIFE in all, real seconds). Nothing stops; under reduce_flashing it just
 ## shows and goes.
@@ -12,7 +12,7 @@ const FADE := 0.35
 
 var rule := ""
 var title := ""
-var danger := 0              ## M75b: the rule's stars (0: none)
+var danger := 0              ## M75b: the rule's danger, 1..3 bars (0: none)
 var age := 0.0
 
 
