@@ -1,4 +1,14 @@
-# Next playtest: M74b, the armory and the upgrade machine (PLAN 6.96)
+# Next playtest: M74c, the widgets by state (PLAN 6.97)
+
+Every module's widget now shows its state: `godot --path . -- --inert-save --modules=time_reload:0,slow_motion:1,booster:2,auto_fire:2`.
+
+- **Prototype:** a breadboard (brown perfboard, loose LEDs, tape, solder) with three coloured jumper wires to its bay.
+- **1.0:** as before.
+- **Overclocked:** the 1.0 widget pushed in its own colours (white bevel, brighter screens, white-hot read-outs, a scan line), two cooling tubes and a small pump to its bay. The overclocked chip is in the module's colour now, not gold.
+
+One-liners (PLAN 9): do the eleven modules the mockup did not draw look right as breadboards? Booster magenta, Lucky 7 red, Crates bone: right colours?
+
+# Earlier: M74b, the armory and the upgrade machine (PLAN 6.96)
 
 Between stages the terminal is a room now. Straight there: `godot --path . -- --inert-save --room=terminal --modules=gold:0,booster:1,timer:2`.
 
@@ -6,7 +16,7 @@ Between stages the terminal is a room now. Straight there: `godot --path . -- --
 - **Buy.** Walk up to a thing on the wall and press E (or click it when you are close): a weapon, the heart, the module. A price too high turns the bits count red. The module drops out of the hatch onto the floor as a prototype: pick it up with E.
 - **Upgrade machine** (right of the floor). The dice (100): a random chip flies from its bay into the socket. Or drag a chip from its bay into the socket with the mouse, then CONFIRM (250, E beside the machine or a click). Right click, Esc or walking away gives it back for free; an overclocked chip is refused. After the flash the chip pops out onto the floor one state up: pick it up with E.
 - **DEPLOY.** Walk to the STAGE plate and press E (with a chip still on the floor it asks once).
-- **Overclocked chips** are gold with a white-hot icon and a heat line. Prototypes have a small "V0.1" corner tape.
+- **Overclocked chips** have a white-hot icon and a heat line (M74c: in the module's colour, no longer gold). Prototypes have a small "V0.1" corner tape.
 - **Acquiring.** Every time a chip goes into a bay a small plate types its name beside the bay, and some modules show a hint around you (Time-reload's ring, Auto-fire's bracket, Infinite ammo's belt, ...). Under a second, the fight goes on. Too much, too little?
 
 One-liners (PLAN 9): drag only with the mouse: need a key for it? Gun off in the armory: OK? The plate and hints: keep, trim, or more modules?

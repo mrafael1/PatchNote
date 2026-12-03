@@ -201,9 +201,12 @@ static func heat_phase(msec: int, salt := 0) -> int:
 ## icon turned white-hot, a tag-coloured bezel round the die, a solid gold comb of contacts and
 ## a gold pin on each side every four rows. `heat` 0..7: a thin line in the tag's light colour
 ## climbs the die's window (-1: none).
+## M74c (owner: "chip in module colour is better"): the casing, the die's bezel and the side pins
+## are in the module's own colour (KitStates.colour), not gold; the comb of contacts stays gold.
 static func _chip_oc(id: String, tag: String, heat := -1) -> KitBuf:
 	var r := tag_ramp(tag)
 	var gd := KitArt.ramp("gold")
+	var cs := KitStates.ramp(id, tag)
 	var k := KitArt.ink()
 	var src := chip(id, tag, 1)
 	var bg1 := KitArt.c("ink", 1)
@@ -226,15 +229,15 @@ static func _chip_oc(id: String, tag: String, heat := -1) -> KitBuf:
 			if lum < 34.0:
 				b.put(x, y, c)
 			else:
-				b.put(x, y, gd[1] if lum < 80.0 else (gd[2] if lum < 125.0 else (gd[3] if lum < 185.0 else gd[4])))
-	# The die's bezel in the tag's colour.
-	b.rect(2, 2, 18, 1, r[3]).rect(2, 2, 1, 17, r[3]).rect(2, 18, 18, 1, r[2]).rect(19, 2, 1, 17, r[2]).rect(2, 2, 2, 1, Color.WHITE)
-	# Gold pins: a solid comb under it, a pin each side every four rows.
+				b.put(x, y, cs[1] if lum < 80.0 else (cs[2] if lum < 125.0 else (cs[3] if lum < 185.0 else cs[4])))
+	# The die's bezel in the module's colour.
+	b.rect(2, 2, 18, 1, cs[3]).rect(2, 2, 1, 17, cs[3]).rect(2, 18, 18, 1, cs[2]).rect(19, 2, 1, 17, cs[2]).rect(2, 2, 2, 1, Color.WHITE)
+	# Gold contacts: a solid comb under it; a pin in the module's colour each side every four rows.
 	b.rect(1, 21, 20, 1, k).rect(1, 22, 20, 4, gd[1])
 	for i in 5:
 		b.rect(1 + i * 4, 22, 3, 4, gd[3]).rect(1 + i * 4, 22, 2, 2, gd[4]).put(1 + i * 4, 22, Color.WHITE)
 	for i in 5:
-		b.rect(0, 2 + i * 4, 1, 3, k).put(0, 3 + i * 4, gd[4]).rect(21, 2 + i * 4, 1, 3, k).put(21, 3 + i * 4, gd[3])
+		b.rect(0, 2 + i * 4, 1, 3, k).put(0, 3 + i * 4, cs[4]).rect(21, 2 + i * 4, 1, 3, k).put(21, 3 + i * 4, cs[3])
 	b.rect(1, 0, 3, 1, Color.WHITE).rect(0, 1, 1, 1, Color.WHITE)
 	return b
 
@@ -363,7 +366,19 @@ const BAY_PAD := Vector2i(3, 11)   ## where the bay's corner sits in bay_with_ch
 # --- the widgets -------------------------------------------------------------------------------
 
 ## A module's widget at time t (seconds), from its state. Unknown ids get a blank plate.
-static func widget(id: String, s: Dictionary, t: float) -> KitBuf:
+## M74c: `state` is the module's (0 the breadboard, 1 today's widget, 2 liquid-cooled: KitStates);
+## `anim` false (reduce_flashing): the overclock's scan line stays off.
+static func widget(id: String, s: Dictionary, t: float, state := 1, anim := true) -> KitBuf:
+	var g := _widget_1(id, s, t)
+	if state != 1:
+		g = KitStates.dress(id, g, s, t, state, anim)
+	if bool(s.get("asleep", false)):
+		# M73: a dash-replacing module that does not own the dash key (a newer one does).
+		g.tint(0, 0, WW, WH, KitArt.alpha(KitArt.c("ink", 0), 0.6))
+	return g
+
+
+static func _widget_1(id: String, s: Dictionary, t: float) -> KitBuf:
 	var g := KitBuf.new(WW, WH)
 	match id:
 		"booster":
@@ -387,15 +402,12 @@ static func widget(id: String, s: Dictionary, t: float) -> KitBuf:
 				KitMods.widget(g, id, s, t)   # M73: the second batch
 			else:
 				_plate(g, 0, 0, WW, WH, KitArt.ramp("grey"))
-	if bool(s.get("asleep", false)):
-		# M73: a dash-replacing module that does not own the dash key (a newer one does).
-		g.tint(0, 0, WW, WH, KitArt.alpha(KitArt.c("ink", 0), 0.6))
 	return g
 
 
 ## The widget powered down (an eject, the swap's "lose"): dimmed, with a red dashed edge if lost.
-static func widget_off(id: String, s: Dictionary, lose: bool) -> KitBuf:
-	var g := widget(id, s, 0.0)
+static func widget_off(id: String, s: Dictionary, lose: bool, state := 1) -> KitBuf:
+	var g := widget(id, s, 0.0, state, false)
 	g.tint(0, 0, WW, WH, KitArt.alpha(KitArt.c("ink", 0), 0.45 if lose else 0.66))
 	if lose:
 		var r := KitArt.c("red", 3)
