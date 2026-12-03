@@ -660,8 +660,9 @@ func test_the_terminal_and_the_ends_are_heard() -> void:
 	assert_true(t.is_open)
 	assert_eq(_n(&"term_on"), 1)
 	assert_true(game.sound.looping(&"term_hum"))
-	t.key(_key(KEY_DOWN))
-	await _frames(1)
+	# M74b: walking up to a thing on the wall (was: the down key on the list).
+	game.player.global_position = Vector2(KitTerm.weapon_rect(0).get_center().x, KitTerm.WALL_H + 10) * CardGame.WORLD_PX
+	await _frames(2)
 	assert_eq(_n(&"term_move"), 1)
 	game.bits = 0
 	for i in t.count():

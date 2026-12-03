@@ -12,6 +12,7 @@ var id := ""
 var state := 0               ## M74: the module's state (the chip keeps it)
 var from := Vector2.ZERO     ## the bay, relative to this node (ZERO: it was already lying here)
 var near := false
+var shine := false           ## M74b: an upgraded chip fresh out of the machine glints until taken
 var time_shift := 0          ## msec (tests)
 var _t0 := 0
 
@@ -46,7 +47,8 @@ func _draw() -> void:
 	var tag := CardModules.tag_of(id)
 	var chip_id := id
 	var chip_state := state
-	var chip := KitArt.tex_of("chip|%s|%d" % [chip_id, chip_state], func() -> KitBuf: return KitCard.chip(chip_id, tag, chip_state).outlined(KitArt.ink()))
+	var heat := Tower.heat_of(chip_state, 2)
+	var chip := KitArt.tex_of("chip|%s|%d|%d" % [chip_id, chip_state, heat], func() -> KitBuf: return KitCard.chip(chip_id, tag, chip_state, heat).outlined(KitArt.ink()))
 	var cs := chip.get_size()
 	var k := int(Time.get_ticks_msec() / 125.0)
 	if not landed():
@@ -65,6 +67,13 @@ func _draw() -> void:
 	draw_rect(Rect2(-5 + bob, 0, 10 - bob * 2, 1), KitCard.tag_ramp(tag)[3])
 	var top := -cs.y - 6 - bob - hop
 	draw_texture(chip, Vector2(-cs.x / 2.0, top))
+	if shine and not SaveGame.reduce_flashing() and k % 6 < 4:
+		# Two glints on its corners, taking turns.
+		for q: Array in [[-cs.x / 2.0 + 2.0, top + 3.0, 0], [cs.x / 2.0 - 3.0, top + cs.y - 8.0, 1]]:
+			if (k / 2 + int(q[2])) % 2 == 0:
+				var gx := Vector2(q[0], q[1]).round()
+				draw_rect(Rect2(gx + Vector2(-2, 0), Vector2(5, 1)), Color.WHITE)
+				draw_rect(Rect2(gx + Vector2(0, -2), Vector2(1, 5)), Color.WHITE)
 	if cap_shown():
 		var lit := k % 4 < 2
 		draw_texture(KitArt.tex_of("keycap|E|%d" % int(lit), func() -> KitBuf: return KitCard.key_buf("E", lit)), Vector2(-5, top - 15))

@@ -367,7 +367,7 @@ static func gun_of(weapon_id: String) -> String:
 ## M71c.1: the drawing is KitGuns' big one; `maxed` (the rank is at the cap) turns the card
 ## gold: gold plate, gold frame, white-gold pips.
 static func weapon_card(kind: String, active: bool, num: int, rank: int, rounds: int, max_rounds: int, bob := false, pips := 3,
-		maxed := false) -> KitBuf:
+		maxed := false, key_cap := true) -> KitBuf:
 	var g := KitBuf.new(CARD_W + CARD_PAD.x * 2 + 1, CARD_H + CARD_PAD.y * 2 + 2)
 	var x := CARD_PAD.x
 	var y := CARD_PAD.y
@@ -438,7 +438,8 @@ static func weapon_card(kind: String, active: bool, num: int, rank: int, rounds:
 				g.rect(sx, ay + 2, 7, 1, KitArt.c("red", 4)).rect(sx, ay + 6, 7, 2, KitArt.c("gold", 3)).rect(sx, ay + 6, 2, 2, KitArt.c("gold", 4))
 	if not active:
 		g.tint(x + 1, y + 1, w - 2, h - 2, KitArt.alpha(KitArt.ink(), 0.22))
-	_key(g, x - 2, y - 3, str(num), active)
+	if key_cap:   # M74b: the armory's offers wear no key
+		_key(g, x - 2, y - 3, str(num), active)
 	return g
 
 

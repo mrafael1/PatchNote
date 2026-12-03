@@ -36,6 +36,7 @@ func _ready() -> void:
 
 func show_room(p_room: StageRoom) -> void:
 	room = p_room
+	visible = true
 	door_kinds.clear()
 	_shake.clear()
 	_opening.clear()
@@ -50,6 +51,16 @@ func show_room(p_room: StageRoom) -> void:
 	_racks = _baked[room.index][1]
 	_build_walls()
 	queue_redraw()
+
+
+## M74b: the armory takes the view: the room is hidden and its walls go (show_room brings both
+## back).
+func hide_room() -> void:
+	visible = false
+	if _walls != null:
+		remove_child(_walls)
+		_walls.queue_free()
+		_walls = null
 
 
 ## M73: a new stage: the baked rooms of the last one are thrown away (they are kept by index).
