@@ -120,6 +120,12 @@ var bits_found := 0                    ## every bit picked up this run (the end'
 ## M71c: the key card (&"none", &"floor", &"held", &"used"), the stage's special things.
 var key := &"none"
 var key_spot := Vector2.ZERO           ## where the card lies while it is on the floor
+var key_room := -1                     ## M76: the room it lies in (-1: not dropped yet)
+var trail: Array[int] = []             ## M76: the rooms entered this stage, in order (the route screen's left)
+var route: RouteView                   ## M76: the Path module's route screen while it is up (null: none)
+var _route_to := -1
+var _route_side := ""
+var _route_frame := -1                 ## the physics frame the route screen closed (its E opens nothing)
 var station: CardStation
 var terminal: CardTerminal
 var install_fx: InstallFx      ## M74b: the last acquiring effect (null: none yet)
@@ -505,6 +511,8 @@ func enter_room(index: int, from: String) -> void:
 	_show_core()
 	var r := room()
 	r.visited = true
+	if trail.is_empty() or trail[-1] != index:
+		trail.append(index)
 	room_view.show_room(r)
 	hud.current = current
 	hud.queue_redraw()
@@ -522,9 +530,9 @@ func enter_room(index: int, from: String) -> void:
 		station = CardStation.new()
 		station.name = "Station"
 		station.position = StageRoom.middle().round()
-		station.used = stage.fountain_used
+		station.used = station_used()
 		world.add_child(station)
-		room_view.flow = not stage.fountain_used
+		room_view.flow = not station_used()
 	if not r.cleared:
 		RunState.start_grace(Tuning.card_room_grace)
 		for s: Array in r.spawns:
@@ -532,7 +540,7 @@ func enter_room(index: int, from: String) -> void:
 	_spawned_frame = Engine.get_physics_frames()
 	perch.on_room_entered(not r.cleared)
 	card.each(&"on_room_entered", [r])
-	if key == &"floor" and r.kind == StageRoom.ELITE:
+	if key == &"floor" and r.kind == StageRoom.ELITE and (key_room < 0 or key_room == current):
 		_drop_key(key_spot)   # left behind: it waits where it fell
 	if r.kind == StageRoom.BOSS and r.cleared:
 		_reward()
@@ -583,7 +591,7 @@ func _physics_process(delta: float) -> void:
 			var secs := (Engine.get_physics_frames() - _spawned_frame) / 60.0
 			_show_offer(offers.room_cleared(card, room_hits, secs, RunState.pick_rng))
 	for action: StringName in [&"open_pack", &"reload", &"interact"]:
-		if Input.is_action_just_pressed(action):
+		if Input.is_action_just_pressed(action) and not (action == &"interact" and Engine.get_physics_frames() <= _route_frame + 1):
 			press(action)
 	lend_magazines()
 	assist_shots(delta)
@@ -599,6 +607,10 @@ func _physics_process(delta: float) -> void:
 	if side != "" and not room_view.door_shut(side) and Time.get_ticks_msec() >= _door_hold:
 		if side == r.exit_side:
 			open_terminal()
+			return
+		var path := card.module("path")
+		if path != null and bool(path.call(&"deals", r.doors[side])):
+			open_route(r.doors[side], side)
 			return
 		_veil.color.a = 1.0
 		_swap_left = Tuning.card_door_swap
@@ -713,6 +725,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			AudioBuses.set_volume(&"Master", vol)
 			perch.say("VOLUME %d%%" % roundi(vol * 100.0) if vol > 0.0 else "MUTED.")
 			return
+	if is_instance_valid(route):
+		if route.handle(event):
+			get_viewport().set_input_as_handled()
+		return
 	if panels.mode != &"":
 		_panel_input(event)
 		return
@@ -742,6 +758,52 @@ func _unhandled_input(event: InputEvent) -> void:
 		RunState.set_pause(&"menu", not RunState.is_paused_for(&"menu"))
 		_end.visible = RunState.is_paused_for(&"menu")
 		_end.queue_redraw()
+
+
+# --- M76: the Path module's route screen ------------------------------------------------------
+
+## The player walks out through `side` into room `to`, a room the Path module deals: the game
+## waits (a choice, like the swap panel) under the route screen until a card is taken.
+func open_route(to: int, side: String) -> void:
+	var path := card.module("path")
+	if path == null or is_instance_valid(route):
+		return
+	_route_to = to
+	_route_side = side
+	path.call(&"draw_hand", to)
+	RunState.set_pause(&"card_path", true)
+	route = RouteView.new()
+	route.name = "Route"
+	route.game = self
+	route.path = path
+	route.size = StageRoom.art_size()
+	route.position = Vector2(room_at)
+	route.chosen.connect(route_go)
+	_ui.add_child(route)
+	path.call(&"route_opened", to)
+
+
+## Card `i` of the hand is taken: that room becomes it, the screen goes and the player walks in.
+## A card whose room is still baking in the background (an ELITE or RESTORE taken at once) waits
+## a few frames on the screen for it (RouteView.pending; at most RouteView.WAIT_FRAMES) rather
+## than baking it inside one frame.
+func route_go(i: int, now := false) -> void:
+	if not is_instance_valid(route) or route.closing():
+		return
+	var path := card.module("path")
+	var hand: Array = path.get(&"hand") if path != null else []
+	if not now and path != null and i >= 0 and i < hand.size() and not bool(path.call(&"room_ready", _route_to, hand[i])):
+		route.pending = i
+		return
+	route.close()   # it fades over the door's veil (a cut stalled the next frame ~40 ms)
+	route = null
+	RunState.set_pause(&"card_path", false)
+	_route_frame = Engine.get_physics_frames()
+	if path != null and i >= 0 and i < hand.size():
+		path.call(&"deal", _route_to, hand[i])
+	_veil.color.a = 1.0
+	_swap_left = Tuning.card_door_swap
+	enter_room(_route_to, Stage.OPPOSITE[_route_side])
 
 
 # --- the Game Card ---------------------------------------------------------------------------
@@ -1510,12 +1572,20 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 	KitFx.play(world, "fx_poof", at, 10.0)
 	if enemy.get(&"card_elite") == true:
 		# The elite: more bits in a ring, and the boss key card where it fell. No stream.
-		key = &"floor"
-		key_spot = _clamp(at, inside.grow(-24.0))
-		_drop_key(key_spot)
-		perch.say("A KEY CARD.", KitArt.BLOB_SURPRISED)
-		for i in Tuning.card_elite_bits:
-			var a := TAU * i / maxf(1.0, Tuning.card_elite_bits)
+		# M76: a stage can hold two elites (the Path module deals one): the first one down drops
+		# the key card, the other one a bigger ring of bits instead.
+		var ring := Tuning.card_elite_bits
+		if key == &"none":
+			key = &"floor"
+			key_room = current
+			key_spot = _clamp(at, inside.grow(-24.0))
+			_drop_key(key_spot)
+			perch.say("A KEY CARD.", KitArt.BLOB_SURPRISED)
+		else:
+			ring = Tuning.card_path_elite_bits
+			perch.say("NO KEY THIS TIME. BITS.", KitArt.BLOB_HAPPY)
+		for i in ring:
+			var a := TAU * i / maxf(1.0, ring)
 			_drop(&"gem", _clamp(at + Vector2(cos(a), sin(a)) * 44.0, inside))
 	for i in Tuning.card_bits_per_kill:
 		var off := Vector2(RunState.loot_rng.randf_range(-22.0, 22.0), RunState.loot_rng.randf_range(-16.0, 16.0))
@@ -1570,14 +1640,21 @@ func try_door(side: String) -> bool:
 
 
 func station_near() -> bool:
-	return is_instance_valid(station) and not stage.fountain_used and is_instance_valid(player) \
+	return is_instance_valid(station) and not station_used() and is_instance_valid(player) \
 			and player.global_position.distance_to(station.position) <= Tuning.card_station_reach
+
+
+## M76: the station of the room shown was used (the stage's own restore room: fountain_used;
+## a RESTORE room the Path module dealt: Stage.stations_used).
+func station_used() -> bool:
+	return stage.fountain_used if current == stage.fountain else stage.stations_used.has(current)
 
 
 ## E at the restore station: Tuning.card_fountain_heal hearts (all of them), once a stage.
 ## Nothing missing: it refuses and stays lit. True when it healed.
+## M76: a RESTORE room the Path module dealt heals Tuning.card_path_restore_hearts, once.
 func use_station() -> bool:
-	if stage.fountain_used or not is_instance_valid(station):
+	if station_used() or not is_instance_valid(station):
 		return false
 	var h := Component.find(player, Health) as Health
 	var had := ceili(h.hp() - 0.001)
@@ -1586,9 +1663,13 @@ func use_station() -> bool:
 		station.refuse()
 		perch.say("YOU ARE FINE. SAVE IT.")
 		return false
-	var gave := mini(missing, Tuning.card_fountain_heal)
+	var own := current == stage.fountain
+	var gave := mini(missing, Tuning.card_fountain_heal if own else Tuning.card_path_restore_hearts)
 	h.heal(float(gave))
-	stage.fountain_used = true
+	if own:
+		stage.fountain_used = true
+	else:
+		stage.stations_used[current] = true
 	station.use(gave)
 	room_view.flow = false
 	hud.refill(had)
@@ -1730,6 +1811,8 @@ func next_stage() -> void:
 	stage = StageGen.generate(RunState.director_rng)
 	key = &"none"
 	key_spot = Vector2.ZERO
+	key_room = -1
+	trail = []
 	boss = null
 	boss_dead = false
 	reward = ""

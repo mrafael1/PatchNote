@@ -156,7 +156,7 @@ func _walk_to(to: Vector2, close := 10.0, frames := 600) -> bool:
 
 func test_twenty_one_modules_and_the_six_new_ones_have_art_states_and_sounds() -> void:
 	var ids := CardModules.ids()
-	assert_eq(ids.size(), 21)
+	assert_eq(ids.size(), 22, "M76: twenty-two")
 	for id in NEW:
 		assert_true(id in ids, id)
 		assert_true(KitStates.COLOUR.has(id) and KitStates.PLATES.has(id), "%s: its colour and plate" % id)

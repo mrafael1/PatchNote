@@ -1,4 +1,19 @@
-# Next playtest: M75b, the M75 feedback patch (PLAN 6.102)
+# Next playtest: M76, the Path module and the new door plates (PLAN 6.103)
+
+Straight in: `godot --path . -- --inert-save --modules=path:1,anticipation:1`. `path:0` for a prototype, `path:2` for overclocked; add `lucky_7:2` or `booster:0` to see the luck. **F1** / **F2** work as before.
+
+- **Path (MAP, new):** walk out through a door into a fight room you have not been in, and the game stops on the route screen (the mockup's scene 8). Left: the rooms behind you, ticked, and the room you are in (gold frame). Middle: the next room as cards. Right: the rest of the stage as question marks, wired to the boss room and its lock; an ELITE card that drops the key card has a gold line to the lock. **Up / down (W / S) or the mouse choose, E (Enter, Space or a click) goes.** The room you walk into IS the card you took:
+  - **FIGHT:** the room as it was (its enemies, its bits).
+  - **CACHE:** the same fight, then a data cache appears when it is clean (E: 12 bits).
+  - **ELITE:** an elite and its adds. The first elite you kill in a stage drops the key card; the other one (the stage's own, or a second dealt one) pays 15 bits instead.
+  - **RESTORE:** no enemies, a restore station (E: 2 hearts, once).
+  The stage's own elite, restore room, boss and rooms you have been in are never dealt. Prototype: 2 cards. 1.0: 3. Overclocked: 3, each with its exact reward (+N), and **R** rerolls the hand once a stage.
+- **Path + Lucky 7 or Booster:** the cards are drawn with luck: richer cards, fewer plain fights (Lucky 7 overclocked always deals ELITE, CACHE, RESTORE).
+- **Anticipation's door plates (scene 7):** at 1.0 each door projects a small hologram in front of it: the room's icon, then 1 to 3 red danger bars, or a green tick when nothing waits there. With Path slotted, a room not dealt yet shows a question mark. Prototype: no plates (as before); overclocked: the plates and the auto-slow.
+
+One-liners (PLAN 9): Path deals only rooms never entered (a room keeps its card): right? Four cards FIGHT / CACHE / ELITE / RESTORE (weights 4 / 3 / 2 / 2): want others (SHOP, a rule room)? A second elite pays 15 bits, no second key: fine? The screen waits for you (a choice): or should it time out? The question marks on the right are a sketch of the rest, not the real map: fine?
+
+# Earlier: M75b, the M75 feedback patch (PLAN 6.102)
 
 Straight to a fight: `godot --path . -- --inert-save --modules=grapple:0,mutation:2,lucky_7:1,shop:0`. **F1** offers the next module now; **F2** upgrades the module under the mouse (on the tower) one state, else the first one that can go up (a small "no" when it is overclocked). Both are playtest aids: no draw, nothing moves.
 

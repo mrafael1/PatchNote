@@ -24,6 +24,11 @@ const ICON := {
 	# M75: the Shop module's room (an awning over a counter with a coin).
 	# M75b: its legs fill the last row, so it sits in the cell's middle like the others.
 	"shop": ["qwqwqwq", "rrrrrrr", ".b...b.", ".b.y.b.", ".bgGgb.", ".bbbbb.", ".b...b."],
+	# M76 (the Path module's cards, Anticipation's door plates): a data cache, a plain fight room,
+	# a safe room's tick (the map mockup's icons).
+	"cache": [".......", "GGGGGGG", "gcCCCcg", "GGGwGGG", "gcCwCcg", "gcCCCcg", "ggggggg"],
+	"normal": [".......", ".b...b.", "..b.b..", "...b...", "..b.b..", ".b...b.", "......."],
+	"tick": [".......", "......T", ".....Tt", "T...Tt.", "tT.Tt..", ".tTt...", "..t...."],
 }
 ## M71c: the minimap's corner of a room (art px from the room's right edge): no rack, monitor,
 ## lamp or vent hangs on the north wall there, so nothing shows through or beside the minimap.

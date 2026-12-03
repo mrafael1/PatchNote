@@ -15,6 +15,7 @@ const EXIT := "exit"                ## M71a's last room; since M71c the stage en
 const ELITE := KitStage.ELITE           ## M71c: the virus elite and its key card
 const FOUNTAIN := "fountain"        ## M71c: the restore station
 const SHOP := "shop"                ## M75: the Shop module's room (no fight; its kiosks)
+const CACHE := "cache"              ## M76: a fight room the Path module dealt as a CACHE (a data cache once it is clean)
 const BOSS := "boss"                ## M71c: behind the boss door; its far door leads to the terminal
 ## The restore station's foot on the floor, art px around the room's middle (it blocks the way).
 const STATION_FOOT := Rect2i(-11, -4, 22, 8)
@@ -92,6 +93,21 @@ static func entry_point(side: String) -> Vector2:
 		"w":
 			return Vector2(gap.end.x + inset, c.y)
 	return Vector2(gap.position.x - inset, c.y)
+
+
+## M76: how dangerous a room looks on Anticipation's door plates and the Path module's cards
+## (0..3): nothing to fight 0; an elite's or the boss's room 3; else by its enemies (up to 3: 1,
+## up to 5: 2, more: 3).
+static func danger_for(count: int, kind: String) -> int:
+	if count <= 0:
+		return 0
+	if kind == ELITE or kind == BOSS:
+		return 3
+	return 1 if count <= 3 else (2 if count <= 5 else 3)
+
+
+func danger() -> int:
+	return 0 if cleared else danger_for(spawns.size(), kind)
 
 
 ## Every side with an opening: the doors, and the boss room's way out.

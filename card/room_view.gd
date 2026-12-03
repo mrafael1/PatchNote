@@ -22,6 +22,9 @@ var _glitch_until := 0
 ## M71b (the Anticipation module): the stage whose rooms the door signs read (null: no signs).
 var signs: Stage
 var signs_at := -100000      ## M71b.2: msec the signs came on (they pop in one by one)
+## M76: the Path module's test for a room not dealt yet (its plate shows a question mark;
+## invalid: no Path).
+var path_deals := Callable()
 var _tex: Texture2D
 var _racks: Array[int] = []
 var _baked := {}      ## room index -> [Texture2D, racks]
@@ -127,6 +130,66 @@ func _step(job: Array) -> bool:
 	return false
 
 
+## M76 (the Path module): room `r` dressed as `kind` (no interior blocks) is baked in the
+## background, ahead of the queue, under its own key while the route screen is up (an elite's or
+## a restore room's floor took ~50 ms to bake at once). adopt_variant makes it the room's art.
+func queue_variant(r: StageRoom, kind: String) -> void:
+	var v := StageRoom.new()
+	v.index = variant_key(r.index, kind)
+	if _baked.has(v.index):
+		return
+	for j: Array in _jobs:
+		if (j[0] as StageRoom).index == v.index:
+			return
+	v.cell = r.cell
+	v.kind = kind
+	v.doors = r.doors.duplicate()
+	v.exit_side = r.exit_side
+	v.props = r.props.duplicate()
+	v.salt = r.salt
+	_jobs.push_front([v, 0, null])
+
+
+## How many variants became a room's art (tests).
+var adopted := 0
+
+
+static func variant_key(index: int, kind: String) -> int:
+	return -1000 - index * 8 - maxi(0, [StageRoom.ELITE, "fountain", "cache"].find(kind))
+
+
+## The variant baked for room `index` as `kind` becomes its art. False when it is not baked
+## yet (the room is baked at once when it is shown).
+func adopt_variant(index: int, kind: String) -> bool:
+	var key := variant_key(index, kind)
+	if not _baked.has(key):
+		return false
+	_baked[index] = _baked[key]
+	_baked.erase(key)
+	adopted += 1
+	return true
+
+
+func variant_ready(index: int, kind: String) -> bool:
+	return _baked.has(variant_key(index, kind))
+
+
+## Every variant not adopted is thrown away (baked or queued).
+func drop_variants() -> void:
+	for key: int in _baked.keys():
+		if key <= -1000:
+			_baked.erase(key)
+	for j: Array in _jobs.duplicate():
+		if (j[0] as StageRoom).index <= -1000:
+			_jobs.erase(j)
+
+
+## M76: the bake queue's step for a caller that runs while the world waits (the route screen).
+func bake_tick() -> void:
+	if not _jobs.is_empty():
+		_bake_some()
+
+
 ## M75: room `index`'s art is drawn again at its next bake (the Shop module emptied it).
 func unbake(index: int) -> void:
 	_baked.erase(index)
@@ -203,27 +266,37 @@ func doors_lit() -> bool:
 	return room != null and room.cleared
 
 
-## Where a door's sign hangs (art px, the sign's top-left): on the floor beside the door.
-static func sign_pos(side: String) -> Vector2:
+## M76 (the v13 map mockup's scene 7): a door's front (art px): the middle of its opening on
+## the floor's edge. Its plate floats in front of it.
+static func door_front(side: String) -> Vector2i:
 	var gap := StageRoom.door_gap(side)
-	var a := gap.position / PX
-	var b := gap.end / PX
+	var c := gap.get_center() / PX
 	match side:
 		"n":
-			return Vector2(b.x + 4, b.y + 3)
+			return Vector2i(roundi(c.x), roundi(gap.end.y / PX))
 		"s":
-			return Vector2(b.x + 4, a.y - 16)
+			return Vector2i(roundi(c.x), roundi(gap.position.y / PX))
 		"w":
-			return Vector2(b.x + 3, a.y - 16)
-	return Vector2(a.x - 25, a.y - 16)
+			return Vector2i(roundi(gap.end.x / PX), roundi(c.y))
+	return Vector2i(roundi(gap.position.x / PX), roundi(c.y))
 
 
-## What a door's sign says: {count, safe, kind} ({} without Anticipation).
+## Where a door's plate hangs (art px, the plate's top-left): in front of the door.
+static func sign_pos(side: String) -> Vector2:
+	var dir: Vector2i = -Stage.DIRS[side]
+	var c := door_front(side) + dir * (34 if dir.x != 0 else 22)
+	return Vector2(c - KitPath.SIGN / 2)
+
+
+## What a door's sign says: {count, safe, kind, danger, unknown} ({} without Anticipation).
+## M76: `danger` 0..3 (StageRoom.danger); `unknown` a room the Path module has not dealt yet.
 func sign_of(side: String) -> Dictionary:
 	if signs == null or room == null or not room.doors.has(side):
 		return {}
 	var behind := signs.rooms[room.doors[side]]
-	return {"count": behind.spawns.size(), "safe": behind.cleared or behind.spawns.is_empty(), "kind": behind.kind}
+	var unknown := path_deals.is_valid() and bool(path_deals.call(behind.index))
+	return {"count": behind.spawns.size(), "safe": not unknown and (behind.cleared or behind.spawns.is_empty()), "kind": behind.kind,
+		"danger": 0 if unknown else behind.danger(), "unknown": unknown}
 
 
 func _build_walls() -> void:
@@ -302,21 +375,27 @@ func _draw() -> void:
 			_draw_opening(side, door_at, now)
 		if not room.doors.has(side):
 			continue   # the way out to the terminal: no room behind it, no sign
+		if room.cleared and kind == "open":   # M76: under the plate (it ran over it)
+			var fl := (k / 2) % 3
+			var lit := KitArt.tex_of("lit|%s|%d" % [side, fl], func() -> KitBuf:
+				return KitProps.door_lit(side, StageRoom.cols, StageRoom.rows, fl))
+			draw_texture_rect(lit, Rect2(Vector2(KitProps.door_lit_origin(side, StageRoom.cols, StageRoom.rows)) * PX, lit.get_size() * PX), false)
 		var order := room.doors.keys().find(side)
 		var sign_age := (Time.get_ticks_msec() - signs_at) / 1000.0 - 0.12 * order
 		if signs != null and sign_age < 0.3:
 			_hot = true   # M74e: redrawn next frame (a deferred redraw from _draw stalled the frame)
 		if signs != null and sign_age >= 0.0:
-			var behind := signs.rooms[room.doors[side]]
-			var sign_tex := KitArt.tex_of("sign|%d|%d|%s" % [behind.spawns.size(), int(behind.cleared), behind.kind], func() -> KitBuf:
-				return KitCard.door_sign(behind.spawns.size(), behind.cleared or behind.spawns.is_empty(), behind.kind))
+			# M76: the scene-7 plate: the room's icon, then its danger bars or a tick; its scan
+			# lines and beams step with the clock (still under reduce_flashing).
+			var sg := sign_of(side)
+			var icon := "unknown" if bool(sg["unknown"]) else String(sg["kind"])
+			var f := 0 if SaveGame.reduce_flashing() else posmod(k, 4)
+			var dir: Vector2i = -Stage.DIRS[side]
+			var sign_tex := KitArt.tex_of("plate|%s|%s|%d|%d|%d" % [side, icon, int(sg["danger"]), int(sg["safe"]), f], func() -> KitBuf:
+				return KitPath.door_plate(dir, icon, int(sg["danger"]), bool(sg["safe"]), f))
 			var sign_pop := Vector2(0, -3 if sign_age < 0.06 else (1 if sign_age < 0.12 else 0))
-			draw_texture_rect(sign_tex, Rect2((sign_pos(side) + sign_pop) * PX, sign_tex.get_size() * PX), false)
-		if room.cleared and kind == "open":
-			var f := (k / 2) % 3
-			var lit := KitArt.tex_of("lit|%s|%d" % [side, f], func() -> KitBuf:
-				return KitProps.door_lit(side, StageRoom.cols, StageRoom.rows, f))
-			draw_texture_rect(lit, Rect2(Vector2(KitProps.door_lit_origin(side, StageRoom.cols, StageRoom.rows)) * PX, lit.get_size() * PX), false)
+			var at := Vector2(door_front(side) - KitPath.SIGN_FRONT) + sign_pop
+			draw_texture_rect(sign_tex, Rect2(at * PX, sign_tex.get_size() * PX), false)
 
 
 ## M71c: the door that just opened, its plate sliding into the wall over the open door.

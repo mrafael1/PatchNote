@@ -407,6 +407,20 @@ func _batch_three() -> void:
 			play(&"reel_coin", 0.0)
 		if _grew("bank_tier", float(bank.call(&"tier"))):
 			play(&"level_ok", 0.0)
+	var path := game.card.module("path")
+	if path != null:
+		# M76: the route screen opens like the swap panel, its choice ticks like the terminal's,
+		# a card taken sounds like a pack card taken, the reroll shakes like a pack.
+		if _grew("path_opened", float(path.get(&"opened"))):
+			play(&"swap_open")
+		if _grew("path_moves", float(path.get(&"moves"))):
+			play(&"term_move", 0.0)
+		if _grew("path_dealt", float(path.get(&"dealt"))):
+			play(&"pick_take")
+		if _grew("path_rerolls", float(path.get(&"rerolls"))):
+			play(&"pack_shake")
+		if _grew("path_caches", float(path.get(&"caches_opened"))):
+			play(&"reel_coin", 0.0)
 	var shop := game.card.module("shop")
 	if shop != null:
 		if _grew("shop_bought", float((shop.get(&"bought") as Array).size())):
