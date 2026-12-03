@@ -1,0 +1,101 @@
+class_name ReelPop
+extends Node2D
+## M71c.1 (owner 2026-12-03): the Gold reel's result, shown in the room. Over a gold kill a
+## small reel turns for SPIN seconds and stops on the result; the symbol then flies to where it
+## applies (bits to the count, a heart to the hearts, a seven to the weapon card; a skull cracks
+## and falls) with a small number ("+3"). A seven or a gem holds a moment longer, a size up.
+## Art px, in the art frame; real time; never blocks. Pure show: the reward was already given.
+
+const SPIN := 0.4
+const HOLD := 0.1
+const HOLD_RARE := 0.22
+const FLY := 0.3
+
+var at := Vector2.ZERO       ## over the corpse
+var to := Vector2.ZERO       ## where the symbol goes (unused for a skull)
+var sym := 4                 ## KitCard.sym's index: 0 coin, 1 seven, 2 gem, 3 heart, 4 skull
+var label := ""
+var time_shift := 0          ## msec (tests)
+var _t0 := 0
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	z_index = 9
+	_t0 = Time.get_ticks_msec()
+
+
+func rare() -> bool:
+	return sym == 1 or sym == 2
+
+
+func since() -> float:
+	return (Time.get_ticks_msec() + time_shift - _t0) / 1000.0
+
+
+func total() -> float:
+	return SPIN + (HOLD_RARE if rare() else HOLD) + FLY
+
+
+## "spin", "hold", "fly", "" (over).
+func phase() -> String:
+	var t := since()
+	if t < SPIN:
+		return "spin"
+	if t < total() - FLY:
+		return "hold"
+	return "fly" if t < total() else ""
+
+
+## Where the symbol is drawn now (its middle).
+func sym_at() -> Vector2:
+	var u := clampf((since() - (total() - FLY)) / FLY, 0.0, 1.0)
+	if u <= 0.0:
+		return at + Vector2(0, -14)
+	if sym == 4:
+		return at + Vector2(0, -14 + roundf(u * u * 16.0))
+	return (at + Vector2(0, -14)).lerp(to, u * u).round()
+
+
+func _process(_delta: float) -> void:
+	if phase() == "":
+		queue_free()
+	queue_redraw()
+
+
+func _sym_tex(k: int, s: int, cracked := false) -> Texture2D:
+	return KitArt.tex_of("reelsym|%d|%d|%d" % [k, s, int(cracked)], func() -> KitBuf:
+		var g := KitBuf.new(9 * s, 9 * s)
+		KitCard.sym(g, k, 0, 0, s)
+		if cracked:
+			for p: Vector2i in [Vector2i(4, 0), Vector2i(4, 1), Vector2i(3, 2), Vector2i(4, 3), Vector2i(5, 4), Vector2i(4, 5), Vector2i(4, 6), Vector2i(3, 7), Vector2i(4, 8)]:
+				g.rect(p.x * s, p.y * s, s, s, KitBuf.CLEAR)
+		return g.outlined(KitArt.ink()))
+
+
+func _draw() -> void:
+	var ph := phase()
+	if ph == "":
+		return
+	var t := since()
+	var plain := SaveGame.reduce_flashing()
+	if ph == "spin":
+		# The little reel: a window, its symbols changing.
+		var c := at + Vector2(0, -14)
+		draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 14)), KitArt.ink())
+		draw_rect(Rect2(c - Vector2(6, 6), Vector2(12, 12)), KitArt.c("bone", 4))
+		var shown := sym if plain else posmod(sym + 4 - int(t / SPIN * 8.0) % 5, 5)
+		var tex := _sym_tex(shown, 1)
+		draw_texture(tex, c - (tex.get_size() / 2.0).floor())
+		draw_rect(Rect2(c - Vector2(7, 1), Vector2(2, 2)), KitArt.c("red", 3))
+		draw_rect(Rect2(c + Vector2(5, -1), Vector2(2, 2)), KitArt.c("red", 3))
+		return
+	var big := 2 if rare() and ph == "hold" and not plain else 1
+	var u := clampf((t - (total() - FLY)) / FLY, 0.0, 1.0)
+	var tex2 := _sym_tex(sym, big, sym == 4 and ph == "fly")
+	draw_texture(tex2, sym_at() - (tex2.get_size() / 2.0).floor(), Color(1, 1, 1, 1.0 - u if sym == 4 else 1.0))
+	if label != "":
+		var lt := KitArt.tex_of("reellabel|" + label, func() -> KitBuf:
+			return KitArt.text_buf(label, KitArt.c("gold", 4), false, null, KitArt.ink()))
+		var up := roundf(clampf((t - SPIN) / 0.3, 0.0, 1.0) * 6.0)
+		draw_texture(lt, at + Vector2(-roundf(lt.get_width() / 2.0), -30.0 - up))

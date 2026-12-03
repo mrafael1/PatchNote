@@ -1,0 +1,1595 @@
+class_name CardGame
+extends Node2D
+## M71a (PLAN 0.16): the Game Card run, the scene the game boots into. One stage of connected
+## rooms, one room a screen; the raw shooter (two weapon slots, the dash, hearts) on the
+## existing player, weapons and enemies; the machine around the view (the left tower, the
+## hearts, bits and minimap in the view, the mascot on its ledge).
+##
+## The art frame is between 534 x 300 (the mockup: 3 screen px per art px in a 1602 x 900
+## window) and 640 x 360 (3 px on a 1920 x 1080 screen): frame_for(the screen) picks it once at
+## boot, and the room takes what the frame gives beyond the tower (27 x 18 tiles to 33 x 21).
+## The window shows the frame at a whole number of screen px per art px (k), centred, the
+## case's dark tone around it; the root's content scaling is switched off while this scene
+## lives and put back when it leaves. The world keeps Tuning.TILE = 48 = 16 art px x 3.
+## A real boot is borderless fullscreen (`-- --windowed` for a window; F11 or Alt+Enter swaps).
+##
+## M71b: the Game Card (four slots, six modules: card/modules/), the AI's offer after a cleared
+## room (E takes it, walking out declines), the swap on a full card, the pick panel of a pack
+## or a level. `-- --modules=booster,gold` boots with modules slotted; F1 offers the next one.
+##
+## M71c: the stage's ends. The elite room (the virus elite drops the boss key card; the HUD's
+## slot holds it), the fountain room (E at the restore station, once a stage), the boss door
+## (shut until the card is held), the boss (CardBoss) and its reward (a module chip, through the
+## offer and the swap), then the way out to the diagnostic terminal (CardTerminal) and the end
+## of the run with its summary. `-- --room=elite|fountain|door|boss|terminal` boots there.
+##
+## The save is never opened here (SaveGame stays inert): every run is a fresh start.
+
+const ART_MIN := Vector2i(534, 300)
+const ART_MAX := Vector2i(640, 360)
+const TOWER_W := 102
+const BAR_MIN := 6                     ## the case bar above and under the room, at least
+const WORLD_PX := 3.0                  ## world px per art px
+const PLAYER_SCENE := preload("res://entities/player.tscn")
+const PICKUP_SCENE := preload("res://entities/pickup.tscn")
+const DOOR := &"door"
+const END := &"end"
+const HITSTOP := &"card_install"      ## the install's hit-stop (a RunState time factor, 3 frames)
+const BIT := &"bit"                    ## a bit pickup's id (a Level-up gem has none)
+const MUZZLE := 27.0                   ## world px from the player's middle to the gun's tip
+const KEY := &"keycard"                ## the key card pickup's id
+const TERMINAL := &"card_terminal"     ## the terminal's pause
+const DEV_ROOMS: Array[String] = [StageRoom.ELITE, "fountain", "door", "boss", "terminal"]
+const BUMP_MS := 900                   ## a shut door answers a push this often at most
+
+static var next_seed := 0              ## a test or a tool sets the run's seed (0: from the clock)
+static var force_art := Vector2i.ZERO  ## a test or a tool sets the art frame (ZERO: from the screen)
+static var next_room := ""             ## M71c: a test or a tool boots into a room (`-- --room=` does too)
+static var _window_set := false        ## the window mode is chosen once, at the first boot
+
+var stage: Stage
+var current := 0
+var bits := 0
+var kills := 0
+var rooms_cleared := 0
+var ended := &""                       ## &"", &"clean" (the exit was reached), &"crashed"
+var player: CharacterBody2D
+var world: Node2D
+var room_view: RoomView
+var tower: Tower
+var hud: ViewHud
+var perch: Perch
+var camera: Camera2D
+var k := 1                             ## screen px per art px
+var art := ART_MIN                     ## the art frame this run was built for
+var room_at := Vector2i(102, 6)        ## the room's top-left on the art frame
+var _ui: Node2D
+var _veil: ColorRect
+var _end: Node2D
+var _bars: Node2D
+var _spawned_frame := -1
+var _swap_left := 0.0
+var _prev_scale := []
+var _serial := 0
+## M71b: the Game Card, the AI's offers, and the panels that stop the game.
+var card: GameCard
+var offers: CardOffers
+var offer := {}                        ## the offer standing in the room ({}: none)
+var offer_spot := Vector2.ZERO         ## where it stands (world px)
+var offer_view: OfferView
+var panels: CardPanels
+var room_hits := 0                     ## hits the player took in this room
+var _pick_cards: Array[Dictionary] = []
+var _pick_take := Callable()
+## M71c.2: the stage's number (a pack's weapons arrive at this rank); the modules the card gave
+## up, lying where they fell: [{id, room (TERMINAL_ROOM: the terminal's floor), spot (world px),
+## lock (msec: not takeable before)}], and their views in the room shown now.
+const TERMINAL_ROOM := -1
+const DROP_LOCK_MS := 600
+var stage_no := 1
+var dropped: Array[Dictionary] = []
+var slow_veil: SlowVeil
+var _drop_views: Array[ChipDrop] = []
+var _offer_keep := {}
+var _pick_held := -1                   ## the pack card waiting for its slot
+var _shots_raised := false
+var _stolen_keys: Array[InputEvent] = []
+var _made_interact := false
+var _hitstop_until := 0                ## msec: the install's hit-stop ends
+var _kick_until := 0                   ## msec: the install's screen kick ends
+var installs := 0                      ## modules that seated (tests)
+var bits_found := 0                    ## every bit picked up this run (the end's summary)
+## M71c: the key card (&"none", &"floor", &"held", &"used"), the stage's special things.
+var key := &"none"
+var key_spot := Vector2.ZERO           ## where the card lies while it is on the floor
+var station: CardStation
+var terminal: CardTerminal
+var boss: Node                         ## the boss while it lives
+var boss_dead := false
+var reward := ""                       ## the boss's module ("" before it is drawn)
+var reward_taken := false
+var locked_bumps := 0                  ## pushes at a shut door (tests)
+var play_msec := 0                     ## unpaused real time of the run
+var _death_done := false
+var _bump_at := -100000
+var _door_hold := 0                    ## msec: a door that just opened lets nobody through before this
+var _boss_seen := 0                    ## attacks of the boss already answered by the room's glitch
+var _boss_phase := 1
+var _last_msec := -1
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var root := get_tree().root
+	_prev_scale = [root.content_scale_mode, root.content_scale_aspect, root.content_scale_size]
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	var target := Vector2i(root.size)
+	var args := OS.get_cmdline_user_args()
+	if Settings.window_applies() and not _window_set:
+		_window_set = true
+		# A real boot: borderless fullscreen, unless a window was asked for. Nothing is saved.
+		if "--windowed" in args:
+			art = ART_MIN
+			target = _fit_window()
+		else:
+			target = DisplayServer.screen_get_size()
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	art = frame_for(target) if force_art == Vector2i.ZERO else force_art.clamp(ART_MIN, ART_MAX)
+	var tiles := room_tiles(art)
+	StageRoom.set_size(tiles.x, tiles.y)
+	var room_px := StageRoom.art_size()
+	room_at = Vector2i(TOWER_W + (art.x - TOWER_W - room_px.x) / 2, (art.y - room_px.y) / 2)
+	RenderingServer.set_default_clear_color(KitArt.c("ink", 0))
+	var seed_n := next_seed
+	next_seed = 0
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--seed="):
+			seed_n = int(a.trim_prefix("--seed="))
+	if seed_n == 0:
+		seed_n = int(Time.get_unix_time_from_system()) % 1000000 + 1
+	_bind_interact()
+	_build(seed_n)
+	var boot_room := next_room
+	next_room = ""
+	for a: String in args:
+		if a.begins_with("--modules="):
+			for id in a.trim_prefix("--modules=").split(",", false):
+				card.slot_in(id.strip_edges())
+		elif a.begins_with("--room="):
+			boot_room = a.trim_prefix("--room=")
+	if boot_room != "":
+		dev_room(boot_room)
+	root.size_changed.connect(_layout)
+	_layout()
+
+
+func _exit_tree() -> void:
+	var root := get_tree().root
+	if _prev_scale.size() == 3:
+		root.content_scale_mode = _prev_scale[0]
+		root.content_scale_aspect = _prev_scale[1]
+		root.content_scale_size = _prev_scale[2]
+	if card != null:
+		for i in card.size():
+			card.eject(i)   # modules let go of what they hold
+	RunState.clear_pauses()
+	RunState.clear_time_factor(&"card_slow")
+	RunState.clear_time_factor(HITSTOP)
+	RunState.world = null
+	if _made_interact and InputMap.has_action(&"interact"):
+		InputMap.erase_action(&"interact")
+	for e in _stolen_keys:
+		InputMap.action_add_event(&"weapon_next", e)
+	_stolen_keys.clear()
+
+
+## E takes an offer: the `interact` action is made here if the project has none, and E leaves
+## `weapon_next` (the wheel and Q still switch) while this scene lives.
+func _bind_interact() -> void:
+	if not InputMap.has_action(&"interact"):
+		InputMap.add_action(&"interact")
+		var e := InputEventKey.new()
+		e.physical_keycode = KEY_E
+		InputMap.action_add_event(&"interact", e)
+		_made_interact = true
+	if InputMap.has_action(&"weapon_next"):
+		for ev in InputMap.action_get_events(&"weapon_next"):
+			var kev := ev as InputEventKey
+			if kev != null and (kev.physical_keycode == KEY_E or kev.keycode == KEY_E):
+				InputMap.action_erase_event(&"weapon_next", ev)
+				_stolen_keys.append(ev)
+
+
+## The art frame a screen (or window) of `size` px gets: its size over the largest whole scale
+## that still shows the mockup's 534 x 300, kept between ART_MIN and ART_MAX.
+## 1920 x 1080 -> 640 x 360 at 3; 1602 x 900 -> 534 x 300 at 3; 2560 x 1440 -> 640 x 360 at 4.
+static func frame_for(size: Vector2i) -> Vector2i:
+	var scale_n := maxi(1, mini(size.x / ART_MIN.x, size.y / ART_MIN.y))
+	return (size / scale_n).clamp(ART_MIN, ART_MAX)
+
+
+## The room, in tiles, an art frame holds right of the tower and between the case bars.
+static func room_tiles(frame: Vector2i) -> Vector2i:
+	return Vector2i((frame.x - TOWER_W) / KitArt.T, (frame.y - 2 * BAR_MIN) / KitArt.T)
+
+
+## The biggest whole-pixel window of the run's art frame the screen holds (3 px at most).
+func _fit_window() -> Vector2i:
+	var screen := DisplayServer.screen_get_usable_rect()
+	var fit := mini((screen.size.x - 16) / art.x, (screen.size.y - 48) / art.y)
+	var size := art * clampi(fit, 1, 3)
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	DisplayServer.window_set_size(size)
+	DisplayServer.window_set_position(screen.position + (screen.size - size) / 2)
+	return size
+
+
+func toggle_fullscreen() -> void:
+	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	else:
+		_fit_window()
+
+
+## The world point under a screen point (what the mouse aims at).
+func screen_to_world(p: Vector2) -> Vector2:
+	return (p - _ui.position - Vector2(room_at * k)) * WORLD_PX / k
+
+
+func _build(seed_n: int) -> void:
+	RunState.reset(seed_n)
+	world = Node2D.new()
+	world.name = "World"
+	world.process_mode = Node.PROCESS_MODE_PAUSABLE
+	world.y_sort_enabled = false
+	add_child(world)
+	RunState.world = world
+	room_view = RoomView.new()
+	room_view.name = "Room"
+	world.add_child(room_view)
+	camera = Camera2D.new()
+	camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
+	add_child(camera)
+	camera.make_current()
+	var sound := Sound.new()
+	sound.name = "Sound"
+	add_child(sound)
+	EventBus.entity_spawned.connect(_dress)
+	EventBus.enemy_killed.connect(_on_enemy_killed)
+	EventBus.player_hit.connect(_on_player_hit)
+	EventBus.player_died.connect(_on_player_died)
+	EventBus.pickup_taken.connect(_on_pickup)
+	EventBus.projectile_fired.connect(_on_shot)
+	EventBus.projectile_hit.connect(_on_shot_hit)
+	EventBus.projectile_hit_wall.connect(_on_shot_hit_wall)
+	EventBus.explosion.connect(_on_explosion)
+
+	stage = StageGen.generate(RunState.director_rng)
+	current = stage.start
+
+	player = PLAYER_SCENE.instantiate()
+	player.position = StageRoom.floor_rect().get_center()
+	world.add_child(player)
+	var health := Component.find(player, Health) as Health
+	health.base_max_hp = Tuning.card_hearts
+	health.heal(Tuning.card_hearts)
+	var loadout := Component.find(player, Loadout) as Loadout
+	# M71c.1: the raw start is the pistol alone, slot 2 empty. The card run's ranks go to
+	# Tuning.card_rank_cap on the deep curve (the old game keeps its own cap and curve).
+	loadout.max_slots = 2
+	loadout.rank_cap = Tuning.card_rank_cap
+	loadout.curve = WeaponCurve.DEEP
+	loadout.clear()
+	loadout.select_slot(0)
+
+	var layer := CanvasLayer.new()
+	layer.name = "Machine"
+	layer.layer = 5
+	add_child(layer)
+	_bars = Node2D.new()
+	_bars.draw.connect(_draw_bars)
+	layer.add_child(_bars)
+	_ui = Node2D.new()
+	_ui.name = "Art"
+	_ui.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	layer.add_child(_ui)
+	var room_px := StageRoom.art_size()
+	var view_w := art.x - TOWER_W
+	# The case around the room: its side strips, then the bars above and under it.
+	for x: int in [TOWER_W, room_at.x + room_px.x]:
+		var strip := ColorRect.new()
+		strip.color = KitArt.c("brick", 0)
+		strip.position = Vector2(x, 0)
+		strip.size = Vector2(maxi(0, room_at.x - TOWER_W if x == TOWER_W else art.x - x), art.y)
+		strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_ui.add_child(strip)
+	for top: bool in [true, false]:
+		var bar_h := room_at.y if top else art.y - room_at.y - room_px.y
+		var bar := Sprite2D.new()
+		bar.centered = false
+		bar.texture = KitArt.tex_of("bar|%d|%d|%d" % [int(top), view_w, bar_h], func() -> KitBuf: return KitTower.frame_bar(view_w, top, bar_h))
+		bar.position = Vector2(TOWER_W, 0 if top else art.y - bar_h)
+		_ui.add_child(bar)
+	hud = ViewHud.new()
+	hud.name = "Hud"
+	hud.view_w = room_px.x
+	hud.position = Vector2(room_at.x, room_at.y - BAR_MIN)
+	hud.health = health
+	hud.stage = stage
+	_ui.add_child(hud)
+	hud.z_index = 3   # M71c.2: above the slow wash (the hearts keep their colour)
+	_veil = ColorRect.new()
+	_veil.color = KitArt.alpha(KitArt.c("ink", 0), 0.0)
+	_veil.position = Vector2(room_at)
+	_veil.size = Vector2(room_px)
+	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui.add_child(_veil)
+	tower = Tower.new()
+	tower.name = "Tower"
+	tower.loadout = loadout
+	tower.height = art.y
+	card = GameCard.new(self)
+	offers = CardOffers.new()
+	tower.game_card = card
+	tower.seated.connect(_on_seated)
+	_ui.add_child(tower)
+	perch = Perch.new()
+	perch.name = "Perch"
+	perch.position = Vector2(room_at + Vector2i(0, room_px.y) + KitTower.PERCH)
+	_ui.add_child(perch)
+	offer_view = OfferView.new()
+	offer_view.name = "Offer"
+	offer_view.visible = false
+	_ui.add_child(offer_view)
+	panels = CardPanels.new()
+	panels.name = "Panels"
+	panels.view = Rect2(Vector2(room_at), Vector2(room_px))
+	panels.picked.connect(_on_picked)
+	panels.swap_chosen.connect(_on_swap_chosen)
+	panels.replaced.connect(_on_replaced)
+	slow_veil = SlowVeil.new()
+	slow_veil.name = "SlowVeil"
+	slow_veil.view = Rect2(Vector2(room_at), Vector2(room_px))
+	slow_veil.world_px = WORLD_PX
+	_ui.add_child(slow_veil)
+	world.add_child(slow_veil.make_tint(Vector2(room_px) * WORLD_PX))
+	panels.cancelled.connect(close_swap)
+	_ui.add_child(panels)
+	terminal = CardTerminal.new()
+	terminal.name = "Terminal"
+	terminal.position = Vector2(TOWER_W, 0)
+	terminal.size = Vector2i(art.x - TOWER_W, art.y)
+	terminal.deployed.connect(_on_deployed)
+	_ui.add_child(terminal)
+	_end = Node2D.new()
+	_end.name = "End"
+	_end.visible = false
+	_end.draw.connect(_draw_end)
+	_ui.add_child(_end)
+	enter_room(current, "")
+
+
+func _layout() -> void:
+	var size := Vector2i(get_tree().root.size)
+	k = maxi(1, mini(size.x / art.x, size.y / art.y))
+	var origin := Vector2i((size.x - art.x * k) / 2, (size.y - art.y * k) / 2)
+	if _ui == null:
+		return
+	_ui.position = Vector2(origin)
+	_ui.scale = Vector2(k, k)
+	var zoom := k / WORLD_PX
+	camera.zoom = Vector2(zoom, zoom)
+	camera.position = -Vector2(origin + room_at * k) / zoom
+	_bars.queue_redraw()
+
+
+## Whatever the window shows beyond the art grid is the case's darkest tone.
+func _draw_bars() -> void:
+	var size := Vector2(get_tree().root.size)
+	var a := _ui.position
+	var b := a + Vector2(art * k)
+	var col := KitArt.c("ink", 0)
+	_bars.draw_rect(Rect2(0, 0, size.x, a.y), col)
+	_bars.draw_rect(Rect2(0, b.y, size.x, size.y - b.y), col)
+	_bars.draw_rect(Rect2(0, 0, a.x, size.y), col)
+	_bars.draw_rect(Rect2(b.x, 0, size.x - b.x, size.y), col)
+
+
+# --- rooms -----------------------------------------------------------------------------------
+
+func room() -> StageRoom:
+	return stage.rooms[current]
+
+
+## Shows a room and puts the player in it: just inside the door they came through (`from` is
+## the side of the NEW room they enter by), or in the middle at the run's start. What was left
+## of the last room goes. A room not cleared yet gets its whole spawn list again.
+func enter_room(index: int, from: String) -> void:
+	for group: StringName in [&"enemy", &"player_projectile", &"enemy_projectile", &"pickup"]:
+		for e in get_tree().get_nodes_in_group(group):
+			if e.get_parent() != null:
+				e.get_parent().remove_child(e)
+			e.queue_free()
+	for c in world.get_children():
+		if c is KitFx or c is Explosion or c is LanceLine or c is BossDeath:
+			c.queue_free()
+	if boss_dead:
+		_death_done = true
+	_show_offer({})   # walking out declines
+	room_hits = 0
+	current = index
+	_show_drops()
+	var r := room()
+	r.visited = true
+	room_view.show_room(r)
+	hud.current = current
+	hud.queue_redraw()
+	if from != "":
+		player.global_position = StageRoom.entry_point(from)
+		player.velocity = Vector2.ZERO
+	if r.spawns.is_empty():
+		r.cleared = true
+	_doors(r)
+	if is_instance_valid(station):
+		station.queue_free()
+	station = null
+	boss = null
+	if r.kind == StageRoom.FOUNTAIN:
+		station = CardStation.new()
+		station.name = "Station"
+		station.position = StageRoom.middle().round()
+		station.used = stage.fountain_used
+		world.add_child(station)
+		room_view.flow = not stage.fountain_used
+	if not r.cleared:
+		RunState.start_grace(Tuning.card_room_grace)
+		for s: Array in r.spawns:
+			CardFoes.spawn(s[0], StageRoom.tile_center(s[1], s[2]))
+	_spawned_frame = Engine.get_physics_frames()
+	perch.on_room_entered(not r.cleared)
+	card.each(&"on_room_entered", [r])
+	if key == &"floor" and r.kind == StageRoom.ELITE:
+		_drop_key(key_spot)   # left behind: it waits where it fell
+	if r.kind == StageRoom.BOSS and r.cleared:
+		_reward()
+
+
+## M71c: the room's doors as the run stands: the boss door is shut until the key card opened
+## it; the boss room is sealed while the boss lives (its way out to the terminal too).
+func _doors(r: StageRoom) -> void:
+	var gate := stage.gate()
+	if gate.size() == 2 and int(gate[0]) == r.index and not stage.boss_open:
+		room_view.set_door(gate[1], "boss")
+	if r.kind == StageRoom.BOSS and not r.cleared:
+		for side: String in r.sides():
+			room_view.set_door(side, "locked")
+
+
+## Enemies of this room still alive or on their way in.
+func enemies_left() -> int:
+	return RunState.count(&"enemy") + RunState.pending_count(&"enemy")
+
+
+func _physics_process(delta: float) -> void:
+	if stage == null or ended != &"" or get_tree().paused:
+		return
+	var r := room()
+	if not r.cleared and Engine.get_physics_frames() > _spawned_frame + 1 and enemies_left() == 0:
+		r.cleared = true
+		rooms_cleared += 1
+		room_view.queue_redraw()
+		card.each(&"on_room_cleared", [r])
+		if r.kind == StageRoom.BOSS:
+			# The boss is down: the arena unseals; its reward comes when it has glitched out.
+			for s: String in r.sides():
+				room_view.set_door(s, "open", true)
+			_door_hold = Time.get_ticks_msec() + RoomView.OPEN_MS
+			perch.say("IT IS GONE.", KitArt.BLOB_SURPRISED)
+			_reward()
+		else:
+			perch.on_room_cleared()
+			var secs := (Engine.get_physics_frames() - _spawned_frame) / 60.0
+			_show_offer(offers.room_cleared(card, room_hits, secs, RunState.pick_rng))
+	for action: StringName in [&"open_pack", &"reload", &"interact"]:
+		if Input.is_action_just_pressed(action):
+			press(action)
+	lend_magazines()
+	assist_shots(delta)
+	card.each(&"tick", [delta])
+	if is_instance_valid(station):
+		station.near = station_near()
+	for shut: String in r.sides():
+		if room_view.door_shut(shut) and StageRoom.door_gap(shut).grow(Tuning.TILE * 0.55).has_point(player.global_position):
+			try_door(shut)
+	var side := r.leaving_side(player.global_position)
+	if side != "" and not room_view.door_shut(side) and Time.get_ticks_msec() >= _door_hold:
+		if side == r.exit_side:
+			open_terminal()
+			return
+		_veil.color.a = 1.0
+		_swap_left = Tuning.card_door_swap
+		enter_room(r.doors[side], Stage.OPPOSITE[side])
+
+
+func _process(delta: float) -> void:
+	if _swap_left > 0.0:
+		_swap_left = maxf(0.0, _swap_left - delta)
+		_veil.color.a = _swap_left / maxf(Tuning.card_door_swap, 0.001)
+	hud.bits = bits
+	hud.key = key == &"held"
+	var now_msec := Time.get_ticks_msec()
+	if _last_msec >= 0 and ended == &"" and not get_tree().paused:
+		play_msec += now_msec - _last_msec
+	_last_msec = now_msec
+	_watch_boss()
+	var kit := player.get_node_or_null(^"Kit") as KitActor if is_instance_valid(player) else null
+	if kit != null:
+		var slow := card.module("slow_motion")
+		kit.ring = &"cells" if slow != null else &"dash"
+		if slow != null:
+			kit.ring_v = float(slow.get(&"meter"))
+			kit.ring_active = bool(slow.get(&"active"))
+	var slow_now := card.module("slow_motion")
+	slow_veil.on = slow_now != null and bool(slow_now.get(&"active"))
+	slow_veil.meter = float(slow_now.get(&"meter")) if slow_now != null else 1.0
+	# While the room is washed out the player and its shots draw above the wash.
+	var above := 2 if slow_veil.shown() or slow_veil.on else 0
+	if is_instance_valid(player) and player.z_index != above:
+		player.z_index = above
+	if above > 0 or _shots_raised:
+		_shots_raised = above > 0
+		for s in get_tree().get_nodes_in_group(&"player_projectile"):
+			(s as Node2D).z_index = above
+	var near_drop := drop_near()
+	for v in _drop_views:
+		v.near = near_drop >= 0 and String(dropped[near_drop]["id"]) == v.id and not offer_near()
+	if not offer.is_empty():
+		offer_view.near = offer_near()
+		offer_view.full = panels.mode == &"swap"
+	tower.preview = String(offer["id"]) if offer_near() else ""
+	if terminal.is_open and terminal.sel == terminal.module_index() and terminal.module_id != "" and not terminal.module_sold:
+		tower.preview = terminal.module_id
+	if kit != null:
+		var w := loadout().current()
+		kit.gun = String(w.def.id) if w != null else ""
+		var input: Variant = player.get(&"input")
+		if input is PlayerInput and (input as PlayerInput).aim_dir != Vector2.ZERO:
+			kit.aim = (input as PlayerInput).aim_dir
+		kit.ammo_max = w.magazine() if w != null else 0
+		if w != null:
+			kit.ammo = w.mag_left
+			kit.ammo_hot = w.hot_left
+			kit.ammo_frac = w.reload_frac()
+			kit.ammo_kind = String(w.def.id)
+			kit.ammo_jam = w.reload_try == &"jam"
+			var timed := loadout().hot_reload and w.reloading()
+			var total := float(maxi(1, HotReload.ticks(maxf(w.reload_total, 0.01))))
+			kit.ammo_from = clampf(HotReload.gold_from() / total, 0.0, 1.0) if timed else 0.0
+			kit.ammo_to = clampf(HotReload.gold_to() / total, 0.0, 1.0) if timed else 0.0
+			kit.ammo_pos = clampf(w.reload_ticks / total, 0.0, 1.0)
+	if _hitstop_until > 0 and Time.get_ticks_msec() >= _hitstop_until:
+		_hitstop_until = 0
+		RunState.clear_time_factor(HITSTOP)
+	camera.offset = Vector2(0, WORLD_PX) if Time.get_ticks_msec() < _kick_until else Vector2.ZERO
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var pressed := event as InputEventKey
+		if pressed.keycode == KEY_F11 or (pressed.keycode == KEY_ENTER and pressed.alt_pressed):
+			toggle_fullscreen()
+			return
+	if panels.mode != &"":
+		_panel_input(event)
+		return
+	if terminal.is_open and ended == &"":
+		_terminal_input(event)
+		return
+	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F1 \
+			and ended == &"" and not get_tree().paused:
+		_show_offer(offers.debug_next(card))   # the dev aid: the next module, now
+		return
+	if ended != &"":
+		if event.is_action_pressed(&"jump") or event.is_action_pressed(&"reload") \
+				or (event is InputEventKey and event.pressed and (event as InputEventKey).keycode == KEY_ENTER):
+			restart()
+		return
+	if event.is_action_pressed(&"pause"):
+		RunState.set_pause(&"menu", not RunState.is_paused_for(&"menu"))
+		_end.visible = RunState.is_paused_for(&"menu")
+		_end.queue_redraw()
+
+
+# --- the Game Card ---------------------------------------------------------------------------
+
+func loadout() -> Loadout:
+	return Component.find(player, Loadout) as Loadout
+
+
+## An action reached the run: the slotted modules hear it; `interact` takes the offer.
+func press(action: StringName) -> void:
+	card.each(&"on_action", [action])
+	if action == &"reload":
+		# After this tick: the player's own reload press (Time-reload's timing) must not see it.
+		reload_now.call_deferred()
+	if action == &"interact":
+		if offer_near():
+			take_offer()
+		elif drop_near() >= 0:
+			take_drop(drop_near())
+		elif station_near():
+			use_station()
+
+
+## M71b.1: every weapon of the card run has a magazine and reloads (a weapon with its own keeps
+## it). Called every tick: a pack can deal a new weapon at any time.
+func lend_magazines() -> void:
+	for w in loadout().slots:
+		if w.def.magazine <= 0 and w.card_mag <= 0:
+			w.card_mag = mag_of(w.def.id)
+			w.card_reload_s = Tuning.card_reload_s
+			w.mag_left = w.magazine()
+
+
+## The rounds the card run gives a weapon with no magazine of its own.
+static func mag_of(id: StringName) -> int:
+	match id:
+		&"shotgun":
+			return Tuning.card_mag_shotgun
+		&"launcher":
+			return Tuning.card_mag_launcher
+		&"laser":
+			return Tuning.card_mag_laser
+	return Tuning.card_mag_default
+
+
+## R on a magazine that is not full: a plain reload starts. False if nothing started.
+func reload_now() -> bool:
+	if not is_instance_valid(player) or ended != &"":
+		return false
+	var w := loadout().current()
+	return w != null and w.start_reload()
+
+
+## M71b.1: a player's shot hits what is DRAWN. An enemy's body (30 px square, for walls and
+## contact) is about half its sprite, so a shot through the head or the flank used to pass. Each
+## tick, before the shots move, a shot whose path crosses an enemy's drawn body (a little
+## fatter: Tuning.card_shot_grace) lands there, through the shot's own hit code. Walls still stop
+## it first. Returns the hits made.
+func assist_shots(delta: float) -> int:
+	var hits := 0
+	var space := world.get_world_2d().direct_space_state
+	for p in get_tree().get_nodes_in_group(&"player_projectile"):
+		var shot := p as Node2D
+		if shot == null or shot.is_queued_for_deletion() or bool(shot.get(&"_dead")) or bool(shot.get(&"_held")):
+			continue
+		var vel: Vector2 = shot.get(&"velocity")
+		var a := shot.global_position
+		var b := a + vel * delta
+		var best: Node2D = null
+		var best_t := 2.0
+		var pierced: Array = shot.get(&"_pierced")
+		for e in get_tree().get_nodes_in_group(&"enemy"):
+			var foe := e as CollisionObject2D
+			var kit := e.get_node_or_null(^"Kit") as KitActor
+			if foe == null or kit == null or foe.is_queued_for_deletion() or foe.get_rid() in pierced:
+				continue
+			var mover := Component.find(foe, Mover) as Mover
+			if mover != null and mover.is_airborne():
+				continue
+			var box := kit.body_rect().grow(Tuning.card_shot_grace)
+			box.position += foe.global_position
+			var t := _segment_enters(a, b, box)
+			if t >= 0.0 and t < best_t:
+				best_t = t
+				best = foe
+		if best == null:
+			continue
+		var at := a.lerp(b, best_t)
+		if best_t > 0.0:
+			var query := PhysicsRayQueryParameters2D.create(a, at, Tuning.LAYER_WORLD)
+			if not space.intersect_ray(query).is_empty():
+				continue   # a wall first: the shot's own sweep handles it
+		shot.global_position = at
+		shot.call(&"_hit_entity", best, at, vel.normalized(), (best as CollisionObject2D).get_rid())
+		hits += 1
+	return hits
+
+
+## Where along a -> b (0..1) the segment enters `box` (0 if a is inside); -1 if it misses.
+static func _segment_enters(a: Vector2, b: Vector2, box: Rect2) -> float:
+	var t0 := 0.0
+	var t1 := 1.0
+	var d := b - a
+	for axis in 2:
+		var lo := box.position[axis]
+		var hi := box.end[axis]
+		if absf(d[axis]) < 0.0001:
+			if a[axis] < lo or a[axis] > hi:
+				return -1.0
+			continue
+		var u := (lo - a[axis]) / d[axis]
+		var v := (hi - a[axis]) / d[axis]
+		t0 = maxf(t0, minf(u, v))
+		t1 = minf(t1, maxf(u, v))
+		if t0 > t1:
+			return -1.0
+	return t0
+
+
+func offer_near() -> bool:
+	return not offer.is_empty() and String(offer.get("flavour", "")) != "terminal" and is_instance_valid(player) \
+			and player.global_position.distance_to(offer_spot) <= Tuning.card_offer_reach
+
+
+## A floor spot for the offer: near the room's lower left (the ledge's side), off the blocks.
+func _offer_tile() -> Vector2i:
+	var r := room()
+	var want := Vector2i(StageRoom.cols / 3, StageRoom.rows * 2 / 3)
+	var best := want
+	var best_d := 1 << 20
+	for row in range(3, StageRoom.rows - 3):
+		for col in range(4, StageRoom.cols - 9):
+			var free := true
+			for q: Array in r.blocks:
+				# Room for the floating chip, the mascot on its right and the line above.
+				if col >= int(q[0]) - 3 and col <= int(q[0]) + int(q[2]) + 1 and row >= int(q[1]) - 1 and row <= int(q[1]) + int(q[3]) + 4:
+					free = false
+					break
+			var d := absi(col - want.x) + absi(row - want.y)
+			if free and d < best_d:
+				best_d = d
+				best = Vector2i(col, row)
+	return best
+
+
+## The mascot hops in with an offer ({}: it goes back to its ledge).
+func _show_offer(o: Dictionary) -> void:
+	offer = o
+	if panels != null and panels.mode == &"swap":
+		close_swap()
+	perch.away = not o.is_empty()
+	perch.queue_redraw()
+	if o.is_empty():
+		offer_view.show_offer({})
+		return
+	var t := _offer_tile()
+	offer_spot = StageRoom.tile_center(t.x, t.y)
+	offer_view.position = Vector2(room_at) + (offer_spot / WORLD_PX).round()
+	offer_view.from = perch.position - offer_view.position
+	offer_view.show_offer(o)
+
+
+## Where the offered chip floats, on the art frame (its top-left): the flight to the bay starts there.
+func chip_at() -> Vector2:
+	if String(offer.get("flavour", "")) == "drop":
+		return Vector2(room_at) + (Vector2(offer["spot"]) / WORLD_PX).round() + Vector2(-KitCard.CHIP.x / 2.0, -KitCard.CHIP.y - 6.0)
+	if String(offer.get("flavour", "")) == "terminal":
+		return terminal.position + Vector2(KitTerm.chip_at(terminal.size.x, terminal.size.y))
+	return offer_view.position + Vector2(-KitCard.CHIP.x / 2.0, offer_view.chip_top)
+
+
+## M71b.2: a chip snapped into its bay (Tower.seated): the hit that sells it. Three frames of
+## hit-stop, a 1 px screen kick, the mascot's hop, a ring in the tag's colour under the player
+## (Time-reload: the rounds blink instead). Nothing of it under reduce_flashing.
+func _on_seated(_index: int, id: String) -> void:
+	installs += 1
+	perch.on_installed()
+	if SaveGame.reduce_flashing():
+		return
+	var now := Time.get_ticks_msec()
+	_kick_until = now + 60
+	_hitstop_until = now + 50
+	RunState.set_time_factor(HITSTOP, 0.05)
+	var kit := player.get_node_or_null(^"Kit") as KitActor if is_instance_valid(player) else null
+	if kit != null:
+		kit.flash_ring(CardModules.tag_of(id))
+		if id == "time_reload":
+			kit.flash_row()
+
+
+## The offer is taken: into a free bay, or the swap on a full card. False without an offer.
+func take_offer() -> bool:
+	if offer.is_empty() or panels.mode != &"":
+		return false
+	var id := String(offer["id"])
+	if card.has(id):
+		_show_offer({})
+		return false
+	if card.full():
+		open_swap()
+		return true
+	tower.fly_from = chip_at()
+	card.slot_in(id)
+	tower.fly_from = Vector2.ZERO
+	_offer_taken()
+	_show_offer({})
+	return true
+
+
+## The offer's module is on the card: the boss's reward is taken, the terminal's is paid.
+func _offer_taken() -> void:
+	match String(offer.get("flavour", "")):
+		"boss":
+			reward_taken = true
+		"terminal":
+			terminal.module_paid()
+
+
+func open_swap() -> void:
+	RunState.set_pause(&"card_swap", true)
+	tower.swap_on = true
+	panels.open_swap(0)
+	_on_swap_chosen(-1)
+
+
+## The swap: `index` < 0 the choice only moved; else bay `index` gives up its module.
+func _on_swap_chosen(index: int) -> void:
+	if offer.is_empty():
+		close_swap()
+		return
+	var id := String(offer["id"])
+	if index >= 0:
+		var out_id := card.at(index).id if card.at(index) != null else ""
+		var flavour := String(offer.get("flavour", ""))
+		tower.fly_from = chip_at()
+		var swapped := card.swap(index, id)
+		tower.fly_from = Vector2.ZERO
+		if swapped:
+			_offer_taken()
+			if flavour == "drop":
+				_forget_drop(id)
+			# M71c.2: what the bay gave up is not lost: it lands in the room.
+			drop_chip(out_id, index, TERMINAL_ROOM if flavour == "terminal" else current)
+		close_swap()
+		if flavour != "drop":
+			_show_offer({})
+		return
+	tower.swap_sel = panels.sel
+	var out := card.at(panels.sel)
+	panels.lose = {"id": out.id, "tag": out.tag, "dash": out.replaces_dash()} if out != null else {}
+	panels.gain = {"id": id, "tag": CardModules.tag_of(id), "dash": id == "slow_motion"}
+	panels.pair = card.would_pair(id, panels.sel)
+	panels.queue_redraw()
+	tower.queue_redraw()
+
+
+## The swap closes with the card as it is (the offer stays in the room).
+func close_swap() -> void:
+	RunState.set_pause(&"card_swap", false)
+	tower.swap_on = false
+	tower.swap_sel = -1
+	if panels.mode == &"swap":
+		panels.close()
+	if String(offer.get("flavour", "")) == "terminal":
+		offer = {}   # the socket keeps its module
+	elif String(offer.get("flavour", "")) == "drop":
+		offer = _offer_keep   # the mascot's offer, if one stands, is still there
+		_offer_keep = {}
+
+
+# --- M71c.2: an ejected module lies in the room ------------------------------------------------
+
+## The card gave up module `id` from bay `bay`: it lands near the player in room `in_room` (the
+## terminal: on its floor) and stays there for the rest of the stage. Not takeable for
+## DROP_LOCK_MS (the press that swapped it out must not take it back).
+func drop_chip(id: String, bay: int, in_room: int) -> void:
+	if id == "":
+		return
+	var spot := _drop_spot() if in_room != TERMINAL_ROOM else Vector2.ZERO
+	dropped.append({"id": id, "room": in_room, "spot": spot, "lock": Time.get_ticks_msec() + DROP_LOCK_MS})
+	if in_room == current and in_room != TERMINAL_ROOM:
+		_add_drop_view(dropped.back(), bay)
+	terminal.queue_redraw()
+
+
+## The chips lying in room `in_room`.
+func drops_in(in_room: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for d in dropped:
+		if int(d["room"]) == in_room:
+			out.append(d)
+	return out
+
+
+## A floor spot for a dropped chip: near the player, toward the room's middle, off the blocks,
+## away from the walls (so never in a doorway), from the offer and from the other chips.
+func _drop_spot() -> Vector2:
+	var floor_r := StageRoom.floor_rect().grow(-72.0)
+	var here := player.global_position if is_instance_valid(player) else floor_r.get_center()
+	var toward := (floor_r.get_center() - here).normalized() if here.distance_to(floor_r.get_center()) > 1.0 else Vector2.RIGHT
+	for radius: float in [78.0, 120.0, 170.0, 230.0]:
+		for turn: float in [0.0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2, PI]:
+			var p := here + toward.rotated(turn) * radius
+			if not floor_r.has_point(p) or _spot_taken(p):
+				continue
+			return p.round()
+	return floor_r.get_center().round()
+
+
+func _spot_taken(p: Vector2) -> bool:
+	for q: Array in room().blocks:
+		var r := Rect2(Vector2(StageRoom.tile_center(int(q[0]), int(q[1]))) - Vector2(24, 24), Vector2(int(q[2]), int(q[3])) * 48.0).grow(30.0)
+		if r.has_point(p):
+			return true
+	if not offer.is_empty() and p.distance_to(offer_spot) < 150.0:
+		return true
+	for d in drops_in(current):
+		if p.distance_to(Vector2(d["spot"])) < 70.0:
+			return true
+	return false
+
+
+func _add_drop_view(d: Dictionary, bay := -1) -> void:
+	var v := ChipDrop.new()
+	v.id = String(d["id"])
+	v.position = Vector2(room_at) + (Vector2(d["spot"]) / WORLD_PX).round()
+	if bay >= 0:
+		v.from = tower.bay_chip_at(bay) - v.position
+	_ui.add_child(v)
+	_drop_views.append(v)
+
+
+## The chips of the room shown now.
+func _show_drops() -> void:
+	for v in _drop_views:
+		if is_instance_valid(v):
+			v.queue_free()
+	_drop_views = []
+	for d in drops_in(current):
+		_add_drop_view(d)
+
+
+## The dropped chip the player can take now (an index of `dropped`), -1 none.
+func drop_near() -> int:
+	if not is_instance_valid(player) or terminal.is_open:
+		return -1
+	var now := Time.get_ticks_msec()
+	var best := -1
+	var best_d: float = Tuning.card_offer_reach
+	for i in dropped.size():
+		var d := dropped[i]
+		if int(d["room"]) != current or now < int(d["lock"]):
+			continue
+		var dist := player.global_position.distance_to(Vector2(d["spot"]))
+		if dist <= best_d:
+			best_d = dist
+			best = i
+	return best
+
+
+func _forget_drop(id: String) -> void:
+	for i in dropped.size():
+		if String(dropped[i]["id"]) == id and int(dropped[i]["room"]) == current:
+			dropped.remove_at(i)
+			break
+	_show_drops()
+
+
+## Takes dropped chip `i` back: into a free bay, or through the swap on a full card. A module
+## taken back is a fresh install: what it gave stays, what it does resumes, its counters (the
+## Booster's gauge and packs, the level bar, the slow meter) start again.
+func take_drop(i: int) -> bool:
+	if i < 0 or i >= dropped.size() or panels.mode != &"":
+		return false
+	var d := dropped[i]
+	var id := String(d["id"])
+	if card.has(id):
+		_forget_drop(id)
+		return false
+	if card.full():
+		_offer_keep = offer
+		offer = {"id": id, "flavour": "drop", "spot": d["spot"], "line": CardOffers.FULL}
+		open_swap()
+		return true
+	tower.fly_from = Vector2(room_at) + (Vector2(d["spot"]) / WORLD_PX).round() + Vector2(-KitCard.CHIP.x / 2.0, -KitCard.CHIP.y - 6.0)
+	card.slot_in(id)
+	tower.fly_from = Vector2.ZERO
+	_forget_drop(id)
+	return true
+
+
+## True when a pick may open now (nothing else has stopped the game).
+func can_pick() -> bool:
+	return ended == &"" and panels.mode == &"" and not get_tree().paused
+
+
+## A pick of `cards` (a pack's, a level's: BoosterPack / PickOffer dictionaries); `take` gets
+## the chosen one.
+## M71c.1: a PACK's pick: new weapons as cards, on the veil, after the pack's opening. `take`
+## gets the taken card, with "slot" set when both weapon slots were full (the player chose the
+## one it replaces); Esc skips (nothing is taken).
+func open_pick(title: String, cards: Array[Dictionary], take: Callable) -> void:
+	_pick_cards = cards
+	_pick_take = take
+	var shown: Array[Dictionary] = []
+	for c in cards:
+		var kind := String(c.get("kind", "upgrade"))
+		var id := String(c.get("id", ""))
+		var is_gun := kind == "upgrade" or kind == "new"
+		shown.append({"title": id.capitalize() if is_gun else ("Heart" if kind == "hp" else "Power"), "kind": kind,
+			"gun": id if is_gun else "", "rank": int(c.get("rank", 1)), "from": int(c.get("from", int(c.get("rank", 1)) - 1)),
+			"pips": Tuning.card_rank_cap, "mag": mag_of(StringName(id)) if kind == "new" else 0})
+	RunState.set_pause(&"card_pick", true)
+	panels.open_pick(title, shown)
+
+
+## M71c.1: a LEVEL's choice, on the tower's weapon cards (no cards, no veil). `opts`: the
+## options ({kind: "upgrade", slot, id} a card; {kind: "hp" / "boost"} the tile). The room is
+## paused while it asks, like a pack: keys 1 and 2 pick a weapon in play, so a slow that leaves
+## the room running would fire them twice, and the time scale has other owners (Slow motion,
+## the hit-stop).
+func open_level(title: String, opts: Array[Dictionary], take: Callable) -> void:
+	_pick_cards = opts
+	_pick_take = take
+	var keys := {}
+	var slots: Array[bool] = [false, false]
+	var tile := ""
+	for i in opts.size():
+		if String(opts[i].get("kind", "")) == "upgrade":
+			keys[int(opts[i]["slot"])] = i
+			slots[int(opts[i]["slot"])] = true
+		else:
+			keys[2] = i
+			tile = String(opts[i]["kind"])
+	RunState.set_pause(&"card_pick", true)
+	tower.level_opts = {"slots": slots, "tile": tile}
+	tower.hot_opt = -1
+	var at := Vector2(room_at) + (player.global_position / WORLD_PX).round() if is_instance_valid(player) else panels.view.get_center()
+	panels.open_level(title, keys, at)
+	# M71c.2: the third answer sits under the hearts, in the game view.
+	panels.tile = tile
+	panels.tile_at = hud.position + Vector2(ViewHud.HEARTS_AT) + Vector2(-2, 13)
+
+
+func _on_picked(index: int) -> void:
+	var cards := _pick_cards
+	var level := panels.mode == &"level"
+	if not level and index >= 0 and index < cards.size() and String(cards[index].get("kind", "")) == "new" and loadout().hand_full():
+		# Both slots hold a weapon: which one does it replace?
+		_pick_held = index
+		panels.open_replace(panels.cards[index])
+		tower.replace_on = true
+		return
+	_end_pick(index, -1)
+
+
+func _on_replaced(slot: int) -> void:
+	_end_pick(_pick_held if slot >= 0 else -1, slot)
+
+
+func _end_pick(index: int, slot: int) -> void:
+	var cards := _pick_cards
+	var take := _pick_take
+	var level := panels.mode == &"level"
+	_pick_cards = []
+	_pick_take = Callable()
+	tower.level_opts = {}
+	tower.replace_on = false
+	tower.hot_opt = -1
+	var ok := index >= 0 and index < cards.size() and take.is_valid()
+	var c: Dictionary = cards[index].duplicate() if ok else {}
+	if ok and slot >= 0:
+		c["slot"] = slot
+	# Where the change lands on the tower: the chosen slot, the first empty one, or the card's.
+	var to := -1
+	if ok and level:
+		to = int(c.get("slot", -1))
+	elif ok and String(c.get("kind", "")) == "new":
+		to = slot if slot >= 0 else loadout().slots.size()
+	if level or panels.mode == &"replace":
+		panels.close()
+	else:
+		panels.confirm(index, tower.card_rect(to).position - Vector2(2, 3) if to >= 0 and to < tower.card_count() else Vector2.INF)
+	RunState.set_pause(&"card_pick", false)
+	if ok:
+		take.call(c)
+		if to >= 0:
+			tower.stamp(to)
+
+
+func _panel_input(event: InputEvent) -> void:
+	var at := Vector2.ZERO
+	if event is InputEventMouse:
+		at = ((event as InputEventMouse).position - _ui.position) / k
+	if event is InputEventMouseMotion:
+		panels.hover(at)
+		tower.hot_opt = tower.opt_at(at) if panels.mode == &"level" or panels.mode == &"replace" else -1
+	elif event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		if panels.mode == &"swap":
+			var bay := tower.bay_at(at)
+			if bay >= 0 and bay == panels.sel:
+				_on_swap_chosen(bay)
+			elif bay >= 0:
+				panels.sel = bay
+				_on_swap_chosen(-1)
+		elif panels.mode == &"level":
+			var o := tower.opt_at(at)
+			if panels.level_keys.has(o):
+				_on_picked(int(panels.level_keys[o]))
+			else:
+				panels.click(at)
+		elif panels.mode == &"replace":
+			if tower.opt_at(at) >= 0:
+				_on_replaced(tower.opt_at(at))
+		else:
+			panels.click(at)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		panels.key(event as InputEventKey)
+	get_viewport().set_input_as_handled()
+
+
+## M71c.1: the Gold reel's result over a kill at `world` (a ReelPop): where it flies depends on
+## what it is. The widget's reel stops on the same symbol when the room's does.
+func reel_pop(world: Vector2, sym: int, label: String) -> ReelPop:
+	var pop := ReelPop.new()
+	pop.at = Vector2(room_at) + (world / WORLD_PX).round()
+	pop.sym = sym
+	pop.label = label
+	pop.to = reel_target(sym)
+	_ui.add_child(pop)
+	return pop
+
+
+## Where a reel's symbol applies (art px): the bits' count, the hearts, the weapon card in hand.
+func reel_target(sym: int) -> Vector2:
+	match sym:
+		0, 2:
+			return hud.position + Vector2(hud.bits_at()) + Vector2(8, 5)
+		3:
+			return hud.position + Vector2(ViewHud.HEARTS_AT) + Vector2(hud.hearts() * 11, 4)
+		1:
+			return tower.card_rect(loadout().active).get_center()
+	return Vector2.ZERO
+
+
+## +1 heart container, filled (a pick's heart).
+func gain_heart() -> void:
+	var h := Component.find(player, Health) as Health
+	var hp := h.hp()
+	h.base_max_hp += 1.0
+	h.hp_ratio = minf(1.0, (hp + 1.0) / h.max_hp())
+
+
+func heal_heart() -> void:
+	(Component.find(player, Health) as Health).heal(1.0)
+
+
+## A fresh run: the scene again, a new seed.
+func restart() -> void:
+	RunState.clear_pauses()
+	get_tree().reload_current_scene()
+
+
+func _finish(how: StringName) -> void:
+	if ended != &"":
+		return
+	ended = how
+	RunState.set_pause(END, true)
+	_end.visible = true
+	_end.queue_redraw()
+
+
+## The end screen's lines: the run's summary (M71c: rooms, kills, bits, modules, time).
+func end_rows() -> Array:
+	var sum := summary()
+	var secs := int(sum["seconds"])
+	return ["ROOMS CLEANED %d" % int(sum["rooms"]), "BUGS REMOVED %d" % int(sum["kills"]), "BITS FOUND %d" % int(sum["bits"]),
+		"TIME %d:%02d" % [secs / 60, secs % 60], "MODULES %d" % (sum["modules"] as Array).size(), "", "PRESS SPACE TO RUN AGAIN"]
+
+
+func _draw_end() -> void:
+	var paused := ended == &""
+	var title := "PAUSED" if paused else ("STAGE CLEAN" if ended == &"clean" else "CRASHED")
+	var sum := summary()
+	var mods: Array = sum["modules"]
+	var rows: Array = ["ESC TO GO ON"] if paused else end_rows()
+	var chips := 0 if paused or mods.is_empty() else KitCard.CHIP.y + 8
+	var w := 170
+	var h := 34 + rows.size() * 10 + chips
+	var buf := KitArt.tex_of("end|%s|%s|%s" % [title, str(rows), str(mods)], func() -> KitBuf:
+		var b := KitBuf.new(w + 3, h + 3)
+		b.tint(3, 3, w, h, KitArt.SHADE)
+		KitArt.panel(b, 0, 0, w, h, "plum")
+		KitArt.text(b, title, (w - KitArt.text_width(title, true)) / 2, 8, KitArt.c("gold", 4), true, null, KitArt.ink())
+		var y := 28
+		for i in rows.size():
+			if chips > 0 and String(rows[i]) == "":
+				# The modules the run ended with, as their chips.
+				var x := (w - mods.size() * (KitCard.CHIP.x + 4) + 4) / 2
+				for id: String in mods:
+					b.blit(KitCard.chip(id, CardModules.tag_of(id)).outlined(KitArt.ink()), x - 1, y + 1)
+					x += KitCard.CHIP.x + 4
+				y += chips
+			KitArt.text(b, String(rows[i]), (w - KitArt.text_width(String(rows[i]))) / 2, y, KitArt.c("bone", 4))
+			y += 10
+		return b)
+	_end.draw_rect(Rect2(Vector2(room_at), Vector2(StageRoom.art_size())), KitArt.alpha(KitArt.c("ink", 0), 0.55))
+	_end.draw_texture(buf, Vector2(TOWER_W + (art.x - TOWER_W - w) / 2, (art.y - h) / 2))
+
+
+# --- what the run reacts to ------------------------------------------------------------------
+
+## Every body gets the kit's look as it enters the world; enemies also stop at the doors.
+func _dress(entity: Node) -> void:
+	if not (entity is Node2D) or entity.has_node(^"Kit"):
+		return
+	var kind := StringName(entity.get(&"kind")) if entity.get(&"kind") != null else &""
+	var actor := KitActor.new()
+	actor.name = "Kit"
+	match kind:
+		&"player":
+			actor.mode = &"player"
+			actor.look = "player"
+		&"enemy":
+			actor.look = CardFoes.look_of(entity)
+			(entity as CollisionObject2D).collision_mask |= CardFoes.PLUG_LAYER
+			if int(entity.get(&"generation")) > 0:
+				actor.px = 2.0
+			if entity.get(&"kit_hit") != null:
+				actor.hit = entity.get(&"kit_hit")
+			actor.bar = entity.get(&"kit_bar") == true
+			if entity.get(&"card_boss") == true:
+				boss = entity
+				_boss_seen = 0
+				_boss_phase = 1
+		&"player_projectile":
+			actor.mode = &"shot"
+			actor.look = "bullet"
+		&"enemy_projectile":
+			actor.mode = &"shot"
+			actor.look = "bullet_enemy"
+		&"pickup":
+			actor.mode = &"pickup"
+			actor.look = "heart" if StringName(entity.get(&"pickup_kind")) == &"heal" else "bit"
+			if actor.look == "bit" and StringName(entity.get(&"weapon_id")) == KEY:
+				actor.look = "keycard"
+			elif actor.look == "bit" and StringName(entity.get(&"weapon_id")) != BIT:
+				actor.look = "xp"   # a Level-up gem
+			actor.ground = 6.0
+		_:
+			actor.free()
+			return
+	var shape := _half_height(entity)
+	if shape > 0.0 and kind != &"pickup":
+		actor.ground = shape
+	if entity.get(&"kit_ground") != null:
+		actor.ground = float(entity.get(&"kit_ground"))
+	(entity as CanvasItem).self_modulate.a = 0.0
+	var visual := entity.get_node_or_null(^"Visual") as CanvasItem
+	if visual != null:
+		visual.self_modulate.a = 0.0
+	if kind == &"player":
+		var aim := entity.get_node_or_null(^"Aim") as CanvasItem
+		if aim != null:
+			aim.modulate.a = 0.0   # the player script rewrites `visible` every frame
+	entity.add_child(actor)
+	if kind == &"enemy" and card != null:
+		card.each(&"on_enemy_spawned", [entity])
+
+
+static func _half_height(entity: Node) -> float:
+	for c in entity.get_children():
+		if c is CollisionShape2D and (c as CollisionShape2D).shape is RectangleShape2D:
+			return ((c as CollisionShape2D).shape as RectangleShape2D).size.y / 2.0
+		if c is CollisionShape2D and (c as CollisionShape2D).shape is CircleShape2D:
+			return ((c as CollisionShape2D).shape as CircleShape2D).radius
+	return 0.0
+
+
+func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
+	kills += 1
+	if info is DamageInfo and (info as DamageInfo).faction == &"player":
+		card.each(&"on_kill", [enemy, info])
+	var at := (enemy as Node2D).global_position if enemy is Node2D else Vector2.ZERO
+	var inside := StageRoom.floor_rect().grow(-12.0)
+	if enemy.get(&"card_boss") == true:
+		_boss_down(enemy as Node2D)
+		return
+	KitFx.play(world, "fx_poof", at, 10.0)
+	if enemy.get(&"card_elite") == true:
+		# The elite: more bits in a ring, and the boss key card where it fell. No stream.
+		key = &"floor"
+		key_spot = _clamp(at, inside.grow(-24.0))
+		_drop_key(key_spot)
+		perch.say("A KEY CARD.", KitArt.BLOB_SURPRISED)
+		for i in Tuning.card_elite_bits:
+			var a := TAU * i / maxf(1.0, Tuning.card_elite_bits)
+			_drop(&"gem", _clamp(at + Vector2(cos(a), sin(a)) * 44.0, inside))
+	for i in Tuning.card_bits_per_kill:
+		var off := Vector2(RunState.loot_rng.randf_range(-22.0, 22.0), RunState.loot_rng.randf_range(-16.0, 16.0))
+		_drop(&"gem", _clamp(at + off, inside))
+	if RunState.loot_rng.randf() < Tuning.card_heart_chance:
+		_drop(&"heal", _clamp(at, inside))
+
+
+static func _clamp(p: Vector2, r: Rect2) -> Vector2:
+	return Vector2(clampf(p.x, r.position.x, r.end.x), clampf(p.y, r.position.y, r.end.y))
+
+
+func _drop(what: StringName, at: Vector2) -> void:
+	_serial += 1
+	RunState.spawn(PICKUP_SCENE, at, {&"pickup_kind": what, &"serial": _serial, &"weapon_id": BIT if what == &"gem" else &""})
+
+
+## The key card on the floor (a pickup that never expires and flies to the player from close).
+func _drop_key(at: Vector2) -> void:
+	_serial += 1
+	RunState.spawn(PICKUP_SCENE, at, {&"pickup_kind": &"gem", &"serial": _serial, &"weapon_id": KEY})
+
+
+# --- M71c: the stage's ends ------------------------------------------------------------------
+
+## The player pushes at a shut door. The boss door with the key card held: it takes the card and
+## slides open (true). Anything else: the door shakes; the boss door also makes the key slot ask.
+func try_door(side: String) -> bool:
+	var r := room()
+	var gate := stage.gate()
+	var now := Time.get_ticks_msec()
+	var is_gate := gate.size() == 2 and int(gate[0]) == r.index and String(gate[1]) == side and not stage.boss_open
+	if is_gate and key == &"held":
+		key = &"used"
+		stage.boss_open = true
+		room_view.set_door(side, "open", true)
+		_door_hold = 0 if SaveGame.reduce_flashing() else now + RoomView.OPEN_MS
+		hud.pop_key()
+		perch.say("OPEN. CAREFUL IN THERE.", KitArt.BLOB_SURPRISED)
+		if not SaveGame.reduce_flashing():
+			KitFx.play(world, "fx_glint", StageRoom.door_gap(side).get_center(), 12.0)
+		return true
+	if now - _bump_at < BUMP_MS:
+		return false
+	_bump_at = now
+	locked_bumps += 1
+	room_view.shake_door(side)
+	if is_gate:
+		hud.want_key()
+		perch.say("LOCKED. FIND THE KEY CARD.")
+	return false
+
+
+func station_near() -> bool:
+	return is_instance_valid(station) and not stage.fountain_used and is_instance_valid(player) \
+			and player.global_position.distance_to(station.position) <= Tuning.card_station_reach
+
+
+## E at the restore station: Tuning.card_fountain_heal hearts (all of them), once a stage.
+## Nothing missing: it refuses and stays lit. True when it healed.
+func use_station() -> bool:
+	if stage.fountain_used or not is_instance_valid(station):
+		return false
+	var h := Component.find(player, Health) as Health
+	var had := ceili(h.hp() - 0.001)
+	var missing := roundi(h.max_hp()) - had
+	if missing <= 0:
+		station.refuse()
+		perch.say("YOU ARE FINE. SAVE IT.")
+		return false
+	var gave := mini(missing, Tuning.card_fountain_heal)
+	h.heal(float(gave))
+	stage.fountain_used = true
+	station.use(gave)
+	room_view.flow = false
+	hud.refill(had)
+	perch.say("ALL PATCHED UP.", KitArt.BLOB_HAPPY)
+	return true
+
+
+## The boss as the run watches it: its bar, the room's tiles tearing at each attack, the phase.
+func _watch_boss() -> void:
+	if not is_instance_valid(boss) or boss.is_queued_for_deletion():
+		hud.boss_frac = -1.0
+		return
+	var h := Component.find(boss, Health) as Health
+	hud.boss_frac = h.hp_ratio if h != null else 0.0
+	hud.boss_mark = Tuning.card_boss_phase2
+	var done: Array = boss.get(&"attacks_done")
+	if done.size() > _boss_seen:
+		_boss_seen = done.size()
+		room_view.glitch()
+	if int(boss.get(&"phase")) != _boss_phase:
+		_boss_phase = int(boss.get(&"phase"))
+		room_view.glitch()
+		perch.say("IT IS MUTATING!", KitArt.BLOB_SURPRISED)
+
+
+## The boss died: what it called goes with it, its shots too; it glitches out (BossDeath), bits
+## burst in a ring (no stream), a beat of hit-stop. The reward comes when it is gone.
+func _boss_down(body: Node2D) -> void:
+	boss_dead = true
+	boss = null
+	hud.boss_frac = -1.0
+	var at := body.global_position.round()
+	for group: StringName in [&"enemy", &"enemy_projectile"]:
+		for e in get_tree().get_nodes_in_group(group):
+			if e == body or e.is_queued_for_deletion():
+				continue
+			if group == &"enemy" and e is Node2D:
+				KitFx.play(world, "fx_poof", (e as Node2D).global_position, 10.0)
+			if e.get_parent() != null:
+				e.get_parent().remove_child(e)
+			e.queue_free()
+	var inside := StageRoom.floor_rect().grow(-12.0)
+	for i in Tuning.card_boss_bits:
+		var a := TAU * i / maxf(1.0, Tuning.card_boss_bits)
+		var reach := Tuning.card_bits_boss_burst_r * (1.0 if i % 2 == 0 else 0.6)
+		_drop(&"gem", _clamp(at + Vector2(cos(a), sin(a) * 0.7) * reach, inside))
+	room_view.glitch()
+	var gone := BossDeath.new()
+	gone.name = "BossDeath"
+	gone.tex = KitArt.tex(String(body.get(&"card_look")), 0)
+	var size := gone.tex.get_size() * WORLD_PX
+	gone.origin = Vector2(-roundf(size.x / 2.0), float(body.get(&"kit_ground")) - size.y + WORLD_PX)
+	gone.position = at
+	gone.done.connect(_on_boss_gone)
+	world.add_child(gone)
+	if not SaveGame.reduce_flashing():
+		_hitstop_until = Time.get_ticks_msec() + 120
+		RunState.set_time_factor(HITSTOP, 0.05)
+
+
+func _on_boss_gone() -> void:
+	_death_done = true
+	if ended == &"" and room().kind == StageRoom.BOSS:
+		_reward()
+
+
+## The boss's reward: one module the card does not hold, drawn once from RunState.pick_rng.
+## It floats in the arena until it is taken (walking out leaves it there).
+func _reward() -> void:
+	if not boss_dead or reward_taken:
+		return
+	if reward == "":
+		var roll := RunState.pick_rng.randi_range(0, 9999)
+		var cands := _unslotted()
+		if cands.is_empty():
+			reward_taken = true
+			return
+		reward = cands[roll % cands.size()]
+	elif card.has(reward):
+		var left := _unslotted()   # slotted since (the F1 aid): the next one, no draw
+		if left.is_empty():
+			reward_taken = true
+			return
+		reward = left[0]
+	if _death_done and offer.is_empty():
+		_show_offer({"id": reward, "flavour": "boss", "line": "You earned this."})
+
+
+## Module ids the card does not hold, sorted as Strings.
+func _unslotted() -> Array[String]:
+	var out: Array[String] = []
+	for id in CardModules.ids():
+		if not card.has(id):
+			out.append(String(id))
+	out.sort()
+	return out
+
+
+## Through the boss room's far door: the diagnostic terminal (the run waits behind it).
+func open_terminal() -> void:
+	if terminal.is_open or ended != &"":
+		return
+	_show_offer({})
+	RunState.set_pause(TERMINAL, true)
+	terminal.open(self, RunState.pick_rng, stage_no)
+
+
+func _on_deployed() -> void:
+	terminal.close()
+	RunState.set_pause(TERMINAL, false)
+	_finish(&"clean")
+
+
+## The terminal's module on a full card: the swap decides (the bits go when a bay is chosen).
+func offer_from_terminal(id: String) -> void:
+	offer = {"id": id, "flavour": "terminal", "line": CardOffers.FULL}
+	open_swap()
+
+
+func _terminal_input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		var at := ((event as InputEventMouse).position - _ui.position) / k - terminal.position
+		if event is InputEventMouseMotion:
+			terminal.hover(at)
+		elif event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			terminal.click(at)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		terminal.key(event as InputEventKey)
+	get_viewport().set_input_as_handled()
+
+
+## The run so far, for the end screen: {rooms, kills, bits, modules, seconds}.
+func summary() -> Dictionary:
+	return {"rooms": rooms_cleared, "kills": kills, "bits": bits_found, "modules": card.ids().filter(func(id: String) -> bool: return id != ""),
+		"seconds": play_msec / 1000}
+
+
+## The dev aid (`-- --room=`, CardGame.next_room): straight to one of the stage's special rooms.
+## The elite's room, "fountain"; "door": the room before the boss door, emptied, the key card held;
+## "boss": inside, the door already open; "terminal": the boss beaten, 60 bits to spend.
+func dev_room(what: String) -> bool:
+	if not (what in DEV_ROOMS) or stage == null or stage.boss < 0:
+		return false
+	var gate := stage.gate()
+	match what:
+		StageRoom.ELITE, "fountain":
+			var r := stage.rooms[stage.elite if what == StageRoom.ELITE else stage.fountain]
+			enter_room(r.index, String(r.doors.keys()[0]))
+		"door":
+			var before := stage.rooms[int(gate[0])]
+			before.cleared = true
+			key = &"held"
+			enter_room(before.index, "")
+			player.global_position = StageRoom.entry_point(String(gate[1])).lerp(StageRoom.middle(), 0.45)
+		"boss":
+			key = &"used"
+			stage.boss_open = true
+			enter_room(stage.boss, Stage.OPPOSITE[String(gate[1])])
+		"terminal":
+			key = &"used"
+			stage.boss_open = true
+			stage.rooms[stage.boss].cleared = true
+			boss_dead = true
+			_death_done = true
+			reward_taken = true
+			bits += 60
+			enter_room(stage.boss, Stage.OPPOSITE[String(gate[1])])
+			open_terminal()
+	return true
+
+
+func _on_pickup(what: StringName, id: StringName) -> void:
+	if what == &"gem" and id == BIT:
+		bits += 1
+		bits_found += 1
+	elif what == &"gem" and id == KEY:
+		# The key card: into the HUD's slot, with a little shine. No halo.
+		key = &"held"
+		hud.pop_key()
+		perch.say("NOW THE BIG DOOR.", KitArt.BLOB_HAPPY)
+		if is_instance_valid(player) and not SaveGame.reduce_flashing():
+			KitFx.play(world, "fx_glint", player.global_position + Vector2(0, -40), 12.0)
+	elif what == &"heal":
+		(Component.find(player, Health) as Health).heal(1.0)
+
+
+func _on_player_hit(_info: RefCounted) -> void:
+	room_hits += 1
+	perch.on_hit()
+
+
+func _on_player_died() -> void:
+	_finish(&"crashed")
+
+
+func _on_shot(projectile: Node) -> void:
+	if not (projectile is Node2D) or StringName(projectile.get(&"faction")) != &"player":
+		return
+	var p := projectile as Node2D
+	# The shot enters the tree deferred (RunState.spawn), so its rotation is not set yet: read
+	# the direction from its velocity.
+	var vel: Variant = p.get(&"velocity")
+	var dir := (vel as Vector2).normalized() if vel is Vector2 and (vel as Vector2) != Vector2.ZERO else Vector2.RIGHT.rotated(p.global_rotation)
+	# At the gun's tip, not where the shot was born.
+	var tip := player.global_position + dir * MUZZLE if is_instance_valid(player) else p.global_position
+	var held := player.get_node_or_null(^"Kit") as KitActor if is_instance_valid(player) else null
+	if held != null:
+		held.kick()
+		if held.gun != "":
+			tip = player.global_position + dir * held.gun_out()   # the flash at the drawn barrel's tip
+	var fx := KitFx.play(world, "fx_muzzle", tip, 24.0, false, false)
+	fx.rotation = dir.angle()
+
+
+func _on_shot_hit(_projectile: Node, _target: Node, pos: Vector2) -> void:
+	KitFx.play(world, "fx_spark", pos, 20.0)
+
+
+func _on_shot_hit_wall(_projectile: Node, pos: Vector2, _normal: Vector2) -> void:
+	KitFx.play(world, "fx_spark", pos, 20.0)
+
+
+func _on_explosion(pos: Vector2, radius: float) -> void:
+	KitFx.blast(world, pos, radius)

@@ -1,3 +1,76 @@
+# Next playtest: M71c.2, juice on your feedback (PLAN 6.92)
+
+- Hold Slow motion: the room turns violet-grey with a pixel frame, you and your shots keep their colours, enemy shots trail. Strong enough? Too much?
+- Level up: the +1 heart tile (key 3) is under the hearts now.
+- Swap a module out: its chip lands on the floor near you; E takes it back (its counters restart). It stays in that room.
+- Open a pack: the cards show their rank as pips (stage 1 = rank 1).
+- Booster widget: one pack with its count top-right.
+
+# Earlier: M71c.1, your feedback on the stage (PLAN 6.92)
+
+- **Gun in hand.** The player holds its weapon toward the mouse (16 drawn directions, behind the body when you aim up); shots still go exactly where you aim. Each weapon has its own drawing, the same on the tower.
+- **Pistol only.** You start with the pistol; slot 2 is an empty seat. A second weapon: a Booster pack, or the terminal (40 bits).
+- **Booster (F).** A pack now opens (rise, shake, tear, three cards flip; any key skips) and holds **new weapons only**. 1-3 or click. With two weapons it asks which one to replace (1 / 2 or click its tower card; the new one keeps that rank). Esc: keep your hand.
+- **Level-up.** No cards: "LEVEL" pops over you and the answer is on the tower: 1 or 2 ranks that weapon up, 3 is the heart tile.
+- **Ranks.** Five pips now. A weapon at rank 5 turns its card gold.
+- **Gold.** The reel pops over the kill and its result flies to where it counts.
+- **Terminal.** Smaller computer, the room around it, big bits count, the module floating beside it, prices dimmed when you cannot pay.
+- **Also.** Key cap letters are centred; the boss door's gold threshold sits on the floor.
+
+One-liners (PLAN 9): rank 5 or back to 3, and is rank 5 too strong? Level-up pauses the room: OK? Pack weapon takes the replaced weapon's rank: OK? No Booster means pistol-only for the whole stage: add another source? Does the held gun match your mockup (I could not open it here)?
+
+---
+
+# Next playtest: M71c, the stage's ends (PLAN 0.16)
+
+A stage is now 9 rooms and has an end. On the minimap, special rooms show an icon once you have seen them (stood next to them): the virus (elite), the cross (fountain), the skull (boss) with a gold lock on its door.
+- **Elite room.** A big virus with three bugs. It hops at you and, every few seconds, stops and throws a ring of shots. Dead, it drops the **boss key card**: walk over it, the slot beside your bits fills.
+- **Fountain.** No enemy. Stand by the station and press **E**: every heart back, once a stage. At full hearts it refuses and keeps its charge.
+- **Boss door.** Without the card it shakes and the key slot blinks. With the card it opens and takes it. The room closes behind you.
+- **Boss: VIRUS.EXE.** Bar at the top. Four attacks, each shown on the floor first: a ring of shots with two gaps (stand in a gap), a rush along a lit lane (step off it), two spots where bugs land, and from half its life on, zones of bad pixels on and around you (walk out before they burn). At half life it tears itself open for a second (no damage then) and speeds up. It glitches; with "reduce flashing" on, none of that shows.
+- **Reward.** The mascot brings a module chip: **E** takes it (full card: the swap).
+- **Terminal.** Walk out by the far door of the boss room. Spend bits: a rank for either weapon (20, then 40; three ranks at most), a heart (15), one module (50). Up / down + Enter, 1-5, or the mouse. **DEPLOY** ends the run for now: the end screen shows rooms, kills, bits, time and your modules.
+- **Also.** Weapon cards show 3 rank pips (the real cap). Nothing hangs behind the minimap or the hearts any more.
+- **Dev aid.** `-- --room=elite`, `fountain`, `door` (before the boss door, card held), `boss`, `terminal` (60 bits) boot straight there; they combine with `--seed=` and `--modules=`.
+
+One-liners (defaults taken, PLAN 9): 9 rooms? Full heal at the fountain? Elite and boss toughness and the boss's tell lengths? One random module as the boss's reward? Terminal prices (20 x rank / 15 / 50)? Is the boss readable: which attack is not?
+
+---
+
+# Next playtest: M71b.2 on M71b, the Game Card (PLAN 0.16)
+
+**M71b.2 (your second pass).** The offered chip is small again (the player's size). Taking it is an event now: the chip flies to its bay, snaps in, the traces light, the widget builds and sweeps once, the mascot hops, a ring opens under you; a pair stamps its x2 tab. The rounds over your head are bullets (shells for the shotgun), and a reload is a small ring that fills; with Time-reload the ring carries the gold arc: press R when the marker is on it.
+
+**M71b.1 (your feedback).** Shots now hit what is drawn (head and flanks of every bug; before, only the small box in the middle counted). The offered module is a big floating chip: walk near it, the E key pops and the tower lights the bay it would take; no name card. Every weapon has a magazine: the pips over your head are the rounds, R reloads, empty reloads by itself (1.3 s); Time-reload adds the gold timing window on top. Below, read "Time-reload" and the offer with that in mind.
+
+Clear the first fight room: the mascot hops off its ledge with a chip. Walk to it and press **E** to slot the module; walk out a door to say no. Offers come after cleared rooms 1, 3 and 5.
+- **Booster (F).** 6 kills make a pack (3 wait at most); F opens it: pick 1 of up to 3 (1-3 or click).
+- **Level-up.** Enemies drop orange gems; a full bar is a pick for your two weapons.
+- **Time-reload (R).** Weapons have magazines (6, shotgun 4). R reloads early; R again when the marker is in the gold zone is a perfect reload (hot rounds). Outside it jams.
+- **Slow motion (hold Shift / right mouse).** Takes the dash's place. The violet cells under you are the meter.
+- **Gold.** Enemies are gold and tougher; each kill spins the reel (bits, a heart, a rank on a 7, or nothing).
+- **Anticipation.** Pins, the spy's line, the bomb's circle; doors show how many wait behind them.
+- **Pair.** Slow motion + Anticipation light the x2 tab: a kill in slow motion gives meter back.
+- **Full card.** Take a 5th module: the game stops, 1-4 or up / down picks the bay, Enter confirms, Esc cancels.
+- **Dev aid (not shown in the UI).** F1 makes the mascot offer the next module at once. `-- --modules=booster,gold` boots with modules slotted.
+
+One-liners (defaults taken, PLAN 9): offer rhythm 1 / 3 / 5? The TIME x2 bonus? A pack's new weapon replaces the one not in hand? Rank cap 3? Gold's odds and HP x1.5? Slow motion 0.4 for about 2.2 s? E no longer switches weapon?
+
+---
+
+# Next playtest: M71a, the Game Card run's foundation (PLAN 0.16)
+
+The old campaign no longer boots. Start the game: you are in the start room of a 7-room stage, no title, no chat.
+- **Controls.** WASD move, mouse aim, left click shoot, Shift or right click dash, 1 / 2 or the wheel to change weapon, Esc pause.
+- **The room.** One room fills the view. Walk through a door to change room. Enemies wait in every room but the first and the exit; the doors are never locked, but they only light up (mint arrows) once the room is clean. A room you leave before cleaning is full again when you come back.
+- **The six bugs.** Beetle (runs at you), worm (lines up, then lunges), trojan (slow and tough), glitch (splits in two), spy (shoots), bomb (lights its fuse near you).
+- **The machine.** Left tower: your two weapon cards (pistol, shotgun; the one in hand is lit) and the Game Card with four empty bays (nothing goes in yet: that is M71b). In the view: hearts and bits top-left, the minimap top-right (gold = you, blue = seen, dark = not yet), a ring under your feet for the dash. The mascot sits bottom-left and reacts when you are hit and when a room is clean.
+- **The end.** The exit room (the arrow on the minimap) ends the stage for now; Space runs again on a new seed. No elite, key, fountain, boss, terminal or module yet.
+
+One-liners (defaults taken, PLAN 9): pistol + shotgun at the start: right pair? 4 hearts: fine? Enemies do not follow you through a door and an uncleaned room refills: fine? 3 to 7 enemies per room, more the further from the start: right amount? The actors at the mockup's size on a full-screen room: readable, or a closer camera? The game opens borderless fullscreen (F11 or Alt+Enter for a window); on 1920 x 1080 the room is 33 x 21 tiles, bigger than the mockup's 27 x 18: right size?
+
+---
+
 # Next playtest (G15b): M64.12 and M64.11 (feedback on M64.10), then M64.10, the chat tab and the bubble on the arena, on top of M64.9
 
 - **M64.16.** P2: the bubble stays beside the camera you drag and flips near an edge; it is as big as its sentence. P3 / P4: the pieces fall out of the game and lie on the cabinet's bottom edge; grab each one by what you see. Put only the dash in the panel: the box is the dash's size. During a pass, grab the AI's camera again and drop it on another edge. Then the NEW GAMEPLAY slot, then the enemies: drag one to three into the cartridge (hover for a line; 1 / 2 / 3 and Enter work), CONFIRM. The three games play Arcade, Survival, Auto with no question between. "Which one is your game?": drop one icon in the cartridge. The chat stays on its tab for all of it (Enter or the tab opens it). Auto on a bottom band: the XP bar is right of the bubble. To check: do the pieces land in a good place? Is the cartridge clear? Is anything missed with the chat closed?

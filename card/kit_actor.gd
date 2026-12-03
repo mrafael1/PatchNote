@@ -1,0 +1,377 @@
+class_name KitActor
+extends Node2D
+## M71a (PLAN 0.16): the kit's sprite on a body. A child of the player, an enemy, a shot or a
+## pickup: it hides the body's placeholder and draws the kit's frames, three world px to the art
+## px, feet on the body's ground line, a flat shadow under it. Presentation only: it reads the
+## body (its facing, its telegraph, its dash) and never writes it.
+
+const PX := 3.0
+const HIT_TIME := 0.25      ## the player's hit frame
+const FLASH_TIME := 0.09    ## an enemy's white hit frame
+const FACING: Array[String] = ["worm", "trojan", "spy"]
+
+var look := "beetle"
+var mode := &"enemy"        ## &"player", &"enemy", &"shot", &"pickup"
+var ground := 15.0          ## the feet line below the body's centre, world px
+var px := PX                ## world px per art px (a half-size body draws at 2)
+var lift := 0.0             ## a floating body's height above its shadow, art px
+var gold := false           ## M71b (the Gold module): the sprite in the gold ramp
+## M71b: what the ring under the player is: &"dash" (ready / cooling), or &"cells" (Slow
+## motion's meter, set by the game each frame with ring_v and ring_active).
+var ring := &"dash"
+var ring_v := 1.0
+var ring_active := false
+## M71b.1: the rounds row over the player's head (the game sets it each frame; ammo_max 0: none).
+var ammo := 0
+var ammo_max := 0
+var ammo_hot := 0
+var ammo_frac := -1.0
+## M71b.2: the weapon in hand (its rounds' shape), the timing window on the reload ring (Time-
+## reload: ammo_to > ammo_from, ammo_pos the marker), a jam.
+var ammo_kind := "pistol"
+var ammo_from := 0.0
+var ammo_to := 0.0
+var ammo_pos := 0.0
+var ammo_jam := false
+## M71c: a body that tears (the boss reads 0..1 from its `glitch`); what a shot hits when it is
+## not the whole sprite (the elite's ball, the boss's body); a small health bar under an elite.
+var glitch := 0.0
+var hit := Rect2()
+var bar := false
+## M71c.1: the weapon in hand, drawn apart from the body (KitGuns): its id ("" none), the exact
+## aim (the art snaps to 16 directions; the shot does not), the recoil of the last shot.
+const KICK_TIME := 0.09
+var gun := ""
+var aim := Vector2.RIGHT
+var _kick_at := -100000
+var _ammo_was := -1
+var _ammo_kind_was := ""
+var _shot_at := -1000        ## msec: a round left the row
+var _full_at := -1000        ## msec: the row came back full
+var _row_flash_at := -1000
+var _ring_tag := ""
+var _ring_at := -1000
+var _flash := 0.0
+var _hit := 0.0
+var _flip := false
+var _frame := 0
+var _shadow: Node2D
+var _key := ""
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if mode != &"shot":
+		_shadow = Node2D.new()
+		_shadow.name = "Ground"
+		_shadow.z_index = -1
+		_shadow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_shadow.draw.connect(_draw_ground)
+		add_child(_shadow)
+	EventBus.entity_damaged.connect(_on_damaged)
+
+
+func _on_damaged(target: Node, _info: RefCounted) -> void:
+	if target != get_parent():
+		return
+	if mode == &"player":
+		_hit = HIT_TIME
+	elif not SaveGame.reduce_flashing():
+		_flash = FLASH_TIME
+
+
+## 8 ticks a second of unpaused real time: the kit's animation clock.
+static func tick() -> int:
+	return int(RunState.real_time() * 8.0)
+
+
+func _process(delta: float) -> void:
+	_flash = maxf(0.0, _flash - delta)
+	_hit = maxf(0.0, _hit - delta)
+	var body := get_parent() as Node2D
+	if body == null:
+		return
+	if mode != &"shot":
+		# Whole world px: the art never lands between two screen pixels at the design size.
+		global_position = body.global_position.round()
+		global_rotation = 0.0
+	var k := tick()
+	match mode:
+		&"player":
+			_player_frame(body, k)
+		&"enemy":
+			var worn: Variant = body.get(&"card_look")   # M71c: the boss changes its sprite at phase 2
+			if worn != null and String(worn) != "":
+				look = String(worn)
+			_enemy_frame(body, k)
+		&"pickup":
+			_frame = k % _frames()
+			lift = [0.0, 2.0, 3.0, 1.0][k % 4] if look != "heart" else 1.0
+		_:
+			_frame = k % 2
+	var torn: Variant = body.get(&"glitch") if mode == &"enemy" else null
+	glitch = float(torn) if torn != null and not SaveGame.reduce_flashing() else 0.0
+	var key := "%s|%d|%d|%d|%d|%d" % [look, _frame, int(_flash > 0.0), int(_flip), int(_dash_ready() * 44.0), int(gold)]
+	if key != _key or mode == &"player" or glitch > 0.0 or bar or look == "keycard":
+		_key = key
+		queue_redraw()
+		if _shadow != null:
+			_shadow.queue_redraw()
+
+
+func _player_frame(body: Node2D, k: int) -> void:
+	var input: Variant = body.get(&"input")
+	if input is PlayerInput and absf((input as PlayerInput).aim_dir.x) > 0.15:
+		_flip = (input as PlayerInput).aim_dir.x < 0.0
+	var mover := Component.find(body, Mover) as Mover
+	var vel := (body as CharacterBody2D).velocity if body is CharacterBody2D else Vector2.ZERO
+	if _hit > 0.0:
+		_frame = KitArt.ANIM_PLAYER["hit"][0]
+	elif mover != null and float(mover.get(&"_dash_left")) > 0.0:
+		_frame = KitArt.ANIM_PLAYER["dash"][0]
+		if absf(vel.x) > 10.0:
+			_flip = vel.x < 0.0
+	elif vel.length() > 30.0:
+		_frame = KitArt.ANIM_PLAYER["run"][k % 4]
+	else:
+		_frame = KitArt.ANIM_PLAYER["idle"][(k >> 2) % 2]
+
+
+func _enemy_frame(body: Node2D, k: int) -> void:
+	# The side-view bodies face the player; the others are lit from the left and never mirror.
+	if look in FACING:
+		var p := get_tree().get_first_node_in_group(&"player") as Node2D
+		if p != null and absf(p.global_position.x - body.global_position.x) > 4.0:
+			_flip = p.global_position.x < body.global_position.x
+	var visual := body.get_node_or_null(^"Visual") as RectVisual
+	var tell := visual != null and (visual.telegraph > 0.02 or visual.rim > 0.75)
+	_frame = 2 if tell else (k + int(body.get_index())) % 2
+
+
+## 0..1: how far the dash has cooled (1: ready). 1 for anything that has none.
+func _dash_ready() -> float:
+	if mode != &"player":
+		return 1.0
+	var dasher := Component.find(get_parent(), Dasher) as Dasher
+	if dasher == null:
+		return 1.0
+	var left := float(dasher.get(&"_cooldown_left"))
+	return clampf(1.0 - left / maxf(Tuning.dash_cooldown, 0.001), 0.0, 1.0)
+
+
+func _frames() -> int:
+	return 2 if look == "xp" else KitArt.frames(look)
+
+
+func _size() -> Vector2i:
+	return Vector2i(9, 9) if look == "xp" else KitArt.size(look)
+
+
+## The frame to draw: the kit's, a Level-up gem, or the frame gilded.
+func _tex() -> Texture2D:
+	if look == "xp":
+		var f := _frame % 2
+		return KitArt.tex_of("xp|%d" % f, func() -> KitBuf: return KitCard.xp_gem(f))
+	if gold and _flash <= 0.0:
+		var name := look
+		var frame := _frame
+		var flip := _flip
+		return KitArt.tex_of("gold|%s|%d|%d" % [name, frame, int(flip)], func() -> KitBuf:
+			return KitCard.gilded(KitArt.sprite(name, frame, false, flip)))
+	return KitArt.tex(look, _frame, _flash > 0.0, _flip)
+
+
+func _draw() -> void:
+	var tex := _tex()
+	if tex == null:
+		return
+	var size := tex.get_size() * px
+	if mode == &"shot":
+		draw_texture_rect(tex, Rect2(-size / 2.0, size), false)
+		return
+	var at := Vector2(-roundf(size.x / 2.0), ground - size.y + px - lift * px)
+	var armed := mode == &"player" and gun != ""
+	if armed and KitGuns.behind(gun_index()):
+		_draw_gun()
+	if glitch > 0.0:
+		_draw_torn(tex, at)
+	else:
+		draw_texture_rect(tex, Rect2(at, size), false)
+	if armed and not KitGuns.behind(gun_index()):
+		_draw_gun()
+	if bar:
+		var h := Component.find(get_parent(), Health) as Health
+		if h != null and h.hp_ratio < 1.0:
+			var filled := clampi(roundi(h.hp_ratio * 44.0), 0, 44)
+			var bt := KitArt.tex_of("smallbar|%d" % filled, func() -> KitBuf: return KitStage.small_bar(filled))
+			draw_texture_rect(bt, Rect2(Vector2(-roundf(bt.get_width() * PX / 2.0), ground + 2.0 * PX), bt.get_size() * PX), false)
+	if look == "keycard":
+		# The key card on the floor: gold brackets around it, a glint now and then. No halo.
+		var br := KitArt.tex_of("keybrackets", func() -> KitBuf: return KitStage.key_brackets())
+		var bs := br.get_size() * PX
+		draw_texture_rect(br, Rect2(Vector2(-roundf(bs.x / 2.0), at.y - 4.0 * PX), bs), false)
+		var gk := tick() % 12
+		if gk < 3 and not SaveGame.reduce_flashing():
+			draw_texture_rect(KitArt.tex("fx_glint", gk), Rect2(at + Vector2(size.x - 2.0 * PX, -3.0 * PX), Vector2(5, 5) * PX), false)
+	if mode == &"player" and ammo_max > 0:
+		_draw_ammo(at.y)
+
+
+## M71c.1: a shot left: the gun kicks back for a moment.
+func kick() -> void:
+	_kick_at = Time.get_ticks_msec()
+
+
+## The direction the gun is drawn in (0..15, KitGuns.dir_index).
+func gun_index() -> int:
+	return KitGuns.dir_index(aim)
+
+
+## From the body's middle to the barrel's tip (world px): the hand held out, then the gun.
+func gun_out() -> float:
+	return KitGuns.reach(gun) * px
+
+
+## Where the barrel's tip is drawn, from the body's middle (world px), without the recoil. It
+## sits on the exact aim line (to the art pixel): the drawing snaps to 16 directions around
+## that point, so a shot leaves the barrel with no sideways step. The shot itself is born on
+## the same line a little inside the barrel (Shooter.muzzle_offset, unchanged).
+func gun_tip() -> Vector2:
+	return (aim.normalized() * KitGuns.reach(gun)).round() * px
+
+
+## The gun's top-left (world px from the body's middle) as it is drawn now.
+func gun_at() -> Vector2:
+	var idx := gun_index()
+	var h := KitGuns.held(gun, idx)
+	var back := Vector2.ZERO
+	var since := (Time.get_ticks_msec() - _kick_at) / 1000.0
+	if since < KICK_TIME and not SaveGame.reduce_flashing():
+		back = (KitGuns.dir_of(idx) * (2.0 if since < KICK_TIME / 2.0 else 1.0)).round()
+	return gun_tip() - (Vector2(h["tip"] as Vector2i) + back) * px
+
+
+func _draw_gun() -> void:
+	var tex := KitGuns.held_tex(gun, gun_index())
+	draw_texture_rect(tex, Rect2(gun_at(), tex.get_size() * px), false)
+
+
+## M71c: the sprite torn (the boss's glitch): strips of it slide sideways by whole art pixels,
+## and from a strong tear on, a cyan and a magenta ghost stand either side of it. What tears
+## is picked by KitArt.hash3 on the clock: no stream. Never under reduce_flashing (glitch is 0).
+func _draw_torn(tex: Texture2D, at: Vector2) -> void:
+	var size := tex.get_size()
+	var k := int(RunState.real_time() * 20.0)
+	var strip := 4
+	var split := KitStage.split_colors()
+	for j in ceili(size.y / strip):
+		var h := KitArt.hash3(j, k, 81)
+		var dx := 0.0
+		if h % 100 < int(glitch * 70.0):
+			dx = float((h >> 8) % 7 - 3) * px * (2.0 if glitch > 0.8 else 1.0)
+		var src := Rect2(0, j * strip, size.x, minf(strip, size.y - j * strip))
+		var dst := Rect2(at + Vector2(dx, j * strip * px), src.size * px)
+		if glitch >= 0.5 and dx != 0.0:
+			draw_texture_rect_region(tex, Rect2(dst.position + Vector2(-2.0 * px, 0), dst.size), src, split[0])
+			draw_texture_rect_region(tex, Rect2(dst.position + Vector2(2.0 * px, 0), dst.size), src, split[1])
+		draw_texture_rect_region(tex, dst, src)
+
+
+## M71b.2: a module seated: a ring in its tag's colour opens under the feet once (0.3 s).
+func flash_ring(tag: String) -> void:
+	_ring_tag = tag
+	_ring_at = Time.get_ticks_msec()
+
+
+## The rounds row blinks once (Time-reload seated).
+func flash_row() -> void:
+	_row_flash_at = Time.get_ticks_msec()
+
+
+## True while the reload ring is shown in place of the rounds.
+func reload_ring_shown() -> bool:
+	return mode == &"player" and ammo_max > 0 and ammo_frac >= 0.0
+
+
+func _draw_ammo(top: float) -> void:
+	var now := Time.get_ticks_msec()
+	var calm := SaveGame.reduce_flashing()
+	if ammo_kind == _ammo_kind_was and _ammo_was >= 0:
+		if ammo < _ammo_was and ammo_frac < 0.0:
+			_shot_at = now
+		elif ammo > _ammo_was and ammo == ammo_max:
+			_full_at = now
+	_ammo_was = ammo
+	_ammo_kind_was = ammo_kind
+	var kind := ammo_kind
+	if ammo_frac >= 0.0:
+		# Reloading: the ring in the row's place.
+		var window := ammo_to > ammo_from
+		var f := ammo_pos if window else ammo_frac
+		var from := ammo_from
+		var to := ammo_to
+		var jam := ammo_jam
+		var ring := KitArt.tex_of("reload|%s|%d|%d|%d|%d" % [kind, roundi(f * 56.0), roundi(from * 100.0), roundi(to * 100.0), int(jam)],
+				func() -> KitBuf: return KitCard.reload_ring(kind, f, from, to, jam))
+		var rs := ring.get_size() * PX
+		var stutter := PX * ([1, 0, -1, 0][int(now / 50.0) % 4] as int) if jam and not calm else 0.0
+		draw_texture_rect(ring, Rect2(Vector2(-roundf(rs.x / 2.0) + stutter, top - rs.y - PX), rs), false)
+		return
+	var a := ammo
+	var m := ammo_max
+	var h := ammo_hot
+	var row := KitArt.tex_of("ammo|%s|%d|%d|%d" % [kind, a, m, h], func() -> KitBuf: return KitCard.ammo_row(kind, a, m, h))
+	var size := row.get_size() * PX
+	var pop := -PX if not calm and now - _full_at < 100 else 0.0
+	var origin := Vector2(-roundf(size.x / 2.0), top - size.y - PX + pop)
+	var blink := not calm and now - _row_flash_at < 300 and int((now - _row_flash_at) / 60.0) % 2 == 0
+	draw_texture_rect(row, Rect2(origin, size), false)
+	if blink:
+		draw_rect(Rect2(origin, size - Vector2(PX, 0)), Color(1, 1, 1, 0.7))
+	if not calm and now - _shot_at < 150 and a < m:
+		# The round just fired pops off the row.
+		var u := (now - _shot_at) / 150.0
+		var one := KitArt.tex_of("round|%s" % kind, func() -> KitBuf: return KitCard.round_buf(kind))
+		var w := KitCard.round_width(kind) * PX
+		var p := origin + Vector2(a * w + roundf(u * 4.0) * PX, -roundf(sin(u * PI) * 5.0) * PX)
+		draw_texture_rect(one, Rect2(p, one.get_size() * PX), false, Color(1, 1, 1, 1.0 - u * 0.6))
+
+
+## The drawn body around the parent's position (world px; the sprite's box, the float left out):
+## what a shot should hit.
+func body_rect() -> Rect2:
+	if hit.has_area():
+		return hit
+	var size := Vector2(_size()) * px
+	return Rect2(Vector2(-roundf(size.x / 2.0), ground - size.y + px), size)
+
+
+func _draw_ground() -> void:
+	var w := _size().x
+	if mode == &"player":
+		var under := KitArt.shadow_tex(roundi(w * 0.8), maxi(3, roundi(w / 5.0)))
+		var us := under.get_size() * PX
+		_shadow.draw_texture_rect(under, Rect2(Vector2(-roundf(us.x / 2.0), ground - roundf(us.y / 2.0)), us), false)
+		var ring_tex: Texture2D
+		if ring == &"cells":
+			var v := ring_v
+			var on := ring_active
+			var kk := tick() % 3
+			ring_tex = KitArt.tex_of("cells|%d|%d|%d" % [roundi(v * 5.0), int(on), kk], func() -> KitBuf: return KitCard.cell_ring(v, kk, on))
+		else:
+			ring_tex = KitArt.tex_of("ring|%d|%d" % [int(_dash_ready() * 44.0), tick() % 15 if _dash_ready() >= 1.0 else 0],
+					func() -> KitBuf: return KitProps.dash_ring(_dash_ready(), tick() % 15))
+		if _ring_tag != "" and not SaveGame.reduce_flashing() and Time.get_ticks_msec() - _ring_at < 300:
+			var r := 8 + int((Time.get_ticks_msec() - _ring_at) / 300.0 * 14.0)
+			var tag := _ring_tag
+			var burst := KitArt.tex_of("tagring|%s|%d" % [tag, r], func() -> KitBuf: return KitCard.tag_ring(tag, r))
+			var bs := burst.get_size() * PX
+			_shadow.draw_texture_rect(burst, Rect2(Vector2(-roundf(bs.x / 2.0), ground - roundf(bs.y / 2.0)), bs), false)
+		var rs := ring_tex.get_size() * PX
+		_shadow.draw_texture_rect(ring_tex, Rect2(Vector2(-roundf(rs.x / 2.0), ground - roundf(rs.y / 2.0) - PX), rs), false)
+		return
+	var sw := roundi(w * 0.8) if mode == &"enemy" else w
+	var sh := maxi(3, roundi(w / 5.0)) if mode == &"enemy" else 3
+	var tex := KitArt.shadow_tex(sw, sh)
+	var size := tex.get_size() * px
+	_shadow.draw_texture_rect(tex, Rect2(Vector2(-roundf(size.x / 2.0), ground - roundf(size.y / 2.0)), size), false)
