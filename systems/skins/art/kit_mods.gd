@@ -491,3 +491,41 @@ static func par_tag(txt: String, state: String) -> KitBuf:
 	g.disc(4.5, 5.5, 3.2, col).disc(4.5, 5.5, 2.0, k).rect(4, 4, 1, 2, col).rect(4, 5, 2, 1, col)
 	KitArt.text(g, txt, 9, 2, col)
 	return g
+
+
+## M74e (owner playtest): the boss's upgrade core, an overclock core lying on the floor (16 x 16,
+## outlined by the caller): a dark carrier with gold pins on its four sides and a pin-1 dot, a
+## heat-sink comb on its top, the die in its middle with a hot cyan heart. `f` (0..3) pulses the
+## heart: 0 cyan, 1 bright, 2 white-hot, 3 bright.
+static func core_item(f: int) -> KitBuf:
+	var g := KitBuf.new(16, 16)
+	var k := KitArt.ink()
+	var gd := KitArt.ramp("gold")
+	var gy := KitArt.ramp("grey")
+	var cy := KitArt.ramp("cyan")
+	# The pins: four a side.
+	for i in 4:
+		var p := 4 + i * 2
+		g.rect(p, 0, 1, 2, gd[3]).rect(p, 14, 1, 2, gd[2]).rect(0, p, 2, 1, gd[3]).rect(14, p, 2, 1, gd[2])
+	# The carrier.
+	g.rect(2, 2, 12, 12, k).rect(3, 3, 10, 10, gy[1]).rect(3, 3, 10, 1, gy[3]).rect(3, 3, 1, 10, gy[2]).rect(3, 12, 10, 1, gy[0])
+	# The heat-sink comb on its top edge.
+	for i in 4:
+		g.rect(5 + i * 2, 3, 1, 2, gy[4])
+	g.put(4, 11, gd[4])
+	# The die and its heart.
+	var heart: Color = [cy[3], cy[4], Color.WHITE, cy[4]][posmod(f, 4)]
+	g.rect(5, 6, 6, 6, k).rect(6, 7, 4, 4, cy[1]).rect(6, 7, 4, 1, cy[2])
+	g.rect(7, 8, 2, 2, heart)
+	if posmod(f, 4) == 2:
+		g.put(6, 8, cy[3]).put(9, 9, cy[3])
+	return g
+
+
+## M74e: the "LVL UP" a level pops over the player's head: the small font in gold-white with an
+## ink outline (so it reads on any floor).
+static func lvl_up_text() -> KitBuf:
+	var s := "LVL UP"
+	var g := KitBuf.new(KitArt.text_width(s) + 4, 13)
+	KitArt.text(g, s, 2, 2, KitArt.c("gold", 4), false, null, KitArt.c("orange", 1))
+	return g.outlined(KitArt.ink())

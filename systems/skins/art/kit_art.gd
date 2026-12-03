@@ -64,6 +64,13 @@ static var _rev := {}
 static var _bufs := {}
 static var _tex := {}
 static var _small := {}
+## M74e (the owner's "small freezes"): what building cached textures cost. `built_us` sums every
+## tex_of build of the process; with `profile` on, each build of at least `profile_ms` is kept
+## in `slow` as [key, ms] (a debug run and the hitch tool read them).
+static var built_us := 0
+static var profile := false
+static var profile_ms := 2.0
+static var slow: Array = []
 
 
 # --- palette -----------------------------------------------------------------------------
@@ -183,8 +190,18 @@ static func tex(name: String, frame := 0, flash := false, flip := false) -> Text
 ## Any buffer as a cached texture under a caller's key.
 static func tex_of(key: String, make: Callable) -> Texture2D:
 	if not _tex.has(key):
+		var t0 := Time.get_ticks_usec()
 		_tex[key] = (make.call() as KitBuf).texture()
+		var us := Time.get_ticks_usec() - t0
+		built_us += us
+		if profile and us >= profile_ms * 1000.0:
+			slow.append([key, us / 1000.0])
 	return _tex[key]
+
+
+## M74e: true once `key` has a cached texture (a pre-warm skips it).
+static func has_tex(key: String) -> bool:
+	return _tex.has(key)
 
 
 static func size(name: String) -> Vector2i:

@@ -132,6 +132,7 @@ func test_a_chip_on_the_floor_blinks_the_plate_and_the_mascot_says_so() -> void:
 
 func test_the_slot_slows_the_game_briefly_then_eases_back() -> void:
 	await _boot(7, "")
+	game._slow_ids["gold"] = true   # M74e: only a module just acquired from an offer slows the game
 	game._on_seated(0, "gold")
 	assert_true(RunState.has_time_factor(CardGame.INSTALL_SLOW), "a controlled slow-down at the slot")
 	assert_almost_eq(float(RunState._time_factors[CardGame.INSTALL_SLOW]), Tuning.card_install_slow, 0.001)
@@ -150,11 +151,13 @@ func test_the_slot_slows_the_game_briefly_then_eases_back() -> void:
 
 func test_no_slow_down_in_the_armory_or_under_reduce_flashing() -> void:
 	await _boot()
+	game._slow_ids["gold"] = true
 	game._on_seated(0, "gold")
 	assert_false(RunState.has_time_factor(CardGame.INSTALL_SLOW), "nothing fights in the armory")
 	game.free()
 	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = true
 	await _boot(7, "")
+	game._slow_ids["gold"] = true
 	game._on_seated(0, "gold")
 	assert_false(RunState.has_time_factor(CardGame.INSTALL_SLOW))
 

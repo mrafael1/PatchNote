@@ -25,6 +25,11 @@ extends Node2D
 ##   up, pops out of the chute onto the floor with a glint. Its bay stays empty until the player
 ##   takes it with E (it goes back into that bay if it is still free).
 ## - DEPLOY: walk to the plate and press E (a chip still on the floor asks once more first).
+## - M74e (owner playtest): the plate is gone; the way on is the DOOR in the wall between the
+##   computer and the socket (KitTerm.exit_door, a "STAGE n" / "EXIT" sign over it). The player
+##   walks up into its passage and goes, like a room's exit (E there and a click on it from
+##   anywhere still work). A chip still on the floor: the first walk-in stops, the door blinks
+##   red and the mascot warns; stepping out and in again within ASK_MS goes.
 ## Reusable per stage: open() reads the run as it is.
 
 signal deployed
@@ -74,6 +79,7 @@ var _bg: Texture2D
 var _wall_tex: Texture2D
 var _wall_key := ""
 var _opened := 0
+var _in_door := false        ## M74e: the player stood in the door's passage at the last frame
 
 
 func _ready() -> void:
@@ -119,6 +125,7 @@ func open(p_game: CardGame, rng: RandomNumberGenerator, p_stage_no := 1) -> void
 	sel = -1
 	_happy = false
 	_ask_at = -100000
+	_in_door = false
 	is_open = true
 	visible = true
 	_opened = Time.get_ticks_msec()
@@ -158,6 +165,7 @@ func entry_world() -> Vector2:
 
 ## The room's bodies: the wall of machines, the room's three open sides, the upgrade machine
 ## (from just under its top to its base). On the world layer: shots stop on them too.
+## M74e: the wall has a gap at the exit door's passage, DOOR_IN deep (the player walks in).
 ## M74d: the machine's body used to start at the wall (WALL_H - 4), which sealed the strip
 ## under the DEPLOY plate (the plate is above the machine): no player could reach it. The
 ## machine now stands KitTerm.LANE under the wall with a walkway between the two.
@@ -171,7 +179,11 @@ func _build_walls() -> void:
 	var w := float(size.x)
 	var h := float(size.y)
 	var m := Rect2(KitTerm.machine_rect(size.x))
-	for r: Rect2 in [Rect2(-16, -16, w + 32, KitTerm.WALL_H + 16), Rect2(-16, 0, 16, h), Rect2(w, 0, 16, h), Rect2(0, h - 8, w, 24),
+	var gap := Rect2(KitTerm.passage_rect(size.x))
+	var wall_h := float(KitTerm.WALL_H)
+	for r: Rect2 in [Rect2(-16, -16, gap.position.x + 16, wall_h + 16), Rect2(gap.end.x, -16, w + 16 - gap.end.x, wall_h + 16),
+			Rect2(gap.position.x, -16, gap.size.x, wall_h - KitTerm.DOOR_IN + 16),
+			Rect2(-16, 0, 16, h), Rect2(w, 0, 16, h), Rect2(0, h - 8, w, 24),
 			Rect2(m.position.x, m.position.y + 2, m.size.x, m.size.y - 10)]:
 		var body := StaticBody2D.new()
 		body.collision_layer = Tuning.LAYER_WORLD
@@ -420,12 +432,21 @@ func _deploy() -> bool:
 	var now := Time.get_ticks_msec()
 	if not game.drops_in(CardGame.TERMINAL_ROOM).is_empty() and now - _ask_at > ASK_MS:
 		_ask_at = now
-		game.perch.say("A CHIP IS ON THE FLOOR! AGAIN TO GO.", KitArt.BLOB_SURPRISED)
+		game.perch.say("A CHIP IS ON THE FLOOR! IN AGAIN TO GO.", KitArt.BLOB_SURPRISED)
 		queue_redraw()
 		return false
 	cancel()
 	deployed.emit()
 	return true
+
+
+## M74e: true while the player's middle is inside the door's passage (DOOR_GO past the wall line).
+func in_door() -> bool:
+	if not is_open or game == null or not is_instance_valid(game.player):
+		return false
+	var p := game.player.global_position / CardGame.WORLD_PX
+	var gap := Rect2(KitTerm.passage_rect(size.x))
+	return p.x >= gap.position.x and p.x <= gap.end.x and p.y < KitTerm.WALL_H - KitTerm.DOOR_GO
 
 
 ## M74d: DEPLOY was pressed with a chip on the floor: the plate blinks red until ASK_MS ran out.
@@ -588,6 +609,14 @@ func _process(_delta: float) -> void:
 	sel = near_item()
 	if sel != was:
 		queue_redraw()
+	# M74e: walking into the door's passage deploys (once per walk-in: after the warning the
+	# player steps out and in again).
+	var inside := in_door()
+	if inside and not _in_door and flashing.is_empty():
+		_in_door = true
+		if _deploy():
+			return
+	_in_door = inside
 	if not flashing.is_empty() and flash_age() >= flash_time():
 		finish_flash()
 	if not loaded.is_empty() and is_instance_valid(game.player) and _machine_dist() > _load_reach + LEAVE:
@@ -667,15 +696,19 @@ func _draw() -> void:
 	var minus := 0
 	if spending():
 		minus = Tuning.card_term_up_pick_price if bought.size() > 0 and String(bought.back()).begins_with("upgrade") and flashing.get("pulled", true) == false else 0
+	var near := _near_name()
 	var st := {"bits": game.bits, "deny": denied(), "minus": minus, "hearts": int(heal["hearts"]), "max": int(heal["max"]), "weapons": weapons,
 		"heal": {"price": Tuning.card_term_heal_price, "can": bool(heal["can"]), "full": int(heal["price"]) < 0},
-		"module": module_state(), "stage_no": stage_no, "last": stage_no >= Tuning.card_stages, "near": _near_name(),
-		"ask": (1 if plain else int(k % 4 < 2)) if asking() else -1}
+		"module": module_state(), "near": near if near != "deploy" else ""}
 	var key_s := str(st) + str(size)
 	if key_s != _wall_key or _wall_tex == null:
 		_wall_key = key_s
 		_wall_tex = KitTerm.wall(size.x, st).texture()
 	draw_texture(_wall_tex, Vector2.ZERO)
+	# M74e: the exit door (its chevrons step at 4 fps; still under reduce_flashing).
+	var door := {"stage_no": stage_no, "last": stage_no >= Tuning.card_stages, "k": -1 if plain else (k >> 1) % 3,
+		"ask": (1 if plain else int(k % 4 < 2)) if asking() else -1, "near": near == "deploy" or in_door()}
+	draw_texture(KitArt.tex_of("exitdoor|" + str(door), func() -> KitBuf: return KitTerm.exit_door(door)), Vector2(KitTerm.deploy_rect(size.x).position))
 	# The module on sale floats over the socket's well.
 	if module_id != "" and not module_sold:
 		var id := module_id
@@ -691,7 +724,7 @@ func _draw() -> void:
 	draw_texture(mtex, mat)
 	_draw_socket(plain, k)
 	# The E key over what the player stands at.
-	if sel >= 0 and (not plain or true):
+	if sel >= 0 and sel != deploy_index():   # M74e: the door takes no key: walk in
 		var cap := KitArt.tex_of("keycap|E|%d" % int(k % 4 < 2), func() -> KitBuf: return KitCard.key_buf("E", k % 4 < 2))
 		draw_texture(cap, _cap_at(sel))
 	# The bits of a buy fly from the count to what was bought.

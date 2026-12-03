@@ -450,3 +450,7 @@ var card_install_slow_s := 0.35      # ...this long (real seconds; never in the 
 var card_install_ease_s := 0.25      # ...then eases back to full speed over this
 # M74d: hovering a module unit on the tower shows its plate; it lingers this long after the mouse leaves.
 var card_hover_linger := 0.25
+# M74e (owner playtest): a boss drops an upgrade core where it died; walking onto it upgrades one
+# random slotted module below overclocked (one pick_rng draw when it is taken).
+var card_core_reach := 42.0          # world px: the player takes the core from this close
+var card_core_bits := 50             # nothing to upgrade when it is taken: it pays this many bits instead

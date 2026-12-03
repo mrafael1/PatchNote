@@ -39,7 +39,7 @@ const PLAYER_SCENE := preload("res://entities/player.tscn")
 const PICKUP_SCENE := preload("res://entities/pickup.tscn")
 const DOOR := &"door"
 const END := &"end"
-const HITSTOP := &"card_install"      ## the install's hit-stop (a RunState time factor, 3 frames)
+const HITSTOP := &"card_install"      ## M74e: no longer set (the install's hit-stop is gone); cleared on exit
 const INSTALL_SLOW := &"card_install_slow"   ## M74d: the slow-down after it (a RunState time factor)
 const BIT := &"bit"                    ## a bit pickup's id (a Level-up gem has none)
 const MUZZLE := 27.0                   ## world px from the player's middle to the gun's tip
@@ -104,7 +104,6 @@ var _shots_raised := false
 var _unmuted := 1.0
 var _stolen_keys: Array[InputEvent] = []
 var _made_interact := false
-var _hitstop_until := 0                ## msec: the install's hit-stop ends
 var _kick_until := 0                   ## msec: the install's screen kick ends
 var installs := 0                      ## modules that seated (tests)
 var bits_found := 0                    ## every bit picked up this run (the end's summary)
@@ -116,6 +115,7 @@ var terminal: CardTerminal
 var install_fx: InstallFx      ## M74b: the last acquiring effect (null: none yet)
 var hover_fx: InstallFx        ## M74d: the plate of the module unit under the mouse (null: none)
 var _slow_from := -1           ## M74d: msec the install's slow-down started (-1: none)
+var _slow_ids := {}            ## M74e: modules acquired from an offer whose seat gets the slow-down
 var _mouse_ui := Vector2.INF   ## M74d: the mouse on the art frame (INF: never seen)
 var boss: Node                         ## the boss while it lives
 var boss_dead := false
@@ -143,6 +143,14 @@ var luck_draws := 0
 var luck_improved := 0
 var upgrades := 0
 var last_upgrade := -1
+## M74e: the boss's upgrade core: {room, spot (world px), lock (msec)} while it lies on the floor
+## ({} none); its view in the room shown now; cores taken this run; the bits one paid instead.
+var core := {}
+var core_view: CoreDrop
+var cores_taken := 0
+var core_bits := 0
+## M74e: a test or a tool turns the run's texture pre-warm off (to measure what it saves).
+static var prewarm_on := true
 
 
 func _ready() -> void:
@@ -414,6 +422,7 @@ func _build(seed_n: int) -> void:
 	_end.visible = false
 	_end.draw.connect(_draw_end)
 	_ui.add_child(_end)
+	prewarm()
 	enter_room(current, "")
 	ears = CardSound.new()
 	ears.name = "Ears"
@@ -473,6 +482,7 @@ func enter_room(index: int, from: String) -> void:
 	_sealed = []
 	current = index
 	_show_drops()
+	_show_core()
 	var r := room()
 	r.visited = true
 	room_view.show_room(r)
@@ -546,7 +556,7 @@ func _physics_process(delta: float) -> void:
 			for s: String in r.sides():
 				room_view.set_door(s, "open", true)
 			_door_hold = Time.get_ticks_msec() + RoomView.OPEN_MS
-			perch.say("IT IS GONE.", KitArt.BLOB_SURPRISED)
+			perch.say("IT IS GONE. GRAB ITS CORE!" if not core.is_empty() else "IT IS GONE.", KitArt.BLOB_SURPRISED)
 			_reward()
 		else:
 			perch.on_room_cleared()
@@ -558,6 +568,8 @@ func _physics_process(delta: float) -> void:
 	lend_magazines()
 	assist_shots(delta)
 	card.each(&"tick", [delta])
+	if core_near():
+		take_core()
 	if is_instance_valid(station):
 		station.near = station_near()
 	for shut: String in r.sides():
@@ -651,9 +663,6 @@ func _process(delta: float) -> void:
 				kit.ammo_from = Tuning.card_combo_gold_from
 				kit.ammo_to = Tuning.card_combo_gold_to
 				kit.ammo_jam = false
-	if _hitstop_until > 0 and Time.get_ticks_msec() >= _hitstop_until:
-		_hitstop_until = 0
-		RunState.clear_time_factor(HITSTOP)
 	_ease_install_slow()
 	update_hover()
 	camera.offset = Vector2(0, WORLD_PX) if Time.get_ticks_msec() < _kick_until else Vector2.ZERO
@@ -933,21 +942,24 @@ func update_hover() -> void:
 	_ui.add_child(hover_fx)
 
 
-## M71b.2: a chip snapped into its bay (Tower.seated): the hit that sells it. Three frames of
-## hit-stop, a 1 px screen kick, the mascot's hop, a ring in the tag's colour under the player
-## (Time-reload: the rounds blink instead). Nothing of it under reduce_flashing.
+## M71b.2: a chip snapped into its bay (Tower.seated): the hit that sells it. A 1 px screen
+## kick, the mascot's hop, a ring in the tag's colour under the player (Time-reload: the rounds
+## blink instead). Nothing of it under reduce_flashing. M74e (owner: "a lot of small freezes"):
+## the three frames of hit-stop are gone; M74d's short slow-down stays, but only for a module the
+## run just acquired from an offer (a room's, the boss's), never for a chip taken back from the
+## floor or anything else that re-slots one.
 func _on_seated(_index: int, id: String) -> void:
 	installs += 1
 	perch.on_installed()
+	var fresh := _slow_ids.has(id)
+	_slow_ids.erase(id)
 	if SaveGame.reduce_flashing():
 		return
 	var now := Time.get_ticks_msec()
 	_kick_until = now + 60
-	_hitstop_until = now + 50
-	RunState.set_time_factor(HITSTOP, 0.05)
-	# M74d: then a short controlled slow-down while the plate types its title (not in the
-	# armory: nothing fights there).
-	if not terminal.is_open:
+	# M74d: a short controlled slow-down while the plate types its title (not in the armory:
+	# nothing fights there).
+	if fresh and not terminal.is_open:
 		_slow_from = now
 		RunState.set_time_factor(INSTALL_SLOW, Tuning.card_install_slow)
 	var kit := player.get_node_or_null(^"Kit") as KitActor if is_instance_valid(player) else null
@@ -969,6 +981,7 @@ func take_offer() -> bool:
 		open_swap()
 		return true
 	tower.fly_from = chip_at()
+	_slow_ids[id] = true
 	card.slot_in(id, -1, int(offer.get("state", 0)))
 	tower.fly_from = Vector2.ZERO
 	_offer_taken()
@@ -1000,6 +1013,8 @@ func _on_swap_chosen(index: int) -> void:
 		var out_id := card.at(index).id if card.at(index) != null else ""
 		var flavour := String(offer.get("flavour", ""))
 		tower.fly_from = chip_at()
+		if flavour != "drop":
+			_slow_ids[id] = true
 		var swapped := card.swap(index, id, int(offer.get("state", 0)))
 		tower.fly_from = Vector2.ZERO
 		if swapped:
@@ -1556,7 +1571,8 @@ func _watch_boss() -> void:
 
 
 ## The boss died: what it called goes with it, its shots too; it glitches out (BossDeath), bits
-## burst in a ring (no stream), a beat of hit-stop. The reward comes when it is gone.
+## burst in a ring (no stream). The reward comes when it is gone. M74e: no hit-stop any more,
+## and the free upgrade is an item now: the upgrade core lies where the boss died.
 func _boss_down(body: Node2D) -> void:
 	boss_dead = true
 	boss = null
@@ -1585,11 +1601,8 @@ func _boss_down(body: Node2D) -> void:
 	gone.position = at
 	gone.done.connect(_on_boss_gone)
 	world.add_child(gone)
-	if not SaveGame.reduce_flashing():
-		_hitstop_until = Time.get_ticks_msec() + 120
-		RunState.set_time_factor(HITSTOP, 0.05)
-	# M74: a stage's boss gives one free upgrade to a random slotted module below overclocked.
-	upgrade_random()
+	# M74e (owner playtest): the boss drops an upgrade core; walking onto it upgrades a module.
+	drop_core(at)
 
 
 func _on_boss_gone() -> void:
@@ -1652,7 +1665,7 @@ func open_terminal() -> void:
 	player.velocity = Vector2.ZERO
 	player.shooting_locked = true
 	_show_drops()
-	perch.say("THE ARMORY. WALK UP, PRESS E.")
+	perch.say("THE ARMORY. SHOP, THEN TAKE THE DOOR.")
 
 
 func _on_deployed() -> void:
@@ -1682,6 +1695,8 @@ func next_stage() -> void:
 	_boss_phase = 1
 	dropped = []
 	memo = {}
+	core = {}
+	_show_core()
 	hud.stage = stage
 	hud.boss_frac = -1.0
 	hud.forget_map()
@@ -1691,6 +1706,7 @@ func next_stage() -> void:
 	current = stage.start
 	player.global_position = StageRoom.floor_rect().get_center()
 	player.velocity = Vector2.ZERO
+	prewarm()
 	enter_room(current, "")
 	perch.say("STAGE %d. STAY SHARP." % stage_no)
 
@@ -1758,6 +1774,7 @@ func luck_roll(rng: RandomNumberGenerator, roll: Callable, score: Callable, jack
 ## card's new rank cell flashes (`slot` < 0: a heart or damage, the hearts row pops). Under
 ## reduce_flashing: no fly, the cell just changes.
 func level_fx(bay: int, slot: int) -> void:
+	level_beat()
 	if slot < 0:
 		hud.queue_redraw()
 		return
@@ -1768,6 +1785,24 @@ func level_fx(bay: int, slot: int) -> void:
 	pop.from = Vector2(KitTower.mount_rect(bay).get_center())
 	pop.to = tower.card_rect(slot).get_center()
 	_ui.add_child(pop)
+
+
+## M74e (owner: the level-up froze the screen and showed no "LVL UP"): a short beat on the
+## player, nothing stops: a small "LVL UP" pops over the head and floats away (LevelBeat.LIFE),
+## a ring rises from the feet with a few sparkles. Under reduce_flashing: the text only.
+func level_beat() -> LevelBeat:
+	if not is_instance_valid(player):
+		return null
+	var beat := LevelBeat.new()
+	beat.name = "LevelBeat"
+	beat.game = self
+	_ui.add_child(beat)
+	return beat
+
+
+## The player's feet on the art frame (where the level beat and other marks over it start).
+func player_art() -> Vector2:
+	return Vector2(room_at) + (player.global_position / WORLD_PX).round() if is_instance_valid(player) else Vector2(room_at)
 
 
 ## `n` free floor spots near the player (world px) for the Booster's cards: under them to the
@@ -1831,6 +1866,137 @@ func mod_fx(at: Vector2, slot: int) -> void:
 	var kit := player.get_node_or_null(^"Kit") as KitActor if is_instance_valid(player) else null
 	if kit != null:
 		kit.flash_ring("LOOT")
+
+
+# --- M74e: no freezes ------------------------------------------------------------------------------
+
+## M74e (owner: "a lot of small freezes"): what would draw itself at a bad moment is drawn while
+## a stage is made (the run's boot, the deploy out of the armory: both are cuts already): every
+## room of the stage (the boss's and the elite's ~50 ms each) and the few textures a first level,
+## core or pack would build. Returns the ms it took (`prewarm_on` false: nothing, -1).
+func prewarm() -> float:
+	if not prewarm_on:
+		return -1.0
+	var t0 := Time.get_ticks_usec()
+	for r in stage.rooms:
+		room_view.bake(r)
+	for f in 4:
+		KitArt.tex_of("core|%d" % f, func() -> KitBuf: return KitMods.core_item(f).outlined(KitArt.ink()))
+	KitArt.tex_of("lvlup", func() -> KitBuf: return KitMods.lvl_up_text())
+	return (Time.get_ticks_usec() - t0) / 1000.0
+
+
+# --- M74e: the boss's upgrade core ---------------------------------------------------------------
+
+## The boss fell at `at` (world px): its upgrade core drops near there on free floor (off the
+## blocks, away from where the boss's module offer will stand) and lies there until the player
+## walks onto it. Walking out of the room leaves it there; a new stage forgets it.
+func drop_core(at: Vector2) -> void:
+	core = {"room": current, "spot": _core_spot(at), "lock": Time.get_ticks_msec() + DROP_LOCK_MS}
+	_show_core(at)
+
+
+## The core's spot (world px) while it lies in the room shown now (INF: none).
+func core_spot() -> Vector2:
+	if core.is_empty() or int(core["room"]) != here():
+		return Vector2.INF
+	return core["spot"]
+
+
+func _core_spot(at: Vector2) -> Vector2:
+	var floor_r := StageRoom.floor_rect().grow(-60.0)
+	var ot := _offer_tile()
+	var offer_at := StageRoom.tile_center(ot.x, ot.y)
+	for radius: float in [0.0, 50.0, 100.0, 150.0, 210.0, 280.0]:
+		for i in (1 if radius == 0.0 else 12):
+			var p := at + Vector2.from_angle(i * TAU / 12.0) * radius
+			if floor_r.has_point(p) and p.distance_to(offer_at) > 170.0 and not _on_block(p):
+				return p.round()
+	return floor_r.get_center().round()
+
+
+## True when `p` (world px) is on one of the room's blocks or within `pad` of it.
+func _on_block(p: Vector2, pad := 30.0) -> bool:
+	for q: Array in room().blocks:
+		var r := Rect2(Vector2(StageRoom.tile_center(int(q[0]), int(q[1]))) - Vector2(24, 24), Vector2(int(q[2]), int(q[3])) * 48.0).grow(pad)
+		if r.has_point(p):
+			return true
+	return false
+
+
+## The core's view in the room shown now (a fresh one; `from`: the boss's middle, world px, it
+## pops out of there). A core in flight to the tower is not touched.
+func _show_core(from := Vector2.INF) -> void:
+	if is_instance_valid(core_view):
+		core_view.queue_free()
+	core_view = null
+	if core.is_empty() or int(core["room"]) != here():
+		return
+	core_view = CoreDrop.new()
+	core_view.name = "Core"
+	core_view.position = Vector2(room_at) + (Vector2(core["spot"]) / WORLD_PX).round()
+	if from != Vector2.INF and not SaveGame.reduce_flashing():
+		core_view.from = Vector2(room_at) + (from / WORLD_PX).round() + Vector2(0, -20) - core_view.position
+	_ui.add_child(core_view)
+
+
+## True when the player stands on the core (and it may be taken: not in its first moment).
+func core_near() -> bool:
+	return not core.is_empty() and int(core["room"]) == here() and is_instance_valid(player) and not terminal.is_open \
+			and Time.get_ticks_msec() >= int(core["lock"]) and player.global_position.distance_to(Vector2(core["spot"])) <= Tuning.card_core_reach
+
+
+## The player walked onto the core: one draw on RunState.pick_rng now, among the slotted modules
+## below overclocked. The core flies to that module's bay on the tower, then the module goes one
+## state up (the bay and its pips blink, the mascot names the state, the install plate shows the
+## new state: _core_lands). Nothing to upgrade: Tuning.card_core_bits bits instead and a line.
+## Returns the bay it flies to (-1: bits).
+func take_core() -> int:
+	if core.is_empty():
+		return -1
+	var roll := RunState.pick_rng.randi_range(0, 9999)
+	var open := card.upgradable()
+	core = {}
+	cores_taken += 1
+	var view := core_view
+	core_view = null
+	if open.is_empty():
+		bits += Tuning.card_core_bits
+		core_bits += Tuning.card_core_bits
+		perch.say("NOTHING TO UPGRADE. +%d BITS." % Tuning.card_core_bits, KitArt.BLOB_HAPPY)
+		if is_instance_valid(view):
+			view.burst()
+		return -1
+	var bay := open[roll % open.size()]
+	var id := card.at(bay).id
+	if not is_instance_valid(view) or SaveGame.reduce_flashing():
+		if is_instance_valid(view):
+			view.queue_free()
+		_core_lands(bay, id)
+		return bay
+	view.fly_to(tower.bay_chip_at(bay) + Vector2(0, -2), _core_lands.bind(bay, id))
+	return bay
+
+
+## The core reached bay `bay`: its module (`id`) goes one state up. If that module left the bay
+## meanwhile, the module wherever it is now; gone or overclocked: the bits instead.
+func _core_lands(bay: int, id: String) -> void:
+	var i := bay if card.at(bay) != null and card.at(bay).id == id else card.find(id)
+	if i < 0 or upgrade_bay(i) < 0:
+		bits += Tuning.card_core_bits
+		core_bits += Tuning.card_core_bits
+		return
+	var m := card.at(i)
+	if is_instance_valid(install_fx):
+		install_fx.queue_free()
+	install_fx = InstallFx.new()
+	install_fx.name = "UpgradeFx"
+	install_fx.id = m.id
+	install_fx.bay = i
+	install_fx.game = self
+	install_fx.state = m.state
+	install_fx.upgrade = true
+	_ui.add_child(install_fx)
 
 
 # --- M73: what the second batch of modules asks of the run --------------------------------------
