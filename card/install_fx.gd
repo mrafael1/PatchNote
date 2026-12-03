@@ -289,6 +289,11 @@ static func _sign(g: KitBuf, id: String, x: int, y: int, r: Array) -> void:
 			# Bits -> a heart.
 			KitCard.sym(g, 0, x, y + 1)
 			KitCard.heart_icon(g, x + 11, y + 3)
+		"path":
+			# M76: a door -> the room you choose (two cards, one of them gold).
+			g.rect(x, y, 8, 12, k).rect(x + 1, y + 1, 6, 11, KitArt.c("ink", 2))
+			g.rect(x + 10, y + 1, 9, 11, KitArt.c("gold", 3)).rect(x + 11, y + 2, 7, 9, KitArt.c("ink", 2))
+			KitProps.icon(g, KitStage.ELITE, x + 11, y + 3)
 		_:
 			g.rect(x + 3, y + 1, 3, 10, r[3]).rect(x, y + 4, 9, 3, r[3]).rect(x + 4, y + 5, 1, 1, Color.WHITE)
 

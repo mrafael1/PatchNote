@@ -17,6 +17,9 @@ var boss := -1
 ## The run's own state: the boss door took the key card; the restore station was used.
 var boss_open := false
 var fountain_used := false
+## M76: the Path module's RESTORE rooms whose station was used (room index -> true; the stage's
+## own restore room keeps fountain_used).
+var stations_used := {}
 
 
 func room_at(cell: Vector2i) -> StageRoom:

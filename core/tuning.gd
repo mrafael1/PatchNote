@@ -524,3 +524,7 @@ var card_shop_sell_gun: Array[int] = [20, 35, 60]   # ...M75b (owner): a weapon 
 var card_shop_sell_gun_rank := 10    # ...plus this much per rank above 1 (never the last weapon)
 var card_shop_discount := 0.3        # ...1.0: prices this much lower (overclocked: all free; owner, M75 review)
 var card_shop_reach := 40.0          # ...art px: the player buys at a stall from this close under it
+var card_path_cache_bits := 12      # Path (M76): a CACHE room's data cache, opened with E once the room is clean
+var card_path_restore_hearts := 2   # ...a RESTORE room's station heals this many hearts (once)
+var card_path_elite_bits := 15      # ...an ELITE room's elite, when the stage's key card is already found: this bounty instead
+var card_path_weights: Array[int] = [4, 3, 2, 2]   # ...how often each card is dealt: FIGHT, CACHE, ELITE, RESTORE (pick_rng)

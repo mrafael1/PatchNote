@@ -124,7 +124,7 @@ func crates_of(room: StageRoom) -> Array:
 	if memo.has(room.index):
 		return memo[room.index]
 	var list: Array = []
-	if room.kind == StageRoom.NORMAL or room.kind == StageRoom.ELITE:
+	if room.kind in [StageRoom.NORMAL, StageRoom.ELITE, StageRoom.CACHE]:   # M76: a Path CACHE room is a fight
 		var tiles := _tiles(room)
 		var n := RunState.loot_rng.randi_range(1, maxi(1, Tuning.card_crates_max))
 		for i in n:

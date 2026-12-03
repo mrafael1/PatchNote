@@ -95,7 +95,7 @@ func rule_of(index: int) -> String:
 
 
 static func ruled(r: StageRoom) -> bool:
-	return r != null and (r.kind == StageRoom.NORMAL or r.kind == StageRoom.ELITE) and not r.spawns.is_empty()
+	return r != null and r.kind in [StageRoom.NORMAL, StageRoom.ELITE, StageRoom.CACHE] and not r.spawns.is_empty()   # M76: CACHE too
 
 
 func on_slot() -> void:

@@ -5,7 +5,7 @@ extends RefCounted
 ## interning order).
 
 ## M73: 13 modules; M74: 15 (Infinite ammo, Lucky 7); M75: 21 (Quick-draw, Grapple, Flask,
-## Mutation, Bank, Shop). `dash`: the module takes the dash's place.
+## Mutation, Bank, Shop); M76: 22 (Path). `dash`: the module takes the dash's place.
 const DEFS := {
 	"anticipation": {"tag": "TIME", "title": "Anticipation", "script": "res://card/modules/mod_anticipation.gd"},
 	"auto_fire": {"tag": "CONTROL", "title": "Auto-fire", "script": "res://card/modules/mod_auto_fire.gd"},
@@ -21,6 +21,7 @@ const DEFS := {
 	"locked_room": {"tag": "RISK", "title": "Locked room", "script": "res://card/modules/mod_locked_room.gd"},
 	"lucky_7": {"tag": "LOOT", "title": "Lucky 7", "script": "res://card/modules/mod_lucky_7.gd"},
 	"mutation": {"tag": "CHAOS", "title": "Mutation", "script": "res://card/modules/mod_mutation.gd"},
+	"path": {"tag": "MAP", "title": "Path", "script": "res://card/modules/mod_path.gd"},
 	"quick_draw": {"tag": "CONTROL", "title": "Quick-draw", "script": "res://card/modules/mod_quick_draw.gd"},
 	"shop": {"tag": "MAP", "title": "Shop", "script": "res://card/modules/mod_shop.gd"},
 	"slow_motion": {"tag": "TIME", "title": "Slow motion", "script": "res://card/modules/mod_slow_motion.gd", "dash": true},
