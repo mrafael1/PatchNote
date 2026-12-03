@@ -79,9 +79,11 @@ func deal() -> Array[Dictionary]:
 		ids[i] = ids[j]
 		ids[j] = tmp
 	var out: Array[Dictionary] = []
+	# M74f: Lucky 7's "7" pops over the player's head (where the pack tears).
+	var over := game.player.global_position + Vector2(0, -40) if is_instance_valid(game.player) else Vector2.INF
 	for i in mini(ids.size(), cards_per_pack()):
 		var gold := bool(game.luck_roll(RunState.loot_rng, func(rng: RandomNumberGenerator) -> bool: return rng.randf() < Tuning.card_mod_gold_chance,
-				func(v: Variant) -> float: return 1.0 if bool(v) else 0.0, true))
+				func(v: Variant) -> float: return 1.0 if bool(v) else 0.0, true, null, over))
 		out.append({"id": ids[i], "gold": gold})
 	return out
 

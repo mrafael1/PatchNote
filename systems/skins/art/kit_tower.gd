@@ -59,6 +59,11 @@ const GUNS := {
 }
 
 
+## M74f: a rank cell's width (with its gap) on a weapon card holding `pips` cells.
+static func pip_w(pips: int) -> int:
+	return 9 if pips <= 3 else (7 if pips <= 5 else 6)
+
+
 static func unit_y(i: int) -> int:
 	return WY0 + i * PITCH
 
@@ -366,8 +371,11 @@ static func gun_of(weapon_id: String) -> String:
 ## M71c: `pips` is the rank cap (three: the card used to draw four while the cap was three).
 ## M71c.1: the drawing is KitGuns' big one; `maxed` (the rank is at the cap) turns the card
 ## gold: gold plate, gold frame, white-gold pips.
+## M74f: `open` cells can be lit (the Level-up state's cap; the cells past it are drawn locked:
+## a dark cell with a small padlock); `six`: the gun has its rank-6 mechanic (a gold star in the
+## window's top-right corner, the sixth cell white-gold).
 static func weapon_card(kind: String, active: bool, num: int, rank: int, rounds: int, max_rounds: int, bob := false, pips := 3,
-		maxed := false, key_cap := true) -> KitBuf:
+		maxed := false, key_cap := true, open := 99, six := false) -> KitBuf:
 	var g := KitBuf.new(CARD_W + CARD_PAD.x * 2 + 1, CARD_H + CARD_PAD.y * 2 + 2)
 	var x := CARD_PAD.x
 	var y := CARD_PAD.y
@@ -413,24 +421,49 @@ static func weapon_card(kind: String, active: bool, num: int, rank: int, rounds:
 	g.grid(gr, map, gx, gy)
 	# Rank: a pip per rank up to the cap.
 	var ry := y + ah + 6
-	var pw := 9 if pips <= 3 else 7
+	var pw := pip_w(pips)
 	for i in pips:
 		var on := i < rank
-		g.rect(x + 4 + i * pw, ry + 1, pw - 1, 5, k).rect(x + 5 + i * pw, ry + 2, pw - 3, 3, KitArt.c("gold", 3) if on else KitArt.c("ink", 2))
-		g.rect(x + 5 + i * pw, ry + 2, pw - 3, 1, (Color.WHITE if maxed else KitArt.c("gold", 4)) if on else KitArt.c("ink", 1))
-	if pips <= 3:
+		var cx := x + 4 + i * pw
+		if not on and i >= open:
+			# M74f: past the state's cap: a dark cell with a small padlock.
+			g.rect(cx, ry + 1, pw - 1, 5, k).rect(cx + 1, ry + 2, pw - 3, 3, KitArt.c("ink", 0))
+			var lx := cx + (pw - 1) / 2 - 1
+			g.rect(lx, ry + 3, 3, 2, KitArt.c("ink", 3)).put(lx, ry + 2, KitArt.c("ink", 2)).put(lx + 2, ry + 2, KitArt.c("ink", 2))
+			continue
+		g.rect(cx, ry + 1, pw - 1, 5, k).rect(cx + 1, ry + 2, pw - 3, 3, KitArt.c("gold", 3) if on else KitArt.c("ink", 2))
+		g.rect(cx + 1, ry + 2, pw - 3, 1, (Color.WHITE if maxed else KitArt.c("gold", 4)) if on else KitArt.c("ink", 1))
+		if on and i == 5:
+			g.rect(cx + 1, ry + 3, pw - 3, 1, Color.WHITE)
+	if six:
+		# M74f: the rank-6 mechanic: a small gold star in the window's bottom-left corner (the
+		# slot's keycap covers the top-left, the bullet-mod tiles the top-right).
+		g.grid(["..k..", ".kGk.", "kGWGk", ".kGk.", "..k.."], {"k": k, "G": KitArt.c("gold", 4), "W": Color.WHITE}, x + 4, y + ah - 8)
+	if pips > 0 and pips <= 3:
 		g.rect(x + 33, ry + 2, 7, 3, k).rect(x + 34, ry + 3, 5, 1, col[3 if active else 1])
 	# The rounds tray.
 	var ay := y + h - 13
 	g.rect(x + 3, ay, w - 6, 10, k).rect(x + 4, ay + 1, w - 8, 8, KitArt.c("ink", 1))
 	var slim := max_rounds > 4
+	# M74f: a big magazine (+50% / +100%) never spills out of the tray: past 6 rounds they narrow,
+	# past 8 they stack in two rows of short rounds, centred.
+	var inner := w - 8
+	var rows := 1 if max_rounds <= 8 else 2
+	var per := ceili(max_rounds / float(rows))
+	var step := mini(6, inner / maxi(1, per))
+	var bw := mini(4, step - 1)
+	var bh := 6 if rows == 1 else 3
+	var bx0 := x + 4 + maxi(1, (inner - (per * step - (step - bw))) / 2)
 	for i in max_rounds:
 		var lv := i < rounds
 		if slim:
-			var bx := x + 5 + i * 6
-			g.rect(bx, ay + 2, 4, 6, KitArt.c("gold", 2) if lv else KitArt.c("ink", 2))
+			var bx := bx0 + (i % per) * step
+			var by := ay + 2 if rows == 1 else ay + 1 + (i / per) * 4
+			g.rect(bx, by, bw, bh, KitArt.c("gold", 2) if lv else KitArt.c("ink", 2))
 			if lv:
-				g.rect(bx, ay + 2, 1, 6, KitArt.c("gold", 4)).rect(bx, ay + 2, 4, 2, KitArt.c("orange", 3)).rect(bx + 1, ay + 1, 2, 1, KitArt.c("orange", 3))
+				g.rect(bx, by, 1, bh, KitArt.c("gold", 4)).rect(bx, by, bw, mini(2, bh - 1), KitArt.c("orange", 3))
+				if rows == 1 and bw >= 3:
+					g.rect(bx + 1, by - 1, bw - 2, 1, KitArt.c("orange", 3))
 		else:
 			var sx := x + 5 + i * 9
 			g.rect(sx, ay + 2, 7, 6, KitArt.c("red", 2) if lv else KitArt.c("ink", 2))

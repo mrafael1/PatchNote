@@ -6,8 +6,12 @@ extends CardModule
 ## reach Tuning.card_hearts_cap). A small pop flies from this widget to the weapon's card.
 ## Ejected: no more gems or levels; the ranks, hearts and damage it gave stay.
 ## States: PROTOTYPE a random held gun under the cap (RunState.pick_rng, slots in index order);
-## 1.0 the gun in hand (the other one if that is maxed); OVERCLOCKED as 1.0, and the rank cap
-## is Tuning.card_level_cap_bonus higher while it is slotted.
+## 1.0 the gun in hand (the other one if that is maxed); OVERCLOCKED as 1.0.
+## M74f (owner 2026-12-03): the state is the rank cap. Without Level-up nothing ranks (rank 1);
+## PROTOTYPE up to Tuning.card_level_cap_proto (3), 1.0 up to Tuning.card_rank_cap (5),
+## OVERCLOCKED one more (6), and rank 6 unlocks the gun's new mechanic (CardRankSix). The rule
+## of an eject or a lower cap: a rank already given stays, with all it does (what a module GAVE
+## stays); the cap only stops new levels. "Every held gun at the cap: a heart" uses the state's cap.
 
 const Gems := preload("res://paths/auto/gems.gd")
 const LevelMeter := preload("res://paths/auto/level_meter.gd")
@@ -45,9 +49,16 @@ func on_state_changed() -> void:
 	_cap()
 
 
-## The rank cap while it is slotted (one higher when overclocked).
+## The rank cap while it is slotted: its state's.
 func _cap() -> void:
-	game.loadout().rank_cap = Tuning.card_rank_cap + (Tuning.card_level_cap_bonus if state >= OVERCLOCKED else 0)
+	game.loadout().rank_cap = cap_of(state)
+
+
+## The rank cap at state `st` (M74f: 3 / 5 / 6).
+static func cap_of(st: int) -> int:
+	if st <= PROTOTYPE:
+		return Tuning.card_level_cap_proto
+	return Tuning.card_rank_cap + (Tuning.card_level_cap_bonus if st >= OVERCLOCKED else 0)
 
 
 func _on_gem(value: int) -> void:
@@ -86,7 +97,7 @@ func level_now() -> Dictionary:
 			i = lo.active
 		lo.upgrade(lo.slots[i].def.id)
 		last = {"kind": "upgrade", "slot": i, "rank": lo.slots[i].rank}
-		game.level_fx(slot, i)
+		game.level_fx(slot, i, lo.slots[i].rank >= CardRankSix.RANK)
 		return last
 	var h := Component.find(game.player, Health) as Health
 	if h != null and h.base_max_hp < float(Tuning.card_hearts_cap):

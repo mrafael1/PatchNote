@@ -15,6 +15,8 @@ const RISE := 10.0           ## art px it floats up over its life
 const XS: Array[int] = [-6, 5, -3, 7, -7, 3]
 
 var game: CardGame
+var max_rank := false        ## M74f: the gun reached rank 6 (its new mechanic): "MAX" in gold, a longer gold ring
+var gun := ""                ## M74f (owner): the ranked gun's id: its card icon floats over the text
 var time_shift := 0          ## msec (tests)
 var plain := false
 var _t0 := 0
@@ -35,14 +37,14 @@ func since() -> float:
 
 ## The text's offset over the player's middle now (art px; its bottom centre).
 func text_at() -> Vector2:
-	var u := clampf(since() / LIFE, 0.0, 1.0)
+	var u := clampf(since() / life(), 0.0, 1.0)
 	var pop := 3.0 if since() < 0.06 else 0.0
 	return Vector2(0, -HEAD - RISE * (1.0 - (1.0 - u) * (1.0 - u)) + pop).round()
 
 
 ## The text's alpha now: whole, then it fades over the last 0.3 s.
 func alpha() -> float:
-	return clampf((LIFE - since()) / 0.3, 0.0, 1.0)
+	return clampf((life() - since()) / 0.3, 0.0, 1.0)
 
 
 func ring_shown() -> bool:
@@ -58,8 +60,13 @@ func _follow() -> void:
 		position = game.player_art()
 
 
+## Its life (the MAX one holds a little longer).
+func life() -> float:
+	return LIFE * (1.4 if max_rank else 1.0)
+
+
 func _process(_delta: float) -> void:
-	if since() >= LIFE:
+	if since() >= life():
 		queue_free()
 		return
 	_follow()
@@ -79,7 +86,7 @@ func _draw() -> void:
 		var n := 28
 		for i in n:
 			var a := i * TAU / n
-			var col: Color = Color.WHITE if u < 0.25 else (gd[4] if i % 2 == 0 else (o[3] if u > 0.6 else gd[3]))
+			var col: Color = Color.WHITE if u < 0.25 else (gd[4] if i % 2 == 0 else (o[3] if u > 0.6 and not max_rank else gd[3]))
 			draw_rect(Rect2(Vector2(cos(a) * rx, cy + sin(a) * ry).round(), Vector2(1, 1)), col)
 	if sparks_shown():
 		# Sparkles climbing the body, one after the other.
@@ -93,6 +100,11 @@ func _draw() -> void:
 				draw_rect(Rect2(p + Vector2(0, -1), Vector2(1, 3)), Color.WHITE)
 			else:
 				draw_rect(Rect2(p, Vector2(1, 1)), gd[4] if i % 2 == 0 else o[3])
-	var tex := KitArt.tex_of("lvlup", func() -> KitBuf: return KitMods.lvl_up_text())
+	var tex := KitArt.tex_of("lvlmax", func() -> KitBuf: return KitMods.lvl_max_text()) if max_rank 			else KitArt.tex_of("lvlup", func() -> KitBuf: return KitMods.lvl_up_text())
 	var at := text_at()
-	draw_texture(tex, (at - Vector2(tex.get_width() / 2.0, tex.get_height())).round(), Color(1, 1, 1, alpha()))
+	var top := (at - Vector2(tex.get_width() / 2.0, tex.get_height())).round()
+	draw_texture(tex, top, Color(1, 1, 1, alpha()))
+	if gun != "":
+		var id := gun
+		var icon := KitArt.tex_of("lvlgun|" + id, func() -> KitBuf: return KitGuns.big(id).outlined(KitArt.ink()))
+		draw_texture(icon, (at - Vector2(icon.get_width() / 2.0, tex.get_height() + icon.get_height())).round(), Color(1, 1, 1, alpha()))

@@ -404,10 +404,13 @@ func test_crates_stand_on_free_tiles_break_under_a_shot_and_give_their_loot() ->
 	assert_almost_eq(game.loadout().current().card_reload_s, Tuning.card_reload_s * Tuning.card_crate_reload, 0.001, "quicker reloads")
 	assert_eq(int(m.get(&"buffs")), 2)
 	assert_eq(int(m.widget_state()["left"]), 0)
-	# Leaving the room ends the buffs; the broken crates stay broken.
+	# M74f: at 1.0 one buff at a time (hands replaced feet), and it outlives the room (timed);
+	# the broken crates stay broken.
+	assert_eq(float(game.player.get(&"speed_mult")), 1.0, "1.0: the new buff replaced the running one")
 	var other := await _fight(1)
-	assert_eq(float(game.player.get(&"speed_mult")), 1.0)
-	assert_eq(game.reload_mult, 1.0)
+	assert_eq(game.reload_mult, Tuning.card_crate_reload, "a buff no longer ends with the room")
+	m.call(&"tick", Tuning.card_crate_buff_s)
+	assert_eq(game.reload_mult, 1.0, "it ends when its time is up")
 	await wait_physics_frames(2)
 	assert_almost_eq(game.loadout().current().card_reload_s, Tuning.card_reload_s, 0.001)
 	assert_gt(_crates().size(), 0, "the next room has its own")
@@ -509,6 +512,10 @@ func test_champion_crowns_one_enemy_a_room_and_pays_a_rank_once() -> void:
 	assert_eq(crowned, 1, "one champion")
 	var champ := _champion()
 	var kit := champ.get_node(^"Kit") as KitActor
+	# M74f: the crown comes with the widget's spark (TransformFx): end the beat now.
+	for fx in game._ui.get_children():
+		if fx is TransformFx:
+			(fx as TransformFx).finish()
 	assert_true(kit.crown and kit.bar, "clearly marked: a crown and a life bar")
 	assert_gt(kit.px, KitActor.PX, "and drawn bigger")
 	var h := Component.find(champ, Health) as Health

@@ -1,4 +1,24 @@
-# Next playtest: M74e, no freezes, the boss core, the armory door (PLAN 6.99)
+# Next playtest: M74f, the module states' verdict (PLAN 6.100)
+
+Straight to a fight with the new beats: `godot --path . -- --inert-save --modules=level_up:2,time_reload:2,crates:2,lucky_7:1`. The rest: `--modules=gold:2,swarm:1,champion:1,timer:1` and `--modules=locked_room:2,infinite_ammo:1,time_reload:1`.
+
+- **Time-reload overclocked:** hot rounds are big rounds (1.6x the sprite and the hit box, x1.25 damage). The shock wave is gone.
+- **Level-up = the rank cap.** No Level-up: rank 1. Prototype cap 3, 1.0 cap 5, overclocked cap 6. Rank 6 gives each gun a new mechanic (pistol CHAIN, shotgun CALTROPS, laser OVERCHARGE, launcher MINES, revolver DEAD-EYE: the cylinder's last round is big, x3 and pierces everything). A gun reaching 6 pops a gold MAX with a gold ring; its card gets a small gold star. Ranks already given stay when Level-up leaves.
+- **Rank cells** only show with Level-up slotted or on a gun that was ranked up; the cells past the cap are dark with a padlock.
+- **The LVL UP beat** shows the ranked gun's icon over the text.
+- **Crates:** a buff lasts 12 s, shown under the hearts (icon + bar, red and blinking in its last 3 s). Overclocked: stronger, and buffs stack (the same one adds time, up to 30 s).
+- **Lucky 7:** a small red 7 flips and pops where it made a draw better.
+- **Gold:** prototype 22 skulls and no seven (its jackpot is the gem); 1.0 10 skulls, the seven pays 77; overclocked 10 skulls, the seven pays 154 and a heart. The seven's number is big and gold and stays longer.
+- **Swarm / Champion:** a spark flies from the module's widget to the enemy (0.3 s), then it flashes; the enemy does nothing meanwhile (no attack, no contact). Nothing pauses.
+- **Locked room overclocked:** the cache throws a weapon you do not hold onto the floor (E takes it; a full hand asks which slot). Bits and the heart stay.
+- **Timer:** a beaten par stamps PAR! (PAR x2, x3 ... at 1.0 / overclocked) in the room, the bits fly to the counter and the widget stamps PAR.
+- **Infinite ammo + Time-reload:** the ring turns by itself; every completed turn is a perfect reload (a small tick and the row flashes). No R.
+- **The ammo tray** stays inside the card with a big magazine (narrower rounds, two rows past 8) and shows the infinity mark alone with Infinite ammo.
+- **The mascot** stays on its ledge bottom left: it no longer hops into the room with an offer; it says the offer's line from there.
+
+One-liners (PLAN 9): the five rank-6 mechanics: right ones? Ranks kept after Level-up leaves: fine? Crate buffs 12 s and kept across rooms: right? The gun on the floor with E: right, or straight into the hand?
+
+# Earlier: M74e, no freezes, the boss core, the armory door (PLAN 6.99)
 
 Straight to a boss: `godot --path . -- --inert-save --room=boss --modules=gold:0,level_up:1,booster:1`. The armory: `godot --path . -- --inert-save --room=terminal --modules=gold:0,booster:1,timer:2`.
 

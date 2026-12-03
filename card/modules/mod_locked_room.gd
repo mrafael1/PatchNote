@@ -7,15 +7,19 @@ extends CardModule
 ## CardGame.luck_roll on RunState.loot_rng, Tuning.card_cache_rich).
 ## A cache left behind waits in its room.
 ## Ejected: a sealed room opens; caches not opened yet go; what they gave stays.
-## States: PROTOTYPE bits; 1.0 bits and a guaranteed heart; OVERCLOCKED also a Booster pack if
-## Booster is slotted, else Tuning.card_cache_extra_bits more bits.
+## States: PROTOTYPE bits; 1.0 bits and a guaranteed heart; OVERCLOCKED (M74f) also a weapon the
+## hand does not hold (one RunState.pick_rng draw among the armory's guns, ids sorted as
+## Strings) that pops out beside the cache onto the floor (GunDrop) and is taken with E: into
+## the empty slot, or a full hand asks which slot it replaces (Esc keeps the hand and the gun
+## stays on the floor). It waits in its room until taken. (M74's Booster pack / 10 bits are gone.)
 
 var sealed := false
 var seals := 0
 var opened := 0
 var rich := 0                ## rich caches opened
-var packs_given := 0         ## packs the overclocked cache gave the Booster
+var guns_given := 0          ## M74f: weapons the overclocked cache gave that were taken
 var _cache: CardCache
+var _gun: GunDrop
 
 
 func _memo() -> Dictionary:
@@ -29,6 +33,7 @@ func on_eject() -> void:
 		game.unseal_room()
 	sealed = false
 	_drop_cache()
+	_drop_gun()
 
 
 func _drop_cache() -> void:
@@ -39,6 +44,10 @@ func _drop_cache() -> void:
 
 func on_room_entered(room: StageRoom) -> void:
 	_drop_cache()
+	_drop_gun()
+	var waiting: Variant = _memo().get(_gun_key(room.index))
+	if waiting is Array:
+		_place_gun(String(waiting[0]), Vector2(waiting[1]), Vector2.INF)
 	sealed = false
 	if not room.cleared and room.kind != StageRoom.BOSS:
 		sealed = game.seal_room() > 0
@@ -105,11 +114,114 @@ func cache_near() -> bool:
 func tick(_delta: float) -> void:
 	if is_instance_valid(_cache):
 		_cache.near = cache_near()
+	if is_instance_valid(_gun):
+		_gun.near = gun_near()
 
 
 func on_action(action: StringName) -> void:
-	if action == &"interact" and cache_near() and not game.offer_near() and game.drop_near() < 0:
+	if action != &"interact" or game.offer_near() or game.drop_near() >= 0:
+		return
+	if cache_near():
 		open_cache()
+	elif gun_near():
+		take_gun()
+
+
+# --- M74f: the overclocked cache's weapon ----------------------------------------------------------
+
+func _gun_key(room_index: int) -> String:
+	return "gun_%d" % room_index
+
+
+func _drop_gun() -> void:
+	if is_instance_valid(_gun) and not _gun.taken:
+		_gun.queue_free()
+	_gun = null
+
+
+## The gun waiting on the floor of the room shown ("" none).
+func gun_waiting() -> String:
+	return _gun.gun if is_instance_valid(_gun) and not _gun.taken else ""
+
+
+## True when the player stands close enough to take it.
+func gun_near() -> bool:
+	return gun_waiting() != "" and _gun.landed() and is_instance_valid(game.player) \
+			and game.player.global_position.distance_to(gun_spot()) <= Tuning.card_gun_reach
+
+
+## Where it lies (world px).
+func gun_spot() -> Vector2:
+	if not is_instance_valid(_gun):
+		return Vector2.INF
+	return (_gun.position - Vector2(game.room_at)) * CardGame.WORLD_PX
+
+
+## The weapon the cache gives: one pick_rng draw among the armory's guns the hand does not hold
+## ("" when it holds them all).
+func draw_gun() -> String:
+	var cands: Array[String] = []
+	for id: String in CardTerminal.POOL:
+		if game.loadout().held(StringName(id)) == null:
+			cands.append(id)
+	cands.sort()
+	if cands.is_empty():
+		return ""
+	return cands[RunState.pick_rng.randi_range(0, cands.size() - 1)]
+
+
+## A floor spot beside the cache (world px): left or right of it, then under it.
+func _gun_spot_by(at: Vector2) -> Vector2:
+	var inside := StageRoom.floor_rect().grow(-60.0)
+	for off: Vector2 in [Vector2(96, 10), Vector2(-96, 10), Vector2(0, 100), Vector2(0, -90)]:
+		var p := at + off
+		if inside.has_point(p) and not game._on_block(p, 36.0):
+			return p.round()
+	return game._clamp(at + Vector2(96, 10), inside).round()
+
+
+func _place_gun(id: String, spot: Vector2, from_world: Vector2) -> void:
+	_gun = GunDrop.new()
+	_gun.name = "GunDrop"
+	_gun.game = game
+	_gun.gun = id
+	_gun.position = Vector2(game.room_at) + (spot / CardGame.WORLD_PX).round()
+	if from_world != Vector2.INF and not SaveGame.reduce_flashing():
+		_gun.from = Vector2(game.room_at) + (from_world / CardGame.WORLD_PX).round() - _gun.position
+	game.ui_add(_gun, _gun.position - Vector2(game.room_at))
+
+
+## E beside the gun: into the empty slot, or (a full hand) which slot it replaces. False when
+## nothing was taken now (the replace panel asks first).
+func take_gun() -> bool:
+	var id := gun_waiting()
+	if id == "":
+		return false
+	var lo := game.loadout()
+	if lo.held(StringName(id)) != null:
+		_gun_taken()
+		return false
+	if not lo.hand_full():
+		if not lo.give(StringName(id), 1):
+			return false
+		game.tower.stamp(lo.slots.size() - 1)
+		_gun_taken()
+		return true
+	game.ask_replace(StringName(id), func(c: Dictionary) -> void:
+		var at := int(c.get("slot", -1))
+		if at >= 0 and gun_waiting() == id and lo.replace_slot(at, StringName(id), 1):
+			_gun_taken())
+	return false
+
+
+func _gun_taken() -> void:
+	guns_given += 1
+	_memo().erase(_gun_key(game.current))
+	if is_instance_valid(_gun):
+		_gun.take()
+	_gun = null
+	if not SaveGame.reduce_flashing() and is_instance_valid(game.player):
+		KitFx.play(game.world, "fx_glint", game.player.global_position + Vector2(0, -40), 12.0)
 
 
 ## The cache opens: its bits burst out round it, and what the state adds. False without one.
@@ -120,16 +232,16 @@ func open_cache() -> bool:
 	opened += 1
 	_memo()[game.current] = true
 	var is_rich := bool(game.luck_roll(RunState.loot_rng, func(rng: RandomNumberGenerator) -> bool: return rng.randf() < Tuning.card_cache_rich,
-			func(v: Variant) -> float: return 1.0 if bool(v) else 0.0, true))
+			func(v: Variant) -> float: return 1.0 if bool(v) else 0.0, true, null, _cache.position + Vector2(0, -30)))
 	rich += int(is_rich)
 	var bits := Tuning.card_cache_bits + (Tuning.card_cache_rich_bits if is_rich else 0)
 	if state >= OVERCLOCKED:
-		var booster := game.card.module("booster")
-		if booster != null:
-			booster.call(&"add_pack")
-			packs_given += 1
-		else:
-			bits += Tuning.card_cache_extra_bits
+		var gun := draw_gun()
+		if gun != "":
+			var spot := _gun_spot_by(_cache.position)
+			_memo()[_gun_key(game.current)] = [gun, spot]
+			_drop_gun()
+			_place_gun(gun, spot, _cache.position + Vector2(0, -30))
 	game.drop_bits(_cache.position, bits, 58.0)
 	if state >= ONE:
 		game.drop_heart(_cache.position + Vector2(0, 44))

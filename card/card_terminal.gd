@@ -691,7 +691,7 @@ func _draw() -> void:
 	var weapons: Array = []
 	for i in weapon_ids.size():
 		weapons.append({"gun": weapon_ids[i], "price": int(r[i]["price"]), "can": bool(r[i]["can"]), "sold": bool(r[i]["sold"]),
-			"rank": 1, "pips": Tuning.card_rank_cap, "mag": CardGame.mag_of(StringName(weapon_ids[i]))})
+			"rank": 1, "pips": Tuning.card_rank_cells if game.card.module("level_up") != null else 0, "open": game.cells_open(), "mag": CardGame.mag_of(StringName(weapon_ids[i]))})
 	var heal := r[weapon_ids.size()]
 	var minus := 0
 	if spending():

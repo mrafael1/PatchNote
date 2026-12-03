@@ -434,7 +434,7 @@ func test_the_cache_is_solid_and_opens_with_e_from_beside_it() -> void:
 	assert_eq(int(m.get(&"opened")), 1, "once")
 
 
-func test_the_cache_gives_a_heart_at_one_and_a_pack_when_overclocked() -> void:
+func test_the_cache_gives_a_heart_at_one_and_a_weapon_when_overclocked() -> void:
 	await _boot()
 	var m := _slot("locked_room", 2)
 	var booster := _slot("booster")
@@ -451,8 +451,9 @@ func test_the_cache_gives_a_heart_at_one_and_a_pack_when_overclocked() -> void:
 	for p in get_tree().get_nodes_in_group(&"pickup"):
 		after += int(not p.is_queued_for_deletion() and StringName(p.get(&"pickup_kind")) == &"heal")
 	assert_eq(after, hearts + 1, "a guaranteed heart from 1.0")
-	assert_eq(int(booster.get(&"packs")), packs + 1, "overclocked: a pack for the Booster")
-	assert_eq(int(m.get(&"packs_given")), 1)
+	# M74f: no Booster pack any more; overclocked gives a weapon on the floor (test_m74f).
+	assert_eq(int(booster.get(&"packs")), packs, "no pack")
+	assert_ne(String(m.call(&"gun_waiting")), "", "a weapon beside the cache")
 
 
 func test_the_crate_blocks_the_player_and_shots() -> void:

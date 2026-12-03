@@ -6,6 +6,8 @@ extends CardModule
 ## Ejected: the champion standing loses its crown (its HP stays) and pays nothing; bits stay.
 ## M74 states: PROTOTYPE one champion, it pays bits; 1.0 bits and a heart; OVERCLOCKED two
 ## champions a room (the first two common enemies), each paying.
+## M74f: the crowning is a short beat from this widget to the enemy (CardGame.transform_fx: the
+## enemy is inactive for its half second; the HP is set at once, the crown when the spark lands).
 
 const META := &"card_champion"
 
@@ -51,8 +53,15 @@ func on_enemy_spawned(enemy: Node) -> void:
 	var h := Component.find(enemy, Health) as Health
 	if h != null:
 		h.base_max_hp *= Tuning.card_champion_hp
-	_mark(enemy, true)
+	# M74f: a spark from the widget to the enemy, then it is crowned (it is inactive meanwhile).
+	game.transform_fx(self, enemy, false, _crown)
 	game.perch.say("A CHAMPION.", KitArt.BLOB_WORRIED)
+
+
+## The spark landed on `enemy`: its crown (if it is still this module's champion).
+func _crown(enemy: Node) -> void:
+	if slot >= 0 and enemy in _champs:
+		_mark(enemy, true)
 
 
 func _mark(enemy: Node, on: bool) -> void:

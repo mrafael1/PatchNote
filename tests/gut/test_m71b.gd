@@ -248,7 +248,7 @@ func test_slow_motion_replaces_the_dash_and_gives_it_back() -> void:
 
 func test_gold_enemies_reel_and_eject() -> void:
 	await _boot()
-	game.card.slot_in("gold")
+	game.card.slot_in("gold", -1, CardModule.ONE)   # M74f: the seven is a 1.0 feature
 	var m := game.card.module("gold")
 	var e := CardFoes.spawn("beetle", StageRoom.floor_rect().get_center() + Vector2(200, 0))
 	await wait_physics_frames(3)
@@ -395,7 +395,8 @@ func test_offer_only_after_a_clear_take_and_decline() -> void:
 	await wait_physics_frames(4)
 	assert_true(game.room().cleared)
 	assert_false(game.offer.is_empty(), "the first cleared room brings an offer")
-	assert_true(game.perch.away, "the mascot left its ledge")
+	assert_false(game.perch.away, "M74f: the mascot stays on its ledge")
+	assert_eq(game.perch.line, String(game.offer.get("line", game.perch.line)), "and says the offer's line from there")
 	var id := String(game.offer["id"])
 	game.player.global_position = game.offer_spot + Vector2(Tuning.card_offer_reach * 3.0, 0)
 	await wait_process_frames(2)

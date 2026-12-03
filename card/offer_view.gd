@@ -2,9 +2,9 @@ class_name OfferView
 extends Node2D
 ## M71b / M71b.1 / M71b.2 (PLAN 0.16): the AI's offer in the room (art px; its origin is the chip's
 ## spot on the floor): the module's chip floating over its shadow at its own size,
-## the mascot beside it, and the E key cap that pops over the chip when the player is close.
-## No words but one short line as the mascot hops in. Presentation only: the game decides the
-## offer and takes it.
+## and the E key cap that pops over the chip when the player is close. M74f (owner): the mascot no
+## longer hops in beside it; it stays on its ledge and says the line from there. Presentation
+## only: the game decides the offer and takes it.
 
 const LINE_TIME := 2.5
 const MASCOT_DX := 34       ## art px from the chip to the mascot: two tiles, a clear one between them
@@ -52,12 +52,7 @@ func _draw() -> void:
 		return
 	var id: String = offer["id"]
 	var tag := CardModules.tag_of(id)
-	var age := (Time.get_ticks_msec() - _t0) / 1000.0
 	var k := int(Time.get_ticks_msec() / 125.0)
-	var mascot := Vector2(MASCOT_DX, 2)
-	if age < LINE_TIME:
-		for q: Array in KitCard.hop_trail(Vector2i(mascot - from)):
-			draw_rect(Rect2(from.x + q[0], from.y + q[1], q[2], q[3]), q[4])
 	# The chip: a gentle float over its shadow, its tag's glow under it.
 	var bob := [0, 1, 2, 2, 2, 1, 0, 0][k % 8] as int
 	var chip := KitArt.tex_of("chip|%s" % id, func() -> KitBuf: return KitCard.chip(id, tag).outlined(KitArt.ink()))
@@ -69,16 +64,7 @@ func _draw() -> void:
 	var top := -cs.y - 6 - bob
 	draw_texture_rect(chip, Rect2(Vector2(-cs.x / 2.0, top), cs), false)
 	chip_top = top
-	# The mascot beside it.
-	var blob := KitArt.tex("blob", KitArt.BLOB_THINKING if full else KitArt.BLOB_HAPPY)
-	var bs := blob.get_size()
-	var ms := KitArt.shadow_tex(20, 5)
-	draw_texture(ms, mascot + Vector2(-ms.get_width() / 2.0, -3))
-	draw_texture(blob, mascot + Vector2(-roundf(bs.x / 2.0), -bs.y + 1 + (1 if k % 4 == 3 else 0)))
-	var said := CardOffers.FULL if full else (String(offer.get("line", "")) if age < LINE_TIME else "")
-	if said != "":
-		var bubble := KitArt.tex_of("bubble|" + said, func() -> KitBuf: return KitProps.bubble(said, 12, 8))
-		draw_texture(bubble, mascot + Vector2(-8, -bs.y - bubble.get_height() + 2))
+	# M74f (owner): no mascot here any more: it stays on its ledge and says the line from there.
 	if cap_shown():
 		# The key pops in (no pop under reduce_flashing).
 		var since := (Time.get_ticks_msec() - _near0) / 1000.0
