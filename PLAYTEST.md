@@ -1,4 +1,17 @@
-# Next playtest: M74, module states, bullet-mod cards, the terminal's minimum (PLAN 6.95)
+# Next playtest: M74b, the armory and the upgrade machine (PLAN 6.96)
+
+Between stages the terminal is a room now. Straight there: `godot --path . -- --inert-save --room=terminal --modules=gold:0,booster:1,timer:2`.
+
+- **Walk.** Nothing is paused and there are no enemies; your gun is holstered here. The tower stays live.
+- **Buy.** Walk up to a thing on the wall and press E (or click it when you are close): a weapon, the heart, the module. A price too high turns the bits count red. The module drops out of the hatch onto the floor as a prototype: pick it up with E.
+- **Upgrade machine** (right of the floor). The dice (100): a random chip flies from its bay into the socket. Or drag a chip from its bay into the socket with the mouse, then CONFIRM (250, E beside the machine or a click). Right click, Esc or walking away gives it back for free; an overclocked chip is refused. After the flash the chip pops out onto the floor one state up: pick it up with E.
+- **DEPLOY.** Walk to the STAGE plate and press E (with a chip still on the floor it asks once).
+- **Overclocked chips** are gold with a white-hot icon and a heat line. Prototypes have a small "V0.1" corner tape.
+- **Acquiring.** Every time a chip goes into a bay a small plate types its name beside the bay, and some modules show a hint around you (Time-reload's ring, Auto-fire's bracket, Infinite ammo's belt, ...). Under a second, the fight goes on. Too much, too little?
+
+One-liners (PLAN 9): drag only with the mouse: need a key for it? Gun off in the armory: OK? The plate and hints: keep, trim, or more modules?
+
+# Earlier: M74, module states, bullet-mod cards, the terminal's minimum (PLAN 6.95)
 
 Fifteen modules; each has three states. All numbers are first guesses.
 
@@ -10,7 +23,7 @@ Fifteen modules; each has three states. All numbers are first guesses.
 - **Infinite ammo.** No magazine, no reload. With Time-reload too, R is a timing ring over your head.
 - **Lucky 7.** Better luck on the reel, the pack's gold cards, crates and the cache. Its plate blinks when it helped.
 - **Cache.** Solid now; stand beside it and press E.
-- **Terminal.** Two weapons (rank 1; with a full hand it asks which slot), a heart, the socket, the two upgrades, DEPLOY. Keys 1-7.
+- **Terminal.** Two weapons (rank 1; with a full hand it asks which slot), a heart, the socket, the two upgrades, DEPLOY. (M74b: now a room you walk in, see above.)
 - Per-state effects of the other modules: PLAN 6.95.
 
 One-liners (PLAN 9): which state numbers feel wrong? Overclocked Booster: take one of two, or both? Lucky 7 overclocked = always the jackpot: too strong? Time stop: enough that only enemies and their shots freeze?

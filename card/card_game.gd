@@ -43,7 +43,6 @@ const HITSTOP := &"card_install"      ## the install's hit-stop (a RunState time
 const BIT := &"bit"                    ## a bit pickup's id (a Level-up gem has none)
 const MUZZLE := 27.0                   ## world px from the player's middle to the gun's tip
 const KEY := &"keycard"                ## the key card pickup's id
-const TERMINAL := &"card_terminal"     ## the terminal's pause
 const DEV_ROOMS: Array[String] = [StageRoom.ELITE, "fountain", "door", "boss", "terminal"]
 const BUMP_MS := 900                   ## a shut door answers a push this often at most
 
@@ -113,6 +112,7 @@ var key := &"none"
 var key_spot := Vector2.ZERO           ## where the card lies while it is on the floor
 var station: CardStation
 var terminal: CardTerminal
+var install_fx: InstallFx      ## M74b: the last acquiring effect (null: none yet)
 var boss: Node                         ## the boss while it lives
 var boss_dead := false
 var reward := ""                       ## the boss's module ("" before it is drawn)
@@ -388,12 +388,22 @@ func _build(seed_n: int) -> void:
 	world.add_child(slow_veil.make_tint(Vector2(room_px) * WORLD_PX))
 	panels.cancelled.connect(close_swap)
 	_ui.add_child(panels)
+	# M74b: the terminal is a room in the world (under the player); its overlay (the chip the
+	# mouse drags) is on the art layer over the tower.
 	terminal = CardTerminal.new()
 	terminal.name = "Terminal"
-	terminal.position = Vector2(TOWER_W, 0)
-	terminal.size = Vector2i(art.x - TOWER_W, art.y)
+	terminal.size = room_px
 	terminal.deployed.connect(_on_deployed)
-	_ui.add_child(terminal)
+	world.add_child(terminal)
+	var top := Node2D.new()
+	top.name = "ArmoryTop"
+	top.position = Vector2(room_at)
+	top.z_index = 40
+	top.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	top.draw.connect(func() -> void: terminal.draw_top(top))
+	_ui.add_child(top)
+	terminal.top = top
+	card.slotted.connect(_on_slotted)
 	_end = Node2D.new()
 	_end.name = "End"
 	_end.visible = false
@@ -511,6 +521,14 @@ func enemies_left() -> int:
 
 func _physics_process(delta: float) -> void:
 	if stage == null or ended != &"" or get_tree().paused:
+		return
+	if terminal.is_open:
+		# M74b: the armory: no enemies, no doors; E buys, the card stays live.
+		for action: StringName in [&"open_pack", &"reload", &"interact"]:
+			if Input.is_action_just_pressed(action):
+				press(action)
+		lend_magazines()
+		card.each(&"tick", [delta])
 		return
 	var r := room()
 	if not r.cleared and Engine.get_physics_frames() > _spawned_frame + 1 and enemies_left() == 0:
@@ -656,8 +674,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if panels.mode != &"":
 		_panel_input(event)
 		return
-	if terminal.is_open and ended == &"":
-		_terminal_input(event)
+	if terminal.is_open and ended == &"" and _terminal_input(event):
 		return
 	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F1 \
 			and ended == &"" and not get_tree().paused:
@@ -693,6 +710,8 @@ func press(action: StringName) -> void:
 			take_drop(drop_near())
 		elif station_near():
 			use_station()
+		elif terminal.is_open:
+			terminal.interact()   # M74b: what the player stands at in the armory
 
 
 ## M71b.1: every weapon of the card run has a magazine and reloads (a weapon with its own keeps
@@ -841,8 +860,21 @@ func chip_at() -> Vector2:
 	if String(offer.get("flavour", "")) == "drop":
 		return Vector2(room_at) + (Vector2(offer["spot"]) / WORLD_PX).round() + Vector2(-KitCard.CHIP.x / 2.0, -KitCard.CHIP.y - 6.0)
 	if String(offer.get("flavour", "")) == "terminal":
-		return terminal.position + Vector2(KitTerm.chip_at(terminal.size.x, terminal.size.y))
+		return Vector2(room_at + KitTerm.station_at(terminal.size.x)) + Vector2(34, 20)
 	return offer_view.position + Vector2(-KitCard.CHIP.x / 2.0, offer_view.chip_top)
+
+
+## M74b: a module went into bay `index` (any way in): its acquiring effect, the install plate by
+## the bay and its hint in the room. One at a time: a newer one replaces it.
+func _on_slotted(index: int, id: String) -> void:
+	if is_instance_valid(install_fx):
+		install_fx.queue_free()
+	install_fx = InstallFx.new()
+	install_fx.name = "InstallFx"
+	install_fx.id = id
+	install_fx.bay = index
+	install_fx.game = self
+	_ui.add_child(install_fx)
 
 
 ## M71b.2: a chip snapped into its bay (Tower.seated): the hit that sells it. Three frames of
@@ -888,8 +920,6 @@ func _offer_taken() -> void:
 	match String(offer.get("flavour", "")):
 		"boss":
 			reward_taken = true
-		"terminal":
-			terminal.module_paid()
 
 
 func open_swap() -> void:
@@ -916,7 +946,7 @@ func _on_swap_chosen(index: int) -> void:
 			if flavour == "drop":
 				_forget_drop(id)
 			# M71c.2: what the bay gave up is not lost: it lands in the room (M74: in its state).
-			drop_chip(out_id, index, TERMINAL_ROOM if flavour == "terminal" else current, card.out_state)
+			drop_chip(out_id, index, here(), card.out_state)
 		close_swap()
 		if flavour != "drop":
 			_show_offer({})
@@ -953,11 +983,31 @@ func close_swap() -> void:
 func drop_chip(id: String, bay: int, in_room: int, state := 0) -> void:
 	if id == "":
 		return
-	var spot := _drop_spot() if in_room != TERMINAL_ROOM else Vector2.ZERO
-	dropped.append({"id": id, "room": in_room, "spot": spot, "lock": Time.get_ticks_msec() + DROP_LOCK_MS, "state": state})
-	if in_room == current and in_room != TERMINAL_ROOM:
+	var spot := _drop_spot() if in_room == here() else Vector2.ZERO
+	dropped.append({"id": id, "room": in_room, "spot": spot, "lock": Time.get_ticks_msec() + DROP_LOCK_MS, "state": state, "bay": bay})
+	if in_room == here():
 		_add_drop_view(dropped.back(), bay)
 	terminal.queue_redraw()
+
+
+## M74b: module `id` lands at `spot` (world px) of room `in_room`, flying in from `from` (art px
+## of the frame; ZERO: it is just there): the armory's hatch and the upgrade machine's chute.
+## `shine`: it glints until taken; `bay`: the bay it goes back into when taken, if still free.
+func drop_at(id: String, in_room: int, state: int, spot: Vector2, from := Vector2.ZERO, shine := false, bay := -1) -> void:
+	dropped.append({"id": id, "room": in_room, "spot": spot.round(), "lock": Time.get_ticks_msec() + DROP_LOCK_MS, "state": state,
+		"bay": bay, "shine": shine})
+	if in_room == here():
+		_add_drop_view(dropped.back(), -1, from)
+
+
+## M74b: the room the player is in for the chips on the floor (the armory: TERMINAL_ROOM).
+func here() -> int:
+	return TERMINAL_ROOM if terminal != null and terminal.is_open else current
+
+
+## M74b: the floor the chips land on (world px): the room's, or the armory's under its wall.
+func floor_area() -> Rect2:
+	return terminal.floor_world() if terminal != null and terminal.is_open else StageRoom.floor_rect()
 
 
 ## The chips lying in room `in_room`.
@@ -972,19 +1022,44 @@ func drops_in(in_room: int) -> Array[Dictionary]:
 ## A floor spot for a dropped chip: near the player, toward the room's middle, off the blocks,
 ## away from the walls (so never in a doorway), from the offer and from the other chips.
 func _drop_spot() -> Vector2:
-	var floor_r := StageRoom.floor_rect().grow(-72.0)
-	var here := player.global_position if is_instance_valid(player) else floor_r.get_center()
-	var toward := (floor_r.get_center() - here).normalized() if here.distance_to(floor_r.get_center()) > 1.0 else Vector2.RIGHT
+	var floor_r := floor_area().grow(-72.0)
+	var at := player.global_position if is_instance_valid(player) else floor_r.get_center()
+	var toward := (floor_r.get_center() - at).normalized() if at.distance_to(floor_r.get_center()) > 1.0 else Vector2.RIGHT
 	for radius: float in [78.0, 120.0, 170.0, 230.0]:
 		for turn: float in [0.0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2, PI]:
-			var p := here + toward.rotated(turn) * radius
+			var p := at + toward.rotated(turn) * radius
 			if not floor_r.has_point(p) or _spot_taken(p):
 				continue
 			return p.round()
-	return floor_r.get_center().round()
+	return free_spot(floor_r.get_center())
+
+
+## M74b: the free floor spot nearest `near` (world px): `near` itself, or rings round it, then a
+## sweep of the floor (the armory's chips must not pile up on one spot).
+func free_spot(near: Vector2) -> Vector2:
+	var floor_r := floor_area().grow(-48.0)
+	if floor_r.has_point(near) and not _spot_taken(near):
+		return near.round()
+	for radius: float in [60.0, 100.0, 150.0, 210.0, 280.0]:
+		for i in 12:
+			var p := near + Vector2.from_angle(PI / 2.0 + i * TAU / 12.0) * radius
+			if floor_r.has_point(p) and not _spot_taken(p):
+				return p.round()
+	for y in range(int(floor_r.position.y), int(floor_r.end.y), 72):
+		for x in range(int(floor_r.position.x), int(floor_r.end.x), 72):
+			if not _spot_taken(Vector2(x, y)):
+				return Vector2(x, y)
+	return near.round()
 
 
 func _spot_taken(p: Vector2) -> bool:
+	if terminal.is_open:
+		if terminal.machine_world().grow(40.0).has_point(p):
+			return true
+		for d in drops_in(TERMINAL_ROOM):
+			if p.distance_to(Vector2(d["spot"])) < 70.0:
+				return true
+		return false
 	for q: Array in room().blocks:
 		var r := Rect2(Vector2(StageRoom.tile_center(int(q[0]), int(q[1]))) - Vector2(24, 24), Vector2(int(q[2]), int(q[3])) * 48.0).grow(30.0)
 		if r.has_point(p):
@@ -997,13 +1072,16 @@ func _spot_taken(p: Vector2) -> bool:
 	return false
 
 
-func _add_drop_view(d: Dictionary, bay := -1) -> void:
+func _add_drop_view(d: Dictionary, bay := -1, from := Vector2.ZERO) -> void:
 	var v := ChipDrop.new()
 	v.id = String(d["id"])
 	v.state = int(d.get("state", 0))
+	v.shine = bool(d.get("shine", false))
 	v.position = Vector2(room_at) + (Vector2(d["spot"]) / WORLD_PX).round()
 	if bay >= 0:
 		v.from = tower.bay_chip_at(bay) - v.position
+	elif from != Vector2.ZERO:
+		v.from = from - v.position
 	_ui.add_child(v)
 	_drop_views.append(v)
 
@@ -1014,20 +1092,20 @@ func _show_drops() -> void:
 		if is_instance_valid(v):
 			v.queue_free()
 	_drop_views = []
-	for d in drops_in(current):
+	for d in drops_in(here()):
 		_add_drop_view(d)
 
 
 ## The dropped chip the player can take now (an index of `dropped`), -1 none.
 func drop_near() -> int:
-	if not is_instance_valid(player) or terminal.is_open:
+	if not is_instance_valid(player):
 		return -1
 	var now := Time.get_ticks_msec()
 	var best := -1
 	var best_d: float = Tuning.card_offer_reach
 	for i in dropped.size():
 		var d := dropped[i]
-		if int(d["room"]) != current or now < int(d["lock"]):
+		if int(d["room"]) != here() or now < int(d["lock"]):
 			continue
 		var dist := player.global_position.distance_to(Vector2(d["spot"]))
 		if dist <= best_d:
@@ -1038,7 +1116,7 @@ func drop_near() -> int:
 
 func _forget_drop(id: String) -> void:
 	for i in dropped.size():
-		if String(dropped[i]["id"]) == id and int(dropped[i]["room"]) == current:
+		if String(dropped[i]["id"]) == id and int(dropped[i]["room"]) == here():
 			dropped.remove_at(i)
 			break
 	_show_drops()
@@ -1061,7 +1139,9 @@ func take_drop(i: int) -> bool:
 		open_swap()
 		return true
 	tower.fly_from = Vector2(room_at) + (Vector2(d["spot"]) / WORLD_PX).round() + Vector2(-KitCard.CHIP.x / 2.0, -KitCard.CHIP.y - 6.0)
-	card.slot_in(id, -1, int(d.get("state", 0)))
+	# M74b: back into its own bay when that is still free (the upgrade machine's chip).
+	var bay := int(d.get("bay", -1))
+	card.slot_in(id, bay if bay >= 0 and bay < card.size() and card.at(bay) == null else -1, int(d.get("state", 0)))
 	tower.fly_from = Vector2.ZERO
 	_forget_drop(id)
 	return true
@@ -1494,13 +1574,30 @@ func open_terminal() -> void:
 	if terminal.is_open or ended != &"":
 		return
 	_show_offer({})
-	RunState.set_pause(TERMINAL, true)
+	# M74b: the armory is a room the player walks in, nothing paused: the last room's leftovers
+	# go, its walls with it; the HUD (the map, the boss bar) is hidden; nothing shoots in here.
+	for group: StringName in [&"enemy", &"player_projectile", &"enemy_projectile", &"pickup"]:
+		for e in get_tree().get_nodes_in_group(group):
+			if e.get_parent() != null:
+				e.get_parent().remove_child(e)
+			e.queue_free()
+	if is_instance_valid(station):
+		station.queue_free()
+	station = null
+	room_view.hide_room()
+	hud.visible = false
 	terminal.open(self, RunState.pick_rng, stage_no)
+	player.global_position = terminal.entry_world()
+	player.velocity = Vector2.ZERO
+	player.shooting_locked = true
+	_show_drops()
+	perch.say("THE ARMORY. WALK UP, PRESS E.")
 
 
 func _on_deployed() -> void:
 	terminal.close()
-	RunState.set_pause(TERMINAL, false)
+	hud.visible = true
+	player.shooting_locked = false
 	if stage_no >= Tuning.card_stages:
 		_finish(&"clean")
 	else:
@@ -1616,7 +1713,7 @@ func level_fx(bay: int, slot: int) -> void:
 ## right and the left first, off the walls, the blocks, the crates, the offer and the chips.
 func floor_spots(n: int) -> Array[Vector2]:
 	var out: Array[Vector2] = []
-	var floor_r := StageRoom.floor_rect().grow(-54.0)
+	var floor_r := floor_area().grow(-54.0)
 	var here := player.global_position if is_instance_valid(player) else floor_r.get_center()
 	var space := world.get_world_2d().direct_space_state
 	for radius: float in [84.0, 110.0, 140.0, 190.0]:
@@ -1752,25 +1849,31 @@ func crate_fx(at: Vector2, kind: String) -> void:
 		kit.flash_ring("LOOT")
 
 
-## The terminal's module on a full card: the swap decides (the bits go when a bay is chosen).
-func offer_from_terminal(id: String) -> void:
-	offer = {"id": id, "flavour": "terminal", "line": CardOffers.FULL}
-	open_swap()
-
-
-func _terminal_input(event: InputEvent) -> void:
+## M74b: the mouse in the armory: a press on a bay takes its chip (the upgrade machine's CHOOSE),
+## the release drops it, a click buys what it is on (in reach), a right click gives the chip back.
+## Esc gives it back too. True when the event was the armory's (other keys go on: pause, volume).
+func _terminal_input(event: InputEvent) -> bool:
 	if event is InputEventMouse:
-		var at := ((event as InputEventMouse).position - _ui.position) / k - terminal.position
+		var ui := ((event as InputEventMouse).position - _ui.position) / k
+		var at := ui - Vector2(room_at)
 		if event is InputEventMouseMotion:
-			terminal.hover(at)
-		elif event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-			if terminal.choosing:
-				terminal.choose_bay(tower.bay_at(at + terminal.position))   # M74: the bay to upgrade
-			else:
-				terminal.click(at)
-	elif event is InputEventKey and event.pressed and not event.echo:
-		terminal.key(event as InputEventKey)
-	get_viewport().set_input_as_handled()
+			terminal.pointer(at)
+		elif event is InputEventMouseButton:
+			var b := event as InputEventMouseButton
+			if b.button_index == MOUSE_BUTTON_LEFT and b.pressed:
+				var bay := tower.bay_at(ui)
+				if not (bay >= 0 and card.at(bay) != null and terminal.drag_start(bay, at)):
+					terminal.click(at)
+			elif b.button_index == MOUSE_BUTTON_LEFT:
+				terminal.drag_drop(at)
+			elif b.button_index == MOUSE_BUTTON_RIGHT and b.pressed:
+				terminal.cancel()
+		get_viewport().set_input_as_handled()
+		return true
+	if event is InputEventKey and event.pressed and not event.echo and terminal.key(event as InputEventKey):
+		get_viewport().set_input_as_handled()
+		return true
+	return false
 
 
 ## The run so far, for the end screen: {rooms, kills, bits, modules, seconds}.

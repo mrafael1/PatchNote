@@ -162,12 +162,15 @@ static func icon(id: String, tag: String) -> KitBuf:
 
 
 ## A module's chip (22 x 26): the tag-coloured shell, its icon in the label window, the contacts.
-## M74: `state` 0 a PROTOTYPE (a bare green dev board with a straight "V0.1" tape strip: how a
-## module is found, offered and sold), 1 the cased chip ("1.0"), 2 OVERCLOCKED (the cased chip
-## with gold pins, a hot window and heat fins along its top; modest: its polish pass is later).
-static func chip(id: String, tag: String, state := 0) -> KitBuf:
+## M74: `state` 0 a PROTOTYPE (a bare green dev board with a small "V0.1" tape strip in its
+## corner: how a module is found, offered and sold), 1 the cased chip ("1.0"), 2 OVERCLOCKED.
+## M74b: overclocked is the v14 mockup's design A (_chip_oc); `heat` is its heat line's step
+## (0..7 rising over the die, -1 none: heat_phase gives it from the clock).
+static func chip(id: String, tag: String, state := 0, heat := -1) -> KitBuf:
 	if state <= 0:
 		return _chip_proto(id, tag)
+	if state >= 2:
+		return _chip_oc(id, tag, heat)
 	var r := tag_ramp(tag)
 	var b := KitBuf.new(CHIP.x, CHIP.y)
 	var gd := KitArt.ramp("gold")
@@ -182,25 +185,63 @@ static func chip(id: String, tag: String, state := 0) -> KitBuf:
 	for i in 5:
 		b.rect(2 + i * 4, 23, 2, 3, gd[3]).put(2 + i * 4, 23, gd[4]).put(3 + i * 4, 25, gd[1])
 	b.put(0, 25, KitBuf.CLEAR).put(21, 25, KitBuf.CLEAR).rect(0, 22, 1, 3, KitArt.c("ink", 3))
-	if state >= 2:
-		# Overclocked: a hot window, a gold inner frame, gold pins end to end, heat fins on top.
-		var o := KitArt.ramp("orange")
-		b.rect(3, 3, 16, 16, o[1]).rect(3, 18, 16, 1, o[0])
-		b.blit(icon(id, tag), 3, 3)
-		b.rect(1, 1, 20, 1, gd[4]).rect(1, 2, 1, 19, gd[3]).rect(20, 2, 1, 19, gd[2]).rect(1, 20, 20, 1, gd[2])
-		for i in range(3, 19, 2):
-			b.rect(i, 0, 1, 2, KitArt.c("grey", 4)).rect(i + 1, 0, 1, 2, KitArt.c("grey", 1))
-		for j in 4:
-			b.put(0, 4 + j * 4, gd[4]).put(21, 4 + j * 4, gd[3])
-		b.rect(1, 23, 20, 3, gd[2])
-		for i in 5:
-			b.rect(2 + i * 4, 23, 3, 3, gd[3]).rect(2 + i * 4, 23, 3, 1, gd[4])
+	return b
+
+
+## The 8 fps step of an overclocked chip's heat line at `msec` (0..7 rising over the die, then
+## eight steps of nothing: "now and then"); `salt` shifts chips apart. The caller passes -1
+## instead under reduce_flashing.
+static func heat_phase(msec: int, salt := 0) -> int:
+	var q := posmod(msec / 125 + salt, 16)
+	return q if q < 8 else -1
+
+
+## M74b: the overclocked chip, the v14 mockup's OVERCLOCK A: the 1.0 chip remapped to gold
+## (casing and pins by brightness, the ink kept), the die window in the tag's colour behind the
+## icon turned white-hot, a tag-coloured bezel round the die, a solid gold comb of contacts and
+## a gold pin on each side every four rows. `heat` 0..7: a thin line in the tag's light colour
+## climbs the die's window (-1: none).
+static func _chip_oc(id: String, tag: String, heat := -1) -> KitBuf:
+	var r := tag_ramp(tag)
+	var gd := KitArt.ramp("gold")
+	var k := KitArt.ink()
+	var src := chip(id, tag, 1)
+	var bg1 := KitArt.c("ink", 1)
+	var bg2 := KitArt.c("ink", 2)
+	var line := 15 - heat * 2 if heat >= 0 else -99
+	var b := KitBuf.new(CHIP.x, CHIP.y)
+	for y in CHIP.y:
+		for x in CHIP.x:
+			if not src.filled(x, y):
+				continue
+			var c := src.at(x, y)
+			var lum := (c.r * 3.0 + c.g * 6.0 + c.b) / 10.0 * 255.0
+			if x >= 3 and x < 19 and y >= 3 and y < 19:
+				if c.is_equal_approx(bg1) or c.is_equal_approx(bg2):
+					var w := (y - 3) + ((x >> 1) & 1)
+					b.put(x, y, r[3] if w == line else r[1])
+				else:
+					b.put(x, y, Color.WHITE if lum > 235.0 else (gd[4] if lum > 185.0 else (gd[3] if lum > 110.0 else gd[2])))
+				continue
+			if lum < 34.0:
+				b.put(x, y, c)
+			else:
+				b.put(x, y, gd[1] if lum < 80.0 else (gd[2] if lum < 125.0 else (gd[3] if lum < 185.0 else gd[4])))
+	# The die's bezel in the tag's colour.
+	b.rect(2, 2, 18, 1, r[3]).rect(2, 2, 1, 17, r[3]).rect(2, 18, 18, 1, r[2]).rect(19, 2, 1, 17, r[2]).rect(2, 2, 2, 1, Color.WHITE)
+	# Gold pins: a solid comb under it, a pin each side every four rows.
+	b.rect(1, 21, 20, 1, k).rect(1, 22, 20, 4, gd[1])
+	for i in 5:
+		b.rect(1 + i * 4, 22, 3, 4, gd[3]).rect(1 + i * 4, 22, 2, 2, gd[4]).put(1 + i * 4, 22, Color.WHITE)
+	for i in 5:
+		b.rect(0, 2 + i * 4, 1, 3, k).put(0, 3 + i * 4, gd[4]).rect(21, 2 + i * 4, 1, 3, k).put(21, 3 + i * 4, gd[3])
+	b.rect(1, 0, 3, 1, Color.WHITE).rect(0, 1, 1, 1, Color.WHITE)
 	return b
 
 
 ## M74: a prototype's chip: the bare dev board. Green board, the icon on its dark die, solder
-## pads down its left side, a red jumper at its corner, three copper pads for contacts, and the
-## paper tape strip "V0.1" straight across it.
+## pads down its left side, a red jumper at its corner, three copper pads for contacts. M74b: the
+## paper tape "V0.1" is a small strip in the lower-left corner, under the die (the icon whole).
 static func _chip_proto(id: String, tag: String) -> KitBuf:
 	var b := KitBuf.new(CHIP.x, CHIP.y)
 	var m := KitArt.ramp("mint")
@@ -217,12 +258,13 @@ static func _chip_proto(id: String, tag: String) -> KitBuf:
 	for i in 5:
 		b.rect(2 + i * 4, 23, 2, 3, KitArt.c("orange", 2)).put(2 + i * 4, 23, KitArt.c("gold", 3))
 	b.put(0, 25, KitBuf.CLEAR).put(21, 25, KitBuf.CLEAR)
-	# The tape, straight.
-	b.rect(0, 12, 17, 9, k).rect(0, 13, 16, 7, KitArt.c("bone", 3)).rect(0, 13, 16, 1, KitArt.c("bone", 4))
-	var x := 2
+	# The tape: a small strip in the lower-left corner, under the die.
+	b.rect(0, 17, 16, 9, k).rect(0, 18, 15, 7, KitArt.c("bone", 3)).rect(0, 24, 15, 1, KitArt.c("bone", 2))
+	b.put(14, 19, k).put(14, 23, k)
+	var x := 1
 	for ch: String in ["V", "0", ".", "1"]:
 		var rows: Array = TAPE[ch]
-		b.grid(rows, {"X": k}, x, 14)
+		b.grid(rows, {"X": k}, x, 19)
 		x += String(rows[0]).length() + 1
 	return b
 
@@ -288,7 +330,7 @@ static func endless_tray() -> KitBuf:
 ## seat (0: seated; the slot-in and the eject move it), with the front lip over it. `mark`:
 ## "" none, "hl" (the swap's chosen bay: white corners), "swap" (a bay that could be chosen).
 ## M74: `state` is the chip's (KitCard.chip).
-static func bay_with_chip(id: String, tag: String, n: int, lift: int, mark := "", blink := false, state := 0) -> KitBuf:
+static func bay_with_chip(id: String, tag: String, n: int, lift: int, mark := "", blink := false, state := 0, heat := -1) -> KitBuf:
 	var g := KitBuf.new(34, 38 + 8)
 	var x := 3
 	var y := 3 + 8
@@ -298,7 +340,7 @@ static func bay_with_chip(id: String, tag: String, n: int, lift: int, mark := ""
 	g.rect(x + 1, y + 1, 26, 30, gd[1]).rect(x + 1, y + 1, 26, 1, gd[3]).rect(x + 1, y + 1, 1, 30, gd[2]).rect(x + 2, y + 30, 25, 1, gd[0]).rect(x + 26, y + 2, 1, 29, gd[0])
 	g.rect(x + 2, y + 2, 24, 27, k).rect(x + 3, y + 3, 22, 25, KitArt.c("ink", 0))
 	if id != "":
-		g.blit(chip(id, tag, state), x + 3, y + 2 - lift)
+		g.blit(chip(id, tag, state, heat), x + 3, y + 2 - lift)
 	g.rect(x + 1, y + 27, 26, 4, k).rect(x + 2, y + 28, 24, 2, gd[2]).rect(x + 2, y + 28, 24, 1, gd[4])
 	for i in n + 1:
 		g.rect(x + 3 + i * 2, y + 29, 1, 1, k)

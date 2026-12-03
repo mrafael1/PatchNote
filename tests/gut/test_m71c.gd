@@ -413,7 +413,7 @@ func test_the_way_out_of_the_boss_room_opens_the_terminal() -> void:
 	game._door_hold = 0
 	await _go(out)
 	assert_true(game.terminal.is_open)
-	assert_true(get_tree().paused, "the run waits behind it")
+	assert_false(get_tree().paused, "M74b: the armory is a room the player walks in (was: the run waits)")
 	assert_eq(game.ended, &"")
 
 
@@ -435,8 +435,11 @@ func test_terminal_heal_and_module() -> void:
 	assert_false(t.buy(t.module_index()))
 	assert_false(game.card.has(t.module_id))
 	game.bits = Tuning.card_term_module_price
+	assert_false(t.click(t.item_rect(t.module_index()).get_center()), "M74b: out of reach, the mouse buys nothing")
+	game.player.global_position = Vector2(t.item_rect(t.module_index()).get_center().x, KitTerm.WALL_H + 10) * CardGame.WORLD_PX
 	assert_true(t.click(t.item_rect(t.module_index()).get_center()), "the mouse buys too")
-	assert_true(game.card.has(t.module_id))
+	assert_false(game.card.has(t.module_id), "M74b: it drops on the floor, it is not slotted")
+	assert_eq(String(game.drops_in(CardGame.TERMINAL_ROOM)[0]["id"]), t.module_id)
 	assert_eq(game.bits, 0)
 	assert_true(t.module_sold)
 	game.bits = 500
@@ -444,6 +447,8 @@ func test_terminal_heal_and_module() -> void:
 	assert_eq(game.bits, 500)
 
 
+## M74b: the socket's module drops on the floor whatever the card holds; on a full card the swap
+## comes when the chip is taken from the floor (was: the purchase opened the swap).
 func test_terminal_module_on_a_full_card_goes_through_the_swap() -> void:
 	await _boot(7, "terminal")
 	var t := game.terminal
@@ -455,19 +460,21 @@ func test_terminal_module_on_a_full_card_goes_through_the_swap() -> void:
 	assert_true(game.card.full())
 	game.bits = 80
 	assert_true(t.buy(t.module_index()))
-	assert_eq(game.panels.mode, &"swap")
-	assert_eq(game.bits, 80, "nothing is spent before a bay is chosen")
-	game.close_swap()
-	assert_eq(game.bits, 80, "cancel: no charge")
-	assert_false(game.card.has(t.module_id))
-	assert_true(t.is_open)
-	assert_true(get_tree().paused, "the terminal still holds the run")
-	t.buy(t.module_index())
+	assert_eq(game.panels.mode, &"", "no swap at the purchase")
+	assert_eq(game.bits, 80 - Tuning.card_term_module_price)
+	assert_true(t.module_sold)
+	var d := game.drops_in(CardGame.TERMINAL_ROOM)
+	assert_eq(d.size(), 1)
+	game.player.global_position = Vector2(d[0]["spot"])
+	for dd in game.dropped:
+		dd["lock"] = 0   # the press that bought it is long gone
+	game.press(&"interact")
+	assert_eq(game.panels.mode, &"swap", "taken from the floor: which bay?")
 	game._on_swap_chosen(1)
 	assert_true(game.card.has(t.module_id))
 	assert_false(game.card.has(others[1]))
-	assert_eq(game.bits, 80 - Tuning.card_term_module_price)
-	assert_true(t.module_sold)
+	assert_eq(int(game.drops_in(CardGame.TERMINAL_ROOM)[0]["room"]), CardGame.TERMINAL_ROOM, "what it gave up is on the armory's floor")
+	RunState.clear_pauses()
 
 
 func test_deploy_ends_the_run_with_its_summary() -> void:
@@ -478,7 +485,7 @@ func test_deploy_ends_the_run_with_its_summary() -> void:
 	game.kills = 31
 	game.bits_found = 77
 	game.play_msec = 125000
-	assert_true(game.terminal.key(_key(KEY_1 + game.terminal.deploy_index())))
+	assert_true(game.terminal.buy(game.terminal.deploy_index()))   # M74b: E at the plate (keys 1-7 are gone)
 	assert_eq(game.ended, &"clean")
 	assert_false(game.terminal.is_open)
 	assert_true(get_tree().paused)
@@ -726,12 +733,12 @@ func test_the_terminal_sells_a_second_weapon_and_shows_a_price_too_high() -> voi
 	assert_true(bool(rows[1]["sold"]))
 	assert_eq(int(rows[1]["price"]), -1)
 	assert_false(t.buy(1), "sold once")
-	# The computer is smaller: the room shows round it.
+	# M74b: the computer is a small machine on the armory's wall; the floor is the room's.
 	var crt := KitTerm.crt_rect(t.size.x, t.size.y)
-	assert_between(float(crt.size.x) / t.size.x, 0.6, 0.65)
-	assert_lt(float(crt.size.y) / t.size.y, 0.65)
-	assert_gt(KitTerm.FLOOR_H, 60)
-	assert_gt(KitTerm.screen(t.size.x, t.size.y, {"bits": 5, "rows": rows, "module": t.module_state(), "sel": 0, "stage_no": 1}).count(), 1000)
+	assert_lt(float(crt.size.x) / t.size.x, 0.5)
+	assert_lt(crt.end.y, KitTerm.WALL_H)
+	assert_gt(t.size.y - KitTerm.WALL_H, 140, "a floor to walk on")
+	assert_gt(KitTerm.wall(t.size.x, {"bits": 5, "weapons": [], "heal": {}, "module": t.module_state(), "stage_no": 1}).count(), 1000)
 	for i in t.count():
 		assert_true(Rect2(Vector2.ZERO, Vector2(t.size)).encloses(t.item_rect(i)), "item %d is on the screen" % i)
 	RunState.clear_pauses()
@@ -871,6 +878,11 @@ func test_a_terminal_purchase_that_ejects_drops_the_chip_on_its_floor() -> void:
 	game.bits = 500
 	var out := game.card.at(0).id
 	assert_true(t.buy(t.module_index()))
+	# M74b: the purchase drops on the floor; taking it swaps (was: the purchase swapped).
+	game.player.global_position = Vector2(game.drops_in(CardGame.TERMINAL_ROOM)[0]["spot"])
+	for dd in game.dropped:
+		dd["lock"] = 0   # the press that bought it is long gone
+	game.press(&"interact")
 	assert_eq(game.panels.mode, &"swap")
 	game._on_swap_chosen(0)
 	assert_true(game.card.has(t.module_id))
@@ -878,7 +890,7 @@ func test_a_terminal_purchase_that_ejects_drops_the_chip_on_its_floor() -> void:
 	assert_eq(String(game.dropped[0]["id"]), out)
 	assert_eq(int(game.dropped[0]["room"]), CardGame.TERMINAL_ROOM)
 	assert_eq(game.drops_in(CardGame.TERMINAL_ROOM).size(), 1)
-	assert_eq(game._drop_views.size(), 0, "it is on the terminal's floor, not in the boss room")
+	assert_eq(game._drop_views.size(), 1, "it is on the armory's floor, shown there")
 	RunState.clear_pauses()
 
 

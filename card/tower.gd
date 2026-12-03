@@ -78,11 +78,19 @@ const RANK_FLASH := 0.45 ## M74: a rank Level-up just gave: its cell blinks this
 var replace_on := false
 var hot_opt := -1
 var _state_at := {}      ## M74: bay -> msec its module changed state
-## M74: the terminal's "upgrade a module you choose": the bays that can go up are targets,
-## `choose_sel` the chosen one.
-var choose_on := false
-var choose_sel := -1
 var _rank_at := {}       ## M74: slot -> msec its new rank cell starts to blink
+## M74b, the armory's upgrade machine: `hold_bay` is the bay whose chip the mouse took or that
+## waits in the machine's socket (its bay shows empty with white corners, its widget dimmed;
+## -1 none). `pull_to` (art px, ZERO none): the next eject flies its chip there (the socket)
+## instead of tumbling off; `quiet_eject`: the next eject shows nothing (the chip is already
+## in the socket).
+var hold_bay := -1:
+	set(v):
+		if v != hold_bay:
+			hold_bay = v
+			queue_redraw()
+var pull_to := Vector2.ZERO
+var quiet_eject := false
 var _sweep_at := {}      ## slot -> msec a bright band started across the card
 var _was_maxed := {}     ## slot -> its card was gold at the last draw
 var _gild_at := {}       ## slot -> msec the card turned gold
@@ -232,8 +240,17 @@ func _on_slotted(index: int, _id: String) -> void:
 
 
 func _on_ejected(index: int, id: String) -> void:
+	if quiet_eject:
+		quiet_eject = false
+		pull_to = Vector2.ZERO
+		_anims.erase(index)
+		queue_redraw()
+		return
 	_anims[index] = {"out": {"id": id, "tag": CardModules.tag_of(id), "state": game_card.out_state if game_card != null else 0},
 		"t0": _now(), "into": false, "plain": SaveGame.reduce_flashing(), "seated": true}
+	if pull_to != Vector2.ZERO:
+		_anims[index]["to"] = pull_to
+		pull_to = Vector2.ZERO
 
 
 ## The install's clock, msec: real time, but a slow frame counts 50 ms at most (the first
@@ -406,9 +423,17 @@ func _draw_ask(i: int, at: Vector2, t: float) -> void:
 
 
 ## A bay's frame, cached (a texture made inside _draw would be freed before it is drawn).
-static func _bay_tex(id: String, tag: String, n: int, lift: int, mark: String, blink: bool, state := 0) -> Texture2D:
-	return KitArt.tex_of("bay|%s|%d|%d|%s|%d|%d" % [id, n, lift, mark, int(blink), state], func() -> KitBuf:
-		return KitCard.bay_with_chip(id, tag, n, lift, mark, blink, state))
+## M74b: `heat` the overclocked chip's heat line step (-1 none).
+static func _bay_tex(id: String, tag: String, n: int, lift: int, mark: String, blink: bool, state := 0, heat := -1) -> Texture2D:
+	return KitArt.tex_of("bay|%s|%d|%d|%s|%d|%d|%d" % [id, n, lift, mark, int(blink), state, heat], func() -> KitBuf:
+		return KitCard.bay_with_chip(id, tag, n, lift, mark, blink, state, heat))
+
+
+## M74b: the heat line of an overclocked chip in bay `i` now (-1: none, or reduce_flashing).
+static func heat_of(state: int, salt: int) -> int:
+	if state < CardModule.OVERCLOCKED or SaveGame.reduce_flashing():
+		return -1
+	return KitCard.heat_phase(Time.get_ticks_msec(), salt * 5)
 
 
 static func _chip_tex(id: String, turn: int, state := 0) -> Texture2D:
@@ -429,6 +454,20 @@ func _draw_flight(i: int) -> void:
 	var a: Dictionary = _anims[i]
 	var bay := KitTower.bay_rect(i)
 	var seat := Vector2(bay.position) + Vector2(3, 2)
+	if a.has("to") and _elapsed(a) < OUT_TIME:
+		# M74b: the upgrade machine pulls the chip out of its bay into its socket, over an arc.
+		var pulled: Dictionary = a["out"]
+		var up := _elapsed(a) / OUT_TIME
+		var plain_p := bool(a["plain"])
+		var to: Vector2 = a["to"]
+		var p := seat.lerp(to, up) if plain_p else fly_pos(seat, to, up)
+		if not plain_p:
+			var pc: Color = KitCard.tag_ramp(String(pulled["tag"]))[3]
+			for s in range(1, 4):
+				var back := fly_pos(seat, to, maxf(0.0, up - s * 0.07)) + Vector2(10, 12)
+				draw_rect(Rect2(back.round(), Vector2(2, 2)), Color.WHITE if s == 1 else pc)
+		draw_texture(_chip_tex(String(pulled["id"]), 0, int(pulled.get("state", 0))), (p - Vector2(1, 1)).round())
+		return
 	if a.has("out") and _elapsed(a) < OUT_TIME:
 		# The old chip pops out and tumbles off.
 		var old: Dictionary = a["out"]
@@ -477,8 +516,6 @@ func _draw_unit(i: int, t: float) -> void:
 	var blink := int(t * 3.0) % 2 == 1
 	if mark == "" and preview != "" and game_card.full():
 		mark = "swap"
-	if choose_on and m != null and m.state < CardModule.OVERCLOCKED:
-		mark = "hl" if i == choose_sel else "swap"
 	# Leaving: the old widget powers down and folds; its chip lifts, then _draw_flight throws it.
 	if a.has("out") and _elapsed(a) < OUT_TIME:
 		var old: Dictionary = a["out"]
@@ -493,7 +530,9 @@ func _draw_unit(i: int, t: float) -> void:
 					Color(1, 1, 1, 1.0 - u) if bool(a["plain"]) else Color.WHITE)
 			if not bool(a["plain"]) and rows < KitCard.WH:
 				draw_rect(Rect2(mount.position.x, mount.position.y + top, KitCard.WW, 1), KitCard.tag_ramp(String(old["tag"]))[3])
-		if u < 0.23:
+		if a.has("to"):
+			draw_texture(_bay_tex("", "", i, 0, "hl", false), bay_at_px)
+		elif u < 0.23:
 			draw_texture(_bay_tex(old_id, String(old["tag"]), i, roundi(u / 0.23 * 8.0), "", false, int(old.get("state", 0))), bay_at_px)
 		return
 	if m == null:
@@ -505,6 +544,13 @@ func _draw_unit(i: int, t: float) -> void:
 			return
 		if mark != "":
 			draw_texture(_bay_tex("", "", i, 0, mark, blink), bay_at_px)
+		return
+	if i == hold_bay:
+		# M74b: its chip is in the mouse's hand or the machine's socket: an empty bay with white
+		# corners, the widget dimmed, no pips.
+		var held_id := m.id
+		draw_texture(KitArt.tex_of("off|%s" % held_id, func() -> KitBuf: return KitCard.widget_off(held_id, {}, false)), Vector2(mount.position))
+		draw_texture(_bay_tex("", "", i, 0, "hl", false), bay_at_px)
 		return
 	var since := _since(i)
 	var plain := bool(a.get("plain", false))
@@ -524,7 +570,7 @@ func _draw_unit(i: int, t: float) -> void:
 	var changed := state_flashing(i) and not SaveGame.reduce_flashing()
 	if changed and mark == "":
 		mark = "hl" if int(Time.get_ticks_msec() / 80.0) % 2 == 0 else ""
-	draw_texture(_bay_tex(m.id, m.tag, i, 0, mark, blink, m.state), bay_at_px + Vector2(0, snap))
+	draw_texture(_bay_tex(m.id, m.tag, i, 0, mark, blink, m.state, heat_of(m.state, i)), bay_at_px + Vector2(0, snap))
 	# M74: the state, as pips under the bay (1 orange, 2 mint, 3 gold).
 	var st := m.state
 	var pips_lit := changed and int(Time.get_ticks_msec() / 80.0) % 2 == 1

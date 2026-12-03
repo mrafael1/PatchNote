@@ -180,15 +180,9 @@ func _run() -> void:
 	await _shot("6_time_stop")
 	_game.card.module("slow_motion").set(&"held", false)
 
-	# 7. The terminal: its rows, then "upgrade a module you choose" waiting for its bay.
+	# 7. The terminal (M74b: a walkable armory; its own captures are card_m74c_shots.gd).
 	await _boot(["gold:0", "booster:1", "timer:2"], "terminal", 60)
 	_game.bits = 400
 	await _wait(10)
 	await _shot("7_terminal")
-	_game.terminal.buy(4)
-	await _wait(6)
-	await _shot("7b_terminal_choose")
-	_game.terminal.choose_bay(0)
-	await _wait(4)
-	await _shot("7c_terminal_upgraded")
 	quit()

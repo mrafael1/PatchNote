@@ -759,7 +759,7 @@ func test_deploy_leads_to_stage_two_then_three_then_the_end() -> void:
 	var first := game.stage.text()
 	game.memo["old_stage"] = {0: true}
 	game.dropped.append({"id": "gold", "room": 0, "spot": Vector2.ZERO, "lock": 0})
-	assert_true(game.terminal.key(_key(KEY_1 + game.terminal.deploy_index())))
+	assert_true(game.terminal.buy(game.terminal.deploy_index()))   # M74b: E at the plate (keys 1-7 are gone)
 	assert_eq(game.ended, &"", "the run goes on")
 	assert_eq(game.stage_no, 2)
 	assert_false(game.terminal.is_open)

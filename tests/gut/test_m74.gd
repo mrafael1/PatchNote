@@ -702,7 +702,8 @@ func test_nothing_but_level_up_ranks_a_weapon() -> void:
 		t.buy(i)
 		if game.panels.mode != &"":
 			game._on_replaced(-1)
-		t.cancel_choice()
+		t.cancel()   # M74b: the machine's chip goes back (was cancel_choice)
+		t.finish_flash()
 	for w in game.loadout().slots:
 		assert_eq(w.rank, 1, "what the terminal sold is rank 1")
 	assert_eq(_ranks(), game.loadout().slots.size())
@@ -880,6 +881,8 @@ func test_a_terminal_weapon_is_rank_one_and_a_full_hand_asks_which_slot() -> voi
 	assert_true(bool(t.rows()[1]["sold"]))
 
 
+## M74b: the upgrades are the upgrade machine's now (its chip pops out onto the floor one state
+## up; test_m74c.gd covers the machine in full). The draw and the prices are M74's.
 func test_the_terminal_upgrades_a_random_module_or_the_one_you_choose() -> void:
 	await _boot(7, "terminal")
 	var t := game.terminal
@@ -896,54 +899,43 @@ func test_the_terminal_upgrades_a_random_module_or_the_one_you_choose() -> void:
 	var twin := _rng(1)
 	twin.state = RunState.pick_rng.state
 	var want: int = [0, 2][twin.randi_range(0, 9999) % 2]
+	var want_id := game.card.at(want).id
 	assert_true(t.buy(up_random))
 	assert_eq(game.bits, 1000 - Tuning.card_term_up_random_price)
 	assert_eq(RunState.pick_rng.state, twin.state, "one pick_rng draw")
-	assert_eq(game.card.at(want).state, CardModule.ONE, "one module below overclocked went up")
+	assert_null(game.card.at(want), "the chip left its bay for the machine")
+	t.finish_flash()
+	var d: Dictionary = game.dropped.back()
+	assert_eq(String(d["id"]), want_id)
+	assert_eq(int(d["state"]), CardModule.ONE, "one module below overclocked went up")
 	assert_eq(game.last_upgrade, want)
 	assert_true(game.tower.state_flashing(want), "the tower shows which")
-	assert_true("upgrade:%s" % game.card.at(want).id in t.bought)
-	# The one you choose: the row asks for a bay; the bits go when it is chosen.
+	assert_true("upgrade:%s" % want_id in t.bought)
+	# The one you choose: dragged into the socket, paid on CONFIRM.
 	game.bits = 1000
-	assert_true(t.buy(up_pick))
-	assert_true(t.choosing)
-	assert_true(game.tower.choose_on)
+	assert_false(t.buy(up_pick), "nothing in the socket")
+	assert_false(t.load_bay(1), "an overclocked module is no choice")
+	assert_false(t.load_bay(3), "nor an empty bay")
+	var other := 2 if want == 0 else 0
+	assert_true(t.load_bay(other))
 	assert_eq(game.bits, 1000, "nothing is paid yet")
-	assert_false(t.choose_bay(1), "an overclocked module is no choice")
-	assert_false(t.choose_bay(3), "nor an empty bay")
-	assert_true(t.choosing)
 	t.key(_key(KEY_ESCAPE))
-	assert_false(t.choosing, "Esc gives it up")
+	assert_true(t.loaded.is_empty(), "Esc gives it back")
 	assert_eq(game.bits, 1000)
-	var booster_state := game.card.module("booster").state
+	assert_true(t.load_bay(other))
 	assert_true(t.buy(up_pick))
-	t.key(_key(KEY_3))
-	assert_false(t.choosing)
-	assert_eq(game.card.module("booster").state, booster_state + 1, "bay 3 went up")
 	assert_eq(game.bits, 1000 - Tuning.card_term_up_pick_price)
-	assert_false(game.tower.choose_on)
-	# Up / down and Enter work too.
-	game.bits = 1000
-	game.card.module("gold").state = CardModule.PROTOTYPE
-	assert_true(t.buy(up_pick))
-	assert_eq(t.choose_sel, 0)
-	t.key(_key(KEY_DOWN))
-	assert_eq(t.choose_sel, 2, "the next bay that can go up")
-	t.key(_key(KEY_UP))
-	t.key(_key(KEY_ENTER))
-	assert_eq(game.card.module("gold").state, CardModule.ONE)
-	# Too dear: no choice opens.
+	t.finish_flash()
+	assert_eq(int(game.dropped.back()["state"]), CardModule.ONE)
+	# Too dear: CONFIRM does nothing.
 	game.bits = Tuning.card_term_up_pick_price - 1
-	assert_false(t.buy(up_pick))
-	assert_false(t.choosing)
-	# The socket's module comes as a prototype.
+	assert_true(t.load_bay(1) == false)
+	# The socket's module comes as a prototype, onto the floor.
 	game.bits = 1000
 	var id := t.module_id
 	assert_true(t.buy(t.module_index()))
-	assert_eq(game.card.module(id).state, CardModule.PROTOTYPE, "sold as a prototype")
-	# The screen draws its five rows.
-	var st := {"bits": 100, "rows": t.rows(), "module": t.module_state(), "sel": 3, "stage_no": 1}
-	assert_ne(KitTerm.screen(t.size.x, t.size.y, st).img.get_data(), KitTerm.screen(t.size.x, t.size.y, st.merged({"sel": 4}, true)).img.get_data())
+	assert_false(game.card.has(id), "not slotted")
+	assert_eq(int(game.dropped.back()["state"]), CardModule.PROTOTYPE, "sold as a prototype")
 
 
 func test_a_boss_kill_gives_one_free_random_upgrade() -> void:

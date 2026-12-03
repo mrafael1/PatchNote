@@ -1,0 +1,461 @@
+class_name InstallFx
+extends Node2D
+## M74b (owner 2026-12-03, the v14 mockup's scenes 4a-4d): the acquiring effect. Every time a
+## module goes into a bay (a first slot, a swap, a chip taken back from the floor) a small
+## terminal-style install plate unfolds from the tower's edge beside that bay, types "> TITLE",
+## shows a row of two or three icons that hint at what it does, then breaks up in scan lines. In
+## the room, one hint per module plays round the player (Time-reload: a ring sweeps through its
+## gold window; Auto-fire: a bracket flies from the player to the nearest enemy; Infinite ammo:
+## the rounds row rolls into an infinity belt; the others a smaller sign). Under a second, after
+## the chip seats; nothing pauses and the room's middle stays clear. Under reduce_flashing the
+## plate just appears and goes (no typing, no break-up) and the room shows nothing.
+## On the machine's art layer (art px of the frame). Presentation only: it reads the run.
+
+const TICK := 0.125          ## the mockup's 8 fps
+const TICKS := 7             ## f0 0-1, f1 2-3, f2 4-5, f3 6 (break-up)
+const PLAIN_TIME := 0.8
+const PLATE_X := 108         ## the frame's x of the plate (the tower's edge is 102)
+const INF_GRID := [".XXXX....XXXX.", "XX..XX..XX..XX", "X....XXXX....X", "XX..XX..XX..XX", ".XXXX....XXXX."]
+const HOURGLASS := ["XXXXXXX", ".XoooX.", "..XoX..", "...X...", "..XoX..", ".XoooX.", "XXXXXXX"]
+const ARROW := ["X..", ".X.", "..X", ".X.", "X.."]
+## The modules whose effect shows in the room (the rest: the plate and an icon pop over the head).
+const ROOM_HINTS := ["time_reload", "auto_fire", "infinite_ammo", "slow_motion", "teleport", "booster", "gold", "lucky_7"]
+
+var id := ""
+var bay := 0
+var game: CardGame
+var plain := false
+var delay := Tower.FLY       ## the chip seats first
+var time_shift := 0          ## msec (tests)
+var _t0 := 0
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	z_index = 4
+	_t0 = Time.get_ticks_msec()
+	plain = SaveGame.reduce_flashing()
+	if plain:
+		delay = Tower.PLAIN_FLY
+
+
+## Seconds since the chip seated (negative before).
+func age() -> float:
+	return (Time.get_ticks_msec() + time_shift - _t0) / 1000.0 - delay
+
+
+## How long the effect lasts once the chip has seated.
+func duration() -> float:
+	return PLAIN_TIME if plain else TICK * TICKS
+
+
+func done() -> bool:
+	return age() >= duration()
+
+
+## The mockup's tick (0..6) and frame: 0 the plate opens, 1 the name types, 2 whole with its
+## hints, 3 it breaks up. -1 before the chip seats or after the end.
+func tick() -> int:
+	var a := age()
+	if a < 0.0 or a >= duration():
+		return -1
+	return mini(int(a / TICK), TICKS - 1)
+
+
+func frame() -> int:
+	if plain:
+		return 2 if tick() >= 0 else -1
+	var u := tick()
+	if u < 0:
+		return -1
+	return 0 if u < 2 else (1 if u < 4 else (2 if u < 6 else 3))
+
+
+## The letters typed so far.
+func typed() -> String:
+	var name := CardModules.title_of(id).to_upper()
+	match frame():
+		0:
+			return ""
+		1:
+			return name.substr(0, ceili(name.length() * 0.55))
+	return name
+
+
+## True when the room shows this module's hint now (never under reduce_flashing).
+func hint_shown() -> bool:
+	return not plain and frame() >= 0 and id in ROOM_HINTS and _hint_at() != Vector2.INF
+
+
+func _process(_delta: float) -> void:
+	if done():
+		queue_free()
+		return
+	queue_redraw()
+
+
+func _draw() -> void:
+	var f := frame()
+	if f < 0 or id == "":
+		return
+	var k := int(Time.get_ticks_msec() / 125.0)
+	var y := KitTower.unit_y(bay) + 10
+	var r := KitCard.tag_ramp(CardModules.tag_of(id))
+	# The connector tab on the tower's edge.
+	var k_ink := KitArt.ink()
+	draw_rect(Rect2(102, y + 4, 6, 7), k_ink)
+	draw_rect(Rect2(102, y + 5, 6, 5), r[2])
+	draw_rect(Rect2(102, y + 5, 6, 1), r[4])
+	var pid := id
+	var cursor := f < 3 and (f < 2 or k % 2 == 0)
+	var plate := KitArt.tex_of("iplate|%s|%d|%d" % [pid, f, int(cursor)], func() -> KitBuf: return InstallFx.plate_buf(pid, f, cursor))
+	if f < 3:
+		draw_texture(plate, Vector2(PLATE_X, y))
+	else:
+		for j in plate.get_height():
+			if (j + (k >> 1)) % 2:
+				draw_texture_rect_region(plate, Rect2(PLATE_X, y + j, plate.get_width(), 1), Rect2(0, j, plate.get_width(), 1))
+	if hint_shown():
+		_draw_hint(f, k)
+
+
+# --- the plate ---------------------------------------------------------------------------------
+
+## The plate at frame `f` (0..3): a dark terminal tag in its tag's colour, "> " and the typed
+## name, a cursor while it types, the icon row from frame 2 (the mockup's plate()).
+static func plate_buf(id: String, f: int, cursor: bool) -> KitBuf:
+	var r := KitCard.tag_ramp(CardModules.tag_of(id))
+	var name := CardModules.title_of(id).to_upper()
+	var w := 24 if f == 0 else maxi(KitArt.text_width(name) + 26, 66)
+	var h := 31 if f >= 2 else 15
+	var n := 0 if f == 0 else (ceili(name.length() * 0.55) if f == 1 else name.length())
+	var shown := name.substr(0, n)
+	var m := KitArt.ramp("mint")
+	var g := KitBuf.new(w, h)
+	var k := KitArt.ink()
+	g.rect(1, 0, w - 2, h, k).rect(0, 1, w, h - 2, k).rect(1, 1, w - 2, h - 2, KitArt.DEEP).rect(1, 1, w - 2, 1, m[1])
+	g.rect(1, 1, 3, h - 2, r[2]).rect(1, 1, 3, 1, r[4])
+	for j in range(3, h - 1, 2):
+		g.tint(4, j, w - 5, 1, KitArt.alpha(m[3], 0.05))
+	g.grid(ARROW, {"X": m[3]}, 7, 5)
+	if shown != "":
+		KitArt.text(g, shown, 13, 4, Color.WHITE)
+	if cursor:
+		g.rect(13 + (KitArt.text_width(shown) + 2 if n > 0 else 0), 4, 4, 7, m[3])
+	elif f < 3:
+		g.rect(13 + (KitArt.text_width(shown) + 2 if n > 0 else 0), 4, 4, 7, m[1])
+	if f >= 2:
+		g.rect(5, 14, w - 7, 1, m[0])
+		hints(g, id, 9, 17)
+	return g
+
+
+static func _round(g: KitBuf, x: int, y: int, hot: bool) -> void:
+	g.rect(x, y, 6, 11, KitArt.ink()).rect(x + 1, y + 3, 4, 7, KitArt.c("red", 2) if hot else KitArt.c("gold", 3))
+	g.rect(x + 1, y + 3, 1, 7, KitArt.c("red", 4) if hot else KitArt.c("gold", 4))
+	g.rect(x + 1, y + 1, 4, 2, Color.WHITE if hot else KitArt.c("orange", 3))
+
+
+static func _chev(g: KitBuf, x: int, y: int) -> void:
+	g.grid(["X..", ".X.", "..X", ".X.", "X.."], {"X": KitArt.c("bone", 3)}, x, y - 2)
+
+
+## The plate's icon row (12 px tall) at x, y: what goes in, an arrow, what comes out.
+static func hints(g: KitBuf, id: String, x: int, y: int) -> void:
+	var k := KitArt.ink()
+	var r := KitCard.tag_ramp(CardModules.tag_of(id))
+	match id:
+		"time_reload":
+			# A timing bar with its gold window -> three hot rounds.
+			g.rect(x, y + 2, 24, 8, k).rect(x + 1, y + 3, 22, 6, KitArt.c("ink", 1)).rect(x + 9, y + 3, 8, 6, KitArt.c("mint", 2)).rect(x + 9, y + 3, 8, 1, KitArt.c("mint", 4))
+			g.rect(x + 17, y + 3, 4, 6, KitArt.c("gold", 3)).rect(x + 17, y + 3, 4, 1, KitArt.c("gold", 4))
+			g.rect(x + 17, y, 4, 12, k).rect(x + 18, y + 1, 2, 10, Color.WHITE)
+			_chev(g, x + 30, y + 5)
+			for i in 3:
+				_round(g, x + 38 + i * 6, y, true)
+		"auto_fire":
+			# A crosshair -> a stream of shots.
+			g.disc(x + 6, y + 6, 6.0, k).disc(x + 6, y + 6, 5.0, KitArt.c("cyan", 3)).disc(x + 6, y + 6, 3.0, KitArt.c("ink", 1))
+			g.rect(x, y + 6, 13, 1, k).rect(x + 6, y, 1, 13, k).rect(x + 5, y + 5, 3, 3, KitArt.c("gold", 4))
+			_chev(g, x + 20, y + 6)
+			for i in 3:
+				g.rect(x + 28 + i * 9, y + 3, 7, 6, k).rect(x + 29 + i * 9, y + 4, 5, 4, KitArt.c("gold", 3))
+				g.rect(x + 29 + i * 9, y + 4, 5, 1, KitArt.c("gold", 4)).rect(x + 29 + i * 9, y + 4, 1, 4, KitArt.c("orange", 3))
+		"infinite_ammo":
+			# Rounds -> infinity.
+			for i in 2:
+				_round(g, x + i * 6, y, false)
+			_chev(g, x + 18, y + 5)
+			g.rect(x + 26, y + 1, 18, 9, k).grid(INF_GRID, {"X": KitArt.c("cyan", 4)}, x + 28, y + 3)
+		_:
+			# The module's icon -> the sign of what it does.
+			var ic := KitCard.icon(id, CardModules.tag_of(id))
+			for j in 12:
+				for i in 16:
+					if ic.filled(i, j + 2):
+						g.put(x + i, y + j, ic.at(i, j + 2))
+			_chev(g, x + 21, y + 5)
+			_sign(g, id, x + 28, y, r)
+
+
+## The small sign after the arrow (12 px tall).
+static func _sign(g: KitBuf, id: String, x: int, y: int, r: Array) -> void:
+	var k := KitArt.ink()
+	match id:
+		"slow_motion":
+			g.grid(HOURGLASS, {"X": r[3], "o": KitArt.c("gold", 4)}, x, y + 2)
+			g.rect(x + 10, y + 3, 9, 1, r[2]).rect(x + 10, y + 7, 6, 1, r[2])
+		"teleport":
+			for i in 2:
+				g.rect(x + i * 12, y + 1, 7, 10, k).rect(x + 1 + i * 12, y + 2, 5, 8, r[3] if i == 1 else KitArt.c("ink", 2))
+			g.rect(x + 8, y + 5, 3, 1, r[4])
+		"booster":
+			var mg := KitArt.ramp("magenta")
+			g.rect(x, y, 9, 12, k).rect(x + 1, y + 1, 7, 10, mg[2]).rect(x + 1, y + 1, 7, 2, mg[3]).rect(x + 4, y + 4, 1, 5, KitArt.c("gold", 4)).rect(x + 2, y + 6, 5, 1, KitArt.c("gold", 4))
+			g.rect(x + 11, y + 2, 7, 9, k).rect(x + 12, y + 3, 5, 7, KitArt.c("bone", 3))
+		"gold":
+			KitCard.sym(g, 0, x, y + 1)
+			g.rect(x + 12, y + 1, 1, 5, Color.WHITE).rect(x + 10, y + 3, 5, 1, Color.WHITE)
+		"lucky_7":
+			KitCard.sym(g, 1, x, y + 1)
+			KitCard.sym(g, 1, x + 10, y + 1)
+		"level_up":
+			for i in 2:
+				g.grid(["...X...", "..XXX..", ".XXXXX.", "XXXXXXX"], {"X": r[3 - i]}, x, y + 2 + i * 5)
+		_:
+			g.rect(x + 3, y + 1, 3, 10, r[3]).rect(x, y + 4, 9, 3, r[3]).rect(x + 4, y + 5, 1, 1, Color.WHITE)
+
+
+# --- the room's hint ---------------------------------------------------------------------------
+
+func _player_at() -> Vector2:
+	if game == null or not is_instance_valid(game.player):
+		return Vector2.INF
+	return Vector2(game.room_at) + (game.player.global_position / CardGame.WORLD_PX).round()
+
+
+func _enemy_at() -> Vector2:
+	var p := _player_at()
+	if p == Vector2.INF:
+		return Vector2.INF
+	var best := Vector2.INF
+	var best_d := INF
+	for e in get_tree().get_nodes_in_group(&"enemy"):
+		var q := Vector2(game.room_at) + ((e as Node2D).global_position / CardGame.WORLD_PX).round()
+		if p.distance_to(q) < best_d:
+			best_d = p.distance_to(q)
+			best = q
+	return best
+
+
+## Where the hint plays (the player; Gold: the nearest enemy); INF: nowhere (no enemy for Gold).
+func _hint_at() -> Vector2:
+	if id == "gold":
+		return _enemy_at()
+	return _player_at()
+
+
+func _draw_hint(f: int, k: int) -> void:
+	var p := _player_at()
+	match id:
+		"time_reload":
+			_reload_ring(p, f, k)
+		"auto_fire":
+			_auto_bracket(p, f, k)
+		"infinite_ammo":
+			_belt(p, f, k)
+		"slow_motion":
+			# The dash ring's ticks, slowing: the hourglass turns over the head.
+			var fill: float = [0.25, 0.5, 0.75, 1.0][f]
+			_ring(p, 17, 8, fill, KitArt.c("violet", 3), f)
+			var hg := KitArt.tex_of("ifx_hourglass", func() -> KitBuf: return KitBuf.new(7, 7).grid(HOURGLASS, {"X": KitArt.c("violet", 3), "o": KitArt.c("gold", 4)}, 0, 0))
+			var at := p + Vector2(-3, -34)
+			if f == 1 or f == 3:
+				draw_set_transform(at + Vector2(3, 3), PI if f == 3 else PI / 2.0, Vector2.ONE)
+				draw_texture(hg, Vector2(-3, -3))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			else:
+				draw_texture(hg, at)
+		"teleport":
+			# A ghost of the player blinks ahead, then back.
+			var dx: int = [10, 22, 30, 30][f]
+			for s: int in [-1, 1]:
+				if (k + (1 if s > 0 else 0)) % 2 == 0 or f == 2:
+					_ghost(p + Vector2(dx * s, 0), KitArt.c("lime", 3), 0.55 if f < 3 else 0.3)
+		"booster":
+			var y: int = [-24, -30, -36, -38][f]
+			var pk := KitArt.tex_of("ifx_pack", InstallFx._pack_buf)
+			draw_texture(pk, p + Vector2(-6, y - 19))
+			if f >= 1:
+				_pop_ring(p + Vector2(0, y - 10), f - 1, Color.WHITE)
+		"gold":
+			var e := _hint_at()
+			var gd := KitArt.ramp("gold")
+			var s: int = [2, 4, 6, 3][f]
+			draw_rect(Rect2(e.x - s, e.y - 10, s * 2 + 1, 1), gd[4] if f != 2 else Color.WHITE)
+			draw_rect(Rect2(e.x, e.y - 10 - s, 1, s * 2 + 1), gd[4] if f != 2 else Color.WHITE)
+			if f >= 1:
+				_pop_ring(e + Vector2(0, -10), f - 1, gd[3])
+		"lucky_7":
+			# A 7 flips over the head.
+			var seven := KitArt.tex_of("ifx_seven", InstallFx._seven_buf)
+			var sx: float = [0.2, 1.0, -1.0, 1.0][f]
+			var c := p + Vector2(0, -42)
+			draw_set_transform(c, 0.0, Vector2(sx, 1.0))
+			draw_texture(seven, Vector2(-9, -9))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			if f == 2:
+				_pop_ring(c, 1, KitArt.c("red", 3))
+
+
+static func _pack_buf() -> KitBuf:
+	var b := KitBuf.new(13, 19)
+	KitCard.big_pack(b, 0, 0)
+	return b
+
+
+static func _seven_buf() -> KitBuf:
+	var b := KitBuf.new(18, 18)
+	KitCard.sym(b, 1, 0, 0, 2)
+	return b
+
+
+## An ellipse of dots round the feet, filled to `head` (0..1) from the top.
+func _ring(p: Vector2, rx: float, ry: float, head: float, col: Color, f: int) -> void:
+	var n := 48
+	for i in n:
+		var fr := float(i) / n
+		var a := -PI / 2.0 + fr * TAU
+		var q := Vector2(roundf(p.x + cos(a) * rx) - 1, roundf(p.y - 1 + sin(a) * ry))
+		draw_rect(Rect2(q + Vector2(0, 1), Vector2(2, 1)), KitArt.alpha(KitArt.ink(), 0.7))
+		draw_rect(Rect2(q, Vector2(2, 1)), col if fr <= head else KitArt.c("ink", 3))
+		if fr <= head and head - fr < 0.06 and f < 3:
+			draw_rect(Rect2(q, Vector2(2, 1)), Color.WHITE)
+
+
+## Time-reload: the ring sweeps round the feet and through its gold window (the mockup's
+## reloadRing): the window flashes white as the head crosses it, then stays lit.
+func _reload_ring(p: Vector2, f: int, k: int) -> void:
+	var n := 64
+	var head: float = [0.1, 0.27, 0.4, 1.0][f]
+	for i in n:
+		var fr := float(i) / n
+		var a := -PI / 2.0 + fr * TAU
+		var q := Vector2(roundf(p.x + cos(a) * 17.0) - 1, roundf(p.y - 1 + sin(a) * 8.0))
+		var win := fr >= 0.31 and fr < 0.46
+		var col: Color = KitArt.c("cyan", 3) if fr <= head else KitArt.c("ink", 3)
+		if fr <= head and head - fr < 0.06 and f < 3:
+			col = Color.WHITE
+		if win:
+			col = Color.WHITE if f == 2 else (KitArt.c("gold", 4 if k % 2 else 3) if f >= 3 else KitArt.c("gold", 1))
+		draw_rect(Rect2(q + Vector2(0, 1), Vector2(2, 1)), KitArt.alpha(KitArt.ink(), 0.7))
+		if win:
+			draw_rect(Rect2(q - Vector2(1, 1), Vector2(4, 3)), KitArt.ink())
+		draw_rect(Rect2(q, Vector2(2, 1)), col)
+		if win:
+			draw_rect(Rect2(q + Vector2(0, -1 + (0 if f == 2 else 1)), Vector2(2, 3 if f == 2 else 1)), col)
+	if f == 3:
+		draw_rect(Rect2(p + Vector2(12, 4), Vector2(3, 1)), Color.WHITE)
+		draw_rect(Rect2(p + Vector2(13, 3), Vector2(1, 3)), KitArt.c("gold", 4))
+
+
+## Four corner brackets round a box at `c`, w x h.
+func _bracket(c: Vector2, w: float, h: float, col: Color, ink := true) -> void:
+	var x := roundf(c.x - w / 2.0)
+	var y := roundf(c.y - h / 2.0)
+	var l := 5.0
+	for q: Array in [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]:
+		var hx: float = q[0] if q[2] > 0 else q[0] - l + 1
+		var vy: float = q[1] if q[3] > 0 else q[1] - l + 1
+		if ink:
+			draw_rect(Rect2(hx - 1, q[1] - 1, l + 2, 3), KitArt.ink())
+			draw_rect(Rect2(q[0] - 1, vy - 1, 3, l + 2), KitArt.ink())
+		draw_rect(Rect2(hx, q[1], l, 1), col)
+		draw_rect(Rect2(q[0], vy, 1, l), col)
+
+
+## Auto-fire: a targeting bracket closes on the player, flies along a dotted line, snaps on the
+## nearest enemy, locks (no enemy: it locks a little ahead of the player).
+func _auto_bracket(p: Vector2, f: int, k: int) -> void:
+	var pc := p + Vector2(0, -10)
+	var t := _enemy_at()
+	t = pc + Vector2(60, -6) if t == Vector2.INF else t + Vector2(0, -7)
+	var cy := KitArt.ramp("cyan")
+	match f:
+		0:
+			_bracket(pc, 22, 26, cy[4])
+		1:
+			var n := int(pc.distance_to(t) / 4.0)
+			for i in n:
+				if (i + k) % 3 != 0:
+					draw_rect(Rect2(pc.lerp(t, float(i) / maxf(1.0, n)).round(), Vector2(2, 1)), cy[2])
+			_bracket(pc.lerp(t, 0.2), 22, 26, KitArt.alpha(cy[3], 0.45), false)
+			_bracket(pc.lerp(t, 0.62), 26, 24, Color.WHITE)
+		2:
+			_bracket(t, 32, 28, Color.WHITE)
+			_pop_ring(t, 1, cy[4])
+		_:
+			_bracket(t, 24, 20, cy[4])
+			draw_rect(Rect2(t + Vector2(-1, -14), Vector2(3, 3)), KitArt.ink())
+			draw_rect(Rect2(t + Vector2(0, -13), Vector2(1, 1)), KitArt.c("gold", 4))
+
+
+func _lem(c: Vector2, th: float) -> Vector2:
+	var s := sin(th)
+	var co := cos(th)
+	var d := 1.0 + s * s
+	return Vector2(roundf(c.x + 11.0 * co / d), roundf(c.y + 15.0 * s * co / d))
+
+
+## Infinite ammo: the rounds row over the head lifts, bends and closes into an infinity belt
+## with gold rounds running round it.
+func _belt(p: Vector2, f: int, k: int) -> void:
+	var c := p + Vector2(0, -30)
+	var n := 44
+	if f == 0:
+		for i in 4:
+			draw_rect(Rect2(p + Vector2(-9 + i * 5 - 1, -28), Vector2(4, 6)), KitArt.ink())
+			draw_rect(Rect2(p + Vector2(-9 + i * 5, -27), Vector2(2, 4)), KitArt.c("gold", 3))
+		return
+	if f == 1:
+		for i in 6:
+			var a := _lem(c, PI * (1.0 - (i + 0.5) / 6.0) * 2.0 - PI / 2.0)
+			var x0 := p.x - 9 + i * 3
+			var q := Vector2(roundf(x0 + (a.x - x0) * 0.6), roundf(p.y - 29 + (a.y - p.y + 29) * 0.6) - (2 if i == 0 or i == 5 else 0))
+			draw_rect(Rect2(q - Vector2(1, 1), Vector2(4, 6)), KitArt.ink())
+			draw_rect(Rect2(q, Vector2(2, 4)), KitArt.c("gold", 3) if i < 4 else Color.WHITE)
+			draw_rect(Rect2(q, Vector2(2, 1)), Color.WHITE)
+		return
+	for i in n:
+		var q := _lem(c, float(i) / n * TAU)
+		draw_rect(Rect2(q - Vector2(1, 1), Vector2(4 if f == 2 else 3, 3)), KitArt.ink())
+	for i in n:
+		var q := _lem(c, float(i) / n * TAU)
+		draw_rect(Rect2(q, Vector2(2 if f == 2 else 1, 1)), Color.WHITE if f == 2 else KitArt.c("cyan", 2))
+	if f == 2:
+		_pop_ring(c, 1, KitArt.c("cyan", 4))
+		return
+	for i in 6:
+		var q := _lem(c, float((i * 7 + k * 2) % n) / n * TAU)
+		draw_rect(Rect2(q - Vector2(1, 1), Vector2(3, 3)), KitArt.ink())
+		draw_rect(Rect2(q + Vector2(0, -1), Vector2(1, 3)), KitArt.c("gold", 3))
+		draw_rect(Rect2(q + Vector2(-1, 0), Vector2(3, 1)), KitArt.c("gold", 3))
+		draw_rect(Rect2(q, Vector2(1, 1)), KitArt.c("gold", 4))
+
+
+## A ring of eight dashes, `f` 0..2 growing.
+func _pop_ring(c: Vector2, f: int, col: Color) -> void:
+	var r := 6.0 + f * 5.0
+	for i in 8:
+		var a := i * TAU / 8.0
+		var q := (c + Vector2(cos(a), sin(a)) * r).round()
+		draw_rect(Rect2(q - Vector2(1, 0), Vector2(2 if i % 2 == 0 else 1, 1 if i % 2 == 0 else 2)), col)
+
+
+## A ghost of the player: a hollow outline its size.
+func _ghost(c: Vector2, col: Color, a: float) -> void:
+	var r := Rect2((c + Vector2(-6, -20)).round(), Vector2(12, 20))
+	draw_rect(r, KitArt.alpha(col, a), false, 1.0)
+	draw_rect(Rect2(r.position + Vector2(3, 4), Vector2(2, 2)), KitArt.alpha(col, a))
+	draw_rect(Rect2(r.position + Vector2(7, 4), Vector2(2, 2)), KitArt.alpha(col, a))
