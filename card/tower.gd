@@ -436,6 +436,17 @@ static func heat_of(state: int, salt: int) -> int:
 	return KitCard.heat_phase(Time.get_ticks_msec(), salt * 5)
 
 
+## M74c: what runs from bay `n`'s widget to its bay for a module in `state`: a prototype's three
+## jumper wires (still), an overclocked module's cooling tubes (12 frames at 8 fps: the coolant
+## flows, the impeller turns, the temp LED blinks; under reduce_flashing frame 0, still).
+static func wires_tex(id: String, state: int, n: int) -> Texture2D:
+	if state <= CardModule.PROTOTYPE:
+		var odd := n % 2
+		return KitArt.tex_of("jumpers|%d" % odd, func() -> KitBuf: return KitStates.jumpers(odd))
+	var f := 0 if SaveGame.reduce_flashing() else posmod(floori(Time.get_ticks_msec() / 125.0) + n * 3, 12)
+	return KitArt.tex_of("tubes|%s|%d" % [id, f], func() -> KitBuf: return KitStates.tubes(id, f))
+
+
 static func _chip_tex(id: String, turn: int, state := 0) -> Texture2D:
 	return KitArt.tex_of("chipfly|%s|%d|%d" % [id, turn, state], func() -> KitBuf:
 		var b := KitCard.chip(id, CardModules.tag_of(id), state)
@@ -521,7 +532,8 @@ func _draw_unit(i: int, t: float) -> void:
 		var old: Dictionary = a["out"]
 		var u := _elapsed(a) / OUT_TIME
 		var old_id: String = old["id"]
-		var off := KitArt.tex_of("off|%s" % old_id, func() -> KitBuf: return KitCard.widget_off(old_id, {}, false))
+		var old_st := int(old.get("state", 0))
+		var off := KitArt.tex_of("off|%s|%d" % [old_id, old_st], func() -> KitBuf: return KitCard.widget_off(old_id, {}, false, old_st))
 		var keep := 1.0 if u < 0.35 else clampf(1.0 - (u - 0.35) / 0.5, 0.0, 1.0)
 		var rows := roundi(KitCard.WH * keep)
 		if rows > 0:
@@ -549,7 +561,9 @@ func _draw_unit(i: int, t: float) -> void:
 		# M74b: its chip is in the mouse's hand or the machine's socket: an empty bay with white
 		# corners, the widget dimmed, no pips.
 		var held_id := m.id
-		draw_texture(KitArt.tex_of("off|%s" % held_id, func() -> KitBuf: return KitCard.widget_off(held_id, {}, false)), Vector2(mount.position))
+		var held_st := m.state
+		draw_texture(KitArt.tex_of("off|%s|%d" % [held_id, held_st], func() -> KitBuf: return KitCard.widget_off(held_id, {}, false, held_st)),
+				Vector2(mount.position))
 		draw_texture(_bay_tex("", "", i, 0, "hl", false), bay_at_px)
 		return
 	var since := _since(i)
@@ -570,6 +584,12 @@ func _draw_unit(i: int, t: float) -> void:
 	var changed := state_flashing(i) and not SaveGame.reduce_flashing()
 	if changed and mark == "":
 		mark = "hl" if int(Time.get_ticks_msec() / 80.0) % 2 == 0 else ""
+	# M74c: a prototype's jumper wires or an overclocked module's cooling tubes take the traces'
+	# place (from the traces' moment of the install), under the bay and its marks; "1.0" keeps
+	# the lit traces.
+	var wires := m.state != CardModule.ONE
+	if wires and (plain or since >= TRACE_AT):
+		draw_texture(wires_tex(m.id, m.state, i), Vector2(KitStates.WIRES_AT + Vector2i(0, wy)))
 	draw_texture(_bay_tex(m.id, m.tag, i, 0, mark, blink, m.state, heat_of(m.state, i)), bay_at_px + Vector2(0, snap))
 	# M74: the state, as pips under the bay (1 orange, 2 mint, 3 gold).
 	var st := m.state
@@ -585,7 +605,7 @@ func _draw_unit(i: int, t: float) -> void:
 			var p := Vector2(bay.position) + Vector2(4 + s * 4, 26) + dir * u + Vector2(0, 16.0 * u * u)
 			draw_rect(Rect2(p.round(), Vector2(2, 2) if u < 0.5 else Vector2(1, 1)), Color.WHITE if s % 2 == 0 else ramp[4])
 	# Its three traces, lighting one after the other from the bay to the mount.
-	for k in 3:
+	for k in (0 if wires else 3):
 		var tx := 67 + 6 + k * 7
 		var ty := wy + 12 - k * 4
 		var up := wy + 16 - ty
@@ -618,7 +638,8 @@ func _draw_unit(i: int, t: float) -> void:
 	var state := m.widget_state()
 	if not plain and since >= SWEEP_AT and since < SWEEP_END:
 		state = KitCard.sweep_state(m.id, state, (since - SWEEP_AT) / (SWEEP_END - SWEEP_AT))
-	var buf := KitCard.widget_off(m.id, state, true) if lose else KitCard.widget(m.id, state, t)
+	var anim := not SaveGame.reduce_flashing()
+	var buf := KitCard.widget_off(m.id, state, true, m.state) if lose else KitCard.widget(m.id, state, t, m.state, anim)
 	while _widgets.size() <= i:
 		_widgets.append(null)
 	if _widgets[i] == null:
@@ -626,6 +647,9 @@ func _draw_unit(i: int, t: float) -> void:
 	else:
 		_widgets[i].update(buf.img)
 	var at := Vector2(mount.position)
+	if m.state >= CardModule.OVERCLOCKED and (plain or since >= BLINK_AT):
+		# M74c: the overclocked widget's ink ring and short shadow.
+		draw_texture(KitArt.tex_of("oc_case", func() -> KitBuf: return KitStates.oc_case()), at - Vector2.ONE)
 	if plain:
 		draw_texture(_widgets[i], at, Color(1, 1, 1, clampf((since - PLAIN_FLY) / (PLAIN_TIME - PLAIN_FLY), 0.0, 1.0)))
 		return
