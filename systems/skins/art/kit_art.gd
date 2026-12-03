@@ -42,6 +42,8 @@ const FRAMES := {
 	# M71c (KitStage): the elite, the boss and its cracked phase-2 body, the key card, the
 	# restore station (frame 2: used), the terminal's cabinet, the glint.
 	"elite": 3, "boss": 3, "boss2": 3, "keycard": 1, "station": 3, "terminal": 2, "fx_glint": 3,
+	# M73 (KitMods): the data cache (closed, open), a loot crate (whole, hit), the champion's crown.
+	"cache": 2, "loot_crate": 2, "crown": 1,
 }
 const NO_OUTLINE: Array[String] = ["fx_muzzle", "fx_spark", "fx_poof", "fx_glint"]
 const ANIM_PLAYER := {"idle": [0, 1], "run": [2, 3, 4, 5], "dash": [6], "hit": [7]}
@@ -267,6 +269,8 @@ static func _draw_sprite(name: String, f: int) -> KitBuf:
 			return p
 	if name in KitStage.NAMES:
 		return KitStage.draw(name, f)
+	if name in KitMods.NAMES:
+		return KitMods.draw(name, f)
 	return KitBuf.new(8, 8).rect(0, 0, 8, 8, Color.MAGENTA)
 
 

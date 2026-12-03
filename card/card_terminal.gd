@@ -6,7 +6,7 @@ extends Node2D
 ## (Tuning.card_term_heal_price, while one is missing), the one module in the socket
 ## (Tuning.card_term_module_price; drawn from RunState.pick_rng among the modules not slotted;
 ## on a full card the swap opens and the bits go when a bay is chosen). DEPLOY leaves for the
-## next stage (this slice has one stage: the run ends there).
+## next stage (M73: after the last one, Tuning.card_stages, the run ends there).
 ## Keys: up / down (W / S) and Enter (Space, E) or 1-5; the mouse hovers and clicks.
 ## Reusable per stage: open() reads the run as it is. The game owns the pause.
 
@@ -260,7 +260,8 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	if not is_open or game == null:
 		return
-	var st := {"bits": game.bits, "rows": rows(), "module": module_state(), "sel": sel, "stage_no": stage_no, "deny": denied()}
+	var st := {"bits": game.bits, "rows": rows(), "module": module_state(), "sel": sel, "stage_no": stage_no, "deny": denied(),
+		"last": stage_no >= Tuning.card_stages}
 	var key_s := str(st) + str(size)
 	if key_s != _key:
 		_key = key_s

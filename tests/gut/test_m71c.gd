@@ -375,7 +375,7 @@ func test_the_reward_is_an_unslotted_module_and_swaps_on_a_full_card() -> void:
 	h.kill(DamageInfo.make(9999.0, &"projectile", &"player", Vector2.ZERO))
 	await wait_physics_frames(120)
 	assert_ne(RunState.pick_rng.state, again.state, "the reward is drawn from pick_rng")
-	assert_true(game.reward in ["anticipation", "time_reload"], "one of the two the card does not hold: %s" % game.reward)
+	assert_true(CardModules.has(game.reward) and not game.card.has(game.reward), "one the card does not hold: %s" % game.reward)
 	# Walking out leaves it there.
 	var side: String = game.room().doors.keys()[0]
 	var back := int(game.room().doors[side])
@@ -500,6 +500,7 @@ func test_terminal_module_on_a_full_card_goes_through_the_swap() -> void:
 
 func test_deploy_ends_the_run_with_its_summary() -> void:
 	await _boot(7, "terminal")
+	game.stage_no = Tuning.card_stages   # M73: the last stage's terminal
 	game.card.slot_in("gold")
 	game.rooms_cleared = 6
 	game.kills = 31

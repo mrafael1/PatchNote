@@ -58,7 +58,12 @@ func _hit() -> DamageInfo:
 
 func test_registry_is_six_sorted_string_ids() -> void:
 	var ids := CardModules.ids()
-	assert_eq(ids, ["anticipation", "booster", "gold", "level_up", "slow_motion", "time_reload"] as Array[String])
+	# M73: thirteen now; the first six are still there, the list still sorted as Strings.
+	for first: String in ["anticipation", "booster", "gold", "level_up", "slow_motion", "time_reload"]:
+		assert_true(first in ids, first)
+	var sorted_ids := ids.duplicate()
+	sorted_ids.sort()
+	assert_eq(ids, sorted_ids)
 	for id in ids:
 		var m := CardModules.make(id)
 		assert_not_null(m, id)
@@ -342,7 +347,7 @@ func test_offer_rhythm_and_never_a_slotted_module() -> void:
 	for i in 30:
 		var o := offers.make(card, i % 4, 5.0 * i, rng)
 		assert_false(card.has(String(o["id"])), "never a slotted module")
-	card = GameCard.new(null, 6)
+	card = GameCard.new(null, CardModules.ids().size())
 	for id in CardModules.ids():
 		card.slot_in(id)
 	assert_eq(offers.make(card, 0, 0.0, rng), {}, "nothing left to offer")

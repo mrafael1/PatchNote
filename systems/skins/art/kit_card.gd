@@ -132,6 +132,8 @@ static func icon(id: String, tag: String) -> KitBuf:
 	var b := KitBuf.new(16, 16)
 	if ICONS.has(id):
 		return b.grid(ICONS[id], {"X": r[3], "x": r[2], "o": r[1], "w": r[4], "W": Color.WHITE, "k": KitArt.ink()}, 0, 1)
+	if KitMods.has(id):
+		return KitMods.icon(id, r)   # M73
 	if id == "gold":
 		b.disc(8, 8, 6.6, r[1]).disc(8, 7.6, 6.2, r[3]).disc(8, 7.6, 4.8, r[2])
 		b.rect(6, 5, 5, 1, Color.WHITE).put(10, 6, Color.WHITE).put(9, 7, Color.WHITE).put(9, 8, Color.WHITE).put(8, 9, Color.WHITE).put(8, 10, Color.WHITE)
@@ -212,7 +214,13 @@ static func widget(id: String, s: Dictionary, t: float) -> KitBuf:
 		"anticipation":
 			_anticipation(g, s, t)
 		_:
-			_plate(g, 0, 0, WW, WH, KitArt.ramp("grey"))
+			if KitMods.has(id):
+				KitMods.widget(g, id, s, t)   # M73: the second batch
+			else:
+				_plate(g, 0, 0, WW, WH, KitArt.ramp("grey"))
+	if bool(s.get("asleep", false)):
+		# M73: a dash-replacing module that does not own the dash key (a newer one does).
+		g.tint(0, 0, WW, WH, KitArt.alpha(KitArt.c("ink", 0), 0.6))
 	return g
 
 
@@ -655,6 +663,8 @@ static func tag_ring(tag: String, r: int) -> KitBuf:
 ## A widget's state `u` (0..1) through its one install sweep: the gauge runs up (and the
 ## booster's empties again), the reel turns, the lamps come on one by one.
 static func sweep_state(id: String, s: Dictionary, u: float) -> Dictionary:
+	if KitMods.has(id):
+		return KitMods.sweep(id, s, u)
 	var o := s.duplicate()
 	var up := sin(u * PI)
 	match id:
@@ -725,7 +735,10 @@ static func swap_panel(lose: Dictionary, gain: Dictionary, pair: bool) -> KitBuf
 		if bool(d.get("dash", false)) or (row == 0 and bool(gain.get("dash", false))) or (row == 1 and bool(lose.get("dash", false))):
 			# The feet ring: what the dash is on this side of the swap.
 			var cells := bool(d.get("dash", false))
-			g.blit(cell_ring(1.0, 0, false) if cells else KitProps.dash_ring(1.0, 0), x, y + 8)
+			var ring := cell_ring(1.0, 0, false) if cells else KitProps.dash_ring(1.0, 0)
+			if cells and String(d.get("id", "")) == "teleport":
+				ring = KitMods.blink_ring(1.0, 0)   # M73: Teleport's ring is the blink's
+			g.blit(ring, x, y + 8)
 			if row == 0:
 				for i in 14:
 					g.rect(x + 4 + i, y + 21 - i, 2, 1, KitArt.c("red", 3))

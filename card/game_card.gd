@@ -9,6 +9,7 @@ signal ejected(index: int, id: String)
 
 var game: CardGame
 var slots: Array[CardModule] = []
+var _seq := 0   ## M73: counts installs (the newest dash-replacing module owns the dash key)
 
 
 func _init(p_game: CardGame = null, count := 0) -> void:
@@ -77,6 +78,8 @@ func slot_in(id: String, index := -1) -> bool:
 	var m := CardModules.make(id)
 	m.game = game
 	m.slot = index
+	_seq += 1
+	m.seq = _seq
 	slots[index] = m
 	if game != null:
 		m.on_slot()
@@ -113,6 +116,17 @@ func dash_replaced() -> bool:
 		if m != null and m.replaces_dash():
 			return true
 	return false
+
+
+## M73: two modules can both take the dash's place (Slow motion, Teleport). The rule: the one
+## slotted LAST owns the dash key; the older one sleeps (its widget dims) until the newer one
+## is ejected. Null when no slotted module replaces the dash.
+func dash_owner() -> CardModule:
+	var best: CardModule = null
+	for m in slots:
+		if m != null and m.replaces_dash() and (best == null or m.seq > best.seq):
+			best = m
+	return best
 
 
 func _dash_lock() -> void:

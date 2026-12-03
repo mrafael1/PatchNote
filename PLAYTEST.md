@@ -1,4 +1,22 @@
-# Next playtest: M72, the sound pass (PLAN 6.93)
+# Next playtest: M73, seven more modules and three stages (PLAN 6.94)
+
+Thirteen modules now; a run is three stages (2 and 3 are copies of stage 1 for now). All numbers are first guesses.
+
+- Any set on the card from the start: `godot --path . -- --inert-save --modules=teleport,crates,champion,timer` (ids: `auto_fire`, `teleport`, `crates`, `swarm`, `champion`, `locked_room`, `timer`, plus the six old ones). F1 in a run still brings the next module as an offer.
+- Start in a later stage: add `--stage=2` or `--stage=3`.
+- **Auto-fire.** The gun shoots the nearest enemy it can see; your trigger is off. Relaxing or boring?
+- **Teleport.** The dash key blinks you toward the mouse and blasts where you left; the ring under you is its cooldown.
+- **Crates.** Shoot them: bits, a heart, or a boot / hand buff for the room.
+- **Swarm.** More enemies, each weaker.
+- **Champion.** One crowned, bigger enemy per room; killing it ranks up the weapon in your hand.
+- **Locked room.** Doors shut until the room is clean, then a cache drops: walk onto it.
+- **Timer.** A small clock by your bits; clear the room before it runs out for bits. Nothing is lost if you do not.
+- With Slow motion and Teleport both slotted, the one slotted last has the dash key; the other's widget dims.
+- New sounds for all of these: `.check/m73/sounds.md`.
+
+One-liners (PLAN 9): which numbers feel wrong? Is the dash-key rule right? Is +1 rank the right Champion reward? Timer with no penalty: OK? Three plain stages a run: OK for now?
+
+# Earlier: M72, the sound pass (PLAN 6.93)
 
 Nobody has heard these sounds yet: they were built from waveforms. You are the first ears.
 

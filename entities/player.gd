@@ -12,6 +12,11 @@ var movement_locked := false
 ## the genre sets these from the session's basics (Unlocks.has_basic).
 var shooting_locked := false
 var dash_locked := false
+## M73 (the Game Card's Auto-fire module): the fire button does nothing (the module fires the
+## weapon in hand); switching and reloading are untouched.
+var fire_locked := false
+## M73 (the Crates module's room buff): the move speed times this.
+var speed_mult := 1.0
 ## Before the session has `health` (owner, M39.2) nothing hurts the player: enemies
 ## reach it and nothing happens.
 var damage_locked := false
@@ -148,7 +153,7 @@ func is_bot() -> bool:
 
 
 func _physics_process(delta: float) -> void:
-	mover.speed = Tuning.player_speed * RunState.rules.player_speed_mult
+	mover.speed = Tuning.player_speed * RunState.rules.player_speed_mult * speed_mult
 	mover.accel = Tuning.player_accel
 	mover.friction = Tuning.player_friction
 	shooter.cooldown = Tuning.shoot_cooldown
@@ -195,7 +200,7 @@ func _physics_process(delta: float) -> void:
 		loadout.select_slot(input.select_slot)   # M46: keys 1-3 (a no-op with one slot)
 	if input.reload_pressed:
 		loadout.press_reload()   # M69a: Survival's hot reload (a no-op unless it is live and reloading)
-	if input.fire:
+	if input.fire and not fire_locked:
 		loadout.try_fire(input.aim_dir)
 	elif RunState.rules.auto_attack and loadout.can_fire():
 		auto_fire()

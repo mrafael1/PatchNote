@@ -34,6 +34,12 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
+## M73: a new stage: the minimap is drawn again.
+func forget_map() -> void:
+	_map_key = ""
+	queue_redraw()
+
+
 func hearts_max() -> int:
 	return roundi(health.max_hp()) if health != null else 0
 

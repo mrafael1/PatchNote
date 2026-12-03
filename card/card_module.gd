@@ -11,6 +11,7 @@ var tag := ""
 var title := ""
 var game: CardGame          ## the run it is slotted in
 var slot := -1              ## its bay, 0..3 (-1: not slotted)
+var seq := 0                ## M73: the order it was slotted in (GameCard.dash_owner)
 
 
 func on_slot() -> void:
@@ -36,6 +37,11 @@ func on_enemy_spawned(_enemy: Node) -> void:
 
 ## The player killed an enemy.
 func on_kill(_enemy: Node, _info: DamageInfo) -> void:
+	pass
+
+
+## M73: an enemy died, whoever killed it (a bomb that blew itself up too).
+func on_enemy_died(_enemy: Node) -> void:
 	pass
 
 

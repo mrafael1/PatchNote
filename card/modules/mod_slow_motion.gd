@@ -35,6 +35,8 @@ func _stop() -> void:
 
 func tick(delta: float) -> void:
 	var want := held or Input.is_action_pressed(&"dash")
+	if game.card.dash_owner() != self:
+		want = false   # M73: a newer dash-replacing module (Teleport) owns the key
 	# A physics tick is 1/60 s of GAME time: while slowed it lasts longer on the clock.
 	var real := delta / (Tuning.card_slow_factor if active else 1.0)
 	if not want:
@@ -57,4 +59,4 @@ func on_kill(_enemy: Node, _info: DamageInfo) -> void:
 
 
 func widget_state() -> Dictionary:
-	return {"fill": meter, "active": active, "key": "S"}
+	return {"fill": meter, "active": active, "key": "S", "asleep": game.card.dash_owner() != self}

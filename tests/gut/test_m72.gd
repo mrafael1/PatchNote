@@ -679,6 +679,7 @@ func test_the_terminal_and_the_ends_are_heard() -> void:
 			break
 	await _frames(1)
 	assert_eq(_n(&"term_buy"), 1)
+	game.stage_no = Tuning.card_stages   # M73: the last stage's terminal ends the run
 	t.buy(t.deploy_index())
 	assert_eq(_n(&"term_deploy"), 1)
 	await _frames(2)
@@ -695,6 +696,67 @@ func test_the_terminal_and_the_ends_are_heard() -> void:
 	await _frames(2)
 	assert_eq(_n(&"run_crash"), 1)
 	assert_eq(_n(&"run_end"), 0)
+
+
+## M73: the second batch of modules: each new moment plays its key.
+func test_the_second_batch_of_modules_is_heard() -> void:
+	await _boot()
+	RunState.invincible = true
+	for id: String in ["teleport", "crates", "champion", "locked_room"]:
+		game.card.slot_in(id)
+	await _tower(Tower.IN_TIME + 0.3)
+	assert_eq(_n(&"inst_done_move"), 1, "MOVE has its chord")
+	var side: String = game.room().doors.keys()[0]
+	game.player.global_position = StageRoom.door_gap(side).get_center() + Vector2(Stage.DIRS[side]) * 20.0
+	await _frames(4)
+	assert_eq(_n(&"room_seal"), 1, "the doors shut")
+	assert_eq(_n(&"champ_spawn"), 1)
+	var tele := game.card.module("teleport")
+	game.player.global_position = StageRoom.middle()
+	assert_true(tele.call(&"blink", Vector2.RIGHT))
+	await _frames(2)
+	assert_eq(_n(&"tele_out"), 1)
+	await _real(0.2)
+	assert_eq(_n(&"tele_in"), 1)
+	assert_gte(_n(&"blast"), 1, "the blast where the player left")
+	var crates := game.card.module("crates")
+	var list: Array = crates.call(&"crates_of", game.room())
+	assert_gt(list.size(), 0)
+	list[0][2] = "feet"
+	crates.call(&"break_crate", (crates.call(&"standing") as Array)[0])
+	await _frames(2)
+	assert_eq(_n(&"crate_break"), 1)
+	assert_eq(_n(&"crate_buff"), 1)
+	await _kill_all()
+	await _frames(2)
+	assert_eq(_n(&"champ_kill"), 1, "the bounty")
+	var locked := game.card.module("locked_room")
+	assert_true(locked.call(&"cache_waits"))
+	(locked.get(&"_cache") as CardCache).time_shift = 1000
+	assert_true(locked.call(&"open_cache"))
+	await _frames(2)
+	assert_eq(_n(&"cache_open"), 1)
+	# The timer: one room beaten, one passed.
+	for i in game.card.size():
+		game.card.eject(i)
+	game.card.slot_in("timer")
+	var timer := game.card.module("timer")
+	for round_n in 2:
+		var next := -1
+		for r in game.stage.rooms:
+			if r.kind == StageRoom.NORMAL and not r.cleared:
+				next = r.index
+				break
+		game.enter_room(next, "")
+		await _frames(4)
+		assert_true(bool(timer.get(&"running")))
+		if round_n == 1:
+			timer.set(&"left", 0.01)
+			await _frames(3)
+			assert_eq(_n(&"timer_over"), 1)
+		await _kill_all()
+		await _frames(2)
+	assert_eq(_n(&"timer_beat"), 1)
 
 
 func test_the_volume_keys_turn_the_master_bus_and_m_mutes() -> void:

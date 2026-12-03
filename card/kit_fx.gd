@@ -8,6 +8,7 @@ const PX := 3.0
 var frames: Array[Texture2D] = []
 var fps := 16.0
 var centered := true
+var drift := Vector2.ZERO    ## M73: world px a second it moves (a rising icon)
 var _age := 0.0
 
 
@@ -34,6 +35,31 @@ static func blast(parent: Node, at: Vector2, radius: float) -> KitFx:
 	for f in 4:
 		fx.frames.append(KitArt.tex_of("blast|%d|%d" % [r, f], func() -> KitBuf: return _blast_buf(r, f)))
 	fx.fps = 14.0
+	fx.position = at.round()
+	fx.z_index = 20
+	parent.add_child(fx)
+	return fx
+
+
+## M73: a small ring of `r` art px in a ramp's colours (a teleport's landing), four frames.
+static func ring(parent: Node, at: Vector2, r: int, ramp_name: String) -> KitFx:
+	var fx := KitFx.new()
+	for f in 4:
+		fx.frames.append(KitArt.tex_of("ringfx|%s|%d|%d" % [ramp_name, r, f], func() -> KitBuf: return KitMods.ring_burst(r, f, ramp_name)))
+	fx.fps = 16.0
+	fx.position = at.round()
+	fx.z_index = 20
+	parent.add_child(fx)
+	return fx
+
+
+## M73: one picture rising from a point for `seconds` (a crate's buff icon).
+static func rise(parent: Node, tex: Texture2D, at: Vector2, seconds := 0.7) -> KitFx:
+	var fx := KitFx.new()
+	fx.fps = 10.0
+	for i in maxi(1, roundi(seconds * fx.fps)):
+		fx.frames.append(tex)
+	fx.drift = Vector2(0, -42)
 	fx.position = at.round()
 	fx.z_index = 20
 	parent.add_child(fx)
@@ -69,6 +95,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_age += delta
+	position += drift * delta
 	if int(_age * fps) >= frames.size():
 		queue_free()
 		return
