@@ -194,6 +194,10 @@ func _draw() -> void:
 		return
 	var size := tex.get_size() * px
 	if mode == &"shot":
+		# M74f: a big round (Time-reload overclocked, the revolver's dead-eye) is drawn bigger.
+		var body := get_parent()
+		if body != null and body.has_meta(&"card_big"):
+			size = (size * float(body.get_meta(&"card_big"))).round()
 		draw_texture_rect(tex, Rect2(-size / 2.0, size), false)
 		return
 	var at := Vector2(-roundf(size.x / 2.0), ground - size.y + px - lift * px)

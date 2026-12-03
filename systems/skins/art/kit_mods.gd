@@ -364,6 +364,10 @@ static func _timer(g: KitBuf, s: Dictionary, t: float) -> void:
 		if lit:
 			g.rect(5 + i * 5, 36, 2, 1, gd[4] if won else v[4])
 	g.rect(59, 36, 2, 2, KitArt.c("grey", 1))
+	if bool(s.get("stamp", false)):
+		# M74f: a par beaten: a mint PAR stamp across the screen (the module blinks it).
+		g.rect(10, 15, 44, 15, k).rect(11, 16, 42, 13, KitArt.c("mint", 3)).rect(11, 16, 42, 1, KitArt.c("mint", 4))
+		KitArt.text(g, "PAR", 21, 18, Color.WHITE, false, null, KitArt.c("mint", 1))
 
 
 # --- in the room -------------------------------------------------------------------------------
@@ -524,6 +528,17 @@ static func core_item(f: int) -> KitBuf:
 
 ## M74e: the "LVL UP" a level pops over the player's head: the small font in gold-white with an
 ## ink outline (so it reads on any floor).
+## M74f: the MAX beat (a gun reached rank 6 and its new mechanic): white-gold letters on a gold
+## plate.
+static func lvl_max_text() -> KitBuf:
+	var s := "MAX"
+	var w := KitArt.text_width(s) + 8
+	var g := KitBuf.new(w, 15)
+	g.rect(0, 0, w, 15, KitArt.c("gold", 2)).rect(1, 1, w - 2, 1, KitArt.c("gold", 4)).rect(1, 13, w - 2, 1, KitArt.c("orange", 1))
+	KitArt.text(g, s, 4, 3, Color.WHITE, false, null, KitArt.c("orange", 1))
+	return g.outlined(KitArt.ink())
+
+
 static func lvl_up_text() -> KitBuf:
 	var s := "LVL UP"
 	var g := KitBuf.new(KitArt.text_width(s) + 4, 13)

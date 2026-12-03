@@ -6,6 +6,8 @@ extends CardModule
 ## Ejected: rooms come in at their own count again; what the kills gave stays.
 ## M74 states: PROTOTYPE as above; 1.0 the extra enemies pay double bits; OVERCLOCKED an extra
 ## enemy pops in a small blast when it dies (Tuning.card_swarm_blast_*: it hurts enemies only).
+## M74f: each extra arrives through a short beat from this widget (CardGame.transform_fx): a
+## ghost until the spark lands, inactive for that half second.
 
 const META := &"card_swarm"
 const EXTRA := &"card_swarm_extra"   ## an enemy this module added
@@ -86,6 +88,10 @@ func on_enemy_spawned(enemy: Node) -> void:
 	var h := Component.find(enemy, Health) as Health
 	if h != null:
 		h.base_max_hp = maxf(1.0, roundf(h.base_max_hp * Tuning.card_swarm_hp))
+	if enemy.has_meta(EXTRA):
+		# M74f: an extra comes in as a ghost; a spark from the widget makes it real (it is
+		# inactive for that half second).
+		game.transform_fx(self, enemy, true)
 
 
 func widget_state() -> Dictionary:

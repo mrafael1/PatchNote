@@ -193,7 +193,7 @@ func test_the_weapon_cards_show_their_rank_without_level_up() -> void:
 	assert_null(game.card.module("level_up"))
 	var c := game.tower.card(0)
 	assert_eq(int(c["rank"]), 1)
-	assert_eq(int(c["pips"]), Tuning.card_rank_cap, "every rank cell is drawn")
+	assert_eq(int(c["pips"]), 0, "M74f (owner): no rank cells without Level-up at rank 1")
 	var one := KitTower.weapon_card("pistol", true, 1, 1, 6, 6, false, 5).img.get_data()
 	var two := KitTower.weapon_card("pistol", true, 1, 2, 6, 6, false, 5).img.get_data()
 	assert_ne(one, two, "the rank shows on the card")

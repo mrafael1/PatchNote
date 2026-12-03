@@ -4,12 +4,15 @@ extends Node2D
 ## small reel turns for SPIN seconds and stops on the result; the symbol then flies to where it
 ## applies (bits to the count, a heart to the hearts, a seven to the weapon card; a skull cracks
 ## and falls) with a small number ("+3"). A seven or a gem holds a moment longer, a size up.
+## M74f: a seven's number ("+77", "+154" overclocked) is twice the size, gold, and stays
+## SEVEN_LABEL times as long as the other numbers (it outlives the symbol's flight, then fades).
 ## Art px, in the art frame; real time; never blocks. Pure show: the reward was already given.
 
 const SPIN := 0.4
 const HOLD := 0.1
 const HOLD_RARE := 0.22
 const FLY := 0.3
+const SEVEN_LABEL := 1.5
 
 var at := Vector2.ZERO       ## over the corpse
 var to := Vector2.ZERO       ## where the symbol goes (unused for a skull)
@@ -37,6 +40,11 @@ func total() -> float:
 	return SPIN + (HOLD_RARE if rare() else HOLD) + FLY
 
 
+## When the node goes: the symbol's end, or later for a seven's number.
+func end_time() -> float:
+	return SPIN + (total() - SPIN) * (SEVEN_LABEL if sym == 1 and label != "" else 1.0)
+
+
 ## "spin", "hold", "fly", "" (over).
 func phase() -> String:
 	var t := since()
@@ -58,7 +66,7 @@ func sym_at() -> Vector2:
 
 
 func _process(_delta: float) -> void:
-	if phase() == "":
+	if since() >= end_time():
 		queue_free()
 	queue_redraw()
 
@@ -75,9 +83,11 @@ func _sym_tex(k: int, s: int, cracked := false) -> Texture2D:
 
 func _draw() -> void:
 	var ph := phase()
-	if ph == "":
-		return
 	var t := since()
+	if ph == "":
+		if sym == 1 and t < end_time():
+			_draw_label(t)
+		return
 	var plain := SaveGame.reduce_flashing()
 	if ph == "spin":
 		# The little reel: a window, its symbols changing.
@@ -94,8 +104,22 @@ func _draw() -> void:
 	var u := clampf((t - (total() - FLY)) / FLY, 0.0, 1.0)
 	var tex2 := _sym_tex(sym, big, sym == 4 and ph == "fly")
 	draw_texture(tex2, sym_at() - (tex2.get_size() / 2.0).floor(), Color(1, 1, 1, 1.0 - u if sym == 4 else 1.0))
-	if label != "":
-		var lt := KitArt.tex_of("reellabel|" + label, func() -> KitBuf:
-			return KitArt.text_buf(label, KitArt.c("gold", 4), false, null, KitArt.ink()))
-		var up := roundf(clampf((t - SPIN) / 0.3, 0.0, 1.0) * 6.0)
-		draw_texture(lt, at + Vector2(-roundf(lt.get_width() / 2.0), -30.0 - up))
+	_draw_label(t)
+
+
+func _draw_label(t: float) -> void:
+	if label == "" or t < SPIN:
+		return
+	var up := roundf(clampf((t - SPIN) / 0.3, 0.0, 1.0) * 6.0)
+	if sym == 1:
+		# M74f: the seven's number: twice the size, gold on an orange shadow, and it lasts.
+		var txt := label
+		var big := KitArt.tex_of("reelseven|" + txt, func() -> KitBuf:
+			return KitArt.text_buf(txt, KitArt.c("gold", 4), false, null, KitArt.c("orange", 1)).outlined(KitArt.ink()))
+		var sz := big.get_size() * 2.0
+		var a := clampf((end_time() - t) / 0.3, 0.0, 1.0)
+		draw_texture_rect(big, Rect2(at + Vector2(-roundf(sz.x / 2.0), -38.0 - up - roundf(sz.y / 2.0)), sz), false, Color(1, 1, 1, a))
+		return
+	var lt := KitArt.tex_of("reellabel|" + label, func() -> KitBuf:
+		return KitArt.text_buf(label, KitArt.c("gold", 4), false, null, KitArt.ink()))
+	draw_texture(lt, at + Vector2(-roundf(lt.get_width() / 2.0), -30.0 - up))

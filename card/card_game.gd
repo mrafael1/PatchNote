@@ -608,6 +608,9 @@ func _process(delta: float) -> void:
 		elif owner != null and owner.id == "teleport":
 			kit.ring = &"blink"
 			kit.ring_v = float(owner.call(&"ready"))
+	# M74f: the Crates buffs running, under the hearts.
+	var crates := card.module("crates")
+	hud.buffs = crates.call(&"active_buffs") if crates != null else []
 	var slow_now := card.module("slow_motion")
 	slow_veil.on = slow_now != null and bool(slow_now.get(&"active"))
 	slow_veil.meter = float(slow_now.get(&"meter")) if slow_now != null else 1.0
@@ -624,7 +627,10 @@ func _process(delta: float) -> void:
 		v.near = near_drop >= 0 and String(dropped[near_drop]["id"]) == v.id and not offer_near()
 	if not offer.is_empty():
 		offer_view.near = offer_near()
-		offer_view.full = panels.mode == &"swap"
+		var full := panels.mode == &"swap"
+		if full and not offer_view.full:
+			perch.say(CardOffers.FULL, KitArt.BLOB_THINKING)   # M74f: from the ledge
+		offer_view.full = full
 	tower.preview = String(offer["id"]) if offer_near() else ""
 	if terminal.is_open and terminal.sel == terminal.module_index() and terminal.module_id != "" and not terminal.module_sold:
 		tower.preview = terminal.module_id
@@ -653,15 +659,15 @@ func _process(delta: float) -> void:
 			kit.ammo_pos = clampf(w.reload_ticks / total, 0.0, 1.0)
 		if endless:
 			# M74 (Infinite ammo): no rounds row and no reload ring. With Time-reload too, the
-			# ring is R's timing ring, turning.
+			# ring turns by itself (M74f: each full turn is a perfect reload), its gold cue at the end.
 			kit.ammo_max = 0
 			var combo := card.module("time_reload")
 			if combo != null and w != null:
 				kit.ammo_max = maxi(1, w.magazine())
 				kit.ammo_frac = float(combo.call(&"ring_pos"))
 				kit.ammo_pos = kit.ammo_frac
-				kit.ammo_from = Tuning.card_combo_gold_from
-				kit.ammo_to = Tuning.card_combo_gold_to
+				kit.ammo_from = Tuning.card_combo_cue_from
+				kit.ammo_to = 1.0
 				kit.ammo_jam = false
 	_ease_install_slow()
 	update_hover()
@@ -788,7 +794,7 @@ func assist_shots(delta: float) -> int:
 			var mover := Component.find(foe, Mover) as Mover
 			if mover != null and mover.is_airborne():
 				continue
-			var box := kit.body_rect().grow(Tuning.card_shot_grace)
+			var box := kit.body_rect().grow(Tuning.card_shot_grace + float(shot.get_meta(&"card_grace", 0.0)))
 			box.position += foe.global_position
 			var t := _segment_enters(a, b, box)
 			if t >= 0.0 and t < best_t:
@@ -854,16 +860,19 @@ func _offer_tile() -> Vector2i:
 	return best
 
 
-## The mascot hops in with an offer ({}: it goes back to its ledge).
+## An offer on the floor ({}: none). M74f (owner): the mascot stays parked on its ledge at the
+## bottom left; it says the offer's line from there instead of hopping into the room.
 func _show_offer(o: Dictionary) -> void:
 	offer = o
 	if panels != null and panels.mode == &"swap":
 		close_swap()
-	perch.away = not o.is_empty()
+	perch.away = false
 	perch.queue_redraw()
 	if o.is_empty():
 		offer_view.show_offer({})
 		return
+	if String(o.get("line", "")) != "":
+		perch.say(String(o["line"]))
 	var t := _offer_tile()
 	offer_spot = StageRoom.tile_center(t.x, t.y)
 	offer_view.position = Vector2(room_at) + (offer_spot / WORLD_PX).round()
@@ -1238,7 +1247,7 @@ func ask_replace(id: StringName, take: Callable) -> void:
 	_pick_held = 0
 	RunState.set_pause(&"card_pick", true)
 	panels.open_replace({"title": String(id).capitalize(), "kind": "new", "gun": String(id), "rank": 1, "from": 0,
-		"pips": Tuning.card_rank_cap, "mag": mag_of(id)})
+		"pips": Tuning.card_rank_cells if card.module("level_up") != null else 0, "open": cells_open(), "mag": mag_of(id)})
 	tower.replace_on = true
 	tower.hot_opt = -1
 
@@ -1744,7 +1753,10 @@ func upgrade_bay(i: int) -> int:
 ## (`score`: a Callable giving a result's worth); 1.0 also no dud (`dud`: the result that is one,
 ## null: the draw has none; it is rolled again); OVERCLOCKED the result is `jackpot` (the first
 ## roll is still drawn: the stream stays in step).
-func luck_roll(rng: RandomNumberGenerator, roll: Callable, score: Callable, jackpot: Variant, dud: Variant = null) -> Variant:
+## M74f: `at` (world px; INF: none) is where the draw happens: when Lucky 7 made it better a
+## small red "7" flips and pops there (LuckyPop), besides its widget's blink.
+func luck_roll(rng: RandomNumberGenerator, roll: Callable, score: Callable, jackpot: Variant, dud: Variant = null,
+		at := Vector2.INF) -> Variant:
 	luck_draws += 1
 	var got: Variant = roll.call(rng)
 	var lucky := card.module("lucky_7") if card != null else null
@@ -1767,14 +1779,30 @@ func luck_roll(rng: RandomNumberGenerator, roll: Callable, score: Callable, jack
 	if float(score.call(best)) > float(score.call(got)):
 		luck_improved += 1
 		lucky.call(&"on_improved")
+		if at != Vector2.INF:
+			lucky_pop(at)
 	return best
+
+
+## M74f: Lucky 7 made a draw better at `at` (world px): a small red "7" flips, pops and fades
+## there (LuckyPop.LIFE). Never stops anything.
+func lucky_pop(at: Vector2) -> LuckyPop:
+	var pop := LuckyPop.new()
+	pop.position = Vector2(room_at) + (at / WORLD_PX).round()
+	_ui.add_child(pop)
+	return pop
 
 
 ## Level-up gave a level: a pop flies from its widget (bay `bay`) to weapon card `slot` and that
 ## card's new rank cell flashes (`slot` < 0: a heart or damage, the hearts row pops). Under
-## reduce_flashing: no fly, the cell just changes.
-func level_fx(bay: int, slot: int) -> void:
-	level_beat()
+## reduce_flashing: no fly, the cell just changes. M74f: `top`: the gun reached rank 6 (its new
+## mechanic): the beat is the gold "MAX" one.
+func level_fx(bay: int, slot: int, top := false) -> void:
+	var beat := level_beat()
+	if beat != null and top:
+		beat.max_rank = true
+	if beat != null and slot >= 0 and slot < loadout().slots.size():
+		beat.gun = String(loadout().slots[slot].def.id)   # M74f (owner): the ranked gun's icon
 	if slot < 0:
 		hud.queue_redraw()
 		return
@@ -2045,6 +2073,73 @@ func room_sealed() -> bool:
 	return not _sealed.is_empty()
 
 
+## M74f: the Timer's par beaten: `bits` are added now (and counted as found), and the beat plays
+## over the player (ParPop: the stamp `text`, the coins flying to the bits counter).
+func par_fx(n: int, text: String) -> ParPop:
+	bits += n
+	bits_found += n
+	if not is_instance_valid(player):
+		return null
+	var pop := ParPop.new()
+	pop.name = "ParPop"
+	pop.text = text
+	pop.coins = n
+	pop.position = player_art()
+	pop.to = hud.position + Vector2(hud.bits_at()) + Vector2(8, 5) - pop.position
+	_ui.add_child(pop)
+	return pop
+
+
+## M74f: Swarm / Champion turn `enemy` (module `m`): a spark from the module's widget to it, then
+## a quick flash (TransformFx); the enemy is inactive meanwhile. `on_arrive` runs as the spark
+## lands, with the enemy (at once under reduce_flashing, where no beat plays). `ghost`: a Swarm extra, faint until
+## then. Returns the beat (null: none).
+func transform_fx(m: CardModule, enemy: Node, ghost: bool, on_arrive := Callable()) -> TransformFx:
+	if SaveGame.reduce_flashing() or not (enemy is Node2D) or m == null or m.slot < 0 or terminal.is_open:
+		if on_arrive.is_valid():
+			on_arrive.call(enemy)
+		return null
+	var fx := TransformFx.new()
+	fx.name = "TransformFx"
+	fx.game = self
+	fx.enemy = enemy as Node2D
+	fx.from = Vector2(KitTower.mount_rect(m.slot).get_center())
+	fx.ramp = String(KitStates.COLOUR.get(m.id, "red"))
+	fx.ghost = ghost
+	fx.on_arrive = on_arrive
+	_ui.add_child(fx)
+	return fx
+
+
+## M74f: the rank cells a weapon card may light: the Level-up state's cap, 1 without Level-up.
+func cells_open() -> int:
+	if card == null or card.module("level_up") == null or not is_instance_valid(player):
+		return 1
+	return loadout().rank_cap
+
+
+## M74f: shot `p` made bigger by `scale` (its drawn sprite: KitActor reads the meta; its hit box
+## against the drawn enemies: assist_shots' grace grows by the sprite's extra half) and its
+## damage times `mult`. Time-reload overclocked's hot rounds, the revolver's dead-eye.
+func big_shot(p: Node2D, scale: float, mult: float) -> void:
+	p.set(&"size", float(p.get(&"size")) * scale)
+	p.set(&"damage", float(p.get(&"damage")) * mult)
+	var big := float(p.get_meta(&"card_big", 1.0)) * scale
+	p.set_meta(&"card_big", big)
+	p.set_meta(&"card_grace", KitArt.size("bullet").y * WORLD_PX / 2.0 * (big - 1.0))
+
+
+## M74f: Infinite ammo + Time-reload: the ring completed a turn (a perfect reload by itself): a
+## small tick over the player. Nothing under reduce_flashing.
+func combo_tick() -> void:
+	if SaveGame.reduce_flashing() or not is_instance_valid(player):
+		return
+	KitFx.play(world, "fx_glint", player.global_position + Vector2(0, -66), 14.0)
+	var kit := player.get_node_or_null(^"Kit") as KitActor
+	if kit != null:
+		kit.flash_row()
+
+
 ## Teleport: a lime ring and a glint where the player lands (the blast where they left is the
 ## bomb's own). Nothing under reduce_flashing.
 func blink_fx(_from: Vector2, to: Vector2) -> void:
@@ -2173,8 +2268,16 @@ func _on_shot(projectile: Node) -> void:
 	var p := projectile as Node2D
 	# M74: the bullet mods of the gun that fired it (the Booster's cards) shape the shot.
 	var fired_by: Variant = p.get(&"weapon_id")
+	var gun: Weapon = null
 	if fired_by != null and StringName(fired_by) != &"":
-		CardBullets.apply(loadout().held(StringName(fired_by)), p)
+		gun = loadout().held(StringName(fired_by))
+		CardBullets.apply(gun, p)
+	# M74f: Time-reload overclocked makes a hot round a big one; the revolver's rank-6 dead-eye.
+	if p.get(&"hot") == true:
+		var tr := card.module("time_reload")
+		if tr != null and bool(tr.call(&"big_rounds")):
+			big_shot(p, Tuning.card_big_round_scale, Tuning.card_big_round_damage)
+	CardRankSix.on_shot(self, gun, p)
 	# The shot enters the tree deferred (RunState.spawn), so its rotation is not set yet: read
 	# the direction from its velocity.
 	var vel: Variant = p.get(&"velocity")

@@ -7,6 +7,8 @@ extends Node2D
 
 const HEARTS_AT := Vector2i(9, 9)
 const MAP_MARGIN := Vector2i(21, 9)   ## from the view's top-right, clear of the wall corner
+const BUFF_STEP := 24                 ## M74f: art px from one buff's icon to the next
+const BUFF_BAR := 12                  ## ...its timer bar's length (art px)
 
 var view_w := 432                     ## the room's width in art px (the game sets it)
 var health: Health
@@ -17,6 +19,8 @@ var bits := 0
 ## locked door was tried, pops when the card lands in it), the boss's bar at the top of the view
 ## (`boss_frac` < 0: no bar), the hearts filling one by one at the restore station.
 var key := false
+## M74f: the Crates buffs running now, under the hearts: [[kind, seconds left, 0..1 left]].
+var buffs: Array = []
 var boss_frac := -1.0
 var boss_mark := 0.5
 var _want_until := 0
@@ -96,6 +100,11 @@ func hearts_drawn() -> int:
 	return mini(have, _refill_from + int(since / 110.0))
 
 
+## M74f: where buff `i`'s icon sits (art px, its top-left): a row under the hearts.
+func buff_at(i: int) -> Vector2i:
+	return Vector2i(HEARTS_AT.x + i * BUFF_STEP, HEARTS_AT.y + 13)
+
+
 func boss_bar_shown() -> bool:
 	return boss_frac >= 0.0
 
@@ -140,6 +149,8 @@ func _draw() -> void:
 	if not calm and now - _key_pop < 300:
 		var gf := mini(2, int((now - _key_pop) / 100.0))
 		draw_texture(KitArt.tex("fx_glint", gf), Vector2(key_at()) + Vector2(12, -2))
+	for i in buffs.size():
+		_draw_buff(i, buffs[i] as Array, calm)
 	if boss_frac >= 0.0:
 		var filled := clampi(ceili(boss_frac * 224.0), 0, 224)
 		var mark := roundi(boss_mark * 224.0) if boss_frac > boss_mark else 0
@@ -169,3 +180,22 @@ func _draw() -> void:
 	if _tick % 4 >= 2:   # the current room's ring blinks gold / white
 		var p := Vector2(KitProps.minimap_cell(stage.rooms[current].cell)) + at
 		draw_rect(Rect2(p - Vector2.ONE, Vector2(KitProps.MAP_CW + 2, KitProps.MAP_CH + 2)), Color.WHITE, false, 1.0)
+
+
+## M74f: one Crates buff under the hearts: its icon and a bar of its time left (mint; red and
+## blinking in its last 3 seconds, steady under reduce_flashing).
+func _draw_buff(i: int, b: Array, calm: bool) -> void:
+	var kind := String(b[0])
+	var left := float(b[1])
+	var frac := clampf(float(b[2]), 0.0, 1.0)
+	var at := Vector2(buff_at(i))
+	draw_texture(KitArt.tex_of("buff|%s" % kind, func() -> KitBuf: return KitMods.buff_buf(kind)), at)
+	var low := left <= 3.0
+	if low and not calm and _tick % 2 == 1:
+		return
+	var bar := Rect2(at + Vector2(10, 2), Vector2(BUFF_BAR + 2, 4))
+	draw_rect(bar, KitArt.ink())
+	draw_rect(Rect2(bar.position + Vector2.ONE, Vector2(BUFF_BAR, 2)), KitArt.c("ink", 1))
+	var fill := maxf(1.0, roundf(frac * BUFF_BAR))
+	draw_rect(Rect2(bar.position + Vector2.ONE, Vector2(fill, 2)), KitArt.c("red", 4) if low else KitArt.c("mint", 3))
+	draw_rect(Rect2(bar.position + Vector2.ONE, Vector2(fill, 1)), KitArt.c("red", 4) if low else KitArt.c("mint", 4))

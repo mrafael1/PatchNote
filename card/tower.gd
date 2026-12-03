@@ -193,7 +193,13 @@ func card(i: int) -> Dictionary:
 	var mods: Array = []
 	for m in w.card_mods:
 		mods.append([String(m["id"]), bool(m["gold"])])
-	return {"id": String(w.def.id), "active": i == loadout.active, "rank": w.rank, "pips": maxi(cap, w.rank), "maxed": w.rank >= cap,
+	# M74f: six cells; the ones past the Level-up state's cap are locked; a rank a gun already has
+	# always shows. Owner: no cells at all unless Level-up is slotted or the gun was ranked up.
+	var leveling := game_card != null and game_card.module("level_up") != null
+	var open := cap if leveling else 1
+	var pips := maxi(Tuning.card_rank_cells, w.rank) if leveling or w.rank > 1 else 0
+	return {"id": String(w.def.id), "active": i == loadout.active, "rank": w.rank, "pips": pips,
+		"open": maxi(open, w.rank), "maxed": w.rank >= cap, "six": CardRankSix.has(w),
 		"rounds": w.mag_left if w.has_magazine() else 0, "max_rounds": w.magazine(), "mods": mods, "endless": w.card_endless}
 
 
@@ -372,8 +378,13 @@ func _draw_weapons(t: float) -> void:
 			var bob := active and (int(t * 2.0) % 2) == 1
 			var pips: int = c["pips"]
 			var maxed: bool = c["maxed"]
-			var tex := KitArt.tex_of("card|%s|%d|%d|%d|%d|%d|%d|%d|%d" % [id, int(active), i, int(c["rank"]), int(bob), rounds, max_rounds, pips, int(maxed)], func() -> KitBuf:
-				return KitTower.weapon_card(id, active, i + 1, int(c["rank"]), rounds, max_rounds, bob, pips, maxed))
+			var open: int = c["open"]
+			var six: bool = c["six"]
+			if bool(c.get("endless", false)):
+				rounds = 0   # M74f: the infinity mark alone in the tray, no rounds under it
+				max_rounds = 0
+			var tex := KitArt.tex_of("card|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d" % [id, int(active), i, int(c["rank"]), int(bob), rounds, max_rounds, pips, int(maxed), open, int(six)], func() -> KitBuf:
+				return KitTower.weapon_card(id, active, i + 1, int(c["rank"]), rounds, max_rounds, bob, pips, maxed, true, open, six))
 			var at := Vector2(KitTower.CARD_X[i] - KitTower.CARD_PAD.x, KitTower.CARD_Y - KitTower.CARD_PAD.y)
 			draw_texture(tex, at)
 			var face := at + Vector2(KitTower.CARD_PAD.x, KitTower.CARD_PAD.y + (0 if active else 2))
@@ -388,9 +399,9 @@ func _draw_weapons(t: float) -> void:
 				# M74 (Infinite ammo): the tray shows the infinity mark, not a count.
 				draw_texture(KitArt.tex_of("endless_tray", func() -> KitBuf: return KitCard.endless_tray()), face + Vector2(4, KitTower.CARD_H - 12),
 						Color.WHITE if active else Color(1, 1, 1, 0.7))
-			if rank_flashing(i) and int(c["rank"]) > 0 and int(Time.get_ticks_msec() / 60.0) % 2 == 0:
-				# M74: the rank cell Level-up just gave blinks.
-				var pw := 9 if pips <= 3 else 7
+			if rank_flashing(i) and pips > 0 and int(c["rank"]) > 0 and int(Time.get_ticks_msec() / 60.0) % 2 == 0:
+				# M74: the rank cell Level-up just gave blinks (M74f: the card's own cell width).
+				var pw := KitTower.pip_w(pips)
 				draw_rect(Rect2(face + Vector2(5 + (int(c["rank"]) - 1) * pw, KitTower.CARD_H - 26 + 8), Vector2(pw - 3, 3)), Color.WHITE)
 			if rank_flashing(i):
 				_hot = true

@@ -329,6 +329,9 @@ func test_lucky_7_changes_the_other_modules_draws() -> void:
 	for i in 200:
 		assert_ne(int(gold.call(&"spin")), 4, "1.0: no skull")
 	lucky.upgrade()
+	# M74f: a prototype Gold has no seven: its jackpot is the gem.
+	assert_eq(int(gold.call(&"spin")), 2, "overclocked on a prototype reel: the gem")
+	gold.upgrade()
 	bits = game.bits
 	var rank := game.loadout().current().rank
 	for i in 5:
@@ -361,12 +364,11 @@ func test_gold_loses_its_skulls_as_it_goes_up() -> void:
 		assert_eq(total, 100, "the strip stays 100")
 		m.upgrade()
 	assert_eq(skulls, [Tuning.card_gold_skull, Tuning.card_gold_skull_1, Tuning.card_gold_skull_2] as Array[int])
-	assert_true(skulls[0] > skulls[1] and skulls[1] > skulls[2] and skulls[2] == 0)
-	for i in 300:
-		assert_ne(int(m.call(&"spin")), 4, "overclocked: no skull")
+	# M74f: overclocked keeps 1.0's skulls (its seven is amplified instead: test_m74f).
+	assert_true(skulls[0] > skulls[1] and skulls[1] == skulls[2] and skulls[2] == 10)
 
 
-func test_time_reload_hot_rounds_grow_and_the_overclocked_one_makes_a_wave() -> void:
+func test_time_reload_hot_rounds_grow_and_the_overclocked_ones_are_big() -> void:
 	await _boot()
 	var m := _slot("time_reload")
 	var w := game.loadout().current()
@@ -381,19 +383,11 @@ func test_time_reload_hot_rounds_grow_and_the_overclocked_one_makes_a_wave() -> 
 	assert_eq(w.hot_left, Tuning.card_hot_rounds)
 	m.upgrade()
 	assert_eq(int(m.call(&"hot_rounds", w)), w.magazine(), "1.0: the whole magazine")
-	await _fight()
-	var foe := _foes()[0] as Node2D
-	var h := Component.find(foe, Health) as Health
-	h.base_max_hp = 50.0
-	foe.global_position = game.player.global_position + Vector2(Tuning.card_reload_wave_radius * 0.5, 0)
-	var hp := h.hp()
-	m.call(&"_landed", w)
-	assert_eq(int(m.get(&"waves")), 0, "no wave at 1.0")
-	assert_eq(h.hp(), hp)
+	assert_false(bool(m.call(&"big_rounds")), "1.0: plain hot rounds")
 	m.upgrade()
+	assert_true(bool(m.call(&"big_rounds")), "M74f overclocked: big rounds, no shock wave")
+	assert_false(&"waves" in m)
 	m.call(&"_landed", w)
-	assert_eq(int(m.get(&"waves")), 1, "overclocked: the wave")
-	assert_almost_eq(h.hp(), hp - Tuning.card_reload_wave_damage, 0.01, "it hurts the enemies round the player")
 	assert_eq(w.hot_left, w.magazine())
 
 
@@ -787,7 +781,8 @@ func test_infinite_ammo_is_slower_as_a_prototype_and_ramps_when_overclocked() ->
 	assert_eq(float(m.get(&"ramp")), 0.0, "and resets on release")
 
 
-func test_with_infinite_ammo_time_reloads_r_is_a_timing_ring() -> void:
+func test_with_infinite_ammo_time_reload_the_ring_reloads_by_itself() -> void:
+	# M74f: no R press any more: each full turn of the ring is a perfect reload by itself.
 	await _boot()
 	_slot("infinite_ammo", 1)
 	var tr := _slot("time_reload")
@@ -795,21 +790,18 @@ func test_with_infinite_ammo_time_reloads_r_is_a_timing_ring() -> void:
 	assert_true(tr.call(&"combo"))
 	tr.call(&"tick", Tuning.card_combo_cycle_s * 0.25)
 	assert_almost_eq(float(tr.call(&"ring_pos")), 0.25, 0.01, "the ring turns")
-	assert_false(tr.call(&"in_gold"))
 	game.press(&"reload")
-	assert_eq(int(tr.get(&"combo_misses")), 1, "outside the window: nothing")
-	assert_eq(w.hot_left, 0)
-	assert_eq(float(tr.get(&"ring_t")), 0.0, "the turn starts again")
-	tr.set(&"ring_t", Tuning.card_combo_cycle_s * (Tuning.card_combo_gold_from + Tuning.card_combo_gold_to) / 2.0)
-	assert_true(tr.call(&"in_gold"))
-	game.press(&"reload")
-	assert_eq(int(tr.get(&"combo_hits")), 1)
-	assert_eq(w.hot_left, Tuning.card_hot_rounds, "inside it: hot rounds")
+	assert_eq(w.hot_left, 0, "R does nothing")
+	assert_eq(int(tr.get(&"combo_hits")), 0)
+	tr.call(&"tick", Tuning.card_combo_cycle_s * 0.8)
+	assert_eq(int(tr.get(&"combo_hits")), 1, "a full turn")
+	assert_eq(w.hot_left, Tuning.card_hot_rounds, "hot rounds, as the state gives")
+	assert_almost_eq(float(tr.call(&"ring_pos")), 0.05, 0.01, "the next turn goes on")
 	assert_false(w.reloading(), "still nothing reloads")
 	await wait_process_frames(2)
 	var kit := game.player.get_node(^"Kit") as KitActor
-	assert_gt(kit.ammo_max, 0, "the ring over the player is the timing ring")
-	assert_almost_eq(kit.ammo_from, Tuning.card_combo_gold_from, 0.001)
+	assert_gt(kit.ammo_max, 0, "the ring over the player")
+	assert_almost_eq(kit.ammo_from, Tuning.card_combo_cue_from, 0.001)
 	# Without Infinite ammo the ring does not turn.
 	game.card.eject(game.card.find("infinite_ammo"))
 	tr.call(&"tick", 1.0)

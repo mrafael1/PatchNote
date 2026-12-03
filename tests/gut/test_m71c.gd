@@ -141,7 +141,7 @@ func test_minimap_shows_a_special_room_only_once_it_is_seen_and_the_lock() -> vo
 func test_weapon_cards_and_pick_cards_draw_the_rank_cap() -> void:
 	assert_eq(KitCard.RANK_PIPS, Tuning.card_rank_cap, "a pip per rank of the card run's cap")
 	await _boot()
-	assert_eq(int(game.tower.card(0)["pips"]), Tuning.card_rank_cap)
+	assert_eq(int(game.tower.card(0)["pips"]), 0, "M74f (owner): no rank cells without Level-up at rank 1")
 	assert_ne(KitTower.weapon_card("pistol", true, 1, 1, 6, 6, false, 3).img.get_data(),
 			KitTower.weapon_card("pistol", true, 1, 1, 6, 6, false, 4).img.get_data())
 

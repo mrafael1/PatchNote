@@ -7,6 +7,9 @@ extends CardModule
 ## M74 states: PROTOTYPE a par pays the bits; 1.0 consecutive pars multiply the pay (the streak,
 ## up to Tuning.card_timer_streak_max; a par missed resets it); OVERCLOCKED a clear in under
 ## half the par pays double on top.
+## M74f: a par beaten is a beat (CardGame.par_fx): "PAR!" ("PAR x3" with the multiplier at 1.0 and
+## overclocked) pops over the player, the bits fly from it to the counter (added at once, no
+## pickups on the floor any more) and the widget stamps (`stamp`). Nothing stops.
 
 var par := 0.0
 var left := 0.0
@@ -18,6 +21,7 @@ var beaten := 0
 var passed := 0
 var _arm := false
 var _tag: Node2D
+var _stamp_until := -1.0
 
 
 func _memo() -> Dictionary:
@@ -73,7 +77,14 @@ func on_room_cleared(room: StageRoom) -> void:
 	streak += 1
 	_memo()[room.index] = true
 	last_pay = pay()
-	game.drop_bits(game.player.global_position, last_pay, 30.0 if last_pay <= 12 else 46.0)
+	_stamp_until = RunState.real_time() + 0.7
+	game.par_fx(last_pay, par_text())
+
+
+## What the room's stamp says: "PAR!", or with the multiplier the pay had ("PAR x3"; 1.0 and up).
+func par_text() -> String:
+	var mult := last_pay / maxi(1, Tuning.card_timer_bits)
+	return "PAR x%d" % mult if state >= ONE and mult > 1 else "PAR!"
 
 
 ## Bits the par beaten now pays: the base, times the streak (1.0), doubled under half par
@@ -99,4 +110,5 @@ func low() -> bool:
 
 func widget_state() -> Dictionary:
 	return {"txt": text() if clock != "" else "0:00", "low": low(), "on": running, "won": clock == "won",
+		"stamp": RunState.real_time() < _stamp_until and (SaveGame.reduce_flashing() or int(RunState.real_time() * 8.0) % 2 == 0),
 		"ticks": ceili(11.0 * left / par) if par > 0.0 and clock in ["run", "won"] else 0}

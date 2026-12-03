@@ -2,13 +2,17 @@ extends CardModule
 ## CRATES (LOOT): a fight room holds 1 to Tuning.card_crates_max loot crates on free floor
 ## tiles (how many, where and what is in each: RunState.loot_rng, drawn once a room, the first
 ## time it is entered with the module). A crate is solid; a shot or a blast breaks it. Inside:
-## bits, a heart, or a buff that lasts until the room is left: "feet" (move faster) or "hands"
-## (reload quicker).
+## bits, a heart, or a buff: "feet" (move faster) or "hands" (reload quicker). M74f: a buff lasts
+## Tuning.card_crate_buff_s game seconds (no longer until the room is left) and shows under the
+## hearts with its time left (ViewHud.buffs, read from active_buffs()).
 ## Ejected: the crates still standing go and the buffs end; what was picked up stays.
 ## M74: what a crate holds is drawn when it BREAKS (a luck draw: CardGame.luck_roll on
 ## RunState.loot_rng), so its state and the Lucky 7 module count at that moment.
-## States: PROTOTYPE one crate a room, bits or a heart only; 1.0 up to the max, buffs too;
-## OVERCLOCKED a broken crate also blasts the enemies near it (Tuning.card_crate_blast_*).
+## States: PROTOTYPE one crate a room, bits or a heart only; 1.0 up to the max, buffs too (one
+## at a time: a new buff replaces the running one); OVERCLOCKED a broken crate also blasts the
+## enemies near it (Tuning.card_crate_blast_*), and (M74f) its buffs are stronger
+## (Tuning.card_crate_speed_2, card_crate_reload_2) and stack: both can run at once, and the same
+## buff again adds its time (up to Tuning.card_crate_buff_cap_s).
 
 const KINDS: Array[String] = ["bits", "heart", "feet", "hands"]
 const ALL := "all"           ## the jackpot: bits, a heart and a buff
@@ -21,8 +25,8 @@ var buffs := 0               ## buffs given so far
 var buff := ""               ## the last buff still running ("" none)
 var _nodes: Array[CardCrate] = []
 var _open_until := -1.0
-var _feet := false
-var _hands := false
+var _left := {}              ## M74f: buff kind -> game seconds left
+var _total := {}             ## ...and the time it had when it last started or grew (the bar's full)
 
 
 func _memo() -> Dictionary:
@@ -45,7 +49,6 @@ func on_eject() -> void:
 
 
 func on_room_entered(room: StageRoom) -> void:
-	_end_buffs()
 	_show(room)
 
 
@@ -57,16 +60,61 @@ func _clear_nodes() -> void:
 
 
 func _end_buffs() -> void:
-	_feet = false
-	_hands = false
+	_left = {}
+	_total = {}
 	buff = ""
+	_apply()
+
+
+## The buffs running now set the player's speed and the reload time (overclocked: stronger).
+func _apply() -> void:
+	var oc := state >= OVERCLOCKED
 	if is_instance_valid(game.player):
-		game.player.set(&"speed_mult", 1.0)
-	game.reload_mult = 1.0
+		game.player.set(&"speed_mult", (Tuning.card_crate_speed_2 if oc else Tuning.card_crate_speed) if has_buff("feet") else 1.0)
+	game.reload_mult = (Tuning.card_crate_reload_2 if oc else Tuning.card_crate_reload) if has_buff("hands") else 1.0
 
 
 func on_state_changed() -> void:
 	_show(game.room())
+	_apply()
+
+
+## M74f: a buff starts (1.0: it replaces the one running; overclocked: they stack, the same one
+## again adds its time up to the cap).
+func start_buff(kind: String) -> void:
+	if state >= OVERCLOCKED:
+		var t := minf(float(_left.get(kind, 0.0)) + Tuning.card_crate_buff_s, Tuning.card_crate_buff_cap_s)
+		_left[kind] = t
+		_total[kind] = t
+	else:
+		_left = {kind: Tuning.card_crate_buff_s}
+		_total = {kind: Tuning.card_crate_buff_s}
+	buff = kind
+	buffs += 1
+	_apply()
+
+
+func tick(delta: float) -> void:
+	if _left.is_empty():
+		return
+	for kind: String in _left.keys():
+		_left[kind] = float(_left[kind]) - delta
+		if float(_left[kind]) <= 0.0:
+			_left.erase(kind)
+			_total.erase(kind)
+	if not _left.has(buff):
+		buff = "" if _left.is_empty() else String(_left.keys().back())
+	if not has_buff("feet") or not has_buff("hands"):
+		_apply()
+
+
+## M74f: the buffs running now, for the HUD: [[kind, seconds left, 0..1 of its time left]], feet first.
+func active_buffs() -> Array:
+	var out: Array = []
+	for kind: String in ["feet", "hands"]:
+		if _left.has(kind):
+			out.append([kind, float(_left[kind]), clampf(float(_left[kind]) / maxf(float(_total[kind]), 0.01), 0.0, 1.0)])
+	return out
 
 
 ## The crates of `room`: [[col, row, kind, broken]], dealt the first time (fight rooms only).
@@ -142,8 +190,8 @@ func shown_max() -> int:
 
 
 ## One crate's content, a luck draw on RunState.loot_rng: "bits", "heart", or (1.0 and up) a
-## buff; the jackpot is ALL.
-func content() -> String:
+## buff; the jackpot is ALL. `at`: where the crate stood (Lucky 7's "7" pops there).
+func content(at := Vector2.INF) -> String:
 	var buffs := state >= ONE
 	return String(game.luck_roll(RunState.loot_rng, func(rng: RandomNumberGenerator) -> String:
 		var roll := rng.randf()
@@ -151,7 +199,7 @@ func content() -> String:
 			return "heart"
 		if buffs and roll < Tuning.card_crate_heart + Tuning.card_crate_buff:
 			return "feet" if int(roll * 1000.0) % 2 == 0 else "hands"
-		return "bits", func(v: Variant) -> float: return float(SCORE.get(String(v), 0.0)), ALL))
+		return "bits", func(v: Variant) -> float: return float(SCORE.get(String(v), 0.0)), ALL, null, at))
 
 
 ## Crates still standing in the room shown now.
@@ -188,7 +236,7 @@ func break_crate(n: CardCrate) -> void:
 	_open_until = RunState.real_time() + 0.6
 	var kind := String(list[n.index][2])
 	if kind == "":
-		kind = content()
+		kind = content(n.position)
 	if state == PROTOTYPE and (kind == "feet" or kind == "hands"):
 		kind = "bits"
 	list[n.index][2] = kind
@@ -206,17 +254,10 @@ func break_crate(n: CardCrate) -> void:
 	match kind:
 		"heart":
 			game.drop_heart(at)
-		"feet":
-			_feet = true
-			game.player.set(&"speed_mult", Tuning.card_crate_speed)
-		"hands":
-			_hands = true
-			game.reload_mult = Tuning.card_crate_reload
+		"feet", "hands":
+			start_buff(kind)
 		_:
 			game.drop_bits(at, Tuning.card_crate_bits, 26.0)
-	if kind == "feet" or kind == "hands":
-		buff = kind
-		buffs += 1
 	if state >= OVERCLOCKED:
 		blasts += 1
 		Explosion.blast(at, Tuning.card_crate_blast_radius, Tuning.card_crate_blast_damage, Tuning.card_crate_blast_knockback,
@@ -224,7 +265,7 @@ func break_crate(n: CardCrate) -> void:
 
 
 func has_buff(kind: String) -> bool:
-	return _feet if kind == "feet" else _hands
+	return float(_left.get(kind, 0.0)) > 0.0
 
 
 func widget_state() -> Dictionary:
