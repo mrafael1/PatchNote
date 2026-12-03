@@ -1,6 +1,6 @@
 class_name Sound
 extends Node
-## Generated placeholder sound effects (PLAN 1, "generated placeholder SFX").
+## Generated sound effects (PLAN 1, "generated placeholder SFX"; M72: the card run's set is SoundKit).
 ## Every sound is synthesized once at startup into an AudioStreamWAV; there are no
 ## audio files. Presentation only: it listens to EventBus and never touches gameplay.
 ## Other systems may also call play() directly (UI, prompt, run loop).
@@ -21,8 +21,25 @@ var silent := Sound.silent_for(OS.get_cmdline_args(), OS.get_cmdline_user_args()
 ## name -> AudioStreamWAV, synthesized when the node enters the tree (about 85 ms).
 var streams := {}
 
+## M72: the Game Card run sets this before the node enters the tree: SoundKit's sounds are
+## built too, and the old game's EventBus wiring is left out (CardSound plays the run).
+var card := false
+## Render the card's sounds in _ready instead of on a thread (tool runs and tests).
+var card_wait := silent
+var card_ready := false
+var _waiting: Array[StringName] = []
+## The last keys that passed the rate limit, oldest first (tests; kept under tool runs too).
+const PLAYED_MAX := 96
+var played: Array[StringName] = []
+var play_counts := {}
+var last_pitch := 1.0        ## the last play's pitch before its jitter (tests)
+var build_ms := 0.0          ## what the synthesis took in _ready
+
 var _players := {}
+var _gaps := {}
+var _duck_until := 0
 var _last_ms := {}
+var _looping := {}
 var _rng := RandomNumberGenerator.new()
 
 
@@ -30,7 +47,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_rng.seed = 1
 	AudioBuses.ensure()
+	var t0 := Time.get_ticks_usec()
 	_build_all()
+	_gaps = MIN_GAP_MS.duplicate()
 	for key: StringName in streams:
 		var p := AudioStreamPlayer.new()
 		p.stream = streams[key]
@@ -39,6 +58,19 @@ func _ready() -> void:
 		p.bus = AudioBuses.bus_for(key)   # M47.3 (PLAN 1.16): SFX / UI / Voice
 		add_child(p)
 		_players[key] = p
+	set_process(false)
+	if card:
+		# M72: a real boot renders the card's sounds on a thread and takes them when they are
+		# ready (about a second in; the boot sting waits for them). A tool run or a test
+		# (`card_wait`) renders them here.
+		if card_wait or SoundKit.done():
+			_adopt()
+		else:
+			SoundKit.start()
+			set_process(true)
+		build_ms = (Time.get_ticks_usec() - t0) / 1000.0
+		return
+	build_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	EventBus.projectile_fired.connect(_on_projectile_fired)
 	EventBus.projectile_hit_wall.connect(_on_hit_wall)
 	EventBus.entity_damaged.connect(_on_damaged)
@@ -71,20 +103,100 @@ func _on_run_ended(outcome: StringName) -> void:
 	play(&"win" if outcome == &"win" else &"lose")
 
 
-## Plays a sound by name. Unknown names are ignored.
-func play(key: StringName, pitch_jitter := 0.04) -> void:
+func _process(_delta: float) -> void:
+	if SoundKit.done():
+		_adopt()
+		set_process(false)
+
+
+func _exit_tree() -> void:
+	if card:
+		SoundKit.join()
+
+
+## The card's sounds are rendered: their players, what was asked for meanwhile.
+func _adopt() -> void:
+	var kit := SoundKit.build()
+	for key: StringName in kit:
+		var spec: Dictionary = SoundKit.CARD[key]
+		streams[key] = kit[key]
+		_gaps[key] = int(spec["gap"])
+		var p := AudioStreamPlayer.new()
+		p.stream = kit[key]
+		p.max_polyphony = int(spec["poly"])
+		p.volume_db = float(spec["db"])
+		p.bus = SoundKit.bus_of(key)
+		add_child(p)
+		_players[key] = p
+	card_ready = true
+	for key: StringName in _waiting:
+		play(key, 0.0)
+	_waiting = []
+	for key: StringName in _looping:
+		if bool(_looping[key]) and not silent and not muted:
+			(_players[key] as AudioStreamPlayer).play()
+
+
+## Plays a sound by name. Unknown names are ignored. `pitch` multiplies it (M72: a chain of
+## bits climbs, the install's traces rise). True when it passed the rate limit.
+func play(key: StringName, pitch_jitter := 0.04, pitch := 1.0) -> bool:
+	if card and not card_ready and key in SoundKit.STINGS_KEPT and not muted:
+		_waiting.append(key)   # asked for before the thread was done: it plays when it is
+		return false
 	if muted or not _players.has(key):
-		return
+		return false
 	var now := Time.get_ticks_msec()
-	var gap: int = MIN_GAP_MS.get(key, 0)
+	var gap: int = _gaps.get(key, 0)
 	if gap > 0 and now - int(_last_ms.get(key, -100000)) < gap:
-		return
+		return false
 	_last_ms[key] = now
+	played.append(key)
+	if played.size() > PLAYED_MAX:
+		played.pop_front()
+	play_counts[key] = int(play_counts.get(key, 0)) + 1
+	var p := _players[key] as AudioStreamPlayer
+	if SoundKit.CARD.has(key):
+		# A big sting ducks what starts on the SFX bus right after it.
+		var db := float((SoundKit.CARD[key] as Dictionary)["db"])
+		if key in SoundKit.STINGS:
+			_duck_until = now + SoundKit.DUCK_MS
+		elif now < _duck_until and p.bus == AudioBuses.SFX:
+			db += SoundKit.DUCK_DB
+		p.volume_db = db
+	last_pitch = pitch * pitch_for(RunState.felt_time_scale())
 	if silent:
+		return true
+	p.pitch_scale = last_pitch * (1.0 + _rng.randf_range(-pitch_jitter, pitch_jitter))
+	p.play()
+	return true
+
+
+## M72: a looping key (SoundKit.LOOPS) runs while `on`. Its pitch follows the felt time scale.
+func loop(key: StringName, on: bool) -> void:
+	if on == looping(key):
+		return
+	_looping[key] = on
+	if silent or muted or not _players.has(key):
 		return
 	var p := _players[key] as AudioStreamPlayer
-	p.pitch_scale = (1.0 + _rng.randf_range(-pitch_jitter, pitch_jitter)) * pitch_for(RunState.felt_time_scale())
-	p.play()
+	if on:
+		p.play()
+	else:
+		p.stop()
+
+
+func looping(key: StringName) -> bool:
+	return bool(_looping.get(key, false))
+
+
+## How many times `key` passed the rate limit (tests).
+func count_of(key: StringName) -> int:
+	return int(play_counts.get(key, 0))
+
+
+## The volume a key's player was last started at (tests: the duck).
+func db_of(key: StringName) -> float:
+	return (_players[key] as AudioStreamPlayer).volume_db if _players.has(key) else 0.0
 
 
 ## True when a tool script drives the game (`-s` / `--script`) and `--sound` was not given.

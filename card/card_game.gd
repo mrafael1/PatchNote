@@ -87,12 +87,15 @@ var _pick_take := Callable()
 const TERMINAL_ROOM := -1
 const DROP_LOCK_MS := 600
 var stage_no := 1
+var sound: Sound                       ## M72
+var ears: CardSound
 var dropped: Array[Dictionary] = []
 var slow_veil: SlowVeil
 var _drop_views: Array[ChipDrop] = []
 var _offer_keep := {}
 var _pick_held := -1                   ## the pack card waiting for its slot
 var _shots_raised := false
+var _unmuted := 1.0
 var _stolen_keys: Array[InputEvent] = []
 var _made_interact := false
 var _hitstop_until := 0                ## msec: the install's hit-stop ends
@@ -252,8 +255,9 @@ func _build(seed_n: int) -> void:
 	camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
 	add_child(camera)
 	camera.make_current()
-	var sound := Sound.new()
+	sound = Sound.new()
 	sound.name = "Sound"
+	sound.card = true   # M72: the card run's own sounds (SoundKit), played by CardSound
 	add_child(sound)
 	EventBus.entity_spawned.connect(_dress)
 	EventBus.enemy_killed.connect(_on_enemy_killed)
@@ -368,6 +372,11 @@ func _build(seed_n: int) -> void:
 	_end.draw.connect(_draw_end)
 	_ui.add_child(_end)
 	enter_room(current, "")
+	ears = CardSound.new()
+	ears.name = "Ears"
+	ears.game = self
+	ears.sound = sound
+	add_child(ears)
 
 
 func _layout() -> void:
@@ -579,6 +588,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		var pressed := event as InputEventKey
 		if pressed.keycode == KEY_F11 or (pressed.keycode == KEY_ENTER and pressed.alt_pressed):
 			toggle_fullscreen()
+			return
+		# M72: the card run has no options screen yet: - / = turn the master volume, M mutes.
+		# Not saved (the run never opens the save).
+		var step := -1 if pressed.unicode == 45 else (1 if pressed.unicode in [43, 61] else 0)
+		if step != 0 or pressed.keycode == KEY_M:
+			var vol := AudioBuses.volume(&"Master")
+			if pressed.keycode == KEY_M:
+				_unmuted = vol if vol > 0.0 else _unmuted
+				vol = _unmuted if vol <= 0.0 else 0.0
+			else:
+				vol = clampf(snappedf(vol + 0.1 * step, 0.1), 0.0, 1.0)
+			AudioBuses.set_volume(&"Master", vol)
+			perch.say("VOLUME %d%%" % roundi(vol * 100.0) if vol > 0.0 else "MUTED.")
 			return
 	if panels.mode != &"":
 		_panel_input(event)

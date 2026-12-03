@@ -1,4 +1,13 @@
-# Next playtest: M71c.2, juice on your feedback (PLAN 6.92)
+# Next playtest: M72, the sound pass (PLAN 6.93)
+
+Nobody has heard these sounds yet: they were built from waveforms. You are the first ears.
+
+- Audition all 106 in order, each named in the console: `godot --path . -s tools/sound_sheet.gd -- --play` (one family: `-- --play --only=gun_pistol,gun_shotgun,...`). The list with each sound's moment: `.check/m72/sounds.md`.
+- Volume in the run: `-` / `=`, `M` mutes (not saved).
+- Listen for: the five weapons (distinct? tiring at full fire rate?), hit / kill weight, the install (whirr, CLUNK, three ticks, the chord, which differs per tag), the bit chain climbing, slow motion (drone + everything pitched down), the pack (rip, three flips), the reel, the boss (a different tell per attack: can you learn them by ear?), its death.
+- Tell me which are wrong, too loud, too quiet, too long. The terminal's hum and the boss's pulse are optional (one constant each).
+
+# Earlier: M71c.2, juice on your feedback (PLAN 6.92)
 
 - Hold Slow motion: the room turns violet-grey with a pixel frame, you and your shots keep their colours, enemy shots trail. Strong enough? Too much?
 - Level up: the +1 heart tile (key 3) is under the hearts now.
