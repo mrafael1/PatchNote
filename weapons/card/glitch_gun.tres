@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeaponDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"glitch_gun"
+title = "Glitch gun"
+mode = &"aimed"
+cooldown = 0.3
+damage = 1.5
+pellets = 1
+spread_deg = 0.0
+pierce = 0
+bounces = 0
+speed = 1000.0
+lifetime = -1.0
+size = 1.0
+blast_radius = 0.0
+rarity = &"legendary"
+pitch = "Two guns at once, in turn. Nobody knows which comes next."
+card_text = PackedStringArray("Glitch gun: Two guns at once, in turn. Nobody knows which comes next.")

@@ -63,9 +63,13 @@ func _on_shot(p: Node) -> void:
 		play(&"foe_shot")
 		return
 	var w := game.loadout().current() if is_instance_valid(game.player) else null
-	var id := String(w.def.id) if w != null else "pistol"
-	var key := StringName("gun_" + id)
-	play(key if SoundKit.CARD.has(key) else &"gun_pistol", 0.05)
+	var id := String(w.src_id()) if w != null else "pistol"
+	var own := CardGuns.sound_of(id)   # M77: the new guns borrow a base gun's sound at their own pitch
+	if not own.is_empty():
+		play(own[0], 0.05, float(own[1]))
+	else:
+		var key := StringName("gun_" + id)
+		play(key if SoundKit.CARD.has(key) else &"gun_pistol", 0.05)
 	if int(_prev.get("hot", 0)) > 0:
 		play(&"gun_hot")
 

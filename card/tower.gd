@@ -99,11 +99,38 @@ var _gild_at := {}       ## slot -> msec the card turned gold
 ## message flush, which drew again and queued again, so the whole frame stalled until the blink
 ## ended: the 0.4-0.6 s "freeze" at every level, every bullet-mod card taken, every upgrade.)
 var _hot := false
+## M77 (the Fusion module): the FUSE prompt between the two weapon cards while both qualify
+## (`fuse_result`: the gun they fuse into, its small drawing on the prompt), and the fusion's
+## beat (FUSE_TIME: the two cards fold into slot 1 in a magenta-white flash; nothing stops).
+var fuse_ready := false
+var fuse_result := ""
+var fuse_cap := "G"
+var _fuse_at := -100000
+const FUSE_TIME := 0.45
+const FUSE_SIZE := Vector2i(26, 20)
 
 
 ## True while slot `i`'s card is gold (its weapon is at the rank cap).
 func gold_card(i: int) -> bool:
 	return bool(card(i).get("maxed", false))
+
+
+## M77: where the FUSE prompt sits (tower art px): over the two cards' meeting edges.
+func fuse_rect() -> Rect2:
+	var mid := (KitTower.CARD_X[0] + KitTower.CARD_W + KitTower.CARD_X[1]) / 2.0
+	return Rect2(roundf(mid - FUSE_SIZE.x / 2.0), KitTower.CARD_Y + 14, FUSE_SIZE.x, FUSE_SIZE.y)
+
+
+## M77: the guns just fused: the fold's beat starts (none under reduce_flashing; the stamp only).
+func fuse_flash() -> void:
+	if not SaveGame.reduce_flashing():
+		_fuse_at = Time.get_ticks_msec()
+	stamp(0)
+	queue_redraw()
+
+
+func fusing() -> bool:
+	return (Time.get_ticks_msec() + time_shift - _fuse_at) / 1000.0 < FUSE_TIME
 
 
 func card_rect(i: int) -> Rect2:
@@ -201,7 +228,8 @@ func card(i: int) -> Dictionary:
 	var pips := maxi(cap if leveling else w.rank, w.rank) if leveling or w.rank > 1 else 0
 	return {"id": String(w.def.id), "active": i == loadout.active, "rank": w.rank, "pips": pips,
 		"open": maxi(open, w.rank), "maxed": w.rank >= cap, "six": CardRankSix.has(w),
-		"rounds": w.mag_left if w.has_magazine() else 0, "max_rounds": w.magazine(), "mods": mods, "endless": w.card_endless}
+		"rounds": w.mag_left if w.has_magazine() else 0, "max_rounds": w.magazine(), "mods": mods, "endless": w.card_endless,
+		"look": CardGuns.look_of(w), "rarity": CardGuns.tier(String(w.def.id)), "evo": CardGuns.evolved(w)}   # M77
 
 
 ## The module id whose widget bay `i` shows now ("" none).
@@ -317,6 +345,7 @@ func _draw() -> void:
 	for q: Array in KitTower.lights(t):
 		draw_rect(Rect2(q[0], q[1], q[2], q[3]), q[4])
 	_draw_weapons(t)
+	_draw_fuse(t)
 	if game_card == null:
 		return
 	for i in mini(game_card.size(), KitTower.UNITS):
@@ -363,6 +392,27 @@ static func mod_tile_at(j: int) -> Vector2:
 	return Vector2(KitTower.CARD_W - 12 - j * 10, KitTower.CARD_H - 29)
 
 
+## M77: the FUSE prompt (the result's drawing on a magenta plate, the key cap), and the fold.
+func _draw_fuse(t: float) -> void:
+	if fusing():
+		var u := (Time.get_ticks_msec() + time_shift - _fuse_at) / 1000.0 / FUSE_TIME
+		var r1 := card_rect(1)
+		# Card 2's ghost slides into card 1, a flash spreads from where they meet.
+		var gx := lerpf(r1.position.x, KitTower.CARD_X[0], u)
+		draw_rect(Rect2(gx, r1.position.y, r1.size.x, r1.size.y), KitArt.alpha(KitArt.c("magenta", 3), 0.55 * (1.0 - u)))
+		var w := lerpf(4.0, KitTower.CARD_X[1] + KitTower.CARD_W - KitTower.CARD_X[0], minf(1.0, u * 2.0))
+		var mid := (KitTower.CARD_X[0] + KitTower.CARD_W + KitTower.CARD_X[1]) / 2.0
+		draw_rect(Rect2(mid - w / 2.0, KitTower.CARD_Y, w, KitTower.CARD_H), Color(1, 1, 1, 0.6 * (1.0 - u)))
+		_hot = true
+	if not fuse_ready or fusing():
+		return
+	var lit := int(t * 3.0) % 2 == 0 and not SaveGame.reduce_flashing()
+	var res := fuse_result
+	var cap := fuse_cap
+	var tex := KitArt.tex_of("fuse_prompt|%s|%s|%d" % [res, cap, int(lit)], func() -> KitBuf: return KitForge.fuse_prompt(res, cap, lit))
+	draw_texture(tex, fuse_rect().position)
+
+
 func _draw_weapons(t: float) -> void:
 	# The held card first, the card in hand on top (its ring overlaps its neighbour).
 	for pass_active: bool in [false, true]:
@@ -390,8 +440,16 @@ func _draw_weapons(t: float) -> void:
 			if bool(c.get("endless", false)):
 				rounds = 0   # M74f: the infinity mark alone in the tray, no rounds under it
 				max_rounds = 0
-			var tex := KitArt.tex_of("card|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d" % [id, int(active), i, int(c["rank"]), int(bob), rounds, max_rounds, pips, int(maxed), open, int(six)], func() -> KitBuf:
-				return KitTower.weapon_card(id, active, i + 1, int(c["rank"]), rounds, max_rounds, bob, pips, maxed, true, open, six))
+			# M77: the card shows the gun's look ("@evo": evolved) and its rarity; a legendary's prism
+			# shine crosses it now and then (still under reduce_flashing).
+			var look := String(c.get("look", id))
+			var rarity := int(c.get("rarity", 0))
+			var prism := -1
+			if rarity >= 3:
+				var st := int(t * 10.0) % (KitTower.SHINE * 3)
+				prism = st if st < KitTower.SHINE and not SaveGame.reduce_flashing() else -1
+			var tex := KitArt.tex_of("card|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d" % [look, int(active), i, int(c["rank"]), int(bob), rounds, max_rounds, pips, int(maxed), open, int(six), rarity, prism], func() -> KitBuf:
+				return KitTower.weapon_card(look, active, i + 1, int(c["rank"]), rounds, max_rounds, bob, pips, maxed, true, open, six, rarity, prism))
 			var at := Vector2(KitTower.CARD_X[i] - KitTower.CARD_PAD.x, KitTower.CARD_Y - KitTower.CARD_PAD.y)
 			draw_texture(tex, at)
 			var face := at + Vector2(KitTower.CARD_PAD.x, KitTower.CARD_PAD.y + (0 if active else 2))
@@ -722,3 +780,6 @@ func _draw_unit(i: int, t: float) -> void:
 	draw_texture(_widgets[i], at)
 	if since < BLINK_AT + 0.06:
 		draw_rect(Rect2(at + Vector2(1, 1), Vector2(KitCard.WW - 2, KitCard.WH - 2)), Color(1, 1, 1, 0.4))
+	if m.has_meta(&"card_evolved"):
+		# M77 (Evolve overclocked): the evolved module's widget wears an "EVOLVED" tab on its top edge.
+		draw_texture(KitArt.tex_of("evolved_tab", func() -> KitBuf: return KitForge.evolved_tab()), at + Vector2(KitCard.WW - 34, -3))

@@ -75,6 +75,16 @@ func _draw() -> void:
 	var shadow := KitArt.shadow_tex(sz.x - 4 - bob * 2, 4)
 	draw_texture(shadow, Vector2(-shadow.get_width() / 2.0, -2))
 	var top := -sz.y - 6 - bob
+	var tier := CardGuns.tier(id)
+	if tier > 0:
+		# M77: a rarer gun lies on a small plate of its rarity's colour (a legendary's steps
+		# through the prism colours; still under reduce_flashing).
+		var rr := KitArt.ramp(CardGuns.ramp_of(id))
+		var pw := sz.x + 6.0
+		var lit: Color = rr[4] if tier < 3 or SaveGame.reduce_flashing() else [KitArt.c("cyan", 4), Color.WHITE, KitArt.c("magenta", 4)][k % 3]
+		draw_rect(Rect2(-pw / 2.0 - 1.0, -4.0, pw + 2.0, 5.0), KitArt.ink())
+		draw_rect(Rect2(-pw / 2.0, -3.0, pw, 3.0), rr[2])
+		draw_rect(Rect2(-pw / 2.0, -3.0, pw, 1.0), lit)
 	draw_texture(tex, Vector2(-sz.x / 2.0, top).round())
 	if not SaveGame.reduce_flashing() and k % 12 < 3:
 		var gx := Vector2(sz.x / 2.0 - 3.0, top + 1.0).round()

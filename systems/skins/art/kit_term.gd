@@ -269,7 +269,8 @@ static func wall(w: int, st: Dictionary) -> KitBuf:
 		var r := weapon_rect(i)
 		var sold := bool(wp.get("sold", false))
 		var mag := int(wp.get("mag", 6))
-		var card := KitTower.weapon_card(String(wp.get("gun", "")), not sold, 0, int(wp.get("rank", 1)), mag, mag, false, int(wp.get("pips", 5)), false, false, int(wp.get("open", 99)))
+		var card := KitTower.weapon_card(String(wp.get("gun", "")), not sold, 0, int(wp.get("rank", 1)), mag, mag, false, int(wp.get("pips", 5)), false, false, int(wp.get("open", 99)),
+				false, CardGuns.tier(String(wp.get("gun", ""))))   # M77: the plate shows the rarity
 		g.blit(card, r.position.x + 3 - KitTower.CARD_PAD.x, r.position.y + 1 - KitTower.CARD_PAD.y)
 		if sold:
 			label_pill(g, r.position.x + 3, r.position.y + 57, 44, "SOLD")

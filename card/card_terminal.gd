@@ -37,7 +37,8 @@ signal deployed
 const FLY := 0.32
 const DENY := 0.35
 ## The weapons the offers come from (the Booster's pool).
-const POOL: Array[String] = ["laser", "launcher", "pistol", "revolver", "shotgun"]
+## M77: every gun the card run sells or drops (CardGuns.POOL: the five base guns and the epics).
+const POOL: Array[String] = CardGuns.POOL
 const REACH := 30.0          ## art px under the wall: E reaches a thing on it from this close
 const SIDE := 10.0           ## art px past a thing's sides that still count
 const MACHINE_REACH := 26.0  ## art px from the machine's body
@@ -105,17 +106,15 @@ func open(p_game: CardGame, rng: RandomNumberGenerator, p_stage_no := 1) -> void
 			cands.append(id)
 	module_id = cands[roll % cands.size()] if not cands.is_empty() else ""
 	module_sold = false
-	var guns: Array[String] = []
-	for id in POOL:
-		if game.loadout().held(StringName(id)) == null:
-			guns.append(id)
 	weapon_ids = []
 	weapon_sold = []
-	if not guns.is_empty():
-		var first := (roll / 7) % guns.size()
-		weapon_ids.append(guns[first])
-		if guns.size() > 1:
-			weapon_ids.append(guns[(first + 1 + (roll / 49) % (guns.size() - 1)) % guns.size()])
+	# M77: the two weapons by rarity (CardGuns.draw: a tier, then a gun in it; Lucky 7 raises it).
+	var first := CardGuns.draw(game, rng, Tuning.card_rarity_weights)
+	if first != "":
+		weapon_ids.append(first)
+		var second := CardGuns.draw(game, rng, Tuning.card_rarity_weights, [first])
+		if second != "":
+			weapon_ids.append(second)
 	for id in weapon_ids:
 		weapon_sold.append(false)
 	loaded = {}
@@ -209,8 +208,8 @@ func rows() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for i in weapon_ids.size():
 		var sold := weapon_sold[i] or game.loadout().held(StringName(weapon_ids[i])) != null
-		out.append({"kind": "weapon", "gun": weapon_ids[i], "price": -1 if sold else Tuning.card_term_weapon_price, "sold": sold,
-			"can": not sold and game.bits >= Tuning.card_term_weapon_price})
+		out.append({"kind": "weapon", "gun": weapon_ids[i], "price": -1 if sold else gun_price(weapon_ids[i]), "sold": sold,
+			"can": not sold and game.bits >= gun_price(weapon_ids[i])})
 	var h := _health()
 	var missing := roundi(h.max_hp()) - ceili(h.hp() - 0.001)
 	out.append({"kind": "heal", "hearts": ceili(h.hp() - 0.001), "max": roundi(h.max_hp()), "price": Tuning.card_term_heal_price if missing > 0 else -1,
@@ -388,8 +387,14 @@ func buy(i: int) -> bool:
 	return true
 
 
+## M77: a weapon's price here, by its rarity (Tuning.card_term_weapon_prices).
+static func gun_price(gun: String) -> int:
+	var prices := Tuning.card_term_weapon_prices
+	return prices[clampi(CardGuns.tier(gun), 0, prices.size() - 1)]
+
+
 func _weapon_paid(i: int, gun: String) -> void:
-	game.bits -= Tuning.card_term_weapon_price
+	game.bits -= gun_price(gun)
 	weapon_sold[i] = true
 	bought.append("weapon:%s" % gun)
 	_happy = true
@@ -399,7 +404,7 @@ func _weapon_paid(i: int, gun: String) -> void:
 ## The slot a new weapon replaces was chosen (a full hand): a weapon bought is rank 1, and what
 ## it replaces goes with its ranks and its bullet mods.
 func _weapon_bought(i: int, gun: String, slot: int) -> void:
-	if slot < 0 or game.bits < Tuning.card_term_weapon_price or not game.loadout().replace_slot(slot, StringName(gun), 1):
+	if slot < 0 or game.bits < gun_price(gun) or not game.loadout().replace_slot(slot, StringName(gun), 1):
 		return
 	_spend_to(i)
 	_weapon_paid(i, gun)

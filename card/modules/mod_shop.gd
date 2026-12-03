@@ -116,13 +116,9 @@ func _mark(kind: String) -> void:
 	game.hud.forget_map()
 
 
+## M77: by rarity (CardGuns.draw on pick_rng; a reroll never deals the same gun again).
 func _draw_weapon() -> String:
-	var pool: Array[String] = []
-	for g: String in CardTerminal.POOL:
-		if game.loadout().held(StringName(g)) == null and g != String(_memo().get("weapon", "")):
-			pool.append(g)
-	var roll := RunState.pick_rng.randi_range(0, 9999)
-	return pool[roll % pool.size()] if not pool.is_empty() else ""
+	return CardGuns.draw(game, RunState.pick_rng, Tuning.card_rarity_weights, [String(_memo().get("weapon", ""))])
 
 
 func _draw_mod() -> String:
@@ -182,8 +178,9 @@ func item(kind: String) -> String:
 
 func base_price(kind: String) -> int:
 	match kind:
-		"weapon":
-			return Tuning.card_shop_weapon_price
+		"weapon":   # M77: by the gun's rarity (common: the plain price)
+			var mult := Tuning.card_shop_weapon_rarity
+			return roundi(Tuning.card_shop_weapon_price * mult[clampi(CardGuns.tier(String(_memo().get("weapon", ""))), 0, mult.size() - 1)])
 		"mod":
 			return Tuning.card_shop_mod_price
 		"reroll":
@@ -211,8 +208,7 @@ static func sell_price(st: int) -> int:
 
 ## M75b: what a weapon `gun` at `rank` sells for (its rarity's price, more a rank above 1).
 static func gun_price(gun: String, rank: int) -> int:
-	var def := WeaponDB.get_weapon(StringName(gun))
-	var tier := WeaponDef.RARITIES.find(def.rarity) if def != null else 0
+	var tier := CardGuns.tier(gun)   # M77: the card run's rarity (legendary: the fused guns)
 	return Tuning.card_shop_sell_gun[clampi(tier, 0, Tuning.card_shop_sell_gun.size() - 1)] + maxi(0, rank - 1) * Tuning.card_shop_sell_gun_rank
 
 

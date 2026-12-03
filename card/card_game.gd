@@ -46,6 +46,7 @@ const MUZZLE := 27.0                   ## world px from the player's middle to t
 const KEY := &"keycard"                ## the key card pickup's id
 const DEV_ROOMS: Array[String] = [StageRoom.ELITE, "fountain", "door", "boss", "terminal"]
 const BUMP_MS := 900                   ## a shut door answers a push this often at most
+const FUSE := &"card_fuse"             ## M77: the Fusion module's key (G), an action made at runtime
 const FLASK := &"flask"                ## M75: the Flask module's key (C), an action made at runtime
 
 static var next_seed := 0              ## a test or a tool sets the run's seed (0: from the clock)
@@ -150,6 +151,7 @@ var _last_msec := -1
 ## `reload_mult`: a room buff on the lent reload time. `_sealed`: the doors Locked room shut.
 var memo := {}
 var reload_mult := 1.0
+var evo_reload := 1.0                  ## M77: Evolve overclocked, an evolved CONTROL module (1.0: none)
 var _sealed: Array[String] = []
 ## M74: `endless`: the Infinite ammo module is slotted (no rounds row, no reload, R is free).
 ## Luck draws made through luck_roll and how many the Lucky 7 module made better. Module
@@ -162,6 +164,9 @@ var last_upgrade := -1
 ## M74e: the boss's upgrade core: {room, spot (world px), lock (msec)} while it lies on the floor
 ## ({} none); its view in the room shown now; cores taken this run; the bits one paid instead.
 var core := {}
+var gun_fx: GunFx                      ## M77: the Firewall's burning floor, the railgun's beam
+var floor_guns: CardGunFloor           ## M77: guns the elite and the boss dropped
+var _made_fuse := false
 var core_view: CoreDrop
 var cores_taken := 0
 var core_bits := 0
@@ -241,6 +246,8 @@ func _exit_tree() -> void:
 		InputMap.erase_action(&"interact")
 	if _made_flask and InputMap.has_action(FLASK):
 		InputMap.erase_action(FLASK)
+	if _made_fuse and InputMap.has_action(FUSE):
+		InputMap.erase_action(FUSE)
 	for e in _stolen_keys:
 		InputMap.action_add_event(&"weapon_next", e)
 	_stolen_keys.clear()
@@ -262,6 +269,13 @@ func _bind_interact() -> void:
 		c.physical_keycode = KEY_C
 		InputMap.action_add_event(FLASK, c)
 		_made_flask = true
+	# M77: G fuses the two guns (the Fusion module); made here, gone with the scene.
+	if not InputMap.has_action(FUSE):
+		InputMap.add_action(FUSE)
+		var g := InputEventKey.new()
+		g.physical_keycode = KEY_G
+		InputMap.action_add_event(FUSE, g)
+		_made_fuse = true
 	if InputMap.has_action(&"weapon_next"):
 		for ev in InputMap.action_get_events(&"weapon_next"):
 			var kev := ev as InputEventKey
@@ -434,6 +448,11 @@ func _build(seed_n: int) -> void:
 	terminal.size = room_px
 	terminal.deployed.connect(_on_deployed)
 	world.add_child(terminal)
+	gun_fx = GunFx.new()
+	gun_fx.name = "GunFx"
+	gun_fx.game = self
+	world.add_child(gun_fx)
+	floor_guns = CardGunFloor.new(self)
 	var top := Node2D.new()
 	top.name = "ArmoryTop"
 	top.position = Vector2(room_at)
@@ -509,6 +528,10 @@ func enter_room(index: int, from: String) -> void:
 	current = index
 	_show_drops()
 	_show_core()
+	if gun_fx != null:
+		gun_fx.clear()
+	if floor_guns != null:
+		floor_guns.show_room()
 	var r := room()
 	r.visited = true
 	if trail.is_empty() or trail[-1] != index:
@@ -567,10 +590,11 @@ func _physics_process(delta: float) -> void:
 		return
 	if terminal.is_open:
 		# M74b: the armory: no enemies, no doors; E buys, the card stays live.
-		for action: StringName in [&"open_pack", &"reload", &"interact"]:
+		for action: StringName in [&"open_pack", &"reload", &"interact", FUSE]:
 			if Input.is_action_just_pressed(action):
 				press(action)
 		lend_magazines()
+		CardGuns.rail_tick(self, delta)
 		card.each(&"tick", [delta])
 		return
 	var r := room()
@@ -590,10 +614,11 @@ func _physics_process(delta: float) -> void:
 			perch.on_room_cleared()
 			var secs := (Engine.get_physics_frames() - _spawned_frame) / 60.0
 			_show_offer(offers.room_cleared(card, room_hits, secs, RunState.pick_rng))
-	for action: StringName in [&"open_pack", &"reload", &"interact"]:
+	for action: StringName in [&"open_pack", &"reload", &"interact", FUSE]:
 		if Input.is_action_just_pressed(action) and not (action == &"interact" and Engine.get_physics_frames() <= _route_frame + 1):
 			press(action)
 	lend_magazines()
+	CardGuns.rail_tick(self, delta)
 	assist_shots(delta)
 	card.each(&"tick", [delta])
 	if core_near():
@@ -654,6 +679,8 @@ func _process(delta: float) -> void:
 		_shots_raised = above > 0
 		for s in get_tree().get_nodes_in_group(&"player_projectile"):
 			(s as Node2D).z_index = above
+	if floor_guns != null:
+		floor_guns.update()
 	var near_drop := drop_near()
 	for v in _drop_views:
 		v.near = near_drop >= 0 and String(dropped[near_drop]["id"]) == v.id and not offer_near()
@@ -664,11 +691,15 @@ func _process(delta: float) -> void:
 			perch.say(CardOffers.FULL, KitArt.BLOB_THINKING)   # M74f: from the ledge
 		offer_view.full = full
 	tower.preview = String(offer["id"]) if offer_near() else ""
+	var fusion := card.module("fusion")   # M77: the FUSE prompt between the weapon cards
+	tower.fuse_ready = fusion != null and bool(fusion.call(&"ready"))
+	tower.fuse_result = String(fusion.call(&"result")) if tower.fuse_ready else ""
 	if terminal.is_open and terminal.sel == terminal.module_index() and terminal.module_id != "" and not terminal.module_sold:
 		tower.preview = terminal.module_id
 	if kit != null:
 		var w := loadout().current()
-		kit.gun = String(w.def.id) if w != null else ""
+		kit.gun = CardGuns.look_of(w)   # M77: "@evo" when it evolved
+		kit.charge = w.card_charge if w != null else 0.0
 		var input: Variant = player.get(&"input")
 		if input is PlayerInput and (input as PlayerInput).aim_dir != Vector2.ZERO:
 			kit.aim = (input as PlayerInput).aim_dir
@@ -741,6 +772,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		if bool(shop.call(&"mouse", event, ui, ui - Vector2(room_at))):
 			get_viewport().set_input_as_handled()
 			return
+	# M77: a click on the FUSE prompt fuses the two guns (as G does).
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT \
+			and ended == &"" and not get_tree().paused and tower.fuse_ready:
+		var at := ((event as InputEventMouseButton).position - _ui.position) / k - tower.position
+		if tower.fuse_rect().has_point(at):
+			var fusion := card.module("fusion")
+			if fusion != null:
+				fusion.call(&"try_fuse")
+				get_viewport().set_input_as_handled()
+				return
 	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F1 \
 			and ended == &"" and not get_tree().paused:
 		_show_offer(offers.debug_next(card))   # the dev aid: the next module, now
@@ -823,6 +864,8 @@ func press(action: StringName) -> void:
 			take_offer()
 		elif drop_near() >= 0:
 			take_drop(drop_near())
+		elif floor_guns != null and floor_guns.near() >= 0:
+			floor_guns.take(floor_guns.near())   # M77: an elite's or a boss's gun
 		elif station_near():
 			use_station()
 		elif terminal.is_open:
@@ -837,12 +880,16 @@ func lend_magazines() -> void:
 			w.card_mag = mag_of(w.def.id)
 			w.card_reload_s = Tuning.card_reload_s
 			w.mag_left = w.magazine()
+			w.card_hold = w.def.id == &"overflow_rail"   # M77: it fires on the trigger's release
 		if w.card_mag > 0:
-			w.card_reload_s = Tuning.card_reload_s * reload_mult   # M73: a room buff (1.0: none)
+			w.card_reload_s = Tuning.card_reload_s * reload_mult * evo_reload   # M73: a room buff (1.0: none); M77: Evolve
 
 
 ## The rounds the card run gives a weapon with no magazine of its own.
 static func mag_of(id: StringName) -> int:
+	var own := CardGuns.mag_of(String(id))   # M77: the epics' and the fused guns'
+	if own > 0:
+		return own
 	match id:
 		&"shotgun":
 			return Tuning.card_mag_shotgun
@@ -1587,6 +1634,11 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 		for i in ring:
 			var a := TAU * i / maxf(1.0, ring)
 			_drop(&"gem", _clamp(at + Vector2(cos(a), sin(a)) * 44.0, inside))
+		# M77: now and then an epic gun on the floor (a luck draw on loot_rng; the gun on pick_rng).
+		var epic: bool = luck_roll(RunState.loot_rng, func(r: RandomNumberGenerator) -> bool: return r.randf() < Tuning.card_elite_epic_chance,
+				func(v: Variant) -> float: return 1.0 if v else 0.0, true, null, at)
+		if epic:
+			drop_epic(at)
 	for i in Tuning.card_bits_per_kill:
 		var off := Vector2(RunState.loot_rng.randf_range(-22.0, 22.0), RunState.loot_rng.randf_range(-16.0, 16.0))
 		_drop(&"gem", _clamp(at + off, inside))
@@ -1728,6 +1780,8 @@ func _boss_down(body: Node2D) -> void:
 	world.add_child(gone)
 	# M74e (owner playtest): the boss drops an upgrade core; walking onto it upgrades a module.
 	drop_core(at)
+	if Tuning.card_boss_epic:
+		drop_epic(at, Vector2(0, 110))   # M77: and an epic gun the hand lacks
 
 
 func _on_boss_gone() -> void:
@@ -1785,6 +1839,10 @@ func open_terminal() -> void:
 	station = null
 	room_view.hide_room()
 	hud.visible = false
+	if gun_fx != null:
+		gun_fx.clear()
+	if floor_guns != null:
+		floor_guns.hide()
 	terminal.open(self, RunState.pick_rng, stage_no)
 	player.global_position = terminal.entry_world()
 	player.velocity = Vector2.ZERO
@@ -1823,6 +1881,8 @@ func next_stage() -> void:
 	dropped = []
 	memo = {}
 	core = {}
+	if floor_guns != null:
+		floor_guns.clear()
 	_show_core()
 	hud.stage = stage
 	hud.boss_frac = -1.0
@@ -2172,6 +2232,18 @@ func _core_lands(bay: int, id: String) -> void:
 
 ## A node on the machine's art layer, `at` art px from the game view's top-left (a module's
 ## small in-view display).
+## M77: an epic gun the hand lacks (one pick_rng draw) lands on the floor near `at` (world px),
+## `off` from it, in the room on screen. Returns its id ("": the hand holds every epic).
+func drop_epic(at: Vector2, off := Vector2(0, 70)) -> String:
+	var id := CardGuns.draw_epic(self, RunState.pick_rng)
+	if id == "":
+		return ""
+	var spot := free_spot(_clamp(at + off, StageRoom.floor_rect().grow(-70.0)))
+	floor_guns.place(id, current, spot, at)
+	perch.say("AN EPIC GUN!", KitArt.BLOB_SURPRISED)
+	return id
+
+
 func ui_add(node: Node2D, at: Vector2) -> void:
 	node.position = Vector2(room_at) + at
 	_ui.add_child(node)
@@ -2455,6 +2527,7 @@ func _on_shot(projectile: Node) -> void:
 	if fired_by != null and StringName(fired_by) != &"":
 		gun = loadout().held(StringName(fired_by))
 		CardBullets.apply(gun, p)
+		CardGuns.on_shot(self, gun, p)   # M77: the epics' and the fused guns' shots
 	# M74f: Time-reload overclocked makes a hot round a big one; the revolver's rank-6 dead-eye.
 	if p.get(&"hot") == true:
 		var tr := card.module("time_reload")

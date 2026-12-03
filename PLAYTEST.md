@@ -1,4 +1,18 @@
-# Next playtest: M76, the Path module and the new door plates (PLAN 6.103)
+# Next playtest: M77, weapons: rarity, three epics, Fusion and Evolve (PLAN 6.104)
+
+Straight in: `godot --path . -- --inert-save --modules=level_up:2,fusion:1,evolve:1`. `fusion:0` / `evolve:0` for the prototypes, `:2` for overclocked; add `lucky_7:2` to see the luck on the draws. **F1** / **F2** work as before.
+
+- **Rarity:** each weapon card's plate now shows its tier: common bone (pistol, shotgun, revolver), rare cyan (laser, launcher), epic violet, legendary magenta with a prism rim and a light band crossing it. The armory's wall, the Shop's weapon and a gun on the floor show the same colours; the armory prices them 40 / 60 / 90.
+- **Epics:** every boss drops one, an elite sometimes (15%), an overclocked Locked room's cache often (35%). Walk to it and press E. Try each:
+  - **Packet SMG:** very fast, 30 rounds, a wide fixed spray. Rank 6: a packet that hits a wall jumps once at the nearest enemy.
+  - **Overflow railgun:** hold to charge (a bar over you), let go to fire one rail through everything to the wall. Rank 6: a full charge fires a second rail.
+  - **Firewall:** a short flamethrower; the floor burns where the flames end and hurts what stands there. Rank 6: the burning tiles are walls of fire that stop enemy shots.
+- **Fusion (FORGE, new):** when both your guns qualify, a FUSE plate appears between the two weapon cards with the result drawn on it. Press **G** or click it: the two guns fold into one legendary in slot 1, slot 2 is free again. Pistol + laser = Bit gun (1s pierce, 0s bounce), shotgun + launcher = RAM launcher (blocks that stick and blow, three touching blow together), laser + revolver = Tesla gun (every hit arcs to three more), anything else = Glitch gun (shots alternate its two parents). Prototype: both guns at max rank; 1.0: both at rank 3; overclocked: the fused gun also keeps both parents' rank-6 tricks. Too early, G just tells you what is missing.
+- **Evolve (FORGE, new):** a gun reaching max rank evolves by itself ("EVOLVED" over you, a new drawing, more damage and a family bonus: the shotgun more pellets, the laser a bigger beam...). 1.0: your dash also leaves a burning trail and longer invulnerability. Overclocked: also one of your overclocked modules evolves (an EVOLVED tab on its widget and a small extra by its tag).
+
+One-liners (PLAN 9): the tier split and the colours: right? Epic drop rates: too generous? G for Fusion: right key? More recipes wanted? Fusion and Evolve need Level-up's ranks: fine? Borrowed sounds for the new guns: good enough for now?
+
+# Earlier: M76, the Path module and the new door plates (PLAN 6.103)
 
 Straight in: `godot --path . -- --inert-save --modules=path:1,anticipation:1`. `path:0` for a prototype, `path:2` for overclocked; add `lucky_7:2` or `booster:0` to see the luck. **F1** / **F2** work as before.
 

@@ -121,6 +121,8 @@ func try_fire(dir: Vector2, auto := false) -> bool:
 	var w := current()
 	if w == null or w.ready_in > 0.0 or dir == Vector2.ZERO or w.reloading():
 		return false
+	if w.card_hold and not w.card_release:
+		return false   # M77: the card run's railgun fires on the trigger's release only (CardGuns)
 	var m := QuickDraw.mult(self)
 	var drawing := DrawShot.armed(self)   # M69b: a switch onto a full ring: its draw shot
 	if drawing:

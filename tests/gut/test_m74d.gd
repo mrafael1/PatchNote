@@ -20,7 +20,7 @@ func _data(id: String, state: int, t := 0.25, anim := true) -> PackedByteArray:
 
 
 func test_every_module_has_three_different_widgets() -> void:
-	assert_eq(CardModules.ids().size(), 22, "M76: twenty-two")
+	assert_eq(CardModules.ids().size(), 24, "M77: twenty-four")
 	for id in CardModules.ids():
 		var p := _data(id, 0)
 		var one := _data(id, 1)

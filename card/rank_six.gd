@@ -11,13 +11,22 @@ extends RefCounted
 ## Tuning.card_deadeye_mult harder. Pure: no stream, nothing but the shot it is handed.
 
 const RANK := 6
-const NAMES := {"pistol": "CHAIN", "shotgun": "CALTROPS", "laser": "OVERCHARGE", "launcher": "MINES", "revolver": "DEAD-EYE"}
+const NAMES := {"pistol": "CHAIN", "shotgun": "CALTROPS", "laser": "OVERCHARGE", "launcher": "MINES", "revolver": "DEAD-EYE",
+	"packet_smg": "RETRANSMIT", "overflow_rail": "OVERFLOW", "firewall": "FIRE WALL"}   # M77: the epics' (CardGuns)
 const PIERCE_ALL := 99
 
 
-## True when `w` has its rank-6 mechanic.
+## True when `w` has its rank-6 mechanic. M77: or a fused gun that kept a parent's (Fusion overclocked).
 static func has(w: Weapon) -> bool:
-	return w != null and w.rank >= RANK
+	return w != null and (w.rank >= RANK or not w.card_six.is_empty())
+
+
+## M77: true when `w` has gun `id`'s rank-6 mechanic: it is that gun at rank 6, or a fused gun
+## that kept it (Weapon.card_six).
+static func mech(w: Weapon, id: String) -> bool:
+	if w == null:
+		return false
+	return (String(w.def.id) == id and w.rank >= RANK) or StringName(id) in w.card_six
 
 
 ## The mechanic's short name for gun `id` ("" none).
@@ -27,7 +36,7 @@ static func name_of(id: String) -> String:
 
 ## The shot `p` of `w` just left the gun (CardGame._on_shot): the revolver's dead-eye.
 static func on_shot(game: CardGame, w: Weapon, p: Node2D) -> void:
-	if not has(w) or w.def.id != &"revolver" or not last_round(w):
+	if not mech(w, "revolver") or not last_round(w):
 		return
 	p.set(&"pierce_left", PIERCE_ALL)
 	p.set_meta(&"card_deadeye", true)

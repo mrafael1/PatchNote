@@ -17,6 +17,8 @@ const XS: Array[int] = [-6, 5, -3, 7, -7, 3]
 var game: CardGame
 var max_rank := false        ## M74f: the gun reached rank 6 (its new mechanic): "MAX" in gold, a longer gold ring
 var gun := ""                ## M74f (owner): the ranked gun's id: its card icon floats over the text
+var word := ""               ## M77: a word instead of "LVL UP" ("FUSED", "EVOLVED"), in `word_ramp`
+var word_ramp := "magenta"
 var time_shift := 0          ## msec (tests)
 var plain := false
 var _t0 := 0
@@ -101,6 +103,11 @@ func _draw() -> void:
 			else:
 				draw_rect(Rect2(p, Vector2(1, 1)), gd[4] if i % 2 == 0 else o[3])
 	var tex := KitArt.tex_of("lvlmax", func() -> KitBuf: return KitMods.lvl_max_text()) if max_rank 			else KitArt.tex_of("lvlup", func() -> KitBuf: return KitMods.lvl_up_text())
+	if word != "":
+		var wd := word
+		var wr := word_ramp
+		tex = KitArt.tex_of("beatword|%s|%s" % [wd, wr], func() -> KitBuf:
+			return KitArt.text_buf(wd, KitArt.c(wr, 4), false, Color.WHITE, KitArt.ink()).outlined(KitArt.ink()))
 	var at := text_at()
 	var top := (at - Vector2(tex.get_width() / 2.0, tex.get_height())).round()
 	draw_texture(tex, top, Color(1, 1, 1, alpha()))

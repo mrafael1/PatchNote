@@ -55,6 +55,7 @@ var _kick_at := -100000
 var _ammo_was := -1
 var _ammo_kind_was := ""
 var _shot_at := -1000        ## msec: a round left the row
+var charge := 0.0            ## M77: the Overflow railgun's charge, 0..1 (CardGame writes it)
 var _full_at := -1000        ## msec: the row came back full
 var _row_flash_at := -1000
 var _ring_tag := ""
@@ -209,6 +210,15 @@ func _draw() -> void:
 			var hs := hex.get_size() * px
 			draw_texture_rect(hex, Rect2(-hs / 2.0, hs), false)
 			return
+		var look2 := CardGuns.shot_look(body)   # M77: the new guns' shots
+		if look2 != "" and look2 != "bullet":
+			var lf := _frame % 2
+			var st := KitArt.tex_of("gunshot|%s|%d" % [look2, lf], func() -> KitBuf: return KitGuns.shot(look2, lf))
+			var ss := st.get_size() * px
+			if body.has_meta(&"card_big"):
+				ss = (ss * float(body.get_meta(&"card_big"))).round()
+			draw_texture_rect(st, Rect2(-ss / 2.0, ss), false)
+			return
 		draw_texture_rect(tex, Rect2(-size / 2.0, size), false)
 		return
 	var at := Vector2(-roundf(size.x / 2.0), ground - size.y + px - lift * px)
@@ -250,6 +260,22 @@ func _draw() -> void:
 			draw_texture_rect(KitArt.tex("fx_glint", gk), Rect2(at + Vector2(size.x - 2.0 * PX, -3.0 * PX), Vector2(5, 5) * PX), false)
 	if mode == &"player" and ammo_max > 0:
 		_draw_ammo(at.y)
+	if mode == &"player" and charge > 0.0:
+		_draw_charge(at.y - (9.0 * PX if ammo_max > 0 else 0.0))
+
+
+## M77: the Overflow railgun's charge over the player's head: a bar filling in cyan, magenta
+## when full (a white blink, none under reduce_flashing).
+func _draw_charge(top: float) -> void:
+	var n := clampi(roundi(charge * 20.0), 0, 20)
+	var lit := n >= 20 and not SaveGame.reduce_flashing() and tick() % 2 == 0
+	var t := KitArt.tex_of("railcharge|%d|%d" % [n, int(lit)], func() -> KitBuf:
+		var g := KitBuf.new(22, 4).rect(0, 0, 22, 4, KitArt.ink())
+		g.rect(1, 1, 20, 2, KitArt.c("ink", 3))
+		var col := (Color.WHITE if lit else KitArt.c("magenta", 3)) if n >= 20 else KitArt.c("cyan", 3)
+		return g.rect(1, 1, n, 2, col).rect(1, 1, n, 1, KitArt.c("cyan", 4) if n < 20 else col))
+	var sz := t.get_size() * PX
+	draw_texture_rect(t, Rect2(Vector2(-roundf(sz.x / 2.0), top - sz.y - PX), sz), false)
 
 
 ## M71c.1: a shot left: the gun kicks back for a moment.
@@ -355,6 +381,10 @@ func _draw_ammo(top: float) -> void:
 	var a := ammo
 	var m := ammo_max
 	var h := ammo_hot
+	if m > 12:   # M77: a big magazine (the Packet SMG, the Firewall) shows as 12 rounds, each a share
+		a = ceili(a * 12.0 / m)
+		h = ceili(h * 12.0 / m)
+		m = 12
 	var row := KitArt.tex_of("ammo|%s|%d|%d|%d" % [kind, a, m, h], func() -> KitBuf: return KitCard.ammo_row(kind, a, m, h))
 	var size := row.get_size() * PX
 	var pop := -PX if not calm and now - _full_at < 100 else 0.0
