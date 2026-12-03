@@ -4031,7 +4031,7 @@ BUILD "M74d". Owner playtest of M74c (2026-12-03): "can't go to next stage on ar
 
 **Deviations.** The machine moved 12 px down (its chute and drop spot with it); the walkway overlaps its chevron mark by a few pixels when the player walks behind it. The test file is `test_m74d_feedback.gd` (M74c already used `test_m74d.gd`), the captures tool `tools/card_m74d_feedback_shots.gd`.
 
-**Numbers.** test_m74d_feedback 8/8 (new; the walk-and-E and the click tests fail on M74c's tree: the player stops at x 270 against the machine, 91 px short of the plate). Affected files: see the commit. No hash gates and no check.ps1 (the owner's rule for this patch).
+**Numbers.** test_m74d_feedback 8/8 (new; the walk-and-E and the click tests fail on M74c's tree: the player stops at x 270 against the machine, 91 px short of the plate). test_m71a-c, m72, m73, m74, m74b, m74c (its plate timings updated to the owner's ~2 s), m74d, pixel_skin, playtest_build, big_slot: 214/214. No hash gates and no check.ps1 (the owner's rule for this patch).
 
 **Review.** Captures at 1920x1080 in `.check/m74d_feedback/`.
 
