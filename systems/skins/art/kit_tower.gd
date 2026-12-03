@@ -444,7 +444,10 @@ static func weapon_card(kind: String, active: bool, num: int, rank: int, rounds:
 	# The rounds tray.
 	var ay := y + h - 13
 	g.rect(x + 3, ay, w - 6, 10, k).rect(x + 4, ay + 1, w - 8, 8, KitArt.c("ink", 1))
-	var slim := max_rounds > 4
+	# M75 (owner, from the M74f captures): a shotgun or a launcher keeps its shells whatever its
+	# magazine (a big magazine used to turn them into slim bullets).
+	var shells := kind in ["shotgun", "launcher"]
+	var slim := max_rounds > 4 and not shells
 	# M74f: a big magazine (+50% / +100%) never spills out of the tray: past 6 rounds they narrow,
 	# past 8 they stack in two rows of short rounds, centred.
 	var inner := w - 8
@@ -465,10 +468,22 @@ static func weapon_card(kind: String, active: bool, num: int, rank: int, rounds:
 				if rows == 1 and bw >= 3:
 					g.rect(bx + 1, by - 1, bw - 2, 1, KitArt.c("orange", 3))
 		else:
-			var sx := x + 5 + i * 9
-			g.rect(sx, ay + 2, 7, 6, KitArt.c("red", 2) if lv else KitArt.c("ink", 2))
+			# Shells: up to 4 as before (9 px apart); up to 6 closer in one row; past 6 two rows of
+			# short shells, centred.
+			var srows := 1 if max_rounds <= 6 else 2
+			var sper := ceili(max_rounds / float(srows))
+			var sstep := mini(9, inner / maxi(1, sper))
+			var sw := mini(7, sstep - 1)
+			var sh := 6 if srows == 1 else 3
+			var sx0 := x + 4 + maxi(1, (inner - (sper * sstep - (sstep - sw))) / 2)
+			var sx := sx0 + (i % sper) * sstep
+			var sy := ay + 2 if srows == 1 else ay + 1 + (i / sper) * 4
+			g.rect(sx, sy, sw, sh, KitArt.c("red", 2) if lv else KitArt.c("ink", 2))
 			if lv:
-				g.rect(sx, ay + 2, 7, 1, KitArt.c("red", 4)).rect(sx, ay + 6, 7, 2, KitArt.c("gold", 3)).rect(sx, ay + 6, 2, 2, KitArt.c("gold", 4))
+				if srows == 1:
+					g.rect(sx, sy, sw, 1, KitArt.c("red", 4)).rect(sx, sy + 4, sw, 2, KitArt.c("gold", 3)).rect(sx, sy + 4, 2, 2, KitArt.c("gold", 4))
+				else:
+					g.rect(sx, sy, sw, 1, KitArt.c("red", 4)).rect(sx, sy + 2, sw, 1, KitArt.c("gold", 3)).rect(sx, sy + 2, 1, 1, KitArt.c("gold", 4))
 	if not active:
 		g.tint(x + 1, y + 1, w - 2, h - 2, KitArt.alpha(KitArt.ink(), 0.22))
 	if key_cap:   # M74b: the armory's offers wear no key

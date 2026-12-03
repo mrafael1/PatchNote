@@ -565,17 +565,28 @@ func test_crates_swarm_champion_and_timer_by_state() -> void:
 	assert_eq(int(swarm.get(&"pops")), 1, "overclocked: it pops")
 	game.card.eject(game.card.find("swarm"))
 	await _kill_all()
-	# Champion: two a room when overclocked; the bounty is bits, a heart from 1.0.
+	# Champion: M75 (owner) every common enemy when overclocked; the bounty is bits, a heart from
+	# 1.0 (overclocked: once a room, from the last champion).
 	var champ := _slot("champion", 2)
-	assert_eq(int(champ.call(&"count")), 2)
 	await _fight()
-	assert_eq((champ.call(&"champions") as Array).size(), 2, "two champions")
+	var commons := 0
+	for e in get_tree().get_nodes_in_group(&"enemy"):
+		if not e.is_queued_for_deletion() and e.get(&"card_plain") != true and int(e.get(&"generation")) <= 0:
+			commons += 1
+	assert_gt(commons, 1)
+	assert_eq((champ.call(&"champions") as Array).size(), commons, "all of them champions")
 	var rank := game.loadout().current().rank
 	var hearts := _hearts_on_floor()
 	_kill((champ.call(&"champions") as Array)[0])
 	await wait_physics_frames(4)
 	assert_eq(int(champ.get(&"paid")), 1)
-	assert_eq(_hearts_on_floor(), hearts + 1)
+	assert_eq(_hearts_on_floor(), hearts, "no heart before the last one")
+	assert_eq(int(champ.get(&"hearts")), 0)
+	for c in (champ.call(&"champions") as Array):
+		_kill(c)
+	await wait_physics_frames(4)
+	assert_eq(int(champ.get(&"paid")), commons)
+	assert_eq(int(champ.get(&"hearts")), 1, "one heart a room (the clear takes it to the player)")
 	assert_eq(game.loadout().current().rank, rank, "never a rank")
 	game.card.eject(game.card.find("champion"))
 	await _kill_all()
@@ -635,17 +646,18 @@ func test_a_level_ranks_a_gun_up_with_no_panel_and_which_one_is_the_state() -> v
 	lo.set_weapon(lo.slots[1].def.id, Tuning.card_rank_cap)
 	m.call(&"level_now")
 	assert_eq(lo.slots[0].rank, 2, "the other one when the gun in hand is maxed")
-	# Every gun at the cap: a heart, then damage once the hearts are at their cap.
+	# Every gun at the cap: a heart (M75: up to the state's bonus hearts, then a heal, no damage).
 	lo.set_weapon(lo.slots[0].def.id, Tuning.card_rank_cap)
 	var h := Component.find(game.player, Health) as Health
 	var hearts := h.max_hp()
 	m.call(&"level_now")
 	assert_eq(h.max_hp(), hearts + 1.0, "a heart")
 	assert_eq(String((m.get(&"last") as Dictionary)["kind"]), "hp")
-	h.base_max_hp = float(Tuning.card_hearts_cap)
+	game.level_hearts = 2   # 1.0's two given
 	var boost := lo.boost
 	m.call(&"level_now")
-	assert_eq(lo.boost, boost + 1, "then damage")
+	assert_eq(lo.boost, boost, "M75: no damage")
+	assert_eq(h.max_hp(), hearts + 1.0, "no heart past 1.0's two")
 	# Overclocked: the cap is one higher while it is slotted.
 	m.upgrade()
 	assert_eq(lo.rank_cap, Tuning.card_rank_cap + Tuning.card_level_cap_bonus)
@@ -958,7 +970,7 @@ func test_a_boss_kill_gives_one_free_random_upgrade_through_its_core() -> void:
 
 func test_fifteen_modules_and_the_two_new_ones_have_an_icon_a_chip_and_a_widget() -> void:
 	var ids := CardModules.ids()
-	assert_eq(ids.size(), 15)
+	assert_eq(ids.size(), 21, "M75: twenty-one")
 	var sorted := ids.duplicate()
 	sorted.sort()
 	assert_eq(ids, sorted, "String order")

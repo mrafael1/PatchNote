@@ -152,6 +152,8 @@ static func icon(id: String, tag: String) -> KitBuf:
 		return b.grid(ICONS[id], {"X": r[3], "x": r[2], "o": r[1], "w": r[4], "W": Color.WHITE, "k": KitArt.ink()}, 0, 1)
 	if KitMods.has(id):
 		return KitMods.icon(id, r)   # M73
+	if KitMods2.has(id):
+		return KitMods2.icon(id, r)   # M75
 	if id == "gold":
 		b.disc(8, 8, 6.6, r[1]).disc(8, 7.6, 6.2, r[3]).disc(8, 7.6, 4.8, r[2])
 		b.rect(6, 5, 5, 1, Color.WHITE).put(10, 6, Color.WHITE).put(9, 7, Color.WHITE).put(9, 8, Color.WHITE).put(8, 9, Color.WHITE).put(8, 10, Color.WHITE)
@@ -400,6 +402,8 @@ static func _widget_1(id: String, s: Dictionary, t: float) -> KitBuf:
 		_:
 			if KitMods.has(id):
 				KitMods.widget(g, id, s, t)   # M73: the second batch
+			elif KitMods2.has(id):
+				KitMods2.widget(g, id, s, t)   # M75: the third batch
 			else:
 				_plate(g, 0, 0, WW, WH, KitArt.ramp("grey"))
 	return g
@@ -897,6 +901,8 @@ static func tag_ring(tag: String, r: int) -> KitBuf:
 static func sweep_state(id: String, s: Dictionary, u: float) -> Dictionary:
 	if KitMods.has(id):
 		return KitMods.sweep(id, s, u)
+	if KitMods2.has(id):
+		return KitMods2.sweep(id, s, u)
 	var o := s.duplicate()
 	var up := sin(u * PI)
 	match id:
@@ -973,7 +979,7 @@ static func swap_panel(lose: Dictionary, gain: Dictionary, pair: bool) -> KitBuf
 			# The feet ring: what the dash is on this side of the swap.
 			var cells := bool(d.get("dash", false))
 			var ring := cell_ring(1.0, 0, false) if cells else KitProps.dash_ring(1.0, 0)
-			if cells and String(d.get("id", "")) == "teleport":
+			if cells and String(d.get("id", "")) in ["teleport", "grapple"]:
 				ring = KitMods.blink_ring(1.0, 0)   # M73: Teleport's ring is the blink's
 			g.blit(ring, x, y + 8)
 			if row == 0:
@@ -1132,6 +1138,8 @@ static func door_sign(count: int, safe: bool, kind: String) -> KitBuf:
 		g.grid(["X.X", "XXX", "X.X"], {"X": cy[3]}, 12, 5)
 	elif kind == "fountain":
 		KitProps.icon(g, "fountain", 7, 3)   # M71c: the restore station waits there
+	elif kind == "shop":
+		KitProps.icon(g, "shop", 7, 3)   # M75: the Shop module's room
 	elif kind == "boss":
 		KitProps.icon(g, "boss", 3, 3)
 		KitProps.icon(g, "skull", 12, 3)

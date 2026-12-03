@@ -179,6 +179,7 @@ func _watch(first: bool) -> void:
 	_rooms()
 	_modules()
 	_batch_two()
+	_batch_three()
 	_panels()
 	_fights()
 	_places()
@@ -373,6 +374,47 @@ func _batch_two() -> void:
 			play(&"timer_beat", 0.0)
 		if _grew("par_passed", float(timer.get(&"passed"))):
 			play(&"timer_over", 0.0)
+
+
+## M75: the third batch's beats, each from a counter of its module.
+func _batch_three() -> void:
+	var qd := game.card.module("quick_draw")
+	if qd != null and _grew("qd_draws", float(qd.get(&"draws"))):
+		play(&"reload_perfect", 0.0)
+	var gr := game.card.module("grapple")
+	if gr != null:
+		if _grew("hook_throws", float(gr.get(&"throws"))):
+			play(&"hook_throw", 0.03)
+		if _grew("hook_pulls", float(gr.get(&"pulls"))):
+			play(&"hook_pull", 0.03)
+	var fl := game.card.module("flask")
+	if fl != null:
+		if _grew("flask_drinks", float(fl.get(&"drinks"))):
+			play(&"flask_drink", 0.0)
+		if _grew("flask_refused", float(fl.get(&"refused"))):
+			play(&"fountain_no", 0.0)
+		if _grew("flask_blocked", float(fl.get(&"blocked"))):
+			play(&"wall_tick", 0.0)
+	var mu := game.card.module("mutation")
+	if mu != null and _grew("rules_on", float(mu.get(&"rooms_ruled"))):
+		play(&"rule_on", 0.0)
+	var bank := game.card.module("bank")
+	if bank != null:
+		var pig: Variant = bank.get(&"piggy")
+		if pig != null and is_instance_valid(pig) and _grew("piggy_shots", float((pig as Node).get(&"shots"))):
+			play(&"piggy_shot", 0.06)
+		if _grew("bank_rants", float(bank.get(&"rants"))):
+			play(&"reel_coin", 0.0)
+		if _grew("bank_tier", float(bank.call(&"tier"))):
+			play(&"level_ok", 0.0)
+	var shop := game.card.module("shop")
+	if shop != null:
+		if _grew("shop_bought", float((shop.get(&"bought") as Array).size())):
+			play(&"term_buy", 0.0)
+		if _grew("shop_denied", float(shop.get(&"denied"))):
+			play(&"term_no", 0.0)
+		if _grew("shop_sold", float((shop.get(&"sales") as Array).size())):
+			play(&"reel_coin", 0.0)
 
 
 func _panels() -> void:

@@ -193,11 +193,12 @@ func card(i: int) -> Dictionary:
 	var mods: Array = []
 	for m in w.card_mods:
 		mods.append([String(m["id"]), bool(m["gold"])])
-	# M74f: six cells; the ones past the Level-up state's cap are locked; a rank a gun already has
-	# always shows. Owner: no cells at all unless Level-up is slotted or the gun was ranked up.
+	# M74f: a rank a gun already has always shows. Owner: no cells at all unless Level-up is
+	# slotted or the gun was ranked up. M75 (owner): only the state's cells (3 / 5 / 6), no
+	# padlocked extras; a gun ranked past them shows its own ranks.
 	var leveling := game_card != null and game_card.module("level_up") != null
 	var open := cap if leveling else 1
-	var pips := maxi(Tuning.card_rank_cells, w.rank) if leveling or w.rank > 1 else 0
+	var pips := maxi(cap if leveling else w.rank, w.rank) if leveling or w.rank > 1 else 0
 	return {"id": String(w.def.id), "active": i == loadout.active, "rank": w.rank, "pips": pips,
 		"open": maxi(open, w.rank), "maxed": w.rank >= cap, "six": CardRankSix.has(w),
 		"rounds": w.mag_left if w.has_magazine() else 0, "max_rounds": w.magazine(), "mods": mods, "endless": w.card_endless}
@@ -356,6 +357,12 @@ func _draw_pair(p: Array, t: float) -> void:
 		draw_rect(Rect2(80, ya + 61, 20, 1), Color.WHITE)
 
 
+## M75 (owner, from the M74f captures): bullet-mod tile `j`'s place on a weapon card's face: the
+## window's bottom-right corner, right to left (in the top-right corner it covered the barrel).
+static func mod_tile_at(j: int) -> Vector2:
+	return Vector2(KitTower.CARD_W - 12 - j * 10, KitTower.CARD_H - 29)
+
+
 func _draw_weapons(t: float) -> void:
 	# The held card first, the card in hand on top (its ring overlaps its neighbour).
 	for pass_active: bool in [false, true]:
@@ -394,7 +401,16 @@ func _draw_weapons(t: float) -> void:
 				var mid := String(mods[j][0])
 				var mgold := bool(mods[j][1])
 				draw_texture(KitArt.tex_of("modtile|%s|%d" % [mid, int(mgold)], func() -> KitBuf: return KitCard.mod_tile(mid, mgold)),
-						face + Vector2(KitTower.CARD_W - 12 - j * 10, 3))
+						face + mod_tile_at(j))
+			# M75 (Quick-draw): the holstered gun's charge ring, in its window's bottom-left corner
+			# (the mod tiles hold the bottom-right; the top corners cover the barrel or the stock).
+			var qd := game_card.module("quick_draw") if game_card != null else null
+			if qd != null and not active:
+				var fr := float(qd.call(&"ring_of", i))
+				var full := fr >= 1.0
+				var shine := int(t * 4.0) % 2 if full and not SaveGame.reduce_flashing() else 0
+				draw_texture(KitArt.tex_of("qd_ring|%d|%d|%d" % [roundi(fr * 12.0), int(full), shine], func() -> KitBuf: return KitMods2.qd_ring(fr, full, shine)),
+						face + Vector2(2, 17))
 			if bool(c.get("endless", false)):
 				# M74 (Infinite ammo): the tray shows the infinity mark, not a count.
 				draw_texture(KitArt.tex_of("endless_tray", func() -> KitBuf: return KitCard.endless_tray()), face + Vector2(4, KitTower.CARD_H - 12),

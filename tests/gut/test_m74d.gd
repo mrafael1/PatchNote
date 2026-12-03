@@ -6,6 +6,9 @@ extends GutTest
 
 ## The 1.0 widgets of every module (two sweep states each), as drawn before M74c.
 const DIGEST_1_0 := "23d86d9fc16e55473524cf59edcf0b18e588202a645acfa701fad678fc68235c"
+## M75: the digest covers the fifteen modules it was taken of (the six new ones are M75's).
+const M74_IDS: Array[String] = ["anticipation", "auto_fire", "booster", "champion", "crates", "gold", "infinite_ammo", "level_up",
+	"locked_room", "lucky_7", "slow_motion", "swarm", "teleport", "time_reload", "timer"]
 
 
 func after_each() -> void:
@@ -17,7 +20,7 @@ func _data(id: String, state: int, t := 0.25, anim := true) -> PackedByteArray:
 
 
 func test_every_module_has_three_different_widgets() -> void:
-	assert_eq(CardModules.ids().size(), 15)
+	assert_eq(CardModules.ids().size(), 21, "M75: twenty-one")
 	for id in CardModules.ids():
 		var p := _data(id, 0)
 		var one := _data(id, 1)
@@ -40,7 +43,7 @@ func test_every_module_has_three_different_widgets() -> void:
 
 func test_the_1_0_widget_is_todays_byte_for_byte() -> void:
 	var all := PackedByteArray()
-	for id in CardModules.ids():
+	for id in M74_IDS:
 		for u: float in [0.0, 0.5]:
 			all.append_array(KitCard.widget(id, KitCard.sweep_state(id, {}, u), 0.25, 1).img.get_data())
 	assert_eq(all.hex_encode().sha256_text(), DIGEST_1_0)

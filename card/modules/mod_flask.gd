@@ -1,0 +1,105 @@
+extends CardModule
+## FLASK (TIME, M75): a rechargeable heal. C (CardGame.FLASK, its key cap on the widget) drinks
+## one charge: Tuning.card_flask_heal hearts. Drinking at full health is refused (a small cue:
+## the widget shakes, a short "no" sound). A charge comes back every Tuning.card_flask_kills
+## kills. Ejected: the charges stay in the chip (they come back with it in this run).
+## States: PROTOTYPE Tuning.card_flask_charges charge; 1.0 card_flask_charges_1; OVERCLOCKED
+## as 1.0, and a drink also blocks every hit for Tuning.card_flask_shield_s (a ring round the
+## player; a blocked hit gives the usual i-frames).
+
+var charges := 1
+var kills := 0               ## kills toward the next charge
+var drinks := 0
+var refused := 0
+var blocked := 0             ## hits the shield stopped
+var pressed := false         ## a test or a tool presses it; play reads the action
+var shield_until := -1.0     ## game seconds
+var refused_at := -100000    ## msec (the widget's shake)
+var _filled := false
+
+
+func max_charges() -> int:
+	return Tuning.card_flask_charges if state == PROTOTYPE else Tuning.card_flask_charges_1
+
+
+func on_slot() -> void:
+	if not _filled:
+		_filled = true
+		charges = max_charges()   # found full
+	charges = mini(charges, max_charges())
+
+
+func on_state_changed() -> void:
+	# The upgrade to 1.0 brings its new charge full.
+	var more := Tuning.card_flask_charges_1 - Tuning.card_flask_charges if state == ONE else 0
+	charges = mini(charges + maxi(0, more), max_charges())
+
+
+func on_eject() -> void:
+	shield_until = -1.0
+	_shield_look(false)
+
+
+func on_kill(_enemy: Node, _info: DamageInfo) -> void:
+	if charges >= max_charges():
+		kills = 0
+		return
+	kills += 1
+	if kills >= Tuning.card_flask_kills:
+		kills = 0
+		charges += 1
+
+
+func tick(_delta: float) -> void:
+	var want := pressed or (InputMap.has_action(CardGame.FLASK) and Input.is_action_just_pressed(CardGame.FLASK))
+	pressed = false
+	if want:
+		drink()
+	if shield_until >= 0.0 and RunState.game_time >= shield_until:
+		shield_until = -1.0
+		_shield_look(false)
+
+
+func shielded() -> bool:
+	return shield_until >= 0.0 and RunState.game_time < shield_until
+
+
+## One drink. False (and a small cue) at full health or with no charge.
+func drink() -> bool:
+	if not is_instance_valid(game.player):
+		return false
+	var h := Component.find(game.player, Health) as Health
+	if h == null or charges <= 0 or h.hp() >= h.max_hp() - 0.001:
+		refused += 1
+		refused_at = Time.get_ticks_msec()
+		return false
+	charges -= 1
+	drinks += 1
+	h.heal(Tuning.card_flask_heal)
+	game.flask_fx()
+	if state >= OVERCLOCKED:
+		shield_until = RunState.game_time + Tuning.card_flask_shield_s
+		_shield_look(true)
+	return true
+
+
+func guard_hit(_info: DamageInfo) -> bool:
+	if not shielded():
+		return false
+	blocked += 1
+	var h := Component.find(game.player, Health) as Health
+	if h != null:
+		h.grant_invulnerability(maxf(h.invuln_time, 0.3))
+	return true
+
+
+func _shield_look(on: bool) -> void:
+	var kit := game.player.get_node_or_null(^"Kit") as KitActor if is_instance_valid(game.player) else null
+	if kit != null:
+		kit.shield = on
+
+
+func widget_state() -> Dictionary:
+	var left := shield_until - RunState.game_time if shielded() else 0.0
+	return {"charges": charges, "max": max_charges(), "kills": float(kills) / maxf(1.0, Tuning.card_flask_kills),
+		"no": Time.get_ticks_msec() - refused_at < 400, "shield": left / maxf(Tuning.card_flask_shield_s, 0.01)}

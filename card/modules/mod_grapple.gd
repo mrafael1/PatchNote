@@ -1,0 +1,143 @@
+extends CardModule
+## GRAPPLE (MOVE, M75): takes the dash's place (the module slotted last owns the dash key). The
+## dash key throws a hook toward the aim (GrappleHook): it hurts the first enemy it meets and
+## pulls a normal one to the player; an elite, a champion or the boss is only hurt. It never
+## pulls the player anywhere. A cooldown, shown on the ring under the player and on the widget.
+## With Auto-fire slotted too, the hook throws itself at the nearest enemy in reach every
+## Tuning.card_hook_auto_s.
+## Ejected: the dash is back; a hook in flight finishes.
+## States: PROTOTYPE hurt and pull; 1.0 the pulled enemy is also stunned Tuning.card_hook_stun_s;
+## OVERCLOCKED the hook then jumps to a second enemy within Tuning.card_hook_chain.
+
+var cooldown := 0.0          ## seconds until the next throw
+var throws := 0
+var hits := 0                ## enemies it bit (the hook writes it)
+var pulls := 0               ## enemies it pulled
+var chains := 0              ## overclocked: jumps
+var stuns := 0
+var auto_throws := 0
+var pressed := false         ## a test or a tool presses it; play reads the dash action
+var hook: GrappleHook
+var _auto_left := 0.0
+var _stunned := {}           ## enemy -> game seconds its stun ends
+
+
+func replaces_dash() -> bool:
+	return true
+
+
+func owns_key() -> bool:
+	return game.card.dash_owner() == self
+
+
+## 0..1: how far it has cooled (1: a throw is ready).
+func ready() -> float:
+	return clampf(1.0 - cooldown / maxf(Tuning.card_hook_cooldown, 0.001), 0.0, 1.0)
+
+
+func on_eject() -> void:
+	_unstun_all()
+
+
+func on_room_entered(_room: StageRoom) -> void:
+	_stunned = {}
+	_auto_left = Tuning.card_hook_auto_s * 0.5
+
+
+func tick(delta: float) -> void:
+	cooldown = maxf(0.0, cooldown - delta)
+	var want := pressed or Input.is_action_just_pressed(&"dash")
+	pressed = false
+	if want and owns_key():
+		throw()
+	_tick_stuns()
+	if game.card.module("auto_fire") != null and owns_key() and not game.terminal.is_open:
+		_auto_left -= delta
+		if _auto_left <= 0.0:
+			_auto_left = Tuning.card_hook_auto_s
+			var target := _nearest()
+			if target != null and throw((target.global_position - game.player.global_position).normalized()):
+				auto_throws += 1
+
+
+## One throw (`dir` ZERO: the aim). False while it cools, a hook flies, or in the armory.
+func throw(dir := Vector2.ZERO) -> bool:
+	if cooldown > 0.0 or is_instance_valid(hook) or not is_instance_valid(game.player) or game.terminal.is_open:
+		return false
+	if dir == Vector2.ZERO:
+		var input := game.player.get(&"input") as PlayerInput
+		if input != null:
+			dir = input.aim_dir
+	if dir == Vector2.ZERO:
+		return false
+	hook = GrappleHook.new()
+	hook.name = "Hook"
+	hook.game = game
+	hook.module = self
+	hook.dir = dir.normalized()
+	hook.from = game.player.global_position + Vector2(0, -6)
+	hook.chain_left = 1 if state >= OVERCLOCKED else 0
+	game.world.add_child(hook)
+	cooldown = Tuning.card_hook_cooldown
+	throws += 1
+	return true
+
+
+## The nearest enemy within the hook's reach (null: none).
+func _nearest() -> Node2D:
+	var best: Node2D = null
+	var best_d := Tuning.card_hook_range
+	for e in game.get_tree().get_nodes_in_group(&"enemy"):
+		var foe := e as Node2D
+		if foe == null or foe.is_queued_for_deletion():
+			continue
+		var d := foe.global_position.distance_to(game.player.global_position)
+		if d < best_d:
+			best_d = d
+			best = foe
+	return best
+
+
+## 1.0 and up: `foe` (just pulled) stands still Tuning.card_hook_stun_s.
+func stun(foe: Node) -> void:
+	stuns += 1
+	foe.process_mode = Node.PROCESS_MODE_DISABLED
+	_stunned[foe] = RunState.game_time + Tuning.card_hook_stun_s
+	var kit := foe.get_node_or_null(^"Kit") as KitActor
+	if kit != null:
+		kit.set(&"stunned", true)
+		kit.queue_redraw()
+
+
+## The enemy `foe` is stunned now.
+func stunned(foe: Node) -> bool:
+	return _stunned.has(foe)
+
+
+func _tick_stuns() -> void:
+	for foe: Variant in _stunned.keys():   # untyped: a stunned enemy can be freed (killed) meanwhile
+		if not is_instance_valid(foe):
+			_stunned.erase(foe)
+		elif RunState.game_time >= float(_stunned[foe]):
+			_unstun(foe)
+
+
+func _unstun(foe: Variant) -> void:
+	_stunned.erase(foe)
+	if is_instance_valid(foe):
+		if foe.process_mode == Node.PROCESS_MODE_DISABLED and not foe.has_meta(&"card_transforming"):
+			foe.process_mode = Node.PROCESS_MODE_INHERIT
+		var kit := foe.get_node_or_null(^"Kit") as KitActor
+		if kit != null:
+			kit.set(&"stunned", false)
+
+
+func _unstun_all() -> void:
+	for foe: Variant in _stunned.keys():
+		_unstun(foe)
+	_stunned = {}
+
+
+func widget_state() -> Dictionary:
+	return {"ready": ready(), "out": is_instance_valid(hook), "asleep": not owns_key(), "caught": is_instance_valid(hook) and hook.phase == "pull",
+		"chain": state >= OVERCLOCKED}

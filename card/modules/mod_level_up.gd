@@ -12,6 +12,11 @@ extends CardModule
 ## OVERCLOCKED one more (6), and rank 6 unlocks the gun's new mechanic (CardRankSix). The rule
 ## of an eject or a lower cap: a rank already given stays, with all it does (what a module GAVE
 ## stays); the cap only stops new levels. "Every held gun at the cap: a heart" uses the state's cap.
+## M75 (owner, M74f play): the reward past the ranks is bonus max health, capped by the state:
+## once every held gun is at the cap, a level gives +1 max heart, filled, up to
+## Tuning.card_level_hearts (1 / 2 / 3) for the run (CardGame.level_hearts, kept through an
+## eject); past that a level heals a heart when one is missing, else gives nothing. No +damage.
+## The weapon card shows only the state's cells (3 / 5 / 6), no padlocked extras.
 
 const Gems := preload("res://paths/auto/gems.gd")
 const LevelMeter := preload("res://paths/auto/level_meter.gd")
@@ -19,7 +24,7 @@ const LevelMeter := preload("res://paths/auto/level_meter.gd")
 var meter: RefCounted
 var waiting := 0            ## levels reached and not given yet (given at the next tick)
 var picks := 0              ## levels given
-var last := {}              ## what the last level gave: {kind: "upgrade" / "hp" / "boost", slot, rank}
+var last := {}              ## what the last level gave: {kind: "upgrade" / "hp" / "heal" / "none", slot, rank}
 var flash_at := -100000     ## msec: a level was given (the bar's flourish)
 var _gems: Node
 
@@ -82,8 +87,13 @@ func open_slots() -> Array[int]:
 	return out
 
 
+## The bonus max hearts levels may give at state `st` (M75: 1 / 2 / 3).
+static func hearts_of(st: int) -> int:
+	return int(Tuning.card_level_hearts[clampi(st, 0, 2)])
+
+
 ## One level, given now: a rank for one held gun under the cap (which one: the state), else a
-## heart, else +damage. Returns what it gave.
+## bonus max heart (up to the state's), else a heal. Returns what it gave.
 func level_now() -> Dictionary:
 	var lo := game.loadout()
 	picks += 1
@@ -100,12 +110,15 @@ func level_now() -> Dictionary:
 		game.level_fx(slot, i, lo.slots[i].rank >= CardRankSix.RANK)
 		return last
 	var h := Component.find(game.player, Health) as Health
-	if h != null and h.base_max_hp < float(Tuning.card_hearts_cap):
+	if h != null and game.level_hearts < hearts_of(state) and h.base_max_hp < float(Tuning.card_hearts_cap):
+		game.level_hearts += 1
 		game.gain_heart()
 		last = {"kind": "hp"}
+	elif h != null and h.hp() < h.max_hp() - 0.001:
+		game.heal_heart()
+		last = {"kind": "heal"}
 	else:
-		lo.add_boost()
-		last = {"kind": "boost"}
+		last = {"kind": "none"}
 	game.level_fx(slot, -1)
 	return last
 

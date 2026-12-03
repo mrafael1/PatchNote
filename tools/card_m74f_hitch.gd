@@ -173,7 +173,7 @@ func _run() -> void:
 	cr.call(&"start_buff", "hands")
 	_game.lucky_pop(_game.player.global_position + Vector2(80, 0))
 	_game.reel_pop(_game.player.global_position + Vector2(-80, 0), 1, "+154")
-	_game.par_fx(12, "PAR x2")
+	_game.par_fx(12, "0:07", 2)
 	await _real(1.0)
 	for e in get_nodes_in_group(&"enemy"):
 		for c in e.get_children():

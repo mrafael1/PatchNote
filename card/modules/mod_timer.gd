@@ -7,9 +7,10 @@ extends CardModule
 ## M74 states: PROTOTYPE a par pays the bits; 1.0 consecutive pars multiply the pay (the streak,
 ## up to Tuning.card_timer_streak_max; a par missed resets it); OVERCLOCKED a clear in under
 ## half the par pays double on top.
-## M74f: a par beaten is a beat (CardGame.par_fx): "PAR!" ("PAR x3" with the multiplier at 1.0 and
-## overclocked) pops over the player, the bits fly from it to the counter (added at once, no
-## pickups on the floor any more) and the widget stamps (`stamp`). Nothing stops.
+## M74f: a par beaten is a beat (CardGame.par_fx): M75 (owner): the room's clock readout (time
+## left) pops over the player with a ring of sparks (a small "x3" with the multiplier at 1.0 and
+## overclocked; no "PAR" text), the bits fly from it to the counter (added at once, no pickups
+## on the floor any more) and the widget stamps (`stamp`). Nothing stops.
 
 var par := 0.0
 var left := 0.0
@@ -78,13 +79,12 @@ func on_room_cleared(room: StageRoom) -> void:
 	_memo()[room.index] = true
 	last_pay = pay()
 	_stamp_until = RunState.real_time() + 0.7
-	game.par_fx(last_pay, par_text())
+	game.par_fx(last_pay, text(), par_mult())
 
 
-## What the room's stamp says: "PAR!", or with the multiplier the pay had ("PAR x3"; 1.0 and up).
-func par_text() -> String:
-	var mult := last_pay / maxi(1, Tuning.card_timer_bits)
-	return "PAR x%d" % mult if state >= ONE and mult > 1 else "PAR!"
+## The multiplier the beat shows beside the readout (1: none; 1.0 and up).
+func par_mult() -> int:
+	return last_pay / maxi(1, Tuning.card_timer_bits) if state >= ONE else 1
 
 
 ## Bits the par beaten now pays: the base, times the streak (1.0), doubled under half par

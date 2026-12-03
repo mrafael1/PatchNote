@@ -14,6 +14,7 @@ const NORMAL := "normal"
 const EXIT := "exit"                ## M71a's last room; since M71c the stage ends in the BOSS room
 const ELITE := KitStage.ELITE           ## M71c: the virus elite and its key card
 const FOUNTAIN := "fountain"        ## M71c: the restore station
+const SHOP := "shop"                ## M75: the Shop module's room (no fight; its kiosks)
 const BOSS := "boss"                ## M71c: behind the boss door; its far door leads to the terminal
 ## The restore station's foot on the floor, art px around the room's middle (it blocks the way).
 const STATION_FOOT := Rect2i(-11, -4, 22, 8)
