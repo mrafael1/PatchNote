@@ -28,6 +28,12 @@ var _baked := {}      ## room index -> [Texture2D, racks]
 var _walls: Node2D
 var _tick := -1
 var _hot := false     ## M74e: the door signs still pop in: the next frame redraws
+## M75b (the 165 ms stage deploy): rooms waiting to be baked, a step a frame: [room, step, buf].
+var _jobs: Array = []
+const MOOD_BAND := 48 ## rows of a special floor's tint a step (~6 ms)
+const BAKE_BUDGET_US := 6000
+const BAKE_WAIT := 3  ## frames the queue waits first (the new room's own first frames are busy)
+var _bake_wait := 0
 
 
 func _ready() -> void:
@@ -53,19 +59,80 @@ func show_room(p_room: StageRoom) -> void:
 ## M74e: a room's art is drawn once and kept (by index). The game bakes every room of a stage
 ## when the stage is made (the boss's and the elite's took ~50 ms each at their first entry: a
 ## freeze as the door opened). Returns true when it had to draw it.
+## M75b: a room still queued is finished here, at once (its steps so far kept).
 func bake(r: StageRoom) -> bool:
 	if _baked.has(r.index):
 		return false
-	var sides: Array = r.sides()
-	var buf := KitArt.room(StageRoom.cols, StageRoom.rows, sides, r.blocks, r.salt)
-	var racks := KitProps.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind)
-	_baked[r.index] = [buf.texture(), racks]
+	var job: Array = [r, 0, null]
+	for j: Array in _jobs:
+		if j[0] == r:
+			job = j
+			break
+	_jobs.erase(job)
+	while not _step(job):
+		pass
 	return true
+
+
+## M75b: every room of `rooms` not baked yet is queued; _process bakes them a step at a time
+## (the walls and floor, the special floor's tint in bands of MOOD_BAND rows, the dressing and
+## the texture), within BAKE_BUDGET_US a frame (at least one step). Same pixels as bake().
+func queue_bake(rooms: Array) -> void:
+	for r: StageRoom in rooms:
+		if not _baked.has(r.index):
+			_jobs.append([r, 0, null])
+	_bake_wait = BAKE_WAIT
+
+
+func baking() -> int:
+	return _jobs.size()
+
+
+func _bake_some() -> void:
+	if _bake_wait > 0:
+		_bake_wait -= 1
+		return
+	var t0 := Time.get_ticks_usec()
+	while not _jobs.is_empty():
+		var job: Array = _jobs[0]
+		var r: StageRoom = job[0]
+		if _baked.has(r.index):
+			_jobs.pop_front()
+			continue
+		if _step(job):
+			_jobs.pop_front()
+		if Time.get_ticks_usec() - t0 >= BAKE_BUDGET_US:
+			break
+
+
+## One step of `job` ([room, step, buf]); true when the room is baked.
+func _step(job: Array) -> bool:
+	var r: StageRoom = job[0]
+	var sides: Array = r.sides()
+	var mood := KitStage.mood_of(r.kind)
+	var span := KitStage.mood_span(StageRoom.rows)
+	var bands := ceili(float(span.y - span.x) / MOOD_BAND) if mood.a > 0.0 else 0
+	var step: int = job[1]
+	if step == 0:
+		job[2] = KitArt.room(StageRoom.cols, StageRoom.rows, sides, r.blocks, r.salt)
+	elif step <= bands:
+		var y0 := span.x + (step - 1) * MOOD_BAND
+		KitStage.mood_rows(job[2], StageRoom.cols, StageRoom.rows, mood, y0, mini(y0 + MOOD_BAND, span.y))
+	else:
+		var buf: KitBuf = job[2]
+		var racks := KitProps.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0)
+		_baked[r.index] = [buf.texture(), racks]
+		return true
+	job[1] = step + 1
+	return false
 
 
 ## M75: room `index`'s art is drawn again at its next bake (the Shop module emptied it).
 func unbake(index: int) -> void:
 	_baked.erase(index)
+	for j: Array in _jobs.duplicate():
+		if (j[0] as StageRoom).index == index:
+			_jobs.erase(j)
 
 
 func baked(index: int) -> bool:
@@ -85,6 +152,7 @@ func hide_room() -> void:
 ## M73: a new stage: the baked rooms of the last one are thrown away (they are kept by index).
 func forget() -> void:
 	_baked.clear()
+	_jobs.clear()
 
 
 ## M71c: a door's state: "open", "locked" or "boss". Anything but open is a wall. `slide`: a
@@ -197,6 +265,8 @@ func _body(r: Rect2, layer: int) -> StaticBody2D:
 
 
 func _process(_delta: float) -> void:
+	if not _jobs.is_empty():
+		_bake_some()   # M75b: the stage's rooms, a few ms a frame
 	var t := int(RunState.real_time() * 8.0)
 	if t != _tick or _hot or glitching() or not _shake.is_empty() or not _opening.is_empty():
 		_tick = t

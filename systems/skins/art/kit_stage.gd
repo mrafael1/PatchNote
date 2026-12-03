@@ -321,7 +321,21 @@ static func _ring(cx: int, cy: int, rx: int, ry: int) -> Array:
 
 ## Darkens the floor inside the walls by a colour (the mockup's multiply tint).
 static func _mood(g: KitBuf, cols: int, rows: int, col: Color) -> void:
-	for y in range(32, (rows - 1) * 16):
+	mood_rows(g, cols, rows, col, 32, (rows - 1) * 16)
+
+
+## M75b: the special floor's tint for `kind` (Color(0, 0, 0, 0): none), and the tint on rows
+## y0..y1 only, so a room's bake can spread it over several frames (RoomView).
+static func mood_of(kind: String) -> Color:
+	return FLOOR_MOOD if kind == "elite" else (ARENA_MOOD if kind == "boss" else Color(0, 0, 0, 0))
+
+
+static func mood_span(rows: int) -> Vector2i:
+	return Vector2i(32, (rows - 1) * 16)
+
+
+static func mood_rows(g: KitBuf, cols: int, _rows: int, col: Color, y0: int, y1: int) -> void:
+	for y in range(y0, y1):
 		for x in range(16, (cols - 1) * 16):
 			var c := g.at(x, y)
 			g.img.set_pixel(x, y, Color(c.r * col.r, c.g * col.g, c.b * col.b, c.a))
@@ -334,7 +348,7 @@ static func middle(cols: int, rows: int) -> Vector2i:
 
 ## A special room's floor, laid over the plain room before the dressing: "elite", "fountain",
 ## "boss" (anything else: nothing).
-static func floor_of(g: KitBuf, kind: String, cols: int, rows: int) -> void:
+static func floor_of(g: KitBuf, kind: String, cols: int, rows: int, moody := true) -> void:
 	var w := cols * 16
 	var h := rows * 16
 	var mid := middle(cols, rows)
@@ -343,7 +357,8 @@ static func floor_of(g: KitBuf, kind: String, cols: int, rows: int) -> void:
 	var red := KitArt.ramp("red")
 	match kind:
 		"elite":
-			_mood(g, cols, rows, FLOOR_MOOD)
+			if moody:
+				_mood(g, cols, rows, FLOOR_MOOD)
 			_ell(g, f[1], mid.x, mid.y, 118, 84)
 			_ell(g, f[0], mid.x, mid.y, 60, 42)
 			_ell(g, f[1], mid.x, mid.y, 56, 38)
@@ -397,7 +412,8 @@ static func floor_of(g: KitBuf, kind: String, cols: int, rows: int) -> void:
 			for q: Array in [[-117, -66], [117, -66], [-117, 68], [117, 68]]:
 				g.rect(mid.x + q[0] - 1, mid.y + q[1] - 5, 3, 11, f[3]).rect(mid.x + q[0] - 5, mid.y + q[1] - 1, 11, 3, f[3])
 		"boss":
-			_mood(g, cols, rows, ARENA_MOOD)
+			if moody:
+				_mood(g, cols, rows, ARENA_MOOD)
 			var cy := mid.y - 20
 			_ell(g, f[0], mid.x, cy, 112, 62)
 			_ell(g, f[1], mid.x, cy, 110, 60)

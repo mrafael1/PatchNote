@@ -12,16 +12,24 @@ extends CardModule
 ##   big_shots  BIG SHOTS     the player's shots are bigger and hit harder
 ##   burst      BIT BURST     (1.0 and up) every enemy bursts into extra bits as it dies
 ## Ejected: the rule on now lifts; the rules drawn stay drawn (a module slotted again finds them).
-## States (owner, M75 review: no door preview): PROTOTYPE a rule per room out of the six; 1.0
-## adds the bonus rule BIT BURST to the pool (Tuning.card_rule_burst_bits more bits a kill);
-## OVERCLOCKED as 1.0, and every kill in a room with a rule drops one more bit (+50%:
-## Tuning.card_bits_per_kill is 2).
+## M75b (owner): each rule has a danger (DANGER, 1-3 stars, on the banner). Clearing a ruled
+## room pays a bounty (Tuning.card_rule_bounty by danger) that bursts out of the room's middle;
+## its size goes through CardGame.luck_roll on RunState.loot_rng (one draw: x1 / x1.25 / x1.5 / x2
+## by Tuning.card_rule_bounty_odds, so Lucky 7 keeps the better of two, rolls again a plain x1
+## at 1.0, and gives x2 overclocked).
+## States (owner, M75 review: no door preview; M75b the bounty): PROTOTYPE a rule per room out of
+## the six, the bounty; 1.0 the bounty x Tuning.card_rule_bounty_mult_1 and the bonus rule BIT
+## BURST in the pool (Tuning.card_rule_burst_bits more bits a kill); OVERCLOCKED as 1.0, and
+## every Tuning.card_rule_core_every-th ruled room cleared drops an upgrade core (the boss's,
+## CardGame.drop_core) in the room's middle. (The M75 overclocked +1 bit a kill is gone.)
 
 const RULES: Array[String] = ["big_shots", "bounce", "giants", "ice", "mitosis", "rush"]
 const BONUS := "burst"
 const TITLES := {"big_shots": "BIG SHOTS", "bounce": "RUBBER WALLS", "giants": "GIANTS", "ice": "ICE FLOOR", "mitosis": "MITOSIS",
 	"rush": "RUSH HOUR", "burst": "BIT BURST"}
 const SPLIT := &"card_split"
+## M75b (owner): how dangerous a rule is, in stars.
+const DANGER := {"big_shots": 1, "bounce": 1, "rush": 2, "giants": 2, "ice": 2, "mitosis": 3, "burst": 1}
 
 var rule := ""               ## the rule on now ("" none)
 var rooms_ruled := 0         ## rooms entered with a rule on
@@ -29,11 +37,38 @@ var splits := 0
 var bonus_bits := 0
 var bursts := 0              ## kills burst into bits (the bonus rule)
 var banner: RuleBanner
+var bounties := 0            ## M75b: ruled rooms paid
+var bounty_bits := 0         ## ...bits they paid
+var last_bounty := 0
+var ruled_cleared := 0       ## ruled rooms cleared (overclocked: a core every Tuning.card_rule_core_every)
+var cores := 0
+var core_waiting := false    ## a core was due while another still lay in the stage: the next clear drops it
 var _floor: Node2D
 
 
 static func title_of(r: String) -> String:
 	return String(TITLES.get(r, r.to_upper()))
+
+
+static func danger_of(r: String) -> int:
+	return int(DANGER.get(r, 1))
+
+
+## The bounty of a rule of danger `d` in this state, before the luck roll.
+func bounty_of(d: int) -> int:
+	var base := Tuning.card_rule_bounty[clampi(d - 1, 0, Tuning.card_rule_bounty.size() - 1)]
+	return roundi(base * (Tuning.card_rule_bounty_mult_1 if state >= ONE else 1.0))
+
+
+## The luck roll's multiplier from one draw 0..9.
+static func luck_mult(d: int) -> float:
+	var odds := Tuning.card_rule_bounty_odds
+	var tier := odds.size()
+	for i in odds.size():
+		if d < odds[i]:
+			tier = i
+			break
+	return Tuning.card_rule_bounty_luck[clampi(tier, 0, Tuning.card_rule_bounty_luck.size() - 1)]
 
 
 func _memo() -> Dictionary:
@@ -80,8 +115,37 @@ func on_room_entered(room: StageRoom) -> void:
 		_start(rule_of(room.index), true)
 
 
-func on_room_cleared(_room: StageRoom) -> void:
+func on_room_cleared(room: StageRoom) -> void:
+	if rule != "" and ruled(room):
+		_pay(rule)
 	_stop()
+
+
+## M75b: the cleared room's bounty bursts out of its middle; overclocked, every
+## Tuning.card_rule_core_every-th one also drops an upgrade core there.
+func _pay(r: String) -> void:
+	var at := StageRoom.middle()
+	var mult := float(game.luck_roll(RunState.loot_rng, func(rng: RandomNumberGenerator) -> Variant: return luck_mult(rng.randi_range(0, 9)),
+		func(v: Variant) -> float: return float(v), Tuning.card_rule_bounty_luck[-1], Tuning.card_rule_bounty_luck[0], at))
+	var n := roundi(bounty_of(danger_of(r)) * mult)
+	last_bounty = n
+	bounties += 1
+	bounty_bits += n
+	var ring := 0
+	var left := n
+	while left > 0:
+		var k := mini(left, 12 + ring * 6)
+		game.drop_bits(at, k, 30.0 + ring * 26.0)
+		left -= k
+		ring += 1
+	ruled_cleared += 1
+	if state >= OVERCLOCKED and (ruled_cleared % maxi(1, Tuning.card_rule_core_every) == 0 or core_waiting):
+		if game.core.is_empty():
+			game.drop_core(at)
+			cores += 1
+			core_waiting = false
+		else:
+			core_waiting = true
 
 
 func _start(r: String, show: bool) -> void:
@@ -99,6 +163,7 @@ func _start(r: String, show: bool) -> void:
 		banner.name = "RuleBanner"
 		banner.rule = r
 		banner.title = title_of(r)
+		banner.danger = danger_of(r)
 		game.ui_add(banner, Vector2(StageRoom.art_size().x / 2.0, 30))
 
 
@@ -150,7 +215,7 @@ func on_enemy_died(enemy: Node) -> void:
 func on_kill(enemy: Node, _info: DamageInfo) -> void:
 	if rule == "" or not (enemy is Node2D):
 		return
-	var n := (1 if rule == "rush" else 0) + (1 if state >= OVERCLOCKED else 0)
+	var n := 1 if rule == "rush" else 0   # M75b: no overclocked +1 any more (the bounty pays)
 	if rule == BONUS:
 		n += Tuning.card_rule_burst_bits
 		bursts += 1

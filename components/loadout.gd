@@ -396,6 +396,19 @@ func replace_slot(i: int, id: StringName, rank: int) -> bool:
 	return true
 
 
+## M75b (the card run's Shop sells a weapon): aimed slot `i` goes, its ranks and mods with it.
+## Refused (false) out of range or for the last aimed weapon. The active slot stays on the same
+## weapon when it was another one; selling the one in hand draws the slot before it.
+func remove_slot(i: int) -> bool:
+	if i < 0 or i >= slots.size() or slots.size() <= 1:
+		return false
+	slots.remove_at(i)
+	if i < active or active >= slots.size():
+		active = maxi(0, active - 1)
+	EventBus.weapon_changed.emit(slots[active].def.id, slots[active].rank)
+	return true
+
+
 ## Cycles the aimed slots (a no-op with one, or while the misfuse locks switching).
 func switch(step: int) -> void:
 	if slots.size() <= 1 or step == 0 or switch_locked:

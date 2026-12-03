@@ -1,6 +1,7 @@
 class_name RuleBanner
 extends Node2D
 ## M75: the Mutation module's banner as a room with a rule is entered: the rule's icon and name
+## (M75b: and its danger in gold stars after the name)
 ## on a magenta strip at the top of the room view, centred on this node. It drops in (0.15 s),
 ## holds, and fades (LIFE in all, real seconds). Nothing stops; under reduce_flashing it just
 ## shows and goes.
@@ -11,6 +12,7 @@ const FADE := 0.35
 
 var rule := ""
 var title := ""
+var danger := 0              ## M75b: the rule's stars (0: none)
 var age := 0.0
 
 
@@ -30,7 +32,8 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var r := rule
 	var t := title
-	var tex := KitArt.tex_of("rule_banner|%s" % r, func() -> KitBuf: return KitMods2.rule_banner(r, t))
+	var d := danger
+	var tex := KitArt.tex_of("rule_banner|%s|%d" % [r, d], func() -> KitBuf: return KitMods2.rule_banner(r, t, d))
 	var calm := SaveGame.reduce_flashing()
 	var dy := 0.0 if calm else -roundf((1.0 - clampf(age / DROP, 0.0, 1.0)) * 10.0)
 	var a := 1.0 if calm else clampf((LIFE - age) / FADE, 0.0, 1.0)

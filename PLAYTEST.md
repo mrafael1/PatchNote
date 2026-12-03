@@ -1,4 +1,17 @@
-# Next playtest: M75, the third batch of modules (PLAN 6.101)
+# Next playtest: M75b, the M75 feedback patch (PLAN 6.102)
+
+Straight to a fight: `godot --path . -- --inert-save --modules=grapple:0,mutation:2,lucky_7:1,shop:0`. **F1** offers the next module now; **F2** upgrades the module under the mouse (on the tower) one state, else the first one that can go up (a small "no" when it is overclocked). Both are playtest aids: no draw, nothing moves.
+
+- **The four new logos:** Grapple a grappling hook on its chain, Bank a piggy bank with a coin dropping in, Quick-draw a pistol with speed lines, Shop a striped stall. All centred like the old ones.
+- **Prototypes (the breadboard):** the general one is tidier: no solder blobs piling up, nothing in the bottom-right corner (where the jumper wires leave), pin legs under the read-outs as on the mockup's boards, no gold screws on the perfboard, holes never touching a read-out, the Timer's cut corner at its plate (it floated over the bells).
+- **Grapple:** reaches 8 tiles (was 6). A hook that hits a WALL pulls YOU to it, stopping just short. Enemies are still pulled to you as before. The Auto-fire throw never pulls you.
+- **Mutation:** each rule has stars on its banner: Rubber walls and Big shots one, Rush hour, Giants and Ice floor two, Mitosis three (Bit burst one). Clearing a ruled room pays a bounty of 8 / 16 / 24 bits that bursts out of the middle; a luck roll can raise it (x1.25, x1.5 or x2; Lucky 7 helps). 1.0 and overclocked: x1.5. Overclocked: every third ruled room cleared drops an upgrade core (the boss's) in the middle. The old overclocked +1 bit a kill is gone.
+- **Shop:** the awnings stay inside their outlines; SELL says SELL once. **Selling a weapon:** drag its card from the tower onto SELL, or E under SELL (E goes through your chips, then the gun in hand). Common 20, rare 35, epic 60, +10 a rank above 1. Your last weapon is refused ("KEEP ONE GUN.").
+- **The stage deploy hitch** is gone: the stage's rooms are drawn a few ms a frame after you go through the door (the longest frame there 200 ms -> 29 ms on the dev machine).
+
+One-liners (PLAN 9): Grapple: stop distance at the wall right? Bounty 8 / 16 / 24 and the luck roll's odds (x1 60%, x1.25 20%, x1.5 10%, x2 10%): right? Gun prices 20 / 35 / 60 +10 a rank: right? E for the gun in hand after the chips: fine, or a key of its own?
+
+# Earlier: M75, the third batch of modules (PLAN 6.101)
 
 Straight to a fight with all six at 1.0: `godot --path . -- --inert-save --modules=quick_draw:1,grapple:1,flask:1,mutation:1`. The other two: `--modules=bank:2,shop:1` (the shop room is the one with the awning on the minimap). Use `:0` for a prototype and `:2` for overclocked.
 

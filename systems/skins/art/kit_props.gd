@@ -22,7 +22,8 @@ const ICON := {
 	"skull": [".bbbbb.", "bbbbbbb", "bkkbkkb", "bkkbkkb", "bbbkbbb", ".bbbbb.", ".bkbkb."],
 	"term": ["ccccccc", "ckkkkkc", "ckTkkkc", "ckkTTkc", "ccccccc", "..ddd..", ".ddddd."],
 	# M75: the Shop module's room (an awning over a counter with a coin).
-	"shop": ["qwqwqwq", "rrrrrrr", ".b...b.", ".b.y.b.", ".bgGgb.", ".bbbbb.", "......."],
+	# M75b: its legs fill the last row, so it sits in the cell's middle like the others.
+	"shop": ["qwqwqwq", "rrrrrrr", ".b...b.", ".b.y.b.", ".bgGgb.", ".bbbbb.", ".b...b."],
 }
 ## M71c: the minimap's corner of a room (art px from the room's right edge): no rack, monitor,
 ## lamp or vent hangs on the north wall there, so nothing shows through or beside the minimap.
@@ -290,7 +291,8 @@ static func _hits(r: Rect2i, blocks: Array, grow := 3) -> bool:
 ## Dresses a baked room in place. `doors`: the sides with a door. `blocks`: [[c, r, w, h]].
 ## `props`: [[kind, x, y]] floor props (the caller's data: they block the way). `salt` varies
 ## what is only looked at. Returns the racks' x positions (their LEDs blink).
-static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, props: Array, salt: int, kind := "normal") -> Array[int]:
+## M75b: `moody` false: the special floor's tint is on `g` already (KitStage.mood_rows).
+static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, props: Array, salt: int, kind := "normal", moody := true) -> Array[int]:
 	var w := cols * T
 	var hgt := rows * T
 	var racks: Array[int] = []
@@ -302,7 +304,7 @@ static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, 
 	var zr := Rect2i(((mid.x - zw / 2) / T) * T + 8, ((mid.y - zh / 2) / T) * T, zw, zh)
 	if special:
 		# M71c: the room's own floor (the ring, the pool, the arena) takes the middle.
-		KitStage.floor_of(g, kind, cols, rows)
+		KitStage.floor_of(g, kind, cols, rows, moody)
 		zr = Rect2i(mid.x - 124, mid.y - 90, 248, 180)
 	elif not _hits(zr, blocks, 6):
 		zone(g, zr.position.x, zr.position.y, zr.size.x, zr.size.y, 3 + salt % 5)

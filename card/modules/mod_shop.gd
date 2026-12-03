@@ -10,6 +10,11 @@ extends CardModule
 ## armory's upgrade machine), or press E under it to load the next slotted chip; E again (or a
 ## click on it) sells the loaded chip; walking away from it (when it was loaded from under it),
 ## a right click or leaving the room gives it back. The Shop never buys itself.
+## M75b (owner): it buys a WEAPON too, while another one stays in the hand: drag the weapon card
+## from the tower onto the SELL kiosk, or press E under it (E's loads run through the slotted
+## chips, then the gun in hand). A weapon pays Tuning.card_shop_sell_gun by its rarity plus
+## card_shop_sell_gun_rank a rank above 1. The last weapon is refused (the pill flashes red, a
+## short "no", the mascot: "KEEP ONE GUN.").
 ## Which room, which weapon and which card: draws on RunState.pick_rng (kept for the stage in
 ## CardGame.memo). Ejected: the kiosks close (the room stays empty); what was bought stays.
 ## States (owner, M75 review): PROTOTYPE a heart (Tuning.card_shop_heart_price), a weapon
@@ -24,11 +29,15 @@ var bought: Array[String] = []   ## what was bought, in order ("heart", "weapon:
 var denied := 0
 var stalls: ShopStalls
 var deny_at := -100000       ## msec
-var selling := {}            ## the chip on the SELL kiosk: {bay, id, state} ({} none)
+var selling := {}            ## the chip on the SELL kiosk: {bay, id, state}; M75b a weapon: {gun (its slot), id, rank} ({} none)
 var dragging := {}           ## the chip under the mouse: {bay, id, state, at (art px of the room)}
-var sales: Array[String] = []   ## what was sold, "id:state"
-var _sell_from := -1         ## E's last loaded bay (the next E loads the one after)
+var sales: Array[String] = []   ## what was sold, "id:state" (M75b a weapon: "gun:id:rank")
+var refusals := 0            ## M75b: the last weapon refused
+var _sell_from := -1         ## E's last loaded bay (the next E loads the one after; GUN: the gun in hand)
 var _loaded_near := false    ## the chip was loaded with the player under the kiosk (walking away gives it back)
+
+
+const GUN := 100             ## M75b: E's load order puts the gun in hand after the last bay
 
 
 func _memo() -> Dictionary:
@@ -185,6 +194,8 @@ func base_price(kind: String) -> int:
 ## The price now (0: free, overclocked). The SELL kiosk's is what the loaded chip pays.
 func price(kind: String) -> int:
 	if kind == "sell":
+		if selling.has("gun"):
+			return gun_price(String(selling["id"]), int(selling.get("rank", 1)))
 		return sell_price(int(selling.get("state", 0))) if not selling.is_empty() else 0
 	if state >= OVERCLOCKED:
 		return 0
@@ -196,6 +207,13 @@ func price(kind: String) -> int:
 ## What a chip in state `st` sells for.
 static func sell_price(st: int) -> int:
 	return [Tuning.card_shop_sell_proto, Tuning.card_shop_sell_1, Tuning.card_shop_sell_oc][clampi(st, 0, 2)]
+
+
+## M75b: what a weapon `gun` at `rank` sells for (its rarity's price, more a rank above 1).
+static func gun_price(gun: String, rank: int) -> int:
+	var def := WeaponDB.get_weapon(StringName(gun))
+	var tier := WeaponDef.RARITIES.find(def.rarity) if def != null else 0
+	return Tuning.card_shop_sell_gun[clampi(tier, 0, Tuning.card_shop_sell_gun.size() - 1)] + maxi(0, rank - 1) * Tuning.card_shop_sell_gun_rank
 
 
 ## True when `kind` can be bought now (bits, stock, a heart missing).
@@ -308,19 +326,54 @@ func sellable() -> Array[int]:
 	return out
 
 
-## E under the SELL kiosk with nothing on it: the next slotted chip goes onto it.
+## E under the SELL kiosk with nothing on it: the next slotted chip goes onto it; M75b after the
+## last bay, the gun in hand (when another weapon stays), then the first bay again.
 func load_next() -> bool:
-	var bays := sellable()
-	if bays.is_empty() or not is_instance_valid(stalls):
-		denied += 1
-		deny_at = Time.get_ticks_msec()
+	var order := sellable()
+	if game.loadout().slots.size() > 1:
+		order.append(GUN)
+	if order.is_empty() or not is_instance_valid(stalls):
+		if game.loadout().slots.size() <= 1 and is_instance_valid(stalls):
+			_refuse_last_gun()
+		else:
+			denied += 1
+			deny_at = Time.get_ticks_msec()
 		return false
-	var pick := bays[0]
-	for b in bays:
+	var pick := order[0]
+	for b in order:
 		if b > _sell_from:
 			pick = b
 			break
+	if pick == GUN:
+		return load_gun(game.loadout().active)
 	return load_bay(pick)
+
+
+## M75b: weapon slot `slot` goes onto the SELL kiosk (nothing is paid yet). The last weapon is
+## refused with a small cue.
+func load_gun(slot: int) -> bool:
+	var lo := game.loadout()
+	if not is_instance_valid(stalls) or slot < 0 or slot >= lo.slots.size():
+		return false
+	if lo.slots.size() <= 1:
+		_refuse_last_gun()
+		return false
+	_give_back()
+	var w := lo.slots[slot]
+	selling = {"gun": slot, "id": String(w.def.id), "rank": w.rank}
+	_sell_from = GUN
+	_loaded_near = near() == kinds().find("sell")
+	if is_instance_valid(stalls):
+		stalls.queue_redraw()
+	return true
+
+
+func _refuse_last_gun() -> void:
+	denied += 1
+	deny_at = Time.get_ticks_msec()
+	refusals += 1
+	game.sound.play(&"fountain_no")
+	game.perch.say("KEEP ONE GUN.", KitArt.BLOB_THINKING)
 
 
 ## Bay `bay`'s chip goes onto the SELL kiosk (its bay shows empty; nothing is paid yet).
@@ -349,6 +402,8 @@ func _give_back() -> void:
 
 
 func _sell() -> bool:
+	if selling.has("gun"):
+		return _sell_gun()
 	var bay := int(selling["bay"])
 	var m := game.card.at(bay)
 	if m == null or m.id != String(selling["id"]):
@@ -359,6 +414,28 @@ func _sell() -> bool:
 	selling = {}
 	game.tower.hold_bay = -1
 	game.card.eject(bay)   # gone for good: no chip on the floor
+	game.bits += pay
+	if is_instance_valid(stalls):
+		stalls.bought_at = Time.get_ticks_msec()
+		stalls.queue_redraw()
+	return true
+
+
+## M75b: the loaded weapon goes for bits (refused, and given back, if it is the last one now).
+func _sell_gun() -> bool:
+	var lo := game.loadout()
+	var slot := int(selling["gun"])
+	if slot >= lo.slots.size() or String(lo.slots[slot].def.id) != String(selling["id"]):
+		_give_back()
+		return false
+	if lo.slots.size() <= 1:
+		_give_back()
+		_refuse_last_gun()
+		return false
+	var pay := gun_price(String(selling["id"]), lo.slots[slot].rank)
+	sales.append("gun:%s:%d" % [selling["id"], lo.slots[slot].rank])
+	selling = {}
+	lo.remove_slot(slot)
 	game.bits += pay
 	if is_instance_valid(stalls):
 		stalls.bought_at = Time.get_ticks_msec()
@@ -394,6 +471,12 @@ func mouse(event: InputEvent, ui: Vector2, at: Vector2) -> bool:
 			dragging = {"bay": bay, "id": game.card.at(bay).id, "state": game.card.at(bay).state, "at": at}
 			game.tower.hold_bay = bay
 			return true
+		var card := _card_at(ui)
+		if card >= 0:
+			_give_back()
+			var w := game.loadout().slots[card]
+			dragging = {"gun": card, "id": String(w.def.id), "rank": w.rank, "at": at}
+			return true
 		if not selling.is_empty() and kiosk.has_point(at):
 			return buy("sell")
 		return false
@@ -402,10 +485,21 @@ func mouse(event: InputEvent, ui: Vector2, at: Vector2) -> bool:
 	var d := dragging
 	dragging = {}
 	if kiosk.has_point(at):
+		if d.has("gun"):
+			load_gun(int(d["gun"]))
+			return true
 		return load_bay(int(d["bay"]))
 	game.tower.hold_bay = -1
 	stalls.queue_redraw()
 	return true
+
+
+## M75b: the weapon card under a tower point (-1: none).
+func _card_at(ui: Vector2) -> int:
+	for i in mini(game.tower.card_count(), game.loadout().slots.size()):
+		if game.tower.card_rect(i).has_point(ui):
+			return i
+	return -1
 
 
 func widget_state() -> Dictionary:

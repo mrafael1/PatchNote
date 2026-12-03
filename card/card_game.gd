@@ -729,6 +729,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			and ended == &"" and not get_tree().paused:
 		_show_offer(offers.debug_next(card))   # the dev aid: the next module, now
 		return
+	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F2 \
+			and ended == &"" and not get_tree().paused:
+		debug_upgrade()   # M75b: the dev aid's twin: a slotted module one state up, now
+		return
 	if ended != &"":
 		if event.is_action_pressed(&"jump") or event.is_action_pressed(&"reload") \
 				or (event is InputEventKey and event.pressed and (event as InputEventKey).keycode == KEY_ENTER):
@@ -1764,6 +1768,23 @@ func upgrade_random() -> int:
 	return upgrade_bay(open[roll % open.size()])
 
 
+## M75b (owner): the F2 playtest aid. The module unit under the mouse (M74d's hover) goes one
+## state up, else the first upgradable bay in slot order; the normal feedback (the bay's blink,
+## the pips, the mascot names the state). An overclocked module under the mouse, or nothing to
+## upgrade: a small refusal cue. No draw on any stream. Returns the bay (-1: refused).
+func debug_upgrade() -> int:
+	var bay := tower.bay_at(_mouse_ui) if _mouse_ui != Vector2.INF and is_instance_valid(tower) else -1
+	if bay < 0 or card.at(bay) == null:
+		var open := card.upgradable()
+		bay = open[0] if not open.is_empty() else -1
+	var m := card.at(bay) if bay >= 0 else null
+	if m == null or m.state >= CardModule.OVERCLOCKED:
+		sound.play(&"fountain_no")
+		perch.say("%s IS MAXED." % m.title.to_upper() if m != null else "NOTHING TO UPGRADE.", KitArt.BLOB_THINKING)
+		return -1
+	return upgrade_bay(bay)
+
+
 ## Bay `i`'s module goes one state up (-1: empty or overclocked already). The tower flashes that
 ## bay and its pips; the mascot names it.
 func upgrade_bay(i: int) -> int:
@@ -1938,8 +1959,10 @@ func prewarm() -> float:
 		return -1.0
 	var t0 := Time.get_ticks_usec()
 	CardModules.warm()   # M75: every module's script on a loader thread
-	for r in stage.rooms:
-		room_view.bake(r)
+	# M75b (the stage deploy's ~165 ms frame): the rooms are queued and baked a few ms a frame
+	# (RoomView.queue_bake); the room entered now is baked at once by show_room, and a room
+	# entered before its turn finishes there.
+	room_view.queue_bake(stage.rooms)
 	for f in 4:
 		KitArt.tex_of("core|%d" % f, func() -> KitBuf: return KitMods.core_item(f).outlined(KitArt.ink()))
 	KitArt.tex_of("lvlup", func() -> KitBuf: return KitMods.lvl_up_text())

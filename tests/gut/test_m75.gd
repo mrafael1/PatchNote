@@ -457,12 +457,12 @@ func test_mutation_rules_do_what_they_say() -> void:
 	await _room_with(m, "ice")
 	assert_eq(float(game.player.get(&"traction_mult")), Tuning.card_rule_ice)
 	assert_true(game.world.get_children().any(func(c: Node) -> bool: return c is RuleFloor))
-	# Overclocked: a kill in a ruled room drops one more bit.
+	# M75b: overclocked no longer drops one more bit a kill (the room's bounty pays instead).
 	var foe := _foes()[0] as Node2D
 	var bits := _pickups()
 	_kill(foe)
 	await wait_physics_frames(3)
-	assert_eq(_pickups() - bits, Tuning.card_bits_per_kill + 1, "+50% bits")
+	assert_eq(_pickups() - bits, Tuning.card_bits_per_kill, "M75b: no +1 a kill")
 	await _kill_all()
 	assert_eq(float(game.player.get(&"traction_mult")), 1.0, "melted")
 	# Bounce: the player's shots bounce once more.
