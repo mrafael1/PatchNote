@@ -1,0 +1,538 @@
+class_name KitMods2
+extends RefCounted
+## M75 (PLAN 0.16.4): the art of the third batch of modules: the icons and the 64 x 44 widgets
+## of Quick-draw, Grapple, Flask, Mutation, Bank and Shop (live: each takes its module's state),
+## and what they put in the run: the holstered gun's charge ring on its weapon card, the hook's
+## chain and claw, the stun stars, the Flask's shield ring, the room rules' icons, door badge,
+## banner and frost, the piggy bank, its crypto rounds, the shop's kiosks and its map icon.
+## Presentation only: every function takes plain values and returns pixels. No RNG, no rules.
+
+const IDS: Array[String] = ["bank", "flask", "grapple", "mutation", "quick_draw", "shop"]
+const ICONS := {
+	"quick_draw": ["", "...XXXXXXX", "..XX.....XX", ".XX..WW...XX", ".X..WWWW...X", ".X...WW....X", ".X..........X", ".X..ooooo...X",
+		".XX.oXXXo..XX", "..XX.ooo..XX", "...XXXXXXXX", "", "..wwwwwwwwwww", "..ooooooooooo"],
+	"grapple": ["", "..........XX", ".........XWX", "........XX.X", "...o...XX", "..oo..XX", "..o..XX", ".o..XX", ".o.XX", "o..X", "o.XWX",
+		"oXXWX", ".XXX"],
+	"flask": ["", "......XXXX", "......XwwX", ".......XX", "......XWWX", ".....XooooX", "....XooooooX", "...XxxxxxxxxX", "...XxWxxxxxxX",
+		"...XxWxxxxxxX", "...XxxxxxxxxX", "....XxxxxxxX", ".....XXXXXX"],
+	"mutation": ["", "...X.......X", "...XX.....XX", "....XWWWWWX", ".....X...X", "......XWX", ".......X", "......XWX", ".....X...X",
+		"....XWWWWWX", "...XX.....XX", "...X.......X"],
+	"bank": ["", "", ".....WWWW", "..XXXXXXXXXX", ".XXXXXXXXXXXX..", "XXkXXXXXXXXXXXo", "XXXXXXXXXXXXXXo", ".XXXXXXXXXXXXX", "..XXXXXXXXXXX",
+		"..XX.XX..XX.XX", "..oo.oo..oo.oo"],
+	"shop": ["", "XwXwXwXwXwXwXw", "XwXwXwXwXwXwXw", ".oooooooooooo", ".o..........o", ".o..XXXXXX..o", ".o..XwwwwX..o", ".o..XXXXXX..o", ".o..........o",
+		".oooooooooooo", ".XXXXXXXXXXXX"],
+}
+## The room rules' 9 x 9 icons (X their colour, W white) and their colours.
+const RULE_ICONS := {
+	"rush": ["X...X....", "XX..XX...", ".XX..XX..", "..XX..XX.", "...XX..XX", "..XX..XX.", ".XX..XX..", "XX..XX...", "X...X...."],
+	"mitosis": ["", "..XX.XX..", ".XWXXXWX.", "XWXXXWXXX", "XXXXXXXXX", "XXXX.XXXX", ".XXX.XXX.", "..X...X..", ""],
+	"bounce": ["........X", "XX.....XX", "XWX...X.X", ".XX..X..X", "....X...X", "...X....X", "..X.....X", ".X......X", "........X"],
+	"ice": ["....X....", ".X..X..X.", "..X.X.X..", "...XXX...", "XXXXWXXXX", "...XXX...", "..X.X.X..", ".X..X..X.", "....X...."],
+	"giants": ["X.......X", ".X.XXX.X.", "..XXXXX..", ".XWkXkWX.", "XXXXXXXXX", ".XXXXXXX.", "XX.XXX.XX", "X..X.X..X", "........."],
+	"big_shots": ["...XXX...", "..XWWXX..", ".XWWXXXX.", ".XWXXXXX.", ".XXXXXXX.", ".XXXXXXX.", "..XXXXX..", "...XXX...", "........."],
+	"burst": ["X...X...X", ".X..X..X.", "...XXX...", "..XWWXX..", "XXXWXXXXX", "..XXXXX..", "...XXX...", ".X..X..X.", "X...X...X"],
+}
+const RULE_COLOUR := {"rush": "orange", "mitosis": "lime", "bounce": "cyan", "ice": "cyan", "giants": "red", "big_shots": "gold", "burst": "mint"}
+## The six rules of every state, then the 1.0 bonus rule (owner, M75 review).
+const RULES: Array[String] = ["big_shots", "bounce", "giants", "ice", "mitosis", "rush", "burst"]
+const STARS := ["..X......X......X..", ".XWX....XWX....XWX.", "..X......X......X.."]
+
+
+static func has(id: String) -> bool:
+	return id in IDS
+
+
+# --- icons -------------------------------------------------------------------------------------
+
+## A module's 16 x 16 icon in its tag's ramp `r`.
+static func icon(id: String, r: Array) -> KitBuf:
+	var b := KitBuf.new(16, 16)
+	if ICONS.has(id):
+		b.grid(ICONS[id], {"X": r[3], "x": r[2], "o": r[1], "w": r[4], "W": Color.WHITE, "k": KitArt.ink()}, 0, 1)
+	return b
+
+
+## A room rule's 9 x 9 icon at (x, y).
+static func rule_icon(g: KitBuf, rule: String, x: int, y: int, s := 1) -> void:
+	var r := KitArt.ramp(String(RULE_COLOUR.get(rule, "magenta")))
+	var rows: Array = RULE_ICONS.get(rule, ["", "..XXXXX..", ".XX...XX.", "......XX.", "....XX...", "....X....", "", "....X...."])
+	KitCard._grid_s(g, rows, {"X": r[3], "W": Color.WHITE, "k": KitArt.ink()}, x, y, s)
+
+
+# --- widgets -----------------------------------------------------------------------------------
+
+static func widget(g: KitBuf, id: String, s: Dictionary, t: float) -> void:
+	match id:
+		"quick_draw":
+			_quick_draw(g, s, t)
+		"grapple":
+			_grapple(g, s, t)
+		"flask":
+			_flask(g, s, t)
+		"mutation":
+			_mutation(g, s, t)
+		"bank":
+			_bank(g, s, t)
+		"shop":
+			_shop(g, s, t)
+
+
+## A widget's state `u` (0..1) through its one install sweep.
+static func sweep(id: String, s: Dictionary, u: float) -> Dictionary:
+	var o := s.duplicate()
+	match id:
+		"quick_draw":
+			o["ring"] = minf(1.0, u * 1.25)
+			o["full"] = u >= 0.8
+		"grapple":
+			o["ready"] = u
+			o["out"] = u > 0.3 and u < 0.7
+		"flask":
+			o["charges"] = 2 if u > 0.5 else 1
+			o["max"] = 2
+			o["kills"] = u
+		"mutation":
+			o["rule"] = RULES[mini(RULES.size() - 1, int(u * RULES.size()))]
+			o["on"] = true
+			o["burst"] = true
+		"bank":
+			o["balance"] = int(u * 120.0)
+			o["tier"] = 1 if u > 0.83 else 0
+		"shop":
+			o["open"] = u > 0.3
+			o["bought"] = int(u * 3.0)
+	return o
+
+
+## QUICK-DRAW: the holstered gun's charge dial (16 cells round the draw mark), the gun's round in
+## a small window, the READY lamp, the rush bar (overclocked). s: ring (0..1), full, gun (the
+## holstered gun's id), mult (2 / 3), rush (0..1).
+static func _quick_draw(g: KitBuf, s: Dictionary, t: float) -> void:
+	var cy := KitArt.ramp("cyan")
+	var gd := KitArt.ramp("gold")
+	var k := KitArt.ink()
+	var ring := clampf(float(s.get("ring", 0.0)), 0.0, 1.0)
+	var full := bool(s.get("full", false))
+	var blink := full and floori(t * 6.0) % 2 == 0
+	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, cy[0], cy[2], k, cy[1])
+	var cx := 19
+	var c2 := 21
+	g.disc_i(cx, c2, 16, k).disc_i(cx, c2, 15, cy[1]).disc_i(cx, c2, 9, k).disc_i(cx, c2, 8, KitArt.c("ink", 1))
+	var lit := floori(ring * 16.0 + 0.001)
+	for i in 16:
+		var a := -PI / 2.0 + TAU * i / 16.0
+		var p := Vector2i(roundi(cx + cos(a) * 12.0), roundi(c2 + sin(a) * 12.0))
+		var col: Color = (Color.WHITE if blink else gd[4]) if full else (cy[4] if i < lit else KitArt.c("ink", 2))
+		g.rect(p.x - 1, p.y - 1, 3, 3, k).rect(p.x - 1, p.y - 1, 2, 2, col)
+	var m := "x%d" % int(s.get("mult", 2))
+	KitArt.text(g, m, cx - KitArt.text_width(m) / 2, c2 - 3, gd[4] if full else cy[3])
+	# The holstered gun's round, and the READY lamp.
+	KitCard._lcd(g, 39, 4, 21, 13)
+	var gun := String(s.get("gun", ""))
+	var rb := KitCard.round_buf(gun if gun != "" else "pistol")
+	g.blit(rb, 49 - rb.w / 2, 7)
+	if gun == "":
+		g.tint(40, 5, 19, 11, KitArt.alpha(k, 0.6))
+	KitTower._led(g, 41, 21, KitArt.ramp("lime"), full)
+	g.rect(46, 21, 13, 2, k).rect(46, 21, 13, 1, gd[4] if full else KitArt.c("ink", 2))
+	# The rush bar (overclocked: the drawn gun fires faster).
+	var rw := roundi(18.0 * clampf(float(s.get("rush", 0.0)), 0.0, 1.0))
+	g.rect(39, 27, 21, 6, k).rect(40, 28, 19, 4, KitArt.c("ink", 1))
+	if rw > 0:
+		g.rect(40, 28, rw, 4, cy[3]).rect(40, 28, rw, 1, Color.WHITE)
+	for i in range(1, 4):
+		g.rect(40 + i * 5, 30, 1, 2, k)
+	KitCard.screw(g, 41, 37)
+	KitCard.screw(g, 56, 37)
+
+
+## GRAPPLE: the winch (its drum and rope), the hook out on the rope or home on its rest, the
+## cooldown bar, the chain lamp (overclocked). s: ready (0..1), out (the hook flies), caught,
+## chain.
+static func _grapple(g: KitBuf, s: Dictionary, t: float) -> void:
+	var l := KitArt.ramp("lime")
+	var gy := KitArt.ramp("grey")
+	var k := KitArt.ink()
+	var ready := clampf(float(s.get("ready", 1.0)), 0.0, 1.0)
+	var out := bool(s.get("out", false))
+	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, l[0], l[2], k, l[1])
+	g.rect(3, 3, 58, 28, k).rect(4, 4, 56, 26, KitArt.c("ink", 1)).rect(4, 4, 56, 1, KitArt.c("ink", 0))
+	# The drum.
+	g.disc_i(14, 17, 9, k).disc_i(14, 17, 8, gy[2]).disc_i(14, 17, 6, l[1])
+	var turn := floori(t * (10.0 if out else 1.0)) % 4
+	for i in 4:
+		var a := TAU * (i + turn * 0.25) / 4.0
+		g.rect(14 + roundi(cos(a) * 4.0), 17 + roundi(sin(a) * 4.0), 1, 1, l[4])
+	g.disc_i(14, 17, 2, k).put(14, 17, gy[4])
+	# The rope and the hook: out (far right, swinging) or home.
+	var hx := 50 if out else 30
+	var hy := 17 + (roundi(sin(t * 14.0) * 2.0) if out else 0)
+	g.line(22, 17, hx - 3, hy, gy[3])
+	if out:
+		for i in range(25, hx - 4, 4):
+			g.put(i, 17 + roundi(float(i - 22) / float(hx - 25) * float(hy - 17)), gy[4])
+	g.grid(["..LL...", "...LL..", "kkkkLLL", "WLLLLLL", "kkkkLLL", "...LL..", "..LL..."], {"L": l[3], "k": l[1], "W": gy[4]}, hx - 3, hy - 3)
+	if bool(s.get("caught", false)):
+		g.grid(KitMods.BUG, {"X": KitArt.c("red", 3), "k": k}, hx + 4, hy - 2)
+	# The cooldown bar and its lamps.
+	var w := roundi(40.0 * ready)
+	g.rect(3, 34, 44, 7, k).rect(4, 35, 42, 5, KitArt.c("ink", 1))
+	if w > 0:
+		g.rect(5, 36, w, 3, l[3] if ready < 1.0 else l[4]).rect(5, 36, w, 1, Color.WHITE if ready >= 1.0 else l[4])
+	KitTower._led(g, 51, 36, l, ready >= 1.0)
+	KitTower._led(g, 57, 36, KitArt.ramp("gold"), bool(s.get("chain", false)))
+
+
+## FLASK: the potions on their shelf (full ones glow, the next one fills with the kills), the C
+## key cap, the shield bar (overclocked). s: charges, max, kills (0..1 toward the next), no (a
+## refused drink: the shelf shakes, a red cross), shield (0..1 left).
+static func _flask(g: KitBuf, s: Dictionary, t: float) -> void:
+	var v := KitArt.ramp("violet")
+	var rd := KitArt.ramp("red")
+	var k := KitArt.ink()
+	var n := int(s.get("charges", 1))
+	var mx := maxi(1, int(s.get("max", 1)))
+	var no := bool(s.get("no", false))
+	var shake := (1 if floori(t * 30.0) % 2 == 0 else -1) if no else 0
+	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, v[0], v[2], k, v[1])
+	g.rect(3, 3, 43, 31, k).rect(4, 4, 41, 29, KitArt.c("ink", 1)).rect(4, 4, 41, 1, KitArt.c("ink", 0))
+	g.rect(4, 29, 41, 4, v[1]).rect(4, 29, 41, 1, v[3])
+	for i in 2:
+		var x := 9 + i * 19 + shake
+		var on := i < mx
+		var full := i < n
+		var fill := 1.0 if full else (clampf(float(s.get("kills", 0.0)), 0.0, 1.0) if i == n and on else 0.0)
+		_potion(g, x, 6, full, fill, on, t)
+	if no:
+		g.line(12, 10, 37, 27, rd[3]).line(13, 10, 38, 27, rd[3]).line(37, 10, 12, 27, rd[3]).line(38, 10, 13, 27, rd[3])
+	KitCard.key(g, 50, 4, "C", n > 0 and not no)
+	# The shield bar (overclocked: the time left of a drink's shield).
+	var sw := roundi(41.0 * clampf(float(s.get("shield", 0.0)), 0.0, 1.0))
+	g.rect(3, 36, 43, 5, k).rect(4, 37, 41, 3, KitArt.c("ink", 1))
+	if sw > 0:
+		g.rect(4, 37, sw, 3, v[3]).rect(4, 37, sw, 1, Color.WHITE)
+	KitTower._led(g, 50, 21, v, n > 0)
+	KitTower._led(g, 56, 21, rd, n <= 0)
+	KitCard.screw(g, 50, 36)
+	KitCard.screw(g, 57, 36)
+
+
+## One potion (12 x 22) at (x, y): `fill` of it in violet (a full one bubbles), an empty glass
+## when 0, a dark outline when the state has no such charge (`on` false).
+static func _potion(g: KitBuf, x: int, y: int, full: bool, fill: float, on: bool, t: float) -> void:
+	var v := KitArt.ramp("violet")
+	var k := KitArt.ink()
+	var glass := KitArt.c("ink", 3) if on else KitArt.c("ink", 2)
+	g.rect(x + 3, y, 6, 3, k).rect(x + 4, y + 1, 4, 1, KitArt.c("bone", 2) if on else glass)
+	g.rect(x + 4, y + 3, 4, 4, k).rect(x + 5, y + 3, 2, 4, glass)
+	g.disc_i(x + 6, y + 14, 7, k).disc_i(x + 6, y + 14, 6, KitArt.c("ink", 1))
+	if not on:
+		return
+	var top := y + 8 + roundi((1.0 - fill) * 12.0)
+	for yy in range(maxi(top, y + 8), y + 21):
+		for xx in range(x, x + 13):
+			if Vector2(xx - (x + 6), yy - (y + 14)).length() <= 5.6:
+				g.put(xx, yy, v[3] if full else v[2])
+	if full:
+		g.rect(x + 2, y + 11, 1, 4, Color.WHITE)
+		var b := floori(t * 4.0) % 3
+		g.put(x + 5 + b, y + 17 - b * 2, v[4]).put(x + 8 - b, y + 15 - b, v[4])
+	g.rect(x + 1, y + 9, 1, 1, KitArt.c("ink", 4))
+
+
+## MUTATION: the room rule's icon big in a glass, a double helix beside it, a lamp per rule.
+## s: rule ("" none: a "?"), on, burst (1.0 and up: the bonus rule's lamp is in the pool).
+static func _mutation(g: KitBuf, s: Dictionary, t: float) -> void:
+	var m := KitArt.ramp("magenta")
+	var k := KitArt.ink()
+	var rule := String(s.get("rule", ""))
+	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, m[0], m[2], k, m[1])
+	# The helix.
+	g.rect(3, 3, 14, 38, k).rect(4, 4, 12, 36, KitArt.c("ink", 1))
+	var ph := t * (6.0 if rule != "" else 1.5)
+	for y in range(5, 39):
+		var a := ph + y * 0.38
+		var x1 := 10 + roundi(sin(a) * 4.0)
+		var x2 := 10 - roundi(sin(a) * 4.0)
+		g.put(x1, y, m[4] if cos(a) > 0.0 else m[2]).put(x2, y, KitArt.c("lime", 3) if cos(a) <= 0.0 else KitArt.c("lime", 2))
+		if y % 4 == 0 and absi(x1 - x2) > 1:
+			g.rect(mini(x1, x2) + 1, y, absi(x1 - x2) - 1, 1, KitArt.c("ink", 3))
+	# The glass with the rule.
+	g.rect(20, 3, 41, 27, k).rect(21, 4, 39, 25, KitArt.c("ink", 1)).rect(21, 4, 39, 1, KitArt.c("ink", 0))
+	if rule != "":
+		rule_icon(g, rule, 27, 8, 2)
+		var sweep := floori(t * 3.0) % 12
+		if sweep < 2:
+			g.tint(21, 4 + sweep * 12, 39, 1, KitArt.alpha(Color.WHITE, 0.4))
+	else:
+		KitArt.text(g, "?", 38, 12, m[3])
+	# A lamp per rule (the one on lit); the bonus rule's lamp is dark until 1.0 puts it in.
+	for i in RULES.size():
+		var r := KitArt.ramp(String(RULE_COLOUR[RULES[i]]))
+		if RULES[i] == "burst" and not bool(s.get("burst", false)):
+			g.rect(20 + i * 6, 34, 4, 4, KitArt.ink()).rect(21 + i * 6, 35, 2, 2, KitArt.c("ink", 2))
+			continue
+		KitTower._led(g, 21 + i * 6, 35, r, RULES[i] == rule)
+
+
+## BANK: the piggy bank and its coin slot, the balance in big digits, the tier steps (the next
+## threshold as a bar; tiers past the state locked). s: balance, tier (0..3), next (the next
+## tier's threshold, -1 none), max_tier, shoot (the piggy just shot: the slot lights).
+static func _bank(g: KitBuf, s: Dictionary, t: float) -> void:
+	var mn := KitArt.ramp("mint")
+	var k := KitArt.ink()
+	var bal := int(s.get("balance", 0))
+	var tier := int(s.get("tier", 0))
+	var mx := int(s.get("max_tier", 1))
+	var nxt := int(s.get("next", 100))
+	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, mn[0], mn[2], k, mn[1])
+	g.rect(3, 3, 22, 22, k).rect(4, 4, 20, 20, KitArt.c("ink", 1))
+	var pig := piggy(floori(t * 2.0) % 2, tier, false, bool(s.get("shoot", false)))
+	g.blit(pig, 14 - pig.w / 2, 21 - pig.h)
+	# The balance.
+	KitCard._lcd(g, 27, 3, 34, 16)
+	var txt := str(mini(bal, 9999))
+	for i in txt.length():
+		KitArt.seg(g, 58 - (txt.length() - i) * 7, 5, txt[i], mn[3], 6, 11, 2)
+	# The tiers: four steps, lit up to the tier; the ones past the state wear a padlock.
+	for i in 4:
+		var x := 27 + i * 9
+		var on := i <= tier
+		g.rect(x, 22, 8, 7, k).rect(x + 1, 23, 6, 5, (KitArt.c("gold", 3) if i == 3 else mn[3]) if on else KitArt.c("ink", 2))
+		if on:
+			g.rect(x + 1, 23, 6, 1, Color.WHITE)
+		elif i > mx:
+			g.rect(x + 2, 25, 4, 3, KitArt.c("ink", 3)).put(x + 3, 24, KitArt.c("ink", 3)).put(x + 4, 24, KitArt.c("ink", 3))
+	# The way to the next tier.
+	g.rect(3, 33, 58, 7, k).rect(4, 34, 56, 5, KitArt.c("ink", 1))
+	if nxt > 0:
+		var w := roundi(54.0 * clampf(float(bal) / float(nxt), 0.0, 1.0))
+		if w > 0:
+			g.rect(5, 35, w, 3, mn[3]).rect(5, 35, w, 1, mn[4])
+	else:
+		g.rect(5, 35, 54, 3, KitArt.c("gold", 3)).rect(5, 35, 54, 1, KitArt.c("gold", 4))
+	KitCard.screw(g, 4, 28)
+
+
+## SHOP: an awning over a counter, the open sign, a coin on the counter, the bought count as
+## lamps, a SALE tag (overclocked). s: open (the player is in the shop room), bought, no (a
+## refused purchase), sale.
+static func _shop(g: KitBuf, s: Dictionary, t: float) -> void:
+	var b := KitArt.ramp("bone")
+	var rd := KitArt.ramp("red")
+	var k := KitArt.ink()
+	var open := bool(s.get("open", false))
+	KitCard._plate(g, 0, 0, KitCard.WW, KitCard.WH, b)
+	# The stall: awning, glass, counter.
+	g.rect(4, 4, 40, 8, k)
+	for i in 10:
+		g.rect(5 + i * 4, 5, 4, 6, rd[2] if i % 2 == 0 else Color.WHITE)
+	for i in 10:
+		g.rect(5 + i * 4, 10, 2, 2, rd[1] if i % 2 == 0 else b[3])
+	g.rect(6, 12, 36, 18, k).rect(7, 13, 34, 16, KitTerm.SCREEN)
+	var sign := "OPEN" if open else "SHOP"
+	KitArt.text(g, sign, 24 - KitArt.text_width(sign) / 2, 17, KitArt.c("mint", 3) if open else KitArt.c("ink", 4))
+	if open and floori(t * 2.0) % 2 == 0:
+		g.rect(9, 15, 2, 2, KitArt.c("mint", 4))
+	g.rect(4, 30, 40, 6, k).rect(5, 31, 38, 4, b[1]).rect(5, 31, 38, 1, b[3])
+	KitCard.sym(g, 0, 36, 23)
+	if bool(s.get("no", false)):
+		g.rect(7, 13, 34, 16, KitArt.alpha(rd[1], 0.85))
+		KitArt.text(g, "NO", 24 - KitArt.text_width("NO") / 2, 17, Color.WHITE)
+	# The purchases, as lamps; the SALE tag.
+	var n := int(s.get("bought", 0))
+	for i in 4:
+		KitTower._led(g, 50, 6 + i * 7, KitArt.ramp("mint"), i < n)
+	if bool(s.get("sale", false)):
+		g.rect(45, 33, 16, 8, k).rect(46, 34, 14, 6, rd[2])
+		KitArt.text(g, "%", 50, 33, Color.WHITE)
+	KitCard.screw(g, 57, 6)
+
+
+# --- in the run --------------------------------------------------------------------------------
+
+## Quick-draw's ring on the holstered weapon card (13 x 13): 12 cells filling clockwise; full: gold
+## with a white core (`k` 0..1 its shine).
+static func qd_ring(frac: float, full: bool, k := 0) -> KitBuf:
+	var g := KitBuf.new(13, 13)
+	var cy := KitArt.ramp("cyan")
+	var gd := KitArt.ramp("gold")
+	g.disc_i(6, 6, 6, KitArt.ink()).disc_i(6, 6, 3, KitBuf.CLEAR)
+	var lit := floori(clampf(frac, 0.0, 1.0) * 12.0 + 0.001)
+	for i in 12:
+		var a := -PI / 2.0 + TAU * (i + 0.5) / 12.0
+		var p := Vector2i(roundi(6.0 + cos(a) * 4.6), roundi(6.0 + sin(a) * 4.6))
+		var col: Color = (Color.WHITE if k == 1 else gd[4]) if full else (cy[3] if i < lit else KitArt.c("ink", 2))
+		g.put(p.x, p.y, col)
+	if full:
+		g.disc_i(6, 6, 2, gd[3]).put(6, 6, Color.WHITE)
+	return g
+
+
+## A link of the hook's chain (3 x 3).
+static func hook_link() -> KitBuf:
+	return KitBuf.new(3, 3).grid([".X.", "XoX", ".X."], {"X": KitArt.c("grey", 3), "o": KitArt.ink()})
+
+
+## The hook's claw (9 x 9), pointing right turned `q` quarter turns.
+static func hook_claw(q: int) -> KitBuf:
+	var l := KitArt.ramp("lime")
+	var g := KitBuf.new(9, 9).grid(["...LL....", "....LL...", ".kkkkLLL.", "WWLLLLLLL", ".kkkkLLL.", "....LL...", "...LL...."],
+			{"L": l[3], "k": l[1], "W": KitArt.c("grey", 4)}, 0, 1)
+	g = g.outlined(KitArt.ink())
+	for i in posmod(q, 4):
+		g = g.rot90()
+	return g
+
+
+## A stunned enemy's three stars (19 x 3).
+static func stun_stars() -> KitBuf:
+	return KitBuf.new(19, 3).grid(STARS, {"X": KitArt.c("gold", 4), "W": Color.WHITE})
+
+
+## The Flask's shield (26 x 32): a dotted violet ellipse, its dots turned by `turn` (0..3).
+static func shield_ring(turn: int) -> KitBuf:
+	var g := KitBuf.new(26, 32)
+	var v := KitArt.ramp("violet")
+	for i in 40:
+		if (i + turn) % 4 >= 2:
+			continue
+		var a := TAU * i / 40.0
+		var p := Vector2i(roundi(12.5 + cos(a) * 11.5), roundi(15.5 + sin(a) * 14.5))
+		g.put(p.x, p.y, v[4] if i % 8 == 0 else v[3])
+	return g
+
+
+## A crypto round (6 x 6): a mint hexagon, its shine on frame `f`.
+static func crypto_shot(f: int) -> KitBuf:
+	var m := KitArt.ramp("mint")
+	return KitBuf.new(6, 6).grid(["..XX..", ".XWMX.", "XWMMMX", "XMMMoX", ".XMoX.", "..XX.."],
+			{"X": KitArt.ink(), "W": Color.WHITE if f % 2 == 0 else m[4], "M": m[3], "o": m[2]})
+
+
+## The Bank's piggy (16 x 13): pink, its coin slot (lit: just shot), a little more dressed each
+## tier (1 a top hat, 2 a red frown, 3 a mint visor). Frame `f` moves its legs; `flip` faces left.
+static func piggy(f: int, tier: int, flip: bool, lit: bool) -> KitBuf:
+	var m := KitArt.ramp("magenta")
+	var g := KitBuf.new(16, 13)
+	var rows := ["", "", "...SSSS.........", "..XXXXXXXX......", ".XXXXXXXXXXX....", "XXXXXXXXXXXXXp..", "XXXXXXXXXXXkXPP.",
+		"XXXXXXXXXXXXXPP.", ".XXXXXXXXXXXX...", "..oXXXXXXXXo....", "..L.L...L.L.....", "..L.L...L.L.....", ""]
+	if f == 1:
+		rows[10] = "...L.L...L.L...."
+		rows[11] = "...L.L...L.L...."
+	g.grid(rows, {"X": m[3], "S": Color.WHITE if lit else KitArt.c("gold", 3), "k": KitArt.ink(), "p": m[4], "P": m[2], "o": m[2],
+		"L": m[1]})
+	g.rect(1, 6, 1, 1, m[4]).rect(3, 4, 2, 1, m[4])
+	if tier >= 1:
+		g.rect(8, 0, 5, 1, KitArt.ink()).rect(9, 1, 3, 2, KitArt.ink()).rect(9, 2, 3, 1, KitArt.c("red", 2))
+	if tier >= 2:
+		g.rect(10, 5, 2, 1, KitArt.c("red", 3))
+	if tier >= 3:
+		g.rect(9, 6, 4, 1, KitArt.c("mint", 3)).put(12, 6, Color.WHITE)
+	g = g.outlined(KitArt.ink())
+	return g.flip_x() if flip else g
+
+
+## The banner as a room with a rule opens: the icon, "ROOM RULE" small, the rule's name.
+static func rule_banner(rule: String, title: String) -> KitBuf:
+	var m := KitArt.ramp("magenta")
+	var k := KitArt.ink()
+	var head := "ROOM RULE"
+	var w := maxi(KitArt.text_width(title, true), KitArt.text_width(head)) + 36
+	var h := 27
+	var g := KitBuf.new(w + 2, h + 2)
+	g.tint(2, 2, w, h, KitArt.SHADE)
+	g.rect(1, 0, w - 2, h, k).rect(0, 1, w, h - 2, k).rect(1, 1, w - 2, h - 2, m[1]).rect(1, 1, w - 2, 1, m[3]).rect(1, h - 2, w - 2, 1, m[0])
+	g.rect(3, 3, 22, 21, k).rect(4, 4, 20, 19, KitArt.c("ink", 1))
+	rule_icon(g, rule, 5, 5, 2)
+	KitArt.text(g, head, 30, 3, m[4])
+	KitArt.text(g, title, 30, 12, Color.WHITE, true, null, k)
+	return g
+
+
+## The ice rule's frost over the floor of a `w` x `h` room (art px): a pale wash, frost streaks
+## and glints placed by KitArt.hash3 (no RNG).
+static func frost(w: int, h: int) -> KitBuf:
+	var g := KitBuf.new(w, h)
+	var c := KitArt.ramp("cyan")
+	var x0 := 16
+	var y0 := 32
+	var fw := w - 32
+	var fh := h - 48
+	g.rect(x0, y0, fw, fh, KitArt.alpha(c[4], 0.12))
+	for i in 90:
+		var hh := KitArt.hash3(i, 7, 75)
+		var x := x0 + hh % maxi(1, fw - 12)
+		var y := y0 + (hh >> 10) % maxi(1, fh - 4)
+		var n := 4 + (hh >> 20) % 9
+		g.rect(x, y, n, 1, KitArt.alpha(Color.WHITE, 0.28))
+		if (hh >> 25) % 3 == 0:
+			g.rect(x + n / 2, y - 1, 1, 3, KitArt.alpha(Color.WHITE, 0.45))
+	return g
+
+
+## A shop kiosk (44 x 50; its body 40 x 46 at (2, 2)) from `v` (plain values): kind ("heart",
+## "weapon", "mod", "reroll"), item (the gun or the card's mod id), price, can, sold, near (white
+## brackets), no (a refused purchase: the pill red), flash (just bought).
+static func kiosk(v: Dictionary) -> KitBuf:
+	var g := KitBuf.new(44, 50)
+	var gy := KitArt.ramp("grey")
+	var rd := KitArt.ramp("red")
+	var k := KitArt.ink()
+	var x := 2
+	var y := 2
+	var kind := String(v.get("kind", "heart"))
+	var item := String(v.get("item", ""))
+	var sold := bool(v.get("sold", false))
+	# The awning (the SELL kiosk's is mint: it pays you), the cabinet, the screen.
+	var aw := KitArt.ramp("mint") if kind == "sell" else rd
+	g.rect(x, y, 40, 7, k)
+	for i in 10:
+		g.rect(x + 1 + i * 4, y + 1, 4, 5, aw[2] if i % 2 == 0 else Color.WHITE)
+	g.rect(x + 2, y + 7, 36, 39, k).rect(x + 3, y + 7, 34, 38, gy[1]).rect(x + 3, y + 7, 1, 38, gy[3]).rect(x + 36, y + 7, 1, 38, gy[0])
+	g.rect(x + 4, y + 9, 32, 22, k).rect(x + 5, y + 10, 30, 20, KitTerm.SCREEN)
+	var cx := x + 20
+	var cy := y + 20
+	if sold:
+		KitArt.text(g, "SOLD", cx - KitArt.text_width("SOLD") / 2, cy - 3, KitArt.c("ink", 4))
+	else:
+		match kind:
+			"heart":
+				KitTerm._blit_s(g, KitArt.sprite("heart"), cx - KitArt.size("heart").x, cy - KitArt.size("heart").y, 2)
+			"weapon":
+				if item != "":
+					var rows: Array = KitGuns.big_rows(item)
+					var gw := String(rows[0]).length()
+					g.grid(rows, KitGuns.map(KitGuns.kind_of(item)), cx - gw / 2, cy - rows.size() / 2)
+			"mod":
+				if item != "":
+					var mc := KitCard.mod_card(item, false)
+					g.blit(mc, cx - mc.w / 2, cy - mc.h / 2)
+			"reroll":
+				KitTerm.dice(g, cx - 6, cy - 6)
+			"sell":
+				if item != "":
+					var ch := KitCard.chip(item, String(v.get("tag", "")), int(v.get("st", 0)))
+					g.blit(ch, cx - ch.w / 2, cy - ch.h / 2)
+				else:
+					# An empty socket with an arrow down into it.
+					g.rect(cx - 8, cy - 2, 16, 10, KitArt.c("mint", 2)).rect(cx - 7, cy - 1, 14, 8, KitTerm.SCREEN)
+					g.grid(["XXXXX", ".XXX.", "..X.."], {"X": KitArt.c("mint", 3)}, cx - 2, cy - 7)
+					KitArt.text(g, "SELL", cx - KitArt.text_width("SELL") / 2, cy + 1, KitArt.c("mint", 3))
+	for yy in range(y + 11, y + 30, 2):
+		g.tint(x + 5, yy, 30, 1, KitArt.alpha(KitArt.c("mint", 3), 0.05))
+	# The price (the SELL kiosk: what it pays).
+	if kind == "sell":
+		KitTerm.label_pill(g, x + 3, y + 33, 34, "+%d" % int(v.get("price", 0)) if item != "" else "SELL")
+	elif sold:
+		KitTerm.label_pill(g, x + 3, y + 33, 34, "SOLD")
+	elif int(v.get("price", 0)) == 0:
+		KitTerm.label_pill(g, x + 3, y + 33, 34, "FREE")
+	else:
+		KitTerm.pill(g, x + 3, y + 33, 34, int(v.get("price", 0)), bool(v.get("can", false)) and not bool(v.get("no", false)), bool(v.get("near", false)))
+	g.rect(x + 4, y + 46, 4, 2, k).rect(x + 32, y + 46, 4, 2, k)
+	if bool(v.get("flash", false)):
+		g.tint(x + 5, y + 10, 30, 20, KitArt.alpha(Color.WHITE, 0.6))
+	if bool(v.get("near", false)):
+		KitTerm.brackets(g, Rect2i(0, 0, 44, 50), Color.WHITE)
+	return g

@@ -30,6 +30,8 @@ const COLOUR := {
 	"anticipation": "violet", "auto_fire": "cyan", "booster": "magenta", "champion": "red", "crates": "bone",
 	"gold": "red", "infinite_ammo": "cyan", "level_up": "orange", "locked_room": "red", "lucky_7": "red",
 	"slow_motion": "violet", "swarm": "red", "teleport": "lime", "time_reload": "cyan", "timer": "red",
+	# M75: Bank (LOOT) takes mint, its widget's own colour (no new gold).
+	"quick_draw": "cyan", "grapple": "lime", "flask": "violet", "mutation": "magenta", "bank": "mint", "shop": "bone",
 }
 ## Each widget's plate: its ramp and how it is drawn ("p": KitCard._plate, base 2 / hi 4 / mid 3
 ## / lo 1; "c": _plate_c(r0, r2, ink, r1); "g": Level-up's grey plate, base 1 / hi 3 / mid 2 / lo 0).
@@ -40,11 +42,14 @@ const PLATES := {
 	"time_reload": ["cyan", "c"], "infinite_ammo": ["cyan", "c"], "auto_fire": ["cyan", "c"],
 	"slow_motion": ["violet", "c"], "teleport": ["lime", "c"], "swarm": ["red", "c"],
 	"level_up": ["grey", "g"],
+	"quick_draw": ["cyan", "c"], "grapple": ["lime", "c"], "flask": ["violet", "c"], "mutation": ["magenta", "c"],
+	"bank": ["mint", "c"], "shop": ["bone", "p"],
 }
 ## [base, hi, mid, lo (-1: ink), rim light, rim dark] ramp steps per plate style.
 const STYLE := {"p": [2, 4, 3, 1, 4, 1], "c": [0, 2, 1, -1, 3, 1], "g": [1, 3, 2, 0, 3, 0]}
 ## Key caps the overclock never touches (widget px).
-const KEYS := {"time_reload": [Rect2i(50, 3, 9, 12)], "slow_motion": [Rect2i(47, 4, 9, 12)], "booster": [Rect2i(51, 20, 9, 12)]}
+const KEYS := {"time_reload": [Rect2i(50, 3, 9, 12)], "slow_motion": [Rect2i(47, 4, 9, 12)], "booster": [Rect2i(51, 20, 9, 12)],
+	"flask": [Rect2i(50, 4, 9, 12)]}
 ## The ramps a read-out runs one notch hotter in.
 const HOT: Array[String] = ["red", "gold", "orange", "mint", "violet", "magenta", "cyan", "lime"]
 ## The mockup's own breadboards.

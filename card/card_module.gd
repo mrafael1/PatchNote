@@ -78,6 +78,27 @@ func tick(_delta: float) -> void:
 	pass
 
 
+## M75: a player's shot left (a gun's: CardGame._on_shot, after its bullet mods).
+func on_shot(_shot: Node2D) -> void:
+	pass
+
+
+## M75: a player's shot hit `target` at `pos` (world px).
+func on_shot_hit(_shot: Node, _target: Node, _pos: Vector2) -> void:
+	pass
+
+
+## M75: a hit is about to land on the player: true stops it whole (Flask's shield, Bank's
+## Ranter). Asked in slot order; the first that takes it ends the question.
+func guard_hit(_info: DamageInfo) -> bool:
+	return false
+
+
+## M75: the wallet gained `n` bits (any source: pickups, bounties, the par, a core).
+func on_bits(_n: int) -> void:
+	pass
+
+
 ## True for a module that takes the dash's place (the dash is locked while it is slotted).
 func replaces_dash() -> bool:
 	return false

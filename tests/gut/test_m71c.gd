@@ -454,7 +454,7 @@ func test_terminal_module_on_a_full_card_goes_through_the_swap() -> void:
 	var t := game.terminal
 	var others: Array[String] = []
 	for id in CardModules.ids():
-		if id != t.module_id and others.size() < 4:
+		if id != t.module_id and id != "bank" and others.size() < 4:   # M75: Bank keeps a share of every gain
 			others.append(id)
 			game.card.slot_in(id)
 	assert_true(game.card.full())

@@ -46,6 +46,7 @@ const MUZZLE := 27.0                   ## world px from the player's middle to t
 const KEY := &"keycard"                ## the key card pickup's id
 const DEV_ROOMS: Array[String] = [StageRoom.ELITE, "fountain", "door", "boss", "terminal"]
 const BUMP_MS := 900                   ## a shut door answers a push this often at most
+const FLASK := &"flask"                ## M75: the Flask module's key (C), an action made at runtime
 
 static var next_seed := 0              ## a test or a tool sets the run's seed (0: from the clock)
 static var force_art := Vector2i.ZERO  ## a test or a tool sets the art frame (ZERO: from the screen)
@@ -55,7 +56,15 @@ static var _window_set := false        ## the window mode is chosen once, at the
 
 var stage: Stage
 var current := 0
-var bits := 0
+## M75: every gain of bits (whatever adds them) is told to the slotted modules (Bank keeps a
+## share); spending is not. `quiet_bits`: a gain the modules do not hear (Bank's own payout).
+var bits := 0:
+	set(v):
+		var gain := v - bits
+		bits = v
+		if gain > 0 and card != null and not quiet_bits:
+			card.each(&"on_bits", [gain])
+var quiet_bits := false
 var kills := 0
 var rooms_cleared := 0
 var ended := &""                       ## &"", &"clean" (the exit was reached), &"crashed"
@@ -104,6 +113,7 @@ var _shots_raised := false
 var _unmuted := 1.0
 var _stolen_keys: Array[InputEvent] = []
 var _made_interact := false
+var _made_flask := false
 var _kick_until := 0                   ## msec: the install's screen kick ends
 var installs := 0                      ## modules that seated (tests)
 var bits_found := 0                    ## every bit picked up this run (the end's summary)
@@ -223,6 +233,8 @@ func _exit_tree() -> void:
 	RunState.world = null
 	if _made_interact and InputMap.has_action(&"interact"):
 		InputMap.erase_action(&"interact")
+	if _made_flask and InputMap.has_action(FLASK):
+		InputMap.erase_action(FLASK)
 	for e in _stolen_keys:
 		InputMap.action_add_event(&"weapon_next", e)
 	_stolen_keys.clear()
@@ -237,6 +249,13 @@ func _bind_interact() -> void:
 		e.physical_keycode = KEY_E
 		InputMap.action_add_event(&"interact", e)
 		_made_interact = true
+	# M75: C drinks the Flask (a key nothing else uses; made here, gone with the scene).
+	if not InputMap.has_action(FLASK):
+		InputMap.add_action(FLASK)
+		var c := InputEventKey.new()
+		c.physical_keycode = KEY_C
+		InputMap.action_add_event(FLASK, c)
+		_made_flask = true
 	if InputMap.has_action(&"weapon_next"):
 		for ev in InputMap.action_get_events(&"weapon_next"):
 			var kev := ev as InputEventKey
@@ -319,6 +338,7 @@ func _build(seed_n: int) -> void:
 	var health := Component.find(player, Health) as Health
 	health.base_max_hp = Tuning.card_hearts
 	health.heal(Tuning.card_hearts)
+	health.guard = _guard_hit   # M75: Flask's shield, Bank's Ranter
 	var loadout := Component.find(player, Loadout) as Loadout
 	# M71c.1: the raw start is the pistol alone, slot 2 empty. The card run's ranks go to
 	# Tuning.card_rank_cap on the deep curve (the old game keeps its own cap and curve).
@@ -605,8 +625,8 @@ func _process(delta: float) -> void:
 			kit.ring = &"cells"
 			kit.ring_v = float(owner.get(&"meter"))
 			kit.ring_active = bool(owner.get(&"active"))
-		elif owner != null and owner.id == "teleport":
-			kit.ring = &"blink"
+		elif owner != null and (owner.id == "teleport" or owner.id == "grapple"):
+			kit.ring = &"blink"   # M75: the Grapple's cooldown wears the blink's ring too
 			kit.ring_v = float(owner.call(&"ready"))
 	# M74f: the Crates buffs running, under the hearts.
 	var crates := card.module("crates")
@@ -698,6 +718,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if terminal.is_open and ended == &"" and _terminal_input(event):
 		return
+	# M75: the Shop module's SELL kiosk takes a chip dragged from the tower.
+	var shop := card.module("shop") if card != null else null
+	if shop != null and event is InputEventMouse and ended == &"" and not get_tree().paused:
+		var ui := ((event as InputEventMouse).position - _ui.position) / k
+		if bool(shop.call(&"mouse", event, ui, ui - Vector2(room_at))):
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F1 \
 			and ended == &"" and not get_tree().paused:
 		_show_offer(offers.debug_next(card))   # the dev aid: the next module, now
@@ -1247,7 +1274,7 @@ func ask_replace(id: StringName, take: Callable) -> void:
 	_pick_held = 0
 	RunState.set_pause(&"card_pick", true)
 	panels.open_replace({"title": String(id).capitalize(), "kind": "new", "gun": String(id), "rank": 1, "from": 0,
-		"pips": Tuning.card_rank_cells if card.module("level_up") != null else 0, "open": cells_open(), "mag": mag_of(id)})
+		"pips": cells_open() if card.module("level_up") != null else 0, "open": cells_open(), "mag": mag_of(id)})
 	tower.replace_on = true
 	tower.hot_opt = -1
 
@@ -1325,6 +1352,10 @@ func reel_target(sym: int) -> Vector2:
 		3:
 			return hud.position + Vector2(ViewHud.HEARTS_AT) + Vector2(hud.hearts() * 11, 4)
 	return Vector2.ZERO
+
+
+## M75: bonus max hearts Level-up gave this run (its state caps them; an eject keeps the count).
+var level_hearts := 0
 
 
 ## +1 heart container, filled (a pick's heart).
@@ -1906,11 +1937,15 @@ func prewarm() -> float:
 	if not prewarm_on:
 		return -1.0
 	var t0 := Time.get_ticks_usec()
+	CardModules.warm()   # M75: every module's script on a loader thread
 	for r in stage.rooms:
 		room_view.bake(r)
 	for f in 4:
 		KitArt.tex_of("core|%d" % f, func() -> KitBuf: return KitMods.core_item(f).outlined(KitArt.ink()))
 	KitArt.tex_of("lvlup", func() -> KitBuf: return KitMods.lvl_up_text())
+	# M75: the ice rule's frost (one room-sized buffer) is ready before a room with it opens.
+	var room_px := StageRoom.art_size()
+	KitArt.tex_of("frost|%d|%d" % [room_px.x, room_px.y], func() -> KitBuf: return KitMods2.frost(room_px.x, room_px.y))
 	return (Time.get_ticks_usec() - t0) / 1000.0
 
 
@@ -2075,7 +2110,7 @@ func room_sealed() -> bool:
 
 ## M74f: the Timer's par beaten: `bits` are added now (and counted as found), and the beat plays
 ## over the player (ParPop: the stamp `text`, the coins flying to the bits counter).
-func par_fx(n: int, text: String) -> ParPop:
+func par_fx(n: int, text: String, mult := 1) -> ParPop:
 	bits += n
 	bits_found += n
 	if not is_instance_valid(player):
@@ -2083,6 +2118,7 @@ func par_fx(n: int, text: String) -> ParPop:
 	var pop := ParPop.new()
 	pop.name = "ParPop"
 	pop.text = text
+	pop.mult = mult
 	pop.coins = n
 	pop.position = player_art()
 	pop.to = hud.position + Vector2(hud.bits_at()) + Vector2(8, 5) - pop.position
@@ -2147,6 +2183,36 @@ func blink_fx(_from: Vector2, to: Vector2) -> void:
 		return
 	KitFx.ring(world, to + Vector2(0, 10), 9, "lime")
 	KitFx.play(world, "fx_glint", to + Vector2(0, -30), 12.0)
+
+
+## M75 Quick-draw: a draw shot left: a glint at the gun's tip, the CONTROL ring under the player.
+## Nothing under reduce_flashing.
+func draw_fx() -> void:
+	if SaveGame.reduce_flashing() or not is_instance_valid(player):
+		return
+	var kit := player.get_node_or_null(^"Kit") as KitActor
+	if kit != null:
+		kit.flash_ring("CONTROL")
+		KitFx.play(world, "fx_glint", player.global_position + kit.gun_tip() + Vector2(0, -6), 14.0)
+
+
+## M75 Flask: a drink: a glint over the head and the TIME ring (the heart fills as it heals).
+func flask_fx() -> void:
+	if SaveGame.reduce_flashing() or not is_instance_valid(player):
+		return
+	KitFx.play(world, "fx_glint", player.global_position + Vector2(0, -60), 12.0)
+	var kit := player.get_node_or_null(^"Kit") as KitActor
+	if kit != null:
+		kit.flash_ring("TIME")
+
+
+## M75 Bank (Ranter): the bank paid for a hit: coins burst off the player, the LOOT ring.
+func rant_fx() -> void:
+	perch.say("THE BANK PAYS.", KitArt.BLOB_WORRIED)
+	if SaveGame.reduce_flashing() or not is_instance_valid(player):
+		return
+	KitFx.ring(world, player.global_position + Vector2(0, 10), 9, "mint")
+	KitFx.play(world, "fx_glint", player.global_position + Vector2(0, -40), 12.0)
 
 
 ## Champion: its bounty lands (a glint where it fell, the RISK ring under the player).
@@ -2253,6 +2319,17 @@ func _on_pickup(what: StringName, id: StringName) -> void:
 		(Component.find(player, Health) as Health).heal(1.0)
 
 
+## M75 (Health.guard): an enemy's hit about to land on the player: a slotted module may take it
+## (Flask's shield, Bank's Ranter). Not while the room's grace or i-frames already stop it.
+func _guard_hit(info: DamageInfo) -> bool:
+	if card == null or info == null or info.faction != &"enemy" or RunState.in_grace():
+		return false
+	for m in card.slots.duplicate():
+		if m != null and m.slot >= 0 and m.guard_hit(info):
+			return true
+	return false
+
+
 func _on_player_hit(_info: RefCounted) -> void:
 	room_hits += 1
 	perch.on_hit()
@@ -2278,6 +2355,7 @@ func _on_shot(projectile: Node) -> void:
 		if tr != null and bool(tr.call(&"big_rounds")):
 			big_shot(p, Tuning.card_big_round_scale, Tuning.card_big_round_damage)
 	CardRankSix.on_shot(self, gun, p)
+	card.each(&"on_shot", [p])   # M75: Quick-draw's draw shot, the room rules, Bank's crypto
 	# The shot enters the tree deferred (RunState.spawn), so its rotation is not set yet: read
 	# the direction from its velocity.
 	var vel: Variant = p.get(&"velocity")
@@ -2293,8 +2371,10 @@ func _on_shot(projectile: Node) -> void:
 	fx.rotation = dir.angle()
 
 
-func _on_shot_hit(_projectile: Node, _target: Node, pos: Vector2) -> void:
+func _on_shot_hit(projectile: Node, target: Node, pos: Vector2) -> void:
 	KitFx.play(world, "fx_spark", pos, 20.0)
+	if projectile != null and StringName(projectile.get(&"faction")) == &"player":
+		card.each(&"on_shot_hit", [projectile, target, pos])
 
 
 func _on_shot_hit_wall(_projectile: Node, pos: Vector2, _normal: Vector2) -> void:

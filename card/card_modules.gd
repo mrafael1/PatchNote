@@ -4,18 +4,25 @@ extends RefCounted
 ## Strings and every list of them is sorted as Strings (never StringNames: their order is the
 ## interning order).
 
-## M73: 13 modules; M74: 15 (Infinite ammo, Lucky 7). `dash`: the module takes the dash's place.
+## M73: 13 modules; M74: 15 (Infinite ammo, Lucky 7); M75: 21 (Quick-draw, Grapple, Flask,
+## Mutation, Bank, Shop). `dash`: the module takes the dash's place.
 const DEFS := {
 	"anticipation": {"tag": "TIME", "title": "Anticipation", "script": "res://card/modules/mod_anticipation.gd"},
 	"auto_fire": {"tag": "CONTROL", "title": "Auto-fire", "script": "res://card/modules/mod_auto_fire.gd"},
+	"bank": {"tag": "LOOT", "title": "Bank", "script": "res://card/modules/mod_bank.gd"},
 	"booster": {"tag": "LOOT", "title": "Booster", "script": "res://card/modules/mod_booster.gd"},
 	"champion": {"tag": "RISK", "title": "Champion", "script": "res://card/modules/mod_champion.gd"},
 	"crates": {"tag": "LOOT", "title": "Crates", "script": "res://card/modules/mod_crates.gd"},
+	"flask": {"tag": "TIME", "title": "Flask", "script": "res://card/modules/mod_flask.gd"},
 	"gold": {"tag": "RISK", "title": "Gold", "script": "res://card/modules/mod_gold.gd"},
+	"grapple": {"tag": "MOVE", "title": "Grapple", "script": "res://card/modules/mod_grapple.gd", "dash": true},
 	"infinite_ammo": {"tag": "CONTROL", "title": "Infinite ammo", "script": "res://card/modules/mod_infinite_ammo.gd"},
 	"level_up": {"tag": "FORGE", "title": "Level-up", "script": "res://card/modules/mod_level_up.gd"},
 	"locked_room": {"tag": "RISK", "title": "Locked room", "script": "res://card/modules/mod_locked_room.gd"},
 	"lucky_7": {"tag": "LOOT", "title": "Lucky 7", "script": "res://card/modules/mod_lucky_7.gd"},
+	"mutation": {"tag": "CHAOS", "title": "Mutation", "script": "res://card/modules/mod_mutation.gd"},
+	"quick_draw": {"tag": "CONTROL", "title": "Quick-draw", "script": "res://card/modules/mod_quick_draw.gd"},
+	"shop": {"tag": "MAP", "title": "Shop", "script": "res://card/modules/mod_shop.gd"},
 	"slow_motion": {"tag": "TIME", "title": "Slow motion", "script": "res://card/modules/mod_slow_motion.gd", "dash": true},
 	"swarm": {"tag": "RISK", "title": "Swarm", "script": "res://card/modules/mod_swarm.gd"},
 	"teleport": {"tag": "MOVE", "title": "Teleport", "script": "res://card/modules/mod_teleport.gd", "dash": true},
@@ -50,12 +57,39 @@ static func title_of(id: String) -> String:
 	return String(DEFS[id]["title"]) if DEFS.has(id) else id
 
 
+## M75 (found by the hitch run): the first slot of a module loaded its script inside that frame
+## (12-48 ms each, old modules too). The run asks for every module's script on a loader thread at
+## boot; `make` then finds it ready (or waits for the rest of that load only).
+static var _warm := false
+static var _scripts := {}   ## path -> GDScript, held so a script is never compiled twice
+
+
+static func warm() -> void:
+	if _warm:
+		return
+	_warm = true
+	var paths: Array[String] = []
+	for id: String in DEFS:
+		paths.append(String(DEFS[id]["script"]))
+	paths.sort()
+	for p in paths:
+		if not ResourceLoader.has_cached(p):
+			ResourceLoader.load_threaded_request(p, "GDScript")
+
+
 ## A fresh, unslotted module (null for an unknown id), in `state` (M74: a prototype unless a chip
 ## that was upgraded comes back).
 static func make(id: String, state := CardModule.PROTOTYPE) -> CardModule:
 	if not DEFS.has(id):
 		return null
-	var m: CardModule = (load(String(DEFS[id]["script"])) as GDScript).new()
+	var path := String(DEFS[id]["script"])
+	var script: GDScript = _scripts.get(path)
+	if script == null and ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		script = ResourceLoader.load_threaded_get(path) as GDScript   # warmed (waits if still loading)
+	if script == null:
+		script = load(path) as GDScript
+	_scripts[path] = script
+	var m: CardModule = script.new()
 	m.id = id
 	m.tag = tag_of(id)
 	m.title = title_of(id)

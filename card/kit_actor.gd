@@ -47,6 +47,10 @@ var aim := Vector2.RIGHT
 ## wears a crown.
 var aim_locked := false
 var crown := false
+## M75: the Flask's shield round the player (overclocked); a stunned enemy (the Grapple, 1.0):
+## stars over its head.
+var shield := false
+var stunned := false
 var _kick_at := -100000
 var _ammo_was := -1
 var _ammo_kind_was := ""
@@ -198,6 +202,13 @@ func _draw() -> void:
 		var body := get_parent()
 		if body != null and body.has_meta(&"card_big"):
 			size = (size * float(body.get_meta(&"card_big"))).round()
+		if body != null and body.has_meta(&"card_crypto"):
+			# M75 (Bank, crypto): the round is crypto-green with a hex mark.
+			var f := _frame
+			var hex := KitArt.tex_of("crypto_shot|%d" % f, func() -> KitBuf: return KitMods2.crypto_shot(f))
+			var hs := hex.get_size() * px
+			draw_texture_rect(hex, Rect2(-hs / 2.0, hs), false)
+			return
 		draw_texture_rect(tex, Rect2(-size / 2.0, size), false)
 		return
 	var at := Vector2(-roundf(size.x / 2.0), ground - size.y + px - lift * px)
@@ -215,6 +226,14 @@ func _draw() -> void:
 		var ct := KitArt.tex("crown", 0)
 		var cs := ct.get_size() * PX
 		draw_texture_rect(ct, Rect2(Vector2(-roundf(cs.x / 2.0), at.y - cs.y - PX * (1 + (tick() >> 1) % 2)), cs), false)
+	if stunned:
+		var st := KitArt.tex_of("stun_stars", func() -> KitBuf: return KitMods2.stun_stars())
+		var ss := st.get_size() * PX
+		draw_texture_rect(st, Rect2(Vector2(-roundf(ss.x / 2.0), at.y - ss.y - PX), ss), false)
+	if stunned:
+		var st := KitArt.tex_of("stun_stars", func() -> KitBuf: return KitMods2.stun_stars())
+		var ss := st.get_size() * PX
+		draw_texture_rect(st, Rect2(Vector2(-roundf(ss.x / 2.0), at.y - ss.y - PX), ss), false)
 	if bar:
 		var h := Component.find(get_parent(), Health) as Health
 		if h != null and h.hp_ratio < 1.0:
@@ -389,6 +408,13 @@ func _draw_ground() -> void:
 			_shadow.draw_texture_rect(burst, Rect2(Vector2(-roundf(bs.x / 2.0), ground - roundf(bs.y / 2.0)), bs), false)
 		var rs := ring_tex.get_size() * PX
 		_shadow.draw_texture_rect(ring_tex, Rect2(Vector2(-roundf(rs.x / 2.0), ground - roundf(rs.y / 2.0) - PX), rs), false)
+		if shield:
+			# M75 (Flask overclocked): a dotted violet ring round the whole body; it turns (still
+			# under reduce_flashing).
+			var turn := 0 if SaveGame.reduce_flashing() else tick() % 4
+			var sh := KitArt.tex_of("flask_shield|%d" % turn, func() -> KitBuf: return KitMods2.shield_ring(turn))
+			var sz := sh.get_size() * PX
+			_shadow.draw_texture_rect(sh, Rect2(Vector2(-roundf(sz.x / 2.0), ground - sz.y + 3.0 * PX), sz), false)
 		return
 	var sw := roundi(w * 0.8) if mode == &"enemy" else w
 	var sh := maxi(3, roundi(w / 5.0)) if mode == &"enemy" else 3

@@ -262,14 +262,14 @@ func test_the_weapon_card_shows_the_cap_as_locked_cells() -> void:
 	var c := game.tower.card(0)
 	assert_eq(int(c["pips"]), 0, "owner: no Level-up and rank 1: no rank cells at all")
 	var lu := _slot("level_up")
-	assert_eq(int(game.tower.card(0)["pips"]), Tuning.card_rank_cells, "Level-up slotted: six cells")
+	assert_eq(int(game.tower.card(0)["pips"]), 3, "Level-up prototype: three cells (M75: no padlocked extras)")
 	assert_eq(int(game.tower.card(0)["open"]), 3)
 	game.card.upgrade(game.card.find("level_up"))
 	assert_eq(int(game.tower.card(0)["open"]), 5)
 	game.loadout().set_weapon(&"pistol", 2)
 	game.card.eject(lu.slot)
 	c = game.tower.card(0)
-	assert_eq(int(c["pips"]), Tuning.card_rank_cells, "a gun Level-up ranked keeps its cells after the eject")
+	assert_eq(int(c["pips"]), 2, "a gun Level-up ranked keeps its cells after the eject (M75: its own ranks)")
 	assert_eq(int(c["open"]), 2, "the rank it has shows, the rest locked")
 	assert_ne(KitTower.weapon_card("pistol", true, 1, 1, 6, 6, false, 0).img.get_data(),
 			KitTower.weapon_card("pistol", true, 1, 1, 6, 6, false, 6, false, true, 1).img.get_data(), "no cells drawn at 0")
@@ -578,19 +578,24 @@ func test_a_par_beaten_pops_par_and_flies_the_bits_to_the_counter() -> void:
 	var pops := _ui_of(ParPop)
 	assert_eq(pops.size(), 1, "the beat")
 	var pop := pops[0] as ParPop
-	assert_eq(pop.text, "PAR x2", "with the multiplier")
+	# M75 (owner): no "PAR" text: the room's clock readout over the player, and the multiplier.
+	assert_eq(pop.text, String(m.call(&"text")), "the clock readout")
+	assert_false(pop.text.contains("PAR"))
+	assert_eq(pop.mult, 2, "with the multiplier")
+	assert_ne(pop.spark_at(0), Vector2.INF, "the victory sparks")
 	assert_eq(pop.coins, pay)
 	assert_true(bool(m.widget_state().has("stamp")), "the widget stamps")
-	pop.time_shift = 300
+	pop.time_shift = 500   # M75: the coins leave after the sparks
 	assert_ne(pop.coin_at(0), Vector2.INF, "the bits fly")
 	assert_false(get_tree().paused, "nothing stops")
-	# A prototype's stamp is just "PAR!".
+	# A prototype shows no multiplier.
 	m.set(&"state", CardModule.PROTOTYPE)
 	m.set(&"last_pay", Tuning.card_timer_bits)
-	assert_eq(String(m.call(&"par_text")), "PAR!")
+	assert_eq(int(m.call(&"par_mult")), 1)
 	# reduce_flashing: the stamp shows, no coin flies.
 	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = true
 	assert_eq(pop.coin_at(0), Vector2.INF)
+	assert_eq(pop.spark_at(0), Vector2.INF, "no sparks")
 	assert_eq(pop.stamp_scale(), 1.0)
 
 

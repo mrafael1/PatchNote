@@ -1,0 +1,414 @@
+extends CardModule
+## SHOP (MAP, M75): one ordinary fight room of each stage (never the start, the elite's, the
+## fountain's or the boss's; one not entered yet when there is one) becomes a shop room: no
+## enemies, no interior blocks, its icon on the minimap from the start and on Anticipation's door
+## signs. Inside, small kiosks stand on the floor (ShopStalls: the armory's parts at a smaller
+## scale, no collision body: nothing blocks the way). Walk under one and press E to buy, in bits.
+## It is not the armory: one room in the stage, no module upgrades, no module for sale; but it
+## BUYS modules (owner, M75 review): the SELL kiosk takes a slotted chip for bits by its state
+## (Tuning.card_shop_sell_*). Drag a chip from its bay onto the kiosk with the mouse (as into the
+## armory's upgrade machine), or press E under it to load the next slotted chip; E again (or a
+## click on it) sells the loaded chip; walking away from it (when it was loaded from under it),
+## a right click or leaving the room gives it back. The Shop never buys itself.
+## Which room, which weapon and which card: draws on RunState.pick_rng (kept for the stage in
+## CardGame.memo). Ejected: the kiosks close (the room stays empty); what was bought stays.
+## States (owner, M75 review): PROTOTYPE a heart (Tuning.card_shop_heart_price), a weapon
+## (card_shop_weapon_price) and the SELL kiosk; 1.0 also a Booster-style bullet-mod card for the
+## gun in hand (card_shop_mod_price) and a reroll of the weapon and the card
+## (card_shop_reroll_price), every price card_shop_discount lower; OVERCLOCKED everything in the
+## shop is free (each kiosk still sells once; selling still pays).
+
+const KINDS: Array[String] = ["heart", "weapon", "mod", "reroll", "sell"]
+
+var bought: Array[String] = []   ## what was bought, in order ("heart", "weapon:laser", "mod:pierce", "reroll")
+var denied := 0
+var stalls: ShopStalls
+var deny_at := -100000       ## msec
+var selling := {}            ## the chip on the SELL kiosk: {bay, id, state} ({} none)
+var dragging := {}           ## the chip under the mouse: {bay, id, state, at (art px of the room)}
+var sales: Array[String] = []   ## what was sold, "id:state"
+var _sell_from := -1         ## E's last loaded bay (the next E loads the one after)
+var _loaded_near := false    ## the chip was loaded with the player under the kiosk (walking away gives it back)
+
+
+func _memo() -> Dictionary:
+	if not game.memo.has(id):
+		game.memo[id] = {}
+	return game.memo[id]
+
+
+## The shop room of this stage (-1: none).
+func room_index() -> int:
+	return int(_memo().get("room", -1))
+
+
+func on_slot() -> void:
+	_ensure()
+	if game.stage != null and not game.terminal.is_open and game.current == room_index():
+		_open()
+
+
+func on_eject() -> void:
+	_give_back()
+	_close()
+	_mark(StageRoom.NORMAL)   # the room stays empty, but it is no shop on the map any more
+
+
+func on_room_entered(room: StageRoom) -> void:
+	_give_back()
+	_ensure()
+	if room.index == room_index():
+		_open()
+	else:
+		_close()
+
+
+## This stage's shop room, chosen once (the room's fight goes; its art is baked again).
+func _ensure() -> void:
+	if game.stage == null:
+		return
+	if _memo().has("room"):
+		_mark(StageRoom.SHOP)   # slotted again in the same stage
+		return
+	var fresh: Array[int] = []
+	var any: Array[int] = []
+	for r in game.stage.rooms:
+		if r.kind != StageRoom.NORMAL or r.index == game.current:
+			continue
+		any.append(r.index)
+		if not r.visited:
+			fresh.append(r.index)
+	var pool := fresh if not fresh.is_empty() else any
+	var roll := RunState.pick_rng.randi_range(0, 9999)
+	if pool.is_empty():
+		_memo()["room"] = -1
+		return
+	var r := game.stage.rooms[pool[roll % pool.size()]]
+	_memo()["room"] = r.index
+	r.kind = StageRoom.SHOP
+	r.spawns = []
+	r.blocks = []
+	r.props = []
+	r.cleared = true
+	game.room_view.unbake(r.index)
+	game.room_view.bake(r)
+	game.hud.forget_map()
+	_memo()["weapon"] = _draw_weapon()
+	_memo()["mod"] = _draw_mod()
+	_memo()["sold"] = {}
+
+
+## The shop room's kind on the map (the minimap is drawn again when it changes).
+func _mark(kind: String) -> void:
+	var i := room_index()
+	if game.stage == null or i < 0 or i >= game.stage.rooms.size() or game.stage.rooms[i].kind == kind:
+		return
+	game.stage.rooms[i].kind = kind
+	game.hud.forget_map()
+
+
+func _draw_weapon() -> String:
+	var pool: Array[String] = []
+	for g: String in CardTerminal.POOL:
+		if game.loadout().held(StringName(g)) == null and g != String(_memo().get("weapon", "")):
+			pool.append(g)
+	var roll := RunState.pick_rng.randi_range(0, 9999)
+	return pool[roll % pool.size()] if not pool.is_empty() else ""
+
+
+func _draw_mod() -> String:
+	var pool: Array[String] = []
+	for m: String in CardBullets.IDS:
+		if m != String(_memo().get("mod", "")):
+			pool.append(m)
+	var roll := RunState.pick_rng.randi_range(0, 9999)
+	return pool[roll % pool.size()]
+
+
+func _open() -> void:
+	if is_instance_valid(stalls):
+		return
+	stalls = ShopStalls.new()
+	stalls.name = "Shop"
+	stalls.shop = self
+	game.world.add_child(stalls)
+
+
+func tick(_delta: float) -> void:
+	# A chip loaded from under the SELL kiosk goes back when the player walks away from it (one
+	# dropped there with the mouse from afar waits: a click sells it, a right click takes it back).
+	var here := near() == kinds().find("sell")
+	if not selling.is_empty() and _loaded_near and not here:
+		_give_back()
+
+
+func _close() -> void:
+	if is_instance_valid(stalls):
+		stalls.queue_free()
+	stalls = null
+
+
+## The kiosks this state shows, left to right (SELL last).
+func kinds() -> Array[String]:
+	if state == PROTOTYPE:
+		return ["heart", "weapon", "sell"] as Array[String]
+	return KINDS.duplicate()
+
+
+func sold(kind: String) -> bool:
+	return bool((_memo().get("sold", {}) as Dictionary).get(kind, false))
+
+
+## What kiosk `kind` sells now ("" none: sold out or nothing left to sell).
+func item(kind: String) -> String:
+	match kind:
+		"weapon":
+			return String(_memo().get("weapon", ""))
+		"mod":
+			return String(_memo().get("mod", ""))
+		"sell":
+			return String(selling.get("id", ""))
+	return kind
+
+
+func base_price(kind: String) -> int:
+	match kind:
+		"weapon":
+			return Tuning.card_shop_weapon_price
+		"mod":
+			return Tuning.card_shop_mod_price
+		"reroll":
+			return Tuning.card_shop_reroll_price
+	return Tuning.card_shop_heart_price
+
+
+## The price now (0: free, overclocked). The SELL kiosk's is what the loaded chip pays.
+func price(kind: String) -> int:
+	if kind == "sell":
+		return sell_price(int(selling.get("state", 0))) if not selling.is_empty() else 0
+	if state >= OVERCLOCKED:
+		return 0
+	if state >= ONE:
+		return roundi(base_price(kind) * (1.0 - Tuning.card_shop_discount))
+	return base_price(kind)
+
+
+## What a chip in state `st` sells for.
+static func sell_price(st: int) -> int:
+	return [Tuning.card_shop_sell_proto, Tuning.card_shop_sell_1, Tuning.card_shop_sell_oc][clampi(st, 0, 2)]
+
+
+## True when `kind` can be bought now (bits, stock, a heart missing).
+func can_buy(kind: String) -> bool:
+	if kind == "sell":
+		return not selling.is_empty()
+	if sold(kind) or (kind != "heart" and kind != "reroll" and item(kind) == ""):
+		return false
+	if game.bits < price(kind):
+		return false
+	if kind == "weapon" and game.loadout().held(StringName(item(kind))) != null:
+		return false
+	if kind == "heart":
+		var h := Component.find(game.player, Health) as Health
+		return h != null and h.hp() < h.max_hp() - 0.001
+	return true
+
+
+## The kiosk the player stands under (-1 none), an index into kinds().
+func near() -> int:
+	if not is_instance_valid(stalls) or not is_instance_valid(game.player):
+		return -1
+	var p := game.player.global_position / CardGame.WORLD_PX
+	var list := kinds()
+	var best := -1
+	var best_d := INF
+	for i in list.size():
+		var r := ShopStalls.kiosk_rect(i, list.size())
+		if p.x < r.position.x - 6.0 or p.x > r.end.x + 6.0 or p.y < r.position.y + 10.0 or p.y > r.end.y + Tuning.card_shop_reach:
+			continue
+		var d := absf(p.x - r.get_center().x)
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+
+func on_action(action: StringName) -> void:
+	if action != &"interact":
+		return
+	var i := near()
+	if i < 0:
+		return
+	if kinds()[i] == "sell" and selling.is_empty():
+		load_next()
+		return
+	buy(kinds()[i])
+
+
+## Buys `kind`. False (a red flash, a short "no") when it cannot be bought.
+func buy(kind: String) -> bool:
+	if not is_instance_valid(stalls) or not can_buy(kind):
+		denied += 1
+		deny_at = Time.get_ticks_msec()
+		return false
+	var cost := price(kind)
+	if kind == "sell":
+		return _sell()
+	match kind:
+		"heart":
+			game.heal_heart()
+		"weapon":
+			var gun := item(kind)
+			if game.loadout().hand_full():
+				game.ask_replace(StringName(gun), func(c: Dictionary) -> void: _weapon_chosen(gun, cost, int(c.get("slot", -1))))
+				return true
+			if not game.loadout().give(StringName(gun), 1):
+				return false
+			game.tower.stamp(game.loadout().slots.size() - 1)
+		"mod":
+			var w := game.loadout().current()
+			if w == null:
+				return false
+			var bo := game.card.module("booster")
+			CardBullets.give(w, item(kind), false, int(bo.call(&"mod_room")) if bo != null else 1)
+			game.mod_fx(game.player.global_position, game.loadout().active)
+		"reroll":
+			for k: String in ["weapon", "mod"]:
+				if not sold(k):
+					_memo()[k] = _draw_weapon() if k == "weapon" else _draw_mod()
+	_paid(kind, cost)
+	return true
+
+
+func _weapon_chosen(gun: String, cost: int, slot: int) -> void:
+	if slot < 0 or game.bits < cost or not game.loadout().replace_slot(slot, StringName(gun), 1):
+		return
+	_paid("weapon", cost)
+
+
+func _paid(kind: String, cost: int) -> void:
+	game.bits -= cost
+	if kind != "reroll":
+		(_memo()["sold"] as Dictionary)[kind] = true
+	bought.append(kind if kind == "heart" or kind == "reroll" else "%s:%s" % [kind, item(kind)])
+	if is_instance_valid(stalls):
+		stalls.bought_at = Time.get_ticks_msec()
+		stalls.queue_redraw()
+
+
+# --- selling -------------------------------------------------------------------------------------
+
+## The bays whose chip the shop buys (all slotted modules but the Shop), in bay order.
+func sellable() -> Array[int]:
+	var out: Array[int] = []
+	for i in game.card.slots.size():
+		var m := game.card.at(i)
+		if m != null and m != self:
+			out.append(i)
+	return out
+
+
+## E under the SELL kiosk with nothing on it: the next slotted chip goes onto it.
+func load_next() -> bool:
+	var bays := sellable()
+	if bays.is_empty() or not is_instance_valid(stalls):
+		denied += 1
+		deny_at = Time.get_ticks_msec()
+		return false
+	var pick := bays[0]
+	for b in bays:
+		if b > _sell_from:
+			pick = b
+			break
+	return load_bay(pick)
+
+
+## Bay `bay`'s chip goes onto the SELL kiosk (its bay shows empty; nothing is paid yet).
+func load_bay(bay: int) -> bool:
+	var m := game.card.at(bay)
+	if m == null or m == self or not is_instance_valid(stalls):
+		return false
+	_give_back()
+	selling = {"bay": bay, "id": m.id, "state": m.state}
+	_sell_from = bay
+	_loaded_near = near() == kinds().find("sell")
+	game.tower.hold_bay = bay
+	return true
+
+
+## The loaded chip back to its bay, unsold.
+func _give_back() -> void:
+	if selling.is_empty() and dragging.is_empty():
+		return
+	selling = {}
+	dragging = {}
+	if game.tower != null:
+		game.tower.hold_bay = -1
+	if is_instance_valid(stalls):
+		stalls.queue_redraw()
+
+
+func _sell() -> bool:
+	var bay := int(selling["bay"])
+	var m := game.card.at(bay)
+	if m == null or m.id != String(selling["id"]):
+		_give_back()
+		return false
+	var pay := sell_price(m.state)
+	sales.append("%s:%d" % [m.id, m.state])
+	selling = {}
+	game.tower.hold_bay = -1
+	game.card.eject(bay)   # gone for good: no chip on the floor
+	game.bits += pay
+	if is_instance_valid(stalls):
+		stalls.bought_at = Time.get_ticks_msec()
+		stalls.queue_redraw()
+	return true
+
+
+## The mouse in the shop room (`ui`: art px of the frame, `at`: of the room). A press on a bay
+## takes its chip, the release over the SELL kiosk loads it, a click on the loaded kiosk sells,
+## a right click gives it back. True when the event was the shop's.
+func mouse(event: InputEvent, ui: Vector2, at: Vector2) -> bool:
+	if not is_instance_valid(stalls):
+		return false
+	var si := kinds().find("sell")
+	var kiosk := ShopStalls.kiosk_rect(si, kinds().size()).grow(6.0)
+	if event is InputEventMouseMotion:
+		if not dragging.is_empty():
+			dragging["at"] = at
+			stalls.queue_redraw()
+		return false
+	if not (event is InputEventMouseButton):
+		return false
+	var b := event as InputEventMouseButton
+	if b.button_index == MOUSE_BUTTON_RIGHT and b.pressed and not (selling.is_empty() and dragging.is_empty()):
+		_give_back()
+		return true
+	if b.button_index != MOUSE_BUTTON_LEFT:
+		return false
+	if b.pressed:
+		var bay := game.tower.bay_at(ui)
+		if bay >= 0 and game.card.at(bay) != null and game.card.at(bay) != self:
+			_give_back()
+			dragging = {"bay": bay, "id": game.card.at(bay).id, "state": game.card.at(bay).state, "at": at}
+			game.tower.hold_bay = bay
+			return true
+		if not selling.is_empty() and kiosk.has_point(at):
+			return buy("sell")
+		return false
+	if dragging.is_empty():
+		return false
+	var d := dragging
+	dragging = {}
+	if kiosk.has_point(at):
+		return load_bay(int(d["bay"]))
+	game.tower.hold_bay = -1
+	stalls.queue_redraw()
+	return true
+
+
+func widget_state() -> Dictionary:
+	var here := is_instance_valid(stalls)
+	return {"open": here, "bought": bought.size() + sales.size(), "no": Time.get_ticks_msec() - deny_at < 400, "sale": state >= ONE,
+		"found": room_index() >= 0}

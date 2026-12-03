@@ -63,6 +63,11 @@ func bake(r: StageRoom) -> bool:
 	return true
 
 
+## M75: room `index`'s art is drawn again at its next bake (the Shop module emptied it).
+func unbake(index: int) -> void:
+	_baked.erase(index)
+
+
 func baked(index: int) -> bool:
 	return _baked.has(index)
 

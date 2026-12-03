@@ -21,6 +21,8 @@ const ICON := {
 	"key": [".......", "GGGGGGG", "GyyyyGg", "GkkGkGg", "GyyyyGg", "ggggggg", "......."],
 	"skull": [".bbbbb.", "bbbbbbb", "bkkbkkb", "bkkbkkb", "bbbkbbb", ".bbbbb.", ".bkbkb."],
 	"term": ["ccccccc", "ckkkkkc", "ckTkkkc", "ckkTTkc", "ccccccc", "..ddd..", ".ddddd."],
+	# M75: the Shop module's room (an awning over a counter with a coin).
+	"shop": ["qwqwqwq", "rrrrrrr", ".b...b.", ".b.y.b.", ".bgGgb.", ".bbbbb.", "......."],
 }
 ## M71c: the minimap's corner of a room (art px from the room's right edge): no rack, monitor,
 ## lamp or vent hangs on the north wall there, so nothing shows through or beside the minimap.
@@ -494,8 +496,8 @@ static func minimap(gw: int, gh: int, cells: Array, kinds: Array, links: Array, 
 				g.rect(p.x + 5, p.y + 4, 3, 1, f[4])
 		else:
 			g.rect(p.x, p.y, MAP_CW, MAP_CH, KitArt.c("ink", 2)).rect(p.x, p.y, MAP_CW, 1, i3)
-			if kinds[id] != "normal" and id in seen:
-				icon(g, kinds[id], p.x + 3, p.y + 1, false)
+			if kinds[id] != "normal" and (id in seen or kinds[id] == "shop"):
+				icon(g, kinds[id], p.x + 3, p.y + 1, false)   # M75: the shop shows from the start
 	for i in 3:
 		g.rect(5 + i * 8, h - 9, 7, 5, KitArt.ink()).rect(6 + i * 8, h - 8, 5, 3, KitArt.c("gold", 3) if i < stage_no else i3)
 	g.rect(w - 15, h - 9, 10, 5, KitArt.c("gold", 3) if key else i3).rect(w - 14, h - 8, 8, 3, KitArt.ink())

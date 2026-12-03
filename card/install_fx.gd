@@ -261,6 +261,34 @@ static func _sign(g: KitBuf, id: String, x: int, y: int, r: Array) -> void:
 		"level_up":
 			for i in 2:
 				g.grid(["...X...", "..XXX..", ".XXXXX.", "XXXXXXX"], {"X": r[3 - i]}, x, y + 2 + i * 5)
+		# M75.
+		"quick_draw":
+			# Switch -> a big round.
+			g.grid(["X...X", "XX.XX", ".XXX.", "XX.XX", "X...X"], {"X": r[3]}, x, y + 3)
+			g.rect(x + 9, y + 2, 9, 8, k).rect(x + 10, y + 3, 4, 6, KitArt.c("orange", 3)).rect(x + 14, y + 3, 3, 6, KitArt.c("gold", 3)).rect(x + 10, y + 3, 7, 1, Color.WHITE)
+		"grapple":
+			# A bug pulled in.
+			g.grid(KitMods.BUG, {"X": KitArt.c("red", 3), "k": k}, x, y + 3)
+			for i in 3:
+				g.rect(x + 7 + i * 4, y + 5, 2, 1, KitArt.c("grey", 3))
+			g.grid(["X..", ".X.", "..X", ".X.", "X.."], {"X": r[3]}, x + 15, y + 3)
+		"flask":
+			# A heart, refilling.
+			KitCard.heart_icon(g, x, y + 3)
+			g.rect(x + 10, y + 5, 5, 1, Color.WHITE).rect(x + 12, y + 3, 1, 5, Color.WHITE)
+		"mutation":
+			# A door with a rule on it.
+			g.rect(x, y, 10, 12, k).rect(x + 1, y + 1, 8, 11, KitArt.c("ink", 2))
+			KitMods2.rule_icon(g, "ice", x + 12, y + 1)
+		"bank":
+			# A coin into the piggy.
+			KitCard.sym(g, 0, x, y + 1)
+			var pig := KitMods2.piggy(0, 0, false, true)
+			g.blit(pig, x + 10, y - 1)
+		"shop":
+			# Bits -> a heart.
+			KitCard.sym(g, 0, x, y + 1)
+			KitCard.heart_icon(g, x + 11, y + 3)
 		_:
 			g.rect(x + 3, y + 1, 3, 10, r[3]).rect(x, y + 4, 9, 3, r[3]).rect(x + 4, y + 5, 1, 1, Color.WHITE)
 
