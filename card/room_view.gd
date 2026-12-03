@@ -52,6 +52,11 @@ func show_room(p_room: StageRoom) -> void:
 	queue_redraw()
 
 
+## M73: a new stage: the baked rooms of the last one are thrown away (they are kept by index).
+func forget() -> void:
+	_baked.clear()
+
+
 ## M71c: a door's state: "open", "locked" or "boss". Anything but open is a wall. `slide`: a
 ## door that opens slides away (the boss door taking the key card).
 func set_door(side: String, kind: String, slide := false) -> void:

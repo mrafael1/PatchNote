@@ -45,6 +45,7 @@ const BUMP_MS := 900                   ## a shut door answers a push this often 
 static var next_seed := 0              ## a test or a tool sets the run's seed (0: from the clock)
 static var force_art := Vector2i.ZERO  ## a test or a tool sets the art frame (ZERO: from the screen)
 static var next_room := ""             ## M71c: a test or a tool boots into a room (`-- --room=` does too)
+static var next_stage_no := 0          ## M73: a test or a tool boots into a stage (`-- --stage=` does too; 0: the first)
 static var _window_set := false        ## the window mode is chosen once, at the first boot
 
 var stage: Stage
@@ -119,6 +120,12 @@ var _door_hold := 0                    ## msec: a door that just opened lets nob
 var _boss_seen := 0                    ## attacks of the boss already answered by the room's glitch
 var _boss_phase := 1
 var _last_msec := -1
+## M73: what the modules remember of the stage's rooms across an eject (crates dealt and broken,
+## champions paid, caches, pars paid): module id -> {room index -> ...}; emptied at each stage.
+## `reload_mult`: a room buff on the lent reload time. `_sealed`: the doors Locked room shut.
+var memo := {}
+var reload_mult := 1.0
+var _sealed: Array[String] = []
 
 
 func _ready() -> void:
@@ -161,6 +168,12 @@ func _ready() -> void:
 				card.slot_in(id.strip_edges())
 		elif a.begins_with("--room="):
 			boot_room = a.trim_prefix("--room=")
+		elif a.begins_with("--stage="):
+			next_stage_no = int(a.trim_prefix("--stage="))
+	var boot_stage := next_stage_no
+	next_stage_no = 0
+	while stage_no < mini(boot_stage, Tuning.card_stages):
+		next_stage()   # the stages before it are built and thrown away: the streams stay in step
 	if boot_room != "":
 		dev_room(boot_room)
 	root.size_changed.connect(_layout)
@@ -427,6 +440,7 @@ func enter_room(index: int, from: String) -> void:
 		_death_done = true
 	_show_offer({})   # walking out declines
 	room_hits = 0
+	_sealed = []
 	current = index
 	_show_drops()
 	var r := room()
@@ -534,11 +548,16 @@ func _process(delta: float) -> void:
 	_watch_boss()
 	var kit := player.get_node_or_null(^"Kit") as KitActor if is_instance_valid(player) else null
 	if kit != null:
-		var slow := card.module("slow_motion")
-		kit.ring = &"cells" if slow != null else &"dash"
-		if slow != null:
-			kit.ring_v = float(slow.get(&"meter"))
-			kit.ring_active = bool(slow.get(&"active"))
+		# M73: the ring is the dash's, or what the module that owns the dash key makes of it.
+		var owner := card.dash_owner()
+		kit.ring = &"dash"
+		if owner != null and owner.id == "slow_motion":
+			kit.ring = &"cells"
+			kit.ring_v = float(owner.get(&"meter"))
+			kit.ring_active = bool(owner.get(&"active"))
+		elif owner != null and owner.id == "teleport":
+			kit.ring = &"blink"
+			kit.ring_v = float(owner.call(&"ready"))
 	var slow_now := card.module("slow_motion")
 	slow_veil.on = slow_now != null and bool(slow_now.get(&"active"))
 	slow_veil.meter = float(slow_now.get(&"meter")) if slow_now != null else 1.0
@@ -565,6 +584,11 @@ func _process(delta: float) -> void:
 		var input: Variant = player.get(&"input")
 		if input is PlayerInput and (input as PlayerInput).aim_dir != Vector2.ZERO:
 			kit.aim = (input as PlayerInput).aim_dir
+		# M73: Auto-fire turns the held gun to its target.
+		var auto := card.module("auto_fire")
+		kit.aim_locked = auto != null and auto.get(&"aim") != Vector2.ZERO
+		if kit.aim_locked:
+			kit.aim = auto.get(&"aim")
 		kit.ammo_max = w.magazine() if w != null else 0
 		if w != null:
 			kit.ammo = w.mag_left
@@ -652,6 +676,8 @@ func lend_magazines() -> void:
 			w.card_mag = mag_of(w.def.id)
 			w.card_reload_s = Tuning.card_reload_s
 			w.mag_left = w.magazine()
+		if w.card_mag > 0:
+			w.card_reload_s = Tuning.card_reload_s * reload_mult   # M73: a room buff (1.0: none)
 
 
 ## The rounds the card run gives a weapon with no magazine of its own.
@@ -871,7 +897,7 @@ func _on_swap_chosen(index: int) -> void:
 	tower.swap_sel = panels.sel
 	var out := card.at(panels.sel)
 	panels.lose = {"id": out.id, "tag": out.tag, "dash": out.replaces_dash()} if out != null else {}
-	panels.gain = {"id": id, "tag": CardModules.tag_of(id), "dash": id == "slow_motion"}
+	panels.gain = {"id": id, "tag": CardModules.tag_of(id), "dash": CardModules.replaces_dash(id)}
 	panels.pair = card.would_pair(id, panels.sel)
 	panels.queue_redraw()
 	tower.queue_redraw()
@@ -1304,6 +1330,7 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 	kills += 1
 	if info is DamageInfo and (info as DamageInfo).faction == &"player":
 		card.each(&"on_kill", [enemy, info])
+	card.each(&"on_enemy_died", [enemy])
 	var at := (enemy as Node2D).global_position if enemy is Node2D else Vector2.ZERO
 	var inside := StageRoom.floor_rect().grow(-12.0)
 	if enemy.get(&"card_boss") == true:
@@ -1501,7 +1528,117 @@ func open_terminal() -> void:
 func _on_deployed() -> void:
 	terminal.close()
 	RunState.set_pause(TERMINAL, false)
-	_finish(&"clean")
+	if stage_no >= Tuning.card_stages:
+		_finish(&"clean")
+	else:
+		next_stage()
+
+
+## M73: the next stage (a plain copy of the first for now: same generator, drawn on from
+## RunState.director_rng). The card, the weapons and their ranks, the hearts and the bits carry
+## over; the key card, the boss, the chips left on the floor and the rooms' memory do not.
+func next_stage() -> void:
+	stage_no += 1
+	stage = StageGen.generate(RunState.director_rng)
+	key = &"none"
+	key_spot = Vector2.ZERO
+	boss = null
+	boss_dead = false
+	reward = ""
+	reward_taken = false
+	_death_done = false
+	_boss_seen = 0
+	_boss_phase = 1
+	dropped = []
+	memo = {}
+	hud.stage = stage
+	hud.boss_frac = -1.0
+	hud.forget_map()
+	room_view.forget()
+	if room_view.signs != null:
+		room_view.signs = stage
+	current = stage.start
+	player.global_position = StageRoom.floor_rect().get_center()
+	player.velocity = Vector2.ZERO
+	enter_room(current, "")
+	perch.say("STAGE %d. STAY SHARP." % stage_no)
+
+
+# --- M73: what the second batch of modules asks of the run --------------------------------------
+
+## A node on the machine's art layer, `at` art px from the game view's top-left (a module's
+## small in-view display).
+func ui_add(node: Node2D, at: Vector2) -> void:
+	node.position = Vector2(room_at) + at
+	_ui.add_child(node)
+
+
+## `n` bits in a ring around a point (pickups, no stream), kept on the floor.
+func drop_bits(at: Vector2, n: int, reach := 30.0) -> void:
+	var inside := StageRoom.floor_rect().grow(-12.0)
+	for i in n:
+		var a := TAU * i / maxf(1.0, n)
+		_drop(&"gem", _clamp(at + Vector2(cos(a), sin(a) * 0.7) * reach, inside))
+
+
+func drop_heart(at: Vector2) -> void:
+	_drop(&"heal", _clamp(at, StageRoom.floor_rect().grow(-12.0)))
+
+
+## Locked room: every open door of the room shown shuts (a door with a lock of its own keeps
+## it). Returns the doors it shut.
+func seal_room() -> int:
+	_sealed = []
+	for side: String in room().sides():
+		if room_view.door_kind(side) == "open":
+			room_view.set_door(side, "locked")
+			_sealed.append(side)
+	return _sealed.size()
+
+
+## ...and they slide open again.
+func unseal_room() -> void:
+	for side in _sealed:
+		if room_view.door_kind(side) == "locked":
+			room_view.set_door(side, "open", true)
+	if not _sealed.is_empty() and not SaveGame.reduce_flashing():
+		_door_hold = Time.get_ticks_msec() + RoomView.OPEN_MS
+	_sealed = []
+
+
+func room_sealed() -> bool:
+	return not _sealed.is_empty()
+
+
+## Teleport: a lime ring and a glint where the player lands (the blast where they left is the
+## bomb's own). Nothing under reduce_flashing.
+func blink_fx(_from: Vector2, to: Vector2) -> void:
+	if SaveGame.reduce_flashing():
+		return
+	KitFx.ring(world, to + Vector2(0, 10), 9, "lime")
+	KitFx.play(world, "fx_glint", to + Vector2(0, -30), 12.0)
+
+
+## Champion: its bounty lands (a glint where it fell, the RISK ring under the player).
+func bounty_fx(at: Vector2) -> void:
+	perch.say("BOUNTY PAID.", KitArt.BLOB_HAPPY)
+	if SaveGame.reduce_flashing():
+		return
+	KitFx.play(world, "fx_glint", at + Vector2(0, -24), 12.0)
+	var kit := player.get_node_or_null(^"Kit") as KitActor if is_instance_valid(player) else null
+	if kit != null:
+		kit.flash_ring("RISK")
+
+
+## Crates: one broke at `at`; a buff's icon rises from it.
+func crate_fx(at: Vector2, kind: String) -> void:
+	KitFx.play(world, "fx_poof", at, 10.0)
+	if kind != "feet" and kind != "hands":
+		return
+	KitFx.rise(world, KitArt.tex_of("buff|%s" % kind, func() -> KitBuf: return KitMods.buff_buf(kind)), at + Vector2(0, -20))
+	var kit := player.get_node_or_null(^"Kit") as KitActor if is_instance_valid(player) else null
+	if kit != null and not SaveGame.reduce_flashing():
+		kit.flash_ring("LOOT")
 
 
 ## The terminal's module on a full card: the swap decides (the bits go when a bay is chosen).

@@ -1,0 +1,103 @@
+extends CardModule
+## TELEPORT (MOVE): takes the dash's place. The dash key blinks the player
+## Tuning.card_teleport_distance toward where they move (where they aim when standing still);
+## the blink stops before a wall and never lands on an enemy. Where the player left, a blast
+## hurts the enemies around. A cooldown, shown on the ring under the player and on the widget.
+## Ejected: the dash is back.
+## With another dash-replacing module slotted (Slow motion), the one slotted last owns the key.
+
+var cooldown := 0.0
+var used := 0
+var pressed := false         ## a test or a tool presses it; play reads the dash action
+var last_from := Vector2.ZERO
+var last_to := Vector2.ZERO
+
+
+func replaces_dash() -> bool:
+	return true
+
+
+## 0..1: how far it has cooled (1: ready).
+func ready() -> float:
+	return clampf(1.0 - cooldown / maxf(Tuning.card_teleport_cooldown, 0.001), 0.0, 1.0)
+
+
+func owns_key() -> bool:
+	return game.card.dash_owner() == self
+
+
+func tick(delta: float) -> void:
+	cooldown = maxf(0.0, cooldown - delta)
+	var want := pressed or Input.is_action_just_pressed(&"dash")
+	pressed = false
+	if want and owns_key():
+		blink()
+
+
+## Where a blink along `dir` lands: as far as the body's own shape travels before a wall, then
+## back by 8 px steps while it would stand on an enemy.
+func landing(dir: Vector2) -> Vector2:
+	var body := game.player
+	var from := body.global_position
+	var shape: Shape2D = null
+	for c in body.get_children():
+		if c is CollisionShape2D and (c as CollisionShape2D).shape != null:
+			shape = (c as CollisionShape2D).shape
+			break
+	if shape == null or dir == Vector2.ZERO:
+		return from
+	var space := body.get_world_2d().direct_space_state
+	var q := PhysicsShapeQueryParameters2D.new()
+	q.shape = shape
+	q.transform = Transform2D(0.0, from)
+	q.motion = dir * Tuning.card_teleport_distance
+	q.collision_mask = Tuning.LAYER_WORLD
+	q.exclude = [body.get_rid()]
+	var r := space.cast_motion(q)
+	var d := Tuning.card_teleport_distance * (float(r[0]) if r.size() >= 2 else 1.0)
+	q.motion = Vector2.ZERO
+	q.collision_mask = Tuning.LAYER_ENEMY_BODY
+	while d > 0.0:
+		q.transform = Transform2D(0.0, from + dir * d)
+		if space.intersect_shape(q, 1).is_empty():
+			break
+		d -= 8.0
+	return from + dir * maxf(d, 0.0)
+
+
+## One blink (`dir` ZERO: the move input, else the aim). False if it is cooling, has no
+## direction, or a wall is right there (nothing is spent).
+func blink(dir := Vector2.ZERO) -> bool:
+	if cooldown > 0.0 or not is_instance_valid(game.player):
+		return false
+	var body := game.player
+	if dir == Vector2.ZERO:
+		var input := body.get(&"input") as PlayerInput
+		if input != null:
+			dir = input.move if input.move.length() > 0.2 else input.aim_dir
+	if dir == Vector2.ZERO:
+		return false
+	dir = dir.normalized()
+	var from := body.global_position
+	var to := landing(dir)
+	if from.distance_to(to) < Tuning.card_teleport_min:
+		return false
+	var mover := Component.find(body, Mover) as Mover
+	if mover != null and mover.is_dashing():
+		mover.stop()
+	body.global_position = to
+	var health := Component.find(body, Health) as Health
+	if health != null:
+		health.grant_invulnerability(Tuning.card_teleport_iframes)
+	cooldown = Tuning.card_teleport_cooldown
+	used += 1
+	last_from = from
+	last_to = to
+	Explosion.blast(from, Tuning.card_teleport_blast_radius, Tuning.card_teleport_blast_damage,
+			Tuning.card_teleport_blast_knockback, &"blast", &"", false)
+	game.blink_fx(from, to)
+	return true
+
+
+func widget_state() -> Dictionary:
+	return {"charges": int(ready() * 3.0 + 0.001), "side": used % 2, "asleep": not owns_key()}

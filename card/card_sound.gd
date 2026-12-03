@@ -181,6 +181,7 @@ func _watch(first: bool) -> void:
 	_time()
 	_rooms()
 	_modules()
+	_batch_two()
 	_panels()
 	_fights()
 	_places()
@@ -323,6 +324,39 @@ func _modules() -> void:
 				play(&"mascot_worried")
 	_prev["line"] = line
 	_prev["bubble"] = bubble
+
+
+## M73: the second batch of modules, each read from its own counters.
+func _batch_two() -> void:
+	var now := Time.get_ticks_msec()
+	var tele := game.card.module("teleport")
+	if tele != null and _grew("tele", float(tele.get(&"used"))):
+		play(&"tele_out", 0.0)
+		_reels.append([now + 90, &"tele_in"])
+	var crates := game.card.module("crates")
+	if crates != null:
+		if _grew("crates", float(crates.get(&"broken"))):
+			play(&"crate_break", 0.06)
+		if _grew("crate_buffs", float(crates.get(&"buffs"))):
+			play(&"crate_buff", 0.0)
+	var champ := game.card.module("champion")
+	if champ != null:
+		if _grew("champs", float(champ.get(&"spawned"))):
+			play(&"champ_spawn", 0.0)
+		if _grew("champ_paid", float(champ.get(&"paid"))):
+			play(&"champ_kill", 0.0)
+	var locked := game.card.module("locked_room")
+	if locked != null:
+		if _grew("seals", float(locked.get(&"seals"))):
+			play(&"room_seal", 0.0)
+		if _grew("caches", float(locked.get(&"opened"))):
+			play(&"cache_open", 0.0)
+	var timer := game.card.module("timer")
+	if timer != null:
+		if _grew("par_beaten", float(timer.get(&"beaten"))):
+			play(&"timer_beat", 0.0)
+		if _grew("par_passed", float(timer.get(&"passed"))):
+			play(&"timer_over", 0.0)
 
 
 func _panels() -> void:

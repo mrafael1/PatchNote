@@ -237,10 +237,11 @@ static func screen(w: int, h: int, st: Dictionary) -> KitBuf:
 	var dr := item_rect(w, h, rows.size() + 1, rows.size())
 	var nh := PLATE_H
 	g.rect(sd.x, ny, sd.y, nh, k).rect(sd.x + 1, ny + 1, sd.y - 2, nh - 2, ink[0]).rect(sd.x + 1, ny + 1, sd.y - 2, 1, KitArt.c("violet", 1))
-	var next_s := "STAGE %d" % (int(st.get("stage_no", 1)) + 1)
+	var last := bool(st.get("last", false))   # M73: behind the last stage there is the way out
+	var next_s := "EXIT" if last else "STAGE %d" % (int(st.get("stage_no", 1)) + 1)
 	KitArt.text(g, next_s, sd.x + (sd.y - KitArt.text_width(next_s)) / 2, ny + 5, gd[3])
 	var base := ny + nh - 8
-	var foes := ["glitch", "spy", "bomb"]
+	var foes := ["blob"] if last else ["glitch", "spy", "bomb"]
 	var cell := (sd.y - 8) / 3
 	for i in foes.size():
 		var sp := KitArt.sprite(foes[i], 0)

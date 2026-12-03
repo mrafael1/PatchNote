@@ -226,9 +226,10 @@ func test_bits_are_counted_and_the_terminal_ends_the_run() -> void:
 	game.enter_room(game.stage.exit, "n")
 	await wait_physics_frames(3)
 	assert_eq(game.ended, &"", "M71c: the last room is the boss's; the run ends at the terminal")
+	game.stage_no = Tuning.card_stages   # M73: DEPLOY ends the run after the last stage
 	game.open_terminal()
 	game.terminal.buy(game.terminal.deploy_index())
-	assert_eq(game.ended, &"clean", "DEPLOY ends the stage")
+	assert_eq(game.ended, &"clean", "DEPLOY ends the run")
 	assert_true(get_tree().paused)
 	RunState.clear_pauses()
 

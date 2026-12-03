@@ -43,6 +43,10 @@ var bar := false
 const KICK_TIME := 0.09
 var gun := ""
 var aim := Vector2.RIGHT
+## M73: Auto-fire holds the aim (the body faces the gun's target, not the mouse); a champion
+## wears a crown.
+var aim_locked := false
+var crown := false
 var _kick_at := -100000
 var _ammo_was := -1
 var _ammo_kind_was := ""
@@ -121,7 +125,10 @@ func _process(delta: float) -> void:
 
 func _player_frame(body: Node2D, k: int) -> void:
 	var input: Variant = body.get(&"input")
-	if input is PlayerInput and absf((input as PlayerInput).aim_dir.x) > 0.15:
+	if aim_locked:
+		if absf(aim.x) > 0.15:
+			_flip = aim.x < 0.0
+	elif input is PlayerInput and absf((input as PlayerInput).aim_dir.x) > 0.15:
 		_flip = (input as PlayerInput).aim_dir.x < 0.0
 	var mover := Component.find(body, Mover) as Mover
 	var vel := (body as CharacterBody2D).velocity if body is CharacterBody2D else Vector2.ZERO
@@ -199,6 +206,11 @@ func _draw() -> void:
 		draw_texture_rect(tex, Rect2(at, size), false)
 	if armed and not KitGuns.behind(gun_index()):
 		_draw_gun()
+	if crown:
+		# M73: a champion's crown over its head, bobbing with the kit's clock.
+		var ct := KitArt.tex("crown", 0)
+		var cs := ct.get_size() * PX
+		draw_texture_rect(ct, Rect2(Vector2(-roundf(cs.x / 2.0), at.y - cs.y - PX * (1 + (tick() >> 1) % 2)), cs), false)
 	if bar:
 		var h := Component.find(get_parent(), Health) as Health
 		if h != null and h.hp_ratio < 1.0:
@@ -358,6 +370,10 @@ func _draw_ground() -> void:
 			var on := ring_active
 			var kk := tick() % 3
 			ring_tex = KitArt.tex_of("cells|%d|%d|%d" % [roundi(v * 5.0), int(on), kk], func() -> KitBuf: return KitCard.cell_ring(v, kk, on))
+		elif ring == &"blink":
+			var bv := ring_v
+			var bk := tick() % 15 if bv >= 1.0 else 0
+			ring_tex = KitArt.tex_of("blink|%d|%d" % [int(bv * 44.0), bk], func() -> KitBuf: return KitMods.blink_ring(bv, bk))
 		else:
 			ring_tex = KitArt.tex_of("ring|%d|%d" % [int(_dash_ready() * 44.0), tick() % 15 if _dash_ready() >= 1.0 else 0],
 					func() -> KitBuf: return KitProps.dash_ring(_dash_ready(), tick() % 15))

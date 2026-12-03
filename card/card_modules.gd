@@ -4,14 +4,27 @@ extends RefCounted
 ## Strings and every list of them is sorted as Strings (never StringNames: their order is the
 ## interning order).
 
+## M73: 13 modules. `dash`: the module takes the dash's place.
 const DEFS := {
 	"anticipation": {"tag": "TIME", "title": "Anticipation", "script": "res://card/modules/mod_anticipation.gd"},
+	"auto_fire": {"tag": "CONTROL", "title": "Auto-fire", "script": "res://card/modules/mod_auto_fire.gd"},
 	"booster": {"tag": "LOOT", "title": "Booster", "script": "res://card/modules/mod_booster.gd"},
+	"champion": {"tag": "RISK", "title": "Champion", "script": "res://card/modules/mod_champion.gd"},
+	"crates": {"tag": "LOOT", "title": "Crates", "script": "res://card/modules/mod_crates.gd"},
 	"gold": {"tag": "RISK", "title": "Gold", "script": "res://card/modules/mod_gold.gd"},
 	"level_up": {"tag": "FORGE", "title": "Level-up", "script": "res://card/modules/mod_level_up.gd"},
-	"slow_motion": {"tag": "TIME", "title": "Slow motion", "script": "res://card/modules/mod_slow_motion.gd"},
+	"locked_room": {"tag": "RISK", "title": "Locked room", "script": "res://card/modules/mod_locked_room.gd"},
+	"slow_motion": {"tag": "TIME", "title": "Slow motion", "script": "res://card/modules/mod_slow_motion.gd", "dash": true},
+	"swarm": {"tag": "RISK", "title": "Swarm", "script": "res://card/modules/mod_swarm.gd"},
+	"teleport": {"tag": "MOVE", "title": "Teleport", "script": "res://card/modules/mod_teleport.gd", "dash": true},
 	"time_reload": {"tag": "CONTROL", "title": "Time-reload", "script": "res://card/modules/mod_time_reload.gd"},
+	"timer": {"tag": "RISK", "title": "Timer", "script": "res://card/modules/mod_timer.gd"},
 }
+
+
+## True for a module that takes the dash's place (the swap panel shows it before it is slotted).
+static func replaces_dash(id: String) -> bool:
+	return DEFS.has(id) and bool((DEFS[id] as Dictionary).get("dash", false))
 
 
 ## Every module id, sorted.
