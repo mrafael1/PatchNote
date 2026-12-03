@@ -1,0 +1,726 @@
+extends GutTest
+## M72 (PLAN 0.16): the Game Card run's sound pass. Nobody can listen in a test, so: every
+## SoundKit key is rendered with a sane length, level and shape; the old game's keys are all
+## still there; each moment of the run plays its key (Sound keeps a log of what passed the rate
+## limit); bursts are rate-limited; the weapons' shots are different sounds; a big sting ducks
+## what follows; slow motion pitches everything down and gives it back; a real boot renders on
+## a thread and does not stall the first frame. The last test checks that every key was
+## reached by a moment of this file.
+
+const MIN_S := 0.02
+const MAX_S := 1.35
+const PEAK_MIN := 0.12
+const PEAK_MAX := 0.99       ## the limiter never reaches full scale
+const DC_MAX := 0.06
+const RMS_MIN := 0.01
+const MAIN_THREAD_MS := 250.0
+const RENDER_MS := 4000.0    ## the whole set, off the main thread
+const OLD_KEYS: Array[StringName] = [&"shoot", &"enemy_shoot", &"hit", &"kill", &"player_hit", &"player_died", &"jump", &"land",
+	&"dash", &"explosion", &"bounce", &"patch_apply", &"patch_revert", &"prompt", &"click", &"compile", &"glitch",
+	&"release_candidate", &"win", &"lose", &"edit_warn", &"hook", &"hook_miss", &"teleport", &"teleport_fizzle", &"pack_tear",
+	&"card_flip", &"card_slot", &"fuse_chime"]
+
+static var heard := {}       ## every key a test of this file made the run play
+
+var game: CardGame
+var _direct := {}
+
+
+func before_each() -> void:
+	RunState.reset(1)
+	StageRoom.set_size(StageRoom.BASE_COLS, StageRoom.BASE_ROWS)
+	CardGame.force_art = CardGame.ART_MIN
+	CardGame.next_room = ""
+
+
+func after_each() -> void:
+	if is_instance_valid(game):
+		_hear()
+		game.free()
+	game = null
+	_direct = {}
+	Input.action_release(&"shoot")
+	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = false
+	RunState.clear_pauses()
+	RunState.reset(0)
+	RunState.world = null
+	StageRoom.set_size(StageRoom.BASE_COLS, StageRoom.BASE_ROWS)
+	CardGame.force_art = Vector2i.ZERO
+	CardGame.next_room = ""
+
+
+func _boot(seed_n := 7, room := "") -> void:
+	CardGame.next_seed = seed_n
+	CardGame.next_room = room
+	game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
+	add_child(game)
+	await wait_physics_frames(3)
+
+
+## A play the test asks for itself: it does not count as a moment of the run.
+func _dp(key: StringName, jitter := 0.04) -> bool:
+	var ok := game.sound.play(key, jitter)
+	if ok:
+		_direct[key] = int(_direct.get(key, 0)) + 1
+	return ok
+
+
+func _hear() -> void:
+	for key: StringName in game.sound.play_counts:
+		if int(game.sound.play_counts[key]) > int(_direct.get(key, 0)):
+			heard[key] = true
+
+
+func _n(key: StringName) -> int:
+	return game.sound.count_of(key)
+
+
+func _frames(n := 2) -> void:
+	await wait_physics_frames(n)
+	await wait_process_frames(2)
+
+
+func _real(seconds: float) -> void:
+	# Wall-clock time: under --fixed-fps the tree's timers run ahead of Time.get_ticks_msec().
+	var until := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < until:
+		await wait_process_frames(1)
+	await wait_process_frames(2)
+
+
+## The tower's own clock (a slow frame counts 50 ms at most, so it can lag the wall clock).
+func _tower(seconds: float) -> void:
+	var until := game.tower.clock() + int(seconds * 1000.0)
+	while game.tower.clock() < until:
+		await wait_process_frames(1)
+	await wait_process_frames(2)
+
+
+func _kill_all() -> void:
+	for round_n in 3:
+		for e in get_tree().get_nodes_in_group(&"enemy"):
+			var h := Component.find(e, Health) as Health
+			if h != null and not h.dead:
+				h.kill(DamageInfo.make(999.0, &"projectile", &"player", (e as Node2D).global_position))
+		await wait_physics_frames(4)
+	await wait_process_frames(2)
+
+
+func _shot(faction: StringName) -> Node:
+	var n := Fake.new()
+	n.faction = faction
+	add_child_autofree(n)
+	return n
+
+
+class Fake extends Node2D:
+	var faction: StringName = &"player"
+	var velocity := Vector2.RIGHT
+
+
+# --- the sounds themselves -----------------------------------------------------------------
+
+func test_every_card_sound_is_rendered_sane() -> void:
+	await _boot()
+	assert_gt(SoundKit.CARD.size(), 95)
+	for key: StringName in SoundKit.CARD:
+		assert_true(game.sound.streams.has(key), "%s is in streams" % key)
+		var stream: AudioStreamWAV = game.sound.streams[key]
+		var spec: Dictionary = SoundKit.CARD[key]
+		var st := SoundKit.stats(stream)
+		assert_between(float(st["seconds"]), MIN_S, MAX_S, "%s: length" % key)
+		assert_almost_eq(float(st["seconds"]), float(spec["d"]), 0.01, "%s: as long as it says" % key)
+		var quiet := key == &"room_whoosh"   # a breath of air on purpose
+		assert_between(float(st["peak"]), 0.05 if quiet else PEAK_MIN, PEAK_MAX, "%s: peak" % key)
+		assert_lt(absf(float(st["dc"])), DC_MAX, "%s: no DC offset" % key)
+		assert_gt(float(st["rms"]), 0.005 if quiet else RMS_MIN, "%s: not silent" % key)
+		assert_false(is_nan(float(st["rms"])), "%s: no NaN" % key)
+		assert_between(float(spec["db"]), -30.0, -3.0, "%s: level" % key)
+		assert_ne(String(spec["when"]), "", "%s: its moment is written down" % key)
+		assert_ne(String(spec["desc"]), "", "%s: its design is written down" % key)
+		assert_eq(stream.loop_mode != AudioStreamWAV.LOOP_DISABLED, key in SoundKit.LOOPS, "%s: loops or not" % key)
+	# The limiter: linear when quiet, never past full scale, odd.
+	assert_eq(SoundKit.limit(0.3), 0.3)
+	assert_lt(SoundKit.limit(5.0), 1.0)
+	assert_gt(SoundKit.limit(0.9), SoundKit.KNEE)
+	assert_almost_eq(SoundKit.limit(-0.9), -SoundKit.limit(0.9), 0.0001)
+
+
+func test_the_old_keys_are_all_still_there_and_the_old_game_is_not_given_the_card_set() -> void:
+	var old := Sound.new()
+	add_child_autofree(old)
+	for key in OLD_KEYS:
+		assert_true(old.streams.has(key), "%s still exists" % key)
+	assert_false(old.streams.has(&"gun_pistol"), "the old game does not carry the card run's sounds")
+	assert_true(old.play(&"shoot"))
+	assert_false(old.play(&"shoot"), "its rate limit still holds")
+	await _boot()
+	for key in OLD_KEYS:
+		assert_true(game.sound.streams.has(key), "%s in the card run too" % key)
+
+
+func test_each_weapon_has_its_own_shot() -> void:
+	await _boot()
+	var ids := ["pistol", "revolver", "shotgun", "launcher", "laser"]
+	for i in ids.size():
+		for j in range(i + 1, ids.size()):
+			var a: AudioStreamWAV = game.sound.streams[StringName("gun_" + ids[i])]
+			var b: AudioStreamWAV = game.sound.streams[StringName("gun_" + ids[j])]
+			assert_ne(a.data, b.data, "%s and %s differ" % [ids[i], ids[j]])
+	# The shot heard is the weapon in hand.
+	var lo := game.loadout()
+	for id: String in ids:
+		lo.replace_slot(0, StringName(id), 1)
+		await _frames(1)
+		var key := StringName("gun_" + id)
+		var before := _n(key)
+		EventBus.projectile_fired.emit(_shot(&"player"))
+		assert_eq(_n(key), before + 1, "%s fires %s" % [id, key])
+	EventBus.projectile_fired.emit(_shot(&"enemy"))
+	assert_eq(_n(&"foe_shot"), 1)
+
+
+func test_a_real_boot_renders_on_a_thread_and_keeps_the_boot_sting() -> void:
+	SoundKit.reset()
+	var s := Sound.new()
+	s.card = true
+	s.card_wait = false
+	add_child_autofree(s)
+	assert_lt(s.build_ms, MAIN_THREAD_MS, "the first frame is not stalled (%.0f ms)" % s.build_ms)
+	assert_false(s.card_ready)
+	assert_false(s.play(&"run_start", 0.0), "not rendered yet")
+	assert_false(s.play(&"gun_pistol"), "an early shot is dropped, not queued")
+	var t0 := Time.get_ticks_msec()
+	while not s.card_ready and Time.get_ticks_msec() - t0 < int(RENDER_MS):
+		await wait_process_frames(1)
+	assert_true(s.card_ready, "ready %d ms in" % (Time.get_ticks_msec() - t0))
+	gut.p("card sounds: main thread %.1f ms, thread %.0f ms" % [s.build_ms, SoundKit.thread_ms])
+	assert_between(SoundKit.thread_ms, 1.0, RENDER_MS)
+	assert_eq(s.count_of(&"run_start"), 1, "the boot sting waited for them")
+	assert_true(s.play(&"gun_pistol"))
+	# A second Sound (a restart) takes them at once.
+	var again := Sound.new()
+	again.card = true
+	again.card_wait = false
+	add_child_autofree(again)
+	assert_true(again.card_ready)
+
+
+# --- the mix --------------------------------------------------------------------------------
+
+func test_bursts_are_rate_limited_and_a_sting_ducks_what_follows() -> void:
+	await _boot()
+	var s := game.sound
+	for key: StringName in [&"gun_pistol", &"hit_foe", &"kill_small", &"bit", &"tell_ping", &"boss_tear", &"wall_tick", &"reel_tick"]:
+		var before := s.count_of(key)
+		var passed := 0
+		for i in 12:
+			passed += int(_dp(key))
+		assert_eq(passed, 1, "%s: one of a burst of 12" % key)
+		assert_eq(s.count_of(key), before + 1)
+	for key: StringName in SoundKit.CARD:
+		if key in SoundKit.LOOPS:
+			continue
+		assert_gt(int(SoundKit.CARD[key]["gap"]), 0, "%s has a minimum gap" % key)
+		assert_between(int(SoundKit.CARD[key]["poly"]), 1, 3, "%s: voices" % key)
+	assert_true(s.played.size() <= Sound.PLAYED_MAX)
+	assert_eq(s.played.back(), &"reel_tick", "the log keeps the order")
+	# The duck: right after the install's CLUNK a kill starts lower; later it is back.
+	await _real(0.5)
+	_dp(&"kill_normal")
+	assert_eq(s.db_of(&"kill_normal"), float(SoundKit.CARD[&"kill_normal"]["db"]))
+	_dp(&"inst_seat")
+	_dp(&"kill_trojan")
+	assert_eq(s.db_of(&"kill_trojan"), float(SoundKit.CARD[&"kill_trojan"]["db"]) + SoundKit.DUCK_DB)
+	_dp(&"term_move")
+	assert_eq(s.db_of(&"term_move"), float(SoundKit.CARD[&"term_move"]["db"]), "the UI bus is not ducked")
+	await _real(SoundKit.DUCK_MS / 1000.0 + 0.1)
+	_dp(&"kill_trojan")
+	assert_eq(s.db_of(&"kill_trojan"), float(SoundKit.CARD[&"kill_trojan"]["db"]))
+	# Buses.
+	assert_eq(SoundKit.bus_of(&"gun_pistol"), AudioBuses.SFX)
+	assert_eq(SoundKit.bus_of(&"term_move"), AudioBuses.UI)
+	assert_eq(SoundKit.bus_of(&"mascot_happy"), AudioBuses.VOICE)
+
+
+func test_slow_motion_pitches_sounds_down_and_gives_the_pitch_back() -> void:
+	await _boot()
+	await _kill_all()
+	game.card.slot_in("slow_motion")
+	var m := game.card.module("slow_motion")
+	_dp(&"heart", 0.0)
+	assert_eq(game.sound.last_pitch, 1.0)
+	m.set(&"held", true)
+	await _frames(3)
+	assert_eq(_n(&"slow_in"), 1)
+	assert_true(game.sound.looping(&"slow_drone"), "the drone runs while it is held")
+	_dp(&"gem_xp", 0.0)
+	assert_lt(game.sound.last_pitch, 0.8, "everything is pitched down")
+	assert_almost_eq(game.sound.last_pitch, Sound.pitch_for(Tuning.card_slow_factor), 0.02)
+	# A kill refills the meter (the TIME pair): a tick.
+	m.set(&"meter", 0.4)
+	await _frames(1)
+	m.set(&"meter", 0.4 + Tuning.card_pair_time_refund)
+	await wait_process_frames(2)
+	assert_eq(_n(&"time_tick"), 1)
+	m.set(&"held", false)
+	await _frames(3)
+	assert_eq(_n(&"slow_out"), 1)
+	assert_false(game.sound.looping(&"slow_drone"))
+	await _real(0.2)
+	_dp(&"heart", 0.0)
+	assert_eq(game.sound.last_pitch, 1.0, "and back")
+
+
+# --- each moment plays its key ---------------------------------------------------------------
+
+func test_fights_hits_kills_pickups_and_the_reload_are_heard() -> void:
+	await _boot()
+	assert_eq(_n(&"run_start"), 1, "the run starts with its sting")
+	var lo := game.loadout()
+	var w := lo.current()
+	# Hits and kills.
+	await _kill_all()
+	game.room().cleared = false
+	var foe := CardFoes.spawn("beetle", StageRoom.middle() + Vector2(120, 0))
+	var tank := CardFoes.spawn("trojan", StageRoom.middle() + Vector2(-120, 0))
+	var spy := CardFoes.spawn("spy", StageRoom.middle() + Vector2(0, 120))
+	await _frames(4)
+	EventBus.entity_damaged.emit(foe, DamageInfo.make(1.0, &"projectile", &"player", Vector2.ZERO))
+	assert_eq(_n(&"hit_foe"), 1)
+	foe.set_meta(&"card_gold", true)
+	(Component.find(foe, Health) as Health).kill(DamageInfo.make(999.0, &"projectile", &"player", Vector2.ZERO))
+	assert_eq(_n(&"kill_small"), 1)
+	assert_eq(_n(&"kill_gold"), 1, "a gold enemy rings like a coin too")
+	(Component.find(tank, Health) as Health).kill(DamageInfo.make(999.0, &"projectile", &"player", Vector2.ZERO))
+	assert_eq(_n(&"kill_trojan"), 1)
+	(Component.find(spy, Health) as Health).kill(DamageInfo.make(999.0, &"projectile", &"player", Vector2.ZERO))
+	assert_eq(_n(&"kill_normal"), 1)
+	var cleared := _n(&"room_clear")
+	await _kill_all()
+	assert_eq(_n(&"room_clear"), cleared + 1, "the last one down: the room's sting")
+	assert_gt(_n(&"door_open"), 0)
+	EventBus.projectile_hit_wall.emit(_shot(&"player"), Vector2.ZERO, Vector2.UP)
+	assert_eq(_n(&"wall_tick"), 1)
+	EventBus.projectile_hit_wall.emit(_shot(&"enemy"), Vector2.ZERO, Vector2.UP)
+	assert_eq(_n(&"wall_tick"), 1, "only the player's shots tick on walls")
+	EventBus.explosion.emit(StageRoom.middle(), 40.0)
+	assert_eq(_n(&"blast"), 1)
+	EventBus.player_dashed.emit()
+	assert_eq(_n(&"dash_card"), 1)
+	EventBus.player_hit.emit(null)
+	assert_eq(_n(&"hurt"), 1)
+	# Pickups; a quick chain of bits climbs, a pause brings it back.
+	await _real(CardSound.BIT_CHAIN_MS / 1000.0 + 0.1)   # the kills' own bits are in
+	var bits := _n(&"bit")
+	EventBus.pickup_taken.emit(&"gem", CardGame.BIT)
+	assert_eq(game.ears.bit_pitch(), 1.0)
+	await _real(0.06)
+	EventBus.pickup_taken.emit(&"gem", CardGame.BIT)
+	await _real(0.06)
+	EventBus.pickup_taken.emit(&"gem", CardGame.BIT)
+	assert_eq(_n(&"bit"), bits + 3)
+	assert_almost_eq(game.ears.bit_pitch(), 1.0 + 2 * CardSound.BIT_STEP, 0.001, "each one a step higher")
+	assert_almost_eq(game.sound.last_pitch, 1.0 + 2 * CardSound.BIT_STEP, 0.001)
+	await _real(CardSound.BIT_CHAIN_MS / 1000.0 + 0.1)
+	EventBus.pickup_taken.emit(&"gem", CardGame.BIT)
+	assert_eq(game.ears.bit_pitch(), 1.0, "after a pause it starts again")
+	EventBus.pickup_taken.emit(&"heal", &"")
+	assert_eq(_n(&"heart"), 1)
+	EventBus.pickup_taken.emit(&"gem", &"")
+	assert_eq(_n(&"gem_xp"), 1)
+	EventBus.pickup_taken.emit(&"gem", CardGame.KEY)
+	assert_eq(_n(&"keycard"), 1)
+	# The reload: start, done; with Time-reload a perfect one and a jam.
+	await _frames(2)
+	w.mag_left = 1
+	assert_true(game.reload_now())
+	await _frames(2)
+	assert_eq(_n(&"reload_start"), 1)
+	Input.action_press(&"shoot")
+	await wait_process_frames(2)
+	Input.action_release(&"shoot")
+	assert_eq(_n(&"gun_empty"), 1, "the trigger during a reload clicks")
+	for i in 400:
+		if not w.reloading():
+			break
+		await wait_physics_frames(1)
+	await wait_process_frames(2)
+	assert_eq(_n(&"reload_done"), 1)
+	w.mag_left = 1
+	game.reload_now()
+	await _frames(2)
+	w.reload_try = &"perfect"
+	await wait_process_frames(2)
+	assert_eq(_n(&"reload_perfect"), 1)
+	for i in 400:
+		if not w.reloading():
+			break
+		await wait_physics_frames(1)
+	await wait_process_frames(2)
+	assert_eq(_n(&"reload_done"), 1, "a perfect reload has its own sound, not the plain one too")
+	w.mag_left = 1
+	game.reload_now()
+	await _frames(2)
+	w.reload_try = &"jam"
+	await wait_process_frames(2)
+	assert_eq(_n(&"reload_jam"), 1)
+	# A hot round rings over the shot.
+	w.hot_left = 2
+	await _frames(1)
+	EventBus.projectile_fired.emit(_shot(&"player"))
+	assert_eq(_n(&"gun_hot"), 1)
+	# The other weapon.
+	lo.give(&"shotgun", 1)
+	await _frames(2)
+	var switches := _n(&"weapon_switch")
+	lo.select_slot(1 - lo.active)
+	await _frames(2)
+	assert_eq(_n(&"weapon_switch"), switches + 1)
+
+
+func test_the_install_is_scored_beat_by_beat_and_its_chord_is_the_tags() -> void:
+	await _boot()
+	await _kill_all()
+	game.card.slot_in("booster")
+	assert_eq(_n(&"chip_take"), 1)
+	await wait_process_frames(2)
+	assert_eq(_n(&"inst_fly"), 1)
+	assert_eq(_n(&"inst_seat"), 0, "not seated yet")
+	await _tower(Tower.IN_TIME + 0.25)
+	assert_eq(_n(&"inst_seat"), 1, "the CLUNK")
+	assert_eq(_n(&"inst_trace"), 3, "three traces")
+	assert_eq(_n(&"inst_build"), 3)
+	assert_eq(_n(&"inst_sweep"), 1)
+	assert_eq(_n(&"inst_done_loot"), 1, "the Booster is LOOT")
+	assert_eq(_n(&"pair_link"), 0)
+	var at := game.sound.played.find(&"inst_fly")
+	assert_lt(at, game.sound.played.find(&"inst_seat"), "in order")
+	assert_lt(game.sound.played.find(&"inst_seat"), game.sound.played.find(&"inst_sweep"))
+	assert_lt(game.sound.played.find(&"inst_sweep"), game.sound.played.find(&"inst_done_loot"))
+	# Every tag has its own chord.
+	var seen := {}
+	for id in CardModules.ids():
+		var key := StringName("inst_done_" + CardModules.tag_of(id).to_lower())
+		assert_true(SoundKit.CARD.has(key), "%s: %s" % [id, key])
+		seen[key] = true
+	for a: StringName in seen:
+		for b: StringName in seen:
+			if a != b:
+				assert_ne((game.sound.streams[a] as AudioStreamWAV).data, (game.sound.streams[b] as AudioStreamWAV).data)
+	# Two TIME modules link: the zip and the stamp. reduce_flashing: the short install keeps its chord.
+	game.card.slot_in("slow_motion")
+	await _tower(Tower.IN_TIME + 0.2)
+	assert_eq(_n(&"inst_done_time"), 1)
+	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = true
+	game.card.slot_in("anticipation")
+	await _tower(Tower.PLAIN_TIME + 0.2)
+	assert_eq(_n(&"inst_done_time"), 2, "less flashing does not mute the install")
+	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = false
+	game.card.eject(game.card.find("anticipation"))
+	assert_eq(_n(&"eject"), 1)
+	await _frames(2)
+	game.card.slot_in("anticipation")
+	await _tower(Tower.IN_TIME + Tower.OUT_TIME + 0.3)
+	assert_eq(_n(&"pair_link"), 1)
+	assert_eq(_n(&"pair_stamp"), 1)
+	for i in game.card.slots.size():
+		game.card.eject(i)
+	await _tower(Tower.OUT_TIME + 0.1)
+	for id: String in ["gold", "level_up", "time_reload"]:
+		game.card.slot_in(id)
+	await _tower(Tower.IN_TIME + 0.3)
+	assert_eq(_n(&"inst_done_risk"), 1)
+	assert_eq(_n(&"inst_done_forge"), 1)
+	assert_eq(_n(&"inst_done_control"), 1)
+
+
+func test_offers_the_swap_and_the_chip_on_the_floor_are_heard() -> void:
+	await _boot()
+	await _kill_all()
+	for id: String in ["booster", "level_up", "time_reload", "anticipation"]:
+		game.card.slot_in(id)
+	await _frames(2)
+	var hops := _n(&"offer_hop")
+	game._show_offer({})
+	await _frames(1)
+	game._show_offer({"id": "gold", "flavour": "", "line": "TRY THIS."})
+	await _frames(1)
+	assert_eq(_n(&"offer_hop"), hops + 1, "the mascot hops in")
+	game.player.global_position = game.offer_spot
+	await _frames(2)
+	assert_gt(_n(&"prompt_pop"), 0, "the E cap pops")
+	assert_true(game.take_offer())
+	await _frames(1)
+	assert_eq(_n(&"swap_open"), 1)
+	game.panels.sel = 2
+	await _frames(1)
+	assert_eq(_n(&"swap_move"), 1)
+	game.panels.cancelled.emit()
+	assert_eq(_n(&"swap_cancel"), 1)
+	await _frames(1)
+	game.take_offer()
+	await _frames(1)
+	game._on_swap_chosen(0)
+	assert_eq(_n(&"eject"), 1)
+	assert_gt(_n(&"chip_take"), 1)
+	await _frames(1)
+	assert_eq(_n(&"chip_land"), 0, "still in the air")
+	game._drop_views[0].time_shift = 1000
+	await _frames(1)
+	assert_eq(_n(&"chip_land"), 1, "it lands")
+	# The mascot's lines: a chirp by mood, on the Voice bus.
+	await _real(0.3)
+	game.perch.say("OH!", KitArt.BLOB_SURPRISED)
+	await _frames(1)
+	assert_eq(_n(&"mascot_surprised"), 1)
+	await _real(0.3)
+	game.perch.say("GOOD.", KitArt.BLOB_HAPPY)
+	await _frames(1)
+	assert_gt(_n(&"mascot_happy"), 0)
+	await _real(0.3)
+	game.perch.say("HM.", KitArt.BLOB_WORRIED)
+	await _frames(1)
+	assert_gt(_n(&"mascot_worried"), 0)
+
+
+func test_the_pack_the_level_and_the_reel_are_heard() -> void:
+	await _boot()
+	await _kill_all()
+	game.card.slot_in("booster")
+	var m := game.card.module("booster")
+	await _frames(1)
+	m.set(&"packs", 1)
+	await _frames(1)
+	assert_eq(_n(&"pack_ready"), 1, "a pack waits")
+	m.set(&"packs", 2)
+	await _frames(1)
+	assert_true(m.call(&"open"))
+	await _frames(1)
+	assert_eq(_n(&"pack_rise"), 1)
+	game.panels.time_shift += int(CardPanels.RISE * 1000.0) + 20
+	await wait_process_frames(2)
+	assert_eq(_n(&"pack_shake"), 1)
+	game.panels.time_shift += int((CardPanels.SHAKE_END - CardPanels.RISE) * 1000.0)
+	await wait_process_frames(2)
+	assert_eq(_n(&"pack_rip"), 1, "the tear")
+	assert_eq(_n(&"pack_flip"), 0)
+	await _real(CardPanels.OPEN - CardPanels.SHAKE_END + 0.15)
+	assert_eq(_n(&"pack_flip"), 3, "three cards turn")
+	game.panels.hot = 1
+	await wait_process_frames(2)
+	assert_eq(_n(&"pick_hover"), 1)
+	game.panels.key(_key(KEY_1))
+	assert_eq(_n(&"pick_take"), 1)
+	await _real(0.4)
+	assert_true(m.call(&"open"))
+	game.panels.skip_open()
+	await wait_process_frames(2)
+	game.panels.picked.emit(-1)
+	assert_eq(_n(&"pick_skip"), 1)
+	await _real(0.4)
+	# Both slots full: the card asks for a slot (the question), then lands.
+	m.set(&"packs", 1)
+	if game.loadout().slots.size() < 2:
+		game.loadout().give(&"shotgun", 1)
+	await _frames(2)
+	assert_true(m.call(&"open"))
+	game.panels.skip_open()
+	await wait_process_frames(2)
+	var asks := _n(&"swap_open")
+	var takes := _n(&"pick_take")
+	game.panels.key(_key(KEY_1))
+	assert_eq(_n(&"swap_open"), asks + 1)
+	await wait_process_frames(2)
+	game.panels.key(_key(KEY_2))
+	assert_eq(_n(&"pick_take"), takes + 1)
+	await _real(0.4)
+	# The level.
+	game.card.slot_in("level_up")
+	var lv := game.card.module("level_up")
+	lv.set(&"waiting", 1)
+	await _frames(3)
+	assert_eq(game.panels.mode, &"level")
+	assert_eq(_n(&"level_sting"), 1)
+	game.panels.key(_key(KEY_3))
+	assert_eq(_n(&"level_ok"), 1)
+	await _real(0.3)
+	game.loadout().set_weapon(game.loadout().slots[0].def.id, Tuning.card_rank_cap)
+	await _frames(3)
+	assert_eq(_n(&"rank_gild"), 1, "the card turns gold")
+	# The reel: ticks, the stop, what it showed.
+	game.card.eject(game.card.find("booster"))
+	game.card.slot_in("gold")
+	var gold := game.card.module("gold")
+	await _frames(2)
+	for sym: int in [0, 1, 2, 3, 4]:
+		gold.set(&"last", sym)
+		gold.set(&"spins", int(gold.get(&"spins")) + 1)
+		await _real(ReelPop.SPIN + ReelPop.HOLD + 0.2)
+	assert_gt(_n(&"reel_tick"), 5)
+	assert_eq(_n(&"reel_stop"), 5)
+	for key: StringName in [&"reel_coin", &"reel_seven", &"reel_gem", &"reel_heart", &"reel_skull"]:
+		assert_eq(_n(key), 1, String(key))
+
+
+func _key(code: Key) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.pressed = true
+	return e
+
+
+func test_doors_the_fountain_and_anticipation_are_heard() -> void:
+	await _boot(7, "fountain")
+	await _frames(2)
+	assert_gt(_n(&"room_whoosh"), 0, "a room change breathes")
+	game.player.global_position = game.station.position + Vector2(20, 0)
+	assert_false(game.use_station())
+	await _frames(1)
+	assert_eq(_n(&"fountain_no"), 1, "nothing to heal: a soft no")
+	var h := Component.find(game.player, Health) as Health
+	h.hp_ratio = 0.5
+	assert_true(game.use_station())
+	await _frames(1)
+	assert_eq(_n(&"fountain_use"), 1)
+	game.locked_bumps += 1
+	await _frames(1)
+	assert_eq(_n(&"door_bump"), 1)
+	game.stage.boss_open = true
+	await _frames(1)
+	assert_eq(_n(&"boss_door"), 1, "the key card opens the boss door")
+	# Anticipation: an enemy winding up pings (once for a crowd in the same breath).
+	game.card.slot_in("anticipation")
+	for i in 3:
+		CardFoes.spawn("spy", StageRoom.middle() + Vector2(-150 + i * 150, 120))
+	var t0 := Time.get_ticks_msec()
+	while _n(&"tell_ping") == 0 and Time.get_ticks_msec() - t0 < 8000:
+		await wait_physics_frames(2)
+	assert_gt(_n(&"tell_ping"), 0)
+
+
+func test_the_elite_and_the_boss_are_heard() -> void:
+	await _boot(7, StageRoom.ELITE)
+	RunState.invincible = true
+	var t0 := Time.get_ticks_msec()
+	while _n(&"elite_fire") == 0 and Time.get_ticks_msec() - t0 < 12000:
+		await wait_physics_frames(2)
+	assert_gt(_n(&"elite_tell"), 0, "its ring is announced")
+	assert_gt(_n(&"elite_fire"), 0)
+	_hear()
+	_direct = {}
+	game.free()
+	await _boot(7, "boss")
+	RunState.invincible = true
+	await _frames(3)
+	assert_eq(_n(&"boss_intro"), 1, "the room seals with a hit")
+	assert_true(game.sound.looping(&"boss_pulse"))
+	var boss := game.boss
+	assert_not_null(boss)
+	EventBus.entity_damaged.emit(boss, DamageInfo.make(1.0, &"projectile", &"player", Vector2.ZERO))
+	assert_eq(_n(&"boss_hit"), 1)
+	assert_eq(_n(&"hit_foe"), 0, "the boss has its own hit")
+	# Every attack is announced by its own sound and released by its own.
+	t0 = Time.get_ticks_msec()
+	var told := {}
+	while told.size() < 3 and Time.get_ticks_msec() - t0 < 25000:
+		await wait_physics_frames(2)
+		for a: StringName in CardBoss.ATTACKS:
+			if _n(StringName("boss_tell_" + a)) > 0 and _n(StringName("boss_fire_" + a)) > 0:
+				told[a] = true
+	assert_gte(told.size(), 3, "phase 1's three attacks: %s" % [told.keys()])
+	assert_gt(_n(&"boss_tear"), 0, "the room tears at an attack")
+	var tells: Array = []
+	for a: StringName in CardBoss.ATTACKS:
+		tells.append((game.sound.streams[StringName("boss_tell_" + a)] as AudioStreamWAV).data)
+	for i in tells.size():
+		for j in range(i + 1, tells.size()):
+			assert_ne(tells[i], tells[j], "each tell can be learned by ear")
+	# Phase 2, then the death and the reward.
+	(Component.find(boss, Health) as Health).hp_ratio = Tuning.card_boss_phase2 - 0.05
+	t0 = Time.get_ticks_msec()
+	while _n(&"boss_phase") == 0 and Time.get_ticks_msec() - t0 < 10000:
+		await wait_physics_frames(2)
+	assert_eq(_n(&"boss_phase"), 1)
+	t0 = Time.get_ticks_msec()
+	while _n(&"boss_fire_corrupt") == 0 and Time.get_ticks_msec() - t0 < 15000:
+		await wait_physics_frames(2)
+	assert_gt(_n(&"boss_tell_corrupt"), 0, "phase 2's own attack")
+	(Component.find(boss, Health) as Health).kill(DamageInfo.make(9999.0, &"projectile", &"player", Vector2.ZERO))
+	assert_eq(_n(&"boss_death"), 1)
+	await _frames(3)
+	assert_false(game.sound.looping(&"boss_pulse"), "the pulse stops with it")
+	t0 = Time.get_ticks_msec()
+	while _n(&"reward_chip") == 0 and Time.get_ticks_msec() - t0 < 8000:
+		await wait_physics_frames(2)
+	assert_eq(_n(&"reward_chip"), 1)
+
+
+func test_the_terminal_and_the_ends_are_heard() -> void:
+	await _boot(7, "terminal")
+	await _frames(3)
+	var t := game.terminal
+	assert_true(t.is_open)
+	assert_eq(_n(&"term_on"), 1)
+	assert_true(game.sound.looping(&"term_hum"))
+	t.key(_key(KEY_DOWN))
+	await _frames(1)
+	assert_eq(_n(&"term_move"), 1)
+	game.bits = 0
+	for i in t.count():
+		if i != t.deploy_index() and i != t.module_index():
+			t.buy(i)
+			break
+	await _frames(1)
+	assert_eq(_n(&"term_no"), 1, "too dear: a short buzz")
+	game.bits = 500
+	for i in t.count():
+		if i != t.deploy_index() and i != t.module_index() and t.buy(i):
+			break
+	await _frames(1)
+	assert_eq(_n(&"term_buy"), 1)
+	t.buy(t.deploy_index())
+	assert_eq(_n(&"term_deploy"), 1)
+	await _frames(2)
+	assert_eq(game.ended, &"clean")
+	assert_eq(_n(&"run_end"), 1)
+	assert_false(game.sound.looping(&"term_hum"))
+	_hear()
+	_direct = {}
+	game.free()
+	RunState.clear_pauses()
+	await _boot()
+	EventBus.player_died.emit()
+	assert_eq(_n(&"death"), 1)
+	await _frames(2)
+	assert_eq(_n(&"run_crash"), 1)
+	assert_eq(_n(&"run_end"), 0)
+
+
+func test_the_volume_keys_turn_the_master_bus_and_m_mutes() -> void:
+	await _boot()
+	var before := AudioBuses.volume(&"Master")
+	AudioBuses.set_volume(&"Master", 0.5)
+	var minus := _key(KEY_MINUS)
+	minus.unicode = 45
+	game._unhandled_input(minus)
+	assert_almost_eq(AudioBuses.volume(&"Master"), 0.4, 0.01)
+	var plus := _key(KEY_EQUAL)
+	plus.unicode = 61
+	game._unhandled_input(plus)
+	game._unhandled_input(plus)
+	assert_almost_eq(AudioBuses.volume(&"Master"), 0.6, 0.01)
+	game._unhandled_input(_key(KEY_M))
+	assert_eq(AudioBuses.volume(&"Master"), 0.0, "M mutes")
+	game._unhandled_input(_key(KEY_M))
+	assert_almost_eq(AudioBuses.volume(&"Master"), 0.6, 0.01, "and gives it back")
+	AudioBuses.set_volume(&"Master", before)
+
+
+func test_zz_every_key_was_reached_by_a_moment() -> void:
+	var missing: Array[String] = []
+	for key: StringName in SoundKit.CARD:
+		if not heard.has(key) and not (key in SoundKit.LOOPS):
+			missing.append(String(key))
+	missing.sort()
+	assert_eq(missing, [] as Array[String], "keys no moment of this file played")
