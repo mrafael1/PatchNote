@@ -589,6 +589,18 @@ func test_the_gun_art_snaps_to_16_directions_and_the_shot_keeps_the_exact_aim() 
 		assert_almost_eq(off.normalized().cross(aim), 0.0, 0.001, "and is born on the aim line")
 		assert_almost_eq(off.length(), 26.0, 1.5, "near the muzzle (Shooter's offset, unchanged)")
 		assert_lt(off.length(), kit.gun_out() + 0.1, "never ahead of the barrel")
+		# The muzzle flash sits at the barrel's tip on the aim side (it once always sat to the right:
+		# the shot's rotation is not set yet when the flash is placed).
+		var flash: KitFx = null
+		for c in game.world.get_children():
+			if c is KitFx:
+				flash = c
+		assert_not_null(flash, "a muzzle flash")
+		if flash != null:
+			var f := flash.global_position - game.player.global_position
+			assert_gt(f.normalized().dot(aim), 0.98, "the flash is where the gun points")
+			assert_almost_eq(angle_difference(flash.rotation, angle), 0.0, 0.001, "and turned along the aim")
+			flash.free()
 	EventBus.projectile_fired.disconnect(_on_fired)
 
 

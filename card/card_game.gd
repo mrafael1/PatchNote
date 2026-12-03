@@ -1395,7 +1395,10 @@ func _on_shot(projectile: Node) -> void:
 	if not (projectile is Node2D) or StringName(projectile.get(&"faction")) != &"player":
 		return
 	var p := projectile as Node2D
-	var dir := Vector2.RIGHT.rotated(p.global_rotation)
+	# The shot enters the tree deferred (RunState.spawn), so its rotation is not set yet: read
+	# the direction from its velocity.
+	var vel: Variant = p.get(&"velocity")
+	var dir := (vel as Vector2).normalized() if vel is Vector2 and (vel as Vector2) != Vector2.ZERO else Vector2.RIGHT.rotated(p.global_rotation)
 	# At the gun's tip, not where the shot was born.
 	var tip := player.global_position + dir * MUZZLE if is_instance_valid(player) else p.global_position
 	var held := player.get_node_or_null(^"Kit") as KitActor if is_instance_valid(player) else null
