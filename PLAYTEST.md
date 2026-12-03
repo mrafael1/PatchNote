@@ -1,4 +1,14 @@
-# Next playtest: M74c, the widgets by state (PLAN 6.97)
+# Next playtest: M74d, armory feedback patch (PLAN 6.98)
+
+Straight to the armory: `godot --path . -- --inert-save --room=terminal --modules=gold:0,booster:1,timer:2`.
+
+- **DEPLOY works.** The upgrade machine blocked the way under the DEPLOY plate; there is a walkway between the wall and the machine now. In reach the plate lights up with its E key; a click on it works from anywhere. With a chip still on the floor, the first press blinks the plate red and the mascot tells you; press again to go.
+- **The acquiring plate** stays about 2 s and shows the module's state (V0.1 / 1.0 / OC); the fight slows briefly as the chip seats (not in the armory, not with reduce flashing).
+- **Hover** a module on the tower with the mouse: its plate shows beside it.
+
+One-liners (PLAN 9): plate time and slow-down: right dose? Hover linger 0.25 s: right?
+
+# Earlier: M74c, the widgets by state (PLAN 6.97)
 
 Every module's widget now shows its state: `godot --path . -- --inert-save --modules=time_reload:0,slow_motion:1,booster:2,auto_fire:2`.
 

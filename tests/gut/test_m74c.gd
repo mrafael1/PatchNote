@@ -393,7 +393,7 @@ func test_the_acquiring_effect_starts_on_every_slot_for_every_module() -> void:
 		assert_true(is_instance_valid(fx), "%s: an effect" % id)
 		assert_eq(fx.id, id)
 		assert_eq(fx.bay, 0)
-		assert_lte(fx.duration(), 1.0, "under a second")
+		assert_almost_eq(fx.duration(), 2.0, 0.26, "M74d: about two seconds")
 		assert_false(fx.plain)
 		fx.time_shift = int((fx.delay + 0.05) * 1000.0)
 		assert_eq(fx.frame(), 0, "%s: the plate opens" % id)
@@ -406,9 +406,12 @@ func test_the_acquiring_effect_starts_on_every_slot_for_every_module() -> void:
 		assert_eq(fx.typed(), CardModules.title_of(id).to_upper())
 		if id in ["time_reload", "auto_fire", "infinite_ammo", "slow_motion", "teleport", "booster", "lucky_7"]:
 			assert_true(fx.hint_shown(), "%s: its hint plays in the room" % id)
-		fx.time_shift = int((fx.delay + 0.8) * 1000.0)
+		fx.time_shift = int((fx.delay + 1.5) * 1000.0)
+		assert_eq(fx.frame(), 2, "M74d: it holds")
+		assert_false(fx.hint_shown(), "the room's hint is over")
+		fx.time_shift = int((fx.delay + fx.duration() - 0.1) * 1000.0)
 		assert_eq(fx.frame(), 3, "then it breaks up")
-		fx.time_shift = int((fx.delay + 1.0) * 1000.0)
+		fx.time_shift = int((fx.delay + fx.duration() + 0.05) * 1000.0)
 		assert_eq(fx.frame(), -1, "and is gone")
 		var plate := InstallFx.plate_buf(id, 2, false)
 		assert_lt(plate.w, 140, "a small plate: the room's middle stays clear")
@@ -426,13 +429,13 @@ func test_under_reduce_flashing_the_plate_just_shows_and_the_room_shows_nothing(
 	game.card.slot_in("time_reload", 0, 0)
 	var fx := game.install_fx
 	assert_true(fx.plain)
-	assert_lte(fx.duration(), 0.8, "short")
-	for age: float in [0.0, 0.2, 0.5, 0.75]:
+	assert_almost_eq(fx.duration(), 2.0, 0.26, "M74d: up about two seconds")
+	for age: float in [0.0, 0.2, 0.5, 0.75, 1.5, 1.9]:
 		fx.time_shift = int((fx.delay + age) * 1000.0)
 		assert_eq(fx.frame(), 2, "no typing, no break-up")
 		assert_eq(fx.typed(), "TIME-RELOAD")
 		assert_false(fx.hint_shown(), "no room hint")
-	fx.time_shift = int((fx.delay + 0.85) * 1000.0)
+	fx.time_shift = int((fx.delay + fx.duration() + 0.05) * 1000.0)
 	assert_eq(fx.frame(), -1)
 	# The machine's flash is short too.
 	game.free()
