@@ -938,7 +938,7 @@ func test_the_terminal_upgrades_a_random_module_or_the_one_you_choose() -> void:
 	assert_eq(int(game.dropped.back()["state"]), CardModule.PROTOTYPE, "sold as a prototype")
 
 
-func test_a_boss_kill_gives_one_free_random_upgrade() -> void:
+func test_a_boss_kill_gives_one_free_random_upgrade_through_its_core() -> void:
 	await _boot(11, "boss")
 	_slot("gold")
 	_slot("timer", 2)
@@ -950,11 +950,15 @@ func test_a_boss_kill_gives_one_free_random_upgrade() -> void:
 	var bits := game.bits
 	(Component.find(boss, Health) as Health).kill(DamageInfo.make(9999.0, &"projectile", &"player", Vector2.ZERO))
 	await wait_physics_frames(6)
+	# M74e: the free upgrade is an item now: the core lies on the floor until it is taken.
+	assert_eq(game.upgrades, 0, "nothing upgraded while the core lies on the floor")
+	assert_ne(game.core_spot(), Vector2.INF, "the boss dropped its upgrade core")
+	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = true   # no flight: at once
+	assert_eq(game.take_core(), 0, "the one module below overclocked")
 	assert_eq(game.upgrades, 1, "one free upgrade")
-	assert_eq(game.card.module("gold").state, CardModule.ONE, "the one module below overclocked")
+	assert_eq(game.card.module("gold").state, CardModule.ONE)
 	assert_eq(game.card.module("timer").state, CardModule.OVERCLOCKED)
 	assert_eq(game.last_upgrade, 0)
-	assert_true(game.tower.state_flashing(0), "the tower shows which one changed")
 	assert_gte(game.bits, bits, "it costs nothing")
 
 

@@ -36,6 +36,7 @@ var time_shift := 0          ## msec (tests)
 var state := -1              ## M74d: the module's state on the plate (-1: none)
 var hover := false           ## M74d: the plate of the unit under the mouse
 var held := true             ## ...while the mouse is on it
+var upgrade := false         ## M74e: the boss core's upgrade: the plate of the new state at once, no room hint
 var _t0 := 0
 var _left_at := 0
 
@@ -46,7 +47,7 @@ func _ready() -> void:
 	z_index = 4
 	_t0 = Time.get_ticks_msec()
 	plain = SaveGame.reduce_flashing()
-	if hover:
+	if hover or upgrade:
 		delay = 0.0
 	elif plain:
 		delay = Tower.PLAIN_FLY
@@ -95,7 +96,7 @@ func frame() -> int:
 ## The room hint's frame on the mockup's 8 fps timeline (0..3; -1 none).
 func hint_frame() -> int:
 	var a := age()
-	if hover or plain or a < 0.0 or a >= TICK * TICKS:
+	if hover or upgrade or plain or a < 0.0 or a >= TICK * TICKS:
 		return -1
 	var u := int(a / TICK)
 	return 0 if u < 2 else (1 if u < 4 else (2 if u < 6 else 3))

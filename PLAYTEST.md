@@ -1,4 +1,16 @@
-# Next playtest: M74d, armory feedback patch (PLAN 6.98)
+# Next playtest: M74e, no freezes, the boss core, the armory door (PLAN 6.99)
+
+Straight to a boss: `godot --path . -- --inert-save --room=boss --modules=gold:0,level_up:1,booster:1`. The armory: `godot --path . -- --inert-save --room=terminal --modules=gold:0,booster:1,timer:2`.
+
+- **No freezes.** A level-up, a bullet-mod card and the boss's death no longer stop the screen (the tower's blinks used to run inside one frame). No hit-stops; the short slow-down only when you take a new module from an offer.
+- **LVL UP** pops over your head with a ring and sparkles (text only with reduce flashing).
+- **The boss's core.** The boss drops an upgrade core: walk onto it, it flies to one of your modules and upgrades it (50 bits when everything is overclocked).
+- **The armory door.** STAGE n (EXIT on the last stage) is a door in the back wall: walk into it. With a chip still on the floor it blinks red once; step out and in again to go.
+- **Rank cells** were always drawn on the weapon card; without Level-up the rank stays 1, so only one cell is lit.
+
+One-liners (PLAN 9): core by walking: fine? Lost if you leave the stage: fine? Slow-down only for new modules: right?
+
+# Earlier: M74d, armory feedback patch (PLAN 6.98)
 
 Straight to the armory: `godot --path . -- --inert-save --room=terminal --modules=gold:0,booster:1,timer:2`.
 

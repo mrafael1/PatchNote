@@ -94,6 +94,11 @@ var quiet_eject := false
 var _sweep_at := {}      ## slot -> msec a bright band started across the card
 var _was_maxed := {}     ## slot -> its card was gold at the last draw
 var _gild_at := {}       ## slot -> msec the card turned gold
+## M74e: a blink or a sweep is running: the next frame redraws. (It used to be
+## `queue_redraw.call_deferred()` from inside _draw: the deferred call ran in the same frame's
+## message flush, which drew again and queued again, so the whole frame stalled until the blink
+## ended: the 0.4-0.6 s "freeze" at every level, every bullet-mod card taken, every upgrade.)
+var _hot := false
 
 
 ## True while slot `i`'s card is gold (its weapon is at the rank cap).
@@ -293,8 +298,9 @@ func _process(_delta: float) -> void:
 	var shaking := _now() < _shake_until
 	position = Vector2([1, -1, 0, 1][int(_now() / 30.0) % 4], [0, 1, -1, 0][int(_now() / 30.0) % 4]) if shaking else Vector2.ZERO
 	var t := int(_now() / (33.0 if not _anims.is_empty() else 66.0))
-	if t != _tick:
+	if t != _tick or _hot:
 		_tick = t
+		_hot = false
 		queue_redraw()
 
 
@@ -387,7 +393,7 @@ func _draw_weapons(t: float) -> void:
 				var pw := 9 if pips <= 3 else 7
 				draw_rect(Rect2(face + Vector2(5 + (int(c["rank"]) - 1) * pw, KitTower.CARD_H - 26 + 8), Vector2(pw - 3, 3)), Color.WHITE)
 			if rank_flashing(i):
-				queue_redraw.call_deferred()
+				_hot = true
 			if replace_on:
 				_draw_ask(i, face, t)
 			# The gilding: the moment a card turns gold a bright band sweeps across it once.
@@ -402,7 +408,7 @@ func _draw_weapons(t: float) -> void:
 					var px := KitTower.CARD_PAD.x + bx + (KitTower.CARD_H - j) / 4
 					if px >= KitTower.CARD_PAD.x and px + 3 <= KitTower.CARD_PAD.x + KitTower.CARD_W:
 						draw_rect(Rect2(at + Vector2(px, KitTower.CARD_PAD.y + j + (0 if active else 2)), Vector2(3, 1)), Color(1, 1, 1, 0.7))
-				queue_redraw.call_deferred()
+				_hot = true
 
 
 ## A card that is an answer (a new weapon's slot): its key lit, a bright frame under the
@@ -597,7 +603,7 @@ func _draw_unit(i: int, t: float) -> void:
 	draw_texture(KitArt.tex_of("statepips|%d|%d" % [st, int(pips_lit)], func() -> KitBuf: return KitCard.state_pips(st, pips_lit)),
 			Vector2(bay.position.x + 1, bay.end.y + 2))
 	if state_flashing(i):
-		queue_redraw.call_deferred()
+		_hot = true
 	if not plain and since < SPARKS_END:
 		var u := (since - FLY) / (SPARKS_END - FLY)
 		for s in 6:

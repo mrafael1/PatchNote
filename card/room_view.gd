@@ -27,6 +27,7 @@ var _racks: Array[int] = []
 var _baked := {}      ## room index -> [Texture2D, racks]
 var _walls: Node2D
 var _tick := -1
+var _hot := false     ## M74e: the door signs still pop in: the next frame redraws
 
 
 func _ready() -> void:
@@ -42,15 +43,28 @@ func show_room(p_room: StageRoom) -> void:
 	_opening.clear()
 	_glitch_until = 0
 	flow = false
-	if not _baked.has(room.index):
-		var sides: Array = room.sides()
-		var buf := KitArt.room(StageRoom.cols, StageRoom.rows, sides, room.blocks, room.salt)
-		var racks := KitProps.dress(buf, StageRoom.cols, StageRoom.rows, sides, room.blocks, room.props, room.salt, room.kind)
-		_baked[room.index] = [buf.texture(), racks]
+	bake(room)
 	_tex = _baked[room.index][0]
 	_racks = _baked[room.index][1]
 	_build_walls()
 	queue_redraw()
+
+
+## M74e: a room's art is drawn once and kept (by index). The game bakes every room of a stage
+## when the stage is made (the boss's and the elite's took ~50 ms each at their first entry: a
+## freeze as the door opened). Returns true when it had to draw it.
+func bake(r: StageRoom) -> bool:
+	if _baked.has(r.index):
+		return false
+	var sides: Array = r.sides()
+	var buf := KitArt.room(StageRoom.cols, StageRoom.rows, sides, r.blocks, r.salt)
+	var racks := KitProps.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind)
+	_baked[r.index] = [buf.texture(), racks]
+	return true
+
+
+func baked(index: int) -> bool:
+	return _baked.has(index)
 
 
 ## M74b: the armory takes the view: the room is hidden and its walls go (show_room brings both
@@ -179,8 +193,9 @@ func _body(r: Rect2, layer: int) -> StaticBody2D:
 
 func _process(_delta: float) -> void:
 	var t := int(RunState.real_time() * 8.0)
-	if t != _tick or glitching() or not _shake.is_empty() or not _opening.is_empty():
+	if t != _tick or _hot or glitching() or not _shake.is_empty() or not _opening.is_empty():
 		_tick = t
+		_hot = false
 		queue_redraw()
 
 
@@ -215,7 +230,7 @@ func _draw() -> void:
 		var order := room.doors.keys().find(side)
 		var sign_age := (Time.get_ticks_msec() - signs_at) / 1000.0 - 0.12 * order
 		if signs != null and sign_age < 0.3:
-			queue_redraw.call_deferred()
+			_hot = true   # M74e: redrawn next frame (a deferred redraw from _draw stalled the frame)
 		if signs != null and sign_age >= 0.0:
 			var behind := signs.rooms[room.doors[side]]
 			var sign_tex := KitArt.tex_of("sign|%d|%d|%s" % [behind.spawns.size(), int(behind.cleared), behind.kind], func() -> KitBuf:

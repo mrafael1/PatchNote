@@ -9,16 +9,27 @@ extends RefCounted
 ## view right of the tower), w x h; the mockup's view is 432 wide and everything right of the
 ## computer keeps to the right edge on a wider one. Presentation only: plain values in, pixels
 ## out. The machine shows no widget preview (owner: only the chip's upgrade animation).
+## M74e (owner playtest): the STAGE n / DEPLOY plate is gone. The way on is a DOOR in the wall
+## between the computer and the module socket (the socket moved right into the plate's place),
+## styled like the rooms' doors (gold posts, the dark passage, the floor running in, mint
+## chevrons) with a "STAGE n" (or "EXIT") sign over it; the player walks up into it to leave.
+## The machine stands LANE under the wall: the bought module drops out of the hatch into that
+## walkway.
 
 const WALL_H := 132        ## the wall of machines; the floor starts under it
 const REF_W := 432         ## the mockup's view width
 const MACHINE := Vector2i(154, 108)
-const LANE := 26           ## M74d: the walkway between the wall and the machine's top
+const LANE := 40           ## M74d: the walkway between the wall and the machine's top (M74e: 40, the hatch's chip lands in it)
 const MACHINE_PAD := Vector2i(10, 9)   ## the machine buffer's margin (its chute on the left, its mark on top)
 const STATION := Vector2i(92, 92)
-const PLATE := Vector2i(94, 92)
 const WALLET := Rect2i(8, 95, 104, 26)
 const HEARTS_AT := Vector2i(120, 103)
+const HEARTS_END := 216    ## M74e: the hearts' row ends here at its cap (8): the door stays right of it
+const DOOR := Vector2i(48, 64)   ## M74e: the exit door's frame (posts and lintel), its foot on the floor line
+const SIGN_H := 16         ## ...the sign over it
+const DOOR_POST := 5       ## ...a post's width: the passage is between them
+const DOOR_IN := 22        ## ...how deep the passage goes into the wall (art px; the player walks in)
+const DOOR_GO := 8         ## ...the player's middle this far inside the wall line: the door takes them
 const SCREEN := KitArt.DEEP            ## the glass (#07262e)
 
 
@@ -44,7 +55,7 @@ static func heal_rect() -> Rect2i:
 
 ## The module socket on the wall (its box; the hatch hangs under it).
 static func station_at(w: int) -> Vector2i:
-	return Vector2i(214 + _dw(w), 2)
+	return Vector2i(314 + _dw(w), 2)   # M74e: in the old plate's place (the door is left of it)
 
 
 static func module_rect(w: int) -> Rect2i:
@@ -55,17 +66,32 @@ static func hatch_rect(w: int) -> Rect2i:
 	return Rect2i(station_at(w) + Vector2i(28, 96), Vector2i(36, 30))
 
 
-## Where a bought module lands on the floor (the ground point under the hatch).
+## Where a bought module lands on the floor (the ground point under the hatch, in the walkway
+## between the wall and the machine).
 static func land_at(w: int) -> Vector2i:
-	return Vector2i(station_at(w).x + 46, WALL_H + 58)
+	return Vector2i(station_at(w).x + 46, WALL_H + 20)
 
 
-static func plate_at(w: int) -> Vector2i:
-	return Vector2i(314 + _dw(w), 2)
+## M74e: the exit door's frame (its top-left; DOOR big, its foot on the wall's bottom line),
+## centred between the hearts' row and the module socket.
+static func door_at(w: int) -> Vector2i:
+	return Vector2i((HEARTS_END + station_at(w).x) / 2 - DOOR.x / 2, WALL_H - DOOR.y)
 
 
+static func door_rect(w: int) -> Rect2i:
+	return Rect2i(door_at(w), DOOR)
+
+
+## The passage between the posts (the player walks into it; its foot is the wall's line).
+static func passage_rect(w: int) -> Rect2i:
+	var d := door_at(w)
+	return Rect2i(d.x + DOOR_POST, d.y + 6, DOOR.x - DOOR_POST * 2, DOOR.y - 6)
+
+
+## The door with its sign (what a click deploys, what the door's buffer covers).
 static func deploy_rect(w: int) -> Rect2i:
-	return Rect2i(plate_at(w), PLATE)
+	var d := door_at(w)
+	return Rect2i(d.x - 6, d.y - SIGN_H, DOOR.x + 12, DOOR.y + SIGN_H)
 
 
 ## The upgrade machine's body (its top-left; MACHINE big). M74d: it stands LANE under the wall,
@@ -93,7 +119,7 @@ static func dice_rect(w: int) -> Rect2i:
 
 ## Where an upgraded chip lands (the ground point beside the chute) and the chute's mouth.
 static func pop_at(w: int) -> Vector2i:
-	return machine_at(w) + Vector2i(-28, 104)
+	return machine_at(w) + Vector2i(-28, 92)
 
 
 static func chute_at(w: int) -> Vector2i:
@@ -205,7 +231,7 @@ static func room_bg(w: int, h: int) -> KitBuf:
 		g.rect(cx, cy, 6, 2, gd[1]).rect(cx + (4 if n % 2 else 0), cy - (4 if n > 1 else 0), 2, 6, gd[1])
 	KitProps.crate(g, 10, h - 22, KitArt.c("cyan", 2))
 	KitProps.canister(g, 30, h - 17, "orange")
-	KitProps.pipe_h(g, plate_at(w).x + 4, w, 102, KitArt.c("cyan", 2))
+	KitProps.pipe_h(g, station_at(w).x + STATION.x + 2, w, 102, KitArt.c("cyan", 2))
 	KitProps.conduit(g, w - 10, 14, 120)
 	return g
 
@@ -215,8 +241,8 @@ static func room_bg(w: int, h: int) -> KitBuf:
 ## The wall's machines as the armory stands now (one buffer, w x WALL_H). `st` (plain values):
 ## bits, deny (the count flashes red), minus (bits being spent, shown beside the count), hearts,
 ## max, weapons [{gun, price, can, sold, rank, pips, mag}], heal {price, can, full}, module
-## {id, tag, title, price, can, sold} ({}: none), stage_no, last, near (the item the player stands
-## at: "weapon0", "weapon1", "heal", "module", "deploy" or "").
+## {id, tag, title, price, can, sold} ({}: none), near (the item the player stands at: "weapon0",
+## "weapon1", "heal", "module" or ""). M74e: the door is not on it (exit_door: it moves).
 static func wall(w: int, st: Dictionary) -> KitBuf:
 	var g := KitBuf.new(w, WALL_H)
 	var k := KitArt.ink()
@@ -318,34 +344,58 @@ static func wall(w: int, st: Dictionary) -> KitBuf:
 		KitProps.chevron(g, hx + 17, hy + 10 + i * 6, 2, KitArt.c("gold", 1), 1)
 	if near == "module" and has_mod:
 		brackets(g, Rect2i(x - 1, y - 1, 94, 94), Color.WHITE)
-	# The next stage: its number, three of its enemies, DEPLOY.
-	var pa := plate_at(w)
-	var px := pa.x
-	var py := pa.y
+	return g
+
+
+## M74e: the exit door with its sign, in a buffer of deploy_rect's size (the frame at (6,
+## SIGN_H)). `o` (plain values): stage_no, last (the run's last stage: "EXIT"), k (the
+## chevrons' step, 0..2; -1: still), ask (-1 none; 0 / 1 the blink's phases: a chip is still on
+## the floor: red brackets, phase 1 red lights and chevrons), near (white brackets).
+static func exit_door(o: Dictionary) -> KitBuf:
+	var bw := DOOR.x + 12
+	var g := KitBuf.new(bw, DOOR.y + SIGN_H)
+	var k := KitArt.ink()
 	var gd := KitArt.ramp("gold")
-	KitArt.panel(g, px, py, PLATE.x, PLATE.y, "plum")
-	g.rect(px + 5, py + 5, 84, 82, k).rect(px + 6, py + 6, 82, 80, KitArt.c("ink", 0))
-	var last := bool(st.get("last", false))
-	var next_s := "EXIT" if last else "STAGE %d" % (int(st.get("stage_no", 1)) + 1)
-	KitArt.text(g, next_s, px + 47 - KitArt.text_width(next_s, true) / 2, py + 10, gd[2], true, gd[4], gd[0])
-	g.rect(px + 10, py + 24, 74, 34, KitArt.c("ink", 1)).rect(px + 10, py + 24, 74, 1, KitArt.c("ink", 3))
-	var foes := ["blob"] if last else ["glitch", "spy", "bomb"]
-	for i in foes.size():
-		var sp := KitArt.sprite(foes[i], 0)
-		var fx := px + 47 if last else px + 24 + i * 23
-		g.blit(sp, fx - sp.w / 2, py + 54 - sp.h)
-	# M74d: "ask" (a chip is still on the floor; -1 none): the button blinks red (phase 1) and
-	# the brackets turn red; under reduce_flashing the game passes a steady 1.
-	var ask := int(st.get("ask", -1))
-	var lime := KitArt.ramp("red") if ask == 1 else KitArt.ramp("lime")
-	g.rect(px + 9, py + 64, 76, 19, k).rect(px + 10, py + 65, 74, 17, lime[1]).rect(px + 10, py + 65, 74, 1, lime[4]).rect(px + 10, py + 80, 74, 2, lime[0])
-	var ink := Color.WHITE if ask == 1 else k
-	KitArt.text(g, "DEPLOY", px + 42 - KitArt.text_width("DEPLOY", true) / 2, py + 69, ink, true)
-	chev2(g, px + 72, py + 71, ink)
+	var f := KitArt.ramp("floor")
+	var m := KitArt.ramp("mint")
+	var r := KitArt.ramp("red")
+	var ask := int(o.get("ask", -1))
+	var step := int(o.get("k", -1))
+	var x := 6
+	var y := SIGN_H
+	var w := DOOR.x
+	var h := DOOR.y
+	# The sign: a plum plate on two brackets, the next stage's name in gold.
+	var last := bool(o.get("last", false))
+	var label := "EXIT" if last else "STAGE %d" % (int(o.get("stage_no", 1)) + 1)
+	var big := KitArt.text_width(label, true) <= bw - 8
+	KitArt.panel(g, 0, 0, bw, SIGN_H - 3, "plum")
+	g.rect(x + 8, SIGN_H - 3, 2, 3, k).rect(x + w - 10, SIGN_H - 3, 2, 3, k)
+	KitArt.text(g, label, (bw - KitArt.text_width(label, big)) / 2, 1 if big else 2, gd[3], big, gd[4], gd[0])
+	# The passage: dark, the floor running in at its foot.
+	g.rect(x, y, w, h, k)
+	var fh := 16
+	g.rect(x + DOOR_POST, y + h - fh, w - DOOR_POST * 2, fh, f[0]).rect(x + DOOR_POST, y + h - 9, w - DOOR_POST * 2, 9, f[1])
+	g.rect(x + DOOR_POST, y + h - 4, w - DOOR_POST * 2, 4, f[2]).rect(x + DOOR_POST, y + h - 4, w - DOOR_POST * 2, 1, f[3])
+	# Mint chevrons pointing in (up), one lit at a time; red while a chip is still on the floor.
+	var ch := r if ask == 1 else m
+	for i in 3:
+		var lit := step >= 0 and (2 - i) == step
+		var col: Color = Color.WHITE if lit and ask != 1 else (ch[3] if lit or step < 0 else ch[1])
+		KitProps.chevron(g, x + w / 2, y + 14 + i * 11, 0, col, 2)
+	# The posts and the lintel, gold like the rooms' doors, a light on each post.
+	for sx: int in [x, x + w - DOOR_POST]:
+		g.rect(sx, y, DOOR_POST, h, gd[1]).rect(sx, y, 1, h, gd[3]).rect(sx + DOOR_POST - 1, y, 1, h, gd[0])
+		g.rect(sx, y + h - 5, DOOR_POST, 5, gd[2]).rect(sx, y + h - 5, DOOR_POST, 1, gd[4]).rect(sx, y + h - 1, DOOR_POST, 1, gd[0])
+		var led: Color = r[3] if ask == 1 else m[3]
+		g.rect(sx + 1, y + 22, 3, 3, k).rect(sx + 2, y + 23, 1, 1, led)
+	g.rect(x, y, w, 6, gd[2]).rect(x, y, w, 1, gd[4]).rect(x, y + 5, w, 1, gd[0])
+	for q: int in [x + 3, x + w - 5]:
+		g.rect(q, y + 2, 2, 2, gd[3]).put(q, y + 2, gd[4])
 	if ask >= 0:
-		brackets(g, Rect2i(px - 1, py - 1, PLATE.x + 2, PLATE.y + 2), KitArt.c("red", 3))
-	elif near == "deploy":
-		brackets(g, Rect2i(px - 1, py - 1, PLATE.x + 2, PLATE.y + 2), Color.WHITE)
+		brackets(g, Rect2i(x - 3, y - 2, w + 6, h + 2), r[3])
+	elif bool(o.get("near", false)):
+		brackets(g, Rect2i(x - 3, y - 2, w + 6, h + 2), Color.WHITE)
 	return g
 
 
