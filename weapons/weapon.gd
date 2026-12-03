@@ -56,6 +56,23 @@ var card_endless := false
 ## them). `card_mag_scale`: the big magazine's share of extra rounds (0.0: none). Runtime only.
 var card_mods: Array[Dictionary] = []
 var card_mag_scale := 0.0
+## M77 (the card run's Fusion and Evolve modules, CardGuns). Runtime only, never saved; their
+## defaults are exactly the old weapon. `card_cycle`: a Glitch gun's two parents' defs, whose
+## fields its shots take in turn (shot n reads card_cycle[n % 2]); `card_traits`: trait ids added
+## after the curve's (a fused gun keeps its parents' rank-6 traits); `card_six`: the guns whose
+## rank-6 mechanic this one has besides its own (CardRankSix); `card_parents`: a fused gun's two
+## parents; `card_evo`: an evolved gun's bonus, field -> amount added to value() (damage: a factor);
+## `card_charge`: the Overflow railgun's charge, 0..1 (CardGuns.rail_tick).
+var card_cycle: Array[WeaponDef] = []
+var card_traits: Array[StringName] = []
+var card_six: Array[StringName] = []
+var card_parents: Array[StringName] = []
+var card_evo := {}
+var card_charge := 0.0
+## M77: `card_hold` a gun that fires on the trigger's release (the railgun: the card run sets it);
+## Loadout.try_fire refuses it unless `card_release` is set for that one call (CardGuns.rail_tick).
+var card_hold := false
+var card_release := false
 
 ## M50.4b: the field each item role scales when the def names none.
 const DEFAULT_FIELDS := {&"haste": &"cooldown", &"might": &"damage", &"area": &"blast_radius"}
@@ -90,13 +107,21 @@ func set_rank(r: int) -> void:
 	if deep():
 		for pair: Array in WeaponCurve.traits(def, rank):
 			traits.append(WeaponTrait.make(pair[0], pair[1], true))
-		return
-	for t in def.traits_at(rank):
-		traits.append(WeaponTrait.make(t))
+	else:
+		for t in def.traits_at(rank):
+			traits.append(WeaponTrait.make(t))
+	for t in card_traits:   # M77: a fused gun's kept rank-6 traits ([] everywhere else)
+		if not has_trait(t):
+			traits.append(WeaponTrait.make(t, 1, true))
 
 
 func id() -> StringName:
 	return def.id
+
+
+## M77: the def whose shot leaves next: a Glitch gun's parent in turn, else its own.
+func src_id() -> StringName:
+	return def.id if card_cycle.is_empty() else card_cycle[shots % card_cycle.size()].id
 
 
 ## M47.6d1: a magazine weapon (the revolver).
@@ -176,7 +201,14 @@ func value(field: StringName) -> Variant:
 			return Tuning.shoot_cooldown
 		if field == &"speed":
 			return Tuning.projectile_speed
-	var v: Variant = WeaponCurve.value(def, field, rank) if deep() else def.value(field, rank)
+	var src := def if card_cycle.is_empty() else card_cycle[shots % card_cycle.size()]   # M77: the Glitch gun's turn
+	var v: Variant = WeaponCurve.value(src, field, rank) if deep() else src.value(field, rank)
+	if not card_cycle.is_empty() and field == &"damage":
+		v = float(v) * def.damage   # the fused gun's own damage is its legendary factor over a parent's
+	if not card_evo.is_empty() and card_evo.has(field):   # M77: an evolved gun (Evolve)
+		v = float(v) * float(card_evo[field]) if field == &"damage" else float(v) + float(card_evo[field])
+		if field == &"pellets" or field == &"pierce" or field == &"bounces":
+			v = roundi(float(v))
 	if not launch.is_empty() and launch.has(field):
 		v = launch[field]
 	if not parts.is_empty() and parts.has(field):   # M68: the run's gun parts

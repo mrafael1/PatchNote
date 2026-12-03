@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeaponDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"ram_launcher"
+title = "RAM launcher"
+mode = &"aimed"
+cooldown = 0.45
+damage = 2.6
+pellets = 1
+spread_deg = 0.0
+pierce = 0
+bounces = 0
+speed = 650.0
+lifetime = 2.0
+size = 1.4
+blast_radius = 1.4
+rarity = &"legendary"
+pitch = "Memory blocks stick where they land and blow together."
+card_text = PackedStringArray("RAM launcher: Memory blocks stick where they land and blow together.")

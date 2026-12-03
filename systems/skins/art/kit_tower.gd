@@ -374,15 +374,49 @@ static func gun_of(weapon_id: String) -> String:
 ## M74f: `open` cells can be lit (the Level-up state's cap; the cells past it are drawn locked:
 ## a dark cell with a small padlock); `six`: the gun has its rank-6 mechanic (a gold star in the
 ## window's top-right corner, the sixth cell white-gold).
+## M77: the plate's ramp by rarity (CardGuns.RAMPS: common, rare, epic, legendary).
+const RARITY_RAMPS: Array[String] = ["bone", "cyan", "violet", "magenta"]
+## A rarer card's rim: a light line round the plate (gold when maxed); a legendary card's rim is
+## a prism (cyan, white, magenta stepping round it) and a light band crosses the plate at `shine`
+## (0..SHINE-1; -1: no band, the still card under reduce_flashing).
+const SHINE := 16
+
+
+static func _rarity_rim(g: KitBuf, x: int, y: int, w: int, h: int, rarity: int, active: bool, maxed: bool, shine: int) -> void:
+	var r := KitArt.ramp(RARITY_RAMPS[clampi(rarity, 0, 3)])
+	var edge: Color = KitArt.c("gold", 4) if maxed else r[4 if active else 2]
+	g.rect(x + 1, y + 1, w - 2, 1, edge).rect(x + 1, y + h - 2, w - 2, 1, edge).rect(x + 1, y + 1, 1, h - 2, edge).rect(x + w - 2, y + 1, 1, h - 2, edge)
+	if rarity < 3 or not active:
+		return
+	var prism: Array[Color] = [KitArt.c("cyan", 4), Color.WHITE, KitArt.c("magenta", 4), KitArt.c("violet", 4)]
+	var off := maxi(0, shine)
+	for i in w - 2:
+		g.put(x + 1 + i, y + 1, prism[(i / 3 + off) % 4]).put(x + 1 + i, y + h - 2, prism[(i / 3 + off + 2) % 4])
+	for j in h - 2:
+		g.put(x + 1, y + 1 + j, prism[(j / 3 + off + 1) % 4]).put(x + w - 2, y + 1 + j, prism[(j / 3 + off + 3) % 4])
+	if shine >= 0:
+		var bx := x - h + (shine * (w + h)) / SHINE
+		for j in h - 4:
+			for t in 2:
+				var px := bx + j + t
+				if px > x + 1 and px < x + w - 2:
+					g.tint(px, y + h - 3 - j, 1, 1, Color(1, 1, 1, 0.35))
+
+
 static func weapon_card(kind: String, active: bool, num: int, rank: int, rounds: int, max_rounds: int, bob := false, pips := 3,
-		maxed := false, key_cap := true, open := 99, six := false) -> KitBuf:
+		maxed := false, key_cap := true, open := 99, six := false, rarity := 0, shine := -1) -> KitBuf:
 	var g := KitBuf.new(CARD_W + CARD_PAD.x * 2 + 1, CARD_H + CARD_PAD.y * 2 + 2)
 	var x := CARD_PAD.x
 	var y := CARD_PAD.y
 	var w := CARD_W
 	var h := CARD_H
-	var bone := KitArt.ramp("gold") if maxed else KitArt.ramp("bone")
-	var col := KitArt.ramp(String(KitGuns.HELD[KitGuns.kind_of(kind)]["a"])) if kind != "shotgun" else KitArt.ramp("orange")
+	if max_rounds > 12:   # M77: a big magazine (the Packet SMG, the Firewall) shows as 12 rounds, each a share
+		rounds = ceili(rounds * 12.0 / max_rounds)
+		max_rounds = 12
+	# M77: the plate is the gun's rarity (common bone, rare cyan, epic violet, legendary magenta);
+	# a maxed common card stays gold as before, a maxed rarer one keeps its colour with a gold rim.
+	var bone := KitArt.ramp("gold") if maxed and rarity == 0 else KitArt.ramp(RARITY_RAMPS[clampi(rarity, 0, 3)])
+	var col := KitArt.ramp(String(KitGuns.HELD[KitGuns.kind_of(kind).trim_suffix(KitGuns.EVO)]["a"])) if kind != "shotgun" else KitArt.ramp("orange")
 	var k := KitArt.ink()
 	var ah := h - 26
 	var ring := KitArt.ramp("gold") if maxed else KitArt.ramp("mint")
@@ -395,6 +429,8 @@ static func weapon_card(kind: String, active: bool, num: int, rank: int, rounds:
 		_plate(g, x, y, w, h, bone)
 	else:
 		_plate_c(g, x, y, w, h, bone[1], bone[2], bone[0], bone[1])
+	if rarity > 0:
+		_rarity_rim(g, x, y, w, h, rarity, active, maxed, shine)
 	# The window.
 	g.rect(x + 2, y + 2, w - 4, ah + 2, k).rect(x + 3, y + 3, w - 6, ah, col[1 if active else 0]).rect(x + 3, y + 3, w - 6, 1, col[0])
 	if active:
@@ -446,7 +482,7 @@ static func weapon_card(kind: String, active: bool, num: int, rank: int, rounds:
 	g.rect(x + 3, ay, w - 6, 10, k).rect(x + 4, ay + 1, w - 8, 8, KitArt.c("ink", 1))
 	# M75 (owner, from the M74f captures): a shotgun or a launcher keeps its shells whatever its
 	# magazine (a big magazine used to turn them into slim bullets).
-	var shells := kind in ["shotgun", "launcher"]
+	var shells := kind.trim_suffix(KitGuns.EVO) in ["shotgun", "launcher"]
 	var slim := max_rounds > 4 and not shells
 	# M74f: a big magazine (+50% / +100%) never spills out of the tray: past 6 rounds they narrow,
 	# past 8 they stack in two rows of short rounds, centred.

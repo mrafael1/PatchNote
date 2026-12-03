@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeaponDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"bit_gun"
+title = "Bit gun"
+mode = &"aimed"
+cooldown = 0.16
+damage = 1.6
+pellets = 1
+spread_deg = 0.0
+pierce = 0
+bounces = 0
+speed = 1100.0
+lifetime = -1.0
+size = 1.2
+blast_radius = 0.0
+rarity = &"legendary"
+pitch = "Ones and zeros. A 1 pierces, a 0 bounces off walls."
+card_text = PackedStringArray("Bit gun: Ones and zeros. A 1 pierces, a 0 bounces off walls.")

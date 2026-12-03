@@ -300,8 +300,9 @@ func test_the_ammo_tray_holds_every_magazine_and_endless_shows_the_mark_alone() 
 	_slot("infinite_ammo")
 	await wait_process_frames(2)
 	assert_true(bool(game.tower.card(0)["endless"]))
-	var key := "card|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d" % ["pistol", 1, 0, 1, 0, 0, 0, 0, 0, 1, 0]
-	var key_bob := "card|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d" % ["pistol", 1, 0, 1, 1, 0, 0, 0, 0, 1, 0]
+	# M77: the key ends with the rarity and the legendary shine (-1: none).
+	var key := "card|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d" % ["pistol", 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, -1]
+	var key_bob := "card|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d" % ["pistol", 1, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, -1]
 	await wait_seconds(0.6)
 	assert_true(KitArt.has_tex(key) or KitArt.has_tex(key_bob), "endless: the card is drawn with an empty tray under the mark")
 
@@ -506,12 +507,12 @@ func test_the_overclocked_cache_gives_a_weapon_taken_with_e() -> void:
 	(m.get(&"_cache") as CardCache).time_shift = 1000
 	var twin := RandomNumberGenerator.new()
 	twin.state = RunState.pick_rng.state
-	var cands: Array[String] = []
-	for id: String in CardTerminal.POOL:
-		if game.loadout().held(StringName(id)) == null:
-			cands.append(id)
-	cands.sort()
-	var want := cands[twin.randi_range(0, cands.size() - 1)]
+	# M77: an epic with Tuning.card_cache_epic_chance (one loot_rng draw), else by rarity on pick_rng.
+	var luck := RandomNumberGenerator.new()
+	luck.state = RunState.loot_rng.state
+	var want := CardGuns.draw_epic(game, twin) if luck.randf() < Tuning.card_cache_epic_chance else ""
+	if want == "":
+		want = CardGuns.draw(game, twin, Tuning.card_rarity_weights)
 	assert_true(m.call(&"open_cache"))
 	assert_eq(String(m.call(&"gun_waiting")), want, "one pick_rng draw among the guns the hand lacks")
 	assert_eq(RunState.pick_rng.state, twin.state)

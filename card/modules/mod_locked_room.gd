@@ -157,17 +157,17 @@ func gun_spot() -> Vector2:
 	return (_gun.position - Vector2(game.room_at)) * CardGame.WORLD_PX
 
 
-## The weapon the cache gives: one pick_rng draw among the armory's guns the hand does not hold
-## ("" when it holds them all).
+## The weapon the cache gives ("" when the hand holds them all). M77: an epic with
+## Tuning.card_cache_epic_chance (a luck draw on loot_rng: Lucky 7 raises it), else one by rarity
+## on pick_rng (CardGuns.draw).
 func draw_gun() -> String:
-	var cands: Array[String] = []
-	for id: String in CardTerminal.POOL:
-		if game.loadout().held(StringName(id)) == null:
-			cands.append(id)
-	cands.sort()
-	if cands.is_empty():
-		return ""
-	return cands[RunState.pick_rng.randi_range(0, cands.size() - 1)]
+	var epic: bool = game.luck_roll(RunState.loot_rng, func(r: RandomNumberGenerator) -> bool: return r.randf() < Tuning.card_cache_epic_chance,
+			func(v: Variant) -> float: return 1.0 if v else 0.0, true)
+	if epic:
+		var e := CardGuns.draw_epic(game, RunState.pick_rng)
+		if e != "":
+			return e
+	return CardGuns.draw(game, RunState.pick_rng, Tuning.card_rarity_weights)
 
 
 ## A floor spot beside the cache (world px): left or right of it, then under it.

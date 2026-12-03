@@ -837,15 +837,19 @@ func test_the_terminal_rows_and_the_two_weapons_from_one_draw() -> void:
 	for id in t.weapon_ids:
 		assert_null(game.loadout().held(StringName(id)), "neither is held")
 		assert_true(id in CardTerminal.POOL)
-	# One draw makes the socket's module and both weapons.
+	# One draw makes the socket's module; M77: then each weapon by rarity (CardGuns.draw: a tier,
+	# then a gun in it), the second never the first.
 	twin.state = RunState.pick_rng.state
 	var before := twin.state
 	t.open(game, twin, 1)
 	var after_one := _rng(1)
 	after_one.state = before
 	after_one.randi_range(0, 9999)
-	assert_eq(twin.state, after_one.state, "the same single draw")
-	assert_eq(int(t.rows()[0]["price"]), Tuning.card_term_weapon_price)
+	var first := CardGuns.draw(game, after_one, Tuning.card_rarity_weights)
+	var second := CardGuns.draw(game, after_one, Tuning.card_rarity_weights, [first])
+	assert_eq(t.weapon_ids, [first, second] as Array[String], "the same draws")
+	assert_eq(twin.state, after_one.state, "the same draws")
+	assert_eq(int(t.rows()[0]["price"]), CardTerminal.gun_price(first))
 	assert_eq(int(t.rows()[3]["price"]), -1, "nothing to upgrade on an empty card")
 	assert_eq(Tuning.card_term_up_random_price, 100)
 	assert_eq(Tuning.card_term_up_pick_price, 250)
@@ -970,7 +974,7 @@ func test_a_boss_kill_gives_one_free_random_upgrade_through_its_core() -> void:
 
 func test_fifteen_modules_and_the_two_new_ones_have_an_icon_a_chip_and_a_widget() -> void:
 	var ids := CardModules.ids()
-	assert_eq(ids.size(), 22, "M76: twenty-two")
+	assert_eq(ids.size(), 24, "M77: twenty-four")
 	var sorted := ids.duplicate()
 	sorted.sort()
 	assert_eq(ids, sorted, "String order")

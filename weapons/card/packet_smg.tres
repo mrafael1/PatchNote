@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeaponDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"packet_smg"
+title = "Packet SMG"
+mode = &"aimed"
+cooldown = 0.06
+damage = 0.45
+pellets = 1
+spread_deg = 0.0
+pierce = 0
+bounces = 0
+speed = 1050.0
+lifetime = 0.55
+size = 0.7
+blast_radius = 0.0
+rarity = &"epic"
+pitch = "A spray of data packets. Fast, wide, a big magazine."
+card_text = PackedStringArray("Packet SMG: A spray of data packets. Fast, wide, a big magazine.")

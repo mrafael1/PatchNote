@@ -156,6 +156,8 @@ static func icon(id: String, tag: String) -> KitBuf:
 		return KitMods2.icon(id, r)   # M75
 	if KitPath.has(id):
 		return KitPath.icon(id, r)   # M76
+	if KitForge.has(id):
+		return KitForge.icon(id, r)   # M77
 	if id == "gold":
 		b.disc(8, 8, 6.6, r[1]).disc(8, 7.6, 6.2, r[3]).disc(8, 7.6, 4.8, r[2])
 		b.rect(6, 5, 5, 1, Color.WHITE).put(10, 6, Color.WHITE).put(9, 7, Color.WHITE).put(9, 8, Color.WHITE).put(8, 9, Color.WHITE).put(8, 10, Color.WHITE)
@@ -408,6 +410,8 @@ static func _widget_1(id: String, s: Dictionary, t: float) -> KitBuf:
 				KitMods2.widget(g, id, s, t)   # M75: the third batch
 			elif KitPath.has(id):
 				KitPath.widget(g, id, s, t)   # M76
+			elif KitForge.has(id):
+				KitForge.widget(g, id, s, t)   # M77
 			else:
 				_plate(g, 0, 0, WW, WH, KitArt.ramp("grey"))
 	return g
@@ -782,7 +786,7 @@ static func offered_chip(id: String, tag: String, bob: int) -> KitBuf:
 
 ## One cartridge's width in the row (art px, its ink outline shared with the next).
 static func round_width(kind: String) -> int:
-	return {"shotgun": 4, "launcher": 5}.get(kind, 3)
+	return {"shotgun": 4, "launcher": 5, "packet_smg": 2, "firewall": 2, "ram_launcher": 5}.get(kind, 3)   # M77: the new guns
 
 
 ## One round of weapon `kind` at (x, y), 7 px tall: a pistol round (casing and tip), a fatter
@@ -810,6 +814,22 @@ static func round_shape(g: KitBuf, kind: String, x: int, y: int, live: bool, hot
 			var c := KitArt.ramp("cyan")
 			g.rect(x, y, w + 1, 7, k)
 			g.rect(x + 1, y + 1, 2, 5, Color.WHITE if hot else c[3]).rect(x + 1, y + 1, 1, 5, c[4]).rect(x + 1, y + 3, 2, 1, c[1])
+		"packet_smg", "bit_gun":   # M77: a data packet
+			var l := KitArt.ramp("lime")
+			g.rect(x, y + 2, w + 1, 4, k).rect(x + 1, y + 3, 1, 2, Color.WHITE if hot else l[3])
+		"firewall":
+			var o := KitArt.ramp("orange")
+			g.rect(x, y + 1, w + 1, 6, k).rect(x + 1, y + 2, 1, 4, Color.WHITE if hot else o[3]).put(x + 1, y + 2, KitArt.c("gold", 4))
+		"overflow_rail", "tesla_gun":
+			var c := KitArt.ramp("cyan" if kind == "overflow_rail" else "violet")
+			g.rect(x, y, w + 1, 7, k)
+			g.rect(x + 1, y + 1, 2, 5, Color.WHITE if hot else c[3]).rect(x + 1, y + 2, 2, 1, KitArt.c("magenta", 3)).rect(x + 1, y + 4, 2, 1, KitArt.c("magenta", 3))
+		"ram_launcher":
+			var v := KitArt.ramp("violet")
+			g.rect(x, y + 1, w + 1, 6, k).rect(x + 1, y + 2, 3, 4, Color.WHITE if hot else v[3]).rect(x + 2, y + 3, 1, 2, KitArt.c("lime", 4))
+		"glitch_gun":
+			var m := KitArt.ramp("magenta")
+			g.rect(x, y + 1, w + 1, 6, k).rect(x + 1, y + 2, 2, 2, Color.WHITE if hot else m[3]).rect(x + 1, y + 4, 2, 2, KitArt.c("lime", 3))
 		_:
 			var gd := KitArt.ramp("gold")
 			g.rect(x, y + 1, w + 1, 6, k).rect(x + 1, y, 2, 1, k)
@@ -837,7 +857,8 @@ static func round_buf(kind: String) -> KitBuf:
 
 ## The colour a weapon's reload ring fills with.
 static func round_color(kind: String) -> Color:
-	return KitArt.c({"shotgun": "red", "launcher": "orange", "laser": "cyan"}.get(kind, "gold"), 3)
+	return KitArt.c({"shotgun": "red", "launcher": "orange", "laser": "cyan", "packet_smg": "lime", "overflow_rail": "cyan", "firewall": "orange",
+		"bit_gun": "lime", "ram_launcher": "violet", "tesla_gun": "violet", "glitch_gun": "magenta"}.get(kind, "gold"), 3)
 
 
 const RING := 11
@@ -909,6 +930,8 @@ static func sweep_state(id: String, s: Dictionary, u: float) -> Dictionary:
 		return KitMods2.sweep(id, s, u)
 	if KitPath.has(id):
 		return KitPath.sweep(id, s, u)
+	if KitForge.has(id):
+		return KitForge.sweep(id, s, u)
 	var o := s.duplicate()
 	var up := sin(u * PI)
 	match id:

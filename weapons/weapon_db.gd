@@ -20,11 +20,16 @@ const DIR := "res://weapons/"
 const FUSION_DIR := "res://weapons/fusions/"
 const ITEM_DIR := "res://weapons/items/"
 const EVO_DIR := "res://weapons/evolutions/"
+## M77 (the Game Card run's own guns: three epics and the legendary fused guns, CardGuns): they
+## load into their own list (card_guns()); get_weapon() / has() resolve them, all() / ids() stay
+## the base weapons, so the older paths never see them.
+const CARD_DIR := "res://weapons/card/"
 
 static var _by_id := {}
 static var _all: Array[WeaponDef] = []
 static var _fusions: Array[WeaponDef] = []
 static var _evolutions: Array[WeaponDef] = []
+static var _card: Array[WeaponDef] = []
 static var _items: Array[ItemDef] = []
 static var _item_by_id := {}
 static var _loaded := false
@@ -86,6 +91,12 @@ static func fusion_problems() -> Array[String]:
 				if j < f.inherits.size() and (mech.size() <= k or mech[k] != f.inherits[j]):
 					out.append("fusion %s: %s is not %s's rank-%d mechanic" % [f.id, f.inherits[j], p.id, 2 + 2 * k])
 	return out
+
+
+## M77: the card run's own guns, sorted by id.
+static func card_guns() -> Array[WeaponDef]:
+	_load()
+	return _card.duplicate()
 
 
 ## M50.4c1: the evolved weapons, sorted by id (built or not).
@@ -214,6 +225,9 @@ static func _load() -> void:
 	_load_dir(DIR, _all)
 	_load_dir(FUSION_DIR, _fusions)
 	_load_dir(EVO_DIR, _evolutions)
+	_card.clear()
+	_load_dir(CARD_DIR, _card)
+	_card.sort_custom(func(a: WeaponDef, b: WeaponDef) -> bool: return String(a.id) < String(b.id))
 	_load_items()
 	_all.sort_custom(func(a: WeaponDef, b: WeaponDef) -> bool: return String(a.id) < String(b.id))
 	_fusions.sort_custom(func(a: WeaponDef, b: WeaponDef) -> bool: return String(a.id) < String(b.id))

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeaponDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"overflow_rail"
+title = "Overflow railgun"
+mode = &"aimed"
+cooldown = 0.25
+damage = 4.0
+pellets = 1
+spread_deg = 0.0
+pierce = 99
+bounces = 0
+speed = 3200.0
+lifetime = 0.5
+size = 1.6
+blast_radius = 0.0
+rarity = &"epic"
+pitch = "Hold to charge, release: a rail through everything in line."
+card_text = PackedStringArray("Overflow railgun: Hold to charge, release: a rail through everything in line.")
