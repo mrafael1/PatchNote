@@ -157,7 +157,10 @@ func entry_world() -> Vector2:
 
 
 ## The room's bodies: the wall of machines, the room's three open sides, the upgrade machine
-## (down to its base, so nobody walks behind it). On the world layer: shots stop on them too.
+## (from just under its top to its base). On the world layer: shots stop on them too.
+## M74d: the machine's body used to start at the wall (WALL_H - 4), which sealed the strip
+## under the DEPLOY plate (the plate is above the machine): no player could reach it. The
+## machine now stands KitTerm.LANE under the wall with a walkway between the two.
 func _build_walls() -> void:
 	if _walls != null:
 		_walls.queue_free()
@@ -169,7 +172,7 @@ func _build_walls() -> void:
 	var h := float(size.y)
 	var m := Rect2(KitTerm.machine_rect(size.x))
 	for r: Rect2 in [Rect2(-16, -16, w + 32, KitTerm.WALL_H + 16), Rect2(-16, 0, 16, h), Rect2(w, 0, 16, h), Rect2(0, h - 8, w, 24),
-			Rect2(m.position.x, KitTerm.WALL_H - 4, m.size.x, m.end.y - 8 - KitTerm.WALL_H)]:
+			Rect2(m.position.x, m.position.y + 2, m.size.x, m.size.y - 10)]:
 		var body := StaticBody2D.new()
 		body.collision_layer = Tuning.LAYER_WORLD
 		body.collision_mask = 0
@@ -307,10 +310,11 @@ func interact() -> bool:
 
 
 ## A click at `p` (art px of the room): buys the thing under it if the player is in its reach.
+## M74d: DEPLOY takes a click from anywhere in the room (it sells nothing).
 func click(p: Vector2) -> bool:
 	for i in count():
 		if item_rect(i).has_point(p):
-			if reach_of(i) == INF:
+			if reach_of(i) == INF and i != deploy_index():
 				return false
 			return buy(i)
 	return false
@@ -416,11 +420,17 @@ func _deploy() -> bool:
 	var now := Time.get_ticks_msec()
 	if not game.drops_in(CardGame.TERMINAL_ROOM).is_empty() and now - _ask_at > ASK_MS:
 		_ask_at = now
-		game.perch.say("A CHIP IS STILL ON THE FLOOR.", KitArt.BLOB_SURPRISED)
+		game.perch.say("A CHIP IS ON THE FLOOR! AGAIN TO GO.", KitArt.BLOB_SURPRISED)
+		queue_redraw()
 		return false
 	cancel()
 	deployed.emit()
 	return true
+
+
+## M74d: DEPLOY was pressed with a chip on the floor: the plate blinks red until ASK_MS ran out.
+func asking() -> bool:
+	return is_open and Time.get_ticks_msec() - _ask_at <= ASK_MS
 
 
 ## The bits fly from the count to item `i`.
@@ -659,7 +669,8 @@ func _draw() -> void:
 		minus = Tuning.card_term_up_pick_price if bought.size() > 0 and String(bought.back()).begins_with("upgrade") and flashing.get("pulled", true) == false else 0
 	var st := {"bits": game.bits, "deny": denied(), "minus": minus, "hearts": int(heal["hearts"]), "max": int(heal["max"]), "weapons": weapons,
 		"heal": {"price": Tuning.card_term_heal_price, "can": bool(heal["can"]), "full": int(heal["price"]) < 0},
-		"module": module_state(), "stage_no": stage_no, "last": stage_no >= Tuning.card_stages, "near": _near_name()}
+		"module": module_state(), "stage_no": stage_no, "last": stage_no >= Tuning.card_stages, "near": _near_name(),
+		"ask": (1 if plain else int(k % 4 < 2)) if asking() else -1}
 	var key_s := str(st) + str(size)
 	if key_s != _wall_key or _wall_tex == null:
 		_wall_key = key_s

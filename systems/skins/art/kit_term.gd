@@ -13,6 +13,7 @@ extends RefCounted
 const WALL_H := 132        ## the wall of machines; the floor starts under it
 const REF_W := 432         ## the mockup's view width
 const MACHINE := Vector2i(154, 108)
+const LANE := 26           ## M74d: the walkway between the wall and the machine's top
 const MACHINE_PAD := Vector2i(10, 9)   ## the machine buffer's margin (its chute on the left, its mark on top)
 const STATION := Vector2i(92, 92)
 const PLATE := Vector2i(94, 92)
@@ -67,9 +68,10 @@ static func deploy_rect(w: int) -> Rect2i:
 	return Rect2i(plate_at(w), PLATE)
 
 
-## The upgrade machine's body (its top-left; MACHINE big).
+## The upgrade machine's body (its top-left; MACHINE big). M74d: it stands LANE under the wall,
+## so the player walks between the two to the DEPLOY plate (the plate is above the machine).
 static func machine_at(w: int) -> Vector2i:
-	return Vector2i(w - 156, WALL_H + 14)
+	return Vector2i(w - 156, WALL_H + LANE)
 
 
 static func machine_rect(w: int) -> Rect2i:
@@ -332,11 +334,17 @@ static func wall(w: int, st: Dictionary) -> KitBuf:
 		var sp := KitArt.sprite(foes[i], 0)
 		var fx := px + 47 if last else px + 24 + i * 23
 		g.blit(sp, fx - sp.w / 2, py + 54 - sp.h)
-	var lime := KitArt.ramp("lime")
+	# M74d: "ask" (a chip is still on the floor; -1 none): the button blinks red (phase 1) and
+	# the brackets turn red; under reduce_flashing the game passes a steady 1.
+	var ask := int(st.get("ask", -1))
+	var lime := KitArt.ramp("red") if ask == 1 else KitArt.ramp("lime")
 	g.rect(px + 9, py + 64, 76, 19, k).rect(px + 10, py + 65, 74, 17, lime[1]).rect(px + 10, py + 65, 74, 1, lime[4]).rect(px + 10, py + 80, 74, 2, lime[0])
-	KitArt.text(g, "DEPLOY", px + 42 - KitArt.text_width("DEPLOY", true) / 2, py + 69, k, true)
-	chev2(g, px + 72, py + 71, k)
-	if near == "deploy":
+	var ink := Color.WHITE if ask == 1 else k
+	KitArt.text(g, "DEPLOY", px + 42 - KitArt.text_width("DEPLOY", true) / 2, py + 69, ink, true)
+	chev2(g, px + 72, py + 71, ink)
+	if ask >= 0:
+		brackets(g, Rect2i(px - 1, py - 1, PLATE.x + 2, PLATE.y + 2), KitArt.c("red", 3))
+	elif near == "deploy":
 		brackets(g, Rect2i(px - 1, py - 1, PLATE.x + 2, PLATE.y + 2), Color.WHITE)
 	return g
 

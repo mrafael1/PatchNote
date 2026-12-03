@@ -442,3 +442,11 @@ var card_mod_mag_gold := 1.0
 var card_cache_size := Vector2(48, 36)   # the data cache's body, world px (it blocks the player and shots)
 var card_term_up_random_price := 100 # ...upgrade a random slotted module
 var card_term_up_pick_price := 250   # ...upgrade a slotted module you choose
+# M74d (owner playtest): the acquiring plate stays readable (presentation; real seconds).
+var card_install_hold := 1.25        # the whole plate (title and hints) holds this long before it breaks up
+var card_install_plain := 2.0        # under reduce_flashing: the plate just shows this long
+var card_install_slow := 0.25        # at the slot, the game runs at this speed...
+var card_install_slow_s := 0.35      # ...this long (real seconds; never in the armory, never under reduce_flashing)
+var card_install_ease_s := 0.25      # ...then eases back to full speed over this
+# M74d: hovering a module unit on the tower shows its plate; it lingers this long after the mouse leaves.
+var card_hover_linger := 0.25

@@ -40,6 +40,7 @@ const PICKUP_SCENE := preload("res://entities/pickup.tscn")
 const DOOR := &"door"
 const END := &"end"
 const HITSTOP := &"card_install"      ## the install's hit-stop (a RunState time factor, 3 frames)
+const INSTALL_SLOW := &"card_install_slow"   ## M74d: the slow-down after it (a RunState time factor)
 const BIT := &"bit"                    ## a bit pickup's id (a Level-up gem has none)
 const MUZZLE := 27.0                   ## world px from the player's middle to the gun's tip
 const KEY := &"keycard"                ## the key card pickup's id
@@ -113,6 +114,9 @@ var key_spot := Vector2.ZERO           ## where the card lies while it is on the
 var station: CardStation
 var terminal: CardTerminal
 var install_fx: InstallFx      ## M74b: the last acquiring effect (null: none yet)
+var hover_fx: InstallFx        ## M74d: the plate of the module unit under the mouse (null: none)
+var _slow_from := -1           ## M74d: msec the install's slow-down started (-1: none)
+var _mouse_ui := Vector2.INF   ## M74d: the mouse on the art frame (INF: never seen)
 var boss: Node                         ## the boss while it lives
 var boss_dead := false
 var reward := ""                       ## the boss's module ("" before it is drawn)
@@ -207,6 +211,7 @@ func _exit_tree() -> void:
 	RunState.clear_time_factor(&"card_slow")
 	RunState.clear_time_factor(&"card_antic")
 	RunState.clear_time_factor(HITSTOP)
+	RunState.clear_time_factor(INSTALL_SLOW)
 	RunState.world = null
 	if _made_interact and InputMap.has_action(&"interact"):
 		InputMap.erase_action(&"interact")
@@ -649,6 +654,8 @@ func _process(delta: float) -> void:
 	if _hitstop_until > 0 and Time.get_ticks_msec() >= _hitstop_until:
 		_hitstop_until = 0
 		RunState.clear_time_factor(HITSTOP)
+	_ease_install_slow()
+	update_hover()
 	camera.offset = Vector2(0, WORLD_PX) if Time.get_ticks_msec() < _kick_until else Vector2.ZERO
 
 
@@ -864,6 +871,19 @@ func chip_at() -> Vector2:
 	return offer_view.position + Vector2(-KitCard.CHIP.x / 2.0, offer_view.chip_top)
 
 
+## M74d: the install's slow-down: Tuning.card_install_slow for card_install_slow_s (real
+## seconds), then eased back to full speed over card_install_ease_s.
+func _ease_install_slow() -> void:
+	if _slow_from < 0:
+		return
+	var a := (Time.get_ticks_msec() - _slow_from) / 1000.0 - Tuning.card_install_slow_s
+	if a >= Tuning.card_install_ease_s or ended != &"" or terminal.is_open:
+		_slow_from = -1
+		RunState.clear_time_factor(INSTALL_SLOW)
+	elif a > 0.0:
+		RunState.set_time_factor(INSTALL_SLOW, lerpf(Tuning.card_install_slow, 1.0, smoothstep(0.0, 1.0, a / Tuning.card_install_ease_s)))
+
+
 ## M74b: a module went into bay `index` (any way in): its acquiring effect, the install plate by
 ## the bay and its hint in the room. One at a time: a newer one replaces it.
 func _on_slotted(index: int, id: String) -> void:
@@ -874,7 +894,43 @@ func _on_slotted(index: int, id: String) -> void:
 	install_fx.id = id
 	install_fx.bay = index
 	install_fx.game = self
+	var m := card.at(index)
+	install_fx.state = m.state if m != null else -1
 	_ui.add_child(install_fx)
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_mouse_ui = ((event as InputEventMouse).position - _ui.position) / k
+
+
+## M74d: the module unit under the mouse shows its plate beside its bay (whole at once, its
+## state, its icon row; no room hint, no slow-down), held while the mouse stays, gone shortly
+## after it leaves. None while a chip is dragged or a panel is open.
+func update_hover() -> void:
+	var bay := tower.bay_at(_mouse_ui) if _mouse_ui != Vector2.INF and is_instance_valid(tower) else -1
+	var m := card.at(bay) if bay >= 0 else null
+	if m == null or terminal.drag_active() or bay == tower.hold_bay or panels.mode != &"" or ended != &"" \
+			or (is_instance_valid(install_fx) and install_fx.bay == bay and not install_fx.done()):
+		if is_instance_valid(hover_fx):
+			if terminal.drag_active() or (m == null and bay >= 0):
+				hover_fx.queue_free()   # dragging, or the chip left: no linger
+				hover_fx = null
+			else:
+				hover_fx.release()
+		return
+	if is_instance_valid(hover_fx) and hover_fx.bay == bay and hover_fx.id == m.id and hover_fx.state == m.state and hover_fx.held:
+		return
+	if is_instance_valid(hover_fx):
+		hover_fx.queue_free()
+	hover_fx = InstallFx.new()
+	hover_fx.name = "HoverFx"
+	hover_fx.hover = true
+	hover_fx.id = m.id
+	hover_fx.bay = bay
+	hover_fx.state = m.state
+	hover_fx.game = self
+	_ui.add_child(hover_fx)
 
 
 ## M71b.2: a chip snapped into its bay (Tower.seated): the hit that sells it. Three frames of
@@ -889,6 +945,11 @@ func _on_seated(_index: int, id: String) -> void:
 	_kick_until = now + 60
 	_hitstop_until = now + 50
 	RunState.set_time_factor(HITSTOP, 0.05)
+	# M74d: then a short controlled slow-down while the plate types its title (not in the
+	# armory: nothing fights there).
+	if not terminal.is_open:
+		_slow_from = now
+		RunState.set_time_factor(INSTALL_SLOW, Tuning.card_install_slow)
 	var kit := player.get_node_or_null(^"Kit") as KitActor if is_instance_valid(player) else null
 	if kit != null:
 		kit.flash_ring(CardModules.tag_of(id))

@@ -10,10 +10,16 @@ extends Node2D
 ## the chip seats; nothing pauses and the room's middle stays clear. Under reduce_flashing the
 ## plate just appears and goes (no typing, no break-up) and the room shows nothing.
 ## On the machine's art layer (art px of the frame). Presentation only: it reads the run.
+## M74d (owner playtest): the plate stays readable, about two seconds in all: it types as before,
+## then holds whole (Tuning.card_install_hold), then breaks up; the room's hint keeps the old
+## 8 fps timeline. Under reduce_flashing it just shows for Tuning.card_install_plain. The plate
+## shows the module's state (V0.1 / 1.0 / OC). `hover`: the plate of a module unit under the
+## mouse (whole at once, no hint, held while `held`, gone Tuning.card_hover_linger after).
 
 const TICK := 0.125          ## the mockup's 8 fps
-const TICKS := 7             ## f0 0-1, f1 2-3, f2 4-5, f3 6 (break-up)
-const PLAIN_TIME := 0.8
+const TICKS := 7             ## the room's hint: f0 0-1, f1 2-3, f2 4-5, f3 6
+const BREAK := 2             ## M74d: the plate's break-up, in ticks
+const STATE_TAGS: Array[String] = ["V0.1", "1.0", "OC"]
 const PLATE_X := 108         ## the frame's x of the plate (the tower's edge is 102)
 const INF_GRID := [".XXXX....XXXX.", "XX..XX..XX..XX", "X....XXXX....X", "XX..XX..XX..XX", ".XXXX....XXXX."]
 const HOURGLASS := ["XXXXXXX", ".XoooX.", "..XoX..", "...X...", "..XoX..", ".XoooX.", "XXXXXXX"]
@@ -27,7 +33,11 @@ var game: CardGame
 var plain := false
 var delay := Tower.FLY       ## the chip seats first
 var time_shift := 0          ## msec (tests)
+var state := -1              ## M74d: the module's state on the plate (-1: none)
+var hover := false           ## M74d: the plate of the unit under the mouse
+var held := true             ## ...while the mouse is on it
 var _t0 := 0
+var _left_at := 0
 
 
 func _ready() -> void:
@@ -36,7 +46,9 @@ func _ready() -> void:
 	z_index = 4
 	_t0 = Time.get_ticks_msec()
 	plain = SaveGame.reduce_flashing()
-	if plain:
+	if hover:
+		delay = 0.0
+	elif plain:
 		delay = Tower.PLAIN_FLY
 
 
@@ -47,28 +59,45 @@ func age() -> float:
 
 ## How long the effect lasts once the chip has seated.
 func duration() -> float:
-	return PLAIN_TIME if plain else TICK * TICKS
+	return Tuning.card_install_plain if plain else TICK * (4 + BREAK) + Tuning.card_install_hold
+
+
+## M74d: the mouse left a hover plate: it goes Tuning.card_hover_linger later.
+func release() -> void:
+	if held:
+		held = false
+		_left_at = Time.get_ticks_msec() + time_shift
 
 
 func done() -> bool:
+	if hover:
+		return not held and (Time.get_ticks_msec() + time_shift - _left_at) / 1000.0 >= Tuning.card_hover_linger
 	return age() >= duration()
 
 
-## The mockup's tick (0..6) and frame: 0 the plate opens, 1 the name types, 2 whole with its
-## hints, 3 it breaks up. -1 before the chip seats or after the end.
-func tick() -> int:
+## The plate's frame: 0 it opens, 1 the name types, 2 whole with its hints (held), 3 it breaks
+## up. -1 before the chip seats or after the end.
+func frame() -> int:
+	if hover:
+		return -1 if done() else 2
 	var a := age()
 	if a < 0.0 or a >= duration():
 		return -1
-	return mini(int(a / TICK), TICKS - 1)
-
-
-func frame() -> int:
 	if plain:
-		return 2 if tick() >= 0 else -1
-	var u := tick()
-	if u < 0:
+		return 2
+	if a < TICK * 2:
+		return 0
+	if a < TICK * 4:
+		return 1
+	return 2 if a < duration() - TICK * BREAK else 3
+
+
+## The room hint's frame on the mockup's 8 fps timeline (0..3; -1 none).
+func hint_frame() -> int:
+	var a := age()
+	if hover or plain or a < 0.0 or a >= TICK * TICKS:
 		return -1
+	var u := int(a / TICK)
 	return 0 if u < 2 else (1 if u < 4 else (2 if u < 6 else 3))
 
 
@@ -85,7 +114,7 @@ func typed() -> String:
 
 ## True when the room shows this module's hint now (never under reduce_flashing).
 func hint_shown() -> bool:
-	return not plain and frame() >= 0 and id in ROOM_HINTS and _hint_at() != Vector2.INF
+	return hint_frame() >= 0 and id in ROOM_HINTS and _hint_at() != Vector2.INF
 
 
 func _process(_delta: float) -> void:
@@ -108,8 +137,9 @@ func _draw() -> void:
 	draw_rect(Rect2(102, y + 5, 6, 5), r[2])
 	draw_rect(Rect2(102, y + 5, 6, 1), r[4])
 	var pid := id
-	var cursor := f < 3 and (f < 2 or k % 2 == 0)
-	var plate := KitArt.tex_of("iplate|%s|%d|%d" % [pid, f, int(cursor)], func() -> KitBuf: return InstallFx.plate_buf(pid, f, cursor))
+	var cursor := f < 3 and (f < 2 or k % 2 == 0) and not hover
+	var st := state
+	var plate := KitArt.tex_of("iplate|%s|%d|%d|%d" % [pid, f, int(cursor), st], func() -> KitBuf: return InstallFx.plate_buf(pid, f, cursor, st))
 	if f < 3:
 		draw_texture(plate, Vector2(PLATE_X, y))
 	else:
@@ -117,17 +147,20 @@ func _draw() -> void:
 			if (j + (k >> 1)) % 2:
 				draw_texture_rect_region(plate, Rect2(PLATE_X, y + j, plate.get_width(), 1), Rect2(0, j, plate.get_width(), 1))
 	if hint_shown():
-		_draw_hint(f, k)
+		_draw_hint(hint_frame(), k)
 
 
 # --- the plate ---------------------------------------------------------------------------------
 
 ## The plate at frame `f` (0..3): a dark terminal tag in its tag's colour, "> " and the typed
-## name, a cursor while it types, the icon row from frame 2 (the mockup's plate()).
-static func plate_buf(id: String, f: int, cursor: bool) -> KitBuf:
+## name, a cursor while it types, the icon row from frame 2 (the mockup's plate()). M74d:
+## `state` (0..2; -1 none) shows as a tag at the title row's end from frame 1.
+static func plate_buf(id: String, f: int, cursor: bool, state := -1) -> KitBuf:
 	var r := KitCard.tag_ramp(CardModules.tag_of(id))
 	var name := CardModules.title_of(id).to_upper()
-	var w := 24 if f == 0 else maxi(KitArt.text_width(name) + 26, 66)
+	var tag: String = STATE_TAGS[state] if state >= 0 and state < STATE_TAGS.size() and f >= 1 else ""
+	var tag_w := KitArt.text_width(tag) + 4 if tag != "" else 0
+	var w := 24 if f == 0 else maxi(KitArt.text_width(name) + 26 + (tag_w + 4 if tag != "" else 0), 66)
 	var h := 31 if f >= 2 else 15
 	var n := 0 if f == 0 else (ceili(name.length() * 0.55) if f == 1 else name.length())
 	var shown := name.substr(0, n)
@@ -145,6 +178,10 @@ static func plate_buf(id: String, f: int, cursor: bool) -> KitBuf:
 		g.rect(13 + (KitArt.text_width(shown) + 2 if n > 0 else 0), 4, 4, 7, m[3])
 	elif f < 3:
 		g.rect(13 + (KitArt.text_width(shown) + 2 if n > 0 else 0), 4, 4, 7, m[1])
+	if tag != "":
+		var tc: Color = [KitArt.c("bone", 3), m[3], KitArt.c("gold", 4)][state]
+		g.rect(w - tag_w - 4, 2, tag_w, 11, k).rect(w - tag_w - 3, 3, tag_w - 2, 9, KitArt.c("ink", 1))
+		KitArt.text(g, tag, w - tag_w - 2, 4, tc)
 	if f >= 2:
 		g.rect(5, 14, w - 7, 1, m[0])
 		hints(g, id, 9, 17)
