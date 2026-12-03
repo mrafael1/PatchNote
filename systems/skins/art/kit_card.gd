@@ -20,19 +20,19 @@ const SKULL := [".WWWWWWW.", "WWWWWWWWW", "WkkWWWkkW", "WkkWWWkkW", "WWWWkWWWW",
 const ICONS := {
 	"booster": ["", "....XXXXXXXX", "...wXxXxXxXxo", "...wXXXXXXXXo", "...wXXXWWXXXo", "...wXXXWWXXXo", "...wXWWWWWWXo", "...wXWWWWWWXo",
 		"...wXXXWWXXXo", "...wXXXWWXXXo", "...wXXXXXXXXo", "...wXXXXXXXXo", "...wXxXxXxXxo", "....oooooooo"],
-	"level_up": ["", ".......WW", "......WwwW", ".....WwXXwW", "....WwXooXwW", "...WwXo..oXwW", "...XXo.WW.oXX", "...oo.WwwW.oo",
+	"level_up": [".......WW", "......WwwW", ".....WwXXwW", "....WwXooXwW", "...WwXo..oXwW", "...XXo.WW.oXX", "...oo.WwwW.oo",
 		".....WwXXwW", "....WwXooXwW", "...WwXo..oXwW", "...XXo....oXX", "...oo......oo", "", "...XXXXXXXXXX"],
 	"time_reload": ["", ".....XXXXXX", "....XX....XX.W", "...XX......WWW", "...X......WWWW", "..XX...ww", "..XX..wWWw", "..XX..wWWw",
 		"..XX..XXXX", "..XX..XXXX..XX", "...X..oooo..X", "...XX......XX", "....XX....XX", ".....XXXXXX"],
 	"slow_motion": ["", "...XXXXXXXXXX", "...oXXXXXXXXo", "....XwwwwwwX", "....XwWWWWwX", ".....XWWWWX", "......XWWX", ".......XX",
 		"......X.WX", ".....X..W.X", "....X...W..X", "....X..WWW.X", "...oXWWWWWWXo", "...XXXXXXXXXX"],
-	"anticipation": ["", "", ".....XXXXXX", "...XXwwwwwwXX", "..XwwwXXXXwwwX", ".XwwwXXkkXXwwwX", ".XwwwXkWkXXwwwX", ".XwwwXXkkXXwwwX",
+	"anticipation": ["", ".....XXXXXX", "...XXwwwwwwXX", "..XwwwXXXXwwwX", ".XwwwXXkkXXwwwX", ".XwwwXkWkXXwwwX", ".XwwwXXkkXXwwwX",
 		"..XwwwXXXXwwwX", "...XXwwwwwwXX", ".....XXXXXX", "", ".W..W..W..W..WW", ".............WW"],
 	# M74.
 	"infinite_ammo": ["", "", "..XXXX....XXXX", ".XX..XX..XX..XX", ".X....XWWX....X", ".X....XWWX....X", ".XX..XX..XX..XX", "..XXXX....XXXX",
 		"", "", "..wX.wX.wX.wX", "..XX.XX.XX.XX", "..oo.oo.oo.oo"],
-	"lucky_7": ["", "..XXXXXXXXXX", "..XwwwwwwwwX..W", "..XXXXXXXwwX.WWW", ".........XwX..W", "........XwX", ".......XwX", "......XwX",
-		".....XwX", ".....XwX", ".....XwX", ".....XXX", "", "..W"],
+	"lucky_7": ["", ".XXXXXXXXXX", ".XwwwwwwwwX..W", ".XXXXXXXwwX.WWW", "........XwX..W", ".......XwX", "......XwX", ".....XwX",
+		"....XwX", "....XwX", "....XwX", "....XXX", "", ".W"],
 }
 ## M74: the infinity mark (11 x 5 cells) and the prototype tape's 3 x 5 letters.
 const INFINITY := [".XXX...XXX.", "X...X.X...X", "X....X....X", "X...X.X...X", ".XXX...XXX."]

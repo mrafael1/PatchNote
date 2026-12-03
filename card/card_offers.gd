@@ -7,13 +7,15 @@ extends RefCounted
 ## time; a slow clear: more firepower). The flavour (plain, "untested", reactive) is in the
 ## line only: no risk is attached yet.
 
-## One short line as the mascot hops in (M71b.1: the chip and the key say the rest).
-const REACT_HITS := "This helps."
-const REACT_SLOW := "More firepower?"
-const REACT_TIME := "Too fast?"
-const FULL := "Card's full. Which one goes?"
-const PLAIN := "Try this?"
-const UNTESTED := "Untested build."
+## One short line the mascot says from its ledge as it throws the chip (M74f / M75; M71b.1: the
+## chip and the key say the rest).
+## M77b: in capitals, as every other line the mascot says in the run.
+const REACT_HITS := "THIS HELPS."
+const REACT_SLOW := "MORE FIREPOWER?"
+const REACT_TIME := "TOO FAST?"
+const FULL := "CARD'S FULL. WHICH ONE GOES?"
+const PLAIN := "TRY THIS?"
+const UNTESTED := "UNTESTED BUILD."
 
 var cleared := 0             ## rooms cleared this run
 var made: Array[String] = [] ## every module offered, in order

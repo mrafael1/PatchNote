@@ -41,6 +41,11 @@ func on_eject() -> void:
 	_dasher = null
 	_trail_left = 0.0
 	_apply_reload(false)
+	# M77b: its extra stops with it, so the evolved module's EVOLVED tab goes too (it stayed on the
+	# widget; a re-slotted Evolve then evolved a second module and two tabs showed).
+	var m := game.card.module(evolved_module) if evolved_module != "" else null
+	if m != null and m.has_meta(&"card_evolved"):
+		m.remove_meta(&"card_evolved")
 
 
 func on_state_changed() -> void:
@@ -129,8 +134,10 @@ func _check_module() -> void:
 	var m := game.card.module(pick)
 	evolved_module = pick
 	m.set_meta(&"card_evolved", true)
-	if m.tag == "FORGE" and not _heart_given:
+	# M77b: the FORGE heart is once a run (kept on the game: an eject and re-slot gave another).
+	if m.tag == "FORGE" and not _heart_given and not game.has_meta(&"card_evo_heart"):
 		_heart_given = true
+		game.set_meta(&"card_evo_heart", true)
 		game.gain_heart()
 	game.tower.state_flash(m.slot)
 	game.sound.play(&"level_sting")

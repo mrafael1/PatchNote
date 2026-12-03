@@ -21,6 +21,7 @@ var word := ""               ## M77: a word instead of "LVL UP" ("FUSED", "EVOLV
 var word_ramp := "magenta"
 var time_shift := 0          ## msec (tests)
 var plain := false
+var delay := 0.0             ## M77b: seconds it waits, hidden, for the beat before it (CardGame.level_beat)
 var _t0 := 0
 
 
@@ -34,7 +35,12 @@ func _ready() -> void:
 
 
 func since() -> float:
-	return (Time.get_ticks_msec() + time_shift - _t0) / 1000.0
+	return (Time.get_ticks_msec() + time_shift - _t0) / 1000.0 - delay
+
+
+## M77b: seconds until this beat's text starts to fade (a beat after it starts then).
+func left_to_fade() -> float:
+	return maxf(0.0, life() - 0.3 - since())
 
 
 ## The text's offset over the player's middle now (art px; its bottom centre).
@@ -50,11 +56,11 @@ func alpha() -> float:
 
 
 func ring_shown() -> bool:
-	return not plain and since() < RING
+	return not plain and since() >= 0.0 and since() < RING
 
 
 func sparks_shown() -> bool:
-	return not plain and since() < SPARKS + 0.25
+	return not plain and since() >= 0.0 and since() < SPARKS + 0.25
 
 
 func _follow() -> void:
@@ -75,10 +81,20 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 
+## M77: a word beat's text ("FUSED", "EVOLVED") in ramp `wr`.
+## M77b: drawn as "LVL UP" is (the light tone on the ramp's dark shadow, outlined), so the
+## siblings read as one family (it was a pale word on a flat ink shadow).
+static func word_buf(wd: String, wr: String) -> KitBuf:
+	return KitArt.text_buf(wd, KitArt.c(wr, 4), false, null, KitArt.c(wr, 1)).outlined(KitArt.ink())
+
+
 func _draw() -> void:
 	var t := since()
-	var gd := KitArt.ramp("gold")
-	var o := KitArt.ramp("orange")
+	if t < 0.0:
+		return   # M77b: waiting for the beat before it
+	# M77b: a word beat (FUSED, EVOLVED) rings and sparkles in its own colour; gold stays the level's.
+	var gd := KitArt.ramp("gold") if word == "" else KitArt.ramp(word_ramp)
+	var o := KitArt.ramp("orange") if word == "" else KitArt.ramp(word_ramp)
 	if ring_shown():
 		# A ring rising from the feet up the body, opening as it goes (wider than the dash ring).
 		var u := t / RING
@@ -106,8 +122,7 @@ func _draw() -> void:
 	if word != "":
 		var wd := word
 		var wr := word_ramp
-		tex = KitArt.tex_of("beatword|%s|%s" % [wd, wr], func() -> KitBuf:
-			return KitArt.text_buf(wd, KitArt.c(wr, 4), false, Color.WHITE, KitArt.ink()).outlined(KitArt.ink()))
+		tex = KitArt.tex_of("beatword|%s|%s" % [wd, wr], func() -> KitBuf: return word_buf(wd, wr))
 	var at := text_at()
 	var top := (at - Vector2(tex.get_width() / 2.0, tex.get_height())).round()
 	draw_texture(tex, top, Color(1, 1, 1, alpha()))

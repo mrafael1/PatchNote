@@ -1,4 +1,16 @@
-# Next playtest: M77, weapons: rarity, three epics, Fusion and Evolve (PLAN 6.104)
+# Next playtest: M77b, the polish review (PLAN 6.105)
+
+Nothing new to learn: the same run, tidied. Straight in: `godot --path . -- --inert-save --modules=level_up:2,evolve:2,fusion:1,crates:2`.
+
+- **Icons:** Fusion, Lucky 7, Auto-fire, Level-up and Anticipation sit in the middle of their window now (one px off before).
+- **Beats in a row:** a level that takes a gun to the cap with Evolve slotted shows LVL UP (or MAX), then EVOLVED, one after the other (they were drawn on top of each other). FUSED and EVOLVED look like LVL UP now (same shadow), with a magenta / lime ring instead of gold.
+- **Evolve:** the widget's EVO sits in its own plate when full (the bar ran through it); the EVOLVED tab on an evolved module shows the whole word, and it goes away when Evolve is ejected.
+- **Crate buffs** under the hearts have a dark plate (they sat on the orange wall rail).
+- **The mascot** says its offers in capitals like everything else ("TRY THIS?").
+
+One-liners (PLAN 9, M77b): danger as gold stars (Mutation) and red bars (Path, door plates): one look? The 7 on Gold's and Lucky 7's icons? "your call." in lowercase on the route screen? "UNTESTED BUILD." with no risk: drop it? Fusing drops the parents' evolutions: fine? The short slow-down when a module seats: keep?
+
+# Earlier: M77, weapons: rarity, three epics, Fusion and Evolve (PLAN 6.104)
 
 Straight in: `godot --path . -- --inert-save --modules=level_up:2,fusion:1,evolve:1`. `fusion:0` / `evolve:0` for the prototypes, `:2` for overclocked; add `lucky_7:2` to see the luck on the draws. **F1** / **F2** work as before.
 

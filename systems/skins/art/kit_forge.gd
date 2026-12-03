@@ -7,9 +7,9 @@ extends RefCounted
 
 const IDS: Array[String] = ["evolve", "fusion"]
 ## Two guns (rings) whose lines meet in one bright gem.
-const FUSION := ["", "..XX......XX...", ".XooX....XooX..", ".XooX....XooX..", "..XX......XX...", "...X......X....",
-	"....X....X.....", ".....X..X......", "......XX.......", ".....XwwX......", "....XwWWwX.....", "....XwWWwX.....",
-	".....XwwX......", "......XX......."]
+const FUSION := ["", "...XX......XX...", "..XooX....XooX..", "..XooX....XooX..", "...XX......XX...", "....X......X....",
+	".....X....X.....", "......X..X......", ".......XX.......", "......XwwX......", ".....XwWWwX.....", ".....XwWWwX.....",
+	"......XwwX......", ".......XX......."]
 ## An arrow rising out of a base, two sparks beside it.
 const EVOLVE := ["", ".......W.......", "......XWX......", ".....XXwXX.....", "....XXXwXXX....", "...XXXXwXXXX...", "......XwX......",
 	"......XwX......", "..o...XwX...o..", ".ooo..XwX..ooo.", "..o...XwX...o..", "......XXX......", ".....XXXXX.....",
@@ -106,10 +106,14 @@ static func _evolve(g: KitBuf, s: Dictionary, t: float) -> void:
 	g.rect(28, 12, 6, 1, ac).put(33, 11, ac).put(33, 13, ac).put(32, 10, ac).put(32, 14, ac)
 	# The rank bar to the cap.
 	var frac := clampf(float(s.get("frac", 0.0)), 0.0, 1.0)
-	g.rect(6, 23, 52, 5, k).rect(7, 24, 50, 3, KitArt.c("ink", 2))
-	g.rect(7, 24, roundi(50 * frac), 3, r[3] if frac < 1.0 else KitArt.c("magenta", 3))
 	if frac >= 1.0 or done:
-		KitArt.text(g, "EVO", 22, 21, Color.WHITE)
+		# M77b: full, the bar becomes a plate the word sits in (the word used to be drawn across
+		# the 3 px bar, so the bar ran through its letters).
+		g.rect(6, 20, 52, 9, k).rect(7, 21, 50, 7, KitArt.c("magenta", 1)).rect(7, 21, 50, 1, KitArt.c("magenta", 2))
+		KitArt.text(g, "EVO", 32 - KitArt.text_width("EVO") / 2, 21, Color.WHITE)
+	else:
+		g.rect(6, 23, 52, 5, k).rect(7, 24, 50, 3, KitArt.c("ink", 2))
+		g.rect(7, 24, roundi(50 * frac), 3, r[3])
 	# Three lamps: the gun, the dash (1.0 and up), a module (overclocked). An unlit one the state
 	# has not reached is a plug.
 	var lamps: Array = s.get("lamps", [done, false, false])
@@ -140,11 +144,13 @@ static func fuse_prompt(result: String, cap: String, lit: bool) -> KitBuf:
 
 
 ## The "EVOLVED" tab an evolved module's widget wears (Evolve overclocked): lime on ink.
+## M77b: 11 px tall with the 7 px letters one px clear of the ink edge (at 9 px the word's top
+## row was cut off and its strokes ran into the border).
 static func evolved_tab() -> KitBuf:
 	var t := KitArt.text_buf("EVOLVED", KitArt.ink())
-	var g := KitBuf.new(t.w + 4, 9)
-	g.rect(0, 0, g.w, 9, KitArt.ink()).rect(1, 1, g.w - 2, 7, KitArt.c("lime", 4))
-	g.blit(t, 2, -1)
+	var g := KitBuf.new(t.w + 4, 11)
+	g.rect(0, 0, g.w, 11, KitArt.ink()).rect(1, 1, g.w - 2, 9, KitArt.c("lime", 4))
+	g.blit(t, 2, 2)
 	return g
 
 
