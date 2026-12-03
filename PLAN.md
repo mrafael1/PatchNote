@@ -434,6 +434,7 @@ Each is one PR and ends playable. Presentation milestones gate on "no ref change
 | M71c | **The stage's ends** | PLAN 0.16.6 / 0.16.9: a stage is 9 rooms with one elite room, one fountain and the boss room behind a locked door; the virus elite drops the boss key card (HUD slot); the restore station heals once a stage; the boss (VIRUS.EXE: two phases, four telegraphed attacks, code-drawn glitch) and its module reward; the diagnostic terminal (ranks, a heart, one module, the next stage's plate) and the end summary; minimap icons; `-- --room=`. Rank pips agree with the cap, nothing hangs under the HUD. No stage 2, shop or other modules (built: 6.92) |
 | M72 | **The card run's sound pass** | 106 synthesized sounds for the Game Card run (`SoundKit`, played by `CardSound`), a mix with rate limits, voices and a duck; no audio files, no music (built: 6.93) | test_m72 15/15 |
 | M73 | **Seven more modules, three stages** | Auto-fire, Teleport, Crates, Swarm, Champion, Locked room, Timer (13 modules); stages 2 and 3 as plain copies of stage 1; 11 new sounds (built: 6.94) | test_m73 15/15 |
+| M74 | **Module states, bullet-mod cards, the terminal's minimum** | Owner 2026-12-03: every module has three states (prototype / 1.0 / overclocked) that a chip keeps through an eject, each changing what the module does; weapons rank up through Level-up only (no panel); two new modules (Infinite ammo, Lucky 7; 15 in all) and one luck helper; the Booster deals bullet-mod cards on the floor with no pause; the cache is solid and opens with E; the terminal sells two weapons, a heart, the socket and two module upgrades; a boss gives one free upgrade (built: 6.95) | test_m74 25/25, test_m74b 10/10 |
 | M65a | **The Count, the shooter half** | the boss door after the doors chapter, the kill plate morphing into The Count, P1, the second morph (it eats the genre's piece, the frame closes in), P2 with a path attack, the fake death up to the last word; checkpoints and help; every look and FLAT. **Built: 6.86** |
 | M65b | **The Count's turns, v1.0** | `TurnBattle` in `genres/rpg/` (intent loop, commands as data, one piece per turn), each path's kit as commands, the last form beaten in turns, v1.0 ships, the turn checkpoint and help, a turn bot. **Built: 6.88** (BUILD "M65"). F1, the full finale run, is still open |
 | M66 | **Minimal** | the look and its frame (the owner approved the mockup `looks_v10/minimal.html`; built: 6.68) |
@@ -745,12 +746,14 @@ Cut: the branching campaign and its scripted sessions, the dev-session trees, HU
 
 | Tag | Module | What it does |
 |---|---|---|
-| LOOT | Booster | kills fill a gauge; packs upgrade current weapons and offer new ones |
-| LOOT | Level-up | gems, an XP bar, pick one on level (the kit draws it as FORGE: **open**) |
+| LOOT | Booster | kills fill a gauge; a pack deals bullet-mod cards on the floor (M74; it no longer gives weapons or ranks) |
+| FORGE | Level-up | gems, an XP bar; a level ranks a held gun up by itself (M74: no pick; the only source of weapon ranks) |
+| LOOT | Lucky 7 | changes the luck draws of the other modules (M74) |
 | LOOT | Crates | crates on the map give health, bits or small buffs |
 | FORGE | Fusion | merge two ranked weapons into one |
 | FORGE | Evolve | a max-rank weapon transforms |
 | CONTROL | Auto-fire | weapons fire by themselves |
+| CONTROL | Infinite ammo | no magazine, no reload (M74) |
 | CONTROL | Time-reload | timed reload; a perfect one gives hot rounds |
 | CONTROL | Quick-draw | switching weapon at the right moment fires a special shot |
 | TIME | Slow motion | replaces the dash; hold to slow time, with a meter |
@@ -759,7 +762,7 @@ Cut: the branching campaign and its scripted sessions, the dev-session trees, HU
 | MOVE | Grapple | replaces the dash; damages and grabs enemies, no pull to walls |
 | RISK | Gold | every enemy turns gold and tougher; each kill spins a reel (low rewards) |
 | RISK | Swarm | more, weaker enemies (the kit tags it CHAOS: **open**) |
-| RISK | Champion | one tougher enemy per room with a fixed reward |
+| RISK | Champion | one tougher enemy per room with a fixed reward (bits; M74) |
 | RISK | Timer | each room has a par time; beat it for a reward (the kit tags it TIME: **open**) |
 | RISK | Locked room | rooms seal until every enemy is dead; a data cache at the end |
 | MAP | Shop | a shop appears; spends bits |
@@ -794,6 +797,14 @@ Gravity is not a module: it is a boss or map event (the "bugs").
 - A 5th slot comes later, from meta progression. Meta progression itself is later.
 - The Shop is a basic in-stage shop with terminal-like upgrades.
 - The first boss is a big VIRUS with glitch effects. The last boss takes the kill count and the player's HUD elements into its strength.
+
+**0.16.13 Owner decisions (2026-12-03, built as M74: 6.95).**
+- **Module states.** A module is a PROTOTYPE, then "1.0", then OVERCLOCKED. It is always found, offered and sold as a prototype; its chip keeps its state through an eject and a re-slot. Upgrades come from the terminal and from each boss (one free, random). The per-state effects are listed in 6.95.
+- **Weapon ranks come from Level-up only.** No rank from the terminal, the Gold reel (a seven pays 77 bits), the Champion (bits) or a pack; a new weapon is rank 1. A level is no choice: no panel, no pause.
+- **Two more modules:** Infinite ammo (CONTROL) and Lucky 7 (LOOT): 23 with Flask. Every luck draw goes through one helper.
+- **The Booster deals bullet-mod cards** on the floor near the player, with no pause: pierce, ricochet, split, explosive tip, chain spark, big magazine, each silver or gold. The mods live on the weapon.
+- **The cache is solid** and opens with E from beside it.
+- **The terminal, the minimum:** two weapon offers, a heart, the module socket, "upgrade a random module" (100 bits), "upgrade a module you choose" (250 bits), DEPLOY.
 
 Hashes: the old refs (`.check/ref_*`) describe the old game and do not apply to the card run; new refs come with the first milestone that needs replay gates.
 
@@ -3915,6 +3926,48 @@ BUILD "M73". The second batch of 0.16.4's modules and the stage chain. Every num
 
 **Review.** Captures at 1920x1080 in `.check/m73/` (`tools/card_m73_shots.gd`): each module's room moment, the seven widgets on the tower, a mixed card, stage 2. Fixed from them: the teleport's landing ring hid the player (now hollow), the par clock sat on the north door (moved to the HUD row), the cache landed under the AI's offer bubble (now across the room).
 
+### 6.95 As built (M74): module states, bullet-mod cards, the terminal's minimum
+
+BUILD "M74". Owner decisions of 2026-12-03 (0.16.13). Every number is an untuned first guess (Tuning, the `card_*` block marked M74).
+
+- **States.** `CardModule.state` (0 PROTOTYPE, 1 "1.0", 2 OVERCLOCKED), `upgrade()` (false at overclocked) and the `on_state_changed()` hook; `GameCard.slot_in(id, bay, state)`, `swap(.., state)`, `out_state`, `upgrade(bay)`, `upgradable()`, `states()`. A module is made a prototype (offers, the boss's reward, the terminal's socket, F1); the chip an eject leaves on the floor carries the state and gives it back when it is re-slotted. `-- --modules=gold:2,booster:1` boots modules at a state.
+- **Looks.** The chip is drawn per state in the bay, in flight, on the floor, in the swap panel and the end summary: a prototype is a bare green dev board with a straight "V0.1" tape strip; 1.0 is the cased chip as before; overclocked adds gold pins, a hot window and heat fins. Under each bay three pips: one orange, two mint, three gold. An upgrade blinks the bay's corners and its pips and the mascot names it.
+- **What each state does** (prototype / 1.0 / overclocked):
+  - Time-reload: a perfect reload makes 2 rounds hot / the whole magazine / the magazine and a small shock wave (enemies only).
+  - Slow motion: slows time / stops time for enemies and their shots (the player keeps full speed) / a kill while it runs refunds 15% of the meter.
+  - Teleport: one charge, no blast / the blast where you left / two charges.
+  - Anticipation: attack tells / also the door signs / also a short automatic slow when an attack is about to land (6 s real-time cooldown).
+  - Auto-fire: 75% of the fire rate / full rate / the other held gun fires too at 40% of its rate.
+  - Crates: one crate a room, bits or a heart / all the crates, buffs too / a broken crate blasts the enemies near it.
+  - Gold: 22 skulls on the reel's 100 / 10 / none (the coin takes their places).
+  - Swarm: the extras as before / each extra enemy pays double bits / and pops in a small blast when it dies.
+  - Champion: bits / bits and a heart / two champions a room.
+  - Locked room: the cache holds bits / bits and a heart / also a Booster pack when Booster is slotted (10 more bits when not).
+  - Timer: a par pays 6 bits / consecutive pars multiply it (up to x4; a missed par resets) / a clear in under half the par doubles it.
+  - Level-up, Booster, Infinite ammo, Lucky 7: below.
+- **Weapon ranks.** Level-up is the only source. A level ranks a gun up at the next tick with no panel and no pause: prototype a random held gun under the cap (`pick_rng`, slots in index order), 1.0 the gun in hand (the other one when that is maxed), overclocked as 1.0 with the rank cap one higher while it is slotted. Every held gun at the cap: a heart, then +damage at 8 hearts. A pop flies from the widget to the weapon's card and the new rank cell blinks (reduce_flashing: no fly, no blink). Removed: the terminal's rank rows, the reel's rank (a seven pays 77 bits), the Champion's rank (12 bits), a pack's weapons and their "stage's rank", `CardGame.open_pick` / `open_level`, the level mode of `CardPanels`, `Tower.level_opts`, `KitCard.level_tile`.
+- **Infinite ammo** (CONTROL). No round is spent and nothing reloads (`Weapon.card_endless`); no bullet row or reload ring over the player; the weapon card's tray shows the infinity mark; R does nothing. Prototype: fire rate x0.8; 1.0: no penalty; overclocked: the rate ramps to x1.8 over 2.5 s of held fire and resets on release. With Time-reload slotted too, R is a timing ring over the player that turns once in 3 s: a press inside its gold window makes the next rounds hot (as Time-reload's state gives), outside it the turn restarts.
+- **Lucky 7** (LOOT). `CardGame.luck_roll(rng, roll, score, jackpot, dud)` is the one helper every luck draw goes through, on the stream the draw already used: Gold's reel, the Booster's silver or gold card, a crate's content, the Locked room's rich cache (all `loot_rng`). Level-up's random gun is not a luck draw. Without the module the first roll is the result. Prototype: rolled twice, the better kept; 1.0: also never the dud (no skull); overclocked: the jackpot (the first roll is still drawn, so the stream moves the same). The widget is a plain seven plate that blinks when it made a draw better; no counter.
+- **Booster.** F tears the top pack open over the player's head (a few frames, nothing stops) and its cards drop onto free floor near the player: 1 card (prototype), 2 cards of which one is taken and the other fizzles (1.0), the same with two mods a gun (overclocked). Walking onto a card puts its mod on the gun in hand; cards fizzle after 12 s or when the room is left. Mods (`CardBullets`, on `Weapon.card_mods`): pierce (+1 enemy, gold +2), ricochet (+1 wall bounce, +2), split (2 shots in a fan after 0.12 s at 60% damage, gold 3), explosive tip (a 0.9-tile blast on contact, gold 1.4), chain spark (the hit jumps to the nearest other enemy within 4 tiles for 50%, gold twice), big magazine (+50%, gold +100%). Pierce, ricochet and the blast are the projectile's own fields; split and spark are ProjectileMods. A small tile per mod sits on the weapon's tower card; replacing the weapon loses its mods; ejecting the Booster keeps them.
+- **The cache** is a StaticBody2D on the world layer (48 x 36 px): the player and shots stop on it; the E key pops over it from 76 px and E opens it. It never drops within 80 px of the player.
+- **The terminal.** Rows: two weapons (two different ones the hand does not hold, both from the one `pick_rng` draw that also picks the socket's module; 40 bits, rank 1; a full hand asks which slot it replaces and the bits go then; a sold row says SOLD), the heart (15), "upgrade a random module" (100; one `pick_rng` draw among the bays below overclocked), "upgrade a module you choose" (250; then 1-4, up / down and Enter, or a click on a bay; Esc gives it up unpaid), the socket's module (50, a prototype), DEPLOY. Keys 1-7.
+- **A boss kill** upgrades one random slotted module below overclocked (one `pick_rng` draw), free; the tower blinks that bay.
+- **Sound.** No new key: the pack is `pack_rise` + `pack_rip`, a card landing `pack_flip`, a take `pick_take`, a fizzle `pack_shake`, a level `level_sting` and `level_ok` as the rank cell lights.
+
+**Deviations.**
+- Overclocked Booster still deals "take one, the other fizzles" (the brief's "2 + two mods per gun" read as: two cards, and each gun holds two mods).
+- The Locked room's luck draw is a "rich cache" (30%: 6 more bits), since its heart is a state now and no longer a chance.
+- A crate's content is drawn when it breaks, not when the room is dealt (so Lucky 7 and the state at that moment count). A prototype shows one crate a room.
+- Time stop freezes enemies and enemy shots by switching their processing off; the boss's zones and other effects are not frozen.
+- Infinite ammo's rate is applied to each shot's own cooldown after it is fired (no weapon number changes).
+- Blast shots (the launcher, the explosive tip) do not trigger the chain spark: the spark rides the projectile's hit.
+- The mod card on the floor is a small plain card (13 x 17 art px), the overclocked chip is modest: both are first drawings, not the mockups' polish.
+- `CardPanels`' card-pick mode (`open_pick`, the pack's rise and tear) is no longer reached by the run; it is left in place (its tests still pass) for the next cleanup.
+
+**Numbers.** test_m74 25/25 and test_m74b 10/10 (new); test_m71a 16/16, test_m71b 21/21, test_m71c 27/27, test_m72 16/16, test_m73 15/15. By the owner's rule for this slice: no check.ps1, no hash gates, no full GUT. Older tests changed because what they asserted was removed: test_m71b (the pack's pick and weapon, the level's choice, the seven's rank, door signs at 1.0), test_m71c (five tests deleted: the terminal's rank rows, the pack's new weapons, the pack's replace and rank, the level's choice, the pack weapon at the stage's rank; three edited: the heal row's index, the seven's flight, the weapon rows), test_m72 (the pack and level sounds; one wait past `chip_take`'s rate limit), test_m73 (modules slotted at 1.0, the registry of 15, the Champion's bounty, the cache opened with E, crate contents drawn at the break).
+
+**Review.** Captures at 1920x1080 in `.check/m74/shots/` (`tools/card_m74_shots.gd`): the three chips and pips on the tower and on the floor, an upgrade's blink, the pack tear, two mod cards beside the player, mod tiles on the weapon cards, the level pop and the rank cell, the Infinite ammo belt with Lucky 7 and the timing ring, the cache with its E key, time stopped, the terminal's five rows, "PICK A BAY" and the upgraded chip. Changed from them: the cards land a little farther from the player (84 px, they sat against it).
+
 ## 7. What v9 must answer (M43 report, G14a, G14b, G14)
 **Asked in the M43 report (one line each; none blocks M43–M50; unanswered = the default in 9):**
 1. **Length:** Stage 1 is ~7 min against ~20, Stage 2 is planned at 30–40 against 45, and the campaign target is ~2 h 30. Grow now (a session in a stage's middle) or later?
@@ -3977,6 +4030,7 @@ BUILD "M73". The second batch of 0.16.4's modules and the stage chain. Every num
 ---
 
 ## 9. Still open (each with a proposed default)
+- **M74 defaults (ask at the next playtest):** every per-state number is a first guess (6.95): which feel wrong? Overclocked Booster deals two cards and you still take one (each gun holds two mods): or take both? The cache's luck draw is a "rich cache" (30%, +6 bits) now that its heart is a state: OK? A crate's content is drawn when it breaks and a prototype shows one crate a room: OK? Time stop freezes enemies and their shots only (not the boss's zones): enough? With Infinite ammo and Time-reload, R is a ring that turns in 3 s with a gold window near its end: right feel? Gold's skulls 22 / 10 / 0? A sold terminal weapon row stays and says SOLD: OK? Chain spark does not fire from blast shots: OK? Lucky 7 overclocked makes every draw the jackpot (every reel a seven, every card gold): too strong? The pack-pick panel code is unreachable but still in the repo: delete it next?
 - **M73 defaults (ask at the next playtest):** every number of the seven new modules is a first guess (6.94): which feel wrong? Two dash-replacing modules on one card: the one slotted last owns the key and the other sleeps: OK, or refuse the second? Champion pays +1 rank to the weapon in hand (bits at the cap): right reward? Timer over par costs nothing: keep it penalty-free? Swarm, Timer and Locked room are RISK (the kit drew them CHAOS / TIME / MAP): keep? Stages 2 and 3 are plain copies, three stages a run: OK until real stages? Pair ideas, none built: MOVE + TIME (a blink refills the slow meter), RISK + RISK (champion kills pay double), LOOT + RISK (a beaten par drops a crate), CONTROL + CONTROL (Auto-fire lands perfect reloads).
 - **M72 defaults (ask at the next playtest):** the whole sound set is unheard guesswork: which sounds are wrong, too loud, too long? Ambience (terminal tone, boss pulse) and the slow drone are on: keep? `-` / `=` / `M` for the volume in the card run until it has an options screen: OK?
 - **M71c.2 defaults (ask at the next playtest):** a pack weapon arrives at the stage's rank even when it replaces a higher-ranked weapon (your rule; it replaces the carried rank): OK that a swap can cost ranks? A module taken back from the floor is a fresh install: what it gave stays (hearts, ranks, weapons, bits), its counters restart (Booster gauge and waiting packs, level bar, slow meter): OK? A chip dropped at the terminal is shown on its floor but cannot be taken back there: wanted? Slow-motion look: strength of the wash and frame to taste.

@@ -1,16 +1,18 @@
 extends CardModule
 ## CHAMPION (RISK): one enemy of each fight room is a champion: the first of the room's common
 ## enemies, crowned, drawn bigger, with HP times Tuning.card_champion_hp and a life bar. When it
-## dies the bounty is fixed: +1 rank to the weapon in hand (Tuning.card_champion_bits bits when
-## that weapon is at the cap). Once a room: a room whose champion paid has none any more.
-## Ejected: the champion standing loses its crown (its HP stays) and pays nothing; ranks stay.
+## dies the bounty is fixed: Tuning.card_champion_bits bits (M74: no weapon rank any more).
+## Once a room: a room whose champion paid has none any more.
+## Ejected: the champion standing loses its crown (its HP stays) and pays nothing; bits stay.
+## M74 states: PROTOTYPE one champion, it pays bits; 1.0 bits and a heart; OVERCLOCKED two
+## champions a room (the first two common enemies), each paying.
 
 const META := &"card_champion"
 
 var spawned := 0
 var paid := 0
-var _want := false
-var _champ: Node
+var _want := 0
+var _champs: Array[Node] = []
 
 
 func _memo() -> Dictionary:
@@ -19,23 +21,31 @@ func _memo() -> Dictionary:
 	return game.memo[id]
 
 
+## Champions a fight room gets.
+func count() -> int:
+	return 2 if state >= OVERCLOCKED else 1
+
+
 func on_eject() -> void:
-	if is_instance_valid(_champ):
-		_mark(_champ, false)
-	_champ = null
-	_want = false
+	for c in _champs:
+		if is_instance_valid(c):
+			_mark(c, false)
+	_champs = []
+	_want = 0
 
 
 func on_room_entered(room: StageRoom) -> void:
-	_champ = null
-	_want = not room.cleared and room.kind != StageRoom.BOSS and not _memo().has(room.index)
+	_champs = []
+	_want = 0
+	if not room.cleared and room.kind != StageRoom.BOSS:
+		_want = maxi(0, count() - int(_memo().get(room.index, 0)))
 
 
 func on_enemy_spawned(enemy: Node) -> void:
-	if not _want or enemy.get(&"card_plain") == true or int(enemy.get(&"generation")) > 0:
+	if _want <= 0 or enemy.get(&"card_plain") == true or int(enemy.get(&"generation")) > 0 or enemy.has_meta(META):
 		return
-	_want = false
-	_champ = enemy
+	_want -= 1
+	_champs.append(enemy)
 	spawned += 1
 	enemy.set_meta(META, true)
 	var h := Component.find(enemy, Health) as Health
@@ -53,24 +63,31 @@ func _mark(enemy: Node, on: bool) -> void:
 		kit.px = 4.0 if on else KitActor.PX
 
 
-## The champion standing now (null: none).
+## The champions standing now.
+func champions() -> Array[Node]:
+	var out: Array[Node] = []
+	for c in _champs:
+		if is_instance_valid(c) and not c.is_queued_for_deletion():
+			out.append(c)
+	return out
+
+
+## The (first) champion standing now (null: none).
 func champion() -> Node:
-	return _champ if is_instance_valid(_champ) and not _champ.is_queued_for_deletion() else null
+	var all := champions()
+	return all[0] if not all.is_empty() else null
 
 
 func on_enemy_died(enemy: Node) -> void:
-	if enemy != _champ or not enemy.has_meta(META):
+	if not (enemy in _champs) or not enemy.has_meta(META):
 		return
-	_champ = null
-	_memo()[game.current] = true
+	_champs.erase(enemy)
+	_memo()[game.current] = int(_memo().get(game.current, 0)) + 1
 	paid += 1
 	var at := (enemy as Node2D).global_position
-	var lo := game.loadout()
-	var w := lo.current()
-	if w != null and lo.upgrade(w.def.id):
-		game.tower.stamp(lo.active)
-	else:
-		game.drop_bits(at, Tuning.card_champion_bits)
+	game.drop_bits(at, Tuning.card_champion_bits)
+	if state >= ONE:
+		game.drop_heart(at + Vector2(0, 22))
 	game.bounty_fx(at)
 
 

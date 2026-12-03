@@ -28,6 +28,24 @@ const ICONS := {
 		"......X.WX", ".....X..W.X", "....X...W..X", "....X..WWW.X", "...oXWWWWWWXo", "...XXXXXXXXXX"],
 	"anticipation": ["", "", ".....XXXXXX", "...XXwwwwwwXX", "..XwwwXXXXwwwX", ".XwwwXXkkXXwwwX", ".XwwwXkWkXXwwwX", ".XwwwXXkkXXwwwX",
 		"..XwwwXXXXwwwX", "...XXwwwwwwXX", ".....XXXXXX", "", ".W..W..W..W..WW", ".............WW"],
+	# M74.
+	"infinite_ammo": ["", "", "..XXXX....XXXX", ".XX..XX..XX..XX", ".X....XWWX....X", ".X....XWWX....X", ".XX..XX..XX..XX", "..XXXX....XXXX",
+		"", "", "..wX.wX.wX.wX", "..XX.XX.XX.XX", "..oo.oo.oo.oo"],
+	"lucky_7": ["", "..XXXXXXXXXX", "..XwwwwwwwwX..W", "..XXXXXXXwwX.WWW", ".........XwX..W", "........XwX", ".......XwX", "......XwX",
+		".....XwX", ".....XwX", ".....XwX", ".....XXX", "", "..W"],
+}
+## M74: the infinity mark (11 x 5 cells) and the prototype tape's 3 x 5 letters.
+const INFINITY := [".XXX...XXX.", "X...X.X...X", "X....X....X", "X...X.X...X", ".XXX...XXX."]
+const TAPE := {"V": ["X.X", "X.X", "X.X", "X.X", ".X."], "0": ["XXX", "X.X", "X.X", "X.X", "XXX"], ".": [".", ".", ".", ".", "X"],
+	"1": [".X.", "XX.", ".X.", ".X.", "XXX"]}
+## M74: the six bullet mods' 7 x 7 icons (CardBullets.IDS).
+const MOD_ICONS := {
+	"pierce": ["", "...g...", "...g.X.", "XXXgXXX", "...g.X.", "...g...", ""],
+	"ricochet": ["", ".....XX", "c...X.X", ".c.X...", "..X....", "ggggggg", ""],
+	"split": ["", "....XX.", "...X...", "ccXXXXX", "...X...", "....XX.", ""],
+	"explosive": ["o.....o", ".o.o.o.", "XXXwo..", "XXwwwo.", "XXXwo..", ".o.o.o.", "o.....o"],
+	"chain": ["cc.....", "cc.XX..", "..XX...", ".XXXX..", "...XX..", "..XX.cc", ".....cc"],
+	"big_mag": [".XXX...", ".ooo.m.", ".XXXmmm", ".ooo.m.", ".XXX...", ".ooo...", ".XXX..."],
 }
 
 
@@ -144,7 +162,12 @@ static func icon(id: String, tag: String) -> KitBuf:
 
 
 ## A module's chip (22 x 26): the tag-coloured shell, its icon in the label window, the contacts.
-static func chip(id: String, tag: String) -> KitBuf:
+## M74: `state` 0 a PROTOTYPE (a bare green dev board with a straight "V0.1" tape strip: how a
+## module is found, offered and sold), 1 the cased chip ("1.0"), 2 OVERCLOCKED (the cased chip
+## with gold pins, a hot window and heat fins along its top; modest: its polish pass is later).
+static func chip(id: String, tag: String, state := 0) -> KitBuf:
+	if state <= 0:
+		return _chip_proto(id, tag)
 	var r := tag_ramp(tag)
 	var b := KitBuf.new(CHIP.x, CHIP.y)
 	var gd := KitArt.ramp("gold")
@@ -159,13 +182,113 @@ static func chip(id: String, tag: String) -> KitBuf:
 	for i in 5:
 		b.rect(2 + i * 4, 23, 2, 3, gd[3]).put(2 + i * 4, 23, gd[4]).put(3 + i * 4, 25, gd[1])
 	b.put(0, 25, KitBuf.CLEAR).put(21, 25, KitBuf.CLEAR).rect(0, 22, 1, 3, KitArt.c("ink", 3))
+	if state >= 2:
+		# Overclocked: a hot window, a gold inner frame, gold pins end to end, heat fins on top.
+		var o := KitArt.ramp("orange")
+		b.rect(3, 3, 16, 16, o[1]).rect(3, 18, 16, 1, o[0])
+		b.blit(icon(id, tag), 3, 3)
+		b.rect(1, 1, 20, 1, gd[4]).rect(1, 2, 1, 19, gd[3]).rect(20, 2, 1, 19, gd[2]).rect(1, 20, 20, 1, gd[2])
+		for i in range(3, 19, 2):
+			b.rect(i, 0, 1, 2, KitArt.c("grey", 4)).rect(i + 1, 0, 1, 2, KitArt.c("grey", 1))
+		for j in 4:
+			b.put(0, 4 + j * 4, gd[4]).put(21, 4 + j * 4, gd[3])
+		b.rect(1, 23, 20, 3, gd[2])
+		for i in 5:
+			b.rect(2 + i * 4, 23, 3, 3, gd[3]).rect(2 + i * 4, 23, 3, 1, gd[4])
 	return b
+
+
+## M74: a prototype's chip: the bare dev board. Green board, the icon on its dark die, solder
+## pads down its left side, a red jumper at its corner, three copper pads for contacts, and the
+## paper tape strip "V0.1" straight across it.
+static func _chip_proto(id: String, tag: String) -> KitBuf:
+	var b := KitBuf.new(CHIP.x, CHIP.y)
+	var m := KitArt.ramp("mint")
+	var k := KitArt.ink()
+	b.rect(0, 0, 22, 22, m[1]).rect(0, 0, 22, 1, m[2]).rect(0, 0, 1, 22, m[2]).rect(21, 1, 1, 21, m[0]).rect(1, 21, 21, 1, m[0])
+	b.rect(3, 1, 17, 17, k).rect(4, 2, 15, 15, KitArt.c("ink", 1))
+	b.blit(icon(id, tag), 3, 1)
+	for j in 4:
+		b.rect(1, 3 + j * 4, 1, 2, KitArt.c("bone", 4))
+	b.rect(20, 0, 2, 7, KitArt.c("red", 2)).put(20, 0, KitArt.c("red", 4))
+	b.rect(18, 18, 3, 3, KitArt.c("gold", 3)).put(18, 18, Color.WHITE)
+	# The contacts: bare copper on the board's edge.
+	b.rect(1, 22, 20, 4, m[0]).rect(1, 22, 20, 1, k)
+	for i in 5:
+		b.rect(2 + i * 4, 23, 2, 3, KitArt.c("orange", 2)).put(2 + i * 4, 23, KitArt.c("gold", 3))
+	b.put(0, 25, KitBuf.CLEAR).put(21, 25, KitBuf.CLEAR)
+	# The tape, straight.
+	b.rect(0, 12, 17, 9, k).rect(0, 13, 16, 7, KitArt.c("bone", 3)).rect(0, 13, 16, 1, KitArt.c("bone", 4))
+	var x := 2
+	for ch: String in ["V", "0", ".", "1"]:
+		var rows: Array = TAPE[ch]
+		b.grid(rows, {"X": k}, x, 14)
+		x += String(rows[0]).length() + 1
+	return b
+
+
+## M74: a module's state as three small pips under its bay (13 x 4): one orange (a prototype),
+## two mint ("1.0"), three gold (overclocked). `lit`: a blink frame (all white).
+static func state_pips(state: int, lit := false) -> KitBuf:
+	var g := KitBuf.new(13, 4)
+	var k := KitArt.ink()
+	var on: Color = [KitArt.c("orange", 3), KitArt.c("mint", 3), KitArt.c("gold", 4)][clampi(state, 0, 2)]
+	g.rect(0, 0, 13, 4, k)
+	for i in 3:
+		g.rect(1 + i * 4, 1, 3, 2, (Color.WHITE if lit else on) if i <= state else KitArt.c("ink", 2))
+	return g
+
+
+## M74: a bullet mod's small tile (9 x 9): its 7 x 7 icon in a silver or gold frame (a weapon
+## card's corner on the tower).
+static func mod_tile(id: String, gold: bool) -> KitBuf:
+	var g := KitBuf.new(9, 9)
+	var f := KitArt.ramp("gold") if gold else KitArt.ramp("grey")
+	g.rect(0, 0, 9, 9, f[3]).rect(0, 0, 9, 1, f[4]).rect(0, 8, 9, 1, f[2]).rect(1, 1, 7, 7, KitArt.c("brick", 0) if gold else KitArt.c("ink", 1))
+	_mod_icon(g, id, 1, 1)
+	return g
+
+
+static func _mod_icon(g: KitBuf, id: String, x: int, y: int) -> void:
+	g.grid(MOD_ICONS.get(id, ["", "", "..XXX..", "..XXX..", "..XXX.."]), {"X": KitArt.c("bone", 4), "c": KitArt.c("cyan", 3), "o": KitArt.c("orange", 3),
+		"w": Color.WHITE, "g": KitArt.c("grey", 3), "m": KitArt.c("mint", 3)}, x, y)
+
+
+## M74: a bullet-mod card as it lies on the floor (13 x 17): the icon in its window, a silver
+## frame with one slot, or a gold frame with three studs (a stronger roll of the same mod).
+static func mod_card(id: String, gold: bool) -> KitBuf:
+	var g := KitBuf.new(13, 17)
+	var f := KitArt.ramp("gold") if gold else KitArt.ramp("grey")
+	var k := KitArt.ink()
+	g.rect(0, 0, 13, 17, f[3]).rect(0, 0, 13, 1, Color.WHITE if not gold else f[4]).rect(0, 0, 1, 17, f[4]).rect(12, 1, 1, 16, f[2]).rect(1, 16, 12, 1, f[2])
+	g.rect(1, 1, 11, 11, k).rect(2, 2, 9, 9, KitArt.c("brick", 0) if gold else KitArt.c("ink", 1))
+	_mod_icon(g, id, 3, 3)
+	g.rect(2, 13, 9, 2, f[2] if not gold else f[1])
+	if gold:
+		for i in 3:
+			g.rect(3 + i * 3, 13, 1, 2, Color.WHITE)
+	else:
+		g.rect(5, 13, 3, 2, k)
+	return g
+
+
+## M74 (Infinite ammo): what a weapon card's rounds tray shows while nothing is spent (36 x 8):
+## the belt's rounds and the infinity mark.
+static func endless_tray() -> KitBuf:
+	var g := KitBuf.new(36, 8)
+	var gd := KitArt.ramp("gold")
+	g.rect(0, 0, 36, 8, KitArt.c("ink", 1))
+	for x: int in [1, 6, 27, 32]:
+		g.rect(x, 1, 3, 6, gd[2]).rect(x, 1, 1, 6, gd[4]).rect(x, 1, 3, 2, KitArt.c("orange", 3))
+	g.grid(INFINITY, {"X": Color.WHITE}, 12, 2)
+	return g
 
 
 ## A bay (28 x 32, in a 34 x 38 buffer with 3 px around it) holding a chip `lift` px above its
 ## seat (0: seated; the slot-in and the eject move it), with the front lip over it. `mark`:
 ## "" none, "hl" (the swap's chosen bay: white corners), "swap" (a bay that could be chosen).
-static func bay_with_chip(id: String, tag: String, n: int, lift: int, mark := "", blink := false) -> KitBuf:
+## M74: `state` is the chip's (KitCard.chip).
+static func bay_with_chip(id: String, tag: String, n: int, lift: int, mark := "", blink := false, state := 0) -> KitBuf:
 	var g := KitBuf.new(34, 38 + 8)
 	var x := 3
 	var y := 3 + 8
@@ -175,7 +298,7 @@ static func bay_with_chip(id: String, tag: String, n: int, lift: int, mark := ""
 	g.rect(x + 1, y + 1, 26, 30, gd[1]).rect(x + 1, y + 1, 26, 1, gd[3]).rect(x + 1, y + 1, 1, 30, gd[2]).rect(x + 2, y + 30, 25, 1, gd[0]).rect(x + 26, y + 2, 1, 29, gd[0])
 	g.rect(x + 2, y + 2, 24, 27, k).rect(x + 3, y + 3, 22, 25, KitArt.c("ink", 0))
 	if id != "":
-		g.blit(chip(id, tag), x + 3, y + 2 - lift)
+		g.blit(chip(id, tag, state), x + 3, y + 2 - lift)
 	g.rect(x + 1, y + 27, 26, 4, k).rect(x + 2, y + 28, 24, 2, gd[2]).rect(x + 2, y + 28, 24, 1, gd[4])
 	for i in n + 1:
 		g.rect(x + 3 + i * 2, y + 29, 1, 1, k)
@@ -213,6 +336,10 @@ static func widget(id: String, s: Dictionary, t: float) -> KitBuf:
 			_gold(g, s, t)
 		"anticipation":
 			_anticipation(g, s, t)
+		"infinite_ammo":
+			_infinite_ammo(g, s, t)
+		"lucky_7":
+			_lucky_7(g, s, t)
 		_:
 			if KitMods.has(id):
 				KitMods.widget(g, id, s, t)   # M73: the second batch
@@ -235,6 +362,57 @@ static func widget_off(id: String, s: Dictionary, lose: bool) -> KitBuf:
 		for i in range(0, WH, 4):
 			g.rect(0, i, 1, 2, r).rect(WW - 1, i + 1, 1, 2, r)
 	return g
+
+
+## M74. INFINITE AMMO: an endless belt of rounds round a dark glass, the infinity mark in its
+## middle, the fire-rate bar under it. s: fire (the belt runs), ramp (0..1, overclocked), hot
+## (hot rounds left: the mark glows), slow (a prototype: the red lamp).
+static func _infinite_ammo(g: KitBuf, s: Dictionary, t: float) -> void:
+	var cy := KitArt.ramp("cyan")
+	var gd := KitArt.ramp("gold")
+	var k := KitArt.ink()
+	var fire := bool(s.get("fire", false))
+	_plate_c(g, 0, 0, WW, WH, cy[0], cy[2], k, cy[1])
+	g.rect(3, 3, 58, 30, k)
+	var win := KitBuf.new(56, 28)
+	win.rect(0, 0, 56, 28, KitArt.c("ink", 1)).rect(0, 0, 56, 1, KitArt.c("ink", 0))
+	var off := floori(t * (14.0 if fire else 2.0)) % 6
+	for i in range(-1, 10):
+		var x := i * 6 + off
+		win.rect(x, 2, 3, 4, gd[3]).rect(x, 2, 1, 4, gd[4]).rect(x, 2, 3, 1, KitArt.c("orange", 3))
+		win.rect(53 - x, 22, 3, 4, gd[3]).rect(53 - x, 22, 1, 4, gd[4]).rect(53 - x, 25, 3, 1, KitArt.c("orange", 3))
+	var mark: Color = KitArt.c("orange", 4) if int(s.get("hot", 0)) > 0 else Color.WHITE
+	_grid_s(win, INFINITY, {"X": k}, 18, 10, 2)
+	_grid_s(win, INFINITY, {"X": mark}, 17, 9, 2)
+	g.blit(win, 4, 4)
+	# The fire-rate bar (it climbs while fire is held, overclocked) and the lamps.
+	var fw := roundi(40 * clampf(float(s.get("ramp", 0.0)), 0.0, 1.0))
+	g.rect(3, 35, 44, 6, k).rect(4, 36, 42, 4, KitArt.c("ink", 1))
+	if fw > 0:
+		g.rect(4, 36, fw, 4, cy[2]).rect(4, 36, fw, 1, cy[4]).rect(3 + fw, 36, 1, 4, Color.WHITE)
+	for i in range(1, 6):
+		g.rect(4 + i * 7, 38, 1, 2, k)
+	KitTower._led(g, 50, 36, KitArt.ramp("red"), bool(s.get("slow", false)))
+	KitTower._led(g, 56, 36, KitArt.ramp("lime"), not bool(s.get("slow", false)))
+
+
+## M74. LUCKY 7: a simple lucky-seven plate. s: blink (it just improved a draw: the rim and two
+## sparks blink once). No counter.
+static func _lucky_7(g: KitBuf, s: Dictionary, t: float) -> void:
+	var gd := KitArt.ramp("gold")
+	var k := KitArt.ink()
+	var on := bool(s.get("blink", false)) and floori(t * 10) % 2 == 0
+	_plate(g, 0, 0, WW, WH, gd)
+	g.rect(14, 4, 36, 36, k).rect(15, 5, 34, 34, KitArt.c("bone", 4)).rect(15, 5, 34, 2, KitArt.c("bone", 3)).rect(15, 37, 34, 2, KitArt.c("bone", 2))
+	sym(g, 1, 19, 8, 3)
+	if on:
+		g.rect(15, 5, 34, 2, Color.WHITE).rect(15, 37, 34, 2, Color.WHITE).rect(15, 5, 2, 34, Color.WHITE).rect(47, 5, 2, 34, Color.WHITE)
+		for q: Array in [[7, 12], [56, 30]]:
+			g.rect(int(q[0]) - 2, int(q[1]), 5, 1, Color.WHITE).rect(int(q[0]), int(q[1]) - 2, 1, 5, Color.WHITE)
+	screw(g, 4, 5)
+	screw(g, 4, 36)
+	screw(g, 57, 5)
+	screw(g, 57, 36)
 
 
 ## BOOSTER: a brass pack dispenser. s: packs (waiting), fill (0..1 toward the next).
@@ -682,6 +860,11 @@ static func sweep_state(id: String, s: Dictionary, u: float) -> Dictionary:
 			o["spin"] = u < 0.85
 		"anticipation":
 			o["tells"] = mini(3, int(u * 4.0))
+		"infinite_ammo":
+			o["fire"] = true
+			o["ramp"] = up
+		"lucky_7":
+			o["blink"] = u < 0.6
 	return o
 
 
@@ -725,7 +908,7 @@ static func swap_panel(lose: Dictionary, gain: Dictionary, pair: bool) -> KitBuf
 		var d: Dictionary = lose if row == 0 else gain
 		var y := 4 + row * 31
 		g.blit(badge(row == 1), 6, y + 8)
-		g.blit(chip(String(d.get("id", "")), String(d.get("tag", ""))), 22, y + 1)
+		g.blit(chip(String(d.get("id", "")), String(d.get("tag", "")), int(d.get("state", 0))), 22, y + 1)
 		g.rect(49, y + 4, 20, 20, k).rect(50, y + 5, 18, 18, KitArt.c("bone", 4) if row == 0 else KitArt.c("ink", 1))
 		g.blit(icon(String(d.get("id", "")), String(d.get("tag", ""))), 51, y + 6)
 		if row == 0:
@@ -851,22 +1034,6 @@ static func pick_back() -> KitBuf:
 		for i in range(0, PICK_W - 8, 6):
 			g.rect(6 + i + (3 if (j / 6) % 2 == 1 else 0), 7 + j, 2, 2, m[3])
 	g.rect(PICK_W / 2 + 1, PICK_H / 2 - 5, 2, 14, KitArt.c("gold", 4)).rect(PICK_W / 2 - 4, PICK_H / 2, 12, 3, KitArt.c("gold", 4))
-	return g
-
-
-## M71c.1: the level's third option, under the tower's weapon cards: +1 heart, or +damage.
-const TILE := Vector2i(46, 16)
-static func level_tile(kind: String, hot: bool) -> KitBuf:
-	var g := KitBuf.new(TILE.x, TILE.y)
-	var k := KitArt.ink()
-	g.rect(0, 1, TILE.x, TILE.y - 2, k).rect(1, 0, TILE.x - 2, TILE.y, k)
-	g.rect(1, 1, TILE.x - 2, TILE.y - 2, Color.WHITE if hot else KitArt.c("bone", 1)).rect(2, 2, TILE.x - 4, TILE.y - 4, KitArt.c("bone", 3))
-	key(g, 3, 2, "3", true)
-	if kind == "hp":
-		heart_icon(g, 16, 5, 1)
-	else:
-		g.grid(["..X..", ".XXX.", "XXXXX", "..X..", "..X..", "..X.."], {"X": KitArt.c("gold", 2)}, 17, 5)
-	KitArt.text(g, "+1", 27, 4, k)
 	return g
 
 

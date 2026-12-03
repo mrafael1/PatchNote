@@ -1,4 +1,21 @@
-# Next playtest: M73, seven more modules and three stages (PLAN 6.94)
+# Next playtest: M74, module states, bullet-mod cards, the terminal's minimum (PLAN 6.95)
+
+Fifteen modules; each has three states. All numbers are first guesses.
+
+- Any set at any state from the start: `godot --path . -- --inert-save --modules=booster:1,level_up:0,gold:2,lucky_7:1` (`id:state`, 0 prototype, 1 "1.0", 2 overclocked; new ids: `infinite_ammo`, `lucky_7`). `--stage=2` still works.
+- **States.** Everything you find is a prototype: a bare green board with a "V0.1" tape. 1.0 is the cased chip, overclocked has gold pins and fins. Three pips under each bay (orange / mint / gold). Swap one out and take it back: it keeps its state. Do the three looks read at a glance?
+- **Upgrades.** Each boss upgrades one random module for free (its bay blinks). The terminal sells a random upgrade (100) and a chosen one (250: then 1-4 or click the bay, Esc to back out).
+- **Weapons rank up only through Level-up**, and it no longer asks: prototype a random held gun, 1.0 the gun in hand, overclocked one rank past the cap. A small pop flies to the weapon card. Missed the choice, or better?
+- **Booster (F).** No pause: the pack tears open over your head and bullet-mod cards land beside you; walk onto one. Six mods (pierce, ricochet, split, explosive tip, chain spark, big magazine), silver or gold; the icon sits on the weapon's card. Left on the floor 12 s or when you leave, they fizzle. Readable in a fight?
+- **Infinite ammo.** No magazine, no reload. With Time-reload too, R is a timing ring over your head.
+- **Lucky 7.** Better luck on the reel, the pack's gold cards, crates and the cache. Its plate blinks when it helped.
+- **Cache.** Solid now; stand beside it and press E.
+- **Terminal.** Two weapons (rank 1; with a full hand it asks which slot), a heart, the socket, the two upgrades, DEPLOY. Keys 1-7.
+- Per-state effects of the other modules: PLAN 6.95.
+
+One-liners (PLAN 9): which state numbers feel wrong? Overclocked Booster: take one of two, or both? Lucky 7 overclocked = always the jackpot: too strong? Time stop: enough that only enemies and their shots freeze?
+
+# Earlier: M73, seven more modules and three stages (PLAN 6.94)
 
 Thirteen modules now; a run is three stages (2 and 3 are copies of stage 1 for now). All numbers are first guesses.
 

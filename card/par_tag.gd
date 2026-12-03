@@ -17,7 +17,7 @@ func _ready() -> void:
 func shown() -> String:
 	if module == null:
 		return ""
-	var state := String(module.get(&"state"))
+	var state := String(module.get(&"clock"))
 	return "low" if state == "run" and bool(module.call(&"low")) else state
 
 

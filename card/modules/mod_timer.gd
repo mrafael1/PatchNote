@@ -4,11 +4,16 @@ extends CardModule
 ## small in the room. The room cleared under par pays Tuning.card_timer_bits bits; over par
 ## nothing happens. The clock counts game time (it runs slower in slow motion). Once a room.
 ## Ejected: no clock; the bits stay.
+## M74 states: PROTOTYPE a par pays the bits; 1.0 consecutive pars multiply the pay (the streak,
+## up to Tuning.card_timer_streak_max; a par missed resets it); OVERCLOCKED a clear in under
+## half the par pays double on top.
 
 var par := 0.0
 var left := 0.0
 var running := false
-var state := ""              ## "", "run", "won", "lost" for the room shown now
+var clock := ""              ## "", "run", "won", "lost" for the room shown now (M74: it was `state`)
+var streak := 0              ## consecutive pars beaten
+var last_pay := 0            ## bits the last par paid
 var beaten := 0
 var passed := 0
 var _arm := false
@@ -37,7 +42,7 @@ func on_eject() -> void:
 
 func on_room_entered(room: StageRoom) -> void:
 	running = false
-	state = ""
+	clock = ""
 	_arm = not room.cleared and room.kind != StageRoom.BOSS and not _memo().has(room.index)
 
 
@@ -48,24 +53,38 @@ func tick(delta: float) -> void:
 		par = Tuning.card_timer_base + Tuning.card_timer_per_enemy * game.enemies_left()
 		left = par
 		running = true
-		state = "run"
+		clock = "run"
 	elif running:
 		var before := left
 		left = maxf(0.0, left - delta)
 		if left <= 0.0 and before > 0.0:
 			passed += 1
-			state = "lost"
+			clock = "lost"
 			running = false
+			streak = 0
 
 
 func on_room_cleared(room: StageRoom) -> void:
 	if not running:
 		return
 	running = false
-	state = "won"
+	clock = "won"
 	beaten += 1
+	streak += 1
 	_memo()[room.index] = true
-	game.drop_bits(game.player.global_position, Tuning.card_timer_bits)
+	last_pay = pay()
+	game.drop_bits(game.player.global_position, last_pay, 30.0 if last_pay <= 12 else 46.0)
+
+
+## Bits the par beaten now pays: the base, times the streak (1.0), doubled under half par
+## (overclocked).
+func pay() -> int:
+	var n := Tuning.card_timer_bits
+	if state >= ONE:
+		n *= clampi(streak, 1, maxi(1, Tuning.card_timer_streak_max))
+	if state >= OVERCLOCKED and par > 0.0 and left >= par / 2.0:
+		n *= 2
+	return n
 
 
 ## "m:ss" left.
@@ -79,5 +98,5 @@ func low() -> bool:
 
 
 func widget_state() -> Dictionary:
-	return {"txt": text() if state != "" else "0:00", "low": low(), "on": running, "won": state == "won",
-		"ticks": ceili(11.0 * left / par) if par > 0.0 and state in ["run", "won"] else 0}
+	return {"txt": text() if clock != "" else "0:00", "low": low(), "on": running, "won": clock == "won",
+		"ticks": ceili(11.0 * left / par) if par > 0.0 and clock in ["run", "won"] else 0}

@@ -2,13 +2,19 @@ extends CardModule
 ## LOCKED ROOM (RISK): without it the player can walk out of a fight room that is not clean.
 ## With it, a fight room seals as it is entered (every open door shuts; the boss door keeps its
 ## own lock) until every enemy is dead; then the doors slide open and a data cache appears.
-## Walking onto the cache opens it: Tuning.card_cache_bits bits, sometimes a heart (loot_rng).
+## M74: the cache is solid (the player and shots stop on it) and opens with the interact key (E)
+## from beside it: Tuning.card_cache_bits bits, more when it is a rich one (a luck draw:
+## CardGame.luck_roll on RunState.loot_rng, Tuning.card_cache_rich).
 ## A cache left behind waits in its room.
 ## Ejected: a sealed room opens; caches not opened yet go; what they gave stays.
+## States: PROTOTYPE bits; 1.0 bits and a guaranteed heart; OVERCLOCKED also a Booster pack if
+## Booster is slotted, else Tuning.card_cache_extra_bits more bits.
 
 var sealed := false
 var seals := 0
 var opened := 0
+var rich := 0                ## rich caches opened
+var packs_given := 0         ## packs the overclocked cache gave the Booster
 var _cache: CardCache
 
 
@@ -64,6 +70,9 @@ func _spot(room: StageRoom) -> Vector2:
 		for col in range(3, StageRoom.cols - 3):
 			var c := Vector2i(col, row)
 			var free := absi(col - offer.x) + absi(row - offer.y) >= 5
+			# M74: it is solid: never on the player.
+			if is_instance_valid(game.player) and StageRoom.tile_center(col, row).distance_to(game.player.global_position) < 80.0:
+				free = false
 			for b: Array in room.blocks:
 				if Rect2i(b[0] - 1, b[1] - 1, b[2] + 2, b[3] + 3).has_point(c):
 					free = false
@@ -87,22 +96,43 @@ func cache_waits() -> bool:
 	return is_instance_valid(_cache) and not _cache.open
 
 
+## True when the player stands beside a closed cache that is on the floor (E opens it).
+func cache_near() -> bool:
+	return cache_waits() and _cache.ready() and is_instance_valid(game.player) \
+			and game.player.global_position.distance_to(_cache.position) <= Tuning.card_cache_reach
+
+
 func tick(_delta: float) -> void:
-	if cache_waits() and _cache.ready() and is_instance_valid(game.player) \
-			and game.player.global_position.distance_to(_cache.position) <= Tuning.card_cache_reach:
+	if is_instance_valid(_cache):
+		_cache.near = cache_near()
+
+
+func on_action(action: StringName) -> void:
+	if action == &"interact" and cache_near() and not game.offer_near() and game.drop_near() < 0:
 		open_cache()
 
 
-## The cache opens: its bits burst out, sometimes a heart with them. False without one.
+## The cache opens: its bits burst out round it, and what the state adds. False without one.
 func open_cache() -> bool:
 	if not cache_waits():
 		return false
 	_cache.open_now()
 	opened += 1
 	_memo()[game.current] = true
-	game.drop_bits(_cache.position, Tuning.card_cache_bits, 46.0)
-	if RunState.loot_rng.randf() < Tuning.card_cache_heart:
-		game.drop_heart(_cache.position + Vector2(0, 34))
+	var is_rich := bool(game.luck_roll(RunState.loot_rng, func(rng: RandomNumberGenerator) -> bool: return rng.randf() < Tuning.card_cache_rich,
+			func(v: Variant) -> float: return 1.0 if bool(v) else 0.0, true))
+	rich += int(is_rich)
+	var bits := Tuning.card_cache_bits + (Tuning.card_cache_rich_bits if is_rich else 0)
+	if state >= OVERCLOCKED:
+		var booster := game.card.module("booster")
+		if booster != null:
+			booster.call(&"add_pack")
+			packs_given += 1
+		else:
+			bits += Tuning.card_cache_extra_bits
+	game.drop_bits(_cache.position, bits, 58.0)
+	if state >= ONE:
+		game.drop_heart(_cache.position + Vector2(0, 44))
 	return true
 
 

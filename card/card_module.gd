@@ -12,6 +12,29 @@ var title := ""
 var game: CardGame          ## the run it is slotted in
 var slot := -1              ## its bay, 0..3 (-1: not slotted)
 var seq := 0                ## M73: the order it was slotted in (GameCard.dash_owner)
+## M74 (owner 2026-12-03): its state: PROTOTYPE as found, offered or sold, "1.0" after one
+## upgrade, OVERCLOCKED after two. It lives on the module and survives an eject (the chip on
+## the floor keeps it: GameCard.out_state, CardGame.dropped).
+const PROTOTYPE := 0
+const ONE := 1
+const OVERCLOCKED := 2
+const STATE_NAMES: Array[String] = ["PROTOTYPE", "1.0", "OVERCLOCKED"]
+var state := PROTOTYPE
+
+
+## One state up (false when it is overclocked already). A slotted module re-applies its effect.
+func upgrade() -> bool:
+	if state >= OVERCLOCKED:
+		return false
+	state += 1
+	if game != null and slot >= 0:
+		on_state_changed()
+	return true
+
+
+## Its state changed while it is slotted: what it does now follows the new state.
+func on_state_changed() -> void:
+	pass
 
 
 func on_slot() -> void:

@@ -135,11 +135,8 @@ func _on_slotted(index: int, id: String) -> void:
 
 
 func _on_picked(index: int) -> void:
-	var was: StringName = _prev.get("mode", &"")
 	if index < 0:
 		play(&"pick_skip")
-	elif was == &"level":
-		play(&"level_ok")
 	elif game.panels.mode == &"replace":
 		play(&"swap_open")   # both slots are full: which one goes?
 	else:
@@ -286,6 +283,25 @@ func _modules() -> void:
 	var booster := game.card.module("booster")
 	if _grew("packs", float(booster.get(&"packs")) if booster != null else 0.0):
 		play(&"pack_ready")
+	# M74: a pack tears open over the player's head, a bullet-mod card is taken, a level is given.
+	if _grew("packs_opened", float(booster.get(&"opened")) if booster != null else 0.0):
+		play(&"pack_rise")
+		play(&"pack_rip")
+	if _grew("mods_taken", float(booster.get(&"taken")) if booster != null else 0.0):
+		play(&"pick_take")
+	if _grew("mods_fizzled", float(booster.get(&"fizzled")) if booster != null else 0.0):
+		play(&"pack_shake")
+	var on_floor := 0
+	if booster != null:
+		for c: ModCard in booster.get(&"cards"):
+			on_floor += int(is_instance_valid(c) and c.landed())
+	if _grew("mods_landed", float(on_floor)):
+		play(&"pack_flip", 0.0)
+	var levels := game.card.module("level_up")
+	if _grew("levels", float(levels.get(&"picks")) if levels != null else 0.0):
+		play(&"level_sting", 0.0)
+	if _rose("rank_cell", game.tower.rank_flashing(0) or game.tower.rank_flashing(1)):
+		play(&"level_ok")   # the pop landed: the new rank cell snaps in
 	var gold := game.card.module("gold")
 	if gold != null and _grew("spins", float(gold.get(&"spins"))):
 		# The reel over the kill: ticks while it spins, the stop, then what it showed.
@@ -364,10 +380,8 @@ func _panels() -> void:
 	var mode := p.mode
 	var before: StringName = _prev.get("mode", &"")
 	if mode != before:
-		if mode == &"swap":
+		if mode == &"swap" or mode == &"replace":
 			play(&"swap_open")
-		elif mode == &"level":
-			play(&"level_sting", 0.0)
 		_flips = 0
 		_prev.erase("phase")
 	if mode == &"pick":
@@ -394,8 +408,8 @@ func _panels() -> void:
 	elif mode == &"swap":
 		if _moved("sel", p.sel) and before == &"swap":
 			play(&"swap_move")
-	elif mode == &"level" or mode == &"replace":
-		var over := game.tower.hot_opt if not p.tile_hot else 2
+	elif mode == &"replace":
+		var over := game.tower.hot_opt
 		if _moved("opt", over) and over >= 0:
 			play(&"pick_hover")
 	_prev["mode"] = mode

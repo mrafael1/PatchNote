@@ -129,21 +129,20 @@ func test_booster_packs_from_kills_and_eject_keeps_weapons() -> void:
 	var lo := game.loadout()
 	assert_eq(lo.slots.size(), 1)
 	assert_true(m.call(&"open"), "F opens it")
-	assert_eq(game.panels.mode, &"pick")
-	assert_true(get_tree().paused, "the pack stops the game")
-	assert_eq(game.panels.cards.size(), 3)
-	var first := String(game.panels.cards[0]["gun"])
-	game._on_picked(0)
-	assert_false(get_tree().paused)
+	# M74: no pick, no pause, no weapon: a bullet-mod card lies on the floor (test_m74 has the rest).
+	assert_eq(game.panels.mode, &"")
+	assert_false(get_tree().paused, "nothing stops")
+	assert_eq((m.get(&"cards") as Array).size(), 1, "a prototype deals one card")
 	assert_eq(int(m.get(&"packs")), 0)
-	assert_eq(lo.slots.size(), 2, "the new weapon took the empty slot")
-	assert_eq(String(lo.slots[1].def.id), first)
-	assert_eq(lo.slots[1].rank, 1)
+	assert_eq(lo.slots.size(), 1, "a pack gives no weapon")
+	var card: ModCard = (m.get(&"cards") as Array)[0]
+	card.from = Vector2.ZERO
+	assert_true(m.call(&"take", card))
+	assert_eq(lo.current().card_mods.size(), 1, "its mod is on the gun in hand")
 	for i in 3:
 		m.on_kill(null, _hit())
 	game.card.eject(0)
-	assert_eq(lo.slots.size(), 2, "the weapons it gave stay")
-	assert_eq(String(lo.slots[1].def.id), first)
+	assert_eq(lo.current().card_mods.size(), 1, "the mods it gave stay")
 	assert_false(m.call(&"open"), "ejected: nothing to open")
 	game.press(&"open_pack")
 	assert_eq(game.panels.mode, &"")
@@ -165,15 +164,14 @@ func test_level_up_gems_fill_levels_and_eject_stops_them() -> void:
 	for w in lo.slots:
 		ranks += w.rank
 	await wait_physics_frames(2)
-	assert_eq(game.panels.mode, &"level", "a level asks on the tower, not with cards")
-	assert_eq(game.panels.cards.size(), 0)
-	assert_false(game.tower.level_opts.is_empty())
-	game._on_picked(0)
+	# M74: a level is no choice: a held gun ranks up by itself, nothing opens.
+	assert_eq(game.panels.mode, &"", "no panel")
+	assert_false(get_tree().paused)
 	var ranks2 := 0
 	for w in lo.slots:
 		ranks2 += w.rank
 	var hp2 := (Component.find(game.player, Health) as Health).max_hp()
-	assert_eq(ranks2, ranks + 1, "the first option is the pistol's rank")
+	assert_eq(ranks2, ranks + 1, "the pistol ranked up")
 	assert_true(bool(m.widget_state()["flash"]), "the bar's flourish")
 	game.card.eject(0)
 	await wait_physics_frames(2)
@@ -269,10 +267,12 @@ func test_gold_enemies_reel_and_eject() -> void:
 				want += Tuning.card_gold_gem_bits
 			1:
 				sevens += 1
+				want += Tuning.card_gold_seven_bits   # M74: a seven pays bits, never a rank
 	assert_eq(int(m.get(&"spins")), 40)
 	assert_eq(game.bits - bits, want, "coins and gems pay bits")
 	assert_gt(want, 0)
-	assert_eq(game.loadout().current().rank, mini(game.loadout().cap(rank + sevens), rank + sevens), "a 7 is a rank")
+	assert_gt(sevens, 0)
+	assert_eq(game.loadout().current().rank, rank, "M74: a 7 is no rank any more")
 	(Component.find(e, Health) as Health).kill(DamageInfo.make(99.0, &"projectile", &"player", e.global_position))
 	await wait_physics_frames(2)
 	assert_eq(int(m.get(&"spins")), 41, "a gold kill spins the reel")
@@ -288,6 +288,7 @@ func test_gold_enemies_reel_and_eject() -> void:
 func test_anticipation_marks_and_door_signs() -> void:
 	await _boot()
 	game.card.slot_in("anticipation")
+	game.card.upgrade(0)   # M74: the door signs come with 1.0
 	var marks := game.world.get_node_or_null(^"TellMarks") as TellMarks
 	assert_not_null(marks)
 	var side: String = game.room().doors.keys()[0]
@@ -579,8 +580,8 @@ func test_every_weapon_has_a_magazine_and_reloads() -> void:
 	# A pick or slow motion mid-reload leaves it running.
 	game.card.slot_in("slow_motion")
 	game.card.module("slow_motion").set(&"held", true)
-	game.open_pick("X", [{"id": &"hp", "rank": 0, "kind": &"hp"}] as Array[Dictionary], func(_c: Dictionary) -> void: pass)
-	game._on_picked(0)
+	game.ask_replace(&"laser", func(_c: Dictionary) -> void: pass)   # M74: the one panel left that asks
+	game._on_replaced(-1)
 	assert_true(w.reloading(), "still reloading after the pick")
 	await wait_physics_frames(int(Tuning.card_reload_s * 60.0 / Tuning.card_slow_factor) + 10)   # game time is slowed
 	assert_eq(w.mag_left, w.magazine())

@@ -1,15 +1,27 @@
 extends CardModule
 ## BOOSTER (LOOT): kills fill a gauge; a full gauge drops a pack on the stack; F opens one.
-## The gauge is the Arcade path's (PackMeter counts). M71c.1: a pack deals new weapons only.
-## Ejected: the gauge and the waiting packs go; the weapons it gave stay.
+## The gauge is the Arcade path's (PackMeter counts).
+## M74 (owner 2026-12-03, the new idea): a pack holds BULLET-MOD CARDS, and opening it stops
+## nothing: F tears the top pack open over the player's head (PackTear, a few frames) and its
+## cards land on free floor near the player. Walking onto a card puts its mod on the gun in
+## hand (CardBullets); the other card of that pack fizzles. Cards left on the floor fizzle after
+## Tuning.card_mod_card_life seconds or when the room is left.
+## Which mods a pack deals: CardBullets.IDS (sorted as Strings) shuffled on RunState.pick_rng.
+## Silver or gold: a luck draw (CardGame.luck_roll on RunState.loot_rng, Tuning.card_mod_gold_chance).
+## Ejected: the gauge, the waiting packs and the cards on the floor go; the mods on the guns stay.
+## States: PROTOTYPE 1 card a pack; 1.0 2 cards (take one, the other fizzles); OVERCLOCKED 2
+## cards and each gun holds Tuning.card_mod_slots_2 mods (a new one fills the free place, then
+## pushes the oldest out).
 
 const PackMeter := preload("res://paths/arsenal/pack_meter.gd")
-## The aimed weapons a pack may deal.
-const POOL: Array[StringName] = [&"pistol", &"shotgun", &"revolver", &"launcher", &"laser"]
 
 var meter: RefCounted
 var packs := 0
 var opened := 0
+var taken := 0               ## cards taken
+var fizzled := 0             ## cards that fizzled
+var cards: Array[ModCard] = []   ## the cards on the floor now
+var last_deal: Array[Dictionary] = []   ## the last pack's cards: [{id, gold}]
 var _def: PathDef
 
 
@@ -18,15 +30,17 @@ func on_slot() -> void:
 	_def.pack_every = Tuning.card_pack_every
 	meter = PackMeter.new()
 	meter.def = _def
-	meter.on_card = _dealt
+	meter.on_card = add_pack
 
 
 func on_eject() -> void:
 	meter = null
 	packs = 0
+	_fizzle_all()
 
 
-func _dealt() -> void:
+## One more pack on the stack (the gauge filled; the overclocked Locked room's cache).
+func add_pack() -> void:
 	packs = mini(packs + 1, Tuning.card_pack_stack)
 
 
@@ -40,54 +54,95 @@ func on_action(action: StringName) -> void:
 		open()
 
 
-## M71c.1 (owner 2026-12-03): a pack holds NEW WEAPONS ONLY: up to 3 different weapons of the
-## pool that the hand does not hold, never a rank-up (ranks come from Level-up, the terminal
-## and Gold's seven). Ids sorted as Strings, then shuffled on RunState.pick_rng.
+func on_room_entered(_room: StageRoom) -> void:
+	_fizzle_all()
+
+
+## Cards a pack deals at this state.
+func cards_per_pack() -> int:
+	return Tuning.card_mod_cards if state == PROTOTYPE else Tuning.card_mod_cards_1
+
+
+## Mods a gun holds at this state.
+func mod_room() -> int:
+	return Tuning.card_mod_slots_2 if state >= OVERCLOCKED else 1
+
+
+## A pack's cards: different mods (ids sorted as Strings, shuffled on RunState.pick_rng), each
+## silver or gold (a luck draw on RunState.loot_rng).
 func deal() -> Array[Dictionary]:
-	var lo := game.loadout()
-	var ids: Array[String] = []
-	for id in POOL:
-		if lo.held(id) == null:
-			ids.append(String(id))
+	var ids: Array[String] = CardBullets.IDS.duplicate()
 	ids.sort()
 	for i in range(ids.size() - 1, 0, -1):
 		var j := RunState.pick_rng.randi_range(0, i)
 		var tmp := ids[i]
 		ids[i] = ids[j]
 		ids[j] = tmp
-	var cards: Array[Dictionary] = []
-	# M71c.2 (owner): a pack's weapons are of the stage's level (stage 1: rank 1, stage 2: rank 2...).
-	var rank := lo.cap(game.stage_no)
-	for i in mini(ids.size(), 3):
-		cards.append({"id": StringName(ids[i]), "rank": rank, "from": 0, "kind": &"new"})
-	return cards
+	var out: Array[Dictionary] = []
+	for i in mini(ids.size(), cards_per_pack()):
+		var gold := bool(game.luck_roll(RunState.loot_rng, func(rng: RandomNumberGenerator) -> bool: return rng.randf() < Tuning.card_mod_gold_chance,
+				func(v: Variant) -> float: return 1.0 if bool(v) else 0.0, true))
+		out.append({"id": ids[i], "gold": gold})
+	return out
 
 
-## Opens the top pack: its opening, then a pick of its cards. False with no pack or while
-## another panel is up.
+## Opens the top pack: no pause, no panel. False with no pack or when the run is over.
 func open() -> bool:
-	if packs <= 0 or not game.can_pick():
-		return false
-	var cards := deal()
-	if cards.is_empty():
+	if packs <= 0 or game.ended != &"" or not is_instance_valid(game.player):
 		return false
 	packs -= 1
 	opened += 1
-	game.open_pick("PACK", cards, take)
+	last_deal = deal()
+	var spots := game.floor_spots(last_deal.size())
+	game.pack_fx()
+	for i in last_deal.size():
+		cards.append(game.add_mod_card(String(last_deal[i]["id"]), bool(last_deal[i]["gold"]), spots[i], opened))
 	return true
 
 
-## A pack's card taken, at the card's rank (the stage's number; M71c.2: no longer the rank of
-## the weapon it replaces). With both slots full the player chose the slot ("slot").
-func take(c: Dictionary) -> void:
+func tick(delta: float) -> void:
+	if cards.is_empty() or not is_instance_valid(game.player):
+		return
+	var me: Vector2 = game.player.global_position
+	for c in cards.duplicate():
+		if not is_instance_valid(c) or c.out != "":
+			cards.erase(c)
+			continue
+		c.age += delta
+		if c.age >= Tuning.card_mod_card_life:
+			_fizzle(c)
+		elif c.landed() and me.distance_to(c.spot) <= Tuning.card_mod_reach:
+			take(c)
+
+
+## The player walked onto card `c`: its mod goes on the gun in hand; its sibling fizzles.
+func take(c: ModCard) -> bool:
 	var lo := game.loadout()
-	var wid := StringName(c.get("id", &""))
-	var slot := int(c.get("slot", -1))
-	var rank := int(c.get("rank", 1))
-	if slot >= 0 and slot < lo.slots.size():
-		lo.replace_slot(slot, wid, rank)
-	elif not lo.hand_full():
-		lo.give(wid, rank)
+	var w := lo.current()
+	if w == null or not is_instance_valid(c) or c.out != "":
+		return false
+	CardBullets.give(w, c.mod_id, c.gold, mod_room())
+	taken += 1
+	cards.erase(c)
+	c.leave("taken")
+	game.mod_fx(c.spot, lo.active)
+	for other in cards.duplicate():
+		if is_instance_valid(other) and other.deal == c.deal:
+			_fizzle(other)
+	return true
+
+
+func _fizzle(c: ModCard) -> void:
+	cards.erase(c)
+	if is_instance_valid(c) and c.out == "":
+		fizzled += 1
+		c.leave("fizzled")
+
+
+func _fizzle_all() -> void:
+	for c in cards.duplicate():
+		_fizzle(c)
+	cards = []
 
 
 func widget_state() -> Dictionary:

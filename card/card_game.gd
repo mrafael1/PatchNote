@@ -23,6 +23,11 @@ extends Node2D
 ## offer and the swap), then the way out to the diagnostic terminal (CardTerminal) and the end
 ## of the run with its summary. `-- --room=elite|fountain|door|boss|terminal` boots there.
 ##
+## M74 (owner 2026-12-03): module states (a chip keeps its state through an eject), the one
+## luck helper (luck_roll), Level-up as the only source of weapon ranks (no panel), the
+## Booster's bullet-mod cards on the floor, the free upgrade a boss gives.
+## `-- --modules=booster:1,gold:2` boots modules at a state (0 prototype, 1 "1.0", 2 overclocked).
+##
 ## The save is never opened here (SaveGame stays inert): every run is a fresh start.
 
 const ART_MIN := Vector2i(534, 300)
@@ -126,6 +131,14 @@ var _last_msec := -1
 var memo := {}
 var reload_mult := 1.0
 var _sealed: Array[String] = []
+## M74: `endless`: the Infinite ammo module is slotted (no rounds row, no reload, R is free).
+## Luck draws made through luck_roll and how many the Lucky 7 module made better. Module
+## upgrades given (the terminal's, a boss's) and the bay of the last one.
+var endless := false
+var luck_draws := 0
+var luck_improved := 0
+var upgrades := 0
+var last_upgrade := -1
 
 
 func _ready() -> void:
@@ -165,7 +178,8 @@ func _ready() -> void:
 	for a: String in args:
 		if a.begins_with("--modules="):
 			for id in a.trim_prefix("--modules=").split(",", false):
-				card.slot_in(id.strip_edges())
+				var part := id.strip_edges().split(":")   # M74: "gold:2" boots it overclocked
+				card.slot_in(part[0], -1, int(part[1]) if part.size() > 1 else 0)
 		elif a.begins_with("--room="):
 			boot_room = a.trim_prefix("--room=")
 		elif a.begins_with("--stage="):
@@ -191,6 +205,7 @@ func _exit_tree() -> void:
 			card.eject(i)   # modules let go of what they hold
 	RunState.clear_pauses()
 	RunState.clear_time_factor(&"card_slow")
+	RunState.clear_time_factor(&"card_antic")
 	RunState.clear_time_factor(HITSTOP)
 	RunState.world = null
 	if _made_interact and InputMap.has_action(&"interact"):
@@ -601,6 +616,18 @@ func _process(delta: float) -> void:
 			kit.ammo_from = clampf(HotReload.gold_from() / total, 0.0, 1.0) if timed else 0.0
 			kit.ammo_to = clampf(HotReload.gold_to() / total, 0.0, 1.0) if timed else 0.0
 			kit.ammo_pos = clampf(w.reload_ticks / total, 0.0, 1.0)
+		if endless:
+			# M74 (Infinite ammo): no rounds row and no reload ring. With Time-reload too, the
+			# ring is R's timing ring, turning.
+			kit.ammo_max = 0
+			var combo := card.module("time_reload")
+			if combo != null and w != null:
+				kit.ammo_max = maxi(1, w.magazine())
+				kit.ammo_frac = float(combo.call(&"ring_pos"))
+				kit.ammo_pos = kit.ammo_frac
+				kit.ammo_from = Tuning.card_combo_gold_from
+				kit.ammo_to = Tuning.card_combo_gold_to
+				kit.ammo_jam = false
 	if _hitstop_until > 0 and Time.get_ticks_msec() >= _hitstop_until:
 		_hitstop_until = 0
 		RunState.clear_time_factor(HITSTOP)
@@ -656,7 +683,7 @@ func loadout() -> Loadout:
 ## An action reached the run: the slotted modules hear it; `interact` takes the offer.
 func press(action: StringName) -> void:
 	card.each(&"on_action", [action])
-	if action == &"reload":
+	if action == &"reload" and not endless:
 		# After this tick: the player's own reload press (Time-reload's timing) must not see it.
 		reload_now.call_deferred()
 	if action == &"interact":
@@ -694,7 +721,7 @@ static func mag_of(id: StringName) -> int:
 
 ## R on a magazine that is not full: a plain reload starts. False if nothing started.
 func reload_now() -> bool:
-	if not is_instance_valid(player) or ended != &"":
+	if not is_instance_valid(player) or ended != &"" or endless:
 		return false
 	var w := loadout().current()
 	return w != null and w.start_reload()
@@ -849,7 +876,7 @@ func take_offer() -> bool:
 		open_swap()
 		return true
 	tower.fly_from = chip_at()
-	card.slot_in(id)
+	card.slot_in(id, -1, int(offer.get("state", 0)))
 	tower.fly_from = Vector2.ZERO
 	_offer_taken()
 	_show_offer({})
@@ -882,22 +909,22 @@ func _on_swap_chosen(index: int) -> void:
 		var out_id := card.at(index).id if card.at(index) != null else ""
 		var flavour := String(offer.get("flavour", ""))
 		tower.fly_from = chip_at()
-		var swapped := card.swap(index, id)
+		var swapped := card.swap(index, id, int(offer.get("state", 0)))
 		tower.fly_from = Vector2.ZERO
 		if swapped:
 			_offer_taken()
 			if flavour == "drop":
 				_forget_drop(id)
-			# M71c.2: what the bay gave up is not lost: it lands in the room.
-			drop_chip(out_id, index, TERMINAL_ROOM if flavour == "terminal" else current)
+			# M71c.2: what the bay gave up is not lost: it lands in the room (M74: in its state).
+			drop_chip(out_id, index, TERMINAL_ROOM if flavour == "terminal" else current, card.out_state)
 		close_swap()
 		if flavour != "drop":
 			_show_offer({})
 		return
 	tower.swap_sel = panels.sel
 	var out := card.at(panels.sel)
-	panels.lose = {"id": out.id, "tag": out.tag, "dash": out.replaces_dash()} if out != null else {}
-	panels.gain = {"id": id, "tag": CardModules.tag_of(id), "dash": CardModules.replaces_dash(id)}
+	panels.lose = {"id": out.id, "tag": out.tag, "dash": out.replaces_dash(), "state": out.state} if out != null else {}
+	panels.gain = {"id": id, "tag": CardModules.tag_of(id), "dash": CardModules.replaces_dash(id), "state": int(offer.get("state", 0))}
 	panels.pair = card.would_pair(id, panels.sel)
 	panels.queue_redraw()
 	tower.queue_redraw()
@@ -921,12 +948,13 @@ func close_swap() -> void:
 
 ## The card gave up module `id` from bay `bay`: it lands near the player in room `in_room` (the
 ## terminal: on its floor) and stays there for the rest of the stage. Not takeable for
-## DROP_LOCK_MS (the press that swapped it out must not take it back).
-func drop_chip(id: String, bay: int, in_room: int) -> void:
+## DROP_LOCK_MS (the press that swapped it out must not take it back). M74: the chip keeps the
+## module's `state`.
+func drop_chip(id: String, bay: int, in_room: int, state := 0) -> void:
 	if id == "":
 		return
 	var spot := _drop_spot() if in_room != TERMINAL_ROOM else Vector2.ZERO
-	dropped.append({"id": id, "room": in_room, "spot": spot, "lock": Time.get_ticks_msec() + DROP_LOCK_MS})
+	dropped.append({"id": id, "room": in_room, "spot": spot, "lock": Time.get_ticks_msec() + DROP_LOCK_MS, "state": state})
 	if in_room == current and in_room != TERMINAL_ROOM:
 		_add_drop_view(dropped.back(), bay)
 	terminal.queue_redraw()
@@ -972,6 +1000,7 @@ func _spot_taken(p: Vector2) -> bool:
 func _add_drop_view(d: Dictionary, bay := -1) -> void:
 	var v := ChipDrop.new()
 	v.id = String(d["id"])
+	v.state = int(d.get("state", 0))
 	v.position = Vector2(room_at) + (Vector2(d["spot"]) / WORLD_PX).round()
 	if bay >= 0:
 		v.from = tower.bay_chip_at(bay) - v.position
@@ -1017,7 +1046,7 @@ func _forget_drop(id: String) -> void:
 
 ## Takes dropped chip `i` back: into a free bay, or through the swap on a full card. A module
 ## taken back is a fresh install: what it gave stays, what it does resumes, its counters (the
-## Booster's gauge and packs, the level bar, the slow meter) start again.
+## Booster's gauge and packs, the level bar, the slow meter) start again. M74: its state is kept.
 func take_drop(i: int) -> bool:
 	if i < 0 or i >= dropped.size() or panels.mode != &"":
 		return false
@@ -1028,78 +1057,37 @@ func take_drop(i: int) -> bool:
 		return false
 	if card.full():
 		_offer_keep = offer
-		offer = {"id": id, "flavour": "drop", "spot": d["spot"], "line": CardOffers.FULL}
+		offer = {"id": id, "flavour": "drop", "spot": d["spot"], "line": CardOffers.FULL, "state": int(d.get("state", 0))}
 		open_swap()
 		return true
 	tower.fly_from = Vector2(room_at) + (Vector2(d["spot"]) / WORLD_PX).round() + Vector2(-KitCard.CHIP.x / 2.0, -KitCard.CHIP.y - 6.0)
-	card.slot_in(id)
+	card.slot_in(id, -1, int(d.get("state", 0)))
 	tower.fly_from = Vector2.ZERO
 	_forget_drop(id)
 	return true
 
 
-## True when a pick may open now (nothing else has stopped the game).
+## True when a panel may open now (nothing else has stopped the game).
 func can_pick() -> bool:
 	return ended == &"" and panels.mode == &"" and not get_tree().paused
 
 
-## A pick of `cards` (a pack's, a level's: BoosterPack / PickOffer dictionaries); `take` gets
-## the chosen one.
-## M71c.1: a PACK's pick: new weapons as cards, on the veil, after the pack's opening. `take`
-## gets the taken card, with "slot" set when both weapon slots were full (the player chose the
-## one it replaces); Esc skips (nothing is taken).
-func open_pick(title: String, cards: Array[Dictionary], take: Callable) -> void:
-	_pick_cards = cards
+## M74: a new weapon asks which slot it replaces (both hold one): its card in the middle, the
+## tower's two weapon cards blink; 1 / 2 or a click picks, Esc keeps the hand. `take` gets
+## {id, slot}. (M71c.1's pack pick and level choice are gone: a pack deals bullet-mod cards on
+## the floor, a level ranks a gun up by itself.)
+func ask_replace(id: StringName, take: Callable) -> void:
+	_pick_cards = [{"id": id, "kind": "new", "rank": 1, "from": 0}]
 	_pick_take = take
-	var shown: Array[Dictionary] = []
-	for c in cards:
-		var kind := String(c.get("kind", "upgrade"))
-		var id := String(c.get("id", ""))
-		var is_gun := kind == "upgrade" or kind == "new"
-		shown.append({"title": id.capitalize() if is_gun else ("Heart" if kind == "hp" else "Power"), "kind": kind,
-			"gun": id if is_gun else "", "rank": int(c.get("rank", 1)), "from": int(c.get("from", int(c.get("rank", 1)) - 1)),
-			"pips": Tuning.card_rank_cap, "mag": mag_of(StringName(id)) if kind == "new" else 0})
+	_pick_held = 0
 	RunState.set_pause(&"card_pick", true)
-	panels.open_pick(title, shown)
-
-
-## M71c.1: a LEVEL's choice, on the tower's weapon cards (no cards, no veil). `opts`: the
-## options ({kind: "upgrade", slot, id} a card; {kind: "hp" / "boost"} the tile). The room is
-## paused while it asks, like a pack: keys 1 and 2 pick a weapon in play, so a slow that leaves
-## the room running would fire them twice, and the time scale has other owners (Slow motion,
-## the hit-stop).
-func open_level(title: String, opts: Array[Dictionary], take: Callable) -> void:
-	_pick_cards = opts
-	_pick_take = take
-	var keys := {}
-	var slots: Array[bool] = [false, false]
-	var tile := ""
-	for i in opts.size():
-		if String(opts[i].get("kind", "")) == "upgrade":
-			keys[int(opts[i]["slot"])] = i
-			slots[int(opts[i]["slot"])] = true
-		else:
-			keys[2] = i
-			tile = String(opts[i]["kind"])
-	RunState.set_pause(&"card_pick", true)
-	tower.level_opts = {"slots": slots, "tile": tile}
+	panels.open_replace({"title": String(id).capitalize(), "kind": "new", "gun": String(id), "rank": 1, "from": 0,
+		"pips": Tuning.card_rank_cap, "mag": mag_of(id)})
+	tower.replace_on = true
 	tower.hot_opt = -1
-	var at := Vector2(room_at) + (player.global_position / WORLD_PX).round() if is_instance_valid(player) else panels.view.get_center()
-	panels.open_level(title, keys, at)
-	# M71c.2: the third answer sits under the hearts, in the game view.
-	panels.tile = tile
-	panels.tile_at = hud.position + Vector2(ViewHud.HEARTS_AT) + Vector2(-2, 13)
 
 
 func _on_picked(index: int) -> void:
-	var cards := _pick_cards
-	var level := panels.mode == &"level"
-	if not level and index >= 0 and index < cards.size() and String(cards[index].get("kind", "")) == "new" and loadout().hand_full():
-		# Both slots hold a weapon: which one does it replace?
-		_pick_held = index
-		panels.open_replace(panels.cards[index])
-		tower.replace_on = true
-		return
 	_end_pick(index, -1)
 
 
@@ -1110,31 +1098,20 @@ func _on_replaced(slot: int) -> void:
 func _end_pick(index: int, slot: int) -> void:
 	var cards := _pick_cards
 	var take := _pick_take
-	var level := panels.mode == &"level"
 	_pick_cards = []
 	_pick_take = Callable()
-	tower.level_opts = {}
 	tower.replace_on = false
 	tower.hot_opt = -1
 	var ok := index >= 0 and index < cards.size() and take.is_valid()
 	var c: Dictionary = cards[index].duplicate() if ok else {}
 	if ok and slot >= 0:
 		c["slot"] = slot
-	# Where the change lands on the tower: the chosen slot, the first empty one, or the card's.
-	var to := -1
-	if ok and level:
-		to = int(c.get("slot", -1))
-	elif ok and String(c.get("kind", "")) == "new":
-		to = slot if slot >= 0 else loadout().slots.size()
-	if level or panels.mode == &"replace":
-		panels.close()
-	else:
-		panels.confirm(index, tower.card_rect(to).position - Vector2(2, 3) if to >= 0 and to < tower.card_count() else Vector2.INF)
+	panels.close()
 	RunState.set_pause(&"card_pick", false)
 	if ok:
 		take.call(c)
-		if to >= 0:
-			tower.stamp(to)
+		if slot >= 0:
+			tower.stamp(slot)
 
 
 func _panel_input(event: InputEvent) -> void:
@@ -1143,7 +1120,7 @@ func _panel_input(event: InputEvent) -> void:
 		at = ((event as InputEventMouse).position - _ui.position) / k
 	if event is InputEventMouseMotion:
 		panels.hover(at)
-		tower.hot_opt = tower.opt_at(at) if panels.mode == &"level" or panels.mode == &"replace" else -1
+		tower.hot_opt = tower.opt_at(at) if panels.mode == &"replace" else -1
 	elif event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		if panels.mode == &"swap":
 			var bay := tower.bay_at(at)
@@ -1152,12 +1129,6 @@ func _panel_input(event: InputEvent) -> void:
 			elif bay >= 0:
 				panels.sel = bay
 				_on_swap_chosen(-1)
-		elif panels.mode == &"level":
-			var o := tower.opt_at(at)
-			if panels.level_keys.has(o):
-				_on_picked(int(panels.level_keys[o]))
-			else:
-				panels.click(at)
 		elif panels.mode == &"replace":
 			if tower.opt_at(at) >= 0:
 				_on_replaced(tower.opt_at(at))
@@ -1180,15 +1151,14 @@ func reel_pop(world: Vector2, sym: int, label: String) -> ReelPop:
 	return pop
 
 
-## Where a reel's symbol applies (art px): the bits' count, the hearts, the weapon card in hand.
+## Where a reel's symbol applies (art px): the bits' count (M74: the seven pays bits too), the
+## hearts.
 func reel_target(sym: int) -> Vector2:
 	match sym:
-		0, 2:
+		0, 1, 2:
 			return hud.position + Vector2(hud.bits_at()) + Vector2(8, 5)
 		3:
 			return hud.position + Vector2(ViewHud.HEARTS_AT) + Vector2(hud.hearts() * 11, 4)
-		1:
-			return tower.card_rect(loadout().active).get_center()
 	return Vector2.ZERO
 
 
@@ -1236,7 +1206,7 @@ func _draw_end() -> void:
 	var chips := 0 if paused or mods.is_empty() else KitCard.CHIP.y + 8
 	var w := 170
 	var h := 34 + rows.size() * 10 + chips
-	var buf := KitArt.tex_of("end|%s|%s|%s" % [title, str(rows), str(mods)], func() -> KitBuf:
+	var buf := KitArt.tex_of("end|%s|%s|%s|%s" % [title, str(rows), str(mods), str(card.states())], func() -> KitBuf:
 		var b := KitBuf.new(w + 3, h + 3)
 		b.tint(3, 3, w, h, KitArt.SHADE)
 		KitArt.panel(b, 0, 0, w, h, "plum")
@@ -1247,7 +1217,8 @@ func _draw_end() -> void:
 				# The modules the run ended with, as their chips.
 				var x := (w - mods.size() * (KitCard.CHIP.x + 4) + 4) / 2
 				for id: String in mods:
-					b.blit(KitCard.chip(id, CardModules.tag_of(id)).outlined(KitArt.ink()), x - 1, y + 1)
+					var st := card.module(id).state if card.module(id) != null else 0
+					b.blit(KitCard.chip(id, CardModules.tag_of(id), st).outlined(KitArt.ink()), x - 1, y + 1)
 					x += KitCard.CHIP.x + 4
 				y += chips
 			KitArt.text(b, String(rows[i]), (w - KitArt.text_width(String(rows[i]))) / 2, y, KitArt.c("bone", 4))
@@ -1476,6 +1447,8 @@ func _boss_down(body: Node2D) -> void:
 	if not SaveGame.reduce_flashing():
 		_hitstop_until = Time.get_ticks_msec() + 120
 		RunState.set_time_factor(HITSTOP, 0.05)
+	# M74: a stage's boss gives one free upgrade to a random slotted module below overclocked.
+	upgrade_random()
 
 
 func _on_boss_gone() -> void:
@@ -1562,6 +1535,144 @@ func next_stage() -> void:
 	player.velocity = Vector2.ZERO
 	enter_room(current, "")
 	perch.say("STAGE %d. STAY SHARP." % stage_no)
+
+
+# --- M74: states, luck, levels, bullet-mod cards ------------------------------------------------
+
+## One slotted module below overclocked goes one state up: which one is one draw on
+## RunState.pick_rng (drawn whatever the card holds: the stream stays in step). The tower shows
+## which one changed. Returns its bay (-1: nothing could be upgraded).
+func upgrade_random() -> int:
+	var roll := RunState.pick_rng.randi_range(0, 9999)
+	var open := card.upgradable()
+	if open.is_empty():
+		return -1
+	return upgrade_bay(open[roll % open.size()])
+
+
+## Bay `i`'s module goes one state up (-1: empty or overclocked already). The tower flashes that
+## bay and its pips; the mascot names it.
+func upgrade_bay(i: int) -> int:
+	if not card.upgrade(i):
+		return -1
+	var m := card.at(i)
+	upgrades += 1
+	last_upgrade = i
+	tower.state_flash(i)
+	perch.say("%s: %s." % [m.title.to_upper(), CardModule.STATE_NAMES[m.state]], KitArt.BLOB_HAPPY)
+	return i
+
+
+## Every luck draw of the run goes through here (Gold's reel, the Booster's silver or gold card,
+## a crate's content, the Locked room's cache): `roll` (a Callable taking the stream) makes one
+## result on `rng`, the stream that draw has always used. Without the Lucky 7 module that
+## result is returned as it is. With it: PROTOTYPE the draw is rolled twice and the better kept
+## (`score`: a Callable giving a result's worth); 1.0 also no dud (`dud`: the result that is one,
+## null: the draw has none; it is rolled again); OVERCLOCKED the result is `jackpot` (the first
+## roll is still drawn: the stream stays in step).
+func luck_roll(rng: RandomNumberGenerator, roll: Callable, score: Callable, jackpot: Variant, dud: Variant = null) -> Variant:
+	luck_draws += 1
+	var got: Variant = roll.call(rng)
+	var lucky := card.module("lucky_7") if card != null else null
+	if lucky == null:
+		return got
+	var best: Variant = got
+	if lucky.state >= CardModule.OVERCLOCKED:
+		best = jackpot
+	else:
+		var second: Variant = roll.call(rng)
+		if float(score.call(second)) > float(score.call(best)):
+			best = second
+		if lucky.state >= CardModule.ONE and dud != null:
+			var tries := 0
+			while best == dud and tries < 16:
+				best = roll.call(rng)
+				tries += 1
+			if best == dud:
+				best = jackpot
+	if float(score.call(best)) > float(score.call(got)):
+		luck_improved += 1
+		lucky.call(&"on_improved")
+	return best
+
+
+## Level-up gave a level: a pop flies from its widget (bay `bay`) to weapon card `slot` and that
+## card's new rank cell flashes (`slot` < 0: a heart or damage, the hearts row pops). Under
+## reduce_flashing: no fly, the cell just changes.
+func level_fx(bay: int, slot: int) -> void:
+	if slot < 0:
+		hud.queue_redraw()
+		return
+	tower.rank_flash(slot, 0 if SaveGame.reduce_flashing() else int(LevelPop.FLY * 1000.0))
+	if SaveGame.reduce_flashing() or bay < 0:
+		return
+	var pop := LevelPop.new()
+	pop.from = Vector2(KitTower.mount_rect(bay).get_center())
+	pop.to = tower.card_rect(slot).get_center()
+	_ui.add_child(pop)
+
+
+## `n` free floor spots near the player (world px) for the Booster's cards: under them to the
+## right and the left first, off the walls, the blocks, the crates, the offer and the chips.
+func floor_spots(n: int) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var floor_r := StageRoom.floor_rect().grow(-54.0)
+	var here := player.global_position if is_instance_valid(player) else floor_r.get_center()
+	var space := world.get_world_2d().direct_space_state
+	for radius: float in [84.0, 110.0, 140.0, 190.0]:
+		for turn: float in [0.9, PI - 0.9, -0.9, PI + 0.9, PI / 2.0, -PI / 2.0, 0.0, PI]:
+			if out.size() >= n:
+				return out
+			var p := (here + Vector2.from_angle(turn) * radius).round()
+			if not floor_r.has_point(p) or _spot_taken(p):
+				continue
+			var q := PhysicsPointQueryParameters2D.new()
+			q.position = p
+			q.collision_mask = Tuning.LAYER_WORLD
+			if not space.intersect_point(q, 1).is_empty():
+				continue
+			var crowded := false
+			for o in out:
+				crowded = crowded or o.distance_to(p) < 60.0
+			if not crowded:
+				out.append(p)
+	while out.size() < n:
+		out.append((floor_r.get_center() + Vector2(48.0 * out.size(), 0)).round())
+	return out
+
+
+## A bullet-mod card on the floor at `spot` (world px), dropping from over the player's head.
+func add_mod_card(mod_id: String, gold: bool, spot: Vector2, deal: int) -> ModCard:
+	var c := ModCard.new()
+	c.mod_id = mod_id
+	c.gold = gold
+	c.spot = spot
+	c.deal = deal
+	c.position = Vector2(room_at) + (spot / WORLD_PX).round()
+	if is_instance_valid(player) and not SaveGame.reduce_flashing():
+		c.from = Vector2(room_at) + (player.global_position / WORLD_PX).round() + Vector2(0, -34) - c.position
+	_ui.add_child(c)
+	return c
+
+
+## The Booster's pack tears open over the player's head (a few frames; nothing stops).
+func pack_fx() -> void:
+	if SaveGame.reduce_flashing() or not is_instance_valid(player):
+		return
+	var tear := PackTear.new()
+	tear.position = Vector2(room_at) + (player.global_position / WORLD_PX).round() + Vector2(0, -24)
+	_ui.add_child(tear)
+
+
+## A bullet-mod card was taken at `at`: weapon card `slot` on the tower stamps, a glint.
+func mod_fx(at: Vector2, slot: int) -> void:
+	tower.stamp(slot)
+	if SaveGame.reduce_flashing():
+		return
+	KitFx.play(world, "fx_glint", at + Vector2(0, -24), 12.0)
+	var kit := player.get_node_or_null(^"Kit") as KitActor if is_instance_valid(player) else null
+	if kit != null:
+		kit.flash_ring("LOOT")
 
 
 # --- M73: what the second batch of modules asks of the run --------------------------------------
@@ -1653,7 +1764,10 @@ func _terminal_input(event: InputEvent) -> void:
 		if event is InputEventMouseMotion:
 			terminal.hover(at)
 		elif event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-			terminal.click(at)
+			if terminal.choosing:
+				terminal.choose_bay(tower.bay_at(at + terminal.position))   # M74: the bay to upgrade
+			else:
+				terminal.click(at)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		terminal.key(event as InputEventKey)
 	get_viewport().set_input_as_handled()
@@ -1662,7 +1776,7 @@ func _terminal_input(event: InputEvent) -> void:
 ## The run so far, for the end screen: {rooms, kills, bits, modules, seconds}.
 func summary() -> Dictionary:
 	return {"rooms": rooms_cleared, "kills": kills, "bits": bits_found, "modules": card.ids().filter(func(id: String) -> bool: return id != ""),
-		"seconds": play_msec / 1000}
+		"seconds": play_msec / 1000, "states": card.states().filter(func(st: int) -> bool: return st >= 0)}
 
 
 ## The dev aid (`-- --room=`, CardGame.next_room): straight to one of the stage's special rooms.
@@ -1727,6 +1841,10 @@ func _on_shot(projectile: Node) -> void:
 	if not (projectile is Node2D) or StringName(projectile.get(&"faction")) != &"player":
 		return
 	var p := projectile as Node2D
+	# M74: the bullet mods of the gun that fired it (the Booster's cards) shape the shot.
+	var fired_by: Variant = p.get(&"weapon_id")
+	if fired_by != null and StringName(fired_by) != &"":
+		CardBullets.apply(loadout().held(StringName(fired_by)), p)
 	# The shot enters the tree deferred (RunState.spawn), so its rotation is not set yet: read
 	# the direction from its velocity.
 	var vel: Variant = p.get(&"velocity")

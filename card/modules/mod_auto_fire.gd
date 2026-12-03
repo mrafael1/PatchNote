@@ -4,11 +4,16 @@ extends CardModule
 ## It takes manual fire's place: the fire button does nothing while it is slotted (the mouse
 ## still aims the dash). Magazines and reloads are the weapon's own.
 ## Ejected: manual fire is back.
+## M74 states: PROTOTYPE it fires at Tuning.card_autofire_proto_rate of the weapon's rate; 1.0 at
+## the full rate; OVERCLOCKED the other held gun fires too, at Tuning.card_autofire_other_rate
+## of its own rate (its rounds and reloads are its own).
 
 var target: Node2D
 var aim := Vector2.ZERO      ## toward the target (ZERO: none in sight)
 var shots := 0
+var other_shots := 0         ## shots of the gun that is not in hand (overclocked)
 var _fired_until := -1.0
+var _other_in := 0.0
 
 
 func on_slot() -> void:
@@ -38,8 +43,9 @@ func pick() -> Node2D:
 	return best
 
 
-func tick(_delta: float) -> void:
+func tick(delta: float) -> void:
 	aim = Vector2.ZERO
+	_other_in = maxf(0.0, _other_in - delta)
 	target = pick() if is_instance_valid(game.player) else null
 	if target == null:
 		return
@@ -48,6 +54,29 @@ func tick(_delta: float) -> void:
 	if lo.can_fire() and lo.try_fire(aim, true):
 		shots += 1
 		_fired_until = RunState.real_time() + 0.3
+		if state == PROTOTYPE and lo.current() != null:
+			lo.current().ready_in /= maxf(0.05, Tuning.card_autofire_proto_rate)
+	if state >= OVERCLOCKED:
+		_fire_other(lo)
+
+
+## Overclocked: the gun that is not in hand fires at the same target, slowly.
+func _fire_other(lo: Loadout) -> void:
+	if lo.slots.size() < 2 or _other_in > 0.0:
+		return
+	var o := lo.slots[(lo.active + 1) % lo.slots.size()]
+	var s := lo.shooter()
+	if o == null or s == null or o.reloading():
+		return
+	var fired := s.fire(o, aim, true, 1.0, 0.0, &"", HotReload.shot_params(o))
+	if fired.is_empty():
+		return
+	o.attach(fired, s.faction)
+	HotReload.spent(o)
+	o.shots += 1
+	o.spend_round()
+	other_shots += 1
+	_other_in = float(o.value(&"cooldown")) / maxf(0.05, Tuning.card_autofire_other_rate)
 
 
 func widget_state() -> Dictionary:
