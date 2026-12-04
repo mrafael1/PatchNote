@@ -26,7 +26,7 @@ static func nearest(from: Vector2, reach := RANGE) -> Node2D:
 	var best_d := reach * reach
 	for e in RunState.get_tree().get_nodes_in_group(&"enemy"):
 		var n := e as Node2D
-		if n == null or n.is_queued_for_deletion():
+		if not EnemyCommon.targetable(n):
 			continue
 		var d := from.distance_squared_to(n.global_position)
 		if (best == null and d <= best_d) or (best != null and d < best_d):

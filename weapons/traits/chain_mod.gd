@@ -35,7 +35,7 @@ static func nearest(from: Vector2, skip: Node, reach: float) -> Node2D:
 	var best_d := reach * reach
 	for e in RunState.get_tree().get_nodes_in_group(&"enemy"):
 		var n := e as Node2D
-		if n == null or n == skip or n.is_queued_for_deletion():
+		if n == skip or not EnemyCommon.targetable(n):
 			continue
 		var h := Component.find(n, Health) as Health
 		if h != null and h.dead:

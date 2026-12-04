@@ -205,7 +205,7 @@ func split(shot: Node2D) -> int:
 	var foes: Array = []
 	for e in game.get_tree().get_nodes_in_group(&"enemy"):
 		var n := e as Node2D
-		if n != null and not n.is_queued_for_deletion():
+		if EnemyCommon.targetable(n):
 			foes.append([origin.distance_to(n.global_position), n])
 	foes.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 	if foes.is_empty():

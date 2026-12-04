@@ -36,7 +36,7 @@ func pick() -> Node2D:
 	var best_d := Tuning.card_autofire_range * Tuning.card_autofire_range
 	for e in game.get_tree().get_nodes_in_group(&"enemy"):
 		var n := e as Node2D
-		if n == null or n.is_queued_for_deletion() or n.has_meta(&"card_ally"):   # M77d: not a Swarm ally
+		if not EnemyCommon.targetable(n) or n.has_meta(&"card_ally"):   # M77d: not a Swarm ally
 			continue
 		var d := me.global_position.distance_squared_to(n.global_position)
 		if d < best_d and not EnemyCommon.ray_hits_world(me, me.global_position, n.global_position):

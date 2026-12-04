@@ -141,7 +141,7 @@ func widget_state() -> Dictionary:
 	var span := Vector2(StageRoom.art_size()) * 3.0 * 0.6
 	for e in game.get_tree().get_nodes_in_group(&"enemy"):
 		var n := e as Node2D
-		if n == null or n.is_queued_for_deletion():
+		if not EnemyCommon.targetable(n):
 			continue
 		var d := (n.global_position - game.player.global_position) / span
 		blips.append([d.x, d.y])

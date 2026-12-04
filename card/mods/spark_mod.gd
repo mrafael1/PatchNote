@@ -43,7 +43,7 @@ static func _nearest(from: Vector2, struck: Array[Node]) -> Node2D:
 	var best_d := Tuning.card_mod_spark_range * Tuning.card_mod_spark_range
 	for e in RunState.get_tree().get_nodes_in_group(&"enemy"):
 		var n := e as Node2D
-		if n == null or n in struck or n.is_queued_for_deletion():
+		if n in struck or not EnemyCommon.targetable(n):
 			continue
 		var h := Component.find(n, Health) as Health
 		if h != null and h.dead:

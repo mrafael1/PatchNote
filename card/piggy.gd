@@ -68,7 +68,7 @@ func _target() -> Node2D:
 	var best_d := Tuning.card_piggy_range
 	for e in get_tree().get_nodes_in_group(&"enemy"):
 		var foe := e as Node2D
-		if foe == null or foe.is_queued_for_deletion() or foe.process_mode == Node.PROCESS_MODE_DISABLED and foe.has_meta(&"card_transforming") \
+		if not EnemyCommon.targetable(foe) or foe.process_mode == Node.PROCESS_MODE_DISABLED and foe.has_meta(&"card_transforming") \
 				or foe.has_meta(&"card_ally"):   # M77d: not a Swarm ally
 			continue
 		var d := foe.global_position.distance_to(global_position)
