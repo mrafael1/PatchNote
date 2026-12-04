@@ -9,9 +9,11 @@ extends SceneTree
 ##   b_dead_eye     DEAD-EYE: in slow motion a draw shot splits to the three nearest enemies
 ##   c_route_spin   ROULETTE ROUTE: the route screen's hand, its last card the SPIN card
 ##   c_route_reel   ...taken: Gold's reel spins to the room it picked
-##   d_step         STEP MODE: slow motion held, standing still (the world at 5%), free turns from a
-##                  level; the spark passed along the run
-##   e_house        HOUSE EDGE: two actions stopped two of Gold's windows (the reel pops)
+##   s_slow_alone   M78c: slow motion alone (bullet time): the world at 0.4, the player at 0.7,
+##                  his shots in the air
+##   d_step         STEP MODE (M78c): slow motion held, standing still: the world frozen (an enemy
+##                  shot held), free turns from a level; the spark passed along the run
+##   e_house        HOUSE EDGE: three actions, three windows (the third pays the line)
 ##   f_offer_link   the full-card offer held over bay 2: the red dashed edge on Booster, two lime
 ##                  jumpers (PARRY BLINK, BULLET TIME) and STEP MODE's below
 ##   f_offer_break  another offer held over Anticipation: the red edge, the red X (BULLET TIME
@@ -174,6 +176,22 @@ func _run() -> void:
 	await _shot("c_route_reel")
 	print("[m78b_shots] spun ", _game.card.module("path").get(&"last_spin"))
 
+	# s. M78c: slow motion alone, bullet time.
+	await _boot(["slow_motion", "booster", "gold", "path"])
+	for off: Vector2 in [Vector2(260, -60), Vector2(-220, 140)]:
+		var f2 := await _foe(off)
+		f2.process_mode = Node.PROCESS_MODE_INHERIT
+	slow = _game.card.module("slow_motion")
+	slow.set(&"held", true)
+	await _wait(3)
+	for i in 3:
+		root.get_node("RunState").call(&"spawn", load("res://entities/projectile.tscn"), _game.world.to_local(_game.player.global_position) + Vector2(20 + 30 * i, -4 * i),
+				{&"kind": &"player_projectile", &"faction": &"player", &"velocity": Vector2(700, -60 * i)})
+	await _real(0.25)
+	print("[m78b_shots] player rate ", root.get_node("RunState").call(&"player_rate"))
+	await _shot("s_slow_alone")
+	slow.set(&"held", false)
+
 	# d. STEP MODE: slow motion held, standing still; a level gave free turns.
 	await _boot(["level_up", "slow_motion", "anticipation", "booster"])
 	for off: Vector2 in [Vector2(240, -60), Vector2(-200, 120)]:
@@ -197,13 +215,16 @@ func _run() -> void:
 	slow = _game.card.module("slow_motion")
 	slow.set(&"held", true)
 	await _wait(3)
-	for i in 2:
+	# Act until the line pays (the third window), then shoot at once: three pops in the air.
+	var gold: Object = _game.card.module("gold")
+	for i in 12:
 		_game.force_act = 1
-		await _wait(3)
+		await _wait(4)
 		_game.force_act = 0
-		await _wait(3)
-	print("[m78b_shots] house ", _game.card.module("gold").get(&"house"))
-	await _real(0.2)
+		await _wait(4)
+		if int(gold.get(&"lines")) > 0:
+			break
+	print("[m78b_shots] house lines ", gold.get(&"lines"), " paid ", gold.get(&"line_paid"))
 	await _shot("e_house")
 	slow.set(&"held", false)
 	_game.force_act = -1

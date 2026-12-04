@@ -128,10 +128,26 @@ func ignores_gravity() -> bool:
 	return Component.find(get_parent(), Floating) != null
 
 
+## M78c: the body's own time, times the world's (RunState.player_rate() for the player in
+## slow motion; 1.0 for everyone else): its timers, accelerations and moves all run this fast.
+var time_mult := 1.0
+
+
+## move_and_slide on the body's own time: the velocity is scaled for the move only.
+func _move(body: CharacterBody2D) -> void:
+	if time_mult == 1.0:
+		body.move_and_slide()
+		return
+	body.velocity *= time_mult
+	body.move_and_slide()
+	body.velocity /= time_mult
+
+
 func _physics_process(delta: float) -> void:
 	var body := get_parent() as CharacterBody2D
 	if body == null:
 		return
+	delta *= time_mult
 	var rules := RunState.rules
 	var falls := rules.gravity_enabled and not ignores_gravity()
 	var g_dir := rules.gravity_dir.normalized() if falls else Vector2.ZERO
@@ -184,7 +200,7 @@ func _tick_pull(body: CharacterBody2D, delta: float) -> void:
 	if delta <= 0.0:
 		return
 	body.velocity = step / delta if last else step.normalized() * _pull_speed
-	body.move_and_slide()
+	_move(body)
 	_pull_left -= delta
 	var moved := body.global_position.distance_to(before)
 	if last or moved < 1.0 or _pull_left <= 0.0:
@@ -226,7 +242,7 @@ func _tick_flat(body: CharacterBody2D, delta: float) -> void:
 ## or ceiling under gravity) the body bounces back with a short kick. pre: the velocity
 ## just before the slide. At most one bounce per Tuning.wall_bounce_cooldown.
 func _slide(body: CharacterBody2D, pre: Vector2, dashing := false) -> void:
-	body.move_and_slide()
+	_move(body)
 	var rules := RunState.rules
 	if not rules.wall_bounce or rules.turn_based or RunState.game_time < _bounce_ready_at:
 		return

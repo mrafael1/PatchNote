@@ -1,4 +1,12 @@
-# Next playtest: M78b, the other five combos and the offer dropped on a bay (PLAN 0.17, 6.112)
+# Next playtest: M78c, bullet time and STEP MODE as an upgrade (PLAN 0.17, 6.115)
+
+- **Slow motion alone** is now bullet time: the world goes at 0.4 and you at 0.7 (moving, firing, reloading and your shots). `godot --path . -- --inert-save --modules=slow_motion:0`. Upgraded to 1.0 it still stops time and you keep full speed.
+- **STEP MODE** is now an upgrade: `godot --path . -- --inert-save --modules=level_up:0,slow_motion:0,anticipation:0`. Hold slow motion and stand still: the world freezes and the meter does not move, so plan for free. Move, shoot, reload or switch: the world runs at the slow speed and the meter drains. A level gives 3 free turns: your next actions keep the world frozen for half a second each.
+- **HOUSE EDGE** on top: `godot --path . -- --inert-save --modules=level_up:0,slow_motion:0,anticipation:0,gold:0`. Each action still stops one reel window.
+
+One-liners (PLAN 9, M78c): 0.7 for you in slow motion: right? Full speed at the 1.0 stop: right? Free turns cost no meter: right?
+
+# Earlier: M78b, the other five combos and the offer dropped on a bay (PLAN 0.17, 6.112)
 
 Each line sets up one combo (clear the room first for the drag; **F2** upgrades a module as before):
 

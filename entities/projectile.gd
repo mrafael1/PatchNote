@@ -75,6 +75,8 @@ func _draw() -> void:
 func _physics_process(delta: float) -> void:
 	if _dead or TurnClock.on_grid(self):
 		return   # B2 moves an enemy shot tile by tile and resolves its hit
+	if faction == &"player":
+		delta *= RunState.player_rate()   # M78c: the player's shots fly on his time (1.0 unless slow motion)
 	_age += delta
 	if _age >= (lifetime if lifetime > 0.0 else Tuning.projectile_lifetime) and not _held:
 		if pop_at_end and blast_radius > 0.0:

@@ -274,44 +274,55 @@ func test_roulette_route_deals_a_spin_card_the_reel_resolves_only_while_touching
 	assert_eq(game.combos_fired, 1)
 
 
-func test_step_mode_runs_the_world_only_when_you_act_while_the_run_is_whole() -> void:
+func test_step_mode_freezes_the_world_while_still_and_slows_it_while_acting() -> void:
+	# M78c (owner): STEP MODE is an upgrade: still = frozen and free, acting = the usual slow.
 	await _boot()
 	await _kill_all()
 	_at("level_up", 0)
 	_at("booster", 1)
 	var slow := _at("slow_motion", 2)
 	_at("anticipation", 3)
+	var foe := await _foe(Vector2(200, 0))
 	game.force_act = 0
 	slow.set(&"held", true)
 	await wait_physics_frames(3)
 	assert_false(bool(slow.get(&"stepping")), "broken run: the usual slow")
 	assert_almost_eq(_slow_factor(), Tuning.card_slow_factor, 0.0001)
+	assert_eq(foe.process_mode, Node.PROCESS_MODE_INHERIT)
 	game.card.eject(1)
 	game.card.move(0, 1)   # [ "", level_up, slow_motion, anticipation ]
 	assert_true(game.card.has_combo(CardCombos.STEP_MODE))
 	await wait_physics_frames(3)
 	assert_true(bool(slow.get(&"stepping")), "the run formed while held: STEP MODE")
-	assert_almost_eq(_slow_factor(), Tuning.card_step_still, 0.0001, "standing still: 5%")
-	assert_almost_eq(Tuning.card_step_still, 0.05, 0.0001)
+	assert_eq(foe.process_mode, Node.PROCESS_MODE_DISABLED, "standing still: the world is frozen")
+	assert_false(RunState.has_time_factor(&"card_slow"), "a real freeze, not a tiny time factor")
+	assert_almost_eq(Tuning.card_step_still, 0.0, 0.0001)
+	var m0 := float(slow.get(&"meter"))
+	await wait_physics_frames(20)
+	assert_almost_eq(float(slow.get(&"meter")), m0, 0.0001, "standing still to plan is free")
 	game.force_act = 1
 	await wait_physics_frames(2)
-	assert_almost_eq(float(slow.get(&"step_factor")), Tuning.card_step_act, 0.0001, "acting: the world runs")
-	assert_false(RunState.has_time_factor(&"card_slow") and not is_equal_approx(Tuning.card_step_act, 1.0))
+	assert_eq(foe.process_mode, Node.PROCESS_MODE_INHERIT, "acting: the world runs...")
+	assert_almost_eq(_slow_factor(), Tuning.card_slow_factor, 0.0001, "...at the slow, never faster")
+	assert_almost_eq(RunState.player_rate(), Tuning.card_slow_player / Tuning.card_slow_factor, 0.0001, "the player at 0.7")
+	var m1 := float(slow.get(&"meter"))
+	await wait_physics_frames(10)
+	assert_lt(float(slow.get(&"meter")), m1, "acting drains the meter")
 	game.force_act = 0
 	await wait_physics_frames(2)
-	var m0 := float(slow.get(&"meter"))
-	await wait_physics_frames(10)
-	assert_lt(float(slow.get(&"meter")), m0, "the meter drains in real time")
-	assert_gt(float(slow.get(&"meter")), m0 - 0.5, "not at the 5% world's 20x")
+	assert_eq(foe.process_mode, Node.PROCESS_MODE_DISABLED, "still again: frozen again")
+	assert_almost_eq(RunState.player_rate(), Tuning.card_slow_player, 0.0001, "the player at 0.7 in a frozen world")
 	game.card.eject(1)
 	await wait_physics_frames(3)
 	assert_false(bool(slow.get(&"stepping")), "broken: back to the plain slow")
+	assert_eq(foe.process_mode, Node.PROCESS_MODE_INHERIT)
 	slow.set(&"held", false)
 	await wait_physics_frames(3)
 	assert_false(RunState.has_time_factor(&"card_slow"), "released: time runs")
+	assert_eq(RunState.player_rate(), 1.0)
 
 
-func test_a_level_in_step_mode_gives_free_turns_that_stop_the_world() -> void:
+func test_a_level_in_step_mode_gives_free_turns_that_keep_the_world_frozen() -> void:
 	await _boot()
 	await _kill_all()
 	var lv := _at("level_up", 0)
@@ -332,18 +343,73 @@ func test_a_level_in_step_mode_gives_free_turns_that_stop_the_world() -> void:
 	game.force_act = 0
 	slow.set(&"held", true)
 	await wait_physics_frames(3)
-	assert_eq(foe.process_mode, Node.PROCESS_MODE_INHERIT)
+	assert_eq(foe.process_mode, Node.PROCESS_MODE_DISABLED, "still: frozen")
+	var m0 := float(slow.get(&"meter"))
 	game.force_act = 1
 	await wait_physics_frames(2)
 	assert_eq(int(slow.get(&"turns")), 0, "an action spends a free turn")
 	assert_true(bool(slow.call(&"in_turn")))
-	assert_eq(foe.process_mode, Node.PROCESS_MODE_DISABLED, "the world stops for it")
-	assert_false(RunState.has_time_factor(&"card_slow"), "the player moves at full speed")
+	assert_eq(foe.process_mode, Node.PROCESS_MODE_DISABLED, "the world stays frozen for it")
+	assert_false(RunState.has_time_factor(&"card_slow"))
+	await wait_physics_frames(6)
+	assert_almost_eq(float(slow.get(&"meter")), m0, 0.0001, "a free turn costs no meter")
 	slow.set(&"_turn_until", 0.0)   # its card_step_turn_s ran out
 	await wait_physics_frames(2)
 	assert_false(bool(slow.call(&"in_turn")))
-	assert_eq(foe.process_mode, Node.PROCESS_MODE_INHERIT, "the world runs again")
-	assert_almost_eq(_slow_factor(), Tuning.card_step_act, 0.0001)
+	assert_eq(foe.process_mode, Node.PROCESS_MODE_INHERIT, "still acting: the world runs again")
+	assert_almost_eq(_slow_factor(), Tuning.card_slow_factor, 0.0001)
+	slow.set(&"held", false)
+	await wait_physics_frames(2)
+
+
+# --- M78c: classic bullet time ------------------------------------------------------------------
+
+func test_slow_motion_alone_slows_the_player_to_0_7() -> void:
+	await _boot()
+	await _kill_all()
+	var slow := _at("slow_motion", 0)
+	assert_eq(RunState.player_rate(), 1.0)
+	slow.set(&"held", true)
+	await wait_physics_frames(3)
+	assert_true(bool(slow.get(&"active")))
+	assert_almost_eq(Tuning.card_slow_player, 0.7, 0.0001)
+	assert_almost_eq(_slow_factor(), 0.4, 0.0001, "the world at 0.4")
+	var rate := Tuning.card_slow_player / Tuning.card_slow_factor
+	assert_almost_eq(RunState.player_rate(), rate, 0.0001, "the player at 0.7 of real time (1.75 of the world's)")
+	var mover := Component.find(game.player, Mover) as Mover
+	var lo := game.loadout()
+	assert_almost_eq(mover.time_mult, rate, 0.0001, "his moves")
+	assert_almost_eq(lo.time_mult, rate, 0.0001, "his fire rate and reload")
+	var w := lo.current()
+	w.ready_in = 1.0
+	var t0 := RunState.game_time
+	await wait_physics_frames(3)
+	assert_almost_eq((1.0 - w.ready_in) / (RunState.game_time - t0), rate, 0.01, "the cooldown runs on his time")
+	var shot := RunState.spawn(Shooter.PROJECTILE, game.world.to_local(game.player.global_position) + Vector2(0, -60),
+			{&"kind": &"player_projectile", &"faction": &"player", &"velocity": Vector2(600, 0)}) as Node2D
+	var foe_shot := CardFoes.shoot(game.player.global_position + Vector2(0, 80), Vector2(1, 0), 600.0) as Node2D
+	await wait_physics_frames(2)
+	var a := shot.position.x
+	var b := foe_shot.position.x
+	await wait_physics_frames(1)
+	assert_almost_eq((shot.position.x - a) / (foe_shot.position.x - b), rate, 0.01, "his shots fly 1.75x the world's")
+	slow.set(&"held", false)
+	await wait_physics_frames(2)
+	assert_eq(RunState.player_rate(), 1.0, "released: back to one time")
+	assert_eq(mover.time_mult, 1.0)
+
+
+func test_the_overclocked_stop_keeps_the_player_at_full_speed() -> void:
+	await _boot()
+	await _kill_all()
+	var slow := _at("slow_motion", 0, CardModule.ONE)
+	var foe := await _foe(Vector2(200, 0))
+	slow.set(&"held", true)
+	await wait_physics_frames(3)
+	assert_true(bool(slow.call(&"stops")) and bool(slow.get(&"active")))
+	assert_eq(foe.process_mode, Node.PROCESS_MODE_DISABLED, "time stops for the world")
+	assert_eq(RunState.player_rate(), 1.0, "the player keeps full speed")
+	assert_eq((Component.find(game.player, Mover) as Mover).time_mult, 1.0)
 	slow.set(&"held", false)
 	await wait_physics_frames(2)
 

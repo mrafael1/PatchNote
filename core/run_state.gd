@@ -69,6 +69,9 @@ var _grace_until := -1.0       ## game time until which enemies deal no damage
 var _pause_reasons := {}
 var _pending := {}            ## kind -> spawns requested but not yet in the tree
 var _time_factors := {}       ## owner -> time scale factor (PLAN v5 1.4): B1, hit stop
+## M78c: owner -> the player's own speed (real time) while that owner runs: classic bullet time
+## (the world at the owner's time factor, the player at this). Empty: the player is the world.
+var _player_factors := {}
 
 
 func _ready() -> void:
@@ -448,6 +451,27 @@ func clear_time_factor(owner_id: StringName) -> void:
 	_time_factors.erase(owner_id)
 
 
+## M78c: while `owner_id` runs, the player moves, fires and his shots fly at `f` of real speed,
+## whatever that owner's time factor does to the world. Writes no time scale: the player's
+## Mover, Loadout and shots multiply their game delta by player_rate().
+func set_player_factor(owner_id: StringName, f: float) -> void:
+	_player_factors[owner_id] = f
+
+
+func clear_player_factor(owner_id: StringName) -> void:
+	_player_factors.erase(owner_id)
+
+
+## M78c: the player's game-time multiplier: for each owner with a player factor, that factor
+## over the owner's time factor (slow motion: 0.7 / 0.4 = 1.75 in a world at 0.4; 0.7 when the
+## owner freezes the world instead of slowing it). 1.0 (exactly) with none.
+func player_rate() -> float:
+	var r := 1.0
+	for id: StringName in _player_factors:
+		r *= float(_player_factors[id]) / maxf(float(_time_factors.get(id, 1.0)), MIN_TIME_SCALE)
+	return r
+
+
 func has_time_factor(owner_id: StringName) -> bool:
 	return _time_factors.has(owner_id)
 
@@ -567,6 +591,7 @@ func reset(new_seed: int, new_genre: StringName = &"") -> void:
 	_pending.clear()
 	_grace_until = -1.0
 	_time_factors.clear()
+	_player_factors.clear()
 	_pause_reasons.clear()
 	get_tree().paused = false
 	recompute()
@@ -724,6 +749,7 @@ func is_paused_for(reason: StringName) -> bool:
 func clear_pauses() -> void:
 	_pause_reasons.clear()
 	_time_factors.clear()
+	_player_factors.clear()
 	get_tree().paused = false
 	_update_time_scale()
 

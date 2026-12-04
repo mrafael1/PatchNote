@@ -75,6 +75,7 @@ func ring() -> float:
 func tick(delta: float) -> void:
 	if not is_instance_valid(game.player):
 		return
+	delta *= RunState.player_rate()   # M78c: the rings and the rush run on the player's time
 	var lo := game.loadout()
 	var w := lo.current()
 	if w != null:

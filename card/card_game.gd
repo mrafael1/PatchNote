@@ -602,7 +602,7 @@ func _physics_process(delta: float) -> void:
 			if Input.is_action_just_pressed(action):
 				press(action)
 		lend_magazines()
-		CardGuns.rail_tick(self, delta)
+		CardGuns.rail_tick(self, delta * RunState.player_rate())
 		card.each(&"tick", [delta])
 		return
 	var r := room()
@@ -626,7 +626,7 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_pressed(action) and not (action == &"interact" and Engine.get_physics_frames() <= _route_frame + 1):
 			press(action)
 	lend_magazines()
-	CardGuns.rail_tick(self, delta)
+	CardGuns.rail_tick(self, delta * RunState.player_rate())
 	assist_shots(delta)
 	card.each(&"tick", [delta])
 	if core_near():
@@ -651,9 +651,6 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	var slow := card.module("slow_motion") if card != null else null
-	if slow != null and bool(slow.get(&"stepping")):
-		slow.call(&"step_live")   # M78b STEP MODE: wake the world on the frame you act
 	if _swap_left > 0.0:
 		_swap_left = maxf(0.0, _swap_left - delta)
 		_veil.color.a = _swap_left / maxf(Tuning.card_door_swap, 0.001)
@@ -2990,9 +2987,8 @@ func _draw_offer_held(node: Node2D) -> void:
 ## (the trigger held), a reload (pressed, or the gun in hand reloading), a gun switch (a step or a
 ## slot) or a dash press (unless the dash key is Slow motion's own, held for STEP MODE itself).
 ## Aiming alone, standing still, is not an action. With the keyboard and mouse the held keys are
-## also read live (`Input`), so the world wakes on the frame a key goes down, not at the next
-## physics tick (at 5% one comes every third of a second). `force_act` (tests, tools): 1 acting,
-## 0 still, -1 read the input.
+## also read live (`Input`), so a key down this tick counts before the input node's own poll.
+## `force_act` (tests, tools): 1 acting, 0 still, -1 read the input.
 var force_act := -1
 
 

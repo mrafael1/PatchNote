@@ -60,6 +60,7 @@ func ring_pos() -> float:
 
 
 func tick(delta: float) -> void:
+	delta *= RunState.player_rate()   # M78c: the ring runs on the player's time, as his reload
 	var lo := game.loadout()
 	if combo():
 		var cycle := maxf(Tuning.card_combo_cycle_s, 0.01)
