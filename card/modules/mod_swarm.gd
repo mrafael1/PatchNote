@@ -8,6 +8,14 @@ extends CardModule
 ## enemy pops in a small blast when it dies (Tuning.card_swarm_blast_*: it hurts enemies only).
 ## M74f: each extra arrives through a short beat from this widget (CardGame.transform_fx): a
 ## ghost until the spark lands, inactive for that half second.
+## M77d EVOLVED (Evolve overclocked): an extra fights FOR the player for Tuning.card_evo_ally_s
+## after it spawns: it stands still (its own attack is off; out of the physics, so nothing hits it
+## and it touches no one), with a lime ring at its feet, and shoots the nearest other enemy every
+## Tuning.card_evo_ally_fire_s with a player shot (Tuning.card_evo_ally_damage; no bullet mods).
+## Then the ring goes and it turns hostile. A small lime sign as it joins.
+
+const ALLY := &"card_ally"
+const PROJECTILE := preload("res://entities/projectile.tscn")
 
 const META := &"card_swarm"
 const EXTRA := &"card_swarm_extra"   ## an enemy this module added
@@ -18,6 +26,10 @@ var extra := 0               ## enemies it added to the room shown now
 var added := 0               ## ...and in all
 var bonus_bits := 0          ## bits the extras paid on top (1.0)
 var pops := 0                ## extras that popped (overclocked)
+var allied := 0              ## M77d: extras that fought for the player (evolved)
+var turned := 0              ## ...and turned hostile after
+var ally_shots := 0
+var _allies := {}            ## enemy -> [game seconds it turns, seconds to its next shot]
 
 
 func on_slot() -> void:
@@ -92,6 +104,104 @@ func on_enemy_spawned(enemy: Node) -> void:
 		# M74f: an extra comes in as a ghost; a spark from the widget makes it real (it is
 		# inactive for that half second).
 		game.transform_fx(self, enemy, true)
+		if evolved():
+			_ally(enemy)
+
+
+## M77d evolved: `enemy` (an extra) fights for the player for a while.
+func _ally(enemy: Node) -> void:
+	enemy.set_meta(ALLY, true)
+	_allies[enemy] = [RunState.game_time + Tuning.card_evo_ally_s, Tuning.card_evo_ally_fire_s * 0.5]
+	allied += 1
+	var kit := enemy.get_node_or_null(^"Kit") as KitActor
+	if kit != null:
+		kit.ally = true
+		kit.queue_redraw()
+	if enemy is Node2D:
+		evo_sign((enemy as Node2D).global_position + Vector2(0, -40))
+
+
+## The extras fighting for the player now (tests).
+func allies() -> Array[Node]:
+	var out: Array[Node] = []
+	for e: Variant in _allies.keys():
+		if is_instance_valid(e):
+			out.append(e)
+	return out
+
+
+func tick(delta: float) -> void:
+	if _allies.is_empty():
+		return
+	for e: Variant in _allies.keys():   # untyped: an ally can be freed meanwhile
+		if not is_instance_valid(e) or (e as Node).is_queued_for_deletion():
+			_allies.erase(e)
+			continue
+		var n := e as Node2D
+		var v: Array = _allies[e]
+		if RunState.game_time >= float(v[0]):
+			_turn(n)
+			continue
+		if not n.has_meta(&"card_transforming"):
+			n.process_mode = Node.PROCESS_MODE_DISABLED
+		v[1] = float(v[1]) - delta
+		if float(v[1]) <= 0.0:
+			v[1] = Tuning.card_evo_ally_fire_s
+			_ally_fire(n)
+
+
+## The ally's time is up: it turns hostile.
+func _turn(n: Node2D) -> void:
+	_allies.erase(n)
+	if n.has_meta(ALLY):
+		n.remove_meta(ALLY)
+	if n.process_mode == Node.PROCESS_MODE_DISABLED and not n.has_meta(&"card_transforming"):
+		n.process_mode = Node.PROCESS_MODE_INHERIT
+	var kit := n.get_node_or_null(^"Kit") as KitActor
+	if kit != null:
+		kit.ally = false
+		kit.queue_redraw()
+	turned += 1
+
+
+func _release_all() -> void:
+	for e: Variant in _allies.keys():
+		if is_instance_valid(e):
+			_turn(e as Node2D)
+	_allies = {}
+
+
+func on_evolved(on: bool) -> void:
+	if not on:
+		_release_all()
+
+
+func on_eject() -> void:
+	_release_all()
+
+
+## One player shot from ally `n` at the nearest other enemy (none near: it holds its fire).
+func _ally_fire(n: Node2D) -> void:
+	var best: Node2D = null
+	var best_d := Tuning.card_piggy_range * 1.6
+	for e in game.get_tree().get_nodes_in_group(&"enemy"):
+		var foe := e as Node2D
+		if foe == null or foe == n or foe.is_queued_for_deletion() or foe.has_meta(ALLY):
+			continue
+		var d := foe.global_position.distance_to(n.global_position)
+		if d < best_d:
+			best_d = d
+			best = foe
+	if best == null:
+		return
+	var from := n.global_position + Vector2(0, -10)
+	var dir := (best.global_position - from).normalized()
+	if dir == Vector2.ZERO:
+		return
+	var shot := RunState.spawn(PROJECTILE, from + dir * 20.0, {&"kind": &"player_projectile", &"faction": &"player",
+		&"velocity": dir * Tuning.card_piggy_speed, &"damage": Tuning.card_evo_ally_damage, &"size": 0.7, &"source_patch": &"card_swarm"})
+	if shot != null:
+		ally_shots += 1
 
 
 func widget_state() -> Dictionary:

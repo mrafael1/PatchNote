@@ -530,30 +530,28 @@ func test_1_0_evolves_the_dash_whoever_owns_it() -> void:
 	assert_almost_eq(game.dash_recovery(), Tuning.card_evo_dash_recovery, 0.001)
 
 
-func test_overclocked_evolves_one_overclocked_module_by_its_tag() -> void:
+## M77d: the evolved module gets its own evolution (test_m77d covers each); the eject takes it off.
+func test_overclocked_evolves_one_overclocked_module() -> void:
 	await _boot()
 	_slot("auto_fire", CardModule.OVERCLOCKED)
 	var e := _slot("evolve", CardModule.OVERCLOCKED)
 	await wait_physics_frames(2)
 	assert_eq(String(e.get(&"evolved_module")), "auto_fire")
-	assert_true(game.card.module("auto_fire").has_meta(&"card_evolved"))
-	assert_almost_eq(game.evo_reload, Tuning.card_evo_control_reload, 0.001, "CONTROL: a faster reload")
+	assert_true(game.card.module("auto_fire").evolved())
+	assert_true(e.evolved(), "M77d: Evolve evolves itself too")
 	game.card.eject(game.card.find("evolve"))
 	await wait_physics_frames(2)
-	assert_eq(game.evo_reload, 1.0, "ejected: the extra stops")
+	assert_false(game.card.module("auto_fire").evolved(), "ejected: the evolution stops")
 
 
-func test_an_evolved_loot_module_drops_more_bits() -> void:
+func test_the_next_module_to_reach_overclocked_evolves() -> void:
 	await _boot()
 	_slot("evolve", CardModule.OVERCLOCKED)
 	_slot("lucky_7", CardModule.OVERCLOCKED)
 	await wait_physics_frames(2)
 	var e := game.card.module("evolve")
 	assert_eq(String(e.get(&"evolved_module")), "lucky_7", "the next module to reach overclocked")
-	var before := game.bits + _gems()
-	e.call(&"on_kill", game.player, DamageInfo.make(1.0, &"projectile", &"player", Vector2.ZERO))
-	await wait_physics_frames(3)
-	assert_eq(game.bits + _gems(), before + Tuning.card_evo_loot_bits)
+	assert_true(game.luck_twice(), "Lucky 7's own evolution")
 
 
 # --- 5. the modules' pieces and the art --------------------------------------------------------

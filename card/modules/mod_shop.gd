@@ -22,6 +22,10 @@ extends CardModule
 ## gun in hand (card_shop_mod_price) and a reroll of the weapon and the card
 ## (card_shop_reroll_price), every price card_shop_discount lower; OVERCLOCKED everything in the
 ## shop is free (each kiosk still sells once; selling still pays).
+## M77d EVOLVED (Evolve overclocked): one free item restocks after every room cleared: the first
+## sold-out kiosk in kiosk order (heart, weapon, mod; a weapon or a mod is drawn again on
+## pick_rng) is back, free (price 0 whatever the state) until it is bought. Nothing sold out:
+## nothing restocks. A small lime sign over the player (the kiosk stamps when the shop is on screen).
 
 const KINDS: Array[String] = ["heart", "weapon", "mod", "reroll", "sell"]
 
@@ -33,6 +37,7 @@ var selling := {}            ## the chip on the SELL kiosk: {bay, id, state}; M7
 var dragging := {}           ## the chip under the mouse: {bay, id, state, at (art px of the room)}
 var sales: Array[String] = []   ## what was sold, "id:state" (M75b a weapon: "gun:id:rank")
 var refusals := 0            ## M75b: the last weapon refused
+var restocks := 0            ## M77d: items restocked free after a room cleared (evolved)
 var _sell_from := -1         ## E's last loaded bay (the next E loads the one after; GUN: the gun in hand)
 var _loaded_near := false    ## the chip was loaded with the player under the kiosk (walking away gives it back)
 
@@ -105,6 +110,33 @@ func _ensure() -> void:
 	_memo()["weapon"] = _draw_weapon()
 	_memo()["mod"] = _draw_mod()
 	_memo()["sold"] = {}
+
+
+## M77d evolved: a room cleared restocks one sold-out item, free.
+func on_room_cleared(_room: StageRoom) -> void:
+	if not evolved() or room_index() < 0 or not _memo().has("sold"):
+		return
+	var sold_map := _memo()["sold"] as Dictionary
+	for kind: String in ["heart", "weapon", "mod"]:
+		if not (kind in kinds()) or not bool(sold_map.get(kind, false)):
+			continue
+		sold_map.erase(kind)
+		if kind == "weapon":
+			_memo()["weapon"] = _draw_weapon()
+		elif kind == "mod":
+			_memo()["mod"] = _draw_mod()
+		(_memo().get_or_add("free", {}) as Dictionary)[kind] = true
+		restocks += 1
+		if is_instance_valid(stalls):
+			stalls.bought_at = Time.get_ticks_msec()
+			stalls.queue_redraw()
+		evo_sign()
+		return
+
+
+## True when kiosk `kind` holds a restocked free item (evolved).
+func free_item(kind: String) -> bool:
+	return bool((_memo().get("free", {}) as Dictionary).get(kind, false))
 
 
 ## The shop room's kind on the map (the minimap is drawn again when it changes).
@@ -194,7 +226,7 @@ func price(kind: String) -> int:
 		if selling.has("gun"):
 			return gun_price(String(selling["id"]), int(selling.get("rank", 1)))
 		return sell_price(int(selling.get("state", 0))) if not selling.is_empty() else 0
-	if state >= OVERCLOCKED:
+	if state >= OVERCLOCKED or free_item(kind):
 		return 0
 	if state >= ONE:
 		return roundi(base_price(kind) * (1.0 - Tuning.card_shop_discount))
@@ -297,6 +329,7 @@ func _paid(kind: String, cost: int) -> void:
 	game.bits -= cost
 	if kind != "reroll":
 		(_memo()["sold"] as Dictionary)[kind] = true
+		(_memo().get("free", {}) as Dictionary).erase(kind)   # M77d: a restocked free item is bought
 	bought.append(kind if kind == "heart" or kind == "reroll" else "%s:%s" % [kind, item(kind)])
 	if is_instance_valid(stalls):
 		stalls.bought_at = Time.get_ticks_msec()

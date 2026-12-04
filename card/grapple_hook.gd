@@ -180,8 +180,11 @@ func _pull(_delta: float) -> void:
 	caught.global_position = _pull_from.lerp(_pull_to, e)
 	head = caught.global_position + Vector2(0, -6)
 	if u >= 1.0:
-		_release(caught)
-		_next_leg(caught)
+		var arrived := caught
+		_release(arrived)
+		if module != null and module.has_method(&"arrived"):
+			module.call(&"arrived", arrived)   # M77d: Grapple evolved, it explodes
+		_next_leg(arrived)
 
 
 ## Lets `foe` go (1.0 and up: stunned for Tuning.card_hook_stun_s first, by the module).

@@ -11,6 +11,9 @@ extends CardModule
 ## and the seven pays Tuning.card_gold_seven_bits (77); OVERCLOCKED keeps the 10 skulls and the
 ## seven is amplified: Tuning.card_gold_seven_bits_2 (154) bits and a heart. A seven's "+77" /
 ## "+154" is the big gold label of the room's reel (ReelPop).
+## M77d EVOLVED (Evolve overclocked): every spin pays at least Tuning.card_evo_gold_min bits: a
+## result that pays fewer bits (a skull, a heart, a coin) tops it up to that, shown on the reel's
+## pop ("+7") with a small lime sign. Lucky 7 evolved: the reel spins twice on a gold kill.
 
 const COIN := 0
 const SEVEN := 1
@@ -27,6 +30,7 @@ var spins := 0
 var paid := 0
 var last := SKULL
 var results: Array[int] = []
+var topped := 0              ## M77d: spins the evolution topped up to card_evo_gold_min
 var _spin_until := -1.0
 
 
@@ -58,9 +62,13 @@ func _look(enemy: Node, on: bool) -> void:
 
 func on_kill(enemy: Node, _info: DamageInfo) -> void:
 	if enemy.has_meta(META):
-		var got := spin((enemy as Node2D).global_position if enemy is Node2D else Vector2.INF)
-		if enemy is Node2D:
-			game.reel_pop((enemy as Node2D).global_position, got, label_for(got))
+		var at := (enemy as Node2D).global_position if enemy is Node2D else Vector2.INF
+		for n in 2:
+			if n == 1 and not game.luck_again(at):
+				break   # M77d: Lucky 7 evolved spins the reel a second time
+			var got := spin(at)
+			if enemy is Node2D:
+				game.reel_pop(at + Vector2(n * 26.0, 0), got, label_for(got))
 
 
 ## The strip at this module's state: the skulls it loses become coins.
@@ -89,20 +97,37 @@ func spin(at := Vector2.INF) -> int:
 	last = got
 	results.append(got)
 	_spin_until = RunState.real_time() + Tuning.card_gold_spin_s
+	var pay := bits_of(got)
+	game.bits += pay
 	match got:
-		COIN:
-			game.bits += Tuning.card_gold_bits
-		GEM:
-			game.bits += Tuning.card_gold_gem_bits
 		HEART:
 			game.heal_heart()
 		SEVEN:
-			game.bits += seven_bits()
 			if state >= OVERCLOCKED:
 				game.heal_heart()
-	if got != SKULL:
+	if got != SKULL or evolved():
 		paid += 1
+	if evolved() and pay > _plain_bits(got):
+		topped += 1
+		evo_sign(at)
 	return got
+
+
+## The bits result `got` pays at this state (M77d: evolved, at least Tuning.card_evo_gold_min).
+func bits_of(got: int) -> int:
+	var n := _plain_bits(got)
+	return maxi(n, Tuning.card_evo_gold_min) if evolved() else n
+
+
+func _plain_bits(got: int) -> int:
+	match got:
+		COIN:
+			return Tuning.card_gold_bits
+		GEM:
+			return Tuning.card_gold_gem_bits
+		SEVEN:
+			return seven_bits()
+	return 0
 
 
 ## M74f: what a seven pays at this state (77; overclocked 154).
@@ -112,6 +137,8 @@ func seven_bits() -> int:
 
 ## The number a result shows in the room at this state (a seven's is the amplified one).
 func label_for(got: int) -> String:
+	if evolved() and bits_of(got) > _plain_bits(got) and got != HEART:
+		return "+%d" % bits_of(got)   # M77d: topped up
 	return "+%d" % seven_bits() if got == SEVEN else label_of(got)
 
 

@@ -151,7 +151,6 @@ var _last_msec := -1
 ## `reload_mult`: a room buff on the lent reload time. `_sealed`: the doors Locked room shut.
 var memo := {}
 var reload_mult := 1.0
-var evo_reload := 1.0                  ## M77: Evolve overclocked, an evolved CONTROL module (1.0: none)
 var _sealed: Array[String] = []
 ## M74: `endless`: the Infinite ammo module is slotted (no rounds row, no reload, R is free).
 ## Luck draws made through luck_roll and how many the Lucky 7 module made better. Module
@@ -882,7 +881,7 @@ func lend_magazines() -> void:
 			w.mag_left = w.magazine()
 			w.card_hold = w.def.id == &"overflow_rail"   # M77: it fires on the trigger's release
 		if w.card_mag > 0:
-			w.card_reload_s = Tuning.card_reload_s * reload_mult * evo_reload   # M73: a room buff (1.0: none); M77: Evolve
+			w.card_reload_s = Tuning.card_reload_s * reload_mult   # M73: a room buff (1.0: none)
 
 
 ## The rounds the card run gives a weapon with no magazine of its own.
@@ -918,7 +917,8 @@ func assist_shots(delta: float) -> int:
 	var space := world.get_world_2d().direct_space_state
 	for p in get_tree().get_nodes_in_group(&"player_projectile"):
 		var shot := p as Node2D
-		if shot == null or shot.is_queued_for_deletion() or bool(shot.get(&"_dead")) or bool(shot.get(&"_held")):
+		if shot == null or shot.is_queued_for_deletion() or bool(shot.get(&"_dead")) or bool(shot.get(&"_held")) \
+				or shot.process_mode == Node.PROCESS_MODE_DISABLED:   # M77d: a shot hanging in Slow motion's stopped time
 			continue
 		var vel: Vector2 = shot.get(&"velocity")
 		var a := shot.global_position
@@ -929,8 +929,8 @@ func assist_shots(delta: float) -> int:
 		for e in get_tree().get_nodes_in_group(&"enemy"):
 			var foe := e as CollisionObject2D
 			var kit := e.get_node_or_null(^"Kit") as KitActor
-			if foe == null or kit == null or foe.is_queued_for_deletion() or foe.get_rid() in pierced:
-				continue
+			if foe == null or kit == null or foe.is_queued_for_deletion() or foe.get_rid() in pierced or foe.has_meta(&"card_ally"):
+				continue   # M77d: a Swarm ally is not hit
 			var mover := Component.find(foe, Mover) as Mover
 			if mover != null and mover.is_airborne():
 				continue
@@ -1726,7 +1726,9 @@ func use_station() -> bool:
 		perch.say("YOU ARE FINE. SAVE IT.")
 		return false
 	var own := current == stage.fountain
-	var gave := mini(missing, Tuning.card_fountain_heal if own else Tuning.card_path_restore_hearts)
+	var path := card.module("path")
+	var mult := int(path.call(&"reward_mult", current)) if path != null and not own else 1   # M77d: Path evolved
+	var gave := mini(missing, Tuning.card_fountain_heal if own else Tuning.card_path_restore_hearts * mult)
 	h.heal(float(gave))
 	if own:
 		stage.fountain_used = true
@@ -2410,6 +2412,47 @@ func combo_tick() -> void:
 	var kit := player.get_node_or_null(^"Kit") as KitActor
 	if kit != null:
 		kit.flash_row()
+
+
+## M77d: an evolved module's extra fired at `at` (world px; INF: over the player): a small lime
+## ring and a glint there. Once every Tuning.card_evo_sign_s per module at most (Auto-fire's
+## holstered shots would make a stream). Nothing stops; nothing under reduce_flashing.
+## `evo_signs` counts them by module id (tests).
+var evo_signs := {}
+var _evo_sign_at := {}
+
+
+func evo_sign(m: CardModule, at := Vector2.INF) -> void:
+	if m == null:
+		return
+	var now := RunState.real_time()
+	if now < float(_evo_sign_at.get(m.id, -100.0)) + Tuning.card_evo_sign_s:
+		return
+	_evo_sign_at[m.id] = now
+	evo_signs[m.id] = int(evo_signs.get(m.id, 0)) + 1
+	if SaveGame.reduce_flashing() or not is_instance_valid(player) or not is_instance_valid(world):
+		return
+	var p := player.global_position + Vector2(0, -52) if at == Vector2.INF else at
+	KitFx.ring(world, p, 7, "lime")
+	KitFx.play(world, "fx_glint", p + Vector2(0, -14), 14.0)
+
+
+## M77d: Lucky 7 evolved: every luck draw happens twice (each module that draws asks; the
+## module counts it and blinks).
+func luck_twice() -> bool:
+	var lucky := card.module("lucky_7") if card != null else null
+	return lucky != null and lucky.evolved()
+
+
+## M77d: a draw that just happened at `at` (world px; INF: none) happens again: true when Lucky 7
+## is evolved, and then its red "7" pops there and the module counts it.
+func luck_again(at := Vector2.INF) -> bool:
+	if not luck_twice():
+		return false
+	card.module("lucky_7").call(&"on_twice")
+	if at != Vector2.INF:
+		lucky_pop(at + Vector2(14, -8))
+	return true
 
 
 ## Teleport: a lime ring and a glint where the player lands (the blast where they left is the

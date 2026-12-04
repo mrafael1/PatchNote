@@ -6,6 +6,9 @@ extends CardModule
 ## States: PROTOTYPE Tuning.card_flask_charges charge; 1.0 card_flask_charges_1; OVERCLOCKED
 ## as 1.0, and a drink also blocks every hit for Tuning.card_flask_shield_s (a ring round the
 ## player; a blocked hit gives the usual i-frames).
+## M77d EVOLVED (Evolve overclocked): Tuning.card_evo_flask_charges more charge (it comes full)
+## and every drink heals Tuning.card_evo_flask_heal hearts; a small lime sign on the drink.
+## No longer evolved: the extra charge goes if it is unused.
 
 var charges := 1
 var kills := 0               ## kills toward the next charge
@@ -19,7 +22,22 @@ var _filled := false
 
 
 func max_charges() -> int:
-	return Tuning.card_flask_charges if state == PROTOTYPE else Tuning.card_flask_charges_1
+	var n := Tuning.card_flask_charges if state == PROTOTYPE else Tuning.card_flask_charges_1
+	return n + (Tuning.card_evo_flask_charges if evolved() else 0)
+
+
+## M77d: the extra charge comes full (once a run: an eject and re-slot does not fill it again); it
+## goes (if unused) when the evolution stops.
+func on_evolved(on: bool) -> void:
+	if on and not game.has_meta(&"card_evo_flask"):
+		game.set_meta(&"card_evo_flask", true)
+		charges += Tuning.card_evo_flask_charges
+	charges = mini(charges, max_charges())
+
+
+## Hearts a drink heals (M77d: more, evolved).
+func heal_of() -> float:
+	return Tuning.card_evo_flask_heal if evolved() else Tuning.card_flask_heal
 
 
 func on_slot() -> void:
@@ -75,8 +93,10 @@ func drink() -> bool:
 		return false
 	charges -= 1
 	drinks += 1
-	h.heal(Tuning.card_flask_heal)
+	h.heal(heal_of())
 	game.flask_fx()
+	if evolved():
+		evo_sign()
 	if state >= OVERCLOCKED:
 		shield_until = RunState.game_time + Tuning.card_flask_shield_s
 		_shield_look(true)

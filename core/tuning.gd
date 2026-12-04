@@ -559,7 +559,22 @@ var card_bit_bounces := 3            # Bit gun: a 0 bounces off walls this many 
 var card_bit_pierce := 4
 var card_evo_damage := 1.2           # Evolve: an evolved gun's damage times this (plus its family's bonus)
 var card_evo_dash_recovery := 0.6    # Evolve 1.0 (M77c): the dash recovers in this share of its time (the classic dash's cooldown; Slow motion's meter refill, Teleport's charge, Grapple's hook when they own the dash)
-var card_evo_loot_bits := 1          # Evolve overclocked, an evolved LOOT module: each kill drops this many more bits
-var card_evo_control_reload := 0.75  # ...CONTROL: the lent reload times this
-var card_evo_time_iframes := 0.6     # ...TIME and MOVE: a hit leaves this many more seconds of invulnerability
-var card_evo_chaos_bits := 3         # ...RISK, MAP and CHAOS: each room cleared drops this many bits
+# M77d (owner 2026-12-04): Evolve overclocked evolves one overclocked module (and itself); each
+# module has its own evolution (no generic per-tag bonus any more). First guesses.
+var card_evo_sign_s := 0.5           # an evolved module's small sign (a lime ring and a glint) shows at most this often
+var card_evo_antic_shot := 0.6       # Anticipation evolved: enemy shots fly at this share of their speed...
+var card_evo_antic_windup := 0.6     # ...and a wind-up runs at this share of its speed (it lasts 1/0.6 as long)
+var card_evo_decoy_s := 2.5          # Teleport evolved: the decoy left where the player blinked from draws the enemies this long
+var card_evo_hook_blast_radius := 1.6 * TILE   # Grapple evolved: the pulled enemy explodes on arrival (enemies only)...
+var card_evo_hook_blast_damage := 2.0
+var card_evo_hook_blast_knockback := 220.0
+var card_evo_flask_charges := 1      # Flask evolved: this many more charges...
+var card_evo_flask_heal := 2.0       # ...and every drink heals this many hearts
+var card_evo_level_hearts := 1       # Level-up evolved: every level also gives this many max hearts (no cap)
+var card_evo_gold_min := 7           # Gold evolved: every reel spin pays at least this many bits
+var card_evo_ally_s := 3.0           # Swarm evolved: an extra fights for the player this long after it spawns...
+var card_evo_ally_fire_s := 0.6      # ...shooting the nearest other enemy this often...
+var card_evo_ally_damage := 1.0      # ...this hard
+var card_evo_par_mult := 1.25        # Timer evolved: the par time times this
+var card_evo_rule_pick_s := 4.0      # Mutation evolved: E swaps the room's rule for the other one this long after walking in
+var card_evo_path_mult := 2          # Path evolved: the rewards of a room the route screen dealt times this

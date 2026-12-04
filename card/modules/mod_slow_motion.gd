@@ -9,6 +9,10 @@ extends CardModule
 ## switched off here, in the card layer; no time factor, so the player moves and fires at full
 ## speed) and thaw when it ends; OVERCLOCKED a kill made while it runs gives
 ## Tuning.card_slow_kill_refund of the meter back.
+## M77d EVOLVED (Evolve overclocked; the owner's change): the player's shots fired while time is
+## stopped hang in the air where they are (their processing off, as the frozen enemies') and all
+## go on at once when time runs again (a small lime sign over the player). The meter drains as
+## usual. Ejected or a state change: time runs, the shots go.
 
 const FACTOR := &"card_slow"
 
@@ -18,6 +22,8 @@ var held := false            ## a test or a tool holds it; play reads the dash a
 var used := 0                ## times it was started
 var _must_release := false
 var _frozen: Array[Node] = []
+var _hung: Array[Node] = []  ## M77d: shots hanging in stopped time
+var released := 0            ## M77d: hung shots that went on (tests)
 
 
 func replaces_dash() -> bool:
@@ -54,6 +60,28 @@ func _stop() -> void:
 		if is_instance_valid(n):
 			n.process_mode = Node.PROCESS_MODE_INHERIT
 	_frozen = []
+	# M77d: the hung shots all go at once.
+	var went := 0
+	for n in _hung:
+		if is_instance_valid(n) and not n.is_queued_for_deletion():
+			n.process_mode = Node.PROCESS_MODE_INHERIT
+			went += 1
+	_hung = []
+	if went > 0:
+		released += went
+		evo_sign()
+
+
+## M77d evolved: a shot fired while time is stopped hangs where it is until time runs.
+func on_shot(shot: Node2D) -> void:
+	if evolved() and active and stops() and shot != null:
+		shot.process_mode = Node.PROCESS_MODE_DISABLED
+		_hung.append(shot)
+
+
+## The shots hanging now (tests).
+func hung() -> Array[Node]:
+	return _hung.filter(func(n: Node) -> bool: return is_instance_valid(n))
 
 
 ## Every enemy and enemy shot in the room stops where it is (the ones that come in later too:

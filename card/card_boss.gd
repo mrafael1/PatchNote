@@ -296,7 +296,7 @@ func _tick_later(delta: float) -> void:
 ## A zone is telegraphed for its `tell`, burns for Tuning.card_boss_zone_time (one hit at most
 ## to a player standing in it), then is gone.
 func _tick_zones(delta: float) -> void:
-	var player := EnemyCommon.find_player(self)
+	var player := get_tree().get_first_node_in_group(&"player") as Node2D   # M77d: the real one (not Teleport's decoy)
 	for z in zones.duplicate():
 		z["age"] = float(z["age"]) + delta
 		var age: float = z["age"]

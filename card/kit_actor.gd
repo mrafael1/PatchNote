@@ -51,6 +51,8 @@ var crown := false
 ## stars over its head.
 var shield := false
 var stunned := false
+## M77d: a Swarm extra fighting for the player (Swarm evolved): a lime ring at its feet.
+var ally := false
 var _kick_at := -100000
 var _ammo_was := -1
 var _ammo_kind_was := ""
@@ -244,6 +246,10 @@ func _draw() -> void:
 		var st := KitArt.tex_of("stun_stars", func() -> KitBuf: return KitMods2.stun_stars())
 		var ss := st.get_size() * PX
 		draw_texture_rect(st, Rect2(Vector2(-roundf(ss.x / 2.0), at.y - ss.y - PX), ss), false)
+	if ally:
+		var rt := KitArt.tex_of("ally_ring", func() -> KitBuf: return KitMods.ring_burst(9, 1, "lime"))
+		var rs := rt.get_size() * PX
+		draw_texture_rect(rt, Rect2(Vector2(-roundf(rs.x / 2.0), ground - roundf(rs.y / 2.0)), rs), false)
 	if bar:
 		var h := Component.find(get_parent(), Health) as Health
 		if h != null and h.hp_ratio < 1.0:

@@ -165,21 +165,17 @@ func test_a_lone_beat_starts_at_once() -> void:
 
 # --- the eject ----------------------------------------------------------------------------------
 
-func test_an_ejected_evolve_takes_its_tab_and_its_forge_heart_is_once_a_run() -> void:
-	# Fails before M77b: the tab stayed on the widget after the eject, and an eject and re-slot of
-	# Evolve overclocked gave the FORGE heart again.
+func test_an_ejected_evolve_takes_its_tab() -> void:
+	# Fails before M77b: the tab stayed on the widget after the eject. (M77d: the generic FORGE
+	# heart is gone; an evolved Level-up gives a heart a level instead, test_m77d.)
 	await _boot()
 	_slot("level_up", CardModule.OVERCLOCKED)
-	var h := Component.find(game.player, Health) as Health
-	var hp0 := h.base_max_hp
 	_slot("evolve", CardModule.OVERCLOCKED)
 	await wait_physics_frames(2)
 	assert_true(game.card.module("level_up").has_meta(&"card_evolved"))
-	assert_eq(h.base_max_hp, hp0 + 1.0, "FORGE: +1 max heart")
 	game.card.eject(game.card.find("evolve"))
 	await wait_physics_frames(2)
 	assert_false(game.card.module("level_up").has_meta(&"card_evolved"), "the tab goes with Evolve")
 	_slot("evolve", CardModule.OVERCLOCKED)
 	await wait_physics_frames(2)
 	assert_true(game.card.module("level_up").has_meta(&"card_evolved"), "re-slotted, it evolves again")
-	assert_eq(h.base_max_hp, hp0 + 1.0, "but the heart was once")

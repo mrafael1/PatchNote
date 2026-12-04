@@ -22,6 +22,13 @@ extends CardModule
 ## BURST in the pool (Tuning.card_rule_burst_bits more bits a kill); OVERCLOCKED as 1.0, and
 ## every Tuning.card_rule_core_every-th ruled room cleared drops an upgrade core (the boss's,
 ## CardGame.drop_core) in the room's middle. (The M75 overclocked +1 bit a kill is gone.)
+## M77d EVOLVED (Evolve overclocked): choose between 2 rules at the door, without a pause: a
+## ruled room entered for the first time also draws a second rule (pick_rng, another one of the
+## pool); the banner shows the rule on with the other one under it and "E: SWAP". The room starts
+## under the first; E within Tuning.card_evo_rule_pick_s of walking in (with nothing else to take
+## there) swaps to the second, once: the enemies already in lose the first rule's change and take
+## the second's. The choice is kept for the stage. A small lime sign on the swap.
+## Lucky 7 evolved: the cleared room's bounty is drawn and paid twice.
 
 const RULES: Array[String] = ["big_shots", "bounce", "giants", "ice", "mitosis", "rush"]
 const BONUS := "burst"
@@ -44,6 +51,9 @@ var ruled_cleared := 0       ## ruled rooms cleared (overclocked: a core every T
 var cores := 0
 var core_waiting := false    ## a core was due while another still lay in the stage: the next clear drops it
 var _floor: Node2D
+var alt := ""                ## M77d evolved: the other rule E may still swap to ("" none)
+var swaps := 0
+var _pick_until := -1.0      ## game seconds: E swaps until then
 
 
 static func title_of(r: String) -> String:
@@ -111,8 +121,82 @@ func on_eject() -> void:
 
 func on_room_entered(room: StageRoom) -> void:
 	_stop()
+	alt = ""
 	if ruled(room) and not room.cleared:
+		var key := "chosen_%d" % room.index
+		if evolved() and not _memo().has(key):
+			alt = alt_of(room.index)
+			_pick_until = RunState.game_time + Tuning.card_evo_rule_pick_s
 		_start(rule_of(room.index), true)
+
+
+## M77d evolved: the second rule of room `index` (another rule of the pool, on pick_rng, drawn
+## once and kept for the stage).
+func alt_of(index: int) -> String:
+	var key := "alt_%d" % index
+	var m := _memo()
+	if not m.has(key):
+		var p := pool()
+		p.erase(rule_of(index))
+		m[key] = p[RunState.pick_rng.randi_range(0, 9999) % p.size()] if not p.is_empty() else ""
+	return String(m[key])
+
+
+## True while E would swap the room's rule for the other one.
+func can_swap() -> bool:
+	return alt != "" and rule != "" and RunState.game_time < _pick_until
+
+
+func on_action(action: StringName) -> void:
+	if action != &"interact" or not can_swap():
+		return
+	if game.offer_near() or game.drop_near() >= 0 or (game.floor_guns != null and game.floor_guns.near() >= 0) or game.station_near():
+		return   # E takes what lies there first
+	swap_rule()
+
+
+## M77d evolved: the room's rule becomes the other one (once; kept for the stage).
+func swap_rule() -> bool:
+	if not can_swap():
+		return false
+	var old := rule
+	var new_rule := alt
+	alt = ""
+	_memo()[game.current] = new_rule
+	_memo()["chosen_%d" % game.current] = true
+	_memo()["alt_%d" % game.current] = old
+	var enemies := game.get_tree().get_nodes_in_group(&"enemy")
+	for e in enemies:
+		_undo(e, old)
+	_stop()
+	rooms_ruled -= 1   # the same room, ruled once
+	_start(new_rule, true)
+	for e in enemies:
+		if is_instance_valid(e) and not e.is_queued_for_deletion():
+			on_enemy_spawned(e)
+	swaps += 1
+	evo_sign()
+	return true
+
+
+## A rule's change on `enemy` taken back (rush and giants change enemies as they come in).
+func _undo(enemy: Node, r: String) -> void:
+	match r:
+		"rush":
+			if enemy.get(&"_speed_mult") != null:
+				enemy.set(&"_speed_mult", float(enemy.get(&"_speed_mult")) / Tuning.card_rule_rush_speed)
+		"giants":
+			if not enemy.has_meta(&"card_giant"):
+				return
+			enemy.remove_meta(&"card_giant")
+			var h := Component.find(enemy, Health) as Health
+			if h != null:
+				h.base_max_hp /= Tuning.card_rule_giant_hp
+			if enemy.get(&"_speed_mult") != null:
+				enemy.set(&"_speed_mult", float(enemy.get(&"_speed_mult")) / Tuning.card_rule_giant_speed)
+			var kit := enemy.get_node_or_null(^"Kit") as KitActor
+			if kit != null and not enemy.has_meta(&"card_champion"):
+				kit.px = KitActor.PX
 
 
 func on_room_cleared(room: StageRoom) -> void:
@@ -128,6 +212,11 @@ func _pay(r: String) -> void:
 	var mult := float(game.luck_roll(RunState.loot_rng, func(rng: RandomNumberGenerator) -> Variant: return luck_mult(rng.randi_range(0, 9)),
 		func(v: Variant) -> float: return float(v), Tuning.card_rule_bounty_luck[-1], Tuning.card_rule_bounty_luck[0], at))
 	var n := roundi(bounty_of(danger_of(r)) * mult)
+	if game.luck_again(at):
+		# M77d: Lucky 7 evolved: the bounty is drawn again and paid too.
+		var mult2 := float(game.luck_roll(RunState.loot_rng, func(rng: RandomNumberGenerator) -> Variant: return luck_mult(rng.randi_range(0, 9)),
+			func(v: Variant) -> float: return float(v), Tuning.card_rule_bounty_luck[-1], Tuning.card_rule_bounty_luck[0]))
+		n += roundi(bounty_of(danger_of(r)) * mult2)
 	last_bounty = n
 	bounties += 1
 	bounty_bits += n
@@ -164,6 +253,12 @@ func _start(r: String, show: bool) -> void:
 		banner.rule = r
 		banner.title = title_of(r)
 		banner.danger = danger_of(r)
+		if alt != "":
+			# M77d evolved: the other rule under it, "E: SWAP", while the swap is open.
+			banner.alt = alt
+			banner.alt_title = title_of(alt)
+			banner.alt_danger = danger_of(alt)
+			banner.life = maxf(RuleBanner.LIFE, Tuning.card_evo_rule_pick_s)
 		game.ui_add(banner, Vector2(StageRoom.art_size().x / 2.0, 30))
 
 

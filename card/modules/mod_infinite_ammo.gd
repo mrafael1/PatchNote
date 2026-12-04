@@ -9,12 +9,16 @@ extends CardModule
 ## The rate is applied to each shot's own cooldown as it is fired (Weapon.ready_in): no weapon
 ## number changes.
 ## With Time-reload slotted too, R is that module's timing ring (mod_time_reload.gd).
+## M77d EVOLVED (Evolve overclocked): the overclocked ramp starts already full: the fire rate is
+## Tuning.card_endless_ramp_cap from the first shot (the widget's ramp bar stays full); a small
+## lime sign over the player when fire starts.
 
 var ramp := 0.0              ## 0..1 (overclocked: how far the fire rate has ramped)
 var held := false            ## a test or a tool holds fire; play reads the player's input
 var shots := 0               ## shots it saw leave
 var _seen := {}              ## Weapon -> its shot count at the last tick
 var _fired_until := -1.0
+var _was_firing := false
 
 
 func on_slot() -> void:
@@ -49,7 +53,7 @@ func rate() -> float:
 			return Tuning.card_endless_proto_rate
 		OVERCLOCKED:
 			return lerpf(1.0, Tuning.card_endless_ramp_cap, ramp)
-	return 1.0
+	return Tuning.card_endless_ramp_cap if evolved() else 1.0
 
 
 func _firing() -> bool:
@@ -63,10 +67,16 @@ func _firing() -> bool:
 func tick(delta: float) -> void:
 	if not is_instance_valid(game.player):
 		return
-	if state >= OVERCLOCKED and _firing():
+	var firing := _firing()
+	if evolved():
+		if firing and not _was_firing:
+			evo_sign()
+		ramp = 1.0   # M77d: the ramp starts full and stays full
+	elif state >= OVERCLOCKED and firing:
 		ramp = minf(1.0, ramp + delta / maxf(Tuning.card_endless_ramp_s, 0.01))
 	else:
 		ramp = 0.0
+	_was_firing = firing
 	var r := maxf(0.05, rate())
 	for w in game.loadout().slots:
 		if not w.card_endless:

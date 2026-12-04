@@ -13,6 +13,9 @@ extends CardModule
 ## player turns once in Tuning.card_combo_cycle_s, and each time it completes a turn the gun in
 ## hand gets a perfect reload's hot rounds by itself (as many as the state gives) with a small
 ## tick over the player. No R press: R does nothing.
+## M77d EVOLVED (Evolve overclocked): every reload is perfect: a reload that starts (the last
+## round spent, or R) ends at once as a perfect reload (full, its hot rounds), no timing needed;
+## the holstered gun's too. A small lime sign over the player.
 
 var perfect := 0
 var ring_t := 0.0            ## the combo ring's turn, game seconds
@@ -65,9 +68,28 @@ func tick(delta: float) -> void:
 			turned()
 	else:
 		ring_t = 0.0
+	if evolved():
+		_all_perfect(lo)
 	if lo.perfect_reloads > perfect:
 		perfect = lo.perfect_reloads
 		_landed(lo.current())
+
+
+## M77d evolved: each gun that reloads ends it now as a perfect reload (the gun in hand counts as
+## the Loadout's perfect reload, so _landed gives it its hot rounds; a holstered one gets them here).
+func _all_perfect(lo: Loadout) -> void:
+	for w in lo.slots:
+		if not w.reloading():
+			continue
+		w.reload_try = &"perfect"
+		w.reload_left = 0.0
+		w.reload_ticks = -1
+		w.mag_left = w.magazine()
+		if w == lo.current():
+			lo.perfect_reloads += 1
+		else:
+			w.hot_left = hot_rounds(w)
+		evo_sign()
 
 
 ## The combo ring completed a turn: the gun in hand gets a perfect reload's hot rounds, and a

@@ -7,6 +7,8 @@ extends CardModule
 ## M74 states: PROTOTYPE it fires at Tuning.card_autofire_proto_rate of the weapon's rate; 1.0 at
 ## the full rate; OVERCLOCKED the other held gun fires too, at Tuning.card_autofire_other_rate
 ## of its own rate (its rounds and reloads are its own).
+## M77d EVOLVED (Evolve overclocked): the holstered gun fires at its FULL rate (in every state it
+## is evolved in), a small lime sign over the player as it fires.
 
 var target: Node2D
 var aim := Vector2.ZERO      ## toward the target (ZERO: none in sight)
@@ -34,7 +36,7 @@ func pick() -> Node2D:
 	var best_d := Tuning.card_autofire_range * Tuning.card_autofire_range
 	for e in game.get_tree().get_nodes_in_group(&"enemy"):
 		var n := e as Node2D
-		if n == null or n.is_queued_for_deletion():
+		if n == null or n.is_queued_for_deletion() or n.has_meta(&"card_ally"):   # M77d: not a Swarm ally
 			continue
 		var d := me.global_position.distance_squared_to(n.global_position)
 		if d < best_d and not EnemyCommon.ray_hits_world(me, me.global_position, n.global_position):
@@ -56,7 +58,7 @@ func tick(delta: float) -> void:
 		_fired_until = RunState.real_time() + 0.3
 		if state == PROTOTYPE and lo.current() != null:
 			lo.current().ready_in /= maxf(0.05, Tuning.card_autofire_proto_rate)
-	if state >= OVERCLOCKED:
+	if state >= OVERCLOCKED or evolved():
 		_fire_other(lo)
 
 
@@ -76,7 +78,9 @@ func _fire_other(lo: Loadout) -> void:
 	o.shots += 1
 	o.spend_round()
 	other_shots += 1
-	_other_in = float(o.value(&"cooldown")) / maxf(0.05, Tuning.card_autofire_other_rate)
+	_other_in = float(o.value(&"cooldown")) / (1.0 if evolved() else maxf(0.05, Tuning.card_autofire_other_rate))
+	if evolved():
+		evo_sign()
 
 
 func widget_state() -> Dictionary:
