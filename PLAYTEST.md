@@ -1,4 +1,34 @@
-# Next playtest: M79d, the hidden head is no target; a room keeps its drops (PLAN 6.121)
+# Next playtest: M81c, ROOT's phases 2 and 3 and the v1.0 ending (PLAN 6.120)
+
+Straight in: `godot --path . -- --inert-save --stage=3 --room=boss` (a straight jump has few kills, so 2 plates; slot some modules first to see their copies).
+
+- **Phase 2 (under two thirds of its HP):** a red line scans down your tower, then ROOT's chest fills with red-pinned copies of your chips, in your bay order (an empty bay copies your gun). Each copy is one attack by tag: fake bits that pop (LOOT), rank pips and bigger volleys (FORGE), a sweeping shard line (CONTROL), slowing clock bubbles (TIME), a dash to a red X whose old spot explodes (MOVE), a crowned champion echo (RISK), side walls stepping in (MAP), faster attacks for 10 s (CHAOS). When it uses one, that chip pops over its head and your bay shows red static for a moment: your module still works. Shoot a copy off its chest to take that attack back.
+- **Phase 3 (under one third):** the casing cracks off, leaving a faster core. Gravity flips wall to wall and the core floats to the far side. Every 12 s one of your modules is corrupted and a magenta pixel flies into the arena: shoot or touch it to get the module back at once.
+- **The end:** the label hits 0000, the card ejects like one of your chips, Blob says "Patched. ...Ship it.", and the run ends on the V1.0 SHIPPED screen. No module offer.
+
+One-liners (PLAN 9, M81c): did you see which copy was which? The copies' attacks: too many to read? Does the ending feel like an ending?
+
+# Earlier: M81b, the KEYLOGGER and ROOT's first phase (PLAN 6.119)
+
+Straight in: `godot --path . -- --inert-save --stage=3 --room=elite` (the KEYLOGGER) or `godot --path . -- --inert-save --stage=3 --room=boss` (ROOT; a straight jump has few kills, so it brings 2 plates and beetle echoes).
+
+- **KEYLOGGER (stage 3's elite):** a keyboard beetle with the key card on its back. Your own footprints trail behind you: that is what it records. Every few seconds a red lane follows your last 3 s, then shards run along it. Don't repeat yourself; standing still leaves it a "?". At half HP it runs your path itself.
+- **ROOT (the final boss, first phase only):** a giant broken copy of your card. Its label counts up to your kills, which buy its grey armour plates. Grey ghosts of the bugs you killed most come in waves (killing them chips a plate), a ring of shards with two gaps, a red rectangle it slams. At 85% it tears your minimap out: shoot the frame by its side to snap it back.
+
+One-liners (PLAN 9, M81b): ROOT's toughness? Echoes chipping plates: worth it? Phases 2-3 and the ending come in M81c.
+
+# Earlier: M81a, Stage 3, THE KERNEL (PLAN 6.118)
+
+Straight in: `godot --path . -- --inert-save --stage=3` (add `--modules=anticipation:0,lucky_7:0,booster:0` to see the jammer take a bay offline and the tells; the gravity rooms show a red down-arrow on the minimap once you stand next to them).
+
+- **A third stage after stage 2's boss:** 13 rooms on a 5 x 4 map, white monolith walls, a dark violet floor with faint rings that grows more corrupt (dead pixels, cracks) the deeper you go.
+- **Four new enemies.** ROOTKIT: a bump moving under the floor (shots do nothing); it stops, the floor cracks into a red cross, spikes burst along it, then it stands up for a moment: hit it then. STACK: a crate that grows a block each time you shoot it while it walks; at 8 hits it leans toward you and topples, hurting you and its friends on the line. JAMMER: a magenta tripod that keeps its distance; its dashed red beam reaches for you while one of your bays flashes red; if it lands, that module goes offline (static on its widget) until you break line of sight, get out of range or kill it. GRAVITY WELL: a ringed planet that pulls you and bends every bullet, yours included.
+- **The hacked mimic:** some loose chips are one of your own modules with static in the label and red pins that twitch. Close, it wakes, shows your module's tag and does a twisted version of it once (fake bits, a shard stream, a slow bubble, a blink behind you, a sealed door, a puddle, more HP or double bits).
+- **GRAVITY BUG** in 2 rooms: a red bar fills along a wall, then everything slides toward it for 4 s (you keep 60% walking against it); walls go N, E, S, W, 3 flips, and it stops when the room is clear.
+
+One-liners (PLAN 9, M81a): the jammer always aims at your lowest filled bay: fine? 2.5 s calm between pulls: fine? The 5 x 4 map: fits? Stage 3's elite and boss are still stage 1's (M81b).
+
+# Earlier: M79d, the hidden head is no target; a room keeps its drops (PLAN 6.121)
 
 Straight in: `godot --path . -- --inert-save --stage=2 --room=boss --modules=auto_fire:0` (Auto-fire on DEFRAG), or a plain `godot --path . -- --inert-save` for the drops.
 

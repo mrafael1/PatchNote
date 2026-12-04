@@ -23,6 +23,7 @@ const BOSS_PAD := Vector2i(10, 12)               ## where the kit's 68 x 64 body
 const BOSS_SIZE := Vector2i(88, 78)
 const BOSS_NAME := "VIRUS.EXE"
 const BOSS_NAME_2 := "DEFRAG.EXE"   ## M79b: stage 2's boss
+const BOSS_NAME_3 := "ROOT"   ## M81b: stage 3's, the final boss
 const BAR_W := 232
 
 
@@ -519,7 +520,7 @@ static func boss_name(stage_no := 1) -> KitBuf:
 
 
 static func boss_title(stage_no := 1) -> String:
-	return BOSS_NAME_2 if stage_no == 2 else BOSS_NAME
+	return BOSS_NAME_2 if stage_no == 2 else (BOSS_NAME_3 if stage_no == 3 else BOSS_NAME)
 
 
 ## The small bar under an elite (46 x 5): `filled` px of 44.

@@ -131,6 +131,11 @@ func ignores_gravity() -> bool:
 ## M78c: the body's own time, times the world's (RunState.player_rate() for the player in
 ## slow motion; 1.0 for everyone else): its timers, accelerations and moves all run this fast.
 var time_mult := 1.0
+## M81a (the card run's GRAVITY BUG and WELL): a push (world px a second) added to the walk's
+## target on the next flat tick, then spent. Whoever pushes writes it every physics frame (+=), so
+## two pushes add up and nothing lingers once they stop. A dash, a pull or a hold ignores it.
+var drift := Vector2.ZERO
+var drift_used := Vector2.ZERO   ## the push the last tick spent (tests)
 
 
 ## move_and_slide on the body's own time: the velocity is scaled for the move only.
@@ -166,6 +171,9 @@ func _physics_process(delta: float) -> void:
 		_tick_gravity(body, rules, g_dir, delta)
 	else:
 		_tick_flat(body, delta)
+	if drift != Vector2.ZERO or drift_used != Vector2.ZERO:
+		drift_used = drift
+		drift = Vector2.ZERO
 
 
 ## Gravity turned on, off or changed direction: drop any speed along the old and
@@ -232,7 +240,9 @@ func _tick_flat(body: CharacterBody2D, delta: float) -> void:
 	body.motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	body.wall_min_slide_angle = 0.0
 	var target := wish.limit_length(1.0) * speed
-	var rate := accel if wish != Vector2.ZERO else friction
+	if drift != Vector2.ZERO:
+		target += drift   # M81a: the gravity bug's or a well's push
+	var rate := accel if wish != Vector2.ZERO or drift != Vector2.ZERO else friction
 	body.velocity = body.velocity.move_toward(target, rate * delta)
 	_slide(body, body.velocity)
 	_tick_hop(delta)

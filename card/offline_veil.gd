@@ -37,8 +37,24 @@ func _process(_delta: float) -> void:
 		if now - int(_pops[i]) > POP_MS:
 			_pops.erase(i)
 			changed = true
-	if changed or not _was.is_empty() or not _pops.is_empty():
+	if changed or not _was.is_empty() or not _pops.is_empty() or card.jam_target >= 0 or _jam_shown or scan_u >= 0.0 or copy_bay >= 0 or _root_shown:
 		queue_redraw()
+	_jam_shown = card.jam_target >= 0
+	_root_shown = scan_u >= 0.0 or copy_bay >= 0
+
+
+var _jam_shown := false
+var _root_shown := false
+## M81c (ROOT's phase 2): SCAN's red scanline down the tower (0..1; -1: none) and the bay whose
+## module ROOT is copying this moment (red static over it; the module keeps working).
+var scan_u := -1.0
+var copy_bay := -1
+
+
+## M81c: the mint frame of a bay that came back (a broken copy's spark lands here).
+func pop(bay: int) -> void:
+	_pops[bay] = Time.get_ticks_msec()
+	queue_redraw()
 
 
 ## What is drawn now: the offline bays (tests).
@@ -72,3 +88,24 @@ func _draw() -> void:
 			draw_rect(Rect2(at, Vector2(fill, 1)), KitArt.c("red", 4))
 		elif _pops.has(i):
 			draw_rect(mount.grow(1.0), KitArt.c("mint", 4), false, 1.0)
+		if card.jam_target == i and not card.is_offline(i) and (calm or k % 4 < 2):
+			# M81a: a jammer's beam reaches for this bay: it flashes red, a small antenna in its
+			# corner (steady under reduce_flashing).
+			draw_rect(mount.grow(1.0), KitArt.c("red", 3), false, 1.0)
+			var ant := KitArt.tex_of("jam_antenna", func() -> KitBuf: return KitKernel.antenna())
+			draw_texture(ant, mount.position + Vector2(mount.size.x - 10, 1))
+		if copy_bay == i and not card.is_offline(i):
+			# M81c: ROOT uses its copy of this module: red static over the widget for that moment.
+			var ct := KitArt.tex_of("copy_static|%d|%d|%d" % [int(mount.size.x), int(mount.size.y), k % 4 if not calm else -1],
+					func() -> KitBuf: return KitHeap.static_veil(int(mount.size.x), int(mount.size.y), k % 4 if not calm else -1))
+			draw_texture(ct, mount.position, KitArt.alpha(Color.WHITE, 0.6))
+			draw_rect(mount.grow(1.0), KitArt.c("red", 3), false, 1.0)
+	if scan_u >= 0.0:
+		# M81c: SCAN, a red line running down the tower.
+		var top := Rect2(KitTower.mount_rect(0)).position.y - 6.0
+		var bottom := Rect2(KitTower.mount_rect(mini(card.size(), KitTower.UNITS) - 1)).end.y + 6.0
+		var y := lerpf(top, bottom, clampf(scan_u, 0.0, 1.0))
+		var x0 := Rect2(KitTower.mount_rect(0)).position.x - 4.0
+		var x1 := Rect2(KitTower.bay_rect(0)).end.x + 4.0
+		draw_rect(Rect2(x0, y, x1 - x0, 1.0), KitArt.c("red", 4))
+		draw_rect(Rect2(x0, y + 1.0, x1 - x0, 1.0), KitArt.alpha(KitArt.c("red", 2), 0.6))

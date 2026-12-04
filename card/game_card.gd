@@ -23,6 +23,18 @@ var out_state := 0   ## M74: the state of the module the last eject gave up (its
 ## through restore() (a jammer killed, a corrupted pixel shot); an eject clears it.
 var offline := {}
 var restored := 0    ## modules that came back (tests)
+## M81a: the bay a jammer's beam is reaching for now (-1 none): OfflineVeil flashes it red with an
+## antenna mark, so the player sees which module is at stake. Presentation only.
+var jam_target := -1
+
+
+## M81a (the Jammer's target, v15 4.3.3): the lowest bay on the tower that holds a module still
+## online (-1: the card is empty, or every module is offline already).
+func lowest_online() -> int:
+	for i in range(slots.size() - 1, -1, -1):
+		if slots[i] != null and not offline.has(slots[i]):
+			return i
+	return -1
 
 
 func _init(p_game: CardGame = null, count := 0) -> void:

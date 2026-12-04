@@ -130,8 +130,9 @@ func test_stage_2_comes_after_stage_1_with_11_rooms() -> void:
 	assert_eq(game.hud.stage.grid, Vector2i(5, 3))
 	game.next_stage()
 	await wait_physics_frames(3)
-	assert_eq(game.stage.rooms.size(), 9, "stage 3 stays a stage 1 copy for now")
-	assert_eq(game.stage.biome, "")
+	# M81a: stage 3 is THE KERNEL now (it was a stage 1 copy of 9 rooms).
+	assert_eq(game.stage.rooms.size(), 13, "stage 3 is THE KERNEL's 13 rooms")
+	assert_eq(game.stage.biome, "kernel")
 
 
 func test_stage_flag_starts_in_stage_2() -> void:

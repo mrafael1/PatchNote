@@ -69,6 +69,8 @@ var quiet_bits := false
 var kills := 0
 var rooms_cleared := 0
 var ended := &""                       ## &"", &"clean" (the exit was reached), &"crashed"
+## M81c: ROOT is down: the run ends clean as v1.0 (the end screen's title and first row).
+var shipped := false
 var player: CharacterBody2D
 var world: Node2D
 var room_view: RoomView
@@ -181,6 +183,11 @@ var evo_beats := {}
 var heap_marks: HeapMarks
 var offline_veil: OfflineVeil
 var mimic_view: HeapChip
+## M81a (stage 3, THE KERNEL): the room's GRAVITY BUG (null: none) and Blob's first word on it.
+var gravity_bug: GravityBug
+var gravity_said := false
+## M81b: kills by kind (the look each wore) for ROOT's echoes; echoes, threads, elites and bosses not.
+var tally := {}
 var held := {}
 var swaps := 0
 var combos_fired := 0
@@ -548,6 +555,7 @@ func enter_room(index: int, from: String) -> void:
 	for c in world.get_children():
 		if c is KitFx or c is Explosion or c is LanceLine or c is BossDeath:
 			c.queue_free()
+	_end_gravity()
 	if boss_dead:
 		_death_done = true
 	_show_offer({})   # walking out declines
@@ -593,6 +601,7 @@ func enter_room(index: int, from: String) -> void:
 	_spawned_frame = Engine.get_physics_frames()
 	perch.on_room_entered(not r.cleared)
 	card.each(&"on_room_entered", [r])
+	_gravity_room(r)
 	if key == &"floor" and r.kind == StageRoom.ELITE and (key_room < 0 or key_room == current):
 		_drop_key(key_spot)   # left behind: it waits where it fell
 	if r.kind == StageRoom.BOSS and r.cleared:
@@ -631,6 +640,7 @@ func _physics_process(delta: float) -> void:
 	if not r.cleared and Engine.get_physics_frames() > _spawned_frame + 1 and enemies_left() == 0:
 		r.cleared = true
 		rooms_cleared += 1
+		_end_gravity()   # M81a: the floor settles with the fight
 		room_view.queue_redraw()
 		card.each(&"on_room_cleared", [r])
 		if r.kind == StageRoom.BOSS:
@@ -638,7 +648,8 @@ func _physics_process(delta: float) -> void:
 			for s: String in r.sides():
 				room_view.set_door(s, "open", true)
 			_door_hold = Time.get_ticks_msec() + RoomView.OPEN_MS
-			perch.say("IT IS GONE. GRAB ITS CORE!" if not core.is_empty() else "IT IS GONE.", KitArt.BLOB_SURPRISED)
+			if not shipped:   # M81c: ROOT: Blob's "PATCHED. ...SHIP IT." stands, no offer
+				perch.say("IT IS GONE. GRAB ITS CORE!" if not core.is_empty() else "IT IS GONE.", KitArt.BLOB_SURPRISED)
 			_reward()
 		else:
 			perch.on_room_cleared()
@@ -1404,17 +1415,83 @@ func _loose_chip(r: StageRoom) -> void:
 	mimic_view = HeapChip.new()
 	mimic_view.name = "Mimic"
 	mimic_view.id = id if id != "" else String(CardModules.ids()[int(r.loose["pick"]) % CardModules.ids().size()])
+	if stage.stage_no == 3:
+		# M81a: the hacked mimic copies one of your slotted modules (in bay order: the room's pick
+		# among the filled bays) and wears its chip; an empty card: it copies nothing.
+		var filled: Array[int] = []
+		for i in card.size():
+			if card.at(i) != null:
+				filled.append(i)
+		mimic_view.copy_tag = ""
+		if not filled.is_empty():
+			var bay := filled[int(r.loose["pick"]) % filled.size()]
+			mimic_view.id = card.at(bay).id
+			mimic_view.copy_tag = CardModules.tag_of(card.at(bay).id)
+		mimic_view.hacked = true
 	mimic_view.spot = spot
 	mimic_view.position = Vector2(room_at) + (spot / WORLD_PX).round()
 	_ui.add_child(mimic_view)
 
 
+## M81a GRAVITY BUG (v15 4.2): a stage 3 gravity room whose fight is on gets its event (never under
+## Mutation's ICE FLOOR); it ends with the fight, on leaving the room or in the armory. The first
+## flip of the run makes Blob speak.
+func _gravity_room(r: StageRoom) -> void:
+	_end_gravity()
+	if not r.gravity or r.cleared or stage.stage_no != 3:
+		return
+	var mut := card.module("mutation")
+	if mut != null and String(mut.get(&"rule")) == "ice":
+		return
+	start_gravity(Tuning.kernel_grav_flips)
+
+
+## Starts a GRAVITY BUG in the room shown (`flips` -1: no cap; ROOT's phase 3 uses it too).
+func start_gravity(flips: int) -> GravityBug:
+	_end_gravity()
+	gravity_bug = GravityBug.new()
+	gravity_bug.name = "GravityBug"
+	gravity_bug.game = self
+	gravity_bug.max_flips = flips
+	gravity_bug.flipped.connect(_on_gravity_flip)
+	world.add_child(gravity_bug)
+	return gravity_bug
+
+
+func _end_gravity() -> void:
+	if is_instance_valid(gravity_bug):
+		gravity_bug.queue_free()
+	gravity_bug = null
+
+
+func _on_gravity_flip(_dir: Vector2) -> void:
+	if not gravity_said:
+		gravity_said = true
+		perch.say("THAT'S NOT ME. SOMETHING IS PUSHING THE FLOOR.", KitArt.BLOB_SURPRISED)
+
+
+## M81b: the `n` kinds killed most this run (looks; most first, ties by name as Strings).
+func top_kills(n: int) -> Array[String]:
+	var ids: Array[String] = []
+	for k: String in tally:
+		ids.append(String(k))
+	ids.sort_custom(func(a: String, b: String) -> bool:
+		var ca := int(tally[a])
+		var cb := int(tally[b])
+		return ca > cb or (ca == cb and a < b))
+	return ids.slice(0, n)
+
+
 ## M79a: the dormant mimic wakes when the player comes close or a player's shot reaches it: the
 ## chip unfolds into the mimic (it bites), and stays a mimic.
+## M81a: in stage 3 it is the hacked mimic: it wakes from further (Tuning.kernel_mimic_wake) and
+## runs a twisted version of the tag it copied (KernelFoes "kmimic").
 func _watch_mimic() -> void:
 	var spot := mimic_view.spot
 	mimic_view.tick = card.module("anticipation") != null
-	var wake := is_instance_valid(player) and player.global_position.distance_to(spot) <= Tuning.heap_mimic_wake
+	var hacked := stage.stage_no == 3
+	var reach := Tuning.kernel_mimic_wake if hacked else Tuning.heap_mimic_wake
+	var wake := is_instance_valid(player) and player.global_position.distance_to(spot) <= reach
 	for s in get_tree().get_nodes_in_group(&"player_projectile"):
 		if not wake and (s as Node2D).global_position.distance_to(spot - Vector2(0, 51)) <= 40.0:
 			wake = true
@@ -1422,8 +1499,13 @@ func _watch_mimic() -> void:
 	if not wake:
 		return
 	room().loose["done"] = true
+	var tag := mimic_view.copy_tag
 	mimic_view.queue_free()
 	mimic_view = null
+	if hacked:
+		KernelFoes.spawn("kmimic", spot - Vector2(0, 24), {&"copy_tag": tag})
+		perch.say("IT COPIED YOUR CARD!", KitArt.BLOB_SURPRISED)
+		return
 	HeapFoes.spawn("mimic", spot - Vector2(0, 24))
 	perch.say("THAT CHIP HAS TEETH!", KitArt.BLOB_SURPRISED)
 
@@ -1609,13 +1691,14 @@ func _finish(how: StringName) -> void:
 func end_rows() -> Array:
 	var sum := summary()
 	var secs := int(sum["seconds"])
-	return ["ROOMS CLEANED %d" % int(sum["rooms"]), "BUGS REMOVED %d" % int(sum["kills"]), "BITS FOUND %d" % int(sum["bits"]),
+	var head: Array = ["ROOT PATCHED"] if shipped and ended == &"clean" else []
+	return head + ["ROOMS CLEANED %d" % int(sum["rooms"]), "BUGS REMOVED %d" % int(sum["kills"]), "BITS FOUND %d" % int(sum["bits"]),
 		"TIME %d:%02d" % [secs / 60, secs % 60], "MODULES %d" % (sum["modules"] as Array).size(), "", "PRESS SPACE TO RUN AGAIN"]
 
 
 func _draw_end() -> void:
 	var paused := ended == &""
-	var title := "PAUSED" if paused else ("STAGE CLEAN" if ended == &"clean" else "CRASHED")
+	var title := "PAUSED" if paused else ("V1.0 SHIPPED" if shipped and ended == &"clean" else ("STAGE CLEAN" if ended == &"clean" else "CRASHED"))
 	var sum := summary()
 	var mods: Array = sum["modules"]
 	var rows: Array = ["ESC TO GO ON"] if paused else end_rows()
@@ -1667,6 +1750,7 @@ func _dress(entity: Node) -> void:
 			if entity.get(&"kit_hit") != null:
 				actor.hit = entity.get(&"kit_hit")
 			actor.bar = entity.get(&"kit_bar") == true
+			actor.ghost = entity.get(&"kit_ghost") == true   # M81b: ROOT's echoes
 			if entity.get(&"card_boss") == true:
 				boss = entity
 				_boss_seen = 0
@@ -1717,6 +1801,9 @@ static func _half_height(entity: Node) -> float:
 
 func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 	kills += 1
+	if enemy.get(&"card_boss") != true and enemy.get(&"card_elite") != true and enemy.get(&"card_no_bits") != true:
+		var look := CardFoes.look_of(enemy)
+		tally[look] = int(tally.get(look, 0)) + 1
 	if info is DamageInfo and (info as DamageInfo).faction == &"player":
 		card.each(&"on_kill", [enemy, info])
 	card.each(&"on_enemy_died", [enemy])
@@ -1757,6 +1844,8 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 	var per_kill := Tuning.card_bits_per_kill
 	if stage.stage_no == 2 and kills % maxi(1, Tuning.card_s2_bits_every) == 0:
 		per_kill += 1   # M79a: stage 2's bits x1.25, a fixed cycle
+	elif stage.stage_no == 3 and kills % maxi(1, Tuning.card_s3_bits_every) == 0:
+		per_kill += 1   # M81a: stage 3's bits x1.5, a fixed cycle
 	for i in per_kill:
 		var off := Vector2(RunState.loot_rng.randf_range(-22.0, 22.0), RunState.loot_rng.randf_range(-16.0, 16.0))
 		_drop(&"gem", _clamp(at + off, inside))
@@ -1943,12 +2032,16 @@ func _boss_down(body: Node2D) -> void:
 	boss = null
 	hud.boss_frac = -1.0
 	var at := body.global_position.round()
+	var final := body is RootBoss   # M81c: the last boss: the run ends as v1.0
+	var inside0 := StageRoom.floor_rect().grow(-12.0)
 	for group: StringName in [&"enemy", &"enemy_projectile"]:
 		for e in get_tree().get_nodes_in_group(group):
 			if e == body or e.is_queued_for_deletion():
 				continue
 			if group == &"enemy" and e is Node2D:
 				KitFx.play(world, "fx_poof", (e as Node2D).global_position, 10.0)
+				if final and e.get(&"heap_kind") == "ghost":
+					_drop(&"gem", _clamp((e as Node2D).global_position, inside0))   # the echoes turn to bits
 			if e.get_parent() != null:
 				e.get_parent().remove_child(e)
 			e.queue_free()
@@ -1961,11 +2054,19 @@ func _boss_down(body: Node2D) -> void:
 	var gone := BossDeath.new()
 	gone.name = "BossDeath"
 	gone.tex = KitArt.tex(String(body.get(&"card_look")), 0)
+	if final:
+		# M81c: the label reads 0000, the eye closes and the card ejects like a chip (scaled up).
+		gone.tex = KitArt.tex(String(body.call(&"end_look")), 0)
+		gone.eject = true
+		shipped = true
+		perch.say("PATCHED. ...SHIP IT.", KitArt.BLOB_HAPPY)
 	var size := gone.tex.get_size() * WORLD_PX
 	gone.origin = Vector2(-roundf(size.x / 2.0), float(body.get(&"kit_ground")) - size.y + WORLD_PX)
 	gone.position = at
 	gone.done.connect(_on_boss_gone)
 	world.add_child(gone)
+	if final:
+		return   # no core, no epic, no module offer: the v1.0 run end follows
 	# M74e (owner playtest): the boss drops an upgrade core; walking onto it upgrades a module.
 	drop_core(at)
 	if Tuning.card_boss_epic:
@@ -1974,6 +2075,9 @@ func _boss_down(body: Node2D) -> void:
 
 func _on_boss_gone() -> void:
 	_death_done = true
+	if shipped:
+		_finish(&"clean")   # M81c: ROOT ejected: the run ends as v1.0, no offer
+		return
 	if ended == &"" and room().kind == StageRoom.BOSS:
 		_reward()
 
@@ -1981,7 +2085,7 @@ func _on_boss_gone() -> void:
 ## The boss's reward: one module the card does not hold, drawn once from RunState.pick_rng.
 ## It floats in the arena until it is taken (walking out leaves it there).
 func _reward() -> void:
-	if not boss_dead or reward_taken:
+	if not boss_dead or reward_taken or shipped:
 		return
 	if reward == "":
 		var roll := RunState.pick_rng.randi_range(0, 9999)
@@ -2030,6 +2134,7 @@ func open_terminal() -> void:
 		mimic_view = null
 	if heap_marks != null:
 		heap_marks.pops.clear()   # M79a: a leak's pops stay in their room
+	_end_gravity()
 	room_view.hide_room()
 	hud.visible = false
 	if gun_fx != null:

@@ -16,6 +16,7 @@ var ground := 15.0          ## the feet line below the body's centre, world px
 var px := PX                ## world px per art px (a half-size body draws at 2)
 var lift := 0.0             ## a floating body's height above its shadow, art px
 var gold := false           ## M71b (the Gold module): the sprite in the gold ramp
+var ghost := false          ## M81b: ROOT's echo: the sprite in the grey ramp
 ## M71b: what the ring under the player is: &"dash" (ready / cooling), or &"cells" (Slow
 ## motion's meter, set by the game each frame with ring_v and ring_active).
 var ring := &"dash"
@@ -122,7 +123,7 @@ func _process(delta: float) -> void:
 			_frame = k % 2
 	var torn: Variant = body.get(&"glitch") if mode == &"enemy" else null
 	glitch = float(torn) if torn != null and not SaveGame.reduce_flashing() else 0.0
-	var key := "%s|%d|%d|%d|%d|%d" % [look, _frame, int(_flash > 0.0), int(_flip), int(_dash_ready() * 44.0), int(gold)]
+	var key := "%s|%d|%d|%d|%d|%d" % [look, _frame, int(_flash > 0.0), int(_flip), int(_dash_ready() * 44.0), int(gold) + 2 * int(ghost)]
 	if mode == &"enemy" and body.get(&"kit_badge") != null:
 		key += "|" + String(body.get(&"kit_badge"))   # M79a: a badge over its head
 	if key != _key or mode == &"player" or glitch > 0.0 or bar or look == "keycard":
@@ -188,6 +189,12 @@ func _tex() -> Texture2D:
 	if look == "xp":
 		var f := _frame % 2
 		return KitArt.tex_of("xp|%d" % f, func() -> KitBuf: return KitCard.xp_gem(f))
+	if ghost and _flash <= 0.0 and KitArt.frames(look) > 0:
+		var gname := look
+		var gframe := _frame
+		var gflip := _flip
+		return KitArt.tex_of("ghost|%s|%d|%d" % [gname, gframe, int(gflip)], func() -> KitBuf:
+			return KitKernel.ghosted(KitArt.sprite(gname, gframe, false, gflip)))
 	if gold and _flash <= 0.0:
 		var name := look
 		var frame := _frame
@@ -213,6 +220,12 @@ func _draw() -> void:
 			var hex := KitArt.tex_of("crypto_shot|%d" % f, func() -> KitBuf: return KitMods2.crypto_shot(f))
 			var hs := hex.get_size() * px
 			draw_texture_rect(hex, Rect2(-hs / 2.0, hs), false)
+			return
+		if body != null and body.has_meta(&"card_shard"):
+			# M81a: stage 3's enemies fire diamond shards.
+			var sh := KitArt.tex("shard", _frame % 2)
+			var shs := sh.get_size() * px
+			draw_texture_rect(sh, Rect2(-shs / 2.0, shs), false)
 			return
 		if body != null and body.has_meta(&"card_packet"):
 			# M79a: stage 2's enemies fire square packets (the shape says which stage fired).

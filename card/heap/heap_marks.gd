@@ -107,6 +107,84 @@ func _draw() -> void:
 					var ct := KitArt.tex_of("heap_cross|%d" % (k % 2), func() -> KitBuf: return KitHeap.crosshair(k % 2))
 					var cs := ct.get_size() * PX
 					draw_texture_rect(ct, Rect2(((m["at"] as Vector2) - cs / 2.0).round(), cs), false)
+				# M81a: stage 3's marks.
+				"beam":
+					_beam(m["from"], m["to"], float(m.get("u", 0.5)), k, red)
+				"inbars":
+					_inbars(m["at"], float(m.get("r", 70.0)), float(m.get("u", 0.5)), red)
+				"zone":
+					_zone(m["at"], float(m["r"]), k, red)
+				"x":
+					_x_spot(m["at"], k, red)
+				"fake":
+					var ft := KitArt.tex_of("kernel_fake|%d" % (k % 2), func() -> KitBuf: return KitKernel.fake_bit(k % 2))
+					var fs := ft.get_size() * PX
+					draw_texture_rect(ft, Rect2(((m["at"] as Vector2) - fs / 2.0).round(), fs), false)
+				# M81b: the KEYLOGGER's recording (footprints that fade with age) and its replay.
+				"prints":
+					_prints(m["points"], m["ages"], float(m.get("max", 3.0)))
+				"rect":
+					var rr: Rect2 = m["rect"]
+					draw_rect(rr, KitStage.lane_color(float(m.get("u", 0.5))))
+					draw_rect(rr, red, false, PX)
+				"seam":
+					_seam(m, k, red)
+				# M81c: ROOT's copies: TIME's clock bubbles, MAP's wall bars and stepped-in walls.
+				"field":
+					_field(m["at"], float(m["r"]), k, red)
+				"wallbar":
+					var wb: Rect2 = m["rect"]
+					var fill := Rect2(wb.position, Vector2(wb.size.x, roundf(wb.size.y * clampf(float(m.get("u", 0.5)), 0.0, 1.0))))
+					draw_rect(wb, KitStage.lane_color(0.2))
+					draw_rect(fill, KitArt.alpha(red, 0.45))
+					draw_rect(wb, red, false, PX)
+				"wall":
+					var wr: Rect2 = m["rect"]
+					draw_rect(wr, KitArt.c("ink", 1))
+					for y in range(0, int(wr.size.y), 48):
+						draw_rect(Rect2(wr.position + Vector2(0, y), Vector2(wr.size.x, PX)), KitArt.c("violet", 2))
+					draw_rect(wr, KitArt.c("violet", 3), false, PX)
+				"shards":
+					var st := KitArt.tex("shard", k % 2)
+					var ss := st.get_size() * PX
+					for p: Vector2 in m["points"]:
+						draw_texture_rect(st, Rect2((p - ss / 2.0).round(), ss), false)
+		# M81a: a rootkit's cross erupting: lifted floor spikes with red tips along its arms.
+		if e.has_method(&"spikes"):
+			for arm: Array in e.call(&"spikes"):
+				_spikes(arm[0], arm[1])
+
+
+## M81b: ROOT's floor seam (its 3 x 3 cells, faint), the lit cell told (a red rim filling) or
+## burning (filled red; steady under reduce_flashing).
+func _seam(m: Dictionary, k: int, red: Color) -> void:
+	var cells: Array = m["cells"]
+	for c: Rect2 in cells:
+		draw_rect(c, KitArt.alpha(KitArt.c("magenta", 2), 0.35), false, PX)
+	var lit: Rect2 = cells[int(m["lit"])]
+	if bool(m["burn"]):
+		draw_rect(lit, KitArt.alpha(red, 0.55 if k % 2 == 0 else 0.45))
+		draw_rect(lit.grow(-PX * 2.0), KitArt.alpha(KitArt.c("orange", 4), 0.35))
+	else:
+		draw_rect(lit, KitStage.lane_color(clampf(float(m["u"]), 0.0, 1.0)))
+	draw_rect(lit, red, false, PX)
+
+
+## Footprint pairs (bone, white at the newest) along a recorded path; a break (Vector2.INF)
+## leaves a gap. Older prints fade (a steady alpha step, no flicker).
+func _prints(points: Array, ages: Array, max_age: float) -> void:
+	var bone := KitArt.c("bone", 4)
+	for i in points.size():
+		var p: Vector2 = points[i]
+		if p == Vector2.INF or i % 2 == 1:
+			continue
+		var nxt: Vector2 = points[mini(i + 1, points.size() - 1)]
+		var dir := (nxt - p).normalized() if nxt != Vector2.INF and nxt != p else Vector2.RIGHT
+		var side := dir.orthogonal() * 2.0 * PX
+		var a := clampf(1.0 - float(ages[i]) / maxf(max_age, 0.01), 0.15, 1.0)
+		var col := KitArt.alpha(Color.WHITE if a > 0.85 else bone, snappedf(a, 0.25))
+		for s: float in [-1.0, 1.0]:
+			draw_rect(Rect2((p + side * s).round() - Vector2(PX, PX), Vector2(PX * 2.0, PX * 2.0)), col)
 
 
 func _lane(from: Vector2, to: Vector2, u: float, k: int, red: Color) -> void:
@@ -142,6 +220,72 @@ func _cone(m: Dictionary, red: Color) -> void:
 	for i in 9:
 		var p: Vector2 = pts[i + 1]
 		draw_rect(Rect2(p.round() - Vector2(PX, PX), Vector2(PX, PX) * 2.0), red)
+
+
+## M81a: the jammer's beam: a thin red dashed line reaching for the player (solid red dots once
+## it holds).
+func _beam(from: Vector2, to: Vector2, u: float, k: int, red: Color) -> void:
+	var n := int(from.distance_to(to) / (3.0 * PX))
+	var dir := (to - from).normalized()
+	for i in n:
+		if u >= 1.0 or (i + k) % 3 != 0:
+			var p := from + dir * (i * 3.0 * PX)
+			draw_rect(Rect2(p.round() - Vector2(PX, PX) * 0.5, Vector2(PX, PX)), red if (i % 2 == 0 or u >= 1.0) else KitArt.c("orange", 3))
+
+
+## M81a: the well's four short red bars pointing inward (a WALL BAR in miniature).
+func _inbars(at: Vector2, r: float, u: float, red: Color) -> void:
+	for i in 4:
+		var d := Vector2.from_angle(TAU * i / 4.0 + PI / 4.0)
+		var a := at + d * r
+		var b := at + d * (r - 8.0 * PX * maxf(0.3, u))
+		var side := d.orthogonal() * PX
+		draw_colored_polygon(PackedVector2Array([a + side, b + side, b - side, a - side]), red)
+
+
+## M81a: a red-rimmed ZONE (a mimic's slow bubble).
+func _zone(at: Vector2, r: float, k: int, red: Color) -> void:
+	draw_circle(at, r, KitArt.alpha(KitArt.c("violet", 2), 0.22))
+	var n := maxi(12, int(r / 6.0))
+	for i in n:
+		if (i + k) % 2 == 0:
+			var a := TAU * i / n
+			draw_rect(Rect2((at + Vector2(cos(a), sin(a)) * r).round() - Vector2(PX, PX), Vector2(PX, PX) * 2.0), red)
+
+
+## M81c: TIME's copy, a red-rimmed clock bubble (faint cyan inside, two hands; the minute hand
+## steps, steady under reduce_flashing).
+func _field(at: Vector2, r: float, k: int, red: Color) -> void:
+	draw_circle(at, r, KitArt.alpha(KitArt.c("cyan", 2), 0.2))
+	var n := maxi(12, int(r / 6.0))
+	for i in n:
+		var a := TAU * i / n
+		draw_rect(Rect2((at + Vector2(cos(a), sin(a)) * r).round() - Vector2(PX, PX), Vector2(PX, PX) * 2.0), red)
+	var step := 0 if SaveGame.reduce_flashing() else k % 12
+	var hm := -PI / 2.0 + TAU * step / 12.0
+	for i in 6:
+		draw_rect(Rect2((at + Vector2(cos(hm), sin(hm)) * i * PX * 1.5).round(), Vector2(PX, PX)), KitArt.c("bone", 4))
+		draw_rect(Rect2((at + Vector2(0, -1) * i * PX).round(), Vector2(PX, PX)) if i < 4 else Rect2(), KitArt.c("bone", 3))
+
+
+## M81a: a red X SPOT (a mimic's blink).
+func _x_spot(at: Vector2, k: int, red: Color) -> void:
+	_spot(at, k)
+	for i in range(-4, 5):
+		for s: float in [-1.0, 1.0]:
+			draw_rect(Rect2((at + Vector2(i, i * s) * PX).round() - Vector2(PX, PX) * 0.5, Vector2(PX, PX)), red)
+
+
+## M81a: a rootkit's spikes along one arm (bone shards with red tips, every 8 art px).
+func _spikes(from: Vector2, to: Vector2) -> void:
+	var dir := (to - from).normalized()
+	var n := int(from.distance_to(to) / (8.0 * PX))
+	var bone := KitArt.c("bone", 3)
+	for i in range(1, n + 1):
+		var p := (from + dir * (i * 8.0 * PX)).round()
+		draw_rect(Rect2(p - Vector2(2, 3) * PX, Vector2(4, 5) * PX), KitArt.ink())
+		draw_rect(Rect2(p - Vector2(1, 2) * PX, Vector2(2, 4) * PX), bone)
+		draw_rect(Rect2(p - Vector2(1, 3) * PX, Vector2(2, 1) * PX), KitArt.c("red", 3))
 
 
 ## M79b: DEFRAG's WALL BAR along the west or east wall: a cell a slot, filling from the top as
