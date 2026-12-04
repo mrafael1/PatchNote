@@ -26,6 +26,9 @@ extends CardModule
 ## sold-out kiosk in kiosk order (heart, weapon, mod; a weapon or a mod is drawn again on
 ## pick_rng) is back, free (price 0 whatever the state) until it is bought. Nothing sold out:
 ## nothing restocks. A small lime sign over the player (the kiosk stamps when the shop is on screen).
+## M80 PAY TO WIN (Bank in a touching bay): the Shop sells on the Bank's credit: an item costs
+## the wallet down to 0 and the rest goes on the Bank's debt (Bank.borrow, up to
+## Tuning.card_credit_limit owed in all). The spark runs from this module to the Bank.
 
 const KINDS: Array[String] = ["heart", "weapon", "mod", "reroll", "sell"]
 
@@ -250,7 +253,7 @@ func can_buy(kind: String) -> bool:
 		return not selling.is_empty()
 	if sold(kind) or (kind != "heart" and kind != "reroll" and item(kind) == ""):
 		return false
-	if game.bits < price(kind):
+	if game.bits + credit() < price(kind):
 		return false
 	if kind == "weapon" and game.loadout().held(StringName(item(kind))) != null:
 		return false
@@ -325,7 +328,19 @@ func buy(kind: String) -> bool:
 	return true
 
 
+## M80 PAY TO WIN: bits the Bank lends now (0: no credit line).
+func credit() -> int:
+	var bank := game.card.module("bank")
+	return int(bank.call(&"credit")) if bank != null else 0
+
+
 func _paid(kind: String, cost: int) -> void:
+	var short := cost - game.bits
+	if short > 0:
+		# M80 PAY TO WIN: the wallet goes to 0, the rest is the Bank's debt (can_buy checked the credit).
+		game.card.module("bank").call(&"borrow", short)
+		cost = game.bits
+		game.combo_fired(CardCombos.PAY_TO_WIN, id)
 	game.bits -= cost
 	if kind != "reroll":
 		(_memo()["sold"] as Dictionary)[kind] = true

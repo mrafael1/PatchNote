@@ -452,7 +452,9 @@ func test_the_cache_gives_a_heart_at_one_and_a_weapon_when_overclocked() -> void
 		after += int(not p.is_queued_for_deletion() and StringName(p.get(&"pickup_kind")) == &"heal")
 	assert_eq(after, hearts + 1, "a guaranteed heart from 1.0")
 	# M74f: no Booster pack any more; overclocked gives a weapon on the floor (test_m74f).
-	assert_eq(int(booster.get(&"packs")), packs, "no pack")
+	# M80: only PANIC ROOM (the Booster in a touching bay, at any state) adds one (test_m80).
+	var panic := Tuning.card_panic_packs if game.card.has_combo(CardCombos.PANIC_ROOM) else 0
+	assert_eq(int(booster.get(&"packs")), mini(packs + panic, Tuning.card_pack_stack), "no pack but PANIC ROOM's")
 	assert_ne(String(m.call(&"gun_waiting")), "", "a weapon beside the cache")
 
 

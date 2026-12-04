@@ -6,6 +6,9 @@ extends RefCounted
 ## any order. Everything here reads slot positions only: no RNG, no state, no tag.
 ## M78a built 4 of the design's 9 combos, M78b the other 5 (two of them runs: STEP MODE's three in
 ## any order, HOUSE EDGE the full card). Ids are compared as Strings.
+## M80 (owner picks 2026-12-04): five more pairs of the v15 design (IDENTITY THEFT, YEET, PAY TO
+## WIN, HIGH NOON, PANIC ROOM). RIGGED was rejected (Lucky 7 already only boosts the others);
+## CROSSBREED was not picked.
 
 const BULLET_TIME := "BULLET TIME"
 const HOT_LOOP := "HOT LOOP"
@@ -16,6 +19,11 @@ const DEAD_EYE := "DEAD-EYE"
 const ROULETTE_ROUTE := "ROULETTE ROUTE"
 const STEP_MODE := "STEP MODE"
 const HOUSE_EDGE := "HOUSE EDGE"
+const IDENTITY_THEFT := "IDENTITY THEFT"
+const YEET := "YEET"
+const PAY_TO_WIN := "PAY TO WIN"
+const HIGH_NOON := "HIGH NOON"
+const PANIC_ROOM := "PANIC ROOM"
 
 ## [name, members], in table order (combos() lists what it finds in this order).
 const TABLE: Array = [
@@ -28,6 +36,11 @@ const TABLE: Array = [
 	[ROULETTE_ROUTE, ["path", "gold"]],
 	[STEP_MODE, ["level_up", "slow_motion", "anticipation"]],
 	[HOUSE_EDGE, ["level_up", "slow_motion", "anticipation", "gold"]],
+	[IDENTITY_THEFT, ["grapple", "champion"]],
+	[YEET, ["grapple", "crates"]],
+	[PAY_TO_WIN, ["bank", "shop"]],
+	[HIGH_NOON, ["quick_draw", "timer"]],
+	[PANIC_ROOM, ["locked_room", "booster"]],
 ]
 
 

@@ -13,6 +13,8 @@ extends CardModule
 ## on the floor any more) and the widget stamps (`stamp`). Nothing stops.
 ## M77d EVOLVED (Evolve overclocked): the par time is Tuning.card_evo_par_mult (25%) longer; a
 ## small lime sign as the clock starts. (Overclocked's "under half the par" reads the longer par.)
+## M80 HIGH NOON (Quick-draw in a touching bay): each draw-shot kill adds Tuning.card_noon_par_s to
+## the par while the clock runs (add_par: the par and the time left both grow).
 
 var par := 0.0
 var left := 0.0
@@ -23,6 +25,7 @@ var last_pay := 0            ## bits the last par paid
 var beaten := 0
 var passed := 0
 var _arm := false
+var added := 0.0             ## M80 HIGH NOON: par seconds the draw-shot kills added
 var _tag: Node2D
 var _stamp_until := -1.0
 
@@ -71,6 +74,16 @@ func tick(delta: float) -> void:
 			clock = "lost"
 			running = false
 			streak = 0
+
+
+## M80 HIGH NOON: `s` more seconds of par (the time left too). False when no clock runs.
+func add_par(s: float) -> bool:
+	if not running or s <= 0.0:
+		return false
+	par += s
+	left += s
+	added += s
+	return true
 
 
 func on_room_cleared(room: StageRoom) -> void:

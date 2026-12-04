@@ -102,7 +102,8 @@ func _draw() -> void:
 	var t := 0 if bank == null else int(bank.call(&"tier"))
 	var fl := _flip
 	var lit := shot_flash()
-	var tex := KitArt.tex_of("piggy|%d|%d|%d|%d" % [f, t, int(fl), int(lit)], func() -> KitBuf: return KitMods2.piggy(f, t, fl, lit))
+	var grumpy := bank != null and int(bank.get(&"debt")) > 0   # M80 PAY TO WIN: red while in debt
+	var tex := KitArt.tex_of("piggy|%d|%d|%d|%d|%d" % [f, t, int(fl), int(lit), int(grumpy)], func() -> KitBuf: return KitMods2.piggy(f, t, fl, lit, grumpy))
 	var px := CardGame.WORLD_PX
 	var size := tex.get_size() * px
 	var shadow := KitArt.shadow_tex(10, 3)

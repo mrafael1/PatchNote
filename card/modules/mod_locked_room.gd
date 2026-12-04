@@ -16,6 +16,9 @@ extends CardModule
 ## CardGame.drop_core) beside it; with a core still lying in the stage it pays
 ## Tuning.card_core_bits bits instead (one core at a time, as Mutation's). A small lime sign.
 ## Lucky 7 evolved: the cache's bits are paid twice.
+## M80 PANIC ROOM (Booster in a touching bay; owner 2026-12-04, at any state, no longer the M74
+## overclocked-only combo): the cache also adds Tuning.card_panic_packs packs to the Booster's
+## stack as it opens (a pack rises from it; the spark runs from this module to the Booster).
 
 var sealed := false
 var seals := 0
@@ -23,6 +26,7 @@ var opened := 0
 var rich := 0                ## rich caches opened
 var guns_given := 0          ## M74f: weapons the overclocked cache gave that were taken
 var cores_offered := 0       ## M77d: caches that offered a core (evolved)
+var panic_packs := 0         ## M80 PANIC ROOM: packs the caches added to the Booster's stack
 var _cache: CardCache
 var _gun: GunDrop
 
@@ -241,6 +245,7 @@ func open_cache() -> bool:
 	game.drop_bits(_cache.position, bits, 58.0)
 	if state >= ONE:
 		game.drop_heart(_cache.position + Vector2(0, 44))
+	_panic_room()
 	if evolved():
 		cores_offered += 1
 		if game.core.is_empty():
@@ -249,6 +254,19 @@ func open_cache() -> bool:
 			game.bits += Tuning.card_core_bits
 		evo_sign(_cache.position + Vector2(0, -40))
 	return true
+
+
+## M80 PANIC ROOM: the cache just opened adds packs to the Booster's stack (no draw: a pack is
+## dealt only when it is opened).
+func _panic_room() -> void:
+	var bo := game.card.module("booster")
+	if bo == null or not game.card.has_combo(CardCombos.PANIC_ROOM) or Tuning.card_panic_packs <= 0:
+		return
+	for i in Tuning.card_panic_packs:
+		bo.call(&"add_pack")
+	panic_packs += Tuning.card_panic_packs
+	game.panic_fx(_cache.position + Vector2(0, -50))
+	game.combo_fired(CardCombos.PANIC_ROOM, id)
 
 
 func widget_state() -> Dictionary:

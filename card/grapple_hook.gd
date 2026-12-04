@@ -9,6 +9,9 @@ extends Node2D
 ## after), an elite, a champion or the boss is only hurt. Overclocked: from the enemy it caught
 ## the hook jumps once to the nearest other enemy within Tuning.card_hook_chain. Enemies never
 ## pull the player (only a wall does). Drawn as a chain of links and a lime claw; nothing stops the game.
+## M80: the module hears what the hook bites first: `caught` (an enemy, before its damage:
+## IDENTITY THEFT steals a champion's crown, which makes it a common enemy the hook then pulls) and
+## `grab_crate` (a Crates crate in its way: YEET throws it along the pull; the hook winds back, no zip).
 
 const LINK := 4.0            ## art px between two links of the chain
 const BACK_S := 0.12         ## an empty hook winds back this fast
@@ -85,6 +88,10 @@ func _fly(delta: float) -> void:
 	var hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(a, wall_to, Tuning.LAYER_WORLD))
 	if not hit.is_empty():
 		head = hit["position"]
+		var body: Variant = hit.get("collider")
+		if body is CardCrate and module != null and module.has_method(&"grab_crate") and bool(module.call(&"grab_crate", body, dir)):
+			_go_back()   # M80 YEET: the crate flies; the hook winds back
+			return
 		if not _second and not auto and is_instance_valid(game.player):
 			_start_zip()
 		else:
@@ -139,6 +146,8 @@ func _go_back() -> void:
 ## The hook bites `foe`: damage, then a pull (a normal enemy) or back (the others).
 func _catch(foe: Node2D) -> void:
 	caught = foe
+	if module != null and module.has_method(&"caught"):
+		module.call(&"caught", foe)   # M80 IDENTITY THEFT: a champion's crown comes off first
 	var h := Component.find(foe, Health) as Health
 	if h != null:
 		h.take(DamageInfo.make(Tuning.card_hook_damage, &"projectile", &"player", head, &"card_grapple"))
