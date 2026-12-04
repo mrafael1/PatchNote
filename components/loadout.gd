@@ -84,7 +84,13 @@ func _ready() -> void:
 		slots = [Weapon.new(WeaponDB.get_weapon(PISTOL), 1, curve)]
 
 
+## M78c: the holder's own time (RunState.player_rate() for the player in slow motion): the
+## cooldowns, reloads and drains run this fast.
+var time_mult := 1.0
+
+
 func _physics_process(delta: float) -> void:
+	delta *= time_mult
 	if draw_shot:
 		DrawShot.tick(self, delta)   # M69b: before the cooldowns run down (a no-op unless live)
 	for w in slots:

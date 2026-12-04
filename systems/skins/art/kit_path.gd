@@ -34,6 +34,8 @@ static func icon(_id: String, r: Array) -> KitBuf:
 
 ## The kind a room shows on a card or a plate as its 7 x 7 icon.
 static func kind_icon(kind: String) -> String:
+	if kind == "spin":
+		return "unknown"   # M78b ROULETTE ROUTE: the reel picks it
 	return kind if KitProps.ICON.has(kind) else "normal"
 
 
@@ -346,6 +348,39 @@ static func card(v: Dictionary, w := 134) -> KitBuf:
 	if exact:
 		var s := "+%d" % int(v.get("amount", 0))
 		KitArt.text(g, s, tx + n * 7 + (2 if n > 0 else 0), 48, KitArt.c("mint", 3) if kind != "fountain" else KitArt.c("red", 3), false, null, k)
+	return g
+
+
+## M78b ROULETTE ROUTE: the SPIN card (Path's card when Gold touches it): a gold band, Gold's
+## reel window with its symbols (coin, seven, heart) in the room's place, "SPIN" and a "?" for the
+## reward: the reel picks the room.
+static func spin_card(w := 134) -> KitBuf:
+	var h := CARD.y
+	var g := KitBuf.new(w, h)
+	var gd := KitArt.ramp("gold")
+	var k := KitArt.ink()
+	var f := KitArt.ramp("floor")
+	g.rect(0, 0, w, h, k).rect(1, 1, w - 2, h - 2, f[1]).rect(1, 1, w - 2, 1, f[2])
+	g.rect(1, 2, w - 2, 5, gd[1]).rect(1, 2, w - 2, 1, gd[3]).rect(1, 7, w - 2, 1, k)
+	var narrow := w < CARD.x
+	var rw := 44 if narrow else 58
+	# The reel: an ink window, three cells, the middle one on the pay line.
+	g.rect(6, 13, rw, 46, k).rect(7, 14, rw - 2, 44, KitArt.c("bone", 4)).rect(7, 14, rw - 2, 2, KitArt.c("bone", 2))
+	var cw := (rw - 2) / 3
+	for i in 3:
+		var cx := 7 + i * cw + (cw - 9) / 2
+		KitCard.sym(g, [0, 1, 3][i], cx, 31)
+		if i > 0:
+			g.rect(7 + i * cw, 16, 1, 40, KitArt.c("bone", 2))
+	g.rect(7, 35, rw - 2, 1, KitArt.c("red", 3))
+	var tx := 54 if narrow else 70
+	KitArt.text(g, "SPIN", tx, 13, gd[2], true, gd[4], k)
+	var rx := tx + 30
+	var ry := 30
+	g.rect(rx - 2, ry - 3, 30, 18, k).rect(rx - 1, ry - 2, 28, 16, KitArt.c("ink", 1))
+	KitArt.text(g, "?", rx + 11, ry + 2, gd[3], false, null, k)
+	for i in 3:
+		g.rect(tx + i * 7, 30, 5, 12, KitArt.c("ink", 2)).rect(tx + i * 7, 30, 5, 1, gd[3])
 	return g
 
 

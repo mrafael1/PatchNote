@@ -142,6 +142,12 @@ var hint := {}:
 		if v != hint:
 			hint = v
 			queue_redraw()
+## M78b: the bay the offered chip would replace (its widget's red dashed edge; -1 none).
+var replace_bay := -1:
+	set(v):
+		if v != replace_bay:
+			replace_bay = v
+			queue_redraw()
 var hover_gap := -1:
 	set(v):
 		if v != hover_gap:
@@ -870,12 +876,14 @@ func unit_view(i: int) -> Dictionary:
 ## side, over the bus lines and traces.
 func hint_rects() -> Array[Rect2]:
 	var out: Array[Rect2] = []
-	if lift.is_empty() or hint.is_empty():
+	if lift.is_empty() or (hint.is_empty() and replace_bay < 0):
 		return out
 	for g: int in (hint.get("link", []) as Array) + (hint.get("break", []) as Array):
 		out.append(Rect2(KitSlots.GAP_X, gap_y(g), 12, KitSlots.GAP_H))
 	for b: int in hint.get("lose", []):
 		out.append(Rect2(unit_at(b), Vector2(KitCard.WW, KitCard.WH)))
+	if replace_bay >= 0:
+		out.append(Rect2(unit_at(replace_bay), Vector2(KitCard.WW, KitCard.WH)))
 	return out
 
 
@@ -981,10 +989,11 @@ func gap_state(g: int) -> String:
 ## M78a: combo `gap`'s jumper fires: a spark from bay `from_bay` (the source module, whose tag
 ## colours it) runs through it toward the other bay, whose border then lights. Under
 ## reduce_flashing the LED stays lit FIRE_PLAIN s instead. Nothing while the jumper is not shown.
-func fire(gap: int, from_bay: int) -> void:
+## M78b: `delay_ms` (a run passes the spark on, gap by gap; `tag` the source module's colour).
+func fire(gap: int, from_bay: int, delay_ms := 0, tag := "") -> void:
 	if not link_shown(gap) or game_card.at(from_bay) == null:
 		return
-	_fires[gap] = {"t0": _now(), "down": from_bay == gap, "tag": game_card.at(from_bay).tag}
+	_fires[gap] = {"t0": _now() + delay_ms, "down": from_bay == gap, "tag": tag if tag != "" else game_card.at(from_bay).tag}
 	queue_redraw()
 
 
@@ -996,7 +1005,7 @@ func _fire_since(g: int) -> float:
 ## The spark's row in gap `g` now (0..11; -1: no spark).
 func spark_row(g: int) -> int:
 	var since := _fire_since(g)
-	if since >= FIRE_RUN or SaveGame.reduce_flashing() or not link_shown(g):
+	if since < 0.0 or since >= FIRE_RUN or SaveGame.reduce_flashing() or not link_shown(g):
 		return -1
 	var p := since / FIRE_RUN
 	return roundi((p if bool(_fires[g]["down"]) else 1.0 - p) * 11.0)
@@ -1006,6 +1015,8 @@ func spark_row(g: int) -> int:
 ## reduce_flashing, "" otherwise.
 func _fire_led(g: int) -> String:
 	var since := _fire_since(g)
+	if since < 0.0:
+		return ""
 	if SaveGame.reduce_flashing():
 		return "blink" if since < FIRE_PLAIN else ""
 	var r := spark_row(g)
@@ -1080,6 +1091,19 @@ func _draw_unplugged(i: int) -> void:
 	draw_texture(_bay_tex("", "", i, 0, "", false), Vector2(KitTower.bay_rect(i).position - KitCard.BAY_PAD))
 
 
+## M78b: a 1 px red dashed border on a widget's edge at `at` (the bay the offered chip would take):
+## 2 px on, 2 off, whole pixels.
+func _dashed_at(at: Vector2, col: Color) -> void:
+	var w := KitCard.WW
+	var h := KitCard.WH
+	for x in range(0, w, 4):
+		draw_rect(Rect2(at.x + x, at.y, mini(2, w - x), 1), col)
+		draw_rect(Rect2(at.x + x, at.y + h - 1, mini(2, w - x), 1), col)
+	for y in range(0, h, 4):
+		draw_rect(Rect2(at.x, at.y + y, 1, mini(2, h - y)), col)
+		draw_rect(Rect2(at.x + w - 1, at.y + y, 1, mini(2, h - y)), col)
+
+
 ## A 1 px border inside a widget's edge at `at` (its top-left).
 func _border_at(at: Vector2, col: Color) -> void:
 	var w := KitCard.WW
@@ -1119,7 +1143,7 @@ func _draw_conduit(t: float) -> void:
 ## a lime dashed jumper where a link would form, a red X over a jumper that would break, an
 ## amber border on each widget that would lose a link (the held chip's widget too, in place).
 func _draw_hint() -> void:
-	if lift.is_empty() or hint.is_empty():
+	if lift.is_empty() or (hint.is_empty() and replace_bay < 0):
 		return
 	for g: int in hint.get("link", []):
 		draw_texture(KitArt.tex_of("coupler|dash", func() -> KitBuf: return KitSlots.coupler("dash")), Vector2(KitSlots.GAP_X, gap_y(g)))
@@ -1127,6 +1151,8 @@ func _draw_hint() -> void:
 		draw_texture(KitArt.tex_of("coupler|crack", func() -> KitBuf: return KitSlots.coupler("crack")), Vector2(KitSlots.GAP_X, gap_y(g)))
 	for b: int in hint.get("lose", []):
 		_border_at(unit_at(b), KitArt.c("orange", 3))
+	if replace_bay >= 0:
+		_dashed_at(unit_at(replace_bay), KitArt.c("red", 3))
 
 
 ## A combo firing: the spark through its jumper, then the target's white border.
@@ -1155,5 +1181,9 @@ func _draw_name_tag() -> void:
 	var names := gap_names(hover_gap)
 	if names.is_empty():
 		return
-	var name := String(names[0])
-	draw_texture(KitArt.tex_of("slot_tag|" + name, func() -> KitBuf: return KitSlots.name_tag(name)), Vector2(KitSlots.GAP_X + 14, gap_y(hover_gap)))
+	# M78b: a gap inside a run carries several combos (BULLET TIME inside STEP MODE inside HOUSE
+	# EDGE): one tag each, stacked upward from the gap, the biggest run on top.
+	for j in names.size():
+		var name := String(names[j])
+		draw_texture(KitArt.tex_of("slot_tag|" + name, func() -> KitBuf: return KitSlots.name_tag(name)),
+				Vector2(KitSlots.GAP_X + 14, gap_y(hover_gap) - (KitSlots.GAP_H + 1) * j))

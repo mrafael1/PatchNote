@@ -4,12 +4,18 @@ extends RefCounted
 ## when their bays touch. Bays 0-1, 1-2 and 2-3 touch (0 and 3 do not: the tower is a column).
 ## A combo of n members needs an unbroken run of n filled bays holding exactly its members, in
 ## any order. Everything here reads slot positions only: no RNG, no state, no tag.
-## M78a builds 4 of the design's 9 combos (the other 5 are M78b). Ids are compared as Strings.
+## M78a built 4 of the design's 9 combos, M78b the other 5 (two of them runs: STEP MODE's three in
+## any order, HOUSE EDGE the full card). Ids are compared as Strings.
 
 const BULLET_TIME := "BULLET TIME"
 const HOT_LOOP := "HOT LOOP"
 const FISHING_BOT := "FISHING BOT"
 const CARD_COUNTING := "CARD COUNTING"
+const PARRY_BLINK := "PARRY BLINK"
+const DEAD_EYE := "DEAD-EYE"
+const ROULETTE_ROUTE := "ROULETTE ROUTE"
+const STEP_MODE := "STEP MODE"
+const HOUSE_EDGE := "HOUSE EDGE"
 
 ## [name, members], in table order (combos() lists what it finds in this order).
 const TABLE: Array = [
@@ -17,6 +23,11 @@ const TABLE: Array = [
 	[HOT_LOOP, ["infinite_ammo", "time_reload"]],
 	[FISHING_BOT, ["grapple", "auto_fire"]],
 	[CARD_COUNTING, ["path", "booster"]],
+	[PARRY_BLINK, ["teleport", "anticipation"]],
+	[DEAD_EYE, ["quick_draw", "slow_motion"]],
+	[ROULETTE_ROUTE, ["path", "gold"]],
+	[STEP_MODE, ["level_up", "slow_motion", "anticipation"]],
+	[HOUSE_EDGE, ["level_up", "slow_motion", "anticipation", "gold"]],
 ]
 
 
@@ -83,10 +94,31 @@ static func moved(ids: Array, from: int, to: int) -> Array:
 ## {"link": gaps that would gain a link, "break": gaps that would lose one (and gain none),
 ## "lose": the bays (today's positions) whose module would lose a combo it is in now}.
 static func preview(ids: Array, from: int, to: int) -> Dictionary:
-	var out := {"link": [], "break": [], "lose": []}
 	if from == to or from < 0 or to < 0 or from >= ids.size() or to >= ids.size():
-		return out
-	var then := moved(ids, from, to)
+		return {"link": [], "break": [], "lose": []}
+	return compare(ids, moved(ids, from, to))
+
+
+## The layout after the offered module `id` replaces bay `bay`'s.
+static func replaced(ids: Array, bay: int, id: String) -> Array:
+	var out := ids.duplicate()
+	out[bay] = id
+	return out
+
+
+## M78b: the full-card offer's preview: what dropping the offered chip `id` on bay `bay` would do
+## (as preview; the replaced bay itself is never in "lose": its widget shows the red dashed edge).
+static func preview_replace(ids: Array, bay: int, id: String) -> Dictionary:
+	if bay < 0 or bay >= ids.size():
+		return {"link": [], "break": [], "lose": []}
+	var out := compare(ids, replaced(ids, bay, id))
+	(out["lose"] as Array).erase(bay)
+	return out
+
+
+## What going from layout `ids` to layout `then` does to the links (the previews' sets).
+static func compare(ids: Array, then: Array) -> Dictionary:
+	var out := {"link": [], "break": [], "lose": []}
 	var now_g := gap_names(ids)
 	var then_g := gap_names(then)
 	var then_names := {}

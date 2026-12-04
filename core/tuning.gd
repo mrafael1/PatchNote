@@ -317,6 +317,7 @@ var card_mag_laser := 8              # ...the laser's
 var card_reload_s := 1.3             # seconds a plain reload takes (a perfect one ends at the gold window)
 var card_shot_grace := 4.0           # world px a player's shot is fatter than its ray, against the drawn enemy
 var card_slow_factor := 0.4          # Slow motion: the time scale while held
+var card_slow_player := 0.7          # M78c: ...and the player's own speed (move, fire rate, reload, his shots): classic bullet time (not at the 1.0 stop)
 var card_slow_drain := 0.45          # ...meter spent per real second
 var card_slow_refill := 0.22         # ...meter back per real second
 var card_slow_min := 0.15            # ...meter needed to start
@@ -325,6 +326,18 @@ var card_gold_bits := 3              # Gold: the reel's coin
 var card_gold_gem_bits := 6          # ...its gem
 var card_gold_spin_s := 0.4          # ...seconds the reel turns (presentation; M71c.1: the room's reel pop turns as long)
 var card_combo_bullet_refund := 0.12 # M78a BULLET TIME (Slow motion touching Anticipation): meter back per kill made in slow motion (replaces TIME x2)
+# M78b (PLAN 0.17): the design's other five combos.
+var card_parry_reach := 1.0 * TILE    # PARRY BLINK (Teleport touching Anticipation): an enemy shot this near the blink's line is reflected...
+var card_parry_speed := 1.25          # ...flying back at this times its speed...
+var card_parry_damage := 2.0          # ...as the player's, this hard; a telling enemy this near the line takes it as a hit
+var card_deadeye_targets := 3         # DEAD-EYE (Quick-draw touching Slow motion): a draw shot fired in slow motion splits to this many nearest enemies
+var card_roulette_weights: Array[int] = [2, 3, 3, 2]   # ROULETTE ROUTE (Path touching Gold): the reel's odds for FIGHT / CACHE / ELITE / RESTORE (a luck draw on loot_rng)
+var card_step_still := 0.0            # STEP MODE (Level-up, Slow motion, Anticipation in a run; M78c): the world's speed while slow motion is held and you do nothing (0: frozen, as the 1.0 stop; acting runs it at card_slow_factor)
+var card_step_drain := 1.0            # ...the meter drains this times its usual rate (real time), only while you act
+var card_step_turns := 3              # ...free turns a level gives: an action that keeps the world frozen (no drain) instead of running it...
+var card_step_turn_s := 0.5           # ...for this many real seconds of acting
+var card_step_turns_cap := 9          # ...free turns kept at most
+var card_house_match_mult := 3        # HOUSE EDGE (the full card: STEP MODE's three and Gold): three of a kind pay this times the line
 # M73: the second batch of modules (all first guesses, untuned) and the stage chain.
 var card_stages := 3                 # stages in a run (M79a: stage 2 is THE HEAP; 3 is a copy of stage 1 for now)
 # M79a (v15 stages_design.md 3, owner 2026-12-04): stage 2, THE HEAP. First guesses, to tune by play.
