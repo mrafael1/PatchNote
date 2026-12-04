@@ -1,0 +1,178 @@
+class_name HeapMarks
+extends Node2D
+## M79a (v15 stages_design.md 3.2): what stage 2's enemies show on the floor, to everybody (the
+## attacks' tells, like BossMarks): the leaks' puddles (violet pools, a red hazard rim) and the
+## ripple of pops when a leak dies, the racers' converging LANEs, the fork's landing SPOTs, the
+## collector's slam cone, the pointer's magenta crosshair; M79b: the Warden's gap spokes, DEFRAG's
+## bite lane, flank ticks and the compaction sweep's WALL BAR (its cells fill along the wall, its
+## gaps dark holes, the rows it will sweep faintly across the floor). Under reduce_flashing
+## nothing blinks.
+## It also slows the player in a puddle (Tuning.heap_leak_slow; a dash ignores it): the one
+## thing it writes is the player's `puddle_mult`.
+
+const PX := 3.0
+const POP_S := 0.3
+
+var pops: Array[Dictionary] = []     ## [{at, t}] a freed puddle popping (t: seconds since)
+var slowed := false                  ## the player stands in a puddle now (tests)
+
+
+func _ready() -> void:
+	z_index = -5
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_to_group(&"heap_marks")
+
+
+## A leak died: its puddles pop where they were.
+static func freed(leak: Node, at: Array[Vector2]) -> void:
+	if not leak.is_inside_tree():
+		return
+	var marks := leak.get_tree().get_first_node_in_group(&"heap_marks") as HeapMarks
+	if marks == null:
+		return
+	for i in at.size():
+		marks.pops.append({"at": at[i], "t": -0.04 * i})
+
+
+## Every leak's puddles now (world px).
+func puddles() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for e in get_tree().get_nodes_in_group(&"enemy"):
+		if e.get(&"puddles") is Array and not e.is_queued_for_deletion():
+			for p: Vector2 in e.get(&"puddles"):
+				out.append(p)
+	return out
+
+
+func _physics_process(delta: float) -> void:
+	for p in pops.duplicate():
+		p["t"] = float(p["t"]) + delta
+		if float(p["t"]) > POP_S:
+			pops.erase(p)
+	var player := get_tree().get_first_node_in_group(&"player") as Node2D
+	if player == null:
+		return
+	slowed = false
+	var mover := Component.find(player, Mover) as Mover
+	if mover == null or not mover.is_dashing():
+		for e in get_tree().get_nodes_in_group(&"enemy"):
+			if e.has_method(&"in_puddle") and not e.is_queued_for_deletion() and bool(e.call(&"in_puddle", player.global_position)):
+				slowed = true
+				break
+	if player.get(&"puddle_mult") != null:
+		player.set(&"puddle_mult", Tuning.heap_leak_slow if slowed else 1.0)
+
+
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
+func _exit_tree() -> void:
+	var player := get_tree().get_first_node_in_group(&"player") if is_inside_tree() else null
+	if player != null and player.get(&"puddle_mult") != null:
+		player.set(&"puddle_mult", 1.0)
+
+
+func _draw() -> void:
+	var calm := SaveGame.reduce_flashing()
+	var k := 0 if calm else int(RunState.real_time() * 6.0)
+	var rx := Tuning.heap_leak_puddle_r
+	for p in puddles():
+		var f := k % 2
+		var tex := KitArt.tex_of("heap_puddle|%d|%d" % [roundi(rx / PX), f], func() -> KitBuf: return KitHeap.puddle(roundi(rx / PX), f))
+		var size := tex.get_size() * PX
+		draw_texture_rect(tex, Rect2((p - size / 2.0).round(), size), false)
+	for pop in pops:
+		var u := clampf(float(pop["t"]) / POP_S, 0.0, 1.0)
+		if float(pop["t"]) < 0.0:
+			continue
+		var tex2 := KitArt.tex_of("heap_pop|%d" % mini(2, int(u * 3.0)), func() -> KitBuf: return KitHeap.pop(mini(2, int(u * 3.0))))
+		var s2 := tex2.get_size() * PX
+		draw_texture_rect(tex2, Rect2(((pop["at"] as Vector2) - s2 / 2.0).round(), s2), false)
+	var red := KitCard.tell_color()
+	for e in get_tree().get_nodes_in_group(&"enemy"):
+		if not e.has_method(&"heap_marks") or e.is_queued_for_deletion():
+			continue
+		for m: Dictionary in e.call(&"heap_marks"):
+			match String(m["kind"]):
+				"lane":
+					_lane(m["from"], m["to"], float(m.get("u", 0.5)), k, red)
+				"spot":
+					_spot(m["at"], k)
+				"cone":
+					_cone(m, red)
+				"bar":
+					_bar(m, k, red)
+				"cross":
+					var ct := KitArt.tex_of("heap_cross|%d" % (k % 2), func() -> KitBuf: return KitHeap.crosshair(k % 2))
+					var cs := ct.get_size() * PX
+					draw_texture_rect(ct, Rect2(((m["at"] as Vector2) - cs / 2.0).round(), cs), false)
+
+
+func _lane(from: Vector2, to: Vector2, u: float, k: int, red: Color) -> void:
+	var dir := (to - from).normalized()
+	var side := dir.orthogonal() * 14.0
+	draw_colored_polygon(PackedVector2Array([from + side, to + side, to - side, from - side]), KitStage.lane_color(u))
+	var n := int(from.distance_to(to) / (8.0 * PX))
+	for i in n:
+		if (i + k) % 2 == 0:
+			for s: float in [-1.0, 1.0]:
+				draw_rect(Rect2((from + dir * (i * 8.0 * PX) + side * s).round() - Vector2(PX, PX), Vector2(PX, PX) * 2.0), red)
+
+
+func _spot(p: Vector2, k: int) -> void:
+	var cols := KitStage.zone_colors()
+	var r := 24.0 - (k % 2) * PX
+	draw_circle(p, r, KitArt.alpha(cols[3], 0.3))
+	for i in 14:
+		var a := TAU * i / 14.0
+		draw_rect(Rect2((p + Vector2(cos(a), sin(a)) * r).round() - Vector2(PX, PX), Vector2(PX, PX) * 2.0), cols[0])
+	draw_rect(Rect2(p.round() - Vector2(PX, PX), Vector2(PX, PX) * 2.0), cols[2])
+
+
+func _cone(m: Dictionary, red: Color) -> void:
+	var at: Vector2 = m["at"]
+	var dir: Vector2 = m["dir"]
+	var reach := float(m["reach"])
+	var half := deg_to_rad(float(m["arc"]) * 0.5)
+	var pts := PackedVector2Array([at])
+	for i in 9:
+		pts.append(at + dir.rotated(-half + half * 2.0 * i / 8.0) * reach)
+	draw_colored_polygon(pts, KitStage.lane_color(float(m["u"])))
+	for i in 9:
+		var p: Vector2 = pts[i + 1]
+		draw_rect(Rect2(p.round() - Vector2(PX, PX), Vector2(PX, PX) * 2.0), red)
+
+
+## M79b: DEFRAG's WALL BAR along the west or east wall: a cell a slot, filling from the top as
+## `u` goes 0..1 (the tell), the gaps dark holes with a dotted heap rim; the rows it will sweep
+## shown faintly across the floor.
+func _bar(m: Dictionary, k: int, red: Color) -> void:
+	var slots: Array = m["slots"]
+	var gaps: Array = m["gaps"]
+	var u := float(m["u"])
+	var dir: Vector2 = m["dir"]
+	if slots.size() < 2:
+		return
+	var pitch := (slots[1] as Vector2).distance_to(slots[0])
+	var fr := StageRoom.floor_rect()
+	var across := absf(dir.x) * fr.size.x + absf(dir.y) * fr.size.y
+	var h := KitArt.ramp("heap")
+	for i in slots.size():
+		var p: Vector2 = slots[i]
+		var cell := Rect2((p - Vector2(9.0, pitch * 0.5 - 3.0)).round(), Vector2(18.0, pitch - 6.0).round())
+		if i in gaps:
+			draw_rect(cell, KitArt.c("ink", 0))
+			for y in range(0, int(cell.size.y), 6):
+				draw_rect(Rect2(cell.position + Vector2(0, y), Vector2(PX, PX)), h[4])
+				draw_rect(Rect2(cell.position + Vector2(cell.size.x - PX, y), Vector2(PX, PX)), h[4])
+			continue
+		# The row it will sweep, faint, then the cell (lit once the fill has passed it).
+		var row_end := p + dir * across
+		var half := Vector2(0, pitch * 0.5 - 4.0)
+		draw_colored_polygon(PackedVector2Array([p - half, row_end - half, row_end + half, p + half]), KitStage.lane_color(u * 0.3))
+		draw_rect(cell.grow(PX), KitArt.ink())
+		var on := float(i + 1) / slots.size() <= u + 0.001
+		draw_rect(cell, red if on else KitArt.c("ink", 2))
+		if on and (k + i) % 2 == 0:
+			draw_rect(Rect2(cell.position + Vector2(PX, PX), Vector2(cell.size.x - 2.0 * PX, PX)), KitArt.c("red", 4))

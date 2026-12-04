@@ -24,6 +24,11 @@ const PAL := {
 	"magenta": ["#4f0f57", "#a01a8c", "#ec3fb4", "#ff85d3", "#ffd0ee"],
 	"bone": ["#4f3a4c", "#8f7269", "#cfb894", "#f3e6c4", "#fffcee"],
 	"grey": ["#22222f", "#474a60", "#78809a", "#b0b9cf", "#e8eef8"],
+	# M79a (v15 stages_design.md 3.1 / 4.1): stage 2's muted teal floor, stage 3's floor and its
+	# near-white walls (the owner kept monolith).
+	"heap": ["#0b2422", "#123630", "#1a4a40", "#256152", "#3d826c"],
+	"kernel": ["#0c0918", "#161029", "#211838", "#30244f", "#4a3a78"],
+	"monolith": ["#3a3048", "#6a5e78", "#a89cb0", "#d8d0d8", "#f6f2f6"],
 }
 const T := 16                                   ## a tile, in art px
 const WHITE := Color.WHITE
@@ -154,7 +159,7 @@ static func _shade_right(b: KitBuf, x0: int) -> KitBuf:
 # --- sprites -----------------------------------------------------------------------------
 
 static func frames(name: String) -> int:
-	return int(FRAMES.get(name, 0))
+	return int(FRAMES.get(name, KitHeap.FRAMES.get(name, 0)))
 
 
 ## A sprite frame as a buffer (outlined unless it is an effect). `flash` is the white hit
@@ -288,6 +293,8 @@ static func _draw_sprite(name: String, f: int) -> KitBuf:
 		return KitStage.draw(name, f)
 	if name in KitMods.NAMES:
 		return KitMods.draw(name, f)
+	if KitHeap.FRAMES.has(name):
+		return KitHeap.draw(name, f)   # M79a: stage 2's actors
 	return KitBuf.new(8, 8).rect(0, 0, 8, 8, Color.MAGENTA)
 
 

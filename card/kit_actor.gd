@@ -123,6 +123,8 @@ func _process(delta: float) -> void:
 	var torn: Variant = body.get(&"glitch") if mode == &"enemy" else null
 	glitch = float(torn) if torn != null and not SaveGame.reduce_flashing() else 0.0
 	var key := "%s|%d|%d|%d|%d|%d" % [look, _frame, int(_flash > 0.0), int(_flip), int(_dash_ready() * 44.0), int(gold)]
+	if mode == &"enemy" and body.get(&"kit_badge") != null:
+		key += "|" + String(body.get(&"kit_badge"))   # M79a: a badge over its head
 	if key != _key or mode == &"player" or glitch > 0.0 or bar or look == "keycard":
 		_key = key
 		queue_redraw()
@@ -153,7 +155,7 @@ func _player_frame(body: Node2D, k: int) -> void:
 
 func _enemy_frame(body: Node2D, k: int) -> void:
 	# The side-view bodies face the player; the others are lit from the left and never mirror.
-	if look in FACING:
+	if look in FACING or KitHeap.FACING.has(look):
 		var p := get_tree().get_first_node_in_group(&"player") as Node2D
 		if p != null and absf(p.global_position.x - body.global_position.x) > 4.0:
 			_flip = p.global_position.x < body.global_position.x
@@ -212,6 +214,12 @@ func _draw() -> void:
 			var hs := hex.get_size() * px
 			draw_texture_rect(hex, Rect2(-hs / 2.0, hs), false)
 			return
+		if body != null and body.has_meta(&"card_packet"):
+			# M79a: stage 2's enemies fire square packets (the shape says which stage fired).
+			var pk := KitArt.tex("packet", _frame % 2)
+			var ps := pk.get_size() * px
+			draw_texture_rect(pk, Rect2(-ps / 2.0, ps), false)
+			return
 		var look2 := CardGuns.shot_look(body)   # M77: the new guns' shots
 		if look2 != "" and look2 != "bullet":
 			var lf := _frame % 2
@@ -246,6 +254,13 @@ func _draw() -> void:
 		var st := KitArt.tex_of("stun_stars", func() -> KitBuf: return KitMods2.stun_stars())
 		var ss := st.get_size() * PX
 		draw_texture_rect(st, Rect2(Vector2(-roundf(ss.x / 2.0), at.y - ss.y - PX), ss), false)
+	var badge: Variant = get_parent().get(&"kit_badge") if mode == &"enemy" else null
+	if badge != null and String(badge) != "":
+		# M79a: a deadlocked racer's hourglass, a collector's LCD count, over its head.
+		var bk := String(badge)
+		var bt := KitArt.tex_of("badge|%s" % bk, func() -> KitBuf: return KitHeap.badge(bk))
+		var bs := bt.get_size() * PX
+		draw_texture_rect(bt, Rect2(Vector2(-roundf(bs.x / 2.0), at.y - bs.y - 2.0 * PX), bs), false)
 	if ally:
 		var rt := KitArt.tex_of("ally_ring", func() -> KitBuf: return KitMods.ring_burst(9, 1, "lime"))
 		var rs := rt.get_size() * PX

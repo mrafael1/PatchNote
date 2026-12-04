@@ -8,6 +8,9 @@ extends Node2D
 const PX := 3.0   ## world px per art px (Tuning.TILE / KitArt.T)
 
 var room: StageRoom
+## M79a: the stage's look ("": THE BOARD; "heap": THE HEAP; "kernel": stage 3's monolith walls,
+## drawn by KitHeap). The game sets it with each stage (the rooms are baked again).
+var biome := ""
 ## What each door of the shown room looks like: side -> "open" (the default), "locked" or
 ## "boss". M71c: a door that is not open is a wall (the boss door until the key card, the boss
 ## room's doors while the boss lives); the game sets it with set_door.
@@ -117,13 +120,13 @@ func _step(job: Array) -> bool:
 	var bands := ceili(float(span.y - span.x) / MOOD_BAND) if mood.a > 0.0 else 0
 	var step: int = job[1]
 	if step == 0:
-		job[2] = KitArt.room(StageRoom.cols, StageRoom.rows, sides, r.blocks, r.salt)
+		job[2] = KitArt.room(StageRoom.cols, StageRoom.rows, sides, r.blocks, r.salt) if biome == "" 				else KitHeap.room(StageRoom.cols, StageRoom.rows, sides, r.blocks, r.salt, biome)
 	elif step <= bands:
 		var y0 := span.x + (step - 1) * MOOD_BAND
 		KitStage.mood_rows(job[2], StageRoom.cols, StageRoom.rows, mood, y0, mini(y0 + MOOD_BAND, span.y))
 	else:
 		var buf: KitBuf = job[2]
-		var racks := KitProps.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0)
+		var racks := KitProps.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0) if biome == "" 				else KitHeap.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0, biome)
 		_baked[r.index] = [buf.texture(), racks]
 		return true
 	job[1] = step + 1
@@ -371,6 +374,10 @@ func _draw() -> void:
 		elif _shake.has(side):
 			_shake.erase(side)
 		draw_texture_rect(tex, Rect2(door_at * PX, tex.get_size() * PX), false)
+		if biome != "":
+			# M79a: the heap's doors wear two cyan latch clips on their posts.
+			var clips := KitArt.tex_of("heap_clips|%s" % side, func() -> KitBuf: return KitHeap.latch_clips(side))
+			draw_texture_rect(clips, Rect2(door_at * PX, clips.get_size() * PX), false)
 		if _opening.has(side):
 			_draw_opening(side, door_at, now)
 		if not room.doors.has(side):

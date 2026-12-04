@@ -769,7 +769,7 @@ func test_deploy_leads_to_stage_two_then_three_then_the_end() -> void:
 	assert_false(game.terminal.is_open)
 	assert_false(get_tree().paused)
 	assert_ne(game.stage.text(), first, "a new stage")
-	assert_eq(game.stage.rooms.size(), Tuning.card_rooms, "the same room count")
+	assert_eq(game.stage.rooms.size(), Tuning.card_stage_rooms[1], "stage 2's room count (M79a: 11)")
 	assert_true(game.stage.solvable())
 	assert_true(game.stage.elite >= 0 and game.stage.fountain >= 0 and game.stage.boss >= 0, "elite, fountain, boss")
 	assert_eq(game.current, game.stage.start)

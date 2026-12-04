@@ -22,15 +22,24 @@ const PLUG_LAYER := 1 << 5
 
 
 ## Spawns one enemy of the stage's id at a world point (through RunState.spawn, under the caps).
-static func spawn(id: String, at: Vector2) -> Node:
+## M79a: stage 2's kinds (HeapFoes); `stage_no` 2 gives stage 1's kinds Tuning.card_s2_hp HP.
+static func spawn(id: String, at: Vector2, stage_no := 1) -> Node:
 	if id == KitStage.ELITE:
+		if stage_no == 2:
+			return HeapFoes.spawn("warden", at)   # M79b: stage 2's elite
 		return RunState.spawn(ELITE_SCENE, at, {&"from_spawner": true})
 	if id == "boss":
+		if stage_no == 2:
+			return HeapFoes.spawn("defrag", at)   # M79b: stage 2's boss
 		return RunState.spawn(BOSS_SCENE, at, {&"from_spawner": true})
+	if HeapFoes.has(id):
+		return HeapFoes.spawn(id, at)
 	if not BASE.has(id):
 		return null
 	if id == "glitch":
 		return Spawner.spawn_variant(EnemyDB.variant(SPLITTER), at, Vector2.ZERO)
+	if stage_no == 2:
+		return RunState.spawn(Spawner.SCENES[BASE[id]], at, {&"from_spawner": true, &"hp_mult": Tuning.card_s2_hp})
 	return RunState.spawn(Spawner.SCENES[BASE[id]], at, {&"from_spawner": true})
 
 

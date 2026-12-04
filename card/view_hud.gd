@@ -119,7 +119,8 @@ func boss_bar_at() -> Vector2i:
 
 
 func map_origin() -> Vector2i:
-	var sz := KitProps.minimap_size(Stage.GRID.x, Stage.GRID.y)
+	var grid := stage.grid if stage != null else Stage.GRID   # M79a: stage 2's map is 5 x 3
+	var sz := KitProps.minimap_size(grid.x, grid.y)
 	return Vector2i(view_w - MAP_MARGIN.x - sz.x, MAP_MARGIN.y)
 
 
@@ -167,7 +168,8 @@ func _draw() -> void:
 		var flash := not calm and now - _boss_hit_at < 70
 		var bar := KitArt.tex_of("bossbar|%d|%d|%d" % [filled, mark, int(flash)], func() -> KitBuf: return KitStage.boss_bar(filled, mark, flash))
 		draw_texture(bar, Vector2(boss_bar_at()))
-		var name_tex := KitArt.tex_of("bossname", func() -> KitBuf: return KitStage.boss_name())
+		var sn := stage.stage_no if stage != null else 1
+		var name_tex := KitArt.tex_of("bossname|%d" % sn, func() -> KitBuf: return KitStage.boss_name(sn))
 		draw_texture(name_tex, Vector2(boss_bar_at()) + Vector2(18 + (KitStage.BAR_W - name_tex.get_width()) / 2, 16))
 	if stage == null:
 		return
@@ -183,7 +185,7 @@ func _draw() -> void:
 			if stage.seen(r.index):
 				seen.append(r.index)
 		var gate := stage.gate()
-		_map = KitProps.minimap(Stage.GRID.x, Stage.GRID.y, cells, kinds, stage.links, current, stage.visited(), 1, seen,
+		_map = KitProps.minimap(stage.grid.x, stage.grid.y, cells, kinds, stage.links, current, stage.visited(), stage.stage_no, seen,
 				[gate[0], stage.boss] if gate.size() == 2 else [], stage.boss_open, key).texture()
 	var at := Vector2(map_origin())
 	draw_texture(_map, at)
