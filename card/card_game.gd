@@ -466,6 +466,7 @@ func _build(seed_n: int) -> void:
 	top.z_index = 40
 	top.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	top.draw.connect(func() -> void: terminal.draw_top(top))
+	top.draw.connect(func() -> void: _draw_offer_held(top))   # M78b: the offered chip in the mouse's hand
 	_ui.add_child(top)
 	terminal.top = top
 	card.slotted.connect(_on_slotted)
@@ -650,6 +651,9 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	var slow := card.module("slow_motion") if card != null else null
+	if slow != null and bool(slow.get(&"stepping")):
+		slow.call(&"step_live")   # M78b STEP MODE: wake the world on the frame you act
 	if _swap_left > 0.0:
 		_swap_left = maxf(0.0, _swap_left - delta)
 		_veil.color.a = _swap_left / maxf(Tuning.card_door_swap, 0.001)
@@ -741,7 +745,7 @@ func _process(delta: float) -> void:
 				kit.ammo_to = 1.0
 				kit.ammo_jam = false
 	_ease_install_slow()
-	if not held.is_empty() and not can_rearrange():
+	if (not held.is_empty() or not offer_held.is_empty()) and not can_rearrange():
 		cancel_held()   # M78a: an enemy appeared (or a panel opened): the layout stays as it was
 	update_hover()
 	camera.offset = Vector2(0, WORLD_PX) if Time.get_ticks_msec() < _kick_until else Vector2.ZERO
@@ -1177,22 +1181,7 @@ func _on_swap_chosen(index: int) -> void:
 		return
 	var id := String(offer["id"])
 	if index >= 0:
-		var out_id := card.at(index).id if card.at(index) != null else ""
-		var flavour := String(offer.get("flavour", ""))
-		tower.fly_from = chip_at()
-		if flavour != "drop":
-			_slow_ids[id] = true
-		var swapped := card.swap(index, id, int(offer.get("state", 0)))
-		tower.fly_from = Vector2.ZERO
-		if swapped:
-			_offer_taken()
-			if flavour == "drop":
-				_forget_drop(id)
-			# M71c.2: what the bay gave up is not lost: it lands in the room (M74: in its state).
-			drop_chip(out_id, index, here(), card.out_state)
-		close_swap()
-		if flavour != "drop":
-			_show_offer({})
+		_swap_offer(index, chip_at())
 		return
 	tower.swap_sel = panels.sel
 	var out := card.at(panels.sel)
@@ -1200,6 +1189,29 @@ func _on_swap_chosen(index: int) -> void:
 	panels.gain = {"id": id, "tag": CardModules.tag_of(id), "dash": CardModules.replaces_dash(id), "state": int(offer.get("state", 0))}
 	panels.queue_redraw()
 	tower.queue_redraw()
+
+
+## The offered module takes bay `index` (the swap panel's choice, or M78b the offered chip dropped
+## on that bay): a real install, its chip flying from `from` (art px of the frame: the chip's
+## top-left); what the bay gave up lands in the room (M71c.2; M74 in its state). True when it took.
+func _swap_offer(index: int, from: Vector2) -> bool:
+	var id := String(offer["id"])
+	var out_id := card.at(index).id if card.at(index) != null else ""
+	var flavour := String(offer.get("flavour", ""))
+	tower.fly_from = from
+	if flavour != "drop":
+		_slow_ids[id] = true
+	var swapped := card.swap(index, id, int(offer.get("state", 0)))
+	tower.fly_from = Vector2.ZERO
+	if swapped:
+		_offer_taken()
+		if flavour == "drop":
+			_forget_drop(id)
+		drop_chip(out_id, index, here(), card.out_state)
+	close_swap()
+	if flavour != "drop":
+		_show_offer({})
+	return swapped
 
 
 ## The swap closes with the card as it is (the offer stays in the room).
@@ -2823,6 +2835,9 @@ func _clear_held() -> void:
 ## Right click, Esc, an enemy: the unit goes back, every preview clears (the armory's and the
 ## Shop's chip drag too). True when something was held.
 func cancel_held() -> bool:
+	if not offer_held.is_empty():
+		_clear_offer_held()
+		return true
 	if held.is_empty():
 		return false
 	_clear_held()
@@ -2842,7 +2857,7 @@ func _end_other_drags() -> void:
 func _rearrange_input(event: InputEvent) -> bool:
 	if event is InputEventKey:
 		var key := event as InputEventKey
-		if not held.is_empty() and key.pressed and not key.echo and (key.keycode == KEY_ESCAPE or event.is_action_pressed(&"pause")):
+		if (not held.is_empty() or not offer_held.is_empty()) and key.pressed and not key.echo and (key.keycode == KEY_ESCAPE or event.is_action_pressed(&"pause")):
 			cancel_held()
 			return true
 		return false
@@ -2850,17 +2865,23 @@ func _rearrange_input(event: InputEvent) -> bool:
 		return false
 	var ui := ((event as InputEventMouse).position - _ui.position) / k
 	if event is InputEventMouseMotion:
-		tower.hover_gap = tower.gap_at(ui) if held.is_empty() else -1
+		tower.hover_gap = tower.gap_at(ui) if held.is_empty() and offer_held.is_empty() else -1
+		drag_offer(ui)
 		drag_to(ui)
 		return false   # the armory's and the Shop's chip follow the pointer too
 	var b := event as InputEventMouseButton
 	if b == null:
 		return false
-	if b.button_index == MOUSE_BUTTON_RIGHT and b.pressed and not held.is_empty():
+	if b.button_index == MOUSE_BUTTON_RIGHT and b.pressed and (not held.is_empty() or not offer_held.is_empty()):
 		cancel_held()
 		return true
 	if b.button_index != MOUSE_BUTTON_LEFT:
 		return false
+	if b.pressed and grab_offer(ui):
+		return true   # M78b: the offered chip, on a full card
+	if not b.pressed and not offer_held.is_empty():
+		drop_offer(ui)
+		return true
 	if b.pressed:
 		var bay := _swap_bay(ui)
 		if bay >= 0:
@@ -2877,6 +2898,121 @@ func _rearrange_input(event: InputEvent) -> bool:
 	return false   # the socket and the SELL kiosk take their drop as before; elsewhere it goes back
 
 
+# --- M78b: the full-card offer, dropped on a bay -------------------------------------------------
+
+## The offered chip in the mouse's hand ({}: none): {grab (the pointer from the chip's top-left),
+## at (the pointer, art px of the frame)}.
+var offer_held := {}
+var offer_drops := 0
+
+
+## True when the offered chip can be dragged onto a bay: an offer in the room (not the armory's
+## socket), a full card (else E slots it into the free bay), nothing open, no enemy alive, the
+## tower at rest.
+func can_drop_offer() -> bool:
+	return not offer.is_empty() and String(offer.get("flavour", "")) != "terminal" and card.full() and panels.mode == &"" \
+			and can_rearrange() and not tower.busy()
+
+
+## Where the offered chip can be taken with the mouse (art px of the frame).
+func offer_chip_rect() -> Rect2:
+	return Rect2(chip_at(), Vector2(KitCard.CHIP)).grow(2.0)
+
+
+## A press at `ui` on the offered chip takes it (false: not on it, or it cannot be dragged now).
+func grab_offer(ui: Vector2) -> bool:
+	if not offer_held.is_empty() or not can_drop_offer() or not offer_chip_rect().has_point(ui):
+		return false
+	offer_held = {"grab": ui - chip_at(), "at": ui}
+	HumanInput.hud_drag = true   # the press that takes the chip fires no shot
+	_offer_view()
+	return true
+
+
+## The held offer chip follows the pointer; over a bay: that widget's red dashed edge (it would be
+## replaced) and the links it would make or break.
+func drag_offer(ui: Vector2) -> void:
+	if offer_held.is_empty():
+		return
+	offer_held["at"] = ui
+	_offer_view()
+
+
+func _offer_view() -> void:
+	var ui: Vector2 = offer_held["at"]
+	var over := _swap_bay(ui)
+	var at := (ui - (offer_held["grab"] as Vector2)).round() + Vector2(0, -1)
+	offer_held["chip"] = at
+	tower.lift = {"bay": -1, "offer": true, "at": at, "shown": false}
+	tower.replace_bay = over
+	tower.hint = CardCombos.preview_replace(card.ids(), over, String(offer["id"])) if over >= 0 else {}
+	offer_view.modulate.a = 0.35
+	terminal.top.queue_redraw()
+
+
+## Let go at `ui`: on a bay, the offered module replaces that bay's (a real install from where the
+## chip was let go); anywhere else it goes back. True when it took.
+func drop_offer(ui: Vector2) -> bool:
+	if offer_held.is_empty():
+		return false
+	var from: Vector2 = offer_held.get("chip", chip_at())
+	_clear_offer_held()
+	var bay := _swap_bay(ui)
+	if bay < 0 or card.at(bay) == null or not can_drop_offer():
+		return false
+	offer_drops += 1
+	return _swap_offer(bay, from)
+
+
+func _clear_offer_held() -> void:
+	offer_held = {}
+	HumanInput.hud_drag = false
+	tower.lift = {}
+	tower.hint = {}
+	tower.replace_bay = -1
+	offer_view.modulate.a = 1.0
+	terminal.top.queue_redraw()
+
+
+## The held offer chip, over everything (the armory's top layer: origin the room's top-left).
+func _draw_offer_held(node: Node2D) -> void:
+	if offer_held.is_empty() or offer.is_empty():
+		return
+	var id := String(offer["id"])
+	var st := int(offer.get("state", 0))
+	var chip := KitArt.tex_of("dragchip|%s|%d" % [id, st], func() -> KitBuf: return KitCard.chip(id, CardModules.tag_of(id), st).outlined(KitArt.ink()))
+	var at: Vector2 = (offer_held["chip"] as Vector2) - Vector2(room_at) - Vector2(1, 1)
+	node.draw_texture(chip, at + Vector2(1, 1), KitArt.ink())
+	node.draw_texture(chip, at)
+
+
+## M78b STEP MODE: the player acts now. An action is: moving (the move input past 0.2), firing
+## (the trigger held), a reload (pressed, or the gun in hand reloading), a gun switch (a step or a
+## slot) or a dash press (unless the dash key is Slow motion's own, held for STEP MODE itself).
+## Aiming alone, standing still, is not an action. With the keyboard and mouse the held keys are
+## also read live (`Input`), so the world wakes on the frame a key goes down, not at the next
+## physics tick (at 5% one comes every third of a second). `force_act` (tests, tools): 1 acting,
+## 0 still, -1 read the input.
+var force_act := -1
+
+
+func acting() -> bool:
+	if force_act >= 0:
+		return force_act == 1
+	if not is_instance_valid(player):
+		return false
+	var input := player.get(&"input") as PlayerInput
+	if input == null:
+		return false
+	var w := loadout().current() if loadout() != null else null
+	var dash_acts := card.dash_owner() == null or card.dash_owner().id != "slow_motion"
+	if input is HumanInput and (Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down").length() > 0.2 \
+			or (Input.is_action_pressed(&"shoot") and not HumanInput.hud_drag) or Input.is_action_pressed(&"reload")):
+		return true
+	return input.move.length() > 0.2 or input.fire or input.reload_pressed or input.switch_step != 0 or input.select_slot >= 0 \
+			or (input.dash_pressed and dash_acts) or (w != null and w.reloading())
+
+
 ## M78a: combo `name` just acted because module `source` did (BULLET TIME's slow kill, HOT LOOP's
 ## ring, FISHING BOT's throw, CARD COUNTING's hand): its jumper fires from the source's bay.
 func combo_fired(name: String, source: String) -> void:
@@ -2887,5 +3023,11 @@ func combo_fired(name: String, source: String) -> void:
 		var from := card.find(source)
 		if from < int(f[1]) or from > int(f[2]):
 			return
-		tower.fire(from if from < int(f[2]) else from - 1, from)
+		# M78b: a run passes the spark on, gap by gap, outward from the source (its tag's colour).
+		var tag := card.at(from).tag
+		var step := int(Tower.FIRE_RUN * 1000.0)
+		for g in range(from, int(f[2])):
+			tower.fire(g, g, (g - from) * step, tag)
+		for g in range(from - 1, int(f[1]) - 1, -1):
+			tower.fire(g, g + 1, (from - 1 - g) * step, tag)
 		return

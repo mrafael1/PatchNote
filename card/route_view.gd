@@ -51,6 +51,9 @@ func refresh() -> void:
 		var v: Dictionary = path.call(&"card_info", c, to)
 		infos.append(v)
 		var key := "route_card|%s|%d|%d|%s|%d|%d|%d" % [v["kind"], int(v["danger"]), int(v["safe"]), v["reward"], int(v["amount"]), int(v["exact"]), cw]
+		if String(v["kind"]) == "spin":   # M78b ROULETTE ROUTE
+			_cards.append(KitArt.tex_of("route_spin|%d" % cw, func() -> KitBuf: return KitPath.spin_card(cw)))
+			continue
 		_cards.append(KitArt.tex_of(key, func() -> KitBuf: return KitPath.card(v, cw)))
 	sel = clampi(sel, 0, maxi(0, hand.size() - 1))
 	queue_redraw()

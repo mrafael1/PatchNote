@@ -15,6 +15,15 @@ extends CardModule
 ## stopped hang in the air where they are (their processing off, as the frozen enemies') and all
 ## go on at once when time runs again (a small lime sign over the player). The meter drains as
 ## usual. Ejected or a state change: time runs, the shots go.
+## M78b STEP MODE (Level-up, this module and Anticipation in an unbroken run, any order): while it
+## is held the world runs only when the player acts (CardGame.acting(): moving, firing, reloading,
+## switching guns, dashing): a RunState time factor of Tuning.card_step_act while acting,
+## card_step_still while not (it replaces the slow / the stop). The meter drains in real time
+## (card_step_drain times). Each level gives card_step_turns free turns (up to card_step_turns_cap):
+## an action taken with a free turn stops the world instead (its enemies and their shots held as
+## the 1.0 stop does, the time factor lifted) for card_step_turn_s real seconds. HOUSE EDGE (the
+## full card: the three and Gold): each action (acting after not acting) stops one of Gold's three
+## reel windows (Gold.house_stop). Nothing here draws RNG.
 
 const FACTOR := &"card_slow"
 
@@ -26,6 +35,12 @@ var _must_release := false
 var _frozen: Array[Node] = []
 var _hung: Array[Node] = []  ## M77d: shots hanging in stopped time
 var released := 0            ## M77d: hung shots that went on (tests)
+var stepping := false        ## M78b STEP MODE runs now
+var turns := 0               ## M78b: free turns left
+var turns_used := 0
+var step_factor := 1.0       ## M78b: the world's speed STEP MODE asks for now
+var _turn_until := -1.0      ## M78b: real seconds a free turn runs until (-1 none)
+var _was_acting := false
 
 
 func replaces_dash() -> bool:
@@ -49,6 +64,12 @@ func on_state_changed() -> void:
 func _start() -> void:
 	active = true
 	used += 1
+	if game.card.has_combo(CardCombos.STEP_MODE):
+		stepping = true
+		_was_acting = false
+		_step()
+		game.combo_fired(CardCombos.STEP_MODE, id)
+		return
 	if stops():
 		_freeze()
 	else:
@@ -57,6 +78,9 @@ func _start() -> void:
 
 func _stop() -> void:
 	active = false
+	stepping = false
+	step_factor = 1.0
+	_turn_until = -1.0
 	RunState.clear_time_factor(FACTOR)
 	for n in _frozen:
 		if is_instance_valid(n):
@@ -125,7 +149,13 @@ func tick(delta: float) -> void:
 		want = false   # M73 / M78a: a dash module higher on the tower owns the key
 	# A physics tick is 1/60 s of GAME time: while slowed it lasts longer on the clock.
 	var real := delta / (Tuning.card_slow_factor if active and not stops() else 1.0)
-	if active and stops():
+	if active and stepping != game.card.has_combo(CardCombos.STEP_MODE):
+		_stop()   # M78b: the run formed or broke while held: it starts again the other way
+		_must_release = false
+	if stepping:
+		real = delta / maxf(step_factor, 0.001) * Tuning.card_step_drain
+		_step()
+	elif active and stops():
 		_freeze()
 	if not want:
 		_must_release = false
@@ -141,6 +171,53 @@ func tick(delta: float) -> void:
 		meter = minf(1.0, meter + Tuning.card_slow_refill * real / game.dash_recovery())   # M77c: Evolve 1.0
 
 
+## M78b STEP MODE: free turns from a level (kept up to card_step_turns_cap).
+func add_turns(n: int) -> void:
+	turns = mini(turns + n, maxi(0, Tuning.card_step_turns_cap))
+
+
+## M78b STEP MODE, every drawn frame (CardGame._process): an action wakes the world at once (the
+## physics tick, at 5% a third of a second away, does the rest: turns, HOUSE EDGE, slowing down).
+func step_live() -> void:
+	if stepping and not in_turn() and step_factor < Tuning.card_step_act and game.acting():
+		step_factor = Tuning.card_step_act
+		RunState.set_time_factor(FACTOR, step_factor)
+
+
+## M78b: a free turn runs now (the world stopped while the player acts).
+func in_turn() -> bool:
+	return _turn_until >= 0.0 and RunState.real_time() < _turn_until
+
+
+## M78b STEP MODE, each tick while held: the world runs as the player acts.
+func _step() -> void:
+	var acting := game.acting()
+	var fresh := acting and not _was_acting
+	_was_acting = acting
+	if fresh and game.card.has_combo(CardCombos.HOUSE_EDGE):
+		var gold := game.card.module("gold")
+		if gold != null:
+			gold.call(&"house_stop")
+	if _turn_until >= 0.0 and not in_turn():
+		_turn_until = -1.0
+	if fresh and turns > 0 and _turn_until < 0.0:
+		turns -= 1
+		turns_used += 1
+		_turn_until = RunState.real_time() + Tuning.card_step_turn_s
+		game.combo_fired(CardCombos.STEP_MODE, id)
+	if in_turn():
+		_freeze()
+		step_factor = 1.0
+		RunState.clear_time_factor(FACTOR)
+		return
+	for n in _frozen:
+		if is_instance_valid(n):
+			n.process_mode = Node.PROCESS_MODE_INHERIT
+	_frozen = []
+	step_factor = Tuning.card_step_act if acting else Tuning.card_step_still
+	RunState.set_time_factor(FACTOR, step_factor)
+
+
 func on_kill(_enemy: Node, _info: DamageInfo) -> void:
 	if active and game.card.has_combo(CardCombos.BULLET_TIME):
 		meter = minf(1.0, meter + Tuning.card_combo_bullet_refund)
@@ -150,4 +227,4 @@ func on_kill(_enemy: Node, _info: DamageInfo) -> void:
 
 
 func widget_state() -> Dictionary:
-	return {"fill": meter, "active": active, "key": "S", "asleep": game.card.dash_owner() != self, "stop": stops()}
+	return {"fill": meter, "active": active, "key": "S", "asleep": game.card.dash_owner() != self, "stop": stops() or stepping}

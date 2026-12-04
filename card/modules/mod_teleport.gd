@@ -13,6 +13,11 @@ extends CardModule
 ## time: a blink while it stands moves it (its time runs on). M77d review: after one ends the next
 ## needs Tuning.card_evo_decoy_rest_s (two charges and Evolve's quick recovery kept one up all the
 ## time). Ejected: it goes.
+## M78b PARRY BLINK (Anticipation in a touching bay): a blink through an attack whose tell is on
+## screen reflects it: every enemy shot within Tuning.card_parry_reach of the blink's line turns
+## into the player's, flying back (card_parry_speed times its speed, card_parry_damage hard), and
+## an enemy telling its attack that near takes the reflected hit. The spark runs from this module
+## to Anticipation.
 
 var cooldown := 0.0          ## seconds until the next charge is back (0: all are)
 var charges := 1
@@ -24,6 +29,7 @@ var last_to := Vector2.ZERO
 var decoy: CardDecoy         ## M77d: the decoy standing now (null: none)
 var decoys := 0
 var _decoy_ready_at := -INF  ## game seconds when a new decoy may stand (the review's rest)
+var parried := 0             ## M78b PARRY BLINK: attacks reflected
 
 
 func replaces_dash() -> bool:
@@ -130,9 +136,46 @@ func blink(dir := Vector2.ZERO) -> bool:
 		Explosion.blast(from, Tuning.card_teleport_blast_radius, Tuning.card_teleport_blast_damage,
 				Tuning.card_teleport_blast_knockback, &"blast", &"", false)
 	game.blink_fx(from, to)
+	if game.card.has_combo(CardCombos.PARRY_BLINK):
+		parry(from, to)
 	if evolved():
 		_leave_decoy(from)
 	return true
+
+
+## M78b PARRY BLINK: the attacks along the blink from `from` to `to` (world px) are reflected.
+## Returns how many. Draws no RNG.
+func parry(from: Vector2, to: Vector2) -> int:
+	var n := 0
+	for p in game.get_tree().get_nodes_in_group(&"enemy_projectile"):
+		var shot := p as Node2D
+		if shot == null or shot.is_queued_for_deletion() or not shot.has_method(&"despawn"):
+			continue
+		var at := shot.global_position
+		if at.distance_to(Geometry2D.get_closest_point_to_segment(at, from, to)) > Tuning.card_parry_reach:
+			continue
+		var vel: Variant = shot.get(&"velocity")
+		var v: Vector2 = vel if vel is Vector2 else Vector2.ZERO
+		var back := -v * Tuning.card_parry_speed if v != Vector2.ZERO else (at - to).normalized() * 300.0
+		RunState.spawn(Shooter.PROJECTILE, shot.position, {&"kind": &"player_projectile", &"faction": &"player",
+			&"velocity": back, &"damage": Tuning.card_parry_damage, &"source_patch": &"card:parry"})
+		shot.call(&"despawn")
+		n += 1
+	for e in game.get_tree().get_nodes_in_group(&"enemy"):
+		var foe := e as Node2D
+		if foe == null or foe.is_queued_for_deletion() or not TellMarks.telling(foe):
+			continue
+		var at2 := foe.global_position
+		if at2.distance_to(Geometry2D.get_closest_point_to_segment(at2, from, to)) > Tuning.card_parry_reach:
+			continue
+		var h := Component.find(foe, Health) as Health
+		if h != null and not h.dead:
+			h.take(DamageInfo.make(Tuning.card_parry_damage, &"projectile", &"player", at2))
+			n += 1
+	if n > 0:
+		parried += n
+		game.combo_fired(CardCombos.PARRY_BLINK, id)
+	return n
 
 
 ## M77d evolved: the decoy stands where the player left. One standing moves there (its time runs

@@ -1,4 +1,17 @@
-# Next playtest: M78a.1, the chip is the handle (PLAN 0.17, 6.111)
+# Next playtest: M78b, the other five combos and the offer dropped on a bay (PLAN 0.17, 6.112)
+
+Each line sets up one combo (clear the room first for the drag; **F2** upgrades a module as before):
+
+- **PARRY BLINK** (Teleport + Anticipation): `godot --path . -- --inert-save --modules=teleport:0,anticipation:0`. Blink (the dash key) through enemy shots or a glowing enemy: the shots fly back as yours, the enemy on your line takes a hit.
+- **DEAD-EYE** (Quick-draw + Slow motion): `godot --path . -- --inert-save --modules=quick_draw:0,slow_motion:0`. Once you hold a second gun (the armory, a drop), fire to charge the holstered gun's ring, then hold slow motion (S) and switch to it: the draw shot splits to the three nearest enemies.
+- **ROULETTE ROUTE** (Path + Gold): `godot --path . -- --inert-save --modules=path:0,gold:0`. At a door the hand's last card is SPIN: take it and Gold's reel picks the room.
+- **STEP MODE** (Level-up, Slow motion, Anticipation, any order): `godot --path . -- --inert-save --modules=level_up:0,slow_motion:0,anticipation:0`. Hold slow motion: the world crawls at 5% while you stand still and runs only while you move, shoot, reload, switch or dash. Each level gives 3 free turns: your next actions stop the world for half a second.
+- **HOUSE EDGE** (the full card): `godot --path . -- --inert-save --modules=level_up:0,slow_motion:0,anticipation:0,gold:0`. In STEP MODE every action stops one of three reel windows over you; the third pays the line (x3 on three of a kind).
+- **The offer on a full card**: with four modules slotted, when the mascot offers one, drag its chip from the floor onto a bay. The widget it would replace gets a red dashed edge and the gaps show what links or breaks; let go and it installs, the old one lands on the floor. E still opens the swap panel.
+
+One-liners (PLAN 9, M78b): STEP MODE's feel (5% still, free turns of 0.5 s)? The SPIN card's odds? PARRY BLINK's reach? HOUSE EDGE's payout?
+
+# Earlier: M78a.1, the chip is the handle (PLAN 0.17, 6.111)
 
 Straight in: `godot --path . -- --inert-save --modules=slow_motion:0,anticipation:0,booster:0,path:0`.
 
