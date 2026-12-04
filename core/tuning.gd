@@ -420,6 +420,7 @@ var card_timer_streak_max := 4       # Timer 1.0: consecutive pars multiply the 
 var card_level_cap_bonus := 1        # Level-up overclocked: the rank cap is this much higher than 1.0's (card_rank_cap)
 var card_level_cap_proto := 3        # M74f Level-up prototype: guns level up to this rank (1.0: card_rank_cap; without Level-up nothing ranks)
 var card_rank_cells := 6             # M74f: rank cells on a weapon card at most (M75: only the Level-up state's cap is drawn)
+var card_level_xp_mult := 2.0         # M77f (owner playtest 2026-12-04): Level-up needs this many times the Auto path's gems a level (3, 8, 15... -> 6, 16, 30...)
 var card_level_hearts: Array[int] = [1, 2, 3]   # M75 Level-up: bonus max hearts levels give once every gun is at the cap, per state (owner)
 var card_deadeye_mult := 3.0         # M74f revolver rank 6 (dead-eye): the cylinder's last round hits this much harder and pierces every enemy
 var card_endless_proto_rate := 0.8   # Infinite ammo prototype: fire rate times this

@@ -17,6 +17,7 @@ const XS: Array[int] = [-6, 5, -3, 7, -7, 3]
 var game: CardGame
 var max_rank := false        ## M74f: the gun reached rank 6 (its new mechanic): "MAX" in gold, a longer gold ring
 var gun := ""                ## M74f (owner): the ranked gun's id: its card icon floats over the text
+var heart := false           ## M77f (owner): a bonus max heart: a heart with an up arrow floats over the text
 var word := ""               ## M77: a word instead of "LVL UP" ("FUSED", "EVOLVED"), in `word_ramp`
 var word_ramp := "magenta"
 var time_shift := 0          ## msec (tests)
@@ -126,7 +127,20 @@ func _draw() -> void:
 	var at := text_at()
 	var top := (at - Vector2(tex.get_width() / 2.0, tex.get_height())).round()
 	draw_texture(tex, top, Color(1, 1, 1, alpha()))
+	if heart:
+		var hi := KitArt.tex_of("lvlheart", func() -> KitBuf: return LevelBeat.heart_up())
+		draw_texture(hi, (at - Vector2(hi.get_width() / 2.0, tex.get_height() + hi.get_height())).round(), Color(1, 1, 1, alpha()))
 	if gun != "":
 		var id := gun
 		var icon := KitArt.tex_of("lvlgun|" + id, func() -> KitBuf: return KitGuns.big(id).outlined(KitArt.ink()))
 		draw_texture(icon, (at - Vector2(icon.get_width() / 2.0, tex.get_height() + icon.get_height())).round(), Color(1, 1, 1, alpha()))
+
+
+## M77f: a small heart with an up arrow beside it (a bonus max heart), outlined in ink.
+static func heart_up() -> KitBuf:
+	var r := KitArt.ramp("red")
+	var g := KitBuf.new(13, 7)
+	g.grid([".hh.hh.", "hHHhhhh", "hHhhhhh", "hhhhhhh", ".hhhhh.", "..hhh..", "...h..."], {"H": r[4], "h": r[3]}, 0, 0)
+	var a := KitArt.c("lime", 4)
+	g.put(10, 0, a).rect(9, 1, 3, 1, a).rect(8, 2, 5, 1, a).rect(10, 3, 1, 4, a)
+	return g.outlined(KitArt.ink())

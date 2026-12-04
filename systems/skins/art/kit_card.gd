@@ -543,10 +543,16 @@ static func _level_up(g: KitBuf, s: Dictionary, t: float) -> void:
 	g.rect(3, 4, 58, 11, k).rect(4, 5, 56, 9, KitArt.c("ink", 1))
 	if fw > 0:
 		g.rect(5, 6, fw, 7, o[2]).rect(5, 6, fw, 2, o[4]).rect(5, 12, fw, 1, o[1])
-	if fw > 5:
+	var stuck := bool(s.get("blocked", false))
+	if stuck:
+		# M77f (owner): nothing can level: the bar holds full, dimmed to steel, a small lock in its middle.
+		g.rect(5, 6, 54, 7, gy[2]).rect(5, 6, 54, 2, gy[3]).rect(5, 12, 54, 1, gy[1])
+	elif fw > 5:
 		g.rect(4 + fw, 6, 1, 7, Color.WHITE).rect(6 + (floori(t * 9) % (fw - 3)), 9, 2, 1, o[4]).rect(6 + (floori(t * 6 + 7) % (fw - 3)), 11, 1, 1, KitArt.c("gold", 4))
 	for i in range(1, 8):
 		g.rect(4 + i * 7, 5, 1, 2, k)
+	if stuck:
+		_grid_s(g, [".kkk.", "k...k", "kkkkk", "kLkLk", "kLLLk", "kkkkk"], {"k": k, "L": gy[4]}, 29, 4, 1)
 	g.rect(2, 3, 3, 13, KitArt.c("gold", 2)).rect(2, 3, 3, 1, KitArt.c("gold", 4)).rect(59, 3, 3, 13, KitArt.c("gold", 2)).rect(59, 3, 3, 1, KitArt.c("gold", 4))
 	g.rect(4, 18, 22, 23, k).rect(5, 19, 20, 21, o[0]).rect(5, 19, 20, 3, KitArt.c("ink", 0)).rect(5, 37, 20, 3, o[1]).rect(5, 22, 20, 1, o[1])
 	KitArt.seg(g, 10, 23, str(int(s.get("lv", 1)) % 10), o[3], 10, 14, 3)

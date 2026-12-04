@@ -1,4 +1,8 @@
-# Next playtest: M77e, your playtest fixes (PLAN 6.108)
+# Next playtest: M77e and M77f, your playtest fixes (PLAN 6.108, 6.109)
+
+**M77f, Level-up:** a level needs twice the gems (level 2 at 6, level 3 at 16). When both guns are at the cap and the bonus hearts are given, the bar stops full in grey with a small lock: no level is wasted, it waits until something can level (a new gun, a module upgrade). Levelling no longer heals. A heart level shows a heart with an up arrow over "LVL UP". Try: `godot --path . -- --inert-save --modules=level_up:0`.
+
+## M77e
 
 Straight in: `godot --path . -- --inert-save --modules=quick_draw:0,champion:0`.
 

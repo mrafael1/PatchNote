@@ -2009,8 +2009,10 @@ func lucky_pop(at: Vector2) -> LuckyPop:
 ## card's new rank cell flashes (`slot` < 0: a heart or damage, the hearts row pops). Under
 ## reduce_flashing: no fly, the cell just changes. M74f: `top`: the gun reached rank 6 (its new
 ## mechanic): the beat is the gold "MAX" one.
-func level_fx(bay: int, slot: int, top := false) -> void:
+func level_fx(bay: int, slot: int, top := false, heart := false) -> void:
 	var beat := level_beat()
+	if beat != null and heart:
+		beat.heart = true   # M77f (owner): a bonus heart: a heart with an up arrow over the text
 	if beat != null and top:
 		beat.max_rank = true
 	if beat != null and slot >= 0 and slot < loadout().slots.size():

@@ -154,7 +154,7 @@ func test_level_up_gems_fill_levels_and_eject_stops_them() -> void:
 	var m := game.card.module("level_up")
 	var gems := game.get_node_or_null(^"CardGems")
 	assert_not_null(gems, "enemies drop gems now")
-	m.call(&"_on_gem", 2)
+	m.call(&"_on_gem", 5)   # M77f: the first threshold is 6 (twice the Auto path's 3)
 	assert_eq(int(m.get(&"waiting")), 0)
 	assert_gt(float(m.widget_state()["xp"]), 0.0)
 	m.call(&"_on_gem", 1)
