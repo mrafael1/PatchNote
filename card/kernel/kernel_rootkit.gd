@@ -113,6 +113,12 @@ func _attack_step(delta: float, to_player: Vector2, distance: float) -> bool:
 	return true
 
 
+## M79d (EnemyCommon.targetable): under the floor it is no target (auto-aim, homing and hooks
+## pass it by); surfaced it is.
+func targetable() -> bool:
+	return collision_layer != 0
+
+
 func heap_marks() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if dig == Dig.TELL or dig == Dig.ERUPT:

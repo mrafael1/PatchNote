@@ -344,6 +344,15 @@ static func badge(key: String) -> KitBuf:
 		return KitKernel.tag_badge(key.substr(4))   # M81a: the tag a hacked mimic copied
 	if key == "q":
 		return KitKernel.question()   # M81b: the KEYLOGGER's stalled replay
+	if key == "crown":
+		# M81c: ROOT's champion echo (RISK's copy): a small crown.
+		var cb := KitBuf.new(11, 8)
+		var gd := KitArt.ramp("gold")
+		cb.rect(0, 3, 11, 5, KitArt.ink()).rect(1, 4, 9, 3, gd[3]).rect(1, 4, 9, 1, gd[4])
+		for x: int in [1, 5, 9]:
+			cb.rect(x - 1, 0, 3, 4, KitArt.ink()).rect(x, 1, 1, 3, gd[4])
+		cb.put(5, 5, KitArt.c("red", 3))
+		return cb
 	if key.begins_with("n:"):
 		var s := key.substr(2)
 		var w := s.length() * 4 + 3

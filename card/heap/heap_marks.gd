@@ -129,6 +129,21 @@ func _draw() -> void:
 					draw_rect(rr, red, false, PX)
 				"seam":
 					_seam(m, k, red)
+				# M81c: ROOT's copies: TIME's clock bubbles, MAP's wall bars and stepped-in walls.
+				"field":
+					_field(m["at"], float(m["r"]), k, red)
+				"wallbar":
+					var wb: Rect2 = m["rect"]
+					var fill := Rect2(wb.position, Vector2(wb.size.x, roundf(wb.size.y * clampf(float(m.get("u", 0.5)), 0.0, 1.0))))
+					draw_rect(wb, KitStage.lane_color(0.2))
+					draw_rect(fill, KitArt.alpha(red, 0.45))
+					draw_rect(wb, red, false, PX)
+				"wall":
+					var wr: Rect2 = m["rect"]
+					draw_rect(wr, KitArt.c("ink", 1))
+					for y in range(0, int(wr.size.y), 48):
+						draw_rect(Rect2(wr.position + Vector2(0, y), Vector2(wr.size.x, PX)), KitArt.c("violet", 2))
+					draw_rect(wr, KitArt.c("violet", 3), false, PX)
 				"shards":
 					var st := KitArt.tex("shard", k % 2)
 					var ss := st.get_size() * PX
@@ -236,6 +251,21 @@ func _zone(at: Vector2, r: float, k: int, red: Color) -> void:
 		if (i + k) % 2 == 0:
 			var a := TAU * i / n
 			draw_rect(Rect2((at + Vector2(cos(a), sin(a)) * r).round() - Vector2(PX, PX), Vector2(PX, PX) * 2.0), red)
+
+
+## M81c: TIME's copy, a red-rimmed clock bubble (faint cyan inside, two hands; the minute hand
+## steps, steady under reduce_flashing).
+func _field(at: Vector2, r: float, k: int, red: Color) -> void:
+	draw_circle(at, r, KitArt.alpha(KitArt.c("cyan", 2), 0.2))
+	var n := maxi(12, int(r / 6.0))
+	for i in n:
+		var a := TAU * i / n
+		draw_rect(Rect2((at + Vector2(cos(a), sin(a)) * r).round() - Vector2(PX, PX), Vector2(PX, PX) * 2.0), red)
+	var step := 0 if SaveGame.reduce_flashing() else k % 12
+	var hm := -PI / 2.0 + TAU * step / 12.0
+	for i in 6:
+		draw_rect(Rect2((at + Vector2(cos(hm), sin(hm)) * i * PX * 1.5).round(), Vector2(PX, PX)), KitArt.c("bone", 4))
+		draw_rect(Rect2((at + Vector2(0, -1) * i * PX).round(), Vector2(PX, PX)) if i < 4 else Rect2(), KitArt.c("bone", 3))
 
 
 ## M81a: a red X SPOT (a mimic's blink).

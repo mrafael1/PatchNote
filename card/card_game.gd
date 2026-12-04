@@ -69,6 +69,8 @@ var quiet_bits := false
 var kills := 0
 var rooms_cleared := 0
 var ended := &""                       ## &"", &"clean" (the exit was reached), &"crashed"
+## M81c: ROOT is down: the run ends clean as v1.0 (the end screen's title and first row).
+var shipped := false
 var player: CharacterBody2D
 var world: Node2D
 var room_view: RoomView
@@ -646,7 +648,8 @@ func _physics_process(delta: float) -> void:
 			for s: String in r.sides():
 				room_view.set_door(s, "open", true)
 			_door_hold = Time.get_ticks_msec() + RoomView.OPEN_MS
-			perch.say("IT IS GONE. GRAB ITS CORE!" if not core.is_empty() else "IT IS GONE.", KitArt.BLOB_SURPRISED)
+			if not shipped:   # M81c: ROOT: Blob's "PATCHED. ...SHIP IT." stands, no offer
+				perch.say("IT IS GONE. GRAB ITS CORE!" if not core.is_empty() else "IT IS GONE.", KitArt.BLOB_SURPRISED)
 			_reward()
 		else:
 			perch.on_room_cleared()
@@ -1688,13 +1691,14 @@ func _finish(how: StringName) -> void:
 func end_rows() -> Array:
 	var sum := summary()
 	var secs := int(sum["seconds"])
-	return ["ROOMS CLEANED %d" % int(sum["rooms"]), "BUGS REMOVED %d" % int(sum["kills"]), "BITS FOUND %d" % int(sum["bits"]),
+	var head: Array = ["ROOT PATCHED"] if shipped and ended == &"clean" else []
+	return head + ["ROOMS CLEANED %d" % int(sum["rooms"]), "BUGS REMOVED %d" % int(sum["kills"]), "BITS FOUND %d" % int(sum["bits"]),
 		"TIME %d:%02d" % [secs / 60, secs % 60], "MODULES %d" % (sum["modules"] as Array).size(), "", "PRESS SPACE TO RUN AGAIN"]
 
 
 func _draw_end() -> void:
 	var paused := ended == &""
-	var title := "PAUSED" if paused else ("STAGE CLEAN" if ended == &"clean" else "CRASHED")
+	var title := "PAUSED" if paused else ("V1.0 SHIPPED" if shipped and ended == &"clean" else ("STAGE CLEAN" if ended == &"clean" else "CRASHED"))
 	var sum := summary()
 	var mods: Array = sum["modules"]
 	var rows: Array = ["ESC TO GO ON"] if paused else end_rows()
@@ -2028,12 +2032,16 @@ func _boss_down(body: Node2D) -> void:
 	boss = null
 	hud.boss_frac = -1.0
 	var at := body.global_position.round()
+	var final := body is RootBoss   # M81c: the last boss: the run ends as v1.0
+	var inside0 := StageRoom.floor_rect().grow(-12.0)
 	for group: StringName in [&"enemy", &"enemy_projectile"]:
 		for e in get_tree().get_nodes_in_group(group):
 			if e == body or e.is_queued_for_deletion():
 				continue
 			if group == &"enemy" and e is Node2D:
 				KitFx.play(world, "fx_poof", (e as Node2D).global_position, 10.0)
+				if final and e.get(&"heap_kind") == "ghost":
+					_drop(&"gem", _clamp((e as Node2D).global_position, inside0))   # the echoes turn to bits
 			if e.get_parent() != null:
 				e.get_parent().remove_child(e)
 			e.queue_free()
@@ -2046,11 +2054,19 @@ func _boss_down(body: Node2D) -> void:
 	var gone := BossDeath.new()
 	gone.name = "BossDeath"
 	gone.tex = KitArt.tex(String(body.get(&"card_look")), 0)
+	if final:
+		# M81c: the label reads 0000, the eye closes and the card ejects like a chip (scaled up).
+		gone.tex = KitArt.tex(String(body.call(&"end_look")), 0)
+		gone.eject = true
+		shipped = true
+		perch.say("PATCHED. ...SHIP IT.", KitArt.BLOB_HAPPY)
 	var size := gone.tex.get_size() * WORLD_PX
 	gone.origin = Vector2(-roundf(size.x / 2.0), float(body.get(&"kit_ground")) - size.y + WORLD_PX)
 	gone.position = at
 	gone.done.connect(_on_boss_gone)
 	world.add_child(gone)
+	if final:
+		return   # no core, no epic, no module offer: the v1.0 run end follows
 	# M74e (owner playtest): the boss drops an upgrade core; walking onto it upgrades a module.
 	drop_core(at)
 	if Tuning.card_boss_epic:
@@ -2059,6 +2075,9 @@ func _boss_down(body: Node2D) -> void:
 
 func _on_boss_gone() -> void:
 	_death_done = true
+	if shipped:
+		_finish(&"clean")   # M81c: ROOT ejected: the run ends as v1.0, no offer
+		return
 	if ended == &"" and room().kind == StageRoom.BOSS:
 		_reward()
 
@@ -2066,7 +2085,7 @@ func _on_boss_gone() -> void:
 ## The boss's reward: one module the card does not hold, drawn once from RunState.pick_rng.
 ## It floats in the arena until it is taken (walking out leaves it there).
 func _reward() -> void:
-	if not boss_dead or reward_taken:
+	if not boss_dead or reward_taken or shipped:
 		return
 	if reward == "":
 		var roll := RunState.pick_rng.randi_range(0, 9999)

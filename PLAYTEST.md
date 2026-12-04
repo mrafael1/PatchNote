@@ -1,4 +1,14 @@
-# Next playtest: M81b, the KEYLOGGER and ROOT's first phase (PLAN 6.119)
+# Next playtest: M81c, ROOT's phases 2 and 3 and the v1.0 ending (PLAN 6.120)
+
+Straight in: `godot --path . -- --inert-save --stage=3 --room=boss` (a straight jump has few kills, so 2 plates; slot some modules first to see their copies).
+
+- **Phase 2 (under two thirds of its HP):** a red line scans down your tower, then ROOT's chest fills with red-pinned copies of your chips, in your bay order (an empty bay copies your gun). Each copy is one attack by tag: fake bits that pop (LOOT), rank pips and bigger volleys (FORGE), a sweeping shard line (CONTROL), slowing clock bubbles (TIME), a dash to a red X whose old spot explodes (MOVE), a crowned champion echo (RISK), side walls stepping in (MAP), faster attacks for 10 s (CHAOS). When it uses one, that chip pops over its head and your bay shows red static for a moment: your module still works. Shoot a copy off its chest to take that attack back.
+- **Phase 3 (under one third):** the casing cracks off, leaving a faster core. Gravity flips wall to wall and the core floats to the far side. Every 12 s one of your modules is corrupted and a magenta pixel flies into the arena: shoot or touch it to get the module back at once.
+- **The end:** the label hits 0000, the card ejects like one of your chips, Blob says "Patched. ...Ship it.", and the run ends on the V1.0 SHIPPED screen. No module offer.
+
+One-liners (PLAN 9, M81c): did you see which copy was which? The copies' attacks: too many to read? Does the ending feel like an ending?
+
+# Earlier: M81b, the KEYLOGGER and ROOT's first phase (PLAN 6.119)
 
 Straight in: `godot --path . -- --inert-save --stage=3 --room=elite` (the KEYLOGGER) or `godot --path . -- --inert-save --stage=3 --room=boss` (ROOT; a straight jump has few kills, so it brings 2 plates and beetle echoes).
 

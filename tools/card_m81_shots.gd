@@ -16,12 +16,29 @@ extends SceneTree
 ##   e_plate         the door plate into a gravity room (Anticipation), the minimap mark
 ##   f_deep          a deep room: more corruption
 ##   g_mimic_chip    the dormant hacked mimic chip beside a real loose chip
+## M81b: h_keylogger*, i_root_* (the entrance and phase 1).
+## M81c (`--only=j` runs this part alone):
+##   j_scan          phase 2's SCAN: the red scanline on the tower
+##   j_copies        the red-pinned copies on its chest (bay order: LOOT, CONTROL, TIME, MAP)
+##   j_phish         LOOT's PHISH told (fake bits round you)
+##   j_copy_pop      a copy in use: its icon over its head, red static on the matching bay
+##   j_stream        CONTROL's STREAM (one sweeping line)
+##   j_field         TIME's two clock bubbles
+##   j_rewire        MAP's walls stepped in
+##   j_blink         MOVE's red X; j_call RISK's crowned champion; j_rank FORGE's pips + CHAOS's bars
+##   j_broken        a copy broken: the mint spark on its bay, Blob
+##   j_crack         phase 3: the casing cracking off
+##   j_core_gravity  the core across from the pull
+##   j_corrupt       CORRUPT: a bay's magenta noise and the pixel in the arena
+##   j_eject_1/2     the end: 0000, the eye shut, the card ejecting
+##   j_end           the v1.0 end screen
 ##
 ## Never opens the save (the run scene does not). A hard timer quits the tool whatever happens.
 
-const HARD_QUIT := 320.0
+const HARD_QUIT := 420.0
 var _dir := "res://.check/m81/shots"
 var _seed := 7
+var _only := ""
 var _game: Node   # a CardGame (untyped: a tool script compiles before the autoloads exist)
 
 
@@ -143,11 +160,17 @@ func _run() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--seed="):
 			_seed = int(a.trim_prefix("--seed="))
+		elif a.begins_with("--only="):
+			_only = a.trim_prefix("--only=")
 		elif not a.begins_with("--"):
 			_dir = a
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir))
 	DisplayServer.window_set_size(Vector2i(1920, 1080))
 	await _wait(6)
+	if _only == "j":
+		await _root_late()
+		quit(0)
+		return
 
 	# a. Stage 3's start room and its map.
 	await _boot(["anticipation", "lucky_7", "booster", "slow_motion"])
@@ -335,7 +358,104 @@ func _run() -> void:
 		await _phys(10)
 		await _shot("i_root_rip", false, true)
 
+	await _root_late()
 	quit(0)
+
+
+func _id_of(tag: String) -> String:
+	var cm: GDScript = load("res://card/card_modules.gd")
+	for id: String in cm.call(&"ids"):
+		if String(cm.call(&"tag_of", id)) == tag:
+			return id
+	return ""
+
+
+func _act(rb: Node) -> int:
+	return int(rb.get(&"act")) if is_instance_valid(rb) else -1
+
+
+func _until(cond: Callable, frames := 900) -> void:
+	for i in frames:
+		if cond.call():
+			return
+		await _phys(1)
+
+
+## j. M81c: ROOT's phase 2, phase 3 and the end.
+func _root_late() -> void:
+	await _boot([_id_of("LOOT"), _id_of("CONTROL"), _id_of("TIME"), _id_of("MAP")], "boss")
+	var rb: Node = _game.boss
+	var mid := _floor_mid()
+	_game.player.global_position = mid + Vector2(-120, 200)
+	await _until(func() -> bool: return _act(rb) != 0)
+	rb.set(&"plates", 0)
+	var hp: Node = rb.get_node(^"Health")
+	hp.set(&"hp_ratio", 0.6)
+	await _phys(int(1.2 * 60 * 0.55))
+	await _shot("j_scan", true)
+	await _until(func() -> bool: return _act(rb) != 7)
+	await _phys(10)
+	await _shot("j_copies")
+	rb.set(&"_left", 0.0)
+	await _until(func() -> bool: return _act(rb) == 8 and float(rb.get_node(^"Visual").get(&"telegraph")) > 0.6)
+	await _shot("j_phish")
+	await _until(func() -> bool: return float(rb.get(&"copy_pop")) > 0.3)
+	await _shot("j_copy_pop", true)
+	await _until(func() -> bool: return _act(rb) == 9)
+	await _phys(50)
+	await _shot("j_stream")
+	await _until(func() -> bool: return float(rb.get(&"field_left")) > 0.0)
+	_game.player.global_position = (rb.get(&"field_spots") as Array)[0]
+	await _phys(20)
+	await _shot("j_field")
+	await _until(func() -> bool: return int(rb.get(&"wall_state")) == 2)
+	await _phys(10)
+	await _shot("j_rewire")
+	# MOVE, RISK, FORGE and CHAOS told directly (the card holds four).
+	rb.set(&"wall_state", 0)
+	rb.call(&"_begin_copy", {"bay": 0, "id": _id_of("MOVE"), "tag": "MOVE", "attack": &"blink", "chip": null, "broken": false}, _game.player)
+	await _phys(20)
+	await _shot("j_blink")
+	await _until(func() -> bool: return _act(rb) == 1)
+	rb.call(&"_begin_copy", {"bay": 1, "id": _id_of("RISK"), "tag": "RISK", "attack": &"call", "chip": null, "broken": false}, _game.player)
+	await _until(func() -> bool: return _act(rb) == 1)
+	rb.set(&"_left", 99.0)
+	await _phys(40)
+	await _shot("j_call")
+	rb.set(&"rank_pips", 2)
+	rb.set(&"rush_left", 6.0)
+	rb.set(&"copy_now", {"bay": 2, "id": _id_of("FORGE"), "tag": "FORGE", "attack": &"rank_up", "chip": null, "broken": false})
+	rb.set(&"copy_pop", 3.0)
+	await _phys(6)
+	await _shot("j_rank")
+	var cps: Array = rb.get(&"copies")
+	_kill(cps[0]["chip"])
+	await _phys(8)
+	await _shot("j_broken", true)
+	# Phase 3.
+	_tune("kernel_grav_lead", 0.3)
+	_tune("kernel_grav_bar", 0.6)
+	hp.set(&"hp_ratio", 0.3)
+	await _phys(20)
+	await _shot("j_crack")
+	await _until(func() -> bool: return bool(rb.get(&"core")))
+	var bug: Node = _game.gravity_bug
+	await _until(func() -> bool: return bug != null and bool(bug.call(&"pulling")))
+	await _phys(90)
+	await _shot("j_core_gravity")
+	rb.set(&"corrupt_left", 0.0)
+	await _until(func() -> bool: return is_instance_valid(rb.get(&"pixel") as Node))
+	await _phys(40)
+	await _shot("j_corrupt", true)
+	# The end.
+	_kill(rb)
+	await _phys(14)
+	await _shot("j_eject_1")
+	await _phys(40)
+	await _shot("j_eject_2")
+	await _until(func() -> bool: return String(_game.get(&"ended")) != "", 400)
+	await _wait(10)
+	await _shot("j_end")
 
 
 func Tuning_get(key: String) -> int:
