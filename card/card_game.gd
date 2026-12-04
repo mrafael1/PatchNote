@@ -184,6 +184,8 @@ var mimic_view: HeapChip
 ## M81a (stage 3, THE KERNEL): the room's GRAVITY BUG (null: none) and Blob's first word on it.
 var gravity_bug: GravityBug
 var gravity_said := false
+## M81b: kills by kind (the look each wore) for ROOT's echoes; echoes, threads, elites and bosses not.
+var tally := {}
 var held := {}
 var swaps := 0
 var combos_fired := 0
@@ -1457,6 +1459,18 @@ func _on_gravity_flip(_dir: Vector2) -> void:
 		perch.say("THAT'S NOT ME. SOMETHING IS PUSHING THE FLOOR.", KitArt.BLOB_SURPRISED)
 
 
+## M81b: the `n` kinds killed most this run (looks; most first, ties by name as Strings).
+func top_kills(n: int) -> Array[String]:
+	var ids: Array[String] = []
+	for k: String in tally:
+		ids.append(String(k))
+	ids.sort_custom(func(a: String, b: String) -> bool:
+		var ca := int(tally[a])
+		var cb := int(tally[b])
+		return ca > cb or (ca == cb and a < b))
+	return ids.slice(0, n)
+
+
 ## M79a: the dormant mimic wakes when the player comes close or a player's shot reaches it: the
 ## chip unfolds into the mimic (it bites), and stays a mimic.
 ## M81a: in stage 3 it is the hacked mimic: it wakes from further (Tuning.kernel_mimic_wake) and
@@ -1722,6 +1736,7 @@ func _dress(entity: Node) -> void:
 			if entity.get(&"kit_hit") != null:
 				actor.hit = entity.get(&"kit_hit")
 			actor.bar = entity.get(&"kit_bar") == true
+			actor.ghost = entity.get(&"kit_ghost") == true   # M81b: ROOT's echoes
 			if entity.get(&"card_boss") == true:
 				boss = entity
 				_boss_seen = 0
@@ -1772,6 +1787,9 @@ static func _half_height(entity: Node) -> float:
 
 func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 	kills += 1
+	if enemy.get(&"card_boss") != true and enemy.get(&"card_elite") != true and enemy.get(&"card_no_bits") != true:
+		var look := CardFoes.look_of(enemy)
+		tally[look] = int(tally.get(look, 0)) + 1
 	if info is DamageInfo and (info as DamageInfo).faction == &"player":
 		card.each(&"on_kill", [enemy, info])
 	card.each(&"on_enemy_died", [enemy])

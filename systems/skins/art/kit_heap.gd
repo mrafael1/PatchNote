@@ -342,6 +342,8 @@ static func crosshair(f: int) -> KitBuf:
 static func badge(key: String) -> KitBuf:
 	if key.begins_with("tag:"):
 		return KitKernel.tag_badge(key.substr(4))   # M81a: the tag a hacked mimic copied
+	if key == "q":
+		return KitKernel.question()   # M81b: the KEYLOGGER's stalled replay
 	if key.begins_with("n:"):
 		var s := key.substr(2)
 		var w := s.length() * 4 + 3

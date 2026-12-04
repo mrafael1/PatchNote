@@ -11,7 +11,7 @@ extends RefCounted
 
 const FRAMES := {
 	"rootkit": 3, "rootkit_bump": 3, "stack1": 3, "stack2": 3, "stack3": 3, "stack4": 3, "stack_lean": 3,
-	"jammer": 3, "gwell": 3, "shard": 2,
+	"jammer": 3, "gwell": 3, "shard": 2, "keylogger": 3,
 }
 const NO_OUTLINE := ["rootkit_bump"]
 
@@ -32,8 +32,79 @@ static func draw(name: String, f: int) -> KitBuf:
 			return well(f)
 		"shard":
 			return shard(f)
+		"keylogger":
+			return keylogger(f)
 	return KitBuf.new(8, 8).rect(0, 0, 8, 8, Color.MAGENTA)
 
+
+## M81b KEYLOGGER: a 34 x 34 keyboard beetle in grey and bone, a back of cyan keycaps where one key
+## flips A / D (frames 0 / 1), six bent legs, and the boss key card stuck on its back. Frame 2 (the
+## tell): it swells 1 px, its eyes go white with red pupils.
+static func keylogger(f: int) -> KitBuf:
+	var tell := f == 2
+	var s := 1 if tell else 0
+	var b := KitBuf.new(38, 36)
+	var g := KitArt.ramp("grey")
+	var bn := KitArt.ramp("bone")
+	var cy := KitArt.ramp("cyan")
+	var x0 := 3 - s
+	var y0 := 6 - s
+	var w := 32 + s * 2
+	var h := 24 + s * 2
+	# Legs: three a side, bent, stepping by frame.
+	for i in 3:
+		var ly := y0 + 6 + i * 7
+		var st := (1 if (i + f) % 2 == 0 else -1) if f < 2 else 0
+		b.line(x0, ly, x0 - 3, ly + 2 + st, g[1]).line(x0 - 3, ly + 2 + st, x0 - 2, ly + 5 + st, g[1])
+		b.line(x0 + w - 1, ly, x0 + w + 2, ly + 2 - st, g[1]).line(x0 + w + 2, ly + 2 - st, x0 + w + 1, ly + 5 - st, g[1])
+	# The shell: a keyboard slab, bevelled.
+	b.rect(x0, y0, w, h, g[2]).rect(x0 + 1, y0, w - 2, 1, g[4]).rect(x0, y0 + 1, 1, h - 2, g[3]).rect(x0, y0 + h - 2, w, 2, g[1])
+	# Keycaps: 4 rows of 3 x 3 caps.
+	for r in 4:
+		for c in 7:
+			var kx := x0 + 2 + c * 4 + (r % 2)
+			var ky := y0 + 5 + r * 4
+			if kx + 3 > x0 + w - 1:
+				continue
+			b.rect(kx, ky, 3, 3, cy[2]).rect(kx, ky, 3, 1, cy[3])
+	# The flipping letter key (row 2, col 1): A on frame 0, D on frame 1.
+	var lx := x0 + 6
+	var ly2 := y0 + 13
+	b.rect(lx - 1, ly2 - 1, 5, 5, KitArt.ink()).rect(lx, ly2, 3, 3, bn[4])
+	if f == 1:
+		b.rect(lx, ly2, 2, 1, KitArt.ink()).put(lx + 2, ly2 + 1, KitArt.ink()).rect(lx, ly2 + 2, 2, 1, KitArt.ink()).put(lx, ly2 + 1, KitArt.ink())
+	else:
+		b.put(lx + 1, ly2, KitArt.ink()).rect(lx, ly2 + 1, 3, 1, KitArt.ink()).put(lx, ly2 + 2, KitArt.ink()).put(lx + 2, ly2 + 2, KitArt.ink())
+	# The key card stuck on its back (the item it drops: the HUD's gold, a red tape strip).
+	var kc := KitArt.ramp("gold")
+	b.rect(x0 + w - 12, y0 + 3, 9, 6, kc[3]).rect(x0 + w - 12, y0 + 3, 9, 1, kc[4]).rect(x0 + w - 10, y0 + 5, 3, 2, kc[1])
+	b.rect(x0 + w - 13, y0 + 5, 11, 1, KitArt.c("red", 3))
+	# The head: a bone cable plug with two eyes.
+	b.rect(x0 + w / 2 - 6, y0 - 5, 12, 6, bn[3]).rect(x0 + w / 2 - 6, y0 - 5, 12, 1, bn[4])
+	for ex: int in [x0 + w / 2 - 4, x0 + w / 2 + 2]:
+		b.rect(ex, y0 - 4, 2, 2, Color.WHITE if tell else KitArt.ink())
+		if tell:
+			b.put(ex + 1, y0 - 3, KitArt.c("red", 3))
+	return b
+
+
+## M81b: ROOT's echo: a sprite in the grey ramp by luminance (as KitCard.gilded does for gold).
+static func ghosted(b: KitBuf) -> KitBuf:
+	var gr := KitArt.ramp("grey")
+	var ink := KitArt.ink()
+	return b.mapped(func(c: Color, _x: int, _y: int) -> Color:
+		if c.a < 1.0 or c.is_equal_approx(ink):
+			return c
+		var l := c.get_luminance()
+		return gr[4] if l > 0.75 else (gr[3] if l > 0.45 else (gr[2] if l > 0.25 else (gr[1] if l > 0.1 else gr[0]))))
+
+
+## M81b: the "?" over a KEYLOGGER whose replay stalled (nothing recorded).
+static func question() -> KitBuf:
+	var b := KitBuf.new(9, 11).rect(0, 0, 9, 11, KitArt.ink())
+	var bn := KitArt.c("bone", 4)
+	b.rect(2, 2, 5, 1, bn).put(6, 3, bn).put(6, 4, bn).rect(4, 5, 2, 1, bn).put(4, 6, bn).put(4, 8, bn)
+	return b
 
 
 # --- the enemies ----------------------------------------------------------------------------------

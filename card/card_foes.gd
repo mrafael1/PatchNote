@@ -27,10 +27,14 @@ static func spawn(id: String, at: Vector2, stage_no := 1) -> Node:
 	if id == KitStage.ELITE:
 		if stage_no == 2:
 			return HeapFoes.spawn("warden", at)   # M79b: stage 2's elite
+		if stage_no == 3:
+			return KernelFoes.spawn("keylogger", at)   # M81b: stage 3's elite
 		return RunState.spawn(ELITE_SCENE, at, {&"from_spawner": true})
 	if id == "boss":
 		if stage_no == 2:
 			return HeapFoes.spawn("defrag", at)   # M79b: stage 2's boss
+		if stage_no == 3:
+			return KernelFoes.spawn("root", at)   # M81b: stage 3's boss, the final one
 		return RunState.spawn(BOSS_SCENE, at, {&"from_spawner": true})
 	if KernelFoes.has(id):
 		return KernelFoes.spawn(id, at)   # M81a: stage 3's kinds

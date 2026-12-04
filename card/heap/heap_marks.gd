@@ -120,10 +120,56 @@ func _draw() -> void:
 					var ft := KitArt.tex_of("kernel_fake|%d" % (k % 2), func() -> KitBuf: return KitKernel.fake_bit(k % 2))
 					var fs := ft.get_size() * PX
 					draw_texture_rect(ft, Rect2(((m["at"] as Vector2) - fs / 2.0).round(), fs), false)
+				# M81b: the KEYLOGGER's recording (footprints that fade with age) and its replay.
+				"prints":
+					_prints(m["points"], m["ages"], float(m.get("max", 3.0)))
+				"rect":
+					var rr: Rect2 = m["rect"]
+					draw_rect(rr, KitStage.lane_color(float(m.get("u", 0.5))))
+					draw_rect(rr, red, false, PX)
+				"seam":
+					_seam(m, k, red)
+				"shards":
+					var st := KitArt.tex("shard", k % 2)
+					var ss := st.get_size() * PX
+					for p: Vector2 in m["points"]:
+						draw_texture_rect(st, Rect2((p - ss / 2.0).round(), ss), false)
 		# M81a: a rootkit's cross erupting: lifted floor spikes with red tips along its arms.
 		if e.has_method(&"spikes"):
 			for arm: Array in e.call(&"spikes"):
 				_spikes(arm[0], arm[1])
+
+
+## M81b: ROOT's floor seam (its 3 x 3 cells, faint), the lit cell told (a red rim filling) or
+## burning (filled red; steady under reduce_flashing).
+func _seam(m: Dictionary, k: int, red: Color) -> void:
+	var cells: Array = m["cells"]
+	for c: Rect2 in cells:
+		draw_rect(c, KitArt.alpha(KitArt.c("magenta", 2), 0.35), false, PX)
+	var lit: Rect2 = cells[int(m["lit"])]
+	if bool(m["burn"]):
+		draw_rect(lit, KitArt.alpha(red, 0.55 if k % 2 == 0 else 0.45))
+		draw_rect(lit.grow(-PX * 2.0), KitArt.alpha(KitArt.c("orange", 4), 0.35))
+	else:
+		draw_rect(lit, KitStage.lane_color(clampf(float(m["u"]), 0.0, 1.0)))
+	draw_rect(lit, red, false, PX)
+
+
+## Footprint pairs (bone, white at the newest) along a recorded path; a break (Vector2.INF)
+## leaves a gap. Older prints fade (a steady alpha step, no flicker).
+func _prints(points: Array, ages: Array, max_age: float) -> void:
+	var bone := KitArt.c("bone", 4)
+	for i in points.size():
+		var p: Vector2 = points[i]
+		if p == Vector2.INF or i % 2 == 1:
+			continue
+		var nxt: Vector2 = points[mini(i + 1, points.size() - 1)]
+		var dir := (nxt - p).normalized() if nxt != Vector2.INF and nxt != p else Vector2.RIGHT
+		var side := dir.orthogonal() * 2.0 * PX
+		var a := clampf(1.0 - float(ages[i]) / maxf(max_age, 0.01), 0.15, 1.0)
+		var col := KitArt.alpha(Color.WHITE if a > 0.85 else bone, snappedf(a, 0.25))
+		for s: float in [-1.0, 1.0]:
+			draw_rect(Rect2((p + side * s).round() - Vector2(PX, PX), Vector2(PX * 2.0, PX * 2.0)), col)
 
 
 func _lane(from: Vector2, to: Vector2, u: float, k: int, red: Color) -> void:

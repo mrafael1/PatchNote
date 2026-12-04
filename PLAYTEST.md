@@ -1,4 +1,13 @@
-# Next playtest: M81a, Stage 3, THE KERNEL (PLAN 6.118)
+# Next playtest: M81b, the KEYLOGGER and ROOT's first phase (PLAN 6.119)
+
+Straight in: `godot --path . -- --inert-save --stage=3 --room=elite` (the KEYLOGGER) or `godot --path . -- --inert-save --stage=3 --room=boss` (ROOT; a straight jump has few kills, so it brings 2 plates and beetle echoes).
+
+- **KEYLOGGER (stage 3's elite):** a keyboard beetle with the key card on its back. Your own footprints trail behind you: that is what it records. Every few seconds a red lane follows your last 3 s, then shards run along it. Don't repeat yourself; standing still leaves it a "?". At half HP it runs your path itself.
+- **ROOT (the final boss, first phase only):** a giant broken copy of your card. Its label counts up to your kills, which buy its grey armour plates. Grey ghosts of the bugs you killed most come in waves (killing them chips a plate), a ring of shards with two gaps, a red rectangle it slams. At 85% it tears your minimap out: shoot the frame by its side to snap it back.
+
+One-liners (PLAN 9, M81b): ROOT's toughness? Echoes chipping plates: worth it? Phases 2-3 and the ending come in M81c.
+
+# Earlier: M81a, Stage 3, THE KERNEL (PLAN 6.118)
 
 Straight in: `godot --path . -- --inert-save --stage=3` (add `--modules=anticipation:0,lucky_7:0,booster:0` to see the jammer take a bay offline and the tells; the gravity rooms show a red down-arrow on the minimap once you stand next to them).
 

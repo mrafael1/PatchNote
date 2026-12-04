@@ -4,18 +4,23 @@ extends RefCounted
 ## builds stage 2's: each kind is a KernelFoe script on a body built here once (a CharacterBody2D
 ## with its box, the RectVisual the kit hides, a Mover and a Health), packed and kept.
 
-const IDS: Array[String] = ["rootkit", "stack", "jammer", "gwell", "kmimic"]
+const IDS: Array[String] = ["rootkit", "stack", "jammer", "gwell", "kmimic", "keylogger", "root", "ghost", "rip"]
 const SCRIPTS := {
 	"rootkit": "res://card/kernel/kernel_rootkit.gd",
 	"stack": "res://card/kernel/kernel_stack.gd",
 	"jammer": "res://card/kernel/kernel_jammer.gd",
 	"gwell": "res://card/kernel/kernel_well.gd",
 	"kmimic": "res://card/kernel/kernel_mimic.gd",
+	"keylogger": "res://card/kernel/kernel_keylogger.gd",   # M81b: the elite
+	"root": "res://card/kernel/kernel_root.gd",             # M81b: the final boss
+	"ghost": "res://card/kernel/kernel_echo.gd",             # ...its echoes
+	"rip": "res://card/kernel/kernel_rip.gd",               # ...the ripped minimap
 }
 ## The body's box in world px (3 world px to the art px; the sprite is drawn by KitActor).
 const BOX := {
 	"rootkit": Vector2(54, 48), "stack": Vector2(48, 42), "jammer": Vector2(36, 48), "gwell": Vector2(54, 42),
-	"kmimic": Vector2(42, 42),
+	"kmimic": Vector2(42, 42), "keylogger": Vector2(96, 78),
+	"root": Vector2(192, 156), "ghost": Vector2(36, 36), "rip": Vector2(60, 54),
 }
 
 static var _scenes := {}
@@ -48,7 +53,12 @@ static func scene(kind: String) -> PackedScene:
 	mover.name = "Mover"
 	var health := Health.new()
 	health.name = "Health"
-	for c: Node in [cs, visual, mover, health]:
+	# M81b: ROOT moves itself (move_and_slide on its own velocity): no Mover.
+	var parts: Array[Node] = [cs, visual, mover, health]
+	if kind == "root":
+		parts.erase(mover)
+		mover.free()
+	for c: Node in parts:
 		body.add_child(c)
 		c.owner = body
 	var packed := PackedScene.new()

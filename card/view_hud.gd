@@ -33,6 +33,7 @@ var _boss_hit_at := -100000
 var _refill_at := -100000
 var _refill_from := 0
 var _map_key := ""
+var map_ripped := false               ## M81b: ROOT tore the minimap into the arena (not drawn)
 var _map: Texture2D
 var _tick := -1
 
@@ -171,7 +172,7 @@ func _draw() -> void:
 		var sn := stage.stage_no if stage != null else 1
 		var name_tex := KitArt.tex_of("bossname|%d" % sn, func() -> KitBuf: return KitStage.boss_name(sn))
 		draw_texture(name_tex, Vector2(boss_bar_at()) + Vector2(18 + (KitStage.BAR_W - name_tex.get_width()) / 2, 16))
-	if stage == null:
+	if stage == null or map_ripped:
 		return
 	var grav: Array = []   # M81a: the GRAVITY BUG rooms whose fight is not over
 	for i in stage.gravity_rooms():

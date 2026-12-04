@@ -19,7 +19,7 @@ extends SceneTree
 ##
 ## Never opens the save (the run scene does not). A hard timer quits the tool whatever happens.
 
-const HARD_QUIT := 200.0
+const HARD_QUIT := 320.0
 var _dir := "res://.check/m81/shots"
 var _seed := 7
 var _game: Node   # a CardGame (untyped: a tool script compiles before the autoloads exist)
@@ -267,6 +267,73 @@ func _run() -> void:
 	_game.player.global_position = _floor_mid() + Vector2(0, 200)
 	await _wait(20)
 	await _shot("g_mimic_chip")
+
+	# h. M81b: the KEYLOGGER in the elite room: the footprints, the replay's LANE, the shards.
+	await _boot(["anticipation"], "elite")
+	var kl: Node = null
+	for e in get_nodes_in_group(&"enemy"):
+		if e.get(&"heap_kind") == "keylogger":
+			kl = e
+		elif e.get(&"heap_kind") != null or e.get(&"card_look") == null:
+			_kill(e)
+	print("[m81_shots] keylogger ", kl != null)
+	if kl != null:
+		kl.set(&"_next", 99.0)
+		var m := _floor_mid()
+		for i in 150:
+			var a := TAU * i / 150.0
+			_game.player.global_position = m + Vector2(-260 + i * 3.4, sin(a * 2.0) * 120.0 + 60.0)
+			await _phys(1)
+		await _shot("h_keylogger")
+		kl.set(&"_next", 0.0)
+		await _phys(20)
+		await _shot("h_keylogger_lane")
+		for i in 80:
+			await _phys(1)
+			if int(kl.get(&"key")) == 2 and float(kl.get(&"head")) > 200.0:
+				break
+		await _shot("h_keylogger_shards")
+
+	# i. ROOT: the entrance (label rolling), phase 1's echoes, the ring, the slam, the rip.
+	await _boot(["anticipation", "lucky_7", "booster"], "boss")
+	_game.kills = 212
+	_game.tally = {"beetle": 60, "rootkit": 30, "leak0": 12}
+	for e in get_nodes_in_group(&"enemy"):
+		e.queue_free()
+	await _wait(3)
+	_game.boss = null
+	load("res://card/card_foes.gd").call(&"spawn", "boss", _floor_mid() + Vector2(0, -120), 3)
+	_game.player.global_position = _floor_mid() + Vector2(0, 220)
+	await _phys(30)
+	await _shot("i_root_entrance")
+	var rb: Node = _game.boss
+	if rb != null:
+		for i in 900:
+			await _phys(1)
+			if int(rb.get(&"act")) == 2 and float(rb.get_node(^"Visual").get(&"telegraph")) > 0.6:
+				break
+		await _shot("i_root_echo_spots")
+		await _phys(50)
+		await _shot("i_root_echoes")
+		for i in 900:
+			await _phys(1)
+			if int(rb.get(&"act")) == 1 and (rb.get(&"attacks_done") as Array).size() >= 2:
+				break
+		await _phys(4)
+		await _shot("i_root_ring")
+		for i in 900:
+			await _phys(1)
+			if int(rb.get(&"act")) == 4 and float(rb.get_node(^"Visual").get(&"telegraph")) > 0.6:
+				break
+		await _shot("i_root_slam")
+		rb.set(&"plates", 0)
+		rb.get_node(^"Health").set(&"hp_ratio", 0.84)
+		for i in 120:
+			await _phys(1)
+			if bool(rb.get(&"seam_burn")):
+				break
+		await _phys(10)
+		await _shot("i_root_rip", false, true)
 
 	quit(0)
 
