@@ -6,6 +6,11 @@ const GRID := Vector2i(4, 3)
 const DIRS := {"n": Vector2i(0, -1), "e": Vector2i(1, 0), "s": Vector2i(0, 1), "w": Vector2i(-1, 0)}
 const OPPOSITE := {"n": "s", "e": "w", "s": "n", "w": "e"}
 
+## M79a: the stage's number, its grid (stage 2's 11 rooms need 5 x 3; the minimap follows it)
+## and its look ("": THE BOARD; "heap": stage 2's THE HEAP).
+var stage_no := 1
+var grid := GRID
+var biome := ""
 var rooms: Array[StageRoom] = []
 var links: Array = []              ## [[a, b]] room indexes, a < b
 var start := 0

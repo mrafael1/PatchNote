@@ -1,0 +1,74 @@
+class_name OfflineVeil
+extends Node2D
+## M79a (v15 stages_design.md 4.3, the shared "bay offline N s, restore" look): over the tower (its
+## own art px), an offline module's widget fills with magenta static, its frame turns red and a
+## red countdown bar runs under its bay; when it comes back a mint frame pops once ("reconnect").
+## Under reduce_flashing the static is a steady magenta tint and nothing pops. Presentation only:
+## it reads GameCard.offline; it never writes the card. Kept apart from tower.gd on purpose.
+
+const POP_MS := 260
+
+var card: GameCard
+var _was := {}                       ## bay -> true while it was offline last frame
+var _pops := {}                      ## bay -> msec it came back
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	z_index = 4
+
+
+func _process(_delta: float) -> void:
+	if card == null:
+		return
+	var now := Time.get_ticks_msec()
+	var changed := false
+	for i in card.size():
+		var off := card.is_offline(i)
+		if _was.has(i) and not off:
+			changed = true
+			if not SaveGame.reduce_flashing():
+				_pops[i] = now
+		if off:
+			_was[i] = true
+		else:
+			_was.erase(i)
+	for i: int in _pops.keys():
+		if now - int(_pops[i]) > POP_MS:
+			_pops.erase(i)
+			changed = true
+	if changed or not _was.is_empty() or not _pops.is_empty():
+		queue_redraw()
+
+
+## What is drawn now: the offline bays (tests).
+func shown() -> Array[int]:
+	var out: Array[int] = []
+	for i: int in _was.keys():
+		out.append(i)
+	out.sort()
+	return out
+
+
+func _draw() -> void:
+	if card == null:
+		return
+	var calm := SaveGame.reduce_flashing()
+	var k := 0 if calm else int(Time.get_ticks_msec() / 90.0)
+	for i in mini(card.size(), KitTower.UNITS):
+		var mount := Rect2(KitTower.mount_rect(i))
+		var bay := Rect2(KitTower.bay_rect(i))
+		if card.is_offline(i):
+			var left := card.offline_left(i)
+			var full := maxf(Tuning.card_offline_s, 0.001)
+			var tex := KitArt.tex_of("offline|%d|%d|%d" % [int(mount.size.x), int(mount.size.y), k % 4 if not calm else -1],
+					func() -> KitBuf: return KitHeap.static_veil(int(mount.size.x), int(mount.size.y), k % 4 if not calm else -1))
+			draw_texture(tex, mount.position)
+			var w := int(bay.size.x) - 2
+			var fill := clampi(ceili(w * left / full), 0, w)
+			var at := bay.position + Vector2(1, bay.size.y + 1)
+			draw_rect(Rect2(at - Vector2.ONE, Vector2(w + 2, 4)), KitArt.ink())
+			draw_rect(Rect2(at, Vector2(fill, 2)), KitArt.c("red", 3))
+			draw_rect(Rect2(at, Vector2(fill, 1)), KitArt.c("red", 4))
+		elif _pops.has(i):
+			draw_rect(mount.grow(1.0), KitArt.c("mint", 4), false, 1.0)

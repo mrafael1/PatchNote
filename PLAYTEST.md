@@ -1,4 +1,14 @@
-# Next playtest: M78a.1, the chip is the handle (PLAN 0.17, 6.111)
+# Next playtest: M79a, Stage 2, THE HEAP (PLAN 0.16.2, 6.113)
+
+Straight in: `godot --path . -- --inert-save --stage=2` (add `--modules=anticipation:0` to see the tells on the new enemies and the mimic's tick).
+
+- **A new stage after stage 1's boss:** 11 rooms on a wider map, a teal floor in memory blocks, walls made of RAM sticks with tiny bone pins.
+- **Five new enemies and a mimic.** Orange LEAK: grows every few seconds and leaves violet puddles that slow you (a dash crosses them); kill it and the puddles pop. Two green RACERS: they spread around you, show two red lanes, then dash in together; kill one and the other freezes under an hourglass and takes double damage. GARBAGE COLLECTOR: eats the bits on the floor (the number over its lid), gives them back with a bonus when it dies. FORK: a box that spawns little cyan threads; kill the box and they all die. POINTER: a white cursor that shoots where you stood a moment ago (pink crosshair), and its shot hurts the enemies standing there. A loose chip on the floor is a free module, unless it has two red pixels on its label: then it bites.
+- The elite and the boss are still stage 1's (M79b brings the Warden and DEFRAG).
+
+One-liners (PLAN 9, M79a): the wider map? The mimic's 8 bits? Stage 1 enemies in stage 2 tougher but same speed: right?
+
+# Earlier: M78a.1, the chip is the handle (PLAN 0.17, 6.111)
 
 Straight in: `godot --path . -- --inert-save --modules=slow_motion:0,anticipation:0,booster:0,path:0`.
 

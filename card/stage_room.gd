@@ -35,6 +35,10 @@ var blocks: Array = []             ## interior walls, [[col, row, w, h]] in tile
 var props: Array = []              ## floor props against the walls, [[kind, x, y]] in art px
 var spawns: Array = []             ## [[enemy id, col, row]], in spawn order
 var salt := 0                      ## varies what is only looked at (the dressing)
+## M79a: the stage it belongs to (its spawn table), and stage 2's loose chip on the floor
+## ({} none; else {mimic, pick, col, row}: a real prototype module, or a mimic that bites).
+var stage_no := 1
+var loose := {}
 var visited := false
 var cleared := false
 
@@ -193,5 +197,8 @@ func text() -> String:
 	for side: String in ["n", "e", "s", "w"]:
 		if doors.has(side):
 			d.append("%s%d" % [side, doors[side]])
-	return "%d %s cell=%d,%d depth=%d doors=%s exit=%s blocks=%s props=%s spawns=%s salt=%d" % [index, kind, cell.x, cell.y,
+	var line := "%d %s cell=%d,%d depth=%d doors=%s exit=%s blocks=%s props=%s spawns=%s salt=%d" % [index, kind, cell.x, cell.y,
 		depth, ",".join(d), exit_side, str(blocks), str(props), str(spawns), salt]
+	if not loose.is_empty():
+		line += " loose=%s" % str(loose)   # M79a: stage 2 only (stage 1's text is unchanged)
+	return line

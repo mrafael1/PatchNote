@@ -47,25 +47,42 @@ static func cluster(key: String) -> Array:
 	return out
 
 
-static func generate(rng: RandomNumberGenerator, count := -1) -> Stage:
+## M79a: `stage_no` 2 is THE HEAP (Tuning.card_stage_rooms rooms on a 5 x 3 grid, its own spawn
+## table, its debut rooms and loose chips); any other number builds stage 1's kind of stage, draw
+## for draw as before (stage 3 stays a copy of stage 1 until its milestone).
+static func generate(rng: RandomNumberGenerator, count := -1, stage_no := 1) -> Stage:
+	var heap := stage_no == 2
+	var grid := HEAP_GRID if heap else Stage.GRID
 	if count <= 0:
-		count = Tuning.card_rooms
-	count = clampi(count, 2, Stage.GRID.x * Stage.GRID.y)
+		count = Tuning.card_stage_rooms[1] if heap else Tuning.card_rooms
+	count = clampi(count, 2, grid.x * grid.y)
 	# M71c: a layout that cannot hold the special rooms (an elite and a boss two doors or more
 	# from the start, the boss behind a single door) is drawn again from the same stream.
 	var stage: Stage = null
 	for attempt in 60:
-		stage = _layout(rng, count)
+		stage = _layout(rng, count, grid)
 		if count < MIN_SPECIAL or _assign(stage, rng):
 			break
 	_loop(stage, rng)
 	_depths(stage)
+	stage.stage_no = 2 if heap else 1
+	stage.biome = "heap" if heap else ""
+	var debut := HeapPlan.debuts(stage, rng) if heap else {}
 	for r in stage.rooms:
+		r.stage_no = stage.stage_no
 		r.salt = rng.randi_range(1, 9999)
 		_blocks(r, rng)
 		_props(r, rng)
-		_spawns(r, rng)
+		if heap:
+			HeapPlan.spawns(r, rng, String(debut.get(r.index, "")))
+			HeapPlan.loose_chip(r, rng)
+		else:
+			_spawns(r, rng)
 	return stage
+
+
+## M79a: stage 2's grid (11 rooms; the minimap is drawn for it).
+const HEAP_GRID := Vector2i(5, 3)
 
 
 ## The fewest rooms a stage with an elite, a fountain and a boss has (start, one fight, them).
@@ -73,11 +90,12 @@ const MIN_SPECIAL := 5
 
 
 ## The rooms, grown from the start cell one neighbour at a time: a tree, connected by construction.
-static func _layout(rng: RandomNumberGenerator, count: int) -> Stage:
+static func _layout(rng: RandomNumberGenerator, count: int, grid := Stage.GRID) -> Stage:
 	var stage := Stage.new()
+	stage.grid = grid
 	var sides: Array[String] = ["n", "e", "s", "w"]
 	var first := StageRoom.new()
-	first.cell = Vector2i(rng.randi_range(0, Stage.GRID.x - 1), rng.randi_range(0, Stage.GRID.y - 1))
+	first.cell = Vector2i(rng.randi_range(0, grid.x - 1), rng.randi_range(0, grid.y - 1))
 	stage.rooms.append(first)
 	var guard := 0
 	while stage.rooms.size() < count and guard < 4000:
@@ -85,7 +103,7 @@ static func _layout(rng: RandomNumberGenerator, count: int) -> Stage:
 		var from := stage.rooms[rng.randi_range(0, stage.rooms.size() - 1)]
 		var side := sides[rng.randi_range(0, 3)]
 		var cell: Vector2i = from.cell + Stage.DIRS[side]
-		if cell.x < 0 or cell.y < 0 or cell.x >= Stage.GRID.x or cell.y >= Stage.GRID.y or stage.room_at(cell) != null:
+		if cell.x < 0 or cell.y < 0 or cell.x >= grid.x or cell.y >= grid.y or stage.room_at(cell) != null:
 			continue
 		var room := StageRoom.new()
 		room.index = stage.rooms.size()
@@ -242,6 +260,9 @@ static func _props(room: StageRoom, rng: RandomNumberGenerator) -> void:
 ## floor tile away from every door and from the others. M71c: the elite's room is the elite in
 ## the middle and a few commons around it; the boss's room is the boss alone.
 static func _spawns(room: StageRoom, rng: RandomNumberGenerator) -> void:
+	if room.stage_no == 2:
+		HeapPlan.spawns(room, rng, "")   # M79a: a room the Path module deals in stage 2
+		return
 	var mid := Vector2i(StageRoom.cols / 2, (StageRoom.rows + 1) / 2)
 	var n := 0
 	var taken: Array[Vector2i] = []

@@ -176,6 +176,11 @@ static var prewarm_on := true
 ## the pointer from the widget's top-left, at: the pointer, tower art px}), units moved and
 ## combos fired (tests).
 var evo_beats := {}
+## M79a (stage 2, THE HEAP): the floor's tells, an offline bay's static, the dormant mimic of the
+## room shown (null: none) and where it lies.
+var heap_marks: HeapMarks
+var offline_veil: OfflineVeil
+var mimic_view: HeapChip
 var held := {}
 var swaps := 0
 var combos_fired := 0
@@ -426,6 +431,11 @@ func _build(seed_n: int) -> void:
 	tower.game_card = card
 	tower.seated.connect(_on_seated)
 	_ui.add_child(tower)
+	offline_veil = OfflineVeil.new()   # M79a: an offline bay's static, over the tower
+	offline_veil.name = "OfflineVeil"
+	offline_veil.card = card
+	offline_veil.position = tower.position
+	_ui.add_child(offline_veil)
 	perch = Perch.new()
 	perch.name = "Perch"
 	perch.position = Vector2(room_at + Vector2i(0, room_px.y) + KitTower.PERCH)
@@ -459,6 +469,9 @@ func _build(seed_n: int) -> void:
 	gun_fx.name = "GunFx"
 	gun_fx.game = self
 	world.add_child(gun_fx)
+	heap_marks = HeapMarks.new()   # M79a: stage 2's floor tells (it finds nothing in stage 1)
+	heap_marks.name = "HeapMarks"
+	world.add_child(heap_marks)
 	floor_guns = CardGunFloor.new(self)
 	var top := Node2D.new()
 	top.name = "ArmoryTop"
@@ -566,7 +579,8 @@ func enter_room(index: int, from: String) -> void:
 	if not r.cleared:
 		RunState.start_grace(Tuning.card_room_grace)
 		for s: Array in r.spawns:
-			CardFoes.spawn(s[0], StageRoom.tile_center(s[1], s[2]))
+			CardFoes.spawn(s[0], StageRoom.tile_center(s[1], s[2]), stage.stage_no)
+	_loose_chip(r)
 	_spawned_frame = Engine.get_physics_frames()
 	perch.on_room_entered(not r.cleared)
 	card.each(&"on_room_entered", [r])
@@ -627,7 +641,10 @@ func _physics_process(delta: float) -> void:
 	lend_magazines()
 	CardGuns.rail_tick(self, delta)
 	assist_shots(delta)
+	card.tick_offline(delta)
 	card.each(&"tick", [delta])
+	if mimic_view != null:
+		_watch_mimic()
 	if core_near():
 		take_core()
 	if is_instance_valid(station):
@@ -1348,6 +1365,52 @@ func _show_drops() -> void:
 		_add_drop_view(d)
 
 
+## M79a (stage 2): room `r`'s loose chip, the first time it is shown. A real one is a prototype
+## module the card does not hold (the room's `pick` among them, sorted as Strings), lying on the
+## floor like any dropped chip. A mimic wears one's look (HeapChip) until it is woken.
+func _loose_chip(r: StageRoom) -> void:
+	if mimic_view != null:
+		mimic_view.queue_free()
+		mimic_view = null
+	if r.loose.is_empty() or bool(r.loose.get("done", false)) or terminal.is_open:
+		return
+	var cands := _unslotted()
+	for d in dropped:
+		cands.erase(String(d["id"]))
+	var id := cands[int(r.loose["pick"]) % cands.size()] if not cands.is_empty() else ""
+	var spot := StageRoom.tile_center(int(r.loose["col"]), int(r.loose["row"]))
+	if not bool(r.loose["mimic"]):
+		r.loose["done"] = true
+		if id != "":
+			drop_at(id, current, 0, spot)
+		return
+	mimic_view = HeapChip.new()
+	mimic_view.name = "Mimic"
+	mimic_view.id = id if id != "" else String(CardModules.ids()[int(r.loose["pick"]) % CardModules.ids().size()])
+	mimic_view.spot = spot
+	mimic_view.position = Vector2(room_at) + (spot / WORLD_PX).round()
+	_ui.add_child(mimic_view)
+
+
+## M79a: the dormant mimic wakes when the player comes close or a player's shot reaches it: the
+## chip unfolds into the mimic (it bites), and stays a mimic.
+func _watch_mimic() -> void:
+	var spot := mimic_view.spot
+	mimic_view.tick = card.module("anticipation") != null
+	var wake := is_instance_valid(player) and player.global_position.distance_to(spot) <= Tuning.heap_mimic_wake
+	for s in get_tree().get_nodes_in_group(&"player_projectile"):
+		if not wake and (s as Node2D).global_position.distance_to(spot - Vector2(0, 51)) <= 40.0:
+			wake = true
+			s.queue_free()
+	if not wake:
+		return
+	room().loose["done"] = true
+	mimic_view.queue_free()
+	mimic_view = null
+	HeapFoes.spawn("mimic", spot - Vector2(0, 24))
+	perch.say("THAT CHIP HAS TEETH!", KitArt.BLOB_SURPRISED)
+
+
 ## The dropped chip the player can take now (an index of `dropped`), -1 none.
 func drop_near() -> int:
 	if not is_instance_valid(player):
@@ -1665,7 +1728,17 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 		# M77e (owner playtest): its rarity is drawn by stage (it was always an epic).
 		if gun_chance(Tuning.card_elite_gun_chance, at):
 			drop_gun(at)
-	for i in Tuning.card_bits_per_kill:
+	if enemy.get(&"card_no_bits") == true:
+		return   # M79a: a fork's thread drops nothing
+	var hoard := int(enemy.get(&"heap_bits")) if enemy.get(&"heap_bits") != null else 0
+	for i in hoard:
+		# M79a: what a collector ate (x1.25), a mimic's cache: a ring of bits, no draw.
+		var a := TAU * i / maxf(1.0, hoard)
+		_drop(&"gem", _clamp(at + Vector2(cos(a), sin(a) * 0.7) * (34.0 + 10.0 * (i % 3)), inside))
+	var per_kill := Tuning.card_bits_per_kill
+	if stage.stage_no == 2 and kills % maxi(1, Tuning.card_s2_bits_every) == 0:
+		per_kill += 1   # M79a: stage 2's bits x1.25, a fixed cycle
+	for i in per_kill:
 		var off := Vector2(RunState.loot_rng.randf_range(-22.0, 22.0), RunState.loot_rng.randf_range(-16.0, 16.0))
 		_drop(&"gem", _clamp(at + off, inside))
 	if RunState.loot_rng.randf() < Tuning.card_heart_chance:
@@ -1871,6 +1944,11 @@ func open_terminal() -> void:
 	if is_instance_valid(station):
 		station.queue_free()
 	station = null
+	if mimic_view != null:
+		mimic_view.queue_free()
+		mimic_view = null
+	if heap_marks != null:
+		heap_marks.pops.clear()   # M79a: a leak's pops stay in their room
 	room_view.hide_room()
 	hud.visible = false
 	if gun_fx != null:
@@ -1900,7 +1978,7 @@ func _on_deployed() -> void:
 ## over; the key card, the boss, the chips left on the floor and the rooms' memory do not.
 func next_stage() -> void:
 	stage_no += 1
-	stage = StageGen.generate(RunState.director_rng)
+	stage = StageGen.generate(RunState.director_rng, -1, stage_no)   # M79a: stage 2 is THE HEAP
 	key = &"none"
 	key_spot = Vector2.ZERO
 	key_room = -1
@@ -1922,6 +2000,7 @@ func next_stage() -> void:
 	hud.boss_frac = -1.0
 	hud.forget_map()
 	room_view.forget()
+	room_view.biome = stage.biome
 	if room_view.signs != null:
 		room_view.signs = stage
 	current = stage.start

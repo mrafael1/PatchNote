@@ -16,6 +16,13 @@ var game: CardGame
 var slots: Array[CardModule] = []
 var _seq := 0   ## M73: counts installs (M78a: the hooks run in this order)
 var out_state := 0   ## M74: the state of the module the last eject gave up (its chip keeps it)
+## M79a (v15 stages_design.md 4.3, owner 2026-12-04: "brief module loss" is fine): modules knocked
+## OFFLINE for a while: module -> seconds left. An offline module stays slotted with everything it
+## holds (state, meters, place), but no hook reaches it, module() does not find it and it owns no
+## dash (the classic dash comes back). At most one at a time; it comes back by itself, or at once
+## through restore() (a jammer killed, a corrupted pixel shot); an eject clears it.
+var offline := {}
+var restored := 0    ## modules that came back (tests)
 
 
 func _init(p_game: CardGame = null, count := 0) -> void:
@@ -62,7 +69,8 @@ func find(id: String) -> int:
 
 
 func module(id: String) -> CardModule:
-	return at(find(id))
+	var m := at(find(id))
+	return null if m != null and offline.has(m) else m
 
 
 func free_slot() -> int:
@@ -101,6 +109,7 @@ func eject(index: int) -> String:
 	if m == null:
 		return ""
 	slots[index] = null
+	offline.erase(m)
 	out_state = m.state
 	if game != null:
 		m.on_eject()
@@ -147,7 +156,7 @@ func states() -> Array[int]:
 ## The dash belongs to the player unless a slotted module took its place.
 func dash_replaced() -> bool:
 	for m in slots:
-		if m != null and m.replaces_dash():
+		if m != null and not offline.has(m) and m.replaces_dash():
 			return true
 	return false
 
@@ -158,7 +167,7 @@ func dash_replaced() -> bool:
 ## replaces the dash.
 func dash_owner() -> CardModule:
 	for m in slots:
-		if m != null and m.replaces_dash():
+		if m != null and not offline.has(m) and m.replaces_dash():
 			return m
 	return null
 
@@ -220,7 +229,7 @@ func links() -> Array[bool]:
 ## moving chips never changes who draws first.
 func each(method: StringName, args: Array = []) -> void:
 	for m in in_seq():
-		if m.slot >= 0:
+		if m.slot >= 0 and not offline.has(m):
 			m.callv(method, args)
 
 
@@ -232,3 +241,49 @@ func in_seq() -> Array[CardModule]:
 			out.append(m)
 	out.sort_custom(func(x: CardModule, y: CardModule) -> bool: return x.seq < y.seq)
 	return out
+
+
+# --- M79a: brief module loss ----------------------------------------------------------------------
+
+## Bay `index`'s module goes offline for `seconds` (-1: Tuning.card_offline_s; an overclocked chip
+## resists: Tuning.card_offline_oc of it). False when the bay is empty or a module is offline already.
+func knock_offline(index: int, seconds := -1.0) -> bool:
+	var m := at(index)
+	if m == null or not offline.is_empty():
+		return false
+	var secs := seconds if seconds > 0.0 else Tuning.card_offline_s
+	if m.state >= CardModule.OVERCLOCKED:
+		secs *= Tuning.card_offline_oc
+	offline[m] = secs
+	_dash_lock()
+	return true
+
+
+func is_offline(index: int) -> bool:
+	var m := at(index)
+	return m != null and offline.has(m)
+
+
+## Seconds bay `index` stays offline (0: it is not).
+func offline_left(index: int) -> float:
+	var m := at(index)
+	return float(offline.get(m, 0.0)) if m != null else 0.0
+
+
+## The module of bay `index` comes back at once. False when it was not offline.
+func restore(index: int) -> bool:
+	var m := at(index)
+	if m == null or not offline.has(m):
+		return false
+	offline.erase(m)
+	restored += 1
+	_dash_lock()
+	return true
+
+
+## The offline clocks run (the game's physics tick).
+func tick_offline(delta: float) -> void:
+	for m: CardModule in offline.keys():
+		offline[m] = float(offline[m]) - delta
+		if float(offline[m]) <= 0.0:
+			restore(m.slot)

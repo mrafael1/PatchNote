@@ -17,6 +17,8 @@ var dash_locked := false
 var fire_locked := false
 ## M73 (the Crates module's room buff): the move speed times this.
 var speed_mult := 1.0
+## M79a (stage 2's leak puddles, HeapMarks): the move speed times this too (1.0 everywhere else).
+var puddle_mult := 1.0
 ## M75 (the Mutation module's "ice" room rule): acceleration and friction times this.
 var traction_mult := 1.0
 ## Before the session has `health` (owner, M39.2) nothing hurts the player: enemies
@@ -155,7 +157,7 @@ func is_bot() -> bool:
 
 
 func _physics_process(delta: float) -> void:
-	mover.speed = Tuning.player_speed * RunState.rules.player_speed_mult * speed_mult
+	mover.speed = Tuning.player_speed * RunState.rules.player_speed_mult * speed_mult * puddle_mult
 	mover.accel = Tuning.player_accel * traction_mult
 	mover.friction = Tuning.player_friction * traction_mult
 	shooter.cooldown = Tuning.shoot_cooldown
