@@ -1,4 +1,14 @@
-# Next playtest: M77d, the evolutions (PLAN 6.107)
+# Next playtest: M77e, your playtest fixes (PLAN 6.108)
+
+Straight in: `godot --path . -- --inert-save --modules=quick_draw:0,champion:0`.
+
+- **Guns on the floor** are the size of the gun in your hand. No bar under them: the outline shows the rarity (dark = common, cyan = rare, violet = epic, shifting colours = legendary).
+- **Drops:** the elite drops a gun more often (35%) and a champion now and then (12%, one a room). Their rarity depends on the stage: mostly commons and rares in stage 1, more epics later. The boss still drops an epic.
+- **Quick-draw:** the prototype charges in 3 s (was 4). A draw shot shows a small "X2" over you that drains like a liquid.
+
+One-liners (PLAN 9, M77e): the floor guns' size and outline? Champion 12%, elite 35%: about right?
+
+# Earlier: M77d, the evolutions (PLAN 6.107)
 
 Straight in: `godot --path . -- --inert-save --modules=evolve:2,teleport:2` (swap `teleport` for any module). Evolve overclocked evolves itself and the other overclocked module: the EVOLVED tab on both. **F2** upgrades a module, so `--modules=evolve:1,<module>:2` then F2 (Evolve is the only module left to upgrade) shows the moment it evolves.
 

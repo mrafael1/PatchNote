@@ -14,6 +14,9 @@ extends CardModule
 ## Walking onto it puts the mod on the gun in hand (as a Booster card; the room for mods is the
 ## Booster's when it is slotted, else 1). Champion owns its cards (no Booster needed); they wait
 ## Tuning.card_mod_card_life and go when the room is left. A small lime sign as it drops.
+## M77e (owner playtest 2026-12-04): a champion drops a gun on the floor now and then, as the elite
+## does (CardGame.gun_chance then drop_gun: its rarity by stage), at most one a room:
+## Tuning.card_champion_gun_chance, overclocked card_champion_gun_chance_oc for each champion.
 
 const META := &"card_champion"
 const ALL := 999             ## overclocked: every common enemy
@@ -21,6 +24,7 @@ const ALL := 999             ## overclocked: every common enemy
 var spawned := 0
 var paid := 0
 var hearts := 0              ## hearts dropped (1.0 and up)
+var guns := 0                ## M77e: guns dropped (at most one a room)
 var _want := 0
 var _champs: Array[Node] = []
 var _said := false           ## the perch spoke this room
@@ -130,6 +134,15 @@ func on_enemy_died(enemy: Node) -> void:
 	game.bounty_fx(at)
 	if evolved():
 		_drop_card(at)
+	# M77e (owner playtest 2026-12-04): now and then a gun, as the elite's (its rarity by stage),
+	# at most one a room.
+	var memo := _memo()
+	var key := "gun%d" % game.current
+	if not memo.has(key):
+		var chance := Tuning.card_champion_gun_chance_oc if state >= OVERCLOCKED else Tuning.card_champion_gun_chance
+		if game.gun_chance(chance, at) and game.drop_gun(at, Vector2(0, 50)) != "":
+			memo[key] = true
+			guns += 1
 
 
 ## M77d evolved: a mod card where the champion fell.
