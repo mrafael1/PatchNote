@@ -10,6 +10,15 @@ Each line sets up one combo on touching bays (clear the room first to drag chips
 
 One-liners (PLAN 9, M80): PANIC ROOM at any state: right? The crate thrown back toward you: right way? Every bit you gain repays the debt: right? 40 bits of credit: right? The ring full for all 3 s: right?
 
+# Also in this playtest: M79c, DEFRAG stays in the room and moves smoothly (PLAN 6.116)
+
+Straight in: `godot --path . -- --inert-save --stage=2 --room=boss`.
+
+- **The bite never leaves the room now.** A bite aimed slant-wise at a wall used to miss the end of its red lane and fly off the map for good. Now it always stops at the lane's end, and the head and every block stay on the floor in all three phases.
+- **Smooth motion.** The blocks used to hop from point to point, which looked like lag, especially in the slow crawl before a side volley. Now the chain glides at even spacing and takes the corners in curves. The bite slows into a wind-up while its lane fills, then strikes fast and eases into the lane's end. The phase changes, the gather on the wall and the four worms of phase 3 glide into place instead of snapping (the worms now start where the blocks lay, not on the corners).
+
+One-liners (PLAN 9, M79c): does the chain read as smooth now? The bite's wind-up (a slowed crawl) then the strike: clear enough? Is the first sweep's start (a short speed-up) fine?
+
 # Also in this playtest: M79b, Stage 2's WARDEN and DEFRAG (PLAN 6.114)
 
 Straight in: `godot --path . -- --inert-save --stage=2 --room=elite` (the Warden) or `godot --path . -- --inert-save --stage=2 --room=boss` (DEFRAG).
