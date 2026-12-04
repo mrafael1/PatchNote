@@ -24,12 +24,18 @@ extends SceneTree
 ##   i_bar          phase 2: the WALL BAR filling, its gaps dark holes
 ##   i_sweep        ...the row sliding across
 ##   j_worms        phase 3: four short worms
+## M79c (`--defrag`: only these, then quit):
+##   k_crawl_0..5   DEFRAG crawling, six frames in a row (every part a few px on, none jumping)
+##   k_bite_tell    a bite aimed slant-wise at a corner: the wind-up, its lane clamped to the floor
+##   k_bite_0..3    ...the strike, frame by frame, easing into the lane's end by the wall
+##   k_bite_end     ...after it: the body caught up, still in the room
 ##
 ## Never opens the save (the run scene does not). A hard timer quits the tool whatever happens.
 
 const HARD_QUIT := 150.0
 var _dir := "res://.check/m79/shots"
 var _seed := 7
+var _defrag_only := false
 var _game: Node   # a CardGame (untyped: a tool script compiles before the autoloads exist)
 
 
@@ -157,11 +163,18 @@ func _run() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--seed="):
 			_seed = int(a.trim_prefix("--seed="))
+		elif a == "--defrag":
+			_defrag_only = true
 		elif not a.begins_with("--"):
 			_dir = a
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir))
 	DisplayServer.window_set_size(Vector2i(1920, 1080))
 	await _wait(6)
+
+	if _defrag_only:
+		await _defrag_motion()
+		quit(0)
+		return
 
 	# a. Stage 2's start room and its map.
 	await _boot(["anticipation", "auto_fire"])
@@ -306,3 +319,45 @@ func _run() -> void:
 	await _shot("f_reduce")
 	(save.call(&"state").settings as Dictionary)["reduce_flashing"] = false
 	quit(0)
+
+
+## M79c: DEFRAG's motion, frame by frame (the crawl; a bite clamped by a corner).
+func _defrag_motion() -> void:
+	await _boot(["anticipation"], "boss")
+	await _wait(10)
+	var d: Node2D = _game.boss
+	print("[m79_shots] defrag ", d)
+	if d == null:
+		return
+	var mid := _floor_mid()
+	_game.player.global_position = mid + Vector2(0, 60)
+	for i in 600:
+		await _phys(1)
+		if int(d.get(&"act")) == 0 and float(d.get(&"_left")) < 1.0:
+			break
+	for i in 6:
+		print("[m79_shots] crawl %d head %s" % [i, d.global_position])
+		await _shot("k_crawl_%d" % i)
+	# The bite: the player stands off the head toward its nearest corner (the reach is clamped).
+	for i in 1200:
+		var toward := Vector2(signf(d.global_position.x - mid.x), signf(d.global_position.y - mid.y))
+		_game.player.global_position = d.global_position + toward * Vector2(150, 110)
+		await _phys(1)
+		if int(d.get(&"act")) == 2 and float(d.get(&"_left")) < 0.15:
+			break
+	await _shot("k_bite_tell")
+	for i in 200:
+		await _phys(1)
+		if int(d.get(&"act")) == 3:
+			break
+	for i in 4:
+		await _phys(3)
+		print("[m79_shots] bite %d head %s lane %s" % [i, d.global_position, d.get(&"lane")])
+		await _shot("k_bite_%d" % i)
+	for i in 120:
+		await _phys(1)
+		if int(d.get(&"act")) != 3:
+			break
+	await _phys(30)
+	print("[m79_shots] bite end head %s" % d.global_position)
+	await _shot("k_bite_end")

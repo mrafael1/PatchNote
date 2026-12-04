@@ -22,6 +22,10 @@ extends CharacterBody2D
 ##     its share of the HP, side volleys only, faster. Each dies alone; the last one ends it.
 ## What it shows goes through `heap_marks()` (HeapMarks draws it for everybody) and
 ## `card_tells()` (Anticipation). The run watches `phase`, `attacks_done` and `phase_mark`.
+## M79c (owner playtest): every part moves a little every frame, never by jumps. The head steers
+## (Tuning.heap_defrag_accel: round corners, no stop-start); the blocks sit at an even arc length
+## along its trail, interpolated between the trail's points; the bite eases out from a slowed
+## wind-up and ends on its lane's end; every target is clamped to the floor.
 
 enum Act { CRAWL, VOLLEY, BITE_TELL, BITE, SHIFT, GATHER, BAR, SWEEP, PILE, WORMS, DEAD }
 
@@ -29,7 +33,13 @@ const VOLLEY := &"volley"
 const BITE := &"bite"
 const SWEEP := &"sweep"
 const SIDES: Array[String] = ["w", "e"]   ## the sweeps run across the room's long axis
-const STEP := 6.0                      ## world px between two points of its trail
+const STEP := 3.0                      ## world px between two points of its trail
+const HEAD_IN := 54.0                  ## the head's centre stays this far inside the floor (kit_hit)
+const BLOCK_IN := 36.0                 ## a block's (half its 60 px box and a little)
+const TURN := 36.0                     ## a crawl corner counts as reached this close (the turn is rounded)
+const TELL_CREEP := 0.3                ## the bite's wind-up: the crawl slows to this much while the lane fills
+const SWEEP_RAMP := 0.2                ## the sweep's row reaches its speed in this long
+const SETTLE := 14.0                   ## a shift's blocks ease to their spots at this rate (1/s)
 
 var kind: StringName = &"enemy"
 var generation := 0
@@ -68,6 +78,12 @@ var _bite_hit := false
 var _wave: Array = []                  ## [[seconds, block]] volley shots still to come
 var _peek_t := 0.0
 var _volley_t := 0.0
+var _vel := Vector2.ZERO               ## M79c: the head's velocity (phase 1)
+var _bite_from := Vector2.ZERO
+var _bite_t := 0.0
+var _bite_dur := 0.0
+var _sweep_t := 0.0
+var _scatter := {}                     ## a shift: block -> the spot it eases to
 
 @onready var health: Health = $Health
 @onready var visual: RectVisual = $Visual
@@ -80,10 +96,19 @@ func _ready() -> void:
 	RunState.register_entity(self, kind)
 	_left = Tuning.heap_defrag_idle
 	var r := _loop()
+	global_position = HeapFoe.inside(global_position, HEAD_IN)
 	_corner = _nearest_corner()
+	# Its body lies behind it, away from where it heads first; it bends off a wall rather than
+	# go through it (M79c: a straight tail could start outside the room).
+	var room := StageRoom.floor_rect().grow(-HEAD_IN)
 	var back := (global_position - r[_corner]).normalized() if global_position != r[_corner] else Vector2.RIGHT
-	for i in Tuning.heap_defrag_blocks * int(Tuning.heap_defrag_gap / STEP) + 2:
-		trail.push_front(global_position + back * STEP * (i + 1))
+	var p := global_position
+	for i in (Tuning.heap_defrag_blocks + 1) * int(Tuning.heap_defrag_gap / STEP) + 2:
+		if not room.has_point(p + back * STEP):
+			var side := back.orthogonal()
+			back = side if room.has_point(p + side * STEP) else -side
+		p = HeapFoe.inside(p + back * STEP, HEAD_IN)
+		trail.push_front(p)
 	trail.append(global_position)
 	_spawn_blocks.call_deferred()
 
@@ -192,6 +217,9 @@ func _physics_process(delta: float) -> void:
 				act = Act.CRAWL
 				_left = Tuning.heap_defrag_idle
 		Act.BITE_TELL:
+			# The wind-up: it slows right down while its lane fills, the lane riding on its head.
+			_crawl(delta, Tuning.heap_defrag_speed * TELL_CREEP)
+			lane = [global_position, _lane_end()]
 			_left -= delta
 			visual.telegraph = clampf(1.0 - _left / maxf(HeapFoe.tell_s(Tuning.heap_defrag_bite_tell), 0.001), 0.05, 1.0)
 			if _left <= 0.0:
@@ -199,19 +227,25 @@ func _physics_process(delta: float) -> void:
 				act = Act.BITE
 				_bite_hit = false
 				_bite_live = Tuning.heap_defrag_bite_live
+				_bite_from = global_position
+				_bite_t = 0.0
+				# M79c: it heads for the lane's end itself (the end is clamped to the floor; M79b
+				# went on along the unclamped direction, missed it and left the room for good).
+				_bite_dur = maxf(0.1, 1.5 * _bite_from.distance_to(lane[1]) / maxf(Tuning.heap_defrag_bite_speed, 1.0))
 		Act.BITE:
-			var to: Vector2 = lane[1]
-			var step := Tuning.heap_defrag_bite_speed * delta
-			if global_position.distance_to(to) <= step:
-				_move_head(to)
+			# The strike: fastest as it leaves, easing into the lane's end (ease-out).
+			_bite_t += delta
+			var u := clampf(_bite_t / _bite_dur, 0.0, 1.0)
+			_move_head(_bite_from.lerp(lane[1], 1.0 - (1.0 - u) * (1.0 - u)))
+			if u >= 1.0:
 				attacks_done.append(BITE)
 				act = Act.CRAWL
+				_vel = Vector2.ZERO
 				_corner = _nearest_corner()
 				_left = Tuning.heap_defrag_idle
-			else:
-				_move_head(global_position + _bite_dir * step)
 		Act.SHIFT:
 			_left -= delta
+			_settle(delta)
 			if _left <= 0.0:
 				_begin_phase()
 		Act.GATHER:
@@ -227,6 +261,7 @@ func _physics_process(delta: float) -> void:
 			if _left <= 0.0:
 				_snap_to_slots()
 				act = Act.SWEEP
+				_sweep_t = 0.0
 		Act.SWEEP:
 			if _sweep_step(delta):
 				sweeps += 1
@@ -278,8 +313,12 @@ func _begin(what: StringName, to_player: Vector2) -> void:
 			act = Act.BITE_TELL
 			_left = HeapFoe.tell_s(Tuning.heap_defrag_bite_tell)
 			_bite_dir = to_player.normalized() if to_player != Vector2.ZERO else Vector2.RIGHT
-			var to := HeapFoe.inside(global_position + _bite_dir * Tuning.heap_defrag_bite_reach, 60.0)
-			lane = [global_position, to]
+			lane = [global_position, _lane_end()]
+
+
+## The bite's lane end: its reach along the locked direction, clamped to the floor.
+func _lane_end() -> Vector2:
+	return HeapFoe.inside(global_position + _bite_dir * Tuning.heap_defrag_bite_reach, 60.0)
 
 
 ## Each block fires a packet out of each flank, a wave from the head to the tail.
@@ -337,21 +376,26 @@ func _nearest_corner() -> int:
 	return (best + 1) % r.size()
 
 
+## M79c: it steers for the next corner (speed and heading change at Tuning.heap_defrag_accel, so
+## the corners are round and a change of speed is a slope, never a step).
 func _crawl(delta: float, speed: float) -> void:
 	var r := _loop()
-	var to := r[_corner]
-	var step := speed * delta
-	if global_position.distance_to(to) <= step:
-		_move_head(to)
+	if global_position.distance_to(r[_corner]) <= TURN:
 		_corner = (_corner + 1) % r.size()
-	else:
-		_move_head(global_position + (to - global_position).normalized() * step)
+	_vel = _steer(global_position, _vel, r[_corner], speed, delta)
+	_move_head(global_position + _vel * delta)
+
+
+## A velocity turned toward `to` at `speed`, by at most Tuning.heap_defrag_accel * delta.
+static func _steer(at: Vector2, vel: Vector2, to: Vector2, speed: float, delta: float) -> Vector2:
+	var want := (to - at).normalized() * speed if at != to else Vector2.ZERO
+	return vel.move_toward(want, Tuning.heap_defrag_accel * delta)
 
 
 func _move_head(p: Vector2) -> void:
-	global_position = p
-	if trail.is_empty() or trail.back().distance_to(p) >= STEP:
-		trail.append(p)
+	global_position = HeapFoe.inside(p, HEAD_IN)
+	if trail.is_empty() or trail.back().distance_to(global_position) >= STEP:
+		trail.append(global_position)
 		var keep := (Tuning.heap_defrag_blocks + 2) * int(Tuning.heap_defrag_gap / STEP) + 4
 		while trail.size() > keep:
 			trail.pop_front()
@@ -361,10 +405,18 @@ func _move_head(p: Vector2) -> void:
 				(b as Node2D).global_position = _trail_at(int(b.get(&"index")))
 
 
-## Where block `i` sits along the trail behind the head.
+## Where block `i` sits behind the head: (i + 1) gaps of arc length back along the trail, from
+## the head itself, between two trail points (M79b took the nearest point: 6 px jumps).
 func _trail_at(i: int) -> Vector2:
-	var back := (i + 1) * int(Tuning.heap_defrag_gap / STEP)
-	return trail[maxi(0, trail.size() - 1 - back)]
+	var left := (i + 1) * Tuning.heap_defrag_gap
+	var at := global_position
+	for k in range(trail.size() - 1, -1, -1):
+		var seg := at.distance_to(trail[k])
+		if seg >= left and seg > 0.0:
+			return at.lerp(trail[k], left / seg)
+		left -= seg
+		at = trail[k]
+	return at
 
 
 ## Head and blocks hurt on contact; the bite hits whoever it meets, once.
@@ -403,12 +455,22 @@ func _shift(to_phase: int) -> void:
 	open_left = 0.0
 	peeking = false
 	visual.telegraph = 0.0
-	# It breaks apart: each block jumps a little off its place (a fixed pattern).
+	_vel = Vector2.ZERO
+	# It breaks apart: each block springs a little off its place (a fixed pattern; M79c: it eases
+	# there over the shift instead of jumping).
+	_scatter.clear()
 	for b in blocks:
 		if is_instance_valid(b):
 			var i := int(b.get(&"index"))
 			var off := Vector2.from_angle(i * 2.4) * 40.0
-			(b as Node2D).global_position = HeapFoe.inside((b as Node2D).global_position + off, 50.0)
+			_scatter[b] = HeapFoe.inside((b as Node2D).global_position + off, 50.0)
+
+
+func _settle(delta: float) -> void:
+	var k := 1.0 - exp(-SETTLE * delta)
+	for b in blocks:
+		if is_instance_valid(b) and _scatter.has(b):
+			(b as Node2D).global_position = (b as Node2D).global_position.lerp(_scatter[b], k)
 
 
 func _begin_phase() -> void:
@@ -487,10 +549,11 @@ func _slide_to_slots(delta: float, speed: float) -> void:
 		if i >= dest.size():
 			continue
 		var p := (b as Node2D).global_position
-		var step := speed * delta
-		(b as Node2D).global_position = dest[i] if p.distance_to(dest[i]) <= step else p + (dest[i] - p).normalized() * step
-	# The head waits behind the far wall's pile.
-	global_position = _pile_point()
+		# M79c: full speed, then it eases into its slot.
+		var step := minf(speed * delta, maxf(p.distance_to(dest[i]) * SETTLE * delta, 1.0))
+		(b as Node2D).global_position = p.move_toward(dest[i], step)
+	# The head waits behind the far wall's pile (hidden; it glides there).
+	global_position = global_position.move_toward(_pile_point(), speed * delta)
 
 
 ## The row starts whole: every block on its slot.
@@ -529,7 +592,8 @@ func _pile_point() -> Vector2:
 func _sweep_step(delta: float) -> bool:
 	var fr := StageRoom.floor_rect().grow(-36.0)
 	var dir := _sweep_dir()
-	var step := Tuning.heap_defrag_sweep_speed * delta
+	_sweep_t += delta
+	var step := Tuning.heap_defrag_sweep_speed * delta * clampf(_sweep_t / SWEEP_RAMP, 0.25, 1.0)
 	var done := true
 	for b in blocks:
 		if not is_instance_valid(b):
@@ -559,19 +623,18 @@ func _begin_worms() -> void:
 		blocks.append(b)
 	var share := health.hp() / 4.0
 	worms.clear()
-	var r := _loop()
 	for w in 4:
 		var pair: Array = [blocks[w * 2], blocks[mini(w * 2 + 1, blocks.size() - 1)]]
 		for b in pair:
 			b.set(&"worm", w)
 			b.set(&"lit", b == pair[1])
 			b.call(&"set_look", "defrag_lit" if b == pair[1] else "defrag_block")
-		var start := r[w]
-		(pair[0] as Node2D).global_position = start
-		(pair[1] as Node2D).global_position = start - (r[(w + 1) % 4] - start).normalized() * Tuning.heap_defrag_gap
-		worms.append({"blocks": pair, "hp": share, "at": (w + 1) % 4, "dead": false})
+		# M79c: each worm sets off from where its blocks lie (M79b put them on the corners at once,
+		# jumps of up to a room) and heads for its own corner first, so the four spread out.
+		worms.append({"blocks": pair, "hp": share, "at": w, "dead": false, "vel": Vector2.ZERO})
 	lit = -1
 	collision_layer = 0   # the head is gone: shots pass where it stood
+	global_position = StageRoom.floor_rect().get_center()
 	act = Act.WORMS
 	_volley_t = Tuning.heap_defrag_worm_volley * 0.5
 
@@ -591,19 +654,22 @@ func _tick_worms(delta: float) -> void:
 		var tail: Node2D = wm["blocks"][1]
 		if not is_instance_valid(head) or not is_instance_valid(tail):
 			continue
-		var to: Vector2 = r[int(wm["at"])]
-		var step := Tuning.heap_defrag_worm_speed * delta
-		if head.global_position.distance_to(to) <= step:
-			head.global_position = to
+		if head.global_position.distance_to(r[int(wm["at"])]) <= TURN:
 			wm["at"] = (int(wm["at"]) + 1) % r.size()
-		else:
-			head.global_position += (to - head.global_position).normalized() * step
+		var vel := _steer(head.global_position, wm["vel"], r[int(wm["at"])], Tuning.heap_defrag_worm_speed, delta)
+		wm["vel"] = vel
+		head.global_position = HeapFoe.inside(head.global_position + vel * delta, BLOCK_IN)
+		# The tail on a stiff link: it keeps the gap as the head moves, and a link of another
+		# length (the worms form where the blocks lay) eases to the gap.
 		var back := tail.global_position - head.global_position
-		if back.length() > Tuning.heap_defrag_gap:
-			tail.global_position = head.global_position + back.normalized() * Tuning.heap_defrag_gap
+		if back.length() < 0.5:
+			back = (-vel if vel != Vector2.ZERO else Vector2.LEFT).normalized() * 0.5
+		var over := back.length() - Tuning.heap_defrag_gap
+		var ease := minf(absf(over) * SETTLE, Tuning.heap_defrag_gather_speed * 0.5) * delta
+		var pull := minf(absf(over), maxf(Tuning.heap_defrag_worm_speed * 1.5 * delta, ease))
+		tail.global_position = HeapFoe.inside(tail.global_position - back.normalized() * pull * signf(over), BLOCK_IN)
 		if fire:
 			_fire_volley(Tuning.heap_defrag_wave_dt * 0.5, [head, tail])
-	global_position = r[0].lerp(r[2], 0.5)
 
 
 func worms_alive() -> int:
