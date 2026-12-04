@@ -364,8 +364,8 @@ func test_the_hover_preview_shows_links_made_broken_and_who_loses_one() -> void:
 	assert_true(game.tower.hint.is_empty(), "over its own bay: no change")
 	_move_to(_bay_ui(3))
 	# [slow, anticipation, booster, path] -> [slow, path, booster, anticipation]
-	assert_eq(game.tower.hint, {"link": [1], "break": [0, 2], "lose": [0, 1]},
-		"CARD COUNTING would form in gap 2 (dashes), BULLET TIME and gap 3's jumper break (X), Slow motion and Anticipation lose a link (amber)")
+	assert_eq(game.tower.hint, {"link": [1], "break": [0], "lose": [0, 1]},
+		"CARD COUNTING moves to gap 2 (dashes there, NO X in gap 3: it survives), BULLET TIME breaks (X), Slow motion and Anticipation lose a link (amber)")
 	assert_eq(game.tower.lift["at"], Tower.unit_at(1) + (_bay_ui(3) - _bay_ui(1)) + Vector2(0, -1), "the unit follows the pointer")
 	# Right click: it goes back, every preview clears.
 	_mouse(_bay_ui(3), MOUSE_BUTTON_RIGHT)
