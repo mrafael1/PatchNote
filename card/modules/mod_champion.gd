@@ -17,6 +17,13 @@ extends CardModule
 ## M77e (owner playtest 2026-12-04): a champion drops a gun on the floor now and then, as the elite
 ## does (CardGame.gun_chance then drop_gun: its rarity by stage), at most one a room:
 ## Tuning.card_champion_gun_chance, overclocked card_champion_gun_chance_oc for each champion.
+## M80 IDENTITY THEFT (Grapple in a touching bay): the hook that bites a champion pulls its crown
+## off (steal): the champion becomes a common enemy (its HP back to a common one's share, no bar,
+## no bounty; the hook then pulls it as any common enemy) and the crown sits on the player's head
+## (KitActor.crown on the player). The next hit that would cost a heart knocks the crown off
+## instead (guard_hit: i-frames, as Bank's Ranter); the bounty pays when the crown is lost or
+## when a room is cleared with it on (the crown is cashed in then). One crown at a time: with a
+## crown on, a hooked champion is only hurt. Ejected: the crown goes, unpaid (as a champion's).
 
 const META := &"card_champion"
 const ALL := 999             ## overclocked: every common enemy
@@ -32,6 +39,9 @@ var cards: Array[ModCard] = []   ## M77d: the mod cards champions dropped, on th
 var dropped_cards := 0
 var cards_taken := 0
 var _serial := 0
+var worn := false            ## M80 IDENTITY THEFT: a stolen crown sits on the player's head
+var stolen := 0              ## crowns stolen
+var crowns_paid := 0         ## stolen crowns that paid their bounty (lost or cashed in)
 
 
 func _memo() -> Dictionary:
@@ -47,6 +57,7 @@ func count() -> int:
 
 
 func on_eject() -> void:
+	_wear(false)
 	for c in _champs:
 		if is_instance_valid(c):
 			_mark(c, false)
@@ -124,9 +135,15 @@ func on_enemy_died(enemy: Node) -> void:
 	if not (enemy in _champs) or not enemy.has_meta(META):
 		return
 	_champs.erase(enemy)
-	_memo()[game.current] = int(_memo().get(game.current, 0)) + 1
+	_pay((enemy as Node2D).global_position, game.current)
+
+
+## A champion's bounty at `at` (it fell there; M80: or the stolen crown paid), counted for room
+## `room_index` (once a room; -1: counted already, at the steal).
+func _pay(at: Vector2, room_index: int) -> void:
+	if room_index >= 0:
+		_memo()[room_index] = int(_memo().get(room_index, 0)) + 1
 	paid += 1
-	var at := (enemy as Node2D).global_position
 	game.drop_bits(at, Tuning.card_champion_bits)
 	if state >= ONE and (state < OVERCLOCKED or _alive() == 0):
 		game.drop_heart(at + Vector2(0, 22))   # overclocked: once a room, the last one
@@ -156,6 +173,64 @@ func _drop_card(at: Vector2) -> void:
 	cards.append(c)
 	dropped_cards += 1
 	evo_sign(at + Vector2(0, -40))
+
+
+# --- M80: IDENTITY THEFT ---------------------------------------------------------------------------
+
+## The hook bit champion `enemy` with IDENTITY THEFT formed: its crown goes onto the player's head
+## and it becomes a common enemy. False (it is only hurt) when it is no champion of this module
+## or a crown is worn already.
+func steal(enemy: Node) -> bool:
+	if worn or not is_instance_valid(enemy) or not (enemy in _champs) or not enemy.has_meta(META):
+		return false
+	_champs.erase(enemy)
+	enemy.remove_meta(META)
+	_mark(enemy, false)
+	var h := Component.find(enemy, Health) as Health
+	if h != null:
+		var ratio := h.hp_ratio
+		h.base_max_hp /= maxf(Tuning.card_champion_hp, 0.001)
+		h.hp_ratio = ratio
+	stolen += 1
+	# The room's champion is spent at the steal (leaving and coming back crowns no new one).
+	_memo()[game.current] = int(_memo().get(game.current, 0)) + 1
+	_wear(true)
+	game.perch.say("NICE HAT.", KitArt.BLOB_HAPPY)
+	return true
+
+
+## The player wears the stolen crown (or not).
+func _wear(on: bool) -> void:
+	worn = on
+	var kit := game.player.get_node_or_null(^"Kit") as KitActor if is_instance_valid(game.player) else null
+	if kit != null:
+		kit.crown = on
+		kit.queue_redraw()
+
+
+## The worn crown pays its bounty (where the player stands) and leaves the head.
+func _cash_crown() -> void:
+	if not worn:
+		return
+	_wear(false)
+	crowns_paid += 1
+	game.crown_fx()
+	_pay(game.player.global_position + Vector2(0, 30) if is_instance_valid(game.player) else Vector2.ZERO, -1)
+
+
+## A hit that would cost a heart knocks the crown off instead (and pays its bounty).
+func guard_hit(_info: DamageInfo) -> bool:
+	if not worn:
+		return false
+	var h := Component.find(game.player, Health) as Health
+	if h != null:
+		h.grant_invulnerability(maxf(h.invuln_time, 0.5))
+	_cash_crown()
+	return true
+
+
+func on_room_cleared(_room: StageRoom) -> void:
+	_cash_crown()
 
 
 func tick(delta: float) -> void:

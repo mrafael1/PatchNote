@@ -338,6 +338,14 @@ var card_step_turns := 3              # ...free turns a level gives: an action t
 var card_step_turn_s := 0.5           # ...for this many real seconds of acting
 var card_step_turns_cap := 9          # ...free turns kept at most
 var card_house_match_mult := 3        # HOUSE EDGE (the full card: STEP MODE's three and Gold): three of a kind pay this times the line
+# M80 (PLAN 0.17, owner picks 2026-12-04): five more combos. First guesses, to tune by play.
+var card_yeet_speed := 1100.0         # YEET (Grapple touching Crates): a hooked crate flies along the pull this fast (world px a second)...
+var card_yeet_range := 8.0 * TILE     # ...this far at most (then it breaks where it is)...
+var card_yeet_damage := 3.0           # ...and the first enemy it meets takes this (the crate breaks on it)
+var card_credit_limit := 40           # PAY TO WIN (Bank touching Shop): the Shop sells on credit up to this many bits of debt
+var card_noon_s := 3.0                # HIGH NOON (Quick-draw touching Timer): a fight room's first seconds, the holstered ring kept full...
+var card_noon_par_s := 1.0            # ...and each draw-shot kill adds this many seconds to the par
+var card_panic_packs := 1             # PANIC ROOM (Locked room touching Booster): packs the sealed room's cache adds to the Booster's stack
 # M73: the second batch of modules (all first guesses, untuned) and the stage chain.
 var card_stages := 3                 # stages in a run (M79a: stage 2 is THE HEAP; 3 is a copy of stage 1 for now)
 # M79a (v15 stages_design.md 3, owner 2026-12-04): stage 2, THE HEAP. First guesses, to tune by play.

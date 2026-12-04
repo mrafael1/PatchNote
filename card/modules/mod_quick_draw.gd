@@ -16,6 +16,10 @@ extends CardModule
 ## M78b DEAD-EYE (Slow motion in a touching bay): a draw shot fired while slow motion runs splits
 ## to the Tuning.card_deadeye_targets nearest enemies (the shot turns to the nearest, copies of it
 ## fly at the next ones). The spark runs from this module to Slow motion. No RNG.
+## M80 HIGH NOON (Timer in a touching bay): a fight room's first Tuning.card_noon_s seconds (from
+## the moment its fight starts, as Timer's clock) keep the holstered gun's ring FULL, whichever gun
+## is holstered (the spark runs from Timer as the window opens); and every kill made by a draw
+## shot adds Tuning.card_noon_par_s to Timer's par while its clock runs (the spark from this module).
 
 var draws := 0               ## draw shots fired
 var rushes := 0              ## overclocked: rushes started
@@ -29,13 +33,23 @@ var _armed_frame := -1       ## the physics frame the draw shot fires in (its pe
 var _drawn: Weapon
 var splits := 0              ## M78b DEAD-EYE: draw shots split
 var _split_frame := -1
+var noon_until := -1.0       ## M80 HIGH NOON: game seconds the full-ring window ends (-1: none)
+var noons := 0               ## ...windows opened
+var noon_kills := 0          ## ...draw-shot kills that lengthened the par
+var _noon_arm := false
 
 
 func on_slot() -> void:
 	_active = game.loadout().active if is_instance_valid(game.player) else -1
 
 
+func on_room_entered(room: StageRoom) -> void:
+	noon_until = -1.0
+	_noon_arm = not room.cleared and room.kind != StageRoom.BOSS
+
+
 func on_eject() -> void:
+	noon_until = -1.0
 	_charge = {}
 	armed = false
 	rush_left = 0.0
@@ -86,6 +100,7 @@ func tick(delta: float) -> void:
 				w.ready_in /= maxf(1.0, Tuning.card_qd_rush_rate)
 		_seen[w] = w.shots
 	rush_left = maxf(0.0, rush_left - delta)
+	_tick_noon()
 	# The holstered gun charges while the gun in hand fires.
 	var h := holstered()
 	if h != null and RunState.game_time - _fired_at <= Tuning.card_qd_firing_s:
@@ -95,6 +110,42 @@ func tick(delta: float) -> void:
 		_on_switch(lo.current())
 	if armed and w != null and w == _drawn and not w.reloading() and w.ready_in <= 0.0:
 		_fire(w)
+
+
+## M80 HIGH NOON: the fight starts (enemies in the room): the window opens if the combo is formed;
+## while it runs, the holstered gun's ring is full.
+func _tick_noon() -> void:
+	if _noon_arm and game.enemies_left() > 0:
+		_noon_arm = false
+		if game.card.has_combo(CardCombos.HIGH_NOON):
+			noon_until = RunState.game_time + Tuning.card_noon_s
+			noons += 1
+			game.combo_fired(CardCombos.HIGH_NOON, "timer")
+	if not high_noon():
+		return
+	var h := holstered()
+	if h != null:
+		_charge[h] = 1.0
+
+
+## M80: the HIGH NOON window runs now (the combo still formed).
+func high_noon() -> bool:
+	return RunState.game_time < noon_until and game.card.has_combo(CardCombos.HIGH_NOON)
+
+
+## M80 HIGH NOON: a draw shot killed `target`: Timer's par grows.
+func on_shot_hit(shot: Node, target: Node, _pos: Vector2) -> void:
+	if shot == null or not shot.has_meta(&"card_draw") or not is_instance_valid(target) or target.has_meta(&"card_noon"):
+		return
+	var h := Component.find(target, Health) as Health
+	if h == null or not h.dead or not game.card.has_combo(CardCombos.HIGH_NOON):
+		return
+	var timer := game.card.module("timer")
+	if timer == null or not bool(timer.call(&"add_par", Tuning.card_noon_par_s)):
+		return
+	target.set_meta(&"card_noon", true)
+	noon_kills += 1
+	game.combo_fired(CardCombos.HIGH_NOON, id)
 
 
 ## A switch onto `w`: a full ring arms its draw shot and fires it now if it can.

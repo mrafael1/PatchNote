@@ -2666,6 +2666,23 @@ func bounty_fx(at: Vector2) -> void:
 		kit.flash_ring("RISK")
 
 
+## M80 PANIC ROOM: a booster pack rises from the sealed room's cache (toward the Booster's stack).
+func panic_fx(at: Vector2) -> void:
+	KitFx.rise(world, KitArt.tex_of("panic_pack", func() -> KitBuf:
+		var g := KitBuf.new(13, 19)
+		KitCard.big_pack(g, 0, 0)
+		return g), at, 1.0)
+	perch.say("A PACK FOR THE ROAD.", KitArt.BLOB_HAPPY)
+
+
+## M80 IDENTITY THEFT: the crown on the player's head was knocked off (or cashed in at a room
+## clear): it rises off the head.
+func crown_fx() -> void:
+	if not is_instance_valid(player):
+		return
+	KitFx.rise(world, KitArt.tex("crown", 0), player.global_position + Vector2(0, -50), 0.7)
+
+
 ## Crates: one broke at `at`; a buff's icon rises from it.
 func crate_fx(at: Vector2, kind: String) -> void:
 	KitFx.play(world, "fx_poof", at, 10.0)

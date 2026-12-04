@@ -292,7 +292,8 @@ static func _bank(g: KitBuf, s: Dictionary, t: float) -> void:
 	var nxt := int(s.get("next", 100))
 	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, mn[0], mn[2], k, mn[1])
 	g.rect(3, 3, 22, 22, k).rect(4, 4, 20, 20, KitArt.c("ink", 1))
-	var pig := piggy(floori(t * 2.0) % 2, tier, false, bool(s.get("shoot", false)))
+	var debt := int(s.get("debt", 0))
+	var pig := piggy(floori(t * 2.0) % 2, tier, false, bool(s.get("shoot", false)), debt > 0)
 	g.blit(pig, 14 - pig.w / 2, 21 - pig.h)
 	# The balance.
 	KitCard._lcd(g, 27, 3, 34, 16)
@@ -308,9 +309,15 @@ static func _bank(g: KitBuf, s: Dictionary, t: float) -> void:
 			g.rect(x + 1, 23, 6, 1, Color.WHITE)
 		elif i > mx:
 			g.rect(x + 2, 25, 4, 3, KitArt.c("ink", 3)).put(x + 3, 24, KitArt.c("ink", 3)).put(x + 4, 24, KitArt.c("ink", 3))
-	# The way to the next tier.
+	# The way to the next tier (M80 PAY TO WIN: in debt, a red bar of what is owed instead, its
+	# share of the credit limit, with a minus sign).
 	g.rect(3, 33, 58, 7, k).rect(4, 34, 56, 5, KitArt.c("ink", 1))
-	if nxt > 0:
+	if debt > 0:
+		var rd := KitArt.ramp("red")
+		var dw := clampi(roundi(48.0 * float(debt) / float(maxi(1, int(s.get("limit", 1))))), 1, 48)
+		g.rect(5, 36, 3, 1, rd[4])
+		g.rect(11, 35, dw, 3, rd[2]).rect(11, 35, dw, 1, rd[4])
+	elif nxt > 0:
 		var w := roundi(54.0 * clampf(float(bal) / float(nxt), 0.0, 1.0))
 		if w > 0:
 			g.rect(5, 35, w, 3, mn[3]).rect(5, 35, w, 1, mn[4])
@@ -417,8 +424,10 @@ static func crypto_shot(f: int) -> KitBuf:
 
 ## The Bank's piggy (16 x 13): pink, its coin slot (lit: just shot), a little more dressed each
 ## tier (1 a top hat, 2 a red frown, 3 a mint visor). Frame `f` moves its legs; `flip` faces left.
-static func piggy(f: int, tier: int, flip: bool, lit: bool) -> KitBuf:
-	var m := KitArt.ramp("magenta")
+## M80 PAY TO WIN: `grumpy` (the bank is in debt): the red ramp, a scowl (a brow slanting down to
+## the snout) and a down-turned mouth.
+static func piggy(f: int, tier: int, flip: bool, lit: bool, grumpy := false) -> KitBuf:
+	var m := KitArt.ramp("red") if grumpy else KitArt.ramp("magenta")
 	var g := KitBuf.new(16, 13)
 	var rows := ["", "", "...SSSS.........", "..XXXXXXXX......", ".XXXXXXXXXXX....", "XXXXXXXXXXXXXp..", "XXXXXXXXXXXkXPP.",
 		"XXXXXXXXXXXXXPP.", ".XXXXXXXXXXXX...", "..oXXXXXXXXo....", "..L.L...L.L.....", "..L.L...L.L.....", ""]
@@ -434,6 +443,10 @@ static func piggy(f: int, tier: int, flip: bool, lit: bool) -> KitBuf:
 		g.rect(10, 5, 2, 1, KitArt.c("red", 3))
 	if tier >= 3:
 		g.rect(9, 6, 4, 1, KitArt.c("mint", 3)).put(12, 6, Color.WHITE)
+	if grumpy:
+		var k := KitArt.ink()
+		g.put(9, 4, k).put(10, 5, k)                 # the scowl, slanting down to the eye
+		g.put(10, 9, k).put(11, 8, k).put(12, 8, k)  # the frown under the snout
 	g = g.outlined(KitArt.ink())
 	return g.flip_x() if flip else g
 
