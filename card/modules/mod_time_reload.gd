@@ -9,10 +9,11 @@ extends CardModule
 ## Tuning.card_big_round_scale bigger (its sprite and its hit box) and hits
 ## Tuning.card_big_round_damage harder (CardGame._on_shot reads big_rounds()). The M74 shock
 ## wave is gone.
-## M74f: with Infinite ammo slotted too (CardGame.endless: nothing reloads) the ring over the
-## player turns once in Tuning.card_combo_cycle_s, and each time it completes a turn the gun in
-## hand gets a perfect reload's hot rounds by itself (as many as the state gives) with a small
-## tick over the player. No R press: R does nothing.
+## M74f / M78a HOT LOOP: with Infinite ammo in a touching bay (CardGame.endless: nothing
+## reloads) the ring over the player turns once in Tuning.card_combo_cycle_s, and each time it
+## completes a turn the gun in hand gets a perfect reload's hot rounds by itself (as many as the
+## state gives) with a small tick over the player (the spark runs from this module to Infinite
+## ammo). No R press: R does nothing. Not touching: Infinite ammo alone (no ring, no reload).
 ## M77d EVOLVED (Evolve overclocked): every reload is perfect: a reload that starts (the last
 ## round spent, or R) ends at once as a perfect reload (full, its hot rounds), no timing needed;
 ## the holstered gun's too. A small lime sign over the player.
@@ -36,9 +37,9 @@ func on_eject() -> void:
 		w.hot_left = 0
 
 
-## True while the ring turns by itself (Infinite ammo is slotted too).
+## True while the ring turns by itself (M78a: HOT LOOP, Infinite ammo in a touching bay).
 func combo() -> bool:
-	return game.endless
+	return game.endless and game.card.has_combo(CardCombos.HOT_LOOP)
 
 
 ## Hot rounds a perfect reload (or a combo turn) gives weapon `w` at this state.
@@ -59,6 +60,7 @@ func ring_pos() -> float:
 
 
 func tick(delta: float) -> void:
+	delta *= RunState.player_rate()   # M78c: the ring runs on the player's time, as his reload
 	var lo := game.loadout()
 	if combo():
 		var cycle := maxf(Tuning.card_combo_cycle_s, 0.01)
@@ -98,6 +100,7 @@ func turned() -> void:
 	combo_hits += 1
 	_landed(game.loadout().current())
 	game.combo_tick()
+	game.combo_fired(CardCombos.HOT_LOOP, id)
 
 
 ## A perfect reload landed on `w`: its hot rounds.

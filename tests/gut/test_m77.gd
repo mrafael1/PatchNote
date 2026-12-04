@@ -532,9 +532,10 @@ func test_1_0_evolves_the_dash_whoever_owns_it() -> void:
 
 ## M77d: the evolved module gets its own evolution (test_m77d covers each); the eject takes it off.
 func test_overclocked_evolves_one_overclocked_module() -> void:
+	# M78a: the one right below it (bay 1 under Evolve's bay 0).
 	await _boot()
-	_slot("auto_fire", CardModule.OVERCLOCKED)
 	var e := _slot("evolve", CardModule.OVERCLOCKED)
+	_slot("auto_fire", CardModule.OVERCLOCKED)
 	await wait_physics_frames(2)
 	assert_eq(String(e.get(&"evolved_module")), "auto_fire")
 	assert_true(game.card.module("auto_fire").evolved())
@@ -550,7 +551,7 @@ func test_the_next_module_to_reach_overclocked_evolves() -> void:
 	_slot("lucky_7", CardModule.OVERCLOCKED)
 	await wait_physics_frames(2)
 	var e := game.card.module("evolve")
-	assert_eq(String(e.get(&"evolved_module")), "lucky_7", "the next module to reach overclocked")
+	assert_eq(String(e.get(&"evolved_module")), "lucky_7", "the overclocked module right below it (M78a)")
 	assert_true(game.luck_twice(), "Lucky 7's own evolution")
 
 

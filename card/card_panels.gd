@@ -34,7 +34,6 @@ var hot := -1                ## the card under the cursor
 var sel := 0                 ## the swap's chosen bay
 var lose := {}
 var gain := {}
-var pair := false
 var view := Rect2()          ## the room on the art frame (the panels sit in it)
 var held: Dictionary = {}    ## the card waiting for its slot (&"replace")
 var time_shift := 0          ## msec added to the panel's clock (tests)
@@ -344,8 +343,7 @@ func _draw() -> void:
 	else:
 		var l := lose
 		var g := gain
-		var p := pair
-		var panel := KitArt.tex_of("swap|%s|%s|%d" % [str(l), str(g), int(p)], func() -> KitBuf: return KitCard.swap_panel(l, g, p))
+		var panel := KitArt.tex_of("swap|%s|%s" % [str(l), str(g)], func() -> KitBuf: return KitCard.swap_panel(l, g))
 		var y := clampf(KitTower.unit_y(sel) - 6.0, view.position.y + 4.0, view.end.y - 72.0)
 		draw_texture(panel, Vector2(view.position.x + 8, y))
 		# The pointer from the panel to the chosen bay.

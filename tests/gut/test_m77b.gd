@@ -76,23 +76,6 @@ func test_every_module_icon_is_centred_in_its_window() -> void:
 		assert_lte(box.end.y, 15, "%s: off the window's shaded bottom row" % id)
 
 
-func test_the_evolved_tab_shows_the_whole_word() -> void:
-	# Fails before M77b: the 9 px tab drew the 7 px letters at -1, cutting their top row.
-	var tab := KitForge.evolved_tab()
-	var word := KitArt.text_buf("EVOLVED", KitArt.ink())
-	var ink := KitArt.ink()
-	var lime := KitArt.c("lime", 4)
-	for y in word.h:
-		for x in word.w:
-			if word.filled(x, y):
-				assert_true(x + 2 < tab.w - 1 and y + 2 >= 1 and y + 2 < tab.h - 1, "letter px %d,%d inside the border" % [x, y])
-	# One px of lime between the border and the letters, top and bottom.
-	for x in range(1, tab.w - 1):
-		assert_eq(tab.img.get_pixel(x, 1), lime, "row 1 is the tab's lime (x %d)" % x)
-		assert_eq(tab.img.get_pixel(x, tab.h - 2), lime, "the row over the bottom border too (x %d)" % x)
-	assert_eq(tab.img.get_pixel(0, 0), ink)
-
-
 func test_the_evolve_widget_word_sits_in_its_plate_not_across_the_bar() -> void:
 	# Fails before M77b: the white "EVO" was drawn across the 3 px rank bar.
 	var g := KitBuf.new(KitCard.WW, KitCard.WH)
@@ -168,9 +151,10 @@ func test_a_lone_beat_starts_at_once() -> void:
 func test_an_ejected_evolve_takes_its_tab() -> void:
 	# Fails before M77b: the tab stayed on the widget after the eject. (M77d: the generic FORGE
 	# heart is gone; an evolved Level-up gives a heart a level instead, test_m77d.)
+	# M78a: Evolve evolves the chip right below it (bay 0 over bay 1; re-slotted, it takes bay 0 again).
 	await _boot()
-	_slot("level_up", CardModule.OVERCLOCKED)
 	_slot("evolve", CardModule.OVERCLOCKED)
+	_slot("level_up", CardModule.OVERCLOCKED)
 	await wait_physics_frames(2)
 	assert_true(game.card.module("level_up").has_meta(&"card_evolved"))
 	game.card.eject(game.card.find("evolve"))

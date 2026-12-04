@@ -257,10 +257,10 @@ func test_slow_motion_pitches_sounds_down_and_gives_the_pitch_back() -> void:
 	_dp(&"gem_xp", 0.0)
 	assert_lt(game.sound.last_pitch, 0.8, "everything is pitched down")
 	assert_almost_eq(game.sound.last_pitch, Sound.pitch_for(Tuning.card_slow_factor), 0.02)
-	# A kill refills the meter (the TIME pair): a tick.
+	# A kill refills the meter (M78a: BULLET TIME): a tick.
 	m.set(&"meter", 0.4)
 	await _frames(1)
-	m.set(&"meter", 0.4 + Tuning.card_pair_time_refund)
+	m.set(&"meter", 0.4 + Tuning.card_combo_bullet_refund)
 	await wait_process_frames(2)
 	assert_eq(_n(&"time_tick"), 1)
 	m.set(&"held", false)
@@ -393,7 +393,7 @@ func test_the_install_is_scored_beat_by_beat_and_its_chord_is_the_tags() -> void
 	assert_eq(_n(&"inst_build"), 3)
 	assert_eq(_n(&"inst_sweep"), 1)
 	assert_eq(_n(&"inst_done_loot"), 1, "the Booster is LOOT")
-	assert_eq(_n(&"pair_link"), 0)
+	assert_eq(_n(&"link_click"), 0)
 	var at := game.sound.played.find(&"inst_fly")
 	assert_lt(at, game.sound.played.find(&"inst_seat"), "in order")
 	assert_lt(game.sound.played.find(&"inst_seat"), game.sound.played.find(&"inst_sweep"))
@@ -408,7 +408,8 @@ func test_the_install_is_scored_beat_by_beat_and_its_chord_is_the_tags() -> void
 		for b: StringName in seen:
 			if a != b:
 				assert_ne((game.sound.streams[a] as AudioStreamWAV).data, (game.sound.streams[b] as AudioStreamWAV).data)
-	# Two TIME modules link: the zip and the stamp. reduce_flashing: the short install keeps its chord.
+	# M78a: Slow motion and Anticipation in touching bays link: the relay click (the tag pairs' zip
+	# and stamp are gone). reduce_flashing: the short install keeps its chord.
 	game.card.slot_in("slow_motion")
 	await _tower(Tower.IN_TIME + 0.2)
 	assert_eq(_n(&"inst_done_time"), 1)
@@ -422,8 +423,8 @@ func test_the_install_is_scored_beat_by_beat_and_its_chord_is_the_tags() -> void
 	await _frames(2)
 	game.card.slot_in("anticipation")
 	await _tower(Tower.IN_TIME + Tower.OUT_TIME + 0.3)
-	assert_eq(_n(&"pair_link"), 1)
-	assert_eq(_n(&"pair_stamp"), 1)
+	assert_eq(_n(&"link_click"), 2, "BULLET TIME seated twice (Anticipation slotted again)")
+	assert_eq(_n(&"link_pop"), 1, "and popped off once (its eject)")
 	for i in game.card.slots.size():
 		game.card.eject(i)
 	await _tower(Tower.OUT_TIME + 0.1)
@@ -823,6 +824,24 @@ func test_the_volume_keys_turn_the_master_bus_and_m_mutes() -> void:
 	game._unhandled_input(_key(KEY_M))
 	assert_almost_eq(AudioBuses.volume(&"Master"), 0.6, 0.01, "and gives it back")
 	AudioBuses.set_volume(&"Master", before)
+
+
+## M78a: the drag-swap. A unit lifted (a soft pick-up), dropped on another bay (the units seat).
+func test_the_drag_swap_is_heard() -> void:
+	await _boot()
+	await _kill_all()
+	game.card.slot_in("slow_motion", 0)
+	game.card.slot_in("booster", 1)
+	game.tower.time_shift += 5000
+	await _frames(3)
+	assert_true(game.grab(0, game.tower.bay_chip_at(0)))
+	await _frames(2)
+	assert_eq(_n(&"unit_lift"), 1)
+	game.drag_to(game.tower.bay_chip_at(1))
+	game.drop(game.tower.bay_chip_at(1))
+	await _frames(2)
+	assert_eq(_n(&"unit_drop"), 1)
+	assert_eq(game.card.ids(), ["booster", "slow_motion", "", ""] as Array[String])
 
 
 func test_zz_every_key_was_reached_by_a_moment() -> void:

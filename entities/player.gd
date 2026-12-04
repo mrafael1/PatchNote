@@ -155,6 +155,11 @@ func is_bot() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	# M78c: classic bullet time: the player's own time (1.0 exactly unless slow motion runs).
+	var rate := RunState.player_rate()
+	mover.time_mult = rate
+	loadout.time_mult = rate
+	delta *= rate
 	mover.speed = Tuning.player_speed * RunState.rules.player_speed_mult * speed_mult
 	mover.accel = Tuning.player_accel * traction_mult
 	mover.friction = Tuning.player_friction * traction_mult

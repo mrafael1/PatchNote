@@ -298,19 +298,26 @@ func test_teleport_blinks_stops_before_walls_and_blasts_where_it_left() -> void:
 	assert_eq(kit.ring, &"dash")
 
 
-func test_the_dash_key_has_one_owner_the_module_slotted_last() -> void:
+func test_the_dash_key_has_one_owner_the_module_highest_on_the_tower() -> void:
+	# M78a (v16): the dash module highest on the tower owns the key (M73: the one slotted last).
 	await _boot()
 	_slot1("slow_motion")
 	var slow := game.card.module("slow_motion")
 	assert_eq(game.card.dash_owner(), slow)
 	_slot1("teleport")
 	var tele := game.card.module("teleport")
-	assert_eq(game.card.dash_owner(), tele, "the newer one owns the key")
+	assert_eq(game.card.dash_owner(), slow, "the higher one owns the key")
+	tele.set(&"pressed", true)
+	await wait_physics_frames(2)
+	assert_eq(int(tele.get(&"used")), 0, "a sleeping Teleport does not blink")
+	assert_true(bool(tele.widget_state()["asleep"]))
+	assert_false(bool(slow.widget_state()["asleep"]))
+	assert_true(game.card.move(1, 0), "Teleport goes on top")
+	assert_eq(game.card.dash_owner(), tele)
 	slow.set(&"held", true)
 	await wait_physics_frames(4)
-	assert_false(bool(slow.get(&"active")), "the older one sleeps")
+	assert_false(bool(slow.get(&"active")), "the lower one sleeps")
 	assert_true(bool(slow.widget_state()["asleep"]))
-	assert_false(bool(tele.widget_state()["asleep"]))
 	await wait_process_frames(2)
 	assert_eq((game.player.get_node(^"Kit") as KitActor).ring, &"blink")
 	game.card.eject(game.card.find("teleport"))
@@ -319,17 +326,7 @@ func test_the_dash_key_has_one_owner_the_module_slotted_last() -> void:
 	await wait_physics_frames(4)
 	assert_true(bool(slow.get(&"active")), "and it wakes")
 	slow.set(&"held", false)
-	# The other order: Slow motion slotted last owns it.
-	_slot1("teleport")
 	game.card.eject(game.card.find("slow_motion"))
-	_slot1("slow_motion")
-	tele = game.card.module("teleport")
-	assert_eq(game.card.dash_owner().id, "slow_motion")
-	tele.set(&"pressed", true)
-	await wait_physics_frames(2)
-	assert_eq(int(tele.get(&"used")), 0, "a sleeping Teleport does not blink")
-	game.card.eject(game.card.find("slow_motion"))
-	game.card.eject(game.card.find("teleport"))
 	assert_null(game.card.dash_owner())
 	assert_false(bool(game.player.get(&"dash_locked")))
 
@@ -748,7 +745,7 @@ func test_the_offers_the_dev_key_and_the_boot_flag_can_deal_all_thirteen() -> vo
 	for id in KitMods.IDS.slice(4):
 		assert_true(_slot1(id), id)
 	await wait_process_frames(3)
-	assert_eq(game.card.pairs().size(), 1, "Swarm and Timer are both RISK: the rail links them")
+	assert_eq(game.card.combos(), [], "M78a: Swarm and Timer are both RISK, but tags are colours only")
 
 
 # --- the stage chain ---------------------------------------------------------------------------

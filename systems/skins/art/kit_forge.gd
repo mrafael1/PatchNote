@@ -184,17 +184,6 @@ static func evo_pip() -> KitBuf:
 	return g
 
 
-## The "EVOLVED" tab an evolved module's widget wears (Evolve overclocked): lime on ink.
-## M77b: 11 px tall with the 7 px letters one px clear of the ink edge (at 9 px the word's top
-## row was cut off and its strokes ran into the border).
-static func evolved_tab() -> KitBuf:
-	var t := KitArt.text_buf("EVOLVED", KitArt.ink())
-	var g := KitBuf.new(t.w + 4, 11)
-	g.rect(0, 0, g.w, 11, KitArt.ink()).rect(1, 1, g.w - 2, 9, KitArt.c("lime", 4))
-	g.blit(t, 2, 2)
-	return g
-
-
 ## The widget's state `u` (0..1) through its one install sweep.
 static func sweep(id: String, s: Dictionary, u: float) -> Dictionary:
 	var o := s.duplicate()

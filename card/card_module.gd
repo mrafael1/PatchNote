@@ -11,7 +11,7 @@ var tag := ""
 var title := ""
 var game: CardGame          ## the run it is slotted in
 var slot := -1              ## its bay, 0..3 (-1: not slotted)
-var seq := 0                ## M73: the order it was slotted in (GameCard.dash_owner)
+var seq := 0                ## M73: the order it was slotted in (M78a: the hooks' order, GameCard.each)
 ## M74 (owner 2026-12-03): its state: PROTOTYPE as found, offered or sold, "1.0" after one
 ## upgrade, OVERCLOCKED after two. It lives on the module and survives an eject (the chip on
 ## the floor keeps it: GameCard.out_state, CardGame.dropped).
@@ -42,6 +42,12 @@ func on_slot() -> void:
 
 
 func on_eject() -> void:
+	pass
+
+
+## M78a: the player moved units between bays (GameCard.move; `slot` is this module's bay now,
+## maybe a new one). Every slotted module hears it. Not an eject: everything it holds stays.
+func on_moved() -> void:
 	pass
 
 
@@ -89,7 +95,7 @@ func on_shot_hit(_shot: Node, _target: Node, _pos: Vector2) -> void:
 
 
 ## M75: a hit is about to land on the player: true stops it whole (Flask's shield, Bank's
-## Ranter). Asked in slot order; the first that takes it ends the question.
+## Ranter). Asked in slot-in order (M78a); the first that takes it ends the question.
 func guard_hit(_info: DamageInfo) -> bool:
 	return false
 
@@ -109,8 +115,9 @@ func widget_state() -> Dictionary:
 	return {}
 
 
-## M77d: Evolve overclocked evolved this module (its widget wears the EVOLVED tab, Tower reads
-## the meta): it gains its own extra (each module's on_evolved and the code that asks evolved()).
+## M77d: Evolve overclocked evolved this module (M78a: its widget wears the lime corner fold,
+## Tower reads the meta): it gains its own extra (each module's on_evolved and the code that
+## asks evolved()).
 func evolved() -> bool:
 	return has_meta(&"card_evolved")
 

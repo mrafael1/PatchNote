@@ -47,6 +47,11 @@ func _ready() -> void:
 	game.panels.replaced.connect(func(slot: int) -> void: play(&"pick_take" if slot >= 0 else &"pick_skip"))
 	game.panels.cancelled.connect(func() -> void: play(&"swap_cancel"))
 	game.terminal.deployed.connect(func() -> void: play(&"term_deploy", 0.0))
+	# M78a: the couplers and the drag-swap.
+	game.tower.linked.connect(func(_g: int) -> void: play(&"link_click", 0.0))
+	game.tower.unlinked.connect(func(_g: int) -> void: play(&"link_pop"))
+	game.card.moved.connect(func(_a: int, _b: int) -> void: play(&"unit_drop"))
+	game.tower.reinstalled.connect(_score)   # M78a.1: a swap's landing plays the install's score
 	play(&"run_start", 0.0)
 	_watch(true)
 
@@ -120,6 +125,12 @@ func bit_pitch() -> float:
 
 func _on_slotted(index: int, id: String) -> void:
 	play(&"chip_take")
+	_score(index, id)
+
+
+## The install's score for bay `index` (a slot's, or M78a.1 a swap's landing), beat by beat on
+## the tower's clock.
+func _score(index: int, id: String) -> void:
 	var plain := SaveGame.reduce_flashing()
 	var done := StringName("inst_done_" + CardModules.tag_of(id).to_lower())
 	if plain:
@@ -132,10 +143,6 @@ func _on_slotted(index: int, id: String) -> void:
 		_beats.append([index, at, &"inst_build", 1.0])
 	_beats.append([index, Tower.SWEEP_AT, &"inst_sweep", 1.0])
 	_beats.append([index, Tower.IN_TIME, done, 1.0])
-	for p: Array in game.card.pairs():
-		if int(p[0]) == index or int(p[1]) == index:
-			_beats.append([index, Tower.PAIR_AT, &"pair_link", 1.0])
-			_beats.append([index, Tower.TAB_AT, &"pair_stamp", 1.0])
 
 
 func _on_picked(index: int) -> void:
@@ -252,7 +259,7 @@ func _time() -> void:
 	var meter := float(slow.get(&"meter")) if slow != null else 1.0
 	var had := float(_prev.get("meter", meter))
 	_prev["meter"] = meter
-	if on and meter - had >= Tuning.card_pair_time_refund * 0.5:
+	if on and meter - had >= Tuning.card_combo_bullet_refund * 0.5:
 		play(&"time_tick")
 
 
@@ -275,6 +282,8 @@ func _modules() -> void:
 	var offered := not game.offer.is_empty() and String(game.offer.get("flavour", "")) not in ["terminal", "drop"]
 	if _rose("offer", offered):
 		play(&"offer_hop")
+	if _rose("lift", not game.held.is_empty()):
+		play(&"unit_lift")   # M78a
 	var cap := game.offer_view.cap_shown() or (is_instance_valid(game.station) and game.station.cap_shown())
 	var landed := 0
 	for v in game._drop_views:

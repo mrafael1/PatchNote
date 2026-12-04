@@ -13,6 +13,9 @@ extends CardModule
 ## M77e (owner playtest 2026-12-04): the prototype fills in 3 s (was 4); every draw shot shows a
 ## small "x2" over the player that drains like a fluid (CardGame.draw_mark; overclocked: as long
 ## as the rush).
+## M78b DEAD-EYE (Slow motion in a touching bay): a draw shot fired while slow motion runs splits
+## to the Tuning.card_deadeye_targets nearest enemies (the shot turns to the nearest, copies of it
+## fly at the next ones). The spark runs from this module to Slow motion. No RNG.
 
 var draws := 0               ## draw shots fired
 var rushes := 0              ## overclocked: rushes started
@@ -24,6 +27,8 @@ var _seen := {}              ## Weapon -> its shot count at the last tick
 var _fired_at := -100.0      ## game seconds: the gun in hand last fired
 var _armed_frame := -1       ## the physics frame the draw shot fires in (its pellets all count)
 var _drawn: Weapon
+var splits := 0              ## M78b DEAD-EYE: draw shots split
+var _split_frame := -1
 
 
 func on_slot() -> void:
@@ -70,6 +75,7 @@ func ring() -> float:
 func tick(delta: float) -> void:
 	if not is_instance_valid(game.player):
 		return
+	delta *= RunState.player_rate()   # M78c: the rings and the rush run on the player's time
 	var lo := game.loadout()
 	var w := lo.current()
 	if w != null:
@@ -127,8 +133,54 @@ func on_shot(shot: Node2D) -> void:
 	shot.set_meta(&"card_draw", true)
 	if state >= ONE:
 		shot.set(&"pierce_left", 99)
+	if _split_frame != _armed_frame and dead_eye():
+		_split_frame = _armed_frame
+		split(shot)
 	# Every pellet of this shot is a draw shot; the module disarms after the frame.
 	_finish.call_deferred()
+
+
+## M78b: DEAD-EYE is formed and Slow motion runs now.
+func dead_eye() -> bool:
+	var slow := game.card.module("slow_motion")
+	return game.card.has_combo(CardCombos.DEAD_EYE) and slow != null and bool(slow.get(&"active"))
+
+
+## M78b DEAD-EYE: draw shot `shot` (not in the tree yet: its position is the world layer's) turns
+## to the nearest enemy and copies of it fly at the next nearest, up to card_deadeye_targets.
+## Returns the copies made.
+func split(shot: Node2D) -> int:
+	var origin := game.world.to_global(shot.position) if is_instance_valid(game.world) else shot.position
+	var foes: Array = []
+	for e in game.get_tree().get_nodes_in_group(&"enemy"):
+		var n := e as Node2D
+		if n != null and not n.is_queued_for_deletion():
+			foes.append([origin.distance_to(n.global_position), n])
+	foes.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	if foes.is_empty():
+		return 0
+	var v: Variant = shot.get(&"velocity")
+	var speed := (v as Vector2).length() if v is Vector2 else 900.0
+	var made := 0
+	for i in mini(foes.size(), maxi(1, Tuning.card_deadeye_targets)):
+		var dir := ((foes[i][1] as Node2D).global_position - origin).normalized()
+		if dir == Vector2.ZERO:
+			continue
+		if i == 0:
+			shot.set(&"velocity", dir * speed)
+			shot.rotation = dir.angle()
+			continue
+		var copy := RunState.spawn(Shooter.PROJECTILE, shot.position, {&"kind": &"player_projectile", &"faction": &"player",
+			&"velocity": dir * speed, &"damage": shot.get(&"damage"), &"size": shot.get(&"size"), &"pierce_left": shot.get(&"pierce_left"),
+			&"weapon_id": shot.get(&"weapon_id"), &"source_patch": shot.get(&"source_patch"), &"draw_shot": true})
+		if copy != null:
+			for key: StringName in [&"card_big", &"card_grace", &"card_draw"]:
+				if shot.has_meta(key):
+					copy.set_meta(key, shot.get_meta(key))
+			made += 1
+	splits += 1
+	game.combo_fired(CardCombos.DEAD_EYE, id)
+	return made
 
 
 func _finish() -> void:

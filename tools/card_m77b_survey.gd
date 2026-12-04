@@ -83,7 +83,6 @@ func _beats() -> void:
 	parts.append(load("res://card/level_beat.gd").word_buf("EVOLVED", "lime"))
 	parts.append((ka.text_buf("+77", ka.c("gold", 4), false, null, ka.c("orange", 1)) as Object).call(&"outlined", ka.ink()))
 	parts.append(km.par_tag("0:13", "won"))
-	parts.append(kf.evolved_tab())
 	parts.append(kf.fuse_prompt("bit_gun", "G", true))
 	for p: Object in parts:
 		img.blend_rect(p.get(&"img"), Rect2i(0, 0, p.get(&"w"), p.get(&"h")), Vector2i(x, 8))

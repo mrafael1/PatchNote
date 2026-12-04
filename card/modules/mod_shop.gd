@@ -516,6 +516,16 @@ func mouse(event: InputEvent, ui: Vector2, at: Vector2) -> bool:
 	return true
 
 
+## M78a: a chip drag from the tower is called off (it was dropped on another bay: the drag-swap's).
+func drop_drag() -> void:
+	if dragging.is_empty() or not dragging.has("bay"):
+		return
+	dragging = {}
+	game.tower.hold_bay = -1
+	if is_instance_valid(stalls):
+		stalls.queue_redraw()
+
+
 ## M75b: the weapon card under a tower point (-1: none).
 func _card_at(ui: Vector2) -> int:
 	for i in mini(game.tower.card_count(), game.loadout().slots.size()):

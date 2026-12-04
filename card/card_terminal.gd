@@ -797,8 +797,8 @@ func _draw_socket(plain: bool, k: int) -> void:
 ## top-left on the art frame): the chip under the mouse, a gold trail from its bay and a mint
 ## line toward the socket.
 func draw_top(node: Node2D) -> void:
-	if dragging.is_empty() or game == null:
-		return
+	if dragging.is_empty() or game == null or bool(game.tower.lift.get("shown", false)):
+		return   # M78a: over the tower the held unit itself shows (the drag-swap)
 	var id := String(dragging["id"])
 	var st := int(dragging["state"])
 	var at: Vector2 = dragging["at"]

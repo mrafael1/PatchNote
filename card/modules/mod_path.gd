@@ -16,8 +16,13 @@ extends CardModule
 ## (Tuning.card_path_weights; a card other than FIGHT shows once a hand).
 ## Luck: with Lucky 7 the hand is a CardGame.luck_roll (a hand's worth is its cards' richness:
 ## FIGHT 0, CACHE and RESTORE 2, ELITE 3 while the key card is unfound, else 2; the dud is a hand
-## of fights, the jackpot the richest hand). With the Booster and no Lucky 7: the better of two
-## hands. Richer cards, fewer plain fights.
+## of fights, the jackpot the richest hand). M78a CARD COUNTING (the Booster in a touching bay)
+## and no Lucky 7: the better of two hands (the spark runs from the Booster to this module).
+## Richer cards, fewer plain fights.
+## M78b ROULETTE ROUTE (Gold in a touching bay): the hand's last card is a SPIN card; taking it
+## lets Gold's reel pick what the room becomes (FIGHT / CACHE / ELITE / RESTORE at
+## Tuning.card_roulette_weights, a CardGame.luck_roll on RunState.loot_rng: Lucky 7 helps), Gold's
+## widget spins to it (skull, coin, seven, heart) and the spark runs from Gold to this module.
 ## States: PROTOTYPE two cards; 1.0 three; OVERCLOCKED three, each with its exact reward, and
 ## one reroll a stage (R).
 ## Ejected: no route screen; the rooms dealt stay what they are (a cache waits for the module).
@@ -28,8 +33,10 @@ extends CardModule
 ## reward_mult). A small lime sign as the doubled bits drop.
 
 const CARDS: Array[String] = ["fight", "cache", StageRoom.ELITE, "restore"]
-const KINDS := {"fight": "normal", "cache": "cache", StageRoom.ELITE: StageRoom.ELITE, "restore": "fountain"}
-const NAMES := {"fight": "FIGHT", "cache": "CACHE", StageRoom.ELITE: "ELITE", "restore": "RESTORE"}
+const KINDS := {"fight": "normal", "cache": "cache", StageRoom.ELITE: StageRoom.ELITE, "restore": "fountain", "spin": "spin"}
+const NAMES := {"fight": "FIGHT", "cache": "CACHE", StageRoom.ELITE: "ELITE", "restore": "RESTORE", "spin": "SPIN"}
+## M78b ROULETTE ROUTE: the symbol Gold's reel shows for the room it picked.
+const SPIN_SYM := {"fight": 4, "cache": 0, StageRoom.ELITE: 1, "restore": 3}
 
 var opened := 0              ## route screens opened
 var dealt := 0               ## rooms dealt (the run)
@@ -38,6 +45,8 @@ var rerolls := 0
 var lucky := 0               ## hands made richer by the Booster's draw
 var caches_opened := 0
 var doubled := 0             ## M77d: bits the evolution added in dealt rooms
+var spun := 0                ## M78b ROULETTE ROUTE: SPIN cards taken
+var last_spin := ""          ## ...and the room the reel picked last
 var hand: Array[String] = [] ## the hand shown (or the last one)
 var pick := -1               ## the card taken from it (-1: none yet)
 var _dangers: Array = []     ## the hand's danger bars (the widget)
@@ -92,13 +101,17 @@ func draw_hand(to: int) -> Array[String]:
 	for i in n:
 		dud.append("fight")
 	var got: Array
-	if game.card.module("lucky_7") == null and game.card.module("booster") != null:
+	if game.card.module("lucky_7") == null and game.card.has_combo(CardCombos.CARD_COUNTING):
 		var a := _roll(RunState.pick_rng, n)
 		var b := _roll(RunState.pick_rng, n)
 		got = b if worth(b) > worth(a) else a
 		lucky += int(worth(b) > worth(a))
+		game.combo_fired(CardCombos.CARD_COUNTING, "booster")
 	else:
 		got = game.luck_roll(RunState.pick_rng, roll, score, jackpot, dud)
+	if game.card.has_combo(CardCombos.ROULETTE_ROUTE) and not got.is_empty():
+		got = got.duplicate()
+		got[got.size() - 1] = "spin"   # M78b: the last card is the reel's
 	hand.assign(got)
 	pick = -1
 	_memo()["to"] = to
@@ -146,6 +159,8 @@ func card_info(c: String, to: int) -> Dictionary:
 	var n := r.spawns.size()
 	var v := {"card": c, "kind": KINDS[c], "name": NAMES[c], "exact": state >= OVERCLOCKED}
 	match c:
+		"spin":
+			v.merge({"danger": 0, "safe": false, "reward": "spin", "amount": 0, "exact": false})
 		"fight":
 			v.merge({"danger": StageRoom.danger_for(n, StageRoom.NORMAL), "safe": n == 0, "reward": "bits", "amount": n * Tuning.card_bits_per_kill})
 		"cache":
@@ -187,19 +202,50 @@ func route_opened(to: int) -> void:
 	for c in hand:
 		if c == StageRoom.ELITE or c == "restore":
 			game.room_view.queue_variant(r, KINDS[c])
+		elif c == "spin":
+			for k: String in [StageRoom.ELITE, "restore"]:
+				game.room_view.queue_variant(r, KINDS[k])
 
 
 ## True when room `to` can become card `c` at once (its new art, if it needs one, is baked).
 func room_ready(to: int, c: String) -> bool:
+	if c == "spin":   # M78b: the reel may pick either room that needs its art
+		return room_ready(to, StageRoom.ELITE) and room_ready(to, "restore")
 	if c != StageRoom.ELITE and c != "restore":
 		return true
 	return game.room_view.variant_ready(to, KINDS[c]) or game.room_view.baked(to) and game.stage.rooms[to].kind == KINDS[c]
 
 
-## Room `to` becomes card `c` (the route screen's GO).
+## M78b ROULETTE ROUTE: the reel picks a room card (a luck draw on RunState.loot_rng).
+func spin_room() -> String:
+	var w := Tuning.card_roulette_weights
+	var roll := func(rng: RandomNumberGenerator) -> String:
+		var total := 0
+		for x in w:
+			total += x
+		var r := rng.randi_range(0, maxi(1, total) - 1)
+		for j in CARDS.size():
+			if r < w[j]:
+				return CARDS[j]
+			r -= w[j]
+		return CARDS[0]
+	var score := func(v: Variant) -> float: return worth([v])
+	var jackpot := StageRoom.ELITE if game.key == &"none" else "cache"
+	return String(game.luck_roll(RunState.loot_rng, roll, score, jackpot, "fight"))
+
+
+## Room `to` becomes card `c` (the route screen's GO). M78b: a SPIN card becomes what the reel picks.
 func deal(to: int, c: String) -> void:
 	var r := game.stage.rooms[to]
 	pick = hand.find(c)
+	if c == "spin":
+		c = spin_room()
+		spun += 1
+		last_spin = c
+		var gold := game.card.module("gold")
+		if gold != null:
+			gold.call(&"show_sym", int(SPIN_SYM[c]))
+		game.combo_fired(CardCombos.ROULETTE_ROUTE, "gold")
 	(_memo()["dealt"] as Dictionary)[to] = c
 	dealt += 1
 	match c:
