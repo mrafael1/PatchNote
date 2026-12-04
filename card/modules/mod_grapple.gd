@@ -5,6 +5,14 @@ extends CardModule
 ## a hook that hits a wall pulls the player to it instead (GrappleHook, "zip"). A cooldown, shown on the ring under the player and on the widget.
 ## M78a FISHING BOT (Auto-fire in a touching bay): the hook throws itself at the nearest enemy in
 ## reach every Tuning.card_hook_auto_s (the spark runs from Auto-fire to this module).
+## M80 (owner picks 2026-12-04): IDENTITY THEFT (Champion in a touching bay): the hook that bites a
+## champion pulls its crown off (Champion.steal: it becomes a common enemy the hook then pulls, the
+## crown sits on the player's head). YEET (Crates in a touching bay): a hook that meets a crate
+## throws it along the pull (Crates.yeet), back the way the hook came; it breaks on the first enemy
+## it meets. Grapple has two neighbours at most, so it is in two of its three combos at once
+## (FISHING BOT, IDENTITY THEFT, YEET); they never compete: the auto-throw is just a throw, and
+## every hook (thrown by the key or by Auto-fire, a chain leg too) steals and throws the same way.
+## The spark runs from this module to the partner.
 ## Ejected: the dash is back; a hook in flight finishes.
 ## States: PROTOTYPE hurt and pull; 1.0 the pulled enemy is also stunned Tuning.card_hook_stun_s;
 ## OVERCLOCKED the hook then jumps to a second enemy within Tuning.card_hook_chain.
@@ -21,6 +29,8 @@ var zips := 0                ## M75b: the player pulled to a wall
 var stuns := 0
 var auto_throws := 0
 var blasts := 0              ## M77d: pulled enemies that exploded (evolved)
+var thefts := 0               ## M80 IDENTITY THEFT: crowns the hook pulled off
+var yeets := 0                ## M80 YEET: crates the hook threw
 var pressed := false         ## a test or a tool presses it; play reads the dash action
 var hook: GrappleHook
 var _auto_left := 0.0
@@ -103,6 +113,29 @@ func _nearest() -> Node2D:
 			best_d = d
 			best = foe
 	return best
+
+
+## M80: the hook bit `foe` (before its damage). IDENTITY THEFT: a champion's crown comes off.
+func caught(foe: Node) -> void:
+	if not game.card.has_combo(CardCombos.IDENTITY_THEFT):
+		return
+	var champ := game.card.module("champion")
+	if champ != null and bool(champ.call(&"steal", foe)):
+		thefts += 1
+		game.combo_fired(CardCombos.IDENTITY_THEFT, id)
+
+
+## M80 YEET: the hook flying along `dir` met crate `crate`: it is thrown back along the pull.
+## False (the hook treats it as a wall) when YEET is not formed.
+func grab_crate(crate: Node, dir: Vector2) -> bool:
+	var crates := game.card.module("crates")
+	if crates == null or not game.card.has_combo(CardCombos.YEET):
+		return false
+	if not bool(crates.call(&"yeet", crate, -dir)):
+		return false
+	yeets += 1
+	game.combo_fired(CardCombos.YEET, id)
+	return true
 
 
 ## M77d: the hook brought `foe` to the player: evolved, it explodes (enemies only).

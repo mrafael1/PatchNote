@@ -1,4 +1,16 @@
-# Next playtest: M79b, Stage 2's WARDEN and DEFRAG (PLAN 6.114)
+# Next playtest: M80, five more combos (PLAN 0.17, 6.117)
+
+Each line sets up one combo on touching bays (clear the room first to drag chips; **F2** upgrades a module as before):
+
+- **IDENTITY THEFT** (Grapple + Champion): `godot --path . -- --inert-save --modules=grapple:0,champion:0`. Hook a champion (the dash key): its crown comes off onto your head and it becomes a common enemy. Your next hit knocks the crown off instead of costing a heart, and the bounty pays; clear the room with it on and it pays too.
+- **YEET** (Grapple + Crates): `godot --path . -- --inert-save --modules=grapple:0,crates:0`. Hook a crate: it flies back along the pull, past you, and breaks on the first enemy it meets, hurting it; its loot spills there.
+- **PAY TO WIN** (Bank + Shop): `godot --path . -- --inert-save --modules=bank:0,shop:0`. In the shop room, buy with too few bits: it sells anyway. The piggy turns red and grumpy and a red bar on the Bank shows the debt (40 bits at most). The bits you pick up pay it back before anything goes into the bank.
+- **HIGH NOON** (Quick-draw + Timer): `godot --path . -- --inert-save --modules=quick_draw:0,timer:0`. With two guns (the armory, a drop), enter a fight: for the first 3 s the holstered gun's ring is full, so switch to fire a draw shot. Each kill by a draw shot adds 1 s to the par.
+- **PANIC ROOM** (Locked room + Booster): `godot --path . -- --inert-save --modules=locked_room:0,booster:0`. Clear a sealed room and open its cache (E): a pack rises from it onto the Booster's stack (F opens it).
+
+One-liners (PLAN 9, M80): PANIC ROOM at any state: right? The crate thrown back toward you: right way? Every bit you gain repays the debt: right? 40 bits of credit: right? The ring full for all 3 s: right?
+
+# Also in this playtest: M79b, Stage 2's WARDEN and DEFRAG (PLAN 6.114)
 
 Straight in: `godot --path . -- --inert-save --stage=2 --room=elite` (the Warden) or `godot --path . -- --inert-save --stage=2 --room=boss` (DEFRAG).
 

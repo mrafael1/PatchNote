@@ -43,7 +43,7 @@ func on_eject() -> void:
 	_fizzle_all()
 
 
-## One more pack on the stack (the gauge filled; the overclocked Locked room's cache).
+## One more pack on the stack (the gauge filled; M80 PANIC ROOM: the Locked room's cache).
 func add_pack() -> void:
 	packs = mini(packs + 1, Tuning.card_pack_stack)
 
