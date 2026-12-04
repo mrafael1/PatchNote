@@ -338,6 +338,14 @@ var card_step_turns := 3              # ...free turns a level gives: an action t
 var card_step_turn_s := 0.5           # ...for this many real seconds of acting
 var card_step_turns_cap := 9          # ...free turns kept at most
 var card_house_match_mult := 3        # HOUSE EDGE (the full card: STEP MODE's three and Gold): three of a kind pay this times the line
+# M80 (PLAN 0.17, owner picks 2026-12-04): five more combos. First guesses, to tune by play.
+var card_yeet_speed := 1100.0         # YEET (Grapple touching Crates): a hooked crate flies along the pull this fast (world px a second)...
+var card_yeet_range := 8.0 * TILE     # ...this far at most (then it breaks where it is)...
+var card_yeet_damage := 3.0           # ...and the first enemy it meets takes this (the crate breaks on it)
+var card_credit_limit := 40           # PAY TO WIN (Bank touching Shop): the Shop sells on credit up to this many bits of debt
+var card_noon_s := 3.0                # HIGH NOON (Quick-draw touching Timer): a fight room's first seconds, the holstered ring kept full...
+var card_noon_par_s := 1.0            # ...and each draw-shot kill adds this many seconds to the par
+var card_panic_packs := 1             # PANIC ROOM (Locked room touching Booster): packs the sealed room's cache adds to the Booster's stack
 # M73: the second batch of modules (all first guesses, untuned) and the stage chain.
 var card_stages := 3                 # stages in a run (M79a: stage 2 is THE HEAP; M81a: 3 is THE KERNEL)
 # M79a (v15 stages_design.md 3, owner 2026-12-04): stage 2, THE HEAP. First guesses, to tune by play.
@@ -429,11 +437,12 @@ var heap_defrag_lit_hits := 6         # hits on the lit block move the light one
 var heap_defrag_open_s := 2.0         # the head opens this long when the light reaches the tail...
 var heap_defrag_open_mult := 2.0      # ...and takes this much damage
 var heap_defrag_speed := 110.0        # the crawl
+var heap_defrag_accel := 420.0        # M79c: the crawl speeds up, slows and turns this fast (px/s^2: round corners, no stop-start)
 var heap_defrag_idle := 1.3           # seconds between two attacks (phase 1)
 var heap_defrag_volley_tell := 0.4    # the side volley's flank ticks
 var heap_defrag_wave_dt := 0.08       # ...a block after the other, head to tail
 var heap_defrag_bite_tell := 0.8      # the bite's LANE (x heap_tell)
-var heap_defrag_bite_speed := 760.0
+var heap_defrag_bite_speed := 760.0   # M79c: the strike eases out: it leaves at 4/3 of this, lands at 0 (2/3 on average)
 var heap_defrag_bite_reach := 560.0
 var heap_defrag_bite_live := 1.0      # the lane stays live while the body follows
 var heap_defrag_shift := 0.4          # a phase change (no damage)

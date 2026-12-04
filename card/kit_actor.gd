@@ -254,7 +254,15 @@ func _draw() -> void:
 		draw_texture_rect(tex, Rect2(at, size), false)
 	if armed and not KitGuns.behind(gun_index()):
 		_draw_gun()
-	if crown:
+	var top := at.y
+	if crown and mode == &"player":
+		# M80 IDENTITY THEFT: the stolen crown sits on the player's head (2 art px down over the
+		# hair, a px toward the facing side); the rounds row and the charge bar ride above it.
+		var ct := KitArt.tex("crown", 0)
+		var cs := ct.get_size() * PX
+		top = at.y - cs.y + 2.0 * PX
+		draw_texture_rect(ct, Rect2(Vector2(-roundf(cs.x / 2.0) + (-PX if _flip else PX), top), cs), false)
+	elif crown:
 		# M73: a champion's crown over its head, bobbing with the kit's clock.
 		var ct := KitArt.tex("crown", 0)
 		var cs := ct.get_size() * PX
@@ -293,9 +301,9 @@ func _draw() -> void:
 		if gk < 3 and not SaveGame.reduce_flashing():
 			draw_texture_rect(KitArt.tex("fx_glint", gk), Rect2(at + Vector2(size.x - 2.0 * PX, -3.0 * PX), Vector2(5, 5) * PX), false)
 	if mode == &"player" and ammo_max > 0:
-		_draw_ammo(at.y)
+		_draw_ammo(top)
 	if mode == &"player" and charge > 0.0:
-		_draw_charge(at.y - (9.0 * PX if ammo_max > 0 else 0.0))
+		_draw_charge(top - (9.0 * PX if ammo_max > 0 else 0.0))
 
 
 ## M77: the Overflow railgun's charge over the player's head: a bar filling in cyan, magenta

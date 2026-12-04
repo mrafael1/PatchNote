@@ -16,6 +16,11 @@ extends CardModule
 ## M77d EVOLVED (Evolve overclocked): each crate holds 2 buffs: whatever it holds, it also starts
 ## both buffs (feet and hands, as the state runs them: overclocked they stack); both icons rise
 ## and a small lime sign. Lucky 7 evolved: a crate's content is drawn twice and both are given.
+## M80 YEET (Grapple in a touching bay): the hook that meets a standing crate throws it (yeet: a
+## CrateThrow flies along the pull); it breaks on the first enemy it meets (hurting it), a wall or
+## the end of its range, and breaks as a shot crate does (break_at: the same loot_rng luck draw,
+## the same state rules), so its loot spills where it broke. Leaving the room or an eject while it
+## flies: it never broke (it stands again in its room).
 
 const KINDS: Array[String] = ["bits", "heart", "feet", "hands"]
 const ALL := "all"           ## the jackpot: bits, a heart and a buff
@@ -28,6 +33,9 @@ var buffs := 0               ## buffs given so far
 var buff := ""               ## the last buff still running ("" none)
 var seconds := 0             ## M77d: second contents Lucky 7 evolved gave
 var _nodes: Array[CardCrate] = []
+var _throws: Array[CrateThrow] = []   ## M80 YEET: crates in the air
+var thrown := 0              ## M80 YEET: crates thrown
+var thrown_hits := 0         ## ...that broke on an enemy
 var _open_until := -1.0
 var _left := {}              ## M74f: buff kind -> game seconds left
 var _total := {}             ## ...and the time it had when it last started or grew (the bar's full)
@@ -61,6 +69,11 @@ func _clear_nodes() -> void:
 		if is_instance_valid(n):
 			n.queue_free()
 	_nodes = []
+	for t in _throws:
+		if is_instance_valid(t):
+			t.done = true
+			t.queue_free()
+	_throws = []
 
 
 func _end_buffs() -> void:
@@ -235,19 +248,68 @@ func break_crate(n: CardCrate) -> void:
 	var list := crates_of(game.room())
 	if n.index < 0 or n.index >= list.size() or bool(list[n.index][3]):
 		return
-	list[n.index][3] = true
-	broken += 1
-	_open_until = RunState.real_time() + 0.6
-	var kind := String(list[n.index][2])
-	if kind == "":
-		kind = content(n.position)
-	if state == PROTOTYPE and (kind == "feet" or kind == "hands"):
-		kind = "bits"
-	list[n.index][2] = kind
-	last = kind
 	var at := n.position
 	_nodes.erase(n)
 	n.queue_free()
+	break_at(n.index, at)
+
+
+## M80 YEET: the hook throws standing crate `n` along `dir` (it leaves its tile at once; it breaks
+## where it lands). False when it is no crate of the room shown or broken already.
+func yeet(n: Node, dir: Vector2) -> bool:
+	var c := n as CardCrate
+	if c == null or not (c in _nodes) or dir == Vector2.ZERO:
+		return false
+	var list := crates_of(game.room())
+	if c.index < 0 or c.index >= list.size() or bool(list[c.index][3]):
+		return false
+	_nodes.erase(c)
+	if c.get_parent() != null:
+		c.get_parent().remove_child(c)   # out of the physics space now: the throw's ray never meets it
+	c.queue_free()
+	var t := CrateThrow.new()
+	t.name = "CrateThrow"
+	t.game = game
+	t.crates = self
+	t.index = c.index
+	t.dir = dir.normalized()
+	t.position = c.position
+	game.world.add_child(t)
+	_throws.append(t)
+	thrown += 1
+	return true
+
+
+## M80 YEET: the thrown crates in the air now.
+func in_air() -> Array[CrateThrow]:
+	var out: Array[CrateThrow] = []
+	for t in _throws:
+		if is_instance_valid(t) and not t.done:
+			out.append(t)
+	return out
+
+
+## Crate `index` of the room shown breaks at `at` and gives what it holds (the content drawn now,
+## a luck draw on loot_rng, as for a crate shot open). M80: a thrown crate breaks here too.
+func break_at(index: int, at: Vector2) -> void:
+	var list := crates_of(game.room())
+	if index < 0 or index >= list.size() or bool(list[index][3]):
+		return
+	for t in _throws.duplicate():
+		if is_instance_valid(t) and t.index == index:
+			_throws.erase(t)
+			if t.on_foe:
+				thrown_hits += 1
+	list[index][3] = true
+	broken += 1
+	_open_until = RunState.real_time() + 0.6
+	var kind := String(list[index][2])
+	if kind == "":
+		kind = content(at)
+	if state == PROTOTYPE and (kind == "feet" or kind == "hands"):
+		kind = "bits"
+	list[index][2] = kind
+	last = kind
 	_give(kind, at)
 	if game.luck_again(at):
 		# M77d: Lucky 7 evolved: the content is drawn a second time, and given too.

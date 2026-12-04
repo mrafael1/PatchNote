@@ -16,6 +16,15 @@ extends CardModule
 ## M77d EVOLVED (Evolve overclocked): the piggy bank gets a twin: a second piggy trots on the
 ## player's other side and shoots as the first one does (same tier, same pay into the bank); it
 ## pops in with a small lime sign. Lucky 7 evolved: crypto mines two bits instead of one.
+## M80 PAY TO WIN (Shop in a touching bay): a credit line. While the two touch, the Shop sells
+## even when the wallet is short: the wallet goes to 0 and the rest becomes the bank's `debt`, up
+## to Tuning.card_credit_limit in all (credit()). In debt the piggy is red and grumpy (on the floor
+## and on the widget) and a red bar under the balance shows the debt. Every gain of bits repays
+## the debt FIRST (taken back out of the wallet), and only what is left is shared into the bank;
+## a piggy kill's pay repays it before it is banked too. The debt outlives a broken link (it is
+## owed, only new credit needs the link) and is whole bits, never below 0. Ejected in debt: the
+## balance settles it first, then the wallet down to 0; what is left is written off. A run ends
+## with the module (a new run builds a new card): no debt crosses a run.
 
 const TIERS: Array[String] = ["SMALL SPENDER", "INVESTOR", "RANTER", "CRYPTO"]
 const PIGGY := &"card_piggy"
@@ -26,6 +35,9 @@ var rants := 0               ## hits the bank paid for
 var mined := 0               ## bits crypto mined
 var piggy_kills := 0
 var paid_out := 0
+var debt := 0                ## M80 PAY TO WIN: bits owed (0 .. Tuning.card_credit_limit)
+var borrowed := 0            ## ...lent in all
+var repaid := 0              ## ...paid back in all
 var piggy: Piggy
 var twin: Piggy              ## M77d: the evolved bank's second piggy (null: none)
 var _frac := 0.0
@@ -40,6 +52,15 @@ func on_eject() -> void:
 		piggy.queue_free()
 	piggy = null
 	_drop_twin()
+	if debt > 0:
+		# M80: in debt, the balance settles it first, then the wallet (never below 0).
+		var from_bank := mini(balance, debt)
+		balance -= from_bank
+		debt -= from_bank
+		var from_wallet := mini(game.bits, debt)
+		game.bits -= from_wallet
+		repaid += from_bank + from_wallet
+		debt = 0
 	if balance > 0:
 		paid_out += balance
 		var n := balance
@@ -113,6 +134,9 @@ func next_at() -> int:
 
 
 func on_bits(n: int) -> void:
+	n -= _repay(mini(n, game.bits))
+	if n <= 0:
+		return
 	_frac += n * Tuning.card_bank_share
 	var w := floori(_frac + 0.0001)
 	if w <= 0:
@@ -128,8 +152,52 @@ func on_kill(_enemy: Node, info: DamageInfo) -> void:
 	if info != null and info.source_patch == PIGGY:
 		piggy_kills += 1
 		if tier() >= 1:
-			balance += Tuning.card_piggy_pay
-			banked += Tuning.card_piggy_pay
+			# M80: in debt, the piggy's pay repays it before it is banked.
+			var pay := Tuning.card_piggy_pay
+			var owed := mini(pay, debt)
+			if owed > 0:
+				debt -= owed
+				repaid += owed
+				pay -= owed
+				game.combo_fired(CardCombos.PAY_TO_WIN, id)
+			balance += pay
+			banked += pay
+
+
+# --- M80: PAY TO WIN ---------------------------------------------------------------------------------
+
+## Bits the Shop may still lend now (0 unless PAY TO WIN is formed).
+func credit() -> int:
+	if not game.card.has_combo(CardCombos.PAY_TO_WIN):
+		return 0
+	return maxi(0, Tuning.card_credit_limit - debt)
+
+
+## The Shop lends `n` bits (the price the wallet is short of). False when the credit is short.
+func borrow(n: int) -> bool:
+	if n <= 0:
+		return true
+	if n > credit():
+		return false
+	debt += n
+	borrowed += n
+	return true
+
+
+## `n` bits just gained (and in the wallet) repay the debt first. Returns the bits it took back.
+func _repay(n: int) -> int:
+	var owed := mini(maxi(0, n), debt)
+	if owed <= 0:
+		return 0
+	debt -= owed
+	repaid += owed
+	game.bits -= owed   # a spend: no module hears it
+	game.combo_fired(CardCombos.PAY_TO_WIN, id)
+	return owed
+
+
+func in_debt() -> bool:
+	return debt > 0
 
 
 func guard_hit(_info: DamageInfo) -> bool:
@@ -161,4 +229,4 @@ func on_shot_hit(shot: Node, _target: Node, pos: Vector2) -> void:
 
 
 func widget_state() -> Dictionary:
-	return {"balance": balance, "tier": tier(), "next": next_at(), "max_tier": max_tier(), "shoot": (is_instance_valid(piggy) and piggy.shot_flash()) or (is_instance_valid(twin) and twin.shot_flash())}
+	return {"balance": balance, "debt": debt, "limit": Tuning.card_credit_limit, "tier": tier(), "next": next_at(), "max_tier": max_tier(), "shoot": (is_instance_valid(piggy) and piggy.shot_flash()) or (is_instance_valid(twin) and twin.shot_flash())}
