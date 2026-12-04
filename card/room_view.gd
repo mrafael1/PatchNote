@@ -375,13 +375,15 @@ func _draw() -> void:
 			_draw_opening(side, door_at, now)
 		if not room.doors.has(side):
 			continue   # the way out to the terminal: no room behind it, no sign
-		if room.cleared and kind == "open":   # M76: under the plate (it ran over it)
+		var order := room.doors.keys().find(side)
+		var sign_age := (Time.get_ticks_msec() - signs_at) / 1000.0 - 0.12 * order
+		# M77c: a cleared door's chevron shows only while no plate stands in front of it (its tip
+		# still showed above Anticipation's plate).
+		if room.cleared and kind == "open" and not (signs != null and sign_age >= 0.0):
 			var fl := (k / 2) % 3
 			var lit := KitArt.tex_of("lit|%s|%d" % [side, fl], func() -> KitBuf:
 				return KitProps.door_lit(side, StageRoom.cols, StageRoom.rows, fl))
 			draw_texture_rect(lit, Rect2(Vector2(KitProps.door_lit_origin(side, StageRoom.cols, StageRoom.rows)) * PX, lit.get_size() * PX), false)
-		var order := room.doors.keys().find(side)
-		var sign_age := (Time.get_ticks_msec() - signs_at) / 1000.0 - 0.12 * order
 		if signs != null and sign_age < 0.3:
 			_hot = true   # M74e: redrawn next frame (a deferred redraw from _draw stalled the frame)
 		if signs != null and sign_age >= 0.0:

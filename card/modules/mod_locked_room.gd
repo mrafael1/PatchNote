@@ -191,27 +191,16 @@ func _place_gun(id: String, spot: Vector2, from_world: Vector2) -> void:
 	game.ui_add(_gun, _gun.position - Vector2(game.room_at))
 
 
-## E beside the gun: into the empty slot, or (a full hand) which slot it replaces. False when
-## nothing was taken now (the replace panel asks first).
+## E beside the gun: into the free slot, else it swaps with the gun in hand, which drops where
+## this one lay (M77c, CardGame.hand_gun). False when nothing was taken.
 func take_gun() -> bool:
 	var id := gun_waiting()
-	if id == "":
+	if id == "" or game.panels.mode != &"":
 		return false
-	var lo := game.loadout()
-	if lo.held(StringName(id)) != null:
-		_gun_taken()
+	if game.hand_gun(id, null, gun_spot()) == null:
 		return false
-	if not lo.hand_full():
-		if not lo.give(StringName(id), 1):
-			return false
-		game.tower.stamp(lo.slots.size() - 1)
-		_gun_taken()
-		return true
-	game.ask_replace(StringName(id), func(c: Dictionary) -> void:
-		var at := int(c.get("slot", -1))
-		if at >= 0 and gun_waiting() == id and lo.replace_slot(at, StringName(id), 1):
-			_gun_taken())
-	return false
+	_gun_taken()
+	return true
 
 
 func _gun_taken() -> void:

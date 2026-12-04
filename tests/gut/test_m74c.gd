@@ -138,21 +138,27 @@ func test_e_buys_both_weapons_the_heart_and_the_module_onto_the_floor() -> void:
 	assert_eq(t.near_item(), -1, "the entry is near nothing")
 	game.press(&"interact")
 	assert_eq(game.bits, 1000, "E in the middle buys nothing")
-	# Weapon 1: into the empty slot.
+	# M77c: both weapons drop on the armory's floor, paid at once (no "which slot" panel).
 	_under(0)
 	assert_eq(t.near_item(), 0)
 	var first := t.weapon_ids[0]
 	game.press(&"interact")
-	assert_eq(String(lo.slots[1].def.id), first)
-	assert_eq(game.bits, 1000 - Tuning.card_term_weapon_price)
-	# Weapon 2: a full hand asks which slot.
+	assert_eq(lo.slots.size(), 1, "on the floor, not in the hand")
+	assert_eq(game.bits, 1000 - CardTerminal.gun_price(first))
 	_under(1)
 	var second := t.weapon_ids[1]
 	game.press(&"interact")
-	assert_eq(game.panels.mode, &"replace")
-	game.panels.key(_key(KEY_1))
-	assert_eq(String(lo.slots[0].def.id), second)
-	assert_eq(game.bits, 1000 - 2 * Tuning.card_term_weapon_price)
+	assert_eq(game.panels.mode, &"")
+	assert_eq(game.bits, 1000 - CardTerminal.gun_price(first) - CardTerminal.gun_price(second))
+	assert_eq(game.floor_guns.count_in(CardGame.TERMINAL_ROOM), 2)
+	# E on the first fills the free slot; E on the second swaps it with the gun in hand.
+	game.floor_guns.take(0)
+	assert_eq(String(lo.slots[1].def.id), first)
+	lo.active = 1
+	game.floor_guns.take(0)
+	assert_eq(String(lo.slots[1].def.id), second)
+	assert_eq(String(game.floor_guns.guns[0]["gun"]), first, "the gun in hand dropped")
+	game.floor_guns.clear()
 	# The heart, while one is missing.
 	var h := Component.find(game.player, Health) as Health
 	h.hp_ratio = (h.max_hp() - 1.0) / h.max_hp()
@@ -193,22 +199,24 @@ func test_e_buys_both_weapons_the_heart_and_the_module_onto_the_floor() -> void:
 func test_a_price_too_high_is_refused_and_flashes_the_count() -> void:
 	await _boot()
 	var t := game.terminal
-	game.bits = Tuning.card_term_weapon_price - 1
+	var price := CardTerminal.gun_price(t.weapon_ids[0])
+	game.bits = price - 1
 	_under(0)
 	assert_false(t.interact())
 	assert_true(t.denied(), "the bits count flashes red")
-	assert_eq(game.loadout().slots.size(), 1)
-	assert_eq(game.bits, Tuning.card_term_weapon_price - 1)
+	assert_eq(game.floor_guns.guns.size(), 0)
+	assert_eq(game.bits, price - 1)
 	var st := {"bits": 5, "weapons": [], "heal": {}, "module": {}, "stage_no": 1}
 	assert_ne(KitTerm.wall(t.size.x, st).img.get_data(), KitTerm.wall(t.size.x, st.merged({"deny": true}, true)).img.get_data())
 	# A click buys only within reach.
 	game.bits = 1000
 	_stand(Vector2(KitTerm.entry_at(t.size.x, t.size.y)))
 	assert_false(t.click(t.item_rect(0).get_center()))
-	assert_eq(game.loadout().slots.size(), 1)
+	assert_eq(game.floor_guns.guns.size(), 0)
 	_under(0)
 	assert_true(t.click(t.item_rect(0).get_center()))
-	assert_eq(game.loadout().slots.size(), 2)
+	assert_eq(game.floor_guns.guns.size(), 1, "M77c: bought onto the floor")
+	game.floor_guns.clear()
 	# Keys 1-7 are gone.
 	assert_false(t.key(_key(KEY_1)))
 	assert_false(t.key(_key(KEY_1 + t.deploy_index())))

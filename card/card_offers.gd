@@ -15,7 +15,7 @@ const REACT_SLOW := "MORE FIREPOWER?"
 const REACT_TIME := "TOO FAST?"
 const FULL := "CARD'S FULL. WHICH ONE GOES?"
 const PLAIN := "TRY THIS?"
-const UNTESTED := "UNTESTED BUILD."
+const UNTESTED := "TRY THIS?"   # M77c (owner): no risk is attached yet, so no "UNTESTED BUILD."
 
 var cleared := 0             ## rooms cleared this run
 var made: Array[String] = [] ## every module offered, in order

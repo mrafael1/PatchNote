@@ -272,13 +272,12 @@ func buy(kind: String) -> bool:
 		"heart":
 			game.heal_heart()
 		"weapon":
+			# M77c (owner 2026-12-04): paid now, the gun drops on the floor under its kiosk (as the
+			# armory's do); E there takes it, or swaps it with the gun in hand. No "which slot" panel.
 			var gun := item(kind)
-			if game.loadout().hand_full():
-				game.ask_replace(StringName(gun), func(c: Dictionary) -> void: _weapon_chosen(gun, cost, int(c.get("slot", -1))))
-				return true
-			if not game.loadout().give(StringName(gun), 1):
-				return false
-			game.tower.stamp(game.loadout().slots.size() - 1)
+			var r := ShopStalls.kiosk_rect(kinds().find(kind), kinds().size())
+			var px := CardGame.WORLD_PX
+			game.floor_guns.place(gun, game.current, game.free_spot(Vector2(r.get_center().x, r.end.y + 34.0) * px), r.get_center() * px)
 		"mod":
 			var w := game.loadout().current()
 			if w == null:
@@ -292,12 +291,6 @@ func buy(kind: String) -> bool:
 					_memo()[k] = _draw_weapon() if k == "weapon" else _draw_mod()
 	_paid(kind, cost)
 	return true
-
-
-func _weapon_chosen(gun: String, cost: int, slot: int) -> void:
-	if slot < 0 or game.bits < cost or not game.loadout().replace_slot(slot, StringName(gun), 1):
-		return
-	_paid("weapon", cost)
 
 
 func _paid(kind: String, cost: int) -> void:

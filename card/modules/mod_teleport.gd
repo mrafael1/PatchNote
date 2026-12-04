@@ -45,7 +45,7 @@ func owns_key() -> bool:
 
 func tick(delta: float) -> void:
 	if charges < max_charges():
-		cooldown = maxf(0.0, cooldown - delta)
+		cooldown = maxf(0.0, cooldown - delta / game.dash_recovery())   # M77c: Evolve 1.0
 		if cooldown <= 0.0:
 			charges += 1
 			cooldown = Tuning.card_teleport_cooldown if charges < max_charges() else 0.0

@@ -722,6 +722,10 @@ func test_the_terminal_sells_a_second_weapon_and_shows_a_price_too_high() -> voi
 	game.bits = 100
 	assert_true(t.buy(1))
 	assert_true(t.spending(), "the bits fly to the row")
+	# M77c: the gun bought drops on the armory's floor; E there (take) puts it in the free slot.
+	assert_eq(lo.slots.size(), 1)
+	assert_eq(game.floor_guns.count_in(CardGame.TERMINAL_ROOM), 1, "it lies on the armory's floor")
+	assert_true(game.floor_guns.take(0))
 	assert_eq(lo.slots.size(), 2)
 	assert_eq(String(lo.slots[1].def.id), gun)
 	assert_eq(lo.slots[1].rank, 1)

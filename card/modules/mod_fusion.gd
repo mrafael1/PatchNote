@@ -6,9 +6,10 @@ extends CardModule
 ## matter, CardGuns.RECIPES): pistol + laser = Bit gun, shotgun + launcher = RAM launcher,
 ## laser + revolver = Tesla gun; any other pair (the epics too) = Glitch gun. A legendary never
 ## fuses again. Nothing stops: a short fold on the tower and a "FUSED" beat on the player.
-## States: PROTOTYPE both guns at the rank cap (Level-up's state; without Level-up no gun ranks,
-## so nothing fuses), the fused gun starts at rank 1; 1.0 both at Tuning.card_fuse_rank (3) or
-## more, it keeps the higher rank; OVERCLOCKED as 1.0 and it keeps both parents' rank-6 mechanics.
+## States (M77c, owner 2026-12-04: no rank condition; any two held guns fuse at any rank, since a
+## module never requires another module): PROTOTYPE the fused gun starts at rank 1; 1.0 it keeps
+## the higher rank; OVERCLOCKED as 1.0 and it keeps both parents' rank-6 mechanics. Both parents'
+## evolutions go (the fused gun can evolve again: at once with Evolve slotted).
 ## Ejected: nothing more fuses; a fused gun stays (what a module gave stays).
 
 var fused := 0               ## fusions made (tests)
@@ -41,6 +42,9 @@ func try_fuse() -> bool:
 	if game.ended != &"" or game.panels.mode != &"":
 		return false
 	var lo := game.loadout()
+	var was_evo := false
+	for g in lo.slots:
+		was_evo = was_evo or CardGuns.evolved(g)
 	var w := CardGuns.fuse(lo, state)
 	if w == null:
 		refused += 1
@@ -61,7 +65,8 @@ func try_fuse() -> bool:
 		beat.word_ramp = "magenta"
 		beat.gun = last
 		beat.max_rank = true
-	game.perch.say("%s! A LEGENDARY." % w.def.title.to_upper(), KitArt.BLOB_SURPRISED)
+	# M77c: a fusion drops both parents' evolutions; the mascot says so when one had evolved.
+	game.perch.say("%s! A LEGENDARY.%s" % [w.def.title.to_upper(), " EVOLUTIONS RESET." if was_evo else ""], KitArt.BLOB_SURPRISED)
 	return true
 
 
@@ -73,9 +78,7 @@ func _need_line() -> String:
 	for g in lo.slots:
 		if CardGuns.tier(String(g.def.id)) == CardGuns.LEGENDARY:
 			return "A LEGENDARY WON'T FUSE AGAIN."
-	if state <= PROTOTYPE:
-		return "BOTH GUNS AT MAX RANK FIRST." if game.card.module("level_up") != null else "NO RANKS WITHOUT LEVEL-UP."
-	return "BOTH GUNS AT RANK %d FIRST." % Tuning.card_fuse_rank
+	return "NOTHING TO FUSE."
 
 
 ## What the widget shows now: the two guns (their drawings), which qualify, the result, the need.
@@ -85,10 +88,11 @@ func widget_state() -> Dictionary:
 	var lo := game.loadout()
 	var guns: Array = []
 	var ok: Array = []
-	var need := Tuning.card_fuse_rank if state > PROTOTYPE else lo.rank_cap
+	var legend := false
 	for g in lo.slots:
 		guns.append(CardGuns.look_of(g))
-		ok.append(CardGuns.tier(String(g.def.id)) < CardGuns.LEGENDARY and g.rank >= need)
-	var text := "2 GUNS" if lo.slots.size() < 2 else ("MAX" if state <= PROTOTYPE else "R%d" % need)
+		ok.append(CardGuns.tier(String(g.def.id)) < CardGuns.LEGENDARY)
+		legend = legend or CardGuns.tier(String(g.def.id)) >= CardGuns.LEGENDARY
+	var text := "2 GUNS" if lo.slots.size() < 2 else ("LEGEND" if legend else "")
 	return {"guns": guns, "ok": ok, "ready": ready(), "result": result(), "need": text, "fused": fused,
 		"calm": SaveGame.reduce_flashing()}

@@ -154,26 +154,23 @@ static func has_recipe(a: String, b: String) -> bool:
 	return recipe(a, b) != GLITCH
 
 
-## The two held guns may fuse at Fusion state `state`: two guns, neither legendary; prototype:
-## both at the rank cap (Level-up's state; without it no gun ranks), 1.0 and overclocked: both at
-## Tuning.card_fuse_rank or more.
-static func can_fuse(lo: Loadout, state: int) -> bool:
+## The two held guns may fuse: two guns, neither legendary. M77c (owner 2026-12-04): no rank
+## condition at any state (a module never requires another module: Fusion no longer needs
+## Level-up's ranks). `state` stays for the callers; only fuse() reads it (the rank kept).
+static func can_fuse(lo: Loadout, _state: int) -> bool:
 	if lo == null or lo.slots.size() < 2:
 		return false
 	for w in lo.slots:
 		if tier(String(w.def.id)) == LEGENDARY:
-			return false
-		if state <= CardModule.PROTOTYPE:
-			if lo.rank_cap > 0 and w.rank < lo.rank_cap:
-				return false
-		elif w.rank < Tuning.card_fuse_rank:
 			return false
 	return true
 
 
 ## The two held guns become one fused gun in slot 1; slot 2 is empty. Prototype: it starts at
 ## rank 1; 1.0: it keeps the higher rank; overclocked: as 1.0 and it keeps both parents' rank-6
-## mechanics. Slot 1's bullet mods stay on it. Returns the fused gun (null: refused).
+## mechanics. Slot 1's bullet mods stay on it. Both parents' evolutions go: the fused gun is a new
+## gun (Evolve, if slotted, evolves it at once once it is in hand). Returns the fused gun (null:
+## refused).
 static func fuse(lo: Loadout, state: int) -> Weapon:
 	if not can_fuse(lo, state):
 		return null

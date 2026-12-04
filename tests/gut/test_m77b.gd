@@ -122,28 +122,35 @@ func test_the_word_beats_are_drawn_as_lvl_up_is() -> void:
 
 # --- the beats ----------------------------------------------------------------------------------
 
-func test_a_level_to_the_cap_with_evolve_plays_its_beats_one_after_the_other() -> void:
-	# Fails before M77b: LVL UP and EVOLVED were made in the same moment at the same spot.
+func test_a_fusion_with_evolve_plays_its_beats_one_after_the_other() -> void:
+	# Fails before M77b: two beats made in the same moment were drawn at the same spot. M77c: a
+	# level no longer evolves (Evolve has no rank condition), so the pair is FUSED then EVOLVED
+	# (the fused gun evolves at once).
 	await _boot()
-	var lv := _slot("level_up", CardModule.ONE)
-	_slot("evolve", CardModule.PROTOTYPE)
 	var lo := game.loadout()
 	lo.clear()
-	lo.replace_slot(0, &"shotgun", 4)
+	lo.replace_slot(0, &"pistol", 1)
+	lo.set_weapon(&"laser", 1)
 	lo.active = 0
 	game.lend_magazines()
-	await wait_physics_frames(3)
-	lv.call(&"level_now")
+	_slot("evolve", CardModule.PROTOTYPE)
+	await wait_physics_frames(int(LevelBeat.LIFE * 60) + 20)   # the pistol's own EVOLVED is gone
+	var before: Array[Node] = []
+	for n in game._ui.get_children():
+		if n is LevelBeat:
+			before.append(n)
+	var f := _slot("fusion", CardModule.PROTOTYPE)
+	assert_true(bool(f.call(&"try_fuse")))
 	await wait_physics_frames(3)
 	var beats: Array[LevelBeat] = []
 	for n in game._ui.get_children():
-		if n is LevelBeat:
+		if n is LevelBeat and not n in before:
 			beats.append(n as LevelBeat)
-	assert_eq(beats.size(), 2, "a LVL UP and an EVOLVED")
+	assert_eq(beats.size(), 2, "a FUSED and an EVOLVED")
 	if beats.size() == 2:
-		assert_eq(beats[0].word, "")
+		assert_eq(beats[0].word, "FUSED")
 		assert_eq(beats[1].word, "EVOLVED")
-		assert_almost_eq(beats[1].delay, LevelBeat.LIFE - 0.3, 0.1, "the second waits for the first to fade")
+		assert_gt(beats[1].delay, LevelBeat.LIFE - 0.4, "the second waits for the first to fade (FUSED lives longer: a MAX-style beat)")
 		assert_lt(beats[1].since(), 0.0, "and is not drawn yet")
 		assert_false(beats[1].ring_shown())
 

@@ -398,25 +398,24 @@ func test_g_fuses_pistol_and_laser_into_the_bit_gun_at_1_0() -> void:
 	assert_false(game.tower.fuse_ready)
 
 
-func test_fusion_refuses_low_ranks_and_a_legendary() -> void:
+## M77c: no rank condition at any state (a module never requires another module); a legendary
+## still never fuses again.
+func test_fusion_refuses_a_legendary_and_a_lone_gun() -> void:
 	await _boot()
-	_slot("level_up", CardModule.ONE)
 	var f := _slot("fusion", CardModule.ONE)
-	_hand(["pistol", "laser"], [2, 4])
+	_hand(["pistol"])
 	await _key(KEY_G)
-	assert_eq(_lo().slots.size(), 2, "rank 2 is too low at 1.0")
-	assert_eq(int(f.get(&"refused")), 1)
+	assert_eq(int(f.get(&"refused")), 1, "one gun: nothing to fuse")
 	_hand(["bit_gun", "laser"], [3, 3])
 	assert_false(CardGuns.can_fuse(_lo(), CardModule.ONE), "a legendary never fuses again")
+	_hand(["pistol", "laser"], [1, 1])
+	assert_true(CardGuns.can_fuse(_lo(), CardModule.ONE), "rank 1 is enough")
 
 
-func test_prototype_needs_the_cap_and_starts_at_rank_1() -> void:
+func test_prototype_starts_at_rank_1() -> void:
 	await _boot()
-	_slot("level_up", CardModule.PROTOTYPE)
 	_slot("fusion", CardModule.PROTOTYPE)
 	_hand(["shotgun", "launcher"], [2, 3])
-	assert_false(CardGuns.can_fuse(_lo(), CardModule.PROTOTYPE))
-	_hand(["shotgun", "launcher"], [3, 3])
 	await _key(KEY_G)
 	assert_eq(String(_lo().slots[0].def.id), "ram_launcher")
 	assert_eq(_lo().slots[0].rank, 1)
@@ -506,15 +505,12 @@ func test_ram_blocks_stick_then_blow() -> void:
 
 # --- 4. Evolve ----------------------------------------------------------------------------------
 
-func test_prototype_evolves_a_gun_at_the_cap() -> void:
+## M77c: no rank condition: the gun in hand evolves at once (test_m77c covers the switch).
+func test_prototype_evolves_the_gun_in_hand() -> void:
 	await _boot()
-	_slot("level_up", CardModule.PROTOTYPE)
-	var e := _slot("evolve", CardModule.PROTOTYPE)
 	_hand(["shotgun"], [2])
 	var pellets := int(_lo().current().value(&"pellets"))
-	await wait_physics_frames(2)
-	assert_false(CardGuns.evolved(_lo().current()))
-	_lo().upgrade(&"shotgun")
+	var e := _slot("evolve", CardModule.PROTOTYPE)
 	await wait_physics_frames(2)
 	var w := _lo().current()
 	assert_true(CardGuns.evolved(w))
@@ -524,23 +520,14 @@ func test_prototype_evolves_a_gun_at_the_cap() -> void:
 	assert_eq((game.player.get_node(^"Kit") as KitActor).gun, "shotgun@evo", "the held gun turns")
 
 
-func test_1_0_evolves_the_classic_dash_and_waits_when_a_module_owns_it() -> void:
+## M77c: 1.0's dash evolution is a faster recovery, whichever module owns the dash.
+func test_1_0_evolves_the_dash_whoever_owns_it() -> void:
 	await _boot()
 	var e := _slot("evolve", CardModule.ONE)
 	assert_true(bool(e.call(&"dash_evolved")))
-	var foe := CardFoes.spawn("trojan", game.player.global_position + Vector2(60, 0))
-	await wait_physics_frames(3)
-	Input.action_press(&"move_right")
-	await wait_physics_frames(2)
-	Input.action_press(&"dash")
-	await wait_physics_frames(3)
-	Input.action_release(&"dash")
-	await wait_physics_frames(12)
-	Input.action_release(&"move_right")
-	assert_gt(int(e.get(&"trail_hits")), 0, "the trail burned what it crossed")
-	assert_true(foe != null)
 	_slot("teleport", CardModule.ONE)
-	assert_false(bool(e.call(&"dash_evolved")), "Teleport owns the key: its move stays as it is")
+	assert_true(bool(e.call(&"dash_evolved")), "Teleport's charge recharges faster too")
+	assert_almost_eq(game.dash_recovery(), Tuning.card_evo_dash_recovery, 0.001)
 
 
 func test_overclocked_evolves_one_overclocked_module_by_its_tag() -> void:

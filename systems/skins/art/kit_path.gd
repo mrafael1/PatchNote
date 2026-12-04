@@ -369,11 +369,11 @@ static func cap(g: KitBuf, x: int, y: int, s: String) -> void:
 		KitArt.text(g, s, x + 4, y + 1, k)
 
 
-## The footer (w x 22): the mascot's "your call.", the keys. `reroll`: R REROLL shows too.
+## The footer (w x 22): the mascot's "YOUR CALL.", the keys. `reroll`: R REROLL shows too.
 static func footer(w: int, reroll: bool) -> KitBuf:
 	var g := KitBuf.new(w, 22)
 	centred(g, "blob", 20, 10, 1)
-	KitArt.text(g, "your call.", 36, 7, KitArt.c("mint", 3))
+	KitArt.text(g, "YOUR CALL.", 36, 7, KitArt.c("mint", 3))   # M77c: capitals, the bubble's font
 	var x := maxi(104, w / 2 - 84)
 	cap(g, x, 5, "u")
 	cap(g, x + 15, 5, "d")
