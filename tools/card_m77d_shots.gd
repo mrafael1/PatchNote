@@ -3,8 +3,10 @@ extends SceneTree
 ## 1920x1080: the tower with Evolve overclocked (its own EVOLVED tab and the evolved module's, both
 ## guns evolved); Teleport's decoy with the enemies turning to it; Swarm's allies with their lime
 ## rings; the Mutation banner with the second rule and "E: SWAP"; the Bank's twin piggies; Slow
-## motion's shots hanging in stopped time; a crate's two buffs under the hearts; a champion's mod
-## card; Grapple's blast on arrival; Gold's topped-up skull ("+7").
+## motion's shots hanging in stopped time; a crate's two buffs on the hearts row (right of the
+## north door since the M77d review); a champion's mod card; Grapple's blast on arrival; Gold's
+## topped-up skull ("+7"). M77d review: an enemy standing on the decoy (b2), the evolution sign's
+## module badge (f_slow_released).
 ##
 ##   godot --path . -s tools/card_m77d_shots.gd -- [out_dir] [--seed=N]
 ##
@@ -148,10 +150,18 @@ func _run() -> void:
 	await _boot(["teleport:2"])
 	_evolve("teleport")
 	await _fight()
+	var from: Vector2 = _game.player.global_position
 	_game.card.module("teleport").call(&"blink", Vector2.LEFT)
 	await _real(0.7)
 	img = await _shot("b_teleport_decoy")
 	_crop(img, "b_teleport_decoy_room", _room_rect())
+	var on_decoy := _foes()
+	if not on_decoy.is_empty():
+		(on_decoy[0] as Node2D).global_position = from + Vector2(6, 4)
+	await _real(0.1)
+	img = await _shot("b2_enemy_on_decoy")
+	var dp := Vector2i((_game.world as Node2D).get_global_transform_with_canvas() * from)
+	_crop(img, "b2_enemy_on_decoy_zoom", Rect2i(dp + Vector2i(-190, -130), Vector2i(380, 220)), 2)
 
 	# 3. Swarm's allies: lime rings, shooting the others.
 	await _boot(["swarm:2"])
@@ -167,7 +177,7 @@ func _run() -> void:
 	await _fight()
 	await _real(0.1)
 	img = await _shot("d_mutation_two_rules")
-	_crop(img, "d_mutation_two_rules_zoom", Rect2i(Vector2i(_room_rect().position) + Vector2i(_room_rect().size.x / 2 - 400, 0), Vector2i(800, 240)), 2)
+	_crop(img, "d_mutation_two_rules_zoom", Rect2i(Vector2i(_room_rect().position) + Vector2i(_room_rect().size.x / 2 - 400, 0), Vector2i(800, 320)), 2)
 
 	# 5. The Bank's twin piggies.
 	await _boot(["bank:2"])
@@ -212,7 +222,7 @@ func _run() -> void:
 		_kill(c)
 	await _real(0.8)
 	img = await _shot("g_crate_buffs_champion_card")
-	_crop(img, "g_crate_buffs_zoom", Rect2i(Vector2i(_room_rect().position), Vector2i(420, 160)), 2)
+	_crop(img, "g_crate_buffs_zoom", Rect2i(Vector2i(_room_rect().position), Vector2i(_room_rect().size.x, 140)))
 	_crop(img, "g_champion_card_room", _room_rect())
 
 	# 9. Grapple: the pulled enemy explodes on arrival.

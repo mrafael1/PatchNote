@@ -5,8 +5,10 @@ extends Node2D
 ## on a magenta strip at the top of the room view, centred on this node. It drops in (0.15 s),
 ## holds, and fades (LIFE in all, real seconds). Nothing stops; under reduce_flashing it just
 ## shows and goes.
-## M77d (Mutation evolved): `alt`: the other rule E may swap to, drawn smaller and dimmer under
-## the banner with "E: SWAP" beside it; the banner then lives `life` (the swap's window).
+## M77d (Mutation evolved): `alt`: the other rule E may swap to, drawn under the banner on a darker
+## opaque plate (KitMods2.rule_banner dim; the review: at 60% alpha the floor showed through and
+## the red danger bars washed pink) with "E: SWAP" beside it; the banner then lives `life` (the
+## swap's window).
 
 const LIFE := 1.7
 const DROP := 0.15
@@ -49,10 +51,10 @@ func _draw() -> void:
 	var ar := alt
 	var at := alt_title
 	var ad := alt_danger
-	var alt_tex := KitArt.tex_of("rule_banner|%s|%d" % [ar, ad], func() -> KitBuf: return KitMods2.rule_banner(ar, at, ad))
+	var alt_tex := KitArt.tex_of("rule_banner|%s|%d|dim" % [ar, ad], func() -> KitBuf: return KitMods2.rule_banner(ar, at, ad, true))
 	var key := KitArt.tex_of("rule_swap_key", func() -> KitBuf: return KitArt.text_buf("E: SWAP", KitArt.c("lime", 4), false, null, KitArt.ink()))
 	var y := dy + tex.get_height() + 2.0
 	var w := alt_tex.get_width() + 4 + key.get_width()
 	var x := -roundf(w / 2.0)
-	draw_texture(alt_tex, Vector2(x, y), Color(1, 1, 1, a * 0.6))
+	draw_texture(alt_tex, Vector2(x, y), Color(1, 1, 1, a))
 	draw_texture(key, Vector2(x + alt_tex.get_width() + 4, y + roundf((alt_tex.get_height() - key.get_height()) / 2.0)), Color(1, 1, 1, a))

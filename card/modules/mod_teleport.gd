@@ -8,8 +8,11 @@ extends CardModule
 ## M74 states: PROTOTYPE the blink only, no blast; 1.0 the blast where the player left;
 ## OVERCLOCKED Tuning.card_teleport_charges charges (each cools on its own, one after the other).
 ## M77d EVOLVED (Evolve overclocked): a blink leaves a decoy where the player left (CardDecoy, a
-## lime hologram): the enemies target it instead of the player for Tuning.card_evo_decoy_s
-## (EnemyCommon.find_player). One decoy at a time: a new blink moves it. Ejected: it goes.
+## lime hologram): the enemies walk and aim at it instead of the player for Tuning.card_evo_decoy_s
+## (EnemyCommon.find_target); their hits are still the player's (find_player). One decoy at a
+## time: a blink while it stands moves it (its time runs on). M77d review: after one ends the next
+## needs Tuning.card_evo_decoy_rest_s (two charges and Evolve's quick recovery kept one up all the
+## time). Ejected: it goes.
 
 var cooldown := 0.0          ## seconds until the next charge is back (0: all are)
 var charges := 1
@@ -20,6 +23,7 @@ var last_from := Vector2.ZERO
 var last_to := Vector2.ZERO
 var decoy: CardDecoy         ## M77d: the decoy standing now (null: none)
 var decoys := 0
+var _decoy_ready_at := -INF  ## game seconds when a new decoy may stand (the review's rest)
 
 
 func replaces_dash() -> bool:
@@ -131,10 +135,15 @@ func blink(dir := Vector2.ZERO) -> bool:
 	return true
 
 
-## M77d evolved: the decoy stands where the player left (a new blink replaces the last one).
+## M77d evolved: the decoy stands where the player left. One standing moves there (its time runs
+## on); none standing: a new one, once the rest after the last one is over.
 func _leave_decoy(at: Vector2) -> void:
-	if is_instance_valid(decoy):
-		decoy.queue_free()
+	if is_instance_valid(decoy) and not decoy.is_queued_for_deletion():
+		decoy.position = at
+		return
+	if RunState.game_time < _decoy_ready_at:
+		return
+	_decoy_ready_at = RunState.game_time + Tuning.card_evo_decoy_s + Tuning.card_evo_decoy_rest_s
 	decoy = CardDecoy.new()
 	decoy.name = "Decoy"
 	decoy.life = Tuning.card_evo_decoy_s

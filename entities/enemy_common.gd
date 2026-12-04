@@ -72,12 +72,18 @@ static func ray_hits_world(me: Node2D, from: Vector2, to: Vector2) -> bool:
 	return not me.get_world_2d().direct_space_state.intersect_ray(query).is_empty()
 
 
-## M77d: while the card run's Teleport (evolved) leaves a decoy (group "card_decoy"), enemies take
-## it for the player: they walk, aim and wind up at it. Nothing else is ever in that group, so
-## every other mode reads the player as before.
+## The player's body (what contact, charges and blasts hurt).
 static func find_player(me: Node) -> Node2D:
-	var tree := me.get_tree()
-	var decoy := tree.get_first_node_in_group(&"card_decoy") as Node2D
+	return me.get_tree().get_first_node_in_group(&"player") as Node2D
+
+
+## M77d: what an enemy walks, aims and winds up at: while the card run's Teleport (evolved) leaves
+## a decoy (group "card_decoy") it is the decoy, else the player. Steering and aim only: every
+## hit is still checked against find_player (the review: a decoy took no hit, so a chaser on top
+## of the player hurt no one). Nothing else is ever in that group, so every other mode reads the
+## player as before.
+static func find_target(me: Node) -> Node2D:
+	var decoy := me.get_tree().get_first_node_in_group(&"card_decoy") as Node2D
 	if decoy != null:
 		return decoy
-	return tree.get_first_node_in_group(&"player") as Node2D
+	return find_player(me)

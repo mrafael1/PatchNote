@@ -9,6 +9,7 @@ const HEARTS_AT := Vector2i(9, 9)
 const MAP_MARGIN := Vector2i(21, 9)   ## from the view's top-right, clear of the wall corner
 const BUFF_STEP := 24                 ## M74f: art px from one buff's icon to the next
 const BUFF_BAR := 12                  ## ...its timer bar's length (art px)
+const BUFF_DOOR := 24                 ## M77d review: the first buff's x past the view's middle (the north door)
 
 var view_w := 432                     ## the room's width in art px (the game sets it)
 var health: Health
@@ -19,7 +20,9 @@ var bits := 0
 ## locked door was tried, pops when the card lands in it), the boss's bar at the top of the view
 ## (`boss_frac` < 0: no bar), the hearts filling one by one at the restore station.
 var key := false
-## M74f: the Crates buffs running now, under the hearts: [[kind, seconds left, 0..1 left]].
+## M74f: the Crates buffs running now, on the hearts row (M77d review: right of the north door, in
+## the band over the wall; under the hearts their plate ran over the wall's trim and lamp):
+## [[kind, seconds left, 0..1 left]].
 var buffs: Array = []
 var boss_frac := -1.0
 var boss_mark := 0.5
@@ -100,9 +103,11 @@ func hearts_drawn() -> int:
 	return mini(have, _refill_from + int(since / 110.0))
 
 
-## M74f: where buff `i`'s icon sits (art px, its top-left): a row under the hearts.
+## M74f: where buff `i`'s icon sits (art px, its top-left). M77d review: on the hearts row (its
+## plate as tall as the bits box), right of the north door: clear of the hearts (Level-up can
+## add many), the Timer's par clock (x 165) and the minimap; not under the hearts over the trim.
 func buff_at(i: int) -> Vector2i:
-	return Vector2i(HEARTS_AT.x + i * BUFF_STEP, HEARTS_AT.y + 13)
+	return Vector2i(view_w / 2 + BUFF_DOOR + i * BUFF_STEP, HEARTS_AT.y + 1)
 
 
 func boss_bar_shown() -> bool:
@@ -150,10 +155,10 @@ func _draw() -> void:
 		var gf := mini(2, int((now - _key_pop) / 100.0))
 		draw_texture(KitArt.tex("fx_glint", gf), Vector2(key_at()) + Vector2(12, -2))
 	if not buffs.is_empty():
-		# M77b: one dark plate under the buffs, as the bits count has (they sat bare on the north
-		# wall's orange rail, where the icons' outlines and the mint bars were hard to read).
+		# M77b: one dark plate under the buffs, as the bits count has (M77d review: now on the
+		# hearts row, in line with the bits box and the key slot).
 		var p0 := Vector2(buff_at(0)) - Vector2(2, 2)
-		draw_rect(Rect2(p0, Vector2(buffs.size() * BUFF_STEP + 2, 12)), KitArt.ink())
+		draw_rect(Rect2(p0, Vector2(buffs.size() * BUFF_STEP + 2, 11)), KitArt.ink())
 	for i in buffs.size():
 		_draw_buff(i, buffs[i] as Array, calm)
 	if boss_frac >= 0.0:

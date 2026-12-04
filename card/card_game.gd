@@ -1654,6 +1654,12 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 		_drop(&"gem", _clamp(at + off, inside))
 	if RunState.loot_rng.randf() < Tuning.card_heart_chance:
 		_drop(&"heal", _clamp(at, inside))
+	# M77d review: Lucky 7 evolved draws every kill's heart chance a second time, so it works with no
+	# other module slotted; a hit drops one more heart (the red "7" pops there). A loot_rng draw
+	# only while it is evolved. (The elite's epic stays single: overclocked it is always epic.)
+	if luck_twice() and RunState.loot_rng.randf() < Tuning.card_heart_chance:
+		luck_again(at)
+		_drop(&"heal", _clamp(at + Vector2(18, 0), inside))
 
 
 static func _clamp(p: Vector2, r: Rect2) -> Vector2:
@@ -2414,9 +2420,11 @@ func combo_tick() -> void:
 		kit.flash_row()
 
 
-## M77d: an evolved module's extra fired at `at` (world px; INF: over the player): a small lime
-## ring and a glint there. Once every Tuning.card_evo_sign_s per module at most (Auto-fire's
-## holstered shots would make a stream). Nothing stops; nothing under reduce_flashing.
+## M77d: an evolved module's extra fired at `at` (world px; INF: over the player, at the height
+## combo_tick uses, clear of the ammo pips): a small lime ring there and the module's icon on a
+## lime-rimmed plate rising from it (KitForge.evo_badge; the review: two modules can be evolved at
+## once, a bare ring did not say which). Once every Tuning.card_evo_sign_s per module at most
+## (Auto-fire's holstered shots would make a stream). Nothing stops; nothing under reduce_flashing.
 ## `evo_signs` counts them by module id (tests).
 var evo_signs := {}
 var _evo_sign_at := {}
@@ -2432,9 +2440,11 @@ func evo_sign(m: CardModule, at := Vector2.INF) -> void:
 	evo_signs[m.id] = int(evo_signs.get(m.id, 0)) + 1
 	if SaveGame.reduce_flashing() or not is_instance_valid(player) or not is_instance_valid(world):
 		return
-	var p := player.global_position + Vector2(0, -52) if at == Vector2.INF else at
+	var p := player.global_position + Vector2(0, -66) if at == Vector2.INF else at
 	KitFx.ring(world, p, 7, "lime")
-	KitFx.play(world, "fx_glint", p + Vector2(0, -14), 14.0)
+	var mid := m.id
+	var tag := CardModules.tag_of(m.id)
+	KitFx.rise(world, KitArt.tex_of("evo_badge|%s" % mid, func() -> KitBuf: return KitForge.evo_badge(mid, tag)), p + Vector2(0, -16), 0.6)
 
 
 ## M77d: Lucky 7 evolved: every luck draw happens twice (each module that draws asks; the

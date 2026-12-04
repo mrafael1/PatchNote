@@ -453,6 +453,11 @@ func _draw_weapons(t: float) -> void:
 			var at := Vector2(KitTower.CARD_X[i] - KitTower.CARD_PAD.x, KitTower.CARD_Y - KitTower.CARD_PAD.y)
 			draw_texture(tex, at)
 			var face := at + Vector2(KitTower.CARD_PAD.x, KitTower.CARD_PAD.y + (0 if active else 2))
+			if look.ends_with(KitGuns.EVO):
+				# M77d review: an evolved gun's card wears a lime corner fold on its window's top-right
+				# corner, held or holstered (the dimmed drawing alone read as the plain gun).
+				var pip := KitArt.tex_of("evo_pip", func() -> KitBuf: return KitForge.evo_pip())
+				draw_texture(pip, face + Vector2(KitTower.CARD_W - pip.get_width() - 2, 2))
 			# M74: the gun's bullet mods, small tiles in the window's top-right corner.
 			var mods: Array = c.get("mods", [])
 			for j in mods.size():
@@ -782,4 +787,6 @@ func _draw_unit(i: int, t: float) -> void:
 		draw_rect(Rect2(at + Vector2(1, 1), Vector2(KitCard.WW - 2, KitCard.WH - 2)), Color(1, 1, 1, 0.4))
 	if m.has_meta(&"card_evolved"):
 		# M77 (Evolve overclocked): the evolved module's widget wears an "EVOLVED" tab on its top edge.
-		draw_texture(KitArt.tex_of("evolved_tab", func() -> KitBuf: return KitForge.evolved_tab()), at + Vector2(KitCard.WW - 34, -4))
+		# M77d review: from x = WW - 20, right of the board's "0.1" tape label (x 25..43 of the gap
+		# above bay 2), which a tab at WW - 34 covered when two stacked widgets were evolved.
+		draw_texture(KitArt.tex_of("evolved_tab", func() -> KitBuf: return KitForge.evolved_tab()), at + Vector2(KitCard.WW - 20, -4))

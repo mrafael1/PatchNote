@@ -39,7 +39,7 @@ func _attack_step(delta: float, _to_player: Vector2, distance: float) -> bool:
 	if _fuse_left < 0.0:
 		if distance > Tuning.bomber_trigger_range:
 			return false
-		var player := EnemyCommon.find_player(self)
+		var player := EnemyCommon.find_target(self)
 		if player and EnemyCommon.ray_hits_world(self, global_position, player.global_position):
 			return false
 		_fuse_left = Tuning.bomber_windup

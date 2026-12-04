@@ -108,7 +108,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_tick_zones(delta)
 	_tick_later(delta)
-	var player := EnemyCommon.find_player(self)
+	var player := EnemyCommon.find_target(self)   # M77d: it aims and walks at Teleport's decoy too
 	if player == null:
 		mover.wish = Vector2.ZERO
 		return
@@ -131,7 +131,7 @@ func _physics_process(delta: float) -> void:
 			if _left <= 0.0:
 				_fire()
 		Act.CHARGE:
-			_charge_contact(player)
+			_charge_contact(EnemyCommon.find_player(self))   # M77d review: hits are the real player's
 			if not mover.is_dashing() or is_on_wall():
 				mover.stop()
 				attacks_done.append(CHARGE)
@@ -169,7 +169,9 @@ func _physics_process(delta: float) -> void:
 		if phase == 2:
 			glitch = maxf(glitch, 0.12)
 	if act != Act.CHARGE:
-		_touch(player, to_player)
+		var body := EnemyCommon.find_player(self)   # M77d review: the decoy draws its aim, never a hit
+		if body != null:
+			_touch(body, body.global_position - global_position)
 
 
 ## The next attack of the phase's cycle (a bugs call is skipped while enough stand beside it).
@@ -296,7 +298,7 @@ func _tick_later(delta: float) -> void:
 ## A zone is telegraphed for its `tell`, burns for Tuning.card_boss_zone_time (one hit at most
 ## to a player standing in it), then is gone.
 func _tick_zones(delta: float) -> void:
-	var player := get_tree().get_first_node_in_group(&"player") as Node2D   # M77d: the real one (not Teleport's decoy)
+	var player := EnemyCommon.find_player(self)   # M77d: the real one (not Teleport's decoy)
 	for z in zones.duplicate():
 		z["age"] = float(z["age"]) + delta
 		var age: float = z["age"]
@@ -333,7 +335,7 @@ func _touch(player: Node2D, to_player: Vector2) -> void:
 
 ## The rush hits whoever it meets, once.
 func _charge_contact(player: Node2D) -> void:
-	if _charge_hit or not _inside(player.global_position, 20.0):
+	if player == null or _charge_hit or not _inside(player.global_position, 20.0):
 		return
 	var hp := Component.find(player, Health) as Health
 	if hp != null and hp.take(DamageInfo.make(1.0, &"charge", &"enemy", global_position)):

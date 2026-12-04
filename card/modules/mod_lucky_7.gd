@@ -14,6 +14,8 @@ extends CardModule
 ##   Locked room   the cache's bits (and a rich cache's extra) are paid twice
 ##   Bank          crypto mines two bits instead of one
 ##   Mutation      the cleared room's bounty is drawn and paid twice
+##   (no module)   every kill's heart chance is drawn twice (M77d review: so it does something
+##                 alone; a module never needs another), a second hit drops a second heart
 ## Single-result draws stay single (one thing comes out): the gun's rarity tier, the elite's and the
 ## cache's epic chance, Path's hand.
 

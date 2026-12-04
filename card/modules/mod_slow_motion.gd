@@ -72,10 +72,28 @@ func _stop() -> void:
 		evo_sign()
 
 
-## M77d evolved: a shot fired while time is stopped hangs where it is until time runs.
+const HUNG_STEP := 16.0      ## M77d review: world px between hung shots along their way...
+const HUNG_ROW := 6          ## ...for this many in a row (the rest hang at the row's end)
+
+
+## M77d evolved: a shot fired while time is stopped hangs until time runs. M77d review: the k-th
+## one still near its muzzle hangs HUNG_STEP * k further along its way (never past a wall), so
+## three hung shots read as three, not one. The shot is not in the tree yet: its `position` is
+## in the world layer's frame, as the hung ones' are.
 func on_shot(shot: Node2D) -> void:
 	if evolved() and active and stops() and shot != null:
 		shot.process_mode = Node.PROCESS_MODE_DISABLED
+		var v: Variant = shot.get(&"velocity")
+		var dir := (v as Vector2).normalized() if v is Vector2 else Vector2.ZERO
+		var k := 0
+		for n in _hung:
+			if is_instance_valid(n) and (n as Node2D).position.distance_to(shot.position) < HUNG_STEP * (HUNG_ROW + 1):
+				k += 1
+		k = mini(k, HUNG_ROW)
+		if dir != Vector2.ZERO and k > 0 and is_instance_valid(game.player) and is_instance_valid(game.world):
+			var to := shot.position + dir * HUNG_STEP * k
+			if not EnemyCommon.ray_hits_world(game.player, game.world.to_global(shot.position), game.world.to_global(to)):
+				shot.position = to
 		_hung.append(shot)
 
 

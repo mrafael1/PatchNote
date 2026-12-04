@@ -9,6 +9,7 @@ extends Node2D
 const PROJECTILE := preload("res://entities/projectile.tscn")
 const FOLLOW := 6.0          ## how fast it closes on its place (per second, an ease)
 const FLASH_MS := 160
+const TWIN_X := 76.0         ## M77d review: the twin's distance from the player (clear of the gun)
 
 var game: CardGame
 var bank: CardModule
@@ -41,7 +42,8 @@ func _physics_process(delta: float) -> void:
 	var side := 1.0 if kit != null and kit.aim.x < 0.0 else -1.0
 	if twin:
 		side = -side
-	var want := p + Vector2(side * 46.0, 14.0 + (10.0 if twin else 0.0))
+	# M77d review: the twin trots on the gun side, further out (at 46 px it hid the held gun's barrel).
+	var want := p + Vector2(side * (TWIN_X if twin else 46.0), 14.0 + (10.0 if twin else 0.0))
 	var gap := want - global_position
 	if gap.length() > 400.0:
 		global_position = want

@@ -28,7 +28,7 @@ func _attack_step(delta: float, to_player: Vector2, distance: float) -> bool:
 		Lance.WALK:
 			if distance > Tuning.lancer_trigger_range:
 				return false
-			var player := EnemyCommon.find_player(self)
+			var player := EnemyCommon.find_target(self)
 			if player and EnemyCommon.ray_hits_world(self, global_position, player.global_position):
 				return false
 			lance = Lance.WINDUP

@@ -285,6 +285,16 @@ func test_slow_motion_evolved_shots_hang_in_stopped_time_then_go_at_once() -> vo
 	Input.action_release(&"shoot")
 	var hung: Array = m.call(&"hung")
 	assert_gt(hung.size(), 0, "evolved: they hang")
+	# M77d review: each one fired from the same muzzle hangs a step further along its way, so the
+	# stack reads as its count (they hung one on another).
+	var muzzle := game.player.global_position + Vector2(30, 0)
+	var extra: Array[Node2D] = []
+	for i in 2:
+		var p := RunState.spawn(PROJECTILE, muzzle, {&"kind": &"player_projectile", &"faction": &"player",
+			&"velocity": Vector2.RIGHT * 600.0, &"damage": 1.0}) as Node2D
+		m.call(&"on_shot", p)
+		extra.append(p)
+	assert_gt(extra[0].global_position.distance_to(extra[1].global_position), 8.0, "apart, not one on another")
 	var shot := hung[0] as Node2D
 	var at := shot.global_position
 	await wait_physics_frames(10)
@@ -348,17 +358,80 @@ func test_teleport_evolved_leaves_a_decoy_the_enemies_target() -> void:
 	(foe as Node2D).global_position = StageRoom.middle() + Vector2(0, 300)
 	game.player.global_position = StageRoom.middle()
 	assert_true(m.call(&"blink", Vector2.RIGHT))
-	assert_eq(EnemyCommon.find_player(foe), game.player, "not evolved: they target the player")
+	assert_eq(EnemyCommon.find_target(foe), game.player, "not evolved: they target the player")
 	m.set(&"charges", 3)
 	m.set_evolved(true)
 	game.player.global_position = StageRoom.middle()
 	var from := game.player.global_position
 	assert_true(m.call(&"blink", Vector2.LEFT))
-	var decoy := EnemyCommon.find_player(foe)
+	var decoy := EnemyCommon.find_target(foe)
 	assert_true(decoy is CardDecoy, "evolved: they target the decoy")
 	assert_eq(decoy.global_position, from, "where the player left")
+	assert_eq(EnemyCommon.find_player(foe), game.player, "their hits are still the player's")
 	await wait_seconds(Tuning.card_evo_decoy_s + 0.3)
-	assert_eq(EnemyCommon.find_player(foe), game.player, "then the player again")
+	assert_eq(EnemyCommon.find_target(foe), game.player, "then the player again")
+
+
+## M77d review: a decoy draws the walk, never the hit: a chaser standing on the player still hurts
+## it. Fails on c3523d6, where the contact check measured to the decoy and found no Health on it.
+func test_teleport_decoy_never_shields_the_player_from_contact() -> void:
+	await _boot()
+	var m := _slot("teleport")
+	await _fight()
+	await _kill_all()
+	var c := CardFoes.spawn("beetle", StageRoom.middle() + Vector2(0, 200)) as Node2D
+	await wait_physics_frames(30)
+	for f in _foes():
+		if f != c:
+			_kill(f)
+	_sturdy(c, 500.0)
+	await wait_physics_frames(3)
+	var h := _health()
+	h.base_max_hp = 20.0
+	h.hp_ratio = 1.0
+	m.set_evolved(true)
+	m.set(&"charges", 3)
+	game.player.global_position = StageRoom.middle()
+	assert_true(m.call(&"blink", Vector2.LEFT))
+	assert_true(EnemyCommon.find_target(c) is CardDecoy, "a decoy stands")
+	RunState.invincible = false
+	var before := h.hp()
+	for f in 90:
+		c.global_position = game.player.global_position + Vector2(8, 0)
+		await wait_physics_frames(1)
+	RunState.invincible = true
+	assert_lt(h.hp(), before, "the chaser on top of the player hurts it, decoy or not")
+
+
+## M77d review: after a decoy ends the next one needs Tuning.card_evo_decoy_rest_s (two charges and
+## Evolve's quick recovery kept one up all the time); a blink while one stands moves it.
+func test_teleport_decoy_rests_between_decoys() -> void:
+	await _boot()
+	var m := _slot("teleport")
+	await _fight()
+	m.set_evolved(true)
+	m.set(&"charges", 3)
+	game.player.global_position = StageRoom.middle()
+	assert_true(m.call(&"blink", Vector2.LEFT))
+	var first := m.get(&"decoy") as CardDecoy
+	assert_true(is_instance_valid(first))
+	game.player.global_position = StageRoom.middle() + Vector2(0, 60)
+	m.set(&"charges", 3)
+	assert_true(m.call(&"blink", Vector2.RIGHT))
+	assert_eq(m.get(&"decoy"), first, "a blink while it stands moves it")
+	assert_eq(first.global_position, StageRoom.middle() + Vector2(0, 60), "to where the player left")
+	assert_eq(int(m.get(&"decoys")), 1)
+	await wait_seconds(Tuning.card_evo_decoy_s + 0.2)
+	game.player.global_position = StageRoom.middle()
+	m.set(&"charges", 3)
+	assert_true(m.call(&"blink", Vector2.LEFT))
+	assert_null(get_tree().get_first_node_in_group(&"card_decoy"), "no new decoy during the rest")
+	await wait_seconds(Tuning.card_evo_decoy_rest_s)
+	game.player.global_position = StageRoom.middle()
+	m.set(&"charges", 3)
+	assert_true(m.call(&"blink", Vector2.LEFT))
+	assert_true(get_tree().get_first_node_in_group(&"card_decoy") is CardDecoy, "then one again")
+	assert_eq(int(m.get(&"decoys")), 2)
 
 
 func test_grapple_evolved_the_pulled_enemy_explodes_on_arrival() -> void:
@@ -519,6 +592,25 @@ func test_lucky_7_evolved_every_lucky_draw_happens_twice() -> void:
 	assert_eq(int(l.get(&"twice")), 1)
 
 
+## M77d review: a module never needs another: Lucky 7 evolved alone draws every kill's heart
+## chance twice. Fails on c3523d6 (alone it never drew anything twice).
+func test_lucky_7_evolved_alone_draws_the_kill_hearts_twice() -> void:
+	await _boot()
+	var l := _slot("lucky_7")
+	l.set_evolved(true)
+	var kills := 0
+	for room_n in 6:
+		await _fight()
+		for e in _foes():
+			_kill(e)
+			kills += 1
+		await _kill_all()
+		if int(l.get(&"twice")) > 0:
+			break
+	assert_gt(int(l.get(&"twice")), 0, "alone, some draw happened twice (%d kills)" % kills)
+	_no_pause()
+
+
 func test_bank_evolved_the_piggy_gets_a_twin() -> void:
 	await _boot()
 	var m := _slot("bank")
@@ -532,6 +624,7 @@ func test_bank_evolved_the_piggy_gets_a_twin() -> void:
 	assert_true(twin.twin)
 	await wait_physics_frames(60)
 	assert_gt(twin.global_position.distance_to((m.get(&"piggy") as Piggy).global_position), 30.0, "on the player's other side")
+	assert_gt(absf(twin.global_position.x - game.player.global_position.x), 60.0, "clear of the held gun (the review)")
 	game.card.eject(game.card.find("bank"))
 	assert_false(is_instance_valid(twin) and not twin.is_queued_for_deletion(), "it goes with the bank")
 
@@ -567,6 +660,9 @@ func test_swarm_evolved_extras_fight_for_the_player_then_turn() -> void:
 		assert_eq((a as Node).process_mode, Node.PROCESS_MODE_DISABLED, "its own attack is off")
 		assert_true(((a as Node).get_node(^"Kit") as KitActor).ally, "the lime ring")
 	assert_gt(int(m.get(&"ally_shots")), 0, "they shoot the other enemies")
+	for a in m.call(&"allies"):
+		# M77d review: the arrival's white frame clears (the kit runs while the body is off).
+		assert_eq(float(((a as Node).get_node(^"Kit") as KitActor).get(&"_flash")), 0.0, "not frozen white")
 	await wait_seconds(Tuning.card_evo_ally_s)
 	assert_eq((m.call(&"allies") as Array).size(), 0, "then they turn")
 	assert_gt(int(m.get(&"turned")), 0)

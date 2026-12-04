@@ -66,7 +66,7 @@ func _physics_process(delta: float) -> void:
 		_end_windup()
 		return
 	mover.speed = Tuning.shooter_speed * RunState.rules.enemy_speed_mult
-	var player := EnemyCommon.find_player(self)
+	var player := EnemyCommon.find_target(self)
 	if player == null:
 		mover.wish = Vector2.ZERO
 		_end_windup()

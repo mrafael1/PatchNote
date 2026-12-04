@@ -143,6 +143,47 @@ static func fuse_prompt(result: String, cap: String, lit: bool) -> KitBuf:
 	return g
 
 
+## M77d review: Teleport's decoy: the player's frame as an opaque lime hologram (its shades
+## stepped onto the lime ramp, every other row one step darker as scanlines) with a white rim,
+## so it reads as a copy of the player and not as an ally's lime ring.
+static func decoy() -> KitBuf:
+	var src := KitArt.sprite("player", 0)
+	if src == null:
+		return KitBuf.new(1, 1)
+	var lime := KitArt.ramp("lime")
+	var holo := src.mapped(func(c: Color, _x: int, y: int) -> Color:
+		var i := clampi(1 + int(c.get_luminance() * 4.0) - (y % 2), 0, 4)
+		return lime[i])
+	return holo.outlined(Color.WHITE)
+
+
+## An evolved module's sign (M77d review): its icon on a small ink plate with a lime rim, so the
+## sign says which module's extra fired (two can be evolved at once).
+static func evo_badge(id: String, tag: String) -> KitBuf:
+	var g := KitBuf.new(20, 20)
+	g.rect(1, 0, 18, 20, KitArt.ink()).rect(0, 1, 20, 18, KitArt.ink())
+	g.rect(1, 1, 18, 18, KitArt.c("lime", 4)).rect(2, 2, 16, 16, KitArt.ink())
+	g.blit(KitCard.icon(id, tag), 2, 2)
+	return g
+
+
+## M77d review: the stamp on an evolved gun's card (held or holstered): a lime corner fold, 9 px,
+## its diagonal edge in ink, a white glint, for the window's top-right corner (a word tag hid the
+## gun's drawing on a 44 px card).
+static func evo_pip() -> KitBuf:
+	var n := 9
+	var lime := KitArt.ramp("lime")
+	var g := KitBuf.new(n, n)
+	for y in n:
+		for x in n:
+			if x == y:
+				g.put(x, y, KitArt.ink())
+			elif x > y:
+				g.put(x, y, lime[4] if x - y > 2 else lime[2])
+	g.put(n - 2, 1, Color.WHITE).put(n - 3, 1, lime[4]).put(n - 2, 2, lime[4])
+	return g
+
+
 ## The "EVOLVED" tab an evolved module's widget wears (Evolve overclocked): lime on ink.
 ## M77b: 11 px tall with the 7 px letters one px clear of the ink edge (at 9 px the word's top
 ## row was cut off and its strokes ran into the border).

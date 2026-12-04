@@ -116,6 +116,9 @@ func _ally(enemy: Node) -> void:
 	var kit := enemy.get_node_or_null(^"Kit") as KitActor
 	if kit != null:
 		kit.ally = true
+		# M77d review: the body is out of processing while it is an ally; its kit is not, so the
+		# white frame of its arrival (and of a blast) clears and it does not stand frozen white.
+		kit.process_mode = Node.PROCESS_MODE_PAUSABLE
 		kit.queue_redraw()
 	if enemy is Node2D:
 		evo_sign((enemy as Node2D).global_position + Vector2(0, -40))
@@ -160,6 +163,7 @@ func _turn(n: Node2D) -> void:
 	var kit := n.get_node_or_null(^"Kit") as KitActor
 	if kit != null:
 		kit.ally = false
+		kit.process_mode = Node.PROCESS_MODE_INHERIT
 		kit.queue_redraw()
 	turned += 1
 
