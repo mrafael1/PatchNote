@@ -10,6 +10,9 @@ extends CardModule
 ## A gun with one slot (the raw start) charges nothing: there is no holstered gun.
 ## M77d EVOLVED (Evolve overclocked): every switch is a draw shot: no ring is needed (a switch
 ## onto a gun whose ring is not full fires one too); the draw's glint and a small lime sign.
+## M77e (owner playtest 2026-12-04): the prototype fills in 3 s (was 4); every draw shot shows a
+## small "x2" over the player that drains like a fluid (CardGame.draw_mark; overclocked: as long
+## as the rush).
 
 var draws := 0               ## draw shots fired
 var rushes := 0              ## overclocked: rushes started
@@ -137,6 +140,8 @@ func _finish() -> void:
 	if state >= OVERCLOCKED:
 		rush_left = Tuning.card_qd_rush_s
 		rushes += 1
+	# M77e (owner playtest): the "x2" over the player, draining (the rush's length when overclocked).
+	game.draw_mark(mult(), Tuning.card_qd_rush_s if state >= OVERCLOCKED else Tuning.card_qd_mark_s)
 
 
 func widget_state() -> Dictionary:

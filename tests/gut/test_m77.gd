@@ -26,7 +26,7 @@ func before_each() -> void:
 	CardGame.next_stage_no = 0
 	fired.clear()
 	seen.clear()
-	_saved = {"elite": Tuning.card_elite_epic_chance, "cache": Tuning.card_cache_epic_chance}
+	_saved = {"elite": Tuning.card_elite_gun_chance, "cache": Tuning.card_cache_epic_chance}
 
 
 func after_each() -> void:
@@ -39,7 +39,7 @@ func after_each() -> void:
 		await wait_physics_frames(2)
 		game.free()
 	game = null
-	Tuning.card_elite_epic_chance = _saved["elite"]
+	Tuning.card_elite_gun_chance = _saved["elite"]
 	Tuning.card_cache_epic_chance = _saved["cache"]
 	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = false
 	RunState.clear_pauses()
@@ -255,14 +255,14 @@ func test_a_legendary_sells_for_100_and_an_epic_for_60() -> void:
 	assert_eq(shop.gun_price("pistol", 2), 30)
 
 
-func test_the_elite_can_drop_an_epic_that_e_takes() -> void:
-	Tuning.card_elite_epic_chance = 1.0
+func test_the_elite_can_drop_a_gun_that_e_takes() -> void:
+	Tuning.card_elite_gun_chance = 1.0
 	CardGame.next_room = StageRoom.ELITE
 	await _boot()
 	await _kill_all()
-	assert_eq(game.floor_guns.guns.size(), 1, "an epic lies on the floor")
+	assert_eq(game.floor_guns.guns.size(), 1, "a gun lies on the floor")
 	var g: Dictionary = game.floor_guns.guns[0]
-	assert_true(String(g["gun"]) in CardGuns.EPICS)
+	assert_true(String(g["gun"]) in CardGuns.POOL, "M77e: any rarity (by stage)")
 	game.player.global_position = g["spot"]
 	await wait_physics_frames(2)
 	await _key(KEY_E)

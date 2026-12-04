@@ -321,6 +321,15 @@ static func held_tex(weapon_id: String, index: int) -> Texture2D:
 	return KitArt.tex_of("heldgun|%s|%d" % [kind, index], func() -> KitBuf: return held(kind, index)["buf"])
 
 
+## M77e (owner playtest 2026-12-04): a gun lying on the floor: its small side view (the hand's
+## size, barrel to the right, no glove) with a 1 px outline in `edge` (its rarity's colour; ink
+## for a common one).
+static func floor_gun(weapon_id: String, edge: Color) -> KitBuf:
+	var kind := kind_of(weapon_id)
+	var rows: Array = (HELD[kind.trim_suffix(EVO)] as Dictionary)["rows"]
+	return KitBuf.new(String(rows[0]).length(), rows.size()).grid(rows, map(kind)).outlined(edge)
+
+
 # --- M77: the new guns' shots, the Firewall's floor ----------------------------------------------
 
 ## A player shot's look (CardGuns.shot_look): "packet", "rail", "flame", "bit0", "bit1", "ram",

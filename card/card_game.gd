@@ -1644,11 +1644,10 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 		for i in ring:
 			var a := TAU * i / maxf(1.0, ring)
 			_drop(&"gem", _clamp(at + Vector2(cos(a), sin(a)) * 44.0, inside))
-		# M77: now and then an epic gun on the floor (a luck draw on loot_rng; the gun on pick_rng).
-		var epic: bool = luck_roll(RunState.loot_rng, func(r: RandomNumberGenerator) -> bool: return r.randf() < Tuning.card_elite_epic_chance,
-				func(v: Variant) -> float: return 1.0 if v else 0.0, true, null, at)
-		if epic:
-			drop_epic(at)
+		# M77: now and then a gun on the floor (a luck draw on loot_rng; the gun on pick_rng).
+		# M77e (owner playtest): its rarity is drawn by stage (it was always an epic).
+		if gun_chance(Tuning.card_elite_gun_chance, at):
+			drop_gun(at)
 	for i in Tuning.card_bits_per_kill:
 		var off := Vector2(RunState.loot_rng.randf_range(-22.0, 22.0), RunState.loot_rng.randf_range(-16.0, 16.0))
 		_drop(&"gem", _clamp(at + off, inside))
@@ -2010,8 +2009,10 @@ func lucky_pop(at: Vector2) -> LuckyPop:
 ## card's new rank cell flashes (`slot` < 0: a heart or damage, the hearts row pops). Under
 ## reduce_flashing: no fly, the cell just changes. M74f: `top`: the gun reached rank 6 (its new
 ## mechanic): the beat is the gold "MAX" one.
-func level_fx(bay: int, slot: int, top := false) -> void:
+func level_fx(bay: int, slot: int, top := false, heart := false) -> void:
 	var beat := level_beat()
+	if beat != null and heart:
+		beat.heart = true   # M77f (owner): a bonus heart: a heart with an up arrow over the text
 	if beat != null and top:
 		beat.max_rank = true
 	if beat != null and slot >= 0 and slot < loadout().slots.size():
@@ -2269,6 +2270,37 @@ func drop_epic(at: Vector2, off := Vector2(0, 70)) -> String:
 	return id
 
 
+## M77e (owner playtest 2026-12-04): a luck draw on loot_rng that is true `chance` of the time (a
+## floor gun's "does one drop"). Lucky 7 applies; `at` is where its pop shows.
+func gun_chance(chance: float, at := Vector2.INF) -> bool:
+	return bool(luck_roll(RunState.loot_rng, func(r: RandomNumberGenerator) -> bool: return r.randf() < chance,
+			func(v: Variant) -> float: return 1.0 if v else 0.0, true, null, at))
+
+
+## M77e: the rarity weights a dropped gun is drawn with on this stage (Tuning.card_drop_weights).
+func drop_weights() -> Array[int]:
+	var rows: Array = Tuning.card_drop_weights
+	var out: Array[int] = []
+	for n in rows[clampi(stage_no - 1, 0, rows.size() - 1)]:
+		out.append(int(n))
+	return out
+
+
+## M77e: a gun the hand lacks, its rarity drawn by stage (CardGuns.draw: the tier through the luck
+## helper, then the gun, on pick_rng), lands on the floor near `at` (world px), `off` from it, in
+## the room on screen (the elite's and the champion's drop). Returns its id ("": none left).
+func drop_gun(at: Vector2, off := Vector2(0, 70)) -> String:
+	var id := CardGuns.draw(self, RunState.pick_rng, drop_weights(), [], at)
+	if id == "":
+		return ""
+	var spot := free_spot(_clamp(at + off, StageRoom.floor_rect().grow(-70.0)))
+	floor_guns.place(id, current, spot, at)
+	var t := CardGuns.tier(id)
+	perch.say("AN EPIC GUN!" if t >= CardGuns.EPIC else "A RARE GUN!" if t == CardGuns.RARE else "A GUN!",
+			KitArt.BLOB_SURPRISED if t >= CardGuns.RARE else KitArt.BLOB_HAPPY)
+	return id
+
+
 ## M77c: the share of its time the dash takes to come back: Tuning.card_evo_dash_recovery with
 ## Evolve at 1.0 or more slotted, else 1. The modules that own the dash divide their recharge by it.
 func dash_recovery() -> float:
@@ -2476,6 +2508,20 @@ func blink_fx(_from: Vector2, to: Vector2) -> void:
 
 ## M75 Quick-draw: a draw shot left: a glint at the gun's tip, the CONTROL ring under the player.
 ## Nothing under reduce_flashing.
+## M77e (owner playtest 2026-12-04): Quick-draw's draw shot: a small "x<mult>" over the player
+## that drains like a fluid in `life` seconds (DrawMark). The one before it goes.
+func draw_mark(mult: float, life: float) -> DrawMark:
+	for c in _ui.get_children():
+		if c is DrawMark:
+			c.queue_free()
+	var m := DrawMark.new()
+	m.game = self
+	m.text = DrawMark.label(mult)
+	m.life = life
+	_ui.add_child(m)
+	return m
+
+
 func draw_fx() -> void:
 	if SaveGame.reduce_flashing() or not is_instance_valid(player):
 		return

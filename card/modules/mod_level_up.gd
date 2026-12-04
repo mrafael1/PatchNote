@@ -20,6 +20,11 @@ extends CardModule
 ## M77d EVOLVED (Evolve overclocked): every level ALSO gives Tuning.card_evo_level_hearts max
 ## heart (filled), with no cap (not counted in level_hearts, past card_hearts_cap); a small lime
 ## sign over the player. Ejected: the hearts given stay.
+## M77f (owner playtest 2026-12-04): a level needs Tuning.card_level_xp_mult times the Auto path's
+## gems. When nothing can be levelled (every held gun at the cap, the state's bonus hearts given)
+## the level is BLOCKED: the bar holds full and dims with a small lock, gems add nothing, and the
+## held level is given as soon as something can level (a new gun, a higher cap). No heal-on-level
+## any more. A heart level shows a heart with an up arrow over the "LVL UP" beat.
 
 const Gems := preload("res://paths/auto/gems.gd")
 const LevelMeter := preload("res://paths/auto/level_meter.gd")
@@ -35,7 +40,9 @@ var _gems: Node
 
 func on_slot() -> void:
 	meter = LevelMeter.new()
-	meter.def = PathDB.get_def(&"auto")
+	var def: PathDef = PathDB.get_def(&"auto").duplicate()
+	def.threshold_mult = Tuning.card_level_xp_mult
+	meter.def = def
 	meter.on_level = func() -> void: waiting += 1
 	_gems = Gems.new()
 	_gems.name = "CardGems"
@@ -71,12 +78,27 @@ static func cap_of(st: int) -> int:
 
 
 func _on_gem(value: int) -> void:
-	if meter != null:
+	if meter != null and not blocked():
 		meter.add(value)
 
 
+## M77f: something can be levelled now: a held gun under the cap, or a bonus heart left.
+func can_level() -> bool:
+	if not is_instance_valid(game.player):
+		return false
+	if not open_slots().is_empty():
+		return true
+	var h := Component.find(game.player, Health) as Health
+	return h != null and game.level_hearts < hearts_of(state) and h.base_max_hp < float(Tuning.card_hearts_cap)
+
+
+## M77f: a level waits and nothing can take it: the bar holds full.
+func blocked() -> bool:
+	return waiting > 0 and not can_level()
+
+
 func tick(_delta: float) -> void:
-	while waiting > 0:
+	while waiting > 0 and can_level():
 		waiting -= 1
 		level_now()
 
@@ -123,15 +145,14 @@ func level_now() -> Dictionary:
 		game.level_hearts += 1
 		game.gain_heart()
 		last = {"kind": "hp"}
-	elif h != null and h.hp() < h.max_hp() - 0.001:
-		game.heal_heart()
-		last = {"kind": "heal"}
-	else:
-		last = {"kind": "none"}
+		game.level_fx(slot, -1, false, true)
+		return last
+	last = {"kind": "none"}   # M77f: the tick never gives a blocked level; no heal any more
 	game.level_fx(slot, -1)
 	return last
 
 
 func widget_state() -> Dictionary:
-	return {"xp": meter.progress() if meter != null else 0.0, "lv": meter.level if meter != null else 1, "pips": waiting,
-		"flash": Time.get_ticks_msec() - flash_at < 300}
+	var stuck := blocked()
+	return {"xp": 1.0 if stuck else (meter.progress() if meter != null else 0.0), "lv": meter.level if meter != null else 1, "pips": waiting,
+		"flash": Time.get_ticks_msec() - flash_at < 300, "blocked": stuck}
