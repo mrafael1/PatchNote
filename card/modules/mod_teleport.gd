@@ -4,7 +4,7 @@ extends CardModule
 ## the blink stops before a wall and never lands on an enemy. Where the player left, a blast
 ## hurts the enemies around. A cooldown, shown on the ring under the player and on the widget.
 ## Ejected: the dash is back.
-## With another dash-replacing module slotted (Slow motion), the one slotted last owns the key.
+## With another dash-replacing module slotted (Slow motion), M78a: the one highest on the tower owns the key.
 ## M74 states: PROTOTYPE the blink only, no blast; 1.0 the blast where the player left;
 ## OVERCLOCKED Tuning.card_teleport_charges charges (each cools on its own, one after the other).
 ## M77d EVOLVED (Evolve overclocked): a blink leaves a decoy where the player left (CardDecoy, a

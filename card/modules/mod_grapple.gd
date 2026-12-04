@@ -1,10 +1,10 @@
 extends CardModule
-## GRAPPLE (MOVE, M75): takes the dash's place (the module slotted last owns the dash key). The
+## GRAPPLE (MOVE, M75): takes the dash's place (M78a: the dash module highest on the tower owns the dash key). The
 ## dash key throws a hook toward the aim (GrappleHook): it hurts the first enemy it meets and
 ## pulls a normal one to the player; an elite, a champion or the boss is only hurt. M75b (owner):
 ## a hook that hits a wall pulls the player to it instead (GrappleHook, "zip"). A cooldown, shown on the ring under the player and on the widget.
-## With Auto-fire slotted too, the hook throws itself at the nearest enemy in reach every
-## Tuning.card_hook_auto_s.
+## M78a FISHING BOT (Auto-fire in a touching bay): the hook throws itself at the nearest enemy in
+## reach every Tuning.card_hook_auto_s (the spark runs from Auto-fire to this module).
 ## Ejected: the dash is back; a hook in flight finishes.
 ## States: PROTOTYPE hurt and pull; 1.0 the pulled enemy is also stunned Tuning.card_hook_stun_s;
 ## OVERCLOCKED the hook then jumps to a second enemy within Tuning.card_hook_chain.
@@ -56,13 +56,14 @@ func tick(delta: float) -> void:
 	if want and owns_key():
 		throw()
 	_tick_stuns()
-	if game.card.module("auto_fire") != null and owns_key() and not game.terminal.is_open:
+	if game.card.has_combo(CardCombos.FISHING_BOT) and owns_key() and not game.terminal.is_open:
 		_auto_left -= delta
 		if _auto_left <= 0.0:
 			_auto_left = Tuning.card_hook_auto_s
 			var target := _nearest()
 			if target != null and throw((target.global_position - game.player.global_position).normalized(), true):
 				auto_throws += 1
+				game.combo_fired(CardCombos.FISHING_BOT, "auto_fire")
 
 
 ## One throw (`dir` ZERO: the aim). False while it cools, a hook flies, or in the armory.

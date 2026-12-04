@@ -1,0 +1,588 @@
+extends GutTest
+## M78a (PLAN 0.17, v16 "position is the combo", owner 2026-12-04): chips that fit together link
+## when their bays touch; the drag-swap moves units (only with no enemy alive); Evolve evolves
+## the overclocked chip right below it; the dash belongs to the dash module highest on the
+## tower; the couplers' looks and their reduce_flashing variants. Every test here fails on the
+## M77f tree (no CardCombos, no GameCard.move, no drag-swap, tag pairs, a random Evolve target,
+## the newest dash module owning the key).
+## The card run opens neither the save nor the telemetry log; the log is redirected anyway.
+
+const TEST_LOG := "user://m78a_check/runs.jsonl"
+
+var game: CardGame
+
+
+func before_each() -> void:
+	Telemetry.log_path = TEST_LOG
+	RunState.reset(1)
+	StageRoom.set_size(StageRoom.BASE_COLS, StageRoom.BASE_ROWS)
+	CardGame.force_art = CardGame.ART_MIN
+	CardGame.next_room = ""
+	CardGame.next_stage_no = 0
+
+
+func after_each() -> void:
+	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = false
+	if is_instance_valid(game):
+		await wait_physics_frames(2)
+		game.free()
+	game = null
+	RunState.clear_pauses()
+	RunState.reset(0)
+	RunState.world = null
+	StageRoom.set_size(StageRoom.BASE_COLS, StageRoom.BASE_ROWS)
+	CardGame.force_art = Vector2i.ZERO
+	CardGame.next_room = ""
+	CardGame.next_stage_no = 0
+	Telemetry.log_path = Telemetry.DEFAULT_PATH
+
+
+func _boot(seed_n := 7, room := "") -> void:
+	CardGame.next_seed = seed_n
+	CardGame.next_room = room
+	game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
+	add_child(game)
+	await wait_physics_frames(3)
+	RunState.invincible = true
+
+
+func _foes() -> Array[Node]:
+	var out: Array[Node] = []
+	for e in get_tree().get_nodes_in_group(&"enemy"):
+		if not e.is_queued_for_deletion():
+			out.append(e)
+	return out
+
+
+func _kill_all() -> void:
+	for round_n in 3:
+		for e in _foes():
+			var h := Component.find(e, Health) as Health
+			if h != null and not h.dead:
+				h.kill(DamageInfo.make(999.0, &"projectile", &"player", (e as Node2D).global_position))
+		await wait_physics_frames(4)
+
+
+## Slots `id` in bay `bay` at `state`.
+func _at(id: String, bay: int, state := 0) -> CardModule:
+	assert_true(game.card.slot_in(id, bay, state), "slot %s in bay %d" % [id, bay])
+	return game.card.module(id)
+
+
+## The tower's installs and slides are over (its clock moved on).
+func _settle() -> void:
+	game.tower.time_shift += 5000
+	await wait_process_frames(3)
+	await wait_physics_frames(2)
+
+
+## A cleared room and a settled tower: units may move.
+func _ready_to_move() -> void:
+	await _kill_all()
+	await _settle()
+	assert_true(game.can_rearrange(), "no enemy left: units may move")
+
+
+## A mouse event at `ui` (art px of the frame) through the game's own input.
+func _mouse(ui: Vector2, button := MOUSE_BUTTON_LEFT, pressed := true) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = button
+	ev.pressed = pressed
+	ev.position = game._ui.position + ui * game.k
+	game._unhandled_input(ev)
+
+
+func _move_to(ui: Vector2) -> void:
+	var ev := InputEventMouseMotion.new()
+	ev.position = game._ui.position + ui * game.k
+	game._unhandled_input(ev)
+
+
+func _bay_ui(i: int) -> Vector2:
+	return game.tower.bay_chip_at(i)
+
+
+# --- the rule -----------------------------------------------------------------------------------
+
+func test_combos_need_touching_bays_in_either_order() -> void:
+	assert_eq(CardCombos.find(["slow_motion", "anticipation", "", ""]), [["BULLET TIME", 0, 1]])
+	assert_eq(CardCombos.find(["anticipation", "slow_motion", "", ""]), [["BULLET TIME", 0, 1]], "either order")
+	assert_eq(CardCombos.find(["", "", "anticipation", "slow_motion"]), [["BULLET TIME", 2, 3]])
+	assert_eq(CardCombos.find(["slow_motion", "booster", "anticipation", ""]), [], "bays 0 and 2 do not touch")
+	assert_eq(CardCombos.find(["slow_motion", "", "", "anticipation"]), [], "bays 0 and 3 do not touch: a column")
+	assert_eq(CardCombos.find(["slow_motion", "", "anticipation", ""]), [], "an empty bay between breaks it")
+	assert_eq(CardCombos.find(["slow_motion", "anticipation", "booster", "path"]), [["BULLET TIME", 0, 1], ["CARD COUNTING", 2, 3]])
+	assert_eq(CardCombos.find(["time_reload", "infinite_ammo", "auto_fire", "grapple"]), [["HOT LOOP", 0, 1], ["FISHING BOT", 2, 3]])
+	assert_eq(CardCombos.links(["slow_motion", "anticipation", "booster", "path"]), [true, false, true] as Array[bool])
+	# Tags are colours only: two TIME modules or two RISK modules make nothing.
+	assert_eq(CardCombos.find(["slow_motion", "flask", "swarm", "timer"]), [])
+	var card := GameCard.new(null, 4)
+	assert_true(card.slot_in("anticipation", 2))
+	assert_true(card.slot_in("slow_motion", 0))
+	assert_false(card.has_combo(CardCombos.BULLET_TIME))
+	assert_eq(card.neighbours(1), [0, 2] as Array[int])
+	assert_eq(card.neighbours(3), [2] as Array[int])
+	assert_true(card.move(2, 1), "an empty bay takes it")
+	assert_eq(card.ids(), ["slow_motion", "anticipation", "", ""] as Array[String])
+	assert_true(card.has_combo(CardCombos.BULLET_TIME))
+	assert_eq(card.links(), [true, false, false] as Array[bool])
+	assert_false(card.move(3, 0), "an empty bay has nothing to move")
+	assert_false(card.move(1, 1))
+
+
+func test_a_move_keeps_state_meters_and_the_hook_order() -> void:
+	await _boot()
+	var slow := _at("slow_motion", 0, CardModule.OVERCLOCKED)
+	var bo := _at("booster", 1, CardModule.ONE)
+	var bank := _at("bank", 2)
+	slow.set(&"meter", 0.37)
+	bo.set(&"packs", 2)
+	bank.set(&"balance", 41)
+	var before := game.card.in_seq()
+	var events := []
+	game.card.slotted.connect(func(i: int, id: String) -> void: events.append(["in", i, id]))
+	game.card.ejected.connect(func(i: int, id: String) -> void: events.append(["out", i, id]))
+	assert_true(game.swap_units(0, 2))
+	assert_eq(game.card.ids(), ["bank", "booster", "slow_motion", ""] as Array[String])
+	assert_eq(game.card.at(2), slow, "the same module, moved")
+	assert_eq(slow.slot, 2)
+	assert_eq(bank.slot, 0)
+	assert_eq(slow.state, CardModule.OVERCLOCKED)
+	assert_almost_eq(float(slow.get(&"meter")), 0.37, 0.0001, "meters stay")
+	assert_eq(int(bo.get(&"packs")), 2, "the Booster's stack stays")
+	assert_eq(int(bank.get(&"balance")), 41, "the Bank keeps its bits")
+	assert_eq(events, [], "a swap is not an eject (no on_eject / on_slot)")
+	assert_eq(game.card.in_seq(), before, "hooks still run in slot-in order")
+	assert_true(game.swap_units(1, 3), "onto an empty bay it just moves")
+	assert_eq(game.card.ids(), ["bank", "", "slow_motion", "booster"] as Array[String])
+	assert_eq(game.swaps, 2)
+
+
+func test_the_dash_key_belongs_to_the_dash_module_highest_on_the_tower() -> void:
+	await _boot()
+	var tele := _at("teleport", 2)
+	var slow := _at("slow_motion", 3)
+	assert_eq(game.card.dash_owner(), tele, "the higher one, though slotted first")
+	assert_true(bool(slow.widget_state()["asleep"]), "the other dims")
+	assert_true(game.card.move(3, 0))
+	assert_eq(game.card.dash_owner(), slow, "a swap picks your dash")
+	assert_true(bool(tele.widget_state()["asleep"]))
+	assert_false(bool(slow.widget_state()["asleep"]))
+
+
+# --- the four combos ------------------------------------------------------------------------------
+
+func test_bullet_time_refunds_a_slow_kill_only_while_touching() -> void:
+	await _boot()
+	var slow := _at("slow_motion", 0)
+	_at("anticipation", 2)
+	slow.set(&"held", true)
+	await wait_physics_frames(2)
+	assert_true(bool(slow.get(&"active")))
+	slow.set(&"meter", 0.5)
+	slow.on_kill(null, DamageInfo.make(1.0, &"projectile", &"player", Vector2.ZERO))
+	assert_almost_eq(float(slow.get(&"meter")), 0.5, 0.0001, "apart: nothing")
+	assert_eq(game.combos_fired, 0)
+	game.card.move(2, 1)
+	slow.on_kill(null, DamageInfo.make(1.0, &"projectile", &"player", Vector2.ZERO))
+	assert_almost_eq(float(slow.get(&"meter")), 0.5 + Tuning.card_combo_bullet_refund, 0.0001, "BULLET TIME: 12% back")
+	assert_almost_eq(Tuning.card_combo_bullet_refund, 0.12, 0.0001)
+	assert_eq(game.combos_fired, 1, "its jumper fires")
+	slow.set(&"held", false)
+
+
+func test_hot_loop_turns_the_ring_only_while_touching() -> void:
+	await _boot()
+	_at("infinite_ammo", 0)
+	var tr := _at("time_reload", 2)
+	assert_true(game.endless)
+	assert_false(bool(tr.call(&"combo")), "apart: no ring")
+	tr.tick(Tuning.card_combo_cycle_s + 0.01)
+	assert_eq(int(tr.get(&"combo_hits")), 0)
+	game.card.move(2, 1)
+	assert_true(bool(tr.call(&"combo")), "HOT LOOP")
+	var w := game.loadout().current()
+	w.hot_left = 0
+	tr.tick(Tuning.card_combo_cycle_s + 0.01)
+	assert_eq(int(tr.get(&"combo_hits")), 1, "a full turn")
+	assert_gt(w.hot_left, 0, "every turn is a perfect, hot reload")
+	assert_eq(game.combos_fired, 1)
+
+
+func test_fishing_bot_throws_the_hook_only_while_touching() -> void:
+	await _boot()
+	await _kill_all()
+	var gr := _at("grapple", 0)
+	_at("booster", 1)
+	_at("auto_fire", 2)
+	var foe := CardFoes.spawn("beetle", game.player.global_position + Vector2(150, 0))
+	var h := Component.find(foe, Health) as Health
+	h.base_max_hp = 500.0
+	h.hp_ratio = 1.0
+	gr.set(&"_auto_left", 0.0)
+	await wait_physics_frames(20)
+	assert_eq(int(gr.get(&"auto_throws")), 0, "apart: the hook waits for the dash key")
+	game.card.move(2, 1)
+	gr.set(&"_auto_left", 0.0)
+	gr.set(&"cooldown", 0.0)
+	await wait_physics_frames(4)
+	assert_eq(int(gr.get(&"auto_throws")), 1, "FISHING BOT: it throws itself at the nearest enemy")
+	assert_eq(game.combos_fired, 1)
+
+
+func test_card_counting_deals_the_route_with_luck_only_while_touching() -> void:
+	await _boot()
+	var path := _at("path", 0)
+	_at("gold", 1)
+	_at("booster", 2)
+	var to := -1
+	for r in game.stage.rooms:
+		if r.kind == StageRoom.NORMAL and r.index != game.current:
+			to = r.index
+			break
+	var s0 := RunState.pick_rng.state
+	path.call(&"draw_hand", to)
+	var plain_used := RunState.pick_rng.state
+	assert_eq(game.combos_fired, 0, "apart: one plain hand")
+	game.card.move(2, 1)
+	assert_true(game.card.has_combo(CardCombos.CARD_COUNTING))
+	RunState.pick_rng.state = s0
+	var got: Array = (path.call(&"draw_hand", to) as Array).duplicate()
+	assert_ne(RunState.pick_rng.state, plain_used, "two hands were drawn")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = RunState.pick_rng.seed
+	rng.state = s0
+	var n := int(path.call(&"hand_size"))
+	var a: Array = path.call(&"_roll", rng, n)
+	var b: Array = path.call(&"_roll", rng, n)
+	assert_eq(got, b if float(path.call(&"worth", b)) > float(path.call(&"worth", a)) else a, "the better of two hands")
+	assert_eq(game.combos_fired, 1)
+
+
+# --- Evolve: the chip right below ---------------------------------------------------------------
+
+func test_evolve_evolves_the_overclocked_chip_below_it_and_follows_a_swap() -> void:
+	await _boot()
+	await _ready_to_move()
+	var e := _at("evolve", 0, CardModule.OVERCLOCKED)
+	var tele := _at("teleport", 1, CardModule.OVERCLOCKED)
+	var flask := _at("flask", 2, CardModule.OVERCLOCKED)
+	var s0 := RunState.pick_rng.state
+	await wait_physics_frames(2)
+	assert_true(e.evolved(), "Evolve evolves itself")
+	assert_true(tele.evolved(), "and the chip right below it")
+	assert_false(flask.evolved(), "only that one")
+	assert_eq(RunState.pick_rng.state, s0, "no draw: the target is a position")
+	assert_eq(game.tower.conduit_gap(), 0, "its conduit runs across the gap below it")
+	assert_eq(game.evo_beats.keys(), ["teleport"], "the beat played for Teleport")
+	await _settle()
+	# The target follows a swap, silently the second time (the beat: the bay's state flash).
+	var flashed: Variant = game.tower._state_at.get(1)
+	assert_true(game.card.move(1, 2))
+	await wait_physics_frames(2)
+	assert_false(tele.evolved(), "moved away: its evolution stops")
+	assert_true(flask.evolved(), "the new chip below evolves")
+	assert_ne(game.tower._state_at.get(1), flashed, "Flask's first evolution: the beat")
+	flashed = game.tower._state_at.get(1)
+	assert_eq(game.perch.line, "FLASK EVOLVED!")
+	var charges := int(flask.get(&"charges"))
+	await _settle()
+	game.card.move(1, 2)
+	await wait_physics_frames(2)
+	assert_true(tele.evolved())
+	assert_false(flask.evolved())
+	assert_eq(game.tower._state_at.get(1), flashed, "Teleport again: silent")
+	await _settle()
+	game.card.move(1, 2)
+	await wait_physics_frames(2)
+	assert_true(flask.evolved())
+	assert_eq(game.tower._state_at.get(1), flashed, "no beat farming")
+	assert_lte(int(flask.get(&"charges")), charges, "its one-shot charge is not given twice")
+	assert_eq(game.evo_beats.size(), 2)
+	assert_eq(RunState.pick_rng.state, s0)
+
+
+func test_evolve_needs_an_overclocked_chip_below_and_has_none_in_the_bottom_bay() -> void:
+	await _boot()
+	var lvl := _at("level_up", 0, CardModule.OVERCLOCKED)
+	var e := _at("evolve", 1, CardModule.OVERCLOCKED)
+	var bo := _at("booster", 2, CardModule.ONE)
+	await wait_physics_frames(2)
+	assert_false(lvl.evolved(), "above Evolve: nothing")
+	assert_false(bo.evolved(), "below but not overclocked: nothing")
+	assert_null(e.call(&"target"))
+	assert_eq(game.tower.conduit_gap(), -1, "no target, no conduit")
+	game.card.move(1, 3)
+	await wait_physics_frames(2)
+	assert_null(e.call(&"target"), "Evolve in bay 4 has no target")
+	game.card.upgrade(2)
+	game.card.move(3, 1)
+	await wait_physics_frames(2)
+	assert_true(bo.evolved(), "overclocked now, right below: it evolves")
+
+
+# --- the drag-swap ------------------------------------------------------------------------------
+
+func test_a_grab_in_a_fight_does_nothing() -> void:
+	await _boot()
+	await _settle()
+	_at("slow_motion", 0)
+	_at("anticipation", 2)
+	await _settle()
+	var foe := CardFoes.spawn("beetle", game.player.global_position + Vector2(300, 0))
+	await wait_physics_frames(2)
+	assert_true(is_instance_valid(foe))
+	assert_false(game.can_rearrange(), "an enemy is alive")
+	_mouse(_bay_ui(0))
+	assert_true(game.held.is_empty(), "nothing is held")
+	assert_true(game.tower.lift.is_empty(), "nothing lifts")
+	_move_to(_bay_ui(1))
+	_mouse(_bay_ui(1), MOUSE_BUTTON_LEFT, false)
+	assert_true(game.tower.hint.is_empty(), "no preview")
+	assert_eq(game.card.ids(), ["slow_motion", "", "anticipation", ""] as Array[String], "nothing moved")
+	await _kill_all()
+	await _settle()
+	_mouse(_bay_ui(2))
+	assert_false(game.held.is_empty(), "the room is clear: the unit lifts")
+	_move_to(_bay_ui(1))
+	_mouse(_bay_ui(1), MOUSE_BUTTON_LEFT, false)
+	assert_eq(game.card.ids(), ["slow_motion", "anticipation", "", ""] as Array[String], "dropped on an empty bay: moved")
+
+
+func test_the_hover_preview_shows_links_made_broken_and_who_loses_one() -> void:
+	await _boot()
+	await _ready_to_move()
+	_at("slow_motion", 0)
+	_at("anticipation", 1)
+	_at("booster", 2)
+	_at("path", 3)
+	await _settle()
+	assert_true(game.tower.link_shown(0) and game.tower.link_shown(2), "both jumpers seated")
+	_mouse(_bay_ui(1))
+	assert_eq(int(game.tower.lift.get("bay", -1)), 1, "Anticipation lifts")
+	assert_eq(game.tower.lift["at"], Tower.unit_at(1) + Vector2(0, -1), "risen 1 px where it was")
+	assert_true(game.tower.hint.is_empty(), "over its own bay: no change")
+	_move_to(_bay_ui(3))
+	# [slow, anticipation, booster, path] -> [slow, path, booster, anticipation]
+	assert_eq(game.tower.hint, {"link": [1], "break": [0, 2], "lose": [0, 1]},
+		"CARD COUNTING would form in gap 2 (dashes), BULLET TIME and gap 3's jumper break (X), Slow motion and Anticipation lose a link (amber)")
+	assert_eq(game.tower.lift["at"], Tower.unit_at(1) + (_bay_ui(3) - _bay_ui(1)) + Vector2(0, -1), "the unit follows the pointer")
+	# Right click: it goes back, every preview clears.
+	_mouse(_bay_ui(3), MOUSE_BUTTON_RIGHT)
+	assert_true(game.held.is_empty())
+	assert_true(game.tower.lift.is_empty())
+	assert_true(game.tower.hint.is_empty())
+	assert_eq(game.card.ids(), ["slow_motion", "anticipation", "booster", "path"] as Array[String], "the layout stays")
+
+
+func test_every_cancel_restores_the_layout() -> void:
+	await _boot()
+	await _ready_to_move()
+	_at("slow_motion", 0)
+	_at("anticipation", 1)
+	await _settle()
+	var want := game.card.ids()
+	# Esc.
+	_mouse(_bay_ui(0))
+	_move_to(_bay_ui(2))
+	assert_false(game.tower.hint.is_empty())
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.physical_keycode = KEY_ESCAPE
+	esc.pressed = true
+	game._unhandled_input(esc)
+	assert_true(game.held.is_empty() and game.tower.lift.is_empty() and game.tower.hint.is_empty(), "Esc")
+	# Released outside a bay (out in the room).
+	_mouse(_bay_ui(0))
+	_mouse(Vector2(300, 150), MOUSE_BUTTON_LEFT, false)
+	assert_true(game.held.is_empty() and game.tower.lift.is_empty(), "released in the room")
+	# Released on its own bay.
+	_mouse(_bay_ui(0))
+	_mouse(_bay_ui(0) + Vector2(-3, 2), MOUSE_BUTTON_LEFT, false)
+	assert_true(game.held.is_empty())
+	# An enemy appears while it is held.
+	_mouse(_bay_ui(0))
+	_move_to(_bay_ui(2))
+	CardFoes.spawn("beetle", game.player.global_position + Vector2(300, 0))
+	await wait_process_frames(3)
+	assert_true(game.held.is_empty() and game.tower.lift.is_empty() and game.tower.hint.is_empty(), "an enemy appeared")
+	assert_eq(game.card.ids(), want, "never moved")
+
+
+func test_the_drop_slides_both_units_in_whole_pixels_and_blocks_a_new_grab() -> void:
+	await _boot()
+	await _ready_to_move()
+	_at("slow_motion", 0)
+	_at("booster", 1)
+	_at("anticipation", 2)
+	await _settle()
+	assert_false(game.tower.link_shown(0))
+	_mouse(_bay_ui(2))
+	_move_to(_bay_ui(1) + Vector2(0, 3))
+	_mouse(_bay_ui(1) + Vector2(0, 3), MOUSE_BUTTON_LEFT, false)
+	assert_eq(game.card.ids(), ["slow_motion", "anticipation", "booster", ""] as Array[String], "they traded places")
+	assert_true(game.tower.moving(), "both units slide")
+	assert_true(game.tower.in_motion(1) and game.tower.in_motion(2))
+	var p := game.tower.slide_pos(2)
+	assert_eq(p, p.round(), "whole pixels")
+	assert_false(game.grab(0, _bay_ui(0)), "no new grab during the slide")
+	assert_false(game.tower.link_shown(0), "the jumper seats once the units rest")
+	game.tower.time_shift += int(Tower.SLIDE * 1000.0) + 20
+	await wait_process_frames(3)
+	assert_false(game.tower.moving())
+	assert_true(game.tower.link_shown(0), "pins meet")
+	assert_eq(game.tower.gap_state(0), "form1", "the jumper comes down (2 frames)")
+	assert_eq(game.sound.count_of(&"link_click"), 1, "a relay click")
+	assert_eq(game.sound.count_of(&"unit_drop"), 1)
+	game.tower.time_shift += 1000
+	await wait_process_frames(2)
+	assert_eq(game.tower.gap_state(0), "formed")
+	assert_eq(game.tower.gap_state(1), "open", "two bare headers between unlinked neighbours")
+	assert_eq(game.tower.gap_state(2), "", "an empty bay: nothing")
+
+
+func test_the_armory_socket_and_the_swap_share_the_drag() -> void:
+	await _boot(7, "terminal")
+	await wait_physics_frames(4)
+	assert_true(game.terminal.is_open)
+	await _settle()
+	_at("slow_motion", 0)
+	_at("booster", 1, CardModule.ONE)
+	await _settle()
+	assert_true(game.can_rearrange())
+	# A drop on another bay is the swap's: the armory's chip drag is called off.
+	_mouse(_bay_ui(0))
+	assert_true(game.terminal.drag_active(), "the armory's drag starts from the same press")
+	assert_false(game.held.is_empty())
+	_move_to(_bay_ui(1))
+	assert_true(bool(game.tower.lift["shown"]), "over the tower the unit itself shows")
+	_mouse(_bay_ui(1), MOUSE_BUTTON_LEFT, false)
+	assert_eq(game.card.ids(), ["booster", "slow_motion", "", ""] as Array[String])
+	assert_false(game.terminal.drag_active())
+	assert_true(game.terminal.loaded.is_empty())
+	assert_eq(game.tower.hold_bay, -1)
+	await _settle()
+	# A drop on the socket is the armory's (CHOOSE), as before.
+	var sock := Vector2(game.room_at) + Vector2(KitTerm.socket_rect(game.terminal.size.x).get_center())
+	_mouse(_bay_ui(0))
+	_move_to(sock)
+	assert_false(bool(game.tower.lift["shown"]), "out in the room the armory's chip shows instead")
+	_mouse(sock, MOUSE_BUTTON_LEFT, false)
+	assert_eq(String(game.terminal.loaded.get("id", "")), "booster", "the chip waits in the socket")
+	assert_true(game.held.is_empty())
+	assert_eq(game.card.ids(), ["booster", "slow_motion", "", ""] as Array[String])
+
+
+func test_the_shop_kiosk_and_the_swap_share_the_drag() -> void:
+	await _boot()
+	var shop := _at("shop", 0, CardModule.ONE)
+	_at("timer", 1, CardModule.OVERCLOCKED)
+	game.enter_room(int(shop.call(&"room_index")), "s")
+	await wait_physics_frames(3)
+	await _ready_to_move()
+	assert_true(is_instance_valid(shop.get(&"stalls")), "the shop is open")
+	var kinds: Array = shop.call(&"kinds")
+	var kr := ShopStalls.kiosk_rect(kinds.find("sell"), kinds.size())
+	var kiosk := Vector2(game.room_at) + kr.get_center()
+	_mouse(_bay_ui(1))
+	assert_eq(String((shop.get(&"dragging") as Dictionary).get("id", "")), "timer")
+	_move_to(kiosk)
+	_mouse(kiosk, MOUSE_BUTTON_LEFT, false)
+	assert_eq(String((shop.get(&"selling") as Dictionary).get("id", "")), "timer", "dropped on the kiosk: loaded, as before")
+	assert_true(game.held.is_empty())
+	shop.call(&"_give_back")
+	_mouse(_bay_ui(1))
+	_move_to(_bay_ui(3))
+	_mouse(_bay_ui(3), MOUSE_BUTTON_LEFT, false)
+	assert_eq(game.card.ids(), ["shop", "", "", "timer"] as Array[String], "dropped on a bay: moved")
+	assert_true((shop.get(&"dragging") as Dictionary).is_empty(), "the Shop's drag is called off")
+	assert_eq(game.tower.hold_bay, -1)
+
+
+# --- the couplers' looks ------------------------------------------------------------------------
+
+func test_a_firing_combo_runs_a_spark_then_lights_the_target() -> void:
+	await _boot()
+	await _ready_to_move()
+	var slow := _at("slow_motion", 0)
+	_at("anticipation", 1)
+	await _settle()
+	game.tower.time_shift += 1000
+	await wait_process_frames(2)
+	game.combo_fired(CardCombos.BULLET_TIME, "slow_motion")
+	assert_eq(game.tower.spark_row(0), 0, "the spark leaves the source (Slow motion, above)")
+	game.tower.time_shift += 66
+	assert_between(game.tower.spark_row(0), 4, 7, "it runs down through the jumper")
+	game.tower.time_shift += 100
+	assert_eq(game.tower.spark_row(0), -1)
+	assert_eq(game.tower.border_bay(0), 1, "then Anticipation's border lights")
+	game.tower.time_shift += 100
+	assert_eq(game.tower.border_bay(0), -1, "2 frames")
+	# The hover tag: the mouse resting on a jumper names its combo.
+	var over := Vector2(KitSlots.GAP_X + 5, Tower.gap_y(0) + 6)
+	assert_eq(game.tower.gap_at(over), 0)
+	assert_eq(game.tower.gap_names(0), ["BULLET TIME"])
+	_move_to(over)
+	assert_eq(game.tower.hover_gap, 0)
+	assert_eq(slow.slot, 0)
+
+
+func test_reduce_flashing_appears_in_place_and_keeps_the_led_lit() -> void:
+	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = true
+	await _boot()
+	await _ready_to_move()
+	_at("slow_motion", 0)
+	_at("anticipation", 1)
+	_at("evolve", 2, CardModule.OVERCLOCKED)
+	_at("teleport", 3, CardModule.OVERCLOCKED)
+	await _settle()
+	assert_true(game.tower.link_shown(0))
+	game.tower._gap_t0[0] = game.tower._now()
+	assert_eq(game.tower.gap_state(0), "formed", "the jumper appears in place")
+	game.combo_fired(CardCombos.BULLET_TIME, "slow_motion")
+	assert_eq(game.tower.spark_row(0), -1, "no spark")
+	assert_eq(game.tower.gap_state(0), "blink", "the LED stays lit")
+	game.tower.time_shift += 150
+	assert_eq(game.tower.border_bay(0), -1, "no border")
+	assert_eq(game.tower.gap_state(0), "blink")
+	game.tower.time_shift += 200
+	assert_eq(game.tower.gap_state(0), "formed", "0.3 s")
+	assert_eq(game.tower.conduit_gap(), 2)
+	var before := game.tower._evo_at
+	game.tower.evo_flash()
+	assert_eq(game.tower._evo_at, before, "no conduit flash")
+	# The break: the pins retract only.
+	game.card.eject(1)
+	await wait_process_frames(2)
+	assert_eq(game.tower.gap_state(0), "", "the jumper is gone at once")
+	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = false
+	game.tower._gap_t0[0] = game.tower._now()
+	assert_eq(game.tower.gap_state(0), "retract1", "with flashing: it pops off first")
+
+
+func test_the_coupler_art_is_the_mockups() -> void:
+	for st: String in KitSlots.COUPLER_STATES:
+		var b := KitSlots.coupler(st)
+		assert_eq(Vector2i(b.w, b.h), Vector2i(12, 13), st)
+	var formed := KitSlots.coupler("formed")
+	assert_eq(formed.at(5, 5), KitArt.c("lime", 1), "the LED, dim lime")
+	assert_eq(formed.at(2, 5), KitArt.c("orange", 2), "copper contacts, not gold")
+	assert_eq(formed.at(0, 3), KitArt.ink(), "a black housing")
+	var open := KitSlots.coupler("open")
+	assert_eq(open.at(2, 1), KitArt.c("grey", 2), "bare pins")
+	assert_eq(open.at(5, 5).a, 0.0, "an open socket: nothing between the headers")
+	assert_eq(KitSlots.coupler("dash").at(0, 3), KitArt.c("lime", 4), "bright lime dashes")
+	assert_eq(KitSlots.coupler("crack").at(5, 6), KitArt.c("orange", 4), "an amber core")
+	var c := KitSlots.conduit(0, false)
+	assert_eq(Vector2i(c.w, c.h), Vector2i(9, 13))
+	assert_eq(c.at(3, 4), KitArt.c("orange", 4), "the top chevron lit")
+	assert_eq(c.at(3, 9), KitArt.c("orange", 1), "the bottom one dark")
+	assert_eq(KitSlots.conduit(-1, false).at(3, 9), KitArt.c("orange", 3), "steady under reduce_flashing")
+	assert_eq(KitSlots.conduit(1, true).at(3, 6), Color.WHITE, "the evolution's flash")
+	assert_eq(KitSlots.fold().at(5, 0), KitArt.c("lime", 4))
+	# The tower's board is clear between the widgets (the couplers' space) and the pair rail is gone.
+	var base := KitTower.base(300)
+	for g in 3:
+		var y := KitTower.unit_y(g) + KitTower.WH + 6
+		assert_eq(base.at(33, y), KitArt.c("mint", 0), "gap %d is bare board" % g)
+	assert_ne(base.at(95, KitTower.unit_y(1) + 30), KitArt.c("gold", 1), "no gold rail stub")

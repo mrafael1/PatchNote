@@ -8,7 +8,7 @@ extends CardModule
 ## Tuning.card_endless_ramp_s) and resets on release.
 ## The rate is applied to each shot's own cooldown as it is fired (Weapon.ready_in): no weapon
 ## number changes.
-## With Time-reload slotted too, R is that module's timing ring (mod_time_reload.gd).
+## M78a HOT LOOP: with Time-reload in a touching bay, its ring turns by itself (mod_time_reload.gd).
 ## M77d EVOLVED (Evolve overclocked): the overclocked ramp starts already full: the fire rate is
 ## Tuning.card_endless_ramp_cap from the first shot (the widget's ramp bar stays full); a small
 ## lime sign over the player when fire starts.

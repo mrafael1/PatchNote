@@ -313,23 +313,26 @@ func test_anticipation_marks_and_door_signs() -> void:
 	assert_eq(game.room_view.sign_of(side), {})
 
 
-func test_time_pair_is_the_one_bonus() -> void:
+func test_bullet_time_needs_touching_bays() -> void:
+	# M78a (v16): TIME x2 (any two TIME modules on the card) became BULLET TIME, positional: Slow
+	# motion and Anticipation must sit in touching bays.
 	await _boot()
 	game.card.slot_in("slow_motion")
 	game.card.slot_in("booster")
-	assert_eq(game.card.pairs(), [], "no shared tag, no pair")
 	var m := game.card.module("slow_motion")
 	m.set(&"held", true)
 	m.tick(1.0 / 60.0)
 	m.set(&"meter", 0.5)
 	m.on_kill(null, _hit())
 	assert_almost_eq(float(m.get(&"meter")), 0.5, 0.0001, "no bonus alone")
-	assert_true(game.card.would_pair("anticipation"))
 	game.card.slot_in("anticipation")
-	assert_eq(game.card.pairs(), [[0, 2, "TIME"]])
-	assert_true(game.card.time_pair())
+	assert_eq(game.card.combos(), [], "bays 0 and 2 do not touch")
 	m.on_kill(null, _hit())
-	assert_almost_eq(float(m.get(&"meter")), 0.5 + Tuning.card_pair_time_refund, 0.0001, "TIME x2: a slow kill refills")
+	assert_almost_eq(float(m.get(&"meter")), 0.5, 0.0001, "no bonus apart")
+	assert_true(game.card.move(2, 1))
+	assert_eq(game.card.combos(), [["BULLET TIME", 0, 1]])
+	m.on_kill(null, _hit())
+	assert_almost_eq(float(m.get(&"meter")), 0.5 + Tuning.card_combo_bullet_refund, 0.0001, "BULLET TIME: a slow kill refills")
 
 
 # --- the offer ---------------------------------------------------------------------------------

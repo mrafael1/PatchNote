@@ -16,8 +16,9 @@ extends CardModule
 ## (Tuning.card_path_weights; a card other than FIGHT shows once a hand).
 ## Luck: with Lucky 7 the hand is a CardGame.luck_roll (a hand's worth is its cards' richness:
 ## FIGHT 0, CACHE and RESTORE 2, ELITE 3 while the key card is unfound, else 2; the dud is a hand
-## of fights, the jackpot the richest hand). With the Booster and no Lucky 7: the better of two
-## hands. Richer cards, fewer plain fights.
+## of fights, the jackpot the richest hand). M78a CARD COUNTING (the Booster in a touching bay)
+## and no Lucky 7: the better of two hands (the spark runs from the Booster to this module).
+## Richer cards, fewer plain fights.
 ## States: PROTOTYPE two cards; 1.0 three; OVERCLOCKED three, each with its exact reward, and
 ## one reroll a stage (R).
 ## Ejected: no route screen; the rooms dealt stay what they are (a cache waits for the module).
@@ -92,11 +93,12 @@ func draw_hand(to: int) -> Array[String]:
 	for i in n:
 		dud.append("fight")
 	var got: Array
-	if game.card.module("lucky_7") == null and game.card.module("booster") != null:
+	if game.card.module("lucky_7") == null and game.card.has_combo(CardCombos.CARD_COUNTING):
 		var a := _roll(RunState.pick_rng, n)
 		var b := _roll(RunState.pick_rng, n)
 		got = b if worth(b) > worth(a) else a
 		lucky += int(worth(b) > worth(a))
+		game.combo_fired(CardCombos.CARD_COUNTING, "booster")
 	else:
 		got = game.luck_roll(RunState.pick_rng, roll, score, jackpot, dud)
 	hand.assign(got)

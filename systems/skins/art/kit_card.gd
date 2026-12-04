@@ -1,8 +1,8 @@
 class_name KitCard
 extends RefCounted
 ## M71b (PLAN 0.16): the Game Card's art, the v13 cabinet mockup (round 3) ported: a module's
-## chip and icon, the six first widgets (64 x 44, live: each takes its module's state), the pair
-## tab, the offer's name card, the swap panel, the pick cards (a pack, a level-up), the door sign
+## chip and icon, the six first widgets (64 x 44, live: each takes its module's state), the
+## offer's name card, the swap panel, the pick cards (a pack, a level-up), the door sign
 ## and the tell markers of Anticipation, the violet cell ring of Slow motion.
 ## Presentation only: every function takes plain values and returns pixels.
 
@@ -399,7 +399,7 @@ static func widget(id: String, s: Dictionary, t: float, state := 1, anim := true
 	if state != 1:
 		g = KitStates.dress(id, g, s, t, state, anim)
 	if bool(s.get("asleep", false)):
-		# M73: a dash-replacing module that does not own the dash key (a newer one does).
+		# M73: a dash-replacing module that does not own the dash key (M78a: one higher on the tower does).
 		g.tint(0, 0, WW, WH, KitArt.alpha(KitArt.c("ink", 0), 0.6))
 	return g
 
@@ -745,59 +745,21 @@ static func _anticipation(g: KitBuf, s: Dictionary, t: float) -> void:
 	screw(g, 58, 39)
 
 
-# --- the tower's pair link ---------------------------------------------------------------------
-
-## The lit stretch of the pair rail between two same-tag units and its "x2" tab, drawn onto a
-## tower-sized buffer strip: returns [[x, y, w, h, Color]] rects in tower art px (wy = unit tops).
-static func pair_rects(wy_a: int, wy_b: int, t: float) -> Array:
-	var x := 95
-	var y0 := wy_a + 29
-	var y1 := wy_b + 33
-	var gd := KitArt.ramp("gold")
-	var k := KitArt.ink()
-	var c: Color = gd[4] if floori(t * 4) % 2 else gd[3]
-	var out: Array = [[x - 1, y0 - 1, 4, y1 - y0 + 2, k], [x, y0, 2, y1 - y0, c], [x, y0, 1, y1 - y0, Color.WHITE],
-		[x, y0 + (floori(t * 30) % maxi(1, y1 - y0 - 3)), 2, 4, Color.WHITE]]
-	for wy: int in [wy_a, wy_b]:
-		out.append([x - 2, wy + 27, 5, 8, k])
-		out.append([x - 1, wy + 28, 3, 6, c])
-		out.append([x - 1, wy + 28, 3, 1, Color.WHITE])
-	return out
-
-
-## The "x2" tab (16 x 11).
-static func pair_tab(lit: bool) -> KitBuf:
-	var g := KitBuf.new(16, 11)
-	var gd := KitArt.ramp("gold")
-	g.rect(0, 0, 16, 11, KitArt.ink()).rect(1, 1, 14, 9, gd[4] if lit else gd[3]).rect(1, 1, 14, 1, Color.WHITE).rect(1, 9, 14, 1, gd[1])
-	g.grid(["X.X", ".X.", "X.X"], {"X": KitArt.ink()}, 3, 5)
-	KitArt.digits(g, "2", 8, 3, KitArt.ink())
-	return g
-
-
 # --- the offer ---------------------------------------------------------------------------------
 
-## The offer's name card: the module's name on paper with its tag's stripe; `pair` adds the
-## two-chips-linked "x2" row (taking it would make a pair).
-static func name_card(title: String, tag: String, pair: bool) -> KitBuf:
+## The offer's name card: the module's name on paper with its tag's stripe. (M78a: the "x2" pair
+## row is gone with the tag pairs.)
+static func name_card(title: String, tag: String) -> KitBuf:
 	var r := tag_ramp(tag)
 	var name := title.to_upper()
-	var w := maxi(KitArt.text_width(name, true) + 18, 62 if pair else 0)
-	var h := 32 if pair else 19
+	var w := KitArt.text_width(name, true) + 18
+	var h := 19
 	var g := KitBuf.new(w + 2, h + 2)
 	var k := KitArt.ink()
 	g.tint(2, 2, w, h, KitArt.SHADE)
 	KitArt.panel(g, 0, 0, w, h, "paper")
 	g.rect(1, 1, 5, h - 2, r[2]).rect(1, 1, 5, 1, r[4]).rect(6, 1, 1, h - 2, k)
 	KitArt.text(g, name, 11, 5, k, true)
-	if pair:
-		var px := 11
-		var py := 18
-		for d: int in [0, 22]:
-			g.rect(px + d, py, 9, 9, k).rect(px + d + 1, py + 1, 7, 7, r[2]).rect(px + d + 1, py + 1, 7, 1, r[4]).rect(px + d + 3, py + 8, 1, 2, k).rect(px + d + 5, py + 8, 1, 2, k)
-		g.rect(px + 9, py + 3, 13, 3, k).rect(px + 9, py + 4, 13, 1, KitArt.c("gold", 3))
-		g.grid(["X.X", ".X.", "X.X"], {"X": k}, px + 36, py + 3)
-		KitArt.digits(g, "2", px + 41, py + 2, k)
 	return g
 
 
@@ -1010,8 +972,8 @@ static func badge(plus: bool) -> KitBuf:
 
 
 ## The swap's panel (122 x 66): what goes (minus row) and what comes (plus row), in icons. Each
-## side: {id, tag, dash (the module replaces the dash)}; `pair`: the newcomer would make a pair.
-static func swap_panel(lose: Dictionary, gain: Dictionary, pair: bool) -> KitBuf:
+## side: {id, tag, dash (the module replaces the dash)}. (M78a: no pair hint: links are positional.)
+static func swap_panel(lose: Dictionary, gain: Dictionary) -> KitBuf:
 	var w := 122
 	var h := 66
 	var g := KitBuf.new(w + 3, h + 3)
@@ -1041,8 +1003,6 @@ static func swap_panel(lose: Dictionary, gain: Dictionary, pair: bool) -> KitBuf
 				for i in 14:
 					g.rect(x + 4 + i, y + 21 - i, 2, 1, KitArt.c("red", 3))
 			x += 28
-		if row == 1 and pair:
-			g.blit(pair_tab(true), mini(x, w - 20), y + 9)
 	return g
 
 

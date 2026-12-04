@@ -101,7 +101,7 @@ static func _led(g: KitBuf, x: int, y: int, r: Array, on: bool) -> void:
 # --- the tower's fixed art -------------------------------------------------------------------
 
 ## Everything of the tower that does not move: the case, the weapon bay's plate, the board with
-## its four empty units and its furniture, the rail and the trim. Cards and lights go on top.
+## its four empty units and its furniture, and the trim. Cards and lights go on top.
 static func base(H := 300) -> KitBuf:
 	H = maxi(H, 300)
 	var g := KitBuf.new(W, H)
@@ -124,31 +124,15 @@ static func base(H := 300) -> KitBuf:
 	screw(g, 2, cy + 2)
 	screw(g, 60, cy + 2)
 	g.rect(8, cy + 3, 46, 1, mint[1]).rect(20, cy + 3, 1, 3, mint[1]).rect(40, cy + 3, 1, 3, mint[1])
-	var g0 := unit_y(0) + 46
-	var g1 := unit_y(1) + 46
-	var g2 := unit_y(2) + 46
+	# M78a (v16): the gaps between the widgets are the couplers' space now: the board furniture
+	# that sat there (caps, tape label, test pads, the ribbon) and the gold pair rail are gone.
 	var g3 := unit_y(3) + 46
-	_caps(g, 4, g0)
-	_tape_label(g, 25, g0 + 2, "0.1")
-	g.rect(46, g0 + 6, 16, 1, mint[1]).rect(46, g0 + 3, 1, 4, mint[1])
-	for i in 5:
-		g.rect(5 + i * 5, g1 + 4, 4, 4, mint[1]).rect(6 + i * 5, g1 + 5, 2, 2, KitArt.c("gold", 2))
-	g.rect(34, g1 + 3, 9, 5, k).rect(35, g1 + 4, 7, 3, KitArt.c("bone", 2)).rect(37, g1 + 4, 1, 3, KitArt.c("red", 2))
-	g.rect(39, g1 + 4, 1, 3, KitArt.c("gold", 3)).rect(31, g1 + 5, 3, 1, KitArt.c("grey", 3)).rect(43, g1 + 5, 3, 1, KitArt.c("grey", 3))
-	_led(g, 52, g1 + 4, mint, false)
-	_led(g, 58, g1 + 4, KitArt.ramp("gold"), false)
-	_ribbon(g, 8, g2 + 1, 54, g2 + 1, 2)
 	_fingers(g, 3, H - 7, 46, 7)
 	if H >= 340:
 		_spare(g, 300, H - 12)
 	g.rect(4, g3 + 3, 30, 1, mint[1]).rect(4, g3 + 3, 1, 4, mint[1]).rect(33, g3, 1, 4, mint[1])
-	# The pair rail down the room side of the bays.
-	var rx := 95
-	var y0 := unit_y(0) + 20
-	var y1 := unit_y(UNITS - 1) + 44
-	g.rect(rx - 1, y0 - 1, 4, y1 - y0 + 2, KitArt.DEEP).rect(rx, y0, 2, y1 - y0, mint[1])
-	for i in UNITS:
-		g.rect(rx - 1, unit_y(i) + 28, 4, 6, k).rect(rx, unit_y(i) + 29, 2, 4, KitArt.c("gold", 1))
+	for i in UNITS - 1:
+		g.rect(2, unit_y(i) + WH + 1, 63, 11, mint[0])
 	for i in UNITS:
 		_unit(g, 1, unit_y(i), i)
 	# The brass trim on the room side.
@@ -255,24 +239,6 @@ static func _bay(g: KitBuf, x: int, y: int, n: int) -> void:
 	g.rect(x + 20, y + 28, 5, 2, k).rect(x + 21, y + 28, 3, 1, KitArt.c("mint", 1))
 
 
-static func _caps(g: KitBuf, x: int, y: int) -> void:
-	var gr3 := KitArt.c("grey", 3)
-	g.rect(x, y, 7, 11, KitArt.ink()).rect(x + 1, y + 1, 5, 9, KitArt.c("cyan", 2)).rect(x + 1, y + 1, 5, 2, gr3).rect(x + 1, y + 1, 1, 9, KitArt.c("cyan", 4))
-	g.rect(x + 9, y + 2, 7, 9, KitArt.ink()).rect(x + 10, y + 3, 5, 7, KitArt.c("orange", 2)).rect(x + 10, y + 3, 5, 2, gr3).rect(x + 10, y + 3, 1, 7, KitArt.c("orange", 4))
-
-
-static func _tape_label(g: KitBuf, x: int, y: int, s: String) -> void:
-	var w := s.length() * 4 + 7
-	var paper := KitArt.c("bone", 3)
-	g.rect(x, y, w, 9, KitArt.ink()).rect(x + 1, y + 1, w - 2, 7, paper).rect(x + 1, y + 1, w - 2, 1, KitArt.c("bone", 4))
-	g.rect(x, y + 2, 1, 2, paper).rect(x + w - 1, y + 5, 1, 2, paper)
-	for i in s.length():
-		if s[i] == ".":
-			g.put(x + 5 + i * 4, y + 6, KitArt.ink())
-		else:
-			KitArt.digits(g, s[i], x + 4 + i * 4, y + 2, KitArt.ink())
-
-
 static func _ribbon_cols() -> Array:
 	return [KitArt.c("red", 2), KitArt.c("orange", 3), KitArt.c("gold", 3), KitArt.c("lime", 2), KitArt.c("cyan", 2), KitArt.c("violet", 2)]
 
@@ -285,20 +251,6 @@ static func _ribbon_v(g: KitBuf, x: int, y0: int, y1: int) -> void:
 		g.rect(x + i * 2, y0, 2, y1 - y0, cols[i]).tint(x + i * 2 + 1, y0, 1, y1 - y0, KitArt.alpha(KitArt.ink(), 0.25))
 	g.rect(x - 2, y0 - 2, cols.size() * 2 + 4, 4, KitArt.ink()).rect(x - 1, y0 - 1, cols.size() * 2 + 2, 2, gr3)
 	g.rect(x - 2, y1 - 2, cols.size() * 2 + 4, 4, KitArt.ink()).rect(x - 1, y1 - 1, cols.size() * 2 + 2, 2, gr3)
-
-
-static func _ribbon(g: KitBuf, x0: int, y0: int, x1: int, y1: int, sag: int) -> void:
-	var cols := _ribbon_cols()
-	var n := absi(x1 - x0)
-	for i in n + 1:
-		var u := float(i) / n
-		var yy := roundi(y0 + (y1 - y0) * u + sin(u * PI) * sag)
-		var xx := x0 + (i if x1 > x0 else -i)
-		g.rect(xx, yy - 1, 1, cols.size() + 2, KitArt.ink())
-		for k in cols.size():
-			g.rect(xx, yy + k, 1, 1, cols[k])
-	g.rect(x0 - 2, y0 - 2, 4, 10, KitArt.ink()).rect(x0 - 1, y0 - 1, 2, 8, KitArt.c("grey", 3))
-	g.rect(x1 - 1, y1 - 2, 4, 10, KitArt.ink()).rect(x1, y1 - 1, 2, 8, KitArt.c("grey", 3))
 
 
 ## The card's gold edge connector.
@@ -340,13 +292,7 @@ static func lights(t: float) -> Array:
 			out.append([bx + 5 + live * 4, by + 21, 2, 2, Color.WHITE])
 		if floori(t * 1.5 + n) % 3 == 0:
 			out.append([bx + 21, by + 28, 3, 1, mint[3]])
-	var g1 := unit_y(1) + 46
-	var k8 := floori(t * 8)
-	if (k8 >> 2) % 2:
-		out.append([52, g1 + 4, 2, 2, mint[3]])
-	if (k8 >> 3) % 2:
-		out.append([58, g1 + 4, 2, 2, KitArt.c("gold", 3)])
-	return out
+	return out   # M78a: the two LEDs that blinked in the gap under bay 2 went with the gap's furniture
 
 
 # --- weapon cards ----------------------------------------------------------------------------

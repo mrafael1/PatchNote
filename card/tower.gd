@@ -3,8 +3,18 @@ extends Node2D
 ## M71a / M71b (PLAN 0.16): the machine's left tower on screen (art px; the game scales this
 ## node): the kit's fixed tower art, the live board's lights, the two weapon cards read from the
 ## player's Loadout, and the Game Card: each slotted module's live widget on its mount, its
-## chip in its bay, its traces lit in its tag's colour, the gold pair link and its "x2" tab
-## between two modules of one tag.
+## chip in its bay, its traces lit in its tag's colour.
+## M78a (PLAN 0.17, v16 "position is the combo"; the gold pair rail and its "x2" tab are gone):
+## the 13-row gap between two touching widgets holds their coupler (KitSlots): two bare pin
+## headers, or the PCB jumper of a combo (it forms in 2 frames with a relay click and a blink,
+## breaks with its pins retracting, fires a spark in the source module's tag colour toward the
+## target, whose border lights white for 2 frames). Evolve's conduit runs across the gap to the
+## chip it evolves (the lime fold). The drag-swap: the unit in the mouse's hand (`lift`) draws
+## above everything, risen 1 px on a 1 px shadow, over a recessed empty bay; the preview (`hint`)
+## shows the links it would make (lime dashes), break (a red X) and who would lose one (an amber
+## border); the drop slides both units into their bays in SLIDE s, whole pixels every frame.
+## Under reduce_flashing: the jumper appears in place, no spark, no border, the LED lit 0.3 s, the
+## chevrons steady, no conduit flash.
 ##
 ## M71b.2, the install (seconds since the module was slotted; the mechanic is live from 0):
 ##   0.00 - 0.28  FLY    the chip arcs from the room (fly_from) to its bay, a short trail behind
@@ -15,14 +25,15 @@ extends Node2D
 ##   0.60 - 0.84  PANELS three panels drop in, left to right, each with a 1 px overshoot
 ##   0.84 - 0.90  BLINK  its lights blink on once
 ##   0.86 - 1.12  SWEEP  its gauge sweeps once (KitCard.sweep_state)
-##   0.55 - 1.00  PULSE  a pulse in the tag's colour runs down the rail
-##   0.92 - 1.11  PAIR   if it made a pair: the rail links, then the "x2" tab stamps in
+##   then         LINK   M78a: a combo it made with a touching chip forms its jumper
 ## The eject is the mirror, 0.35 s: the widget powers down and folds, the chip pops out and
 ## tumbles off with three sparks; after a swap the install starts when it ends.
 ## Under reduce_flashing: the chip slides to its bay in 0.2 s and the widget fades in over 0.2 s;
-## no shake, no sparks, no blink, no pulse.
+## no shake, no sparks, no blink.
 
 signal seated(index: int, id: String)
+signal linked(gap: int)     ## M78a: a jumper seated in gap `gap` (the relay click)
+signal unlinked(gap: int)   ## M78a: a jumper popped off gap `gap`
 
 const FLY := 0.28
 const SPARKS_END := 0.46
@@ -32,15 +43,21 @@ const PANELS_AT := 0.60
 const BLINK_AT := 0.84
 const SWEEP_AT := 0.86
 const SWEEP_END := 1.12
-const PULSE_AT := 0.55
-const PULSE_END := 1.0
-const PAIR_AT := 0.92
-const TAB_AT := 1.05
 const IN_TIME := 1.15
 const OUT_TIME := 0.35
 const PLAIN_FLY := 0.2
 const PLAIN_TIME := 0.4
 const SHAKE := 0.12
+## M78a: the drag-swap and the couplers (seconds).
+const SLIDE := 0.15       ## the drop: both units slide into their bays
+const FORM := 0.066       ## a jumper comes down (2 frames)...
+const BLINK := 0.066      ## ...then its LED blinks (the pins met)
+const BREAK := 0.133      ## a jumper pops off, then two dull bits fall
+const FIRE_RUN := 0.133   ## the spark crosses the jumper (about 4 frames)...
+const FIRE_BORDER := 0.066 ## ...then the target's border lights (2 frames)
+const FIRE_PLAIN := 0.3   ## reduce_flashing: the LED stays lit this long instead
+const EVO_FLASH := 0.066  ## an evolution: the conduit flashes (1-2 frames)
+const UNIT_CHIP := Vector2(68, 17)   ## a moving unit's chip, from its widget's top-left
 
 var loadout: Loadout
 var game_card: GameCard:
@@ -108,6 +125,30 @@ var fuse_cap := "G"
 var _fuse_at := -100000
 const FUSE_TIME := 0.45
 const FUSE_SIZE := Vector2i(26, 20)
+## M78a, the drag-swap: `lift` the unit in the mouse's hand ({} none): {bay, at (its widget's
+## top-left now, tower art px), shown (false: the pointer is out in the room, where the armory's
+## or the Shop's chip shows instead)}. `hint` the preview of a drop on the bay under it ({}
+## none): {link: [gaps], break: [gaps], lose: [bays]} (CardCombos.preview). `hover_gap` the
+## jumper the mouse rests on (its combo's name shows; -1 none).
+var lift := {}:
+	set(v):
+		lift = v
+		queue_redraw()
+var hint := {}:
+	set(v):
+		if v != hint:
+			hint = v
+			queue_redraw()
+var hover_gap := -1:
+	set(v):
+		if v != hover_gap:
+			hover_gap = v
+			queue_redraw()
+var _slides := {}         ## bay -> {from: Vector2 (the unit's start), t0 (msec), src: the bay it left}
+var _gap_on: Array[bool] = []
+var _gap_t0: Array[int] = []
+var _fires := {}          ## gap -> {t0, down (the spark runs down), tag (the source's)}
+var _evo_at := -100000
 
 
 ## True while slot `i`'s card is gold (its weapon is at the rank cap).
@@ -330,6 +371,9 @@ func _process(_delta: float) -> void:
 				if not bool(a["plain"]):
 					_shake_until = _now() + int(SHAKE * 1000.0)
 				seated.emit(i, m.id)
+	_update_links()
+	if not lift.is_empty() or moving() or not _fires.is_empty() or _gap_busy():
+		_hot = true
 	var shaking := _now() < _shake_until
 	position = Vector2([1, -1, 0, 1][int(_now() / 30.0) % 4], [0, 1, -1, 0][int(_now() / 30.0) % 4]) if shaking else Vector2.ZERO
 	var t := int(_now() / (33.0 if not _anims.is_empty() else 66.0))
@@ -348,42 +392,28 @@ func _draw() -> void:
 	_draw_fuse(t)
 	if game_card == null:
 		return
+	var held := int(lift.get("bay", -1))
 	for i in mini(game_card.size(), KitTower.UNITS):
-		_draw_unit(i, t)
-	for p: Array in game_card.pairs():
-		if maxi(p[0], p[1]) >= KitTower.UNITS:
-			continue
-		_draw_pair(p, t)
-	# Above everything: the chips in the air.
+		if i == held or in_motion(i):
+			_draw_hole(i)
+		else:
+			_draw_unit(i, t)
+	for g in gap_count():
+		_draw_gap(g, t)
+	_draw_conduit(t)
+	_draw_hint()
+	_draw_fires()
+	# M78a: the units sliding into their bays, over plain board.
+	for i: int in _slides.keys():
+		if game_card.at(i) != null and _slide_u(i) < 1.0:
+			_draw_moving(i, slide_pos(i), t)
+	# Above everything: the chips in the air, then the unit in the mouse's hand.
 	for i: int in _anims.keys():
 		_draw_flight(i)
-
-
-func _draw_pair(p: Array, t: float) -> void:
-	# A pair just made waits for its install, then links and stamps.
-	var since := minf(_since(p[0]), _since(p[1]))
-	var plain := bool(_anims.get(p[0], {}).get("plain", false)) or bool(_anims.get(p[1], {}).get("plain", false))
-	if plain:
-		since = IN_TIME if since >= PLAIN_TIME else -1.0
-	if since < PAIR_AT:
-		return
-	var ya := KitTower.unit_y(p[0])
-	var yb := KitTower.unit_y(p[1])
-	var grow := clampf((since - PAIR_AT) / (TAB_AT - PAIR_AT), 0.0, 1.0)
-	var cut := ya + 27 + (yb + 35 - ya - 27) * grow
-	for q: Array in KitCard.pair_rects(ya, yb, t):
-		var h := minf(q[3], cut - q[1])
-		if h > 0.0:
-			draw_rect(Rect2(q[0], q[1], q[2], h), q[4])
-	if since < TAB_AT:
-		return
-	var lit := int(t * 4.0) % 2 == 1 or since < IN_TIME
-	var tab := KitArt.tex_of("pair_tab|%d" % int(lit), func() -> KitBuf: return KitCard.pair_tab(lit))
-	var drop := -4 if since < TAB_AT + 0.03 else (1 if since < TAB_AT + 0.06 else 0)
-	draw_texture(tab, Vector2(82, ya + 48 + drop))
-	if since >= TAB_AT + 0.03 and since < TAB_AT + 0.06:
-		draw_rect(Rect2(80, ya + 47, 20, 1), Color.WHITE)
-		draw_rect(Rect2(80, ya + 61, 20, 1), Color.WHITE)
+	if held >= 0 and bool(lift.get("shown", true)) and game_card.at(held) != null:
+		var at: Vector2 = lift["at"]
+		_draw_moving(held, at.round(), t, true)
+	_draw_name_tag()
 
 
 ## M75 (owner, from the M74f captures): bullet-mod tile `j`'s place on a weapon card's face: the
@@ -723,12 +753,6 @@ func _draw_unit(i: int, t: float) -> void:
 				draw_rect(Rect2(tx, wy + 15 - ph, 1, 2), Color.WHITE)
 			elif ph < length:
 				draw_rect(Rect2(tx - (ph - up) - 1, ty, 2, 1), Color.WHITE)
-	# A pulse in the tag's colour runs down the rail.
-	if not plain and since >= PULSE_AT and since < PULSE_END:
-		var u3 := (since - PULSE_AT) / (PULSE_END - PULSE_AT)
-		var py := wy + 30 + (height - wy - 40) * u3
-		draw_rect(Rect2(95, py, 2, 7), col)
-		draw_rect(Rect2(95, py + 5, 2, 2), Color.WHITE)
 	# The widget.
 	var lose := swap_on and i == swap_sel
 	var state := m.widget_state()
@@ -736,12 +760,7 @@ func _draw_unit(i: int, t: float) -> void:
 		state = KitCard.sweep_state(m.id, state, (since - SWEEP_AT) / (SWEEP_END - SWEEP_AT))
 	var anim := not SaveGame.reduce_flashing()
 	var buf := KitCard.widget_off(m.id, state, true, m.state) if lose else KitCard.widget(m.id, state, t, m.state, anim)
-	while _widgets.size() <= i:
-		_widgets.append(null)
-	if _widgets[i] == null:
-		_widgets[i] = ImageTexture.create_from_image(buf.img)
-	else:
-		_widgets[i].update(buf.img)
+	_set_widget(i, buf)
 	var at := Vector2(mount.position)
 	if m.state >= CardModule.OVERCLOCKED and (plain or since >= BLINK_AT):
 		# M74c: the overclocked widget's ink ring and short shadow.
@@ -785,8 +804,345 @@ func _draw_unit(i: int, t: float) -> void:
 	draw_texture(_widgets[i], at)
 	if since < BLINK_AT + 0.06:
 		draw_rect(Rect2(at + Vector2(1, 1), Vector2(KitCard.WW - 2, KitCard.WH - 2)), Color(1, 1, 1, 0.4))
-	if m.has_meta(&"card_evolved"):
-		# M77 (Evolve overclocked): the evolved module's widget wears an "EVOLVED" tab on its top edge.
-		# M77d review: from x = WW - 20, right of the board's "0.1" tape label (x 25..43 of the gap
-		# above bay 2), which a tab at WW - 34 covered when two stacked widgets were evolved.
-		draw_texture(KitArt.tex_of("evolved_tab", func() -> KitBuf: return KitForge.evolved_tab()), at + Vector2(KitCard.WW - 20, -4))
+	_draw_fold(m, at)
+
+
+# --- M78a: the positional slots (couplers, the conduit, the drag-swap) -------------------------
+
+## The gaps between touching bays (gap g: between bays g and g + 1).
+func gap_count() -> int:
+	return maxi(0, mini(game_card.size() if game_card != null else 0, KitTower.UNITS) - 1)
+
+
+## Gap `g`'s first row (tower art px): right under bay g's widget.
+static func gap_y(g: int) -> int:
+	return KitTower.unit_y(g) + KitTower.WH
+
+
+## Bay `i`'s widget top-left (where its unit rests).
+static func unit_at(i: int) -> Vector2:
+	return Vector2(KitTower.mount_rect(i).position)
+
+
+## The drop: the unit now in bay `dest` slides there from `from` (its top-left, tower art px)
+## over SLIDE s; `src` is the bay it left (it shows bare while the units move).
+func slide(dest: int, from: Vector2, src: int) -> void:
+	_slides[dest] = {"from": from, "t0": _now(), "src": src}
+	queue_redraw()
+
+
+func _slide_u(i: int) -> float:
+	var a: Dictionary = _slides.get(i, {})
+	if a.is_empty():
+		return 1.0
+	return clampf((_now() - int(a["t0"])) / 1000.0 / SLIDE, 0.0, 1.0)
+
+
+## Where the unit sliding into bay `i` is now: whole pixels every frame, easing into its bay.
+func slide_pos(i: int) -> Vector2:
+	var a: Dictionary = _slides.get(i, {})
+	if a.is_empty():
+		return unit_at(i)
+	var u := _slide_u(i)
+	var e := 1.0 - (1.0 - u) * (1.0 - u)
+	return (a["from"] as Vector2).lerp(unit_at(i), e).round()
+
+
+## True while a unit slides into or out of bay `i`.
+func in_motion(i: int) -> bool:
+	for d: int in _slides.keys():
+		if _slide_u(d) < 1.0 and (d == i or int(_slides[d]["src"]) == i):
+			return true
+	return false
+
+
+## True while any unit slides.
+func moving() -> bool:
+	for d: int in _slides.keys():
+		if _slide_u(d) < 1.0:
+			return true
+	return false
+
+
+## True while the tower plays something a new grab must wait for: a slide, an install, an eject.
+func busy() -> bool:
+	if moving():
+		return true
+	for i: int in _anims.keys():
+		var a: Dictionary = _anims[i]
+		if bool(a.get("into", false)) and phase_of(i) != "":
+			return true
+		if not bool(a.get("into", false)) and a.has("out") and _elapsed(a) < OUT_TIME:
+			return true
+	return false
+
+
+## Both bays of gap `g` are filled and at rest (no slide, no install running).
+func _settled(g: int) -> bool:
+	for b: int in [g, g + 1]:
+		if game_card.at(b) == null or in_motion(b) or phase_of(b) != "":
+			return false
+	return true
+
+
+## Follows the card's links: a link that appears seats its jumper once both units rest (the
+## relay click: `linked`); one that goes pops off at once (`unlinked`).
+func _update_links() -> void:
+	if game_card == null:
+		return
+	for d: int in _slides.keys():
+		if _slide_u(d) >= 1.0:
+			_slides.erase(d)
+	var want := game_card.links()
+	var n := gap_count()
+	while _gap_on.size() < n:
+		_gap_on.append(false)
+		_gap_t0.append(-100000)
+	for g in n:
+		var on := g < want.size() and want[g]
+		if on == _gap_on[g]:
+			continue
+		if on and not _settled(g):
+			continue
+		_gap_on[g] = on
+		_gap_t0[g] = _now()
+		if on:
+			linked.emit(g)
+		else:
+			unlinked.emit(g)
+		queue_redraw()
+
+
+## True while a jumper forms or breaks (every frame redraws).
+func _gap_busy() -> bool:
+	for g in _gap_t0.size():
+		if _gap_since(g) < maxf(FORM + BLINK, BREAK):
+			return true
+	return false
+
+
+## True while gap `g` shows a jumper (the link is formed and seated).
+func link_shown(g: int) -> bool:
+	return g >= 0 and g < _gap_on.size() and _gap_on[g]
+
+
+func _gap_since(g: int) -> float:
+	return (_now() - _gap_t0[g]) / 1000.0 if g < _gap_t0.size() else 100.0
+
+
+## What gap `g` draws now: a KitSlots.coupler state, "conduit" (Evolve's), or "" nothing.
+func gap_state(g: int) -> String:
+	if g < 0 or g >= gap_count():
+		return ""
+	var plain := SaveGame.reduce_flashing()
+	var since := _gap_since(g)
+	var rest := game_card.at(g) != null and game_card.at(g + 1) != null and not in_motion(g) and not in_motion(g + 1)
+	if link_shown(g):
+		if not rest:
+			return ""
+		if not plain and since < FORM:
+			return "form1" if since < FORM / 2.0 else "form2"
+		if not plain and since < FORM + BLINK:
+			return "blink"
+		var f := _fire_led(g)
+		return f if f != "" else "formed"
+	if not plain and since < BREAK:
+		return "retract1" if since < BREAK / 2.0 else "retract2"
+	if conduit_gap() == g and rest and int(lift.get("bay", -1)) not in [g, g + 1]:
+		return "conduit"
+	return "open" if rest else ""
+
+
+## M78a: combo `gap`'s jumper fires: a spark from bay `from_bay` (the source module, whose tag
+## colours it) runs through it toward the other bay, whose border then lights. Under
+## reduce_flashing the LED stays lit FIRE_PLAIN s instead. Nothing while the jumper is not shown.
+func fire(gap: int, from_bay: int) -> void:
+	if not link_shown(gap) or game_card.at(from_bay) == null:
+		return
+	_fires[gap] = {"t0": _now(), "down": from_bay == gap, "tag": game_card.at(from_bay).tag}
+	queue_redraw()
+
+
+func _fire_since(g: int) -> float:
+	var f: Dictionary = _fires.get(g, {})
+	return (_now() - int(f["t0"])) / 1000.0 if not f.is_empty() else 100.0
+
+
+## The spark's row in gap `g` now (0..11; -1: no spark).
+func spark_row(g: int) -> int:
+	var since := _fire_since(g)
+	if since >= FIRE_RUN or SaveGame.reduce_flashing() or not link_shown(g):
+		return -1
+	var p := since / FIRE_RUN
+	return roundi((p if bool(_fires[g]["down"]) else 1.0 - p) * 11.0)
+
+
+## The LED while a combo fires: "flare" (white) as the spark passes it, "blink" (lit) under
+## reduce_flashing, "" otherwise.
+func _fire_led(g: int) -> String:
+	var since := _fire_since(g)
+	if SaveGame.reduce_flashing():
+		return "blink" if since < FIRE_PLAIN else ""
+	var r := spark_row(g)
+	return "flare" if r >= 4 and r <= 6 else ""
+
+
+## The bay whose border lights white now after a spark (-1 none).
+func border_bay(g: int) -> int:
+	var since := _fire_since(g)
+	if SaveGame.reduce_flashing() or since < FIRE_RUN or since >= FIRE_RUN + FIRE_BORDER or not link_shown(g):
+		return -1
+	return g + 1 if bool(_fires[g]["down"]) else g
+
+
+## M78a: Evolve just evolved a chip (the first time for that id): its conduit flashes.
+func evo_flash() -> void:
+	if not SaveGame.reduce_flashing():
+		_evo_at = _now()
+	queue_redraw()
+
+
+## The gap Evolve's conduit runs across (-1: no target, or Evolve is not overclocked).
+func conduit_gap() -> int:
+	var e := game_card.module("evolve") if game_card != null else null
+	if e == null or e.slot < 0 or e.slot + 1 >= mini(game_card.size(), KitTower.UNITS):
+		return -1
+	var tgt: Variant = e.call(&"target")
+	return e.slot if tgt != null and String(e.get(&"evolved_module")) == (tgt as CardModule).id else -1
+
+
+## The jumper under a point of the tower (art px; -1 none): its combo's name shows there.
+func gap_at(p: Vector2) -> int:
+	for g in gap_count():
+		if link_shown(g) and Rect2(KitSlots.GAP_X - 1, gap_y(g) + 1, 14, KitSlots.GAP_H - 2).has_point(p):
+			return g
+	return -1
+
+
+## The combo names gap `g`'s jumper carries now.
+func gap_names(g: int) -> Array:
+	var names := CardCombos.gap_names(game_card.ids())
+	return names[g] if g >= 0 and g < names.size() else []
+
+
+func _set_widget(i: int, buf: KitBuf) -> void:
+	while _widgets.size() <= i:
+		_widgets.append(null)
+	if _widgets[i] == null:
+		_widgets[i] = ImageTexture.create_from_image(buf.img)
+	else:
+		_widgets[i].update(buf.img)
+
+
+## A unit that moves (the drop's slide, or the mouse's hand): no bay frame, no traces, only the
+## widget and its chip. `lifted`: risen 1 px (the caller's `pos`) on a crisp 1 px shadow, and
+## its amber border when it would lose a link where it hovers.
+func _draw_moving(i: int, pos: Vector2, t: float, lifted := false) -> void:
+	var m := game_card.at(i)
+	if m == null:
+		return
+	pos = pos.round()
+	_set_widget(i, KitCard.widget(m.id, m.widget_state(), t, m.state, not SaveGame.reduce_flashing()))
+	var chip := _chip_tex(m.id, 0, m.state)
+	if lifted:
+		draw_rect(Rect2(pos + Vector2(1, 1), Vector2(KitCard.WW, KitCard.WH)), KitArt.ink())
+		draw_texture(chip, pos + UNIT_CHIP + Vector2(1, 1), KitArt.ink())
+	if m.state >= CardModule.OVERCLOCKED:
+		draw_texture(KitArt.tex_of("oc_case", func() -> KitBuf: return KitStates.oc_case()), pos - Vector2.ONE)
+	draw_texture(_widgets[i], pos)
+	_draw_fold(m, pos)
+	draw_texture(chip, pos + UNIT_CHIP)
+	if lifted and i in (hint.get("lose", []) as Array):
+		_border_at(pos, KitArt.c("orange", 3))
+
+
+## A bay whose unit is in the mouse's hand or sliding: plain board where its widget was, the bay's
+## throat dark and bare (no empty-slot art, no traces lit).
+func _draw_hole(i: int) -> void:
+	var y := KitTower.unit_y(i)
+	var board := KitArt.c("mint", 0)
+	draw_rect(Rect2(0, y - 1, KitCard.WW + 2, KitCard.WH + 2), board)
+	var bay := KitTower.bay_rect(i)
+	draw_rect(Rect2(bay.position.x + 2, bay.position.y + 2, 24, 25), KitArt.ink())
+	draw_rect(Rect2(bay.position.x + 3, bay.position.y + 3, 22, 24), KitArt.c("ink", 0))
+	draw_rect(Rect2(bay.position.x, y + 49, 15, 6), board)
+
+
+## A 1 px border inside a widget's edge at `at` (its top-left).
+func _border_at(at: Vector2, col: Color) -> void:
+	var w := KitCard.WW
+	var h := KitCard.WH
+	draw_rect(Rect2(at.x, at.y, w, 1), col)
+	draw_rect(Rect2(at.x, at.y + h - 1, w, 1), col)
+	draw_rect(Rect2(at.x, at.y, 1, h), col)
+	draw_rect(Rect2(at.x + w - 1, at.y, 1, h), col)
+
+
+## Evolve's target wears the lime corner fold (Evolve's own evolution shows on its widget).
+func _draw_fold(m: CardModule, at: Vector2) -> void:
+	if m.evolved() and m.id != "evolve":
+		draw_texture(KitArt.tex_of("slot_fold", func() -> KitBuf: return KitSlots.fold()), at + Vector2(KitSlots.FOLD_AT))
+
+
+func _draw_gap(g: int, _t: float) -> void:
+	var st := gap_state(g)
+	if st == "" or st == "conduit":
+		return
+	draw_texture(KitArt.tex_of("coupler|" + st, func() -> KitBuf: return KitSlots.coupler(st)), Vector2(KitSlots.GAP_X, gap_y(g)))
+
+
+func _draw_conduit(t: float) -> void:
+	var g := conduit_gap()
+	if g < 0 or gap_state(g) != "conduit":
+		return
+	var plain := SaveGame.reduce_flashing()
+	var lit := -1 if plain else int(t * 8.0) % 3
+	var flash := not plain and _now() - _evo_at < int(EVO_FLASH * 1000.0)
+	draw_texture(KitArt.tex_of("conduit|%d|%d" % [lit, int(flash)], func() -> KitBuf: return KitSlots.conduit(lit, flash)),
+			Vector2(KitSlots.CONDUIT_X, gap_y(g)))
+	_hot = _hot or flash
+
+
+## The swap preview while a unit is held over another bay: a lime dashed jumper where a link
+## would form, a red X over a jumper that would break, an amber border on each module that
+## would lose a link (the held one's is drawn on it).
+func _draw_hint() -> void:
+	if lift.is_empty() or hint.is_empty():
+		return
+	for g: int in hint.get("link", []):
+		draw_texture(KitArt.tex_of("coupler|dash", func() -> KitBuf: return KitSlots.coupler("dash")), Vector2(KitSlots.GAP_X, gap_y(g)))
+	for g: int in hint.get("break", []):
+		draw_texture(KitArt.tex_of("coupler|crack", func() -> KitBuf: return KitSlots.coupler("crack")), Vector2(KitSlots.GAP_X, gap_y(g)))
+	for b: int in hint.get("lose", []):
+		if b != int(lift.get("bay", -1)):
+			_border_at(unit_at(b), KitArt.c("orange", 3))
+
+
+## A combo firing: the spark through its jumper, then the target's white border.
+func _draw_fires() -> void:
+	for g: int in _fires.keys():
+		if _fire_since(g) >= maxf(FIRE_RUN + FIRE_BORDER, FIRE_PLAIN):
+			_fires.erase(g)
+			continue
+		_hot = true
+		var r := spark_row(g)
+		if r >= 0 and gap_state(g) in ["formed", "flare"]:
+			var ramp := KitCard.tag_ramp(String(_fires[g]["tag"]))
+			var at := Vector2(KitSlots.GAP_X + 5, gap_y(g) + r)
+			draw_rect(Rect2(at, Vector2(2, 2)), ramp[4])
+			draw_rect(Rect2(at, Vector2(1, 1)), Color.WHITE)
+		var b := border_bay(g)
+		if b >= 0 and not in_motion(b) and b != int(lift.get("bay", -1)):
+			_border_at(unit_at(b), Color.WHITE)
+
+
+## The mouse resting on a jumper (never during a drag): its combo's name in one ink tag beside
+## the gap.
+func _draw_name_tag() -> void:
+	if hover_gap < 0 or not lift.is_empty() or not link_shown(hover_gap):
+		return
+	var names := gap_names(hover_gap)
+	if names.is_empty():
+		return
+	var name := String(names[0])
+	draw_texture(KitArt.tex_of("slot_tag|" + name, func() -> KitBuf: return KitSlots.name_tag(name)), Vector2(KitSlots.GAP_X + 14, gap_y(hover_gap)))

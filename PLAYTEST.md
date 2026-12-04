@@ -1,4 +1,16 @@
-# Next playtest: M77e and M77f, your playtest fixes (PLAN 6.108, 6.109)
+# Next playtest: M78a, positional slots (PLAN 0.17, 6.110)
+
+Straight in: `godot --path . -- --inert-save --modules=slow_motion:0,anticipation:0,evolve:2,auto_fire:2`. **F2** upgrades a module as before.
+
+- **Position is the combo.** Two chips that fit together link only when their bays touch (1-2, 2-3, 3-4). A small black jumper with a lime light snaps across the gap between them; bare pins mean no link. The pairs by tag (the gold rail, ROLLING UPDATE) are gone.
+- **Move units with the mouse** when no enemy is left: drag a unit onto another bay and they trade places (onto an empty bay it just moves). It is free and keeps everything (state, meters, the Bank's bits). While you hold it: lime dashes show a link you would make, a red X a link you would break, an amber edge the module that would lose one. Right click or Esc puts it back. In a fight a grab does nothing.
+- **The four combos:** BULLET TIME (Slow motion + Anticipation: a kill while slowed gives 12% of the meter back), HOT LOOP (Infinite ammo + Time-reload: the reload ring), FISHING BOT (Grapple + Auto-fire: the hook throws itself), CARD COUNTING (Path + Booster: the route is dealt with luck). A spark runs through the jumper when one fires; rest the mouse on a jumper to read its name.
+- **Evolve** (overclocked) now evolves the chip right below it, if that one is overclocked too: an orange conduit runs down to it and it wears a lime corner. Move another chip under it and that one evolves instead; the big "EVOLVED!" beat plays only the first time per module.
+- **The dash** belongs to the dash module highest on the tower: swap to pick yours.
+
+One-liners (PLAN 9, M78a): the name tag at once on hover? A sound when a combo fires? CARD COUNTING as "the better of two hands": right?
+
+# Earlier: M77e and M77f, your playtest fixes (PLAN 6.108, 6.109)
 
 **M77f, Level-up:** a level needs twice the gems (level 2 at 6, level 3 at 16). When both guns are at the cap and the bonus hearts are given, the bar stops full in grey with a small lock: no level is wasted, it waits until something can level (a new gun, a module upgrade). Levelling no longer heals. A heart level shows a heart with an up arrow over "LVL UP". Try: `godot --path . -- --inert-save --modules=level_up:0`.
 

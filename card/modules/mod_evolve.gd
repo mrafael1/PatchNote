@@ -13,17 +13,20 @@ extends CardModule
 ##   or the recharge of the module that owns the dash key (Slow motion's meter refill, Teleport's
 ##   charge cooldown, Grapple's hook cooldown).
 ## OVERCLOCKED (M77d, owner 2026-12-04): Evolve evolves itself (its own evolution: the holstered
-##   gun evolves too, at once) and one other slotted overclocked module (one pick_rng draw among
-##   them, when Evolve reaches overclocked or, if none is overclocked then, the next time one
-##   does). An evolved module wears the EVOLVED tab on its widget and gains its OWN extra
-##   (CardModule.set_evolved / on_evolved; each module's header says what): no generic per-tag
-##   bonus any more. The module evolved is kept by id: ejected and slotted again, it is evolved
-##   again.
+##   gun evolves too, at once). M78a (v16, owner 2026-12-04): and the chip RIGHT BELOW it (bay
+##   slot + 1) when that chip is overclocked too: no draw (the M77d pick_rng draw is gone), Evolve in
+##   bay 4 has no target. The target follows a swap silently: the old one loses its evolution, the
+##   new one gains it. The beat (the bay's state flash, level_sting, "X EVOLVED!") plays only the
+##   first time each id evolves in a run (CardGame.evo_beats); the one-shot gifts are kept per id
+##   per run by the modules themselves (Flask's charge), so swapping back and forth farms nothing.
+##   The target wears the lime corner fold, and Tower draws Evolve's conduit across the gap (the
+##   EVOLVED word tab is gone). An evolved module gains its OWN extra (CardModule.set_evolved /
+##   on_evolved; each module's header says what).
 ## Ejected: nothing more evolves; an evolved gun stays evolved (what a module gave stays), the
 ## faster dash and every module's evolution stop (what an evolution gave stays: hearts, cards).
 
 var evolved_guns := 0        ## guns evolved (tests)
-var evolved_module := ""     ## the other module that evolved ("" none yet)
+var evolved_module := ""     ## the chip below it that it evolves now ("" none)
 var _dasher: Dasher
 
 
@@ -35,8 +38,7 @@ func on_slot() -> void:
 
 func on_eject() -> void:
 	_dasher = null
-	# M77b: its extra stops with it, so the evolved module's EVOLVED tab goes too (it stayed on the
-	# widget; a re-slotted Evolve then evolved a second module and two tabs showed).
+	# M77b: its extra stops with it, so the evolved module's mark goes too (M78a: the lime fold).
 	var m := game.card.module(evolved_module) if evolved_module != "" else null
 	if m != null:
 		m.set_evolved(false)
@@ -99,33 +101,42 @@ func _evolved_gun(lo: Loadout, i: int, w: Weapon) -> void:
 	game.perch.say("%s EVOLVED: %s" % [w.def.title.to_upper(), CardGuns.evo_words(String(w.def.id))], KitArt.BLOB_HAPPY)
 
 
-## Overclocked: Evolve evolves itself, and one other slotted overclocked module (one draw), once.
-## The module drawn is kept by id: slotted again after an eject, it is evolved again.
+## M78a: the chip it evolves now: the one right below it, overclocked too (null: none).
+func target() -> CardModule:
+	if state < OVERCLOCKED or slot < 0 or game == null:
+		return null
+	var m := game.card.at(slot + 1)
+	return m if m != null and m.state >= OVERCLOCKED else null
+
+
+## Overclocked: Evolve evolves itself and the overclocked chip right below it (M78a: by position,
+## no draw). The target follows the layout: a chip that left the bay below loses the evolution.
 func _check_module() -> void:
 	if state < OVERCLOCKED:
 		return
 	if not evolved():
 		set_evolved(true)
-	if evolved_module != "":
-		var again := game.card.module(evolved_module)
-		if again != null and not again.evolved():
-			again.set_evolved(true)
+	var m := target()
+	var now := m.id if m != null else ""
+	if evolved_module != "" and evolved_module != now:
+		var old := game.card.module(evolved_module)
+		if old != null and old.evolved():
+			old.set_evolved(false)
+	evolved_module = now
+	if m == null or m.evolved():
 		return
-	var cands: Array[String] = []
-	for i in game.card.size():
-		var m := game.card.at(i)
-		if m != null and m != self and m.state >= OVERCLOCKED:
-			cands.append(m.id)
-	if cands.is_empty():
-		return
-	cands.sort()
-	var pick := cands[RunState.pick_rng.randi_range(0, cands.size() - 1)]
-	var m := game.card.module(pick)
-	evolved_module = pick
 	m.set_evolved(true)
+	if game.evo_beats.has(m.id):
+		return   # it evolved before this run: the target follows silently
+	game.evo_beats[m.id] = true
 	game.tower.state_flash(m.slot)
+	game.tower.evo_flash()
 	game.sound.play(&"level_sting")
 	game.perch.say("%s EVOLVED!" % m.title.to_upper(), KitArt.BLOB_SURPRISED)
+
+
+func on_moved() -> void:
+	_check_module()
 
 
 ## The evolved module's tag ("" none, or it left the card).

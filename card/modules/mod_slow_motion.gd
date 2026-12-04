@@ -3,7 +3,9 @@ extends CardModule
 ## while it runs and refills after. The time scale is RunState's (a time factor): nothing here
 ## writes the engine's.
 ## Ejected: time runs again and the dash is back.
-## TIME x2 (with Anticipation slotted): a kill made in slow motion gives some meter back.
+## M78a BULLET TIME (Anticipation in a touching bay; it replaces M71b's TIME x2): a kill made in
+## slow motion gives Tuning.card_combo_bullet_refund of the meter back (the spark runs from this
+## module to Anticipation through their jumper).
 ## M74 states: PROTOTYPE it slows time (Tuning.card_slow_factor); 1.0 time STOPS for everything
 ## but the player: enemies and their shots are frozen where they are (their nodes' processing is
 ## switched off here, in the card layer; no time factor, so the player moves and fires at full
@@ -120,7 +122,7 @@ func frozen() -> Array[Node]:
 func tick(delta: float) -> void:
 	var want := held or Input.is_action_pressed(&"dash")
 	if game.card.dash_owner() != self:
-		want = false   # M73: a newer dash-replacing module (Teleport) owns the key
+		want = false   # M73 / M78a: a dash module higher on the tower owns the key
 	# A physics tick is 1/60 s of GAME time: while slowed it lasts longer on the clock.
 	var real := delta / (Tuning.card_slow_factor if active and not stops() else 1.0)
 	if active and stops():
@@ -140,8 +142,9 @@ func tick(delta: float) -> void:
 
 
 func on_kill(_enemy: Node, _info: DamageInfo) -> void:
-	if active and game.card.time_pair():
-		meter = minf(1.0, meter + Tuning.card_pair_time_refund)
+	if active and game.card.has_combo(CardCombos.BULLET_TIME):
+		meter = minf(1.0, meter + Tuning.card_combo_bullet_refund)
+		game.combo_fired(CardCombos.BULLET_TIME, id)
 	if active and state >= OVERCLOCKED:
 		meter = minf(1.0, meter + Tuning.card_slow_kill_refund)
 
