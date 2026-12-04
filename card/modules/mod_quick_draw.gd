@@ -8,6 +8,8 @@ extends CardModule
 ## card_qd_mult times; 1.0 fills in card_qd_fill_s_1, hits card_qd_mult_1 times and pierces;
 ## OVERCLOCKED as 1.0, then the drawn gun fires card_qd_rush_rate times faster card_qd_rush_s.
 ## A gun with one slot (the raw start) charges nothing: there is no holstered gun.
+## M77d EVOLVED (Evolve overclocked): every switch is a draw shot: no ring is needed (a switch
+## onto a gun whose ring is not full fires one too); the draw's glint and a small lime sign.
 
 var draws := 0               ## draw shots fired
 var rushes := 0              ## overclocked: rushes started
@@ -90,8 +92,10 @@ func tick(delta: float) -> void:
 func _on_switch(w: Weapon) -> void:
 	if w != _drawn:
 		armed = false   # switched away before it fired: the charge is spent
-	if w == null or float(_charge.get(w, 0.0)) < 1.0:
+	if w == null or (float(_charge.get(w, 0.0)) < 1.0 and not evolved()):
 		return
+	if evolved() and float(_charge.get(w, 0.0)) < 1.0:
+		evo_sign()   # M77d: a draw shot with no ring
 	_charge[w] = 0.0
 	armed = true
 	_drawn = w

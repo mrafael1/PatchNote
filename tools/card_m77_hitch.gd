@@ -2,7 +2,8 @@ extends SceneTree
 ## M77: the hitch run of the weapons milestone. Boot; Fusion, Evolve and Level-up slotted; each
 ## new gun fired a while (the Packet SMG's spray, the Overflow railgun charged and released, the
 ## Firewall's burning floor, the fused guns); a fusion with G; an evolution; an epic dropped and
-## taken with E; the armory's wall by rarity. Prints per phase the frames, the longest frame, the
+## taken with E; M77d: Evolve overclocked (it evolves itself and Level-up) and an evolved
+## Teleport's decoy, an evolved Swarm's allies in a fight room; the armory's wall by rarity. Prints per phase the frames, the longest frame, the
 ## frames over 33 ms and the slowest texture builds (KitArt.profile).
 ##
 ##   godot --path . -s tools/card_m77_hitch.gd -- [--seed=N]
@@ -10,7 +11,7 @@ extends SceneTree
 ## Windowed and without --fixed-fps: real frame times. Never opens the save (the run scene does
 ## not). A hard timer quits the tool whatever happens.
 
-const HARD_QUIT := 150.0
+const HARD_QUIT := 170.0
 var _seed := 7
 var _game: Node   # a CardGame (untyped: a tool script compiles before the autoloads exist)
 var _phase := ""
@@ -184,6 +185,26 @@ func _run() -> void:
 	await _real(0.2)
 	await _key(KEY_E)
 	await _real(0.8)
+	_end()
+
+	# M77d: Evolve overclocked evolves itself (the holstered gun too) and Level-up (overclocked);
+	# an evolved Teleport leaves its decoy; an evolved Swarm's extras fight for the player.
+	_begin("evolved")
+	_game.card.upgrade(_game.card.find("evolve"))
+	await _real(0.8)
+	_game.card.slot_in("teleport", -1, 2)
+	var tp: Object = _game.card.module("teleport")
+	tp.call(&"set_evolved", true)
+	tp.call(&"blink", Vector2.LEFT)
+	await _real(0.8)
+	_game.card.eject(_game.card.find("teleport"))
+	_game.card.slot_in("swarm", -1, 2)
+	_game.card.module("swarm").call(&"set_evolved", true)
+	for r in _game.stage.rooms:
+		if String(r.kind) == "normal" and not r.cleared and r.index != _game.current:
+			_game.enter_room(r.index, "")
+			break
+	await _real(1.6)
 	_end()
 
 	_begin("armory")

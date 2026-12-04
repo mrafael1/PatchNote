@@ -11,6 +11,8 @@ extends CardModule
 ## left) pops over the player with a ring of sparks (a small "x3" with the multiplier at 1.0 and
 ## overclocked; no "PAR" text), the bits fly from it to the counter (added at once, no pickups
 ## on the floor any more) and the widget stamps (`stamp`). Nothing stops.
+## M77d EVOLVED (Evolve overclocked): the par time is Tuning.card_evo_par_mult (25%) longer; a
+## small lime sign as the clock starts. (Overclocked's "under half the par" reads the longer par.)
 
 var par := 0.0
 var left := 0.0
@@ -55,8 +57,10 @@ func tick(delta: float) -> void:
 	if _arm and game.enemies_left() > 0:
 		# The fight starts: the par is set on what stands in the room (Swarm's too).
 		_arm = false
-		par = Tuning.card_timer_base + Tuning.card_timer_per_enemy * game.enemies_left()
+		par = par_for(game.enemies_left())
 		left = par
+		if evolved():
+			evo_sign()
 		running = true
 		clock = "run"
 	elif running:
@@ -80,6 +84,12 @@ func on_room_cleared(room: StageRoom) -> void:
 	last_pay = pay()
 	_stamp_until = RunState.real_time() + 0.7
 	game.par_fx(last_pay, text(), par_mult())
+
+
+## The par for a fight of `n` enemies (M77d: longer, evolved).
+func par_for(n: int) -> float:
+	var p := Tuning.card_timer_base + Tuning.card_timer_per_enemy * n
+	return p * Tuning.card_evo_par_mult if evolved() else p
 
 
 ## The multiplier the beat shows beside the readout (1: none; 1.0 and up).

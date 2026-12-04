@@ -13,6 +13,9 @@ extends CardModule
 ##                                              a luck draw: Lucky 7 applies)
 ## States: PROTOTYPE small spender and investor only; 1.0 up to ranter; OVERCLOCKED up to crypto.
 ## Ejected: the balance is paid out into the wallet as bits; the piggy goes.
+## M77d EVOLVED (Evolve overclocked): the piggy bank gets a twin: a second piggy trots on the
+## player's other side and shoots as the first one does (same tier, same pay into the bank); it
+## pops in with a small lime sign. Lucky 7 evolved: crypto mines two bits instead of one.
 
 const TIERS: Array[String] = ["SMALL SPENDER", "INVESTOR", "RANTER", "CRYPTO"]
 const PIGGY := &"card_piggy"
@@ -24,6 +27,7 @@ var mined := 0               ## bits crypto mined
 var piggy_kills := 0
 var paid_out := 0
 var piggy: Piggy
+var twin: Piggy              ## M77d: the evolved bank's second piggy (null: none)
 var _frac := 0.0
 
 
@@ -35,6 +39,7 @@ func on_eject() -> void:
 	if is_instance_valid(piggy):
 		piggy.queue_free()
 	piggy = null
+	_drop_twin()
 	if balance > 0:
 		paid_out += balance
 		var n := balance
@@ -49,14 +54,38 @@ func on_room_entered(_room: StageRoom) -> void:
 
 
 func _show_piggy() -> void:
-	if is_instance_valid(piggy) or not is_instance_valid(game.player) or game.terminal.is_open:
+	if not is_instance_valid(game.player) or game.terminal.is_open:
 		return
-	piggy = Piggy.new()
-	piggy.name = "Piggy"
-	piggy.bank = self
-	piggy.game = game
-	piggy.global_position = game.player.global_position + Vector2(-40, 10)
-	game.world.add_child(piggy)
+	if not is_instance_valid(piggy):
+		piggy = Piggy.new()
+		piggy.name = "Piggy"
+		piggy.bank = self
+		piggy.game = game
+		piggy.global_position = game.player.global_position + Vector2(-40, 10)
+		game.world.add_child(piggy)
+	if evolved() and not is_instance_valid(twin):
+		twin = Piggy.new()
+		twin.name = "PiggyTwin"
+		twin.bank = self
+		twin.game = game
+		twin.twin = true
+		twin.global_position = game.player.global_position + Vector2(40, 10)
+		game.world.add_child(twin)
+		evo_sign(twin.global_position + Vector2(0, -40))
+
+
+func _drop_twin() -> void:
+	if is_instance_valid(twin):
+		twin.queue_free()
+	twin = null
+
+
+## M77d: the twin comes with the evolution and goes with it.
+func on_evolved(on: bool) -> void:
+	if on:
+		_show_piggy()
+	else:
+		_drop_twin()
 
 
 ## The highest tier the state allows.
@@ -126,9 +155,10 @@ func on_shot_hit(shot: Node, _target: Node, pos: Vector2) -> void:
 	var hit: bool = game.luck_roll(RunState.loot_rng, func(rng: RandomNumberGenerator) -> bool: return rng.randf() < Tuning.card_crypto_chance,
 		func(v: bool) -> float: return 1.0 if v else 0.0, true, null, pos)
 	if hit:
-		mined += 1
-		game.drop_bits(pos, 1, 0.0)
+		var n := 2 if game.luck_again(pos) else 1   # M77d: Lucky 7 evolved mines twice
+		mined += n
+		game.drop_bits(pos, n, 0.0 if n == 1 else 10.0)
 
 
 func widget_state() -> Dictionary:
-	return {"balance": balance, "tier": tier(), "next": next_at(), "max_tier": max_tier(), "shoot": is_instance_valid(piggy) and piggy.shot_flash()}
+	return {"balance": balance, "tier": tier(), "next": next_at(), "max_tier": max_tier(), "shoot": (is_instance_valid(piggy) and piggy.shot_flash()) or (is_instance_valid(twin) and twin.shot_flash())}

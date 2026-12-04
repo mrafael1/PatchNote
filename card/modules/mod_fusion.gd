@@ -11,10 +11,17 @@ extends CardModule
 ## the higher rank; OVERCLOCKED as 1.0 and it keeps both parents' rank-6 mechanics. Both parents'
 ## evolutions go (the fused gun can evolve again: at once with Evolve slotted).
 ## Ejected: nothing more fuses; a fused gun stays (what a module gave stays).
+## M77d EVOLVED (Evolve overclocked; my rule for "a third gun's rank-6 mechanic"): a legendary and
+## another held gun that is not legendary may fuse once more: G (or the prompt) and the legendary
+## KEEPS ITS OWN SELF and takes that third gun's rank-6 mechanic (CardGuns.infuse: its trait or its
+## card-side mechanic); the third gun is spent and slot 2 empties. Once per legendary, never a
+## mechanic it already keeps. The FUSE prompt shows the legendary's drawing; the "FUSED" beat and
+## a small lime sign.
 
 var fused := 0               ## fusions made (tests)
 var last := ""               ## the last fused gun's id
 var refused := 0             ## G pressed while nothing qualified (tests)
+var infused := 0             ## M77d: third guns' mechanics a legendary took (evolved)
 var _say_at := -100000
 
 
@@ -25,7 +32,12 @@ func on_action(action: StringName) -> void:
 
 ## True when the two held guns may fuse now.
 func ready() -> bool:
-	return is_instance_valid(game.player) and CardGuns.can_fuse(game.loadout(), state)
+	return is_instance_valid(game.player) and (CardGuns.can_fuse(game.loadout(), state) or can_infuse())
+
+
+## M77d evolved: a legendary may take a third gun's rank-6 mechanic now.
+func can_infuse() -> bool:
+	return evolved() and is_instance_valid(game.player) and CardGuns.infusable(game.loadout()) != null
 
 
 ## The gun the two held guns would fuse into ("" fewer than two).
@@ -33,6 +45,8 @@ func result() -> String:
 	var lo := game.loadout() if is_instance_valid(game.player) else null
 	if lo == null or lo.slots.size() < 2:
 		return ""
+	if can_infuse():
+		return String(CardGuns.infusable(lo).def.id)
 	return CardGuns.recipe(String(lo.slots[0].def.id), String(lo.slots[1].def.id))
 
 
@@ -42,6 +56,8 @@ func try_fuse() -> bool:
 	if game.ended != &"" or game.panels.mode != &"":
 		return false
 	var lo := game.loadout()
+	if can_infuse():
+		return _infuse(lo)
 	var was_evo := false
 	for g in lo.slots:
 		was_evo = was_evo or CardGuns.evolved(g)
@@ -70,6 +86,31 @@ func try_fuse() -> bool:
 	return true
 
 
+## M77d evolved: the legendary takes the other gun's rank-6 mechanic (the fold, the FUSED beat).
+func _infuse(lo: Loadout) -> bool:
+	var third := ""
+	for g in lo.slots:
+		if CardGuns.tier(String(g.def.id)) != CardGuns.LEGENDARY:
+			third = g.def.title.to_upper()
+	var w := CardGuns.infuse(lo)
+	if w == null:
+		return false
+	infused += 1
+	last = String(w.def.id)
+	lo.select_slot(0)
+	game.tower.fuse_flash()
+	game.sound.play(&"rank_gild")
+	var beat := game.level_beat()
+	if beat != null:
+		beat.word = "FUSED"
+		beat.word_ramp = "magenta"
+		beat.gun = CardGuns.look_of(w)
+		beat.max_rank = true
+	evo_sign()
+	game.perch.say("%s KEEPS THE %s'S RANK 6." % [w.def.title.to_upper(), third], KitArt.BLOB_SURPRISED)
+	return true
+
+
 ## What the mascot says when G is pressed too early.
 func _need_line() -> String:
 	var lo := game.loadout()
@@ -93,6 +134,6 @@ func widget_state() -> Dictionary:
 		guns.append(CardGuns.look_of(g))
 		ok.append(CardGuns.tier(String(g.def.id)) < CardGuns.LEGENDARY)
 		legend = legend or CardGuns.tier(String(g.def.id)) >= CardGuns.LEGENDARY
-	var text := "2 GUNS" if lo.slots.size() < 2 else ("LEGEND" if legend else "")
+	var text := "2 GUNS" if lo.slots.size() < 2 else ("LEGEND" if legend and not can_infuse() else "")
 	return {"guns": guns, "ok": ok, "ready": ready(), "result": result(), "need": text, "fused": fused,
 		"calm": SaveGame.reduce_flashing()}

@@ -12,6 +12,10 @@ extends CardModule
 ## States: PROTOTYPE 1 card a pack; 1.0 2 cards (take one, the other fizzles); OVERCLOCKED 2
 ## cards and each gun holds Tuning.card_mod_slots_2 mods (a new one fills the free place, then
 ## pushes the oldest out).
+## M77d EVOLVED (Evolve overclocked): every card can be taken: taking one no longer fizzles its
+## sibling and a card waits on the floor with no clock (no blink). Leaving the room still clears
+## the floor (the cards stay in the room they were dealt in: gone). A small lime sign at a card
+## taken whose sibling stays.
 
 const PackMeter := preload("res://paths/arsenal/pack_meter.gd")
 
@@ -81,7 +85,10 @@ func deal() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	# M74f: Lucky 7's "7" pops over the player's head (where the pack tears).
 	var over := game.player.global_position + Vector2(0, -40) if is_instance_valid(game.player) else Vector2.INF
-	for i in mini(ids.size(), cards_per_pack()):
+	var n := cards_per_pack()
+	if game.luck_again(over):
+		n += 1   # M77d: Lucky 7 evolved: the pack's draw happens twice, one more card
+	for i in mini(ids.size(), n):
 		var gold := bool(game.luck_roll(RunState.loot_rng, func(rng: RandomNumberGenerator) -> bool: return rng.randf() < Tuning.card_mod_gold_chance,
 				func(v: Variant) -> float: return 1.0 if bool(v) else 0.0, true, null, over))
 		out.append({"id": ids[i], "gold": gold})
@@ -110,7 +117,8 @@ func tick(delta: float) -> void:
 		if not is_instance_valid(c) or c.out != "":
 			cards.erase(c)
 			continue
-		c.age += delta
+		if not evolved():
+			c.age += delta   # M77d: evolved, no card fizzles: its clock stands still
 		if c.age >= Tuning.card_mod_card_life:
 			_fizzle(c)
 		elif c.landed() and me.distance_to(c.spot) <= Tuning.card_mod_reach:
@@ -130,7 +138,10 @@ func take(c: ModCard) -> bool:
 	game.mod_fx(c.spot, lo.active)
 	for other in cards.duplicate():
 		if is_instance_valid(other) and other.deal == c.deal:
-			_fizzle(other)
+			if evolved():
+				evo_sign(other.spot + Vector2(0, -30))   # M77d: its sibling stays
+			else:
+				_fizzle(other)
 	return true
 
 

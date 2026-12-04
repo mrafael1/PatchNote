@@ -9,6 +9,11 @@ extends CardModule
 ## the heart drops once a room, from the last champion to fall.
 ## M74f: the crowning is a short beat from this widget to the enemy (CardGame.transform_fx: the
 ## enemy is inactive for its half second; the HP is set at once, the crown when the spark lands).
+## M77d EVOLVED (Evolve overclocked): a champion also drops a bullet-mod card (the Booster's
+## cards: one mod drawn on RunState.pick_rng among CardBullets.IDS sorted, silver) where it fell.
+## Walking onto it puts the mod on the gun in hand (as a Booster card; the room for mods is the
+## Booster's when it is slotted, else 1). Champion owns its cards (no Booster needed); they wait
+## Tuning.card_mod_card_life and go when the room is left. A small lime sign as it drops.
 
 const META := &"card_champion"
 const ALL := 999             ## overclocked: every common enemy
@@ -19,6 +24,10 @@ var hearts := 0              ## hearts dropped (1.0 and up)
 var _want := 0
 var _champs: Array[Node] = []
 var _said := false           ## the perch spoke this room
+var cards: Array[ModCard] = []   ## M77d: the mod cards champions dropped, on the floor now
+var dropped_cards := 0
+var cards_taken := 0
+var _serial := 0
 
 
 func _memo() -> Dictionary:
@@ -39,9 +48,11 @@ func on_eject() -> void:
 			_mark(c, false)
 	_champs = []
 	_want = 0
+	_clear_cards()
 
 
 func on_room_entered(room: StageRoom) -> void:
+	_clear_cards()
 	_champs = []
 	_want = 0
 	_said = false
@@ -117,6 +128,57 @@ func on_enemy_died(enemy: Node) -> void:
 		game.drop_heart(at + Vector2(0, 22))   # overclocked: once a room, the last one
 		hearts += 1
 	game.bounty_fx(at)
+	if evolved():
+		_drop_card(at)
+
+
+## M77d evolved: a mod card where the champion fell.
+func _drop_card(at: Vector2) -> void:
+	var ids: Array[String] = CardBullets.IDS.duplicate()
+	ids.sort()
+	var id_ := ids[RunState.pick_rng.randi_range(0, ids.size() - 1)]
+	var spot := game.free_spot(game._clamp(at + Vector2(0, 30), game.floor_area().grow(-54.0)))
+	_serial += 1
+	var c := game.add_mod_card(id_, false, spot, -_serial)
+	cards.append(c)
+	dropped_cards += 1
+	evo_sign(at + Vector2(0, -40))
+
+
+func tick(delta: float) -> void:
+	if cards.is_empty() or not is_instance_valid(game.player):
+		return
+	var me: Vector2 = game.player.global_position
+	for c in cards.duplicate():
+		if not is_instance_valid(c) or c.out != "":
+			cards.erase(c)
+			continue
+		c.age += delta
+		if c.age >= Tuning.card_mod_card_life:
+			cards.erase(c)
+			c.leave("fizzled")
+		elif c.landed() and me.distance_to(c.spot) <= Tuning.card_mod_reach:
+			_take(c)
+
+
+func _take(c: ModCard) -> void:
+	var lo := game.loadout()
+	var w := lo.current()
+	if w == null:
+		return
+	var bo := game.card.module("booster")
+	CardBullets.give(w, c.mod_id, c.gold, int(bo.call(&"mod_room")) if bo != null else 1)
+	cards.erase(c)
+	c.leave("taken")
+	game.mod_fx(c.spot, lo.active)
+	cards_taken += 1
+
+
+func _clear_cards() -> void:
+	for c in cards:
+		if is_instance_valid(c) and c.out == "":
+			c.leave("fizzled")
+	cards = []
 
 
 func widget_state() -> Dictionary:

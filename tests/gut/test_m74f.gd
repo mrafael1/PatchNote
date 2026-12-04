@@ -365,8 +365,11 @@ func test_crate_buffs_are_timed_shown_under_the_hearts_and_stack_overclocked() -
 	feet = (m.call(&"active_buffs") as Array)[0]
 	assert_almost_eq(float(feet[1]), Tuning.card_crate_buff_cap_s, 0.01, "up to the cap")
 	await wait_process_frames(2)
-	assert_eq(game.hud.buffs.size(), 2, "both under the hearts")
-	assert_gt(game.hud.buff_at(0).y, ViewHud.HEARTS_AT.y + 8, "under the hearts row")
+	assert_eq(game.hud.buffs.size(), 2, "both on the HUD")
+	# M77d review: on the hearts row, right of the north door (under the hearts they ran over the wall).
+	assert_gt(game.hud.buff_at(0).x, game.hud.view_w / 2, "right of the north door")
+	assert_lt(game.hud.buff_at(1).x + ViewHud.BUFF_STEP, game.hud.map_origin().x, "clear of the minimap")
+	assert_lt(game.hud.buff_at(0).y, ViewHud.HEARTS_AT.y + 4, "on the hearts row, in the band over the wall")
 	# A new room does not end them.
 	await _fight()
 	assert_true(bool(m.call(&"has_buff", "feet")))

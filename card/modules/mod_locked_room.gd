@@ -12,12 +12,17 @@ extends CardModule
 ## Strings) that pops out beside the cache onto the floor (GunDrop) and is taken with E: into
 ## the empty slot, or a full hand asks which slot it replaces (Esc keeps the hand and the gun
 ## stays on the floor). It waits in its room until taken. (M74's Booster pack / 10 bits are gone.)
+## M77d EVOLVED (Evolve overclocked): the cache also offers an upgrade core (the boss's,
+## CardGame.drop_core) beside it; with a core still lying in the stage it pays
+## Tuning.card_core_bits bits instead (one core at a time, as Mutation's). A small lime sign.
+## Lucky 7 evolved: the cache's bits are paid twice.
 
 var sealed := false
 var seals := 0
 var opened := 0
 var rich := 0                ## rich caches opened
 var guns_given := 0          ## M74f: weapons the overclocked cache gave that were taken
+var cores_offered := 0       ## M77d: caches that offered a core (evolved)
 var _cache: CardCache
 var _gun: GunDrop
 
@@ -231,9 +236,18 @@ func open_cache() -> bool:
 			_memo()[_gun_key(game.current)] = [gun, spot]
 			_drop_gun()
 			_place_gun(gun, spot, _cache.position + Vector2(0, -30))
+	if game.luck_again(_cache.position + Vector2(0, -30)):
+		bits *= 2   # M77d: Lucky 7 evolved: the draw happens twice, both paid
 	game.drop_bits(_cache.position, bits, 58.0)
 	if state >= ONE:
 		game.drop_heart(_cache.position + Vector2(0, 44))
+	if evolved():
+		cores_offered += 1
+		if game.core.is_empty():
+			game.drop_core(_cache.position + Vector2(0, -90))
+		else:
+			game.bits += Tuning.card_core_bits
+		evo_sign(_cache.position + Vector2(0, -40))
 	return true
 
 

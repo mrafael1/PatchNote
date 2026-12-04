@@ -9,6 +9,10 @@ extends CardModule
 ## switched off here, in the card layer; no time factor, so the player moves and fires at full
 ## speed) and thaw when it ends; OVERCLOCKED a kill made while it runs gives
 ## Tuning.card_slow_kill_refund of the meter back.
+## M77d EVOLVED (Evolve overclocked; the owner's change): the player's shots fired while time is
+## stopped hang in the air where they are (their processing off, as the frozen enemies') and all
+## go on at once when time runs again (a small lime sign over the player). The meter drains as
+## usual. Ejected or a state change: time runs, the shots go.
 
 const FACTOR := &"card_slow"
 
@@ -18,6 +22,8 @@ var held := false            ## a test or a tool holds it; play reads the dash a
 var used := 0                ## times it was started
 var _must_release := false
 var _frozen: Array[Node] = []
+var _hung: Array[Node] = []  ## M77d: shots hanging in stopped time
+var released := 0            ## M77d: hung shots that went on (tests)
 
 
 func replaces_dash() -> bool:
@@ -54,6 +60,46 @@ func _stop() -> void:
 		if is_instance_valid(n):
 			n.process_mode = Node.PROCESS_MODE_INHERIT
 	_frozen = []
+	# M77d: the hung shots all go at once.
+	var went := 0
+	for n in _hung:
+		if is_instance_valid(n) and not n.is_queued_for_deletion():
+			n.process_mode = Node.PROCESS_MODE_INHERIT
+			went += 1
+	_hung = []
+	if went > 0:
+		released += went
+		evo_sign()
+
+
+const HUNG_STEP := 16.0      ## M77d review: world px between hung shots along their way...
+const HUNG_ROW := 6          ## ...for this many in a row (the rest hang at the row's end)
+
+
+## M77d evolved: a shot fired while time is stopped hangs until time runs. M77d review: the k-th
+## one still near its muzzle hangs HUNG_STEP * k further along its way (never past a wall), so
+## three hung shots read as three, not one. The shot is not in the tree yet: its `position` is
+## in the world layer's frame, as the hung ones' are.
+func on_shot(shot: Node2D) -> void:
+	if evolved() and active and stops() and shot != null:
+		shot.process_mode = Node.PROCESS_MODE_DISABLED
+		var v: Variant = shot.get(&"velocity")
+		var dir := (v as Vector2).normalized() if v is Vector2 else Vector2.ZERO
+		var k := 0
+		for n in _hung:
+			if is_instance_valid(n) and (n as Node2D).position.distance_to(shot.position) < HUNG_STEP * (HUNG_ROW + 1):
+				k += 1
+		k = mini(k, HUNG_ROW)
+		if dir != Vector2.ZERO and k > 0 and is_instance_valid(game.player) and is_instance_valid(game.world):
+			var to := shot.position + dir * HUNG_STEP * k
+			if not EnemyCommon.ray_hits_world(game.player, game.world.to_global(shot.position), game.world.to_global(to)):
+				shot.position = to
+		_hung.append(shot)
+
+
+## The shots hanging now (tests).
+func hung() -> Array[Node]:
+	return _hung.filter(func(n: Node) -> bool: return is_instance_valid(n))
 
 
 ## Every enemy and enemy shot in the room stops where it is (the ones that come in later too:

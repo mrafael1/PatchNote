@@ -13,6 +13,9 @@ extends CardModule
 ## enemies near it (Tuning.card_crate_blast_*), and (M74f) its buffs are stronger
 ## (Tuning.card_crate_speed_2, card_crate_reload_2) and stack: both can run at once, and the same
 ## buff again adds its time (up to Tuning.card_crate_buff_cap_s).
+## M77d EVOLVED (Evolve overclocked): each crate holds 2 buffs: whatever it holds, it also starts
+## both buffs (feet and hands, as the state runs them: overclocked they stack); both icons rise
+## and a small lime sign. Lucky 7 evolved: a crate's content is drawn twice and both are given.
 
 const KINDS: Array[String] = ["bits", "heart", "feet", "hands"]
 const ALL := "all"           ## the jackpot: bits, a heart and a buff
@@ -23,6 +26,7 @@ var blasts := 0              ## crates that blew (overclocked)
 var last := ""               ## what the last broken crate held
 var buffs := 0               ## buffs given so far
 var buff := ""               ## the last buff still running ("" none)
+var seconds := 0             ## M77d: second contents Lucky 7 evolved gave
 var _nodes: Array[CardCrate] = []
 var _open_until := -1.0
 var _left := {}              ## M74f: buff kind -> game seconds left
@@ -82,7 +86,7 @@ func on_state_changed() -> void:
 ## M74f: a buff starts (1.0: it replaces the one running; overclocked: they stack, the same one
 ## again adds its time up to the cap).
 func start_buff(kind: String) -> void:
-	if state >= OVERCLOCKED:
+	if state >= OVERCLOCKED or evolved():   # M77d: evolved, the two buffs run together
 		var t := minf(float(_left.get(kind, 0.0)) + Tuning.card_crate_buff_s, Tuning.card_crate_buff_cap_s)
 		_left[kind] = t
 		_total[kind] = t
@@ -244,6 +248,28 @@ func break_crate(n: CardCrate) -> void:
 	var at := n.position
 	_nodes.erase(n)
 	n.queue_free()
+	_give(kind, at)
+	if game.luck_again(at):
+		# M77d: Lucky 7 evolved: the content is drawn a second time, and given too.
+		var again := content(at)
+		if state == PROTOTYPE and (again == "feet" or again == "hands"):
+			again = "bits"
+		seconds += 1
+		_give(again, at + Vector2(0, -10))
+	if evolved():
+		# M77d: two buffs in every crate, whatever else it held.
+		for b: String in ["feet", "hands"]:
+			start_buff(b)
+			game.crate_fx(at, b)
+		evo_sign(at + Vector2(0, -36))
+	if state >= OVERCLOCKED:
+		blasts += 1
+		Explosion.blast(at, Tuning.card_crate_blast_radius, Tuning.card_crate_blast_damage, Tuning.card_crate_blast_knockback,
+				&"blast", &"", false)
+
+
+## What a broken crate gives for content `kind` at `at`.
+func _give(kind: String, at: Vector2) -> void:
 	if kind == ALL:
 		# The jackpot: bits and a heart, and the buff a 1.0 crate can hold.
 		kind = "feet" if state >= ONE else "heart"
@@ -258,10 +284,6 @@ func break_crate(n: CardCrate) -> void:
 			start_buff(kind)
 		_:
 			game.drop_bits(at, Tuning.card_crate_bits, 26.0)
-	if state >= OVERCLOCKED:
-		blasts += 1
-		Explosion.blast(at, Tuning.card_crate_blast_radius, Tuning.card_crate_blast_damage, Tuning.card_crate_blast_knockback,
-				&"blast", &"", false)
 
 
 func has_buff(kind: String) -> bool:

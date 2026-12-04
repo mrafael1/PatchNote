@@ -9,10 +9,12 @@ extends Node2D
 const PROJECTILE := preload("res://entities/projectile.tscn")
 const FOLLOW := 6.0          ## how fast it closes on its place (per second, an ease)
 const FLASH_MS := 160
+const TWIN_X := 76.0         ## M77d review: the twin's distance from the player (clear of the gun)
 
 var game: CardGame
 var bank: CardModule
 var shots := 0
+var twin := false            ## M77d: the evolved Bank's second piggy (it trots on the player's other side)
 var _cool := 0.6
 var _shot_at := -100000
 var _flip := false
@@ -38,7 +40,10 @@ func _physics_process(delta: float) -> void:
 	var p := game.player.global_position
 	var kit := game.player.get_node_or_null(^"Kit") as KitActor
 	var side := 1.0 if kit != null and kit.aim.x < 0.0 else -1.0
-	var want := p + Vector2(side * 46.0, 14.0)
+	if twin:
+		side = -side
+	# M77d review: the twin trots on the gun side, further out (at 46 px it hid the held gun's barrel).
+	var want := p + Vector2(side * (TWIN_X if twin else 46.0), 14.0 + (10.0 if twin else 0.0))
 	var gap := want - global_position
 	if gap.length() > 400.0:
 		global_position = want
@@ -63,7 +68,8 @@ func _target() -> Node2D:
 	var best_d := Tuning.card_piggy_range
 	for e in get_tree().get_nodes_in_group(&"enemy"):
 		var foe := e as Node2D
-		if foe == null or foe.is_queued_for_deletion() or foe.process_mode == Node.PROCESS_MODE_DISABLED and foe.has_meta(&"card_transforming"):
+		if foe == null or foe.is_queued_for_deletion() or foe.process_mode == Node.PROCESS_MODE_DISABLED and foe.has_meta(&"card_transforming") \
+				or foe.has_meta(&"card_ally"):   # M77d: not a Swarm ally
 			continue
 		var d := foe.global_position.distance_to(global_position)
 		if d < best_d:

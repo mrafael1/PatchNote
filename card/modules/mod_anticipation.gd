@@ -7,10 +7,19 @@ extends CardModule
 ## automatic slow (a RunState time factor, Tuning.card_antic_*) when an enemy attack is about to
 ## hit the player: an enemy shot flying at them from close, or a telling enemy right beside
 ## them. Real-time cooldown between two.
+## M77d EVOLVED (Evolve overclocked): telegraphed attacks are slowed: every enemy shot flies at
+## Tuning.card_evo_antic_shot of its speed (once, as it appears) and a wind-up (the spy's aim,
+## the bomber's lit fuse, the lancer's wind-up) runs at Tuning.card_evo_antic_windup of its
+## speed. Only enemy timing changes, never the player's; a small lime sign on a slowed shot.
+## Ejected or no longer evolved: new shots fly at their speed (the ones slowed stay slow).
+
+const SLOWED := &"card_antic_slowed"
 
 const FACTOR := &"card_antic"
 
 var slows := 0               ## automatic slows so far
+var slowed_shots := 0        ## M77d: enemy shots it slowed (tests)
+var slowed_windups := 0      ## M77d: wind-up ticks it stretched (tests)
 var _marks: TellMarks
 var _slow_until := -1.0
 var _next_at := 0.0
@@ -73,7 +82,9 @@ func threat() -> bool:
 	return false
 
 
-func tick(_delta: float) -> void:
+func tick(delta: float) -> void:
+	if evolved():
+		_slow_attacks(delta)
 	var now := RunState.real_time()
 	if _slow_until >= 0.0 and now >= _slow_until:
 		RunState.clear_time_factor(FACTOR)
@@ -85,6 +96,37 @@ func tick(_delta: float) -> void:
 		RunState.set_time_factor(FACTOR, Tuning.card_antic_slow_factor)
 		_slow_until = now + Tuning.card_antic_slow_s
 		_next_at = _slow_until + Tuning.card_antic_cooldown
+
+
+## M77d evolved: new enemy shots slow down once; wind-ups run slower (each tick gives back part of
+## the time the enemy took off its own wind-up).
+func _slow_attacks(delta: float) -> void:
+	for p in game.get_tree().get_nodes_in_group(&"enemy_projectile"):
+		if p.has_meta(SLOWED) or p.is_queued_for_deletion() or p.process_mode == Node.PROCESS_MODE_DISABLED:
+			continue
+		p.set_meta(SLOWED, true)
+		var vel: Variant = p.get(&"velocity")
+		if vel is Vector2:
+			p.set(&"velocity", (vel as Vector2) * Tuning.card_evo_antic_shot)
+			slowed_shots += 1
+			if p is Node2D:
+				evo_sign((p as Node2D).global_position)
+	for e in game.get_tree().get_nodes_in_group(&"enemy"):
+		if e.process_mode == Node.PROCESS_MODE_DISABLED:
+			continue
+		# The spy's aim (_windup_left), the bomber's lit fuse (_fuse_left), the lancer's wind-up
+		# (_lance_left while lance is WINDUP, 1).
+		var key := &""
+		if e.get(&"_windup_left") != null:
+			key = &"_windup_left"
+		elif e.get(&"_fuse_left") != null:
+			key = &"_fuse_left"
+		elif e.get(&"_lance_left") != null and int(e.get(&"lance")) == 1:
+			key = &"_lance_left"
+		var w: Variant = e.get(key) if key != &"" else null
+		if w != null and float(w) > 0.0:
+			e.set(key, float(w) + delta * (1.0 - clampf(Tuning.card_evo_antic_windup, 0.05, 1.0)))
+			slowed_windups += 1
 
 
 func marks() -> TellMarks:

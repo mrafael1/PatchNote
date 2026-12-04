@@ -8,6 +8,9 @@ extends CardModule
 ## Ejected: the dash is back; a hook in flight finishes.
 ## States: PROTOTYPE hurt and pull; 1.0 the pulled enemy is also stunned Tuning.card_hook_stun_s;
 ## OVERCLOCKED the hook then jumps to a second enemy within Tuning.card_hook_chain.
+## M77d EVOLVED (Evolve overclocked): the pulled enemy explodes as it arrives (GrappleHook calls
+## arrived): a blast round it (Tuning.card_evo_hook_blast_*) that hurts enemies only (the pulled
+## one too), never the player and never pushes them; the bomb's ring and a small lime sign.
 
 var cooldown := 0.0          ## seconds until the next throw
 var throws := 0
@@ -17,6 +20,7 @@ var chains := 0              ## overclocked: jumps
 var zips := 0                ## M75b: the player pulled to a wall
 var stuns := 0
 var auto_throws := 0
+var blasts := 0              ## M77d: pulled enemies that exploded (evolved)
 var pressed := false         ## a test or a tool presses it; play reads the dash action
 var hook: GrappleHook
 var _auto_left := 0.0
@@ -98,6 +102,17 @@ func _nearest() -> Node2D:
 			best_d = d
 			best = foe
 	return best
+
+
+## M77d: the hook brought `foe` to the player: evolved, it explodes (enemies only).
+func arrived(foe: Node) -> void:
+	if not evolved() or not is_instance_valid(foe) or not (foe is Node2D):
+		return
+	var at := (foe as Node2D).global_position
+	blasts += 1
+	Explosion.blast(at, Tuning.card_evo_hook_blast_radius, Tuning.card_evo_hook_blast_damage, Tuning.card_evo_hook_blast_knockback,
+			&"blast", &"card_grapple", false)
+	evo_sign(at + Vector2(0, -30))
 
 
 ## 1.0 and up: `foe` (just pulled) stands still Tuning.card_hook_stun_s.

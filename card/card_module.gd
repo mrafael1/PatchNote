@@ -107,3 +107,34 @@ func replaces_dash() -> bool:
 ## What its widget shows now (KitCard.widget reads it). Plain values only.
 func widget_state() -> Dictionary:
 	return {}
+
+
+## M77d: Evolve overclocked evolved this module (its widget wears the EVOLVED tab, Tower reads
+## the meta): it gains its own extra (each module's on_evolved and the code that asks evolved()).
+func evolved() -> bool:
+	return has_meta(&"card_evolved")
+
+
+## M77d: Evolve turns this module's evolution on or off (an eject of Evolve takes it off).
+func set_evolved(on: bool) -> void:
+	if on == evolved():
+		return
+	if on:
+		set_meta(&"card_evolved", true)
+	else:
+		remove_meta(&"card_evolved")
+	if game != null and slot >= 0:
+		on_evolved(on)
+
+
+## M77d: its evolution started (true) or stopped (false) while it is slotted.
+func on_evolved(_on: bool) -> void:
+	pass
+
+
+## M77d: a small readable sign that its evolution's extra just fired at `at` (world px; INF: over
+## the player): CardGame.evo_sign (a lime ring and a glint; at most one every
+## Tuning.card_evo_sign_s per module; nothing under reduce_flashing).
+func evo_sign(at := Vector2.INF) -> void:
+	if game != null:
+		game.evo_sign(self, at)

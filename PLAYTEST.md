@@ -1,4 +1,12 @@
-# Next playtest: M77c, your M77 feedback (PLAN 6.106)
+# Next playtest: M77d, the evolutions (PLAN 6.107)
+
+Straight in: `godot --path . -- --inert-save --modules=evolve:2,teleport:2` (swap `teleport` for any module). Evolve overclocked evolves itself and the other overclocked module: the EVOLVED tab on both. **F2** upgrades a module, so `--modules=evolve:1,<module>:2` then F2 (Evolve is the only module left to upgrade) shows the moment it evolves.
+
+- **Evolve:** the holstered gun evolves too. **One other module evolves** (a small lime ring and the module's icon mark where its evolution fires; an evolved gun's card has a lime corner): Time-reload every reload perfect; Infinite ammo full ramp at once; Auto-fire the holstered gun at full rate; Quick-draw every switch a draw shot; Slow motion shots hang in stopped time then go together; Anticipation enemy shots and wind-ups slowed; Flask +1 charge, a drink heals 2; Teleport a decoy the enemies chase (they still hurt you if they reach you; a rest between decoys); Grapple the pulled enemy explodes; Level-up a max heart each level; Fusion G gives a legendary the other gun's rank-6 trick; Booster no card fizzles; Crates two buffs a crate (the buffs now sit on the top row, right of the north door); Lucky 7 lucky draws twice (alone: every kill's heart chance twice); Bank a twin piggy; Gold every spin 7 bits or more; Swarm extras fight for you 3 s, then turn; Champion a mod card drop; Timer par 25% longer; Locked room an upgrade core in the cache; Mutation E swaps to a second rule (4 s); Shop a free restock after each room; Path double rewards on a picked room.
+
+One-liners (PLAN 9, M77d): Evolve picks the module for you: fine? Swarm's allies stand and shoot: or walk? Mutation's 4 s window: enough? Level-up hearts uncapped: cap?
+
+# Earlier: M77c, your M77 feedback (PLAN 6.106)
 
 Straight in: `godot --path . -- --inert-save --modules=fusion:0,evolve:1,lucky_7:0,mutation:0`. **F1** / **F2** work as before.
 

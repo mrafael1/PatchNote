@@ -21,6 +21,11 @@ extends CardModule
 ## States: PROTOTYPE two cards; 1.0 three; OVERCLOCKED three, each with its exact reward, and
 ## one reroll a stage (R).
 ## Ejected: no route screen; the rooms dealt stay what they are (a cache waits for the module).
+## M77d EVOLVED (Evolve overclocked): a room the route screen dealt (a card picked) gives
+## Tuning.card_evo_path_mult (double) rewards: every kill there drops its bits again, a second
+## elite's bounty is paid again (the first one's key card is one key), the CACHE's bits are
+## doubled and the RESTORE station heals twice the hearts (CardGame.use_station asks
+## reward_mult). A small lime sign as the doubled bits drop.
 
 const CARDS: Array[String] = ["fight", "cache", StageRoom.ELITE, "restore"]
 const KINDS := {"fight": "normal", "cache": "cache", StageRoom.ELITE: StageRoom.ELITE, "restore": "fountain"}
@@ -32,6 +37,7 @@ var moves := 0               ## the choice moved (sounds)
 var rerolls := 0
 var lucky := 0               ## hands made richer by the Booster's draw
 var caches_opened := 0
+var doubled := 0             ## M77d: bits the evolution added in dealt rooms
 var hand: Array[String] = [] ## the hand shown (or the last one)
 var pick := -1               ## the card taken from it (-1: none yet)
 var _dangers: Array = []     ## the hand's danger bars (the widget)
@@ -273,8 +279,30 @@ func open_cache() -> bool:
 	_cache.open_now()
 	caches_opened += 1
 	(_memo()["caches"] as Dictionary)[game.current] = true
-	game.drop_bits(_cache.position, Tuning.card_path_cache_bits, 58.0)
+	var mult := reward_mult(game.current)
+	game.drop_bits(_cache.position, Tuning.card_path_cache_bits * mult, 58.0)
+	if mult > 1:
+		evo_sign(_cache.position + Vector2(0, -40))
 	return true
+
+
+## M77d: the rewards of room `index` times this (evolved: a room the route screen dealt).
+func reward_mult(index: int) -> int:
+	return maxi(1, Tuning.card_evo_path_mult) if evolved() and dealt_as(index) != "" else 1
+
+
+## M77d evolved: a kill in a dealt room drops its bits again (a second elite's bounty too).
+func on_kill(enemy: Node, _info: DamageInfo) -> void:
+	var extra := reward_mult(game.current) - 1
+	if extra <= 0 or not (enemy is Node2D) or enemy.get(&"card_boss") == true:
+		return
+	var at := (enemy as Node2D).global_position
+	var n := Tuning.card_bits_per_kill * extra
+	if enemy.get(&"card_elite") == true and game.key != &"none":
+		n += Tuning.card_path_elite_bits * extra
+	doubled += n
+	game.drop_bits(at, n, 30.0)
+	evo_sign(at + Vector2(0, -30))
 
 
 func widget_state() -> Dictionary:

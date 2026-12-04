@@ -17,6 +17,9 @@ extends CardModule
 ## Tuning.card_level_hearts (1 / 2 / 3) for the run (CardGame.level_hearts, kept through an
 ## eject); past that a level heals a heart when one is missing, else gives nothing. No +damage.
 ## The weapon card shows only the state's cells (3 / 5 / 6), no padlocked extras.
+## M77d EVOLVED (Evolve overclocked): every level ALSO gives Tuning.card_evo_level_hearts max
+## heart (filled), with no cap (not counted in level_hearts, past card_hearts_cap); a small lime
+## sign over the player. Ejected: the hearts given stay.
 
 const Gems := preload("res://paths/auto/gems.gd")
 const LevelMeter := preload("res://paths/auto/level_meter.gd")
@@ -26,6 +29,7 @@ var waiting := 0            ## levels reached and not given yet (given at the ne
 var picks := 0              ## levels given
 var last := {}              ## what the last level gave: {kind: "upgrade" / "hp" / "heal" / "none", slot, rank}
 var flash_at := -100000     ## msec: a level was given (the bar's flourish)
+var evo_hearts := 0         ## M77d: max hearts the evolution gave
 var _gems: Node
 
 
@@ -97,6 +101,11 @@ static func hearts_of(st: int) -> int:
 func level_now() -> Dictionary:
 	var lo := game.loadout()
 	picks += 1
+	if evolved() and is_instance_valid(game.player):
+		for i in Tuning.card_evo_level_hearts:
+			game.gain_heart()
+		evo_hearts += Tuning.card_evo_level_hearts
+		evo_sign()
 	flash_at = Time.get_ticks_msec()
 	var open := open_slots()
 	if not open.is_empty():

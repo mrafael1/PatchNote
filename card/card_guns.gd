@@ -204,6 +204,48 @@ static func fuse(lo: Loadout, state: int) -> Weapon:
 	return w
 
 
+## M77d (Fusion evolved): a legendary in either slot and one other held gun that is not
+## legendary: the legendary keeps that third gun's rank-6 mechanic (its trait, or its
+## card-side mechanic) and the third gun is spent (slot 2 empties). Once per legendary; never a
+## mechanic it keeps already. The legendary (null: none qualifies).
+static func infusable(lo: Loadout) -> Weapon:
+	if lo == null or lo.slots.size() < 2:
+		return null
+	var legend: Weapon = null
+	var other: Weapon = null
+	for w in lo.slots:
+		if tier(String(w.def.id)) == LEGENDARY:
+			if legend != null:
+				return null
+			legend = w
+		else:
+			other = w
+	if legend == null or other == null or legend.has_meta(&"card_infused"):
+		return null
+	var six := String(other.def.id)
+	if not (SIX_TRAIT.has(six) or six in SIX_CARD) or other.def.id in legend.card_six:
+		return null
+	return legend
+
+
+## M77d: the infusion itself (see infusable). Returns the legendary (null: refused).
+static func infuse(lo: Loadout) -> Weapon:
+	var legend := infusable(lo)
+	if legend == null:
+		return null
+	var other: Weapon = lo.slots[0] if lo.slots[1] == legend else lo.slots[1]
+	var six := String(other.def.id)
+	if SIX_TRAIT.has(six):
+		legend.card_traits.append(SIX_TRAIT[six])
+	legend.card_six.append(other.def.id)
+	legend.set_meta(&"card_infused", six)
+	legend.set_rank(legend.rank)
+	lo.slots = [legend]
+	lo.active = 0
+	EventBus.weapon_changed.emit(legend.def.id, legend.rank)
+	return legend
+
+
 # --- Evolve -------------------------------------------------------------------------------------
 
 static func evolved(w: Weapon) -> bool:

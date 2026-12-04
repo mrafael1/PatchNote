@@ -146,7 +146,7 @@ func _physics_process(delta: float) -> void:
 		return
 	mover.speed = _tuned("speed") * RunState.rules.enemy_speed_mult * _speed_mult
 	_hop_cooldown = maxf(0.0, _hop_cooldown - delta)
-	var player := EnemyCommon.find_player(self)
+	var player := EnemyCommon.find_target(self)   # M77d: Teleport's decoy while one stands
 	if player == null:
 		mover.wish = Vector2.ZERO
 		visual.rim = 0.0
@@ -184,6 +184,13 @@ func _physics_process(delta: float) -> void:
 		steer = Vector2.ZERO   # arrived, and nothing happens: they ring the player, not bury it
 	mover.wish = (steer + EnemyCommon.separation(self)).limit_length(1.0)
 
+	if player.is_in_group(&"card_decoy"):
+		# M77d review: the decoy draws the walk, never the hit: contact is the real player's.
+		player = EnemyCommon.find_player(self)
+		if player == null:
+			return
+		to_player = player.global_position - global_position
+		distance = to_player.length()
 	var player_mover := Component.find(player, Mover) as Mover
 	if player_mover and player_mover.is_airborne():
 		return   # the player is above the ground plane

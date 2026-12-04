@@ -440,8 +440,12 @@ static func piggy(f: int, tier: int, flip: bool, lit: bool) -> KitBuf:
 
 ## The banner as a room with a rule opens: the icon, "ROOM RULE" small, the rule's name. M75b:
 ## `stars` (its danger) gold stars after "ROOM RULE".
-static func rule_banner(rule: String, title: String, stars := 0) -> KitBuf:
+## M77d review: `dim` is Mutation evolved's other rule: opaque, its plate a step darker (the
+## magenta's deep end, grey title), not see-through; the red danger bars stay red.
+static func rule_banner(rule: String, title: String, stars := 0, dim := false) -> KitBuf:
 	var m := KitArt.ramp("magenta")
+	if dim:
+		m = [KitArt.ink(), m[0], m[0], m[2], m[3]]
 	var k := KitArt.ink()
 	var head := "ROOM RULE"
 	var sw := 19 if stars > 0 else 0   # M77c: the danger as Path's red bars (15 px), not gold stars
@@ -455,7 +459,7 @@ static func rule_banner(rule: String, title: String, stars := 0) -> KitBuf:
 	KitArt.text(g, head, 30, 3, m[4])
 	if stars > 0:
 		KitPath.danger_small(g, 30 + KitArt.text_width(head) + 4, 1, stars, false)
-	KitArt.text(g, title, 30, 12, Color.WHITE, true, null, k)
+	KitArt.text(g, title, 30, 12, KitArt.c("grey", 4) if dim else Color.WHITE, true, null, k)
 	return g
 
 
