@@ -159,7 +159,7 @@ static func _shade_right(b: KitBuf, x0: int) -> KitBuf:
 # --- sprites -----------------------------------------------------------------------------
 
 static func frames(name: String) -> int:
-	return int(FRAMES.get(name, KitHeap.FRAMES.get(name, 0)))
+	return int(FRAMES.get(name, KitHeap.FRAMES.get(name, KitKernel.FRAMES.get(name, 0))))
 
 
 ## A sprite frame as a buffer (outlined unless it is an effect). `flash` is the white hit
@@ -176,7 +176,7 @@ static func sprite(name: String, frame := 0, flash := false, flip := false) -> K
 	var b := _draw_sprite(name, f)
 	if flash:
 		b = b.flashed()
-	if not name in NO_OUTLINE:
+	if not name in NO_OUTLINE and not name in KitKernel.NO_OUTLINE:
 		b = b.outlined(ink())
 	if flip:
 		b = b.flip_x()
@@ -295,6 +295,8 @@ static func _draw_sprite(name: String, f: int) -> KitBuf:
 		return KitMods.draw(name, f)
 	if KitHeap.FRAMES.has(name):
 		return KitHeap.draw(name, f)   # M79a: stage 2's actors
+	if KitKernel.FRAMES.has(name):
+		return KitKernel.draw(name, f)   # M81a: stage 3's actors
 	return KitBuf.new(8, 8).rect(0, 0, 8, 8, Color.MAGENTA)
 
 

@@ -340,6 +340,8 @@ static func crosshair(f: int) -> KitBuf:
 
 ## Over a head: "lock" (a deadlocked racer's hourglass) or "n:<count>" (a collector's LCD).
 static func badge(key: String) -> KitBuf:
+	if key.begins_with("tag:"):
+		return KitKernel.tag_badge(key.substr(4))   # M81a: the tag a hacked mimic copied
 	if key.begins_with("n:"):
 		var s := key.substr(2)
 		var w := s.length() * 4 + 3
@@ -621,12 +623,17 @@ static func block(tw: int, thh: int, c0: int, r0: int, kernel := false) -> KitBu
 ## props (StageRoom.props: they block the way) are drawn as bins, freed-block stacks and
 ## capacitor cans. No red in props. Returns no racks.
 static func dress(g: KitBuf, cols: int, rows: int, doors: Array, _blocks: Array, props: Array, salt: int, kind := "normal",
-		moody := true, biome := "heap") -> Array[int]:
+		moody := true, biome := "heap", depth := 0) -> Array[int]:
 	var w := cols * T
-	if kind == "elite" or kind == "fountain" or kind == "boss":
+	if kind == "elite" or kind == "fountain" or (kind == "boss" and biome != "kernel"):
 		KitStage.floor_of(g, kind, cols, rows, moody)
 	if kind == "boss" and biome == "heap":
 		_stamp_blocks(g, cols, rows)
+	if biome == "kernel":
+		# M81a: THE KERNEL's rings, corruption by depth and props (no data pipe: the monolith face
+		# carries its engraved glyphs). Its boss room keeps the kernel floor (ROOT's dir).
+		KitKernel.dress(g, cols, rows, props, salt, kind, depth)
+		return []
 	# The data pipe along the north face, broken by the door.
 	var gr := KitArt.ramp("monolith" if biome == "kernel" else "grey")
 	var segs: Array = [[T + 8, w - T - 8]]

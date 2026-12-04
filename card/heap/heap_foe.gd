@@ -16,6 +16,7 @@ var card_no_bits := false            ## a thread: its kill drops nothing
 var card_plain := false              ## a thread: the Gold and Champion modules leave it as it is
 var damage_mult := 1.0               ## a hit lands this many times (a deadlocked racer: 2)
 var tuned_as := ""                   ## the Tuning prefix ("": heap_kind)
+var tune_root := "heap"              ## M81a: stage 3's kinds read Tuning.kernel_<kind>_*
 
 
 func _ready() -> void:
@@ -24,7 +25,7 @@ func _ready() -> void:
 
 
 func _tuned(suffix: String) -> float:
-	var v: Variant = Tuning.get("heap_%s_%s" % [tuned_as if tuned_as != "" else heap_kind, suffix])
+	var v: Variant = Tuning.get("%s_%s_%s" % [tune_root, tuned_as if tuned_as != "" else heap_kind, suffix])
 	if v == null:
 		v = Tuning.get("chaser_%s" % suffix)
 	return float(v)

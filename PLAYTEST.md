@@ -1,4 +1,15 @@
-# Next playtest: M79b, Stage 2's WARDEN and DEFRAG (PLAN 6.114)
+# Next playtest: M81a, Stage 3, THE KERNEL (PLAN 6.118)
+
+Straight in: `godot --path . -- --inert-save --stage=3` (add `--modules=anticipation:0,lucky_7:0,booster:0` to see the jammer take a bay offline and the tells; the gravity rooms show a red down-arrow on the minimap once you stand next to them).
+
+- **A third stage after stage 2's boss:** 13 rooms on a 5 x 4 map, white monolith walls, a dark violet floor with faint rings that grows more corrupt (dead pixels, cracks) the deeper you go.
+- **Four new enemies.** ROOTKIT: a bump moving under the floor (shots do nothing); it stops, the floor cracks into a red cross, spikes burst along it, then it stands up for a moment: hit it then. STACK: a crate that grows a block each time you shoot it while it walks; at 8 hits it leans toward you and topples, hurting you and its friends on the line. JAMMER: a magenta tripod that keeps its distance; its dashed red beam reaches for you while one of your bays flashes red; if it lands, that module goes offline (static on its widget) until you break line of sight, get out of range or kill it. GRAVITY WELL: a ringed planet that pulls you and bends every bullet, yours included.
+- **The hacked mimic:** some loose chips are one of your own modules with static in the label and red pins that twitch. Close, it wakes, shows your module's tag and does a twisted version of it once (fake bits, a shard stream, a slow bubble, a blink behind you, a sealed door, a puddle, more HP or double bits).
+- **GRAVITY BUG** in 2 rooms: a red bar fills along a wall, then everything slides toward it for 4 s (you keep 60% walking against it); walls go N, E, S, W, 3 flips, and it stops when the room is clear.
+
+One-liners (PLAN 9, M81a): the jammer always aims at your lowest filled bay: fine? 2.5 s calm between pulls: fine? The 5 x 4 map: fits? Stage 3's elite and boss are still stage 1's (M81b).
+
+# Earlier: M79b, Stage 2's WARDEN and DEFRAG (PLAN 6.114)
 
 Straight in: `godot --path . -- --inert-save --stage=2 --room=elite` (the Warden) or `godot --path . -- --inert-save --stage=2 --room=boss` (DEFRAG).
 

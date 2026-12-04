@@ -119,7 +119,7 @@ func boss_bar_at() -> Vector2i:
 
 
 func map_origin() -> Vector2i:
-	var grid := stage.grid if stage != null else Stage.GRID   # M79a: stage 2's map is 5 x 3
+	var grid := stage.grid if stage != null else Stage.GRID   # M79a: stage 2's map is 5 x 3 (M81a: stage 3's 5 x 4)
 	var sz := KitProps.minimap_size(grid.x, grid.y)
 	return Vector2i(view_w - MAP_MARGIN.x - sz.x, MAP_MARGIN.y)
 
@@ -173,7 +173,11 @@ func _draw() -> void:
 		draw_texture(name_tex, Vector2(boss_bar_at()) + Vector2(18 + (KitStage.BAR_W - name_tex.get_width()) / 2, 16))
 	if stage == null:
 		return
-	var map_key := "%d|%s|%d|%d" % [current, str(stage.visited()), int(stage.boss_open), int(key)]
+	var grav: Array = []   # M81a: the GRAVITY BUG rooms whose fight is not over
+	for i in stage.gravity_rooms():
+		if not stage.rooms[i].cleared:
+			grav.append(i)
+	var map_key := "%d|%s|%d|%d|%s" % [current, str(stage.visited()), int(stage.boss_open), int(key), str(grav)]
 	if map_key != _map_key:
 		_map_key = map_key
 		var cells: Array = []
@@ -186,7 +190,7 @@ func _draw() -> void:
 				seen.append(r.index)
 		var gate := stage.gate()
 		_map = KitProps.minimap(stage.grid.x, stage.grid.y, cells, kinds, stage.links, current, stage.visited(), stage.stage_no, seen,
-				[gate[0], stage.boss] if gate.size() == 2 else [], stage.boss_open, key).texture()
+				[gate[0], stage.boss] if gate.size() == 2 else [], stage.boss_open, key, grav).texture()
 	var at := Vector2(map_origin())
 	draw_texture(_map, at)
 	if _tick % 4 >= 2:   # the current room's ring blinks gold / white

@@ -37,8 +37,12 @@ func _process(_delta: float) -> void:
 		if now - int(_pops[i]) > POP_MS:
 			_pops.erase(i)
 			changed = true
-	if changed or not _was.is_empty() or not _pops.is_empty():
+	if changed or not _was.is_empty() or not _pops.is_empty() or card.jam_target >= 0 or _jam_shown:
 		queue_redraw()
+	_jam_shown = card.jam_target >= 0
+
+
+var _jam_shown := false
 
 
 ## What is drawn now: the offline bays (tests).
@@ -72,3 +76,9 @@ func _draw() -> void:
 			draw_rect(Rect2(at, Vector2(fill, 1)), KitArt.c("red", 4))
 		elif _pops.has(i):
 			draw_rect(mount.grow(1.0), KitArt.c("mint", 4), false, 1.0)
+		if card.jam_target == i and not card.is_offline(i) and (calm or k % 4 < 2):
+			# M81a: a jammer's beam reaches for this bay: it flashes red, a small antenna in its
+			# corner (steady under reduce_flashing).
+			draw_rect(mount.grow(1.0), KitArt.c("red", 3), false, 1.0)
+			var ant := KitArt.tex_of("jam_antenna", func() -> KitBuf: return KitKernel.antenna())
+			draw_texture(ant, mount.position + Vector2(mount.size.x - 10, 1))

@@ -181,6 +181,9 @@ var evo_beats := {}
 var heap_marks: HeapMarks
 var offline_veil: OfflineVeil
 var mimic_view: HeapChip
+## M81a (stage 3, THE KERNEL): the room's GRAVITY BUG (null: none) and Blob's first word on it.
+var gravity_bug: GravityBug
+var gravity_said := false
 var held := {}
 var swaps := 0
 var combos_fired := 0
@@ -541,6 +544,7 @@ func enter_room(index: int, from: String) -> void:
 	for c in world.get_children():
 		if c is KitFx or c is Explosion or c is LanceLine or c is BossDeath:
 			c.queue_free()
+	_end_gravity()
 	if boss_dead:
 		_death_done = true
 	_show_offer({})   # walking out declines
@@ -585,6 +589,7 @@ func enter_room(index: int, from: String) -> void:
 	_spawned_frame = Engine.get_physics_frames()
 	perch.on_room_entered(not r.cleared)
 	card.each(&"on_room_entered", [r])
+	_gravity_room(r)
 	if key == &"floor" and r.kind == StageRoom.ELITE and (key_room < 0 or key_room == current):
 		_drop_key(key_spot)   # left behind: it waits where it fell
 	if r.kind == StageRoom.BOSS and r.cleared:
@@ -623,6 +628,7 @@ func _physics_process(delta: float) -> void:
 	if not r.cleared and Engine.get_physics_frames() > _spawned_frame + 1 and enemies_left() == 0:
 		r.cleared = true
 		rooms_cleared += 1
+		_end_gravity()   # M81a: the floor settles with the fight
 		room_view.queue_redraw()
 		card.each(&"on_room_cleared", [r])
 		if r.kind == StageRoom.BOSS:
@@ -1396,17 +1402,71 @@ func _loose_chip(r: StageRoom) -> void:
 	mimic_view = HeapChip.new()
 	mimic_view.name = "Mimic"
 	mimic_view.id = id if id != "" else String(CardModules.ids()[int(r.loose["pick"]) % CardModules.ids().size()])
+	if stage.stage_no == 3:
+		# M81a: the hacked mimic copies one of your slotted modules (in bay order: the room's pick
+		# among the filled bays) and wears its chip; an empty card: it copies nothing.
+		var filled: Array[int] = []
+		for i in card.size():
+			if card.at(i) != null:
+				filled.append(i)
+		mimic_view.copy_tag = ""
+		if not filled.is_empty():
+			var bay := filled[int(r.loose["pick"]) % filled.size()]
+			mimic_view.id = card.at(bay).id
+			mimic_view.copy_tag = CardModules.tag_of(card.at(bay).id)
+		mimic_view.hacked = true
 	mimic_view.spot = spot
 	mimic_view.position = Vector2(room_at) + (spot / WORLD_PX).round()
 	_ui.add_child(mimic_view)
 
 
+## M81a GRAVITY BUG (v15 4.2): a stage 3 gravity room whose fight is on gets its event (never under
+## Mutation's ICE FLOOR); it ends with the fight, on leaving the room or in the armory. The first
+## flip of the run makes Blob speak.
+func _gravity_room(r: StageRoom) -> void:
+	_end_gravity()
+	if not r.gravity or r.cleared or stage.stage_no != 3:
+		return
+	var mut := card.module("mutation")
+	if mut != null and String(mut.get(&"rule")) == "ice":
+		return
+	start_gravity(Tuning.kernel_grav_flips)
+
+
+## Starts a GRAVITY BUG in the room shown (`flips` -1: no cap; ROOT's phase 3 uses it too).
+func start_gravity(flips: int) -> GravityBug:
+	_end_gravity()
+	gravity_bug = GravityBug.new()
+	gravity_bug.name = "GravityBug"
+	gravity_bug.game = self
+	gravity_bug.max_flips = flips
+	gravity_bug.flipped.connect(_on_gravity_flip)
+	world.add_child(gravity_bug)
+	return gravity_bug
+
+
+func _end_gravity() -> void:
+	if is_instance_valid(gravity_bug):
+		gravity_bug.queue_free()
+	gravity_bug = null
+
+
+func _on_gravity_flip(_dir: Vector2) -> void:
+	if not gravity_said:
+		gravity_said = true
+		perch.say("THAT'S NOT ME. SOMETHING IS PUSHING THE FLOOR.", KitArt.BLOB_SURPRISED)
+
+
 ## M79a: the dormant mimic wakes when the player comes close or a player's shot reaches it: the
 ## chip unfolds into the mimic (it bites), and stays a mimic.
+## M81a: in stage 3 it is the hacked mimic: it wakes from further (Tuning.kernel_mimic_wake) and
+## runs a twisted version of the tag it copied (KernelFoes "kmimic").
 func _watch_mimic() -> void:
 	var spot := mimic_view.spot
 	mimic_view.tick = card.module("anticipation") != null
-	var wake := is_instance_valid(player) and player.global_position.distance_to(spot) <= Tuning.heap_mimic_wake
+	var hacked := stage.stage_no == 3
+	var reach := Tuning.kernel_mimic_wake if hacked else Tuning.heap_mimic_wake
+	var wake := is_instance_valid(player) and player.global_position.distance_to(spot) <= reach
 	for s in get_tree().get_nodes_in_group(&"player_projectile"):
 		if not wake and (s as Node2D).global_position.distance_to(spot - Vector2(0, 51)) <= 40.0:
 			wake = true
@@ -1414,8 +1474,13 @@ func _watch_mimic() -> void:
 	if not wake:
 		return
 	room().loose["done"] = true
+	var tag := mimic_view.copy_tag
 	mimic_view.queue_free()
 	mimic_view = null
+	if hacked:
+		KernelFoes.spawn("kmimic", spot - Vector2(0, 24), {&"copy_tag": tag})
+		perch.say("IT COPIED YOUR CARD!", KitArt.BLOB_SURPRISED)
+		return
 	HeapFoes.spawn("mimic", spot - Vector2(0, 24))
 	perch.say("THAT CHIP HAS TEETH!", KitArt.BLOB_SURPRISED)
 
@@ -1747,6 +1812,8 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 	var per_kill := Tuning.card_bits_per_kill
 	if stage.stage_no == 2 and kills % maxi(1, Tuning.card_s2_bits_every) == 0:
 		per_kill += 1   # M79a: stage 2's bits x1.25, a fixed cycle
+	elif stage.stage_no == 3 and kills % maxi(1, Tuning.card_s3_bits_every) == 0:
+		per_kill += 1   # M81a: stage 3's bits x1.5, a fixed cycle
 	for i in per_kill:
 		var off := Vector2(RunState.loot_rng.randf_range(-22.0, 22.0), RunState.loot_rng.randf_range(-16.0, 16.0))
 		_drop(&"gem", _clamp(at + off, inside))
@@ -1958,6 +2025,7 @@ func open_terminal() -> void:
 		mimic_view = null
 	if heap_marks != null:
 		heap_marks.pops.clear()   # M79a: a leak's pops stay in their room
+	_end_gravity()
 	room_view.hide_room()
 	hud.visible = false
 	if gun_fx != null:

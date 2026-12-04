@@ -458,7 +458,7 @@ static func minimap_cell(cell: Vector2i) -> Vector2i:
 ## been in it, or in a room next to it; a visited room is always seen); the boss door is the
 ## gold lock on its link (`gate`: [a, b]) until it is open; the key slot is bottom-right.
 static func minimap(gw: int, gh: int, cells: Array, kinds: Array, links: Array, cur: int, visited: Array,
-		stage_no := 1, seen: Array = [], gate: Array = [], gate_open := false, key := false) -> KitBuf:
+		stage_no := 1, seen: Array = [], gate: Array = [], gate_open := false, key := false, gravity: Array = []) -> KitBuf:
 	var sz := minimap_size(gw, gh)
 	var g := KitBuf.new(sz.x, sz.y)
 	var w := sz.x
@@ -505,6 +505,10 @@ static func minimap(gw: int, gh: int, cells: Array, kinds: Array, links: Array, 
 			g.rect(p.x, p.y, MAP_CW, MAP_CH, KitArt.c("ink", 2)).rect(p.x, p.y, MAP_CW, 1, i3)
 			if kinds[id] != "normal" and (id in seen or kinds[id] == "shop"):
 				icon(g, kinds[id], p.x + 3, p.y + 1, false)   # M75: the shop shows from the start
+		if id in gravity and id != cur and (id in seen or v):
+			# M81a: a GRAVITY BUG room (seen, its fight not over): the red down-arrow on a striped line.
+			g.rect(p.x, p.y, MAP_CW, MAP_CH, KitArt.c("ink", 2))
+			g.blit(KitKernel.grav_mark(9, 9), p.x + 2, p.y)
 	for i in 3:
 		g.rect(5 + i * 8, h - 9, 7, 5, KitArt.ink()).rect(6 + i * 8, h - 8, 5, 3, KitArt.c("gold", 3) if i < stage_no else i3)
 	g.rect(w - 15, h - 9, 10, 5, KitArt.c("gold", 3) if key else i3).rect(w - 14, h - 8, 8, 3, KitArt.ink())

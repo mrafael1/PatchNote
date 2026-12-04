@@ -107,6 +107,23 @@ func _draw() -> void:
 					var ct := KitArt.tex_of("heap_cross|%d" % (k % 2), func() -> KitBuf: return KitHeap.crosshair(k % 2))
 					var cs := ct.get_size() * PX
 					draw_texture_rect(ct, Rect2(((m["at"] as Vector2) - cs / 2.0).round(), cs), false)
+				# M81a: stage 3's marks.
+				"beam":
+					_beam(m["from"], m["to"], float(m.get("u", 0.5)), k, red)
+				"inbars":
+					_inbars(m["at"], float(m.get("r", 70.0)), float(m.get("u", 0.5)), red)
+				"zone":
+					_zone(m["at"], float(m["r"]), k, red)
+				"x":
+					_x_spot(m["at"], k, red)
+				"fake":
+					var ft := KitArt.tex_of("kernel_fake|%d" % (k % 2), func() -> KitBuf: return KitKernel.fake_bit(k % 2))
+					var fs := ft.get_size() * PX
+					draw_texture_rect(ft, Rect2(((m["at"] as Vector2) - fs / 2.0).round(), fs), false)
+		# M81a: a rootkit's cross erupting: lifted floor spikes with red tips along its arms.
+		if e.has_method(&"spikes"):
+			for arm: Array in e.call(&"spikes"):
+				_spikes(arm[0], arm[1])
 
 
 func _lane(from: Vector2, to: Vector2, u: float, k: int, red: Color) -> void:
@@ -142,6 +159,57 @@ func _cone(m: Dictionary, red: Color) -> void:
 	for i in 9:
 		var p: Vector2 = pts[i + 1]
 		draw_rect(Rect2(p.round() - Vector2(PX, PX), Vector2(PX, PX) * 2.0), red)
+
+
+## M81a: the jammer's beam: a thin red dashed line reaching for the player (solid red dots once
+## it holds).
+func _beam(from: Vector2, to: Vector2, u: float, k: int, red: Color) -> void:
+	var n := int(from.distance_to(to) / (3.0 * PX))
+	var dir := (to - from).normalized()
+	for i in n:
+		if u >= 1.0 or (i + k) % 3 != 0:
+			var p := from + dir * (i * 3.0 * PX)
+			draw_rect(Rect2(p.round() - Vector2(PX, PX) * 0.5, Vector2(PX, PX)), red if (i % 2 == 0 or u >= 1.0) else KitArt.c("orange", 3))
+
+
+## M81a: the well's four short red bars pointing inward (a WALL BAR in miniature).
+func _inbars(at: Vector2, r: float, u: float, red: Color) -> void:
+	for i in 4:
+		var d := Vector2.from_angle(TAU * i / 4.0 + PI / 4.0)
+		var a := at + d * r
+		var b := at + d * (r - 8.0 * PX * maxf(0.3, u))
+		var side := d.orthogonal() * PX
+		draw_colored_polygon(PackedVector2Array([a + side, b + side, b - side, a - side]), red)
+
+
+## M81a: a red-rimmed ZONE (a mimic's slow bubble).
+func _zone(at: Vector2, r: float, k: int, red: Color) -> void:
+	draw_circle(at, r, KitArt.alpha(KitArt.c("violet", 2), 0.22))
+	var n := maxi(12, int(r / 6.0))
+	for i in n:
+		if (i + k) % 2 == 0:
+			var a := TAU * i / n
+			draw_rect(Rect2((at + Vector2(cos(a), sin(a)) * r).round() - Vector2(PX, PX), Vector2(PX, PX) * 2.0), red)
+
+
+## M81a: a red X SPOT (a mimic's blink).
+func _x_spot(at: Vector2, k: int, red: Color) -> void:
+	_spot(at, k)
+	for i in range(-4, 5):
+		for s: float in [-1.0, 1.0]:
+			draw_rect(Rect2((at + Vector2(i, i * s) * PX).round() - Vector2(PX, PX) * 0.5, Vector2(PX, PX)), red)
+
+
+## M81a: a rootkit's spikes along one arm (bone shards with red tips, every 8 art px).
+func _spikes(from: Vector2, to: Vector2) -> void:
+	var dir := (to - from).normalized()
+	var n := int(from.distance_to(to) / (8.0 * PX))
+	var bone := KitArt.c("bone", 3)
+	for i in range(1, n + 1):
+		var p := (from + dir * (i * 8.0 * PX)).round()
+		draw_rect(Rect2(p - Vector2(2, 3) * PX, Vector2(4, 5) * PX), KitArt.ink())
+		draw_rect(Rect2(p - Vector2(1, 2) * PX, Vector2(2, 4) * PX), bone)
+		draw_rect(Rect2(p - Vector2(1, 3) * PX, Vector2(2, 1) * PX), KitArt.c("red", 3))
 
 
 ## M79b: DEFRAG's WALL BAR along the west or east wall: a cell a slot, filling from the top as

@@ -7,7 +7,8 @@ const DIRS := {"n": Vector2i(0, -1), "e": Vector2i(1, 0), "s": Vector2i(0, 1), "
 const OPPOSITE := {"n": "s", "e": "w", "s": "n", "w": "e"}
 
 ## M79a: the stage's number, its grid (stage 2's 11 rooms need 5 x 3; the minimap follows it)
-## and its look ("": THE BOARD; "heap": stage 2's THE HEAP).
+## and its look ("": THE BOARD; "heap": stage 2's THE HEAP; M81a "kernel": stage 3's THE KERNEL,
+## 13 rooms on 5 x 4).
 var stage_no := 1
 var grid := GRID
 var biome := ""
@@ -108,6 +109,15 @@ func seen(i: int) -> bool:
 		if rooms[int(rooms[i].doors[side])].visited:
 			return true
 	return false
+
+
+## M81a: the GRAVITY BUG rooms, as indexes.
+func gravity_rooms() -> Array[int]:
+	var out: Array[int] = []
+	for r in rooms:
+		if r.gravity:
+			out.append(r.index)
+	return out
 
 
 ## The rooms the player has been in, as indexes.

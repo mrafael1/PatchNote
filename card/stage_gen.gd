@@ -49,8 +49,13 @@ static func cluster(key: String) -> Array:
 
 ## M79a: `stage_no` 2 is THE HEAP (Tuning.card_stage_rooms rooms on a 5 x 3 grid, its own spawn
 ## table, its debut rooms and loose chips); any other number builds stage 1's kind of stage, draw
-## for draw as before (stage 3 stays a copy of stage 1 until its milestone).
+## for draw as before.
+## M81a: `stage_no` 3 is THE KERNEL (Tuning.card_stage_rooms[2] rooms on a 5 x 4 grid, KernelPlan's
+## spawns and debuts, its two GRAVITY BUG rooms, stage 2's loose chips); stages 1 and 2 draw as
+## before.
 static func generate(rng: RandomNumberGenerator, count := -1, stage_no := 1) -> Stage:
+	if stage_no == 3:
+		return _kernel(rng, count)
 	var heap := stage_no == 2
 	var grid := HEAP_GRID if heap else Stage.GRID
 	if count <= 0:
@@ -83,6 +88,37 @@ static func generate(rng: RandomNumberGenerator, count := -1, stage_no := 1) -> 
 
 ## M79a: stage 2's grid (11 rooms; the minimap is drawn for it).
 const HEAP_GRID := Vector2i(5, 3)
+## M81a: stage 3's grid (13 rooms; the minimap is drawn for it, one row taller than stage 2's).
+const KERNEL_GRID := Vector2i(5, 4)
+
+
+## M81a: stage 3, THE KERNEL, from the same stream in the same order as stage 2 (the layout, the
+## special rooms, the loop, the depths, the debuts), then its gravity rooms, then each room's
+## dressing, spawns and loose chip.
+static func _kernel(rng: RandomNumberGenerator, count := -1) -> Stage:
+	var grid := KERNEL_GRID
+	if count <= 0:
+		count = Tuning.card_stage_rooms[2]
+	count = clampi(count, 2, grid.x * grid.y)
+	var stage: Stage = null
+	for attempt in 60:
+		stage = _layout(rng, count, grid)
+		if count < MIN_SPECIAL or _assign(stage, rng):
+			break
+	_loop(stage, rng)
+	_depths(stage)
+	stage.stage_no = 3
+	stage.biome = "kernel"
+	var debut := KernelPlan.debuts(stage, rng)
+	KernelPlan.gravity(stage, rng)
+	for r in stage.rooms:
+		r.stage_no = 3
+		r.salt = rng.randi_range(1, 9999)
+		_blocks(r, rng)
+		_props(r, rng)
+		KernelPlan.spawns(r, rng, String(debut.get(r.index, "")))
+		HeapPlan.loose_chip(r, rng)
+	return stage
 
 
 ## The fewest rooms a stage with an elite, a fountain and a boss has (start, one fight, them).
@@ -262,6 +298,9 @@ static func _props(room: StageRoom, rng: RandomNumberGenerator) -> void:
 static func _spawns(room: StageRoom, rng: RandomNumberGenerator) -> void:
 	if room.stage_no == 2:
 		HeapPlan.spawns(room, rng, "")   # M79a: a room the Path module deals in stage 2
+		return
+	if room.stage_no == 3:
+		KernelPlan.spawns(room, rng, "")   # M81a: ...and in stage 3
 		return
 	var mid := Vector2i(StageRoom.cols / 2, (StageRoom.rows + 1) / 2)
 	var n := 0

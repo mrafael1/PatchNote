@@ -214,6 +214,12 @@ func _draw() -> void:
 			var hs := hex.get_size() * px
 			draw_texture_rect(hex, Rect2(-hs / 2.0, hs), false)
 			return
+		if body != null and body.has_meta(&"card_shard"):
+			# M81a: stage 3's enemies fire diamond shards.
+			var sh := KitArt.tex("shard", _frame % 2)
+			var shs := sh.get_size() * px
+			draw_texture_rect(sh, Rect2(-shs / 2.0, shs), false)
+			return
 		if body != null and body.has_meta(&"card_packet"):
 			# M79a: stage 2's enemies fire square packets (the shape says which stage fired).
 			var pk := KitArt.tex("packet", _frame % 2)

@@ -126,7 +126,7 @@ func _step(job: Array) -> bool:
 		KitStage.mood_rows(job[2], StageRoom.cols, StageRoom.rows, mood, y0, mini(y0 + MOOD_BAND, span.y))
 	else:
 		var buf: KitBuf = job[2]
-		var racks := KitProps.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0) if biome == "" 				else KitHeap.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0, biome)
+		var racks := KitProps.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0) if biome == "" 				else KitHeap.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0, biome, r.depth)
 		_baked[r.index] = [buf.texture(), racks]
 		return true
 	job[1] = step + 1
@@ -299,7 +299,7 @@ func sign_of(side: String) -> Dictionary:
 	var behind := signs.rooms[room.doors[side]]
 	var unknown := path_deals.is_valid() and bool(path_deals.call(behind.index))
 	return {"count": behind.spawns.size(), "safe": not unknown and (behind.cleared or behind.spawns.is_empty()), "kind": behind.kind,
-		"danger": 0 if unknown else behind.danger(), "unknown": unknown}
+		"danger": 0 if unknown else behind.danger(), "unknown": unknown, "gravity": behind.gravity and not behind.cleared and not unknown}
 
 
 func _build_walls() -> void:
@@ -405,6 +405,12 @@ func _draw() -> void:
 			var sign_pop := Vector2(0, -3 if sign_age < 0.06 else (1 if sign_age < 0.12 else 0))
 			var at := Vector2(door_front(side) - KitPath.SIGN_FRONT) + sign_pop
 			draw_texture_rect(sign_tex, Rect2(at * PX, sign_tex.get_size() * PX), false)
+			if bool(sg.get("gravity", false)):
+				# M81a: a GRAVITY BUG room behind: the red down-arrow on a striped wall line over
+				# the danger bars.
+				var gm := KitArt.tex_of("grav_plate", func() -> KitBuf: return KitKernel.grav_plate())
+				var gat := sign_pos(side) + Vector2(21, 3) + sign_pop
+				draw_texture_rect(gm, Rect2(gat * PX, gm.get_size() * PX), false)
 
 
 ## M71c: the door that just opened, its plate sliding into the wall over the open door.

@@ -39,6 +39,8 @@ var salt := 0                      ## varies what is only looked at (the dressin
 ## ({} none; else {mimic, pick, col, row}: a real prototype module, or a mimic that bites).
 var stage_no := 1
 var loose := {}
+## M81a: a stage 3 GRAVITY BUG room (KernelPlan.gravity): gravity flips while its fight lasts.
+var gravity := false
 var visited := false
 var cleared := false
 
@@ -201,4 +203,6 @@ func text() -> String:
 		depth, ",".join(d), exit_side, str(blocks), str(props), str(spawns), salt]
 	if not loose.is_empty():
 		line += " loose=%s" % str(loose)   # M79a: stage 2 only (stage 1's text is unchanged)
+	if gravity:
+		line += " gravity=1"   # M81a: stage 3 only
 	return line
