@@ -14,6 +14,7 @@ const T := 16
 const FRAMES := {
 	"leak0": 3, "leak1": 3, "leak2": 3, "racer1": 3, "racer2": 3, "collector": 3, "fork": 3,
 	"thread": 3, "pointer": 3, "mimic": 3, "packet": 2,
+	"defrag_head": 3, "defrag_open": 3, "defrag_block": 3, "defrag_lit": 3,
 }
 ## The side-view bodies (they face the player, as the worm does).
 const FACING := {"racer1": true, "racer2": true, "mimic": true}
@@ -37,6 +38,10 @@ static func draw(name: String, f: int) -> KitBuf:
 			return pointer(f)
 		"mimic":
 			return mimic(f)
+		"defrag_head", "defrag_open":
+			return defrag_head(f, name == "defrag_open")
+		"defrag_block", "defrag_lit":
+			return defrag_block(f, name == "defrag_lit")
 		"packet":
 			var r := KitArt.ramp("red")
 			var b := KitBuf.new(4, 4).rect(0, 0, 4, 4, r[2 + f]).rect(1, 1, 2, 2, r[4] if f == 0 else KitArt.WHITE)
@@ -228,6 +233,61 @@ static func mimic(f: int) -> KitBuf:
 	for i in 4:
 		var x := 3 + i * 4
 		b.rect(x, 15, 1, 3, KitArt.c("bone", 3)).put(x + (k if i % 2 == 0 else -k), 18, KitArt.c("bone", 2))
+	return b
+
+
+## M79b DEFRAG's head (40 x 40): a grey memory block with a cyan face plate, the kit's slit eyes
+## and a row of teeth; `open` (the payoff, a peek): the jaw drops, a red maw, the eyes white.
+## Frame 1 shifts the LED row; frame 2 (the tell) narrows the eyes red.
+static func defrag_head(f: int, open := false) -> KitBuf:
+	var b := KitBuf.new(40, 42)
+	var gr := KitArt.ramp("grey")
+	var cy := KitArt.ramp("cyan")
+	var tell := f == 2
+	b.rect(1, 1, 38, 36, KitArt.ink()).rect(2, 2, 36, 34, gr[2]).rect(2, 2, 36, 2, gr[4]).rect(2, 2, 2, 34, gr[3]).rect(36, 4, 2, 32, gr[1]).rect(4, 34, 32, 2, gr[1])
+	# Rivets and the LED row on its brow.
+	for q: Array in [[5, 5], [33, 5], [5, 31], [33, 31]]:
+		b.put(q[0], q[1], gr[4]).put(q[0] + 1, q[1] + 1, gr[0])
+	for i in 5:
+		b.rect(11 + i * 4, 6, 2, 2, cy[4] if (i + f) % 2 == 0 else cy[1])
+	# The face plate.
+	b.rect(6, 10, 28, 20, KitArt.ink()).rect(7, 11, 26, 18, cy[1]).rect(7, 11, 26, 1, cy[2])
+	var eye: Color = KitArt.c("red", 3) if tell else (KitArt.WHITE if open else cy[4])
+	var eh := 1 if tell else (4 if open else 2)
+	b.rect(9, 14, 8, eh, eye).rect(23, 14, 8, eh, eye)
+	if not tell and not open:
+		b.put(14, 15, KitArt.ink()).put(25, 15, KitArt.ink())
+	if open:
+		b.rect(9, 20, 22, 11, KitArt.c("red", 1)).rect(10, 22, 20, 7, KitArt.c("red", 0))
+		for x in range(9, 31, 3):
+			b.rect(x, 20, 2, 2, KitArt.WHITE).rect(x + 1, 29, 2, 2, KitArt.WHITE)
+		b.rect(1, 36, 38, 5, KitArt.ink()).rect(3, 37, 34, 3, gr[2])
+	else:
+		b.rect(9, 22, 22, 4, KitArt.ink())
+		for x in range(9, 31, 3):
+			b.rect(x, 22, 2, 2, KitArt.WHITE).put(x + 1, 25, KitArt.WHITE)
+	return b
+
+
+## M79b one of DEFRAG's blocks (22 x 22): grey with a cyan cell LED and a fragment notch; `lit`:
+## the weak point, cyan[4] all over with a white corner tick (no halo). Frame 2 (a volley's
+## tell): two red ticks on its flanks.
+static func defrag_block(f: int, lit := false) -> KitBuf:
+	var b := KitBuf.new(22, 22)
+	var gr := KitArt.ramp("grey")
+	var cy := KitArt.ramp("cyan")
+	var base: Color = cy[3] if lit else gr[2]
+	var hi: Color = cy[4] if lit else gr[4]
+	var lo: Color = cy[1] if lit else gr[1]
+	b.rect(0, 0, 22, 22, KitArt.ink()).rect(1, 1, 20, 20, base).rect(1, 1, 20, 1, hi).rect(1, 1, 1, 20, hi).rect(20, 2, 1, 19, lo).rect(2, 20, 19, 1, lo)
+	b.rect(5, 5, 12, 12, lo).rect(6, 6, 10, 10, base)
+	var led: Color = KitArt.WHITE if lit else (cy[4] if f == 1 else cy[2])
+	b.rect(9, 9, 4, 4, KitArt.ink()).rect(10, 10, 2, 2, led)
+	b.rect(15, 1, 3, 2, KitArt.ink()).put(16, 3, KitArt.ink())   # a fragment notch
+	if lit:
+		b.rect(2, 2, 4, 1, KitArt.WHITE).rect(2, 2, 1, 4, KitArt.WHITE)
+	if f == 2:
+		b.rect(0, 8, 2, 6, KitArt.c("red", 3)).rect(20, 8, 2, 6, KitArt.c("red", 3))
 	return b
 
 

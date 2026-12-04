@@ -3,7 +3,10 @@ extends Node2D
 ## M79a (v15 stages_design.md 3.2): what stage 2's enemies show on the floor, to everybody (the
 ## attacks' tells, like BossMarks): the leaks' puddles (violet pools, a red hazard rim) and the
 ## ripple of pops when a leak dies, the racers' converging LANEs, the fork's landing SPOTs, the
-## collector's slam cone, the pointer's magenta crosshair. Under reduce_flashing nothing blinks.
+## collector's slam cone, the pointer's magenta crosshair; M79b: the Warden's gap spokes, DEFRAG's
+## bite lane, flank ticks and the compaction sweep's WALL BAR (its cells fill along the wall, its
+## gaps dark holes, the rows it will sweep faintly across the floor). Under reduce_flashing
+## nothing blinks.
 ## It also slows the player in a puddle (Tuning.heap_leak_slow; a dash ignores it): the one
 ## thing it writes is the player's `puddle_mult`.
 
@@ -98,6 +101,8 @@ func _draw() -> void:
 					_spot(m["at"], k)
 				"cone":
 					_cone(m, red)
+				"bar":
+					_bar(m, k, red)
 				"cross":
 					var ct := KitArt.tex_of("heap_cross|%d" % (k % 2), func() -> KitBuf: return KitHeap.crosshair(k % 2))
 					var cs := ct.get_size() * PX
@@ -137,3 +142,37 @@ func _cone(m: Dictionary, red: Color) -> void:
 	for i in 9:
 		var p: Vector2 = pts[i + 1]
 		draw_rect(Rect2(p.round() - Vector2(PX, PX), Vector2(PX, PX) * 2.0), red)
+
+
+## M79b: DEFRAG's WALL BAR along the west or east wall: a cell a slot, filling from the top as
+## `u` goes 0..1 (the tell), the gaps dark holes with a dotted heap rim; the rows it will sweep
+## shown faintly across the floor.
+func _bar(m: Dictionary, k: int, red: Color) -> void:
+	var slots: Array = m["slots"]
+	var gaps: Array = m["gaps"]
+	var u := float(m["u"])
+	var dir: Vector2 = m["dir"]
+	if slots.size() < 2:
+		return
+	var pitch := (slots[1] as Vector2).distance_to(slots[0])
+	var fr := StageRoom.floor_rect()
+	var across := absf(dir.x) * fr.size.x + absf(dir.y) * fr.size.y
+	var h := KitArt.ramp("heap")
+	for i in slots.size():
+		var p: Vector2 = slots[i]
+		var cell := Rect2((p - Vector2(9.0, pitch * 0.5 - 3.0)).round(), Vector2(18.0, pitch - 6.0).round())
+		if i in gaps:
+			draw_rect(cell, KitArt.c("ink", 0))
+			for y in range(0, int(cell.size.y), 6):
+				draw_rect(Rect2(cell.position + Vector2(0, y), Vector2(PX, PX)), h[4])
+				draw_rect(Rect2(cell.position + Vector2(cell.size.x - PX, y), Vector2(PX, PX)), h[4])
+			continue
+		# The row it will sweep, faint, then the cell (lit once the fill has passed it).
+		var row_end := p + dir * across
+		var half := Vector2(0, pitch * 0.5 - 4.0)
+		draw_colored_polygon(PackedVector2Array([p - half, row_end - half, row_end + half, p + half]), KitStage.lane_color(u * 0.3))
+		draw_rect(cell.grow(PX), KitArt.ink())
+		var on := float(i + 1) / slots.size() <= u + 0.001
+		draw_rect(cell, red if on else KitArt.c("ink", 2))
+		if on and (k + i) % 2 == 0:
+			draw_rect(Rect2(cell.position + Vector2(PX, PX), Vector2(cell.size.x - 2.0 * PX, PX)), KitArt.c("red", 4))

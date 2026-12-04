@@ -502,11 +502,14 @@ func _fights() -> void:
 		sound.loop(&"boss_pulse", alive and game.ended == &"")
 	if alive:
 		var attack := String(boss.get(&"attack"))
-		if _rose("boss_tell", int(boss.get(&"act")) == CardBoss.Act.TELL) and attack != "":
+		# M79b: DEFRAG says when it tells and which VIRUS sound each of its attacks borrows.
+		var telling := bool(boss.call(&"telling")) if boss.has_method(&"telling") else int(boss.get(&"act")) == CardBoss.Act.TELL
+		if _rose("boss_tell", telling) and attack != "":
 			play(StringName("boss_tell_" + attack), 0.0)
 		var done: Array = boss.get(&"attacks_done")
 		if _grew("boss_done", done.size()) and not done.is_empty():
-			play(StringName("boss_fire_" + String(done.back())))
+			var fired := String(boss.call(&"sound_of", done.back())) if boss.has_method(&"sound_of") else String(done.back())
+			play(StringName("boss_fire_" + fired))
 		if _moved("boss_phase", int(boss.get(&"phase"))) and int(boss.get(&"phase")) > 1:
 			play(&"boss_phase", 0.0)
 	if _rose("tear", game.room_view.glitching()):

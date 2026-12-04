@@ -168,7 +168,8 @@ func _draw() -> void:
 		var flash := not calm and now - _boss_hit_at < 70
 		var bar := KitArt.tex_of("bossbar|%d|%d|%d" % [filled, mark, int(flash)], func() -> KitBuf: return KitStage.boss_bar(filled, mark, flash))
 		draw_texture(bar, Vector2(boss_bar_at()))
-		var name_tex := KitArt.tex_of("bossname", func() -> KitBuf: return KitStage.boss_name())
+		var sn := stage.stage_no if stage != null else 1
+		var name_tex := KitArt.tex_of("bossname|%d" % sn, func() -> KitBuf: return KitStage.boss_name(sn))
 		draw_texture(name_tex, Vector2(boss_bar_at()) + Vector2(18 + (KitStage.BAR_W - name_tex.get_width()) / 2, 16))
 	if stage == null:
 		return

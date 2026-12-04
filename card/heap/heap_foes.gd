@@ -5,7 +5,7 @@ extends RefCounted
 ## kit hides, a Mover and a Health: the same parts as entities/enemy_chaser.tscn), packed and
 ## kept. `racers` spawns the pair (two bodies, each knowing the other).
 
-const IDS: Array[String] = ["leak", "racers", "collector", "fork", "pointer", "thread", "mimic"]
+const IDS: Array[String] = ["leak", "racers", "collector", "fork", "pointer", "thread", "mimic", "warden", "defrag", "defrag_block"]
 const SCRIPTS := {
 	"leak": "res://card/heap/heap_leak.gd",
 	"racer": "res://card/heap/heap_racer.gd",
@@ -14,11 +14,15 @@ const SCRIPTS := {
 	"pointer": "res://card/heap/heap_pointer.gd",
 	"thread": "res://card/heap/heap_foe.gd",
 	"mimic": "res://card/heap/heap_mimic.gd",
+	"warden": "res://card/heap/heap_warden.gd",       # M79b: the elite
+	"defrag": "res://card/heap/heap_defrag.gd",       # M79b: the boss's head...
+	"defrag_block": "res://card/heap/defrag_block.gd", # ...and its blocks
 }
 ## The body's box in world px (3 world px to the art px; the sprite is drawn by KitActor).
 const BOX := {
 	"leak": Vector2(36, 36), "racer": Vector2(39, 30), "collector": Vector2(48, 54), "fork": Vector2(54, 45),
 	"pointer": Vector2(33, 42), "thread": Vector2(24, 24), "mimic": Vector2(42, 42),
+	"warden": Vector2(78, 78), "defrag": Vector2(96, 96), "defrag_block": Vector2(60, 60),
 }
 const PAIR_GAP := 30.0                 ## the two racers spawn this far either side of their spot
 
@@ -53,7 +57,13 @@ static func scene(kind: String) -> PackedScene:
 	mover.name = "Mover"
 	var health := Health.new()
 	health.name = "Health"
-	for c: Node in [cs, visual, mover, health]:
+	# M79b: DEFRAG's head and blocks are placed by the boss, never moved: no Mover (its
+	# move_and_slide would push them out of the room's cover blocks).
+	var parts: Array[Node] = [cs, visual, mover, health]
+	if kind.begins_with("defrag"):
+		parts.erase(mover)
+		mover.free()
+	for c: Node in parts:
 		body.add_child(c)
 		c.owner = body
 	var packed := PackedScene.new()

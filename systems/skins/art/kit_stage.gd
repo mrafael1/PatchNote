@@ -22,6 +22,7 @@ const ARENA_MOOD := Color(0.643, 0.604, 0.847)   ## the boss arena's (#a49ad8)
 const BOSS_PAD := Vector2i(10, 12)               ## where the kit's 68 x 64 body sits in the boss buffer
 const BOSS_SIZE := Vector2i(88, 78)
 const BOSS_NAME := "VIRUS.EXE"
+const BOSS_NAME_2 := "DEFRAG.EXE"   ## M79b: stage 2's boss
 const BAR_W := 232
 
 
@@ -512,9 +513,13 @@ static func boss_bar(filled: int, mark: int, flash: bool) -> KitBuf:
 	return g
 
 
-## The boss's name under its bar.
-static func boss_name() -> KitBuf:
-	return KitArt.text_buf(BOSS_NAME, KitArt.c("bone", 4)).outlined(KitArt.ink())
+## The boss's name under its bar (M79b: by stage; stage 2's is DEFRAG).
+static func boss_name(stage_no := 1) -> KitBuf:
+	return KitArt.text_buf(boss_title(stage_no), KitArt.c("bone", 4)).outlined(KitArt.ink())
+
+
+static func boss_title(stage_no := 1) -> String:
+	return BOSS_NAME_2 if stage_no == 2 else BOSS_NAME
 
 
 ## The small bar under an elite (46 x 5): `filled` px of 44.

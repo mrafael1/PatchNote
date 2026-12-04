@@ -1843,7 +1843,7 @@ func _watch_boss() -> void:
 		return
 	var h := Component.find(boss, Health) as Health
 	hud.boss_frac = h.hp_ratio if h != null else 0.0
-	hud.boss_mark = Tuning.card_boss_phase2
+	hud.boss_mark = float(boss.get(&"phase_mark")) if boss.get(&"phase_mark") != null else Tuning.card_boss_phase2   # M79b: DEFRAG's 0.6
 	var done: Array = boss.get(&"attacks_done")
 	if done.size() > _boss_seen:
 		_boss_seen = done.size()

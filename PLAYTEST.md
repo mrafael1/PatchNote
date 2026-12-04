@@ -1,10 +1,18 @@
-# Next playtest: M79a, Stage 2, THE HEAP (PLAN 0.16.2, 6.113)
+# Next playtest: M79b, Stage 2's WARDEN and DEFRAG (PLAN 6.114)
+
+Straight in: `godot --path . -- --inert-save --stage=2 --room=elite` (the Warden) or `godot --path . -- --inert-save --stage=2 --room=boss` (DEFRAG).
+
+- **The WARDEN (stage 2's elite):** the magenta core inside a ring of three cyan plates that turn. Shots that hit a plate stop with a spark; aim through the gaps (explosions get round). Every few seconds it stops, red spokes point out of the gaps, then packets stream out of them: stand where no gap points. The ring turns the other way after each burst. At half HP a plate breaks off and the gaps get wider.
+- **DEFRAG.EXE (stage 2's boss):** a screen head and a chain of grey blocks. Only the cyan LIT block takes full damage; every 6 hits the light moves one block back, and when it reaches the tail the head opens (its mouth) and takes double for 2 s. Phase 1: it crawls round the room, fires packets sideways from every block (yellow ticks first) and bites along a red lane. At 60%: the blocks line up on a side wall under a red bar and sweep across the room; find the dark hole in the bar and stand in its row. The head hides in the pile and peeks out now and then. At 25%: four little worms, each with its own lit block.
+
+One-liners (PLAN 9, M79b): sweeps from the side walls only: fine? The VIRUS's sounds on DEFRAG: fine for now? Is the lit block easy to see?
+
+# Earlier: M79a, Stage 2, THE HEAP (PLAN 0.16.2, 6.113)
 
 Straight in: `godot --path . -- --inert-save --stage=2` (add `--modules=anticipation:0` to see the tells on the new enemies and the mimic's tick).
 
 - **A new stage after stage 1's boss:** 11 rooms on a wider map, a teal floor in memory blocks, walls made of RAM sticks with tiny bone pins.
 - **Five new enemies and a mimic.** Orange LEAK: grows every few seconds and leaves violet puddles that slow you (a dash crosses them); kill it and the puddles pop. Two green RACERS: they spread around you, show two red lanes, then dash in together; kill one and the other freezes under an hourglass and takes double damage. GARBAGE COLLECTOR: eats the bits on the floor (the number over its lid), gives them back with a bonus when it dies. FORK: a box that spawns little cyan threads; kill the box and they all die. POINTER: a white cursor that shoots where you stood a moment ago (pink crosshair), and its shot hurts the enemies standing there. A loose chip on the floor is a free module, unless it has two red pixels on its label: then it bites.
-- The elite and the boss are still stage 1's (M79b brings the Warden and DEFRAG).
 
 One-liners (PLAN 9, M79a): the wider map? The mimic's 8 bits? Stage 1 enemies in stage 2 tougher but same speed: right?
 

@@ -13,6 +13,17 @@ extends SceneTree
 ##   d_kernel       stage 3's monolith walls (the kernel look, baked on the same room)
 ##   e_offline      a module knocked offline: the static on its widget, the red countdown
 ##   f_reduce       reduce_flashing: the same fight, steady marks
+## M79b:
+##   g_warden       the Warden in the elite room: the ring of cyan plates turning, a stopped shot
+##   g_warden_plant ...planted: the red spokes out of the gaps, then its streams
+##   g_warden_crack ...a plate cracked off (wider gaps)
+##   h_defrag       DEFRAG in the boss room, crawling (the lit block, the bar, its name)
+##   h_volley       ...the side volley's flank ticks
+##   h_bite         ...the bite's LANE
+##   h_open         ...the head open (the light at the tail)
+##   i_bar          phase 2: the WALL BAR filling, its gaps dark holes
+##   i_sweep        ...the row sliding across
+##   j_worms        phase 3: four short worms
 ##
 ## Never opens the save (the run scene does not). A hard timer quits the tool whatever happens.
 
@@ -80,7 +91,7 @@ func _kill(e: Node) -> void:
 			c.call(&"kill", load("res://core/damage_info.gd").call(&"make", 999.0, &"projectile", &"player", (e as Node2D).global_position))
 
 
-func _boot(modules: Array = []) -> void:
+func _boot(modules: Array = [], room := "") -> void:
 	if is_instance_valid(_game):
 		_game.queue_free()
 		await _wait(3)
@@ -88,12 +99,14 @@ func _boot(modules: Array = []) -> void:
 	var script: GDScript = load("res://card/card_game.gd")
 	script.next_seed = _seed
 	script.next_stage_no = 2
+	script.next_room = room
 	_game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
 	root.add_child(_game)
 	current_scene = _game
 	await _wait(10)
 	root.get_node("RunState").invincible = true
-	await _clear()
+	if room == "":
+		await _clear()
 	for i in modules.size():
 		var part := String(modules[i]).split(":")
 		_game.card.slot_in(part[0], i, int(part[1]) if part.size() > 1 else 0)
@@ -207,6 +220,82 @@ func _run() -> void:
 	_game.card.call(&"tick_offline", 3.0)
 	await _wait(2)
 	await _shot("e_offline_late", true)
+
+	# g. The Warden.
+	await _boot(["anticipation"], "elite")
+	await _wait(10)
+	var w: Node = null
+	for e in get_nodes_in_group(&"enemy"):
+		if e.get(&"heap_kind") == "warden":
+			w = e
+	print("[m79_shots] warden ", w != null)
+	if w != null:
+		_game.player.global_position = (w as Node2D).global_position + Vector2(0, 260)
+		await _phys(30)
+		var hp: Node = w.get_node(^"Health")
+		var g: float = (w.call(&"gaps") as Array)[0]
+		var plate := g + PI / int(w.get(&"plates"))
+		hp.call(&"take", load("res://core/damage_info.gd").call(&"make", 1.0, &"projectile", &"player", (w as Node2D).global_position + Vector2.from_angle(plate) * 60.0))
+		await _wait(1)
+		await _shot("g_warden")
+		for i in 600:
+			await _phys(1)
+			if int(w.get(&"ward")) == 1 and float(w.get_node(^"Visual").get(&"telegraph")) > 0.6:
+				break
+		await _shot("g_warden_plant")
+		for i in 60:
+			await _phys(1)
+			if int(w.get(&"ward")) == 2 and int(w.get(&"packets")) >= 6:
+				break
+		await _phys(4)
+		await _shot("g_warden_stream")
+		hp.set(&"hp_ratio", 0.45)
+		await _phys(4)
+		await _shot("g_warden_crack")
+
+	# h-j. DEFRAG in the boss room.
+	await _boot(["anticipation"], "boss")
+	await _wait(10)
+	var d: Node = _game.boss
+	print("[m79_shots] defrag ", d)
+	if d != null:
+		_game.player.global_position = _floor_mid() + Vector2(0, 60)
+		await _phys(40)
+		await _shot("h_defrag")
+		for i in 600:
+			await _phys(1)
+			if int(d.get(&"act")) == 1:
+				break
+		await _phys(10)
+		await _shot("h_volley")
+		for i in 600:
+			await _phys(1)
+			if int(d.get(&"act")) == 2:
+				break
+		await _phys(25)
+		await _shot("h_bite")
+		d.set(&"open_left", 2.0)
+		await _phys(2)
+		await _shot("h_open")
+		d.get_node(^"Health").set(&"hp_ratio", 0.59)
+		for i in 600:
+			await _phys(1)
+			if int(d.get(&"act")) == 6 and float(d.get(&"_left")) < 0.4:
+				break
+		await _shot("i_bar")
+		for i in 200:
+			await _phys(1)
+			if int(d.get(&"act")) == 7:
+				break
+		await _phys(40)
+		await _shot("i_sweep")
+		d.get_node(^"Health").set(&"hp_ratio", 0.24)
+		for i in 600:
+			await _phys(1)
+			if int(d.get(&"act")) == 9:
+				break
+		await _phys(60)
+		await _shot("j_worms")
 
 	# f. reduce_flashing: the fight's marks steady.
 	var save: GDScript = load("res://core/save_game.gd")
