@@ -53,7 +53,7 @@ static func visible(host: Node2D, reach: float) -> Array[Node2D]:
 	var out: Array[Node2D] = []
 	for e in host.get_tree().get_nodes_in_group(&"enemy"):
 		var n := e as Node2D
-		if n == null or n.is_queued_for_deletion():
+		if not EnemyCommon.targetable(n):
 			continue
 		if host.global_position.distance_squared_to(n.global_position) >= reach * reach:
 			continue

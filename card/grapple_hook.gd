@@ -75,7 +75,7 @@ func _fly(delta: float) -> void:
 	for e in get_tree().get_nodes_in_group(&"enemy"):
 		var foe := e as Node2D
 		var kit := e.get_node_or_null(^"Kit") as KitActor
-		if foe == null or kit == null or foe.is_queued_for_deletion() or foe == caught:
+		if kit == null or foe == caught or not EnemyCommon.targetable(foe):
 			continue
 		var box := kit.body_rect().grow(Tuning.card_shot_grace)
 		box.position += foe.global_position
@@ -216,7 +216,7 @@ func _next_leg(foe: Node2D) -> void:
 	var best_d := Tuning.card_hook_chain
 	for e in get_tree().get_nodes_in_group(&"enemy"):
 		var other := e as Node2D
-		if other == null or other == foe or other.is_queued_for_deletion():
+		if other == foe or not EnemyCommon.targetable(other):
 			continue
 		var d := other.global_position.distance_to(foe.global_position)
 		if d < best_d:

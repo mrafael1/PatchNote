@@ -286,6 +286,13 @@ func _physics_process(delta: float) -> void:
 	_look()
 
 
+## M79d (owner playtest): the head can be aimed at only while it shows. In the pile (not
+## peeking) and in phase 3 it is hidden: auto-aim, homing, hooks and shots pass it by
+## (EnemyCommon.targetable).
+func targetable() -> bool:
+	return act != Act.DEAD and phase != 3 and not (in_pile and not peeking)
+
+
 func _look() -> void:
 	var want := "defrag_head"
 	if open_left > 0.0 or peeking:

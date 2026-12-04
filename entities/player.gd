@@ -233,7 +233,7 @@ func _auto_target() -> Node2D:
 	var best_d := Tuning.auto_attack_range * Tuning.auto_attack_range
 	for e in get_tree().get_nodes_in_group(&"enemy"):
 		var n := e as Node2D
-		if n == null or n.is_queued_for_deletion():
+		if not EnemyCommon.targetable(n):
 			continue
 		var d := global_position.distance_squared_to(n.global_position)
 		if d < best_d and not EnemyCommon.ray_hits_world(self, global_position, n.global_position):

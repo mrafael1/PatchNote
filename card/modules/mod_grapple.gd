@@ -106,7 +106,7 @@ func _nearest() -> Node2D:
 	var best_d := Tuning.card_hook_range
 	for e in game.get_tree().get_nodes_in_group(&"enemy"):
 		var foe := e as Node2D
-		if foe == null or foe.is_queued_for_deletion():
+		if not EnemyCommon.targetable(foe):
 			continue
 		var d := foe.global_position.distance_to(game.player.global_position)
 		if d < best_d:

@@ -189,6 +189,10 @@ var tally := {}
 var held := {}
 var swaps := 0
 var combos_fired := 0
+## M79d (owner playtest): room index -> the pickups (bits, hearts) left on its floor when the player
+## walked out ([{kind, id, value, serial, age, at}]); they lie there again when the room is shown.
+## Forgotten at the next stage.
+var floor_items := {}
 
 
 func _ready() -> void:
@@ -537,7 +541,10 @@ func room() -> StageRoom:
 ## Shows a room and puts the player in it: just inside the door they came through (`from` is
 ## the side of the NEW room they enter by), or in the middle at the run's start. What was left
 ## of the last room goes. A room not cleared yet gets its whole spawn list again.
+## M79d: the bits and hearts on the last room's floor are kept in its memory (floor_items) and
+## this room's lie where they were.
 func enter_room(index: int, from: String) -> void:
+	_keep_floor(current)
 	for group: StringName in [&"enemy", &"player_projectile", &"enemy_projectile", &"pickup"]:
 		for e in get_tree().get_nodes_in_group(group):
 			if e.get_parent() != null:
@@ -553,6 +560,7 @@ func enter_room(index: int, from: String) -> void:
 	room_hits = 0
 	_sealed = []
 	current = index
+	_restore_floor(index)
 	_show_drops()
 	_show_core()
 	if gun_fx != null:
@@ -971,7 +979,7 @@ func assist_shots(delta: float) -> int:
 		for e in get_tree().get_nodes_in_group(&"enemy"):
 			var foe := e as CollisionObject2D
 			var kit := e.get_node_or_null(^"Kit") as KitActor
-			if foe == null or kit == null or foe.is_queued_for_deletion() or foe.get_rid() in pierced or foe.has_meta(&"card_ally"):
+			if kit == null or not EnemyCommon.targetable(foe) or foe.get_rid() in pierced or foe.has_meta(&"card_ally"):
 				continue   # M77d: a Swarm ally is not hit
 			var mover := Component.find(foe, Mover) as Mover
 			if mover != null and mover.is_airborne():
@@ -1721,6 +1729,8 @@ func _draw_end() -> void:
 func _dress(entity: Node) -> void:
 	if not (entity is Node2D) or entity.has_node(^"Kit"):
 		return
+	if entity is Pickup and _late_drop(entity as Pickup):
+		return
 	var kind := StringName(entity.get(&"kind")) if entity.get(&"kind") != null else &""
 	var actor := KitActor.new()
 	actor.name = "Kit"
@@ -1851,7 +1861,69 @@ static func _clamp(p: Vector2, r: Rect2) -> Vector2:
 
 func _drop(what: StringName, at: Vector2) -> void:
 	_serial += 1
-	RunState.spawn(PICKUP_SCENE, at, {&"pickup_kind": what, &"serial": _serial, &"weapon_id": BIT if what == &"gem" else &""})
+	var p := RunState.spawn(PICKUP_SCENE, at, {&"pickup_kind": what, &"serial": _serial, &"weapon_id": BIT if what == &"gem" else &""})
+	if p != null:
+		p.set_meta(&"card_room", [stage_no, current])   # M79d: the room it fell in (it enters the tree deferred)
+
+
+## M79d: pickup `p` was dropped in a room the player has walked out of in the same frame (it enters
+## the tree deferred): it goes to that room's floor memory instead of this room (a stage left
+## behind: it just goes). True when it went.
+func _late_drop(p: Pickup) -> bool:
+	if not p.has_meta(&"card_room"):
+		return false
+	var at: Array = p.get_meta(&"card_room")
+	if int(at[0]) == stage_no and int(at[1]) == current and not (terminal != null and terminal.is_open):
+		return false
+	if int(at[0]) == stage_no:
+		var kept: Array = floor_items.get(int(at[1]), [])
+		kept.append({"kind": p.pickup_kind, "id": p.weapon_id, "value": p.value, "serial": p.serial, "age": p.age, "at": p.position})
+		floor_items[int(at[1])] = kept
+	p.remove_from_group(&"pickup")
+	p.remove_from_group(&"entities")
+	p.remove_from_group(Pickup.GEM_GROUP)
+	p.visible = false
+	p.process_mode = Node.PROCESS_MODE_DISABLED
+	p.queue_free()
+	return true
+
+
+## M79d (owner playtest): the player walks out of room `room_index`: the pickups lying on its floor
+## (bits, hearts; the key card keeps its own memory) go into floor_items, as they are: their spot,
+## worth, serial and age (a heart's 14 s clock stops while the player is away). Nothing is drawn.
+func _keep_floor(room_index: int) -> void:
+	if terminal != null and terminal.is_open:
+		return
+	var kept: Array[Dictionary] = []
+	for e in get_tree().get_nodes_in_group(&"pickup"):
+		var p := e as Pickup
+		if p == null or p.is_queued_for_deletion() or p.weapon_id == KEY:
+			continue
+		kept.append({"kind": p.pickup_kind, "id": p.weapon_id, "value": p.value, "serial": p.serial, "age": p.age,
+			"at": p.position})
+	if kept.is_empty():
+		floor_items.erase(room_index)
+	else:
+		floor_items[room_index] = kept
+
+
+## M79d: room `room_index` is shown: its kept pickups lie where they were. They are added now (not
+## deferred), so a second walk-out in the same frame keeps them again; the room's memory is
+## emptied, so nothing is restored twice.
+func _restore_floor(room_index: int) -> void:
+	var kept: Array = floor_items.get(room_index, [])
+	floor_items.erase(room_index)
+	if not is_instance_valid(RunState.world):
+		return
+	for d: Dictionary in kept:
+		var p := PICKUP_SCENE.instantiate() as Pickup
+		p.pickup_kind = d["kind"]
+		p.weapon_id = d["id"]
+		p.value = int(d["value"])
+		p.serial = int(d["serial"])
+		p.age = float(d["age"])
+		p.position = d["at"]
+		RunState.world.add_child(p)
 
 
 ## The key card on the floor (a pickup that never expires and flies to the player from close).
@@ -2088,6 +2160,11 @@ func next_stage() -> void:
 	dropped = []
 	memo = {}
 	core = {}
+	floor_items = {}   # M79d: the last stage's bits and hearts stay behind
+	for e in get_tree().get_nodes_in_group(&"pickup"):
+		if e.get_parent() != null:
+			e.get_parent().remove_child(e)
+		e.queue_free()
 	if floor_guns != null:
 		floor_guns.clear()
 	_show_core()

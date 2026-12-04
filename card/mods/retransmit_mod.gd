@@ -16,7 +16,7 @@ func hit_wall(p: Node2D, pos: Vector2, normal: Vector2) -> bool:
 	var best_d := INF
 	for e in p.get_tree().get_nodes_in_group(&"enemy"):
 		var n := e as Node2D
-		if n == null or n.is_queued_for_deletion():
+		if not EnemyCommon.targetable(n):
 			continue
 		var h := Component.find(n, Health) as Health
 		if h != null and h.dead:

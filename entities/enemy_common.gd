@@ -87,3 +87,13 @@ static func find_target(me: Node) -> Node2D:
 	if decoy != null:
 		return decoy
 	return find_player(me)
+
+
+## M79d: whether the player's targeting (auto-aim, homing, hooks, chains, a shot's hit) may pick
+## `n`: a live node that does not say otherwise. A boss part that hides (DEFRAG's head in its pile
+## and in phase 3) answers `targetable()` false; it stays an "enemy" for everything else (the
+## boss bar, the marks, the room's clear).
+static func targetable(n: Node) -> bool:
+	if n == null or not is_instance_valid(n) or n.is_queued_for_deletion():
+		return false
+	return not n.has_method(&"targetable") or bool(n.call(&"targetable"))

@@ -18,7 +18,16 @@ Straight in: `godot --path . -- --inert-save --stage=3` (add `--modules=anticipa
 
 One-liners (PLAN 9, M81a): the jammer always aims at your lowest filled bay: fine? 2.5 s calm between pulls: fine? The 5 x 4 map: fits? Stage 3's elite and boss are still stage 1's (M81b).
 
-# Earlier: M80, five more combos (PLAN 0.17, 6.117)
+# Earlier: M79d, the hidden head is no target; a room keeps its drops (PLAN 6.121)
+
+Straight in: `godot --path . -- --inert-save --stage=2 --room=boss --modules=auto_fire:0` (Auto-fire on DEFRAG), or a plain `godot --path . -- --inert-save` for the drops.
+
+- **No more aiming at the empty middle.** In DEFRAG's last phase (four little worms) the head is hidden, and Auto-fire used to shoot at the middle where it hid. Now Auto-fire, Grapple, DEAD-EYE, homing shots, chains and sparks aim only at what you can see, and your shots fly through the empty middle. Same while the head hides in the pile in phase 2 (it is a target again when it peeks out).
+- **Drops stay on the floor.** Leave bits or a heart on the floor, walk to another room and come back: they lie exactly where they were, until you take them. Guns, chips and the core already did this. The next stage starts clean. A heart's 14 s timer pauses while you are away.
+
+One-liners (PLAN 9, M79d): the heart's timer pausing while you are away: right?
+
+# Also in this playtest: M80, five more combos (PLAN 0.17, 6.117)
 
 Each line sets up one combo on touching bays (clear the room first to drag chips; **F2** upgrades a module as before):
 
