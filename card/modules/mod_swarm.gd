@@ -190,7 +190,7 @@ func _ally_fire(n: Node2D) -> void:
 	var best_d := Tuning.card_piggy_range * 1.6
 	for e in game.get_tree().get_nodes_in_group(&"enemy"):
 		var foe := e as Node2D
-		if foe == null or foe == n or foe.is_queued_for_deletion() or foe.has_meta(ALLY):
+		if foe == n or not EnemyCommon.targetable(foe) or foe.has_meta(ALLY):
 			continue
 		var d := foe.global_position.distance_to(n.global_position)
 		if d < best_d:
