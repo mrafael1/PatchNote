@@ -1,4 +1,13 @@
-# Next playtest: M78a, positional slots (PLAN 0.17, 6.110)
+# Next playtest: M78a.1, the chip is the handle (PLAN 0.17, 6.111)
+
+Straight in: `godot --path . -- --inert-save --modules=slow_motion:0,anticipation:0,booster:0,path:0`.
+
+- **Drag the small chip** in its bay on the right (not the big widget). Only the chip lifts; its widget stays where it is, dimmed, so you see the whole board and the previews (lime dashes, red X, amber edges), which now sit only in the gaps between the widgets.
+- **The drop plays the real install** on both modules: the chips fly in, seat with the bounce and sparks, the widgets power up, then the new jumpers click together. Nothing is reset (meters, the Booster's stack, the Bank). You can grab again once both have settled. Right click or Esc still puts it back at once.
+
+One-liner (PLAN 9, M78a.1): the full install for every swap: right length, or a lighter power-up?
+
+# Earlier: M78a, positional slots (PLAN 0.17, 6.110)
 
 Straight in: `godot --path . -- --inert-save --modules=slow_motion:0,anticipation:0,evolve:2,auto_fire:2`. **F2** upgrades a module as before.
 

@@ -6,10 +6,14 @@ extends SceneTree
 ##
 ##   a_rest         Slow motion over Anticipation (BULLET TIME's jumper), Evolve over Auto-fire
 ##                  (the orange conduit, the lime fold), the middle gap's bare headers
-##   b_lift         Anticipation lifted (risen 1 px on its shadow, its bay recessed and bare)
-##   c_hover        held over bay 4: a lime dashed jumper (would link), red X's (would break), the
-##                  amber borders (would lose a link)
-##   d_drop_mid     the drop, mid-slide (both units on plain board)
+##   b_lift         M78a.1: Anticipation's chip lifted (1 px on its shadow), its bay the empty
+##                  socket tray, its widget in place, unplugged (dimmed)
+##   c_hover        its chip held over bay 4: a lime dashed jumper (would link), a red X (would
+##                  break), the amber borders (would lose a link), all in the gaps / on the widgets
+##   d_install_fly  the drop: both chips fly into their new bays (the real install's flight)
+##   d_install_seat ...they seat (the shake, the pin sparks, the traces)
+##   d_install_build ...the widgets power up (the frame, the panels)
+##   d_settled      both installs over: the new jumper seated (CARD COUNTING)
 ##   e_fire_spark   BULLET TIME fires: the spark at the LED (it flares white)
 ##   f_fire_border  ...then Anticipation's border lights
 ##   g_name_tag     the mouse resting on a jumper: its combo's name
@@ -116,15 +120,26 @@ func _run() -> void:
 	print("[m78a_shots] hint ", t.get(&"hint"))
 	await _shot("c_hover")
 
-	# d. The drop, mid-slide.
+	# d. The drop: the real install on both bays (M78a.1), at its flight, seat and build, then settled.
 	_game.call(&"drop", at3 + Vector2(-6, -4))
-	var slides: Dictionary = t.get(&"_slides")
-	for d: int in slides.keys():
-		slides[d]["t0"] = int(t.call(&"_now")) - 60
+	var anims: Dictionary = t.get(&"_anims")
+	for d: int in anims.keys():
+		anims[d]["t0"] = int(t.call(&"_now")) - 140
 	await _wait(1)
-	await _shot("d_drop_mid")
-	await _real(0.6)
-	await _shot("d_drop_after")
+	await _shot("d_install_fly")
+	for d: int in anims.keys():
+		anims[d]["t0"] = int(t.call(&"_now")) - 340
+	await _wait(1)
+	await _shot("d_install_seat")
+	for d: int in anims.keys():
+		anims[d]["t0"] = int(t.call(&"_now")) - 700
+	await _wait(1)
+	await _shot("d_install_build")
+	t.set(&"time_shift", int(t.get(&"time_shift")) + 3000)
+	await _wait(4)
+	t.set(&"time_shift", int(t.get(&"time_shift")) + 1000)
+	await _wait(3)
+	await _shot("d_settled")
 
 	# e/f. BULLET TIME fires: the spark at the LED, then the target's border.
 	await _boot(["slow_motion", "anticipation", "booster", "gold"])

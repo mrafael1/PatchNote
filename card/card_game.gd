@@ -1084,7 +1084,7 @@ func _input(event: InputEvent) -> void:
 func update_hover() -> void:
 	var bay := tower.bay_at(_mouse_ui) if _mouse_ui != Vector2.INF and is_instance_valid(tower) else -1
 	var m := card.at(bay) if bay >= 0 else null
-	var dragging := terminal.drag_active() or not held.is_empty() or tower.moving()   # M78a: the drag-swap too
+	var dragging := terminal.drag_active() or not held.is_empty() or tower.swapping()   # M78a: the drag-swap too
 	if m == null or dragging or bay == tower.hold_bay or panels.mode != &"" or ended != &"" \
 			or (is_instance_valid(install_fx) and install_fx.bay == bay and not install_fx.done()):
 		if is_instance_valid(hover_fx):
@@ -1114,8 +1114,9 @@ func update_hover() -> void:
 ## the three frames of hit-stop are gone; M74d's short slow-down stays, but only for a module the
 ## run just acquired from an offer (a room's, the boss's), never for a chip taken back from the
 ## floor or anything else that re-slots one.
-func _on_seated(_index: int, id: String) -> void:
-	installs += 1
+func _on_seated(index: int, id: String) -> void:
+	if not tower.reinstalling(index):
+		installs += 1   # M78a.1: a swap's landing seats too (its kick, hop and ring), but installs nothing
 	perch.on_installed()
 	var fresh := _slow_ids.has(id)
 	_slow_ids.erase(id)
@@ -2754,18 +2755,19 @@ func _swap_bay(ui: Vector2) -> int:
 	return b if b >= 0 and b < mini(card.size(), KitTower.UNITS) else -1
 
 
-## The mouse takes bay `bay`'s unit at `ui` (tower art px). False (and nothing shows) in a fight,
-## on an empty bay or while the tower is busy (a slide, an install).
+## The mouse takes bay `bay`'s chip at `ui` (tower art px). M78a.1 (owner): the chip is the
+## handle; a press on the widget takes nothing. False (and nothing shows) in a fight, on an empty
+## bay or while the tower is busy (an install: a swap's two installs lock the drag until settled).
 func grab(bay: int, ui: Vector2) -> bool:
 	if not held.is_empty() or bay < 0 or bay >= mini(card.size(), KitTower.UNITS) or card.at(bay) == null \
-			or not can_rearrange() or tower.busy():
+			or not Tower.chip_rect(bay).has_point(ui) or not can_rearrange() or tower.busy():
 		return false
-	held = {"bay": bay, "grab": ui - Tower.unit_at(bay), "at": ui}
+	held = {"bay": bay, "grab": ui - Tower.seat_at(bay), "at": ui}
 	_held_view()
 	return true
 
 
-## The held unit follows the pointer (tower art px); the preview follows the bay under it.
+## The held chip follows the pointer (tower art px); the preview follows the bay under it.
 func drag_to(ui: Vector2) -> void:
 	if held.is_empty():
 		return
@@ -2783,13 +2785,13 @@ func _held_view() -> void:
 	tower.hint = CardCombos.preview(card.ids(), bay, over) if over >= 0 and over != bay else {}
 
 
-## The held unit is let go at `ui`: on another bay the two trade places (an empty bay takes it).
-## False (the layout stays) anywhere else.
+## The held chip is let go at `ui`: on another bay the two trade places (an empty bay takes it).
+## False (the layout stays, no animation) anywhere else.
 func drop(ui: Vector2) -> bool:
 	if held.is_empty():
 		return false
 	var from := int(held["bay"])
-	var at: Vector2 = tower.lift.get("at", Tower.unit_at(from))
+	var at: Vector2 = tower.lift.get("at", Tower.seat_at(from))
 	_clear_held()
 	var to := _swap_bay(ui)
 	if to < 0 or to == from or not can_rearrange():
@@ -2797,17 +2799,18 @@ func drop(ui: Vector2) -> bool:
 	return swap_units(from, to, at)
 
 
-## Bay `from`'s unit goes to bay `to` (GameCard.move: a swap is not an eject) and both slide
-## into place from where they are (`at`: the moving unit's top-left now; INF: its bay).
+## Bay `from`'s module goes to bay `to` (GameCard.move: a swap is not an eject) and both land
+## with the real install (M78a.1, owner; Tower.reinstall, visual only): the dropped chip flies
+## from where it was let go (`at`: its top-left; INF: its old bay), the other from its old bay.
 func swap_units(from: int, to: int, at := Vector2.INF) -> bool:
 	var other := card.at(to) != null
-	var start := at if at != Vector2.INF else Tower.unit_at(from)
+	var start := at if at != Vector2.INF else Tower.seat_at(from)
 	if not card.move(from, to):
 		return false
 	swaps += 1
-	tower.slide(to, start, from)
+	tower.reinstall(to, start)
 	if other:
-		tower.slide(from, Tower.unit_at(to), to)
+		tower.reinstall(from, Tower.seat_at(to))
 	return true
 
 

@@ -69,7 +69,7 @@ func _at(id: String, bay: int, state := 0) -> CardModule:
 	return game.card.module(id)
 
 
-## The tower's installs and slides are over (its clock moved on).
+## The tower's installs are over (its clock moved on).
 func _settle() -> void:
 	game.tower.time_shift += 5000
 	await wait_process_frames(3)
@@ -359,14 +359,26 @@ func test_the_hover_preview_shows_links_made_broken_and_who_loses_one() -> void:
 	await _settle()
 	assert_true(game.tower.link_shown(0) and game.tower.link_shown(2), "both jumpers seated")
 	_mouse(_bay_ui(1))
-	assert_eq(int(game.tower.lift.get("bay", -1)), 1, "Anticipation lifts")
-	assert_eq(game.tower.lift["at"], Tower.unit_at(1) + Vector2(0, -1), "risen 1 px where it was")
+	assert_eq(int(game.tower.lift.get("bay", -1)), 1, "Anticipation's chip lifts")
+	assert_eq(game.tower.lift["at"], Tower.seat_at(1) + Vector2(0, -1), "M78a.1: the chip, risen 1 px where it was")
 	assert_true(game.tower.hint.is_empty(), "over its own bay: no change")
 	_move_to(_bay_ui(3))
 	# [slow, anticipation, booster, path] -> [slow, path, booster, anticipation]
 	assert_eq(game.tower.hint, {"link": [1], "break": [0], "lose": [0, 1]},
 		"CARD COUNTING moves to gap 2 (dashes there, NO X in gap 3: it survives), BULLET TIME breaks (X), Slow motion and Anticipation lose a link (amber)")
-	assert_eq(game.tower.lift["at"], Tower.unit_at(1) + (_bay_ui(3) - _bay_ui(1)) + Vector2(0, -1), "the unit follows the pointer")
+	assert_eq(game.tower.lift["at"], Tower.seat_at(1) + (_bay_ui(3) - _bay_ui(1)) + Vector2(0, -1), "the chip follows the pointer")
+	# M78a.1: the preview sits in the gaps between the widgets and on the widgets' own edges only.
+	var rects := game.tower.hint_rects()
+	assert_eq(rects.size(), 4, "a dashed jumper, an X, two amber borders")
+	for r: Rect2 in rects:
+		assert_lte(r.end.x, float(Tower.unit_at(0).x + KitCard.WW), "%s: nothing over the bays' bus lines and traces" % r)
+		var in_gap := false
+		for g in 3:
+			in_gap = in_gap or Rect2(KitSlots.GAP_X, Tower.gap_y(g), 12, KitSlots.GAP_H).encloses(r)
+		var on_widget := false
+		for b in 4:
+			on_widget = on_widget or Rect2(Tower.unit_at(b), Vector2(KitCard.WW, KitCard.WH)) == r
+		assert_true(in_gap or on_widget, "%s: in a gap or on a widget's edge" % r)
 	# Right click: it goes back, every preview clears.
 	_mouse(_bay_ui(3), MOUSE_BUTTON_RIGHT)
 	assert_true(game.held.is_empty())
@@ -409,36 +421,123 @@ func test_every_cancel_restores_the_layout() -> void:
 	assert_eq(game.card.ids(), want, "never moved")
 
 
-func test_the_drop_slides_both_units_in_whole_pixels_and_blocks_a_new_grab() -> void:
+func test_the_chip_is_the_handle_and_the_widget_stays_put_unplugged() -> void:
+	# M78a.1 (owner): grabbing the widget starts nothing; the chip lifts alone.
 	await _boot()
 	await _ready_to_move()
 	_at("slow_motion", 0)
-	_at("booster", 1)
-	_at("anticipation", 2)
+	_at("anticipation", 1)
 	await _settle()
+	_mouse(Tower.unit_at(0) + Vector2(20, 20))
+	assert_true(game.held.is_empty(), "a press on the widget takes nothing")
+	assert_true(game.tower.lift.is_empty())
+	_mouse(Tower.unit_at(0) + Vector2(20, 20), MOUSE_BUTTON_LEFT, false)
+	assert_false(game.grab(0, Tower.unit_at(0) + Vector2(30, 10)))
+	assert_true(Tower.chip_rect(0).has_point(_bay_ui(0)))
+	_mouse(_bay_ui(0))
+	assert_false(game.held.is_empty(), "a press on the chip takes it")
+	var v := game.tower.unit_view(0)
+	assert_eq(v["widget"], Tower.unit_at(0), "the widget stays where it is")
+	assert_true(bool(v["dim"]), "unplugged: dimmed")
+	assert_eq(v["chip"], Tower.seat_at(0) + Vector2(0, -1), "only the chip rises, 1 px")
+	_move_to(_bay_ui(2) + Vector2(3.4, 1.6))
+	v = game.tower.unit_view(0)
+	assert_eq(v["widget"], Tower.unit_at(0), "still there while the chip travels")
+	assert_eq(v["chip"], (v["chip"] as Vector2).round(), "whole pixels")
+	assert_false(bool(game.tower.unit_view(1)["dim"]), "the others stay lit")
+	_mouse(_bay_ui(2) + Vector2(3.4, 1.6), MOUSE_BUTTON_RIGHT)
+	assert_false(bool(game.tower.unit_view(0)["dim"]), "cancelled: plugged in again")
+	assert_false(game.tower.busy(), "a cancel plays nothing")
+
+
+func test_the_drop_plays_the_install_on_both_bays_and_locks_the_drag_until_settled() -> void:
+	await _boot()
+	await _ready_to_move()
+	var slow := _at("slow_motion", 0)
+	var bo := _at("booster", 1, CardModule.ONE)
+	var anti := _at("anticipation", 2)
+	await _settle()
+	bo.set(&"packs", 2)
+	slow.set(&"meter", 0.4)
+	var installs := game.installs
+	var events := []
+	game.card.slotted.connect(func(i: int, id: String) -> void: events.append(["in", i, id]))
+	game.card.ejected.connect(func(i: int, id: String) -> void: events.append(["out", i, id]))
+	var fly := game.sound.count_of(&"inst_fly")
+	var seats := game.sound.count_of(&"inst_seat")
+	var seq := [slow.seq, bo.seq, anti.seq]
 	assert_false(game.tower.link_shown(0))
+	var until := Time.get_ticks_msec() + 150   # past the sounds' same-key gap (wall clock)
+	while Time.get_ticks_msec() < until:
+		await wait_process_frames(1)
 	_mouse(_bay_ui(2))
 	_move_to(_bay_ui(1) + Vector2(0, 3))
 	_mouse(_bay_ui(1) + Vector2(0, 3), MOUSE_BUTTON_LEFT, false)
 	assert_eq(game.card.ids(), ["slow_motion", "anticipation", "booster", ""] as Array[String], "they traded places")
-	assert_true(game.tower.moving(), "both units slide")
-	assert_true(game.tower.in_motion(1) and game.tower.in_motion(2))
-	var p := game.tower.slide_pos(2)
-	assert_eq(p, p.round(), "whole pixels")
-	assert_false(game.grab(0, _bay_ui(0)), "no new grab during the slide")
-	assert_false(game.tower.link_shown(0), "the jumper seats once the units rest")
-	game.tower.time_shift += int(Tower.SLIDE * 1000.0) + 20
-	await wait_process_frames(3)
-	assert_false(game.tower.moving())
-	assert_true(game.tower.link_shown(0), "pins meet")
-	assert_eq(game.tower.gap_state(0), "form1", "the jumper comes down (2 frames)")
-	assert_eq(game.sound.count_of(&"link_click"), 1, "a relay click")
-	assert_eq(game.sound.count_of(&"unit_drop"), 1)
-	game.tower.time_shift += 1000
+	assert_eq(game.tower.phase_of(1), "fly", "the dropped chip flies into its new bay")
+	assert_eq(game.tower.phase_of(2), "fly", "the other flies from its old bay")
+	assert_true(game.tower.reinstalling(1) and game.tower.reinstalling(2))
+	assert_false(game.tower.reinstalling(0))
+	assert_eq(game.tower._anims[1]["from"], Tower.seat_at(2) + (_bay_ui(1) + Vector2(0, 3) - _bay_ui(2)) + Vector2(0, -1), "from where it was dropped")
+	assert_eq(game.tower._anims[2]["from"], Tower.seat_at(1))
+	assert_false(game.grab(0, _bay_ui(0)), "no new grab mid-install")
+	_mouse(_bay_ui(0))
+	assert_true(game.held.is_empty())
 	await wait_process_frames(2)
-	assert_eq(game.tower.gap_state(0), "formed")
+	# The install's score (two landings at once are heard once: same-key bursts are rate-limited).
+	assert_eq(game.sound.count_of(&"inst_fly"), fly + 1, "the install's score")
+	game.tower.time_shift += int(Tower.FLY * 1000.0) + 10
+	await wait_process_frames(2)
+	assert_eq(game.tower.phase_of(1), "seat")
+	assert_eq(game.sound.count_of(&"inst_seat"), seats + 1, "the seat's snap")
+	assert_true(game.tower._anims[1]["seated"] and game.tower._anims[2]["seated"], "both seat")
+	assert_eq(game.installs, installs, "a landing installs nothing")
+	game.tower.time_shift += int((Tower.PANELS_AT - Tower.FLY) * 1000.0) + 20
+	await wait_process_frames(2)
+	assert_eq(game.tower.phase_of(2), "build", "the widget powers up in its new bay")
+	assert_false(game.tower.link_shown(0), "the jumper waits for both installs")
+	assert_true(game.tower.busy())
+	game.tower.time_shift += int(Tower.IN_TIME * 1000.0)
+	await wait_process_frames(3)
+	assert_false(game.tower.busy(), "settled")
+	assert_true(game.tower.link_shown(0), "then the new jumper meets")
+	assert_eq(game.tower.gap_state(0), "form1", "2 frames")
+	assert_eq(game.sound.count_of(&"link_click"), 1, "the relay click")
+	assert_eq(events, [], "no on_slot / on_eject")
+	assert_eq([slow.seq, bo.seq, anti.seq], seq, "seq kept")
+	assert_eq(int(bo.get(&"packs")), 2, "the Booster's stack kept")
+	assert_eq(game.installs, installs)
+	# Back again: the old jumper pops off at the drop, before the installs.
+	assert_true(game.grab(1, _bay_ui(1)))
+	game.drag_to(_bay_ui(2))
+	assert_true(game.drop(_bay_ui(2)))
+	assert_false(game.tower.link_shown(0))
+	assert_eq(game.tower.gap_state(0), "retract1", "the pins retract at once")
+	assert_eq(game.sound.count_of(&"link_pop"), 1)
+	game.tower.time_shift += 5000
+	await wait_process_frames(2)
+	assert_eq(game.tower.gap_state(0), "open")
 	assert_eq(game.tower.gap_state(1), "open", "two bare headers between unlinked neighbours")
 	assert_eq(game.tower.gap_state(2), "", "an empty bay: nothing")
+
+
+func test_the_swap_install_under_reduce_flashing_is_the_plain_one() -> void:
+	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = true
+	await _boot()
+	await _ready_to_move()
+	_at("slow_motion", 0)
+	_at("anticipation", 2)
+	await _settle()
+	assert_true(game.swap_units(2, 1))
+	assert_true(bool(game.tower._anims[1]["plain"]))
+	assert_eq(game.tower.phase_of(1), "fly")
+	game.tower.time_shift += int(Tower.PLAIN_FLY * 1000.0) + 10
+	await wait_process_frames(2)
+	assert_eq(game.tower.phase_of(1), "build", "the widget fades in")
+	game.tower.time_shift += int((Tower.PLAIN_TIME - Tower.PLAIN_FLY) * 1000.0) + 10
+	await wait_process_frames(3)
+	assert_false(game.tower.busy(), "0.4 s")
+	assert_eq(game.tower.gap_state(0), "formed", "the jumper appears seated")
 
 
 func test_the_armory_socket_and_the_swap_share_the_drag() -> void:

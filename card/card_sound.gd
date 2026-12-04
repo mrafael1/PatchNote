@@ -51,6 +51,7 @@ func _ready() -> void:
 	game.tower.linked.connect(func(_g: int) -> void: play(&"link_click", 0.0))
 	game.tower.unlinked.connect(func(_g: int) -> void: play(&"link_pop"))
 	game.card.moved.connect(func(_a: int, _b: int) -> void: play(&"unit_drop"))
+	game.tower.reinstalled.connect(_score)   # M78a.1: a swap's landing plays the install's score
 	play(&"run_start", 0.0)
 	_watch(true)
 
@@ -124,6 +125,12 @@ func bit_pitch() -> float:
 
 func _on_slotted(index: int, id: String) -> void:
 	play(&"chip_take")
+	_score(index, id)
+
+
+## The install's score for bay `index` (a slot's, or M78a.1 a swap's landing), beat by beat on
+## the tower's clock.
+func _score(index: int, id: String) -> void:
 	var plain := SaveGame.reduce_flashing()
 	var done := StringName("inst_done_" + CardModules.tag_of(id).to_lower())
 	if plain:
