@@ -226,9 +226,14 @@ static func sweep(id: String, s: Dictionary, u: float) -> Dictionary:
 		o["ready"] = u > 0.6
 		o["result"] = "bit_gun"
 	else:
-		o["gun"] = "pistol"
-		o["frac"] = clampf(u * 1.4, 0.0, 1.0)
-		o["evolved"] = u > 0.75
-		o["lamps"] = [false, u > 0.75, false]
-		o["reach"] = [true, true, false]
+		# M82 review: the sweep follows the state's own reach (the Evolve swap): a prototype lights
+		# only D (it boosts the dash); the gun's bar, G and the EVO plate from 1.0. No reach given
+		# (an offer, a test): the prototype's.
+		var reach: Array = s.get("reach", [true, false, false])
+		var gun_on := reach.size() > 1 and bool(reach[1])
+		o["gun"] = String(s.get("gun", "")) if String(s.get("gun", "")) != "" else "pistol"
+		o["frac"] = clampf(u * 1.4, 0.0, 1.0) if gun_on else 0.0
+		o["evolved"] = gun_on and u > 0.75
+		o["lamps"] = [u > 0.75, gun_on and u > 0.75, false]
+		o["reach"] = reach.duplicate()
 	return o

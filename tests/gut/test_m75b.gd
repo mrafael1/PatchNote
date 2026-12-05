@@ -516,3 +516,40 @@ func test_m82_oc_tower_parts_sit_on_the_mockup_grid() -> void:
 		assert_true(tb.at(jx, y).is_equal_approx(KitArt.ink()) and tb.at(jx + 1, y).is_equal_approx(KitArt.ink()), "the joint at row %d" % y)
 	for c: Color in [KitArt.ink(), KitArt.c("grey", 2), KitArt.c("grey", 4)]:
 		assert_false(tb.at(jx + 2, 5).is_equal_approx(c), "the tube from the next column, no flange")
+
+
+func _white_in(buf: KitBuf, r: Rect2i) -> int:
+	var n := 0
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if buf.at(x, y).is_equal_approx(Color.WHITE):
+				n += 1
+	return n
+
+
+func test_m82_review_the_prototype_perfboard_keeps_the_live_read_outs() -> void:
+	# The breadboard mask is the empty widget's plate: Fusion's FUSE (ready) and 2 GUNS labels were
+	# painted over with perfboard at V0.1.
+	var ready := {"guns": ["pistol", "laser"], "ok": [true, true], "ready": true, "result": "bit_gun", "need": "", "calm": true}
+	var w := KitCard.widget("fusion", ready, 0.0, 0, false)
+	assert_gt(_white_in(w, Rect2i(14, 31, 30, 7)), 10, "FUSE on the V0.1 perfboard")
+	var two := KitCard.widget("fusion", {"guns": ["pistol"], "ok": [true], "need": "2 GUNS"}, 0.0, 0, false)
+	var r3 := KitArt.c("magenta", 3)
+	var n := 0
+	for y in range(31, 38):
+		for x in range(14, 50):
+			if two.at(x, y).is_equal_approx(r3):
+				n += 1
+	assert_gt(n, 10, "2 GUNS on the V0.1 perfboard")
+
+
+func test_m82_review_the_evolve_sweep_follows_the_state() -> void:
+	# A prototype boosts the dash only (the Evolve swap): its install sweep lights D, never G or EVO.
+	var proto := KitForge.sweep("evolve", {"reach": [true, false, false]}, 1.0)
+	assert_eq(proto["lamps"], [true, false, false])
+	assert_false(bool(proto["evolved"]))
+	assert_eq(float(proto["frac"]), 0.0)
+	var one := KitForge.sweep("evolve", {"reach": [true, true, false]}, 1.0)
+	assert_eq(one["lamps"], [true, true, false])
+	assert_true(bool(one["evolved"]))
+	assert_eq(KitForge.sweep("evolve", {}, 1.0)["reach"], [true, false, false], "no reach: the prototype's")

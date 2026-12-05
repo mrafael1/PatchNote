@@ -379,11 +379,18 @@ static func _breadboard(src: KitBuf, inf: Dictionary, polished := false) -> KitB
 	var pf := perf()
 	var lo_c: Color = inf["lo"]
 	var box: Rect2i = inf["box"]
+	# M82 review: the mask is the plate of the empty widget (info renders it with no state), so a
+	# read-out the live state draws there (Fusion's FUSE / 2 GUNS and its lamps) is not plate: keep
+	# every pixel that is not one of the plate's own colours.
+	var plate := {_q(inf["base"]).to_rgba32(): true, _q(inf["hi"]).to_rgba32(): true,
+		_q(inf["mid"]).to_rgba32(): true, _q(lo_c).to_rgba32(): true}
 	for y in WH:
 		for x in WW:
 			if mask[y * WW + x] == 0:
 				continue
 			var c := src.at(x, y)
+			if not plate.has(c.to_rgba32()):
+				continue
 			if y == box.position.y:
 				g.put(x, y, b[1])
 			elif c.is_equal_approx(lo_c) and (y == box.end.y - 1 or x == box.end.x - 1):

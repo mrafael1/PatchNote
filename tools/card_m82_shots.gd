@@ -2,7 +2,7 @@ extends SceneTree
 ## M82 (v17 HUD polish, batches 1 and 2): windowed captures of every module widget by state, the
 ## Bank's in-world chip follower and the full left HUD tower in a fight. A real window at 1920x1080.
 ##
-##   godot --path . -s tools/card_m82_shots.gd -- [out_dir] [--seed=N] [--only=groups|bank|fight]
+##   godot --path . -s tools/card_m82_shots.gd -- [out_dir] [--seed=N] [--only=groups|bank|fight|states]
 ##
 ## Writes into out_dir (default res://.check/m82):
 ##   tower_g<N>_<st>_x3.png   a tower of four modules in one state, 3x (st = v01 / v10 / oc)
@@ -11,6 +11,8 @@ extends SceneTree
 ##   bank_world_<st>.png      the Bank's chip follower beside the player, 3x
 ##   fight_tower_<st>.png     the whole left HUD tower in a fight (V1.0 and overclocked), 3x
 ##   fight_<st>.png           the full screen of that fight
+##   state_<variant>_<st>_x4.png  approved states a fight seldom shows (Evolve full, Booster packs,
+##                            Shop open, Level-up blocked / waiting, Fusion ready / 2 GUNS), 4x
 ## Never opens the save (the run scene does not). A hard timer quits the tool whatever happens.
 
 const HARD_QUIT := 420.0
@@ -162,6 +164,43 @@ func _fights() -> void:
 	Input.action_release(&"shoot")
 
 
+## M82 review: the approved states a fight seldom shows, drawn straight from the kit (the widget
+## and, overclocked, its case), 4x: Evolve with its D lit (V0.1) and the full EVO plate (V1.0, OC),
+## Booster with packs (F lit), Shop OPEN, Level-up blocked and with levels waiting, Fusion ready.
+func _states() -> void:
+	var kc: GDScript = load("res://systems/skins/art/kit_card.gd")
+	var ks: GDScript = load("res://systems/skins/art/kit_states.gd")
+	var ka: GDScript = load("res://systems/skins/art/kit_art.gd")
+	var caps := [3, 5, 6]
+	var hearts := [1, 2, 3]
+	for st in 3:
+		var evo := {"gun": "pistol", "evolved": st >= 1, "frac": 1.0 if st >= 1 else 0.0, "hot": st >= 2,
+			"lamps": [true, st >= 1, st >= 2], "reach": [true, st >= 1, st >= 2]}
+		var lv := {"lv": 4, "flash": false, "cap": caps[st], "hearts": hearts[st]}
+		var variants := {
+			"evolve_full": evo,
+			"booster_packs": {"packs": 2, "fill": 0.5},
+			"shop_open": {"open": true, "bought": 2, "no": false, "sale": st >= 1, "free": st >= 2, "off": 30, "found": true},
+			"level_up_blocked": lv.merged({"xp": 1.0, "pips": 0, "blocked": true}),
+			"level_up_waiting": lv.merged({"xp": 0.4, "pips": 2, "blocked": false}),
+			"fusion_ready": {"guns": ["pistol", "laser"], "ok": [true, true], "ready": true, "result": "bit_gun", "need": "", "fused": 0, "calm": true},
+			"fusion_2guns": {"guns": ["pistol"], "ok": [true], "ready": false, "result": "", "need": "2 GUNS", "fused": 0, "calm": true},
+		}
+		for name: String in variants:
+			var id := name.get_slice("_", 0)
+			if name.begins_with("level_up"):
+				id = "level_up"
+			var img := Image.create_empty(66, 46, false, Image.FORMAT_RGBA8)
+			img.fill(ka.ink())
+			if st == 2:
+				var cs: Object = ks.oc_case(id)
+				img.blend_rect(cs.get(&"img"), Rect2i(0, 0, cs.get(&"w"), cs.get(&"h")), Vector2i.ZERO)
+			# t = 0.0: every blinking key and lamp in its lit phase.
+			var w: Object = kc.widget(id, variants[name], 0.0, st, false)
+			img.blend_rect(w.get(&"img"), Rect2i(0, 0, 64, 44), Vector2i.ONE)
+			_save(_x(img, 4), "state_%s_%s_x4" % [name, ST[st]])
+
+
 func _run() -> void:
 	var only := ""
 	for a: String in OS.get_cmdline_user_args():
@@ -180,5 +219,7 @@ func _run() -> void:
 		await _bank()
 	if only == "" or only == "fight":
 		await _fights()
+	if only == "" or only == "states":
+		_states()
 	print("[m82_shots] done")
 	quit(0)
