@@ -315,6 +315,13 @@ func test_the_offer_line_and_the_route_footer() -> void:
 
 
 func test_the_evolve_breadboard_keeps_its_d_readable() -> void:
-	var inf := KitStates.info("evolve")
-	var mask: PackedByteArray = inf["mask"]
-	assert_eq(mask[34 * KitStates.WW + 30], 1, "the D's counter is board, not the 1.0 plate's colour")
+	# M82 (v17): the letters sit in their own D G M cells (not on the plate), so the breadboard
+	# leaves the whole row as 1.0 draws it.
+	var s := {"gun": "pistol", "lamps": [true, false, false], "reach": [true, false, false]}
+	var one := KitCard.widget("evolve", s, 0.0, 1)
+	var proto := KitCard.widget("evolve", s, 0.0, 0)
+	for y in range(29, 41):
+		for x in range(3, 61):
+			assert_eq(proto.at(x, y), one.at(x, y), "the D G M row at %d,%d untouched" % [x, y])
+			if proto.at(x, y) != one.at(x, y):
+				return

@@ -65,8 +65,11 @@ static func _plate(g: KitBuf, x: int, y: int, w: int, h: int, r: Array) -> void:
 	_plate_c(g, x, y, w, h, r[2], r[4], r[1], r[3])
 
 
-static func _lcd(g: KitBuf, x: int, y: int, w: int, h: int) -> void:
-	g.rect(x, y, w, h, KitArt.ink()).rect(x + 1, y + 1, w - 2, h - 2, KitArt.c("ink", 1)).rect(x + 1, y + 1, w - 2, 1, KitArt.c("ink", 0))
+## `flat` (M82): no shade row under the top ink.
+static func _lcd(g: KitBuf, x: int, y: int, w: int, h: int, flat := false) -> void:
+	g.rect(x, y, w, h, KitArt.ink()).rect(x + 1, y + 1, w - 2, h - 2, KitArt.c("ink", 1))
+	if not flat:
+		g.rect(x + 1, y + 1, w - 2, 1, KitArt.c("ink", 0))
 
 
 ## Letter rows at `s` px a cell.
@@ -123,15 +126,21 @@ static func big_pack(g: KitBuf, x: int, y: int) -> void:
 
 
 ## A reel symbol at `s` px a cell (9 x 9 cells): 0 coin, 1 seven, 2 gem, 3 heart, 4 skull.
-static func sym(g: KitBuf, k: int, x: int, y: int, s := 1) -> void:
+## M82 (v17 Lucky 7): `jackpot` draws the seven as the overclocked jackpot (the red body, its core
+## lit lemon, one white specular pixel).
+static func sym(g: KitBuf, k: int, x: int, y: int, s := 1, jackpot := false) -> void:
 	match posmod(k, 5):
 		0:
 			var gd := KitArt.ramp("gold")
 			_grid_s(g, ["..ooooo..", ".oXXXXXo.", "oXwwXoXXo", "oXXXXoXXo", "oXXXXoXXo", "oXXXXoXXo", "oXXXXoXXo", ".oXXXXXo.", "..ooooo.."],
 					{"o": gd[1], "X": gd[3], "w": gd[4]}, x, y, s)
 		1:
-			_grid_s(g, [".XXXXXXX.", ".XhhhhhX.", ".XXXXXhX.", ".....XhX.", "....XhX..", "...XhX...", "..XhX....", "..XhX....", "..XXX...."],
-					{"X": KitArt.c("red", 2), "h": KitArt.c("red", 3)}, x, y, s)
+			if jackpot:
+				_grid_s(g, [".XXXXXXX.", ".XwhhhhX.", ".XXXXXhX.", ".....XhX.", "....XhX..", "...XhX...", "..XhX....", "..XhX....", "..XXX...."],
+						{"X": KitArt.c("red", 2), "h": KitArt.c("gold", 3), "w": Color.WHITE}, x, y, s)
+			else:
+				_grid_s(g, [".XXXXXXX.", ".XhhhhhX.", ".XXXXXhX.", ".....XhX.", "....XhX..", "...XhX...", "..XhX....", "..XhX....", "..XXX...."],
+						{"X": KitArt.c("red", 2), "h": KitArt.c("red", 3)}, x, y, s)
 		2:
 			var m := KitArt.ramp("mint")
 			_grid_s(g, ["....m....", "...mMm...", "..mMWMm..", ".mMWMMMm.", "mMMMMMMMd", ".mMMMMMd.", "..mMMMd..", "...mMd...", "....d...."],
@@ -140,6 +149,29 @@ static func sym(g: KitBuf, k: int, x: int, y: int, s := 1) -> void:
 			heart_icon(g, x + s, y + 2 * s, s)
 		_:
 			_grid_s(g, SKULL, {"W": KitArt.c("ink", 2), "k": KitArt.c("bone", 4)}, x, y + s, s)
+
+
+## M82 (v17): the coin family (an odd size, so a true centre column): a corner-cut dark-orange
+## outline, a lemon rim on the top left, a white specular, the stamped centre, an orange shade.
+const COIN7 := [".kkkkk.", "kHWYYMk", "kHYOYMk", "kYYOYOk", "kYYOYOk", "kMYYOOk", ".kkkkk."]
+const COIN5 := [".kkk.", "kWYYk", "kYMOk", "kYYOk", ".kkk."]
+static func coin(g: KitBuf, size: int, x: int, y: int) -> void:
+	var gd := KitArt.ramp("gold")
+	g.grid(COIN5 if size <= 5 else COIN7, {"k": gd[0], "W": Color.WHITE, "H": gd[4], "Y": gd[3], "M": gd[2], "O": gd[1]}, x, y)
+
+
+## M82: 3 x 5 digits (the smallest readable numerals: the Shop's price tag).
+const DIGITS3 := {"0": "####.##.##.####", "1": ".#.##..#..#.###", "2": "###..#####..###", "3": "###..####..####",
+	"4": "#.##.####..#..#", "5": "####..###..####", "6": "####..####.####", "7": "###..#..#..#..#",
+	"8": "####.#####.####", "9": "####.####..####"}
+static func digits3(g: KitBuf, txt: String, x: int, y: int, col: Color) -> int:
+	for ch in txt:
+		var m: String = DIGITS3.get(ch, "")
+		for i in m.length():
+			if m[i] == "#":
+				g.put(x + i % 3, y + i / 3, col)
+		x += 4
+	return txt.length() * 4 - 1
 
 
 # --- chips -------------------------------------------------------------------------------------
@@ -395,6 +427,9 @@ const BAY_PAD := Vector2i(3, 11)   ## where the bay's corner sits in bay_with_ch
 ## M74c: `state` is the module's (0 the breadboard, 1 today's widget, 2 liquid-cooled: KitStates);
 ## `anim` false (reduce_flashing): the overclock's scan line stays off.
 static func widget(id: String, s: Dictionary, t: float, state := 1, anim := true) -> KitBuf:
+	if id in KitStates.BY_LEVEL and not s.has("level"):
+		s = s.duplicate()
+		s["level"] = state   # M82: a widget drawn per state (Lucky 7) follows the state asked for
 	var g := _widget_1(id, s, t)
 	if state != 1:
 		g = KitStates.dress(id, g, s, t, state, anim)
@@ -434,7 +469,56 @@ static func _widget_1(id: String, s: Dictionary, t: float) -> KitBuf:
 				KitForge.widget(g, id, s, t)   # M77
 			else:
 				_plate(g, 0, 0, WW, WH, KitArt.ramp("grey"))
+	_margin_fix(g, id)
 	return g
+
+
+## M82 (v17 spacing grid, margin_audit.md section 3): content that touched the 1 px inset ring (the
+## overclocked widget's tube sits right outside it) moves into the content box x 3..60, y 3..40.
+## Ported move for move from the mockup's MFIX table; Anticipation's radar, Crates' reel and the
+## Bank's cells are redrawn smaller where they are drawn.
+static func _margin_fix(g: KitBuf, id: String) -> void:
+	match id:
+		"anticipation":
+			var bs := KitArt.c("bone", 2)
+			_mv(g, 45, 4, 15, 35, 0, -1, bs)   # the alarm column up 1 (y 3..37)
+			_mv(g, 44, 39, 3, 3, 0, -1, bs)    # screws to row 38
+			_mv(g, 58, 39, 3, 3, 0, -1, bs)
+		"auto_fire":
+			var bs := KitArt.c("cyan", 0)
+			_mv(g, 58, 4, 4, 4, -1, 0, bs)     # corner lamps x 57..60
+			_mv(g, 58, 36, 4, 4, -1, 0, bs)
+		"champion":
+			g.rect(17, 2, 4, 1, KitArt.c("red", 2))   # the hanger starts on row 3
+		"crates":
+			var bs := KitArt.c("gold", 2)
+			_mv(g, 42, 37, 3, 3, 0, 1, bs)     # screws to row 38
+			_mv(g, 58, 37, 3, 3, 0, 1, bs)
+		"swarm":
+			var bs := KitArt.c("red", 0)
+			_mv(g, 50, 4, 12, 19, -1, 0, bs)   # the counter x 49..60
+			_mv(g, 58, 37, 3, 3, 0, 1, bs)     # the screw to row 38
+		"level_up":
+			var bs := KitArt.c("grey", 1)
+			g.rect(2, 3, 1, 13, bs).rect(61, 3, 1, 13, bs)   # the brackets 2 px, off the ring
+			_mv(g, 47, 19, 9, 23, 0, -1, bs)   # pip cells at y 18 / 26 / 34
+		"gold":
+			var bs := KitArt.c("red", 2)
+			g.rect(2, 2, 1, 4, bs).rect(61, 2, 1, 4, bs)     # the marquee x 3..60
+			g.rect(1, 20, 1, 4, KitArt.c("red", 3)).rect(2, 20, 1, 4, bs)   # the window's arrows off the bevel
+			_mv(g, 47, 8, 15, 32, -1, 0, bs)   # the hopper x 46..60
+			_mv(g, 2, 2, 60, 38, 0, 1, bs)     # everything down 1: y 3..40
+		"timer":
+			var bs := KitArt.c("bone", 2)
+			g.rect(59, 36, 2, 2, bs)           # the stray 2 x 2
+			_mv(g, 4, 35, 54, 5, 1, 0, bs)     # 11 cells x 5..58: 2 | 54 | 2
+
+
+## Moves a block of a widget by (dx, dy), its old place filled with `fill` (the plate).
+static func _mv(g: KitBuf, x: int, y: int, w: int, h: int, dx: int, dy: int, fill: Color) -> void:
+	var t := g.img.get_region(Rect2i(x, y, w, h))
+	g.rect(x, y, w, h, fill)
+	g.img.blend_rect(t, Rect2i(0, 0, w, h), Vector2i(x + dx, y + dy))
 
 
 ## The widget powered down (an eject, the swap's "lose"): dimmed, with a red dashed edge if lost.
@@ -458,7 +542,7 @@ static func _infinite_ammo(g: KitBuf, s: Dictionary, t: float) -> void:
 	var gd := KitArt.ramp("gold")
 	var k := KitArt.ink()
 	var fire := bool(s.get("fire", false))
-	_plate_c(g, 0, 0, WW, WH, cy[0], cy[2], k, cy[1])
+	_plate_c(g, 0, 0, WW, WH, cy[0], cy[2], KitArt.plate_lo(cy), cy[1])
 	g.rect(3, 3, 58, 30, k)
 	var win := KitBuf.new(56, 28)
 	win.rect(0, 0, 56, 28, KitArt.c("ink", 1)).rect(0, 0, 56, 1, KitArt.c("ink", 0))
@@ -482,23 +566,113 @@ static func _infinite_ammo(g: KitBuf, s: Dictionary, t: float) -> void:
 	KitTower._led(g, 56, 36, KitArt.ramp("lime"), not bool(s.get("slow", false)))
 
 
-## M74. LUCKY 7: a simple lucky-seven plate. s: blink (it just improved a draw: the rim and two
-## sparks blink once). No counter.
+## M74. LUCKY 7. s: blink (it just improved a draw: the window's rim blinks once), level (the
+## module's state). M82 (v17 HUD polish): each tier shows its rule. PROTOTYPE (rolls twice, keeps
+## the best): one reel with the big seven, the strip's coin and skull peeking above and below, an
+## "x2" plate and a coin slot. 1.0 (never the skull): three reels in a cabinet, the payline with
+## its pins, the "x2" badge and the struck-out skull, the lever. OVERCLOCKED (always the jackpot):
+## 7 7 7 on the line (the jackpot seven), the payline white, a gold knob.
+const SKULL5 := [".###.", "#####", "#.#.#", "#####", ".#.#."]
+const X3 := ["#.#", ".#.", "#.#"]
+
+
 static func _lucky_7(g: KitBuf, s: Dictionary, t: float) -> void:
 	var gd := KitArt.ramp("gold")
+	var rd := KitArt.ramp("red")
+	var bn := KitArt.ramp("bone")
 	var k := KitArt.ink()
+	var lv := int(s.get("level", 1))
 	var on := bool(s.get("blink", false)) and floori(t * 10) % 2 == 0
 	_plate(g, 0, 0, WW, WH, gd)
-	g.rect(14, 4, 36, 36, k).rect(15, 5, 34, 34, KitArt.c("bone", 4)).rect(15, 5, 34, 2, KitArt.c("bone", 3)).rect(15, 37, 34, 2, KitArt.c("bone", 2))
-	sym(g, 1, 19, 8, 3)
+	if lv <= 0:
+		# One reel x 21..42, the seven at 2x; the strip's neighbours peek 2 px, faded.
+		g.rect(21, 4, 22, 36, k)
+		_reel_shade(g, 22, 41, 5, 38)
+		_clip_blit(g, _sym_buf(0, 2, bn[3]), 23, -7, Rect2i(22, 5, 20, 34))
+		_clip_blit(g, _sym_buf(4, 2, bn[3]), 23, 31, Rect2i(22, 5, 20, 34))
+		g.blit(_sym_buf(1, 2), 23, 13)
+		if on:
+			_rim(g, 21, 4, 22, 36)
+		# The "x2" plate (left bay) and the coin slot (right bay), 1 | 16 | 1 each.
+		for px: int in [4, 44]:
+			g.rect(px, 16, 16, 11, k).rect(px + 1, 17, 14, 9, bn[3]).rect(px + 1, 17, 14, 1, bn[4]).rect(px + 1, 25, 14, 1, bn[2])
+		g.grid(X3, {"#": KitArt.c("ink", 2)}, 8, 21)
+		digits3(g, "2", 13, 19, KitArt.c("ink", 2))
+		g.grid([".kkkk.", "kHWYYk", "kYYYOk"], {"k": gd[0], "H": gd[4], "W": Color.WHITE, "Y": gd[3], "O": gd[2]}, 49, 18)
+		g.rect(47, 21, 10, 3, k).rect(48, 22, 8, 1, KitArt.c("ink", 1)).rect(49, 22, 6, 1, gd[1]).rect(47, 24, 10, 1, bn[4])
+		return
+	# Three reels 11 wide sharing 1 px ink dividers: the window x 13..49, y 4..39.
+	g.rect(13, 4, 37, 36, k)
+	var oc := lv >= 2
+	var rx: Array[int] = [14, 26, 38]
+	var top: Array = [2, 3, 2] if oc else [3, 0, 1]
+	var mid: Array = [1, 1, 1] if oc else [0, 1, 2]
+	var bot: Array = [3, 2, 3] if oc else [2, 3, 0]
+	var fade: Color = (bn[2] as Color).lerp(bn[3], 0.3)
+	for i in 3:
+		_reel_shade(g, rx[i], rx[i] + 10, 5, 38)
+		_clip_blit(g, _sym_buf(top[i], 1, fade, false, 0.45), rx[i] + 1, 6, Rect2i(rx[i], 5, 11, 34))
+		_clip_blit(g, _sym_buf(bot[i], 1, fade, false, 0.45), rx[i] + 1, 29, Rect2i(rx[i], 5, 11, 34))
+		# The payline symbol and its 1 px drop shadow.
+		var sb := _sym_buf(mid[i], 1, null, oc)
+		g.blit(sb.mapped(func(_c: Color, _x: int, _y: int) -> Color: return bn[2]), rx[i] + 1, 18)
+		g.blit(sb, rx[i] + 1, 17)
 	if on:
-		g.rect(15, 5, 34, 2, Color.WHITE).rect(15, 37, 34, 2, Color.WHITE).rect(15, 5, 2, 34, Color.WHITE).rect(47, 5, 2, 34, Color.WHITE)
-		for q: Array in [[7, 12], [56, 30]]:
-			g.rect(int(q[0]) - 2, int(q[1]), 5, 1, Color.WHITE).rect(int(q[0]), int(q[1]) - 2, 1, 5, Color.WHITE)
-	screw(g, 4, 5)
-	screw(g, 4, 36)
-	screw(g, 57, 5)
-	screw(g, 57, 36)
+		_rim(g, 13, 4, 37, 36)
+	# The payline (row 21): ticks at each reel's edges and the pins outside.
+	var pl: Color = Color.WHITE if oc else rd[3]
+	for i in 3:
+		g.put(rx[i], 21, pl).put(rx[i] + 10, 21, pl)
+	g.rect(10, 20, 1, 3, pl).put(11, 21, pl).rect(52, 20, 1, 3, pl).put(51, 21, pl)
+	# The rules so far, badges sharing the window's ink column (x 3..13): "x2", the skull struck out.
+	g.rect(3, 6, 11, 11, k).rect(4, 7, 9, 9, bn[3]).rect(4, 7, 9, 1, bn[4]).rect(4, 15, 9, 1, bn[2])
+	g.grid(X3, {"#": KitArt.c("ink", 2)}, 5, 11)
+	digits3(g, "2", 9, 9, KitArt.c("ink", 2))
+	g.rect(3, 26, 11, 11, k).rect(4, 27, 9, 9, KitArt.c("ink", 1))
+	g.grid(SKULL5, {"#": bn[3]}, 6, 29)
+	for i in 7:
+		g.put(5 + i, 34 - i, rd[3])
+	# The lever (x 55..60, y 6..36 like the badges).
+	var knob: Color = gd[3] if oc else rd[2]
+	var knob_lo: Color = gd[1] if oc else rd[1]
+	g.rect(55, 6, 6, 6, k).rect(56, 7, 4, 4, knob).rect(56, 10, 4, 1, knob_lo).put(56, 7, Color.WHITE)
+	g.put(55, 6, gd[2]).put(60, 6, gd[2]).put(55, 11, gd[2]).put(60, 11, gd[2])
+	g.rect(57, 12, 2, 20, k).rect(57, 12, 1, 20, KitArt.c("grey", 3))
+	g.rect(55, 32, 6, 5, k).rect(56, 33, 4, 3, KitArt.c("grey", 3)).rect(56, 35, 4, 1, KitArt.c("grey", 1))
+
+
+## A reel's face as a cylinder: darker rows at its top and bottom.
+static func _reel_shade(g: KitBuf, x0: int, x1: int, y0: int, y1: int) -> void:
+	var bn := KitArt.ramp("bone")
+	for y in range(y0, y1 + 1):
+		var d := mini(y - y0, y1 - y)
+		g.rect(x0, y, x1 - x0 + 1, 1, bn[2] if d < 2 else (bn[3] if d < 4 else bn[4]))
+
+
+## A reel symbol in its own buffer; `dim` fades it toward the reel (55 %, then `more` again).
+static func _sym_buf(kind: int, s: int, dim: Variant = null, jackpot := false, more := 0.0) -> KitBuf:
+	var b := KitBuf.new(9 * s, 9 * s)
+	sym(b, kind, 0, 0, s, jackpot)
+	if dim == null:
+		return b
+	var d: Color = dim
+	return b.mapped(func(c: Color, _x: int, _y: int) -> Color:
+		var o := c.lerp(d, 0.55)
+		return o.lerp(d, more) if more > 0.0 else o)
+
+
+## `src` laid at (x, y), only inside `clip`.
+static func _clip_blit(g: KitBuf, src: KitBuf, x: int, y: int, clip: Rect2i) -> void:
+	for j in src.h:
+		for i in src.w:
+			var c := src.at(i, j)
+			if c.a > 0.0 and clip.has_point(Vector2i(x + i, y + j)):
+				g.put(x + i, y + j, c)
+
+
+## The blink: the window's ink rim turns white for a frame.
+static func _rim(g: KitBuf, x: int, y: int, w: int, h: int) -> void:
+	g.rect(x, y, w, 1, Color.WHITE).rect(x, y + h - 1, w, 1, Color.WHITE).rect(x, y, 1, h, Color.WHITE).rect(x + w - 1, y, 1, h, Color.WHITE)
 
 
 ## BOOSTER: a brass pack dispenser. s: packs (waiting), fill (0..1 toward the next).
@@ -582,7 +756,7 @@ static func _time_reload(g: KitBuf, s: Dictionary, t: float) -> void:
 	var k := KitArt.ink()
 	var am := int(s.get("ammo", 0))
 	var hot := int(s.get("hot", 0))
-	_plate_c(g, 0, 0, WW, WH, cy[0], cy[2], k, cy[1])
+	_plate_c(g, 0, 0, WW, WH, cy[0], cy[2], KitArt.plate_lo(cy), cy[1])
 	for i in 6:
 		var live := i < am
 		var is_hot := live and i >= am - hot
@@ -621,7 +795,7 @@ static func _slow_motion(g: KitBuf, s: Dictionary, t: float) -> void:
 	var hx := 4
 	var hy := 3
 	var mid := hx + 12
-	_plate_c(g, 0, 0, WW, WH, v[0], v[2], k, v[1])
+	_plate_c(g, 0, 0, WW, WH, v[0], v[2], KitArt.plate_lo(v), v[1])
 	for i in 32:
 		g.rect(mid - _hourglass_w(i) - 1, hy + 3 + i, _hourglass_w(i) * 2 + 2, 1, k)
 	for i in 32:
@@ -712,7 +886,8 @@ static func _anticipation(g: KitBuf, s: Dictionary, t: float) -> void:
 	var cx := 22
 	var cy := 22
 	_plate(g, 0, 0, WW, WH, KitArt.ramp("bone"))
-	g.disc_i(cx, cy, 19, k).disc_i(cx, cy, 18, KitArt.c("grey", 1)).disc_i(cx, cy - 1, 17, KitArt.c("grey", 2)).disc_i(cx, cy, 16, k).disc_i(cx, cy, 15, v[0])
+	# M82 (v17): r18 (y 4..40, was r19 down to the inset ring): a 1 px bezel less.
+	g.disc_i(cx, cy, 18, k).disc_i(cx, cy, 17, KitArt.c("grey", 1)).disc_i(cx, cy - 1, 16, KitArt.c("grey", 2)).disc_i(cx, cy, 16, k).disc_i(cx, cy, 15, v[0])
 	for i in 24:
 		var a := i * PI / 12.0
 		g.rect(roundi(cx + cos(a) * 9), roundi(cy + sin(a) * 9), 1, 1, v[1])

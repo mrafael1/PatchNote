@@ -111,7 +111,7 @@ static func _auto_fire(g: KitBuf, s: Dictionary, t: float) -> void:
 	var on := not bool(s.get("off", false))
 	var cx := 18
 	var c2 := 18
-	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, cy[0], cy[2], k, cy[1])
+	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, cy[0], cy[2], KitArt.plate_lo(cy), cy[1])
 	g.disc_i(cx, c2, 13, k).disc_i(cx, c2, 12, cy[2] if on else cy[1]).disc_i(cx, c2, 11, cy[3] if on else cy[1]).disc_i(cx, c2, 9, k).disc_i(cx, c2, 8, KitArt.c("ink", 0))
 	g.rect(cx - 14, c2, 29, 1, k).rect(cx, c2 - 14, 1, 29, k)
 	g.rect(cx - 14, c2, 7, 1, cy[4]).rect(cx + 8, c2, 7, 1, cy[4]).rect(cx, c2 - 14, 1, 7, cy[4]).rect(cx, c2 + 8, 1, 7, cy[4])
@@ -147,7 +147,7 @@ static func _teleport(g: KitBuf, s: Dictionary, t: float) -> void:
 	var n := int(s.get("charges", 3))
 	var side := int(s.get("side", 0)) % 2
 	var ph := floori(t * 6) % 7
-	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, l[0], l[2], k, l[1])
+	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, l[0], l[2], KitArt.plate_lo(l), l[1])
 	g.rect(3, 3, 58, 28, k).rect(4, 4, 56, 26, KitArt.c("ink", 1)).rect(4, 4, 56, 1, KitArt.c("ink", 0))
 	for q in 2:
 		var cx := 15 if q == 0 else 48
@@ -208,12 +208,13 @@ static func _crates(g: KitBuf, s: Dictionary, t: float) -> void:
 	# The finder dial.
 	var dx := 51
 	var dy := 14
-	g.disc_i(dx, dy, 10, k).disc_i(dx, dy, 9, gd[4]).disc_i(dx, dy, 8, b[4]).disc_i(dx, dy, 7, b[3])
+	# M82 (v17): the dial 19 px (x 42..60), 1 px off the bevel.
+	g.disc_i(dx, dy, 9, k).disc_i(dx, dy, 8, gd[4]).disc_i(dx, dy, 7, b[4]).disc_i(dx, dy, 6, b[3])
 	for i in 8:
 		g.rect(roundi(dx + cos(i * PI / 4.0) * 7), roundi(dy + sin(i * PI / 4.0) * 7), 1, 1, k)
 	if s.has("ang"):
 		var a := float(s["ang"]) + sin(t * 5.0) * 0.12
-		g.line(dx, dy, dx + cos(a) * 7, dy + sin(a) * 7, KitArt.c("red", 2)).line(dx, dy, dx - cos(a) * 4, dy - sin(a) * 4, KitArt.c("ink", 2))
+		g.line(dx, dy, dx + cos(a) * 6, dy + sin(a) * 6, KitArt.c("red", 2)).line(dx, dy, dx - cos(a) * 4, dy - sin(a) * 4, KitArt.c("ink", 2))
 	g.rect(dx - 1, dy - 1, 3, 3, k).rect(dx, dy, 1, 1, gd[3])
 	for i in 3:
 		g.rect(43 + i * 6, 28, 5, 5, k).rect(44 + i * 6, 29, 3, 3, gd[3] if i < n else KitArt.c("ink", 2))
@@ -246,7 +247,7 @@ static func _swarm(g: KitBuf, s: Dictionary, t: float) -> void:
 	var k := KitArt.ink()
 	var n := clampi(int(s.get("n", 0)), 0, 20)
 	var extra := clampi(int(s.get("extra", 0)), 0, 9)
-	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, m[0], m[2], k, m[1])
+	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, m[0], m[2], KitArt.plate_lo(m), m[1])
 	g.rect(3, 3, 40, 38, k).rect(4, 4, 38, 36, KitArt.c("ink", 1)).rect(4, 4, 38, 1, KitArt.c("ink", 0))
 	for i in 20:
 		var on := i < n
@@ -309,20 +310,31 @@ static func _locked_room(g: KitBuf, s: Dictionary, t: float) -> void:
 	else:
 		for i in 5:
 			g.rect(dx + 3 + i * 6, dy + 4, 2, 3, rd[1])
-		KitProps.chevron(g, dx + 16, dy + 14, 0, mt[4], 2)
-		KitProps.chevron(g, dx + 16, dy + 24, 0, mt[2], 2)
-	g.disc_i(50, 11, 7, k).disc_i(50, 11, 6, mt[2] if open else rd[2]).disc_i(50, 10, 4, mt[3] if open else rd[3]).rect(47, 7, 2, 2, Color.WHITE)
-	# The prize: the cache (lit while one waits here) and how many were opened.
-	g.rect(40, 23, 10, 10, k)
-	cache_icon(g, 41, 24)
+		# M82 (v17): on the door's centre line: x 13..26 (9 | 14 | 9 in the door's x 4..35) and the
+		# pair y 15..32 (4 | 18 | 4 in the clear wall under the bar stubs).
+		KitProps.chevron(g, dx + 15, dy + 13, 0, mt[4], 2)
+		KitProps.chevron(g, dx + 15, dy + 23, 0, mt[2], 2)
+	# M82: the right column x 40..60 (3 px after the door, on the content edge): the lamp y 3..17,
+	# the cache and the counter y 23..32, screws on row 38 under the boxes' edges.
+	g.disc_i(50, 10, 7, k).disc_i(50, 10, 6, mt[2] if open else rd[2]).disc_i(50, 9, 4, mt[3] if open else rd[3]).rect(47, 6, 2, 2, Color.WHITE)
+	# The prize: the cache (lit while one waits here; a 6 x 6 chest, 1 | 6 | 1 in its box) and how
+	# many were opened.
+	g.rect(40, 23, 10, 10, k).rect(41, 24, 8, 8, KitArt.c("ink", 1))
+	cache_icon6(g, 42, 25)
 	if not bool(s.get("cache", false)):
 		g.tint(41, 24, 8, 8, KitArt.alpha(KitArt.c("ink", 0), 0.6))
 	elif floori(t * 4) % 4 == 0:
-		g.rect(41, 24, 8, 1, Color.WHITE)
+		g.rect(42, 25, 6, 1, Color.WHITE)
 	g.rect(51, 23, 10, 10, k).rect(52, 24, 8, 8, KitArt.c("ink", 1))
 	KitArt.seg(g, 53, 25, str(int(s.get("n", 0)) % 10), gd[4], 6, 6, 1)
-	KitCard.screw(g, 40, 37)
-	KitCard.screw(g, 57, 37)
+	KitCard.screw(g, 40, 38)
+	KitCard.screw(g, 58, 38)
+
+
+## M82: the chest redrawn 6 x 6 so it centres in the Locked room's cache box.
+const CACHE6 := ["GGGGGG", "gcCCcg", "GGwwGG", "gcwwcg", "gcCCcg", "gggggg"]
+static func cache_icon6(g: KitBuf, x: int, y: int) -> void:
+	g.grid(CACHE6, {"G": KitArt.c("gold", 3), "g": KitArt.c("gold", 2), "c": KitArt.c("cyan", 2), "C": KitArt.c("cyan", 3), "w": Color.WHITE}, x, y)
 
 
 static func cache_icon(g: KitBuf, x: int, y: int) -> void:

@@ -153,5 +153,8 @@ func widget_state() -> Dictionary:
 	var w := lo.current()
 	# M77c: no rank to wait for: the bar is full (the EVO plate) once the gun in hand evolved.
 	var frac := 1.0 if CardGuns.evolved(w) else 0.0
+	# M82 (v17): the widget's row reads D G M (the dash, the gun, a module); `reach` the cells this
+	# state reaches.
 	return {"gun": String(w.def.id) if w != null else "", "evolved": CardGuns.evolved(w), "frac": frac,
-		"lamps": [CardGuns.evolved(w), dash_evolved(), evolved_module != ""], "open": state + 1}
+		"lamps": [dash_evolved(), CardGuns.evolved(w), evolved_module != ""],
+		"reach": [state >= ONE, true, state >= OVERCLOCKED], "hot": state >= OVERCLOCKED}

@@ -5,7 +5,8 @@ extends GutTest
 ## tubes flow, and under reduce_flashing they and the scan line stand still.
 
 ## The 1.0 widgets of every module (two sweep states each), as drawn before M74c.
-const DIGEST_1_0 := "23d86d9fc16e55473524cf59edcf0b18e588202a645acfa701fad678fc68235c"
+## M82 (v17 HUD polish): re-pinned: the dark plates' bevel, the margin fixes, Locked room and Lucky 7.
+const DIGEST_1_0 := "40858ddabf4171bb883de0045794efe759f68515218b3b8965d212b051483ea9"
 ## M75: the digest covers the fifteen modules it was taken of (the six new ones are M75's).
 const M74_IDS: Array[String] = ["anticipation", "auto_fire", "booster", "champion", "crates", "gold", "infinite_ammo", "level_up",
 	"locked_room", "lucky_7", "slow_motion", "swarm", "teleport", "time_reload", "timer"]
@@ -102,7 +103,7 @@ func test_the_overclocked_unit_fits_its_place() -> void:
 	var at := KitStates.WIRES_AT
 	var size := KitStates.WIRES_SIZE
 	assert_lte(at.y + size.y, KitTower.bay_rect(0).position.y - KitTower.unit_y(0), "nothing over the bay")
-	assert_lte(at.x + size.x, 94, "nothing over the rail")
+	assert_lte(at.x + size.x, KitTower.bay_rect(0).end.x, "nothing past the bay's right edge (M82: the unit moved 1 px right)")
 	var top := 0
 	var tb := KitStates.tubes("timer", 0)
 	for y in 2:

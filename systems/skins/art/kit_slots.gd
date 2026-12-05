@@ -16,8 +16,8 @@ extends RefCounted
 ## Presentation only: every function takes plain values and returns pixels.
 
 const GAP_H := 13
-const GAP_X := 27            ## the coupler's left (tower art px): x 27..38, centred on widget x 33
-const CONDUIT_X := 29        ## the conduit's left: x 29..37
+const GAP_X := KitTower.UX + 26   ## the coupler's left (tower art px): x 28..39, centred on the widget (M82: +1 with the unit)
+const CONDUIT_X := KitTower.UX + 28   ## the conduit's left: x 30..38
 const PINS: Array[int] = [2, 4, 7, 9]   ## the 4 pin columns, coupler-local (two each side of the LED)
 const FOLD: Array[String] = ["kLLLLL", ".kLLLl", "..kLLl", "...kLl", "....kl", ".....k"]
 const FOLD_AT := Vector2i(57, 1)        ## the fold's top-left on the widget (its top-right corner)

@@ -19,10 +19,14 @@ const WW := 64
 const WH := 44
 ## Where the wires / tubes buffer sits from a unit's top-left (tower art px) and its size: it
 ## covers the board between the widget and the bay (the 1.0 traces), nothing else.
-const WIRES_AT := Vector2i(60, 0)
+const WIRES_AT := Vector2i(KitTower.UX + 59, 0)
+## The tower x the jumpers' and tubes' points are written for (a unit at x 1): their buffer-local x
+## is a point's x minus this, so they follow the unit (M82: it moved 1 px right).
+const WIRES_X0 := 60
 const WIRES_SIZE := Vector2i(34, 16)
-## The overclocked case (ink ring and shadow) round the 64 x 44 widget: from mount - (1, 1).
-const CASE_SIZE := Vector2i(WW + 3, WH + 3)
+## The overclocked case round the 64 x 44 widget, from mount - (1, 1). M82 (v17): the tube's ink
+## casing, one px all round (the drop shadow is gone, so it never touches the bay).
+const CASE_SIZE := Vector2i(WW + 2, WH + 2)
 ## The module's own colour: its tubes, its screens' tint and its overclocked chip's casing. The
 ## tag's colour, except the LOOT modules (gold tag: the owner wants no new gold), which take
 ## their widget's own accent (Booster its pink packs, Lucky 7 its red seven, Crates its wood).
@@ -36,7 +40,7 @@ const COLOUR := {
 	"fusion": "magenta", "evolve": "lime",   # M77
 }
 ## Each widget's plate: its ramp and how it is drawn ("p": KitCard._plate, base 2 / hi 4 / mid 3
-## / lo 1; "c": _plate_c(r0, r2, ink, r1); "g": Level-up's grey plate, base 1 / hi 3 / mid 2 / lo 0).
+## / lo 1; "c": _plate_c(r0, r2, KitArt.plate_lo, r1) (M82: was ink); "g": Level-up's grey plate, base 1 / hi 3 / mid 2 / lo 0).
 const PLATES := {
 	"booster": ["gold", "p"], "lucky_7": ["gold", "p"], "crates": ["gold", "p"],
 	"gold": ["red", "p"], "champion": ["red", "p"],
@@ -53,8 +57,8 @@ const STYLE := {"p": [2, 4, 3, 1, 4, 1], "c": [0, 2, 1, -1, 3, 1], "g": [1, 3, 2
 ## Key caps the overclock never touches (widget px).
 const KEYS := {"time_reload": [Rect2i(50, 3, 9, 12)], "slow_motion": [Rect2i(47, 4, 9, 12)], "booster": [Rect2i(51, 20, 9, 12)],
 	"flask": [Rect2i(50, 4, 9, 12)]}
-## The ramps a read-out runs one notch hotter in.
-const HOT: Array[String] = ["red", "gold", "orange", "mint", "violet", "magenta", "cyan", "lime"]
+## M82 (v17): widgets whose layout changes with the module's state (s.level).
+const BY_LEVEL: Array[String] = ["lucky_7"]
 ## The mockup's own breadboards.
 const HAND_MADE: Array[String] = ["auto_fire", "booster", "slow_motion", "time_reload"]
 const ARROWS := ["..X..X", ".XX.XX", "XXXXXX", ".XX.XX", "..X..X"]
@@ -72,6 +76,35 @@ static func ramp(id: String, tag := "") -> Array:
 	return KitArt.ramp(colour(id, tag))
 
 
+## M82 (v17): the tube colour (the overclocked widget's tube, the pipe's tubes, the 1.0 traces):
+## the module colour, but gold where it would vanish on its own plate (Shop, Path, Gold, Champion)
+## or read as an alarm (red on a bone plate: Locked room, Timer); Crates (bone on gold) takes orange.
+const HUE := {"shop": "gold", "path": "gold", "gold": "gold", "champion": "gold", "locked_room": "gold", "timer": "gold",
+	"crates": "orange"}
+## Where a widget's plate starts when it is not row 0 (the Timer's sits under its bells): its tube
+## wraps the plate.
+const TOP := {"timer": 7}
+## The tube's weight (px) on an overclocked widget (v17 default: 2, the 66 x 46 case).
+const TUBE_W := 2
+
+
+static func hue(id: String, tag := "") -> String:
+	return String(HUE.get(id, colour(id, tag)))
+
+
+static func hue_ramp(id: String, tag := "") -> Array:
+	return KitArt.ramp(hue(id, tag))
+
+
+static var _q_img: Image
+## A mixed colour as a buffer stores it (8 bits a channel), so it compares equal to what is read back.
+static func _q(c: Color) -> Color:
+	if _q_img == null:
+		_q_img = Image.create_empty(1, 1, false, Image.FORMAT_RGBA8)
+	_q_img.set_pixel(0, 0, c)
+	return _q_img.get_pixel(0, 0)
+
+
 static func perf() -> Color:
 	return KitArt.c("bone", 1).lerp(KitArt.c("bone", 0), 0.25)
 
@@ -81,7 +114,7 @@ static func board() -> Color:
 
 
 ## The widget in `state` (0 / 1 / 2) from its 1.0 drawing `g` (drawn by KitCard.widget). `anim`
-## false: no scan line (reduce_flashing).
+## false (reduce_flashing): the overclock's coolant stands still and its LED stays lit.
 static func dress(id: String, g: KitBuf, s: Dictionary, t: float, state: int, anim: bool) -> KitBuf:
 	if state == 1 or not PLATES.has(id):
 		return g
@@ -100,28 +133,31 @@ static func dress(id: String, g: KitBuf, s: Dictionary, t: float, state: int, an
 					_auto_fire(b, s, t)
 			return b
 		return _remap(id, g, 0, -1)
-	var scan := (floori(t * 8.0) * 2) % 64 - 8 if anim else -99
-	return _remap(id, g, 2, scan)
+	var out := _remap(id, g, 2, 0)
+	_tube_ring(out, id, floori(t * 8.0) if anim else -1)
+	return out
 
 
 # --- the general transforms -------------------------------------------------------------------
 
 ## Per widget: its plate mask (pixels of the 1.0 plate, flood-filled from its edges), its plate
 ## colours and, for the breadboard, the free board spots its loose parts go.
-static func info(id: String) -> Dictionary:
-	if _info.has(id):
-		return _info[id]
-	var src := KitCard.widget(id, {}, 0.0)
+## M82: `state` picks the layout where a widget draws one per state (Lucky 7's `level`).
+static func info(id: String, state := 1) -> Dictionary:
+	var lv := state if id in BY_LEVEL else 1
+	var ik := "%s|%d" % [id, lv]
+	if _info.has(ik):
+		return _info[ik]
+	var src := KitCard.widget(id, {"level": lv} if id in BY_LEVEL else {}, 0.0)
 	var pl: Array = PLATES[id]
 	var r := KitArt.ramp(String(pl[0]))
 	var st: Array = STYLE[String(pl[1])]
 	var base: Color = r[st[0]]
 	var hi: Color = r[st[1]]
 	var mid: Color = r[st[2]]
-	var lo: Color = KitArt.ink() if int(st[3]) < 0 else r[st[3]]
-	var set := {base.to_rgba32(): true, hi.to_rgba32(): true, mid.to_rgba32(): true}
-	if int(st[3]) >= 0:
-		set[lo.to_rgba32()] = true
+	# M82: the dark plates' lo is a dark bevel now (KitArt.plate_lo), part of the plate.
+	var lo: Color = _q(KitArt.plate_lo(r)) if int(st[3]) < 0 else r[st[3]]
+	var set := {base.to_rgba32(): true, hi.to_rgba32(): true, mid.to_rgba32(): true, _q(lo).to_rgba32(): true}
 	var mask := PackedByteArray()
 	mask.resize(WW * WH)
 	var todo: Array[Vector2i] = []
@@ -144,7 +180,9 @@ static func info(id: String) -> Dictionary:
 			todo.append(p + d)
 	# M77c: a letter's closed counter in the plate's colour (the Evolve lamp label "D") is plate too:
 	# left out, it kept the 1.0 plate's colour inside the letter on the perfboard.
-	_counters(src, set, mask)
+	# M82: only the plate's base colour (Evolve's lit D G M cells are faced in its mid colour: a
+	# letter's counter there belongs to the cell, not the plate).
+	_counters(src, {base.to_rgba32(): true}, mask)
 	var keys: Array = KEYS.get(id, [])
 	var nxt: Color = r[mini(int(st[0]) + 1, 4)]
 	var o := {"mask": mask, "base": base, "hi": hi, "mid": mid, "lo": lo, "keys": keys,
@@ -167,7 +205,7 @@ static func info(id: String) -> Dictionary:
 	o["screws"] = screws
 	o["pins"] = pins
 	o["spots"] = _spots(mask, box, pins)
-	_info[id] = o
+	_info[ik] = o
 	return o
 
 
@@ -325,17 +363,10 @@ static func _remap(id: String, src: KitBuf, state: int, scan: int) -> KitBuf:
 		return (_memo[key] as KitBuf).copy()
 	if _memo.size() > 512:
 		_memo.clear()
-	var inf := info(id)
-	var out := _overclock(id, src, inf, scan) if state >= 2 else _breadboard(src, inf)
+	var inf := info(id, state)
+	var out := _overclock(id, src, inf) if state >= 2 else _breadboard(src, inf)
 	_memo[key] = out.copy()
 	return out
-
-
-static func _in_keys(keys: Array, x: int, y: int) -> bool:
-	for k: Rect2i in keys:
-		if k.has_point(Vector2i(x, y)):
-			return true
-	return false
 
 
 static func _breadboard(src: KitBuf, inf: Dictionary) -> KitBuf:
@@ -377,69 +408,114 @@ static func _breadboard(src: KitBuf, inf: Dictionary) -> KitBuf:
 	return g
 
 
-## A hole only where its four neighbours are board.
+## A hole only where its eight neighbours are board (M82, v17: was four, so a hole could touch a
+## glyph diagonally).
 static func _clear(mask: PackedByteArray, x: int, y: int) -> bool:
-	for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+	for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN, Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
 		var q := Vector2i(x, y) + d
 		if q.x < 0 or q.y < 0 or q.x >= WW or q.y >= WH or mask[q.y * WW + q.x] == 0:
 			return false
 	return true
 
 
-static func _overclock(id: String, src: KitBuf, inf: Dictionary, scan: int) -> KitBuf:
+## M82 (v17 OVERCLOCK, "a boosted 1.0 in the pipe's language"): the plate face lifted one step
+## (flood-filled from the 1 px inset ring, so only the plate's own base turns), the screens in the
+## content box tinted toward the tube colour; the read-outs keep their colours (the old hot remap
+## turned Lucky 7's seven salmon). The tube round it is _tube_ring (it moves; this pass is memoised).
+static func _overclock(id: String, src: KitBuf, inf: Dictionary) -> KitBuf:
 	var g := src.copy()
-	var mask: PackedByteArray = inf["mask"]
-	var keys: Array = inf["keys"]
-	var m := ramp(id)
-	var k := KitArt.ink()
+	var top := int(TOP.get(id, 0))
+	var base: Color = inf["base"]
+	var lift: Color = inf["lift"]
+	var seen := PackedByteArray()
+	seen.resize(WW * WH)
+	var todo: Array[Vector2i] = []
+	for x in range(2, WW - 2):
+		todo.append(Vector2i(x, top + 2))
+		todo.append(Vector2i(x, WH - 3))
+	for y in range(top + 2, WH - 2):
+		todo.append(Vector2i(2, y))
+		todo.append(Vector2i(WW - 3, y))
+	while not todo.is_empty():
+		var p: Vector2i = todo.pop_back()
+		if p.x < 1 or p.y < top + 1 or p.x > WW - 2 or p.y > WH - 2 or seen[p.y * WW + p.x] == 1:
+			continue
+		seen[p.y * WW + p.x] = 1
+		if not src.at(p.x, p.y).is_equal_approx(base):
+			continue
+		g.put(p.x, p.y, lift)
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			todo.append(p + d)
 	var ink1 := KitArt.c("ink", 1)
-	var ink0 := KitArt.c("ink", 0)
-	var scr := ink1.lerp(m[1], 0.5)
-	var scr0 := ink0.lerp(m[0], 0.7)
-	var scan_c := scr.lerp(m[3], 0.4)
-	var hi_c: Color = inf["hi"]
-	var mid_c: Color = inf["mid"]
-	var base_c: Color = inf["base"]
-	var steps := _steps()
-	for y in WH:
-		for x in WW:
-			var c := src.at(x, y)
-			if c.a <= 0.0 or _in_keys(keys, x, y):
-				continue
-			var outer := x == 0 or y == 0 or x == WW - 1 or y == WH - 1
-			if outer and c.is_equal_approx(k):
-				g.put(x, y, inf["rim_hi"] if (x == 0 or y == 0) and x != WW - 1 and y != WH - 1 else inf["rim_lo"])
-			elif mask[y * WW + x] == 1:
-				if y == 1 and c.is_equal_approx(hi_c):
-					g.put(x, y, Color.WHITE)
-				elif x == 1 and c.is_equal_approx(mid_c):
-					g.put(x, y, inf["rim_hi"])
-				elif c.is_equal_approx(base_c):
-					g.put(x, y, inf["lift"])
-			elif c.is_equal_approx(ink1):
-				g.put(x, y, scan_c if y == scan or y == scan + 1 else scr)
-			elif c.is_equal_approx(ink0):
-				g.put(x, y, scr0)
-			else:
-				var s: Variant = steps.get(c.to_rgba32())
-				if s != null:
-					g.put(x, y, s)
-	# Chrome bolts in the bevel's corners.
-	for q: Vector2i in [Vector2i(1, 1), Vector2i(61, 1), Vector2i(1, 41), Vector2i(61, 41)]:
-		if _all_plate(mask, Rect2i(q, Vector2i(2, 2))):
-			g.rect(q.x, q.y, 2, 2, KitArt.c("grey", 3)).put(q.x, q.y, Color.WHITE)
+	var scr := ink1.lerp(hue_ramp(id)[1], 0.4)
+	for y in range(top + 3, WH - 3):
+		for x in range(3, WW - 3):
+			if src.at(x, y).is_equal_approx(ink1):
+				g.put(x, y, scr)
 	return g
 
 
-static var _step_map := {}
-## Every hot ramp's colour -> the next one up (the top one: white).
-static func _steps() -> Dictionary:
-	if _step_map.is_empty():
-		for n in HOT:
-			var r := KitArt.ramp(n)
-			for i in 5:
-				_step_map[(r[i] as Color).to_rgba32()] = r[i + 1] if i < 4 else Color.WHITE
-	return _step_map
+## The overclocked widget's tube, in the frame ring (the widget's ink and bevel; its casing is the
+## px outside, oc_case): a pale highlight row outside and the body inside on the lit runs (top,
+## left), a step darker on the shaded runs, coolant slugs with a white head on the body row (2 px
+## a frame at 8 fps: `f`; -1 still), chrome elbows on the four bends, the pump's temp LED (a 3 x 3
+## chrome housing, one red core) on the top run.
+static func _tube_ring(g: KitBuf, id: String, f: int) -> void:
+	var r := hue_ramp(id)
+	var k := KitArt.ink()
+	var gy := KitArt.ramp("grey")
+	var top := int(TOP.get(id, 0))
+	var wt := TUBE_W
+	var x0 := -1
+	var y0 := top - 1
+	var x1 := WW
+	var y1 := WH
+	if top > 0:
+		g.rect(0, y0, WW, 1, k)
+	var lit := [r[4], r[3], r[2]]
+	var shd := [r[3], r[2], r[1]]
+	for n in range(1, wt + 1):
+		var a := x0 + n
+		var b := y0 + n
+		var c := x1 - n
+		var d := y1 - n
+		g.rect(a, b, c - a + 1, 1, lit[n - 1]).rect(a, d, c - a + 1, 1, shd[n - 1])
+		g.rect(a, b + 1, 1, d - b - 1, lit[n - 1]).rect(c, b + 1, 1, d - b - 1, shd[n - 1])
+		g.put(c, b, shd[n - 1])
+	# The coolant on the body row.
+	var body := _ring(x0 + wt, y0 + wt, x1 - wt, y1 - wt)
+	var sp := body.size() / 5
+	var fr := 3 if f < 0 else f
+	for i in body.size():
+		var u := posmod(i - fr * 2, sp)
+		if u < 3:
+			g.put(body[i].x, body[i].y, Color.WHITE if u == 2 else r[4])
+	# Chrome elbows, lit from the top left.
+	var ch := [gy[4], gy[3], gy[2], gy[1], gy[1]]
+	for q: Vector2i in [Vector2i(x0 + 1, y0 + 1), Vector2i(x1 - wt, y0 + 1), Vector2i(x0 + 1, y1 - wt), Vector2i(x1 - wt, y1 - wt)]:
+		for j in wt:
+			for i in wt:
+				g.put(q.x + i, q.y + j, ch[i + j])
+	# The pump's temp LED on the top run (its housing's top row is outside: oc_case).
+	var hx := x1 - wt - 7
+	var hot := f < 0 or f % 8 < 5
+	g.rect(hx - 1, y0 + 1, 1, wt, k).rect(hx + 3, y0 + 1, 1, wt, k)
+	g.grid(["abc", "b.d", "cdd"], {"a": gy[4], "b": gy[3], "c": gy[2], "d": gy[1]}, hx, y0)
+	g.put(hx + 1, y0 + 1, KitArt.c("red", 3) if hot else KitArt.c("red", 1))
+
+
+## A rectangle's outline as one path, clockwise from its top-left.
+static func _ring(ax: int, ay: int, bx: int, by: int) -> Array[Vector2i]:
+	var p: Array[Vector2i] = []
+	for x in range(ax, bx + 1):
+		p.append(Vector2i(x, ay))
+	for y in range(ay + 1, by + 1):
+		p.append(Vector2i(bx, y))
+	for x in range(bx - 1, ax - 1, -1):
+		p.append(Vector2i(x, by))
+	for y in range(by - 1, ay, -1):
+		p.append(Vector2i(ax, y))
+	return p
 
 
 # --- loose parts --------------------------------------------------------------------------------
@@ -474,8 +550,9 @@ static func _notch(g: KitBuf, box := Rect2i(1, 1, WW - 2, WH - 2)) -> void:
 	var k := KitArt.ink()
 	var bd := board()
 	var y := box.position.y - 1
-	g.rect(WW - 6, y, 6, 1, bd).rect(WW - 3, y + 1, 3, 1, bd).rect(WW - 1, y + 2, 1, 2, bd)
-	g.rect(WW - 6, y + 1, 3, 1, k).rect(WW - 3, y + 2, 2, 1, k).rect(WW - 2, y + 3, 1, 2, k)
+	# M82 (v17): the inner ink steps diagonally, so the 1 px inset ring (x 61, y 2) stays plate.
+	g.rect(WW - 6, y, 6, 1, bd).rect(WW - 2, y + 1, 2, 1, bd).rect(WW - 1, y + 2, 1, 2, bd)
+	g.rect(WW - 6, y + 1, 4, 1, k).put(WW - 2, y + 2, k).rect(WW - 2, y + 3, 1, 2, k)
 
 
 ## The bare perfboard (the hand-made breadboards' base).
@@ -696,8 +773,8 @@ static func jumpers(n: int) -> KitBuf:
 	var pts: Array = []
 	# Unit-relative points (widget at x 1..64, the bay's top at y 16), shifted into the buffer.
 	for j in 3:
-		pts.append([Vector2(63 - WIRES_AT.x, 14 - j * 2), Vector2(69 + j * 7 - WIRES_AT.x, -6 + j * 3 + (n % 2)),
-			Vector2(73 + j * 7 - WIRES_AT.x, 15)])
+		pts.append([Vector2(63 - WIRES_X0, 14 - j * 2), Vector2(69 + j * 7 - WIRES_X0, -6 + j * 3 + (n % 2)),
+			Vector2(73 + j * 7 - WIRES_X0, 15)])
 	for q: Array in pts:
 		_bez(g, q[0], q[1], q[2], k, true)
 	for j in 3:
@@ -717,8 +794,8 @@ static func jumpers(n: int) -> KitBuf:
 static func tubes(id: String, f: int) -> KitBuf:
 	var g := KitBuf.new(WIRES_SIZE.x, WIRES_SIZE.y)
 	_clean(g)
-	var r := ramp(id)
-	var ox := WIRES_AT.x
+	var r := hue_ramp(id)   # M82: the tube colour (Shop, Locked room... gold)
+	var ox := WIRES_X0
 	# Tube A at y 5 from the widget's edge into the pump; tube B at y 11, then down into the bay.
 	var a_path: Array = []
 	var b_path: Array = []
@@ -730,8 +807,9 @@ static func tubes(id: String, f: int) -> KitBuf:
 		b_path.append([76 - ox, y, false])
 	_tube(g, b_path, r, f, 3)
 	_tube(g, a_path, r, f, 0)
-	_fitting(g, 65 - ox, 2, 3, 7, r, false)
-	_fitting(g, 65 - ox, 8, 3, 7, r, false)
+	# M82: the fittings 1 px off the widget's case (it is the tube's casing now).
+	_fitting(g, 66 - ox, 2, 3, 7, r, false)
+	_fitting(g, 66 - ox, 8, 3, 7, r, false)
 	_fitting(g, 73 - ox, 13, 7, 3, r, true)
 	_pump(g, 84 - ox, 2, r, f)
 	return g
@@ -798,14 +876,16 @@ static func _pump(g: KitBuf, x: int, y: int, r: Array, f: int) -> void:
 	g.rect(x + 5, y + 10, 1, 15 - y - 9, r[1])
 
 
-## OVERCLOCKED: the ink ring one px round the widget and a short drop shadow (right and under,
-## one px: it never reaches the bay or the unit below). CASE_SIZE buffer at mount - (1, 1).
-static func oc_case() -> KitBuf:
+## OVERCLOCKED: the tube's ink casing one px round the widget (M82, v17: no drop shadow; corners
+## cut) and the top row of the pump's housing, which sits on the casing. CASE_SIZE buffer at
+## mount - (1, 1); the Timer's casing starts under its bells.
+static func oc_case(id := "") -> KitBuf:
 	var g := KitBuf.new(CASE_SIZE.x, CASE_SIZE.y)
 	var k := KitArt.ink()
-	var sh := KitArt.alpha(KitArt.DEEP, 0.75)
-	g.rect(WW + 2, 2, 1, WH, sh).rect(2, WH + 2, WW + 1, 1, sh)
-	g.rect(2, 0, WW - 2, 1, k).rect(2, WH + 1, WW - 2, 1, k).rect(0, 2, 1, WH - 2, k).rect(WW + 1, 2, 1, WH - 2, k)
-	for q: Vector2i in [Vector2i(1, 1), Vector2i(WW, 1), Vector2i(1, WH), Vector2i(WW, WH)]:
-		g.put(q.x, q.y, k)
+	var gy := KitArt.ramp("grey")
+	var top := int(TOP.get(id, 0))
+	g.rect(1, top, WW, 1, k).rect(1, WH + 1, WW, 1, k).rect(0, top + 1, 1, WH - top, k).rect(WW + 1, top + 1, 1, WH - top, k)
+	if top == 0:
+		var hx := WW - TUBE_W - 7 + 1
+		g.put(hx, 0, gy[4]).put(hx + 1, 0, gy[3]).put(hx + 2, 0, gy[2])
 	return g

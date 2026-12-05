@@ -101,6 +101,13 @@ static func ink() -> Color:
 	return c("ink", 0)
 
 
+## M82 (v17 FRAME token): a dark ("c") plate's bottom / right bevel: its ramp's deepest step half
+## way to ink (was a second ink row, so dark plates read 2 px of ink there against 1 + 1 on the
+## light plates).
+static func plate_lo(r: Array) -> Color:
+	return (r[0] as Color).lerp(ink(), 0.5)
+
+
 ## A colour with another alpha (the game's fades and veils; the lint keeps literals here).
 static func alpha(col: Color, a: float) -> Color:
 	return Color(col.r, col.g, col.b, a)

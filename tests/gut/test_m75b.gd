@@ -132,9 +132,11 @@ func test_the_general_breadboard_leaves_the_bottom_right_clear_and_keeps_the_rea
 	for id in CardModules.ids():
 		if id in KitStates.HAND_MADE:
 			continue
-		var one := KitCard.widget(id, {}, 0.0, 1)
-		var p := KitCard.widget(id, {}, 0.0, 0)
-		var inf := KitStates.info(id)
+		# M82: a widget drawn per state (Lucky 7) is compared with its own prototype layout.
+		var lv := {"level": 0} if id in KitStates.BY_LEVEL else {}
+		var one := KitCard.widget(id, lv, 0.0, 1)
+		var p := KitCard.widget(id, lv, 0.0, 0)
+		var inf := KitStates.info(id, 0)
 		var box: Rect2i = inf["box"]
 		var mask: PackedByteArray = inf["mask"]
 		var corner := Rect2i(box.end.x - 16, box.end.y - 12, 16, 12)

@@ -119,7 +119,7 @@ static func _quick_draw(g: KitBuf, s: Dictionary, t: float) -> void:
 	var ring := clampf(float(s.get("ring", 0.0)), 0.0, 1.0)
 	var full := bool(s.get("full", false))
 	var blink := full and floori(t * 6.0) % 2 == 0
-	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, cy[0], cy[2], k, cy[1])
+	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, cy[0], cy[2], KitArt.plate_lo(cy), cy[1])
 	var cx := 19
 	var c2 := 21
 	g.disc_i(cx, c2, 16, k).disc_i(cx, c2, 15, cy[1]).disc_i(cx, c2, 9, k).disc_i(cx, c2, 8, KitArt.c("ink", 1))
@@ -160,7 +160,7 @@ static func _grapple(g: KitBuf, s: Dictionary, t: float) -> void:
 	var k := KitArt.ink()
 	var ready := clampf(float(s.get("ready", 1.0)), 0.0, 1.0)
 	var out := bool(s.get("out", false))
-	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, l[0], l[2], k, l[1])
+	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, l[0], l[2], KitArt.plate_lo(l), l[1])
 	g.rect(3, 3, 58, 28, k).rect(4, 4, 56, 26, KitArt.c("ink", 1)).rect(4, 4, 56, 1, KitArt.c("ink", 0))
 	# The drum.
 	g.disc_i(14, 17, 9, k).disc_i(14, 17, 8, gy[2]).disc_i(14, 17, 6, l[1])
@@ -199,7 +199,7 @@ static func _flask(g: KitBuf, s: Dictionary, t: float) -> void:
 	var mx := maxi(1, int(s.get("max", 1)))
 	var no := bool(s.get("no", false))
 	var shake := (1 if floori(t * 30.0) % 2 == 0 else -1) if no else 0
-	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, v[0], v[2], k, v[1])
+	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, v[0], v[2], KitArt.plate_lo(v), v[1])
 	g.rect(3, 3, 43, 31, k).rect(4, 4, 41, 29, KitArt.c("ink", 1)).rect(4, 4, 41, 1, KitArt.c("ink", 0))
 	g.rect(4, 29, 41, 4, v[1]).rect(4, 29, 41, 1, v[3])
 	for i in 2:
@@ -251,7 +251,7 @@ static func _mutation(g: KitBuf, s: Dictionary, t: float) -> void:
 	var m := KitArt.ramp("magenta")
 	var k := KitArt.ink()
 	var rule := String(s.get("rule", ""))
-	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, m[0], m[2], k, m[1])
+	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, m[0], m[2], KitArt.plate_lo(m), m[1])
 	# The helix.
 	g.rect(3, 3, 14, 38, k).rect(4, 4, 12, 36, KitArt.c("ink", 1))
 	var ph := t * (6.0 if rule != "" else 1.5)
@@ -290,7 +290,7 @@ static func _bank(g: KitBuf, s: Dictionary, t: float) -> void:
 	var tier := int(s.get("tier", 0))
 	var mx := int(s.get("max_tier", 1))
 	var nxt := int(s.get("next", 100))
-	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, mn[0], mn[2], k, mn[1])
+	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, mn[0], mn[2], KitArt.plate_lo(mn), mn[1])
 	g.rect(3, 3, 22, 22, k).rect(4, 4, 20, 20, KitArt.c("ink", 1))
 	var debt := int(s.get("debt", 0))
 	var pig := piggy(floori(t * 2.0) % 2, tier, false, bool(s.get("shoot", false)), debt > 0)
@@ -301,14 +301,15 @@ static func _bank(g: KitBuf, s: Dictionary, t: float) -> void:
 	for i in txt.length():
 		KitArt.seg(g, 58 - (txt.length() - i) * 7, 5, txt[i], mn[3], 6, 11, 2)
 	# The tiers: four steps, lit up to the tier; the ones past the state wear a padlock.
+	# M82 (v17): cells 7 wide at pitch 9 (x 27..60: the last one sat on the inset ring).
 	for i in 4:
 		var x := 27 + i * 9
 		var on := i <= tier
-		g.rect(x, 22, 8, 7, k).rect(x + 1, 23, 6, 5, (KitArt.c("gold", 3) if i == 3 else mn[3]) if on else KitArt.c("ink", 2))
+		g.rect(x, 22, 7, 7, k).rect(x + 1, 23, 5, 5, (KitArt.c("gold", 3) if i == 3 else mn[3]) if on else KitArt.c("ink", 2))
 		if on:
-			g.rect(x + 1, 23, 6, 1, Color.WHITE)
+			g.rect(x + 1, 23, 5, 1, Color.WHITE)
 		elif i > mx:
-			g.rect(x + 2, 25, 4, 3, KitArt.c("ink", 3)).put(x + 3, 24, KitArt.c("ink", 3)).put(x + 4, 24, KitArt.c("ink", 3))
+			g.rect(x + 2, 25, 3, 3, KitArt.c("ink", 3)).put(x + 3, 24, KitArt.c("ink", 3))
 	# The way to the next tier (M80 PAY TO WIN: in debt, a red bar of what is owed instead, its
 	# share of the credit limit, with a minus sign).
 	g.rect(3, 33, 58, 7, k).rect(4, 34, 56, 5, KitArt.c("ink", 1))
@@ -327,38 +328,63 @@ static func _bank(g: KitBuf, s: Dictionary, t: float) -> void:
 
 
 ## SHOP: an awning over a counter, the open sign, a coin on the counter, the bought count as
-## lamps, a SALE tag (overclocked). s: open (the player is in the shop room), bought, no (a
-## refused purchase), sale.
+## lamps, the price tag. s: open (the player is in the shop room), bought, no (a refused purchase),
+## sale (1.0: prices `off` % lower), free (overclocked: everything costs 0).
+## M82 (v17 HUD polish): the stall on the content box (awning and counter x 3..39, glass x 4..30),
+## a 7 x 7 coin resting on the counter (1 px clear of the glass), a punched price tag on the
+## counter's rows: "30%" (3 x 5 digits and a 5 x 5 percent, all white) at 1.0, green with a coin and
+## a 0 when overclocked; the lone screw is gone.
+const PCT := ["##..#", "##.#.", "..#..", ".#.##", "#..##"]
+
+
 static func _shop(g: KitBuf, s: Dictionary, t: float) -> void:
 	var b := KitArt.ramp("bone")
 	var rd := KitArt.ramp("red")
 	var k := KitArt.ink()
 	var open := bool(s.get("open", false))
 	KitCard._plate(g, 0, 0, KitCard.WW, KitCard.WH, b)
-	# The stall: awning, glass, counter.
-	g.rect(4, 4, 40, 8, k)
-	for i in 10:
-		g.rect(5 + i * 4, 5, 4, 6, rd[2] if i % 2 == 0 else Color.WHITE)
-	for i in 10:
-		g.rect(5 + i * 4, 10, 2, 2, rd[1] if i % 2 == 0 else b[3])
-	g.rect(6, 12, 36, 18, k).rect(7, 13, 34, 16, KitTerm.SCREEN)
+	# The stall: awning (7 stripes of 5, a scallop row), glass, counter.
+	g.rect(3, 3, 37, 8, k)
+	for i in 7:
+		g.rect(4 + i * 5, 4, 5, 5, rd[2] if i % 2 == 0 else Color.WHITE)
+		g.rect(4 + i * 5, 9, 5, 1, rd[1] if i % 2 == 0 else b[3])
+	g.rect(4, 11, 27, 21, k).rect(5, 12, 25, 19, KitTerm.SCREEN)
 	var sign := "OPEN" if open else "SHOP"
-	KitArt.text(g, sign, 24 - KitArt.text_width(sign) / 2, 17, KitArt.c("mint", 3) if open else KitArt.c("ink", 4))
+	KitArt.text(g, sign, 5 + (25 - KitArt.text_width(sign)) / 2, 18, KitArt.c("mint", 3) if open else KitArt.c("mint", 1))
 	if open and floori(t * 2.0) % 2 == 0:
-		g.rect(9, 15, 2, 2, KitArt.c("mint", 4))
-	g.rect(4, 30, 40, 6, k).rect(5, 31, 38, 4, b[1]).rect(5, 31, 38, 1, b[3])
-	KitCard.sym(g, 0, 36, 23)
+		g.rect(7, 14, 2, 2, KitArt.c("mint", 4))
 	if bool(s.get("no", false)):
-		g.rect(7, 13, 34, 16, KitArt.alpha(rd[1], 0.85))
-		KitArt.text(g, "NO", 24 - KitArt.text_width("NO") / 2, 17, Color.WHITE)
-	# The purchases, as lamps; the SALE tag.
+		g.rect(5, 12, 25, 19, KitArt.alpha(rd[1], 0.85))
+		KitArt.text(g, "NO", 5 + (25 - KitArt.text_width("NO")) / 2, 18, Color.WHITE)
+	g.rect(3, 32, 37, 9, k).rect(4, 33, 35, 7, b[1]).rect(4, 33, 35, 1, b[3]).rect(4, 39, 35, 1, b[0])
+	KitCard.coin(g, 7, 32, 25)
+	# The purchases, as lamps (x 50..53: 7 | 4 | 7 in the column).
 	var n := int(s.get("bought", 0))
 	for i in 4:
-		KitTower._led(g, 50, 6 + i * 7, KitArt.ramp("mint"), i < n)
-	if bool(s.get("sale", false)):
-		g.rect(45, 33, 16, 8, k).rect(46, 34, 14, 6, rd[2])
-		KitArt.text(g, "%", 50, 33, Color.WHITE)
-	KitCard.screw(g, 57, 6)
+		KitTower._led(g, 51, 4 + i * 7, KitArt.ramp("mint"), i < n)
+	if bool(s.get("free", false)):
+		var m := KitArt.ramp("mint")
+		_tag(g, m[1], m[2], m[0], b[2])
+		KitCard.coin(g, 5, 48, 34)
+		KitCard.digits3(g, "0", 54, 34, Color.WHITE)
+	elif bool(s.get("sale", false)):
+		_tag(g, rd[2], rd[3], rd[1], b[2])
+		var num := str(clampi(int(s.get("off", 30)), 0, 99))
+		var w := num.length() * 4 + 5
+		var x := 45 + (15 - w) / 2
+		KitCard.digits3(g, num, x, 34, Color.WHITE)
+		g.grid(PCT, {"#": Color.WHITE}, x + num.length() * 4, 34)
+
+
+## The price tag (rows 32..40): a pointed left end (x 42..44) with a punched hole, its body x 45..60.
+static func _tag(g: KitBuf, f: Color, hi: Color, lo: Color, plate: Color) -> void:
+	var k := KitArt.ink()
+	g.rect(44, 32, 17, 9, k).rect(43, 34, 1, 5, k).rect(42, 35, 1, 3, k)
+	g.rect(45, 33, 15, 7, f).rect(44, 34, 1, 5, f).rect(43, 35, 1, 3, f)
+	g.rect(45, 33, 15, 1, hi).put(44, 34, hi).put(43, 35, hi)
+	g.rect(45, 39, 15, 1, lo).put(44, 38, lo).put(43, 37, lo)
+	g.put(44, 36, k)
+	g.put(60, 32, plate).put(60, 40, plate).put(44, 32, plate).put(44, 40, plate)
 
 
 # --- in the run --------------------------------------------------------------------------------

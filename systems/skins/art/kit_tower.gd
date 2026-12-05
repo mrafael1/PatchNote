@@ -18,6 +18,9 @@ const CARD_H := 48
 const CARD_W := 44
 const CARD_X: Array[int] = [5, 52]   ## slot 1, slot 2
 const CARD_PAD := Vector2i(3, 4)     ## a card buffer's margin (the key cap and the active ring)
+## M82 (v17 spacing grid): a unit's left (the widget mount's x). 1 px of board each side of the
+## unit: board edge, widget x 2..65, 2 px, bay x 68..95, board edge (was x 1, so 0 px left, 2 right).
+const UX := 2
 const WW := 64         ## a widget mount
 const WH := 44
 const BAY_W := 28
@@ -70,12 +73,12 @@ static func unit_y(i: int) -> int:
 
 ## A unit's widget mount (where M71b's widgets go), in tower art px.
 static func mount_rect(i: int) -> Rect2i:
-	return Rect2i(1, unit_y(i), WW, WH)
+	return Rect2i(UX, unit_y(i), WW, WH)
 
 
 ## A unit's chip bay, in tower art px.
 static func bay_rect(i: int) -> Rect2i:
-	return Rect2i(67, unit_y(i) + 16, BAY_W, BAY_H)
+	return Rect2i(UX + 66, unit_y(i) + 16, BAY_W, BAY_H)
 
 
 static func _plate_c(g: KitBuf, x: int, y: int, w: int, h: int, base: Color, hi: Color, lo: Color, mid: Color) -> void:
@@ -121,9 +124,10 @@ static func base(H := 300) -> KitBuf:
 		var h := KitArt.hash3(i, 3, 17)
 		g.rect(2 + h % 92, cy + 4 + (h >> 8) % (H - 8 - cy), 1 + (h >> 4) % 3, 1, KitArt.BOARD_SPECK)
 	_ribbon_v(g, 73, WP_H - 3, cy + 6)
-	screw(g, 2, cy + 2)
-	screw(g, 60, cy + 2)
-	g.rect(8, cy + 3, 46, 1, mint[1]).rect(20, cy + 3, 1, 3, mint[1]).rect(40, cy + 3, 1, 3, mint[1])
+	# M82: the screws flush with the widgets' edges (x 2..4, 63..65), the silk ruler centred on them.
+	screw(g, UX, cy + 2)
+	screw(g, UX + WW - 3, cy + 2)
+	g.rect(11, cy + 3, 46, 1, mint[1]).rect(23, cy + 3, 1, 3, mint[1]).rect(43, cy + 3, 1, 3, mint[1])
 	# M78a (v16): the gaps between the widgets are the couplers' space now: the board furniture
 	# that sat there (caps, tape label, test pads, the ribbon) and the gold pair rail are gone.
 	var g3 := unit_y(3) + 46
@@ -132,9 +136,9 @@ static func base(H := 300) -> KitBuf:
 		_spare(g, 300, H - 12)
 	g.rect(4, g3 + 3, 30, 1, mint[1]).rect(4, g3 + 3, 1, 4, mint[1]).rect(33, g3, 1, 4, mint[1])
 	for i in UNITS - 1:
-		g.rect(2, unit_y(i) + WH + 1, 63, 11, mint[0])
+		g.rect(UX + 1, unit_y(i) + WH + 1, 63, 11, mint[0])
 	for i in UNITS:
-		_unit(g, 1, unit_y(i), i)
+		_unit(g, UX, unit_y(i), i)
 	# The brass trim on the room side.
 	g.rect(W - 4, 0, 1, H, k).rect(W - 3, 0, 1, H, KitArt.c("gold", 3)).rect(W - 2, 0, 1, H, KitArt.c("gold", 1)).rect(W - 1, 0, 1, H, k)
 	for i in range(0, H, 50):
@@ -147,18 +151,19 @@ static func base(H := 300) -> KitBuf:
 static func _spare(g: KitBuf, y0: int, y1: int) -> void:
 	var m := KitArt.ramp("mint")
 	var k := KitArt.ink()
+	var o := UX - 1   # M82: on the units' column (the slot 5 reserve)
 	for i in range(2, 62, 4):
-		g.rect(1 + i, y0, 2, 1, m[1]).rect(1 + i, y1 - 1, 2, 1, m[1])
+		g.rect(1 + o + i, y0, 2, 1, m[1]).rect(1 + o + i, y1 - 1, 2, 1, m[1])
 	for i in range(2, y1 - y0 - 2, 4):
-		g.rect(1, y0 + i, 1, 2, m[1]).rect(64, y0 + i, 1, 2, m[1])
+		g.rect(1 + o, y0 + i, 1, 2, m[1]).rect(64 + o, y0 + i, 1, 2, m[1])
 	for i in 3:
-		g.rect(70 + i * 7, y0 + 6 + i * 5, 1, y1 - y0 - 10 - i * 5, m[1])
-		g.rect(69 + i * 7, y0 + 5 + i * 5, 3, 3, m[1]).rect(70 + i * 7, y0 + 6 + i * 5, 1, 1, k)
+		g.rect(70 + o + i * 7, y0 + 6 + i * 5, 1, y1 - y0 - 10 - i * 5, m[1])
+		g.rect(69 + o + i * 7, y0 + 5 + i * 5, 3, 3, m[1]).rect(70 + o + i * 7, y0 + 6 + i * 5, 1, 1, k)
 	for i in 6:
-		g.rect(10 + i * 6, y0 + 10, 4, 4, m[1]).rect(11 + i * 6, y0 + 11, 2, 2, KitArt.c("gold", 2))
-	g.rect(10, y0 + 22, 40, 1, m[1]).rect(49, y0 + 22, 1, 10, m[1]).rect(10, y0 + 22, 1, 6, m[1])
-	screw(g, 4, y0 + 4)
-	screw(g, 58, y1 - 8)
+		g.rect(10 + o + i * 6, y0 + 10, 4, 4, m[1]).rect(11 + o + i * 6, y0 + 11, 2, 2, KitArt.c("gold", 2))
+	g.rect(10 + o, y0 + 22, 40, 1, m[1]).rect(49 + o, y0 + 22, 1, 10, m[1]).rect(10 + o, y0 + 22, 1, 6, m[1])
+	screw(g, 4 + o, y0 + 4)
+	screw(g, 58 + o, y1 - 8)
 
 
 ## One empty unit: three idle traces from the mount to the bay, the bare mount, the empty bay.
@@ -269,7 +274,7 @@ static func lights(t: float) -> Array:
 	var mint := KitArt.ramp("mint")
 	for n in UNITS:
 		var wy := unit_y(n)
-		var ux := 1
+		var ux := UX
 		var bx := ux + 66
 		var by := wy + 16
 		var ex := ux + 63
