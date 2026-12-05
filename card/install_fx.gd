@@ -229,10 +229,16 @@ static func hints(g: KitBuf, id: String, x: int, y: int) -> void:
 		_:
 			# The module's icon -> the sign of what it does.
 			var ic := KitCard.icon(id, CardModules.tag_of(id))
-			for j in 12:
+			# M82 (v17 batch 2): rows 1..13 for the icons that start on row 1 (Bank, Booster, Gold: the plate has
+			# the row), so none loses its top; the others rows 2..13 as before.
+			var top := 2
+			for i in 16:
+				if ic.filled(i, 1):
+					top = 1
+			for j in (13 if top == 1 else 12):
 				for i in 16:
-					if ic.filled(i, j + 2):
-						g.put(x + i, y + j, ic.at(i, j + 2))
+					if ic.filled(i, j + top):
+						g.put(x + i, y + j, ic.at(i, j + top))
 			_chev(g, x + 21, y + 5)
 			_sign(g, id, x + 28, y, r)
 
@@ -281,10 +287,9 @@ static func _sign(g: KitBuf, id: String, x: int, y: int, r: Array) -> void:
 			g.rect(x, y, 10, 12, k).rect(x + 1, y + 1, 8, 11, KitArt.c("ink", 2))
 			KitMods2.rule_icon(g, "ice", x + 12, y + 1)
 		"bank":
-			# A coin into the piggy.
+			# A coin into the bank (M82, v17: the memory-bank chip, its icon's rows 1..13).
 			KitCard.sym(g, 0, x, y + 1)
-			var pig := KitMods2.piggy(0, 0, false, true)
-			g.blit(pig, x + 10, y - 1)
+			g.blit(KitMods2.icon("bank", []), x + 10, y - 2)
 		"shop":
 			# Bits -> a heart.
 			KitCard.sym(g, 0, x, y + 1)
@@ -300,11 +305,11 @@ static func _sign(g: KitBuf, id: String, x: int, y: int, r: Array) -> void:
 			g.rect(x + 7, y + 5, 3, 1, r[4]).rect(x + 7, y + 6, 3, 1, r[4])
 			g.rect(x + 11, y + 2, 8, 8, k).rect(x + 12, y + 3, 6, 6, KitArt.c("magenta", 3)).put(x + 13, y + 4, Color.WHITE)
 		"evolve":
-			# M77: a gun -> the same gun, brighter, with a spark.
-			g.rect(x, y + 4, 7, 3, KitArt.c("bone", 3)).rect(x, y + 7, 2, 3, KitArt.c("bone", 2))
-			g.rect(x + 8, y + 5, 2, 1, r[4])
-			g.rect(x + 11, y + 4, 7, 3, KitArt.c("lime", 4)).rect(x + 11, y + 7, 2, 3, KitArt.c("lime", 3))
-			g.put(x + 18, y + 2, Color.WHITE).put(x + 17, y + 2, KitArt.c("magenta", 4)).put(x + 18, y + 1, KitArt.c("magenta", 4))
+			# M82 (the Evolve swap: a fresh chip is a PROTOTYPE, which boosts the dash): speed lines, a
+			# lime dash arrow and a spark (the dash recovering faster). Revert with the swap commit.
+			g.rect(x, y + 4, 5, 1, KitArt.c("bone", 2)).rect(x + 2, y + 6, 5, 1, KitArt.c("bone", 3)).rect(x, y + 8, 5, 1, KitArt.c("bone", 2))
+			g.grid(["X..X..", "XX.XX.", "XXXXXX", "XX.XX.", "X..X.."], {"X": KitArt.c("lime", 4)}, x + 8, y + 4)
+			g.grid([".l.", "lWl", ".l."], {"l": KitArt.c("lime", 3), "W": Color.WHITE}, x + 15, y)
 		_:
 			g.rect(x + 3, y + 1, 3, 10, r[3]).rect(x, y + 4, 9, 3, r[3]).rect(x + 4, y + 5, 1, 1, Color.WHITE)
 

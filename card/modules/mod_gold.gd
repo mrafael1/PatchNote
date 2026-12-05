@@ -7,8 +7,8 @@ extends CardModule
 ## taken (Path draws the room; `show_sym` only turns this widget to its symbol). HOUSE EDGE (the full
 ## card in STEP MODE): each action stops one of three windows (`house_stop`), the line pays.
 ## Ejected: enemies come in plain again and no reel turns; the bits and hearts stay.
-## M74 states: PROTOTYPE the reel as it was; 1.0 fewer skulls; OVERCLOCKED no skull (the coin
-## takes their places on the strip: Tuning.card_gold_skull*).
+## M74 states: PROTOTYPE the reel as it was; 1.0 fewer skulls; OVERCLOCKED keeps 1.0's skulls (M74f
+## below; M82 fixed this line, it said "no skull").
 ## M74f (owner 2026-12-03): the seven is a 1.0 feature. PROTOTYPE 22 skulls and NO seven (its 5
 ## places on the strip are coins; with Lucky 7 overclocked its jackpot is the gem); 1.0 10 skulls
 ## and the seven pays Tuning.card_gold_seven_bits (77); OVERCLOCKED keeps the 10 skulls and the
@@ -31,7 +31,7 @@ const SCORE := {SKULL: 0.0, COIN: 1.0, GEM: 2.0, HEART: 3.0, SEVEN: 4.0}
 
 var spins := 0
 var paid := 0
-var last := SKULL
+var last := COIN              ## M82 (v17): a fresh module's reel shows the coin (was the skull: a dud)
 var results: Array[int] = []
 var topped := 0              ## M77d: spins the evolution topped up to card_evo_gold_min
 var _spin_until := -1.0
@@ -204,4 +204,5 @@ func show_sym(sym: int) -> void:
 ## M71c.1: `hit`: the reel just stopped (the widget's window blinks as the room's symbol lands).
 func widget_state() -> Dictionary:
 	var now := RunState.real_time()
-	return {"spin": now < _spin_until, "sym": last, "paid": paid, "hit": spins > 0 and now >= _spin_until and now < _spin_until + 0.35}
+	return {"spin": now < _spin_until, "sym": last, "paid": paid, "hit": spins > 0 and now >= _spin_until and now < _spin_until + 0.35,
+		"pays": Tuning.card_gold_seven_bits_2 if state >= OVERCLOCKED else Tuning.card_gold_seven_bits}

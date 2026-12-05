@@ -2592,7 +2592,8 @@ func drop_gun(at: Vector2, off := Vector2(0, 70)) -> String:
 ## Evolve at 1.0 or more slotted, else 1. The modules that own the dash divide their recharge by it.
 func dash_recovery() -> float:
 	var e := card.module("evolve") if card != null else null
-	return maxf(0.05, Tuning.card_evo_dash_recovery) if e != null and e.state >= CardModule.ONE else 1.0
+	# M82: the dash evolution is Evolve's (every state since the swap): ask the module.
+	return maxf(0.05, Tuning.card_evo_dash_recovery) if e != null and bool(e.call(&"dash_evolved")) else 1.0
 
 
 ## M77c (owner 2026-12-04): a gun from the floor goes into the hand the way a module chip does:

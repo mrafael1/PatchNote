@@ -552,4 +552,5 @@ func _card_at(ui: Vector2) -> int:
 func widget_state() -> Dictionary:
 	var here := is_instance_valid(stalls)
 	return {"open": here, "bought": bought.size() + sales.size(), "no": Time.get_ticks_msec() - deny_at < 400, "sale": state >= ONE,
+		"free": state >= OVERCLOCKED, "off": roundi(Tuning.card_shop_discount * 100.0),
 		"found": room_index() >= 0}

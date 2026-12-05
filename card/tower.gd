@@ -724,7 +724,7 @@ func _draw_unit(i: int, t: float) -> void:
 	var st := m.state
 	var pips_lit := changed and int(Time.get_ticks_msec() / 80.0) % 2 == 1
 	draw_texture(KitArt.tex_of("statepips|%d|%d" % [st, int(pips_lit)], func() -> KitBuf: return KitCard.state_pips(st, pips_lit)),
-			Vector2(bay.position.x + 1, bay.end.y + 2))
+			Vector2(bay.position.x + 7, bay.end.y + 2))   # M82: under the bay's middle (7 | 13 | 8)
 	if state_flashing(i):
 		_hot = true
 	if not plain and since < SPARKS_END:
@@ -733,20 +733,23 @@ func _draw_unit(i: int, t: float) -> void:
 			var dir := Vector2([-7, -4, -1, 2, 5, 8][s], [-9, -13, -11, -14, -10, -8][s])
 			var p := Vector2(bay.position) + Vector2(4 + s * 4, 26) + dir * u + Vector2(0, 16.0 * u * u)
 			draw_rect(Rect2(p.round(), Vector2(2, 2) if u < 0.5 else Vector2(1, 1)), Color.WHITE if s % 2 == 0 else ramp[4])
-	# Its three traces, lighting one after the other from the bay to the mount.
+	# Its three traces, lighting one after the other from the bay to the mount. M82 (v17): in the
+	# tube colour (KitStates.hue), so the 1.0 -> overclocked step keeps the hue.
+	var trace_c: Color = KitStates.hue_ramp(m.id, m.tag)[3]
+	var ex := mount.position.x + KitCard.WW - 1
 	for k in (0 if wires else 3):
-		var tx := 67 + 6 + k * 7
+		var tx := bay.position.x + 6 + k * 7
 		var ty := wy + 12 - k * 4
 		var up := wy + 16 - ty
-		var length := up + (tx - 64)
+		var length := up + (tx - ex)
 		var lit := 1.0 if plain else clampf((since - TRACE_AT - k * 0.07) / 0.12, 0.0, 1.0)
 		var n := roundi(length * lit)
 		if n <= 0:
 			continue
 		var n_up := mini(n, up)
-		draw_rect(Rect2(tx, wy + 16 - n_up, 1, n_up), col)
+		draw_rect(Rect2(tx, wy + 16 - n_up, 1, n_up), trace_c)
 		if n > up:
-			draw_rect(Rect2(tx - (n - up), ty, n - up, 1), col)
+			draw_rect(Rect2(tx - (n - up), ty, n - up, 1), trace_c)
 		if lit < 1.0:
 			var head := Vector2(tx, wy + 16 - n_up) if n <= up else Vector2(tx - (n - up), ty)
 			draw_rect(Rect2(head - Vector2(1, 1), Vector2(3, 3)), Color.WHITE)
@@ -766,8 +769,9 @@ func _draw_unit(i: int, t: float) -> void:
 	_set_widget(i, buf)
 	var at := Vector2(mount.position)
 	if m.state >= CardModule.OVERCLOCKED and (plain or since >= BLINK_AT):
-		# M74c: the overclocked widget's ink ring and short shadow.
-		draw_texture(KitArt.tex_of("oc_case", func() -> KitBuf: return KitStates.oc_case()), at - Vector2.ONE)
+		# M74c: the overclocked widget's case (M82: the tube's ink casing, no shadow).
+		var case_id := m.id
+		draw_texture(KitArt.tex_of("oc_case|" + case_id, func() -> KitBuf: return KitStates.oc_case(case_id)), at - Vector2.ONE)
 	if plain:
 		draw_texture(_widgets[i], at, Color(1, 1, 1, clampf((since - PLAIN_FLY) / (PLAIN_TIME - PLAIN_FLY), 0.0, 1.0)))
 		return
@@ -1117,7 +1121,9 @@ func _border_at(at: Vector2, col: Color) -> void:
 ## Evolve's target wears the lime corner fold (Evolve's own evolution shows on its widget).
 func _draw_fold(m: CardModule, at: Vector2) -> void:
 	if m.evolved() and m.id != "evolve":
-		draw_texture(KitArt.tex_of("slot_fold", func() -> KitBuf: return KitSlots.fold()), at + Vector2(KitSlots.FOLD_AT))
+		# M82: an overclocked widget's tube runs round its corner, so the fold sits inside its inset ring.
+		var fa := KitSlots.FOLD_AT_OC if m.state >= CardModule.OVERCLOCKED else KitSlots.FOLD_AT
+		draw_texture(KitArt.tex_of("slot_fold", func() -> KitBuf: return KitSlots.fold()), at + Vector2(fa))
 
 
 func _draw_gap(g: int, _t: float) -> void:

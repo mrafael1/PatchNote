@@ -79,10 +79,10 @@ func test_every_module_icon_is_centred_in_its_window() -> void:
 func test_the_evolve_widget_word_sits_in_its_plate_not_across_the_bar() -> void:
 	# Fails before M77b: the white "EVO" was drawn across the 3 px rank bar.
 	var g := KitBuf.new(KitCard.WW, KitCard.WH)
-	KitForge.widget(g, "evolve", {"gun": "pistol", "frac": 1.0, "evolved": true, "lamps": [true, false, false], "open": 1}, 0.0)
-	var plate := Rect2i(7, 21, 50, 7)
+	KitForge.widget(g, "evolve", {"gun": "pistol", "frac": 1.0, "evolved": true, "lamps": [false, true, false]}, 0.0)
+	var plate := Rect2i(7, 16, 50, 9)   # M82 (v17): the plate at y 15..25, 1 px under the guns
 	var whites := 0
-	for y in range(18, 31):
+	for y in range(15, 28):
 		for x in KitCard.WW:
 			if g.img.get_pixel(x, y) == Color.WHITE:
 				whites += 1
@@ -116,7 +116,7 @@ func test_a_fusion_with_evolve_plays_its_beats_one_after_the_other() -> void:
 	lo.set_weapon(&"laser", 1)
 	lo.active = 0
 	game.lend_magazines()
-	_slot("evolve", CardModule.PROTOTYPE)
+	_slot("evolve", CardModule.ONE)   # M82: 1.0 evolves the gun (the swap)
 	await wait_physics_frames(int(LevelBeat.LIFE * 60) + 20)   # the pistol's own EVOLVED is gone
 	var before: Array[Node] = []
 	for n in game._ui.get_children():

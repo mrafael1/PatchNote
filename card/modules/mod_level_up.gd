@@ -161,4 +161,6 @@ func level_now() -> Dictionary:
 func widget_state() -> Dictionary:
 	var stuck := blocked()
 	return {"xp": 1.0 if stuck else (meter.progress() if meter != null else 0.0), "lv": meter.level if meter != null else 1, "pips": waiting,
-		"flash": Time.get_ticks_msec() - flash_at < 300, "blocked": stuck}
+		"flash": Time.get_ticks_msec() - flash_at < 300, "blocked": stuck,
+		# M82 (v17): the widget shows the state's rank cap and bonus hearts.
+		"cap": cap_of(state), "hearts": Tuning.card_level_hearts[clampi(state, 0, Tuning.card_level_hearts.size() - 1)]}

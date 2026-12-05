@@ -1,4 +1,14 @@
-# Next playtest: M81c, ROOT's phases 2 and 3 and the v1.0 ending (PLAN 6.120)
+# Next playtest: M82, the v17 HUD polish in game (PLAN 6.122, 6.123)
+
+Straight in: `godot --path . -- --inert-save --modules=bank:0,booster:1,level_up:2,gold:2` (`:0` prototype, `:1` 1.0, `:2` overclocked; swap ids to see the others, e.g. `evolve:1,infinite_ammo:2,lucky_7:1,shop:2`).
+
+- **Batch 1 as you approved it:** Evolve reads D G M in three cells; Fusion's G key off the frame; Shop's coin on the counter and its "30%" tag; Locked room's chevrons centred; Lucky 7 shows its tier (one reel, three reels, 7 7 7); an overclocked widget wears the 2 px coolant tube; one spacing grid everywhere. The empty board under the fourth unit stays: it is the slot 5 reserve.
+- **Batch 2:** the Bank is a memory-bank chip (bare chip with tin pins, then a labelled chip, then gold pins and a glowing die), also the chip that follows you and the install sign; Booster, Level-up, Gold and Infinite ammo redrawn to show their state's rules; Gold's icon is a gold coin (one coin family with Shop and the reels); Infinite ammo's rounds are yellow like the HUD ammo; every overclocked bay chip gets the tube colour; the last seven widgets are on the grid.
+- **Evolve swap (default taken, one commit to revert):** the prototype now speeds up the dash, 1.0 evolves your gun, overclocked unchanged, so D G M lights left to right.
+
+One-liners (PLAN 9, M82): keep the Evolve swap? The memory-bank chip for the Bank? Gold keeps its name with the coin icon: right? Yellow icon rounds (HUD ammo unchanged): right? OC tube 2 px: fine?
+
+# Earlier: M81c, ROOT's phases 2 and 3 and the v1.0 ending (PLAN 6.120)
 
 Straight in: `godot --path . -- --inert-save --stage=3 --room=boss` (a straight jump has few kills, so 2 plates; slot some modules first to see their copies).
 
