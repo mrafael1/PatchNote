@@ -6,7 +6,8 @@ extends GutTest
 
 ## The 1.0 widgets of every module (two sweep states each), as drawn before M74c.
 ## M82 (v17 HUD polish): re-pinned: the dark plates' bevel, the margin fixes, Locked room and Lucky 7.
-const DIGEST_1_0 := "40858ddabf4171bb883de0045794efe759f68515218b3b8965d212b051483ea9"
+## M82 batch 2: re-pinned again: Booster, Level-up, Gold, Infinite ammo redrawn; the small alignment fixes; the reel coin.
+const DIGEST_1_0 := "d803c7242b3f2fe74987951f0c940c1516003fc0fa5313c4c94168a3751267e7"
 ## M75: the digest covers the fifteen modules it was taken of (the six new ones are M75's).
 const M74_IDS: Array[String] = ["anticipation", "auto_fire", "booster", "champion", "crates", "gold", "infinite_ammo", "level_up",
 	"locked_room", "lucky_7", "slow_motion", "swarm", "teleport", "time_reload", "timer"]
@@ -55,7 +56,9 @@ func test_the_overclocked_chip_wears_the_module_colour_not_gold() -> void:
 	for id in CardModules.ids():
 		var tag := CardModules.tag_of(id)
 		var chip := KitCard.chip(id, tag, 2)
-		var cs := KitStates.ramp(id, tag)
+		# M82 (v17 batch 2, the one OC chip rule): the casing wears the tube colour (gold for Shop, Path,
+		# Gold, Champion, Locked room, Timer; orange for Crates), so "gold" counts gold outside that ramp.
+		var cs := KitStates.hue_ramp(id, tag)
 		var gold := 0
 		var own := 0
 		for y in 22:

@@ -326,7 +326,14 @@ func test_gold_is_a_coin_and_lucky_7_is_red() -> void:
 				red3 += 1
 	assert_gt(red3, 10, "Lucky 7's 7 is red")
 	var gold := KitCard.icon("gold", "RISK")
-	assert_true(gold.at(7, 7).is_equal_approx(KitArt.ink()), "the coin's square hole")
+	# M82 (v17 batch 2): the name and the icon match: a gold coin of the coin family (lemon face, a
+	# dark-orange rim), not the red disc with a square hole.
+	var face := 0
+	for y in 16:
+		for x in 16:
+			face += int(gold.at(x, y).is_equal_approx(KitArt.c("gold", 3)))
+	assert_gt(face, 40, "a gold coin")
+	assert_true(gold.at(5, 0 + 1).is_equal_approx(KitArt.c("gold", 0)), "the coin family's dark-orange rim")
 	assert_false(gold.at(10, 6).is_equal_approx(Color.WHITE), "no white 7 stroke")
 
 

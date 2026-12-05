@@ -11,7 +11,7 @@ extends RefCounted
 ##               module's colour, the read-outs a notch hotter with white-hot cores, a scan line
 ##               passing); two translucent cooling tubes in the module's colour run to the bay with
 ##               coolant flowing, chrome fittings and a small pump (impeller, red temp LED).
-## Time-reload, Slow motion, Booster and Auto-fire have the mockup's hand-made breadboards; the
+## Time-reload, Slow motion and Auto-fire have the mockup's hand-made breadboards (M82: Booster's went); the
 ## other modules get the general one (their 1.0 plate turned perfboard, loose parts on free board).
 ## The overclock is general (the mockup's is too). Presentation only: plain values in, pixels out.
 
@@ -55,12 +55,15 @@ const PLATES := {
 ## [base, hi, mid, lo (-1: ink), rim light, rim dark] ramp steps per plate style.
 const STYLE := {"p": [2, 4, 3, 1, 4, 1], "c": [0, 2, 1, -1, 3, 1], "g": [1, 3, 2, 0, 3, 0]}
 ## Key caps the overclock never touches (widget px).
-const KEYS := {"time_reload": [Rect2i(50, 3, 9, 12)], "slow_motion": [Rect2i(47, 4, 9, 12)], "booster": [Rect2i(51, 20, 9, 12)],
+## M82 (v17 batch 2): Time-reload's R key x 52, Booster's F key on its gauge's bottom line.
+const KEYS := {"time_reload": [Rect2i(52, 3, 9, 12)], "slow_motion": [Rect2i(47, 4, 9, 12)], "booster": [Rect2i(52, 29, 9, 12)],
 	"flask": [Rect2i(50, 4, 9, 12)]}
 ## M82 (v17): widgets whose layout changes with the module's state (s.level).
-const BY_LEVEL: Array[String] = ["lucky_7"]
-## The mockup's own breadboards.
-const HAND_MADE: Array[String] = ["auto_fire", "booster", "slow_motion", "time_reload"]
+## Batch 2: the Bank (its chip), Booster (cards per pack, mod slots), Level-up (cap, hearts), Gold (the
+## paytable) and Infinite ammo (the rate scale).
+const BY_LEVEL: Array[String] = ["lucky_7", "bank", "booster", "level_up", "gold", "infinite_ammo"]
+## The mockup's own breadboards. M82 (v17 batch 2): Booster's went: its prototype is the dressed 1.0.
+const HAND_MADE: Array[String] = ["auto_fire", "slow_motion", "time_reload"]
 const ARROWS := ["..X..X", ".XX.XX", "XXXXXX", ".XX.XX", "..X..X"]
 const HOURGLASS := ["XXXXXXX", ".XXXXX.", "..XXX..", "...X...", "..X.X..", ".X.X.X.", "XXXXXXX"]
 
@@ -127,8 +130,6 @@ static func dress(id: String, g: KitBuf, s: Dictionary, t: float, state: int, an
 					_time_reload(b, s, t)
 				"slow_motion":
 					_slow_motion(b, s, t)
-				"booster":
-					_booster(b, s, t)
 				"auto_fire":
 					_auto_fire(b, s, t)
 			return b
@@ -661,44 +662,6 @@ static func _slow_motion(g: KitBuf, s: Dictionary, _t: float) -> void:
 	for i in 3:
 		g.rect(47 + i * 5, 36, 2, 2, gy3)
 	blob(g, 59, 39)
-
-
-## BOOSTER: the packs waiting (up to three, taped down), an LED bar for the kills toward the next,
-## the skull, the F key, the count on a 7-segment digit.
-static func _booster(g: KitBuf, s: Dictionary, t: float) -> void:
-	var k := KitArt.ink()
-	var b := KitArt.ramp("bone")
-	var gd := KitArt.ramp("gold")
-	var n := int(s.get("packs", 0))
-	var fill := clampf(float(s.get("fill", 0.0)), 0.0, 1.0)
-	dbox(g, 3, 3, 34, 31, b[0])
-	for i in 3:
-		var px := 6 + i * 9
-		var py := 10 - (i % 2) * 3
-		if i < n:
-			KitCard.big_pack(g, px, py)
-		else:
-			dbox(g, px + 2, py + 2, 9, 15, b[0])
-	if n > 0:
-		tape(g, 3, 5, 12, 6)
-		tape(g, mini(4 + n * 9, 25), 23, 11, 6)
-	g.rect(3, 35, 34, 6, k).rect(4, 36, 32, 4, KitArt.c("ink", 2))
-	for i in 8:
-		g.rect(5 + i * 4, 37, 2, 2, gd[2])
-	var tx := 40
-	var lit := roundi(fill * 9)
-	g.rect(tx, 3, 8, 38, k).rect(tx + 1, 4, 6, 36, KitArt.c("ink", 1))
-	for i in 9:
-		var on := (8 - i) < lit
-		var sy := 5 + i * 4
-		var r := gd if i == 0 else KitArt.ramp("mint")
-		g.rect(tx + 1, sy, 6, 3, r[2] if on else KitArt.c("ink", 2))
-		if on:
-			g.rect(tx + 1, sy, 6, 1, r[4])
-	KitCard.skull(g, 51, 4, b[4])
-	KitCard.key(g, 51, 14, "F", n > 0 and floori(t * 3) % 2 == 0)
-	g.rect(50, 28, 12, 13, k).rect(51, 29, 10, 11, KitArt.c("brick", 0))
-	_seg(g, 53, 30, str(n % 10), gd[3] if n > 0 else KitArt.c("red", 1), KitArt.c("red", 0), 6, 9, 2)
 
 
 ## AUTO-FIRE: a ring of loose LEDs for the scope, the centre lamp, the belt as a row of LEDs (a

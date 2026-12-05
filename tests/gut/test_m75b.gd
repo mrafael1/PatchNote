@@ -116,9 +116,13 @@ func test_the_four_new_icons_are_centred_and_fit_the_install_plate() -> void:
 		assert_gte(box.position.x, 1, "%s: a px of window on the left" % id)
 		assert_lte(box.end.x, 15, "%s: and on the right" % id)
 		assert_gte(box.size.x, 12, "%s: as wide as the older icons" % id)
-		# The install plate's icon row shows rows 2..13: the icon reads whole there.
+		# The install plate's icon row shows rows 2..13 (M82: 1..13 for an icon that starts on row 1, the
+		# Bank's chip): the icon reads whole there.
 		var lost := 0
+		var top := 1 if range(16).any(func(x: int) -> bool: return ic.filled(x, 1)) else 2
 		for y: int in [0, 1, 14, 15]:
+			if y == top:
+				continue
 			for x in 16:
 				if ic.filled(x, y):
 					lost += 1
@@ -404,3 +408,55 @@ func test_f2_upgrades_the_hovered_module_or_the_next_and_refuses_at_overclocked(
 	assert_true(game.sound.played.has(&"fountain_no"), "with a small cue")
 	assert_eq(RunState.pick_rng.state, pick, "no draw on any stream")
 	assert_false(get_tree().paused)
+
+
+# --- M82 (v17 HUD polish, batch 2) -------------------------------------------------------------------
+
+func _count(b: KitBuf, r: Rect2i, col: Color) -> int:
+	var n := 0
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			n += int(b.at(x, y).is_equal_approx(col))
+	return n
+
+
+func test_m82_the_bank_is_a_memory_chip_that_escalates_by_state() -> void:
+	var s := {"balance": 600, "tier": 2, "next": 1000, "max_tier": 2}
+	var bay := Rect2i(3, 3, 22, 28)
+	var one := KitCard.widget("bank", s, 0.0, 1)
+	var oc := KitCard.widget("bank", s, 0.0, 2)
+	assert_eq(_count(one, bay, KitArt.c("magenta", 3)), 0, "no pink piggy")
+	assert_gt(_count(one, bay, KitArt.c("grey", 3)), 40, "a grey ceramic chip")
+	assert_eq(_count(one, bay, KitArt.c("gold", 3)), 0, "tin pins at 1.0")
+	assert_gt(_count(oc, bay, KitArt.c("gold", 3)), 5, "gold pins overclocked")
+	assert_ne(KitMods2.piggy(0, 0, false, false, false, 0).img.get_data(), KitMods2.piggy(0, 0, false, false, false, 1).img.get_data(),
+		"the follower is the chip of its state")
+	assert_ne(KitMods2.piggy(0, 0, false, false).img.get_data(), KitMods2.piggy(1, 0, false, false).img.get_data(), "it walks on its pins")
+	# From the ranter tier the bar is notches of a rant each.
+	assert_eq(_count(one, Rect2i(5, 35, 54, 5), KitArt.c("mint", 3)), 11 * 12, "600 bits / 50 a rant: all 11 notches lit (4 x 3 core px each)")
+
+
+func test_m82_the_oc_chip_takes_the_tube_colour_and_keeps_its_icon() -> void:
+	var gd := KitArt.ramp("gold")
+	var shop := KitCard.chip("shop", CardModules.tag_of("shop"), 2)
+	assert_gt(_count(shop, Rect2i(0, 0, 22, 3), gd[3]) + _count(shop, Rect2i(0, 0, 22, 3), gd[4]), 5, "Shop's casing is gold, like its tube")
+	var inf := KitCard.chip("infinite_ammo", "CONTROL", 2)
+	assert_gt(_count(inf, Rect2i(3, 3, 16, 15), KitArt.c("cyan", 3)), 10, "the rings keep the module colour")
+	assert_gt(_count(inf, Rect2i(3, 3, 16, 15), gd[3]), 3, "the rounds stay yellow")
+	assert_true(KitCard.chip("gold", "RISK", 2).at(3, 3).is_equal_approx(KitArt.c("ink", 1)), "the screen drops to ink1")
+
+
+func test_m82_level_up_shows_its_cap_and_hearts_and_gold_idles_on_the_coin() -> void:
+	var panel := Rect2i(41, 15, 20, 26)
+	var three := KitCard.widget("level_up", {"cap": 3, "hearts": 1}, 0.0, 1)
+	var six := KitCard.widget("level_up", {"cap": 6, "hearts": 3}, 0.0, 1)
+	assert_gt(_count(six, panel, KitArt.c("orange", 3)), _count(three, panel, KitArt.c("orange", 3)), "more pips lit at a higher cap")
+	assert_eq(_count(three, panel, Color.WHITE), 0)
+	assert_gt(_count(six, panel, Color.WHITE), 0, "rank 6's white core: the gun's mechanic")
+	var gold: Object = load("res://card/modules/mod_gold.gd").new()
+	assert_eq(int(gold.get(&"last")), 0, "a fresh Gold reel shows the coin, not the skull")
+	if gold is Node:
+		(gold as Node).free()
+	var ic := KitCard.icon("infinite_ammo", "CONTROL")
+	assert_eq(_count(ic, Rect2i(0, 9, 16, 4), KitArt.c("cyan", 3)), 0, "the icon's rounds are not cyan")
+	assert_gt(_count(ic, Rect2i(0, 9, 16, 4), KitArt.c("gold", 3)), 3, "they are the HUD's yellow")

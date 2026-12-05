@@ -4,7 +4,7 @@ extends RefCounted
 ## of Quick-draw, Grapple, Flask, Mutation, Bank and Shop (live: each takes its module's state),
 ## and what they put in the run: the holstered gun's charge ring on its weapon card, the hook's
 ## chain and claw, the stun stars, the Flask's shield ring, the room rules' icons, door badge,
-## banner and frost, the piggy bank, its crypto rounds, the shop's kiosks and its map icon.
+## banner and frost, the Bank's memory-bank chip (M82: was a piggy), its crypto rounds, the shop's kiosks and its map icon.
 ## Presentation only: every function takes plain values and returns pixels. No RNG, no rules.
 
 const IDS: Array[String] = ["bank", "flask", "grapple", "mutation", "quick_draw", "shop"]
@@ -20,9 +20,6 @@ const ICONS := {
 		"...XxWxxxxxxX", "...XxxxxxxxxX", "....XxxxxxxX", ".....XXXXXX"],
 	"mutation": ["", "...X.......X", "...XX.....XX", "....XWWWWWX", ".....X...X", "......XWX", ".......X", "......XWX", ".....X...X",
 		"....XWWWWWX", "...XX.....XX", "...X.......X"],
-	# M75b: a piggy bank, a coin dropping into its slot.
-	"bank": ["", ".......wWw......", ".......oWo......", "....wXXkkkXX....", "...XWWXXXXXXXX..", "..XXkXXXXXXXXXo.", ".xxXXXXXXXXXXX..",
-		".kxXXXXXXXXXXX..", ".xxXXXXXXXXXXX..", "..XXXXXXXXXXXX..", "...xxxxxxxxxxx..", "...XX.....XX....", "...oo.....oo...."],
 	# M75b: a market stall, centred: a striped awning, two posts, goods on the counter.
 	"shop": ["", "", "..oooooooooooo..", ".WWXXWWXXWWXXWW.", ".WWXXWWXXWWXXWW.", ".wwxxwwxxwwxxww.", "..oooooooooooo..",
 		"..x....WW....x..", "..x...WwwW...x..", "..x....WW....x..", ".wwwwwwwwwwwwww.", ".XXXXXXXXXXXXXX.", ".oooooooooooooo."],
@@ -52,9 +49,27 @@ static func has(id: String) -> bool:
 ## A module's 16 x 16 icon in its tag's ramp `r`.
 static func icon(id: String, r: Array) -> KitBuf:
 	var b := KitBuf.new(16, 16)
+	if id == "bank":
+		return _bank_icon(b)
 	if ICONS.has(id):
 		b.grid(ICONS[id], {"X": r[3], "x": r[2], "o": r[1], "w": r[4], "W": Color.WHITE, "k": KitArt.ink()}, 0, 1)
 	return b
+
+
+## M82 (v17 batch 2): the Bank's icon, the memory-bank chip (its own colours in every state: grey
+## ceramic, 5 tin pins a side, the quartz window with a glowing bit, the label), y 1..13.
+static func _bank_icon(b: KitBuf) -> KitBuf:
+	var gy := KitArt.ramp("grey")
+	var m := KitArt.ramp("mint")
+	var k := KitArt.ink()
+	for i in 5:
+		var ly := 3 + 2 * i
+		b.rect(1, ly, 2, 1, gy[4]).rect(13, ly, 2, 1, gy[3])
+	b.rect(3, 1, 10, 13, k).rect(4, 2, 8, 11, gy[3]).rect(4, 2, 8, 1, gy[4]).rect(4, 2, 1, 11, gy[4]).rect(4, 12, 8, 1, gy[2]).rect(11, 3, 1, 10, gy[2])
+	b.put(7, 2, k).put(8, 2, k)
+	b.rect(5, 4, 6, 6, k).put(5, 4, gy[3]).put(10, 4, gy[3]).put(5, 9, gy[3]).put(10, 9, gy[3])
+	b.grid(["qMMq", "MWMd", "MMMd", "qddq"], {"M": m[3], "W": Color.WHITE, "d": m[2], "q": m[1]}, 6, 5)
+	return b.rect(6, 11, 4, 1, gy[1])
 
 
 ## A room rule's 9 x 9 icon at (x, y).
@@ -280,51 +295,138 @@ static func _mutation(g: KitBuf, s: Dictionary, t: float) -> void:
 		KitTower._led(g, 21 + i * 6, 35, r, RULES[i] == rule)
 
 
-## BANK: the piggy bank and its coin slot, the balance in big digits, the tier steps (the next
-## threshold as a bar; tiers past the state locked). s: balance, tier (0..3), next (the next
-## tier's threshold, -1 none), max_tier, shoot (the piggy just shot: the slot lights).
-static func _bank(g: KitBuf, s: Dictionary, t: float) -> void:
+## BANK. M82 (v17 batch 2): the piggy became the memory-bank chip (a ceramic EPROM, the "vault ROM":
+## a quartz window where the saved bits glow), escalating with the state: a bare DIP-10 with tin pins
+## and one bit (prototype), a DIP-14 with the "01" bits mark and a label (1.0), gold pins and a glowing
+## die with the crypto hex (overclocked). The chip bay x 3..24, y 3..30; the balance LCD x 28..60, y
+## 3..18 (closed-corner seg digits, a "1" kerned to its stroke, centred; no ghost segments); the tier
+## strip x 28..60, y 22..30 (a glyph a tier: crosshair, up arrow, shield, hex; lit / open / padlocked);
+## the bar x 3..60, y 34..40: the way to the next tier, or from the ranter tier one notch per rant
+## (a cancelled hit); in debt the digits, the die and the bar turn red. s: balance, debt, limit, tier,
+## next, max_tier, rant (bits a cancelled hit costs), shoot (the chip just shot: its die flashes),
+## level (the module's state).
+const BITS01 := ["###..#", "#.#.##", "#.#..#", "#.#..#", "###..#"]
+const HEX65 := [".####.", "#....#", "#.##.#", "#....#", ".####."]
+const BANK_GLYPHS := {
+	"spend": ["..#..", "..#..", "##.##", "..#..", "..#.."],
+	"invest": ["..#..", ".###.", "#.#.#", "..#..", "..#.."],
+	"rant": ["#####", "#####", "#####", ".###.", "..#.."],
+	"crypto": [".###.", "#...#", "#.#.#", "#...#", ".###."],
+	"lock": [".###.", ".#.#.", "#####", "##.##", "#####"],
+}
+const BANK_TIERS: Array[String] = ["spend", "invest", "rant", "crypto"]
+
+
+static func _bank(g: KitBuf, s: Dictionary, _t: float) -> void:
 	var mn := KitArt.ramp("mint")
 	var k := KitArt.ink()
+	var lv := clampi(int(s.get("level", 1)), 0, 2)
 	var bal := int(s.get("balance", 0))
-	var tier := int(s.get("tier", 0))
-	var mx := int(s.get("max_tier", 1))
-	var nxt := int(s.get("next", 100))
-	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, mn[0], mn[2], KitArt.plate_lo(mn), mn[1])
-	g.rect(3, 3, 22, 22, k).rect(4, 4, 20, 20, KitArt.c("ink", 1))
 	var debt := int(s.get("debt", 0))
-	var pig := piggy(floori(t * 2.0) % 2, tier, false, bool(s.get("shoot", false)), debt > 0)
-	g.blit(pig, 14 - pig.w / 2, 21 - pig.h)
-	# The balance.
-	KitCard._lcd(g, 27, 3, 34, 16)
-	var txt := str(mini(bal, 9999))
-	for i in txt.length():
-		KitArt.seg(g, 58 - (txt.length() - i) * 7, 5, txt[i], mn[3], 6, 11, 2)
-	# The tiers: four steps, lit up to the tier; the ones past the state wear a padlock.
-	# M82 (v17): cells 7 wide at pitch 9 (x 27..60: the last one sat on the inset ring).
-	for i in 4:
-		var x := 27 + i * 9
-		var on := i <= tier
-		g.rect(x, 22, 7, 7, k).rect(x + 1, 23, 5, 5, (KitArt.c("gold", 3) if i == 3 else mn[3]) if on else KitArt.c("ink", 2))
-		if on:
-			g.rect(x + 1, 23, 5, 1, Color.WHITE)
-		elif i > mx:
-			g.rect(x + 2, 25, 3, 3, KitArt.c("ink", 3)).put(x + 3, 24, KitArt.c("ink", 3))
-	# The way to the next tier (M80 PAY TO WIN: in debt, a red bar of what is owed instead, its
-	# share of the credit limit, with a minus sign).
-	g.rect(3, 33, 58, 7, k).rect(4, 34, 56, 5, KitArt.c("ink", 1))
-	if debt > 0:
-		var rd := KitArt.ramp("red")
-		var dw := clampi(roundi(48.0 * float(debt) / float(maxi(1, int(s.get("limit", 1))))), 1, 48)
-		g.rect(5, 36, 3, 1, rd[4])
-		g.rect(11, 35, dw, 3, rd[2]).rect(11, 35, dw, 1, rd[4])
-	elif nxt > 0:
-		var w := roundi(54.0 * clampf(float(bal) / float(nxt), 0.0, 1.0))
-		if w > 0:
-			g.rect(5, 35, w, 3, mn[3]).rect(5, 35, w, 1, mn[4])
+	var in_debt := debt > 0
+	var tier := int(s.get("tier", 0))
+	var mx := int(s.get("max_tier", lv + 1))
+	var nxt := int(s.get("next", 100))
+	var mood := "debt" if in_debt else ("lit" if bool(s.get("shoot", false)) else "")
+	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, mn[0], mn[2], KitArt.plate_lo(mn), mn[1])
+	# The chip bay (both chips 16 wide: 2 | 16 | 2 in it).
+	KitCard._box(g, 3, 3, 22, 28, KitArt.DEEP, KitArt.c("ink", 0))
+	if lv <= 0:
+		eprom(g, 6, 11, false, false, mood)
 	else:
-		g.rect(5, 35, 54, 3, KitArt.c("gold", 3)).rect(5, 35, 54, 1, KitArt.c("gold", 4))
-	KitCard.screw(g, 4, 28)
+		eprom(g, 6, 9, true, lv >= 2, mood)
+	# The balance.
+	KitCard._box(g, 28, 3, 33, 16, KitArt.c("ink", 1), KitArt.c("ink", 0))
+	var txt := ("-%d" % mini(debt, 999)) if in_debt else str(mini(bal, 9999))
+	var on: Color = KitArt.c("red", 3) if in_debt else mn[3]
+	var dw := 0
+	for i in txt.length():
+		dw += (2 if txt[i] == "1" else 6) + (1 if i > 0 else 0)
+	var dx := 29 + (31 - dw) / 2
+	for i in txt.length():
+		if txt[i] == "1":
+			KitCard.seg_c(g, "1", dx - 4, 6, 6, 11, 2, on)
+			dx += 3
+		else:
+			KitCard.seg_c(g, txt[i], dx, 6, 6, 11, 2, on)
+			dx += 7
+	# The tiers.
+	g.rect(28, 22, 33, 9, k)
+	for i in 4:
+		var fx := 29 + 8 * i
+		var st := "on" if not in_debt and i <= tier else ("open" if i <= mx else "lock")
+		match st:
+			"on":
+				g.rect(fx, 23, 7, 7, mn[2]).rect(fx, 23, 7, 1, mn[3]).rect(fx, 29, 7, 1, mn[1])
+			"open":
+				g.rect(fx, 23, 7, 7, KitArt.c("ink", 1))
+			_:
+				g.rect(fx, 23, 7, 7, KitArt.c("ink", 1)).rect(fx, 23, 7, 1, KitArt.c("ink", 0)).rect(fx, 29, 7, 1, KitArt.c("ink", 2))
+		var col: Color = Color.WHITE if st == "on" else (mn[1] if st == "open" else KitArt.c("ink", 3))
+		g.grid(BANK_GLYPHS["lock" if st == "lock" else BANK_TIERS[i]], {"#": col}, fx + 1, 24)
+	# The bar.
+	KitCard._box(g, 3, 34, 58, 7, KitArt.c("ink", 1))
+	var empty := KitArt.c("ink", 1).lerp(mn[0], 0.6)
+	if in_debt:
+		var rd := KitArt.ramp("red")
+		var w := roundi(56.0 * minf(1.0, float(debt) / float(maxi(1, int(s.get("limit", 40))))))
+		g.rect(4, 35, 56, 5, KitArt.c("ink", 1).lerp(rd[0], 0.6))
+		if w > 0:
+			g.rect(4, 35, w, 5, rd[2]).rect(4, 35, w, 1, rd[3]).rect(4, 39, w, 1, rd[1])
+	elif tier >= 2:
+		var n := mini(11, bal / maxi(1, int(s.get("rant", 50))))
+		for i in 11:
+			var sx := 5 + 5 * i
+			if i < n:
+				g.rect(sx, 35, 4, 5, mn[3]).rect(sx, 35, 4, 1, mn[4]).rect(sx, 39, 4, 1, mn[2])
+			else:
+				g.rect(sx, 35, 4, 5, empty)
+	else:
+		var w2 := 56 if nxt <= 0 else roundi(56.0 * clampf(float(bal) / float(nxt), 0.0, 1.0))
+		g.rect(4, 35, 56, 5, empty)
+		if w2 > 0:
+			g.rect(4, 35, w2, 5, mn[3]).rect(4, 35, w2, 1, mn[4]).rect(4, 39, w2, 1, mn[2])
+
+
+## The memory-bank chip, top left (x, y) of its pins and body, 16 wide: `big` a DIP-14 (16 x 17: the
+## 8 x 9 quartz window with the "01" bits mark, a printed label), else a bare DIP-10 (16 x 13: a 6 x 6
+## window, one bit). Pins at y + 2 + 2i, tin; `oc` gold pins, the whole die glowing, the crypto hex.
+## `mood`: "debt" (a red die), "lit" (it just saved / shot: the die flashes) or "".
+static func eprom(g: KitBuf, x: int, y: int, big: bool, oc: bool, mood: String) -> void:
+	var gy := KitArt.ramp("grey")
+	var gd := KitArt.ramp("gold")
+	var k := KitArt.ink()
+	var bw := 12
+	var bh := 17 if big else 13
+	var bx := x + 2
+	var die := KitArt.ramp("red") if mood == "debt" else KitArt.ramp("mint")
+	var pl: Color = gd[3] if oc else gy[4]
+	var pr: Color = gd[2] if oc else gy[3]
+	for i in (7 if big else 5):
+		var ly := y + 2 + 2 * i
+		g.rect(x, ly, 2, 1, pl).rect(bx + bw, ly, 2, 1, pr)
+	g.rect(bx, y, bw, bh, k).rect(bx + 1, y + 1, bw - 2, bh - 2, gy[3])
+	g.rect(bx + 1, y + 1, bw - 2, 1, gy[4]).rect(bx + 1, y + 1, 1, bh - 2, gy[4])
+	g.rect(bx + 1, y + bh - 2, bw - 2, 1, gy[2]).rect(bx + bw - 2, y + 2, 1, bh - 3, gy[2])
+	g.put(bx + 5, y + 1, k).put(bx + 6, y + 1, k)   # the notch, on the centre line
+	if big:
+		var wx := bx + 2
+		var wy := y + 3
+		g.rect(wx, wy, 8, 9, KitArt.c("mint", 3) if oc else k)
+		for c: Vector2i in [Vector2i(wx, wy), Vector2i(wx + 7, wy), Vector2i(wx, wy + 8), Vector2i(wx + 7, wy + 8)]:
+			g.put(c.x, c.y, gy[3])
+		var lit := mood == "lit" or oc
+		g.rect(wx + 1, wy + 1, 6, 7, die[1] if lit else die[0])
+		g.grid(HEX65 if oc else BITS01, {"#": die[4] if lit else die[3]}, wx + 1, wy + 2)
+		if lit:
+			g.put(wx + (2 if oc else 1), wy + 2, Color.WHITE)
+		g.rect(bx + 3, y + 13, 6, 1, KitArt.c("mint", 2) if oc else gy[1])   # the label (it glows overclocked)
+	else:
+		var sx := bx + 3
+		var sy := y + 3
+		g.rect(sx, sy, 6, 6, k).put(sx, sy, gy[3]).put(sx + 5, sy, gy[3]).put(sx, sy + 5, gy[3]).put(sx + 5, sy + 5, gy[3])
+		g.rect(sx + 1, sy + 1, 4, 4, die[0])
+		g.rect(sx + 2, sy + 2, 2, 2, die[3]).put(sx + 2, sy + 2, Color.WHITE if mood == "lit" else die[4])
 
 
 ## SHOP: an awning over a counter, the open sign, a coin on the counter, the bought count as
@@ -448,33 +550,22 @@ static func crypto_shot(f: int) -> KitBuf:
 			{"X": KitArt.ink(), "W": Color.WHITE if f % 2 == 0 else m[4], "M": m[3], "o": m[2]})
 
 
-## The Bank's piggy (16 x 13): pink, its coin slot (lit: just shot), a little more dressed each
-## tier (1 a top hat, 2 a red frown, 3 a mint visor). Frame `f` moves its legs; `flip` faces left.
-## M80 PAY TO WIN: `grumpy` (the bank is in debt): the red ramp, a scowl (a brow slanting down to
-## the snout) and a down-turned mouth.
-static func piggy(f: int, tier: int, flip: bool, lit: bool, grumpy := false) -> KitBuf:
-	var m := KitArt.ramp("red") if grumpy else KitArt.ramp("magenta")
-	var g := KitBuf.new(16, 13)
-	var rows := ["", "", "...SSSS.........", "..XXXXXXXX......", ".XXXXXXXXXXX....", "XXXXXXXXXXXXXp..", "XXXXXXXXXXXkXPP.",
-		"XXXXXXXXXXXXXPP.", ".XXXXXXXXXXXX...", "..oXXXXXXXXo....", "..L.L...L.L.....", "..L.L...L.L.....", ""]
-	if f == 1:
-		rows[10] = "...L.L...L.L...."
-		rows[11] = "...L.L...L.L...."
-	g.grid(rows, {"X": m[3], "S": Color.WHITE if lit else KitArt.c("gold", 3), "k": KitArt.ink(), "p": m[4], "P": m[2], "o": m[2],
-		"L": m[1]})
-	g.rect(1, 6, 1, 1, m[4]).rect(3, 4, 2, 1, m[4])
-	if tier >= 1:
-		g.rect(8, 0, 5, 1, KitArt.ink()).rect(9, 1, 3, 2, KitArt.ink()).rect(9, 2, 3, 1, KitArt.c("red", 2))
-	if tier >= 2:
-		g.rect(10, 5, 2, 1, KitArt.c("red", 3))
-	if tier >= 3:
-		g.rect(9, 6, 4, 1, KitArt.c("mint", 3)).put(12, 6, Color.WHITE)
-	if grumpy:
-		var k := KitArt.ink()
-		g.put(9, 4, k).put(10, 5, k)                 # the scowl, slanting down to the eye
-		g.put(10, 9, k).put(11, 8, k).put(12, 8, k)  # the frown under the snout
-	g = g.outlined(KitArt.ink())
-	return g.flip_x() if flip else g
+## The Bank's mascot in the run (M82, v17 batch 2: the memory-bank chip, the widget's, in place of the
+## piggy; still called piggy, as the follower is): it walks on its pins (frame `f` steps every other
+## pin 1 px out), a bare DIP-10 at the prototype, the DIP-14 from 1.0, gold pins and the crypto hex
+## overclocked. `lit` (it just shot): the die flashes; `grumpy` (the bank is in debt): a red die.
+## `tier` is kept for the callers' keys (the chip shows the state, the widget shows the tier).
+static func piggy(f: int, _tier: int, _flip: bool, lit: bool, grumpy := false, state := 1) -> KitBuf:
+	var big := state >= 1
+	var g := KitBuf.new(18, 17 if big else 13)
+	eprom(g, 1, 0, big, state >= 2, "debt" if grumpy else ("lit" if lit else ""))
+	var gd := KitArt.ramp("gold")
+	var gy := KitArt.ramp("grey")
+	for i in (7 if big else 5):
+		if (i + f) % 2 == 0:
+			g.put(0, 2 + 2 * i, gd[3] if state >= 2 else gy[4]).put(17, 2 + 2 * i, gd[2] if state >= 2 else gy[3])
+	# `_flip` is ignored: a chip has no facing, and mirrored its "01" would read "10".
+	return g.outlined(KitArt.ink())
 
 
 ## The banner as a room with a rule opens: the icon, "ROOM RULE" small, the rule's name. M75b:

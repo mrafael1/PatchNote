@@ -229,4 +229,4 @@ func on_shot_hit(shot: Node, _target: Node, pos: Vector2) -> void:
 
 
 func widget_state() -> Dictionary:
-	return {"balance": balance, "debt": debt, "limit": Tuning.card_credit_limit, "tier": tier(), "next": next_at(), "max_tier": max_tier(), "shoot": (is_instance_valid(piggy) and piggy.shot_flash()) or (is_instance_valid(twin) and twin.shot_flash())}
+	return {"balance": balance, "debt": debt, "limit": Tuning.card_credit_limit, "tier": tier(), "next": next_at(), "max_tier": max_tier(), "rant": Tuning.card_bank_rant_cost, "shoot": (is_instance_valid(piggy) and piggy.shot_flash()) or (is_instance_valid(twin) and twin.shot_flash())}

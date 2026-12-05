@@ -229,10 +229,16 @@ static func hints(g: KitBuf, id: String, x: int, y: int) -> void:
 		_:
 			# The module's icon -> the sign of what it does.
 			var ic := KitCard.icon(id, CardModules.tag_of(id))
-			for j in 12:
+			# M82 (v17 batch 2): rows 1..13 for the icons that start on row 1 (Bank, Booster, Gold: the plate has
+			# the row), so none loses its top; the others rows 2..13 as before.
+			var top := 2
+			for i in 16:
+				if ic.filled(i, 1):
+					top = 1
+			for j in (13 if top == 1 else 12):
 				for i in 16:
-					if ic.filled(i, j + 2):
-						g.put(x + i, y + j, ic.at(i, j + 2))
+					if ic.filled(i, j + top):
+						g.put(x + i, y + j, ic.at(i, j + top))
 			_chev(g, x + 21, y + 5)
 			_sign(g, id, x + 28, y, r)
 
@@ -281,10 +287,9 @@ static func _sign(g: KitBuf, id: String, x: int, y: int, r: Array) -> void:
 			g.rect(x, y, 10, 12, k).rect(x + 1, y + 1, 8, 11, KitArt.c("ink", 2))
 			KitMods2.rule_icon(g, "ice", x + 12, y + 1)
 		"bank":
-			# A coin into the piggy.
+			# A coin into the bank (M82, v17: the memory-bank chip, its icon's rows 1..13).
 			KitCard.sym(g, 0, x, y + 1)
-			var pig := KitMods2.piggy(0, 0, false, true)
-			g.blit(pig, x + 10, y - 1)
+			g.blit(KitMods2.icon("bank", []), x + 10, y - 2)
 		"shop":
 			# Bits -> a heart.
 			KitCard.sym(g, 0, x, y + 1)

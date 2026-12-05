@@ -1,6 +1,6 @@
 class_name Piggy
 extends Node2D
-## M75: the Bank module's piggy bank: it trots after the player (a little behind, bobbing) and
+## M75: the Bank module's piggy bank (M82, v17: drawn as the memory-bank chip): it trots after the player (a little behind, bobbing) and
 ## shoots the nearest enemy within Tuning.card_piggy_range every card_piggy_fire_s (Investor and
 ## up: card_piggy_fire_s_1, harder). Its shots are the player's (they never emit
 ## projectile_fired: no muzzle flash at the gun, no bullet mods); their source is
@@ -103,7 +103,8 @@ func _draw() -> void:
 	var fl := _flip
 	var lit := shot_flash()
 	var grumpy := bank != null and int(bank.get(&"debt")) > 0   # M80 PAY TO WIN: red while in debt
-	var tex := KitArt.tex_of("piggy|%d|%d|%d|%d|%d" % [f, t, int(fl), int(lit), int(grumpy)], func() -> KitBuf: return KitMods2.piggy(f, t, fl, lit, grumpy))
+	var st := 1 if bank == null else int(bank.get(&"state"))   # M82 (v17): the chip escalates with the state
+	var tex := KitArt.tex_of("piggy|%d|%d|%d|%d|%d|%d" % [f, t, int(fl), int(lit), int(grumpy), st], func() -> KitBuf: return KitMods2.piggy(f, t, fl, lit, grumpy, st))
 	var px := CardGame.WORLD_PX
 	var size := tex.get_size() * px
 	var shadow := KitArt.shadow_tex(10, 3)

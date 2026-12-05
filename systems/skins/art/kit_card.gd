@@ -131,9 +131,8 @@ static func big_pack(g: KitBuf, x: int, y: int) -> void:
 static func sym(g: KitBuf, k: int, x: int, y: int, s := 1, jackpot := false) -> void:
 	match posmod(k, 5):
 		0:
-			var gd := KitArt.ramp("gold")
-			_grid_s(g, ["..ooooo..", ".oXXXXXo.", "oXwwXoXXo", "oXXXXoXXo", "oXXXXoXXo", "oXXXXoXXo", "oXXXXoXXo", ".oXXXXXo.", "..ooooo.."],
-					{"o": gd[1], "X": gd[3], "w": gd[4]}, x, y, s)
+			# M82 (v17 batch 2): the coin family's reel size (COIN9), so every coin in the game is one family.
+			_grid_s(g, COIN9, _coin_map(), x, y, s)
 		1:
 			if jackpot:
 				_grid_s(g, [".XXXXXXX.", ".XwhhhhX.", ".XXXXXhX.", ".....XhX.", "....XhX..", "...XhX...", "..XhX....", "..XhX....", "..XXX...."],
@@ -155,9 +154,18 @@ static func sym(g: KitBuf, k: int, x: int, y: int, s := 1, jackpot := false) -> 
 ## outline, a lemon rim on the top left, a white specular, the stamped centre, an orange shade.
 const COIN7 := [".kkkkk.", "kHWYYMk", "kHYOYMk", "kYYOYOk", "kYYOYOk", "kMYYOOk", ".kkkkk."]
 const COIN5 := [".kkk.", "kWYYk", "kYMOk", "kYYOk", ".kkk."]
+## M82 (v17 batch 2): the reel coin (sym 0) and the Gold icon's coin, the same family.
+const COIN9 := ["..kkkkk..", ".kHHHHMk.", "kHWYYYYMk", "kHYYOYYMk", "kHYYOYYMk", "kHYYOYYMk", "kMYYYYYOk", ".kMMMOOk.", "..kkkkk.."]
+const COIN13 := ["....kkkkk....", "..kkHHHHMkk..", ".kHWHYYYYMMk.", ".kHWYYYYYYMk.", "kHHYYYOHYYYMk", "kHYYYYOHYYYMk", "kHYYYYOHYYYMk",
+	"kHYYYYOHYYYOk", "kHYYYYOHYYYOk", ".kMYYYYYYYOk.", ".kMMYYYYYOOk.", "..kkMMMOOkk..", "....kkkkk...."]
 static func coin(g: KitBuf, size: int, x: int, y: int) -> void:
+	var rows: Array = COIN5 if size <= 5 else (COIN7 if size <= 7 else (COIN9 if size <= 9 else COIN13))
+	g.grid(rows, _coin_map(), x, y)
+
+
+static func _coin_map() -> Dictionary:
 	var gd := KitArt.ramp("gold")
-	g.grid(COIN5 if size <= 5 else COIN7, {"k": gd[0], "W": Color.WHITE, "H": gd[4], "Y": gd[3], "M": gd[2], "O": gd[1]}, x, y)
+	return {"k": gd[0], "W": Color.WHITE, "H": gd[4], "Y": gd[3], "M": gd[2], "O": gd[1]}
 
 
 ## M82: 3 x 5 digits (the smallest readable numerals: the Shop's price tag).
@@ -182,6 +190,24 @@ static func icon(id: String, tag: String) -> KitBuf:
 	var b := KitBuf.new(16, 16)
 	if id == "lucky_7":
 		r = KitArt.ramp("red")   # M77c (owner): Lucky 7's 7 is red, like its pop and its module colour
+	if id == "gold":
+		# M82 (v17 batch 2): the name and the icon match: a 13 px gold coin from the coin family (y 1..13:
+		# 1 | 13 | 1 on the chip's screen), a sparkle on its free top-right rim (1 px clear of the screen).
+		coin(b, 13, 1, 1)
+		return b.grid([".W.", "WWW", ".W."], {"W": Color.WHITE}, 12, 1)
+	if id == "infinite_ammo":
+		# M82 (v17 batch 2, option A): the rings (module colour) 1 px up, four rounds in the HUD's pistol
+		# colours (orange3 tip, gold4 | gold3 body, gold1 base), tips up: rings and rounds y 2..12.
+		var rows: Array = ICONS[id]
+		b.grid(rows.slice(0, 8), {"X": r[3], "x": r[2], "o": r[1], "w": r[4], "W": Color.WHITE}, 0, 0)
+		var gd := KitArt.ramp("gold")
+		for i in 4:
+			var x := 1 + 4 * i
+			b.rect(x, 9, 2, 1, KitArt.c("orange", 3)).rect(x, 10, 1, 2, gd[4]).rect(x + 1, 10, 1, 2, gd[3]).rect(x, 12, 2, 1, gd[1])
+		return b
+	if id == "booster":
+		# M82 (v17 batch 2): the pack 1 row up (y 1..13: 1 | 13 | 1 on the chip's screen, off its lip).
+		return b.grid(ICONS[id], {"X": r[3], "x": r[2], "o": r[1], "w": r[4], "W": Color.WHITE, "k": KitArt.ink()}, 0, 0)
 	if ICONS.has(id):
 		return b.grid(ICONS[id], {"X": r[3], "x": r[2], "o": r[1], "w": r[4], "W": Color.WHITE, "k": KitArt.ink()}, 0, 1)
 	if KitMods.has(id):
@@ -192,14 +218,7 @@ static func icon(id: String, tag: String) -> KitBuf:
 		return KitPath.icon(id, r)   # M76
 	if KitForge.has(id):
 		return KitForge.icon(id, r)   # M77
-	if id == "gold":
-		# M77c (owner): a coin, not a 7 (the 7 is Lucky 7's): a rim, a stamped ring and a square
-		# hole, a shine on its upper left.
-		b.disc(8, 8, 6.6, r[1]).disc(8, 7.6, 6.2, r[3]).disc(8, 7.6, 4.4, r[2]).disc(8, 7.6, 3.4, r[3])
-		b.rect(7, 7, 2, 2, KitArt.ink()).put(7, 6, r[1]).put(8, 6, r[1]).put(9, 7, r[4]).put(9, 8, r[4])
-		b.put(3, 5, r[4]).put(4, 4, r[4]).put(5, 3, Color.WHITE).put(3, 6, r[4])
-	else:
-		b.rect(4, 4, 8, 8, r[3]).rect(6, 6, 4, 4, Color.WHITE)
+	b.rect(4, 4, 8, 8, r[3]).rect(6, 6, 4, 4, Color.WHITE)
 	return b
 
 
@@ -233,9 +252,10 @@ static func chip(id: String, tag: String, state := 0, heat := -1) -> KitBuf:
 ## The 8 fps step of an overclocked chip's heat line at `msec` (0..7 rising over the die, then
 ## eight steps of nothing: "now and then"); `salt` shifts chips apart. The caller passes -1
 ## instead under reduce_flashing.
-static func heat_phase(msec: int, salt := 0) -> int:
-	var q := posmod(msec / 125 + salt, 16)
-	return q if q < 8 else -1
+## M82 (v17 batch 2, the one OC chip rule): the heat line is gone (the tube and the gold comb carry
+## the tier), so this is always -1; kept so the callers' cache keys stay put.
+static func heat_phase(_msec: int, _salt := 0) -> int:
+	return -1
 
 
 ## M74b: the overclocked chip, the v14 mockup's OVERCLOCK A: the 1.0 chip remapped to gold
@@ -245,15 +265,17 @@ static func heat_phase(msec: int, salt := 0) -> int:
 ## climbs the die's window (-1: none).
 ## M74c (owner: "chip in module colour is better"): the casing, the die's bezel and the side pins
 ## are in the module's own colour (KitStates.colour), not gold; the comb of contacts stays gold.
-static func _chip_oc(id: String, tag: String, heat := -1) -> KitBuf:
-	var r := tag_ramp(tag)
+## M82 (v17 batch 2, THE ONE OC CHIP RULE, all 24 chips): the casing, the bezel and the side pins take
+## the tube colour (KitStates.hue_ramp: Shop, Path, Gold, Champion, Locked room, Timer gold; Crates
+## orange; the others their module colour); the screen drops to ink1, flat (the heat line is gone:
+## `_heat` is ignored); the icon keeps its 1.0 colours (no luminance-to-gold remap). The gold comb
+## and the white corner glints stay.
+static func _chip_oc(id: String, tag: String, _heat := -1) -> KitBuf:
 	var gd := KitArt.ramp("gold")
-	var cs := KitStates.ramp(id, tag)
+	var cs := KitStates.hue_ramp(id, tag)
 	var k := KitArt.ink()
 	var src := chip(id, tag, 1)
 	var bg1 := KitArt.c("ink", 1)
-	var bg2 := KitArt.c("ink", 2)
-	var line := 15 - heat * 2 if heat >= 0 else -99
 	var b := KitBuf.new(CHIP.x, CHIP.y)
 	for y in CHIP.y:
 		for x in CHIP.x:
@@ -262,11 +284,7 @@ static func _chip_oc(id: String, tag: String, heat := -1) -> KitBuf:
 			var c := src.at(x, y)
 			var lum := (c.r * 3.0 + c.g * 6.0 + c.b) / 10.0 * 255.0
 			if x >= 3 and x < 19 and y >= 3 and y < 19:
-				if c.is_equal_approx(bg1) or c.is_equal_approx(bg2):
-					var w := (y - 3) + ((x >> 1) & 1)
-					b.put(x, y, r[3] if w == line else r[1])
-				else:
-					b.put(x, y, Color.WHITE if lum > 235.0 else (gd[4] if lum > 185.0 else (gd[3] if lum > 110.0 else gd[2])))
+				b.put(x, y, bg1 if y >= 18 or c.is_equal_approx(bg1) else c)
 				continue
 			if lum < 34.0:
 				b.put(x, y, c)
@@ -430,6 +448,9 @@ static func widget(id: String, s: Dictionary, t: float, state := 1, anim := true
 	if id in KitStates.BY_LEVEL and not s.has("level"):
 		s = s.duplicate()
 		s["level"] = state   # M82: a widget drawn per state (Lucky 7) follows the state asked for
+	if not anim and not s.has("still"):
+		s = s.duplicate()
+		s["still"] = true    # M82 batch 2: reduce_flashing freezes the widgets' own motion (bobs, chases)
 	var g := _widget_1(id, s, t)
 	if state != 1:
 		g = KitStates.dress(id, g, s, t, state, anim)
@@ -498,20 +519,38 @@ static func _margin_fix(g: KitBuf, id: String) -> void:
 			var bs := KitArt.c("red", 0)
 			_mv(g, 50, 4, 12, 19, -1, 0, bs)   # the counter x 49..60
 			_mv(g, 58, 37, 3, 3, 0, 1, bs)     # the screw to row 38
-		"level_up":
-			var bs := KitArt.c("grey", 1)
-			g.rect(2, 3, 1, 13, bs).rect(61, 3, 1, 13, bs)   # the brackets 2 px, off the ring
-			_mv(g, 47, 19, 9, 23, 0, -1, bs)   # pip cells at y 18 / 26 / 34
-		"gold":
-			var bs := KitArt.c("red", 2)
-			g.rect(2, 2, 1, 4, bs).rect(61, 2, 1, 4, bs)     # the marquee x 3..60
-			g.rect(1, 20, 1, 4, KitArt.c("red", 3)).rect(2, 20, 1, 4, bs)   # the window's arrows off the bevel
-			_mv(g, 47, 8, 15, 32, -1, 0, bs)   # the hopper x 46..60
-			_mv(g, 2, 2, 60, 38, 0, 1, bs)     # everything down 1: y 3..40
 		"timer":
 			var bs := KitArt.c("bone", 2)
 			g.rect(59, 36, 2, 2, bs)           # the stray 2 x 2
 			_mv(g, 4, 35, 54, 5, 1, 0, bs)     # 11 cells x 5..58: 2 | 54 | 2
+		# Batch 2: the seven small alignment fixes (margin_audit.md B2.6; Level-up, Gold, Booster and
+		# Infinite ammo are redrawn on the grid).
+		"flask":
+			var bs := KitArt.c("violet", 0)
+			_mv(g, 50, 36, 3, 3, 0, 2, bs)     # screws (50, 38) (58, 38)
+			_mv(g, 57, 36, 3, 3, 1, 2, bs)
+		"quick_draw":
+			var bs := KitArt.c("cyan", 0)
+			_mv(g, 39, 4, 21, 29, 1, -1, bs)   # the right column x 40..60 from y 3
+			_mv(g, 41, 37, 3, 3, -1, 1, bs)    # screws (40, 38) (58, 38)
+			_mv(g, 56, 37, 3, 3, 2, 1, bs)
+		"teleport":
+			var bs := KitArt.c("lime", 0)
+			_mv(g, 4, 33, 38, 8, -1, 0, bs)    # cells at x 3 + 13i
+			_mv(g, 46, 36, 3, 3, -1, 2, bs)    # screws (45, 38) (58, 38)
+			_mv(g, 57, 36, 3, 3, 1, 2, bs)
+		"path":
+			var bs := KitArt.c("bone", 2)
+			_mv(g, 4, 34, 32, 4, -1, 0, bs)    # the LEDs from x 3
+			g.rect(52, 37, 3, 3, bs)           # the lone screw goes
+		"grapple":
+			_mv(g, 50, 35, 10, 4, 1, 0, KitArt.c("lime", 0))   # the LEDs x 51..54 / 57..60
+		"time_reload":
+			var bs := KitArt.c("cyan", 0)
+			_mv(g, 4, 3, 41, 13, -1, 0, bs)    # the rounds at x 3 + 7i
+			_mv(g, 50, 3, 9, 12, 2, 0, bs)     # the R key x 52..60
+		"slow_motion":
+			_mv(g, 4, 3, 24, 38, -1, 0, KitArt.c("violet", 0))   # the hourglass from x 3
 
 
 ## Moves a block of a widget by (dx, dy), its old place filled with `fill` (the plate).
@@ -537,33 +576,81 @@ static func widget_off(id: String, s: Dictionary, lose: bool, state := 1) -> Kit
 ## M74. INFINITE AMMO: an endless belt of rounds round a dark glass, the infinity mark in its
 ## middle, the fire-rate bar under it. s: fire (the belt runs), ramp (0..1, overclocked), hot
 ## (hot rounds left: the mark glows), slow (a prototype: the red lamp).
+## M82 (v17 batch 2, margin_audit B2.5): the glass x 3..60, y 3..31 (GAP-S 3 to the bar), the belts
+## 1 px off its shade row and floor, the mark between them; the fire-rate bar x 3..48 shows the state:
+## 0.5x..2.0x over its 44 px interior, flush with its ink, a white tick at 1.0x (x 19), the part over
+## 1.0 orange (hot); 1.0 adds the scale (2-row marks every 0.25x). The lamps centred on the bar rows,
+## x 52..55 / 57..60. s: rate (the fire rate's multiplier; else from slow / ramp), level.
 static func _infinite_ammo(g: KitBuf, s: Dictionary, t: float) -> void:
 	var cy := KitArt.ramp("cyan")
-	var gd := KitArt.ramp("gold")
+	var o := KitArt.ramp("orange")
 	var k := KitArt.ink()
 	var fire := bool(s.get("fire", false))
+	var slow := bool(s.get("slow", false))
+	var lv := int(s.get("level", 1))
+	var rate := float(s.get("rate", 0.8 if slow else 1.0 + 0.8 * clampf(float(s.get("ramp", 0.0)), 0.0, 1.0)))
 	_plate_c(g, 0, 0, WW, WH, cy[0], cy[2], KitArt.plate_lo(cy), cy[1])
-	g.rect(3, 3, 58, 30, k)
-	var win := KitBuf.new(56, 28)
-	win.rect(0, 0, 56, 28, KitArt.c("ink", 1)).rect(0, 0, 56, 1, KitArt.c("ink", 0))
-	var off := floori(t * (14.0 if fire else 2.0)) % 6
-	for i in range(-1, 10):
-		var x := i * 6 + off
-		win.rect(x, 2, 3, 4, gd[3]).rect(x, 2, 1, 4, gd[4]).rect(x, 2, 3, 1, KitArt.c("orange", 3))
-		win.rect(53 - x, 22, 3, 4, gd[3]).rect(53 - x, 22, 1, 4, gd[4]).rect(53 - x, 25, 3, 1, KitArt.c("orange", 3))
-	var mark: Color = KitArt.c("orange", 4) if int(s.get("hot", 0)) > 0 else Color.WHITE
-	_grid_s(win, INFINITY, {"X": k}, 18, 10, 2)
-	_grid_s(win, INFINITY, {"X": mark}, 17, 9, 2)
-	g.blit(win, 4, 4)
-	# The fire-rate bar (it climbs while fire is held, overclocked) and the lamps.
-	var fw := roundi(40 * clampf(float(s.get("ramp", 0.0)), 0.0, 1.0))
-	g.rect(3, 35, 44, 6, k).rect(4, 36, 42, 4, KitArt.c("ink", 1))
-	if fw > 0:
-		g.rect(4, 36, fw, 4, cy[2]).rect(4, 36, fw, 1, cy[4]).rect(3 + fw, 36, 1, 4, Color.WHITE)
-	for i in range(1, 6):
-		g.rect(4 + i * 7, 38, 1, 2, k)
-	KitTower._led(g, 50, 36, KitArt.ramp("red"), bool(s.get("slow", false)))
-	KitTower._led(g, 56, 36, KitArt.ramp("lime"), not bool(s.get("slow", false)))
+	_box(g, 3, 3, 58, 29, KitArt.c("ink", 1), KitArt.c("ink", 0))
+	var sh := 0 if bool(s.get("still", false)) else floori(t * (14.0 if fire else 2.0)) % 6
+	for i in range(-1, 11):
+		_belt_round(g, 5 + 6 * i - sh, 6, true)
+		_belt_round(g, 8 + 6 * i + sh, 26, false)
+	var mark: Color = o[4] if int(s.get("hot", 0)) > 0 else Color.WHITE
+	_grid_s(g, INFINITY, {"X": k}, 22, 14, 2)
+	_grid_s(g, INFINITY, {"X": mark}, 21, 13, 2)
+	_box(g, 3, 35, 46, 6, KitArt.c("ink", 1))
+	var px := clampi(roundi((rate - 0.5) / 1.5 * 44.0), 0, 44)
+	var base := 15
+	g.rect(4, 36, mini(px, base), 4, cy[3]).rect(4, 36, mini(px, base), 1, cy[4])
+	if px > base:
+		g.rect(4 + base, 36, px - base, 4, o[3]).rect(4 + base, 36, px - base, 1, o[4])
+	if lv > 0:
+		for tx: int in [11, 26, 33, 41]:
+			g.rect(tx, 38, 1, 2, KitArt.c("ink", 3) if tx >= 4 + px else (cy[1] if tx < 4 + base else o[1]))
+	g.rect(4 + base, 36, 1, 4, Color.WHITE)
+	KitTower._led(g, 53, 37, KitArt.ramp("red"), rate < 1.0)
+	KitTower._led(g, 58, 37, KitArt.ramp("lime"), true)
+
+
+## A belt's round (3 x 4), clipped to the glass (x 4..59): orange3 tip, gold4 | gold3 body.
+static func _belt_round(g: KitBuf, x: int, y: int, up: bool) -> void:
+	var gd := KitArt.ramp("gold")
+	for j in 4:
+		var tip := j == 0 if up else j == 3
+		for i in 3:
+			if x + i < 4 or x + i > 59:
+				continue
+			g.put(x + i, y + j, KitArt.c("orange", 3) if tip else (gd[4] if i == 0 else gd[3]))
+
+
+## A box: an ink rim round `fill`, a `shade` row under its top (the v17 batch-2 panels).
+static func _box(g: KitBuf, x: int, y: int, w: int, h: int, fill: Color, shade: Variant = null) -> void:
+	g.rect(x, y, w, h, KitArt.ink()).rect(x + 1, y + 1, w - 2, h - 2, fill)
+	if shade != null:
+		g.rect(x + 1, y + 1, w - 2, 1, shade)
+
+
+## M82 (v17 batch 2): seven segments with closed corners (the Bank balance and the Level-up drum: one
+## seg style, no ghost segments), stroke `th` in a w x h cell.
+static func seg_c(g: KitBuf, ch: String, x: int, y: int, w: int, h: int, th: int, col: Color) -> void:
+	var m := (h - th) / 2
+	var on: String = "g" if ch == "-" else String(KitArt.SEG.get(ch, ""))
+	for key in on:
+		match key:
+			"a":
+				g.rect(x, y, w, th, col)
+			"g":
+				g.rect(x, y + m, w, th, col)
+			"d":
+				g.rect(x, y + h - th, w, th, col)
+			"f":
+				g.rect(x, y, th, m + th, col)
+			"b":
+				g.rect(x + w - th, y, th, m + th, col)
+			"e":
+				g.rect(x, y + m, th, h - m, col)
+			"c":
+				g.rect(x + w - th, y + m, th, h - m, col)
 
 
 ## M74. LUCKY 7. s: blink (it just improved a draw: the window's rim blinks once), level (the
@@ -676,77 +763,157 @@ static func _rim(g: KitBuf, x: int, y: int, w: int, h: int) -> void:
 
 
 ## BOOSTER: a brass pack dispenser. s: packs (waiting), fill (0..1 toward the next).
+## M82 (v17 batch 2): one layout in every state (the hand-made V0.1 board is gone): the window x 3..48,
+## y 3..31; the cards peeking over the pack are the cards per pack (1 at the prototype, 2 from 1.0, the
+## back one a ramp step darker; gold pips overclocked); the count a cream digit with an ink shadow on a
+## dark box (ink3 at 0); the kill gauge steps one kill at a time onto marks at a 7 px pitch (x 11..39,
+## ends 7 | 8); the right column x 52..60: skull, the two mod-slot sockets (the 2nd seated only when
+## overclocked: 2 slots a gun), the F key on the gauge's bottom line. The bob goes down (reduce_flashing
+## freezes it). s: packs, fill (0..1), level, still.
 static func _booster(g: KitBuf, s: Dictionary, t: float) -> void:
-	# M71c.2 (owner): ONE pack with its count, big, at its top-right corner (no row of empty
-	# slots; no number and a dimmed pack at 0), the kill gauge under it, the F key beside it.
 	var gd := KitArt.ramp("gold")
+	var mg := KitArt.ramp("magenta")
+	var mn := KitArt.ramp("mint")
 	var k := KitArt.ink()
 	var n := int(s.get("packs", 0))
-	var fill := float(s.get("fill", 0.0))
+	var fill := clampf(float(s.get("fill", 0.0)), 0.0, 1.0)
+	var lv := int(s.get("level", 1))
+	var still := bool(s.get("still", false))
 	_plate(g, 0, 0, WW, WH, gd)
-	g.rect(3, 3, 44, 30, k).rect(4, 4, 42, 28, KitArt.c("ink", 1)).rect(4, 4, 42, 2, KitArt.c("ink", 0))
-	var px := 15
-	var py := 9 - (1 if n > 0 and floori(t * 2) % 2 == 0 else 0)
-	big_pack(g, px, py)
-	if n <= 0:
-		g.tint(px, py, 13, 19, KitArt.alpha(KitArt.c("ink", 1), 0.7))
+	_box(g, 3, 3, 46, 29, KitArt.c("ink", 1), KitArt.c("ink", 0))
+	var pk := KitBuf.new(15, 23)
+	if lv <= 0:
+		_pack_card(pk, 3, 0, false, false)
 	else:
-		var num := str(mini(n, 9))
-		var nx := px + 14
-		g.rect(nx - 2, 5, KitArt.text_width(num, true) + 4, 15, k)
-		KitArt.text(g, num, nx, 7, gd[4], true, Color.WHITE)
-	# The gauge: kills toward the next pack.
-	var m := KitArt.ramp("mint")
-	var fw := roundi(42 * clampf(fill, 0.0, 1.0))
-	g.rect(3, 35, 44, 6, k).rect(4, 36, 42, 4, KitArt.c("ink", 1))
-	if fw > 0:
-		g.rect(4, 36, fw, 4, m[2]).rect(4, 36, fw, 1, m[4]).rect(4 + (floori(t * 8) % maxi(2, fw)), 38, 2, 1, m[4])
+		_pack_card(pk, 0, 1, lv >= 2, true)
+		_pack_card(pk, 6, 0, lv >= 2, false)
+	big_pack(pk, 1, 4)
+	if n <= 0:
+		var dim := KitArt.c("ink", 1)
+		pk = pk.mapped(func(c: Color, _x: int, _y: int) -> Color: return c.lerp(dim, 0.62))
+	var bob := 1 if n > 0 and not still and floori(t * 2.0) % 2 == 0 else 0
+	g.blit(pk, 12, 6 + bob)
+	_box(g, 30, 14, 9, 11, KitArt.c("ink", 1))
+	var num := str(mini(9, n))
+	if n > 0:
+		KitArt.text(g, num, 32, 17, k)
+	KitArt.text(g, num, 32, 16, KitArt.c("bone", 4) if n > 0 else KitArt.c("ink", 3))
+	# The kill gauge: a pack every 6 kills.
+	_box(g, 3, 35, 46, 6, KitArt.c("ink", 1))
+	var kills := roundi(6.0 * fill)
+	var w := 44 if kills >= 6 else 7 * kills
+	if w > 0:
+		g.rect(4, 36, w, 4, mn[3]).rect(4, 36, w, 1, mn[4]).rect(4, 39, w, 1, mn[2])
 	for i in range(1, 6):
-		g.rect(4 + i * 7, 38, 1, 2, k)
-	skull(g, 51, 5, KitArt.c("bone", 4))
-	key(g, 50 + (12 - KEY.x) / 2, 20, "F", n > 0 and floori(t * 3) % 2 == 0)
+		var tx := 4 + 7 * i
+		g.rect(tx, 38, 1, 2, mn[1] if tx < 4 + w else KitArt.c("ink", 2))
+	skull(g, 52, 3, KitArt.c("bone", 4))
+	for i in 2:
+		var sy := 13 + 7 * i
+		_box(g, 52, sy, 9, 6, KitArt.c("ink", 1))
+		if i == 0 or lv >= 2:
+			g.rect(54, sy + 2, 5, 2, mg[2]).rect(54, sy + 2, 5, 1, mg[3]).put(54, sy + 2, Color.WHITE).rect(53, sy + 4, 7, 1, gd[2])
+		else:
+			g.grid([".#.", "###"], {"#": KitArt.c("ink", 3)}, 55, sy + 2)
+	key(g, 52, 29, "F", n > 0 and (still or floori(t * 3) % 2 == 0))
+
+
+## A card over the booster (9 x 8): `back` one ramp step darker (bone3 face, bone2 edge, no white
+## corner), so 1 card against 2 reads at 1:1; a gold pip overclocked, else a magenta one.
+static func _pack_card(g: KitBuf, x: int, y: int, gold: bool, back: bool) -> void:
+	var bn := KitArt.ramp("bone")
+	g.rect(x, y, 9, 8, KitArt.ink()).rect(x + 1, y + 1, 7, 7, bn[3] if back else bn[4]).rect(x + 7, y + 1, 1, 7, bn[2] if back else bn[3])
+	if not back:
+		g.put(x + 1, y + 1, Color.WHITE)
+	g.grid([".#.", "###", ".#."], {"#": KitArt.c("gold", 2) if gold else KitArt.c("magenta", 2)}, x + 3, y + 2)
 
 
 ## LEVEL-UP: a heat bar and a level drum on a steel plate. s: xp (0..1), lv, pips (picks waiting).
+## M82 (v17 batch 2): the state shows: the XP bar x 3..60, y 3..11 (ticks at a 7 px pitch, x 10..52;
+## blocked: full, with a 5 x 5 lock on its fill at x 54..58); the level drum x 3..20 (a cylinder: rim
+## rows, the gold lugs, a closed-corner seg digit); three chevrons x 24..37 = the levels waiting (bright
+## orange; idle ink3 with a grey highlight climbing them; blocked dim orange, frozen); the state panel
+## x 41..60: the rank cap as 6 pips (the 6th gold with a lemon ring: the gun's mechanic) and the bonus
+## hearts (heart x N). s: xp, lv, pips (waiting), flash, blocked, cap, hearts, level, still.
+const CHEV := ["...#...", "..###..", ".##.##.", "##...##"]
+const LOCK5 := [".kkk.", ".k.k.", "kYYYk", "kYkYk", "kkkkk"]
+
+
 static func _level_up(g: KitBuf, s: Dictionary, t: float) -> void:
 	var o := KitArt.ramp("orange")
 	var gy := KitArt.ramp("grey")
+	var gd := KitArt.ramp("gold")
 	var k := KitArt.ink()
-	var fw := roundi(54 * clampf(float(s.get("xp", 0.0)), 0.0, 1.0))
+	var lv := clampi(int(s.get("level", 1)), 0, 2)
+	var cap := int(s.get("cap", [3, 5, 6][lv]))
+	var hearts := int(s.get("hearts", lv + 1))
+	var blocked := bool(s.get("blocked", false))
+	var pips := int(s.get("pips", 0))
+	var wait := clampi(maxi(pips, 1) if blocked else pips, 0, 3)
+	var still := bool(s.get("still", false))
 	_plate_c(g, 0, 0, WW, WH, gy[1], gy[3], gy[0], gy[2])
-	g.rect(3, 4, 58, 11, k).rect(4, 5, 56, 9, KitArt.c("ink", 1))
-	if fw > 0:
-		g.rect(5, 6, fw, 7, o[2]).rect(5, 6, fw, 2, o[4]).rect(5, 12, fw, 1, o[1])
-	var stuck := bool(s.get("blocked", false))
-	if stuck:
-		# M77f (owner): nothing can level: the bar holds full, dimmed to steel, a small lock in its middle.
-		g.rect(5, 6, 54, 7, gy[2]).rect(5, 6, 54, 2, gy[3]).rect(5, 12, 54, 1, gy[1])
-	elif fw > 5:
-		g.rect(4 + fw, 6, 1, 7, Color.WHITE).rect(6 + (floori(t * 9) % (fw - 3)), 9, 2, 1, o[4]).rect(6 + (floori(t * 6 + 7) % (fw - 3)), 11, 1, 1, KitArt.c("gold", 4))
+	# The XP bar.
+	_box(g, 3, 3, 58, 9, KitArt.c("ink", 1))
+	var w := roundi(56.0 * (1.0 if blocked else clampf(float(s.get("xp", 0.0)), 0.0, 1.0)))
+	if w > 0:
+		g.rect(4, 4, w, 7, o[3]).rect(4, 4, w, 1, o[4]).rect(4, 9, w, 2, o[2])
+	if bool(s.get("flash", false)) and not still:
+		g.rect(4, 4, 56, 7, Color.WHITE)   # a level was answered: the bar flashes white as it resets
 	for i in range(1, 8):
-		g.rect(4 + i * 7, 5, 1, 2, k)
-	if stuck:
-		_grid_s(g, [".kkk.", "k...k", "kkkkk", "kLkLk", "kLLLk", "kkkkk"], {"k": k, "L": gy[4]}, 29, 4, 1)
-	g.rect(2, 3, 3, 13, KitArt.c("gold", 2)).rect(2, 3, 3, 1, KitArt.c("gold", 4)).rect(59, 3, 3, 13, KitArt.c("gold", 2)).rect(59, 3, 3, 1, KitArt.c("gold", 4))
-	g.rect(4, 18, 22, 23, k).rect(5, 19, 20, 21, o[0]).rect(5, 19, 20, 3, KitArt.c("ink", 0)).rect(5, 37, 20, 3, o[1]).rect(5, 22, 20, 1, o[1])
-	KitArt.seg(g, 10, 23, str(int(s.get("lv", 1)) % 10), o[3], 10, 14, 3)
-	g.rect(4, 28, 2, 3, KitArt.c("gold", 3)).rect(24, 28, 2, 3, KitArt.c("gold", 3))
-	var ph := floori(t * 4) % 3
-	for i in 2:
-		_grid_s(g, ["...X...", "..XwX..", ".Xw.wX.", "Xw...wX"], {"X": o[4] if ph == 1 - i else o[3], "w": o[1]}, 29, 20 + i * 10, 2)
+		var tx := 3 + 7 * i
+		g.rect(tx, 9, 1, 2, o[1] if tx < 4 + w else KitArt.c("ink", 2))
+	if blocked:
+		g.grid(LOCK5, {"k": k, "Y": gd[3]}, 54, 5)
+	# The level drum.
+	_box(g, 3, 15, 18, 26, (o[0] as Color).lerp(k, 0.45))
+	var dk: Color = (o[0] as Color).lerp(k, 0.75)
+	g.rect(4, 16, 16, 1, o[1]).rect(4, 17, 16, 1, dk).rect(4, 18, 16, 1, o[0])
+	g.rect(4, 38, 16, 1, dk).rect(4, 39, 16, 1, o[1])
+	for lx: int in [3, 19]:
+		g.rect(lx, 26, 2, 4, gd[2]).rect(lx, 26, 2, 1, gd[4]).rect(lx, 27, 1, 2, gd[3])
+	seg_c(g, str(int(s.get("lv", 1)) % 10), 7, 21, 10, 14, 2, o[4])
+	for y in range(29, 35):
+		for x in range(7, 17):
+			if g.at(x, y).is_equal_approx(o[4]):
+				g.put(x, y, o[3])
+	# The chevrons: the levels waiting, bottom up.
 	for i in 3:
-		var on := i < int(s.get("pips", 0))
-		var sy := 19 + i * 8
-		g.rect(47, sy, 9, 7, k).rect(48, sy + 1, 7, 5, o[3] if on else KitArt.c("ink", 2))
-		if on:
-			g.rect(48, sy + 1, 7, 1, o[4]).rect(48, sy + 5, 7, 1, o[1])
-		else:
-			g.rect(48, sy + 1, 7, 1, KitArt.c("ink", 1))
-	screw(g, 58, 20)
-	screw(g, 58, 38)
-	if bool(s.get("flash", false)):
-		# A level was answered: the bar flashes white end to end as it resets.
-		g.rect(5, 6, 54, 7, Color.WHITE).rect(5, 12, 54, 1, o[4])
+		var cy := 33 - 9 * i
+		var lit := i < wait
+		var trav := not lit and not still and not blocked and floori(t * 8.0 / 3.0) % 4 == i
+		var c: Color = (o[1] if blocked else o[3]) if lit else KitArt.c("ink", 3)
+		var hi: Color = (o[2] if blocked else o[4]) if lit else (gy[3] if trav else KitArt.c("ink", 4))
+		for j in 4:
+			var row: String = CHEV[j]
+			for q in 7:
+				if row[q] == "#":
+					g.rect(24 + 2 * q, cy + 2 * j, 2, 2, c).rect(24 + 2 * q, cy + 2 * j, 2, 1, hi)
+	# The state panel: the rank cap, the bonus hearts.
+	_box(g, 41, 15, 20, 26, KitArt.c("ink", 1))
+	for i in 6:
+		_rank_pip(g, 43 + 6 * (i % 3), 19 + 6 * (i / 3), ("gold" if i == 5 else "on") if i < cap else "off")
+	_heart5(g, 43, 32)
+	g.grid(["#.#", ".#.", "#.#"], {"#": KitArt.c("bone", 4)}, 50, 33)
+	digits3(g, str(clampi(hearts, 0, 9)), 55, 32, KitArt.c("bone", 4))
+
+
+## A rank pip (4 x 4): lit orange, the 6th (the gun's mechanic) gold with a lemon ring round a white
+## core (a second channel besides its hue), or an empty ring.
+static func _rank_pip(g: KitBuf, x: int, y: int, st: String) -> void:
+	var o := KitArt.ramp("orange")
+	var gd := KitArt.ramp("gold")
+	match st:
+		"gold":
+			g.grid([".HH.", "HWYH", "HYOH", ".HH."], {"W": Color.WHITE, "H": gd[4], "Y": gd[3], "O": gd[1]}, x, y)
+		"on":
+			g.grid([".HH.", "HMMD", "HMMD", ".DD."], {"H": o[4], "M": o[3], "D": o[2]}, x, y)
+		_:
+			g.grid([".rr.", "r00r", "r00r", ".rr."], {"r": KitArt.c("ink", 3), "0": KitArt.c("ink", 0)}, x, y)
+
+
+const HEART5 := [".R.R.", "RWRRR", "RRRRD", ".RRD.", "..D.."]
+static func _heart5(g: KitBuf, x: int, y: int) -> void:
+	g.grid(HEART5, {"R": KitArt.c("red", 3), "W": KitArt.c("red", 4), "D": KitArt.c("red", 2)}, x, y)
 
 
 ## TIME-RELOAD: the rounds, the R key and the timing bar. s: ammo, max, on (reloading), pos
@@ -830,52 +997,121 @@ static func _slow_motion(g: KitBuf, s: Dictionary, t: float) -> void:
 
 ## GOLD: one slot reel, its lever and the payout hopper. s: spin (bool), sym (the shown symbol),
 ## paid (payouts so far).
+## M82 (v17 batch 2, margin_audit B2.4): the marquee x 3..60, y 3..6 (14 bulbs: dark at the prototype,
+## every other lit at 1.0, a chase overclocked or while the reel turns); the reel window x 3..32, y
+## 10..40 (the payline symbol at 2x with its shadow, the strip's neighbours peeking 3 drawn rows each,
+## faded; the idle reel shows the coin, mod_gold.gd); gold arrows inside it; the lever x 36..42 (a gold
+## knob); the hopper x 46..60: what this state pays (the prototype's 7 under an X, 7 > 77, 7 > 154 and a
+## heart) over the paid coin stacks. s: spin, sym, paid, hit, pays (the seven's bits), level, still.
+const SEVEN5 := ["#####", "...#.", "..#..", ".#...", ".#..."]
+
+
 static func _gold(g: KitBuf, s: Dictionary, t: float) -> void:
 	var rd := KitArt.ramp("red")
 	var gd := KitArt.ramp("gold")
+	var bn := KitArt.ramp("bone")
 	var k := KitArt.ink()
+	var lv := clampi(int(s.get("level", 1)), 0, 2)
 	var spin := bool(s.get("spin", false))
 	var sy := int(s.get("sym", 0))
-	var wx := 4
-	var wy := 8
+	var hit := bool(s.get("hit", false))
+	var still := bool(s.get("still", false))
+	var f8 := floori(t * 8.0)
 	_plate(g, 0, 0, WW, WH, rd)
-	g.rect(2, 2, WW - 4, 4, gd[3]).rect(2, 2, WW - 4, 1, gd[4]).rect(2, 5, WW - 4, 1, gd[1])
-	for i in 9:
-		g.rect(6 + i * 6, 3, 2, 2, Color.WHITE if spin and (i + floori(t * 8)) % 3 == 0 else rd[2])
-	g.rect(wx, wy, 30, 32, k).rect(wx + 1, wy + 1, 28, 30, KitArt.c("bone", 4))
-	var win := KitBuf.new(28, 30)
-	if spin:
-		var off := floori(t * 60) % 26
-		var base := floori(t * 60 / 26.0)
+	# The marquee.
+	_box(g, 3, 3, 58, 4, KitArt.c("ink", 1))
+	for i in 14:
+		var bx := 5 + 4 * i
+		var on := hit or (lv == 1 and i % 2 == 0)
+		if (lv == 2 or spin) and not still:
+			on = (i + f8) % 3 == 0
+		elif lv == 2:
+			on = i % 2 == 0
+		if on:
+			g.rect(bx, 4, 2, 2, gd[3]).put(bx, 4, gd[4])
+		else:
+			g.rect(bx, 4, 2, 2, rd[1])
+	# The reel.
+	_box(g, 3, 10, 30, 31, bn[4])
+	for y in range(11, 40):
+		var dd := mini(y - 11, 39 - y)
+		g.rect(4, y, 28, 1, bn[2] if dd < 2 else (bn[3] if dd < 4 else bn[4]))
+	var clip := Rect2i(4, 11, 28, 29)
+	var jack := lv == 2
+	if spin and not still:
+		var off := floori(t * 60.0) % 22
+		var base := floori(t * 60.0 / 22.0)
 		for i in range(-1, 2):
-			sym(win, sy + base - i, 5, 6 + i * 26 + off, 2)
+			_clip_blit(g, _sym_buf(_reel_sym(sy + base - i, lv), 2, null, jack), 9, 16 + i * 22 + off, clip)
 		for i in 6:
-			win.tint(2 + i * 5, (i * 11 + floori(t * 40)) % 26, 1, 6, KitArt.alpha(KitArt.c("ink", 0), 0.22))
+			g.tint(5 + i * 5, 11 + (i * 11 + floori(t * 40.0)) % 26, 1, 6, KitArt.alpha(k, 0.22))
 	else:
-		sym(win, sy, 5, 6, 2)
-		if bool(s.get("hit", false)) and floori(t * 10) % 2 == 0:
-			# The result just landed: the window's rim blinks.
-			win.rect(0, 0, 28, 2, gd[4]).rect(0, 28, 28, 2, gd[4]).rect(0, 0, 2, 30, gd[4]).rect(26, 0, 2, 30, gd[4])
-	g.blit(win, wx + 1, wy + 1)
-	g.rect(wx + 1, wy + 1, 28, 4, KitArt.c("bone", 2)).rect(wx + 1, wy + 27, 28, 4, KitArt.c("bone", 2)).rect(wx + 1, wy + 1, 28, 2, KitArt.c("bone", 1)).rect(wx + 1, wy + 29, 28, 2, KitArt.c("bone", 1))
-	for j in 4:
-		g.rect(wx - 3, wy + 12 + j, 4 - absi(j * 2 - 3) / 2 * 2, 1, gd[4]).rect(wx + 29 + absi(j * 2 - 3) / 2 * 2, wy + 12 + j, 4 - absi(j * 2 - 3) / 2 * 2, 1, gd[4])
-	var lx := 40
-	g.rect(lx - 2, 9, 7, 30, k).rect(lx - 1, 10, 5, 28, rd[0]).rect(lx + 1, 12, 1, 24, k)
-	var by := 32 if spin else 13
-	g.rect(lx, mini(by, 24), 3, absi(by - 24) + 1, k).rect(lx + 1, mini(by, 24), 1, absi(by - 24) + 1, KitArt.c("grey", 3))
-	g.disc_i(lx + 1, by, 4, k).disc_i(lx + 1, by, 3, gd[3]).rect(lx - 1, by - 2, 2, 1, Color.WHITE).rect(lx, by + 2, 3, 1, gd[1])
-	var px := 47
-	g.rect(px, 8, 15, 32, k).rect(px + 1, 9, 13, 30, rd[0])
+		var up := _sym_buf(_reel_sym(sy - 1, lv), 2, bn[3], jack)
+		var dn := _sym_buf(_reel_sym(sy + 1, lv), 2, bn[3], jack)
+		_clip_blit(g, up, 9, 13 - _drawn_rows(up).y, clip)
+		_clip_blit(g, dn, 9, 37 - _drawn_rows(dn).x, clip)
+		var main := _sym_buf(posmod(sy, 5), 2, null, jack and posmod(sy, 5) == 1)
+		g.blit(main.mapped(func(_c: Color, _x: int, _y: int) -> Color: return bn[2]), 9, 17)
+		g.blit(main, 9, 16)
+	var ac: Color = gd[3] if hit or lv == 2 else gd[2]
+	var ar := ["#..", "##.", "###", "###", "##.", "#.."]
+	for y in 6:
+		for i in 3:
+			if String(ar[y])[i] == "#":
+				g.put(5 + i, 22 + y, ac).put(30 - i, 22 + y, ac)
+	g.put(5, 22, gd[4]).put(30, 22, gd[4])
+	# The lever (pulled down while the reel turns).
+	var ky := 22 if spin else 10
+	g.grid([".kkkkk.", "kWHYYYk", "kHYYYYk", "kYYYYMk", "kYYYMOk", "kMMMOOk", ".kkkkk."], {"k": k, "W": Color.WHITE, "H": gd[4], "Y": gd[3], "M": gd[2], "O": gd[1]}, 36, ky)
+	g.rect(38, ky + 7, 3, 29 - ky, k).rect(39, ky + 7, 1, 29 - ky, KitArt.c("grey", 3))
+	_box(g, 36, 36, 7, 5, KitArt.c("grey", 2))
+	g.rect(37, 37, 5, 1, KitArt.c("grey", 3))
+	# The hopper: the paytable, then the paid coin stacks.
+	_box(g, 46, 10, 15, 31, KitArt.c("ink", 1), KitArt.c("ink", 0))
+	var pays := str(int(s.get("pays", [0, 77, 154][lv])))
+	var arw := ["###", ".#."]
+	if lv <= 0:
+		g.grid(SEVEN5, {"#": KitArt.c("ink", 3)}, 51, 13)   # no seven on the prototype's strip
+		for i in 5:
+			g.put(51 + i, 13 + i, rd[3]).put(55 - i, 13 + i, rd[3])
+	else:
+		g.grid(SEVEN5, {"#": gd[3] if lv >= 2 else rd[3]}, 51, 13)
+		if lv >= 2:
+			g.put(51, 13, Color.WHITE)
+		g.grid(arw, {"#": KitArt.c("ink", 4)}, 52, 19)
+		digits3(g, pays, 53 - (pays.length() * 4 - 2) / 2, 22, Color.WHITE if hit else bn[4])
+		if lv >= 2:
+			_heart5(g, 51, 28)
+	var cap := 2 if lv >= 2 else 5
 	var paid := int(s.get("paid", 0))
 	for c in 2:
-		var nh := clampi((paid + (1 - c) * 3) / 2, 1, 9) + (floori(t * 6) % 3 if spin and c == 1 else 0)
-		for q in mini(nh, 9):
-			g.rect(px + 2 + c * 6, 35 - q * 3, 5, 3, k).rect(px + 2 + c * 6, 35 - q * 3, 5, 2, gd[3]).rect(px + 2 + c * 6, 35 - q * 3, 2, 1, gd[4])
-	g.tint(px + 2, 10, 1, 10, KitArt.alpha(Color.WHITE, 0.3))
-	if spin:
-		var cyy := 10 + (floori(t * 16) % 12)
-		g.rect(px + 8, cyy, 4, 3, k).rect(px + 8, cyy, 4, 2, gd[4])
+		var nh := clampi((paid + 1 - c) / 2 + 1, 1, cap)
+		if spin and c == 1 and not still:
+			nh = clampi(nh + floori(t * 6.0) % 2, 1, cap)
+		for i in nh:
+			var cx := 48 + 6 * c
+			var cyy := 37 - 2 * i
+			g.rect(cx, cyy, 5, 1, gd[3]).put(cx, cyy, gd[4]).rect(cx, cyy + 1, 5, 1, gd[1])
+			if i == nh - 1:
+				g.rect(cx + 1, cyy, 3, 1, gd[4])
+
+
+## The reel strip's symbol `k` at this state: the prototype's strip has no seven (a coin there).
+static func _reel_sym(k: int, lv: int) -> int:
+	var q := posmod(k, 5)
+	return 0 if q == 1 and lv <= 0 else q
+
+
+## A buffer's first and last drawn rows (x, y).
+static func _drawn_rows(b: KitBuf) -> Vector2i:
+	var top := b.h
+	var bot := -1
+	for j in b.h:
+		for i in b.w:
+			if b.filled(i, j):
+				top = mini(top, j)
+				bot = maxi(bot, j)
+	return Vector2i(top, bot)
 
 
 ## ANTICIPATION: a radar and three warning lamps. s: blips [[dx, dy]] (-1..1 around the player),
