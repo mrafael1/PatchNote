@@ -4535,6 +4535,8 @@ BUILD "M82". The v17 mockup's batch 1 ported to the kit (`.check/mockups/v17/wid
 
 **Deviations.** (1) The batch-2 items (Bank, Booster, Level-up, Gold, Infinite ammo redraws, the OC chip rule, COIN9 as the reel coin, the seven small alignment fixes) are not in this batch. (2) The OC pipe's fittings sit 1 px right of the case (the mockup repeated a column there). (3) Shop's idle "SHOP" sign is mint 1 (the mockup shows only OPEN; ink 4 was the low-contrast finding). (4) Lucky 7's blink lights the window's rim (the mockup has no blink). (5) The Evolve bar when not full sits on the plate's centre line (the mockup draws only the full plate). (6) The idle Evolve widget with no state (an offer) shows all three cells locked.
 
+**The Evolve swap (its own commit, revert it to undo).** PROTOTYPE gives the faster dash (`dash_evolved()` every state; `CardGame.dash_recovery` asks it), 1.0 evolves the gun in hand (`_check_guns` from 1.0), OVERCLOCKED unchanged; the widget's `reach` is [true, 1.0, OC], so D G M opens left to right. New `test_m77c.test_evolve_prototype_boosts_the_dash_and_leaves_the_gun` (fails before: the prototype evolved the gun and had no dash); test_m77, test_m77b and test_m77c's state choices follow.
+
 **Numbers.** DIGEST_1_0 re-pinned (test_m74d). Art GUT set (23 scripts) 379/379 before the Evolve swap. Hash gates not run (presentation; the card run has no refs).
 
 ### 6.121 As built (M79d): the hidden head is no target; a room keeps its drops

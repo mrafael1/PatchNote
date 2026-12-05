@@ -506,11 +506,12 @@ func test_ram_blocks_stick_then_blow() -> void:
 # --- 4. Evolve ----------------------------------------------------------------------------------
 
 ## M77c: no rank condition: the gun in hand evolves at once (test_m77c covers the switch).
-func test_prototype_evolves_the_gun_in_hand() -> void:
+## M82: at 1.0 (the swap: the prototype boosts the dash).
+func test_1_0_evolves_the_gun_in_hand() -> void:
 	await _boot()
 	_hand(["shotgun"], [2])
 	var pellets := int(_lo().current().value(&"pellets"))
-	var e := _slot("evolve", CardModule.PROTOTYPE)
+	var e := _slot("evolve", CardModule.ONE)
 	await wait_physics_frames(2)
 	var w := _lo().current()
 	assert_true(CardGuns.evolved(w))
@@ -520,10 +521,10 @@ func test_prototype_evolves_the_gun_in_hand() -> void:
 	assert_eq((game.player.get_node(^"Kit") as KitActor).gun, "shotgun@evo", "the held gun turns")
 
 
-## M77c: 1.0's dash evolution is a faster recovery, whichever module owns the dash.
-func test_1_0_evolves_the_dash_whoever_owns_it() -> void:
+## M77c: the dash evolution is a faster recovery, whichever module owns the dash. M82: from the prototype.
+func test_the_prototype_evolves_the_dash_whoever_owns_it() -> void:
 	await _boot()
-	var e := _slot("evolve", CardModule.ONE)
+	var e := _slot("evolve", CardModule.PROTOTYPE)
 	assert_true(bool(e.call(&"dash_evolved")))
 	_slot("teleport", CardModule.ONE)
 	assert_true(bool(e.call(&"dash_evolved")), "Teleport's charge recharges faster too")

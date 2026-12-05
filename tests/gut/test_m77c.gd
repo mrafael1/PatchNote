@@ -221,10 +221,11 @@ func test_fusion_1_0_keeps_the_higher_rank() -> void:
 	assert_eq(_lo().current().rank, 2)
 
 
-func test_evolve_prototype_evolves_the_gun_in_hand_at_once_then_each_gun_drawn() -> void:
+func test_evolve_1_0_evolves_the_gun_in_hand_at_once_then_each_gun_drawn() -> void:
+	# M82: at 1.0 (the swap); the prototype leaves the guns alone (next test).
 	await _boot()
 	_hand(["pistol", "shotgun"])
-	var e := _slot("evolve", CardModule.PROTOTYPE)
+	var e := _slot("evolve", CardModule.ONE)
 	await wait_physics_frames(2)
 	assert_true(CardGuns.evolved(_lo().slots[0]), "the gun in hand, rank 1, no Level-up")
 	assert_false(CardGuns.evolved(_lo().slots[1]), "the holstered gun waits")
@@ -238,7 +239,7 @@ func test_a_fused_gun_drops_the_evolutions_and_evolves_again() -> void:
 	await _boot()
 	_slot("fusion", CardModule.PROTOTYPE)
 	_hand(["pistol", "laser"])
-	_slot("evolve", CardModule.PROTOTYPE)
+	_slot("evolve", CardModule.ONE)
 	await wait_physics_frames(2)
 	await _key(KEY_G)
 	var w := _lo().current()
@@ -247,7 +248,27 @@ func test_a_fused_gun_drops_the_evolutions_and_evolves_again() -> void:
 	assert_true(CardGuns.evolved(w), "the fused gun evolves again at once")
 
 
-func test_evolve_1_0_speeds_the_classic_dash_and_a_dash_module() -> void:
+## M82 (the swap, its own commit): the prototype boosts the dash and evolves no gun; 1.0 evolves it.
+func test_evolve_prototype_boosts_the_dash_and_leaves_the_gun() -> void:
+	await _boot()
+	_hand(["pistol"])
+	var e := _slot("evolve", CardModule.PROTOTYPE)
+	await wait_physics_frames(2)
+	assert_true(bool(e.call(&"dash_evolved")), "the prototype's dash")
+	assert_almost_eq(game.dash_recovery(), Tuning.card_evo_dash_recovery, 0.001)
+	assert_false(CardGuns.evolved(_lo().current()), "the prototype evolves no gun")
+	assert_eq(int(e.get(&"evolved_guns")), 0)
+	var st: Dictionary = e.call(&"widget_state")
+	assert_eq(st["reach"], [true, false, false], "D G M opens left to right: D first")
+	game.card.upgrade(game.card.find("evolve"))
+	await wait_physics_frames(2)
+	assert_true(CardGuns.evolved(_lo().current()), "1.0: the gun in hand evolves")
+	assert_true(bool(e.call(&"dash_evolved")), "and the dash stays")
+	st = e.call(&"widget_state")
+	assert_eq(st["reach"], [true, true, false])
+
+
+func test_evolve_prototype_speeds_the_classic_dash_and_a_dash_module() -> void:
 	await _boot()
 	var d := Component.find(game.player, Dasher) as Dasher
 	Input.action_press(&"move_right")
@@ -259,7 +280,7 @@ func test_evolve_1_0_speeds_the_classic_dash_and_a_dash_module() -> void:
 	while not d.is_ready() and plain < 600:
 		await wait_physics_frames(1)
 		plain += 1
-	_slot("evolve", CardModule.ONE)
+	_slot("evolve", CardModule.PROTOTYPE)
 	await wait_physics_frames(2)
 	Input.action_press(&"dash")
 	await wait_physics_frames(2)

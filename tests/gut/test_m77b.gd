@@ -116,7 +116,7 @@ func test_a_fusion_with_evolve_plays_its_beats_one_after_the_other() -> void:
 	lo.set_weapon(&"laser", 1)
 	lo.active = 0
 	game.lend_magazines()
-	_slot("evolve", CardModule.PROTOTYPE)
+	_slot("evolve", CardModule.ONE)   # M82: 1.0 evolves the gun (the swap)
 	await wait_physics_frames(int(LevelBeat.LIFE * 60) + 20)   # the pistol's own EVOLVED is gone
 	var before: Array[Node] = []
 	for n in game._ui.get_children():

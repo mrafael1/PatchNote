@@ -1,6 +1,9 @@
 extends CardModule
 ## M77 EVOLVE (FORGE): what it touches transforms.
-## PROTOTYPE (M77c, owner 2026-12-04: no rank condition; a module never requires another module,
+## M82 (v17 HUD polish, default taken with the owner away; revert this commit to undo): the two
+##   lower states SWAPPED so the widget's D G M row opens left to right: PROTOTYPE now gives the
+##   faster dash and 1.0 evolves the gun. OVERCLOCKED unchanged.
+## 1.0 (was PROTOTYPE; M77c, owner 2026-12-04: no rank condition; a module never requires another module,
 ##   so Evolve no longer needs Level-up): the gun IN HAND evolves at once while Evolve is slotted,
 ##   and so does any gun that comes into the hand after (picked up, switched to, a fused gun): one
 ##   evolved form per gun, kept. Its drawing turns (KitGuns "@evo": the body in its accent, the
@@ -8,7 +11,7 @@ extends CardModule
 ##   bonus (CardGuns.EVO: the shotgun +2 pellets, the pistol +1 shot, the laser a big pierce
 ##   beam...) and Tuning.card_evo_damage. A "EVOLVED" beat on the player, nothing stops. The
 ##   holstered gun waits until it is drawn.
-## 1.0: also the dash recovers faster (M77c, replacing M77's burning trail): it comes back in
+## PROTOTYPE and up (was 1.0; M82): the dash recovers faster (M77c, replacing M77's burning trail): it comes back in
 ##   Tuning.card_evo_dash_recovery of its time (CardGame.dash_recovery): the classic dash's cooldown,
 ##   or the recharge of the module that owns the dash key (Slow motion's meter refill, Teleport's
 ##   charge cooldown, Grapple's hook cooldown).
@@ -56,15 +59,16 @@ func _bind_dash() -> void:
 	_dasher = Component.find(game.player, Dasher) as Dasher
 
 
-## True when the dash evolution is live: 1.0 and up (whichever module owns the dash key).
+## True when the dash evolution is live: every state (M82: was 1.0 and up), whichever module owns
+## the dash key.
 func dash_evolved() -> bool:
-	return state >= ONE
+	return state >= PROTOTYPE
 
 
 func tick(delta: float) -> void:
 	_check_module()
 	_check_guns()
-	# 1.0: the classic dash's cooldown runs down faster (the modules that own the dash read
+	# Every state (M82): the classic dash's cooldown runs down faster (the modules that own the dash read
 	# CardGame.dash_recovery themselves). The Dasher counts down by delta itself; this adds the rest.
 	if dash_evolved() and game.card.dash_owner() == null:
 		if _dasher == null or not is_instance_valid(_dasher):
@@ -74,10 +78,10 @@ func tick(delta: float) -> void:
 			_dasher._cooldown_left = maxf(0.0, _dasher._cooldown_left - delta * (1.0 / k - 1.0))
 
 
-## Prototype and up: the gun in hand evolves now (one evolved form per gun). M77d: evolved
-## (overclocked), the holstered gun too.
+## 1.0 and up (M82: was prototype and up): the gun in hand evolves now (one evolved form per gun).
+## M77d: evolved (overclocked), the holstered gun too.
 func _check_guns() -> void:
-	if not is_instance_valid(game.player):
+	if state < ONE or not is_instance_valid(game.player):
 		return
 	var lo := game.loadout()
 	for i in lo.slots.size():
@@ -157,4 +161,4 @@ func widget_state() -> Dictionary:
 	# state reaches.
 	return {"gun": String(w.def.id) if w != null else "", "evolved": CardGuns.evolved(w), "frac": frac,
 		"lamps": [dash_evolved(), CardGuns.evolved(w), evolved_module != ""],
-		"reach": [state >= ONE, true, state >= OVERCLOCKED], "hot": state >= OVERCLOCKED}
+		"reach": [true, state >= ONE, state >= OVERCLOCKED], "hot": state >= OVERCLOCKED}
