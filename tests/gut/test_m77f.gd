@@ -137,10 +137,21 @@ func test_the_blocked_widget_is_drawn_dim_with_a_lock() -> void:
 	var full := KitCard.widget("level_up", {"xp": 1.0, "lv": 4, "pips": 1, "flash": false, "blocked": false}, 0.0, 0, false)
 	var stuck := KitCard.widget("level_up", {"xp": 1.0, "lv": 4, "pips": 1, "flash": false, "blocked": true}, 0.0, 0, false)
 	assert_ne(full.img.get_data(), stuck.img.get_data(), "the blocked bar looks different")
-	var orange := 0
-	for x in range(5, 59):
-		orange += int(stuck.at(x, 9).to_html() == KitArt.c("orange", 2).to_html())
-	assert_eq(orange, 0, "no orange heat in the blocked bar")
+	# M82 (v17 batch 2): the bar holds full with a 5 x 5 lock on its fill (x 54..58), and the waiting
+	# level's chevron drops to a dim orange (not the bright "pick me" orange).
+	var lock := 0
+	for y in range(5, 10):
+		for x in range(54, 59):
+			lock += int(stuck.at(x, y).to_html() == KitArt.c("gold", 3).to_html())
+	assert_gt(lock, 4, "a gold lock on the bar")
+	var bright := 0
+	var dim := 0
+	for y in range(15, 41):
+		for x in range(24, 38):
+			bright += int(stuck.at(x, y).to_html() == KitArt.c("orange", 3).to_html())
+			dim += int(stuck.at(x, y).to_html() == KitArt.c("orange", 1).to_html())
+	assert_eq(bright, 0, "no bright chevron while blocked")
+	assert_gt(dim, 0, "the waiting level's chevron is dim orange")
 
 
 func test_a_heart_level_shows_a_heart_with_an_arrow() -> void:

@@ -915,12 +915,12 @@ func test_the_booster_widget_is_one_pack_with_its_count() -> void:
 	assert_lt(hi.x - lo.x, 14, "only the digit changes")
 	assert_lt(hi.y - lo.y, 14)
 	assert_gt(lo.x, one.w / 3, "the count sits to the pack's right")
-	assert_lt(hi.y, one.h / 2, "at its top")
+	assert_lt(hi.y, one.h * 3 / 5, "beside the pack (M82: on its centre row)")
 	# At 0 there is no number: the pack is only dimmed.
 	var magenta := 0
 	var magenta_none := 0
 	for y in one.h:
-		for x in one.w:
+		for x in 49:   # M82: the window only (the right column's mod-slot socket holds a magenta chip)
 			magenta += int(one.at(x, y) == KitArt.c("magenta", 2))
 			magenta_none += int(none.at(x, y) == KitArt.c("magenta", 2))
 	assert_gt(magenta, 40, "the pack")

@@ -221,10 +221,11 @@ func test_fusion_1_0_keeps_the_higher_rank() -> void:
 	assert_eq(_lo().current().rank, 2)
 
 
-func test_evolve_prototype_evolves_the_gun_in_hand_at_once_then_each_gun_drawn() -> void:
+func test_evolve_1_0_evolves_the_gun_in_hand_at_once_then_each_gun_drawn() -> void:
+	# M82: at 1.0 (the swap); the prototype leaves the guns alone (next test).
 	await _boot()
 	_hand(["pistol", "shotgun"])
-	var e := _slot("evolve", CardModule.PROTOTYPE)
+	var e := _slot("evolve", CardModule.ONE)
 	await wait_physics_frames(2)
 	assert_true(CardGuns.evolved(_lo().slots[0]), "the gun in hand, rank 1, no Level-up")
 	assert_false(CardGuns.evolved(_lo().slots[1]), "the holstered gun waits")
@@ -238,7 +239,7 @@ func test_a_fused_gun_drops_the_evolutions_and_evolves_again() -> void:
 	await _boot()
 	_slot("fusion", CardModule.PROTOTYPE)
 	_hand(["pistol", "laser"])
-	_slot("evolve", CardModule.PROTOTYPE)
+	_slot("evolve", CardModule.ONE)
 	await wait_physics_frames(2)
 	await _key(KEY_G)
 	var w := _lo().current()
@@ -247,7 +248,27 @@ func test_a_fused_gun_drops_the_evolutions_and_evolves_again() -> void:
 	assert_true(CardGuns.evolved(w), "the fused gun evolves again at once")
 
 
-func test_evolve_1_0_speeds_the_classic_dash_and_a_dash_module() -> void:
+## M82 (the swap, its own commit): the prototype boosts the dash and evolves no gun; 1.0 evolves it.
+func test_evolve_prototype_boosts_the_dash_and_leaves_the_gun() -> void:
+	await _boot()
+	_hand(["pistol"])
+	var e := _slot("evolve", CardModule.PROTOTYPE)
+	await wait_physics_frames(2)
+	assert_true(bool(e.call(&"dash_evolved")), "the prototype's dash")
+	assert_almost_eq(game.dash_recovery(), Tuning.card_evo_dash_recovery, 0.001)
+	assert_false(CardGuns.evolved(_lo().current()), "the prototype evolves no gun")
+	assert_eq(int(e.get(&"evolved_guns")), 0)
+	var st: Dictionary = e.call(&"widget_state")
+	assert_eq(st["reach"], [true, false, false], "D G M opens left to right: D first")
+	game.card.upgrade(game.card.find("evolve"))
+	await wait_physics_frames(2)
+	assert_true(CardGuns.evolved(_lo().current()), "1.0: the gun in hand evolves")
+	assert_true(bool(e.call(&"dash_evolved")), "and the dash stays")
+	st = e.call(&"widget_state")
+	assert_eq(st["reach"], [true, true, false])
+
+
+func test_evolve_prototype_speeds_the_classic_dash_and_a_dash_module() -> void:
 	await _boot()
 	var d := Component.find(game.player, Dasher) as Dasher
 	Input.action_press(&"move_right")
@@ -259,7 +280,7 @@ func test_evolve_1_0_speeds_the_classic_dash_and_a_dash_module() -> void:
 	while not d.is_ready() and plain < 600:
 		await wait_physics_frames(1)
 		plain += 1
-	_slot("evolve", CardModule.ONE)
+	_slot("evolve", CardModule.PROTOTYPE)
 	await wait_physics_frames(2)
 	Input.action_press(&"dash")
 	await wait_physics_frames(2)
@@ -305,7 +326,14 @@ func test_gold_is_a_coin_and_lucky_7_is_red() -> void:
 				red3 += 1
 	assert_gt(red3, 10, "Lucky 7's 7 is red")
 	var gold := KitCard.icon("gold", "RISK")
-	assert_true(gold.at(7, 7).is_equal_approx(KitArt.ink()), "the coin's square hole")
+	# M82 (v17 batch 2): the name and the icon match: a gold coin of the coin family (lemon face, a
+	# dark-orange rim), not the red disc with a square hole.
+	var face := 0
+	for y in 16:
+		for x in 16:
+			face += int(gold.at(x, y).is_equal_approx(KitArt.c("gold", 3)))
+	assert_gt(face, 40, "a gold coin")
+	assert_true(gold.at(5, 0 + 1).is_equal_approx(KitArt.c("gold", 0)), "the coin family's dark-orange rim")
 	assert_false(gold.at(10, 6).is_equal_approx(Color.WHITE), "no white 7 stroke")
 
 
@@ -315,6 +343,13 @@ func test_the_offer_line_and_the_route_footer() -> void:
 
 
 func test_the_evolve_breadboard_keeps_its_d_readable() -> void:
-	var inf := KitStates.info("evolve")
-	var mask: PackedByteArray = inf["mask"]
-	assert_eq(mask[34 * KitStates.WW + 30], 1, "the D's counter is board, not the 1.0 plate's colour")
+	# M82 (v17): the letters sit in their own D G M cells (not on the plate), so the breadboard
+	# leaves the whole row as 1.0 draws it.
+	var s := {"gun": "pistol", "lamps": [true, false, false], "reach": [true, false, false]}
+	var one := KitCard.widget("evolve", s, 0.0, 1)
+	var proto := KitCard.widget("evolve", s, 0.0, 0)
+	for y in range(29, 41):
+		for x in range(3, 61):
+			assert_eq(proto.at(x, y), one.at(x, y), "the D G M row at %d,%d untouched" % [x, y])
+			if proto.at(x, y) != one.at(x, y):
+				return

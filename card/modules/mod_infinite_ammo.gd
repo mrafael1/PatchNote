@@ -92,4 +92,5 @@ func tick(delta: float) -> void:
 
 func widget_state() -> Dictionary:
 	var w := game.loadout().current() if is_instance_valid(game.player) else null
-	return {"fire": RunState.real_time() < _fired_until, "ramp": ramp, "hot": w.hot_left if w != null else 0, "slow": state == PROTOTYPE}
+	return {"fire": RunState.real_time() < _fired_until, "ramp": ramp, "hot": w.hot_left if w != null else 0, "slow": state == PROTOTYPE,
+		"rate": rate()}   # M82 (v17): the fire-rate bar shows the multiplier

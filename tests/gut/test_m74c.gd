@@ -369,7 +369,8 @@ func test_a_boss_upgrade_is_still_free_and_in_place() -> void:
 func test_the_overclocked_chip_is_gold_with_a_heat_line_and_the_prototype_tape_is_small() -> void:
 	var cold := KitCard.chip("gold", "RISK", 2)
 	var hot := KitCard.chip("gold", "RISK", 2, 3)
-	assert_ne(cold.img.get_data(), hot.img.get_data(), "a heat line runs over the die")
+	# M82 (v17 batch 2, the one OC chip rule): the heat line is gone (the tube and the comb carry the tier).
+	assert_eq(cold.img.get_data(), hot.img.get_data(), "no heat line over the die")
 	var gd := KitArt.ramp("gold")
 	var pins := 0
 	for x in range(1, 21):
