@@ -841,7 +841,7 @@ var card_tesla_jumps := 3            # Tesla gun: a hit arcs to this many nearby
 var card_bit_bounces := 3            # Bit gun: a 0 bounces off walls this many times (a 1 pierces card_bit_pierce)
 var card_bit_pierce := 4
 var card_evo_damage := 1.2           # Evolve: an evolved gun's damage times this (plus its family's bonus)
-var card_evo_dash_recovery := 0.6    # Evolve 1.0 (M77c): the dash recovers in this share of its time (the classic dash's cooldown; Slow motion's meter refill, Teleport's charge, Grapple's hook when they own the dash)
+var card_evo_dash_recovery := 0.6    # Evolve prototype (M77c at 1.0; the M82 swap moved it to the prototype, revertible commit): the dash recovers in this share of its time (the classic dash's cooldown; Slow motion's meter refill, Teleport's charge, Grapple's hook when they own the dash)
 # M77d (owner 2026-12-04): Evolve overclocked evolves one overclocked module (and itself); each
 # module has its own evolution (no generic per-tag bonus any more). First guesses.
 var card_evo_sign_s := 0.5           # an evolved module's small sign (a lime ring and a glint) shows at most this often

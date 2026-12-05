@@ -305,11 +305,11 @@ static func _sign(g: KitBuf, id: String, x: int, y: int, r: Array) -> void:
 			g.rect(x + 7, y + 5, 3, 1, r[4]).rect(x + 7, y + 6, 3, 1, r[4])
 			g.rect(x + 11, y + 2, 8, 8, k).rect(x + 12, y + 3, 6, 6, KitArt.c("magenta", 3)).put(x + 13, y + 4, Color.WHITE)
 		"evolve":
-			# M77: a gun -> the same gun, brighter, with a spark.
-			g.rect(x, y + 4, 7, 3, KitArt.c("bone", 3)).rect(x, y + 7, 2, 3, KitArt.c("bone", 2))
-			g.rect(x + 8, y + 5, 2, 1, r[4])
-			g.rect(x + 11, y + 4, 7, 3, KitArt.c("lime", 4)).rect(x + 11, y + 7, 2, 3, KitArt.c("lime", 3))
-			g.put(x + 18, y + 2, Color.WHITE).put(x + 17, y + 2, KitArt.c("magenta", 4)).put(x + 18, y + 1, KitArt.c("magenta", 4))
+			# M82 (the Evolve swap: a fresh chip is a PROTOTYPE, which boosts the dash): speed lines, a
+			# lime dash arrow and a spark (the dash recovering faster). Revert with the swap commit.
+			g.rect(x, y + 4, 5, 1, KitArt.c("bone", 2)).rect(x + 2, y + 6, 5, 1, KitArt.c("bone", 3)).rect(x, y + 8, 5, 1, KitArt.c("bone", 2))
+			g.grid(["X..X..", "XX.XX.", "XXXXXX", "XX.XX.", "X..X.."], {"X": KitArt.c("lime", 4)}, x + 8, y + 4)
+			g.grid([".l.", "lWl", ".l."], {"l": KitArt.c("lime", 3), "W": Color.WHITE}, x + 15, y)
 		_:
 			g.rect(x + 3, y + 1, 3, 10, r[3]).rect(x, y + 4, 9, 3, r[3]).rect(x + 4, y + 5, 1, 1, Color.WHITE)
 
