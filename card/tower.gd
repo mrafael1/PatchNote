@@ -1121,7 +1121,9 @@ func _border_at(at: Vector2, col: Color) -> void:
 ## Evolve's target wears the lime corner fold (Evolve's own evolution shows on its widget).
 func _draw_fold(m: CardModule, at: Vector2) -> void:
 	if m.evolved() and m.id != "evolve":
-		draw_texture(KitArt.tex_of("slot_fold", func() -> KitBuf: return KitSlots.fold()), at + Vector2(KitSlots.FOLD_AT))
+		# M82: an overclocked widget's tube runs round its corner, so the fold sits inside its inset ring.
+		var fa := KitSlots.FOLD_AT_OC if m.state >= CardModule.OVERCLOCKED else KitSlots.FOLD_AT
+		draw_texture(KitArt.tex_of("slot_fold", func() -> KitBuf: return KitSlots.fold()), at + Vector2(fa))
 
 
 func _draw_gap(g: int, _t: float) -> void:

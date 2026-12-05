@@ -365,12 +365,14 @@ static func _remap(id: String, src: KitBuf, state: int, scan: int) -> KitBuf:
 	if _memo.size() > 512:
 		_memo.clear()
 	var inf := info(id, state)
-	var out := _overclock(id, src, inf) if state >= 2 else _breadboard(src, inf)
+	var out := _overclock(id, src, inf) if state >= 2 else _breadboard(src, inf, id not in HOT_REMAP)
 	_memo[key] = out.copy()
 	return out
 
 
-static func _breadboard(src: KitBuf, inf: Dictionary) -> KitBuf:
+## M82 (v17): `polished` (the widgets the mockup redraws: its perfDress) keeps the 1.0 screws and adds
+## no pin legs, resistor or tape: plain perfboard and its holes.
+static func _breadboard(src: KitBuf, inf: Dictionary, polished := false) -> KitBuf:
 	var g := src.copy()
 	var mask: PackedByteArray = inf["mask"]
 	var b := KitArt.ramp("bone")
@@ -390,6 +392,9 @@ static func _breadboard(src: KitBuf, inf: Dictionary) -> KitBuf:
 				g.put(x, y, b[0])   # the perfboard's holes (none touching a read-out)
 			else:
 				g.put(x, y, pf)
+	if polished:
+		_notch(g, box)
+		return g
 	# M75b: the 1.0 plate's corner screws are not on a perfboard.
 	for px: Array in inf["screws"]:
 		for p: Vector2i in px:
@@ -423,6 +428,7 @@ static func _clear(mask: PackedByteArray, x: int, y: int) -> bool:
 ## (flood-filled from the 1 px inset ring, so only the plate's own base turns), the screens in the
 ## content box tinted toward the tube colour; the read-outs keep their colours (the old hot remap
 ## turned Lucky 7's seven salmon). The tube round it is _tube_ring (it moves; this pass is memoised).
+## The widgets the mockup does not redraw (HOT_REMAP) take its section 11 "OC new" instead: _hot_remap.
 static func _overclock(id: String, src: KitBuf, inf: Dictionary) -> KitBuf:
 	var g := src.copy()
 	var top := int(TOP.get(id, 0))
@@ -448,12 +454,67 @@ static func _overclock(id: String, src: KitBuf, inf: Dictionary) -> KitBuf:
 		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			todo.append(p + d)
 	var ink1 := KitArt.c("ink", 1)
+	if id in HOT_REMAP:
+		_hot_remap(id, src, g, inf, top)
+		return g
 	var scr := ink1.lerp(hue_ramp(id)[1], 0.4)
 	for y in range(top + 3, WH - 3):
 		for x in range(3, WW - 3):
 			if src.at(x, y).is_equal_approx(ink1):
 				g.put(x, y, scr)
 	return g
+
+
+## M82 (v17 section 11, "OC new" for the widgets the mockup does not redraw: its W.ocContent): the
+## overclock these widgets had before v17, minus its rim, bolts and scan line (the tube replaces
+## them). Off the plate (KitStates.info's mask): ink1 screens OC_SCREEN_<hue> (ink1 50% toward the
+## module colour's step 1), ink0 (screens and outlines) 70% toward its step 0, and every read-out
+## colour of a hot ramp one step hotter (the top step white); key caps (KEYS) are left alone.
+const HOT_REMAP: Array[String] = ["anticipation", "auto_fire", "champion", "crates", "flask", "grapple", "mutation",
+	"path", "quick_draw", "slow_motion", "swarm", "teleport", "time_reload", "timer"]
+const HOT: Array[String] = ["red", "gold", "orange", "mint", "violet", "magenta", "cyan", "lime"]
+static func _hot_remap(id: String, src: KitBuf, g: KitBuf, inf: Dictionary, top: int) -> void:
+	var mask: PackedByteArray = inf["mask"]
+	var keys: Array = inf["keys"]
+	var m := ramp(id)
+	var ink1 := KitArt.c("ink", 1)
+	var ink0 := KitArt.c("ink", 0)
+	var scr := _q(ink1.lerp(m[1], 0.5))
+	var scr0 := _q(ink0.lerp(m[0], 0.7))
+	var steps := _steps()
+	for y in range(top + 2, WH - 2):
+		for x in range(2, WW - 2):
+			if mask[y * WW + x] == 1 or _in_keys(keys, x, y):
+				continue
+			var c := src.at(x, y)
+			if c.a <= 0.0:
+				continue
+			if c.is_equal_approx(ink1):
+				g.put(x, y, scr)
+			elif c.is_equal_approx(ink0):
+				g.put(x, y, scr0)
+			else:
+				var s: Variant = steps.get(c.to_rgba32())
+				if s != null:
+					g.put(x, y, s)
+
+
+static func _in_keys(keys: Array, x: int, y: int) -> bool:
+	for k: Rect2i in keys:
+		if k.has_point(Vector2i(x, y)):
+			return true
+	return false
+
+
+static var _step_map := {}
+## Every hot ramp's colour -> the next one up (the top one: white).
+static func _steps() -> Dictionary:
+	if _step_map.is_empty():
+		for n in HOT:
+			var r := KitArt.ramp(n)
+			for i in 5:
+				_step_map[(r[i] as Color).to_rgba32()] = r[i + 1] if i < 4 else Color.WHITE
+	return _step_map
 
 
 ## The overclocked widget's tube, in the frame ring (the widget's ink and bevel; its casing is the
@@ -770,9 +831,9 @@ static func tubes(id: String, f: int) -> KitBuf:
 		b_path.append([76 - ox, y, false])
 	_tube(g, b_path, r, f, 3)
 	_tube(g, a_path, r, f, 0)
-	# M82: the fittings 1 px off the widget's case (it is the tube's casing now).
-	_fitting(g, 66 - ox, 2, 3, 7, r, false)
-	_fitting(g, 66 - ox, 8, 3, 7, r, false)
+	# M82 (v17 section 12, T.std('oc')): no chrome flange at the widget: a 2 px ink joint off the
+	# case's casing over both tubes (rows 2..14), the tubes from the next column.
+	g.rect(66 - ox, 2, 2, 13, KitArt.ink())
 	_fitting(g, 73 - ox, 13, 7, 3, r, true)
 	_pump(g, 84 - ox, 2, r, f)
 	return g

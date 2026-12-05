@@ -460,3 +460,59 @@ func test_m82_level_up_shows_its_cap_and_hearts_and_gold_idles_on_the_coin() -> 
 	var ic := KitCard.icon("infinite_ammo", "CONTROL")
 	assert_eq(_count(ic, Rect2i(0, 9, 16, 4), KitArt.c("cyan", 3)), 0, "the icon's rounds are not cyan")
 	assert_gt(_count(ic, Rect2i(0, 9, 16, 4), KitArt.c("gold", 3)), 3, "they are the HUD's yellow")
+
+
+# --- M82 review fixes (the mockup rendered natively, diffed) ---------------------------------------
+
+func test_m82_oc_new_tints_the_screens_of_the_widgets_not_redrawn() -> void:
+	var ink0 := KitArt.c("ink", 0)
+	var ink1 := KitArt.c("ink", 1)
+	for id: String in ["auto_fire", "mutation", "path", "swarm"]:
+		var oc := KitCard.widget(id, {}, 0.0, 2, false)
+		var inner := Rect2i(3, 3 + int(KitStates.TOP.get(id, 0)), 58, 38 - int(KitStates.TOP.get(id, 0)))
+		assert_eq(_count(oc, inner, ink0), 0, "%s: no bare ink0 left in the OC content" % id)
+		assert_eq(_count(oc, inner, ink1), 0, "%s: no bare ink1 screen" % id)
+		var m := KitStates.ramp(id)
+		assert_gt(_count(oc, inner, KitStates._q(ink1.lerp(m[1], 0.5))), 50, "%s: OC_SCREEN in the module colour" % id)
+	# The redrawn widgets keep the batch-1 overclock (no hot remap): Lucky 7's seven stays red.
+	assert_false("lucky_7" in KitStates.HOT_REMAP)
+
+
+func test_m82_the_polished_prototypes_are_plain_perfboard_with_their_screws() -> void:
+	var gy3 := KitArt.c("grey", 3)
+	for id: String in ["bank", "booster", "level_up", "infinite_ammo", "lucky_7", "locked_room", "fusion"]:
+		var lv := {"level": 0} if id in KitStates.BY_LEVEL else {}
+		var one := KitCard.widget(id, lv, 0.0, 1)
+		var p := KitCard.widget(id, lv, 0.0, 0)
+		var mask: PackedByteArray = KitStates.info(id, 0)["mask"]
+		var added := 0
+		for y in KitCard.WH:
+			for x in KitCard.WW:
+				if mask[y * KitCard.WW + x] == 1 and p.at(x, y).is_equal_approx(gy3) and not one.at(x, y).is_equal_approx(gy3):
+					added += 1
+		assert_eq(added, 0, "%s: no pin legs, resistor or tape on the board" % id)
+	var lr := KitCard.widget("locked_room", {}, 0.0, 0)
+	var lr1 := KitCard.widget("locked_room", {}, 0.0, 1)
+	assert_eq(lr.img.get_region(Rect2i(58, 38, 3, 3)).get_data(), lr1.img.get_region(Rect2i(58, 38, 3, 3)).get_data(), "the right screw stays")
+	var face := KitCard.widget("locked_room", {"cache": false}, 0.0, 1)
+	assert_true(face.at(41, 24).is_equal_approx(KitArt.c("ink", 1)), "the cache's face is ink1, like the counter's")
+
+
+func test_m82_oc_tower_parts_sit_on_the_mockup_grid() -> void:
+	# The fold inside the 2 px tube and the inset ring (content box x 3..60, y 3..).
+	assert_eq(KitSlots.FOLD_AT_OC, Vector2i(55, 3))
+	# The OC chip's comb runs onto the lip's ink row: no dark line between them.
+	var bay := KitCard.bay_with_chip("shop", CardModules.tag_of("shop"), 0, 0, "", false, 2)
+	var row := KitCard.BAY_PAD.y + 27
+	var gold := 0
+	for x in range(KitCard.BAY_PAD.x + 4, KitCard.BAY_PAD.x + 24):
+		if bay.at(x, row).is_equal_approx(KitArt.c("gold", 3)) or bay.at(x, row).is_equal_approx(KitArt.c("gold", 1)):
+			gold += 1
+	assert_eq(gold, 20, "the comb's last row on the lip")
+	# The pipe meets the case with a 2 px ink joint and no chrome flange.
+	var tb := KitStates.tubes("time_reload", 0)
+	var jx := 66 - KitStates.WIRES_X0
+	for y in range(2, 15):
+		assert_true(tb.at(jx, y).is_equal_approx(KitArt.ink()) and tb.at(jx + 1, y).is_equal_approx(KitArt.ink()), "the joint at row %d" % y)
+	for c: Color in [KitArt.ink(), KitArt.c("grey", 2), KitArt.c("grey", 4)]:
+		assert_false(tb.at(jx + 2, 5).is_equal_approx(c), "the tube from the next column, no flange")

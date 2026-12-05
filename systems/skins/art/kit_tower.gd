@@ -151,7 +151,7 @@ static func base(H := 300) -> KitBuf:
 static func _spare(g: KitBuf, y0: int, y1: int) -> void:
 	var m := KitArt.ramp("mint")
 	var k := KitArt.ink()
-	var o := UX - 1   # M82: on the units' column (the slot 5 reserve)
+	var o := UX - 2   # M82 (v17 section 12/13): where the mockup's slot 5 reserve silk sits
 	for i in range(2, 62, 4):
 		g.rect(1 + o + i, y0, 2, 1, m[1]).rect(1 + o + i, y1 - 1, 2, 1, m[1])
 	for i in range(2, y1 - y0 - 2, 4):

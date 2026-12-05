@@ -7,7 +7,8 @@ extends GutTest
 ## The 1.0 widgets of every module (two sweep states each), as drawn before M74c.
 ## M82 (v17 HUD polish): re-pinned: the dark plates' bevel, the margin fixes, Locked room and Lucky 7.
 ## M82 batch 2: re-pinned again: Booster, Level-up, Gold, Infinite ammo redrawn; the small alignment fixes; the reel coin.
-const DIGEST_1_0 := "d803c7242b3f2fe74987951f0c940c1516003fc0fa5313c4c94168a3751267e7"
+## M82 review: re-pinned: Locked room's cache face stays ink1 (only the chest dims).
+const DIGEST_1_0 := "ec4ec5a6f4b87cdb801da6da6f8cb4d5798fe8c6101a890be69fce2f055dc51a"
 ## M75: the digest covers the fifteen modules it was taken of (the six new ones are M75's).
 const M74_IDS: Array[String] = ["anticipation", "auto_fire", "booster", "champion", "crates", "gold", "infinite_ammo", "level_up",
 	"locked_room", "lucky_7", "slow_motion", "swarm", "teleport", "time_reload", "timer"]

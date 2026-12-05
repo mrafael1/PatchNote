@@ -322,7 +322,7 @@ static func _locked_room(g: KitBuf, s: Dictionary, t: float) -> void:
 	g.rect(40, 23, 10, 10, k).rect(41, 24, 8, 8, KitArt.c("ink", 1))
 	cache_icon6(g, 42, 25)
 	if not bool(s.get("cache", false)):
-		g.tint(41, 24, 8, 8, KitArt.alpha(KitArt.c("ink", 0), 0.6))
+		g.tint(42, 25, 6, 6, KitArt.alpha(KitArt.c("ink", 0), 0.6))   # M82: the chest dims, its face stays ink1
 	elif floori(t * 4) % 4 == 0:
 		g.rect(42, 25, 6, 1, Color.WHITE)
 	g.rect(51, 23, 10, 10, k).rect(52, 24, 8, 8, KitArt.c("ink", 1))

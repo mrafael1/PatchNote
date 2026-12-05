@@ -421,6 +421,13 @@ static func bay_with_chip(id: String, tag: String, n: int, lift: int, mark := ""
 	if id != "":
 		g.blit(chip(id, tag, state, heat), x + 3, y + 2 - lift)
 	g.rect(x + 1, y + 27, 26, 4, k).rect(x + 2, y + 28, 24, 2, gd[2]).rect(x + 2, y + 28, 24, 1, gd[4])
+	if id != "" and state >= 2 and lift == 0:
+		# M82 (v17 section 12): the overclocked chip's gold comb runs down to the lip (its last row sits
+		# on the lip's ink row, so no dark line between them).
+		var cb := chip(id, tag, state, heat)
+		for i in range(1, CHIP.x - 1):
+			if cb.filled(i, CHIP.y - 1):
+				g.put(x + 3 + i, y + 27, cb.at(i, CHIP.y - 1))
 	for i in n + 1:
 		g.rect(x + 3 + i * 2, y + 29, 1, 1, k)
 	g.rect(x + 20, y + 28, 5, 2, k).rect(x + 21, y + 28, 3, 1, tag_ramp(tag)[3] if id != "" else KitArt.c("mint", 1))

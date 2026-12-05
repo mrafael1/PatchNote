@@ -21,6 +21,8 @@ const CONDUIT_X := KitTower.UX + 28   ## the conduit's left: x 30..38
 const PINS: Array[int] = [2, 4, 7, 9]   ## the 4 pin columns, coupler-local (two each side of the LED)
 const FOLD: Array[String] = ["kLLLLL", ".kLLLl", "..kLLl", "...kLl", "....kl", ".....k"]
 const FOLD_AT := Vector2i(57, 1)        ## the fold's top-left on the widget (its top-right corner)
+## M82 (v17): on an overclocked widget, inside the tube and the 1 px inset ring (content box x 3..60, y 3..).
+const FOLD_AT_OC := Vector2i(55, 3)   ## FOLD_AT moved in by the 2 px tube
 
 const COUPLER_STATES: Array[String] = ["open", "formed", "blink", "flare", "form1", "form2", "retract1", "retract2",
 	"dash", "crack"]
