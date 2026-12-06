@@ -441,10 +441,12 @@ func _build(seed_n: int) -> void:
 	offers = CardOffers.new()
 	tower.game_card = card
 	tower.seated.connect(_on_seated)
+	tower.snapped.connect(_on_snapped)   # M83: the mascot names a combo the first time it snaps
 	_ui.add_child(tower)
 	offline_veil = OfflineVeil.new()   # M79a: an offline bay's static, over the tower
 	offline_veil.name = "OfflineVeil"
 	offline_veil.card = card
+	offline_veil.tower = tower   # M83: a meshed widget's veil follows it
 	offline_veil.position = tower.position
 	_ui.add_child(offline_veil)
 	perch = Perch.new()
@@ -3071,6 +3073,7 @@ func _held_view() -> void:
 	tower.lift = {"bay": bay, "at": ui - (held["grab"] as Vector2) + Vector2(0, -1), "shown": not room}
 	var over := _swap_bay(ui)
 	tower.hint = CardCombos.preview(card.ids(), bay, over) if over >= 0 and over != bay else {}
+	tower.hint_names = CardCombos.preview_names(card.ids(), CardCombos.moved(card.ids(), bay, over)) if over >= 0 and over != bay else {}
 
 
 ## The held chip is let go at `ui`: on another bay the two trade places (an empty bay takes it).
@@ -3106,6 +3109,7 @@ func _clear_held() -> void:
 	held = {}
 	tower.lift = {}
 	tower.hint = {}
+	tower.hint_names = {}
 
 
 ## Right click, Esc, an enemy: the unit goes back, every preview clears (the armory's and the
@@ -3142,6 +3146,7 @@ func _rearrange_input(event: InputEvent) -> bool:
 	var ui := ((event as InputEventMouse).position - _ui.position) / k
 	if event is InputEventMouseMotion:
 		tower.hover_gap = tower.gap_at(ui) if held.is_empty() and offer_held.is_empty() else -1
+		tower.tags_out = can_rearrange()   # M83: in a fight a hover tag stays over the tower
 		drag_offer(ui)
 		drag_to(ui)
 		return false   # the armory's and the Shop's chip follow the pointer too
@@ -3222,6 +3227,7 @@ func _offer_view() -> void:
 	tower.lift = {"bay": -1, "offer": true, "at": at, "shown": false}
 	tower.replace_bay = over
 	tower.hint = CardCombos.preview_replace(card.ids(), over, String(offer["id"])) if over >= 0 else {}
+	tower.hint_names = CardCombos.preview_names(card.ids(), CardCombos.replaced(card.ids(), over, String(offer["id"]))) if over >= 0 else {}
 	offer_view.modulate.a = 0.35
 	terminal.top.queue_redraw()
 
@@ -3245,6 +3251,7 @@ func _clear_offer_held() -> void:
 	HumanInput.hud_drag = false
 	tower.lift = {}
 	tower.hint = {}
+	tower.hint_names = {}
 	tower.replace_bay = -1
 	offer_view.modulate.a = 1.0
 	terminal.top.queue_redraw()
@@ -3302,7 +3309,38 @@ func combo_fired(name: String, source: String) -> void:
 		var tag := card.at(from).tag
 		var step := int(Tower.FIRE_RUN * 1000.0)
 		for g in range(from, int(f[2])):
-			tower.fire(g, g, (g - from) * step, tag)
+			tower.fire(g, g, (g - from) * step, tag, source)
 		for g in range(from - 1, int(f[1]) - 1, -1):
-			tower.fire(g, g + 1, (from - 1 - g) * step, tag)
+			tower.fire(g, g + 1, (from - 1 - g) * step, tag, source)
 		return
+
+
+## M83 (v18 combo snap, owner 2026-12-05): the mascot reacts the first time each combo snaps in a
+## run, one short perch line. A run's joints snap one after the other: the first snap of a block
+## names its biggest new combo and every combo in that block counts as said (no line per joint).
+const SNAP_LINES: Array[String] = ["CLICK! %s.", "THEY FIT. %s!", "SNUG. %s."]
+const SNAP_LINE_FULL := "ALL FOUR! %s!"
+var combos_said := {}
+var snap_lines := 0
+
+
+func _on_snapped(g: int) -> void:
+	var a := g
+	var b := g
+	while a > 0 and tower.link_shown(a - 1):
+		a -= 1
+	while b + 1 < tower.gap_count() and tower.link_shown(b + 1):
+		b += 1
+	var fresh := ""
+	for q in range(a, b + 1):
+		for n: String in tower.gap_names(q):
+			if not combos_said.has(n) and (fresh == "" or CardCombos.members(n).size() > CardCombos.members(fresh).size()):
+				fresh = n
+	for q in range(a, b + 1):
+		for n: String in tower.gap_names(q):
+			combos_said[n] = true
+	if fresh == "":
+		return
+	var full := CardCombos.members(fresh).size() >= KitTower.UNITS
+	perch.say((SNAP_LINE_FULL if full else SNAP_LINES[snap_lines % SNAP_LINES.size()]) % fresh, KitArt.BLOB_HAPPY)
+	snap_lines += 1

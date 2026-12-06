@@ -172,9 +172,9 @@ const CARD := {
 	&"rule_on": {"d": 0.3, "db": -10.0, "gap": 300, "poly": 1, "bus": "S", "when": "Mutation: a room rule is on", "desc": "warped chime: triangle 523>587 Hz with wide vibrato, 1046 Hz sine echo",
 		"l": [[TR, 0, 0.26, 523, 587, 0.22, {"vib": 7.0, "vibd": 0.05, "c": 1.2}], [SI, 0.1, 0.18, 1046, 1046, 0.1, {"c": 1.8}]]},
 	# M78a (v16 positional slots): the couplers and the drag-swap (the tag pairs' zip and stamp are gone).
-	&"link_click": {"d": 0.08, "db": -9.0, "gap": 60, "poly": 2, "bus": "S", "when": "a combo's jumper seats in its gap (the pins meet)", "desc": "relay click: high-passed noise tick, square 25% duty 2400>1800 Hz snap, sine 900>700 Hz body",
+	&"link_click": {"d": 0.08, "db": -9.0, "gap": 60, "poly": 2, "bus": "S", "when": "a combo's teeth bite (the snap's slam)", "desc": "relay click: high-passed noise tick, square 25% duty 2400>1800 Hz snap, sine 900>700 Hz body",
 		"l": [[NO, 0, 0.012, 0, 0, 0.35, {"c": 2.5, "hp": 0.6}], [SQ, 0.004, 0.03, 2400, 1800, 0.2, {"duty": 0.25, "c": 2.0}], [SI, 0.01, 0.07, 900, 700, 0.3, {"c": 1.8}]]},
-	&"link_pop": {"d": 0.09, "db": -11.0, "gap": 60, "poly": 2, "bus": "S", "when": "a jumper pops off (a link breaks)", "desc": "dull pop: sine 520>220 Hz, low-passed noise tick",
+	&"link_pop": {"d": 0.09, "db": -11.0, "gap": 60, "poly": 2, "bus": "S", "when": "a combo's teeth unmesh (a link breaks)", "desc": "dull pop: sine 520>220 Hz, low-passed noise tick",
 		"l": [[SI, 0, 0.08, 520, 220, 0.4, {"c": 1.6}], [NO, 0, 0.02, 0, 0, 0.25, {"c": 2.0, "lp": 0.3}]]},
 	&"unit_lift": {"d": 0.07, "db": -12.0, "gap": 80, "poly": 1, "bus": "U", "when": "the mouse lifts a unit off the tower (the drag-swap)", "desc": "soft lift: triangle 300>620 Hz, a tiny high-passed tick",
 		"l": [[TR, 0, 0.06, 300, 620, 0.45, {"c": 1.2}], [NO, 0, 0.01, 0, 0, 0.2, {"c": 2.0, "hp": 0.5}]]},

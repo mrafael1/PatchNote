@@ -368,16 +368,19 @@ func test_the_hover_preview_shows_links_made_broken_and_who_loses_one() -> void:
 		"CARD COUNTING moves to gap 2 (dashes there, NO X in gap 3: it survives), BULLET TIME breaks (X), Slow motion and Anticipation lose a link (amber)")
 	assert_eq(game.tower.lift["at"], Tower.seat_at(1) + (_bay_ui(3) - _bay_ui(1)) + Vector2(0, -1), "the chip follows the pointer")
 	# M78a.1: the preview sits in the gaps between the widgets and on the widgets' own edges only.
+	# M83: between the widgets where they are drawn (BULLET TIME and CARD COUNTING stay meshed).
 	var rects := game.tower.hint_rects()
-	assert_eq(rects.size(), 4, "a dashed jumper, an X, two amber borders")
+	assert_eq(rects.size(), 4, "a lime ghost, an X, two amber borders")
 	for r: Rect2 in rects:
 		assert_lte(r.end.x, float(Tower.unit_at(0).x + KitCard.WW), "%s: nothing over the bays' bus lines and traces" % r)
 		var in_gap := false
 		for g in 3:
-			in_gap = in_gap or Rect2(KitSlots.GAP_X, Tower.gap_y(g), 12, KitSlots.GAP_H).encloses(r)
+			var top := game.tower.widget_rect(g).end.y
+			var bottom := game.tower.widget_rect(g + 1).position.y
+			in_gap = in_gap or (r.position.y >= top and r.end.y <= bottom)
 		var on_widget := false
 		for b in 4:
-			on_widget = on_widget or Rect2(Tower.unit_at(b), Vector2(KitCard.WW, KitCard.WH)) == r
+			on_widget = on_widget or game.tower.widget_rect(b) == r
 		assert_true(in_gap or on_widget, "%s: in a gap or on a widget's edge" % r)
 	# Right click: it goes back, every preview clears.
 	_mouse(_bay_ui(3), MOUSE_BUTTON_RIGHT)
@@ -428,6 +431,8 @@ func test_the_chip_is_the_handle_and_the_widget_stays_put_unplugged() -> void:
 	_at("slow_motion", 0)
 	_at("anticipation", 1)
 	await _settle()
+	game.tower.time_shift += 1000   # M83: past BULLET TIME's snap: the two rest meshed
+	await wait_process_frames(2)
 	_mouse(Tower.unit_at(0) + Vector2(20, 20))
 	assert_true(game.held.is_empty(), "a press on the widget takes nothing")
 	assert_true(game.tower.lift.is_empty())
@@ -437,12 +442,14 @@ func test_the_chip_is_the_handle_and_the_widget_stays_put_unplugged() -> void:
 	_mouse(_bay_ui(0))
 	assert_false(game.held.is_empty(), "a press on the chip takes it")
 	var v := game.tower.unit_view(0)
-	assert_eq(v["widget"], Tower.unit_at(0), "the widget stays where it is")
+	var home: Vector2 = game.tower.widget_at(0)
+	assert_eq(home, Tower.unit_at(0) + Vector2(0, 4), "M83: meshed with Anticipation, 4 px down")
+	assert_eq(v["widget"], home, "the widget stays where it is")
 	assert_true(bool(v["dim"]), "unplugged: dimmed")
 	assert_eq(v["chip"], Tower.seat_at(0) + Vector2(0, -1), "only the chip rises, 1 px")
 	_move_to(_bay_ui(2) + Vector2(3.4, 1.6))
 	v = game.tower.unit_view(0)
-	assert_eq(v["widget"], Tower.unit_at(0), "still there while the chip travels")
+	assert_eq(v["widget"], home, "still there while the chip travels")
 	assert_eq(v["chip"], (v["chip"] as Vector2).round(), "whole pixels")
 	assert_false(bool(game.tower.unit_view(1)["dim"]), "the others stay lit")
 	_mouse(_bay_ui(2) + Vector2(3.4, 1.6), MOUSE_BUTTON_RIGHT)
@@ -501,8 +508,11 @@ func test_the_drop_plays_the_install_on_both_bays_and_locks_the_drag_until_settl
 	await wait_process_frames(3)
 	assert_false(game.tower.busy(), "settled")
 	assert_true(game.tower.link_shown(0), "then the new jumper meets")
-	assert_eq(game.tower.gap_state(0), "form1", "2 frames")
-	assert_eq(game.sound.count_of(&"link_click"), 1, "the relay click")
+	assert_eq(game.tower.gap_state(0), "charge", "M83: the snap starts")
+	assert_eq(game.sound.count_of(&"link_click"), 0, "M83: the click waits for the slam")
+	game.tower.time_shift += int(Tower.SLAM_AT * 1000.0) + 5
+	await wait_process_frames(2)
+	assert_eq(game.sound.count_of(&"link_click"), 1, "the relay click on the slam")
 	assert_eq(events, [], "no on_slot / on_eject")
 	assert_eq([slow.seq, bo.seq, anti.seq], seq, "seq kept")
 	assert_eq(int(bo.get(&"packs")), 2, "the Booster's stack kept")
@@ -512,12 +522,12 @@ func test_the_drop_plays_the_install_on_both_bays_and_locks_the_drag_until_settl
 	game.drag_to(_bay_ui(2))
 	assert_true(game.drop(_bay_ui(2)))
 	assert_false(game.tower.link_shown(0))
-	assert_eq(game.tower.gap_state(0), "retract1", "the pins retract at once")
+	assert_eq(game.tower.gap_state(0), "unmesh", "M83: the teeth unmesh at once")
 	assert_eq(game.sound.count_of(&"link_pop"), 1)
 	game.tower.time_shift += 5000
 	await wait_process_frames(2)
 	assert_eq(game.tower.gap_state(0), "open")
-	assert_eq(game.tower.gap_state(1), "open", "two bare headers between unlinked neighbours")
+	assert_eq(game.tower.gap_state(1), "open", "open teeth between unlinked neighbours")
 	assert_eq(game.tower.gap_state(2), "", "an empty bay: nothing")
 
 
@@ -537,7 +547,7 @@ func test_the_swap_install_under_reduce_flashing_is_the_plain_one() -> void:
 	game.tower.time_shift += int((Tower.PLAIN_TIME - Tower.PLAIN_FLY) * 1000.0) + 10
 	await wait_process_frames(3)
 	assert_false(game.tower.busy(), "0.4 s")
-	assert_eq(game.tower.gap_state(0), "formed", "the jumper appears seated")
+	assert_eq(game.tower.gap_state(0), "meshed", "M83: one cut to the meshed rest")
 
 
 func test_the_armory_socket_and_the_swap_share_the_drag() -> void:
@@ -609,16 +619,21 @@ func test_a_firing_combo_runs_a_spark_then_lights_the_target() -> void:
 	game.tower.time_shift += 1000
 	await wait_process_frames(2)
 	game.combo_fired(CardCombos.BULLET_TIME, "slow_motion")
-	assert_eq(game.tower.spark_row(0), 0, "the spark leaves the source (Slow motion, above)")
-	game.tower.time_shift += 66
-	assert_between(game.tower.spark_row(0), 4, 7, "it runs down through the jumper")
-	game.tower.time_shift += 100
-	assert_eq(game.tower.spark_row(0), -1)
+	# M83: the source's teeth flash in its colour (no spark, no LED), then the target's border.
+	assert_eq(game.tower.fire_lit(0), 1, "Slow motion's teeth flash, white tips")
+	assert_eq(game.tower.gap_state(0), "lit")
+	assert_true(bool(game.tower._fires[0]["down"]), "the source is the upper widget")
+	assert_eq(String(game.tower._fires[0]["col"]), "violet", "in Slow motion's colour")
+	assert_eq(game.tower.border_bay(0), -1)
+	game.tower.time_shift += 70
+	assert_eq(game.tower.fire_lit(0), 3, "fading")
+	game.tower.time_shift += 40
+	assert_eq(game.tower.fire_lit(0), 0)
 	assert_eq(game.tower.border_bay(0), 1, "then Anticipation's border lights")
 	game.tower.time_shift += 100
 	assert_eq(game.tower.border_bay(0), -1, "2 frames")
-	# The hover tag: the mouse resting on a jumper names its combo.
-	var over := Vector2(KitSlots.GAP_X + 5, Tower.gap_y(0) + 6)
+	# The hover tag: the mouse resting on a seam names its combo (M83: the seam where it is drawn).
+	var over := Vector2(33, game.tower.seam(0, game.tower.offsets())["cy"])
 	assert_eq(game.tower.gap_at(over), 0)
 	assert_eq(game.tower.gap_names(0), ["BULLET TIME"])
 	_move_to(over)
@@ -637,15 +652,16 @@ func test_reduce_flashing_appears_in_place_and_keeps_the_led_lit() -> void:
 	await _settle()
 	assert_true(game.tower.link_shown(0))
 	game.tower._gap_t0[0] = game.tower._now()
-	assert_eq(game.tower.gap_state(0), "formed", "the jumper appears in place")
+	assert_eq(game.tower.gap_state(0), "meshed", "M83: one cut to the meshed rest")
+	assert_eq(game.tower.offsets(), [4, -4, 0, 0] as Array[int], "already pulled together")
 	game.combo_fired(CardCombos.BULLET_TIME, "slow_motion")
-	assert_eq(game.tower.spark_row(0), -1, "no spark")
-	assert_eq(game.tower.gap_state(0), "blink", "the LED stays lit")
+	assert_eq(game.tower.fire_lit(0), 2, "the source's teeth lit, no white tips")
+	assert_eq(game.tower.gap_state(0), "lit")
 	game.tower.time_shift += 150
 	assert_eq(game.tower.border_bay(0), -1, "no border")
-	assert_eq(game.tower.gap_state(0), "blink")
+	assert_eq(game.tower.gap_state(0), "lit", "still lit")
 	game.tower.time_shift += 200
-	assert_eq(game.tower.gap_state(0), "formed", "0.3 s")
+	assert_eq(game.tower.gap_state(0), "meshed", "0.3 s")
 	assert_eq(game.tower.conduit_gap(), 2)
 	var before := game.tower._evo_at
 	game.tower.evo_flash()
@@ -653,25 +669,18 @@ func test_reduce_flashing_appears_in_place_and_keeps_the_led_lit() -> void:
 	# The break: the pins retract only.
 	game.card.eject(1)
 	await wait_process_frames(2)
-	assert_eq(game.tower.gap_state(0), "", "the jumper is gone at once")
+	assert_eq(game.tower.gap_state(0), "", "the joint is gone at once")
+	assert_eq(game.tower.offsets()[0], 0, "M83: one cut home")
 	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = false
 	game.tower._gap_t0[0] = game.tower._now()
-	assert_eq(game.tower.gap_state(0), "retract1", "with flashing: it pops off first")
+	assert_eq(game.tower.gap_state(0), "unmesh", "with flashing: it unmeshes first")
 
 
 func test_the_coupler_art_is_the_mockups() -> void:
-	for st: String in KitSlots.COUPLER_STATES:
-		var b := KitSlots.coupler(st)
-		assert_eq(Vector2i(b.w, b.h), Vector2i(12, 13), st)
-	var formed := KitSlots.coupler("formed")
-	assert_eq(formed.at(5, 5), KitArt.c("lime", 1), "the LED, dim lime")
-	assert_eq(formed.at(2, 5), KitArt.c("orange", 2), "copper contacts, not gold")
-	assert_eq(formed.at(0, 3), KitArt.ink(), "a black housing")
-	var open := KitSlots.coupler("open")
-	assert_eq(open.at(2, 1), KitArt.c("grey", 2), "bare pins")
-	assert_eq(open.at(5, 5).a, 0.0, "an open socket: nothing between the headers")
-	assert_eq(KitSlots.coupler("dash").at(0, 3), KitArt.c("lime", 4), "bright lime dashes")
-	assert_eq(KitSlots.coupler("crack").at(5, 6), KitArt.c("orange", 4), "an amber core")
+	# M83: the jumper and its LED are gone (test_m83 checks the teeth); the conduit and the fold stay.
+	assert_false(KitSlots.new().has_method(&"coupler"), "no jumper art")
+	assert_eq(KitSlots.crack().at(5, 4), KitArt.c("orange", 4), "an amber core")
+	assert_eq(KitSlots.ghost().at(32, 1), KitArt.c("lime", 4), "bright lime dashes")
 	var c := KitSlots.conduit(0, false)
 	assert_eq(Vector2i(c.w, c.h), Vector2i(9, 13))
 	assert_eq(c.at(3, 4), KitArt.c("orange", 4), "the top chevron lit")

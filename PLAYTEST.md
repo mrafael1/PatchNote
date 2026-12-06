@@ -1,4 +1,15 @@
-# Next playtest: M82, the v17 HUD polish in game (PLAN 6.122, 6.123)
+# Next playtest: M83, combo snap (PLAN 6.124)
+
+Straight in: `godot --path . -- --inert-save --modules=grapple:1,auto_fire:1,bank:1,timer:1` (a pair: FISHING BOT), `--modules=slow_motion:1,level_up:1,anticipation:1,crates:1` (a 3-run: STEP MODE), `--modules=gold:1,level_up:1,slow_motion:1,anticipation:1` (the full card: HOUSE EDGE) or `--modules=teleport:2,anticipation:2,slow_motion:2,quick_draw:2` (overclocked, three combos). To see a snap form, clear the room and drag a module next to its partner.
+
+- **Puzzle teeth on every widget:** dark copper knobs under each widget and pegs on top, where the pin headers and the black jumper were. No LED any more.
+- **The snap:** when a combo forms, the two widgets lurch, slam together, the teeth bite with sparks and a short shake, then they stay meshed on a bright copper seam. A run of 3 or the full card snaps gap by gap and every seam looks like a pair's. The chips on the right never move; only their traces bend.
+- **Unplug and fire:** swapping a module out unmeshes the teeth and both widgets spring back. When a combo fires, the source module's teeth flash in its colour, then the target's white border.
+- **Names:** only while you drag (+NAME for a combo you would gain, a struck-out red tag for one you would lose) and on hover over a seam. Blob says a short line the first time each combo forms in a run.
+
+One-liners (PLAN 9, M83): option C for runs: fine? Copper teeth (not module-coloured): right? Blob's snap lines: keep them?
+
+# Earlier: M82, the v17 HUD polish in game (PLAN 6.122, 6.123)
 
 Straight in: `godot --path . -- --inert-save --modules=bank:0,booster:1,level_up:2,gold:2` (`:0` prototype, `:1` 1.0, `:2` overclocked; swap ids to see the others, e.g. `evolve:1,infinite_ammo:2,lucky_7:1,shop:2`).
 

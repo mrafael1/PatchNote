@@ -18,6 +18,16 @@ extends Node2D
 ## frame, the panels, the blink, the sweep), visual only: the modules moved, nothing was slotted.
 ## Under reduce_flashing: the jumper appears in place, no spark, no border, the LED lit 0.3 s, the
 ## chevrons steady, no conduit flash.
+## M83 (v18 combo snap, owner 2026-12-05): the pin headers and the jumper are gone. Every widget
+## wears copper puzzle teeth on its top and bottom edges (KitSlots.joint, built in the gap). A combo
+## SNAPS: charge, lurch, slam (the teeth bite, white tips, sparks, the tower drops 1 px, `snapped`:
+## the relay click), recoil, frame lines, a white blink, 0.37 s; then the two widgets STAY MESHED,
+## pulled together (offsets(): a pair +4 / -4; a 3- or 4-widget block, option C, +4 / -3 / -10
+## (/ -17)); a run cascades joint by joint (CASCADE). Chips, bays and pips stay on their pitch; the
+## traces and tubes bend (KitSlots.bend); the widget's hit area follows it (bay_at). A swap's drop
+## unmeshes (0.13 s, the modules spring back). A fire lights the source's teeth in its colour, then
+## the target's white border. reduce_flashing: one cut to the meshed rest, one cut home; a fire lights
+## the source's teeth 0.3 s. Names show only in the swap preview and the hover tags.
 ##
 ## M71b.2, the install (seconds since the module was slotted; the mechanic is live from 0):
 ##   0.00 - 0.28  FLY    the chip arcs from the room (fly_from) to its bay, a short trail behind
@@ -36,8 +46,9 @@ extends Node2D
 ## no shake, no sparks, no blink.
 
 signal seated(index: int, id: String)
-signal linked(gap: int)     ## M78a: a jumper seated in gap `gap` (the relay click)
-signal unlinked(gap: int)   ## M78a: a jumper popped off gap `gap`
+signal linked(gap: int)     ## M78a: gap `gap`'s link shows (M83: its snap starts, after a run's cascade delay)
+signal unlinked(gap: int)   ## M78a: gap `gap`'s link went (M83: its teeth unmesh; link_pop)
+signal snapped(gap: int)    ## M83: gap `gap`'s teeth bite (the slam; reduce_flashing: the cut): link_click
 signal reinstalled(index: int, id: String)   ## M78a.1: a swapped module's install starts (its score)
 
 const FLY := 0.28
@@ -53,13 +64,21 @@ const OUT_TIME := 0.35
 const PLAIN_FLY := 0.2
 const PLAIN_TIME := 0.4
 const SHAKE := 0.12
-## M78a: the couplers (seconds). (M78a.1: the drop's 0.15 s slide is gone: a swap plays the install.)
-const FORM := 0.066       ## a jumper comes down (2 frames)...
-const BLINK := 0.066      ## ...then its LED blinks (the pins met)
-const BREAK := 0.133      ## a jumper pops off, then two dull bits fall
-const FIRE_RUN := 0.133   ## the spark crosses the jumper (about 4 frames)...
+## M83 (v18): a joint's snap, by seconds since its link showed: [t, the rows it has closed (the
+## first joint of its block; capped at its seated closure), du (a later joint: the group already
+## locked above lurches this far toward the newcomer, then springs home at the slam)].
+const SNAP: Array = [[0.0, 0, 0], [0.033, 2, 1], [0.066, 4, 3], [0.1, 4, 3], [0.133, 8, 0], [0.166, 6, 0],
+	[0.2, 8, 0], [0.233, 8, 0], [0.266, 8, 0], [0.3, 8, 0]]
+const SNAP_PHASE: Array[String] = ["charge", "lurch", "lurch", "lurch", "slam", "recoil", "seat", "seat", "seat", "seat"]
+const SLAM_AT := 0.133    ## the teeth bite: white tips, sparks, the tower 1 px down, the relay click
+const SNAP_TIME := 0.366  ## then the joint rests meshed
+const CASCADE := 0.133    ## a run's joints snap one after the other, from the top
+const UNMESH: Array = [[0.0, 8], [0.033, 6], [0.066, 3], [0.1, -2]]   ## [t, closure]: pop, apart, 1 px past home
+const UNMESH_TIME := 0.133
+const FIRE_RUN := 0.133   ## a run passes a fire on, gap by gap (CardGame.combo_fired)
+const FIRE_LIT := 0.1     ## M83: the source's teeth flash in its colour (33 ms white tips, 33 lit, 33 fading)...
 const FIRE_BORDER := 0.066 ## ...then the target's border lights (2 frames)
-const FIRE_PLAIN := 0.3   ## reduce_flashing: the LED stays lit this long instead
+const FIRE_PLAIN := 0.3   ## reduce_flashing: the source's teeth stay lit this long instead
 const EVO_FLASH := 0.066  ## an evolution: the conduit flashes (1-2 frames)
 
 var loadout: Loadout
@@ -155,8 +174,23 @@ var hover_gap := -1:
 			queue_redraw()
 var _gap_on: Array[bool] = []
 var _gap_t0: Array[int] = []
-var _fires := {}          ## gap -> {t0, down (the spark runs down), tag (the source's)}
+var _snapped: Array[bool] = []   ## M83: gap -> its slam has played (snapped emitted)
+var _fires := {}          ## gap -> {t0, down (the source is the upper bay), col (the source's colour name)}
 var _evo_at := -100000
+## M83: the swap preview's names ({"gain": {gap: names}, "lose": {gap: names}}, CardCombos.preview_names).
+var hint_names := {}:
+	set(v):
+		if v != hint_names:
+			hint_names = v
+			queue_redraw()
+## M83: name tags sit outside the tower (no enemy alive); in a fight a hover tag sits over it, as before.
+var tags_out := true:
+	set(v):
+		if v != tags_out:
+			tags_out = v
+			queue_redraw()
+static var _edge_memo := {}
+static var _base_memo := {}
 
 
 ## True while slot `i`'s card is gold (its weapon is at the rank cap).
@@ -311,6 +345,13 @@ static func phase_at(since: float, plain := false) -> String:
 func bay_at(p: Vector2) -> int:
 	if p.x < 0 or p.x >= KitTower.W:
 		return -1
+	# M83: over the widget column a moved widget is hit where it is drawn (the bays never move).
+	if p.x < KitTower.UX + KitTower.WW + 1 and game_card != null:
+		var pos := offsets()
+		for i in KitTower.UNITS:
+			var y0 := KitTower.unit_y(i) + pos[i]
+			if pos[i] != 0 and game_card.at(i) != null and p.y >= y0 - 2 and p.y < y0 + KitTower.WH + 2:
+				return i
 	for i in KitTower.UNITS:
 		if p.y >= KitTower.unit_y(i) - 2 and p.y < KitTower.unit_y(i) + 50:
 			return i
@@ -380,10 +421,23 @@ func _process(_delta: float) -> void:
 					_shake_until = _now() + int(SHAKE * 1000.0)
 				seated.emit(i, m.id)
 	_update_links()
+	# M83: the slam (reduce_flashing: the cut) plays the relay click and tells the mascot.
+	var plain := SaveGame.reduce_flashing()
+	var slam := false
+	for g in mini(_gap_on.size(), gap_count()):
+		if not _gap_on[g] or not _settled(g):
+			continue
+		var since := _gap_since(g)
+		if not _snapped[g] and since >= (0.0 if plain else SLAM_AT):
+			_snapped[g] = true
+			snapped.emit(g)
+		slam = slam or (not plain and since >= SLAM_AT and since < SNAP[5][0])
 	if not lift.is_empty() or not _fires.is_empty() or _gap_busy():
 		_hot = true
 	var shaking := _now() < _shake_until
 	position = Vector2([1, -1, 0, 1][int(_now() / 30.0) % 4], [0, 1, -1, 0][int(_now() / 30.0) % 4]) if shaking else Vector2.ZERO
+	if slam and not shaking:
+		position = Vector2(0, 1)   # M83: the slam drops the tower 1 px for one frame
 	var t := int(_now() / (33.0 if not _anims.is_empty() else 66.0))
 	if t != _tick or _hot:
 		_tick = t
@@ -401,22 +455,25 @@ func _draw() -> void:
 	if game_card == null:
 		return
 	var held := int(lift.get("bay", -1))
+	var pos := offsets()
+	_draw_clear(pos)
 	for i in mini(game_card.size(), KitTower.UNITS):
 		if bool(unit_view(i)["dim"]):
-			_draw_unplugged(i)
+			_draw_unplugged(i, pos[i])
 		else:
-			_draw_unit(i, t)
-	for g in gap_count():
-		_draw_gap(g, t)
+			_draw_unit(i, t, pos[i])
+	_draw_teeth(pos)
 	_draw_conduit(t)
-	_draw_hint()
-	_draw_fires()
+	_draw_snaps(pos)
+	_draw_hint(pos)
+	_draw_fires(pos)
 	# Above everything: the chips in the air, then the chip in the mouse's hand.
 	for i: int in _anims.keys():
 		_draw_flight(i)
 	if held >= 0 and game_card.at(held) != null and unit_view(held)["chip"] != Vector2.INF:
 		_draw_lifted(held, unit_view(held)["chip"])
-	_draw_name_tag()
+	_draw_preview_tags(pos)
+	_draw_name_tag(pos)
 
 
 ## M75 (owner, from the M74f captures): bullet-mod tile `j`'s place on a weapon card's face: the
@@ -644,7 +701,8 @@ func _draw_flight(i: int) -> void:
 	draw_texture(_chip_tex(m.id, 0, m.state), (at2 - Vector2(1, 1)).round())
 
 
-func _draw_unit(i: int, t: float) -> void:
+## `dy`: M83, the widget's offset (a meshed combo pulls it toward its partner; chip and bay stay).
+func _draw_unit(i: int, t: float, dy := 0) -> void:
 	var m := game_card.at(i)
 	var a: Dictionary = _anims.get(i, {})
 	var mount := KitTower.mount_rect(i)
@@ -692,7 +750,7 @@ func _draw_unit(i: int, t: float) -> void:
 		var held_id := m.id
 		var held_st := m.state
 		draw_texture(KitArt.tex_of("off|%s|%d" % [held_id, held_st], func() -> KitBuf: return KitCard.widget_off(held_id, {}, false, held_st)),
-				Vector2(mount.position))
+				Vector2(mount.position) + Vector2(0, dy))
 		draw_texture(_bay_tex("", "", i, 0, "hl", false), bay_at_px)
 		return
 	var since := _since(i)
@@ -759,6 +817,11 @@ func _draw_unit(i: int, t: float) -> void:
 				draw_rect(Rect2(tx, wy + 15 - ph, 1, 2), Color.WHITE)
 			elif ph < length:
 				draw_rect(Rect2(tx - (ph - up) - 1, ty, 2, 1), Color.WHITE)
+	# M83: a moved widget's traces / tubes bend toward it (the chip and its bay stay).
+	if dy != 0:
+		var bt := _bend_tex(i, m, dy)
+		if bt != null:
+			draw_texture(bt, Vector2(KitSlots.BEND_X0, wy - KitSlots.BEND_TOP))
 	# The widget.
 	var lose := swap_on and i == swap_sel
 	var state := m.widget_state()
@@ -767,7 +830,7 @@ func _draw_unit(i: int, t: float) -> void:
 	var anim := not SaveGame.reduce_flashing()
 	var buf := KitCard.widget_off(m.id, state, true, m.state) if lose else KitCard.widget(m.id, state, t, m.state, anim)
 	_set_widget(i, buf)
-	var at := Vector2(mount.position)
+	var at := Vector2(mount.position) + Vector2(0, dy)
 	if m.state >= CardModule.OVERCLOCKED and (plain or since >= BLINK_AT):
 		# M74c: the overclocked widget's case (M82: the tube's ink casing, no shadow).
 		var case_id := m.id
@@ -864,7 +927,7 @@ func reinstall(index: int, from: Vector2) -> void:
 ## unplugged, its chip in the mouse's hand), chip: the chip's top-left (seat_at; the lifted
 ## chip's place; INF while it flies in or the bay is empty)}.
 func unit_view(i: int) -> Dictionary:
-	var out := {"widget": unit_at(i), "dim": false, "chip": seat_at(i)}
+	var out := {"widget": widget_at(i), "dim": false, "chip": seat_at(i)}
 	if game_card == null or game_card.at(i) == null:
 		out["chip"] = Vector2.INF
 	elif int(lift.get("bay", -1)) == i:
@@ -878,16 +941,21 @@ func unit_view(i: int) -> Dictionary:
 ## M78a.1 (owner): every rect the swap preview draws (tower art px), each inside a gap between
 ## two widgets (the couplers) or on a widget's own edge (the amber border): nothing on the bays'
 ## side, over the bus lines and traces.
+## M83: the lime ghost of a seam that would form (between the open teeth), the red X on a seam that
+## would break, the amber / red dashed borders on the widgets where they are drawn.
 func hint_rects() -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	if lift.is_empty() or (hint.is_empty() and replace_bay < 0):
 		return out
-	for g: int in (hint.get("link", []) as Array) + (hint.get("break", []) as Array):
-		out.append(Rect2(KitSlots.GAP_X, gap_y(g), 12, KitSlots.GAP_H))
+	var pos := offsets()
+	for g: int in hint.get("link", []):
+		out.append(Rect2(KitSlots.TBX0, seam(g, pos)["cy"] - 3, KitSlots.TBX1 - KitSlots.TBX0 + 1, 7))
+	for g: int in hint.get("break", []):
+		out.append(Rect2(28, seam(g, pos)["cy"] - 4, 12, 9))
 	for b: int in hint.get("lose", []):
-		out.append(Rect2(unit_at(b), Vector2(KitCard.WW, KitCard.WH)))
+		out.append(Rect2(unit_at(b) + Vector2(0, pos[b]), Vector2(KitCard.WW, KitCard.WH)))
 	if replace_bay >= 0:
-		out.append(Rect2(unit_at(replace_bay), Vector2(KitCard.WW, KitCard.WH)))
+		out.append(Rect2(unit_at(replace_bay) + Vector2(0, pos[replace_bay]), Vector2(KitCard.WW, KitCard.WH)))
 	return out
 
 
@@ -935,6 +1003,7 @@ func _update_links() -> void:
 	while _gap_on.size() < n:
 		_gap_on.append(false)
 		_gap_t0.append(-100000)
+		_snapped.append(false)
 	for g in n:
 		var on := g < want.size() and want[g]
 		if on == _gap_on[g]:
@@ -942,20 +1011,196 @@ func _update_links() -> void:
 		if on and not _settled(g):
 			continue
 		_gap_on[g] = on
-		_gap_t0[g] = _now()
+		var t0 := _now()
+		# M83: a run cascades: a joint whose upper neighbour is still snapping waits its turn.
+		var step := int(CASCADE * 1000.0)
+		if on and g > 0 and _gap_on[g - 1] and _gap_t0[g - 1] > t0 - step:
+			t0 = _gap_t0[g - 1] + step
+		_gap_t0[g] = t0
 		if on:
+			_snapped[g] = false
 			linked.emit(g)
 		else:
 			unlinked.emit(g)
 		queue_redraw()
 
 
-## True while a jumper forms or breaks (every frame redraws).
+## True while a joint snaps or unmeshes (every frame redraws).
 func _gap_busy() -> bool:
 	for g in _gap_t0.size():
-		if _gap_since(g) < maxf(FORM + BLINK, BREAK):
+		if _gap_since(g) < SNAP_TIME:
 			return true
 	return false
+
+
+## M83: the last frame of `list` ([[t, ...]]) that has started at `since`.
+static func _frame_of(list: Array, since: float) -> int:
+	var f := 0
+	for i in list.size():
+		if since >= float(list[i][0]):
+			f = i
+	return f
+
+
+## M83: gap `g` unmeshes now (its link just went; not under reduce_flashing: one cut home).
+func _breaking(g: int) -> bool:
+	if g < 0 or g >= _gap_on.size() or _gap_on[g] or SaveGame.reduce_flashing():
+		return false
+	var since := _gap_since(g)
+	return since >= 0.0 and since < UNMESH_TIME
+
+
+## M83: the widgets joined across gap `g`'s block, counted (2: a pair; 3 or 4: a run's block).
+func _block_len(g: int) -> int:
+	var a := g
+	var b := g
+	while a > 0 and (link_shown(a - 1) or _breaking(a - 1)):
+		a -= 1
+	while b + 1 < gap_count() and (link_shown(b + 1) or _breaking(b + 1)):
+		b += 1
+	return b - a + 2
+
+
+## M83: [top, bottom]: 1 where a widget's edge has no ink row across the tooth band (the Timer's
+## bells and button): its carriage stands 1 row further out, on a 1-row ink plate. An overclocked
+## case's own ink row is the carriage (0).
+static func edge_shift(id: String, state: int) -> Vector2i:
+	var key := "%s|%d" % [id, state]
+	if not _edge_memo.has(key):
+		var oc := state >= CardModule.OVERCLOCKED
+		var b := KitCard.widget(id, {}, 0.0, state, false)
+		var top := 0 if oc and int(KitStates.TOP.get(id, 0)) == 0 else _bare_row(b, 0)
+		_edge_memo[key] = Vector2i(top, 0 if oc else _bare_row(b, KitCard.WH - 1))
+	return _edge_memo[key]
+
+
+## 1 when more than a quarter of the tooth band's row is not ink (the Timer's bells miss 46 of 56;
+## a V0.1 perfboard's 2 px detail on its frame row does not count).
+static func _bare_row(b: KitBuf, y: int) -> int:
+	var k := KitArt.ink().to_rgba32()
+	var miss := 0
+	for x in range(KitSlots.TBX0 - KitTower.UX, KitSlots.TBX1 - KitTower.UX + 1):
+		if b.at(x, y).to_rgba32() != k:
+			miss += 1
+	return 1 if miss * 4 > KitSlots.TBX1 - KitSlots.TBX0 + 1 else 0
+
+
+func edges(i: int) -> Vector2i:
+	var m := game_card.at(i) if game_card != null and i >= 0 else null
+	return edge_shift(m.id, m.state) if m != null else Vector2i.ZERO
+
+
+## True when an edge of bay `i`'s widget is its overclocked case's ink row (`bottom`: its lower edge).
+func case_edge(i: int, bottom: bool) -> bool:
+	var m := game_card.at(i) if game_card != null and i >= 0 else null
+	return m != null and m.state >= CardModule.OVERCLOCKED and (bottom or int(KitStates.TOP.get(m.id, 0)) == 0)
+
+
+## M83: the rows joint `g` closes when seated: 8 for a pair (a 5-row seam), 7 in a block of 3 or 4
+## (option C: 2 of 3 tooth rows mesh, a 6-row seam), less the rows an ornamented edge took.
+func _seated_closure(g: int) -> int:
+	var base := KitSlots.JOIN_RUN if _block_len(g) >= 3 else KitSlots.JOIN
+	return base - edges(g).y - edges(g + 1).x
+
+
+## M83: per gap [closure (rows closed now: 0 open, negative sprung apart), du (the lurch of a locked
+## group above a snapping joint)].
+func _joints() -> Array:
+	var n := gap_count()
+	var c: Array[int] = []
+	var du: Array[int] = []
+	var plain := SaveGame.reduce_flashing()
+	for g in n:
+		c.append(0)
+		du.append(0)
+		var since := _gap_since(g)
+		if link_shown(g):
+			if not _settled(g) or since < 0.0:
+				continue
+			var full := _seated_closure(g)
+			if plain or since >= SNAP_TIME:
+				c[g] = full
+				continue
+			var fr: Array = SNAP[_frame_of(SNAP, since)]
+			c[g] = mini(full, int(fr[1]))
+			du[g] = 0 if g == 0 or not link_shown(g - 1) else int(fr[2])
+		elif _breaking(g):
+			c[g] = mini(_seated_closure(g), int(UNMESH[_frame_of(UNMESH, since)][1]))
+	return [c, du]
+
+
+## M83: each bay's widget offset now (art px, + down). The joined bays of a block close up: the
+## block centres, but its top widget moves down DOWN_MAX at most (none under Evolve's conduit).
+## Pair +4 / -4; a 3-block +4 / -3 / -10; a full card +4 / -3 / -10 / -17. Tower height unchanged.
+func offsets() -> Array[int]:
+	var pos: Array[int] = [0, 0, 0, 0]
+	if game_card == null:
+		return pos
+	var j := _joints()
+	var c: Array[int] = j[0]
+	var du: Array[int] = j[1]
+	var cg := conduit_gap()
+	var m0 := 0
+	while m0 < KitTower.UNITS:
+		var m1 := m0
+		while m1 < c.size() and c[m1] != 0:
+			m1 += 1
+		if m1 > m0:
+			var cum: Array[int] = [0]
+			var total := 0
+			for q in range(m0, m1):
+				cum.append(cum[cum.size() - 1] + c[q])
+			for v: int in cum:
+				total += v
+			var cap := 0 if m0 > 0 and cg == m0 - 1 else KitSlots.DOWN_MAX
+			var a := mini(cap, floori(float(total) / cum.size()))
+			for b in range(m0, m1 + 1):
+				pos[b] = a - cum[b - m0]
+				for q in range(b, m1):
+					pos[b] += du[q]
+		m0 = m1 + 1
+	return pos
+
+
+## M83: bay `i`'s widget top-left where it is drawn now (unit_at + its offset).
+func widget_at(i: int) -> Vector2:
+	return unit_at(i) + Vector2(0, offsets()[i])
+
+
+func widget_rect(i: int) -> Rect2:
+	return Rect2(widget_at(i), Vector2(KitCard.WW, KitCard.WH))
+
+
+## M83: gap `g`'s two carriage rows at offsets `pos` ({fa: the upper's, fb: the lower's, cy: the
+## seam's middle row}).
+func seam(g: int, pos: Array[int]) -> Dictionary:
+	var fa := KitTower.unit_y(g) + KitTower.WH + pos[g] + edges(g).y
+	var fb := KitTower.unit_y(g + 1) - 1 + pos[g + 1] - edges(g + 1).x
+	return {"fa": fa, "fb": fb, "cy": floori((fa + fb) / 2.0)}
+
+
+## M83: bay `i`'s teeth show (its widget is whole: resting, or past its install's blink).
+func teeth_on(i: int) -> bool:
+	if game_card == null or i < 0 or i >= mini(game_card.size(), KitTower.UNITS) or game_card.at(i) == null:
+		return false
+	var a: Dictionary = _anims.get(i, {})
+	if a.is_empty():
+		return true
+	if a.has("out") and _elapsed(a) < OUT_TIME:
+		return false
+	if not bool(a.get("into", false)):
+		return true
+	return _since(i) >= (PLAIN_FLY if bool(a["plain"]) else BLINK_AT)
+
+
+## M83: the module colour a gap's combo fires from (its snap's frame lines, its hover tag).
+func source_of(g: int) -> String:
+	var names := gap_names(g)
+	for n: String in names:
+		if CardCombos.SOURCE.has(n):
+			return String(CardCombos.SOURCE[n])
+	var m := game_card.at(g) if game_card != null else null
+	return m.id if m != null else ""
 
 
 ## True while gap `g` shows a jumper (the link is formed and seated).
@@ -967,7 +1212,9 @@ func _gap_since(g: int) -> float:
 	return (_now() - _gap_t0[g]) / 1000.0 if g < _gap_t0.size() else 100.0
 
 
-## What gap `g` draws now: a KitSlots.coupler state, "conduit" (Evolve's), or "" nothing.
+## What gap `g` shows now: "open" (open teeth), M83's snap phases ("charge", "lurch", "slam",
+## "recoil", "seat"), "meshed" (at rest), "lit" (meshed, the source's teeth flashing), "unmesh"
+## (its link just went), "conduit" (Evolve's), or "" (a bay is empty or installing).
 func gap_state(g: int) -> String:
 	if g < 0 or g >= gap_count():
 		return ""
@@ -977,27 +1224,28 @@ func gap_state(g: int) -> String:
 	if link_shown(g):
 		if not rest:
 			return ""
-		if not plain and since < FORM:
-			return "form1" if since < FORM / 2.0 else "form2"
-		if not plain and since < FORM + BLINK:
-			return "blink"
-		var f := _fire_led(g)
-		return f if f != "" else "formed"
-	if not plain and since < BREAK:
-		return "retract1" if since < BREAK / 2.0 else "retract2"
+		if since < 0.0:
+			return "open"   # a run's later joint waits its turn
+		if not plain and since < SNAP_TIME:
+			return SNAP_PHASE[_frame_of(SNAP, since)]
+		return "lit" if fire_lit(g) > 0 else "meshed"
+	if _breaking(g):
+		return "unmesh"
 	if conduit_gap() == g and rest and int(lift.get("bay", -1)) not in [g, g + 1]:
 		return "conduit"
 	return "open" if rest else ""
 
 
-## M78a: combo `gap`'s jumper fires: a spark from bay `from_bay` (the source module, whose tag
-## colours it) runs through it toward the other bay, whose border then lights. Under
-## reduce_flashing the LED stays lit FIRE_PLAIN s instead. Nothing while the jumper is not shown.
-## M78b: `delay_ms` (a run passes the spark on, gap by gap; `tag` the source module's colour).
-func fire(gap: int, from_bay: int, delay_ms := 0, tag := "") -> void:
+## M78a: combo `gap` fires from bay `from_bay` toward the other bay, whose border then lights.
+## M83: the source's teeth flash in its colour first (`src` the source module, `tag` its tag; a run
+## passes the fire on gap by gap, `delay_ms`). Under reduce_flashing its teeth stay lit FIRE_PLAIN s
+## instead, no border. Nothing while the joint is not meshed. A newer fire restarts the gap's.
+func fire(gap: int, from_bay: int, delay_ms := 0, tag := "", src := "") -> void:
 	if not link_shown(gap) or game_card.at(from_bay) == null:
 		return
-	_fires[gap] = {"t0": _now() + delay_ms, "down": from_bay == gap, "tag": tag if tag != "" else game_card.at(from_bay).tag}
+	var m := game_card.at(from_bay)
+	var id := src if src != "" else m.id
+	_fires[gap] = {"t0": _now() + delay_ms, "down": from_bay == gap, "col": KitStates.colour(id, tag if tag != "" else m.tag)}
 	queue_redraw()
 
 
@@ -1006,31 +1254,25 @@ func _fire_since(g: int) -> float:
 	return (_now() - int(f["t0"])) / 1000.0 if not f.is_empty() else 100.0
 
 
-## The spark's row in gap `g` now (0..11; -1: no spark).
-func spark_row(g: int) -> int:
+## M83: the source's teeth on gap `g` now: 0 dark, 1 lit with white tips, 2 lit, 3 fading. Under
+## reduce_flashing: 2 for FIRE_PLAIN s, still.
+func fire_lit(g: int) -> int:
 	var since := _fire_since(g)
-	if since < 0.0 or since >= FIRE_RUN or SaveGame.reduce_flashing() or not link_shown(g):
-		return -1
-	var p := since / FIRE_RUN
-	return roundi((p if bool(_fires[g]["down"]) else 1.0 - p) * 11.0)
-
-
-## The LED while a combo fires: "flare" (white) as the spark passes it, "blink" (lit) under
-## reduce_flashing, "" otherwise.
-func _fire_led(g: int) -> String:
-	var since := _fire_since(g)
-	if since < 0.0:
-		return ""
+	if since < 0.0 or not link_shown(g):
+		return 0
 	if SaveGame.reduce_flashing():
-		return "blink" if since < FIRE_PLAIN else ""
-	var r := spark_row(g)
-	return "flare" if r >= 4 and r <= 6 else ""
+		return 2 if since < FIRE_PLAIN else 0
+	if since < 0.033:
+		return 1
+	if since < 0.066:
+		return 2
+	return 3 if since < FIRE_LIT else 0
 
 
-## The bay whose border lights white now after a spark (-1 none).
+## The bay whose border lights white now after the flash (-1 none).
 func border_bay(g: int) -> int:
 	var since := _fire_since(g)
-	if SaveGame.reduce_flashing() or since < FIRE_RUN or since >= FIRE_RUN + FIRE_BORDER or not link_shown(g):
+	if SaveGame.reduce_flashing() or since < FIRE_LIT or since >= FIRE_LIT + FIRE_BORDER or not link_shown(g):
 		return -1
 	return g + 1 if bool(_fires[g]["down"]) else g
 
@@ -1051,10 +1293,15 @@ func conduit_gap() -> int:
 	return e.slot if tgt != null and String(e.get(&"evolved_module")) == (tgt as CardModule).id else -1
 
 
-## The jumper under a point of the tower (art px; -1 none): its combo's name shows there.
+## The meshed seam under a point of the tower (art px; -1 none): its combo's name shows there.
+## M83: the seam where it is drawn (the tooth band, its carriage rows and 1 row each side).
 func gap_at(p: Vector2) -> int:
+	var pos := offsets()
 	for g in gap_count():
-		if link_shown(g) and Rect2(KitSlots.GAP_X - 1, gap_y(g) + 1, 14, KitSlots.GAP_H - 2).has_point(p):
+		if not link_shown(g):
+			continue
+		var s := seam(g, pos)
+		if Rect2(KitSlots.TBX0, int(s["fa"]) - 1, KitSlots.TBX1 - KitSlots.TBX0 + 1, int(s["fb"]) - int(s["fa"]) + 3).has_point(p):
 			return g
 	return -1
 
@@ -1087,11 +1334,11 @@ func _draw_lifted(i: int, at: Vector2) -> void:
 ## M78a.1: the bay whose chip is in the mouse's hand: the empty socket tray (the bay's own empty
 ## art: no chip, no pins, no traces lit) and its widget where it is, unplugged (dimmed), so the
 ## board and the previews stay in view.
-func _draw_unplugged(i: int) -> void:
+func _draw_unplugged(i: int, dy := 0) -> void:
 	var m := game_card.at(i)
 	var id := m.id
 	var st := m.state
-	draw_texture(KitArt.tex_of("off|%s|%d" % [id, st], func() -> KitBuf: return KitCard.widget_off(id, {}, false, st)), unit_at(i))
+	draw_texture(KitArt.tex_of("off|%s|%d" % [id, st], func() -> KitBuf: return KitCard.widget_off(id, {}, false, st)), unit_at(i) + Vector2(0, dy))
 	draw_texture(_bay_tex("", "", i, 0, "", false), Vector2(KitTower.bay_rect(i).position - KitCard.BAY_PAD))
 
 
@@ -1126,11 +1373,231 @@ func _draw_fold(m: CardModule, at: Vector2) -> void:
 		draw_texture(KitArt.tex_of("slot_fold", func() -> KitBuf: return KitSlots.fold()), at + Vector2(fa))
 
 
-func _draw_gap(g: int, _t: float) -> void:
-	var st := gap_state(g)
-	if st == "" or st == "conduit":
+## M83: the board under the teeth and under a moved widget's home is bare (the slot silk over bay 0
+## and the bracket under bay 3 go while those widgets wear their teeth; the bare mount, its
+## flickering header and the idle trace pulses never show through a moved widget's old place).
+func _draw_clear(pos: Array[int]) -> void:
+	var bd := KitStates.board()
+	for i in mini(game_card.size(), KitTower.UNITS):
+		if not teeth_on(i):
+			continue
+		var wy := KitTower.unit_y(i)
+		if i == 0:
+			draw_rect(Rect2(5, wy - 5, 58, 5), bd)
+		if i == KitTower.UNITS - 1:
+			draw_rect(Rect2(KitTower.UX, wy + KitTower.WH, KitTower.WW, 9), bd)
+		if pos[i] != 0:
+			if game_card.at(i).state >= CardModule.OVERCLOCKED:
+				draw_rect(Rect2(KitTower.UX - 1, wy - 1, KitTower.WW + 2, KitTower.WH + 2), bd)
+			else:
+				draw_rect(Rect2(KitTower.UX, wy, KitTower.WW, KitTower.WH), bd)
+
+
+## M83: one half of a joint for bay `i` (`bottom`: its lower edge, the knobs).
+func _half(i: int, bottom: bool, outer := false) -> Dictionary:
+	return {"oc": case_edge(i, bottom), "tone": "open", "outer": outer}
+
+
+func _joint_tex(d: int, u: Dictionary, l: Dictionary) -> Texture2D:
+	return KitArt.tex_of("joint|%d|%s|%s" % [d, KitSlots.half_key(u), KitSlots.half_key(l)], func() -> KitBuf: return KitSlots.joint(d, u, l))
+
+
+## M83: every whole widget's teeth: open on an edge with no neighbour or no link, meshed across a
+## combo (the upper half lit, the lower in shadow), the slam's white tips and flared carriages, a
+## firing source's half in its colour. Evolve's conduit keeps its gap.
+func _draw_teeth(pos: Array[int]) -> void:
+	var units := mini(game_card.size(), KitTower.UNITS)
+	var on: Array[bool] = []
+	for i in KitTower.UNITS:
+		on.append(i < units and teeth_on(i))
+	var k := KitArt.ink()
+	var band := KitSlots.TBX1 - KitSlots.TBX0 + 1
+	for i in KitTower.UNITS:
+		if not on[i]:
+			continue
+		var e := edges(i)
+		var wy := KitTower.unit_y(i) + pos[i]
+		if e.x > 0:
+			draw_rect(Rect2(KitSlots.TBX0, wy - 1, band, 1), k)
+		if e.y > 0:
+			draw_rect(Rect2(KitSlots.TBX0, wy + KitTower.WH, band, 1), k)
+		if not (i > 0 and on[i - 1]):
+			var rt := wy - 1 - e.x
+			draw_texture(_joint_tex(KitSlots.OPEN_D, {}, _half(i, false, i == 0)), Vector2(0, rt - KitSlots.OPEN_D))
+		if not (i + 1 < KitTower.UNITS and on[i + 1]):
+			draw_texture(_joint_tex(KitSlots.OPEN_D, _half(i, true), {}), Vector2(0, wy + KitTower.WH + e.y))
+	var plain := SaveGame.reduce_flashing()
+	for g in gap_count():
+		if not (on[g] and on[g + 1]) or gap_state(g) == "conduit":
+			continue
+		var s := seam(g, pos)
+		var d := int(s["fb"]) - int(s["fa"])
+		var since := _gap_since(g)
+		var lk := link_shown(g) and _settled(g) and since >= 0.0
+		var fi := _frame_of(SNAP, since) if lk and not plain and since < SNAP_TIME else -1
+		var u := _half(g, true)
+		var l := _half(g + 1, false)
+		if lk and d <= KitSlots.MESH_D and (fi < 0 or fi >= 4):
+			u["tone"] = "hi"
+			l["tone"] = "lo"
+		if fi == 4:
+			for h: Dictionary in [u, l]:
+				h["white"] = true
+				h["flare"] = true
+		var lit := fire_lit(g)
+		if lit > 0:
+			var h: Dictionary = u if bool(_fires[g]["down"]) else l
+			h["tone"] = "hi"
+			h["lit"] = true
+			h["ramp"] = String(_fires[g]["col"])
+			h["dim"] = lit == 3
+			h["white"] = lit == 1
+		draw_texture(_joint_tex(d, u, l), Vector2(0, int(s["fa"])))
+
+
+## M83: a widget's facing edge lit full width (its frame's outer row; the case's on an OC edge).
+func _edge_line(i: int, dy: int, bottom: bool, col: Color) -> void:
+	var oc := case_edge(i, bottom)
+	var wy := KitTower.unit_y(i) + dy
+	var y := (wy + KitTower.WH - 1 + (1 if oc else 0)) if bottom else (wy - (1 if oc else 0))
+	draw_rect(Rect2(2 if oc else 3, y, 64 if oc else 62, 1), col)
+
+
+## M83: the install's frame lines, grown from the pixel pair x 33-34 of the widget's facing edge
+## outward round it (`p` 0..1): top / left white, bottom / right in `col`; the corner cuts stay.
+func _frame_run(i: int, dy: int, p: float, from_bottom: bool, col: Color) -> void:
+	var x0 := KitTower.UX
+	var x1 := KitTower.UX + KitTower.WW - 1
+	var y0 := KitTower.unit_y(i) + dy
+	var y1 := y0 + KitTower.WH - 1
+	var per: Array[Vector3i] = []
+	for x in range(x0, x1 + 1):
+		per.append(Vector3i(x, y0, 1))
+	for y in range(y0 + 1, y1 + 1):
+		per.append(Vector3i(x1, y, 0))
+	for x in range(x1 - 1, x0 - 1, -1):
+		per.append(Vector3i(x, y1, 0))
+	for y in range(y1 - 1, y0, -1):
+		per.append(Vector3i(x0, y, 1))
+	var n := per.size()
+	var row := y1 if from_bottom else y0
+	var i33 := 0
+	var i34 := 0
+	for q in n:
+		if per[q].y == row:
+			if per[q].x == 33:
+				i33 = q
+			elif per[q].x == 34:
+				i34 = q
+	var lo := mini(i33, i34)
+	var hi := maxi(i33, i34)
+	for dd in floori(p * n / 2.0) + 1:
+		for q: Vector3i in [per[(hi + dd) % n], per[(lo - dd + n) % n]]:
+			if (q.x == x0 or q.x == x1) and (q.y == y0 or q.y == y1):
+				continue
+			draw_rect(Rect2(q.x, q.y, 1, 1), Color.WHITE if q.z == 1 else col)
+
+
+## M83: the install's 40% white blink on a widget's frame edge only (a 2 px ring; read-outs clear).
+func _ring(i: int, dy: int) -> void:
+	var y := KitTower.unit_y(i) + dy
+	var c := Color(1, 1, 1, 0.4)
+	for r: Rect2 in [Rect2(3, y, 62, 1), Rect2(2, y + 1, 64, 1), Rect2(2, y + KitTower.WH - 2, 64, 1), Rect2(3, y + KitTower.WH - 1, 62, 1),
+			Rect2(2, y + 2, 2, KitTower.WH - 4), Rect2(64, y + 2, 2, KitTower.WH - 4)]:
+		draw_rect(r, c)
+
+
+## M83: the snap's beat around each joint (not under reduce_flashing: one cut): the facing edges
+## light (charge, lurch; white on the slam), sparks off the seam's ends (slam, recoil), the frame
+## lines run round both widgets, then the ring blinks. In a cascade each widget gets the lines and
+## the blink once, from the first joint that holds it. An unmeshing joint throws two dull chips.
+func _draw_snaps(pos: Array[int]) -> void:
+	if SaveGame.reduce_flashing():
 		return
-	draw_texture(KitArt.tex_of("coupler|" + st, func() -> KitBuf: return KitSlots.coupler(st)), Vector2(KitSlots.GAP_X, gap_y(g)))
+	var order: Array[int] = []
+	for g in gap_count():
+		if link_shown(g) and _settled(g) and _gap_since(g) < SNAP_TIME:
+			order.append(g)
+	order.sort_custom(func(a: int, b: int) -> bool: return _gap_t0[a] < _gap_t0[b])
+	var claimed := {}
+	for g in order:
+		var own: Array[int] = []
+		for b: int in [g, g + 1]:
+			if not claimed.has(b):
+				own.append(b)
+				claimed[b] = true
+		var since := _gap_since(g)
+		if since < 0.0:
+			continue
+		var fi := _frame_of(SNAP, since)
+		var col: Color = KitStates.ramp(source_of(g))[3]
+		if fi <= 4:
+			var ec := KitArt.c("lime", 3) if fi == 0 else (Color.WHITE if fi == 4 else KitArt.c("lime", 4))
+			_edge_line(g, pos[g], true, ec)
+			_edge_line(g + 1, pos[g + 1], false, ec)
+		if fi == 4 or fi == 5:
+			var cy := int(seam(g, pos)["cy"])
+			var dd := 0 if fi == 4 else 2
+			var xl := KitSlots.TBX0 - 3
+			var xr := KitSlots.TBX1 + 3
+			for p: Vector2i in [Vector2i(xl - dd, cy - 1 - dd), Vector2i(xl - dd, cy + 2 + dd), Vector2i(xr + dd, cy - 1 - dd), Vector2i(xr + dd, cy + 2 + dd)]:
+				draw_rect(Rect2(p.x, p.y, 1, 1), Color.WHITE if fi == 4 else KitArt.c("lime", 4))
+		if fi >= 6:
+			for b in own:
+				_frame_run(b, pos[b], [0.33, 0.66, 1.0, 1.0][fi - 6], b == g, col)
+		if fi == 9:
+			for b in own:
+				_ring(b, pos[b])
+	for g in gap_count():
+		if not _breaking(g):
+			continue
+		var fu := _frame_of(UNMESH, _gap_since(g))
+		if fu == 1 or fu == 2:
+			var cy2 := int(seam(g, pos)["cy"])
+			var d2 := 0 if fu == 1 else 3
+			var gr := KitArt.c("grey", 3)
+			draw_rect(Rect2(KitSlots.TBX0 - 3 - d2, cy2 - 2 - d2, 2, 1), gr)
+			draw_rect(Rect2(KitSlots.TBX1 + 2 + d2, cy2 - 1 + d2, 2, 1), gr)
+
+
+## M83: the bend overlay of bay `i`'s lines for a widget offset `dy` (null: nothing bends).
+func _bend_tex(i: int, m: CardModule, dy: int) -> Texture2D:
+	var oc := m.state >= CardModule.OVERCLOCKED
+	var s := clampi(dy, -KitSlots.BEND_UP, 0 if oc else KitSlots.BEND_DN)
+	if s == 0:
+		return null
+	var f := 0
+	if oc and not SaveGame.reduce_flashing():
+		f = posmod(floori(Time.get_ticks_msec() / 125.0) + i * 3, 12)   # the tubes' frame (wires_tex)
+	var h := height
+	var id := m.id
+	var tag := m.tag
+	var st := m.state
+	return KitArt.tex_of("bend|%d|%d|%s|%d|%d|%d" % [h, i, id, st, s, f], func() -> KitBuf: return bend_strip(h, i, id, tag, st, s, f))
+
+
+## M83: bay `i`'s lines as drawn at home (the board, its lit traces, its jumper wires or its tubes
+## at frame `f`), bent for an offset `s` (KitSlots.bend: only the pixels that change).
+static func bend_strip(h: int, i: int, id: String, tag: String, state: int, s: int, f: int) -> KitBuf:
+	if not _base_memo.has(h):
+		_base_memo[h] = KitTower.base(h)
+	var wy := KitTower.unit_y(i)
+	var y0 := wy - KitSlots.BEND_TOP
+	var x0 := KitSlots.BEND_X0
+	var src := KitBuf.new(KitSlots.BEND_W, KitSlots.BEND_H)
+	src.blit(_base_memo[h], -x0, -y0)
+	if state == CardModule.ONE:
+		var c: Color = KitStates.hue_ramp(id, tag)[3]
+		var bay := KitTower.bay_rect(i)
+		var ex := KitTower.UX + KitCard.WW - 1
+		for k in 3:
+			var tx := bay.position.x + 6 + k * 7
+			var ty := wy + 12 - k * 4
+			src.rect(ex - x0, ty - y0, tx - ex, 1, c).rect(tx - x0, ty - y0, 1, wy + 16 - ty, c)
+	else:
+		var w := KitStates.jumpers(i % 2) if state <= CardModule.PROTOTYPE else KitStates.tubes(id, f)
+		src.blit(w, KitStates.WIRES_AT.x - x0, KitStates.WIRES_AT.y + wy - y0)
+	return KitSlots.bend(src, state >= CardModule.OVERCLOCKED, s)
 
 
 func _draw_conduit(t: float) -> void:
@@ -1145,51 +1612,79 @@ func _draw_conduit(t: float) -> void:
 	_hot = _hot or flash
 
 
-## The swap preview while a chip is held over another bay, in the gaps between the widgets only:
-## a lime dashed jumper where a link would form, a red X over a jumper that would break, an
-## amber border on each widget that would lose a link (the held chip's widget too, in place).
-func _draw_hint() -> void:
+## The swap preview while a chip is held over another bay (the tower does not move until the drop):
+## M83: a lime ghost of the 5-row seam that would form, centred between the open teeth, a red X
+## over a seam that would break, an amber border on each widget that would lose a link (the held
+## chip's widget too, where it is), the red dashed edge of a full-card offer's target.
+func _draw_hint(pos: Array[int]) -> void:
 	if lift.is_empty() or (hint.is_empty() and replace_bay < 0):
 		return
+	var gh := KitArt.tex_of("slot_ghost", func() -> KitBuf: return KitSlots.ghost())
+	var cr := KitArt.tex_of("slot_crack", func() -> KitBuf: return KitSlots.crack())
 	for g: int in hint.get("link", []):
-		draw_texture(KitArt.tex_of("coupler|dash", func() -> KitBuf: return KitSlots.coupler("dash")), Vector2(KitSlots.GAP_X, gap_y(g)))
+		draw_texture(gh, Vector2(KitSlots.TBX0, int(seam(g, pos)["cy"]) - 3))
 	for g: int in hint.get("break", []):
-		draw_texture(KitArt.tex_of("coupler|crack", func() -> KitBuf: return KitSlots.coupler("crack")), Vector2(KitSlots.GAP_X, gap_y(g)))
+		draw_texture(cr, Vector2(28, int(seam(g, pos)["cy"]) - 4))
 	for b: int in hint.get("lose", []):
-		_border_at(unit_at(b), KitArt.c("orange", 3))
+		_border_at(unit_at(b) + Vector2(0, pos[b]), KitArt.c("orange", 3))
 	if replace_bay >= 0:
-		_dashed_at(unit_at(replace_bay), KitArt.c("red", 3))
+		_dashed_at(unit_at(replace_bay) + Vector2(0, pos[replace_bay]), KitArt.c("red", 3))
 
 
-## A combo firing: the spark through its jumper, then the target's white border.
-func _draw_fires() -> void:
+## A combo firing (M83): the light bleeds 1 px onto the source's frame edge facing the seam while its
+## teeth are bright, then the target's white border.
+func _draw_fires(pos: Array[int]) -> void:
 	for g: int in _fires.keys():
-		if _fire_since(g) >= maxf(FIRE_RUN + FIRE_BORDER, FIRE_PLAIN):
+		if _fire_since(g) >= maxf(FIRE_LIT + FIRE_BORDER, FIRE_PLAIN):
 			_fires.erase(g)
 			continue
 		_hot = true
-		var r := spark_row(g)
-		if r >= 0 and gap_state(g) in ["formed", "flare"]:
-			var ramp := KitCard.tag_ramp(String(_fires[g]["tag"]))
-			var at := Vector2(KitSlots.GAP_X + 5, gap_y(g) + r)
-			draw_rect(Rect2(at, Vector2(2, 2)), ramp[4])
-			draw_rect(Rect2(at, Vector2(1, 1)), Color.WHITE)
+		var lit := fire_lit(g)
+		if (lit == 1 or lit == 2) and not SaveGame.reduce_flashing() and gap_state(g) == "lit":
+			var sb := g if bool(_fires[g]["down"]) else g + 1
+			_edge_line(sb, pos[sb], sb == g, KitArt.c(String(_fires[g]["col"]), 3))
 		var b := border_bay(g)
 		if b >= 0 and _resting(b) and b != int(lift.get("bay", -1)):
-			_border_at(unit_at(b), Color.WHITE)
+			_border_at(unit_at(b) + Vector2(0, pos[b]), Color.WHITE)
 
 
-## The mouse resting on a jumper (never during a drag): its combo's name in one ink tag beside
-## the gap.
-func _draw_name_tag() -> void:
+## M83: a name tag, cached: outside the tower (pointer at TAG_X) or over it (in a fight).
+func _tag_tex(name: String, col: Color, struck: bool, out: bool) -> Texture2D:
+	return KitArt.tex_of("slot_tag2|%s|%s|%d|%d" % [name, col.to_html(), int(struck), int(out)], func() -> KitBuf: return KitSlots.tag(name, col, struck, out))
+
+
+## M83: the swap preview's names, outside the tower beside their seams: lime "+ NAME" for a combo
+## the drop would form, red struck "- NAME" for one it would lose.
+func _draw_preview_tags(pos: Array[int]) -> void:
+	if lift.is_empty() or hint_names.is_empty():
+		return
+	for kind: String in ["gain", "lose"]:
+		var by: Dictionary = hint_names.get(kind, {})
+		for g: int in by:
+			if g < 0 or g >= gap_count():
+				continue
+			var cy := int(seam(g, pos)["cy"])
+			var names: Array = by[g]
+			for j in names.size():
+				var gain := kind == "gain"
+				var txt := ("+ " if gain else "- ") + String(names[j])
+				draw_texture(_tag_tex(txt, KitArt.c("lime", 3) if gain else KitArt.c("red", 3), not gain, true),
+						Vector2(KitSlots.TAG_X, cy - 6 - (KitSlots.GAP_H + 1) * j))
+
+
+## The mouse resting on a meshed seam (never during a drag): its combos' names, one ink tag each in
+## the source module's colour, stacked upward from the seam's row (the biggest run on top).
+## M83: outside the tower with no enemy alive (tags_out), else over it at x 42 as before.
+func _draw_name_tag(pos: Array[int]) -> void:
 	if hover_gap < 0 or not lift.is_empty() or not link_shown(hover_gap):
 		return
 	var names := gap_names(hover_gap)
 	if names.is_empty():
 		return
-	# M78b: a gap inside a run carries several combos (BULLET TIME inside STEP MODE inside HOUSE
-	# EDGE): one tag each, stacked upward from the gap, the biggest run on top.
+	names = names.duplicate()
+	names.sort_custom(func(a: String, b: String) -> bool: return CardCombos.members(a).size() < CardCombos.members(b).size())
+	var cy := int(seam(hover_gap, pos)["cy"])
 	for j in names.size():
 		var name := String(names[j])
-		draw_texture(KitArt.tex_of("slot_tag|" + name, func() -> KitBuf: return KitSlots.name_tag(name)),
-				Vector2(KitSlots.GAP_X + 14, gap_y(hover_gap) - (KitSlots.GAP_H + 1) * j))
+		var col: Color = KitStates.ramp(String(CardCombos.SOURCE.get(name, "")))[3] if CardCombos.SOURCE.has(name) else KitArt.c("bone", 4)
+		draw_texture(_tag_tex(name, col, false, tags_out), Vector2(KitSlots.TAG_X if tags_out else KitSlots.TAG_IN_X, cy - 6 - (KitSlots.GAP_H + 1) * j))
