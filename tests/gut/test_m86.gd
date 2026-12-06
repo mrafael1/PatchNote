@@ -178,7 +178,8 @@ func test_room_1_teaches_walk_and_dash_then_gives_grapple() -> void:
 		assert_null(game.card.at(i), "the card starts empty")
 	assert_true(game.room_view.door_shut("e"), "the way on is shut")
 	_flush_lines()
-	assert_true(CardTutorial.L_WALK in game.tutorial.said, "Blob: move")
+	assert_true(CardTutorial.walk_line() in game.tutorial.said, "Blob: move")
+	assert_eq(CardTutorial.walk_line(), "WASD TO MOVE. GO ON, STRETCH.", "headless: the physical keys (M87: the layout's on a real keyboard)")
 	EventBus.player_dashed.emit()
 	await wait_physics_frames(1)
 	assert_true(game.offer.is_empty(), "a dash before walking gives nothing yet")
@@ -403,7 +404,8 @@ func test_the_start_screen_buttons() -> void:
 	add_child_autofree(t)
 	var got: Array[String] = []
 	t.chosen.connect(func(id: String) -> void: got.append(id))
-	assert_eq(CardTitle.IDS, [CardTitle.PLAY, CardTitle.TUTORIAL, CardTitle.DIFFICULTY, CardTitle.QUIT] as Array[String])
+	assert_eq(CardTitle.IDS, [CardTitle.PLAY, CardTitle.TUTORIAL, CardTitle.CONTROLS, CardTitle.DIFFICULTY, CardTitle.LOG,
+			CardTitle.QUIT] as Array[String])   # M87: CONTROLS and OPEN LOG FOLDER
 	assert_eq(t.sel, 0, "PLAY first")
 	assert_eq(CardTitle.caption(CardTitle.DIFFICULTY, Difficulty.NORMAL), "DIFFICULTY: NORMAL")
 	var key := func(code: Key) -> InputEventKey:
@@ -416,6 +418,7 @@ func test_the_start_screen_buttons() -> void:
 	t.handle(key.call(KEY_ENTER))
 	assert_eq(got, [CardTitle.TUTORIAL] as Array[String], "Enter takes the selected one")
 	t.handle(key.call(KEY_DOWN))
+	t.handle(key.call(KEY_DOWN))   # M87: CONTROLS sits between TUTORIAL and DIFFICULTY
 	t.handle(key.call(KEY_RIGHT))
 	assert_eq(got[-1], "flip", "left / right flips the difficulty")
 	t.handle(key.call(KEY_UP))

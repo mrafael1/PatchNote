@@ -10,9 +10,15 @@ const DEFAULT_PATH := "user://playtest/runs.jsonl"
 const SCHEMA := 3   # PLAN v6 1.4: session forks and shelves, run "forks"
 ## PLAN v8 1.8: one "campaign" line per played session attempt (CampaignDB).
 const CAMPAIGN_SCHEMA := 4
+## M87 (PLAN 0.18, the friends playtest): the card run's own log, one "card_run" line per run
+## (CardRunLog), in its own file so it never mixes with runs.jsonl. Only gains fields.
+const CARD_SCHEMA := 1
+const CARD_PATH := "user://playtest/card_runs.jsonl"
 
 ## Where lines go. Tools and tests point it elsewhere so they never mix with real playtests.
 static var log_path := DEFAULT_PATH
+## M87: where card-run lines go (tests point it at a scratch file, as log_path).
+static var card_log_path := CARD_PATH
 ## One id per process; runs in the same session share it.
 static var session_id := ""
 static var _runs_this_session := 0

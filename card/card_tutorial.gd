@@ -28,7 +28,7 @@ const SNAP_WAIT := 1.5                   ## real seconds after the slot: the lin
 const FOES: Array[String] = ["beetle", "beetle", "spy"]
 
 ## The lines (Blob's voice: short, upper case).
-const L_WALK := "WASD TO MOVE. GO ON, STRETCH."
+const L_WALK := "%s TO MOVE. GO ON, STRETCH."   ## M87: the move keys as printed on the player's layout (walk_line)
 const L_DASH := "NOW DASH: SHIFT OR RIGHT CLICK."
 const L_GRAPPLE := "A MODULE! WALK TO IT, PRESS E."
 const L_GRAPPLE_IN := "GRAPPLE TOOK THE DASH KEY. TRY IT."
@@ -47,6 +47,7 @@ var step := WALK
 var walked := 0.0                        ## world px walked in room 1
 var done := false
 var skipped := false
+var _wait_release := false   ## M87: Enter closed the controls card; the skip waits until it is let go
 var said: Array[String] = []             ## every line said, in order (tests)
 var _queue: Array[String] = []
 var _last := Vector2.INF
@@ -114,6 +115,16 @@ func _pump() -> void:
 	game.perch.say(line, KitArt.BLOB_HAPPY)
 
 
+## M87 review: the walk line names the move keys printed on the player's keyboard (ZQSD on AZERTY, as
+## the controls card), "WASD" on QWERTY and headless.
+static func walk_line() -> String:
+	var keys := ""
+	for pair: Array in [[&"move_up", "W"], [&"move_left", "A"], [&"move_down", "S"], [&"move_right", "D"]]:
+		var k := InputSetup.key_label(pair[0])
+		keys += (k if k.length() == 1 else String(pair[1])).to_upper()
+	return L_WALK % keys
+
+
 ## The doors of room `r` as the tutorial stands: the way on stays shut until its step is done.
 func doors(r: StageRoom) -> void:
 	var side := _shut_side(r)
@@ -137,7 +148,7 @@ func bump(_side: String) -> bool:
 	var line := L_SHUT
 	match step:
 		WALK:
-			line = L_WALK
+			line = walk_line()
 		DASH:
 			line = L_DASH
 		GRAPPLE:
@@ -161,7 +172,7 @@ func on_room(r: StageRoom) -> void:
 	match r.index:
 		0:
 			if step == WALK:
-				say(L_WALK)
+				say(walk_line())
 		1:
 			if step <= AUTO and not game.card.has(MODULE_2):
 				step = AUTO
@@ -257,6 +268,12 @@ func _process(delta: float) -> void:
 		return
 	_pump()
 	var held := Input.is_physical_key_pressed(KEY_ENTER) or Input.is_physical_key_pressed(KEY_KP_ENTER)
+	# M87: Enter closes the controls card over room 1: no skip while it is up, nor until Enter is let go.
+	if game != null and is_instance_valid(game.controls):
+		_wait_release = true
+	if _wait_release:
+		_wait_release = held
+		held = false
 	var was := _hold
 	_hold = minf(HOLD_SKIP, _hold + delta) if held and not Input.is_key_pressed(KEY_ALT) else 0.0
 	if _hold != was:
