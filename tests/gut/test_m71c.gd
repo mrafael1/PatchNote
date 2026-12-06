@@ -104,8 +104,7 @@ func test_200_stages_have_one_elite_one_fountain_one_boss_and_can_be_finished() 
 		assert_false(s.linked(s.start, s.boss), "seed %d: the boss is not beside the start" % seed_n)
 		var boss := s.rooms[s.boss]
 		assert_eq(boss.doors.size(), 1, "seed %d: one door into the boss room: the boss door" % seed_n)
-		assert_ne(boss.exit_side, "", "and a way out to the terminal")
-		assert_false(boss.doors.has(boss.exit_side))
+		assert_eq(boss.exit_side, "", "M89.2: no far door: a teleporter appears after the boss")
 		var gate := s.gate()
 		assert_eq(gate.size(), 2)
 		assert_eq(int(s.rooms[int(gate[0])].doors[gate[1]]), s.boss, "the gate is the door that leads to the boss")
@@ -403,17 +402,26 @@ func test_the_reward_is_an_unslotted_module_and_swaps_on_a_full_card() -> void:
 
 # --- the terminal ------------------------------------------------------------------------------
 
-func test_the_way_out_of_the_boss_room_opens_the_terminal() -> void:
+## M89.2 (owner 2026-12-06): the way out is a teleporter that appears once the boss is gone.
+func test_the_teleporter_after_the_boss_opens_the_terminal() -> void:
 	await _boot(7, "boss")
 	RunState.invincible = true
-	var out := game.room().exit_side
-	await _go(out)
-	assert_false(game.terminal.is_open, "sealed while the boss lives")
+	await wait_physics_frames(2)
+	assert_false(game.tele_ready(), "none while the boss lives")
+	assert_false(is_instance_valid(game.tele_view))
 	(Component.find(_boss(), Health) as Health).kill(DamageInfo.make(9999.0, &"projectile", &"player", Vector2.ZERO))
-	await wait_physics_frames(4)
-	game._door_hold = 0
-	await _go(out)
-	assert_true(game.terminal.is_open)
+	for i in 600:
+		if game._death_done:
+			break
+		await wait_physics_frames(1)
+	await wait_physics_frames(2)
+	assert_true(game.tele_ready())
+	assert_true(is_instance_valid(game.tele_view), "it appears")
+	assert_false(game.terminal.is_open)
+	game.player.global_position = game.tele_spot
+	await wait_physics_frames(2)
+	assert_true(game.terminal.is_open, "walking onto it opens the armory")
+	assert_false(is_instance_valid(game.tele_view), "gone in the armory")
 	assert_false(get_tree().paused, "M74b: the armory is a room the player walks in (was: the run waits)")
 	assert_eq(game.ended, &"")
 

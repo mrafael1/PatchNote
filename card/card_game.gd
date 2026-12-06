@@ -215,6 +215,10 @@ var gun_fx: GunFx                      ## M77: the Firewall's burning floor, the
 var floor_guns: CardGunFloor           ## M77: guns the elite and the boss dropped
 var _made_fuse := false
 var core_view: CoreDrop
+## M89.2: the teleporter that appears in the boss room after the boss (the way to the armory and the
+## next stage), its view and its spot (world px; INF: not placed this stage).
+var tele_view: Teleporter
+var tele_spot := Vector2.INF
 var cores_taken := 0
 var core_bits := 0
 ## M74e: a test or a tool turns the run's texture pre-warm off (to measure what it saves).
@@ -794,6 +798,7 @@ func _physics_process(delta: float) -> void:
 		_watch_mimic()
 	if core_near():
 		take_core()
+	_tele_tick()
 	if is_instance_valid(station):
 		station.near = station_near()
 	if tutorial != null:
@@ -2668,6 +2673,9 @@ func open_terminal() -> void:
 	if is_instance_valid(station):
 		station.queue_free()
 	station = null
+	if is_instance_valid(tele_view):
+		tele_view.queue_free()   # M89.2: the teleporter stays in the boss room
+	tele_view = null
 	if mimic_view != null:
 		mimic_view.queue_free()
 		mimic_view = null
@@ -2719,6 +2727,7 @@ func next_stage() -> void:
 	key_room = -1
 	trail = []
 	boss = null
+	tele_spot = Vector2.INF   # M89.2: a new stage, a new boss room
 	boss_dead = false
 	reward = ""
 	reward_taken = false
@@ -2986,6 +2995,38 @@ func prewarm() -> float:
 func drop_core(at: Vector2) -> void:
 	core = {"room": current, "spot": _core_spot(at), "lock": Time.get_ticks_msec() + DROP_LOCK_MS}
 	_show_core(at)
+
+
+## M89.2: true while the boss room's teleporter stands: a stage with a boss (not the KEY STAGE, not
+## the tutorial), in the boss room, the boss dead and its death played, the run going on.
+func tele_ready() -> bool:
+	return stage != null and stage.keys_needed == 0 and tutorial == null and current == stage.boss and boss_dead 			and _death_done and ended == &"" and not shipped and not terminal.is_open
+
+
+## M89.2: the teleporter appears once the boss is gone (warping in, the mascot's line); walking onto
+## it opens the armory, as the far door did. No draw on any stream.
+func _tele_tick() -> void:
+	if not tele_ready():
+		if is_instance_valid(tele_view):
+			tele_view.queue_free()
+		tele_view = null
+		return
+	if tele_spot == Vector2.INF:
+		# Where the old far door was (opposite the way in), a little into the room: off the boss's drops.
+		var r := room()
+		var mid := floor_area().get_center()
+		var at := mid
+		if not r.doors.is_empty():
+			var far := String(Stage.OPPOSITE[String(r.doors.keys()[0])])
+			at = StageRoom.door_gap(far).get_center().move_toward(mid, 140.0)
+		tele_spot = free_spot(at)
+	if not is_instance_valid(tele_view):
+		tele_view = Teleporter.new()
+		tele_view.name = "Teleporter"
+		tele_view.position = Vector2(room_at) + (tele_spot / WORLD_PX).round()
+		_ui.add_child(tele_view)
+	if is_instance_valid(player) and player.global_position.distance_to(tele_spot) <= Tuning.card_core_reach:
+		open_terminal()
 
 
 ## M89.1: the mascot's upgrade: the boss's core, dropped where its offer would stand, with its
