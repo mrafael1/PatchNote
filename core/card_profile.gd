@@ -1,0 +1,167 @@
+class_name CardProfile
+extends RefCounted
+## M86 (PLAN 0.18, the friends playtest): the only part of the save the card run writes. SaveGame
+## stays inert for the run (`unlock_all` and the rest as before: going live would change how the
+## old systems read the save); just two sparse settings keys go to disk, `tutorial_done` and
+## `difficulty` (Settings.SPEC). Reading mirrors them into the inert state's settings block, so
+## Settings.get_value / Difficulty.saved() see them as before.
+##
+## Writing is a patch, never a rewrite of what the run does not own: the file is read again at
+## write time, only `settings.<key>` changes, every other key stays as it was (whole-number floats
+## are written back as ints, as SaveGame writes them; its loader takes either), then .tmp + rename.
+## A file that is not a schema-SaveGame.SCHEMA save (corrupt, older, newer) is never written.
+##   No file:            a brand-new save: the tutorial is due (tutorial_done false in memory, and
+##                       written as false if a first write creates the file).
+##   A file without it:  an existing save (the owner's own): the tutorial counts as done.
+##
+## Off (nothing read or written) for tests and tools (-s), `-- --inert-save`, `-- --autostart`,
+## or when `live` is cleared. Tests turn it on with `force` and a scratch `path`; `force` with the
+## real path is refused, so a test can never touch the owner's save.
+
+const KEYS: Array[String] = ["tutorial_done", "difficulty"]
+
+static var live := true                       ## a tool clears it (as StartScreen.save_live)
+static var force := false                     ## tests: on, even under -s (never on the real path)
+static var path := SaveGame.DEFAULT_PATH
+static var loaded := false                    ## load_profile ran in this process
+static var existed := false                   ## a file was there when it was read
+static var writable := false                  ## the file (or its absence) may be written
+static var writes := 0                        ## files written (tests)
+
+
+## True when the profile reads and writes the disk.
+static func on() -> bool:
+	if force:
+		return path != SaveGame.DEFAULT_PATH
+	if not live:
+		return false
+	for a: String in OS.get_cmdline_args():
+		if a == "-s" or a == "--script":
+			return false
+	var user := OS.get_cmdline_user_args()
+	return not "--inert-save" in user and not "--autostart" in user
+
+
+## Reads the two keys (once a process is enough; tests call it again). Off: nothing changes.
+static func load_profile() -> void:
+	loaded = true
+	existed = false
+	writable = false
+	if not on():
+		return
+	if not FileAccess.file_exists(path):
+		writable = true
+		_mirror("tutorial_done", false)   # a brand-new save: the tutorial is due
+		return
+	existed = true
+	var raw: Variant = _read()
+	if not raw is Dictionary or _schema_of(raw) != SaveGame.SCHEMA:
+		return   # not ours to touch (the old game's loader handles such files); counts as an existing save
+	writable = true
+	var s: Variant = (raw as Dictionary).get("settings")
+	if s is Dictionary:
+		for key in KEYS:
+			if (s as Dictionary).has(key) and Settings.valid(key, s[key]):
+				_mirror(key, _coerce(key, s[key]))
+
+
+## The tutorial is due: a brand-new save, or one that says so (false written into a new file).
+static func tutorial_due() -> bool:
+	return not bool(Settings.get_value("tutorial_done"))
+
+
+## The tutorial ended or was skipped.
+static func mark_tutorial_done() -> bool:
+	return store("tutorial_done", true)
+
+
+## Keeps `key` in memory and, when on and writable, patches it into the file. True when written.
+static func store(key: String, value: Variant) -> bool:
+	if not key in KEYS or not Settings.valid(key, value):
+		return false
+	value = _coerce(key, value)
+	_mirror(key, value)
+	if not on() or not writable:
+		return false
+	var raw: Dictionary
+	if FileAccess.file_exists(path):
+		var read: Variant = _read()
+		if not read is Dictionary or _schema_of(read) != SaveGame.SCHEMA:
+			writable = false
+			return false
+		raw = read
+	else:
+		raw = SaveGame.new_state()
+		if key != "tutorial_done":
+			(raw.settings as Dictionary)["tutorial_done"] = not tutorial_due()
+	var settings: Variant = raw.get("settings")
+	if not settings is Dictionary:
+		settings = {}
+	(settings as Dictionary)[key] = value
+	raw["settings"] = settings
+	if _write(_ints(raw)) != OK:
+		return false
+	writes += 1
+	return true
+
+
+static func _mirror(key: String, value: Variant) -> void:
+	(SaveGame.state().settings as Dictionary)[key] = value
+
+
+static func _coerce(key: String, v: Variant) -> Variant:
+	return bool(v) if key == "tutorial_done" else int(v)
+
+
+static func _read() -> Variant:
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK:
+		return null   # JSON.parse, not parse_string: a bad file logs no ERROR: line
+	return json.data
+
+
+static func _schema_of(d: Dictionary) -> int:
+	var s: Variant = d.get("schema", SaveGame.SCHEMA)
+	return int(s) if (s is int or s is float) else -1
+
+
+## JSON reads every number as a float: whole ones go back as ints (SaveGame writes them so).
+static func _ints(v: Variant) -> Variant:
+	if v is float and float(v) == floorf(float(v)) and absf(float(v)) < 1e15:
+		return int(v)
+	if v is Dictionary:
+		var out := {}
+		for k: Variant in v:
+			out[k] = _ints(v[k])
+		return out
+	if v is Array:
+		var out2 := []
+		for x: Variant in v:
+			out2.append(_ints(x))
+		return out2
+	return v
+
+
+## Atomic: a .tmp, then a rename (SaveGame.write's way). A failed write leaves the file as it was.
+static func _write(d: Variant) -> Error:
+	var dir := path.get_base_dir()
+	var err := DirAccess.make_dir_recursive_absolute(dir)
+	if err != OK and not DirAccess.dir_exists_absolute(dir):
+		push_warning("Profile: cannot create %s (%s)" % [dir, error_string(err)])
+		return err
+	var tmp := path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		push_warning("Profile: cannot write %s" % tmp)
+		return FileAccess.get_open_error()
+	var stored := f.store_string(JSON.stringify(d, "\t") + "\n")
+	err = f.get_error()
+	f.close()
+	if not stored or err != OK:
+		DirAccess.remove_absolute(tmp)
+		push_warning("Profile: writing %s failed; the save is unchanged" % tmp)
+		return err if err != OK else ERR_FILE_CANT_WRITE
+	err = DirAccess.rename_absolute(tmp, path)
+	if err != OK:
+		push_warning("Profile: cannot replace %s (%s)" % [path, error_string(err)])
+	return err

@@ -1,4 +1,14 @@
-# Next playtest: M85, stage restructure: the key stage and upgrade offers (PLAN 0.18.4, 6.126)
+# Next playtest: M86, tutorial and start screen (PLAN 0.18.5, 6.127)
+
+Straight in: `godot --path .` (your real save: the start screen, then your run; your save gets only `difficulty` written if you change it, and `tutorial_done` once a tutorial ends), `godot --path . -- --inert-save` (the start screen without touching any save), `-- --tutorial` (straight into the tutorial). To see the tutorial without a new save, press TUTORIAL on the start screen.
+
+- **Start screen:** "PATCH NOTES" over the first room, then PLAY, TUTORIAL, DIFFICULTY and QUIT. Arrows / W-S move, Enter takes, or use the mouse. DIFFICULTY opens the Easy / Normal plate (left / right on the button flips it too); the choice is kept for the next launch. The plate before every run is gone. The screen shows once per launch: SPACE after a run goes straight into the next one.
+- **Tutorial (three rooms):** room 1, walk, then dash; Blob then throws GRAPPLE into the room, E takes it, and Shift now throws the hook. Room 2 gives AUTO-FIRE: it lands next to Grapple and the two snap (FISHING BOT); Blob says a snap is a hidden bonus and that modules work on each other even without one. Room 3 is a short fight with both; when it is clean, the east door is the way into the real run, which starts empty again (pistol, no modules). Hold Enter for a second to skip (the plate at the bottom right).
+- **New players:** with no save file, PLAY plays the tutorial first; your existing save never forces it.
+
+One-liners (PLAN 9, M86): PLAY on a new save plays the tutorial first, after the start screen: right? The real run starts empty after the tutorial: right? Hold Enter to skip: fine? Any line to reword?
+
+# Earlier: M85, stage restructure: the key stage and upgrade offers (PLAN 0.18.4, 6.126)
 
 Straight in: `godot --path . -- --inert-save` (the difficulty pick, then STAGE 1, the new key stage), `--stage=1` (straight to STAGE 2, the old first stage; a `--stage=` boot skips the pick and plays Easy), `--stage=1 --modules=booster,gold:2` (to see an upgrade chip refused on an overclocked module), `--difficulty=normal` (Normal).
 

@@ -1,0 +1,282 @@
+class_name CardTutorial
+extends Node2D
+## M86 (PLAN 0.18, the friends playtest; owner 2026-12-05/06): the tutorial, three hand-built rooms
+## in a row (no generation, no RNG: stage() is a fixed layout), taught by Blob from the ledge, one
+## short line at a time.
+##   Room 1  movement only: walk, then dash (the run's base action). It then gives GRAPPLE through
+##           the usual offer (E takes it), so the player learns to slot a module. The door opens.
+##   Room 2  it gives AUTO-FIRE, which matches Grapple: FISHING BOT snaps (M83's snap). Two lines:
+##           a snap is an unknown bonus, and modules work on each other even without one. The
+##           combo's effect is never told.
+##   Room 3  a short fight (three stage-1 commons) with the two modules; once clean, the door out
+##           is the way into the real run, which starts fresh (pistol, empty card): CardGame leaves
+##           the tutorial by reloading the scene, so nothing of it carries over.
+## Hold Enter to skip (the hint sits at the floor's bottom right). Ending or skipping marks the save
+## (CardProfile.mark_tutorial_done). The host (CardGame) calls on_room / on_cleared / doors /
+## bump / tick; this node draws only the skip hint.
+
+signal finished(skipped: bool)
+
+## Steps, in order.
+enum { WALK, DASH, GRAPPLE, TO_ROOM2, AUTO, SNAP, TO_ROOM3, FIGHT, OUT, DONE }
+
+const MODULE_1 := "grapple"
+const MODULE_2 := "auto_fire"
+const WALK_TILES := 4.0                  ## tiles walked before the dash is taught
+const HOLD_SKIP := 1.0                   ## real seconds Enter is held to skip
+const SNAP_WAIT := 1.5                   ## real seconds after the slot: the lines come even if no snap was heard
+const FOES: Array[String] = ["beetle", "beetle", "spy"]
+
+## The lines (Blob's voice: short, upper case).
+const L_WALK := "WASD TO MOVE. GO ON, STRETCH."
+const L_DASH := "NOW DASH: SHIFT OR RIGHT CLICK."
+const L_GRAPPLE := "A MODULE! WALK TO IT, PRESS E."
+const L_GRAPPLE_IN := "GRAPPLE TOOK THE DASH KEY. TRY IT."
+const L_DOOR := "DOOR'S OPEN. NEXT ROOM."
+const L_AUTO := "ANOTHER ONE. E AGAIN."
+const L_SNAP_1 := "A SNAP GIVES A BONUS. GUESS WHICH."
+const L_SNAP_2 := "NO SNAP? MODULES STILL TALK."
+const L_FIGHT := "BUGS. LET THE MODULES WORK."
+const L_OUT := "CLEAN. THE REAL RUN IS THROUGH THERE."
+const L_EMPTY := "THE REAL BUILD STARTS EMPTY."
+const L_SHUT := "NOT YET. BUGS FIRST."
+const HINT := "HOLD ENTER: SKIP TUTORIAL"
+
+var game: CardGame
+var step := WALK
+var walked := 0.0                        ## world px walked in room 1
+var done := false
+var skipped := false
+var said: Array[String] = []             ## every line said, in order (tests)
+var _queue: Array[String] = []
+var _last := Vector2.INF
+var _hold := 0.0
+var _snap_heard := false
+var _slot_at := -1
+
+
+## The tutorial's map: three rooms in a row on a 3 x 1 grid, the start (room 1) in the west. No
+## enemies in rooms 1 and 2; room 3 holds FOES on fixed tiles; its east wall is the way out (its
+## exit_side, a door to no room). Built for the run's room size (StageRoom.cols / rows).
+static func stage() -> Stage:
+	var s := Stage.new()
+	s.grid = Vector2i(3, 1)
+	s.stage_no = 0
+	for i in 3:
+		var r := StageRoom.new()
+		r.index = i
+		r.stage_no = 0
+		r.cell = Vector2i(i, 0)
+		r.kind = StageRoom.START if i == 0 else StageRoom.NORMAL
+		r.salt = 1201 + i * 77
+		r.depth = i
+		s.rooms.append(r)
+	for i in 2:
+		s.rooms[i].doors["e"] = i + 1
+		s.rooms[i + 1].doors["w"] = i
+		s.links.append([i, i + 1])
+	var fight := s.rooms[2]
+	fight.exit_side = "e"
+	var cols := StageRoom.cols
+	var rows := StageRoom.rows
+	var mid := StageRoom.door_row()
+	fight.blocks.append([cols / 2 - 2, 4, 3, 2])   # one block for cover, off the lanes
+	var spots: Array[Vector2i] = [Vector2i(cols / 2 + 3, 5), Vector2i(cols / 2 + 3, rows - 5), Vector2i(cols - 9, mid)]
+	for i in FOES.size():
+		fight.spawns.append([FOES[i], spots[i].x, spots[i].y])
+	s.rooms[0].props = StageGen.cluster("tl")
+	s.rooms[1].props = StageGen.cluster("tl")   # clear of the skip hint (bottom right) and the ledge (bottom left)
+	s.start = 0
+	s.exit = 2
+	return s
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	EventBus.player_dashed.connect(_on_dashed)
+	if game != null:
+		game.card.slotted.connect(_on_slotted)
+		game.tower.snapped.connect(_on_snapped)
+
+
+## Queues a line: Blob says it once the bubble before it is gone.
+func say(line: String) -> void:
+	_queue.append(line)
+	_pump()
+
+
+func _pump() -> void:
+	if _queue.is_empty() or game == null or game.perch.line != "":
+		return
+	var line: String = _queue.pop_front()
+	said.append(line)
+	game.perch.say(line, KitArt.BLOB_HAPPY)
+
+
+## The doors of room `r` as the tutorial stands: the way on stays shut until its step is done.
+func doors(r: StageRoom) -> void:
+	var side := _shut_side(r)
+	if side != "":
+		game.room_view.set_door(side, "locked")
+
+
+func _shut_side(r: StageRoom) -> String:
+	match r.index:
+		0:
+			return "e" if step < TO_ROOM2 else ""
+		1:
+			return "e" if step < TO_ROOM3 else ""
+		2:
+			return "e" if step < OUT else ""
+	return ""
+
+
+## A shut door was pushed: true when it is the tutorial's (its line).
+func bump(_side: String) -> bool:
+	var line := L_SHUT
+	match step:
+		WALK:
+			line = L_WALK
+		DASH:
+			line = L_DASH
+		GRAPPLE:
+			line = L_GRAPPLE
+		AUTO:
+			line = L_AUTO
+		SNAP:
+			return true   # the lines are on their way
+	if game.perch.line != line and not line in _queue:
+		say(line)
+	return true
+
+
+func _open(side: String) -> void:
+	game.room_view.set_door(side, "open", true)
+
+
+## A room was entered.
+func on_room(r: StageRoom) -> void:
+	_queue.clear()
+	match r.index:
+		0:
+			if step == WALK:
+				say(L_WALK)
+		1:
+			if step <= AUTO and not game.card.has(MODULE_2):
+				step = AUTO
+				game.call(&"_show_offer", {"id": MODULE_2, "flavour": "plain", "line": ""})
+				say(L_AUTO)
+		2:
+			if step < FIGHT:
+				step = FIGHT
+				say(L_FIGHT)
+			elif step >= OUT:
+				say(L_EMPTY)
+
+
+## Room `r`'s fight is over (the host offers nothing in the tutorial).
+func on_cleared(r: StageRoom) -> void:
+	if r.index == 2 and step == FIGHT:
+		step = OUT
+		_open("e")
+		_queue.clear()
+		game.perch.line = ""
+		say(L_OUT)
+		say(L_EMPTY)
+
+
+func _on_dashed() -> void:
+	if step == DASH:
+		_give_grapple()
+
+
+func _give_grapple() -> void:
+	step = GRAPPLE
+	game.call(&"_show_offer", {"id": MODULE_1, "flavour": "plain", "line": ""})
+	say(L_GRAPPLE)
+
+
+func _on_slotted(_index: int, id: String) -> void:
+	if id == MODULE_1 and step <= GRAPPLE:
+		step = TO_ROOM2
+		_queue.clear()
+		say(L_GRAPPLE_IN)
+		say(L_DOOR)
+		if game.current == 0:
+			_open("e")
+	elif id == MODULE_2 and step <= AUTO:
+		step = SNAP
+		_queue.clear()
+		_slot_at = Time.get_ticks_msec()
+
+
+func _on_snapped(_gap: int) -> void:
+	if step == SNAP and game.card.has_combo(CardCombos.FISHING_BOT):
+		_snap_heard = true
+
+
+## The snap is told: the two lines, then the door.
+func _after_snap() -> void:
+	step = TO_ROOM3
+	say(L_SNAP_1)
+	say(L_SNAP_2)
+	if game.current == 1:
+		_open("e")
+
+
+## The run's frame (the host's physics step, while the tutorial's room plays).
+func tick() -> void:
+	if done or game == null or not is_instance_valid(game.player):
+		return
+	var p := game.player.global_position
+	if step == WALK and game.current == 0:
+		if _last != Vector2.INF:
+			walked += p.distance_to(_last)
+		if walked >= WALK_TILES * Tuning.TILE:
+			step = DASH
+			say(L_DASH)
+	_last = p
+	if step == SNAP and game.card.has_combo(CardCombos.FISHING_BOT) and (_snap_heard or Time.get_ticks_msec() - _slot_at >= int(SNAP_WAIT * 1000.0)):
+		_after_snap()
+
+
+## The way out was taken (or the skip held): the save is marked and the host leaves.
+func finish(skip := false) -> void:
+	if done:
+		return
+	done = true
+	skipped = skip
+	step = DONE
+	CardProfile.mark_tutorial_done()
+	finished.emit(skip)
+
+
+func _process(delta: float) -> void:
+	if done:
+		return
+	_pump()
+	var held := Input.is_physical_key_pressed(KEY_ENTER) or Input.is_physical_key_pressed(KEY_KP_ENTER)
+	var was := _hold
+	_hold = minf(HOLD_SKIP, _hold + delta) if held and not Input.is_key_pressed(KEY_ALT) else 0.0
+	if _hold != was:
+		queue_redraw()
+	if _hold >= HOLD_SKIP:
+		finish(true)
+
+
+## The skip hint at the floor's bottom right (the node's origin is its top-right corner), a bar filling while Enter is held (no blink).
+func _draw() -> void:
+	var fill := int(roundf(_hold / HOLD_SKIP * 10.0))
+	var tex := KitArt.tex_of("tut_hint|%d" % fill, func() -> KitBuf: return hint_art(fill))
+	draw_texture(tex, Vector2(-tex.get_width(), 0))
+
+
+static func hint_art(fill: int) -> KitBuf:
+	var w := KitArt.text_width(HINT) + 10
+	var b := KitBuf.new(w, 15)
+	b.tint(0, 0, w, 15, KitArt.SHADE)
+	KitArt.text(b, HINT, 5, 3, KitArt.c("bone", 4))
+	if fill > 0:
+		b.rect(5, 12, (w - 10) * fill / 10, 1, KitArt.c("gold", 4))
+	return b

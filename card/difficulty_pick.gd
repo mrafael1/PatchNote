@@ -1,6 +1,7 @@
 class_name DifficultyPick
 extends Node2D
-## M84 (PLAN 0.18, the friends playtest): the difficulty choice before a new run, two options in
+## M84 (PLAN 0.18, the friends playtest): the difficulty choice (M86: opened from the start screen's
+## DIFFICULTY button; no longer before each run), two options in
 ## the kit's plate style: EASY (the game as it was) and NORMAL (Difficulty: more bugs, a little
 ## quicker). It opens on `level` (the last choice; a new or old save: EASY). Left / right (or A / D,
 ## up / down, W / S) moves, Enter / Space / E takes it; 1 / 2 pick and take; the mouse hovers and a
@@ -19,6 +20,10 @@ const LINES := [["THE GAME AS IT IS.", "A GENTLE FIRST RUN."], ["MORE BUGS A ROO
 
 var level := Difficulty.EASY
 var done := false
+## M86: the line at the foot (the start screen's pick keeps the choice; it starts nothing).
+const FOOT_START := "ARROWS OR CLICK. ENTER TO START."
+const FOOT_KEEP := "ARROWS OR CLICK. ENTER TO KEEP."
+var foot := FOOT_START
 
 
 func _ready() -> void:
@@ -96,12 +101,12 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 
 
 func _draw() -> void:
-	var tex := KitArt.tex_of("difficulty_pick|%d|%d" % [level, int(done)], func() -> KitBuf: return art(level))
+	var tex := KitArt.tex_of("difficulty_pick|%d|%d|%s" % [level, int(done), foot], func() -> KitBuf: return art(level, foot))
 	draw_texture(tex, Vector2.ZERO)
 
 
 ## The plate with `sel` lit (KitArt's plum plate, the end screen's language).
-static func art(sel: int) -> KitBuf:
+static func art(sel: int, foot_line := FOOT_START) -> KitBuf:
 	var b := KitBuf.new(W + 3, H + 3)
 	b.tint(3, 3, W, H, KitArt.SHADE)
 	KitArt.panel(b, 0, 0, W, H, "plum")
@@ -127,6 +132,5 @@ static func art(sel: int) -> KitBuf:
 			# A small arrow over the chosen box (still: nothing blinks).
 			var ax := x + BOX.x / 2
 			b.rect(ax - 2, y - 5, 5, 1, KitArt.c("gold", 4)).rect(ax - 1, y - 4, 3, 1, KitArt.c("gold", 4)).put(ax, y - 3, KitArt.c("gold", 4))
-	var foot := "ARROWS OR CLICK. ENTER TO START."
-	KitArt.text(b, foot, (W - KitArt.text_width(foot)) / 2, H - 18, KitArt.c("bone", 3))
+	KitArt.text(b, foot_line, (W - KitArt.text_width(foot_line)) / 2, H - 18, KitArt.c("bone", 3))
 	return b
