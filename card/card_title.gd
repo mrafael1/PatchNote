@@ -3,7 +3,8 @@ extends Node2D
 ## M86 (PLAN 0.18, the friends playtest; owner: "a very basic one for playtest"): the start screen
 ## over the run's first room, in the kit's plate style (DifficultyPick's and the end screen's).
 ## "PATCH NOTES", then PLAY, TUTORIAL, DIFFICULTY (EASY / NORMAL; Enter or a click opens M84's
-## DifficultyPick, left / right flips it here), QUIT. Up / down (W / S, Tab) moves, Enter / Space /
+## DifficultyPick, left / right flips it here), QUIT. M87 (the friends build): CONTROLS (the controls
+## card) and OPEN LOG FOLDER (the folder of the run log a friend sends back) before QUIT. Up / down (W / S, Tab) moves, Enter / Space /
 ## E takes; the mouse hovers and a click takes. It decides nothing itself: `chosen` carries the
 ## button's id and the host acts. No blink, no tween: nothing for reduce_flashing to calm.
 
@@ -13,12 +14,14 @@ const PLAY := "play"
 const TUTORIAL := "tutorial"
 const DIFFICULTY := "difficulty"
 const QUIT := "quit"
-const IDS: Array[String] = [PLAY, TUTORIAL, DIFFICULTY, QUIT]
+const CONTROLS := "controls"            ## M87
+const LOG := "log"                      ## M87
+const IDS: Array[String] = [PLAY, TUTORIAL, CONTROLS, DIFFICULTY, LOG, QUIT]
 const W := 220
-const H := 176
+const H := 220
 const BTN := Vector2i(150, 21)
 const BTN_Y := 50
-const BTN_STEP := 27
+const BTN_STEP := 26
 const TITLE := "PATCH NOTES"
 const FOOT := "ARROWS + ENTER, OR CLICK."
 
@@ -53,6 +56,10 @@ static func caption(id: String, lvl: int) -> String:
 			return "TUTORIAL"
 		DIFFICULTY:
 			return "DIFFICULTY: %s" % Difficulty.TITLES[clampi(lvl, 0, 1)]
+		CONTROLS:
+			return "CONTROLS"
+		LOG:
+			return "OPEN LOG FOLDER"
 	return "QUIT"
 
 

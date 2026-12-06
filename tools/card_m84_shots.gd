@@ -78,6 +78,7 @@ func _boot(room := "", level := 0) -> void:
 	script.next_seed = _seed
 	script.next_room = room
 	script.next_difficulty = level
+	script.next_stage_no = 1   # M87: the old first stage (M85 put the KEY STAGE, no armory room, first)
 	_game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
 	root.add_child(_game)
 	current_scene = _game

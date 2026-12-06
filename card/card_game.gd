@@ -75,6 +75,16 @@ static var force_title := false
 ## the tutorial, `-- --tutorial`).
 static var next_tutorial := false
 static var _tutorial_arg_used := false
+## M87 (the friends build): the dev aids F1 (the next module) and F2 (a module one state up) answer in
+## debug builds only (the editor, tests, tools); an exported release build ignores them. -1: the
+## engine says (OS.is_debug_build()); 0 / 1: a test's override.
+static var dev_keys_override := -1
+## M87: the controls card shows once a process before the first tutorial room (a real boot; tests and
+## the capture tool set `force_controls`).
+static var controls_seen := false
+static var force_controls := false
+const CONTROLS_PAUSE := &"card_controls"   ## M87: the game waits under the controls card
+const FEEDBACK_PAUSE := &"card_feedback"   ## M87: the end waits under the feedback panel
 
 var stage: Stage
 var current := 0
@@ -151,6 +161,14 @@ var pick: DifficultyPick               ## M84: the difficulty choice while it is
 var title: CardTitle                   ## M86: the start screen while it is up (null: none)
 var tutorial: CardTutorial             ## M86: the tutorial while this run is it (null: a real run)
 var dummy: TargetDummy                 ## M84: the armory's target dummy while it is open (null: none)
+var controls: ControlsCard             ## M87: the controls card while it is up (null: none)
+var feedback: FeedbackPanel            ## M87: the end-of-run feedback panel while it is up (null: none)
+var run_log := {}                      ## M87: the run's log line, waiting for the feedback ({}: none)
+var run_seed := 0                      ## M87: the run's seed (the log line)
+var rooms_entered := 0                 ## M87: rooms walked into, revisits included (the log line)
+var last_hit := ""                     ## M87: the kind of the last hit the player took (the log line)
+var upgrade_log: Array[String] = []    ## M87: "<module>:<state>" per upgrade taken (the log line)
+var _logged := false                   ## M87: this run's line is written (or will never be)
 var _route_to := -1
 var _route_side := ""
 var _route_frame := -1                 ## the physics frame the route screen closed (its E opens nothing)
@@ -305,9 +323,13 @@ func _ready() -> void:
 	_layout()
 	if show_title:
 		open_title()
+	elif tut and ((real and not controls_seen) or force_controls):
+		open_controls()   # M87: the keys once, before the first tutorial room
+	force_controls = false
 
 
 func _exit_tree() -> void:
+	_log_on_leave()   # M87: before the card lets go of its modules
 	var root := get_tree().root
 	if _prev_scale.size() == 3:
 		root.content_scale_mode = _prev_scale[0]
@@ -402,6 +424,7 @@ func screen_to_world(p: Vector2) -> Vector2:
 
 func _build(seed_n: int, tut := false) -> void:
 	RunState.reset(seed_n)
+	run_seed = seed_n
 	world = Node2D.new()
 	world.name = "World"
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -630,6 +653,7 @@ func enter_room(index: int, from: String) -> void:
 		_death_done = true
 	_show_offer({})   # walking out declines
 	room_hits = 0
+	rooms_entered += 1
 	_sealed = []
 	current = index
 	_restore_floor(index)
@@ -889,6 +913,15 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# M87: the feedback panel types (M, - and = are letters there) and the controls card waits for a key.
+	for overlay: Variant in [feedback, controls]:
+		if is_instance_valid(overlay):
+			var at := Vector2.INF
+			if event is InputEventMouse:
+				at = ((event as InputEventMouse).position - _ui.position) / k - overlay.position
+			if overlay.call(&"handle", event, at):
+				get_viewport().set_input_as_handled()
+			return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var pressed := event as InputEventKey
 		if pressed.keycode == KEY_F11 or (pressed.keycode == KEY_ENTER and pressed.alt_pressed):
@@ -953,16 +986,16 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F1 \
-			and ended == &"" and not get_tree().paused:
+			and ended == &"" and not get_tree().paused and dev_keys():
 		_show_offer(offers.debug_next(card))   # the dev aid: the next module, now
 		return
 	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F2 \
-			and ended == &"" and not get_tree().paused:
+			and ended == &"" and not get_tree().paused and dev_keys():
 		debug_upgrade()   # M75b: the dev aid's twin: a slotted module one state up, now
 		return
 	if ended != &"":
 		if event.is_action_pressed(&"jump") or event.is_action_pressed(&"reload") \
-				or (event is InputEventKey and event.pressed and (event as InputEventKey).keycode == KEY_ENTER):
+				or (event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_ENTER):
 			restart()
 		return
 	if event.is_action_pressed(&"pause"):
@@ -1030,9 +1063,10 @@ func open_title() -> void:
 	if is_instance_valid(title):
 		return
 	title_shown = true
-	print("[boot] Patch Notes %s, start screen, %s, difficulty %s, tutorial %s" % [Main.BUILD,
+	print("[boot] Patch Notes %s, start screen, %s, difficulty %s, tutorial %s, dev keys %s, run log %s" % [Main.BUILD,
 			"real save" if CardProfile.on() else "inert save", Difficulty.name_of(RunState.difficulty),
-			"due" if CardProfile.tutorial_due() else "done"])
+			"due" if CardProfile.tutorial_due() else "done", "on" if dev_keys() else "off",
+			"on" if CardRunLog.on() else "off"])   # M87: what a friends build has on
 	title = CardTitle.new()
 	title.name = "Title"
 	title.level = RunState.difficulty
@@ -1070,6 +1104,11 @@ func _on_title(id: String) -> void:
 			Difficulty.remember(level)
 			RunState.recompute()
 			title.set_level(level)
+		CardTitle.CONTROLS:
+			open_controls()
+		CardTitle.LOG:
+			CardRunLog.open_folder()
+			perch.say("THE LOG FOLDER. SEND CARD_RUNS.JSONL!", KitArt.BLOB_HAPPY)
 		CardTitle.QUIT:
 			RunState.clear_pauses()
 			get_tree().quit()
@@ -1077,16 +1116,26 @@ func _on_title(id: String) -> void:
 
 ## M86: this scene again (the next run). A copy that is not the current scene (a test's) only
 ## counts it: the statics say what the next boot would be.
+## M87.1: the reload waits for the end of the frame. Its callers run inside an input handler (a
+## start screen click, Enter on the end screen), and reload_current_scene pulls this scene out of the
+## tree at once: the handler's next line (get_viewport().set_input_as_handled()) then hit null, a
+## script error in the editor and a hard crash in the release exe (the friends build).
 var restarts := 0
 func _reload() -> void:
 	restarts += 1
 	if get_tree().current_scene == self:
+		_reload_now.call_deferred()
+
+
+func _reload_now() -> void:
+	if is_inside_tree() and get_tree().current_scene == self:
 		get_tree().reload_current_scene()
 
 
 ## The tutorial's run: this scene again, on the tutorial's map.
 func play_tutorial() -> void:
 	close_title()
+	_logged = true   # M87: no "quit" line for a run that never started
 	next_tutorial = true
 	RunState.clear_pauses()
 	_reload()
@@ -1094,8 +1143,9 @@ func play_tutorial() -> void:
 
 ## The tutorial ended (its way out) or was skipped: the real run, fresh (this scene again: nothing of
 ## the tutorial carries over, the pistol and an empty card as every run starts).
-func _on_tutorial_done(_skipped: bool) -> void:
+func _on_tutorial_done(skipped: bool) -> void:
 	next_tutorial = false
+	CardRunLog.tutorial_result = "skipped" if skipped else "done"   # M87: the log line
 	RunState.clear_pauses()
 	_reload()
 
@@ -1936,8 +1986,92 @@ func _finish(how: StringName) -> void:
 		return
 	ended = how
 	RunState.set_pause(END, true)
+	# M87: a logged run (a real boot, not the tutorial) asks three quick questions first; the line is
+	# written once they are sent or skipped. The end screen's summary follows.
+	if tutorial == null and not _logged and CardRunLog.on():
+		run_log = CardRunLog.record(self, "death" if how == &"crashed" else ("win" if shipped else "clean"))
+		open_feedback()
+		return
 	_end.visible = true
 	_end.queue_redraw()
+
+
+# --- M87: the run log, the feedback panel, the controls card -----------------------------------
+
+## The dev aids (F1, F2) answer: a debug build (the editor, tests, tools), never an exported release.
+static func dev_keys() -> bool:
+	return OS.is_debug_build() if dev_keys_override < 0 else dev_keys_override == 1
+
+
+## The end-of-run feedback panel over the room (the end waits under it).
+func open_feedback() -> void:
+	if is_instance_valid(feedback):
+		return
+	feedback = FeedbackPanel.new()
+	feedback.name = "Feedback"
+	feedback.heading = "V1.0 SHIPPED" if shipped and ended == &"clean" else ("STAGE CLEAN" if ended == &"clean" else "CRASHED")
+	feedback.position = (Vector2(room_at) + (Vector2(StageRoom.art_size()) - Vector2(FeedbackPanel.W, FeedbackPanel.H)) / 2.0).round()
+	feedback.z_index = 52
+	feedback.done.connect(_on_feedback)
+	_ui.add_child(feedback)
+	RunState.set_pause(FEEDBACK_PAUSE, true)
+
+
+## Sent or skipped: the line is written with the answers, then the end screen's summary.
+func _on_feedback(answers: Dictionary, skipped: bool) -> void:
+	_write_log(answers, "skipped" if skipped else "sent")
+	if is_instance_valid(feedback):
+		feedback.queue_free()
+	feedback = null
+	RunState.set_pause(FEEDBACK_PAUSE, false)
+	perch.say("SKIPPED. NO WORRIES." if skipped else "NOTED. THANKS!", KitArt.BLOB_HAPPY)
+	_end.visible = true
+	_end.queue_redraw()
+
+
+## Writes the run's waiting line once (`state`: "sent", "skipped", "none").
+func _write_log(answers: Variant, state: String) -> void:
+	if run_log.is_empty() or _logged:
+		return
+	_logged = true
+	CardRunLog.finish(run_log, answers, state)
+
+
+## The scene goes (a restart, the window closed): a line still waiting is written as it stands, and a
+## real run left mid-way (a second or more of play, nothing over it) is logged as "quit".
+func _log_on_leave() -> void:
+	if not run_log.is_empty():
+		_write_log(null, "none")
+	elif (not _logged and ended == &"" and tutorial == null and card != null and stage != null
+			and not is_instance_valid(title) and play_msec >= 1000 and CardRunLog.on()):
+		_logged = true
+		CardRunLog.write(CardRunLog.record(self, "quit"))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_log_on_leave()
+
+
+## The controls card over the room (opened from the start screen, or before the first tutorial room).
+func open_controls() -> void:
+	if is_instance_valid(controls):
+		return
+	controls_seen = true
+	controls = ControlsCard.new()
+	controls.name = "Controls"
+	controls.position = (Vector2(room_at) + (Vector2(StageRoom.art_size()) - Vector2(ControlsCard.W, ControlsCard.H)) / 2.0).round()
+	controls.z_index = 54
+	controls.closed.connect(close_controls)
+	_ui.add_child(controls)
+	RunState.set_pause(CONTROLS_PAUSE, true)
+
+
+func close_controls() -> void:
+	if is_instance_valid(controls):
+		controls.queue_free()
+	controls = null
+	RunState.set_pause(CONTROLS_PAUSE, false)
 
 
 ## The end screen's lines: the run's summary (M71c: rooms, kills, bits, modules, time).
@@ -1954,7 +2088,7 @@ func _draw_end() -> void:
 	var title := "PAUSED" if paused else ("V1.0 SHIPPED" if shipped and ended == &"clean" else ("STAGE CLEAN" if ended == &"clean" else "CRASHED"))
 	var sum := summary()
 	var mods: Array = sum["modules"]
-	var rows: Array = ["ESC TO GO ON"] if paused else end_rows()
+	var rows: Array = ["ESC TO GO ON", "ALT+F4 TO QUIT"] if paused else end_rows()
 	var chips := 0 if paused or mods.is_empty() else KitCard.CHIP.y + 8
 	var w := 170
 	var h := 34 + rows.size() * 10 + chips
@@ -1988,6 +2122,8 @@ func _dress(entity: Node) -> void:
 		return
 	if entity is Pickup and _late_drop(entity as Pickup):
 		return
+	if entity is Pickup and (entity as Pickup).weapon_id in [KEY, STAGE_KEY]:
+		entity.remove_from_group(Pickup.GEM_GROUP)   # M87 review: Level-up's gem cap never merges a key away
 	var kind := StringName(entity.get(&"kind")) if entity.get(&"kind") != null else &""
 	var actor := KitActor.new()
 	actor.name = "Kit"
@@ -2204,6 +2340,7 @@ func _restore_floor(room_index: int) -> void:
 
 ## The key card on the floor (a pickup that never expires and flies to the player from close).
 func _drop_key(at: Vector2) -> void:
+	_key_room()
 	_serial += 1
 	RunState.spawn(PICKUP_SCENE, at, {&"pickup_kind": &"gem", &"serial": _serial, &"weapon_id": KEY})
 
@@ -2211,10 +2348,30 @@ func _drop_key(at: Vector2) -> void:
 ## M85: a stage key on the floor (a gem that never expires; the room's floor memory keeps it if the
 ## player walks out first, as it keeps bits).
 func _drop_stage_key(at: Vector2) -> void:
+	_key_room()
 	_serial += 1
 	var p := RunState.spawn(PICKUP_SCENE, at, {&"pickup_kind": &"gem", &"serial": _serial, &"weapon_id": STAGE_KEY})
 	if p != null:
 		p.set_meta(&"card_room", [stage_no, current])
+
+
+## M87 review (softlock): a key always lands. At the pickup cap (Tuning.hard_max_pickups, where
+## RunState.spawn refuses) the oldest bit on the floor is banked as if picked up, making room. No draw.
+func _key_room() -> void:
+	if RunState.count(&"pickup") + RunState.pending_count(&"pickup") < Tuning.hard_max_pickups:
+		return
+	var oldest: Pickup = null
+	for e in get_tree().get_nodes_in_group(&"pickup"):
+		var p := e as Pickup
+		if p != null and not p.is_queued_for_deletion() and p.weapon_id == BIT and (oldest == null or p.serial < oldest.serial):
+			oldest = p
+	if oldest == null:
+		return
+	if oldest.get_parent() != null:
+		oldest.get_parent().remove_child(oldest)
+	oldest.queue_free()
+	bits += 1
+	bits_found += 1
 
 
 # --- M71c: the stage's ends ------------------------------------------------------------------
@@ -2577,6 +2734,7 @@ func upgrade_bay(i: int) -> int:
 	var m := card.at(i)
 	upgrades += 1
 	last_upgrade = i
+	upgrade_log.append("%s:%s" % [m.id, CardModule.STATE_NAMES[m.state]])   # M87: the log line
 	tower.state_flash(i)
 	perch.say("%s: %s." % [m.title.to_upper(), CardModule.STATE_NAMES[m.state]], KitArt.BLOB_HAPPY)
 	return i
@@ -3317,8 +3475,10 @@ func _guard_hit(info: DamageInfo) -> bool:
 	return false
 
 
-func _on_player_hit(_info: RefCounted) -> void:
+func _on_player_hit(info: RefCounted) -> void:
 	room_hits += 1
+	if info is DamageInfo:
+		last_hit = String((info as DamageInfo).kind)   # M87: the log's cause of death
 	perch.on_hit()
 
 

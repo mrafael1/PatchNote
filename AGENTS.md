@@ -19,6 +19,7 @@ For code conventions (names, APIs, patterns, commands), follow the existing code
 | Visual check (real window, no `--headless`) | `godot --path . -s tools/screenshot.gd -- <out.png>`; also `tools/campaign_shots.gd`, `mascot_capture.gd`, `mockup_capture.gd` (usage in each file's header) |
 | Preview exe (not for the owner) | `godot --headless --path . --export-release "Windows Desktop" builds/<name>/PatchNotes.exe` |
 | Ship a playtest build | `powershell -ExecutionPolicy Bypass -File tools\export.ps1` (always overwrites `builds\windows\`, see 5) |
+| Friends build (M87) | `powershell -ExecutionPolicy Bypass -File tools\export_friends.ps1` (its own `buildsriends\`, never `builds\windows\`; boots it on an inert save) |
 | Regenerate the Stage 2 lines file | `godot --headless --path . -s tools/lines_file.gd` (a GUT test compares it) |
 
 ### Gotchas

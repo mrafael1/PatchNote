@@ -1,4 +1,36 @@
-# Next playtest: M86, tutorial and start screen (PLAN 0.18.5, 6.127)
+# Next playtest: M87, the friends build (PLAN 0.18, 6.128)
+
+A checklist for your first friends playtest.
+
+**1. Build and zip.** Run `powershell -ExecutionPolicy Bypass -File tools\export_friends.ps1`. It exports the release build to `builds\friends\` (never `builds\windows\`, your own exe), boots it twice on an inert save and prints `FRIENDS EXPORT PASSED`. Zip the whole `builds\friends\` folder (`PatchNotes.exe`, `PatchNotes.console.exe`, `FRIENDS.txt`) and send the zip. The console exe is only for you, if a friend's game crashes: run it to see the log.
+
+**2. What to tell friends** (also in `FRIENDS.txt`):
+- Unzip, run `PatchNotes.exe`. Windows may warn about an unknown app: More info, then Run anyway. It opens fullscreen; F11 gives a window, Alt+F4 quits.
+- Press PLAY. A 3-room tutorial comes first (hold Enter to skip it). CONTROLS on the start screen shows every key.
+- Easy is the game as it is; Normal has twice the bugs. Pick on the start screen.
+- After each run 3 quick questions pop up. Esc skips them.
+
+**3. Their log file.** Each run adds one line to `card_runs.jsonl`, in `%APPDATA%\Godot\app_userdata\Patch Notes\playtest\`. The start screen's OPEN LOG FOLDER opens that folder. Ask them to send the file back. It holds game numbers only: build, date, difficulty, the tutorial (done / skipped), stage reached, rooms, kills, time, the cause of death or the win, the modules with their states, combos, bits, upgrades, and their answers. No name, nothing uploaded. (On your own PC the same folder also holds your `runs.jsonl`; the friends build never writes that file.)
+
+**4. What to ask them** (short answers, after they have played):
+- Did the tutorial teach you enough to start? Anything you never understood (modules, snaps, upgrade chips, the key stage)?
+- Where did you get stuck or lost? Did a door ever refuse to open with no reason you could see?
+- Which module or combo felt best? Which did you never take?
+- Easy or Normal, and was it right?
+- Would you play again, and what would make you?
+
+**Watch for** (you, if you sit with them): the key stage's two keys, the upgrade chip drag, the armory, the first death. Write down the moments they stop and look confused.
+
+Changes in this build:
+- **Start screen:** two new buttons, CONTROLS (the controls card) and OPEN LOG FOLDER (Blob says "THE LOG FOLDER. SEND CARD_RUNS.JSONL!").
+- **Controls card:** one plate with every key (read from the input map), also shown once before the first tutorial room. Enter, Esc or a click closes it.
+- **Feedback panel:** after a death or the v1.0 win: FUN 1-5, DIFFICULTY too easy / right / too hard, PLAY AGAIN? yes / no, an optional typed note, then SEND or SKIP (Esc). Then the usual summary.
+- **Release builds:** F1 (next module) and F2 (upgrade) do nothing in an exported build; they still work in the editor.
+- **Review fixes:** a key can no longer vanish (at the pickup cap, or merged by Level-up's gem cap); a held Enter on the summary no longer starts the next run by itself; the pause screen says ALT+F4 TO QUIT.
+
+One-liners (PLAN 9, M87): the feedback panel after every run, or only the first few? The log written on your own PC too when you play the card run: fine?
+
+# Earlier: M86, tutorial and start screen (PLAN 0.18.5, 6.127)
 
 Straight in: `godot --path .` (your real save: the start screen, then your run; your save gets only `difficulty` written if you change it, and `tutorial_done` once a tutorial ends), `godot --path . -- --inert-save` (the start screen without touching any save), `-- --tutorial` (straight into the tutorial). To see the tutorial without a new save, press TUTORIAL on the start screen.
 
