@@ -37,6 +37,7 @@ const MAP_KEEP := 106
 const HUD_KEEP := 132
 ## Minimap cell and gap sizes (the mockup's).
 const MAP_CW := 13
+const STAGE_PIPS := 4   ## M85: the minimap's stage pips (STAGE 1-4)
 const MAP_CH := 9
 const MAP_GAP := 5
 
@@ -509,8 +510,9 @@ static func minimap(gw: int, gh: int, cells: Array, kinds: Array, links: Array, 
 			# M81a: a GRAVITY BUG room (seen, its fight not over): the red down-arrow on a striped line.
 			g.rect(p.x, p.y, MAP_CW, MAP_CH, KitArt.c("ink", 2))
 			g.blit(KitKernel.grav_mark(9, 9), p.x + 2, p.y)
-	for i in 3:
-		g.rect(5 + i * 8, h - 9, 7, 5, KitArt.ink()).rect(6 + i * 8, h - 8, 5, 3, KitArt.c("gold", 3) if i < stage_no else i3)
+	# M85: four stage pips (the KEY STAGE is stage 0, shown as STAGE 1): pips up to the stage's lit.
+	for i in STAGE_PIPS:
+		g.rect(5 + i * 8, h - 9, 7, 5, KitArt.ink()).rect(6 + i * 8, h - 8, 5, 3, KitArt.c("gold", 3) if i <= stage_no else i3)
 	g.rect(w - 15, h - 9, 10, 5, KitArt.c("gold", 3) if key else i3).rect(w - 14, h - 8, 8, 3, KitArt.ink())
 	if key:
 		g.rect(w - 14, h - 8, 8, 3, KitArt.c("gold", 2)).rect(w - 13, h - 8, 3, 1, KitArt.c("gold", 4))

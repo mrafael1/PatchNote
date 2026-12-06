@@ -221,7 +221,8 @@ func _draw() -> void:
 	var ys: Array = _l["ys"]
 	draw_texture(KitArt.tex_of("route_bg|%d|%d" % [w, h], func() -> KitBuf: return KitPath.backdrop(w, h)), Vector2.ZERO)
 	# Top bar: the title, the stage's rooms as cells, the chip.
-	var title := KitArt.tex_of("route_title|%d" % game.stage_no, func() -> KitBuf: return KitPath.title(game.stage_no))
+	var shown := CardGame.shown_stage(game.stage_no)   # M85: the stage as the player sees it
+	var title := KitArt.tex_of("route_title|%d" % shown, func() -> KitBuf: return KitPath.title(shown))
 	draw_texture(title, Vector2(10, 9))
 	var rooms := game.stage.rooms.size()
 	var tx := 14 + int(title.get_size().x)

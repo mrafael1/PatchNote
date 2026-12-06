@@ -23,6 +23,10 @@ var boss := -1
 ## The run's own state: the boss door took the key card; the restore station was used.
 var boss_open := false
 var fountain_used := false
+## M85: the KEY STAGE (stage_no 0): the stage keys its exit door needs (0: not a key stage) and
+## whether that door is open (it took them).
+var keys_needed := 0
+var keys_open := false
 ## M76: the Path module's RESTORE rooms whose station was used (room index -> true; the stage's
 ## own restore room keeps fountain_used).
 var stations_used := {}

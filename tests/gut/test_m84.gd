@@ -46,6 +46,7 @@ func after_each() -> void:
 
 
 func _boot(seed_n := 7, room := "", level := Difficulty.EASY) -> void:
+	CardGame.next_stage_no = maxi(1, CardGame.next_stage_no)   # M85: stage 1, the old first stage, unless a later one is asked (the run starts at the KEY STAGE, 0)
 	CardGame.next_seed = seed_n
 	CardGame.next_room = room
 	CardGame.next_difficulty = level
@@ -218,13 +219,13 @@ func test_easy_is_the_identity_and_normal_multiplies_the_rules() -> void:
 	RunState.recompute()
 	var r := RunState.rules
 	assert_almost_eq(r.enemy_count_mult, Tuning.card_normal_enemies, 0.0001)
-	assert_almost_eq(r.enemy_count_mult, 1.5, 0.0001, "x1.5 enemies by default")
+	assert_almost_eq(r.enemy_count_mult, 2.0, 0.0001, "x2 enemies by default (M85, owner 2026-12-06; M84 had x1.5)")
 	assert_almost_eq(r.enemy_cooldown_mult, 0.8, 0.0001)
 	assert_almost_eq(r.enemy_pause_mult, 0.8, 0.0001)
 	assert_almost_eq(r.enemy_speed_mult, 1.1, 0.0001)
 	assert_almost_eq(r.enemy_hp_mult, 1.0, 0.0001, "no HP change")
 	RunState.reset(3)
-	assert_almost_eq(RunState.rules.enemy_count_mult, 1.5, 0.0001, "a new run keeps the choice")
+	assert_almost_eq(RunState.rules.enemy_count_mult, 2.0, 0.0001, "a new run keeps the choice")
 
 
 func test_crowd_is_deterministic_and_empty_on_easy() -> void:
@@ -292,7 +293,7 @@ func test_a_normal_room_holds_more_enemies_and_drops_the_same_bits() -> void:
 		game.free()
 		game = null
 		await wait_physics_frames(2)
-	assert_eq(counts[1], counts[0] + CardFoes.extra_for(counts[0], Tuning.card_normal_enemies), "x1.5 commons on Normal")
+	assert_eq(counts[1], counts[0] + CardFoes.extra_for(counts[0], Tuning.card_normal_enemies), "x2 commons on Normal (M85)")
 	assert_eq(gems[1], gems[0], "the room drops the bits Easy drops")
 	assert_gt(gems[0], 0)
 

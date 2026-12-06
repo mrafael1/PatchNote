@@ -16,10 +16,26 @@ const REACT_TIME := "TOO FAST?"
 const FULL := "CARD'S FULL. WHICH ONE GOES?"
 const PLAIN := "TRY THIS?"
 const UNTESTED := "TRY THIS?"   # M77c (owner): no risk is attached yet, so no "UNTESTED BUILD."
+## M85 (PLAN 0.18, owner 2026-12-06): from stage 1 (shown as STAGE 2) on, an offer can be an UPGRADE
+## chip instead of a module: the player drags it onto the module of their choice, which goes one
+## state up. The rule: the first offer of each such stage is one, then each later offer of the stage
+## is one with Tuning.card_upgrade_offer_chance (one more pick_rng draw per offer, from stage 1 on
+## only: the KEY STAGE draws as before). With nothing slotted that can go up (an empty card, or
+## every module overclocked) the offer stays a module and the stage still owes its upgrade.
+const UPGRADE := "upgrade"           ## the offer's id and flavour (never a module id)
+const UPGRADE_LINE := "AN UPGRADE! DROP IT ON A MODULE."
+const UPGRADE_FROM := 1              ## the first stage whose offers can be upgrades (internal number)
 
 var cleared := 0             ## rooms cleared this run
 var made: Array[String] = [] ## every module offered, in order
 var debug_at := 0            ## the F1 aid's place in the list
+var upgraded := {}           ## M85: stage number -> true once that stage offered an upgrade
+var upgrades_offered := 0    ## M85: upgrade chips offered this run (tests)
+
+
+## M85: true if an offer is an UPGRADE chip (no module).
+static func is_upgrade(o: Dictionary) -> bool:
+	return String(o.get("flavour", "")) == UPGRADE
 
 
 ## True if the room just cleared (the `cleared`-th) brings an offer.
@@ -30,14 +46,15 @@ static func due(cleared_n: int) -> bool:
 
 ## A room was cleared: the offer it brings ({} none): {id, flavour, line}. `hits`: hits the
 ## player took in it; `seconds`: how long it took.
-func room_cleared(card: GameCard, hits: int, seconds: float, rng: RandomNumberGenerator) -> Dictionary:
+## M85: `stage_no` the stage it was cleared in (UPGRADE_FROM on: it may be an upgrade).
+func room_cleared(card: GameCard, hits: int, seconds: float, rng: RandomNumberGenerator, stage_no := 0) -> Dictionary:
 	cleared += 1
 	if not due(cleared):
 		return {}
-	return make(card, hits, seconds, rng)
+	return make(card, hits, seconds, rng, stage_no)
 
 
-func make(card: GameCard, hits: int, seconds: float, rng: RandomNumberGenerator) -> Dictionary:
+func make(card: GameCard, hits: int, seconds: float, rng: RandomNumberGenerator, stage_no := 0) -> Dictionary:
 	var cands: Array[String] = []
 	for id in CardModules.ids():
 		if not card.has(id):
@@ -45,6 +62,12 @@ func make(card: GameCard, hits: int, seconds: float, rng: RandomNumberGenerator)
 	# Both draws happen whatever the room was like: the stream stays in step.
 	var roll := rng.randi_range(0, 9999)
 	var untested := rng.randf() < 0.4
+	if stage_no >= UPGRADE_FROM:
+		var up_roll := rng.randf()   # M85: drawn whatever the card holds (in step)
+		if not card.upgradable().is_empty() and (not upgraded.has(stage_no) or up_roll < Tuning.card_upgrade_offer_chance):
+			upgraded[stage_no] = true
+			upgrades_offered += 1
+			return {"id": UPGRADE, "flavour": UPGRADE, "line": UPGRADE_LINE}
 	if cands.is_empty():
 		return {}
 	var id := cands[roll % cands.size()]

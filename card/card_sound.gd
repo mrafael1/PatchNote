@@ -107,7 +107,7 @@ func _on_killed(enemy: Node, _info: RefCounted) -> void:
 func _on_pickup(what: StringName, id: StringName) -> void:
 	if what == &"heal":
 		play(&"heart")
-	elif what == &"gem" and id == CardGame.KEY:
+	elif what == &"gem" and (id == CardGame.KEY or id == CardGame.STAGE_KEY):   # M85: a stage key too
 		play(&"keycard", 0.0)
 	elif what == &"gem" and id == CardGame.BIT:
 		var now := Time.get_ticks_msec()

@@ -1,4 +1,15 @@
-# Next playtest: M84, friends playtest tweaks: bank, armory, difficulty (PLAN 0.18, 6.125)
+# Next playtest: M85, stage restructure: the key stage and upgrade offers (PLAN 0.18.4, 6.126)
+
+Straight in: `godot --path . -- --inert-save` (the difficulty pick, then STAGE 1, the new key stage), `--stage=1` (straight to STAGE 2, the old first stage; a `--stage=` boot skips the pick and plays Easy), `--stage=1 --modules=booster,gold:2` (to see an upgrade chip refused on an overclocked module), `--difficulty=normal` (Normal).
+
+- **STAGE 1 is new and short:** three rooms in stage 1's look. Two epic bugs (the virus elite with a few adds), one each side of the start room. Each drops a key (a gold key on the floor). The armory door in the start room's top wall shows a KEYS plate, 0/2, 1/2, 2/2, and the key slot in the HUD counts them too. Walk into the door with both keys and it slides open. No boss in this stage: through the door is the armory, as after every stage.
+- **Then STAGE 2, 3 and 4** are the old stages 1, 2 and 3, unchanged (the virus boss, THE HEAP, THE KERNEL and ROOT). The armory door says STAGE 2 after the key stage, the mascot says "STAGE 2. STAY SHARP." and the minimap has four stage pips.
+- **Upgrade chips:** from STAGE 2 on, the mascot's first offer in each stage is a lime UPGRADE chip (an up-arrow and +1) instead of a module, and later offers sometimes are (1 in 4). Drag it onto any module: that module goes one state up. An empty bay or an overclocked module refuses it and the chip stays in the room. If nothing can go up, you get a module as before.
+- **Normal is x2 now** (your call): twice the common bugs in each fight room, spread over the room instead of standing beside the originals. A room still pays the bits Easy pays.
+
+One-liners (PLAN 9, M85): the key stage at three rooms: enough? The door opens when you walk into it with both keys: fine? Upgrade chips at the first offer of each stage, then 1 in 4: right? None in the key stage: right?
+
+# Earlier: M84, friends playtest tweaks: bank, armory, difficulty (PLAN 0.18, 6.125)
 
 Straight in: `godot --path . -- --inert-save` (the difficulty pick comes first), `--modules=bank:2` (the Bank, overclocked) or `--room=terminal` (straight to the armory; a `--room=` or `--stage=` boot skips the pick and plays Easy, `--difficulty=normal` forces Normal).
 

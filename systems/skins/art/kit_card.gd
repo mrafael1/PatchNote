@@ -249,6 +249,36 @@ static func chip(id: String, tag: String, state := 0, heat := -1) -> KitBuf:
 	return b
 
 
+## M85 (PLAN 0.18): the mascot's UPGRADE chip (no module: dropped on a module, it goes one state
+## up). The 1.0 chip's body and gold contacts, call for call, in lime (the casing every chip wears in
+## its tag's ramp), its screen a white up-arrow over a gold "+1". Same size as a module chip.
+const UPGRADE_ICON := ["", ".......WW", "......WWWW", ".....WWWWWW", "....WWWWWWWW", "...LLLWWWWLLL", "......WWWW", "......WWWW",
+	"......LLLL", "", "....g.....g", "...ggg...gg", "....g.....g", "..........g", ".........ggg"]
+
+
+static func upgrade_chip() -> KitBuf:
+	var r := KitArt.ramp("lime")
+	var b := KitBuf.new(CHIP.x, CHIP.y)
+	var gd := KitArt.ramp("gold")
+	var k := KitArt.ink()
+	b.rect(0, 0, 22, 22, r[2]).rect(0, 0, 22, 1, r[4]).rect(0, 0, 1, 22, r[3]).rect(1, 1, 20, 1, r[3]).rect(21, 1, 1, 21, r[1]).rect(1, 21, 21, 1, r[1]).rect(20, 2, 1, 19, r[1])
+	for p: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(21, 0), Vector2i(20, 0), Vector2i(21, 1)]:
+		b.put(p.x, p.y, KitBuf.CLEAR)
+	b.put(1, 1, r[4]).put(20, 1, r[2])
+	b.rect(2, 2, 18, 18, k).rect(3, 3, 16, 16, KitArt.c("ink", 1)).rect(3, 18, 16, 1, KitArt.c("ink", 2))
+	var cols := {"W": Color.WHITE, "L": r[3], "g": gd[4]}
+	for j in UPGRADE_ICON.size():
+		var row := String(UPGRADE_ICON[j])
+		for i in row.length():
+			if cols.has(row[i]):
+				b.put(3 + i, 3 + j, cols[row[i]])
+	b.rect(1, 22, 20, 4, KitArt.c("ink", 2)).rect(1, 22, 20, 1, k)
+	for i in 5:
+		b.rect(2 + i * 4, 23, 2, 3, gd[3]).put(2 + i * 4, 23, gd[4]).put(3 + i * 4, 25, gd[1])
+	b.put(0, 25, KitBuf.CLEAR).put(21, 25, KitBuf.CLEAR).rect(0, 22, 1, 3, KitArt.c("ink", 3))
+	return b
+
+
 ## The 8 fps step of an overclocked chip's heat line at `msec` (0..7 rising over the die, then
 ## eight steps of nothing: "now and then"); `salt` shifts chips apart. The caller passes -1
 ## instead under reduce_flashing.

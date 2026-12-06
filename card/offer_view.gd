@@ -82,11 +82,17 @@ func _draw() -> void:
 	if offer.is_empty():
 		return
 	var id: String = offer["id"]
-	var tag := CardModules.tag_of(id)
+	var tag := CardModules.tag_of(id) if not CardOffers.is_upgrade(offer) else "MOVE"
 	var k := int(Time.get_ticks_msec() / 125.0)
 	# The chip: a gentle float over its shadow, its tag's glow under it.
 	var bob := [0, 1, 2, 2, 2, 1, 0, 0][k % 8] as int if landed() else 0
-	var chip := KitArt.tex_of("chip|%s" % id, func() -> KitBuf: return KitCard.chip(id, tag).outlined(KitArt.ink()))
+	var chip: Texture2D
+	if CardOffers.is_upgrade(offer):
+		# M85: the UPGRADE chip (no module): its own art, its glow lime (MOVE's ramp).
+		tag = "MOVE"
+		chip = KitArt.tex_of("chip|@upgrade", func() -> KitBuf: return KitCard.upgrade_chip().outlined(KitArt.ink()))
+	else:
+		chip = KitArt.tex_of("chip|%s" % id, func() -> KitBuf: return KitCard.chip(id, tag).outlined(KitArt.ink()))
 	var cs := chip.get_size() * CHIP_SCALE
 	var fly := throw_offset().round()
 	# The shadow waits on the landing spot and grows as the chip comes down.

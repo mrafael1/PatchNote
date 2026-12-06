@@ -53,7 +53,11 @@ static func cluster(key: String) -> Array:
 ## M81a: `stage_no` 3 is THE KERNEL (Tuning.card_stage_rooms[2] rooms on a 5 x 4 grid, KernelPlan's
 ## spawns and debuts, its two GRAVITY BUG rooms, stage 2's loose chips); stages 1 and 2 draw as
 ## before.
+## M85 (PLAN 0.18): `stage_no` 0 is the KEY STAGE, the run's new first stage (shown as STAGE 1; the
+## others keep their numbers and show one more): key_stage().
 static func generate(rng: RandomNumberGenerator, count := -1, stage_no := 1) -> Stage:
+	if stage_no == 0:
+		return key_stage(rng)
 	if stage_no == 3:
 		return _kernel(rng, count)
 	var heap := stage_no == 2
@@ -83,6 +87,52 @@ static func generate(rng: RandomNumberGenerator, count := -1, stage_no := 1) -> 
 			HeapPlan.loose_chip(r, rng)
 		else:
 			_spawns(r, rng)
+	return stage
+
+
+## M85 (PLAN 0.18, owner 2026-12-06): the KEY STAGE, the run's first: stage 1's look, three rooms
+## in a row (KEY_GRID): the start in the middle, an EPIC room on each side (the virus elite and
+## Tuning.card_elite_adds commons, StageRoom.ELITE). Each epic drops a stage key; the start room's
+## north wall holds the armory door (its exit_side), shut until Tuning.card_key_stage_keys keys are
+## held. No boss, no fountain. The rooms' dressing and spawns are drawn from `rng` as stage 1's are,
+## then the stream is wound back (its `state`): the stages after it draw exactly as they did before
+## the key stage existed.
+const KEY_GRID := Vector2i(3, 1)
+const KEY_EXIT := "n"
+
+
+static func key_stage(rng: RandomNumberGenerator) -> Stage:
+	var keep := rng.state
+	var stage := Stage.new()
+	stage.grid = KEY_GRID
+	stage.stage_no = 0
+	stage.keys_needed = Tuning.card_key_stage_keys
+	for i in 3:
+		var r := StageRoom.new()
+		r.index = i
+		r.stage_no = 0
+		stage.rooms.append(r)
+	var start := stage.rooms[0]
+	start.cell = Vector2i(1, 0)
+	start.kind = StageRoom.START
+	start.exit_side = KEY_EXIT
+	var west := stage.rooms[1]
+	west.cell = Vector2i(0, 0)
+	west.kind = StageRoom.ELITE
+	var east := stage.rooms[2]
+	east.cell = Vector2i(2, 0)
+	east.kind = StageRoom.ELITE
+	_link(stage, start, west, "w")
+	_link(stage, start, east, "e")
+	_depths(stage)
+	stage.start = 0
+	stage.exit = 0
+	for r in stage.rooms:
+		r.salt = rng.randi_range(1, 9999)
+		_blocks(r, rng)
+		_props(r, rng)
+		_spawns(r, rng)
+	rng.state = keep
 	return stage
 
 

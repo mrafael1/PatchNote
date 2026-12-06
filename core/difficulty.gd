@@ -5,8 +5,8 @@ extends RefCounted
 ## base, before the patches), and the systems read RunState.rules as always.
 ##   EASY    the game as it was: the identity (every multiplier stays 1.0, an exact no-op, so an
 ##           Easy run replays draw for draw as before M84).
-##   NORMAL  Tuning.card_normal_*: a fight room's common enemies x1.5 (CardFoes.crowd, one Tuning
-##           value), enemy attack / fire cooldowns and aim / wind-up pauses x0.8, enemy speed x1.1.
+##   NORMAL  Tuning.card_normal_*: a fight room's common enemies x2 (M85, owner 2026-12-06; M84 had x1.5;
+##           CardFoes.crowd, one Tuning value, the extras spread over the room), enemy attack / fire cooldowns and aim / wind-up pauses x0.8, enemy speed x1.1.
 ##           A room pays the bits Easy pays: its commons share them (CardFoes.SHARE). Bosses read
 ##           none of it.
 ## The choice lives in RunState.difficulty (set before a run is built; RunState.reset keeps it) and

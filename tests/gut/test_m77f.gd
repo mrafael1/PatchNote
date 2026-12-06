@@ -40,6 +40,7 @@ func after_each() -> void:
 
 
 func _boot(seed_n := 7) -> void:
+	CardGame.next_stage_no = maxi(1, CardGame.next_stage_no)   # M85: stage 1, the old first stage, unless a later one is asked (the run starts at the KEY STAGE, 0)
 	CardGame.next_seed = seed_n
 	game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
 	add_child(game)
