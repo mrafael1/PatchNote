@@ -44,6 +44,7 @@ const INSTALL_SLOW := &"card_install_slow"   ## M74d: the slow-down after it (a 
 const BIT := &"bit"                    ## a bit pickup's id (a Level-up gem has none)
 const MUZZLE := 27.0                   ## world px from the player's middle to the gun's tip
 const KEY := &"keycard"                ## the key card pickup's id
+const STAGE_KEY := &"stagekey"         ## M85: the KEY STAGE's key pickup's id (an epic drops one)
 const DEV_ROOMS: Array[String] = [StageRoom.ELITE, "fountain", "door", "boss", "terminal"]
 const BUMP_MS := 900                   ## a shut door answers a push this often at most
 const FUSE := &"card_fuse"             ## M77: the Fusion module's key (G), an action made at runtime
@@ -52,7 +53,10 @@ const FLASK := &"flask"                ## M75: the Flask module's key (C), an ac
 static var next_seed := 0              ## a test or a tool sets the run's seed (0: from the clock)
 static var force_art := Vector2i.ZERO  ## a test or a tool sets the art frame (ZERO: from the screen)
 static var next_room := ""             ## M71c: a test or a tool boots into a room (`-- --room=` does too)
-static var next_stage_no := 0          ## M73: a test or a tool boots into a stage (`-- --stage=` does too; 0: the first)
+## M73: a test or a tool boots into a stage (`-- --stage=` does too). M85: 0 is the run's start, the
+## KEY STAGE (shown as STAGE 1); 1 is the old first stage (THE BOARD, shown as STAGE 2), 2 THE HEAP,
+## 3 THE KERNEL. Content keeps its stage numbers; only the shown number is one more (shown_stage).
+static var next_stage_no := 0
 ## M84: a test or a tool sets the run's difficulty (-1: `-- --difficulty=easy|normal`, else EASY; a
 ## real boot asks with the DifficultyPick instead, on the last choice).
 static var next_difficulty := -1
@@ -108,7 +112,7 @@ var _pick_take := Callable()
 ## lock (msec: not takeable before)}], and their views in the room shown now.
 const TERMINAL_ROOM := -1
 const DROP_LOCK_MS := 600
-var stage_no := 1
+var stage_no := 0                      ## M85: 0 the KEY STAGE, then 1-3 (shown_stage: STAGE 1-4)
 var sound: Sound                       ## M72
 var ears: CardSound
 var dropped: Array[Dictionary] = []
@@ -203,6 +207,15 @@ var combos_fired := 0
 var floor_items := {}
 ## M84 (Normal): the fraction of a bit a crowded room's kills still owe (shared_bits).
 var bits_carry := 0.0
+## M85 (the KEY STAGE): stage keys picked up and dropped this stage; upgrade chips dropped on a bay.
+var keys := 0
+var keys_dropped := 0
+var upgrade_drops := 0
+
+
+## M85: the stage number the player sees for stage `n` (the KEY STAGE 0 is STAGE 1).
+static func shown_stage(n: int) -> int:
+	return n + 1
 
 
 func _ready() -> void:
@@ -394,7 +407,7 @@ func _build(seed_n: int) -> void:
 	EventBus.projectile_hit_wall.connect(_on_shot_hit_wall)
 	EventBus.explosion.connect(_on_explosion)
 
-	stage = StageGen.generate(RunState.director_rng)
+	stage = StageGen.generate(RunState.director_rng, -1, stage_no)   # M85: stage 0, the KEY STAGE
 	current = stage.start
 
 	player = PLAYER_SCENE.instantiate()
@@ -525,6 +538,8 @@ func _build(seed_n: int) -> void:
 	_ui.add_child(_end)
 	prewarm()
 	enter_room(current, "")
+	if stage.keys_needed > 0:
+		perch.say("TWO EPIC BUGS HOLD THE ARMORY KEYS.")
 	ears = CardSound.new()
 	ears.name = "Ears"
 	ears.game = self
@@ -644,9 +659,20 @@ func _doors(r: StageRoom) -> void:
 	var gate := stage.gate()
 	if gate.size() == 2 and int(gate[0]) == r.index and not stage.boss_open:
 		room_view.set_door(gate[1], "boss")
+	# M85: the KEY STAGE's armory door: shut until both stage keys open it; its plate counts them.
+	room_view.key_sign = {}
+	if key_door(r) != "":
+		room_view.key_sign = {r.exit_side: [keys, stage.keys_needed]}
+		if not stage.keys_open:
+			room_view.set_door(r.exit_side, "boss")
 	if r.kind == StageRoom.BOSS and not r.cleared:
 		for side: String in r.sides():
 			room_view.set_door(side, "locked")
+
+
+## M85: the side of room `r` that is the KEY STAGE's armory door ("" none).
+func key_door(r: StageRoom) -> String:
+	return r.exit_side if stage != null and stage.keys_needed > 0 and r.exit_side != "" else ""
 
 
 ## Enemies of this room still alive or on their way in.
@@ -686,7 +712,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			perch.on_room_cleared()
 			var secs := (Engine.get_physics_frames() - _spawned_frame) / 60.0
-			_show_offer(offers.room_cleared(card, room_hits, secs, RunState.pick_rng))
+			_show_offer(offers.room_cleared(card, room_hits, secs, RunState.pick_rng, stage_no))   # M85: may be an UPGRADE chip
 	for action: StringName in [&"open_pack", &"reload", &"interact", FUSE]:
 		if Input.is_action_just_pressed(action) and not (action == &"interact" and Engine.get_physics_frames() <= _route_frame + 1):
 			press(action)
@@ -725,6 +751,8 @@ func _process(delta: float) -> void:
 		_veil.color.a = _swap_left / maxf(Tuning.card_door_swap, 0.001)
 	hud.bits = bits
 	hud.key = key == &"held"
+	hud.keys = keys
+	hud.keys_needed = stage.keys_needed if stage != null else 0
 	var now_msec := Time.get_ticks_msec()
 	if _last_msec >= 0 and ended == &"" and not get_tree().paused:
 		play_msec += now_msec - _last_msec
@@ -767,7 +795,7 @@ func _process(delta: float) -> void:
 		if full and not offer_view.full:
 			perch.say(CardOffers.FULL, KitArt.BLOB_THINKING)   # M74f: from the ledge
 		offer_view.full = full
-	tower.preview = String(offer["id"]) if offer_near() else ""
+	tower.preview = String(offer["id"]) if offer_near() and not CardOffers.is_upgrade(offer) else ""
 	var fusion := card.module("fusion")   # M77: the FUSE prompt between the weapon cards
 	tower.fuse_ready = fusion != null and bool(fusion.call(&"ready"))
 	tower.fuse_result = String(fusion.call(&"result")) if tower.fuse_ready else ""
@@ -1245,6 +1273,9 @@ func _on_seated(index: int, id: String) -> void:
 ## The offer is taken: into a free bay, or the swap on a full card. False without an offer.
 func take_offer() -> bool:
 	if offer.is_empty() or panels.mode != &"":
+		return false
+	if CardOffers.is_upgrade(offer):
+		perch.say("DRAG IT ONTO A MODULE.", KitArt.BLOB_THINKING)   # M85: the chip needs a target
 		return false
 	var id := String(offer["id"])
 	if card.has(id):
@@ -1837,6 +1868,8 @@ func _dress(entity: Node) -> void:
 			actor.look = "heart" if StringName(entity.get(&"pickup_kind")) == &"heal" else "bit"
 			if actor.look == "bit" and StringName(entity.get(&"weapon_id")) == KEY:
 				actor.look = "keycard"
+			elif actor.look == "bit" and StringName(entity.get(&"weapon_id")) == STAGE_KEY:
+				actor.look = KitStage.STAGE_KEY   # M85
 			elif actor.look == "bit" and StringName(entity.get(&"weapon_id")) != BIT:
 				actor.look = "xp"   # a Level-up gem
 			actor.ground = 6.0
@@ -1889,7 +1922,12 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 		# M76: a stage can hold two elites (the Path module deals one): the first one down drops
 		# the key card, the other one a bigger ring of bits instead.
 		var ring := Tuning.card_elite_bits
-		if key == &"none":
+		if stage.keys_needed > 0:
+			# M85: the KEY STAGE: each epic drops a stage key where it fell (no key card here).
+			keys_dropped += 1
+			_drop_stage_key(_clamp(at, inside.grow(-24.0)))
+			perch.say("A KEY! %d OF %d." % [mini(keys_dropped, stage.keys_needed), stage.keys_needed], KitArt.BLOB_SURPRISED)
+		elif key == &"none":
 			key = &"floor"
 			key_room = current
 			key_spot = _clamp(at, inside.grow(-24.0))
@@ -2019,6 +2057,15 @@ func _drop_key(at: Vector2) -> void:
 	RunState.spawn(PICKUP_SCENE, at, {&"pickup_kind": &"gem", &"serial": _serial, &"weapon_id": KEY})
 
 
+## M85: a stage key on the floor (a gem that never expires; the room's floor memory keeps it if the
+## player walks out first, as it keeps bits).
+func _drop_stage_key(at: Vector2) -> void:
+	_serial += 1
+	var p := RunState.spawn(PICKUP_SCENE, at, {&"pickup_kind": &"gem", &"serial": _serial, &"weapon_id": STAGE_KEY})
+	if p != null:
+		p.set_meta(&"card_room", [stage_no, current])
+
+
 # --- M71c: the stage's ends ------------------------------------------------------------------
 
 ## The player pushes at a shut door. The boss door with the key card held: it takes the card and
@@ -2028,6 +2075,17 @@ func try_door(side: String) -> bool:
 	var gate := stage.gate()
 	var now := Time.get_ticks_msec()
 	var is_gate := gate.size() == 2 and int(gate[0]) == r.index and String(gate[1]) == side and not stage.boss_open
+	# M85: the KEY STAGE's armory door takes both stage keys and slides open.
+	var is_keys := key_door(r) == side and not stage.keys_open
+	if is_keys and keys >= stage.keys_needed:
+		stage.keys_open = true
+		room_view.set_door(side, "open", true)
+		_door_hold = 0 if SaveGame.reduce_flashing() else now + RoomView.OPEN_MS
+		hud.pop_key()
+		perch.say("OPEN. THE ARMORY'S THROUGH THERE.", KitArt.BLOB_HAPPY)
+		if not SaveGame.reduce_flashing():
+			KitFx.play(world, "fx_glint", StageRoom.door_gap(side).get_center(), 12.0)
+		return true
 	if is_gate and key == &"held":
 		key = &"used"
 		stage.boss_open = true
@@ -2046,6 +2104,9 @@ func try_door(side: String) -> bool:
 	if is_gate:
 		hud.want_key()
 		perch.say("LOCKED. FIND THE KEY CARD.")
+	elif is_keys:
+		hud.want_key()
+		perch.say("LOCKED. KEYS %d/%d." % [keys, stage.keys_needed])
 	return false
 
 
@@ -2287,6 +2348,8 @@ func next_stage() -> void:
 	stage_no += 1
 	stage = StageGen.generate(RunState.director_rng, -1, stage_no)   # M79a: stage 2 is THE HEAP
 	key = &"none"
+	keys = 0
+	keys_dropped = 0
 	key_spot = Vector2.ZERO
 	key_room = -1
 	trail = []
@@ -2320,7 +2383,7 @@ func next_stage() -> void:
 	player.velocity = Vector2.ZERO
 	prewarm()
 	enter_room(current, "")
-	perch.say("STAGE %d. STAY SHARP." % stage_no)
+	perch.say("STAGE %d. STAY SHARP." % shown_stage(stage_no))
 
 
 # --- M74: states, luck, levels, bullet-mod cards ------------------------------------------------
@@ -3077,6 +3140,15 @@ func _on_pickup(what: StringName, id: StringName) -> void:
 		perch.say("NOW THE BIG DOOR.", KitArt.BLOB_HAPPY)
 		if is_instance_valid(player) and not SaveGame.reduce_flashing():
 			KitFx.play(world, "fx_glint", player.global_position + Vector2(0, -40), 12.0)
+	elif what == &"gem" and id == STAGE_KEY:
+		# M85: a stage key: the HUD's count goes up (a pop); both: the armory door can open.
+		keys += 1
+		hud.pop_key()
+		if room_view.key_sign.size() == 1:
+			room_view.key_sign[room_view.key_sign.keys()[0]] = [keys, stage.keys_needed]
+		perch.say("BOTH KEYS. TO THE ARMORY DOOR!" if keys >= stage.keys_needed else "ONE KEY. ONE MORE EPIC.", KitArt.BLOB_HAPPY)
+		if is_instance_valid(player) and not SaveGame.reduce_flashing():
+			KitFx.play(world, "fx_glint", player.global_position + Vector2(0, -40), 12.0)
 	elif what == &"heal":
 		(Component.find(player, Health) as Health).heal(1.0)
 
@@ -3313,9 +3385,10 @@ var offer_drops := 0
 ## True when the offered chip can be dragged onto a bay: an offer in the room (not the armory's
 ## socket), a full card (else E slots it into the free bay), nothing open, no enemy alive, the
 ## tower at rest.
+## M85: an UPGRADE chip is always dragged (onto the module it upgrades), the card full or not.
 func can_drop_offer() -> bool:
-	return not offer.is_empty() and String(offer.get("flavour", "")) != "terminal" and card.full() and panels.mode == &"" \
-			and can_rearrange() and not tower.busy()
+	return not offer.is_empty() and String(offer.get("flavour", "")) != "terminal" and (card.full() or CardOffers.is_upgrade(offer)) \
+			and panels.mode == &"" and can_rearrange() and not tower.busy()
 
 
 ## Where the offered chip can be taken with the mouse (art px of the frame).
@@ -3348,6 +3421,14 @@ func _offer_view() -> void:
 	var at := (ui - (offer_held["grab"] as Vector2)).round() + Vector2(0, -1)
 	offer_held["chip"] = at
 	tower.lift = {"bay": -1, "offer": true, "at": at, "shown": false}
+	if CardOffers.is_upgrade(offer):
+		# M85: an upgrade replaces nothing and breaks no link: no red edge, no preview.
+		tower.replace_bay = -1
+		tower.hint = {}
+		tower.hint_names = {}
+		offer_view.modulate.a = 0.35
+		terminal.top.queue_redraw()
+		return
 	tower.replace_bay = over
 	tower.hint = CardCombos.preview_replace(card.ids(), over, String(offer["id"])) if over >= 0 else {}
 	tower.hint_names = CardCombos.preview_names(card.ids(), CardCombos.replaced(card.ids(), over, String(offer["id"]))) if over >= 0 else {}
@@ -3363,10 +3444,33 @@ func drop_offer(ui: Vector2) -> bool:
 	var from: Vector2 = offer_held.get("chip", chip_at())
 	_clear_offer_held()
 	var bay := _swap_bay(ui)
+	if CardOffers.is_upgrade(offer):
+		return bay >= 0 and can_drop_offer() and use_upgrade(bay)   # M85: anywhere else it goes back
 	if bay < 0 or card.at(bay) == null or not can_drop_offer():
 		return false
 	offer_drops += 1
 	return _swap_offer(bay, from)
+
+
+## M85: the UPGRADE chip dropped on bay `bay`: its module goes one state up (upgrade_bay: the bay's
+## state flash, the mascot names the state) and the offer is used. An empty bay or an overclocked
+## module refuses it (the F2 aid's cue: the refusal sound and a line); the chip stays in the room.
+## True when it took.
+func use_upgrade(bay: int) -> bool:
+	var m := card.at(bay) if bay >= 0 and bay < card.size() else null
+	if m == null or m.state >= CardModule.OVERCLOCKED:
+		sound.play(&"fountain_no")
+		perch.say("%s IS MAXED." % m.title.to_upper() if m != null else "AN EMPTY BAY. PICK A MODULE.", KitArt.BLOB_THINKING)
+		return false
+	upgrade_bay(bay)
+	upgrade_drops += 1
+	_show_offer({})
+	return true
+
+
+## M85: the mascot offers an UPGRADE chip now (tests, tools; the run's own come from CardOffers).
+func offer_upgrade() -> void:
+	_show_offer({"id": CardOffers.UPGRADE, "flavour": CardOffers.UPGRADE, "line": CardOffers.UPGRADE_LINE})
 
 
 func _clear_offer_held() -> void:
@@ -3386,7 +3490,11 @@ func _draw_offer_held(node: Node2D) -> void:
 		return
 	var id := String(offer["id"])
 	var st := int(offer.get("state", 0))
-	var chip := KitArt.tex_of("dragchip|%s|%d" % [id, st], func() -> KitBuf: return KitCard.chip(id, CardModules.tag_of(id), st).outlined(KitArt.ink()))
+	var chip: Texture2D
+	if CardOffers.is_upgrade(offer):
+		chip = KitArt.tex_of("dragchip|@upgrade", func() -> KitBuf: return KitCard.upgrade_chip().outlined(KitArt.ink()))   # M85
+	else:
+		chip = KitArt.tex_of("dragchip|%s|%d" % [id, st], func() -> KitBuf: return KitCard.chip(id, CardModules.tag_of(id), st).outlined(KitArt.ink()))
 	var at: Vector2 = (offer_held["chip"] as Vector2) - Vector2(room_at) - Vector2(1, 1)
 	node.draw_texture(chip, at + Vector2(1, 1), KitArt.ink())
 	node.draw_texture(chip, at)

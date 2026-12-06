@@ -126,7 +126,7 @@ func _process(delta: float) -> void:
 	var key := "%s|%d|%d|%d|%d|%d" % [look, _frame, int(_flash > 0.0), int(_flip), int(_dash_ready() * 44.0), int(gold) + 2 * int(ghost)]
 	if mode == &"enemy" and body.get(&"kit_badge") != null:
 		key += "|" + String(body.get(&"kit_badge"))   # M79a: a badge over its head
-	if key != _key or mode == &"player" or glitch > 0.0 or bar or look == "keycard":
+	if key != _key or mode == &"player" or glitch > 0.0 or bar or look == "keycard" or look == KitStage.STAGE_KEY:
 		_key = key
 		queue_redraw()
 		if _shadow != null:
@@ -292,8 +292,9 @@ func _draw() -> void:
 			var filled := clampi(roundi(h.hp_ratio * 44.0), 0, 44)
 			var bt := KitArt.tex_of("smallbar|%d" % filled, func() -> KitBuf: return KitStage.small_bar(filled))
 			draw_texture_rect(bt, Rect2(Vector2(-roundf(bt.get_width() * PX / 2.0), ground + 2.0 * PX), bt.get_size() * PX), false)
-	if look == "keycard":
+	if look == "keycard" or look == KitStage.STAGE_KEY:
 		# The key card on the floor: gold brackets around it, a glint now and then. No halo.
+		# M85: the KEY STAGE's key too.
 		var br := KitArt.tex_of("keybrackets", func() -> KitBuf: return KitStage.key_brackets())
 		var bs := br.get_size() * PX
 		draw_texture_rect(br, Rect2(Vector2(-roundf(bs.x / 2.0), at.y - 4.0 * PX), bs), false)

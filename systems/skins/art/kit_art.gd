@@ -46,7 +46,7 @@ const FRAMES := {
 	"fx_muzzle": 3, "fx_spark": 3, "fx_poof": 2, "fx_casing": 2, "fx_tell": 1,
 	# M71c (KitStage): the elite, the boss and its cracked phase-2 body, the key card, the
 	# restore station (frame 2: used), the terminal's cabinet, the glint.
-	"elite": 3, "boss": 3, "boss2": 3, "keycard": 1, "station": 3, "terminal": 2, "fx_glint": 3,
+	"elite": 3, "boss": 3, "boss2": 3, "keycard": 1, "stagekey": 1, "station": 3, "terminal": 2, "fx_glint": 3,
 	# M73 (KitMods): the data cache (closed, open), a loot crate (whole, hit), the champion's crown.
 	"cache": 2, "loot_crate": 2, "crown": 1,
 }

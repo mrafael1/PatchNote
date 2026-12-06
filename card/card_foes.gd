@@ -22,10 +22,10 @@ const PLUG_LAYER := 1 << 5
 ## M84 (PLAN 0.18, Normal): a common enemy of a crowded room carries its share of the room's bits
 ## (a float, base commons / all commons); CardGame pays per_kill times it, the fractions carried.
 const SHARE := &"card_bits_share"
-## M84: where a crowd's extra stands: the first free tile of these beside the common it copies
-## (Swarm's NEAR, so the two read alike).
-const NEAR: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1),
-	Vector2i(1, -1), Vector2i(-1, -1), Vector2i(2, 0), Vector2i(0, 2), Vector2i(-2, 0), Vector2i(0, -2)]
+## M85 (owner playtest of M84: the extras beside their originals read as cloned pairs): a crowd's
+## extra is spread over the room (spread_spot), no longer on the first free tile beside its original.
+## No tile closer than this (euclidean, in tiles) to a door's front: the player comes in there.
+const DOOR_CLEAR := 6.0
 
 
 ## M84: how many enemies `mult` adds to `n` commons (rounded half away from zero; 0 when mult <= 1).
@@ -36,33 +36,91 @@ static func extra_for(n: int, mult: float) -> int:
 ## M84 (Normal): the extra spawns a fight room gets on top of its own, [[id, col, row]], for the
 ## difficulty's RunState.rules.enemy_count_mult. Each copies one of the room's common enemies
 ## (CardFoes.IDS: never an elite, a boss or a stage 2-3 kind with its own placement rules), in
-## spawn order, on the first free floor tile beside it. No draw: the same room gives the same
-## extras. [] on Easy (mult 1.0), in a cleared room and in the boss's.
+## spawn order. M85: it stands on the floor tile spread_spot gives (away from the doors, from its
+## original and from every other enemy). No draw: the same room gives the same extras. [] on Easy
+## (mult 1.0), in a cleared room and in the boss's.
 static func crowd(room: StageRoom, mult: float) -> Array:
 	var out: Array = []
 	if mult <= 1.0 or room == null or room.cleared or room.kind == StageRoom.BOSS:
 		return out
 	var commons: Array = []
-	var taken := {}
+	var taken: Array[Vector2i] = []
 	for s: Array in room.spawns:
-		taken[Vector2i(int(s[1]), int(s[2]))] = true
+		taken.append(Vector2i(int(s[1]), int(s[2])))
 		if String(s[0]) in IDS:
 			commons.append(s)
 	if not room.loose.is_empty():
-		taken[Vector2i(int(room.loose.get("col", -1)), int(room.loose.get("row", -1)))] = true
+		taken.append(Vector2i(int(room.loose.get("col", -1)), int(room.loose.get("row", -1))))
 	if commons.is_empty():
 		return out
 	for i in extra_for(commons.size(), mult):
 		var src: Array = commons[i % commons.size()]
-		var at := Vector2i(int(src[1]), int(src[2]))
-		for off in NEAR:
-			var c := at + off
-			if taken.has(c) or not _floor(room, c):
-				continue
-			taken[c] = true
-			out.append([String(src[0]), c.x, c.y])
-			break
+		var c := spread_spot(room, Vector2i(int(src[1]), int(src[2])), taken)
+		if c.x < 0:
+			continue
+		taken.append(c)
+		out.append([String(src[0]), c.x, c.y])
 	return out
+
+
+## M85: where the extra copying the enemy at `from` stands (tiles; (-1, -1): no room left). Every
+## floor tile where stage 1's own spawns may stand (off the blocks and their rim, DOOR_CLEAR from
+## every door's front, the player's way in) is scored by its gap: its Manhattan distance to the
+## nearest enemy already placed (`taken`), capped at Tuning.card_crowd_gap. The highest gap wins,
+## then the tile nearest `from` (the extra keeps to its original's part of the room), then the
+## first in reading order. Never a tile touching another enemy (a diagonal neighbour included).
+## No draw.
+static func spread_spot(room: StageRoom, from: Vector2i, taken: Array[Vector2i]) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var best_gap := -1
+	var best_d := 1 << 20
+	var cap := maxi(2, Tuning.card_crowd_gap)
+	var fronts := door_fronts(room)
+	for row in range(4, StageRoom.rows - 3):
+		for col in range(3, StageRoom.cols - 3):
+			var c := Vector2i(col, row)
+			if not _open(room, c, fronts):
+				continue
+			var gap := cap
+			var touching := false
+			for t in taken:
+				gap = mini(gap, absi(t.x - c.x) + absi(t.y - c.y))
+				if absi(t.x - c.x) <= 1 and absi(t.y - c.y) <= 1:
+					touching = true
+					break
+			if touching:
+				continue
+			var d := absi(from.x - c.x) + absi(from.y - c.y)
+			if gap > best_gap or (gap == best_gap and d < best_d):
+				best = c
+				best_gap = gap
+				best_d = d
+	return best
+
+
+## M85: the tile in front of each of the room's doors (the boss room's and the key stage's way out
+## too): where the player stands as they come in.
+static func door_fronts(room: StageRoom) -> Array[Vector2i]:
+	var all := {"n": Vector2i(StageRoom.door_col(), 2), "s": Vector2i(StageRoom.door_col(), StageRoom.rows - 2),
+		"w": Vector2i(1, StageRoom.door_row()), "e": Vector2i(StageRoom.cols - 2, StageRoom.door_row())}
+	var out: Array[Vector2i] = []
+	for side: String in room.sides():
+		out.append(all[side])
+	return out
+
+
+## M85: a tile an extra may stand on: on the floor, off every block and its one-tile rim, clear of
+## the doors.
+static func _open(room: StageRoom, c: Vector2i, fronts: Array[Vector2i]) -> bool:
+	if not _floor(room, c):
+		return false
+	for b: Array in room.blocks:
+		if Rect2i(int(b[0]) - 1, int(b[1]) - 1, int(b[2]) + 2, int(b[3]) + 2).has_point(c):
+			return false
+	for f in fronts:
+		if Vector2(c - f).length() < DOOR_CLEAR:
+			return false
+	return true
 
 
 ## M84: the bits share of a common enemy in a room whose `commons` get `extras` more (1.0: none).

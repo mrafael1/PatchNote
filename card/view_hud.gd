@@ -20,6 +20,10 @@ var bits := 0
 ## locked door was tried, pops when the card lands in it), the boss's bar at the top of the view
 ## (`boss_frac` < 0: no bar), the hearts filling one by one at the restore station.
 var key := false
+## M85: the KEY STAGE: stage keys held and the keys its armory door wants (0: not a key stage; the
+## key-card slot shows the count instead, "0/2", "1/2", "2/2").
+var keys := 0
+var keys_needed := 0
 ## M74f: the Crates buffs running now, on the hearts row (M77d review: right of the north door, in
 ## the band over the wall; under the hearts their plate ran over the wall's trim and lamp):
 ## [[kind, seconds left, 0..1 left]].
@@ -152,7 +156,12 @@ func _draw() -> void:
 	var pop := 0
 	if not calm and now - _key_pop < 240:
 		pop = -2 if now - _key_pop < 80 else (1 if now - _key_pop < 160 else 0)
-	draw_texture(KitArt.tex_of("keyslot|%d|%d" % [int(held), int(want)], func() -> KitBuf: return KitStage.key_slot(held, want)), Vector2(key_at()) + Vector2(0, pop))
+	if keys_needed > 0:
+		var kh := keys
+		var need := keys_needed
+		draw_texture(KitArt.tex_of("keycount|%d|%d|%d" % [kh, need, int(want)], func() -> KitBuf: return KitStage.key_count(kh, need, want)), Vector2(key_at()) + Vector2(0, pop))
+	else:
+		draw_texture(KitArt.tex_of("keyslot|%d|%d" % [int(held), int(want)], func() -> KitBuf: return KitStage.key_slot(held, want)), Vector2(key_at()) + Vector2(0, pop))
 	if not calm and now - _key_pop < 300:
 		var gf := mini(2, int((now - _key_pop) / 100.0))
 		draw_texture(KitArt.tex("fx_glint", gf), Vector2(key_at()) + Vector2(12, -2))

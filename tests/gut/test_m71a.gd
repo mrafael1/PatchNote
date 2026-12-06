@@ -30,6 +30,7 @@ func _rng(seed_n: int) -> RandomNumberGenerator:
 
 func _boot(seed_n := 7) -> void:
 	CardGame.next_seed = seed_n
+	CardGame.next_stage_no = maxi(1, CardGame.next_stage_no)   # M85: stage 1, the old first stage, unless a later one is asked (the run starts at the KEY STAGE, 0)
 	game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
 	add_child(game)
 	await wait_physics_frames(3)

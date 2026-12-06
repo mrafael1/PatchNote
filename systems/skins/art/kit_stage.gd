@@ -15,7 +15,10 @@ extends RefCounted
 ## from this file (test_mutations keeps the id of the old `elite` mutation out of game code;
 ## this is the kit's art id, like the Pixel look's).
 const ELITE := "elite"
-const NAMES: Array[String] = ["elite", "boss", "boss2", "keycard", "station", "terminal", "fx_glint"]
+## M85: the KEY STAGE's key (an epic drops one; the armory door wants two): a gold key with a cyan
+## stud, so it never reads as the boss's key card.
+const STAGE_KEY := "stagekey"
+const NAMES: Array[String] = ["elite", "boss", "boss2", "keycard", "station", "terminal", "fx_glint", STAGE_KEY]
 const POOL := Color(0.059, 0.29, 0.314)          ## the fountain's deep water (#0f4a50)
 const FLOOR_MOOD := Color(0.725, 0.706, 0.902)   ## the elite room's floor, multiplied (#b9b4e6)
 const ARENA_MOOD := Color(0.643, 0.604, 0.847)   ## the boss arena's (#a49ad8)
@@ -38,6 +41,9 @@ static func draw(name: String, f: int) -> KitBuf:
 		"keycard":
 			return KitArt._g([".5555555555.", "544444444443", "5k4wwww4sss3", "54444444srs3", "54wwww44sss3", "544444444443",
 				".3333333333."], ["gold", "gold", "gold", "mint"])
+		STAGE_KEY:
+			return KitArt._g([".444.........", "4w554........", "45.5444444445", "45.53333333ab", "45554...3.3..", ".333....2.2.."],
+				["gold", "cyan"])
 		"station":
 			return station(f)
 		"terminal":
@@ -534,6 +540,55 @@ static func small_bar(filled: int) -> KitBuf:
 
 
 ## The gold brackets around the key card on the floor (20 x 15).
+## M85: a small stage key for the HUD and the door's plate (7 x 3): gold when `lit`, a dim
+## outline when not held yet.
+static func mini_key(g: KitBuf, x: int, y: int, lit: bool) -> void:
+	var rows := [".44....", "4.44444", ".44.4.4"]
+	var hi := KitArt.c("gold", 4) if lit else KitArt.c("ink", 4)
+	var lo := KitArt.c("gold", 2) if lit else KitArt.c("ink", 3)
+	for j in rows.size():
+		for i in String(rows[j]).length():
+			if String(rows[j])[i] == "4":
+				g.put(x + i, y + j, hi if j < 2 else lo)
+
+
+## M85: the KEY STAGE's key count where the key-card slot stands (the HUD): an ink box with one
+## small key per key the door wants (gold once held), then "have/need". `want`: the door was just
+## tried without them (the box's rim goes gold, as the key-card slot's does).
+static func key_count(have: int, need: int, want: bool) -> KitBuf:
+	var label := "%d/%d" % [mini(have, need), need]
+	var w := 3 + need * 9 + KitArt.text_width(label) + 2
+	var g := KitBuf.new(w, 11)
+	g.rect(0, 0, w, 11, KitArt.ink())
+	if want:
+		g.rect(1, 0, w - 2, 1, KitArt.c("gold", 3)).rect(1, 10, w - 2, 1, KitArt.c("gold", 3))
+	for i in need:
+		mini_key(g, 2 + i * 9, 4, i < have)
+	KitArt.text(g, label, 3 + need * 9, 2, KitArt.c("gold", 4) if have >= need else KitArt.c("bone", 4))
+	return g
+
+
+## M85: the plate on the floor in front of the KEY STAGE's armory door: a plum panel with a gold
+## rim, "KEYS" and one small key per key wanted (gold once held), then "have/need"; `open`: the door
+## took them (the count turns mint).
+static func key_plate(have: int, need: int, open: bool) -> KitBuf:
+	var label := "%d/%d" % [mini(have, need), need]
+	var w := 6 + KitArt.text_width("KEYS") + 2 + need * 9 + KitArt.text_width(label) + 4
+	var g := KitBuf.new(w + 1, 14)
+	g.tint(1, 1, w, 13, KitArt.SHADE)
+	g.rect(1, 0, w - 2, 13, KitArt.ink()).rect(0, 1, w, 11, KitArt.ink())
+	g.rect(1, 1, w - 2, 11, KitArt.c("gold", 2)).rect(2, 2, w - 4, 9, KitArt.c("ink", 1))
+	var x := 5
+	KitArt.text(g, "KEYS", x, 3, KitArt.c("bone", 3))
+	x += KitArt.text_width("KEYS") + 2
+	for i in need:
+		mini_key(g, x + i * 9, 5, i < have)
+	x += need * 9
+	var col := KitArt.c("mint", 4) if open else (KitArt.c("gold", 4) if have >= need else KitArt.c("bone", 4))
+	KitArt.text(g, label, x, 3, col)
+	return g
+
+
 static func key_brackets() -> KitBuf:
 	var g := KitBuf.new(22, 17)
 	var c := KitArt.c("gold", 3)

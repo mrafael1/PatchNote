@@ -301,7 +301,8 @@ var card_room_grace := 0.7           # seconds no enemy hurts after a room is en
 var card_bits_per_kill := 2          # bits an enemy drops
 # M84 (PLAN 0.18, the friends playtest): the NORMAL difficulty, a set of multipliers on WorldRules
 # (Difficulty.apply; EASY is the identity: the game as it was). Bosses read none of them.
-var card_normal_enemies := 1.5       # ...a fight room's common enemies times this (the owner hesitates between 1.5 and 2)
+var card_normal_enemies := 2.0       # ...a fight room's common enemies times this (M85, owner 2026-12-06: x2; M84 had 1.5)
+var card_crowd_gap := 5              # M85: a crowd's extra stands at least this many tiles (Manhattan) from every other enemy, where the room has the space
 var card_normal_cooldown := 0.8      # ...enemy attack / fire cooldowns times this (about -20%)
 var card_normal_pause := 0.8         # ...enemy aim / wind-up pauses times this
 var card_normal_speed := 1.1         # ...enemy move speed times this (about +10%)
@@ -311,6 +312,7 @@ var card_door_swap := 0.32           # seconds a room transition takes (real tim
 var card_slots := 4
 var card_offer_first := 1            # an offer after this many cleared rooms...
 var card_offer_every := 2            # ...then after every this many more
+var card_upgrade_offer_chance := 0.25  # M85: from stage 2 on (shown), an offer after the stage's first upgrade is an UPGRADE chip this often (pick_rng)
 var card_offer_reach := 2.0 * TILE   # how close the player stands to take it
 var card_hits_reactive := 2          # hits taken in a room that make the offer "see attacks coming"
 var card_slow_clear_s := 25.0        # a clear slower than this makes the offer "more firepower"
@@ -353,7 +355,9 @@ var card_noon_s := 3.0                # HIGH NOON (Quick-draw touching Timer): a
 var card_noon_par_s := 1.0            # ...and each draw-shot kill adds this many seconds to the par
 var card_panic_packs := 1             # PANIC ROOM (Locked room touching Booster): packs the sealed room's cache adds to the Booster's stack
 # M73: the second batch of modules (all first guesses, untuned) and the stage chain.
-var card_stages := 3                 # stages in a run (M79a: stage 2 is THE HEAP; M81a: 3 is THE KERNEL)
+var card_stages := 3                 # the last stage's number (M79a: stage 2 is THE HEAP; M81a: 3 is THE KERNEL). M85: the run starts at
+                                     # stage 0, the KEY STAGE, so a run has card_stages + 1 stages, shown as STAGE 1-4
+var card_key_stage_keys := 2         # M85: the KEY STAGE's armory door needs this many stage keys (one per epic room)
 # M79a (v15 stages_design.md 3, owner 2026-12-04): stage 2, THE HEAP. First guesses, to tune by play.
 var card_stage_rooms: Array[int] = [9, 11, 13]   # rooms in stages 1, 2, 3 (owner: 9 / 11 / 13; stage 1 keeps card_rooms)
 var card_s2_enemies := 1.3           # a stage 2 fight room's enemies times this (a pair of racers counts 2)

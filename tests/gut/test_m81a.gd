@@ -53,7 +53,7 @@ func _tune(key: String, value: Variant) -> void:
 	Tuning.set(key, value)
 
 
-func _boot(seed_n := 7, stage_n := 0) -> void:
+func _boot(seed_n := 7, stage_n := 1) -> void:   # M85: stage 1, the old first stage
 	CardGame.next_seed = seed_n
 	CardGame.next_stage_no = stage_n
 	game = (load("res://card/card_game.tscn") as PackedScene).instantiate()

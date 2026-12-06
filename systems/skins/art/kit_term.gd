@@ -368,7 +368,9 @@ static func exit_door(o: Dictionary) -> KitBuf:
 	var h := DOOR.y
 	# The sign: a plum plate on two brackets, the next stage's name in gold.
 	var last := bool(o.get("last", false))
-	var label := "EXIT" if last else "STAGE %d" % (int(o.get("stage_no", 1)) + 1)
+	# M85: the stage past this armory, as the player sees it (stage n is shown as n + 1, so the next
+	# one, n + 1, as n + 2: the KEY STAGE's armory says STAGE 2).
+	var label := "EXIT" if last else "STAGE %d" % (int(o.get("stage_no", 1)) + 2)
 	var big := KitArt.text_width(label, true) <= bw - 8
 	KitArt.panel(g, 0, 0, bw, SIGN_H - 3, "plum")
 	g.rect(x + 8, SIGN_H - 3, 2, 3, k).rect(x + w - 10, SIGN_H - 3, 2, 3, k)

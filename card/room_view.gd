@@ -15,6 +15,9 @@ var biome := ""
 ## "boss". M71c: a door that is not open is a wall (the boss door until the key card, the boss
 ## room's doors while the boss lives); the game sets it with set_door.
 var door_kinds := {}
+## M85: the KEY STAGE's armory door: side -> [keys held, keys wanted]; its plate stands on the floor
+## in front of it ({}: none). The game sets it as the room is shown and as a key is picked up.
+var key_sign := {}
 const SHAKE_MS := 320        ## a locked door tried: it shakes this long
 const OPEN_MS := 480         ## the boss door slides away in this long
 const GLITCH_MS := 170       ## the room's tiles tear this long at a boss attack
@@ -411,6 +414,22 @@ func _draw() -> void:
 				var gm := KitArt.tex_of("grav_plate", func() -> KitBuf: return KitKernel.grav_plate())
 				var gat := sign_pos(side) + Vector2(21, 3) + sign_pop
 				draw_texture_rect(gm, Rect2(gat * PX, gm.get_size() * PX), false)
+	for side: String in key_sign:
+		var ks: Array = key_sign[side]
+		var have := int(ks[0])
+		var need := int(ks[1])
+		var open := door_kind(side) == "open"
+		var plate := KitArt.tex_of("keyplate|%d|%d|%d" % [have, need, int(open)], func() -> KitBuf: return KitStage.key_plate(have, need, open))
+		draw_texture_rect(plate, Rect2(key_plate_at(side, Vector2i(plate.get_size())) * PX, plate.get_size() * PX), false)
+
+
+## M85: where the armory door's key plate stands (art px, its top-left): on the floor, centred in
+## front of the door.
+func key_plate_at(side: String, plate: Vector2i) -> Vector2:
+	var f := door_front(side)
+	var dir: Vector2i = -Stage.DIRS[side]
+	var c := f + dir * (8 if dir.y != 0 else 14)
+	return Vector2(c.x - plate.x / 2, c.y - (0 if dir.y > 0 else plate.y))
 
 
 ## M71c: the door that just opened, its plate sliding into the wall over the open door.
