@@ -74,6 +74,8 @@ static var force_title := false
 ## M86: the next boot plays the tutorial (the start screen's TUTORIAL, PLAY on a new save, a death in
 ## the tutorial, `-- --tutorial`).
 static var next_tutorial := false
+## M88 (owner 2026-12-06): SPACE on the end screen boots the next scene on the start screen.
+static var next_title := false
 static var _tutorial_arg_used := false
 ## M87 (the friends build): the dev aids F1 (the next module) and F2 (a module one state up) answer in
 ## debug builds only (the editor, tests, tools); an exported release build ignores them. -1: the
@@ -163,6 +165,7 @@ var tutorial: CardTutorial             ## M86: the tutorial while this run is it
 var dummy: TargetDummy                 ## M84: the armory's target dummy while it is open (null: none)
 var controls: ControlsCard             ## M87: the controls card while it is up (null: none)
 var feedback: FeedbackPanel            ## M87: the end-of-run feedback panel while it is up (null: none)
+                                       ## M88: opened from the start screen's FEEDBACK button only
 var run_log := {}                      ## M87: the run's log line, waiting for the feedback ({}: none)
 var run_seed := 0                      ## M87: the run's seed (the log line)
 var rooms_entered := 0                 ## M87: rooms walked into, revisits included (the log line)
@@ -288,8 +291,9 @@ func _ready() -> void:
 	var real := not tool_run()
 	if real and not CardProfile.loaded:
 		CardProfile.load_profile()
-	var show_title := force_title or wants_title(args, real)
+	var show_title := force_title or (next_title and real) or wants_title(args, real)
 	force_title = false
+	next_title = false
 	RunState.difficulty = Difficulty.saved() if real and next_difficulty < 0 else maxi(0, next_difficulty)
 	next_difficulty = -1
 	# `-- --tutorial` plays it at the process's first boot only (its end reloads into the real run).
@@ -994,7 +998,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		debug_upgrade()   # M75b: the dev aid's twin: a slotted module one state up, now
 		return
 	if ended != &"":
-		if event.is_action_pressed(&"jump") or event.is_action_pressed(&"reload") \
+		# M88 (owner 2026-12-06): SPACE goes back to the start screen; Enter or R runs again.
+		if event.is_action_pressed(&"jump"):
+			to_title()
+		elif event.is_action_pressed(&"reload") \
 				or (event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_ENTER):
 			restart()
 		return
@@ -1106,6 +1113,8 @@ func _on_title(id: String) -> void:
 			title.set_level(level)
 		CardTitle.CONTROLS:
 			open_controls()
+		CardTitle.FEEDBACK:
+			open_feedback()
 		CardTitle.LOG:
 			CardRunLog.open_folder()
 			perch.say("THE LOG FOLDER. SEND CARD_RUNS.JSONL!", KitArt.BLOB_HAPPY)
@@ -1981,17 +1990,25 @@ func restart() -> void:
 	_reload()
 
 
+## M88: the start screen again (the end screen's SPACE): this scene, a new seed, the title over it.
+func to_title() -> void:
+	RunState.clear_pauses()
+	next_tutorial = false
+	next_title = true
+	_reload()
+
+
 func _finish(how: StringName) -> void:
 	if ended != &"":
 		return
 	ended = how
 	RunState.set_pause(END, true)
-	# M87: a logged run (a real boot, not the tutorial) asks three quick questions first; the line is
-	# written once they are sent or skipped. The end screen's summary follows.
+	# M87: a logged run (a real boot, not the tutorial) writes its line. M88 (owner 2026-12-06): no
+	# feedback panel after each death any more (the start screen's FEEDBACK button has it); the line is
+	# written at once with feedback "none".
 	if tutorial == null and not _logged and CardRunLog.on():
 		run_log = CardRunLog.record(self, "death" if how == &"crashed" else ("win" if shipped else "clean"))
-		open_feedback()
-		return
+		_write_log(null, "none")
 	_end.visible = true
 	_end.queue_redraw()
 
@@ -2003,13 +2020,14 @@ static func dev_keys() -> bool:
 	return OS.is_debug_build() if dev_keys_override < 0 else dev_keys_override == 1
 
 
-## The end-of-run feedback panel over the room (the end waits under it).
+## The feedback panel over the room. M88: opened from the start screen (it waits under it); its
+## answers go into their own "card_feedback" line (CardRunLog.feedback_line).
 func open_feedback() -> void:
 	if is_instance_valid(feedback):
 		return
 	feedback = FeedbackPanel.new()
 	feedback.name = "Feedback"
-	feedback.heading = "V1.0 SHIPPED" if shipped and ended == &"clean" else ("STAGE CLEAN" if ended == &"clean" else "CRASHED")
+	feedback.heading = ""
 	feedback.position = (Vector2(room_at) + (Vector2(StageRoom.art_size()) - Vector2(FeedbackPanel.W, FeedbackPanel.H)) / 2.0).round()
 	feedback.z_index = 52
 	feedback.done.connect(_on_feedback)
@@ -2017,16 +2035,15 @@ func open_feedback() -> void:
 	RunState.set_pause(FEEDBACK_PAUSE, true)
 
 
-## Sent or skipped: the line is written with the answers, then the end screen's summary.
+## Sent: a "card_feedback" line with the answers (skipped: nothing); back to the start screen.
 func _on_feedback(answers: Dictionary, skipped: bool) -> void:
-	_write_log(answers, "skipped" if skipped else "sent")
+	if not skipped:
+		CardRunLog.write(CardRunLog.feedback_line(answers))
 	if is_instance_valid(feedback):
 		feedback.queue_free()
 	feedback = null
 	RunState.set_pause(FEEDBACK_PAUSE, false)
 	perch.say("SKIPPED. NO WORRIES." if skipped else "NOTED. THANKS!", KitArt.BLOB_HAPPY)
-	_end.visible = true
-	_end.queue_redraw()
 
 
 ## Writes the run's waiting line once (`state`: "sent", "skipped", "none").
@@ -2080,7 +2097,7 @@ func end_rows() -> Array:
 	var secs := int(sum["seconds"])
 	var head: Array = ["ROOT PATCHED"] if shipped and ended == &"clean" else []
 	return head + ["ROOMS CLEANED %d" % int(sum["rooms"]), "BUGS REMOVED %d" % int(sum["kills"]), "BITS FOUND %d" % int(sum["bits"]),
-		"TIME %d:%02d" % [secs / 60, secs % 60], "MODULES %d" % (sum["modules"] as Array).size(), "", "PRESS SPACE TO RUN AGAIN"]
+		"TIME %d:%02d" % [secs / 60, secs % 60], "MODULES %d" % (sum["modules"] as Array).size(), "", "SPACE: TITLE SCREEN", "ENTER: RUN AGAIN"]
 
 
 func _draw_end() -> void:

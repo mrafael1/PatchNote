@@ -404,8 +404,8 @@ func test_the_start_screen_buttons() -> void:
 	add_child_autofree(t)
 	var got: Array[String] = []
 	t.chosen.connect(func(id: String) -> void: got.append(id))
-	assert_eq(CardTitle.IDS, [CardTitle.PLAY, CardTitle.TUTORIAL, CardTitle.CONTROLS, CardTitle.DIFFICULTY, CardTitle.LOG,
-			CardTitle.QUIT] as Array[String])   # M87: CONTROLS and OPEN LOG FOLDER
+	assert_eq(CardTitle.IDS, [CardTitle.PLAY, CardTitle.TUTORIAL, CardTitle.CONTROLS, CardTitle.DIFFICULTY, CardTitle.FEEDBACK, CardTitle.LOG,
+			CardTitle.QUIT] as Array[String])   # M87: CONTROLS and OPEN LOG FOLDER; M88: FEEDBACK
 	assert_eq(t.sel, 0, "PLAY first")
 	assert_eq(CardTitle.caption(CardTitle.DIFFICULTY, Difficulty.NORMAL), "DIFFICULTY: NORMAL")
 	var key := func(code: Key) -> InputEventKey:

@@ -90,15 +90,26 @@ static func generate(rng: RandomNumberGenerator, count := -1, stage_no := 1) -> 
 	return stage
 
 
-## M85 (PLAN 0.18, owner 2026-12-06): the KEY STAGE, the run's first: stage 1's look, three rooms
-## in a row (KEY_GRID): the start in the middle, an EPIC room on each side (the virus elite and
-## Tuning.card_elite_adds commons, StageRoom.ELITE). Each epic drops a stage key; the start room's
-## north wall holds the armory door (its exit_side), shut until Tuning.card_key_stage_keys keys are
-## held. No boss, no fountain. The rooms' dressing and spawns are drawn from `rng` as stage 1's are,
-## then the stream is wound back (its `state`): the stages after it draw exactly as they did before
-## the key stage existed.
-const KEY_GRID := Vector2i(3, 1)
+## M85 (PLAN 0.18, owner 2026-12-06): the KEY STAGE, the run's first: stage 1's look. Each epic
+## (the virus elite and Tuning.card_elite_adds commons, StageRoom.ELITE) drops a stage key; the start
+## room's north wall holds the armory door (its exit_side), shut until Tuning.card_key_stage_keys keys
+## are held. No boss, no fountain. The rooms' dressing and spawns are drawn from `rng` as stage 1's
+## are, then the stream is wound back (its `state`): the stages after it draw exactly as they did
+## before the key stage existed.
+## M88 (owner 2026-12-06, friends exe feedback): classic fight rooms too. Six rooms on KEY_GRID
+## (KEY_ROOMS): the start in the middle of the top row, a classic room on each side of it and one
+## south of it, an epic room at each end of the row behind its classic room.
+const KEY_GRID := Vector2i(5, 2)
 const KEY_EXIT := "n"
+## [cell, kind, the room it opens from (index), the side of that room]; index 0 is the start.
+const KEY_ROOMS := [
+	[Vector2i(2, 0), StageRoom.START, -1, ""],
+	[Vector2i(1, 0), StageRoom.NORMAL, 0, "w"],
+	[Vector2i(0, 0), StageRoom.ELITE, 1, "w"],
+	[Vector2i(3, 0), StageRoom.NORMAL, 0, "e"],
+	[Vector2i(4, 0), StageRoom.ELITE, 3, "e"],
+	[Vector2i(2, 1), StageRoom.NORMAL, 0, "s"],
+]
 
 
 static func key_stage(rng: RandomNumberGenerator) -> Stage:
@@ -107,23 +118,17 @@ static func key_stage(rng: RandomNumberGenerator) -> Stage:
 	stage.grid = KEY_GRID
 	stage.stage_no = 0
 	stage.keys_needed = Tuning.card_key_stage_keys
-	for i in 3:
+	for i in KEY_ROOMS.size():
+		var q: Array = KEY_ROOMS[i]
 		var r := StageRoom.new()
 		r.index = i
 		r.stage_no = 0
+		r.cell = q[0]
+		r.kind = q[1]
 		stage.rooms.append(r)
-	var start := stage.rooms[0]
-	start.cell = Vector2i(1, 0)
-	start.kind = StageRoom.START
-	start.exit_side = KEY_EXIT
-	var west := stage.rooms[1]
-	west.cell = Vector2i(0, 0)
-	west.kind = StageRoom.ELITE
-	var east := stage.rooms[2]
-	east.cell = Vector2i(2, 0)
-	east.kind = StageRoom.ELITE
-	_link(stage, start, west, "w")
-	_link(stage, start, east, "e")
+		if int(q[2]) >= 0:
+			_link(stage, stage.rooms[int(q[2])], r, String(q[3]))
+	stage.rooms[0].exit_side = KEY_EXIT
 	_depths(stage)
 	stage.start = 0
 	stage.exit = 0

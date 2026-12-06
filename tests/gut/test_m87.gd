@@ -118,7 +118,7 @@ func _a_run() -> void:
 
 # --- the log line ---------------------------------------------------------------------------------
 
-func test_a_death_writes_one_line_with_every_field_after_a_skip() -> void:
+func test_a_death_writes_one_line_with_every_field() -> void:
 	CardRunLog.force = true
 	RunState.difficulty = Difficulty.NORMAL
 	CardGame.next_difficulty = Difficulty.NORMAL
@@ -126,12 +126,9 @@ func test_a_death_writes_one_line_with_every_field_after_a_skip() -> void:
 	await _boot()
 	_a_run()
 	game._on_player_died()
-	assert_true(is_instance_valid(game.feedback), "the feedback panel asks first")
-	assert_false(game._end.visible, "the summary waits under it")
-	assert_eq(_lines().size(), 0, "nothing written while it is up")
-	game._unhandled_input(_key(KEY_ESCAPE))
-	assert_null(game.feedback, "Esc skips")
-	assert_true(game._end.visible, "then the summary")
+	# M88 (owner 2026-12-06): no feedback panel after a death; the line is written at once.
+	assert_null(game.feedback, "no feedback panel after a death")
+	assert_true(game._end.visible, "the summary at once")
 	var lines := _lines()
 	assert_eq(lines.size(), 1, "one line")
 	var l := lines[0]
@@ -159,15 +156,15 @@ func test_a_death_writes_one_line_with_every_field_after_a_skip() -> void:
 	assert_eq(int(l.upgrades), 1)
 	assert_eq(l.upgrade_log, ["booster:1.0"])
 	assert_true(CardCombos.FISHING_BOT in (l.combos_end as Array), "the combo on the card at the end")
-	assert_null(l.feedback, "skipped: no answers")
-	assert_eq(l.feedback_state, "skipped")
+	assert_null(l.feedback, "no answers in a run line")
+	assert_eq(l.feedback_state, "none")
 	assert_ne(Telemetry.card_log_path, Telemetry.DEFAULT_PATH, "never runs.jsonl")
 
 
-func test_the_feedback_is_saved_into_the_line() -> void:
+func test_the_feedback_is_saved_into_its_own_line() -> void:
 	CardRunLog.force = true
 	await _boot()
-	game._on_player_died()
+	game.open_feedback()   # M88: the start screen's FEEDBACK button
 	var fb := game.feedback
 	assert_not_null(fb)
 	assert_gt(FeedbackPanel.art("CRASHED", 0, [-1, -1, -1, -1, 0], "").count(), 1000, "drawn")
@@ -190,11 +187,11 @@ func test_the_feedback_is_saved_into_the_line() -> void:
 	var lines := _lines()
 	assert_eq(lines.size(), 1)
 	var f: Dictionary = lines[0].feedback
+	assert_eq(lines[0].kind, "card_feedback")
 	assert_eq(int(f.fun), 4)
 	assert_eq(f.difficulty, "right")
 	assert_eq(f.again, "yes")
 	assert_eq(f.note, "MORE GUNS")
-	assert_eq(lines[0].feedback_state, "sent")
 	# The mouse: a fresh panel, a click on each row, then SEND.
 	var p := FeedbackPanel.new()
 	add_child_autofree(p)
@@ -217,8 +214,6 @@ func test_the_v1_win_and_a_window_closed_mid_run_are_logged() -> void:
 	await _boot()
 	game.shipped = true
 	game._finish(&"clean")
-	assert_eq(game.feedback.heading, "V1.0 SHIPPED")
-	game._unhandled_input(_key(KEY_ESCAPE))
 	assert_eq(_lines()[0].outcome, "win")
 	game.free()
 	game = null
@@ -231,7 +226,7 @@ func test_the_v1_win_and_a_window_closed_mid_run_are_logged() -> void:
 	assert_eq(lines[1].outcome, "quit")
 	assert_eq(lines[1].feedback_state, "none")
 	assert_ne(lines[0].run_id, lines[1].run_id, "one id per run")
-	# A death whose panel is never answered: written as it stands when the scene goes.
+	# A death: written once, at the death, not again when the scene goes.
 	await _boot()
 	game._on_player_died()
 	game.free()
@@ -267,7 +262,7 @@ func test_off_logs_nothing_and_the_real_path_is_refused() -> void:
 
 func test_the_controls_card_opens_from_the_start_screen_and_before_the_tutorial() -> void:
 	assert_eq(CardTitle.IDS, [CardTitle.PLAY, CardTitle.TUTORIAL, CardTitle.CONTROLS, CardTitle.DIFFICULTY,
-			CardTitle.LOG, CardTitle.QUIT] as Array[String])
+			CardTitle.FEEDBACK, CardTitle.LOG, CardTitle.QUIT] as Array[String])
 	assert_eq(CardTitle.caption(CardTitle.LOG, 0), "OPEN LOG FOLDER")
 	await _boot()
 	game.open_title()

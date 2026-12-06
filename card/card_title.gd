@@ -16,12 +16,13 @@ const DIFFICULTY := "difficulty"
 const QUIT := "quit"
 const CONTROLS := "controls"            ## M87
 const LOG := "log"                      ## M87
-const IDS: Array[String] = [PLAY, TUTORIAL, CONTROLS, DIFFICULTY, LOG, QUIT]
+const FEEDBACK := "feedback"            ## M88 (owner 2026-12-06): the feedback panel, here instead of after each death
+const IDS: Array[String] = [PLAY, TUTORIAL, CONTROLS, DIFFICULTY, FEEDBACK, LOG, QUIT]
 const W := 220
-const H := 220
+const H := 236
 const BTN := Vector2i(150, 21)
 const BTN_Y := 50
-const BTN_STEP := 26
+const BTN_STEP := 24
 const TITLE := "PATCH NOTES"
 const FOOT := "ARROWS + ENTER, OR CLICK."
 
@@ -60,6 +61,8 @@ static func caption(id: String, lvl: int) -> String:
 			return "CONTROLS"
 		LOG:
 			return "OPEN LOG FOLDER"
+		FEEDBACK:
+			return "FEEDBACK"
 	return "QUIT"
 
 
