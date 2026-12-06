@@ -42,6 +42,14 @@ const TABLE: Array = [
 	[HIGH_NOON, ["quick_draw", "timer"]],
 	[PANIC_ROOM, ["locked_room", "booster"]],
 ]
+## M83 (looks only): the module a combo fires from (combo_fired's source; the first one where two
+## can fire it). Its colour is the snap's frame lines and the hover tag's text.
+const SOURCE := {
+	BULLET_TIME: "slow_motion", HOT_LOOP: "time_reload", FISHING_BOT: "auto_fire", CARD_COUNTING: "booster",
+	PARRY_BLINK: "teleport", DEAD_EYE: "quick_draw", ROULETTE_ROUTE: "gold", STEP_MODE: "slow_motion",
+	HOUSE_EDGE: "gold", IDENTITY_THEFT: "grapple", YEET: "grapple", PAY_TO_WIN: "bank", HIGH_NOON: "quick_draw",
+	PANIC_ROOM: "locked_room",
+}
 
 
 ## The members of combo `name` ([] for an unknown one).
@@ -154,3 +162,21 @@ static func compare(ids: Array, then: Array) -> Dictionary:
 				(out["lose"] as Array).append(b)
 	(out["lose"] as Array).sort()
 	return out
+
+
+## M83: the names the swap preview shows (compare's gaps): {"gain": {gap: names that would form
+## there}, "lose": {gap: names the drop would lose for good}}.
+static func preview_names(ids: Array, then: Array) -> Dictionary:
+	var cmp := compare(ids, then)
+	var now_g := gap_names(ids)
+	var then_g := gap_names(then)
+	var then_names := {}
+	for f: Array in find(then):
+		then_names[String(f[0])] = true
+	var gain := {}
+	var lose := {}
+	for g: int in cmp["link"]:
+		gain[g] = (then_g[g] as Array).filter(func(n: String) -> bool: return not (n in (now_g[g] as Array)))
+	for g: int in cmp["break"]:
+		lose[g] = (now_g[g] as Array).filter(func(n: String) -> bool: return not then_names.has(n))
+	return {"gain": gain, "lose": lose}

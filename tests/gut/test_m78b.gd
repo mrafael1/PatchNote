@@ -466,10 +466,11 @@ func test_a_run_passes_the_spark_gap_by_gap_and_names_every_combo_on_hover() -> 
 	game.tower.time_shift += 1000
 	await wait_process_frames(2)
 	game.combo_fired(CardCombos.STEP_MODE, "level_up")
-	assert_eq(game.tower.spark_row(0), 0, "the spark leaves Level-up")
-	assert_eq(game.tower.spark_row(1), -1, "the next gap waits")
+	# M83: the source's teeth flash (no spark any more), passed on gap by gap.
+	assert_eq(game.tower.fire_lit(0), 1, "Level-up's teeth flash")
+	assert_eq(game.tower.fire_lit(1), 0, "the next gap waits")
 	game.tower.time_shift += int(Tower.FIRE_RUN * 1000.0) + 1
-	assert_eq(game.tower.spark_row(1), 0, "then it passes on")
+	assert_eq(game.tower.fire_lit(1), 1, "then it passes on")
 	assert_eq(game.tower.gap_names(1), ["BULLET TIME", "STEP MODE"])
 
 

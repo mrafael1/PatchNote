@@ -9,6 +9,7 @@ extends Node2D
 const POP_MS := 260
 
 var card: GameCard
+var tower: Tower   ## M83: a meshed widget is drawn off its mount: the veil follows it
 var _was := {}                       ## bay -> true while it was offline last frame
 var _pops := {}                      ## bay -> msec it came back
 
@@ -72,7 +73,7 @@ func _draw() -> void:
 	var calm := SaveGame.reduce_flashing()
 	var k := 0 if calm else int(Time.get_ticks_msec() / 90.0)
 	for i in mini(card.size(), KitTower.UNITS):
-		var mount := Rect2(KitTower.mount_rect(i))
+		var mount := tower.widget_rect(i) if tower != null else Rect2(KitTower.mount_rect(i))
 		var bay := Rect2(KitTower.bay_rect(i))
 		if card.is_offline(i):
 			var left := card.offline_left(i)
