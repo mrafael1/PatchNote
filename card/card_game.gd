@@ -1116,10 +1116,19 @@ func _on_title(id: String) -> void:
 
 ## M86: this scene again (the next run). A copy that is not the current scene (a test's) only
 ## counts it: the statics say what the next boot would be.
+## M87.1: the reload waits for the end of the frame. Its callers run inside an input handler (a
+## start screen click, Enter on the end screen), and reload_current_scene pulls this scene out of the
+## tree at once: the handler's next line (get_viewport().set_input_as_handled()) then hit null, a
+## script error in the editor and a hard crash in the release exe (the friends build).
 var restarts := 0
 func _reload() -> void:
 	restarts += 1
 	if get_tree().current_scene == self:
+		_reload_now.call_deferred()
+
+
+func _reload_now() -> void:
+	if is_inside_tree() and get_tree().current_scene == self:
 		get_tree().reload_current_scene()
 
 
