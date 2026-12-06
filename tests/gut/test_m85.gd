@@ -312,40 +312,47 @@ func test_the_run_offers_an_upgrade_after_a_cleared_room_from_stage_2() -> void:
 	await wait_physics_frames(3)
 	await _kill_all()
 	await wait_physics_frames(3)
-	assert_true(CardOffers.is_upgrade(game.offer), "the stage's first offer is the upgrade chip")
+	# M89.1: the upgrade is the boss's core now, lying where the offer would stand.
+	assert_true(game.offer.is_empty(), "no chip offer")
+	assert_false(game.core.is_empty(), "the stage's first offer is an upgrade core")
+	assert_true(bool(game.core.get("mascot", false)))
 	assert_eq(game.offers.upgrades_offered, 1)
 
 
-func test_the_upgrade_chip_dropped_on_a_module_upgrades_it() -> void:
+## M89.1 (owner 2026-12-06, "same item, same effect"): the mascot's upgrade is the boss's core: it
+## lies in the room and, walked onto, upgrades a random module below overclocked (one pick_rng draw).
+func test_the_mascots_upgrade_is_the_bosss_core_and_upgrades_a_random_module() -> void:
 	await _boot(7, 1)
 	game.card.slot_in("booster", 0, 0)
 	game.card.slot_in("gold", 1, CardModule.OVERCLOCKED)
 	await _settle()
 	game.offer_upgrade()
-	assert_false(game.take_offer(), "E does not take it: it needs a target")
-	assert_true(game.can_drop_offer(), "dragged on a card with room too")
-	var chip0 := game.offer_chip_rect().get_center()
-	# Refused on the overclocked module: the chip stays.
-	assert_true(game.grab_offer(chip0))
-	var no := game.sound.count_of(&"fountain_no")
-	assert_false(game.drop_offer(game.tower.bay_chip_at(1)), "an overclocked module refuses it")
-	assert_eq(game.sound.count_of(&"fountain_no"), no + 1, "the refusal cue")
-	assert_eq(game.card.at(1).state, CardModule.OVERCLOCKED)
-	assert_true(CardOffers.is_upgrade(game.offer), "the chip stays in the room")
-	# Refused on an empty bay.
-	game.sound._last_ms.erase(&"fountain_no")   # the cue's own repeat gap
-	assert_true(game.grab_offer(chip0))
-	assert_false(game.drop_offer(game.tower.bay_chip_at(2)), "an empty bay refuses it")
-	assert_eq(game.sound.count_of(&"fountain_no"), no + 2)
-	assert_true(CardOffers.is_upgrade(game.offer))
-	# Taken on the prototype.
-	assert_true(game.grab_offer(chip0))
-	assert_true(game.drop_offer(game.tower.bay_chip_at(0)), "a prototype takes it")
+	assert_true(game.offer.is_empty(), "no chip to drag")
+	assert_false(game.core.is_empty(), "a core lies in the room")
+	assert_true(is_instance_valid(game.core_view), "drawn as the boss's core")
+	assert_string_contains(game.perch.line, "GRAB IT")
+	assert_false(game.take_offer(), "nothing for E to take")
+	var pick0 := RunState.pick_rng.state
+	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = true   # no flight: at once (as test_m74)
+	assert_eq(game.take_core(), 0, "the only module that can go up: the booster")
+	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = false
+	assert_ne(RunState.pick_rng.state, pick0, "one draw, as the boss's core")
 	assert_eq(game.card.at(0).state, 1, "one state up")
+	assert_eq(game.card.at(1).state, CardModule.OVERCLOCKED)
 	assert_eq(game.upgrade_drops, 1)
-	assert_eq(game.last_upgrade, 0, "upgrade_bay's flash and line")
-	assert_true(game.offer.is_empty(), "the chip is used")
-	assert_true(game.offer_held.is_empty())
+	assert_true(game.core.is_empty())
+
+
+func test_a_second_upgrade_while_a_core_lies_upgrades_at_once() -> void:
+	await _boot(7, 1)
+	game.card.slot_in("booster", 0, 0)
+	await _settle()
+	game.offer_upgrade()
+	var lying := game.core.duplicate()
+	game.offer_upgrade()
+	assert_eq(game.core, lying, "the lying core stays")
+	assert_eq(game.card.at(0).state, 1, "the second one upgrades a random module at once")
+	assert_eq(game.upgrade_drops, 1)
 
 
 func test_the_upgrade_chip_art_is_a_chip() -> void:

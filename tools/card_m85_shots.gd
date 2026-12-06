@@ -15,10 +15,9 @@ extends SceneTree
 ##   key_door_2of2_open.png   both keys: the door slid open, 2/2
 ##   armory_stage2.png        the KEY STAGE's armory, its door's sign STAGE 2
 ##   stage2_start.png         the old first stage, the mascot's "STAGE 2. STAY SHARP."
-##   upgrade_offered.png      the UPGRADE chip thrown into the room
-##   upgrade_drag.png         ...held over the prototype in bay 1
-##   upgrade_taken.png        ...dropped: that module one state up
-##   upgrade_refused.png      ...dropped on the overclocked one: refused, the chip back in the room
+##   upgrade_offered.png      M89.1: the mascot's upgrade core lying in the room (the boss's core)
+##   upgrade_flying.png       ...taken: flying to a random module's bay
+##   upgrade_taken.png        ...landed: that module one state up
 ##   room_easy.png / room_normal_x2.png   the same room, the same seed
 ## Never opens the save (the run scene does not). A hard timer quits the tool whatever happens.
 
@@ -179,29 +178,16 @@ func _upgrade() -> void:
 	_game.card.slot_in("lucky_7", 2, 1)
 	await _settle()
 	_game.perch.line = ""
+	# M89.1: the mascot's upgrade is the boss's core: it lies in the room, then flies to a random module.
 	_game.offer_upgrade()
 	await _real(1.0)
 	await _shot("upgrade_offered")
-	var chip0: Vector2 = _game.offer_chip_rect().get_center()
-	_game.grab_offer(chip0)
-	_game.drag_offer(_game.tower.bay_chip_at(0))
-	await _wait(4)
-	await _shot("upgrade_drag")
-	_game.drop_offer(_game.tower.bay_chip_at(0))
-	await _real(0.25)
-	print("[m85_shots] taken: booster state %d, line '%s'" % [int(_game.card.at(0).state), String(_game.perch.line)])
-	await _shot("upgrade_taken")
-	await _real(1.5)
-	_game.offer_upgrade()
-	await _real(1.0)
-	chip0 = _game.offer_chip_rect().get_center()
-	_game.grab_offer(chip0)
-	_game.drag_offer(_game.tower.bay_chip_at(1))
-	await _wait(3)
-	_game.drop_offer(_game.tower.bay_chip_at(1))
+	var bay: int = _game.take_core()
 	await _real(0.2)
-	print("[m85_shots] refused: gold state %d, offer up %s, line '%s'" % [int(_game.card.at(1).state), str(not _game.offer.is_empty()), String(_game.perch.line)])
-	await _shot("upgrade_refused")
+	await _shot("upgrade_flying")
+	await _real(0.8)
+	print("[m85_shots] taken: bay %d, state %d, line '%s'" % [bay, int(_game.card.at(bay).state) if bay >= 0 else -1, String(_game.perch.line)])
+	await _shot("upgrade_taken")
 
 
 func _room(name: String, level: int) -> void:

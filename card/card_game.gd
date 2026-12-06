@@ -1395,6 +1395,14 @@ func _show_offer(o: Dictionary) -> void:
 	if o.is_empty():
 		offer_view.show_offer({})
 		return
+	if CardOffers.is_upgrade(o):
+		# M89.1 (owner 2026-12-06, "same item, same effect"): the mascot's upgrade is the boss's core:
+		# it lies in the room and, taken, upgrades a random module (take_core). Choosing which module
+		# is the armory's (paid). The chip offer and its drag no longer happen.
+		offer = {}
+		offer_view.show_offer({})
+		mascot_core(String(o.get("line", CardOffers.UPGRADE_LINE)))
+		return
 	if String(o.get("line", "")) != "":
 		perch.say(String(o["line"]))
 	var t := _offer_tile()
@@ -2980,6 +2988,22 @@ func drop_core(at: Vector2) -> void:
 	_show_core(at)
 
 
+## M89.1: the mascot's upgrade: the boss's core, dropped where its offer would stand, with its
+## line. A core already lying somewhere (a boss's, untaken) is not replaced: this one upgrades a
+## random module at once (the same draw take_core makes).
+func mascot_core(line: String) -> void:
+	perch.say(line, KitArt.BLOB_HAPPY)
+	if not core.is_empty():
+		var bay := upgrade_random()
+		if bay >= 0:
+			upgrade_drops += 1
+		return
+	var t := _offer_tile()
+	var at := StageRoom.tile_center(t.x, t.y)
+	core = {"room": current, "spot": at.round(), "lock": Time.get_ticks_msec() + DROP_LOCK_MS, "mascot": true}
+	_show_core(at + Vector2(0, -60))
+
+
 ## The core's spot (world px) while it lies in the room shown now (INF: none).
 func core_spot() -> Vector2:
 	if core.is_empty() or int(core["room"]) != here():
@@ -3040,6 +3064,8 @@ func take_core() -> int:
 		return -1
 	var roll := RunState.pick_rng.randi_range(0, 9999)
 	var open := card.upgradable()
+	if bool(core.get("mascot", false)) and not open.is_empty():
+		upgrade_drops += 1   # M89.1: the mascot's upgrades used (the run log's count, as the chip's was)
 	core = {}
 	cores_taken += 1
 	var view := core_view
