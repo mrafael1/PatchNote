@@ -121,24 +121,37 @@ func _hook_gone(gr: CardModule) -> void:
 
 # --- the rule: touching bays ----------------------------------------------------------------------
 
-func test_the_five_combos_live_only_while_their_bays_touch() -> void:
-	var pairs := {"IDENTITY THEFT": ["grapple", "champion"], "YEET": ["grapple", "crates"], "PAY TO WIN": ["bank", "shop"],
-		"HIGH NOON": ["quick_draw", "timer"], "PANIC ROOM": ["locked_room", "booster"]}
+## M89 (snap boosts): the five pairs work card-wide; their joints snap as boosts. Every module
+## has a snap partner, and every boost is a pair of two different modules with a readout.
+func test_the_five_combos_work_card_wide_and_their_boosts_snap() -> void:
+	var pairs := {"IDENTITY THEFT": ["grapple", "champion", "BOUNTY HOOK"], "YEET": ["grapple", "crates", "SLINGSHOT"],
+		"PAY TO WIN": ["bank", "shop", "INTEREST"], "HIGH NOON": ["quick_draw", "timer", "OVERTIME"],
+		"PANIC ROOM": ["locked_room", "booster", "LOCKDOWN"]}
 	for name: String in pairs.keys():
 		var a := String(pairs[name][0])
 		var b := String(pairs[name][1])
-		assert_eq(CardCombos.members(name), pairs[name], name)
-		assert_eq(CardCombos.find([a, b, "", ""]), [[name, 0, 1]], "%s touching" % name)
-		assert_eq(CardCombos.find(["", "", b, a]), [[name, 2, 3]], "%s either order" % name)
-		assert_eq(CardCombos.find([a, "gold", b, ""]), [], "%s apart" % name)
-		assert_eq(CardCombos.find([a, "", "", b]), [], "%s: bays 1 and 4 do not touch" % name)
-	# Grapple between two of its partners is in both combos.
-	assert_eq(CardCombos.find(["champion", "grapple", "crates", ""]), [["IDENTITY THEFT", 0, 1], ["YEET", 1, 2]])
-	assert_eq(CardCombos.find(["auto_fire", "grapple", "champion", ""]), [["FISHING BOT", 0, 1], ["IDENTITY THEFT", 1, 2]])
-	# RIGGED (owner: rejected) and CROSSBREED (not picked) are not in the table.
-	assert_eq(CardCombos.find(["lucky_7", "gold", "", ""]), [])
-	assert_eq(CardCombos.find(["fusion", "mutation", "", ""]), [])
+		var tag := String(pairs[name][2])
+		assert_eq(CardCombos.members(name), [a, b], name)
+		assert_true(name in CardCombos.formed([a, "gold", b, ""]), "%s works apart" % name)
+		assert_false(name in CardCombos.formed([a, "", "", ""]), "%s needs both" % name)
+		assert_eq(CardCombos.boost_of(a, b), tag)
+		assert_eq(CardCombos.find([a, b, "", ""]), [[tag, 0, 1]], "%s touching" % tag)
+		assert_eq(CardCombos.find(["", "", b, a]), [[tag, 2, 3]], "%s either order" % tag)
+		assert_eq(CardCombos.find([a, "", "", b]), [], "%s: bays 1 and 4 do not touch" % tag)
+	assert_eq(CardCombos.find(["champion", "grapple", "crates", ""]), [["SLINGSHOT", 1, 2], ["BOUNTY HOOK", 0, 1]], "BOOSTS order")
 	assert_eq(CardCombos.TABLE.size(), 14)
+	var mods := {}
+	for row: Array in CardCombos.BOOSTS:
+		assert_eq((row[1] as Array).size(), 2, String(row[0]))
+		assert_ne(String(row[1][0]), String(row[1][1]))
+		assert_gt(float(row[3]), 0.0)
+		assert_ne(String(row[4]), "")
+		for m: String in row[1]:
+			mods[m] = true
+	for f: String in DirAccess.get_files_at("res://card/modules"):
+		if f.begins_with("mod_") and f.ends_with(".gd"):
+			assert_true(mods.has(f.trim_prefix("mod_").trim_suffix(".gd")), "%s has a snap partner" % f)
+	assert_eq(mods.size(), 24, "every module has a snap partner")
 
 
 func test_the_hover_tag_names_the_new_combos() -> void:
@@ -147,11 +160,15 @@ func test_the_hover_tag_names_the_new_combos() -> void:
 	_at("champion", 0)
 	_at("grapple", 1)
 	_at("crates", 2)
-	assert_eq(game.tower.gap_names(0), ["IDENTITY THEFT"])
-	assert_eq(game.tower.gap_names(1), ["YEET"])
+	assert_eq(game.tower.gap_names(0), ["BOUNTY HOOK"])
+	assert_eq(game.tower.gap_names(1), ["SLINGSHOT"])
 	assert_eq(game.card.links(), [true, true, false] as Array[bool])
 	var glyphs := KitArt._small_glyphs()
-	for name: String in [CardCombos.IDENTITY_THEFT, CardCombos.YEET, CardCombos.PAY_TO_WIN, CardCombos.HIGH_NOON, CardCombos.PANIC_ROOM]:
+	var names: Array[String] = [CardCombos.IDENTITY_THEFT, CardCombos.YEET, CardCombos.PAY_TO_WIN, CardCombos.HIGH_NOON, CardCombos.PANIC_ROOM]
+	for row: Array in CardCombos.BOOSTS:   # M89: every boost tag and readout is drawable
+		names.append(String(row[0]))
+		names.append(String(row[4]))
+	for name: String in names:
 		for ch in name:
 			assert_true(ch == " " or glyphs.has(ch), "%s: the font has %s" % [name, ch])
 		var tag := KitSlots.name_tag(name)
@@ -160,7 +177,7 @@ func test_the_hover_tag_names_the_new_combos() -> void:
 
 # --- IDENTITY THEFT -----------------------------------------------------------------------------------
 
-func test_identity_theft_pulls_the_crown_off_only_while_touching() -> void:
+func test_identity_theft_pulls_the_crown_off_card_wide() -> void:
 	await _boot()
 	await _kill_all()
 	var gr := _at("grapple", 0)
@@ -168,14 +185,6 @@ func test_identity_theft_pulls_the_crown_off_only_while_touching() -> void:
 	var champ := _at("champion", 2)
 	var foe := await _champion_at(champ, game.player.global_position + Vector2(150, -6))
 	var h := Component.find(foe, Health) as Health
-	assert_true(bool(gr.call(&"throw", Vector2(1, 0))))
-	await _hook_gone(gr)
-	assert_eq(int(gr.get(&"hits")), 1, "apart: the hook bites the champion...")
-	assert_eq(int(gr.get(&"pulls")), 0, "...and only hurts it")
-	assert_true(foe.has_meta(&"card_champion"))
-	assert_false(bool(champ.get(&"worn")))
-	assert_eq(game.combos_fired, 0)
-	game.card.move(2, 1)   # [grapple, champion, booster]
 	assert_true(game.card.has_combo(CardCombos.IDENTITY_THEFT))
 	var hp_max := h.max_hp()
 	gr.set(&"cooldown", 0.0)
@@ -192,6 +201,9 @@ func test_identity_theft_pulls_the_crown_off_only_while_touching() -> void:
 	assert_true((game.player.get_node(^"Kit") as KitActor).crown, "...onto the player's head")
 	assert_eq(int(champ.get(&"paid")), 0, "no bounty yet")
 	assert_eq(game.combos_fired, 1, "its jumper fires from Grapple")
+	assert_eq(game.card.boost("champion_bits"), 0.0, "M89: apart, no boost")
+	game.card.move(2, 1)
+	assert_almost_eq(game.card.boost("champion_bits"), 0.25, 0.0001, "BOUNTY HOOK snapped")
 
 
 func test_the_crown_takes_the_next_hit_and_pays_the_bounty() -> void:
@@ -249,7 +261,7 @@ func test_a_room_clear_cashes_the_crown_and_an_eject_takes_it_unpaid() -> void:
 
 # --- YEET -------------------------------------------------------------------------------------------
 
-func test_yeet_throws_the_crate_along_the_pull_and_it_breaks_on_an_enemy_only_while_touching() -> void:
+func test_yeet_throws_the_crate_along_the_pull_and_it_breaks_on_an_enemy_card_wide() -> void:
 	await _boot()
 	await _kill_all()
 	var gr := _at("grapple", 0)
@@ -258,12 +270,6 @@ func test_yeet_throws_the_crate_along_the_pull_and_it_breaks_on_an_enemy_only_wh
 	var p0 := game.player.global_position
 	var crate := _crate(cr)
 	var from := p0 + Vector2(0, -6)
-	assert_true(bool(gr.call(&"throw", (crate.position - from).normalized())))
-	await _hook_gone(gr)
-	assert_eq(int(gr.get(&"zips")), 1, "apart: the crate is a wall, the hook zips the player")
-	assert_eq((cr.call(&"standing") as Array).size(), 1, "the crate stands")
-	assert_eq(int(cr.get(&"broken")), 0)
-	game.card.move(2, 1)   # [grapple, crates, booster]
 	assert_true(game.card.has_combo(CardCombos.YEET))
 	game.player.global_position = p0
 	await wait_physics_frames(2)
@@ -279,7 +285,7 @@ func test_yeet_throws_the_crate_along_the_pull_and_it_breaks_on_an_enemy_only_wh
 			break
 		await wait_physics_frames(1)
 	assert_eq(int(gr.get(&"yeets")), 1, "YEET: the hook grabbed the crate")
-	assert_eq(int(gr.get(&"zips")), 1, "no zip")
+	assert_eq(int(gr.get(&"zips")), 0, "no zip")
 	assert_eq((cr.call(&"standing") as Array).size(), 0, "it left its tile")
 	assert_eq((cr.call(&"in_air") as Array).size(), 1, "it flies")
 	var t := (cr.call(&"in_air") as Array)[0] as CrateThrow
@@ -375,7 +381,7 @@ func _wallet(n: int) -> void:
 	game.quiet_bits = false
 
 
-func test_pay_to_win_sells_on_credit_only_while_touching() -> void:
+func test_pay_to_win_sells_on_credit_card_wide() -> void:
 	await _boot()
 	await _kill_all()
 	var bank := _at("bank", 0)
@@ -383,10 +389,6 @@ func test_pay_to_win_sells_on_credit_only_while_touching() -> void:
 	var shop := _at("shop", 2)
 	shop.call(&"_open")
 	_wallet(4)
-	assert_eq(int(shop.call(&"credit")), 0, "apart: no credit line")
-	assert_false(bool(shop.call(&"can_buy", "reroll")), "the wallet is short")
-	assert_false(bool(shop.call(&"buy", "reroll")))
-	game.card.move(2, 1)   # [bank, shop, booster]
 	assert_true(game.card.has_combo(CardCombos.PAY_TO_WIN))
 	assert_eq(int(shop.call(&"credit")), Tuning.card_credit_limit)
 	assert_true(bool(shop.call(&"can_buy", "reroll")))
@@ -405,7 +407,7 @@ func test_pay_to_win_sells_on_credit_only_while_touching() -> void:
 	assert_eq(int(shop.call(&"credit")), 0)
 	assert_false(bool(shop.call(&"can_buy", "reroll")), "maxed out: the wallet is short again")
 	# Broken: what is owed stays owed, but no new credit.
-	game.card.move(1, 3)
+	game.card.eject(2)   # M89: the Shop out (a move no longer breaks a pair)
 	assert_false(game.card.has_combo(CardCombos.PAY_TO_WIN))
 	assert_eq(int(bank.get(&"debt")), Tuning.card_credit_limit)
 	assert_eq(int(bank.call(&"credit")), 0)
@@ -424,7 +426,9 @@ func test_gains_repay_the_debt_before_anything_is_banked() -> void:
 	assert_eq(int(bank.get(&"balance")), 0, "nothing banked while in debt")
 	game.bits += 20
 	assert_eq(int(bank.get(&"debt")), 0, "repaid")
-	var banked := floori(17 * Tuning.card_bank_share + 0.0001)
+	# M89 INTEREST: Bank snapped to Shop banks +5 points of share.
+	var banked := floori(17 * (Tuning.card_bank_share + 0.05) + 0.0001)
+	assert_gt(banked, floori(17 * Tuning.card_bank_share + 0.0001), "INTEREST banks more")
 	assert_eq(int(bank.get(&"balance")), banked, "only what is left after the debt is shared")
 	assert_eq(game.bits, 20 - 3 - banked)
 	assert_eq(int(bank.get(&"repaid")), 6)
@@ -462,7 +466,7 @@ func test_an_eject_in_debt_settles_it_and_nothing_goes_below_zero() -> void:
 
 # --- HIGH NOON ------------------------------------------------------------------------------------------
 
-func test_high_noon_keeps_the_holstered_ring_full_for_the_first_seconds_only_while_touching() -> void:
+func test_high_noon_keeps_the_holstered_ring_full_for_the_first_seconds_card_wide() -> void:
 	await _boot()
 	await _kill_all()
 	assert_true(game.loadout().give(&"shotgun", 1))
@@ -470,17 +474,10 @@ func test_high_noon_keeps_the_holstered_ring_full_for_the_first_seconds_only_whi
 	var qd := _at("quick_draw", 0)
 	_at("booster", 1)
 	_at("timer", 2)
-	var first := _fight_room()
-	await wait_physics_frames(6)
-	assert_gt(game.enemies_left(), 0)
-	assert_eq(float(qd.call(&"ring")), 0.0, "apart: the ring starts empty")
-	assert_eq(int(qd.get(&"noons")), 0)
-	await _kill_all()
-	game.card.move(2, 1)   # [quick_draw, timer, booster]
 	assert_true(game.card.has_combo(CardCombos.HIGH_NOON))
-	_fight_room([first.index])
+	_fight_room()
 	await wait_physics_frames(6)
-	assert_eq(int(qd.get(&"noons")), 1, "HIGH NOON")
+	assert_eq(int(qd.get(&"noons")), 1, "HIGH NOON (M89: apart)")
 	assert_eq(float(qd.call(&"ring")), 1.0, "the holstered ring starts full")
 	assert_true(bool(qd.call(&"high_noon")))
 	assert_eq(game.combos_fired, 1, "its jumper fires from Timer")
@@ -495,7 +492,7 @@ func test_high_noon_keeps_the_holstered_ring_full_for_the_first_seconds_only_whi
 	assert_eq(float(qd.call(&"ring")), 0.0, "after it: the ring charges as usual")
 
 
-func test_a_draw_shot_kill_adds_to_the_par_only_while_touching() -> void:
+func test_a_draw_shot_kill_adds_to_the_par_card_wide() -> void:
 	await _boot()
 	await _kill_all()
 	var qd := _at("quick_draw", 0)
@@ -513,9 +510,6 @@ func test_a_draw_shot_kill_adds_to_the_par_only_while_touching() -> void:
 		(Component.find(f, Health) as Health).kill(DamageInfo.make(999.0, &"projectile", &"player", (f as Node2D).global_position))
 	var par := float(timer.get(&"par"))
 	var left := float(timer.get(&"left"))
-	qd.on_shot_hit(shot, foes[0], Vector2.ZERO)
-	assert_eq(float(timer.get(&"par")), par, "apart: nothing")
-	game.card.move(2, 1)
 	assert_true(game.card.has_combo(CardCombos.HIGH_NOON))
 	qd.on_shot_hit(plain, foes[1], Vector2.ZERO)
 	assert_eq(float(timer.get(&"par")), par, "a plain shot's kill: nothing")
@@ -525,7 +519,7 @@ func test_a_draw_shot_kill_adds_to_the_par_only_while_touching() -> void:
 	qd.on_shot_hit(shot, foes[1], Vector2.ZERO)
 	assert_almost_eq(float(timer.get(&"par")), par + Tuning.card_noon_par_s, 0.0001, "once a kill")
 	assert_eq(int(qd.get(&"noon_kills")), 1)
-	assert_eq(game.combos_fired, 1, "its jumper fires from Quick-draw")
+	assert_eq(game.combos_fired, 2, "HIGH NOON's full ring at the fight's start, then this kill (M89: apart)")
 	shot.free()
 	plain.free()
 
@@ -542,7 +536,7 @@ func _sealed_cache(lr: CardModule, skip: Array = []) -> StageRoom:
 	return r
 
 
-func test_panic_room_adds_a_pack_from_the_sealed_rooms_cache_only_while_touching() -> void:
+func test_panic_room_adds_a_pack_from_the_sealed_rooms_cache_card_wide() -> void:
 	await _boot()
 	await _kill_all()
 	var lr := _at("locked_room", 0)
@@ -551,8 +545,8 @@ func test_panic_room_adds_a_pack_from_the_sealed_rooms_cache_only_while_touching
 	var first := await _sealed_cache(lr)
 	bo.set(&"packs", 0)
 	assert_true(bool(lr.call(&"open_cache")))
-	assert_eq(int(bo.get(&"packs")), 0, "apart: no pack")
-	assert_eq(game.combos_fired, 0)
+	assert_eq(int(bo.get(&"packs")), Tuning.card_panic_packs, "M89: apart, a pack too")
+	assert_eq(game.combos_fired, 1)
 	game.card.eject(1)
 	game.card.move(2, 1)   # [locked_room, booster, ""]
 	assert_true(game.card.has_combo(CardCombos.PANIC_ROOM))
@@ -561,7 +555,8 @@ func test_panic_room_adds_a_pack_from_the_sealed_rooms_cache_only_while_touching
 	var pick0 := RunState.pick_rng.state
 	assert_true(bool(lr.call(&"open_cache")))
 	assert_eq(int(bo.get(&"packs")), Tuning.card_panic_packs, "PANIC ROOM: a pack on the stack")
-	assert_eq(int(lr.get(&"panic_packs")), Tuning.card_panic_packs)
+	assert_eq(int(lr.get(&"panic_packs")), Tuning.card_panic_packs * 2)
 	assert_eq(RunState.pick_rng.state, pick0, "the pack draws nothing until it is opened")
-	assert_eq(game.combos_fired, 1, "its jumper fires from Locked room")
+	assert_eq(game.combos_fired, 2, "its jumper fires from Locked room")
+	assert_almost_eq(game.card.boost("pack_gauge"), 0.2, 0.0001, "LOCKDOWN snapped")
 	assert_eq(lr.state, CardModule.PROTOTYPE, "at any state (no overclock needed)")

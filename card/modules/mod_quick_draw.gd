@@ -60,7 +60,8 @@ func fill_s() -> float:
 
 
 func mult() -> float:
-	return Tuning.card_qd_mult if state == PROTOTYPE else Tuning.card_qd_mult_1
+	# M89 STEADY HAND (Quick-draw snapped to Slow motion): the draw shot hits harder.
+	return (Tuning.card_qd_mult if state == PROTOTYPE else Tuning.card_qd_mult_1) * (1.0 + game.card.boost("draw_damage"))
 
 
 ## The holstered gun (null: one gun only).
@@ -112,7 +113,7 @@ func tick(delta: float) -> void:
 	# The holstered gun charges while the gun in hand fires.
 	var h := holstered()
 	if h != null and RunState.game_time - _fired_at <= Tuning.card_qd_firing_s:
-		_charge[h] = minf(1.0, float(_charge.get(h, 0.0)) + delta / maxf(fill_s(), 0.05))
+		_charge[h] = minf(1.0, float(_charge.get(h, 0.0)) + delta * (1.0 + game.card.boost("draw_charge")) / maxf(fill_s(), 0.05))   # M89 HAIR TRIGGER
 	if lo.active != _active:
 		_active = lo.active
 		_on_switch(lo.current())

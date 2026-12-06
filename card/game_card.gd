@@ -224,12 +224,25 @@ func combos() -> Array:
 	return CardCombos.find(ids())
 
 
-## M78a: true while combo `name` is formed (its members touch). Replaces time_pair().
+## M78a: true while combo `name` is formed. M89 (snap boosts): a pair works card-wide (both
+## slotted, anywhere); a run still needs its bays to touch; a boost tag is on while it snaps.
 func has_combo(name: String) -> bool:
+	if name in CardCombos.formed(ids()):
+		return true
 	for f: Array in combos():
 		if String(f[0]) == name:
 			return true
 	return false
+
+
+## M89: the snapped boosts' total for `stat` (0.0 with none; CardCombos.BOOSTS amounts add up).
+func boost(stat: String) -> float:
+	var out := 0.0
+	for f: Array in combos():
+		var row := CardCombos.boost_row(String(f[0]))
+		if row.size() > 0 and String(row[2]) == stat:
+			out += float(row[3])
+	return out
 
 
 ## M78a: which gaps hold a link (gap g: between bays g and g + 1).

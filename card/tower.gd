@@ -1197,8 +1197,8 @@ func teeth_on(i: int) -> bool:
 func source_of(g: int) -> String:
 	var names := gap_names(g)
 	for n: String in names:
-		if CardCombos.SOURCE.has(n):
-			return String(CardCombos.SOURCE[n])
+		if CardCombos.source(n) != "":
+			return CardCombos.source(n)
 	var m := game_card.at(g) if game_card != null else null
 	return m.id if m != null else ""
 
@@ -1664,11 +1664,16 @@ func _draw_preview_tags(pos: Array[int]) -> void:
 			if g < 0 or g >= gap_count():
 				continue
 			var cy := int(seam(g, pos)["cy"])
-			var names: Array = by[g]
-			for j in names.size():
-				var gain := kind == "gain"
-				var txt := ("+ " if gain else "- ") + String(names[j])
-				draw_texture(_tag_tex(txt, KitArt.c("lime", 3) if gain else KitArt.c("red", 3), not gain, true),
+			var gain := kind == "gain"
+			# M89: a boost's readout ("+15% FIRE RATE") sits under its tag; lines stack upward.
+			var lines: Array[String] = []
+			for n: String in by[g]:
+				var row := CardCombos.boost_row(n)
+				if row.size() > 0:
+					lines.append(String(row[4]))
+				lines.append(("+ " if gain else "- ") + n)
+			for j in lines.size():
+				draw_texture(_tag_tex(lines[j], KitArt.c("lime", 3) if gain else KitArt.c("red", 3), not gain, true),
 						Vector2(KitSlots.TAG_X, cy - 6 - (KitSlots.GAP_H + 1) * j))
 
 
@@ -1684,7 +1689,14 @@ func _draw_name_tag(pos: Array[int]) -> void:
 	names = names.duplicate()
 	names.sort_custom(func(a: String, b: String) -> bool: return CardCombos.members(a).size() < CardCombos.members(b).size())
 	var cy := int(seam(hover_gap, pos)["cy"])
-	for j in names.size():
-		var name := String(names[j])
-		var col: Color = KitStates.ramp(String(CardCombos.SOURCE.get(name, "")))[3] if CardCombos.SOURCE.has(name) else KitArt.c("bone", 4)
-		draw_texture(_tag_tex(name, col, false, tags_out), Vector2(KitSlots.TAG_X if tags_out else KitSlots.TAG_IN_X, cy - 6 - (KitSlots.GAP_H + 1) * j))
+	# M89: a boost's readout sits under its tag (lines stack upward, so the readout goes first).
+	var lines: Array = []
+	for name: String in names:
+		var src := CardCombos.source(name)
+		var col: Color = KitStates.ramp(src)[3] if src != "" else KitArt.c("bone", 4)
+		var row := CardCombos.boost_row(name)
+		if row.size() > 0:
+			lines.append([String(row[4]), col])
+		lines.append([name, col])
+	for j in lines.size():
+		draw_texture(_tag_tex(String(lines[j][0]), lines[j][1], false, tags_out), Vector2(KitSlots.TAG_X if tags_out else KitSlots.TAG_IN_X, cy - 6 - (KitSlots.GAP_H + 1) * j))

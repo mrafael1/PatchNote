@@ -466,6 +466,7 @@ Each is one PR and ends playable. Presentation milestones gate on "no ref change
 | M86 | **Tutorial and start screen** | PLAN 0.18 (owner 2026-12-05/06): a fixed 3-room tutorial taught by Blob (walk and dash, then Grapple through the offer; Auto-fire and the FISHING BOT snap with two lines; a short fight, then the door into the real run, which starts empty), played on PLAY with a brand-new save or from the TUTORIAL button, hold Enter to skip; a very basic start screen (PATCH NOTES, PLAY, TUTORIAL, DIFFICULTY, QUIT) at the first real boot, the difficulty pick moved onto it; `tutorial_done` and `difficulty` patched into the save by CardProfile while the card run's save stays inert (built: 6.127) | new test_m86; test_settings (SPEC key) |
 | M87 | **Friends build, run log, controls and feedback** | PLAN 0.18 (the last of M84-M87): `tools/export_friends.ps1` exports the release build to its own `builds/friends/` (never `builds/windows/`) and boots it on an inert save; F1 / F2 answer in debug builds only; the card run's log (`user://playtest/card_runs.jsonl`, one "card_run" line per run, `Telemetry.CARD_SCHEMA` 1) with the end-of-run feedback inside (FUN 1-5, DIFFICULTY, PLAY AGAIN?, a typed note; SEND or SKIP); CONTROLS and OPEN LOG FOLDER on the start screen; the controls card (read from the input map) once before the first tutorial room; the review pass's fixes (keys never lost at the pickup cap or to Level-up's gem merge, no held-Enter restart, ALT+F4 on the pause screen, the tutorial's move keys by layout) (built: 6.128) | new test_m87; test_m86 (six buttons, the walk line) |
 | M88 | **Friends exe feedback** | owner 2026-12-06 on the M87 friends exe: the KEY STAGE gets classic fight rooms (six rooms: the start, a classic room each side and one south, an epic behind each side room); the feedback panel leaves the end of each run for a FEEDBACK button on the start screen (its own "card_feedback" line); SPACE on the end screen goes back to the start screen, Enter or R runs again (built: 6.129) | new test_m88; test_m85 (six rooms), test_m86 / test_m87 (seven buttons, no panel after a death) |
+| M89 | **Snap boosts** | owner 2026-12-06: every module works on the whole card; the 12 two-module combos (HOT LOOP, BULLET TIME, ...) are card-wide interactions now, only the runs STEP MODE / HOUSE EDGE stay positional; what snaps is 24 named boosts (two modules that work well together, touching bays: one small stat each, e.g. AUTO FIRE ++ +15% fire rate); every module has a snap partner; the hover tag shows the readout under the name (built: 6.130) | new test_m89; test_m78a / test_m78b / test_m80 / test_m83 (pairs card-wide, joints named by boosts) |
 | M84 | **Friends playtest tweaks: bank, armory, difficulty** | PLAN 0.18 (the v17 friends playtest, owner decisions 2026-12-05/06): Bank tiers 0 / 25 / 50 / 150 and a 15-bit Ranter hit; the armory is a test range (the gun fires and swaps, free rounds, a target dummy that never dies and counts nothing); Easy / Normal difficulty picked before a new run (Easy preselected), Normal = x1.5 commons with the same bits per room, enemy cooldowns x0.8, wind-ups x0.8, speed x1.1, bosses unchanged; sparse save setting and telemetry field (built: 6.125) | new test_m84; test_m74c, test_settings, the M43.3 rules fixture updated |
 | M77b | **The polish review** | A reviewer pass over M73-M77: every module, weapon card, held gun, room beat, the armory, the shop, the route screen and the HUD side by side; the clear small mismatches fixed (off-centre icons, a clipped EVOLVED tab, the EVO word across its bar, beats on top of each other, the word beats' style, bare buffs on the wall rail, the offer lines' case, an ejected Evolve's tab and heart); the rest listed for the owner (built: 6.105) | test_m77b 7/7 |
 | M65a | **The Count, the shooter half** | the boss door after the doors chapter, the kill plate morphing into The Count, P1, the second morph (it eats the genre's piece, the frame closes in), P2 with a path attack, the fake death up to the last word; checkpoints and help; every look and FLAT. **Built: 6.86** |
@@ -4723,6 +4724,48 @@ BUILD "M88". Owner feedback 2026-12-06 on the M87 friends exe, three points: (1)
 
 **Review.** Windowed captures `.check/m88/` (`tools/card_m88_shots.gd`, scratch save and log): the start screen with seven buttons, FEEDBACK gold-framed, the foot line clear; the QUICK FEEDBACK plate over it (no heading), then back on the start screen with Blob's "NOTED. THANKS!" and one card_feedback line; the KEY STAGE minimap 5 x 2 (two epics at the ends of the top row, classic rooms between and below the start); a classic west room with commons (beetles, a worm); the end screen after a death with no panel and the rows "SPACE: TITLE SCREEN" / "ENTER: RUN AGAIN". Full GUT 2432/2432.
 
+### 6.130 As built (M89): snap boosts
+
+BUILD "M89". Owner 2026-12-06: the snap misled, because modules that work very well together (Auto-fire + Infinite ammo) did not snap. The rule now: every module interacts with the whole card; snapped modules add a small boost that amplifies their synergy, each with a punchy named tag. Owner picks: option A (the old pair combos go card-wide), one stat per pair, the table below with the review's edits, built on M88.
+
+- **Card-wide pairs.** `CardCombos.formed(ids)`: a two-module row of `TABLE` is on whenever both are slotted, anywhere. `GameCard.has_combo` reads it, so HOT LOOP, BULLET TIME, FISHING BOT, CARD COUNTING, PARRY BLINK, DEAD-EYE, ROULETTE ROUTE, IDENTITY THEFT, YEET, PAY TO WIN, HIGH NOON and PANIC ROOM no longer need touching bays. The runs STEP MODE and HOUSE EDGE still do.
+- **Boosts.** `CardCombos.BOOSTS`, 24 rows `[tag, [source, other], stat, amount, readout]`; `find` / `links` / the previews / the mascot's snap line read the runs plus the boosts (`snap_rows`). `GameCard.boost(stat)` sums the snapped rows' amounts (two snaps on one stat add up). Every module is in at least one row. Every old pair has a boost on the same two modules, so its jumper still fires when it snaps (`combo_fired` maps the pair to its boost; apart it fires nothing).
+- **Hooks.** fire_rate and damage / forged_damage: `Weapon.card_boost` (field -> multiplier in `value()`, also the pistol's no-path cooldown), set by `CardGame.apply_boosts()` every tick; move_speed: `Player.boost_speed` (apart from Crates' `speed_mult`); reload: `lend_magazines`; autofire_range, draw_charge, draw_damage, par_time, slow_meter, dash_cooldown (Teleport, Grapple), blink_radius, crate_throw, champion_bits, skull_cut (the skulls become coins, the strip still 100), gold_bits (coin, gem, seven), bank_share, pack_gauge, xp, kill_bits (carried fractions, no new draw), flask_clear (`Flask.on_room_cleared`).
+- **Tags.** The hover tag and the swap preview draw the readout ("+15% FIRE RATE") under each boost's tag, in the source module's colour.
+
+| Tag | Modules | Boost |
+|---|---|---|
+| AUTO FIRE ++ | Auto-fire + Infinite ammo | +15% fire rate |
+| HAIR TRIGGER | Auto-fire + Quick-draw | +25% draw ring charge |
+| LOCK-ON | Auto-fire + Anticipation | +20% auto-fire range |
+| OVERVOLT | Time-reload + Infinite ammo | +10% damage |
+| QUICK MAG | Time-reload + Crates | -15% reload time |
+| STEADY HAND | Quick-draw + Slow motion | +20% draw shot damage |
+| OVERTIME | Timer + Quick-draw | +20% par time |
+| DEEP FOCUS | Slow motion + Anticipation | slow meter lasts +20% |
+| SIDESTEP | Teleport + Anticipation | -15% blink cooldown |
+| BLINK BOMB | Teleport + Swarm | +25% blink blast radius |
+| REEL-IN | Grapple + Auto-fire | -15% hook cooldown |
+| SLINGSHOT | Grapple + Crates | +50% thrown crate damage |
+| BOUNTY HOOK | Grapple + Champion | +25% champion bounty |
+| SPEEDRUN | Timer + Teleport | +10% move speed |
+| GROWTH SPURT | Level-up + Evolve | +15% XP |
+| HOT FORGE | Fusion + Evolve | +15% damage, fused or evolved guns only |
+| JACKPOT | Gold + Lucky 7 | half the reel's skulls |
+| GILDED | Gold + Champion | +25% champion bounty |
+| INTEREST | Bank + Shop | +5 points of bank share |
+| STACKED DECK | Booster + Path | +15% pack gauge |
+| TOLL ROAD | Gold + Path | +20% reel bits |
+| LOCKDOWN | Locked room + Booster | +20% pack gauge |
+| SAFE ROOM | Flask + Locked room | a room clear counts as 1/4 of a flask charge |
+| CHAOS ENGINE | Mutation + Swarm | +15% kill bits |
+
+**Deviations.** (1) The review's edits applied: Path + Booster and Path + Gold are two rows (STACKED DECK, TOLL ROAD; new names, since CARD COUNTING / ROULETTE ROUTE stay the interactions' names); HOT FORGE is tied to forged guns, not plain damage; FAST HANDS (+fire rate) became OVERTIME (+20% par time); SAFE ROOM is 1/4 of a charge per clear, not a full one; Grapple + Crates gives SLINGSHOT (+50% thrown crate) instead of +move speed. (2) The draft's XP FARM (Level-up + Swarm) dropped: a second XP boost; Swarm has BLINK BOMB and CHAOS ENGINE. (3) Combo names kept for the card-wide interactions (they still show in the run log's combo counts); the joints show only boost tags.
+
+**Numbers.** New `test_m89.gd`, 4 tests (the owner's pair snaps and boosts add up; the gun's cooldown and the player's speed follow the layout; QUICK MAG's reload; JACKPOT's strip and SAFE ROOM's share). `test_m78a`, `test_m78b`, `test_m80`, `test_m83` updated: each "only while touching" test now proves the pair works apart and its boost snaps (DEEP FOCUS, OVERVOLT, REEL-IN, STACKED DECK, SIDESTEP, STEADY HAND, BOUNTY HOOK, INTEREST, LOCKDOWN); the table test checks every module has a partner and every tag and readout is in the small font. Hash gates not run (owner rule for small patches); card runs with a pair apart now play differently, so a card ref would move on purpose.
+
+**Review.** See the M89 report.
+
 ## 7. What v9 must answer
 
 ## 7. What v9 must answer (M43 report, G14a, G14b, G14)
@@ -4788,6 +4831,7 @@ BUILD "M88". Owner feedback 2026-12-06 on the M87 friends exe, three points: (1)
 
 ## 9. Still open (each with a proposed default)
 - **M88 defaults (6.129):** the KEY STAGE's classic rooms: three (one before each epic, one south dead end), stage 1's spawns; more, fewer, or harder? Enter / R still run again from the end screen beside SPACE to the title: fine?
+- **M89 defaults (6.130):** the 24 boost amounts (10-25%, SLINGSHOT 50%, JACKPOT half the skulls) and the five renamed or reworked rows; STEP MODE / HOUSE EDGE kept positional. Any boost too weak to notice, or a pair missing?
 - **M87 defaults (0.18.6; ask after the friends playtest):** the feedback panel after every run (default), or only the first two or three? The panel comes before the summary (default), or after it? A skipped panel writes the line with `feedback: null` and nothing else: fine? The log also writes on the owner's PC when the card run is played for real (default yes; tools and `--inert-save` never): fine? The pause screen only tells ALT+F4 (no QUIT button in the run): fine for the friends? Upgrades and combos logged as lists (`upgrade_log`, `combos_formed` = combos snapped during the run, `combos_end` = on the card at the end): enough, or offers seen / taken too?
 - **M86 defaults (0.18; ask at the friends playtest):** a brand-new save plays the tutorial when PLAY is pressed (the start screen shows first, so the difficulty can be set): right, or straight into the tutorial at the first boot? The tutorial's modules are tutorial-only and the real run starts empty (Blob says so): right? The start screen shows once per launch (a restart after a death goes straight into the next run): fine? Hold Enter 1 s to skip: fine? The tutorial's fight ignores Normal's extras: fine? The lines (PLAN 0.18, 6.127): any tone edits?
 - **M85 defaults (0.18.4; ask at the friends playtest):** the KEY STAGE is three rooms (start between two epic rooms, the armory door in the start room's north wall): enough, or a fight room before each epic? Its epics are stage 1's virus elite with its three adds: right tier? The door opens when pushed with both keys (as the boss door), not by itself: fine? The UPGRADE chip is the first offer of each stage from STAGE 2, then 25% of the later ones: right rate? It never appears in the KEY STAGE (the owner said "from Stage 2 on"): right? A refused chip stays in the room for another try: fine? The KEY STAGE has no fountain and its epics drop no upgrade core: fine? Normal's extras keep 5 tiles from everyone where the room has space (`card_crowd_gap`): fine?

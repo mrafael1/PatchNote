@@ -1,4 +1,12 @@
-# Next playtest: M88, the friends build with your feedback (PLAN 6.129)
+# Next playtest: M89, snap boosts (PLAN 6.130)
+
+- **Modules work card-wide.** Every pair interaction (HOT LOOP, BULLET TIME, YEET, PAY TO WIN...) now works wherever the two chips sit. Try Auto-fire and Infinite ammo apart, then together.
+- **Snaps are boosts.** Two chips that work well together snap when they touch and give one small boost with a tag: AUTO FIRE ++ (+15% fire rate), QUICK MAG, OVERVOLT, HAIR TRIGGER... Hover the joint: the tag and its number. Dragging a chip previews the "+ TAG" it would make.
+- Every module has at least one snap partner (24 boosts, PLAN 6.130 has the table).
+
+One-liners (PLAN 9, M89): do boosts feel worth a snap? Any boost you never notice? Any pair that should snap and doesn't?
+
+# Earlier: M88, the friends build with your feedback (PLAN 6.129)
 
 Rebuild with `powershell -ExecutionPolicy Bypass -File tools\export_friends.ps1` (writes `buildsriends\`), then zip it as in the M87 checklist below.
 

@@ -81,6 +81,7 @@ func on_kill(enemy: Node, _info: DamageInfo) -> void:
 ## The strip at this module's state: the skulls it loses become coins.
 func odds() -> Array:
 	var skulls: int = [Tuning.card_gold_skull, Tuning.card_gold_skull_1, Tuning.card_gold_skull_2][state]
+	skulls = roundi(skulls * maxf(0.0, 1.0 - game.card.boost("skull_cut")))   # M89 JACKPOT (snapped to Lucky 7)
 	var sevens := 5 if state >= ONE else 0
 	return [[COIN, 45 + 22 - skulls + 5 - sevens], [GEM, 18], [HEART, 10], [SEVEN, sevens], [SKULL, skulls]]
 
@@ -123,6 +124,8 @@ func spin(at := Vector2.INF) -> int:
 ## The bits result `got` pays at this state (M77d: evolved, at least Tuning.card_evo_gold_min).
 func bits_of(got: int) -> int:
 	var n := _plain_bits(got)
+	if n > 0:
+		n = roundi(n * (1.0 + game.card.boost("gold_bits")))   # M89 TOLL ROAD (snapped to Path)
 	return maxi(n, Tuning.card_evo_gold_min) if evolved() else n
 
 

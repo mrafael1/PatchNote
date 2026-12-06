@@ -102,6 +102,7 @@ func on_room_cleared(room: StageRoom) -> void:
 ## The par for a fight of `n` enemies (M77d: longer, evolved).
 func par_for(n: int) -> float:
 	var p := Tuning.card_timer_base + Tuning.card_timer_per_enemy * n
+	p *= 1.0 + game.card.boost("par_time")   # M89 OVERTIME (Timer snapped to Quick-draw)
 	return p * Tuning.card_evo_par_mult if evolved() else p
 
 

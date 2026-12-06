@@ -48,9 +48,17 @@ func add_pack() -> void:
 	packs = mini(packs + 1, Tuning.card_pack_stack)
 
 
+## M89 STACKED DECK / LOCKDOWN: a snapped boost's share of a kill, carried until it makes one more.
+var _gauge_frac := 0.0
+
+
 func on_kill(_enemy: Node, _info: DamageInfo) -> void:
 	if meter != null:
 		meter.add(1)
+		_gauge_frac += game.card.boost("pack_gauge")
+		if _gauge_frac >= 1.0:
+			_gauge_frac -= 1.0
+			meter.add(1)
 
 
 func on_action(action: StringName) -> void:

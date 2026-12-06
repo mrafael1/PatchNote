@@ -112,12 +112,12 @@ func _slow_factor() -> float:
 # --- the rule: touching bays, unbroken runs -----------------------------------------------------
 
 func test_the_five_combos_live_only_while_their_bays_touch() -> void:
-	assert_eq(CardCombos.find(["teleport", "anticipation", "", ""]), [["PARRY BLINK", 0, 1]])
+	assert_eq(CardCombos.find(["teleport", "anticipation", "", ""]), [["SIDESTEP", 0, 1]], "M89: the joint is the boost")
 	assert_eq(CardCombos.find(["anticipation", "booster", "teleport", ""]), [], "apart")
-	assert_eq(CardCombos.find(["", "slow_motion", "quick_draw", ""]), [["DEAD-EYE", 1, 2]])
+	assert_eq(CardCombos.find(["", "slow_motion", "quick_draw", ""]), [["STEADY HAND", 1, 2]])
 	assert_eq(CardCombos.find(["quick_draw", "", "slow_motion", ""]), [])
-	assert_eq(CardCombos.find(["", "", "gold", "path"]), [["ROULETTE ROUTE", 2, 3]])
-	assert_eq(CardCombos.find(["path", "booster", "gold", ""]), [["CARD COUNTING", 0, 1]], "only CARD COUNTING")
+	assert_eq(CardCombos.find(["", "", "gold", "path"]), [["TOLL ROAD", 2, 3]])
+	assert_eq(CardCombos.find(["path", "booster", "gold", ""]), [["STACKED DECK", 0, 1]], "only STACKED DECK")
 	# STEP MODE: the three in a run, any order (BULLET TIME stays inside it where its pair touches).
 	for order: Array in [["level_up", "slow_motion", "anticipation"], ["anticipation", "level_up", "slow_motion"], ["slow_motion", "anticipation", "level_up"]]:
 		var ids: Array = order + [""]
@@ -125,7 +125,7 @@ func test_the_five_combos_live_only_while_their_bays_touch() -> void:
 		assert_true("STEP MODE" in names, "STEP MODE in %s" % [order])
 		assert_false("HOUSE EDGE" in names)
 	assert_eq(CardCombos.find(["level_up", "slow_motion", "", "anticipation"]), [], "an empty bay breaks the run")
-	assert_eq(CardCombos.find(["level_up", "booster", "slow_motion", "anticipation"]), [["BULLET TIME", 2, 3]], "a foreign module breaks it")
+	assert_eq(CardCombos.find(["level_up", "booster", "slow_motion", "anticipation"]), [["DEEP FOCUS", 2, 3]], "a foreign module breaks it")
 	# HOUSE EDGE: the full card, any order.
 	var full := CardCombos.find(["gold", "anticipation", "level_up", "slow_motion"]).map(func(f: Array) -> String: return String(f[0]))
 	assert_true("HOUSE EDGE" in full and "STEP MODE" in full)
@@ -133,24 +133,14 @@ func test_the_five_combos_live_only_while_their_bays_touch() -> void:
 	assert_eq(CardCombos.gap_names(["level_up", "slow_motion", "anticipation", "gold"])[0], ["STEP MODE", "HOUSE EDGE"])
 
 
-func test_parry_blink_reflects_shots_along_the_blink_only_while_touching() -> void:
+func test_parry_blink_reflects_shots_along_the_blink_card_wide() -> void:
 	await _boot()
 	await _kill_all()
 	var tp := _at("teleport", 0)
 	_at("booster", 1)
 	_at("anticipation", 2)
-	var from := game.player.global_position
-	var shot := CardFoes.shoot(from + Vector2(60, 10), Vector2(-1, 0), 1.0) as Node2D
-	await wait_physics_frames(2)
-	assert_true(game.card.has_combo(CardCombos.PARRY_BLINK) == false)
+	assert_true(game.card.has_combo(CardCombos.PARRY_BLINK), "M89: works apart")
 	tp.set(&"charges", 3)
-	assert_true(bool(tp.call(&"blink", Vector2(1, 0))))
-	assert_eq(int(tp.get(&"parried")), 0, "apart: the blink only moves")
-	assert_true(is_instance_valid(shot) and not shot.is_queued_for_deletion())
-	shot.queue_free()
-	await wait_physics_frames(1)
-	game.card.move(2, 1)
-	assert_true(game.card.has_combo(CardCombos.PARRY_BLINK))
 	var back := game.player.global_position
 	var shot2 := CardFoes.shoot(back + Vector2(-40, 0), Vector2(1, 0), 50.0) as Node2D
 	var far := CardFoes.shoot(back + Vector2(-40, 300), Vector2(1, 0), 50.0) as Node2D
@@ -168,6 +158,9 @@ func test_parry_blink_reflects_shots_along_the_blink_only_while_touching() -> vo
 	assert_almost_eq(float(p.get(&"damage")), Tuning.card_parry_damage, 0.001)
 	assert_lt((p.get(&"velocity") as Vector2).x, 0.0, "back the way it came")
 	assert_eq(game.combos_fired, 1)
+	assert_eq(game.card.boost("dash_cooldown"), 0.0)
+	game.card.move(2, 1)
+	assert_almost_eq(game.card.boost("dash_cooldown"), 0.15, 0.0001, "SIDESTEP snapped")
 
 
 func test_parry_blink_hits_a_telling_enemy_on_the_line() -> void:
@@ -185,7 +178,7 @@ func test_parry_blink_hits_a_telling_enemy_on_the_line() -> void:
 	assert_almost_eq(h.hp(), hp - Tuning.card_parry_damage, 0.001, "the reflected hit")
 
 
-func test_dead_eye_splits_a_draw_shot_fired_in_slow_motion_only_while_touching() -> void:
+func test_dead_eye_splits_a_draw_shot_fired_in_slow_motion_card_wide() -> void:
 	await _boot()
 	await _kill_all()
 	var qd := _at("quick_draw", 0)
@@ -198,9 +191,7 @@ func test_dead_eye_splits_a_draw_shot_fired_in_slow_motion_only_while_touching()
 	slow.set(&"held", true)
 	await wait_physics_frames(2)
 	assert_true(bool(slow.get(&"active")))
-	assert_false(bool(qd.call(&"dead_eye")), "apart: a plain draw shot")
-	game.card.move(2, 1)
-	assert_true(bool(qd.call(&"dead_eye")), "touching, in slow motion")
+	assert_true(bool(qd.call(&"dead_eye")), "M89: apart, in slow motion")
 	var shot := Shooter.PROJECTILE.instantiate() as Node2D
 	shot.position = game.world.to_local(game.player.global_position)
 	shot.set(&"velocity", Vector2(0, -900))
@@ -228,9 +219,12 @@ func test_dead_eye_splits_a_draw_shot_fired_in_slow_motion_only_while_touching()
 	slow.set(&"held", false)
 	await wait_physics_frames(2)
 	assert_false(bool(qd.call(&"dead_eye")), "out of slow motion: a plain draw shot")
+	var m := float(qd.call(&"mult"))
+	game.card.move(2, 1)
+	assert_almost_eq(float(qd.call(&"mult")), m * 1.2, 0.0001, "STEADY HAND: +20% draw shot snapped")
 
 
-func test_roulette_route_deals_a_spin_card_the_reel_resolves_only_while_touching() -> void:
+func test_roulette_route_deals_a_spin_card_the_reel_resolves_card_wide() -> void:
 	await _boot()
 	var path := _at("path", 0)
 	_at("level_up", 1)
@@ -241,7 +235,7 @@ func test_roulette_route_deals_a_spin_card_the_reel_resolves_only_while_touching
 			to = r.index
 			break
 	var hand: Array = (path.call(&"draw_hand", to) as Array).duplicate()
-	assert_false("spin" in hand, "apart: no SPIN card")
+	assert_true("spin" in hand, "M89: apart, the SPIN card too")
 	game.card.eject(1)
 	game.card.move(2, 1)
 	assert_true(game.card.has_combo(CardCombos.ROULETTE_ROUTE))
@@ -472,7 +466,7 @@ func test_a_run_passes_the_spark_gap_by_gap_and_names_every_combo_on_hover() -> 
 	assert_eq(game.tower.fire_lit(1), 0, "the next gap waits")
 	game.tower.time_shift += int(Tower.FIRE_RUN * 1000.0) + 1
 	assert_eq(game.tower.fire_lit(1), 1, "then it passes on")
-	assert_eq(game.tower.gap_names(1), ["BULLET TIME", "STEP MODE"])
+	assert_eq(game.tower.gap_names(1), ["STEP MODE", "DEEP FOCUS"], "M89: runs first, then the boost")
 
 
 # --- the full-card offer, dropped on a bay --------------------------------------------------------

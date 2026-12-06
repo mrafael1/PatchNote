@@ -754,6 +754,7 @@ func _physics_process(delta: float) -> void:
 		for action: StringName in [&"open_pack", &"reload", &"interact", FUSE]:
 			if Input.is_action_just_pressed(action):
 				press(action)
+		apply_boosts()
 		lend_magazines()
 		CardGuns.rail_tick(self, delta * RunState.player_rate())
 		card.each(&"tick", [delta])
@@ -783,6 +784,7 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_pressed(action) and not (action == &"interact" and Engine.get_physics_frames() <= _route_frame + 1):
 			press(action)
 	free_ammo(false)   # M84: a gun that left the armory's hand (dropped on its floor) spends again
+	apply_boosts()
 	lend_magazines()
 	CardGuns.rail_tick(self, delta * RunState.player_rate())
 	assist_shots(delta)
@@ -1232,6 +1234,29 @@ func press(action: StringName) -> void:
 
 ## M71b.1: every weapon of the card run has a magazine and reloads (a weapon with its own keeps
 ## it). Called every tick: a pack can deal a new weapon at any time.
+## M89: what the snapped boosts put on the guns and the player (every tick, after the layout).
+var _kill_bits_frac := 0.0
+
+
+func apply_boosts() -> void:
+	var dmg := card.boost("damage")
+	var forged := card.boost("forged_damage")
+	var rate := card.boost("fire_rate")
+	for w in loadout().slots:
+		if w == null:
+			continue
+		var d := 1.0 + dmg + (forged if not w.card_evo.is_empty() or not w.card_cycle.is_empty() else 0.0)
+		var want := {}
+		if d != 1.0:
+			want[&"damage"] = d
+		if rate > 0.0:
+			want[&"cooldown"] = 1.0 / (1.0 + rate)
+		if w.card_boost != want:
+			w.card_boost = want
+	if is_instance_valid(player):
+		player.set(&"boost_speed", 1.0 + card.boost("move_speed"))
+
+
 func lend_magazines() -> void:
 	for w in loadout().slots:
 		if w.def.magazine <= 0 and w.card_mag <= 0:
@@ -1240,7 +1265,7 @@ func lend_magazines() -> void:
 			w.mag_left = w.magazine()
 			w.card_hold = w.def.id == &"overflow_rail"   # M77: it fires on the trigger's release
 		if w.card_mag > 0:
-			w.card_reload_s = Tuning.card_reload_s * reload_mult   # M73: a room buff (1.0: none)
+			w.card_reload_s = Tuning.card_reload_s * reload_mult * maxf(0.05, 1.0 - card.boost("reload"))   # M73: a room buff (1.0: none); M89 QUICK MAG
 
 
 ## The rounds the card run gives a weapon with no magazine of its own.
@@ -2261,6 +2286,11 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 		per_kill += 1   # M81a: stage 3's bits x1.5, a fixed cycle
 	if enemy.has_meta(CardFoes.SHARE):
 		per_kill = shared_bits(per_kill, float(enemy.get_meta(CardFoes.SHARE)))   # M84: Normal's crowd
+	# M89 CHAOS ENGINE (Mutation snapped to Swarm): a share of each kill's bits, carried.
+	_kill_bits_frac += per_kill * card.boost("kill_bits")
+	var extra := floori(_kill_bits_frac)
+	_kill_bits_frac -= extra
+	per_kill += extra
 	for i in per_kill:
 		var off := Vector2(RunState.loot_rng.randf_range(-22.0, 22.0), RunState.loot_rng.randf_range(-16.0, 16.0))
 		_drop(&"gem", _clamp(at + off, inside))
@@ -3860,6 +3890,10 @@ func acting() -> bool:
 ## ring, FISHING BOT's throw, CARD COUNTING's hand): its jumper fires from the source's bay.
 func combo_fired(name: String, source: String) -> void:
 	combos_fired += 1
+	# M89: a pair works card-wide; its jumper fires only when the pair snaps (its boost tag).
+	var mem := CardCombos.members(name)
+	if mem.size() == 2 and not CardCombos.snaps(name):
+		name = CardCombos.boost_of(String(mem[0]), String(mem[1]))
 	for f: Array in card.combos():
 		if String(f[0]) != name:
 			continue

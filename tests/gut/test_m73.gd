@@ -746,7 +746,10 @@ func test_the_offers_the_dev_key_and_the_boot_flag_can_deal_all_thirteen() -> vo
 	for id in KitMods.IDS.slice(4):
 		assert_true(_slot1(id), id)
 	await wait_process_frames(3)
-	assert_eq(game.card.combos(), [], "M78a: Swarm and Timer are both RISK, but tags are colours only")
+	# M89: what snaps is a boost (here Teleport's, BLINK BOMB / SPEEDRUN); tags are still colours only.
+	for f: Array in game.card.combos():
+		assert_true(CardCombos.snaps(String(f[0])), String(f[0]))
+	assert_eq(CardCombos.find(["swarm", "timer", "", ""]), [], "Swarm and Timer are both RISK: nothing")
 
 
 # --- the stage chain ---------------------------------------------------------------------------

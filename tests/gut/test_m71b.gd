@@ -329,11 +329,9 @@ func test_bullet_time_needs_touching_bays() -> void:
 	game.card.slot_in("anticipation")
 	assert_eq(game.card.combos(), [], "bays 0 and 2 do not touch")
 	m.on_kill(null, _hit())
-	assert_almost_eq(float(m.get(&"meter")), 0.5, 0.0001, "no bonus apart")
+	assert_almost_eq(float(m.get(&"meter")), 0.5 + Tuning.card_combo_bullet_refund, 0.0001, "M89: BULLET TIME works apart")
 	assert_true(game.card.move(2, 1))
-	assert_eq(game.card.combos(), [["BULLET TIME", 0, 1]])
-	m.on_kill(null, _hit())
-	assert_almost_eq(float(m.get(&"meter")), 0.5 + Tuning.card_combo_bullet_refund, 0.0001, "BULLET TIME: a slow kill refills")
+	assert_eq(game.card.combos(), [["DEEP FOCUS", 0, 1]], "M89: touching, its boost snaps")
 
 
 # --- the offer ---------------------------------------------------------------------------------

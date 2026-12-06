@@ -67,6 +67,9 @@ static func record(game: CardGame, outcome: String) -> Dictionary:
 		for f: Array in game.card.combos():
 			if not String(f[0]) in held:
 				held.append(String(f[0]))
+		for n: String in CardCombos.formed(game.card.ids()):   # M89: the card-wide pairs too
+			if not n in held:
+				held.append(n)
 	held.sort()
 	var r: StageRoom = game.room() if game.stage != null and not game.terminal.is_open else null
 	var in_boss := r != null and r.kind == StageRoom.BOSS

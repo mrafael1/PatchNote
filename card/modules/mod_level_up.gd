@@ -79,9 +79,16 @@ static func cap_of(st: int) -> int:
 	return Tuning.card_rank_cap + (Tuning.card_level_cap_bonus if st >= OVERCLOCKED else 0)
 
 
+## M89 GROWTH SPURT (Level-up snapped to Evolve): a share of each gem, carried until it makes one more.
+var _xp_frac := 0.0
+
+
 func _on_gem(value: int) -> void:
 	if meter != null and not blocked():
-		meter.add(value)
+		_xp_frac += value * game.card.boost("xp")
+		var extra := floori(_xp_frac)
+		_xp_frac -= extra
+		meter.add(value + extra)
 
 
 ## M77f: something can be levelled now: a held gun under the cap, or a bonus heart left.

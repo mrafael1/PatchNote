@@ -139,7 +139,7 @@ func on_bits(n: int) -> void:
 	n -= _repay(mini(n, game.bits))
 	if n <= 0:
 		return
-	_frac += n * Tuning.card_bank_share
+	_frac += n * (Tuning.card_bank_share + game.card.boost("bank_share"))   # M89 INTEREST
 	var w := floori(_frac + 0.0001)
 	if w <= 0:
 		return

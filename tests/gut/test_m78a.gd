@@ -105,27 +105,33 @@ func _bay_ui(i: int) -> Vector2:
 
 # --- the rule -----------------------------------------------------------------------------------
 
+## M89 (snap boosts): what snaps is a boost (or a run); the pair interactions work card-wide.
 func test_combos_need_touching_bays_in_either_order() -> void:
-	assert_eq(CardCombos.find(["slow_motion", "anticipation", "", ""]), [["BULLET TIME", 0, 1]])
-	assert_eq(CardCombos.find(["anticipation", "slow_motion", "", ""]), [["BULLET TIME", 0, 1]], "either order")
-	assert_eq(CardCombos.find(["", "", "anticipation", "slow_motion"]), [["BULLET TIME", 2, 3]])
+	assert_eq(CardCombos.find(["slow_motion", "anticipation", "", ""]), [["DEEP FOCUS", 0, 1]])
+	assert_eq(CardCombos.find(["anticipation", "slow_motion", "", ""]), [["DEEP FOCUS", 0, 1]], "either order")
+	assert_eq(CardCombos.find(["", "", "anticipation", "slow_motion"]), [["DEEP FOCUS", 2, 3]])
 	assert_eq(CardCombos.find(["slow_motion", "booster", "anticipation", ""]), [], "bays 0 and 2 do not touch")
 	assert_eq(CardCombos.find(["slow_motion", "", "", "anticipation"]), [], "bays 0 and 3 do not touch: a column")
 	assert_eq(CardCombos.find(["slow_motion", "", "anticipation", ""]), [], "an empty bay between breaks it")
-	assert_eq(CardCombos.find(["slow_motion", "anticipation", "booster", "path"]), [["BULLET TIME", 0, 1], ["CARD COUNTING", 2, 3]])
-	assert_eq(CardCombos.find(["time_reload", "infinite_ammo", "auto_fire", "grapple"]), [["HOT LOOP", 0, 1], ["FISHING BOT", 2, 3]])
+	assert_eq(CardCombos.find(["slow_motion", "anticipation", "booster", "path"]), [["DEEP FOCUS", 0, 1], ["STACKED DECK", 2, 3]])
+	assert_eq(CardCombos.find(["time_reload", "infinite_ammo", "auto_fire", "grapple"]),
+			[["AUTO FIRE ++", 1, 2], ["OVERVOLT", 0, 1], ["REEL-IN", 2, 3]], "BOOSTS order")
 	assert_eq(CardCombos.links(["slow_motion", "anticipation", "booster", "path"]), [true, false, true] as Array[bool])
 	# Tags are colours only: two TIME modules or two RISK modules make nothing.
 	assert_eq(CardCombos.find(["slow_motion", "flask", "swarm", "timer"]), [])
 	var card := GameCard.new(null, 4)
 	assert_true(card.slot_in("anticipation", 2))
 	assert_true(card.slot_in("slow_motion", 0))
-	assert_false(card.has_combo(CardCombos.BULLET_TIME))
+	assert_true(card.has_combo(CardCombos.BULLET_TIME), "M89: a pair works card-wide")
+	assert_false(card.has_combo("DEEP FOCUS"), "its boost needs the bays to touch")
+	assert_eq(card.boost("slow_meter"), 0.0)
 	assert_eq(card.neighbours(1), [0, 2] as Array[int])
 	assert_eq(card.neighbours(3), [2] as Array[int])
 	assert_true(card.move(2, 1), "an empty bay takes it")
 	assert_eq(card.ids(), ["slow_motion", "anticipation", "", ""] as Array[String])
 	assert_true(card.has_combo(CardCombos.BULLET_TIME))
+	assert_true(card.has_combo("DEEP FOCUS"))
+	assert_almost_eq(card.boost("slow_meter"), 0.2, 0.0001, "DEEP FOCUS: +20% slow meter")
 	assert_eq(card.links(), [true, false, false] as Array[bool])
 	assert_false(card.move(3, 0), "an empty bay has nothing to move")
 	assert_false(card.move(1, 1))
@@ -173,7 +179,7 @@ func test_the_dash_key_belongs_to_the_dash_module_highest_on_the_tower() -> void
 
 # --- the four combos ------------------------------------------------------------------------------
 
-func test_bullet_time_refunds_a_slow_kill_only_while_touching() -> void:
+func test_bullet_time_refunds_a_slow_kill_card_wide() -> void:
 	await _boot()
 	var slow := _at("slow_motion", 0)
 	_at("anticipation", 2)
@@ -182,35 +188,38 @@ func test_bullet_time_refunds_a_slow_kill_only_while_touching() -> void:
 	assert_true(bool(slow.get(&"active")))
 	slow.set(&"meter", 0.5)
 	slow.on_kill(null, DamageInfo.make(1.0, &"projectile", &"player", Vector2.ZERO))
-	assert_almost_eq(float(slow.get(&"meter")), 0.5, 0.0001, "apart: nothing")
-	assert_eq(game.combos_fired, 0)
-	game.card.move(2, 1)
-	slow.on_kill(null, DamageInfo.make(1.0, &"projectile", &"player", Vector2.ZERO))
-	assert_almost_eq(float(slow.get(&"meter")), 0.5 + Tuning.card_combo_bullet_refund, 0.0001, "BULLET TIME: 12% back")
+	assert_almost_eq(float(slow.get(&"meter")), 0.5 + Tuning.card_combo_bullet_refund, 0.0001, "M89: BULLET TIME works apart")
 	assert_almost_eq(Tuning.card_combo_bullet_refund, 0.12, 0.0001)
-	assert_eq(game.combos_fired, 1, "its jumper fires")
+	assert_eq(game.combos_fired, 1)
+	assert_eq(game.card.boost("slow_meter"), 0.0, "no snap, no boost")
+	game.card.move(2, 1)
+	slow.set(&"meter", 0.5)
+	slow.on_kill(null, DamageInfo.make(1.0, &"projectile", &"player", Vector2.ZERO))
+	assert_almost_eq(float(slow.get(&"meter")), 0.5 + Tuning.card_combo_bullet_refund, 0.0001, "the same refund snapped")
+	assert_almost_eq(game.card.boost("slow_meter"), 0.2, 0.0001, "DEEP FOCUS")
+	assert_eq(game.combos_fired, 2)
 	slow.set(&"held", false)
 
 
-func test_hot_loop_turns_the_ring_only_while_touching() -> void:
+func test_hot_loop_turns_the_ring_card_wide() -> void:
 	await _boot()
 	_at("infinite_ammo", 0)
 	var tr := _at("time_reload", 2)
 	assert_true(game.endless)
-	assert_false(bool(tr.call(&"combo")), "apart: no ring")
-	tr.tick(Tuning.card_combo_cycle_s + 0.01)
-	assert_eq(int(tr.get(&"combo_hits")), 0)
-	game.card.move(2, 1)
-	assert_true(bool(tr.call(&"combo")), "HOT LOOP")
+	assert_true(bool(tr.call(&"combo")), "M89: HOT LOOP works apart")
 	var w := game.loadout().current()
 	w.hot_left = 0
 	tr.tick(Tuning.card_combo_cycle_s + 0.01)
 	assert_eq(int(tr.get(&"combo_hits")), 1, "a full turn")
 	assert_gt(w.hot_left, 0, "every turn is a perfect, hot reload")
 	assert_eq(game.combos_fired, 1)
+	var base := float(w.value(&"damage"))
+	game.card.move(2, 1)
+	game.apply_boosts()
+	assert_almost_eq(float(w.value(&"damage")), base * 1.1, 0.0001, "OVERVOLT: +10% damage snapped")
 
 
-func test_fishing_bot_throws_the_hook_only_while_touching() -> void:
+func test_fishing_bot_throws_the_hook_card_wide() -> void:
 	await _boot()
 	await _kill_all()
 	var gr := _at("grapple", 0)
@@ -220,36 +229,30 @@ func test_fishing_bot_throws_the_hook_only_while_touching() -> void:
 	var h := Component.find(foe, Health) as Health
 	h.base_max_hp = 500.0
 	h.hp_ratio = 1.0
-	gr.set(&"_auto_left", 0.0)
-	await wait_physics_frames(20)
-	assert_eq(int(gr.get(&"auto_throws")), 0, "apart: the hook waits for the dash key")
-	game.card.move(2, 1)
+	gr.set(&"_auto_left", 100.0)
+	await wait_physics_frames(20)   # the foe's spawn settles (it is not a target at once)
 	gr.set(&"_auto_left", 0.0)
 	gr.set(&"cooldown", 0.0)
 	await wait_physics_frames(4)
-	assert_eq(int(gr.get(&"auto_throws")), 1, "FISHING BOT: it throws itself at the nearest enemy")
+	assert_eq(int(gr.get(&"auto_throws")), 1, "M89: FISHING BOT throws itself apart")
 	assert_eq(game.combos_fired, 1)
+	game.card.move(2, 1)
+	assert_almost_eq(game.card.boost("dash_cooldown"), 0.15, 0.0001, "REEL-IN snapped")
 
 
-func test_card_counting_deals_the_route_with_luck_only_while_touching() -> void:
+func test_card_counting_deals_the_route_with_luck_card_wide() -> void:
 	await _boot()
 	var path := _at("path", 0)
-	_at("gold", 1)
+	_at("bank", 1)   # M89: not Gold (ROULETTE ROUTE works card-wide now)
 	_at("booster", 2)
 	var to := -1
 	for r in game.stage.rooms:
 		if r.kind == StageRoom.NORMAL and r.index != game.current:
 			to = r.index
 			break
+	assert_true(game.card.has_combo(CardCombos.CARD_COUNTING), "M89: card-wide")
 	var s0 := RunState.pick_rng.state
-	path.call(&"draw_hand", to)
-	var plain_used := RunState.pick_rng.state
-	assert_eq(game.combos_fired, 0, "apart: one plain hand")
-	game.card.move(2, 1)
-	assert_true(game.card.has_combo(CardCombos.CARD_COUNTING))
-	RunState.pick_rng.state = s0
 	var got: Array = (path.call(&"draw_hand", to) as Array).duplicate()
-	assert_ne(RunState.pick_rng.state, plain_used, "two hands were drawn")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = RunState.pick_rng.seed
 	rng.state = s0
@@ -258,6 +261,9 @@ func test_card_counting_deals_the_route_with_luck_only_while_touching() -> void:
 	var b: Array = path.call(&"_roll", rng, n)
 	assert_eq(got, b if float(path.call(&"worth", b)) > float(path.call(&"worth", a)) else a, "the better of two hands")
 	assert_eq(game.combos_fired, 1)
+	assert_eq(game.card.boost("pack_gauge"), 0.0)
+	game.card.move(2, 1)
+	assert_almost_eq(game.card.boost("pack_gauge"), 0.15, 0.0001, "STACKED DECK snapped")
 
 
 # --- Evolve: the chip right below ---------------------------------------------------------------
@@ -636,7 +642,7 @@ func test_a_firing_combo_runs_a_spark_then_lights_the_target() -> void:
 	# The hover tag: the mouse resting on a seam names its combo (M83: the seam where it is drawn).
 	var over := Vector2(33, game.tower.seam(0, game.tower.offsets())["cy"])
 	assert_eq(game.tower.gap_at(over), 0)
-	assert_eq(game.tower.gap_names(0), ["BULLET TIME"])
+	assert_eq(game.tower.gap_names(0), ["DEEP FOCUS"], "M89: the joint names the boost")
 	_move_to(over)
 	assert_eq(game.tower.hover_gap, 0)
 	assert_eq(slow.slot, 0)
