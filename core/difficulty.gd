@@ -43,9 +43,11 @@ static func saved() -> int:
 	return int(Settings.get_value("difficulty"))
 
 
-## Keeps `level` as the last choice: in the save's settings (written only when the save is live;
-## the card run's save is inert until M86's start screen), and live for the next run.
+## Keeps `level` as the last choice: in the save's settings, and live for the next run. M86: the
+## card run's save stays inert, so CardProfile patches this one key into the file (off in tests
+## and tools); SaveGame.set_setting still writes a save that is live (the old game, tests).
 static func remember(level: int) -> void:
 	level = clampi(level, EASY, NORMAL)
 	RunState.difficulty = level
 	SaveGame.set_setting("difficulty", level)
+	CardProfile.store("difficulty", level)

@@ -95,7 +95,7 @@ func test_every_key_round_trips_through_write_and_load() -> void:
 			"window_scale": 1.5, "shake": 0.25, "text_speed": 0, "key_hints": false,
 			"chatter": false, "front_door_seen": true,
 			"hud_layout": 2, "hud_at_hp": 1, "hud_at_count": 4, "hud_at_dash": 6, "hud_at_ammo": 2,
-			"hud_genre_ui": 1, "hud_panel_look": 2, "difficulty": 1}
+			"hud_genre_ui": 1, "hud_panel_look": 2, "difficulty": 1, "tutorial_done": false}
 	assert_eq(values.size(), Settings.SPEC.size(), "every SPEC key")
 	for key: String in values:
 		Settings.set_value(key, values[key])

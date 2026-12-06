@@ -29,6 +29,10 @@ extends Node2D
 ## `-- --modules=booster:1,gold:2` boots modules at a state (0 prototype, 1 "1.0", 2 overclocked).
 ##
 ## The save is never opened here (SaveGame stays inert): every run is a fresh start.
+## M86: except two sparse settings keys, `tutorial_done` and `difficulty`, which CardProfile reads
+## at the first boot and patches into the file (never in tests and tools, nor under --inert-save /
+## --autostart). The first real boot opens the start screen (CardTitle) over the run's first room;
+## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 const ART_MIN := Vector2i(534, 300)
 const ART_MAX := Vector2i(640, 360)
@@ -58,10 +62,19 @@ static var next_room := ""             ## M71c: a test or a tool boots into a ro
 ## 3 THE KERNEL. Content keeps its stage numbers; only the shown number is one more (shown_stage).
 static var next_stage_no := 0
 ## M84: a test or a tool sets the run's difficulty (-1: `-- --difficulty=easy|normal`, else EASY; a
-## real boot asks with the DifficultyPick instead, on the last choice).
+## real boot reads the last choice, M86: the start screen changes it).
 static var next_difficulty := -1
 const PICK_PAUSE := &"card_difficulty"  ## M84: the run waits under the difficulty choice
 static var _window_set := false        ## the window mode is chosen once, at the first boot
+## M86: the start screen opens once a process, at the first real boot (never in tests or tools,
+## under --autostart or a boot flag); `force_title` opens it anyway (tests, the capture tool).
+const TITLE_PAUSE := &"card_title"
+static var title_shown := false
+static var force_title := false
+## M86: the next boot plays the tutorial (the start screen's TUTORIAL, PLAY on a new save, a death in
+## the tutorial, `-- --tutorial`).
+static var next_tutorial := false
+static var _tutorial_arg_used := false
 
 var stage: Stage
 var current := 0
@@ -135,6 +148,8 @@ var key_room := -1                     ## M76: the room it lies in (-1: not drop
 var trail: Array[int] = []             ## M76: the rooms entered this stage, in order (the route screen's left)
 var route: RouteView                   ## M76: the Path module's route screen while it is up (null: none)
 var pick: DifficultyPick               ## M84: the difficulty choice while it is up (null: none)
+var title: CardTitle                   ## M86: the start screen while it is up (null: none)
+var tutorial: CardTutorial             ## M86: the tutorial while this run is it (null: a real run)
 var dummy: TargetDummy                 ## M84: the armory's target dummy while it is open (null: none)
 var _route_to := -1
 var _route_side := ""
@@ -249,19 +264,26 @@ func _ready() -> void:
 	if seed_n == 0:
 		seed_n = int(Time.get_unix_time_from_system()) % 1000000 + 1
 	_bind_interact()
-	# M84: the difficulty before the run is built (RunState.reset folds it into the rules). A real
-	# boot asks (DifficultyPick, after the build: the stage does not depend on it, and the start room
-	# has no enemy yet); a tool or a test sets it, else EASY, the game as it was.
-	var ask := Settings.window_applies() and next_difficulty < 0 and next_room == "" and next_stage_no == 0
-	RunState.difficulty = Difficulty.saved() if ask else maxi(0, next_difficulty)
+	# M84: the difficulty before the run is built (RunState.reset folds it into the rules). M86: a
+	# real boot reads the save's last choice (CardProfile, the first time) and the start screen
+	# changes it; the pick before each run is gone. A tool or a test sets it, else EASY.
+	var real := not tool_run()
+	if real and not CardProfile.loaded:
+		CardProfile.load_profile()
+	var show_title := force_title or wants_title(args, real)
+	force_title = false
+	RunState.difficulty = Difficulty.saved() if real and next_difficulty < 0 else maxi(0, next_difficulty)
 	next_difficulty = -1
+	# `-- --tutorial` plays it at the process's first boot only (its end reloads into the real run).
+	var tut := next_tutorial or ("--tutorial" in args and not _tutorial_arg_used)
+	_tutorial_arg_used = true
+	next_tutorial = false
 	for a: String in args:
 		if a.begins_with("--difficulty="):
 			RunState.difficulty = Difficulty.from_name(a.trim_prefix("--difficulty="))
-			ask = false
-		elif a.begins_with("--room=") or a.begins_with("--stage="):
-			ask = false
-	_build(seed_n)
+	if tut:
+		show_title = false
+	_build(seed_n, tut)
 	var boot_room := next_room
 	next_room = ""
 	for a: String in args:
@@ -281,8 +303,8 @@ func _ready() -> void:
 		dev_room(boot_room)
 	root.size_changed.connect(_layout)
 	_layout()
-	if ask:
-		open_difficulty()
+	if show_title:
+		open_title()
 
 
 func _exit_tree() -> void:
@@ -378,7 +400,7 @@ func screen_to_world(p: Vector2) -> Vector2:
 	return (p - _ui.position - Vector2(room_at * k)) * WORLD_PX / k
 
 
-func _build(seed_n: int) -> void:
+func _build(seed_n: int, tut := false) -> void:
 	RunState.reset(seed_n)
 	world = Node2D.new()
 	world.name = "World"
@@ -407,7 +429,8 @@ func _build(seed_n: int) -> void:
 	EventBus.projectile_hit_wall.connect(_on_shot_hit_wall)
 	EventBus.explosion.connect(_on_explosion)
 
-	stage = StageGen.generate(RunState.director_rng, -1, stage_no)   # M85: stage 0, the KEY STAGE
+	# M85: stage 0, the KEY STAGE. M86: the tutorial's fixed map instead (no draw at all).
+	stage = CardTutorial.stage() if tut else StageGen.generate(RunState.director_rng, -1, stage_no)
 	current = stage.start
 
 	player = PLAYER_SCENE.instantiate()
@@ -537,6 +560,14 @@ func _build(seed_n: int) -> void:
 	_end.draw.connect(_draw_end)
 	_ui.add_child(_end)
 	prewarm()
+	if tut:
+		tutorial = CardTutorial.new()
+		tutorial.name = "Tutorial"
+		tutorial.game = self
+		tutorial.position = Vector2(room_at + StageRoom.art_size() - Vector2i(20, 34))   # the skip hint: the floor's bottom right
+		tutorial.z_index = 45
+		tutorial.finished.connect(_on_tutorial_done)
+		_ui.add_child(tutorial)
 	enter_room(current, "")
 	if stage.keys_needed > 0:
 		perch.say("TWO EPIC BUGS HOLD THE ARMORY KEYS.")
@@ -636,7 +667,8 @@ func enter_room(index: int, from: String) -> void:
 		RunState.start_grace(Tuning.card_room_grace)
 		# M84 (Normal): the room's commons times RunState.rules.enemy_count_mult (none on Easy); the
 		# room's commons, its own and the extras, share the bits its own would pay (CardFoes.SHARE).
-		var extras := CardFoes.crowd(r, RunState.rules.enemy_count_mult)
+		# M86: the tutorial's fight is the same on both difficulties (no extras).
+		var extras := CardFoes.crowd(r, RunState.rules.enemy_count_mult) if tutorial == null else []
 		var share := CardFoes.share_of(CardFoes.commons_in(r), extras.size())
 		for s: Array in r.spawns + extras:
 			var foe := CardFoes.spawn(s[0], StageRoom.tile_center(s[1], s[2]), stage.stage_no)
@@ -651,6 +683,8 @@ func enter_room(index: int, from: String) -> void:
 		_drop_key(key_spot)   # left behind: it waits where it fell
 	if r.kind == StageRoom.BOSS and r.cleared:
 		_reward()
+	if tutorial != null:
+		tutorial.on_room(r)
 
 
 ## M71c: the room's doors as the run stands: the boss door is shut until the key card opened
@@ -668,6 +702,8 @@ func _doors(r: StageRoom) -> void:
 	if r.kind == StageRoom.BOSS and not r.cleared:
 		for side: String in r.sides():
 			room_view.set_door(side, "locked")
+	if tutorial != null:
+		tutorial.doors(r)   # M86: the way on stays shut until its step is done
 
 
 ## M85: the side of room `r` that is the KEY STAGE's armory door ("" none).
@@ -709,6 +745,8 @@ func _physics_process(delta: float) -> void:
 			if not shipped:   # M81c: ROOT: Blob's "PATCHED. ...SHIP IT." stands, no offer
 				perch.say("IT IS GONE. GRAB ITS CORE!" if not core.is_empty() else "IT IS GONE.", KitArt.BLOB_SURPRISED)
 			_reward()
+		elif tutorial != null:
+			tutorial.on_cleared(r)   # M86: no offer in the tutorial; its way out opens
 		else:
 			perch.on_room_cleared()
 			var secs := (Engine.get_physics_frames() - _spawned_frame) / 60.0
@@ -728,12 +766,17 @@ func _physics_process(delta: float) -> void:
 		take_core()
 	if is_instance_valid(station):
 		station.near = station_near()
+	if tutorial != null:
+		tutorial.tick()
 	for shut: String in r.sides():
 		if room_view.door_shut(shut) and StageRoom.door_gap(shut).grow(Tuning.TILE * 0.55).has_point(player.global_position):
 			try_door(shut)
 	var side := r.leaving_side(player.global_position)
 	if side != "" and not room_view.door_shut(side) and Time.get_ticks_msec() >= _door_hold:
 		if side == r.exit_side:
+			if tutorial != null:
+				tutorial.finish()   # M86: the tutorial's way out is the door into the real run
+				return
 			open_terminal()
 			return
 		var path := card.module("path")
@@ -871,6 +914,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		if pick.handle(event, at):
 			get_viewport().set_input_as_handled()
 		return   # M84: the run waits for the difficulty
+	if is_instance_valid(title):
+		var at := Vector2.INF
+		if event is InputEventMouse:
+			at = ((event as InputEventMouse).position - _ui.position) / k - title.position
+		if title.handle(event, at):
+			get_viewport().set_input_as_handled()
+		return   # M86: the run waits under the start screen
 	if is_instance_valid(route):
 		if route.handle(event):
 			get_viewport().set_input_as_handled()
@@ -939,7 +989,7 @@ func open_difficulty() -> void:
 
 
 ## The choice is made: kept (the save's settings, RunState for the next run), folded into the rules,
-## and the run goes.
+## and the run goes. M86: opened from the start screen, it goes back to it.
 func _on_pick(level: int) -> void:
 	Difficulty.remember(level)
 	RunState.recompute()
@@ -948,6 +998,106 @@ func _on_pick(level: int) -> void:
 	pick = null
 	RunState.set_pause(PICK_PAUSE, false)
 	perch.say("NORMAL. MORE BUGS, QUICKER ONES." if level == Difficulty.NORMAL else "EASY. THE GAME AS IT IS.")
+	if is_instance_valid(title):
+		title.set_level(level)
+
+
+# --- M86: the start screen and the tutorial ----------------------------------------------------
+
+## True for a tool or a test run (-s): no start screen, no profile, the difficulty from the statics.
+static func tool_run() -> bool:
+	for a: String in OS.get_cmdline_args():
+		if a == "-s" or a == "--script":
+			return true
+	return false
+
+
+## M86: the start screen is due at this boot: a real boot (not a tool), the first of the process,
+## with no boot flag or static that jumps somewhere (--autostart, --room=, --stage=, --difficulty=,
+## --tutorial, a test's next_room / next_stage_no / next_difficulty / next_tutorial).
+static func wants_title(args: PackedStringArray, real: bool) -> bool:
+	if not real or title_shown or next_difficulty >= 0 or next_room != "" or next_stage_no != 0 or next_tutorial:
+		return false
+	for a: String in args:
+		if a == "--autostart" or a == "--tutorial" or a.begins_with("--room=") or a.begins_with("--stage=") 				or a.begins_with("--difficulty="):
+			return false
+	return true
+
+
+## The start screen over the run's first room; the run waits under it. Prints the boot banner
+## (check.ps1's boot step looks for it).
+func open_title() -> void:
+	if is_instance_valid(title):
+		return
+	title_shown = true
+	print("[boot] Patch Notes %s, start screen, %s, difficulty %s, tutorial %s" % [Main.BUILD,
+			"real save" if CardProfile.on() else "inert save", Difficulty.name_of(RunState.difficulty),
+			"due" if CardProfile.tutorial_due() else "done"])
+	title = CardTitle.new()
+	title.name = "Title"
+	title.level = RunState.difficulty
+	title.position = (Vector2(room_at) + (Vector2(StageRoom.art_size()) - Vector2(CardTitle.W, CardTitle.H)) / 2.0).round()
+	title.z_index = 48
+	title.chosen.connect(_on_title)
+	_ui.add_child(title)
+	RunState.set_pause(TITLE_PAUSE, true)
+
+
+func close_title() -> void:
+	if is_instance_valid(title):
+		title.queue_free()
+	title = null
+	RunState.set_pause(TITLE_PAUSE, false)
+
+
+## A start screen button: PLAY (the tutorial first on a brand-new save), TUTORIAL, DIFFICULTY (the
+## pick; "flip": left / right on it), QUIT.
+func _on_title(id: String) -> void:
+	match id:
+		CardTitle.PLAY:
+			if CardProfile.tutorial_due():
+				play_tutorial()
+			else:
+				close_title()
+		CardTitle.TUTORIAL:
+			play_tutorial()
+		CardTitle.DIFFICULTY:
+			open_difficulty()
+			if is_instance_valid(pick):
+				pick.foot = DifficultyPick.FOOT_KEEP
+		"flip":
+			var level := Difficulty.NORMAL if RunState.difficulty == Difficulty.EASY else Difficulty.EASY
+			Difficulty.remember(level)
+			RunState.recompute()
+			title.set_level(level)
+		CardTitle.QUIT:
+			RunState.clear_pauses()
+			get_tree().quit()
+
+
+## M86: this scene again (the next run). A copy that is not the current scene (a test's) only
+## counts it: the statics say what the next boot would be.
+var restarts := 0
+func _reload() -> void:
+	restarts += 1
+	if get_tree().current_scene == self:
+		get_tree().reload_current_scene()
+
+
+## The tutorial's run: this scene again, on the tutorial's map.
+func play_tutorial() -> void:
+	close_title()
+	next_tutorial = true
+	RunState.clear_pauses()
+	_reload()
+
+
+## The tutorial ended (its way out) or was skipped: the real run, fresh (this scene again: nothing of
+## the tutorial carries over, the pistol and an empty card as every run starts).
+func _on_tutorial_done(_skipped: bool) -> void:
+	next_tutorial = false
+	RunState.clear_pauses()
+	_reload()
 
 
 # --- M76: the Path module's route screen ------------------------------------------------------
@@ -1777,7 +1927,8 @@ func heal_heart() -> void:
 ## A fresh run: the scene again, a new seed.
 func restart() -> void:
 	RunState.clear_pauses()
-	get_tree().reload_current_scene()
+	next_tutorial = tutorial != null and not tutorial.done   # M86: a death in the tutorial replays it
+	_reload()
 
 
 func _finish(how: StringName) -> void:
@@ -2107,6 +2258,8 @@ func try_door(side: String) -> bool:
 	elif is_keys:
 		hud.want_key()
 		perch.say("LOCKED. KEYS %d/%d." % [keys, stage.keys_needed])
+	elif tutorial != null:
+		tutorial.bump(side)
 	return false
 
 
