@@ -470,6 +470,7 @@ Each is one PR and ends playable. Presentation milestones gate on "no ref change
 | M89.1 | **One upgrade item** | owner 2026-12-06 ("same item, same effect"): the mascot's UPGRADE offer is the boss's core now: it lies where the offer would stand and, walked onto, upgrades a random module below overclocked (take_core's pick_rng draw); choosing the module is the armory's (paid); the chip and its drag are gone from play (built: 6.131) | test_m85 (the core, the random upgrade, a second one while a core lies) |
 | M89.2 | **Boss teleporter** | owner 2026-12-06: the boss room's far door to the armory is gone; once the boss is gone a teleporter warps in where that door was, a yellow arrow and a NEXT STAGE tag over it; walking onto it opens the armory (built: 6.132) | test_m71c (no exit door; the teleporter appears after the boss and opens the armory) |
 | M89.3 | **Armory upgrade keeps progress** | owner 2026-12-06 bug: after an armory upgrade the Bank and Level-up were reset; the upgraded chip now brings back what the module was building (built: 6.133) | test_m89_3 |
+| M89.4 | **Tutorial room 2: three modules and the swap** | owner 2026-12-06: room 2 gives three modules, explains the swap on the card, and a snappable pair starts apart (built: 6.134) | test_m86 |
 | M84 | **Friends playtest tweaks: bank, armory, difficulty** | PLAN 0.18 (the v17 friends playtest, owner decisions 2026-12-05/06): Bank tiers 0 / 25 / 50 / 150 and a 15-bit Ranter hit; the armory is a test range (the gun fires and swaps, free rounds, a target dummy that never dies and counts nothing); Easy / Normal difficulty picked before a new run (Easy preselected), Normal = x1.5 commons with the same bits per room, enemy cooldowns x0.8, wind-ups x0.8, speed x1.1, bosses unchanged; sparse save setting and telemetry field (built: 6.125) | new test_m84; test_m74c, test_settings, the M43.3 rules fixture updated |
 | M77b | **The polish review** | A reviewer pass over M73-M77: every module, weapon card, held gun, room beat, the armory, the shop, the route screen and the HUD side by side; the clear small mismatches fixed (off-centre icons, a clipped EVOLVED tab, the EVO word across its bar, beats on top of each other, the word beats' style, bare buffs on the wall rail, the offer lines' case, an ejected Evolve's tab and heart); the rest listed for the owner (built: 6.105) | test_m77b 7/7 |
 | M65a | **The Count, the shooter half** | the boss door after the doors chapter, the kill plate morphing into The Count, P1, the second morph (it eats the genre's piece, the frame closes in), P2 with a path attack, the fake death up to the last word; checkpoints and help; every look and FLAT. **Built: 6.86** |
@@ -4806,6 +4807,18 @@ BUILD "M89.3". Owner 2026-12-06: "bank after armory upgraded reseted. level up t
 **Numbers.** `test_m89_3` 3/3 (2 fail on M89.2: the balance was paid out and the bar, packs and streak restarted; the plain-drop control passes on both). test_m74c 10, m74 25, m75b 18, m80 15, m86 13, m89 4, m71b 21 pass. No draw on any stream. Hash gates and full GUT not run (owner rule for small patches).
 
 **Review.** Logic only; no capture (nothing drawn changed).
+
+### 6.134 As built (M89.4): tutorial room 2, three modules and the swap
+
+BUILD "M89.4". Owner 2026-12-06: "room 2 gives 3 modules & explain swapping HUD & the snap: 2 modules that can snap but not placed next to each other first."
+
+- `CardTutorial.MODULES_2` = Infinite ammo, Crates, Auto-fire, offered one after another (the next one deferred a frame: `take_offer` clears the offer after the slot). The card then reads Grapple, Infinite ammo, Crates, Auto-fire: no touching pair snaps; Auto-fire snaps with Infinite ammo (AUTO FIRE ++) or Grapple (REEL-IN), Crates with Grapple (SLINGSHOT). New step SWAP: Blob says "YOUR CARD: DRAG A CHIP TO SWAP." and "AUTO-FIRE + AMMO: MAKE THEM TOUCH."; the door stays shut. The first snap made (any pair, `card.combos()` not empty) goes to SNAP: "SNAP! TOUCHING PAIRS GET A BOOST." and "APART, THEY STILL WORK TOGETHER." (M89's rule), then the door opens. A pushed door repeats the step's line. Lines: L_AUTO "THREE MODULES. GRAB THEM ALL.", L_MORE "NEXT ONE. E AGAIN." No draw on any stream.
+
+**Deviations.** The modules are my pick (passive, no new key to teach); Blob names one pair, any snap passes.
+
+**Numbers.** test_m86 13/13 (room 2's test rewritten: the three offers in order, no snap, the swap lines, `swap_units(3, 2)` snaps AUTO FIRE ++, the lines, the door; room 3's test swaps first). test_m87 7, m88 7, m89_3 3 pass. Hash gates and full GUT not run (owner rule).
+
+**Review.** `tools/card_m86_shots.gd` (room 2 updated), `.check/m89_4/`: the card on the left reads Grapple, Ammo, Crates, Auto-fire with no link and the swap line, the east door shut; after the swap Ammo and Auto-fire meshed, the snap line, the door open.
 
 ## 7. What v9 must answer
 

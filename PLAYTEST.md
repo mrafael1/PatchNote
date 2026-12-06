@@ -3,6 +3,7 @@
 - **Modules work card-wide.** Every pair interaction (HOT LOOP, BULLET TIME, YEET, PAY TO WIN...) now works wherever the two chips sit. Try Auto-fire and Infinite ammo apart, then together.
 - **Snaps are boosts.** Two chips that work well together snap when they touch and give one small boost with a tag: AUTO FIRE ++ (+15% fire rate), QUICK MAG, OVERVOLT, HAIR TRIGGER... Hover the joint: the tag and its number. Dragging a chip previews the "+ TAG" it would make.
 - Every module has at least one snap partner (24 boosts, PLAN 6.130 has the table).
+- **Tutorial room 2 (M89.4).** Three modules (Infinite ammo, Crates, Auto-fire); Blob shows the drag-swap on the card and asks to make Auto-fire and Ammo touch; the door opens on the first snap.
 - **Armory upgrade keeps progress (M89.3).** Upgrading the Bank, Level-up, Booster or Timer at the armory keeps its balance, level bar, packs or streak.
 - **Boss teleporter (M89.2).** After a boss, no far door: a teleporter appears where it was, a yellow NEXT STAGE arrow over it. Step on it for the armory.
 - **One upgrade item (M89.1).** The mascot's upgrade is now the boss's core: it lies in the room, you walk onto it, it flies to a random module. To choose the module, buy the upgrade at the armory.

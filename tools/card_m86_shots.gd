@@ -1,8 +1,8 @@
 extends SceneTree
 ## M86 (PLAN 0.18, the tutorial and the start screen): windowed captures of the start screen (PLAY
 ## selected, the difficulty on NORMAL; the DIFFICULTY pick over it), each tutorial room with Blob's
-## line (walk, dash, the Grapple offer and Grapple slotted; Auto-fire offered, the FISHING BOT snap
-## and its two lines; the room 3 fight and its open way out) and the real run's first room after it
+## line (walk, dash, the Grapple offer and Grapple slotted; M89.4: room 2's three modules, the swap
+## lines, Auto-fire swapped next to Infinite ammo and the snap's two lines; the room 3 fight and its open way out) and the real run's first room after it
 ## (the M85 KEY STAGE, STAGE 1). A real window at 1920x1080.
 ##
 ##   godot --path . -s tools/card_m86_shots.gd -- [out_dir]
@@ -173,33 +173,27 @@ func _run() -> void:
 	await _next_line()
 	await _shot("tut1_door_open")
 
-	# Room 2: Auto-fire, the snap, the two lines.
+	# Room 2 (M89.4): three modules, the swap lines, Auto-fire swapped next to Infinite ammo, the snap's lines.
 	_game.enter_room(1, "w")
 	await _real(0.6)
 	await _next_line()
 	await _shot("tut2_auto_offer")
-	await _take()
-	var t: Node = _game.tower
-	await _real(1.5)   # the chip flies to its bay and seats; the snap plays for real
-	var line_click := str(_game.perch.line)
+	for i in 3:
+		await _take()
+		await _real(1.2)   # the chip flies to its bay; the next offer comes
+		if i < 2:
+			await _next_line()
+			await _shot("tut2_offer_%d" % (i + 2))
 	await _settle()
-	print("[m86_shots] snap: state %s, combo %s, line at the snap \"%s\"" % [str(t.gap_state(0)), str(_game.card.has_combo("FISHING BOT")), line_click])
-	_freeze(true)   # the snap staged again frame by frame (M83's way)
-	for ms: int in [66, 133, 200, 300]:
-		var now := int(t._now())
-		t._gap_t0[0] = now - ms
-		t.position = Vector2(0, 1) if str(t.gap_state(0)) == "slam" else Vector2.ZERO
-		t.queue_redraw()
-		var nat := await _native()
-		print("[m86_shots] snap %d ms: %s" % [ms, str(t.gap_state(0))])
-		var crop := nat.get_region(Rect2i(0, 60, 110, 110))
-		_save(_x(crop, 3), "tut2_snap_%03d" % ms)
-	t.position = Vector2.ZERO
-	_freeze(false)
+	await _next_line()
+	await _shot("tut2_line_swap_drag")
+	await _next_line()
+	await _shot("tut2_line_swap_pair")
+	print("[m86_shots] room 2 card %s, combos %s" % [str(_game.card.ids()), str(_game.card.combos())])
+	_game.swap_units(3, 2)
+	await _real(1.5)   # the swap lands and the snap plays for real
 	await _settle()
-	_game.perch.say("CLICK! FISHING BOT.")   # the line it said at the snap, back for the full frame
-	await _wait(3)
-	await _shot("tut2_snapped_click")
+	print("[m86_shots] after the swap: combos %s" % str(_game.card.combos()))
 	_game.tutorial._slot_at -= 5000
 	await _wait(4)
 	await _next_line()
