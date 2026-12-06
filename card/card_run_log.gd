@@ -104,6 +104,23 @@ static func record(game: CardGame, outcome: String) -> Dictionary:
 	}
 
 
+## M88 (owner 2026-12-06): the start screen's FEEDBACK button: its answers as their own line (`kind`
+## "card_feedback"; the run lines keep feedback "none" since the panel left the end of a run).
+static func feedback_line(answers: Dictionary) -> Dictionary:
+	return {
+		"kind": "card_feedback",
+		"schema": Telemetry.CARD_SCHEMA,
+		"build": Main.BUILD,
+		"date": Time.get_datetime_string_from_system(false, true),
+		"unix": int(Time.get_unix_time_from_system()),
+		"session": Telemetry.session(),
+		"runs_before": _runs,
+		"difficulty": Difficulty.name_of(RunState.difficulty),
+		"tutorial": tutorial_state(),
+		"feedback": answers,
+	}
+
+
 ## `rec` with the feedback (`answers` from FeedbackPanel; `state` "sent", "skipped" or "none"), written.
 static func finish(rec: Dictionary, answers: Variant, state: String) -> Error:
 	rec["feedback"] = answers if state == "sent" else null

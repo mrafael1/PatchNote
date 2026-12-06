@@ -1,4 +1,14 @@
-# Next playtest: M87, the friends build (PLAN 0.18, 6.128)
+# Next playtest: M88, the friends build with your feedback (PLAN 6.129)
+
+Rebuild with `powershell -ExecutionPolicy Bypass -File tools\export_friends.ps1` (writes `buildsriends\`), then zip it as in the M87 checklist below.
+
+- **STAGE 1 (the key stage):** six rooms now. A classic fight room on each side of the start room and one south of it; each epic is behind a side room. The armory door is still in the start room and still needs both keys.
+- **Feedback:** a FEEDBACK button on the start screen (between DIFFICULTY and OPEN LOG FOLDER). It opens the same questions; SEND saves them as their own line in `card_runs.jsonl`. Nothing pops up after a death any more.
+- **After a death:** SPACE goes back to the start screen. Enter (or R) still starts a new run straight away.
+
+One-liners (PLAN 9, M88): three classic rooms in stage 1: right count? Enter still restarting beside SPACE: fine?
+
+# Earlier: M87, the friends build (PLAN 0.18, 6.128)
 
 A checklist for your first friends playtest.
 
@@ -8,7 +18,7 @@ A checklist for your first friends playtest.
 - Unzip, run `PatchNotes.exe`. Windows may warn about an unknown app: More info, then Run anyway. It opens fullscreen; F11 gives a window, Alt+F4 quits.
 - Press PLAY. A 3-room tutorial comes first (hold Enter to skip it). CONTROLS on the start screen shows every key.
 - Easy is the game as it is; Normal has twice the bugs. Pick on the start screen.
-- After each run 3 quick questions pop up. Esc skips them.
+- FEEDBACK on the start screen asks 3 quick questions (M88; before, they popped up after each run).
 
 **3. Their log file.** Each run adds one line to `card_runs.jsonl`, in `%APPDATA%\Godot\app_userdata\Patch Notes\playtest\`. The start screen's OPEN LOG FOLDER opens that folder. Ask them to send the file back. It holds game numbers only: build, date, difficulty, the tutorial (done / skipped), stage reached, rooms, kills, time, the cause of death or the win, the modules with their states, combos, bits, upgrades, and their answers. No name, nothing uploaded. (On your own PC the same folder also holds your `runs.jsonl`; the friends build never writes that file.)
 

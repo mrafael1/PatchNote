@@ -85,7 +85,7 @@ func _stage_keys() -> Array[Node]:
 
 # --- the KEY STAGE -------------------------------------------------------------------------------
 
-func test_the_key_stage_is_three_rooms_two_epics_and_no_boss() -> void:
+func test_the_key_stage_is_six_rooms_two_epics_and_no_boss() -> void:
 	for seed_n in [1, 7, 42, 999]:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = seed_n
@@ -93,7 +93,7 @@ func test_the_key_stage_is_three_rooms_two_epics_and_no_boss() -> void:
 		assert_eq(s.stage_no, 0)
 		assert_eq(s.keys_needed, Tuning.card_key_stage_keys)
 		assert_eq(Tuning.card_key_stage_keys, 2, "the armory door wants two keys")
-		assert_eq(s.rooms.size(), 3, "start + two epic rooms")
+		assert_eq(s.rooms.size(), 6, "M88: start + three classic rooms + two epic rooms")
 		assert_true(s.connected())
 		assert_eq(s.boss, -1, "no boss")
 		assert_eq(s.fountain, -1)

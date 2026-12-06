@@ -8,7 +8,8 @@ CONTROLS on the start screen shows every key. In short:
   WASD move, mouse aim, left click shoot, Shift or right click dash,
   E take / use, Q or the wheel swap guns, drag modules with the mouse, Esc pause.
 
-After each run three quick questions pop up (fun, difficulty, play again). Skip with Esc if you like.
+FEEDBACK on the start screen asks three quick questions (fun, difficulty, play again) and a note.
+After a death, SPACE goes back to the start screen; Enter starts a new run.
 
 Sending your log back:
   On the start screen press OPEN LOG FOLDER. It opens a folder with card_runs.jsonl.
