@@ -45,12 +45,13 @@ func _ready() -> void:
 	health.died.connect(func(_info: DamageInfo) -> void: queue_free())
 	mover.accel = Tuning.enemy_accel
 	shooter.faction = &"enemy"
-	shooter.cooldown = maxf(0.0, Tuning.shooter_fire_interval - Tuning.shooter_windup)
+	# M84: Normal's shorter cooldown (RunState.rules.enemy_cooldown_mult; 1.0 on Easy, an exact no-op).
+	shooter.cooldown = maxf(0.0, Tuning.shooter_fire_interval - Tuning.shooter_windup) * RunState.rules.enemy_cooldown_mult
 	shooter.projectile_speed = Tuning.shooter_projectile_speed
 	var v := EnemyDB.variant(variant) if variant != &"" else null
 	if v != null and v.telegraph > 0.0:
 		_sniper = v
-		shooter.cooldown = maxf(0.0, Tuning.sniper_fire_interval - v.telegraph)
+		shooter.cooldown = maxf(0.0, Tuning.sniper_fire_interval - v.telegraph) * RunState.rules.enemy_cooldown_mult
 		shooter.projectile_speed = Tuning.sniper_shot_speed
 		_line = SniperLine.new()
 		_line.name = "SniperLine"
@@ -89,6 +90,7 @@ func _physics_process(delta: float) -> void:
 		far = near + Tuning.sniper_band_tiles * Tuning.TILE
 		windup = _sniper.telegraph
 		reach = Tuning.sniper_range_tiles * Tuning.TILE
+	windup *= RunState.rules.enemy_pause_mult   # M84: Normal aims a little quicker (1.0 on Easy)
 
 	var steer := dir.orthogonal() * _strafe_sign
 	if RunState.survivors_chase:

@@ -18,6 +18,9 @@ const MENU := &"menu"           ## the pause menu's pause reason (M47.3)
 
 var base_rules: WorldRules
 var rules: WorldRules
+## M84 (PLAN 0.18): the card run's difficulty (Difficulty.EASY / NORMAL), folded into `rules` after
+## the base, before the patches. reset() keeps it (the card run sets it before a run is built).
+var difficulty := 0
 var stack: Array[Mutation] = []
 var big: Mutation             ## the big slot (PLAN v3 1.2); null = base gameplay
 var ai: Array[Mutation] = []  ## the AI layer (PLAN v4 1.2): live AI-tier patches, in add order
@@ -275,6 +278,7 @@ func preview_rules(patches: Array[Mutation], with_big: Mutation = big,
 		with_ai: Array[Mutation] = ai) -> WorldRules:
 	var r := base_rules.duplicate() as WorldRules
 	r.hp_floor = session.hp_floor if session != null else 0   # PLAN v9 1.2: base, not composition
+	Difficulty.apply(r, difficulty)   # M84: EASY is the identity
 	if with_big != null:
 		with_big.apply_rules(r)
 	for m in with_ai:

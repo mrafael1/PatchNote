@@ -12,6 +12,8 @@ extends CardModule
 ##                                              mines a bit drop with card_crypto_chance (loot_rng,
 ##                                              a luck draw: Lucky 7 applies)
 ## States: PROTOTYPE small spender and investor only; 1.0 up to ranter; OVERCLOCKED up to crypto.
+## M84 (owner 2026-12-05, the friends playtest): the tiers at 0 / 25 / 50 / 150 banked bits (were
+## 0 / 100 / 500 / 1000) and a rant costs 15 (was 50): every number stays in Tuning.
 ## Ejected: the balance is paid out into the wallet as bits; the piggy goes.
 ## M77d EVOLVED (Evolve overclocked): the piggy bank gets a twin: a second piggy trots on the
 ## player's other side and shoots as the first one does (same tier, same pay into the bank); it

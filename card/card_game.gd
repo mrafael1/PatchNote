@@ -53,6 +53,10 @@ static var next_seed := 0              ## a test or a tool sets the run's seed (
 static var force_art := Vector2i.ZERO  ## a test or a tool sets the art frame (ZERO: from the screen)
 static var next_room := ""             ## M71c: a test or a tool boots into a room (`-- --room=` does too)
 static var next_stage_no := 0          ## M73: a test or a tool boots into a stage (`-- --stage=` does too; 0: the first)
+## M84: a test or a tool sets the run's difficulty (-1: `-- --difficulty=easy|normal`, else EASY; a
+## real boot asks with the DifficultyPick instead, on the last choice).
+static var next_difficulty := -1
+const PICK_PAUSE := &"card_difficulty"  ## M84: the run waits under the difficulty choice
 static var _window_set := false        ## the window mode is chosen once, at the first boot
 
 var stage: Stage
@@ -126,6 +130,8 @@ var key_spot := Vector2.ZERO           ## where the card lies while it is on the
 var key_room := -1                     ## M76: the room it lies in (-1: not dropped yet)
 var trail: Array[int] = []             ## M76: the rooms entered this stage, in order (the route screen's left)
 var route: RouteView                   ## M76: the Path module's route screen while it is up (null: none)
+var pick: DifficultyPick               ## M84: the difficulty choice while it is up (null: none)
+var dummy: TargetDummy                 ## M84: the armory's target dummy while it is open (null: none)
 var _route_to := -1
 var _route_side := ""
 var _route_frame := -1                 ## the physics frame the route screen closed (its E opens nothing)
@@ -195,6 +201,8 @@ var combos_fired := 0
 ## walked out ([{kind, id, value, serial, age, at}]); they lie there again when the room is shown.
 ## Forgotten at the next stage.
 var floor_items := {}
+## M84 (Normal): the fraction of a bit a crowded room's kills still owe (shared_bits).
+var bits_carry := 0.0
 
 
 func _ready() -> void:
@@ -228,6 +236,18 @@ func _ready() -> void:
 	if seed_n == 0:
 		seed_n = int(Time.get_unix_time_from_system()) % 1000000 + 1
 	_bind_interact()
+	# M84: the difficulty before the run is built (RunState.reset folds it into the rules). A real
+	# boot asks (DifficultyPick, after the build: the stage does not depend on it, and the start room
+	# has no enemy yet); a tool or a test sets it, else EASY, the game as it was.
+	var ask := Settings.window_applies() and next_difficulty < 0 and next_room == "" and next_stage_no == 0
+	RunState.difficulty = Difficulty.saved() if ask else maxi(0, next_difficulty)
+	next_difficulty = -1
+	for a: String in args:
+		if a.begins_with("--difficulty="):
+			RunState.difficulty = Difficulty.from_name(a.trim_prefix("--difficulty="))
+			ask = false
+		elif a.begins_with("--room=") or a.begins_with("--stage="):
+			ask = false
 	_build(seed_n)
 	var boot_room := next_room
 	next_room = ""
@@ -248,6 +268,8 @@ func _ready() -> void:
 		dev_room(boot_room)
 	root.size_changed.connect(_layout)
 	_layout()
+	if ask:
+		open_difficulty()
 
 
 func _exit_tree() -> void:
@@ -597,8 +619,14 @@ func enter_room(index: int, from: String) -> void:
 		room_view.flow = not station_used()
 	if not r.cleared:
 		RunState.start_grace(Tuning.card_room_grace)
-		for s: Array in r.spawns:
-			CardFoes.spawn(s[0], StageRoom.tile_center(s[1], s[2]), stage.stage_no)
+		# M84 (Normal): the room's commons times RunState.rules.enemy_count_mult (none on Easy); the
+		# room's commons, its own and the extras, share the bits its own would pay (CardFoes.SHARE).
+		var extras := CardFoes.crowd(r, RunState.rules.enemy_count_mult)
+		var share := CardFoes.share_of(CardFoes.commons_in(r), extras.size())
+		for s: Array in r.spawns + extras:
+			var foe := CardFoes.spawn(s[0], StageRoom.tile_center(s[1], s[2]), stage.stage_no)
+			if foe != null and share < 1.0 and String(s[0]) in CardFoes.IDS:
+				foe.set_meta(CardFoes.SHARE, share)
 	_loose_chip(r)
 	_spawned_frame = Engine.get_physics_frames()
 	perch.on_room_entered(not r.cleared)
@@ -630,7 +658,9 @@ func _physics_process(delta: float) -> void:
 	if stage == null or ended != &"" or get_tree().paused:
 		return
 	if terminal.is_open:
-		# M74b: the armory: no enemies, no doors; E buys, the card stays live.
+		# M74b: the armory: no enemies, no doors; E buys, the card stays live. M84: a test range:
+		# the player shoots and swaps guns here, and no round is spent (Weapon.card_free).
+		free_ammo(true)
 		for action: StringName in [&"open_pack", &"reload", &"interact", FUSE]:
 			if Input.is_action_just_pressed(action):
 				press(action)
@@ -660,6 +690,7 @@ func _physics_process(delta: float) -> void:
 	for action: StringName in [&"open_pack", &"reload", &"interact", FUSE]:
 		if Input.is_action_just_pressed(action) and not (action == &"interact" and Engine.get_physics_frames() <= _route_frame + 1):
 			press(action)
+	free_ammo(false)   # M84: a gun that left the armory's hand (dropped on its floor) spends again
 	lend_magazines()
 	CardGuns.rail_tick(self, delta * RunState.player_rate())
 	assist_shots(delta)
@@ -805,6 +836,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			AudioBuses.set_volume(&"Master", vol)
 			perch.say("VOLUME %d%%" % roundi(vol * 100.0) if vol > 0.0 else "MUTED.")
 			return
+	if is_instance_valid(pick):
+		var at := Vector2.INF
+		if event is InputEventMouse:
+			at = ((event as InputEventMouse).position - _ui.position) / k - pick.position
+		if pick.handle(event, at):
+			get_viewport().set_input_as_handled()
+		return   # M84: the run waits for the difficulty
 	if is_instance_valid(route):
 		if route.handle(event):
 			get_viewport().set_input_as_handled()
@@ -853,6 +891,35 @@ func _unhandled_input(event: InputEvent) -> void:
 		RunState.set_pause(&"menu", not RunState.is_paused_for(&"menu"))
 		_end.visible = RunState.is_paused_for(&"menu")
 		_end.queue_redraw()
+
+
+# --- M84: the difficulty before a run ----------------------------------------------------------
+
+## The difficulty choice over the room (a real boot; the run waits under it), on the last choice.
+func open_difficulty() -> void:
+	if is_instance_valid(pick):
+		return
+	pick = DifficultyPick.new()
+	pick.name = "DifficultyPick"
+	pick.level = RunState.difficulty
+	pick.position = Vector2(room_at) + (Vector2(StageRoom.art_size()) - Vector2(DifficultyPick.W, DifficultyPick.H)) / 2.0
+	pick.position = pick.position.round()
+	pick.z_index = 50
+	pick.chosen.connect(_on_pick)
+	_ui.add_child(pick)
+	RunState.set_pause(PICK_PAUSE, true)
+
+
+## The choice is made: kept (the save's settings, RunState for the next run), folded into the rules,
+## and the run goes.
+func _on_pick(level: int) -> void:
+	Difficulty.remember(level)
+	RunState.recompute()
+	if is_instance_valid(pick):
+		pick.queue_free()
+	pick = null
+	RunState.set_pause(PICK_PAUSE, false)
+	perch.say("NORMAL. MORE BUGS, QUICKER ONES." if level == Difficulty.NORMAL else "EASY. THE GAME AS IT IS.")
 
 
 # --- M76: the Path module's route screen ------------------------------------------------------
@@ -1345,6 +1412,8 @@ func _spot_taken(p: Vector2) -> bool:
 	if terminal.is_open:
 		if terminal.machine_world().grow(40.0).has_point(p):
 			return true
+		if is_instance_valid(dummy) and p.distance_to(dummy.global_position + Vector2(0, -30)) < 80.0:
+			return true   # M84: no chip lands on the target dummy
 		for d in drops_in(TERMINAL_ROOM):
 			if p.distance_to(Vector2(d["spot"])) < 70.0:
 				return true
@@ -1848,6 +1917,8 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 		per_kill += 1   # M79a: stage 2's bits x1.25, a fixed cycle
 	elif stage.stage_no == 3 and kills % maxi(1, Tuning.card_s3_bits_every) == 0:
 		per_kill += 1   # M81a: stage 3's bits x1.5, a fixed cycle
+	if enemy.has_meta(CardFoes.SHARE):
+		per_kill = shared_bits(per_kill, float(enemy.get_meta(CardFoes.SHARE)))   # M84: Normal's crowd
 	for i in per_kill:
 		var off := Vector2(RunState.loot_rng.randf_range(-22.0, 22.0), RunState.loot_rng.randf_range(-16.0, 16.0))
 		_drop(&"gem", _clamp(at + off, inside))
@@ -1859,6 +1930,16 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 	if luck_twice() and RunState.loot_rng.randf() < Tuning.card_heart_chance:
 		luck_again(at)
 		_drop(&"heal", _clamp(at + Vector2(18, 0), inside))
+
+
+## M84 (Normal): a crowded room's common pays `per_kill` times its `share` of the room's bits, in
+## whole bits; the fraction is carried to the next such kill (bits_carry), so a room's commons pay
+## what its own commons pay on Easy (a stage's cycle of +1 bits aside). No draw.
+func shared_bits(per_kill: int, share: float) -> int:
+	bits_carry += per_kill * share
+	var n := floori(bits_carry + 0.0001)
+	bits_carry -= n
+	return n
 
 
 static func _clamp(p: Vector2, r: Rect2) -> Vector2:
@@ -2116,13 +2197,43 @@ func _unslotted() -> Array[String]:
 	return out
 
 
+## M84: the held guns spend no round (`on`: the armory) or spend as always.
+func free_ammo(on: bool) -> void:
+	if not is_instance_valid(player):
+		return
+	for w in loadout().slots:
+		w.card_free = on
+
+
+## M84: the target dummy on the armory's floor, between where the player comes in and the upgrade
+## machine (art px, the armory's origin is the room's).
+func _place_dummy() -> void:
+	if is_instance_valid(dummy):
+		dummy.queue_free()
+	dummy = TargetDummy.new()
+	dummy.name = "TargetDummy"
+	dummy.game = self
+	dummy.position = dummy_spot()
+	world.add_child(dummy)
+
+
+## M84: where the dummy stands (world px): halfway from the armory's entry to its machine, a little
+## below the entry's line.
+func dummy_spot() -> Vector2:
+	var sz := terminal.size
+	var x := (KitTerm.entry_at(sz.x, sz.y).x + KitTerm.machine_at(sz.x).x) / 2.0
+	var y := KitTerm.WALL_H + (sz.y - KitTerm.WALL_H) * 0.62
+	return (Vector2(x, y) * WORLD_PX).round()
+
+
 ## Through the boss room's far door: the diagnostic terminal (the run waits behind it).
 func open_terminal() -> void:
 	if terminal.is_open or ended != &"":
 		return
 	_show_offer({})
 	# M74b: the armory is a room the player walks in, nothing paused: the last room's leftovers
-	# go, its walls with it; the HUD (the map, the boss bar) is hidden; nothing shoots in here.
+	# go, its walls with it; the HUD (the map, the boss bar) is hidden. M84 (owner 2026-12-05): a
+	# test range: the gun fires and swaps here, at the target dummy, with no round spent.
 	for group: StringName in [&"enemy", &"player_projectile", &"enemy_projectile", &"pickup"]:
 		for e in get_tree().get_nodes_in_group(group):
 			if e.get_parent() != null:
@@ -2144,7 +2255,8 @@ func open_terminal() -> void:
 	terminal.open(self, RunState.pick_rng, stage_no)
 	player.global_position = terminal.entry_world()
 	player.velocity = Vector2.ZERO
-	player.shooting_locked = true
+	free_ammo(true)
+	_place_dummy()
 	_show_drops()
 	if floor_guns != null:
 		floor_guns.show_room()   # M77c: the room's guns go; the armory's (bought) show
@@ -2154,7 +2266,14 @@ func open_terminal() -> void:
 func _on_deployed() -> void:
 	terminal.close()
 	hud.visible = true
-	player.shooting_locked = false
+	free_ammo(false)
+	if is_instance_valid(dummy):
+		dummy.queue_free()
+	dummy = null
+	for e in get_tree().get_nodes_in_group(&"player_projectile"):
+		if e.get_parent() != null:
+			e.get_parent().remove_child(e)   # M84: the range's last shots stay in it
+		e.queue_free()
 	if stage_no >= Tuning.card_stages:
 		_finish(&"clean")
 	else:
@@ -2909,7 +3028,8 @@ func _terminal_input(event: InputEvent) -> bool:
 ## The run so far, for the end screen: {rooms, kills, bits, modules, seconds}.
 func summary() -> Dictionary:
 	return {"rooms": rooms_cleared, "kills": kills, "bits": bits_found, "modules": card.ids().filter(func(id: String) -> bool: return id != ""),
-		"seconds": play_msec / 1000, "states": card.states().filter(func(st: int) -> bool: return st >= 0)}
+		"seconds": play_msec / 1000, "states": card.states().filter(func(st: int) -> bool: return st >= 0),
+		"difficulty": Difficulty.name_of(RunState.difficulty)}   # M84
 
 
 ## The dev aid (`-- --room=`, CardGame.next_room): straight to one of the stage's special rooms.
@@ -2998,7 +3118,10 @@ func _on_shot(projectile: Node) -> void:
 		if tr != null and bool(tr.call(&"big_rounds")):
 			big_shot(p, Tuning.card_big_round_scale, Tuning.card_big_round_damage)
 	CardRankSix.on_shot(self, gun, p)
-	card.each(&"on_shot", [p])   # M75: Quick-draw's draw shot, the room rules, Bank's crypto
+	# M75: Quick-draw's draw shot, the room rules, Bank's crypto. M84: not in the armory (a test
+	# range: no module hears its shots, so nothing there moves a meter or pays).
+	if not terminal.is_open:
+		card.each(&"on_shot", [p])
 	# The shot enters the tree deferred (RunState.spawn), so its rotation is not set yet: read
 	# the direction from its velocity.
 	var vel: Variant = p.get(&"velocity")
@@ -3016,8 +3139,8 @@ func _on_shot(projectile: Node) -> void:
 
 func _on_shot_hit(projectile: Node, target: Node, pos: Vector2) -> void:
 	KitFx.play(world, "fx_spark", pos, 20.0)
-	if projectile != null and StringName(projectile.get(&"faction")) == &"player":
-		card.each(&"on_shot_hit", [projectile, target, pos])
+	if projectile != null and StringName(projectile.get(&"faction")) == &"player" and not terminal.is_open:
+		card.each(&"on_shot_hit", [projectile, target, pos])   # M84: never the armory's dummy (Bank's crypto mines nothing there)
 
 
 func _on_shot_hit_wall(_projectile: Node, pos: Vector2, _normal: Vector2) -> void:

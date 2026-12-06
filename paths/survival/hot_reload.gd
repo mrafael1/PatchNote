@@ -72,7 +72,7 @@ static func shot_params(w: Weapon) -> Dictionary:
 
 ## A hot shot of `w` left the gun: one hot round fewer.
 static func spent(w: Weapon) -> void:
-	if w != null and w.hot_left > 0:
+	if w != null and w.hot_left > 0 and not w.card_free:   # M84: the armory spends none
 		w.hot_left -= 1
 
 

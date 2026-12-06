@@ -51,6 +51,10 @@ var card_reload_s := 0.0
 ## M74 (the Infinite ammo module): no round is spent and nothing reloads while it is true.
 ## Runtime only, never saved. false: exactly the old weapon.
 var card_endless := false
+## M84 (the card run's armory, a test range): no round and no hot round is spent while it is true
+## (CardGame sets it on the held guns while the armory is open). Unlike card_endless the gun still
+## reloads and shows its rounds. Runtime only, never saved. false: exactly the old weapon.
+var card_free := false
 ## M74 (the Booster's bullet-mod cards, CardBullets): the mods on this gun, oldest first:
 ## [{id: String, gold: bool}]. They belong to this Weapon object (replacing the weapon loses
 ## them). `card_mag_scale`: the big magazine's share of extra rounds (0.0: none). Runtime only.
@@ -136,7 +140,7 @@ func reloading() -> bool:
 
 ## M47.6d1: one round spent; the last one starts the reload (reload_s at this rank).
 func spend_round() -> void:
-	if not has_magazine() or card_endless:
+	if not has_magazine() or card_endless or card_free:
 		return
 	mag_left = maxi(0, mag_left - 1)
 	if mag_left == 0:

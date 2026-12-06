@@ -116,7 +116,7 @@ static func sweep(id: String, s: Dictionary, u: float) -> Dictionary:
 			o["on"] = true
 			o["burst"] = true
 		"bank":
-			o["balance"] = int(u * 120.0)
+			o["balance"] = int(u * 30.0)      # M84: up to just past the Investor tier (25)
 			o["tier"] = 1 if u > 0.83 else 0
 		"shop":
 			o["open"] = u > 0.3
@@ -326,7 +326,7 @@ static func _bank(g: KitBuf, s: Dictionary, _t: float) -> void:
 	var in_debt := debt > 0
 	var tier := int(s.get("tier", 0))
 	var mx := int(s.get("max_tier", lv + 1))
-	var nxt := int(s.get("next", 100))
+	var nxt := int(s.get("next", 25))   # M84: the Investor tier's bits
 	var mood := "debt" if in_debt else ("lit" if bool(s.get("shoot", false)) else "")
 	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, mn[0], mn[2], KitArt.plate_lo(mn), mn[1])
 	# The chip bay (both chips 16 wide: 2 | 16 | 2 in it).
@@ -374,7 +374,7 @@ static func _bank(g: KitBuf, s: Dictionary, _t: float) -> void:
 		if w > 0:
 			g.rect(4, 35, w, 5, rd[2]).rect(4, 35, w, 1, rd[3]).rect(4, 39, w, 1, rd[1])
 	elif tier >= 2:
-		var n := mini(11, bal / maxi(1, int(s.get("rant", 50))))
+		var n := mini(11, bal / maxi(1, int(s.get("rant", 15))))   # M84: a rant costs 15
 		for i in 11:
 			var sx := 5 + 5 * i
 			if i < n:

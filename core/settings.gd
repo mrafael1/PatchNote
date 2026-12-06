@@ -32,6 +32,7 @@ const SPEC := {
 	"hud_at_ammo": [TYPE_INT, 0, [0, 1, 2, 3, 4, 5, 6]],   ## bottom right)
 	"hud_genre_ui": [TYPE_INT, 0, [0, 1, 2]],         ## 0 = not asked (today's), 1 strip, 2 panel
 	"hud_panel_look": [TYPE_INT, 0, [0, 1, 2]],       ## M64.14: 0 = not asked (hearts), 1 hearts, 2 camcorder
+	"difficulty": [TYPE_INT, 0, [0, 1]],              ## M84: the card run's last choice, Difficulty.EASY / NORMAL
 }
 ## Window keys: ignored when window_applies() is false.
 const WINDOW_KEYS: Array[String] = ["window_mode", "vsync", "fps_cap", "window_scale"]

@@ -107,6 +107,8 @@ static func build_record(outcome: StringName, extra := {}) -> Dictionary:
 		# M45b (additive, SCHEMA stays): shots RunState.spawn refused at their cap.
 		"enemy_shots_refused": RunState.enemy_shots_refused,
 		"player_shots_refused": RunState.player_shots_refused,
+		# M84 (additive, SCHEMA stays): the card run's difficulty ("easy" everywhere else).
+		"difficulty": Difficulty.name_of(RunState.difficulty),
 	}
 	record.merge(extra)
 	return record

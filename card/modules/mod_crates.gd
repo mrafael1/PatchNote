@@ -229,8 +229,8 @@ func standing() -> Array[CardCrate]:
 
 
 func _on_wall(projectile: Node, pos: Vector2, _normal: Vector2) -> void:
-	if not is_instance_valid(projectile) or projectile.get(&"faction") != &"player":
-		return
+	if not is_instance_valid(projectile) or projectile.get(&"faction") != &"player" or game.terminal.is_open:
+		return   # M84: the armory's shots break nothing in the room behind it
 	for n in standing():
 		if n.rect().grow(8.0).has_point(pos):
 			break_crate(n)
@@ -238,6 +238,8 @@ func _on_wall(projectile: Node, pos: Vector2, _normal: Vector2) -> void:
 
 
 func _on_blast(pos: Vector2, radius: float) -> void:
+	if game.terminal.is_open:
+		return   # M84: nor do its blasts
 	for n in standing():
 		if n.position.distance_to(pos) <= radius + 20.0:
 			break_crate(n)

@@ -1,4 +1,15 @@
-# Next playtest: M83, combo snap (PLAN 6.124)
+# Next playtest: M84, friends playtest tweaks: bank, armory, difficulty (PLAN 0.18, 6.125)
+
+Straight in: `godot --path . -- --inert-save` (the difficulty pick comes first), `--modules=bank:2` (the Bank, overclocked) or `--room=terminal` (straight to the armory; a `--room=` or `--stage=` boot skips the pick and plays Easy, `--difficulty=normal` forces Normal).
+
+- **Difficulty pick:** before every run (and after SPACE on the end screen) a plate asks EASY or NORMAL. It opens on your last choice (Easy the first time). Arrows / A-D move, Enter / Space / E or a click takes it, 1 / 2 pick at once.
+- **Normal:** about half again as many common bugs in each fight room (copies standing beside the room's own), and they strike a little sooner and move a little faster. Bosses are unchanged. A room still drops the bits it drops on Easy (each bug pays a share).
+- **Bank:** the tiers come much sooner: Investor at 25 banked bits, Ranter at 50, Crypto at 150 (they were 100 / 500 / 1000). A Ranter hit costs 15 banked bits (was 50).
+- **Armory:** you can shoot and swap guns in there now, with no ammo spent, at a target dummy on the floor between the door you came in by and the upgrade machine. It flashes, wobbles and shows the damage, never breaks, and pays nothing.
+
+One-liners (PLAN 9, M84): Normal at x1.5 or x2 (see `.check/m84/room_normal_x1_5.png` and `room_normal_x2.png`)? A room's bits the same on Normal (each kill pays less): right? Ranter at 15: right? The target dummy: keep it? Easy preselected the first time, then your last choice: right? Tutorial modules Grapple + Auto-fire (M86): right?
+
+# Earlier: M83, combo snap (PLAN 6.124)
 
 Straight in: `godot --path . -- --inert-save --modules=grapple:1,auto_fire:1,bank:1,timer:1` (a pair: FISHING BOT), `--modules=slow_motion:1,level_up:1,anticipation:1,crates:1` (a 3-run: STEP MODE), `--modules=gold:1,level_up:1,slow_motion:1,anticipation:1` (the full card: HOUSE EDGE) or `--modules=teleport:2,anticipation:2,slow_motion:2,quick_draw:2` (overclocked, three combos). To see a snap form, clear the room and drag a module next to its partner.
 
