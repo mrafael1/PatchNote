@@ -299,6 +299,12 @@ var card_room_enemies_per_depth := 1 # ...plus this many per room further from i
 var card_room_enemies_max := 7
 var card_room_grace := 0.7           # seconds no enemy hurts after a room is entered
 var card_bits_per_kill := 2          # bits an enemy drops
+# M84 (PLAN 0.18, the friends playtest): the NORMAL difficulty, a set of multipliers on WorldRules
+# (Difficulty.apply; EASY is the identity: the game as it was). Bosses read none of them.
+var card_normal_enemies := 1.5       # ...a fight room's common enemies times this (the owner hesitates between 1.5 and 2)
+var card_normal_cooldown := 0.8      # ...enemy attack / fire cooldowns times this (about -20%)
+var card_normal_pause := 0.8         # ...enemy aim / wind-up pauses times this
+var card_normal_speed := 1.1         # ...enemy move speed times this (about +10%)
 var card_heart_chance := 0.08        # ...and its chance to drop a heart (loot_rng)
 var card_door_swap := 0.32           # seconds a room transition takes (real time)
 # The Game Card's modules (M71b)
@@ -780,10 +786,10 @@ var card_rule_bounty_luck: Array[float] = [1.0, 1.25, 1.5, 2.0]
 var card_rule_core_every := 3        # ...overclocked: every this many ruled rooms cleared drop an upgrade core
 var card_rule_split_hp := 0.5        # ..."mitosis": each of the two halves has this share of a chaser's HP
 var card_bank_share := 0.15          # Bank: this share of every bits gain goes to the bank (the owner's 15%)
-var card_bank_investor := 100        # ...banked bits for the tiers (the owner's numbers): Investor...
-var card_bank_ranter := 500          # ...Ranter (1.0 and up)...
-var card_bank_crypto := 1000         # ...Crypto (overclocked)
-var card_bank_rant_cost := 50        # ...Ranter: a hit costs this many banked bits instead of a heart
+var card_bank_investor := 25         # ...banked bits for the tiers (M84, the owner's 0 / 25 / 50 / 150): Small spender from 0, Investor...
+var card_bank_ranter := 50           # ...Ranter (1.0 and up)...
+var card_bank_crypto := 150          # ...Crypto (overclocked)
+var card_bank_rant_cost := 15        # ...Ranter: a hit costs this many banked bits instead of a heart (M84: was 50)
 var card_piggy_fire_s := 1.5         # ...the piggy shoots this often (Investor: card_piggy_fire_s_1)...
 var card_piggy_fire_s_1 := 0.8
 var card_piggy_damage := 0.5         # ...this hard (Investor: card_piggy_damage_1)...

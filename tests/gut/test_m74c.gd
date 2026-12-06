@@ -104,7 +104,7 @@ func test_the_armory_is_a_room_the_player_walks_in() -> void:
 	assert_lt(t.z_index, game.player.z_index)
 	assert_false(game.room_view.visible, "the stage's room is gone")
 	assert_false(game.hud.visible)
-	assert_true(game.player.shooting_locked, "nothing shoots in here")
+	assert_false(game.player.shooting_locked, "M84: the armory is a test range: the gun fires")
 	assert_eq(get_tree().get_nodes_in_group(&"enemy").size(), 0, "no enemies")
 	assert_eq(game.here(), CardGame.TERMINAL_ROOM)
 	assert_true(t.floor_world().has_point(game.player.global_position), "the player stands on its floor")

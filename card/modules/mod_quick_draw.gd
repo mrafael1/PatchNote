@@ -89,6 +89,14 @@ func ring() -> float:
 func tick(delta: float) -> void:
 	if not is_instance_valid(game.player):
 		return
+	if game.terminal.is_open:
+		# M84: the armory is a test range: its shots charge no ring and a switch there arms no draw
+		# shot (the module only follows the hand, so leaving does not fire one either).
+		var held := game.loadout()
+		_active = held.active
+		for g in held.slots:
+			_seen[g] = g.shots
+		return
 	delta *= RunState.player_rate()   # M78c: the rings and the rush run on the player's time
 	var lo := game.loadout()
 	var w := lo.current()

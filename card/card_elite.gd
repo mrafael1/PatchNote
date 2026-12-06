@@ -24,7 +24,7 @@ var _next := 0.0
 
 func _ready() -> void:
 	super()
-	_next = Tuning.card_elite_burst_every * 0.6
+	_next = Tuning.card_elite_burst_every * 0.6 * RunState.rules.enemy_cooldown_mult   # M84: 1.0 on Easy
 
 
 func _attack_step(delta: float, _to_player: Vector2, _distance: float) -> bool:
@@ -34,10 +34,10 @@ func _attack_step(delta: float, _to_player: Vector2, _distance: float) -> bool:
 			if _next > 0.0:
 				return false
 			burst = Burst.WINDUP
-			_burst_left = Tuning.card_elite_windup
+			_burst_left = Tuning.card_elite_windup * RunState.rules.enemy_pause_mult
 		Burst.WINDUP:
 			_burst_left -= delta
-			visual.telegraph = clampf(1.0 - _burst_left / maxf(Tuning.card_elite_windup, 0.001), 0.05, 1.0)
+			visual.telegraph = clampf(1.0 - _burst_left / maxf(Tuning.card_elite_windup * RunState.rules.enemy_pause_mult, 0.001), 0.05, 1.0)
 			if _burst_left <= 0.0:
 				for a in ring_angles():
 					CardFoes.shoot(global_position, Vector2.from_angle(a), Tuning.card_elite_bullet_speed, 30.0)
@@ -49,7 +49,7 @@ func _attack_step(delta: float, _to_player: Vector2, _distance: float) -> bool:
 			_burst_left -= delta
 			if _burst_left <= 0.0:
 				burst = Burst.WALK
-				_next = Tuning.card_elite_burst_every
+				_next = Tuning.card_elite_burst_every * RunState.rules.enemy_cooldown_mult
 	mover.wish = Vector2.ZERO
 	visual.rim = 0.0
 	return true

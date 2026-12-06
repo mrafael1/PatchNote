@@ -19,6 +19,75 @@ const ELITE_SCENE := preload("res://card/elite.tscn")
 const BOSS_SCENE := preload("res://card/boss.tscn")
 ## Enemies also stop at the doors (a plug the player and the shots pass): this body layer.
 const PLUG_LAYER := 1 << 5
+## M84 (PLAN 0.18, Normal): a common enemy of a crowded room carries its share of the room's bits
+## (a float, base commons / all commons); CardGame pays per_kill times it, the fractions carried.
+const SHARE := &"card_bits_share"
+## M84: where a crowd's extra stands: the first free tile of these beside the common it copies
+## (Swarm's NEAR, so the two read alike).
+const NEAR: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1),
+	Vector2i(1, -1), Vector2i(-1, -1), Vector2i(2, 0), Vector2i(0, 2), Vector2i(-2, 0), Vector2i(0, -2)]
+
+
+## M84: how many enemies `mult` adds to `n` commons (rounded half away from zero; 0 when mult <= 1).
+static func extra_for(n: int, mult: float) -> int:
+	return maxi(0, roundi(n * (mult - 1.0)))
+
+
+## M84 (Normal): the extra spawns a fight room gets on top of its own, [[id, col, row]], for the
+## difficulty's RunState.rules.enemy_count_mult. Each copies one of the room's common enemies
+## (CardFoes.IDS: never an elite, a boss or a stage 2-3 kind with its own placement rules), in
+## spawn order, on the first free floor tile beside it. No draw: the same room gives the same
+## extras. [] on Easy (mult 1.0), in a cleared room and in the boss's.
+static func crowd(room: StageRoom, mult: float) -> Array:
+	var out: Array = []
+	if mult <= 1.0 or room == null or room.cleared or room.kind == StageRoom.BOSS:
+		return out
+	var commons: Array = []
+	var taken := {}
+	for s: Array in room.spawns:
+		taken[Vector2i(int(s[1]), int(s[2]))] = true
+		if String(s[0]) in IDS:
+			commons.append(s)
+	if not room.loose.is_empty():
+		taken[Vector2i(int(room.loose.get("col", -1)), int(room.loose.get("row", -1)))] = true
+	if commons.is_empty():
+		return out
+	for i in extra_for(commons.size(), mult):
+		var src: Array = commons[i % commons.size()]
+		var at := Vector2i(int(src[1]), int(src[2]))
+		for off in NEAR:
+			var c := at + off
+			if taken.has(c) or not _floor(room, c):
+				continue
+			taken[c] = true
+			out.append([String(src[0]), c.x, c.y])
+			break
+	return out
+
+
+## M84: the bits share of a common enemy in a room whose `commons` get `extras` more (1.0: none).
+static func share_of(commons: int, extras: int) -> float:
+	if extras <= 0 or commons <= 0:
+		return 1.0
+	return float(commons) / float(commons + extras)
+
+
+## The room's common enemies (CardFoes.IDS) in its own spawn list.
+static func commons_in(room: StageRoom) -> int:
+	var n := 0
+	for s: Array in room.spawns:
+		if String(s[0]) in IDS:
+			n += 1
+	return n
+
+
+static func _floor(room: StageRoom, c: Vector2i) -> bool:
+	if c.x < 2 or c.x > StageRoom.cols - 3 or c.y < 3 or c.y > StageRoom.rows - 3:
+		return false
+	for b: Array in room.blocks:
+		if Rect2i(b[0], b[1], b[2], b[3]).has_point(c):
+			return false
+	return true
 
 
 ## Spawns one enemy of the stage's id at a world point (through RunState.spawn, under the caps).

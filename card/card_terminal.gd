@@ -10,7 +10,7 @@ extends Node2D
 ## pause. This node lives in the world (under the player), scaled to art px: its origin is the
 ## room's top-left. A wall of machines along the top (KitTerm.wall); the free floor under it;
 ## the upgrade machine standing on the floor's right. The tower stays live, chips on this floor
-## are taken with E as anywhere, and nothing shoots here (the game locks the trigger).
+## are taken with E as anywhere, and the gun fires at a target dummy (M84: free rounds, nothing counts).
 ## - Buying: walk up to a thing on the wall and press E (or click it while in reach). A price
 ##   too high flashes the bits count red. No number keys.
 ## - The module drops out of the hatch under the socket onto the floor, a plain floor chip (a

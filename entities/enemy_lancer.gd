@@ -32,12 +32,12 @@ func _attack_step(delta: float, to_player: Vector2, distance: float) -> bool:
 			if player and EnemyCommon.ray_hits_world(self, global_position, player.global_position):
 				return false
 			lance = Lance.WINDUP
-			_lance_left = Tuning.lancer_windup
+			_lance_left = Tuning.lancer_windup * RunState.rules.enemy_pause_mult   # M84: 1.0 on Easy
 			_lance_dir = to_player.normalized()
 			_show_line(true)
 		Lance.WINDUP:
 			_lance_left -= delta
-			var u := clampf(1.0 - _lance_left / maxf(Tuning.lancer_windup, 0.001), 0.0, 1.0)
+			var u := clampf(1.0 - _lance_left / maxf(Tuning.lancer_windup * RunState.rules.enemy_pause_mult, 0.001), 0.0, 1.0)
 			visual.telegraph = u
 			_lance_line.strength = u
 			if _lance_left <= 0.0:
@@ -53,7 +53,7 @@ func _attack_step(delta: float, to_player: Vector2, distance: float) -> bool:
 			if not mover.is_dashing() or is_on_wall():
 				mover.stop()
 				lance = Lance.RECOVER
-				_lance_left = Tuning.lancer_recover
+				_lance_left = Tuning.lancer_recover * RunState.rules.enemy_cooldown_mult
 		Lance.RECOVER:
 			_lance_left -= delta
 			if _lance_left <= 0.0:
