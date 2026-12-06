@@ -49,6 +49,21 @@ func on_slot() -> void:
 	_show_piggy()
 
 
+## M89.3: an armory upgrade keeps the balance and the debt (the eject neither pays nor settles).
+func carry() -> Dictionary:
+	var d := {}
+	for k: String in ["balance", "debt", "banked", "rants", "mined", "piggy_kills", "paid_out", "borrowed", "repaid", "_frac"]:
+		d[k] = get(k)
+	balance = 0
+	debt = 0
+	return d
+
+
+func restore(d: Dictionary) -> void:
+	for k: String in d:
+		set(k, d[k])
+
+
 func on_eject() -> void:
 	if is_instance_valid(piggy):
 		piggy.queue_free()

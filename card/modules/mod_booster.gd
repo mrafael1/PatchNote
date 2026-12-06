@@ -43,6 +43,26 @@ func on_eject() -> void:
 	_fizzle_all()
 
 
+## M89.3: an armory upgrade keeps the gauge and the stacked packs.
+func carry() -> Dictionary:
+	var d := {"packs": packs, "opened": opened, "taken": taken, "fizzled": fizzled, "frac": _gauge_frac}
+	if meter != null:
+		d["kills"] = meter.kills
+		d["cards"] = meter.cards
+	return d
+
+
+func restore(d: Dictionary) -> void:
+	packs = int(d.get("packs", 0))
+	opened = int(d.get("opened", 0))
+	taken = int(d.get("taken", 0))
+	fizzled = int(d.get("fizzled", 0))
+	_gauge_frac = float(d.get("frac", 0.0))
+	if meter != null and d.has("kills"):
+		meter.kills = int(d["kills"])
+		meter.cards = int(d["cards"])
+
+
 ## One more pack on the stack (the gauge filled; M80 PANIC ROOM: the Locked room's cache).
 func add_pack() -> void:
 	packs = mini(packs + 1, Tuning.card_pack_stack)

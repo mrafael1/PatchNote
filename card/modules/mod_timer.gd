@@ -43,6 +43,17 @@ func on_slot() -> void:
 	game.ui_add(_tag, Vector2(165, 4))
 
 
+## M89.3: an armory upgrade keeps the par streak.
+func carry() -> Dictionary:
+	return {"streak": streak, "beaten": beaten, "passed": passed}
+
+
+func restore(d: Dictionary) -> void:
+	streak = int(d.get("streak", 0))
+	beaten = int(d.get("beaten", 0))
+	passed = int(d.get("passed", 0))
+
+
 func on_eject() -> void:
 	if is_instance_valid(_tag):
 		_tag.queue_free()

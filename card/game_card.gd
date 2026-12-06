@@ -15,6 +15,7 @@ signal moved(from: int, to: int)   ## M78a: bay `from`'s unit went to bay `to` (
 var game: CardGame
 var slots: Array[CardModule] = []
 var _seq := 0   ## M73: counts installs (M78a: the hooks run in this order)
+var carried := {}   ## M89.3: id -> what an armory-upgraded chip carries back into a bay (CardModule.carry)
 var out_state := 0   ## M74: the state of the module the last eject gave up (its chip keeps it)
 ## M79a (v15 stages_design.md 4.3, owner 2026-12-04: "brief module loss" is fine): modules knocked
 ## OFFLINE for a while: module -> seconds left. An offline module stays slotted with everything it
@@ -110,6 +111,9 @@ func slot_in(id: String, index := -1, state := 0) -> bool:
 	slots[index] = m
 	if game != null:
 		m.on_slot()
+		if carried.has(id):
+			m.restore(carried[id])
+			carried.erase(id)
 	_dash_lock()
 	slotted.emit(index, id)
 	return true

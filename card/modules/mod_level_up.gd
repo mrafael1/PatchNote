@@ -63,6 +63,25 @@ func on_eject() -> void:
 		game.loadout().rank_cap = Tuning.card_rank_cap
 
 
+## M89.3: an armory upgrade keeps the bar (its level and gems) and the levels still owed.
+func carry() -> Dictionary:
+	var d := {"waiting": waiting, "picks": picks, "evo_hearts": evo_hearts, "xp_frac": _xp_frac}
+	if meter != null:
+		d["gems"] = meter.gems
+		d["level"] = meter.level
+	return d
+
+
+func restore(d: Dictionary) -> void:
+	waiting = int(d.get("waiting", 0))
+	picks = int(d.get("picks", 0))
+	evo_hearts = int(d.get("evo_hearts", 0))
+	_xp_frac = float(d.get("xp_frac", 0.0))
+	if meter != null and d.has("level"):
+		meter.gems = int(d["gems"])
+		meter.level = int(d["level"])
+
+
 func on_state_changed() -> void:
 	_cap()
 

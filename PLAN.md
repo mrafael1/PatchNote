@@ -469,6 +469,7 @@ Each is one PR and ends playable. Presentation milestones gate on "no ref change
 | M89 | **Snap boosts** | owner 2026-12-06: every module works on the whole card; the 12 two-module combos (HOT LOOP, BULLET TIME, ...) are card-wide interactions now, only the runs STEP MODE / HOUSE EDGE stay positional; what snaps is 24 named boosts (two modules that work well together, touching bays: one small stat each, e.g. AUTO FIRE ++ +15% fire rate); every module has a snap partner; the hover tag shows the readout under the name (built: 6.130) | new test_m89; test_m78a / test_m78b / test_m80 / test_m83 (pairs card-wide, joints named by boosts) |
 | M89.1 | **One upgrade item** | owner 2026-12-06 ("same item, same effect"): the mascot's UPGRADE offer is the boss's core now: it lies where the offer would stand and, walked onto, upgrades a random module below overclocked (take_core's pick_rng draw); choosing the module is the armory's (paid); the chip and its drag are gone from play (built: 6.131) | test_m85 (the core, the random upgrade, a second one while a core lies) |
 | M89.2 | **Boss teleporter** | owner 2026-12-06: the boss room's far door to the armory is gone; once the boss is gone a teleporter warps in where that door was, a yellow arrow and a NEXT STAGE tag over it; walking onto it opens the armory (built: 6.132) | test_m71c (no exit door; the teleporter appears after the boss and opens the armory) |
+| M89.3 | **Armory upgrade keeps progress** | owner 2026-12-06 bug: after an armory upgrade the Bank and Level-up were reset; the upgraded chip now brings back what the module was building (built: 6.133) | test_m89_3 |
 | M84 | **Friends playtest tweaks: bank, armory, difficulty** | PLAN 0.18 (the v17 friends playtest, owner decisions 2026-12-05/06): Bank tiers 0 / 25 / 50 / 150 and a 15-bit Ranter hit; the armory is a test range (the gun fires and swaps, free rounds, a target dummy that never dies and counts nothing); Easy / Normal difficulty picked before a new run (Easy preselected), Normal = x1.5 commons with the same bits per room, enemy cooldowns x0.8, wind-ups x0.8, speed x1.1, bosses unchanged; sparse save setting and telemetry field (built: 6.125) | new test_m84; test_m74c, test_settings, the M43.3 rules fixture updated |
 | M77b | **The polish review** | A reviewer pass over M73-M77: every module, weapon card, held gun, room beat, the armory, the shop, the route screen and the HUD side by side; the clear small mismatches fixed (off-centre icons, a clipped EVOLVED tab, the EVO word across its bar, beats on top of each other, the word beats' style, bare buffs on the wall rail, the offer lines' case, an ejected Evolve's tab and heart); the rest listed for the owner (built: 6.105) | test_m77b 7/7 |
 | M65a | **The Count, the shooter half** | the boss door after the doors chapter, the kill plate morphing into The Count, P1, the second morph (it eats the genre's piece, the frame closes in), P2 with a path attack, the fake death up to the last word; checkpoints and help; every look and FLAT. **Built: 6.86** |
@@ -4793,6 +4794,18 @@ BUILD "M89.2". Owner 2026-12-06: the door to the armory after a boss becomes a t
 **Numbers.** `test_m71c`: the boss room has no exit side; no teleporter while the boss lives; it appears after the death, walking onto it opens the armory and it goes. 27/27; test_m85 / m81b and the lints (test_playtest_build, test_pixel_skin) pass. Hash gates not run (owner rule); the stage digest changes (no boss exit side).
 
 **Review.** `tools/card_m89_shots.gd`, `.check/m89_2/`: the teleporter at the boss room's west wall (no door there), the arrow and NEXT STAGE tag clear of the boss's drops; walked onto, the armory.
+
+### 6.133 As built (M89.3): an armory upgrade keeps the module's progress
+
+BUILD "M89.3". Owner 2026-12-06: "bank after armory upgraded reseted. level up too." The upgrade machine ejects the chip and pops a new one onto the floor; taking it back was a fresh install (6.x take_drop), and the Bank's eject paid its balance into the wallet.
+
+- `CardModule.carry() / restore(d)` (default: nothing). `CardTerminal._start_flash` stores `m.carry()` in `GameCard.carried[id]` just before its eject; `GameCard.slot_in` hands it to `restore` after `on_slot` and forgets it. Bank: balance, debt and its totals (carry empties balance and debt, so the eject neither pays out nor settles). Level-up: the meter's level and gems, levels owed, picks, the evolution's hearts, the GROWTH SPURT fraction. Booster: gauge kills and packs dealt, stacked packs, counters, the gauge fraction. Timer: the par streak. A plain drop (eject, take back) is still a fresh install; the Flask still comes back full; the slow meter still starts full.
+
+**Deviations.** None. A chip left on the armory floor and never taken back loses what it carried (the Bank's balance with it).
+
+**Numbers.** `test_m89_3` 3/3 (2 fail on M89.2: the balance was paid out and the bar, packs and streak restarted; the plain-drop control passes on both). test_m74c 10, m74 25, m75b 18, m80 15, m86 13, m89 4, m71b 21 pass. No draw on any stream. Hash gates and full GUT not run (owner rule for small patches).
+
+**Review.** Logic only; no capture (nothing drawn changed).
 
 ## 7. What v9 must answer
 
