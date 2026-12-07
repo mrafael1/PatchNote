@@ -27,7 +27,7 @@ Source: the owner watching a friend play (notes), plus that friend's `card_runs.
 10. **A dropped module resets when picked up again.** A module the player drops loses its
     state (upgrades) when it is picked back up. Bug to confirm.
 11. **Some modules are a bit too hard to understand.** Not only the upgrades (item 4): what
-    some modules do at all is unclear.
+    some modules do at all is unclear. Named: **Quick-draw**, **Bank**, **Lucky 7**.
 
 ### What the log shows (bot-free, one player)
 
