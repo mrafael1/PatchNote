@@ -601,6 +601,36 @@ func _draw_ask(i: int, at: Vector2, t: float) -> void:
 	draw_texture(KitArt.tex_of("askkey|%d" % n, func() -> KitBuf: return KitCard.key_buf(str(n), true)), at + Vector2(-2, -3))
 
 
+## M94 (owner 2026-12-07): bay `i`'s seated chip (its top-left at `chip`) wears edge pins in place
+## of its copper contacts: one colour an edge (CardCombos.edge_partners), lit when the module on
+## that side snaps with it, white on the blink when the held chip's drop would link that seam.
+func _draw_pins(i: int, chip: Vector2) -> void:
+	var m := game_card.at(i)
+	if m == null:
+		return
+	var edges := CardCombos.edge_partners(m.id)
+	var links: Array = hint.get("link", []) if not lift.is_empty() else []
+	var blink := not SaveGame.reduce_flashing() and int(Time.get_ticks_msec() / 160.0) % 2 == 0
+	for e in 2:
+		var partner := edges[e]
+		if partner == "":
+			continue
+		var other := game_card.at(i - 1 if e == 0 else i + 1) if (i > 0 if e == 0 else i + 1 < game_card.size()) else null
+		var lit := other != null and CardCombos.boost_of(m.id, other.id) != "" and int(lift.get("bay", -1)) < 0
+		var hinted := (i - 1 if e == 0 else i) in links and (blink or SaveGame.reduce_flashing())
+		var r: Array = KitStates.ramp(partner, CardModules.tag_of(partner))
+		var tex := KitArt.tex_of("edge_pins|%s|%d|%d" % [partner, int(lit), int(hinted)], func() -> KitBuf: return KitRoute.edge_pins(r, lit, hinted))
+		draw_texture(tex, chip + Vector2(1, 0 if e == 0 else 23))
+
+
+## Bay `i`'s edge `e` (0 top, 1 bottom) is live: the module on that side snaps with it.
+func pin_lit(i: int, e: int) -> bool:
+	var m := game_card.at(i) if game_card != null else null
+	var j := i - 1 if e == 0 else i + 1
+	var other := game_card.at(j) if m != null and j >= 0 and j < game_card.size() else null
+	return other != null and CardCombos.edge_partners(m.id)[e] != "" and CardCombos.boost_of(m.id, other.id) != ""
+
+
 ## A bay's frame, cached (a texture made inside _draw would be freed before it is drawn).
 ## M74b: `heat` the overclocked chip's heat line step (-1 none).
 static func _bay_tex(id: String, tag: String, n: int, lift: int, mark: String, blink: bool, state := 0, heat := -1) -> Texture2D:
@@ -771,6 +801,7 @@ func _draw_unit(i: int, t: float, dy := 0) -> void:
 	if wires and (plain or since >= TRACE_AT):
 		draw_texture(wires_tex(m.id, m.state, i), Vector2(KitStates.WIRES_AT + Vector2i(0, wy)))
 	draw_texture(_bay_tex(m.id, m.tag, i, 0, mark, blink, m.state, heat_of(m.state, i)), bay_at_px + Vector2(0, snap))
+	_draw_pins(i, bay_at_px + Vector2(0, snap) + Vector2(KitCard.BAY_PAD) + Vector2(3, 2))
 	# M74: the state, as pips under the bay (1 orange, 2 mint, 3 gold).
 	var st := m.state
 	var pips_lit := changed and int(Time.get_ticks_msec() / 80.0) % 2 == 1

@@ -150,6 +150,9 @@ const STATUS_Y := 3                    ## M92.2: art px from the frame's top edg
 const COMBO_BANNER_Y := 34             ## art px from the room's top to the combo banner (under the rule banner)
 var hurt_fx: HurtFx
 var combo_banner: ComboBanner
+## M94 (owner 2026-12-07): the buff bar (the banner docks into it), and the HUD's connectors.
+var buff_bar: BuffBar
+var hud_links: HudLinks
 var boot_fx: BootFx                    ## M92.2: the install's screen boot (owner: "install effect was perfect")
 var _hurt_frames := 0
 ## M92.3 (owner 2026-12-07): the combos and snaps on the card that the banner has shown. One that
@@ -589,6 +592,23 @@ func _build(seed_n: int, tut := false) -> void:
 	combo_banner.name = "ComboBanner"
 	combo_banner.position = Vector2(room_at.x + room_px.x / 2, room_at.y + COMBO_BANNER_Y)
 	_ui.add_child(combo_banner)
+	# M94: the buff bar right of the status bar, the banner folding into it, the USB lead and jumpers.
+	buff_bar = BuffBar.new()
+	buff_bar.name = "BuffBar"
+	buff_bar.z_index = 3
+	_ui.add_child(buff_bar)
+	hud.buffs_in_bar = true
+	hud_links = HudLinks.new()
+	hud_links.name = "HudLinks"
+	hud_links.z_index = 3
+	hud_links.wall_x = TOWER_W - 1
+	_ui.add_child(hud_links)
+	combo_banner.dock_fn = func(i: int) -> Vector2: return buff_bar.next_at(i)
+	combo_banner.docked.connect(_on_banner_docked)
+	buff_bar.landed.connect(_on_buff_landed)
+	hud.status.heart_lost.connect(hud_links.spark)
+	hud.status.picked.connect(hud_links.surge)
+	_place_buff_bar()
 	boot_fx = BootFx.new()   # M92.2: the whole frame answers a module going in
 	boot_fx.name = "BootFx"
 	boot_fx.frame = Vector2(art)
@@ -964,6 +984,9 @@ func _process(delta: float) -> void:
 	HumanInput.over_hud = pointer_over_hud()
 	HumanInput.dragging_module = dragging_module()
 	_forget_lost_combos()
+	_place_buff_bar()
+	buff_bar.mouse = _mouse_ui
+	buff_bar.sync_timed(timed_buffs())
 	_tick_hurt_stop()
 	camera.offset = (Vector2(0, WORLD_PX) if Time.get_ticks_msec() < _kick_until else Vector2.ZERO) \
 			+ hurt_fx.shake(Time.get_ticks_msec()) * WORLD_PX
@@ -4079,6 +4102,60 @@ var combos_said := {}
 var snap_lines := 0
 
 
+## M94: the buff bar sits HudLinks.GAP right of the status bar (which grows with the hearts), same
+## top; the connectors learn both places.
+func _place_buff_bar() -> void:
+	var at := hud.position + Vector2(hud.status_at)
+	var sz := Vector2(KitReadout.status_size(hud.hearts_max(), bits, hud.keys_needed))
+	buff_bar.position = at + Vector2(sz.x + HudLinks.GAP, 0)
+	hud_links.status = Rect2(at, sz)
+	hud_links.bar = Rect2(buff_bar.position, Vector2(buff_bar.size()))
+
+
+## M94: the banner's entry is over: its chips dock, unless the card lost them meanwhile.
+func _on_banner_docked(e: Dictionary) -> void:
+	var on := combos_on()
+	if String(e["secret"]) != "" and on.has(String(e["secret"])):
+		buff_bar.add("secret", String(e["secret"]), "", String(e["src"]))
+	for st: Array in ComboBanner.strips(e):
+		if on.has(String(st[0])):
+			buff_bar.add("snap", String(st[0]), String(st[1]), String(st[2]))
+
+
+## M94: a chip docked: the status bar's rivets flash, a pulse in its colour crosses the jumpers.
+func _on_buff_landed(kind: String, src: String) -> void:
+	hud.status.flash()
+	hud_links.data(BuffBar.rim_of(kind, src)[3])
+
+
+## M94: the timed buffs running now, for the buff bar: [[name, readout, src, left, in all], ...].
+## Quick-draw's boost, then the Crates buffs (they left the wall rail for the bar).
+func timed_buffs() -> Array:
+	var out: Array = []
+	var qd := card.module("quick_draw")
+	if qd != null and bool(qd.call(&"boosting")):
+		out.append(["QUICK-DRAW", "X%s DAMAGE" % String.num(float(qd.call(&"mult")), 1).trim_suffix(".0"), "quick_draw",
+				float(qd.get(&"boost_left")), float(qd.call(&"boost_s"))])
+	for b: Array in hud.buffs:
+		var left := float(b[1])
+		var frac := maxf(float(b[2]), 0.001)
+		var feet := String(b[0]) == "feet"
+		out.append(["CRATE BOOTS" if feet else "CRATE MAG", "MOVE FASTER" if feet else "QUICK RELOAD", "crates", left, left / frac])
+	return out
+
+
+## M94: the names of every secret combo and snap on the card now.
+func combos_on() -> Dictionary:
+	var ids := card.ids()
+	var on := {}
+	for n: String in CardCombos.formed(ids):
+		on[n] = true
+	for names: Array in CardCombos.gap_names(ids):
+		for n: String in names:
+			on[n] = true
+	return on
+
+
 ## M92.3: the card changed: a combo or a snap that is no longer on it is forgotten, so the banner
 ## shows it again when it comes back.
 func _forget_lost_combos() -> void:
@@ -4086,14 +4163,9 @@ func _forget_lost_combos() -> void:
 	if ids == _shown_ids:
 		return
 	_shown_ids = ids.duplicate()
-	if combos_shown.is_empty():
-		return
-	var on := {}
-	for n: String in CardCombos.formed(ids):
-		on[n] = true
-	for names: Array in CardCombos.gap_names(ids):
-		for n: String in names:
-			on[n] = true
+	var on := combos_on()
+	if buff_bar != null:
+		buff_bar.keep_combos(on)   # M94: a lost combo's chip leaves the bar
 	for n: String in combos_shown.keys():
 		if not on.has(n):
 			combos_shown.erase(n)

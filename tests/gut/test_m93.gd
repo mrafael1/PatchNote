@@ -129,7 +129,8 @@ func test_the_banner_docks_into_the_buff_bar() -> void:
 	b.position = Vector2(420, 40)
 	b.dock_fn = func(i: int) -> Vector2: return bar.next_at(i)
 	b.docked.connect(func(e: Dictionary) -> void: bar.take(e))
-	watch_signals(bar)
+	var landed := [0]
+	bar.landed.connect(func(_kind: String, _src: String) -> void: landed[0] += 1)
 	b.secret(CardCombos.FISHING_BOT)
 	b.snap("REEL-IN")
 	assert_eq(ComboBanner.chips_of(b.showing()).size(), 2, "a chip for the combo, a chip for the snap")
@@ -142,7 +143,7 @@ func test_the_banner_docks_into_the_buff_bar() -> void:
 	assert_eq(String(bar.chips[0]["kind"]), "secret")
 	assert_eq(String(bar.chips[1]["kind"]), "snap")
 	assert_eq(String(bar.chips[1]["readout"]), "-15% HOOK COOLDOWN")
-	assert_signal_emit_count(bar, "landed", 2)
+	assert_eq(landed[0], 2, "the bar says so for each chip")
 	assert_eq(bar.next_at(), bar.position + Vector2(KitRoute.slot_at(2)), "the next open seat")
 	# The pointer on the snap's chip.
 	bar.mouse = bar.position + Vector2(KitRoute.slot_at(1)) + Vector2(4, 4)
@@ -162,8 +163,12 @@ func test_the_banner_docks_into_the_buff_bar() -> void:
 	assert_eq(plain.life(), ComboBanner.LIFE)
 
 
-func test_the_game_builds_no_m93_mockup() -> void:
+func test_the_game_builds_no_pins_board() -> void:
 	await _boot()
-	assert_false(game.combo_banner.dock_fn.is_valid(), "the game's banner fades")
+	# M94: the buff bar and the banner's dock are live; the demo board stays a mockup.
+	assert_true(game.combo_banner.dock_fn.is_valid())
 	for n in game.find_children("*", "Node2D", true, false):
-		assert_false(n is BuffBar or n is RouteMock, "no mockup node in the run")
+		assert_false(n is RouteMock, "no mockup node in the run")
+	# The run warms its module scripts on threads (CardModules): a file that ends right after a
+	# boot quits while they load, which prints a script error at exit. Let them finish.
+	await wait_physics_frames(40)

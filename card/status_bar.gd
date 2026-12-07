@@ -9,6 +9,9 @@ extends Node2D
 ## - a key gained: it hops and flashes with a glint.
 ## Real time, no RNG. reduce_flashing: the counts just change.
 
+signal heart_lost             ## M94: the USB plug sparks
+signal picked                 ## M94: bits or a key came in: the lead's surge
+
 const LOSS_MS := 420
 const LOSS_FLASH_MS := 90
 const PULSE_MS := 260
@@ -62,10 +65,13 @@ func _process(_delta: float) -> void:
 		_lost_from = maxi(0, hearts)
 		_lost_n = int(_seen["hearts"]) - _lost_from
 		_lost_at = now
+		heart_lost.emit()
 	if bits > int(_seen["bits"]):
 		_bits_at = now
+		picked.emit()
 	if keys_held() > int(_seen["keys"]):
 		_key_at = now
+		picked.emit()
 		_key_i = keys_held() - 1
 	_seen = {"hearts": hearts, "bits": bits, "keys": keys_held()}
 	queue_redraw()

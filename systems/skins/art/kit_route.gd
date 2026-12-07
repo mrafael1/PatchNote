@@ -132,3 +132,53 @@ static func bar_case(slots: int) -> KitBuf:
 		g.rect(p.x + 1, p.y + CHIP - 1, CHIP - 2, 1, KitArt.c("mint", 1))
 	g.rect(8, sz.y - 2, sz.x - 16, 1, KitArt.c("gold", 1))
 	return g
+
+
+# --- M94: the HUD's connectors and the live rack's edge pins ---------------------------------------
+
+## The USB port recessed in the rack's wall (5 x 12): an ink well in a grey collar.
+static func usb_port() -> KitBuf:
+	var g := KitBuf.new(5, 12)
+	var gr := KitArt.ramp("grey")
+	g.rect(0, 1, 5, 10, KitArt.ink()).rect(1, 0, 3, 12, KitArt.ink())
+	g.rect(1, 2, 3, 8, gr[1]).rect(1, 2, 3, 1, gr[2]).rect(2, 3, 2, 6, KitArt.ink())
+	return g
+
+
+## The USB plug (8 x 10): a metal shell with its two square holes, gold contacts at its tip (the
+## right: they enter the status bar), an LED on top. `led` 0 off, 1 red, 2 mint. `lit`: a surge
+## is arriving, the contacts go white.
+static func usb_plug(led: int, lit := false) -> KitBuf:
+	var g := KitBuf.new(8, 10)
+	var gr := KitArt.ramp("grey")
+	var gd := KitArt.ramp("gold")
+	var k := KitArt.ink()
+	g.rect(0, 1, 6, 8, k).rect(1, 0, 4, 10, k)
+	g.rect(1, 1, 4, 8, gr[2]).rect(1, 1, 4, 1, gr[4]).rect(1, 8, 4, 1, gr[1]).rect(1, 1, 1, 8, gr[3])
+	g.rect(2, 3, 2, 2, k).rect(2, 6, 2, 2, k)
+	g.rect(5, 2, 3, 6, k)
+	for j in 3:
+		g.rect(6, 2 + j * 2, 2, 1, KitArt.WHITE if lit else gd[3 if j != 1 else 4])
+	var col: Color = [KitArt.c("ink", 3), KitArt.c("red", 3), KitArt.c("mint", 3)][clampi(led, 0, 2)]
+	g.rect(4, 1, 1, 1, col)
+	return g
+
+
+## M94: where an edge's five pins sit on a 22 px chip (x of each, 2 px wide): the old contacts'.
+const PIN_XS: Array[int] = [2, 6, 10, 14, 18]
+
+
+## M94: one edge's five pins on the live rack, 20 x 2 (drawn from the chip's x 1): one colour, the
+## partner's (`r`, its ramp). `lit`: the snap on this edge is live (bright). `hint`: a
+## drop would make it (white).
+static func edge_pins(r: Array, lit: bool, hint := false) -> KitBuf:
+	var g := KitBuf.new(20, 2)
+	g.rect(0, 0, 20, 2, KitArt.c("ink", 2))
+	for x: int in PIN_XS:
+		if hint:
+			g.rect(x - 1, 0, 2, 2, KitArt.WHITE)
+		elif lit:
+			g.rect(x - 1, 0, 2, 2, r[3]).rect(x - 1, 0, 2, 1, r[4])
+		else:
+			g.rect(x - 1, 0, 2, 2, r[1]).rect(x - 1, 1, 2, 1, r[0])
+	return g

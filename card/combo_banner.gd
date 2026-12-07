@@ -65,7 +65,7 @@ static func chips_of(e: Dictionary) -> Array:
 		out.append(["secret", String(e["src"]), 8.0])
 		y = float(KitReadout.combo_size(String(e["secret"])).y)
 	for st: Array in strips(e):
-		out.append(["snap", String(st[2]), y])
+		out.append(["snap", BuffBar.icon_id("snap", String(st[0]), String(st[2])), y])
 		y += PITCH
 	return out
 

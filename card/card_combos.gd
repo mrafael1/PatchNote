@@ -103,6 +103,18 @@ static func partners(id: String) -> Array[String]:
 	return out
 
 
+## M94 (owner 2026-12-07): the partner whose colour `id`'s pins wear, [top, bottom] ("" no pins on
+## that edge): one partner: the bottom edge only; two or more: the first on top, the second under.
+## The colours are a cue only: any partner snaps on either edge.
+static func edge_partners(id: String) -> Array[String]:
+	var p := partners(id)
+	if p.is_empty():
+		return ["", ""]
+	if p.size() == 1:
+		return ["", p[0]]
+	return [p[0], p[1]]
+
+
 ## M89: the boost tag two modules snap into ("" for none).
 static func boost_of(a: String, b: String) -> String:
 	for row: Array in BOOSTS:

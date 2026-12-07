@@ -1,4 +1,12 @@
-# Next playtest: M93, no shot from the left HUD (PLAN 6.139)
+# Next playtest: M94, HUD hardware and the buff bar (PLAN 6.140)
+
+- **USB plug.** Top left, between the rack and the hearts. Take a hit: a spark at the plug, the LED flickers. Pick up a bit or a key: a pulse runs into the bar.
+- **Buff bar.** Right of the keys, on two sagging cables. Make a combo: the banner folds, its chips fly into the bar, a coloured pulse crosses the data cable. Hover a chip: name on top, stat under it. Quick-draw's boost and the Crates buffs show there with a draining bar.
+- **Edge pins.** Each slotted chip has one pin colour on top and one below. Snap two chips: the touching edges light. Lift a chip: the edges where it would snap blink.
+
+One-liners (PLAN 9, M94): Crates buffs in the bar? One colour per edge clear? M83 jumper as the bridge? Second module's icon on a snap chip? Buff bar over the north door on the smallest frame?
+
+# Earlier: M93, no shot from the left HUD (PLAN 6.139)
 
 - **In the game.** Click or drag a chip on the module rack: no shot. Hold fire in the room and sweep the aim over the rack: it keeps firing.
 - **Mockups to judge** (not in the game): `godot --path . -s tools/card_m93_preview.gd`, keys on screen. F1 the edge-pins board (single bridge, sandwich, held chip). F2 / F3 the banner folding into chips that dock in the buff bar; F4 a timed buff; hover a chip.

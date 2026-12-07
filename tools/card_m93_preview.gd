@@ -62,14 +62,9 @@ func _start() -> void:
 	await _wait(10)
 	_game.loadout().give(&"shotgun")
 	_game.loadout().select_slot(0)
-	# The buff bar, right of the status bar, same top and height.
-	var status: Node2D = _game.hud.status
-	_bar = (load("res://card/buff_bar.gd") as GDScript).new()
-	_bar.name = "BuffBarMock"
-	_bar.z_index = 3
-	_game._ui.add_child(_bar)
-	_bar.landed.connect(func() -> void: status.call(&"flash"))
-	_game.combo_banner.dock_fn = func(i: int) -> Vector2: return _bar.next_at(i)
+	# M94: the buff bar and the banner's dock are the game's own now.
+	_bar = _game.buff_bar
+	# The preview's banners name combos that are not on the card: they dock all the same here.
 	_game.combo_banner.docked.connect(func(e: Dictionary) -> void: _bar.take(e))
 	_route = (load("res://card/route_mock.gd") as GDScript).new()
 	_route.name = "RouteMock"
@@ -89,12 +84,7 @@ func _start() -> void:
 
 
 func _sync() -> void:
-	if not is_instance_valid(_game) or _bar == null:
-		return
-	var status: Node2D = _game.hud.status
-	var sz: Vector2i = status.call(&"size")
-	_bar.position = _game.hud.position + status.position + Vector2(sz.x + 2, 0)
-	_bar.mouse = _game._mouse_ui
+	pass
 
 
 func _banner(secret: String, snaps: Array) -> void:
@@ -120,7 +110,7 @@ func _keys() -> void:
 	if _pressed(KEY_F3):
 		_banner("", ["OVERVOLT", "AUTO FIRE ++"])
 	if _pressed(KEY_F4):
-		_bar.add("timed", "QUICK-DRAW", "X2 DAMAGE", "quick_draw", 6.0)
+		_bar.add("timed", "DEMO BUFF", "X2 DAMAGE", "quick_draw", 6.0)
 	if _pressed(KEY_F5):
 		_bar.clear()
 	if _pressed(KEY_ESCAPE):
@@ -177,7 +167,7 @@ func _capture() -> void:
 	_banner("", ["OVERVOLT", "AUTO FIRE ++"])
 	while not banner.queue.is_empty():
 		await process_frame
-	_bar.add("timed", "QUICK-DRAW", "X2 DAMAGE", "quick_draw", 6.0)
+	_bar.add("timed", "DEMO BUFF", "X2 DAMAGE", "quick_draw", 6.0)
 	await _real(2.0)
 	await _shot("dock_5_bar_full_timed", top, 3)
 	# 3. The hover tags: on a snap chip, then on the timed one.
@@ -185,7 +175,7 @@ func _capture() -> void:
 	_sync()
 	await _wait(3)
 	await _shot("dock_6_hover_snap", top, 3)
-	_game._mouse_ui = _bar.position + Vector2(8 + 18 * 4 + 8, 10)
+	_game._mouse_ui = _bar.position + Vector2(8 + 18 * 2 + 8, 10)
 	_sync()
 	await _wait(3)
 	await _shot("dock_7_hover_timed", top, 3)
