@@ -91,6 +91,18 @@ static func boost_row(name: String) -> Array:
 	return []
 
 
+## M93: the modules `id` snaps with (a BOOSTS row with it), in table order.
+static func partners(id: String) -> Array[String]:
+	var out: Array[String] = []
+	for row: Array in BOOSTS:
+		var pair: Array = row[1]
+		if String(pair[0]) == id:
+			out.append(String(pair[1]))
+		elif String(pair[1]) == id:
+			out.append(String(pair[0]))
+	return out
+
+
 ## M89: the boost tag two modules snap into ("" for none).
 static func boost_of(a: String, b: String) -> String:
 	for row: Array in BOOSTS:

@@ -356,6 +356,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	HumanInput.release_hud()   # M93
 	_log_on_leave()   # M87: before the card lets go of its modules
 	var root := get_tree().root
 	if _prev_scale.size() == 3:
@@ -959,10 +960,23 @@ func _process(delta: float) -> void:
 		cancel_held()   # M78a: an enemy appeared (or a panel opened): the layout stays as it was
 	update_hover()
 	hud.map_covered = map_covered()
+	# M93: a press on the module rack, or while a chip is held, is not a shot (HumanInput latches it).
+	HumanInput.over_hud = pointer_over_hud()
+	HumanInput.dragging_module = dragging_module()
 	_forget_lost_combos()
 	_tick_hurt_stop()
 	camera.offset = (Vector2(0, WORLD_PX) if Time.get_ticks_msec() < _kick_until else Vector2.ZERO) \
 			+ hurt_fx.shake(Time.get_ticks_msec()) * WORLD_PX
+
+
+## M93: the pointer is on the left HUD (the tower: the weapon bay and the module rack), art px.
+func pointer_over_hud() -> bool:
+	return _mouse_ui != Vector2.INF and Rect2(0, 0, TOWER_W, art.y).has_point(_mouse_ui)
+
+
+## M93: a chip is in the hand (a rack chip being moved, or the offered chip being dropped).
+func dragging_module() -> bool:
+	return not held.is_empty() or not offer_held.is_empty()
 
 
 ## M92: something plays behind the minimap: the player, an enemy or a pickup stands inside its
@@ -4026,7 +4040,7 @@ func acting() -> bool:
 	var w := loadout().current() if loadout() != null else null
 	var dash_acts := card.dash_owner() == null or card.dash_owner().id != "slow_motion"
 	if input is HumanInput and (Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down").length() > 0.2 \
-			or (Input.is_action_pressed(&"shoot") and not HumanInput.hud_drag) or Input.is_action_pressed(&"reload")):
+			or (Input.is_action_pressed(&"shoot") and not HumanInput.hud_drag and not HumanInput.ui_press) or Input.is_action_pressed(&"reload")):
 		return true
 	return input.move.length() > 0.2 or input.fire or input.reload_pressed or input.switch_step != 0 or input.select_slot >= 0 \
 			or (input.dash_pressed and dash_acts) or (w != null and w.reloading())

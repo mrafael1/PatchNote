@@ -27,6 +27,7 @@ var _lost_n := 0
 var _bits_at := -100000
 var _key_at := -100000
 var _key_i := 0
+var _flash_at := -100000
 
 
 func _ready() -> void:
@@ -42,6 +43,11 @@ func size() -> Vector2i:
 func pop_key() -> void:
 	_key_at = Time.get_ticks_msec()
 	_key_i = maxi(0, keys_held() - 1)
+
+
+## M93 (mockup): a buff chip docked beside the bar: its rim and rivets flash.
+func flash() -> void:
+	_flash_at = Time.get_ticks_msec()
 
 
 func keys_held() -> int:
@@ -92,6 +98,11 @@ func _draw() -> void:
 	var need := keys_needed
 	draw_texture(KitArt.tex_of("status_case|%d|%d|%d" % [hm, str(b).length(), need], func() -> KitBuf:
 		return KitReadout.status_case(hm, b, need)), Vector2.ZERO)
+	if not SaveGame.reduce_flashing() and now - _flash_at < 150:
+		var sz := Vector2(KitReadout.status_size(hm, b, need))
+		draw_rect(Rect2(Vector2(0.5, 0.5), sz - Vector2.ONE), KitArt.c("gold", 4), false, 1.0)
+		for q: Vector2 in [Vector2(3, 3), Vector2(3, sz.y - 6), Vector2(sz.x - 6, 3), Vector2(sz.x - 6, sz.y - 6)]:
+			draw_rect(Rect2(q, Vector2(2, 2)), Color.WHITE)
 	var lay := KitReadout.status_layout(hm, b, need)
 	var full := KitArt.tex_of("status_heart|1", func() -> KitBuf: return KitReadout.heart(true))
 	var white := KitArt.tex_of("status_heart|w", func() -> KitBuf: return KitReadout.heart(true, true))

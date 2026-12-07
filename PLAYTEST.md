@@ -1,4 +1,11 @@
-# Next playtest: M92, the readability pass (PLAN 6.138)
+# Next playtest: M93, no shot from the left HUD (PLAN 6.139)
+
+- **In the game.** Click or drag a chip on the module rack: no shot. Hold fire in the room and sweep the aim over the rack: it keeps firing.
+- **Mockups to judge** (not in the game): `godot --path . -s tools/card_m93_preview.gd`, keys on screen. F1 the edge-pins board (single bridge, sandwich, held chip). F2 / F3 the banner folding into chips that dock in the buff bar; F4 a timed buff; hover a chip.
+
+One-liners (PLAN 9, M93): the press latch right? Pins per partner on both edges: readable? Pins over the teeth, or instead? The buff bar as shown; Crates buffs into it?
+
+# Earlier: M92, the readability pass (PLAN 6.138)
 
 In the game:
 - **Minimap.** Walk behind it (top right), or let an enemy or a bit get there: it goes see-through, then comes back.
