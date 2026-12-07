@@ -1,0 +1,104 @@
+# Modules: what each state gives (build M89.5)
+
+Read from the code (each `card/modules/mod_*.gd` header and `core/tuning.gd`), 2026-12-07.
+A module works on the whole card. **Proto** = PROTOTYPE (as found), **1.0** = one upgrade,
+**OC** = OVERCLOCKED (two upgrades). **Evolved** = the module sits right below an overclocked
+Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the end.
+
+## Control
+
+| Module | Proto | 1.0 | OC | Evolved |
+|---|---|---|---|---|
+| **Auto-fire** (the gun in hand fires by itself at the nearest visible enemy, 11 tiles; manual fire off) | fires at 75% of the gun's rate | full rate | full rate, and the holstered gun fires too at 40% of its rate | the holstered gun fires at its full rate |
+| **Infinite ammo** (no magazine, no reload) | fire rate x0.8 | no penalty | holding fire ramps the rate up to x1.8 over 2.5 s (resets on release) | the ramp starts full (x1.8 from the first shot) |
+| **Time-reload** (press R again in the gold window: perfect reload; outside it jams) | a perfect reload makes the first 2 rounds hot | the whole magazine is hot | the whole magazine as BIG rounds (x1.6 size, x1.25 damage) | every reload is perfect, no timing needed (both guns) |
+| **Quick-draw** (firing charges the holstered gun's ring; switching onto a full ring fires a draw shot) | ring fills in 3 s, draw shot x2 damage | fills in 2 s, x2 and pierces | as 1.0, then the drawn gun fires x2 faster for 1.5 s | every switch is a draw shot, no ring needed |
+
+## Move (replace the dash; the highest one on the card owns the dash key)
+
+| Module | Proto | 1.0 | OC | Evolved |
+|---|---|---|---|---|
+| **Teleport** (blink 4 tiles toward where you move, 1.6 s cooldown) | blink only | a blast where you left (2 damage) | 2 charges | leaves a decoy that enemies chase for 2.5 s |
+| **Grapple** (hook up to 8 tiles: hurts 1, pulls a normal enemy to you; into a wall it pulls you; 1.8 s cooldown) | hurt and pull | the pulled enemy is stunned 0.8 s | the hook then jumps to a second enemy within 4 tiles | the pulled enemy explodes on arrival (2 damage, enemies only) |
+| **Slow motion** (hold the dash key; a meter drains, refills after) | slows the world to 40%, you to 70% | time STOPS for everything but you | as 1.0, and a kill during it gives 15% meter back | your shots fired while time is stopped hang, then all go at once |
+
+## Time
+
+| Module | Proto | 1.0 | OC | Evolved |
+|---|---|---|---|---|
+| **Anticipation** (shows enemy attacks before they land) | attack tells only | also door signs (what waits behind a door) | also a short auto-slow (35% for 0.5 s) when an attack is about to hit you, every 6 s at most | enemy shots fly at 60% speed, wind-ups run at 60% |
+| **Flask** (C drinks a charge: 1 heart; a charge refills every 25 kills) | 1 charge | 2 charges | 2 charges, and a drink blocks every hit for 3 s | +1 charge, and every drink heals 2 hearts |
+
+## Loot
+
+| Module | Proto | 1.0 | OC | Evolved |
+|---|---|---|---|---|
+| **Bank** (15% of every bits gain goes into the bank; a piggy follows and shoots) | small spender (0+) and investor (25+: faster, harder piggy, its kills pay 2 bits) | up to ranter (50+): a hit costs 15 banked bits instead of a heart | up to crypto (150+): your shots mine a bit 5% of the time | a second piggy |
+| **Booster** (kills fill a gauge; a full gauge stacks a pack; F opens it: bullet-mod cards on the floor) | 1 card a pack | 2 cards (take one, the other fizzles) | 2 cards, and each gun holds 2 mods | every card can be taken, no floor timer |
+| **Crates** (crates in fight rooms; break one for loot) | 1 crate a room, bits (4) or a heart | up to 3 crates, and buffs: feet (x1.3 speed) or hands (x0.55 reload), 12 s | broken crates blast nearby enemies (2 damage); stronger buffs (x1.45, x0.4) that stack, up to 30 s | every crate also starts both buffs |
+| **Lucky 7** (changes other modules' luck draws only) | each draw rolled twice, best kept | also no dud (no skull) | every draw is its jackpot | lucky draws happen twice (two reels, two crate contents, an extra card...) |
+
+## Risk
+
+| Module | Proto | 1.0 | OC | Evolved |
+|---|---|---|---|---|
+| **Champion** (one enemy a room is crowned: x3 HP, pays 12 bits; 12% chance to drop a gun) | one champion, bits | bits and a heart | EVERY common enemy is a champion (each pays; one heart a room; 5% gun each) | a champion also drops a bullet-mod card |
+| **Gold** (all enemies gold, x1.5 HP; each kill spins a reel: coin 3, gem 6, heart, 7, skull) | 22% skulls, no seven | 10% skulls, a seven pays 77 | 10% skulls, a seven pays 154 and a heart | every spin pays at least 7 bits |
+| **Swarm** (x1.6 common enemies, each at 60% HP) | as described | the extras pay double bits | an extra pops in a small blast when it dies (enemies only) | an extra fights for you for 3 s after it spawns |
+| **Timer** (each room has a par: 5 s + 2.5 s an enemy; under par pays 6 bits) | a par pays the bits | consecutive pars multiply the pay (up to x4) | also a clear under half the par pays double | the par is 25% longer |
+| **Locked room** (a fight room seals until clean; then a data cache: 8 bits, 30% rich +6) | bits | bits and a heart | also a gun you don't hold (35% epic) | the cache also offers an upgrade core (or 50 bits) |
+
+## Forge
+
+| Module | Proto | 1.0 | OC | Evolved |
+|---|---|---|---|---|
+| **Level-up** (enemies drop gems; each level ranks a gun up, the only source of ranks) | ranks a random held gun, cap rank 3; then up to +1 max heart | ranks the gun in hand, cap rank 5; then up to +2 max hearts | cap rank 6 (rank 6 unlocks the gun's new mechanic); then up to +3 max hearts | every level also gives +1 max heart, no cap |
+| **Evolve** (transforms what it touches) | the dash (or the dash module) recovers in 60% of its time | also the gun in hand evolves (family bonus, x1.2 damage) | also the holstered gun, and the overclocked chip right below it evolves | (Evolve evolves itself at OC) |
+| **Fusion** (G fuses the two held guns into a legendary; slot 2 empties) | the fused gun starts at rank 1 | it keeps the higher rank | as 1.0, and keeps both parents' rank-6 mechanics | a legendary can take a third gun's rank-6 mechanic once |
+
+## Map
+
+| Module | Proto | 1.0 | OC | Evolved |
+|---|---|---|---|---|
+| **Path** (you pick what the next new room becomes: fight, cache 12 bits, elite, restore 2 hearts) | 2 cards | 3 cards | 3 cards with their exact reward, 1 reroll a stage (R) | rooms you picked give double rewards |
+| **Shop** (one shop room a stage: buy with E, SELL kiosk takes a chip or a gun) | heart 15, weapon 35, sell (proto 15, 1.0 40, OC 80) | also a bullet-mod card (25) and a reroll (10), prices 30% lower | everything free (once each) | one free item restocks after every room cleared |
+
+## Chaos
+
+| Module | Proto | 1.0 | OC | Evolved |
+|---|---|---|---|---|
+| **Mutation** (each fight room gets a rule: rush hour, mitosis, rubber walls, ice floor, giants, big shots; clearing a ruled room pays 8/16/24 by danger) | a rule a room, the bounty | bounty x1.5, and BIT BURST (+3 bits a kill) can show up | as 1.0, and every 3rd ruled room cleared drops an upgrade core | choose between 2 rules at the door (E to swap within 4 s) |
+
+## Card-wide pairs and snaps
+
+Some pairs interact anywhere on the card (for example Grapple + Auto-fire: the hook throws
+itself every 3 s; Time-reload + Infinite ammo: free hot rounds every 3 s). Two runs work only
+when touching: **STEP MODE** (Level-up, Slow motion, Anticipation in a row) and **HOUSE EDGE**
+(those three plus Gold). Touching pairs also **snap** for a small boost:
+
+| Snap | Pair | Boost |
+|---|---|---|
+| AUTO FIRE ++ | Auto-fire + Infinite ammo | +15% fire rate |
+| HAIR TRIGGER | Auto-fire + Quick-draw | +25% draw charge |
+| LOCK-ON | Auto-fire + Anticipation | +20% auto range |
+| OVERVOLT | Time-reload + Infinite ammo | +10% damage |
+| QUICK MAG | Time-reload + Crates | -15% reload time |
+| STEADY HAND | Quick-draw + Slow motion | +20% draw shot |
+| OVERTIME | Timer + Quick-draw | +20% par time |
+| DEEP FOCUS | Slow motion + Anticipation | +20% slow meter |
+| SIDESTEP | Teleport + Anticipation | -15% blink cooldown |
+| BLINK BOMB | Teleport + Swarm | +25% blink blast |
+| REEL-IN | Grapple + Auto-fire | -15% hook cooldown |
+| SLINGSHOT | Grapple + Crates | +50% thrown crate |
+| BOUNTY HOOK | Grapple + Champion | +25% bounty |
+| SPEEDRUN | Timer + Teleport | +10% move speed |
+| GROWTH SPURT | Level-up + Evolve | +15% XP |
+| HOT FORGE | Fusion + Evolve | +15% forged gun damage |
+| JACKPOT | Gold + Lucky 7 | -50% skulls |
+| GILDED | Gold + Champion | +25% bounty |
+| INTEREST | Bank + Shop | +5% bank share |
+| STACKED DECK | Booster + Path | +15% pack gauge |
+| TOLL ROAD | Gold + Path | +20% reel bits |
+| LOCKDOWN | Locked room + Booster | +20% pack gauge |
+| SAFE ROOM | Flask + Locked room | +1/4 flask on clear |
+| CHAOS ENGINE | Mutation + Swarm | +15% kill bits |
