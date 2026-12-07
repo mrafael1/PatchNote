@@ -8,7 +8,7 @@ extends Node2D
 ## - one banner at a time; a second one waits its turn (the queue);
 ## - a snap that comes with a secret combo (before it or while it shows) is not a banner of its
 ##   own: it hangs under the SECRET COMBO plate as a smaller tab;
-## - a snap alone shows a small plate that cannot be mistaken for the combo's.
+## - a snap alone shows the same strip as the tab, without the plate ("COMBO", tag, readout).
 ## Real seconds (the install's slow-down does not stretch it). Nothing stops.
 ## reduce_flashing: no drop, no white frame, no sweep; the banner shows and goes.
 
@@ -153,7 +153,7 @@ func _draw() -> void:
 	var ssrc := String(e["snap_src"])
 	if name == "":
 		var st := KitArt.tex_of("combo_snap|%s|%d" % [tag, int(white)], func() -> KitBuf:
-			var b := KitReadout.snap_plate(tag, rd, ssrc)
+			var b := KitReadout.combo_sub(tag, rd, ssrc, false)
 			return b.flashed() if white else b)
 		draw_texture(st, Vector2(-roundf(st.get_width() / 2.0), dy), Color(1, 1, 1, a))
 		return

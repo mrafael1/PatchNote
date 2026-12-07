@@ -4,13 +4,13 @@ extends RefCounted
 ## module rack's mint PCB, its gold screws, its traces; the minimap's ink inset).
 ## 1. The combo banner: a SECRET COMBO plate (its title between two traces, the combo's name in
 ##    the big caps, in its source module's colour), the smaller tab that hangs under it for the
-##    snap that came with it, and the snap's own small plate when it comes alone.
+##    snap that came with it, and the same strip alone when the snap comes alone.
 ## 2. The status bar (a mockup: the game's HUD still draws its own hearts, bits box and key slot):
 ##    hearts, bits and keys on one board, the icons about a fifth bigger than the HUD's.
 ## Presentation only: no RNG, no Tuning, no rules.
 
 const TITLE := "SECRET COMBO"
-const SNAP_TITLE := "SNAP"
+const SNAP_TITLE := "COMBO"       ## the snap chip's word (owner 2026-12-07: "COMBO", not "SNAP")
 const PAD := 9                 ## art px from the plate's edge to its text
 const BAR_H := 20              ## the status bar's height
 const HEART_STEP := 14         ## from one big heart to the next
@@ -87,13 +87,15 @@ static func sub_size(tag: String, readout: String) -> Vector2i:
 	return Vector2i(w, 15)
 
 
-## The tab under the plate: the snap that came with the combo. A copper "SNAP" chip, the boost's
-## tag in its colour, its readout in bone. Two legs on its top edge reach up into the plate.
-static func combo_sub(tag: String, readout: String, src: String) -> KitBuf:
+## The snap's strip: a copper "COMBO" chip, the boost's tag in its colour, its readout in bone.
+## Under a SECRET COMBO plate it is the tab (`legs`: two legs on its top edge reach up into the
+## plate); alone it is the same strip without them (owner 2026-12-07: one look for a snap).
+static func combo_sub(tag: String, readout: String, src: String, legs := true) -> KitBuf:
 	var sz := sub_size(tag, readout)
 	var g := KitBuf.new(sz.x, sz.y)
 	var cu := KitArt.ramp("orange")
-	g.rect(sz.x / 2 - 24, 0, 2, 2, cu[2]).rect(sz.x / 2 + 22, 0, 2, 2, cu[2])
+	if legs:
+		g.rect(sz.x / 2 - 24, 0, 2, 2, cu[2]).rect(sz.x / 2 + 22, 0, 2, 2, cu[2])
 	g.rect(1, 2, sz.x - 2, sz.y - 2, KitArt.ink()).rect(0, 3, sz.x, sz.y - 4, KitArt.ink())
 	g.rect(1, 3, sz.x - 2, sz.y - 4, KitArt.c("ink", 1)).rect(1, 3, sz.x - 2, 1, KitArt.c("ink", 3))
 	g.rect(1, sz.y - 2, sz.x - 2, 1, cu[1])
@@ -105,29 +107,6 @@ static func combo_sub(tag: String, readout: String, src: String) -> KitBuf:
 	x += KitArt.text(g, tag, x, 5, hue(src)[3]) + 6
 	if readout != "":
 		KitArt.text(g, readout, x, 5, KitArt.c("bone", 3))
-	return g
-
-
-static func snap_size(tag: String, readout: String) -> Vector2i:
-	var w := maxi(KitArt.text_width(tag), KitArt.text_width(readout)) + 20 + KitArt.text_width(SNAP_TITLE) + PAD
-	return Vector2i(w + (w & 1), 25 if readout != "" else 16)
-
-
-## A snap on its own: a small board, the copper "SNAP" chip on its left, the tag in its colour and
-## the readout under it. Smaller than the SECRET COMBO plate on purpose: it never reads as one.
-static func snap_plate(tag: String, readout: String, src: String) -> KitBuf:
-	var sz := snap_size(tag, readout)
-	var g := KitBuf.new(sz.x, sz.y)
-	var cu := KitArt.ramp("orange")
-	board(g, 0, 0, sz.x, sz.y, false)
-	var cw := KitArt.text_width(SNAP_TITLE) + 4
-	g.rect(4, 3, cw + 2, sz.y - 6, KitArt.ink()).rect(5, 4, cw, sz.y - 8, cu[1]).rect(5, 4, cw, 1, cu[3])
-	KitArt.text(g, SNAP_TITLE, 7, (sz.y - 7) / 2, KitArt.c("gold", 4))
-	var x := 4 + cw + 6
-	inset(g, x - 2, 3, sz.x - x - 2, sz.y - 6)
-	KitArt.text(g, tag, x + 1, 5, hue(src)[3])
-	if readout != "":
-		KitArt.text(g, readout, x + 1, 14, KitArt.c("bone", 3))
 	return g
 
 

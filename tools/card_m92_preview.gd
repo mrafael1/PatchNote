@@ -78,7 +78,7 @@ func _start() -> void:
 	_game._ui.add_child(_boot)
 	_bar = (load("res://card/status_bar.gd") as GDScript).new()
 	_bar.name = "StatusBarMock"
-	_bar.position = _game.hud.position + Vector2(5, 3)
+	_bar.position = Vector2(_game.hud.position.x + 5, 4)   # owner 2026-12-07: 4 px under the frame's top edge
 	_bar.z_index = 3
 	_bar.keys_needed = 2
 	_game._ui.add_child(_bar)
@@ -202,6 +202,7 @@ func _capture() -> void:
 	var art: Vector2i = _game.art
 	var room := Rect2i(Vector2i(_game.room_at), art - Vector2i(_game.room_at))
 	var top_left := Rect2i(_game.room_at.x, 0, 190, 40)
+	var strip := Rect2i(_game.room_at.x, 0, art.x - _game.room_at.x, 60)
 	var top_right := Rect2i(art.x - 150, 0, 150, 90)
 	var banner := Rect2i(_game.room_at.x + 60, _game.room_at.y + 10, art.x - _game.room_at.x - 120, 80)
 	await _real(0.8)
@@ -217,6 +218,7 @@ func _capture() -> void:
 	_sync()
 	await _wait(3)
 	await _shot("status_1_mock", top_left, 5)
+	await _shot("status_4_top_strip", strip, 3)
 	_game.bits += 5
 	_mock_keys = 1
 	_sync()

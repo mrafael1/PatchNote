@@ -140,8 +140,10 @@ func test_banners_wait_their_turn_and_go() -> void:
 	b.advance(b.life() + 0.01)
 	assert_true(b.queue.is_empty())
 	assert_false(b.visible)
-	# The lone snap's plate is the smaller one.
-	assert_lt(KitReadout.snap_size("OVERVOLT", "+10% DAMAGE").y, KitReadout.combo_size(CardCombos.HOT_LOOP).y)
+	# A snap alone is the tab's strip (its chip says COMBO), smaller than the plate.
+	assert_eq(KitReadout.SNAP_TITLE, "COMBO")
+	assert_lt(KitReadout.sub_size("OVERVOLT", "+10% DAMAGE").y, KitReadout.combo_size(CardCombos.HOT_LOOP).y)
+	assert_eq(KitReadout.combo_sub("OVERVOLT", "+10% DAMAGE", "time_reload", false).w, KitReadout.sub_size("OVERVOLT", "+10% DAMAGE").x)
 
 
 func test_the_game_calls_a_secret_combo_out_once_and_routes_the_snap_to_it() -> void:
