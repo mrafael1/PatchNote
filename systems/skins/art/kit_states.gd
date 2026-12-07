@@ -57,7 +57,8 @@ const STYLE := {"p": [2, 4, 3, 1, 4, 1], "c": [0, 2, 1, -1, 3, 1], "g": [1, 3, 2
 ## Key caps the overclock never touches (widget px).
 ## M82 (v17 batch 2): Time-reload's R key x 52, Booster's F key on its gauge's bottom line.
 const KEYS := {"time_reload": [Rect2i(52, 3, 9, 12)], "slow_motion": [Rect2i(47, 4, 9, 12)], "booster": [Rect2i(52, 29, 9, 12)],
-	"flask": [Rect2i(50, 4, 9, 12)]}
+	"flask": [Rect2i(50, 4, 9, 12)],
+	"locked_room": [Rect2i(40, 22, 21, 11)]}   # M91.1: the cache's tray keeps its dark face and its prizes' colours
 ## M82 (v17): widgets whose layout changes with the module's state (s.level).
 ## Batch 2: the Bank (its chip), Booster (cards per pack, mod slots), Level-up (cap, hearts), Gold (the
 ## paytable) and Infinite ammo (the rate scale).
@@ -469,7 +470,7 @@ static func _overclock(id: String, src: KitBuf, inf: Dictionary) -> KitBuf:
 	var scr := ink1.lerp(hue_ramp(id)[1], 0.4)
 	for y in range(top + 3, WH - 3):
 		for x in range(3, WW - 3):
-			if src.at(x, y).is_equal_approx(ink1):
+			if src.at(x, y).is_equal_approx(ink1) and not _in_keys(inf["keys"], x, y):   # M91.1: KEYS here too
 				g.put(x, y, scr)
 	return g
 

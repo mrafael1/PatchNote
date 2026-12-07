@@ -4861,6 +4861,8 @@ BUILD "M91". Owner 2026-12-07, on the mockup of the other modules' widgets by st
 - **Locked room.** The chest and the opened counter became one tray of what the cache holds: a coin; from 1.0 a heart; overclocked a gun. Its top edge blinks while a cache waits.
 - The three ids are in `KitStates.BY_LEVEL`. No module rule, no Tuning number, no stream changed.
 
+- **M91.1 (owner on the sheet, same day: Teleport "perfect"; Champion's heart not symmetrical and its crowns off centre; Locked room's overclocked tray "unpolished": the gun touches the border, the gold loses detail; "coins could maybe be replaced by bits?").** Both reward rows show bits (the game's money, the mint `bit` sprite), not coins: two in Champion's slot, one in the tray. Champion's heart is redrawn symmetrical and its crowns are three 3 px crowns centred in the slot. The tray is three 5 x 5 cells 1 px apart and 1 px off its edge, and it is in `KitStates.KEYS`: the overclock leaves its dark face and its prizes' colours alone (the generic overclock now skips KEYS as the hot remap did; Booster's F key cap keeps its ink too). test_m91 checks the margins and the tray's face; test_m74d re-pinned again.
+
 **Deviations.** The batch's three modules are my pick (the simplest: reward rows and charges). Champion's stars and Locked room's counter and chest went, to keep the amount to read the same.
 
 **Numbers.** test_m91 3/3, test_m75b 18, test_m90 9. Full GUT 2448/2451 (no script error): test_m74d's 1.0 widget pixel digest moved as intended and was re-pinned (5/5 after); the other two are the stale stage digests of 6.136. Hash gates and `check.ps1` not run (owner rule; presentation only).

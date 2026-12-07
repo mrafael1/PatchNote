@@ -44,7 +44,7 @@ func test_teleport_shows_the_blast_from_1_0_and_two_charges_overclocked() -> voi
 
 
 func test_champion_and_locked_room_show_one_more_reward_a_state() -> void:
-	var heart := KitArt.c("red", 4)   # the heart's highlight: on no other part of the columns
+	var heart := KitArt.c("red", 3)   # the heart's body: on no other part of the columns
 	var col := Rect2i(42, 18, 15, 9)
 	assert_eq(_count(_px("champion", {}, 0), col, heart), 0, "champion prototype: bits only")
 	assert_gt(_count(_px("champion", {}, 1), col, heart), 0, "champion 1.0: the heart")
@@ -55,7 +55,19 @@ func test_champion_and_locked_room_show_one_more_reward_a_state() -> void:
 	var tray := Rect2i(47, 24, 6, 7)
 	assert_eq(_count(_px("locked_room", {}, 0), tray, heart), 0, "locked room prototype: bits only")
 	assert_gt(_count(_px("locked_room", {}, 1), tray, heart), 0, "locked room 1.0: the heart")
-	var gun := Rect2i(54, 25, 6, 4)
-	var grey := KitArt.c("grey", 3)
+	var gun := Rect2i(54, 25, 5, 5)
+	var grey := KitArt.c("grey", 4)
 	assert_eq(_count(_px("locked_room", {}, 1), gun, grey), 0)
-	assert_gt(_count(_px("locked_room", {}, 2), gun, grey), 10, "locked room overclocked: the gun")
+	assert_gt(_count(_px("locked_room", {}, 2), gun, grey), 8, "locked room overclocked: the gun")
+	# M91.1: the gun keeps 1 px off the tray's edge (x 59), and the overclock leaves the tray dark.
+	assert_true(_px("locked_room", {}, 2).at(59, 26).is_equal_approx(KitArt.c("ink", 1)), "a clear column right of the gun")
+	assert_true(KitCard.widget("locked_room", {}, 0.0, 2).at(59, 26).is_equal_approx(KitArt.c("ink", 1)), "overclocked: the tray's face stays ink1")
+	# The crowns are centred in their slot (inside x 42..56): the same margin on both sides.
+	var oc := _px("champion", {}, 2)
+	var lo := 99
+	var hi := -1
+	for x in range(42, 57):
+		if _count(oc, Rect2i(x, 30, 1, 9), gold) > 0:
+			lo = mini(lo, x)
+			hi = maxi(hi, x)
+	assert_eq(lo - 42, 56 - hi, "the crowns' margins")

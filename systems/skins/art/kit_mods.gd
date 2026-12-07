@@ -306,16 +306,17 @@ static func _champion(g: KitBuf, s: Dictionary, t: float) -> void:
 	var paid := int(s.get("stars", 0)) > 0 and not bool(s.get("still", false)) and floori(t * 3) % 4 == 0
 	for i in 3:
 		g.rect(41, 5 + i * 12, 17, 11, k).rect(42, 6 + i * 12, 15, 9, rd[1] if i <= lv else KitArt.c("ink", 1))
-	KitCard.coin(g, 9, 45, 6)
-	if paid:
-		g.rect(47, 8, 1, 1, Color.WHITE).rect(51, 7, 1, 3, Color.WHITE).rect(50, 8, 3, 1, Color.WHITE)
+	# M91.1 (owner): bits, not coins (the game's money); the heart symmetrical; the crowns centred
+	# (each slot's inside is x 42..56, centre 49).
+	# (the sprite carries a 1 px outline: the bodies sit at x 44..48 and 50..54, y 8..12)
+	g.blit(KitArt.sprite("bit", 1 if paid else 0), 43, 7).blit(KitArt.sprite("bit", 1 if paid else 0), 49, 7)
 	if lv >= 1:
-		KitCard.heart_icon(g, 46, 20)
+		g.grid([".XX.XX.", "XwXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...o..."], {"X": KitArt.c("red", 3), "w": Color.WHITE, "o": KitArt.c("red", 2)}, 46, 19)
 	else:
 		g.rect(48, 21, 3, 3, KitArt.c("ink", 2))
 	if lv >= 2:
 		for j in 3:
-			g.grid(["X..X", "XXXX", "XXXX", "oooo"], {"X": gd[3], "o": gd[1]}, 43 + j * 5, 32)
+			g.grid(["X.X", "X.X", "XXX", "XXX", "ooo"], {"X": gd[3], "o": gd[2]}, 43 + j * 5, 32)
 	else:
 		g.rect(48, 33, 3, 3, KitArt.c("ink", 2))
 
@@ -357,13 +358,15 @@ static func _locked_room(g: KitBuf, s: Dictionary, t: float) -> void:
 	# edge blinks (the chest and the opened counter went: less to read).
 	var lv := clampi(int(s.get("level", 1)), 0, 2)
 	g.rect(40, 22, 21, 11, k).rect(41, 23, 19, 9, KitArt.c("ink", 1))
-	KitCard.coin(g, 5, 42, 25)
+	# M91.1 (owner): a bit, not a coin; three 5 x 5 cells 1 px apart and 1 px off the tray's edge
+	# (x 42..46, 48..52, 54..58, y 25..29).
+	g.blit(KitArt.sprite("bit", 0), 41, 24)   # the sprite carries a 1 px outline
 	if lv >= 1:
-		g.grid(KitCard.HEART5, {"R": rd[2], "W": rd[4], "D": rd[1]}, 48, 25)
+		g.grid([".X.X.", "XwXXX", "XXXXX", ".XXX.", "..o.."], {"X": rd[3], "w": Color.WHITE, "o": rd[2]}, 48, 25)
 	else:
 		g.rect(49, 26, 3, 3, KitArt.c("ink", 2))
 	if lv >= 2:
-		g.grid(["XXXXXw", "XXXXXX", "XX.X..", "XX...."], {"X": KitArt.c("grey", 3), "w": Color.WHITE}, 54, 25)
+		g.grid(["XXXXw", "XXXXX", "Xo.o.", "Xo...", "Xo..."], {"X": KitArt.c("grey", 4), "o": KitArt.c("grey", 2), "w": Color.WHITE}, 54, 25)
 	else:
 		g.rect(55, 26, 3, 3, KitArt.c("ink", 2))
 	if bool(s.get("cache", false)) and not bool(s.get("still", false)) and floori(t * 4) % 2 == 0:

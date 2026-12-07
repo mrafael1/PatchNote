@@ -9,7 +9,8 @@ extends GutTest
 ## M82 batch 2: re-pinned again: Booster, Level-up, Gold, Infinite ammo redrawn; the small alignment fixes; the reel coin.
 ## M82 review: re-pinned: Locked room's cache face stays ink1 (only the chest dims).
 ## M91: re-pinned: Teleport's blast, Champion's reward column and Locked room's tray (drawn by state).
-const DIGEST_1_0 := "6ed784d7bce2eec50525d57997aeb91ff42a71331b2e4ed2350a49c9f5a40fd2"
+## M91.1: re-pinned: bits for coins, the heart and the tray's cells redrawn.
+const DIGEST_1_0 := "9f3741237546bdfc68d7a3aa03784124482e0f1886e010b1deb40cb59d435f5d"
 ## M75: the digest covers the fifteen modules it was taken of (the six new ones are M75's).
 const M74_IDS: Array[String] = ["anticipation", "auto_fire", "booster", "champion", "crates", "gold", "infinite_ammo", "level_up",
 	"locked_room", "lucky_7", "slow_motion", "swarm", "teleport", "time_reload", "timer"]
