@@ -62,7 +62,8 @@ const KEYS := {"time_reload": [Rect2i(52, 3, 9, 12)], "slow_motion": [Rect2i(47,
 ## Batch 2: the Bank (its chip), Booster (cards per pack, mod slots), Level-up (cap, hearts), Gold (the
 ## paytable) and Infinite ammo (the rate scale).
 ## M90: Quick-draw (the seconds and the multiplier) and Evolve (what it evolves: dash, gun, module).
-const BY_LEVEL: Array[String] = ["lucky_7", "bank", "booster", "level_up", "gold", "infinite_ammo", "quick_draw", "evolve"]
+const BY_LEVEL: Array[String] = ["lucky_7", "bank", "booster", "level_up", "gold", "infinite_ammo", "quick_draw", "evolve",
+	"teleport", "champion", "locked_room"]   # M91 (first batch): one added part per state
 ## The mockup's own breadboards. M82 (v17 batch 2): Booster's went: its prototype is the dressed 1.0.
 const HAND_MADE: Array[String] = ["auto_fire", "slow_motion", "time_reload"]
 const ARROWS := ["..X..X", ".XX.XX", "XXXXXX", ".XX.XX", "..X..X"]

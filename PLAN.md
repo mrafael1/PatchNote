@@ -473,6 +473,7 @@ Each is one PR and ends playable. Presentation milestones gate on "no ref change
 | M89.4 | **Tutorial room 2: three modules and the swap** | owner 2026-12-06: room 2 gives three modules, explains the swap on the card, and a snappable pair starts apart (built: 6.134) | test_m86 |
 | M89.5 | **Boot in borderless fullscreen again** | owner 2026-12-07 bug: the game opened as a 1280 x 720 window; the boot's deferred settings pass no longer overrides the card game's window choice (built: 6.135) | real-window trace |
 | M90 | **Module pass: Quick-draw, Bank, Lucky Charm, Evolve** | owner 2026-12-07 (the friend playtest, FEEDBACK.md item 11: these four were too hard to understand). Quick-draw: no charge, a switch boosts damage (x2 3 s / x2 6 s / x3 6 s). Bank: the tiers and the upgrades only scale the piggy (1.0 its reach, overclocked its pace and damage); the Ranter's paid hits and the Crypto rounds are gone. Lucky 7 is renamed Lucky Charm and shows its two rolls (two reels over a gold kill, two dice elsewhere). Evolve's screen shows what each state evolves (dash, gun, module). Each of the four widgets differs by state (built: 6.136) | test_m90; test_m75 (Quick-draw, Bank), test_m77d, test_m77e, test_m78b, test_m80, test_m84 updated |
+| M91 | **Module widgets by state, first batch (trial)** | owner 2026-12-07: "let's create a first batch to see if I like it" (the mockup `.check/m91_mock/modules.html`: every state adds one visible part, the part is the effect). Teleport, Champion, Locked room; no rule changed (built: 6.137) | test_m91 |
 | M84 | **Friends playtest tweaks: bank, armory, difficulty** | PLAN 0.18 (the v17 friends playtest, owner decisions 2026-12-05/06): Bank tiers 0 / 25 / 50 / 150 and a 15-bit Ranter hit; the armory is a test range (the gun fires and swaps, free rounds, a target dummy that never dies and counts nothing); Easy / Normal difficulty picked before a new run (Easy preselected), Normal = x1.5 commons with the same bits per room, enemy cooldowns x0.8, wind-ups x0.8, speed x1.1, bosses unchanged; sparse save setting and telemetry field (built: 6.125) | new test_m84; test_m74c, test_settings, the M43.3 rules fixture updated |
 | M77b | **The polish review** | A reviewer pass over M73-M77: every module, weapon card, held gun, room beat, the armory, the shop, the route screen and the HUD side by side; the clear small mismatches fixed (off-centre icons, a clipped EVOLVED tab, the EVO word across its bar, beats on top of each other, the word beats' style, bare buffs on the wall rail, the offer lines' case, an ejected Evolve's tab and heart); the rest listed for the owner (built: 6.105) | test_m77b 7/7 |
 | M65a | **The Count, the shooter half** | the boss door after the doors chapter, the kill plate morphing into The Count, P1, the second morph (it eats the genre's piece, the frame closes in), P2 with a path attack, the fake death up to the last word; checkpoints and help; every look and FLAT. **Built: 6.86** |
@@ -4850,6 +4851,24 @@ BUILD "M90". Owner 2026-12-07 (after the friend playtest named these four as unc
 
 **Review.** `tools/card_m90_shots.gd`, `.check/m90/`. The tower at V0.1 / 1.0 / OC: Quick-draw's dial is 6 cells "x2 3S", then 12 cells "6S", then gold "x3"; the Bank's ruler is short, then the bay's width, then gold with chevrons; Evolve shows the dash, the gun, the chip; Lucky Charm one reel, three reels, 7 7 7. The reel pop: a coin and a heart spinning side by side; the lock frame has the coin struck out and dim, the heart lit; then the heart and "+1". The dice: two faces rolling, then the low one grey and struck, the high one lit.
 
+### 6.137 As built (M91): module widgets by state, first batch (trial)
+
+BUILD "M91". Owner 2026-12-07, on the mockup of the other modules' widgets by state: agreed with the direction, worried the game's look cannot carry that much information; "let's create a first batch to see if I like it". After M90: Evolve overclocked keeps the icon tile of the module it boosts (owner: "it was good"), and the Lucky Charm icon moved one row up to sit centred on the chip screen.
+
+- Rule for the batch (the answer to the worry): the widget keeps its picture; a state adds ONE part, in a place that already existed, and an unreached part is an empty socket. No number, no text.
+- **Teleport.** 1.0: an orange burst on the pad you left (the blast). Overclocked: the three cooldown cells become two batteries (2 charges); the second fills in thirds while it cools.
+- **Champion.** The right column (was three stars for bounties paid) is what a bounty gives: a coin; from 1.0 a heart; overclocked three crowns (every enemy is a champion). The coin glints once a bounty was paid.
+- **Locked room.** The chest and the opened counter became one tray of what the cache holds: a coin; from 1.0 a heart; overclocked a gun. Its top edge blinks while a cache waits.
+- The three ids are in `KitStates.BY_LEVEL`. No module rule, no Tuning number, no stream changed.
+
+**Deviations.** The batch's three modules are my pick (the simplest: reward rows and charges). Champion's stars and Locked room's counter and chest went, to keep the amount to read the same.
+
+**Numbers.** test_m91 3/3, test_m75b 18, test_m90 9. Full GUT 2448/2451 (no script error): test_m74d's 1.0 widget pixel digest moved as intended and was re-pinned (5/5 after); the other two are the stale stage digests of 6.136. Hash gates and `check.ps1` not run (owner rule; presentation only).
+
+**Review.** `tools/card_m91_shots.gd` (headless, widgets only), `.check/m91/sheet_x4.png`: the nine widgets read as described; Champion's first three-crown drawing overlapped and was redrawn as three small crowns in a row.
+
+## 7. What v9 must answer
+
 ## 7. What v9 must answer (M43 report, G14a, G14b, G14)
 **Asked in the M43 report (one line each; none blocks M43–M50; unanswered = the default in 9):**
 1. **Length:** Stage 1 is ~7 min against ~20, Stage 2 is planned at 30–40 against 45, and the campaign target is ~2 h 30. Grow now (a session in a stage's middle) or later?
@@ -4912,6 +4931,7 @@ BUILD "M90". Owner 2026-12-07 (after the friend playtest named these four as unc
 ---
 
 ## 9. Still open (each with a proposed default)
+- **M91 defaults (6.137):** the first batch (Teleport, Champion, Locked room): does one added part a state read well in the game's look? Champion's stars and Locked room's chest and counter were removed to make room: fine? If yes, the next batch, and the two rule ideas (Auto-fire 1.0 also +2 tiles of range; Fusion overclocked = the higher rank +1).
 - **M90 defaults (6.136):** the Bank's Ranter and Crypto are removed and the balance tiers (0 / 25 / 50 / 150) count at every state, scaling only the piggy's rate and damage: right, or keep the tiers capped by the state? The piggy's reach 5 then 9 tiles, OC x1.4 rate and x1.5 damage: enough? Quick-draw boosts every shot of the window (not only the first), 1.25x bigger, no pierce; evolved = a kill refills the boost; HIGH NOON = a free boost when a fight starts: right? The draws with no reel show two dice: fine, or two reels everywhere? Lucky Charm's icon is a horseshoe: fine? The other modules' audit (M90 report): which ones next?
 - **M88 defaults (6.129):** the KEY STAGE's classic rooms: three (one before each epic, one south dead end), stage 1's spawns; more, fewer, or harder? Enter / R still run again from the end screen beside SPACE to the title: fine?
 - **M89 defaults (6.130):** the 24 boost amounts (10-25%, SLINGSHOT 50%, JACKPOT half the skulls) and the five renamed or reworked rows; STEP MODE / HOUSE EDGE kept positional. Any boost too weak to notice, or a pair missing?

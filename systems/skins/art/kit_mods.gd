@@ -146,6 +146,7 @@ static func _teleport(g: KitBuf, s: Dictionary, t: float) -> void:
 	var k := KitArt.ink()
 	var n := int(s.get("charges", 3))
 	var side := int(s.get("side", 0)) % 2
+	var lv := clampi(int(s.get("level", 1)), 0, 2)
 	var ph := floori(t * 6) % 7
 	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, l[0], l[2], KitArt.plate_lo(l), l[1])
 	g.rect(3, 3, 58, 28, k).rect(4, 4, 56, 26, KitArt.c("ink", 1)).rect(4, 4, 56, 1, KitArt.c("ink", 0))
@@ -160,15 +161,32 @@ static func _teleport(g: KitBuf, s: Dictionary, t: float) -> void:
 			for i in 6:
 				var h := KitArt.hash3(i, floori(t * 6), q)
 				g.rect(cx - 4 + h % 8, 8 + (h >> 4) % 14, 1, 2, l[4] if (h >> 9) % 2 else l[2])
+			if lv >= 1:
+				# M91: from 1.0 the pad you leave blasts: an orange burst on it.
+				var o := KitArt.ramp("orange")
+				var big := 0 if bool(s.get("still", false)) else floori(t * 6) % 2
+				g.rect(cx - 1, 13, 3, 5, o[3]).rect(cx - 2, 14, 5, 3, o[3]).rect(cx, 14, 1, 3, Color.WHITE).rect(cx - 1, 15, 3, 1, Color.WHITE)
+				for d: Array in [[-1, -1], [1, -1], [-1, 1], [1, 1]]:
+					g.rect(cx + int(d[0]) * (4 + big), 15 + int(d[1]) * (4 + big), 1, 1, o[4])
+				g.rect(cx, 9 - big, 1, 2, o[4]).rect(cx, 20 + big, 1, 2, o[4]).rect(cx - 7 - big, 15, 2, 1, o[4]).rect(cx + 6 + big, 15, 2, 1, o[4])
 	for i in 7:
 		var u := i / 6.0
 		var at := i if side == 0 else 6 - i
 		g.rect(22 + roundi(u * 19), 12 - roundi(sin(u * PI) * 5), 2, 1, Color.WHITE if at == ph else l[2])
-	for i in 3:
-		var on := i < n
-		g.rect(4 + i * 13, 33, 12, 8, k).rect(5 + i * 13, 34, 10, 6, l[3] if on else KitArt.c("ink", 2))
-		if on:
-			g.rect(5 + i * 13, 34, 10, 1, l[4]).rect(5 + i * 13, 39, 10, 1, l[1])
+	if lv >= 2:
+		# M91: overclocked holds two charges: two batteries (the second fills in thirds while it cools).
+		var held := int(s.get("held", 2))
+		for i in 2:
+			g.rect(4 + i * 20, 33, 18, 8, k).rect(5 + i * 20, 34, 16, 6, KitArt.c("ink", 2)).rect(22 + i * 20, 35, 1, 4, k)
+			var w := 16 if i < held else (roundi(16 * clampi(n, 0, 3) / 3.0) if i == held and n < 3 else 0)
+			if w > 0:
+				g.rect(5 + i * 20, 34, w, 6, l[3]).rect(5 + i * 20, 34, w, 1, l[4]).rect(5 + i * 20, 39, w, 1, l[1])
+	else:
+		for i in 3:
+			var on := i < n
+			g.rect(4 + i * 13, 33, 12, 8, k).rect(5 + i * 13, 34, 10, 6, l[3] if on else KitArt.c("ink", 2))
+			if on:
+				g.rect(5 + i * 13, 34, 10, 1, l[4]).rect(5 + i * 13, 39, 10, 1, l[1])
 	KitCard.screw(g, 46, 36)
 	KitCard.screw(g, 57, 36)
 
@@ -282,9 +300,24 @@ static func _champion(g: KitBuf, s: Dictionary, t: float) -> void:
 	if hp > 0.0:
 		g.rect(7, 36, maxi(1, roundi(22 * hp)), 1, rd[2])
 	g.rect(38, 3, 23, 38, k).rect(39, 4, 21, 36, rd[0])
+	# M91: the right column is what a bounty gives, one more by state: bits; from 1.0 a heart;
+	# overclocked three crowns (every enemy is a champion). An unreached slot is an empty socket.
+	var lv := clampi(int(s.get("level", 1)), 0, 2)
+	var paid := int(s.get("stars", 0)) > 0 and not bool(s.get("still", false)) and floori(t * 3) % 4 == 0
 	for i in 3:
-		var on := i < int(s.get("stars", 0))
-		g.grid(STAR, {"X": (Color.WHITE if floori(t * 3 + i) % 4 == 0 else gd[3]) if on else rd[1]}, 45, 6 + i * 11)
+		g.rect(41, 5 + i * 12, 17, 11, k).rect(42, 6 + i * 12, 15, 9, rd[1] if i <= lv else KitArt.c("ink", 1))
+	KitCard.coin(g, 9, 45, 6)
+	if paid:
+		g.rect(47, 8, 1, 1, Color.WHITE).rect(51, 7, 1, 3, Color.WHITE).rect(50, 8, 3, 1, Color.WHITE)
+	if lv >= 1:
+		KitCard.heart_icon(g, 46, 20)
+	else:
+		g.rect(48, 21, 3, 3, KitArt.c("ink", 2))
+	if lv >= 2:
+		for j in 3:
+			g.grid(["X..X", "XXXX", "XXXX", "oooo"], {"X": gd[3], "o": gd[1]}, 43 + j * 5, 32)
+	else:
+		g.rect(48, 33, 3, 3, KitArt.c("ink", 2))
 
 
 ## LOCKED ROOM: a barred door with its padlock; open, two chevrons. The lamp is red while the
@@ -319,14 +352,22 @@ static func _locked_room(g: KitBuf, s: Dictionary, t: float) -> void:
 	g.disc_i(50, 10, 7, k).disc_i(50, 10, 6, mt[2] if open else rd[2]).disc_i(50, 9, 4, mt[3] if open else rd[3]).rect(47, 6, 2, 2, Color.WHITE)
 	# The prize: the cache (lit while one waits here; a 6 x 6 chest, 1 | 6 | 1 in its box) and how
 	# many were opened.
-	g.rect(40, 23, 10, 10, k).rect(41, 24, 8, 8, KitArt.c("ink", 1))
-	cache_icon6(g, 42, 25)
-	if not bool(s.get("cache", false)):
-		g.tint(42, 25, 6, 6, KitArt.alpha(KitArt.c("ink", 0), 0.6))   # M82: the chest dims, its face stays ink1
-	elif floori(t * 4) % 4 == 0:
-		g.rect(42, 25, 6, 1, Color.WHITE)
-	g.rect(51, 23, 10, 10, k).rect(52, 24, 8, 8, KitArt.c("ink", 1))
-	KitArt.seg(g, 53, 25, str(int(s.get("n", 0)) % 10), gd[4], 6, 6, 1)
+	# M91: the cache's tray is what it holds, one more by state: bits; from 1.0 a heart; overclocked
+	# a gun. An unreached slot is an empty socket. While a cache waits in the room the tray's top
+	# edge blinks (the chest and the opened counter went: less to read).
+	var lv := clampi(int(s.get("level", 1)), 0, 2)
+	g.rect(40, 22, 21, 11, k).rect(41, 23, 19, 9, KitArt.c("ink", 1))
+	KitCard.coin(g, 5, 42, 25)
+	if lv >= 1:
+		g.grid(KitCard.HEART5, {"R": rd[2], "W": rd[4], "D": rd[1]}, 48, 25)
+	else:
+		g.rect(49, 26, 3, 3, KitArt.c("ink", 2))
+	if lv >= 2:
+		g.grid(["XXXXXw", "XXXXXX", "XX.X..", "XX...."], {"X": KitArt.c("grey", 3), "w": Color.WHITE}, 54, 25)
+	else:
+		g.rect(55, 26, 3, 3, KitArt.c("ink", 2))
+	if bool(s.get("cache", false)) and not bool(s.get("still", false)) and floori(t * 4) % 2 == 0:
+		g.rect(41, 23, 19, 1, gd[4])
 	KitCard.screw(g, 40, 38)
 	KitCard.screw(g, 58, 38)
 
