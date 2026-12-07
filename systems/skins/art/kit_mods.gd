@@ -302,8 +302,9 @@ static func _swarm(g: KitBuf, s: Dictionary, t: float) -> void:
 		g.rect(45, 35, 5, 5, k).rect(46, 36, 3, 3, KitArt.c("ink", 2))
 	if lv >= 2:
 		var o := KitArt.ramp("orange")
-		g.rect(58, 35, 1, 5, o[4]).rect(56, 37, 5, 1, o[4]).put(58, 37, Color.WHITE)
-		g.put(57, 36, o[3]).put(59, 36, o[3]).put(57, 38, o[3]).put(59, 38, o[3])
+		# M91.4: a plain spark at (57, 36), clear of the screw's spot (x 58.., y 37..: KitCard._margin_fix
+		# moves that square down a row, which tore the first burst).
+		g.rect(57, 34, 1, 5, o[4]).rect(56, 36, 3, 1, o[4]).put(57, 36, Color.WHITE)
 	else:
 		KitCard.screw(g, 58, 37)
 

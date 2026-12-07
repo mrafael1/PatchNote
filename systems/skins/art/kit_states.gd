@@ -670,7 +670,12 @@ static func _time_reload(g: KitBuf, s: Dictionary, t: float) -> void:
 			if is_hot:
 				g.rect(sx + 2, 5, 2, 3, Color.WHITE)
 		if i >= 4:
-			g.rect(sx + 2, 17, 2, 1, KitArt.c("orange", 3))   # M91.2: the two rounds a perfect reload makes hot
+			# M91.2: the two rounds a perfect reload makes hot. M91.4 (owner: easier to tell apart): an
+			# orange tip on them (the 1.0's rounds all have one) and a 4 px mark.
+			g.rect(sx + 1, 17, 4, 1, KitArt.c("orange", 4))
+			g.rect(sx + 1, 4, 4, 3, KitArt.c("orange", 3) if live else KitArt.c("orange", 1))
+			if live:
+				g.rect(sx + 1, 4, 4, 1, KitArt.c("orange", 4))
 	KitCard.key(g, 50, 3, "R", bool(s.get("hit", false)) or (on and floori(t * 6) % 2 == 0))
 	g.rect(3, 19, 58, 14, k).rect(4, 20, 56, 12, KitArt.c("ink", 1))
 	var from := float(s.get("from", 0.55))

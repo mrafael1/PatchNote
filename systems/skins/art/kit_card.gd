@@ -974,7 +974,9 @@ static func _time_reload(g: KitBuf, s: Dictionary, t: float) -> void:
 		# 1.0; the prototype's two are on its own board); overclocked the rounds are BIG: full width,
 		# and the mark is gold.
 		var rl := int(s.get("level", 1))
-		g.rect(sx + 2, 17, 2, 1, KitArt.c("gold", 4) if rl >= 2 else KitArt.c("orange", 4))   # M91.3: 2 px on the round's centre line, 2 px clear each side
+		# M91.3: 2 px on the round's centre line. M91.4: at sx + 1: _margin_fix moves the rounds (not this
+		# row) 1 px left, so sx + 2 sat off centre on the finished widget.
+		g.rect(sx + 1, 17, 2, 1, KitArt.c("gold", 4) if rl >= 2 else KitArt.c("orange", 4))
 		if rl >= 2 and live:
 			g.rect(sx, 6, 6, 8, body).rect(sx, 6, 1, 8, KitArt.c("gold", 4)).rect(sx, 4, 6, 2, Color.WHITE if is_hot else KitArt.c("orange", 3))
 	key(g, 50, 3, "R", bool(s.get("hit", false)) or (bool(s.get("on", false)) and floori(t * 6) % 2 == 0))
