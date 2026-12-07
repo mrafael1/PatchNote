@@ -249,16 +249,27 @@ func test_auto_fire_evolved_fires_the_holstered_gun_at_full_rate() -> void:
 	assert_eq(int(m.get(&"other_shots")), 2)
 
 
-func test_quick_draw_evolved_every_switch_is_a_draw_shot() -> void:
+## M90: every switch boosts at every state now; evolved, a kill made during the boost refills it.
+func test_quick_draw_evolved_a_kill_refills_the_boost() -> void:
 	await _boot()
 	assert_true(_lo().give(&"shotgun", 1))
 	_lo().select_slot(0)
 	var m := _slot("quick_draw")
 	await _press(&"weapon_prev")
-	assert_eq(int(m.get(&"draws")), 0, "not evolved: an empty ring draws nothing")
+	assert_eq(int(m.get(&"draws")), 1, "the switch starts the boost")
+	await wait_physics_frames(60)
+	var left := float(m.get(&"boost_left"))
+	var whole := float(m.call(&"boost_s"))   # this file slots modules above the prototype
+	assert_lt(left, whole - 0.5, "a second of it has gone")
+	m.on_kill(null, null)
+	assert_almost_eq(float(m.get(&"boost_left")), left, 0.05, "not evolved: a kill refills nothing")
 	m.set_evolved(true)
-	await _press(&"weapon_prev")
-	assert_eq(int(m.get(&"draws")), 1, "evolved: the switch is a draw shot with no ring")
+	m.on_kill(null, null)
+	assert_almost_eq(float(m.get(&"boost_left")), whole, 0.001, "evolved: back to full")
+	assert_eq(int(m.get(&"refills")), 1)
+	m.set(&"boost_left", 0.0)
+	m.on_kill(null, null)
+	assert_eq(int(m.get(&"refills")), 1, "no boost running: a kill starts none")
 	_no_pause()
 
 

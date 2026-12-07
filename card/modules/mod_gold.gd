@@ -73,9 +73,12 @@ func on_kill(enemy: Node, _info: DamageInfo) -> void:
 		for n in 2:
 			if n == 1 and not game.luck_again(at):
 				break   # M77d: Lucky 7 evolved spins the reel a second time
-			var got := spin(at)
+			var got := spin(at, false)
 			if enemy is Node2D:
-				game.reel_pop(at + Vector2(n * 26.0, 0), got, label_for(got))
+				# M90 (Lucky Charm): with the charm the room's pop turns two reels and keeps the better
+				# (its small pop is not needed on top); wider, so a second spin stands further right.
+				var lost := int(game.last_luck["lost"]) if bool(game.last_luck.get("charm", false)) else -1
+				game.reel_pop(at + Vector2(n * (40.0 if lost >= 0 else 26.0), 0), got, label_for(got), lost)
 
 
 ## The strip at this module's state: the skulls it loses become coins.
@@ -96,11 +99,12 @@ static func symbol(strip: Array, roll: int) -> int:
 
 
 ## One turn of the reel: the reward is given now, the widget shows it when the reel stops.
-## `at`: where the gold enemy fell (Lucky 7's "7" pops there).
-func spin(at := Vector2.INF) -> int:
+## `at`: where the gold enemy fell (the Lucky Charm's pop shows there when `charm_pop`; a gold
+## kill's reel shows both rolls itself, M90).
+func spin(at := Vector2.INF, charm_pop := true) -> int:
 	var strip := odds()
 	var got := int(game.luck_roll(RunState.loot_rng, func(rng: RandomNumberGenerator) -> int: return symbol(strip, rng.randi_range(0, 99)),
-			func(v: Variant) -> float: return float(SCORE[int(v)]), SEVEN if state >= ONE else GEM, SKULL, at))
+			func(v: Variant) -> float: return float(SCORE[int(v)]), SEVEN if state >= ONE else GEM, SKULL, at if charm_pop else Vector2.INF))
 	spins += 1
 	last = got
 	results.append(got)

@@ -52,11 +52,11 @@ const TABLE: Array = [
 ## bank_share (points of share) and flask_clear (a fraction of a flask charge's kills).
 const BOOSTS: Array = [
 	["AUTO FIRE ++", ["auto_fire", "infinite_ammo"], "fire_rate", 0.15, "+15% FIRE RATE"],
-	["HAIR TRIGGER", ["auto_fire", "quick_draw"], "draw_charge", 0.25, "+25% DRAW CHARGE"],
+	["HAIR TRIGGER", ["auto_fire", "quick_draw"], "draw_time", 0.25, "+25% DRAW TIME"],
 	["LOCK-ON", ["auto_fire", "anticipation"], "autofire_range", 0.2, "+20% AUTO RANGE"],
 	["OVERVOLT", ["time_reload", "infinite_ammo"], "damage", 0.1, "+10% DAMAGE"],
 	["QUICK MAG", ["time_reload", "crates"], "reload", 0.15, "-15% RELOAD TIME"],
-	["STEADY HAND", ["quick_draw", "slow_motion"], "draw_damage", 0.2, "+20% DRAW SHOT"],
+	["STEADY HAND", ["quick_draw", "slow_motion"], "draw_damage", 0.2, "+20% DRAW BOOST"],
 	["OVERTIME", ["timer", "quick_draw"], "par_time", 0.2, "+20% PAR TIME"],
 	["DEEP FOCUS", ["slow_motion", "anticipation"], "slow_meter", 0.2, "+20% SLOW METER"],
 	["SIDESTEP", ["teleport", "anticipation"], "dash_cooldown", 0.15, "-15% BLINK COOLDOWN"],

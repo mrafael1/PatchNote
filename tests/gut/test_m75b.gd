@@ -422,7 +422,7 @@ func _count(b: KitBuf, r: Rect2i, col: Color) -> int:
 
 
 func test_m82_the_bank_is_a_memory_chip_that_escalates_by_state() -> void:
-	var s := {"balance": 600, "tier": 2, "next": 1000, "max_tier": 2}
+	var s := {"balance": 30, "tier": 1, "next": 50}
 	var bay := Rect2i(3, 3, 22, 28)
 	var one := KitCard.widget("bank", s, 0.0, 1)
 	var oc := KitCard.widget("bank", s, 0.0, 2)
@@ -433,8 +433,21 @@ func test_m82_the_bank_is_a_memory_chip_that_escalates_by_state() -> void:
 	assert_ne(KitMods2.piggy(0, 0, false, false, false, 0).img.get_data(), KitMods2.piggy(0, 0, false, false, false, 1).img.get_data(),
 		"the follower is the chip of its state")
 	assert_ne(KitMods2.piggy(0, 0, false, false).img.get_data(), KitMods2.piggy(1, 0, false, false).img.get_data(), "it walks on its pins")
-	# From the ranter tier the bar is notches of a rant each.
-	assert_eq(_count(one, Rect2i(5, 35, 54, 5), KitArt.c("mint", 3)), 11 * 12, "600 bits / 50 a rant: all 11 notches lit (4 x 3 core px each)")
+	# M90: the bar is always the way to the next tier (30 of 50: 34 px of 56, 3 core rows), and each
+	# state shows what it adds in the chip bay: the reach ruler grows at 1.0, gold chevrons overclocked.
+	assert_eq(_count(one, Rect2i(4, 36, 56, 3), KitArt.c("mint", 3)), 34 * 3, "30 of 50 banked bits")
+	var proto := KitCard.widget("bank", s, 0.0, 0)
+	var ruler := func(b: KitBuf, col: Color) -> int: return _count(b, Rect2i(4, 6, 20, 1), col)
+	assert_eq(ruler.call(KitCard._widget_1("bank", {"level": 0}, 0.0), KitArt.c("mint", 2)), 6, "prototype: a short reach")
+	assert_eq(ruler.call(one, KitArt.c("mint", 4)), 18, "1.0: the reach is the bay's width")
+	assert_eq(ruler.call(KitCard._widget_1("bank", {"level": 2}, 0.0), KitArt.c("gold", 4)), 18, "overclocked: gold")
+	assert_eq(_count(one, Rect2i(4, 27, 20, 3), KitArt.c("gold", 3)), 0, "no chevrons at 1.0")
+	assert_gt(_count(KitCard._widget_1("bank", {"level": 2}, 0.0), Rect2i(4, 27, 20, 3), KitArt.c("gold", 3)), 0, "overclocked: faster, harder")
+	assert_ne(proto.img.get_data(), one.img.get_data())
+	# The tiers are four rising bars, lit up to the tier reached, with no padlock.
+	var lit := func(tier: int) -> int: return _count(KitCard._widget_1("bank", {"level": 0, "tier": tier}, 0.0), Rect2i(29, 23, 32, 7), KitArt.c("mint", 3))
+	assert_lt(int(lit.call(0)), int(lit.call(1)))
+	assert_lt(int(lit.call(1)), int(lit.call(3)), "a prototype lights all four")
 
 
 func test_m82_the_oc_chip_takes_the_tube_colour_and_keeps_its_icon() -> void:

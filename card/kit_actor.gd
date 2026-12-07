@@ -214,13 +214,6 @@ func _draw() -> void:
 		var body := get_parent()
 		if body != null and body.has_meta(&"card_big"):
 			size = (size * float(body.get_meta(&"card_big"))).round()
-		if body != null and body.has_meta(&"card_crypto"):
-			# M75 (Bank, crypto): the round is crypto-green with a hex mark.
-			var f := _frame
-			var hex := KitArt.tex_of("crypto_shot|%d" % f, func() -> KitBuf: return KitMods2.crypto_shot(f))
-			var hs := hex.get_size() * px
-			draw_texture_rect(hex, Rect2(-hs / 2.0, hs), false)
-			return
 		if body != null and body.has_meta(&"card_shard"):
 			# M81a: stage 3's enemies fire diamond shards.
 			var sh := KitArt.tex("shard", _frame % 2)

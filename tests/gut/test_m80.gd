@@ -466,7 +466,8 @@ func test_an_eject_in_debt_settles_it_and_nothing_goes_below_zero() -> void:
 
 # --- HIGH NOON ------------------------------------------------------------------------------------------
 
-func test_high_noon_keeps_the_holstered_ring_full_for_the_first_seconds_card_wide() -> void:
+## M90: Quick-draw charges nothing any more: HIGH NOON opens the fight with a free boost.
+func test_high_noon_opens_a_fight_with_a_free_boost_card_wide() -> void:
 	await _boot()
 	await _kill_all()
 	assert_true(game.loadout().give(&"shotgun", 1))
@@ -478,18 +479,15 @@ func test_high_noon_keeps_the_holstered_ring_full_for_the_first_seconds_card_wid
 	_fight_room()
 	await wait_physics_frames(6)
 	assert_eq(int(qd.get(&"noons")), 1, "HIGH NOON (M89: apart)")
-	assert_eq(float(qd.call(&"ring")), 1.0, "the holstered ring starts full")
+	assert_true(bool(qd.call(&"boosting")), "the fight opens boosted, with no switch")
+	assert_eq(int(qd.get(&"draws")), 0, "no switch was made")
 	assert_true(bool(qd.call(&"high_noon")))
 	assert_eq(game.combos_fired, 1, "its jumper fires from Timer")
 	assert_almost_eq(float(qd.get(&"noon_until")) - RunState.game_time, Tuning.card_noon_s, 0.2)
-	var h: Weapon = qd.call(&"holstered")
-	(qd.get(&"_charge") as Dictionary)[h] = 0.0
-	await wait_physics_frames(2)
-	assert_eq(float(qd.call(&"ring")), 1.0, "kept full through the window")
-	qd.set(&"noon_until", RunState.game_time - 0.01)
-	(qd.get(&"_charge") as Dictionary)[h] = 0.0
-	await wait_physics_frames(2)
-	assert_eq(float(qd.call(&"ring")), 0.0, "after it: the ring charges as usual")
+	assert_almost_eq(float(qd.get(&"boost_left")), Tuning.card_noon_s, 0.2, "the window's seconds of boost")
+	await wait_physics_frames(int(Tuning.card_noon_s * 60.0) + 10)
+	assert_false(bool(qd.call(&"boosting")), "after it: a switch is needed again")
+	assert_eq(int(qd.get(&"noons")), 1, "once a room")
 
 
 func test_a_draw_shot_kill_adds_to_the_par_card_wide() -> void:

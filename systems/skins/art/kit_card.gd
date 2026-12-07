@@ -31,8 +31,10 @@ const ICONS := {
 	# M74.
 	"infinite_ammo": ["", "", "..XXXX....XXXX", ".XX..XX..XX..XX", ".X....XWWX....X", ".X....XWWX....X", ".XX..XX..XX..XX", "..XXXX....XXXX",
 		"", "", "..wX.wX.wX.wX", "..XX.XX.XX.XX", "..oo.oo.oo.oo"],
-	"lucky_7": ["", ".XXXXXXXXXX", ".XwwwwwwwwX..W", ".XXXXXXXwwX.WWW", "........XwX..W", ".......XwX", "......XwX", ".....XwX",
-		"....XwX", "....XwX", "....XwX", "....XXX", "", ".W"],
+	# M90 (owner 2026-12-07): Lucky 7 is the Lucky Charm: a horseshoe, ends up (two nail holes an arm), a
+	# sparkle between them. Rows 1..13, cols 1..13 (the id stays lucky_7).
+	"lucky_7": ["", ".XXXX.....XXXX", ".XwwX.....XwwX", "..XwX..W..XwX", "..XwX.WWW.XwX", "..XkX..W..XkX", "..XwX.....XwX", "..XkX.....XkX",
+		"..XwX.....XwX", "..XwXX...XXwX", "..XXwXXXXXwXX", "...XXwwwwwXX", "....XXXXXXX", ".....XXXXX"],
 }
 ## M74: the infinity mark (11 x 5 cells) and the prototype tape's 3 x 5 letters.
 const INFINITY := [".XXX...XXX.", "X...X.X...X", "X....X....X", "X...X.X...X", ".XXX...XXX."]

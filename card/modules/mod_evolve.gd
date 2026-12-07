@@ -161,4 +161,6 @@ func widget_state() -> Dictionary:
 	# state reaches.
 	return {"gun": String(w.def.id) if w != null else "", "evolved": CardGuns.evolved(w), "frac": frac,
 		"lamps": [dash_evolved(), CardGuns.evolved(w), evolved_module != ""],
-		"reach": [true, state >= ONE, state >= OVERCLOCKED], "hot": state >= OVERCLOCKED}
+		"reach": [true, state >= ONE, state >= OVERCLOCKED], "hot": state >= OVERCLOCKED,
+		# M90: the screen shows what this state evolves (dash / gun / the module below).
+		"level": state, "mod": evolved_module, "mod_tag": evolved_tag()}

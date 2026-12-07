@@ -206,6 +206,10 @@ var _sealed: Array[String] = []
 var endless := false
 var luck_draws := 0
 var luck_improved := 0
+## M90 (Lucky Charm): the last luck draw as its own show needs it: "charm" (the module took part),
+## "lost" (the roll it threw away: the worse of its two, or the plain roll its jackpot replaced;
+## null without the module) and "improved". Gold's reel shows both rolls from it (ReelPop.lost).
+var last_luck := {}
 var upgrades := 0
 var last_upgrade := -1
 ## M74e: the boss's upgrade core: {room, spot (world px), lock (msec)} while it lies on the floor
@@ -1985,10 +1989,13 @@ func _panel_input(event: InputEvent) -> void:
 
 ## M71c.1: the Gold reel's result over a kill at `world` (a ReelPop): where it flies depends on
 ## what it is. The widget's reel stops on the same symbol when the room's does.
-func reel_pop(world: Vector2, sym: int, label: String) -> ReelPop:
+## M90 (Lucky Charm): `lost` (0..4; -1 none) is the roll the charm threw away: the pop turns two
+## reels at once, strikes that one out and keeps `sym`.
+func reel_pop(world: Vector2, sym: int, label: String, lost := -1) -> ReelPop:
 	var pop := ReelPop.new()
 	pop.at = Vector2(room_at) + (world / WORLD_PX).round()
 	pop.sym = sym
+	pop.lost = lost
 	pop.label = label
 	pop.to = reel_target(sym)
 	_ui.add_child(pop)
@@ -2820,14 +2827,18 @@ func luck_roll(rng: RandomNumberGenerator, roll: Callable, score: Callable, jack
 	var got: Variant = roll.call(rng)
 	var lucky := card.module("lucky_7") if card != null else null
 	if lucky == null:
+		last_luck = {"charm": false, "lost": null, "improved": false}
 		return got
 	var best: Variant = got
+	var lost: Variant = got
 	if lucky.state >= CardModule.OVERCLOCKED:
 		best = jackpot
 	else:
 		var second: Variant = roll.call(rng)
 		if float(score.call(second)) > float(score.call(best)):
 			best = second
+		else:
+			lost = second
 		if lucky.state >= CardModule.ONE and dud != null:
 			var tries := 0
 			while best == dud and tries < 16:
@@ -2835,7 +2846,9 @@ func luck_roll(rng: RandomNumberGenerator, roll: Callable, score: Callable, jack
 				tries += 1
 			if best == dud:
 				best = jackpot
-	if float(score.call(best)) > float(score.call(got)):
+	var improved := float(score.call(best)) > float(score.call(got))
+	last_luck = {"charm": true, "lost": lost, "improved": improved}
+	if improved:
 		luck_improved += 1
 		lucky.call(&"on_improved")
 		if at != Vector2.INF:
@@ -3437,15 +3450,6 @@ func flask_fx() -> void:
 	var kit := player.get_node_or_null(^"Kit") as KitActor
 	if kit != null:
 		kit.flash_ring("TIME")
-
-
-## M75 Bank (Ranter): the bank paid for a hit: coins burst off the player, the LOOT ring.
-func rant_fx() -> void:
-	perch.say("THE BANK PAYS.", KitArt.BLOB_WORRIED)
-	if SaveGame.reduce_flashing() or not is_instance_valid(player):
-		return
-	KitFx.ring(world, player.global_position + Vector2(0, 10), 9, "mint")
-	KitFx.play(world, "fx_glint", player.global_position + Vector2(0, -40), 12.0)
 
 
 ## Champion: its bounty lands (a glint where it fell, the RISK ring under the player).

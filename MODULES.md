@@ -1,6 +1,7 @@
-# Modules: what each state gives (build M89.5)
+# Modules: what each state gives (build M90)
 
 Read from the code (each `card/modules/mod_*.gd` header and `core/tuning.gd`), 2026-12-07.
+M90 reworked Quick-draw, Bank, Lucky Charm (was Lucky 7) and Evolve's widget.
 A module works on the whole card. **Proto** = PROTOTYPE (as found), **1.0** = one upgrade,
 **OC** = OVERCLOCKED (two upgrades). **Evolved** = the module sits right below an overclocked
 Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the end.
@@ -12,7 +13,7 @@ Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the en
 | **Auto-fire** (the gun in hand fires by itself at the nearest visible enemy, 11 tiles; manual fire off) | fires at 75% of the gun's rate | full rate | full rate, and the holstered gun fires too at 40% of its rate | the holstered gun fires at its full rate |
 | **Infinite ammo** (no magazine, no reload) | fire rate x0.8 | no penalty | holding fire ramps the rate up to x1.8 over 2.5 s (resets on release) | the ramp starts full (x1.8 from the first shot) |
 | **Time-reload** (press R again in the gold window: perfect reload; outside it jams) | a perfect reload makes the first 2 rounds hot | the whole magazine is hot | the whole magazine as BIG rounds (x1.6 size, x1.25 damage) | every reload is perfect, no timing needed (both guns) |
-| **Quick-draw** (firing charges the holstered gun's ring; switching onto a full ring fires a draw shot) | ring fills in 3 s, draw shot x2 damage | fills in 2 s, x2 and pierces | as 1.0, then the drawn gun fires x2 faster for 1.5 s | every switch is a draw shot, no ring needed |
+| **Quick-draw** (switching guns boosts every shot's damage for a few seconds; no charge, no condition) | x2 damage for 3 s | x2 for 6 s | x3 for 6 s | a kill during the boost fills it back up |
 
 ## Move (replace the dash; the highest one on the card owns the dash key)
 
@@ -33,10 +34,10 @@ Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the en
 
 | Module | Proto | 1.0 | OC | Evolved |
 |---|---|---|---|---|
-| **Bank** (15% of every bits gain goes into the bank; a piggy follows and shoots) | small spender (0+) and investor (25+: faster, harder piggy, its kills pay 2 bits) | up to ranter (50+): a hit costs 15 banked bits instead of a heart | up to crypto (150+): your shots mine a bit 5% of the time | a second piggy |
+| **Bank** (15% of every bits gain goes into the bank; a piggy follows and shoots. The savings make it shoot faster and harder at every state: 0+ every 1.5 s for 0.5; 25+ 0.8 s for 1 and its kills bank 2 bits; 50+ 0.65 s for 1.25; 150+ 0.5 s for 1.5) | the piggy reaches 5 tiles | it reaches 9 tiles | it also fires x1.4 faster and x1.5 harder | a second piggy |
 | **Booster** (kills fill a gauge; a full gauge stacks a pack; F opens it: bullet-mod cards on the floor) | 1 card a pack | 2 cards (take one, the other fizzles) | 2 cards, and each gun holds 2 mods | every card can be taken, no floor timer |
 | **Crates** (crates in fight rooms; break one for loot) | 1 crate a room, bits (4) or a heart | up to 3 crates, and buffs: feet (x1.3 speed) or hands (x0.55 reload), 12 s | broken crates blast nearby enemies (2 damage); stronger buffs (x1.45, x0.4) that stack, up to 30 s | every crate also starts both buffs |
-| **Lucky 7** (changes other modules' luck draws only) | each draw rolled twice, best kept | also no dud (no skull) | every draw is its jackpot | lucky draws happen twice (two reels, two crate contents, an extra card...) |
+| **Lucky Charm** (was Lucky 7; changes other modules' luck draws only; a gold kill shows both rolls on two reels, other draws pop two dice) | each draw rolled twice, best kept | also no dud (no skull) | every draw is its jackpot | lucky draws happen twice (two reels, two crate contents, an extra card...) |
 
 ## Risk
 
@@ -53,7 +54,7 @@ Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the en
 | Module | Proto | 1.0 | OC | Evolved |
 |---|---|---|---|---|
 | **Level-up** (enemies drop gems; each level ranks a gun up, the only source of ranks) | ranks a random held gun, cap rank 3; then up to +1 max heart | ranks the gun in hand, cap rank 5; then up to +2 max hearts | cap rank 6 (rank 6 unlocks the gun's new mechanic); then up to +3 max hearts | every level also gives +1 max heart, no cap |
-| **Evolve** (transforms what it touches) | the dash (or the dash module) recovers in 60% of its time | also the gun in hand evolves (family bonus, x1.2 damage) | also the holstered gun, and the overclocked chip right below it evolves | (Evolve evolves itself at OC) |
+| **Evolve** (transforms what it touches; its screen shows what the state evolves: the dash, the gun, the module) | the dash (or the dash module) recovers in 60% of its time | also the gun in hand evolves (family bonus, x1.2 damage) | also the holstered gun, and the overclocked chip right below it evolves | (Evolve evolves itself at OC) |
 | **Fusion** (G fuses the two held guns into a legendary; slot 2 empties) | the fused gun starts at rank 1 | it keeps the higher rank | as 1.0, and keeps both parents' rank-6 mechanics | a legendary can take a third gun's rank-6 mechanic once |
 
 ## Map
@@ -79,11 +80,11 @@ when touching: **STEP MODE** (Level-up, Slow motion, Anticipation in a row) and 
 | Snap | Pair | Boost |
 |---|---|---|
 | AUTO FIRE ++ | Auto-fire + Infinite ammo | +15% fire rate |
-| HAIR TRIGGER | Auto-fire + Quick-draw | +25% draw charge |
+| HAIR TRIGGER | Auto-fire + Quick-draw | +25% draw time |
 | LOCK-ON | Auto-fire + Anticipation | +20% auto range |
 | OVERVOLT | Time-reload + Infinite ammo | +10% damage |
 | QUICK MAG | Time-reload + Crates | -15% reload time |
-| STEADY HAND | Quick-draw + Slow motion | +20% draw shot |
+| STEADY HAND | Quick-draw + Slow motion | +20% draw boost |
 | OVERTIME | Timer + Quick-draw | +20% par time |
 | DEEP FOCUS | Slow motion + Anticipation | +20% slow meter |
 | SIDESTEP | Teleport + Anticipation | -15% blink cooldown |
@@ -94,7 +95,7 @@ when touching: **STEP MODE** (Level-up, Slow motion, Anticipation in a row) and 
 | SPEEDRUN | Timer + Teleport | +10% move speed |
 | GROWTH SPURT | Level-up + Evolve | +15% XP |
 | HOT FORGE | Fusion + Evolve | +15% forged gun damage |
-| JACKPOT | Gold + Lucky 7 | -50% skulls |
+| JACKPOT | Gold + Lucky Charm | -50% skulls |
 | GILDED | Gold + Champion | +25% bounty |
 | INTEREST | Bank + Shop | +5% bank share |
 | STACKED DECK | Booster + Path | +15% pack gauge |

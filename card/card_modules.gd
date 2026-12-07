@@ -21,7 +21,7 @@ const DEFS := {
 	"infinite_ammo": {"tag": "CONTROL", "title": "Infinite ammo", "script": "res://card/modules/mod_infinite_ammo.gd"},
 	"level_up": {"tag": "FORGE", "title": "Level-up", "script": "res://card/modules/mod_level_up.gd"},
 	"locked_room": {"tag": "RISK", "title": "Locked room", "script": "res://card/modules/mod_locked_room.gd"},
-	"lucky_7": {"tag": "LOOT", "title": "Lucky 7", "script": "res://card/modules/mod_lucky_7.gd"},
+	"lucky_7": {"tag": "LOOT", "title": "Lucky Charm","script": "res://card/modules/mod_lucky_7.gd"},
 	"mutation": {"tag": "CHAOS", "title": "Mutation", "script": "res://card/modules/mod_mutation.gd"},
 	"path": {"tag": "MAP", "title": "Path", "script": "res://card/modules/mod_path.gd"},
 	"quick_draw": {"tag": "CONTROL", "title": "Quick-draw", "script": "res://card/modules/mod_quick_draw.gd"},

@@ -79,16 +79,21 @@ func test_every_module_icon_is_centred_in_its_window() -> void:
 
 func test_the_evolve_widget_word_sits_in_its_plate_not_across_the_bar() -> void:
 	# Fails before M77b: the white "EVO" was drawn across the 3 px rank bar.
-	var g := KitBuf.new(KitCard.WW, KitCard.WH)
-	KitForge.widget(g, "evolve", {"gun": "pistol", "frac": 1.0, "evolved": true, "lamps": [false, true, false]}, 0.0)
-	var plate := Rect2i(7, 16, 50, 9)   # M82 (v17): the plate at y 15..25, 1 px under the guns
-	var whites := 0
-	for y in range(15, 28):
-		for x in KitCard.WW:
-			if g.img.get_pixel(x, y) == Color.WHITE:
-				whites += 1
-				assert_true(plate.has_point(Vector2i(x, y)), "a letter px at %d,%d sits in the plate" % [x, y])
-	assert_gt(whites, 10, "the word is drawn")
+	# M90: the word and its plate are gone (the screen shows what the state evolves: test_m90). What
+	# is left of this rule: at every state the picture stays on the screen (rows 3..27) and nothing
+	# of it runs into the gap above the D G M row.
+	for lv in 3:
+		var g := KitBuf.new(KitCard.WW, KitCard.WH)
+		KitForge.widget(g, "evolve", {"gun": "pistol", "frac": 1.0, "evolved": true, "level": lv, "mod": "gold",
+			"lamps": [true, true, true], "reach": [true, true, true], "still": true}, 0.0)
+		var bare := KitBuf.new(KitCard.WW, KitCard.WH)
+		KitForge.widget(bare, "evolve", {"gun": "", "level": 1, "still": true}, 0.0)
+		var spilled := 0
+		for y in [2, 28]:
+			for x in KitCard.WW:
+				if g.img.get_pixel(x, y) != bare.img.get_pixel(x, y):
+					spilled += 1
+		assert_eq(spilled, 0, "state %d: the picture stays on the screen (rows 2 and 28 as on a bare widget)" % lv)
 
 
 func test_the_word_beats_are_drawn_as_lvl_up_is() -> void:

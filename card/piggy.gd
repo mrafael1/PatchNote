@@ -1,8 +1,8 @@
 class_name Piggy
 extends Node2D
 ## M75: the Bank module's piggy bank (M82, v17: drawn as the memory-bank chip): it trots after the player (a little behind, bobbing) and
-## shoots the nearest enemy within Tuning.card_piggy_range every card_piggy_fire_s (Investor and
-## up: card_piggy_fire_s_1, harder). Its shots are the player's (they never emit
+## shoots the nearest enemy within the Bank's reach() every fire_s() at shot_damage() (M90: the
+## reach grows at 1.0; the tiers and the overclock make it faster and harder). Its shots are the player's (they never emit
 ## projectile_fired: no muzzle flash at the gun, no bullet mods); their source is
 ## &"card_piggy" (Bank counts its kills). In the armory it waits out of sight.
 
@@ -51,13 +51,13 @@ func _physics_process(delta: float) -> void:
 		global_position += gap * minf(1.0, FOLLOW * delta)
 	if absf(gap.x) > 2.0:
 		_flip = gap.x < 0.0
-	var t := 1 if bank == null else int(bank.call(&"tier"))
 	_cool -= delta
 	if _cool <= 0.0:
 		var target := _target()
 		if target != null:
-			_fire(target, t)
-			_cool = Tuning.card_piggy_fire_s_1 if t >= 1 else Tuning.card_piggy_fire_s
+			_fire(target)
+			# M90: the Bank's tier and state set the pace (fire_s) and the damage (shot_damage).
+			_cool = Tuning.card_piggy_fire_s_1 if bank == null else float(bank.call(&"fire_s"))
 		else:
 			_cool = 0.2
 	queue_redraw()
@@ -65,7 +65,7 @@ func _physics_process(delta: float) -> void:
 
 func _target() -> Node2D:
 	var best: Node2D = null
-	var best_d := Tuning.card_piggy_range
+	var best_d := Tuning.card_piggy_range if bank == null else float(bank.call(&"reach"))   # M90: further from 1.0
 	for e in get_tree().get_nodes_in_group(&"enemy"):
 		var foe := e as Node2D
 		if not EnemyCommon.targetable(foe) or foe.process_mode == Node.PROCESS_MODE_DISABLED and foe.has_meta(&"card_transforming") \
@@ -78,19 +78,17 @@ func _target() -> Node2D:
 	return best
 
 
-func _fire(target: Node2D, t: int) -> void:
+func _fire(target: Node2D) -> void:
 	var from := global_position + Vector2(0, -18)
 	var dir := (target.global_position - from).normalized()
 	if dir == Vector2.ZERO:
 		return
 	var shot := RunState.spawn(PROJECTILE, from + dir * 12.0, {&"kind": &"player_projectile", &"faction": &"player",
-		&"velocity": dir * Tuning.card_piggy_speed, &"damage": Tuning.card_piggy_damage_1 if t >= 1 else Tuning.card_piggy_damage,
+		&"velocity": dir * Tuning.card_piggy_speed, &"damage": Tuning.card_piggy_damage_1 if bank == null else float(bank.call(&"shot_damage")),
 		&"size": 0.7, &"source_patch": &"card_piggy"})
 	if shot == null:
 		return
 	shot.set_meta(&"card_piggy", true)
-	if t >= 3:
-		shot.set_meta(&"card_crypto", true)
 	shots += 1
 	_shot_at = Time.get_ticks_msec()
 	_flip = dir.x < 0.0

@@ -555,15 +555,8 @@ func _draw_weapons(t: float) -> void:
 				var mgold := bool(mods[j][1])
 				draw_texture(KitArt.tex_of("modtile|%s|%d" % [mid, int(mgold)], func() -> KitBuf: return KitCard.mod_tile(mid, mgold)),
 						face + mod_tile_at(j))
-			# M75 (Quick-draw): the holstered gun's charge ring, in its window's bottom-left corner
-			# (the mod tiles hold the bottom-right; the top corners cover the barrel or the stock).
-			var qd := game_card.module("quick_draw") if game_card != null else null
-			if qd != null and not active:
-				var fr := float(qd.call(&"ring_of", i))
-				var full := fr >= 1.0
-				var shine := int(t * 4.0) % 2 if full and not SaveGame.reduce_flashing() else 0
-				draw_texture(KitArt.tex_of("qd_ring|%d|%d|%d" % [roundi(fr * 12.0), int(full), shine], func() -> KitBuf: return KitMods2.qd_ring(fr, full, shine)),
-						face + Vector2(2, 17))
+			# M90: Quick-draw charges nothing any more (a switch boosts at once): the M75 ring on the
+			# holstered gun's card is gone.
 			if bool(c.get("endless", false)):
 				# M74 (Infinite ammo): the tray shows the infinity mark, not a count.
 				draw_texture(KitArt.tex_of("endless_tray", func() -> KitBuf: return KitCard.endless_tray()), face + Vector2(4, KitTower.CARD_H - 12),

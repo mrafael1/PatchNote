@@ -1,8 +1,12 @@
 extends CardModule
-## LUCKY 7 (LOOT, M74): a pure luck giver. It does nothing of its own: it changes the luck draws
+## LUCKY CHARM (LOOT, M74 as "Lucky 7"; renamed M90, owner 2026-12-07: the id, the file and the
+## save keys stay lucky_7). A pure luck giver. It does nothing of its own: it changes the luck draws
 ## of the OTHER modules, and only through CardGame.luck_roll (Gold's reel, the Booster's silver
 ## or gold card, a crate's content, the Locked room's cache). No counter, no icon on the other
 ## widgets: its own plate blinks once when it improved a draw.
+## M90: the rule shows where the draw happens: a gold kill's reel turns TWO reels and strikes out
+## the roll thrown away (ReelPop.lost, from CardGame.last_luck); any other improved draw pops two
+## dice, the low one struck out (LuckyPop).
 ## Ejected: draws are plain again.
 ## States (read by CardGame.luck_roll): PROTOTYPE each draw is rolled twice and the better result
 ## kept; 1.0 also no dud result (no skull); OVERCLOCKED every draw is its jackpot.
@@ -12,7 +16,6 @@ extends CardModule
 ##   Crates        a crate's content is drawn twice, both given
 ##   Booster       a pack deals one more card (its silver / gold drawn too)
 ##   Locked room   the cache's bits (and a rich cache's extra) are paid twice
-##   Bank          crypto mines two bits instead of one
 ##   Mutation      the cleared room's bounty is drawn and paid twice
 ##   (no module)   every kill's heart chance is drawn twice (M77d review: so it does something
 ##                 alone; a module never needs another), a second hit drops a second heart

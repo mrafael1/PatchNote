@@ -1,4 +1,15 @@
-# Next playtest: M89, snap boosts (PLAN 6.130)
+# Next playtest: M90, the module pass (PLAN 6.136)
+
+Four modules your friend could not read (FEEDBACK.md item 11), reworked. Watch each widget change when you upgrade it.
+
+- **Quick-draw.** Nothing to charge any more. Switch guns: every shot hits x2 for 3 s (an "x2" drains over your head, the dial drains on the widget). 1.0: 6 s. Overclocked: x3. Switch again to restart it.
+- **Bank.** The piggy only gets better: more savings make it shoot faster and harder (25 / 50 / 150 bits, at every state). 1.0: it reaches much further (it had to stand too close). Overclocked: faster and harder again. No more paid hits, no more green rounds.
+- **Lucky Charm** (was Lucky 7; a horseshoe now). With Gold: a gold kill turns two reels, the worse one is struck out, the better one pays. Any other lucky draw (crate, cache, pack) pops two dice, the low one struck out.
+- **Evolve.** Its screen shows what it evolves at this state: your dash (V0.1), your gun (1.0), the module below it (overclocked). No gun on the prototype any more.
+
+One-liners (PLAN 9, M90): Quick-draw x2 on every shot for 3 / 6 s: too strong with a fast gun? The Bank without the Ranter and Crypto: missed? Piggy numbers (reach 9 tiles, overclock x1.4 pace / x1.5 damage): right? Two dice for the non-reel draws: clear enough? Quick-draw evolved (a kill refills the boost): fine?
+
+# Earlier: M89, snap boosts (PLAN 6.130)
 
 - **Modules work card-wide.** Every pair interaction (HOT LOOP, BULLET TIME, YEET, PAY TO WIN...) now works wherever the two chips sit. Try Auto-fire and Infinite ammo apart, then together.
 - **Snaps are boosts.** Two chips that work well together snap when they touch and give one small boost with a tag: AUTO FIRE ++ (+15% fire rate), QUICK MAG, OVERVOLT, HAIR TRIGGER... Hover the joint: the tag and its number. Dragging a chip previews the "+ TAG" it would make.
