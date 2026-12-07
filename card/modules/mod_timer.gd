@@ -144,6 +144,6 @@ func low() -> bool:
 
 
 func widget_state() -> Dictionary:
-	return {"txt": text() if clock != "" else "0:00", "low": low(), "on": running, "won": clock == "won",
+	return {"txt": text() if clock != "" else "0:00", "low": low(), "on": running, "won": clock == "won", "streak": streak,
 		"stamp": RunState.real_time() < _stamp_until and (SaveGame.reduce_flashing() or int(RunState.real_time() * 8.0) % 2 == 0),
 		"ticks": ceili(11.0 * left / par) if par > 0.0 and clock in ["run", "won"] else 0}

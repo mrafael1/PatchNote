@@ -204,8 +204,25 @@ static func _grapple(g: KitBuf, s: Dictionary, t: float) -> void:
 		for i in range(25, hx - 4, 4):
 			g.put(i, 17 + roundi(float(i - 22) / float(hx - 25) * float(hy - 17)), gy[4])
 	g.grid(["..LL...", "...LL..", "kkkkLLL", "WLLLLLL", "kkkkLLL", "...LL..", "..LL..."], {"L": l[3], "k": l[1], "W": gy[4]}, hx - 3, hy - 3)
-	if bool(s.get("caught", false)):
-		g.grid(KitMods.BUG, {"X": KitArt.c("red", 3), "k": k}, hx + 4, hy - 2)
+	# M91.2: what the state adds, on the target: from 1.0 stun stars over it; overclocked a second
+	# target the hook jumps to (a gold dashed link). Idle, the targets are ghosts.
+	var lv := clampi(int(s.get("level", 1)), 0, 2)
+	var caught := bool(s.get("caught", false))
+	var gd := KitArt.ramp("gold")
+	var bx := hx + 4 if out else 46
+	var by := hy - 2 if out else 15
+	if caught:
+		g.grid(KitMods.BUG, {"X": KitArt.c("red", 3), "k": k}, bx, by)
+	elif lv >= 1 and not out:
+		g.grid(KitMods.BUG, {"X": KitArt.c("ink", 3), "k": KitArt.c("ink", 1)}, bx, by)
+	if lv >= 1 and (caught or not out):
+		var sc: Color = gd[4] if caught else gd[2]
+		g.grid([".X.", "XXX", ".X."], {"X": sc}, bx - 2, by - 5).grid([".X.", "XXX", ".X."], {"X": sc}, bx + 3, by - 6)
+	if lv >= 2 and (caught or not out):
+		var x2 := bx - 9 if out else bx + 7
+		for i in 3:
+			g.put(bx + 2 + (x2 - bx) * (i + 1) / 4, by + 5 + i, gd[4] if caught else gd[2])
+		g.grid(KitMods.BUG, {"X": KitArt.c("red", 3) if caught else KitArt.c("ink", 3), "k": k if caught else KitArt.c("ink", 1)}, x2, by + 8)
 	# The cooldown bar and its lamps.
 	var w := roundi(40.0 * ready)
 	g.rect(3, 34, 44, 7, k).rect(4, 35, 42, 5, KitArt.c("ink", 1))
@@ -245,7 +262,13 @@ static func _flask(g: KitBuf, s: Dictionary, t: float) -> void:
 		g.rect(4, 37, sw, 3, v[3]).rect(4, 37, sw, 1, Color.WHITE)
 	KitTower._led(g, 50, 21, v, n > 0)
 	KitTower._led(g, 56, 21, rd, n <= 0)
-	KitCard.screw(g, 50, 36)
+	# M91.2: overclocked, a shield beside its bar (a drink blocks hits); an empty socket before.
+	if int(s.get("level", 1)) >= 2:
+		var lit := sw > 0
+		var gd := KitArt.ramp("gold")
+		g.grid(["XXXXXXX", "XwXXXXo", "XwXXXXo", "XXXXXXo", ".XXXXo.", "..XXo..", "...o..."], {"X": gd[4] if lit else gd[2], "w": Color.WHITE if lit else gd[3], "o": gd[3] if lit else gd[1]}, 48, 34)
+	else:
+		g.rect(49, 35, 5, 5, KitArt.c("ink", 1)).rect(50, 36, 3, 3, KitArt.c("ink", 2))
 	KitCard.screw(g, 57, 36)
 
 
@@ -305,6 +328,15 @@ static func _mutation(g: KitBuf, s: Dictionary, t: float) -> void:
 			g.rect(20 + i * 6, 34, 4, 4, KitArt.ink()).rect(21 + i * 6, 35, 2, 2, KitArt.c("ink", 2))
 			continue
 		KitTower._led(g, 21 + i * 6, 35, r, RULES[i] == rule)
+	# M91.2: overclocked, the way to the next upgrade core in the glass's corner: a pip a ruled room
+	# cleared, the core on top (gold when the next clear drops it).
+	if int(s.get("level", 1)) >= 2:
+		var gd := KitArt.ramp("gold")
+		var every := maxi(1, int(s.get("core_every", 3)))
+		var got := clampi(int(s.get("core", 0)), 0, every)
+		g.rect(53, 6, 5, 5, k).rect(54, 7, 3, 3, gd[4] if got >= every - 1 else gd[2]).put(54, 7, Color.WHITE)
+		for i in mini(every, 4):
+			g.rect(54, 25 - i * 4, 3, 3, k).rect(54, 25 - i * 4, 3, 2, gd[3] if i < got else KitArt.c("ink", 3))
 
 
 ## BANK. M82 (v17 batch 2): the piggy became the memory-bank chip (a ceramic EPROM, the "vault ROM":

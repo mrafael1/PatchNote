@@ -440,7 +440,8 @@ static func widget(g: KitBuf, _id: String, s: Dictionary, t: float) -> void:
 	# The room the player stands in.
 	g.rect(6, 12, 11, 11, k).rect(7, 13, 9, 9, b[4]).rect(7, 21, 9, 1, b[2])
 	g.rect(9, 15, 5, 5, k).rect(10, 16, 3, 3, KitArt.c("cyan", 2)).put(10, 16, Color.WHITE)
-	var n := maxi(1, hand.size())
+	# M91.2: with no hand yet, the fork still shows how many cards the state deals (2, then 3).
+	var n := hand.size() if not hand.is_empty() else (2 if int(s.get("level", 1)) <= 0 else 3)
 	for i in n:
 		var cy := 16 + roundi((i - (n - 1) / 2.0) * 9.0)
 		var on := i == pick

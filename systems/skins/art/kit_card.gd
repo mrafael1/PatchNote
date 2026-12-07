@@ -970,6 +970,13 @@ static func _time_reload(g: KitBuf, s: Dictionary, t: float) -> void:
 		var body: Color = KitArt.c("orange", 3) if is_hot else KitArt.c("gold", 3)
 		g.rect(sx, 3, 6, 13, k).rect(sx + 1, 6, 4, 9, body if live else KitArt.c("ink", 2)).rect(sx + 1, 6, 1, 9, KitArt.c("gold", 4) if live else KitArt.c("ink", 3))
 		g.rect(sx + 1, 4, 4, 2, (Color.WHITE if is_hot else KitArt.c("orange", 3)) if live else KitArt.c("ink", 2)).rect(sx + 1, 13, 4, 1, KitArt.c("gold", 1) if live else KitArt.c("ink", 1))
+		# M91.2: an orange mark under every round a perfect reload makes hot (the whole magazine at
+		# 1.0; the prototype's two are on its own board); overclocked the rounds are BIG: full width,
+		# and the mark is gold.
+		var rl := int(s.get("level", 1))
+		g.rect(sx + 1, 17, 4, 1, KitArt.c("gold", 4) if rl >= 2 else KitArt.c("orange", 4))
+		if rl >= 2 and live:
+			g.rect(sx, 6, 6, 8, body).rect(sx, 6, 1, 8, KitArt.c("gold", 4)).rect(sx, 4, 6, 2, Color.WHITE if is_hot else KitArt.c("orange", 3))
 	key(g, 50, 3, "R", bool(s.get("hit", false)) or (bool(s.get("on", false)) and floori(t * 6) % 2 == 0))
 	g.rect(3, 19, 58, 14, k).rect(4, 20, 56, 12, KitArt.c("ink", 1)).rect(4, 20, 56, 2, KitArt.c("ink", 0))
 	for i in range(1, 8):
@@ -1030,7 +1037,17 @@ static func _slow_motion(g: KitBuf, s: Dictionary, t: float) -> void:
 			g.rect(32, cy + 1, 8, 1, v[4]).rect(32, cy + 4, 8, 1, v[2])
 	g.rect(41, 6, 2, 30, k).rect(41, 7, 1, 28, v[2])
 	key(g, 47, 4, String(s.get("key", "^")), active)
-	_grid_s(g, ["..X..X", ".XX.XX", "XXXXXX", ".XX.XX", "..X..X"], {"X": v[4] if active else v[2]}, 46, 24, 2)
+	# M91.2: from 1.0 time STOPS: pause bars, not the slow arrows; overclocked a skull with a gold
+	# chevron under them (a kill gives meter back).
+	var lv := clampi(int(s.get("level", 1)), 0, 2)
+	if lv >= 1:
+		for d: int in [0, 7]:
+			g.rect(46 + d, 24, 5, 10, k).rect(47 + d, 25, 3, 8, Color.WHITE if active else v[4])
+	else:
+		_grid_s(g, ["..X..X", ".XX.XX", "XXXXXX", ".XX.XX", "..X..X"], {"X": v[4] if active else v[2]}, 46, 24, 2)
+	if lv >= 2:
+		g.grid(SKULL5, {"#": Color.WHITE}, 45, 36)
+		g.grid(["..X..", ".XXX.", "XX.XX"], {"X": gd[4]}, 51, 37)
 	screw(g, 58, 38)
 
 
@@ -1191,6 +1208,21 @@ static func _anticipation(g: KitBuf, s: Dictionary, t: float) -> void:
 		if on2:
 			g.rect(46, ly + 1, 13, 1, KitArt.c("red", 4))
 		g.rect(52, ly + 2, 2, 4, Color.WHITE if on2 else KitArt.c("red", 1)).rect(52, ly + 7, 2, 2, Color.WHITE if on2 else KitArt.c("red", 1))
+	# M91.2: one lamp a power: the "!" (attack tells: it blinks while one is told); from 1.0 a door
+	# (door signs); overclocked an hourglass (the auto-slow before a hit). Unreached: an empty socket.
+	var lv := clampi(int(s.get("level", 1)), 0, 2)
+	for i: int in [1, 2]:
+		var ly := 4 + i * 12
+		var have: bool = lv >= i
+		g.rect(45, ly, 15, 11, k).rect(46, ly + 1, 13, 9, v[1] if have else KitArt.c("ink", 1))
+		if not have:
+			g.rect(51, ly + 4, 3, 3, KitArt.c("ink", 2))
+		elif i == 1:
+			g.rect(46, ly + 1, 13, 1, v[3])
+			g.rect(49, ly + 2, 7, 8, v[4]).rect(50, ly + 3, 5, 7, k).put(53, ly + 6, v[4])
+		else:
+			g.rect(46, ly + 1, 13, 1, v[3])
+			g.grid(["XXXXXXX", ".XXXXX.", "..XXX..", "...X...", "..X.X..", ".X.X.X.", "XXXXXXX"], {"X": Color.WHITE}, 49, ly + 2)
 	screw(g, 44, 39)
 	screw(g, 58, 39)
 

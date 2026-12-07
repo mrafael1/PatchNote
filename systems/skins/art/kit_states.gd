@@ -64,7 +64,9 @@ const KEYS := {"time_reload": [Rect2i(52, 3, 9, 12)], "slow_motion": [Rect2i(47,
 ## paytable) and Infinite ammo (the rate scale).
 ## M90: Quick-draw (the seconds and the multiplier) and Evolve (what it evolves: dash, gun, module).
 const BY_LEVEL: Array[String] = ["lucky_7", "bank", "booster", "level_up", "gold", "infinite_ammo", "quick_draw", "evolve",
-	"teleport", "champion", "locked_room"]   # M91 (first batch): one added part per state
+	"teleport", "champion", "locked_room",   # M91 (first batch): one added part per state
+	"auto_fire", "time_reload", "grapple", "slow_motion", "anticipation", "flask", "crates", "swarm", "timer",
+	"fusion", "path", "mutation"]   # M91.2: the rest
 ## The mockup's own breadboards. M82 (v17 batch 2): Booster's went: its prototype is the dressed 1.0.
 const HAND_MADE: Array[String] = ["auto_fire", "slow_motion", "time_reload"]
 const ARROWS := ["..X..X", ".XX.XX", "XXXXXX", ".XX.XX", "..X..X"]
@@ -667,6 +669,8 @@ static func _time_reload(g: KitBuf, s: Dictionary, t: float) -> void:
 			g.rect(sx + 1, 4, 1, 8, r[4])
 			if is_hot:
 				g.rect(sx + 2, 5, 2, 3, Color.WHITE)
+		if i >= 4:
+			g.rect(sx + 2, 17, 2, 1, KitArt.c("orange", 3))   # M91.2: the two rounds a perfect reload makes hot
 	KitCard.key(g, 50, 3, "R", bool(s.get("hit", false)) or (on and floori(t * 6) % 2 == 0))
 	g.rect(3, 19, 58, 14, k).rect(4, 20, 56, 12, KitArt.c("ink", 1))
 	var from := float(s.get("from", 0.55))
@@ -761,6 +765,9 @@ static func _auto_fire(g: KitBuf, s: Dictionary, t: float) -> void:
 	var fire := on and bool(s.get("fire", false))
 	for i in 8:
 		var l := fire and (i + 8 - floori(t * 12) % 4) % 4 == 0
+		if i % 4 == 3:
+			g.rect(5 + i * 4, 36, 3, 3, KitArt.c("ink", 2))   # M91.2: 3 rounds of 4: the prototype fires at 75%
+			continue
 		g.rect(5 + i * 4, 36, 3, 3, gd[4] if l else gd[2])
 		if l:
 			g.put(5 + i * 4, 36, Color.WHITE)

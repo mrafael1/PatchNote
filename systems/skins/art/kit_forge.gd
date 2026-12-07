@@ -81,6 +81,16 @@ static func _fusion(g: KitBuf, s: Dictionary, t: float) -> void:
 		_blit_c(g, gun_small(res, not ready), 47, 15)
 	else:
 		KitArt.text(g, "?", 45, 10, KitArt.c("ink", 4))
+	# M91.2: the rank the fused gun gets, as chevrons along the result slot's bottom: one at the
+	# prototype (it starts at rank 1), three from 1.0 (it keeps the higher rank); overclocked two
+	# gold studs after them (both parents' rank-6 mechanics).
+	var lv := clampi(int(s.get("level", 1)), 0, 2)
+	for i in (3 if lv >= 1 else 1):
+		g.grid([".X.", "X.X"], {"X": r[4] if ready else r[2]}, 38 + i * 4, 21)
+	if lv >= 2:
+		var gd := KitArt.ramp("gold")
+		for i in 2:
+			g.rect(51 + i * 3, 21, 2, 2, gd[4] if ready else gd[2])
 	if ready and int(t * 4.0) % 2 == 0 and not bool(s.get("calm", false)):
 		g.rect(37, 7, 21, 1, Color.WHITE)
 	# The key and what it waits for.

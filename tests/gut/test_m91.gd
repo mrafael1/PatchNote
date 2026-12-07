@@ -28,6 +28,31 @@ func test_the_three_widgets_draw_one_look_a_state() -> void:
 		assert_eq(seen.size(), 3, "%s: three different widgets" % id)
 
 
+func test_m91_2_every_other_module_draws_one_look_a_state() -> void:
+	# Fails before M91.2: these twelve ignored the state (or only showed it once something happened).
+	for id: String in ["auto_fire", "time_reload", "grapple", "slow_motion", "anticipation", "flask", "crates", "swarm", "timer",
+			"fusion", "path", "mutation"]:
+		assert_true(id in KitStates.BY_LEVEL, "%s draws by level" % id)
+		var seen := {}
+		for lv in 3:
+			seen[KitCard.widget(id, {"still": true}, 0.0, lv, false).img.get_data()] = true
+		assert_eq(seen.size(), 3, "%s: three different widgets, idle" % id)
+	assert_eq(CardModules.ids().size(), KitStates.BY_LEVEL.size() + 1, "every module but Shop (its own per-state widget) is in BY_LEVEL")
+
+
+func test_m91_2_the_modules_tell_their_widgets_what_the_new_parts_need() -> void:
+	var gd := KitArt.ramp("gold")
+	# Timer's streak ladder (four dashes under the seconds) lights with `streak`.
+	var mint := KitArt.c("mint", 3)
+	assert_eq(_count(_px("timer", {"streak": 0}, 1), Rect2i(40, 30, 20, 2), mint), 0)
+	assert_eq(_count(_px("timer", {"streak": 2}, 1), Rect2i(40, 30, 20, 2), mint), 16, "two dashes of 4 x 2")
+	assert_eq(_count(_px("timer", {"streak": 2}, 0), Rect2i(40, 30, 20, 2), mint), 0, "no ladder on the prototype")
+	# Mutation's way to the core (overclocked): a pip a ruled room cleared.
+	var corner := Rect2i(54, 13, 3, 15)
+	assert_gt(_count(_px("mutation", {"core": 2, "core_every": 3}, 2), corner, gd[3]), _count(_px("mutation", {"core": 0, "core_every": 3}, 2), corner, gd[3]))
+	assert_eq(_count(_px("mutation", {"core": 2, "core_every": 3}, 1), corner, gd[3]), 0, "1.0: no counter")
+
+
 func test_teleport_shows_the_blast_from_1_0_and_two_charges_overclocked() -> void:
 	var o := KitArt.ramp("orange")
 	var pad := Rect2i(38, 6, 20, 18)   # the pad the figure left (side 0: the right one)

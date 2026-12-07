@@ -128,6 +128,10 @@ static func _auto_fire(g: KitBuf, s: Dictionary, t: float) -> void:
 	for i in range(-1, 8):
 		belt.rect(i * 5 + off, 1, 3, 3, gd[3]).rect(i * 5 + off, 1, 1, 3, KitArt.c("orange", 3)).rect(2 + i * 5 + off, 1, 1, 1, gd[4])
 	g.blit(belt, 4, 35)
+	# M91.2: overclocked, a second small gold scope: the holstered gun fires too.
+	if int(s.get("level", 1)) >= 2:
+		g.disc_i(32, 27, 5, k).disc_i(32, 27, 4, gd[3]).disc_i(32, 27, 3, k).disc_i(32, 27, 2, KitArt.c("ink", 0))
+		g.rect(28, 27, 9, 1, gd[4]).rect(32, 23, 1, 9, gd[4]).rect(31, 26, 3, 3, k).put(32, 27, Color.WHITE if pp else gd[4])
 	# The lever.
 	var bx := 39
 	g.rect(bx, 12, 18, 20, k).rect(bx + 1, 13, 16, 18, gy[2]).rect(bx + 1, 13, 16, 1, gy[4]).rect(bx + 1, 30, 16, 1, gy[1]).rect(bx + 6, 16, 6, 12, k)
@@ -234,14 +238,23 @@ static func _crates(g: KitBuf, s: Dictionary, t: float) -> void:
 		var a := float(s["ang"]) + sin(t * 5.0) * 0.12
 		g.line(dx, dy, dx + cos(a) * 6, dy + sin(a) * 6, KitArt.c("red", 2)).line(dx, dy, dx - cos(a) * 4, dy - sin(a) * 4, KitArt.c("ink", 2))
 	g.rect(dx - 1, dy - 1, 3, 3, k).rect(dx, dy, 1, 1, gd[3])
-	for i in 3:
+	# M91.2: the prototype has one crate a room (one pip) and no buff; from 1.0 three pips and the
+	# buff's socket (empty until a crate gives one); overclocked the crate blasts (orange rays beside
+	# it).
+	var lv := clampi(int(s.get("level", 1)), 0, 2)
+	for i in (3 if lv >= 1 else 1):
 		g.rect(43 + i * 6, 28, 5, 5, k).rect(44 + i * 6, 29, 3, 3, gd[3] if i < n else KitArt.c("ink", 2))
 		if i < n:
 			g.rect(44 + i * 6, 29, 1, 1, Color.WHITE)
 	var buff := String(s.get("buff", ""))
+	if lv >= 1 or buff != "":
+		g.rect(47, 34, 8, 8, k).rect(48, 35, 6, 6, KitArt.c("ink", 1))
 	if buff != "":
-		g.rect(47, 35, 8, 8, k)
-		buff_icon(g, buff, 48, 36)
+		buff_icon(g, buff, 48, 35)
+	if lv >= 2:
+		var o := KitArt.ramp("orange")
+		for j in 3:
+			g.rect(4, 13 + j * 6, 2, 1, o[4] if j == 1 else o[3]).rect(37, 13 + j * 6, 2, 1, o[4] if j == 1 else o[3])
 	KitCard.screw(g, 42, 37)
 	KitCard.screw(g, 58, 37)
 
@@ -278,7 +291,19 @@ static func _swarm(g: KitBuf, s: Dictionary, t: float) -> void:
 	KitArt.seg(g, 52, 6, str(extra), m[4], 8, 15, 2)
 	for i in 3:
 		KitTower._led(g, 48 + i * 5, 28, m, i < (n + 5) / 6)
-	KitCard.screw(g, 58, 37)
+	# M91.2: what an extra gives, under its counter: from 1.0 bits (they pay double: two bits);
+	# overclocked a blast when it dies. An empty socket before.
+	var lv := clampi(int(s.get("level", 1)), 0, 2)
+	if lv >= 1:
+		g.blit(KitArt.sprite("bit", 0), 43, 33).blit(KitArt.sprite("bit", 0), 46, 33)
+	else:
+		g.rect(45, 35, 5, 5, k).rect(46, 36, 3, 3, KitArt.c("ink", 2))
+	if lv >= 2:
+		var o := KitArt.ramp("orange")
+		g.rect(57, 35, 1, 5, o[4]).rect(55, 37, 5, 1, o[4]).put(57, 37, Color.WHITE)
+		g.put(56, 36, o[3]).put(58, 36, o[3]).put(56, 38, o[3]).put(58, 38, o[3])
+	else:
+		KitCard.screw(g, 58, 37)
 
 
 ## CHAMPION: a wanted poster. s: hp (0..1 of the room's champion; 0: none stands), stars (0..3
@@ -413,10 +438,18 @@ static func _timer(g: KitBuf, s: Dictionary, t: float) -> void:
 		g.rect(23, 17, 3, 3, col).rect(23, 24, 3, 3, col)
 	KitArt.seg(g, 29, 14, txt.substr(2, 1), col, 11, 15, 3)
 	KitArt.seg(g, 43, 14, txt.substr(3, 1), col, 11, 15, 3)
+	# M91.2: from 1.0 the streak ladder along the screen's bottom edge (four dashes: consecutive pars
+	# multiply the pay); overclocked the first half of the par is framed in gold (a clear there pays
+	# double).
+	var lv := clampi(int(s.get("level", 1)), 0, 2)
+	if lv >= 1:
+		var streak := clampi(int(s.get("streak", 0)), 0, 4)
+		for i in 4:
+			g.rect(40 + i * 5, 30, 4, 2, KitArt.c("mint", 3) if i < streak else KitArt.c("ink", 3))   # under the seconds, not beside them (it read as a colon)
 	var tk := int(s.get("ticks", 0))
 	for i in 11:
 		var lit := i < tk
-		g.rect(4 + i * 5, 35, 4, 5, k).rect(5 + i * 5, 36, 2, 3, (gd[3] if won else v[2]) if lit else b[1])
+		g.rect(4 + i * 5, 35, 4, 5, gd[3] if lv >= 2 and i >= 6 else k).rect(5 + i * 5, 36, 2, 3, (gd[3] if won else v[2]) if lit else b[1])
 		if lit:
 			g.rect(5 + i * 5, 36, 2, 1, gd[4] if won else v[4])
 	g.rect(59, 36, 2, 2, KitArt.c("grey", 1))

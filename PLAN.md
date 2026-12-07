@@ -4863,6 +4863,22 @@ BUILD "M91". Owner 2026-12-07, on the mockup of the other modules' widgets by st
 
 - **M91.1 (owner on the sheet, same day: Teleport "perfect"; Champion's heart not symmetrical and its crowns off centre; Locked room's overclocked tray "unpolished": the gun touches the border, the gold loses detail; "coins could maybe be replaced by bits?").** Both reward rows show bits (the game's money, the mint `bit` sprite), not coins: two in Champion's slot, one in the tray. Champion's heart is redrawn symmetrical and its crowns are three 3 px crowns centred in the slot. The tray is three 5 x 5 cells 1 px apart and 1 px off its edge, and it is in `KitStates.KEYS`: the overclock leaves its dark face and its prizes' colours alone (the generic overclock now skips KEYS as the hot remap did; Booster's F key cap keeps its ink too). test_m91 checks the margins and the tray's face; test_m74d re-pinned again.
 
+- **M91.2 (owner: "ok perfect, can you do other modules now?").** The other twelve, same rule (one part a state, in a place that existed; no rule changed). All are in `KitStates.BY_LEVEL` (every module but Shop, which has its own).
+  - Auto-fire: the prototype's belt has 3 rounds of 4 (75% rate); overclocked a second small gold scope (the holstered gun).
+  - Time-reload: an orange mark under each round a perfect reload makes hot (two on the prototype, all six at 1.0); overclocked the rounds are full width (BIG) and the marks gold.
+  - Grapple: from 1.0 stun stars over the target; overclocked a second target on a gold dashed link. Idle, the targets are ghosts.
+  - Slow motion: from 1.0 pause bars instead of the slow arrows (time stops); overclocked a skull and a gold chevron (a kill gives meter back).
+  - Anticipation: the three lamps are its three powers: "!" (blinks on a tell), a door from 1.0, an hourglass overclocked.
+  - Flask: overclocked a gold shield beside the shield bar (a socket before). The second potion was already by state.
+  - Crates: one count pip on the prototype, three and the buff's socket from 1.0; overclocked orange rays beside the crate.
+  - Swarm: under the extras' counter, two bits from 1.0 (double pay), an orange burst overclocked.
+  - Timer: from 1.0 a four-dash streak ladder under the seconds (`streak` now in its widget state); overclocked the first half of the par's ticks are framed in gold.
+  - Fusion: chevrons along the result slot (one: rank 1; three from 1.0: the higher rank); overclocked two gold studs (both mechanics).
+  - Path: with no hand yet the fork shows the state's card count (2, then 3); the reroll key was already overclocked-only.
+  - Mutation: overclocked, the way to the next core in the glass's corner (`core`, `core_every` now in its widget state).
+  - Full GUT 2450/2453, no script error: test_m74d's 1.0 pixel digest re-pinned (5/5 after); the other two are the stale stage digests. `.check/m91/sheet2..4_x4.png` looked at: the streak pips first sat beside the seconds and read as a colon (moved under them); Flask's shield and Swarm's burst redrawn once.
+  - Not built: the two rule ideas (Auto-fire 1.0 +2 tiles of range; Fusion overclocked = the higher rank +1): shown on the mockup, not approved.
+
 **Deviations.** The batch's three modules are my pick (the simplest: reward rows and charges). Champion's stars and Locked room's counter and chest went, to keep the amount to read the same.
 
 **Numbers.** test_m91 3/3, test_m75b 18, test_m90 9. Full GUT 2448/2451 (no script error): test_m74d's 1.0 widget pixel digest moved as intended and was re-pinned (5/5 after); the other two are the stale stage digests of 6.136. Hash gates and `check.ps1` not run (owner rule; presentation only).
