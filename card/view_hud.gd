@@ -40,6 +40,24 @@ var _map_key := ""
 var map_ripped := false               ## M81b: ROOT tore the minimap into the arena (not drawn)
 var _map: Texture2D
 var _tick := -1
+## M92: the minimap goes see-through while something plays behind it. The game says so every
+## frame (`map_covered`); the alpha moves toward MAP_DIM or 1 over MAP_FADE real seconds.
+const MAP_DIM := 0.35
+const MAP_FADE := 0.12
+const MAP_PAD := 6.0                  ## art px around the map that count as "behind it" (a sprite's half)
+var map_covered := false
+var map_alpha := 1.0
+var _fade_msec := -1
+## M92: a heart was just lost: it flashes white and shakes, then lies empty (LOSS_MS in all).
+const LOSS_MS := 420
+const LOSS_FLASH_MS := 90
+var _hearts_seen := -1
+var _lost_at := -100000
+var _lost_from := 0                   ## the first lost heart's index
+var _lost_n := 0
+## M92: the status bar mockup stands in for the hearts, the bits box and the key slot (only the
+## preview tool sets it; the game never does).
+var status_hidden := false
 
 
 func _ready() -> void:
@@ -129,12 +147,54 @@ func map_origin() -> Vector2i:
 	return Vector2i(view_w - MAP_MARGIN.x - sz.x, MAP_MARGIN.y)
 
 
+## M92: the minimap's box in this node's art px, grown by MAP_PAD: what is "behind the map".
+func map_rect() -> Rect2:
+	var grid := stage.grid if stage != null else Stage.GRID
+	return Rect2(Vector2(map_origin()), Vector2(KitProps.minimap_size(grid.x, grid.y))).grow(MAP_PAD)
+
+
+## M92: moves the map's alpha by `real` seconds toward what `map_covered` asks. True if it moved.
+func fade_map(real: float) -> bool:
+	var want := MAP_DIM if map_covered else 1.0
+	if is_equal_approx(map_alpha, want):
+		return false
+	map_alpha = move_toward(map_alpha, want, real * (1.0 - MAP_DIM) / MAP_FADE)
+	return true
+
+
+## M92: hearts went from `was` to `have`: the lost ones flash and shake.
+func lose_hearts(was: int, have: int) -> void:
+	_lost_from = maxi(0, have)
+	_lost_n = was - _lost_from
+	_lost_at = Time.get_ticks_msec()
+
+
+## M92: heart `i`'s loss animation at `now`: [dx, dy, white] (art px; white: its flash frame), or
+## [] when it is not being lost. reduce_flashing: no flash and no shake.
+func heart_loss(i: int, now: int) -> Array:
+	var age := now - _lost_at
+	if i < _lost_from or i >= _lost_from + _lost_n or age < 0 or age >= LOSS_MS or SaveGame.reduce_flashing():
+		return []
+	# A damped shake on a fixed pattern (no RNG): 2 px, then 1, then still.
+	var amp := 2 if age < 140 else (1 if age < 300 else 0)
+	var step := age / 35
+	var dx: int = [1, -1, 1, -1][step % 4] * amp
+	var dy: int = [0, 1, -1, 0][step % 4] * (amp / 2)
+	return [dx, dy, age < LOSS_FLASH_MS]
+
+
 func _process(_delta: float) -> void:
 	var t := int(RunState.real_time() * 8.0)
 	var now := Time.get_ticks_msec()
+	var moved := _fade_msec >= 0 and fade_map(mini(now - _fade_msec, 50) / 1000.0)
+	_fade_msec = now
+	var have := hearts()
+	if _hearts_seen >= 0 and have < _hearts_seen:
+		lose_hearts(_hearts_seen, have)
+	_hearts_seen = have
 	if boss_frac >= 0.0 and boss_frac < _boss_shown - 0.0005:
 		_boss_hit_at = now
-	if t != _tick or absf(boss_frac - _boss_shown) > 0.0005 or now - _key_pop < 300 or now - _refill_at < 2200 or now - _boss_hit_at < 120:
+	if moved or now - _lost_at < LOSS_MS + 60 or t != _tick or absf(boss_frac - _boss_shown) > 0.0005 or now - _key_pop < 300 or now - _refill_at < 2200 or now - _boss_hit_at < 120:
 		_tick = t
 		_boss_shown = boss_frac
 		queue_redraw()
@@ -146,8 +206,20 @@ func _draw() -> void:
 	var have := hearts_drawn()
 	var now := Time.get_ticks_msec()
 	var calm := SaveGame.reduce_flashing()
+	if status_hidden:
+		_draw_rest(calm, now)
+		return
 	for i in hearts_max():
 		var fresh := not calm and i >= _refill_from and i == have - 1 and now - _refill_at < 2000 and (now - _refill_at) % 110 < 70
+		var loss := heart_loss(i, now)
+		if not loss.is_empty():
+			# M92: the lost heart: a white frame, then the empty socket, shaking to rest.
+			var shake := Vector2(int(loss[0]), int(loss[1]))
+			if bool(loss[2]):
+				draw_texture(KitArt.tex("heart", 0, true), Vector2(HEARTS_AT.x + i * 11 - 1, HEARTS_AT.y - 1) + shake)
+			else:
+				draw_texture(empty, Vector2(HEARTS_AT.x + i * 11, HEARTS_AT.y) + shake)
+			continue
 		draw_texture(full if i < have else empty, Vector2(HEARTS_AT.x + i * 11 - (1 if i < have else 0), HEARTS_AT.y - (1 if i < have else 0) - (2 if fresh else 0)))
 	var bx := HEARTS_AT.x + hearts_max() * 11 + 4
 	draw_texture(KitArt.tex_of("bits|%d" % bits, func() -> KitBuf: return KitProps.bits_box(bits)), Vector2(bx, HEARTS_AT.y - 1))
@@ -165,6 +237,11 @@ func _draw() -> void:
 	if not calm and now - _key_pop < 300:
 		var gf := mini(2, int((now - _key_pop) / 100.0))
 		draw_texture(KitArt.tex("fx_glint", gf), Vector2(key_at()) + Vector2(12, -2))
+	_draw_rest(calm, now)
+
+
+## The buffs, the boss's bar and the minimap (everything but the hearts, the bits and the keys).
+func _draw_rest(calm: bool, now: int) -> void:
 	if not buffs.is_empty():
 		# M77b: one dark plate under the buffs, as the bits count has (M77d review: now on the
 		# hearts row, in line with the bits box and the key slot).
@@ -202,10 +279,10 @@ func _draw() -> void:
 		_map = KitProps.minimap(stage.grid.x, stage.grid.y, cells, kinds, stage.links, current, stage.visited(), stage.stage_no, seen,
 				[gate[0], stage.boss] if gate.size() == 2 else [], stage.boss_open, key, grav).texture()
 	var at := Vector2(map_origin())
-	draw_texture(_map, at)
+	draw_texture(_map, at, Color(1, 1, 1, map_alpha))   # M92: see-through while something plays behind it
 	if _tick % 4 >= 2:   # the current room's ring blinks gold / white
 		var p := Vector2(KitProps.minimap_cell(stage.rooms[current].cell)) + at
-		draw_rect(Rect2(p - Vector2.ONE, Vector2(KitProps.MAP_CW + 2, KitProps.MAP_CH + 2)), Color.WHITE, false, 1.0)
+		draw_rect(Rect2(p - Vector2.ONE, Vector2(KitProps.MAP_CW + 2, KitProps.MAP_CH + 2)), Color(1, 1, 1, map_alpha), false, 1.0)
 
 
 ## M74f: one Crates buff under the hearts: its icon and a bar of its time left (mint; red and

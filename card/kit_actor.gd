@@ -8,6 +8,10 @@ extends Node2D
 const PX := 3.0
 const HIT_TIME := 0.25      ## the player's hit frame
 const FLASH_TIME := 0.09    ## an enemy's white hit frame
+const HURT_FLASH := 0.1     ## M92: the player's white hit frame
+const BLINK_STEP := 80      ## M92: msec per blink half while the hit's invulnerability runs
+const BLINK_DIM := 0.35     ## M92: the dim half's alpha (reduce_flashing: a steady CALM_DIM)
+const CALM_DIM := 0.6
 const FACING: Array[String] = ["worm", "trojan", "spy"]
 
 var look := "beetle"
@@ -65,6 +69,7 @@ var _ring_tag := ""
 var _ring_at := -1000
 var _flash := 0.0
 var _hit := 0.0
+var _blink_from := -100000   ## M92: msec the last hit landed (the blink's clock)
 var _flip := false
 var _frame := 0
 var _shadow: Node2D
@@ -88,6 +93,10 @@ func _on_damaged(target: Node, _info: RefCounted) -> void:
 		return
 	if mode == &"player":
 		_hit = HIT_TIME
+		# M92: the player's white hit frame too, then the blink while the hit's invulnerability runs.
+		if not SaveGame.reduce_flashing():
+			_flash = HURT_FLASH
+		_blink_from = Time.get_ticks_msec()
 	elif not SaveGame.reduce_flashing():
 		_flash = FLASH_TIME
 
@@ -184,6 +193,20 @@ func _size() -> Vector2i:
 	return Vector2i(9, 9) if look == "xp" else KitArt.size(look)
 
 
+## M92: the player's alpha at `now` (msec): 1, or the blink while a hit's invulnerability runs
+## (Health.is_invulnerable; a grant with no hit, the dash's, does not blink). reduce_flashing: a
+## steady dim, no blink.
+func hurt_alpha(now: int) -> float:
+	if mode != &"player" or now - _blink_from > 3000:
+		return 1.0
+	var h := Component.find(get_parent(), Health) as Health
+	if h == null or not h.is_invulnerable() or _flash > 0.0:
+		return 1.0
+	if SaveGame.reduce_flashing():
+		return CALM_DIM
+	return BLINK_DIM if ((now - _blink_from) / BLINK_STEP) % 2 == 1 else 1.0
+
+
 ## The frame to draw: the kit's, a Level-up gem, or the frame gilded.
 func _tex() -> Texture2D:
 	if look == "xp":
@@ -244,7 +267,7 @@ func _draw() -> void:
 	if glitch > 0.0:
 		_draw_torn(tex, at)
 	else:
-		draw_texture_rect(tex, Rect2(at, size), false)
+		draw_texture_rect(tex, Rect2(at, size), false, Color(1, 1, 1, hurt_alpha(Time.get_ticks_msec())))
 	if armed and not KitGuns.behind(gun_index()):
 		_draw_gun()
 	var top := at.y

@@ -142,6 +142,15 @@ var sound: Sound                       ## M72
 var ears: CardSound
 var dropped: Array[Dictionary] = []
 var slow_veil: SlowVeil
+## M92 (readability pass): the hit's screen effects, the one combo banner, and the hit-stop: the
+## world nearly stops for `Tuning.card_hurt_stop_frames` drawn frames after a hit (counted in
+## frames, not msec, so a fixed-fps run replays; never under reduce_flashing).
+const HURT_STOP := &"card_hurt"
+const COMBO_BANNER_Y := 34             ## art px from the room's top to the combo banner (under the rule banner)
+var hurt_fx: HurtFx
+var combo_banner: ComboBanner
+var _hurt_frames := 0
+var secrets_said := {}                 ## the secret combos this run has called out
 var _drop_views: Array[ChipDrop] = []
 var _offer_keep := {}
 var _pick_held := -1                   ## the pack card waiting for its slot
@@ -563,6 +572,16 @@ func _build(seed_n: int, tut := false) -> void:
 	slow_veil.world_px = WORLD_PX
 	_ui.add_child(slow_veil)
 	world.add_child(slow_veil.make_tint(Vector2(room_px) * WORLD_PX))
+	# M92: the hit's vignette and chromatic pulse over the room, the combo banner at its top.
+	hurt_fx = HurtFx.new()
+	hurt_fx.name = "HurtFx"
+	hurt_fx.view = Rect2(Vector2(room_at), Vector2(room_px))
+	_ui.add_child(hurt_fx.make_pulse())
+	_ui.add_child(hurt_fx)
+	combo_banner = ComboBanner.new()
+	combo_banner.name = "ComboBanner"
+	combo_banner.position = Vector2(room_at.x + room_px.x / 2, room_at.y + COMBO_BANNER_Y)
+	_ui.add_child(combo_banner)
 	panels.cancelled.connect(close_swap)
 	_ui.add_child(panels)
 	# M74b: the terminal is a room in the world (under the player); its overlay (the chip the
@@ -625,6 +644,8 @@ func _layout() -> void:
 	var zoom := k / WORLD_PX
 	camera.zoom = Vector2(zoom, zoom)
 	camera.position = -Vector2(origin + room_at * k) / zoom
+	if hurt_fx != null:
+		hurt_fx.k = k   # M92: the pulse splits by whole art px
 	_bars.queue_redraw()
 
 
@@ -925,7 +946,35 @@ func _process(delta: float) -> void:
 	if (not held.is_empty() or not offer_held.is_empty()) and not can_rearrange():
 		cancel_held()   # M78a: an enemy appeared (or a panel opened): the layout stays as it was
 	update_hover()
-	camera.offset = Vector2(0, WORLD_PX) if Time.get_ticks_msec() < _kick_until else Vector2.ZERO
+	hud.map_covered = map_covered()
+	_tick_hurt_stop()
+	camera.offset = (Vector2(0, WORLD_PX) if Time.get_ticks_msec() < _kick_until else Vector2.ZERO) \
+			+ hurt_fx.shake(Time.get_ticks_msec()) * WORLD_PX
+
+
+## M92: something plays behind the minimap: the player, an enemy or a pickup stands inside its
+## box (ViewHud.map_rect, a sprite's half around the map). The HUD fades the map while it is so.
+func map_covered() -> bool:
+	if hud == null or stage == null or hud.map_ripped:
+		return false
+	# The HUD's art px: the room's, BAR_MIN lower (the HUD starts on the case bar).
+	var box := hud.map_rect()
+	box.position -= Vector2(room_at) - hud.position
+	for group: StringName in [&"player", &"enemy", &"pickup"]:
+		for e in get_tree().get_nodes_in_group(group):
+			if e is Node2D and box.has_point((e as Node2D).global_position / WORLD_PX):
+				return true
+	return is_instance_valid(player) and box.has_point(player.global_position / WORLD_PX)
+
+
+## M92: the hit-stop's frames run out, then time is given back.
+func _tick_hurt_stop() -> void:
+	if _hurt_frames <= 0:
+		return
+	_hurt_frames -= 1
+	if _hurt_frames == 0 or ended != &"":
+		_hurt_frames = 0
+		RunState.clear_time_factor(HURT_STOP)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1504,6 +1553,7 @@ func _on_seated(index: int, id: String) -> void:
 	if not tower.reinstalling(index):
 		installs += 1   # M78a.1: a swap's landing seats too (its kick, hop and ring), but installs nothing
 	perch.on_installed()
+	call_out_secrets()
 	var fresh := _slow_ids.has(id)
 	_slow_ids.erase(id)
 	if SaveGame.reduce_flashing():
@@ -3599,6 +3649,15 @@ func _on_player_hit(info: RefCounted) -> void:
 	if info is DamageInfo:
 		last_hit = String((info as DamageInfo).kind)   # M87: the log's cause of death
 	perch.on_hit()
+	# M92: the hit reads on the screen: the vignette from its side, the pulse, the shake (HurtFx,
+	# the camera) and a few frames of hit-stop. The heart's flash is the HUD's, the blink the kit's.
+	var toward := Vector2.ZERO
+	if info is DamageInfo and is_instance_valid(player) and (info as DamageInfo).pos != Vector2.ZERO:
+		toward = (info as DamageInfo).pos - player.global_position
+	hurt_fx.hit(toward)
+	if not SaveGame.reduce_flashing() and Tuning.card_hurt_stop_frames > 0 and ended == &"":
+		_hurt_frames = Tuning.card_hurt_stop_frames
+		RunState.set_time_factor(HURT_STOP, Tuning.card_hurt_stop)
 
 
 func _on_player_died() -> void:
@@ -3991,6 +4050,20 @@ var combos_said := {}
 var snap_lines := 0
 
 
+## M92: the secret combos (CardCombos.TABLE's card-wide pairs; the runs come with their snap) on
+## the card that this run has not called out yet go to the combo banner, once each per run. The
+## biggest first; a snap that follows hangs under it.
+func call_out_secrets() -> Array[String]:
+	var said: Array[String] = []
+	for n: String in CardCombos.formed(card.ids()):
+		if secrets_said.has(n) or CardCombos.members(n).size() != 2:
+			continue
+		secrets_said[n] = true
+		combo_banner.secret(n)
+		said.append(n)
+	return said
+
+
 func _on_snapped(g: int) -> void:
 	var a := g
 	var b := g
@@ -4008,6 +4081,13 @@ func _on_snapped(g: int) -> void:
 			combos_said[n] = true
 	if fresh == "":
 		return
+	# M92: the snap's callout goes through the combo banner: a run is a SECRET COMBO of its own, a
+	# boost hangs under the secret combo it came with (or shows its small plate alone).
+	if CardCombos.boost_row(fresh).is_empty():
+		secrets_said[fresh] = true
+		combo_banner.secret(fresh)
+	else:
+		combo_banner.snap(fresh)
 	var full := CardCombos.members(fresh).size() >= KitTower.UNITS
 	perch.say((SNAP_LINE_FULL if full else SNAP_LINES[snap_lines % SNAP_LINES.size()]) % fresh, KitArt.BLOB_HAPPY)
 	snap_lines += 1
