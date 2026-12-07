@@ -153,7 +153,7 @@ func test_the_game_calls_a_secret_combo_out_once_and_routes_the_snap_to_it() -> 
 	assert_true(game.call_out_secrets().is_empty(), "one module: no combo")
 	assert_true(game.card.slot_in("auto_fire", 1))
 	assert_eq(game.call_out_secrets(), [CardCombos.FISHING_BOT] as Array[String])
-	assert_true(game.call_out_secrets().is_empty(), "once a run")
+	assert_true(game.call_out_secrets().is_empty(), "once while it stays on the card")
 	assert_true(game.combo_banner.is_secret())
 	# The pair's teeth bite: the snap's callout lands on the same banner.
 	var tag := CardCombos.boost_of("grapple", "auto_fire")
@@ -166,6 +166,15 @@ func test_the_game_calls_a_secret_combo_out_once_and_routes_the_snap_to_it() -> 
 	assert_eq(game.combo_banner.queue.size(), 1, "still one banner")
 	assert_eq(String(game.combo_banner.showing()["secret"]), CardCombos.FISHING_BOT)
 	assert_eq(String(game.combo_banner.showing()["snap"]), tag)
+	# M92.3: lost, then regained: the banner shows it again.
+	game.combo_banner.clear()
+	assert_eq(game.card.eject(1), "auto_fire")
+	assert_true(game.call_out_secrets().is_empty(), "lost: nothing to show")
+	assert_false(game.combos_shown.has(CardCombos.FISHING_BOT), "and it is forgotten")
+	assert_false(game.combos_shown.has(tag))
+	assert_true(game.card.slot_in("auto_fire", 1))
+	assert_eq(game.call_out_secrets(), [CardCombos.FISHING_BOT] as Array[String], "regained: called out again")
+	assert_true(game.combo_banner.is_secret())
 
 
 # --- 3. the hit -------------------------------------------------------------------------------

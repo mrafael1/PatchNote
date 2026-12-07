@@ -88,8 +88,6 @@ func _install() -> void:
 	if card.free_slot() < 0:
 		for i in card.size():
 			card.eject(i)
-		_game.secrets_said.clear()
-		_game.combos_said.clear()
 		_next = 0
 		return
 	card.slot_in(String(MODULES[_next % MODULES.size()]), -1, 0)

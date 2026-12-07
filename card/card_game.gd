@@ -152,7 +152,10 @@ var hurt_fx: HurtFx
 var combo_banner: ComboBanner
 var boot_fx: BootFx                    ## M92.2: the install's screen boot (owner: "install effect was perfect")
 var _hurt_frames := 0
-var secrets_said := {}                 ## the secret combos this run has called out
+## M92.3 (owner 2026-12-07): the combos and snaps on the card that the banner has shown. One that
+## is lost (a module out, a pair pulled apart) leaves this set, so regaining it shows it again.
+var combos_shown := {}
+var _shown_ids: Array[String] = []     ## the card's ids when the set was last pruned
 var _drop_views: Array[ChipDrop] = []
 var _offer_keep := {}
 var _pick_held := -1                   ## the pack card waiting for its slot
@@ -956,6 +959,7 @@ func _process(delta: float) -> void:
 		cancel_held()   # M78a: an enemy appeared (or a panel opened): the layout stays as it was
 	update_hover()
 	hud.map_covered = map_covered()
+	_forget_lost_combos()
 	_tick_hurt_stop()
 	camera.offset = (Vector2(0, WORLD_PX) if Time.get_ticks_msec() < _kick_until else Vector2.ZERO) \
 			+ hurt_fx.shake(Time.get_ticks_msec()) * WORLD_PX
@@ -4061,15 +4065,36 @@ var combos_said := {}
 var snap_lines := 0
 
 
+## M92.3: the card changed: a combo or a snap that is no longer on it is forgotten, so the banner
+## shows it again when it comes back.
+func _forget_lost_combos() -> void:
+	var ids := card.ids()
+	if ids == _shown_ids:
+		return
+	_shown_ids = ids.duplicate()
+	if combos_shown.is_empty():
+		return
+	var on := {}
+	for n: String in CardCombos.formed(ids):
+		on[n] = true
+	for names: Array in CardCombos.gap_names(ids):
+		for n: String in names:
+			on[n] = true
+	for n: String in combos_shown.keys():
+		if not on.has(n):
+			combos_shown.erase(n)
+
+
 ## M92: the secret combos (CardCombos.TABLE's card-wide pairs; the runs come with their snap) on
-## the card that this run has not called out yet go to the combo banner, once each per run. The
-## biggest first; a snap that follows hangs under it.
+## the card that the banner has not shown since they formed go to it (M92.3: again after a combo
+## was lost and regained). A snap that follows hangs under it.
 func call_out_secrets() -> Array[String]:
+	_forget_lost_combos()
 	var said: Array[String] = []
 	for n: String in CardCombos.formed(card.ids()):
-		if secrets_said.has(n) or CardCombos.members(n).size() != 2:
+		if combos_shown.has(n) or CardCombos.members(n).size() != 2:
 			continue
-		secrets_said[n] = true
+		combos_shown[n] = true
 		combo_banner.secret(n)
 		said.append(n)
 	return said
@@ -4090,15 +4115,24 @@ func _on_snapped(g: int) -> void:
 	for q in range(a, b + 1):
 		for n: String in tower.gap_names(q):
 			combos_said[n] = true
+	# M92: the snap's callout goes through the combo banner: a run is a SECRET COMBO of its own, a
+	# boost hangs under the secret combo it came with (or shows its strip alone). M92.3: the banner
+	# shows a snap again when it was lost and regained (the mascot's line stays once a run).
+	_forget_lost_combos()
+	var show := ""
+	for q in range(a, b + 1):
+		for n: String in tower.gap_names(q):
+			if not combos_shown.has(n) and (show == "" or CardCombos.members(n).size() > CardCombos.members(show).size()):
+				show = n
+	for q in range(a, b + 1):
+		for n: String in tower.gap_names(q):
+			combos_shown[n] = true
+	if show != "" and CardCombos.boost_row(show).is_empty():
+		combo_banner.secret(show)
+	elif show != "":
+		combo_banner.snap(show)
 	if fresh == "":
 		return
-	# M92: the snap's callout goes through the combo banner: a run is a SECRET COMBO of its own, a
-	# boost hangs under the secret combo it came with (or shows its small plate alone).
-	if CardCombos.boost_row(fresh).is_empty():
-		secrets_said[fresh] = true
-		combo_banner.secret(fresh)
-	else:
-		combo_banner.snap(fresh)
 	var full := CardCombos.members(fresh).size() >= KitTower.UNITS
 	perch.say((SNAP_LINE_FULL if full else SNAP_LINES[snap_lines % SNAP_LINES.size()]) % fresh, KitArt.BLOB_HAPPY)
 	snap_lines += 1
