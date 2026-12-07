@@ -9,7 +9,7 @@ extends SceneTree
 ##
 ## Keys (interactive):
 ##   F1  install a module (the slot's own pop + the BOOT mockup on the whole screen)
-##   F2  SECRET COMBO alone            F3  SNAP alone
+##   F2  SECRET COMBO alone            F3  SNAP alone          F9  three snaps together
 ##   F4  SECRET COMBO + SNAP together (one banner, the snap as its tab)
 ##   F5  take a hit (from the left, then the right, ...)      F6  heal
 ##   F7  +5 bits                       F8  +1 key (of 2, then back to 0)
@@ -76,7 +76,7 @@ func _start() -> void:
 		var layer := CanvasLayer.new()
 		layer.layer = 50
 		_legend = Label.new()
-		_legend.text = "M92 preview   F1 install+boot   F2 secret combo   F3 snap   F4 combo+snap   F5 hit   F6 heal   F7 +bits   F8 +key   F10 reduce flashing   Esc quit"
+		_legend.text = "M92 preview   F1 install+boot   F2 secret combo   F3 snap   F4 combo+snap   F5 hit   F6 heal   F7 +bits   F8 +key   F9 three snaps   F10 reduce flashing   Esc quit"
 		_legend.add_theme_font_size_override(&"font_size", 13)
 		_legend.position = Vector2(8, root.size.y - 24)
 		layer.add_child(_legend)
@@ -128,6 +128,10 @@ func _keys() -> void:
 		_banner("PARRY BLINK", "")
 	if _pressed(KEY_F3):
 		_banner("", "OVERVOLT")
+	if _pressed(KEY_F9):   # M92.4: three snaps made together: one banner, one under another
+		_banner("", "OVERVOLT")
+		_game.combo_banner.snap("AUTO FIRE ++")
+		_game.combo_banner.snap("QUICK MAG")
 	if _pressed(KEY_F4):
 		_banner("FISHING BOT", _pair_snap())
 	if _pressed(KEY_F5):
@@ -214,6 +218,15 @@ func _capture() -> void:
 	_banner("", "OVERVOLT")
 	await _real(0.8)
 	await _shot("combo_1_snap", banner, 4)
+	_banner("", "OVERVOLT")
+	_game.combo_banner.snap("AUTO FIRE ++")
+	_game.combo_banner.snap("QUICK MAG")
+	await _real(0.8)
+	await _shot("combo_4_three_snaps", banner, 4)
+	_banner("FISHING BOT", _pair_snap())
+	_game.combo_banner.snap("LOCK-ON")
+	await _real(0.9)
+	await _shot("combo_5_secret_two_snaps", banner, 4)
 	_banner("FISHING BOT", _pair_snap())
 	await _real(0.24)
 	await _shot("combo_2_both_landing", banner, 4)

@@ -126,6 +126,32 @@ func test_a_secret_combo_just_after_a_lone_snap_takes_it_as_its_tab() -> void:
 	assert_eq(String(b.showing()["snap"]), "OVERVOLT")
 
 
+func test_snaps_made_together_show_together_one_under_another() -> void:
+	var b := ComboBanner.new()
+	autofree(b)
+	b.snap("OVERVOLT")
+	b.snap("AUTO FIRE ++")
+	b.advance(ComboBanner.STACK / 2.0)
+	b.snap("QUICK MAG")
+	b.snap("OVERVOLT")
+	assert_eq(b.queue.size(), 1, "one banner")
+	var tags: Array = ComboBanner.strips(b.showing()).map(func(st: Array) -> String: return String(st[0]))
+	assert_eq(tags, ["OVERVOLT", "AUTO FIRE ++", "QUICK MAG"], "three strips, top to bottom, none twice")
+	assert_gt(b.life(), ComboBanner.SNAP_LIFE, "held long enough for the late one")
+	# Long after: a new snap is a new banner.
+	b.advance(ComboBanner.STACK + 0.1)
+	b.snap("HAIR TRIGGER")
+	assert_eq(b.queue.size(), 2)
+	# Under a secret combo too: the second snap stacks under the tab.
+	var c := ComboBanner.new()
+	autofree(c)
+	c.secret(CardCombos.FISHING_BOT)
+	c.snap("REEL-IN")
+	c.snap("LOCK-ON")
+	assert_eq(c.queue.size(), 1)
+	assert_eq(ComboBanner.strips(c.showing()).size(), 2)
+
+
 func test_banners_wait_their_turn_and_go() -> void:
 	var b := ComboBanner.new()
 	autofree(b)

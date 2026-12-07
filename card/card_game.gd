@@ -4119,18 +4119,20 @@ func _on_snapped(g: int) -> void:
 	# boost hangs under the secret combo it came with (or shows its strip alone). M92.3: the banner
 	# shows a snap again when it was lost and regained (the mascot's line stays once a run).
 	_forget_lost_combos()
-	var show := ""
+	# M92.4: every new snap of the block goes to the banner (they stack under one another); the
+	# runs first, so the snaps hang under their plate.
+	var show: Array[String] = []
 	for q in range(a, b + 1):
 		for n: String in tower.gap_names(q):
-			if not combos_shown.has(n) and (show == "" or CardCombos.members(n).size() > CardCombos.members(show).size()):
-				show = n
-	for q in range(a, b + 1):
-		for n: String in tower.gap_names(q):
-			combos_shown[n] = true
-	if show != "" and CardCombos.boost_row(show).is_empty():
-		combo_banner.secret(show)
-	elif show != "":
-		combo_banner.snap(show)
+			if not combos_shown.has(n):
+				combos_shown[n] = true
+				show.append(n)
+	for n in show:
+		if CardCombos.boost_row(n).is_empty():
+			combo_banner.secret(n)
+	for n in show:
+		if not CardCombos.boost_row(n).is_empty():
+			combo_banner.snap(n)
 	if fresh == "":
 		return
 	var full := CardCombos.members(fresh).size() >= KitTower.UNITS

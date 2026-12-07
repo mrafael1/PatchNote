@@ -20,6 +20,8 @@ const FLASH := 0.07          ## the plate's white frame as it lands
 const SWEEP := 0.45          ## the glint crossing the plate, after the flash
 const SUB_IN := 0.16         ## the tab sliding out from under the plate
 const SUB_HOLD := 1.4        ## a tab that came late still shows this long
+const STACK := 1.2           ## M92.4: a snap this soon after the last one joins the banner, under it
+const PITCH := 13            ## M92.4: art px from one stacked strip to the next
 const MERGE := 0.9           ## a combo arriving this soon after a lone snap takes it as its tab
 
 ## What shows now and what waits: {secret, src, snap, readout, snap_src, sub_at} (secret "": a
@@ -50,16 +52,31 @@ func life() -> float:
 		return 0.0
 	var e: Dictionary = queue[0]
 	if String(e["secret"]) == "":
-		return SNAP_LIFE
+		return maxf(SNAP_LIFE, _last_at(e) + SUB_HOLD)
 	# A tab that came late is held long enough to be read.
-	return maxf(LIFE, float(e["sub_at"]) + SUB_HOLD) if String(e["snap"]) != "" else LIFE
+	return maxf(LIFE, _last_at(e) + SUB_HOLD) if String(e["snap"]) != "" else LIFE
+
+
+## The banner's age when entry `e`'s newest strip came.
+static func _last_at(e: Dictionary) -> float:
+	var more: Array = e["more"]
+	return float((more[more.size() - 1] as Array)[3]) if not more.is_empty() else float(e["sub_at"])
+
+
+## M92.4: every snap of entry `e`, top to bottom: [[tag, readout, src, at], ...].
+static func strips(e: Dictionary) -> Array:
+	if e.is_empty() or String(e["snap"]) == "":
+		return []
+	var out: Array = [[String(e["snap"]), String(e["readout"]), String(e["snap_src"]), float(e["sub_at"])]]
+	out.append_array(e["more"] as Array)
+	return out
 
 
 static func _entry(secret_name: String, snap_tag: String) -> Dictionary:
 	var row := CardCombos.boost_row(snap_tag)
 	return {"secret": secret_name, "src": CardCombos.source(secret_name) if secret_name != "" else "",
 		"snap": snap_tag, "readout": String(row[4]) if row.size() > 4 else "",
-		"snap_src": CardCombos.source(snap_tag) if snap_tag != "" else "", "sub_at": 0.0}
+		"snap_src": CardCombos.source(snap_tag) if snap_tag != "" else "", "sub_at": 0.0, "more": []}
 
 
 ## A secret combo formed. It takes the lone snap on screen as its tab if that one just came;
@@ -70,7 +87,9 @@ func secret(name: String) -> void:
 			return
 	if queue.size() == 1 and String(queue[0]["secret"]) == "" and age < MERGE:
 		var tag := String(queue[0]["snap"])
+		var more: Array = queue[0]["more"]
 		queue[0] = _entry(name, tag)
+		queue[0]["more"] = more
 		age = 0.0
 	else:
 		queue.append(_entry(name, ""))
@@ -78,17 +97,27 @@ func secret(name: String) -> void:
 
 
 ## A snap bit. It hangs under the newest SECRET COMBO plate that has no tab yet; without one it
-## is a small banner of its own.
+## is a strip of its own. M92.4 (owner 2026-12-07): snaps made together show together, one under
+## another: a snap that comes within STACK of the newest banner's last strip joins that banner.
 func snap(tag: String) -> void:
 	for e: Dictionary in queue:
-		if String(e["snap"]) == tag:
-			return
+		for st: Array in strips(e):
+			if String(st[0]) == tag:
+				return
 	for i in range(queue.size() - 1, -1, -1):
 		var e: Dictionary = queue[i]
 		if String(e["secret"]) != "" and String(e["snap"]) == "":
 			var s := _entry(String(e["secret"]), tag)
 			s["sub_at"] = age if i == 0 else 0.0
 			queue[i] = s
+			_wake()
+			return
+	if not queue.is_empty():
+		var at := queue.size() - 1
+		var last: Dictionary = queue[at]
+		if String(last["snap"]) != "" and (at > 0 or age - _last_at(last) < STACK):
+			var one := _entry("", tag)
+			(last["more"] as Array).append([tag, String(one["readout"]), String(one["snap_src"]), age if at == 0 else 0.0])
 			_wake()
 			return
 	queue.append(_entry("", tag))
@@ -151,10 +180,12 @@ func _draw() -> void:
 	var src := String(e["src"])
 	var rd := String(e["readout"])
 	var ssrc := String(e["snap_src"])
+	var more: Array = e["more"]
 	if name == "":
 		var st := KitArt.tex_of("combo_snap|%s|%d" % [tag, int(white)], func() -> KitBuf:
 			var b := KitReadout.combo_sub(tag, rd, ssrc, false)
 			return b.flashed() if white else b)
+		_draw_more(more, dy + PITCH, a)
 		draw_texture(st, Vector2(-roundf(st.get_width() / 2.0), dy), Color(1, 1, 1, a))
 		return
 	var plate := KitArt.tex_of("combo_plate|%s|%d" % [name, int(white)], func() -> KitBuf:
@@ -167,6 +198,8 @@ func _draw() -> void:
 		var out := sub_out()
 		if out > 0.0:
 			var sy := dy + plate.get_height() - 1.0 - roundf((1.0 - out) * (sub.get_height() - 1.0))
+			if out >= 1.0:
+				_draw_more(more, sy + PITCH, a)
 			draw_texture(sub, Vector2(-roundf(sub.get_width() / 2.0), sy), Color(1, 1, 1, a))
 	draw_texture(plate, Vector2(px, dy), Color(1, 1, 1, a))
 	if calm or white:
@@ -184,3 +217,19 @@ func _draw() -> void:
 		var sp := KitArt.tex("fx_glint", k)
 		draw_texture(sp, Vector2(px - 2.0, dy - 3.0))
 		draw_texture(sp, Vector2(px + plate.get_width() - 3.0, dy - 3.0))
+
+
+## M92.4: the snaps that came with the first one, stacked under it from `y` (the last first, so each
+## slides out from under the one above it).
+func _draw_more(more: Array, y: float, a: float) -> void:
+	var calm := SaveGame.reduce_flashing()
+	for i in range(more.size() - 1, -1, -1):
+		var st: Array = more[i]
+		var tag := String(st[0])
+		var rd := String(st[1])
+		var ssrc := String(st[2])
+		var out := 1.0 if calm else clampf((age - float(st[3])) / SUB_IN, 0.0, 1.0)
+		if out <= 0.0:
+			continue
+		var tex := KitArt.tex_of("combo_snap|%s|0" % tag, func() -> KitBuf: return KitReadout.combo_sub(tag, rd, ssrc, false))
+		draw_texture(tex, Vector2(-roundf(tex.get_width() / 2.0), y + i * PITCH - roundf((1.0 - out) * PITCH)), Color(1, 1, 1, a))
