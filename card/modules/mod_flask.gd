@@ -58,6 +58,17 @@ func on_eject() -> void:
 	_shield_look(false)
 
 
+## M89 SAFE ROOM (Flask snapped to Locked room): a room clear counts as a share of a charge's kills.
+func on_room_cleared(_room: StageRoom) -> void:
+	var b := game.card.boost("flask_clear")
+	if b <= 0.0 or charges >= max_charges():
+		return
+	kills += maxi(1, roundi(Tuning.card_flask_kills * b))
+	if kills >= Tuning.card_flask_kills:
+		kills = 0
+		charges += 1
+
+
 func on_kill(_enemy: Node, _info: DamageInfo) -> void:
 	if charges >= max_charges():
 		kills = 0

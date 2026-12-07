@@ -206,6 +206,10 @@ var _sealed: Array[String] = []
 var endless := false
 var luck_draws := 0
 var luck_improved := 0
+## M90 (Lucky Charm): the last luck draw as its own show needs it: "charm" (the module took part),
+## "lost" (the roll it threw away: the worse of its two, or the plain roll its jackpot replaced;
+## null without the module) and "improved". Gold's reel shows both rolls from it (ReelPop.lost).
+var last_luck := {}
 var upgrades := 0
 var last_upgrade := -1
 ## M74e: the boss's upgrade core: {room, spot (world px), lock (msec)} while it lies on the floor
@@ -215,6 +219,10 @@ var gun_fx: GunFx                      ## M77: the Firewall's burning floor, the
 var floor_guns: CardGunFloor           ## M77: guns the elite and the boss dropped
 var _made_fuse := false
 var core_view: CoreDrop
+## M89.2: the teleporter that appears in the boss room after the boss (the way to the armory and the
+## next stage), its view and its spot (world px; INF: not placed this stage).
+var tele_view: Teleporter
+var tele_spot := Vector2.INF
 var cores_taken := 0
 var core_bits := 0
 ## M74e: a test or a tool turns the run's texture pre-warm off (to measure what it saves).
@@ -264,6 +272,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if Settings.window_applies() and not _window_set:
 		_window_set = true
+		Settings.window_owned = true   # M89.5: the boot's deferred Settings.apply() keeps this choice
 		# A real boot: borderless fullscreen, unless a window was asked for. Nothing is saved.
 		if "--windowed" in args:
 			art = ART_MIN
@@ -754,6 +763,7 @@ func _physics_process(delta: float) -> void:
 		for action: StringName in [&"open_pack", &"reload", &"interact", FUSE]:
 			if Input.is_action_just_pressed(action):
 				press(action)
+		apply_boosts()
 		lend_magazines()
 		CardGuns.rail_tick(self, delta * RunState.player_rate())
 		card.each(&"tick", [delta])
@@ -783,6 +793,7 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_pressed(action) and not (action == &"interact" and Engine.get_physics_frames() <= _route_frame + 1):
 			press(action)
 	free_ammo(false)   # M84: a gun that left the armory's hand (dropped on its floor) spends again
+	apply_boosts()
 	lend_magazines()
 	CardGuns.rail_tick(self, delta * RunState.player_rate())
 	assist_shots(delta)
@@ -792,6 +803,7 @@ func _physics_process(delta: float) -> void:
 		_watch_mimic()
 	if core_near():
 		take_core()
+	_tele_tick()
 	if is_instance_valid(station):
 		station.near = station_near()
 	if tutorial != null:
@@ -1232,6 +1244,29 @@ func press(action: StringName) -> void:
 
 ## M71b.1: every weapon of the card run has a magazine and reloads (a weapon with its own keeps
 ## it). Called every tick: a pack can deal a new weapon at any time.
+## M89: what the snapped boosts put on the guns and the player (every tick, after the layout).
+var _kill_bits_frac := 0.0
+
+
+func apply_boosts() -> void:
+	var dmg := card.boost("damage")
+	var forged := card.boost("forged_damage")
+	var rate := card.boost("fire_rate")
+	for w in loadout().slots:
+		if w == null:
+			continue
+		var d := 1.0 + dmg + (forged if not w.card_evo.is_empty() or not w.card_cycle.is_empty() else 0.0)
+		var want := {}
+		if d != 1.0:
+			want[&"damage"] = d
+		if rate > 0.0:
+			want[&"cooldown"] = 1.0 / (1.0 + rate)
+		if w.card_boost != want:
+			w.card_boost = want
+	if is_instance_valid(player):
+		player.set(&"boost_speed", 1.0 + card.boost("move_speed"))
+
+
 func lend_magazines() -> void:
 	for w in loadout().slots:
 		if w.def.magazine <= 0 and w.card_mag <= 0:
@@ -1240,7 +1275,7 @@ func lend_magazines() -> void:
 			w.mag_left = w.magazine()
 			w.card_hold = w.def.id == &"overflow_rail"   # M77: it fires on the trigger's release
 		if w.card_mag > 0:
-			w.card_reload_s = Tuning.card_reload_s * reload_mult   # M73: a room buff (1.0: none)
+			w.card_reload_s = Tuning.card_reload_s * reload_mult * maxf(0.05, 1.0 - card.boost("reload"))   # M73: a room buff (1.0: none); M89 QUICK MAG
 
 
 ## The rounds the card run gives a weapon with no magazine of its own.
@@ -1369,6 +1404,14 @@ func _show_offer(o: Dictionary) -> void:
 	perch.queue_redraw()
 	if o.is_empty():
 		offer_view.show_offer({})
+		return
+	if CardOffers.is_upgrade(o):
+		# M89.1 (owner 2026-12-06, "same item, same effect"): the mascot's upgrade is the boss's core:
+		# it lies in the room and, taken, upgrades a random module (take_core). Choosing which module
+		# is the armory's (paid). The chip offer and its drag no longer happen.
+		offer = {}
+		offer_view.show_offer({})
+		mascot_core(String(o.get("line", CardOffers.UPGRADE_LINE)))
 		return
 	if String(o.get("line", "")) != "":
 		perch.say(String(o["line"]))
@@ -1946,10 +1989,13 @@ func _panel_input(event: InputEvent) -> void:
 
 ## M71c.1: the Gold reel's result over a kill at `world` (a ReelPop): where it flies depends on
 ## what it is. The widget's reel stops on the same symbol when the room's does.
-func reel_pop(world: Vector2, sym: int, label: String) -> ReelPop:
+## M90 (Lucky Charm): `lost` (0..4; -1 none) is the roll the charm threw away: the pop turns two
+## reels at once, strikes that one out and keeps `sym`.
+func reel_pop(world: Vector2, sym: int, label: String, lost := -1) -> ReelPop:
 	var pop := ReelPop.new()
 	pop.at = Vector2(room_at) + (world / WORLD_PX).round()
 	pop.sym = sym
+	pop.lost = lost
 	pop.label = label
 	pop.to = reel_target(sym)
 	_ui.add_child(pop)
@@ -2261,6 +2307,11 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 		per_kill += 1   # M81a: stage 3's bits x1.5, a fixed cycle
 	if enemy.has_meta(CardFoes.SHARE):
 		per_kill = shared_bits(per_kill, float(enemy.get_meta(CardFoes.SHARE)))   # M84: Normal's crowd
+	# M89 CHAOS ENGINE (Mutation snapped to Swarm): a share of each kill's bits, carried.
+	_kill_bits_frac += per_kill * card.boost("kill_bits")
+	var extra := floori(_kill_bits_frac)
+	_kill_bits_frac -= extra
+	per_kill += extra
 	for i in per_kill:
 		var off := Vector2(RunState.loot_rng.randf_range(-22.0, 22.0), RunState.loot_rng.randf_range(-16.0, 16.0))
 		_drop(&"gem", _clamp(at + off, inside))
@@ -2630,6 +2681,9 @@ func open_terminal() -> void:
 	if is_instance_valid(station):
 		station.queue_free()
 	station = null
+	if is_instance_valid(tele_view):
+		tele_view.queue_free()   # M89.2: the teleporter stays in the boss room
+	tele_view = null
 	if mimic_view != null:
 		mimic_view.queue_free()
 		mimic_view = null
@@ -2681,6 +2735,7 @@ func next_stage() -> void:
 	key_room = -1
 	trail = []
 	boss = null
+	tele_spot = Vector2.INF   # M89.2: a new stage, a new boss room
 	boss_dead = false
 	reward = ""
 	reward_taken = false
@@ -2772,14 +2827,18 @@ func luck_roll(rng: RandomNumberGenerator, roll: Callable, score: Callable, jack
 	var got: Variant = roll.call(rng)
 	var lucky := card.module("lucky_7") if card != null else null
 	if lucky == null:
+		last_luck = {"charm": false, "lost": null, "improved": false}
 		return got
 	var best: Variant = got
+	var lost: Variant = got
 	if lucky.state >= CardModule.OVERCLOCKED:
 		best = jackpot
 	else:
 		var second: Variant = roll.call(rng)
 		if float(score.call(second)) > float(score.call(best)):
 			best = second
+		else:
+			lost = second
 		if lucky.state >= CardModule.ONE and dud != null:
 			var tries := 0
 			while best == dud and tries < 16:
@@ -2787,7 +2846,9 @@ func luck_roll(rng: RandomNumberGenerator, roll: Callable, score: Callable, jack
 				tries += 1
 			if best == dud:
 				best = jackpot
-	if float(score.call(best)) > float(score.call(got)):
+	var improved := float(score.call(best)) > float(score.call(got))
+	last_luck = {"charm": true, "lost": lost, "improved": improved}
+	if improved:
 		luck_improved += 1
 		lucky.call(&"on_improved")
 		if at != Vector2.INF:
@@ -2950,6 +3011,54 @@ func drop_core(at: Vector2) -> void:
 	_show_core(at)
 
 
+## M89.2: true while the boss room's teleporter stands: a stage with a boss (not the KEY STAGE, not
+## the tutorial), in the boss room, the boss dead and its death played, the run going on.
+func tele_ready() -> bool:
+	return stage != null and stage.keys_needed == 0 and tutorial == null and current == stage.boss and boss_dead 			and _death_done and ended == &"" and not shipped and not terminal.is_open
+
+
+## M89.2: the teleporter appears once the boss is gone (warping in, the mascot's line); walking onto
+## it opens the armory, as the far door did. No draw on any stream.
+func _tele_tick() -> void:
+	if not tele_ready():
+		if is_instance_valid(tele_view):
+			tele_view.queue_free()
+		tele_view = null
+		return
+	if tele_spot == Vector2.INF:
+		# Where the old far door was (opposite the way in), a little into the room: off the boss's drops.
+		var r := room()
+		var mid := floor_area().get_center()
+		var at := mid
+		if not r.doors.is_empty():
+			var far := String(Stage.OPPOSITE[String(r.doors.keys()[0])])
+			at = StageRoom.door_gap(far).get_center().move_toward(mid, 140.0)
+		tele_spot = free_spot(at)
+	if not is_instance_valid(tele_view):
+		tele_view = Teleporter.new()
+		tele_view.name = "Teleporter"
+		tele_view.position = Vector2(room_at) + (tele_spot / WORLD_PX).round()
+		_ui.add_child(tele_view)
+	if is_instance_valid(player) and player.global_position.distance_to(tele_spot) <= Tuning.card_core_reach:
+		open_terminal()
+
+
+## M89.1: the mascot's upgrade: the boss's core, dropped where its offer would stand, with its
+## line. A core already lying somewhere (a boss's, untaken) is not replaced: this one upgrades a
+## random module at once (the same draw take_core makes).
+func mascot_core(line: String) -> void:
+	perch.say(line, KitArt.BLOB_HAPPY)
+	if not core.is_empty():
+		var bay := upgrade_random()
+		if bay >= 0:
+			upgrade_drops += 1
+		return
+	var t := _offer_tile()
+	var at := StageRoom.tile_center(t.x, t.y)
+	core = {"room": current, "spot": at.round(), "lock": Time.get_ticks_msec() + DROP_LOCK_MS, "mascot": true}
+	_show_core(at + Vector2(0, -60))
+
+
 ## The core's spot (world px) while it lies in the room shown now (INF: none).
 func core_spot() -> Vector2:
 	if core.is_empty() or int(core["room"]) != here():
@@ -3010,6 +3119,8 @@ func take_core() -> int:
 		return -1
 	var roll := RunState.pick_rng.randi_range(0, 9999)
 	var open := card.upgradable()
+	if bool(core.get("mascot", false)) and not open.is_empty():
+		upgrade_drops += 1   # M89.1: the mascot's upgrades used (the run log's count, as the chip's was)
 	core = {}
 	cores_taken += 1
 	var view := core_view
@@ -3339,15 +3450,6 @@ func flask_fx() -> void:
 	var kit := player.get_node_or_null(^"Kit") as KitActor
 	if kit != null:
 		kit.flash_ring("TIME")
-
-
-## M75 Bank (Ranter): the bank paid for a hit: coins burst off the player, the LOOT ring.
-func rant_fx() -> void:
-	perch.say("THE BANK PAYS.", KitArt.BLOB_WORRIED)
-	if SaveGame.reduce_flashing() or not is_instance_valid(player):
-		return
-	KitFx.ring(world, player.global_position + Vector2(0, 10), 9, "mint")
-	KitFx.play(world, "fx_glint", player.global_position + Vector2(0, -40), 12.0)
 
 
 ## Champion: its bounty lands (a glint where it fell, the RISK ring under the player).
@@ -3860,6 +3962,10 @@ func acting() -> bool:
 ## ring, FISHING BOT's throw, CARD COUNTING's hand): its jumper fires from the source's bay.
 func combo_fired(name: String, source: String) -> void:
 	combos_fired += 1
+	# M89: a pair works card-wide; its jumper fires only when the pair snaps (its boost tag).
+	var mem := CardCombos.members(name)
+	if mem.size() == 2 and not CardCombos.snaps(name):
+		name = CardCombos.boost_of(String(mem[0]), String(mem[1]))
 	for f: Array in card.combos():
 		if String(f[0]) != name:
 			continue

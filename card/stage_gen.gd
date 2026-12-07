@@ -255,8 +255,8 @@ static func _assign(stage: Stage, rng: RandomNumberGenerator) -> bool:
 	stage.rooms[boss].kind = StageRoom.BOSS
 	stage.rooms[elite].kind = StageRoom.ELITE
 	stage.rooms[fountain].kind = StageRoom.FOUNTAIN
-	var way_in: String = stage.rooms[boss].doors.keys()[0]
-	stage.rooms[boss].exit_side = Stage.OPPOSITE[way_in]
+	# M89.2 (owner 2026-12-06): no far door to the armory any more: after the boss a teleporter
+	# appears in the room (CardGame._tele_tick). The KEY STAGE and the tutorial keep their exit doors.
 	return true
 
 

@@ -466,6 +466,14 @@ Each is one PR and ends playable. Presentation milestones gate on "no ref change
 | M86 | **Tutorial and start screen** | PLAN 0.18 (owner 2026-12-05/06): a fixed 3-room tutorial taught by Blob (walk and dash, then Grapple through the offer; Auto-fire and the FISHING BOT snap with two lines; a short fight, then the door into the real run, which starts empty), played on PLAY with a brand-new save or from the TUTORIAL button, hold Enter to skip; a very basic start screen (PATCH NOTES, PLAY, TUTORIAL, DIFFICULTY, QUIT) at the first real boot, the difficulty pick moved onto it; `tutorial_done` and `difficulty` patched into the save by CardProfile while the card run's save stays inert (built: 6.127) | new test_m86; test_settings (SPEC key) |
 | M87 | **Friends build, run log, controls and feedback** | PLAN 0.18 (the last of M84-M87): `tools/export_friends.ps1` exports the release build to its own `builds/friends/` (never `builds/windows/`) and boots it on an inert save; F1 / F2 answer in debug builds only; the card run's log (`user://playtest/card_runs.jsonl`, one "card_run" line per run, `Telemetry.CARD_SCHEMA` 1) with the end-of-run feedback inside (FUN 1-5, DIFFICULTY, PLAY AGAIN?, a typed note; SEND or SKIP); CONTROLS and OPEN LOG FOLDER on the start screen; the controls card (read from the input map) once before the first tutorial room; the review pass's fixes (keys never lost at the pickup cap or to Level-up's gem merge, no held-Enter restart, ALT+F4 on the pause screen, the tutorial's move keys by layout) (built: 6.128) | new test_m87; test_m86 (six buttons, the walk line) |
 | M88 | **Friends exe feedback** | owner 2026-12-06 on the M87 friends exe: the KEY STAGE gets classic fight rooms (six rooms: the start, a classic room each side and one south, an epic behind each side room); the feedback panel leaves the end of each run for a FEEDBACK button on the start screen (its own "card_feedback" line); SPACE on the end screen goes back to the start screen, Enter or R runs again (built: 6.129) | new test_m88; test_m85 (six rooms), test_m86 / test_m87 (seven buttons, no panel after a death) |
+| M89 | **Snap boosts** | owner 2026-12-06: every module works on the whole card; the 12 two-module combos (HOT LOOP, BULLET TIME, ...) are card-wide interactions now, only the runs STEP MODE / HOUSE EDGE stay positional; what snaps is 24 named boosts (two modules that work well together, touching bays: one small stat each, e.g. AUTO FIRE ++ +15% fire rate); every module has a snap partner; the hover tag shows the readout under the name (built: 6.130) | new test_m89; test_m78a / test_m78b / test_m80 / test_m83 (pairs card-wide, joints named by boosts) |
+| M89.1 | **One upgrade item** | owner 2026-12-06 ("same item, same effect"): the mascot's UPGRADE offer is the boss's core now: it lies where the offer would stand and, walked onto, upgrades a random module below overclocked (take_core's pick_rng draw); choosing the module is the armory's (paid); the chip and its drag are gone from play (built: 6.131) | test_m85 (the core, the random upgrade, a second one while a core lies) |
+| M89.2 | **Boss teleporter** | owner 2026-12-06: the boss room's far door to the armory is gone; once the boss is gone a teleporter warps in where that door was, a yellow arrow and a NEXT STAGE tag over it; walking onto it opens the armory (built: 6.132) | test_m71c (no exit door; the teleporter appears after the boss and opens the armory) |
+| M89.3 | **Armory upgrade keeps progress** | owner 2026-12-06 bug: after an armory upgrade the Bank and Level-up were reset; the upgraded chip now brings back what the module was building (built: 6.133) | test_m89_3 |
+| M89.4 | **Tutorial room 2: three modules and the swap** | owner 2026-12-06: room 2 gives three modules, explains the swap on the card, and a snappable pair starts apart (built: 6.134) | test_m86 |
+| M89.5 | **Boot in borderless fullscreen again** | owner 2026-12-07 bug: the game opened as a 1280 x 720 window; the boot's deferred settings pass no longer overrides the card game's window choice (built: 6.135) | real-window trace |
+| M90 | **Module pass: Quick-draw, Bank, Lucky Charm, Evolve** | owner 2026-12-07 (the friend playtest, FEEDBACK.md item 11: these four were too hard to understand). Quick-draw: no charge, a switch boosts damage (x2 3 s / x2 6 s / x3 6 s). Bank: the tiers and the upgrades only scale the piggy (1.0 its reach, overclocked its pace and damage); the Ranter's paid hits and the Crypto rounds are gone. Lucky 7 is renamed Lucky Charm and shows its two rolls (two reels over a gold kill, two dice elsewhere). Evolve's screen shows what each state evolves (dash, gun, module). Each of the four widgets differs by state (built: 6.136) | test_m90; test_m75 (Quick-draw, Bank), test_m77d, test_m77e, test_m78b, test_m80, test_m84 updated |
+| M91 | **Module widgets by state, first batch (trial)** | owner 2026-12-07: "let's create a first batch to see if I like it" (the mockup `.check/m91_mock/modules.html`: every state adds one visible part, the part is the effect). Teleport, Champion, Locked room; no rule changed (built: 6.137) | test_m91 |
 | M84 | **Friends playtest tweaks: bank, armory, difficulty** | PLAN 0.18 (the v17 friends playtest, owner decisions 2026-12-05/06): Bank tiers 0 / 25 / 50 / 150 and a 15-bit Ranter hit; the armory is a test range (the gun fires and swaps, free rounds, a target dummy that never dies and counts nothing); Easy / Normal difficulty picked before a new run (Easy preselected), Normal = x1.5 commons with the same bits per room, enemy cooldowns x0.8, wind-ups x0.8, speed x1.1, bosses unchanged; sparse save setting and telemetry field (built: 6.125) | new test_m84; test_m74c, test_settings, the M43.3 rules fixture updated |
 | M77b | **The polish review** | A reviewer pass over M73-M77: every module, weapon card, held gun, room beat, the armory, the shop, the route screen and the HUD side by side; the clear small mismatches fixed (off-centre icons, a clipped EVOLVED tab, the EVO word across its bar, beats on top of each other, the word beats' style, bare buffs on the wall rail, the offer lines' case, an ejected Evolve's tab and heart); the rest listed for the owner (built: 6.105) | test_m77b 7/7 |
 | M65a | **The Count, the shooter half** | the boss door after the doors chapter, the kill plate morphing into The Count, P1, the second morph (it eats the genre's piece, the frame closes in), P2 with a path attack, the fake death up to the last word; checkpoints and help; every look and FLAT. **Built: 6.86** |
@@ -4723,6 +4731,166 @@ BUILD "M88". Owner feedback 2026-12-06 on the M87 friends exe, three points: (1)
 
 **Review.** Windowed captures `.check/m88/` (`tools/card_m88_shots.gd`, scratch save and log): the start screen with seven buttons, FEEDBACK gold-framed, the foot line clear; the QUICK FEEDBACK plate over it (no heading), then back on the start screen with Blob's "NOTED. THANKS!" and one card_feedback line; the KEY STAGE minimap 5 x 2 (two epics at the ends of the top row, classic rooms between and below the start); a classic west room with commons (beetles, a worm); the end screen after a death with no panel and the rows "SPACE: TITLE SCREEN" / "ENTER: RUN AGAIN". Full GUT 2432/2432.
 
+### 6.130 As built (M89): snap boosts
+
+BUILD "M89". Owner 2026-12-06: the snap misled, because modules that work very well together (Auto-fire + Infinite ammo) did not snap. The rule now: every module interacts with the whole card; snapped modules add a small boost that amplifies their synergy, each with a punchy named tag. Owner picks: option A (the old pair combos go card-wide), one stat per pair, the table below with the review's edits, built on M88.
+
+- **Card-wide pairs.** `CardCombos.formed(ids)`: a two-module row of `TABLE` is on whenever both are slotted, anywhere. `GameCard.has_combo` reads it, so HOT LOOP, BULLET TIME, FISHING BOT, CARD COUNTING, PARRY BLINK, DEAD-EYE, ROULETTE ROUTE, IDENTITY THEFT, YEET, PAY TO WIN, HIGH NOON and PANIC ROOM no longer need touching bays. The runs STEP MODE and HOUSE EDGE still do.
+- **Boosts.** `CardCombos.BOOSTS`, 24 rows `[tag, [source, other], stat, amount, readout]`; `find` / `links` / the previews / the mascot's snap line read the runs plus the boosts (`snap_rows`). `GameCard.boost(stat)` sums the snapped rows' amounts (two snaps on one stat add up). Every module is in at least one row. Every old pair has a boost on the same two modules, so its jumper still fires when it snaps (`combo_fired` maps the pair to its boost; apart it fires nothing).
+- **Hooks.** fire_rate and damage / forged_damage: `Weapon.card_boost` (field -> multiplier in `value()`, also the pistol's no-path cooldown), set by `CardGame.apply_boosts()` every tick; move_speed: `Player.boost_speed` (apart from Crates' `speed_mult`); reload: `lend_magazines`; autofire_range, draw_charge, draw_damage, par_time, slow_meter, dash_cooldown (Teleport, Grapple), blink_radius, crate_throw, champion_bits, skull_cut (the skulls become coins, the strip still 100), gold_bits (coin, gem, seven), bank_share, pack_gauge, xp, kill_bits (carried fractions, no new draw), flask_clear (`Flask.on_room_cleared`).
+- **Tags.** The hover tag and the swap preview draw the readout ("+15% FIRE RATE") under each boost's tag, in the source module's colour.
+
+| Tag | Modules | Boost |
+|---|---|---|
+| AUTO FIRE ++ | Auto-fire + Infinite ammo | +15% fire rate |
+| HAIR TRIGGER | Auto-fire + Quick-draw | +25% draw ring charge |
+| LOCK-ON | Auto-fire + Anticipation | +20% auto-fire range |
+| OVERVOLT | Time-reload + Infinite ammo | +10% damage |
+| QUICK MAG | Time-reload + Crates | -15% reload time |
+| STEADY HAND | Quick-draw + Slow motion | +20% draw shot damage |
+| OVERTIME | Timer + Quick-draw | +20% par time |
+| DEEP FOCUS | Slow motion + Anticipation | slow meter lasts +20% |
+| SIDESTEP | Teleport + Anticipation | -15% blink cooldown |
+| BLINK BOMB | Teleport + Swarm | +25% blink blast radius |
+| REEL-IN | Grapple + Auto-fire | -15% hook cooldown |
+| SLINGSHOT | Grapple + Crates | +50% thrown crate damage |
+| BOUNTY HOOK | Grapple + Champion | +25% champion bounty |
+| SPEEDRUN | Timer + Teleport | +10% move speed |
+| GROWTH SPURT | Level-up + Evolve | +15% XP |
+| HOT FORGE | Fusion + Evolve | +15% damage, fused or evolved guns only |
+| JACKPOT | Gold + Lucky 7 | half the reel's skulls |
+| GILDED | Gold + Champion | +25% champion bounty |
+| INTEREST | Bank + Shop | +5 points of bank share |
+| STACKED DECK | Booster + Path | +15% pack gauge |
+| TOLL ROAD | Gold + Path | +20% reel bits |
+| LOCKDOWN | Locked room + Booster | +20% pack gauge |
+| SAFE ROOM | Flask + Locked room | a room clear counts as 1/4 of a flask charge |
+| CHAOS ENGINE | Mutation + Swarm | +15% kill bits |
+
+**Deviations.** (1) The review's edits applied: Path + Booster and Path + Gold are two rows (STACKED DECK, TOLL ROAD; new names, since CARD COUNTING / ROULETTE ROUTE stay the interactions' names); HOT FORGE is tied to forged guns, not plain damage; FAST HANDS (+fire rate) became OVERTIME (+20% par time); SAFE ROOM is 1/4 of a charge per clear, not a full one; Grapple + Crates gives SLINGSHOT (+50% thrown crate) instead of +move speed. (2) The draft's XP FARM (Level-up + Swarm) dropped: a second XP boost; Swarm has BLINK BOMB and CHAOS ENGINE. (3) Combo names kept for the card-wide interactions (they still show in the run log's combo counts); the joints show only boost tags.
+
+**Numbers.** New `test_m89.gd`, 4 tests (the owner's pair snaps and boosts add up; the gun's cooldown and the player's speed follow the layout; QUICK MAG's reload; JACKPOT's strip and SAFE ROOM's share). `test_m78a`, `test_m78b`, `test_m80`, `test_m83` updated: each "only while touching" test now proves the pair works apart and its boost snaps (DEEP FOCUS, OVERVOLT, REEL-IN, STACKED DECK, SIDESTEP, STEADY HAND, BOUNTY HOOK, INTEREST, LOCKDOWN); the table test checks every module has a partner and every tag and readout is in the small font. Hash gates not run (owner rule for small patches); card runs with a pair apart now play differently, so a card ref would move on purpose.
+
+**Review.** See the M89 report.
+
+### 6.131 As built (M89.1): one upgrade item
+
+BUILD "M89.1". Owner 2026-12-06: the mascot's upgrade chip and the boss's upgrade core do the same thing and should be the same item with the same effect: free upgrades are random, a chosen upgrade is the armory's (paid).
+
+- `CardGame._show_offer` turns an UPGRADE offer into `mascot_core(line)`: the boss's core (`core`, with `"mascot": true`) on the offer's tile, popping in, with the line "AN UPGRADE! GRAB IT." (`CardOffers.UPGRADE_LINE`). Walking onto it runs `take_core` unchanged: one `pick_rng` draw among the modules below overclocked, the flight, the state flash; nothing to upgrade pays the core's bits. `upgrade_drops` still counts the mascot's upgrades used (the run log's number).
+- A second upgrade while a core still lies (a boss's, untaken) does not replace it: it upgrades a random module at once (`upgrade_random`, the same draw).
+- How often an upgrade is offered is unchanged (CardOffers, from stage 2).
+
+**Deviations.** (1) The chip's drag code and its art (`KitCard.upgrade_chip`, the `is_upgrade` branches in the drag) are left in place but unreachable in play; removing them is a cleanup for later. (2) The owner's "same thing for epic drop" was withdrawn ("forget this").
+
+**Numbers.** `test_m85`: the run's first stage-2 offer is a mascot core (no chip); the core lies, E takes nothing, walking onto it draws once and upgrades the only module that can go up; a second upgrade while one lies upgrades at once. 17/17; test_m74 / m86 / m87 / m89 pass. Hash gates not run (owner rule); card runs from stage 2 draw one more `pick_rng` value per upgrade taken.
+
+**Review.** Captures `.check/m89_1/` (`tools/card_m85_shots.gd`, updated): the core lying in the room with "AN UPGRADE! GRAB IT.", then landing on Lucky 7: its plate "LUCKY 7 OC", "LUCKY 7: OVERCLOCKED."
+
+### 6.132 As built (M89.2): boss teleporter
+
+BUILD "M89.2". Owner 2026-12-06: the door to the armory after a boss becomes a teleporter with a yellow arrow saying NEXT STAGE.
+
+- `StageGen._assign` no longer gives the boss room an `exit_side` (the KEY STAGE's armory door and the tutorial's exit keep theirs). `CardGame._tele_tick` (every fight tick): `tele_ready()` (a stage with a boss, in its room, the boss dead and its death played, the run going on) shows a `Teleporter` (new `card/teleporter.gd`, drawn in code: a pixel pad, cyan ring, pulsing core, a light column, a bobbing yellow arrow and a "NEXT STAGE" tag; warps in over 0.35 s; no warp, pulse or bob under reduce_flashing) at `tele_spot`: where the far door was (opposite the way in), 140 px into the room, on free floor. The player within `Tuning.card_core_reach` opens the armory (`open_terminal`, as the door did). No draw on any stream.
+
+**Deviations.** The teleporter leads to the armory, which then leads to the next stage (as the door did); the tag reads NEXT STAGE as asked.
+
+**Numbers.** `test_m71c`: the boss room has no exit side; no teleporter while the boss lives; it appears after the death, walking onto it opens the armory and it goes. 27/27; test_m85 / m81b and the lints (test_playtest_build, test_pixel_skin) pass. Hash gates not run (owner rule); the stage digest changes (no boss exit side).
+
+**Review.** `tools/card_m89_shots.gd`, `.check/m89_2/`: the teleporter at the boss room's west wall (no door there), the arrow and NEXT STAGE tag clear of the boss's drops; walked onto, the armory.
+
+### 6.133 As built (M89.3): an armory upgrade keeps the module's progress
+
+BUILD "M89.3". Owner 2026-12-06: "bank after armory upgraded reseted. level up too." The upgrade machine ejects the chip and pops a new one onto the floor; taking it back was a fresh install (6.x take_drop), and the Bank's eject paid its balance into the wallet.
+
+- `CardModule.carry() / restore(d)` (default: nothing). `CardTerminal._start_flash` stores `m.carry()` in `GameCard.carried[id]` just before its eject; `GameCard.slot_in` hands it to `restore` after `on_slot` and forgets it. Bank: balance, debt and its totals (carry empties balance and debt, so the eject neither pays out nor settles). Level-up: the meter's level and gems, levels owed, picks, the evolution's hearts, the GROWTH SPURT fraction. Booster: gauge kills and packs dealt, stacked packs, counters, the gauge fraction. Timer: the par streak. A plain drop (eject, take back) is still a fresh install; the Flask still comes back full; the slow meter still starts full.
+
+**Deviations.** None. A chip left on the armory floor and never taken back loses what it carried (the Bank's balance with it).
+
+**Numbers.** `test_m89_3` 3/3 (2 fail on M89.2: the balance was paid out and the bar, packs and streak restarted; the plain-drop control passes on both). test_m74c 10, m74 25, m75b 18, m80 15, m86 13, m89 4, m71b 21 pass. No draw on any stream. Hash gates and full GUT not run (owner rule for small patches).
+
+**Review.** Logic only; no capture (nothing drawn changed).
+
+### 6.134 As built (M89.4): tutorial room 2, three modules and the swap
+
+BUILD "M89.4". Owner 2026-12-06: "room 2 gives 3 modules & explain swapping HUD & the snap: 2 modules that can snap but not placed next to each other first."
+
+- `CardTutorial.MODULES_2` = Infinite ammo, Crates, Auto-fire, offered one after another (the next one deferred a frame: `take_offer` clears the offer after the slot). The card then reads Grapple, Infinite ammo, Crates, Auto-fire: no touching pair snaps; Auto-fire snaps with Infinite ammo (AUTO FIRE ++) or Grapple (REEL-IN), Crates with Grapple (SLINGSHOT). New step SWAP: Blob says "YOUR CARD: DRAG A CHIP TO SWAP." and "AUTO-FIRE + AMMO: MAKE THEM TOUCH."; the door stays shut. The first snap made (any pair, `card.combos()` not empty) goes to SNAP: "SNAP! TOUCHING PAIRS GET A BOOST." and "APART, THEY STILL WORK TOGETHER." (M89's rule), then the door opens. A pushed door repeats the step's line. Lines: L_AUTO "THREE MODULES. GRAB THEM ALL.", L_MORE "NEXT ONE. E AGAIN." No draw on any stream.
+
+**Deviations.** The modules are my pick (passive, no new key to teach); Blob names one pair, any snap passes.
+
+**Numbers.** test_m86 13/13 (room 2's test rewritten: the three offers in order, no snap, the swap lines, `swap_units(3, 2)` snaps AUTO FIRE ++, the lines, the door; room 3's test swaps first). test_m87 7, m88 7, m89_3 3 pass. Hash gates and full GUT not run (owner rule).
+
+**Review.** `tools/card_m86_shots.gd` (room 2 updated), `.check/m89_4/`: the card on the left reads Grapple, Ammo, Crates, Auto-fire with no link and the swap line, the east door shut; after the swap Ammo and Auto-fire meshed, the snap line, the door open.
+
+### 6.135 As built (M89.5): boot in borderless fullscreen again
+
+BUILD "M89.5". Owner 2026-12-07: "game is not starting borderless fullscreen, it starts in 1280".
+
+- Cause: `CardGame._ready` sets `WINDOW_MODE_FULLSCREEN` at the first boot, then `InputSetup._ready`'s deferred `Settings.apply()` ran at the end of that frame and applied the save's `window_mode` (default 0, windowed) and `window_scale` (1280 x 720). New `Settings.window_owned` (set by CardGame when it picks the window): `apply()` then skips `window_mode` and `window_scale` (not under `force`; a setting changed on purpose still applies). `--windowed` keeps its fitted window the same way.
+
+**Deviations.** None.
+
+**Numbers.** Real-window trace (`godot --path . -- --inert-save`, temporary prints, removed): without the fix mode 0, 1280 x 720 from 0.05 s on; with it mode 3 (fullscreen), 1920 x 1080 at 0.05 / 0.3 / 1 / 3 s. No GUT test can see it (headless never applies the window); test_settings 20, m86 13, m87 7, m71a 16 pass. Hash gates and full GUT not run (owner rule).
+
+**Review.** No capture beyond the trace.
+
+### 6.136 As built (M90): module pass (Quick-draw, Bank, Lucky Charm, Evolve)
+
+BUILD "M90". Owner 2026-12-07 (after the friend playtest named these four as unclear): no text tooltips, the widget must let the player work the module out, and every state (V0.1, 1.0, OVERCLOCKED) gets its own widget look that shows its effect, as Shop does.
+
+- **Quick-draw.** The charge and its conditions are gone. A switch of guns starts a boost: every shot fired while it runs hits x2 for 3 s (V0.1), x2 for 6 s (1.0), x3 for 6 s (OC); a new switch starts it again. `boost_s()`, `mult()`, `boost_left` (the player's time). Widget: a dial of one cell per half second (6 cells, then 12), "x2" / "x3", "3S" / "6S", a bar that drains with the boost; gold at x3. The ring on the holstered gun is removed (nothing to charge). Tuning: `card_qd_boost_s`, `card_qd_boost_s_1`, `card_qd_mult`, `card_qd_mult_2`, `card_qd_scale`; the fill, firing, rush and mark numbers are removed.
+- **Bank.** The states no longer change what it does: the Ranter's paid hits and the Crypto rounds are removed. V0.1 is the piggy as it was (reach 5 tiles); 1.0 reaches 9 tiles; OC also fires x1.4 faster and x1.5 harder. The balance still sets a tier, at every state (0 / 25 / 50 / 150: SMALL SPENDER, INVESTOR, BANKER, TYCOON), and the tier only scales the piggy's fire rate (1.5 / 0.8 / 0.65 / 0.5 s) and damage (0.5 / 1 / 1.25 / 1.5). Widget: a reach ruler on top (short, then the bay's width, gold at OC), gold chevrons at OC, the tier as four rising bars, the bar under the balance always the way to the next tier.
+- **Lucky Charm.** Lucky 7's display name; the id stays `lucky_7` (saves, telemetry, snaps). Its chip icon is a horseshoe. Every draw it improves now shows both rolls: Gold's reel pops two reels that spin together, the lost one is struck out and dimmed for 0.3 s, the kept one is lit, then the reward shows; any other draw pops two dice the same way (`ReelPop.lost`, `LuckyPop`). `CardGame.last_luck` carries the lost roll to the caller. No new draw on any stream: the charm already drew twice.
+- **Evolve.** The widget shows what the state evolves: V0.1 the dash (the player sprite with speed lines), 1.0 a gun turning into its evolved form, OC the module chip in the bay below, lit. The D G M row stays under it.
+- **Snaps and combos that read the old charge.** HAIR TRIGGER is "+25% DRAW TIME" (was a faster fill), STEADY HAND "+20% DRAW BOOST". HIGH NOON gives `card_noon_s` of boost at the start of a fight, no switch needed. DEAD-EYE splits the first shot after a switch. Quick-draw evolved: a kill while the boost runs fills it back up (was tied to the charge).
+
+**Deviations.** All mine, listed in "Still open": the Bank's tiers are no longer capped by the state; the Ranter and Crypto are removed, not kept as options; a boosted shot is 1.25x bigger and does not pierce; the dice for the draws that have no reel; the piggy's numbers by tier. The audit of the other modules (which states are weak or conditional, which widgets do not change by state) is in the M90 report only; none of them was changed.
+
+**Numbers.** test_m90 9/9 (the title and the kept id, `last_luck` holds the lost roll, a Gold kill with the charm turns two reels and keeps the better, any other improved draw pops two dice, Evolve's widget by state and its target, one widget per state for the four modules, Quick-draw's seconds and multiplier on the widget, HAIR TRIGGER and STEADY HAND). The boost by state, the Bank's reach, rate and damage by state and tier and the reworked combos are in the rewritten tests: test_m75 17, m75b 18, m77d 28, m77e 7, m78b 16, m80 15, m84 12, all pass; test_m77b's "EVO word in its plate" test now checks the picture stays on the screen (6/6). Full GUT 2445/2448 before that fix (640 s, no script error): the two left are `test_m79a.test_stage_1_is_untouched` and `test_m81a.test_stages_1_and_2_are_untouched`, stale stage digests that already fail on M89.5 without this change (the stage generator moved in M88 / M89.2; not touched here). Hash gates and `check.ps1 -BotRuns` not run (owner rule for the rework); the card run has no hash ref.
+
+**Review.** `tools/card_m90_shots.gd`, `.check/m90/`. The tower at V0.1 / 1.0 / OC: Quick-draw's dial is 6 cells "x2 3S", then 12 cells "6S", then gold "x3"; the Bank's ruler is short, then the bay's width, then gold with chevrons; Evolve shows the dash, the gun, the chip; Lucky Charm one reel, three reels, 7 7 7. The reel pop: a coin and a heart spinning side by side; the lock frame has the coin struck out and dim, the heart lit; then the heart and "+1". The dice: two faces rolling, then the low one grey and struck, the high one lit.
+
+### 6.137 As built (M91): module widgets by state, first batch (trial)
+
+BUILD "M91". Owner 2026-12-07, on the mockup of the other modules' widgets by state: agreed with the direction, worried the game's look cannot carry that much information; "let's create a first batch to see if I like it". After M90: Evolve overclocked keeps the icon tile of the module it boosts (owner: "it was good"), and the Lucky Charm icon moved one row up to sit centred on the chip screen.
+
+- Rule for the batch (the answer to the worry): the widget keeps its picture; a state adds ONE part, in a place that already existed, and an unreached part is an empty socket. No number, no text.
+- **Teleport.** 1.0: an orange burst on the pad you left (the blast). Overclocked: the three cooldown cells become two batteries (2 charges); the second fills in thirds while it cools.
+- **Champion.** The right column (was three stars for bounties paid) is what a bounty gives: a coin; from 1.0 a heart; overclocked three crowns (every enemy is a champion). The coin glints once a bounty was paid.
+- **Locked room.** The chest and the opened counter became one tray of what the cache holds: a coin; from 1.0 a heart; overclocked a gun. Its top edge blinks while a cache waits.
+- The three ids are in `KitStates.BY_LEVEL`. No module rule, no Tuning number, no stream changed.
+
+- **M91.1 (owner on the sheet, same day: Teleport "perfect"; Champion's heart not symmetrical and its crowns off centre; Locked room's overclocked tray "unpolished": the gun touches the border, the gold loses detail; "coins could maybe be replaced by bits?").** Both reward rows show bits (the game's money, the mint `bit` sprite), not coins: two in Champion's slot, one in the tray. Champion's heart is redrawn symmetrical and its crowns are three 3 px crowns centred in the slot. The tray is three 5 x 5 cells 1 px apart and 1 px off its edge, and it is in `KitStates.KEYS`: the overclock leaves its dark face and its prizes' colours alone (the generic overclock now skips KEYS as the hot remap did; Booster's F key cap keeps its ink too). test_m91 checks the margins and the tray's face; test_m74d re-pinned again.
+
+- **M91.2 (owner: "ok perfect, can you do other modules now?").** The other twelve, same rule (one part a state, in a place that existed; no rule changed). All are in `KitStates.BY_LEVEL` (every module but Shop, which has its own).
+  - Auto-fire: the prototype's belt has 3 rounds of 4 (75% rate); overclocked a second small gold scope (the holstered gun).
+  - Time-reload: an orange mark under each round a perfect reload makes hot (two on the prototype, all six at 1.0); overclocked the rounds are full width (BIG) and the marks gold.
+  - Grapple: from 1.0 stun stars over the target; overclocked a second target on a gold dashed link. Idle, the targets are ghosts.
+  - Slow motion: from 1.0 pause bars instead of the slow arrows (time stops); overclocked a skull and a gold chevron (a kill gives meter back).
+  - Anticipation: the three lamps are its three powers: "!" (blinks on a tell), a door from 1.0, an hourglass overclocked.
+  - Flask: overclocked a gold shield beside the shield bar (a socket before). The second potion was already by state.
+  - Crates: one count pip on the prototype, three and the buff's socket from 1.0; overclocked orange rays beside the crate.
+  - Swarm: under the extras' counter, two bits from 1.0 (double pay), an orange burst overclocked.
+  - Timer: from 1.0 a four-dash streak ladder under the seconds (`streak` now in its widget state); overclocked the first half of the par's ticks are framed in gold.
+  - Fusion: chevrons along the result slot (one: rank 1; three from 1.0: the higher rank); overclocked two gold studs (both mechanics).
+  - Path: with no hand yet the fork shows the state's card count (2, then 3); the reroll key was already overclocked-only.
+  - Mutation: overclocked, the way to the next core in the glass's corner (`core`, `core_every` now in its widget state).
+  - Full GUT 2450/2453, no script error: test_m74d's 1.0 pixel digest re-pinned (5/5 after); the other two are the stale stage digests. `.check/m91/sheet2..4_x4.png` looked at: the streak pips first sat beside the seconds and read as a colon (moved under them); Flask's shield and Swarm's burst redrawn once.
+  - Not built: the two rule ideas (Auto-fire 1.0 +2 tiles of range; Fusion overclocked = the higher rank +1): shown on the mockup, not approved.
+
+- **M91.3 (owner on the sheets: Anticipation "really good", "pretty happy with all of them"; six fixes).** Swarm: two whole bits side by side (the stack looked clipped), the burst where the screw was. Mutation overclocked: the corner counter is gone, the helix turns gold and white instead (its `core` fields are removed again). Fusion: back to its old widget and out of `BY_LEVEL`: the owner wants its effect reworked first ("it should not interact with level up without having it"). Path: with three cards each is its 7 rows, 2 px apart (they shared outline rows). Timer overclocked: ink frames again, the bonus half's ticks gold inside. Time-reload: the marks are 2 px on each round's centre line. test_m91 5/5 (the helix, Path's clear rows), test_m74d re-pinned 5/5, test_m75b 18/18; full GUT not re-run after these six.
+
+- **M91.4 (owner: three more).** Time-reload: the 1.0 / overclocked marks sat 1 px right of their rounds (`KitCard._margin_fix` moves the rounds, not the marks' row): drawn 1 px left, measured centred on the finished widget. The prototype's two hot rounds get an orange tip and a 4 px mark. Swarm overclocked: the burst was torn by the margin fix that moves the screw's square: now a plain spark clear of it. test_m74d re-pinned 5/5, test_m91 5/5, test_m75b 18/18.
+
+- **M91.5 (owner: "are they built in game?").** Yes: the tower draws every unit with `KitCard.widget(id, state, t, m.state)`, which puts the module's state in `level`. Checked in the real run: `tools/card_m91_towers.gd` (a real window) slots four modules a layout at V0.1 / 1.0 / OVERCLOCKED and saves `.check/m91/live_1..4_x3.png`: all fifteen redrawn widgets, Fusion (old widget) and Shop show their state on the card; Time-reload's marks checked on a 6x crop (centred, live). No flaw found that needed a redraw.
+
+**Deviations.** The batch's three modules are my pick (the simplest: reward rows and charges). Champion's stars and Locked room's counter and chest went, to keep the amount to read the same.
+
+**Numbers.** test_m91 3/3, test_m75b 18, test_m90 9. Full GUT 2448/2451 (no script error): test_m74d's 1.0 widget pixel digest moved as intended and was re-pinned (5/5 after); the other two are the stale stage digests of 6.136. Hash gates and `check.ps1` not run (owner rule; presentation only).
+
+**Review.** `tools/card_m91_shots.gd` (headless, widgets only), `.check/m91/sheet_x4.png`: the nine widgets read as described; Champion's first three-crown drawing overlapped and was redrawn as three small crowns in a row.
+
 ## 7. What v9 must answer
 
 ## 7. What v9 must answer (M43 report, G14a, G14b, G14)
@@ -4787,7 +4955,11 @@ BUILD "M88". Owner feedback 2026-12-06 on the M87 friends exe, three points: (1)
 ---
 
 ## 9. Still open (each with a proposed default)
+- **Fusion rework (owner 2026-12-07, to design):** "its effect needs a bit of rework, it should not interact with level up without having it" (today 1.0 keeps the higher rank and overclocked keeps rank-6 mechanics: both need Level-up). Its widget stays the old one until then. Proposal to bring: states that work alone (for example a flat damage bonus on the fused gun by state), ranks only as a bonus when Level-up is on the card.
+- **M91 defaults (6.137):** the first batch (Teleport, Champion, Locked room): does one added part a state read well in the game's look? Champion's stars and Locked room's chest and counter were removed to make room: fine? If yes, the next batch, and the two rule ideas (Auto-fire 1.0 also +2 tiles of range; Fusion overclocked = the higher rank +1).
+- **M90 defaults (6.136):** the Bank's Ranter and Crypto are removed and the balance tiers (0 / 25 / 50 / 150) count at every state, scaling only the piggy's rate and damage: right, or keep the tiers capped by the state? The piggy's reach 5 then 9 tiles, OC x1.4 rate and x1.5 damage: enough? Quick-draw boosts every shot of the window (not only the first), 1.25x bigger, no pierce; evolved = a kill refills the boost; HIGH NOON = a free boost when a fight starts: right? The draws with no reel show two dice: fine, or two reels everywhere? Lucky Charm's icon is a horseshoe: fine? The other modules' audit (M90 report): which ones next?
 - **M88 defaults (6.129):** the KEY STAGE's classic rooms: three (one before each epic, one south dead end), stage 1's spawns; more, fewer, or harder? Enter / R still run again from the end screen beside SPACE to the title: fine?
+- **M89 defaults (6.130):** the 24 boost amounts (10-25%, SLINGSHOT 50%, JACKPOT half the skulls) and the five renamed or reworked rows; STEP MODE / HOUSE EDGE kept positional. Any boost too weak to notice, or a pair missing?
 - **M87 defaults (0.18.6; ask after the friends playtest):** the feedback panel after every run (default), or only the first two or three? The panel comes before the summary (default), or after it? A skipped panel writes the line with `feedback: null` and nothing else: fine? The log also writes on the owner's PC when the card run is played for real (default yes; tools and `--inert-save` never): fine? The pause screen only tells ALT+F4 (no QUIT button in the run): fine for the friends? Upgrades and combos logged as lists (`upgrade_log`, `combos_formed` = combos snapped during the run, `combos_end` = on the card at the end): enough, or offers seen / taken too?
 - **M86 defaults (0.18; ask at the friends playtest):** a brand-new save plays the tutorial when PLAY is pressed (the start screen shows first, so the difficulty can be set): right, or straight into the tutorial at the first boot? The tutorial's modules are tutorial-only and the real run starts empty (Blob says so): right? The start screen shows once per launch (a restart after a death goes straight into the next run): fine? Hold Enter 1 s to skip: fine? The tutorial's fight ignores Normal's extras: fine? The lines (PLAN 0.18, 6.127): any tone edits?
 - **M85 defaults (0.18.4; ask at the friends playtest):** the KEY STAGE is three rooms (start between two epic rooms, the armory door in the start room's north wall): enough, or a fight room before each epic? Its epics are stage 1's virus elite with its three adds: right tier? The door opens when pushed with both keys (as the boss door), not by itself: fine? The UPGRADE chip is the first offer of each stage from STAGE 2, then 25% of the later ones: right rate? It never appears in the KEY STAGE (the owner said "from Stage 2 on"): right? A refused chip stays in the room for another try: fine? The KEY STAGE has no fountain and its epics drop no upgrade core: fine? Normal's extras keep 5 tiles from everyone where the room has space (`card_crowd_gap`): fine?

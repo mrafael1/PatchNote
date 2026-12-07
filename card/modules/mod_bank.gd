@@ -1,23 +1,26 @@
 extends CardModule
 ## BANK (LOOT, M75; the owner's design): Tuning.card_bank_share of every bits gain goes from
 ## the wallet into the bank (its balance on the widget; whole bits, the fractions carried). The
-## banked bits cannot be spent at the armory. What the balance unlocks (TIERS):
-##   small spender  (under card_bank_investor)  a piggy bank follows the player and shoots the
-##                                              nearest enemy (slow, weak)
-##   investor       (card_bank_investor+)       it shoots faster and harder; its kills pay
+## banked bits cannot be spent at the armory. A piggy bank (drawn as the memory-bank chip) follows
+## the player and shoots the nearest enemy.
+## M90 (owner 2026-12-07: the Bank was "too hard to understand"; upgrades and savings scale the
+## piggy, they no longer change what the module does: the Ranter's paid hits and the Crypto rounds
+## are gone). What the balance gives, at every state (TIERS, tier()):
+##   small spender  (under card_bank_investor)  the piggy shoots slow and weak
+##   investor       (card_bank_investor+)       faster and harder; its kills pay
 ##                                              Tuning.card_piggy_pay bits into the bank
-##   ranter         (card_bank_ranter+)         a hit costs card_bank_rant_cost banked bits
-##                                              instead of a heart (it can drop a tier)
-##   crypto         (card_bank_crypto+)         the player's shots are crypto-green and a hit
-##                                              mines a bit drop with card_crypto_chance (loot_rng,
-##                                              a luck draw: Lucky 7 applies)
-## States: PROTOTYPE small spender and investor only; 1.0 up to ranter; OVERCLOCKED up to crypto.
+##   banker         (card_bank_banker+)         faster and harder again
+##   tycoon         (card_bank_tycoon+)         its fastest and hardest
+## (Tuning.card_piggy_fire_s.._3 and card_piggy_damage.._3.) States: PROTOTYPE the piggy as it
+## was (it reaches Tuning.card_piggy_range); 1.0 it reaches card_piggy_range_1 (it had to stand
+## too close); OVERCLOCKED it also fires card_piggy_oc_rate times faster and card_piggy_oc_damage
+## times harder, whatever the tier.
 ## M84 (owner 2026-12-05, the friends playtest): the tiers at 0 / 25 / 50 / 150 banked bits (were
-## 0 / 100 / 500 / 1000) and a rant costs 15 (was 50): every number stays in Tuning.
+## 0 / 100 / 500 / 1000): every number stays in Tuning.
 ## Ejected: the balance is paid out into the wallet as bits; the piggy goes.
 ## M77d EVOLVED (Evolve overclocked): the piggy bank gets a twin: a second piggy trots on the
 ## player's other side and shoots as the first one does (same tier, same pay into the bank); it
-## pops in with a small lime sign. Lucky 7 evolved: crypto mines two bits instead of one.
+## pops in with a small lime sign.
 ## M80 PAY TO WIN (Shop in a touching bay): a credit line. While the two touch, the Shop sells
 ## even when the wallet is short: the wallet goes to 0 and the rest becomes the bank's `debt`, up
 ## to Tuning.card_credit_limit in all (credit()). In debt the piggy is red and grumpy (on the floor
@@ -28,13 +31,11 @@ extends CardModule
 ## balance settles it first, then the wallet down to 0; what is left is written off. A run ends
 ## with the module (a new run builds a new card): no debt crosses a run.
 
-const TIERS: Array[String] = ["SMALL SPENDER", "INVESTOR", "RANTER", "CRYPTO"]
+const TIERS: Array[String] = ["SMALL SPENDER", "INVESTOR", "BANKER", "TYCOON"]
 const PIGGY := &"card_piggy"
 
 var balance := 0
 var banked := 0              ## bits it has taken in all
-var rants := 0               ## hits the bank paid for
-var mined := 0               ## bits crypto mined
 var piggy_kills := 0
 var paid_out := 0
 var debt := 0                ## M80 PAY TO WIN: bits owed (0 .. Tuning.card_credit_limit)
@@ -47,6 +48,21 @@ var _frac := 0.0
 
 func on_slot() -> void:
 	_show_piggy()
+
+
+## M89.3: an armory upgrade keeps the balance and the debt (the eject neither pays nor settles).
+func carry() -> Dictionary:
+	var d := {}
+	for k: String in ["balance", "debt", "banked", "piggy_kills", "paid_out", "borrowed", "repaid", "_frac"]:
+		d[k] = get(k)
+	balance = 0
+	debt = 0
+	return d
+
+
+func restore(d: Dictionary) -> void:
+	for k: String in d:
+		set(k, d[k])
 
 
 func on_eject() -> void:
@@ -111,35 +127,48 @@ func on_evolved(on: bool) -> void:
 		_drop_twin()
 
 
-## The highest tier the state allows.
-func max_tier() -> int:
-	return [1, 2, 3][clampi(state, 0, 2)]
-
-
-## The tier the balance has reached (0 small spender .. 3 crypto), capped by the state.
+## The tier the balance has reached (0 small spender .. 3 tycoon), at every state (M90: the state
+## no longer caps it).
 func tier() -> int:
 	var t := 0
 	if balance >= Tuning.card_bank_investor:
 		t = 1
-	if balance >= Tuning.card_bank_ranter:
+	if balance >= Tuning.card_bank_banker:
 		t = 2
-	if balance >= Tuning.card_bank_crypto:
+	if balance >= Tuning.card_bank_tycoon:
 		t = 3
-	return mini(t, max_tier())
+	return t
 
 
-## The next tier's threshold (-1: none left for this state).
+## The next tier's threshold (-1: none left).
 func next_at() -> int:
-	var th: Array[int] = [Tuning.card_bank_investor, Tuning.card_bank_ranter, Tuning.card_bank_crypto]
+	var th: Array[int] = [Tuning.card_bank_investor, Tuning.card_bank_banker, Tuning.card_bank_tycoon]
 	var t := tier()
-	return th[t] if t < max_tier() else -1
+	return th[t] if t < 3 else -1
+
+
+## M90: how far the piggy reaches (world px): further from 1.0.
+func reach() -> float:
+	return Tuning.card_piggy_range_1 if state >= ONE else Tuning.card_piggy_range
+
+
+## M90: seconds between the piggy's shots: by the tier, and faster overclocked.
+func fire_s() -> float:
+	var by: Array[float] = [Tuning.card_piggy_fire_s, Tuning.card_piggy_fire_s_1, Tuning.card_piggy_fire_s_2, Tuning.card_piggy_fire_s_3]
+	return by[tier()] / (maxf(1.0, Tuning.card_piggy_oc_rate) if state >= OVERCLOCKED else 1.0)
+
+
+## M90: a piggy shot's damage: by the tier, and harder overclocked.
+func shot_damage() -> float:
+	var by: Array[float] = [Tuning.card_piggy_damage, Tuning.card_piggy_damage_1, Tuning.card_piggy_damage_2, Tuning.card_piggy_damage_3]
+	return by[tier()] * (Tuning.card_piggy_oc_damage if state >= OVERCLOCKED else 1.0)
 
 
 func on_bits(n: int) -> void:
 	n -= _repay(mini(n, game.bits))
 	if n <= 0:
 		return
-	_frac += n * Tuning.card_bank_share
+	_frac += n * (Tuning.card_bank_share + game.card.boost("bank_share"))   # M89 INTEREST
 	var w := floori(_frac + 0.0001)
 	if w <= 0:
 		return
@@ -202,33 +231,6 @@ func in_debt() -> bool:
 	return debt > 0
 
 
-func guard_hit(_info: DamageInfo) -> bool:
-	if tier() < 2 or balance < Tuning.card_bank_rant_cost:
-		return false
-	balance -= Tuning.card_bank_rant_cost
-	rants += 1
-	var h := Component.find(game.player, Health) as Health
-	if h != null:
-		h.grant_invulnerability(maxf(h.invuln_time, 0.5))
-	game.rant_fx()
-	return true
-
-
-func on_shot(shot: Node2D) -> void:
-	if tier() >= 3:
-		shot.set_meta(&"card_crypto", true)
-
-
-func on_shot_hit(shot: Node, _target: Node, pos: Vector2) -> void:
-	if tier() < 3 or shot == null or not shot.has_meta(&"card_crypto"):
-		return
-	var hit: bool = game.luck_roll(RunState.loot_rng, func(rng: RandomNumberGenerator) -> bool: return rng.randf() < Tuning.card_crypto_chance,
-		func(v: bool) -> float: return 1.0 if v else 0.0, true, null, pos)
-	if hit:
-		var n := 2 if game.luck_again(pos) else 1   # M77d: Lucky 7 evolved mines twice
-		mined += n
-		game.drop_bits(pos, n, 0.0 if n == 1 else 10.0)
-
-
 func widget_state() -> Dictionary:
-	return {"balance": balance, "debt": debt, "limit": Tuning.card_credit_limit, "tier": tier(), "next": next_at(), "max_tier": max_tier(), "rant": Tuning.card_bank_rant_cost, "shoot": (is_instance_valid(piggy) and piggy.shot_flash()) or (is_instance_valid(twin) and twin.shot_flash())}
+	return {"balance": balance, "debt": debt, "limit": Tuning.card_credit_limit, "tier": tier(), "next": next_at(), "level": state,
+		"shoot": (is_instance_valid(piggy) and piggy.shot_flash()) or (is_instance_valid(twin) and twin.shot_flash())}

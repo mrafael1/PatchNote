@@ -559,6 +559,7 @@ func _start_flash(bay: int, pulled: bool) -> void:
 		game.tower.pull_to = Vector2(game.room_at) + Vector2(KitTerm.socket_rect(size.x).position) + Vector2(10, 6)
 	else:
 		game.tower.quiet_eject = true
+	game.card.carried[m.id] = m.carry()   # M89.3: its balance / bar / stack comes back with the chip
 	game.card.eject(bay)
 	game.upgrades += 1
 	game.last_upgrade = bay

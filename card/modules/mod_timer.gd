@@ -43,6 +43,17 @@ func on_slot() -> void:
 	game.ui_add(_tag, Vector2(165, 4))
 
 
+## M89.3: an armory upgrade keeps the par streak.
+func carry() -> Dictionary:
+	return {"streak": streak, "beaten": beaten, "passed": passed}
+
+
+func restore(d: Dictionary) -> void:
+	streak = int(d.get("streak", 0))
+	beaten = int(d.get("beaten", 0))
+	passed = int(d.get("passed", 0))
+
+
 func on_eject() -> void:
 	if is_instance_valid(_tag):
 		_tag.queue_free()
@@ -102,6 +113,7 @@ func on_room_cleared(room: StageRoom) -> void:
 ## The par for a fight of `n` enemies (M77d: longer, evolved).
 func par_for(n: int) -> float:
 	var p := Tuning.card_timer_base + Tuning.card_timer_per_enemy * n
+	p *= 1.0 + game.card.boost("par_time")   # M89 OVERTIME (Timer snapped to Quick-draw)
 	return p * Tuning.card_evo_par_mult if evolved() else p
 
 
@@ -132,6 +144,6 @@ func low() -> bool:
 
 
 func widget_state() -> Dictionary:
-	return {"txt": text() if clock != "" else "0:00", "low": low(), "on": running, "won": clock == "won",
+	return {"txt": text() if clock != "" else "0:00", "low": low(), "on": running, "won": clock == "won", "streak": streak,
 		"stamp": RunState.real_time() < _stamp_until and (SaveGame.reduce_flashing() or int(RunState.real_time() * 8.0) % 2 == 0),
 		"ticks": ceili(11.0 * left / par) if par > 0.0 and clock in ["run", "won"] else 0}

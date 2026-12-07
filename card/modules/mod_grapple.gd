@@ -60,7 +60,7 @@ func on_room_entered(_room: StageRoom) -> void:
 
 
 func tick(delta: float) -> void:
-	cooldown = maxf(0.0, cooldown - delta / game.dash_recovery())   # M77c: Evolve 1.0
+	cooldown = maxf(0.0, cooldown - delta / game.dash_recovery() / maxf(0.05, 1.0 - game.card.boost("dash_cooldown")))   # M77c: Evolve 1.0; M89 REEL-IN
 	var want := pressed or Input.is_action_just_pressed(&"dash")
 	pressed = false
 	if want and owns_key():

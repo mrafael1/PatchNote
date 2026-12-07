@@ -176,68 +176,91 @@ func test_twenty_one_modules_and_the_six_new_ones_have_art_states_and_sounds() -
 
 # --- Quick-draw --------------------------------------------------------------------------------
 
-func test_quick_draw_charges_the_holstered_gun_while_firing_and_the_switch_fires_a_draw_shot() -> void:
+## M90 (owner 2026-12-07): no charge and no condition: the switch itself starts the boost.
+func test_quick_draw_a_switch_boosts_every_shot_for_a_few_seconds() -> void:
 	await _boot()
 	RunState.invincible = true
 	assert_true(game.loadout().give(&"shotgun", 1))
 	game.loadout().select_slot(0)
-	var m := _slot("quick_draw", CardModule.ONE)
+	var m := _slot("quick_draw")
 	assert_eq(m.call(&"holstered"), game.loadout().slots[1])
-	# Fire the pistol (the real trigger) until the shotgun's ring is full.
-	Input.action_press(&"shoot")
-	var frames := 0
-	while float(m.call(&"ring_of", 1)) < 1.0 and frames < 900:
-		await wait_physics_frames(5)
-		frames += 5
-	Input.action_release(&"shoot")
-	assert_eq(float(m.call(&"ring_of", 1)), 1.0, "the holstered shotgun's ring filled")
-	assert_gte(frames / 60.0, Tuning.card_qd_fill_s_1 - 0.1, "in about the 1.0's fill time of firing")
-	assert_eq(float(m.call(&"ring_of", 0)), 0.0, "the gun in hand charges nothing")
-	await wait_physics_frames(30)
+	assert_false(bool(m.call(&"boosting")), "nothing before a switch")
+	# No boost yet: a plain shot.
+	var w := game.loadout().current()
+	w.ready_in = 0.0
 	var before := _shots()
-	# The switch (Q, the real key's action) fires the draw shot at once.
+	assert_true(game.loadout().try_fire(Vector2.RIGHT))
+	await wait_physics_frames(1)
+	for p in _shots():
+		if not (p in before):
+			assert_false(p.has_meta(&"card_draw"), "no boost before a switch")
+	# The switch (Q, the real key's action) starts it at once: nothing was charged.
 	await _press(&"weapon_prev")
 	assert_eq(game.loadout().active, 1)
-	assert_eq(int(m.get(&"draws")), 1, "a draw shot")
-	var drawn: Array[Node] = []
+	assert_eq(int(m.get(&"draws")), 1, "a boost started")
+	assert_true(bool(m.call(&"boosting")))
+	assert_almost_eq(float(m.get(&"boost_left")), Tuning.card_qd_boost_s, 0.2, "the prototype's 3 s")
+	w = game.loadout().current()
+	var plain := float(w.value(&"damage"))
+	w.ready_in = 0.0
+	before = _shots()
+	assert_true(game.loadout().try_fire(Vector2.RIGHT))
+	await wait_physics_frames(1)
+	var boosted: Array[Node] = []
 	for p in _shots():
 		if not (p in before) and p.has_meta(&"card_draw"):
-			drawn.append(p)
-	assert_gt(drawn.size(), 0, "its pellets are draw shots")
-	for p in drawn:
-		assert_almost_eq(float(p.get_meta(&"card_big")), Tuning.card_qd_scale, 0.01, "drawn bigger")
-		assert_gte(int(p.get(&"pierce_left")), 99, "1.0: it pierces")
-	assert_eq(float(m.call(&"ring_of", 1)), 0.0, "the ring is spent")
+			boosted.append(p)
+	assert_gt(boosted.size(), 0, "its pellets are boosted")
+	for p in boosted:
+		assert_almost_eq(float(p.get_meta(&"card_big")), Tuning.card_qd_scale, 0.01, "drawn a little bigger")
+		assert_almost_eq(float(p.get(&"damage")), plain * Tuning.card_qd_mult, 0.01, "x2 damage")
+	# Every shot of the window, not only the first.
+	w.ready_in = 0.0
+	before = _shots()
+	assert_true(game.loadout().try_fire(Vector2.RIGHT))
+	await wait_physics_frames(1)
+	var again := 0
+	for p in _shots():
+		if not (p in before) and p.has_meta(&"card_draw"):
+			again += 1
+	assert_gt(again, 0, "the second shot is boosted too")
 	assert_true(game.sound.played.has(&"reload_perfect"), "its cue")
+	# It runs out.
+	await wait_physics_frames(int(Tuning.card_qd_boost_s * 60.0) + 10)
+	assert_false(bool(m.call(&"boosting")), "over after its seconds")
 	_no_pause()
 
 
-func test_quick_draw_states_and_a_switch_onto_a_ring_not_full() -> void:
+func test_quick_draw_states_3s_then_6s_then_x3() -> void:
 	await _boot()
 	assert_true(game.loadout().give(&"shotgun", 1))
 	game.loadout().select_slot(0)
 	var m := _slot("quick_draw")
-	assert_eq(float(m.call(&"fill_s")), Tuning.card_qd_fill_s, "prototype: the slow fill")
-	assert_eq(float(m.call(&"mult")), Tuning.card_qd_mult)
-	(m.get(&"_charge") as Dictionary)[game.loadout().slots[1]] = 0.5
-	await _press(&"weapon_prev")
-	assert_eq(int(m.get(&"draws")), 0, "a ring not full: no draw shot")
-	assert_eq(float(m.call(&"ring_of", 1)), 0.5, "and the charge stays")
-	# Overclocked: the drawn gun then fires faster.
+	assert_eq([Tuning.card_qd_boost_s, Tuning.card_qd_boost_s_1, Tuning.card_qd_mult, Tuning.card_qd_mult_2], [3.0, 6.0, 2.0, 3.0], "the owner's numbers")
+	assert_eq([float(m.call(&"boost_s")), float(m.call(&"mult"))], [3.0, 2.0], "prototype: x2 for 3 s")
+	var ws: Dictionary = m.call(&"widget_state")
+	assert_eq([int(ws["secs"]), int(ws["mult"]), bool(ws["on"])], [3, 2, false])
 	game.card.upgrade(game.card.find("quick_draw"))
+	assert_eq([float(m.call(&"boost_s")), float(m.call(&"mult"))], [6.0, 2.0], "1.0: x2 for 6 s")
 	game.card.upgrade(game.card.find("quick_draw"))
-	(m.get(&"_charge") as Dictionary)[game.loadout().slots[0]] = 1.0
+	assert_eq([float(m.call(&"boost_s")), float(m.call(&"mult"))], [6.0, 3.0], "overclocked: x3 for 6 s")
 	await _press(&"weapon_prev")
 	assert_eq(int(m.get(&"draws")), 1)
-	assert_gt(float(m.get(&"rush_left")), 0.0, "overclocked: the rush")
-	assert_eq(int(m.get(&"rushes")), 1)
-	# The ring on the holstered weapon card, on the tower.
-	(m.get(&"_charge") as Dictionary)[game.loadout().slots[1]] = 1.0
-	game.tower.queue_redraw()
-	await wait_process_frames(10)
-	assert_true(KitArt.has_tex("qd_ring|12|1|0") or KitArt.has_tex("qd_ring|12|1|1"), "the tower draws the full ring")
+	assert_almost_eq(float(m.get(&"boost_left")), 6.0, 0.2)
+	ws = m.call(&"widget_state")
+	assert_eq([int(ws["secs"]), int(ws["mult"]), bool(ws["on"])], [6, 3, true])
+	# A second switch starts it again from the top.
+	await wait_physics_frames(60)
+	await _press(&"weapon_prev")
+	assert_eq(int(m.get(&"draws")), 2)
+	assert_almost_eq(float(m.get(&"boost_left")), 6.0, 0.2, "a new switch refills it")
+	# Each state has its own widget.
+	var shown := {}
+	for st in 3:
+		shown[KitCard.widget("quick_draw", {"on": true, "boost": 1.0, "level": st, "secs": 3 if st == 0 else 6, "mult": 3 if st == 2 else 2}, 0.0).img.get_data()] = true
+	assert_eq(shown.size(), 3, "three different widgets")
 	game.card.eject(game.card.find("quick_draw"))
-	assert_false(bool(m.get(&"armed")))
+	assert_false(bool(m.call(&"boosting")), "ejected: the boost stops")
 
 
 # --- Grapple -----------------------------------------------------------------------------------
@@ -504,7 +527,7 @@ func test_mutation_rules_do_what_they_say() -> void:
 
 # --- Bank --------------------------------------------------------------------------------------
 
-func test_bank_keeps_a_share_unlocks_tiers_by_state_and_pays_out_on_eject() -> void:
+func test_bank_keeps_a_share_scales_the_piggy_and_pays_out_on_eject() -> void:
 	await _boot()
 	var m := _slot("bank")
 	game.bits = 0
@@ -522,32 +545,36 @@ func test_bank_keeps_a_share_unlocks_tiers_by_state_and_pays_out_on_eject() -> v
 			break
 	assert_gt(pig.shots, 0, "the piggy shoots")
 	assert_true(game.sound.played.has(&"piggy_shot"))
-	# Tiers, capped by the state.
-	m.set(&"balance", Tuning.card_bank_crypto)
-	assert_eq(int(m.call(&"tier")), 1, "prototype: investor at most")
+	# M90 (owner 2026-12-07): the tiers come with the balance at every state and only make the piggy
+	# faster and harder; the upgrades scale it too (1.0 its reach, overclocked its pace and damage).
+	var by_tier: Array = []
+	for bal: int in [0, Tuning.card_bank_investor, Tuning.card_bank_banker, Tuning.card_bank_tycoon]:
+		m.set(&"balance", bal)
+		by_tier.append([int(m.call(&"tier")), float(m.call(&"fire_s")), float(m.call(&"shot_damage"))])
+	assert_eq(by_tier.map(func(r: Array) -> int: return r[0]), [0, 1, 2, 3], "the prototype reaches every tier")
+	for i in range(1, 4):
+		assert_lt(float(by_tier[i][1]), float(by_tier[i - 1][1]), "tier %d fires faster" % i)
+		assert_gt(float(by_tier[i][2]), float(by_tier[i - 1][2]), "tier %d hits harder" % i)
+	assert_eq([float(by_tier[0][1]), float(by_tier[0][2])], [Tuning.card_piggy_fire_s, Tuning.card_piggy_damage], "the prototype's piggy is the old one")
+	assert_eq(float(m.call(&"reach")), Tuning.card_piggy_range, "prototype: the old reach")
 	game.card.upgrade(game.card.find("bank"))
-	assert_eq(int(m.call(&"tier")), 2, "1.0: ranter")
-	# Ranter: a hit costs banked bits, not a heart.
+	assert_eq(float(m.call(&"reach")), Tuning.card_piggy_range_1, "1.0: it reaches further")
+	assert_gt(Tuning.card_piggy_range_1, Tuning.card_piggy_range)
+	assert_eq([float(m.call(&"fire_s")), float(m.call(&"shot_damage"))], [by_tier[3][1], by_tier[3][2]], "1.0 changes the reach only")
+	game.card.upgrade(game.card.find("bank"))
+	assert_almost_eq(float(m.call(&"fire_s")), float(by_tier[3][1]) / Tuning.card_piggy_oc_rate, 0.0001, "overclocked: faster")
+	assert_almost_eq(float(m.call(&"shot_damage")), float(by_tier[3][2]) * Tuning.card_piggy_oc_damage, 0.0001, "and harder")
+	assert_eq(float(m.call(&"reach")), Tuning.card_piggy_range_1, "the 1.0 reach stays")
+	# A hit is a hit again: the bank pays for none (the Ranter is gone).
 	RunState.invincible = false
 	RunState._grace_until = -1.0
 	var h := _health()
 	var hp := h.hp()
 	h._invuln_until = -1.0
 	h.take(DamageInfo.make(1.0, &"contact", &"enemy", game.player.global_position))
-	assert_eq(h.hp(), hp, "the bank pays")
-	assert_eq(int(m.get(&"balance")), Tuning.card_bank_crypto - Tuning.card_bank_rant_cost)
+	assert_lt(h.hp(), hp, "the hit lands")
+	assert_eq(int(m.get(&"balance")), Tuning.card_bank_tycoon, "and costs no banked bits")
 	RunState.invincible = true
-	game.card.upgrade(game.card.find("bank"))
-	m.set(&"balance", Tuning.card_bank_crypto)
-	assert_eq(int(m.call(&"tier")), 3, "overclocked: crypto")
-	var w := game.loadout().current()
-	w.ready_in = 0.0
-	var before := _shots()
-	assert_true(game.loadout().try_fire(Vector2.RIGHT))
-	await wait_physics_frames(1)
-	for p in _shots():
-		if not (p in before):
-			assert_true(p.has_meta(&"card_crypto"), "crypto rounds")
 	# Ejected: the balance comes out as bits (none banked again).
 	var bits := game.bits
 	var bal := int(m.get(&"balance"))

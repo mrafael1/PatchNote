@@ -195,17 +195,34 @@ func test_room_1_teaches_walk_and_dash_then_gives_grapple() -> void:
 	assert_true(CardTutorial.L_GRAPPLE_IN in game.tutorial.said)
 
 
-func test_room_2_gives_auto_fire_and_fishing_bot_snaps() -> void:
+## M89.4: room 2's three modules taken, in order (each fills the next bay).
+func _room2_modules() -> void:
+	for id in CardTutorial.MODULES_2:
+		assert_eq(String(game.offer.get("id", "")), id, "room 2 gives %s" % id)
+		await _take_offer()
+		assert_true(game.card.has(id))
+
+
+## M89.4 (owner 2026-12-06): room 2 gives three modules; none of the touching pairs snaps, so Blob
+## teaches the swap; the first snap made is told and opens the door.
+func test_room_2_gives_three_modules_then_teaches_the_swap_and_the_snap() -> void:
 	await _boot(true)
 	await _room1()
 	await _take_offer()
 	game.enter_room(1, "w")
 	await wait_physics_frames(2)
-	assert_eq(String(game.offer.get("id", "")), "auto_fire", "room 2 gives Auto-fire")
-	assert_true(game.room_view.door_shut("e"))
-	await _take_offer()
-	assert_true(game.card.has("auto_fire"))
-	assert_true(game.card.has_combo(CardCombos.FISHING_BOT), "it matches Grapple: the combo forms")
+	await _room2_modules()
+	assert_eq(game.card.ids(), ["grapple", "infinite_ammo", "crates", "auto_fire"], "the order given")
+	assert_true(game.card.combos().is_empty(), "no touching pair snaps yet")
+	assert_true(CardCombos.boost_of("auto_fire", "infinite_ammo") != "", "but Auto-fire and Infinite ammo can")
+	assert_eq(game.tutorial.step, CardTutorial.SWAP)
+	_flush_lines()
+	assert_true(CardTutorial.L_SWAP_1 in game.tutorial.said and CardTutorial.L_SWAP_2 in game.tutorial.said, "Blob shows the swap")
+	assert_true(game.room_view.door_shut("e"), "the door waits for a snap")
+	await wait_physics_frames(3)
+	assert_true(game.can_rearrange(), "no enemies in room 2: the chips can move")
+	assert_true(game.swap_units(3, 2), "Auto-fire dragged next to Infinite ammo")
+	assert_eq(game.card.combos(), [["AUTO FIRE ++", 1, 2]], "AUTO FIRE ++ snaps")
 	game.tower.time_shift += 5000   # the snap plays out
 	await wait_process_frames(3)
 	await wait_physics_frames(2)
@@ -214,9 +231,6 @@ func test_room_2_gives_auto_fire_and_fishing_bot_snaps() -> void:
 	_flush_lines()
 	var said: Array[String] = game.tutorial.said
 	assert_true(CardTutorial.L_SNAP_1 in said and CardTutorial.L_SNAP_2 in said, "the two lines")
-	for line: String in [CardTutorial.L_SNAP_1, CardTutorial.L_SNAP_2]:
-		for word: String in ["HOOK", "THROW", "NEAREST", "FISHING"]:
-			assert_false(word in line, "the combo's effect is not told: %s" % line)
 	assert_false(game.room_view.door_shut("e"), "then the door opens")
 
 
@@ -228,7 +242,10 @@ func test_room_3_is_a_fight_then_the_door_into_the_real_run() -> void:
 	await _take_offer()
 	game.enter_room(1, "w")
 	await wait_physics_frames(2)
-	await _take_offer()
+	await _room2_modules()
+	await wait_physics_frames(3)
+	assert_true(game.swap_units(3, 2))
+	await wait_physics_frames(2)
 	game.tutorial._slot_at -= 5000
 	await wait_physics_frames(2)
 	game.enter_room(2, "w")

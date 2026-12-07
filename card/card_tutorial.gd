@@ -5,9 +5,12 @@ extends Node2D
 ## short line at a time.
 ##   Room 1  movement only: walk, then dash (the run's base action). It then gives GRAPPLE through
 ##           the usual offer (E takes it), so the player learns to slot a module. The door opens.
-##   Room 2  it gives AUTO-FIRE, which matches Grapple: FISHING BOT snaps (M83's snap). Two lines:
-##           a snap is an unknown bonus, and modules work on each other even without one. The
-##           combo's effect is never told.
+##   Room 2  M89.4 (owner 2026-12-06): it gives three modules, one after another (MODULES_2:
+##           Infinite ammo, Crates, Auto-fire), so the card reads Grapple, Infinite ammo, Crates,
+##           Auto-fire: no touching pair snaps, but Auto-fire snaps with Infinite ammo (or Grapple)
+##           and Crates with Grapple. Blob shows the swap (drag a chip on the card) and names one
+##           pair; the first snap made is told (a touching pair gets a boost, apart they still work
+##           together) and the door opens.
 ##   Room 3  a short fight (three stage-1 commons) with the two modules; once clean, the door out
 ##           is the way into the real run, which starts fresh (pistol, empty card): CardGame leaves
 ##           the tutorial by reloading the scene, so nothing of it carries over.
@@ -18,10 +21,12 @@ extends Node2D
 signal finished(skipped: bool)
 
 ## Steps, in order.
-enum { WALK, DASH, GRAPPLE, TO_ROOM2, AUTO, SNAP, TO_ROOM3, FIGHT, OUT, DONE }
+enum { WALK, DASH, GRAPPLE, TO_ROOM2, AUTO, SWAP, SNAP, TO_ROOM3, FIGHT, OUT, DONE }
 
 const MODULE_1 := "grapple"
-const MODULE_2 := "auto_fire"
+const MODULE_2 := "auto_fire"           ## the last of room 2's three (the one Blob tells to move)
+## M89.4: room 2's modules, in the order given (each fills the first free bay).
+const MODULES_2: Array[String] = ["infinite_ammo", "crates", "auto_fire"]
 const WALK_TILES := 4.0                  ## tiles walked before the dash is taught
 const HOLD_SKIP := 1.0                   ## real seconds Enter is held to skip
 const SNAP_WAIT := 1.5                   ## real seconds after the slot: the lines come even if no snap was heard
@@ -33,9 +38,12 @@ const L_DASH := "NOW DASH: SHIFT OR RIGHT CLICK."
 const L_GRAPPLE := "A MODULE! WALK TO IT, PRESS E."
 const L_GRAPPLE_IN := "GRAPPLE TOOK THE DASH KEY. TRY IT."
 const L_DOOR := "DOOR'S OPEN. NEXT ROOM."
-const L_AUTO := "ANOTHER ONE. E AGAIN."
-const L_SNAP_1 := "A SNAP GIVES A BONUS. GUESS WHICH."
-const L_SNAP_2 := "NO SNAP? MODULES STILL TALK."
+const L_AUTO := "THREE MODULES. GRAB THEM ALL."
+const L_MORE := "NEXT ONE. E AGAIN."
+const L_SWAP_1 := "YOUR CARD: DRAG A CHIP TO SWAP."
+const L_SWAP_2 := "AUTO-FIRE + AMMO: MAKE THEM TOUCH."
+const L_SNAP_1 := "SNAP! TOUCHING PAIRS GET A BOOST."
+const L_SNAP_2 := "APART, THEY STILL WORK TOGETHER."
 const L_FIGHT := "BUGS. LET THE MODULES WORK."
 const L_OUT := "CLEAN. THE REAL RUN IS THROUGH THERE."
 const L_EMPTY := "THE REAL BUILD STARTS EMPTY."
@@ -154,7 +162,9 @@ func bump(_side: String) -> bool:
 		GRAPPLE:
 			line = L_GRAPPLE
 		AUTO:
-			line = L_AUTO
+			line = L_MORE
+		SWAP:
+			line = L_SWAP_2
 		SNAP:
 			return true   # the lines are on their way
 	if game.perch.line != line and not line in _queue:
@@ -174,10 +184,11 @@ func on_room(r: StageRoom) -> void:
 			if step == WALK:
 				say(walk_line())
 		1:
-			if step <= AUTO and not game.card.has(MODULE_2):
+			if step <= AUTO and _next_module() != "":
+				var first := step < AUTO
 				step = AUTO
-				game.call(&"_show_offer", {"id": MODULE_2, "flavour": "plain", "line": ""})
-				say(L_AUTO)
+				_offer_next()
+				say(L_AUTO if first else L_MORE)
 		2:
 			if step < FIGHT:
 				step = FIGHT
@@ -208,6 +219,20 @@ func _give_grapple() -> void:
 	say(L_GRAPPLE)
 
 
+## M89.4: the next of room 2's modules not on the card yet ("" all are).
+func _next_module() -> String:
+	for id in MODULES_2:
+		if not game.card.has(id):
+			return id
+	return ""
+
+
+func _offer_next() -> void:
+	var id := _next_module()
+	if id != "":
+		game.call(&"_show_offer", {"id": id, "flavour": "plain", "line": ""})
+
+
 func _on_slotted(_index: int, id: String) -> void:
 	if id == MODULE_1 and step <= GRAPPLE:
 		step = TO_ROOM2
@@ -216,14 +241,20 @@ func _on_slotted(_index: int, id: String) -> void:
 		say(L_DOOR)
 		if game.current == 0:
 			_open("e")
-	elif id == MODULE_2 and step <= AUTO:
-		step = SNAP
+	elif id in MODULES_2 and step == AUTO:
 		_queue.clear()
-		_slot_at = Time.get_ticks_msec()
+		if _next_module() != "":
+			_offer_next.call_deferred()   # after take_offer clears the one just taken
+			say(L_MORE)
+			return
+		step = SWAP
+		if game.card.combos().is_empty():
+			say(L_SWAP_1)
+			say(L_SWAP_2)
 
 
 func _on_snapped(_gap: int) -> void:
-	if step == SNAP and game.card.has_combo(CardCombos.FISHING_BOT):
+	if step == SWAP or step == SNAP:
 		_snap_heard = true
 
 
@@ -248,7 +279,14 @@ func tick() -> void:
 			step = DASH
 			say(L_DASH)
 	_last = p
-	if step == SNAP and game.card.has_combo(CardCombos.FISHING_BOT) and (_snap_heard or Time.get_ticks_msec() - _slot_at >= int(SNAP_WAIT * 1000.0)):
+	# M89.4: a pair touches (the player swapped one in): the snap is told once it was heard (or after
+	# SNAP_WAIT if no sound came).
+	if step == SWAP and not game.card.combos().is_empty():
+		step = SNAP
+		_queue.clear()
+		game.perch.line = ""
+		_slot_at = Time.get_ticks_msec()
+	if step == SNAP and (_snap_heard or Time.get_ticks_msec() - _slot_at >= int(SNAP_WAIT * 1000.0)):
 		_after_snap()
 
 

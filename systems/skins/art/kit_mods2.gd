@@ -102,8 +102,8 @@ static func sweep(id: String, s: Dictionary, u: float) -> Dictionary:
 	var o := s.duplicate()
 	match id:
 		"quick_draw":
-			o["ring"] = minf(1.0, u * 1.25)
-			o["full"] = u >= 0.8
+			o["on"] = u > 0.15       # M90: a switch, then the boost drains
+			o["boost"] = clampf(1.0 - (u - 0.15) / 0.85, 0.0, 1.0)
 		"grapple":
 			o["ready"] = u
 			o["out"] = u > 0.3 and u < 0.7
@@ -124,44 +124,56 @@ static func sweep(id: String, s: Dictionary, u: float) -> Dictionary:
 	return o
 
 
-## QUICK-DRAW: the holstered gun's charge dial (16 cells round the draw mark), the gun's round in
-## a small window, the READY lamp, the rush bar (overclocked). s: ring (0..1), full, gun (the
-## holstered gun's id), mult (2 / 3), rush (0..1).
+## QUICK-DRAW (M90: a switch boosts the damage for a few seconds; one layout a state, each shows
+## its own numbers). The dial: a ring of cells round the multiplier, one cell a half second (6 cells
+## at the prototype's 3 s, 12 from 1.0's 6 s), all lit as a switch starts the boost and going out
+## clockwise as it drains; the multiplier in its middle ("x2"; overclocked "x3" on a gold core).
+## The right column: the swap sign (two guns trading places: what starts it) in a small window, the
+## seconds ("3S" / "6S") and the boost bar, one notch a second. s: boost (1..0 left), on, mult,
+## secs, level (the module's state).
+const SWAP := ["...X.....", "..XX.....", ".XXXXXXXX", "..XX.....", "...X.X...", ".....XX..", "XXXXXXXX.", ".....XX..", ".....X..."]
+
+
 static func _quick_draw(g: KitBuf, s: Dictionary, t: float) -> void:
 	var cy := KitArt.ramp("cyan")
 	var gd := KitArt.ramp("gold")
 	var k := KitArt.ink()
-	var ring := clampf(float(s.get("ring", 0.0)), 0.0, 1.0)
-	var full := bool(s.get("full", false))
-	var blink := full and floori(t * 6.0) % 2 == 0
+	var lv := clampi(int(s.get("level", 1)), 0, 2)
+	var secs := int(s.get("secs", 3 if lv <= 0 else 6))
+	var mult := int(s.get("mult", 3 if lv >= 2 else 2))
+	var on := bool(s.get("on", false))
+	var boost := clampf(float(s.get("boost", 0.0)), 0.0, 1.0) if on else 0.0
+	var hot := mult >= 3
+	var pulse := on and not bool(s.get("still", false)) and floori(t * 6.0) % 2 == 0
 	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, cy[0], cy[2], KitArt.plate_lo(cy), cy[1])
 	var cx := 19
 	var c2 := 21
-	g.disc_i(cx, c2, 16, k).disc_i(cx, c2, 15, cy[1]).disc_i(cx, c2, 9, k).disc_i(cx, c2, 8, KitArt.c("ink", 1))
-	var lit := floori(ring * 16.0 + 0.001)
-	for i in 16:
-		var a := -PI / 2.0 + TAU * i / 16.0
+	g.disc_i(cx, c2, 16, k).disc_i(cx, c2, 15, cy[1]).disc_i(cx, c2, 9, k).disc_i(cx, c2, 8, gd[1] if hot else KitArt.c("ink", 1))
+	var n := clampi(secs * 2, 2, 16)
+	var lit := ceili(boost * n - 0.001)
+	var live: Color = gd[4] if hot else cy[4]
+	for i in n:
+		var a := -PI / 2.0 + TAU * i / float(n)
 		var p := Vector2i(roundi(cx + cos(a) * 12.0), roundi(c2 + sin(a) * 12.0))
-		var col: Color = (Color.WHITE if blink else gd[4]) if full else (cy[4] if i < lit else KitArt.c("ink", 2))
-		g.rect(p.x - 1, p.y - 1, 3, 3, k).rect(p.x - 1, p.y - 1, 2, 2, col)
-	var m := "x%d" % int(s.get("mult", 2))
-	KitArt.text(g, m, cx - KitArt.text_width(m) / 2, c2 - 3, gd[4] if full else cy[3])
-	# The holstered gun's round, and the READY lamp.
+		var col: Color = (Color.WHITE if pulse and i == lit - 1 else live) if i < lit else KitArt.c("ink", 2)
+		if n <= 8:
+			g.rect(p.x - 2, p.y - 2, 5, 5, k).rect(p.x - 1, p.y - 1, 3, 3, col)
+		else:
+			g.rect(p.x - 1, p.y - 1, 3, 3, k).rect(p.x - 1, p.y - 1, 2, 2, col)
+	var m := "x%d" % mult
+	var mc: Color = (Color.WHITE if on else gd[4]) if hot else (Color.WHITE if on else cy[3])
+	KitArt.text(g, m, cx - KitArt.text_width(m) / 2, c2 - 3, mc)
+	# The swap sign, the seconds and the boost bar.
 	KitCard._lcd(g, 39, 4, 21, 13)
-	var gun := String(s.get("gun", ""))
-	var rb := KitCard.round_buf(gun if gun != "" else "pistol")
-	g.blit(rb, 49 - rb.w / 2, 7)
-	if gun == "":
-		g.tint(40, 5, 19, 11, KitArt.alpha(k, 0.6))
-	KitTower._led(g, 41, 21, KitArt.ramp("lime"), full)
-	g.rect(46, 21, 13, 2, k).rect(46, 21, 13, 1, gd[4] if full else KitArt.c("ink", 2))
-	# The rush bar (overclocked: the drawn gun fires faster).
-	var rw := roundi(18.0 * clampf(float(s.get("rush", 0.0)), 0.0, 1.0))
+	g.grid(SWAP, {"X": live if on else cy[2]}, 45, 6)
+	var st := "%dS" % secs
+	KitArt.text(g, st, 50 - KitArt.text_width(st) / 2, 19, gd[4] if hot else cy[4])
 	g.rect(39, 27, 21, 6, k).rect(40, 28, 19, 4, KitArt.c("ink", 1))
+	var rw := roundi(19.0 * boost)
 	if rw > 0:
-		g.rect(40, 28, rw, 4, cy[3]).rect(40, 28, rw, 1, Color.WHITE)
-	for i in range(1, 4):
-		g.rect(40 + i * 5, 30, 1, 2, k)
+		g.rect(40, 28, rw, 4, gd[3] if hot else cy[3]).rect(40, 28, rw, 1, Color.WHITE)
+	for i in range(1, secs):
+		g.rect(40 + roundi(19.0 * i / float(secs)), 30, 1, 2, k)
 	KitCard.screw(g, 41, 37)
 	KitCard.screw(g, 56, 37)
 
@@ -192,8 +204,25 @@ static func _grapple(g: KitBuf, s: Dictionary, t: float) -> void:
 		for i in range(25, hx - 4, 4):
 			g.put(i, 17 + roundi(float(i - 22) / float(hx - 25) * float(hy - 17)), gy[4])
 	g.grid(["..LL...", "...LL..", "kkkkLLL", "WLLLLLL", "kkkkLLL", "...LL..", "..LL..."], {"L": l[3], "k": l[1], "W": gy[4]}, hx - 3, hy - 3)
-	if bool(s.get("caught", false)):
-		g.grid(KitMods.BUG, {"X": KitArt.c("red", 3), "k": k}, hx + 4, hy - 2)
+	# M91.2: what the state adds, on the target: from 1.0 stun stars over it; overclocked a second
+	# target the hook jumps to (a gold dashed link). Idle, the targets are ghosts.
+	var lv := clampi(int(s.get("level", 1)), 0, 2)
+	var caught := bool(s.get("caught", false))
+	var gd := KitArt.ramp("gold")
+	var bx := hx + 4 if out else 46
+	var by := hy - 2 if out else 15
+	if caught:
+		g.grid(KitMods.BUG, {"X": KitArt.c("red", 3), "k": k}, bx, by)
+	elif lv >= 1 and not out:
+		g.grid(KitMods.BUG, {"X": KitArt.c("ink", 3), "k": KitArt.c("ink", 1)}, bx, by)
+	if lv >= 1 and (caught or not out):
+		var sc: Color = gd[4] if caught else gd[2]
+		g.grid([".X.", "XXX", ".X."], {"X": sc}, bx - 2, by - 5).grid([".X.", "XXX", ".X."], {"X": sc}, bx + 3, by - 6)
+	if lv >= 2 and (caught or not out):
+		var x2 := bx - 9 if out else bx + 7
+		for i in 3:
+			g.put(bx + 2 + (x2 - bx) * (i + 1) / 4, by + 5 + i, gd[4] if caught else gd[2])
+		g.grid(KitMods.BUG, {"X": KitArt.c("red", 3) if caught else KitArt.c("ink", 3), "k": k if caught else KitArt.c("ink", 1)}, x2, by + 8)
 	# The cooldown bar and its lamps.
 	var w := roundi(40.0 * ready)
 	g.rect(3, 34, 44, 7, k).rect(4, 35, 42, 5, KitArt.c("ink", 1))
@@ -233,7 +262,13 @@ static func _flask(g: KitBuf, s: Dictionary, t: float) -> void:
 		g.rect(4, 37, sw, 3, v[3]).rect(4, 37, sw, 1, Color.WHITE)
 	KitTower._led(g, 50, 21, v, n > 0)
 	KitTower._led(g, 56, 21, rd, n <= 0)
-	KitCard.screw(g, 50, 36)
+	# M91.2: overclocked, a shield beside its bar (a drink blocks hits); an empty socket before.
+	if int(s.get("level", 1)) >= 2:
+		var lit := sw > 0
+		var gd := KitArt.ramp("gold")
+		g.grid(["XXXXXXX", "XwXXXXo", "XwXXXXo", "XXXXXXo", ".XXXXo.", "..XXo..", "...o..."], {"X": gd[4] if lit else gd[2], "w": Color.WHITE if lit else gd[3], "o": gd[3] if lit else gd[1]}, 48, 34)
+	else:
+		g.rect(49, 35, 5, 5, KitArt.c("ink", 1)).rect(50, 36, 3, 3, KitArt.c("ink", 2))
 	KitCard.screw(g, 57, 36)
 
 
@@ -274,7 +309,12 @@ static func _mutation(g: KitBuf, s: Dictionary, t: float) -> void:
 		var a := ph + y * 0.38
 		var x1 := 10 + roundi(sin(a) * 4.0)
 		var x2 := 10 - roundi(sin(a) * 4.0)
-		g.put(x1, y, m[4] if cos(a) > 0.0 else m[2]).put(x2, y, KitArt.c("lime", 3) if cos(a) <= 0.0 else KitArt.c("lime", 2))
+		# M91.3 (owner): overclocked the helix itself changes: gold and white strands (it drops cores).
+		var oc := int(s.get("level", 1)) >= 2
+		var s1: Array = KitArt.ramp("gold") if oc else m
+		var s2a: Color = Color.WHITE if oc else KitArt.c("lime", 3)
+		var s2b: Color = KitArt.c("bone", 2) if oc else KitArt.c("lime", 2)
+		g.put(x1, y, s1[4] if cos(a) > 0.0 else s1[2]).put(x2, y, s2a if cos(a) <= 0.0 else s2b)
 		if y % 4 == 0 and absi(x1 - x2) > 1:
 			g.rect(mini(x1, x2) + 1, y, absi(x1 - x2) - 1, 1, KitArt.c("ink", 3))
 	# The glass with the rule.
@@ -298,23 +338,18 @@ static func _mutation(g: KitBuf, s: Dictionary, t: float) -> void:
 ## BANK. M82 (v17 batch 2): the piggy became the memory-bank chip (a ceramic EPROM, the "vault ROM":
 ## a quartz window where the saved bits glow), escalating with the state: a bare DIP-10 with tin pins
 ## and one bit (prototype), a DIP-14 with the "01" bits mark and a label (1.0), gold pins and a glowing
-## die with the crypto hex (overclocked). The chip bay x 3..24, y 3..30; the balance LCD x 28..60, y
+## die with the hex mark (overclocked). The chip bay x 3..24, y 3..30; the balance LCD x 28..60, y
 ## 3..18 (closed-corner seg digits, a "1" kerned to its stroke, centred; no ghost segments); the tier
-## strip x 28..60, y 22..30 (a glyph a tier: crosshair, up arrow, shield, hex; lit / open / padlocked);
-## the bar x 3..60, y 34..40: the way to the next tier, or from the ranter tier one notch per rant
-## (a cancelled hit); in debt the digits, the die and the bar turn red. s: balance, debt, limit, tier,
-## next, max_tier, rant (bits a cancelled hit costs), shoot (the chip just shot: its die flashes),
-## level (the module's state).
+## strip x 28..60, y 22..30; the bar x 3..60, y 34..40: the way to the next tier (full at the last);
+## in debt the digits, the die and the bar turn red.
+## M90 (owner 2026-12-07): the tiers only make the chip shoot faster and harder, so the strip is four
+## rising bars (a signal meter: lit up to the tier reached, no padlock: every tier at every state),
+## and each state shows what it adds in the chip bay: a reach ruler over the chip (a short double
+## arrow at the prototype, the bay's width from 1.0: it reaches further) and, overclocked, gold
+## chevrons under it (faster, harder). s: balance, debt, limit, tier, next, shoot (the chip just
+## shot: its die flashes), level (the module's state).
 const BITS01 := ["###..#", "#.#.##", "#.#..#", "#.#..#", "###..#"]
 const HEX65 := [".####.", "#....#", "#.##.#", "#....#", ".####."]
-const BANK_GLYPHS := {
-	"spend": ["..#..", "..#..", "##.##", "..#..", "..#.."],
-	"invest": ["..#..", ".###.", "#.#.#", "..#..", "..#.."],
-	"rant": ["#####", "#####", "#####", ".###.", "..#.."],
-	"crypto": [".###.", "#...#", "#.#.#", "#...#", ".###."],
-	"lock": [".###.", ".#.#.", "#####", "##.##", "#####"],
-}
-const BANK_TIERS: Array[String] = ["spend", "invest", "rant", "crypto"]
 
 
 static func _bank(g: KitBuf, s: Dictionary, _t: float) -> void:
@@ -325,7 +360,6 @@ static func _bank(g: KitBuf, s: Dictionary, _t: float) -> void:
 	var debt := int(s.get("debt", 0))
 	var in_debt := debt > 0
 	var tier := int(s.get("tier", 0))
-	var mx := int(s.get("max_tier", lv + 1))
 	var nxt := int(s.get("next", 25))   # M84: the Investor tier's bits
 	var mood := "debt" if in_debt else ("lit" if bool(s.get("shoot", false)) else "")
 	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, mn[0], mn[2], KitArt.plate_lo(mn), mn[1])
@@ -335,6 +369,15 @@ static func _bank(g: KitBuf, s: Dictionary, _t: float) -> void:
 		eprom(g, 6, 11, false, false, mood)
 	else:
 		eprom(g, 6, 9, true, lv >= 2, mood)
+	# M90: the reach ruler (row 6) and, overclocked, the chevrons (rows 27..29).
+	var rc: Color = KitArt.c("gold", 4) if lv >= 2 else (mn[4] if lv == 1 else mn[2])
+	var rx0 := 11 if lv <= 0 else 5
+	var rx1 := 16 if lv <= 0 else 22
+	g.rect(rx0, 6, rx1 - rx0 + 1, 1, rc)
+	g.put(rx0 + 1, 5, rc).put(rx0 + 1, 7, rc).put(rx1 - 1, 5, rc).put(rx1 - 1, 7, rc)
+	if lv >= 2:
+		for i in 3:
+			g.grid(["X.", ".X", "X."], {"X": KitArt.c("gold", 4 if i == 2 else 3)}, 9 + 4 * i, 27)
 	# The balance.
 	KitCard._box(g, 28, 3, 33, 16, KitArt.c("ink", 1), KitArt.c("ink", 0))
 	var txt := ("-%d" % mini(debt, 999)) if in_debt else str(mini(bal, 9999))
@@ -354,16 +397,12 @@ static func _bank(g: KitBuf, s: Dictionary, _t: float) -> void:
 	g.rect(28, 22, 33, 9, k)
 	for i in 4:
 		var fx := 29 + 8 * i
-		var st := "on" if not in_debt and i <= tier else ("open" if i <= mx else "lock")
-		match st:
-			"on":
-				g.rect(fx, 23, 7, 7, mn[2]).rect(fx, 23, 7, 1, mn[3]).rect(fx, 29, 7, 1, mn[1])
-			"open":
-				g.rect(fx, 23, 7, 7, KitArt.c("ink", 1))
-			_:
-				g.rect(fx, 23, 7, 7, KitArt.c("ink", 1)).rect(fx, 23, 7, 1, KitArt.c("ink", 0)).rect(fx, 29, 7, 1, KitArt.c("ink", 2))
-		var col: Color = Color.WHITE if st == "on" else (mn[1] if st == "open" else KitArt.c("ink", 3))
-		g.grid(BANK_GLYPHS["lock" if st == "lock" else BANK_TIERS[i]], {"#": col}, fx + 1, 24)
+		var lit := not in_debt and i <= tier
+		g.rect(fx, 23, 7, 7, KitArt.c("ink", 1))
+		var bh := 2 + i   # M90: a rising bar a tier (2..5 px)
+		g.rect(fx + 2, 29 - bh, 3, bh, mn[3] if lit else mn[1])
+		if lit:
+			g.rect(fx + 2, 29 - bh, 3, 1, Color.WHITE if i == tier else mn[4])
 	# The bar.
 	KitCard._box(g, 3, 34, 58, 7, KitArt.c("ink", 1))
 	var empty := KitArt.c("ink", 1).lerp(mn[0], 0.6)
@@ -373,14 +412,6 @@ static func _bank(g: KitBuf, s: Dictionary, _t: float) -> void:
 		g.rect(4, 35, 56, 5, KitArt.c("ink", 1).lerp(rd[0], 0.6))
 		if w > 0:
 			g.rect(4, 35, w, 5, rd[2]).rect(4, 35, w, 1, rd[3]).rect(4, 39, w, 1, rd[1])
-	elif tier >= 2:
-		var n := mini(11, bal / maxi(1, int(s.get("rant", 15))))   # M84: a rant costs 15
-		for i in 11:
-			var sx := 5 + 5 * i
-			if i < n:
-				g.rect(sx, 35, 4, 5, mn[3]).rect(sx, 35, 4, 1, mn[4]).rect(sx, 39, 4, 1, mn[2])
-			else:
-				g.rect(sx, 35, 4, 5, empty)
 	else:
 		var w2 := 56 if nxt <= 0 else roundi(56.0 * clampf(float(bal) / float(nxt), 0.0, 1.0))
 		g.rect(4, 35, 56, 5, empty)
@@ -491,24 +522,6 @@ static func _tag(g: KitBuf, f: Color, hi: Color, lo: Color, plate: Color) -> voi
 
 # --- in the run --------------------------------------------------------------------------------
 
-## Quick-draw's ring on the holstered weapon card (13 x 13): 12 cells filling clockwise; full: gold
-## with a white core (`k` 0..1 its shine).
-static func qd_ring(frac: float, full: bool, k := 0) -> KitBuf:
-	var g := KitBuf.new(13, 13)
-	var cy := KitArt.ramp("cyan")
-	var gd := KitArt.ramp("gold")
-	g.disc_i(6, 6, 6, KitArt.ink()).disc_i(6, 6, 3, KitBuf.CLEAR)
-	var lit := floori(clampf(frac, 0.0, 1.0) * 12.0 + 0.001)
-	for i in 12:
-		var a := -PI / 2.0 + TAU * (i + 0.5) / 12.0
-		var p := Vector2i(roundi(6.0 + cos(a) * 4.6), roundi(6.0 + sin(a) * 4.6))
-		var col: Color = (Color.WHITE if k == 1 else gd[4]) if full else (cy[3] if i < lit else KitArt.c("ink", 2))
-		g.put(p.x, p.y, col)
-	if full:
-		g.disc_i(6, 6, 2, gd[3]).put(6, 6, Color.WHITE)
-	return g
-
-
 ## A link of the hook's chain (3 x 3).
 static func hook_link() -> KitBuf:
 	return KitBuf.new(3, 3).grid([".X.", "XoX", ".X."], {"X": KitArt.c("grey", 3), "o": KitArt.ink()})
@@ -541,13 +554,6 @@ static func shield_ring(turn: int) -> KitBuf:
 		var p := Vector2i(roundi(12.5 + cos(a) * 11.5), roundi(15.5 + sin(a) * 14.5))
 		g.put(p.x, p.y, v[4] if i % 8 == 0 else v[3])
 	return g
-
-
-## A crypto round (6 x 6): a mint hexagon, its shine on frame `f`.
-static func crypto_shot(f: int) -> KitBuf:
-	var m := KitArt.ramp("mint")
-	return KitBuf.new(6, 6).grid(["..XX..", ".XWMX.", "XWMMMX", "XMMMoX", ".XMoX.", "..XX.."],
-			{"X": KitArt.ink(), "W": Color.WHITE if f % 2 == 0 else m[4], "M": m[3], "o": m[2]})
 
 
 ## The Bank's mascot in the run (M82, v17 batch 2: the memory-bank chip, the widget's, in place of the

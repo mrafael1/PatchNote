@@ -56,7 +56,7 @@ func _physics_process(delta: float) -> void:
 	if best != null:
 		var h := Component.find(best, Health) as Health
 		if h != null:
-			h.take(DamageInfo.make(Tuning.card_yeet_damage, &"projectile", &"player", to, &"card_yeet"))
+			h.take(DamageInfo.make(Tuning.card_yeet_damage * (1.0 + game.card.boost("crate_throw")), &"projectile", &"player", to, &"card_yeet"))
 		hit_foe = best
 		on_foe = true
 		_land()

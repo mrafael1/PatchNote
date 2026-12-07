@@ -33,7 +33,8 @@ func on_eject() -> void:
 func pick() -> Node2D:
 	var me := game.player as Node2D
 	var best: Node2D = null
-	var best_d := Tuning.card_autofire_range * Tuning.card_autofire_range
+	var reach := Tuning.card_autofire_range * (1.0 + game.card.boost("autofire_range"))   # M89 LOCK-ON
+	var best_d := reach * reach
 	for e in game.get_tree().get_nodes_in_group(&"enemy"):
 		var n := e as Node2D
 		if not EnemyCommon.targetable(n) or n.has_meta(&"card_ally"):   # M77d: not a Swarm ally

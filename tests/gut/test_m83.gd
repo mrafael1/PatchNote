@@ -162,7 +162,7 @@ func test_an_unplug_springs_both_widgets_back_to_their_pitch() -> void:
 	_layout(["grapple", "auto_fire", "bank", "timer"])
 	await _settle()
 	assert_true(game.can_rearrange())
-	assert_true(game.swap_units(1, 3), "auto-fire and timer trade places: FISHING BOT breaks")
+	assert_true(game.swap_units(1, 3), "auto-fire and timer trade places: REEL-IN breaks")
 	assert_eq(game.tower.gap_state(0), "unmesh", "the teeth unmesh first")
 	assert_gt(game.tower.offsets()[0], 0, "still pulled together for a moment")
 	game.tower.time_shift += int(Tower.UNMESH_TIME * 1000.0) + 20
@@ -208,7 +208,7 @@ func test_the_slam_clicks_and_the_mascot_speaks_once_per_combo() -> void:
 	game.tower.time_shift += 1000
 	await wait_process_frames(3)
 	assert_eq(game.sound.count_of(&"link_click"), clicks + 1, "link_click on the slam")
-	assert_string_contains(game.perch.line, "FISHING BOT")
+	assert_string_contains(game.perch.line, "REEL-IN")   # M89: the snap names the boost
 	var said := game.snap_lines
 	# Break it and form it again: no second line.
 	assert_true(game.swap_units(1, 3))

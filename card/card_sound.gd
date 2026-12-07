@@ -416,8 +416,6 @@ func _batch_three() -> void:
 		var pig: Variant = bank.get(&"piggy")
 		if pig != null and is_instance_valid(pig) and _grew("piggy_shots", float((pig as Node).get(&"shots"))):
 			play(&"piggy_shot", 0.06)
-		if _grew("bank_rants", float(bank.get(&"rants"))):
-			play(&"reel_coin", 0.0)
 		if _grew("bank_tier", float(bank.call(&"tier"))):
 			play(&"level_ok", 0.0)
 	var path := game.card.module("path")

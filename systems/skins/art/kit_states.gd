@@ -57,11 +57,16 @@ const STYLE := {"p": [2, 4, 3, 1, 4, 1], "c": [0, 2, 1, -1, 3, 1], "g": [1, 3, 2
 ## Key caps the overclock never touches (widget px).
 ## M82 (v17 batch 2): Time-reload's R key x 52, Booster's F key on its gauge's bottom line.
 const KEYS := {"time_reload": [Rect2i(52, 3, 9, 12)], "slow_motion": [Rect2i(47, 4, 9, 12)], "booster": [Rect2i(52, 29, 9, 12)],
-	"flask": [Rect2i(50, 4, 9, 12)]}
+	"flask": [Rect2i(50, 4, 9, 12)],
+	"locked_room": [Rect2i(40, 22, 21, 11)]}   # M91.1: the cache's tray keeps its dark face and its prizes' colours
 ## M82 (v17): widgets whose layout changes with the module's state (s.level).
 ## Batch 2: the Bank (its chip), Booster (cards per pack, mod slots), Level-up (cap, hearts), Gold (the
 ## paytable) and Infinite ammo (the rate scale).
-const BY_LEVEL: Array[String] = ["lucky_7", "bank", "booster", "level_up", "gold", "infinite_ammo"]
+## M90: Quick-draw (the seconds and the multiplier) and Evolve (what it evolves: dash, gun, module).
+const BY_LEVEL: Array[String] = ["lucky_7", "bank", "booster", "level_up", "gold", "infinite_ammo", "quick_draw", "evolve",
+	"teleport", "champion", "locked_room",   # M91 (first batch): one added part per state
+	"auto_fire", "time_reload", "grapple", "slow_motion", "anticipation", "flask", "crates", "swarm", "timer",
+	"path", "mutation"]   # M91.2: the rest (M91.3: not Fusion: its effect is reworked first)
 ## The mockup's own breadboards. M82 (v17 batch 2): Booster's went: its prototype is the dressed 1.0.
 const HAND_MADE: Array[String] = ["auto_fire", "slow_motion", "time_reload"]
 const ARROWS := ["..X..X", ".XX.XX", "XXXXXX", ".XX.XX", "..X..X"]
@@ -467,7 +472,7 @@ static func _overclock(id: String, src: KitBuf, inf: Dictionary) -> KitBuf:
 	var scr := ink1.lerp(hue_ramp(id)[1], 0.4)
 	for y in range(top + 3, WH - 3):
 		for x in range(3, WW - 3):
-			if src.at(x, y).is_equal_approx(ink1):
+			if src.at(x, y).is_equal_approx(ink1) and not _in_keys(inf["keys"], x, y):   # M91.1: KEYS here too
 				g.put(x, y, scr)
 	return g
 
@@ -664,6 +669,13 @@ static func _time_reload(g: KitBuf, s: Dictionary, t: float) -> void:
 			g.rect(sx + 1, 4, 1, 8, r[4])
 			if is_hot:
 				g.rect(sx + 2, 5, 2, 3, Color.WHITE)
+		if i >= 4:
+			# M91.2: the two rounds a perfect reload makes hot. M91.4 (owner: easier to tell apart): an
+			# orange tip on them (the 1.0's rounds all have one) and a 4 px mark.
+			g.rect(sx + 1, 17, 4, 1, KitArt.c("orange", 4))
+			g.rect(sx + 1, 4, 4, 3, KitArt.c("orange", 3) if live else KitArt.c("orange", 1))
+			if live:
+				g.rect(sx + 1, 4, 4, 1, KitArt.c("orange", 4))
 	KitCard.key(g, 50, 3, "R", bool(s.get("hit", false)) or (on and floori(t * 6) % 2 == 0))
 	g.rect(3, 19, 58, 14, k).rect(4, 20, 56, 12, KitArt.c("ink", 1))
 	var from := float(s.get("from", 0.55))
@@ -758,6 +770,9 @@ static func _auto_fire(g: KitBuf, s: Dictionary, t: float) -> void:
 	var fire := on and bool(s.get("fire", false))
 	for i in 8:
 		var l := fire and (i + 8 - floori(t * 12) % 4) % 4 == 0
+		if i % 4 == 3:
+			g.rect(5 + i * 4, 36, 3, 3, KitArt.c("ink", 2))   # M91.2: 3 rounds of 4: the prototype fires at 75%
+			continue
 		g.rect(5 + i * 4, 36, 3, 3, gd[4] if l else gd[2])
 		if l:
 			g.put(5 + i * 4, 36, Color.WHITE)

@@ -440,14 +440,20 @@ static func widget(g: KitBuf, _id: String, s: Dictionary, t: float) -> void:
 	# The room the player stands in.
 	g.rect(6, 12, 11, 11, k).rect(7, 13, 9, 9, b[4]).rect(7, 21, 9, 1, b[2])
 	g.rect(9, 15, 5, 5, k).rect(10, 16, 3, 3, KitArt.c("cyan", 2)).put(10, 16, Color.WHITE)
-	var n := maxi(1, hand.size())
+	# M91.2: with no hand yet, the fork still shows how many cards the state deals (2, then 3).
+	var n := hand.size() if not hand.is_empty() else (2 if int(s.get("level", 1)) <= 0 else 3)
 	for i in n:
 		var cy := 16 + roundi((i - (n - 1) / 2.0) * 9.0)
 		var on := i == pick
 		var lit := on or (open and floori(t * 4.0) % n == i)
 		var wc: Color = gd[3] if on else (KitArt.c("cyan", 2) if lit else KitArt.c("ink", 3))
 		g.rect(17, 17, 6, 1, wc).rect(23, mini(17, cy), 1, absi(cy - 17) + 1, wc).rect(23, cy, 10, 1, wc)
-		g.rect(33, cy - 4, 25, 9, gd[3] if on else k).rect(34, cy - 3, 23, 7, KitArt.c("ink", 2) if not on else gd[1])
+		if n >= 3:
+			# M91.3 (owner: three cards stuck to each other): no shared outline rows: each card is its
+			# 7 rows, 2 px apart; the one taken keeps gold ends.
+			g.rect(33, cy - 3, 25, 7, gd[3] if on else k).rect(34, cy - 3, 23, 7, KitArt.c("ink", 2) if not on else gd[1])
+		else:
+			g.rect(33, cy - 4, 25, 9, gd[3] if on else k).rect(34, cy - 3, 23, 7, KitArt.c("ink", 2) if not on else gd[1])
 		if i < hand.size():
 			room_icon(g, kind_icon(String(hand[i])), 35, cy - 3)
 			var dl: Array = s.get("danger", [])

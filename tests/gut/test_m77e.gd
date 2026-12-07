@@ -175,33 +175,29 @@ func test_a_champion_never_drops_a_gun_at_chance_zero() -> void:
 
 # --- 3. Quick-draw ------------------------------------------------------------------------------
 
-func test_quick_draw_prototype_fills_in_three_seconds() -> void:
-	assert_eq(Tuning.card_qd_fill_s, 3.0)
-
-
-func test_a_draw_shot_shows_a_draining_x2_over_the_player() -> void:
+## M90: the mark is the boost itself (it drains with the module's boost, on the player's time).
+func test_a_switch_shows_a_draining_x2_over_the_player() -> void:
 	await _boot()
 	assert_true(game.loadout().give(&"shotgun", 1))
 	game.loadout().select_slot(0)
 	var m := _slot("quick_draw")
-	(m.get(&"_charge") as Dictionary)[game.loadout().slots[1]] = 1.0
 	game.loadout().select_slot(1)
 	await wait_physics_frames(6)
-	assert_eq(int(m.get(&"draws")), 1, "a draw shot")
+	assert_eq(int(m.get(&"draws")), 1, "a boost")
 	var mark: DrawMark = null
 	for c in game._ui.get_children():
 		if c is DrawMark:
 			mark = c
 	assert_not_null(mark, "the mark over the player")
 	assert_eq(mark.text, "X2")
-	assert_almost_eq(mark.life, Tuning.card_qd_mark_s, 0.001)
 	var head := Vector2(game.room_at) + (game.player.global_position / CardGame.WORLD_PX).round()
 	assert_eq(mark.position, head, "it follows the player")
+	assert_almost_eq(mark.level(), float(m.call(&"boost_frac")), 0.001, "its level is the boost's")
 	var full := mark.level()
-	mark.time_shift = int(Tuning.card_qd_mark_s * 500.0)
+	await wait_physics_frames(60)
 	assert_lt(mark.level(), full, "it drains")
 	assert_gt(mark.level(), 0.0)
-	mark.time_shift = int(Tuning.card_qd_mark_s * 1000.0) + 50
+	m.set(&"boost_left", 0.0)
 	await wait_physics_frames(3)
 	assert_false(is_instance_valid(mark) and not mark.is_queued_for_deletion(), "then it goes")
 	assert_eq(DrawMark.label(3.5), "X3.5")

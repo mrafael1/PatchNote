@@ -93,28 +93,20 @@ func _plain_room(least := 3) -> StageRoom:
 
 # --- Bank ------------------------------------------------------------------------------------------
 
-func test_bank_tiers_are_0_25_50_150_and_a_rant_costs_15() -> void:
-	assert_eq([Tuning.card_bank_investor, Tuning.card_bank_ranter, Tuning.card_bank_crypto, Tuning.card_bank_rant_cost], [25, 50, 150, 15])
+## M90: the tiers kept their thresholds; the Ranter's paid hit went (test_m75: the Bank).
+func test_bank_tiers_are_0_25_50_150_at_every_state() -> void:
+	assert_eq([Tuning.card_bank_investor, Tuning.card_bank_banker, Tuning.card_bank_tycoon], [25, 50, 150])
 	await _boot()
-	assert_true(game.card.slot_in("bank", 0, CardModule.OVERCLOCKED))
+	assert_true(game.card.slot_in("bank", 0, CardModule.PROTOTYPE))
 	var m := game.card.module("bank")
 	for pair: Array in [[0, 0], [24, 0], [25, 1], [49, 1], [50, 2], [149, 2], [150, 3], [600, 3]]:
 		m.set(&"balance", pair[0])
 		assert_eq(int(m.call(&"tier")), pair[1], "%d banked bits" % pair[0])
 	m.set(&"balance", 40)
-	assert_eq(int(m.call(&"next_at")), 50, "the widget's bar runs to the Ranter's 50")
-	assert_eq(int((m.call(&"widget_state") as Dictionary)["rant"]), 15)
-	# Ranter: a hit costs 15 banked bits, not a heart.
-	m.set(&"balance", 65)
-	RunState.invincible = false
-	RunState._grace_until = -1.0
-	var h := Component.find(game.player, Health) as Health
-	h._invuln_until = -1.0
-	var hp := h.hp()
-	h.take(DamageInfo.make(1.0, &"contact", &"enemy", game.player.global_position))
-	assert_eq(h.hp(), hp, "the bank pays")
-	assert_eq(int(m.get(&"balance")), 50)
-	RunState.invincible = true
+	assert_eq(int(m.call(&"next_at")), 50, "the widget's bar runs to the Banker's 50")
+	m.set(&"balance", 150)
+	assert_eq(int(m.call(&"next_at")), -1, "no tier after the Tycoon")
+	assert_false((m.call(&"widget_state") as Dictionary).has("rant"), "no rant on the widget")
 
 
 # --- the armory, a test range -----------------------------------------------------------------------
@@ -189,8 +181,8 @@ func test_the_dummy_takes_hits_never_dies_and_pays_nothing() -> void:
 	assert_eq(game.kills, kills, "no kills")
 	assert_eq(gems[0], 0, "no drop of any kind")
 	assert_eq(int(bank.get(&"balance")), bal, "the bank banks nothing")
-	assert_eq(int(bank.get(&"mined")), 0, "crypto mines nothing off the dummy")
-	assert_almost_eq(float(qd.call(&"ring")), 0.0, 0.0001, "the shots charge no Quick-draw ring")
+	assert_eq(int(qd.get(&"boosted")), 0, "M90: Quick-draw boosts no shot in the armory")
+	assert_false(bool(qd.call(&"boosting")))
 	game.terminal.deployed.emit()
 	await wait_physics_frames(2)
 	assert_false(is_instance_valid(game.dummy), "the dummy goes with the armory")

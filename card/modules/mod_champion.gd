@@ -144,7 +144,7 @@ func _pay(at: Vector2, room_index: int) -> void:
 	if room_index >= 0:
 		_memo()[room_index] = int(_memo().get(room_index, 0)) + 1
 	paid += 1
-	game.drop_bits(at, Tuning.card_champion_bits)
+	game.drop_bits(at, roundi(Tuning.card_champion_bits * (1.0 + game.card.boost("champion_bits"))))   # M89 BOUNTY HOOK, GILDED
 	if state >= ONE and (state < OVERCLOCKED or _alive() == 0):
 		game.drop_heart(at + Vector2(0, 22))   # overclocked: once a room, the last one
 		hearts += 1

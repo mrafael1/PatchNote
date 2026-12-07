@@ -160,6 +160,13 @@ static func window_applies() -> bool:
 	return true
 
 
+## M89.5 (owner 2026-12-07, "not starting borderless fullscreen"): the card game chose the window
+## at its boot (borderless fullscreen, or --windowed). InputSetup's deferred apply() ran after it and
+## put the save's default "windowed" 1280 x 720 back; while this is set, apply() leaves the window's
+## mode and size alone (a setting changed on purpose still applies through _apply_key).
+static var window_owned := false
+
+
 ## Pushes every setting to the engine. `force` applies the window keys even under a tool
 ## (the windowed fullscreen check only).
 static func apply(force := false) -> void:
@@ -168,6 +175,8 @@ static func apply(force := false) -> void:
 		_apply_key(key)
 	if force or window_applies():
 		for key in WINDOW_KEYS:
+			if window_owned and not force and (key == "window_mode" or key == "window_scale"):
+				continue
 			_apply_window(key)
 
 

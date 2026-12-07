@@ -101,31 +101,46 @@ static func _fusion(g: KitBuf, s: Dictionary, t: float) -> void:
 const EVO_LABELS: Array[String] = ["D", "G", "M"]
 
 
+## M90 (owner 2026-12-07: the prototype showed a gun, so players waited for their gun to evolve):
+## the screen shows what THIS state evolves, plain on the left, evolved on the right, an arrow
+## between: the prototype the DASH (the player's dash frame; evolved: lit, speed lines behind it),
+## 1.0 the GUN in hand (its evolved drawing), overclocked the MODULE right below (its icon on a chip
+## tile; evolved: lit, the lime corner fold; "?" while no overclocked chip sits there). The right
+## side is dim until that evolution is live (lamps[level]). The EVO plate and its bar are gone.
+## s: level (the module's state), gun, evolved (the gun in hand is), lamps, reach, mod / mod_tag
+## (the module it evolves now, "" none).
 static func _evolve(g: KitBuf, s: Dictionary, t: float) -> void:
 	var r := KitArt.ramp("lime")
 	var k := KitArt.ink()
 	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, r[0], r[2], KitArt.plate_lo(r), r[1])
 	KitCard._lcd(g, 3, 3, 58, 25, true)
+	var lv := clampi(int(s.get("level", 1)), 0, 2)
 	var gun := String(s.get("gun", ""))
-	var done := bool(s.get("evolved", false))
-	if gun != "":
-		_blit_c(g, gun_small(gun, done), 16, 9)
-		_blit_c(g, gun_small(gun + KitGuns.EVO, not done), 47, 9)
-	# The arrow between them (7 px to each gun).
-	var ac: Color = r[4] if done or int(t * 3.0) % 3 == 0 else r[2]
-	g.rect(29, 9, 6, 1, ac).put(34, 8, ac).put(34, 10, ac).put(33, 7, ac).put(33, 11, ac)
-	# The EVO plate (y 15..25: 1 px under the guns, 1 px over the LCD's bottom ink); not yet full,
-	# the bar on the plate's centre line. Overclocked, the plate runs one step hotter.
-	var frac := clampf(float(s.get("frac", 0.0)), 0.0, 1.0)
-	if frac >= 1.0 or done:
-		var mg := KitArt.ramp("magenta")
-		var hot := 1 if bool(s.get("hot", false)) else 0
-		g.rect(6, 15, 52, 11, k).rect(7, 16, 50, 9, mg[1 + hot]).rect(7, 16, 50, 1, mg[2 + hot]).rect(7, 24, 50, 1, mg[hot])
-		KitArt.text(g, "EVO", 7 + (50 - KitArt.text_width("EVO")) / 2, 17, Color.WHITE)
-	else:
-		g.rect(6, 18, 52, 5, k).rect(7, 19, 50, 3, KitArt.c("ink", 2))
-		g.rect(7, 19, roundi(50 * frac), 3, r[3])
-	var lamps: Array = s.get("lamps", [false, done, false])
+	var lamps: Array = s.get("lamps", [false, bool(s.get("evolved", false)), false])
+	var done := lv < lamps.size() and bool(lamps[lv])
+	var still := bool(s.get("still", false))
+	match lv:
+		0:
+			var run := KitArt.sprite("player", 6)
+			if run != null:
+				_blit_c(g, _dim(run), 15, 15)
+				_blit_c(g, run if done else _dim(run), 48, 15)
+			if done:
+				var sh := 0 if still else floori(t * 8.0) % 3
+				for i in 3:
+					g.rect(35 - (sh + i) % 3, 10 + i * 5, 3, 1, r[4])
+		1:
+			if gun != "":
+				_blit_c(g, gun_small(gun, true), 15, 15)
+				_blit_c(g, gun_small(gun + KitGuns.EVO, not done), 48, 15)
+		_:
+			var mod := String(s.get("mod", ""))
+			var tag := String(s.get("mod_tag", ""))
+			_evo_tile(g, 6, 6, mod, tag, false, r)
+			_evo_tile(g, 39, 6, mod, tag, done, r)
+	# The arrow between them.
+	var ac: Color = r[4] if done or still or int(t * 3.0) % 3 == 0 else r[2]
+	g.rect(27, 15, 6, 1, ac).put(32, 14, ac).put(32, 16, ac).put(31, 13, ac).put(31, 17, ac)
 	var reach: Array = s.get("reach", [false, false, false])   # none given (an offer, the breadboard's mask): all locked
 	for i in 3:
 		g.rect(3 + i * 19, 29, 20, 12, k)
@@ -134,6 +149,29 @@ static func _evolve(g: KitBuf, s: Dictionary, t: float) -> void:
 		if i < reach.size() and bool(reach[i]):
 			st = "done" if i < lamps.size() and bool(lamps[i]) else "open"
 		_evo_cell(g, 3 + i * 19, 29, EVO_LABELS[i], st, r)
+
+
+## M90: `b` faded toward the screen (the "before" side, or an evolution not live yet).
+static func _dim(b: KitBuf) -> KitBuf:
+	var d := KitArt.c("ink", 1)
+	return b.mapped(func(c: Color, _x: int, _y: int) -> Color: return c.lerp(d, 0.6))
+
+
+## M90: a module on its chip tile (18 x 18 at x, y): the icon of `mod` ("" a "?"); `evo` lit with
+## the lime corner fold and a white top edge, else dim.
+static func _evo_tile(g: KitBuf, x: int, y: int, mod: String, tag: String, evo: bool, r: Array) -> void:
+	var k := KitArt.ink()
+	g.rect(x, y, 18, 18, k).rect(x + 1, y + 1, 16, 16, r[1] if evo else KitArt.c("ink", 2))
+	if mod != "":
+		var ic := KitCard.icon(mod, tag)
+		g.blit(ic if evo else _dim(ic), x + 1, y + 1)
+	else:
+		KitArt.text(g, "?", x + 9 - KitArt.text_width("?") / 2, y + 5, Color.WHITE if evo else KitArt.c("ink", 4))
+	if evo:
+		g.rect(x + 1, y + 1, 16, 1, Color.WHITE)
+		for j in 5:
+			g.rect(x + 12 + j, y + 1 + j, 5 - j, 1, r[4])
+		g.put(x + 15, y + 2, Color.WHITE)
 
 
 ## One D / G / M cell's face (x+1..x+18, y+1..y+10): a 3 x 3 lamp, 2 px, the 5 x 7 letter.
@@ -234,6 +272,6 @@ static func sweep(id: String, s: Dictionary, u: float) -> Dictionary:
 		o["gun"] = String(s.get("gun", "")) if String(s.get("gun", "")) != "" else "pistol"
 		o["frac"] = clampf(u * 1.4, 0.0, 1.0) if gun_on else 0.0
 		o["evolved"] = gun_on and u > 0.75
-		o["lamps"] = [u > 0.75, gun_on and u > 0.75, false]
+		o["lamps"] = [u > 0.75, gun_on and u > 0.75, reach.size() > 2 and bool(reach[2]) and u > 0.75]   # M90: the module too
 		o["reach"] = reach.duplicate()
 	return o

@@ -44,6 +44,9 @@ var launch := {}
 ## Runtime only, never saved: power stays in the session.
 var parts := {}
 var mag_bonus := 0
+## M89 (card snap boosts): field -> multiplier the card's snapped boosts put on this gun (CardGame
+## sets it every tick; `damage`, `cooldown`). Empty: the old numbers.
+var card_boost := {}
 ## M71b (PLAN 0.16, the Time-reload module): a magazine and a reload time the Game Card lends a
 ## weapon whose def has none (0: none, exactly the old weapon). Runtime only, never saved.
 var card_mag := 0
@@ -202,7 +205,7 @@ func attach(shots: Array[Node], faction: StringName) -> void:
 func value(field: StringName) -> Variant:
 	if def.id == &"pistol" and _no_path():
 		if field == &"cooldown":
-			return Tuning.shoot_cooldown
+			return Tuning.shoot_cooldown * float(card_boost.get(field, 1.0))   # M89: the card's snap boost
 		if field == &"speed":
 			return Tuning.projectile_speed
 	var src := def if card_cycle.is_empty() else card_cycle[shots % card_cycle.size()]   # M77: the Glitch gun's turn
@@ -217,6 +220,8 @@ func value(field: StringName) -> Variant:
 		v = launch[field]
 	if not parts.is_empty() and parts.has(field):   # M68: the run's gun parts
 		v = float(v) * float(parts[field])
+	if not card_boost.is_empty() and card_boost.has(field):   # M89: the card's snapped boosts
+		v = float(v) * float(card_boost[field])
 	if mods.is_empty():
 		return v
 	var map: Dictionary = def.stat_fields if not def.stat_fields.is_empty() else DEFAULT_FIELDS

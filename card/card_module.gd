@@ -32,6 +32,19 @@ func upgrade() -> bool:
 	return true
 
 
+## M89.3 (owner 2026-12-06): an armory upgrade takes the chip out of its bay and gives it back one
+## state up; what the module was building (the Bank's balance, Level-up's bar, the Booster's stack)
+## goes with it instead of starting again. carry() runs just before that eject and empties what the
+## eject would otherwise pay out or drop; restore() gets its Dictionary after the chip is slotted
+## again (GameCard.carried). A module that builds nothing keeps the defaults.
+func carry() -> Dictionary:
+	return {}
+
+
+func restore(_d: Dictionary) -> void:
+	pass
+
+
 ## Its state changed while it is slotted: what it does now follows the new state.
 func on_state_changed() -> void:
 	pass

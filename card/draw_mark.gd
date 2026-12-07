@@ -14,6 +14,9 @@ var game: CardGame
 var text := "X2"
 var life := 1.0
 var time_shift := 0          ## msec (tests)
+## M90: when set, the level comes from it (1..0: Quick-draw's boost, which runs on the player's
+## time and can be filled back up) and the mark goes when it reaches 0; `life` is then unused.
+var meter := Callable()
 var _t0 := 0
 
 
@@ -31,6 +34,8 @@ func since() -> float:
 
 ## 1..0: how full the mark is now.
 func level() -> float:
+	if meter.is_valid():
+		return clampf(float(meter.call()), 0.0, 1.0)
 	return clampf(1.0 - since() / maxf(life, 0.05), 0.0, 1.0)
 
 
@@ -45,7 +50,7 @@ func _follow() -> void:
 
 
 func _process(_delta: float) -> void:
-	if since() >= life:
+	if (level() <= 0.0) if meter.is_valid() else (since() >= life):
 		queue_free()
 		return
 	_follow()

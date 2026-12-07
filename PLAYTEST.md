@@ -1,4 +1,28 @@
-# Next playtest: M88, the friends build with your feedback (PLAN 6.129)
+# Next playtest: M90, the module pass (PLAN 6.136)
+
+Four modules your friend could not read (FEEDBACK.md item 11), reworked. Watch each widget change when you upgrade it.
+
+- **Quick-draw.** Nothing to charge any more. Switch guns: every shot hits x2 for 3 s (an "x2" drains over your head, the dial drains on the widget). 1.0: 6 s. Overclocked: x3. Switch again to restart it.
+- **Bank.** The piggy only gets better: more savings make it shoot faster and harder (25 / 50 / 150 bits, at every state). 1.0: it reaches much further (it had to stand too close). Overclocked: faster and harder again. No more paid hits, no more green rounds.
+- **Lucky Charm** (was Lucky 7; a horseshoe now). With Gold: a gold kill turns two reels, the worse one is struck out, the better one pays. Any other lucky draw (crate, cache, pack) pops two dice, the low one struck out.
+- **Evolve.** Its screen shows what it evolves at this state: your dash (V0.1), your gun (1.0), the module below it (overclocked). No gun on the prototype any more.
+
+One-liners (PLAN 9, M90): Quick-draw x2 on every shot for 3 / 6 s: too strong with a fast gun? The Bank without the Ranter and Crypto: missed? Piggy numbers (reach 9 tiles, overclock x1.4 pace / x1.5 damage): right? Two dice for the non-reel draws: clear enough? Quick-draw evolved (a kill refills the boost): fine?
+
+# Earlier: M89, snap boosts (PLAN 6.130)
+
+- **Modules work card-wide.** Every pair interaction (HOT LOOP, BULLET TIME, YEET, PAY TO WIN...) now works wherever the two chips sit. Try Auto-fire and Infinite ammo apart, then together.
+- **Snaps are boosts.** Two chips that work well together snap when they touch and give one small boost with a tag: AUTO FIRE ++ (+15% fire rate), QUICK MAG, OVERVOLT, HAIR TRIGGER... Hover the joint: the tag and its number. Dragging a chip previews the "+ TAG" it would make.
+- Every module has at least one snap partner (24 boosts, PLAN 6.130 has the table).
+- **Fullscreen at boot (M89.5).** The game opens borderless fullscreen again (it had fallen back to a 1280 x 720 window). F11 for a window.
+- **Tutorial room 2 (M89.4).** Three modules (Infinite ammo, Crates, Auto-fire); Blob shows the drag-swap on the card and asks to make Auto-fire and Ammo touch; the door opens on the first snap.
+- **Armory upgrade keeps progress (M89.3).** Upgrading the Bank, Level-up, Booster or Timer at the armory keeps its balance, level bar, packs or streak.
+- **Boss teleporter (M89.2).** After a boss, no far door: a teleporter appears where it was, a yellow NEXT STAGE arrow over it. Step on it for the armory.
+- **One upgrade item (M89.1).** The mascot's upgrade is now the boss's core: it lies in the room, you walk onto it, it flies to a random module. To choose the module, buy the upgrade at the armory.
+
+One-liners (PLAN 9, M89): do boosts feel worth a snap? Any boost you never notice? Any pair that should snap and doesn't?
+
+# Earlier: M88, the friends build with your feedback (PLAN 6.129)
 
 Rebuild with `powershell -ExecutionPolicy Bypass -File tools\export_friends.ps1` (writes `buildsriends\`), then zip it as in the M87 checklist below.
 

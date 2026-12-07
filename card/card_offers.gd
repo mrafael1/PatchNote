@@ -23,7 +23,7 @@ const UNTESTED := "TRY THIS?"   # M77c (owner): no risk is attached yet, so no "
 ## only: the KEY STAGE draws as before). With nothing slotted that can go up (an empty card, or
 ## every module overclocked) the offer stays a module and the stage still owes its upgrade.
 const UPGRADE := "upgrade"           ## the offer's id and flavour (never a module id)
-const UPGRADE_LINE := "AN UPGRADE! DROP IT ON A MODULE."
+const UPGRADE_LINE := "AN UPGRADE! GRAB IT."   # M89.1: the boss's core, random (was a chip to drag)
 const UPGRADE_FROM := 1              ## the first stage whose offers can be upgrades (internal number)
 
 var cleared := 0             ## rooms cleared this run

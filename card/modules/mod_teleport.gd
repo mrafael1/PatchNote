@@ -60,7 +60,7 @@ func owns_key() -> bool:
 
 func tick(delta: float) -> void:
 	if charges < max_charges():
-		cooldown = maxf(0.0, cooldown - delta / game.dash_recovery())   # M77c: Evolve 1.0
+		cooldown = maxf(0.0, cooldown - delta / game.dash_recovery() / maxf(0.05, 1.0 - game.card.boost("dash_cooldown")))   # M77c: Evolve 1.0; M89 SIDESTEP
 		if cooldown <= 0.0:
 			charges += 1
 			cooldown = Tuning.card_teleport_cooldown if charges < max_charges() else 0.0
@@ -133,7 +133,7 @@ func blink(dir := Vector2.ZERO) -> bool:
 	last_to = to
 	if state >= ONE:
 		blasts += 1
-		Explosion.blast(from, Tuning.card_teleport_blast_radius, Tuning.card_teleport_blast_damage,
+		Explosion.blast(from, Tuning.card_teleport_blast_radius * (1.0 + game.card.boost("blink_radius")), Tuning.card_teleport_blast_damage,
 				Tuning.card_teleport_blast_knockback, &"blast", &"", false)
 	game.blink_fx(from, to)
 	if game.card.has_combo(CardCombos.PARRY_BLINK):

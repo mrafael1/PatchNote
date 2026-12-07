@@ -42,6 +42,87 @@ const TABLE: Array = [
 	[HIGH_NOON, ["quick_draw", "timer"]],
 	[PANIC_ROOM, ["locked_room", "booster"]],
 ]
+
+## M89 (owner 2026-12-06, "snap boosts"): every module works on the whole card. The two-module
+## rows of TABLE are card-wide interactions now (both slotted, anywhere: formed()); only the runs
+## (STEP MODE, HOUSE EDGE) still need their bays to touch. What snaps is BOOSTS: two modules that
+## work well together, in touching bays, give one small named stat boost (GameCard.boost).
+## [tag, [source, other], stat, amount, readout]. The source is the snap's colour (as SOURCE).
+## Amounts are fractions (0.15 = +15%; a cooldown or reload stat shortens by it), except
+## bank_share (points of share) and flask_clear (a fraction of a flask charge's kills).
+const BOOSTS: Array = [
+	["AUTO FIRE ++", ["auto_fire", "infinite_ammo"], "fire_rate", 0.15, "+15% FIRE RATE"],
+	["HAIR TRIGGER", ["auto_fire", "quick_draw"], "draw_time", 0.25, "+25% DRAW TIME"],
+	["LOCK-ON", ["auto_fire", "anticipation"], "autofire_range", 0.2, "+20% AUTO RANGE"],
+	["OVERVOLT", ["time_reload", "infinite_ammo"], "damage", 0.1, "+10% DAMAGE"],
+	["QUICK MAG", ["time_reload", "crates"], "reload", 0.15, "-15% RELOAD TIME"],
+	["STEADY HAND", ["quick_draw", "slow_motion"], "draw_damage", 0.2, "+20% DRAW BOOST"],
+	["OVERTIME", ["timer", "quick_draw"], "par_time", 0.2, "+20% PAR TIME"],
+	["DEEP FOCUS", ["slow_motion", "anticipation"], "slow_meter", 0.2, "+20% SLOW METER"],
+	["SIDESTEP", ["teleport", "anticipation"], "dash_cooldown", 0.15, "-15% BLINK COOLDOWN"],
+	["BLINK BOMB", ["teleport", "swarm"], "blink_radius", 0.25, "+25% BLINK BLAST"],
+	["REEL-IN", ["grapple", "auto_fire"], "dash_cooldown", 0.15, "-15% HOOK COOLDOWN"],
+	["SLINGSHOT", ["grapple", "crates"], "crate_throw", 0.5, "+50% THROWN CRATE"],
+	["BOUNTY HOOK", ["grapple", "champion"], "champion_bits", 0.25, "+25% BOUNTY"],
+	["SPEEDRUN", ["timer", "teleport"], "move_speed", 0.1, "+10% MOVE SPEED"],
+	["GROWTH SPURT", ["level_up", "evolve"], "xp", 0.15, "+15% XP"],
+	["HOT FORGE", ["fusion", "evolve"], "forged_damage", 0.15, "+15% FORGED GUN DAMAGE"],
+	["JACKPOT", ["gold", "lucky_7"], "skull_cut", 0.5, "-50% SKULLS"],
+	["GILDED", ["gold", "champion"], "champion_bits", 0.25, "+25% BOUNTY"],
+	["INTEREST", ["bank", "shop"], "bank_share", 0.05, "+5% BANK SHARE"],
+	["STACKED DECK", ["booster", "path"], "pack_gauge", 0.15, "+15% PACK GAUGE"],
+	["TOLL ROAD", ["gold", "path"], "gold_bits", 0.2, "+20% REEL BITS"],
+	["LOCKDOWN", ["locked_room", "booster"], "pack_gauge", 0.2, "+20% PACK GAUGE"],
+	["SAFE ROOM", ["flask", "locked_room"], "flask_clear", 0.25, "+1/4 FLASK ON CLEAR"],
+	["CHAOS ENGINE", ["mutation", "swarm"], "kill_bits", 0.15, "+15% KILL BITS"],
+]
+
+
+## M89: true for a row that needs touching bays (a run of 3+ or a boost).
+static func snaps(name: String) -> bool:
+	return boost_row(name).size() > 0 or members(name).size() > 2
+
+
+## M89: the BOOSTS row of tag `name` ([] for none).
+static func boost_row(name: String) -> Array:
+	for row: Array in BOOSTS:
+		if String(row[0]) == name:
+			return row
+	return []
+
+
+## M89: the boost tag two modules snap into ("" for none).
+static func boost_of(a: String, b: String) -> String:
+	for row: Array in BOOSTS:
+		if (a in row[1]) and (b in row[1]) and a != b:
+			return String(row[0])
+	return ""
+
+
+## M89: the module a snap or combo fires from, the colour of its lines ("" for none).
+static func source(name: String) -> String:
+	if SOURCE.has(name):
+		return String(SOURCE[name])
+	var row := boost_row(name)
+	return String((row[1] as Array)[0]) if row.size() > 0 else ""
+
+
+## M89: the interactions on now: a pair of TABLE with both members anywhere on the card, a run
+## only when its bays touch (find). Table order.
+static func formed(ids: Array) -> Array[String]:
+	var touching := {}
+	for f: Array in find(ids):
+		touching[String(f[0])] = true
+	var out: Array[String] = []
+	for row: Array in TABLE:
+		var mem: Array = row[1]
+		if mem.size() > 2:
+			if touching.has(String(row[0])):
+				out.append(String(row[0]))
+		elif mem.all(func(m: String) -> bool: return m in ids):
+			out.append(String(row[0]))
+	return out
+
 ## M83 (looks only): the module a combo fires from (combo_fired's source; the first one where two
 ## can fire it). Its colour is the snap's frame lines and the hover tag's text.
 const SOURCE := {
@@ -57,14 +138,26 @@ static func members(name: String) -> Array:
 	for row: Array in TABLE:
 		if String(row[0]) == name:
 			return row[1]
-	return []
+	var b := boost_row(name)
+	return b[1] if b.size() > 0 else []
+
+
+## M89: what snaps (find's rows): the runs of TABLE, then BOOSTS.
+static func snap_rows() -> Array:
+	var out: Array = []
+	for row: Array in TABLE:
+		if (row[1] as Array).size() > 2:
+			out.append(row)
+	for row: Array in BOOSTS:
+		out.append([row[0], row[1]])
+	return out
 
 
 ## The combos a layout makes: `ids` the bays' module ids in slot order ("" an empty bay).
-## Returns [[name, first bay, last bay]] in table order.
+## Returns [[name, first bay, last bay]] in table order. M89: the snaps only (snap_rows).
 static func find(ids: Array) -> Array:
 	var out: Array = []
-	for row: Array in TABLE:
+	for row: Array in snap_rows():
 		var want: Array[String] = []
 		for m: String in row[1]:
 			want.append(m)
