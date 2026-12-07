@@ -1,7 +1,7 @@
 class_name StatusBar
 extends Node2D
-## M92 (a mockup for review: only tools/card_m92_preview.gd adds it; the game's HUD still draws
-## its own hearts, bits box and key slot): hearts, bits and keys on one board (KitReadout), in
+## M92 (a mockup), M92.2 (owner 2026-12-07: built into the game; ViewHud makes it and writes its
+## counts): hearts, bits and keys on one board (KitReadout), in
 ## the look of the module rack and the minimap, the icons about a fifth bigger than the HUD's.
 ## Art px, its origin the bar's top-left. The caller writes the counts; the bar sees them change:
 ## - a heart lost: it flashes white and shakes, then lies as an empty socket;
@@ -19,6 +19,7 @@ var bits := 0
 var key := false             ## the key card (when keys_needed is 0)
 var keys := 0
 var keys_needed := 0
+var want := false            ## a locked door was tried without the key: the keys window's rim goes gold
 var _seen := {}
 var _lost_at := -100000
 var _lost_from := 0
@@ -35,6 +36,12 @@ func _ready() -> void:
 
 func size() -> Vector2i:
 	return KitReadout.status_size(hearts_max, bits, keys_needed)
+
+
+## The key landed (or left for the door): its pulse, whatever the count did.
+func pop_key() -> void:
+	_key_at = Time.get_ticks_msec()
+	_key_i = maxi(0, keys_held() - 1)
 
 
 func keys_held() -> int:
@@ -126,5 +133,5 @@ func _draw() -> void:
 		draw_texture(KitArt.tex_of("status_keys|%s|%d" % [label, int(done)], func() -> KitBuf:
 			return KitArt.text_buf(label, KitArt.c("gold", 4) if done else KitArt.c("bone", 4))),
 				Vector2(kr.position) + Vector2(4 + need * 13, 3))
-	if bool(kp[1]):
+	if bool(kp[1]) or want:
 		draw_rect(Rect2(Vector2(kr.position), Vector2(kr.size)), KitArt.c("gold", 4), false, 1.0)

@@ -5,9 +5,12 @@ In the game:
 - **Combos.** Slot Grapple and Auto-fire side by side: one SECRET COMBO banner (FISHING BOT), the snap (REEL-IN) as a small tab under it. Slot a pair that only snaps: a small SNAP plate, nothing else.
 - **Getting hit.** Red on the side the hit came from, a short freeze, a colour split, a shake, your sprite blinks, the lost heart flashes.
 
-Mockups to judge (not in the game): `godot --path . -s tools/card_m92_preview.gd`, keys on screen. F1 the install's screen boot, F2-F4 the banner cases, F9 the new status bar against today's row, F5 / F7 / F8 its animations.
+- **Status bar** (M92.2). Hearts, bits and keys on one board, top left, 3 px under the top edge. Lose a heart, pick up bits and a key: each pulses.
+- **Install** (M92.2). Slot a module: the whole screen boots (a colour split at the rim, one scan bar in the module's colour).
 
-One-liners (PLAN 9, M92): a secret combo called out once when it forms, or each time it acts? Hit-stop, vignette and minimap amounts right? Enemy shots behind the minimap: fade it too? Which mockups go in?
+To trigger each one by key: `godot --path . -s tools/card_m92_preview.gd` (keys on screen).
+
+One-liners (PLAN 9, M92): a secret combo called out once when it forms, or each time it acts? Hit-stop, vignette and minimap amounts right? Enemy shots behind the minimap: fade it too? The status bar with many hearts (Level-up): cap or wrap?
 
 # Earlier: M90, the module pass (PLAN 6.136)
 

@@ -146,9 +146,11 @@ var slow_veil: SlowVeil
 ## world nearly stops for `Tuning.card_hurt_stop_frames` drawn frames after a hit (counted in
 ## frames, not msec, so a fixed-fps run replays; never under reduce_flashing).
 const HURT_STOP := &"card_hurt"
+const STATUS_Y := 3                    ## M92.2: art px from the frame's top edge to the status bar (owner)
 const COMBO_BANNER_Y := 34             ## art px from the room's top to the combo banner (under the rule banner)
 var hurt_fx: HurtFx
 var combo_banner: ComboBanner
+var boot_fx: BootFx                    ## M92.2: the install's screen boot (owner: "install effect was perfect")
 var _hurt_frames := 0
 var secrets_said := {}                 ## the secret combos this run has called out
 var _drop_views: Array[ChipDrop] = []
@@ -527,6 +529,7 @@ func _build(seed_n: int, tut := false) -> void:
 	hud.view_w = room_px.x
 	hud.position = Vector2(room_at.x, room_at.y - BAR_MIN)
 	hud.health = health
+	hud.status_at = Vector2i(5, STATUS_Y - int(hud.position.y))   # M92.2: 3 px under the frame's top edge
 	hud.stage = stage
 	_ui.add_child(hud)
 	hud.z_index = 3   # M71c.2: above the slow wash (the hearts keep their colour)
@@ -582,6 +585,10 @@ func _build(seed_n: int, tut := false) -> void:
 	combo_banner.name = "ComboBanner"
 	combo_banner.position = Vector2(room_at.x + room_px.x / 2, room_at.y + COMBO_BANNER_Y)
 	_ui.add_child(combo_banner)
+	boot_fx = BootFx.new()   # M92.2: the whole frame answers a module going in
+	boot_fx.name = "BootFx"
+	boot_fx.frame = Vector2(art)
+	_ui.add_child(boot_fx)
 	panels.cancelled.connect(close_swap)
 	_ui.add_child(panels)
 	# M74b: the terminal is a room in the world (under the player); its overlay (the chip the
@@ -646,6 +653,8 @@ func _layout() -> void:
 	camera.position = -Vector2(origin + room_at * k) / zoom
 	if hurt_fx != null:
 		hurt_fx.k = k   # M92: the pulse splits by whole art px
+	if boot_fx != null:
+		boot_fx.k = k
 	_bars.queue_redraw()
 
 
@@ -1554,6 +1563,8 @@ func _on_seated(index: int, id: String) -> void:
 		installs += 1   # M78a.1: a swap's landing seats too (its kick, hop and ring), but installs nothing
 	perch.on_installed()
 	call_out_secrets()
+	if not tower.reinstalling(index):
+		boot_fx.boot(KitStates.ramp(id)[3])   # M92.2: in the module's colour (calm: a thin line only)
 	var fresh := _slow_ids.has(id)
 	_slow_ids.erase(id)
 	if SaveGame.reduce_flashing():
@@ -2059,7 +2070,7 @@ func reel_target(sym: int) -> Vector2:
 		0, 1, 2:
 			return hud.position + Vector2(hud.bits_at()) + Vector2(8, 5)
 		3:
-			return hud.position + Vector2(ViewHud.HEARTS_AT) + Vector2(hud.hearts() * 11, 4)
+			return hud.position + Vector2(hud.heart_at(hud.hearts())) + Vector2(0, 5)
 	return Vector2.ZERO
 
 

@@ -218,16 +218,43 @@ func test_reduce_flashing_keeps_the_hit_calm() -> void:
 	assert_eq(b.sub_out(), 1.0, "the tab is simply there")
 
 
-# --- 4. the mockups stay mockups --------------------------------------------------------------
+# --- 4. M92.2: the status bar and the install's boot are in the game -----------------------------
 
-func test_the_game_builds_no_mockup() -> void:
+func test_the_status_bar_is_the_huds_and_sits_3_px_under_the_top_edge() -> void:
 	await _boot()
-	assert_false(game.hud.status_hidden, "the HUD still draws its own hearts, bits and keys")
-	assert_eq(game.find_children("*", "BackBufferCopy", true, false).size(), 1, "only the hit's pulse reads the screen")
-	for n in game.find_children("*", "Node2D", true, false):
-		assert_false(n is BootFx or n is StatusBar, "no mockup node in the run")
-	# The status bar's icons are about a fifth bigger than the HUD's.
+	var bar := game.hud.status
+	assert_not_null(bar, "the HUD makes its status bar")
+	await wait_process_frames(2)
+	assert_eq(game.hud.position.y + bar.position.y, 3.0, "3 px under the frame's top edge")
+	assert_eq(bar.hearts_max, game.hud.hearts_max())
+	assert_eq(bar.hearts, game.hud.hearts())
+	game.bits += 7
+	await wait_process_frames(2)
+	assert_eq(bar.bits, game.bits)
+	assert_eq(bar.keys_needed, game.stage.keys_needed)
+	# The fly targets follow the bar.
+	var lay := KitReadout.status_layout(bar.hearts_max, bar.bits, bar.keys_needed)
+	assert_eq(game.hud.bits_at(), game.hud.status_at + (lay["bits"] as Rect2i).position)
+	assert_eq(game.hud.heart_at(1).x - game.hud.heart_at(0).x, KitReadout.HEART_STEP)
+	# The icons are about a fifth bigger than the old row's.
 	assert_eq(KitReadout.heart(true).w, 13)
 	assert_eq(KitArt.sprite("heart").w, 11)
+	# A locked door tried without its key: the keys window asks.
+	game.hud.want_key()
+	game.hud._tick = 0
+	game.hud._sync_status()
+	assert_true(bar.want)
+
+
+func test_a_module_seating_boots_the_screen() -> void:
+	await _boot()
+	RunState.invincible = true
+	assert_not_null(game.boot_fx)
+	assert_eq(game.boot_fx.boots, 0, "nothing by default")
+	game._on_seated(0, "grapple")
+	assert_eq(game.boot_fx.boots, 1)
+	assert_eq(game.boot_fx.tint, KitStates.ramp("grapple")[3], "in the module's colour")
+	assert_true(game.boot_fx.running())
 	assert_eq(BootFx.sweep_at(0.0), -1.0)
 	assert_gt(BootFx.edge_at(0.0), BootFx.edge_at(BootFx.SPLIT))
+	assert_eq(BootFx.flash_at(BootFx.FLASH), 0.0, "the lift is over in a blink")

@@ -1,6 +1,7 @@
 class_name BootFx
 extends Node2D
-## M92 (a mockup for review: only tools/card_m92_preview.gd adds it; the game does not): the
+## M92 (a mockup), M92.2 (owner 2026-12-07: "install effect was perfect"; the game plays it as a
+## module seats, CardGame._on_seated): the
 ## whole screen answering a module going into the board, a "hardware boot" on top of the slot's
 ## own pop and wave. Over the whole art frame (art px; its origin is the frame's):
 ## - a crisp micro-flash (FLASH seconds, a low white lift, never a full white frame);

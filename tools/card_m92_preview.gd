@@ -13,9 +13,8 @@ extends SceneTree
 ##   F4  SECRET COMBO + SNAP together (one banner, the snap as its tab)
 ##   F5  take a hit (from the left, then the right, ...)      F6  heal
 ##   F7  +5 bits                       F8  +1 key (of 2, then back to 0)
-##   F9  the status bar mockup <-> the game's own hearts / bits / keys
 ##   F10 reduce flashing on / off (memory only)                Esc quits
-## The mockups (BootFx, StatusBar) are added here only: the game never creates them.
+## M92.2: the boot and the status bar are in the game now; this tool only triggers them.
 ## --shots writes shot_*.png into out_dir (default res://.check/m92). A hard timer quits it.
 
 const HARD_QUIT := 240.0
@@ -30,7 +29,6 @@ var _legend: Label
 var _down := {}
 var _hit_side := -1.0
 var _next := 0
-var _mock_keys := 0
 var _calm := false
 
 
@@ -71,44 +69,18 @@ func _start() -> void:
 	await _wait(10)
 	_game.loadout().give(&"shotgun")
 	_game.loadout().select_slot(0)
-	# The mockups, over the run.
-	_boot = (load("res://card/boot_fx.gd") as GDScript).new()
-	_boot.name = "BootFxMock"
-	_boot.frame = Vector2(_game.art)
-	_game._ui.add_child(_boot)
-	_bar = (load("res://card/status_bar.gd") as GDScript).new()
-	_bar.name = "StatusBarMock"
-	_bar.position = Vector2(_game.hud.position.x + 5, 4)   # owner 2026-12-07: 4 px under the frame's top edge
-	_bar.z_index = 3
-	_bar.keys_needed = 2
-	_game._ui.add_child(_bar)
-	_game.hud.status_hidden = true
-	_game.tower.seated.connect(_on_seated)
+	# M92.2: the boot and the status bar are the game's own now.
+	_boot = _game.boot_fx
+	_bar = _game.hud.status
 	if not _shots:
 		var layer := CanvasLayer.new()
 		layer.layer = 50
 		_legend = Label.new()
-		_legend.text = "M92 preview   F1 install+boot   F2 secret combo   F3 snap   F4 combo+snap   F5 hit   F6 heal   F7 +bits   F8 +key   F9 status bar on/off   F10 reduce flashing   Esc quit"
+		_legend.text = "M92 preview   F1 install+boot   F2 secret combo   F3 snap   F4 combo+snap   F5 hit   F6 heal   F7 +bits   F8 +key   F10 reduce flashing   Esc quit"
 		_legend.add_theme_font_size_override(&"font_size", 13)
 		_legend.position = Vector2(8, root.size.y - 24)
 		layer.add_child(_legend)
 		root.add_child(layer)
-
-
-func _on_seated(_index: int, id: String) -> void:
-	var states: GDScript = load("res://systems/skins/art/kit_states.gd")
-	_boot.k = int(_game.k)
-	_boot.frame = Vector2(_game.art)
-	_boot.boot((states.ramp(id) as Array)[3])
-
-
-func _sync() -> void:
-	if not is_instance_valid(_game) or _bar == null:
-		return
-	_bar.hearts_max = _game.hud.hearts_max()
-	_bar.hearts = _game.hud.hearts()
-	_bar.bits = _game.bits
-	_bar.keys = _mock_keys
 
 
 func _install() -> void:
@@ -167,11 +139,7 @@ func _keys() -> void:
 	if _pressed(KEY_F7):
 		_game.bits += 5
 	if _pressed(KEY_F8):
-		_mock_keys = (_mock_keys + 1) % 3
-	if _pressed(KEY_F9):
-		_bar.visible = not _bar.visible
-		_game.hud.status_hidden = _bar.visible
-		_game.hud.queue_redraw()
+		_game.keys = (int(_game.keys) + 1) % 3
 	if _pressed(KEY_F10):
 		_calm = not _calm
 		((load("res://core/save_game.gd") as GDScript).call(&"state").settings as Dictionary)["reduce_flashing"] = _calm
@@ -207,21 +175,11 @@ func _capture() -> void:
 	var banner := Rect2i(_game.room_at.x + 60, _game.room_at.y + 10, art.x - _game.room_at.x - 120, 80)
 	await _real(0.8)
 	# 1. The status bar: the game's own row, then the mockup; a heart lost; the pickups.
-	_bar.visible = false
-	_game.hud.status_hidden = false
-	_game.hud.queue_redraw()
-	await _wait(3)
-	await _shot("status_0_today", top_left, 5)
-	_bar.visible = true
-	_game.hud.status_hidden = true
-	_game.hud.queue_redraw()
-	_sync()
 	await _wait(3)
 	await _shot("status_1_mock", top_left, 5)
 	await _shot("status_4_top_strip", strip, 3)
 	_game.bits += 5
-	_mock_keys = 1
-	_sync()
+	_game.keys = 1
 	await _wait(2)
 	await _shot("status_2_pickup", top_left, 5)
 	await _real(0.5)
@@ -239,7 +197,6 @@ func _capture() -> void:
 	print("[m92_preview] map alpha clear = %.2f" % float(_game.hud.map_alpha))
 	# 3. The hit: the first frames, the middle, the blink.
 	_hit()
-	_sync()
 	await _wait(2)
 	await _shot("hit_0_first", Rect2i(), 2)
 	await _shot("status_3_heart_lost", top_left, 5)
@@ -294,6 +251,5 @@ func _run() -> void:
 		_capture.call_deferred()
 	while true:
 		await process_frame
-		_sync()
 		if not _shots:
 			_keys()

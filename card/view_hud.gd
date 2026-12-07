@@ -55,13 +55,42 @@ var _hearts_seen := -1
 var _lost_at := -100000
 var _lost_from := 0                   ## the first lost heart's index
 var _lost_n := 0
-## M92: the status bar mockup stands in for the hearts, the bits box and the key slot (only the
-## preview tool sets it; the game never does).
-var status_hidden := false
+## M92.2 (owner 2026-12-07: "status bar is perfect ... build it into game"): hearts, bits and keys
+## are one board now (StatusBar, a child made in _ready). `status_at`: its top-left in this node's
+## art px (the game puts it 3 px under the frame's top edge).
+var status: StatusBar
+var status_at := Vector2i(5, 3)
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	status = StatusBar.new()
+	status.name = "Status"
+	add_child(status)
+	_sync_status()
+
+
+## M92.2: the status bar shows what this HUD reads (the refill's hearts one by one, the key wanted).
+func _sync_status() -> void:
+	if status == null:
+		return
+	status.position = Vector2(status_at)
+	status.hearts_max = hearts_max()
+	status.hearts = hearts_drawn()
+	status.bits = bits
+	status.key = key
+	status.keys = keys
+	status.keys_needed = keys_needed
+	status.want = key_wanted() and (SaveGame.reduce_flashing() or _tick % 2 == 0)
+
+
+func _layout() -> Dictionary:
+	return KitReadout.status_layout(hearts_max(), bits, keys_needed)
+
+
+## M92.2: heart `i`'s top-left on the status bar (this node's art px).
+func heart_at(i: int) -> Vector2i:
+	return status_at + (_layout()["hearts"] as Vector2i) + Vector2i(i * KitReadout.HEART_STEP, 0)
 
 
 ## M73: a new stage: the minimap is drawn again.
@@ -90,11 +119,11 @@ func room_state(i: int) -> String:
 ## Where the key-card slot sits (art px, its top-left).
 ## The bits' box (M71c.1: the Gold reel's coins fly there).
 func bits_at() -> Vector2i:
-	return Vector2i(HEARTS_AT.x + hearts_max() * 11 + 4, HEARTS_AT.y - 1)
+	return status_at + (_layout()["bits"] as Rect2i).position
 
 
 func key_at() -> Vector2i:
-	return Vector2i(HEARTS_AT.x + hearts_max() * 11 + 4 + 40, HEARTS_AT.y - 1)
+	return status_at + (_layout()["keys"] as Rect2i).position
 
 
 ## A locked door was tried without the card: the slot asks for it.
@@ -109,6 +138,8 @@ func key_wanted() -> bool:
 ## The card landed in the slot (or left it for the boss door): a pop.
 func pop_key() -> void:
 	_key_pop = Time.get_ticks_msec()
+	if status != null:
+		status.pop_key()
 
 
 ## The restore station: the hearts from `from` on fill one by one.
@@ -192,6 +223,7 @@ func _process(_delta: float) -> void:
 	if _hearts_seen >= 0 and have < _hearts_seen:
 		lose_hearts(_hearts_seen, have)
 	_hearts_seen = have
+	_sync_status()
 	if boss_frac >= 0.0 and boss_frac < _boss_shown - 0.0005:
 		_boss_hit_at = now
 	if moved or now - _lost_at < LOSS_MS + 60 or t != _tick or absf(boss_frac - _boss_shown) > 0.0005 or now - _key_pop < 300 or now - _refill_at < 2200 or now - _boss_hit_at < 120:
@@ -201,42 +233,9 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	var full := KitArt.tex("heart")
-	var empty := KitArt.tex_of("heart|empty", func() -> KitBuf: return KitProps.heart_empty())
-	var have := hearts_drawn()
+	# M92.2: the hearts, the bits and the keys are the status bar's (StatusBar, a child node).
 	var now := Time.get_ticks_msec()
 	var calm := SaveGame.reduce_flashing()
-	if status_hidden:
-		_draw_rest(calm, now)
-		return
-	for i in hearts_max():
-		var fresh := not calm and i >= _refill_from and i == have - 1 and now - _refill_at < 2000 and (now - _refill_at) % 110 < 70
-		var loss := heart_loss(i, now)
-		if not loss.is_empty():
-			# M92: the lost heart: a white frame, then the empty socket, shaking to rest.
-			var shake := Vector2(int(loss[0]), int(loss[1]))
-			if bool(loss[2]):
-				draw_texture(KitArt.tex("heart", 0, true), Vector2(HEARTS_AT.x + i * 11 - 1, HEARTS_AT.y - 1) + shake)
-			else:
-				draw_texture(empty, Vector2(HEARTS_AT.x + i * 11, HEARTS_AT.y) + shake)
-			continue
-		draw_texture(full if i < have else empty, Vector2(HEARTS_AT.x + i * 11 - (1 if i < have else 0), HEARTS_AT.y - (1 if i < have else 0) - (2 if fresh else 0)))
-	var bx := HEARTS_AT.x + hearts_max() * 11 + 4
-	draw_texture(KitArt.tex_of("bits|%d" % bits, func() -> KitBuf: return KitProps.bits_box(bits)), Vector2(bx, HEARTS_AT.y - 1))
-	var held := key
-	var want := key_wanted() and (calm or _tick % 2 == 0)
-	var pop := 0
-	if not calm and now - _key_pop < 240:
-		pop = -2 if now - _key_pop < 80 else (1 if now - _key_pop < 160 else 0)
-	if keys_needed > 0:
-		var kh := keys
-		var need := keys_needed
-		draw_texture(KitArt.tex_of("keycount|%d|%d|%d" % [kh, need, int(want)], func() -> KitBuf: return KitStage.key_count(kh, need, want)), Vector2(key_at()) + Vector2(0, pop))
-	else:
-		draw_texture(KitArt.tex_of("keyslot|%d|%d" % [int(held), int(want)], func() -> KitBuf: return KitStage.key_slot(held, want)), Vector2(key_at()) + Vector2(0, pop))
-	if not calm and now - _key_pop < 300:
-		var gf := mini(2, int((now - _key_pop) / 100.0))
-		draw_texture(KitArt.tex("fx_glint", gf), Vector2(key_at()) + Vector2(12, -2))
 	_draw_rest(calm, now)
 
 
