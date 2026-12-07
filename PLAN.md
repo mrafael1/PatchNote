@@ -4883,6 +4883,8 @@ BUILD "M91". Owner 2026-12-07, on the mockup of the other modules' widgets by st
 
 - **M91.4 (owner: three more).** Time-reload: the 1.0 / overclocked marks sat 1 px right of their rounds (`KitCard._margin_fix` moves the rounds, not the marks' row): drawn 1 px left, measured centred on the finished widget. The prototype's two hot rounds get an orange tip and a 4 px mark. Swarm overclocked: the burst was torn by the margin fix that moves the screw's square: now a plain spark clear of it. test_m74d re-pinned 5/5, test_m91 5/5, test_m75b 18/18.
 
+- **M91.5 (owner: "are they built in game?").** Yes: the tower draws every unit with `KitCard.widget(id, state, t, m.state)`, which puts the module's state in `level`. Checked in the real run: `tools/card_m91_towers.gd` (a real window) slots four modules a layout at V0.1 / 1.0 / OVERCLOCKED and saves `.check/m91/live_1..4_x3.png`: all fifteen redrawn widgets, Fusion (old widget) and Shop show their state on the card; Time-reload's marks checked on a 6x crop (centred, live). No flaw found that needed a redraw.
+
 **Deviations.** The batch's three modules are my pick (the simplest: reward rows and charges). Champion's stars and Locked room's counter and chest went, to keep the amount to read the same.
 
 **Numbers.** test_m91 3/3, test_m75b 18, test_m90 9. Full GUT 2448/2451 (no script error): test_m74d's 1.0 widget pixel digest moved as intended and was re-pinned (5/5 after); the other two are the stale stage digests of 6.136. Hash gates and `check.ps1` not run (owner rule; presentation only).
