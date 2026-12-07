@@ -11,7 +11,8 @@ extends GutTest
 ## M91: re-pinned: Teleport's blast, Champion's reward column and Locked room's tray (drawn by state).
 ## M91.1: re-pinned: bits for coins, the heart and the tray's cells redrawn.
 ## M91.2: re-pinned: the other twelve widgets drawn by state.
-const DIGEST_1_0 := "79848add5df22e6cc46560ed46802402c469b0d094d18fb6554068a4cb55dc8c"
+## M91.3: re-pinned: the owner's fixes (Swarm's bits, Path's cards, Time-reload's marks, Fusion back).
+const DIGEST_1_0 := "e6df14ad66ad55c4c4dc4822ceab7470d9de68ec7fbceb913828748afdd14576"
 ## M75: the digest covers the fifteen modules it was taken of (the six new ones are M75's).
 const M74_IDS: Array[String] = ["anticipation", "auto_fire", "booster", "champion", "crates", "gold", "infinite_ammo", "level_up",
 	"locked_room", "lucky_7", "slow_motion", "swarm", "teleport", "time_reload", "timer"]

@@ -309,7 +309,12 @@ static func _mutation(g: KitBuf, s: Dictionary, t: float) -> void:
 		var a := ph + y * 0.38
 		var x1 := 10 + roundi(sin(a) * 4.0)
 		var x2 := 10 - roundi(sin(a) * 4.0)
-		g.put(x1, y, m[4] if cos(a) > 0.0 else m[2]).put(x2, y, KitArt.c("lime", 3) if cos(a) <= 0.0 else KitArt.c("lime", 2))
+		# M91.3 (owner): overclocked the helix itself changes: gold and white strands (it drops cores).
+		var oc := int(s.get("level", 1)) >= 2
+		var s1: Array = KitArt.ramp("gold") if oc else m
+		var s2a: Color = Color.WHITE if oc else KitArt.c("lime", 3)
+		var s2b: Color = KitArt.c("bone", 2) if oc else KitArt.c("lime", 2)
+		g.put(x1, y, s1[4] if cos(a) > 0.0 else s1[2]).put(x2, y, s2a if cos(a) <= 0.0 else s2b)
 		if y % 4 == 0 and absi(x1 - x2) > 1:
 			g.rect(mini(x1, x2) + 1, y, absi(x1 - x2) - 1, 1, KitArt.c("ink", 3))
 	# The glass with the rule.
@@ -328,15 +333,6 @@ static func _mutation(g: KitBuf, s: Dictionary, t: float) -> void:
 			g.rect(20 + i * 6, 34, 4, 4, KitArt.ink()).rect(21 + i * 6, 35, 2, 2, KitArt.c("ink", 2))
 			continue
 		KitTower._led(g, 21 + i * 6, 35, r, RULES[i] == rule)
-	# M91.2: overclocked, the way to the next upgrade core in the glass's corner: a pip a ruled room
-	# cleared, the core on top (gold when the next clear drops it).
-	if int(s.get("level", 1)) >= 2:
-		var gd := KitArt.ramp("gold")
-		var every := maxi(1, int(s.get("core_every", 3)))
-		var got := clampi(int(s.get("core", 0)), 0, every)
-		g.rect(53, 6, 5, 5, k).rect(54, 7, 3, 3, gd[4] if got >= every - 1 else gd[2]).put(54, 7, Color.WHITE)
-		for i in mini(every, 4):
-			g.rect(54, 25 - i * 4, 3, 3, k).rect(54, 25 - i * 4, 3, 2, gd[3] if i < got else KitArt.c("ink", 3))
 
 
 ## BANK. M82 (v17 batch 2): the piggy became the memory-bank chip (a ceramic EPROM, the "vault ROM":

@@ -66,7 +66,7 @@ const KEYS := {"time_reload": [Rect2i(52, 3, 9, 12)], "slow_motion": [Rect2i(47,
 const BY_LEVEL: Array[String] = ["lucky_7", "bank", "booster", "level_up", "gold", "infinite_ammo", "quick_draw", "evolve",
 	"teleport", "champion", "locked_room",   # M91 (first batch): one added part per state
 	"auto_fire", "time_reload", "grapple", "slow_motion", "anticipation", "flask", "crates", "swarm", "timer",
-	"fusion", "path", "mutation"]   # M91.2: the rest
+	"path", "mutation"]   # M91.2: the rest (M91.3: not Fusion: its effect is reworked first)
 ## The mockup's own breadboards. M82 (v17 batch 2): Booster's went: its prototype is the dressed 1.0.
 const HAND_MADE: Array[String] = ["auto_fire", "slow_motion", "time_reload"]
 const ARROWS := ["..X..X", ".XX.XX", "XXXXXX", ".XX.XX", "..X..X"]

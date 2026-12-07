@@ -328,5 +328,4 @@ func on_shot(shot: Node2D) -> void:
 
 
 func widget_state() -> Dictionary:
-	var every := maxi(1, Tuning.card_rule_core_every)
-	return {"rule": rule, "on": rule != "", "burst": state >= ONE, "core": ruled_cleared % every, "core_every": every}
+	return {"rule": rule, "on": rule != "", "burst": state >= ONE}

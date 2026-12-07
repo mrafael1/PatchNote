@@ -31,13 +31,15 @@ func test_the_three_widgets_draw_one_look_a_state() -> void:
 func test_m91_2_every_other_module_draws_one_look_a_state() -> void:
 	# Fails before M91.2: these twelve ignored the state (or only showed it once something happened).
 	for id: String in ["auto_fire", "time_reload", "grapple", "slow_motion", "anticipation", "flask", "crates", "swarm", "timer",
-			"fusion", "path", "mutation"]:
+			"path", "mutation"]:
 		assert_true(id in KitStates.BY_LEVEL, "%s draws by level" % id)
 		var seen := {}
 		for lv in 3:
 			seen[KitCard.widget(id, {"still": true}, 0.0, lv, false).img.get_data()] = true
 		assert_eq(seen.size(), 3, "%s: three different widgets, idle" % id)
-	assert_eq(CardModules.ids().size(), KitStates.BY_LEVEL.size() + 1, "every module but Shop (its own per-state widget) is in BY_LEVEL")
+	# Every module but Shop (its own per-state widget) and Fusion (M91.3: its effect is reworked first).
+	assert_eq(CardModules.ids().size(), KitStates.BY_LEVEL.size() + 2)
+	assert_false("fusion" in KitStates.BY_LEVEL)
 
 
 func test_m91_2_the_modules_tell_their_widgets_what_the_new_parts_need() -> void:
@@ -47,10 +49,16 @@ func test_m91_2_the_modules_tell_their_widgets_what_the_new_parts_need() -> void
 	assert_eq(_count(_px("timer", {"streak": 0}, 1), Rect2i(40, 30, 20, 2), mint), 0)
 	assert_eq(_count(_px("timer", {"streak": 2}, 1), Rect2i(40, 30, 20, 2), mint), 16, "two dashes of 4 x 2")
 	assert_eq(_count(_px("timer", {"streak": 2}, 0), Rect2i(40, 30, 20, 2), mint), 0, "no ladder on the prototype")
-	# Mutation's way to the core (overclocked): a pip a ruled room cleared.
-	var corner := Rect2i(54, 13, 3, 15)
-	assert_gt(_count(_px("mutation", {"core": 2, "core_every": 3}, 2), corner, gd[3]), _count(_px("mutation", {"core": 0, "core_every": 3}, 2), corner, gd[3]))
-	assert_eq(_count(_px("mutation", {"core": 2, "core_every": 3}, 1), corner, gd[3]), 0, "1.0: no counter")
+	# M91.3: Mutation overclocked: the helix turns gold; the glass keeps nothing new.
+	var helix := Rect2i(4, 4, 12, 36)
+	assert_eq(_count(_px("mutation", {}, 1), helix, gd[4]), 0)
+	assert_gt(_count(_px("mutation", {}, 2), helix, gd[4]), 5, "overclocked: gold strands")
+	assert_eq(_px("mutation", {}, 1).img.get_region(Rect2i(20, 3, 41, 27)).get_data(), _px("mutation", {}, 2).img.get_region(Rect2i(20, 3, 41, 27)).get_data())
+	# M91.3: Path's three cards do not touch: a clear row between them.
+	var p := _px("path", {}, 1)
+	for y: int in [11, 12, 20, 21]:
+		assert_true(p.at(45, y).is_equal_approx(p.at(28, y)), "row %d between two cards is the screen" % y)
+	assert_false(p.at(45, 16).is_equal_approx(p.at(28, 11)), "a card's row is not")
 
 
 func test_teleport_shows_the_blast_from_1_0_and_two_charges_overclocked() -> void:

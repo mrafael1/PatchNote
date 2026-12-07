@@ -448,7 +448,12 @@ static func widget(g: KitBuf, _id: String, s: Dictionary, t: float) -> void:
 		var lit := on or (open and floori(t * 4.0) % n == i)
 		var wc: Color = gd[3] if on else (KitArt.c("cyan", 2) if lit else KitArt.c("ink", 3))
 		g.rect(17, 17, 6, 1, wc).rect(23, mini(17, cy), 1, absi(cy - 17) + 1, wc).rect(23, cy, 10, 1, wc)
-		g.rect(33, cy - 4, 25, 9, gd[3] if on else k).rect(34, cy - 3, 23, 7, KitArt.c("ink", 2) if not on else gd[1])
+		if n >= 3:
+			# M91.3 (owner: three cards stuck to each other): no shared outline rows: each card is its
+			# 7 rows, 2 px apart; the one taken keeps gold ends.
+			g.rect(33, cy - 3, 25, 7, gd[3] if on else k).rect(34, cy - 3, 23, 7, KitArt.c("ink", 2) if not on else gd[1])
+		else:
+			g.rect(33, cy - 4, 25, 9, gd[3] if on else k).rect(34, cy - 3, 23, 7, KitArt.c("ink", 2) if not on else gd[1])
 		if i < hand.size():
 			room_icon(g, kind_icon(String(hand[i])), 35, cy - 3)
 			var dl: Array = s.get("danger", [])

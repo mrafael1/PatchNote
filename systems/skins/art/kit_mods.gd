@@ -295,13 +295,15 @@ static func _swarm(g: KitBuf, s: Dictionary, t: float) -> void:
 	# overclocked a blast when it dies. An empty socket before.
 	var lv := clampi(int(s.get("level", 1)), 0, 2)
 	if lv >= 1:
-		g.blit(KitArt.sprite("bit", 0), 43, 33).blit(KitArt.sprite("bit", 0), 46, 33)
+		# M91.3 (owner: the stacked bits looked clipped): two whole bits side by side (they share one
+		# outline column), the burst clear of them where the screw was.
+		g.blit(KitArt.sprite("bit", 0), 43, 33).blit(KitArt.sprite("bit", 0), 49, 33)
 	else:
 		g.rect(45, 35, 5, 5, k).rect(46, 36, 3, 3, KitArt.c("ink", 2))
 	if lv >= 2:
 		var o := KitArt.ramp("orange")
-		g.rect(57, 35, 1, 5, o[4]).rect(55, 37, 5, 1, o[4]).put(57, 37, Color.WHITE)
-		g.put(56, 36, o[3]).put(58, 36, o[3]).put(56, 38, o[3]).put(58, 38, o[3])
+		g.rect(58, 35, 1, 5, o[4]).rect(56, 37, 5, 1, o[4]).put(58, 37, Color.WHITE)
+		g.put(57, 36, o[3]).put(59, 36, o[3]).put(57, 38, o[3]).put(59, 38, o[3])
 	else:
 		KitCard.screw(g, 58, 37)
 
@@ -439,8 +441,8 @@ static func _timer(g: KitBuf, s: Dictionary, t: float) -> void:
 	KitArt.seg(g, 29, 14, txt.substr(2, 1), col, 11, 15, 3)
 	KitArt.seg(g, 43, 14, txt.substr(3, 1), col, 11, 15, 3)
 	# M91.2: from 1.0 the streak ladder along the screen's bottom edge (four dashes: consecutive pars
-	# multiply the pay); overclocked the first half of the par is framed in gold (a clear there pays
-	# double).
+	# multiply the pay); overclocked the first half of the par's ticks are gold (a clear there
+	# pays double).
 	var lv := clampi(int(s.get("level", 1)), 0, 2)
 	if lv >= 1:
 		var streak := clampi(int(s.get("streak", 0)), 0, 4)
@@ -449,7 +451,11 @@ static func _timer(g: KitBuf, s: Dictionary, t: float) -> void:
 	var tk := int(s.get("ticks", 0))
 	for i in 11:
 		var lit := i < tk
-		g.rect(4 + i * 5, 35, 4, 5, gd[3] if lv >= 2 and i >= 6 else k).rect(5 + i * 5, 36, 2, 3, (gd[3] if won else v[2]) if lit else b[1])
+		g.rect(4 + i * 5, 35, 4, 5, k).rect(5 + i * 5, 36, 2, 3, (gd[3] if won else v[2]) if lit else b[1])
+		if lv >= 2 and i >= 6:
+			# M91.3 (owner: the gold frames read as one block): the frames stay ink; the bonus half's
+			# ticks are gold inside (lit) or dim gold (spent).
+			g.rect(5 + i * 5, 36, 2, 3, gd[3] if lit else gd[1])
 		if lit:
 			g.rect(5 + i * 5, 36, 2, 1, gd[4] if won else v[4])
 	g.rect(59, 36, 2, 2, KitArt.c("grey", 1))
