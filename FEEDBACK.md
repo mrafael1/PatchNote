@@ -22,6 +22,12 @@ Source: the owner watching a friend play (notes), plus that friend's `card_runs.
    tag) sits on top of everything and shows in front of the pause menu.
 7. **Getting hit lacks feedback.** The player does not feel hits enough.
 8. **Hearts and bits are too hidden.** The health and bits HUD should be more prominent.
+9. **Better damage feedback, as a small UI impact.** A small visual hit mark on the UI when
+   damage lands (goes with item 7).
+10. **A dropped module resets when picked up again.** A module the player drops loses its
+    state (upgrades) when it is picked back up. Bug to confirm.
+11. **Some modules are a bit too hard to understand.** Not only the upgrades (item 4): what
+    some modules do at all is unclear.
 
 ### What the log shows (bot-free, one player)
 
