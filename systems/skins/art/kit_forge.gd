@@ -136,8 +136,8 @@ static func _evolve(g: KitBuf, s: Dictionary, t: float) -> void:
 		_:
 			var mod := String(s.get("mod", ""))
 			var tag := String(s.get("mod_tag", ""))
-			_evo_tile(g, 6, 6, mod, tag, false, r)
-			_evo_tile(g, 39, 6, mod, tag, done, r)
+			_evo_tile(g, 4, 6, mod, tag, false, r)
+			_evo_tile(g, 36, 6, mod, tag, done, r)
 	# The arrow between them.
 	var ac: Color = r[4] if done or still or int(t * 3.0) % 3 == 0 else r[2]
 	g.rect(27, 15, 6, 1, ac).put(32, 14, ac).put(32, 16, ac).put(31, 13, ac).put(31, 17, ac)
@@ -157,21 +157,33 @@ static func _dim(b: KitBuf) -> KitBuf:
 	return b.mapped(func(c: Color, _x: int, _y: int) -> Color: return c.lerp(d, 0.6))
 
 
-## M90: a module on its chip tile (18 x 18 at x, y): the icon of `mod` ("" a "?"); `evo` lit with
-## the lime corner fold and a white top edge, else dim.
+## M90: a small module (22 x 19 at x, y) in the colour of `mod` ("" a "?" on its screen); `evo` lit
+## with the lime corner fold and a white top edge, else dim.
 static func _evo_tile(g: KitBuf, x: int, y: int, mod: String, tag: String, evo: bool, r: Array) -> void:
+	# M90.1 (owner: the icon tile "doesn't look like a module"): a small widget, 22 x 15 with its
+	# copper teeth above and below: the module's colour on the case, a screen with a readout, two
+	# lamps, a bar. Dim before; lit, white-edged and folded once evolved.
 	var k := KitArt.ink()
-	g.rect(x, y, 18, 18, k).rect(x + 1, y + 1, 16, 16, r[1] if evo else KitArt.c("ink", 2))
+	var m: Array = KitStates.ramp(mod, tag) if mod != "" else KitArt.ramp("lime")
+	var cu := KitArt.ramp("orange")
+	var b := KitBuf.new(22, 19)
+	for i in 3:
+		b.rect(3 + i * 7, 0, 3, 2, cu[2]).rect(3 + i * 7, 17, 3, 2, cu[2])
+	b.rect(0, 2, 22, 15, k).rect(1, 3, 20, 13, m[2]).rect(1, 15, 20, 1, m[1])
+	b.rect(3, 5, 11, 7, k)
 	if mod != "":
-		var ic := KitCard.icon(mod, tag)
-		g.blit(ic if evo else _dim(ic), x + 1, y + 1)
+		b.rect(4, 9, 2, 2, m[4]).rect(7, 8, 2, 3, m[4]).rect(10, 6, 2, 5, m[4])
 	else:
-		KitArt.text(g, "?", x + 9 - KitArt.text_width("?") / 2, y + 5, Color.WHITE if evo else KitArt.c("ink", 4))
+		KitArt.text(b, "?", 8 - KitArt.text_width("?") / 2, 6, Color.WHITE)
+	b.rect(16, 5, 3, 3, k).put(17, 6, m[4]).rect(16, 9, 3, 3, k).put(17, 10, m[3])
+	b.rect(3, 13, 16, 1, k)
 	if evo:
-		g.rect(x + 1, y + 1, 16, 1, Color.WHITE)
+		b.rect(1, 3, 20, 1, Color.WHITE)
 		for j in 5:
-			g.rect(x + 12 + j, y + 1 + j, 5 - j, 1, r[4])
-		g.put(x + 15, y + 2, Color.WHITE)
+			b.rect(16 + j, 3 + j, 5 - j, 1, r[4])
+		b.put(19, 4, Color.WHITE)
+		b.rect(3, 13, 16, 1, r[4])
+	g.blit(b if evo else _dim(b), x, y)
 
 
 ## One D / G / M cell's face (x+1..x+18, y+1..y+10): a 3 x 3 lamp, 2 px, the 5 x 7 letter.
