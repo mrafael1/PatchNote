@@ -268,6 +268,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if Settings.window_applies() and not _window_set:
 		_window_set = true
+		Settings.window_owned = true   # M89.5: the boot's deferred Settings.apply() keeps this choice
 		# A real boot: borderless fullscreen, unless a window was asked for. Nothing is saved.
 		if "--windowed" in args:
 			art = ART_MIN

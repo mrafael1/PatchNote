@@ -471,6 +471,7 @@ Each is one PR and ends playable. Presentation milestones gate on "no ref change
 | M89.2 | **Boss teleporter** | owner 2026-12-06: the boss room's far door to the armory is gone; once the boss is gone a teleporter warps in where that door was, a yellow arrow and a NEXT STAGE tag over it; walking onto it opens the armory (built: 6.132) | test_m71c (no exit door; the teleporter appears after the boss and opens the armory) |
 | M89.3 | **Armory upgrade keeps progress** | owner 2026-12-06 bug: after an armory upgrade the Bank and Level-up were reset; the upgraded chip now brings back what the module was building (built: 6.133) | test_m89_3 |
 | M89.4 | **Tutorial room 2: three modules and the swap** | owner 2026-12-06: room 2 gives three modules, explains the swap on the card, and a snappable pair starts apart (built: 6.134) | test_m86 |
+| M89.5 | **Boot in borderless fullscreen again** | owner 2026-12-07 bug: the game opened as a 1280 x 720 window; the boot's deferred settings pass no longer overrides the card game's window choice (built: 6.135) | real-window trace |
 | M84 | **Friends playtest tweaks: bank, armory, difficulty** | PLAN 0.18 (the v17 friends playtest, owner decisions 2026-12-05/06): Bank tiers 0 / 25 / 50 / 150 and a 15-bit Ranter hit; the armory is a test range (the gun fires and swaps, free rounds, a target dummy that never dies and counts nothing); Easy / Normal difficulty picked before a new run (Easy preselected), Normal = x1.5 commons with the same bits per room, enemy cooldowns x0.8, wind-ups x0.8, speed x1.1, bosses unchanged; sparse save setting and telemetry field (built: 6.125) | new test_m84; test_m74c, test_settings, the M43.3 rules fixture updated |
 | M77b | **The polish review** | A reviewer pass over M73-M77: every module, weapon card, held gun, room beat, the armory, the shop, the route screen and the HUD side by side; the clear small mismatches fixed (off-centre icons, a clipped EVOLVED tab, the EVO word across its bar, beats on top of each other, the word beats' style, bare buffs on the wall rail, the offer lines' case, an ejected Evolve's tab and heart); the rest listed for the owner (built: 6.105) | test_m77b 7/7 |
 | M65a | **The Count, the shooter half** | the boss door after the doors chapter, the kill plate morphing into The Count, P1, the second morph (it eats the genre's piece, the frame closes in), P2 with a path attack, the fake death up to the last word; checkpoints and help; every look and FLAT. **Built: 6.86** |
@@ -4819,6 +4820,18 @@ BUILD "M89.4". Owner 2026-12-06: "room 2 gives 3 modules & explain swapping HUD 
 **Numbers.** test_m86 13/13 (room 2's test rewritten: the three offers in order, no snap, the swap lines, `swap_units(3, 2)` snaps AUTO FIRE ++, the lines, the door; room 3's test swaps first). test_m87 7, m88 7, m89_3 3 pass. Hash gates and full GUT not run (owner rule).
 
 **Review.** `tools/card_m86_shots.gd` (room 2 updated), `.check/m89_4/`: the card on the left reads Grapple, Ammo, Crates, Auto-fire with no link and the swap line, the east door shut; after the swap Ammo and Auto-fire meshed, the snap line, the door open.
+
+### 6.135 As built (M89.5): boot in borderless fullscreen again
+
+BUILD "M89.5". Owner 2026-12-07: "game is not starting borderless fullscreen, it starts in 1280".
+
+- Cause: `CardGame._ready` sets `WINDOW_MODE_FULLSCREEN` at the first boot, then `InputSetup._ready`'s deferred `Settings.apply()` ran at the end of that frame and applied the save's `window_mode` (default 0, windowed) and `window_scale` (1280 x 720). New `Settings.window_owned` (set by CardGame when it picks the window): `apply()` then skips `window_mode` and `window_scale` (not under `force`; a setting changed on purpose still applies). `--windowed` keeps its fitted window the same way.
+
+**Deviations.** None.
+
+**Numbers.** Real-window trace (`godot --path . -- --inert-save`, temporary prints, removed): without the fix mode 0, 1280 x 720 from 0.05 s on; with it mode 3 (fullscreen), 1920 x 1080 at 0.05 / 0.3 / 1 / 3 s. No GUT test can see it (headless never applies the window); test_settings 20, m86 13, m87 7, m71a 16 pass. Hash gates and full GUT not run (owner rule).
+
+**Review.** No capture beyond the trace.
 
 ## 7. What v9 must answer
 
