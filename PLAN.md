@@ -4970,6 +4970,8 @@ BUILD "M92". Owner brief 2026-12-07 (a readability and visual feedback pass; FEE
 - **Combo banner cases:** secret combo alone, snap alone, both together (F2-F4), the same node the game uses.
 - **Status bar** (`card/status_bar.gd`): hearts, bits and keys on one mint board with gold screws, a brass rail, two ink windows; heart 13 x 12 (11 x 10 today), bit 8 x 8 (7 x 7), keys 12 x 7 with a light grey ghost for a key not held (dim violet on ink today), 5 x 9 LCD digits. Heart loss, bit and key pickup pulses. F9 swaps it with today's row (`ViewHud.status_hidden`, set by the preview only).
 
+- **M92.1 (owner 2026-12-07: mockups "really good", secret combo and hit "perfect"; three changes).** The snap's chip says "COMBO", not "SNAP". A snap alone is the same strip as the tab under a SECRET COMBO plate (no legs), not a plate of its own (`KitReadout.snap_plate` removed). The status bar mockup sits 4 px under the frame's top edge (it was 10). test_m92 9/9; captures `shot_combo_1_snap`, `shot_combo_3_both`, `shot_status_4_top_strip` looked at.
+
 **Deviations.** "Secret combo" is my reading: the card-wide pairs of TABLE (hidden until now), announced when they form, not each time they act. The mockups are overlays on the real run in one preview tool, not separate scenes. Shots do not make the minimap fade. No screen-edge effect outside the room view for the hit (the tower and the HUD stay crisp).
 
 **Numbers.** test_m92 9/9. Full GUT 2460/2462 (no script error; the two are the stale stage digests of 6.136). Tuning gains `card_hurt_stop`, `card_hurt_stop_frames`. No save or telemetry field. Hash gates and `check.ps1` not run (owner rule for this rework); the card run is not in the hash refs, and the hit-stop only runs in the card run.
