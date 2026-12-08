@@ -54,7 +54,7 @@ func add(kind: String, name: String, readout: String, src: String, seconds := 0.
 			c["left"] = seconds
 			c["life"] = seconds
 			return
-	chips.append({"kind": kind, "name": name, "readout": readout, "src": src, "icon": icon_id(kind, name, src), "life": seconds, "left": seconds})
+	chips.append({"kind": kind, "name": name, "readout": readout, "src": src, "life": seconds, "left": seconds})
 	_flash_at = Time.get_ticks_msec()
 	landed.emit(kind, src)
 	queue_redraw()
@@ -89,6 +89,21 @@ func sync_timed(list: Array) -> void:
 			drop(String(c["name"]))
 
 
+## M95.1 (owner 2026-12-08): how many seams each snap's link holds now, {tag: count}: a chip with
+## two or three wears an x2 / x3 badge and its readout is the total (+30% for two +15% seams).
+func sync_counts(counts: Dictionary) -> void:
+	for c: Dictionary in chips:
+		if String(c["kind"]) != "snap":
+			continue
+		var n := maxi(1, int(counts.get(String(c["name"]), 1)))
+		if n != int(c.get("n", 1)):
+			c["n"] = n
+			var text := CardCombos.stacked_readout(String(c["name"]), n)
+			if text != "":
+				c["readout"] = text
+			queue_redraw()
+
+
 ## M94: only the secret combos and snaps in `on` stay (the card changed: a lost one leaves).
 func keep_combos(on: Dictionary) -> void:
 	for c: Dictionary in chips.duplicate():
@@ -106,32 +121,35 @@ func clear() -> void:
 	queue_redraw()
 
 
-## M94: the module whose icon a chip shows: a snap's is its second member (two snaps of one source,
-## AUTO FIRE ++ and HAIR TRIGGER, would wear the same icon otherwise); the others their source's.
-static func icon_id(kind: String, name: String, src: String) -> String:
-	if kind == "snap":
-		var row := CardCombos.boost_row(name)
-		if row.size() > 1:
-			return String((row[1] as Array)[1])
-	return src
-
-
 ## The rim a chip of `kind` wears (5 colours): green a secret combo, orange a snap, the source
 ## module's colour a timed buff.
 static func rim_of(kind: String, src: String) -> Array:
 	if kind == "secret":
 		return KitArt.ramp("lime")
 	if kind == "snap":
-		return KitArt.ramp("orange")
+		# M95: a snap's rim is its link's colour (LINKS' colour module); orange when unknown.
+		return KitStates.ramp(src, CardModules.tag_of(src)) if src != "" else KitArt.ramp("orange")
 	return KitStates.ramp(src, CardModules.tag_of(src))
 
 
 ## A chip's texture (the banner draws the same one as it flies in).
-static func chip_tex(kind: String, src: String, frac := -1.0, white := false) -> Texture2D:
-	var step := -1 if frac < 0.0 else clampi(ceili(frac * 12.0), 0, 12)
-	return KitArt.tex_of("buff_chip|%s|%s|%d|%d" % [kind, src, step, int(white)], func() -> KitBuf:
-		var icon := KitCard.icon(src, CardModules.tag_of(src)) if src != "" else null
-		return KitRoute.buff_chip(icon, rim_of(kind, src), step / 12.0 if step >= 0 else -1.0, white))
+## M94.2: the glyph a buff wears (8 rows, KitRoute.GLYPHS): its own, or its snap's stat's.
+static func glyph_key(kind: String, name: String) -> String:
+	var row: Array = CardCombos.boost_row(name) if kind == "snap" else []
+	return KitRoute.glyph_key(name, String(row[2]) if row.size() > 2 else "")
+
+
+static func glyph_of(kind: String, name: String) -> Array:
+	return KitRoute.GLYPHS[glyph_key(kind, name)]
+
+
+## M94.2: a 12 x 12 chip; its glyph is the buff's own (`name`), in the source module's colour (a
+## secret combo's in bone), not a module's icon.
+static func chip_tex(kind: String, name: String, src: String, frac := -1.0, white := false) -> Texture2D:
+	var step := -1 if frac < 0.0 else clampi(ceili(frac * 8.0), 0, 8)
+	return KitArt.tex_of("buff_chip2|%s|%s|%s|%d|%d" % [kind, name, src, step, int(white)], func() -> KitBuf:
+		var tones: Array = KitArt.ramp("bone") if kind == "secret" or src == "" else KitStates.ramp(src, CardModules.tag_of(src))
+		return KitRoute.buff_chip(glyph_of(kind, name), tones, rim_of(kind, src), step / 8.0 if step >= 0 else -1.0, white))
 
 
 ## The chip under the pointer (-1: none).
@@ -171,7 +189,11 @@ func _draw() -> void:
 	for i in chips.size():
 		var c: Dictionary = chips[i]
 		var frac := float(c["left"]) / float(c["life"]) if float(c["life"]) > 0.0 else -1.0
-		draw_texture(chip_tex(String(c["kind"]), String(c["icon"]), frac, flash and i == chips.size() - 1), Vector2(KitRoute.slot_at(i)))
+		draw_texture(chip_tex(String(c["kind"]), String(c["name"]), String(c["src"]), frac, flash and i == chips.size() - 1), Vector2(KitRoute.slot_at(i)))
+		var seams := int(c.get("n", 1))
+		if seams > 1:
+			draw_texture(KitArt.tex_of("buff_count|%d" % seams, func() -> KitBuf: return KitRoute.count_badge(seams)),
+					Vector2(KitRoute.slot_at(i)) + Vector2(KitRoute.BADGE_AT))
 	if flash:
 		var sz := Vector2(size())
 		draw_rect(Rect2(Vector2(0.5, 0.5), sz - Vector2.ONE), KitArt.c("gold", 4), false, 1.0)

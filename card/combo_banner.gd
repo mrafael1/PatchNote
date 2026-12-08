@@ -62,10 +62,10 @@ static func chips_of(e: Dictionary) -> Array:
 	var out: Array = []
 	var y := 0.0
 	if String(e["secret"]) != "":
-		out.append(["secret", String(e["src"]), 8.0])
+		out.append(["secret", String(e["src"]), 8.0, String(e["secret"])])
 		y = float(KitReadout.combo_size(String(e["secret"])).y)
 	for st: Array in strips(e):
-		out.append(["snap", BuffBar.icon_id("snap", String(st[0]), String(st[2])), y])
+		out.append(["snap", String(st[2]), y, String(st[0])])   # M94.2: + the name (its glyph)
 		y += PITCH
 	return out
 
@@ -295,4 +295,4 @@ func _draw_dock(e: Dictionary) -> void:
 		var f := clampf((t - FOLD - i * STAGGER) / FLY, 0.0, 1.0)
 		var to: Vector2 = Vector2(dock_fn.call(i)) - position
 		var eased := 1.0 - (1.0 - f) * (1.0 - f)
-		draw_texture(BuffBar.chip_tex(kind, src, -1.0, f < 0.15), (from.lerp(to, eased)).round())
+		draw_texture(BuffBar.chip_tex(kind, String(list[i][3]), src, -1.0, f < 0.15), (from.lerp(to, eased)).round())

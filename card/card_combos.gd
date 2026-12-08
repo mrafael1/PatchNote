@@ -83,8 +83,11 @@ static func snaps(name: String) -> bool:
 	return boost_row(name).size() > 0 or members(name).size() > 2
 
 
-## M89: the BOOSTS row of tag `name` ([] for none).
+## M89: the BOOSTS row of tag `name` ([] for none). M95: a LINKS row first (what snaps now).
 static func boost_row(name: String) -> Array:
+	for row: Array in LINKS:
+		if String(row[0]) == name:
+			return row
 	for row: Array in BOOSTS:
 		if String(row[0]) == name:
 			return row
@@ -103,16 +106,77 @@ static func partners(id: String) -> Array[String]:
 	return out
 
 
-## M94 (owner 2026-12-07): the partner whose colour `id`'s pins wear, [top, bottom] ("" no pins on
-## that edge): one partner: the bottom edge only; two or more: the first on top, the second under.
-## The colours are a cue only: any partner snaps on either edge.
-static func edge_partners(id: String) -> Array[String]:
-	var p := partners(id)
-	if p.is_empty():
-		return ["", ""]
-	if p.size() == 1:
-		return ["", p[0]]
-	return [p[0], p[1]]
+## M95 (owner 2026-12-08, "colour is the boost"): what snaps. Every module has a colour on its top
+## teeth and a colour on its bottom teeth (EDGES). Two modules in touching bays snap when, and
+## only when, the upper one's bottom colour is the lower one's top colour, whatever the modules
+## are; the snap gives that colour's boost. The 24 named pairs of BOOSTS (M89) no longer snap:
+## that table stays as a record (partners(), old tests). The secret combos (TABLE) are untouched.
+## [tag, [the module whose colour is this link's: its strip, its chip's rim], stat, amount,
+## readout, colour (a KitArt ramp)]. Only stats every build has: the gun's and the player's.
+const LINKS: Array = [
+	["RAPID LINK", ["auto_fire"], "fire_rate", 0.15, "+15% FIRE RATE", "cyan"],
+	["POWER LINK", ["swarm"], "damage", 0.1, "+10% DAMAGE", "red"],
+	["SWIFT LINK", ["slow_motion"], "move_speed", 0.1, "+10% MOVE SPEED", "violet"],
+	["LOADER LINK", ["level_up"], "reload", 0.15, "-15% RELOAD TIME", "orange"],
+	["BITS LINK", ["bank"], "kill_bits", 0.15, "+15% KILL BITS", "mint"],
+]
+## M95: each module's teeth, [top colour, bottom colour].
+## M95.2 (owner 2026-12-08, after the playtest): every module has teeth on both edges again (the
+## rack keeps one silhouette). The nine one-colour modules (M95.1's terminals: Bank, Champion,
+## Flask, Fusion, Locked room, Lucky Charm, Mutation, Shop, Timer) wear their one colour on both
+## edges and snap on both; the other fifteen have two colours. 103 of the 552 ordered pairs snap.
+const EDGES := {
+	"anticipation": ["violet", "cyan"], "auto_fire": ["cyan", "red"], "bank": ["orange", "orange"],
+	"booster": ["orange", "mint"], "champion": ["cyan", "cyan"], "crates": ["mint", "red"],
+	"evolve": ["red", "violet"], "flask": ["mint", "mint"], "fusion": ["cyan", "cyan"],
+	"gold": ["mint", "red"], "grapple": ["mint", "violet"], "infinite_ammo": ["orange", "cyan"],
+	"level_up": ["orange", "red"], "locked_room": ["orange", "orange"], "lucky_7": ["mint", "mint"],
+	"mutation": ["red", "red"], "path": ["violet", "cyan"], "quick_draw": ["red", "cyan"],
+	"shop": ["violet", "violet"], "slow_motion": ["violet", "red"], "swarm": ["red", "mint"],
+	"teleport": ["violet", "orange"], "time_reload": ["red", "orange"], "timer": ["violet", "violet"],
+}
+
+
+## M95.1: the readout of link `name` with `n` seams of its colour: the amounts add up
+## ("+15% FIRE RATE" twice: "+30% FIRE RATE"). "" for an unknown tag.
+static func stacked_readout(name: String, n: int) -> String:
+	var row := boost_row(name)
+	if row.size() < 5:
+		return ""
+	var base := String(row[4])
+	var cut := base.find("%")
+	if n <= 1 or cut < 1:
+		return base
+	return "%s%d%s" % [base[0], roundi(float(row[3]) * n * 100.0), base.substr(cut)]
+
+
+## M95: module `id`'s teeth colours, [top, bottom] ("" for an unknown module: no teeth).
+static func edge_colours(id: String) -> Array[String]:
+	var e: Array = EDGES.get(id, ["", ""])
+	var out: Array[String] = [String(e[0]), String(e[1])]
+	return out
+
+
+## M95: the colour two modules snap in, `upper` in the bay right over `lower`'s: the upper one's
+## bottom colour when it is the lower one's top colour, else "" (no snap).
+static func link_colour(upper: String, lower: String) -> String:
+	if upper == "" or lower == "":
+		return ""
+	var c := edge_colours(upper)[1]
+	return c if c != "" and c == edge_colours(lower)[0] else ""
+
+
+## M95: the LINKS tag of colour `colour` ("" for none).
+static func link_name(colour: String) -> String:
+	for row: Array in LINKS:
+		if String(row[5]) == colour:
+			return String(row[0])
+	return ""
+
+
+## M94.3: true when `upper` over `lower` snaps. M95: by colour (link_colour).
+static func snaps_down(upper: String, lower: String) -> bool:
+	return link_colour(upper, lower) != ""
 
 
 ## M89: the boost tag two modules snap into ("" for none).
@@ -166,19 +230,20 @@ static func members(name: String) -> Array:
 	return b[1] if b.size() > 0 else []
 
 
-## M89: what snaps (find's rows): the runs of TABLE, then BOOSTS.
+## M89: the rows find() matches by their members: the runs of TABLE (M95: no longer BOOSTS; the
+## colour links are found seam by seam).
 static func snap_rows() -> Array:
 	var out: Array = []
 	for row: Array in TABLE:
 		if (row[1] as Array).size() > 2:
 			out.append(row)
-	for row: Array in BOOSTS:
-		out.append([row[0], row[1]])
 	return out
 
 
 ## The combos a layout makes: `ids` the bays' module ids in slot order ("" an empty bay).
-## Returns [[name, first bay, last bay]] in table order. M89: the snaps only (snap_rows).
+## Returns [[name, first bay, last bay]]: the runs in table order (any order of their members),
+## then, M95, one colour link per seam whose two edges match (top to bottom; the same tag twice
+## when two seams snap in one colour: their boosts add up).
 static func find(ids: Array) -> Array:
 	var out: Array = []
 	for row: Array in snap_rows():
@@ -196,6 +261,10 @@ static func find(ids: Array) -> Array:
 			win.sort()
 			if win == want:
 				out.append([String(row[0]), a, a + n - 1])
+	for a in range(0, ids.size() - 1):
+		var col := link_colour(String(ids[a]), String(ids[a + 1]))
+		if col != "":
+			out.append([link_name(col), a, a + 1])
 	return out
 
 

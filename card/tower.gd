@@ -473,7 +473,6 @@ func _draw() -> void:
 	if held >= 0 and game_card.at(held) != null and unit_view(held)["chip"] != Vector2.INF:
 		_draw_lifted(held, unit_view(held)["chip"])
 	_draw_preview_tags(pos)
-	_draw_name_tag(pos)
 
 
 ## M75 (owner, from the M74f captures): bullet-mod tile `j`'s place on a weapon card's face: the
@@ -601,34 +600,16 @@ func _draw_ask(i: int, at: Vector2, t: float) -> void:
 	draw_texture(KitArt.tex_of("askkey|%d" % n, func() -> KitBuf: return KitCard.key_buf(str(n), true)), at + Vector2(-2, -3))
 
 
-## M94 (owner 2026-12-07): bay `i`'s seated chip (its top-left at `chip`) wears edge pins in place
-## of its copper contacts: one colour an edge (CardCombos.edge_partners), lit when the module on
-## that side snaps with it, white on the blink when the held chip's drop would link that seam.
-func _draw_pins(i: int, chip: Vector2) -> void:
-	var m := game_card.at(i)
-	if m == null:
-		return
-	var edges := CardCombos.edge_partners(m.id)
-	var links: Array = hint.get("link", []) if not lift.is_empty() else []
-	var blink := not SaveGame.reduce_flashing() and int(Time.get_ticks_msec() / 160.0) % 2 == 0
-	for e in 2:
-		var partner := edges[e]
-		if partner == "":
-			continue
-		var other := game_card.at(i - 1 if e == 0 else i + 1) if (i > 0 if e == 0 else i + 1 < game_card.size()) else null
-		var lit := other != null and CardCombos.boost_of(m.id, other.id) != "" and int(lift.get("bay", -1)) < 0
-		var hinted := (i - 1 if e == 0 else i) in links and (blink or SaveGame.reduce_flashing())
-		var r: Array = KitStates.ramp(partner, CardModules.tag_of(partner))
-		var tex := KitArt.tex_of("edge_pins|%s|%d|%d" % [partner, int(lit), int(hinted)], func() -> KitBuf: return KitRoute.edge_pins(r, lit, hinted))
-		draw_texture(tex, chip + Vector2(1, 0 if e == 0 else 23))
-
-
-## Bay `i`'s edge `e` (0 top, 1 bottom) is live: the module on that side snaps with it.
+## Bay `i`'s edge `e` (0 top, 1 bottom) is live. M94.3: the module on that side is exactly the
+## partner this edge asks for (its teeth's colour).
 func pin_lit(i: int, e: int) -> bool:
-	var m := game_card.at(i) if game_card != null else null
+	var m := game_card.at(i) if game_card != null and i >= 0 and i < game_card.size() else null
 	var j := i - 1 if e == 0 else i + 1
 	var other := game_card.at(j) if m != null and j >= 0 and j < game_card.size() else null
-	return other != null and CardCombos.edge_partners(m.id)[e] != "" and CardCombos.boost_of(m.id, other.id) != ""
+	if other == null:
+		return false
+	# M95: the two facing rows of teeth are one colour.
+	return CardCombos.snaps_down(other.id, m.id) if e == 0 else CardCombos.snaps_down(m.id, other.id)
 
 
 ## A bay's frame, cached (a texture made inside _draw would be freed before it is drawn).
@@ -801,7 +782,6 @@ func _draw_unit(i: int, t: float, dy := 0) -> void:
 	if wires and (plain or since >= TRACE_AT):
 		draw_texture(wires_tex(m.id, m.state, i), Vector2(KitStates.WIRES_AT + Vector2i(0, wy)))
 	draw_texture(_bay_tex(m.id, m.tag, i, 0, mark, blink, m.state, heat_of(m.state, i)), bay_at_px + Vector2(0, snap))
-	_draw_pins(i, bay_at_px + Vector2(0, snap) + Vector2(KitCard.BAY_PAD) + Vector2(3, 2))
 	# M74: the state, as pips under the bay (1 orange, 2 mint, 3 gold).
 	var st := m.state
 	var pips_lit := changed and int(Time.get_ticks_msec() / 80.0) % 2 == 1
@@ -1418,8 +1398,25 @@ func _draw_clear(pos: Array[int]) -> void:
 
 
 ## M83: one half of a joint for bay `i` (`bottom`: its lower edge, the knobs).
+## M94.1 (owner 2026-12-07): the teeth are coloured, one colour an edge (`pin`). M95: the colour
+## is the rule: two facing edges of one colour snap, two of different colours never do.
 func _half(i: int, bottom: bool, outer := false) -> Dictionary:
-	return {"oc": case_edge(i, bottom), "tone": "open", "outer": outer}
+	var h := {"oc": case_edge(i, bottom), "tone": "open", "outer": outer}
+	var m := game_card.at(i) if game_card != null and i >= 0 and i < game_card.size() else null
+	if m == null:
+		return h
+	# M95 (owner 2026-12-08): the colour is the boost: `pin` is this edge's own colour (a ramp's
+	# name, CardCombos.EDGES); it snaps with any facing edge of the same colour.
+	var pin := CardCombos.edge_colours(m.id)[1 if bottom else 0]
+	if pin == "":
+		return {}
+	h["pin"] = pin
+	return h
+
+
+## M94.1: the colour bay `i`'s teeth wear on an edge ("" none: the edge is bare).
+func tooth_pin(i: int, bottom: bool) -> String:
+	return String(_half(i, bottom).get("pin", ""))
 
 
 func _joint_tex(d: int, u: Dictionary, l: Dictionary) -> Texture2D:
@@ -1447,10 +1444,17 @@ func _draw_teeth(pos: Array[int]) -> void:
 			draw_rect(Rect2(KitSlots.TBX0, wy + KitTower.WH, band, 1), k)
 		if not (i > 0 and on[i - 1]):
 			var rt := wy - 1 - e.x
-			draw_texture(_joint_tex(KitSlots.OPEN_D, {}, _half(i, false, i == 0)), Vector2(0, rt - KitSlots.OPEN_D))
+			var top := _half(i, false, i == 0)
+			if not top.is_empty():
+				draw_texture(_joint_tex(KitSlots.OPEN_D, {}, top), Vector2(0, rt - KitSlots.OPEN_D))
 		if not (i + 1 < KitTower.UNITS and on[i + 1]):
-			draw_texture(_joint_tex(KitSlots.OPEN_D, _half(i, true), {}), Vector2(0, wy + KitTower.WH + e.y))
+			var low := _half(i, true)
+			if not low.is_empty():
+				draw_texture(_joint_tex(KitSlots.OPEN_D, low, {}), Vector2(0, wy + KitTower.WH + e.y))
 	var plain := SaveGame.reduce_flashing()
+	# M94.1: a held chip's drop would link these seams: their teeth go full bright (on the blink).
+	var would: Array = hint.get("link", []) if not lift.is_empty() else []
+	var blink := plain or int(Time.get_ticks_msec() / 160.0) % 2 == 0
 	for g in gap_count():
 		if not (on[g] and on[g + 1]) or gap_state(g) == "conduit":
 			continue
@@ -1461,20 +1465,31 @@ func _draw_teeth(pos: Array[int]) -> void:
 		var fi := _frame_of(SNAP, since) if lk and not plain and since < SNAP_TIME else -1
 		var u := _half(g, true)
 		var l := _half(g + 1, false)
+		if u.is_empty() and l.is_empty():
+			continue
 		if lk and d <= KitSlots.MESH_D and (fi < 0 or fi >= 4):
-			u["tone"] = "hi"
-			l["tone"] = "lo"
+			# M94.3: a half is full bright only when its own directional link is the live one.
+			if not u.is_empty() and pin_lit(g, 1):
+				u["tone"] = "hi"
+			if not l.is_empty() and pin_lit(g + 1, 0):
+				l["tone"] = "hi"
+		elif g in would and blink:
+			if not u.is_empty():
+				u["tone"] = "hi"
+			if not l.is_empty():
+				l["tone"] = "hi"
 		if fi == 4:
 			for h: Dictionary in [u, l]:
-				h["white"] = true
-				h["flare"] = true
+				if not h.is_empty():
+					h["white"] = true
+					h["flare"] = true
 		var lit := fire_lit(g)
-		if lit > 0:
+		if lit > 0 and not (u if bool(_fires[g]["down"]) else l).is_empty():
+			# M94.3: a firing half flashes bright with white tips, still in its partner's colour
+			# (M83 lit it in the source module's own).
 			var h: Dictionary = u if bool(_fires[g]["down"]) else l
 			h["tone"] = "hi"
 			h["lit"] = true
-			h["ramp"] = String(_fires[g]["col"])
-			h["dim"] = lit == 3
 			h["white"] = lit == 1
 		draw_texture(_joint_tex(d, u, l), Vector2(0, int(s["fa"])))
 
@@ -1701,26 +1716,5 @@ func _draw_preview_tags(pos: Array[int]) -> void:
 						Vector2(KitSlots.TAG_X, cy - 6 - (KitSlots.GAP_H + 1) * j))
 
 
-## The mouse resting on a meshed seam (never during a drag): its combos' names, one ink tag each in
-## the source module's colour, stacked upward from the seam's row (the biggest run on top).
-## M83: outside the tower with no enemy alive (tags_out), else over it at x 42 as before.
-func _draw_name_tag(pos: Array[int]) -> void:
-	if hover_gap < 0 or not lift.is_empty() or not link_shown(hover_gap):
-		return
-	var names := gap_names(hover_gap)
-	if names.is_empty():
-		return
-	names = names.duplicate()
-	names.sort_custom(func(a: String, b: String) -> bool: return CardCombos.members(a).size() < CardCombos.members(b).size())
-	var cy := int(seam(hover_gap, pos)["cy"])
-	# M89: a boost's readout sits under its tag (lines stack upward, so the readout goes first).
-	var lines: Array = []
-	for name: String in names:
-		var src := CardCombos.source(name)
-		var col: Color = KitStates.ramp(src)[3] if src != "" else KitArt.c("bone", 4)
-		var row := CardCombos.boost_row(name)
-		if row.size() > 0:
-			lines.append([String(row[4]), col])
-		lines.append([name, col])
-	for j in lines.size():
-		draw_texture(_tag_tex(String(lines[j][0]), lines[j][1], false, tags_out), Vector2(KitSlots.TAG_X if tags_out else KitSlots.TAG_IN_X, cy - 6 - (KitSlots.GAP_H + 1) * j))
+## M94.2 (owner 2026-12-07): the mouse on a meshed seam shows no name tags any more (the combo and
+## its stat are in the buff bar, top left). `hover_gap` is still kept for the seam's own look.

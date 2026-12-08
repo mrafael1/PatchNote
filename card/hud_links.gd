@@ -15,8 +15,8 @@ const SPARK_MS := 180
 const LED_MS := 320
 const SURGE_MS := 150
 const DATA_MS := 200
-const PLUG := Vector2i(8, 10)
-const PORT := Vector2i(5, 12)
+const PLUG := Vector2i(5, 14)   ## M94.4: the tongue of gold fingers (M94: a USB plug, 8 x 10)
+const PORT := Vector2i(7, 18)   ## M94.4: the slot socket on the rack's border (M94: a USB port, 5 x 12)
 
 var wall_x := 102            ## the rack's right edge (the port sits in its brass trim)
 var status := Rect2()        ## the status bar on the frame
@@ -64,7 +64,7 @@ func lead_y() -> int:
 
 
 func plug_x() -> int:
-	return int(status.position.x) - PLUG.x + 2
+	return int(status.position.x) - PLUG.x
 
 
 ## A cable's sag now, art px: `base`, one more on its slow beat (`period` msec, `shift` apart).
@@ -92,32 +92,32 @@ func _draw() -> void:
 		_draw_jumpers(now, calm)
 
 
+## M94.4 (owner 2026-12-07): an M.2 edge connector, not a USB plug: a slot socket on the rack's
+## gold border, the status bar's tongue of five gold fingers seated in it (no gap, no lead). The
+## spark and the LED's flicker sit on the fingers; a pickup's pulse runs down them, one by one,
+## then all five flash.
 func _draw_usb(now: int, calm: bool) -> void:
-	var y := lead_y()
+	var top := int(status.position.y)
 	var px := plug_x()
-	var grey := KitArt.ramp("grey")
-	var k := KitArt.ink()
-	# The port, recessed in the rack's wall.
-	draw_texture(KitArt.tex_of("usb_port", func() -> KitBuf: return KitRoute.usb_port()), Vector2(wall_x - PORT.x + 1, y - PORT.y / 2))
-	# The lead: ink, a grey core, a lit top row.
-	var x0 := wall_x + 1
-	if px > x0:
-		draw_rect(Rect2(x0, y - 2, px - x0, 4), k)
-		draw_rect(Rect2(x0, y - 1, px - x0, 2), grey[1])
-		draw_rect(Rect2(x0, y - 1, px - x0, 1), grey[2])
-		var st := now - _surge_at
-		if not calm and st >= 0 and st < SURGE_MS:
-			var sx := x0 + int(float(st) / SURGE_MS * (px - x0))
-			draw_rect(Rect2(sx, y - 1, mini(4, px - sx), 2), Color.WHITE)
-	# The plug, its LED: mint; red after a hit (flickering), white as a surge arrives.
+	# The socket's LED: mint; red after a hit (flickering).
 	var hot := now - _spark_at < LED_MS
-	var led := 1 if hot and (calm or ((now - _spark_at) / 50) % 2 == 0) else 0
-	var lit := not calm and now - _surge_at >= SURGE_MS - 40 and now - _surge_at < SURGE_MS + 80
-	draw_texture(KitArt.tex_of("usb_plug|%d|%d" % [led if hot else 2, int(lit)], func() -> KitBuf:
-		return KitRoute.usb_plug(led if hot else 2, lit)), Vector2(px, y - PLUG.y / 2))
+	var led := 2
+	if hot:
+		led = 1 if calm or ((now - _spark_at) / 50) % 2 == 0 else 0
+	draw_texture(KitArt.tex_of("m2_slot|%d" % led, func() -> KitBuf: return KitRoute.m2_slot(led)), Vector2(wall_x - 1, top + 1))
+	var lit := surge_step(now - _surge_at, calm)
+	draw_texture(KitArt.tex_of("m2_fingers|%d" % lit, func() -> KitBuf: return KitRoute.m2_fingers(lit)), Vector2(px, top + 3))
 	var sp := now - _spark_at
 	if not calm and sp >= 0 and sp < SPARK_MS:
-		draw_texture(KitArt.tex("fx_spark", mini(2, sp / 60)), Vector2(px - 2, y - 4))
+		draw_texture(KitArt.tex("fx_spark", mini(2, sp / 60)), Vector2(px - 2, top + 6))
+
+
+## M94.4: the finger a pickup's pulse is on, `ms` after it began: 0..4 one after the other over
+## SURGE_MS, then 5 (all) for 80 ms more, else -1.
+static func surge_step(ms: int, calm: bool) -> int:
+	if calm or ms < 0 or ms >= SURGE_MS + 80:
+		return -1
+	return 5 if ms >= SURGE_MS else mini(4, ms * 5 / SURGE_MS)
 
 
 func _draw_jumpers(now: int, calm: bool) -> void:
@@ -128,7 +128,7 @@ func _draw_jumpers(now: int, calm: bool) -> void:
 	var dt := now - _data_at
 	var pulse := -1.0 if calm or dt < 0 or dt >= DATA_MS else float(dt) / DATA_MS
 	# [row, sag, colour, period, shift]: the power cable, then the data cable.
-	var rows := [[top + 5, sag(3, now, 1100, 0, calm), KitArt.c("ink", 4)], [top + 11, sag(2, now, 1300, 500, calm), KitArt.c("cyan", 2)]]
+	var rows := [[top + 4, sag(2, now, 1100, 0, calm), KitArt.c("ink", 4)], [top + 10, sag(2, now, 1300, 500, calm), KitArt.c("cyan", 2)]]
 	for r: Array in rows:
 		var pts := cable(x0, x1, int(r[0]), int(r[1]))
 		for p in pts:

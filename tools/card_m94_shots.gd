@@ -10,7 +10,7 @@ extends SceneTree
 ## where the status bar touches the rack. A hard timer quits it.
 
 const HARD_QUIT := 240.0
-const MODULES := ["infinite_ammo", "auto_fire", "quick_draw", "flask"]
+const MODULES := ["anticipation", "auto_fire", "quick_draw", "champion"]   # M95.1: cyan, red, cyan (RAPID LINK x2); Champion's flat bottom edge   # M94.4: two snaps the right way up, one pair that is not
 var _dir := "res://.check/m94"
 var _seed := 7
 var _small := false

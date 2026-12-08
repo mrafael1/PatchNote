@@ -146,7 +146,8 @@ var slow_veil: SlowVeil
 ## world nearly stops for `Tuning.card_hurt_stop_frames` drawn frames after a hit (counted in
 ## frames, not msec, so a fixed-fps run replays; never under reduce_flashing).
 const HURT_STOP := &"card_hurt"
-const STATUS_Y := 3                    ## M92.2: art px from the frame's top edge to the status bar (owner)
+const STATUS_Y := 1                    ## M94.2: art px from the frame's top edge to the status bar (owner: 1-2; M92.2: 3)
+const STATUS_X := TOWER_W + 5          ## M94.2 / M94.4: the bar's left on the frame: its tongue of fingers (HudLinks.PLUG.x) sits in the slot on the rack's border
 const COMBO_BANNER_Y := 34             ## art px from the room's top to the combo banner (under the rule banner)
 var hurt_fx: HurtFx
 var combo_banner: ComboBanner
@@ -536,7 +537,7 @@ func _build(seed_n: int, tut := false) -> void:
 	hud.view_w = room_px.x
 	hud.position = Vector2(room_at.x, room_at.y - BAR_MIN)
 	hud.health = health
-	hud.status_at = Vector2i(5, STATUS_Y - int(hud.position.y))   # M92.2: 3 px under the frame's top edge
+	hud.status_at = Vector2i(STATUS_X - int(hud.position.x), STATUS_Y - int(hud.position.y))   # M94.2: flush on the rack, 1 px under the top edge
 	hud.stage = stage
 	_ui.add_child(hud)
 	hud.z_index = 3   # M71c.2: above the slow wash (the hearts keep their colour)
@@ -987,6 +988,7 @@ func _process(delta: float) -> void:
 	_place_buff_bar()
 	buff_bar.mouse = _mouse_ui
 	buff_bar.sync_timed(timed_buffs())
+	buff_bar.sync_counts(link_counts())   # M95.1: x2 / x3 on a colour's chip, its readout the total
 	_tick_hurt_stop()
 	camera.offset = (Vector2(0, WORLD_PX) if Time.get_ticks_msec() < _kick_until else Vector2.ZERO) \
 			+ hurt_fx.shake(Time.get_ticks_msec()) * WORLD_PX
@@ -4076,7 +4078,16 @@ func combo_fired(name: String, source: String) -> void:
 	# M89: a pair works card-wide; its jumper fires only when the pair snaps (its boost tag).
 	var mem := CardCombos.members(name)
 	if mem.size() == 2 and not CardCombos.snaps(name):
-		name = CardCombos.boost_of(String(mem[0]), String(mem[1]))
+		# M95: the pair's seam fires when its two modules touch and their facing teeth snap (by
+		# colour: any link), from the source's side.
+		var a := card.find(String(mem[0]))
+		var b := card.find(String(mem[1]))
+		var at := card.find(source)
+		var g := mini(a, b)
+		if a < 0 or b < 0 or absi(a - b) != 1 or (at != a and at != b) or not tower.pin_lit(g, 1):
+			return
+		tower.fire(g, at, 0, card.at(at).tag, source)
+		return
 	for f: Array in card.combos():
 		if String(f[0]) != name:
 			continue
@@ -4113,6 +4124,14 @@ func _place_buff_bar() -> void:
 
 
 ## M94: the banner's entry is over: its chips dock, unless the card lost them meanwhile.
+## M95.1: how many seams snap in each colour link now, {tag: count} (a run counts once).
+func link_counts() -> Dictionary:
+	var out := {}
+	for f: Array in card.combos():
+		out[String(f[0])] = int(out.get(String(f[0]), 0)) + 1
+	return out
+
+
 func _on_banner_docked(e: Dictionary) -> void:
 	var on := combos_on()
 	if String(e["secret"]) != "" and on.has(String(e["secret"])):
