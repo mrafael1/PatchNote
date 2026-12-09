@@ -413,13 +413,18 @@ func test_fusion_refuses_a_legendary_and_a_lone_gun() -> void:
 	assert_true(CardGuns.can_fuse(_lo(), CardModule.ONE), "rank 1 is enough")
 
 
-func test_prototype_starts_at_rank_1() -> void:
+## M99 (FEEDBACK 12: no level requirement): prototype keeps the higher rank and both parents'
+## rank-6 mechanics too (before M99: rank 1, no mechanics).
+func test_prototype_keeps_the_higher_rank_and_the_mechanics() -> void:
 	await _boot()
 	_slot("fusion", CardModule.PROTOTYPE)
 	_hand(["shotgun", "launcher"], [2, 3])
 	await _key(KEY_G)
-	assert_eq(String(_lo().slots[0].def.id), "ram_launcher")
-	assert_eq(_lo().slots[0].rank, 1)
+	var w := _lo().slots[0]
+	assert_eq(String(w.def.id), "ram_launcher")
+	assert_eq(w.rank, 3)
+	assert_true(&"shotgun" in w.card_six and &"launcher" in w.card_six)
+	assert_true(w.has_trait(&"shrapnel") and w.has_trait(&"mine_layer"))
 
 
 func test_overclocked_keeps_both_parents_rank_6_mechanics() -> void:

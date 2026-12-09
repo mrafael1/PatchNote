@@ -54,8 +54,8 @@ Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the en
 | Module | Proto | 1.0 | OC | Evolved |
 |---|---|---|---|---|
 | **Level-up** (enemies drop gems; each level ranks a gun up, the only source of ranks) | ranks a random held gun, cap rank 3; then up to +1 max heart | ranks the gun in hand, cap rank 5; then up to +2 max hearts | cap rank 6 (rank 6 unlocks the gun's new mechanic); then up to +3 max hearts | every level also gives +1 max heart, no cap |
-| **Evolve** (transforms what it touches; its screen shows what the state evolves: the dash, the gun, the module) | the dash (or the dash module) recovers in 60% of its time | also the gun in hand evolves (family bonus, x1.2 damage) | also the holstered gun, and the overclocked chip right below it evolves | (Evolve evolves itself at OC) |
-| **Fusion** (G fuses the two held guns into a legendary; slot 2 empties) | the fused gun starts at rank 1 | it keeps the higher rank | as 1.0, and keeps both parents' rank-6 mechanics | a legendary can take a third gun's rank-6 mechanic once |
+| **Evolve** (transforms what it touches; its screen shows what the state evolves: the dash, the gun, the module) | the dash (or the dash module) recovers in 60% of its time | also the gun in hand evolves (family bonus, x1.2 damage) | also the holstered gun, and the overclocked chip right below it evolves; M99.1: a chip below that is not overclocked works one state up while it stays there | (Evolve evolves itself at OC) |
+| **Fusion** (G fuses the two held guns into a legendary; slot 2 empties; M99: it keeps the higher rank and both parents' rank-6 mechanics at every state) | two guns fuse into one | a third gun can merge into the legendary (its rank-6 mechanic, the higher rank) | a fourth gun can merge | one more merge (5 guns) |
 
 ## Map
 

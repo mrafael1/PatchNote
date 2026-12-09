@@ -82,6 +82,7 @@ func test_one_colour_an_edge_one_partner_bottom_only() -> void:
 	var rest := KitSlots.pin_ramp(r, true)
 	assert_eq(KitSlots.pin_ramp(r, false), r)
 	assert_eq(rest[1], r[2], "at rest: the body one step down, as saturated")
+	assert_eq(rest[0], r[2], "M99.1: no step-1 shade at rest (red / orange and the blues read alike there)")
 	var cells := func(g: KitBuf, col: Color) -> int:
 		var n := 0
 		for y in g.h:
@@ -146,7 +147,9 @@ func test_same_colour_always_snaps_and_different_colours_never_do() -> void:
 			if same:
 				snaps += 1
 				assert_eq(String(found[0][0]), CardCombos.link_name(CardCombos.edge_colours(a)[1]))
-	assert_eq(snaps, 103, "M95.2: 103 of the 552 orders (76 with M95.1's flat edges)")
+	assert_eq(snaps, 105, "M99: 105 of the 552 orders (M95.2: 103; 76 with M95.1's flat edges)")
+	assert_eq(CardCombos.edge_colours("infinite_ammo"), ["red", "cyan"] as Array[String], "M99: no reload link on endless ammo")
+	assert_eq(CardCombos.link_name(CardCombos.link_colour("time_reload", "infinite_ammo")), "", "LOADER LINK no longer reaches it")
 	# M95.2: a one-colour module snaps on both edges, in that colour.
 	assert_true(CardCombos.snaps_down("flask", "lucky_7"), "mint under Flask")
 	assert_true(CardCombos.snaps_down("lucky_7", "flask"), "mint over Flask")
@@ -257,8 +260,8 @@ func test_the_banner_docks_into_the_runs_buff_bar_and_a_lost_combo_leaves() -> v
 	var st := game.hud_links.status
 	assert_eq(game.buff_bar.position.x, st.end.x + HudLinks.GAP, "11 px right of the status bar")
 	assert_eq(game.buff_bar.position.y, st.position.y, "same top")
-	assert_true(game.card.slot_in("time_reload", 0))   # M95: HOT LOOP's pair, orange on orange: LOADER LINK
-	assert_true(game.card.slot_in("infinite_ammo", 1))
+	assert_true(game.card.slot_in("locked_room", 0))   # M99: PANIC ROOM's pair, orange on orange: LOADER LINK (was HOT LOOP)
+	assert_true(game.card.slot_in("booster", 1))
 	game.call_out_secrets()
 	game.combo_banner.snap("LOADER LINK")
 	var data := game.hud_links.datas
@@ -269,18 +272,18 @@ func test_the_banner_docks_into_the_runs_buff_bar_and_a_lost_combo_leaves() -> v
 	assert_eq(String(game.buff_bar.chips[1]["readout"]), "-15% RELOAD TIME")
 	assert_eq(BuffBar.glyph_key("snap", "LOADER LINK"), "stat:reload")
 	assert_eq(BuffBar.rim_of("snap", "level_up"), KitArt.ramp("orange"), "M95: the chip's rim is the link's colour")
-	assert_ne(BuffBar.glyph_key("snap", "LOADER LINK"), BuffBar.glyph_key("secret", CardCombos.HOT_LOOP), "M94.2: each its own glyph")
+	assert_ne(BuffBar.glyph_key("snap", "LOADER LINK"), BuffBar.glyph_key("secret", CardCombos.PANIC_ROOM), "M94.2: each its own glyph")
 	assert_eq(game.hud_links.datas, data + 2, "a pulse crosses the jumpers for each chip")
 	# Pulled apart: the snap's chip leaves, the card-wide secret combo stays.
 	assert_true(game.card.move(1, 3))
 	await wait_process_frames(2)
-	assert_true(game.buff_bar.has(CardCombos.HOT_LOOP))
+	assert_true(game.buff_bar.has(CardCombos.PANIC_ROOM))
 	assert_false(game.buff_bar.has("LOADER LINK"))
-	assert_eq(game.card.eject(3), "infinite_ammo")
+	assert_eq(game.card.eject(3), "booster")
 	await wait_process_frames(2)
 	assert_true(game.buff_bar.chips.is_empty())
 	# A banner whose combo is already gone docks nothing.
-	game.combo_banner.secret(CardCombos.HOT_LOOP)
+	game.combo_banner.secret(CardCombos.PANIC_ROOM)
 	game.combo_banner.advance(game.combo_banner.life() + 0.01)
 	assert_true(game.buff_bar.chips.is_empty())
 

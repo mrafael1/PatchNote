@@ -313,19 +313,48 @@ func test_evolve_needs_an_overclocked_chip_below_and_has_none_in_the_bottom_bay(
 	await _boot()
 	var lvl := _at("level_up", 0, CardModule.OVERCLOCKED)
 	var e := _at("evolve", 1, CardModule.OVERCLOCKED)
-	var bo := _at("booster", 2, CardModule.ONE)
+	var bo := _at("booster", 2, CardModule.PROTOTYPE)
 	await wait_physics_frames(2)
 	assert_false(lvl.evolved(), "above Evolve: nothing")
-	assert_false(bo.evolved(), "below but not overclocked: nothing")
-	assert_null(e.call(&"target"))
+	# M99.1 (owner 2026-12-09): a chip below that is not overclocked is lifted one state while it
+	# sits there; its own state is untouched.
+	assert_eq(bo.state, CardModule.ONE, "below, prototype: works as 1.0")
+	assert_eq(bo.base_state, CardModule.PROTOTYPE, "its own state stays")
+	assert_false(bo.evolved(), "lifted, not evolved")
+	assert_eq(e.call(&"target"), bo)
+	assert_eq(game.tower.conduit_gap(), 1, "the conduit shows the lift, as for an evolution")
+	assert_eq(String(e.widget_state()["mod"]), "booster", "the widget's module icon")
+	game.card.move(2, 3)
+	await wait_physics_frames(2)
+	assert_eq(bo.state, CardModule.PROTOTYPE, "moved away: the lift drops")
 	assert_eq(game.tower.conduit_gap(), -1, "no target, no conduit")
-	game.card.move(1, 3)
+	game.card.move(1, 2)
+	await wait_physics_frames(2)
+	assert_eq(bo.state, CardModule.ONE, "below again: lifted again")
+	assert_eq(game.card.eject(3), "booster")
+	assert_eq(bo.state, CardModule.PROTOTYPE, "ejected: the floor chip keeps its own state")
+	assert_eq(game.card.out_state, CardModule.PROTOTYPE)
+	game.card.move(2, 3)
 	await wait_physics_frames(2)
 	assert_null(e.call(&"target"), "Evolve in bay 4 has no target")
-	game.card.upgrade(2)
-	game.card.move(3, 1)
+
+
+## M99.1: a 1.0 chip below Evolve works as overclocked while there, is not evolved, and can still
+## be upgraded; overclocked of its own, it evolves (the lift goes).
+func test_evolve_lifts_a_1_0_chip_and_evolves_an_overclocked_one() -> void:
+	await _boot()
+	_at("evolve", 0, CardModule.OVERCLOCKED)
+	var bo := _at("booster", 1, CardModule.ONE)
 	await wait_physics_frames(2)
-	assert_true(bo.evolved(), "overclocked now, right below: it evolves")
+	assert_eq(bo.state, CardModule.OVERCLOCKED, "1.0 works as overclocked")
+	assert_false(bo.evolved())
+	assert_false(bo.maxed(), "still upgradable: its own state is 1.0")
+	assert_true(1 in game.card.upgradable())
+	assert_true(game.card.upgrade(1))
+	await wait_physics_frames(2)
+	assert_eq(bo.base_state, CardModule.OVERCLOCKED)
+	assert_eq(bo.lift, 0, "overclocked of its own: no lift")
+	assert_true(bo.evolved(), "evolved instead")
 
 
 # --- the drag-swap ------------------------------------------------------------------------------

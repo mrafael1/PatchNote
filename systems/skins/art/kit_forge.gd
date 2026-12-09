@@ -76,9 +76,15 @@ static func _fusion(g: KitBuf, s: Dictionary, t: float) -> void:
 		g.rect(27, y + 5, 5, 1, wc).rect(32, mini(y + 5, 15), 1, 6, wc)
 	g.rect(33, 15, 3, 1, r[4] if ready else KitArt.c("ink", 3))
 	var res := String(s.get("result", ""))
-	_slot(g, 36, 6, 23, 19, CardGuns.LEGENDARY, ready)
+	# M99.1 (owner 2026-12-09): the last fusion stays on show: a held legendary with no merge left
+	# sits lit in the result slot (it was "?" again).
+	var fin := String(s.get("final", ""))
+	var done := res == "" and fin != ""
+	_slot(g, 36, 6, 23, 19, CardGuns.LEGENDARY, ready or done)
 	if res != "":
 		_blit_c(g, gun_small(res, not ready), 47, 15)
+	elif done:
+		_blit_c(g, gun_small(fin, false), 47, 15)
 	else:
 		KitArt.text(g, "?", 45, 10, KitArt.c("ink", 4))
 	if ready and int(t * 4.0) % 2 == 0 and not bool(s.get("calm", false)):
@@ -88,10 +94,11 @@ static func _fusion(g: KitBuf, s: Dictionary, t: float) -> void:
 	g.blit(KitCard.key_buf("G", lit), 3, 29)
 	var need := String(s.get("need", ""))
 	KitArt.text(g, "FUSE" if ready else need, 14, 31, Color.WHITE if ready else r[3])
-	var fused := int(s.get("fused", 0))
-	for i in 3:
-		if i < fused or ready:
-			KitTower._led(g, 48 + i * 5, 34, r, i < fused)
+	# M99.1: one lamp per merge charge (3 at most drawn), lit per merge the held legendary holds.
+	var charges := mini(3, int(s.get("charges", 3)))
+	var merges := int(s.get("merges", 0))
+	for i in charges:
+		KitTower._led(g, 48 + i * 5, 34, r, i < merges)
 
 
 ## M82 (v17): the bottom row reads D G M (the dash, the gun, a module). Three equal 20 x 12 cells

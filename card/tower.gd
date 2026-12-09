@@ -463,8 +463,8 @@ func _draw() -> void:
 		else:
 			_draw_unit(i, t, pos[i])
 	_draw_teeth(pos)
-	_draw_conduit(t)
 	_draw_snaps(pos)
+	_draw_conduit(t, pos)   # M99.1: over the teeth and the snap's frame
 	_draw_hint(pos)
 	_draw_fires(pos)
 	# Above everything: the chips in the air, then the chip in the mouse's hand.
@@ -1221,7 +1221,8 @@ func _gap_since(g: int) -> float:
 
 ## What gap `g` shows now: "open" (open teeth), M83's snap phases ("charge", "lurch", "slam",
 ## "recoil", "seat"), "meshed" (at rest), "lit" (meshed, the source's teeth flashing), "unmesh"
-## (its link just went), "conduit" (Evolve's), or "" (a bay is empty or installing).
+## (its link just went), or "" (a bay is empty or installing). M99.1: Evolve's gap keeps its teeth
+## (the conduit draws over them, conduit_shown).
 func gap_state(g: int) -> String:
 	if g < 0 or g >= gap_count():
 		return ""
@@ -1238,9 +1239,12 @@ func gap_state(g: int) -> String:
 		return "lit" if fire_lit(g) > 0 else "meshed"
 	if _breaking(g):
 		return "unmesh"
-	if conduit_gap() == g and rest and int(lift.get("bay", -1)) not in [g, g + 1]:
-		return "conduit"
 	return "open" if rest else ""
+
+
+## M99.1: Evolve's conduit shows on gap `g` now (its target below, both bays resting, neither held).
+func conduit_shown(g: int) -> bool:
+	return g >= 0 and conduit_gap() == g and _settled(g) and int(lift.get("bay", -1)) not in [g, g + 1]
 
 
 ## M78a: combo `gap` fires from bay `from_bay` toward the other bay, whose border then lights.
@@ -1447,7 +1451,7 @@ func _joint_tex(d: int, u: Dictionary, l: Dictionary) -> Texture2D:
 
 ## M83: every whole widget's teeth: open on an edge with no neighbour or no link, meshed across a
 ## combo (the upper half lit, the lower in shadow), the slam's white tips and flared carriages, a
-## firing source's half in its colour. Evolve's conduit keeps its gap.
+## firing source's half in its colour. M99.1: Evolve's gap keeps its teeth (the conduit on top).
 func _draw_teeth(pos: Array[int]) -> void:
 	var units := mini(game_card.size(), KitTower.UNITS)
 	var on: Array[bool] = []
@@ -1478,7 +1482,7 @@ func _draw_teeth(pos: Array[int]) -> void:
 	var would: Array = hint.get("link", []) if not lift.is_empty() else []
 	var blink := plain or int(Time.get_ticks_msec() / 160.0) % 2 == 0
 	for g in gap_count():
-		if not (on[g] and on[g + 1]) or gap_state(g) == "conduit":
+		if not (on[g] and on[g + 1]):
 			continue
 		var s := seam(g, pos)
 		var d := int(s["fb"]) - int(s["fa"])
@@ -1673,15 +1677,16 @@ static func bend_strip(h: int, i: int, id: String, tag: String, state: int, s: i
 	return KitSlots.bend(src, state >= CardModule.OVERCLOCKED, s)
 
 
-func _draw_conduit(t: float) -> void:
+## M99.1: over the gap's teeth, centred on the seam (open or meshed).
+func _draw_conduit(t: float, pos: Array[int]) -> void:
 	var g := conduit_gap()
-	if g < 0 or gap_state(g) != "conduit":
+	if not conduit_shown(g):
 		return
 	var plain := SaveGame.reduce_flashing()
 	var lit := -1 if plain else int(t * 8.0) % 3
 	var flash := not plain and _now() - _evo_at < int(EVO_FLASH * 1000.0)
 	draw_texture(KitArt.tex_of("conduit|%d|%d" % [lit, int(flash)], func() -> KitBuf: return KitSlots.conduit(lit, flash)),
-			Vector2(KitSlots.CONDUIT_X, gap_y(g)))
+			Vector2(KitSlots.CONDUIT_X, int(seam(g, pos)["cy"]) - floori(KitSlots.GAP_H / 2.0)))
 	_hot = _hot or flash
 
 

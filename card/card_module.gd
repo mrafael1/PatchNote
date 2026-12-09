@@ -19,15 +19,46 @@ const PROTOTYPE := 0
 const ONE := 1
 const OVERCLOCKED := 2
 const STATE_NAMES: Array[String] = ["PROTOTYPE", "1.0", "OVERCLOCKED"]
-var state := PROTOTYPE
+## M99.1 (owner 2026-12-09): the state it owns (found, offered, sold, upgraded): what an eject,
+## the floor chip, the armory and the upgrade offers read (maxed()).
+var base_state := PROTOTYPE
+## M99.1: Evolve overclocked right above it lifts it one state while it stays there (0 or 1;
+## mod_evolve.gd). Nothing keeps it: an eject or a move away drops it (GameCard.eject).
+var lift := 0
+## What it does now: its own state plus Evolve's lift (overclocked at most). Setting it sets the
+## state it owns.
+var state: int:
+	get:
+		return mini(OVERCLOCKED, base_state + lift)
+	set(v):
+		base_state = v
 
 
 ## One state up (false when it is overclocked already). A slotted module re-applies its effect.
+## M99.1: the state it owns goes up (a lifted chip can still be upgraded).
 func upgrade() -> bool:
-	if state >= OVERCLOCKED:
+	if maxed():
 		return false
-	state += 1
-	if game != null and slot >= 0:
+	var was := state
+	base_state += 1
+	if game != null and slot >= 0 and state != was:
+		on_state_changed()
+	return true
+
+
+## M99.1: no upgrade left: the state it owns is overclocked (a lift does not count).
+func maxed() -> bool:
+	return base_state >= OVERCLOCKED
+
+
+## M99.1: Evolve's lift on or off (`n` 0 or 1); a slotted module re-applies its effect when its
+## state changed. False when nothing changed.
+func set_lift(n: int) -> bool:
+	if n == lift:
+		return false
+	var was := state
+	lift = n
+	if game != null and slot >= 0 and state != was:
 		on_state_changed()
 	return true
 

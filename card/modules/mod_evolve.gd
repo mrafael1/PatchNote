@@ -25,11 +25,19 @@ extends CardModule
 ##   The target wears the lime corner fold, and Tower draws Evolve's conduit across the gap (the
 ##   EVOLVED word tab is gone). An evolved module gains its OWN extra (CardModule.set_evolved /
 ##   on_evolved; each module's header says what).
+##   M99 (owner 2026-12-08, FEEDBACK 11) and M99.1 (owner 2026-12-09, "not permanently, just while
+##   it's connected"): a chip right below it that is NOT overclocked is LIFTED one state instead
+##   (prototype -> 1.0, 1.0 -> overclocked; CardModule.set_lift) for as long as it sits there; the
+##   lift drops when it leaves (a move, an eject of either). Its own state (base_state, what the
+##   armory upgrades) is untouched. The conduit and the widget's module icon show it as for an
+##   evolution. A lifted chip is not evolved: one gift at a time (an overclocked chip of its own
+##   gets the evolution).
 ## Ejected: nothing more evolves; an evolved gun stays evolved (what a module gave stays), the
 ## faster dash and every module's evolution stop (what an evolution gave stays: hearts, cards).
 
 var evolved_guns := 0        ## guns evolved (tests)
 var evolved_module := ""     ## the chip below it that it evolves now ("" none)
+var tiered := 0              ## M99: lifts given (tests)
 var _dasher: Dasher
 
 
@@ -45,6 +53,8 @@ func on_eject() -> void:
 	var m := game.card.module(evolved_module) if evolved_module != "" else null
 	if m != null:
 		m.set_evolved(false)
+		m.set_lift(0)
+	evolved_module = ""
 	set_evolved(false)
 
 
@@ -105,16 +115,17 @@ func _evolved_gun(lo: Loadout, i: int, w: Weapon) -> void:
 	game.perch.say("%s EVOLVED: %s" % [w.def.title.to_upper(), CardGuns.evo_words(String(w.def.id))], KitArt.BLOB_HAPPY)
 
 
-## M78a: the chip it evolves now: the one right below it, overclocked too (null: none).
+## M78a: the chip it evolves now: the one right below it (null: none). M99.1: any state (one not
+## overclocked of its own is lifted instead).
 func target() -> CardModule:
 	if state < OVERCLOCKED or slot < 0 or game == null:
 		return null
-	var m := game.card.at(slot + 1)
-	return m if m != null and m.state >= OVERCLOCKED else null
+	return game.card.at(slot + 1)
 
 
-## Overclocked: Evolve evolves itself and the overclocked chip right below it (M78a: by position,
-## no draw). The target follows the layout: a chip that left the bay below loses the evolution.
+## Overclocked: Evolve evolves itself and the chip right below it (M78a: by position, no draw):
+## evolves it when it is overclocked of its own, else lifts it one state (M99.1). The target
+## follows the layout: a chip that left the bay below loses both.
 func _check_module() -> void:
 	if state < OVERCLOCKED:
 		return
@@ -124,10 +135,20 @@ func _check_module() -> void:
 	var now := m.id if m != null else ""
 	if evolved_module != "" and evolved_module != now:
 		var old := game.card.module(evolved_module)
-		if old != null and old.evolved():
+		if old != null:
 			old.set_evolved(false)
+			old.set_lift(0)
 	evolved_module = now
-	if m == null or m.evolved():
+	if m == null:
+		return
+	if not m.maxed():
+		if m.evolved():
+			m.set_evolved(false)
+		if m.set_lift(1):
+			_lifted(m)
+		return
+	m.set_lift(0)
+	if m.evolved():
 		return
 	m.set_evolved(true)
 	if game.evo_beats.has(m.id):
@@ -137,6 +158,19 @@ func _check_module() -> void:
 	game.tower.evo_flash()
 	game.sound.play(&"level_sting")
 	game.perch.say("%s EVOLVED!" % m.title.to_upper(), KitArt.BLOB_SURPRISED)
+
+
+## M99.1: chip `m` was just lifted: its bay flashes and the conduit with it; the mascot says it
+## the first time a run for each id (CardGame.evo_tiers).
+func _lifted(m: CardModule) -> void:
+	tiered += 1
+	game.tower.state_flash(m.slot)
+	game.tower.evo_flash()
+	game.sound.play(&"level_sting")
+	if game.evo_tiers.has(m.id):
+		return
+	game.evo_tiers[m.id] = true
+	game.perch.say("EVOLVE LIFTS %s TO %s." % [m.title.to_upper(), STATE_NAMES[m.state]], KitArt.BLOB_HAPPY)
 
 
 func on_moved() -> void:

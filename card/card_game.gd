@@ -258,6 +258,8 @@ static var prewarm_on := true
 ## the pointer from the widget's top-left, at: the pointer, tower art px}), units moved and
 ## combos fired (tests).
 var evo_beats := {}
+## M99.1: the module ids Evolve overclocked lifted this run (its line plays once per id: mod_evolve.gd _lifted).
+var evo_tiers := {}
 ## M79a (stage 2, THE HEAP): the floor's tells, an offline bay's static, the dormant mimic of the
 ## room shown (null: none) and where it lies.
 var heap_marks: HeapMarks
@@ -2951,7 +2953,7 @@ func debug_upgrade() -> int:
 		var open := card.upgradable()
 		bay = open[0] if not open.is_empty() else -1
 	var m := card.at(bay) if bay >= 0 else null
-	if m == null or m.state >= CardModule.OVERCLOCKED:
+	if m == null or m.maxed():
 		sound.play(&"fountain_no")
 		perch.say("%s IS MAXED." % m.title.to_upper() if m != null else "NOTHING TO UPGRADE.", KitArt.BLOB_THINKING)
 		return -1
@@ -2966,7 +2968,7 @@ func upgrade_bay(i: int) -> int:
 	var m := card.at(i)
 	upgrades += 1
 	last_upgrade = i
-	upgrade_log.append("%s:%s" % [m.id, CardModule.STATE_NAMES[m.state]])   # M87: the log line
+	upgrade_log.append("%s:%s" % [m.id, CardModule.STATE_NAMES[m.base_state]])   # M87: the log line
 	tower.state_flash(i)
 	perch.say("%s: %s." % [m.title.to_upper(), CardModule.STATE_NAMES[m.state]], KitArt.BLOB_HAPPY)
 	return i
@@ -4063,7 +4065,7 @@ func drop_offer(ui: Vector2) -> bool:
 ## True when it took.
 func use_upgrade(bay: int) -> bool:
 	var m := card.at(bay) if bay >= 0 and bay < card.size() else null
-	if m == null or m.state >= CardModule.OVERCLOCKED:
+	if m == null or m.maxed():
 		sound.play(&"fountain_no")
 		perch.say("%s IS MAXED." % m.title.to_upper() if m != null else "AN EMPTY BAY. PICK A MODULE.", KitArt.BLOB_THINKING)
 		return false
