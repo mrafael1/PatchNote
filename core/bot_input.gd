@@ -83,8 +83,7 @@ func _physics_process(_delta: float) -> void:
 	if RunState.rules.turn_based:
 		_turn_policy()
 		return
-	var path := RunState.path_def()
-	policy = path.bot_policy if path != null else &""
+	policy = &""   # M100: no path session
 	if probe == &"afk":
 		move = Vector2.ZERO
 		fire = false
@@ -151,11 +150,11 @@ func _arena_def() -> ArenaDef:
 	var arena: Variant = genre.get(&"arena") if genre != null else null
 	if arena is Arena and (arena as Arena).def != null:
 		return (arena as Arena).def
-	return RunState.session.arena_def() if RunState.session != null else null
+	return null
 
 
 func _hunting() -> bool:
-	return RunState.wave_closed and RunState.session != null and Unlocks.has_basic(&"hits")
+	return false   # M100: the old clear sessions' hunt
 
 
 func _hunt_dir(here: Vector2, target: Node2D) -> Vector2:

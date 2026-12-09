@@ -77,7 +77,7 @@ static func record(game: CardGame, outcome: String) -> Dictionary:
 		"kind": "card_run",
 		"schema": Telemetry.CARD_SCHEMA,
 		"run_id": next_id(),
-		"build": Main.BUILD,
+		"build": CardGame.BUILD,
 		"date": Time.get_datetime_string_from_system(false, true),
 		"unix": int(Time.get_unix_time_from_system()),
 		"seed": game.run_seed,
@@ -113,7 +113,7 @@ static func feedback_line(answers: Dictionary) -> Dictionary:
 	return {
 		"kind": "card_feedback",
 		"schema": Telemetry.CARD_SCHEMA,
-		"build": Main.BUILD,
+		"build": CardGame.BUILD,
 		"date": Time.get_datetime_string_from_system(false, true),
 		"unix": int(Time.get_unix_time_from_system()),
 		"session": Telemetry.session(),

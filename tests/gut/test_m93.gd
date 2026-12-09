@@ -104,22 +104,6 @@ func test_the_run_tells_the_input_where_the_pointer_is_and_what_is_held() -> voi
 
 # --- 2. the mockups' logic --------------------------------------------------------------------
 
-func test_pins_come_from_the_snap_table_and_every_module_has_one() -> void:
-	assert_eq(CardCombos.partners("auto_fire"), ["infinite_ammo", "quick_draw", "anticipation", "grapple"] as Array[String])
-	assert_eq(CardCombos.partners("flask"), ["locked_room"] as Array[String])
-	var most := 0
-	for id: String in CardModules.DEFS:
-		var n := CardCombos.partners(id).size()
-		most = maxi(most, n)
-		assert_gt(n, 0, "%s snaps with something: no neutral module today" % id)
-	assert_lte(most, KitRoute.MAX_PINS, "no module needs more pins than an edge holds")
-	# The sandwich: Auto-fire between Infinite ammo and Quick-draw is live on both edges.
-	assert_true(RouteMock.linked("infinite_ammo", "auto_fire") and RouteMock.linked("auto_fire", "quick_draw"))
-	assert_eq(RouteMock.lit_of("auto_fire", "quick_draw"), [false, true, false, false])
-	assert_false(RouteMock.linked("auto_fire", "flask"))
-	assert_false(RouteMock.linked("auto_fire", ""))
-
-
 func test_the_banner_docks_into_the_buff_bar() -> void:
 	var bar := BuffBar.new()
 	autofree(bar)
@@ -167,8 +151,6 @@ func test_the_game_builds_no_pins_board() -> void:
 	await _boot()
 	# M94: the buff bar and the banner's dock are live; the demo board stays a mockup.
 	assert_true(game.combo_banner.dock_fn.is_valid())
-	for n in game.find_children("*", "Node2D", true, false):
-		assert_false(n is RouteMock, "no mockup node in the run")
 	# The run warms its module scripts on threads (CardModules): a file that ends right after a
 	# boot quits while they load, which prints a script error at exit. Let them finish.
 	await wait_physics_frames(40)

@@ -34,6 +34,8 @@ extends Node2D
 ## --autostart). The first real boot opens the start screen (CardTitle) over the run's first room;
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
+## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
+const BUILD := "M100"
 const ART_MIN := Vector2i(534, 300)
 const ART_MAX := Vector2i(640, 360)
 const TOWER_W := 102
@@ -1214,7 +1216,7 @@ func open_title() -> void:
 	if is_instance_valid(title):
 		return
 	title_shown = true
-	print("[boot] Patch Notes %s, start screen, %s, difficulty %s, tutorial %s, dev keys %s, run log %s" % [Main.BUILD,
+	print("[boot] Patch Notes %s, start screen, %s, difficulty %s, tutorial %s, dev keys %s, run log %s" % [BUILD,
 			"real save" if CardProfile.on() else "inert save", Difficulty.name_of(RunState.difficulty),
 			"due" if CardProfile.tutorial_due() else "done", "on" if dev_keys() else "off",
 			"on" if CardRunLog.on() else "off"])   # M87: what a friends build has on

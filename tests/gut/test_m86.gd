@@ -14,7 +14,6 @@ var game: CardGame
 
 func before_each() -> void:
 	Telemetry.log_path = TEST_LOG
-	StartScreen.save_live = false
 	SaveGame.go_inert()
 	RunState.difficulty = Difficulty.EASY
 	RunState.reset(1)
@@ -54,7 +53,6 @@ func after_each() -> void:
 	CardProfile.writable = false
 	_wipe()
 	SaveGame.go_inert()
-	StartScreen.save_live = true
 	Telemetry.log_path = Telemetry.DEFAULT_PATH
 
 
@@ -366,11 +364,7 @@ func test_difficulty_is_patched_into_the_save_and_read_back() -> void:
 	var want := JSON.parse_string(JSON.stringify(old)) as Dictionary
 	(want.settings as Dictionary)["difficulty"] = 1.0
 	assert_eq(JSON.stringify(raw), JSON.stringify(want), "every other key as it was")
-	# Read back: by the old loader and by the profile.
-	SaveGame.go_live(TEST_SAVE)
-	assert_eq(SaveGame.last_load, SaveGame.LOADED, "the old loader still loads it")
-	assert_eq(int(SaveGame.state().runs), 5)
-	assert_eq(Difficulty.saved(), Difficulty.NORMAL)
+	# Read back by the profile (M100: the old game's loader is gone).
 	SaveGame.go_inert()
 	assert_eq(Difficulty.saved(), Difficulty.EASY, "inert again: forgotten")
 	CardProfile.load_profile()
@@ -386,8 +380,7 @@ func test_difficulty_is_patched_into_the_save_and_read_back() -> void:
 	SaveGame.go_inert()
 	CardProfile.load_profile()
 	assert_true(CardProfile.tutorial_due(), "still due at the next boot")
-	SaveGame.go_live(TEST_SAVE)
-	assert_eq(SaveGame.last_load, SaveGame.LOADED, "the new file is a valid save")
+	assert_eq(int(_read_raw().schema), SaveGame.SCHEMA, "the new file is a schema-2 save")
 
 
 func test_files_that_are_not_ours_are_never_written() -> void:
@@ -400,18 +393,6 @@ func test_files_that_are_not_ours_are_never_written() -> void:
 		assert_false(CardProfile.store("difficulty", 1), "never written")
 		assert_false(CardProfile.mark_tutorial_done())
 		assert_eq(FileAccess.get_file_as_string(TEST_SAVE), text, "untouched")
-
-
-func test_an_old_save_loads_and_the_new_key_round_trips() -> void:
-	_write_raw(_old_save())
-	SaveGame.go_live(TEST_SAVE)
-	assert_eq(SaveGame.last_load, SaveGame.LOADED, "an M85 save loads")
-	assert_true(bool(Settings.get_value("tutorial_done")), "absent: done")
-	Settings.set_value("tutorial_done", false)
-	Settings.commit()
-	SaveGame.go_live(TEST_SAVE)
-	assert_false(bool(Settings.get_value("tutorial_done")), "the old loader keeps the key")
-	assert_true(bool(SaveGame.state().settings.reduce_flashing), "and the rest")
 
 
 # --- the start screen -----------------------------------------------------------------------------
