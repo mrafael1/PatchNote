@@ -98,3 +98,5 @@ Source: the owner watching a friend play (notes), plus that friend's `card_runs.
 8. **(after M103) The trojan:** do not raise its HP, it already had plenty. Done in M103.1.
 9. **(after M103) Enemies sometimes flee:** the stuck detector sent walkers wandering off in the open. Fixed in M103.1.
 10. **Module offers:** original, not a classic choice of 3. The owner liked A (a carrier bug holds the stolen chip) + B (a bounty sets its state). Mockup: `.check/mockups/v19/carrier_bounty.html`.
+11. **Level-up:** a small nerf (a bit less damage, it is too strong) and no effect at rank 6. Done in M104.
+12. **Quick-draw:** a switch during the boost must not refresh it. Done in M104.

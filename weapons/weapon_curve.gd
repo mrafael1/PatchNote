@@ -11,7 +11,9 @@ extends RefCounted
 const CLASSIC := &"classic"
 const DEEP := &"deep"
 ## Damage multiplier at each odd rank up to 11; past 11, +1 per odd rank (13: x7, 15: x8).
-const MULT := {1: 1.0, 3: 1.5, 5: 2.0, 7: 3.0, 9: 4.0, 11: 6.0}
+## M104 (owner 2026-12-09: Level-up "a bit" too strong): 3 x1.5 -> 1.4, 5 x2.0 -> 1.75; rank 6 (Level-up
+## overclocked) its own small step, x1.9, as it no longer unlocks a mechanic.
+const MULT := {1: 1.0, 3: 1.4, 5: 1.75, 6: 1.9, 7: 3.0, 9: 4.0, 11: 6.0}
 ## Ranks that unlock mechanic A, B, C.
 const UNLOCK: Array[int] = [2, 4, 6]
 ## Strengthen steps per mechanic (levels 2-4), then overflow.
@@ -29,6 +31,8 @@ static func roster_hp(id: StringName) -> float:
 ## The damage multiplier at `rank` (even ranks keep the odd rank below).
 static func mult(rank: int) -> float:
 	var r := maxi(1, rank)
+	if MULT.has(r):
+		return float(MULT[r])
 	if r % 2 == 0:
 		r -= 1
 	if MULT.has(r):

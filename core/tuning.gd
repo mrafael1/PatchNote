@@ -726,6 +726,7 @@ var card_cache_rich := 0.3           # Locked room: chance the cache is a rich o
 var card_cache_rich_bits := 6        # ...bits a rich cache adds
 var card_gun_reach := 70.0           # M74f Locked room overclocked: the cache's weapon on the floor, taken with E from this close (world px)
 var card_timer_streak_max := 4       # Timer 1.0: consecutive pars multiply the pay up to this
+var card_rank_mech_max := 5          # M104: a gun's curve mechanics follow its rank up to this (rank 6 adds none; Fusion still keeps its parents')
 var card_level_cap_bonus := 1        # Level-up overclocked: the rank cap is this much higher than 1.0's (card_rank_cap)
 var card_level_cap_proto := 3        # M74f Level-up prototype: guns level up to this rank (1.0: card_rank_cap; without Level-up nothing ranks)
 var card_rank_cells := 6             # M74f: rank cells on a weapon card at most (M75: only the Level-up state's cap is drawn)

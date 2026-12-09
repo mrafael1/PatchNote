@@ -664,9 +664,9 @@ func test_rank_five_is_the_deep_curve_in_the_card_run_only() -> void:
 	lo.set_weapon(&"pistol", 2)
 	assert_almost_eq(float(lo.slots[0].value(&"damage")), base, 0.001, "rank 2: a mechanic, no damage")
 	lo.set_weapon(&"pistol", 3)
-	assert_almost_eq(float(lo.slots[0].value(&"damage")), base * 1.5, 0.001, "rank 3: damage x1.5")
+	assert_almost_eq(float(lo.slots[0].value(&"damage")), base * 1.4, 0.001, "rank 3: damage x1.4 (M104)")
 	lo.set_weapon(&"pistol", 5)
-	assert_almost_eq(float(lo.slots[0].value(&"damage")), base * 2.0, 0.001, "rank 5: damage x2")
+	assert_almost_eq(float(lo.slots[0].value(&"damage")), base * 1.75, 0.001, "rank 5: damage x1.75 (M104)")
 	lo.set_weapon(&"pistol", 9)
 	assert_eq(lo.slots[0].rank, 5)
 

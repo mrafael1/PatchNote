@@ -112,7 +112,7 @@ func set_rank(r: int) -> void:
 	rank = r
 	traits.clear()
 	if deep():
-		for pair: Array in WeaponCurve.traits(def, rank):
+		for pair: Array in WeaponCurve.traits(def, mini(rank, Tuning.card_rank_mech_max)):   # M104: rank 6 adds no mechanic
 			traits.append(WeaponTrait.make(pair[0], pair[1], true))
 	else:
 		for t in def.traits_at(rank):

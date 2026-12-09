@@ -249,8 +249,9 @@ func test_quick_draw_states_3s_then_6s_then_x3() -> void:
 	assert_almost_eq(float(m.get(&"boost_left")), 4.0, 0.2)
 	ws = m.call(&"widget_state")
 	assert_eq([int(ws["secs"]), int(ws["mult"]), bool(ws["on"])], [4, 3, true])
-	# A second switch starts it again from the top.
-	await wait_physics_frames(60)
+	# A second switch starts it again from the top (M104: once the boost has run out).
+	while bool(m.call(&"boosting")):
+		await wait_physics_frames(5)
 	await _press(&"weapon_prev")
 	assert_eq(int(m.get(&"draws")), 2)
 	assert_almost_eq(float(m.get(&"boost_left")), 4.0, 0.2, "a new switch refills it")

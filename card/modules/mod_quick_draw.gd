@@ -2,7 +2,7 @@ extends CardModule
 ## QUICK-DRAW (CONTROL, M75; reworked M90, owner 2026-12-07: "too hard to understand", no charge
 ## and no condition any more): switching guns starts a damage boost. Every shot a gun fires while
 ## the boost runs hits mult() times harder and is drawn a little bigger; a new switch starts it
-## again. A small "x2" over the player drains with it (CardGame.draw_mark) and the widget's dial
+## again once it has run out (M104, owner 2026-12-09: a switch during the boost does not refresh it). A small "x2" over the player drains with it (CardGame.draw_mark) and the widget's dial
 ## drains too. One gun only (the raw start): nothing to switch to, no boost.
 ## Ejected: the boost stops; shots already flying keep what they got.
 ## States: PROTOTYPE Tuning.card_qd_mult (x2) for card_qd_boost_s (2 s); 1.0 the same damage for
@@ -112,9 +112,10 @@ func high_noon() -> bool:
 	return RunState.game_time < noon_until and game.card.has_combo(CardCombos.HIGH_NOON)
 
 
-## A switch: the boost starts (again).
+## A switch: the boost starts (again). M104 (owner 2026-12-09): not while one runs: a switch
+## during the boost changes nothing (no refresh, no draw).
 func _on_switch() -> void:
-	if game.loadout().current() == null:
+	if game.loadout().current() == null or boosting():
 		return
 	draws += 1
 	_first = true
