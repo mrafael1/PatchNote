@@ -591,6 +591,11 @@ func test_the_gun_art_snaps_to_16_directions_and_the_shot_keeps_the_exact_aim() 
 			assert_almost_eq(angle_difference(flash.rotation, angle), 0.0, 0.001, "and turned along the aim")
 			flash.free()
 	EventBus.projectile_fired.disconnect(_on_fired)
+	# M101.2: a shot fired by hand that never entered the tree is freed here (it leaked at exit).
+	for shot: Node in _shots:
+		if is_instance_valid(shot) and not shot.is_inside_tree():
+			shot.free()
+	_shots = []
 
 
 func test_held_guns_are_drawn_for_every_weapon_and_never_upside_down() -> void:

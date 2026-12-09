@@ -60,18 +60,22 @@ func has(name: String) -> bool:
 	return false
 
 
-## A chip docks (a timed one restarts if it is already there). `seconds` 0: permanent.
-func add(kind: String, name: String, readout: String, src: String, seconds := 0.0) -> void:
+## A chip docks (a timed one restarts if it is already there). `seconds` 0: permanent. M101.2: `n`
+## a snap's seams as its banner strip called them: a link's x2 / x3 shows when its chip lands.
+func add(kind: String, name: String, readout: String, src: String, seconds := 0.0, n := 1) -> void:
 	for c: Dictionary in chips:
 		if String(c["name"]) == name:
 			c["left"] = seconds
 			c["life"] = seconds
 			if kind == "snap":
+				_set_n(c, maxi(int(c.get("n", 1)), n))
 				landed.emit(kind, src)   # M98.2: a link's x2 / x3 chip flew into its own
 			return
 	if kind == "snap" and float(extras.get(name, 0.0)) > 0.0:
 		readout = CardCombos.stacked_readout(name, 1, float(extras[name]))
-	chips.append({"kind": kind, "name": name, "readout": readout, "src": src, "life": seconds, "left": seconds})
+	chips.append({"kind": kind, "name": name, "readout": readout, "src": src, "life": seconds, "left": seconds, "n": 1})
+	if kind == "snap" and n > 1:
+		_set_n(chips[chips.size() - 1], n)
 	_flash_at = Time.get_ticks_msec()
 	landed.emit(kind, src)
 	queue_redraw()
@@ -119,17 +123,39 @@ func refresh(name: String) -> void:
 ## M95.1 (owner 2026-12-08): how many seams each snap's link holds now, {tag: count}: a chip with
 ## two or three lights that many foot pips (M98; an x2 / x3 badge before) and its readout is the
 ## total (+30% for two +15% seams).
-func sync_counts(counts: Dictionary) -> void:
+## M101.2 (owner 2026-12-09): a lost seam lowers the chip at once, but a new one waits for the
+## banner's chip to land (add() with its `n`), so the pips never change before the flight. `held`:
+## the snap tags the combo banner still holds; a raise nobody calls out applies after RAISE_LATE s.
+const RAISE_LATE := 2.5
+
+
+func sync_counts(counts: Dictionary, held := {}) -> void:
+	var now := Time.get_ticks_msec()
 	for c: Dictionary in chips:
 		if String(c["kind"]) != "snap":
 			continue
 		var n := maxi(1, int(counts.get(String(c["name"]), 1)))
-		if n != int(c.get("n", 1)):
-			c["n"] = n
-			var text := CardCombos.stacked_readout(String(c["name"]), n, float(extras.get(String(c["name"]), 0.0)))
-			if text != "":
-				c["readout"] = text
-			queue_redraw()
+		var have := int(c.get("n", 1))
+		if n < have:
+			_set_n(c, n)
+		if n <= have:
+			c.erase("raise_at")
+			continue
+		if not c.has("raise_at"):
+			c["raise_at"] = now
+		if not held.has(String(c["name"])) and now - int(c["raise_at"]) >= int(RAISE_LATE * 1000.0):
+			_set_n(c, n)
+			c.erase("raise_at")
+
+
+func _set_n(c: Dictionary, n: int) -> void:
+	if n == int(c.get("n", 1)):
+		return
+	c["n"] = n
+	var text := CardCombos.stacked_readout(String(c["name"]), n, float(extras.get(String(c["name"]), 0.0)))
+	if text != "":
+		c["readout"] = text
+	queue_redraw()
 
 
 ## M94: only the secret combos and snaps in `on` stay (the card changed: a lost one leaves).

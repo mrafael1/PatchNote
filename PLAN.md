@@ -281,7 +281,7 @@ the milestone's Numbers.
 | M84 | **Friends playtest tweaks: bank, armory, difficulty** | PLAN 0.18 (the v17 friends playtest, owner decisions 2026-12-05/06): Bank tiers 0 / 25 / 50 / 150 and a 15-bit Ranter hit; the armory is a test range (the gun fires and swaps, free rounds, a target dummy that never dies and counts nothing); Easy / Normal difficulty picked before a new run (Easy preselected), Normal = x1.5 commons with the same bits per room, enemy cooldowns x0.8, wind-ups x0.8, speed x1.1, bosses unchanged; sparse save setting and telemetry field (built: 6.125) | new test_m84; test_m74c, test_settings, the M43.3 rules fixture updated |
 | M77b | **The polish review** | A reviewer pass over M73-M77: every module, weapon card, held gun, room beat, the armory, the shop, the route screen and the HUD side by side; the clear small mismatches fixed (off-centre icons, a clipped EVOLVED tab, the EVO word across its bar, beats on top of each other, the word beats' style, bare buffs on the wall rail, the offer lines' case, an ejected Evolve's tab and heart); the rest listed for the owner (built: 6.105) | test_m77b 7/7 |
 | M100 | **The big cleanup** | owner 2026-12-09: delete the old game (tag `pre-cleanup` first), card-run gates (`check.ps1` rewritten: import, two inert boots, GUT, `card_hash`), PLAN v9 archived, this file. **Numbers:** `card_hash` 0 failures against `ref_m100` (recorded before the first deletion) | — |
-| M101 / M101.1 | **The snap in its link's colour** (M101.1: it runs through the whole linked block) | owner 2026-12-09 (readability): a snap plays a beat in its link's colour like a module's install (spark burst, a surge of current through both widgets, the frame lines and blink in the colour), stronger at x2 / x3 (more sparks and waves, a shake, a higher click). **Numbers:** card hash unchanged (`ref_m100`) | the look of the beat |
+| M101 - M101.2 | **The snap in its link's colour** (M101.1: it runs through the whole linked block; M101.2: the passive chip levels up when its chip lands) | owner 2026-12-09 (readability): a snap plays a beat in its link's colour like a module's install (spark burst, a surge of current through both widgets, the frame lines and blink in the colour), stronger at x2 / x3 (more sparks and waves, a shake, a higher click). **Numbers:** card hash unchanged (`ref_m100`) | the look of the beat |
 
 ### 2.1 As built (M100): the big cleanup
 **What went:** 958 tracked files: `campaign/`, `devsession/`, `genres/`, `director/`, `events/`,
@@ -322,6 +322,12 @@ bottom one at `SURGE_SPEED` (240 px/s, the old half-widget pace), and each chain
 pair blinks its ring in the colour as the first wave reaches its far edge. `SNAP_FX_TIME` 1.1 s (a
 4-widget block, x3). Captures: `.check/m101/snap_0..3.png` (a 4-block snapping at its top and bottom
 seams).
+**M101.2 (owner 2026-12-09: "its passive icon changes before the animation goes to it"):** a link's
+chip in the buff bar takes its new x2 / x3 only when the banner's chip lands on it (`BuffBar.add`
+gets the strip's count; `sync_counts` lowers at once but holds a raise while `ComboBanner.held()` has
+the tag, or for `RAISE_LATE` 2.5 s when nothing calls it out). Also: `test_m71c`'s aim test freed
+the shots it fired by hand that never entered the tree (they leaked at exit and failed `check.ps1`'s
+log scan).
 
 ## 3. Still open (each with a proposed default)
 - **M101 (2.2):** the snap's beat is my design (sparks, surge waves, wash at x3, shake and a higher

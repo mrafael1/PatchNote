@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M101.1"
+const BUILD := "M101.2"
 const ART_MIN := Vector2i(534, 300)
 const ART_MAX := Vector2i(640, 360)
 const TOWER_W := 102
@@ -1013,7 +1013,7 @@ func _process(delta: float) -> void:
 	buff_bar.mouse = _mouse_ui
 	buff_bar.sync_timed(timed_buffs())
 	var seams := link_counts()
-	buff_bar.sync_counts(seams)   # M95.1: x2 / x3 on a colour's chip, its readout the total
+	buff_bar.sync_counts(seams, combo_banner.held())   # M95.1: x2 / x3 on a colour's chip; M101.2: when it lands
 	for tag: String in links_shown.keys():
 		links_shown[tag] = mini(int(links_shown[tag]), int(seams.get(tag, 0)))   # M98.2
 	_tick_hurt_stop()
@@ -4226,7 +4226,7 @@ func _on_banner_docked(e: Dictionary) -> void:
 		buff_bar.add("secret", String(e["secret"]), "", String(e["src"]))
 	for st: Array in ComboBanner.strips(e):
 		if on.has(String(st[0])):
-			buff_bar.add("snap", String(st[0]), String(st[1]), String(st[2]))
+			buff_bar.add("snap", String(st[0]), String(st[1]), String(st[2]), 0.0, int(st[4]))
 
 
 ## M94: a chip docked: the status bar's rivets flash, a pulse in its colour crosses the jumpers.

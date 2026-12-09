@@ -102,6 +102,15 @@ static func _last_at(e: Dictionary) -> float:
 	return float((more[more.size() - 1] as Array)[3]) if not more.is_empty() else float(e["sub_at"])
 
 
+## M101.2: the snap tags every queued entry still holds, {tag: true} (their chips have not landed).
+func held() -> Dictionary:
+	var out := {}
+	for e: Dictionary in queue:
+		for st: Array in strips(e):
+			out[String(st[0])] = true
+	return out
+
+
 ## M92.4: every snap of entry `e`, top to bottom: [[tag, readout, src, at], ...].
 static func strips(e: Dictionary) -> Array:
 	if e.is_empty() or String(e["snap"]) == "":
