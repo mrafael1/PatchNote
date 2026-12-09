@@ -28,6 +28,10 @@ var _strafe_sign := 1.0
 var _strafe_left := STRAFE_FLIP_TIME
 var _windup_left := -1.0   ## < 0: not winding up
 var windups := 0           ## telegraphs started (tests)
+var runs := 0              ## M107: runs from the player started (tests)
+var _run_left := 0.0       ## M107: seconds of the run left
+var _run_cd := 0.0
+var _run_dir := Vector2.ZERO
 
 @onready var mover: Mover = $Mover
 @onready var health: Health = $Health
@@ -86,25 +90,39 @@ func _physics_process(delta: float) -> void:
 		_strafe_left = STRAFE_FLIP_TIME
 
 	var near := Tuning.shooter_near
-	var far := Tuning.shooter_far
 	var windup := Tuning.shooter_windup
 	var reach := Tuning.shooter_range
 	if _sniper != null:
 		near = _sniper.keep_range * Tuning.TILE
-		far = near + Tuning.sniper_band_tiles * Tuning.TILE
 		windup = _sniper.telegraph
 		reach = Tuning.sniper_range_tiles * Tuning.TILE
 	windup *= RunState.rules.enemy_pause_mult   # M84: Normal aims a little quicker (1.0 on Easy)
 
-	var steer := dir.orthogonal() * _strafe_sign
-	if RunState.survivors_chase:
+	var steer := dir.orthogonal() * _strafe_sign * Tuning.card_hold_strafe
+	_run_cd -= delta
+	if _run_left > 0.0:
+		_run_left -= delta
+		steer = _run_dir
+		mover.speed *= Tuning.card_run_mult
+	elif RunState.survivors_chase:
 		# M47.6c1 (design 2.6): one of the last few of a clear session's set: it stops
 		# kiting and walks at the player (strafing along a wall it hits).
 		steer = dir if get_slide_collision_count() == 0 else (dir + dir.orthogonal() * _strafe_sign).normalized()
-	elif distance > far:
-		steer = dir
-	elif distance < near:
-		steer = -dir
+	else:
+		# M107: it holds its ground while it sees the player in range (it came in only to `far` before).
+		match EnemyCommon.keep(self, to_player, near, reach):
+			EnemyCommon.Keep.APPROACH:
+				steer = dir
+			EnemyCommon.Keep.BACK:
+				steer = -dir
+				if _run_cd <= 0.0 and _windup_left < 0.0:
+					# M107: it runs: a burst away, toward open floor.
+					_run_dir = EnemyCommon.run_dir(self, -dir)
+					_run_left = Tuning.card_run_time
+					_run_cd = Tuning.card_run_time + Tuning.card_run_cd
+					runs += 1
+					steer = _run_dir
+					mover.speed *= Tuning.card_run_mult
 	mover.wish = (steer + EnemyCommon.separation(self)).limit_length(1.0)
 	if _sniper != null and _windup_left >= 0.0:
 		mover.wish = Vector2.ZERO   # it stands still while it aims
@@ -119,7 +137,7 @@ func _physics_process(delta: float) -> void:
 			_end_windup()
 			if shooter.try_fire(fire_dir) != null and _sniper == null:   # committed: a telegraph is always followed by its shot
 				_fan(fire_dir)
-	elif distance <= reach and shooter.can_fire() \
+	elif distance <= reach and _run_left <= 0.0 and shooter.can_fire() \
 			and not EnemyCommon.ray_hits_world(self, global_position, player.global_position):
 		if windup > 0.0:
 			_windup_left = windup

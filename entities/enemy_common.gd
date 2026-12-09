@@ -67,6 +67,38 @@ static func contact_warning(gap: float) -> float:
 	return clampf(1.0 - gap / warn, 0.05, 1.0)
 
 
+## M107 (owner 2026-12-09: "shooters should stay away and shoot"; "hold position is the most
+## important one"): what a ranged enemy does about its distance. APPROACH only when it cannot see
+## the player or the player is beyond `reach`; BACK when closer than `near`; else HOLD (it stays
+## put, strafing a little). No stream.
+enum Keep { HOLD, APPROACH, BACK }
+static func keep(me: Node2D, to_player: Vector2, near: float, reach: float) -> Keep:
+	var distance := to_player.length()
+	if distance > reach or ray_hits_world(me, me.global_position, me.global_position + to_player):
+		return Keep.APPROACH
+	if distance < near:
+		return Keep.BACK
+	return Keep.HOLD
+
+
+## M107: the way a spy or a pointer runs from the player (`away`: unit, from the player): of 8
+## directions, the one most away from the player with 2 tiles of open floor ahead (no wall), so
+## it does not pin itself in a corner; none open: straight away. No stream.
+static func run_dir(me: Node2D, away: Vector2) -> Vector2:
+	var best := away
+	var best_score := -2.0
+	for i in 8:
+		var d := Vector2.RIGHT.rotated(TAU * i / 8.0)
+		var score := d.dot(away)
+		if score < -0.1 or score <= best_score:
+			continue
+		if ray_hits_world(me, me.global_position, me.global_position + d * 2.0 * Tuning.TILE):
+			continue
+		best = d
+		best_score = score
+	return best
+
+
 static func ray_hits_world(me: Node2D, from: Vector2, to: Vector2) -> bool:
 	var query := PhysicsRayQueryParameters2D.create(from, to, Tuning.LAYER_WORLD)
 	return not me.get_world_2d().direct_space_state.intersect_ray(query).is_empty()

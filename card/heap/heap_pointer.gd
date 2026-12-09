@@ -10,6 +10,10 @@ var marks: Array[Dictionary] = []    ## [{at, left (tell s; < 0 fired), land (s 
 var shots := 0                       ## packets fired (tests)
 var friendly := 0                    ## enemies its packets hit at a mark (tests)
 var _trail: Array[Vector2] = []      ## the player's spots, one a physics frame, newest last
+var runs := 0                        ## M107: runs from the player started (tests)
+var _run_left := 0.0
+var _run_cd := 0.0
+var _run_dir := Vector2.ZERO
 var _next := 0.0
 var _strafe := 1.0
 
@@ -37,14 +41,29 @@ func _attack_step(delta: float, to_player: Vector2, distance: float) -> bool:
 		while _trail.size() > keep:
 			_trail.pop_front()
 	var dir := to_player / maxf(distance, 0.001)
-	var steer := dir.orthogonal() * _strafe
+	var steer := dir.orthogonal() * _strafe * Tuning.card_hold_strafe
 	if get_slide_collision_count() > 0:
 		_strafe = -_strafe
-	if distance > Tuning.shooter_far:
-		steer = dir
-	elif distance < Tuning.shooter_near:
-		steer = -dir
 	mover.speed = Tuning.heap_pointer_speed
+	_run_cd -= delta
+	if _run_left > 0.0:
+		_run_left -= delta
+		steer = _run_dir
+		mover.speed *= Tuning.card_run_mult
+	else:
+		# M107: it holds its ground while it sees the player in range, and runs when closed in on.
+		match EnemyCommon.keep(self, to_player, Tuning.shooter_near, Tuning.shooter_range):
+			EnemyCommon.Keep.APPROACH:
+				steer = dir
+			EnemyCommon.Keep.BACK:
+				steer = -dir
+				if _run_cd <= 0.0:
+					_run_dir = EnemyCommon.run_dir(self, -dir)
+					_run_left = Tuning.card_run_time
+					_run_cd = Tuning.card_run_time + Tuning.card_run_cd
+					runs += 1
+					steer = _run_dir
+					mover.speed *= Tuning.card_run_mult
 	mover.wish = (steer + EnemyCommon.separation(self)).limit_length(1.0)
 	_next -= delta
 	if _next <= 0.0:

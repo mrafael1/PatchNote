@@ -98,8 +98,12 @@ var shooter_fan := 3              # M102.1: bullets a shot (an even fan around t
 var shooter_fan_deg := 32.0       # ...this wide
 var shooter_first_shot := 0.9     # M102.1: no shot this long after it appears (the room's grace is 0.7)...
 var shooter_stagger := 0.7        # ...plus up to this (gameplay_rng), so two spies never fire as one
+var card_hold_strafe := 0.4         # M107: a ranged enemy holding its ground strafes at this share of its speed
+var card_run_time := 0.45           # M107: the spy and the pointer run from a player inside shooter_near this long...
+var card_run_mult := 2.0            # ...at this times their speed...
+var card_run_cd := 1.5              # ...then not again for this long (you can catch them)
 var shooter_near := 5.0 * TILE    # closer than this: back off
-var shooter_far := 8.0 * TILE     # farther than this: approach
+var shooter_far := 8.0 * TILE     # M107: no longer read (a shooter holds while it sees the player in range)
 var shooter_range := 13.0 * TILE
 # M50.3c (PLAN v9 1.9): the three S10 enemies. Their HP, size and speed are variant data
 # (enemies/variants/*.tres); these are the numbers their behaviour reads.

@@ -515,6 +515,12 @@ func test_a_shot_at_the_drawn_body_always_hits() -> void:
 					var foe := CardFoes.spawn(id, c) as Node2D
 					foe.set_physics_process(false)
 					await wait_physics_frames(2)
+					# M107: a spy's first frame may already set a move (it comes in without sight): stand it still.
+					var mv: Variant = foe.get(&"mover")
+					if mv is Mover:
+						(mv as Mover).wish = Vector2.ZERO
+						(mv as Mover).process_mode = Node.PROCESS_MODE_DISABLED
+						(foe as CharacterBody2D).velocity = Vector2.ZERO
 					var box := (foe.get_node(^"Kit") as KitActor).body_rect()
 					box.position += foe.global_position
 					var hp := Component.find(foe, Health) as Health
