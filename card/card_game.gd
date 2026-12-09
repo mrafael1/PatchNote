@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M102"
+const BUILD := "M107"
 const ART_MIN := Vector2i(534, 300)
 const ART_MAX := Vector2i(640, 360)
 const TOWER_W := 102
@@ -62,6 +62,7 @@ const FLASK := &"flask"                ## M75: the Flask module's key (C), an ac
 static var next_seed := 0              ## a test or a tool sets the run's seed (0: from the clock)
 static var force_art := Vector2i.ZERO  ## a test or a tool sets the art frame (ZERO: from the screen)
 static var next_room := ""             ## M71c: a test or a tool boots into a room (`-- --room=` does too)
+static var no_carriers := false        ## M106: a test turns the carriers off (offer rooms still marked)
 ## M73: a test or a tool boots into a stage (`-- --stage=` does too). M85: 0 is the run's start, the
 ## KEY STAGE (shown as STAGE 1); 1 is the old first stage (THE BOARD, shown as STAGE 2), 2 THE HEAP,
 ## 3 THE KERNEL. Content keeps its stage numbers; only the shown number is one more (shown_stage).
@@ -136,6 +137,15 @@ var offer_spot := Vector2.ZERO         ## where it stands (world px)
 var offer_view: OfferView
 var panels: CardPanels
 var room_hits := 0                     ## hits the player took in this room
+## M106: the last cleared room's hits and seconds (a carrier's offer is made before its room is
+## fought: these feed CardOffers.make's reactive picks); a carrier is picked the frame after spawning.
+var _last_hits := 0
+var _last_secs := 0.0
+var _carrier_pending := false
+var carriers := 0                       ## M106: carriers made this run (tests)
+var rejects := 0                        ## M106: carried chips shot apart this run
+const CARRY_META := &"card_carrier"
+var _boss_at := Vector2.ZERO            ## M106.1: where the stage's boss fell (its module pops from there)
 var _pick_cards: Array[Dictionary] = []
 var _pick_take := Callable()
 ## M71c.2: the stage's number (a pack's weapons arrive at this rank); the modules the card gave
@@ -500,6 +510,8 @@ func _build(seed_n: int, tut := false) -> void:
 
 	# M85: stage 0, the KEY STAGE. M86: the tutorial's fixed map instead (no draw at all).
 	stage = CardTutorial.stage() if tut else StageGen.generate(RunState.director_rng, -1, stage_no)
+	if not tut:
+		CardOffers.mark(stage)   # M106: the carrier rooms
 	current = stage.start
 
 	player = PLAYER_SCENE.instantiate()
@@ -787,15 +799,21 @@ func enter_room(index: int, from: String) -> void:
 			var foe_key := "s%d" % i
 			if r.killed.has(foe_key):
 				continue
-			var foe := CardFoes.spawn(s[0], StageRoom.tile_center(s[1], s[2]), stage.stage_no)
+			var foe := CardFoes.spawn(s[0], _spawn_point(r, s[1], s[2]), stage.stage_no)
 			if foe != null:
 				foe.set_meta(SPAWN_KEY, foe_key)
+				if String(s[0]) != "boss":
+					# M105: it goes about its business a moment before it aggroes (EnemyCommon.asleep).
+					foe.set_meta(EnemyCommon.SLEEP_META, RunState.game_time + Tuning.card_aggro_delay)
+					foe.set_meta(&"card_idle_phase", float((int(s[1]) * 7 + int(s[2]) * 3) % 10) / 10.0 * TAU)
 			if foe != null and share < 1.0 and String(s[0]) in CardFoes.IDS:
 				foe.set_meta(CardFoes.SHARE, share)
 	_loose_chip(r)
 	_spawned_frame = Engine.get_physics_frames()
 	perch.on_room_entered(not r.cleared)
 	card.each(&"on_room_entered", [r])
+	_offers_ahead(r)
+	_carrier_pending = tutorial == null and not no_carriers and r.offer and not r.cleared and not r.carry_done
 	_gravity_room(r)
 	if key == &"floor" and r.kind == StageRoom.ELITE and (key_room < 0 or key_room == current):
 		_drop_key(key_spot)   # left behind: it waits where it fell
@@ -850,6 +868,10 @@ func _physics_process(delta: float) -> void:
 		card.each(&"tick", [delta])
 		return
 	var r := room()
+	if _carrier_pending and Engine.get_physics_frames() > _spawned_frame:
+		_carrier_pending = false
+		_pick_carrier(r)
+	_reject_tick()
 	if not r.cleared and Engine.get_physics_frames() > _spawned_frame + 1 and enemies_left() == 0:
 		r.cleared = true
 		rooms_cleared += 1
@@ -868,8 +890,10 @@ func _physics_process(delta: float) -> void:
 			tutorial.on_cleared(r)   # M86: no offer in the tutorial; its way out opens
 		else:
 			perch.on_room_cleared()
-			var secs := (Engine.get_physics_frames() - _spawned_frame) / 60.0
-			_show_offer(offers.room_cleared(card, room_hits, secs, RunState.pick_rng, stage_no))   # M85: may be an UPGRADE chip
+			# M106: no chip pops after a clear any more: a carrier brought it (or the room had none).
+			_last_hits = room_hits
+			_last_secs = (Engine.get_physics_frames() - _spawned_frame) / 60.0
+			offers.cleared += 1
 	for action: StringName in [&"open_pack", &"reload", &"interact", FUSE]:
 		if Input.is_action_just_pressed(action) and not (action == &"interact" and Engine.get_physics_frames() <= _route_frame + 1):
 			press(action)
@@ -1891,6 +1915,183 @@ func _show_drops() -> void:
 		_add_drop_view(d)
 
 
+## M105 (owner 2026-12-09: "enemies can spawn really close to you"): a spawn tile closer to the
+## player than Tuning.card_spawn_gap tiles moves to its mirror across the room's middle when that
+## tile is open floor and farther; else it stays. Position only: no stream.
+func _spawn_point(r: StageRoom, col: int, row: int) -> Vector2:
+	var at := StageRoom.tile_center(col, row)
+	if not is_instance_valid(player) or at.distance_to(player.global_position) >= Tuning.card_spawn_gap * Tuning.TILE:
+		return at
+	var m := Vector2i(StageRoom.cols - 1 - col, StageRoom.rows - 1 - row)
+	var to := StageRoom.tile_center(m.x, m.y)
+	if to.distance_to(player.global_position) <= at.distance_to(player.global_position):
+		return at
+	for b: Array in r.blocks:
+		if Rect2i(b[0] - 1, b[1] - 1, b[2] + 2, b[3] + 2).has_point(m):
+			return at
+	return to
+
+
+# --- M106: the carrier (owner 2026-12-09) ---------------------------------------------------------
+## An offer room's chip is carried by one of its enemies, boosted by it (one boost per tag), named
+## by the mascot as the player comes in; killed, it drops the chip on the floor (a prototype; 1.0
+## when it was the room's champion). The chip is a pull request: E takes it as any floor chip, or
+## Tuning.card_reject_hits shots break it for Tuning.card_reject_bits bits. An UPGRADE offer is
+## carried too (no boost): it drops the boss's core where the carrier fell.
+
+## Offers are made for the rooms next door as the player comes in (so Anticipation's door signs can
+## name them), and for this one; a chip slotted since is made again. pick_rng, CardOffers.make.
+func _offers_ahead(r: StageRoom) -> void:
+	_make_carry(r)
+	var sides: Array = r.doors.keys()
+	sides.sort()
+	for side in sides:
+		_make_carry(stage.rooms[int(r.doors[side])])
+
+
+func _make_carry(r: StageRoom) -> void:
+	if tutorial != null or no_carriers or not r.offer or r.carry_done or r.cleared:
+		return
+	if not r.carry.is_empty() and (CardOffers.is_upgrade(r.carry) or not card.has(String(r.carry["id"]))):
+		return
+	r.carry = offers.make(card, _last_hits, _last_secs, RunState.pick_rng, stage_no)
+	if r.carry.is_empty():
+		r.offer = false   # nothing left to offer
+		hud.queue_redraw()
+
+
+## The frame after the room spawned: its carrier is the champion if there is one, else its first
+## spawned enemy that can carry (a plain body, not a split's mini).
+func _pick_carrier(r: StageRoom) -> void:
+	_make_carry(r)
+	if r.carry.is_empty():
+		return
+	var best: Node = null
+	var best_i := 1 << 20
+	for e in get_tree().get_nodes_in_group(&"enemy"):
+		if e.is_queued_for_deletion() or not e.has_meta(SPAWN_KEY) or e.get(&"card_plain") == true or int(e.get(&"generation")) > 0:
+			continue
+		if Component.find(e, Health) == null:
+			continue
+		var i := int(String(e.get_meta(SPAWN_KEY)).substr(1))
+		if e.has_meta(&"card_champion"):   # ModChampion.META: the champion carries it
+			i -= 1 << 16
+		if i < best_i:
+			best_i = i
+			best = e
+	if best != null:
+		make_carrier(best, r.carry)
+
+
+## `foe` carries `carry` (a CardOffers offer): marked, boosted by its tag (not in the KEY STAGE, not
+## an upgrade), drawn with the chip and the tag's outline; its death drops the chip.
+func make_carrier(foe: Node, carry: Dictionary) -> void:
+	var up := CardOffers.is_upgrade(carry)
+	var id := "" if up else String(carry["id"])
+	var tag := "" if up else CardModules.tag_of(id)
+	foe.set_meta(CARRY_META, carry)
+	carriers += 1
+	var boost := "" if up or stage_no == 0 else carrier_boost(tag)
+	if boost != "":
+		_boost_carrier(foe, boost)
+	var kit := foe.get_node_or_null(^"Kit") as KitActor
+	if kit != null:
+		kit.carry = "upgrade" if up else id
+		kit.carry_tag = tag
+		kit.carry_speed = boost == "speed" or boost == "fire"
+		kit.bar = kit.bar or boost == "hp"
+	var h := Component.find(foe, Health) as Health
+	h.died.connect(func(_info: DamageInfo) -> void: _carrier_down(foe), CONNECT_ONE_SHOT)
+	var what := "UPGRADE" if up else CardModules.title_of(id).to_upper()
+	perch.say("THAT %s ATE MY %s!" % [CardFoes.look_of(foe).to_upper(), what], KitArt.BLOB_SURPRISED)
+
+
+## M106: the boost a carrier gets from its chip's tag: "speed" (MOVE, TIME), "fire" (CONTROL,
+## FORGE), "hp" (LOOT, MAP), "big" (RISK, CHAOS).
+static func carrier_boost(tag: String) -> String:
+	match tag:
+		"MOVE", "TIME":
+			return "speed"
+		"CONTROL", "FORGE":
+			return "fire"
+		"LOOT", "MAP":
+			return "hp"
+		"RISK", "CHAOS":
+			return "big"
+	return ""
+
+
+func _boost_carrier(foe: Node, boost: String) -> void:
+	var h := Component.find(foe, Health) as Health
+	match boost:
+		"speed":
+			if foe.get(&"_speed_mult") != null:
+				foe.set(&"_speed_mult", float(foe.get(&"_speed_mult")) * Tuning.card_carry_speed)
+			elif foe.get(&"card_speed_mult") != null:
+				foe.set(&"card_speed_mult", Tuning.card_carry_speed)
+		"fire":
+			var sh: Variant = foe.get(&"shooter")
+			if sh is Shooter:
+				(sh as Shooter).cooldown *= Tuning.card_carry_fire
+			elif foe.get(&"_speed_mult") != null:
+				foe.set(&"_speed_mult", float(foe.get(&"_speed_mult")) * Tuning.card_carry_fire_speed)
+			h.base_max_hp *= Tuning.card_carry_fire_hp
+		"hp":
+			h.base_max_hp *= Tuning.card_carry_hp
+		"big":
+			EnemyCommon.apply_size(foe, Tuning.card_carry_size)
+			h.base_max_hp *= Tuning.card_carry_big_hp
+
+
+## The carrier fell: its chip lands where it stood (or the core, for an UPGRADE).
+func _carrier_down(foe: Node) -> void:
+	var r := room()
+	if r.carry_done or not is_instance_valid(foe) or r.carry.is_empty():
+		return
+	r.carry_done = true
+	hud.queue_redraw()
+	var at := StageRoom.floor_rect().grow(-48.0)
+	var spot := (foe as Node2D).global_position.clamp(at.position, at.end).round()
+	if CardOffers.is_upgrade(r.carry):
+		mascot_core("", spot)
+		return
+	var id := String(r.carry["id"])
+	if card.has(id):
+		return
+	var state := CardModule.ONE if foe.has_meta(&"card_champion") else CardModule.PROTOTYPE
+	var from := Vector2(room_at) + ((spot - Vector2(0, 40)) / WORLD_PX).round()
+	drop_at(id, current, state, spot, from)
+	dropped.back()["carrier"] = true
+	dropped.back()["hits"] = 0
+	perch.say("MY %s! %s" % [CardModules.title_of(id).to_upper(), "AND IT GREW: 1.0!" if state == CardModule.ONE else "TAKE IT OR SCRAP IT."], KitArt.BLOB_HAPPY)
+
+
+## A carried chip on the floor takes the player's shots: Tuning.card_reject_hits of them break it
+## for Tuning.card_reject_bits bits (rejected). Its view cracks a little more each hit.
+func _reject_tick() -> void:
+	for i in range(dropped.size() - 1, -1, -1):
+		var d := dropped[i]
+		if not bool(d.get("carrier", false)) or int(d["room"]) != here():
+			continue
+		var c := Vector2(d["spot"]) - Vector2(0, 51)
+		for s in get_tree().get_nodes_in_group(&"player_projectile"):
+			if s.is_queued_for_deletion() or (s as Node2D).global_position.distance_to(c) > 40.0:
+				continue
+			s.queue_free()
+			d["hits"] = int(d["hits"]) + 1
+			for v in _drop_views:
+				if is_instance_valid(v) and v.id == String(d["id"]):
+					v.cracks = int(d["hits"])
+					v.hit_at = Time.get_ticks_msec()
+			if int(d["hits"]) >= Tuning.card_reject_hits:
+				dropped.remove_at(i)
+				_show_drops()
+				rejects += 1
+				par_fx(Tuning.card_reject_bits, "REJECTED")
+				perch.say("FINE. SCRAPPED.", KitArt.BLOB_WORRIED)
+				break
+
+
 ## M79a (stage 2): room `r`'s loose chip, the first time it is shown. A real one is a prototype
 ## module the card does not hold (the room's `pick` among them, sorted as Strings), lying on the
 ## floor like any dropped chip. A mimic wears one's look (HeapChip) until it is woken.
@@ -2739,6 +2940,7 @@ func _boss_down(body: Node2D) -> void:
 	world.add_child(gone)
 	if final:
 		return   # no core, no epic, no module offer: the v1.0 run end follows
+	_boss_at = at   # M106.1: its module pops out of here once the death plays
 	# M74e (owner playtest): the boss drops an upgrade core; walking onto it upgrades a module.
 	drop_core(at)
 	if Tuning.card_boss_epic:
@@ -2773,7 +2975,13 @@ func _reward() -> void:
 			return
 		reward = left[0]
 	if _death_done and offer.is_empty():
-		_show_offer({"id": reward, "flavour": "boss", "line": "You earned this."})
+		# M106.1 (owner playtest 2026-12-09: "boss defeat should pop a random module instead of the
+		# mascot throwing it"): the module pops out of the boss's body and lands on the floor beside
+		# its core, a floor chip like a carrier's (no reject).
+		reward_taken = true
+		var spot := (_boss_at + Vector2(0, -110)).clamp(StageRoom.floor_rect().grow(-48.0).position, StageRoom.floor_rect().grow(-48.0).end).round()
+		drop_at(reward, current, 0, spot, Vector2(room_at) + ((_boss_at - Vector2(0, 40)) / WORLD_PX).round())
+		perch.say("IT DROPPED A MODULE!", KitArt.BLOB_HAPPY)
 
 
 ## Module ids the card does not hold, sorted as Strings.
@@ -2878,6 +3086,7 @@ func _on_deployed() -> void:
 func next_stage() -> void:
 	stage_no += 1
 	stage = StageGen.generate(RunState.director_rng, -1, stage_no)   # M79a: stage 2 is THE HEAP
+	CardOffers.mark(stage)   # M106: the carrier rooms
 	key = &"none"
 	keys = 0
 	keys_dropped = 0
@@ -3222,15 +3431,16 @@ func _tele_tick() -> void:
 ## M89.1: the mascot's upgrade: the boss's core, dropped where its offer would stand, with its
 ## line. A core already lying somewhere (a boss's, untaken) is not replaced: this one upgrades a
 ## random module at once (the same draw take_core makes).
-func mascot_core(line: String) -> void:
-	perch.say(line, KitArt.BLOB_HAPPY)
+func mascot_core(line: String, spot := Vector2.INF) -> void:
+	if line != "":
+		perch.say(line, KitArt.BLOB_HAPPY)
 	if not core.is_empty():
 		var bay := upgrade_random()
 		if bay >= 0:
 			upgrade_drops += 1
 		return
 	var t := _offer_tile()
-	var at := StageRoom.tile_center(t.x, t.y)
+	var at := StageRoom.tile_center(t.x, t.y) if spot == Vector2.INF else spot   # M106: where its carrier fell
 	core = {"room": current, "spot": at.round(), "lock": Time.get_ticks_msec() + DROP_LOCK_MS, "mascot": true}
 	_show_core(at + Vector2(0, -60))
 

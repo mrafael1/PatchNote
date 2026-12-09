@@ -212,14 +212,13 @@ func test_level_up_caps_the_ranks_by_state_three_five_six() -> void:
 	assert_false(lo.slots[0].has_trait(&"chain"))
 	m.call(&"level_now")
 	assert_eq(lo.slots[0].rank, 6)
-	assert_true(lo.slots[0].has_trait(&"chain"), "rank 6: the pistol's new mechanic")
-	assert_true(bool(game.tower.card(0)["six"]), "the card's star")
+	assert_false(lo.slots[0].has_trait(&"chain"), "M104: rank 6 adds no mechanic")
+	assert_false(bool(game.tower.card(0)["six"]), "M104: no star either")
 	var beats := _ui_of(LevelBeat)
 	assert_true((beats.back() as LevelBeat).max_rank, "the gold MAX beat")
-	# Ejected: the rank it gave stays (with its mechanic); nothing more ranks.
+	# Ejected: the rank it gave stays; nothing more ranks.
 	game.card.eject(game.card.find("level_up"))
 	assert_eq(lo.slots[0].rank, 6, "what it gave stays")
-	assert_true(lo.slots[0].has_trait(&"chain"))
 
 
 func test_every_gun_has_a_rank_six_mechanic() -> void:
@@ -233,7 +232,11 @@ func test_every_gun_has_a_rank_six_mechanic() -> void:
 		lo.set_weapon(StringName(pair[0]), 5)
 		assert_false(lo.held(StringName(pair[0])).has_trait(StringName(pair[1])), "%s: not at 5" % pair[0])
 		lo.set_weapon(StringName(pair[0]), 6)
-		assert_true(lo.held(StringName(pair[0])).has_trait(StringName(pair[1])), "%s: %s at 6" % [pair[0], pair[1]])
+		var g6 := lo.held(StringName(pair[0]))
+		assert_false(g6.has_trait(StringName(pair[1])), "M104: %s: not at 6 either" % pair[0])
+		CardGuns._keep_six(g6, String(pair[0]))   # M104: only a fusion keeps one now
+		g6.set_rank(g6.rank)
+		assert_true(g6.has_trait(StringName(pair[1])), "%s: %s kept by a fusion" % [pair[0], pair[1]])
 	# The revolver's is the card run's own: the cylinder's last round, big and piercing all.
 	lo.clear()
 	lo.set_weapon(&"revolver", 6)
@@ -241,6 +244,7 @@ func test_every_gun_has_a_rank_six_mechanic() -> void:
 	game.lend_magazines()
 	var w := lo.current()
 	assert_eq(String(w.def.id), "revolver")
+	CardGuns._keep_six(w, "revolver")   # M104: rank 6 alone no longer gives DEAD-EYE
 	w.mag_left = 3
 	var shot := await _fire()
 	assert_false(shot.has_meta(&"card_deadeye"), "not before the last round")
@@ -249,13 +253,14 @@ func test_every_gun_has_a_rank_six_mechanic() -> void:
 	assert_true(shot.has_meta(&"card_deadeye"), "the cylinder's last round")
 	assert_eq(int(shot.get(&"pierce_left")), CardRankSix.PIERCE_ALL)
 	assert_gt(float(shot.get_meta(&"card_big", 1.0)), 1.0)
-	lo.set_weapon(&"revolver", 5)
+	lo.set_weapon(&"revolver", 6)
 	w = lo.current()
+	w.card_six.clear()   # M104: a rank-6 revolver with no kept mechanic
 	w.reload_left = 0.0
 	w.reload_ticks = -1
 	w.mag_left = 1
 	shot = await _fire()
-	assert_false(shot.has_meta(&"card_deadeye"), "only from rank 6")
+	assert_false(shot.has_meta(&"card_deadeye"), "M104: rank 6 alone gives none")
 
 
 func test_the_weapon_card_shows_the_cap_as_locked_cells() -> void:
@@ -328,7 +333,9 @@ func test_the_mascot_stays_on_its_ledge_when_an_offer_comes() -> void:
 	await wait_physics_frames(6)
 	await _kill_all()
 	await wait_physics_frames(4)
-	assert_false(game.offer.is_empty(), "the first clear brings an offer")
+	# M106: a clear pops no chip; the mascot's offer still comes from its ledge.
+	game._show_offer(game.offers.debug_next(game.card))
+	assert_false(game.offer.is_empty())
 	assert_false(game.perch.away)
 	assert_eq(game.perch.position, at, "it did not move")
 	assert_ne(game.perch.line, "", "it says the offer's line from the ledge")

@@ -363,7 +363,9 @@ static func _spawns(room: StageRoom, rng: RandomNumberGenerator) -> void:
 	match room.kind:
 		StageRoom.NORMAL:
 			n = Tuning.card_room_enemies + (room.depth - 1) * Tuning.card_room_enemies_per_depth + rng.randi_range(0, 1)
-			n = clampi(n, 1, Tuning.card_room_enemies_max)
+			if room.stage_no == 1:
+				n = roundi(n * Tuning.card_s1_enemies)   # M103: shown STAGE 2 a little fuller
+			n = clampi(n, 1, Tuning.card_room_enemies_max + (1 if room.stage_no == 1 else 0))
 		StageRoom.ELITE:
 			room.spawns.append([StageRoom.ELITE, mid.x, mid.y])
 			taken.append(mid)

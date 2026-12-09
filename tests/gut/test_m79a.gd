@@ -10,7 +10,8 @@ extends GutTest
 const TEST_LOG := "user://m79_check/runs.jsonl"
 ## StageGen.generate(seed) for stage 1 on 66d74c1: "seed:md5 of Stage.text():rng state after".
 ## M100: stage 1 as of M97 (M85, M88, M89.2 and M97 changed its rooms on purpose; the draws kept).
-const STAGE1 := "1:ef47b7fcff2e44769cbfb652d852b6ce:-8933138741035882404,2:572f94c8c9331972703e7fd4ea4fce27:5362376599715758398,3:5e1a796a9a0c4d851aa1e3129ece1f2e:-4858342420457708818,7:8301764db1ef098b6511dcd5627438cf:4990896679662420805,11:84f8ac12553cad71a339a611a08d4422:6002262524595699537,42:467baf7b4c8df3ef0be0b9b5e6675f9f:5856916313833547794"
+## M103: fuller BOARD fight rooms (card_s1_enemies): re-pinned on purpose.
+const STAGE1 := "1:cb0e88fbee75a9b7dd3176c0a177ff47:-426336759102952331,2:4822ef19bae6082d359459460047bd4a:8672452129083375606,3:6f60b5169ee72f6a71290fed14b8ff22:1091002521900510023,7:66cfce5b4f7156808dd345f6495f6603:-9200333971620620806,11:1c33cca751648581777b9909b3dbcad3:4374193225973176866,42:5ba5f6127a6158731e0915e5a0f8cb2b:5856916313833547794"
 
 var game: CardGame
 
@@ -289,7 +290,7 @@ func test_stage_2_trojans_are_tougher() -> void:
 	var t2 := CardFoes.spawn("trojan", mid + Vector2(100, 0), 2)
 	await wait_physics_frames(2)
 	assert_almost_eq((Component.find(t2, Health) as Health).max_hp(),
-		(Component.find(t1, Health) as Health).max_hp() * Tuning.card_s2_hp, 0.01)
+		(Component.find(t1, Health) as Health).max_hp() * Tuning.card_s2_hp, 0.01)   # M103.1: the trojan takes no ramp
 
 
 func test_a_loose_chip_or_a_mimic() -> void:

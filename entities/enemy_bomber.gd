@@ -30,12 +30,12 @@ func _attack_step(delta: float, _to_player: Vector2, distance: float) -> bool:
 		var player := EnemyCommon.find_target(self)
 		if player and EnemyCommon.ray_hits_world(self, global_position, player.global_position):
 			return false
-		_fuse_left = Tuning.bomber_windup
+		_fuse_left = Tuning.bomber_windup * RunState.rules.enemy_pause_mult   # M102.1: Normal reaches the bomb too (1.0 on Easy)
 		fuses += 1
 	mover.wish = Vector2.ZERO
 	visual.rim = 0.0
 	_fuse_left -= delta
-	visual.telegraph = clampf(1.0 - _fuse_left / maxf(Tuning.bomber_windup, 0.001), 0.0, 1.0)
+	visual.telegraph = clampf(1.0 - _fuse_left / maxf(Tuning.bomber_windup * RunState.rules.enemy_pause_mult, 0.001), 0.0, 1.0)
 	if _fuse_left <= 0.0:
 		blow_up()
 	return true

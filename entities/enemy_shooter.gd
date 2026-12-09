@@ -28,10 +28,15 @@ var _strafe_sign := 1.0
 var _strafe_left := STRAFE_FLIP_TIME
 var _windup_left := -1.0   ## < 0: not winding up
 var windups := 0           ## telegraphs started (tests)
+var runs := 0              ## M107: runs from the player started (tests)
+var _run_left := 0.0       ## M107: seconds of the run left
+var _run_cd := 0.0
+var _run_dir := Vector2.ZERO
 
 @onready var mover: Mover = $Mover
 @onready var health: Health = $Health
 @onready var shooter: Shooter = $Shooter
+var card_speed_mult := 1.0   ## M106: a carrier's speed boost (CardGame._boost_carrier)
 @onready var visual: RectVisual = $Visual
 
 
@@ -57,6 +62,9 @@ func _ready() -> void:
 		_line.name = "SniperLine"
 		add_child(_line)
 	_strafe_sign = 1.0 if RunState.gameplay_rng.randi() % 2 == 0 else -1.0   # seeded: same seed, same run
+	if _sniper == null:
+		# M102.1: never a bullet in the air as the room's grace ends, and two spies never fire as one.
+		shooter.hold(Tuning.shooter_first_shot + RunState.gameplay_rng.randf() * Tuning.shooter_stagger)
 	RunState.register_entity(self, kind)
 
 
@@ -66,10 +74,10 @@ func _physics_process(delta: float) -> void:
 		mover.wish = Vector2.ZERO   # B2: the turn logic moves it and fires its shots
 		_end_windup()
 		return
-	mover.speed = Tuning.shooter_speed * RunState.rules.enemy_speed_mult
+	mover.speed = Tuning.shooter_speed * RunState.rules.enemy_speed_mult * card_speed_mult
 	var player := EnemyCommon.find_target(self)
 	if player == null:
-		mover.wish = Vector2.ZERO
+		mover.wish = EnemyCommon.idle_wish(self)   # M105: asleep it sways; else it stands
 		_end_windup()
 		return
 	var to_player := player.global_position - global_position
@@ -82,25 +90,39 @@ func _physics_process(delta: float) -> void:
 		_strafe_left = STRAFE_FLIP_TIME
 
 	var near := Tuning.shooter_near
-	var far := Tuning.shooter_far
 	var windup := Tuning.shooter_windup
 	var reach := Tuning.shooter_range
 	if _sniper != null:
 		near = _sniper.keep_range * Tuning.TILE
-		far = near + Tuning.sniper_band_tiles * Tuning.TILE
 		windup = _sniper.telegraph
 		reach = Tuning.sniper_range_tiles * Tuning.TILE
 	windup *= RunState.rules.enemy_pause_mult   # M84: Normal aims a little quicker (1.0 on Easy)
 
-	var steer := dir.orthogonal() * _strafe_sign
-	if RunState.survivors_chase:
+	var steer := dir.orthogonal() * _strafe_sign * Tuning.card_hold_strafe
+	_run_cd -= delta
+	if _run_left > 0.0:
+		_run_left -= delta
+		steer = _run_dir
+		mover.speed *= Tuning.card_run_mult
+	elif RunState.survivors_chase:
 		# M47.6c1 (design 2.6): one of the last few of a clear session's set: it stops
 		# kiting and walks at the player (strafing along a wall it hits).
 		steer = dir if get_slide_collision_count() == 0 else (dir + dir.orthogonal() * _strafe_sign).normalized()
-	elif distance > far:
-		steer = dir
-	elif distance < near:
-		steer = -dir
+	else:
+		# M107: it holds its ground while it sees the player in range (it came in only to `far` before).
+		match EnemyCommon.keep(self, to_player, near, reach):
+			EnemyCommon.Keep.APPROACH:
+				steer = dir
+			EnemyCommon.Keep.BACK:
+				steer = -dir
+				if _run_cd <= 0.0 and _windup_left < 0.0:
+					# M107: it runs: a burst away, toward open floor.
+					_run_dir = EnemyCommon.run_dir(self, -dir)
+					_run_left = Tuning.card_run_time
+					_run_cd = Tuning.card_run_time + Tuning.card_run_cd
+					runs += 1
+					steer = _run_dir
+					mover.speed *= Tuning.card_run_mult
 	mover.wish = (steer + EnemyCommon.separation(self)).limit_length(1.0)
 	if _sniper != null and _windup_left >= 0.0:
 		mover.wish = Vector2.ZERO   # it stands still while it aims
@@ -113,8 +135,9 @@ func _physics_process(delta: float) -> void:
 		if _windup_left <= 0.0:
 			var fire_dir := _lock_dir if _sniper != null else dir
 			_end_windup()
-			shooter.try_fire(fire_dir)   # committed: a telegraph is always followed by its shot
-	elif distance <= reach and shooter.can_fire() \
+			if shooter.try_fire(fire_dir) != null and _sniper == null:   # committed: a telegraph is always followed by its shot
+				_fan(fire_dir)
+	elif distance <= reach and _run_left <= 0.0 and shooter.can_fire() \
 			and not EnemyCommon.ray_hits_world(self, global_position, player.global_position):
 		if windup > 0.0:
 			_windup_left = windup
@@ -123,6 +146,29 @@ func _physics_process(delta: float) -> void:
 			visual.telegraph = 0.0
 		else:
 			shooter.try_fire(dir)
+
+
+## M102.1: the rest of the fan around the aimed bullet (Tuning.shooter_fan bullets over
+## shooter_fan_deg, even, no dice): a side step alone no longer clears the shot.
+func _fan(dir: Vector2) -> void:
+	for a in fan_angles():
+		if a == 0.0:
+			continue
+		var aim := dir.normalized().rotated(a)
+		var shot := RunState.spawn(Shooter.PROJECTILE, global_position + aim * shooter.muzzle_offset, {
+			&"kind": &"enemy_projectile", &"faction": &"enemy",
+			&"velocity": aim * shooter.projectile_speed, &"damage": shooter.damage})
+		if shot != null:
+			EventBus.projectile_fired.emit(shot)
+
+
+## The fan's turns off the aim, radians (the aimed bullet is 0.0).
+static func fan_angles() -> Array[float]:
+	var n := maxi(1, Tuning.shooter_fan)
+	var out: Array[float] = []
+	for i in n:
+		out.append(0.0 if n == 1 else deg_to_rad(-Tuning.shooter_fan_deg / 2.0 + Tuning.shooter_fan_deg * i / (n - 1)))
+	return out
 
 
 func is_winding_up() -> bool:

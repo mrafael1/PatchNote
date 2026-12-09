@@ -7,11 +7,15 @@ extends KernelFoe
 ## Tuning.kernel_jammer_hold; an overclocked chip resists, x card_offline_oc). Breaking line of
 ## sight or range, or killing it, reconnects the module at once. The target is the lowest bay that
 ## holds a module (GameCard.lowest_online); an empty card is ignored; one module offline at a time.
+## M103 (owner 2026-12-09: it should not have to come close; it switches on as the player enters the
+## room): it spawns in BOOT (Tuning.kernel_jammer_boot: radio rings rise from its dish, its lamp
+## blinks), then charges at once from anywhere in the room (kernel_jammer_range is room-wide) while
+## the player is in sight.
 ## Fixed cycles: no draws.
 
-enum Jam { ROAM, CHARGE, HOLD, REST }
+enum Jam { ROAM, CHARGE, HOLD, REST, BOOT }   # M103: BOOT last (tests set ROAM = 0)
 
-var jam: Jam = Jam.ROAM
+var jam: Jam = Jam.BOOT
 var target := -1                     ## the bay it reaches for / holds (-1 none)
 var charges := 0                     ## beams started (tests)
 var jams := 0                        ## modules it knocked offline (tests)
@@ -27,7 +31,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	super()
-	_left = Tuning.kernel_jammer_rest * 0.5
+	_left = Tuning.kernel_jammer_boot   # M103: it boots as the room starts, then reaches at once
 	health.died.connect(func(_info: DamageInfo) -> void: _let_go())   # killed: the module reconnects at once
 
 
@@ -57,8 +61,13 @@ func _attack_step(delta: float, to_player: Vector2, distance: float) -> bool:
 	var card: GameCard = g.card if g != null else null
 	_left -= delta
 	match jam:
+		Jam.BOOT:
+			mover.wish = Vector2.ZERO
+			if _left <= 0.0:
+				jam = Jam.ROAM
+				_left = 0.0
 		Jam.ROAM:
-			keep_off(to_player, distance, Tuning.kernel_jammer_range * 0.75, Tuning.kernel_jammer_speed)
+			keep_off(to_player, distance, Tuning.kernel_jammer_keep, Tuning.kernel_jammer_speed)   # M103: its own distance (the range is room-wide)
 			if card != null and _left <= 0.0 and _reach_ok(p) and card.offline.is_empty():
 				target = card.lowest_online()
 				if target >= 0:
@@ -103,9 +112,11 @@ func _rest() -> void:
 
 func heap_marks() -> Array[Dictionary]:
 	var p := body()
+	var tip := global_position + Vector2(0, -30)
+	if jam == Jam.BOOT:
+		return [{"kind": "boot", "at": tip, "u": clampf(1.0 - _left / maxf(Tuning.kernel_jammer_boot, 0.001), 0.0, 1.0)}]
 	if p == null or (jam != Jam.CHARGE and jam != Jam.HOLD):
 		return []
-	var tip := global_position + Vector2(0, -30)
 	var to := tip.lerp(p.global_position, visual.telegraph) if jam == Jam.CHARGE else p.global_position
 	return [{"kind": "beam", "from": tip, "to": to, "u": 1.0 if jam == Jam.HOLD else visual.telegraph}]
 

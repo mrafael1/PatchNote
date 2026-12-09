@@ -255,8 +255,9 @@ func _process(_delta: float) -> void:
 	# Under reversed gravity the sprite is drawn upside down.
 	var rules := RunState.rules
 	_visual.scale.y *= -1.0 if rules.gravity_enabled and rules.gravity_dir.y < 0.0 else 1.0
-	# Blink while invulnerable (after a hit, during a dash).
-	modulate.a = 0.45 if health.is_invulnerable() and not health.dead else 1.0
+	# Dim while invulnerable (after a hit).
+	# M102.3: not during the dash itself: the dash is shown at full strength, with its afterimages (KitActor).
+	modulate.a = 0.45 if health.is_invulnerable() and not health.dead and not mover.is_dashing() else 1.0
 
 
 func _on_landed(impact_speed: float) -> void:

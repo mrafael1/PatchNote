@@ -16,7 +16,7 @@ func _init() -> void:
 
 ## A tell's length: `base` seconds times Tuning.kernel_tell, never under Tuning.kernel_tell_min.
 static func ktell(base: float) -> float:
-	return maxf(Tuning.kernel_tell_min, base * Tuning.kernel_tell)
+	return maxf(Tuning.kernel_tell_min, base * Tuning.kernel_tell * RunState.rules.enemy_pause_mult)   # M102.1: Normal (1.0 on Easy)
 
 
 ## A diamond shard from `from` along `dir` (Tuning.kernel_shard_speed unless given).
@@ -52,13 +52,15 @@ static func game_of() -> CardGame:
 ## Keeps about `want` px from the player: closes in, backs off or strafes (floaters).
 func keep_off(to_player: Vector2, distance: float, want: float, speed: float) -> void:
 	var dir := to_player / maxf(distance, 0.001)
-	var steer := dir.orthogonal() * _strafe
+	var steer := dir.orthogonal() * _strafe * Tuning.card_hold_strafe
 	if get_slide_collision_count() > 0:
 		_strafe = -_strafe
-	if distance > want + 0.75 * Tuning.TILE:
-		steer = dir
-	elif distance < want - 0.75 * Tuning.TILE:
-		steer = -dir
+	# M107: it holds its ground while it sees the player in range (it came in to `want` before).
+	match EnemyCommon.keep(self, to_player, want - 0.75 * Tuning.TILE, Tuning.shooter_range):
+		EnemyCommon.Keep.APPROACH:
+			steer = dir
+		EnemyCommon.Keep.BACK:
+			steer = -dir
 	mover.speed = speed
 	mover.wish = (steer + EnemyCommon.separation(self)).limit_length(1.0)
 

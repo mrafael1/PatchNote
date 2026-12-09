@@ -24,6 +24,7 @@ const ATTACKS: Array[StringName] = [RING, CHARGE, BUGS, CORRUPT]
 const CYCLE_1: Array[StringName] = [RING, CHARGE, RING, BUGS]
 const CYCLE_2: Array[StringName] = [CORRUPT, RING, CHARGE, BUGS, CORRUPT, RING]
 const HALF := Vector2(54, 42)          ## half its body (the scene's shape)
+const TOUCH := Vector2(92, 62)         ## M102.2: half of what hurts on contact: the body, the legs and the claws as drawn (was the body + 14)
 const SECOND_RING := 0.4               ## seconds behind the first (phase 2)
 const RECHARGE := 0.45                 ## the tell of phase 2's second rush
 const RECOVER_TIME := 0.5
@@ -118,7 +119,7 @@ func _physics_process(delta: float) -> void:
 	match act:
 		Act.IDLE:
 			mover.speed = Tuning.card_boss_speed
-			mover.wish = to_player.normalized() if to_player.length() > HALF.x + 60.0 else Vector2.ZERO
+			mover.wish = to_player.normalized() if to_player.length() > TOUCH.x + 40.0 else Vector2.ZERO
 			_left -= delta
 			if _left <= 0.0:
 				_begin_tell(_next_attack(), to_player)
@@ -135,6 +136,9 @@ func _physics_process(delta: float) -> void:
 			if not mover.is_dashing() or is_on_wall():
 				mover.stop()
 				attacks_done.append(CHARGE)
+				# M102.2: where the rush ends it throws a small ring: dodging the lane is not the whole answer.
+				for i in Tuning.card_boss_charge_burst:
+					CardFoes.shoot(global_position, _charge_dir.rotated(TAU * (i + 0.5) / Tuning.card_boss_charge_burst), Tuning.card_boss_bullet_speed, 56.0)
 				_charges_left -= 1
 				if _charges_left > 0:
 					_begin_tell(CHARGE, player.global_position - global_position, RECHARGE)
@@ -318,12 +322,12 @@ static func zone_burning(z: Dictionary) -> bool:
 
 
 func _inside(p: Vector2, grow: float) -> bool:
-	return absf(p.x - global_position.x) <= HALF.x + grow and absf(p.y - global_position.y) <= HALF.y + grow
+	return absf(p.x - global_position.x) <= TOUCH.x + grow and absf(p.y - global_position.y) <= TOUCH.y + grow
 
 
 ## Its body hurts on contact, as a walker's.
 func _touch(player: Node2D, to_player: Vector2) -> void:
-	if not _inside(player.global_position, 14.0):
+	if not _inside(player.global_position, 0.0):
 		return
 	var player_mover := Component.find(player, Mover) as Mover
 	if player_mover != null and player_mover.is_airborne():
@@ -335,7 +339,7 @@ func _touch(player: Node2D, to_player: Vector2) -> void:
 
 ## The rush hits whoever it meets, once.
 func _charge_contact(player: Node2D) -> void:
-	if player == null or _charge_hit or not _inside(player.global_position, 20.0):
+	if player == null or _charge_hit or not _inside(player.global_position, 6.0):
 		return
 	var hp := Component.find(player, Health) as Health
 	if hp != null and hp.take(DamageInfo.make(1.0, &"charge", &"enemy", global_position)):

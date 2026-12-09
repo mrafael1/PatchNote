@@ -512,7 +512,8 @@ func _fights() -> void:
 			play(&"boss_phase", 0.0)
 	if _rose("tear", game.room_view.glitching()):
 		play(&"boss_tear", 0.1)
-	if _rose("reward", game.reward != "" and not game.reward_taken and not game.offer.is_empty()):
+	# M106.1: the boss's module pops onto the floor (taken from the offer: reward_taken set as it drops).
+	if _rose("reward", game.reward != "" and game.reward_taken and game.boss_dead):
 		play(&"reward_chip", 0.0)
 
 

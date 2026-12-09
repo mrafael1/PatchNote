@@ -125,11 +125,11 @@ static func sweep(id: String, s: Dictionary, u: float) -> Dictionary:
 
 
 ## QUICK-DRAW (M90: a switch boosts the damage for a few seconds; one layout a state, each shows
-## its own numbers). The dial: a ring of cells round the multiplier, one cell a half second (6 cells
-## at the prototype's 3 s, 12 from 1.0's 6 s), all lit as a switch starts the boost and going out
+## its own numbers). The dial: a ring of cells round the multiplier, one cell a half second (4 cells
+## at the prototype's 2 s, 8 from 1.0's 4 s; M103), all lit as a switch starts the boost and going out
 ## clockwise as it drains; the multiplier in its middle ("x2"; overclocked "x3" on a gold core).
 ## The right column: the swap sign (two guns trading places: what starts it) in a small window, the
-## seconds ("3S" / "6S") and the boost bar, one notch a second. s: boost (1..0 left), on, mult,
+## seconds ("2S" / "4S") and the boost bar, one notch a second. s: boost (1..0 left), on, mult,
 ## secs, level (the module's state).
 const SWAP := ["...X.....", "..XX.....", ".XXXXXXXX", "..XX.....", "...X.X...", ".....XX..", "XXXXXXXX.", ".....XX..", ".....X..."]
 
@@ -139,7 +139,7 @@ static func _quick_draw(g: KitBuf, s: Dictionary, t: float) -> void:
 	var gd := KitArt.ramp("gold")
 	var k := KitArt.ink()
 	var lv := clampi(int(s.get("level", 1)), 0, 2)
-	var secs := int(s.get("secs", 3 if lv <= 0 else 6))
+	var secs := int(s.get("secs", 2 if lv <= 0 else 4))
 	var mult := int(s.get("mult", 3 if lv >= 2 else 2))
 	var on := bool(s.get("on", false))
 	var boost := clampf(float(s.get("boost", 0.0)), 0.0, 1.0) if on else 0.0

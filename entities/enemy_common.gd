@@ -67,6 +67,38 @@ static func contact_warning(gap: float) -> float:
 	return clampf(1.0 - gap / warn, 0.05, 1.0)
 
 
+## M107 (owner 2026-12-09: "shooters should stay away and shoot"; "hold position is the most
+## important one"): what a ranged enemy does about its distance. APPROACH only when it cannot see
+## the player or the player is beyond `reach`; BACK when closer than `near`; else HOLD (it stays
+## put, strafing a little). No stream.
+enum Keep { HOLD, APPROACH, BACK }
+static func keep(me: Node2D, to_player: Vector2, near: float, reach: float) -> Keep:
+	var distance := to_player.length()
+	if distance > reach or ray_hits_world(me, me.global_position, me.global_position + to_player):
+		return Keep.APPROACH
+	if distance < near:
+		return Keep.BACK
+	return Keep.HOLD
+
+
+## M107: the way a spy or a pointer runs from the player (`away`: unit, from the player): of 8
+## directions, the one most away from the player with 2 tiles of open floor ahead (no wall), so
+## it does not pin itself in a corner; none open: straight away. No stream.
+static func run_dir(me: Node2D, away: Vector2) -> Vector2:
+	var best := away
+	var best_score := -2.0
+	for i in 8:
+		var d := Vector2.RIGHT.rotated(TAU * i / 8.0)
+		var score := d.dot(away)
+		if score < -0.1 or score <= best_score:
+			continue
+		if ray_hits_world(me, me.global_position, me.global_position + d * 2.0 * Tuning.TILE):
+			continue
+		best = d
+		best_score = score
+	return best
+
+
 static func ray_hits_world(me: Node2D, from: Vector2, to: Vector2) -> bool:
 	var query := PhysicsRayQueryParameters2D.create(from, to, Tuning.LAYER_WORLD)
 	return not me.get_world_2d().direct_space_state.intersect_ray(query).is_empty()
@@ -83,10 +115,40 @@ static func find_player(me: Node) -> Node2D:
 ## of the player hurt no one). Nothing else is ever in that group, so every other mode reads the
 ## player as before.
 static func find_target(me: Node) -> Node2D:
+	if asleep(me):
+		return null   # M105: not aggroed yet: no target, so no walk at the player and no attack
 	var decoy := me.get_tree().get_first_node_in_group(&"card_decoy") as Node2D
 	if decoy != null:
 		return decoy
 	return find_player(me)
+
+
+## M105 (owner 2026-12-09, as in Enter the Gungeon): an enemy the room spawned as the player came
+## in goes about its business until SLEEP_META's game time (Tuning.card_aggro_delay after the
+## entry), or until it is hurt. CardGame sets the meta; nothing else sleeps (bosses, tests' spawns).
+const SLEEP_META := &"card_sleep_until"
+
+
+static func asleep(me: Node) -> bool:
+	if me == null or not me.has_meta(SLEEP_META):
+		return false
+	if RunState.game_time >= float(me.get_meta(SLEEP_META)):
+		me.remove_meta(SLEEP_META)
+		return false
+	var h := Component.find(me, Health) as Health
+	if h != null and h.hp_ratio < 1.0:
+		me.remove_meta(SLEEP_META)   # shot: it wakes at once
+		return false
+	return true
+
+
+## M105: a sleeping enemy's idle life: a slow sway left and right around where it stands (its own
+## phase from its spawn tile, no stream). Zero when awake.
+static func idle_wish(me: Node) -> Vector2:
+	if not asleep(me):
+		return Vector2.ZERO
+	var ph := float(me.get_meta(&"card_idle_phase", 0.0))
+	return Vector2(cos(RunState.game_time * Tuning.card_idle_rate + ph), 0.0) * Tuning.card_idle_wish
 
 
 ## M79d: whether the player's targeting (auto-aim, homing, hooks, chains, a shot's hit) may pick

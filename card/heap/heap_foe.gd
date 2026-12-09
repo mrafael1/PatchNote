@@ -24,6 +24,11 @@ func _ready() -> void:
 	health.guard = _heap_guard
 
 
+## M102.1: the stage 2 and 3 kinds have their own attacks, never the beetle's lunge.
+func _lunges() -> bool:
+	return false
+
+
 func _tuned(suffix: String) -> float:
 	var v: Variant = Tuning.get("%s_%s_%s" % [tune_root, tuned_as if tuned_as != "" else heap_kind, suffix])
 	if v == null:
@@ -33,7 +38,7 @@ func _tuned(suffix: String) -> float:
 
 ## A tell's length: `base` seconds times Tuning.heap_tell, never under Tuning.heap_tell_min.
 static func tell_s(base: float) -> float:
-	return maxf(Tuning.heap_tell_min, base * Tuning.heap_tell)
+	return maxf(Tuning.heap_tell_min, base * Tuning.heap_tell * RunState.rules.enemy_pause_mult)   # M102.1: Normal (1.0 on Easy)
 
 
 ## Health.guard: nothing is stopped; a hit on a body with a damage_mult lands that many times

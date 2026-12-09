@@ -17,8 +17,10 @@ const PIERCE_ALL := 99
 
 
 ## True when `w` has its rank-6 mechanic. M77: or a fused gun that kept a parent's (Fusion overclocked).
+## M104 (owner 2026-12-09: Level-up too strong, "remove the effect level 6 adds"): rank 6 no longer
+## unlocks it; only Fusion's kept mechanics (Weapon.card_six) do.
 static func has(w: Weapon) -> bool:
-	return w != null and (w.rank >= RANK or not w.card_six.is_empty())
+	return w != null and not w.card_six.is_empty()
 
 
 ## M77: true when `w` has gun `id`'s rank-6 mechanic: it is that gun at rank 6, or a fused gun
@@ -26,7 +28,7 @@ static func has(w: Weapon) -> bool:
 static func mech(w: Weapon, id: String) -> bool:
 	if w == null:
 		return false
-	return (String(w.def.id) == id and w.rank >= RANK) or StringName(id) in w.card_six
+	return StringName(id) in w.card_six   # M104: no longer by rank
 
 
 ## The mechanic's short name for gun `id` ("" none).

@@ -20,6 +20,7 @@ var burst: Burst = Burst.WALK
 var rings := 0                     ## rings thrown (tests)
 var _burst_left := 0.0
 var _next := 0.0
+var _echo_left := -1.0             ## M102.1: >= 0: a second ring is due
 
 
 func _ready() -> void:
@@ -28,6 +29,10 @@ func _ready() -> void:
 
 
 func _attack_step(delta: float, _to_player: Vector2, _distance: float) -> bool:
+	if _echo_left >= 0.0:
+		_echo_left -= delta
+		if _echo_left < 0.0:
+			_throw()
 	match burst:
 		Burst.WALK:
 			_next -= delta
@@ -39,9 +44,9 @@ func _attack_step(delta: float, _to_player: Vector2, _distance: float) -> bool:
 			_burst_left -= delta
 			visual.telegraph = clampf(1.0 - _burst_left / maxf(Tuning.card_elite_windup * RunState.rules.enemy_pause_mult, 0.001), 0.05, 1.0)
 			if _burst_left <= 0.0:
-				for a in ring_angles():
-					CardFoes.shoot(global_position, Vector2.from_angle(a), Tuning.card_elite_bullet_speed, 30.0)
-				rings += 1
+				_throw()
+				if health.hp_ratio <= 0.5:
+					_echo_left = Tuning.card_elite_echo_s   # M102.1: hurt, it throws twice
 				visual.telegraph = 0.0
 				burst = Burst.RECOVER
 				_burst_left = RECOVER_TIME
@@ -53,6 +58,12 @@ func _attack_step(delta: float, _to_player: Vector2, _distance: float) -> bool:
 	mover.wish = Vector2.ZERO
 	visual.rim = 0.0
 	return true
+
+
+func _throw() -> void:
+	for a in ring_angles():
+		CardFoes.shoot(global_position, Vector2.from_angle(a), Tuning.card_elite_bullet_speed, 30.0)
+	rings += 1
 
 
 ## The directions of the ring it is about to throw (radians).

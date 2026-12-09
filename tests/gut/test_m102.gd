@@ -1,8 +1,25 @@
 extends GutTest
-## M102 (owner 2026-12-09, friends' feedback: the hard modules must pay so you feel it): the LINK
-## CHIP pickup, Champion's CROWN RUSH and numbers, Locked room's tiers, the Swarm horde, Timer's
-## full streak, the widget's reward pop. These fail on the M101.2 tree (22967fc): no
-## CardGame.drop_link_chip / crown_rush / reward_fx, no Tower.reward_flash.
+## M102 (owner 2026-12-09, FEEDBACK 2026-12-08 item 10): enemies are deadlier, so the dash matters.
+## The rule these numbers must keep: walking alone does not dodge a shot, the dash does.
+
+
+func test_every_enemy_shot_outruns_a_walking_player() -> void:
+	for key: String in ["shooter_projectile_speed", "heap_packet_speed", "kernel_shard_speed"]:
+		assert_gt(float(Tuning.get(key)), Tuning.player_speed * 1.1, key)
+
+
+func test_a_dash_still_outruns_every_shot() -> void:
+	var dash_speed := Tuning.dash_distance / Tuning.dash_time
+	for key: String in ["shooter_projectile_speed", "heap_packet_speed", "kernel_shard_speed"]:
+		assert_lt(float(Tuning.get(key)), dash_speed, key)
+
+
+func test_the_dash_is_back_before_the_next_shot() -> void:
+	assert_lt(Tuning.dash_cooldown + Tuning.dash_time, Tuning.shooter_fire_interval * Tuning.card_normal_cooldown, "one dash per shot, on Normal too")
+	assert_lte(Tuning.player_hit_invuln, 0.5, "a hit buys little free time")
+
+
+# --- M102.1: attacks to dash through (the Gungeon-style pass) ---------------------------------
 
 const TEST_LOG := "user://m102_check/runs.jsonl"
 
@@ -11,12 +28,13 @@ var game: CardGame
 
 func before_each() -> void:
 	Telemetry.log_path = TEST_LOG
+	RunState.difficulty = Difficulty.EASY
 	RunState.reset(1)
 	StageRoom.set_size(StageRoom.BASE_COLS, StageRoom.BASE_ROWS)
 	CardGame.force_art = CardGame.ART_MIN
 	CardGame.next_room = ""
 	CardGame.next_stage_no = 0
-	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = false
+	CardGame.next_difficulty = -1
 
 
 func after_each() -> void:
@@ -24,173 +42,159 @@ func after_each() -> void:
 		await wait_physics_frames(2)
 		game.free()
 	game = null
-	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = false
-	RunState.clear_time_factor(CardGame.HURT_STOP)
-	HumanInput.release_hud()
+	RunState.invincible = false
 	RunState.clear_pauses()
+	RunState.difficulty = Difficulty.EASY
 	RunState.reset(0)
 	RunState.world = null
 	StageRoom.set_size(StageRoom.BASE_COLS, StageRoom.BASE_ROWS)
 	CardGame.force_art = Vector2i.ZERO
 	CardGame.next_room = ""
 	CardGame.next_stage_no = 0
+	CardGame.next_difficulty = -1
+	SaveGame.go_inert()
 	Telemetry.log_path = Telemetry.DEFAULT_PATH
 
 
-func _boot() -> void:
+func _boot(difficulty := Difficulty.EASY) -> void:
 	CardGame.next_stage_no = 1
 	CardGame.next_seed = 7
-	game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
+	CardGame.next_difficulty = difficulty
+	game = (load("res://card/card_game.tscn") as PackedScene).instantiate() as CardGame
 	add_child(game)
 	await wait_physics_frames(3)
 	RunState.invincible = true
 
 
-func _chips() -> Array[Pickup]:
-	var out: Array[Pickup] = []
-	for e in game.get_tree().get_nodes_in_group(&"pickup"):
-		var p := e as Pickup
-		if p != null and not p.is_queued_for_deletion() and CardGame.is_link_chip(p.weapon_id):
-			out.append(p)
-	return out
+func _enemy_shots() -> int:
+	var n := 0
+	for p in get_tree().get_nodes_in_group(&"enemy_projectile"):
+		if not p.is_queued_for_deletion():
+			n += 1
+	return n
 
 
-# --- 1. the LINK CHIP ------------------------------------------------------------------------------
-
-func test_a_link_chip_drops_in_a_snapped_colour_and_raises_its_link() -> void:
+func test_the_spy_waits_then_fires_a_fan() -> void:
 	await _boot()
-	# No link on the card: any of the five.
-	var tag := game.drop_link_chip(game.player.global_position + Vector2(200, 0))
-	assert_false(CardCombos.boost_row(tag).is_empty(), tag)
+	var before := _enemy_shots()
+	var spy := CardFoes.spawn("spy", game.player.global_position + Vector2(280, 0))
+	await wait_physics_frames(int(Tuning.shooter_first_shot * 60.0) - 4)
+	assert_eq(int(spy.get(&"windups")), 0, "no tell before the first-shot delay")
+	assert_eq(_enemy_shots(), before, "and no bullet")
+	for i in 240:
+		await wait_physics_frames(1)
+		if _enemy_shots() > before:
+			break
+	assert_eq(_enemy_shots() - before, Tuning.shooter_fan, "one tell, a fan of bullets")
+	assert_gte(Tuning.shooter_windup, 0.4, "a tell long enough to read")
+
+
+func test_the_beetle_tells_then_lunges_and_a_mini_never_does() -> void:
+	await _boot()
+	var beetle := CardFoes.spawn("beetle", game.player.global_position + Vector2(420, 0)) as EnemyWalker
+	var jumped := false
+	var told := false
+	for i in 300:
+		await wait_physics_frames(1)
+		if not is_instance_valid(beetle):
+			break
+		told = told or beetle.jump == EnemyWalker.Jump.TELL
+		if beetle.jump == EnemyWalker.Jump.TELL:
+			assert_eq(beetle.card_tells().size(), 1, "the lane is stated while it tells")
+		if beetle.jumps > 0:
+			jumped = true
+			break
+	assert_true(told, "it tells first")
+	assert_true(jumped, "then it lunges")
+	var mini := RunState.spawn(Spawner.SCENES[&"chaser"], game.player.global_position + Vector2(-400, 0),
+		{&"from_spawner": true, &"generation": 1}) as EnemyWalker
+	assert_false(mini.call(&"_lunges"), "a split's mini only walks")
+	var thread := HeapFoes.spawn("thread", game.player.global_position + Vector2(0, 200)) as EnemyWalker
+	assert_false(thread.call(&"_lunges"), "the stage kinds keep their own attacks")
+
+
+func test_the_hurt_elite_throws_a_second_ring() -> void:
+	await _boot()
+	assert_gte(Tuning.card_elite_ring, 16)
+	var elite := RunState.spawn(load("res://card/elite.tscn") as PackedScene, game.player.global_position + Vector2(300, 0), {&"from_spawner": true})
 	await wait_physics_frames(2)
-	assert_eq(_chips().size(), 1, "a gem pickup on the floor")
-	assert_true(String(_chips()[0].weapon_id).begins_with("link:"))
-	# A RAPID LINK on the card: the chip is that colour.
-	assert_true(game.card.slot_in("anticipation", 0, 1))
-	assert_true(game.card.slot_in("auto_fire", 1, 1))
-	assert_eq(game.link_counts(), {"RAPID LINK": 1})
-	assert_eq(game.drop_link_chip(game.player.global_position + Vector2(-200, 0)), "RAPID LINK")
-	assert_eq(CardGame.link_chip_colour(&"link:RAPID LINK"), "cyan")
-	var before := game.card.boost("fire_rate")
-	game.take_link_chip("RAPID LINK")
-	assert_almost_eq(game.card.boost("fire_rate"), before + Tuning.card_link_chip_step, 0.0001, "+1% per seam")
-	assert_eq(game.link_chips, 1)
-	assert_eq(KitArt.frames("linkchip_cyan"), 2, "drawn in code, one per colour")
-	assert_not_null(KitArt.sprite("linkchip_mint", 1))
+	(elite.get(&"health") as Health).hp_ratio = 0.4
+	var first := -1
+	var gap := -1
+	for i in 400:
+		await wait_physics_frames(1)
+		if first < 0 and int(elite.get(&"rings")) == 1:
+			first = i
+		if int(elite.get(&"rings")) >= 2:
+			gap = i - first
+			break
+	assert_between(gap, 1, int(Tuning.card_elite_echo_s * 60.0) + 3, "a second ring right after the first, from one tell")
 
 
-# --- 2. Champion ------------------------------------------------------------------------------------
+func test_normal_reaches_the_bomb_and_the_stage_kinds() -> void:
+	await _boot(Difficulty.NORMAL)
+	assert_almost_eq(HeapFoe.tell_s(1.0), Tuning.heap_tell * Tuning.card_normal_pause, 0.0001, "stage 2 tells")
+	assert_almost_eq(KernelFoe.ktell(1.0), Tuning.kernel_tell * Tuning.card_normal_pause, 0.0001, "stage 3 tells")
+	var bomb := CardFoes.spawn("bomb", game.player.global_position + Vector2(40, 0))
+	for i in 30:
+		await wait_physics_frames(1)
+		if float(bomb.get(&"_fuse_left")) >= 0.0:
+			break
+	assert_almost_eq(float(bomb.get(&"_fuse_left")), Tuning.bomber_windup * Tuning.card_normal_pause, 0.05, "the bomb's fuse")
 
-func test_champion_pays_more_at_1_0_and_its_kill_crowns_the_player() -> void:
+
+func test_the_glitch_takes_the_stage_hp() -> void:
 	await _boot()
-	assert_true(game.card.slot_in("champion", 0, 0))
-	var c := game.card.module("champion")
-	assert_eq(int(c.call(&"bits_each")), 12)
-	assert_almost_eq(float(c.call(&"gun_chance")), 0.12, 0.0001)
-	c.state = CardModule.ONE
-	assert_eq(int(c.call(&"bits_each")), 18)
-	assert_almost_eq(float(c.call(&"gun_chance")), 0.24, 0.0001)
-	c.state = CardModule.OVERCLOCKED
-	assert_eq(int(c.call(&"bits_each")), 18)
-	assert_almost_eq(float(c.call(&"gun_chance")), 0.12, 0.0001, "overclocked: 12% each, was 5%")
-	# A bounty paid: CROWN RUSH, the widget's pop.
-	c.state = CardModule.ONE
-	c.call(&"_pay", game.player.global_position + Vector2(150, 0), game.current)
-	assert_almost_eq(game.crown_left(), Tuning.card_crown_rush_s, 0.05)
-	assert_almost_eq(game.crown_rush(), 0.2, 0.0001)
-	game.apply_boosts()
-	assert_almost_eq(float(game.player.get(&"boost_speed")), 1.2, 0.0001, "+20% move speed")
-	assert_eq(game.timed_buffs().filter(func(t: Array) -> bool: return String(t[0]) == "CROWN RUSH").size(), 1)
-	assert_true(game.tower.rewarding(0), "the widget pops its +bits")
-	await wait_process_frames(2)
-	assert_true((game.player.get_node(^"Kit") as KitActor).gold, "the player in gold")
-	RunState.game_time += Tuning.card_crown_rush_s + 0.1
-	assert_eq(game.crown_rush(), 0.0)
+	var a := CardFoes.spawn("glitch", game.player.global_position + Vector2(300, 0), 1)
+	var b := CardFoes.spawn("glitch", game.player.global_position + Vector2(-300, 0), 3)
+	await wait_physics_frames(2)
+	assert_almost_eq((b.get(&"health") as Health).max_hp(), (a.get(&"health") as Health).max_hp() * Tuning.card_s3_hp * CardFoes.common_hp(3) / CardFoes.common_hp(1), 0.001)
 
 
-func test_an_evolved_champion_always_drops_one_link_chip_a_room() -> void:
+# --- M102.2: the first two bosses ---------------------------------------------------------------
+
+func test_the_boss_hurts_where_its_legs_and_claws_are_drawn() -> void:
 	await _boot()
-	assert_true(game.card.slot_in("champion", 0, 2))
-	var c := game.card.module("champion")
-	c.set_meta(&"card_evolved", true)   # as Evolve's set_evolved leaves it
-	assert_true(c.evolved())
-	c.call(&"_pay", game.player.global_position + Vector2(150, 0), game.current)
-	c.call(&"_pay", game.player.global_position + Vector2(150, 40), game.current)
-	assert_eq(int(c.get(&"link_chips")), 1, "one a room")
+	RunState.invincible = false
+	var boss := CardFoes.spawn("boss", game.player.global_position + Vector2(400, 0), 1)
+	await wait_physics_frames(2)
+	var hp := Component.find(game.player, Health) as Health
+	var before := hp.hp()
+	boss.call(&"_touch", game.player, Vector2.LEFT)
+	assert_eq(hp.hp(), before, "far away: nothing")
+	game.player.global_position = (boss as Node2D).global_position + Vector2(-85, 0)   # beside the body, on a leg
+	boss.call(&"_touch", game.player, Vector2.LEFT)
+	assert_lt(hp.hp(), before, "the legs hurt (the old box stopped at 68 px)")
 
 
-# --- 3. Locked room ---------------------------------------------------------------------------------
-
-func test_locked_room_gives_a_gun_from_1_0_and_rare_or_better_overclocked() -> void:
+func test_the_boss_throws_a_ring_where_its_rush_ends() -> void:
 	await _boot()
-	assert_true(game.card.slot_in("locked_room", 0, 1))
-	var lr := game.card.module("locked_room")
-	assert_ne(String(lr.call(&"draw_gun")), "", "1.0: a gun by the stage's rarity")
-	lr.state = CardModule.OVERCLOCKED
+	var boss := CardFoes.spawn("boss", game.player.global_position + Vector2(300, 0), 1)
+	var seen := 0
+	for i in 900:
+		await wait_physics_frames(1)
+		if (boss.get(&"attacks_done") as Array).has(&"charge"):
+			seen = _enemy_shots()
+			break
+	assert_gte(seen, Tuning.card_boss_charge_burst, "bullets in the air the frame the rush ends")
+
+
+# --- M102.3: the dash, back at 0.8 s, longer and shown --------------------------------------------
+
+func test_the_dash_leaves_afterimages_and_stays_bright() -> void:
+	assert_eq(Tuning.dash_cooldown, 0.8, "owner 2026-12-09: the sweet spot")
+	assert_almost_eq(Tuning.dash_time, 0.2, 0.0001)
+	await _boot()
+	var kit := game.player.get_node(^"Kit") as KitActor
+	assert_eq((kit.get(&"_trail") as Array).size(), 0)
+	(game.player.get(&"dasher") as Dasher).use(Vector2.RIGHT, Vector2.RIGHT)
+	var most := 0
+	var dimmed := false
 	for i in 12:
-		var g := String(lr.call(&"draw_gun"))
-		assert_gte(CardGuns.tier(g), CardGuns.RARE, "overclocked: rare or better (%s)" % g)
-	assert_almost_eq(Tuning.card_cache_heart, 0.3, 0.0001, "the prototype's heart chance")
-
-
-# --- 4. Swarm ---------------------------------------------------------------------------------------
-
-func test_the_horde_is_marked_pays_once_and_pops_once() -> void:
-	await _boot()
-	assert_eq(ModSwarmScript().extra_for(4), 2, "x1.5")
-	var foe := CardFoes.spawn("beetle", game.player.global_position + Vector2(300, 0))
-	await wait_physics_frames(2)
-	assert_true(game.card.slot_in("swarm", 0, 1))
-	var sw := game.card.module("swarm")
-	await wait_physics_frames(2)
-	var kit := foe.get_node(^"Kit") as KitActor
-	assert_true(kit.horde, "the mint mark")
-	assert_almost_eq(kit.px, Tuning.card_swarm_px, 0.001, "drawn smaller")
-	var bits0 := int(sw.get(&"bonus_bits"))
-	sw.call(&"on_enemy_died", foe)
-	sw.call(&"on_enemy_died", foe)
-	assert_eq(int(sw.get(&"bonus_bits")) - bits0, Tuning.card_bits_per_kill, "a horde kill pays double, once")
-	assert_true(foe.has_meta(&"card_swarm_popped"))
-
-
-func ModSwarmScript() -> GDScript:
-	return load("res://card/modules/mod_swarm.gd")
-
-
-# --- 5. Timer ---------------------------------------------------------------------------------------
-
-func test_a_full_timer_streak_drops_a_link_chip_and_starts_again() -> void:
-	await _boot()
-	assert_true(game.card.slot_in("timer", 0, 1))
-	var t := game.card.module("timer")
-	t.set(&"streak", Tuning.card_timer_streak_max - 1)
-	t.set(&"running", true)
-	t.set(&"par", 20.0)
-	t.set(&"left", 5.0)
-	t.call(&"on_room_cleared", game.room())
-	assert_eq(int(t.get(&"link_chips")), 1)
-	assert_eq(int(t.get(&"streak")), 0, "the streak starts again")
-	assert_eq(int(t.get(&"last_pay")), Tuning.card_timer_bits * Tuning.card_timer_streak_max, "the x4 still paid")
-	await wait_physics_frames(2)
-	assert_eq(_chips().size(), 1)
-	# Overclocked: a clear under half the par also drops a heart.
-	t.state = CardModule.OVERCLOCKED
-	t.set(&"running", true)
-	t.set(&"left", 15.0)
-	t.call(&"on_room_cleared", game.room())
-	assert_eq(int(t.get(&"hearts")), 1)
-
-
-# --- 6. the widget's reward pop ---------------------------------------------------------------------
-
-func test_reward_fx_pops_on_the_widget_and_not_under_reduce_flashing() -> void:
-	await _boot()
-	assert_true(game.card.slot_in("timer", 2, 1))
-	game.reward_fx("timer", 6)
-	assert_true(game.tower.rewarding(2))
-	game.tower.time_shift += int(Tower.REWARD_RISE * 1000.0) + 10
-	await wait_process_frames(2)
-	assert_false(game.tower.rewarding(2))
-	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = true
-	game.reward_fx("timer", 6)
-	assert_false(game.tower.rewarding(2), "reduce_flashing: no pop")
+		await wait_physics_frames(1)
+		await get_tree().process_frame
+		most = maxi(most, (kit.get(&"_trail") as Array).size())
+		if (game.player.get(&"mover") as Mover).is_dashing() and game.player.modulate.a < 1.0:
+			dimmed = true
+	assert_gte(most, 2, "afterimages behind the dash")
+	assert_false(dimmed, "the player is not dimmed while it dashes")

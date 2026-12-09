@@ -30,10 +30,12 @@ func alive_threads() -> int:
 func _attack_step(delta: float, to_player: Vector2, distance: float) -> bool:
 	var dir := to_player / maxf(distance, 0.001)
 	var steer := dir.orthogonal() * 0.35
-	if distance < Tuning.heap_fork_keep - Tuning.TILE * 0.5:
-		steer = -dir
-	elif distance > Tuning.heap_fork_keep + Tuning.TILE:
-		steer = dir
+	# M107: it holds its ground while it sees the player in range (it came in to its keep before).
+	match EnemyCommon.keep(self, to_player, Tuning.heap_fork_keep - Tuning.TILE * 0.5, Tuning.shooter_range):
+		EnemyCommon.Keep.APPROACH:
+			steer = dir
+		EnemyCommon.Keep.BACK:
+			steer = -dir
 	mover.speed = Tuning.heap_fork_speed
 	mover.wish = (_steer_around_walls(steer.normalized(), Tuning.avoid_probe) + EnemyCommon.separation(self)).limit_length(1.0)
 	if _left >= 0.0:

@@ -84,3 +84,24 @@ Source: the owner watching a friend play (notes), plus that friend's `card_runs.
 - 684 bits left at the end of the normal win: late money has little to buy.
 - The in-game FEEDBACK form was not filled in (`feedback: null`).
 ```[cite: 3, 5]
+---
+
+## 2026-12-09: owner playtest, build M102.3
+
+1. **The mascot:** the owner preferred the windowed mascot (to clarify: which window).
+2. **The mascot's module offer gives no feedback:** the chip just pops after a clear. Why does it come, and how do other games do it? (Hades: a god shows up and offers a choice.)
+3. **Quick-draw boost:** prototype 3 s -> 2 s; 1.0 and OC 6 s -> 4 s.
+4. **Jammer (antenna) and other module cancellers:** they should not need to come close. They switch on when the player enters the room, with a short animation.
+5. **Enemies die too fast** most of the time.
+6. **Threat:** enemies feel more threatening than before. Stage 1 is right and should not be hard. Stage 2, 3 and later still feel easy and need to ramp up.
+7. **Bosses:** could be a little more aggressive.
+8. **(after M103) The trojan:** do not raise its HP, it already had plenty. Done in M103.1.
+9. **(after M103) Enemies sometimes flee:** the stuck detector sent walkers wandering off in the open. Fixed in M103.1.
+10. **Module offers:** original, not a classic choice of 3. The owner liked A (a carrier bug holds the stolen chip) + B (a bounty sets its state). Mockup: `.check/mockups/v19/carrier_bounty.html`.
+11. **Level-up:** a small nerf (a bit less damage, it is too strong) and no effect at rank 6. Done in M104.
+12. **Quick-draw:** a switch during the boost must not refresh it. Done in M104.
+13. **Module offers, after mockup v19 (correction: A + D, not A + B; no bounties):** the minimap's generic module icon on an offer room is good. The door must not show the chip's icon; the Anticipation module will. Instead of bounties, other modules interact with the carrier (for example, a carrier made champion by Champion drops its chip at 1.0). Locked room stops a carrier running away, and the player must always have time to kill it. The carrier's boost: per-tag behaviour, or simply a boosted carrier (fire rate, speed or health)? Which is clearer and more thematic? Yes to two carriers in one room later (you choose by which one you kill first).
+14. **Spawns:** enemies can spawn really close to the player. Enemies should already be going about their business in the room (as in Enter the Gungeon) and aggro after about 0.3-0.5 s. Proposal: M105.
+15. **Module offers, after mockup v20:** destroying (rejecting) the dropped chip takes 3-4 hits, not one (no misclicks). The pull request is only what happens to the chip a carrier drops. A boost per tag is simpler: confirmed. A reject pays bits only (no "another tag next"). Two carriers: you choose one; the second chip vanishes (never both). Built as M106 (first slice: the carrier, the drop, the reject; other modules' hooks and two carriers next).
+16. **(playing M106)** Stage 2 had 1 module and 2 upgrades: until stage 4, modules should outnumber upgrades. The boss's defeat should pop a random module (not the mascot throwing it). Anticipation should show the upgrade item, not the module with "+1" on it. "Other than that, pretty happy with the balancing and the new way to get modules." Built as M106.1.
+17. **(playing M106)** All enemies seem to be chasers, even the shooters: they should stay away and shoot, and run away when approached. Then: hold position matters most; the run only for the spy and the pointer. Built as M107.

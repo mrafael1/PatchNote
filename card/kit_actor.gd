@@ -12,6 +12,9 @@ const HURT_FLASH := 0.1     ## M92: the player's white hit frame
 const BLINK_STEP := 80      ## M92: msec per blink half while the hit's invulnerability runs
 const BLINK_DIM := 0.35     ## M92: the dim half's alpha (reduce_flashing: a steady CALM_DIM)
 const CALM_DIM := 0.6
+const TRAIL_STEP := 30      ## M102.3: msec between two afterimages of a dash
+const TRAIL_LIFE := 260     ## ...msec one stays, fading
+const TRAIL_ALPHA := 0.55   ## ...its alpha when it is left
 const FACING: Array[String] = ["worm", "trojan", "spy"]
 
 var look := "beetle"
@@ -53,6 +56,11 @@ var aim := Vector2.RIGHT
 var aim_locked := false
 var crown := false
 var horde := false          ## M102: a Swarm horde enemy: a small mint mark over its head
+## M106: a carrier: the chip it stole over its head ("upgrade": the upgrade chip), the sprite
+## outlined in the chip's tag colour, and motion lines behind it for a speed boost.
+var carry := ""
+var carry_tag := ""
+var carry_speed := false
 ## M75: the Flask's shield round the player (overclocked); a stunned enemy (the Grapple, 1.0):
 ## stars over its head.
 var shield := false
@@ -70,6 +78,9 @@ var _ring_tag := ""
 var _ring_at := -1000
 var _flash := 0.0
 var _hit := 0.0
+var _trail: Array[Dictionary] = []   ## M102.3: the dash's afterimages: {at (world), tex, t (msec)}
+var _trail_node: Node2D
+var _trail_at := -100000
 var _blink_from := -100000   ## M92: msec the last hit landed (the blink's clock)
 var _flip := false
 var _frame := 0
@@ -86,6 +97,15 @@ func _ready() -> void:
 		_shadow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_shadow.draw.connect(_draw_ground)
 		add_child(_shadow)
+	if mode == &"player":
+		# M102.3: the dash's afterimages, drawn in the world (they stay where they were left).
+		_trail_node = Node2D.new()
+		_trail_node.name = "Trail"
+		_trail_node.top_level = true
+		_trail_node.z_index = -1
+		_trail_node.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_trail_node.draw.connect(_draw_trail)
+		add_child(_trail_node)
 	EventBus.entity_damaged.connect(_on_damaged)
 
 
@@ -121,6 +141,7 @@ func _process(delta: float) -> void:
 	match mode:
 		&"player":
 			_player_frame(body, k)
+			_tick_trail(body)
 		&"enemy":
 			var worn: Variant = body.get(&"card_look")   # M71c: the boss changes its sprite at phase 2
 			if worn != null and String(worn) != "":
@@ -162,6 +183,33 @@ func _player_frame(body: Node2D, k: int) -> void:
 		_frame = KitArt.ANIM_PLAYER["run"][k % 4]
 	else:
 		_frame = KitArt.ANIM_PLAYER["idle"][(k >> 2) % 2]
+
+
+## M102.3: while the dash runs, the sprite as it is now is left behind every TRAIL_STEP msec and
+## fades over TRAIL_LIFE (a fade, no flash: the same under reduce_flashing). Looks only.
+func _tick_trail(body: Node2D) -> void:
+	var now := Time.get_ticks_msec()
+	var mover := Component.find(body, Mover) as Mover
+	if mover != null and float(mover.get(&"_dash_left")) > 0.0 and now - _trail_at >= TRAIL_STEP:
+		var tex := _tex()
+		if tex != null:
+			_trail_at = now
+			_trail.append({"at": global_position, "tex": tex, "t": now})
+	while not _trail.is_empty() and now - int(_trail[0]["t"]) > TRAIL_LIFE:
+		_trail.pop_front()
+	if _trail_node != null:
+		_trail_node.global_position = Vector2.ZERO
+		_trail_node.queue_redraw()
+
+
+func _draw_trail() -> void:
+	var now := Time.get_ticks_msec()
+	for g in _trail:
+		var tex: Texture2D = g["tex"]
+		var size := tex.get_size() * px
+		var at: Vector2 = (g["at"] as Vector2) + Vector2(-roundf(size.x / 2.0), ground - size.y + px)
+		var u := clampf(1.0 - float(now - int(g["t"])) / TRAIL_LIFE, 0.0, 1.0)
+		_trail_node.draw_texture_rect(tex, Rect2(at, size), false, Color(1, 1, 1, TRAIL_ALPHA * u))
 
 
 func _enemy_frame(body: Node2D, k: int) -> void:
@@ -228,6 +276,48 @@ func _tex() -> Texture2D:
 	return KitArt.tex(look, _frame, _flash > 0.0, _flip)
 
 
+## M106: the carrier's outline: its sprite's frame grown by 1 art px in the tag's colour (white for
+## an upgrade), drawn under the sprite; motion lines behind it for a speed boost.
+func _carry_col() -> Color:
+	if carry == "upgrade" or not KitCard.TAGS.has(carry_tag):
+		return Color.WHITE
+	return KitArt.ramp(String(KitCard.TAGS[carry_tag]))[3]
+
+
+func _draw_carry_outline(at: Vector2) -> void:
+	var name := look
+	var frame := _frame
+	var flip := _flip
+	var col := _carry_col()
+	var ot := KitArt.tex_of("carry|%s|%d|%d|%s" % [name, frame, int(flip), col.to_html()], func() -> KitBuf:
+		return KitArt.sprite(name, frame, false, flip).outlined(col))
+	var os := ot.get_size() * px
+	draw_texture_rect(ot, Rect2(at - Vector2(px, px), os), false)
+	if carry_speed:
+		var back := px * (4.0 if _flip else -4.0)
+		var x0 := (at.x + os.x - px) if _flip else at.x - px
+		for k in 2:
+			var y := at.y + os.y * (0.45 + 0.2 * k)
+			var w := px * (5.0 - k)
+			draw_rect(Rect2(Vector2(x0 + (0.0 if _flip else -w) + back * 0.25, y), Vector2(w, px)), col)
+
+
+## M106: the stolen chip over the carrier's head (above a crown), bobbing with the kit's clock.
+func _draw_carry_chip(at: Vector2, size: Vector2, crowned: bool) -> void:
+	var id := carry
+	var tag := carry_tag
+	var ct: Texture2D
+	if carry == "upgrade":
+		# M106.1 (owner): the upgrade is shown as what drops, the boss's core (not the "+1" chip).
+		ct = KitArt.tex_of("core|0", func() -> KitBuf: return KitMods.core_item(0).outlined(KitArt.ink()))
+	else:
+		ct = KitArt.tex_of("carry_chip|%s" % id, func() -> KitBuf: return KitCard.chip(id, tag, 0, -1).outlined(KitArt.ink()))
+	var s := 2.0   # world px per art px: smaller than the body's
+	var cs := ct.get_size() * s
+	var y := at.y - cs.y - px * (2 + (tick() >> 1) % 2) - (8.0 * PX if crowned else 0.0)
+	draw_texture_rect(ct, Rect2(Vector2(-roundf(cs.x / 2.0), y), cs), false)
+
+
 func _draw() -> void:
 	var tex := _tex()
 	if tex == null:
@@ -265,6 +355,8 @@ func _draw() -> void:
 	var armed := mode == &"player" and gun != ""
 	if armed and KitGuns.behind(gun_index()):
 		_draw_gun()
+	if carry != "" and mode == &"enemy" and glitch <= 0.0:
+		_draw_carry_outline(at)
 	if glitch > 0.0:
 		_draw_torn(tex, at)
 	else:
@@ -284,6 +376,8 @@ func _draw() -> void:
 		var ct := KitArt.tex("crown", 0)
 		var cs := ct.get_size() * PX
 		draw_texture_rect(ct, Rect2(Vector2(-roundf(cs.x / 2.0), at.y - cs.y - PX * (1 + (tick() >> 1) % 2)), cs), false)
+	if carry != "" and mode == &"enemy":
+		_draw_carry_chip(at, size, crown)
 	if stunned:
 		var st := KitArt.tex_of("stun_stars", func() -> KitBuf: return KitMods2.stun_stars())
 		var ss := st.get_size() * PX

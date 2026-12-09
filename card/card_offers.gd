@@ -31,6 +31,22 @@ var made: Array[String] = [] ## every module offered, in order
 var debug_at := 0            ## the F1 aid's place in the list
 var upgraded := {}           ## M85: stage number -> true once that stage offered an upgrade
 var upgrades_offered := 0    ## M85: upgrade chips offered this run (tests)
+var mods_on := {}            ## M106.1: stage number -> modules offered on it
+var ups_on := {}             ## M106.1: stage number -> upgrades offered on it
+
+
+## M106 (owner 2026-12-09: no chip that just pops after a clear): offers ride on a CARRIER. The
+## stage's fight rooms (StageRoom.NORMAL with enemies), sorted by depth then index, take an offer
+## at Tuning.card_offer_first then every card_offer_every (the old clear count's rhythm, now known
+## ahead: the minimap shows them). No stream.
+static func mark(stage: Stage) -> void:
+	var rooms: Array[StageRoom] = []
+	for r in stage.rooms:
+		if r.kind == StageRoom.NORMAL and not r.spawns.is_empty():
+			rooms.append(r)
+	rooms.sort_custom(func(a: StageRoom, b: StageRoom) -> bool: return a.depth < b.depth or (a.depth == b.depth and a.index < b.index))
+	for i in rooms.size():
+		rooms[i].offer = due(i + 1)
 
 
 ## M85: true if an offer is an UPGRADE chip (no module).
@@ -64,9 +80,14 @@ func make(card: GameCard, hits: int, seconds: float, rng: RandomNumberGenerator,
 	var untested := rng.randf() < 0.4
 	if stage_no >= UPGRADE_FROM:
 		var up_roll := rng.randf()   # M85: drawn whatever the card holds (in step)
-		if not card.upgradable().is_empty() and (not upgraded.has(stage_no) or up_roll < Tuning.card_upgrade_offer_chance):
+		# M106.1 (owner playtest 2026-12-09: "stage 2 had 1 module & 2 upgrades"): before
+		# Tuning.card_mods_lead_until, an upgrade comes only if the stage's modules still outnumber its
+		# upgrades after it (so the first two offers of a stage are modules).
+		var lead := stage_no < Tuning.card_mods_lead_until and int(ups_on.get(stage_no, 0)) + 1 >= int(mods_on.get(stage_no, 0))
+		if not lead and not card.upgradable().is_empty() and (not upgraded.has(stage_no) or up_roll < Tuning.card_upgrade_offer_chance):
 			upgraded[stage_no] = true
 			upgrades_offered += 1
+			ups_on[stage_no] = int(ups_on.get(stage_no, 0)) + 1
 			return {"id": UPGRADE, "flavour": UPGRADE, "line": UPGRADE_LINE}
 	if cands.is_empty():
 		return {}
@@ -86,6 +107,7 @@ func make(card: GameCard, hits: int, seconds: float, rng: RandomNumberGenerator,
 		flavour = "reactive"
 		line = REACT_SLOW
 	made.append(id)
+	mods_on[stage_no] = int(mods_on.get(stage_no, 0)) + 1
 	return {"id": id, "flavour": flavour, "line": line}
 
 

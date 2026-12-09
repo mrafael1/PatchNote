@@ -302,6 +302,7 @@ func test_the_packet_smg_retransmits_at_rank_6() -> void:
 	await _boot()
 	_lo().rank_cap = 6
 	_hand(["packet_smg"], [6])
+	CardGuns._keep_six(_lo().current(), "packet_smg")   # M104: only a fusion keeps a rank-6 mechanic
 	await _hold_fire(6)
 	assert_gt(fired.size(), 0)
 	var has := false
@@ -346,6 +347,7 @@ func test_a_short_charge_hits_softer_and_rank_6_overflows() -> void:
 	fired.clear()
 	_lo().rank_cap = 6
 	_hand(["overflow_rail"], [6])
+	CardGuns._keep_six(_lo().current(), "overflow_rail")   # M104
 	await wait_physics_frames(30)
 	Input.action_press(&"shoot")
 	await wait_physics_frames(60)
@@ -371,6 +373,7 @@ func test_the_firewall_at_rank_6_is_a_wall_for_enemy_shots() -> void:
 	await _boot()
 	_lo().rank_cap = 6
 	_hand(["firewall"], [6])
+	CardGuns._keep_six(_lo().current(), "firewall")   # M104
 	var at := StageRoom.middle() + Vector2(200, 0)
 	assert_true(game.gun_fx.add_fire(at))
 	assert_gt(float(game.gun_fx.tiles[0]["wall"]), 0.0)

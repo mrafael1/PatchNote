@@ -25,6 +25,11 @@ func can_fire() -> bool:
 	return _ready_in <= 0.0
 
 
+## M102.1: no shot for at least `seconds` from now (an enemy's first-shot delay).
+func hold(seconds: float) -> void:
+	_ready_in = maxf(_ready_in, seconds)
+
+
 ## Returns the projectile, or null if on cooldown or at the projectile cap. auto marks
 ## a shot the weapon fired by itself (auto_attack).
 func try_fire(dir: Vector2, auto := false) -> Node:

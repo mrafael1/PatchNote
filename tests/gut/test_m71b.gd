@@ -255,7 +255,7 @@ func test_gold_enemies_reel_and_eject() -> void:
 	await wait_physics_frames(3)
 	assert_true(e.has_meta(&"card_gold"))
 	assert_true((e.get_node(^"Kit") as KitActor).gold, "it looks gold")
-	assert_almost_eq((Component.find(e, Health) as Health).base_max_hp, Tuning.chaser_hp * Tuning.card_gold_hp, 0.01)
+	assert_almost_eq((Component.find(e, Health) as Health).base_max_hp, Tuning.chaser_hp * Tuning.card_gold_hp * CardFoes.common_hp(1), 0.01)   # M103: the stage ramp
 	var bits := game.bits
 	var want := 0
 	var sevens := 0
@@ -398,7 +398,10 @@ func test_offer_only_after_a_clear_take_and_decline() -> void:
 	await _kill_all()
 	await wait_physics_frames(4)
 	assert_true(game.room().cleared)
-	assert_false(game.offer.is_empty(), "the first cleared room brings an offer")
+	# M106: a clear pops no chip (a carrier brings it); the mascot's offer path is still tested.
+	assert_true(game.offer.is_empty(), "M106: no chip after a clear")
+	game._show_offer(game.offers.debug_next(game.card))
+	assert_false(game.offer.is_empty())
 	assert_false(game.perch.away, "M74f: the mascot stays on its ledge")
 	assert_eq(game.perch.line, String(game.offer.get("line", game.perch.line)), "and says the offer's line from there")
 	var id := String(game.offer["id"])
@@ -512,6 +515,12 @@ func test_a_shot_at_the_drawn_body_always_hits() -> void:
 					var foe := CardFoes.spawn(id, c) as Node2D
 					foe.set_physics_process(false)
 					await wait_physics_frames(2)
+					# M107: a spy's first frame may already set a move (it comes in without sight): stand it still.
+					var mv: Variant = foe.get(&"mover")
+					if mv is Mover:
+						(mv as Mover).wish = Vector2.ZERO
+						(mv as Mover).process_mode = Node.PROCESS_MODE_DISABLED
+						(foe as CharacterBody2D).velocity = Vector2.ZERO
 					var box := (foe.get_node(^"Kit") as KitActor).body_rect()
 					box.position += foe.global_position
 					var hp := Component.find(foe, Health) as Health

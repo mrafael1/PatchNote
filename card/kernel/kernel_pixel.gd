@@ -19,7 +19,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	super()
-	health.base_max_hp = Tuning.kernel_kpixel_hp
+	health.base_max_hp = Tuning.kernel_kpixel_hp * hp_mult   # M103: the stage ramp
 	health.hp_ratio = 1.0
 	health.died.connect(func(_info: DamageInfo) -> void: _back())
 
