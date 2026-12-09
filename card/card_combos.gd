@@ -138,16 +138,17 @@ const EDGES := {
 
 
 ## M95.1: the readout of link `name` with `n` seams of its colour: the amounts add up
-## ("+15% FIRE RATE" twice: "+30% FIRE RATE"). "" for an unknown tag.
-static func stacked_readout(name: String, n: int) -> String:
+## ("+15% FIRE RATE" twice: "+30% FIRE RATE"). "" for an unknown tag. `extra`: what the armory's
+## LINK BOOST added to each seam (GameCard.link_extra).
+static func stacked_readout(name: String, n: int, extra := 0.0) -> String:
 	var row := boost_row(name)
 	if row.size() < 5:
 		return ""
 	var base := String(row[4])
 	var cut := base.find("%")
-	if n <= 1 or cut < 1:
+	if cut < 1 or (n <= 1 and extra <= 0.0):
 		return base
-	return "%s%d%s" % [base[0], roundi(float(row[3]) * n * 100.0), base.substr(cut)]
+	return "%s%d%s" % [base[0], roundi((float(row[3]) + extra) * maxi(n, 1) * 100.0), base.substr(cut)]
 
 
 ## M95: module `id`'s teeth colours, [top, bottom] ("" for an unknown module: no teeth).

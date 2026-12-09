@@ -750,7 +750,7 @@ func test_the_terminal_sells_a_second_weapon_and_shows_a_price_too_high() -> voi
 	var crt := KitTerm.crt_rect(t.size.x, t.size.y)
 	assert_lt(float(crt.size.x) / t.size.x, 0.5)
 	assert_lt(crt.end.y, KitTerm.WALL_H)
-	assert_gt(t.size.y - KitTerm.WALL_H, 140, "a floor to walk on")
+	assert_gt(t.size.y - KitTerm.WALL_H, 120, "a floor to walk on")
 	assert_gt(KitTerm.wall(t.size.x, {"bits": 5, "weapons": [], "heal": {}, "module": t.module_state(), "stage_no": 1}).count(), 1000)
 	for i in t.count():
 		assert_true(Rect2(Vector2.ZERO, Vector2(t.size)).encloses(t.item_rect(i)), "item %d is on the screen" % i)

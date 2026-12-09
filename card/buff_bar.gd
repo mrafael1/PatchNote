@@ -16,6 +16,7 @@ const FLASH_MS := 150
 
 ## [{kind: "secret" | "snap" | "timed", name, readout, src, life, left}] (life 0: permanent).
 var chips: Array = []
+var extras := {}             ## the armory's LINK BOOST per snap tag (GameCard.link_extra): the readouts count it
 var mouse := Vector2.INF
 var _flash_at := -100000
 var _last := -1
@@ -54,6 +55,8 @@ func add(kind: String, name: String, readout: String, src: String, seconds := 0.
 			c["left"] = seconds
 			c["life"] = seconds
 			return
+	if kind == "snap" and float(extras.get(name, 0.0)) > 0.0:
+		readout = CardCombos.stacked_readout(name, 1, float(extras[name]))
 	chips.append({"kind": kind, "name": name, "readout": readout, "src": src, "life": seconds, "left": seconds})
 	_flash_at = Time.get_ticks_msec()
 	landed.emit(kind, src)
@@ -89,6 +92,16 @@ func sync_timed(list: Array) -> void:
 			drop(String(c["name"]))
 
 
+## The armory's LINK BOOST raised snap `name`: its chip's readout follows.
+func refresh(name: String) -> void:
+	for c: Dictionary in chips:
+		if String(c["kind"]) == "snap" and String(c["name"]) == name:
+			var text := CardCombos.stacked_readout(name, int(c.get("n", 1)), float(extras.get(name, 0.0)))
+			if text != "":
+				c["readout"] = text
+	queue_redraw()
+
+
 ## M95.1 (owner 2026-12-08): how many seams each snap's link holds now, {tag: count}: a chip with
 ## two or three wears an x2 / x3 badge and its readout is the total (+30% for two +15% seams).
 func sync_counts(counts: Dictionary) -> void:
@@ -98,7 +111,7 @@ func sync_counts(counts: Dictionary) -> void:
 		var n := maxi(1, int(counts.get(String(c["name"]), 1)))
 		if n != int(c.get("n", 1)):
 			c["n"] = n
-			var text := CardCombos.stacked_readout(String(c["name"]), n)
+			var text := CardCombos.stacked_readout(String(c["name"]), n, float(extras.get(String(c["name"]), 0.0)))
 			if text != "":
 				c["readout"] = text
 			queue_redraw()

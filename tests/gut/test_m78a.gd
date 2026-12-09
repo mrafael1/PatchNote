@@ -566,7 +566,9 @@ func test_the_armory_socket_and_the_swap_share_the_drag() -> void:
 	_at("booster", 1, CardModule.ONE)
 	await _settle()
 	assert_true(game.can_rearrange())
-	# A drop on another bay is the swap's: the armory's chip drag is called off.
+	# A drop on another bay is the swap's: the armory's chip drag is called off. (The socket is in
+	# the serpent's Rewire overlay: the armory's drag starts only while it is open.)
+	assert_true(game.terminal.open_rewire())
 	_mouse(_bay_ui(0))
 	assert_true(game.terminal.drag_active(), "the armory's drag starts from the same press")
 	assert_false(game.held.is_empty())

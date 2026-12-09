@@ -38,6 +38,7 @@ const DEEP := Color(0.027, 0.149, 0.18)         ## the board's deepest green (#0
 const BOARD_SPECK := Color(0.047, 0.29, 0.286)  ## #0c4a49
 const BAY_DOT := Color(0.051, 0.125, 0.322)     ## #0d2052
 const CASE_LO := Color(0.141, 0.047, 0.125)     ## #240c20
+const SLOT_DARK := Color(0.0511, 0.0943, 0.1178)  ## #0d181e: the armory's PASSIVES slots' screens
 
 ## Sprite name -> frame count. Enemies: frames 0, 1 move, 2 the attack tell.
 const FRAMES := {

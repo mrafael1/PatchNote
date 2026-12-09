@@ -853,7 +853,7 @@ func test_the_terminal_rows_and_the_two_weapons_from_one_draw() -> void:
 	assert_eq(int(t.rows()[0]["price"]), CardTerminal.gun_price(first))
 	assert_eq(int(t.rows()[3]["price"]), -1, "nothing to upgrade on an empty card")
 	assert_eq(Tuning.card_term_up_random_price, 100)
-	assert_eq(Tuning.card_term_up_pick_price, 250)
+	assert_eq(Tuning.card_term_up_pick_price, 150)   # owner 2026-12-08: 250 -> 150
 	assert_eq(t.module_state()["price"], Tuning.card_term_module_price)
 
 
