@@ -24,6 +24,7 @@ var step := 0                ## the next cut of the string: 0, 1, 2 (2: the fini
 var shown := 0               ## cuts made of the string running now (0: at rest): the card's and the widget's cells
 var swings := 0
 var cuts := 0                ## enemies a swing cut
+var _shoved := {}             ## M108.2: enemy -> [direction, px left, seconds left]: a cut's slide back
 var crates_cut := 0           ## M108.1: crates the blade broke
 var dash_cuts := 0           ## enemies the lethal dash cut
 var waves := 0
@@ -204,6 +205,7 @@ func swing(dir: Vector2) -> int:
 		if EnemyCommon.ray_hits_world(game.player, from, foe.global_position):
 			continue
 		game.cut_fx(foe.global_position)   # M108.1: a cut shows on what it hit, as a shot's spark does
+		game.cut_mark_fx(foe, dir, n == 1)   # M108.2: the enemy jolts, a cut mark crosses it
 		_cut(foe, dmg, from, dir * Tuning.card_katana_knockback * (1.6 if wide else 1.0), false)
 		hit += 1
 	if hit > 0 and wide:
@@ -252,7 +254,27 @@ func _cut(foe: Node2D, dmg: float, from: Vector2, push: Vector2, through: bool) 
 	var mover := Component.find(foe, Mover) as Mover
 	if mover != null and push != Vector2.ZERO and foe.get(&"card_boss") != true:
 		mover.knockback(push)
+		# M108.2 (owner: "backing on hit a bit"): the impulse alone is eaten by the enemy's own walk.
+		var far := Tuning.card_katana_shove * push.length() / maxf(1.0, Tuning.card_katana_knockback)
+		_shoved[foe] = [push.normalized(), far, Tuning.card_katana_shove_s]
 	return false
+
+
+## The cut enemies slide back (a wall ahead stops one). Runs with the module's tick.
+func _tick_shoves(delta: float) -> void:
+	for foe: Variant in _shoved.keys():   # untyped: an enemy can be freed (killed) meanwhile
+		if not is_instance_valid(foe) or not (foe is Node2D):
+			_shoved.erase(foe)
+			continue
+		var row: Array = _shoved[foe]
+		var dt := minf(delta, float(row[2]))
+		var step: Vector2 = (row[0] as Vector2) * float(row[1]) / maxf(0.02, Tuning.card_katana_shove_s) * dt
+		var at: Vector2 = (foe as Node2D).global_position
+		if not EnemyCommon.ray_hits_world(foe, at, at + step + (row[0] as Vector2) * Tuning.TILE * 0.4):
+			(foe as Node2D).global_position = at + step
+		row[2] = float(row[2]) - delta
+		if float(row[2]) <= 0.0:
+			_shoved.erase(foe)
 
 
 ## M108.1 (owner playtest: "katana does not destroy crate"): the blade breaks the Crates module's
@@ -321,7 +343,8 @@ func _tele_count() -> int:
 	return int(t.get(&"used")) if t != null else 0
 
 
-func tick(_delta: float) -> void:
+func tick(delta: float) -> void:
+	_tick_shoves(delta)
 	if blade == null or not is_instance_valid(game.player):
 		return
 	var body := game.player

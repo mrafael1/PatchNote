@@ -101,10 +101,10 @@ const HELD := {
 		".dd........."], "grip": Vector2i(2, 3), "tip": Vector2i(12, 1), "a": "magenta", "b": "lime"},
 	# M108: the Katana module's blade (a: the grip's wrap, b: the guard). Its big drawing is this at 2x.
 	"katana": {"rows": [
-		".....b..........",
-		"aAaAabWWWWWWWWWW",
-		"aaaaabwwwwwwwww.",
-		".....b.........."], "grip": Vector2i(2, 1), "tip": Vector2i(16, 1), "a": "red", "b": "gold"},
+		".....b...............",
+		"aAaAabWWWWWWWWWWWWWWW",
+		"aaaaabwwwwwwwwwwwwww.",
+		".....b..............."], "grip": Vector2i(2, 1), "tip": Vector2i(21, 1), "a": "red", "b": "gold"},
 	"other": {"rows": [
 		"..WWWWWWWWW",
 		"WWWwwwwwwwW",
@@ -187,6 +187,12 @@ const BIG := {
 static var _held := {}
 ## M77: the guns whose big drawing is their held one at 2x.
 const BIG2X: Array[String] = ["bit_gun", "firewall", "glitch_gun", "katana", "overflow_rail", "packet_smg", "ram_launcher", "tesla_gun"]
+## M108.2: the blade in hand grew longer than a weapon card is wide: the card keeps this shorter one.
+const CARD_ROWS := {"katana": [
+	".....b..........",
+	"aAaAabWWWWWWWWWW",
+	"aaaaabwwwwwwwww.",
+	".....b.........."]}
 ## M77 (the Evolve module): "<id>@evo" is gun <id> evolved: the same shape in its accent's
 ## colours (body tinted, the accent turned magenta) with a spark on the barrel (EVO_SPARK).
 const EVO := "@evo"
@@ -233,7 +239,7 @@ static func big_rows(weapon_id: String) -> Array:
 	var base := _base(weapon_id)
 	if base in BIG2X:
 		var out: Array = []
-		for r: String in (HELD[base] as Dictionary)["rows"]:
+		for r: String in (CARD_ROWS[base] if CARD_ROWS.has(base) else (HELD[base] as Dictionary)["rows"]):
 			var wide := ""
 			for ch in r:
 				wide += ch + ch

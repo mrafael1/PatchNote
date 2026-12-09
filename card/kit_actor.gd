@@ -50,8 +50,13 @@ var bar := false
 ## M71c.1: the weapon in hand, drawn apart from the body (KitGuns): its id ("" none), the exact
 ## aim (the art snaps to 16 directions; the shot does not), the recoil of the last shot.
 const KICK_TIME := 0.09
-const SWING_TIME := 0.12    ## M108.1: the Katana's blade sweeps its cone in this long...
-const SWING_HOLD := 0.2     ## ...and rests on the cut's end until this long after the swing began
+const SWING_TIME := 0.11    ## M108.1: the Katana's blade sweeps its cone in this long...
+const SWING_HOLD := 0.3     ## ...then comes back to the aim until this long after the swing began (M108.2)
+const SWING_OVER := 1.15    ## M108.2: the sweep starts and ends this far past the cone's edges
+const SWING_THRUST := 2.0   ## ...and the hand goes this many art px forward at its middle
+const JOLT_TIME := 0.16     ## M108.2: a cut enemy's sprite is knocked this long...
+const JOLT_PX := 3.0        ## ...this many art px along the cut, easing back
+const CUT_FLASH := 0.14     ## ...and its white hit frame lasts this long
 var gun := ""
 var aim := Vector2.RIGHT
 ## M73: Auto-fire holds the aim (the body faces the gun's target, not the mouse); a champion
@@ -71,6 +76,8 @@ var stunned := false
 ## M77d: a Swarm extra fighting for the player (Swarm evolved): a lime ring at its feet.
 var ally := false
 var _kick_at := -100000
+var _jolt_t := 100.0
+var _jolt_dir := Vector2.ZERO
 var _swing_t := 100.0       ## seconds since the swing began (frame time, as the cut's effect plays)
 var _swing_dir := Vector2.RIGHT
 var _swing_half := 0.0      ## half the swept cone, radians, signed (the way the blade travels)
@@ -137,6 +144,7 @@ func _process(delta: float) -> void:
 	_flash = maxf(0.0, _flash - delta)
 	_hit = maxf(0.0, _hit - delta)
 	_swing_t += delta
+	_jolt_t += delta
 	var body := get_parent() as Node2D
 	if body == null:
 		return
@@ -164,7 +172,7 @@ func _process(delta: float) -> void:
 	var key := "%s|%d|%d|%d|%d|%d" % [look, _frame, int(_flash > 0.0), int(_flip), int(_dash_ready() * 44.0), int(gold) + 2 * int(ghost) + 4 * int(horde)]
 	if mode == &"enemy" and body.get(&"kit_badge") != null:
 		key += "|" + String(body.get(&"kit_badge"))   # M79a: a badge over its head
-	if key != _key or mode == &"player" or glitch > 0.0 or bar or look == "keycard" or look == KitStage.STAGE_KEY:
+	if key != _key or mode == &"player" or glitch > 0.0 or _jolt_t < JOLT_TIME + 0.05 or bar or look == "keycard" or look == KitStage.STAGE_KEY:
 		_key = key
 		queue_redraw()
 		if _shadow != null:
@@ -361,7 +369,7 @@ func _draw() -> void:
 			return
 		draw_texture_rect(tex, Rect2(-size / 2.0, size), false)
 		return
-	var at := Vector2(-roundf(size.x / 2.0), ground - size.y + px - lift * px)
+	var at := Vector2(-roundf(size.x / 2.0), ground - size.y + px - lift * px) + _jolt()
 	var armed := mode == &"player" and gun != ""
 	if armed and KitGuns.behind(gun_index()):
 		_draw_gun()
@@ -461,12 +469,44 @@ func swing(dir: Vector2, span_deg: float, flip: bool) -> void:
 	queue_redraw()
 
 
+## M108.2: the blade cut this enemy along `dir`: its sprite jolts that way and eases back, and its
+## white hit frame lasts a little longer than a shot's (no white frame under reduce_flashing).
+func cut_hit(dir: Vector2) -> void:
+	_jolt_t = 0.0
+	_jolt_dir = dir.normalized()
+	if not SaveGame.reduce_flashing():
+		_flash = maxf(_flash, CUT_FLASH)
+	queue_redraw()
+
+
+func _jolt() -> Vector2:
+	if _jolt_t >= JOLT_TIME:
+		return Vector2.ZERO
+	var u := 1.0 - _jolt_t / JOLT_TIME
+	return (_jolt_dir * JOLT_PX * u * u).round() * px
+
+
+## True while a cut's sweep or its way back plays.
+func swinging() -> bool:
+	return _swing_t < SWING_HOLD
+
+
+## The blade's angle `t` seconds into a swing (M108.2): from past one edge of the cone to past the
+## other (fast, easing out), then back to the aim (easing both ways).
+func swing_angle(t: float) -> float:
+	var base := _swing_dir.angle()
+	if t < SWING_TIME:
+		var u := 1.0 - t / SWING_TIME
+		return base + lerpf(-_swing_half, _swing_half, 1.0 - u * u * u) * SWING_OVER
+	var back := smoothstep(0.0, 1.0, (t - SWING_TIME) / (SWING_HOLD - SWING_TIME))
+	return lerp_angle(base + _swing_half * SWING_OVER, aim.angle(), back)
+
+
 ## Where the held weapon points as drawn: the aim, or the swing's sweep while a cut plays.
 func hold_dir() -> Vector2:
-	if _swing_t >= SWING_HOLD:
+	if not swinging():
 		return aim
-	var t := clampf(_swing_t / SWING_TIME, 0.0, 1.0)
-	return _swing_dir.rotated(lerpf(-_swing_half, _swing_half, 1.0 - (1.0 - t) * (1.0 - t)))
+	return Vector2.from_angle(swing_angle(_swing_t))
 
 
 ## The direction the gun is drawn in (0..15, KitGuns.dir_index).
@@ -499,8 +539,28 @@ func gun_at() -> Vector2:
 
 
 func _draw_gun() -> void:
+	if swinging():
+		_draw_swing()
+		return
 	var tex := KitGuns.held_tex(gun, gun_index())
 	draw_texture_rect(tex, Rect2(gun_at(), tex.get_size() * px), false)
+
+
+## M108.2: the blade mid-cut: the weapon's level drawing turned freely about the hand (the 16 held
+## directions step too coarsely for a 0.1 s sweep), the hand a little forward at the sweep's middle,
+## and two fainter blades where it just was (the smear; none under reduce_flashing).
+func _draw_swing() -> void:
+	var h := KitGuns.held(gun, 0)
+	var tex := KitGuns.held_tex(gun, 0)
+	var grip := Vector2(h["grip"] as Vector2i) * px
+	var steps: Array = [[0.0, 1.0]] if SaveGame.reduce_flashing() or _swing_t >= SWING_TIME else [[0.036, 0.22], [0.018, 0.45], [0.0, 1.0]]
+	for row: Array in steps:
+		var t := maxf(0.0, _swing_t - float(row[0]))
+		var a := swing_angle(t)
+		var out := KitGuns.HAND + SWING_THRUST * sin(clampf(t / SWING_TIME, 0.0, 1.0) * PI)
+		draw_set_transform((Vector2.from_angle(a) * out).round() * px, a, Vector2.ONE)
+		draw_texture_rect(tex, Rect2(-grip, tex.get_size() * px), false, Color(1, 1, 1, float(row[1])))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## M71c: the sprite torn (the boss's glitch): strips of it slide sideways by whole art pixels,

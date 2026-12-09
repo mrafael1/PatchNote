@@ -685,3 +685,27 @@ func test_a_swing_breaks_a_crate_in_its_cone() -> void:
 	k.call(&"swing", Vector2.RIGHT)
 	assert_eq(int(k.get(&"crates_cut")), 1, "a swing at it breaks it")
 	assert_eq((crates.call(&"standing") as Array).size(), 0, "no crate stands")
+
+
+## M108.2 (owner: "backing on hit a bit & hit animation"): a cut enemy slides back along the cut
+## and its sprite jolts. Fails on M108.1 (the impulse alone never moved a walking enemy; no jolt).
+func test_a_cut_enemy_slides_back_and_jolts() -> void:
+	await _boot()
+	_slot("katana", 0)
+	await wait_physics_frames(2)
+	var k: RefCounted = game.card.module("katana")
+	var foe := await _foe(Vector2(40, 0))
+	foe.process_mode = Node.PROCESS_MODE_DISABLED   # it does not walk: only the shove moves it
+	var x0 := foe.global_position.x
+	k.call(&"swing", Vector2.RIGHT)
+	var kit := foe.get_node_or_null(^"Kit") as KitActor
+	if kit != null:
+		assert_gt(kit._jolt().x, 0.0, "the sprite jolts along the cut")
+	for i in 12:
+		k.call(&"tick", DT)
+	assert_almost_eq(foe.global_position.x - x0, Tuning.card_katana_shove, 2.0, "it slid back the shove's length")
+
+
+func test_the_blade_is_longer_than_a_gun_and_reaches_past_two_tiles() -> void:
+	assert_gt(KitGuns.reach("katana"), KitGuns.reach("shotgun"), "the blade outreaches the longest plain gun")
+	assert_gt(Tuning.card_katana_reach, 2.0 * Tuning.TILE)

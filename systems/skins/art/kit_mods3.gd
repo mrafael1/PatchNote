@@ -292,6 +292,22 @@ static func strike_line(n: int, f: int) -> KitBuf:
 
 
 ## The sword wave (a shot's look, KitGuns.shot "wave"): a crescent flying right, frame `f` of 2.
+## M108.2: the mark a cut leaves across an enemy for a moment: a thin line along x, 25 art px,
+## tapered; f 0 white and full, 1 bone, 2 shorter, 3 broken.
+static func cut_mark(f: int) -> KitBuf:
+	var b := KitBuf.new(27, 5)
+	var ramp := KitArt.ramp("bone")
+	var half: int = [12, 12, 9, 7][f]
+	for i in range(-half, half + 1):
+		if f == 3 and i % 2 == 0:
+			continue
+		var col: Color = Color.WHITE if f == 0 else ramp[4 if f == 1 else 3]
+		b.put(13 + i, 2, col)
+		if f <= 1 and absi(i) < half - 4:
+			b.put(13 + i, 1 if i < 0 else 3, col)
+	return b.outlined(KitArt.ink()) if f <= 1 else b
+
+
 static func wave_shot(f: int) -> KitBuf:
 	var b := KitBuf.new(8, 17)
 	var cy := KitArt.ramp("cyan")
