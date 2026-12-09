@@ -847,6 +847,30 @@ func test_the_drag_swap_is_heard() -> void:
 	assert_eq(game.card.ids(), ["booster", "slow_motion", "", ""] as Array[String])
 
 
+func test_the_katana_and_the_parry_are_heard() -> void:
+	# M108: a cut, the wave it throws (overclocked), the stance, a parry, ONE CUT's strike.
+	await _boot()
+	RunState.invincible = true
+	await _kill_all()
+	game.card.slot_in("katana", 0, CardModule.OVERCLOCKED)
+	game.card.slot_in("parry", 1)
+	game.card.module("katana").call(&"swing", Vector2.RIGHT)
+	await _frames(3)
+	assert_eq(_n(&"blade_swing"), 1)
+	assert_eq(_n(&"blade_wave"), 1)
+	var foe := CardFoes.spawn("trojan", game.player.global_position + Vector2(140, 0)) as Node2D
+	await _frames(2)
+	foe.process_mode = Node.PROCESS_MODE_DISABLED
+	RunState.spawn(Shooter.PROJECTILE, game.player.global_position + Vector2(30, 0), {&"kind": &"enemy_projectile", &"faction": &"enemy",
+		&"velocity": Vector2(-30, 0), &"damage": 1.0, &"origin": foe.global_position})
+	await _frames(2)
+	game.card.module("parry").set(&"pressed", true)
+	await _frames(3)
+	assert_eq(_n(&"parry_stance"), 1)
+	assert_eq(_n(&"parry_hit"), 1)
+	assert_eq(_n(&"blade_strike"), 1)
+
+
 func test_zz_every_key_was_reached_by_a_moment() -> void:
 	var missing: Array[String] = []
 	for key: StringName in SoundKit.CARD:

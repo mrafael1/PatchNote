@@ -72,8 +72,8 @@ func test_one_colour_an_edge_one_partner_bottom_only() -> void:
 	assert_eq(CardCombos.LINKS.size(), 5)
 	for row: Array in CardCombos.LINKS:
 		var col := String(row[5])
-		assert_between(int(tops.get(col, 0)), 3, 6, "%s on top edges" % col)
-		assert_between(int(bottoms.get(col, 0)), 3, 6, "%s on bottom edges" % col)
+		assert_between(int(tops.get(col, 0)), 3, 7, "%s on top edges" % col)   # M108: Katana red / violet, Parry violet / cyan (owner 2026-12-09)
+		assert_between(int(bottoms.get(col, 0)), 3, 7, "%s on bottom edges" % col)
 		assert_eq(KitStates.colour(String((row[1] as Array)[0]), ""), col, "%s: its strip's module is that colour" % String(row[0]))
 		assert_eq(CardCombos.boost_row(String(row[0])), row)
 	# M94.1 / M94.4: the rack's big teeth: the palette's own steps, one down at rest, the whole ramp
@@ -147,7 +147,7 @@ func test_same_colour_always_snaps_and_different_colours_never_do() -> void:
 			if same:
 				snaps += 1
 				assert_eq(String(found[0][0]), CardCombos.link_name(CardCombos.edge_colours(a)[1]))
-	assert_eq(snaps, 105, "M99: 105 of the 552 orders (M95.2: 103; 76 with M95.1's flat edges)")
+	assert_eq(snaps, 125, "M108: 125 of the 650 orders (M99: 105 of 552; M95.2: 103; 76 with M95.1's flat edges)")
 	assert_eq(CardCombos.edge_colours("infinite_ammo"), ["red", "cyan"] as Array[String], "M99: no reload link on endless ammo")
 	assert_eq(CardCombos.link_name(CardCombos.link_colour("time_reload", "infinite_ammo")), "", "LOADER LINK no longer reaches it")
 	# M95.2: a one-colour module snaps on both edges, in that colour.
@@ -367,7 +367,7 @@ func test_the_jumpers_hang_between_the_bars_and_bob_one_pixel() -> void:
 
 func test_every_buff_has_its_own_glyph_on_the_chip() -> void:
 	var seen := {}
-	var names: Array = [["timed", "QUICK-DRAW"], ["timed", "CRATE BOOTS"], ["timed", "CRATE MAG"]]
+	var names: Array = [["timed", "QUICK-DRAW"], ["timed", "CRATE BOOTS"], ["timed", "CRATE MAG"], ["timed", "OVERDRIVE"]]
 	for row: Array in CardCombos.BOOSTS:
 		names.append(["snap", String(row[0])])
 	for row: Array in CardCombos.LINKS:

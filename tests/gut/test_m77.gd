@@ -164,7 +164,8 @@ func test_every_gun_has_a_tier_and_the_card_guns_load() -> void:
 	var ids: Array[String] = []
 	for d in WeaponDB.card_guns():
 		ids.append(String(d.id))
-	assert_eq(ids, ["bit_gun", "firewall", "glitch_gun", "overflow_rail", "packet_smg", "ram_launcher", "tesla_gun"])
+	assert_eq(ids, ["bit_gun", "firewall", "glitch_gun", "katana", "overflow_rail", "packet_smg", "ram_launcher", "tesla_gun"])   # M108: the Katana module's blade loads with the card guns
+	assert_false("katana" in CardGuns.POOL, "the blade is never dealt")
 	assert_false(WeaponDB.ids().has(&"packet_smg"), "the old paths never see the card guns")
 	assert_not_null(WeaponDB.get_weapon(&"tesla_gun"))
 	assert_eq(CardGuns.RAMPS[CardGuns.LEGENDARY], "magenta", "legendary is never gold")
@@ -568,7 +569,7 @@ func test_the_next_module_to_reach_overclocked_evolves() -> void:
 # --- 5. the modules' pieces and the art --------------------------------------------------------
 
 func test_fusion_and_evolve_are_forge_modules_with_their_art() -> void:
-	assert_eq(CardModules.ids().size(), 24)
+	assert_eq(CardModules.ids().size(), 26)   # M108: Katana, Parry
 	for id: String in ["fusion", "evolve"]:
 		assert_eq(CardModules.tag_of(id), "FORGE")
 		assert_true(KitStates.COLOUR.has(id) and KitStates.PLATES.has(id))

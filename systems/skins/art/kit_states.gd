@@ -38,6 +38,7 @@ const COLOUR := {
 	"quick_draw": "cyan", "grapple": "lime", "flask": "violet", "mutation": "magenta", "bank": "mint", "shop": "bone",
 	"path": "bone",   # M76
 	"fusion": "magenta", "evolve": "lime",   # M77
+	"katana": "orange", "parry": "violet",   # M108
 }
 ## Each widget's plate: its ramp and how it is drawn ("p": KitCard._plate, base 2 / hi 4 / mid 3
 ## / lo 1; "c": _plate_c(r0, r2, KitArt.plate_lo, r1) (M82: was ink); "g": Level-up's grey plate, base 1 / hi 3 / mid 2 / lo 0).
@@ -51,6 +52,7 @@ const PLATES := {
 	"quick_draw": ["cyan", "c"], "grapple": ["lime", "c"], "flask": ["violet", "c"], "mutation": ["magenta", "c"],
 	"bank": ["mint", "c"], "shop": ["bone", "p"], "path": ["bone", "p"],
 	"fusion": ["magenta", "c"], "evolve": ["lime", "c"],   # M77
+	"katana": ["orange", "c"], "parry": ["violet", "c"],   # M108
 }
 ## [base, hi, mid, lo (-1: ink), rim light, rim dark] ramp steps per plate style.
 const STYLE := {"p": [2, 4, 3, 1, 4, 1], "c": [0, 2, 1, -1, 3, 1], "g": [1, 3, 2, 0, 3, 0]}
@@ -66,7 +68,8 @@ const KEYS := {"time_reload": [Rect2i(52, 3, 9, 12)], "slow_motion": [Rect2i(47,
 const BY_LEVEL: Array[String] = ["lucky_7", "bank", "booster", "level_up", "gold", "infinite_ammo", "quick_draw", "evolve",
 	"teleport", "champion", "locked_room",   # M91 (first batch): one added part per state
 	"auto_fire", "time_reload", "grapple", "slow_motion", "anticipation", "flask", "crates", "swarm", "timer",
-	"path", "mutation"]   # M91.2: the rest (M91.3: not Fusion: its effect is reworked first)
+	"path", "mutation",
+	"katana", "parry"]   # M108; M91.2: the rest (M91.3: not Fusion: its effect is reworked first)
 ## The mockup's own breadboards. M82 (v17 batch 2): Booster's went: its prototype is the dressed 1.0.
 const HAND_MADE: Array[String] = ["auto_fire", "slow_motion", "time_reload"]
 const ARROWS := ["..X..X", ".XX.XX", "XXXXXX", ".XX.XX", "..X..X"]

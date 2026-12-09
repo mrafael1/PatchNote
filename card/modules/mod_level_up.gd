@@ -136,7 +136,9 @@ func open_slots() -> Array[int]:
 	var lo := game.loadout()
 	var out: Array[int] = []
 	for i in lo.slots.size():
-		if lo.rank_cap <= 0 or lo.slots[i].rank < lo.rank_cap:
+		# M108: the Katana's blade stops at Tuning.card_rank_cap (no rank 6: it has no rank-6 mechanic).
+		var top := mini(lo.rank_cap, Tuning.card_rank_cap) if CardGuns.is_blade(lo.slots[i]) and lo.rank_cap > 0 else lo.rank_cap
+		if top <= 0 or lo.slots[i].rank < top:
 			out.append(i)
 	return out
 

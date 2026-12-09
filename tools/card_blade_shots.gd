@@ -1,0 +1,239 @@
+extends SceneTree
+## M108: windowed captures of the Katana and the Parry modules and of ONE CUT, for the builder to
+## look at (modelled on card_module_shots.gd).
+##
+##   godot --path . -s tools/card_blade_shots.gd -- [out_dir] [--seed=N] [--size=WxH]
+##
+## Never opens the save (the run scene does not). The tower with each module in each state (the
+## whole frame, and the tower alone at twice the size), a cut, the finisher, the lethal dash, the
+## sword wave, the Parry's arc, a shot sent back, the Overdrive's trail, ONE CUT.
+## A hard timer quits the tool whatever happens.
+
+const HARD_QUIT := 170.0
+const STATES := ["proto", "10", "oc"]
+var _dir := "res://.check/m108"
+var _seed := 7
+var _game: Node   # a CardGame (untyped: a tool script compiles before the autoloads exist)
+
+
+func _initialize() -> void:
+	create_timer(HARD_QUIT, true, false, true).timeout.connect(func() -> void:
+		print("[blade_shots] hard quit")
+		quit(1))
+	_run.call_deferred()
+
+
+func _wait(frames: int) -> void:
+	for i in frames:
+		await physics_frame
+	await process_frame
+
+
+func _shot(name: String, tower := false) -> void:
+	await RenderingServer.frame_post_draw
+	var image := root.get_texture().get_image()
+	var path := "%s/%s.png" % [_dir, name]
+	print("[blade_shots] %s (%d) %dx%d" % [path, image.save_png(path), image.get_width(), image.get_height()])
+	if tower:
+		# The tower alone, twice the size (it is the frame's left 102 art px).
+		var k: float = _game.k
+		var at: Vector2 = _game._ui.position
+		var crop := image.get_region(Rect2i(int(at.x), int(at.y), int(104 * k), int(mini(image.get_height() - int(at.y), int(240 * k)))))
+		crop.resize(crop.get_width() * 2, crop.get_height() * 2, Image.INTERPOLATE_NEAREST)
+		crop.save_png("%s/%s_tower.png" % [_dir, name])
+
+
+func _boot() -> void:
+	if is_instance_valid(_game):
+		_game.queue_free()
+		await _wait(3)
+	load("res://card/card_game.gd").next_seed = _seed
+	load("res://card/card_game.gd").next_stage_no = 1
+	_game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
+	root.add_child(_game)
+	current_scene = _game
+	await _wait(10)
+	root.get_node("RunState").invincible = true
+	for e in get_nodes_in_group(&"enemy"):
+		_kill(e)
+	await _wait(8)
+
+
+func _kill(e: Node) -> void:
+	var h: Node = e.get(&"health")
+	if h != null:
+		h.call(&"kill", load("res://core/damage_info.gd").make(99.0, &"projectile", &"player", (e as Node2D).global_position, &""))
+
+
+func _settle() -> void:
+	_game.tower.time_shift += 6000
+	await _wait(6)
+
+
+func _me() -> Vector2:
+	return _game.player.global_position
+
+
+func _foe(id: String, off: Vector2, freeze := true) -> Node2D:
+	var foe := load("res://card/card_foes.gd").spawn(id, _me() + off) as Node2D
+	await _wait(3)
+	if freeze:
+		foe.process_mode = Node.PROCESS_MODE_DISABLED
+	foe.global_position = _me() + off
+	return foe
+
+
+func _enemy_shot(off: Vector2, vel: Vector2, origin: Vector2) -> void:
+	root.get_node("RunState").spawn(load("res://components/shooter.gd").PROJECTILE, _me() + off, {&"kind": &"enemy_projectile",
+		&"faction": &"enemy", &"velocity": vel, &"damage": 1.0, &"origin": origin})
+	await _wait(2)
+
+
+func _aim(off: Vector2) -> void:
+	Input.warp_mouse(root.get_canvas_transform() * (_game.world as Node2D).get_global_transform() * (_game.player.position + off))
+	await _wait(2)
+
+
+func _run() -> void:
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--seed="):
+			_seed = int(a.trim_prefix("--seed="))
+		elif not a.begins_with("--"):
+			_dir = a
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir))
+	var size := Vector2i(1920, 1080)
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--size="):
+			var parts := a.trim_prefix("--size=").split("x")
+			size = Vector2i(int(parts[0]), int(parts[1]))
+	DisplayServer.window_set_size(size)
+	for i in 6:
+		await process_frame
+
+	# 1. The tower: Katana and Parry in each state, at rest; then mid-string and mid-stance.
+	for s in 3:
+		await _boot()
+		_game.card.slot_in("katana", 0, s)
+		_game.card.slot_in("parry", 1, s)
+		await _wait(30)
+		await _settle()
+		await _shot("1_tower_%s_rest" % STATES[s], true)
+		var k: RefCounted = _game.card.module("katana")
+		var p: RefCounted = _game.card.module("parry")
+		await _aim(Vector2(200, 0))
+		k.call(&"swing", Vector2.RIGHT)
+		_game.loadout().current().ready_in = 0.0
+		k.call(&"swing", Vector2.RIGHT)
+		await _enemy_shot(Vector2(40, -10), Vector2(-20, 0), _me() + Vector2(600, 0))
+		p.set(&"pressed", true)
+		await _wait(4)
+		await _shot("1_tower_%s_live" % STATES[s], true)
+
+	# 2. A cut, then the wide finisher, on two enemies.
+	await _boot()
+	_game.card.slot_in("katana", 0, 0)
+	await _settle()
+	var k2: RefCounted = _game.card.module("katana")
+	await _foe("beetle", Vector2(62, -8))
+	await _foe("trojan", Vector2(40, 58))
+	await _aim(Vector2(200, 0))
+	k2.call(&"swing", Vector2.RIGHT)
+	await _wait(2)
+	await _shot("2_cut")
+	await _wait(10)
+	_game.loadout().current().ready_in = 0.0
+	k2.call(&"swing", Vector2.RIGHT)
+	await _wait(10)
+	_game.loadout().current().ready_in = 0.0
+	k2.call(&"swing", Vector2.RIGHT)
+	await _wait(2)
+	await _shot("2_finisher")
+
+	# 3. The lethal dash (1.0) through a line of enemies.
+	await _boot()
+	_game.card.slot_in("katana", 0, 1)
+	await _settle()
+	for i in 3:
+		await _foe("trojan", Vector2(60 + i * 44, 0))
+	await _aim(Vector2(300, 0))
+	load("res://core/component.gd").find(_game.player, load("res://components/dasher.gd")).call(&"try_dash", Vector2.RIGHT)
+	await _wait(7)
+	await _shot("3_lethal_dash")
+	await _wait(14)
+	await _shot("3_lethal_dash_after")
+
+	# 4. The sword wave (overclocked).
+	await _boot()
+	_game.card.slot_in("katana", 0, 2)
+	await _settle()
+	var k4: RefCounted = _game.card.module("katana")
+	await _foe("trojan", Vector2(170, 0))
+	await _aim(Vector2(300, 0))
+	k4.call(&"swing", Vector2.RIGHT)
+	await _wait(8)
+	await _shot("4_wave")
+
+	# 5. Parry: the arc of the stance, then a shot sent back.
+	await _boot()
+	_game.card.slot_in("parry", 0, 0)
+	await _settle()
+	var p5: RefCounted = _game.card.module("parry")
+	var spy := await _foe("spy", Vector2(260, -40))
+	await _aim(Vector2(260, -40))
+	await _enemy_shot(Vector2(150, -24), Vector2(-120, 20), spy.global_position)
+	p5.set(&"pressed", true)
+	await _wait(5)
+	await _shot("5_parry_arc")
+	await _boot()
+	_game.card.slot_in("parry", 0, 0)
+	await _settle()
+	p5 = _game.card.module("parry")
+	spy = await _foe("spy", Vector2(260, -40))
+	await _aim(Vector2(260, -40))
+	await _enemy_shot(Vector2(46, -8), Vector2(-120, 20), spy.global_position)
+	p5.set(&"pressed", true)
+	await _wait(7)
+	await _shot("5_parry_returned")
+	await _wait(60)
+	p5.set(&"pressed", true)
+	await _wait(30)
+	await _shot("5_parry_miss_cooldown", true)
+
+	# 6. Overdrive (Parry overclocked): the trail while the player runs, the meter on the widget.
+	await _boot()
+	_game.card.slot_in("parry", 0, 2)
+	await _settle()
+	var p6: RefCounted = _game.card.module("parry")
+	await _enemy_shot(Vector2(40, 0), Vector2(-60, 0), _me() + Vector2(500, 0))
+	p6.set(&"pressed", true)
+	await _wait(20)
+	Input.action_press(&"move_right")
+	await _wait(18)
+	await _shot("6_overdrive", true)
+	Input.action_release(&"move_right")
+
+	# 7. ONE CUT: the parry puts the player behind the attacker and strikes it.
+	await _boot()
+	_game.card.slot_in("katana", 0, 2)
+	_game.card.slot_in("parry", 1, 2)
+	await _settle()
+	var p7: RefCounted = _game.card.module("parry")
+	var foe7 := await _foe("trojan", Vector2(190, -30))
+	await _aim(Vector2(190, -30))
+	await _shot("7_one_cut_before")
+	await _enemy_shot(Vector2(40, -6), Vector2(-90, 14), foe7.global_position)
+	p7.set(&"pressed", true)
+	await _wait(3)
+	await _shot("7_one_cut")
+	await _wait(8)
+	await _shot("7_one_cut_after", true)
+
+	# 8. The install plates (the hint over the room) of both.
+	await _boot()
+	_game.card.slot_in("katana", 0, 0)
+	await _wait(100)
+	await _shot("8_install_katana")
+	_game.card.slot_in("parry", 1, 0)
+	await _wait(100)
+	await _shot("8_install_parry")
+	quit()

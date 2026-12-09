@@ -99,6 +99,12 @@ const HELD := {
 		".WWk.B......",
 		".Wd.........",
 		".dd........."], "grip": Vector2i(2, 3), "tip": Vector2i(12, 1), "a": "magenta", "b": "lime"},
+	# M108: the Katana module's blade (a: the grip's wrap, b: the guard). Its big drawing is this at 2x.
+	"katana": {"rows": [
+		".....b..........",
+		"aAaAabWWWWWWWWWW",
+		"aaaaabwwwwwwwww.",
+		".....b.........."], "grip": Vector2i(2, 1), "tip": Vector2i(16, 1), "a": "red", "b": "gold"},
 	"other": {"rows": [
 		"..WWWWWWWWW",
 		"WWWwwwwwwwW",
@@ -180,7 +186,7 @@ const BIG := {
 
 static var _held := {}
 ## M77: the guns whose big drawing is their held one at 2x.
-const BIG2X: Array[String] = ["bit_gun", "firewall", "glitch_gun", "overflow_rail", "packet_smg", "ram_launcher", "tesla_gun"]
+const BIG2X: Array[String] = ["bit_gun", "firewall", "glitch_gun", "katana", "overflow_rail", "packet_smg", "ram_launcher", "tesla_gun"]
 ## M77 (the Evolve module): "<id>@evo" is gun <id> evolved: the same shape in its accent's
 ## colours (body tinted, the accent turned magenta) with a spark on the barrel (EVO_SPARK).
 const EVO := "@evo"
@@ -369,6 +375,8 @@ static func shot(look: String, f := 0) -> KitBuf:
 			var g := KitBuf.new(7, 7)
 			g.rect(3, 0, 1, 7, c[3]).rect(0, 3, 7, 1, c[3]).rect(2, 2, 3, 3, c[4]).put(3, 3, Color.WHITE)
 			return g.outlined(k)
+		"wave":
+			return KitMods3.wave_shot(f)   # M108: the Katana's sword wave
 	return KitBuf.new(3, 3).rect(0, 0, 3, 3, Color.WHITE)
 
 

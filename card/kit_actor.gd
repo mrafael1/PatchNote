@@ -24,6 +24,7 @@ var px := PX                ## world px per art px (a half-size body draws at 2)
 var lift := 0.0             ## a floating body's height above its shadow, art px
 var gold := false           ## M71b (the Gold module): the sprite in the gold ramp
 var ghost := false          ## M81b: ROOT's echo: the sprite in the grey ramp
+var rush := false           ## M108: Parry's Overdrive: the dash's afterimages while the player moves
 ## M71b: what the ring under the player is: &"dash" (ready / cooling), or &"cells" (Slow
 ## motion's meter, set by the game each frame with ring_v and ring_active).
 var ring := &"dash"
@@ -190,7 +191,10 @@ func _player_frame(body: Node2D, k: int) -> void:
 func _tick_trail(body: Node2D) -> void:
 	var now := Time.get_ticks_msec()
 	var mover := Component.find(body, Mover) as Mover
-	if mover != null and float(mover.get(&"_dash_left")) > 0.0 and now - _trail_at >= TRAIL_STEP:
+	var trailing := mover != null and float(mover.get(&"_dash_left")) > 0.0
+	if rush and not trailing and (_trail.is_empty() or (_trail[-1]["at"] as Vector2).distance_to(global_position) > 6.0):
+		trailing = now - _trail_at >= TRAIL_STEP * 2   # M108: a sparser trail than the dash's, only while moving
+	if trailing and now - _trail_at >= TRAIL_STEP:
 		var tex := _tex()
 		if tex != null:
 			_trail_at = now

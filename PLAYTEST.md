@@ -1,3 +1,18 @@
+# Next playtest: M108, Katana, Parry and ONE CUT (PLAN 2.10)
+
+Boot with them: `-- --inert-save --modules=katana,parry` (add `:1` or `:2` for 1.0 / overclocked, for example `katana:2,parry:2`).
+
+- **Katana.** Slot it: the gun in hand goes into the module and the blade takes its card (no rounds: three small cuts in the tray). Hold fire: two cuts then a wide third, toward the cursor (3 / 3 / 5 damage, about 1.75 tiles). Eject it: your gun is back. Level-up ranks it; Fusion and the Shop's SELL refuse it.
+- **Katana 1.0.** Dash through a line of enemies: each one on the path is slashed (4). The same along Teleport's blink.
+- **Katana overclocked.** Each swing throws a cyan crescent (half the swing, 6 tiles, through enemies).
+- **Parry.** SPACE: a white arc around you for 0.2 s. A shot that reaches it goes back at the cursor (x2). A touch is parried too: the enemy slides back and sees stars for 0.5 s. A parry has no cooldown; a miss costs 1.5 s (the red column on the widget). A boss's shots can be parried, its body cannot.
+- **Parry 1.0.** 0.3 s, and a parry gives the dash back.
+- **Parry overclocked.** A parry starts OVERDRIVE: 3.5 s faster (move, fire, swings), a trail behind you, the meter on the widget; parry again to refill it.
+- **ONE CUT.** With both slotted (anywhere), a parry puts you behind the attacker and the blade strikes it for x3. On a boss you stay where you are; the strike lands if it is within 3 tiles.
+- A short hit-stop on a parry, a shadow strike and a lethal-dash kill (off under "reduce flashing").
+
+One-liners (PLAN 3, M108): the blade's numbers and my other defaults are listed there; the art of both widgets, the cut and the arc is a first pass: what should change?
+
 # Next playtest: M98, passive chips polish (PLAN 6.143)
 
 - **Chips.** Each icon sits in the middle of its chip and never touches the coloured border.
