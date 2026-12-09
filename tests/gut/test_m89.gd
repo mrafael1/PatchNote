@@ -1,8 +1,7 @@
 extends GutTest
-## M89 (owner 2026-12-06, "snap boosts"): every module works on the whole card; two modules that
-## work well together snap when their bays touch and give one small named stat boost
-## (CardCombos.BOOSTS, GameCard.boost). These fail on the M88 tree (1bbe063): no BOOSTS, no
-## GameCard.boost, no Weapon.card_boost, no Player.boost_speed.
+## M89 (owner 2026-12-06, "snap boosts"): every module works on the whole card; touching bays
+## snap into small stat boosts (GameCard.boost). M95 made the snap a colour (CardCombos.LINKS):
+## M100 rewrote these tests for it.
 
 const TEST_LOG := "user://m89_check/runs.jsonl"
 
@@ -47,23 +46,24 @@ func _at(id: String, bay: int) -> CardModule:
 	return game.card.module(id)
 
 
+## M95 (owner 2026-12-08, "colour is the boost") replaced M89's named pairs: a seam links when the
+## upper module's bottom colour is the lower one's top colour, and gives that colour's boost.
 func test_auto_fire_and_infinite_ammo_snap_and_boosts_add_up() -> void:
 	var card := GameCard.new(null, 4)
 	assert_true(card.slot_in("auto_fire", 0))
 	assert_true(card.slot_in("infinite_ammo", 2))
-	assert_eq(card.boost("fire_rate"), 0.0, "apart: no boost")
+	assert_eq(card.boost("damage"), 0.0, "apart: no boost")
 	assert_eq(card.links(), [false, false, false] as Array[bool])
 	assert_true(card.move(2, 1))
-	assert_eq(card.combos(), [["AUTO FIRE ++", 0, 1]], "the owner's example pair snaps now")
-	assert_almost_eq(card.boost("fire_rate"), 0.15, 0.0001)
-	# Two snaps on one stat add up (SIDESTEP and REEL-IN never meet: two dash modules; LOCKDOWN and
-	# STACKED DECK both feed the pack gauge).
+	assert_eq(card.combos(), [["POWER LINK", 0, 1]], "the owner's example pair snaps red over red")
+	assert_almost_eq(card.boost("damage"), 0.1, 0.0001)
+	# Two seams of one colour add up.
 	var c2 := GameCard.new(null, 4)
-	for pair: Array in [["path", 0], ["booster", 1], ["locked_room", 2]]:
+	for pair: Array in [["auto_fire", 0], ["mutation", 1], ["evolve", 2]]:
 		assert_true(c2.slot_in(String(pair[0]), int(pair[1])))
-	assert_almost_eq(c2.boost("pack_gauge"), 0.35, 0.0001, "STACKED DECK + LOCKDOWN")
-	assert_eq(CardCombos.source("AUTO FIRE ++"), "auto_fire", "its colour is the first member's")
-	assert_true(CardCombos.snaps("AUTO FIRE ++") and CardCombos.snaps("STEP MODE"))
+	assert_almost_eq(c2.boost("damage"), 0.2, 0.0001, "POWER LINK twice")
+	assert_eq(CardCombos.source("POWER LINK"), "swarm", "its colour's module")
+	assert_true(CardCombos.snaps("POWER LINK") and CardCombos.snaps("STEP MODE"))
 	assert_false(CardCombos.snaps("HOT LOOP"), "a pair interaction is card-wide, not a snap")
 
 
@@ -77,34 +77,32 @@ func test_the_gun_and_player_boosts_follow_the_layout() -> void:
 	_at("timer", 2)
 	_at("teleport", 3)
 	await wait_physics_frames(2)
-	assert_almost_eq(float(w.value(&"cooldown")), cd / 1.15, 0.0001, "AUTO FIRE ++: +15% fire rate")
-	assert_almost_eq(float(w.value(&"damage")), dmg, 0.0001, "no damage boost")
-	assert_almost_eq(float(game.player.get(&"boost_speed")), 1.1, 0.0001, "SPEEDRUN: +10% move speed")
-	game.card.move(1, 3)   # [auto_fire, teleport, timer, infinite_ammo]
+	assert_almost_eq(float(w.value(&"damage")), dmg * 1.1, 0.0001, "POWER LINK: +10% damage")
+	assert_almost_eq(float(w.value(&"cooldown")), cd, 0.0001, "no fire-rate link")
+	assert_almost_eq(float(game.player.get(&"boost_speed")), 1.1, 0.0001, "SWIFT LINK: +10% move speed")
+	game.card.move(1, 3)   # [auto_fire, teleport, timer, infinite_ammo]: no seam matches
 	await wait_physics_frames(2)
-	assert_almost_eq(float(w.value(&"cooldown")), cd, 0.0001, "broken: the old rate")
-	assert_almost_eq(float(game.player.get(&"boost_speed")), 1.1, 0.0001, "timer and teleport still touch")
-	game.card.eject(2)
-	await wait_physics_frames(2)
-	assert_almost_eq(float(game.player.get(&"boost_speed")), 1.0, 0.0001)
+	assert_almost_eq(float(w.value(&"damage")), dmg, 0.0001, "broken: the old damage")
+	assert_almost_eq(float(game.player.get(&"boost_speed")), 1.0, 0.0001, "orange over violet: broken too")
 
 
-func test_quick_mag_shortens_the_lent_reload() -> void:
+func test_loader_link_shortens_the_lent_reload() -> void:
 	await _boot()
 	_at("time_reload", 0)
-	_at("crates", 1)
+	_at("bank", 1)
 	await wait_physics_frames(2)
+	assert_true(game.card.has_combo("LOADER LINK"), "orange over orange")
 	for w in game.loadout().slots:
 		if w.card_mag > 0:
-			assert_almost_eq(w.card_reload_s, Tuning.card_reload_s * game.reload_mult * 0.85, 0.0001, "QUICK MAG: -15%")
+			assert_almost_eq(w.card_reload_s, Tuning.card_reload_s * game.reload_mult * 0.85, 0.0001, "LOADER LINK: -15%")
 
 
-func test_jackpot_cuts_the_skulls_and_safe_room_pays_a_share_of_a_flask() -> void:
+func test_the_old_named_pairs_give_nothing() -> void:
 	await _boot()
 	var gold := _at("gold", 0)
 	var skulls := int((gold.call(&"odds") as Array)[4][1])
 	_at("lucky_7", 1)
-	assert_eq(int((gold.call(&"odds") as Array)[4][1]), roundi(skulls * 0.5), "JACKPOT: half the skulls")
+	assert_eq(int((gold.call(&"odds") as Array)[4][1]), skulls, "M95: JACKPOT is gone")
 	var total := 0
 	for row: Array in gold.call(&"odds"):
 		total += int(row[1])
@@ -114,8 +112,6 @@ func test_jackpot_cuts_the_skulls_and_safe_room_pays_a_share_of_a_flask() -> voi
 	var fl := _at("flask", 0)
 	fl.set(&"charges", 0)
 	fl.set(&"kills", 0)
-	fl.on_room_cleared(null)
-	assert_eq(int(fl.get(&"kills")), 0, "alone: a clear gives nothing")
 	_at("locked_room", 1)
 	fl.on_room_cleared(null)
-	assert_eq(int(fl.get(&"kills")), maxi(1, roundi(Tuning.card_flask_kills * 0.25)), "SAFE ROOM: a quarter of a charge")
+	assert_eq(int(fl.get(&"kills")), 0, "M95: SAFE ROOM is gone")

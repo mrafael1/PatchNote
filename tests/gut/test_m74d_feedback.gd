@@ -225,6 +225,7 @@ func test_no_hover_plate_while_dragging_in_the_armory() -> void:
 	await wait_process_frames(2)
 	await _move(game.tower.bay_chip_at(0))
 	assert_true(is_instance_valid(game.hover_fx) and game.hover_fx.frame() == 2, "hover works in the armory")
+	assert_true(t.open_rewire(), "M96: the armory's chip drag starts in the serpent's Rewire overlay")
 	Input.parse_input_event(_mouse(game.tower.bay_chip_at(0), true))
 	await wait_process_frames(2)
 	assert_true(t.drag_active())

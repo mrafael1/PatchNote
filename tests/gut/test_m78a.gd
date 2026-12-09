@@ -105,33 +105,31 @@ func _bay_ui(i: int) -> Vector2:
 
 # --- the rule -----------------------------------------------------------------------------------
 
-## M89 (snap boosts): what snaps is a boost (or a run); the pair interactions work card-wide.
-func test_combos_need_touching_bays_in_either_order() -> void:
-	assert_eq(CardCombos.find(["slow_motion", "anticipation", "", ""]), [["DEEP FOCUS", 0, 1]])
-	assert_eq(CardCombos.find(["anticipation", "slow_motion", "", ""]), [["DEEP FOCUS", 0, 1]], "either order")
-	assert_eq(CardCombos.find(["", "", "anticipation", "slow_motion"]), [["DEEP FOCUS", 2, 3]])
-	assert_eq(CardCombos.find(["slow_motion", "booster", "anticipation", ""]), [], "bays 0 and 2 do not touch")
-	assert_eq(CardCombos.find(["slow_motion", "", "", "anticipation"]), [], "bays 0 and 3 do not touch: a column")
-	assert_eq(CardCombos.find(["slow_motion", "", "anticipation", ""]), [], "an empty bay between breaks it")
-	assert_eq(CardCombos.find(["slow_motion", "anticipation", "booster", "path"]), [["DEEP FOCUS", 0, 1], ["STACKED DECK", 2, 3]])
-	assert_eq(CardCombos.find(["time_reload", "infinite_ammo", "auto_fire", "grapple"]),
-			[["AUTO FIRE ++", 1, 2], ["OVERVOLT", 0, 1], ["REEL-IN", 2, 3]], "BOOSTS order")
-	assert_eq(CardCombos.links(["slow_motion", "anticipation", "booster", "path"]), [true, false, true] as Array[bool])
+## M95 (colour is the boost): two touching bays link when the upper module's bottom colour is the
+## lower one's top colour; the pair interactions (TABLE) work card-wide.
+func test_combos_need_touching_bays_upper_over_lower() -> void:
+	assert_eq(CardCombos.find(["anticipation", "auto_fire", "", ""]), [["RAPID LINK", 0, 1]])
+	assert_eq(CardCombos.find(["auto_fire", "anticipation", "", ""]), [], "M95: red over violet: the order matters")
+	assert_eq(CardCombos.find(["", "", "anticipation", "auto_fire"]), [["RAPID LINK", 2, 3]])
+	assert_eq(CardCombos.find(["anticipation", "booster", "auto_fire", ""]), [], "bays 0 and 2 do not touch")
+	assert_eq(CardCombos.find(["anticipation", "", "", "auto_fire"]), [], "bays 0 and 3 do not touch: a column")
+	assert_eq(CardCombos.find(["anticipation", "", "auto_fire", ""]), [], "an empty bay between breaks it")
+	assert_eq(CardCombos.find(["anticipation", "auto_fire", "evolve", "shop"]),
+			[["RAPID LINK", 0, 1], ["POWER LINK", 1, 2], ["SWIFT LINK", 2, 3]], "seams top to bottom")
+	assert_eq(CardCombos.links(["anticipation", "auto_fire", "booster", "path"]), [true, false, false] as Array[bool])
 	# Tags are colours only: two TIME modules or two RISK modules make nothing.
 	assert_eq(CardCombos.find(["slow_motion", "flask", "swarm", "timer"]), [])
 	var card := GameCard.new(null, 4)
-	assert_true(card.slot_in("anticipation", 2))
-	assert_true(card.slot_in("slow_motion", 0))
-	assert_true(card.has_combo(CardCombos.BULLET_TIME), "M89: a pair works card-wide")
-	assert_false(card.has_combo("DEEP FOCUS"), "its boost needs the bays to touch")
-	assert_eq(card.boost("slow_meter"), 0.0)
+	assert_true(card.slot_in("auto_fire", 2))
+	assert_true(card.slot_in("anticipation", 0))
+	assert_false(card.has_combo("RAPID LINK"), "its boost needs the bays to touch")
+	assert_eq(card.boost("fire_rate"), 0.0)
 	assert_eq(card.neighbours(1), [0, 2] as Array[int])
 	assert_eq(card.neighbours(3), [2] as Array[int])
 	assert_true(card.move(2, 1), "an empty bay takes it")
-	assert_eq(card.ids(), ["slow_motion", "anticipation", "", ""] as Array[String])
-	assert_true(card.has_combo(CardCombos.BULLET_TIME))
-	assert_true(card.has_combo("DEEP FOCUS"))
-	assert_almost_eq(card.boost("slow_meter"), 0.2, 0.0001, "DEEP FOCUS: +20% slow meter")
+	assert_eq(card.ids(), ["anticipation", "auto_fire", "", ""] as Array[String])
+	assert_true(card.has_combo("RAPID LINK"))
+	assert_almost_eq(card.boost("fire_rate"), 0.15, 0.0001, "RAPID LINK: +15% fire rate")
 	assert_eq(card.links(), [true, false, false] as Array[bool])
 	assert_false(card.move(3, 0), "an empty bay has nothing to move")
 	assert_false(card.move(1, 1))
@@ -196,7 +194,7 @@ func test_bullet_time_refunds_a_slow_kill_card_wide() -> void:
 	slow.set(&"meter", 0.5)
 	slow.on_kill(null, DamageInfo.make(1.0, &"projectile", &"player", Vector2.ZERO))
 	assert_almost_eq(float(slow.get(&"meter")), 0.5 + Tuning.card_combo_bullet_refund, 0.0001, "the same refund snapped")
-	assert_almost_eq(game.card.boost("slow_meter"), 0.2, 0.0001, "DEEP FOCUS")
+	assert_eq(game.card.boost("slow_meter"), 0.0, "M95: red over violet, no link (the named pair boosts are gone)")
 	assert_eq(game.combos_fired, 2)
 	slow.set(&"held", false)
 
@@ -216,7 +214,7 @@ func test_hot_loop_turns_the_ring_card_wide() -> void:
 	var base := float(w.value(&"damage"))
 	game.card.move(2, 1)
 	game.apply_boosts()
-	assert_almost_eq(float(w.value(&"damage")), base * 1.1, 0.0001, "OVERVOLT: +10% damage snapped")
+	assert_almost_eq(float(w.value(&"damage")), base, 0.0001, "M95: cyan over red, no link (OVERVOLT is gone)")
 
 
 func test_fishing_bot_throws_the_hook_card_wide() -> void:
@@ -237,7 +235,7 @@ func test_fishing_bot_throws_the_hook_card_wide() -> void:
 	assert_eq(int(gr.get(&"auto_throws")), 1, "M89: FISHING BOT throws itself apart")
 	assert_eq(game.combos_fired, 1)
 	game.card.move(2, 1)
-	assert_almost_eq(game.card.boost("dash_cooldown"), 0.15, 0.0001, "REEL-IN snapped")
+	assert_eq(game.card.boost("dash_cooldown"), 0.0, "M95: no link (REEL-IN is gone)")
 
 
 func test_card_counting_deals_the_route_with_luck_card_wide() -> void:
@@ -263,7 +261,7 @@ func test_card_counting_deals_the_route_with_luck_card_wide() -> void:
 	assert_eq(game.combos_fired, 1)
 	assert_eq(game.card.boost("pack_gauge"), 0.0)
 	game.card.move(2, 1)
-	assert_almost_eq(game.card.boost("pack_gauge"), 0.15, 0.0001, "STACKED DECK snapped")
+	assert_eq(game.card.boost("pack_gauge"), 0.0, "M95: no link (STACKED DECK is gone)")
 
 
 # --- Evolve: the chip right below ---------------------------------------------------------------
@@ -388,23 +386,24 @@ func test_a_grab_in_a_fight_does_nothing() -> void:
 func test_the_hover_preview_shows_links_made_broken_and_who_loses_one() -> void:
 	await _boot()
 	await _ready_to_move()
+	# M95: [slow, quick-draw, flask, lucky 7]: red over red (gap 0), mint over mint (gap 2).
 	_at("slow_motion", 0)
-	_at("anticipation", 1)
-	_at("booster", 2)
-	_at("path", 3)
+	_at("quick_draw", 1)
+	_at("flask", 2)
+	_at("lucky_7", 3)
 	await _settle()
 	assert_true(game.tower.link_shown(0) and game.tower.link_shown(2), "both jumpers seated")
 	_mouse(_bay_ui(1))
-	assert_eq(int(game.tower.lift.get("bay", -1)), 1, "Anticipation's chip lifts")
+	assert_eq(int(game.tower.lift.get("bay", -1)), 1, "Quick-draw's chip lifts")
 	assert_eq(game.tower.lift["at"], Tower.seat_at(1) + Vector2(0, -1), "M78a.1: the chip, risen 1 px where it was")
 	assert_true(game.tower.hint.is_empty(), "over its own bay: no change")
 	_move_to(_bay_ui(3))
-	# [slow, anticipation, booster, path] -> [slow, path, booster, anticipation]
+	# [slow, quick-draw, flask, lucky 7] -> [slow, lucky 7, flask, quick-draw]
 	assert_eq(game.tower.hint, {"link": [1], "break": [0], "lose": [0, 1]},
-		"CARD COUNTING moves to gap 2 (dashes there, NO X in gap 3: it survives), BULLET TIME breaks (X), Slow motion and Anticipation lose a link (amber)")
+		"the BITS LINK moves to gap 2 (dashes there, NO X in gap 3: it survives), the POWER LINK breaks (X), Slow motion and Quick-draw lose a link (amber)")
 	assert_eq(game.tower.lift["at"], Tower.seat_at(1) + (_bay_ui(3) - _bay_ui(1)) + Vector2(0, -1), "the chip follows the pointer")
 	# M78a.1: the preview sits in the gaps between the widgets and on the widgets' own edges only.
-	# M83: between the widgets where they are drawn (BULLET TIME and CARD COUNTING stay meshed).
+	# M83: between the widgets where they are drawn (both links stay meshed).
 	var rects := game.tower.hint_rects()
 	assert_eq(rects.size(), 4, "a lime ghost, an X, two amber borders")
 	for r: Rect2 in rects:
@@ -423,7 +422,7 @@ func test_the_hover_preview_shows_links_made_broken_and_who_loses_one() -> void:
 	assert_true(game.held.is_empty())
 	assert_true(game.tower.lift.is_empty())
 	assert_true(game.tower.hint.is_empty())
-	assert_eq(game.card.ids(), ["slow_motion", "anticipation", "booster", "path"] as Array[String], "the layout stays")
+	assert_eq(game.card.ids(), ["slow_motion", "quick_draw", "flask", "lucky_7"] as Array[String], "the layout stays")
 
 
 func test_every_cancel_restores_the_layout() -> void:
@@ -465,9 +464,9 @@ func test_the_chip_is_the_handle_and_the_widget_stays_put_unplugged() -> void:
 	await _boot()
 	await _ready_to_move()
 	_at("slow_motion", 0)
-	_at("anticipation", 1)
+	_at("quick_draw", 1)   # M95: red over red
 	await _settle()
-	game.tower.time_shift += 1000   # M83: past BULLET TIME's snap: the two rest meshed
+	game.tower.time_shift += 1000   # M83: past the POWER LINK's snap: the two rest meshed
 	await wait_process_frames(2)
 	_mouse(Tower.unit_at(0) + Vector2(20, 20))
 	assert_true(game.held.is_empty(), "a press on the widget takes nothing")
@@ -479,7 +478,7 @@ func test_the_chip_is_the_handle_and_the_widget_stays_put_unplugged() -> void:
 	assert_false(game.held.is_empty(), "a press on the chip takes it")
 	var v := game.tower.unit_view(0)
 	var home: Vector2 = game.tower.widget_at(0)
-	assert_eq(home, Tower.unit_at(0) + Vector2(0, 4), "M83: meshed with Anticipation, 4 px down")
+	assert_eq(home, Tower.unit_at(0) + Vector2(0, 3), "M83: meshed with Quick-draw, 3 px down (M97)")
 	assert_eq(v["widget"], home, "the widget stays where it is")
 	assert_true(bool(v["dim"]), "unplugged: dimmed")
 	assert_eq(v["chip"], Tower.seat_at(0) + Vector2(0, -1), "only the chip rises, 1 px")
@@ -498,7 +497,7 @@ func test_the_drop_plays_the_install_on_both_bays_and_locks_the_drag_until_settl
 	await _ready_to_move()
 	var slow := _at("slow_motion", 0)
 	var bo := _at("booster", 1, CardModule.ONE)
-	var anti := _at("anticipation", 2)
+	var anti := _at("quick_draw", 2)   # M95: red under Slow motion's red
 	await _settle()
 	bo.set(&"packs", 2)
 	slow.set(&"meter", 0.4)
@@ -516,7 +515,7 @@ func test_the_drop_plays_the_install_on_both_bays_and_locks_the_drag_until_settl
 	_mouse(_bay_ui(2))
 	_move_to(_bay_ui(1) + Vector2(0, 3))
 	_mouse(_bay_ui(1) + Vector2(0, 3), MOUSE_BUTTON_LEFT, false)
-	assert_eq(game.card.ids(), ["slow_motion", "anticipation", "booster", ""] as Array[String], "they traded places")
+	assert_eq(game.card.ids(), ["slow_motion", "quick_draw", "booster", ""] as Array[String], "they traded places")
 	assert_eq(game.tower.phase_of(1), "fly", "the dropped chip flies into its new bay")
 	assert_eq(game.tower.phase_of(2), "fly", "the other flies from its old bay")
 	assert_true(game.tower.reinstalling(1) and game.tower.reinstalling(2))
@@ -572,7 +571,7 @@ func test_the_swap_install_under_reduce_flashing_is_the_plain_one() -> void:
 	await _boot()
 	await _ready_to_move()
 	_at("slow_motion", 0)
-	_at("anticipation", 2)
+	_at("quick_draw", 2)   # M95: red over red once swapped
 	await _settle()
 	assert_true(game.swap_units(2, 1))
 	assert_true(bool(game.tower._anims[1]["plain"]))
@@ -652,11 +651,11 @@ func test_a_firing_combo_runs_a_spark_then_lights_the_target() -> void:
 	await _boot()
 	await _ready_to_move()
 	var slow := _at("slow_motion", 0)
-	_at("anticipation", 1)
+	_at("quick_draw", 1)   # M95: DEAD-EYE's pair, red over red
 	await _settle()
 	game.tower.time_shift += 1000
 	await wait_process_frames(2)
-	game.combo_fired(CardCombos.BULLET_TIME, "slow_motion")
+	game.combo_fired(CardCombos.DEAD_EYE, "slow_motion")
 	# M83: the source's teeth flash in its colour (no spark, no LED), then the target's border.
 	assert_eq(game.tower.fire_lit(0), 1, "Slow motion's teeth flash, white tips")
 	assert_eq(game.tower.gap_state(0), "lit")
@@ -667,13 +666,13 @@ func test_a_firing_combo_runs_a_spark_then_lights_the_target() -> void:
 	assert_eq(game.tower.fire_lit(0), 3, "fading")
 	game.tower.time_shift += 40
 	assert_eq(game.tower.fire_lit(0), 0)
-	assert_eq(game.tower.border_bay(0), 1, "then Anticipation's border lights")
+	assert_eq(game.tower.border_bay(0), 1, "then Quick-draw's border lights")
 	game.tower.time_shift += 100
 	assert_eq(game.tower.border_bay(0), -1, "2 frames")
 	# The hover tag: the mouse resting on a seam names its combo (M83: the seam where it is drawn).
 	var over := Vector2(33, game.tower.seam(0, game.tower.offsets())["cy"])
 	assert_eq(game.tower.gap_at(over), 0)
-	assert_eq(game.tower.gap_names(0), ["DEEP FOCUS"], "M89: the joint names the boost")
+	assert_eq(game.tower.gap_names(0), ["POWER LINK"], "M95: the joint names the colour link")
 	_move_to(over)
 	assert_eq(game.tower.hover_gap, 0)
 	assert_eq(slow.slot, 0)
@@ -684,15 +683,15 @@ func test_reduce_flashing_appears_in_place_and_keeps_the_led_lit() -> void:
 	await _boot()
 	await _ready_to_move()
 	_at("slow_motion", 0)
-	_at("anticipation", 1)
+	_at("quick_draw", 1)   # M95: red over red
 	_at("evolve", 2, CardModule.OVERCLOCKED)
-	_at("teleport", 3, CardModule.OVERCLOCKED)
+	_at("flask", 3, CardModule.OVERCLOCKED)   # violet over mint: no link under Evolve
 	await _settle()
 	assert_true(game.tower.link_shown(0))
 	game.tower._gap_t0[0] = game.tower._now()
 	assert_eq(game.tower.gap_state(0), "meshed", "M83: one cut to the meshed rest")
-	assert_eq(game.tower.offsets(), [4, -4, 0, 0] as Array[int], "already pulled together")
-	game.combo_fired(CardCombos.BULLET_TIME, "slow_motion")
+	assert_eq(game.tower.offsets(), [3, -4, 0, 0] as Array[int], "already pulled together (M97: +3 / -4)")
+	game.combo_fired(CardCombos.DEAD_EYE, "slow_motion")
 	assert_eq(game.tower.fire_lit(0), 2, "the source's teeth lit, no white tips")
 	assert_eq(game.tower.gap_state(0), "lit")
 	game.tower.time_shift += 150

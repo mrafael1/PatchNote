@@ -212,7 +212,7 @@ func test_room_2_gives_three_modules_then_teaches_the_swap_and_the_snap() -> voi
 	await _room2_modules()
 	assert_eq(game.card.ids(), ["grapple", "infinite_ammo", "crates", "auto_fire"], "the order given")
 	assert_true(game.card.combos().is_empty(), "no touching pair snaps yet")
-	assert_true(CardCombos.boost_of("auto_fire", "infinite_ammo") != "", "but Auto-fire and Infinite ammo can")
+	assert_true(CardCombos.snaps_down("infinite_ammo", "auto_fire"), "but Infinite ammo over Auto-fire can (M95: cyan over cyan)")
 	assert_eq(game.tutorial.step, CardTutorial.SWAP)
 	_flush_lines()
 	assert_true(CardTutorial.L_SWAP_1 in game.tutorial.said and CardTutorial.L_SWAP_2 in game.tutorial.said, "Blob shows the swap")
@@ -220,7 +220,7 @@ func test_room_2_gives_three_modules_then_teaches_the_swap_and_the_snap() -> voi
 	await wait_physics_frames(3)
 	assert_true(game.can_rearrange(), "no enemies in room 2: the chips can move")
 	assert_true(game.swap_units(3, 2), "Auto-fire dragged next to Infinite ammo")
-	assert_eq(game.card.combos(), [["AUTO FIRE ++", 1, 2]], "AUTO FIRE ++ snaps")
+	assert_eq(game.card.combos(), [["RAPID LINK", 1, 2]], "M95: RAPID LINK snaps")
 	game.tower.time_shift += 5000   # the snap plays out
 	await wait_process_frames(3)
 	await wait_physics_frames(2)

@@ -105,12 +105,13 @@ func test_every_slotted_widget_has_teeth_by_default() -> void:
 
 # --- the meshed rests ------------------------------------------------------------------------------
 
-func test_a_pair_rests_pulled_together_4_down_4_up() -> void:
+## M97: a pair seats like a block's joint (2 of 3 tooth rows): +3 / -4.
+func test_a_pair_rests_pulled_together_3_down_4_up() -> void:
 	await _boot()
 	await _kill_all()
-	_layout(["grapple", "auto_fire", "bank", "timer"])
+	_layout(["anticipation", "auto_fire", "bank", "timer"])   # M95: cyan over cyan
 	await _settle()
-	assert_eq(game.tower.offsets(), [4, -4, 0, 0] as Array[int])
+	assert_eq(game.tower.offsets(), [3, -4, 0, 0] as Array[int])
 	assert_eq(game.tower.gap_state(0), "meshed")
 	assert_eq(game.tower.widget_at(1), Tower.unit_at(1) + Vector2(0, -4))
 
@@ -146,7 +147,7 @@ func test_chips_and_bays_never_move() -> void:
 func test_the_hit_area_follows_the_drawn_widget() -> void:
 	await _boot()
 	await _kill_all()
-	_layout(["grapple", "auto_fire", "bank", "timer"])
+	_layout(["anticipation", "auto_fire", "bank", "timer"])   # M95: cyan over cyan
 	await _settle()
 	# Auto-fire is drawn 4 px up: its top 4 rows lie in the old gap.
 	var p := Vector2(30, Tower.unit_at(1).y - 2)
@@ -159,10 +160,10 @@ func test_the_hit_area_follows_the_drawn_widget() -> void:
 func test_an_unplug_springs_both_widgets_back_to_their_pitch() -> void:
 	await _boot()
 	await _kill_all()
-	_layout(["grapple", "auto_fire", "bank", "timer"])
+	_layout(["anticipation", "auto_fire", "bank", "timer"])   # M95: cyan over cyan
 	await _settle()
 	assert_true(game.can_rearrange())
-	assert_true(game.swap_units(1, 3), "auto-fire and timer trade places: REEL-IN breaks")
+	assert_true(game.swap_units(1, 3), "auto-fire and timer trade places: the RAPID LINK breaks")
 	assert_eq(game.tower.gap_state(0), "unmesh", "the teeth unmesh first")
 	assert_gt(game.tower.offsets()[0], 0, "still pulled together for a moment")
 	game.tower.time_shift += int(Tower.UNMESH_TIME * 1000.0) + 20
@@ -177,14 +178,14 @@ func test_reduce_flashing_cuts_to_the_meshed_rest_and_lights_the_teeth_staticall
 	await _boot()
 	await _kill_all()
 	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = true
-	_layout(["grapple", "", "", ""])
+	_layout(["anticipation", "", "", ""])
 	await _settle()
 	assert_true(game.card.slot_in("auto_fire", 1, 1))
 	game.tower.time_shift += 5000   # the install is over; the link was just shown
 	await wait_process_frames(2)
 	game.tower._gap_t0[0] = game.tower._now()
 	assert_eq(game.tower.gap_state(0), "meshed", "no snap: one cut")
-	assert_eq(game.tower.offsets(), [4, -4, 0, 0] as Array[int])
+	assert_eq(game.tower.offsets(), [3, -4, 0, 0] as Array[int])
 	game.tower.fire(0, 1, 0, "", "auto_fire")
 	assert_eq(game.tower.fire_lit(0), 2, "lit, no white tips")
 	game.tower.time_shift += 200
@@ -199,7 +200,7 @@ func test_reduce_flashing_cuts_to_the_meshed_rest_and_lights_the_teeth_staticall
 func test_the_slam_clicks_and_the_mascot_speaks_once_per_combo() -> void:
 	await _boot()
 	await _kill_all()
-	_layout(["grapple", "", "bank", "timer"])
+	_layout(["anticipation", "", "bank", "timer"])
 	await _settle()
 	var clicks := game.sound.count_of(&"link_click")
 	assert_true(game.card.slot_in("auto_fire", 1, 1))
@@ -208,7 +209,7 @@ func test_the_slam_clicks_and_the_mascot_speaks_once_per_combo() -> void:
 	game.tower.time_shift += 1000
 	await wait_process_frames(3)
 	assert_eq(game.sound.count_of(&"link_click"), clicks + 1, "link_click on the slam")
-	assert_string_contains(game.perch.line, "REEL-IN")   # M89: the snap names the boost
+	assert_string_contains(game.perch.line, "RAPID LINK")   # M95: the snap names the colour link
 	var said := game.snap_lines
 	# Break it and form it again: no second line.
 	assert_true(game.swap_units(1, 3))
@@ -219,5 +220,5 @@ func test_the_slam_clicks_and_the_mascot_speaks_once_per_combo() -> void:
 	await wait_process_frames(3)
 	game.tower.time_shift += 1000
 	await wait_process_frames(3)
-	assert_eq(game.tower.offsets()[0], 4, "meshed again")
+	assert_eq(game.tower.offsets()[0], 3, "meshed again (M97: +3)")
 	assert_eq(game.snap_lines, said, "the mascot says it only the first time")

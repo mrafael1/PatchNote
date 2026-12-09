@@ -10,9 +10,11 @@ extends GutTest
 
 const TEST_LOG := "user://m81_check/runs.jsonl"
 ## StageGen.generate(seed) for stage 1 on 66d74c1 (test_m79a's pin): "seed:md5:rng state after".
-const STAGE1 := "1:32c8973d54810981bc7594d4e2de6bf1:-8933138741035882404,2:5bff0cf6d582bd84b5c15df433959459:5362376599715758398,3:309d9ac332b858b47981f192b0c439c7:-4858342420457708818,7:32eb6f69344e4e2dc6748fc338f543c2:4990896679662420805,11:05df324eebbe2dcc7d07164a0d61863e:6002262524595699537,42:95ad29fa96e8c2770e2c0a651b364059:5856916313833547794"
+## M100: stage 1 as of M97 (M85, M88, M89.2 and M97 changed its rooms on purpose; the draws kept).
+const STAGE1 := "1:ef47b7fcff2e44769cbfb652d852b6ce:-8933138741035882404,2:572f94c8c9331972703e7fd4ea4fce27:5362376599715758398,3:5e1a796a9a0c4d851aa1e3129ece1f2e:-4858342420457708818,7:8301764db1ef098b6511dcd5627438cf:4990896679662420805,11:84f8ac12553cad71a339a611a08d4422:6002262524595699537,42:467baf7b4c8df3ef0be0b9b5e6675f9f:5856916313833547794"
 ## StageGen.generate(seed, -1, 2) for stage 2 on 89d283a, the same way.
-const STAGE2 := "1:7ee8d6ce6bdac3839e66246a6dd2ed88:-7282568227041374368,2:5b94414f0c8c9001c80cb191f784d96a:-646695732280003066,3:314ca506a1b3ea223269cda2de5b7873:4069890068019136431,7:8fac753e755b7b0168a8dcce2b970db5:-5425698374050923297,11:186e82389fa59ea546eabfd5f16c2b7a:-8919257635982776169,42:de99abc0db074b00800be1afe60808fc:-8143212878226333932"
+## M100: stage 2 as of M97 (its rooms changed on purpose since M81a; the draws kept).
+const STAGE2 := "1:0e449675db8e49921613bcfc84389a6f:-7282568227041374368,2:dc0f3386dca06ae0108316b41c0520ac:-646695732280003066,3:efb17cf7a6f2f1de49c3388934cf4a97:4069890068019136431,7:af2db38eafbd067c70f33f060e0f68c0:-5425698374050923297,11:ef455ac2b5120c218aa89448c6f2059a:-8919257635982776169,42:141c5a9da8915b5fa3b849905e331433:-8143212878226333932"
 
 var game: CardGame
 var _saved := {}
@@ -116,7 +118,7 @@ func test_stages_1_and_2_are_untouched() -> void:
 		two.append("%d:%s:%d" % [s, st2.text().md5_text(), rng2.state])
 		assert_true(st.gravity_rooms().is_empty() and st2.gravity_rooms().is_empty(), "no gravity before stage 3")
 	assert_eq(",".join(one), STAGE1, "stage 1's layouts, spawns and draws")
-	assert_eq(",".join(two), STAGE2, "stage 2's layouts, spawns and draws are those of 89d283a")
+	assert_eq(",".join(two), STAGE2, "stage 2's layouts, spawns and draws are those of M97")
 
 
 func test_stage_3_is_the_kernel_with_13_rooms() -> void:

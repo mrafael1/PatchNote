@@ -255,12 +255,12 @@ func test_reduce_flashing_keeps_the_hit_calm() -> void:
 
 # --- 4. M92.2: the status bar and the install's boot are in the game -----------------------------
 
-func test_the_status_bar_is_the_huds_and_sits_3_px_under_the_top_edge() -> void:
+func test_the_status_bar_is_the_huds_and_sits_1_px_under_the_top_edge() -> void:
 	await _boot()
 	var bar := game.hud.status
 	assert_not_null(bar, "the HUD makes its status bar")
 	await wait_process_frames(2)
-	assert_eq(game.hud.position.y + bar.position.y, 3.0, "3 px under the frame's top edge")
+	assert_eq(game.hud.position.y + bar.position.y, 1.0, "M94.2: flush on the rack, 1 px under the frame's top edge")
 	assert_eq(bar.hearts_max, game.hud.hearts_max())
 	assert_eq(bar.hearts, game.hud.hearts())
 	game.bits += 7

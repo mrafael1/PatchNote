@@ -112,12 +112,13 @@ func _slow_factor() -> float:
 # --- the rule: touching bays, unbroken runs -----------------------------------------------------
 
 func test_the_five_combos_live_only_while_their_bays_touch() -> void:
-	assert_eq(CardCombos.find(["teleport", "anticipation", "", ""]), [["SIDESTEP", 0, 1]], "M89: the joint is the boost")
+	# M95: the seams link by colour (the upper's bottom = the lower's top); the named boosts are gone.
+	assert_eq(CardCombos.find(["teleport", "anticipation", "", ""]), [], "orange over violet: no link")
 	assert_eq(CardCombos.find(["anticipation", "booster", "teleport", ""]), [], "apart")
-	assert_eq(CardCombos.find(["", "slow_motion", "quick_draw", ""]), [["STEADY HAND", 1, 2]])
+	assert_eq(CardCombos.find(["", "slow_motion", "quick_draw", ""]), [["POWER LINK", 1, 2]], "red over red")
 	assert_eq(CardCombos.find(["quick_draw", "", "slow_motion", ""]), [])
-	assert_eq(CardCombos.find(["", "", "gold", "path"]), [["TOLL ROAD", 2, 3]])
-	assert_eq(CardCombos.find(["path", "booster", "gold", ""]), [["STACKED DECK", 0, 1]], "only STACKED DECK")
+	assert_eq(CardCombos.find(["", "", "gold", "path"]), [], "red over violet")
+	assert_eq(CardCombos.find(["path", "booster", "gold", ""]), [["BITS LINK", 1, 2]], "only mint over mint")
 	# STEP MODE: the three in a run, any order (BULLET TIME stays inside it where its pair touches).
 	for order: Array in [["level_up", "slow_motion", "anticipation"], ["anticipation", "level_up", "slow_motion"], ["slow_motion", "anticipation", "level_up"]]:
 		var ids: Array = order + [""]
@@ -125,7 +126,7 @@ func test_the_five_combos_live_only_while_their_bays_touch() -> void:
 		assert_true("STEP MODE" in names, "STEP MODE in %s" % [order])
 		assert_false("HOUSE EDGE" in names)
 	assert_eq(CardCombos.find(["level_up", "slow_motion", "", "anticipation"]), [], "an empty bay breaks the run")
-	assert_eq(CardCombos.find(["level_up", "booster", "slow_motion", "anticipation"]), [["DEEP FOCUS", 2, 3]], "a foreign module breaks it")
+	assert_eq(CardCombos.find(["level_up", "booster", "slow_motion", "anticipation"]), [], "a foreign module breaks it")
 	# HOUSE EDGE: the full card, any order.
 	var full := CardCombos.find(["gold", "anticipation", "level_up", "slow_motion"]).map(func(f: Array) -> String: return String(f[0]))
 	assert_true("HOUSE EDGE" in full and "STEP MODE" in full)
@@ -160,7 +161,7 @@ func test_parry_blink_reflects_shots_along_the_blink_card_wide() -> void:
 	assert_eq(game.combos_fired, 1)
 	assert_eq(game.card.boost("dash_cooldown"), 0.0)
 	game.card.move(2, 1)
-	assert_almost_eq(game.card.boost("dash_cooldown"), 0.15, 0.0001, "SIDESTEP snapped")
+	assert_eq(game.card.boost("dash_cooldown"), 0.0, "M95: orange over violet, no link (SIDESTEP is gone)")
 
 
 func test_parry_blink_hits_a_telling_enemy_on_the_line() -> void:
@@ -221,7 +222,7 @@ func test_dead_eye_splits_a_draw_shot_fired_in_slow_motion_card_wide() -> void:
 	assert_false(bool(qd.call(&"dead_eye")), "out of slow motion: a plain draw shot")
 	var m := float(qd.call(&"mult"))
 	game.card.move(2, 1)
-	assert_almost_eq(float(qd.call(&"mult")), m * 1.2, 0.0001, "STEADY HAND: +20% draw shot snapped")
+	assert_almost_eq(float(qd.call(&"mult")), m, 0.0001, "M95: cyan over violet, no link (STEADY HAND is gone)")
 
 
 func test_roulette_route_deals_a_spin_card_the_reel_resolves_card_wide() -> void:
@@ -466,7 +467,7 @@ func test_a_run_passes_the_spark_gap_by_gap_and_names_every_combo_on_hover() -> 
 	assert_eq(game.tower.fire_lit(1), 0, "the next gap waits")
 	game.tower.time_shift += int(Tower.FIRE_RUN * 1000.0) + 1
 	assert_eq(game.tower.fire_lit(1), 1, "then it passes on")
-	assert_eq(game.tower.gap_names(1), ["STEP MODE", "DEEP FOCUS"], "M89: runs first, then the boost")
+	assert_eq(game.tower.gap_names(1), ["STEP MODE"], "M95: the run (red over violet makes no link)")
 
 
 # --- the full-card offer, dropped on a bay --------------------------------------------------------
@@ -483,33 +484,33 @@ func _full_card_offer(id: String, layout: Array) -> void:
 
 
 func test_hovering_a_bay_with_the_offer_shows_the_red_edge_and_the_links() -> void:
-	await _full_card_offer("anticipation", ["teleport", "booster", "slow_motion", "level_up"])
+	await _full_card_offer("anticipation", ["timer", "booster", "slow_motion", "level_up"])   # M95: no link yet
 	var chip := game.offer_chip_rect().get_center()
 	_mouse(chip)
 	assert_false(game.offer_held.is_empty(), "the offered chip is in the mouse's hand")
 	assert_true(HumanInput.hud_drag, "the press fires no shot")
 	_move_to(_bay_ui(1) + Vector2(0, 3))
 	assert_eq(game.tower.replace_bay, 1, "the widget it would replace")
-	assert_eq(game.tower.hint["link"], [0, 1, 2], "PARRY BLINK, BULLET TIME and STEP MODE would form")
+	assert_eq(game.tower.hint["link"], [0, 1, 2], "M95: a SWIFT LINK (violet over violet) and STEP MODE would form")
 	assert_eq(game.tower.hint["break"], [])
 	assert_true(game.tower.hint_rects().has(Rect2(game.tower.unit_at(1), Vector2(KitCard.WW, KitCard.WH))), "the red dashed edge")
 	_move_to(_bay_ui(3) + Vector2(0, 3))
 	assert_eq(game.tower.replace_bay, 3)
-	assert_eq(game.tower.hint["link"], [2])
+	assert_eq(game.tower.hint["link"], [], "M95: red over violet: nothing would form")
 	_move_to(Vector2(200, 100))
 	assert_eq(game.tower.replace_bay, -1, "off the tower: nothing")
 	_mouse(Vector2(200, 100), MOUSE_BUTTON_LEFT, false)
 	assert_true(game.offer_held.is_empty(), "let go elsewhere: it goes back")
 	assert_false(HumanInput.hud_drag)
 	assert_eq(String(game.offer["id"]), "anticipation", "the offer stays")
-	assert_eq(game.card.ids(), ["teleport", "booster", "slow_motion", "level_up"] as Array[String])
+	assert_eq(game.card.ids(), ["timer", "booster", "slow_motion", "level_up"] as Array[String])
 
 
 func test_a_drop_that_breaks_a_link_warns_with_the_x() -> void:
-	await _full_card_offer("gold", ["slow_motion", "anticipation", "booster", "level_up"])
+	await _full_card_offer("gold", ["slow_motion", "quick_draw", "booster", "level_up"])   # M95: red over red at gap 0
 	_mouse(game.offer_chip_rect().get_center())
 	_move_to(_bay_ui(1) + Vector2(0, 3))
-	assert_eq(game.tower.hint["break"], [0], "BULLET TIME would break")
+	assert_eq(game.tower.hint["break"], [0], "the POWER LINK would break")
 	assert_eq(game.tower.hint["lose"], [0], "Slow motion would lose it (the replaced one has the red edge)")
 	_mouse(Vector2.ZERO, MOUSE_BUTTON_RIGHT)
 	assert_true(game.offer_held.is_empty(), "right click: it goes back")

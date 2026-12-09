@@ -832,7 +832,7 @@ func test_the_terminal_rows_and_the_two_weapons_from_one_draw() -> void:
 	for r in t.rows():
 		kinds.append(String(r["kind"]))
 	assert_eq(kinds, ["weapon", "weapon", "heal", "up_random", "up_pick"] as Array[String])
-	assert_eq(t.count(), 7, "then the socket and DEPLOY")
+	assert_eq(t.count(), 8, "then the socket, DEPLOY and (M96) the serpent's Rewire")
 	assert_eq(t.weapon_ids.size(), 2)
 	assert_ne(t.weapon_ids[0], t.weapon_ids[1], "two different weapons")
 	for id in t.weapon_ids:
