@@ -864,7 +864,7 @@ func test_an_ejected_module_lands_in_the_room_and_can_be_taken_back() -> void:
 	assert_eq(game.panels.mode, &"")
 	assert_true(game.card.has("booster"))
 	assert_eq(game.card.find("booster"), 1)
-	assert_eq(int(game.card.module("booster").get(&"packs")), 0, "a fresh install: its counters start again")
+	assert_eq(int(game.card.module("booster").get(&"packs")), 2, "M97: its stacked packs came back with the chip")
 	assert_eq(game.dropped.size(), 1)
 	assert_eq(String(game.dropped[0]["id"]), "level_up")
 	# Into a free bay: straight in.

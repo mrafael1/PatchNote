@@ -811,7 +811,9 @@ static func _bez(g: KitBuf, p0: Vector2, p1: Vector2, p2: Vector2, c: Color, fat
 
 ## PROTOTYPE: three jumper wires (red, gold, cyan) arcing from the widget's edge into the bay's
 ## top, in place of the traces. `n` the bay (the arcs alternate a little). WIRES_SIZE buffer.
-static func jumpers(n: int) -> KitBuf:
+## M97: `lift` rows the widget moved (a snap; negative up): the wires leave its edge that much
+## higher or lower and still land in the bay.
+static func jumpers(n: int, lift := 0) -> KitBuf:
 	var g := KitBuf.new(WIRES_SIZE.x, WIRES_SIZE.y)
 	_clean(g)
 	var k := KitArt.ink()
@@ -819,7 +821,7 @@ static func jumpers(n: int) -> KitBuf:
 	var pts: Array = []
 	# Unit-relative points (widget at x 1..64, the bay's top at y 16), shifted into the buffer.
 	for j in 3:
-		pts.append([Vector2(63 - WIRES_X0, 14 - j * 2), Vector2(69 + j * 7 - WIRES_X0, -6 + j * 3 + (n % 2)),
+		pts.append([Vector2(63 - WIRES_X0, clampi(14 - j * 2 + lift, 1, 14)), Vector2(69 + j * 7 - WIRES_X0, -6 + j * 3 + (n % 2) + lift),
 			Vector2(73 + j * 7 - WIRES_X0, 15)])
 	for q: Array in pts:
 		_bez(g, q[0], q[1], q[2], k, true)

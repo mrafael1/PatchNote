@@ -43,6 +43,9 @@ var loose := {}
 var gravity := false
 var visited := false
 var cleared := false
+## M97 (playtest: walking out and back in respawned the whole room, a kill farm): the spawn keys
+## (CardGame.SPAWN_KEY) of this room's enemies killed before it was cleared. They stay dead.
+var killed := {}
 
 
 static func set_size(p_cols: int, p_rows: int) -> void:

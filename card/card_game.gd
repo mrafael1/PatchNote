@@ -43,6 +43,9 @@ const PLAYER_SCENE := preload("res://entities/player.tscn")
 const PICKUP_SCENE := preload("res://entities/pickup.tscn")
 const DOOR := &"door"
 const END := &"end"
+## M97: an enemy of a room's spawn list carries its key ("s<i>", a module's own "<id><i>"); a
+## killed key stays in StageRoom.killed, so re-entering the room does not bring it back.
+const SPAWN_KEY := &"card_spawn_key"
 const HITSTOP := &"card_install"      ## M74e: no longer set (the install's hit-stop is gone); cleared on exit
 const INSTALL_SLOW := &"card_install_slow"   ## M74d: the slow-down after it (a RunState time factor)
 const BIT := &"bit"                    ## a bit pickup's id (a Level-up gem has none)
@@ -645,6 +648,9 @@ func _build(seed_n: int, tut := false) -> void:
 	_end = Node2D.new()
 	_end.name = "End"
 	_end.visible = false
+	# M97 (playtest: an upgrade drew over the pause menu): above the room's beats, the armory's top,
+	# the tutorial and a flying core (45); under the title (48), the panels it opens (50+).
+	_end.z_index = 47
 	_end.draw.connect(_draw_end)
 	_ui.add_child(_end)
 	prewarm()
@@ -763,8 +769,16 @@ func enter_room(index: int, from: String) -> void:
 		# M86: the tutorial's fight is the same on both difficulties (no extras).
 		var extras := CardFoes.crowd(r, RunState.rules.enemy_count_mult) if tutorial == null else []
 		var share := CardFoes.share_of(CardFoes.commons_in(r), extras.size())
-		for s: Array in r.spawns + extras:
+		# M97: an enemy killed on an earlier visit stays dead (its key is in r.killed).
+		var all: Array = r.spawns + extras
+		for i in all.size():
+			var s: Array = all[i]
+			var foe_key := "s%d" % i
+			if r.killed.has(foe_key):
+				continue
 			var foe := CardFoes.spawn(s[0], StageRoom.tile_center(s[1], s[2]), stage.stage_no)
+			if foe != null:
+				foe.set_meta(SPAWN_KEY, foe_key)
 			if foe != null and share < 1.0 and String(s[0]) in CardFoes.IDS:
 				foe.set_meta(CardFoes.SHARE, share)
 	_loose_chip(r)
@@ -2004,8 +2018,9 @@ func _forget_drop(id: String) -> void:
 
 
 ## Takes dropped chip `i` back: into a free bay, or through the swap on a full card. A module
-## taken back is a fresh install: what it gave stays, what it does resumes, its counters (the
-## Booster's gauge and packs, the level bar, the slow meter) start again. M74: its state is kept.
+## taken back is a fresh install: what it gave stays, what it does resumes. M74: its state is kept.
+## M97: what it was building (the Bank's balance, the level bar, the Booster's stack) comes back too
+## (GameCard.carried, filled by the swap that dropped it).
 func take_drop(i: int) -> bool:
 	if i < 0 or i >= dropped.size() or panels.mode != &"":
 		return false
@@ -2368,6 +2383,8 @@ static func _half_height(entity: Node) -> float:
 
 func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 	kills += 1
+	if enemy.has_meta(SPAWN_KEY) and stage != null and not room().cleared:
+		room().killed[String(enemy.get_meta(SPAWN_KEY))] = true   # M97: it stays dead
 	if enemy.get(&"card_boss") != true and enemy.get(&"card_elite") != true and enemy.get(&"card_no_bits") != true:
 		var look := CardFoes.look_of(enemy)
 		tally[look] = int(tally.get(look, 0)) + 1
@@ -2856,6 +2873,9 @@ func next_stage() -> void:
 	_boss_seen = 0
 	_boss_phase = 1
 	dropped = []
+	for id: String in card.carried.keys():
+		if not card.has(id):
+			card.carried.erase(id)   # M97: a chip left on the last stage's floor took its state with it
 	memo = {}
 	core = {}
 	floor_items = {}   # M79d: the last stage's bits and hearts stay behind

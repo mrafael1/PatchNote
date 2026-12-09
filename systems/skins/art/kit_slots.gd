@@ -29,6 +29,9 @@ const FOLD_AT_OC := Vector2i(55, 3)   ## FOLD_AT moved in by the 2 px tube
 # --- M83: the teeth (tower art px) -------------------------------------------------------------
 const TBX0 := 6     ## the tooth band with its 1 px ink caps: x 6..61 (56 px, centred on x 33.5)
 const TBX1 := 61
+## M97 (owner 2026-12-09: two pixels floated off a prototype's top teeth): a V0.1 perfboard's top
+## row ends at tower x 59 (its top-right corner is bevelled), so its top carriage ends there too.
+const PROTO_TOP_X1 := 59
 const CX := 34      ## the band's centre pixel pair is x 33..34
 const KNOB: Array[float] = [9.5, 21.5, 33.5, 45.5, 57.5]   ## bottom edge, pitch 12
 const PEG: Array[float] = [15.5, 27.5, 39.5, 51.5]         ## top edge, between the knobs
@@ -79,7 +82,7 @@ static func half_key(h: Dictionary) -> String:
 		return "-"
 	return "%d%s%s%d%d%d%d%d%s" % [int(h.get("oc", false)), String(h.get("tone", "open")).left(1), String(h.get("ramp", "orange")),
 		int(h.get("dim", false)), int(h.get("white", false)), int(h.get("flare", false)), int(h.get("outer", false)), int(h.get("lit", false)),
-		String(h.get("pin", ""))]
+		String(h.get("pin", ""))] + ("|%d" % int(h["x1"]) if h.has("x1") else "")
 
 
 ## The tooth spans of one row (x0..x1, tower x): knobs on a widget's bottom edge (`upper`: the
@@ -186,6 +189,8 @@ static func _rail(g: KitBuf, upper: bool, y: int, h: Dictionary) -> void:
 	var fl := 2 if bool(h.get("flare", false)) else 0
 	var a := maxi(1, TBX0 - fl)
 	var b := mini(66, TBX1 + fl)
+	if h.has("x1"):
+		b = mini(b, int(h["x1"]))   # M97: the carriage stops where the housing's top row does
 	g.rect(a, y, b - a + 1, 1, c).put(a + 1, y, r[3] if hi_tone else r[2]).put(a, y, KitArt.ink()).put(b, y, KitArt.ink())
 
 
