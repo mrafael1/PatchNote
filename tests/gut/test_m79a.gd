@@ -290,7 +290,7 @@ func test_stage_2_trojans_are_tougher() -> void:
 	var t2 := CardFoes.spawn("trojan", mid + Vector2(100, 0), 2)
 	await wait_physics_frames(2)
 	assert_almost_eq((Component.find(t2, Health) as Health).max_hp(),
-		(Component.find(t1, Health) as Health).max_hp() * Tuning.card_s2_hp * CardFoes.common_hp(2) / CardFoes.common_hp(1), 0.01)
+		(Component.find(t1, Health) as Health).max_hp() * Tuning.card_s2_hp, 0.01)   # M103.1: the trojan takes no ramp
 
 
 func test_a_loose_chip_or_a_mimic() -> void:

@@ -472,7 +472,8 @@ func test_swarm_brings_more_enemies_each_weaker() -> void:
 		var plain := {"beetle": 3.0, "worm": 3.0, "spy": 2.0, "bomb": 2.0, "trojan": 12.0}
 		var look := CardFoes.look_of(e)
 		if plain.has(look):
-			assert_eq(h.max_hp(), maxf(1.0, roundf(float(plain[look]) * CardFoes.common_hp(1) * Tuning.card_swarm_hp)), "%s weaker, whole" % look)
+			var ramp := 1.0 if look == "trojan" else CardFoes.common_hp(1)   # M103.1: not the trojan
+			assert_eq(h.max_hp(), maxf(1.0, roundf(float(plain[look]) * ramp * Tuning.card_swarm_hp)), "%s weaker, whole" % look)
 		assert_true(StageRoom.floor_rect().has_point((e as Node2D).global_position), "on the floor")
 	assert_eq(int(m.widget_state()["extra"]), mini(9, extra))
 	# More kills: the room is clean only when the extra ones are dead too.
@@ -516,7 +517,7 @@ func test_champion_crowns_one_enemy_a_room_and_pays_a_rank_once() -> void:
 	assert_gt(kit.px, KitActor.PX, "and drawn bigger")
 	var h := Component.find(champ, Health) as Health
 	var plain := {"beetle": 3.0, "worm": 3.0, "spy": 2.0, "bomb": 2.0, "trojan": 12.0, "glitch": 3.0}
-	assert_almost_eq(h.max_hp(), float(plain[CardFoes.look_of(champ)]) * CardFoes.common_hp(1) * Tuning.card_champion_hp, 0.01, "tougher (M103: the stage ramp)")
+	assert_almost_eq(h.max_hp(), float(plain[CardFoes.look_of(champ)]) * (1.0 if CardFoes.look_of(champ) == "trojan" else CardFoes.common_hp(1)) * Tuning.card_champion_hp, 0.01, "tougher (M103: the stage ramp)")
 	assert_gt(float(m.widget_state()["hp"]), 0.0)
 	assert_eq(m.call(&"champion"), champ)
 	# M74: its death pays bits (and, at 1.0, a heart); never a weapon rank.

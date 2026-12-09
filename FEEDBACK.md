@@ -95,3 +95,6 @@ Source: the owner watching a friend play (notes), plus that friend's `card_runs.
 5. **Enemies die too fast** most of the time.
 6. **Threat:** enemies feel more threatening than before. Stage 1 is right and should not be hard. Stage 2, 3 and later still feel easy and need to ramp up.
 7. **Bosses:** could be a little more aggressive.
+8. **(after M103) The trojan:** do not raise its HP, it already had plenty. Done in M103.1.
+9. **(after M103) Enemies sometimes flee:** the stuck detector sent walkers wandering off in the open. Fixed in M103.1.
+10. **Module offers:** original, not a classic choice of 3. The owner liked A (a carrier bug holds the stolen chip) + B (a bounty sets its state). Mockup: `.check/mockups/v19/carrier_bounty.html`.

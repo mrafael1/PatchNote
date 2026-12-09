@@ -180,7 +180,7 @@ func _physics_process(delta: float) -> void:
 		_stuck_time = 0.0
 		_best_distance = INF
 	else:
-		_track_progress(distance, delta)
+		_track_progress(distance, delta, to_player)
 
 	var steer: Vector2
 	if rules.gravity_enabled:
@@ -378,9 +378,16 @@ func _steer_with_gravity(to_player: Vector2, g: Vector2) -> Vector2:
 	return side
 
 
-func _track_progress(distance: float, delta: float) -> void:
+func _track_progress(distance: float, delta: float, to_player := Vector2.ZERO) -> void:
 	if _wander_left > 0.0:
 		_wander_left -= delta
+		return
+	# M103.1 (owner 2026-12-09: "sometimes enemies flee, why?"): a walker that sees the player is
+	# never stuck. A player kiting at the walker's pace kept it from closing in, so it wandered off
+	# in a random direction for wander_time (it looked like fleeing). Only a wall in the way counts.
+	if to_player != Vector2.ZERO and not EnemyCommon.ray_hits_world(self, global_position, global_position + to_player):
+		_best_distance = distance
+		_stuck_time = 0.0
 		return
 	if distance < _best_distance - Tuning.TILE * 0.5:
 		_best_distance = distance

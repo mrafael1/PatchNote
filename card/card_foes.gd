@@ -163,7 +163,7 @@ static func spawn(id: String, at: Vector2, stage_no := 1) -> Node:
 		if stage_no == 3:
 			return KernelFoes.spawn("root", at)   # M81b: stage 3's boss, the final one
 		return RunState.spawn(BOSS_SCENE, at, {&"from_spawner": true})
-	var ramp := common_hp(stage_no)   # M103: every common enemy, by stage
+	var ramp := 1.0 if id == "trojan" else common_hp(stage_no)   # M103: every common enemy, by stage (M103.1 owner: not the trojan, it had plenty)
 	if KernelFoes.has(id):
 		return KernelFoes.spawn(id, at, {&"hp_mult": ramp})   # M81a: stage 3's kinds
 	if HeapFoes.has(id):
@@ -183,7 +183,8 @@ static func spawn(id: String, at: Vector2, stage_no := 1) -> Node:
 
 ## M103 (owner 2026-12-09: "monsters die too fast", the later stages too easy): a common enemy's
 ## HP times Tuning.card_hp_all, then times its stage's Tuning.card_stage_hp (inside numbers 0-3;
-## the KEY STAGE and THE BOARD's first rooms stay gentle). Elites and bosses keep their own HP.
+## the KEY STAGE and THE BOARD's first rooms stay gentle). Elites, bosses and the trojan (M103.1,
+## owner: "it already had plenty") keep their own HP.
 static func common_hp(stage_no: int) -> float:
 	var ramp: Array[float] = Tuning.card_stage_hp
 	return Tuning.card_hp_all * ramp[clampi(stage_no, 0, ramp.size() - 1)]

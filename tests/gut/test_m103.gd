@@ -82,3 +82,33 @@ func test_common_enemies_tougher_by_stage() -> void:
 		"a stage-1 kind in the HEAP: its kind's HP times the stage ramp")
 	var pointer := CardFoes.spawn("pointer", mid + Vector2(80, 0), 2)
 	assert_almost_eq(float(pointer.get(&"hp_mult")), CardFoes.common_hp(2), 0.0001, "a HEAP kind takes the ramp too")
+
+
+## M103.1: the trojan keeps its own HP (no ramp); a walker in sight of a player it cannot catch
+## keeps chasing (no wander). Both fail on M103.
+func test_trojan_takes_no_ramp() -> void:
+	await _boot(7, 3)
+	await _clear()
+	var mid := StageRoom.floor_rect().get_center()
+	var t := CardFoes.spawn("trojan", mid, 3)
+	assert_almost_eq(float(t.get(&"hp_mult")), Tuning.card_s3_hp, 0.0001, "its stage's kind HP only")
+
+
+func test_a_walker_in_sight_never_wanders_off() -> void:
+	await _boot(7, 3)
+	await _clear()
+	var mid := StageRoom.floor_rect().get_center()
+	game.player.global_position = mid + Vector2(-4.0 * Tuning.TILE, 0)
+	var b := CardFoes.spawn("trojan", mid + Vector2(4.0 * Tuning.TILE, 0), 3)
+	await wait_physics_frames(2)
+	# No progress for twice the stuck time (the same distance each tick), the player in plain sight.
+	var to_player: Vector2 = game.player.global_position - (b as Node2D).global_position
+	for i in 40:
+		b.call(&"_track_progress", to_player.length(), Tuning.stuck_time / 20.0, to_player)
+	assert_lte(float(b.get(&"_wander_left")), 0.0, "never wanders off while it sees the player")
+	# Behind a wall it still may (the stuck detector kept for real blocks).
+	for i in 40:
+		b.call(&"_track_progress", to_player.length(), Tuning.stuck_time / 20.0)
+		if float(b.get(&"_wander_left")) > 0.0:
+			break
+	assert_gt(float(b.get(&"_wander_left")), 0.0, "with no sight given, the old detector still runs")
