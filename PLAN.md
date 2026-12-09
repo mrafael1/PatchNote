@@ -281,6 +281,7 @@ the milestone's Numbers.
 | M84 | **Friends playtest tweaks: bank, armory, difficulty** | PLAN 0.18 (the v17 friends playtest, owner decisions 2026-12-05/06): Bank tiers 0 / 25 / 50 / 150 and a 15-bit Ranter hit; the armory is a test range (the gun fires and swaps, free rounds, a target dummy that never dies and counts nothing); Easy / Normal difficulty picked before a new run (Easy preselected), Normal = x1.5 commons with the same bits per room, enemy cooldowns x0.8, wind-ups x0.8, speed x1.1, bosses unchanged; sparse save setting and telemetry field (built: 6.125) | new test_m84; test_m74c, test_settings, the M43.3 rules fixture updated |
 | M77b | **The polish review** | A reviewer pass over M73-M77: every module, weapon card, held gun, room beat, the armory, the shop, the route screen and the HUD side by side; the clear small mismatches fixed (off-centre icons, a clipped EVOLVED tab, the EVO word across its bar, beats on top of each other, the word beats' style, bare buffs on the wall rail, the offer lines' case, an ejected Evolve's tab and heart); the rest listed for the owner (built: 6.105) | test_m77b 7/7 |
 | M100 | **The big cleanup** | owner 2026-12-09: delete the old game (tag `pre-cleanup` first), card-run gates (`check.ps1` rewritten: import, two inert boots, GUT, `card_hash`), PLAN v9 archived, this file. **Numbers:** `card_hash` 0 failures against `ref_m100` (recorded before the first deletion) | — |
+| M101 | **The snap in its link's colour** | owner 2026-12-09 (readability): a snap plays a beat in its link's colour like a module's install (spark burst, a surge of current through both widgets, the frame lines and blink in the colour), stronger at x2 / x3 (more sparks and waves, a shake, a higher click). **Numbers:** card hash unchanged (`ref_m100`) | the look of the beat |
 
 ### 2.1 As built (M100): the big cleanup
 **What went:** 958 tracked files: `campaign/`, `devsession/`, `genres/`, `director/`, `events/`,
@@ -302,7 +303,23 @@ card hash); `tools/export.ps1` builds the card run into `builds/windows/` as `ex
 **Deviations:** the `Tuning` knobs of the old game are left in place (some are read by computed names,
 `Tuning.get("%s_hp" % id)`); prune them per key later.
 
+### 2.2 As built (M101): the snap in its link's colour
+`Tower.snap_colour(g)` is the seam's colour link (`CardCombos.link_colour`; "" for a secret combo's
+joint alone, which keeps its source's colour) and `snap_level(g)` how many shown seams share it (1-3).
+`_draw_snap_fx` adds, from the slam: sparks off both ends of the seam (3 a side per level, fixed
+angles, white for two frames then the link's light, a 2 px tail; 2x2 heads at x2 / x3), and `level`
+waves of current (a bright 2 px front running up the upper widget and down the lower one, a wash of the
+colour behind it, `SURGE_GAP` apart; x3 ends in a faint wash over both). The charge, the frame lines
+and the ring blink take the link's colour (the ring 0.45, 0.7 at x3). x2 / x3 shake the tower
+(`SHAKE` x1 / x2) and the relay click plays at pitch 1.12 / 1.25. The beat redraws until
+`SNAP_FX_TIME` (0.55 s). Nothing under reduce_flashing (the cut stays).
+**Tests:** `test_m101.gd` (3: colour and level per seam, x2 and x3, the redraw window); fails on M100
+(no `snap_colour`). **Captures:** `.check/m101/snap_0..2.png` (orange x1, cyan x2, cyan x3, 8 moments
+from 0.05 to 0.5 s). **Numbers:** card hash 0 failures against `ref_m100`.
+
 ## 3. Still open (each with a proposed default)
+- **M101 (2.2):** the snap's beat is my design (sparks, surge waves, wash at x3, shake and a higher
+  click at x2 / x3): keep, or tune (stronger, longer, a "x2" / "x3" glyph on the seam)?
 - **M99 (6.144):** Infinite ammo's top teeth are red (+10% damage); cyan (fire rate) would make it a one-colour module: fine? M99.1: should the lifted chip's own widget show the lift too (its pips, a mark), beyond Evolve's icon and the conduit? Evolved Fusion = one more merge charge (5 guns): right? A merged-in gun gives its rank-6 mechanic, the higher rank and its shots, and a gun whose mechanic the legendary has already still merges (rank and shots only): right? The Fusion widget does not show the charges yet: draw them (pips) next?
 - **M98 (6.143):** the 14 secret combo lines and the redrawn glyphs are my wording and drawing: change any? The armory header plate is 3 px lower to fit the level plates: fine?
 - **M97 (6.142):** Fusion's "no second gun until leaving the room" did not reproduce: where did the second gun come from (elite / boss drop, Locked room cache, Shop, armory)? A snapped pair now closes 7 rows (was 8) and OC teeth stand 1 row out: fine?

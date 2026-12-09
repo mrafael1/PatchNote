@@ -48,7 +48,7 @@ func _ready() -> void:
 	game.panels.cancelled.connect(func() -> void: play(&"swap_cancel"))
 	game.terminal.deployed.connect(func() -> void: play(&"term_deploy", 0.0))
 	# M78a: the couplers and the drag-swap. M83: the click on the snap's slam (the teeth bite).
-	game.tower.snapped.connect(func(_g: int) -> void: play(&"link_click", 0.0))
+	game.tower.snapped.connect(func(g: int) -> void: play(&"link_click", 0.0, [1.0, 1.12, 1.25][game.tower.snap_level(g) - 1]))   # M101: x2 / x3 click higher
 	game.tower.unlinked.connect(func(_g: int) -> void: play(&"link_pop"))
 	game.card.moved.connect(func(_a: int, _b: int) -> void: play(&"unit_drop"))
 	game.tower.reinstalled.connect(_score)   # M78a.1: a swap's landing plays the install's score

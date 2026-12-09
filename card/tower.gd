@@ -80,6 +80,14 @@ const FIRE_LIT := 0.1     ## M83: the source's teeth flash in its colour (33 ms 
 const FIRE_BORDER := 0.066 ## ...then the target's border lights (2 frames)
 const FIRE_PLAIN := 0.3   ## reduce_flashing: the source's teeth stay lit this long instead
 const EVO_FLASH := 0.066  ## an evolution: the conduit flashes (1-2 frames)
+## M101 (owner 2026-12-09): the snap in its link's colour. From the slam, sparks burst off the seam's
+## ends (SPARK_TIME) and a surge of current runs out of the joint through both widgets (SURGE_TIME,
+## one wave per seam of that colour: x2 two, x3 three, SURGE_GAP apart); the frame lines and the
+## blink take the colour too. Nothing under reduce_flashing (the cut stays).
+const SPARK_TIME := 0.25
+const SURGE_TIME := 0.2
+const SURGE_GAP := 0.07
+const SNAP_FX_TIME := 0.55   ## SLAM_AT + SURGE_TIME + 2 * SURGE_GAP, rounded up: the beat redraws until then
 
 var loadout: Loadout
 var game_card: GameCard:
@@ -430,6 +438,8 @@ func _process(_delta: float) -> void:
 		var since := _gap_since(g)
 		if not _snapped[g] and since >= (0.0 if plain else SLAM_AT):
 			_snapped[g] = true
+			if not plain and snap_level(g) >= 2:
+				_shake_until = _now() + int(SHAKE * 1000.0 * (snap_level(g) - 1))   # M101: x2 / x3 hit harder
 			snapped.emit(g)
 		slam = slam or (not plain and since >= SLAM_AT and since < SNAP[5][0])
 	if not lift.is_empty() or not _fires.is_empty() or _gap_busy():
@@ -1032,7 +1042,7 @@ func _update_links() -> void:
 ## True while a joint snaps or unmeshes (every frame redraws).
 func _gap_busy() -> bool:
 	for g in _gap_t0.size():
-		if _gap_since(g) < SNAP_TIME:
+		if _gap_since(g) < SNAP_FX_TIME:
 			return true
 	return false
 
@@ -1240,6 +1250,28 @@ func gap_state(g: int) -> String:
 	if _breaking(g):
 		return "unmesh"
 	return "open" if rest else ""
+
+
+## M101: the colour gap `g` snaps in (a KitArt ramp: "cyan", "red", "violet", "orange", "mint"), or
+## "" when its two modules do not match by colour (a secret combo's joint alone).
+func snap_colour(g: int) -> String:
+	if game_card == null or g < 0 or g >= gap_count():
+		return ""
+	var a := game_card.at(g)
+	var b := game_card.at(g + 1)
+	return CardCombos.link_colour(a.id, b.id) if a != null and b != null else ""
+
+
+## M101: how many shown seams snap in gap `g`'s colour (1 to 3: the link's x2 / x3), 1 without one.
+func snap_level(g: int) -> int:
+	var col := snap_colour(g)
+	if col == "":
+		return 1
+	var n := 0
+	for q in gap_count():
+		if link_shown(q) and snap_colour(q) == col:
+			n += 1
+	return clampi(n, 1, 3)
 
 
 ## M99.1: Evolve's conduit shows on gap `g` now (its target below, both bays resting, neither held).
@@ -1564,24 +1596,82 @@ func _frame_run(i: int, dy: int, p: float, from_bottom: bool, col: Color) -> voi
 
 
 ## M83: the install's 40% white blink on a widget's frame edge only (a 2 px ring; read-outs clear).
-func _ring(i: int, dy: int) -> void:
+## M101: the snap's blink in its link's colour (`tint`, `alpha`).
+func _ring(i: int, dy: int, tint := Color.WHITE, alpha := 0.4) -> void:
 	var y := KitTower.unit_y(i) + dy
-	var c := Color(1, 1, 1, 0.4)
+	var c := Color(tint, alpha)
 	for r: Rect2 in [Rect2(3, y, 62, 1), Rect2(2, y + 1, 64, 1), Rect2(2, y + KitTower.WH - 2, 64, 1), Rect2(3, y + KitTower.WH - 1, 62, 1),
 			Rect2(2, y + 2, 2, KitTower.WH - 4), Rect2(64, y + 2, 2, KitTower.WH - 4)]:
 		draw_rect(r, c)
+
+
+## M101: the snap's burst and surge at gap `g`, `since` s after its link showed. At the slam, sparks
+## fly off both ends of the seam (3 a side per level, fanned outward, no RNG: fixed angles), white for
+## two frames, then the link's light, with a one-pixel tail. Then `level` waves of current leave the
+## joint: a 2 px band runs up the upper widget and down the lower one (light over mid, see-through),
+## SURGE_GAP apart. At x3 the last wave ends in a faint wash over both widgets.
+func _draw_snap_fx(g: int, pos: Array[int], since: float, ramp: Array, level: int) -> void:
+	var t := since - SLAM_AT
+	if t < 0.0:
+		return
+	var cy := int(seam(g, pos)["cy"])
+	if t < SPARK_TIME:
+		var u := t / SPARK_TIME
+		var reach := (10.0 + 4.0 * level) * (1.0 - (1.0 - u) * (1.0 - u))
+		var head: Color = Color.WHITE if t < 0.066 else ramp[4]
+		var tail: Color = ramp[3] if u < 0.6 else ramp[2]
+		var per := 3 * level
+		for side: int in [-1, 1]:
+			var x0 := float(KitSlots.TBX0 - 3) if side < 0 else float(KitSlots.TBX1 + 3)
+			for k in per:
+				var a := (k + 0.5) / per * PI * 0.8 - PI * 0.4   # -72..72 degrees around the outward axis
+				var d := Vector2(cos(a) * side, sin(a))
+				var r := reach * (0.7 + 0.3 * float((k * 7) % 5) / 4.0)
+				var p := Vector2(x0, cy) + d * r
+				for b2 in 2:
+					var q := Vector2(x0, cy) + d * maxf(r - 1.5 * (b2 + 1), 0.0)
+					draw_rect(Rect2(floorf(q.x), floorf(q.y), 1, 1), tail if b2 == 0 else Color(tail, 0.5))
+				var hs := 2.0 if level >= 2 and u < 0.5 else 1.0
+				draw_rect(Rect2(floorf(p.x), floorf(p.y), hs, hs), head)
+	var up_top := KitTower.unit_y(g) + pos[g]
+	var lo_bot := KitTower.unit_y(g + 1) + pos[g + 1] + KitTower.WH - 1
+	var span := maxi(cy - up_top, lo_bot - cy)
+	for w in level:
+		var tw := t - w * SURGE_GAP
+		if tw < 0.0 or tw >= SURGE_TIME:
+			continue
+		var d2 := int(tw / SURGE_TIME * span)
+		var fade := 1.0 - tw / SURGE_TIME * 0.6
+		# The wash the wave leaves behind it, from the seam to the front (both widgets).
+		var top := maxi(cy - d2 + 2, up_top + 1)
+		var bot := mini(cy + d2 - 2, lo_bot - 1)
+		if bot > top:
+			draw_rect(Rect2(3, top, 62, bot - top + 1), Color(ramp[3], 0.22 * fade))
+		for y: int in [cy - d2, cy + d2]:
+			if y < up_top or y > lo_bot:
+				continue
+			var ahead := y - 1 if y < cy else y + 1
+			draw_rect(Rect2(3, mini(y, ahead), 62, 2), Color(ramp[4], 0.9 * fade))
+			var behind := y + 1 if y < cy else y - 1
+			draw_rect(Rect2(3, behind if y < cy else behind, 62, 1), Color(ramp[3], 0.6 * fade))
+	if level >= 3:
+		var tl := t - (level - 1) * SURGE_GAP - SURGE_TIME
+		if tl >= 0.0 and tl < 0.1:
+			draw_rect(Rect2(3, up_top + 1, 62, lo_bot - up_top - 1), Color(ramp[3], 0.18 * (1.0 - tl / 0.1)))
 
 
 ## M83: the snap's beat around each joint (not under reduce_flashing: one cut): the facing edges
 ## light (charge, lurch; white on the slam), sparks off the seam's ends (slam, recoil), the frame
 ## lines run round both widgets, then the ring blinks. In a cascade each widget gets the lines and
 ## the blink once, from the first joint that holds it. An unmeshing joint throws two dull chips.
+## M101: all of it in the link's colour (snap_colour; a secret combo's joint alone keeps its source's),
+## plus the spark burst and the surge (_draw_snap_fx), stronger at x2 and x3 (snap_level).
 func _draw_snaps(pos: Array[int]) -> void:
 	if SaveGame.reduce_flashing():
 		return
 	var order: Array[int] = []
 	for g in gap_count():
-		if link_shown(g) and _settled(g) and _gap_since(g) < SNAP_TIME:
+		if link_shown(g) and _settled(g) and _gap_since(g) < SNAP_FX_TIME:
 			order.append(g)
 	order.sort_custom(func(a: int, b: int) -> bool: return _gap_t0[a] < _gap_t0[b])
 	var claimed := {}
@@ -1594,25 +1684,25 @@ func _draw_snaps(pos: Array[int]) -> void:
 		var since := _gap_since(g)
 		if since < 0.0:
 			continue
+		var link := snap_colour(g)
+		var ramp: Array = KitArt.ramp(link) if link != "" else KitStates.ramp(source_of(g))
+		var level := snap_level(g)
+		_draw_snap_fx(g, pos, since, ramp, level)
+		if since >= SNAP_TIME:
+			continue
 		var fi := _frame_of(SNAP, since)
-		var col: Color = KitStates.ramp(source_of(g))[3]
+		var col: Color = ramp[3]
 		if fi <= 4:
-			var ec := KitArt.c("lime", 3) if fi == 0 else (Color.WHITE if fi == 4 else KitArt.c("lime", 4))
+			var ec: Color = ramp[2] if fi == 0 else (Color.WHITE if fi == 4 else ramp[4])
 			_edge_line(g, pos[g], true, ec)
 			_edge_line(g + 1, pos[g + 1], false, ec)
-		if fi == 4 or fi == 5:
-			var cy := int(seam(g, pos)["cy"])
-			var dd := 0 if fi == 4 else 2
-			var xl := KitSlots.TBX0 - 3
-			var xr := KitSlots.TBX1 + 3
-			for p: Vector2i in [Vector2i(xl - dd, cy - 1 - dd), Vector2i(xl - dd, cy + 2 + dd), Vector2i(xr + dd, cy - 1 - dd), Vector2i(xr + dd, cy + 2 + dd)]:
-				draw_rect(Rect2(p.x, p.y, 1, 1), Color.WHITE if fi == 4 else KitArt.c("lime", 4))
 		if fi >= 6:
 			for b in own:
 				_frame_run(b, pos[b], [0.33, 0.66, 1.0, 1.0][fi - 6], b == g, col)
 		if fi == 9:
 			for b in own:
-				_ring(b, pos[b])
+				_ring(b, pos[b], ramp[4], 0.45 if level < 3 else 0.7)
+
 	for g in gap_count():
 		if not _breaking(g):
 			continue
