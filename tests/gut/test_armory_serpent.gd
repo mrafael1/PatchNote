@@ -185,6 +185,24 @@ func _key(code: Key) -> void:
 	await wait_physics_frames(2)
 
 
+func test_a_bought_link_pulses_in_its_colour() -> void:
+	await _boot_armory()
+	var t := game.terminal
+	assert_true(t.open_rewire())
+	await wait_physics_frames(2)
+	assert_true(t.rewire)
+	assert_eq(t.link_fx_u(), 1.0, "nothing bought: no effect")
+	game.bits = 999
+	var ramp := String(t.link_card(1)["ramp"])
+	assert_true(t.buy_link(1))
+	assert_eq(t.link_fx["i"], 1)
+	assert_eq(t.link_fx["ramp"], ramp, "the bought link's colour, not the next card's")
+	assert_lt(t.link_fx_u(), 0.5, "running")
+	await wait_physics_frames(2)   # it draws without an error
+	t.time_shift += int(CardTerminal.LINK_FX * 1000.0) + 1
+	assert_eq(t.link_fx_u(), 1.0, "over")
+
+
 func test_f3_goes_to_the_armory_and_f4_gives_bits_in_debug_builds_only() -> void:
 	CardGame.next_stage_no = 1
 	CardGame.next_seed = 7

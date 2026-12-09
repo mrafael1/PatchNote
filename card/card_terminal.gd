@@ -62,6 +62,7 @@ const LEAVE := 40.0          ## art px further than where the chip was loaded: i
 const PULL := 0.35           ## a RANDOM chip's flight from its bay to the socket (Tower.OUT_TIME)
 const FLASH := 0.9           ## the flash in the socket
 const PLAIN_FLASH := 0.3     ## ... under reduce_flashing
+const LINK_FX := 0.45        ## a bought link's flash and the screen's pulse
 const DONE := 0.9            ## the machine's screen shows the result this long
 const ASK_MS := 3000         ## DEPLOY with a chip on the floor: a second press within this goes
 const PASSIVE_PAGE_MS := 3000   ## the PASSIVES display turns its page this often (more than four buffs)
@@ -109,6 +110,10 @@ var _passive_at := -100000
 var rewire := false          ## the serpent's Rewire overlay is open
 var link_offers: Array[String] = []   ## its LINK BOOST cards (CardCombos.LINKS tags; [] until its first opening)
 var link_hot := -1           ## the card under the pointer (-1 none)
+## The last LINK BOOST bought: {i (its card), ramp (the link's colour), t0 (_now)}. For LINK_FX s
+## the card blinks white and throws a ring, and the screen pulses in the link's colour
+## (reduce_flashing: nothing).
+var link_fx := {}
 var _leave_hot := false
 var _rng: RandomNumberGenerator
 var _line := ""              ## the serpent's last answer
@@ -505,6 +510,7 @@ func buy_link(i: int) -> bool:
 		queue_redraw()
 		return false
 	var tag := link_offers[i]
+	link_fx = {"i": i, "ramp": String(CardCombos.boost_row(tag)[5]), "t0": _now()}
 	game.bits -= price
 	game.card.link_extra[tag] = float(game.card.link_extra.get(tag, 0.0)) + Tuning.card_term_link_step
 	bought.append("link:%s" % tag)
@@ -1160,6 +1166,33 @@ func serpent_line() -> String:
 	return HELLO
 
 
+## How far a bought link's effect has run (0 .. 1; 1: none, or over).
+func link_fx_u() -> float:
+	if link_fx.is_empty():
+		return 1.0
+	return clampf((_now() - int(link_fx["t0"])) / 1000.0 / LINK_FX, 0.0, 1.0)
+
+
+## A LINK BOOST was just bought: the screen pulses in the link's colour (a soft tint and a line
+## round the panel, fading), the card blinks white and throws a ring in that colour, so the next
+## card does not just pop in its place. Whole pixels; nothing under reduce_flashing.
+func _draw_link_fx(node: Node2D, plain: bool) -> void:
+	var u := link_fx_u()
+	if u >= 1.0 or plain:
+		return
+	var r: Array = KitArt.ramp(String(link_fx["ramp"]))
+	var out := 1.0 - u
+	node.draw_rect(Rect2(Vector2.ZERO, Vector2(size)), KitArt.alpha(r[3], 0.2 * out * out))
+	var panel := Rect2(KitRewire.panel_rect(size.x))
+	for j in 2:
+		node.draw_rect(panel.grow(1.0 + j + floorf(u * 4.0)), KitArt.alpha(r[4] if j == 0 else r[3], out), false, 1.0)
+	var card := Rect2(KitRewire.link_rect(size.x, int(link_fx["i"])))
+	if u < 0.5:
+		node.draw_rect(card.grow(-1.0), KitArt.alpha(KitArt.WHITE, 1.0 if u < 0.15 else 0.85 * (1.0 - u * 2.0)))
+	node.draw_rect(card.grow(1.0 + floorf(u * 7.0)), KitArt.alpha(r[4], out), false, 1.0)
+	node.draw_rect(card.grow(floorf(u * 4.0)), KitArt.alpha(r[3], out * 0.7), false, 1.0)
+
+
 ## The Rewire overlay (the art layer over the room; `node`'s origin is the room's top-left): the
 ## room dims except the wall's bits count, then KitRewire's frame and, over it, what changes.
 func _draw_rewire(node: Node2D) -> void:
@@ -1220,6 +1253,7 @@ func _draw_rewire(node: Node2D) -> void:
 		node.draw_texture(KitArt.tex_of("rewire_card|" + str(c), func() -> KitBuf:
 			c["rows"] = BuffBar.glyph_of("snap", String(c["tag"]))
 			return KitRewire.card(c)), Vector2(KitRewire.link_rect(w, i).position))
+	_draw_link_fx(node, plain)
 	# The serpent: its portrait, what it says, the way out.
 	var f := serpent_frame(k, plain)
 	var eye: int = f["eye"]
