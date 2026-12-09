@@ -743,6 +743,8 @@ var card_install_plain := 2.0        # under reduce_flashing: the plate just sho
 var card_install_slow := 0.25        # at the slot, the game runs at this speed...
 var card_install_slow_s := 0.35      # ...this long (real seconds; never in the armory, never under reduce_flashing)
 var card_install_ease_s := 0.25      # ...then eases back to full speed over this
+var card_hurt_stop := 0.05           # M92: the hit-stop as the player is hit: the world runs at this speed...
+var card_hurt_stop_frames := 4       # ...for this many drawn frames (0: none; never under reduce_flashing)
 # M74d: hovering a module unit on the tower shows its plate; it lingers this long after the mouse leaves.
 var card_hover_linger := 0.25
 # M74e (owner playtest): a boss drops an upgrade core where it died; walking onto it upgrades one

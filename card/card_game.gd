@@ -142,6 +142,20 @@ var sound: Sound                       ## M72
 var ears: CardSound
 var dropped: Array[Dictionary] = []
 var slow_veil: SlowVeil
+## M92 (readability pass): the hit's screen effects, the one combo banner, and the hit-stop: the
+## world nearly stops for `Tuning.card_hurt_stop_frames` drawn frames after a hit (counted in
+## frames, not msec, so a fixed-fps run replays; never under reduce_flashing).
+const HURT_STOP := &"card_hurt"
+const STATUS_Y := 3                    ## M92.2: art px from the frame's top edge to the status bar (owner)
+const COMBO_BANNER_Y := 34             ## art px from the room's top to the combo banner (under the rule banner)
+var hurt_fx: HurtFx
+var combo_banner: ComboBanner
+var boot_fx: BootFx                    ## M92.2: the install's screen boot (owner: "install effect was perfect")
+var _hurt_frames := 0
+## M92.3 (owner 2026-12-07): the combos and snaps on the card that the banner has shown. One that
+## is lost (a module out, a pair pulled apart) leaves this set, so regaining it shows it again.
+var combos_shown := {}
+var _shown_ids: Array[String] = []     ## the card's ids when the set was last pruned
 var _drop_views: Array[ChipDrop] = []
 var _offer_keep := {}
 var _pick_held := -1                   ## the pack card waiting for its slot
@@ -518,6 +532,7 @@ func _build(seed_n: int, tut := false) -> void:
 	hud.view_w = room_px.x
 	hud.position = Vector2(room_at.x, room_at.y - BAR_MIN)
 	hud.health = health
+	hud.status_at = Vector2i(5, STATUS_Y - int(hud.position.y))   # M92.2: 3 px under the frame's top edge
 	hud.stage = stage
 	_ui.add_child(hud)
 	hud.z_index = 3   # M71c.2: above the slow wash (the hearts keep their colour)
@@ -563,6 +578,20 @@ func _build(seed_n: int, tut := false) -> void:
 	slow_veil.world_px = WORLD_PX
 	_ui.add_child(slow_veil)
 	world.add_child(slow_veil.make_tint(Vector2(room_px) * WORLD_PX))
+	# M92: the hit's vignette and chromatic pulse over the room, the combo banner at its top.
+	hurt_fx = HurtFx.new()
+	hurt_fx.name = "HurtFx"
+	hurt_fx.view = Rect2(Vector2(room_at), Vector2(room_px))
+	_ui.add_child(hurt_fx.make_pulse())
+	_ui.add_child(hurt_fx)
+	combo_banner = ComboBanner.new()
+	combo_banner.name = "ComboBanner"
+	combo_banner.position = Vector2(room_at.x + room_px.x / 2, room_at.y + COMBO_BANNER_Y)
+	_ui.add_child(combo_banner)
+	boot_fx = BootFx.new()   # M92.2: the whole frame answers a module going in
+	boot_fx.name = "BootFx"
+	boot_fx.frame = Vector2(art)
+	_ui.add_child(boot_fx)
 	panels.cancelled.connect(close_swap)
 	_ui.add_child(panels)
 	# M74b: the terminal is a room in the world (under the player); its overlay (the chip the
@@ -625,6 +654,10 @@ func _layout() -> void:
 	var zoom := k / WORLD_PX
 	camera.zoom = Vector2(zoom, zoom)
 	camera.position = -Vector2(origin + room_at * k) / zoom
+	if hurt_fx != null:
+		hurt_fx.k = k   # M92: the pulse splits by whole art px
+	if boot_fx != null:
+		boot_fx.k = k
 	_bars.queue_redraw()
 
 
@@ -925,7 +958,36 @@ func _process(delta: float) -> void:
 	if (not held.is_empty() or not offer_held.is_empty()) and not can_rearrange():
 		cancel_held()   # M78a: an enemy appeared (or a panel opened): the layout stays as it was
 	update_hover()
-	camera.offset = Vector2(0, WORLD_PX) if Time.get_ticks_msec() < _kick_until else Vector2.ZERO
+	hud.map_covered = map_covered()
+	_forget_lost_combos()
+	_tick_hurt_stop()
+	camera.offset = (Vector2(0, WORLD_PX) if Time.get_ticks_msec() < _kick_until else Vector2.ZERO) \
+			+ hurt_fx.shake(Time.get_ticks_msec()) * WORLD_PX
+
+
+## M92: something plays behind the minimap: the player, an enemy or a pickup stands inside its
+## box (ViewHud.map_rect, a sprite's half around the map). The HUD fades the map while it is so.
+func map_covered() -> bool:
+	if hud == null or stage == null or hud.map_ripped:
+		return false
+	# The HUD's art px: the room's, BAR_MIN lower (the HUD starts on the case bar).
+	var box := hud.map_rect()
+	box.position -= Vector2(room_at) - hud.position
+	for group: StringName in [&"player", &"enemy", &"pickup"]:
+		for e in get_tree().get_nodes_in_group(group):
+			if e is Node2D and box.has_point((e as Node2D).global_position / WORLD_PX):
+				return true
+	return is_instance_valid(player) and box.has_point(player.global_position / WORLD_PX)
+
+
+## M92: the hit-stop's frames run out, then time is given back.
+func _tick_hurt_stop() -> void:
+	if _hurt_frames <= 0:
+		return
+	_hurt_frames -= 1
+	if _hurt_frames == 0 or ended != &"":
+		_hurt_frames = 0
+		RunState.clear_time_factor(HURT_STOP)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1504,6 +1566,9 @@ func _on_seated(index: int, id: String) -> void:
 	if not tower.reinstalling(index):
 		installs += 1   # M78a.1: a swap's landing seats too (its kick, hop and ring), but installs nothing
 	perch.on_installed()
+	call_out_secrets()
+	if not tower.reinstalling(index):
+		boot_fx.boot(KitStates.ramp(id)[3])   # M92.2: in the module's colour (calm: a thin line only)
 	var fresh := _slow_ids.has(id)
 	_slow_ids.erase(id)
 	if SaveGame.reduce_flashing():
@@ -2009,7 +2074,7 @@ func reel_target(sym: int) -> Vector2:
 		0, 1, 2:
 			return hud.position + Vector2(hud.bits_at()) + Vector2(8, 5)
 		3:
-			return hud.position + Vector2(ViewHud.HEARTS_AT) + Vector2(hud.hearts() * 11, 4)
+			return hud.position + Vector2(hud.heart_at(hud.hearts())) + Vector2(0, 5)
 	return Vector2.ZERO
 
 
@@ -3599,6 +3664,15 @@ func _on_player_hit(info: RefCounted) -> void:
 	if info is DamageInfo:
 		last_hit = String((info as DamageInfo).kind)   # M87: the log's cause of death
 	perch.on_hit()
+	# M92: the hit reads on the screen: the vignette from its side, the pulse, the shake (HurtFx,
+	# the camera) and a few frames of hit-stop. The heart's flash is the HUD's, the blink the kit's.
+	var toward := Vector2.ZERO
+	if info is DamageInfo and is_instance_valid(player) and (info as DamageInfo).pos != Vector2.ZERO:
+		toward = (info as DamageInfo).pos - player.global_position
+	hurt_fx.hit(toward)
+	if not SaveGame.reduce_flashing() and Tuning.card_hurt_stop_frames > 0 and ended == &"":
+		_hurt_frames = Tuning.card_hurt_stop_frames
+		RunState.set_time_factor(HURT_STOP, Tuning.card_hurt_stop)
 
 
 func _on_player_died() -> void:
@@ -3991,6 +4065,41 @@ var combos_said := {}
 var snap_lines := 0
 
 
+## M92.3: the card changed: a combo or a snap that is no longer on it is forgotten, so the banner
+## shows it again when it comes back.
+func _forget_lost_combos() -> void:
+	var ids := card.ids()
+	if ids == _shown_ids:
+		return
+	_shown_ids = ids.duplicate()
+	if combos_shown.is_empty():
+		return
+	var on := {}
+	for n: String in CardCombos.formed(ids):
+		on[n] = true
+	for names: Array in CardCombos.gap_names(ids):
+		for n: String in names:
+			on[n] = true
+	for n: String in combos_shown.keys():
+		if not on.has(n):
+			combos_shown.erase(n)
+
+
+## M92: the secret combos (CardCombos.TABLE's card-wide pairs; the runs come with their snap) on
+## the card that the banner has not shown since they formed go to it (M92.3: again after a combo
+## was lost and regained). A snap that follows hangs under it.
+func call_out_secrets() -> Array[String]:
+	_forget_lost_combos()
+	var said: Array[String] = []
+	for n: String in CardCombos.formed(card.ids()):
+		if combos_shown.has(n) or CardCombos.members(n).size() != 2:
+			continue
+		combos_shown[n] = true
+		combo_banner.secret(n)
+		said.append(n)
+	return said
+
+
 func _on_snapped(g: int) -> void:
 	var a := g
 	var b := g
@@ -4006,6 +4115,24 @@ func _on_snapped(g: int) -> void:
 	for q in range(a, b + 1):
 		for n: String in tower.gap_names(q):
 			combos_said[n] = true
+	# M92: the snap's callout goes through the combo banner: a run is a SECRET COMBO of its own, a
+	# boost hangs under the secret combo it came with (or shows its strip alone). M92.3: the banner
+	# shows a snap again when it was lost and regained (the mascot's line stays once a run).
+	_forget_lost_combos()
+	# M92.4: every new snap of the block goes to the banner (they stack under one another); the
+	# runs first, so the snaps hang under their plate.
+	var show: Array[String] = []
+	for q in range(a, b + 1):
+		for n: String in tower.gap_names(q):
+			if not combos_shown.has(n):
+				combos_shown[n] = true
+				show.append(n)
+	for n in show:
+		if CardCombos.boost_row(n).is_empty():
+			combo_banner.secret(n)
+	for n in show:
+		if not CardCombos.boost_row(n).is_empty():
+			combo_banner.snap(n)
 	if fresh == "":
 		return
 	var full := CardCombos.members(fresh).size() >= KitTower.UNITS
