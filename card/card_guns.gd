@@ -156,7 +156,7 @@ static func has_recipe(a: String, b: String) -> bool:
 
 ## The two held guns may fuse: two guns, neither legendary. M77c (owner 2026-12-04): no rank
 ## condition at any state (a module never requires another module: Fusion no longer needs
-## Level-up's ranks). `state` stays for the callers; only fuse() reads it (the rank kept).
+## Level-up's ranks). `state` stays for the callers (M99: the state no longer changes the result).
 static func can_fuse(lo: Loadout, _state: int) -> bool:
 	if lo == null or lo.slots.size() < 2:
 		return false
@@ -166,10 +166,12 @@ static func can_fuse(lo: Loadout, _state: int) -> bool:
 	return true
 
 
-## The two held guns become one fused gun in slot 1; slot 2 is empty. Prototype: it starts at
-## rank 1; 1.0: it keeps the higher rank; overclocked: as 1.0 and it keeps both parents' rank-6
-## mechanics. Slot 1's bullet mods stay on it. Both parents' evolutions go: the fused gun is a new
-## gun (Evolve, if slotted, evolves it at once once it is in hand). Returns the fused gun (null:
+## The two held guns become one fused gun in slot 1; slot 2 is empty. M99 (owner 2026-12-08,
+## FEEDBACK 12: "remove the level requirement"): at every state it keeps the higher rank and both
+## parents' rank-6 mechanics (before M99: prototype rank 1, 1.0 the higher rank, overclocked also
+## the mechanics). Fusion's state now only says how many guns may merge into it (merges()).
+## Slot 1's bullet mods stay on it. Both parents' evolutions go: the fused gun is a new gun
+## (Evolve, if slotted, evolves it at once once it is in hand). Returns the fused gun (null:
 ## refused).
 static func fuse(lo: Loadout, state: int) -> Weapon:
 	if not can_fuse(lo, state):
@@ -180,19 +182,14 @@ static func fuse(lo: Loadout, state: int) -> Weapon:
 	var def := WeaponDB.get_weapon(StringName(id))
 	if def == null:
 		return null
-	var rank := 1 if state <= CardModule.PROTOTYPE else lo.cap(maxi(a.rank, b.rank))
+	var rank := lo.cap(maxi(a.rank, b.rank))
 	var w := Weapon.new(def, rank, lo.curve)
 	w.card_parents = [a.def.id, b.def.id]
 	if id == GLITCH:
 		w.card_cycle = [a.def, b.def]
-	if state >= CardModule.OVERCLOCKED:
-		for p in w.card_parents:
-			var six := String(p)
-			if SIX_TRAIT.has(six):
-				w.card_traits.append(SIX_TRAIT[six])
-			if six in SIX_CARD or SIX_TRAIT.has(six):
-				w.card_six.append(p)
-		w.set_rank(rank)
+	for p in w.card_parents:
+		_keep_six(w, String(p))
+	w.set_rank(rank)
 	w.card_mods = a.card_mods.duplicate(true)
 	w.card_mag_scale = a.card_mag_scale
 	w.shots = a.shots + b.shots
@@ -204,11 +201,33 @@ static func fuse(lo: Loadout, state: int) -> Weapon:
 	return w
 
 
-## M77d (Fusion evolved): a legendary in either slot and one other held gun that is not
-## legendary: the legendary keeps that third gun's rank-6 mechanic (its trait, or its
-## card-side mechanic) and the third gun is spent (slot 2 empties). Once per legendary; never a
-## mechanic it keeps already. The legendary (null: none qualifies).
-static func infusable(lo: Loadout) -> Weapon:
+## M99: fused gun `w` keeps gun `six`'s rank-6 mechanic (its trait, or its card-side mechanic),
+## never twice.
+static func _keep_six(w: Weapon, six: String) -> void:
+	if not (SIX_TRAIT.has(six) or six in SIX_CARD) or StringName(six) in w.card_six:
+		return
+	if SIX_TRAIT.has(six):
+		w.card_traits.append(SIX_TRAIT[six])
+	w.card_six.append(StringName(six))
+
+
+## M99: the merges legendary `w` holds: its first fusion is one (2 guns), each gun merged into it
+## after is one more (card_parents grows). A legendary that was never fused counts as one.
+static func merges(w: Weapon) -> int:
+	return maxi(1, w.card_parents.size() - 1) if w != null else 0
+
+
+## M99 (owner 2026-12-08, FEEDBACK 12): Fusion's merge charges, one per state: prototype 1 (two
+## guns become one), 1.0 2 (a third gun merges into the fused gun), overclocked 3 (a fourth).
+## Evolved (Evolve overclocked right above it) one more. Replaces M77d's evolved-only infusion.
+static func merge_charges(state: int, evolved_on: bool) -> int:
+	return state + 1 + (1 if evolved_on else 0)
+
+
+## M99: a legendary in either slot and one other held gun that is not legendary, with a merge
+## charge left (merges(legend) < `charges`): the other gun may merge into it. The legendary (null:
+## none qualifies).
+static func infusable(lo: Loadout, charges := 1) -> Weapon:
 	if lo == null or lo.slots.size() < 2:
 		return null
 	var legend: Weapon = null
@@ -220,26 +239,29 @@ static func infusable(lo: Loadout) -> Weapon:
 			legend = w
 		else:
 			other = w
-	if legend == null or other == null or legend.has_meta(&"card_infused"):
-		return null
-	var six := String(other.def.id)
-	if not (SIX_TRAIT.has(six) or six in SIX_CARD) or other.def.id in legend.card_six:
+	if legend == null or other == null or merges(legend) >= charges:
 		return null
 	return legend
 
 
-## M77d: the infusion itself (see infusable). Returns the legendary (null: refused).
-static func infuse(lo: Loadout) -> Weapon:
-	var legend := infusable(lo)
+## M99: the other held gun merges into the legendary (see infusable): the legendary keeps its own
+## self, takes that gun's rank-6 mechanic (unless it keeps it already), the higher rank and its
+## shots; that gun is spent (slot 2 empties). Returns the legendary (null: refused).
+static func infuse(lo: Loadout, charges := 1) -> Weapon:
+	var legend := infusable(lo, charges)
 	if legend == null:
 		return null
 	var other: Weapon = lo.slots[0] if lo.slots[1] == legend else lo.slots[1]
 	var six := String(other.def.id)
-	if SIX_TRAIT.has(six):
-		legend.card_traits.append(SIX_TRAIT[six])
-	legend.card_six.append(other.def.id)
+	if legend.card_parents.is_empty():
+		legend.card_parents = [legend.def.id]
+	legend.card_parents.append(other.def.id)
+	_keep_six(legend, six)
+	legend.shots += other.shots
+	if other.card_endless:
+		legend.card_endless = true
 	legend.set_meta(&"card_infused", six)
-	legend.set_rank(legend.rank)
+	legend.set_rank(lo.cap(maxi(legend.rank, other.rank)))
 	lo.slots = [legend]
 	lo.active = 0
 	EventBus.weapon_changed.emit(legend.def.id, legend.rank)

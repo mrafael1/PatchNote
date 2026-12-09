@@ -576,7 +576,7 @@ func buy(i: int) -> bool:
 		"up_pick":
 			var bay := int(loaded["bay"])
 			var m := game.card.at(bay)
-			if m == null or m.id != String(loaded["id"]) or m.state >= CardModule.OVERCLOCKED:
+			if m == null or m.id != String(loaded["id"]) or m.maxed():
 				cancel()
 				return false
 			game.bits -= price
@@ -739,7 +739,7 @@ func load_bay(bay: int) -> bool:
 	if not is_open or m == null or not flashing.is_empty():
 		game.tower.hold_bay = -1
 		return false
-	if m.state >= CardModule.OVERCLOCKED:
+	if m.maxed():
 		game.tower.hold_bay = -1
 		_deny_at = Time.get_ticks_msec()
 		_say("IT IS OVERCLOCKED ALREADY.")

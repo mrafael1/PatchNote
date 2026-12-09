@@ -34,6 +34,8 @@ extends Node2D
 ## --autostart). The first real boot opens the start screen (CardTitle) over the run's first room;
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
+## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
+const BUILD := "M101.1"
 const ART_MIN := Vector2i(534, 300)
 const ART_MAX := Vector2i(640, 360)
 const TOWER_W := 102
@@ -258,6 +260,8 @@ static var prewarm_on := true
 ## the pointer from the widget's top-left, at: the pointer, tower art px}), units moved and
 ## combos fired (tests).
 var evo_beats := {}
+## M99.1: the module ids Evolve overclocked lifted this run (its line plays once per id: mod_evolve.gd _lifted).
+var evo_tiers := {}
 ## M79a (stage 2, THE HEAP): the floor's tells, an offline bay's static, the dormant mimic of the
 ## room shown (null: none) and where it lies.
 var heap_marks: HeapMarks
@@ -1212,7 +1216,7 @@ func open_title() -> void:
 	if is_instance_valid(title):
 		return
 	title_shown = true
-	print("[boot] Patch Notes %s, start screen, %s, difficulty %s, tutorial %s, dev keys %s, run log %s" % [Main.BUILD,
+	print("[boot] Patch Notes %s, start screen, %s, difficulty %s, tutorial %s, dev keys %s, run log %s" % [BUILD,
 			"real save" if CardProfile.on() else "inert save", Difficulty.name_of(RunState.difficulty),
 			"due" if CardProfile.tutorial_due() else "done", "on" if dev_keys() else "off",
 			"on" if CardRunLog.on() else "off"])   # M87: what a friends build has on
@@ -2951,7 +2955,7 @@ func debug_upgrade() -> int:
 		var open := card.upgradable()
 		bay = open[0] if not open.is_empty() else -1
 	var m := card.at(bay) if bay >= 0 else null
-	if m == null or m.state >= CardModule.OVERCLOCKED:
+	if m == null or m.maxed():
 		sound.play(&"fountain_no")
 		perch.say("%s IS MAXED." % m.title.to_upper() if m != null else "NOTHING TO UPGRADE.", KitArt.BLOB_THINKING)
 		return -1
@@ -2966,7 +2970,7 @@ func upgrade_bay(i: int) -> int:
 	var m := card.at(i)
 	upgrades += 1
 	last_upgrade = i
-	upgrade_log.append("%s:%s" % [m.id, CardModule.STATE_NAMES[m.state]])   # M87: the log line
+	upgrade_log.append("%s:%s" % [m.id, CardModule.STATE_NAMES[m.base_state]])   # M87: the log line
 	tower.state_flash(i)
 	perch.say("%s: %s." % [m.title.to_upper(), CardModule.STATE_NAMES[m.state]], KitArt.BLOB_HAPPY)
 	return i
@@ -4063,7 +4067,7 @@ func drop_offer(ui: Vector2) -> bool:
 ## True when it took.
 func use_upgrade(bay: int) -> bool:
 	var m := card.at(bay) if bay >= 0 and bay < card.size() else null
-	if m == null or m.state >= CardModule.OVERCLOCKED:
+	if m == null or m.maxed():
 		sound.play(&"fountain_no")
 		perch.say("%s IS MAXED." % m.title.to_upper() if m != null else "AN EMPTY BAY. PICK A MODULE.", KitArt.BLOB_THINKING)
 		return false

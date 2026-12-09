@@ -135,11 +135,13 @@ const LINKS: Array = [
 ## rack keeps one silhouette). The nine one-colour modules (M95.1's terminals: Bank, Champion,
 ## Flask, Fusion, Locked room, Lucky Charm, Mutation, Shop, Timer) wear their one colour on both
 ## edges and snap on both; the other fifteen have two colours. 103 of the 552 ordered pairs snap.
+## M99 (owner 2026-12-08, FEEDBACK 7): Infinite ammo's top teeth were orange (LOADER LINK, a
+## shorter reload, which does nothing with endless ammo): red now (POWER LINK, damage). 105 snap.
 const EDGES := {
 	"anticipation": ["violet", "cyan"], "auto_fire": ["cyan", "red"], "bank": ["orange", "orange"],
 	"booster": ["orange", "mint"], "champion": ["cyan", "cyan"], "crates": ["mint", "red"],
 	"evolve": ["red", "violet"], "flask": ["mint", "mint"], "fusion": ["cyan", "cyan"],
-	"gold": ["mint", "red"], "grapple": ["mint", "violet"], "infinite_ammo": ["orange", "cyan"],
+	"gold": ["mint", "red"], "grapple": ["mint", "violet"], "infinite_ammo": ["red", "cyan"],
 	"level_up": ["orange", "red"], "locked_room": ["orange", "orange"], "lucky_7": ["mint", "mint"],
 	"mutation": ["red", "red"], "path": ["violet", "cyan"], "quick_draw": ["red", "cyan"],
 	"shop": ["violet", "violet"], "slow_motion": ["violet", "red"], "swarm": ["red", "mint"],

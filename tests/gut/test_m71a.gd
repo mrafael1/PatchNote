@@ -123,7 +123,7 @@ func test_the_six_looks_map_onto_existing_behaviours() -> void:
 func test_the_game_boots_into_the_card_run_and_leaves_the_save_alone() -> void:
 	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), "res://card/card_game.tscn")
 	await _boot()
-	assert_false(SaveGame.is_live(), "the run never opens the save")
+	assert_false(SaveGame.persist, "the run never opens the save")
 	assert_eq(game.current, game.stage.start)
 	assert_true(game.room().cleared, "the start room has nothing to fight")
 	assert_true(game.room_view.doors_lit())

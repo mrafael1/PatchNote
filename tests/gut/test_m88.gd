@@ -14,7 +14,6 @@ var game: CardGame
 func before_each() -> void:
 	Telemetry.log_path = TEST_LOG
 	Telemetry.card_log_path = TEST_CARD_LOG
-	StartScreen.save_live = false
 	SaveGame.go_inert()
 	RunState.difficulty = Difficulty.EASY
 	RunState.reset(1)
@@ -58,7 +57,6 @@ func after_each() -> void:
 	CardRunLog.tutorial_result = ""
 	_wipe()
 	SaveGame.go_inert()
-	StartScreen.save_live = true
 	Telemetry.log_path = Telemetry.DEFAULT_PATH
 	Telemetry.card_log_path = Telemetry.CARD_PATH
 

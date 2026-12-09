@@ -175,14 +175,14 @@ func test_banners_wait_their_turn_and_go() -> void:
 func test_the_game_calls_a_secret_combo_out_once_and_routes_the_snap_to_it() -> void:
 	await _boot()
 	RunState.invincible = true
-	assert_true(game.card.slot_in("time_reload", 0))   # M95: HOT LOOP's pair also snaps, orange on orange (LOADER LINK)
+	assert_true(game.card.slot_in("slow_motion", 0))   # M99: DEAD EYE's pair also snaps, red on red (POWER LINK; was HOT LOOP, orange)
 	assert_true(game.call_out_secrets().is_empty(), "one module: no combo")
-	assert_true(game.card.slot_in("infinite_ammo", 1))
-	assert_eq(game.call_out_secrets(), [CardCombos.HOT_LOOP] as Array[String])
+	assert_true(game.card.slot_in("quick_draw", 1))
+	assert_eq(game.call_out_secrets(), [CardCombos.DEAD_EYE] as Array[String])
 	assert_true(game.call_out_secrets().is_empty(), "once while it stays on the card")
 	assert_true(game.combo_banner.is_secret())
 	# The pair's teeth bite: the snap's callout lands on the same banner.
-	var tag := CardCombos.link_name(CardCombos.link_colour("time_reload", "infinite_ammo"))
+	var tag := CardCombos.link_name(CardCombos.link_colour("slow_motion", "quick_draw"))
 	for i in 40:
 		game.tower.time_shift += 400
 		await wait_process_frames(2)
@@ -190,16 +190,16 @@ func test_the_game_calls_a_secret_combo_out_once_and_routes_the_snap_to_it() -> 
 			break
 	assert_true(game.combos_said.has(tag), "the snap was called out")
 	assert_eq(game.combo_banner.queue.size(), 1, "still one banner")
-	assert_eq(String(game.combo_banner.showing()["secret"]), CardCombos.HOT_LOOP)
+	assert_eq(String(game.combo_banner.showing()["secret"]), CardCombos.DEAD_EYE)
 	assert_eq(String(game.combo_banner.showing()["snap"]), tag)
 	# M92.3: lost, then regained: the banner shows it again.
 	game.combo_banner.clear()
-	assert_eq(game.card.eject(1), "infinite_ammo")
+	assert_eq(game.card.eject(1), "quick_draw")
 	assert_true(game.call_out_secrets().is_empty(), "lost: nothing to show")
-	assert_false(game.combos_shown.has(CardCombos.HOT_LOOP), "and it is forgotten")
+	assert_false(game.combos_shown.has(CardCombos.DEAD_EYE), "and it is forgotten")
 	assert_false(game.combos_shown.has(tag))
-	assert_true(game.card.slot_in("infinite_ammo", 1))
-	assert_eq(game.call_out_secrets(), [CardCombos.HOT_LOOP] as Array[String], "regained: called out again")
+	assert_true(game.card.slot_in("quick_draw", 1))
+	assert_eq(game.call_out_secrets(), [CardCombos.DEAD_EYE] as Array[String], "regained: called out again")
 	assert_true(game.combo_banner.is_secret())
 
 
@@ -255,12 +255,12 @@ func test_reduce_flashing_keeps_the_hit_calm() -> void:
 
 # --- 4. M92.2: the status bar and the install's boot are in the game -----------------------------
 
-func test_the_status_bar_is_the_huds_and_sits_3_px_under_the_top_edge() -> void:
+func test_the_status_bar_is_the_huds_and_sits_1_px_under_the_top_edge() -> void:
 	await _boot()
 	var bar := game.hud.status
 	assert_not_null(bar, "the HUD makes its status bar")
 	await wait_process_frames(2)
-	assert_eq(game.hud.position.y + bar.position.y, 3.0, "3 px under the frame's top edge")
+	assert_eq(game.hud.position.y + bar.position.y, 1.0, "M94.2: flush on the rack, 1 px under the frame's top edge")
 	assert_eq(bar.hearts_max, game.hud.hearts_max())
 	assert_eq(bar.hearts, game.hud.hearts())
 	game.bits += 7

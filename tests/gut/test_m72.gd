@@ -409,22 +409,24 @@ func test_the_install_is_scored_beat_by_beat_and_its_chord_is_the_tags() -> void
 		for b: StringName in seen:
 			if a != b:
 				assert_ne((game.sound.streams[a] as AudioStreamWAV).data, (game.sound.streams[b] as AudioStreamWAV).data)
-	# M78a: Slow motion and Anticipation in touching bays link: the relay click (the tag pairs' zip
-	# and stamp are gone). reduce_flashing: the short install keeps its chord.
+	# M78a: two modules in touching bays link: the relay click (the tag pairs' zip and stamp are
+	# gone). M95: Slow motion over Quick-draw, red over red. reduce_flashing: the short install keeps
+	# its chord.
 	game.card.slot_in("slow_motion")
 	await _tower(Tower.IN_TIME + 0.2)
 	assert_eq(_n(&"inst_done_time"), 1)
 	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = true
-	game.card.slot_in("anticipation")
+	var ctl := _n(&"inst_done_control")
+	game.card.slot_in("quick_draw")
 	await _tower(Tower.PLAIN_TIME + 0.2)
-	assert_eq(_n(&"inst_done_time"), 2, "less flashing does not mute the install")
+	assert_eq(_n(&"inst_done_control"), ctl + 1, "less flashing does not mute the install")
 	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = false
-	game.card.eject(game.card.find("anticipation"))
+	game.card.eject(game.card.find("quick_draw"))
 	assert_eq(_n(&"eject"), 1)
 	await _frames(2)
-	game.card.slot_in("anticipation")
+	game.card.slot_in("quick_draw")
 	await _tower(Tower.IN_TIME + Tower.OUT_TIME + 0.3)
-	assert_eq(_n(&"link_click"), 2, "BULLET TIME seated twice (Anticipation slotted again)")
+	assert_eq(_n(&"link_click"), 2, "the POWER LINK seated twice (Quick-draw slotted again)")
 	assert_eq(_n(&"link_pop"), 1, "and popped off once (its eject)")
 	for i in game.card.slots.size():
 		game.card.eject(i)
@@ -434,7 +436,7 @@ func test_the_install_is_scored_beat_by_beat_and_its_chord_is_the_tags() -> void
 	await _tower(Tower.IN_TIME + 0.3)
 	assert_eq(_n(&"inst_done_risk"), 1)
 	assert_eq(_n(&"inst_done_forge"), 1)
-	assert_eq(_n(&"inst_done_control"), 1)
+	assert_eq(_n(&"inst_done_control"), ctl + 3, "Quick-draw twice, then Time-reload")
 
 
 func test_offers_the_swap_and_the_chip_on_the_floor_are_heard() -> void:

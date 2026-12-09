@@ -256,12 +256,13 @@ func test_quick_draw_widget_counts_its_seconds_and_shows_its_multiplier() -> voi
 	assert_eq(_count(full2, dial, gd[4]), 12 * 4)
 
 
-func test_hair_trigger_lengthens_the_boost_and_steady_hand_hardens_it() -> void:
+## M95: HAIR TRIGGER and STEADY HAND (M89's named pairs) are gone: Quick-draw over Auto-fire is a
+## RAPID LINK (cyan), the draw boost keeps its length.
+func test_quick_draw_over_auto_fire_is_a_rapid_link_not_hair_trigger() -> void:
 	await _boot()
 	assert_true(game.card.slot_in("quick_draw", 0, 0))
 	var qd := game.card.module("quick_draw")
 	assert_eq(float(qd.call(&"boost_s")), Tuning.card_qd_boost_s)
 	assert_true(game.card.slot_in("auto_fire", 1, 0))
-	assert_almost_eq(float(qd.call(&"boost_s")), Tuning.card_qd_boost_s * 1.25, 0.0001, "HAIR TRIGGER: +25% draw time")
-	assert_eq(String(CardCombos.boost_row("HAIR TRIGGER")[4]), "+25% DRAW TIME")
-	assert_eq(String(CardCombos.boost_row("STEADY HAND")[4]), "+20% DRAW BOOST")
+	assert_true(game.card.has_combo("RAPID LINK"))
+	assert_almost_eq(float(qd.call(&"boost_s")), Tuning.card_qd_boost_s, 0.0001, "the draw time unchanged")

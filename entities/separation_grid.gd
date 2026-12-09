@@ -18,7 +18,7 @@ static var _world: Node = null
 
 ## True in a path session (and the grid is current for this physics frame); false clears it.
 static func active() -> bool:
-	if not RunState.path_live():
+	if true:   # M100: the grid ran in the old game's path sessions only (none now): always off
 		if not _cells.is_empty() or _world != null:
 			clear()
 		return false

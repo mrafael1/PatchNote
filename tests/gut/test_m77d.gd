@@ -499,29 +499,54 @@ func test_level_up_evolved_every_level_also_gives_a_max_heart() -> void:
 	assert_eq(int(m.get(&"evo_hearts")), 3)
 
 
-func test_fusion_evolved_a_legendary_keeps_a_third_guns_rank_6() -> void:
+## M99 (FEEDBACK 12): one merge charge per state, one more evolved. Prototype: two guns become
+## one; 1.0: a third gun merges into that legendary; overclocked: a fourth; evolved: a fifth.
+func test_fusion_merge_charges_follow_the_state() -> void:
 	await _boot()
-	var m := _slot("fusion")
+	var m := _slot("fusion", CardModule.PROTOTYPE)
 	_hand(["pistol", "laser"], [2, 2])
 	await _key(KEY_G)
 	assert_eq(String(_lo().slots[0].def.id), "bit_gun")
-	_lo().set_weapon(&"shotgun", 1)
+	assert_eq(CardGuns.merges(_lo().slots[0]), 1)
+	_lo().set_weapon(&"shotgun", 4)
 	assert_eq(_lo().slots.size(), 2)
 	await _key(KEY_G)
-	assert_eq(int(m.get(&"refused")), 1, "not evolved: a legendary never fuses again")
-	m.set_evolved(true)
-	assert_true(bool(m.call(&"ready")), "evolved: the FUSE prompt shows")
+	assert_eq(int(m.get(&"refused")), 1, "prototype: one merge, spent")
+	assert_true(m.upgrade())
+	assert_true(bool(m.call(&"ready")), "1.0: the FUSE prompt shows")
 	assert_eq(String(m.call(&"result")), "bit_gun", "the legendary stays itself")
 	await _key(KEY_G)
 	var w := _lo().slots[0]
 	assert_eq(_lo().slots.size(), 1, "the third gun is spent")
 	assert_eq(String(w.def.id), "bit_gun")
+	assert_eq(w.rank, 4, "it takes the higher rank")
 	assert_true(&"shotgun" in w.card_six, "it keeps the shotgun's rank-6 mechanic")
 	assert_true(w.has_trait(&"shrapnel"), "the shrapnel trait")
-	assert_true(CardRankSix.mech(w, "shotgun") or w.has_trait(&"shrapnel"))
+	assert_eq(CardGuns.merges(w), 2, "3 guns in one")
+	assert_eq(m.widget_state()["ok"], [false], "1.0 spent: the legendary is not lit")
+	assert_eq(String(m.widget_state()["final"]), CardGuns.look_of(w), "the result slot keeps it")
 	_lo().set_weapon(&"revolver", 1)
 	await _key(KEY_G)
-	assert_eq(_lo().slots.size(), 2, "once per legendary")
+	assert_eq(_lo().slots.size(), 2, "1.0: no third merge")
+	assert_true(m.upgrade())
+	assert_eq(m.widget_state()["ok"], [true, true], "M99.1: a charge left: the legendary stays lit")
+	await _key(KEY_G)
+	assert_eq(_lo().slots.size(), 1, "overclocked: a fourth gun merges")
+	assert_true(CardRankSix.mech(w, "revolver"), "the revolver's dead-eye")
+	assert_eq(CardGuns.merges(w), 3)
+	_lo().set_weapon(&"launcher", 1)
+	await _key(KEY_G)
+	assert_eq(_lo().slots.size(), 2, "overclocked: 4 guns at most")
+	m.set_evolved(true)
+	await _key(KEY_G)
+	assert_eq(_lo().slots.size(), 1, "evolved: one more merge")
+	assert_eq(CardGuns.merges(w), 4)
+	assert_eq(int(m.get(&"infused")), 3)
+	# M99.1: the last fusion stays on the widget: the legendary sits in the result slot, "MAX".
+	var ws: Dictionary = m.widget_state()
+	assert_eq(String(ws["final"]), CardGuns.look_of(w))
+	assert_eq(String(ws["need"]), "MAX")
+	assert_eq(ws["ok"], [false], "no merge left: not lit")
 
 
 func test_evolve_evolved_the_holstered_gun_evolves_too() -> void:

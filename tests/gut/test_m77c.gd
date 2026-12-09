@@ -209,7 +209,7 @@ func test_fusion_needs_no_rank_and_no_level_up() -> void:
 	await _key(KEY_G)
 	assert_eq(_lo().slots.size(), 1, "fused at rank 1 and 2, no Level-up")
 	assert_eq(String(_lo().current().def.id), "bit_gun")
-	assert_eq(_lo().current().rank, 1, "prototype: rank 1")
+	assert_eq(_lo().current().rank, 2, "M99: every state keeps the higher rank (was rank 1 at prototype)")
 
 
 func test_fusion_1_0_keeps_the_higher_rank() -> void:

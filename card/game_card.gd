@@ -127,7 +127,8 @@ func eject(index: int) -> String:
 		return ""
 	slots[index] = null
 	offline.erase(m)
-	out_state = m.state
+	m.set_lift(0)   # M99.1: Evolve's lift stays in its bay
+	out_state = m.base_state
 	if game != null:
 		m.on_eject()
 	m.slot = -1
@@ -161,7 +162,7 @@ func upgrade(index: int) -> bool:
 func upgradable() -> Array[int]:
 	var out: Array[int] = []
 	for i in slots.size():
-		if slots[i] != null and slots[i].state < CardModule.OVERCLOCKED:
+		if slots[i] != null and not slots[i].maxed():
 			out.append(i)
 	return out
 

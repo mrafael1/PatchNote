@@ -53,8 +53,10 @@ static func edge_pips(on: CanvasItem, id: String, r: Rect2, s := 1.0) -> void:
 		var col: Array = KitArt.ramp(e[i])
 		var at := pip_rect(r, i == 1, s)
 		on.draw_rect(Rect2(at.position.x - s, at.position.y, at.size.x + 2.0 * s, at.size.y), KitArt.ink())
-		on.draw_rect(at, col[3])
-		on.draw_rect(Rect2(at.position, Vector2(at.size.x, s)), col[4])
+		# M99.1 (owner 2026-12-09: floor colours read alike): the saturated step 2 under a step-3 lit
+		# row (was 3 under 4: the step-4 row is near white for every colour).
+		on.draw_rect(at, col[2])
+		on.draw_rect(Rect2(at.position, Vector2(at.size.x, s)), col[3])
 
 
 ## M95.2: where a pip sits on the chip's box `r`: PIP wide, centred, on its top or bottom border.

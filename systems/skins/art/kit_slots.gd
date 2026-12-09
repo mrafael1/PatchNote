@@ -59,10 +59,13 @@ const BEND_H := 22
 ## is whole: body `full[3]`, the inner highlight pixel `full[4]`. M94.4 (owner: never a dull grey):
 ## at rest the three steps an open tooth uses (shade, body, the lit tip pixel) are the palette's
 ## own steps 1, 2, 3, one down from matched and as saturated (M94.1 dimmed them by HSV: grey).
+## M99.1 (owner 2026-12-09: "colors on resting modules can be close, orange / red and blue /
+## green / violet"): the step-1 shade goes (red and orange, cyan, violet and mint are near the
+## same dark there); at rest a tooth is steps 2, 2, 3, its most saturated, where the hues part.
 static func pin_ramp(full: Array, rest: bool) -> Array:
 	if not rest:
 		return full
-	return [full[1], full[2], full[3], full[3], full[4]]
+	return [full[2], full[2], full[3], full[3], full[4]]
 
 
 static func _ramp_of(h: Dictionary) -> Array:

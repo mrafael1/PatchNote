@@ -9,7 +9,8 @@ extends GutTest
 
 const TEST_LOG := "user://m79_check/runs.jsonl"
 ## StageGen.generate(seed) for stage 1 on 66d74c1: "seed:md5 of Stage.text():rng state after".
-const STAGE1 := "1:32c8973d54810981bc7594d4e2de6bf1:-8933138741035882404,2:5bff0cf6d582bd84b5c15df433959459:5362376599715758398,3:309d9ac332b858b47981f192b0c439c7:-4858342420457708818,7:32eb6f69344e4e2dc6748fc338f543c2:4990896679662420805,11:05df324eebbe2dcc7d07164a0d61863e:6002262524595699537,42:95ad29fa96e8c2770e2c0a651b364059:5856916313833547794"
+## M100: stage 1 as of M97 (M85, M88, M89.2 and M97 changed its rooms on purpose; the draws kept).
+const STAGE1 := "1:ef47b7fcff2e44769cbfb652d852b6ce:-8933138741035882404,2:572f94c8c9331972703e7fd4ea4fce27:5362376599715758398,3:5e1a796a9a0c4d851aa1e3129ece1f2e:-4858342420457708818,7:8301764db1ef098b6511dcd5627438cf:4990896679662420805,11:84f8ac12553cad71a339a611a08d4422:6002262524595699537,42:467baf7b4c8df3ef0be0b9b5e6675f9f:5856916313833547794"
 
 var game: CardGame
 
@@ -101,7 +102,7 @@ func test_stage_1_is_untouched() -> void:
 		assert_eq(st.biome, "", "stage 1: the board's look")
 		assert_eq(st.grid, Stage.GRID)
 		out.append("%d:%s:%d" % [s, st.text().md5_text(), rng.state])
-	assert_eq(",".join(out), STAGE1, "stage 1's layouts, spawns and draws are those of 66d74c1")
+	assert_eq(",".join(out), STAGE1, "stage 1's layouts, spawns and draws are those of M97")
 
 
 func test_stage_2_comes_after_stage_1_with_11_rooms() -> void:

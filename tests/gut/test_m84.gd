@@ -345,34 +345,6 @@ func test_the_pick_opens_on_the_last_choice_and_sets_the_run() -> void:
 
 # --- save and telemetry -----------------------------------------------------------------------------
 
-func test_the_choice_round_trips_in_the_save_and_an_old_save_is_easy() -> void:
-	SaveGame.go_live(TEST_SAVE, true)
-	assert_eq(Difficulty.saved(), Difficulty.EASY, "a new save: Easy")
-	assert_false((SaveGame.state().settings as Dictionary).has("difficulty"), "sparse: a new save's block is unchanged")
-	Difficulty.remember(Difficulty.NORMAL)
-	assert_true(FileAccess.file_exists(TEST_SAVE), "written while the save is live")
-	SaveGame.go_live(TEST_SAVE)
-	assert_eq(SaveGame.last_load, SaveGame.LOADED)
-	assert_eq(Difficulty.saved(), Difficulty.NORMAL, "read back")
-	# An old save (written before M84): no key, Easy; a wrong value: Easy, never a quarantine.
-	for settings: Dictionary in [{"reduce_flashing": false, "asked": true}, {"reduce_flashing": false, "asked": true, "difficulty": 7},
-			{"reduce_flashing": false, "asked": true, "difficulty": "hard"}]:
-		var old := SaveGame.new_state()
-		old.settings = settings
-		var f := FileAccess.open(TEST_SAVE, FileAccess.WRITE)
-		f.store_string(JSON.stringify(old))
-		f.close()
-		SaveGame.go_live(TEST_SAVE)
-		assert_eq(SaveGame.last_load, SaveGame.LOADED, str(settings))
-		assert_eq(Difficulty.saved(), Difficulty.EASY, str(settings))
-	SaveGame.go_inert()
-
-
-func test_telemetry_records_the_difficulty() -> void:
-	RunState.difficulty = Difficulty.EASY
-	assert_eq(String(Telemetry.build_record(&"test")["difficulty"]), "easy")
-	RunState.difficulty = Difficulty.NORMAL
-	assert_eq(String(Telemetry.build_record(&"test")["difficulty"]), "normal")
-	assert_eq(Telemetry.SCHEMA, 3, "additive: the schema stays")
+func test_difficulty_names_parse() -> void:
 	assert_eq(Difficulty.from_name("Normal"), Difficulty.NORMAL)
 	assert_eq(Difficulty.from_name("?"), Difficulty.EASY)

@@ -115,10 +115,6 @@ func threshold(level: int, tryout := false) -> int:
 	return need if threshold_mult == 1.0 else roundi(need * threshold_mult)
 
 
-func warn() -> Line:
-	return Line.parse(warn_line) if warn_line != "" else null
-
-
 ## Everything wrong with this path on its own. `file_id` is its file name.
 func problems(file_id: StringName = id) -> Array[String]:
 	var out: Array[String] = []
@@ -145,9 +141,6 @@ func problems(file_id: StringName = id) -> Array[String]:
 		out.append("%s: max_slots must be >= 1" % where)
 	if max_passives < 0 or max_picks < 0:
 		out.append("%s: max_passives and max_picks must be >= 0" % where)
-	for b in basics:
-		if not b in Unlocks.CAMPAIGN_BASICS:
-			out.append("%s: unknown basic %s" % [where, b])
 	for pair: Array in [["level_thresholds", level_thresholds], ["taste_thresholds", taste_thresholds]]:
 		var list: PackedInt32Array = pair[1]
 		for i in list.size():
@@ -158,11 +151,6 @@ func problems(file_id: StringName = id) -> Array[String]:
 		out.append("%s: a levelups path needs level_thresholds" % where)
 	if growth == &"cards" and pack_every <= 0 and level_thresholds.size() < max_picks:
 		out.append("%s: a cards path needs a threshold for each of its %d picks" % [where, max_picks])
-	for pair: Array in [["warn_line", warn_line], ["full_line", full_line], ["pack_first_line", pack_first_line],
-			["pack_stack_line", pack_stack_line], ["pack_merge_line", pack_merge_line], ["pack_plat_line", pack_plat_line]]:
-		var text: String = pair[1]
-		if text != "" and Line.parse(text).problem != "":
-			out.append("%s: %s: %s" % [where, pair[0], Line.parse(text).problem])
 	if pick_line == "":
 		out.append("%s: an empty pick_line" % where)
 	if quick_draw_mult < 1.0:

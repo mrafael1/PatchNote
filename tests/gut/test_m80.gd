@@ -121,9 +121,9 @@ func _hook_gone(gr: CardModule) -> void:
 
 # --- the rule: touching bays ----------------------------------------------------------------------
 
-## M89 (snap boosts): the five pairs work card-wide; their joints snap as boosts. Every module
-## has a snap partner, and every boost is a pair of two different modules with a readout.
-func test_the_five_combos_work_card_wide_and_their_boosts_snap() -> void:
+## M89: the five pairs work card-wide. M95: the seams snap by colour (EDGES), not by pair: every
+## module wears teeth on both edges.
+func test_the_five_combos_work_card_wide_and_every_module_has_teeth() -> void:
 	var pairs := {"IDENTITY THEFT": ["grapple", "champion", "BOUNTY HOOK"], "YEET": ["grapple", "crates", "SLINGSHOT"],
 		"PAY TO WIN": ["bank", "shop", "INTEREST"], "HIGH NOON": ["quick_draw", "timer", "OVERTIME"],
 		"PANIC ROOM": ["locked_room", "booster", "LOCKDOWN"]}
@@ -134,38 +134,28 @@ func test_the_five_combos_work_card_wide_and_their_boosts_snap() -> void:
 		assert_eq(CardCombos.members(name), [a, b], name)
 		assert_true(name in CardCombos.formed([a, "gold", b, ""]), "%s works apart" % name)
 		assert_false(name in CardCombos.formed([a, "", "", ""]), "%s needs both" % name)
-		assert_eq(CardCombos.boost_of(a, b), tag)
-		assert_eq(CardCombos.find([a, b, "", ""]), [[tag, 0, 1]], "%s touching" % tag)
-		assert_eq(CardCombos.find(["", "", b, a]), [[tag, 2, 3]], "%s either order" % tag)
 		assert_eq(CardCombos.find([a, "", "", b]), [], "%s: bays 1 and 4 do not touch" % tag)
-	assert_eq(CardCombos.find(["champion", "grapple", "crates", ""]), [["SLINGSHOT", 1, 2], ["BOUNTY HOOK", 0, 1]], "BOOSTS order")
 	assert_eq(CardCombos.TABLE.size(), 14)
-	var mods := {}
-	for row: Array in CardCombos.BOOSTS:
-		assert_eq((row[1] as Array).size(), 2, String(row[0]))
-		assert_ne(String(row[1][0]), String(row[1][1]))
-		assert_gt(float(row[3]), 0.0)
-		assert_ne(String(row[4]), "")
-		for m: String in row[1]:
-			mods[m] = true
 	for f: String in DirAccess.get_files_at("res://card/modules"):
 		if f.begins_with("mod_") and f.ends_with(".gd"):
-			assert_true(mods.has(f.trim_prefix("mod_").trim_suffix(".gd")), "%s has a snap partner" % f)
-	assert_eq(mods.size(), 24, "every module has a snap partner")
+			var id := f.trim_prefix("mod_").trim_suffix(".gd")
+			assert_eq(CardCombos.edge_colours(id).size(), 2, "%s wears teeth" % id)
+			assert_true(CardCombos.EDGES.has(id), "%s has its two colours" % id)
+	assert_eq(CardCombos.EDGES.size(), 24, "every module has teeth")
 
 
 func test_the_hover_tag_names_the_new_combos() -> void:
 	await _boot()
 	await _kill_all()
-	_at("champion", 0)
-	_at("grapple", 1)
-	_at("crates", 2)
-	assert_eq(game.tower.gap_names(0), ["BOUNTY HOOK"])
-	assert_eq(game.tower.gap_names(1), ["SLINGSHOT"])
+	_at("anticipation", 0)
+	_at("auto_fire", 1)
+	_at("evolve", 2)
+	assert_eq(game.tower.gap_names(0), ["RAPID LINK"], "M95: cyan over cyan")
+	assert_eq(game.tower.gap_names(1), ["POWER LINK"], "red over red")
 	assert_eq(game.card.links(), [true, true, false] as Array[bool])
 	var glyphs := KitArt._small_glyphs()
 	var names: Array[String] = [CardCombos.IDENTITY_THEFT, CardCombos.YEET, CardCombos.PAY_TO_WIN, CardCombos.HIGH_NOON, CardCombos.PANIC_ROOM]
-	for row: Array in CardCombos.BOOSTS:   # M89: every boost tag and readout is drawable
+	for row: Array in CardCombos.LINKS:   # M95: every link tag and readout is drawable
 		names.append(String(row[0]))
 		names.append(String(row[4]))
 	for name: String in names:
@@ -203,7 +193,7 @@ func test_identity_theft_pulls_the_crown_off_card_wide() -> void:
 	assert_eq(game.combos_fired, 1, "its jumper fires from Grapple")
 	assert_eq(game.card.boost("champion_bits"), 0.0, "M89: apart, no boost")
 	game.card.move(2, 1)
-	assert_almost_eq(game.card.boost("champion_bits"), 0.25, 0.0001, "BOUNTY HOOK snapped")
+	assert_eq(game.card.boost("champion_bits"), 0.0, "M95: no link (BOUNTY HOOK is gone)")
 
 
 func test_the_crown_takes_the_next_hit_and_pays_the_bounty() -> void:
@@ -426,9 +416,8 @@ func test_gains_repay_the_debt_before_anything_is_banked() -> void:
 	assert_eq(int(bank.get(&"balance")), 0, "nothing banked while in debt")
 	game.bits += 20
 	assert_eq(int(bank.get(&"debt")), 0, "repaid")
-	# M89 INTEREST: Bank snapped to Shop banks +5 points of share.
-	var banked := floori(17 * (Tuning.card_bank_share + 0.05) + 0.0001)
-	assert_gt(banked, floori(17 * Tuning.card_bank_share + 0.0001), "INTEREST banks more")
+	# M95: INTEREST (Bank snapped to Shop) is gone: the plain share.
+	var banked := floori(17 * Tuning.card_bank_share + 0.0001)
 	assert_eq(int(bank.get(&"balance")), banked, "only what is left after the debt is shared")
 	assert_eq(game.bits, 20 - 3 - banked)
 	assert_eq(int(bank.get(&"repaid")), 6)
@@ -556,5 +545,6 @@ func test_panic_room_adds_a_pack_from_the_sealed_rooms_cache_card_wide() -> void
 	assert_eq(int(lr.get(&"panic_packs")), Tuning.card_panic_packs * 2)
 	assert_eq(RunState.pick_rng.state, pick0, "the pack draws nothing until it is opened")
 	assert_eq(game.combos_fired, 2, "its jumper fires from Locked room")
-	assert_almost_eq(game.card.boost("pack_gauge"), 0.2, 0.0001, "LOCKDOWN snapped")
+	assert_eq(game.card.boost("pack_gauge"), 0.0, "M95: LOCKDOWN is gone")
+	assert_true(game.card.has_combo("LOADER LINK"), "orange over orange: the colour link")
 	assert_eq(lr.state, CardModule.PROTOTYPE, "at any state (no overclock needed)")
