@@ -57,14 +57,19 @@ func on_room_entered(room: StageRoom) -> void:
 	for i in extra_for(commons.size()):
 		var src: Array = commons[i % commons.size()]
 		var at := Vector2i(int(src[1]), int(src[2]))
+		var foe_key := "swarm%d" % i
+		var dead := room.killed.has(foe_key)   # M97: killed on an earlier visit
 		for off in NEAR:
 			var c := at + off
 			if taken.has(c) or not _floor(room, c):
 				continue
 			taken[c] = true
+			if dead:
+				break
 			var foe := CardFoes.spawn(String(src[0]), StageRoom.tile_center(c.x, c.y))
 			if foe != null:
 				foe.set_meta(EXTRA, true)
+				foe.set_meta(CardGame.SPAWN_KEY, foe_key)
 				extra += 1
 				added += 1
 			break

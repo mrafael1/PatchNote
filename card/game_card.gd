@@ -140,6 +140,10 @@ func eject(index: int) -> String:
 func swap(index: int, id: String, state := 0) -> bool:
 	if not CardModules.has(id) or has(id) or at(index) == null:
 		return false
+	# M97 (playtest: a dropped Bank / Level-up came back empty): the chip that lands on the floor
+	# keeps what its module was building, like the armory's upgrade (M89.3); taking it back restores it.
+	if game != null:
+		carried[at(index).id] = at(index).carry()
 	eject(index)
 	var gone := out_state
 	var ok := slot_in(id, index, state)

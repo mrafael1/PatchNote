@@ -1067,14 +1067,16 @@ func _block_len(g: int) -> int:
 
 ## M83: [top, bottom]: 1 where a widget's edge has no ink row across the tooth band (the Timer's
 ## bells and button): its carriage stands 1 row further out, on a 1-row ink plate. An overclocked
-## case's own ink row is the carriage (0).
+## case's ink row is that plate (M97: 1; it was the carriage, 0).
 static func edge_shift(id: String, state: int) -> Vector2i:
 	var key := "%s|%d" % [id, state]
 	if not _edge_memo.has(key):
 		var oc := state >= CardModule.OVERCLOCKED
 		var b := KitCard.widget(id, {}, 0.0, state, false)
-		var top := 0 if oc and int(KitStates.TOP.get(id, 0)) == 0 else _bare_row(b, 0)
-		_edge_memo[key] = Vector2i(top, 0 if oc else _bare_row(b, KitCard.WH - 1))
+		# M97 (owner 2026-12-09: on OC the seam's ink met the case's ink): an overclocked edge's carriage
+		# stands 1 row out too, a coloured rail on the case's ink row, as on V0.1 and 1.0.
+		var top := 1 if oc and int(KitStates.TOP.get(id, 0)) == 0 else _bare_row(b, 0)
+		_edge_memo[key] = Vector2i(top, 1 if oc else _bare_row(b, KitCard.WH - 1))
 	return _edge_memo[key]
 
 
@@ -1103,8 +1105,9 @@ func case_edge(i: int, bottom: bool) -> bool:
 ## M83: the rows joint `g` closes when seated: 8 for a pair (a 5-row seam), 7 in a block of 3 or 4
 ## (option C: 2 of 3 tooth rows mesh, a 6-row seam), less the rows an ornamented edge took.
 func _seated_closure(g: int) -> int:
-	var base := KitSlots.JOIN_RUN if _block_len(g) >= 3 else KitSlots.JOIN
-	return base - edges(g).y - edges(g + 1).x
+	# M97 (owner 2026-12-09: a lone pair lost the ink seam between its teeth): a pair seats like a
+	# block's joint (2 of 3 tooth rows meshed), so its zigzag ink seam shows too.
+	return KitSlots.JOIN_RUN - edges(g).y - edges(g + 1).x
 
 
 ## M83: per gap [closure (rows closed now: 0 open, negative sprung apart), du (the lurch of a locked
@@ -1395,13 +1398,30 @@ func _draw_clear(pos: Array[int]) -> void:
 				draw_rect(Rect2(KitTower.UX - 1, wy - 1, KitTower.WW + 2, KitTower.WH + 2), bd)
 			else:
 				draw_rect(Rect2(KitTower.UX, wy, KitTower.WW, KitTower.WH), bd)
+			var top := int(KitStates.TOP.get(game_card.at(i).id, 0))
+			if top > 0:
+				# M97 (owner 2026-12-09: the Timer lost the mount round its bells when it snapped): the
+				# board's mount behind a top ornament moves with the widget instead of going bare.
+				draw_texture(_mount_tex(i, top), Vector2(0, wy + pos[i]))
+
+
+## M97: the board's rows 0..top-1 of unit `i` (the mount a top ornament like the Timer's bells
+## leaves in view), x 0..UX + WW - 1, as a texture.
+func _mount_tex(i: int, top: int) -> Texture2D:
+	var h := height
+	return KitArt.tex_of("mount|%d|%d|%d" % [h, i, top], func() -> KitBuf:
+		if not _base_memo.has(h):
+			_base_memo[h] = KitTower.base(h)
+		var b := KitBuf.new(KitTower.UX + KitTower.WW, top)
+		b.blit(_base_memo[h], 0, -KitTower.unit_y(i))
+		return b)
 
 
 ## M83: one half of a joint for bay `i` (`bottom`: its lower edge, the knobs).
 ## M94.1 (owner 2026-12-07): the teeth are coloured, one colour an edge (`pin`). M95: the colour
 ## is the rule: two facing edges of one colour snap, two of different colours never do.
 func _half(i: int, bottom: bool, outer := false) -> Dictionary:
-	var h := {"oc": case_edge(i, bottom), "tone": "open", "outer": outer}
+	var h := {"oc": false, "tone": "open", "outer": outer}   # M97: an OC edge has its own rail (edge_shift)
 	var m := game_card.at(i) if game_card != null and i >= 0 and i < game_card.size() else null
 	if m == null:
 		return h
@@ -1411,6 +1431,8 @@ func _half(i: int, bottom: bool, outer := false) -> Dictionary:
 	if pin == "":
 		return {}
 	h["pin"] = pin
+	if not bottom and m.state <= CardModule.PROTOTYPE:
+		h["x1"] = KitSlots.PROTO_TOP_X1   # M97: the perfboard's bevelled top-right corner
 	return h
 
 
@@ -1633,9 +1655,21 @@ static func bend_strip(h: int, i: int, id: String, tag: String, state: int, s: i
 			var tx := bay.position.x + 6 + k * 7
 			var ty := wy + 12 - k * 4
 			src.rect(ex - x0, ty - y0, tx - ex, 1, c).rect(tx - x0, ty - y0, 1, wy + 16 - ty, c)
+	elif state <= CardModule.PROTOTYPE:
+		# M97 (owner 2026-12-09: a snapped prototype's jumper wires were chopped into stray blocks): the
+		# curved wires do not bend like traces; they are drawn again from the moved widget's edge.
+		src.blit(KitStates.jumpers(i % 2), KitStates.WIRES_AT.x - x0, KitStates.WIRES_AT.y + wy - y0)
+		var dst := KitBuf.new(KitSlots.BEND_W, KitSlots.BEND_H)
+		dst.blit(_base_memo[h], -x0, -y0)
+		dst.blit(KitStates.jumpers(i % 2, s), KitStates.WIRES_AT.x - x0, KitStates.WIRES_AT.y + wy - y0)
+		var out := KitBuf.new(src.w, src.h)
+		for y in src.h:
+			for x in src.w:
+				if dst.at(x, y).to_rgba32() != src.at(x, y).to_rgba32():
+					out.put(x, y, dst.at(x, y))
+		return out
 	else:
-		var w := KitStates.jumpers(i % 2) if state <= CardModule.PROTOTYPE else KitStates.tubes(id, f)
-		src.blit(w, KitStates.WIRES_AT.x - x0, KitStates.WIRES_AT.y + wy - y0)
+		src.blit(KitStates.tubes(id, f), KitStates.WIRES_AT.x - x0, KitStates.WIRES_AT.y + wy - y0)
 	return KitSlots.bend(src, state >= CardModule.OVERCLOCKED, s)
 
 

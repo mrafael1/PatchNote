@@ -1,3 +1,12 @@
+# Next playtest: M97, playtest bug fixes (PLAN 6.142)
+
+- **Rooms.** Kill a few enemies, walk out, come back: only the survivors are there.
+- **Dropped modules.** Swap a Bank or Level-up out, take it back: its balance / level is still there (dropping a Bank pays nothing out).
+- **Pause.** Pause while a core flies to the rack: the menu is on top.
+- **Rack.** Prototype top teeth: no stray pixels at the right end. Snapped pairs and OC snaps show the black zigzag seam with a coloured rail. A snapped Timer keeps its mount round the bells. A snapped prototype's rainbow wires stay clean.
+
+One-liner (PLAN 9, M97): Fusion's second-gun bug did not reproduce: where did the gun come from?
+
 # Next playtest: M95, the colour is the boost (PLAN 6.141)
 
 - **The rule.** Each module has coloured teeth on top and below. Two facing rows of the same colour snap, always; two of different colours never do. Try Anticipation over Auto-fire (cyan on cyan), then swap them (red on violet: nothing).
