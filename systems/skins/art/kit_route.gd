@@ -12,10 +12,11 @@ extends RefCounted
 
 const SOCKET := Vector2i(28, 38)      ## a socket: the frame, the pins, the chip (22 x 26)
 const BRIDGE := Vector2i(13, 9)
-const CHIP := 12                      ## a buff chip's side (M94.2: 12, was 16)
-const SLOT := 14                      ## from one buff chip to the next
-const BUFF_H := 16                    ## the buff bar's height (M94.2: lower than the status bar's 20)
-const GLYPH := 8                      ## a buff glyph's side
+const CHIP := 13                      ## a buff chip's width (M98: 13 x 14; M94.2: 12 x 12)
+const CHIP_H := 14                    ## ...its height: the 9 x 9 seat over a 2 px foot strip
+const SLOT := 15                      ## from one buff chip to the next
+const BUFF_H := 18                    ## the buff bar's height (lower than the status bar's 20)
+const GLYPH := 7                      ## a buff glyph's grid: 7 x 7, in the middle of the 9 x 9 seat
 const MAX_PINS := 4
 
 
@@ -92,57 +93,60 @@ static func floor_chip(chip: KitBuf, cols: Array) -> KitBuf:
 	return g
 
 
-## M94.2: a buff's glyph, 8 rows of 8 ("#" the body, "+" a highlight, "-" a shade). One a snap
-## stat ("stat:<stat>"; a snap that shares its stat with another has its own, by name), one a
-## secret combo, one a timed buff, "" for anything else. No two are the same drawing.
+## M94.2: a buff's glyph ("#" the body, "+" a highlight, "-" a shade). One a snap stat
+## ("stat:<stat>"; a snap that shares its stat with another has its own, by name), one a secret
+## combo, one a timed buff, "" for anything else. No two are the same drawing.
+## M98 (owner 2026-12-09): redrawn on a 7 x 7 grid, each one its tight box (no padding), odd wide
+## and odd high (7, 5 or 3), so it has a middle pixel and sits exactly centred on the 9 x 9 seat
+## with a 1 px gutter all round.
 const GLYPHS := {
 	# Snaps, by stat.
-	"stat:fire_rate": ["#...#...", ".#...#..", "..#...#.", "...#...#", "..#...#.", ".#...#..", "#...#...", "........"],
-	"stat:draw_time": ["....##..", "...##...", "..##....", ".#####..", "...##...", "..##....", ".##.....", "#......."],
-	"stat:autofire_range": ["...#....", "..###...", ".#...#..", "##.+.##.", ".#...#..", "..###...", "...#....", "........"],
-	"stat:damage": ["#..#..#.", ".#.#.#..", "..###...", "###+###.", "..###...", ".#.#.#..", "#..#..#.", "........"],
-	"stat:reload": [".#####..", ".#+++#..", ".#####..", ".#+++#..", ".#####..", ".#+++#..", ".#####..", "........"],
-	"stat:draw_damage": ["...+....", "..###...", "..###...", "..###...", "..###...", ".-----..", "..###...", "........"],
-	"stat:par_time": ["..####..", ".#....#.", "#..+...#", "#..+...#", "#..++..#", "#......#", ".#....#.", "..####.."],
-	"stat:slow_meter": ["######..", "#....#..", ".#..#...", "..##....", "..##....", ".#..#...", "#.++.#..", "######.."],
-	"stat:dash_cooldown": ["........", "....#...", ".....#..", "+.#####.", ".....#..", "....#...", "........", "........"],
-	"stat:blink_radius": [".....+..", "....-...", "..###...", ".#####..", "#######.", "#######.", ".#####..", "..###..."],
-	"stat:crate_throw": ["#######.", "##...##.", "#.#.#.#.", "#..#..#.", "#.#.#.#.", "##...##.", "#######.", "........"],
-	"stat:champion_bits": ["........", "#..#..#.", "#.###.#.", "#######.", "#######.", "........", "+++++++.", "........"],
-	"stat:move_speed": ["....#...", "###..#..", "......#.", "#####..#", "......#.", "###..#..", "....#...", "........"],
-	"stat:xp": ["...+....", "..###...", ".#####..", "#######.", "..###...", "..###...", "..###...", "........"],
-	"stat:forged_damage": ["........", "#######.", ".######.", "...###..", "...###..", "..#####.", ".#######", "........"],
-	"stat:skull_cut": [".#####..", "#######.", "#..#..#.", "#..#..#.", "#######.", ".##.##..", ".#.#.#..", "........"],
-	"stat:bank_share": ["##...#..", "##..#...", "...#....", "..#.....", ".#..##..", "#...##..", "........", "........"],
-	"stat:pack_gauge": ["..#####.", ".#####+.", "#####++.", "#...#+..", "#...#+..", "#...#...", "#####...", "........"],
-	"stat:gold_bits": ["..###...", ".#+++#..", "#+.#.+#.", "#+.#.+#.", "#+.#.+#.", ".#+++#..", "..###...", "........"],
-	"stat:flask_clear": ["..###...", "...#....", "...#....", "..###...", ".#####..", "#+####+.", "#######.", ".#####.."],
-	"stat:kill_bits": [".#.#.#..", "#######.", ".#...#..", "##.+.##.", ".#...#..", "#######.", ".#.#.#..", "........"],
+	"stat:fire_rate": ["#..#...", ".#..#..", "..#..#.", "...#..#", "..#..#.", ".#..#..", "#..#..."],
+	"stat:draw_time": ["...##", "..##.", ".##..", "#####", "..##.", ".##..", "#...."],
+	"stat:autofire_range": ["...#...", "..###..", ".#...#.", "##.+.##", ".#...#.", "..###..", "...#..."],
+	"stat:damage": ["#..#..#", ".#.#.#.", "..###..", "###+###", "..###..", ".#.#.#.", "#..#..#"],
+	"stat:reload": ["#####", "#+++#", "#####", "#+++#", "#####", "#+++#", "#####"],
+	"stat:draw_damage": ["..+..", ".###.", ".###.", ".###.", ".###.", "-----", ".###."],
+	"stat:par_time": ["..###..", ".#...#.", "#..+..#", "#..+..#", "#..++.#", ".#...#.", "..###.."],
+	"stat:slow_meter": ["#####", "#...#", ".#.#.", "..#..", ".#.#.", "#+++#", "#####"],
+	"stat:dash_cooldown": ["....#..", ".....#.", "+.#####", ".....#.", "....#.."],
+	"stat:blink_radius": [".....+.", "....-..", "..###..", ".#####.", "#######", ".#####.", "..###.."],
+	"stat:crate_throw": ["#######", "##...##", "#.#.#.#", "#..#..#", "#.#.#.#", "##...##", "#######"],
+	"stat:champion_bits": ["#..#..#", "#.###.#", "#######", ".......", "+++++++"],
+	"stat:move_speed": ["...#...", "##..#..", ".....#.", "####..#", ".....#.", "##..#..", "...#..."],
+	"stat:xp": ["...+...", "..###..", ".#####.", "#######", "..###..", "..###..", "..###.."],
+	"stat:forged_damage": ["######+", ".#####.", "..###..", "..###..", ".#####."],
+	"stat:skull_cut": [".#####.", "#######", "#..#..#", "#..#..#", "#######", ".##.##.", ".#.#.#."],
+	"stat:bank_share": ["##..#", "##.#.", "..#..", ".#.##", "#..##"],
+	"stat:pack_gauge": ["..#####", ".#####+", "#####++", "#...#+.", "#...#+.", "#...#..", "#####.."],
+	"stat:gold_bits": ["..###..", ".#+++#.", "#+.#.+#", "#+.#.+#", "#+.#.+#", ".#+++#.", "..###.."],
+	"stat:flask_clear": ["..###..", "...#...", "..###..", ".#####.", "#+###+#", "#######", ".#####."],
+	"stat:kill_bits": [".#.#.#.", "#######", ".#...#.", "##.+.##", ".#...#.", "#######", ".#.#.#."],
 	# Snaps that share a stat with another: their own glyph (a hook, an ingot, a padlock).
-	"REEL-IN": ["..##....", ".#..#...", "..##....", "..#.....", "..#...#.", "..#...#.", "..#..##.", "...###.."],
-	"GILDED": ["........", "..#####.", ".#+++##.", "#######.", "#----#..", "######..", "........", "........"],
-	"LOCKDOWN": ["..###...", ".#...#..", ".#...#..", "#######.", "###+###.", "###+###.", "#######.", "........"],
+	"REEL-IN": [".##..", "#..#.", ".##..", ".#...", ".#..#", ".#..#", "..##."],
+	"GILDED": ["..#####", ".#+++##", "#######", "#----#.", "######."],
+	"LOCKDOWN": ["..###..", ".#...#.", ".#...#.", "#######", "###+###", "###+###", "#######"],
 	# Secret combos.
-	"BULLET TIME": ["........", "........", "-.-.####", ".-.#####", "-.-.####", "........", "........", "........"],
-	"HOT LOOP": ["........", ".##.##..", "#..#..#.", "#..#..#.", ".##.##..", "........", "........", "........"],
-	"FISHING BOT": ["........", "..###..#", ".#####.#", "#+######", ".#####.#", "..###..#", "........", "........"],
-	"CARD COUNTING": ["######..", "#+...#..", "#..+.#..", "#.+..#..", "#...+#..", "######..", "........", "........"],
-	"PARRY BLINK": ["#######.", "#..#..#.", "#..#..#.", "#######.", ".#.#.#..", "..###...", "...#....", "........"],
-	"DEAD-EYE": ["........", "..####..", ".#....#.", "#..++..#", "#..++..#", ".#....#.", "..####..", "........"],
-	"ROULETTE ROUTE": ["..###...", ".#.#.#..", "#..#..#.", "###+###.", "#..#..#.", ".#.#.#..", "..###...", "........"],
-	"STEP MODE": ["......##", "......##", "....####", "....####", "..######", "..######", "########", "########"],
-	"HOUSE EDGE": ["...#....", "..###...", ".#####..", "#######.", ".#...#..", ".#.+.#..", ".#.+.#..", "........"],
-	"IDENTITY THEFT": ["........", "##...##.", "#######.", "#.+#+.#.", "###.###.", "........", "........", "........"],
-	"YEET": ["..###...", ".#...#..", "#.....#.", "......#.", "....#.#.", ".....##.", "....###.", "........"],
-	"PAY TO WIN": ["...#....", ".#####..", "#..#....", ".#####..", "...#..#.", ".#####..", "...#....", "........"],
-	"HIGH NOON": ["...#....", "#.....#.", "..###...", "#.#+#.#.", "..###...", "#.....#.", "...#....", "........"],
-	"PANIC ROOM": ["...#....", "..#.#...", "..#+#...", ".#.+.#..", ".#...#..", "#..+..#.", "#######.", "........"],
-	# Timed buffs (7 rows: the 2 px bar takes the chip's foot).
-	"QUICK-DRAW": ["........", "#######+", "#######.", ".##.#...", ".##.....", ".##.....", "........", "........"],
-	"CRATE BOOTS": [".###....", ".###....", ".###....", ".####...", ".######.", "#######.", "........", "........"],
-	"CRATE MAG": ["###.###.", "#+#.#+#.", "###.###.", "#+#.#+#.", "###.###.", "#+#.#+#.", "###.###.", "........"],
+	"BULLET TIME": ["-.-.###", ".-.####", "-.-.###"],
+	"HOT LOOP": [".##.##.", "#..#..#", "#..#..#", "#..#..#", ".##.##."],
+	"FISHING BOT": [".###..#", "#####.#", "+######", "#####.#", ".###..#"],
+	"CARD COUNTING": ["#####", "#+..#", "#..+#", "#.+.#", "#+..#", "#..+#", "#####"],
+	"PARRY BLINK": ["#######", "#..#..#", "#..#..#", "#######", ".#.#.#.", "..###..", "...#..."],
+	"DEAD-EYE": ["..###..", ".#...#.", "#.....#", "#..+..#", "#.....#", ".#...#.", "..###.."],
+	"ROULETTE ROUTE": ["..###..", ".#.#.#.", "#..#..#", "###+###", "#..#..#", ".#.#.#.", "..###.."],
+	"STEP MODE": [".....##", ".....##", "...####", "...####", ".######", ".######", "#######"],
+	"HOUSE EDGE": ["...#...", "..###..", ".#####.", "#######", ".#...#.", ".#.+.#.", ".#.+.#."],
+	"IDENTITY THEFT": ["##...##", "#######", "#.+#+.#", "###.###", ".#...#."],
+	"YEET": ["..###..", ".#...#.", "#.....#", "......#", "....#.#", ".....##", "....###"],
+	"PAY TO WIN": ["...#...", ".#####.", "#..#...", ".#####.", "...#..#", ".#####.", "...#..."],
+	"HIGH NOON": ["...#...", "#.....#", "..###..", "#.#+#.#", "..###..", "#.....#", "...#..."],
+	"PANIC ROOM": ["...#...", "..#.#..", "..#+#..", ".#.+.#.", ".#...#.", "#..+..#", "#######"],
+	# Timed buffs.
+	"QUICK-DRAW": ["######+", "######.", ".##.#..", ".##....", ".##...."],
+	"CRATE BOOTS": [".###...", ".###...", ".####..", ".######", "#######"],
+	"CRATE MAG": ["###.###", "#+#.#+#", "###.###", "#+#.#+#", "###.###", "#+#.#+#", "###.###"],
 	# Anything else.
-	"": ["...#....", "..###...", ".##+##..", "###+###.", ".#####..", "..###...", "...#....", "........"],
+	"": ["...#...", "..###..", ".##+##.", "###+###", ".#####.", "..###..", "...#..."],
 }
 
 
@@ -156,23 +160,50 @@ static func glyph_key(name: String, stat := "") -> String:
 	return ""
 
 
-## A buff chip, 12 x 12 (M94.2; 16 before): `rows` (a glyph: 8 rows, GLYPHS) drawn in `tones` (5
-## colours) on a dark seat, the rim in `rim` (5 colours). `frac` >= 0: a timed buff, a 2 px bar of
-## its time left across the chip's foot (it covers the glyph's last row and the rim's).
-static func buff_chip(rows: Array, tones: Array, rim: Array, frac := -1.0, white := false) -> KitBuf:
-	var g := KitBuf.new(CHIP, CHIP)
+## A buff chip, CHIP x CHIP_H (M98, owner 2026-12-09): an ink line, a 1 px rim in `rim` (5
+## colours, one tone under the glyph's so the glyph reads first), a dark 9 x 9 seat, and `rows`
+## (a glyph, GLYPHS) in `tones` in its middle: a 1 px gutter keeps it off the rim. Under the seat
+## a 2 px foot strip carries the state, so nothing covers the glyph: a snap's (`kind` "snap")
+## three pips, `n` of them lit (its link's seams; at three the rim brightens too); a timed buff's
+## (`frac` >= 0) time left; solid for the rest. A secret combo (`kind` "secret") has cut
+## corners. `boosted`: the armory's LINK BOOST raised it, a gold corner.
+static func buff_chip(rows: Array, tones: Array, rim: Array, frac := -1.0, white := false, kind := "", n := 1, boosted := false) -> KitBuf:
+	var g := KitBuf.new(CHIP, CHIP_H)
 	var k := KitArt.ink()
-	g.rect(1, 0, CHIP - 2, CHIP, k).rect(0, 1, CHIP, CHIP - 2, k)
-	g.rect(1, 1, CHIP - 2, CHIP - 2, rim[3]).rect(1, 1, CHIP - 2, 1, rim[4]).rect(1, CHIP - 2, CHIP - 2, 1, rim[1])
-	g.rect(2, 2, GLYPH, GLYPH, KitArt.c("ink", 1))
-	# M95.2: centred by its own drawn box, not by its 8 x 8 grid (a timed chip's bar takes the
-	# seat's last row: centred in the 7 rows over it).
-	var at := glyph_origin(rows, GLYPH - 1 if frac >= 0.0 else GLYPH)
-	g.grid(rows, {"#": tones[3], "+": tones[4], "-": tones[2]}, 2 + at.x, 2 + at.y)
-	if frac >= 0.0:
-		g.rect(1, CHIP - 3, CHIP - 2, 2, k)
-		g.rect(2, CHIP - 3, clampi(ceili(frac * GLYPH), 0, GLYPH), 2, rim[4])
+	var hot := kind == "snap" and n >= 3
+	g.rect(1, 0, CHIP - 2, CHIP_H, k).rect(0, 1, CHIP, CHIP_H - 2, k)
+	g.rect(1, 1, CHIP - 2, CHIP_H - 2, rim[3] if hot else rim[2]).rect(1, 1, CHIP - 2, 1, rim[4] if hot else rim[3])
+	g.rect(2, 2, GLYPH + 2, GLYPH + 2, KitArt.c("ink", 1))
+	var at := glyph_origin(rows)
+	g.grid(rows, {"#": tones[3], "+": tones[4], "-": tones[2]}, 3 + at.x, 3 + at.y)
+	var fy := CHIP_H - 3
+	if kind == "snap":
+		for i in 3:
+			g.rect(1 + i * 4, fy, 3, 2, rim[4] if i < n else rim[0])
+			if i < n:
+				g.rect(1 + i * 4, fy + 1, 3, 1, rim[3])
+		g.rect(4, fy, 1, 2, k).rect(8, fy, 1, 2, k)
+	elif frac >= 0.0:
+		var lit := clampi(ceili(frac * (CHIP - 2)), 0, CHIP - 2)
+		g.rect(1, fy, CHIP - 2, 2, k).rect(1, fy, lit, 2, rim[4]).rect(1, fy + 1, lit, 1, rim[3])
+	else:
+		g.rect(1, fy + 1, CHIP - 2, 1, rim[1])
+	if kind == "secret":
+		cut_corners(g)
+	if boosted:
+		var gd := KitArt.ramp("gold")
+		g.put(CHIP - 4, 1, gd[2]).put(CHIP - 3, 1, gd[3]).put(CHIP - 2, 1, gd[4]).put(CHIP - 2, 2, gd[3]).put(CHIP - 2, 3, gd[2])
 	return g.flashed() if white else g
+
+
+## A secret combo's frame: the buffer's four corners cut (its outline one step in).
+static func cut_corners(g: KitBuf) -> void:
+	var k := KitArt.ink()
+	for q: Array in [[0, 0, 1, 1], [g.w - 1, 0, -1, 1], [0, g.h - 1, 1, -1], [g.w - 1, g.h - 1, -1, -1]]:
+		var x := int(q[0])
+		var y := int(q[1])
+		g.put(x + int(q[2]), y, KitBuf.CLEAR).put(x, y + int(q[3]), KitBuf.CLEAR)
+		g.put(x + int(q[2]), y + int(q[3]), k)
 
 
 ## M95.2 (owner 2026-12-08): the box a glyph's drawn pixels fill on its grid (ZERO size: empty).
@@ -192,33 +223,13 @@ static func glyph_box(rows: Array) -> Rect2i:
 	return Rect2i(x0, y0, x1 - x0 + 1, y1 - y0 + 1) if x1 >= 0 else Rect2i()
 
 
-## M95.2: where a glyph's grid goes on the 8 px wide, `area_h` px high seat so that its drawn box
-## is centred: the same margin left and right, top and bottom (an odd box on the even seat: the
-## spare pixel goes right and down, the same for every glyph).
-static func glyph_origin(rows: Array, area_h := GLYPH) -> Vector2i:
+## Where a glyph's grid goes on the GLYPH x GLYPH middle of the seat so that its drawn box is
+## centred (M98: every glyph is odd wide and odd high, so the margins are equal).
+static func glyph_origin(rows: Array) -> Vector2i:
 	var box := glyph_box(rows)
 	if box.size == Vector2i.ZERO:
 		return Vector2i.ZERO
-	return Vector2i(maxi(0, GLYPH - box.size.x) / 2 - box.position.x, maxi(0, area_h - box.size.y) / 2 - box.position.y)
-
-
-## M95.1: the count badge on a buff chip whose link holds two or more seams: "x2", "x3" (up to
-## x9), white on ink, 9 x 7, drawn at BADGE_AT from the chip's top-left. M95.2: flush in the
-## chip's lower right corner (it hung 1 px past it).
-const BADGE_AT := Vector2i(3, 5)
-const DIGITS := {
-	2: ["###", "..#", "###", "#..", "###"], 3: ["###", "..#", ".##", "..#", "###"], 4: ["#.#", "#.#", "###", "..#", "..#"],
-	5: ["###", "#..", "###", "..#", "###"], 6: ["###", "#..", "###", "#.#", "###"], 7: ["###", "..#", ".#.", ".#.", ".#."],
-	8: ["###", "#.#", "###", "#.#", "###"], 9: ["###", "#.#", "###", "..#", "###"],
-}
-
-
-static func count_badge(n: int) -> KitBuf:
-	var g := KitBuf.new(9, 7)
-	g.rect(0, 0, 9, 7, KitArt.ink())
-	g.grid(["#.#", ".#.", "#.#"], {"#": KitArt.c("bone", 3)}, 1, 3)
-	g.grid(DIGITS[clampi(n, 2, 9)], {"#": KitArt.WHITE}, 5, 1)
-	return g
+	return Vector2i(maxi(0, GLYPH - box.size.x) / 2 - box.position.x, maxi(0, GLYPH - box.size.y) / 2 - box.position.y)
 
 
 static func bar_size(slots: int) -> Vector2i:
@@ -239,8 +250,8 @@ static func bar_case(slots: int) -> KitBuf:
 	KitReadout.board(g, 0, 0, sz.x, sz.y, false)
 	for i in slots:
 		var p := slot_at(i)
-		g.rect(p.x + 1, p.y, CHIP - 2, CHIP, KitArt.ink()).rect(p.x, p.y + 1, CHIP, CHIP - 2, KitArt.ink())
-		g.rect(p.x + 1, p.y + 1, CHIP - 2, CHIP - 2, KitArt.c("ink", 1))
+		g.rect(p.x + 1, p.y, CHIP - 2, CHIP_H, KitArt.ink()).rect(p.x, p.y + 1, CHIP, CHIP_H - 2, KitArt.ink())
+		g.rect(p.x + 1, p.y + 1, CHIP - 2, CHIP_H - 2, KitArt.c("ink", 1))
 	g.rect(7, sz.y - 2, sz.x - 14, 1, KitArt.c("gold", 1))
 	return g
 

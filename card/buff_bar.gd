@@ -103,7 +103,8 @@ func refresh(name: String) -> void:
 
 
 ## M95.1 (owner 2026-12-08): how many seams each snap's link holds now, {tag: count}: a chip with
-## two or three wears an x2 / x3 badge and its readout is the total (+30% for two +15% seams).
+## two or three lights that many foot pips (M98; an x2 / x3 badge before) and its readout is the
+## total (+30% for two +15% seams).
 func sync_counts(counts: Dictionary) -> void:
 	for c: Dictionary in chips:
 		if String(c["kind"]) != "snap":
@@ -156,13 +157,43 @@ static func glyph_of(kind: String, name: String) -> Array:
 	return KitRoute.GLYPHS[glyph_key(kind, name)]
 
 
-## M94.2: a 12 x 12 chip; its glyph is the buff's own (`name`), in the source module's colour (a
-## secret combo's in bone), not a module's icon.
-static func chip_tex(kind: String, name: String, src: String, frac := -1.0, white := false) -> Texture2D:
-	var step := -1 if frac < 0.0 else clampi(ceili(frac * 8.0), 0, 8)
-	return KitArt.tex_of("buff_chip2|%s|%s|%s|%d|%d" % [kind, name, src, step, int(white)], func() -> KitBuf:
+## M94.2: a chip; its glyph is the buff's own (`name`), in the source module's colour (a secret
+## combo's in bone), not a module's icon. M98: `n` a snap's seams (its foot pips), `boosted` the
+## armory's LINK BOOST raised it (a gold corner).
+static func chip_tex(kind: String, name: String, src: String, frac := -1.0, white := false, n := 1, boosted := false) -> Texture2D:
+	var steps := KitRoute.CHIP - 2
+	var step := -1 if frac < 0.0 else clampi(ceili(frac * steps), 0, steps)
+	return KitArt.tex_of("buff_chip3|%s|%s|%s|%d|%d|%d|%d" % [kind, name, src, step, int(white), n, int(boosted)], func() -> KitBuf:
 		var tones: Array = KitArt.ramp("bone") if kind == "secret" or src == "" else KitStates.ramp(src, CardModules.tag_of(src))
-		return KitRoute.buff_chip(glyph_of(kind, name), tones, rim_of(kind, src), step / 8.0 if step >= 0 else -1.0, white))
+		return KitRoute.buff_chip(glyph_of(kind, name), tones, rim_of(kind, src), float(step) / steps if step >= 0 else -1.0, white, kind, n, boosted))
+
+
+## M98 (owner 2026-12-09): the dark tags under chip `c` (a row of `chips`), [[text, colour], ...]:
+## its name (and "x2" / "x3" for a link of two or three seams); what it gives (a secret combo:
+## what it does, CardCombos.DESC); a boosted link's level, "LV 2: +2% PER LINK" (one level per
+## LINK BOOST bought: `extras`, the bar's); a timed buff's seconds left.
+static func tip_lines(c: Dictionary, p_extras: Dictionary) -> Array:
+	var kind := String(c["kind"])
+	var name := String(c["name"])
+	var n := int(c.get("n", 1))
+	var lines: Array = [[name + (" x%d" % n if n > 1 else ""), rim_of(kind, String(c["src"]))[3]]]
+	var readout := String(c["readout"])
+	if kind == "secret" and readout == "":
+		readout = String(CardCombos.DESC.get(name, ""))
+	if readout != "":
+		lines.append([readout, KitArt.c("bone", 4)])
+	var extra := float(p_extras.get(name, 0.0)) if kind == "snap" else 0.0
+	if extra > 0.0 and readout != "":
+		var lv := roundi(extra / maxf(0.0001, Tuning.card_term_link_step))
+		lines.append(["LV %d: %s%d%% PER LINK" % [lv, readout[0], roundi(extra * 100.0)], KitArt.c("gold", 3)])
+	if float(c["life"]) > 0.0:
+		lines.append(["%.1f S" % maxf(0.0, float(c["left"])), KitArt.c("bone", 3)])
+	return lines
+
+
+## M98: the armory's LINK BOOST raised chip `c` (a snap's).
+func boosted(c: Dictionary) -> bool:
+	return String(c["kind"]) == "snap" and float(extras.get(String(c["name"]), 0.0)) > 0.0
 
 
 ## The chip under the pointer (-1: none).
@@ -170,7 +201,7 @@ func hovered() -> int:
 	if mouse == Vector2.INF:
 		return -1
 	for i in chips.size():
-		if Rect2(position + Vector2(KitRoute.slot_at(i)), Vector2(KitRoute.CHIP, KitRoute.CHIP)).has_point(mouse):
+		if Rect2(position + Vector2(KitRoute.slot_at(i)), Vector2(KitRoute.CHIP, KitRoute.CHIP_H)).has_point(mouse):
 			return i
 	return -1
 
@@ -202,27 +233,17 @@ func _draw() -> void:
 	for i in chips.size():
 		var c: Dictionary = chips[i]
 		var frac := float(c["left"]) / float(c["life"]) if float(c["life"]) > 0.0 else -1.0
-		draw_texture(chip_tex(String(c["kind"]), String(c["name"]), String(c["src"]), frac, flash and i == chips.size() - 1), Vector2(KitRoute.slot_at(i)))
-		var seams := int(c.get("n", 1))
-		if seams > 1:
-			draw_texture(KitArt.tex_of("buff_count|%d" % seams, func() -> KitBuf: return KitRoute.count_badge(seams)),
-					Vector2(KitRoute.slot_at(i)) + Vector2(KitRoute.BADGE_AT))
+		draw_texture(chip_tex(String(c["kind"]), String(c["name"]), String(c["src"]), frac, flash and i == chips.size() - 1,
+				int(c.get("n", 1)), boosted(c)), Vector2(KitRoute.slot_at(i)))
 	if flash:
 		var sz := Vector2(size())
 		draw_rect(Rect2(Vector2(0.5, 0.5), sz - Vector2.ONE), KitArt.c("gold", 4), false, 1.0)
 	var h := hovered()
 	if h < 0:
 		return
-	# The rack's dark tags, under the chip: the name in its colour, then the readout.
-	var c: Dictionary = chips[h]
-	var col: Color = rim_of(String(c["kind"]), String(c["src"]))[3]
-	# The name on the top tag, the stat under it (two snaps may give the same stat: the name tells).
-	var lines: Array = [[String(c["name"]), col]]
-	if String(c["readout"]) != "":
-		lines.append([String(c["readout"]), KitArt.c("bone", 4)])
-	if float(c["life"]) > 0.0:
-		lines.append(["%.1f S" % maxf(0.0, float(c["left"])), KitArt.c("bone", 3)])
-	var at := Vector2(KitRoute.slot_at(h)) + Vector2(0, KitRoute.CHIP + 4)
+	# The rack's dark tags, under the chip (tip_lines).
+	var lines := tip_lines(chips[h], extras)
+	var at := Vector2(KitRoute.slot_at(h)) + Vector2(0, KitRoute.CHIP_H + 4)
 	for j in lines.size():
 		var text := String(lines[j][0])
 		var tc: Color = lines[j][1]

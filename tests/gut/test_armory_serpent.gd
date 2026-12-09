@@ -150,23 +150,42 @@ func test_the_passives_display_sits_over_the_door_between_the_machines() -> void
 	assert_lt(r.end.y, KitTerm.deploy_rect(w).position.y, "over the door's sign")
 	assert_eq(r.position.x, KitTerm.crt_rect().end.x + 9 + KitTerm.PASSIVE_GAP, "close against the computer: the connectors bridge the gap")
 	assert_lt(KitTerm.PASSIVE_GAP, 8)
-	assert_eq(KitTerm.PASSIVE_SLOT, KitRoute.GLYPH * 2 + 4, "a glyph at 2x, a 2 px seat")
+	assert_eq(KitTerm.PASSIVE_SLOT, KitRoute.GLYPH * 2 + 6, "a glyph at 2x, a 1 px gutter, the rim, the ink line")
 	assert_gt(KitTerm.PASSIVE_SLOT, KitRoute.CHIP, "larger than the bar's chip")
 	for i in KitTerm.PASSIVE_SLOTS:
-		assert_true(r.encloses(Rect2i(KitTerm.passive_slot_at(w, i), Vector2i(KitTerm.PASSIVE_SLOT, KitTerm.PASSIVE_SLOT))), "slot %d" % i)
+		assert_true(r.grow(-3).encloses(Rect2i(KitTerm.passive_slot_at(w, i), Vector2i(KitTerm.PASSIVE_SLOT, KitTerm.PASSIVE_SLOT_H))), "slot %d" % i)
 	var empty := KitTerm.passive_slot([], [], [])
 	var dark := empty.at(10, 10)
 	assert_eq(dark.to_html(false), "0d181e", "a dark screen")
 	assert_eq(empty.at(0, 10), KitArt.ink(), "a 1 px ink line")
 	var rows: Array = BuffBar.glyph_of("timed", "QUICK-DRAW")
-	var lit := KitTerm.passive_slot(rows, KitArt.ramp("cyan"), KitArt.ramp("cyan"))
-	# Every glyph cell is a 2 x 2 block: the slot's inside, read 2 px at a time, is the glyph.
+	var cy := KitArt.ramp("cyan")
+	var bone := KitArt.ramp("bone")
+	var lit := KitTerm.passive_slot(rows, bone, cy)
+	# M98: the bar's chip, larger. Every glyph cell is a 2 x 2 block in the middle of the 16 x 16
+	# seat, a 1 px gutter from the rim.
 	var at := KitRoute.glyph_origin(rows)
 	for j in KitRoute.GLYPH:
 		for i in KitRoute.GLYPH:
-			var want: Color = {"#": KitArt.c("cyan", 3), "+": KitArt.c("cyan", 4), "-": KitArt.c("cyan", 2)}.get(String(rows[j])[i], dark)
+			var gi := i - at.x
+			var gj := j - at.y
+			var ch := String(rows[gj])[gi] if gj >= 0 and gj < rows.size() and gi >= 0 and gi < String(rows[gj]).length() else "."
+			var want: Color = {"#": bone[3], "+": bone[4], "-": bone[2]}.get(ch, dark)
 			for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
-				assert_eq(lit.at(2 + (at.x + i) * 2 + q.x, 2 + (at.y + j) * 2 + q.y), want)
+				assert_eq(lit.at(3 + i * 2 + q.x, 3 + j * 2 + q.y), want)
+	assert_eq(lit.at(1, 10), cy[2], "the rim")
+	assert_eq(lit.at(2, 10), dark, "the gutter")
+	assert_eq(lit.at(17, 10), dark)
+	# The same foot as the bar's chip: a link's three pips, a timed buff's time left.
+	var link := KitTerm.passive_slot(rows, cy, cy, -1.0, false, "snap", 2, true)
+	assert_eq(link.at(2, 18), cy[4])
+	assert_eq(link.at(9, 18), cy[4])
+	assert_eq(link.at(16, 18), cy[0], "two of three")
+	assert_eq(link.at(18, 1), KitArt.c("gold", 4), "boosted: the gold corner")
+	var timed := KitTerm.passive_slot(rows, cy, cy, 0.5)
+	assert_eq(timed.at(1, 18), cy[4])
+	assert_eq(timed.at(18, 18), KitArt.ink(), "half gone")
+	assert_eq(KitTerm.passive_slot(rows, cy, cy, -1.0, false, "secret").at(1, 0), KitBuf.CLEAR, "a secret combo: cut corners")
 	var wall := KitTerm.wall(w, {})
 	assert_eq(wall.at(r.position.x, r.position.y + 5), KitArt.ink(), "the frame is part of the wall")
 
@@ -252,8 +271,8 @@ func test_in_the_armory_the_buff_bar_is_the_walls_display() -> void:
 	assert_false(game.buff_bar.visible, "the floating bar is gone")
 	assert_eq(game.hud_links.bar, Rect2(), "and its jumpers")
 	# The banner's next chip flies to the display's second slot, centred in it.
-	var slot := Rect2(Vector2(game.room_at) + Vector2(KitTerm.passive_slot_at(game.terminal.size.x, 1)), Vector2(KitTerm.PASSIVE_SLOT, KitTerm.PASSIVE_SLOT))
-	assert_eq(game.buff_dock(0), slot.position + Vector2(4, 4))
+	var slot := Rect2(Vector2(game.room_at) + Vector2(KitTerm.passive_slot_at(game.terminal.size.x, 1)), Vector2(KitTerm.PASSIVE_SLOT, KitTerm.PASSIVE_SLOT_H))
+	assert_eq(game.buff_dock(0), slot.position + Vector2(3, 4))
 	assert_eq(game.terminal.passive_page(0), 0)
 	for i in 4:
 		game.buff_bar.add("snap", "LINK %d" % i, "", "auto_fire")
