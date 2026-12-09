@@ -8,7 +8,7 @@ everything before** (v9 to v11, read-only): its 6.90 to 6.144 "As built" section
 the card run's pieces work today, and this file wins wherever they disagree. Modules: `MODULES.md`.
 Ideas for later: `FUTURE_MODULES.md`. Playtest notes: `FEEDBACK.md`.
 
-Milestones continue from **M101**.
+Milestones continue from **M102**.
 
 ---
 
@@ -283,6 +283,7 @@ the milestone's Numbers.
 | M100 | **The big cleanup** | owner 2026-12-09: delete the old game (tag `pre-cleanup` first), card-run gates (`check.ps1` rewritten: import, two inert boots, GUT, `card_hash`), PLAN v9 archived, this file. **Numbers:** `card_hash` 0 failures against `ref_m100` (recorded before the first deletion) | — |
 | M101 - M101.2 | **The snap in its link's colour** (M101.1: it runs through the whole linked block; M101.2: the passive chip levels up when its chip lands) | owner 2026-12-09 (readability): a snap plays a beat in its link's colour like a module's install (spark burst, a surge of current through both widgets, the frame lines and blink in the colour), stronger at x2 / x3 (more sparks and waves, a shake, a higher click). **Numbers:** card hash unchanged (`ref_m100`) | the look of the beat |
 | M102 - M102.3 | **Deadlier enemies, the dash matters** (M102.1: attacks to dash through: the spy's fan, the beetle's lunge, the hurt elite's two rings; Normal reaches every stage; M102.2: the first two bosses faster and denser, the VIRUS hurts where its legs and claws are drawn; M102.3: the dash back at 0.8 s, 0.2 s long, with afterimages) | owner 2026-12-09 (FEEDBACK 2026-12-08 item 10; scope "both difficulties", intensity "firm", then "overall I want enemies to feel deadlier"): enemy shots outrun a walking player, walkers close faster, tells and attack gaps about -25%, the post-hit invulnerability 0.8 to 0.5 s, the dash back in 0.6 s (0.8). Stage 2 / 3 kinds and the elite follow; bosses untouched (built: 2.3). **Numbers:** card hash ref changed on purpose, `ref_m102` | new test_m102 (11); new tool `card_foe_shots.gd` |
+| M102r | **Rewards you can feel** (link chip, champion, locked room, swarm, timer) | owner 2026-12-09 (friends: the modules that make a run harder did not pay in a way you feel): a LINK CHIP pickup (+1% to one link, per seam); Champion's CROWN RUSH, 18 bits and 24% gun at 1.0, 12% gun each overclocked, LINK CHIPs; Locked room hearts and guns by state, a LINK CHIP overclocked; Swarm x1.5 at 75% HP for the whole horde, marked, double bits and chained pops; Timer option A (the x4 streak drops a LINK CHIP, overclocked half-par heart); a module's widget pops "+N" when it pays. **Numbers:** card hash unchanged (`ref_m100`) | test_m102; test_m73, test_m74, test_m74f updated |
 | M103 - M103.1 | **Playtest tuning: tougher enemies, later stages ramp, the jammer boots, Quick-draw shorter, bosses a bit faster** (M103.1: the trojan keeps its HP; walkers in sight never wander off) | owner playtest 2026-12-09 (FEEDBACK.md items 3-7): Quick-draw 2 s / 4 s; the jammer switches on as its room starts (a boot animation) and reaches from anywhere in sight; common enemies HP x1.3, then a stage ramp from shown STAGE 2; fuller fight rooms from shown STAGE 2; the three bosses' rests about -15% (2.4). **Numbers:** card hash ref changed on purpose, `ref_m103` | new test_m103; 9 older tests updated to the numbers; new tool `card_jammer_shots.gd` |
 | M104 | **Level-up nerf, Quick-draw no refresh** | owner 2026-12-09: rank damage 3 x1.5 -> 1.4, 5 x2.0 -> 1.75, rank 6 (Level-up overclocked) x1.9 and no mechanic any more (Fusion still keeps its parents'); a switch during Quick-draw's boost does not refresh it (2.5) | new test_m104; test_m74f, test_m75, test_m77 updated |
 | M105 | **Enemies go about their business, then aggro; no spawn next to you** | owner 2026-12-09 (FEEDBACK 14; as in Enter the Gungeon): a room's enemies sway in place for 0.4 s after you come in (or until hurt), no target, no attack; a spawn within 8 tiles of you moves to its mirror across the room (2.6) | new test_m105 |
@@ -406,7 +407,52 @@ Owner 2026-12-09: "all enemies' AI are chasers? Shooters should stay away and sh
 - **Run (spy and pointer only):** inside `shooter_near` 5 tiles it runs `card_run_time` 0.45 s at `card_run_mult` x2 speed along `EnemyCommon.run_dir` (of 8 directions, the most away from the player with 2 tiles of open floor ahead), then not again for `card_run_cd` 1.5 s (you can catch it); between runs it backs off as before. The spy starts no aim while it runs. No stream.
 **Tests:** `test_m107.gd` (4: a spy in sight and range holds; out of range it comes in; the spy runs once, faster than its walk, then not again at once; the pointer runs and holds), all fail on M106. `test_m71b`'s hitbox test stands its spy still (its first frame could set a move). **Numbers:** card hash ref recorded on purpose, `ref_m107` (7 of 72 lines moved vs `ref_m106`); the 14 enemy-related GUT files plus test_m107 pass; no full check.ps1 (owner).
 
+### 2.9 As built (M102r): rewards you can feel
+Built in parallel with M102-M107 on `build/m102-rewards` (PR #95) under the same number; renamed M102r at the merge (its test file is now `test_m102_rewards.gd`).
+**LINK CHIP:** a gem pickup whose id is `link:<TAG>` (`CardGame.LINK_CHIP`). `drop_link_chip(at)`
+draws the tag on `loot_rng` among the links the card snaps now (`link_counts()` keys sorted as
+Strings), else among all five; picking it up adds `Tuning.card_link_chip_step` (0.01) to
+`card.link_extra[tag]` (one LINK BOOST's worth, per seam), refreshes the buff bar, plays the buff
+chip's landing in the link's colour, a glint, and the mascot's "RAPID LINK +1%!". On the floor it is
+`linkchip_<colour>` (KitArt, 11x7: a chip in the colour, gold pins, a white plus that pulses). Kept in
+the room's floor memory like any gem. Not in the run log (it has no counters).
+**Champion:** every champion's kill starts CROWN RUSH (`crown_rush_start`, `card_crown_rush_s` 3 s,
++`card_crown_rush` 0.2 fire rate and move speed in `apply_boosts`; a kill restarts it), a timed chip in
+the buff bar, the player's kit gilded and blinking its last 0.5 s (no blink under reduce_flashing).
+Bits 12 / 18 / 18 (`card_champion_bits_1`); gun chance 12% / 24% / 12% each (`gun_chance()`, still
+one gun a room); from 1.0 an 8% LINK CHIP (`card_champion_link_chance`, a luck draw, one a room);
+evolved: the room's first champion always drops one (and keeps its mod card).
+**Locked room:** prototype bits and a heart at 30% (`card_cache_heart`, a luck draw); 1.0 bits, a heart
+and a gun by the stage's rarity (`drop_weights()`); overclocked a rare-or-better gun (35% epic, else
+`card_cache_oc_weights` [0, 1, 0]) and a LINK CHIP; evolved the core as before. The opening: three
+glints round the cache and the player's ring, besides the bounty beat.
+**Swarm:** x1.5 count, every common enemy of the room (the horde, META) at x0.75 HP, drawn at
+`card_swarm_px` 2.5 (KitActor.PX 3) with a mint chevron over its head (`KitActor.horde`; off on
+eject). 1.0: every horde kill pays double bits (was: extras only). Overclocked: every horde enemy pops
+on death (2 damage, 1.5 tiles, enemies only); pops chain, each enemy once (`card_swarm_popped`). No
+fast-clear bonus. Evolved unchanged.
+**Timer (option A):** from 1.0 a clear at the x4 streak (`card_timer_streak_max`) pays its x4, drops a
+LINK CHIP by the player and the streak starts again; overclocked, a clear under half the par also
+drops a heart.
+**Reward pop:** `CardGame.reward_fx(module_id, n)` -> `Tower.reward_flash(bay, n, colour)`: the
+widget's ring blinks in its module's colour (`KitStates.COLOUR`) for 0.2 s and "+n" rises off its top
+right for 0.7 s. Called by Champion, Swarm (1.0 bits), Locked room and Timer. Nothing under
+reduce_flashing.
+**Deviations:** the overclocked Swarm's pops spare the evolved Swarm's allies (they are out of the enemy
+group for the blast's call): with every horde enemy popping, an original's pop killed the allies
+copied beside it (`test_m77d` caught it), and the brief said evolved stays as it was.
+**Tests:** `test_m102_rewards.gd` (7; fails on M101.2: no `drop_link_chip`, `crown_rush`, `reward_fx`);
+`test_m73` (horde HP at x0.75, 18 bits at 1.0), `test_m74` (the prototype cache's heart is one more luck
+draw; a horde enemy pays once, its pop may chain), `test_m74f` (the overclocked cache's rare weights)
+updated. **Numbers:** card hash 0 failures against `ref_m100` (the hash run's card has none of these
+modules); GUT 619/619. **Captures:** `.check/m102/` (chips, crown_pop, crown, swarm, cache_pop, cache).
+
 ## 3. Still open (each with a proposed default)
+- **M102r (2.9):** my defaults: the chip's look (11x7, plus in white), its drop spots, the horde at 2.5 px
+  with a mint chevron, the cache's opening (three glints and the player's ring), the "+N" pop above
+  the widget's right edge, "RAPID LINK +1%!" as the line. CROWN RUSH stacks with Slow motion and every
+  other speed source: fine? The Locked room 1.0 gun draws like a normal drop (by stage rarity), so on
+  stage 1 it is mostly common: right?
 - **M107 (2.8):** the hold strafe 0.4, the run 0.45 s at x2 every 1.5 s at most: right? The fork, the jammer and the gravity well hold but do not run: fine?
 - **M106.1 (2.7):** "until stage 4" read as shown STAGES 2 and 3 (STAGE 4 may lead with its upgrade): right? The boss's module lands 110 px above the boss's spot (the core stays where it fell).
 - **M106 (2.7):** the boosts by tag (speed / fire / HP / size, numbers above), 4 shots and 15 bits for a reject, the carrier = the champion else the first spawned enemy, offers made for the next rooms when you enter (so Anticipation can name them): right? The `untested` flavour still rolls but no longer changes anything for a carried chip (it drops as a prototype or 1.0): keep or drop it?

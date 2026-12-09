@@ -6,6 +6,9 @@ extends CardModule
 ## Ejected: rooms come in at their own count again; what the kills gave stays.
 ## M74 states: PROTOTYPE as above; 1.0 the extra enemies pay double bits; OVERCLOCKED an extra
 ## enemy pops in a small blast when it dies (Tuning.card_swarm_blast_*: it hurts enemies only).
+## M102: every common enemy of the room is the horde (x1.5 in number, HP x0.75, drawn smaller with
+## a mint mark); 1.0 every horde kill pays double; overclocked every horde enemy pops, and the pops
+## chain (each enemy once).
 ## M74f: each extra arrives through a short beat from this widget (CardGame.transform_fx): a
 ## ghost until the spark lands, inactive for that half second.
 ## M77d EVOLVED (Evolve overclocked): an extra fights FOR the player for Tuning.card_evo_ally_s
@@ -19,6 +22,7 @@ const PROJECTILE := preload("res://entities/projectile.tscn")
 
 const META := &"card_swarm"
 const EXTRA := &"card_swarm_extra"   ## an enemy this module added
+const POPPED := &"card_swarm_popped" ## M102: a horde enemy that paid and popped (once)
 const NEAR: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1),
 	Vector2i(1, -1), Vector2i(-1, -1), Vector2i(2, 0), Vector2i(0, 2), Vector2i(-2, 0), Vector2i(0, -2)]
 
@@ -75,18 +79,43 @@ func on_room_entered(room: StageRoom) -> void:
 			break
 
 
+## M102 (owner 2026-12-09): every horde enemy (META: the room's common enemies, originals and extras)
+## pays double bits at 1.0 and pops at overclocked. A pop can kill another horde enemy, whose own pop
+## follows: the chain ends because each enemy pops once (POPPED).
 func on_enemy_died(enemy: Node) -> void:
-	if not enemy.has_meta(EXTRA) or not (enemy is Node2D):
+	if not enemy.has_meta(META) or enemy.has_meta(POPPED) or not (enemy is Node2D):
 		return
 	var at := (enemy as Node2D).global_position
+	enemy.set_meta(POPPED, true)
 	enemy.remove_meta(EXTRA)
 	if state >= ONE:
 		bonus_bits += Tuning.card_bits_per_kill
 		game.drop_bits(at, Tuning.card_bits_per_kill, 18.0)
+		game.reward_fx(id, Tuning.card_bits_per_kill)
 	if state >= OVERCLOCKED:
 		pops += 1
-		Explosion.blast(at, Tuning.card_swarm_blast_radius, Tuning.card_swarm_blast_damage, Tuning.card_swarm_blast_knockback,
-				&"blast", &"", false)
+		_pop(at)
+
+
+## M102: a horde pop hurts enemies only, and never the evolved Swarm's allies (they stand beside the
+## originals they were copied from): they are out of the enemy group for the blast's one call.
+func _pop(at: Vector2) -> void:
+	var spared := allies()
+	for a: Node in spared:
+		a.remove_from_group(&"enemy")
+	Explosion.blast(at, Tuning.card_swarm_blast_radius, Tuning.card_swarm_blast_damage, Tuning.card_swarm_blast_knockback,
+			&"blast", &"", false)
+	for a: Node in spared:
+		a.add_to_group(&"enemy")
+
+
+## M102: a horde enemy reads as one: drawn smaller (Tuning.card_swarm_px) with a mint mark over it.
+func _mark(enemy: Node, on: bool) -> void:
+	var kit := enemy.get_node_or_null(^"Kit") as KitActor
+	if kit != null:
+		kit.horde = on
+		if not kit.crown:
+			kit.px = Tuning.card_swarm_px if on else KitActor.PX
 
 
 static func _floor(room: StageRoom, c: Vector2i) -> bool:
@@ -105,6 +134,7 @@ func on_enemy_spawned(enemy: Node) -> void:
 	var h := Component.find(enemy, Health) as Health
 	if h != null:
 		h.base_max_hp = maxf(1.0, roundf(h.base_max_hp * Tuning.card_swarm_hp))
+	_mark(enemy, true)
 	if enemy.has_meta(EXTRA):
 		# M74f: an extra comes in as a ghost; a spark from the widget makes it real (it is
 		# inactive for that half second).
@@ -187,6 +217,9 @@ func on_evolved(on: bool) -> void:
 
 func on_eject() -> void:
 	_release_all()
+	for e in game.get_tree().get_nodes_in_group(&"enemy"):
+		if e.has_meta(META):
+			_mark(e, false)   # M102: the horde's look goes with it (its HP stays)
 
 
 ## One player shot from ally `n` at the nearest other enemy (none near: it holds its fire).

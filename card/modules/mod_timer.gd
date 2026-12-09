@@ -7,6 +7,8 @@ extends CardModule
 ## M74 states: PROTOTYPE a par pays the bits; 1.0 consecutive pars multiply the pay (the streak,
 ## up to Tuning.card_timer_streak_max; a par missed resets it); OVERCLOCKED a clear in under
 ## half the par pays double on top.
+## M102: 1.0 and up, a full streak (x Tuning.card_timer_streak_max) drops a LINK CHIP by the player
+## and the streak starts again; overclocked, a clear under half the par also drops a heart.
 ## M74f: a par beaten is a beat (CardGame.par_fx): M75 (owner): the room's clock readout (time
 ## left) pops over the player with a ring of sparks (a small "x3" with the multiplier at 1.0 and
 ## overclocked; no "PAR" text), the bits fly from it to the counter (added at once, no pickups
@@ -21,6 +23,8 @@ var left := 0.0
 var running := false
 var clock := ""              ## "", "run", "won", "lost" for the room shown now (M74: it was `state`)
 var streak := 0              ## consecutive pars beaten
+var link_chips := 0          ## M102: LINK CHIPs full streaks dropped
+var hearts := 0              ## M102: hearts the overclocked half-par clears dropped
 var last_pay := 0            ## bits the last par paid
 var beaten := 0
 var passed := 0
@@ -108,6 +112,18 @@ func on_room_cleared(room: StageRoom) -> void:
 	last_pay = pay()
 	_stamp_until = RunState.real_time() + 0.7
 	game.par_fx(last_pay, text(), par_mult())
+	game.reward_fx(id, last_pay)
+	# M102 (owner 2026-12-09, option A): a full streak pays something you pick up: 1.0 and up, the
+	# x4 streak drops a LINK CHIP by the player and the streak starts again; overclocked, a clear
+	# under half the par also drops a heart.
+	var near := game.player.global_position + Vector2(60, 30) if is_instance_valid(game.player) else Vector2.INF
+	if state >= OVERCLOCKED and par > 0.0 and left >= par / 2.0 and near != Vector2.INF:
+		hearts += 1
+		game.drop_heart(near + Vector2(-120, 0))
+	if state >= ONE and streak >= maxi(1, Tuning.card_timer_streak_max) and near != Vector2.INF:
+		link_chips += 1
+		game.drop_link_chip(near)
+		streak = 0
 
 
 ## The par for a fight of `n` enemies (M77d: longer, evolved).

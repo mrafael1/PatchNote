@@ -179,6 +179,8 @@ var combos_shown := {}
 ## a link that grows to two or three gets its own "x2" / "x3" callout; one that shrinks is
 ## lowered here, so growing again says it again.
 var links_shown := {}
+var crown_until := -1.0   ## M102: CROWN RUSH runs until this game second (a champion's kill)
+var link_chips := 0       ## M102: LINK CHIPs picked up this run
 var _shown_ids: Array[String] = []     ## the card's ids when the set was last pruned
 var _drop_views: Array[ChipDrop] = []
 var _offer_keep := {}
@@ -949,6 +951,9 @@ func _process(delta: float) -> void:
 		# M73: the ring is the dash's, or what the module that owns the dash key makes of it.
 		var owner := card.dash_owner()
 		kit.ring = &"dash"
+		# M102: CROWN RUSH gilds the player; its last half second blinks (steady under reduce_flashing).
+		var cl := crown_left()
+		kit.gold = cl > 0.0 and (cl > 0.5 or SaveGame.reduce_flashing() or int(cl * 10.0) % 2 == 0)
 		if owner != null and owner.id == "slow_motion":
 			kit.ring = &"cells"
 			kit.ring_v = float(owner.get(&"meter"))
@@ -1411,7 +1416,7 @@ var _kill_bits_frac := 0.0
 func apply_boosts() -> void:
 	var dmg := card.boost("damage")
 	var forged := card.boost("forged_damage")
-	var rate := card.boost("fire_rate")
+	var rate := card.boost("fire_rate") + crown_rush()
 	for w in loadout().slots:
 		if w == null:
 			continue
@@ -1424,7 +1429,7 @@ func apply_boosts() -> void:
 		if w.card_boost != want:
 			w.card_boost = want
 	if is_instance_valid(player):
-		player.set(&"boost_speed", 1.0 + card.boost("move_speed"))
+		player.set(&"boost_speed", 1.0 + card.boost("move_speed") + crown_rush())
 
 
 func lend_magazines() -> void:
@@ -2561,6 +2566,8 @@ func _dress(entity: Node) -> void:
 				actor.look = "keycard"
 			elif actor.look == "bit" and StringName(entity.get(&"weapon_id")) == STAGE_KEY:
 				actor.look = KitStage.STAGE_KEY   # M85
+			elif actor.look == "bit" and is_link_chip(StringName(entity.get(&"weapon_id"))):
+				actor.look = "linkchip_" + link_chip_colour(StringName(entity.get(&"weapon_id")))   # M102
 			elif actor.look == "bit" and StringName(entity.get(&"weapon_id")) != BIT:
 				actor.look = "xp"   # a Level-up gem
 			actor.ground = 6.0
@@ -2682,9 +2689,10 @@ static func _clamp(p: Vector2, r: Rect2) -> Vector2:
 	return Vector2(clampf(p.x, r.position.x, r.end.x), clampf(p.y, r.position.y, r.end.y))
 
 
-func _drop(what: StringName, at: Vector2) -> void:
+func _drop(what: StringName, at: Vector2, id: StringName = &"") -> void:
 	_serial += 1
-	var p := RunState.spawn(PICKUP_SCENE, at, {&"pickup_kind": what, &"serial": _serial, &"weapon_id": BIT if what == &"gem" else &""})
+	var wid := id if id != &"" else (BIT if what == &"gem" else &"")
+	var p := RunState.spawn(PICKUP_SCENE, at, {&"pickup_kind": what, &"serial": _serial, &"weapon_id": wid})
 	if p != null:
 		p.set_meta(&"card_room", [stage_no, current])   # M79d: the room it fell in (it enters the tree deferred)
 
@@ -3841,6 +3849,79 @@ func bounty_fx(at: Vector2) -> void:
 		kit.flash_ring("RISK")
 
 
+## --- M102: rewards you can feel ------------------------------------------------------------------
+## A LINK CHIP is a gem pickup whose id is "link:<TAG>" (a CardCombos.LINKS tag): taken, it raises
+## that link's boost by Tuning.card_link_chip_step per seam for the run (as one LINK BOOST bought),
+## flies into its passive chip (the status bar and the jumpers pulse in its colour) and the mascot
+## names it. CROWN RUSH: a champion's kill gives Tuning.card_crown_rush fire rate and move speed
+## for Tuning.card_crown_rush_s (the player drawn in gold; a timed chip in the buff bar).
+
+const LINK_CHIP := "link:"
+
+
+static func is_link_chip(id: StringName) -> bool:
+	return String(id).begins_with(LINK_CHIP)
+
+
+## A LINK CHIP id's colour (a KitArt ramp), "orange" for an unknown tag.
+static func link_chip_colour(id: StringName) -> String:
+	var row := CardCombos.boost_row(String(id).trim_prefix(LINK_CHIP))
+	return String(row[5]) if row.size() > 5 else "orange"
+
+
+## A LINK CHIP lands near `at` (world px): its link drawn on RunState.loot_rng among the links the
+## card snaps now (tags sorted as Strings), else among every link. Returns the tag.
+func drop_link_chip(at: Vector2) -> String:
+	var tags: Array[String] = []
+	for t: String in link_counts().keys():
+		if not CardCombos.boost_row(t).is_empty() and String(CardCombos.boost_row(t)[5]) != "":
+			tags.append(t)
+	if tags.is_empty():
+		for row: Array in CardCombos.LINKS:
+			tags.append(String(row[0]))
+	tags.sort()
+	var tag := tags[RunState.loot_rng.randi_range(0, tags.size() - 1)]
+	_drop(&"gem", _clamp(at, StageRoom.floor_rect().grow(-12.0)), StringName(LINK_CHIP + tag))
+	return tag
+
+
+func take_link_chip(tag: String) -> void:
+	if CardCombos.boost_row(tag).is_empty():
+		return
+	link_chips += 1
+	card.link_extra[tag] = float(card.link_extra.get(tag, 0.0)) + Tuning.card_link_chip_step
+	buff_bar.extras = card.link_extra
+	buff_bar.refresh(tag)
+	var src := String((CardCombos.boost_row(tag)[1] as Array)[0])
+	_on_buff_landed("snap", src)
+	perch.say("%s +%d%%!" % [tag, roundi(Tuning.card_link_chip_step * 100.0)], KitArt.BLOB_HAPPY)
+	if is_instance_valid(player) and not SaveGame.reduce_flashing():
+		KitFx.play(world, "fx_glint", player.global_position + Vector2(0, -40), 12.0)
+
+
+## CROWN RUSH: a champion fell (every state); each kill restarts it.
+func crown_rush_start() -> void:
+	crown_until = RunState.game_time + Tuning.card_crown_rush_s
+
+
+func crown_left() -> float:
+	return maxf(0.0, crown_until - RunState.game_time)
+
+
+## The fire rate and move speed CROWN RUSH adds now.
+func crown_rush() -> float:
+	return Tuning.card_crown_rush if crown_left() > 0.0 else 0.0
+
+
+## A module paid out: its widget on the rack flashes in its colour and "+n" rises from it (n 0:
+## the flash alone). Nothing under reduce_flashing.
+func reward_fx(module_id: String, n := 0) -> void:
+	var m := card.module(module_id) if card != null else null
+	if m == null or m.slot < 0 or SaveGame.reduce_flashing():
+		return
+	tower.reward_flash(m.slot, n, String(KitStates.COLOUR.get(module_id, "gold")))
+
+
 ## M80 PANIC ROOM: a booster pack rises from the sealed room's cache (toward the Booster's stack).
 func panic_fx(at: Vector2) -> void:
 	KitFx.rise(world, KitArt.tex_of("panic_pack", func() -> KitBuf:
@@ -3957,6 +4038,8 @@ func _on_pickup(what: StringName, id: StringName) -> void:
 		perch.say("BOTH KEYS. TO THE ARMORY DOOR!" if keys >= stage.keys_needed else "ONE KEY. ONE MORE EPIC.", KitArt.BLOB_HAPPY)
 		if is_instance_valid(player) and not SaveGame.reduce_flashing():
 			KitFx.play(world, "fx_glint", player.global_position + Vector2(0, -40), 12.0)
+	elif what == &"gem" and is_link_chip(id):
+		take_link_chip(String(id).trim_prefix(LINK_CHIP))
 	elif what == &"heal":
 		(Component.find(player, Health) as Health).heal(1.0)
 
@@ -4453,6 +4536,9 @@ func timed_buffs() -> Array:
 	if qd != null and bool(qd.call(&"boosting")):
 		out.append(["QUICK-DRAW", "X%s DAMAGE" % String.num(float(qd.call(&"mult")), 1).trim_suffix(".0"), "quick_draw",
 				float(qd.get(&"boost_left")), float(qd.call(&"boost_s"))])
+	if crown_left() > 0.0:
+		out.append(["CROWN RUSH", "+%d%% FIRE RATE, SPEED" % roundi(Tuning.card_crown_rush * 100.0), "champion",
+				crown_left(), Tuning.card_crown_rush_s])   # M102
 	for b: Array in hud.buffs:
 		var left := float(b[1])
 		var frac := maxf(float(b[2]), 0.001)

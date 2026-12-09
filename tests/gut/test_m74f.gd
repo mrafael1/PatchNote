@@ -523,7 +523,7 @@ func test_the_overclocked_cache_gives_a_weapon_taken_with_e() -> void:
 	luck.state = RunState.loot_rng.state
 	var want := CardGuns.draw_epic(game, twin) if luck.randf() < Tuning.card_cache_epic_chance else ""
 	if want == "":
-		want = CardGuns.draw(game, twin, Tuning.card_rarity_weights)
+		want = CardGuns.draw(game, twin, Tuning.card_cache_oc_weights)   # M102: rare or better
 	assert_true(m.call(&"open_cache"))
 	assert_eq(String(m.call(&"gun_waiting")), want, "one pick_rng draw among the guns the hand lacks")
 	assert_eq(RunState.pick_rng.state, twin.state)
