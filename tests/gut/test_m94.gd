@@ -186,6 +186,8 @@ func test_two_seams_of_a_colour_show_x2_and_the_total() -> void:
 	game.buff_bar.add("snap", "RAPID LINK", "+15% FIRE RATE", "auto_fire")
 	game.buff_bar.add("snap", "POWER LINK", "+10% DAMAGE", "swarm")
 	game.buff_bar.sync_counts(game.link_counts())
+	assert_eq(int(game.buff_bar.chips[0]["n"]), 1, "M101.2: x2 waits for its chip to land")
+	game.buff_bar.add("snap", "RAPID LINK", "+30% FIRE RATE", "auto_fire", 0.0, 2)   # the banner's x2 chip lands
 	assert_eq(int(game.buff_bar.chips[0]["n"]), 2)
 	assert_eq(String(game.buff_bar.chips[0]["readout"]), "+30% FIRE RATE", "the tooltip reads the total")
 	assert_eq(int(game.buff_bar.chips[1].get("n", 1)), 1)

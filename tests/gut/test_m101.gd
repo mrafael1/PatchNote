@@ -93,3 +93,26 @@ func test_the_beat_redraws_past_the_slam_until_the_surge_ends() -> void:
 	for q in tw._gap_t0.size():
 		tw._gap_t0[q] = tw._now() - int(Tower.SNAP_FX_TIME * 1000.0) - 10
 	assert_false(tw._gap_busy(), "then it rests")
+
+
+# --- M101.2: a link's chip shows its new level when the banner's chip lands ---------------------
+
+func test_a_raised_link_waits_for_its_chip_to_land_and_a_lost_seam_drops_at_once() -> void:
+	var bar := BuffBar.new()
+	autofree(bar)
+	bar.add("snap", "RAPID LINK", "+15% FIRE RATE", "auto_fire")
+	assert_eq(int(bar.chips[0]["n"]), 1)
+	bar.sync_counts({"RAPID LINK": 2}, {"RAPID LINK": true})
+	assert_eq(int(bar.chips[0]["n"]), 1, "x2 waits while the banner holds it")
+	bar.sync_counts({"RAPID LINK": 2}, {})
+	assert_eq(int(bar.chips[0]["n"]), 1, "and a moment after (the slam comes before the banner)")
+	bar.add("snap", "RAPID LINK", "+30% FIRE RATE", "auto_fire", 0.0, 2)
+	assert_eq(int(bar.chips[0]["n"]), 2, "the chip landed: x2")
+	assert_eq(String(bar.chips[0]["readout"]), "+30% FIRE RATE")
+	bar.sync_counts({"RAPID LINK": 1}, {})
+	assert_eq(int(bar.chips[0]["n"]), 1, "a lost seam drops at once")
+	# A raise nobody calls out still lands after RAISE_LATE s.
+	bar.sync_counts({"RAPID LINK": 3}, {})
+	bar.chips[0]["raise_at"] = Time.get_ticks_msec() - int(BuffBar.RAISE_LATE * 1000.0) - 10
+	bar.sync_counts({"RAPID LINK": 3}, {})
+	assert_eq(int(bar.chips[0]["n"]), 3)
