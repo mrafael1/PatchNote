@@ -34,6 +34,7 @@ func after_each() -> void:
 	CardGame.next_room = ""
 	CardGame.next_stage_no = 0
 	CardGame.next_difficulty = -1
+	CardGame.dev_keys_override = -1
 	SaveGame.go_inert()
 	Telemetry.log_path = Telemetry.DEFAULT_PATH
 
@@ -171,6 +172,41 @@ func test_the_passives_display_sits_over_the_door_between_the_machines() -> void
 
 
 # --- in the run ------------------------------------------------------------------------------------
+
+func _key(code: Key) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = code
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await wait_physics_frames(2)
+	var up := ev.duplicate() as InputEventKey
+	up.pressed = false
+	Input.parse_input_event(up)
+	await wait_physics_frames(2)
+
+
+func test_f3_goes_to_the_armory_and_f4_gives_bits_in_debug_builds_only() -> void:
+	CardGame.next_stage_no = 1
+	CardGame.next_seed = 7
+	CardGame.next_difficulty = Difficulty.EASY
+	game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
+	add_child(game)
+	await wait_physics_frames(3)
+	RunState.invincible = true
+	assert_false(game.terminal.is_open)
+	CardGame.dev_keys_override = 0   # an exported release build
+	var had: int = game.bits
+	await _key(KEY_F3)
+	await _key(KEY_F4)
+	assert_false(game.terminal.is_open, "a release build ignores F3")
+	assert_eq(game.bits, had, "and F4")
+	CardGame.dev_keys_override = 1
+	await _key(KEY_F4)
+	assert_eq(game.bits, had + CardGame.DEBUG_BITS)
+	await _key(KEY_F3)
+	assert_true(game.terminal.is_open, "F3: in the armory")
+	assert_false(game.debug_armory(), "already there")
+	CardGame.dev_keys_override = -1
 
 func test_in_the_armory_the_buff_bar_is_the_walls_display() -> void:
 	await _boot_armory()

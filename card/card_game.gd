@@ -81,6 +81,7 @@ static var _tutorial_arg_used := false
 ## debug builds only (the editor, tests, tools); an exported release build ignores them. -1: the
 ## engine says (OS.is_debug_build()); 0 / 1: a test's override.
 static var dev_keys_override := -1
+const DEBUG_BITS := 500                ## what F4 gives
 ## M87: the controls card shows once a process before the first tutorial room (a real boot; tests and
 ## the capture tool set `force_controls`).
 static var controls_seen := false
@@ -1109,6 +1110,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F2 \
 			and ended == &"" and not get_tree().paused and dev_keys():
 		debug_upgrade()   # M75b: the dev aid's twin: a slotted module one state up, now
+		return
+	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F3 			and ended == &"" and not get_tree().paused and dev_keys():
+		debug_armory()   # straight to the armory: the stage's boss counts as beaten
+		return
+	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F4 			and ended == &"" and not get_tree().paused and dev_keys():
+		debug_bits()   # bits to spend
 		return
 	if ended != &"":
 		# M88 (owner 2026-12-06): SPACE goes back to the start screen; Enter or R runs again.
@@ -2167,7 +2174,7 @@ func _finish(how: StringName) -> void:
 
 # --- M87: the run log, the feedback panel, the controls card -----------------------------------
 
-## The dev aids (F1, F2) answer: a debug build (the editor, tests, tools), never an exported release.
+## The dev aids (F1 .. F4) answer: a debug build (the editor, tests, tools), never an exported release.
 static func dev_keys() -> bool:
 	return OS.is_debug_build() if dev_keys_override < 0 else dev_keys_override == 1
 
@@ -2885,6 +2892,21 @@ func upgrade_random() -> int:
 	if open.is_empty():
 		return -1
 	return upgrade_bay(open[roll % open.size()])
+
+
+## The F3 playtest aid: straight to this stage's armory, as dev_room("terminal") does at boot (the
+## boss counts as beaten, its reward as taken). False: already there, or the stage has no boss.
+func debug_armory() -> bool:
+	if is_instance_valid(terminal) and terminal.is_open:
+		sound.play(&"fountain_no")
+		return false
+	return dev_room("terminal")
+
+
+## The F4 playtest aid: DEBUG_BITS more bits to spend (not counted as found). No draw on any stream.
+func debug_bits() -> void:
+	bits += DEBUG_BITS
+	sound.play(&"reel_coin")
 
 
 ## M75b (owner): the F2 playtest aid. The module unit under the mouse (M74d's hover) goes one

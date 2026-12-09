@@ -109,6 +109,7 @@ Changes in this build:
 - **Controls card:** one plate with every key (read from the input map), also shown once before the first tutorial room. Enter, Esc or a click closes it.
 - **Feedback panel:** after a death or the v1.0 win: FUN 1-5, DIFFICULTY too easy / right / too hard, PLAY AGAIN? yes / no, an optional typed note, then SEND or SKIP (Esc). Then the usual summary.
 - **Release builds:** F1 (next module) and F2 (upgrade) do nothing in an exported build; they still work in the editor.
+- **F3 / F4 (same rule, debug builds only):** F3 goes straight to this stage's armory (the boss counts as beaten); F4 gives 500 bits.
 - **Review fixes:** a key can no longer vanish (at the pickup cap, or merged by Level-up's gem cap); a held Enter on the summary no longer starts the next run by itself; the pause screen says ALT+F4 TO QUIT.
 
 One-liners (PLAN 9, M87): the feedback panel after every run, or only the first few? The log written on your own PC too when you play the card run: fine?
