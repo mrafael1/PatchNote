@@ -43,11 +43,11 @@ Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the en
 
 | Module | Proto | 1.0 | OC | Evolved |
 |---|---|---|---|---|
-| **Champion** (one enemy a room is crowned: x3 HP, pays 12 bits; 12% chance to drop a gun) | one champion, bits | bits and a heart | EVERY common enemy is a champion (each pays; one heart a room; 5% gun each) | a champion also drops a bullet-mod card |
+| **Champion** (one enemy a room is crowned: x3 HP, pays 12 bits, 18 from 1.0; its kill gives CROWN RUSH: 3 s of +20% fire rate and speed, the player in gold; gun chance 12% / 24% / 12% each) | one champion, bits | 18 bits and a heart; 8% LINK CHIP (one a room) | EVERY common enemy is a champion (each pays; one heart a room; 12% gun each, one a room; 8% LINK CHIP) | a champion also drops a bullet-mod card; the room's first always drops a LINK CHIP |
 | **Gold** (all enemies gold, x1.5 HP; each kill spins a reel: coin 3, gem 6, heart, 7, skull) | 22% skulls, no seven | 10% skulls, a seven pays 77 | 10% skulls, a seven pays 154 and a heart | every spin pays at least 7 bits |
-| **Swarm** (x1.6 common enemies, each at 60% HP) | as described | the extras pay double bits | an extra pops in a small blast when it dies (enemies only) | an extra fights for you for 3 s after it spawns |
-| **Timer** (each room has a par: 5 s + 2.5 s an enemy; under par pays 6 bits) | a par pays the bits | consecutive pars multiply the pay (up to x4) | also a clear under half the par pays double | the par is 25% longer |
-| **Locked room** (a fight room seals until clean; then a data cache: 8 bits, 30% rich +6) | bits | bits and a heart | also a gun you don't hold (35% epic) | the cache also offers an upgrade core (or 50 bits) |
+| **Swarm** (x1.5 common enemies; every common enemy of the room (the horde) at 75% HP, drawn smaller with a mint mark) | as described | every horde kill pays double bits | every horde enemy pops on death (2 damage, 1.5 tiles, enemies only; the pops chain, each enemy once; allies spared) | an extra fights for you for 3 s after it spawns |
+| **Timer** (each room has a par: 5 s + 2.5 s an enemy; under par pays 6 bits) | a par pays the bits | consecutive pars multiply the pay (up to x4); the x4 drops a LINK CHIP and the streak starts again | also a clear under half the par pays double and drops a heart | the par is 25% longer |
+| **Locked room** (a fight room seals until clean; then a data cache: 8 bits, 30% rich +6; the opening glints) | bits; 30% a heart | bits, a heart and a gun by the stage's rarity | bits, a heart, a rare-or-better gun (35% epic) and a LINK CHIP | the cache also offers an upgrade core (or 50 bits) |
 
 ## Forge
 

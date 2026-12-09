@@ -16,6 +16,10 @@ extends CardModule
 ## CardGame.drop_core) beside it; with a core still lying in the stage it pays
 ## Tuning.card_core_bits bits instead (one core at a time, as Mutation's). A small lime sign.
 ## Lucky 7 evolved: the cache's bits are paid twice.
+## M102 (owner 2026-12-09): PROTOTYPE bits and a heart at Tuning.card_cache_heart (a luck draw);
+## 1.0 bits, a heart and a gun by the stage's rarity (CardGame.drop_weights); OVERCLOCKED a rare or
+## better gun (an epic at card_cache_epic_chance, else card_cache_oc_weights) and a LINK CHIP. The
+## opening is a beat: glints round the cache, the player's ring, the widget's "+bits" (reward_fx).
 ## M80 PANIC ROOM (Booster in a touching bay; owner 2026-12-04, at any state, no longer the M74
 ## overclocked-only combo): the cache also adds Tuning.card_panic_packs packs to the Booster's
 ## stack as it opens (a pack rises from it; the spark runs from this module to the Booster).
@@ -27,6 +31,8 @@ var rich := 0                ## rich caches opened
 var guns_given := 0          ## M74f: weapons the overclocked cache gave that were taken
 var cores_offered := 0       ## M77d: caches that offered a core (evolved)
 var panic_packs := 0         ## M80 PANIC ROOM: packs the caches added to the Booster's stack
+var hearts := 0              ## M102: hearts the caches gave
+var link_chips := 0          ## M102: LINK CHIPs the overclocked caches gave
 var _cache: CardCache
 var _gun: GunDrop
 
@@ -170,13 +176,15 @@ func gun_spot() -> Vector2:
 ## Tuning.card_cache_epic_chance (a luck draw on loot_rng: Lucky 7 raises it), else one by rarity
 ## on pick_rng (CardGuns.draw).
 func draw_gun() -> String:
+	if state < OVERCLOCKED:
+		return CardGuns.draw(game, RunState.pick_rng, game.drop_weights())   # M102: 1.0, by stage
 	var epic: bool = game.luck_roll(RunState.loot_rng, func(r: RandomNumberGenerator) -> bool: return r.randf() < Tuning.card_cache_epic_chance,
 			func(v: Variant) -> float: return 1.0 if v else 0.0, true)
 	if epic:
 		var e := CardGuns.draw_epic(game, RunState.pick_rng)
 		if e != "":
 			return e
-	return CardGuns.draw(game, RunState.pick_rng, Tuning.card_rarity_weights)
+	return CardGuns.draw(game, RunState.pick_rng, Tuning.card_cache_oc_weights)   # M102: rare or better
 
 
 ## A floor spot beside the cache (world px): left or right of it, then under it.
@@ -233,7 +241,7 @@ func open_cache() -> bool:
 			func(v: Variant) -> float: return 1.0 if bool(v) else 0.0, true, null, _cache.position + Vector2(0, -30)))
 	rich += int(is_rich)
 	var bits := Tuning.card_cache_bits + (Tuning.card_cache_rich_bits if is_rich else 0)
-	if state >= OVERCLOCKED:
+	if state >= ONE:
 		var gun := draw_gun()
 		if gun != "":
 			var spot := _gun_spot_by(_cache.position)
@@ -243,8 +251,14 @@ func open_cache() -> bool:
 	if game.luck_again(_cache.position + Vector2(0, -30)):
 		bits *= 2   # M77d: Lucky 7 evolved: the draw happens twice, both paid
 	game.drop_bits(_cache.position, bits, 58.0)
-	if state >= ONE:
+	game.reward_fx(id, bits)
+	_open_fx(_cache.position)
+	if state >= ONE or game.gun_chance(Tuning.card_cache_heart, _cache.position + Vector2(0, 44)):
+		hearts += 1
 		game.drop_heart(_cache.position + Vector2(0, 44))
+	if state >= OVERCLOCKED:
+		link_chips += 1
+		game.drop_link_chip(_cache.position + Vector2(-70, 30))
 	_panic_room()
 	if evolved():
 		cores_offered += 1
@@ -254,6 +268,18 @@ func open_cache() -> bool:
 			game.bits += Tuning.card_core_bits
 		evo_sign(_cache.position + Vector2(0, -40))
 	return true
+
+
+## M102: the cache's opening beat: three glints round it and the player's ring (none under
+## reduce_flashing).
+func _open_fx(at: Vector2) -> void:
+	if SaveGame.reduce_flashing():
+		return
+	for off: Vector2 in [Vector2(-40, -36), Vector2(0, -56), Vector2(40, -36)]:
+		KitFx.play(game.world, "fx_glint", at + off, 12.0)
+	var kit := game.player.get_node_or_null(^"Kit") as KitActor if is_instance_valid(game.player) else null
+	if kit != null:
+		kit.flash_ring("RISK")
 
 
 ## M80 PANIC ROOM: the cache just opened adds packs to the Booster's stack (no draw: a pack is

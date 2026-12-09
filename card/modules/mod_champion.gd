@@ -4,6 +4,10 @@ extends CardModule
 ## dies the bounty is fixed: Tuning.card_champion_bits bits (M74: no weapon rank any more).
 ## Once a room: a room whose champion paid has none any more.
 ## Ejected: the champion standing loses its crown (its HP stays) and pays nothing; bits stay.
+## M102 (owner 2026-12-09, friends' feedback: hard modules must pay so you feel it): every champion's
+## kill gives CROWN RUSH (CardGame.crown_rush_start: +fire rate, +move speed, the player in gold);
+## 1.0 and up pay Tuning.card_champion_bits_1 and may drop a LINK CHIP (card_champion_link_chance, one
+## a room; evolved: the room's first champion always); gun chances 12% / 24% / 12% each (gun_chance).
 ## M74 states: PROTOTYPE one champion, it pays bits; 1.0 bits and a heart; OVERCLOCKED (M75,
 ## owner: was two a room) EVERY common enemy of the room is a champion, each paying its bits;
 ## the heart drops once a room, from the last champion to fall.
@@ -42,6 +46,7 @@ var _serial := 0
 var worn := false            ## M80 IDENTITY THEFT: a stolen crown sits on the player's head
 var stolen := 0              ## crowns stolen
 var crowns_paid := 0         ## stolen crowns that paid their bounty (lost or cashed in)
+var link_chips := 0          ## M102: LINK CHIPs champions dropped (at most one a room)
 
 
 func _memo() -> Dictionary:
@@ -144,7 +149,10 @@ func _pay(at: Vector2, room_index: int) -> void:
 	if room_index >= 0:
 		_memo()[room_index] = int(_memo().get(room_index, 0)) + 1
 	paid += 1
-	game.drop_bits(at, roundi(Tuning.card_champion_bits * (1.0 + game.card.boost("champion_bits"))))   # M89 BOUNTY HOOK, GILDED
+	var n := roundi(bits_each() * (1.0 + game.card.boost("champion_bits")))   # M89 BOUNTY HOOK, GILDED
+	game.drop_bits(at, n)
+	game.crown_rush_start()   # M102: every state
+	game.reward_fx(id, n)
 	if state >= ONE and (state < OVERCLOCKED or _alive() == 0):
 		game.drop_heart(at + Vector2(0, 22))   # overclocked: once a room, the last one
 		hearts += 1
@@ -156,10 +164,28 @@ func _pay(at: Vector2, room_index: int) -> void:
 	var memo := _memo()
 	var key := "gun%d" % game.current
 	if not memo.has(key):
-		var chance := Tuning.card_champion_gun_chance_oc if state >= OVERCLOCKED else Tuning.card_champion_gun_chance
-		if game.gun_chance(chance, at) and game.drop_gun(at, Vector2(0, 50)) != "":
+		if game.gun_chance(gun_chance(), at) and game.drop_gun(at, Vector2(0, 50)) != "":
 			memo[key] = true
 			guns += 1
+	# M102: a LINK CHIP, at most one a room: 1.0 and up by chance, evolved the room's first always.
+	var lkey := "link%d" % game.current
+	if state >= ONE and not memo.has(lkey):
+		if evolved() or game.gun_chance(Tuning.card_champion_link_chance, at):
+			memo[lkey] = true
+			link_chips += 1
+			game.drop_link_chip(at + Vector2(-50, 20))
+
+
+## M102: the bits a champion pays: Tuning.card_champion_bits, card_champion_bits_1 at 1.0 and up.
+func bits_each() -> int:
+	return Tuning.card_champion_bits_1 if state >= ONE else Tuning.card_champion_bits
+
+
+## M102: a champion's gun chance by state (prototype 12%, 1.0 24%, overclocked 12% each).
+func gun_chance() -> float:
+	if state >= OVERCLOCKED:
+		return Tuning.card_champion_gun_chance_oc
+	return Tuning.card_champion_gun_chance_1 if state >= ONE else Tuning.card_champion_gun_chance
 
 
 ## M77d evolved: a mod card where the champion fell.

@@ -8,7 +8,7 @@ everything before** (v9 to v11, read-only): its 6.90 to 6.144 "As built" section
 the card run's pieces work today, and this file wins wherever they disagree. Modules: `MODULES.md`.
 Ideas for later: `FUTURE_MODULES.md`. Playtest notes: `FEEDBACK.md`.
 
-Milestones continue from **M101**.
+Milestones continue from **M102**.
 
 ---
 
@@ -282,6 +282,7 @@ the milestone's Numbers.
 | M77b | **The polish review** | A reviewer pass over M73-M77: every module, weapon card, held gun, room beat, the armory, the shop, the route screen and the HUD side by side; the clear small mismatches fixed (off-centre icons, a clipped EVOLVED tab, the EVO word across its bar, beats on top of each other, the word beats' style, bare buffs on the wall rail, the offer lines' case, an ejected Evolve's tab and heart); the rest listed for the owner (built: 6.105) | test_m77b 7/7 |
 | M100 | **The big cleanup** | owner 2026-12-09: delete the old game (tag `pre-cleanup` first), card-run gates (`check.ps1` rewritten: import, two inert boots, GUT, `card_hash`), PLAN v9 archived, this file. **Numbers:** `card_hash` 0 failures against `ref_m100` (recorded before the first deletion) | — |
 | M101 - M101.2 | **The snap in its link's colour** (M101.1: it runs through the whole linked block; M101.2: the passive chip levels up when its chip lands) | owner 2026-12-09 (readability): a snap plays a beat in its link's colour like a module's install (spark burst, a surge of current through both widgets, the frame lines and blink in the colour), stronger at x2 / x3 (more sparks and waves, a shake, a higher click). **Numbers:** card hash unchanged (`ref_m100`) | the look of the beat |
+| M102 | **Rewards you can feel** (link chip, champion, locked room, swarm, timer) | owner 2026-12-09 (friends: the modules that make a run harder did not pay in a way you feel): a LINK CHIP pickup (+1% to one link, per seam); Champion's CROWN RUSH, 18 bits and 24% gun at 1.0, 12% gun each overclocked, LINK CHIPs; Locked room hearts and guns by state, a LINK CHIP overclocked; Swarm x1.5 at 75% HP for the whole horde, marked, double bits and chained pops; Timer option A (the x4 streak drops a LINK CHIP, overclocked half-par heart); a module's widget pops "+N" when it pays. **Numbers:** card hash unchanged (`ref_m100`) | test_m102; test_m73, test_m74, test_m74f updated |
 
 ### 2.1 As built (M100): the big cleanup
 **What went:** 958 tracked files: `campaign/`, `devsession/`, `genres/`, `director/`, `events/`,
@@ -329,7 +330,51 @@ the tag, or for `RAISE_LATE` 2.5 s when nothing calls it out). Also: `test_m71c`
 the shots it fired by hand that never entered the tree (they leaked at exit and failed `check.ps1`'s
 log scan).
 
+### 2.3 As built (M102): rewards you can feel
+**LINK CHIP:** a gem pickup whose id is `link:<TAG>` (`CardGame.LINK_CHIP`). `drop_link_chip(at)`
+draws the tag on `loot_rng` among the links the card snaps now (`link_counts()` keys sorted as
+Strings), else among all five; picking it up adds `Tuning.card_link_chip_step` (0.01) to
+`card.link_extra[tag]` (one LINK BOOST's worth, per seam), refreshes the buff bar, plays the buff
+chip's landing in the link's colour, a glint, and the mascot's "RAPID LINK +1%!". On the floor it is
+`linkchip_<colour>` (KitArt, 11x7: a chip in the colour, gold pins, a white plus that pulses). Kept in
+the room's floor memory like any gem. Not in the run log (it has no counters).
+**Champion:** every champion's kill starts CROWN RUSH (`crown_rush_start`, `card_crown_rush_s` 3 s,
++`card_crown_rush` 0.2 fire rate and move speed in `apply_boosts`; a kill restarts it), a timed chip in
+the buff bar, the player's kit gilded and blinking its last 0.5 s (no blink under reduce_flashing).
+Bits 12 / 18 / 18 (`card_champion_bits_1`); gun chance 12% / 24% / 12% each (`gun_chance()`, still
+one gun a room); from 1.0 an 8% LINK CHIP (`card_champion_link_chance`, a luck draw, one a room);
+evolved: the room's first champion always drops one (and keeps its mod card).
+**Locked room:** prototype bits and a heart at 30% (`card_cache_heart`, a luck draw); 1.0 bits, a heart
+and a gun by the stage's rarity (`drop_weights()`); overclocked a rare-or-better gun (35% epic, else
+`card_cache_oc_weights` [0, 1, 0]) and a LINK CHIP; evolved the core as before. The opening: three
+glints round the cache and the player's ring, besides the bounty beat.
+**Swarm:** x1.5 count, every common enemy of the room (the horde, META) at x0.75 HP, drawn at
+`card_swarm_px` 2.5 (KitActor.PX 3) with a mint chevron over its head (`KitActor.horde`; off on
+eject). 1.0: every horde kill pays double bits (was: extras only). Overclocked: every horde enemy pops
+on death (2 damage, 1.5 tiles, enemies only); pops chain, each enemy once (`card_swarm_popped`). No
+fast-clear bonus. Evolved unchanged.
+**Timer (option A):** from 1.0 a clear at the x4 streak (`card_timer_streak_max`) pays its x4, drops a
+LINK CHIP by the player and the streak starts again; overclocked, a clear under half the par also
+drops a heart.
+**Reward pop:** `CardGame.reward_fx(module_id, n)` -> `Tower.reward_flash(bay, n, colour)`: the
+widget's ring blinks in its module's colour (`KitStates.COLOUR`) for 0.2 s and "+n" rises off its top
+right for 0.7 s. Called by Champion, Swarm (1.0 bits), Locked room and Timer. Nothing under
+reduce_flashing.
+**Deviations:** the overclocked Swarm's pops spare the evolved Swarm's allies (they are out of the enemy
+group for the blast's call): with every horde enemy popping, an original's pop killed the allies
+copied beside it (`test_m77d` caught it), and the brief said evolved stays as it was.
+**Tests:** `test_m102.gd` (7; fails on M101.2: no `drop_link_chip`, `crown_rush`, `reward_fx`);
+`test_m73` (horde HP at x0.75, 18 bits at 1.0), `test_m74` (the prototype cache's heart is one more luck
+draw; a horde enemy pays once, its pop may chain), `test_m74f` (the overclocked cache's rare weights)
+updated. **Numbers:** card hash 0 failures against `ref_m100` (the hash run's card has none of these
+modules); GUT 619/619. **Captures:** `.check/m102/` (chips, crown_pop, crown, swarm, cache_pop, cache).
+
 ## 3. Still open (each with a proposed default)
+- **M102 (2.3):** my defaults: the chip's look (11x7, plus in white), its drop spots, the horde at 2.5 px
+  with a mint chevron, the cache's opening (three glints and the player's ring), the "+N" pop above
+  the widget's right edge, "RAPID LINK +1%!" as the line. CROWN RUSH stacks with Slow motion and every
+  other speed source: fine? The Locked room 1.0 gun draws like a normal drop (by stage rarity), so on
+  stage 1 it is mostly common: right?
 - **M101 (2.2):** the snap's beat is my design (sparks, surge waves, wash at x3, shake and a higher
   click at x2 / x3): keep, or tune (stronger, longer, a "x2" / "x3" glyph on the seam)?
 - **M99 (6.144):** Infinite ammo's top teeth are red (+10% damage); cyan (fire rate) would make it a one-colour module: fine? M99.1: should the lifted chip's own widget show the lift too (its pips, a mark), beyond Evolve's icon and the conduit? Evolved Fusion = one more merge charge (5 guns): right? A merged-in gun gives its rank-6 mechanic, the higher rank and its shots, and a gun whose mechanic the legendary has already still merges (rank and shots only): right? The Fusion widget does not show the charges yet: draw them (pips) next?
