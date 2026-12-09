@@ -343,6 +343,7 @@ var card_door_swap := 0.32           # seconds a room transition takes (real tim
 var card_slots := 4
 var card_offer_first := 1            # an offer after this many cleared rooms...
 var card_offer_every := 2            # ...then after every this many more
+var card_mods_lead_until := 3        # M106.1: before this stage (internal; 3 = shown STAGE 4) a stage offers more modules than upgrades
 var card_upgrade_offer_chance := 0.25  # M85: from stage 2 on (shown), an offer after the stage's first upgrade is an UPGRADE chip this often (pick_rng)
 var card_offer_reach := 2.0 * TILE   # how close the player stands to take it
 var card_hits_reactive := 2          # hits taken in a room that make the offer "see attacks coming"

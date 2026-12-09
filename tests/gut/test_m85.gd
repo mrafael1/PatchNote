@@ -266,20 +266,28 @@ func test_no_upgrade_offer_in_the_key_stage() -> void:
 	assert_eq(offers.upgrades_offered, 0)
 
 
-func test_the_first_offer_of_each_stage_from_stage_2_is_an_upgrade() -> void:
+## M106.1 (owner 2026-12-09: "stage 2 had 1 module & 2 upgrades"): before shown STAGE 4 the stage
+## owes its upgrade after two modules, and its modules always outnumber its upgrades; STAGE 4 leads
+## with it as before.
+func test_the_stage_owes_an_upgrade_and_modules_lead_until_stage_4() -> void:
 	await _boot(7, 1)
 	game.card.slot_in("booster", 0, 0)
 	var offers := CardOffers.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
 	for stage_n in [1, 2, 3]:
+		var lead: bool = stage_n < Tuning.card_mods_lead_until
 		var o := offers.make(game.card, 0, 1.0, rng, stage_n)
-		assert_true(CardOffers.is_upgrade(o), "stage %d's first offer is an upgrade" % stage_n)
-		assert_eq(String(o["id"]), CardOffers.UPGRADE)
+		assert_eq(CardOffers.is_upgrade(o), not lead, "stage %d's first offer" % stage_n)
+		if lead:
+			assert_false(CardOffers.is_upgrade(offers.make(game.card, 0, 1.0, rng, stage_n)), "and its second: a module")
+			assert_true(CardOffers.is_upgrade(offers.make(game.card, 0, 1.0, rng, stage_n)), "the third: the owed upgrade")
 		var later := 0
 		for i in 60:
 			if CardOffers.is_upgrade(offers.make(game.card, 0, 1.0, rng, stage_n)):
 				later += 1
+			if lead:
+				assert_gt(int(offers.mods_on.get(stage_n, 0)), int(offers.ups_on.get(stage_n, 0)), "modules always lead")
 		assert_between(later, 3, 30, "then now and then (%d of 60 at %.2f)" % [later, Tuning.card_upgrade_offer_chance])
 
 
@@ -308,6 +316,7 @@ func test_the_run_offers_an_upgrade_after_a_cleared_room_from_stage_2() -> void:
 		if r.offer:   # M106: the first offer room (its carrier holds the upgrade)
 			fight = r.index
 			r.carry = {}   # made ahead before the booster was slotted: made again on entry
+			game.offers.mods_on[game.stage_no] = 2   # M106.1: two modules came first (modules lead)
 			break
 	game.enter_room(fight, String(game.stage.rooms[fight].doors.keys()[0]))
 	await wait_physics_frames(3)

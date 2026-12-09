@@ -428,7 +428,8 @@ func _draw() -> void:
 				# M106: the chip a carrier holds behind this door, beside the plate.
 				var ctag := CardModules.tag_of(cid)
 				var ct := KitArt.tex_of("signchip|%s" % cid, func() -> KitBuf:
-					return (KitCard.upgrade_chip() if cid == "upgrade" else KitCard.chip(cid, ctag, 0, -1)).outlined(KitArt.ink()))
+					# M106.1 (owner): an upgrade shows the boss's core it drops, not the "+1" chip.
+					return (KitMods.core_item(0) if cid == "upgrade" else KitCard.chip(cid, ctag, 0, -1)).outlined(KitArt.ink()))
 				var cat := sign_pos(side) + Vector2(-ct.get_width() - 2, 0) + sign_pop
 				draw_texture_rect(ct, Rect2(cat * PX, ct.get_size() * PX), false)
 	for side: String in key_sign:

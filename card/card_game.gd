@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M106"
+const BUILD := "M106.1"
 const ART_MIN := Vector2i(534, 300)
 const ART_MAX := Vector2i(640, 360)
 const TOWER_W := 102
@@ -145,6 +145,7 @@ var _carrier_pending := false
 var carriers := 0                       ## M106: carriers made this run (tests)
 var rejects := 0                        ## M106: carried chips shot apart this run
 const CARRY_META := &"card_carrier"
+var _boss_at := Vector2.ZERO            ## M106.1: where the stage's boss fell (its module pops from there)
 var _pick_cards: Array[Dictionary] = []
 var _pick_take := Callable()
 ## M71c.2: the stage's number (a pack's weapons arrive at this rank); the modules the card gave
@@ -2931,6 +2932,7 @@ func _boss_down(body: Node2D) -> void:
 	world.add_child(gone)
 	if final:
 		return   # no core, no epic, no module offer: the v1.0 run end follows
+	_boss_at = at   # M106.1: its module pops out of here once the death plays
 	# M74e (owner playtest): the boss drops an upgrade core; walking onto it upgrades a module.
 	drop_core(at)
 	if Tuning.card_boss_epic:
@@ -2965,7 +2967,13 @@ func _reward() -> void:
 			return
 		reward = left[0]
 	if _death_done and offer.is_empty():
-		_show_offer({"id": reward, "flavour": "boss", "line": "You earned this."})
+		# M106.1 (owner playtest 2026-12-09: "boss defeat should pop a random module instead of the
+		# mascot throwing it"): the module pops out of the boss's body and lands on the floor beside
+		# its core, a floor chip like a carrier's (no reject).
+		reward_taken = true
+		var spot := (_boss_at + Vector2(0, -110)).clamp(StageRoom.floor_rect().grow(-48.0).position, StageRoom.floor_rect().grow(-48.0).end).round()
+		drop_at(reward, current, 0, spot, Vector2(room_at) + ((_boss_at - Vector2(0, 40)) / WORLD_PX).round())
+		perch.say("IT DROPPED A MODULE!", KitArt.BLOB_HAPPY)
 
 
 ## Module ids the card does not hold, sorted as Strings.

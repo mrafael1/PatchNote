@@ -343,9 +343,11 @@ func test_the_boss_has_two_phases_and_a_tell_for_every_attack() -> void:
 	for s: String in game.room().sides():
 		assert_false(game.room_view.door_shut(s), "the arena unseals")
 	assert_true(game.offer.is_empty(), "the reward waits for the glitch-out")
+	assert_eq(_reward_drop(), -1)
 	await wait_physics_frames(110)
-	assert_eq(String(game.offer.get("flavour", "")), "boss", "then the reward floats in the arena")
-	assert_eq(String(game.offer["id"]), game.reward)
+	# M106.1 (owner): it pops out of the boss onto the floor (no mascot offer).
+	assert_true(game.offer.is_empty(), "no mascot offer")
+	assert_gte(_reward_drop(), 0, "then the reward lies on the arena's floor")
 	assert_false(game.card.has(game.reward), "never a module already slotted")
 	assert_true(CardModules.has(game.reward))
 
@@ -384,20 +386,24 @@ func test_the_reward_is_an_unslotted_module_and_swaps_on_a_full_card() -> void:
 	assert_true(game.offer.is_empty())
 	var kept := game.reward
 	game.enter_room(game.stage.boss, side)
-	assert_eq(String(game.offer.get("id", "")), kept, "the same reward waits")
-	game.player.global_position = game.offer_spot
+	await wait_physics_frames(3)
+	var i := _reward_drop()
+	assert_gte(i, 0, "the same reward waits on the floor")
+	game.player.global_position = Vector2(game.dropped[i]["spot"])
+	game.dropped[i]["lock"] = 0
+	await wait_physics_frames(2)
 	game.press(&"interact")
 	assert_eq(game.panels.mode, &"swap", "a full card: the swap")
-	assert_false(game.reward_taken)
 	game._on_swap_chosen(2)
 	assert_true(game.card.has(kept))
 	assert_false(game.card.has("gold"))
-	assert_true(game.reward_taken)
 	assert_false(get_tree().paused)
 	game.enter_room(back, Stage.OPPOSITE[side])
 	await wait_physics_frames(3)
 	game.enter_room(game.stage.boss, side)
-	assert_true(game.offer.is_empty(), "taken: it does not come back")
+	await wait_physics_frames(3)
+	assert_eq(_reward_drop(), -1, "taken: it does not come back")
+	assert_true(game.offer.is_empty())
 
 
 # --- the terminal ------------------------------------------------------------------------------
@@ -940,3 +946,10 @@ func test_the_booster_widget_is_one_pack_with_its_count() -> void:
 	assert_gt(magenta, 40, "the pack")
 	assert_eq(magenta_none, 0, "dimmed at 0")
 
+
+## M106.1: the boss's module on the floor (an index of game.dropped), -1 none.
+func _reward_drop() -> int:
+	for i in game.dropped.size():
+		if String(game.dropped[i]["id"]) == game.reward:
+			return i
+	return -1

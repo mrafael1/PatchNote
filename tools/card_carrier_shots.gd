@@ -56,6 +56,7 @@ func _run() -> void:
 	for side: String in _game.room().doors:
 		var r = _game.stage.rooms[int(_game.room().doors[side])]
 		r.offer = true   # whatever its kind: the capture needs a sign
+		r.carry = {"id": "upgrade", "flavour": "upgrade", "line": ""}   # M106.1: the sign shows the core
 	_game._offers_ahead(_game.room())
 	_game.hud.queue_redraw()
 	await _wait(60)
@@ -69,10 +70,10 @@ func _run() -> void:
 	var tile: float = 48.0
 	_game.player.global_position = mid + Vector2(0, 4.0 * tile)
 	var foes: GDScript = load("res://card/card_foes.gd")
-	var ids := ["grapple", "quick_draw", "lucky_7", "gold"]
-	var kinds := ["beetle", "spy", "worm", "glitch"]
-	for i in 4:
-		var f: Node = foes.spawn(kinds[i], mid + Vector2((i - 1.5) * 4.0 * tile, -1.0 * tile), 1)
+	var ids := ["grapple", "quick_draw", "lucky_7", "gold", "upgrade"]
+	var kinds := ["beetle", "spy", "worm", "glitch", "beetle"]
+	for i in 5:
+		var f: Node = foes.spawn(kinds[i], mid + Vector2((i - 2.0) * 4.0 * tile, -1.0 * tile), 1)
 		await _wait(2)
 		f.set_meta(&"card_sleep_until", 1e9)
 		f.set_process(false)

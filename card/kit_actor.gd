@@ -307,7 +307,8 @@ func _draw_carry_chip(at: Vector2, size: Vector2, crowned: bool) -> void:
 	var tag := carry_tag
 	var ct: Texture2D
 	if carry == "upgrade":
-		ct = KitArt.tex_of("carry_up", func() -> KitBuf: return KitCard.upgrade_chip().outlined(KitArt.ink()))
+		# M106.1 (owner): the upgrade is shown as what drops, the boss's core (not the "+1" chip).
+		ct = KitArt.tex_of("core|0", func() -> KitBuf: return KitMods.core_item(0).outlined(KitArt.ink()))
 	else:
 		ct = KitArt.tex_of("carry_chip|%s" % id, func() -> KitBuf: return KitCard.chip(id, tag, 0, -1).outlined(KitArt.ink()))
 	var s := 2.0   # world px per art px: smaller than the body's
