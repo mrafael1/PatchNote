@@ -43,6 +43,16 @@ const TABLE: Array = [
 	[PANIC_ROOM, ["locked_room", "booster"]],
 ]
 
+## M98 (owner 2026-12-09): what each secret combo does, one tag line (22 characters at most): the
+## second line under its passive chip.
+const DESC := {
+	BULLET_TIME: "KILLS REFILL SLOW-MO", HOT_LOOP: "RING RELOADS ITSELF", FISHING_BOT: "HOOK THROWS ITSELF",
+	CARD_COUNTING: "BEST OF 2 ROUTE HANDS", PARRY_BLINK: "BLINK HURTS ITS PATH", DEAD_EYE: "SLOW-MO SPLITS SHOTS",
+	ROULETTE_ROUTE: "LAST DOOR IS A SPIN", STEP_MODE: "TIME MOVES WHEN YOU DO", HOUSE_EDGE: "EACH MOVE SPINS A REEL",
+	IDENTITY_THEFT: "HOOK STEALS CROWNS", YEET: "HOOK THROWS CRATES", PAY_TO_WIN: "SHOP SELLS ON CREDIT",
+	HIGH_NOON: "FREE DRAW EACH FIGHT", PANIC_ROOM: "CACHES GIVE PACKS",
+}
+
 ## M89 (owner 2026-12-06, "snap boosts"): every module works on the whole card. The two-module
 ## rows of TABLE are card-wide interactions now (both slotted, anywhere: formed()); only the runs
 ## (STEP MODE, HOUSE EDGE) still need their bays to touch. What snaps is BOOSTS: two modules that

@@ -191,17 +191,63 @@ func test_two_seams_of_a_colour_show_x2_and_the_total() -> void:
 	game.buff_bar.sync_counts({"RAPID LINK": 1, "POWER LINK": 1})
 	assert_eq(int(game.buff_bar.chips[0]["n"]), 1)
 	assert_eq(String(game.buff_bar.chips[0]["readout"]), "+15% FIRE RATE")
-	# The badge: "x2" and "x3" are two drawings, white digits on ink.
-	var b2 := KitRoute.count_badge(2)
-	assert_eq(Vector2i(b2.w, b2.h), Vector2i(9, 7))
-	assert_eq(b2.at(0, 0), KitArt.ink())
-	assert_eq(b2.at(5, 1), Color.WHITE)
-	assert_eq(b2.at(5, 2), KitArt.ink(), "the 2's open left")
-	assert_eq(KitRoute.count_badge(3).at(5, 3), KitArt.ink(), "the 3's open left")
-	assert_eq(b2.at(5, 3), Color.WHITE)
+	# M98: the count is the chip's foot pips (the x2 / x3 badge is gone): one, two, three lit.
+	var cy := KitArt.ramp("cyan")
+	var rows: Array = BuffBar.glyph_of("snap", "RAPID LINK")
+	for n in [1, 2, 3]:
+		var chip := KitRoute.buff_chip(rows, cy, cy, -1.0, false, "snap", n)
+		for i in 3:
+			assert_eq(chip.at(2 + i * 4, 11), cy[4] if i < n else cy[0], "x%d: pip %d" % [n, i])
+		assert_eq(chip.at(4, 11), KitArt.ink(), "a gap between the pips")
+		assert_eq(chip.at(1, 5), cy[3] if n == 3 else cy[2], "the rim brightens at three")
 
 
 # --- the buff bar, live -----------------------------------------------------------------------
+
+func test_a_link_growing_to_x2_and_x3_is_called_out() -> void:
+	# M98.2 (owner 2026-12-09): the banner alone. A count rides on the strip; a higher one takes it over.
+	var b := ComboBanner.new()
+	add_child_autofree(b)
+	assert_eq(ComboBanner.label("RAPID LINK", 1), "RAPID LINK")
+	assert_eq(ComboBanner.label("RAPID LINK", 3), "RAPID LINK x3")
+	b.snap("RAPID LINK", 2, "+30% FIRE RATE")
+	assert_eq(ComboBanner.strips(b.showing()), [["RAPID LINK", "+30% FIRE RATE", "auto_fire", 0.0, 2]])
+	b.snap("RAPID LINK", 3, "+45% FIRE RATE")
+	assert_eq(b.queue.size(), 1, "the same strip")
+	assert_eq(int(ComboBanner.strips(b.showing())[0][4]), 3)
+	assert_eq(String(ComboBanner.strips(b.showing())[0][1]), "+45% FIRE RATE")
+	b.snap("POWER LINK")
+	assert_eq(int(ComboBanner.strips(b.showing())[1][4]), 1, "a plain snap: no count")
+	# In the run: RAPID LINK already shown at one seam; a second cyan seam snaps.
+	await _boot()
+	for i in 4:
+		assert_true(game.card.slot_in(["anticipation", "auto_fire", "quick_draw", "champion"][i], i))
+	game.combo_banner.clear()
+	game.buff_bar.add("snap", "RAPID LINK", "+15% FIRE RATE", "auto_fire")
+	for n: String in ["RAPID LINK", "POWER LINK"]:
+		game.combos_shown[n] = true
+		game.combos_said[n] = true
+		game.links_shown[n] = 1
+	game._on_snapped(0)
+	var st: Array = ComboBanner.strips(game.combo_banner.showing())
+	assert_eq(st.size(), 1, "only the link that grew")
+	assert_eq(String(st[0][0]), "RAPID LINK")
+	assert_eq(int(st[0][4]), 2)
+	assert_eq(String(st[0][1]), "+30% FIRE RATE", "the total")
+	assert_eq(int(game.links_shown["RAPID LINK"]), 2)
+	# Its chip flies to the chip that is already on the bar, and no second chip docks.
+	assert_eq(game.buff_dock_of("RAPID LINK"), game.buff_bar.at_of("RAPID LINK"))
+	assert_eq(game.buff_dock_of("NOT THERE"), Vector2.INF)
+	game._on_banner_docked(game.combo_banner.showing())
+	assert_eq(game.buff_bar.chips.size(), 1)
+	# The same seam again: nothing new. The link shrinks, then grows: said again.
+	game.combo_banner.clear()
+	game._on_snapped(0)
+	assert_true(game.combo_banner.queue.is_empty(), "x2 was said")
+	game.links_shown["RAPID LINK"] = 1
+	game._on_snapped(0)
+	assert_eq(game.combo_banner.queue.size(), 1)
+
 
 func test_the_banner_docks_into_the_runs_buff_bar_and_a_lost_combo_leaves() -> void:
 	await _boot()
@@ -314,52 +360,101 @@ func test_the_jumpers_hang_between_the_bars_and_bob_one_pixel() -> void:
 
 # --- M94.2: the bars' place, the buff glyphs --------------------------------------------------
 
-func test_every_buff_has_its_own_glyph_on_a_12_px_chip() -> void:
+func test_every_buff_has_its_own_glyph_on_the_chip() -> void:
 	var seen := {}
 	var names: Array = [["timed", "QUICK-DRAW"], ["timed", "CRATE BOOTS"], ["timed", "CRATE MAG"]]
 	for row: Array in CardCombos.BOOSTS:
+		names.append(["snap", String(row[0])])
+	for row: Array in CardCombos.LINKS:
 		names.append(["snap", String(row[0])])
 	for row: Array in CardCombos.TABLE:
 		names.append(["secret", String(row[0])])
 	for n: Array in names:
 		assert_ne(BuffBar.glyph_key(String(n[0]), String(n[1])), "", "%s has a glyph" % String(n[1]))
-		var art := "".join(PackedStringArray(BuffBar.glyph_of(String(n[0]), String(n[1]))))
-		assert_false(seen.has(art), "%s looks like %s" % [String(n[1]), String(seen.get(art, ""))])
-		seen[art] = String(n[1])
-		assert_eq(art.length(), 64, "8 x 8")
+		var art := "/".join(PackedStringArray(BuffBar.glyph_of(String(n[0]), String(n[1]))))
+		var key := BuffBar.glyph_key(String(n[0]), String(n[1]))
+		assert_true(not seen.has(art) or String(seen[art]) == key, "%s looks like %s" % [String(n[1]), String(seen.get(art, ""))])
+		seen[art] = key
 	assert_eq(BuffBar.glyph_key("timed", "SOMETHING NEW"), "", "an unknown buff: the plain glyph")
-	assert_eq(KitRoute.CHIP, 12)
-	var chip := KitRoute.buff_chip(BuffBar.glyph_of("timed", "QUICK-DRAW"), KitArt.ramp("cyan"), KitArt.ramp("cyan"), 0.5)
-	assert_eq(Vector2i(chip.w, chip.h), Vector2i(12, 12))
-	assert_eq(chip.at(2, 9), KitArt.ramp("cyan")[4], "the 2 px bar of its time left")
-	assert_eq(chip.at(2, 10), KitArt.ramp("cyan")[4])
-	assert_eq(chip.at(9, 9), KitArt.ink(), "half gone")
+	# M98: a 13 x 14 chip; a timed buff's time left is its 2 px foot strip, under the seat.
+	var cy := KitArt.ramp("cyan")
+	var chip := KitRoute.buff_chip(BuffBar.glyph_of("timed", "QUICK-DRAW"), cy, cy, 0.5)
+	assert_eq(Vector2i(chip.w, chip.h), Vector2i(KitRoute.CHIP, KitRoute.CHIP_H))
+	assert_eq(Vector2i(chip.w, chip.h), Vector2i(13, 14))
+	assert_eq(chip.at(1, 11), cy[4], "the 2 px bar of its time left")
+	assert_eq(chip.at(1, 12), cy[3])
+	assert_eq(chip.at(11, 11), KitArt.ink(), "half gone")
 	assert_lt(KitRoute.bar_size(4).y, KitReadout.BAR_H, "a lower bar than the status bar")
+	assert_eq(KitRoute.slot_at(0).y + KitRoute.CHIP_H, KitRoute.BUFF_H - 2, "the chip stands on the brass rail")
 
 
-func test_every_glyph_sits_centred_in_its_seat_and_the_badge_in_the_corner() -> void:
-	# M95.2: each glyph's drawn box has the same margin left and right, top and bottom, on the
-	# 8 x 8 seat (an odd box: the spare pixel right and down), and on the 8 x 7 one over a time bar.
+func test_every_glyph_sits_dead_centre_and_off_the_rim() -> void:
+	# M98 (owner 2026-12-09): every glyph is its tight box, odd wide and odd high and 7 at most, so
+	# it has the same margin on both sides of the 9 x 9 seat and never touches the rim.
+	var cy := KitArt.ramp("cyan")
+	var bone := KitArt.ramp("bone")
 	for key: String in KitRoute.GLYPHS:
 		var rows: Array = KitRoute.GLYPHS[key]
 		var box := KitRoute.glyph_box(rows)
-		assert_gt(box.size.x, 0, "%s draws something" % key)
-		for area_h: int in [KitRoute.GLYPH, KitRoute.GLYPH - 1]:
-			var at := KitRoute.glyph_origin(rows, area_h)
-			var left := at.x + box.position.x
-			var up := at.y + box.position.y
-			assert_between(KitRoute.GLYPH - box.size.x - left - left, 0, 1, "%s: left and right" % key)
-			if box.size.y <= area_h:
-				assert_between(area_h - box.size.y - up - up, 0, 1, "%s: top and bottom (%d)" % [key, area_h])
-	# On the chip: the seat is (2, 2) to (9, 9). A glyph drawn off centre on its grid lands centred.
-	var off := ["##......", "##......", "........", "........", "........", "........", "........", "........"]
-	var chip := KitRoute.buff_chip(off, KitArt.ramp("cyan"), KitArt.ramp("cyan"), -1.0)
-	assert_eq(chip.at(5, 5), KitArt.ramp("cyan")[3])
-	assert_eq(chip.at(6, 6), KitArt.ramp("cyan")[3])
-	assert_eq(chip.at(2, 2), KitArt.c("ink", 1), "the seat, not the glyph")
-	# The x2 badge: flush in the chip's lower right corner.
-	var b := KitRoute.count_badge(2)
-	assert_eq(KitRoute.BADGE_AT + Vector2i(b.w, b.h), Vector2i(KitRoute.CHIP, KitRoute.CHIP))
+		assert_eq(box.position, Vector2i.ZERO, "%s: no padding" % key)
+		assert_eq(box.size, Vector2i(String(rows[0]).length(), rows.size()), "%s: its tight box" % key)
+		for line: String in rows:
+			assert_eq(line.length(), box.size.x, "%s: square rows" % key)
+		assert_eq(box.size.x % 2, 1, "%s: odd wide" % key)
+		assert_eq(box.size.y % 2, 1, "%s: odd high" % key)
+		assert_lte(maxi(box.size.x, box.size.y), KitRoute.GLYPH, "%s: 7 x 7 at most" % key)
+		# On the chip (bone glyph, cyan rim): bone only inside (3, 3)-(9, 9), mirrored margins.
+		var chip := KitRoute.buff_chip(rows, bone, cy)
+		var x0 := 99
+		var x1 := -1
+		var y0 := 99
+		var y1 := -1
+		for y in chip.h:
+			for x in chip.w:
+				if chip.at(x, y) in [bone[2], bone[3], bone[4]]:
+					x0 = mini(x0, x)
+					x1 = maxi(x1, x)
+					y0 = mini(y0, y)
+					y1 = maxi(y1, y)
+		assert_gte(x0, 3, "%s: a gutter left" % key)
+		assert_lte(x1, 9, "%s: a gutter right" % key)
+		assert_eq(x0 - 2, 10 - x1, "%s: centred left and right" % key)
+		assert_eq(y0 - 2, 10 - y1, "%s: centred top and bottom" % key)
+	# The frames: a secret combo's corners are cut; a boosted link wears a gold corner.
+	var plain := KitRoute.buff_chip(KitRoute.GLYPHS[""], cy, cy)
+	var secret := KitRoute.buff_chip(KitRoute.GLYPHS[""], cy, cy, -1.0, false, "secret")
+	assert_eq(plain.at(1, 0), KitArt.ink())
+	assert_eq(secret.at(1, 0), KitBuf.CLEAR, "cut")
+	assert_eq(secret.at(1, 1), KitArt.ink())
+	var up := KitRoute.buff_chip(KitRoute.GLYPHS[""], cy, cy, -1.0, false, "snap", 1, true)
+	assert_eq(up.at(11, 1), KitArt.c("gold", 4), "the gold corner")
+	assert_ne(KitRoute.buff_chip(KitRoute.GLYPHS[""], cy, cy, -1.0, false, "snap").at(11, 1), KitArt.c("gold", 4))
+
+
+func test_the_tags_under_a_chip() -> void:
+	# M98: a secret combo says what it does; a boosted link says its level and what it bought.
+	for row: Array in CardCombos.TABLE:
+		var text := String(CardCombos.DESC.get(String(row[0]), ""))
+		assert_ne(text, "", "%s has its line" % String(row[0]))
+		assert_lte(text.length(), 22, "%s: one tag line" % String(row[0]))
+	var sec := {"kind": "secret", "name": CardCombos.DEAD_EYE, "readout": "", "src": "quick_draw", "life": 0.0, "left": 0.0}
+	var lines := BuffBar.tip_lines(sec, {})
+	assert_eq(lines.size(), 2)
+	assert_eq(String(lines[1][0]), "SLOW-MO SPLITS SHOTS")
+	var link := {"kind": "snap", "name": "SWIFT LINK", "readout": "+24% MOVE SPEED", "src": "slow_motion", "life": 0.0, "left": 0.0, "n": 2}
+	lines = BuffBar.tip_lines(link, {})
+	assert_eq(lines.size(), 2, "not boosted: no level line")
+	assert_eq(String(lines[0][0]), "SWIFT LINK x2")
+	lines = BuffBar.tip_lines(link, {"SWIFT LINK": Tuning.card_term_link_step * 2.0})
+	# M98.1: the level on the name's tag, in the upgrade's gold; the bought amount on its own line.
+	assert_eq(String(lines[0][0]) + String(lines[0][2]), "SWIFT LINK x2 (LV 2)")
+	assert_eq(lines[0][3], KitArt.c("gold", 3))
+	assert_eq(String(lines[2][0]), "+2% PER LINK")
+	assert_eq(lines[2][1], KitArt.c("gold", 3))
+	assert_eq(BuffBar.level_of(link, {"SWIFT LINK": Tuning.card_term_link_step * 4.0}), 4)
+	assert_eq(BuffBar.level_of(sec, {}), 0)
+	var loader := {"kind": "snap", "name": "LOADER LINK", "readout": "-16% RELOAD TIME", "src": "level_up", "life": 0.0, "left": 0.0}
+	assert_eq(String(BuffBar.tip_lines(loader, {"LOADER LINK": Tuning.card_term_link_step})[2][0]), "-1% PER LINK")
 
 
 func test_a_chip_on_the_floor_shows_its_teeth_colours() -> void:

@@ -635,9 +635,11 @@ static func pedestal(o: Dictionary) -> KitBuf:
 
 # --- the PASSIVES display over the exit door -------------------------------------------------------
 
-const PASSIVES := Vector2i(92, 43)   ## the display's frame
+const PASSIVES := Vector2i(92, 45)   ## the display's frame
 const PASSIVE_SLOTS := 4
-const PASSIVE_SLOT := 20             ## a slot's side: a buff glyph (KitRoute.GLYPH) at 2x and a 2 px seat round it
+const PASSIVE_SLOT := 20             ## a slot's width: the bar's chip with its glyph at 2x (14 px), its frame at 1x
+const PASSIVE_SLOT_H := 22           ## ...its height: the 16 x 16 seat over a 3 px foot strip
+const PASSIVE_LEVEL_H := 7           ## M98.1: the level plate under a slot ("LV4")
 const PASSIVE_ZOOM := 2
 const PASSIVE_GAP := 6             ## between the computer's bezel and the display: one edge connector bridges it
 
@@ -650,7 +652,7 @@ static func passives_at(w: int) -> Vector2i:
 
 ## Slot `i`'s top-left, art px of the room.
 static func passive_slot_at(w: int, i: int) -> Vector2i:
-	return passives_at(w) + Vector2i(3 + i * (PASSIVE_SLOT + 2), 19)
+	return passives_at(w) + Vector2i(3 + i * (PASSIVE_SLOT + 2), 12)
 
 
 ## The display's frame, drawn into the wall at (x, y): the computer's steel (ink line, the bevel,
@@ -663,47 +665,83 @@ static func passives_frame(g: KitBuf, x: int, y: int) -> void:
 	g.rect(x, y, w, h, k).rect(x + 1, y + 1, w - 2, h - 2, gy[1])
 	g.rect(x + 1, y + 1, w - 2, 1, gy[3]).rect(x + 1, y + 1, 1, h - 2, gy[3])
 	g.rect(x + 1, y + h - 3, w - 2, 2, gy[0]).rect(x + w - 2, y + 1, 1, h - 2, gy[0])
-	for q: Array in [[3, 3], [w - 5, 3], [3, 13], [w - 5, 13]]:
+	for q: Array in [[3, 5], [w - 5, 5]]:
 		g.rect(x + int(q[0]), y + int(q[1]), 2, 2, k).put(x + int(q[0]), y + int(q[1]), gy[4])
-	# The header plate.
-	g.rect(x + 8, y + 3, w - 16, 13, k).rect(x + 9, y + 4, w - 18, 11, KitArt.c("ink", 1)).rect(x + 9, y + 4, w - 18, 1, KitArt.c("ink", 3))
+	# The header plate (M98.1: lower, so a level plate fits under each slot).
+	g.rect(x + 8, y + 1, w - 16, 10, k).rect(x + 9, y + 2, w - 18, 8, KitArt.c("ink", 1))
 	var label := "PASSIVES"
-	KitArt.text(g, label, x + (w - KitArt.text_width(label)) / 2, y + 6, KitArt.c("mint", 3), false, null, k)
+	KitArt.text(g, label, x + (w - KitArt.text_width(label)) / 2, y + 2, KitArt.c("mint", 3), false, null, k)
 	for i in PASSIVE_SLOTS:
-		g.blit(passive_slot([], [], []), x + 3 + i * (PASSIVE_SLOT + 2), y + 19)
+		g.blit(passive_slot([], [], []), x + 3 + i * (PASSIVE_SLOT + 2), y + 12)
+		g.blit(passive_level(0), x + 3 + i * (PASSIVE_SLOT + 2), y + 12 + PASSIVE_SLOT_H + 1)
 
 
-## One slot of the display (PASSIVE_SLOT square): a dark screen in a 1 px ink line with corner
-## brackets. `rows` empty: an empty slot, dim brackets. Else the buff bar's chip, larger: its
-## glyph (`rows`, KitRoute.GLYPHS) at PASSIVE_ZOOM in `tones`, the brackets in its rim's colour,
-## a timed buff's time left (`frac` >= 0) as a 2 px bar along the foot, its seams' count (`n` >=
-## 2) as the bar's badge in the corner. `white`: it just docked.
-static func passive_slot(rows: Array, tones: Array, rim: Array, frac := -1.0, white := false, n := 1) -> KitBuf:
+## M98.1 (owner 2026-12-09): the level plate under a slot (PASSIVE_SLOT x PASSIVE_LEVEL_H): the
+## LINK BOOSTs bought for its link, "LV4" in the upgrade's gold (99 at most); `lv` 0: a dim dash.
+static func passive_level(lv: int) -> KitBuf:
 	var s := PASSIVE_SLOT
-	var z := PASSIVE_ZOOM
-	var g := KitBuf.new(s, s)
-	var k := KitArt.ink()
-	g.rect(1, 0, s - 2, s, k).rect(0, 1, s, s - 2, k)
-	g.rect(1, 1, s - 2, s - 2, KitArt.SLOT_DARK)
-	var br: Color = KitArt.c("grey", 1) if rows.is_empty() else rim[3]
-	for q: Array in [[1, 1, 1, 1], [s - 2, 1, -1, 1], [1, s - 2, 1, -1], [s - 2, s - 2, -1, -1]]:
-		for d in 3:
-			g.put(int(q[0]) + d * int(q[2]), int(q[1]), br).put(int(q[0]), int(q[1]) + d * int(q[3]), br)
-	if rows.is_empty():
+	var g := KitBuf.new(s, PASSIVE_LEVEL_H)
+	g.rect(0, 0, s, PASSIVE_LEVEL_H, KitArt.ink()).rect(1, 1, s - 2, PASSIVE_LEVEL_H - 2, KitArt.SLOT_DARK)
+	if lv <= 0:
+		g.rect(s / 2 - 2, 3, 4, 1, KitArt.c("grey", 1))
 		return g
-	var timed := frac >= 0.0
-	var at := KitRoute.glyph_origin(rows, KitRoute.GLYPH - 1 if timed else KitRoute.GLYPH)
+	var num := str(mini(lv, 99))
+	var x := (s - (8 + num.length() * 4 - 1)) / 2
+	var gd := KitArt.c("gold", 3)
+	g.grid(["#...#.#", "#...#.#", "#...#.#", "#....#.", "###..#."], {"#": gd}, x, 1)
+	KitArt.digits(g, num, x + 8, 1, gd)
+	return g
+
+
+## One slot of the display (PASSIVE_SLOT x PASSIVE_SLOT_H): a dark screen in a 1 px ink line.
+## `rows` empty: an empty slot, dim corner brackets. Else the buff bar's chip (KitRoute.buff_chip,
+## M98: the same presentation), larger: its 1 px rim in `rim`, its glyph (`rows`,
+## KitRoute.GLYPHS) at PASSIVE_ZOOM in `tones` with a 1 px gutter round it, and a 3 px foot strip:
+## a snap's (`kind` "snap") three pips, `n` lit; a timed buff's (`frac` >= 0) time left; solid
+## for the rest. A secret combo (`kind` "secret") has cut corners; `boosted` (the LINK BOOST
+## raised it) a gold corner. `white`: it just docked.
+static func passive_slot(rows: Array, tones: Array, rim: Array, frac := -1.0, white := false, kind := "", n := 1, boosted := false) -> KitBuf:
+	var s := PASSIVE_SLOT
+	var sh := PASSIVE_SLOT_H
+	var z := PASSIVE_ZOOM
+	var g := KitBuf.new(s, sh)
+	var k := KitArt.ink()
+	g.rect(1, 0, s - 2, sh, k).rect(0, 1, s, sh - 2, k)
+	g.rect(1, 1, s - 2, sh - 2, KitArt.SLOT_DARK)
+	if rows.is_empty():
+		var br: Color = KitArt.c("grey", 1)
+		for q: Array in [[1, 1, 1, 1], [s - 2, 1, -1, 1], [1, sh - 2, 1, -1], [s - 2, sh - 2, -1, -1]]:
+			for d in 3:
+				g.put(int(q[0]) + d * int(q[2]), int(q[1]), br).put(int(q[0]), int(q[1]) + d * int(q[3]), br)
+		return g
+	var hot := kind == "snap" and n >= 3
+	g.rect(1, 1, s - 2, sh - 2, rim[3] if hot else rim[2]).rect(1, 1, s - 2, 1, rim[4] if hot else rim[3])
+	g.rect(2, 2, s - 4, s - 4, KitArt.SLOT_DARK)
+	var at := KitRoute.glyph_origin(rows)
 	var map := {"#": tones[3], "+": tones[4], "-": tones[2]}
 	for j in mini(rows.size(), KitRoute.GLYPH):
 		var line := String(rows[j])
 		for i in mini(line.length(), KitRoute.GLYPH):
 			if map.has(line[i]):
-				g.rect(2 + (at.x + i) * z, 2 + (at.y + j) * z, z, z, map[line[i]])
-	if timed:
-		g.rect(2, s - 4, s - 4, 2, k)
-		g.rect(2, s - 4, clampi(ceili(frac * (s - 4)), 0, s - 4), 2, rim[4])
-	if n >= 2:
-		g.blit(KitRoute.count_badge(n), s - 10, s - 8)
+				g.rect(3 + (at.x + i) * z, 3 + (at.y + j) * z, z, z, map[line[i]])
+	var fy := sh - 4
+	if kind == "snap":
+		var segs: Array = [[1, 5], [7, 6], [14, 5]]
+		for i in 3:
+			g.rect(int(segs[i][0]), fy, int(segs[i][1]), 3, rim[4] if i < n else rim[0])
+			if i < n:
+				g.rect(int(segs[i][0]), fy + 2, int(segs[i][1]), 1, rim[3])
+		g.rect(6, fy, 1, 3, k).rect(13, fy, 1, 3, k)
+	elif frac >= 0.0:
+		var lit := clampi(ceili(frac * (s - 2)), 0, s - 2)
+		g.rect(1, fy, s - 2, 3, k).rect(1, fy, lit, 3, rim[4]).rect(1, fy + 2, lit, 1, rim[3])
+	else:
+		g.rect(1, fy + 2, s - 2, 1, rim[1])
+	if kind == "secret":
+		KitRoute.cut_corners(g)
+	if boosted:
+		var gd := KitArt.ramp("gold")
+		g.put(s - 6, 1, gd[2]).rect(s - 5, 1, 3, 1, gd[3]).put(s - 2, 1, gd[4]).rect(s - 2, 2, 1, 3, gd[3]).put(s - 2, 5, gd[2])
 	return g.flashed() if white else g
 
 

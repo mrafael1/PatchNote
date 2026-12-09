@@ -37,6 +37,9 @@ var age := 0.0
 ## M93: where chip `i` of the banner docks (the parent's art px, the chip's top-left). Not set (the
 ## game): the banner fades as before. `docked`: the entry's chips arrived.
 var dock_fn := Callable()
+## M98.2: where the chip named so already sits (a link going x2 / x3 flies to its own chip);
+## Vector2.INF or not set: dock_fn's next free seat.
+var dock_name_fn := Callable()
 signal docked(entry: Dictionary)
 var _last := -1
 
@@ -103,7 +106,7 @@ static func _last_at(e: Dictionary) -> float:
 static func strips(e: Dictionary) -> Array:
 	if e.is_empty() or String(e["snap"]) == "":
 		return []
-	var out: Array = [[String(e["snap"]), String(e["readout"]), String(e["snap_src"]), float(e["sub_at"])]]
+	var out: Array = [[String(e["snap"]), String(e["readout"]), String(e["snap_src"]), float(e["sub_at"]), int(e.get("n", 1))]]
 	out.append_array(e["more"] as Array)
 	return out
 
@@ -132,18 +135,35 @@ func secret(name: String) -> void:
 	_wake()
 
 
+## M98.2 (owner 2026-12-09): a strip's title: a link holding two or three seams says so, "RAPID
+## LINK x2" (its readout is then the total, the caller's).
+static func label(tag: String, n: int) -> String:
+	return tag + (" x%d" % n if n > 1 else "")
+
+
 ## A snap bit. It hangs under the newest SECRET COMBO plate that has no tab yet; without one it
 ## is a strip of its own. M92.4 (owner 2026-12-07): snaps made together show together, one under
 ## another: a snap that comes within STACK of the newest banner's last strip joins that banner.
-func snap(tag: String) -> void:
+func snap(tag: String, n := 1, readout := "") -> void:
 	for e: Dictionary in queue:
-		for st: Array in strips(e):
+		# Already waiting or showing: a higher count takes its strip over (x2 becomes x3).
+		if String(e["snap"]) == tag:
+			if n > int(e.get("n", 1)):
+				e["n"] = n
+				e["readout"] = readout if readout != "" else String(e["readout"])
+				queue_redraw()
+			return
+		for st: Array in e["more"]:
 			if String(st[0]) == tag:
+				if n > int(st[4]):
+					st[4] = n
+					st[1] = readout if readout != "" else String(st[1])
+					queue_redraw()
 				return
 	for i in range(queue.size() - 1, -1, -1):
 		var e: Dictionary = queue[i]
 		if String(e["secret"]) != "" and String(e["snap"]) == "":
-			var s := _entry(String(e["secret"]), tag)
+			var s := _counted(_entry(String(e["secret"]), tag), n, readout)
 			s["sub_at"] = age if i == 0 else 0.0
 			queue[i] = s
 			_wake()
@@ -152,12 +172,19 @@ func snap(tag: String) -> void:
 		var at := queue.size() - 1
 		var last: Dictionary = queue[at]
 		if String(last["snap"]) != "" and (at > 0 or age - _last_at(last) < STACK):
-			var one := _entry("", tag)
-			(last["more"] as Array).append([tag, String(one["readout"]), String(one["snap_src"]), age if at == 0 else 0.0])
+			var one := _counted(_entry("", tag), n, readout)
+			(last["more"] as Array).append([tag, String(one["readout"]), String(one["snap_src"]), age if at == 0 else 0.0, n])
 			_wake()
 			return
-	queue.append(_entry("", tag))
+	queue.append(_counted(_entry("", tag), n, readout))
 	_wake()
+
+
+static func _counted(e: Dictionary, n: int, readout: String) -> Dictionary:
+	e["n"] = n
+	if readout != "":
+		e["readout"] = readout
+	return e
 
 
 func clear() -> void:
@@ -217,13 +244,13 @@ func _draw() -> void:
 	var dy := 0.0 if calm else -roundf((1.0 - clampf(age / DROP, 0.0, 1.0)) * 12.0)
 	var white := not calm and age >= DROP and age < DROP + FLASH
 	var name := String(e["secret"])
-	var tag := String(e["snap"])
+	var tag := label(String(e["snap"]), int(e.get("n", 1)))
 	var src := String(e["src"])
 	var rd := String(e["readout"])
 	var ssrc := String(e["snap_src"])
 	var more: Array = e["more"]
 	if name == "":
-		var st := KitArt.tex_of("combo_snap|%s|%d" % [tag, int(white)], func() -> KitBuf:
+		var st := KitArt.tex_of("combo_snap|%s|%s|%d" % [tag, rd, int(white)], func() -> KitBuf:
 			var b := KitReadout.combo_sub(tag, rd, ssrc, false)
 			return b.flashed() if white else b)
 		_draw_more(more, dy + PITCH, a)
@@ -235,7 +262,7 @@ func _draw() -> void:
 	var px := -roundf(plate.get_width() / 2.0)
 	if tag != "":
 		# The tab first: the plate covers it while it slides out.
-		var sub := KitArt.tex_of("combo_sub|%s" % tag, func() -> KitBuf: return KitReadout.combo_sub(tag, rd, ssrc))
+		var sub := KitArt.tex_of("combo_sub|%s|%s" % [tag, rd], func() -> KitBuf: return KitReadout.combo_sub(tag, rd, ssrc))
 		var out := sub_out()
 		if out > 0.0:
 			var sy := dy + plate.get_height() - 1.0 - roundf((1.0 - out) * (sub.get_height() - 1.0))
@@ -266,13 +293,13 @@ func _draw_more(more: Array, y: float, a: float) -> void:
 	var calm := SaveGame.reduce_flashing()
 	for i in range(more.size() - 1, -1, -1):
 		var st: Array = more[i]
-		var tag := String(st[0])
+		var tag := label(String(st[0]), int(st[4]) if st.size() > 4 else 1)
 		var rd := String(st[1])
 		var ssrc := String(st[2])
 		var out := 1.0 if calm else clampf((age - float(st[3])) / SUB_IN, 0.0, 1.0)
 		if out <= 0.0:
 			continue
-		var tex := KitArt.tex_of("combo_snap|%s|0" % tag, func() -> KitBuf: return KitReadout.combo_sub(tag, rd, ssrc, false))
+		var tex := KitArt.tex_of("combo_snap|%s|%s|0" % [tag, rd], func() -> KitBuf: return KitReadout.combo_sub(tag, rd, ssrc, false))
 		draw_texture(tex, Vector2(-roundf(tex.get_width() / 2.0), y + i * PITCH - roundf((1.0 - out) * PITCH)), Color(1, 1, 1, a))
 
 
@@ -294,5 +321,9 @@ func _draw_dock(e: Dictionary) -> void:
 			continue
 		var f := clampf((t - FOLD - i * STAGGER) / FLY, 0.0, 1.0)
 		var to: Vector2 = Vector2(dock_fn.call(i)) - position
+		if dock_name_fn.is_valid():
+			var own := Vector2(dock_name_fn.call(String(list[i][3])))
+			if own != Vector2.INF:
+				to = own - position
 		var eased := 1.0 - (1.0 - f) * (1.0 - f)
 		draw_texture(BuffBar.chip_tex(kind, String(list[i][3]), src, -1.0, f < 0.15), (from.lerp(to, eased)).round())

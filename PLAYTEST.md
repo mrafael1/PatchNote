@@ -1,3 +1,14 @@
+# Next playtest: M98, passive chips polish (PLAN 6.143)
+
+- **Chips.** Each icon sits in the middle of its chip and never touches the coloured border.
+- **Stacks.** Snap the same colour twice, three times: the chip's foot lights two, then three pips (no x2 badge on the icon).
+- **Callout.** The second and third snap of a colour show the combo banner again, "RAPID LINK x2" with the total.
+- **Secret combos** have cut corners; hover one: the second line says what it does.
+- **Link boosts.** Buy a LINK BOOST in the armory: the chip gets a small gold corner, its hover name reads "... (LV 1)" in gold, with a "+1% PER LINK" line.
+- **Armory.** The PASSIVES display shows the same chips, larger, with the level under each boosted one.
+
+One-liner (PLAN 9, M98): the 14 combo lines and the icons are my drafts: change any?
+
 # Next playtest: M97, playtest bug fixes (PLAN 6.142)
 
 - **Rooms.** Kill a few enemies, walk out, come back: only the survivors are there.

@@ -992,19 +992,21 @@ func _draw_passives(plain: bool, now: int) -> void:
 		var kind := String(c["kind"])
 		var name := String(c["name"])
 		var src := String(c["src"])
-		var step := -1 if float(c["life"]) <= 0.0 else clampi(ceili(float(c["left"]) / float(c["life"]) * 8.0), 0, 8)
+		var steps := KitTerm.PASSIVE_SLOT - 2
+		var step := -1 if float(c["life"]) <= 0.0 else clampi(ceili(float(c["left"]) / float(c["life"]) * steps), 0, steps)
 		var white := not plain and i == chips.size() - 1 and now - _passive_at < BuffBar.FLASH_MS
 		var seams := int(c.get("n", 1))
-		var tex := KitArt.tex_of("passive|%s|%s|%s|%d|%d|%d" % [kind, name, src, step, int(white), seams], func() -> KitBuf:
+		var up: bool = game.buff_bar.boosted(c)
+		var tex := KitArt.tex_of("passive2|%s|%s|%s|%d|%d|%d|%d" % [kind, name, src, step, int(white), seams, int(up)], func() -> KitBuf:
 			var tones: Array = KitArt.ramp("bone") if kind == "secret" or src == "" else KitStates.ramp(src, CardModules.tag_of(src))
-			return KitTerm.passive_slot(BuffBar.glyph_of(kind, name), tones, BuffBar.rim_of(kind, src), step / 8.0 if step >= 0 else -1.0, white, seams))
+			return KitTerm.passive_slot(BuffBar.glyph_of(kind, name), tones, BuffBar.rim_of(kind, src), float(step) / steps if step >= 0 else -1.0, white, kind, seams, up))
 		var at := Vector2(KitTerm.passive_slot_at(size.x, i - first))
 		draw_texture(tex, at)
-		if Rect2(at, Vector2(KitTerm.PASSIVE_SLOT, KitTerm.PASSIVE_SLOT)).has_point(mouse):
-			var lines: Array = [[name, BuffBar.rim_of(kind, src)[3]]]
-			if String(c["readout"]) != "":
-				lines.append([String(c["readout"]), KitArt.c("bone", 4)])
-			passive_tip = {"at": at, "lines": lines}
+		var lv := BuffBar.level_of(c, game.buff_bar.extras)
+		if lv > 0:
+			draw_texture(KitArt.tex_of("passive_lv|%d" % lv, func() -> KitBuf: return KitTerm.passive_level(lv)), at + Vector2(0, KitTerm.PASSIVE_SLOT_H + 1))
+		if Rect2(at, Vector2(KitTerm.PASSIVE_SLOT, KitTerm.PASSIVE_SLOT_H + 1 + KitTerm.PASSIVE_LEVEL_H)).has_point(mouse):
+			passive_tip = {"at": at, "lines": BuffBar.tip_lines(c, game.buff_bar.extras)}
 	# The Rewire overlay open: its layer draws the tags, over its panel (which sits under the display).
 	if not rewire:
 		_draw_passive_tip(self)
@@ -1017,10 +1019,7 @@ func _draw_passive_tip(node: CanvasItem) -> void:
 	var at: Vector2 = passive_tip["at"]
 	var lines: Array = passive_tip["lines"]
 	for j in lines.size():
-		var text := String(lines[j][0])
-		var tc: Color = lines[j][1]
-		node.draw_texture(KitArt.tex_of("buff_tag|%s|%s" % [text, tc.to_html()], func() -> KitBuf: return KitSlots.tag(text, tc)),
-				at + Vector2(0, KitTerm.PASSIVE_SLOT + 2 + j * (KitSlots.GAP_H + 1)))
+		node.draw_texture(BuffBar.tag_tex(lines[j]), at + Vector2(0, KitTerm.PASSIVE_SLOT_H + KitTerm.PASSIVE_LEVEL_H + 3 + j * (KitSlots.GAP_H + 1)))
 
 
 ## The page of passives on the display now (0 while they all fit).
@@ -1030,11 +1029,11 @@ func passive_page(now: int) -> int:
 	return (now / PASSIVE_PAGE_MS) % pages
 
 
-## Where chip `i` of the buff bar docks on the display (art px of the room; a 12 px chip's
+## Where chip `i` of the buff bar docks on the display (art px of the room; a chip's
 ## top-left, centred in its slot): the combo banner's chips fly there while the armory is open.
 func passive_dock(i: int) -> Vector2:
-	var seat := (KitTerm.PASSIVE_SLOT - KitRoute.CHIP) / 2
-	return Vector2(KitTerm.passive_slot_at(size.x, i % KitTerm.PASSIVE_SLOTS)) + Vector2(seat, seat)
+	var seat := Vector2i(KitTerm.PASSIVE_SLOT - KitRoute.CHIP, KitTerm.PASSIVE_SLOT_H - KitRoute.CHIP_H) / 2
+	return Vector2(KitTerm.passive_slot_at(size.x, i % KitTerm.PASSIVE_SLOTS)) + Vector2(seat)
 
 
 ## The cable serpent on the pedestal (its own node, over the player: whoever walks behind the
@@ -1207,7 +1206,7 @@ func _draw_link_fx(node: Node2D, plain: bool) -> void:
 	node.draw_rect(card.grow(floorf(u * 4.0)), KitArt.alpha(r[3], out * 0.7), false, 1.0)
 	# A passive on the display that this link feeds blinks with it.
 	for slot in link_fx_slots():
-		var seat := Rect2(Vector2(KitTerm.passive_slot_at(size.x, slot)), Vector2(KitTerm.PASSIVE_SLOT, KitTerm.PASSIVE_SLOT))
+		var seat := Rect2(Vector2(KitTerm.passive_slot_at(size.x, slot)), Vector2(KitTerm.PASSIVE_SLOT, KitTerm.PASSIVE_SLOT_H))
 		node.draw_rect(seat.grow(-1.0), KitArt.alpha(KitArt.WHITE, 0.9 * out * out))
 		node.draw_rect(seat.grow(1.0 + floorf(u * 5.0)), KitArt.alpha(r[4], out), false, 1.0)
 		node.draw_rect(seat.grow(floorf(u * 3.0)), KitArt.alpha(r[3], out * 0.7), false, 1.0)

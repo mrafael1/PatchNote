@@ -244,12 +244,13 @@ static func card(o: Dictionary) -> KitBuf:
 	var rows: Array = o.get("rows", [])
 	var z := 3
 	var map := {"#": r[3], "+": r[4], "-": r[2]}
-	var gx := (w - 8 * z) / 2
+	var gx := (w - (String(rows[0]).length() if not rows.is_empty() else 0) * z) / 2
+	var gy := 6 + (28 - rows.size() * z) / 2
 	for j in mini(rows.size(), 8):
 		var line := String(rows[j])
 		for i in mini(line.length(), 8):
 			if map.has(line[i]):
-				g.rect(gx + i * z, 8 + j * z, z, z, map[line[i]])
+				g.rect(gx + i * z, gy + j * z, z, z, map[line[i]])
 	# The gold pins under the window.
 	for i in 6:
 		g.rect(7 + i * 8, 37, 4, 3, k).rect(8 + i * 8, 37, 2, 2, KitArt.c("gold", 3))
