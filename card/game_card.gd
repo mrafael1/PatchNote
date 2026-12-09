@@ -15,6 +15,7 @@ signal moved(from: int, to: int)   ## M78a: bay `from`'s unit went to bay `to` (
 var game: CardGame
 var slots: Array[CardModule] = []
 var _seq := 0   ## M73: counts installs (M78a: the hooks run in this order)
+var link_extra := {}   ## the armory's LINK BOOST: a CardCombos.LINKS tag -> the fraction bought on top of its boost
 var carried := {}   ## M89.3: id -> what an armory-upgraded chip carries back into a bay (CardModule.carry)
 var out_state := 0   ## M74: the state of the module the last eject gave up (its chip keeps it)
 ## M79a (v15 stages_design.md 4.3, owner 2026-12-04: "brief module loss" is fine): modules knocked
@@ -245,7 +246,7 @@ func boost(stat: String) -> float:
 	for f: Array in combos():
 		var row := CardCombos.boost_row(String(f[0]))
 		if row.size() > 0 and String(row[2]) == stat:
-			out += float(row[3])
+			out += float(row[3]) + float(link_extra.get(String(row[0]), 0.0))
 	return out
 
 

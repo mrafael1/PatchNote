@@ -604,7 +604,7 @@ func _build(seed_n: int, tut := false) -> void:
 	hud_links.z_index = 3
 	hud_links.wall_x = TOWER_W - 1
 	_ui.add_child(hud_links)
-	combo_banner.dock_fn = func(i: int) -> Vector2: return buff_bar.next_at(i)
+	combo_banner.dock_fn = buff_dock
 	combo_banner.docked.connect(_on_banner_docked)
 	buff_bar.landed.connect(_on_buff_landed)
 	hud.status.heart_lost.connect(hud_links.spark)
@@ -1331,7 +1331,9 @@ func press(action: StringName) -> void:
 		# After this tick: the player's own reload press (Time-reload's timing) must not see it.
 		reload_now.call_deferred()
 	if action == &"interact":
-		if offer_near():
+		if terminal.rewire:
+			terminal.interact()   # the serpent's overlay: E leaves it
+		elif offer_near():
 			take_offer()
 		elif drop_near() >= 0:
 			take_drop(drop_near())
@@ -3102,6 +3104,10 @@ func prewarm() -> float:
 	# M75: the ice rule's frost (one room-sized buffer) is ready before a room with it opens.
 	var room_px := StageRoom.art_size()
 	KitArt.tex_of("frost|%d|%d" % [room_px.x, room_px.y], func() -> KitBuf: return KitMods2.frost(room_px.x, room_px.y))
+	# The armory's serpent: its two breath frames (about 8 ms each) are ready before it opens.
+	for f in 2:
+		KitArt.tex_of("serpent|%d" % f, func() -> KitBuf: return KitSerpent.body(f))
+	KitArt.tex_of("rewire_frame", func() -> KitBuf: return KitRewire.frame())
 	return (Time.get_ticks_usec() - t0) / 1000.0
 
 
@@ -3595,7 +3601,7 @@ func crate_fx(at: Vector2, kind: String) -> void:
 		kit.flash_ring("LOOT")
 
 
-## M74b: the mouse in the armory: a press on a bay takes its chip (the upgrade machine's CHOOSE),
+## M74b: the mouse in the armory: a press on a bay takes its chip (the Rewire overlay's socket),
 ## the release drops it, a click buys what it is on (in reach), a right click gives the chip back.
 ## Esc gives it back too. True when the event was the armory's (other keys go on: pause, volume).
 func _terminal_input(event: InputEvent) -> bool:
@@ -4120,7 +4126,21 @@ func _place_buff_bar() -> void:
 	var sz := Vector2(KitReadout.status_size(hud.hearts_max(), bits, hud.keys_needed))
 	buff_bar.position = at + Vector2(sz.x + HudLinks.GAP, 0)
 	hud_links.status = Rect2(at, sz)
-	hud_links.bar = Rect2(buff_bar.position, Vector2(buff_bar.size()))
+	# In the armory the bar's chips are on the wall's PASSIVES display (CardTerminal): the bar and
+	# its jumpers go, the pointer is the display's.
+	var armory := terminal != null and terminal.is_open
+	buff_bar.visible = not armory
+	hud_links.bar = Rect2() if armory else Rect2(buff_bar.position, Vector2(buff_bar.size()))
+	if terminal != null:
+		terminal.mouse = _mouse_ui - Vector2(room_at) if armory else Vector2.INF
+
+
+## Where the combo banner's chip `i` flies to (the art frame's px): the buff bar's next seat, or
+## the armory's PASSIVES display while it is open.
+func buff_dock(i: int) -> Vector2:
+	if terminal != null and terminal.is_open:
+		return Vector2(room_at) + terminal.passive_dock(buff_bar.chips.size() + i)
+	return buff_bar.next_at(i)
 
 
 ## M94: the banner's entry is over: its chips dock, unless the card lost them meanwhile.

@@ -60,13 +60,9 @@ func _under(i: int) -> void:
 	_stand(Vector2(game.terminal.item_rect(i).get_center().x, KitTerm.WALL_H + 10))
 
 
+## Beside the serpent's pedestal (the old upgrade machine's corner).
 func _by_machine() -> void:
-	_stand(Vector2(KitTerm.machine_at(game.terminal.size.x)) + Vector2(-14, 60))
-
-
-func _by_dice() -> void:
-	var w := game.terminal.size.x
-	_stand(Vector2(KitTerm.dice_rect(w).get_center().x, KitTerm.machine_rect(w).end.y + 12))
+	_stand(Vector2(KitTerm.machine_at(game.terminal.size.x)) + Vector2(-14, 20))
 
 
 func _key(code: Key) -> InputEventKey:
@@ -233,16 +229,18 @@ func test_a_price_too_high_is_refused_and_flashes_the_count() -> void:
 
 # --- the upgrade machine -------------------------------------------------------------------------
 
-func test_random_costs_100_and_pops_the_chip_out_one_state_up() -> void:
+func test_random_costs_100_and_hands_the_chip_back_one_state_up() -> void:
 	await _boot()
 	var t := game.terminal
 	game.card.slot_in("gold", -1, 0)
 	game.card.slot_in("timer", -1, 2)
 	game.bits = 1000
-	_by_dice()
-	assert_eq(t.near_item(), t.random_index())
-	var draws := RunState.pick_rng.state
+	_by_machine()
+	assert_eq(t.near_item(), t.serpent_index())
 	game.press(&"interact")
+	assert_true(t.rewire, "E by the serpent opens its overlay: the dice is in it")
+	var draws := RunState.pick_rng.state
+	assert_true(t.click(Vector2(KitTerm.dice_rect(t.size.x).get_center())))
 	assert_ne(RunState.pick_rng.state, draws, "one pick_rng draw")
 	assert_eq(game.bits, 1000 - Tuning.card_term_up_random_price)
 	assert_false(game.card.has("gold"), "pulled from its bay into the socket")
@@ -252,20 +250,17 @@ func test_random_costs_100_and_pops_the_chip_out_one_state_up() -> void:
 	t.time_shift = int((CardTerminal.PULL + CardTerminal.FLASH) * 1000.0) + 50
 	await wait_process_frames(3)
 	assert_true(t.flashing.is_empty(), "the flash ran out")
-	var d: Dictionary = game.dropped.back()
-	assert_eq(String(d["id"]), "gold")
-	assert_eq(int(d["state"]), CardModule.ONE, "one state up")
-	assert_true(bool(d["shine"]), "with a glint")
-	assert_eq(int(d["bay"]), 0)
-	assert_null(game.card.at(0), "its bay stays empty until it is taken")
+	assert_eq(game.card.find("gold"), 0, "the overlay is open: handed straight back into its bay")
+	assert_eq(game.card.module("gold").state, CardModule.ONE, "one state up")
+	assert_true(game.drops_in(CardGame.TERMINAL_ROOM).is_empty(), "nothing on the floor")
 	assert_true("upgrade:gold" in t.bought)
-	assert_true(game._drop_views.back().shine)
 	# Nothing below overclocked: RANDOM has nothing to sell.
 	game.card.module("timer").state = CardModule.OVERCLOCKED
+	game.card.module("gold").state = CardModule.OVERCLOCKED
 	assert_eq(int(t.rows()[t.random_index()]["price"]), -1)
 
 
-func test_drag_drop_then_confirm_costs_250_cancel_is_free_overclocked_is_refused() -> void:
+func test_drag_drop_then_confirm_costs_150_cancel_is_free_overclocked_is_refused() -> void:
 	await _boot()
 	var t := game.terminal
 	game.card.slot_in("gold", -1, 0)
@@ -273,6 +268,12 @@ func test_drag_drop_then_confirm_costs_250_cancel_is_free_overclocked_is_refused
 	game.card.slot_in("booster", -1, 1)
 	game.bits = 1000
 	_by_machine()
+	# The overlay shut: there is no socket, a press on a bay starts no armory drag.
+	game._terminal_input(_mouse(game.tower.bay_chip_at(2), MOUSE_BUTTON_LEFT, true))
+	assert_false(t.drag_active())
+	game._terminal_input(_mouse(game.tower.bay_chip_at(2), MOUSE_BUTTON_LEFT, false))
+	game.press(&"interact")
+	assert_true(t.rewire)
 	var w := t.size.x
 	var room := Vector2(game.room_at)
 	var sock := Vector2(KitTerm.socket_rect(w).get_center())
@@ -302,28 +303,30 @@ func test_drag_drop_then_confirm_costs_250_cancel_is_free_overclocked_is_refused
 	assert_true(t.load_bay(2))
 	assert_true(t.key(_key(KEY_ESCAPE)))
 	assert_true(t.loaded.is_empty())
-	# Walking away: the same.
+	# Leaving the overlay (E): the same.
 	assert_true(t.load_bay(2))
-	_stand(Vector2(40, t.size.y - 30))
-	await wait_process_frames(3)
-	assert_true(t.loaded.is_empty(), "walked away: it goes back")
+	game.press(&"interact")
+	assert_false(t.rewire)
+	assert_true(t.loaded.is_empty(), "the overlay shut: it goes back")
+	assert_eq(game.tower.hold_bay, -1)
 	assert_eq(game.bits, 1000)
+	game.press(&"interact")
+	assert_true(t.rewire)
 	# Overclocked: refused, back to its bay.
-	_by_machine()
 	assert_false(t.load_bay(1))
 	assert_true(t.denied())
 	assert_eq(game.tower.hold_bay, -1)
-	# CONFIRM (E beside the machine): 250, the flash, the chip out one state up.
+	# CONFIRM (a click on it): 150, the flash, the chip back in its bay one state up.
 	assert_true(t.load_bay(2))
-	assert_eq(t.near_item(), t.pick_index())
-	game.press(&"interact")
+	assert_true(t.click(Vector2(KitTerm.confirm_rect(w).get_center())))
 	assert_eq(game.bits, 1000 - Tuning.card_term_up_pick_price)
+	assert_eq(Tuning.card_term_up_pick_price, 150)
 	assert_false(game.card.has("booster"))
 	assert_false(t.flashing.is_empty())
 	t.finish_flash()
-	var d: Dictionary = game.dropped.back()
-	assert_eq(String(d["id"]), "booster")
-	assert_eq(int(d["state"]), CardModule.OVERCLOCKED)
+	assert_eq(game.card.find("booster"), 2)
+	assert_eq(game.card.module("booster").state, CardModule.OVERCLOCKED)
+	game.bits = 1000
 	# CONFIRM by a click, too dear: refused.
 	game.bits = Tuning.card_term_up_pick_price - 1
 	assert_true(t.load_bay(0))
@@ -343,7 +346,7 @@ func test_the_upgraded_chip_is_taken_and_slotted_in_its_new_state() -> void:
 	game.bits = 1000
 	_by_machine()
 	assert_true(t.load_bay(1))
-	game.press(&"interact")
+	assert_true(t.buy(t.pick_index()))   # the serpent's overlay shut: the chip lands on the floor
 	t.finish_flash()
 	# Another chip takes bay 1 meanwhile? No: it stays empty; the chip goes back into it.
 	var d: Dictionary = game.dropped.back()

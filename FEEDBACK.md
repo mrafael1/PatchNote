@@ -3,31 +3,72 @@
 Raw notes from playtests, newest first. Not decisions: each item becomes work only once the owner
 picks it (then PLAN.md gets the milestone). Logs named here stay outside the repo.
 
+## 2026-12-08: owner review & M95 HUD/snapping pass
+
+Source: owner review of M95 captures and follow-up design notes.
+
+### Visuals & UI / UX
+
+1. **Floating pixels on top teeth:** On the upper teeth of the module housings, 2 pixels remain detached and floating instead of connecting cleanly to the housing body.
+2. **Snap visual overlapping cables:** The active connection effect (cables/bridges drawn when a snap triggers) overlaps and messes up the cables above the modules, especially across slots 2, 3, and 4.
+3. **OC snapped border vs. teeth:** The extra 1–2 px border added when a module enters the **OC snapped** state slightly degrades the readability of the teeth where they touch (the dark outline of the teeth merges into the dark border outline).
+4. **Timer clipping bug (Slot 4):** The internal card/display of the **Timer** module disappears when clipped at the bottom of the rack (slot 4).
+5. **Top-left Status Bar & Active Buff Bar:** The M.2/SSD mount, jumper cables, and overall alignment work well for now. Minor micro-polish passes can be saved for later (low priority).
+6. **Module Upgrade Station UX rework (Inter-stage / Armory):** Only 2 out of 4 testers understood that the **dice button (`100`)** triggers a random upgrade, and the drop slot for targeted upgrades (`250`) is even less intuitive. Needs a visual and ergonomic overhaul to make the distinction between **Targeted Upgrade (drag-and-drop)** and **Random Upgrade (dice roll)** immediately obvious.
+
+### Balancing & Progression
+
+7. **Useless synergy on Infinite Ammo:** The **Infinite Ammo** module currently has orange teeth granting a reload speed bonus (`-X% reload time`), which serves no purpose with infinite ammo. Replace with a relevant color/stat.
+8. **Targeted Upgrade cost:** Lower the cost of choosing a specific module to upgrade from **250 bits to 150 bits** (at 250 bits, the feature isn't worth the investment relative to a run's economy).
+9. **Room-oriented module rewards (`Champion`, `Swarm`, `Mutation`, `Locked`):** Too many of these modules pay out almost exclusively in **Bits**, especially at `V0.1` and `V1`. Introduce more rewarding and varied payouts to incentivize equipping them (e.g., healing / max heart, upgrading an equipped module's tier, item/module drops, weapon charges, or permanent stat boosts).
+10. **Combat pacing, difficulty & Dash importance:** Increase overall combat pacing and enemy lethality so the **Dash** mechanic and defensive positioning become significantly more important.
+11. **Evolve tier-up behavior:** When **Evolve** triggers, it should directly upgrade the boosted module by **1 tier** if it is not already Overclocked (`V0.1 → V1`, `V1 → OC`).
+12. **Fusion (`V0.1` → `V1` → `OC`) tier scaling:** Remove the level requirement and give each module tier one direct merge charge into the existing merged gun:
+    - **`V0.1`:** Merges 2 guns into 1 (1 merge total).
+    - **`V1`:** Allows merging 1 additional gun into the already-merged gun (up to 3 guns combined).
+    - **`OC`:** Allows merging 1 more gun into the merged gun (up to 4 guns combined).
+13. **Room exit/re-entry spawn reset exploit:** Entering a room, killing an enemy, exiting, and re-entering resets the room's enemy spawns, allowing infinite farming of kills/bits/drops. Room state and killed enemies should persist until the room is cleared (or locking doors on combat start).
+
+### New Gameplay & Module Ideas
+
+14. **"Pokémon / Monster Tamer" Module:** Removes the player's weapons and starts them with a small allied creature. Allows capturing up to **2 monsters** total. **Progression (`V1` / `OC`):** Evolves and strengthens captured monsters. **Active control:** Left-click commands monsters to attack a target or directs their movement across the arena.
+15. **"Friendly / Pacifist" Module:** Turns all enemies in the room friendly/non-hostile. Introduces an alternative mechanic to clear or "defeat" rooms without standard combat (including a dedicated non-combat mechanic adapted for **Bosses**).
+16. **Grapple (`Grab`) interaction on Modules:** Allow the grapple hook to grab and pull module chips lying on the ground (niche, but fun and fluid for looting).
+
+---
+
+## 2026-12-07: player 2 playtest, build M89.4
+
+Source: `card_runs.jsonl` session `9c4b93406b15ed50` (3 runs in easy difficulty + 1 in-game feedback entry).
+
+### What the log shows
+
+| Run | Difficulty | Result | Time | Kills | Bits left | Modules at the end | Snaps formed |
+|---|---|---|---|---|---|---|---|
+| 1 | easy | death (Stage 2 `VIRUS.EXE`, projectile) | 9:10 | 60 | 193 | Lucky 7 proto, Champion 1.0, Mutation proto, Crates 1.0 | none |
+| 2 | easy | **win** (ROOT) | 19:56 | 244 | 847 | Shop OC, Mutation OC, Evolve OC, Auto-fire OC | HAIR TRIGGER |
+| 3 | easy | **win** (ROOT) | 13:47 | 207 | 817 | Timer OC, Lucky 7 OC, Infinite ammo OC, Evolve OC | none |
+
+- **Tutorial skipped, fast adaptation:** The player skipped the tutorial, died on Stage 2 in Run 1 (only 2 upgrades), then immediately adapted and won Runs 2 and 3 with **all 4 modules Overclocked** (8 upgrades per winning run).
+- **In-game feedback form (after Run 2):** `again: "yes"`, `difficulty: "right"`, `fun: 5/5`, `note: "NOICE"`.
+- **Excess late-game economy:** Both winning runs ended with over **800+ bits unspent** (`847` and `817` out of `985` and `1247` found), confirming that late-game bits lack meaningful sinks.
+- **Almost zero swapping / snapping:** Only **1 swap total across all 3 runs** (`0`, `1`, `0`) and only 1 snap formed (`HAIR TRIGGER` in Run 2), confirming that players naturally left modules in pickup order without discovering slot-routing before the M95 color-coded teeth pass.
+
+---
+
 ## 2026-12-07: friend playtest, build M89.4
 
 Source: the owner watching a friend play (notes), plus that friend's `card_runs.jsonl`
 (3 runs; the two downloaded copies are the same file).
 
-### What the player said or showed
+### Remaining open items
 
 1. **Fusion leaves one gun.** After a fusion the player could only hold 1 gun (the hand should
    stay 2). Bug to confirm.
-2. **Idea: a "friendly" module.** No details yet: to discuss.
-3. **Idea: a "Pokémon" module.** No details yet: to discuss (mechanics only, no names or art).
-4. **Upgrades are hard to read.** What an upgrade does is not clear; a mouse-over on the module
-   (what the next state gives) seems to be missing.
-5. **The armory's 250 CHOOSE reads like selling.** Dragging a chip into the machine for 250 feels
-   like a sell feature more than an upgrade. The shop itself is liked ("pretty good").
-6. **UI bug: the upgrade draws over the pause menu.** The upgrade (its flash, or the core and its
+2. **UI bug: the upgrade draws over the pause menu.** The upgrade (its flash, or the core and its
    tag) sits on top of everything and shows in front of the pause menu.
-7. **Getting hit lacks feedback.** The player does not feel hits enough.
-8. **Hearts and bits are too hidden.** The health and bits HUD should be more prominent.
-9. **Better damage feedback, as a small UI impact.** A small visual hit mark on the UI when
-   damage lands (goes with item 7).
-10. **A dropped module resets when picked up again.** A module the player drops loses its
-    state (upgrades) when it is picked back up. Bug to confirm.
-11. **Some modules are a bit too hard to understand.** Not only the upgrades (item 4): what
-    some modules do at all is unclear. Named: **Quick-draw**, **Bank**, **Lucky 7**, **Evolve**.
+3. **A dropped module resets when picked up again.** A module the player drops loses its
+   state (upgrades) when it is picked back up. Bug to confirm.
 
 ### What the log shows (bot-free, one player)
 
@@ -39,10 +80,7 @@ Source: the owner watching a friend play (notes), plus that friend's `card_runs.
 
 - Both real runs won, on easy and on normal, in about 16 minutes each: the game may be too easy
   for this player (one player only, not a tuning verdict).
-- 9 upgrades a run, many overclocked modules: upgrades are used, even if they are not well
-  understood (item 4).
+- 9 upgrades a run, many overclocked modules: upgrades are used.
 - 684 bits left at the end of the normal win: late money has little to buy.
-- Few snaps: one combo on the card at the end of run 1 and none in run 3. Snaps are rare in
-  real play.
-- Swaps: 6 in run 1, 2 in run 3.
 - The in-game FEEDBACK form was not filled in (`feedback: null`).
+```[cite: 3, 5]

@@ -49,13 +49,14 @@ func _stand(p: Vector2) -> void:
 	game.player.velocity = Vector2.ZERO
 
 
-## The machine upgrades bay `bay` (CHOOSE, CONFIRM) and the popped chip is taken back.
+## The armory upgrades bay `bay` (CHOOSE, CONFIRM; the serpent's overlay shut: the chip lands on
+## the floor) and the popped chip is taken back.
 func _armory_upgrade(bay: int) -> void:
 	var t := game.terminal
 	var id := game.card.at(bay).id
-	_stand(Vector2(KitTerm.machine_at(t.size.x)) + Vector2(-14, 60))
+	_stand(Vector2(KitTerm.machine_at(t.size.x)) + Vector2(-14, 20))
 	assert_true(t.load_bay(bay), "load %s" % id)
-	game.press(&"interact")
+	assert_true(t.buy(t.pick_index()))
 	t.finish_flash()
 	var d: Dictionary = game.dropped.back()
 	for x in game.dropped:

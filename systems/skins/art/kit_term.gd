@@ -15,15 +15,21 @@ extends RefCounted
 ## chevrons) with a "STAGE n" (or "EXIT") sign over it; the player walks up into it to leave.
 ## The machine stands LANE under the wall: the bought module drops out of the hatch into that
 ## walkway.
+## The upgrade machine is gone. In its corner, on the floor: a compact low server pedestal
+## (pedestal()) with the cable serpent (KitSerpent) nested on it. Its upgrades are bought in the
+## Rewire overlay (KitRewire), opened at the serpent: the socket, CONFIRM and the dice live there.
+## Over the door, a PASSIVES display: the run's buff chips (the HUD's buff bar, hidden in the
+## armory) at twice their size.
 
-const WALL_H := 132        ## the wall of machines; the floor starts under it
+const WALL_H := 164        ## the wall of machines; the floor starts under it (two floor squares taller than it was)
 const REF_W := 432         ## the mockup's view width
-const MACHINE := Vector2i(154, 108)
-const LANE := 40           ## M74d: the walkway between the wall and the machine's top (M74e: 40, the hatch's chip lands in it)
-const MACHINE_PAD := Vector2i(10, 9)   ## the machine buffer's margin (its chute on the left, its mark on top)
+const MACHINE := Vector2i(76, 34)   ## the serpent's pedestal: a low server on the floor
+const LANE := 78          ## the floor between the wall and the pedestal's top
+const PED_TOP := 12        ## the pedestal's top face (the serpent's nest rests on it); its front is under it
 const STATION := Vector2i(92, 92)
-const WALLET := Rect2i(8, 95, 104, 26)
-const HEARTS_AT := Vector2i(120, 103)
+const WALLET := Rect2i(8, 112, 104, 26)
+const HEARTS_AT := Vector2i(120, 120)
+const HEARTS_BOX := Rect2i(114, 112, 106, 26)   ## the hearts' readout: the bits count's twin
 const HEARTS_END := 216    ## M74e: the hearts' row ends here at its cap (8): the door stays right of it
 const DOOR := Vector2i(48, 64)   ## M74e: the exit door's frame (posts and lintel), its foot on the floor line
 const SIGN_H := 16         ## ...the sign over it
@@ -59,11 +65,11 @@ static func station_at(w: int) -> Vector2i:
 
 
 static func module_rect(w: int) -> Rect2i:
-	return Rect2i(station_at(w), Vector2i(STATION.x, STATION.y + 34))
+	return Rect2i(station_at(w), Vector2i(STATION.x, WALL_H - 4 - station_at(w).y))
 
 
 static func hatch_rect(w: int) -> Rect2i:
-	return Rect2i(station_at(w) + Vector2i(28, 96), Vector2i(36, 30))
+	return Rect2i(Vector2i(station_at(w).x + 28, WALL_H - 34), Vector2i(36, 30))
 
 
 ## Where a bought module lands on the floor (the ground point under the hatch, in the walkway
@@ -94,36 +100,42 @@ static func deploy_rect(w: int) -> Rect2i:
 	return Rect2i(d.x - 6, d.y - SIGN_H, DOOR.x + 12, DOOR.y + SIGN_H)
 
 
-## The upgrade machine's body (its top-left; MACHINE big). M74d: it stands LANE under the wall,
-## so the player walks between the two to the DEPLOY plate (the plate is above the machine).
+## The serpent's pedestal (its top-left; MACHINE big): the floor's bottom-right corner, the old
+## upgrade machine's spot, floor all round it.
 static func machine_at(w: int) -> Vector2i:
-	return Vector2i(w - 156, WALL_H + LANE)
+	return Vector2i(w - 106, WALL_H + LANE)
 
 
 static func machine_rect(w: int) -> Rect2i:
 	return Rect2i(machine_at(w), MACHINE)
 
 
-## The socket (44 x 44), the CONFIRM button, the RANDOM dice block.
+## The socket (44 x 44), the CONFIRM button, the RANDOM dice block: in the Rewire overlay now.
 static func socket_rect(w: int) -> Rect2i:
-	return Rect2i(machine_at(w) + Vector2i(5, 55), Vector2i(44, 44))
+	return KitRewire.socket_rect(w)
 
 
 static func confirm_rect(w: int) -> Rect2i:
-	return Rect2i(machine_at(w) + Vector2i(53, 80), Vector2i(60, 19))
+	return KitRewire.confirm_rect(w)
 
 
 static func dice_rect(w: int) -> Rect2i:
-	return Rect2i(machine_at(w) + Vector2i(116, 55), Vector2i(36, 44))
+	return KitRewire.dice_rect(w)
 
 
-## Where an upgraded chip lands (the ground point beside the chute) and the chute's mouth.
+## The serpent on its pedestal, as a click sees it (the nest and the head over the pedestal).
+static func serpent_rect(w: int) -> Rect2i:
+	return Rect2i(machine_at(w) + Vector2i(-14, -46), Vector2i(MACHINE.x + 28, MACHINE.y + 46))
+
+
+## Where an upgraded chip lands when the overlay was shut meanwhile (the ground point left of the
+## pedestal) and where it comes from (the serpent's mouth).
 static func pop_at(w: int) -> Vector2i:
-	return machine_at(w) + Vector2i(-28, 92)
+	return machine_at(w) + Vector2i(-40, 30)
 
 
 static func chute_at(w: int) -> Vector2i:
-	return machine_at(w) + Vector2i(-6, 88)
+	return machine_at(w) + Vector2i(8, -30)
 
 
 ## Where the player stands as the armory opens (the floor's left).
@@ -218,10 +230,10 @@ static func room_bg(w: int, h: int) -> KitBuf:
 	g.rect(0, WALL_H - 4, w, 4, k)
 	KitProps.tape(g, 0, WALL_H - 8, w, 4, gd[2], k)
 	g.tint(0, WALL_H, w, 5, KitArt.SHADE)
-	KitProps.zone(g, 80, WALL_H + 58, 128, 64, 2)
-	KitProps.trace(g, [[48, WALL_H + 18], [48, WALL_H + 88], [78, WALL_H + 88]])
+	KitProps.zone(g, 80, WALL_H + 36, 128, 64, 2)
+	KitProps.trace(g, [[48, WALL_H + 18], [48, WALL_H + 66], [78, WALL_H + 66]])
 	var m := machine_at(w)
-	KitProps.trace(g, [[210, WALL_H + 90], [238, WALL_H + 90], [254, WALL_H + 74], [m.x - 4, WALL_H + 74]])
+	KitProps.trace(g, [[210, WALL_H + 68], [238, WALL_H + 68], [254, WALL_H + 52], [m.x - 4, WALL_H + 52]])
 	KitProps.drain(g, 30, h - 44)
 	# The landing mark under the hatch: four gold corners.
 	var l := land_at(w)
@@ -232,7 +244,8 @@ static func room_bg(w: int, h: int) -> KitBuf:
 	KitProps.crate(g, 10, h - 22, KitArt.c("cyan", 2))
 	KitProps.canister(g, 52, h - 17, "orange")   # M77c: 22 px right, off the mascot's ledge
 	KitProps.pipe_h(g, station_at(w).x + STATION.x + 2, w, 102, KitArt.c("cyan", 2))
-	KitProps.conduit(g, w - 10, 14, 120)
+	KitProps.pipe_h(g, 0, w, WALL_H - 22, KitArt.c("orange", 2))
+	KitProps.conduit(g, w - 10, 14, WALL_H - 26)
 	return g
 
 
@@ -293,6 +306,10 @@ static func wall(w: int, st: Dictionary) -> KitBuf:
 			brackets(g, weapon_rect(i).grow(1), Color.WHITE)
 	if near == "heal":
 		brackets(g, heal_rect().grow(1), Color.WHITE)
+	# The wiring between the wall's readouts (nothing floats: the computer feeds the bits count
+	# through a ribbon, the hearts through a fused line; the PASSIVES display plugs into its side).
+	var pa := passives_at(w)
+	links(g, w)
 	# The bits, big, and the hearts under the computer.
 	var deny := bool(st.get("deny", false))
 	var wl := WALLET
@@ -306,46 +323,185 @@ static func wall(w: int, st: Dictionary) -> KitBuf:
 	if minus > 0:
 		var ms := "-%d" % minus
 		KitArt.text(g, ms, wl.position.x + 96 - KitArt.text_width(ms), wl.position.y + 8, KitArt.c("red", 3))
+	var hbx := HEARTS_BOX
+	KitArt.panel(g, hbx.position.x, hbx.position.y, hbx.size.x, hbx.size.y, "plum")
+	g.rect(hbx.position.x + 3, hbx.position.y + 4, hbx.size.x - 6, 18, k).rect(hbx.position.x + 4, hbx.position.y + 5, hbx.size.x - 8, 16, SCREEN)
+	for yy in range(hbx.position.y + 6, hbx.position.y + 21, 2):
+		g.tint(hbx.position.x + 4, yy, hbx.size.x - 8, 1, KitArt.alpha(m[3], 0.05))
 	var have := int(st.get("hearts", 0))
 	for i in int(st.get("max", 0)):
 		if i < have:
 			g.blit(KitArt.sprite("heart"), HEARTS_AT.x + i * 12, HEARTS_AT.y + 2)
 		else:
 			g.blit(KitProps.heart_empty(), HEARTS_AT.x + i * 12 - 2, HEARTS_AT.y)
-	# The module socket and its hatch (the chip on sale floats over the well: the node draws it).
+	# The module socket, its chute and its hatch (the chip on sale floats over the well: the node
+	# draws it, with its teeth's colours on its borders).
+	var mod: Dictionary = st.get("module", {})
+	station(g, w, mod, near == "module")
+	# The PASSIVES display over the door (its lit slots are the node's: they change every frame).
+	passives_frame(g, pa.x, pa.y)
+	return g
+
+
+# --- the wall's electronics --------------------------------------------------------------------------
+
+## A bare board: dark green, an ink line, a lit top edge, a mounting hole in each corner.
+static func pcb(g: KitBuf, x: int, y: int, w: int, h: int) -> void:
+	var gn := KitArt.ramp("mint")
+	g.rect(x, y, w, h, KitArt.ink()).rect(x + 1, y + 1, w - 2, h - 2, gn[0]).rect(x + 1, y + 1, w - 2, 1, gn[1])
+	for q: Array in [[2, 2], [w - 4, 2], [2, h - 4], [w - 4, h - 4]]:
+		g.rect(x + int(q[0]), y + int(q[1]), 2, 2, KitArt.ink()).put(x + int(q[0]), y + int(q[1]), KitArt.c("gold", 2))
+
+
+## A copper trace through `list` ([[x, y], ...]), a solder pad at each end.
+static func copper(g: KitBuf, list: Array, pads := true) -> void:
+	var gd := KitArt.ramp("gold")
+	for p in KitProps._poly(list):
+		g.put(p.x, p.y, gd[2])
+	if pads:
+		for q: Array in [list[0], list[-1]]:
+			g.rect(int(q[0]) - 1, int(q[1]) - 1, 3, 3, gd[3]).put(int(q[0]), int(q[1]), KitArt.ink())
+
+
+## A resistor lying along x (9 x 3): its two legs, a bone body, three colour bands.
+static func resistor(g: KitBuf, x: int, y: int, band := "red") -> void:
+	g.rect(x, y + 1, 9, 1, KitArt.c("grey", 3))
+	g.rect(x + 1, y - 1, 7, 5, KitArt.ink()).rect(x + 2, y, 5, 3, KitArt.c("bone", 3)).rect(x + 2, y, 5, 1, KitArt.c("bone", 4))
+	g.rect(x + 3, y, 1, 3, KitArt.c(band, 2)).rect(x + 5, y, 1, 3, KitArt.c("gold", 2))
+
+
+## A capacitor seen from the wall (6 x 9): a can in `ramp`, its lit side, its grey cap.
+static func capacitor(g: KitBuf, x: int, y: int, ramp := "cyan") -> void:
+	var r := KitArt.ramp(ramp)
+	g.rect(x, y, 6, 9, KitArt.ink()).rect(x + 1, y + 1, 4, 7, r[2]).rect(x + 1, y + 1, 1, 7, r[4]).rect(x + 4, y + 1, 1, 7, r[1])
+	g.rect(x + 1, y + 1, 4, 2, KitArt.c("grey", 3)).put(x + 1, y + 1, KitArt.c("grey", 4))
+
+
+## A chip on a board (w x 8): the black package, a notch, legs along its top and bottom.
+static func ic(g: KitBuf, x: int, y: int, w: int) -> void:
+	for i in range(1, w - 1, 3):
+		g.rect(x + i, y - 1, 2, 10, KitArt.c("grey", 3))
+	g.rect(x, y + 1, w, 6, KitArt.ink()).rect(x + 1, y + 2, w - 2, 1, KitArt.c("ink", 3)).put(x + 2, y + 4, KitArt.c("grey", 2))
+
+
+## An edge connector lying along x (w x h): a steel shell, gold fingers in a dark slot.
+static func plug(g: KitBuf, x: int, y: int, w: int, h := 7) -> void:
+	var gy := KitArt.ramp("grey")
+	g.rect(x, y, w, h, KitArt.ink()).rect(x + 1, y + 1, w - 2, h - 2, gy[2]).rect(x + 1, y + 1, w - 2, 1, gy[4]).rect(x + 1, y + h - 2, w - 2, 1, gy[1])
+	g.rect(x + 2, y + 3, w - 4, h - 6, KitArt.ink())
+	for j in range(3, h - 4, 2):
+		g.rect(x + 2, y + j, w - 4, 1, KitArt.c("gold", 3)).put(x + 2, y + j, KitArt.c("gold", 4))
+
+
+## A flat ribbon cable running down from (x, y0) to y1 (w wide), a header at each end.
+static func ribbon(g: KitBuf, x: int, y0: int, y1: int, w := 14) -> void:
+	var gy := KitArt.ramp("grey")
+	g.rect(x + 1, y0, w - 2, y1 - y0, KitArt.ink())
+	for i in range(2, w - 2):
+		g.rect(x + i, y0, 1, y1 - y0, gy[3] if i % 2 == 0 else gy[1])
+	g.rect(x + 2, y0, 1, y1 - y0, KitArt.c("red", 2))
+	for y: int in [y0, y1 - 5]:
+		g.rect(x, y, w, 5, KitArt.ink()).rect(x + 1, y + 1, w - 2, 3, KitArt.c("ink", 2)).rect(x + 1, y + 1, w - 2, 1, KitArt.c("ink", 4))
+		for i in range(2, w - 2, 3):
+			g.put(x + i, y + 3, KitArt.c("gold", 3))
+
+
+## What ties the wall's readouts to the computer (drawn under them), one connector each: a
+## ribbon down to the bits count, one down to the hearts' readout, one edge connector from its
+## side into the PASSIVES display.
+static func links(g: KitBuf, w: int) -> void:
+	var c := crt_rect()
+	var foot := c.end.y + 9          # the bezel's bottom line
+	var side := c.end.x + 9          # the bezel's right line
+	var pa := passives_at(w)
+	ribbon(g, WALLET.get_center().x - 9, foot - 1, WALLET.position.y + 2, 18)
+	ribbon(g, HEARTS_BOX.get_center().x - 9, foot - 1, HEARTS_BOX.position.y + 2, 18)
+	plug(g, side - 3, pa.y + PASSIVES.y / 2 - 6, PASSIVE_GAP + 6, 12)
+
+
+## THE MODULE STATION (the random module on sale): a steel cabinet with a marquee (MODULE while one
+## is on sale), the chip's well between two colour lamps, the module's name and price, and under
+## it a ribbed chute with a window down to the hatch the bought chip drops out of. The lamps and
+## the well's two contact rows wear the chip's teeth colours (top row and lamps' upper halves: its
+## top teeth; bottom: its bottom teeth), as a chip on the floor shows them.
+## `mod`: {id, tag, title, price, can, sold, edges [top, bottom] (KitArt ramps' names)} ({}: none).
+static func station(g: KitBuf, w: int, mod: Dictionary, near: bool) -> void:
+	var k := KitArt.ink()
+	var gy := KitArt.ramp("grey")
+	var gd := KitArt.ramp("gold")
+	var m := KitArt.ramp("mint")
 	var sa := station_at(w)
 	var x := sa.x
 	var y := sa.y
-	g.rect(x, y, 92, 92, k).rect(x + 1, y + 1, 90, 90, gy[1]).rect(x + 1, y + 1, 90, 1, gy[3]).rect(x + 1, y + 1, 1, 90, gy[3]).rect(x + 1, y + 89, 90, 2, gy[0])
+	var has_mod := not mod.is_empty() and not bool(mod.get("sold", false))
+	var edges: Array = mod.get("edges", ["", ""]) if has_mod else ["", ""]
+	# The chute, behind the cabinet's foot: a ribbed duct with a window, two bolted flanges.
+	var hr := hatch_rect(w)
+	var cx := hr.position.x + 3
+	var cy := y + STATION.y - 2
+	var ch := hr.position.y - cy + 2
+	g.rect(cx, cy, 30, ch, k).rect(cx + 1, cy, 28, ch, gy[1]).rect(cx + 1, cy, 2, ch, gy[3]).rect(cx + 26, cy, 3, ch, gy[0])
+	for yy in range(cy + 5, cy + ch - 4, 9):
+		g.rect(cx - 2, yy, 34, 4, k).rect(cx - 1, yy + 1, 32, 2, gy[2]).rect(cx - 1, yy + 1, 32, 1, gy[4])
+	g.rect(cx + 8, cy + 9, 14, ch - 18, k).rect(cx + 9, cy + 10, 12, ch - 20, KitArt.c("ink", 1))
+	for i in 2:
+		KitProps.chevron(g, cx + 15, cy + 13 + i * 7, 2, gd[2] if has_mod else gd[0], 1)
+	# Either side of the chute: a vent, a pressure dial.
+	KitProps.vent(g, x + 6, cy + 10)
+	g.rect(x + 70, cy + 8, 13, 13, k).rect(x + 71, cy + 9, 11, 11, gy[3]).rect(x + 72, cy + 10, 9, 9, KitArt.c("bone", 4))
+	g.rect(x + 76, cy + 14, 1, 1, k).rect(x + 77, cy + 13, 1, 1, KitArt.c("red", 2)).rect(x + 78, cy + 12, 1, 1, KitArt.c("red", 2))
+	KitProps.cable(g, [[x + 19, cy + 14], [x + 24, cy + 14], [x + 24, cy + 26], [cx, cy + 26]])
+	KitProps.cable(g, [[x + 70, cy + 22], [x + 66, cy + 26], [cx + 30, cy + 26]], KitArt.c("orange", 2))
+	# The cabinet.
+	g.rect(x, y, 92, 92, k).rect(x + 1, y + 1, 90, 90, gy[1]).rect(x + 1, y + 1, 90, 1, gy[3]).rect(x + 1, y + 1, 1, 90, gy[3]).rect(x + 1, y + 89, 90, 2, gy[0]).rect(x + 90, y + 1, 1, 90, gy[0])
+	g.rect(x + 4, y + 18, 84, 48, gy[0]).rect(x + 5, y + 19, 82, 46, gy[2]).rect(x + 5, y + 19, 82, 1, gy[3])   # the well's raised plate
 	for q: Array in [[4, 4], [86, 4], [4, 86], [86, 86]]:
 		g.rect(x + int(q[0]), y + int(q[1]), 2, 2, k).put(x + int(q[0]), y + int(q[1]), gy[4])
-	g.rect(x + 10, y + 7, 72, 9, k).rect(x + 11, y + 8, 70, 7, KitArt.c("ink", 1))
-	for i in 10:
-		g.rect(x + 12 + i * 7, y + 9, 6, 5, KitArt.c("ink", 2))
-	well(g, x + 24, y + 22, false, 0)
-	var mod: Dictionary = st.get("module", {})
-	var has_mod := not mod.is_empty() and not bool(mod.get("sold", false))
-	for i in 3:
-		_led(g, x + 10, y + 30 + i * 10, m, has_mod and i == 0)
-		_led(g, x + 80, y + 30 + i * 10, m, false)
+	# The marquee.
+	g.rect(x + 10, y + 5, 72, 11, k).rect(x + 11, y + 6, 70, 9, KitArt.DEEP if has_mod else KitArt.c("ink", 1))
+	if has_mod:
+		var label := "MODULE"
+		KitArt.text(g, label, x + 46 - KitArt.text_width(label) / 2, y + 6, m[3], false, null, k)
+	else:
+		for i in 10:
+			g.rect(x + 12 + i * 7, y + 8, 6, 5, KitArt.c("ink", 2))
+	# The well; with a chip on sale its contact rows are the chip's teeth colours.
+	well(g, x + 24, y + 21, false, 0, false)
+	for e in 2:
+		if String(edges[e]) == "":
+			continue
+		var r: Array = KitArt.ramp(String(edges[e]))
+		for i in 5:
+			g.rect(x + 29 + i * 8, y + 22 + e * 39, 3, 3, r[3]).rect(x + 29 + i * 8, y + 22 + e * 39, 3, 1, r[4])
+	# The two colour lamps (a glass tube each side: its upper half the top teeth's colour, its
+	# lower half the bottom teeth's; dark with nothing on sale).
+	for lx: int in [x + 9, x + 75]:
+		g.rect(lx, y + 23, 8, 40, k).rect(lx + 1, y + 24, 6, 38, KitArt.c("ink", 1))
+		g.rect(lx - 1, y + 22, 10, 3, k).rect(lx, y + 23, 8, 1, gy[4]).rect(lx - 1, y + 61, 10, 3, k).rect(lx, y + 62, 8, 1, gy[2])
+		g.rect(lx - 1, y + 41, 10, 3, k).rect(lx, y + 42, 8, 1, gy[3])
+		for e in 2:
+			if String(edges[e]) == "":
+				continue
+			var r: Array = KitArt.ramp(String(edges[e]))
+			g.rect(lx + 1, y + 25 + e * 19, 6, 16, r[2]).rect(lx + 2, y + 26 + e * 19, 2, 14, r[3]).rect(lx + 2, y + 27 + e * 19, 1, 5, r[4])
 	if has_mod:
 		var tr := KitCard.tag_ramp(String(mod.get("tag", "")))
 		var title := String(mod.get("title", "")).to_upper()
-		g.rect(x + 6, y + 68, 80, 11, k).rect(x + 7, y + 69, 78, 9, tr[1]).rect(x + 7, y + 69, 78, 1, tr[3])
+		g.rect(x + 6, y + 66, 80, 13, k).rect(x + 7, y + 67, 78, 11, tr[1]).rect(x + 7, y + 67, 78, 1, tr[3])
 		KitArt.text(g, title, x + 46 - KitArt.text_width(title) / 2, y + 69, Color.WHITE, false, null, k)
-		pill(g, x + 24, y + 80, 44, int(mod.get("price", 0)), bool(mod.get("can", false)))
+		pill(g, x + 24, y + 78, 44, int(mod.get("price", 0)), bool(mod.get("can", false)))
 	else:
 		g.rect(x + 20, y + 70, 52, 8, k)
 		for i in 8:
 			g.rect(x + 22 + i * 6, y + 72, 4, 4, KitArt.c("ink", 2))
-	var hx := hatch_rect(w).position.x
-	var hy := hatch_rect(w).position.y
+	# The hatch.
+	var hx := hr.position.x
+	var hy := hr.position.y
 	g.rect(hx, hy, 36, 30, k).rect(hx + 1, hy + 1, 34, 28, gy[2]).rect(hx + 1, hy + 1, 34, 1, gy[4]).rect(hx + 4, hy + 5, 28, 21, k).rect(hx + 5, hy + 6, 26, 19, KitArt.c("ink", 1))
 	for i in 3:
-		KitProps.chevron(g, hx + 17, hy + 10 + i * 6, 2, KitArt.c("gold", 1), 1)
-	if near == "module" and has_mod:
+		KitProps.chevron(g, hx + 17, hy + 10 + i * 6, 2, gd[1], 1)
+	if near and has_mod:
 		brackets(g, Rect2i(x - 1, y - 1, 94, 94), Color.WHITE)
-	return g
 
 
 ## M74e: the exit door with its sign, in a buffer of deploy_rect's size (the frame at (6,
@@ -403,150 +559,152 @@ static func exit_door(o: Dictionary) -> KitBuf:
 
 
 ## A chip socket (44 x 44). `lit`: a drop target (mint, dashed, two arrows; `k` the blink).
-static func well(g: KitBuf, wx: int, wy: int, lit: bool, k: int) -> void:
+static func well(g: KitBuf, wx: int, wy: int, lit: bool, k: int, pins := true) -> void:
 	var gd := KitArt.ramp("gold")
 	var m := KitArt.ramp("mint")
 	g.rect(wx, wy, 44, 44, KitArt.ink()).rect(wx + 2, wy + 2, 40, 40, m[0] if lit else KitArt.c("ink", 1))
-	g.rect(wx + 2, wy + 2, 40, 2, KitArt.c("ink", 0)).rect(wx + 2, wy + 2, 2, 40, KitArt.c("ink", 0))
+	g.rect(wx + 2, wy + 2, 40, 2, KitArt.c("ink", 0))   # the top's shade only: the sides stay even
 	for i in 5:
 		g.rect(wx + 5 + i * 8, wy + 1, 3, 3, gd[2]).rect(wx + 5 + i * 8, wy + 40, 3, 3, gd[2]).rect(wx + 5 + i * 8, wy + 40, 3, 1, gd[4])
-	g.rect(wx + 9, wy + 34, 26, 5, KitArt.ink())
-	for i in 5:
-		g.rect(wx + 11 + i * 5, wy + 35, 3, 3, Color.WHITE if lit and (k + i) % 5 == 0 else gd[3]).put(wx + 11 + i * 5, wy + 35, gd[4])
+	if pins:
+		g.rect(wx + 9, wy + 34, 26, 5, KitArt.ink())
+		for i in 5:
+			g.rect(wx + 11 + i * 5, wy + 35, 3, 3, Color.WHITE if lit and (k + i) % 5 == 0 else gd[3]).put(wx + 11 + i * 5, wy + 35, gd[4])
 	if lit:
+		var oy := wy + (0 if pins else 3)   # no pin row under it: the mark sits in the well's middle
 		for i in range(0, 24, 4):
-			g.rect(wx + 10 + i, wy + 5, 2, 1, m[3]).rect(wx + 10 + i, wy + 32, 2, 1, m[3])
+			g.rect(wx + 10 + i, oy + 5, 2, 1, m[3]).rect(wx + 10 + i, oy + 32, 2, 1, m[3])
 		for i in range(0, 28, 4):
-			g.rect(wx + 9, wy + 5 + i, 1, 2, m[3]).rect(wx + 34, wy + 5 + i, 1, 2, m[3])
+			g.rect(wx + 9, oy + 5 + i, 1, 2, m[3]).rect(wx + 34, oy + 5 + i, 1, 2, m[3])
 		var dy := 0 if k % 4 < 2 else 2
-		KitProps.chevron(g, wx + 22, wy + 14 + dy, 2, m[4], 2)
-		KitProps.chevron(g, wx + 22, wy + 22 + dy, 2, m[2], 2)
+		KitProps.chevron(g, wx + 22, oy + 14 + dy, 2, m[4], 2)
+		KitProps.chevron(g, wx + 22, oy + 22 + dy, 2, m[2], 2)
 
 
-## THE UPGRADE MACHINE, in a buffer MACHINE + MACHINE_PAD * (1, 1) on the top-left (its chute
-## sticks out left, its mark out of its top). `o` (plain values): mode "idle" | "target" (a chip
-## is being dragged) | "loaded" (a chip waits: CONFIRM is lit) | "flash" (it upgrades) | "done"
-## (it just popped out); title (the chip's module), from (its state) and from_name / to_name (the
-## state's names), progress (0..1, the flash),
-## can_pick (the bits for CONFIRM), can_random (a random upgrade can be bought now), k (8 fps).
-## No widget preview: the screen shows the chip's name and its state going up.
-static func machine(o: Dictionary) -> KitBuf:
-	var g := KitBuf.new(MACHINE.x + MACHINE_PAD.x, MACHINE.y + MACHINE_PAD.y + 4)
-	var mx := MACHINE_PAD.x
-	var my := MACHINE_PAD.y
+## THE SERPENT'S PEDESTAL: a compact low dark server standing on the floor (MACHINE big, plus its
+## 3 px contact shadow under it). A top face PED_TOP deep (the nest rests on it; KitSerpent draws
+## the creature and the plugs in its two front ports), then the front: an upper unit with three
+## status lights, vent slats and the ports, a lower unit with four drive bays, a skirt with feet.
+## `o` (plain values): mode "idle" | "target" | "loaded" | "flash" | "done" (the Rewire overlay's
+## state: the lights follow it), k (8 fps; -1: still).
+static func pedestal(o: Dictionary) -> KitBuf:
+	var w := MACHINE.x
+	var h := MACHINE.y
+	var g := KitBuf.new(w, h + 3)
 	var k := KitArt.ink()
 	var gy := KitArt.ramp("grey")
-	var gd := KitArt.ramp("gold")
 	var m := KitArt.ramp("mint")
-	var lime := KitArt.ramp("lime")
 	var mode := String(o.get("mode", "idle"))
-	var tick := int(o.get("k", 0))
-	var loaded := mode == "loaded"
+	var tick := int(o.get("k", -1))
+	g.tint(2, h, w - 2, 3, KitArt.SHADE)
+	g.rect(1, 0, w - 2, h, k).rect(0, 1, w, h - 2, k)
+	# The top face: a steel slab, a lit lip where it meets the front.
+	g.rect(1, 1, w - 2, PED_TOP - 1, gy[1]).rect(1, 1, w - 2, 1, gy[2]).rect(1, 1, 1, PED_TOP - 1, gy[2]).rect(w - 2, 1, 1, PED_TOP - 1, gy[0])
+	g.rect(1, PED_TOP, w - 2, 1, gy[3]).put(1, PED_TOP, gy[4])
+	# The front: dark, two units.
+	var fy := PED_TOP + 1
+	g.rect(1, fy, w - 2, h - fy - 1, gy[0]).rect(1, fy, 1, h - fy - 1, gy[1]).rect(w - 2, fy, 1, h - fy - 1, KitArt.c("ink", 1))
+	g.rect(1, fy + 10, w - 2, 1, k)
+	# The upper unit: three lights, the vents; its two ports are under the serpent's plugs
+	# (KitSerpent.body), a spare one between them.
 	var busy := mode == "flash"
-	var done := mode == "done"
-	g.tint(mx + 4, my + 108, 150, 4, KitArt.SHADE)
-	g.rect(mx + 1, my, 152, 108, k).rect(mx, my + 1, 154, 106, k)
-	g.rect(mx + 1, my + 1, 152, 106, gy[1]).rect(mx + 1, my + 1, 152, 1, gy[3]).rect(mx + 1, my + 1, 1, 106, gy[3]).rect(mx + 152, my + 1, 1, 106, gy[0])
-	g.rect(mx + 1, my + 100, 152, 1, k).rect(mx + 1, my + 101, 152, 6, gy[0])
-	for i in 19:
-		g.rect(mx + 4 + i * 8, my + 103, 4, 2, gd[2])
-	# The upgrade mark on top: three chevrons pointing up.
-	g.rect(mx + 58, my - 8, 38, 9, k).rect(mx + 59, my - 7, 36, 8, gy[2]).rect(mx + 59, my - 7, 36, 1, gy[4]).rect(mx + 62, my - 5, 30, 5, k)
+	var cols: Array = [m, KitArt.ramp("gold"), KitArt.ramp("red")]
 	for i in 3:
-		KitProps.chevron(g, mx + 68 + i * 9, my - 3, 0, Color.WHITE if mode != "idle" and (tick + i) % 3 == 0 else gd[3], 1)
-	# The output chute on its left side.
-	g.rect(mx - 9, my + 76, 10, 24, k).rect(mx - 8, my + 77, 9, 22, gy[2]).rect(mx - 8, my + 77, 9, 1, gy[4]).rect(mx - 6, my + 81, 6, 15, k)
-	for i in 2:
-		KitProps.chevron(g, mx - 3, my + 85 + i * 6, 3, gd[4] if done and (tick + i) % 2 else gd[1], 1)
-	# The screen.
-	var sx := mx + 3
-	var sy := my + 4
-	g.rect(sx, sy, 148, 50, k).rect(sx + 1, sy + 1, 146, 48, SCREEN).rect(sx + 1, sy + 1, 146, 1, m[0])
-	var title := String(o.get("title", "")).to_upper()
-	var from := int(o.get("from", 0))
-	if loaded or busy or done:
-		KitArt.text(g, title, sx + 74 - KitArt.text_width(title) / 2, sy + 6, Color.WHITE)
-		var a := String(o.get("from_name", ""))
-		var b := String(o.get("to_name", ""))
-		var line_w := KitArt.text_width(a) + 16 + KitArt.text_width(b)
-		var lx := sx + 74 - line_w / 2
-		KitArt.text(g, a, lx, sy + 19, m[2] if not done else gy[3])
-		chev2(g, lx + KitArt.text_width(a) + 3, sy + 21, gd[4] if tick % 4 < 2 else gd[2])
-		KitArt.text(g, b, lx + KitArt.text_width(a) + 16, sy + 19, gd[4] if done else m[4])
-		if busy or done:
-			# The flash's ten-cell progress strip.
-			var n := roundi(clampf(float(o.get("progress", 0.0)), 0.0, 1.0) * 10.0)
-			g.rect(sx + 38, sy + 34, 72, 9, k).rect(sx + 39, sy + 35, 70, 7, KitArt.c("ink", 1))
-			for i in 10:
-				var on := i < n
-				g.rect(sx + 40 + i * 7, sy + 36, 6, 5, m[2] if on else KitArt.c("ink", 2))
-				if on:
-					g.rect(sx + 40 + i * 7, sy + 36, 6, 1, Color.WHITE if i == n - 1 and not done else m[4])
-			if done:
-				g.grid(CHECK, {"X": m[3]}, sx + 16, sy + 22).grid(CHECK, {"X": m[3]}, sx + 124, sy + 22)
-	else:
-		# Idle: "drag a chip here", in pictures: a dashed chip, three arrows, the socket.
-		var col: Color = m[3] if mode == "target" else m[1]
-		var hx := sx + 36
-		for i in range(0, 24, 4):
-			g.rect(hx + i, sy + 11, 2, 1, col).rect(hx + i, sy + 38, 2, 1, col)
-		for i in range(0, 28, 4):
-			g.rect(hx, sy + 11 + i, 1, 2, col).rect(hx + 23, sy + 11 + i, 1, 2, col)
-		g.rect(hx + 6, sy + 17, 12, 10, col).rect(hx + 7, sy + 18, 10, 8, SCREEN)
-		for i in 4:
-			g.rect(hx + 4 + i * 5, sy + 32, 2, 3, col)
-		for i in 3:
-			KitProps.chevron(g, sx + 68 + i * 7, sy + 25, 1, m[4] if (tick >> 1) % 3 == i else col, 1)
-		g.rect(sx + 90, sy + 13, 24, 24, col).rect(sx + 92, sy + 15, 20, 20, SCREEN)
-		for i in 4:
-			g.rect(sx + 94 + i * 5, sy + 13, 2, 2, SCREEN).rect(sx + 94 + i * 5, sy + 35, 2, 2, SCREEN)
-		KitProps.chevron(g, sx + 102, sy + 24, 2, col, 1)
-	for y in range(sy + 1 + tick % 2, sy + 49, 2):
-		g.tint(sx + 1, y, 146, 1, KitArt.alpha(m[3], 0.05))
-	# The socket (the chip in it is the node's: it moves).
-	var wx := mx + 5
-	var wy := my + 55
-	well(g, wx, wy, mode == "target", tick)
-	if mode == "target":
-		brackets(g, Rect2i(wx - 2, wy - 2, 48, 48), Color.WHITE if tick % 4 < 2 else m[3])
-	# The state pips before -> after, the price, CONFIRM.
-	var px := mx + 53
-	g.rect(px, wy, 60, 9, k).rect(px + 1, wy + 1, 58, 7, KitArt.c("ink", 1))
-	if loaded or busy or done:
-		g.blit(KitCard.state_pips(from + (1 if done else 0), done and tick % 2 == 0), px + 4, wy + 3)
-		if not done:
-			chev2(g, px + 23, wy + 2, gd[4] if tick % 4 < 2 else gd[2])
-			g.blit(KitCard.state_pips(from + 1), px + 40, wy + 3)
-	else:
-		for i in 3:
-			g.rect(px + 6 + i * 4, wy + 3, 3, 3, KitArt.c("ink", 2)).rect(px + 39 + i * 4, wy + 3, 3, 3, KitArt.c("ink", 2))
-	pill(g, px, wy + 11, 60, int(o.get("pick_price", 250)), not loaded or bool(o.get("can_pick", false)), loaded)
-	var by := wy + 25
-	var hot := loaded and tick % 4 < 2
-	g.rect(px + 1, by, 58, 19, k).rect(px, by + 1, 60, 17, k)
-	g.rect(px + 1, by + 1, 58, 17, (lime[3] if hot else lime[2]) if loaded else gy[2])
-	g.rect(px + 1, by + 1, 58, 1, lime[4] if loaded else gy[3]).rect(px + 1, by + 16, 58, 2, lime[1] if loaded else gy[1])
-	g.grid(CHECK, {"X": k if loaded else gy[1]}, px + 4, by + 6)
-	KitArt.text(g, "CONFIRM", px + 14, by + 5, k if loaded else gy[1])
-	if bool(o.get("near_pick", false)):
-		brackets(g, Rect2i(px - 2, wy - 2, 64, 48), Color.WHITE)
-	# RANDOM: the dice, 100 bits.
-	var rx := mx + 116
-	var ry := wy
-	g.rect(rx + 1, ry, 34, 44, k).rect(rx, ry + 1, 36, 42, k)
-	g.rect(rx + 1, ry + 1, 34, 42, gd[2]).rect(rx + 1, ry + 1, 34, 1, gd[4]).rect(rx + 1, ry + 1, 1, 42, gd[3]).rect(rx + 1, ry + 41, 34, 2, gd[1])
-	g.rect(rx + 3, ry + 3, 30, 24, k).rect(rx + 4, ry + 4, 28, 22, KitArt.c("ink", 1))
-	dice(g, rx + 12, ry + 9 + (0 if loaded or busy or done else (tick >> 2) % 2))
-	var n2 := 0
-	for q: Array in [[6, 8], [27, 10], [7, 20], [28, 21]]:
-		g.rect(rx + int(q[0]), ry + int(q[1]), 1, 2, gd[4] if (tick + n2) % 4 < 2 else gy[2])
-		n2 += 1
-	pill(g, rx + 2, ry + 29, 32, int(o.get("random_price", 100)), bool(o.get("can_random", false)))
-	if bool(o.get("near_random", false)):
-		brackets(g, Rect2i(rx - 2, ry - 2, 40, 48), Color.WHITE)
-	for q: Array in [[2, 2], [150, 2]]:
-		g.rect(mx + int(q[0]), my + int(q[1]), 2, 2, k).put(mx + int(q[0]), my + int(q[1]), gy[4])
+		var on := (i == 0) or (i == 1 and mode != "idle") or (i == 2 and busy)
+		if busy and tick >= 0:
+			on = (tick + i) % 2 == 0
+		elif i == 0 and tick >= 0 and mode == "idle":
+			on = (tick >> 2) % 4 != 0
+		var r: Array = cols[i]
+		g.rect(4 + i * 5, fy + 2, 4, 4, k).rect(5 + i * 5, fy + 3, 2, 2, r[3] if on else r[0])
+		if on:
+			g.put(5 + i * 5, fy + 3, r[4])
+	for i in 5:
+		g.rect(26 + i * 4, fy + 2, 2, 6, k).put(26 + i * 4, fy + 2, KitArt.c("ink", 2))
+	g.rect(50, fy + 3, 7, 5, k).rect(51, fy + 4, 5, 3, KitArt.c("ink", 2)).rect(52, fy + 5, 3, 1, KitArt.c("gold", 1))
+	# The lower unit: four drive bays, a light on each.
+	for i in 4:
+		var x := 4 + i * 17
+		g.rect(x, fy + 12, 15, 5, k).rect(x + 1, fy + 13, 13, 3, KitArt.c("ink", 2)).rect(x + 1, fy + 13, 13, 1, KitArt.c("ink", 3))
+		g.put(x + 12, fy + 15, m[3] if tick < 0 or (tick + i * 3) % 8 < 6 else m[1])
+	# The skirt and its feet.
+	g.rect(1, h - 3, w - 2, 1, k).rect(1, h - 2, w - 2, 1, gy[0])
+	g.rect(3, h - 1, 6, 1, k).rect(w - 9, h - 1, 6, 1, k)
 	return g
+
+
+# --- the PASSIVES display over the exit door -------------------------------------------------------
+
+const PASSIVES := Vector2i(92, 43)   ## the display's frame
+const PASSIVE_SLOTS := 4
+const PASSIVE_SLOT := 20             ## a slot's side: a buff glyph (KitRoute.GLYPH) at 2x and a 2 px seat round it
+const PASSIVE_ZOOM := 2
+const PASSIVE_GAP := 6             ## between the computer's bezel and the display: one edge connector bridges it
+
+
+## The display's top-left on the wall: right against the computer (PASSIVE_GAP from its bezel, two
+## edge connectors across the gap), over the exit door, its top the module socket's.
+static func passives_at(w: int) -> Vector2i:
+	return Vector2i(crt_rect().end.x + 9 + PASSIVE_GAP, station_at(w).y)
+
+
+## Slot `i`'s top-left, art px of the room.
+static func passive_slot_at(w: int, i: int) -> Vector2i:
+	return passives_at(w) + Vector2i(3 + i * (PASSIVE_SLOT + 2), 19)
+
+
+## The display's frame, drawn into the wall at (x, y): the computer's steel (ink line, the bevel,
+## corner rivets), a dark header plate reading PASSIVES, four recessed slots with dim brackets.
+static func passives_frame(g: KitBuf, x: int, y: int) -> void:
+	var k := KitArt.ink()
+	var gy := KitArt.ramp("grey")
+	var w := PASSIVES.x
+	var h := PASSIVES.y
+	g.rect(x, y, w, h, k).rect(x + 1, y + 1, w - 2, h - 2, gy[1])
+	g.rect(x + 1, y + 1, w - 2, 1, gy[3]).rect(x + 1, y + 1, 1, h - 2, gy[3])
+	g.rect(x + 1, y + h - 3, w - 2, 2, gy[0]).rect(x + w - 2, y + 1, 1, h - 2, gy[0])
+	for q: Array in [[3, 3], [w - 5, 3], [3, 13], [w - 5, 13]]:
+		g.rect(x + int(q[0]), y + int(q[1]), 2, 2, k).put(x + int(q[0]), y + int(q[1]), gy[4])
+	# The header plate.
+	g.rect(x + 8, y + 3, w - 16, 13, k).rect(x + 9, y + 4, w - 18, 11, KitArt.c("ink", 1)).rect(x + 9, y + 4, w - 18, 1, KitArt.c("ink", 3))
+	var label := "PASSIVES"
+	KitArt.text(g, label, x + (w - KitArt.text_width(label)) / 2, y + 6, KitArt.c("mint", 3), false, null, k)
+	for i in PASSIVE_SLOTS:
+		g.blit(passive_slot([], [], []), x + 3 + i * (PASSIVE_SLOT + 2), y + 19)
+
+
+## One slot of the display (PASSIVE_SLOT square): a dark screen in a 1 px ink line with corner
+## brackets. `rows` empty: an empty slot, dim brackets. Else the buff bar's chip, larger: its
+## glyph (`rows`, KitRoute.GLYPHS) at PASSIVE_ZOOM in `tones`, the brackets in its rim's colour,
+## a timed buff's time left (`frac` >= 0) as a 2 px bar along the foot, its seams' count (`n` >=
+## 2) as the bar's badge in the corner. `white`: it just docked.
+static func passive_slot(rows: Array, tones: Array, rim: Array, frac := -1.0, white := false, n := 1) -> KitBuf:
+	var s := PASSIVE_SLOT
+	var z := PASSIVE_ZOOM
+	var g := KitBuf.new(s, s)
+	var k := KitArt.ink()
+	g.rect(1, 0, s - 2, s, k).rect(0, 1, s, s - 2, k)
+	g.rect(1, 1, s - 2, s - 2, KitArt.SLOT_DARK)
+	var br: Color = KitArt.c("grey", 1) if rows.is_empty() else rim[3]
+	for q: Array in [[1, 1, 1, 1], [s - 2, 1, -1, 1], [1, s - 2, 1, -1], [s - 2, s - 2, -1, -1]]:
+		for d in 3:
+			g.put(int(q[0]) + d * int(q[2]), int(q[1]), br).put(int(q[0]), int(q[1]) + d * int(q[3]), br)
+	if rows.is_empty():
+		return g
+	var timed := frac >= 0.0
+	var at := KitRoute.glyph_origin(rows, KitRoute.GLYPH - 1 if timed else KitRoute.GLYPH)
+	var map := {"#": tones[3], "+": tones[4], "-": tones[2]}
+	for j in mini(rows.size(), KitRoute.GLYPH):
+		var line := String(rows[j])
+		for i in mini(line.length(), KitRoute.GLYPH):
+			if map.has(line[i]):
+				g.rect(2 + (at.x + i) * z, 2 + (at.y + j) * z, z, z, map[line[i]])
+	if timed:
+		g.rect(2, s - 4, s - 4, 2, k)
+		g.rect(2, s - 4, clampi(ceili(frac * (s - 4)), 0, s - 4), 2, rim[4])
+	if n >= 2:
+		g.blit(KitRoute.count_badge(n), s - 10, s - 8)
+	return g.flashed() if white else g
 
 
 ## Two clamps either side of the socket's chip (the node draws them over the chip).

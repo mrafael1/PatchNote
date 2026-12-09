@@ -30,6 +30,22 @@ extends Node2D
 ##   walks up into its passage and goes, like a room's exit (E there and a click on it from
 ##   anywhere still work). A chip still on the floor: the first walk-in stops, the door blinks
 ##   red and the mascot warns; stepping out and in again within ASK_MS goes.
+## - The upgrade machine is gone (owner 2026-12-08: two testers in four read its dice, fewer its
+##   socket). In its corner the cable serpent (KitSerpent) nests on a low server pedestal
+##   (KitTerm.pedestal); a child node draws it over the player (_draw_serpent). E by it (or a click
+##   on it, in reach) opens the REWIRE overlay (KitRewire) on the right of the room: the player
+##   stands still, the tower's rack stays live for the drag, the wall's bits count stays in view.
+##   UPGRADE MODULE: TARGETED (drag a chip from its bay into the socket, then CONFIRM:
+##   Tuning.card_term_up_pick_price) or RANDOM (the dice, ROLL: Tuning.card_term_up_random_price).
+##   The chip, one state up, goes straight back into its bay while the overlay is open (shut
+##   meanwhile: it lands on the floor by the pedestal, as the machine's did).
+##   LINK BOOST: three cards, each a link colour (CardCombos.LINKS) whose boost goes up by
+##   Tuning.card_term_link_step for Tuning.card_term_link_price, as often as the bits last (the
+##   late-game sink); a bought card is replaced by one of the colours not on show. The three are
+##   dealt at the first opening (three draws on the armory's rng), a replacement is one more draw.
+##   E, Esc or LEAVE shuts it; a chip left in the socket goes back unpaid.
+## - The HUD's buff bar is hidden in here: its chips show on the wall's PASSIVES display over the
+##   door, at twice their size (_draw_passives).
 ## Reusable per stage: open() reads the run as it is.
 
 signal deployed
@@ -48,6 +64,11 @@ const FLASH := 0.9           ## the flash in the socket
 const PLAIN_FLASH := 0.3     ## ... under reduce_flashing
 const DONE := 0.9            ## the machine's screen shows the result this long
 const ASK_MS := 3000         ## DEPLOY with a chip on the floor: a second press within this goes
+const PASSIVE_PAGE_MS := 3000   ## the PASSIVES display turns its page this often (more than four buffs)
+const LINK_CARDS := 3        ## the Rewire overlay's LINK BOOST cards
+const LINE_MS := 2600        ## the serpent's answer to a buy stays this long, then it prompts again
+const VEIL := 0.62           ## the room's dimming under the overlay
+const HELLO := "SSS... PLUG A CHIP IN: I TAKE IT ONE TIER UP. OR LET THE DICE PICK ONE. OR TIGHTEN A LINK."
 
 var game: CardGame
 var is_open := false
@@ -81,6 +102,19 @@ var _wall_tex: Texture2D
 var _wall_key := ""
 var _opened := 0
 var _in_door := false        ## M74e: the player stood in the door's passage at the last frame
+var mouse := Vector2.INF     ## the pointer, art px of the room (the game writes it; INF: none)
+var _serpent: Node2D         ## the cable serpent's layer (over the player)
+var _passive_n := 0          ## the buff chips at the last frame (one more: the newest flashes)
+var _passive_at := -100000
+var rewire := false          ## the serpent's Rewire overlay is open
+var link_offers: Array[String] = []   ## its LINK BOOST cards (CardCombos.LINKS tags; [] until its first opening)
+var link_hot := -1           ## the card under the pointer (-1 none)
+var _leave_hot := false
+var _rng: RandomNumberGenerator
+var _line := ""              ## the serpent's last answer
+var _line_at := -100000
+var _locks := {}             ## the player's locks as they were before the overlay
+var _fly_top := false        ## the spent bits fly over the overlay (else on the room's floor)
 
 
 func _ready() -> void:
@@ -89,6 +123,12 @@ func _ready() -> void:
 	z_index = -9
 	scale = Vector2(CardGame.WORLD_PX, CardGame.WORLD_PX)
 	visible = false
+	_serpent = Node2D.new()
+	_serpent.name = "Serpent"
+	_serpent.z_as_relative = false
+	_serpent.z_index = 1
+	_serpent.draw.connect(_draw_serpent)
+	add_child(_serpent)
 
 
 func _now() -> int:
@@ -99,6 +139,11 @@ func _now() -> int:
 func open(p_game: CardGame, rng: RandomNumberGenerator, p_stage_no := 1) -> void:
 	game = p_game
 	stage_no = p_stage_no
+	_rng = rng
+	rewire = false
+	link_offers = []
+	link_hot = -1
+	_line = ""
 	var roll := rng.randi_range(0, 9999)
 	var cands: Array[String] = []
 	for id in CardModules.ids():
@@ -133,6 +178,7 @@ func open(p_game: CardGame, rng: RandomNumberGenerator, p_stage_no := 1) -> void
 
 
 func close() -> void:
+	close_rewire()
 	cancel()
 	if not flashing.is_empty():
 		finish_flash()
@@ -151,7 +197,7 @@ func floor_world() -> Rect2:
 	return Rect2(Vector2(0, KitTerm.WALL_H) * CardGame.WORLD_PX, Vector2(size.x, size.y - KitTerm.WALL_H) * CardGame.WORLD_PX)
 
 
-## The machine's body in world px (no chip lands on it).
+## The pedestal's body in world px (no chip lands on it).
 func machine_world() -> Rect2:
 	var r := Rect2(KitTerm.machine_rect(size.x))
 	return Rect2(r.position * CardGame.WORLD_PX, r.size * CardGame.WORLD_PX)
@@ -183,7 +229,7 @@ func _build_walls() -> void:
 	for r: Rect2 in [Rect2(-16, -16, gap.position.x + 16, wall_h + 16), Rect2(gap.end.x, -16, w + 16 - gap.end.x, wall_h + 16),
 			Rect2(gap.position.x, -16, gap.size.x, wall_h - KitTerm.DOOR_IN + 16),
 			Rect2(-16, 0, 16, h), Rect2(w, 0, 16, h), Rect2(0, h - 8, w, 24),
-			Rect2(m.position.x, m.position.y + 2, m.size.x, m.size.y - 10)]:
+			Rect2(m.position.x, m.position.y + 2, m.size.x, m.size.y - 8)]:
 		var body := StaticBody2D.new()
 		body.collision_layer = Tuning.LAYER_WORLD
 		body.collision_mask = 0
@@ -227,11 +273,17 @@ func module_state() -> Dictionary:
 	if module_id == "":
 		return {}
 	return {"id": module_id, "tag": CardModules.tag_of(module_id), "title": CardModules.title_of(module_id),
-		"price": Tuning.card_term_module_price, "can": not module_sold and game.bits >= Tuning.card_term_module_price, "sold": module_sold}
+		"price": Tuning.card_term_module_price, "can": not module_sold and game.bits >= Tuning.card_term_module_price, "sold": module_sold,
+		"edges": CardCombos.edge_colours(module_id)}
 
 
-## Items in all: the rows, the module, DEPLOY.
+## Items in all: the rows, the module, DEPLOY, the serpent.
 func count() -> int:
+	return rows().size() + 3
+
+
+## The serpent on its pedestal: E or a click there opens the Rewire overlay.
+func serpent_index() -> int:
 	return rows().size() + 2
 
 
@@ -264,6 +316,8 @@ func item_rect(i: int) -> Rect2:
 		return Rect2(KitTerm.confirm_rect(size.x)).merge(Rect2(KitTerm.socket_rect(size.x)))
 	if i == module_index():
 		return Rect2(KitTerm.module_rect(size.x))
+	if i == serpent_index():
+		return Rect2(KitTerm.serpent_rect(size.x))
 	return Rect2(KitTerm.deploy_rect(size.x))
 
 
@@ -273,8 +327,9 @@ func reach_of(i: int) -> float:
 		return INF
 	var p := game.player.global_position / CardGame.WORLD_PX
 	if i == random_index() or i == pick_index():
-		var m := Rect2(KitTerm.machine_rect(size.x))
-		var d := Vector2(maxf(maxf(m.position.x - p.x, 0.0), p.x - m.end.x), maxf(maxf(m.position.y - p.y, 0.0), p.y - m.end.y)).length()
+		return 0.0 if rewire else INF   # the overlay's: no walking to them
+	if i == serpent_index():
+		var d := _machine_dist()
 		return d if d <= MACHINE_REACH else INF
 	if p.y > KitTerm.WALL_H + REACH:
 		return INF
@@ -284,12 +339,13 @@ func reach_of(i: int) -> float:
 	return absf(p.x - r.get_center().x)
 
 
-## The item the player stands at (-1 none). By the machine: CONFIRM while a chip waits in the
-## socket, else the dice on its right half and the socket on its left.
+## The item the player stands at (-1 none): a thing on the wall, or the serpent (the overlay open:
+## the serpent, whatever else is near).
 func near_item() -> int:
 	if not is_open or game == null or not is_instance_valid(game.player):
 		return -1
-	var p := game.player.global_position / CardGame.WORLD_PX
+	if rewire:
+		return serpent_index()
 	var best := -1
 	var best_d := INF
 	for i in count():
@@ -299,36 +355,172 @@ func near_item() -> int:
 		if d < best_d:
 			best_d = d
 			best = i
-	# Under the wall the wall's things come first; the machine when the player is beside it.
-	if best >= 0 and p.y < KitTerm.machine_at(size.x).y:
-		return best
-	if reach_of(pick_index()) < INF:
-		if loaded.is_empty() and flashing.is_empty() and p.x >= KitTerm.machine_at(size.x).x + 100:
-			return random_index()
-		return pick_index()
 	return best
 
 
-## E: buys what the player stands at. False when nothing is in reach or it cannot be bought.
+## E: buys what the player stands at; by the serpent it opens the Rewire overlay, and shuts it
+## again. False when nothing is in reach or it cannot be bought.
 func interact() -> bool:
+	if rewire:
+		close_rewire()
+		return true
 	var i := near_item()
 	if i < 0:
-		return false
-	if i == pick_index() and loaded.is_empty() and flashing.is_empty():
-		game.perch.say("DRAG A CHIP INTO THE SOCKET.")
 		return false
 	return buy(i)
 
 
 ## A click at `p` (art px of the room): buys the thing under it if the player is in its reach.
-## M74d: DEPLOY takes a click from anywhere in the room (it sells nothing).
+## M74d: DEPLOY takes a click from anywhere in the room (it sells nothing). The overlay open: the
+## click is the overlay's (the room under it takes none).
 func click(p: Vector2) -> bool:
+	if rewire:
+		return _click_rewire(p)
 	for i in count():
+		if i == random_index() or i == pick_index():
+			continue
 		if item_rect(i).has_point(p):
 			if reach_of(i) == INF and i != deploy_index():
 				return false
 			return buy(i)
 	return false
+
+
+func _click_rewire(p: Vector2) -> bool:
+	var w := size.x
+	if Rect2(KitRewire.leave_rect(w)).has_point(p):
+		close_rewire()
+		return true
+	if Rect2(KitRewire.confirm_rect(w)).has_point(p):
+		if loaded.is_empty():
+			if flashing.is_empty():
+				_say("DRAG A CHIP FROM YOUR RACK INTO THE SOCKET FIRST.")
+			return false
+		return buy(pick_index())
+	if Rect2(KitRewire.dice_rect(w)).has_point(p):
+		return buy(random_index())
+	for i in link_offers.size():
+		if Rect2(KitRewire.link_rect(w, i)).has_point(p):
+			return buy_link(i)
+	if Rect2(KitRewire.socket_rect(w)).has_point(p) and not loaded.is_empty():
+		return cancel()   # a click on the waiting chip gives it back
+	return false
+
+
+# --- the serpent's Rewire overlay ----------------------------------------------------------------
+
+## Opens the overlay: the player stands still (no step, no shot) until it shuts. Its three LINK
+## BOOST cards are dealt at the first opening of this armory.
+func open_rewire() -> bool:
+	if not is_open or rewire or game == null:
+		return false
+	rewire = true
+	if link_offers.is_empty():
+		var names := link_names()
+		for n in mini(LINK_CARDS, names.size()):
+			var roll := _roll()
+			link_offers.append(names.pop_at(roll % names.size()))
+	_lock(true)
+	_say(HELLO)
+	queue_redraw()
+	if top != null:
+		top.queue_redraw()
+	return true
+
+
+## Shuts the overlay: a chip in the hand or the socket goes back, unpaid; the player moves again.
+func close_rewire() -> void:
+	if not rewire:
+		return
+	cancel()
+	rewire = false
+	link_hot = -1
+	_leave_hot = false
+	_line = ""
+	_lock(false)
+	queue_redraw()
+	if top != null:
+		top.queue_redraw()
+
+
+func _roll() -> int:
+	return (_rng if _rng != null else RunState.pick_rng).randi_range(0, 9999)
+
+
+func _lock(on: bool) -> void:
+	if game == null or not is_instance_valid(game.player):
+		return
+	var p := game.player
+	if on:
+		_locks = {"move": bool(p.get(&"movement_locked")), "fire": bool(p.get(&"fire_locked"))}
+		p.set(&"movement_locked", true)
+		p.set(&"fire_locked", true)
+		p.velocity = Vector2.ZERO
+	else:
+		p.set(&"movement_locked", bool(_locks.get("move", false)))
+		p.set(&"fire_locked", bool(_locks.get("fire", false)))
+		_locks = {}
+
+
+## The serpent answers (in its box while the overlay is open; else the mascot says it).
+func _say(s: String, mood := -1) -> void:
+	if rewire:
+		_line = s
+		_line_at = _now()
+	elif game != null:
+		game.perch.say(s, mood)
+
+
+## Every link's tag (CardCombos.LINKS order).
+static func link_names() -> Array[String]:
+	var out: Array[String] = []
+	for row: Array in CardCombos.LINKS:
+		out.append(String(row[0]))
+	return out
+
+
+## LINK BOOST card `i`, as KitRewire.card and the tests read it: {tag, ramp (its colour), plus
+## ("+1%"), stat ("FIRE RATE"), now ("+15%": the link's boost per seam as it stands)}.
+func link_card(i: int) -> Dictionary:
+	if i < 0 or i >= link_offers.size():
+		return {}
+	var tag := link_offers[i]
+	var row := CardCombos.boost_row(tag)
+	var base := String(row[4])
+	var cut := base.find(" ")
+	var now := CardCombos.stacked_readout(tag, 1, float(game.card.link_extra.get(tag, 0.0)))
+	return {"tag": tag, "ramp": String(row[5]), "plus": "%s%d%%" % [base[0], roundi(Tuning.card_term_link_step * 100.0)],
+		"stat": base.substr(cut + 1), "now": now.substr(0, now.find(" "))}
+
+
+## Buys LINK BOOST card `i`: that link's boost is Tuning.card_term_link_step higher for the rest of
+## the run (every seam of its colour), and another colour's card takes its place.
+func buy_link(i: int) -> bool:
+	if not rewire or i < 0 or i >= link_offers.size():
+		return false
+	var price := Tuning.card_term_link_price
+	if game.bits < price:
+		_deny_at = Time.get_ticks_msec()
+		_say("NOT ENOUGH BITS.")
+		queue_redraw()
+		return false
+	var tag := link_offers[i]
+	game.bits -= price
+	game.card.link_extra[tag] = float(game.card.link_extra.get(tag, 0.0)) + Tuning.card_term_link_step
+	bought.append("link:%s" % tag)
+	game.buff_bar.extras = game.card.link_extra
+	game.buff_bar.refresh(tag)
+	_fly(Rect2(KitRewire.link_rect(size.x, i)).get_center(), 4)
+	_say("%s: %s NOW." % [tag, CardCombos.stacked_readout(tag, 1, float(game.card.link_extra[tag]))])
+	var rest: Array[String] = []
+	for name in link_names():
+		if not (name in link_offers):
+			rest.append(name)
+	if not rest.is_empty():
+		link_offers[i] = rest[_roll() % rest.size()]
+	_happy = true
+	queue_redraw()
+	return true
 
 
 ## Buys item `i` (or deploys). False when it cannot be bought: too dear, at the cap, sold.
@@ -339,6 +531,8 @@ func buy(i: int) -> bool:
 		return _deploy()
 	if i == module_index():
 		return _buy_module()
+	if i == serpent_index():
+		return open_rewire()
 	var list := rows()
 	if i < 0 or i >= list.size():
 		return false
@@ -346,6 +540,11 @@ func buy(i: int) -> bool:
 	if not bool(r["can"]):
 		if int(r["price"]) >= 0 and (String(r["kind"]) != "up_pick" or bool(r.get("loaded", false))):
 			_deny_at = Time.get_ticks_msec()
+		if rewire and flashing.is_empty():
+			if int(r["price"]) < 0:
+				_say("EVERY CHIP IS OVERCLOCKED. NOTHING LEFT TO REWIRE.")
+			elif game.bits < int(r["price"]):
+				_say("NOT ENOUGH BITS.")
 		queue_redraw()
 		return false
 	var price := int(r["price"])
@@ -451,13 +650,22 @@ func asking() -> bool:
 	return is_open and Time.get_ticks_msec() - _ask_at <= ASK_MS
 
 
-## The bits fly from the count to item `i`.
+## The bits fly from the count to item `i` (an upgrade's: to its button in the overlay).
 func _spend_to(i: int) -> void:
+	if i == random_index():
+		_fly(Rect2(KitRewire.dice_rect(size.x)).get_center(), 6)
+	elif i == pick_index():
+		_fly(Rect2(KitRewire.confirm_rect(size.x)).get_center(), 6)
+	else:
+		_fly(item_rect(i).get_center(), 5)
+		_fly_top = false
+
+
+func _fly(to: Vector2, n: int) -> void:
 	_fly_at = Time.get_ticks_msec()
-	_fly_n = 6 if i == random_index() or i == pick_index() else 5
-	_fly_to = item_rect(i).get_center()
-	if i == random_index() or i == pick_index():
-		_fly_to = Vector2(KitTerm.machine_at(size.x)) + Vector2(20, 2)
+	_fly_n = n
+	_fly_to = to
+	_fly_top = rewire
 
 
 func denied() -> bool:
@@ -468,11 +676,12 @@ func spending() -> bool:
 	return (Time.get_ticks_msec() - _fly_at) / 1000.0 < FLY
 
 
-# --- the upgrade machine -------------------------------------------------------------------------
+# --- the upgrade (the Rewire overlay's socket and dice) --------------------------------------------
 
-## The mouse took the chip of bay `bay` (`at`: art px of the room). Its bay shows empty.
+## The mouse took the chip of bay `bay` (`at`: art px of the room). Its bay shows empty. Only
+## while the overlay is open: there is no socket in the room.
 func drag_start(bay: int, at := Vector2.ZERO) -> bool:
-	if not is_open or not flashing.is_empty():
+	if not is_open or not rewire or not flashing.is_empty():
 		return false
 	var m := game.card.at(bay)
 	if m == null:
@@ -490,6 +699,12 @@ func drag_active() -> bool:
 
 ## The pointer moved to `at` (art px of the room).
 func pointer(at: Vector2) -> void:
+	if rewire:
+		link_hot = -1
+		for i in link_offers.size():
+			if Rect2(KitRewire.link_rect(size.x, i)).has_point(at):
+				link_hot = i
+		_leave_hot = Rect2(KitRewire.leave_rect(size.x)).has_point(at)
 	if not dragging.is_empty():
 		dragging["at"] = at
 		if top != null:
@@ -520,7 +735,7 @@ func load_bay(bay: int) -> bool:
 	if m.state >= CardModule.OVERCLOCKED:
 		game.tower.hold_bay = -1
 		_deny_at = Time.get_ticks_msec()
-		game.perch.say("IT IS OVERCLOCKED ALREADY.")
+		_say("IT IS OVERCLOCKED ALREADY.")
 		return false
 	loaded = {"bay": bay, "id": m.id, "state": m.state}
 	game.tower.hold_bay = bay
@@ -584,19 +799,31 @@ func finish_flash() -> void:
 	var f := flashing
 	flashing = {}
 	var st := mini(int(f["state"]) + 1, CardModule.OVERCLOCKED)
-	var chute := Vector2(KitTerm.chute_at(size.x))
-	game.drop_at(String(f["id"]), CardGame.TERMINAL_ROOM, st, game.free_spot(Vector2(KitTerm.pop_at(size.x)) * CardGame.WORLD_PX),
-		Vector2(game.room_at) + chute, true, int(f["bay"]))
+	var bay := int(f["bay"])
+	if rewire and bay >= 0 and bay < game.card.size() and game.card.at(bay) == null:
+		# The overlay is open: the serpent hands the chip straight back into its bay.
+		game.tower.fly_from = Vector2(game.room_at) + Vector2(KitTerm.socket_rect(size.x).position) + Vector2(10, 6)
+		game.card.slot_in(String(f["id"]), bay, st)
+		game.tower.fly_from = Vector2.ZERO
+	else:
+		var chute := Vector2(KitTerm.chute_at(size.x))
+		game.drop_at(String(f["id"]), CardGame.TERMINAL_ROOM, st, game.free_spot(Vector2(KitTerm.pop_at(size.x)) * CardGame.WORLD_PX),
+			Vector2(game.room_at) + chute, true, bay)
 	done = {"id": String(f["id"]), "state": int(f["state"]), "t0": _now()}
-	game.perch.say("%s: %s." % [CardModules.title_of(String(f["id"])).to_upper(), CardModule.STATE_NAMES[st]], KitArt.BLOB_HAPPY)
+	_say("%s IS %s NOW." % [CardModules.title_of(String(f["id"])).to_upper(), CardModule.STATE_NAMES[st]], KitArt.BLOB_HAPPY)
 	game.tower.state_flash(int(f["bay"]))
 	queue_redraw()
 
 
-## M74b: Esc gives the chip in the hand or the socket back. True when the key was used.
+## M74b: Esc gives the chip in the hand or the socket back; with none, it shuts the overlay. True
+## when the key was used.
 func key(event: InputEventKey) -> bool:
 	if event.keycode == KEY_ESCAPE or event.keycode == KEY_BACKSPACE:
-		return cancel()
+		if cancel():
+			return true
+		if rewire:
+			close_rewire()
+			return true
 	return false
 
 
@@ -617,12 +844,12 @@ func _process(_delta: float) -> void:
 	_in_door = inside
 	if not flashing.is_empty() and flash_age() >= flash_time():
 		finish_flash()
-	if not loaded.is_empty() and is_instance_valid(game.player) and _machine_dist() > _load_reach + LEAVE:
+	if not rewire and not loaded.is_empty() and is_instance_valid(game.player) and _machine_dist() > _load_reach + LEAVE:
 		cancel()   # walked away: the chip goes back
 	if not done.is_empty() and (_now() - int(done["t0"])) / 1000.0 > DONE:
 		done = {}
 	queue_redraw()
-	if top != null and (not dragging.is_empty() or spending()):
+	if top != null and (rewire or not dragging.is_empty() or spending()):
 		top.queue_redraw()
 
 
@@ -644,19 +871,15 @@ func _near_name() -> String:
 
 func _machine_state(k: int) -> Dictionary:
 	var mode := "idle"
-	var id := ""
 	var from := 0
 	if not flashing.is_empty():
 		mode = "flash"
-		id = String(flashing["id"])
 		from = int(flashing["state"])
 	elif not loaded.is_empty():
 		mode = "loaded"
-		id = String(loaded["id"])
 		from = int(loaded["state"])
 	elif not done.is_empty():
 		mode = "done"
-		id = String(done["id"])
 		from = int(done["state"])
 	elif not dragging.is_empty():
 		mode = "target"
@@ -666,8 +889,7 @@ func _machine_state(k: int) -> Dictionary:
 		progress = clampf((flash_age() - flash_time() * 0.15) / (flash_time() * 0.65), 0.0, 1.0)
 	elif mode == "done":
 		progress = 1.0
-	return {"mode": mode, "title": CardModules.title_of(id) if id != "" else "", "from": from,
-		"from_name": CardModule.STATE_NAMES[clampi(from, 0, 2)], "to_name": CardModule.STATE_NAMES[clampi(from + 1, 0, 2)],
+	return {"mode": mode, "from": from,
 		"progress": snappedf(progress, 0.1), "can_pick": bool(r[pick_index()]["can"]), "can_random": bool(r[random_index()]["can"]),
 		"pick_price": Tuning.card_term_up_pick_price, "random_price": Tuning.card_term_up_random_price,
 		"near_pick": sel == pick_index(), "near_random": sel == random_index(), "k": k % 8}
@@ -711,40 +933,137 @@ func _draw() -> void:
 	if module_id != "" and not module_sold:
 		var id := module_id
 		var chip := KitArt.tex_of("termchip|" + id, func() -> KitBuf: return KitCard.chip(id, CardModules.tag_of(id), 0).outlined(KitArt.ink()))
-		var well := Vector2(KitTerm.station_at(size.x)) + Vector2(24, 22)
+		var well := Vector2(KitTerm.station_at(size.x)) + Vector2(24, 21)
 		var bob := 0.0 if plain else float([0, 1, 2, 1][(k >> 1) % 4])
-		draw_texture(KitArt.shadow_tex(20 - int(bob) * 2, 4), well + Vector2(12 + bob, 29))
-		draw_texture(chip, well + Vector2(10, -2 - bob))
-	# The upgrade machine.
-	var ms := _machine_state(k)
-	var mtex := KitArt.tex_of("machine|" + str(ms), func() -> KitBuf: return KitTerm.machine(ms))
-	var mat := Vector2(KitTerm.machine_at(size.x) - KitTerm.MACHINE_PAD)
-	draw_texture(mtex, mat)
-	_draw_socket(plain, k)
+		draw_texture(KitArt.shadow_tex(20 - int(bob) * 2, 4), well + Vector2(12 + bob, 37))
+		draw_texture(chip, well + Vector2(10, 8 - bob))
+		# Its teeth's colours on its top and bottom borders, as a chip on the floor shows them.
+		ChipDrop.edge_pips(self, id, Rect2(well + Vector2(10, 8 - bob), chip.get_size()))
+	# The serpent's pedestal (its lights follow the overlay's state); the serpent is `_serpent`'s.
+	var ped := {"mode": String(_machine_state(k)["mode"]), "k": -1 if plain else k % 8}
+	draw_texture(KitArt.tex_of("pedestal|" + str(ped), func() -> KitBuf: return KitTerm.pedestal(ped)), Vector2(KitTerm.machine_at(size.x)))
+	_draw_passives(plain, now)
+	if _serpent != null:
+		_serpent.queue_redraw()
 	# The E key over what the player stands at.
-	if sel >= 0 and sel != deploy_index():   # M74e: the door takes no key: walk in
+	if sel >= 0 and sel != deploy_index() and not rewire:   # M74e: the door takes no key: walk in
 		var cap := KitArt.tex_of("keycap|E|%d" % int(k % 4 < 2), func() -> KitBuf: return KitCard.key_buf("E", k % 4 < 2))
 		draw_texture(cap, _cap_at(sel))
-	# The bits of a buy fly from the count to what was bought.
-	if spending() and not plain:
-		var from := Vector2(KitTerm.bits_at())
-		var bit := KitArt.tex("bit", 0)
-		for j in _fly_n:
-			var u := clampf(((now - _fly_at) / 1000.0 - j * 0.03) / (FLY - 0.12), 0.0, 1.0)
-			if u <= 0.0 or u >= 1.0:
-				continue
-			var ctl := Vector2((from.x + _fly_to.x) / 2.0, maxf(from.y, _fly_to.y) + 40.0)
-			var p := from.lerp(ctl, u).lerp(ctl.lerp(_fly_to, u), u)
-			draw_texture(bit, p.round())
+	# The bits of a buy fly from the count to what was bought (the overlay's: over it, draw_top).
+	if not _fly_top:
+		_draw_fly(self)
+
+
+func _draw_fly(node: Node2D) -> void:
+	if not spending() or SaveGame.reduce_flashing():
+		return
+	var now := Time.get_ticks_msec()
+	var from := Vector2(KitTerm.bits_at())
+	var bit := KitArt.tex("bit", 0)
+	for j in _fly_n:
+		var u := clampf(((now - _fly_at) / 1000.0 - j * 0.03) / (FLY - 0.12), 0.0, 1.0)
+		if u <= 0.0 or u >= 1.0:
+			continue
+		var ctl := Vector2((from.x + _fly_to.x) / 2.0, maxf(from.y, _fly_to.y) + 40.0)
+		var p := from.lerp(ctl, u).lerp(ctl.lerp(_fly_to, u), u)
+		node.draw_texture(bit, p.round())
+
+
+## The PASSIVES display over the door: the buff bar's chips (the HUD's bar is hidden in here), four
+## to a page, a page every PASSIVE_PAGE_MS when there are more. The newest flashes white as it
+## docks (not under reduce_flashing). The pointer on a slot shows the bar's tags under it.
+func _draw_passives(plain: bool, now: int) -> void:
+	var chips: Array = game.buff_bar.chips if game.buff_bar != null else []
+	if chips.size() > _passive_n:
+		_passive_at = now
+	_passive_n = chips.size()
+	var per := KitTerm.PASSIVE_SLOTS
+	var first := passive_page(now) * per
+	for i in range(first, mini(first + per, chips.size())):
+		var c: Dictionary = chips[i]
+		var kind := String(c["kind"])
+		var name := String(c["name"])
+		var src := String(c["src"])
+		var step := -1 if float(c["life"]) <= 0.0 else clampi(ceili(float(c["left"]) / float(c["life"]) * 8.0), 0, 8)
+		var white := not plain and i == chips.size() - 1 and now - _passive_at < BuffBar.FLASH_MS
+		var seams := int(c.get("n", 1))
+		var tex := KitArt.tex_of("passive|%s|%s|%s|%d|%d|%d" % [kind, name, src, step, int(white), seams], func() -> KitBuf:
+			var tones: Array = KitArt.ramp("bone") if kind == "secret" or src == "" else KitStates.ramp(src, CardModules.tag_of(src))
+			return KitTerm.passive_slot(BuffBar.glyph_of(kind, name), tones, BuffBar.rim_of(kind, src), step / 8.0 if step >= 0 else -1.0, white, seams))
+		var at := Vector2(KitTerm.passive_slot_at(size.x, i - first))
+		draw_texture(tex, at)
+		if Rect2(at, Vector2(KitTerm.PASSIVE_SLOT, KitTerm.PASSIVE_SLOT)).has_point(mouse):
+			var lines: Array = [[name, BuffBar.rim_of(kind, src)[3]]]
+			if String(c["readout"]) != "":
+				lines.append([String(c["readout"]), KitArt.c("bone", 4)])
+			for j in lines.size():
+				var text := String(lines[j][0])
+				var tc: Color = lines[j][1]
+				draw_texture(KitArt.tex_of("buff_tag|%s|%s" % [text, tc.to_html()], func() -> KitBuf: return KitSlots.tag(text, tc)),
+						at + Vector2(0, KitTerm.PASSIVE_SLOT + 2 + j * (KitSlots.GAP_H + 1)))
+
+
+## The page of passives on the display now (0 while they all fit).
+func passive_page(now: int) -> int:
+	var n: int = game.buff_bar.chips.size() if game != null and game.buff_bar != null else 0
+	var pages := maxi(1, ceili(float(n) / KitTerm.PASSIVE_SLOTS))
+	return (now / PASSIVE_PAGE_MS) % pages
+
+
+## Where chip `i` of the buff bar docks on the display (art px of the room; a 12 px chip's
+## top-left, centred in its slot): the combo banner's chips fly there while the armory is open.
+func passive_dock(i: int) -> Vector2:
+	var seat := (KitTerm.PASSIVE_SLOT - KitRoute.CHIP) / 2
+	return Vector2(KitTerm.passive_slot_at(size.x, i % KitTerm.PASSIVE_SLOTS)) + Vector2(seat, seat)
+
+
+## The cable serpent on the pedestal (its own node, over the player: whoever walks behind the
+## pedestal walks behind it). It breathes (1 px, 1 s up and 1 s down), its eyes pulse, its tongue
+## flicks every 3.5 s; a chip dragged or waiting: bright eyes; the upgrade's flash: they blink and
+## the tongue stays out. reduce_flashing: it holds still, eyes lit.
+func _draw_serpent() -> void:
+	if game == null or not is_open:
+		return
+	var plain := SaveGame.reduce_flashing()
+	var k := int(_now() / 125.0)
+	var f := serpent_frame(k, plain)
+	var at := Vector2(KitTerm.machine_at(size.x) + KitSerpent.ORIGIN)
+	var breath: int = f["breath"]
+	var eye: int = f["eye"]
+	var tongue: int = f["tongue"]
+	_serpent.draw_texture(KitArt.tex_of("serpent|%d" % breath, func() -> KitBuf: return KitSerpent.body(breath)), at)
+	_serpent.draw_texture(KitArt.tex_of("serpent_head|%d|%d" % [eye, tongue], func() -> KitBuf: return KitSerpent.head(eye, tongue)),
+			at + Vector2(KitSerpent.HEAD_AT) - Vector2(0, breath))
+	if sel == serpent_index() and not rewire:
+		# The player stands at it: white corner brackets round the serpent and its pedestal.
+		var r := Rect2(KitTerm.serpent_rect(size.x)).grow(2.0)
+		for q: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
+			var c := r.position + r.size * q
+			_serpent.draw_rect(Rect2(c.x - 6.0 * q.x, c.y - 2.0 * q.y, 6, 2), Color.WHITE)
+			_serpent.draw_rect(Rect2(c.x - 2.0 * q.x, c.y - 6.0 * q.y, 2, 6), Color.WHITE)
+
+
+## The serpent's frame at 8 fps tick `k`: {breath 0 / 1, eye 0..2, tongue 0..2}.
+func serpent_frame(k: int, plain: bool) -> Dictionary:
+	if plain:
+		return {"breath": 0, "eye": 1, "tongue": 0}
+	var flick := k % 28
+	var out := {"breath": (k >> 3) % 2, "eye": [0, 1, 2, 1][(k >> 1) % 4], "tongue": [1, 2, 2, 1][flick] if flick < 4 else 0}
+	if not flashing.is_empty():
+		out["eye"] = 2 if k % 2 == 0 else 0
+		out["tongue"] = 2
+	elif not loaded.is_empty() or not dragging.is_empty():
+		out["eye"] = 2
+	elif rewire and _now() - _line_at < 600:
+		out["tongue"] = 2   # it just spoke
+	return out
 
 
 ## Where the E key cap shows for item `i` (art px of the room).
 func _cap_at(i: int) -> Vector2:
 	var r := item_rect(i)
-	if i == random_index() or i == pick_index():
-		var m := Vector2(KitTerm.machine_at(size.x))
-		var x := (KitTerm.dice_rect(size.x).get_center().x if i == random_index() else KitTerm.confirm_rect(size.x).get_center().x)
-		return Vector2(x - 4, m.y - 22)
+	if i == serpent_index():
+		return Vector2(KitTerm.machine_at(size.x)) + Vector2(18, -66)
 	if i == deploy_index():
 		return Vector2(r.position.x - 11, r.position.y + 67)
 	if i == module_index():
@@ -754,7 +1073,7 @@ func _cap_at(i: int) -> Vector2:
 
 ## The chip in the machine's socket: waiting (clamps open), in the flash (clamps shut, the strip
 ## on the screen, a scan line leaving the new casing behind it, two sparks), then a white blink.
-func _draw_socket(plain: bool, k: int) -> void:
+func _draw_socket(node: Node2D, plain: bool, k: int) -> void:
 	var well := Vector2(KitTerm.socket_rect(size.x).position)
 	var seat := well + Vector2(10, 6)
 	var id := ""
@@ -772,33 +1091,39 @@ func _draw_socket(plain: bool, k: int) -> void:
 		return
 	var tag := CardModules.tag_of(id)
 	var old := KitArt.tex_of("sockchip|%s|%d" % [id, st], func() -> KitBuf: return KitCard.chip(id, tag, st).outlined(KitArt.ink()))
-	draw_texture(old, seat - Vector2(1, 1))
+	node.draw_texture(old, seat - Vector2(1, 1))
 	if mix > 0.0:
 		var st2 := mini(st + 1, 2)
 		var heat := KitCard.heat_phase(Time.get_ticks_msec(), 3) if st2 == 2 and not plain else -1
 		var nu := KitArt.tex_of("sockchip|%s|%d|%d" % [id, st2, heat], func() -> KitBuf: return KitCard.chip(id, tag, st2, heat).outlined(KitArt.ink()))
 		var hh := roundf(nu.get_height() * mix)
-		draw_texture_rect_region(nu, Rect2(seat - Vector2(1, 1), Vector2(nu.get_width(), hh)), Rect2(0, 0, nu.get_width(), hh))
+		node.draw_texture_rect_region(nu, Rect2(seat - Vector2(1, 1), Vector2(nu.get_width(), hh)), Rect2(0, 0, nu.get_width(), hh))
 		if not plain and mix < 1.0:
 			var ly := seat.y - 1 + hh
-			draw_rect(Rect2(seat.x - 4, ly - 1, 32, 1), Color.WHITE)
-			draw_rect(Rect2(seat.x - 4, ly, 32, 1), KitArt.c("mint", 3))
+			node.draw_rect(Rect2(seat.x - 4, ly - 1, 32, 1), Color.WHITE)
+			node.draw_rect(Rect2(seat.x - 4, ly, 32, 1), KitArt.c("mint", 3))
 			for s in 2:
 				var sx := seat.x - 4 + s * 31
 				var f := (k + s) % 3
-				draw_rect(Rect2(sx - f, ly - f, 1 + f * 2, 1), Color.WHITE)
-				draw_rect(Rect2(sx, ly - 1 - f, 1, 3 + f * 2), KitArt.c("gold", 4))
+				node.draw_rect(Rect2(sx - f, ly - f, 1 + f * 2, 1), Color.WHITE)
+				node.draw_rect(Rect2(sx, ly - 1 - f, 1, 3 + f * 2), KitArt.c("gold", 4))
 	if not flashing.is_empty():
-		draw_texture(KitArt.tex_of("clamps", func() -> KitBuf: return KitTerm.clamps()), well + Vector2(0, 13))
+		node.draw_texture(KitArt.tex_of("clamps", func() -> KitBuf: return KitTerm.clamps()), well + Vector2(0, 13))
 		if not plain and flash_age() > flash_time() * 0.85:
-			draw_rect(Rect2(seat - Vector2(1, 1), Vector2(24, 28)), Color(1, 1, 1, 0.6))
+			node.draw_rect(Rect2(seat - Vector2(1, 1), Vector2(24, 28)), Color(1, 1, 1, 0.6))
 
 
 ## The overlay on the machine's art layer (the game connects it; its origin is the room's
 ## top-left on the art frame): the chip under the mouse, a gold trail from its bay and a mint
 ## line toward the socket.
 func draw_top(node: Node2D) -> void:
-	if dragging.is_empty() or game == null or bool(game.tower.lift.get("shown", false)):
+	if game == null or not is_open:
+		return
+	if rewire:
+		_draw_rewire(node)
+	if _fly_top:
+		_draw_fly(node)
+	if dragging.is_empty() or bool(game.tower.lift.get("shown", false)):
 		return   # M78a: over the tower the held unit itself shows (the drag-swap)
 	var id := String(dragging["id"])
 	var st := int(dragging["state"])
@@ -818,3 +1143,90 @@ func draw_top(node: Node2D) -> void:
 	var chip := KitArt.tex_of("dragchip|%s|%d" % [id, st], func() -> KitBuf: return KitCard.chip(id, CardModules.tag_of(id), st).outlined(KitArt.ink()))
 	node.draw_rect(Rect2(at + Vector2(-8, 16), Vector2(22, 3)), KitArt.alpha(KitArt.ink(), 0.4))
 	node.draw_texture(chip, (at - Vector2(12, 14)).round())
+
+
+## What the serpent says now: its answer to the last buy for LINE_MS, else a prompt for the
+## overlay's state.
+func serpent_line() -> String:
+	if _line != "" and _now() - _line_at < LINE_MS:
+		return _line
+	if not flashing.is_empty():
+		return "HOLD STILL... REWIRING."
+	if not loaded.is_empty():
+		var st := int(loaded["state"])
+		return "%s: %s TO %s. CONFIRM?" % [CardModules.title_of(String(loaded["id"])).to_upper(), CardModule.STATE_NAMES[clampi(st, 0, 2)], CardModule.STATE_NAMES[clampi(st + 1, 0, 2)]]
+	if not dragging.is_empty():
+		return "DROP IT IN THE SOCKET."
+	return HELLO
+
+
+## The Rewire overlay (the art layer over the room; `node`'s origin is the room's top-left): the
+## room dims except the wall's bits count, then KitRewire's frame and, over it, what changes.
+func _draw_rewire(node: Node2D) -> void:
+	var plain := SaveGame.reduce_flashing()
+	var k := int(_now() / 125.0)
+	var w := size.x
+	var veil := KitArt.alpha(KitArt.ink(), VEIL)
+	# Two things stay lit: the bits count and the PASSIVES display (the panel sits under it).
+	var keeps: Array[Rect2] = [Rect2(KitTerm.passives_at(w), KitTerm.PASSIVES).grow(2.0), Rect2(KitTerm.WALLET).grow(3.0)]
+	var y0 := 0.0
+	for keep in keeps:
+		var top := maxf(keep.position.y, y0)
+		node.draw_rect(Rect2(0, y0, w, top - y0), veil)
+		node.draw_rect(Rect2(0, top, keep.position.x, keep.end.y - top), veil)
+		node.draw_rect(Rect2(keep.end.x, top, w - keep.end.x, keep.end.y - top), veil)
+		y0 = keep.end.y
+	node.draw_rect(Rect2(0, y0, w, size.y - y0), veil)
+	var at := Vector2(KitRewire.panel_at(w))
+	node.draw_texture(KitArt.tex_of("rewire_frame", func() -> KitBuf: return KitRewire.frame()), at)
+	var ms := _machine_state(k)
+	var mode := String(ms["mode"])
+	var tick := 0 if plain else k % 8
+	var from := int(ms["from"])
+	# TARGETED: the socket, the state's step, the price, CONFIRM.
+	var lit := mode == "target"
+	var lk := tick if lit else 0
+	node.draw_texture(KitArt.tex_of("rewire_socket|%d|%d" % [int(lit), lk], func() -> KitBuf: return KitRewire.socket(lit, lk)), at + Vector2(KitRewire.SOCKET.position) - Vector2(2, 2))
+	var side := {"mode": mode, "from": CardModule.STATE_NAMES[clampi(from, 0, 2)], "to": CardModule.STATE_NAMES[clampi(from + 1, 0, 2)], "from_i": from, "k": tick}
+	node.draw_texture(KitArt.tex_of("rewire_side|" + str(side), func() -> KitBuf: return KitRewire.side(side)), at + Vector2(KitRewire.SIDE.position))
+	var is_loaded := mode == "loaded"
+	var pick_price: int = ms["pick_price"]
+	var pick_ok := game.bits >= pick_price
+	node.draw_texture(KitArt.tex_of("rewire_price|%d|%d|%d" % [pick_price, int(pick_ok), int(is_loaded)], func() -> KitBuf: return KitRewire.price(KitRewire.PICK_PILL.size.x, pick_price, pick_ok, is_loaded)),
+			at + Vector2(KitRewire.PICK_PILL.position))
+	var go := is_loaded and bool(ms["can_pick"])
+	var hot := go and tick % 4 < 2
+	node.draw_texture(KitArt.tex_of("rewire_btn|CONFIRM|%d|%d" % [int(go), int(hot)], func() -> KitBuf: return KitRewire.button("CONFIRM", KitRewire.CONFIRM.size.x, go, hot, true)),
+			at + Vector2(KitRewire.CONFIRM.position))
+	# RANDOM: the dice, the price, ROLL.
+	var can_random := bool(ms["can_random"])
+	var dk := -1 if plain or mode != "idle" else tick
+	node.draw_texture(KitArt.tex_of("rewire_dice|%d|%d" % [dk, int(can_random)], func() -> KitBuf: return KitRewire.dice_win(dk, can_random)), at + Vector2(KitRewire.DICE.position))
+	var random_price: int = ms["random_price"]
+	var random_ok := game.bits >= random_price
+	node.draw_texture(KitArt.tex_of("rewire_price|%d|%d|0" % [random_price, int(random_ok)], func() -> KitBuf: return KitRewire.price(KitRewire.RANDOM_PILL.size.x, random_price, random_ok)),
+			at + Vector2(KitRewire.RANDOM_PILL.position))
+	node.draw_texture(KitArt.tex_of("rewire_btn|ROLL|%d|0" % int(can_random), func() -> KitBuf: return KitRewire.button("ROLL", KitRewire.ROLL.size.x, can_random)),
+			at + Vector2(KitRewire.ROLL.position))
+	# LINK BOOST: its price, the three cards.
+	var link_price := Tuning.card_term_link_price
+	var link_ok := game.bits >= link_price
+	node.draw_texture(KitArt.tex_of("rewire_price|%d|%d|0" % [link_price, int(link_ok)], func() -> KitBuf: return KitRewire.price(KitRewire.LINK_PILL.size.x, link_price, link_ok)),
+			at + Vector2(KitRewire.LINK_PILL.position))
+	for i in link_offers.size():
+		var c := link_card(i)
+		c["can"] = link_ok
+		c["hot"] = i == link_hot
+		node.draw_texture(KitArt.tex_of("rewire_card|" + str(c), func() -> KitBuf:
+			c["rows"] = BuffBar.glyph_of("snap", String(c["tag"]))
+			return KitRewire.card(c)), Vector2(KitRewire.link_rect(w, i).position))
+	# The serpent: its portrait, what it says, the way out.
+	var f := serpent_frame(k, plain)
+	var eye: int = f["eye"]
+	var tongue: int = f["tongue"]
+	node.draw_texture(KitArt.tex_of("rewire_face|%d|%d" % [eye, tongue], func() -> KitBuf: return KitRewire.portrait(eye, tongue)), at + Vector2(KitRewire.PORTRAIT.position) + Vector2(1, 1))
+	var line := serpent_line()
+	node.draw_texture(KitArt.tex_of("rewire_say|" + line, func() -> KitBuf: return KitRewire.speech(line)), at + Vector2(KitRewire.SPEECH.position))
+	var leave_lit := _leave_hot
+	node.draw_texture(KitArt.tex_of("rewire_leave|%d" % int(leave_lit), func() -> KitBuf: return KitRewire.leave(leave_lit)), at + Vector2(KitRewire.LEAVE.position))
+	_draw_socket(node, plain, k)

@@ -736,7 +736,9 @@ var card_mod_mag := 0.5              # big magazine: +50% rounds (gold: +100%)
 var card_mod_mag_gold := 1.0
 var card_cache_size := Vector2(48, 36)   # the data cache's body, world px (it blocks the player and shots)
 var card_term_up_random_price := 100 # ...upgrade a random slotted module
-var card_term_up_pick_price := 250   # ...upgrade a slotted module you choose
+var card_term_up_pick_price := 150   # ...upgrade a slotted module you choose (owner 2026-12-08: 250 was not worth it)
+var card_term_link_price := 50       # the serpent's LINK BOOST: one card (the late-game bit sink)
+var card_term_link_step := 0.01      # ...raises that link colour's boost by this much, per seam, for the run
 # M74d (owner playtest): the acquiring plate stays readable (presentation; real seconds).
 var card_install_hold := 1.25        # the whole plate (title and hints) holds this long before it breaks up
 var card_install_plain := 2.0        # under reduce_flashing: the plate just shows this long
