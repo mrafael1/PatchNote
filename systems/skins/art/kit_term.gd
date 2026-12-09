@@ -639,6 +639,7 @@ const PASSIVES := Vector2i(92, 45)   ## the display's frame
 const PASSIVE_SLOTS := 4
 const PASSIVE_SLOT := 20             ## a slot's width: the bar's chip with its glyph at 2x (14 px), its frame at 1x
 const PASSIVE_SLOT_H := 22           ## ...its height: the 16 x 16 seat over a 3 px foot strip
+const PASSIVE_LEVEL_H := 7           ## M98.1: the level plate under a slot ("LV4")
 const PASSIVE_ZOOM := 2
 const PASSIVE_GAP := 6             ## between the computer's bezel and the display: one edge connector bridges it
 
@@ -651,7 +652,7 @@ static func passives_at(w: int) -> Vector2i:
 
 ## Slot `i`'s top-left, art px of the room.
 static func passive_slot_at(w: int, i: int) -> Vector2i:
-	return passives_at(w) + Vector2i(3 + i * (PASSIVE_SLOT + 2), 17)
+	return passives_at(w) + Vector2i(3 + i * (PASSIVE_SLOT + 2), 12)
 
 
 ## The display's frame, drawn into the wall at (x, y): the computer's steel (ink line, the bevel,
@@ -664,14 +665,32 @@ static func passives_frame(g: KitBuf, x: int, y: int) -> void:
 	g.rect(x, y, w, h, k).rect(x + 1, y + 1, w - 2, h - 2, gy[1])
 	g.rect(x + 1, y + 1, w - 2, 1, gy[3]).rect(x + 1, y + 1, 1, h - 2, gy[3])
 	g.rect(x + 1, y + h - 3, w - 2, 2, gy[0]).rect(x + w - 2, y + 1, 1, h - 2, gy[0])
-	for q: Array in [[3, 3], [w - 5, 3], [3, 12], [w - 5, 12]]:
+	for q: Array in [[3, 5], [w - 5, 5]]:
 		g.rect(x + int(q[0]), y + int(q[1]), 2, 2, k).put(x + int(q[0]), y + int(q[1]), gy[4])
-	# The header plate.
-	g.rect(x + 8, y + 3, w - 16, 12, k).rect(x + 9, y + 4, w - 18, 10, KitArt.c("ink", 1)).rect(x + 9, y + 4, w - 18, 1, KitArt.c("ink", 3))
+	# The header plate (M98.1: lower, so a level plate fits under each slot).
+	g.rect(x + 8, y + 1, w - 16, 10, k).rect(x + 9, y + 2, w - 18, 8, KitArt.c("ink", 1))
 	var label := "PASSIVES"
-	KitArt.text(g, label, x + (w - KitArt.text_width(label)) / 2, y + 5, KitArt.c("mint", 3), false, null, k)
+	KitArt.text(g, label, x + (w - KitArt.text_width(label)) / 2, y + 2, KitArt.c("mint", 3), false, null, k)
 	for i in PASSIVE_SLOTS:
-		g.blit(passive_slot([], [], []), x + 3 + i * (PASSIVE_SLOT + 2), y + 17)
+		g.blit(passive_slot([], [], []), x + 3 + i * (PASSIVE_SLOT + 2), y + 12)
+		g.blit(passive_level(0), x + 3 + i * (PASSIVE_SLOT + 2), y + 12 + PASSIVE_SLOT_H + 1)
+
+
+## M98.1 (owner 2026-12-09): the level plate under a slot (PASSIVE_SLOT x PASSIVE_LEVEL_H): the
+## LINK BOOSTs bought for its link, "LV4" in the upgrade's gold (99 at most); `lv` 0: a dim dash.
+static func passive_level(lv: int) -> KitBuf:
+	var s := PASSIVE_SLOT
+	var g := KitBuf.new(s, PASSIVE_LEVEL_H)
+	g.rect(0, 0, s, PASSIVE_LEVEL_H, KitArt.ink()).rect(1, 1, s - 2, PASSIVE_LEVEL_H - 2, KitArt.SLOT_DARK)
+	if lv <= 0:
+		g.rect(s / 2 - 2, 3, 4, 1, KitArt.c("grey", 1))
+		return g
+	var num := str(mini(lv, 99))
+	var x := (s - (8 + num.length() * 4 - 1)) / 2
+	var gd := KitArt.c("gold", 3)
+	g.grid(["#...#.#", "#...#.#", "#...#.#", "#....#.", "###..#."], {"#": gd}, x, 1)
+	KitArt.digits(g, num, x + 8, 1, gd)
+	return g
 
 
 ## One slot of the display (PASSIVE_SLOT x PASSIVE_SLOT_H): a dark screen in a 1 px ink line.

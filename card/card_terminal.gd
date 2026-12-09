@@ -1002,7 +1002,10 @@ func _draw_passives(plain: bool, now: int) -> void:
 			return KitTerm.passive_slot(BuffBar.glyph_of(kind, name), tones, BuffBar.rim_of(kind, src), float(step) / steps if step >= 0 else -1.0, white, kind, seams, up))
 		var at := Vector2(KitTerm.passive_slot_at(size.x, i - first))
 		draw_texture(tex, at)
-		if Rect2(at, Vector2(KitTerm.PASSIVE_SLOT, KitTerm.PASSIVE_SLOT_H)).has_point(mouse):
+		var lv := BuffBar.level_of(c, game.buff_bar.extras)
+		if lv > 0:
+			draw_texture(KitArt.tex_of("passive_lv|%d" % lv, func() -> KitBuf: return KitTerm.passive_level(lv)), at + Vector2(0, KitTerm.PASSIVE_SLOT_H + 1))
+		if Rect2(at, Vector2(KitTerm.PASSIVE_SLOT, KitTerm.PASSIVE_SLOT_H + 1 + KitTerm.PASSIVE_LEVEL_H)).has_point(mouse):
 			passive_tip = {"at": at, "lines": BuffBar.tip_lines(c, game.buff_bar.extras)}
 	# The Rewire overlay open: its layer draws the tags, over its panel (which sits under the display).
 	if not rewire:
@@ -1016,10 +1019,7 @@ func _draw_passive_tip(node: CanvasItem) -> void:
 	var at: Vector2 = passive_tip["at"]
 	var lines: Array = passive_tip["lines"]
 	for j in lines.size():
-		var text := String(lines[j][0])
-		var tc: Color = lines[j][1]
-		node.draw_texture(KitArt.tex_of("buff_tag|%s|%s" % [text, tc.to_html()], func() -> KitBuf: return KitSlots.tag(text, tc)),
-				at + Vector2(0, KitTerm.PASSIVE_SLOT_H + 2 + j * (KitSlots.GAP_H + 1)))
+		node.draw_texture(BuffBar.tag_tex(lines[j]), at + Vector2(0, KitTerm.PASSIVE_SLOT_H + KitTerm.PASSIVE_LEVEL_H + 3 + j * (KitSlots.GAP_H + 1)))
 
 
 ## The page of passives on the display now (0 while they all fit).

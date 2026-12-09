@@ -186,6 +186,21 @@ func test_the_passives_display_sits_over_the_door_between_the_machines() -> void
 	assert_eq(timed.at(1, 18), cy[4])
 	assert_eq(timed.at(18, 18), KitArt.ink(), "half gone")
 	assert_eq(KitTerm.passive_slot(rows, cy, cy, -1.0, false, "secret").at(1, 0), KitBuf.CLEAR, "a secret combo: cut corners")
+	# M98.1: a level plate under each slot, inside the frame; gold when the link is boosted.
+	for i in KitTerm.PASSIVE_SLOTS:
+		var plate := Rect2i(KitTerm.passive_slot_at(w, i) + Vector2i(0, KitTerm.PASSIVE_SLOT_H + 1), Vector2i(KitTerm.PASSIVE_SLOT, KitTerm.PASSIVE_LEVEL_H))
+		assert_true(r.grow(-3).encloses(plate), "plate %d" % i)
+	assert_eq(KitTerm.passive_level(0).count(), KitTerm.passive_level(0).w * KitTerm.PASSIVE_LEVEL_H)
+	var gold := KitArt.c("gold", 3)
+	var has_gold := func(b: KitBuf) -> bool:
+		for y in b.h:
+			for x in b.w:
+				if b.at(x, y) == gold:
+					return true
+		return false
+	assert_false(has_gold.call(KitTerm.passive_level(0)))
+	assert_true(has_gold.call(KitTerm.passive_level(4)))
+	assert_ne(KitTerm.passive_level(4).img.get_data(), KitTerm.passive_level(12).img.get_data())
 	var wall := KitTerm.wall(w, {})
 	assert_eq(wall.at(r.position.x, r.position.y + 5), KitArt.ink(), "the frame is part of the wall")
 

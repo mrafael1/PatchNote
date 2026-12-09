@@ -401,9 +401,15 @@ func test_the_tags_under_a_chip() -> void:
 	assert_eq(lines.size(), 2, "not boosted: no level line")
 	assert_eq(String(lines[0][0]), "SWIFT LINK x2")
 	lines = BuffBar.tip_lines(link, {"SWIFT LINK": Tuning.card_term_link_step * 2.0})
-	assert_eq(String(lines[2][0]), "LV 2: +2% PER LINK")
+	# M98.1: the level on the name's tag, in the upgrade's gold; the bought amount on its own line.
+	assert_eq(String(lines[0][0]) + String(lines[0][2]), "SWIFT LINK x2 (LV 2)")
+	assert_eq(lines[0][3], KitArt.c("gold", 3))
+	assert_eq(String(lines[2][0]), "+2% PER LINK")
+	assert_eq(lines[2][1], KitArt.c("gold", 3))
+	assert_eq(BuffBar.level_of(link, {"SWIFT LINK": Tuning.card_term_link_step * 4.0}), 4)
+	assert_eq(BuffBar.level_of(sec, {}), 0)
 	var loader := {"kind": "snap", "name": "LOADER LINK", "readout": "-16% RELOAD TIME", "src": "level_up", "life": 0.0, "left": 0.0}
-	assert_eq(String(BuffBar.tip_lines(loader, {"LOADER LINK": Tuning.card_term_link_step})[2][0]), "LV 1: -1% PER LINK")
+	assert_eq(String(BuffBar.tip_lines(loader, {"LOADER LINK": Tuning.card_term_link_step})[2][0]), "-1% PER LINK")
 
 
 func test_a_chip_on_the_floor_shows_its_teeth_colours() -> void:

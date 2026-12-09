@@ -170,25 +170,49 @@ static func chip_tex(kind: String, name: String, src: String, frac := -1.0, whit
 
 ## M98 (owner 2026-12-09): the dark tags under chip `c` (a row of `chips`), [[text, colour], ...]:
 ## its name (and "x2" / "x3" for a link of two or three seams); what it gives (a secret combo:
-## what it does, CardCombos.DESC); a boosted link's level, "LV 2: +2% PER LINK" (one level per
-## LINK BOOST bought: `extras`, the bar's); a timed buff's seconds left.
+## what it does, CardCombos.DESC); a boosted link's bought amount, "+2% PER LINK"; a timed buff's
+## seconds left. M98.1: a boosted link's level is on its name's tag, "RAPID LINK x2 (LV 4)", the
+## "(LV 4)" in the upgrade's gold: that line is [text, colour, tail, tail colour] (tag_tex).
 static func tip_lines(c: Dictionary, p_extras: Dictionary) -> Array:
 	var kind := String(c["kind"])
 	var name := String(c["name"])
 	var n := int(c.get("n", 1))
-	var lines: Array = [[name + (" x%d" % n if n > 1 else ""), rim_of(kind, String(c["src"]))[3]]]
+	var gold := KitArt.c("gold", 3)
+	var lv := level_of(c, p_extras)
+	var head: Array = [name + (" x%d" % n if n > 1 else ""), rim_of(kind, String(c["src"]))[3]]
+	if lv > 0:
+		head.append_array([" (LV %d)" % lv, gold])
+	var lines: Array = [head]
 	var readout := String(c["readout"])
 	if kind == "secret" and readout == "":
 		readout = String(CardCombos.DESC.get(name, ""))
 	if readout != "":
 		lines.append([readout, KitArt.c("bone", 4)])
-	var extra := float(p_extras.get(name, 0.0)) if kind == "snap" else 0.0
-	if extra > 0.0 and readout != "":
-		var lv := roundi(extra / maxf(0.0001, Tuning.card_term_link_step))
-		lines.append(["LV %d: %s%d%% PER LINK" % [lv, readout[0], roundi(extra * 100.0)], KitArt.c("gold", 3)])
+	if lv > 0 and readout != "":
+		lines.append(["%s%d%% PER LINK" % [readout[0], roundi(float(p_extras[name]) * 100.0)], gold])
 	if float(c["life"]) > 0.0:
 		lines.append(["%.1f S" % maxf(0.0, float(c["left"])), KitArt.c("bone", 3)])
 	return lines
+
+
+## M98.1: chip `c`'s level: the LINK BOOSTs bought for it (0: not a link, or none).
+static func level_of(c: Dictionary, p_extras: Dictionary) -> int:
+	if String(c["kind"]) != "snap":
+		return 0
+	return roundi(float(p_extras.get(String(c["name"]), 0.0)) / maxf(0.0001, Tuning.card_term_link_step))
+
+
+## One of tip_lines' tags: the rack's dark tag, its tail (if any) in its own colour.
+static func tag_tex(line: Array) -> Texture2D:
+	var text := String(line[0])
+	var tc: Color = line[1]
+	var tail := String(line[2]) if line.size() > 3 else ""
+	var tail_c: Color = line[3] if line.size() > 3 else tc
+	return KitArt.tex_of("buff_tag2|%s|%s|%s|%s" % [text, tc.to_html(), tail, tail_c.to_html()], func() -> KitBuf:
+		var g := KitSlots.tag(text + tail, tc)
+		if tail != "":
+			KitArt.text(g, tail, 3 + KitArt.text_width(text + tail) - KitArt.text_width(tail), 2, tail_c)
+		return g)
 
 
 ## M98: the armory's LINK BOOST raised chip `c` (a snap's).
@@ -245,7 +269,4 @@ func _draw() -> void:
 	var lines := tip_lines(chips[h], extras)
 	var at := Vector2(KitRoute.slot_at(h)) + Vector2(0, KitRoute.CHIP_H + 4)
 	for j in lines.size():
-		var text := String(lines[j][0])
-		var tc: Color = lines[j][1]
-		draw_texture(KitArt.tex_of("buff_tag|%s|%s" % [text, tc.to_html()], func() -> KitBuf: return KitSlots.tag(text, tc)),
-				at + Vector2(0, j * (KitSlots.GAP_H + 1)))
+		draw_texture(tag_tex(lines[j]), at + Vector2(0, j * (KitSlots.GAP_H + 1)))
