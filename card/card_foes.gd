@@ -172,7 +172,10 @@ static func spawn(id: String, at: Vector2, stage_no := 1) -> Node:
 	if not BASE.has(id):
 		return null
 	if id == "glitch":
-		return Spawner.spawn_variant(EnemyDB.variant(SPLITTER), at, Vector2.ZERO)
+		# M102.1: the glitch takes the stage's HP as the other stage 1 kinds do (it skipped it).
+		var gp := Spawner.variant_params(EnemyDB.variant(SPLITTER))
+		gp[&"hp_mult"] = float(gp[&"hp_mult"]) * (Tuning.card_s3_hp if stage_no == 3 else Tuning.card_s2_hp if stage_no == 2 else 1.0)
+		return RunState.spawn(Spawner.SCENES[BASE[id]], at, gp)
 	if stage_no == 3:
 		return RunState.spawn(Spawner.SCENES[BASE[id]], at, {&"from_spawner": true, &"hp_mult": Tuning.card_s3_hp})
 	if stage_no == 2:

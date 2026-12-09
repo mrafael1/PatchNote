@@ -16,7 +16,7 @@ func _init() -> void:
 
 ## A tell's length: `base` seconds times Tuning.kernel_tell, never under Tuning.kernel_tell_min.
 static func ktell(base: float) -> float:
-	return maxf(Tuning.kernel_tell_min, base * Tuning.kernel_tell)
+	return maxf(Tuning.kernel_tell_min, base * Tuning.kernel_tell * RunState.rules.enemy_pause_mult)   # M102.1: Normal (1.0 on Easy)
 
 
 ## A diamond shard from `from` along `dir` (Tuning.kernel_shard_speed unless given).

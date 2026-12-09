@@ -10,4 +10,4 @@ scale = 0.9
 hp_mult = 1.0
 speed_mult = 1.0
 keep_range = 9.0
-telegraph = 1.0
+telegraph = 0.75

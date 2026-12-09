@@ -57,6 +57,9 @@ func _ready() -> void:
 		_line.name = "SniperLine"
 		add_child(_line)
 	_strafe_sign = 1.0 if RunState.gameplay_rng.randi() % 2 == 0 else -1.0   # seeded: same seed, same run
+	if _sniper == null:
+		# M102.1: never a bullet in the air as the room's grace ends, and two spies never fire as one.
+		shooter.hold(Tuning.shooter_first_shot + RunState.gameplay_rng.randf() * Tuning.shooter_stagger)
 	RunState.register_entity(self, kind)
 
 
@@ -113,7 +116,8 @@ func _physics_process(delta: float) -> void:
 		if _windup_left <= 0.0:
 			var fire_dir := _lock_dir if _sniper != null else dir
 			_end_windup()
-			shooter.try_fire(fire_dir)   # committed: a telegraph is always followed by its shot
+			if shooter.try_fire(fire_dir) != null and _sniper == null:   # committed: a telegraph is always followed by its shot
+				_fan(fire_dir)
 	elif distance <= reach and shooter.can_fire() \
 			and not EnemyCommon.ray_hits_world(self, global_position, player.global_position):
 		if windup > 0.0:
@@ -123,6 +127,29 @@ func _physics_process(delta: float) -> void:
 			visual.telegraph = 0.0
 		else:
 			shooter.try_fire(dir)
+
+
+## M102.1: the rest of the fan around the aimed bullet (Tuning.shooter_fan bullets over
+## shooter_fan_deg, even, no dice): a side step alone no longer clears the shot.
+func _fan(dir: Vector2) -> void:
+	for a in fan_angles():
+		if a == 0.0:
+			continue
+		var aim := dir.normalized().rotated(a)
+		var shot := RunState.spawn(Shooter.PROJECTILE, global_position + aim * shooter.muzzle_offset, {
+			&"kind": &"enemy_projectile", &"faction": &"enemy",
+			&"velocity": aim * shooter.projectile_speed, &"damage": shooter.damage})
+		if shot != null:
+			EventBus.projectile_fired.emit(shot)
+
+
+## The fan's turns off the aim, radians (the aimed bullet is 0.0).
+static func fan_angles() -> Array[float]:
+	var n := maxi(1, Tuning.shooter_fan)
+	var out: Array[float] = []
+	for i in n:
+		out.append(0.0 if n == 1 else deg_to_rad(-Tuning.shooter_fan_deg / 2.0 + Tuning.shooter_fan_deg * i / (n - 1)))
+	return out
 
 
 func is_winding_up() -> bool:

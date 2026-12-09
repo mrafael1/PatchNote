@@ -50,6 +50,16 @@ var specimen := false:
 			elif is_in_group(&"specimen"):
 				remove_from_group(&"specimen")
 
+## M102.1: the plain chaser's lunge (Tuning.chaser_lunge_*).
+enum Jump { WALK, TELL, GO, REST }
+var jump: Jump = Jump.WALK
+var jumps := 0                  ## lunges started (tests)
+var _jump_left := 0.0
+var _jump_wait := 0.0
+var _jump_dir := Vector2.ZERO
+var _jump_hit := false
+var _jump_line: LanceLine       ## the lane it shows while it tells (the lancer's line, thinner)
+
 var _contact_damage := 1.0
 var _hop_cooldown_time := 0.5
 var _walk_dir := Vector2.RIGHT
@@ -80,6 +90,8 @@ func _ready() -> void:
 	_contact_damage = _tuned("contact_damage")
 	_hop_cooldown_time = _tuned("hop_cooldown")
 	_avoid_side = 1.0 if RunState.gameplay_rng.randi() % 2 == 0 else -1.0   # seeded: same seed, same run
+	if _lunges():
+		_jump_wait = Tuning.chaser_lunge_first + RunState.gameplay_rng.randf() * Tuning.chaser_lunge_stagger
 	if specimen:
 		add_to_group(&"specimen")
 	RunState.register_entity(self, kind)
@@ -206,9 +218,95 @@ func _before_tick(_delta: float) -> bool:
 	return false
 
 
-## A subclass's attack, run before the walk; true ends the frame after it.
-func _attack_step(_delta: float, _to_player: Vector2, _distance: float) -> bool:
-	return false
+## A subclass's attack, run before the walk; true ends the frame after it. The base one is the
+## plain chaser's lunge (M102.1).
+func _attack_step(delta: float, to_player: Vector2, distance: float) -> bool:
+	if not _lunges():
+		return false
+	var pause := RunState.rules.enemy_pause_mult
+	match jump:
+		Jump.WALK:
+			_jump_wait -= delta
+			if _jump_wait > 0.0 or distance > Tuning.chaser_lunge_range or distance <= contact_reach():
+				return false
+			var rules := RunState.rules
+			if rules.gravity_enabled or rules.enemies_flee > 0:
+				return false
+			var target := EnemyCommon.find_target(self)
+			if target == null or target.get(&"damage_locked") == true \
+					or EnemyCommon.ray_hits_world(self, global_position, target.global_position):
+				return false
+			jump = Jump.TELL
+			_jump_left = Tuning.chaser_lunge_tell * pause
+			_jump_dir = to_player.normalized()
+			_show_jump_line(true)
+		Jump.TELL:
+			_jump_left -= delta
+			visual.telegraph = clampf(1.0 - _jump_left / maxf(Tuning.chaser_lunge_tell * pause, 0.001), 0.05, 1.0)
+			_jump_line.strength = visual.telegraph
+			if _jump_left <= 0.0:
+				jump = Jump.GO
+				jumps += 1
+				_jump_hit = false
+				visual.telegraph = 0.0
+				_show_jump_line(false)
+				mover.dash(_jump_dir * Tuning.chaser_lunge_speed, Tuning.chaser_lunge_distance / Tuning.chaser_lunge_speed)
+		Jump.GO:
+			_lunge_touch()
+			if not mover.is_dashing() or is_on_wall():
+				mover.stop()
+				jump = Jump.REST
+				_jump_left = Tuning.chaser_lunge_rest * RunState.rules.enemy_cooldown_mult
+		Jump.REST:
+			_jump_left -= delta
+			if _jump_left <= 0.0:
+				jump = Jump.WALK
+				_jump_wait = Tuning.chaser_lunge_every * RunState.rules.enemy_cooldown_mult
+	if jump != Jump.GO:
+		mover.wish = Vector2.ZERO
+	visual.rim = 0.0
+	return true
+
+
+func _show_jump_line(on: bool) -> void:
+	if _jump_line == null:
+		_jump_line = LanceLine.new()
+		_jump_line.width = 5.0
+		_jump_line.z_index = -1
+		add_child(_jump_line)
+	_jump_line.visible = on
+	_jump_line.points = PackedVector2Array([Vector2.ZERO, _jump_dir * Tuning.chaser_lunge_distance])
+	_jump_line.strength = 0.0
+
+
+## True for the body that lunges: a plain chaser (the beetle, the glitch), not a split's mini.
+func _lunges() -> bool:
+	return archetype == &"chaser" and generation == 0 and Tuning.chaser_lunge_speed > 0.0
+
+
+## The lunge's one hit: the real player (never the decoy), within contact reach.
+func _lunge_touch() -> void:
+	if _jump_hit or _contact_damage <= 0.0:
+		return
+	var player := EnemyCommon.find_player(self)
+	if player == null or global_position.distance_to(player.global_position) > contact_reach():
+		return
+	var player_mover := Component.find(player, Mover) as Mover
+	if player_mover and player_mover.is_airborne():
+		return
+	var hp := Component.find(player, Health) as Health
+	if hp and hp.take(DamageInfo.make(_contact_damage, &"contact", &"enemy", global_position)):
+		_jump_hit = true
+		if player_mover:
+			player_mover.knockback(_jump_dir * Tuning.player_hit_knockback)
+
+
+## What Anticipation marks (TellMarks.stated): the lunge's lane while it is told and run.
+func card_tells() -> Array[Dictionary]:
+	if jump != Jump.TELL and jump != Jump.GO:
+		return []
+	return [{"kind": "lane", "from": global_position, "to": global_position + _jump_dir * Tuning.chaser_lunge_distance,
+		"u": 1.0 if jump == Jump.GO else visual.telegraph}]
 
 
 ## False hides the contact rim.
