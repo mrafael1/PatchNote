@@ -12,6 +12,9 @@ const HURT_FLASH := 0.1     ## M92: the player's white hit frame
 const BLINK_STEP := 80      ## M92: msec per blink half while the hit's invulnerability runs
 const BLINK_DIM := 0.35     ## M92: the dim half's alpha (reduce_flashing: a steady CALM_DIM)
 const CALM_DIM := 0.6
+const TRAIL_STEP := 30      ## M102.3: msec between two afterimages of a dash
+const TRAIL_LIFE := 260     ## ...msec one stays, fading
+const TRAIL_ALPHA := 0.55   ## ...its alpha when it is left
 const FACING: Array[String] = ["worm", "trojan", "spy"]
 
 var look := "beetle"
@@ -69,6 +72,9 @@ var _ring_tag := ""
 var _ring_at := -1000
 var _flash := 0.0
 var _hit := 0.0
+var _trail: Array[Dictionary] = []   ## M102.3: the dash's afterimages: {at (world), tex, t (msec)}
+var _trail_node: Node2D
+var _trail_at := -100000
 var _blink_from := -100000   ## M92: msec the last hit landed (the blink's clock)
 var _flip := false
 var _frame := 0
@@ -85,6 +91,15 @@ func _ready() -> void:
 		_shadow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_shadow.draw.connect(_draw_ground)
 		add_child(_shadow)
+	if mode == &"player":
+		# M102.3: the dash's afterimages, drawn in the world (they stay where they were left).
+		_trail_node = Node2D.new()
+		_trail_node.name = "Trail"
+		_trail_node.top_level = true
+		_trail_node.z_index = -1
+		_trail_node.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_trail_node.draw.connect(_draw_trail)
+		add_child(_trail_node)
 	EventBus.entity_damaged.connect(_on_damaged)
 
 
@@ -120,6 +135,7 @@ func _process(delta: float) -> void:
 	match mode:
 		&"player":
 			_player_frame(body, k)
+			_tick_trail(body)
 		&"enemy":
 			var worn: Variant = body.get(&"card_look")   # M71c: the boss changes its sprite at phase 2
 			if worn != null and String(worn) != "":
@@ -161,6 +177,33 @@ func _player_frame(body: Node2D, k: int) -> void:
 		_frame = KitArt.ANIM_PLAYER["run"][k % 4]
 	else:
 		_frame = KitArt.ANIM_PLAYER["idle"][(k >> 2) % 2]
+
+
+## M102.3: while the dash runs, the sprite as it is now is left behind every TRAIL_STEP msec and
+## fades over TRAIL_LIFE (a fade, no flash: the same under reduce_flashing). Looks only.
+func _tick_trail(body: Node2D) -> void:
+	var now := Time.get_ticks_msec()
+	var mover := Component.find(body, Mover) as Mover
+	if mover != null and float(mover.get(&"_dash_left")) > 0.0 and now - _trail_at >= TRAIL_STEP:
+		var tex := _tex()
+		if tex != null:
+			_trail_at = now
+			_trail.append({"at": global_position, "tex": tex, "t": now})
+	while not _trail.is_empty() and now - int(_trail[0]["t"]) > TRAIL_LIFE:
+		_trail.pop_front()
+	if _trail_node != null:
+		_trail_node.global_position = Vector2.ZERO
+		_trail_node.queue_redraw()
+
+
+func _draw_trail() -> void:
+	var now := Time.get_ticks_msec()
+	for g in _trail:
+		var tex: Texture2D = g["tex"]
+		var size := tex.get_size() * px
+		var at: Vector2 = (g["at"] as Vector2) + Vector2(-roundf(size.x / 2.0), ground - size.y + px)
+		var u := clampf(1.0 - float(now - int(g["t"])) / TRAIL_LIFE, 0.0, 1.0)
+		_trail_node.draw_texture_rect(tex, Rect2(at, size), false, Color(1, 1, 1, TRAIL_ALPHA * u))
 
 
 func _enemy_frame(body: Node2D, k: int) -> void:

@@ -58,6 +58,18 @@ func _run() -> void:
 	var foes: GDScript = load("res://card/card_foes.gd")
 	var at: Vector2 = _game.player.global_position
 
+	# M102.3: the dash, mid-way (its afterimages), then back to where it stood.
+	Input.action_press(&"move_right")
+	await _wait(6)
+	Input.action_press(&"dash")
+	await _wait(9)
+	await _shot("0_dash")
+	Input.action_release(&"dash")
+	Input.action_release(&"move_right")
+	await _wait(30)
+	_game.player.global_position = at
+	await _wait(2)
+
 	# The beetle: its tell, then mid-lunge.
 	var beetle: Node = foes.spawn("beetle", at + Vector2(420, 0))
 	for i in 300:

@@ -177,3 +177,24 @@ func test_the_boss_throws_a_ring_where_its_rush_ends() -> void:
 			seen = _enemy_shots()
 			break
 	assert_gte(seen, Tuning.card_boss_charge_burst, "bullets in the air the frame the rush ends")
+
+
+# --- M102.3: the dash, back at 0.8 s, longer and shown --------------------------------------------
+
+func test_the_dash_leaves_afterimages_and_stays_bright() -> void:
+	assert_eq(Tuning.dash_cooldown, 0.8, "owner 2026-12-09: the sweet spot")
+	assert_almost_eq(Tuning.dash_time, 0.2, 0.0001)
+	await _boot()
+	var kit := game.player.get_node(^"Kit") as KitActor
+	assert_eq((kit.get(&"_trail") as Array).size(), 0)
+	(game.player.get(&"dasher") as Dasher).use(Vector2.RIGHT, Vector2.RIGHT)
+	var most := 0
+	var dimmed := false
+	for i in 12:
+		await wait_physics_frames(1)
+		await get_tree().process_frame
+		most = maxi(most, (kit.get(&"_trail") as Array).size())
+		if (game.player.get(&"mover") as Mover).is_dashing() and game.player.modulate.a < 1.0:
+			dimmed = true
+	assert_gte(most, 2, "afterimages behind the dash")
+	assert_false(dimmed, "the player is not dimmed while it dashes")

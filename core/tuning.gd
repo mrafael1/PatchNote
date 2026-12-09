@@ -23,8 +23,8 @@ var player_max_hp := 5
 var player_hit_invuln := 0.5   # M102: 0.8
 var shoot_cooldown := 0.18
 var dash_distance := 3.5 * TILE
-var dash_time := 0.15
-var dash_cooldown := 0.6   # M102: 0.8
+var dash_time := 0.2   # M102.3 (owner 2026-12-09): 0.15, a dash easier to see; the same distance, so also 0.2 s of invulnerability
+var dash_cooldown := 0.8   # M102 tried 0.6; owner 2026-12-09: 0.8 was the sweet spot
 # The campaign's other dashes (PLAN v8 6.8, fork_dash; owner G13). Classic is the three above.
 var grapple_range := 7.0 * TILE       ## the hook's box cast reaches a wall this far
 var grapple_cone_deg := 12.0          ## tried at 0, +-1x, +-2x this angle off the move direction
