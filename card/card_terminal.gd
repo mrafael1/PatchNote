@@ -110,6 +110,7 @@ var _passive_at := -100000
 var rewire := false          ## the serpent's Rewire overlay is open
 var link_offers: Array[String] = []   ## its LINK BOOST cards (CardCombos.LINKS tags; [] until its first opening)
 var link_hot := -1           ## the card under the pointer (-1 none)
+var passive_tip := {}        ## the passive under the pointer: {at (its slot), lines ([[text, colour]])}; {} none
 ## The last LINK BOOST bought: {i (its card), ramp (the link's colour), t0 (_now)}. For LINK_FX s
 ## the card blinks white and throws a ring, and the screen pulses in the link's colour
 ## (reduce_flashing: nothing).
@@ -510,7 +511,7 @@ func buy_link(i: int) -> bool:
 		queue_redraw()
 		return false
 	var tag := link_offers[i]
-	link_fx = {"i": i, "ramp": String(CardCombos.boost_row(tag)[5]), "t0": _now()}
+	link_fx = {"i": i, "tag": tag, "ramp": String(CardCombos.boost_row(tag)[5]), "t0": _now()}
 	game.bits -= price
 	game.card.link_extra[tag] = float(game.card.link_extra.get(tag, 0.0)) + Tuning.card_term_link_step
 	bought.append("link:%s" % tag)
@@ -985,6 +986,7 @@ func _draw_passives(plain: bool, now: int) -> void:
 	_passive_n = chips.size()
 	var per := KitTerm.PASSIVE_SLOTS
 	var first := passive_page(now) * per
+	passive_tip = {}
 	for i in range(first, mini(first + per, chips.size())):
 		var c: Dictionary = chips[i]
 		var kind := String(c["kind"])
@@ -1002,11 +1004,23 @@ func _draw_passives(plain: bool, now: int) -> void:
 			var lines: Array = [[name, BuffBar.rim_of(kind, src)[3]]]
 			if String(c["readout"]) != "":
 				lines.append([String(c["readout"]), KitArt.c("bone", 4)])
-			for j in lines.size():
-				var text := String(lines[j][0])
-				var tc: Color = lines[j][1]
-				draw_texture(KitArt.tex_of("buff_tag|%s|%s" % [text, tc.to_html()], func() -> KitBuf: return KitSlots.tag(text, tc)),
-						at + Vector2(0, KitTerm.PASSIVE_SLOT + 2 + j * (KitSlots.GAP_H + 1)))
+			passive_tip = {"at": at, "lines": lines}
+	# The Rewire overlay open: its layer draws the tags, over its panel (which sits under the display).
+	if not rewire:
+		_draw_passive_tip(self)
+
+
+## The hovered passive's tags (its name, its readout) under its slot.
+func _draw_passive_tip(node: CanvasItem) -> void:
+	if passive_tip.is_empty():
+		return
+	var at: Vector2 = passive_tip["at"]
+	var lines: Array = passive_tip["lines"]
+	for j in lines.size():
+		var text := String(lines[j][0])
+		var tc: Color = lines[j][1]
+		node.draw_texture(KitArt.tex_of("buff_tag|%s|%s" % [text, tc.to_html()], func() -> KitBuf: return KitSlots.tag(text, tc)),
+				at + Vector2(0, KitTerm.PASSIVE_SLOT + 2 + j * (KitSlots.GAP_H + 1)))
 
 
 ## The page of passives on the display now (0 while they all fit).
@@ -1191,6 +1205,25 @@ func _draw_link_fx(node: Node2D, plain: bool) -> void:
 		node.draw_rect(card.grow(-1.0), KitArt.alpha(KitArt.WHITE, 1.0 if u < 0.15 else 0.85 * (1.0 - u * 2.0)))
 	node.draw_rect(card.grow(1.0 + floorf(u * 7.0)), KitArt.alpha(r[4], out), false, 1.0)
 	node.draw_rect(card.grow(floorf(u * 4.0)), KitArt.alpha(r[3], out * 0.7), false, 1.0)
+	# A passive on the display that this link feeds blinks with it.
+	for slot in link_fx_slots():
+		var seat := Rect2(Vector2(KitTerm.passive_slot_at(size.x, slot)), Vector2(KitTerm.PASSIVE_SLOT, KitTerm.PASSIVE_SLOT))
+		node.draw_rect(seat.grow(-1.0), KitArt.alpha(KitArt.WHITE, 0.9 * out * out))
+		node.draw_rect(seat.grow(1.0 + floorf(u * 5.0)), KitArt.alpha(r[4], out), false, 1.0)
+		node.draw_rect(seat.grow(floorf(u * 3.0)), KitArt.alpha(r[3], out * 0.7), false, 1.0)
+
+
+## The display's slots (0 .. PASSIVE_SLOTS - 1, this page) whose passive is the link just boosted.
+func link_fx_slots() -> Array[int]:
+	var out: Array[int] = []
+	if link_fx.is_empty() or game == null or game.buff_bar == null:
+		return out
+	var chips: Array = game.buff_bar.chips
+	var first := passive_page(_now()) * KitTerm.PASSIVE_SLOTS
+	for i in range(first, mini(first + KitTerm.PASSIVE_SLOTS, chips.size())):
+		if String(chips[i]["name"]) == String(link_fx["tag"]):
+			out.append(i - first)
+	return out
 
 
 ## The Rewire overlay (the art layer over the room; `node`'s origin is the room's top-left): the
@@ -1264,3 +1297,4 @@ func _draw_rewire(node: Node2D) -> void:
 	var leave_lit := _leave_hot
 	node.draw_texture(KitArt.tex_of("rewire_leave|%d" % int(leave_lit), func() -> KitBuf: return KitRewire.leave(leave_lit)), at + Vector2(KitRewire.LEAVE.position))
 	_draw_socket(node, plain, k)
+	_draw_passive_tip(node)

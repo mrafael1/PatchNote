@@ -212,6 +212,10 @@ func test_a_bought_link_pulses_in_its_colour() -> void:
 	assert_eq(t.link_fx["i"], 1)
 	assert_eq(t.link_fx["ramp"], ramp, "the bought link's colour, not the next card's")
 	assert_lt(t.link_fx_u(), 0.5, "running")
+	assert_eq(t.link_fx_slots(), [] as Array[int], "no passive of that link held")
+	game.buff_bar.add("snap", "OTHER", "", "auto_fire")
+	game.buff_bar.add("snap", String(t.link_fx["tag"]), "+15%", "auto_fire")
+	assert_eq(t.link_fx_slots(), [1] as Array[int], "the held passive it feeds blinks too")
 	await wait_physics_frames(2)   # it draws without an error
 	t.time_shift += int(CardTerminal.LINK_FX * 1000.0) + 1
 	assert_eq(t.link_fx_u(), 1.0, "over")
