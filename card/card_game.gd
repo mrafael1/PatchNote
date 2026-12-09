@@ -2895,12 +2895,16 @@ func upgrade_random() -> int:
 
 
 ## The F3 playtest aid: straight to this stage's armory, as dev_room("terminal") does at boot (the
-## boss counts as beaten, its reward as taken). False: already there, or the stage has no boss.
+## boss counts as beaten, its reward as taken). The KEY STAGE has no boss: its armory just opens,
+## as through its key door. False: already there, or in the tutorial.
 func debug_armory() -> bool:
-	if is_instance_valid(terminal) and terminal.is_open:
+	if (is_instance_valid(terminal) and terminal.is_open) or tutorial != null:
 		sound.play(&"fountain_no")
 		return false
-	return dev_room("terminal")
+	if stage != null and stage.boss >= 0:
+		return dev_room("terminal")
+	open_terminal()
+	return terminal.is_open
 
 
 ## The F4 playtest aid: DEBUG_BITS more bits to spend (not counted as found). No draw on any stream.

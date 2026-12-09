@@ -185,6 +185,20 @@ func _key(code: Key) -> void:
 	await wait_physics_frames(2)
 
 
+func test_f3_opens_the_key_stages_armory_too() -> void:
+	CardGame.next_seed = 7
+	CardGame.next_difficulty = Difficulty.EASY
+	game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
+	add_child(game)
+	await wait_physics_frames(3)
+	RunState.invincible = true
+	assert_eq(game.stage_no, 0, "the KEY STAGE (shown as STAGE 1)")
+	assert_lt(game.stage.boss, 0, "no boss here")
+	CardGame.dev_keys_override = 1
+	await _key(KEY_F3)
+	assert_true(game.terminal.is_open, "F3: in its armory")
+
+
 func test_a_bought_link_pulses_in_its_colour() -> void:
 	await _boot_armory()
 	var t := game.terminal
