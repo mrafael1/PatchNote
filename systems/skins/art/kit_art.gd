@@ -50,6 +50,8 @@ const FRAMES := {
 	"elite": 3, "boss": 3, "boss2": 3, "keycard": 1, "stagekey": 1, "station": 3, "terminal": 2, "fx_glint": 3,
 	# M73 (KitMods): the data cache (closed, open), a loot crate (whole, hit), the champion's crown.
 	"cache": 2, "loot_crate": 2, "crown": 1,
+	# M102: the LINK CHIP pickup, one per link colour (frame 1: its plus in the colour's light).
+	"linkchip_red": 2, "linkchip_orange": 2, "linkchip_cyan": 2, "linkchip_violet": 2, "linkchip_mint": 2,
 }
 const NO_OUTLINE: Array[String] = ["fx_muzzle", "fx_spark", "fx_poof", "fx_glint"]
 const ANIM_PLAYER := {"idle": [0, 1], "run": [2, 3, 4, 5], "dash": [6], "hit": [7]}
@@ -137,6 +139,15 @@ static func _char_map(ramps: Array) -> Dictionary:
 		for i in 5:
 			m[sets[s][i]] = r[i]
 	return m
+
+
+## M102: a LINK CHIP on the floor, 11x7: a module chip in its link's colour, gold pins top and
+## bottom, a white plus on its face (frame 1: the plus in the colour's light, a slow pulse).
+static func link_chip(colour: String, f: int) -> KitBuf:
+	var rows: Array = [".c.c.c.c.c.", "k333333333k", "k3444w4443k", "k344www443k", "k3444w4443k", "k222222222k", ".c.c.c.c.c."]
+	if f == 1:
+		rows = rows.map(func(r: String) -> String: return r.replace("w", "5"))
+	return _g(rows, [colour, "gold"], 11, 7)
 
 
 static func _g(rows: Array, ramps: Array, w := 0, h := 0) -> KitBuf:
@@ -236,6 +247,8 @@ static func shadow_tex(w: int, h: int) -> Texture2D:
 
 
 static func _draw_sprite(name: String, f: int) -> KitBuf:
+	if name.begins_with("linkchip_"):
+		return link_chip(name.trim_prefix("linkchip_"), f)
 	match name:
 		"player":
 			return _player(f)

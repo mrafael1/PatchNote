@@ -472,9 +472,9 @@ func test_swarm_brings_more_enemies_each_weaker() -> void:
 			"beetle", "worm":
 				assert_eq(h.max_hp(), 2.0, "3 becomes 2")
 			"spy", "bomb":
-				assert_eq(h.max_hp(), 1.0, "2 becomes 1")
+				assert_eq(h.max_hp(), 2.0, "M102 (x0.75): 2 stays 2")
 			"trojan":
-				assert_eq(h.max_hp(), 7.0, "12 becomes 7")
+				assert_eq(h.max_hp(), 9.0, "M102 (x0.75): 12 becomes 9")
 		assert_true(StageRoom.floor_rect().has_point((e as Node2D).global_position), "on the floor")
 	assert_eq(int(m.widget_state()["extra"]), mini(9, extra))
 	# More kills: the room is clean only when the extra ones are dead too.
@@ -529,7 +529,7 @@ func test_champion_crowns_one_enemy_a_room_and_pays_a_rank_once() -> void:
 	_kill(champ)
 	await wait_physics_frames(4)
 	assert_eq(w.rank, rank + 1, "no rank from the bounty")
-	assert_eq(_bits_on_floor() - bounty, Tuning.card_champion_bits + Tuning.card_bits_per_kill, "the bounty")
+	assert_eq(_bits_on_floor() - bounty, Tuning.card_champion_bits_1 + Tuning.card_bits_per_kill, "the bounty (M102: 18 at 1.0)")
 	assert_eq(_hearts_on_floor() - bounty_hearts, 1, "and a heart at 1.0")
 	assert_eq(int(m.get(&"paid")), 1)
 	assert_eq(float(m.widget_state()["hp"]), 0.0)
@@ -555,7 +555,7 @@ func test_champion_crowns_one_enemy_a_room_and_pays_a_rank_once() -> void:
 	_kill(champ)
 	await wait_physics_frames(4)
 	assert_eq(w.rank, Tuning.card_rank_cap)
-	assert_eq(_bits_on_floor() - bits, Tuning.card_champion_bits + Tuning.card_bits_per_kill, "bits when the weapon is maxed (%s)" % at)
+	assert_eq(_bits_on_floor() - bits, Tuning.card_champion_bits_1 + Tuning.card_bits_per_kill, "bits when the weapon is maxed (%s)" % at)
 	# Ejected: the champion standing is a plain enemy again and pays nothing; ranks stay.
 	await _fight()
 	champ = _champion()

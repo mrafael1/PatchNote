@@ -313,7 +313,7 @@ func test_every_luck_draw_of_the_run_goes_through_the_helper_on_its_own_stream()
 	(locked.get(&"_cache") as CardCache).time_shift = 1000
 	n = game.luck_draws
 	assert_true(locked.call(&"open_cache"))
-	assert_eq(game.luck_draws, n + 1, "the cache")
+	assert_eq(game.luck_draws, n + 2, "the cache: rich, then (M102) the prototype's heart")
 	# Level-up's random gun is no luck draw.
 	game.card.eject(game.card.find("gold"))
 	var lv := _slot("level_up")
@@ -556,14 +556,16 @@ func test_crates_swarm_champion_and_timer_by_state() -> void:
 	swarm.call(&"on_enemy_died", extra)
 	assert_eq(int(swarm.get(&"bonus_bits")), 0, "a prototype: nothing more")
 	extra.set_meta(&"card_swarm_extra", true)
+	extra.remove_meta(&"card_swarm_popped")   # M102: a horde enemy pays and pops once
 	swarm.upgrade()
 	swarm.call(&"on_enemy_died", extra)
 	assert_eq(int(swarm.get(&"bonus_bits")), Tuning.card_bits_per_kill, "1.0: double bits")
 	assert_eq(int(swarm.get(&"pops")), 0)
 	extra.set_meta(&"card_swarm_extra", true)
+	extra.remove_meta(&"card_swarm_popped")
 	swarm.upgrade()
 	swarm.call(&"on_enemy_died", extra)
-	assert_eq(int(swarm.get(&"pops")), 1, "overclocked: it pops")
+	assert_gte(int(swarm.get(&"pops")), 1, "overclocked: it pops (M102: and its pop may chain to a neighbour)")
 	game.card.eject(game.card.find("swarm"))
 	await _kill_all()
 	# Champion: M75 (owner) every common enemy when overclocked; the bounty is bits, a heart from

@@ -52,6 +52,7 @@ var aim := Vector2.RIGHT
 ## wears a crown.
 var aim_locked := false
 var crown := false
+var horde := false          ## M102: a Swarm horde enemy: a small mint mark over its head
 ## M75: the Flask's shield round the player (overclocked); a stunned enemy (the Grapple, 1.0):
 ## stars over its head.
 var shield := false
@@ -132,7 +133,7 @@ func _process(delta: float) -> void:
 			_frame = k % 2
 	var torn: Variant = body.get(&"glitch") if mode == &"enemy" else null
 	glitch = float(torn) if torn != null and not SaveGame.reduce_flashing() else 0.0
-	var key := "%s|%d|%d|%d|%d|%d" % [look, _frame, int(_flash > 0.0), int(_flip), int(_dash_ready() * 44.0), int(gold) + 2 * int(ghost)]
+	var key := "%s|%d|%d|%d|%d|%d" % [look, _frame, int(_flash > 0.0), int(_flip), int(_dash_ready() * 44.0), int(gold) + 2 * int(ghost) + 4 * int(horde)]
 	if mode == &"enemy" and body.get(&"kit_badge") != null:
 		key += "|" + String(body.get(&"kit_badge"))   # M79a: a badge over its head
 	if key != _key or mode == &"player" or glitch > 0.0 or bar or look == "keycard" or look == KitStage.STAGE_KEY:
@@ -291,6 +292,11 @@ func _draw() -> void:
 		var st := KitArt.tex_of("stun_stars", func() -> KitBuf: return KitMods2.stun_stars())
 		var ss := st.get_size() * PX
 		draw_texture_rect(st, Rect2(Vector2(-roundf(ss.x / 2.0), at.y - ss.y - PX), ss), false)
+	if horde and mode == &"enemy" and not crown:
+		# M102: the Swarm's horde mark, a small mint chevron over the head.
+		var ht := KitArt.tex_of("horde_mark", func() -> KitBuf: return KitArt._g(["3...3", "43.34", ".444."], ["mint"], 5, 3))
+		var hs := ht.get_size() * PX
+		draw_texture_rect(ht, Rect2(Vector2(-roundf(hs.x / 2.0), at.y - hs.y - 2.0 * PX), hs), false)
 	var badge: Variant = get_parent().get(&"kit_badge") if mode == &"enemy" else null
 	if badge != null and String(badge) != "":
 		# M79a: a deadlocked racer's hourglass, a collector's LCD count, over its head.

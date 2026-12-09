@@ -80,6 +80,8 @@ const FIRE_LIT := 0.1     ## M83: the source's teeth flash in its colour (33 ms 
 const FIRE_BORDER := 0.066 ## ...then the target's border lights (2 frames)
 const FIRE_PLAIN := 0.3   ## reduce_flashing: the source's teeth stay lit this long instead
 const EVO_FLASH := 0.066  ## an evolution: the conduit flashes (1-2 frames)
+const REWARD_FLASH := 0.2  ## M102: a module that pays out: its widget's ring in its colour...
+const REWARD_RISE := 0.7   ## ...and its "+n" rising off the widget
 ## M101 (owner 2026-12-09): the snap in its link's colour. From the slam, sparks burst off the seam's
 ## ends (SPARK_TIME) and a surge of current runs out of the joint through both widgets (SURGE_TIME,
 ## one wave per seam of that colour: x2 two, x3 three, SURGE_GAP apart); the frame lines and the
@@ -186,6 +188,7 @@ var _gap_t0: Array[int] = []
 var _snapped: Array[bool] = []   ## M83: gap -> its slam has played (snapped emitted)
 var _fires := {}          ## gap -> {t0, down (the source is the upper bay), col (the source's colour name)}
 var _evo_at := -100000
+var _rewards := {}         ## M102: bay -> {t0 (msec), n (bits, 0: none), col (its module's colour)}
 ## M83: the swap preview's names ({"gain": {gap: names}, "lose": {gap: names}}, CardCombos.preview_names).
 var hint_names := {}:
 	set(v):
@@ -443,7 +446,7 @@ func _process(_delta: float) -> void:
 				_shake_until = _now() + int(SHAKE * 1000.0 * (snap_level(g) - 1))   # M101: x2 / x3 hit harder
 			snapped.emit(g)
 		slam = slam or (not plain and since >= SLAM_AT and since < SNAP[5][0])
-	if not lift.is_empty() or not _fires.is_empty() or _gap_busy():
+	if not lift.is_empty() or not _fires.is_empty() or _gap_busy() or not _rewards.is_empty():
 		_hot = true
 	var shaking := _now() < _shake_until
 	position = Vector2([1, -1, 0, 1][int(_now() / 30.0) % 4], [0, 1, -1, 0][int(_now() / 30.0) % 4]) if shaking else Vector2.ZERO
@@ -478,6 +481,7 @@ func _draw() -> void:
 	_draw_conduit(t, pos)   # M99.1: over the teeth and the snap's frame
 	_draw_hint(pos)
 	_draw_fires(pos)
+	_draw_rewards(pos)
 	# Above everything: the chips in the air, then the chip in the mouse's hand.
 	for i: int in _anims.keys():
 		_draw_flight(i)
@@ -1319,6 +1323,41 @@ func border_bay(g: int) -> int:
 	if SaveGame.reduce_flashing() or since < FIRE_LIT or since >= FIRE_LIT + FIRE_BORDER or not link_shown(g):
 		return -1
 	return g + 1 if bool(_fires[g]["down"]) else g
+
+
+## M102 (owner 2026-12-09): bay `i`'s module paid out (CardGame.reward_fx): its widget's ring blinks in
+## its colour for REWARD_FLASH s and "+n" (n bits; 0: none) rises off its top edge for REWARD_RISE s.
+func reward_flash(i: int, n: int, col: String) -> void:
+	if SaveGame.reduce_flashing():
+		return
+	_rewards[i] = {"t0": _now(), "n": n, "col": col}
+	_hot = true
+	queue_redraw()
+
+
+## True while bay `i`'s payout shows.
+func rewarding(i: int) -> bool:
+	return _rewards.has(i) and (_now() - int(_rewards[i]["t0"])) / 1000.0 < REWARD_RISE
+
+
+func _draw_rewards(pos: Array[int]) -> void:
+	for i: int in _rewards.keys():
+		var r: Dictionary = _rewards[i]
+		var since := (_now() - int(r["t0"])) / 1000.0
+		if since >= REWARD_RISE or i >= pos.size():
+			_rewards.erase(i)
+			continue
+		_hot = true
+		var ramp := KitArt.ramp(String(r["col"]))
+		if since < REWARD_FLASH:
+			_ring(i, pos[i], ramp[4], 0.7 if since < 0.066 else 0.45)
+		var n := int(r["n"])
+		if n > 0:
+			var tex := _tag_tex("+%d" % n, ramp[4], false, false)
+			var u := since / REWARD_RISE
+			var y := KitTower.unit_y(i) + pos[i] + 4 - roundi(u * 12.0)
+			var x := KitTower.UX + KitTower.WW - tex.get_width() - 3
+			draw_texture(tex, Vector2(x, y), Color(1, 1, 1, 1.0 if u < 0.6 else (1.0 - u) / 0.4))
 
 
 ## M78a: Evolve just evolved a chip (the first time for that id): its conduit flashes.
