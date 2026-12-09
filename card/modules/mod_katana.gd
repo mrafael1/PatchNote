@@ -24,6 +24,7 @@ var step := 0                ## the next cut of the string: 0, 1, 2 (2: the fini
 var shown := 0               ## cuts made of the string running now (0: at rest): the card's and the widget's cells
 var swings := 0
 var cuts := 0                ## enemies a swing cut
+var crates_cut := 0           ## M108.1: crates the blade broke
 var dash_cuts := 0           ## enemies the lethal dash cut
 var waves := 0
 var shots_cut := 0           ## evolved: enemy shots cut
@@ -202,8 +203,14 @@ func swing(dir: Vector2) -> int:
 			continue
 		if EnemyCommon.ray_hits_world(game.player, from, foe.global_position):
 			continue
+		game.cut_fx(foe.global_position)   # M108.1: a cut shows on what it hit, as a shot's spark does
 		_cut(foe, dmg, from, dir * Tuning.card_katana_knockback * (1.6 if wide else 1.0), false)
 		hit += 1
+	if hit > 0 and wide:
+		game.blade_stop()   # M108.1: the finisher lands with the blade's tiny hit-stop
+	_break_crates(func(at: Vector2) -> bool:
+		var to := at - from
+		return to.length() <= Tuning.card_katana_reach + 14.0 and (to.length() <= Tuning.TILE * 0.5 or absf(dir.angle_to(to)) <= arc / 2.0))
 	cuts += hit
 	swings += 1
 	last_dir = dir
@@ -246,6 +253,21 @@ func _cut(foe: Node2D, dmg: float, from: Vector2, push: Vector2, through: bool) 
 	if mover != null and push != Vector2.ZERO and foe.get(&"card_boss") != true:
 		mover.knockback(push)
 	return false
+
+
+## M108.1 (owner playtest: "katana does not destroy crate"): the blade breaks the Crates module's
+## standing crates where `inside` says it passed (a shot breaks them on its way; a cut had no shot).
+func _break_crates(inside: Callable) -> int:
+	var crates := game.card.module("crates") if game.card != null else null
+	if crates == null or game.terminal.is_open:
+		return 0
+	var n := 0
+	for c: CardCrate in crates.call(&"standing"):
+		if inside.call(c.global_position):
+			crates.call(&"break_crate", c)
+			n += 1
+	crates_cut += n
+	return n
 
 
 ## Overclocked: the sword wave, a shot of the blade (so the slot's bullet mods ride it).
@@ -351,6 +373,8 @@ func dash_cut(a: Vector2, b: Vector2) -> int:
 		game.cut_fx(p)
 		if _cut(foe, dmg, a, Vector2.ZERO, true):
 			killed = true
+	_break_crates(func(at: Vector2) -> bool:
+		return at.distance_to(Geometry2D.get_closest_point_to_segment(at, a, b)) <= Tuning.card_katana_dash_half)
 	dash_cuts += n
 	if killed:
 		game.blade_stop()

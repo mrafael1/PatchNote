@@ -645,3 +645,43 @@ func test_the_blade_and_the_parry_draw_no_stream() -> void:
 	for s: RandomNumberGenerator in [RunState.director_rng, RunState.gameplay_rng, RunState.loot_rng, RunState.pick_rng]:
 		after.append(s.state)
 	assert_eq(after, before, "no draw on any RunState stream")
+
+
+## M108.1 (owner: "I don't see any katana movement when attacking, only effect"): the blade in hand
+## sweeps the cut's cone, then points back along the aim. Fails on M108 (no KitActor.swing).
+func test_the_blade_in_hand_sweeps_through_the_cut() -> void:
+	var kit := KitActor.new()
+	kit.aim = Vector2.RIGHT
+	assert_eq(kit.gun_index(), KitGuns.dir_index(Vector2.RIGHT), "at rest the blade points along the aim")
+	kit.swing(Vector2.RIGHT, 110.0, false)
+	var a := kit.hold_dir().angle()
+	assert_almost_eq(a, deg_to_rad(-55.0), 0.2, "a swing starts on one edge of the cone")
+	assert_ne(kit.gun_index(), KitGuns.dir_index(Vector2.RIGHT), "so the blade is drawn turned")
+	kit.swing(Vector2.RIGHT, 110.0, true)
+	assert_gt(kit.hold_dir().angle(), 0.5, "the second cut comes from the other side")
+	kit._swing_t = 1.0
+	assert_eq(kit.hold_dir(), Vector2.RIGHT, "after the cut it follows the aim again")
+	kit.free()
+
+
+## M108.1 (owner playtest: "katana does not destroy crate"): a swing breaks a Crates crate in its
+## cone, and leaves one behind the player alone. Fails on M108 (the blade ignored crates).
+func test_a_swing_breaks_a_crate_in_its_cone() -> void:
+	await _boot()
+	game.card.slot_in("katana", 0, 0)
+	game.card.slot_in("crates", 1, 0)
+	await wait_physics_frames(2)
+	var k: RefCounted = game.card.module("katana")
+	var crates: RefCounted = game.card.module("crates")
+	var p := Vector2i((game.player.global_position / Tuning.TILE).floor())
+	(game.memo.get_or_add("crates", {}) as Dictionary)[game.current] = [[p.x + 1, p.y, "", false]]
+	crates.call(&"_show", game.room())
+	var standing: Array = crates.call(&"standing")
+	assert_eq(standing.size(), 1, "a crate stands a tile to the right")
+	game.loadout().current().ready_in = 0.0
+	k.call(&"swing", Vector2.LEFT)
+	assert_eq(int(k.get(&"crates_cut")), 0, "a swing the other way leaves it standing")
+	game.loadout().current().ready_in = 0.0
+	k.call(&"swing", Vector2.RIGHT)
+	assert_eq(int(k.get(&"crates_cut")), 1, "a swing at it breaks it")
+	assert_eq((crates.call(&"standing") as Array).size(), 0, "no crate stands")

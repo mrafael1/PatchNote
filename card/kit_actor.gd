@@ -50,6 +50,8 @@ var bar := false
 ## M71c.1: the weapon in hand, drawn apart from the body (KitGuns): its id ("" none), the exact
 ## aim (the art snaps to 16 directions; the shot does not), the recoil of the last shot.
 const KICK_TIME := 0.09
+const SWING_TIME := 0.12    ## M108.1: the Katana's blade sweeps its cone in this long...
+const SWING_HOLD := 0.2     ## ...and rests on the cut's end until this long after the swing began
 var gun := ""
 var aim := Vector2.RIGHT
 ## M73: Auto-fire holds the aim (the body faces the gun's target, not the mouse); a champion
@@ -69,6 +71,9 @@ var stunned := false
 ## M77d: a Swarm extra fighting for the player (Swarm evolved): a lime ring at its feet.
 var ally := false
 var _kick_at := -100000
+var _swing_t := 100.0       ## seconds since the swing began (frame time, as the cut's effect plays)
+var _swing_dir := Vector2.RIGHT
+var _swing_half := 0.0      ## half the swept cone, radians, signed (the way the blade travels)
 var _ammo_was := -1
 var _ammo_kind_was := ""
 var _shot_at := -1000        ## msec: a round left the row
@@ -131,6 +136,7 @@ static func tick() -> int:
 func _process(delta: float) -> void:
 	_flash = maxf(0.0, _flash - delta)
 	_hit = maxf(0.0, _hit - delta)
+	_swing_t += delta
 	var body := get_parent() as Node2D
 	if body == null:
 		return
@@ -446,9 +452,26 @@ func kick() -> void:
 	_kick_at = Time.get_ticks_msec()
 
 
+## M108.1: the Katana swings: the blade in hand sweeps `span_deg` across `dir` (from one edge of
+## the cut's cone to the other; `flip` the other way round), then rests on the end for a moment.
+func swing(dir: Vector2, span_deg: float, flip: bool) -> void:
+	_swing_t = 0.0
+	_swing_dir = dir.normalized()
+	_swing_half = deg_to_rad(span_deg) / 2.0 * (-1.0 if flip else 1.0)
+	queue_redraw()
+
+
+## Where the held weapon points as drawn: the aim, or the swing's sweep while a cut plays.
+func hold_dir() -> Vector2:
+	if _swing_t >= SWING_HOLD:
+		return aim
+	var t := clampf(_swing_t / SWING_TIME, 0.0, 1.0)
+	return _swing_dir.rotated(lerpf(-_swing_half, _swing_half, 1.0 - (1.0 - t) * (1.0 - t)))
+
+
 ## The direction the gun is drawn in (0..15, KitGuns.dir_index).
 func gun_index() -> int:
-	return KitGuns.dir_index(aim)
+	return KitGuns.dir_index(hold_dir())
 
 
 ## From the body's middle to the barrel's tip (world px): the hand held out, then the gun.
@@ -461,7 +484,7 @@ func gun_out() -> float:
 ## that point, so a shot leaves the barrel with no sideways step. The shot itself is born on
 ## the same line a little inside the barrel (Shooter.muzzle_offset, unchanged).
 func gun_tip() -> Vector2:
-	return (aim.normalized() * KitGuns.reach(gun)).round() * px
+	return (hold_dir().normalized() * KitGuns.reach(gun)).round() * px
 
 
 ## The gun's top-left (world px from the body's middle) as it is drawn now.

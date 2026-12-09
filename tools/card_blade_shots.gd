@@ -138,7 +138,7 @@ func _run() -> void:
 	await _foe("trojan", Vector2(40, 58))
 	await _aim(Vector2(200, 0))
 	k2.call(&"swing", Vector2.RIGHT)
-	await _wait(2)
+	await _wait(5)   # M108.1: mid-sweep, so the blade in hand shows turned
 	await _shot("2_cut")
 	await _wait(10)
 	_game.loadout().current().ready_in = 0.0
@@ -146,7 +146,7 @@ func _run() -> void:
 	await _wait(10)
 	_game.loadout().current().ready_in = 0.0
 	k2.call(&"swing", Vector2.RIGHT)
-	await _wait(2)
+	await _wait(5)
 	await _shot("2_finisher")
 
 	# 3. The lethal dash (1.0) through a line of enemies.

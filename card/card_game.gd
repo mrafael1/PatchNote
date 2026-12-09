@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M108"
+const BUILD := "M108.1"
 const ART_MIN := Vector2i(534, 300)
 const ART_MAX := Vector2i(640, 360)
 const TOWER_W := 102
@@ -3868,6 +3868,9 @@ func slash_fx(at: Vector2, dir: Vector2, wide: bool, flip: bool, hot: bool) -> v
 	fx.scale.y = -1.0 if flip else 1.0
 	fx.z_index = 20
 	world.add_child(fx)
+	var held := player.get_node_or_null(^"Kit") as KitActor if is_instance_valid(player) else null
+	if held != null:
+		held.swing(dir, float(span), flip)   # M108.1: the blade itself sweeps the cone
 	sound.play(&"blade_swing", 0.06, 1.15 if wide else 1.0)
 
 
