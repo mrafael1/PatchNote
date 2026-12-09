@@ -15,6 +15,30 @@ static var chat_open := false
 ## M64.3 (PLAN v10.1 0.11.1 decision 4, P3-P4): a press on a HUD piece being placed (HudSetup) is
 ## down: it is not a shot. Only a human's input reads it; a bot's never does.
 static var hud_drag := false
+## M93 (owner 2026-12-07): the card run's left HUD (the module rack). `over_hud`: the pointer is on
+## it; `dragging_module`: a chip is held (the pointer may have left the rack). The run writes both
+## every frame. A shoot press that begins while either is on is the HUD's, not a shot: `ui_press`
+## latches it until the button is released. A press that began in the room keeps firing when the
+## aim sweeps over the rack. Only a human's input reads them; a bot's never does.
+static var over_hud := false
+static var dragging_module := false
+static var ui_press := false
+
+
+## M93: the latch, from the shoot button's state this tick. Returns whether the press is a shot.
+static func shot_allowed(down: bool, just: bool) -> bool:
+	if not down:
+		ui_press = false
+	elif dragging_module or (just and over_hud):
+		ui_press = true
+	return down and not hud_drag and not ui_press
+
+
+## M93: the run is gone: nothing of its HUD holds the trigger.
+static func release_hud() -> void:
+	over_hud = false
+	dragging_module = false
+	ui_press = false
 
 
 func _physics_process(_delta: float) -> void:
@@ -32,7 +56,7 @@ func _physics_process(_delta: float) -> void:
 		reload_pressed = false
 		return
 	move = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
-	fire = Input.is_action_pressed(&"shoot") and not hud_drag
+	fire = shot_allowed(Input.is_action_pressed(&"shoot"), Input.is_action_just_pressed(&"shoot"))
 	dash_pressed = Input.is_action_just_pressed(&"dash")
 	jump_pressed = Input.is_action_just_pressed(&"jump")
 	jump_held = Input.is_action_pressed(&"jump")

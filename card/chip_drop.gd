@@ -41,6 +41,30 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 
+## M95.2 (owner 2026-12-08): a chip on the floor shows the colours it snaps in before it is taken:
+## a 6 x 2 bar centred on its top border (its top teeth's colour) and one on its bottom border
+## (its bottom teeth's), in a 1 px ink notch, inside the chip's own box `r` (`on`'s px; `s` the
+## chip's scale). Drawn from `on`'s _draw.
+static func edge_pips(on: CanvasItem, id: String, r: Rect2, s := 1.0) -> void:
+	var e := CardCombos.edge_colours(id)
+	for i in 2:
+		if e[i] == "":
+			continue
+		var col: Array = KitArt.ramp(e[i])
+		var at := pip_rect(r, i == 1, s)
+		on.draw_rect(Rect2(at.position.x - s, at.position.y, at.size.x + 2.0 * s, at.size.y), KitArt.ink())
+		on.draw_rect(at, col[3])
+		on.draw_rect(Rect2(at.position, Vector2(at.size.x, s)), col[4])
+
+
+## M95.2: where a pip sits on the chip's box `r`: PIP wide, centred, on its top or bottom border.
+const PIP := Vector2(6, 2)
+static func pip_rect(r: Rect2, bottom: bool, s := 1.0) -> Rect2:
+	var sz := PIP * s
+	var x := roundf(r.position.x + (r.size.x - sz.x) / 2.0)
+	return Rect2(Vector2(x, roundf(r.end.y - sz.y if bottom else r.position.y)), sz)
+
+
 func _draw() -> void:
 	if id == "":
 		return
@@ -55,7 +79,9 @@ func _draw() -> void:
 		# In the air: from the bay to the spot, over a hump.
 		var u := since() / ARC
 		var p := from.lerp(Vector2(0, -cs.y - 6), u) + Vector2(0, -sin(u * PI) * 30.0)
-		draw_texture(chip, (p - Vector2(cs.x / 2.0, 0)).round())
+		var air := (p - Vector2(cs.x / 2.0, 0)).round()
+		draw_texture(chip, air)
+		edge_pips(self, id, Rect2(air, cs))
 		return
 	var after := since() - ARC
 	var hop := 0.0
@@ -64,9 +90,10 @@ func _draw() -> void:
 	var bob := [0, 1, 2, 2, 2, 1, 0, 0][k % 8] as int
 	var shadow := KitArt.shadow_tex(18 - bob * 2, 4)
 	draw_texture(shadow, Vector2(-shadow.get_width() / 2.0, -2))
-	draw_rect(Rect2(-5 + bob, 0, 10 - bob * 2, 1), KitCard.tag_ramp(tag)[3])
 	var top := -cs.y - 6 - bob - hop
 	draw_texture(chip, Vector2(-cs.x / 2.0, top))
+	# M95.2: its teeth's colours on its own top and bottom borders (the tag's bar on the floor went).
+	edge_pips(self, id, Rect2(Vector2(-cs.x / 2.0, top), cs))
 	if shine and not SaveGame.reduce_flashing() and k % 6 < 4:
 		# Two glints on its corners, taking turns.
 		for q: Array in [[-cs.x / 2.0 + 2.0, top + 3.0, 0], [cs.x / 2.0 - 3.0, top + cs.y - 8.0, 1]]:

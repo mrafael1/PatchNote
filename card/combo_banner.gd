@@ -22,12 +22,22 @@ const SUB_IN := 0.16         ## the tab sliding out from under the plate
 const SUB_HOLD := 1.4        ## a tab that came late still shows this long
 const STACK := 1.2           ## M92.4: a snap this soon after the last one joins the banner, under it
 const PITCH := 13            ## M92.4: art px from one stacked strip to the next
+## M93 (a mockup: only the preview sets `dock_fn`): instead of fading, the banner holds HOLD, folds
+## into its buff chips (FOLD) and they fly to the buff bar (FLY each, STAGGER apart).
+const HOLD := 1.3
+const FOLD := 0.16
+const FLY := 0.3
+const STAGGER := 0.07
 const MERGE := 0.9           ## a combo arriving this soon after a lone snap takes it as its tab
 
 ## What shows now and what waits: {secret, src, snap, readout, snap_src, sub_at} (secret "": a
 ## snap alone; snap "": no tab; sub_at: the banner's age when the tab came).
 var queue: Array = []
 var age := 0.0
+## M93: where chip `i` of the banner docks (the parent's art px, the chip's top-left). Not set (the
+## game): the banner fades as before. `docked`: the entry's chips arrived.
+var dock_fn := Callable()
+signal docked(entry: Dictionary)
 var _last := -1
 
 
@@ -47,10 +57,36 @@ func is_secret() -> bool:
 	return not queue.is_empty() and String(queue[0]["secret"]) != ""
 
 
+## M93: the chips entry `e` folds into: [[kind, src, y of its strip on the banner], ...].
+static func chips_of(e: Dictionary) -> Array:
+	var out: Array = []
+	var y := 0.0
+	if String(e["secret"]) != "":
+		out.append(["secret", String(e["src"]), 8.0, String(e["secret"])])
+		y = float(KitReadout.combo_size(String(e["secret"])).y)
+	for st: Array in strips(e):
+		out.append(["snap", String(st[2]), y, String(st[0])])   # M94.2: + the name (its glyph)
+		y += PITCH
+	return out
+
+
+## M93: the banner's age when the hold ends and the fold begins (dock mode).
+func hold_end() -> float:
+	return maxf(DROP + HOLD, _last_at(queue[0]) + HOLD) if not queue.is_empty() else 0.0
+
+
+func docking() -> bool:
+	return dock_fn.is_valid() and not SaveGame.reduce_flashing()
+
+
 func life() -> float:
 	if queue.is_empty():
 		return 0.0
 	var e: Dictionary = queue[0]
+	if dock_fn.is_valid():
+		if not docking():
+			return hold_end()
+		return hold_end() + FOLD + FLY + STAGGER * maxi(0, chips_of(e).size() - 1)
 	if String(e["secret"]) == "":
 		return maxf(SNAP_LIFE, _last_at(e) + SUB_HOLD)
 	# A tab that came late is held long enough to be read.
@@ -143,6 +179,8 @@ func advance(real: float) -> void:
 		return
 	age += real
 	if age >= life():
+		if dock_fn.is_valid():
+			docked.emit(queue[0])
 		queue.pop_front()
 		age = 0.0
 		visible = not queue.is_empty()
@@ -172,7 +210,10 @@ func _draw() -> void:
 		return
 	var e: Dictionary = queue[0]
 	var calm := SaveGame.reduce_flashing()
-	var a := 1.0 if calm else clampf((life() - age) / FADE, 0.0, 1.0)
+	if docking() and age >= hold_end():
+		_draw_dock(e)
+		return
+	var a := 1.0 if calm or dock_fn.is_valid() else clampf((life() - age) / FADE, 0.0, 1.0)
 	var dy := 0.0 if calm else -roundf((1.0 - clampf(age / DROP, 0.0, 1.0)) * 12.0)
 	var white := not calm and age >= DROP and age < DROP + FLASH
 	var name := String(e["secret"])
@@ -233,3 +274,25 @@ func _draw_more(more: Array, y: float, a: float) -> void:
 			continue
 		var tex := KitArt.tex_of("combo_snap|%s|0" % tag, func() -> KitBuf: return KitReadout.combo_sub(tag, rd, ssrc, false))
 		draw_texture(tex, Vector2(-roundf(tex.get_width() / 2.0), y + i * PITCH - roundf((1.0 - out) * PITCH)), Color(1, 1, 1, a))
+
+
+## M93: the fold and the flight. Each strip of the banner shrinks to a 16 x 16 block in two flat
+## steps (no scaling: a bar, then the chip), then the chip flies to its seat on the buff bar, whole
+## px, easing out.
+func _draw_dock(e: Dictionary) -> void:
+	var t := age - hold_end()
+	var list := chips_of(e)
+	for i in list.size():
+		var kind := String(list[i][0])
+		var src := String(list[i][1])
+		var from := Vector2(-8.0, float(list[i][2]))
+		var rim: Array = BuffBar.rim_of(kind, src)
+		if t < FOLD:
+			var w := 64.0 if t < FOLD / 2.0 else 30.0
+			draw_rect(Rect2(-w / 2.0, from.y + 4.0, w, 8.0), KitArt.ink())
+			draw_rect(Rect2(-w / 2.0 + 1.0, from.y + 5.0, w - 2.0, 6.0), rim[3])
+			continue
+		var f := clampf((t - FOLD - i * STAGGER) / FLY, 0.0, 1.0)
+		var to: Vector2 = Vector2(dock_fn.call(i)) - position
+		var eased := 1.0 - (1.0 - f) * (1.0 - f)
+		draw_texture(BuffBar.chip_tex(kind, String(list[i][3]), src, -1.0, f < 0.15), (from.lerp(to, eased)).round())

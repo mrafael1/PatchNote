@@ -59,6 +59,9 @@ var _lost_n := 0
 ## are one board now (StatusBar, a child made in _ready). `status_at`: its top-left in this node's
 ## art px (the game puts it 3 px under the frame's top edge).
 var status: StatusBar
+## M94: the run's buff bar shows the Crates buffs as timed chips; the wall rail's row is not drawn
+## (it would sit under the bar on the smallest frame). False without a buff bar (a bare HUD).
+var buffs_in_bar := false
 var status_at := Vector2i(5, 3)
 
 
@@ -241,12 +244,12 @@ func _draw() -> void:
 
 ## The buffs, the boss's bar and the minimap (everything but the hearts, the bits and the keys).
 func _draw_rest(calm: bool, now: int) -> void:
-	if not buffs.is_empty():
+	if not buffs.is_empty() and not buffs_in_bar:
 		# M77b: one dark plate under the buffs, as the bits count has (M77d review: now on the
 		# hearts row, in line with the bits box and the key slot).
 		var p0 := Vector2(buff_at(0)) - Vector2(2, 2)
 		draw_rect(Rect2(p0, Vector2(buffs.size() * BUFF_STEP + 2, 11)), KitArt.ink())
-	for i in buffs.size():
+	for i in (0 if buffs_in_bar else buffs.size()):
 		_draw_buff(i, buffs[i] as Array, calm)
 	if boss_frac >= 0.0:
 		var filled := clampi(ceili(boss_frac * 224.0), 0, 224)

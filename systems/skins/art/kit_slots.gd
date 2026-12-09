@@ -52,7 +52,21 @@ const BEND_TOP := 6
 const BEND_H := 22
 
 
+## M94.1: a tooth's ramp in its partner's colour (`full` its five steps). Matched ("hi") the ramp
+## is whole: body `full[3]`, the inner highlight pixel `full[4]`. M94.4 (owner: never a dull grey):
+## at rest the three steps an open tooth uses (shade, body, the lit tip pixel) are the palette's
+## own steps 1, 2, 3, one down from matched and as saturated (M94.1 dimmed them by HSV: grey).
+static func pin_ramp(full: Array, rest: bool) -> Array:
+	if not rest:
+		return full
+	return [full[1], full[2], full[3], full[3], full[4]]
+
+
 static func _ramp_of(h: Dictionary) -> Array:
+	var pin := String(h.get("pin", ""))
+	if pin != "":
+		# M95: `pin` is the edge's colour itself (a ramp's name), not a partner module.
+		return pin_ramp(KitArt.ramp(pin), String(h.get("tone", "open")) == "open")
 	var r: Array = KitArt.ramp(String(h.get("ramp", "orange")))
 	if bool(h.get("dim", false)):
 		return [r[0], r[0], r[1], r[2], r[3]]
@@ -63,8 +77,9 @@ static func _ramp_of(h: Dictionary) -> Array:
 static func half_key(h: Dictionary) -> String:
 	if h.is_empty():
 		return "-"
-	return "%d%s%s%d%d%d%d%d" % [int(h.get("oc", false)), String(h.get("tone", "open")).left(1), String(h.get("ramp", "orange")),
-		int(h.get("dim", false)), int(h.get("white", false)), int(h.get("flare", false)), int(h.get("outer", false)), int(h.get("lit", false))]
+	return "%d%s%s%d%d%d%d%d%s" % [int(h.get("oc", false)), String(h.get("tone", "open")).left(1), String(h.get("ramp", "orange")),
+		int(h.get("dim", false)), int(h.get("white", false)), int(h.get("flare", false)), int(h.get("outer", false)), int(h.get("lit", false)),
+		String(h.get("pin", ""))]
 
 
 ## The tooth spans of one row (x0..x1, tower x): knobs on a widget's bottom edge (`upper`: the

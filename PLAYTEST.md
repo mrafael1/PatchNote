@@ -1,4 +1,39 @@
-# Next playtest: M92, the readability pass (PLAN 6.138)
+# Next playtest: M95, the colour is the boost (PLAN 6.141)
+
+- **The rule.** Each module has coloured teeth on top and below. Two facing rows of the same colour snap, always; two of different colours never do. Try Anticipation over Auto-fire (cyan on cyan), then swap them (red on violet: nothing).
+- **The boost is the colour's.** Cyan fire rate, red damage, violet move speed, orange reload, mint kill bits. Two seams of one colour add up.
+- **Secret combos** are as before: card-wide named pairs, no colour needed.
+
+- **M95.1.** Two seams of one colour: the chip in the buff bar shows x2 and its tooltip the total (+30%). Nine modules have teeth on one edge only (a flat edge never snaps): Champion, Flask, Fusion, Locked room, Mutation, Shop end a stack; Bank, Lucky Charm, Timer start one.
+
+- **M95.2.** Every module has teeth on both edges again; the nine one-colour modules (Bank, Champion, Flask, Fusion, Locked room, Lucky Charm, Mutation, Shop, Timer) wear their colour top and bottom and snap on both. A chip on the floor shows its top and bottom teeth colours as small bars on its own top and bottom borders. Buff bar glyphs sit centred in their seats; the x2 badge is in the chip's corner.
+
+One-liners (PLAN 9, M95): the five colours, their boosts and each module's colours are my picks: change any? 103 of 552 orders snap: right? Floor pips: readable?
+
+# Earlier: M94, HUD hardware and the buff bar (PLAN 6.140)
+
+(M94.3 to M94.5 below, the partner tables, are replaced by M95.)
+
+- **USB plug.** Top left, between the rack and the hearts. Take a hit: a spark at the plug, the LED flickers. Pick up a bit or a key: a pulse runs into the bar.
+- **Buff bar.** Right of the keys, on two sagging cables. Make a combo: the banner folds, its chips fly into the bar, a coloured pulse crosses the data cable. Hover a chip: name on top, stat under it. Quick-draw's boost and the Crates buffs show there with a draining bar.
+- **Coloured teeth (M94.1).** The big teeth of each module box wear a partner's colour: one colour on top, one below, dimmed at rest. A module with one partner has no top teeth. Snap two modules: the teeth go full bright. Lift a chip: the teeth where it would snap blink bright. The small chips are plain again.
+
+- **M94.2.** Hover a seam between two snapped modules: no floating combo tags any more. The two bars sit 1 px under the top edge, the USB plug right on the rack's wall. Buff chips are smaller (12 px), each with its own glyph.
+
+- **M94.3: the teeth are the rule.** A pair snaps only when the colours line up: a module's top teeth name the module that must sit right above it, its bottom teeth the one right below. Put Quick-draw over Auto-fire: nothing. Swap them: HAIR TRIGGER. Top or bottom partner from the table's order; nine pairs snap either way up: right?
+
+- **M94.4.** Facing teeth name each other: the upper module's bottom teeth are the lower module's icon colour and the other way round, saturated, never grey. Four boosts have no edge left and cannot snap (HAIR TRIGGER, SIDESTEP, REEL-IN, GILDED): accept? The status bar plugs into the rack with gold fingers in a slot (no USB plug): the spark and the pickup pulse play on the fingers.
+
+One-liners (PLAN 9, M94): Crates buffs in the bar? One colour per edge clear? M83 jumper as the bridge? Second module's icon on a snap chip? Buff bar over the north door on the smallest frame?
+
+# Earlier: M93, no shot from the left HUD (PLAN 6.139)
+
+- **In the game.** Click or drag a chip on the module rack: no shot. Hold fire in the room and sweep the aim over the rack: it keeps firing.
+- **Mockups to judge** (not in the game): `godot --path . -s tools/card_m93_preview.gd`, keys on screen. F1 the edge-pins board (single bridge, sandwich, held chip). F2 / F3 the banner folding into chips that dock in the buff bar; F4 a timed buff; hover a chip.
+
+One-liners (PLAN 9, M93): the press latch right? Pins per partner on both edges: readable? Pins over the teeth, or instead? The buff bar as shown; Crates buffs into it?
+
+# Earlier: M92, the readability pass (PLAN 6.138)
 
 In the game:
 - **Minimap.** Walk behind it (top right), or let an enemy or a bit get there: it goes see-through, then comes back.
