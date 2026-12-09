@@ -149,3 +149,31 @@ func test_the_glitch_takes_the_stage_hp() -> void:
 	var b := CardFoes.spawn("glitch", game.player.global_position + Vector2(-300, 0), 3)
 	await wait_physics_frames(2)
 	assert_almost_eq((b.get(&"health") as Health).max_hp(), (a.get(&"health") as Health).max_hp() * Tuning.card_s3_hp, 0.001)
+
+
+# --- M102.2: the first two bosses ---------------------------------------------------------------
+
+func test_the_boss_hurts_where_its_legs_and_claws_are_drawn() -> void:
+	await _boot()
+	RunState.invincible = false
+	var boss := CardFoes.spawn("boss", game.player.global_position + Vector2(400, 0), 1)
+	await wait_physics_frames(2)
+	var hp := Component.find(game.player, Health) as Health
+	var before := hp.hp()
+	boss.call(&"_touch", game.player, Vector2.LEFT)
+	assert_eq(hp.hp(), before, "far away: nothing")
+	game.player.global_position = (boss as Node2D).global_position + Vector2(-85, 0)   # beside the body, on a leg
+	boss.call(&"_touch", game.player, Vector2.LEFT)
+	assert_lt(hp.hp(), before, "the legs hurt (the old box stopped at 68 px)")
+
+
+func test_the_boss_throws_a_ring_where_its_rush_ends() -> void:
+	await _boot()
+	var boss := CardFoes.spawn("boss", game.player.global_position + Vector2(300, 0), 1)
+	var seen := 0
+	for i in 900:
+		await wait_physics_frames(1)
+		if (boss.get(&"attacks_done") as Array).has(&"charge"):
+			seen = _enemy_shots()
+			break
+	assert_gte(seen, Tuning.card_boss_charge_burst, "bullets in the air the frame the rush ends")

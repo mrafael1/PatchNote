@@ -7,7 +7,7 @@ extends SceneTree
 ## Real window at 1602 x 900. Never opens the save (the run scene does not). The player is
 ## invincible and stands still in the start room. A hard timer quits the tool whatever happens.
 
-const HARD_QUIT := 60.0
+const HARD_QUIT := 90.0
 var _dir := "res://.check/m102"
 var _game: Node   # a CardGame (untyped: a tool script compiles before the autoloads exist)
 
@@ -100,5 +100,17 @@ func _run() -> void:
 			break
 	await _wait(16)
 	await _shot("5_elite_rings")
+	await _clear()
+
+	# The stage 1 boss: its body beside the player (to judge its hitbox), then a rush's end.
+	var boss: Node = foes.spawn("boss", at + Vector2(300, 0), 1)
+	await _wait(20)
+	await _shot("6_boss_body")
+	for i in 900:
+		await physics_frame
+		if boss.get(&"attacks_done").has(&"charge"):
+			break
+	await _wait(10)
+	await _shot("7_boss_rush_end")
 	print("[card_foe_shots] done")
 	quit(0)
