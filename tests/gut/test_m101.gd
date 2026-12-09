@@ -86,8 +86,10 @@ func test_the_beat_redraws_past_the_slam_until_the_surge_ends() -> void:
 	var tw := game.tower
 	tw._gap_t0[2] = tw._now() - int((Tower.SNAP_TIME + 0.05) * 1000.0)
 	assert_true(tw._gap_busy(), "the surge still runs after the snap's frames")
-	assert_gt(Tower.SNAP_FX_TIME, Tower.SLAM_AT + Tower.SURGE_TIME + 2 * Tower.SURGE_GAP - 0.001,
-			"long enough for x3's three waves")
+	# M101.1: the current crosses a whole 4-widget block (3 pitches from a bottom seam to the top).
+	var pitch := KitTower.unit_y(1) - KitTower.unit_y(0)
+	assert_gt(Tower.SNAP_FX_TIME, Tower.SLAM_AT + 3.0 * pitch / Tower.SURGE_SPEED + 2 * Tower.SURGE_GAP + 0.1,
+			"long enough for x3's three waves to cross a 4-widget block")
 	for q in tw._gap_t0.size():
 		tw._gap_t0[q] = tw._now() - int(Tower.SNAP_FX_TIME * 1000.0) - 10
 	assert_false(tw._gap_busy(), "then it rests")

@@ -87,7 +87,8 @@ const EVO_FLASH := 0.066  ## an evolution: the conduit flashes (1-2 frames)
 const SPARK_TIME := 0.25
 const SURGE_TIME := 0.2
 const SURGE_GAP := 0.07
-const SNAP_FX_TIME := 0.55   ## SLAM_AT + SURGE_TIME + 2 * SURGE_GAP, rounded up: the beat redraws until then
+const SURGE_SPEED := 240.0  ## px a second: one widget's half span in SURGE_TIME (M101.1: the speed holds over a block)
+const SNAP_FX_TIME := 1.1   ## the longest beat (a 4-widget block's far end, x3's last wave), rounded up
 
 var loadout: Loadout
 var game_card: GameCard:
@@ -1633,15 +1634,24 @@ func _draw_snap_fx(g: int, pos: Array[int], since: float, ramp: Array, level: in
 					draw_rect(Rect2(floorf(q.x), floorf(q.y), 1, 1), tail if b2 == 0 else Color(tail, 0.5))
 				var hs := 2.0 if level >= 2 and u < 0.5 else 1.0
 				draw_rect(Rect2(floorf(p.x), floorf(p.y), hs, hs), head)
-	var up_top := KitTower.unit_y(g) + pos[g]
-	var lo_bot := KitTower.unit_y(g + 1) + pos[g + 1] + KitTower.WH - 1
+	# M101.1 (owner 2026-12-09): the current runs through every widget linked to the joint, not only
+	# the new pair: up to the block's top widget and down to its bottom one, at SURGE_SPEED.
+	var a := g
+	while a > 0 and link_shown(a - 1):
+		a -= 1
+	var bb := g + 1
+	while bb < gap_count() and link_shown(bb):
+		bb += 1
+	var up_top := KitTower.unit_y(a) + pos[a]
+	var lo_bot := KitTower.unit_y(bb) + pos[bb] + KitTower.WH - 1
 	var span := maxi(cy - up_top, lo_bot - cy)
+	var run := span / SURGE_SPEED
 	for w in level:
 		var tw := t - w * SURGE_GAP
-		if tw < 0.0 or tw >= SURGE_TIME:
+		if tw < 0.0 or tw >= run:
 			continue
-		var d2 := int(tw / SURGE_TIME * span)
-		var fade := 1.0 - tw / SURGE_TIME * 0.6
+		var d2 := int(tw * SURGE_SPEED)
+		var fade := 1.0 - tw / run * 0.6
 		# The wash the wave leaves behind it, from the seam to the front (both widgets).
 		var top := maxi(cy - d2 + 2, up_top + 1)
 		var bot := mini(cy + d2 - 2, lo_bot - 1)
@@ -1654,8 +1664,16 @@ func _draw_snap_fx(g: int, pos: Array[int], since: float, ramp: Array, level: in
 			draw_rect(Rect2(3, mini(y, ahead), 62, 2), Color(ramp[4], 0.9 * fade))
 			var behind := y + 1 if y < cy else y - 1
 			draw_rect(Rect2(3, behind if y < cy else behind, 62, 1), Color(ramp[3], 0.6 * fade))
+	# A chained widget beyond the pair blinks its ring in the colour as the first wave reaches its far edge.
+	for i in range(a, bb + 1):
+		if i == g or i == g + 1:
+			continue
+		var far := (KitTower.unit_y(i) + pos[i]) if i < g else (KitTower.unit_y(i) + pos[i] + KitTower.WH - 1)
+		var reach_at := absi(far - cy) / SURGE_SPEED
+		if t >= reach_at and t < reach_at + 0.066:
+			_ring(i, pos[i], ramp[4], 0.45 if level < 3 else 0.7)
 	if level >= 3:
-		var tl := t - (level - 1) * SURGE_GAP - SURGE_TIME
+		var tl := t - (level - 1) * SURGE_GAP - run
 		if tl >= 0.0 and tl < 0.1:
 			draw_rect(Rect2(3, up_top + 1, 62, lo_bot - up_top - 1), Color(ramp[3], 0.18 * (1.0 - tl / 0.1)))
 

@@ -281,7 +281,7 @@ the milestone's Numbers.
 | M84 | **Friends playtest tweaks: bank, armory, difficulty** | PLAN 0.18 (the v17 friends playtest, owner decisions 2026-12-05/06): Bank tiers 0 / 25 / 50 / 150 and a 15-bit Ranter hit; the armory is a test range (the gun fires and swaps, free rounds, a target dummy that never dies and counts nothing); Easy / Normal difficulty picked before a new run (Easy preselected), Normal = x1.5 commons with the same bits per room, enemy cooldowns x0.8, wind-ups x0.8, speed x1.1, bosses unchanged; sparse save setting and telemetry field (built: 6.125) | new test_m84; test_m74c, test_settings, the M43.3 rules fixture updated |
 | M77b | **The polish review** | A reviewer pass over M73-M77: every module, weapon card, held gun, room beat, the armory, the shop, the route screen and the HUD side by side; the clear small mismatches fixed (off-centre icons, a clipped EVOLVED tab, the EVO word across its bar, beats on top of each other, the word beats' style, bare buffs on the wall rail, the offer lines' case, an ejected Evolve's tab and heart); the rest listed for the owner (built: 6.105) | test_m77b 7/7 |
 | M100 | **The big cleanup** | owner 2026-12-09: delete the old game (tag `pre-cleanup` first), card-run gates (`check.ps1` rewritten: import, two inert boots, GUT, `card_hash`), PLAN v9 archived, this file. **Numbers:** `card_hash` 0 failures against `ref_m100` (recorded before the first deletion) | — |
-| M101 | **The snap in its link's colour** | owner 2026-12-09 (readability): a snap plays a beat in its link's colour like a module's install (spark burst, a surge of current through both widgets, the frame lines and blink in the colour), stronger at x2 / x3 (more sparks and waves, a shake, a higher click). **Numbers:** card hash unchanged (`ref_m100`) | the look of the beat |
+| M101 / M101.1 | **The snap in its link's colour** (M101.1: it runs through the whole linked block) | owner 2026-12-09 (readability): a snap plays a beat in its link's colour like a module's install (spark burst, a surge of current through both widgets, the frame lines and blink in the colour), stronger at x2 / x3 (more sparks and waves, a shake, a higher click). **Numbers:** card hash unchanged (`ref_m100`) | the look of the beat |
 
 ### 2.1 As built (M100): the big cleanup
 **What went:** 958 tracked files: `campaign/`, `devsession/`, `genres/`, `director/`, `events/`,
@@ -316,6 +316,12 @@ and the ring blink take the link's colour (the ring 0.45, 0.7 at x3). x2 / x3 sh
 **Tests:** `test_m101.gd` (3: colour and level per seam, x2 and x3, the redraw window); fails on M100
 (no `snap_colour`). **Captures:** `.check/m101/snap_0..2.png` (orange x1, cyan x2, cyan x3, 8 moments
 from 0.05 to 0.5 s). **Numbers:** card hash 0 failures against `ref_m100`.
+**M101.1 (owner 2026-12-09: "it should spread to the modules linked"):** the surge runs through the
+whole linked block, not only the new pair: from the seam up to the block's top widget and down to its
+bottom one at `SURGE_SPEED` (240 px/s, the old half-widget pace), and each chained widget beyond the
+pair blinks its ring in the colour as the first wave reaches its far edge. `SNAP_FX_TIME` 1.1 s (a
+4-widget block, x3). Captures: `.check/m101/snap_0..3.png` (a 4-block snapping at its top and bottom
+seams).
 
 ## 3. Still open (each with a proposed default)
 - **M101 (2.2):** the snap's beat is my design (sparks, surge waves, wash at x3, shake and a higher
