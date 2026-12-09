@@ -55,6 +55,11 @@ var aim := Vector2.RIGHT
 ## wears a crown.
 var aim_locked := false
 var crown := false
+## M106: a carrier: the chip it stole over its head ("upgrade": the upgrade chip), the sprite
+## outlined in the chip's tag colour, and motion lines behind it for a speed boost.
+var carry := ""
+var carry_tag := ""
+var carry_speed := false
 ## M75: the Flask's shield round the player (overclocked); a stunned enemy (the Grapple, 1.0):
 ## stars over its head.
 var shield := false
@@ -270,6 +275,47 @@ func _tex() -> Texture2D:
 	return KitArt.tex(look, _frame, _flash > 0.0, _flip)
 
 
+## M106: the carrier's outline: its sprite's frame grown by 1 art px in the tag's colour (white for
+## an upgrade), drawn under the sprite; motion lines behind it for a speed boost.
+func _carry_col() -> Color:
+	if carry == "upgrade" or not KitCard.TAGS.has(carry_tag):
+		return Color.WHITE
+	return KitArt.ramp(String(KitCard.TAGS[carry_tag]))[3]
+
+
+func _draw_carry_outline(at: Vector2) -> void:
+	var name := look
+	var frame := _frame
+	var flip := _flip
+	var col := _carry_col()
+	var ot := KitArt.tex_of("carry|%s|%d|%d|%s" % [name, frame, int(flip), col.to_html()], func() -> KitBuf:
+		return KitArt.sprite(name, frame, false, flip).outlined(col))
+	var os := ot.get_size() * px
+	draw_texture_rect(ot, Rect2(at - Vector2(px, px), os), false)
+	if carry_speed:
+		var back := px * (4.0 if _flip else -4.0)
+		var x0 := (at.x + os.x - px) if _flip else at.x - px
+		for k in 2:
+			var y := at.y + os.y * (0.45 + 0.2 * k)
+			var w := px * (5.0 - k)
+			draw_rect(Rect2(Vector2(x0 + (0.0 if _flip else -w) + back * 0.25, y), Vector2(w, px)), col)
+
+
+## M106: the stolen chip over the carrier's head (above a crown), bobbing with the kit's clock.
+func _draw_carry_chip(at: Vector2, size: Vector2, crowned: bool) -> void:
+	var id := carry
+	var tag := carry_tag
+	var ct: Texture2D
+	if carry == "upgrade":
+		ct = KitArt.tex_of("carry_up", func() -> KitBuf: return KitCard.upgrade_chip().outlined(KitArt.ink()))
+	else:
+		ct = KitArt.tex_of("carry_chip|%s" % id, func() -> KitBuf: return KitCard.chip(id, tag, 0, -1).outlined(KitArt.ink()))
+	var s := 2.0   # world px per art px: smaller than the body's
+	var cs := ct.get_size() * s
+	var y := at.y - cs.y - px * (2 + (tick() >> 1) % 2) - (8.0 * PX if crowned else 0.0)
+	draw_texture_rect(ct, Rect2(Vector2(-roundf(cs.x / 2.0), y), cs), false)
+
+
 func _draw() -> void:
 	var tex := _tex()
 	if tex == null:
@@ -307,6 +353,8 @@ func _draw() -> void:
 	var armed := mode == &"player" and gun != ""
 	if armed and KitGuns.behind(gun_index()):
 		_draw_gun()
+	if carry != "" and mode == &"enemy" and glitch <= 0.0:
+		_draw_carry_outline(at)
 	if glitch > 0.0:
 		_draw_torn(tex, at)
 	else:
@@ -326,6 +374,8 @@ func _draw() -> void:
 		var ct := KitArt.tex("crown", 0)
 		var cs := ct.get_size() * PX
 		draw_texture_rect(ct, Rect2(Vector2(-roundf(cs.x / 2.0), at.y - cs.y - PX * (1 + (tick() >> 1) % 2)), cs), false)
+	if carry != "" and mode == &"enemy":
+		_draw_carry_chip(at, size, crown)
 	if stunned:
 		var st := KitArt.tex_of("stun_stars", func() -> KitBuf: return KitMods2.stun_stars())
 		var ss := st.get_size() * PX

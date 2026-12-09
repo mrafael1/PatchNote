@@ -302,7 +302,16 @@ func sign_of(side: String) -> Dictionary:
 	var behind := signs.rooms[room.doors[side]]
 	var unknown := path_deals.is_valid() and bool(path_deals.call(behind.index))
 	return {"count": behind.spawns.size(), "safe": not unknown and (behind.cleared or behind.spawns.is_empty()), "kind": behind.kind,
-		"danger": 0 if unknown else behind.danger(), "unknown": unknown, "gravity": behind.gravity and not behind.cleared and not unknown}
+		"danger": 0 if unknown else behind.danger(), "unknown": unknown, "gravity": behind.gravity and not behind.cleared and not unknown,
+		"carry": _carry_of(behind) if not unknown else ""}
+
+
+## M106 (owner 2026-12-09: "the door does not show the chip; Anticipation will"): the module a
+## carrier holds behind the door ("upgrade" for the core; "" none or not made yet).
+static func _carry_of(r: StageRoom) -> String:
+	if not r.offer or r.carry_done or r.cleared or r.carry.is_empty():
+		return ""
+	return "upgrade" if CardOffers.is_upgrade(r.carry) else String(r.carry["id"])
 
 
 func _build_walls() -> void:
@@ -414,6 +423,14 @@ func _draw() -> void:
 				var gm := KitArt.tex_of("grav_plate", func() -> KitBuf: return KitKernel.grav_plate())
 				var gat := sign_pos(side) + Vector2(21, 3) + sign_pop
 				draw_texture_rect(gm, Rect2(gat * PX, gm.get_size() * PX), false)
+			var cid := String(sg.get("carry", ""))
+			if cid != "":
+				# M106: the chip a carrier holds behind this door, beside the plate.
+				var ctag := CardModules.tag_of(cid)
+				var ct := KitArt.tex_of("signchip|%s" % cid, func() -> KitBuf:
+					return (KitCard.upgrade_chip() if cid == "upgrade" else KitCard.chip(cid, ctag, 0, -1)).outlined(KitArt.ink()))
+				var cat := sign_pos(side) + Vector2(-ct.get_width() - 2, 0) + sign_pop
+				draw_texture_rect(ct, Rect2(cat * PX, ct.get_size() * PX), false)
 	for side: String in key_sign:
 		var ks: Array = key_sign[side]
 		var have := int(ks[0])

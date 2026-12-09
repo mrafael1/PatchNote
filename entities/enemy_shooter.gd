@@ -32,6 +32,7 @@ var windups := 0           ## telegraphs started (tests)
 @onready var mover: Mover = $Mover
 @onready var health: Health = $Health
 @onready var shooter: Shooter = $Shooter
+var card_speed_mult := 1.0   ## M106: a carrier's speed boost (CardGame._boost_carrier)
 @onready var visual: RectVisual = $Visual
 
 
@@ -69,7 +70,7 @@ func _physics_process(delta: float) -> void:
 		mover.wish = Vector2.ZERO   # B2: the turn logic moves it and fires its shots
 		_end_windup()
 		return
-	mover.speed = Tuning.shooter_speed * RunState.rules.enemy_speed_mult
+	mover.speed = Tuning.shooter_speed * RunState.rules.enemy_speed_mult * card_speed_mult
 	var player := EnemyCommon.find_target(self)
 	if player == null:
 		mover.wish = EnemyCommon.idle_wish(self)   # M105: asleep it sways; else it stands

@@ -10,6 +10,7 @@ var game: CardGame
 
 
 func before_each() -> void:
+	CardGame.no_carriers = true   # M106: these tests pin enemies' numbers (a carrier is boosted)
 	RunState.reset(1)
 	StageRoom.set_size(StageRoom.BASE_COLS, StageRoom.BASE_ROWS)
 	CardGame.force_art = CardGame.ART_MIN
@@ -18,6 +19,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	CardGame.no_carriers = false
 	Input.action_release(&"shoot")
 	if is_instance_valid(game):
 		game.free()

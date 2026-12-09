@@ -33,6 +33,20 @@ var upgraded := {}           ## M85: stage number -> true once that stage offere
 var upgrades_offered := 0    ## M85: upgrade chips offered this run (tests)
 
 
+## M106 (owner 2026-12-09: no chip that just pops after a clear): offers ride on a CARRIER. The
+## stage's fight rooms (StageRoom.NORMAL with enemies), sorted by depth then index, take an offer
+## at Tuning.card_offer_first then every card_offer_every (the old clear count's rhythm, now known
+## ahead: the minimap shows them). No stream.
+static func mark(stage: Stage) -> void:
+	var rooms: Array[StageRoom] = []
+	for r in stage.rooms:
+		if r.kind == StageRoom.NORMAL and not r.spawns.is_empty():
+			rooms.append(r)
+	rooms.sort_custom(func(a: StageRoom, b: StageRoom) -> bool: return a.depth < b.depth or (a.depth == b.depth and a.index < b.index))
+	for i in rooms.size():
+		rooms[i].offer = due(i + 1)
+
+
 ## M85: true if an offer is an UPGRADE chip (no module).
 static func is_upgrade(o: Dictionary) -> bool:
 	return String(o.get("flavour", "")) == UPGRADE

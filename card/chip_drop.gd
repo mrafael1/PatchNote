@@ -14,6 +14,8 @@ var from := Vector2.ZERO     ## the bay, relative to this node (ZERO: it was alr
 var near := false
 var shine := false           ## M74b: an upgraded chip fresh out of the machine glints until taken
 var time_shift := 0          ## msec (tests)
+var cracks := 0              ## M106: shots a carried chip took (it breaks at Tuning.card_reject_hits)
+var hit_at := -100000        ## M106: msec the last one landed (a white blink)
 var _t0 := 0
 
 
@@ -96,6 +98,8 @@ func _draw() -> void:
 	draw_texture(chip, Vector2(-cs.x / 2.0, top))
 	# M95.2: its teeth's colours on its own top and bottom borders (the tag's bar on the floor went).
 	edge_pips(self, id, Rect2(Vector2(-cs.x / 2.0, top), cs))
+	if cracks > 0:
+		_draw_cracks(Rect2(Vector2(-cs.x / 2.0, top), cs))
 	if shine and not SaveGame.reduce_flashing() and k % 6 < 4:
 		# Two glints on its corners, taking turns.
 		for q: Array in [[-cs.x / 2.0 + 2.0, top + 3.0, 0], [cs.x / 2.0 - 3.0, top + cs.y - 8.0, 1]]:
@@ -106,3 +110,20 @@ func _draw() -> void:
 	if cap_shown():
 		var lit := k % 4 < 2
 		draw_texture(KitArt.tex_of("keycap|E|%d" % int(lit), func() -> KitBuf: return KitCard.key_buf("E", lit)), Vector2(-5, top - 15))
+
+
+## M106: a carried chip's cracks, one more jagged ink line a hit (fixed shapes, no stream); the
+## last hit before it breaks blinks it white for a moment (not under reduce_flashing).
+const CRACKS := [[[2, 2], [5, 6], [4, 9]], [[11, 3], [8, 7], [10, 11]], [[3, 12], [7, 9], [12, 8]]]
+func _draw_cracks(r: Rect2) -> void:
+	var ink := KitArt.ink()
+	for i in mini(cracks, CRACKS.size()):
+		var pts: Array = CRACKS[i]
+		for j in pts.size() - 1:
+			var a := r.position + Vector2(pts[j][0], pts[j][1]) * r.size / 14.0
+			var b := r.position + Vector2(pts[j + 1][0], pts[j + 1][1]) * r.size / 14.0
+			for p: Vector2i in KitBuf.points(a.x, a.y, b.x, b.y):
+				draw_rect(Rect2(Vector2(p), Vector2.ONE), ink)
+	if Time.get_ticks_msec() - hit_at < 90 and not SaveGame.reduce_flashing():
+		draw_rect(r, Color(1, 1, 1, 0.6))
+

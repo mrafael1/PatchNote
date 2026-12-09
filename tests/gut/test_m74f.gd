@@ -333,7 +333,9 @@ func test_the_mascot_stays_on_its_ledge_when_an_offer_comes() -> void:
 	await wait_physics_frames(6)
 	await _kill_all()
 	await wait_physics_frames(4)
-	assert_false(game.offer.is_empty(), "the first clear brings an offer")
+	# M106: a clear pops no chip; the mascot's offer still comes from its ledge.
+	game._show_offer(game.offers.debug_next(game.card))
+	assert_false(game.offer.is_empty())
 	assert_false(game.perch.away)
 	assert_eq(game.perch.position, at, "it did not move")
 	assert_ne(game.perch.line, "", "it says the offer's line from the ledge")

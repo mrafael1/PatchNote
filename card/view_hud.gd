@@ -282,6 +282,14 @@ func _draw_rest(calm: bool, now: int) -> void:
 				[gate[0], stage.boss] if gate.size() == 2 else [], stage.boss_open, key, grav).texture()
 	var at := Vector2(map_origin())
 	draw_texture(_map, at, Color(1, 1, 1, map_alpha))   # M92: see-through while something plays behind it
+	# M106: an offer room seen on the map shows the default module pip (which module: Anticipation's
+	# door sign) until its carrier dropped the chip.
+	for r in stage.rooms:
+		if r.offer and not r.carry_done and not r.cleared and stage.seen(r.index):
+			var c := Vector2(KitProps.minimap_cell(r.cell)) + at + Vector2(KitProps.MAP_CW / 2 - 2, KitProps.MAP_CH / 2 - 2)
+			draw_rect(Rect2(c, Vector2(5, 5)), KitArt.alpha(KitArt.ink(), map_alpha))
+			draw_rect(Rect2(c + Vector2.ONE, Vector2(3, 3)), KitArt.alpha(KitArt.c("bone", 4), map_alpha))
+			draw_rect(Rect2(c + Vector2(2, 2), Vector2.ONE), KitArt.alpha(KitArt.ink(), map_alpha))
 	if _tick % 4 >= 2:   # the current room's ring blinks gold / white
 		var p := Vector2(KitProps.minimap_cell(stage.rooms[current].cell)) + at
 		draw_rect(Rect2(p - Vector2.ONE, Vector2(KitProps.MAP_CW + 2, KitProps.MAP_CH + 2)), Color(1, 1, 1, map_alpha), false, 1.0)

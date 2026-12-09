@@ -305,14 +305,16 @@ func test_the_run_offers_an_upgrade_after_a_cleared_room_from_stage_2() -> void:
 	await _settle()
 	var fight := -1
 	for r in game.stage.rooms:
-		if r.kind == StageRoom.NORMAL and not r.spawns.is_empty():
+		if r.offer:   # M106: the first offer room (its carrier holds the upgrade)
 			fight = r.index
+			r.carry = {}   # made ahead before the booster was slotted: made again on entry
 			break
 	game.enter_room(fight, String(game.stage.rooms[fight].doors.keys()[0]))
 	await wait_physics_frames(3)
+	assert_true(CardOffers.is_upgrade(game.room().carry), "M106: the room's carrier holds the upgrade")
 	await _kill_all()
 	await wait_physics_frames(3)
-	# M89.1: the upgrade is the boss's core now, lying where the offer would stand.
+	# M89.1: the upgrade is the boss's core now; M106: it lies where its carrier fell.
 	assert_true(game.offer.is_empty(), "no chip offer")
 	assert_false(game.core.is_empty(), "the stage's first offer is an upgrade core")
 	assert_true(bool(game.core.get("mascot", false)))

@@ -398,7 +398,10 @@ func test_offer_only_after_a_clear_take_and_decline() -> void:
 	await _kill_all()
 	await wait_physics_frames(4)
 	assert_true(game.room().cleared)
-	assert_false(game.offer.is_empty(), "the first cleared room brings an offer")
+	# M106: a clear pops no chip (a carrier brings it); the mascot's offer path is still tested.
+	assert_true(game.offer.is_empty(), "M106: no chip after a clear")
+	game._show_offer(game.offers.debug_next(game.card))
+	assert_false(game.offer.is_empty())
 	assert_false(game.perch.away, "M74f: the mascot stays on its ledge")
 	assert_eq(game.perch.line, String(game.offer.get("line", game.perch.line)), "and says the offer's line from there")
 	var id := String(game.offer["id"])
