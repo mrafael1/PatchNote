@@ -84,3 +84,14 @@ Source: the owner watching a friend play (notes), plus that friend's `card_runs.
 - 684 bits left at the end of the normal win: late money has little to buy.
 - The in-game FEEDBACK form was not filled in (`feedback: null`).
 ```[cite: 3, 5]
+---
+
+## 2026-12-09: owner playtest, build M102.3
+
+1. **The mascot:** the owner preferred the windowed mascot (to clarify: which window).
+2. **The mascot's module offer gives no feedback:** the chip just pops after a clear. Why does it come, and how do other games do it? (Hades: a god shows up and offers a choice.)
+3. **Quick-draw boost:** prototype 3 s -> 2 s; 1.0 and OC 6 s -> 4 s.
+4. **Jammer (antenna) and other module cancellers:** they should not need to come close. They switch on when the player enters the room, with a short animation.
+5. **Enemies die too fast** most of the time.
+6. **Threat:** enemies feel more threatening than before. Stage 1 is right and should not be hard. Stage 2, 3 and later still feel easy and need to ramp up.
+7. **Bosses:** could be a little more aggressive.

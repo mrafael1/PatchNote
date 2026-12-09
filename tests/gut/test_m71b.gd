@@ -255,7 +255,7 @@ func test_gold_enemies_reel_and_eject() -> void:
 	await wait_physics_frames(3)
 	assert_true(e.has_meta(&"card_gold"))
 	assert_true((e.get_node(^"Kit") as KitActor).gold, "it looks gold")
-	assert_almost_eq((Component.find(e, Health) as Health).base_max_hp, Tuning.chaser_hp * Tuning.card_gold_hp, 0.01)
+	assert_almost_eq((Component.find(e, Health) as Health).base_max_hp, Tuning.chaser_hp * Tuning.card_gold_hp * CardFoes.common_hp(1), 0.01)   # M103: the stage ramp
 	var bits := game.bits
 	var want := 0
 	var sevens := 0

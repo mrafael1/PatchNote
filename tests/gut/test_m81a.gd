@@ -11,10 +11,12 @@ extends GutTest
 const TEST_LOG := "user://m81_check/runs.jsonl"
 ## StageGen.generate(seed) for stage 1 on 66d74c1 (test_m79a's pin): "seed:md5:rng state after".
 ## M100: stage 1 as of M97 (M85, M88, M89.2 and M97 changed its rooms on purpose; the draws kept).
-const STAGE1 := "1:ef47b7fcff2e44769cbfb652d852b6ce:-8933138741035882404,2:572f94c8c9331972703e7fd4ea4fce27:5362376599715758398,3:5e1a796a9a0c4d851aa1e3129ece1f2e:-4858342420457708818,7:8301764db1ef098b6511dcd5627438cf:4990896679662420805,11:84f8ac12553cad71a339a611a08d4422:6002262524595699537,42:467baf7b4c8df3ef0be0b9b5e6675f9f:5856916313833547794"
+## M103: fuller BOARD fight rooms (card_s1_enemies): more spawn draws, re-pinned on purpose.
+const STAGE1 := "1:cb0e88fbee75a9b7dd3176c0a177ff47:-426336759102952331,2:4822ef19bae6082d359459460047bd4a:8672452129083375606,3:6f60b5169ee72f6a71290fed14b8ff22:1091002521900510023,7:66cfce5b4f7156808dd345f6495f6603:-9200333971620620806,11:1c33cca751648581777b9909b3dbcad3:4374193225973176866,42:5ba5f6127a6158731e0915e5a0f8cb2b:5856916313833547794"
 ## StageGen.generate(seed, -1, 2) for stage 2 on 89d283a, the same way.
 ## M100: stage 2 as of M97 (its rooms changed on purpose since M81a; the draws kept).
-const STAGE2 := "1:0e449675db8e49921613bcfc84389a6f:-7282568227041374368,2:dc0f3386dca06ae0108316b41c0520ac:-646695732280003066,3:efb17cf7a6f2f1de49c3388934cf4a97:4069890068019136431,7:af2db38eafbd067c70f33f060e0f68c0:-5425698374050923297,11:ef455ac2b5120c218aa89448c6f2059a:-8919257635982776169,42:141c5a9da8915b5fa3b849905e331433:-8143212878226333932"
+## M103: fuller HEAP fight rooms (card_s2_enemies 1.45): re-pinned on purpose.
+const STAGE2 := "1:82e1ebbfd8c352329a764ba39933cb5f:-7282568227041374368,2:c28f988f4032d628d2155fe761b001b6:-5006651384874417881,3:0c21fa9358cfc822994345eadadbce2f:-8178908036573781564,7:73e9de9c3b37e905f8d0ac2b730c8e9f:321100693093673300,11:128d9b22027a1debf107b85174d48af7:-1438722866007948042,42:b2ecbd167c4bd66a1004be8bd3403c3c:-4908041324367808263"
 
 var game: CardGame
 var _saved := {}
@@ -118,7 +120,7 @@ func test_stages_1_and_2_are_untouched() -> void:
 		two.append("%d:%s:%d" % [s, st2.text().md5_text(), rng2.state])
 		assert_true(st.gravity_rooms().is_empty() and st2.gravity_rooms().is_empty(), "no gravity before stage 3")
 	assert_eq(",".join(one), STAGE1, "stage 1's layouts, spawns and draws")
-	assert_eq(",".join(two), STAGE2, "stage 2's layouts, spawns and draws are those of M97")
+	assert_eq(",".join(two), STAGE2, "stage 2's layouts, spawns and draws are those of M103")
 
 
 func test_stage_3_is_the_kernel_with_13_rooms() -> void:
@@ -554,8 +556,8 @@ func test_stage_3_numbers() -> void:
 	var b := CardFoes.spawn("beetle", mid, 3)
 	var l := CardFoes.spawn("leak", mid + Vector2(100, 0), 3)
 	await wait_physics_frames(2)
-	assert_eq(float(b.get(&"hp_mult")), Tuning.card_s3_hp, "stage 1 kinds x1.5")
-	assert_eq(float(l.get(&"hp_mult")), Tuning.card_s3_hp_heap, "stage 2 kinds x1.2 (on top of their own)")
+	assert_almost_eq(float(b.get(&"hp_mult")), Tuning.card_s3_hp * CardFoes.common_hp(3), 0.0001, "stage 1 kinds x1.5 (M103: times the stage ramp)")
+	assert_almost_eq(float(l.get(&"hp_mult")), Tuning.card_s3_hp_heap * CardFoes.common_hp(3), 0.0001, "stage 2 kinds x1.2 (on top of their own; M103: times the ramp)")
 	assert_eq(KernelFoe.ktell(1.0), Tuning.kernel_tell, "tells x0.8")
 	assert_eq(KernelFoe.ktell(0.2), Tuning.kernel_tell_min, "never under 0.45 s")
 	var s := KernelFoe.shard_at(mid, Vector2.RIGHT)

@@ -5,8 +5,8 @@ extends CardModule
 ## again. A small "x2" over the player drains with it (CardGame.draw_mark) and the widget's dial
 ## drains too. One gun only (the raw start): nothing to switch to, no boost.
 ## Ejected: the boost stops; shots already flying keep what they got.
-## States: PROTOTYPE Tuning.card_qd_mult (x2) for card_qd_boost_s (3 s); 1.0 the same damage for
-## card_qd_boost_s_1 (6 s); OVERCLOCKED card_qd_mult_2 (x3) for the 1.0's 6 s.
+## States: PROTOTYPE Tuning.card_qd_mult (x2) for card_qd_boost_s (2 s); 1.0 the same damage for
+## card_qd_boost_s_1 (4 s); OVERCLOCKED card_qd_mult_2 (x3) for the 1.0's 4 s.
 ## EVOLVED (Evolve overclocked right above it): a kill made while the boost runs fills it back up
 ## (a small lime sign).
 ## M78b DEAD-EYE (Slow motion on the card): the first shot after a switch, fired while slow motion

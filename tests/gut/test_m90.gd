@@ -248,12 +248,12 @@ func test_quick_draw_widget_counts_its_seconds_and_shows_its_multiplier() -> voi
 	var half1 := KitCard._widget_1("quick_draw", {"level": 1, "on": true, "boost": 0.5, "still": true}, 0.0)
 	var idle1 := KitCard._widget_1("quick_draw", {"level": 1, "on": false, "boost": 0.0, "still": true}, 0.0)
 	var full2 := KitCard._widget_1("quick_draw", {"level": 2, "on": true, "boost": 1.0, "still": true}, 0.0)
-	assert_eq(_count(full0, dial, cy[4]), 6 * 9, "prototype: 6 half-second cells (3 s), 3 x 3 px each")
-	assert_eq(_count(full1, dial, cy[4]), 12 * 4, "1.0: 12 cells (6 s), 2 x 2 px each")
-	assert_eq(_count(half1, dial, cy[4]), 6 * 4, "half the boost left: half the cells")
+	assert_eq(_count(full0, dial, cy[4]), 4 * 9, "prototype: 4 half-second cells (2 s, M103), 3 x 3 px each")
+	assert_eq(_count(full1, dial, cy[4]), 8 * 9, "1.0: 8 cells (4 s, M103), still 3 x 3 px each")
+	assert_eq(_count(half1, dial, cy[4]), 4 * 9, "half the boost left: half the cells")
 	assert_eq(_count(idle1, dial, cy[4]), 0, "no boost: all out")
 	assert_eq(_count(full2, dial, cy[4]), 0, "overclocked: the cells burn gold")
-	assert_eq(_count(full2, dial, gd[4]), 12 * 4)
+	assert_eq(_count(full2, dial, gd[4]), 8 * 9)
 
 
 ## M95: HAIR TRIGGER and STEADY HAND (M89's named pairs) are gone: Quick-draw over Auto-fire is a

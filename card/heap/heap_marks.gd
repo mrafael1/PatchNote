@@ -110,6 +110,8 @@ func _draw() -> void:
 				# M81a: stage 3's marks.
 				"beam":
 					_beam(m["from"], m["to"], float(m.get("u", 0.5)), k, red)
+				"boot":
+					_boot(m["at"], float(m.get("u", 0.5)), k, red)
 				"inbars":
 					_inbars(m["at"], float(m.get("r", 70.0)), float(m.get("u", 0.5)), red)
 				"zone":
@@ -231,6 +233,22 @@ func _beam(from: Vector2, to: Vector2, u: float, k: int, red: Color) -> void:
 		if u >= 1.0 or (i + k) % 3 != 0:
 			var p := from + dir * (i * 3.0 * PX)
 			draw_rect(Rect2(p.round() - Vector2(PX, PX) * 0.5, Vector2(PX, PX)), red if (i % 2 == 0 or u >= 1.0) else KitArt.c("orange", 3))
+
+
+## M103: a jammer booting as the room starts: radio rings rise from its dish (three, staggered,
+## dotted, fading as they grow) and its lamp blinks red (steady under reduce_flashing).
+func _boot(at: Vector2, u: float, k: int, red: Color) -> void:
+	for j in 3:
+		var f := fmod(u * 3.0 + j / 3.0, 1.0)
+		var r := 4.0 * PX + f * 30.0 * PX
+		var n := maxi(12, int(r / 3.0))
+		for i in n:
+			if (i + k) % 3 != 0:
+				var a := TAU * i / n
+				var q := at + Vector2(cos(a), sin(a)) * r
+				draw_rect(Rect2(q.round() - Vector2(PX, PX), Vector2(2.0 * PX, 2.0 * PX)), KitArt.alpha(red, 1.0 - f * 0.7))
+	var lit := SaveGame.reduce_flashing() or int(k / 2.0) % 2 == 0
+	draw_rect(Rect2(at.round() - Vector2(PX, PX), Vector2(2.0 * PX, 2.0 * PX)), red if lit else KitArt.c("ink", 2))
 
 
 ## M81a: the well's four short red bars pointing inward (a WALL BAR in miniature).

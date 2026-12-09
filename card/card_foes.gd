@@ -163,24 +163,30 @@ static func spawn(id: String, at: Vector2, stage_no := 1) -> Node:
 		if stage_no == 3:
 			return KernelFoes.spawn("root", at)   # M81b: stage 3's boss, the final one
 		return RunState.spawn(BOSS_SCENE, at, {&"from_spawner": true})
+	var ramp := common_hp(stage_no)   # M103: every common enemy, by stage
 	if KernelFoes.has(id):
-		return KernelFoes.spawn(id, at)   # M81a: stage 3's kinds
+		return KernelFoes.spawn(id, at, {&"hp_mult": ramp})   # M81a: stage 3's kinds
 	if HeapFoes.has(id):
 		if stage_no == 3:
-			return HeapFoes.spawn(id, at, {&"hp_mult": Tuning.card_s3_hp_heap})   # M81a: stage 2's kinds in stage 3
-		return HeapFoes.spawn(id, at)
+			return HeapFoes.spawn(id, at, {&"hp_mult": Tuning.card_s3_hp_heap * ramp})   # M81a: stage 2's kinds in stage 3
+		return HeapFoes.spawn(id, at, {&"hp_mult": ramp})
 	if not BASE.has(id):
 		return null
+	var kind_hp := Tuning.card_s3_hp if stage_no == 3 else Tuning.card_s2_hp if stage_no == 2 else 1.0
 	if id == "glitch":
 		# M102.1: the glitch takes the stage's HP as the other stage 1 kinds do (it skipped it).
 		var gp := Spawner.variant_params(EnemyDB.variant(SPLITTER))
-		gp[&"hp_mult"] = float(gp[&"hp_mult"]) * (Tuning.card_s3_hp if stage_no == 3 else Tuning.card_s2_hp if stage_no == 2 else 1.0)
+		gp[&"hp_mult"] = float(gp[&"hp_mult"]) * kind_hp * ramp
 		return RunState.spawn(Spawner.SCENES[BASE[id]], at, gp)
-	if stage_no == 3:
-		return RunState.spawn(Spawner.SCENES[BASE[id]], at, {&"from_spawner": true, &"hp_mult": Tuning.card_s3_hp})
-	if stage_no == 2:
-		return RunState.spawn(Spawner.SCENES[BASE[id]], at, {&"from_spawner": true, &"hp_mult": Tuning.card_s2_hp})
-	return RunState.spawn(Spawner.SCENES[BASE[id]], at, {&"from_spawner": true})
+	return RunState.spawn(Spawner.SCENES[BASE[id]], at, {&"from_spawner": true, &"hp_mult": kind_hp * ramp})
+
+
+## M103 (owner 2026-12-09: "monsters die too fast", the later stages too easy): a common enemy's
+## HP times Tuning.card_hp_all, then times its stage's Tuning.card_stage_hp (inside numbers 0-3;
+## the KEY STAGE and THE BOARD's first rooms stay gentle). Elites and bosses keep their own HP.
+static func common_hp(stage_no: int) -> float:
+	var ramp: Array[float] = Tuning.card_stage_hp
+	return Tuning.card_hp_all * ramp[clampi(stage_no, 0, ramp.size() - 1)]
 
 
 ## The look an enemy body wears (the kit's sprite name).

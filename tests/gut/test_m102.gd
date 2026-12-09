@@ -148,7 +148,7 @@ func test_the_glitch_takes_the_stage_hp() -> void:
 	var a := CardFoes.spawn("glitch", game.player.global_position + Vector2(300, 0), 1)
 	var b := CardFoes.spawn("glitch", game.player.global_position + Vector2(-300, 0), 3)
 	await wait_physics_frames(2)
-	assert_almost_eq((b.get(&"health") as Health).max_hp(), (a.get(&"health") as Health).max_hp() * Tuning.card_s3_hp, 0.001)
+	assert_almost_eq((b.get(&"health") as Health).max_hp(), (a.get(&"health") as Health).max_hp() * Tuning.card_s3_hp * CardFoes.common_hp(3) / CardFoes.common_hp(1), 0.001)
 
 
 # --- M102.2: the first two bosses ---------------------------------------------------------------

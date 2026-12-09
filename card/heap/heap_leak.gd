@@ -41,7 +41,7 @@ func grow() -> void:
 	size += 1
 	grown += 1
 	card_look = "leak%d" % size
-	health.base_max_hp = Tuning.heap_leak_hp + Tuning.heap_leak_hp_step * size
+	health.base_max_hp = (Tuning.heap_leak_hp + Tuning.heap_leak_hp_step * size) * hp_mult   # M103: the stage ramp
 	health.hp_ratio = clampf((had + Tuning.heap_leak_hp_step) / health.max_hp(), 0.0, 1.0)
 	var cs := get_node_or_null(^"CollisionShape2D") as CollisionShape2D
 	if cs != null:

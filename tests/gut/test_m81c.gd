@@ -436,6 +436,9 @@ func test_corrupt_takes_one_bay_off_and_its_pixel_brings_it_back() -> void:
 	var r := await _root(["LOOT", "TIME", "", "MAP"])
 	await _to_core(r)
 	r.set(&"_left", 99.0)
+	# M103: the player away from the tower side, where the pixel flies out (a stage-3 map with the
+	# boss door on the west wall left it there, and a touch brings the bay back at once).
+	game.player.global_position = StageRoom.floor_rect().get_center() + Vector2(200, 120)
 	while r.corrupts == 0:
 		await wait_physics_frames(1)
 	assert_eq(r.corrupt_bay, 0, "the first filled bay")

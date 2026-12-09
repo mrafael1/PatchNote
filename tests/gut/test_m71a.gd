@@ -95,7 +95,7 @@ func test_spawns_sit_on_free_floor_and_only_in_fight_rooms() -> void:
 				assert_eq(r.spawns.size(), 0, "no enemy in the %s room" % r.kind)
 				continue
 			if r.kind == StageRoom.NORMAL:
-				assert_between(r.spawns.size(), 1, Tuning.card_room_enemies_max)
+				assert_between(r.spawns.size(), 1, Tuning.card_room_enemies_max + 1)   # M103: THE BOARD's cap is one more
 			var walls := r.wall_rects()
 			for sp: Array in r.spawns:
 				assert_true(String(sp[0]) in CardFoes.IDS or String(sp[0]) in ["elite", "boss"], "a known enemy: %s" % sp[0])
