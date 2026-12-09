@@ -72,7 +72,7 @@ func _physics_process(delta: float) -> void:
 	mover.speed = Tuning.shooter_speed * RunState.rules.enemy_speed_mult
 	var player := EnemyCommon.find_target(self)
 	if player == null:
-		mover.wish = Vector2.ZERO
+		mover.wish = EnemyCommon.idle_wish(self)   # M105: asleep it sways; else it stands
 		_end_windup()
 		return
 	var to_player := player.global_position - global_position

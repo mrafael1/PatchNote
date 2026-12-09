@@ -160,7 +160,7 @@ func _physics_process(delta: float) -> void:
 	_hop_cooldown = maxf(0.0, _hop_cooldown - delta)
 	var player := EnemyCommon.find_target(self)   # M77d: Teleport's decoy while one stands
 	if player == null:
-		mover.wish = Vector2.ZERO
+		mover.wish = EnemyCommon.idle_wish(self)   # M105: asleep it sways; else it stands
 		visual.rim = 0.0
 		return
 	var to_player := player.global_position - global_position

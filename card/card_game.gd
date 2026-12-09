@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M104"
+const BUILD := "M105"
 const ART_MIN := Vector2i(534, 300)
 const ART_MAX := Vector2i(640, 360)
 const TOWER_W := 102
@@ -785,9 +785,13 @@ func enter_room(index: int, from: String) -> void:
 			var foe_key := "s%d" % i
 			if r.killed.has(foe_key):
 				continue
-			var foe := CardFoes.spawn(s[0], StageRoom.tile_center(s[1], s[2]), stage.stage_no)
+			var foe := CardFoes.spawn(s[0], _spawn_point(r, s[1], s[2]), stage.stage_no)
 			if foe != null:
 				foe.set_meta(SPAWN_KEY, foe_key)
+				if String(s[0]) != "boss":
+					# M105: it goes about its business a moment before it aggroes (EnemyCommon.asleep).
+					foe.set_meta(EnemyCommon.SLEEP_META, RunState.game_time + Tuning.card_aggro_delay)
+					foe.set_meta(&"card_idle_phase", float((int(s[1]) * 7 + int(s[2]) * 3) % 10) / 10.0 * TAU)
 			if foe != null and share < 1.0 and String(s[0]) in CardFoes.IDS:
 				foe.set_meta(CardFoes.SHARE, share)
 	_loose_chip(r)
@@ -1889,6 +1893,23 @@ func _show_drops() -> void:
 ## M79a (stage 2): room `r`'s loose chip, the first time it is shown. A real one is a prototype
 ## module the card does not hold (the room's `pick` among them, sorted as Strings), lying on the
 ## floor like any dropped chip. A mimic wears one's look (HeapChip) until it is woken.
+## M105 (owner 2026-12-09: "enemies can spawn really close to you"): a spawn tile closer to the
+## player than Tuning.card_spawn_gap tiles moves to its mirror across the room's middle when that
+## tile is open floor and farther; else it stays. Position only: no stream.
+func _spawn_point(r: StageRoom, col: int, row: int) -> Vector2:
+	var at := StageRoom.tile_center(col, row)
+	if not is_instance_valid(player) or at.distance_to(player.global_position) >= Tuning.card_spawn_gap * Tuning.TILE:
+		return at
+	var m := Vector2i(StageRoom.cols - 1 - col, StageRoom.rows - 1 - row)
+	var to := StageRoom.tile_center(m.x, m.y)
+	if to.distance_to(player.global_position) <= at.distance_to(player.global_position):
+		return at
+	for b: Array in r.blocks:
+		if Rect2i(b[0] - 1, b[1] - 1, b[2] + 2, b[3] + 2).has_point(m):
+			return at
+	return to
+
+
 func _loose_chip(r: StageRoom) -> void:
 	if mimic_view != null:
 		mimic_view.queue_free()

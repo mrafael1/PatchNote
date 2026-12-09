@@ -366,6 +366,7 @@ func test_teleport_evolved_leaves_a_decoy_the_enemies_target() -> void:
 	var m := _slot("teleport")
 	await _fight()
 	var foe := _foes()[0]
+	foe.remove_meta(EnemyCommon.SLEEP_META)   # M105: awake now (a room's enemies sleep 0.4 s)
 	_sturdy(foe, 500.0)
 	(foe as Node2D).global_position = StageRoom.middle() + Vector2(0, 300)
 	game.player.global_position = StageRoom.middle()

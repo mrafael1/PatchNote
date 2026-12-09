@@ -315,6 +315,10 @@ var card_room_enemies_max := 7
 var card_hp_all := 1.3               # every common enemy's HP times this (elites and bosses keep their own)
 var card_stage_hp: Array[float] = [1.0, 1.2, 1.4, 1.6]   # ...then times this by stage (KEY STAGE, BOARD, HEAP, KERNEL)
 var card_s1_enemies := 1.15          # THE BOARD's fight rooms: enemies times this (its cap one more)
+var card_aggro_delay := 0.4          # M105: a room's enemies go about their business this long after the player comes in (or until hurt)
+var card_idle_rate := 1.6            # ...their sway's pace (radians a second)...
+var card_idle_wish := 0.3            # ...and its share of their speed
+var card_spawn_gap := 8.0            # M105: a spawn closer than this many tiles to the player moves to its mirror across the room
 var card_room_grace := 0.7           # seconds no enemy hurts after a room is entered
 var card_bits_per_kill := 2          # bits an enemy drops
 # M84 (PLAN 0.18, the friends playtest): the NORMAL difficulty, a set of multipliers on WorldRules
