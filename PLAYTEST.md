@@ -2,6 +2,7 @@
 
 - **Chips.** Each icon sits in the middle of its chip and never touches the coloured border.
 - **Stacks.** Snap the same colour twice, three times: the chip's foot lights two, then three pips (no x2 badge on the icon).
+- **Callout.** The second and third snap of a colour show the combo banner again, "RAPID LINK x2" with the total.
 - **Secret combos** have cut corners; hover one: the second line says what it does.
 - **Link boosts.** Buy a LINK BOOST in the armory: the chip gets a small gold corner, its hover name reads "... (LV 1)" in gold, with a "+1% PER LINK" line.
 - **Armory.** The PASSIVES display shows the same chips, larger, with the level under each boosted one.

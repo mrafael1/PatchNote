@@ -163,6 +163,10 @@ var _hurt_frames := 0
 ## M92.3 (owner 2026-12-07): the combos and snaps on the card that the banner has shown. One that
 ## is lost (a module out, a pair pulled apart) leaves this set, so regaining it shows it again.
 var combos_shown := {}
+## M98.2 (owner 2026-12-09): the seams the banner last called out for each colour link, {tag: n}:
+## a link that grows to two or three gets its own "x2" / "x3" callout; one that shrinks is
+## lowered here, so growing again says it again.
+var links_shown := {}
 var _shown_ids: Array[String] = []     ## the card's ids when the set was last pruned
 var _drop_views: Array[ChipDrop] = []
 var _offer_keep := {}
@@ -609,6 +613,7 @@ func _build(seed_n: int, tut := false) -> void:
 	hud_links.wall_x = TOWER_W - 1
 	_ui.add_child(hud_links)
 	combo_banner.dock_fn = buff_dock
+	combo_banner.dock_name_fn = buff_dock_of
 	combo_banner.docked.connect(_on_banner_docked)
 	buff_bar.landed.connect(_on_buff_landed)
 	hud.status.heart_lost.connect(hud_links.spark)
@@ -1003,7 +1008,10 @@ func _process(delta: float) -> void:
 	_place_buff_bar()
 	buff_bar.mouse = _mouse_ui
 	buff_bar.sync_timed(timed_buffs())
-	buff_bar.sync_counts(link_counts())   # M95.1: x2 / x3 on a colour's chip, its readout the total
+	var seams := link_counts()
+	buff_bar.sync_counts(seams)   # M95.1: x2 / x3 on a colour's chip, its readout the total
+	for tag: String in links_shown.keys():
+		links_shown[tag] = mini(int(links_shown[tag]), int(seams.get(tag, 0)))   # M98.2
 	_tick_hurt_stop()
 	camera.offset = (Vector2(0, WORLD_PX) if Time.get_ticks_msec() < _kick_until else Vector2.ZERO) \
 			+ hurt_fx.shake(Time.get_ticks_msec()) * WORLD_PX
@@ -4189,6 +4197,16 @@ func buff_dock(i: int) -> Vector2:
 	return buff_bar.next_at(i)
 
 
+## M98.2: where the chip named so already sits (the bar, or the armory's display); Vector2.INF: nowhere.
+func buff_dock_of(name: String) -> Vector2:
+	var i := buff_bar.index_of(name)
+	if i < 0:
+		return Vector2.INF
+	if terminal != null and terminal.is_open:
+		return Vector2(room_at) + terminal.passive_dock(i)
+	return buff_bar.at_of(name)
+
+
 ## M94: the banner's entry is over: its chips dock, unless the card lost them meanwhile.
 ## M95.1: how many seams snap in each colour link now, {tag: count} (a run counts once).
 func link_counts() -> Dictionary:
@@ -4301,9 +4319,20 @@ func _on_snapped(g: int) -> void:
 	for n in show:
 		if CardCombos.boost_row(n).is_empty():
 			combo_banner.secret(n)
-	for n in show:
+	# M98.2: a link is called out with its seams' count and total ("RAPID LINK x2", "+30% FIRE
+	# RATE"): when it forms, and again each time a new seam of its colour raises it.
+	var counts := link_counts()
+	var raised: Array[String] = []
+	for q in range(a, b + 1):
+		for n: String in tower.gap_names(q):
+			var c := int(counts.get(n, 1))
+			if not show.has(n) and not raised.has(n) and c >= 2 and c > int(links_shown.get(n, 1)) and not CardCombos.boost_row(n).is_empty():
+				raised.append(n)
+			links_shown[n] = c
+	for n in show + raised:
 		if not CardCombos.boost_row(n).is_empty():
-			combo_banner.snap(n)
+			var c := int(counts.get(n, 1))
+			combo_banner.snap(n, c, CardCombos.stacked_readout(n, c, float(card.link_extra.get(n, 0.0))) if c > 1 else "")
 	if fresh == "":
 		return
 	var full := CardCombos.members(fresh).size() >= KitTower.UNITS

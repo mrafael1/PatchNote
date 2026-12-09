@@ -41,6 +41,18 @@ func next_at(ahead := 0) -> Vector2:
 	return position + Vector2(KitRoute.slot_at(chips.size() + ahead))
 
 
+## M98.2: chip `name`'s place (this node's parent's art px, its top-left); Vector2.INF: not here.
+func at_of(name: String) -> Vector2:
+	return position + Vector2(KitRoute.slot_at(index_of(name))) if index_of(name) >= 0 else Vector2.INF
+
+
+func index_of(name: String) -> int:
+	for i in chips.size():
+		if String(chips[i]["name"]) == name:
+			return i
+	return -1
+
+
 func has(name: String) -> bool:
 	for c: Dictionary in chips:
 		if String(c["name"]) == name:
@@ -54,6 +66,8 @@ func add(kind: String, name: String, readout: String, src: String, seconds := 0.
 		if String(c["name"]) == name:
 			c["left"] = seconds
 			c["life"] = seconds
+			if kind == "snap":
+				landed.emit(kind, src)   # M98.2: a link's x2 / x3 chip flew into its own
 			return
 	if kind == "snap" and float(extras.get(name, 0.0)) > 0.0:
 		readout = CardCombos.stacked_readout(name, 1, float(extras[name]))

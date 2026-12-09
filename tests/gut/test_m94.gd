@@ -204,6 +204,51 @@ func test_two_seams_of_a_colour_show_x2_and_the_total() -> void:
 
 # --- the buff bar, live -----------------------------------------------------------------------
 
+func test_a_link_growing_to_x2_and_x3_is_called_out() -> void:
+	# M98.2 (owner 2026-12-09): the banner alone. A count rides on the strip; a higher one takes it over.
+	var b := ComboBanner.new()
+	add_child_autofree(b)
+	assert_eq(ComboBanner.label("RAPID LINK", 1), "RAPID LINK")
+	assert_eq(ComboBanner.label("RAPID LINK", 3), "RAPID LINK x3")
+	b.snap("RAPID LINK", 2, "+30% FIRE RATE")
+	assert_eq(ComboBanner.strips(b.showing()), [["RAPID LINK", "+30% FIRE RATE", "auto_fire", 0.0, 2]])
+	b.snap("RAPID LINK", 3, "+45% FIRE RATE")
+	assert_eq(b.queue.size(), 1, "the same strip")
+	assert_eq(int(ComboBanner.strips(b.showing())[0][4]), 3)
+	assert_eq(String(ComboBanner.strips(b.showing())[0][1]), "+45% FIRE RATE")
+	b.snap("POWER LINK")
+	assert_eq(int(ComboBanner.strips(b.showing())[1][4]), 1, "a plain snap: no count")
+	# In the run: RAPID LINK already shown at one seam; a second cyan seam snaps.
+	await _boot()
+	for i in 4:
+		assert_true(game.card.slot_in(["anticipation", "auto_fire", "quick_draw", "champion"][i], i))
+	game.combo_banner.clear()
+	game.buff_bar.add("snap", "RAPID LINK", "+15% FIRE RATE", "auto_fire")
+	for n: String in ["RAPID LINK", "POWER LINK"]:
+		game.combos_shown[n] = true
+		game.combos_said[n] = true
+		game.links_shown[n] = 1
+	game._on_snapped(0)
+	var st: Array = ComboBanner.strips(game.combo_banner.showing())
+	assert_eq(st.size(), 1, "only the link that grew")
+	assert_eq(String(st[0][0]), "RAPID LINK")
+	assert_eq(int(st[0][4]), 2)
+	assert_eq(String(st[0][1]), "+30% FIRE RATE", "the total")
+	assert_eq(int(game.links_shown["RAPID LINK"]), 2)
+	# Its chip flies to the chip that is already on the bar, and no second chip docks.
+	assert_eq(game.buff_dock_of("RAPID LINK"), game.buff_bar.at_of("RAPID LINK"))
+	assert_eq(game.buff_dock_of("NOT THERE"), Vector2.INF)
+	game._on_banner_docked(game.combo_banner.showing())
+	assert_eq(game.buff_bar.chips.size(), 1)
+	# The same seam again: nothing new. The link shrinks, then grows: said again.
+	game.combo_banner.clear()
+	game._on_snapped(0)
+	assert_true(game.combo_banner.queue.is_empty(), "x2 was said")
+	game.links_shown["RAPID LINK"] = 1
+	game._on_snapped(0)
+	assert_eq(game.combo_banner.queue.size(), 1)
+
+
 func test_the_banner_docks_into_the_runs_buff_bar_and_a_lost_combo_leaves() -> void:
 	await _boot()
 	assert_not_null(game.buff_bar)
