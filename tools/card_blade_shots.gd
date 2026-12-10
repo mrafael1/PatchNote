@@ -253,9 +253,9 @@ func _run() -> void:
 		await _foe("trojan", Vector2(60 + i * 44, 0))
 	dasher3.call(&"try_dash", Vector2.RIGHT)
 	await _wait(9)
-	await _shot("3_long_dash")
+	await _shot("3_dash")
 	await _wait(20)
-	await _shot("3_long_dash_after", true)
+	await _shot("3_dash_after", true)
 
 	# 3b. M108.4: slash, dash, slash: the dash gives the slash back (the card's edge bar full again).
 	await _boot()

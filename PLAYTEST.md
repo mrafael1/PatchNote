@@ -1,4 +1,11 @@
-# Next playtest: M108.7, the sheath, the ready shine, the sheet and FOCUS (PLAN 2.10 "M108.7")
+# Next playtest: M108.9, Katana 1.0, the wave's end, the module's look (PLAN 2 "M108.9")
+
+- **1.0.** No longer dash: the classic one. A kill by the blade still brings the dash back at once.
+- **Recovery.** 0.9 s between slashes (M108.8); a dash still gives the slash back.
+- **The wave's end.** Overclocked, a wave thins out at the end of its 6 tiles instead of vanishing.
+- **The module.** The chip and the widget show a katana: curved blade, small guard, wrapped handle.
+
+# Earlier: M108.7, the sheath, the ready shine, the sheet and FOCUS (PLAN 2.10 "M108.7")
 
 Boot with it: `-- --inert-save --modules=katana:1` (add `,slow_motion` or `,anticipation` for FOCUS).
 

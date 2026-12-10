@@ -324,44 +324,30 @@ func test_level_up_overclocked_stops_the_blade_at_rank_5() -> void:
 	assert_eq(lv.call(&"open_slots"), [], "no rank 6 for the blade")
 
 
-## M108.3 (owner 2026-12-10: "dash should be a longer classic one (maybe recuperation longer / kill
-## could refresh it)"): at 1.0 the classic dash goes 1.6 times as far, cools 1.5 times as long, and
-## cuts nothing. Fails on M108.2 (the same dash, cutting what it crossed).
-func test_1_0_the_dash_is_longer_cools_longer_and_cuts_nothing() -> void:
+## M108.9 (owner 2026-12-10: "increase dash range & cooldown reset on kill is a bit much for one
+## module. V1 => dash reset on kill"): at 1.0 the dash is the classic one (its length, its
+## cooldown) and cuts nothing. Fails on M108.8 (1.6 times as far, 1.5 times the cooldown).
+func test_1_0_the_dash_is_the_classic_one_and_cuts_nothing() -> void:
 	await _boot()
 	var m := _slot("katana", 0, CardModule.PROTOTYPE)
 	var dasher := Component.find(game.player, Dasher) as Dasher
 	game.player.global_position = Vector2(_me().x - _free(Vector2.LEFT) + 60.0, _me().y)
 	await wait_physics_frames(2)
 	var start := _me()
-	assert_gt(_free(Vector2.RIGHT), Tuning.dash_distance * Tuning.card_katana_dash_far + 40.0, "room for the long dash")
 	assert_true(dasher.try_dash(Vector2.RIGHT))
-	assert_almost_eq(float(dasher.get(&"_cooldown_left")), Tuning.dash_cooldown, 0.02)
 	await wait_physics_frames(40)
 	var plain := _me().x - start.x
-	assert_eq(int(m.get(&"long_dashes")), 0, "the prototype's dash is the classic one")
 	m.upgrade()
 	game.player.global_position = start
 	dasher.set(&"_cooldown_left", 0.0)
 	await wait_physics_frames(2)
 	var foe := await _foe(Vector2(70, 0))
 	assert_true(dasher.try_dash(Vector2.RIGHT))
-	assert_eq(int(m.get(&"long_dashes")), 1)
-	assert_almost_eq(float(dasher.get(&"_cooldown_left")), Tuning.dash_cooldown * Tuning.card_katana_dash_cool, 0.02, "it cools longer")
-	assert_almost_eq(float(m.call(&"dash_cooldown")), Tuning.dash_cooldown * Tuning.card_katana_dash_cool, 0.001, "the ring under the player reads it")
+	assert_almost_eq(float(dasher.get(&"_cooldown_left")), Tuning.dash_cooldown, 0.02, "the classic cooldown")
 	await wait_physics_frames(40)
-	assert_almost_eq((_me().x - start.x) / plain, Tuning.card_katana_dash_far, 0.12, "1.6 times as far")
+	assert_almost_eq(_me().x - start.x, plain, 3.0, "as far as the classic dash")
 	assert_gt(_me().x, foe.global_position.x, "through the enemy")
 	assert_almost_eq(_hp(foe), Tuning.tank_hp, 0.01, "the dash cuts nothing")
-
-
-## M108.3: a Move module owns the dash key: the long dash does not apply to it.
-func test_the_long_dash_leaves_a_move_module_s_dash_alone() -> void:
-	await _boot()
-	var m := _slot("katana", 0, CardModule.ONE)
-	_slot("teleport", 1)
-	assert_almost_eq(float(m.call(&"dash_cooldown")), Tuning.dash_cooldown, 0.001)
-	assert_eq(int(m.get(&"long_dashes")), 0)
 
 
 ## M108.3: at 1.0 a kill by the blade brings the dash back at once (the blink too); a prototype's
@@ -847,8 +833,7 @@ func test_the_blade_and_the_parry_draw_no_stream() -> void:
 	for i in 3:
 		game.loadout().current().ready_in = 0.0
 		k.call(&"swing", Vector2.LEFT)
-	(Component.find(game.player, Dasher) as Dasher).try_dash(Vector2.LEFT)   # the long dash
-	assert_eq(int(k.get(&"long_dashes")), 1)
+	(Component.find(game.player, Dasher) as Dasher).try_dash(Vector2.LEFT)
 	p.set(&"pressed", true)
 	p.tick(DT)
 	assert_eq(int(p.get(&"one_cuts")), 1)
@@ -1119,3 +1104,26 @@ func test_focus_is_a_secret_combo_with_anticipation_or_slow_motion() -> void:
 	m.call(&"swing", Vector2.RIGHT)
 	assert_eq(int(m.get(&"kill_slows")), 1, "the kill slows time")
 	m.call(&"on_eject")
+
+
+## M108.9 (owner 2026-12-10: "precedent slash projectile disappear if you dash and slash to send
+## another one"): a second wave thrown while the first still flies leaves the first alone.
+func test_a_second_wave_leaves_the_first_flying() -> void:
+	await _boot()
+	var k := _slot("katana", 0, CardModule.OVERCLOCKED)
+	_aim(Vector2.RIGHT)
+	k.call(&"swing", Vector2.RIGHT)
+	await wait_physics_frames(6)
+	var first: Node = (k.get(&"_waves") as Array)[0]
+	assert_true(is_instance_valid(first) and not first.is_queued_for_deletion())
+	(Component.find(game.player, Dasher) as Dasher).try_dash(Vector2.RIGHT)
+	await wait_physics_frames(2)
+	assert_eq(game.loadout().current().ready_in, 0.0, "the dash gave the slash back")
+	k.call(&"swing", Vector2.RIGHT)
+	await wait_physics_frames(3)
+	assert_true(is_instance_valid(first) and not first.is_queued_for_deletion() and (first as Node2D).visible, "the first wave still flies")
+	assert_eq((k.get(&"_waves") as Array).size(), 2)
+	# At the end of its range it thins out where it was (it does not just vanish).
+	await wait_physics_frames(40)
+	assert_eq((k.get(&"_waves") as Array).size(), 0)
+	assert_eq(int(k.get(&"wave_fades")), 2, "each wave fades at its end")

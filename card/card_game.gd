@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M108.8"
+const BUILD := "M108.9"
 const ART_MIN := Vector2i(534, 300)
 const ART_MAX := Vector2i(640, 360)
 const TOWER_W := 102
@@ -979,7 +979,6 @@ func _process(delta: float) -> void:
 		kit.gold = cl > 0.0 and (cl > 0.5 or SaveGame.reduce_flashing() or int(cl * 10.0) % 2 == 0)
 		kit.rush = overdrive() > 0.0   # M108: Parry's Overdrive leaves the dash's trail
 		var blade_mod := card.at(card.find("katana"))
-		kit.dash_cool = float(blade_mod.call(&"dash_cooldown")) if blade_mod != null else Tuning.dash_cooldown   # M108.3: the long dash cools longer
 		kit.blade_ready = blade_mod != null and float(blade_mod.call(&"edge")) >= 1.0   # M108.7: the sheath shines when the slash is ready
 		if owner != null and owner.id == "slow_motion":
 			kit.ring = &"cells"
@@ -3929,6 +3928,25 @@ func slash_fx(at: Vector2, dir: Vector2, flip: bool, hot: bool, lunge := 0.0) ->
 	if held != null:
 		held.swing(dir, float(span), flip)   # M108.1: the blade itself sweeps the cone
 	sound.play(&"blade_swing", 0.06, 1.0)
+
+
+## M108.9: a sword wave ended at `at` (flying along `dir`): its stroke thins out there (the slash's
+## last two frames, the wave's crescent, cyan) instead of vanishing. Nothing under reduce_flashing.
+func wave_fade_fx(at: Vector2, dir: Vector2) -> void:
+	if SaveGame.reduce_flashing() or not is_instance_valid(world):
+		return
+	var r := KitMods3.wave_r
+	var span := KitMods3.wave_span
+	var fx := KitFx.new()
+	for f in [KitMods3.SLASH_FRAMES - 2, KitMods3.SLASH_FRAMES - 1]:
+		fx.frames.append(KitArt.tex_of("wavefade|%d|%d|%d" % [r, span, f], func() -> KitBuf: return KitMods3.slash(r, span, f, true, KitMods3.WAVE_THICK)))
+	fx.fps = 14.0
+	fx.position = at.round()
+	fx.rotation = dir.angle()
+	fx.scale.y = -1.0 if dir.x < 0.0 else 1.0
+	fx.z_index = 20
+	fx.set_meta(&"wave_fade", true)
+	world.add_child(fx)
 
 
 ## M108.2 (owner: "enemy feedback should be improved on hit ... hit animation"): the blade cut

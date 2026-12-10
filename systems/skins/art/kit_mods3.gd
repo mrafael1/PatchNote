@@ -6,10 +6,11 @@ extends RefCounted
 ## Parry's arc, ONE CUT's line. Presentation only: plain values in, pixels out. No RNG, no rules.
 
 const IDS: Array[String] = ["katana", "parry"]
-## A blade across the tile, its guard and its wrapped grip.
-const KATANA := ["", "............WW..", "...........WWw..", "..........WWw...", ".........WWw....", "........WWw.....",
-	".......WWw......", "......WWw.......", "..o..WWw........", "..oo.Ww.........", "...ooo..........", "...xooo.........",
-	"..xXx.oo........", ".xXx............", ".Xx............."]
+## M108.9 (owner 2026-12-10: "redraw katana module so it look like a katana"): a katana across
+## the tile: a curved single-edged blade (bright edge, darker back), a small round guard, a long
+## wrapped handle.
+const KATANA := ["", "", "..............W.", ".............WW.", "............WWw.", "...........WWw..", ".........WWWw...",
+	".......WWWww....", "....oWWWww......", "....ooww........", "..xXoo..........", ".XxXx...........", "xXx............."]
 ## A guard arc, a shot turned back along it.
 const PARRY := ["", ".....XXXXXX.....", "...XXwwwwwwXX...", "..XwwX....XwwX..", "..XX........XX..", ".XwX...WW...XwX.",
 	".XwX..WWWW..XwX.", ".XwX.WWWWWW.XwX.", ".XwX...WW...XwX.", ".XwX...WW...XwX.", "..XX...WW.......", "..XwX..WW.o.....",
@@ -53,7 +54,9 @@ static func sweep(id: String, s: Dictionary, u: float) -> Dictionary:
 	return out
 
 
-## The blade on a rack (art px), its edge toward the right. `hot`: the overclocked edge (cyan).
+## The katana on its stand (art px), handle to the left, `n` px of blade. M108.9: a katana: a
+## long wrapped handle, a small guard, a curved blade (three steps, each one px higher; the bright
+## edge under a darker back). `hot`: the overclocked edge (cyan). `up`: lifted a px (a slash).
 static func _blade(g: KitBuf, x: int, y: int, n: int, hot: bool, up: bool) -> void:
 	var k := KitArt.ink()
 	var gd := KitArt.ramp("gold")
@@ -61,17 +64,29 @@ static func _blade(g: KitBuf, x: int, y: int, n: int, hot: bool, up: bool) -> vo
 	var cy := KitArt.ramp("cyan")
 	var gy := KitArt.ramp("grey")
 	var by := y - (1 if up else 0)
-	g.rect(x - 1, by - 1, n + 9, 4, k)
-	g.rect(x, by, 5, 2, rd[2]).put(x + 1, by, rd[4]).put(x + 3, by, rd[4])
-	g.rect(x + 5, by - 2, 2, 6, k).rect(x + 5, by - 1, 1, 4, gd[3]).put(x + 5, by - 1, gd[4])
-	g.rect(x + 7, by, n, 1, Color.WHITE if not hot else cy[4]).rect(x + 7, by + 1, n - 1, 1, gy[3] if not hot else cy[3])
-	g.put(x + 7 + n, by, k).put(x + 6 + n, by + 1, k)
+	var seg := n / 3
+	var edge: Color = cy[4] if hot else Color.WHITE
+	var back: Color = cy[2] if hot else gy[2]
+	# The outline first: the handle, the guard, the three steps.
+	g.rect(x - 1, by, 8, 4, k).rect(x + 6, by - 1, 3, 6, k)
+	for i in 3:
+		g.rect(x + 7 + i * seg, by - i, (n - 2 * seg if i == 2 else seg) + 2, 4, k)
+	# The handle (its wrap: light diamonds on red), the guard.
+	g.rect(x, by + 1, 7, 2, rd[2])
+	for i in 3:
+		g.put(x + 1 + i * 2, by + 1, rd[4]).put(x + 2 + i * 2, by + 2, rd[1])
+	g.rect(x + 7, by, 1, 4, gd[3]).put(x + 7, by, gd[4])
+	for i in 3:
+		var w := n - 2 * seg if i == 2 else seg
+		g.rect(x + 8 + i * seg, by + 1 - i, w, 1, back).rect(x + 8 + i * seg, by + 2 - i, w, 1, edge)
+	# The point: the back runs out one px before the edge.
+	g.put(x + 7 + n, by - 1, k).put(x + 8 + n, by - 1, KitArt.c("ink", 1)).put(x + 8 + n, by - 2, KitArt.c("ink", 1))
 
 
 ## Katana. s: level, edge (0..1: the edge recovered; 1: a slash is ready), swing, dash (0..1),
 ## fresh (a kill just brought the dash back), held.
 ## PROTOTYPE: the blade on its rack, the EDGE gauge (it refills after a slash, gold and lit when
-## ready). 1.0: + the LONG DASH strip (a long path, three chevrons, its lamp; white when a kill
+## ready). 1.0: + the dash-reset strip (a cut, three chevrons, its lamp; white when a kill
 ## refreshed it). OVERCLOCKED: the blade hot, an arc over it, + the wave cell.
 static func _katana(g: KitBuf, s: Dictionary, t: float) -> void:
 	var r := KitArt.ramp("orange")
@@ -83,15 +98,15 @@ static func _katana(g: KitBuf, s: Dictionary, t: float) -> void:
 	var gd := KitArt.ramp("gold")
 	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, r[0], r[2], KitArt.plate_lo(r), r[1])
 	KitCard._lcd(g, 3, 3, 40, 24, true)
-	# The rack: two posts on a base, the blade laid across them.
-	for px: int in [12, 32]:
-		g.rect(px, 14, 2, 8, gy[2]).rect(px, 14, 1, 8, gy[3]).rect(px - 1, 22, 4, 1, gy[1])
-	_blade(g, 6, 12, 26, lv >= 2, bool(s.get("swing", false)))
+	# The stand: two posts on a base (the far one taller: the blade curves up), the katana across them.
+	for row: Array in [[17, 15], [33, 13]]:
+		g.rect(row[0], row[1], 2, 22 - int(row[1]), gy[2]).rect(row[0], row[1], 1, 22 - int(row[1]), gy[3]).rect(int(row[0]) - 1, 22, 4, 1, gy[1])
+	_blade(g, 5, 11, 27, lv >= 2, bool(s.get("swing", false)))
 	if lv >= 2:
 		# The wave's arc over the hot blade.
 		for i in 13:
 			var a := PI * (0.2 + 0.6 * i / 12.0)
-			g.put(roundi(25.0 - cos(a) * 12.0), roundi(10.0 - sin(a) * 4.0), cy[3 if i % 4 != 0 else 4])
+			g.put(roundi(25.0 - cos(a) * 12.0), roundi(8.0 - sin(a) * 3.0), cy[3 if i % 4 != 0 else 4])
 	# The edge: one tall gauge. It empties on a slash and refills from the bottom (orange); full,
 	# it turns gold with one white cut across it: the strong slash is ready.
 	var ready := edge >= 1.0
@@ -102,14 +117,14 @@ static func _katana(g: KitBuf, s: Dictionary, t: float) -> void:
 	for i in 9:
 		g.put(49 + i, 19 - i * 1, Color.WHITE if ready else KitArt.c("ink", 3))
 		g.put(49 + i, 20 - i * 1, Color.WHITE if ready else KitArt.c("ink", 3))
-	# 1.0: the long dash: a long path, three chevrons, its lamp (the dash is ready; white for a
+	# 1.0 (M108.9): a kill gives the dash back: a cut, three chevrons, its lamp (the dash is ready; white for a
 	# moment when a kill brought it back).
 	if lv >= 1:
 		var dash_ok := float(s.get("dash", 1.0)) >= 1.0
 		var fresh := bool(s.get("fresh", false))
 		var c: Color = Color.WHITE if fresh else (cy[3] if dash_ok else KitArt.c("ink", 3))
 		g.rect(3, 29, 40, 12, k).rect(4, 30, 38, 10, KitArt.c("ink", 1))
-		g.rect(6, 35, 12, 1, c)
+		g.grid(CUT, {"X": c}, 8, 33)
 		for i in 3:
 			g.grid(["X..", "XX.", "XXX", "XX.", "X.."], {"X": c}, 19 + i * 4, 33)
 		KitTower._led(g, 35, 33, cy, dash_ok)
