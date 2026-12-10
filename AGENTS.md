@@ -94,7 +94,7 @@ Rules nothing enforces:
 
 ## 7. Docs and decisions
 
-- Authority, highest first: the owner's latest message > PLAN.md (v12, the card run) > `PLAN.v9.md` 6.90-6.144 As built (how the card run's pieces work today) > the rest of `PLAN.v9.md` (read-only, the old game; its ROADMAP references point into git history).
+- Authority, highest first: the owner's latest message > PLAN.md (v13, the card run) > `PLAN.v9.md` 6.90-6.144 As built (how the card run's pieces work today) > the rest of `PLAN.v9.md` (read-only, the old game; its ROADMAP references point into git history).
 - Design rules: PLAN.md 0.3. Determinism, save and telemetry: PLAN.md 1. Modules: `MODULES.md`. Open defaults: PLAN.md "Still open".
 - A default you took without the owner goes into PLAN.md "Still open" with a one-line question for the next report. Unanswered means the default stands. Do not re-ask settled decisions.
 - `FEEDBACK.md` holds the owner's and friends' playtest notes; `FUTURE_MODULES.md` ideas for later. `PLAYTEST.md` holds what each playtest build changed, newest first.

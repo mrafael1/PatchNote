@@ -1,4 +1,8 @@
-# Patch Notes - PLAN v12: the card run
+# Patch Notes - PLAN v13: the card run
+
+**v13 (2026-12-10, owner: the Playtest 2.0 roadmap):** section 0.19 is the plan to the next friends
+playtest; it wins over older text on what to build next and in what order. The archives PLAN v1-v8
+and the ROADMAP files are gone from the tree (git history keeps them).
 
 **v12 (2026-12-09, M100 cleanup; owner: "let's do a big CLEANUP"):** the game is the card run (the
 Game Card roguelike, PLAN v11 0.16 onward). The old game (the campaign S0-S11, the dev sessions, the
@@ -204,6 +208,47 @@ The owner's first playtest with friends. Four milestones, M84 to M87, each a PR 
 **0.18.6 How it works (M87; defaults of mine, in "Still open"; details in 6.128).** The friends build is the release export in `builds/friends/` (`tools/export_friends.ps1`); release builds ignore the dev aids F1 / F2. Each card run writes one JSON line to `user://playtest/card_runs.jsonl` when it ends (after the feedback panel is sent or skipped; a closed window writes what it has, a run left mid-way as "quit"); no network, the start screen's OPEN LOG FOLDER opens the folder. Tools, tests, `--inert-save`, `--autostart` and the tutorial write nothing.
 ---
 
+
+### 0.19 v13: Playtest 2.0 (owner 2026-12-10; this section wins over older text on what comes next)
+
+The owner's roadmap, reviewed the same day. Settled: the order below; the Hacking module waits for
+after the playtest; stage room counts stay as they are (the owner tunes them while testing); the
+Mascot Reroll (M113) is the late-game bit sink (the per-slot shop reroll stays in the backlog); the
+armory upgrade station's UX is done; the run log and the feedback form measure the new features;
+success targets are written before the playtest (0.19.3). Defaults of mine are in "Still open".
+
+**0.19.1 Milestones, in order.**
+
+| # | What | Notes |
+|---|---|---|
+| M114 | **Settings and key labels** | A SETTINGS screen from the start screen and the pause: master and SFX volume, window mode, screen shake, reduce flashing (all already in `Settings.SPEC`; none is reachable in the card run today). The difficulty pick shows Easy only (Normal stays in the code, hidden). Bindings are physical keys already (`core/input_setup.gd`), so AZERTY plays as ZQSD with no toggle; what is left is the text: every key cap and prompt reads its label from the player's layout (`InputSetup`), not a literal: the "E" caps (chip, cache, station, armory, crates), `MODULE_KEY_LABELS` ("SPACE", "Q", "C", "F", "G"), the tutorial's lines, the controls card. One AZERTY player checks it; a toggle only if that check fails. |
+| M115 | **Stage 1 "Boot Sector" polish** | Room count unchanged. The floor circuit traces from each key room to the exit gate thicken and light up as its key is taken (KEYS 0/2 at the gate). Wing identities: one key wing leans to modules and hardware, the other to weapons and the armory, a pit stop holds the Shop and the reroll. The BIOS / Safe-Mode look refined. |
+| M116 | **Title: the computer on a desk** | Mockup first (plain HTML). A CRT on a desk shows the title and PLAY, SETTINGS, TUTORIAL, CONTROLS, OPEN LOG FOLDER, QUIT; small screen glitches; viruses crawl into the monitor. QUIT: a hand reaches in and presses the CRT's power button (short, skippable; Esc and Enter on QUIT stay instant). Replaces the start screen overlay (M86). |
+| M117 | **Tutorial: the first-run dungeon** | A linear, scripted 5-6 room dungeon (fixed, no RNG, as M86's) replacing the 3-room tutorial: dash and its invulnerability, taking a module, snapping and linking (colour teeth), an upgrade (a module goes up a version), the Mascot Reroll, then a telegraphed epic mini-boss. Prompts show the player's own keys (M114). SKIP in its first room. `tutorial_done` as today: a brand-new save plays it on the first PLAY, then PLAY goes to the run and TUTORIAL stays on the menu. |
+| M118 | **Patch Notes board** | A hardware diagnostic PCB (cobalt grid, copper borders, cream tags), reached from the title. Secret combos sit in paired IC sockets: a found combo shows its two chips seated, bridged by lit gold traces, with its name (ONE CUT, FOCUS, ALPHA, ...); an unfound one shows empty pin sockets on dead traces, hinted by its two tag colours. "What's new": the board's header lists this build's changes and opens by itself once for a returning player (0.19.2). The save gains two sparse keys through `CardProfile` (schema only gains): `combos_seen` and `last_build`. |
+| M119 | **Run log and feedback for Playtest 2.0** | `card_runs.jsonl` gains (never renames): recompiles a stage, tutorial rooms reached and whether it was skipped, time a stage, swaps, snaps formed, whether "what's new" was shown. The death's stage and killer are logged already. The feedback form adds 2-3 questions: did linking make sense, did you use the mascot reroll, run length (too short / right / too long). An old log line still loads. |
+| M120 | **7-stage Easy balance** | Waves, enemy shot speeds, bosses and module scaling over the full seven-stage run on Easy, judged against 0.19.3. Room counts change only on the owner's word. |
+| M121 | **Friends build 2** | `tools/export_friends.ps1`, a PLAYTEST.md entry, FEEDBACK.md section ready for the notes. |
+
+**0.19.2 Returning players.** The save lives in the player's user folder, not beside the exe, so a
+new build on the same PC keeps it. No save file: a new player (the tutorial, no "what's new"). A
+save whose `last_build` is older than `CardGame.BUILD`, or one with no `last_build` (a Playtest 1
+save): returning ("what's new" once, then `last_build` is written). Another PC, or a deleted user
+folder, counts as new; two friends on one PC count as one returning player. Fine for a playtest.
+
+**0.19.3 Success targets (defaults; the owner can change them before the build ships).** Most
+runs reach stage 4 on Easy (60% or more). Half the runs or more recompile at least once. At least
+one swap a run on average (Playtest 1: one swap in three runs). Most new players finish the
+tutorial (80%). A winning Easy run takes 35 minutes or less.
+
+**0.19.4 After Playtest 2.0 (backlog).** The paid per-slot shop reroll (+10 bits a click, tuned
+with the 50-bit link upgrade); the rest of the PCB board (modules catalog, passives, enemies); the
+Hacking module (V0.1 hacks devices, the armory and traps; V1 +1 recompile a stage, the plate
+reads 0/2; overclocked: Root Access, pick an exact module or weapon once a stage); the Wizard /
+Arcane.exe module (homing elemental shots that scale with active links); the secret combo Grapple
++ Katana (grapple to a wall + slash = a 360 degree cut); legendary 3-module combos (CHEATING: Shop +
+Gold + Lucky 7, the slot machine always pays). Out of scope: Normal difficulty tuning, a story
+mode, a pre-run loadout, meta-progression, full key remapping.
 
 ## 1. Contracts
 
@@ -610,6 +655,7 @@ Owner 2026-12-10 ("quick QOL pass"), five items; the fifth was a question (below
 - **Review:** captures in `.check/m113/` (`tools/card_recompile_shots.gd -- <dir>`): the held chip over the mascot (the frame, the line), the three V1 chips in a row after the recompile and the empty bay, the end screen with one module and two passives (LV3 and a dash), the socket zoomed x6 with 2 px of fingers showing; `.check/m113_1/`: the plate gold "0/1" before and grey "1/1" after.
 
 ## 3. Still open (each with a proposed default)
+- **v13, Playtest 2.0 (0.19):** my defaults: M119's logging moved before the balance pass (it measures it); the success targets in 0.19.3 are my numbers (change any?); "what's new" lives on the Patch Notes board and opens once (or a plain card on the title?); Stage 1's wing roles go to the two key rooms of the generated map, not a fixed cross layout (or should stage 1 be hand-built?); the title keeps TUTORIAL, CONTROLS and OPEN LOG FOLDER beside PLAY and SETTINGS (right?); unfound combos are hinted by their two tag colours only (or by name, or not at all?).
 - **M113 (2.18):** my defaults for the Mascot Reroll: you drag a slotted chip onto the mascot (out of a fight, not in the armory); the three new chips land on the floor at the old module's state and taking one scraps the rest (or a three-card screen like Path, and new chips at V0.1?); the old module's Bank balance or level bar is lost (right?). The status bar shows 2 of the 5 finger px: right amount? The katana still cuts on the swing's first frame only: give it an active window (say the first 0.1 s of the stroke, each enemy once)? And a "clink" when it meets a shielded boss?
 - **M112b (2.17):** my defaults: "most-used module" is the first slotted one (should the game count uses?); a plate per overclocked module, 4 at most, 14 HP each (right?); the wave table LOOT phisher / FORGE todo / CONTROL firewall / TIME lagspike / MOVE zfighter / RISK overheat / MAP tear / CHAOS mix, todo for an empty card (your picks?); built enemies give no bits and the bar waits at 6 standing (or keep shipping?); the gear is dark 3 s after a stall (too generous?); LINK keeps the ";" and "{" volleys (or adds only?); the rings stay round the room's middle when it dashes (or follow it?); firing = gun shots, Katana slash, Transform swipe, and dash = dash plus every Move module's move (should Parry or allies count?); a 0.3 s grace when a rule comes in and a LANE that locks 0.15 s before the zap (fair?); THE LINTER stops 190 px away (or should it press?); the pair elite is a WARDEN, KEYLOGGER or MAN-IN-THE-MIDDLE at x1.5 of its own HP with a greyed key card, never THE THROTTLER (should it scale to stage 7?); the two mascot lines "NO KEY ON THAT ONE. THE LINTER HOLDS IT." and "THE CLEAN BUILD. V1.0. NO BUGS LEFT. JUST IT." (your lines?). Found, not changed: in stage 3 the kernel kinds' `_init` never calls `KernelFoe._init`, so `tune_root` stays "heap" and the KEYLOGGER has the chaser's 3 HP x the stage ramp instead of `kernel_keylogger_hp` 36 (fix it and retune stage 3, or leave it?).
 - **M112a (2.16):** my defaults: the NULL cannot be killed and closes when the room is otherwise clear (or should it have HP?); it erases your shots too, every kind of projectile, but not blades or blasts (right?); the loop's core does not attack and its bugs give no bits (should the core shoot?); a merge half returns where it fell after 2 s, whole, and gives no bits the second time (or at the survivor's side?); the TODO stands still for its 4 s and the brute has 6 x the stage's HP ramp (too tough?); DEPRECATED is a beetle, spy or bomb by its tile and fills the debut rooms (or only beetles?); bits x2.25 is +1 a kill and one more every fourth; REVERT comes 4 s in and every 7 s, never lands an enemy within 1.5 tiles of you, and leaves the loop's bugs on their ring (right doses?); Blob says "IT REVERTS THEM. WHEN THE WALLS FILL, THEY GO BACK WHERE THEY STOOD." (your line?); the stand-ins are MAN-IN-THE-MIDDLE and DDOS.EXE until M112b.
