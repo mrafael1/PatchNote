@@ -38,6 +38,9 @@ const PAL := {
 	# M112a (v21 stages_design.md 5): stage 6's neutral editor-dark floor and its pale gutter walls.
 	"source": ["#101012", "#18181c", "#222228", "#31313a", "#4a4a57"],
 	"gutter": ["#23262f", "#3a3f4d", "#59607a", "#8690ab", "#c0c8dc"],
+	# M115 (owner 2026-12-10, mockup look A): stage 1's BIOS POST-screen blue floor (its walls wear "grey").
+	"bios": ["#050a52", "#081283", "#0b1fa8", "#2238cc", "#4a64f0"],
+	"olive": ["#2a2a14", "#4a4a24", "#6b6b34", "#8f8f4a", "#b8b874"],   # M115: the weapons wing's cases and cans
 }
 const T := 16                                   ## a tile, in art px
 const WHITE := Color.WHITE

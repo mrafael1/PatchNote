@@ -224,7 +224,7 @@ func test_the_stages_keep_their_content_and_show_one_more() -> void:
 		rng.seed = 5
 		var s := StageGen.generate(rng, -1, n)
 		kinds.append([s.stage_no, s.biome, s.boss >= 0, s.keys_needed])
-	assert_eq(kinds, [[0, "", false, 2], [1, "", true, 0], [2, "heap", true, 0], [3, "kernel", true, 0]])
+	assert_eq(kinds, [[0, "boot", false, 2], [1, "", true, 0], [2, "heap", true, 0], [3, "kernel", true, 0]])   # M115: stage 1 is THE BOOT SECTOR
 	assert_eq(KitStage.boss_title(1), KitStage.BOSS_NAME, "VIRUS.EXE is still stage 1's (shown STAGE 2)")
 	assert_eq(KitStage.boss_title(2), KitStage.BOSS_NAME_2)
 	assert_eq(KitStage.boss_title(3), KitStage.BOSS_NAME_3)

@@ -1,0 +1,225 @@
+class_name KitBoot
+## M115 (owner 2026-12-10, mockup look A): THE BOOT SECTOR, stage 1 (the KEY STAGE). The board's
+## kit worn as a BIOS POST screen: the floor ramp in BIOS blue ("bios"), the bricks in grey, the
+## gold trim in grey-white; its own floor text (a POST line, SAFE MODE in the right corners); the wings'
+## floor props (west: hardware, east: weapons); the two key traces from the wing doors to the
+## armory door (trace_points, drawn live by RoomView). Reads no RNG, Tuning or rules.
+
+const T := 16
+static var _tiles := {}
+static var _blocks := {}
+
+## The floor's top line by the room's wing / kind (the POST screen's text).
+const POST := {"start": "PATCH NOTES BIOS V0.1",
+	"w": "DETECTING HARDWARE...", "e": "LOADING WEAPON DRIVERS...", "s": "SYSTEM RESTORE POINT",
+	"elite": "THREAT FOUND. QUARANTINE FAILED."}
+
+
+## A colour of the board's kit as the BIOS wears it (`face`: a north face's darker steps).
+static func _worn(c: Color, face: bool) -> Color:
+	var r: Variant = KitArt._rev.get(c.to_rgba32())
+	if r == null:
+		return c
+	var i := int(r[1])
+	match String(r[0]):
+		"floor":
+			return KitArt.c("bios", i)
+		"brick":
+			return KitArt.c("grey", maxi(0, i - 1)) if face else KitArt.c("grey", i)
+		"gold":
+			return KitArt.WHITE if i >= 3 else KitArt.c("grey", i + 1)
+	return c
+
+
+## A board tile in the BIOS colours (cached).
+static func tile(name: String) -> KitBuf:
+	if _tiles.has(name):
+		return _tiles[name]
+	KitArt.ramp("ink")
+	var face := name.begins_with("wall_face")
+	var b := KitArt.tile(name).mapped(func(c: Color, _x: int, _y: int) -> Color: return _worn(c, face))
+	_tiles[name] = b
+	return b
+
+
+## An interior block in the BIOS colours (cached by its size and spot).
+static func block(tw: int, thh: int, c0: int, r0: int) -> KitBuf:
+	var key := "%d|%d|%d|%d" % [tw, thh, c0, r0]
+	if not _blocks.has(key):
+		_blocks[key] = KitArt.block(tw, thh, c0, r0).mapped(func(c: Color, _x: int, _y: int) -> Color: return _worn(c, false))
+	return _blocks[key]
+
+
+## A whole room in THE BOOT SECTOR, the same layout as KitArt.room.
+static func room(cols: int, rows: int, doors: Array, blocks: Array, salt := 0) -> KitBuf:
+	KitArt.ramp("ink")
+	var b := KitBuf.new(cols * T, rows * T)
+	var x1 := (cols - 1) * T
+	var y1 := (rows - 1) * T
+	for r in range(2, rows - 1):
+		for cl in range(1, cols - 1):
+			b.blit(tile(KitArt._floor_name(cl, r, salt)), cl * T, r * T)
+	for cl in cols:
+		b.blit(tile("wall_top"), cl * T, 0)
+	for cl in range(1, cols - 1):
+		b.blit(tile(KitArt._face_name(cl, 1, salt)), cl * T, T)
+		b.blit(tile("wall_top_s"), cl * T, y1)
+	for r in range(2, rows - 1):
+		b.blit(tile("wall_top_w"), 0, r * T)
+		b.blit(tile("wall_top_e"), x1, r * T)
+	b.blit(tile("wall_corner_nw"), 0, T).blit(tile("wall_corner_ne"), x1, T)
+	b.blit(tile("wall_corner_sw"), 0, y1).blit(tile("wall_corner_se"), x1, y1)
+	var sh := KitArt.SHADE
+	b.tint(T, 2 * T, (cols - 2) * T, 4, sh).tint(T, 2 * T + 4, 4, (rows - 3) * T - 4, sh)
+	for i in 4:
+		b.tint(T + i, T + 2 + i, 1, T - 2 - i, sh)
+	b.tint(x1 - 1, 2 * T + 4, 1, (rows - 3) * T - 5, sh).tint(T + 4, y1 - 1, (cols - 2) * T - 4, 1, sh)
+	for q: Array in blocks:
+		var bx: int = q[0] * T
+		var by: int = q[1] * T
+		var bw: int = q[2] * T
+		var bh: int = q[3] * T
+		for i in 4:
+			b.tint(bx + bw + i, by + i + 1, 1, bh - i - 1, sh).tint(bx + i + 1, by + bh + i, bw + 3 - i, 1, sh)
+		b.blit(block(q[2], q[3], q[0], q[1]), bx, by)
+	var i0 := KitArt.ink()
+	var g := KitArt.ramp("grey")
+	var mc := KitArt.door_col(cols)
+	var mr := KitArt.door_row(rows)
+	if "n" in doors:
+		b.rect(mc * T - 1, T, 1, T, i0).rect(mc * T + 32, T, 1, T, i0)
+	for side: String in ["s", "w", "e"]:
+		if not side in doors:
+			continue
+		for d: int in [-4, 32]:
+			if side == "s":
+				b.rect(mc * T + d, y1, 4, 6, i0).rect(mc * T + d + 1, y1 + 1, 1, 4, g[4]).rect(mc * T + d + 2, y1 + 1, 1, 4, g[2])
+			else:
+				var lx := 10 if side == "w" else x1
+				b.rect(lx, mr * T + d, 6, 4, i0).rect(lx + 1, mr * T + d + 1, 4, 1, g[4]).rect(lx + 1, mr * T + d + 2, 4, 1, g[2])
+	return b
+
+
+## Dresses a baked boot room in place: the board's wall dressing and floor marks (no door buses
+## in the start room: its key traces take their place), the floor's POST line and its SAFE MODE
+## corners, then the floor props by the room's wing. Returns the racks' x positions.
+static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, props: Array, salt: int, kind: String,
+		moody: bool, wing: String) -> Array[int]:
+	var racks := KitProps.dress(g, cols, rows, doors, blocks, [], salt, kind, moody, kind != "start")
+	var txt := KitArt.c("bios", 4)
+	var w := cols * T
+	var y1 := (rows - 1) * T
+	var line := String(POST.get(kind if kind == "start" or kind == "elite" else wing, ""))
+	# The POST line: top left, words dropped from its end until it clears the north door (its plate).
+	var room_for := (KitArt.door_col(cols) * T - 12 if "n" in doors else w - KitProps.MAP_KEEP) - (T + 6)
+	while line != "" and KitArt.text_width(line) > room_for:
+		line = line.substr(0, maxi(0, line.rfind(" "))).strip_edges()
+	var lw := KitArt.text_width(line)
+	var lp := _clear_at(T + 6, 2 * T + 6, lw, props, blocks, 12, T + 6 + room_for) if line != "" else Vector2i(-1, -1)
+	if lp.x >= 0:
+		KitArt.text(g, line, lp.x, lp.y, txt)
+	# SAFE MODE in the right corners (the left ones are the POST line's and the mascot's), stepped
+	# off the floor props.
+	var sm := "SAFE MODE"
+	var sw := KitArt.text_width(sm)
+	for at: Array in [[y1 - 12, -12], [2 * T + 6 + MAP_CLEAR, 12]]:
+		var sp := _clear_at(w - T - 6 - sw, int(at[0]), sw, props, blocks, int(at[1]), w - T - 6)
+		if sp.x >= 0:
+			KitArt.text(g, sm, sp.x, sp.y, txt)
+	for q: Array in props:
+		floor_prop(g, String(q[0]), int(q[1]), int(q[2]), wing)
+	return racks
+
+
+## Where a text line `wd` wide clears every floor prop and interior block: from (x, y), sliding right
+## past what it hits (while it ends before `x_max`), then `step` rows on, three tries ((-1, -1):
+## nowhere; the line is left out).
+static func _clear_at(x: int, y: int, wd: int, props: Array, blocks: Array, step: int, x_max: int) -> Vector2i:
+	var solid: Array[Rect2i] = []
+	for q: Array in props:
+		solid.append(Rect2i(Vector2i(int(q[1]), int(q[2])), KitProps.floor_prop_size(String(q[0]))))
+	for q: Array in blocks:
+		solid.append(Rect2i(int(q[0]) * T, int(q[1]) * T, int(q[2]) * T, int(q[3]) * T + 4))
+	for n in 3:
+		var ty := y + n * step
+		var tx := x
+		while tx + wd <= x_max:
+			var r := Rect2i(tx - 2, ty - 1, wd + 4, 11)
+			var right := -1
+			for b in solid:
+				if b.intersects(r):
+					right = maxi(right, b.end.x)
+			if right < 0:
+				return Vector2i(tx, ty)
+			tx = right + 6
+	return Vector2i(-1, -1)
+
+
+## Rows the top-right SAFE MODE stays under the minimap's corner.
+const MAP_CLEAR := 18
+
+
+## A floor prop in the wing's dress, in the board's footprint (KitProps.floor_prop_size): west, a
+## crate is a server box (LEDs, vents) and a canister a chip spool; east, a crate is a weapon case
+## (olive, a gun stencil) and a canister an ammo can (a yellow band). Elsewhere the board's.
+static func floor_prop(g: KitBuf, kind: String, x: int, y: int, wing: String) -> void:
+	var k := KitArt.ink()
+	var crate := kind.begins_with("crate")
+	if wing == "w":
+		var gr := KitArt.ramp("grey")
+		if crate:
+			g.tint(x + 2, y + 16, 17, 3, KitArt.SHADE)
+			g.rect(x, y, 16, 17, k).rect(x + 1, y + 1, 14, 15, gr[1]).rect(x + 1, y + 1, 14, 1, gr[3])
+			for j in 3:
+				g.rect(x + 3, y + 3 + j * 4, 10, 2, gr[0]).put(x + 11, y + 3 + j * 4, KitArt.c("mint", 3) if j != 1 else KitArt.c("red", 3))
+			g.rect(x + 1, y + 15, 14, 1, gr[0])
+			return
+		var m := KitArt.ramp("mint")
+		g.tint(x + 1, y + 13, 11, 3, KitArt.SHADE)
+		g.rect(x, y + 2, 10, 12, k).rect(x + 1, y + 3, 8, 10, m[1]).rect(x + 1, y + 3, 8, 1, m[3])
+		for j in 3:
+			g.rect(x + 2 + j * 2, y + 6, 1, 5, KitArt.c("gold", 3))
+		return
+	if wing == "e":
+		var ol := KitArt.ramp("olive")
+		if crate:
+			g.tint(x + 2, y + 16, 17, 3, KitArt.SHADE)
+			g.rect(x, y, 16, 17, k).rect(x + 1, y + 1, 14, 15, ol[2]).rect(x + 1, y + 1, 14, 1, ol[4]).rect(x + 1, y + 15, 14, 1, ol[0])
+			# The stencil: a small gun, side on.
+			g.rect(x + 3, y + 6, 9, 2, ol[0]).rect(x + 4, y + 8, 2, 3, ol[0]).rect(x + 11, y + 5, 1, 2, ol[0])
+			return
+		g.tint(x + 1, y + 13, 11, 3, KitArt.SHADE)
+		g.rect(x, y + 3, 10, 11, k).rect(x + 1, y + 4, 8, 9, ol[2]).rect(x + 1, y + 4, 8, 1, ol[4]).rect(x + 1, y + 8, 8, 2, KitArt.c("gold", 3))
+		g.rect(x + 3, y + 1, 4, 3, k).rect(x + 4, y + 2, 2, 1, ol[3])
+		return
+	KitProps.floor_prop(g, kind, x, y)
+
+
+## The key trace from wing door `side` ("w" or "e") to the armory door (north), art px: along the
+## floor from the door, a 45 degree run, then straight up beside the KEYS plate.
+static func trace_points(side: String, cols: int, rows: int) -> Array[Vector2i]:
+	var f: Vector2i = KitArt.door_front(side, cols, rows)[0]
+	var n: Vector2i = KitArt.door_front("n", cols, rows)[0]
+	var gx := n.x + (-10 if side == "w" else 10)
+	var turn_y := n.y + 22
+	var run := f.y - turn_y
+	var px := gx - run if side == "w" else gx + run
+	px = maxi(px, f.x + 12) if side == "w" else mini(px, f.x - 12)
+	var out: Array[Vector2i] = []
+	for seg: Array in [[f, Vector2i(px, f.y)], [Vector2i(px, f.y), Vector2i(gx, turn_y)], [Vector2i(gx, turn_y), Vector2i(gx, n.y)]]:
+		var pts := KitBuf.points(seg[0].x, seg[0].y, seg[1].x, seg[1].y)
+		if not out.is_empty() and not pts.is_empty() and pts[0] == out[-1]:
+			pts.remove_at(0)
+		out.append_array(pts)
+	return out
+
+
+## The trace's colours by side: [glow, body, core] (west mint: modules; east orange: weapons).
+static func trace_ramp(side: String) -> Array[Color]:
+	var r := KitArt.ramp("mint" if side == "w" else "orange")
+	return [KitArt.alpha(r[2], 0.35), r[3], r[4]]
+
+
+## An unlit trace's colour (dim, on the BIOS floor).
+static func trace_dim() -> Color:
+	return KitArt.c("bios", 4)

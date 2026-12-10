@@ -110,6 +110,14 @@ func hearts() -> int:
 	return ceili(health.hp() - 0.001) if health != null else 0
 
 
+## M115 (owner 2026-12-10): the kind room `r` shows on the minimap: its own, but the BOOT SECTOR's
+## pit stop shows the fountain once it is clear (its restore point stands).
+func map_kind(r: StageRoom) -> String:
+	if stage != null and stage.biome == "boot" and r.wing == "s" and r.cleared:
+		return StageRoom.FOUNTAIN
+	return r.kind
+
+
 ## A room's state on the minimap: "current", "visited" or "unseen".
 func room_state(i: int) -> String:
 	if stage == null or i < 0 or i >= stage.rooms.size():
@@ -270,7 +278,11 @@ func _draw_rest(calm: bool, now: int) -> void:
 	for i in stage.event_rooms():
 		if not stage.rooms[i].cleared:
 			events[i] = stage.rooms[i].event
-	var map_key := "%d|%s|%d|%d|%s|%s" % [current, str(stage.visited()), int(stage.boss_open), int(key), str(grav), str(events)]
+	var pits: Array = []   # M115: the pit stops showing the fountain (a redraw when one comes on)
+	for r in stage.rooms:
+		if map_kind(r) != r.kind:
+			pits.append(r.index)
+	var map_key := "%d|%s|%d|%d|%s|%s|%s" % [current, str(stage.visited()), int(stage.boss_open), int(key), str(grav), str(events), str(pits)]
 	if map_key != _map_key:
 		_map_key = map_key
 		var cells: Array = []
@@ -278,7 +290,7 @@ func _draw_rest(calm: bool, now: int) -> void:
 		var seen: Array = []
 		for r in stage.rooms:
 			cells.append(r.cell)
-			kinds.append(r.kind)
+			kinds.append(map_kind(r))
 			if stage.seen(r.index):
 				seen.append(r.index)
 		var gate := stage.gate()

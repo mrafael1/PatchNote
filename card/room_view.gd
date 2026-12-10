@@ -18,6 +18,12 @@ var door_kinds := {}
 ## M85: the KEY STAGE's armory door: side -> [keys held, keys wanted]; its plate stands on the floor
 ## in front of it ({}: none). The game sets it as the room is shown and as a key is picked up.
 var key_sign := {}
+## M115: the BOOT SECTOR start room's key traces: wing side ("w", "e") -> the msec its key lit it
+## (0: lit before this visit, no light-up); a side not in it is dim. The game sets it as the room
+## is shown ({} elsewhere: no traces drawn).
+var key_wires := {}
+var key_wires_on := false ## M115: draw the traces (the start room of the BOOT SECTOR)
+const WIRE_MS := 700      ## M115: a lit trace runs from its door to the gate in this long
 const SHAKE_MS := 320        ## a locked door tried: it shakes this long
 const OPEN_MS := 480         ## the boss door slides away in this long
 const GLITCH_MS := 170       ## the room's tiles tear this long at a boss attack
@@ -128,13 +134,20 @@ func _step(job: Array) -> bool:
 	var bands := ceili(float(span.y - span.x) / MOOD_BAND) if mood.a > 0.0 else 0
 	var step: int = job[1]
 	if step == 0:
-		job[2] = KitArt.room(StageRoom.cols, StageRoom.rows, sides, r.blocks, r.salt) if biome == "" 				else KitHeap.room(StageRoom.cols, StageRoom.rows, sides, r.blocks, r.salt, biome)
+		if biome == "boot":
+			job[2] = KitBoot.room(StageRoom.cols, StageRoom.rows, sides, r.blocks, r.salt)   # M115
+		else:
+			job[2] = KitArt.room(StageRoom.cols, StageRoom.rows, sides, r.blocks, r.salt) if biome == "" 					else KitHeap.room(StageRoom.cols, StageRoom.rows, sides, r.blocks, r.salt, biome)
 	elif step <= bands:
 		var y0 := span.x + (step - 1) * MOOD_BAND
 		KitStage.mood_rows(job[2], StageRoom.cols, StageRoom.rows, mood, y0, mini(y0 + MOOD_BAND, span.y))
 	else:
 		var buf: KitBuf = job[2]
-		var racks := KitProps.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0) if biome == "" 				else KitHeap.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0, biome, r.depth)
+		var racks: Array[int] = []
+		if biome == "boot":
+			racks = KitBoot.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0, r.wing)   # M115
+		else:
+			racks = KitProps.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0) if biome == "" 					else KitHeap.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0, biome, r.depth)
 		_baked[r.index] = [buf.texture(), racks]
 		return true
 	job[1] = step + 1
@@ -392,7 +405,7 @@ func _draw() -> void:
 		elif _shake.has(side):
 			_shake.erase(side)
 		draw_texture_rect(tex, Rect2(door_at * PX, tex.get_size() * PX), false)
-		if biome != "":
+		if biome != "" and biome != "boot":
 			# M79a: the heap's doors wear two cyan latch clips on their posts.
 			var clips := KitArt.tex_of("heap_clips|%s" % side, func() -> KitBuf: return KitHeap.latch_clips(side))
 			draw_texture_rect(clips, Rect2(door_at * PX, clips.get_size() * PX), false)
@@ -444,6 +457,8 @@ func _draw() -> void:
 					return (KitMods.core_item(0) if cid == "upgrade" else KitCard.chip(cid, ctag, 0, -1)).outlined(KitArt.ink()))
 				var cat := sign_pos(side) + Vector2(-ct.get_width() - 2, 0) + sign_pop
 				draw_texture_rect(ct, Rect2(cat * PX, ct.get_size() * PX), false)
+	if key_wires_on:
+		_draw_key_wires(now)
 	for side: String in key_sign:
 		var ks: Array = key_sign[side]
 		var have := int(ks[0])
@@ -451,6 +466,45 @@ func _draw() -> void:
 		var open := door_kind(side) == "open"
 		var plate := KitArt.tex_of("keyplate|%d|%d|%d" % [have, need, int(open)], func() -> KitBuf: return KitStage.key_plate(have, need, open))
 		draw_texture_rect(plate, Rect2(key_plate_at(side, Vector2i(plate.get_size())) * PX, plate.get_size() * PX), false)
+
+
+## M115: the BOOT SECTOR's two key traces, under the KEYS plate: dim 1 px while its key is out; lit
+## (KitBoot.trace_ramp: a 3 px body, a glow either side, a bright core) once it is taken, running
+## from its wing's door to the gate over WIRE_MS, then a bright pulse runs along it every 1.6 s.
+## Under reduce_flashing: lit at once, no pulse.
+func _draw_key_wires(now: int) -> void:
+	var plain := SaveGame.reduce_flashing()
+	for side: String in ["w", "e"]:
+		if not room.doors.has(side):
+			continue
+		var pts := KitBoot.trace_points(side, StageRoom.cols, StageRoom.rows)
+		if not key_wires.has(side):
+			var dim := KitBoot.trace_dim()
+			for p in pts:
+				draw_rect(Rect2(Vector2(p) * PX, Vector2(PX, PX)), dim)
+			continue
+		var at := int(key_wires[side])
+		var u := 1.0 if at == 0 or plain else clampf((now - at) / float(WIRE_MS), 0.0, 1.0)
+		if u < 1.0:
+			_hot = true
+		var n := roundi(pts.size() * u)
+		var c := KitBoot.trace_ramp(side)
+		for i in range(n, pts.size()):
+			draw_rect(Rect2(Vector2(pts[i]) * PX, Vector2(PX, PX)), KitBoot.trace_dim())
+		for i in n:
+			draw_rect(Rect2((Vector2(pts[i]) - Vector2(2, 2)) * PX, Vector2(5, 5) * PX), c[0])
+		for i in n:
+			draw_rect(Rect2((Vector2(pts[i]) - Vector2(1, 1)) * PX, Vector2(3, 3) * PX), c[1])
+		for i in n:
+			draw_rect(Rect2(Vector2(pts[i]) * PX, Vector2(PX, PX)), c[2])
+		if n > 0 and u < 1.0:
+			draw_rect(Rect2((Vector2(pts[n - 1]) - Vector2(1, 1)) * PX, Vector2(3, 3) * PX), Color.WHITE)
+		elif not plain:
+			var ph := posmod(now, 1600) / 1600.0
+			if ph < 0.6:
+				var j := clampi(int(ph / 0.6 * pts.size()), 0, pts.size() - 1)
+				draw_rect(Rect2((Vector2(pts[j]) - Vector2(1, 1)) * PX, Vector2(3, 3) * PX), Color.WHITE)
+			_hot = true
 
 
 ## M85: where the armory door's key plate stands (art px, its top-left): on the floor, centred in
