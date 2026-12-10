@@ -108,7 +108,7 @@ func test_after_a_fusion_e_fills_the_free_slot_in_the_same_room() -> void:
 	_slot("fusion", CardModule.PROTOTYPE)
 	_hand(["pistol", "laser"], [1, 1])
 	await wait_physics_frames(2)
-	await _key(KEY_G)
+	await _key(CardGame.MODULE_KEYS[game.module_key("fusion")])
 	assert_eq(_lo().slots.size(), 1, "fused")
 	var spot := game.player.global_position + Vector2(40, 0)
 	game.floor_guns.place("revolver", game.current, spot)

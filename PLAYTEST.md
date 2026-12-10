@@ -1,4 +1,18 @@
-# Next playtest: M108.9, Katana 1.0, the wave's end, the module's look (PLAN 2 "M108.9")
+# Next playtest: M109, Transform, Trainer and ALPHA (PLAN 2.11)
+
+Boot with them: `-- --inert-save --modules=transform:1`, `--modules=trainer:2`, or both for ALPHA (`--modules=trainer:2,transform:2`).
+
+- **Module keys.** Parry, Transform, Booster, Flask and Fusion share the keys: with one of them on the card it is on SPACE; with two, the upper one is on SPACE and the lower on Q; then C, F, G. The cap on each widget shows its key. Q is "previous weapon" again whenever no module holds it.
+- **Transform: the gauge.** Kills fill six cells on the widget (12 kills). Full, the key cap on the widget lights.
+- **The beast.** SPACE: you are a big blue beast for 6 s (9 s at 1.0), a bar above you drains. Fire is a claw swipe toward the cursor. The gun cards go dark with a lock; Auto-fire and the Katana wait too. A hit costs 1 s of form ("-1 S"), not a heart. When the form ends nothing hurts for 0.6 s.
+- **Leap slam (1.0).** The dash key jumps toward the cursor and lands on a zone: damage and a short stun.
+- **Overclocked.** Each kill in form adds 1.5 s ("+1.5 S", 15 s at most); the form ends on a roar that stuns the room 2 s.
+- **Trainer: capture.** Shoot a common enemy down to its last quarter: a mint dashed ring turns around it, an E key shows when you are close. E: it is yours, in mint, with its HP pips and level above it.
+- **The team.** 1 / 2 / 3 monsters by state. They attack what you last hit. Each levels from its own kills (LV 2 at 2 kills, LV 5 at 14). One that falls turns grey and sleeps until the room is cleared. Overclocked, a LV 5 one is bigger and sends a shockwave.
+- **ALPHA.** Both on the card: in form you are your best monster, in blue, and the team goes into a frenzy (orange chevrons): faster, and nothing can drop it.
+
+One-liners (PLAN 3, M109): The module keys go SPACE, Q, C, F, G from the top bay down: right order, or should a module keep its key when you move it? Capture at 25% or the last hit point: right, or too easy on 3 HP enemies? Should a bomb monster pop once and be gone, or keep popping every 3 s as built? Is one shot ring the right "elite attack" for every elite?
+# Earlier: M108.9, Katana 1.0, the wave's end, the module's look (PLAN 2 "M108.9")
 
 - **1.0.** No longer dash: the classic one. A kill by the blade still brings the dash back at once.
 - **Recovery.** 0.9 s between slashes (M108.8); a dash still gives the slash back.

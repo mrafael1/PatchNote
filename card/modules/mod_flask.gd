@@ -1,5 +1,5 @@
 extends CardModule
-## FLASK (TIME, M75): a rechargeable heal. C (CardGame.FLASK, its key cap on the widget) drinks
+## FLASK (TIME, M75): a rechargeable heal. its module key (CardGame.module_key: SPACE alone on the card; the cap on the widget) drinks
 ## one charge: Tuning.card_flask_heal hearts. Drinking at full health is refused (a small cue:
 ## the widget shakes, a short "no" sound). A charge comes back every Tuning.card_flask_kills
 ## kills. Ejected: the charges stay in the chip (they come back with it in this run).
@@ -80,7 +80,7 @@ func on_kill(_enemy: Node, _info: DamageInfo) -> void:
 
 
 func tick(_delta: float) -> void:
-	var want := pressed or (InputMap.has_action(CardGame.FLASK) and Input.is_action_just_pressed(CardGame.FLASK))
+	var want := pressed or game.module_key_pressed(id)
 	pressed = false
 	if want:
 		drink()

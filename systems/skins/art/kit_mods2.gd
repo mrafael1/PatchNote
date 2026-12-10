@@ -254,7 +254,7 @@ static func _flask(g: KitBuf, s: Dictionary, t: float) -> void:
 		_potion(g, x, 6, full, fill, on, t)
 	if no:
 		g.line(12, 10, 37, 27, rd[3]).line(13, 10, 38, 27, rd[3]).line(37, 10, 12, 27, rd[3]).line(38, 10, 13, 27, rd[3])
-	KitCard.key(g, 50, 4, "C", n > 0 and not no)
+	KitCard.key(g, 50, 4, KitCard.mod_key("flask", "SPACE"), n > 0 and not no)
 	# The shield bar (overclocked: the time left of a drink's shield).
 	var sw := roundi(41.0 * clampf(float(s.get("shield", 0.0)), 0.0, 1.0))
 	g.rect(3, 36, 43, 5, k).rect(4, 37, 41, 3, KitArt.c("ink", 1))

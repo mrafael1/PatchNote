@@ -395,7 +395,7 @@ func test_g_fuses_pistol_and_laser_into_the_bit_gun_at_1_0() -> void:
 	await wait_physics_frames(2)
 	assert_true(game.tower.fuse_ready, "the prompt shows")
 	assert_eq(game.tower.fuse_result, "bit_gun", "the recipe hint")
-	await _key(KEY_G)
+	await _key(CardGame.MODULE_KEYS[game.module_key("fusion")])
 	assert_eq(_lo().slots.size(), 1, "slot 2 is empty")
 	assert_eq(String(_lo().slots[0].def.id), "bit_gun")
 	assert_eq(_lo().slots[0].rank, 4, "1.0 keeps the higher rank")
@@ -409,7 +409,7 @@ func test_fusion_refuses_a_legendary_and_a_lone_gun() -> void:
 	await _boot()
 	var f := _slot("fusion", CardModule.ONE)
 	_hand(["pistol"])
-	await _key(KEY_G)
+	await _key(CardGame.MODULE_KEYS[game.module_key("fusion")])
 	assert_eq(int(f.get(&"refused")), 1, "one gun: nothing to fuse")
 	_hand(["bit_gun", "laser"], [3, 3])
 	assert_false(CardGuns.can_fuse(_lo(), CardModule.ONE), "a legendary never fuses again")
@@ -423,7 +423,7 @@ func test_prototype_keeps_the_higher_rank_and_the_mechanics() -> void:
 	await _boot()
 	_slot("fusion", CardModule.PROTOTYPE)
 	_hand(["shotgun", "launcher"], [2, 3])
-	await _key(KEY_G)
+	await _key(CardGame.MODULE_KEYS[game.module_key("fusion")])
 	var w := _lo().slots[0]
 	assert_eq(String(w.def.id), "ram_launcher")
 	assert_eq(w.rank, 3)
@@ -436,7 +436,7 @@ func test_overclocked_keeps_both_parents_rank_6_mechanics() -> void:
 	_slot("level_up", CardModule.OVERCLOCKED)
 	_slot("fusion", CardModule.OVERCLOCKED)
 	_hand(["laser", "revolver"], [3, 5])
-	await _key(KEY_G)
+	await _key(CardGame.MODULE_KEYS[game.module_key("fusion")])
 	var w := _lo().slots[0]
 	assert_eq(String(w.def.id), "tesla_gun")
 	assert_true(&"laser" in w.card_six and &"revolver" in w.card_six)
@@ -569,7 +569,7 @@ func test_the_next_module_to_reach_overclocked_evolves() -> void:
 # --- 5. the modules' pieces and the art --------------------------------------------------------
 
 func test_fusion_and_evolve_are_forge_modules_with_their_art() -> void:
-	assert_eq(CardModules.ids().size(), 26)   # M108: Katana, Parry
+	assert_eq(CardModules.ids().size(), 28)   # M109: Transform, Trainer (M108: Katana, Parry)
 	for id: String in ["fusion", "evolve"]:
 		assert_eq(CardModules.tag_of(id), "FORGE")
 		assert_true(KitStates.COLOUR.has(id) and KitStates.PLATES.has(id))

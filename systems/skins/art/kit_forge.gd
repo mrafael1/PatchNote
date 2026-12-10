@@ -91,7 +91,7 @@ static func _fusion(g: KitBuf, s: Dictionary, t: float) -> void:
 		g.rect(37, 7, 21, 1, Color.WHITE)
 	# The key and what it waits for.
 	var lit := ready and int(t * 3.0) % 2 == 0
-	g.blit(KitCard.key_buf("G", lit), 3, 29)
+	g.blit(KitCard.key_buf(KitCard.mod_key("fusion", "SPACE"), lit), 3, 29)
 	var need := String(s.get("need", ""))
 	KitArt.text(g, "FUSE" if ready else need, 14, 31, Color.WHITE if ready else r[3])
 	# M99.1: one lamp per merge charge (3 at most drawn), lit per merge the held legendary holds.

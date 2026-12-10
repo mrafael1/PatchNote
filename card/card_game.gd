@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M108.9"
+const BUILD := "M109.2"
 const ART_MIN := Vector2i(534, 300)
 const ART_MAX := Vector2i(640, 360)
 const TOWER_W := 102
@@ -57,8 +57,16 @@ const STAGE_KEY := &"stagekey"         ## M85: the KEY STAGE's key pickup's id (
 const DEV_ROOMS: Array[String] = [StageRoom.ELITE, "fountain", "door", "boss", "terminal"]
 const BUMP_MS := 900                   ## a shut door answers a push this often at most
 const FUSE := &"card_fuse"             ## M77: the Fusion module's key (G), an action made at runtime
-const FLASK := &"flask"                ## M75: the Flask module's key (C), an action made at runtime
-const PARRY := &"card_parry"           ## M108: the Parry module's key (SPACE), an action made at runtime
+## M109.2 (owner 2026-12-10: "booster should be space too, flask too, fusion too; when multiple are
+## held, keep ... E, Q, F, C, G as backup => 2 spaces, one goes to Q => 3, one space, one Q, one C
+## (your call on keyboards keys, and they will be customizable by player later on)"): the module
+## keys. Every module with an action of its own (KEYED) takes one: the first of them down the bays
+## SPACE, the next Q, then C, F, G. One module on the card is always on SPACE. While a second one
+## holds Q, Q leaves `weapon_prev` (the wheel and 1 / 2 still switch). E stays the interact key.
+const MODULE_KEYS: Array[Key] = [KEY_SPACE, KEY_Q, KEY_C, KEY_F, KEY_G]
+const MODULE_KEY_LABELS: Array[String] = ["SPACE", "Q", "C", "F", "G"]
+const MODULE_ACTION := "card_key_%d"
+const KEYED: Array[String] = ["parry", "transform", "booster", "flask", "fusion"]
 
 static var next_seed := 0              ## a test or a tool sets the run's seed (0: from the clock)
 static var force_art := Vector2i.ZERO  ## a test or a tool sets the art frame (ZERO: from the screen)
@@ -197,9 +205,10 @@ var _pick_held := -1                   ## the pack card waiting for its slot
 var _shots_raised := false
 var _unmuted := 1.0
 var _stolen_keys: Array[InputEvent] = []
+var _made_keys: Array[StringName] = []   ## M109.2: the module key actions made here
+var _lent_f: Array[InputEvent] = []       ## ...the F events taken from `open_pack` for the scene
+var _lent_q: Array[InputEvent] = []       ## ...the Q events taken from `weapon_prev` while a second module holds Q
 var _made_interact := false
-var _made_flask := false
-var _made_parry := false
 var _kick_until := 0                   ## msec: the install's screen kick ends
 var installs := 0                      ## modules that seated (tests)
 var bits_found := 0                    ## every bit picked up this run (the end's summary)
@@ -267,7 +276,6 @@ var last_upgrade := -1
 var core := {}
 var gun_fx: GunFx                      ## M77: the Firewall's burning floor, the railgun's beam
 var floor_guns: CardGunFloor           ## M77: guns the elite and the boss dropped
-var _made_fuse := false
 var core_view: CoreDrop
 ## M89.2: the teleporter that appears in the boss room after the boss (the way to the armory and the
 ## next stage), its view and its spot (world px; INF: not placed this stage).
@@ -414,12 +422,16 @@ func _exit_tree() -> void:
 	RunState.world = null
 	if _made_interact and InputMap.has_action(&"interact"):
 		InputMap.erase_action(&"interact")
-	if _made_flask and InputMap.has_action(FLASK):
-		InputMap.erase_action(FLASK)
-	if _made_parry and InputMap.has_action(PARRY):
-		InputMap.erase_action(PARRY)
-	if _made_fuse and InputMap.has_action(FUSE):
-		InputMap.erase_action(FUSE)
+	for act in _made_keys:
+		if InputMap.has_action(act):
+			InputMap.erase_action(act)
+	_made_keys.clear()
+	_lend_q(false)
+	for ev in _lent_f:
+		if InputMap.has_action(&"open_pack"):
+			InputMap.action_add_event(&"open_pack", ev)
+	_lent_f.clear()
+	KitCard.mod_keys = {}
 	for e in _stolen_keys:
 		InputMap.action_add_event(&"weapon_next", e)
 	_stolen_keys.clear()
@@ -434,27 +446,27 @@ func _bind_interact() -> void:
 		e.physical_keycode = KEY_E
 		InputMap.action_add_event(&"interact", e)
 		_made_interact = true
-	# M75: C drinks the Flask (a key nothing else uses; made here, gone with the scene).
-	if not InputMap.has_action(FLASK):
-		InputMap.add_action(FLASK)
-		var c := InputEventKey.new()
-		c.physical_keycode = KEY_C
-		InputMap.action_add_event(FLASK, c)
-		_made_flask = true
-	# M108: SPACE takes the Parry's stance (SPACE is `jump`, which does nothing in a card run).
-	if not InputMap.has_action(PARRY):
-		InputMap.add_action(PARRY)
-		var sp := InputEventKey.new()
-		sp.physical_keycode = KEY_SPACE
-		InputMap.action_add_event(PARRY, sp)
-		_made_parry = true
-	# M77: G fuses the two guns (the Fusion module); made here, gone with the scene.
+	# M109.2: the module keys (module_key): one action a key, made here, gone with the scene.
+	for i in MODULE_KEYS.size():
+		var act := StringName(MODULE_ACTION % i)
+		if not InputMap.has_action(act):
+			InputMap.add_action(act)
+			var kev := InputEventKey.new()
+			kev.physical_keycode = MODULE_KEYS[i]
+			InputMap.action_add_event(act, kev)
+			_made_keys.append(act)
+	# The Fusion's action stays (the prompt's click and the tests press it), with no key of its own.
 	if not InputMap.has_action(FUSE):
 		InputMap.add_action(FUSE)
-		var g := InputEventKey.new()
-		g.physical_keycode = KEY_G
-		InputMap.action_add_event(FUSE, g)
-		_made_fuse = true
+		_made_keys.append(FUSE)
+	# F was the Booster's own key (`open_pack`): it is a module key now, so it leaves that action
+	# for the scene (the pad's button stays on it).
+	if InputMap.has_action(&"open_pack"):
+		for ev in InputMap.action_get_events(&"open_pack"):
+			var fev := ev as InputEventKey
+			if fev != null and (fev.physical_keycode == KEY_F or fev.keycode == KEY_F):
+				InputMap.action_erase_event(&"open_pack", ev)
+				_lent_f.append(ev)
 	if InputMap.has_action(&"weapon_next"):
 		for ev in InputMap.action_get_events(&"weapon_next"):
 			var kev := ev as InputEventKey
@@ -869,6 +881,75 @@ func key_door(r: StageRoom) -> String:
 
 
 ## Enemies of this room still alive or on their way in.
+## M109.2: which module key module `id` holds: its place among the slotted KEYED modules down the
+## bays (0: SPACE, 1: Q, ...); -1: none (not slotted, no action of its own).
+func module_key(id: String) -> int:
+	if card == null or not (id in KEYED):
+		return -1
+	var n := 0
+	for other: String in card.ids():
+		if other == id:
+			return n if n < MODULE_KEYS.size() else -1
+		if other in KEYED:
+			n += 1
+	return -1
+
+
+## ...its cap's label ("SPACE", "Q", ...; "" none).
+func module_key_label(id: String) -> String:
+	var i := module_key(id)
+	return MODULE_KEY_LABELS[i] if i >= 0 else ""
+
+
+## ...its input action (&"" none).
+func module_action(id: String) -> StringName:
+	var i := module_key(id)
+	return StringName(MODULE_ACTION % i) if i >= 0 else &""
+
+
+## ...and whether it was pressed this tick.
+func module_key_pressed(id: String) -> bool:
+	var i := module_key(id)
+	if i < 0:
+		return false
+	var act := StringName(MODULE_ACTION % i)
+	return InputMap.has_action(act) and Input.is_action_just_pressed(act)
+
+
+## Every physics tick of play and of the armory: the caps the widgets draw, Q lent or given back,
+## and the two modules that act on an action (the Booster's pack, the Fusion's merge).
+func _module_keys_tick() -> void:
+	var caps := {}
+	var used := 0
+	for id: String in card.ids():
+		if id in KEYED:
+			caps[id] = module_key_label(id)
+			used += 1
+	KitCard.mod_keys = caps
+	_lend_q(used >= 2)
+	if module_key_pressed("booster"):
+		press(&"open_pack")
+	if module_key_pressed("fusion"):
+		press(FUSE)
+
+
+## Q is `weapon_prev` in the project's map: while a second keyed module holds it, the key leaves
+## that action; it comes back when the module goes (and with the scene).
+func _lend_q(lend: bool) -> void:
+	if not InputMap.has_action(&"weapon_prev"):
+		return
+	if lend and _lent_q.is_empty():
+		for ev in InputMap.action_get_events(&"weapon_prev"):
+			var kev := ev as InputEventKey
+			if kev != null and (kev.physical_keycode == KEY_Q or kev.keycode == KEY_Q):
+				InputMap.action_erase_event(&"weapon_prev", ev)
+				_lent_q.append(ev)
+	elif not lend and not _lent_q.is_empty():
+		for ev in _lent_q:
+			InputMap.action_add_event(&"weapon_prev", ev)
+		_lent_q.clear()
+
+
 func enemies_left() -> int:
 	return RunState.count(&"enemy") + RunState.pending_count(&"enemy")
 
@@ -883,10 +964,12 @@ func _physics_process(delta: float) -> void:
 		for action: StringName in [&"open_pack", &"reload", &"interact", FUSE]:
 			if Input.is_action_just_pressed(action):
 				press(action)
+		_module_keys_tick()
 		apply_boosts()
 		lend_magazines()
 		CardGuns.rail_tick(self, delta * RunState.player_rate())
 		_blade_tick(delta)
+		_beast_keys()
 		card.each(&"tick", [delta])
 		return
 	var r := room()
@@ -919,6 +1002,7 @@ func _physics_process(delta: float) -> void:
 	for action: StringName in [&"open_pack", &"reload", &"interact", FUSE]:
 		if Input.is_action_just_pressed(action) and not (action == &"interact" and Engine.get_physics_frames() <= _route_frame + 1):
 			press(action)
+	_module_keys_tick()
 	free_ammo(false)   # M84: a gun that left the armory's hand (dropped on its floor) spends again
 	apply_boosts()
 	lend_magazines()
@@ -926,6 +1010,7 @@ func _physics_process(delta: float) -> void:
 	_blade_tick(delta)
 	assist_shots(delta)
 	card.tick_offline(delta)
+	_beast_keys()
 	card.each(&"tick", [delta])
 	if mimic_view != null:
 		_watch_mimic()
@@ -1015,6 +1100,7 @@ func _process(delta: float) -> void:
 	tower.preview = String(offer["id"]) if offer_near() and not CardOffers.is_upgrade(offer) else ""
 	var fusion := card.module("fusion")   # M77: the FUSE prompt between the weapon cards
 	tower.fuse_ready = fusion != null and bool(fusion.call(&"ready"))
+	tower.fuse_cap = module_key_label("fusion") if fusion != null else "G"
 	tower.fuse_result = String(fusion.call(&"result")) if tower.fuse_ready else ""
 	if terminal.is_open and terminal.sel == terminal.module_index() and terminal.module_id != "" and not terminal.module_sold:
 		tower.preview = terminal.module_id
@@ -3882,8 +3968,22 @@ func luck_again(at := Vector2.INF) -> bool:
 ## M108: the Katana's swing, whether the module is jammed or not (a jammed Katana is a plain blade).
 func _blade_tick(delta: float) -> void:
 	var at := card.find("katana")
-	if at >= 0:
+	if at >= 0 and not beast():   # M109: the blade waits in beast form
 		card.at(at).call(&"blade_tick", delta)
+
+
+## M109: the Transform module's beast form runs now: the guns, the Katana and Auto-fire wait.
+func beast() -> bool:
+	var t := card.module("transform") if card != null else null
+	return t != null and bool(t.call(&"in_form"))
+
+
+## M109: in beast form (from 1.0) the dash key is the leap: the module takes the press before the
+## player's dash and the modules on its key read it.
+func _beast_keys() -> void:
+	var t := card.module("transform")
+	if t != null:
+		t.call(&"take_keys")
 
 
 ## M108: Parry's Overdrive running now: this much more move speed and fire rate (0.0: none).
