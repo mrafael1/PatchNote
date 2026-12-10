@@ -41,6 +41,10 @@ var stage_no := 1
 var loose := {}
 ## M81a: a stage 3 GRAVITY BUG room (KernelPlan.gravity): gravity flips while its fight lasts.
 var gravity := false
+## M110a: the map event of a stage past THE KERNEL that runs while this room's fight lasts ("":
+## none; "tear": stage 4's V-SYNC TEAR; M111a "lag": stage 5's LAG; M112a "revert": stage 6's REVERT; StageGen.event_rooms). The
+## minimap and the door plate mark it.
+var event := ""
 var visited := false
 var cleared := false
 ## M97 (playtest: walking out and back in respawned the whole room, a kill farm): the spawn keys
@@ -214,4 +218,6 @@ func text() -> String:
 		line += " loose=%s" % str(loose)   # M79a: stage 2 only (stage 1's text is unchanged)
 	if gravity:
 		line += " gravity=1"   # M81a: stage 3 only
+	if event != "":
+		line += " event=%s" % event   # M110a: stages past THE KERNEL only
 	return line

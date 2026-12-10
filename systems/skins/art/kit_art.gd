@@ -29,6 +29,15 @@ const PAL := {
 	"heap": ["#0b2422", "#123630", "#1a4a40", "#256152", "#3d826c"],
 	"kernel": ["#0c0918", "#161029", "#211838", "#30244f", "#4a3a78"],
 	"monolith": ["#3a3048", "#6a5e78", "#a89cb0", "#d8d0d8", "#f6f2f6"],
+	# M110a (v21 stages_design.md 3): stage 4's hot wine floor and its aluminium heat-sink walls.
+	"raster": ["#1a0914", "#2a0f20", "#3b162e", "#55203f", "#7a3156"],
+	"fin": ["#2a2630", "#565060", "#8c8796", "#c4c0ca", "#efecf2"],
+	# M111a (v21 stages_design.md 4): stage 5's steel-blue cable-tray floor and its black rack walls.
+	"network": ["#090e18", "#0f1724", "#162233", "#203148", "#324c6c"],
+	"rack": ["#07080e", "#11141e", "#1c2130", "#2c3448", "#46526e"],
+	# M112a (v21 stages_design.md 5): stage 6's neutral editor-dark floor and its pale gutter walls.
+	"source": ["#101012", "#18181c", "#222228", "#31313a", "#4a4a57"],
+	"gutter": ["#23262f", "#3a3f4d", "#59607a", "#8690ab", "#c0c8dc"],
 }
 const T := 16                                   ## a tile, in art px
 const WHITE := Color.WHITE
@@ -178,7 +187,7 @@ static func _shade_right(b: KitBuf, x0: int) -> KitBuf:
 # --- sprites -----------------------------------------------------------------------------
 
 static func frames(name: String) -> int:
-	return int(FRAMES.get(name, KitHeap.FRAMES.get(name, KitKernel.FRAMES.get(name, KitRoot.FRAMES.get(name, 0)))))
+	return int(FRAMES.get(name, KitHeap.FRAMES.get(name, KitKernel.FRAMES.get(name, KitRoot.FRAMES.get(name, KitRaster.FRAMES.get(name, KitNetwork.FRAMES.get(name, KitSource.FRAMES.get(name, 0))))))))
 
 
 ## A sprite frame as a buffer (outlined unless it is an effect). `flash` is the white hit
@@ -195,7 +204,7 @@ static func sprite(name: String, frame := 0, flash := false, flip := false) -> K
 	var b := _draw_sprite(name, f)
 	if flash:
 		b = b.flashed()
-	if not name in NO_OUTLINE and not name in KitKernel.NO_OUTLINE:
+	if not name in NO_OUTLINE and not name in KitKernel.NO_OUTLINE and not name in KitRaster.NO_OUTLINE and not name in KitNetwork.NO_OUTLINE and not name in KitSource.NO_OUTLINE:
 		b = b.outlined(ink())
 	if flip:
 		b = b.flip_x()
@@ -320,6 +329,12 @@ static func _draw_sprite(name: String, f: int) -> KitBuf:
 		return KitKernel.draw(name, f)   # M81a: stage 3's actors
 	if KitRoot.FRAMES.has(name):
 		return KitRoot.draw(name, f)   # M81b: ROOT
+	if KitRaster.FRAMES.has(name):
+		return KitRaster.draw(name, f)   # M110a: stage 4's actors
+	if KitNetwork.FRAMES.has(name):
+		return KitNetwork.draw(name, f)   # M111a: stage 5's actors
+	if KitSource.FRAMES.has(name):
+		return KitSource.draw(name, f)   # M112a: stage 6's actors
 	return KitBuf.new(8, 8).rect(0, 0, 8, 8, Color.MAGENTA)
 
 

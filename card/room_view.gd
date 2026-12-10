@@ -65,6 +65,11 @@ func show_room(p_room: StageRoom) -> void:
 	queue_redraw()
 
 
+## M110a: the shown room's baked art (V-SYNC TEAR draws torn rows of it).
+func art() -> Texture2D:
+	return _tex
+
+
 ## M74e: a room's art is drawn once and kept (by index). The game bakes every room of a stage
 ## when the stage is made (the boss's and the elite's took ~50 ms each at their first entry: a
 ## freeze as the door opened). Returns true when it had to draw it.
@@ -303,6 +308,7 @@ func sign_of(side: String) -> Dictionary:
 	var unknown := path_deals.is_valid() and bool(path_deals.call(behind.index))
 	return {"count": behind.spawns.size(), "safe": not unknown and (behind.cleared or behind.spawns.is_empty()), "kind": behind.kind,
 		"danger": 0 if unknown else behind.danger(), "unknown": unknown, "gravity": behind.gravity and not behind.cleared and not unknown,
+		"event": behind.event if not behind.cleared and not unknown else "",
 		"carry": _carry_of(behind) if not unknown else ""}
 
 
@@ -423,6 +429,12 @@ func _draw() -> void:
 				var gm := KitArt.tex_of("grav_plate", func() -> KitBuf: return KitKernel.grav_plate())
 				var gat := sign_pos(side) + Vector2(21, 3) + sign_pop
 				draw_texture_rect(gm, Rect2(gat * PX, gm.get_size() * PX), false)
+			var ev := String(sg.get("event", ""))
+			if ev != "":
+				# M110a: a map-event room behind (stage 4's V-SYNC TEAR): its mark over the danger bars.
+				var em := KitArt.tex_of("event_plate|%s" % ev, func() -> KitBuf: return KitRaster.event_plate(ev))
+				var eat := sign_pos(side) + Vector2(21, 3) + sign_pop
+				draw_texture_rect(em, Rect2(eat * PX, em.get_size() * PX), false)
 			var cid := String(sg.get("carry", ""))
 			if cid != "":
 				# M106: the chip a carrier holds behind this door, beside the plate.

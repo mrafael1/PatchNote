@@ -25,7 +25,10 @@ extends CardModule
 
 const SOURCE := "card:trainer"
 ## What a captured kind does (by the start of its look; anything else: melee).
-const ATTACK := {"spy": "shot", "pointer": "shot", "jammer": "shot", "worm": "lunge", "racer": "lunge", "bomb": "blast"}
+const ATTACK := {"spy": "shot", "pointer": "shot", "jammer": "shot", "worm": "lunge", "racer": "lunge", "bomb": "blast",
+	"tear": "shot", "deadpx": "shot", "zfighter": "lunge",   # M110a: stage 4's kinds
+	"ping": "lunge", "lagspike": "shot", "botmaster": "shot",   # M111a: stage 5's kinds (the rest: melee)
+	"mergehalf": "shot", "todo": "lunge", "dep_spy": "shot", "dep_bomb": "blast"}   # M112a: stage 6's kinds (the rest: melee)
 const MELEE_REACH := 52.0
 const BODY := 15.0
 

@@ -10,7 +10,7 @@ const IDS: Array[String] = ["katana", "parry"]
 ## the tile: a curved single-edged blade (bright edge, darker back), a small round guard, a long
 ## wrapped handle.
 const KATANA := ["", "", "..............W.", ".............WW.", "............WWw.", "...........WWw..", ".........WWWw...",
-	".......WWWww....", "....oWWWww......", "....ooww........", "..xXoo..........", ".XxXx...........", "xXx............."]
+	".......WWWww....", "....oWWWww......", "....ooww........", "..xXoo..........", ".XxXx...........", ".Xx............."]
 ## A guard arc, a shot turned back along it.
 const PARRY := ["", ".....XXXXXX.....", "...XXwwwwwwXX...", "..XwwX....XwwX..", "..XX........XX..", ".XwX...WW...XwX.",
 	".XwX..WWWW..XwX.", ".XwX.WWWWWW.XwX.", ".XwX...WW...XwX.", ".XwX...WW...XwX.", "..XX...WW.......", "..XwX..WW.o.....",
@@ -28,7 +28,8 @@ static func icon(id: String, r: Array) -> KitBuf:
 	var b := KitBuf.new(16, 16)
 	if id == "katana":
 		var gd := KitArt.ramp("gold")
-		return b.grid(KATANA, {"W": Color.WHITE, "w": KitArt.c("grey", 3), "o": gd[3], "X": r[3], "x": r[1]}, 1, 0)
+		# M110b: 14 px wide in cols 1..14 (its pommel's last px trimmed: it ran off the window's right edge).
+		return b.grid(KATANA, {"W": Color.WHITE, "w": KitArt.c("grey", 3), "o": gd[3], "X": r[3], "x": r[1]}, 0, 0)
 	return b.grid(PARRY, {"X": r[3], "w": r[4], "W": Color.WHITE, "o": KitArt.c("gold", 4)}, 0, 0)
 
 

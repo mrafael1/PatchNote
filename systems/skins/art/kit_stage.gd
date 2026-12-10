@@ -26,7 +26,10 @@ const BOSS_PAD := Vector2i(10, 12)               ## where the kit's 68 x 64 body
 const BOSS_SIZE := Vector2i(88, 78)
 const BOSS_NAME := "VIRUS.EXE"
 const BOSS_NAME_2 := "DEFRAG.EXE"   ## M79b: stage 2's boss
-const BOSS_NAME_3 := "ROOT"   ## M81b: stage 3's, the final boss
+const BOSS_NAME_3 := "ROOT"   ## M81b: stage 3's boss
+const BOSS_NAME_4 := "VSYNC.SYS"   ## M110b: stage 4's boss
+const BOSS_NAME_5 := "DDOS.EXE"   ## M111b: stage 5's boss
+const BOSS_NAME_6 := "THE COMPILER"   ## M112b: stage 6's boss, the run's last
 const BAR_W := 232
 
 
@@ -521,11 +524,24 @@ static func boss_bar(filled: int, mark: int, flash: bool) -> KitBuf:
 
 
 ## The boss's name under its bar (M79b: by stage; stage 2's is DEFRAG).
+## M111a: on a dark plate (NAME_PAD px each side of the outlined text, one row under it), so it
+## reads on any biome's north wall (THE RASTER's light fins hid it). The text stands where it did.
+const NAME_PAD := 3
+
 static func boss_name(stage_no := 1) -> KitBuf:
-	return KitArt.text_buf(boss_title(stage_no), KitArt.c("bone", 4)).outlined(KitArt.ink())
+	var t := KitArt.text_buf(boss_title(stage_no), KitArt.c("bone", 4)).outlined(KitArt.ink())
+	var b := KitBuf.new(t.w + 2 * NAME_PAD, t.h + 1)
+	b.rect(1, 0, b.w - 2, b.h, KitArt.ink()).rect(0, 0, b.w, b.h - 1, KitArt.ink())
+	return b.blit(t, NAME_PAD, 0)
 
 
 static func boss_title(stage_no := 1) -> String:
+	if stage_no >= 6:
+		return BOSS_NAME_6
+	if stage_no == 5:
+		return BOSS_NAME_5
+	if stage_no == 4:
+		return BOSS_NAME_4
 	return BOSS_NAME_2 if stage_no == 2 else (BOSS_NAME_3 if stage_no == 3 else BOSS_NAME)
 
 

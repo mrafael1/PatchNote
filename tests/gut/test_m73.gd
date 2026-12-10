@@ -808,8 +808,21 @@ func test_deploy_leads_to_stage_two_then_three_then_the_end() -> void:
 	assert_not_null(game.boss, "stage 3 has its boss")
 	assert_true(game.dev_room("terminal"))
 	game.terminal.buy(game.terminal.deploy_index())
-	assert_eq(game.ended, &"clean", "the run ends after stage 3")
-	assert_eq(game.stage_no, 3)
+	# M110b: stage 3 is no longer the last. M111b: nor is stage 4. M112b: nor stage 5; the run ends after stage 6.
+	assert_eq(game.ended, &"", "the run goes on after stage 3")
+	assert_eq(game.stage_no, 4)
+	assert_true(game.dev_room("terminal"))
+	game.terminal.buy(game.terminal.deploy_index())
+	assert_eq(game.ended, &"", "the run goes on after stage 4")
+	assert_eq(game.stage_no, 5)
+	assert_true(game.dev_room("terminal"))
+	game.terminal.buy(game.terminal.deploy_index())
+	assert_eq(game.ended, &"", "M112b: the run goes on after stage 5")
+	assert_eq(game.stage_no, 6)
+	assert_true(game.dev_room("terminal"))
+	game.terminal.buy(game.terminal.deploy_index())
+	assert_eq(game.ended, &"clean", "the run ends after stage 6")
+	assert_eq(game.stage_no, 6)
 	assert_eq(game.summary()["modules"], ["crates", "timer"])
 	assert_true(get_tree().paused)
 	RunState.clear_pauses()
@@ -830,7 +843,8 @@ func test_the_stage_flag_boots_into_a_stage_and_the_same_seed_gives_the_same_one
 	RunState.reset(1)
 	CardGame.next_stage_no = 9
 	await _boot(9)
-	assert_eq(game.stage_no, Tuning.card_stages, "never past the last stage")
+	# M110a: a dev boot goes up to the last stage built (stage 4), past the run's last stage.
+	assert_eq(game.stage_no, maxi(Tuning.card_stages, Tuning.card_stages_built), "never past the last stage built")
 
 
 # --- reduce_flashing ---------------------------------------------------------------------------

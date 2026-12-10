@@ -214,7 +214,10 @@ func test_a_key_left_on_the_floor_waits_in_its_room() -> void:
 
 func test_the_stages_keep_their_content_and_show_one_more() -> void:
 	assert_eq([CardGame.shown_stage(0), CardGame.shown_stage(1), CardGame.shown_stage(2), CardGame.shown_stage(3)], [1, 2, 3, 4])
-	assert_eq(Tuning.card_stages, 3, "the last stage is still number 3 (THE KERNEL)")
+	assert_eq(CardGame.shown_stage(4), 5, "M110b: THE RASTER is shown as STAGE 5")
+	assert_eq(CardGame.shown_stage(5), 6, "M111b: THE NETWORK is shown as STAGE 6")
+	assert_eq(CardGame.shown_stage(6), 7, "M112b: THE SOURCE is shown as STAGE 7")
+	assert_eq(Tuning.card_stages, 6, "M112b: the last stage is number 6 (THE SOURCE); THE KERNEL is still number 3")
 	var kinds := []
 	for n in 4:
 		var rng := RandomNumberGenerator.new()
@@ -243,13 +246,32 @@ func test_booting_a_stage_still_builds_the_ones_before_it() -> void:
 
 
 func test_the_last_stage_still_ends_the_run() -> void:
+	# M112b: the run is seven stages; THE KERNEL's, THE RASTER's and THE NETWORK's armories lead on, THE SOURCE's is the exit.
 	await _boot(7, 3)
 	assert_eq(game.stage_no, 3)
 	game.open_terminal()
 	await wait_physics_frames(2)
 	game._on_deployed()
 	await wait_physics_frames(2)
-	assert_eq(game.ended, &"clean", "STAGE 4's armory is the run's exit")
+	assert_eq(game.ended, &"", "STAGE 4's armory is no longer the run's exit")
+	assert_eq(game.stage_no, 4)
+	game.open_terminal()
+	await wait_physics_frames(2)
+	game._on_deployed()
+	await wait_physics_frames(2)
+	assert_eq(game.ended, &"", "STAGE 5's armory is no longer the run's exit")
+	assert_eq(game.stage_no, 5)
+	game.open_terminal()
+	await wait_physics_frames(2)
+	game._on_deployed()
+	await wait_physics_frames(2)
+	assert_eq(game.ended, &"", "STAGE 6's armory is no longer the run's exit")
+	assert_eq(game.stage_no, 6)
+	game.open_terminal()
+	await wait_physics_frames(2)
+	game._on_deployed()
+	await wait_physics_frames(2)
+	assert_eq(game.ended, &"clean", "STAGE 7's armory is the run's exit")
 
 
 # --- the UPGRADE chip ----------------------------------------------------------------------------

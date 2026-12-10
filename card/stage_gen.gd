@@ -60,6 +60,12 @@ static func generate(rng: RandomNumberGenerator, count := -1, stage_no := 1) -> 
 		return key_stage(rng)
 	if stage_no == 3:
 		return _kernel(rng, count)
+	if stage_no == 4:
+		return _raster(rng, count)   # M110a: THE RASTER
+	if stage_no == 5:
+		return _network(rng, count)   # M111a: THE NETWORK
+	if stage_no == 6:
+		return _source(rng, count)   # M112a: THE SOURCE
 	var heap := stage_no == 2
 	var grid := HEAP_GRID if heap else Stage.GRID
 	if count <= 0:
@@ -174,6 +180,113 @@ static func _kernel(rng: RandomNumberGenerator, count := -1) -> Stage:
 		KernelPlan.spawns(r, rng, String(debut.get(r.index, "")))
 		HeapPlan.loose_chip(r, rng)
 	return stage
+
+
+## M110a: stage 4, THE RASTER (shown as STAGE 5; v21 stages_design.md 2 and 3), from the stream in
+## stage 3's order: the layout on the KERNEL's 5 x 4 grid, the special rooms, the loop, the depths,
+## the debuts, its two V-SYNC TEAR rooms, then each room's dressing, spawns and loose chip.
+static func _raster(rng: RandomNumberGenerator, count := -1) -> Stage:
+	var grid := KERNEL_GRID
+	if count <= 0:
+		count = Tuning.card_stage_rooms[3]
+	count = clampi(count, 2, grid.x * grid.y)
+	var stage: Stage = null
+	for attempt in 60:
+		stage = _layout(rng, count, grid)
+		if count < MIN_SPECIAL or _assign(stage, rng):
+			break
+	_loop(stage, rng)
+	_depths(stage)
+	stage.stage_no = 4
+	stage.biome = "raster"
+	var debut := RasterPlan.debuts(stage, rng)
+	event_rooms(stage, rng, Tuning.card_s4_tear_rooms, "tear")
+	for r in stage.rooms:
+		r.stage_no = 4
+		r.salt = rng.randi_range(1, 9999)
+		_blocks(r, rng)
+		_props(r, rng)
+		RasterPlan.spawns(r, rng, String(debut.get(r.index, "")))
+		HeapPlan.loose_chip(r, rng)
+	return stage
+
+
+## M111a: stage 5, THE NETWORK (shown as STAGE 6; v21 stages_design.md 2 and 4), from the stream in
+## stage 4's order: the layout on the KERNEL's 5 x 4 grid, the special rooms, the loop, the depths,
+## the debuts, its two LAG rooms, then each room's dressing, spawns and loose chip.
+static func _network(rng: RandomNumberGenerator, count := -1) -> Stage:
+	var grid := KERNEL_GRID
+	if count <= 0:
+		count = Tuning.card_stage_rooms[4]
+	count = clampi(count, 2, grid.x * grid.y)
+	var stage: Stage = null
+	for attempt in 60:
+		stage = _layout(rng, count, grid)
+		if count < MIN_SPECIAL or _assign(stage, rng):
+			break
+	_loop(stage, rng)
+	_depths(stage)
+	stage.stage_no = 5
+	stage.biome = "network"
+	var debut := NetworkPlan.debuts(stage, rng)
+	event_rooms(stage, rng, Tuning.card_s5_lag_rooms, "lag")
+	for r in stage.rooms:
+		r.stage_no = 5
+		r.salt = rng.randi_range(1, 9999)
+		_blocks(r, rng)
+		_props(r, rng)
+		NetworkPlan.spawns(r, rng, String(debut.get(r.index, "")))
+		HeapPlan.loose_chip(r, rng)
+	return stage
+
+
+## M112a: stage 6, THE SOURCE (shown as STAGE 7; v21 stages_design.md 2 and 5), from the stream in
+## stage 5's order: the layout on the KERNEL's 5 x 4 grid (15 of its 20 cells: the minimap keeps
+## its size), the special rooms, the loop, the depths, the debuts, its two REVERT rooms, then each
+## room's dressing, spawns and loose chip.
+static func _source(rng: RandomNumberGenerator, count := -1) -> Stage:
+	var grid := KERNEL_GRID
+	if count <= 0:
+		count = Tuning.card_stage_rooms[5]
+	count = clampi(count, 2, grid.x * grid.y)
+	var stage: Stage = null
+	for attempt in 60:
+		stage = _layout(rng, count, grid)
+		if count < MIN_SPECIAL or _assign(stage, rng):
+			break
+	_loop(stage, rng)
+	_depths(stage)
+	stage.stage_no = 6
+	stage.biome = "source"
+	var debut := SourcePlan.debuts(stage, rng)
+	event_rooms(stage, rng, Tuning.card_s6_revert_rooms, "revert")
+	for r in stage.rooms:
+		r.stage_no = 6
+		r.salt = rng.randi_range(1, 9999)
+		_blocks(r, rng)
+		_props(r, rng)
+		SourcePlan.spawns(r, rng, String(debut.get(r.index, "")))
+		HeapPlan.loose_chip(r, rng)
+	return stage
+
+
+## M110a: a stage's map-event rooms (stages past THE KERNEL: V-SYNC TEAR, later LAG and REVERT):
+## `count` fight rooms, never the first one met (the first in debut order: by depth, then index),
+## drawn from the others sorted by index. Sets StageRoom.event; returns the indexes, sorted.
+static func event_rooms(stage: Stage, rng: RandomNumberGenerator, count: int, event: String) -> Array[int]:
+	var f := KernelPlan.fights(stage)
+	var cands: Array[int] = []
+	for r in f:
+		if r != f[0]:
+			cands.append(r.index)
+	cands.sort()
+	var out: Array[int] = []
+	for i in mini(count, cands.size()):
+		out.append(cands.pop_at(rng.randi_range(0, cands.size() - 1)))
+	out.sort()
+	for i in out:
+		stage.rooms[i].event = event
+	return out
 
 
 ## The fewest rooms a stage with an elite, a fountain and a boss has (start, one fight, them).
@@ -356,6 +469,15 @@ static func _spawns(room: StageRoom, rng: RandomNumberGenerator) -> void:
 		return
 	if room.stage_no == 3:
 		KernelPlan.spawns(room, rng, "")   # M81a: ...and in stage 3
+		return
+	if room.stage_no == 4:
+		RasterPlan.spawns(room, rng, "")   # M110a: ...and in stage 4
+		return
+	if room.stage_no == 5:
+		NetworkPlan.spawns(room, rng, "")   # M111a: ...and in stage 5
+		return
+	if room.stage_no == 6:
+		SourcePlan.spawns(room, rng, "")   # M112a: ...and in stage 6
 		return
 	var mid := Vector2i(StageRoom.cols / 2, (StageRoom.rows + 1) / 2)
 	var n := 0

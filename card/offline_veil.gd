@@ -38,10 +38,10 @@ func _process(_delta: float) -> void:
 		if now - int(_pops[i]) > POP_MS:
 			_pops.erase(i)
 			changed = true
-	if changed or not _was.is_empty() or not _pops.is_empty() or card.jam_target >= 0 or _jam_shown or scan_u >= 0.0 or copy_bay >= 0 or _root_shown:
+	if changed or not _was.is_empty() or not _pops.is_empty() or card.jam_target >= 0 or _jam_shown or scan_u >= 0.0 or copy_bay >= 0 or build_bay >= 0 or _root_shown:
 		queue_redraw()
 	_jam_shown = card.jam_target >= 0
-	_root_shown = scan_u >= 0.0 or copy_bay >= 0
+	_root_shown = scan_u >= 0.0 or copy_bay >= 0 or build_bay >= 0
 
 
 var _jam_shown := false
@@ -50,6 +50,9 @@ var _root_shown := false
 ## module ROOT is copying this moment (red static over it; the module keeps working).
 var scan_u := -1.0
 var copy_bay := -1
+## M112b (THE COMPILER's entrance): the bay whose module's line the build log prints now (a cyan
+## frame round its widget, steady; -1: none).
+var build_bay := -1
 
 
 ## M81c: the mint frame of a bay that came back (a broken copy's spark lands here).
@@ -95,6 +98,9 @@ func _draw() -> void:
 			draw_rect(mount.grow(1.0), KitArt.c("red", 3), false, 1.0)
 			var ant := KitArt.tex_of("jam_antenna", func() -> KitBuf: return KitKernel.antenna())
 			draw_texture(ant, mount.position + Vector2(mount.size.x - 10, 1))
+		if build_bay == i:
+			draw_rect(mount.grow(1.0), KitArt.c("cyan", 3), false, 1.0)
+			draw_rect(mount.grow(2.0), KitArt.c("cyan", 1), false, 1.0)
 		if copy_bay == i and not card.is_offline(i):
 			# M81c: ROOT uses its copy of this module: red static over the widget for that moment.
 			var ct := KitArt.tex_of("copy_static|%d|%d|%d" % [int(mount.size.x), int(mount.size.y), k % 4 if not calm else -1],

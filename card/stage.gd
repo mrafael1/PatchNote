@@ -124,6 +124,15 @@ func gravity_rooms() -> Array[int]:
 	return out
 
 
+## M110a: the map-event rooms (StageRoom.event), as indexes.
+func event_rooms() -> Array[int]:
+	var out: Array[int] = []
+	for r in rooms:
+		if r.event != "":
+			out.append(r.index)
+	return out
+
+
 ## The rooms the player has been in, as indexes.
 func visited() -> Array[int]:
 	var out: Array[int] = []

@@ -1,4 +1,43 @@
-# Next playtest: M109, Transform, Trainer and ALPHA (PLAN 2.11)
+# Next playtest: M112b, a run of seven stages: THE LINTER and THE COMPILER (PLAN 2.17)
+
+Straight to the new stage: `godot --path . -- --inert-save --stage=6` (add `--room=elite` or `--room=boss` to start in that room).
+
+- **Seven stages.** DDOS.EXE is no longer the end: it drops its core and a module, the teleporter opens, and the armory's door says STAGE 7. The minimap has seven pips.
+- **THE LINTER (elite).** Three plates at the top of the room: NO STANDING STILL, NO DASH, NO FIRING. One is red for 3 s, then 1.5 s free, then the next. Its icon rides over you. Break it and a red squiggle and a lane appear, then a zap: step out of the lane. Right after NO FIRING it takes double damage for 1.5 s.
+- **Two elites.** Its room also holds one earlier elite with a grey key card. Only THE LINTER drops the key.
+- **THE COMPILER, LEX.** It first reads your card as a build log: one line a module, one armour plate per overclocked module. Then volleys of ";" "{" "}" key-caps.
+- **LINK (65%).** A conveyor and a BUILD bar. Each quarter of the bar ships three enemies, chosen by your first module's tag. Shoot the lit gear to stall the bar 3 s.
+- **RELEASE (30%).** White and mint, alone: two rings of glyphs turn opposite ways, a fan of three lanes, then a dash.
+- **The end.** "V1.0 SHIPPED" now comes after THE COMPILER.
+- **Fix.** DDOS.EXE's WALL node and its stuck ball no longer hide behind the mascot.
+
+One-liners (PLAN 3, M112b): Should the game count module uses for "most-used"? Is the wave table right? Does Parry count as firing? Should the rings follow the dash? Should the second elite scale to stage 7? Are the two new mascot lines right?
+# Earlier: M111b, a run of six stages: MAN-IN-THE-MIDDLE and DDOS.EXE (PLAN 2.15)
+
+Straight to the new stage: `godot --path . -- --inert-save --stage=5` (add `--room=elite` or `--room=boss` to start in that room).
+
+- **Six stages.** VSYNC.SYS is no longer the end: it drops its core and a module, the teleporter opens, and the armory's door says STAGE 6. The minimap has six (smaller) pips.
+- **MAN-IN-THE-MIDDLE (elite).** A grey relay with a violet cone that turns slowly toward you. Shots fired into the cone are caught ("CAUGHT n"); a red lane then shows where they come back ("RESEND n"). Go round it and shoot its back, or stop firing and step off the lane.
+- **DDOS.EXE, NODES.** The tower is shielded. Four small nodes on the walls (PING, BOTS, WALL, LAG) each run one attack; kill all four. Each one takes a piece of the boss's bar.
+- **FLOOD (60%).** Lit bars on two walls and light strips on the floor, then two walls of rings cross the room. Stand where two strips cross.
+- **UNPLUGGED (25%).** A ball of cable. A red lane, then it rolls and sticks to the wall for 1.5 s: hit it then.
+- **The end.** "V1.0 SHIPPED" now comes after DDOS.EXE.
+- **Fix.** VSYNC.SYS no longer hops under the minimap in FRAME DROP.
+
+One-liners (PLAN 3, M111b): Should a caught shot come back on its own path? Should piercing shots get through the cone? Is 10% a node right? Two flood walls a wave, or all four? Should the ball be hittable only when stuck? Are the two new mascot lines right? Are the smaller pips readable?
+# Earlier: M110b, a run of five stages: THE THROTTLER and VSYNC.SYS (PLAN 2.13)
+
+Straight to the new stage: `godot --path . -- --inert-save --stage=4` (add `--room=elite` or `--room=boss` to start in that room).
+
+- **Five stages.** ROOT is no longer the end: it drops its core and a module, the teleporter opens, and the armory's door says STAGE 5. The minimap has five pips.
+- **THE THROTTLER (elite).** A big fan that walks at you. Every 6 s a bar fills on the top wall ("HEAT PULSE"), then the whole floor burns for 1.2 s. Stand in the blue circle round one of the four floor fans. The fan you used stops for the next pulse: pick another.
+- **VSYNC.SYS, SCAN.** Two lit columns show where the beam will have gaps; the beam then sweeps down the room. Between sweeps it fires two fans of fragments.
+- **DOUBLE BUFFER (65%).** Two screens. FRONT is real, BACK is a picture: its shots are white outlines and cannot hit, and your shots go through it. The SWAP meter fills in four ticks; on the fourth they trade places.
+- **FRAME DROP (30%).** "12 FPS": the beam is three times thicker and moves in steps, its next two steps shown; the boss jumps between spots, its next two shown as ghosts.
+- **The end.** "V1.0 SHIPPED" now comes after VSYNC.SYS.
+
+One-liners (PLAN 3, M110b): Is one hit a heat pulse right? Is the cool circle big enough? BACK as a picture that swaps with the real one, or two bodies? Should DOUBLE BUFFER keep the beam? Is the mid-run ROOT line right?
+# Earlier: M109, Transform, Trainer and ALPHA (PLAN 2.11)
 
 Boot with them: `-- --inert-save --modules=transform:1`, `--modules=trainer:2`, or both for ALPHA (`--modules=trainer:2,transform:2`).
 
