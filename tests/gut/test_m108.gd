@@ -313,15 +313,34 @@ func test_rank_makes_the_blade_hit_harder_and_swing_faster() -> void:
 	assert_lt(float(m.call(&"swing_s")), s1)
 
 
-func test_level_up_overclocked_stops_the_blade_at_rank_5() -> void:
+## M113.3 (owner 2026-12-10): overclocked Level-up takes the held blade to rank 6 before any other
+## gun, and rank 6 cuts harder and swings faster than 5. Fails on M112b (the blade stopped at 5, so
+## the level went to the holstered gun).
+func test_level_up_overclocked_takes_the_held_blade_to_rank_6() -> void:
 	await _boot()
-	_slot("katana", 0)
+	var k := _slot("katana", 0)
 	var lv := _slot("level_up", 1, CardModule.OVERCLOCKED)
 	var lo := game.loadout()
 	assert_eq(lo.rank_cap, Tuning.card_rank_cap + Tuning.card_level_cap_bonus)
-	assert_eq(lv.call(&"open_slots"), [0], "the blade ranks like a gun")
+	assert_true(lo.give(&"shotgun", 1), "a second gun in the hand")
+	assert_eq(lo.slots.size(), 2, "the blade and the shotgun")
+	for i in lo.slots.size():
+		if CardGuns.is_blade(lo.slots[i]):
+			lo.select_slot(i)
+	assert_true(CardGuns.is_blade(lo.current()), "the blade in hand")
+	var other := lo.slots[1 - lo.active]
+	var other_rank := other.rank
 	lo.current().set_rank(Tuning.card_rank_cap)
-	assert_eq(lv.call(&"open_slots"), [], "no rank 6 for the blade")
+	var dmg5 := float(lo.current().value(&"damage"))
+	var swing5 := float(k.call(&"swing_s"))
+	assert_true(lo.active in lv.call(&"open_slots"), "the blade can go to 6")
+	var got: Dictionary = lv.call(&"level_now")
+	assert_eq(int(got["slot"]), lo.active, "the held blade first")
+	assert_eq(lo.current().rank, 6)
+	assert_eq(other.rank, other_rank, "the other gun waits")
+	assert_gt(float(lo.current().value(&"damage")), dmg5, "rank 6 cuts harder")
+	assert_lt(float(k.call(&"swing_s")), swing5, "and recovers faster")
+	assert_false(lo.active in lv.call(&"open_slots"), "and stops at 6")
 
 
 ## M108.9 (owner 2026-12-10: "increase dash range & cooldown reset on kill is a bit much for one
@@ -1127,3 +1146,31 @@ func test_a_second_wave_leaves_the_first_flying() -> void:
 	await wait_physics_frames(40)
 	assert_eq((k.get(&"_waves") as Array).size(), 0)
 	assert_eq(int(k.get(&"wave_fades")), 2, "each wave fades at its end")
+
+
+## M113.2 (owner 2026-12-10: "looks like it should hit but doesn't, especially bosses"): the slash
+## cuts a body the stroke overlaps, measured to its nearest point, not its centre. A ROOT-sized body
+## (192 x 156) whose centre is past the old reach but whose front edge is inside it is cut; one
+## wholly past the reach is not. Fails on M112b (the centre was out of reach: no cut).
+func test_a_big_body_is_cut_where_the_stroke_overlaps_it() -> void:
+	await _boot()
+	var m := _slot("katana", 0)
+	var dir := Vector2.RIGHT if _free(Vector2.RIGHT) > _free(Vector2.LEFT) else Vector2.LEFT
+	var old_reach := Tuning.card_katana_reach + Tuning.card_katana_lunge + 14.0
+	var big := await _foe(dir * (old_reach + 60.0))
+	var cs := big.get_node(^"CollisionShape2D") as CollisionShape2D
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(192, 156)
+	cs.shape = shape
+	_tough(big)
+	var front: Vector2 = m.call(&"body_point", big, _me())
+	assert_almost_eq(front.distance_to(_me()), old_reach + 60.0 - 96.0, 1.0, "its nearest point is its front edge")
+	assert_eq(m.call(&"swing", dir), 1, "the stroke overlaps its front: cut")
+	assert_lt(_hp(big), TOUGH, "it took the cut")
+	# Wholly past the reach: no cut.
+	game.loadout().current().ready_in = 0.0
+	await wait_physics_frames(10)
+	big.global_position = _me() + dir * (old_reach + 96.0 + 40.0)
+	var hp := _hp(big)
+	assert_eq(m.call(&"swing", dir), 0, "past the reach, edge and all: no cut")
+	assert_almost_eq(_hp(big), hp, 0.01)
