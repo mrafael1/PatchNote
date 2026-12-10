@@ -19,6 +19,11 @@ const ELITE_SCENE := preload("res://card/elite.tscn")
 const BOSS_SCENE := preload("res://card/boss.tscn")
 ## Enemies also stop at the doors (a plug the player and the shots pass): this body layer.
 const PLUG_LAYER := 1 << 5
+## M112a: stage 6 (THE SOURCE) has no elite and no boss of its own yet: these NetworkFoes ids stand
+## in its ELITE and BOSS rooms so a dev run of the stage can be finished. M112b replaces them with
+## THE LINTER (plus one elite of an earlier stage) and THE COMPILER.
+const SOURCE_ELITE_STANDIN := "mitm"
+const SOURCE_BOSS_STANDIN := "ddos"
 ## M84 (PLAN 0.18, Normal): a common enemy of a crowded room carries its share of the room's bits
 ## (a float, base commons / all commons); CardGame pays per_kill times it, the fractions carried.
 const SHARE := &"card_bits_share"
@@ -160,6 +165,8 @@ static func spawn(id: String, at: Vector2, stage_no := 1) -> Node:
 			return RasterFoes.spawn("throttler", at)   # M110b: stage 4's elite, THE THROTTLER
 		if stage_no == 5:
 			return NetworkFoes.spawn("mitm", at)   # M111b: stage 5's elite, MAN-IN-THE-MIDDLE
+		if stage_no == 6:
+			return NetworkFoes.spawn(SOURCE_ELITE_STANDIN, at)   # M112a: until M112b's LINTER
 		return RunState.spawn(ELITE_SCENE, at, {&"from_spawner": true})
 	if id == "boss":
 		if stage_no == 2:
@@ -170,22 +177,38 @@ static func spawn(id: String, at: Vector2, stage_no := 1) -> Node:
 			return RasterFoes.spawn("vsync", at)   # M110b: stage 4's boss, VSYNC.SYS
 		if stage_no == 5:
 			return NetworkFoes.spawn("ddos", at)   # M111b: stage 5's boss, DDOS.EXE
+		if stage_no == 6:
+			return NetworkFoes.spawn(SOURCE_BOSS_STANDIN, at)   # M112a: until M112b's COMPILER
 		return RunState.spawn(BOSS_SCENE, at, {&"from_spawner": true})
 	var ramp := 1.0 if id == "trojan" else common_hp(stage_no)   # M103: every common enemy, by stage (M103.1 owner: not the trojan, it had plenty)
+	if SourceFoes.has(id):
+		# M112a: stage 6's kinds. A DEPRECATED is a stage 1 kind with the stage's HP (SourceFoes.deprecated);
+		# the TODO's wireframe and the loop's bugs keep their own HP (their scripts say).
+		if id == SourceFoes.DEPRECATED:
+			return SourceFoes.deprecated(at, stage_no)
+		return SourceFoes.spawn(id, at, {&"hp_mult": ramp})
 	if NetworkFoes.has(id):
 		# M111a: stage 5's kinds. The PING is a shot with HP: it keeps Tuning.network_ping_hp as it is.
+		if stage_no == 6 and id != "ping":
+			return NetworkFoes.spawn(id, at, {&"hp_mult": Tuning.card_s6_hp_network * ramp})   # M112a: stage 5's kinds in stage 6
 		return NetworkFoes.spawn(id, at, {&"hp_mult": 1.0 if id == "ping" else ramp})
 	if RasterFoes.has(id):
+		if stage_no == 6:
+			return RasterFoes.spawn(id, at, {&"hp_mult": Tuning.card_s6_hp_raster * ramp})   # M112a: stage 4's kinds in stage 6
 		if stage_no == 5:
 			return RasterFoes.spawn(id, at, {&"hp_mult": Tuning.card_s5_hp_raster * ramp})   # M111a: stage 4's kinds in stage 5
 		return RasterFoes.spawn(id, at, {&"hp_mult": ramp})   # M110a: stage 4's kinds
 	if KernelFoes.has(id):
+		if stage_no == 6:
+			return KernelFoes.spawn(id, at, {&"hp_mult": Tuning.card_s6_hp_kernel * ramp})   # M112a: stage 3's kinds in stage 6
 		if stage_no == 5:
 			return KernelFoes.spawn(id, at, {&"hp_mult": Tuning.card_s5_hp_kernel * ramp})   # M111a: stage 3's kinds in stage 5
 		if stage_no == 4:
 			return KernelFoes.spawn(id, at, {&"hp_mult": Tuning.card_s4_hp_kernel * ramp})   # M110a: stage 3's kinds in stage 4
 		return KernelFoes.spawn(id, at, {&"hp_mult": ramp})   # M81a: stage 3's kinds
 	if HeapFoes.has(id):
+		if stage_no == 6:
+			return HeapFoes.spawn(id, at, {&"hp_mult": Tuning.card_s6_hp_heap * ramp})   # M112a: stage 2's kinds in stage 6
 		if stage_no == 5:
 			return HeapFoes.spawn(id, at, {&"hp_mult": Tuning.card_s5_hp_heap * ramp})   # M111a: stage 2's kinds in stage 5
 		if stage_no == 4:
@@ -195,7 +218,7 @@ static func spawn(id: String, at: Vector2, stage_no := 1) -> Node:
 		return HeapFoes.spawn(id, at, {&"hp_mult": ramp})
 	if not BASE.has(id):
 		return null
-	var kind_hp := Tuning.card_s5_hp if stage_no == 5 else Tuning.card_s4_hp if stage_no == 4 else Tuning.card_s3_hp if stage_no == 3 else Tuning.card_s2_hp if stage_no == 2 else 1.0
+	var kind_hp := Tuning.card_s6_hp if stage_no == 6 else Tuning.card_s5_hp if stage_no == 5 else Tuning.card_s4_hp if stage_no == 4 else Tuning.card_s3_hp if stage_no == 3 else Tuning.card_s2_hp if stage_no == 2 else 1.0
 	if id == "glitch":
 		# M102.1: the glitch takes the stage's HP as the other stage 1 kinds do (it skipped it).
 		var gp := Spawner.variant_params(EnemyDB.variant(SPLITTER))
@@ -223,6 +246,8 @@ static func shot_speed(stage_no: int) -> float:
 
 ## The look an enemy body wears (the kit's sprite name).
 static func look_of(enemy: Node) -> String:
+	if enemy.has_meta(&"card_look"):
+		return String(enemy.get_meta(&"card_look"))   # M112a: a DEPRECATED stage 1 kind ("dep_beetle", ...)
 	if enemy.get(&"card_look") != null:
 		return String(enemy.get(&"card_look"))   # M71c: the elite, the boss
 	if enemy.get(&"archetype") == null:

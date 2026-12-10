@@ -363,6 +363,8 @@ static func event_mark(event: String, w: int, h: int) -> KitBuf:
 			return tear_mark(w, h)
 		"lag":
 			return KitNetwork.lag_mark(w, h)   # M111a: stage 5's LAG
+		"revert":
+			return KitSource.revert_mark(w, h)   # M112a: stage 6's REVERT
 	return KitKernel.grav_mark(w, h)
 
 
@@ -372,6 +374,8 @@ static func event_plate(event: String) -> KitBuf:
 			return tear_plate()
 		"lag":
 			return plate_blank().blit(KitNetwork.lag_mark(13, 13), 1, 0)   # M111a: LAG's mark, as the tear's
+		"revert":
+			return plate_blank().blit(KitSource.revert_mark(13, 12), 1, 1)   # M112a: REVERT's mark, as the tear's
 	return KitKernel.grav_plate()
 
 

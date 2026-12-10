@@ -410,6 +410,8 @@ static func room(cols: int, rows: int, doors: Array, blocks: Array, salt := 0, b
 		return KitRaster.room(cols, rows, doors, blocks, salt)   # M110a: stage 4
 	if biome == "network":
 		return KitNetwork.room(cols, rows, doors, blocks, salt)   # M111a: stage 5
+	if biome == "source":
+		return KitSource.room(cols, rows, doors, blocks, salt)   # M112a: stage 6
 	var kernel := biome == "kernel"
 	var b := KitBuf.new(cols * T, rows * T)
 	if kernel:
@@ -644,6 +646,8 @@ static func dress(g: KitBuf, cols: int, rows: int, doors: Array, _blocks: Array,
 		return KitRaster.dress(g, cols, rows, props, salt, kind)   # M110a: stage 4 keeps its wine floor in every room
 	if biome == "network":
 		return KitNetwork.dress(g, cols, rows, props, salt, kind)   # M111a: stage 5 keeps its plates and trays in every room
+	if biome == "source":
+		return KitSource.dress(g, cols, rows, props, salt, kind)   # M112a: stage 6 keeps its code lines in every room
 	if kind == "elite" or kind == "fountain" or (kind == "boss" and biome != "kernel"):
 		KitStage.floor_of(g, kind, cols, rows, moody)
 	if kind == "boss" and biome == "heap":

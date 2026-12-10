@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M111b"
+const BUILD := "M112a"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE."}   # M111b
@@ -315,6 +315,10 @@ var tear_said := false
 ## spoke of the first LAG room.
 var network_marks: NetworkMarks
 var lag_said := false
+## M112a: stage 6's floor marks (the loop's ring, the compile bar, a lost half, the caret) and
+## whether Blob spoke of the first REVERT room.
+var source_marks: SourceMarks
+var revert_said := false
 ## M81b: kills by kind (the look each wore) for ROOT's echoes; echoes, threads, elites and bosses not.
 var tally := {}
 var held := {}
@@ -713,6 +717,9 @@ func _build(seed_n: int, tut := false) -> void:
 	network_marks = NetworkMarks.new()   # M111a: stage 5's floor marks (it finds nothing before)
 	network_marks.name = "NetworkMarks"
 	world.add_child(network_marks)
+	source_marks = SourceMarks.new()   # M112a: stage 6's floor marks and its caret (it finds nothing before)
+	source_marks.name = "SourceMarks"
+	world.add_child(source_marks)
 	floor_guns = CardGunFloor.new(self)
 	var top := Node2D.new()
 	top.name = "ArmoryTop"
@@ -2380,6 +2387,14 @@ func _event_room(r: StageRoom) -> void:
 			if not lag_said:
 				lag_said = true
 				perch.say("YOU ARE LAGGING. WHAT HITS YOUR GHOST\nHITS YOU. KEEP MOVING.", KitArt.BLOB_SURPRISED)
+		"revert":
+			# M112a: stage 6's REVERT; the first REVERT room of the run makes Blob speak.
+			var rev := RevertEvent.new()
+			rev.name = "RevertEvent"
+			stage_event = rev
+			if not revert_said:
+				revert_said = true
+				perch.say("IT REVERTS THEM. WHEN THE WALLS FILL,\nTHEY GO BACK WHERE THEY STOOD.", KitArt.BLOB_SURPRISED)
 	if stage_event != null:
 		stage_event.game = self
 		world.add_child(stage_event)
@@ -2782,6 +2797,8 @@ func _dress(entity: Node) -> void:
 				actor.px = 2.0
 			if entity.get(&"kit_hit") != null:
 				actor.hit = entity.get(&"kit_hit")
+			if entity.get(&"kit_ground") != null:
+				actor.ground = float(entity.get(&"kit_ground"))   # M112a: a body drawn round its middle (the NULL hole)
 			actor.bar = entity.get(&"kit_bar") == true
 			actor.ghost = entity.get(&"kit_ghost") == true   # M81b: ROOT's echoes
 			if entity.get(&"card_boss") == true:
@@ -2894,6 +2911,9 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 		per_kill += 1   # M110a: stage 4's bits x1.75 (three kills in four), a fixed cycle
 	elif stage.stage_no == 5 and kills % maxi(1, Tuning.card_s5_bits_every) == 0:
 		per_kill += 1   # M111a: stage 5's bits x2.0 (one more bit every kill), as the cycles above count
+	elif stage.stage_no == 6:
+		# M112a: stage 6's bits x2.25: one more bit every kill and another on every fourth, fixed cycles.
+		per_kill += (1 if kills % maxi(1, Tuning.card_s6_bits_every) == 0 else 0) + (1 if kills % maxi(1, Tuning.card_s6_bits_bonus) == 0 else 0)
 	if enemy.has_meta(CardFoes.SHARE):
 		per_kill = shared_bits(per_kill, float(enemy.get_meta(CardFoes.SHARE)))   # M84: Normal's crowd
 	# M89 CHAOS ENGINE (Mutation snapped to Swarm): a share of each kill's bits, carried.

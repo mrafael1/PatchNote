@@ -317,7 +317,7 @@ var card_room_enemies_per_depth := 1 # ...plus this many per room further from i
 var card_room_enemies_max := 7
 # M103 (owner 2026-12-09: enemies die too fast; shown STAGE 2 and later still easy). Inside numbers.
 var card_hp_all := 1.3               # every common enemy's HP times this (elites and bosses keep their own)
-var card_stage_hp: Array[float] = [1.0, 1.2, 1.4, 1.6, 1.8, 2.0]   # ...then times this by stage (KEY STAGE, BOARD, HEAP, KERNEL; M110a: RASTER; M111a: NETWORK)
+var card_stage_hp: Array[float] = [1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2]   # ...then times this by stage (KEY STAGE, BOARD, HEAP, KERNEL; M110a: RASTER; M111a: NETWORK; M112a: SOURCE)
 var card_s1_enemies := 1.15          # THE BOARD's fight rooms: enemies times this (its cap one more)
 var card_aggro_delay := 0.4          # M105: a room's enemies go about their business this long after the player comes in (or until hurt)
 var card_idle_rate := 1.6            # ...their sway's pace (radians a second)...
@@ -395,7 +395,7 @@ var card_stages := 5                 # the last stage's number (M79a: stage 2 is
                                      # stage 0, the KEY STAGE, so a run has card_stages + 1 stages, shown as STAGE 1-6
 var card_key_stage_keys := 2         # M85: the KEY STAGE's armory door needs this many stage keys (one per epic room)
 # M79a (v15 stages_design.md 3, owner 2026-12-04): stage 2, THE HEAP. First guesses, to tune by play.
-var card_stage_rooms: Array[int] = [9, 11, 13, 13, 13]   # rooms in stages 1, 2, 3 (owner: 9 / 11 / 13; stage 1 keeps card_rooms); M110a: stage 4, 13; M111a: stage 5, 13
+var card_stage_rooms: Array[int] = [9, 11, 13, 13, 13, 15]   # rooms in stages 1, 2, 3 (owner: 9 / 11 / 13; stage 1 keeps card_rooms); M110a: stage 4, 13; M111a: stage 5, 13; M112a: stage 6, 15
 var card_s2_enemies := 1.45          # a stage 2 fight room's enemies times this (a pair of racers counts 2)
 var card_s2_enemies_max := 10         # M103: 9 -> 10
 var card_s2_hp := 1.25               # the stage 1 kinds' HP in stage 2 times this (the S2 kinds have their own)
@@ -654,8 +654,8 @@ var kernel_kpixel_hp := 1.0          # the corrupted pixel
 var kernel_kpixel_speed := 110.0     # it glides into the arena at this speed
 # M110a (v21 stages_design.md 2 and 3, owner 2026-12-10): stage 4, THE RASTER (shown as STAGE 5).
 # First guesses, to tune by play. M110b: the stage is in the normal run (card_stages 4).
-var card_stages_built := 5           # the last stage StageGen can build: a dev boot (--stage=5, CardGame.next_stage_no) may go this far (M111a: stage 5, THE NETWORK)
-var card_shot_speed: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.1, 1.2]   # every enemy shot's travel speed times this by stage (exactly 1.0 up to THE KERNEL)
+var card_stages_built := 6           # the last stage StageGen can build: a dev boot (--stage=6, CardGame.next_stage_no) may go this far (M111a: stage 5, THE NETWORK; M112a: stage 6, THE SOURCE)
+var card_shot_speed: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.1, 1.2, 1.3]   # every enemy shot's travel speed times this by stage (exactly 1.0 up to THE KERNEL)
 var card_s4_enemies := 1.9           # a stage 4 fight room's enemies times this (a dead pixel cluster counts 3)
 var card_s4_deep := 4                # ...rooms this deep or deeper get one more
 var card_s4_enemies_max := 12
@@ -792,6 +792,63 @@ var network_lag_flash := 0.3         # ...a hit on the ghost flashes red this lo
 var network_lag_safe := 0.6          # ...then nothing hits the ghost for this long
 var network_lag_merge := 0.5 * TILE  # ...and never while it stands this close to the player (one hit, not two)
 var network_lag_reach := 0.4 * TILE  # ...a shot hits the ghost within this of its middle
+# M112a (v21 stages_design.md 2 and 5, owner 2026-12-10): stage 6, THE SOURCE (shown as STAGE 7).
+# First guesses, to tune by play. A normal run still ends at DDOS.EXE: card_stages stays 5 until M112b.
+var card_s6_enemies := 2.1           # a stage 6 fight room's enemies times this (a loop counts 6, a merge conflict 2)
+var card_s6_deep := 4                # ...rooms this deep or deeper get one more
+var card_s6_enemies_max := 13
+var card_s6_hp := 2.1                # the stage 1 kinds' HP in stage 6 times this (the DEPRECATED ones too)...
+var card_s6_hp_heap := 1.65          # ...the stage 2 kinds' times this...
+var card_s6_hp_kernel := 1.45        # ...the stage 3 kinds' times this...
+var card_s6_hp_raster := 1.3         # ...the stage 4 kinds' times this...
+var card_s6_hp_network := 1.15       # ...the stage 5 kinds' times this (card_stage_hp is on top of each)
+var card_s6_bits_every := 1          # bits x2.25 in stage 6: one more bit every this many kills...
+var card_s6_bits_bonus := 4          # ...and another one every this many kills
+var card_s6_share: Array[int] = [45, 20, 15]   # a mixed room's draw, out of 100: a S6 kind, a S5 kind, a S4 kind (else a DEPRECATED)
+var card_s6_revert_rooms := 2        # REVERT: this many fight rooms a stage
+var source_glyph_speed := 470.0      # the S6 kinds' glyph key-caps (before card_shot_speed)
+var source_null_hp := 1.0            # NULL: nothing hurts it (it closes when the room is otherwise clear)
+var source_null_speed := 1.0 * TILE  # ...it drifts a tile a second, bouncing off the walls
+var source_null_knockback_scale := 0.0
+var source_null_contact_damage := 0.0   # ...walkable: it never hurts
+var source_null_rx := 54.0           # ...the hole: every shot inside this ellipse is erased (half width)...
+var source_null_ry := 38.0           # ...(half height)
+var source_null_close := 0.8         # ...it closes this long after the last other enemy fell
+var source_loop_hp := 10.0           # INFINITE LOOP: the core
+var source_loop_speed := 75.0        # ...it comes at the player slowly: the ring is the danger
+var source_loop_knockback_scale := 0.3
+var source_loop_contact_damage := 0.0   # ...the core itself does not hurt
+var source_loop_bugs := 5            # ...this many bugs on its ring...
+var source_loop_ring := 2.1 * TILE   # ...this far from it...
+var source_loop_turn := 1.5          # ...turning this many radians a second
+var source_loop_back := 1.5          # ...a dead bug is back this long after the last one came back (one at a time)...
+var source_loop_tell := 0.5          # ...the SPOT on its slot shows this long (x kernel_tell)
+var source_bug_hp := 1.0             # a bug (exactly this: no stage ramp)
+var source_merge_hp := 7.0           # MERGE CONFLICT: each half
+var source_merge_speed := 140.0
+var source_merge_gap := 30.0         # ...the halves spawn this far either side of their spot
+var source_merge_every := 2.8        # ...each half fires every this many seconds (the second half a half-cycle later)...
+var source_merge_first := 1.0        # ...the first shot this long after it wakes...
+var source_merge_tell := 0.5         # ...after a tell this long (x kernel_tell)
+var source_merge_window := 2.0       # ...kill both within this or the dead half returns
+var source_todo_hp := 1.0            # TODO: the wireframe (exactly this: no stage ramp)
+var source_todo_speed := 300.0       # ...compiled, it is the stage's hunter: it runs at the player (the player walks at 330)
+var source_todo_knockback_scale := 0.6
+var source_todo_contact_damage := 0.0   # ...the wireframe does not hurt (the brute's contact is chaser_contact_damage)
+var source_todo_compile := 4.0       # ...it compiles in this many seconds...
+var source_todo_brute_hp := 6.0      # ...into a brute with this many times the wireframe's HP (x the stage's ramp)
+var source_todo_range := 7.0 * TILE  # ...which lunges from this far or closer, in sight...
+var source_todo_tell := 0.5          # ...after a LANE this long (x kernel_tell)...
+var source_todo_lunge := 880.0       # ...at this speed...
+var source_todo_reach := 8.0 * TILE  # ...this far...
+var source_todo_rest := 0.4          # ...then rests this long
+var source_dep_triangles := 6        # DEPRECATED: this many warning triangles when it dies...
+var source_dep_speed := 280.0        # ...at this speed (before card_shot_speed)
+var source_revert_first := 4.0       # REVERT: the first bars this long into the fight...
+var source_revert_bar := 1.0         # ...WALL BARs on all four walls this long...
+var source_revert_back := 3.0        # ...then every enemy stands where it stood this long ago...
+var source_revert_every := 7.0       # ...and the next bars come this long after a snap
+var source_revert_clear := 1.5 * TILE   # ...never closer than this to the player (plus the body's half width)
 # M111b (v21 stages_design.md 4): stage 5's elite and boss. First guesses, to tune by play.
 var network_mitm_hp := 48.0          # MAN-IN-THE-MIDDLE (THE THROTTLER has 44)
 var network_mitm_speed := 70.0       # it walks at the player while it holds nothing to send

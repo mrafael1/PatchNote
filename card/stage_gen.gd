@@ -64,6 +64,8 @@ static func generate(rng: RandomNumberGenerator, count := -1, stage_no := 1) -> 
 		return _raster(rng, count)   # M110a: THE RASTER
 	if stage_no == 5:
 		return _network(rng, count)   # M111a: THE NETWORK
+	if stage_no == 6:
+		return _source(rng, count)   # M112a: THE SOURCE
 	var heap := stage_no == 2
 	var grid := HEAP_GRID if heap else Stage.GRID
 	if count <= 0:
@@ -234,6 +236,36 @@ static func _network(rng: RandomNumberGenerator, count := -1) -> Stage:
 		_blocks(r, rng)
 		_props(r, rng)
 		NetworkPlan.spawns(r, rng, String(debut.get(r.index, "")))
+		HeapPlan.loose_chip(r, rng)
+	return stage
+
+
+## M112a: stage 6, THE SOURCE (shown as STAGE 7; v21 stages_design.md 2 and 5), from the stream in
+## stage 5's order: the layout on the KERNEL's 5 x 4 grid (15 of its 20 cells: the minimap keeps
+## its size), the special rooms, the loop, the depths, the debuts, its two REVERT rooms, then each
+## room's dressing, spawns and loose chip.
+static func _source(rng: RandomNumberGenerator, count := -1) -> Stage:
+	var grid := KERNEL_GRID
+	if count <= 0:
+		count = Tuning.card_stage_rooms[5]
+	count = clampi(count, 2, grid.x * grid.y)
+	var stage: Stage = null
+	for attempt in 60:
+		stage = _layout(rng, count, grid)
+		if count < MIN_SPECIAL or _assign(stage, rng):
+			break
+	_loop(stage, rng)
+	_depths(stage)
+	stage.stage_no = 6
+	stage.biome = "source"
+	var debut := SourcePlan.debuts(stage, rng)
+	event_rooms(stage, rng, Tuning.card_s6_revert_rooms, "revert")
+	for r in stage.rooms:
+		r.stage_no = 6
+		r.salt = rng.randi_range(1, 9999)
+		_blocks(r, rng)
+		_props(r, rng)
+		SourcePlan.spawns(r, rng, String(debut.get(r.index, "")))
 		HeapPlan.loose_chip(r, rng)
 	return stage
 
@@ -443,6 +475,9 @@ static func _spawns(room: StageRoom, rng: RandomNumberGenerator) -> void:
 		return
 	if room.stage_no == 5:
 		NetworkPlan.spawns(room, rng, "")   # M111a: ...and in stage 5
+		return
+	if room.stage_no == 6:
+		SourcePlan.spawns(room, rng, "")   # M112a: ...and in stage 6
 		return
 	var mid := Vector2i(StageRoom.cols / 2, (StageRoom.rows + 1) / 2)
 	var n := 0

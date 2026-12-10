@@ -268,7 +268,7 @@ func _draw_trail() -> void:
 
 func _enemy_frame(body: Node2D, k: int) -> void:
 	# The side-view bodies face the player; the others are lit from the left and never mirror.
-	if look in FACING or KitHeap.FACING.has(look):
+	if look in FACING or KitHeap.FACING.has(look) or look in KitSource.FACING:
 		var p := get_tree().get_first_node_in_group(&"player") as Node2D
 		if p != null and absf(p.global_position.x - body.global_position.x) > 4.0:
 			_flip = p.global_position.x < body.global_position.x
@@ -413,6 +413,16 @@ func _draw() -> void:
 			var rg := KitArt.tex("pingring", _frame % 2)
 			var rgs := rg.get_size() * px
 			draw_texture_rect(rg, Rect2(-rgs / 2.0, rgs), false)
+			return
+		if body != null and (body.has_meta(&"card_glyph") or body.has_meta(&"card_warn")):
+			# M112a: stage 6's enemies fire glyph key-caps; a DEPRECATED bursts into warning
+			# triangles. Both stand upright whatever way they fly.
+			var gname: String = KitSource.GLYPHS.get(String(body.get_meta(&"card_glyph", ";")), "glyph_semi") if body.has_meta(&"card_glyph") else "warntri"
+			var gl := KitArt.tex(gname, _frame % 2)
+			var gls := gl.get_size() * px
+			draw_set_transform(Vector2.ZERO, -global_rotation)
+			draw_texture_rect(gl, Rect2(-gls / 2.0, gls), false)
+			draw_set_transform(Vector2.ZERO)
 			return
 		if body != null and body.has_meta(&"card_packet"):
 			# M79a: stage 2's enemies fire square packets (the shape says which stage fired).
@@ -861,6 +871,8 @@ func _draw_ground() -> void:
 			var sz := sh.get_size() * PX
 			_shadow.draw_texture_rect(sh, Rect2(Vector2(-roundf(sz.x / 2.0), ground - sz.y + 3.0 * PX), sz), false)
 		return
+	if mode == &"enemy" and get_parent().get(&"kit_flat") == true:
+		return   # M112a: a hole in the floor (the NULL) casts no shadow
 	var sw := roundi(w * 0.8) if mode == &"enemy" else w
 	var sh := maxi(3, roundi(w / 5.0)) if mode == &"enemy" else 3
 	var tex := KitArt.shadow_tex(sw, sh)

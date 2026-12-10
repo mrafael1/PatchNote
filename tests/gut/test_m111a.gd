@@ -247,7 +247,7 @@ func test_spawn_rules_debuts_and_the_mix() -> void:
 
 func test_a_boot_reaches_stage_5_the_runs_last_stage() -> void:
 	assert_eq(Tuning.card_stages, 5, "M111b: the run's last stage is THE NETWORK")
-	assert_eq(Tuning.card_stages_built, 5)
+	assert_eq(Tuning.card_stages_built, 6, "M112a: stage 6 (THE SOURCE) is built too, for a dev boot")
 	await _boot(7, 5)
 	assert_eq(game.stage_no, 5)
 	assert_eq(CardGame.shown_stage(game.stage_no), 6, "shown as STAGE 6")
@@ -264,9 +264,10 @@ func test_a_boot_reaches_stage_5_the_runs_last_stage() -> void:
 	assert_true(boss is DdosBoss, "DDOS.EXE is the stage's boss")
 
 
-func test_past_the_built_stages_a_boot_stops_at_stage_5() -> void:
+func test_past_the_built_stages_a_boot_stops_at_the_last_one() -> void:
 	await _boot(7, 9)
-	assert_eq(game.stage_no, 5, "never past the last stage built")
+	assert_eq(game.stage_no, Tuning.card_stages_built, "never past the last stage built")
+	assert_eq(game.stage_no, 6, "M112a: THE SOURCE")
 
 
 func test_a_normal_run_ends_at_stage_5s_boss() -> void:
