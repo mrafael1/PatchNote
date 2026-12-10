@@ -861,45 +861,112 @@ func test_the_blade_and_the_parry_draw_no_stream() -> void:
 	assert_eq(after, before, "no draw on any RunState stream")
 
 
-## M108.4 (owner 2026-12-10: "katana should rest behind the player"): at rest the blade lies
-## across the back, drawn behind the body, and ignores the aim (only the facing mirrors it); a
-## slash is drawn from over the shoulder, across the cone to past the aim, then back onto the back.
-## Fails on M108.3 (the blade hung from the hip, drawn in front when it pointed down).
-func test_the_blade_rests_on_the_back_and_is_drawn_from_it() -> void:
+## M108.5 (owner 2026-12-10: "I meant katana on same position, low on hips but behind player"):
+## at rest the blade trails from the hip behind the player, a little down, drawn behind the body,
+## and ignores the aim (only the facing mirrors it); a slash is the draw-cut from the hip, under
+## and across the cone to past the aim, then back. Fails on M108.4 (the blade lay across the back,
+## its handle over the shoulder, and a cut came over the head).
+func test_the_blade_rests_at_the_hip_behind_the_body() -> void:
 	var kit := KitActor.new()
 	kit.gun = "katana"
 	kit.aim = Vector2.RIGHT
 	var rest := kit.hold_dir()
 	assert_true(kit.gun_behind(), "at rest it is drawn behind the body")
-	assert_gt(rest.x, 0.3, "the blade runs down across the back toward the facing side")
-	assert_gt(rest.y, 0.5)
-	assert_lt(kit.rest_grip().x, 0.0, "its handle over the shoulder away from the facing")
-	assert_lt(kit.rest_grip().y, 0.0)
+	assert_lt(rest.x, -0.5, "the blade trails behind, away from the facing")
+	assert_gt(rest.y, 0.2, "and a little down")
+	assert_lt(kit.rest_grip().x, 0.0, "the hand at the hip, behind the middle")
+	assert_gt(kit.rest_grip().y, 0.0, "low: under the body's middle")
 	for aim: Vector2 in [Vector2(0.2, -1.0).normalized(), Vector2(0.2, 1.0).normalized(), Vector2(1.0, 0.6).normalized()]:
 		kit.aim = aim
 		assert_almost_eq(kit.hold_dir().angle(), rest.angle(), 0.001, "it never follows the cursor")
 		assert_true(kit.gun_behind())
 	kit.aim = Vector2.LEFT
-	assert_lt(kit.hold_dir().x, -0.3, "mirrored when the player faces left")
+	assert_gt(kit.hold_dir().x, 0.5, "mirrored when the player faces left")
 	assert_gt(kit.rest_grip().x, 0.0)
 	kit.aim = Vector2.RIGHT
 	kit.swing(Vector2.RIGHT, 150.0, false)
-	var from := kit.hold_dir()
-	assert_lt(from.x, 0.0, "the cut starts over the shoulder behind")
-	assert_lt(from.y, 0.0)
-	kit._swing_t = KitActor.SWING_TIME * 0.5
-	assert_gt(kit.hold_dir().dot(Vector2.RIGHT), 0.0, "half-way it is already across the front")
+	assert_almost_eq(kit.hold_dir().angle(), rest.angle(), 0.01, "the cut starts from the hip")
+	kit._swing_t = KitActor.SWING_TIME * 0.2
+	assert_gt(kit.hold_dir().y, 0.3, "it passes under the player, not over the head")
+	kit._swing_t = KitActor.SWING_TIME * 0.25
+	assert_gt(kit.hold_dir().dot(Vector2.RIGHT), 0.0, "then it is across the front")
 	assert_false(kit.gun_behind(), "and in front of the body")
 	kit._swing_t = KitActor.SWING_TIME - 0.001
-	var end := kit.hold_dir().angle()
-	assert_gt(end, deg_to_rad(70.0), "it ends past the cone's far edge, under the aim")
-	assert_lt(end, deg_to_rad(110.0))
-	kit._swing_t = 1.0
-	assert_almost_eq(kit.hold_dir().angle(), rest.angle(), 0.001, "then back onto the back")
-	# A gun is still aimed.
-	kit.gun = "pistol"
-	assert_eq(kit.hold_dir(), Vector2.RIGHT)
+	assert_lt(kit.hold_dir().angle(), deg_to_rad(-70.0), "it ends past the cone's far edge, over the aim")
+	kit._swing_t = 10.0
+	assert_almost_eq(kit.hold_dir().angle(), rest.angle(), 0.001, "then it is back at the hip")
 	kit.free()
+
+
+## M108.5 (owner: "I want the slash to be beautiful and full (white on V0.1 & V1 & blue on OC)"):
+## the stroke is a filled lune, not an outline arc, bone-white below overclocked and cyan on it.
+## Fails on M108.4 (a band 9 px deep at most: the stroke's middle depth was empty; five frames).
+func test_the_slash_is_a_filled_stroke_white_then_cyan_overclocked() -> void:
+	var r := 35
+	var full := KitMods3.slash(r, 150, KitMods3.SLASH_FULL, false)
+	var c := r + 1
+	for depth: int in [1, 6, 11, 14]:
+		assert_true(full.filled(c + r - depth, c), "the stroke is solid %d px inside its edge" % depth)
+	assert_false(full.filled(c + 4, c), "but it is a stroke, not the whole fan")
+	assert_eq(full.at(c + r - 1, c), Color.WHITE, "a white edge")
+	# Sharp at both ends: far thinner near an end than in the middle.
+	var mid := 0
+	var end := 0
+	for d in r:
+		mid += int(full.filled(c + r - d, c))
+		var v := Vector2.from_angle(deg_to_rad(68.0)) * (r - d - 0.5)
+		end += int(full.filled(c + int(v.x), c + int(v.y)))
+	assert_gt(mid, 12)
+	assert_lt(end, mid / 2, "it tapers to its ends")
+	var cyan: Array = KitArt.ramp("cyan")
+	var bone: Array = KitArt.ramp("bone")
+	var hot := KitMods3.slash(r, 150, KitMods3.SLASH_FULL, true)
+	var seen_cyan := false
+	var seen_bone_in_hot := false
+	var seen_cyan_in_cold := false
+	for j in full.h:
+		for i in full.w:
+			if hot.filled(i, j):
+				seen_cyan = seen_cyan or hot.at(i, j) in cyan
+				seen_bone_in_hot = seen_bone_in_hot or (hot.at(i, j) in bone and hot.at(i, j) != Color.WHITE)
+			if full.filled(i, j):
+				seen_cyan_in_cold = seen_cyan_in_cold or full.at(i, j) in cyan
+	assert_true(seen_cyan, "overclocked: the cyan ramp")
+	assert_false(seen_bone_in_hot)
+	assert_false(seen_cyan_in_cold, "below overclocked: white and bone only")
+	# It grows from the lower edge (where the blade comes from), then is whole.
+	var first := KitMods3.slash(r, 150, 0, false)
+	var low := Vector2.from_angle(deg_to_rad(60.0)) * (r - 2.5)
+	var high := Vector2.from_angle(deg_to_rad(-60.0)) * (r - 2.5)
+	assert_true(first.filled(c + int(low.x), c + int(low.y)), "the first frame: the lower part")
+	assert_false(first.filled(c + int(high.x), c + int(high.y)), "not yet the upper one")
+	assert_true(full.filled(c + int(high.x), c + int(high.y)))
+
+
+## M108.5 (owner: "OC slash should be the full size of slash"): the wave is drawn as the slash's
+## whole stroke and cuts what the drawing covers. Fails on M108.4 (an 8 x 17 crescent; the shot's
+## ray cut only what stood on its centre line).
+func test_the_wave_is_the_slash_s_size_and_cuts_off_its_centre_line() -> void:
+	await _boot()
+	_slot("katana", 0, 2)
+	await wait_physics_frames(2)
+	var k: RefCounted = game.card.module("katana")
+	_aim(Vector2.RIGHT)
+	# Past the slash's own reach (lunge included), 2 tiles off the centre line: only the wave's stroke gets there.
+	var foe := await _foe(Vector2(6.0 * Tuning.TILE, 1.9 * Tuning.TILE))
+	foe.process_mode = Node.PROCESS_MODE_DISABLED
+	var hp := _hp(foe)
+	k.call(&"swing", Vector2.RIGHT)
+	assert_almost_eq(_hp(foe), hp, 0.001, "the slash itself does not reach it")
+	for i in 40:
+		await wait_physics_frames(1)
+		k.call(&"tick", DT)
+	assert_gt(int(k.get(&"wave_cuts")), 0, "the wave's stroke cut it")
+	assert_lt(_hp(foe), hp)
+	var art := KitGuns.shot("wave", 0)
+	var r: int = roundi(Tuning.card_katana_reach / KitFx.PX)
+	assert_gte(art.w, r * 2, "the wave is drawn at the slash's size")
+	assert_gte(art.h, r * 2)
 
 
 ## M108.1 (owner playtest: "katana does not destroy crate"): a swing breaks a Crates crate in its

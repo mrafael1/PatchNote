@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M108.4"
+const BUILD := "M108.5"
 const ART_MIN := Vector2i(534, 300)
 const ART_MAX := Vector2i(640, 360)
 const TOWER_W := 102
@@ -3901,9 +3901,11 @@ func slash_fx(at: Vector2, dir: Vector2, flip: bool, hot: bool) -> void:
 	var r := roundi(Tuning.card_katana_reach / KitFx.PX)
 	var span := roundi(Tuning.card_katana_arc_deg)
 	var fx := KitFx.new()
-	for f in range(1 if SaveGame.reduce_flashing() else 0, 5):
+	KitMods3.wave_r = r   # M108.5: the sword wave is drawn at the slash's size
+	KitMods3.wave_span = span
+	for f in range(KitMods3.SLASH_FULL if SaveGame.reduce_flashing() else 0, KitMods3.SLASH_FRAMES):
 		fx.frames.append(KitArt.tex_of("slash|%d|%d|%d|%d" % [r, span, f, int(hot)], func() -> KitBuf: return KitMods3.slash(r, span, f, hot)))
-	fx.fps = 16.0   # M108.4: five frames at 16: it lives a third of a second (was 0.2 s)
+	fx.fps = 20.0   # M108.5: six frames at 20: the stroke lives 0.3 s
 	fx.position = at.round()
 	fx.rotation = dir.angle()
 	fx.scale.y = -1.0 if flip else 1.0

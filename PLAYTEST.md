@@ -1,14 +1,16 @@
-# Next playtest: M108.4, the Katana's feel (PLAN 2.10 "M108.4")
+# Next playtest: M108.5, the Katana's carry and a full slash (PLAN 2.10 "M108.5")
 
 Boot with it: `-- --inert-save --modules=katana:1` (add `,slow_motion` or `,anticipation` for the kill slow-motion).
 
-- **On the back.** Standing, the blade lies across your back, handle over the rear shoulder, its end showing under the other side. It no longer follows the cursor; it flips when you face the other way. A slash is drawn over the shoulder and down across the cone.
+- **At the hip, behind you.** The blade is back where M108.3 had it: low at the hip, trailing behind and a little down, now drawn behind the body. A slash is the draw-cut from the hip again.
+- **A full slash.** The cut is a solid stroke: white (cyan when overclocked), thick in the middle, sharp at both ends, growing in two frames and thinning out.
+- **The wave is the slash.** Overclocked, the whole stroke flies off at the slash's size and cuts everything it covers, not only what is on its centre line.
 - **Smaller blade.** About a fifth shorter in hand; the reach is the same 2.2 tiles.
 - **Heavier hit.** 8 damage, 0.65 s of recovery. A slash that hits freezes the game for 4 frames (7 on a kill), the camera shakes, the crescent is thicker and stays longer, the cut mark is larger, a kill bursts.
 - **Slash, dash, slash.** Any dash (the blink and the hook too) gives the slash back at once: the bar on the blade's card snaps to full.
 - **Kill slow-motion.** With Slow motion or Anticipation on the card, a killing slash slows everything (you too) to about a third for 0.35 s.
 
-One-liners (PLAN 3, M108.4): is the back carry the style you meant, is the freeze the right length, keep the kill slow-motion?
+One-liners (PLAN 3, M108.5): is the stroke the look you meant, is the wide wave too strong at half damage? (M108.4: is the freeze the right length, keep the kill slow-motion?)
 
 # Earlier: M108.3, the Katana around the dash and one strong slash (PLAN 2.10 "M108.3")
 

@@ -128,8 +128,8 @@ func _run() -> void:
 		await _wait(4)
 		await _shot("1_tower_%s_live" % STATES[s], true)
 
-	# 2. The blade on the back (M108.4: facing right, left, aiming up and down), the slash drawn from
-	# it with its lunge, the hit's frame, the way back, a kill.
+	# 2. The blade at the hip, behind the body (M108.5: facing right, left, aiming up and down), the
+	# slash drawn from it with its lunge, the hit's frame, the way back, a kill.
 	await _boot()
 	_game.card.slot_in("katana", 0, 0)
 	await _settle()
@@ -168,6 +168,58 @@ func _run() -> void:
 	k2.call(&"swing", Vector2.LEFT)
 	await _wait(4)
 	await _shot("2_slash_left")
+
+	# 2c. M108.5: the slash's stroke, every frame as a still (the growth, the whole stroke, the
+	# fade): the prototype's above, the overclocked one's below, as the game draws them (x3).
+	await _boot()
+	_game.card.slot_in("katana", 0, 0)
+	await _settle()
+	var mods3: GDScript = load("res://systems/skins/art/kit_mods3.gd")
+	var art: GDScript = load("res://systems/skins/art/kit_art.gd")
+	var tun := root.get_node(^"Tuning")
+	var r2c := roundi(float(tun.get(&"card_katana_reach")) / 3.0)
+	var span2c := roundi(float(tun.get(&"card_katana_arc_deg")))
+	var stills: Array[Node] = []
+	for hot in 2:
+		for f in int(mods3.get(&"SLASH_FRAMES")):
+			var sp := Sprite2D.new()
+			sp.texture = art.call(&"tex_of", "slash|%d|%d|%d|%d" % [r2c, span2c, f, hot], func() -> RefCounted: return mods3.call(&"slash", r2c, span2c, f, hot == 1))
+			sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			sp.scale = Vector2(3, 3)
+			sp.z_index = 20
+			sp.global_position = _me() + Vector2(-600 + f * 232, -150 if hot == 0 else 140)
+			(_game.world as Node).add_child(sp)
+			stills.append(sp)
+	await _wait(4)
+	await _shot("2c_slash_frames")
+	for sp in stills:
+		sp.queue_free()
+	# The same in play, no enemy (no freeze): three moments of a prototype slash, then an overclocked one.
+	await _aim(Vector2(200, 0))
+	var k2c: RefCounted = _game.card.module("katana")
+	k2c.call(&"swing", Vector2.RIGHT)
+	await _wait(2)
+	await _shot("2c_play_proto_a")
+	await _wait(3)
+	await _shot("2c_play_proto_b")
+	await _wait(5)
+	await _shot("2c_play_proto_c")
+	await _wait(40)
+	await _aim(Vector2(-200, 0))
+	_game.loadout().current().ready_in = 0.0
+	k2c.call(&"swing", Vector2.LEFT)
+	await _wait(4)
+	await _shot("2c_play_proto_left")
+	await _boot()
+	_game.card.slot_in("katana", 0, 2)
+	await _settle()
+	await _aim(Vector2(200, 0))
+	var k2d: RefCounted = _game.card.module("katana")
+	k2d.call(&"swing", Vector2.RIGHT)
+	await _wait(2)
+	await _shot("2c_play_oc_a")
+	await _wait(3)
+	await _shot("2c_play_oc_b")
 
 	# 3. 1.0: a kill by the blade brings the dash back (the ring under the player, the widget's
 	# lamp), then the long dash.
@@ -212,16 +264,24 @@ func _run() -> void:
 	await _wait(3)
 	await _shot("3b_second_slash")
 
-	# 4. The sword wave (overclocked).
+	# 4. The sword wave (overclocked; M108.5: the slash's whole stroke flying off), at two distances,
+	# an enemy on its centre line and one at the stroke's tip.
 	await _boot()
 	_game.card.slot_in("katana", 0, 2)
 	await _settle()
 	var k4: RefCounted = _game.card.module("katana")
-	await _foe("trojan", Vector2(170, 0))
-	await _aim(Vector2(300, 0))
-	k4.call(&"swing", Vector2.RIGHT)
+	await _aim(Vector2(-300, 0))
+	_game.player.global_position += Vector2(330, 0)
+	await _wait(3)
+	await _foe("trojan", Vector2(-420, 0))
+	await _foe("beetle", Vector2(-400, 92))
+	k4.call(&"swing", Vector2.LEFT)
 	await _wait(8)
-	await _shot("4_wave")
+	await _shot("4_wave_near")
+	await _wait(9)
+	await _shot("4_wave_far")
+	await _wait(6)
+	await _shot("4_wave_hit")
 
 	# 5. Parry: the arc of the stance, then a shot sent back.
 	await _boot()

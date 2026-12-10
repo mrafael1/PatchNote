@@ -48,6 +48,8 @@ const KILL_SLOW := &"card_katana_slow"
 var held := false            ## a test or a tool holds fire; play reads the player's input
 var last_dir := Vector2.RIGHT
 var _waves: Array[Node] = []
+var _wave_hit := {}          ## M108.5: wave -> {enemy: true}: what its stroke cut already
+var wave_cuts := 0           ## M108.5: enemies a wave's stroke cut off its centre line
 var _swing_until := -1.0     ## real seconds the widget shows the slash until
 var _fresh_until := -1.0     ## real seconds the widget shows the dash's refresh until
 var _strike: Node2D          ## ONE CUT: the attacker the dash under way ends behind
@@ -117,6 +119,7 @@ func on_eject() -> void:
 	blade = null
 	stored = null
 	_waves = []
+	_wave_hit = {}
 	_strike = null
 	_strike_left = 0.0
 	_end_kill_slow()
@@ -380,6 +383,40 @@ func wave(dir: Vector2, dmg: float) -> Node:
 	return fired[0]
 
 
+## M108.5 (owner: "OC slash should be the full size of slash"): the wave is the slash's whole
+## stroke flying off, centred on its shot as the slash is on the player. The shot itself is a ray
+## along the centre line; here the stroke cuts what the drawing covers: every enemy in the band
+## (the reach, Tuning.card_katana_wave_band of it deep) across the slash's cone ahead of the shot,
+## once per wave, at the shot's damage. An enemy the stroke cut is skipped by the shot's own ray.
+## Evolved: the enemy shots inside the stroke's cone are cut.
+func _wave_sweep(w: Node2D) -> void:
+	var vel: Variant = w.get(&"velocity")
+	if not (vel is Vector2) or (vel as Vector2) == Vector2.ZERO:
+		return
+	var dir := (vel as Vector2).normalized()
+	var at := w.global_position
+	var r := Tuning.card_katana_reach
+	var half := deg_to_rad(Tuning.card_katana_arc_deg) / 2.0
+	var seen: Dictionary = _wave_hit.get_or_add(w, {})
+	for foe in _foes():
+		if seen.has(foe):
+			continue
+		var to := foe.global_position - at
+		var d := to.length()
+		if d > r + 10.0 or d < r * (1.0 - Tuning.card_katana_wave_band) - 10.0 or absf(dir.angle_to(to)) > half:
+			continue
+		if EnemyCommon.ray_hits_world(game.player, at, foe.global_position):
+			continue
+		seen[foe] = true
+		if foe is CollisionObject2D and w.get(&"_pierced") is Array:
+			(w.get(&"_pierced") as Array).append((foe as CollisionObject2D).get_rid())
+		wave_cuts += 1
+		EventBus.projectile_hit.emit(w, foe, foe.global_position)
+		_cut(foe, float(w.get(&"damage")), at, Vector2.ZERO, true)
+	if evolved():
+		cut_shots_in_cone(at, dir, half * 2.0, r)
+
+
 ## Evolved: the enemy shots in the swing's cone are cut. Returns how many.
 func cut_shots_in_cone(from: Vector2, dir: Vector2, arc: float, reach := Tuning.card_katana_reach) -> int:
 	var n := 0
@@ -541,8 +578,10 @@ func tick(delta: float) -> void:
 		for w in _waves:
 			if is_instance_valid(w) and not w.is_queued_for_deletion():
 				live.append(w)
-				if evolved() and w is Node2D and w.is_inside_tree():
-					_cut_shots_near((w as Node2D).global_position, Tuning.card_katana_cut_reach)
+				if w is Node2D and w.is_inside_tree():
+					_wave_sweep(w as Node2D)
+			else:
+				_wave_hit.erase(w)
 		_waves = live
 
 

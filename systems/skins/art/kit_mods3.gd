@@ -213,37 +213,61 @@ static func blade_tray(cells: int) -> KitBuf:
 	return g
 
 
-## A cut's crescent, frame `f` of 4, facing right (the node turns it to the aim), in a square
-## buffer of side 2 r + 2 around the player. `span` degrees wide; the cut sweeps from the top edge
-## down: f 0 the white leading half, 1 the whole crescent, 2 thinner, 3 its trailing half, dithered.
+## M108.5 (owner: "I want the slash to be beautiful and full (white on V0.1 & V1 & blue on OC)"):
+## a cut's stroke, frame `f` of SLASH_FRAMES, facing right (the node turns it to the aim), in a
+## square buffer of side 2 r + 2 around the player. A filled lune `span` degrees wide: its outer
+## edge on the reach, thick in the middle (SLASH_THICK of r), sharp at both ends. The blade comes
+## up from the hip, so it grows from the lower edge: f 0 the first third (all white), 1 most of
+## it, 2 the whole stroke (white core, the ramp toward the inner edge), 3 the same a little
+## thinner, 4 thin and its tail gone, 5 a few dithered streaks. `hot`: cyan (overclocked), else bone.
+const SLASH_FRAMES := 6
+const SLASH_FULL := 2        ## the whole stroke: where reduce_flashing starts, and the sword wave's shape
+const SLASH_THICK := 0.46
 static func slash(r: int, span: int, f: int, hot: bool) -> KitBuf:
 	var b := KitBuf.new(r * 2 + 2, r * 2 + 2)
 	var c := r + 1.0
 	var half := deg_to_rad(span) / 2.0
 	var ramp := KitArt.ramp("cyan" if hot else "bone")
-	var thick: float = [7.0, 9.0, 7.0, 4.0, 2.0][f]   # M108.4: thicker, five frames (it lives longer)
+	var thick: float = r * SLASH_THICK * [1.0, 1.0, 1.0, 0.82, 0.42, 0.2][f]
+	# The inner edge: a flatter circle through the stroke's two ends (centre `s` on the axis, radius `rho`).
+	var s := ((r - thick) * (r - thick) - r * r) / (2.0 * (r - thick) - 2.0 * r * cos(half))
+	var rho := r - thick - s
+	# How much of the stroke is drawn: u runs 1 (the lower edge, where the cut starts) .. -1.
+	var lead: float = [0.25, -0.55, -1.0, -1.0, -1.0, -1.0][f]
+	var tail: float = [1.0, 1.0, 1.0, 1.0, 0.45, 0.1][f]
 	for j in b.h:
 		for i in b.w:
 			var v := Vector2(i + 0.5 - c, j + 0.5 - c)
-			var a := v.angle()
-			if absf(a) > half:
-				continue
-			var u := a / half   # -1 (the top edge) .. 1
-			if f == 0 and u > 0.25:
-				continue
-			if f == 3 and u < -0.55:
-				continue
-			if f == 4 and (u < -0.1 or (i + j) % 2 == 0):
-				continue
-			var th := 1.0 + (thick - 1.0) * cos(u * PI / 2.0)
 			var d := v.length()
-			if d > r or d < r - th:
+			if d > r:
 				continue
-			var edge := d > r - 2.5
-			var lead := u > 0.55 and f <= 2   # the bright leading end of the cut
-			var col: Color = Color.WHITE if (f <= 1 and edge) or f == 0 or lead else ramp[4 if edge else 3]
-			if f >= 3:
-				col = ramp[3 if edge else 2]
+			var din := Vector2(v.x - s, v.y).length()
+			if din < rho:
+				continue
+			var u := v.angle() / half
+			if absf(u) > 1.0 or u > tail:
+				continue
+			# The growing end is a point, not a flat cut: the stroke thins toward `lead`.
+			var depth := (r - d) / maxf(1.0, thick)   # 0 on the outer edge .. 1 at the inner one's middle
+			if f <= 1 and u < lead + 0.5 * depth:
+				continue
+			if f == 4 and u > tail - 0.6 * depth:
+				continue
+			if f == 5 and ((i + j) % 2 == 0 or (j % 3 == 0)):
+				continue
+			var col: Color = Color.WHITE
+			if f == 1 and u > 0.35 and depth > 0.55:
+				col = ramp[4]
+			elif f == 2 or f == 3:
+				# The outer edge and the core white; the ramp toward the inner edge and the tail.
+				var w := depth + maxf(0.0, u - 0.2) * 0.35
+				col = Color.WHITE if w < 0.5 else (ramp[4] if w < 0.78 else ramp[3])
+				if d > r - 1.5:
+					col = Color.WHITE
+			elif f == 4:
+				col = ramp[4] if depth < 0.5 else ramp[3]
+			elif f == 5:
+				col = ramp[3] if depth < 0.5 else ramp[2]
 			b.put(i, j, col)
 	return b
 
@@ -314,13 +338,11 @@ static func cut_mark(f: int) -> KitBuf:
 	return b.outlined(KitArt.ink()) if f <= 1 else b
 
 
+## M108.5 (owner: "OC slash should be the full size of slash"): the sword wave is the slash itself
+## flying off: the whole stroke, cyan, at the slash's size (WAVE_R, WAVE_SPAN: set by the game from
+## the blade's reach and cone before the first wave is drawn), centred on the shot as the slash is
+## on the player. Two frames: the second a touch thinner (it shimmers).
+static var wave_r := 35
+static var wave_span := 150
 static func wave_shot(f: int) -> KitBuf:
-	var b := KitBuf.new(8, 17)
-	var cy := KitArt.ramp("cyan")
-	for j in 17:
-		var u := (j - 8) / 8.0
-		var x := roundi(6.0 - 5.0 * u * u)
-		b.put(x, j, Color.WHITE).put(x - 1, j, cy[4 if f == 0 else 3])
-		if absf(u) < 0.7:
-			b.put(x - 2, j, cy[3 if f == 0 else 2])
-	return b.outlined(KitArt.ink())
+	return slash(wave_r, wave_span, SLASH_FULL if f == 0 else SLASH_FULL + 1, true)
