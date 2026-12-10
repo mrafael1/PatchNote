@@ -247,7 +247,7 @@ func test_the_boss_drops_a_core_and_walking_onto_it_upgrades_a_module() -> void:
 	# The draw is made when it is taken: replay it on a copy of the stream.
 	var copy := RandomNumberGenerator.new()
 	copy.state = RunState.pick_rng.state
-	var open := game.card.upgradable()
+	var open := game.card.upgradable(CardModule.ONE)   # M113.6: a core raises a prototype only
 	var want: int = open[copy.randi_range(0, 9999) % open.size()]
 	var view := game.core_view
 	await _walk_onto_core()
@@ -280,7 +280,7 @@ func test_a_core_with_nothing_to_upgrade_pays_bits() -> void:
 	assert_eq(game.upgrades, 0)
 	assert_eq(game.core_bits, Tuning.card_core_bits, "bits instead")
 	assert_gte(game.bits, bits + Tuning.card_core_bits, "paid (the boss's own bits on the way count too)")
-	assert_string_contains(game.perch.line, "BITS")
+	assert_eq(game.perch.line, CardGame.CORE_CAP_LINE)   # M113.6: why there is nothing
 
 
 func test_the_core_waits_in_the_boss_room_and_a_new_stage_forgets_it() -> void:

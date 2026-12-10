@@ -1,4 +1,12 @@
-# Next playtest: M113, the QOL pass (PLAN 2.18)
+# Next playtest: M113.6, upgrade pacing (PLAN 2.19)
+
+- **Cores stop at V1.0.** A free core (the boss's, the mascot's, and the module ones) only raises a V0.1 prototype to V1.0. Every core has a small "V1.0" plate under it.
+- **Nothing to raise.** If no prototype is slotted, the core lies grey with "+75" under it. Taking it gives 75 bits and Blob says: "EVERY MODULE IS V1.0. CORES STOP THERE. THE ARMORY GOES FURTHER." The mascot stops offering cores until you slot a prototype.
+- **Locks.** While a core lies in the stage, every V1.0 or overclocked module shows a small lock next to its pips.
+- **Armory.** RANDOM upgrade 150 bits (was 100), the module you choose 200 (was 150). Both still overclock. Evolve still overclocks for free.
+
+One-liners (PLAN 3, M113.6): Should module cores (Locked Room, Mutation) stop at V1.0 too? Should Blob say the line when the grey core drops instead of when you take it?
+# Earlier: M113, the QOL pass (PLAN 2.18)
 
 - **Mascot recompile.** Once a stage, out of a fight: drag a module chip from the rack onto the mascot (it lights up gold). The module is gone; three new ones land on the floor at the same version. Take one; the other two vanish. The plate right of the mascot shows it: gold "0/1" while you have it, grey "1/1" once used.
 - **Carried chips.** A chip an enemy dropped no longer breaks from your shots while the fight is on. Once the room is clear, 4 shots still scrap it for bits.

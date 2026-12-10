@@ -229,7 +229,7 @@ func test_a_price_too_high_is_refused_and_flashes_the_count() -> void:
 
 # --- the upgrade machine -------------------------------------------------------------------------
 
-func test_random_costs_100_and_hands_the_chip_back_one_state_up() -> void:
+func test_random_costs_150_and_hands_the_chip_back_one_state_up() -> void:
 	await _boot()
 	var t := game.terminal
 	game.card.slot_in("gold", -1, 0)
@@ -260,7 +260,7 @@ func test_random_costs_100_and_hands_the_chip_back_one_state_up() -> void:
 	assert_eq(int(t.rows()[t.random_index()]["price"]), -1)
 
 
-func test_drag_drop_then_confirm_costs_150_cancel_is_free_overclocked_is_refused() -> void:
+func test_drag_drop_then_confirm_costs_200_cancel_is_free_overclocked_is_refused() -> void:
 	await _boot()
 	var t := game.terminal
 	game.card.slot_in("gold", -1, 0)
@@ -316,11 +316,11 @@ func test_drag_drop_then_confirm_costs_150_cancel_is_free_overclocked_is_refused
 	assert_false(t.load_bay(1))
 	assert_true(t.denied())
 	assert_eq(game.tower.hold_bay, -1)
-	# CONFIRM (a click on it): 150, the flash, the chip back in its bay one state up.
+	# CONFIRM (a click on it): 200 (M113.6), the flash, the chip back in its bay one state up.
 	assert_true(t.load_bay(2))
 	assert_true(t.click(Vector2(KitTerm.confirm_rect(w).get_center())))
 	assert_eq(game.bits, 1000 - Tuning.card_term_up_pick_price)
-	assert_eq(Tuning.card_term_up_pick_price, 150)
+	assert_eq(Tuning.card_term_up_pick_price, 200)   # M113.6: 150 -> 200
 	assert_false(game.card.has("booster"))
 	assert_false(t.flashing.is_empty())
 	t.finish_flash()

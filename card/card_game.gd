@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M113"
+const BUILD := "M113.6"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -1059,6 +1059,10 @@ func _physics_process(delta: float) -> void:
 	card.each(&"tick", [delta])
 	if mimic_view != null:
 		_watch_mimic()
+	if is_instance_valid(core_view):
+		core_view.grey = card.upgradable(CardModule.ONE).is_empty()   # M113.6: nothing a core can raise
+	if is_instance_valid(tower):
+		tower.core_lock = not core.is_empty()   # M113.6: the 1.0+ chips show a lock while a core lies
 	if core_near():
 		take_core()
 	_tele_tick()
@@ -3517,9 +3521,10 @@ func next_stage() -> void:
 ## One slotted module below overclocked goes one state up: which one is one draw on
 ## RunState.pick_rng (drawn whatever the card holds: the stream stays in step). The tower shows
 ## which one changed. Returns its bay (-1: nothing could be upgraded).
-func upgrade_random() -> int:
+## M113.6: `below` CardModule.ONE for a free core (prototypes only).
+func upgrade_random(below := CardModule.OVERCLOCKED) -> int:
 	var roll := RunState.pick_rng.randi_range(0, 9999)
-	var open := card.upgradable()
+	var open := card.upgradable(below)
 	if open.is_empty():
 		return -1
 	return upgrade_bay(open[roll % open.size()])
@@ -3817,7 +3822,7 @@ func mascot_core(line: String, spot := Vector2.INF) -> void:
 	if line != "":
 		perch.say(line, KitArt.BLOB_HAPPY)
 	if not core.is_empty():
-		var bay := upgrade_random()
+		var bay := upgrade_random(CardModule.ONE)   # M113.6: a free core stops at 1.0
 		if bay >= 0:
 			upgrade_drops += 1
 		return
@@ -3881,12 +3886,14 @@ func core_near() -> bool:
 ## below overclocked. The core flies to that module's bay on the tower, then the module goes one
 ## state up (the bay and its pips blink, the mascot names the state, the install plate shows the
 ## new state: _core_lands). Nothing to upgrade: Tuning.card_core_bits bits instead and a line.
+## M113.6 (owner 2026-12-10): a core raises a prototype to 1.0 only (overclocking is the armory's
+## and Evolve's), so it draws among the slotted prototypes; none: the bits and CORE_CAP_LINE.
 ## Returns the bay it flies to (-1: bits).
 func take_core() -> int:
 	if core.is_empty():
 		return -1
 	var roll := RunState.pick_rng.randi_range(0, 9999)
-	var open := card.upgradable()
+	var open := card.upgradable(CardModule.ONE)
 	if bool(core.get("mascot", false)) and not open.is_empty():
 		upgrade_drops += 1   # M89.1: the mascot's upgrades used (the run log's count, as the chip's was)
 	core = {}
@@ -3896,7 +3903,10 @@ func take_core() -> int:
 	if open.is_empty():
 		bits += Tuning.card_core_bits
 		core_bits += Tuning.card_core_bits
-		perch.say("NOTHING TO UPGRADE. +%d BITS." % Tuning.card_core_bits, KitArt.BLOB_HAPPY)
+		if card.count() > 0:
+			perch.say(CORE_CAP_LINE, KitArt.BLOB_THINKING)
+		else:
+			perch.say("NOTHING TO UPGRADE. +%d BITS." % Tuning.card_core_bits, KitArt.BLOB_HAPPY)
 		if is_instance_valid(view):
 			view.burst()
 		return -1
@@ -3915,6 +3925,8 @@ func take_core() -> int:
 ## meanwhile, the module wherever it is now; gone or overclocked: the bits instead.
 func _core_lands(bay: int, id: String) -> void:
 	var i := bay if card.at(bay) != null and card.at(bay).id == id else card.find(id)
+	if i >= 0 and card.at(i).base_state >= CardModule.ONE:
+		i = -1   # M113.6: raised meanwhile (the armory): a core stops at 1.0
 	if i < 0 or upgrade_bay(i) < 0:
 		bits += Tuning.card_core_bits
 		core_bits += Tuning.card_core_bits
@@ -5031,6 +5043,8 @@ func combo_fired(name: String, source: String) -> void:
 ## M83 (v18 combo snap, owner 2026-12-05): the mascot reacts the first time each combo snaps in a
 ## run, one short perch line. A run's joints snap one after the other: the first snap of a block
 ## names its biggest new combo and every combo in that block counts as said (no line per joint).
+## M113.6: a core taken with no prototype slotted (the owner's line).
+const CORE_CAP_LINE := "EVERY MODULE IS V1.0. CORES STOP THERE.\nTHE ARMORY GOES FURTHER."
 const SNAP_LINES: Array[String] = ["CLICK! %s.", "THEY FIT. %s!", "SNUG. %s."]
 const SNAP_LINE_FULL := "ALL FOUR! %s!"
 var combos_said := {}

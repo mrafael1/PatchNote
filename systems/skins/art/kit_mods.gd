@@ -597,12 +597,15 @@ static func par_tag(txt: String, state: String) -> KitBuf:
 ## outlined by the caller): a dark carrier with gold pins on its four sides and a pin-1 dot, a
 ## heat-sink comb on its top, the die in its middle with a hot cyan heart. `f` (0..3) pulses the
 ## heart: 0 cyan, 1 bright, 2 white-hot, 3 bright.
-static func core_item(f: int) -> KitBuf:
+## M113.6: `grey`: a spent core (nothing it can raise): grey pins and a dark die, its heart out.
+static func core_item(f: int, grey := false) -> KitBuf:
 	var g := KitBuf.new(16, 16)
 	var k := KitArt.ink()
-	var gd := KitArt.ramp("gold")
 	var gy := KitArt.ramp("grey")
-	var cy := KitArt.ramp("cyan")
+	var gd := gy if grey else KitArt.ramp("gold")
+	var cy := [gy[0], gy[1], gy[1], gy[2], gy[2]] if grey else KitArt.ramp("cyan")
+	if grey:
+		f = 0
 	# The pins: four a side.
 	for i in 4:
 		var p := 4 + i * 2
@@ -620,6 +623,27 @@ static func core_item(f: int) -> KitBuf:
 	if posmod(f, 4) == 2:
 		g.put(6, 8, cy[3]).put(9, 9, cy[3])
 	return g
+
+
+## M113.6: the plate under a core on the floor: its cap, "V1.0" (bone on ink), or for a spent
+## core what it pays instead ("+75", gold). The small font, a 1 px ink border.
+static func core_tag(label: String, paid: bool) -> KitBuf:
+	var w := KitArt.text_width(label) + 4
+	var g := KitBuf.new(w, 11)
+	g.rect(0, 0, w, 11, KitArt.ink())
+	var col: Color = KitArt.c("gold", 4) if paid else KitArt.c("bone", 4)
+	KitArt.text(g, label, 2, 1, col)
+	return g
+
+
+## M113.6: the lock beside a 1.0+ chip's pips while a core lies in the stage (a core cannot raise
+## it): a 5x6 padlock, grey on an ink outline.
+static func lock_pip() -> KitBuf:
+	var gy := KitArt.ramp("grey")
+	var g := KitBuf.new(5, 6)
+	g.rect(1, 0, 3, 1, gy[3]).put(1, 1, gy[3]).put(3, 1, gy[3])
+	g.rect(0, 2, 5, 4, gy[3]).rect(0, 5, 5, 1, gy[2]).put(2, 3, KitArt.ink()).put(2, 4, KitArt.ink())
+	return g.outlined(KitArt.ink())
 
 
 ## M74e: the "LVL UP" a level pops over the player's head: the small font in gold-white with an

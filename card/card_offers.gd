@@ -84,7 +84,8 @@ func make(card: GameCard, hits: int, seconds: float, rng: RandomNumberGenerator,
 		# Tuning.card_mods_lead_until, an upgrade comes only if the stage's modules still outnumber its
 		# upgrades after it (so the first two offers of a stage are modules).
 		var lead := stage_no < Tuning.card_mods_lead_until and int(ups_on.get(stage_no, 0)) + 1 >= int(mods_on.get(stage_no, 0))
-		if not lead and not card.upgradable().is_empty() and (not upgraded.has(stage_no) or up_roll < Tuning.card_upgrade_offer_chance):
+		# M113.6: the mascot's upgrade is a free core, which stops at 1.0: none while no prototype is slotted.
+		if not lead and not card.upgradable(CardModule.ONE).is_empty() and (not upgraded.has(stage_no) or up_roll < Tuning.card_upgrade_offer_chance):
 			upgraded[stage_no] = true
 			upgrades_offered += 1
 			ups_on[stage_no] = int(ups_on.get(stage_no, 0)) + 1
