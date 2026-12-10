@@ -299,7 +299,9 @@ static func _hits(r: Rect2i, blocks: Array, grow := 3) -> bool:
 ## `props`: [[kind, x, y]] floor props (the caller's data: they block the way). `salt` varies
 ## what is only looked at. Returns the racks' x positions (their LEDs blink).
 ## M75b: `moody` false: the special floor's tint is on `g` already (KitStage.mood_rows).
-static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, props: Array, salt: int, kind := "normal", moody := true) -> Array[int]:
+## M115: `buses` false: no traces from the doors (the BOOT SECTOR's start room draws its key traces).
+static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, props: Array, salt: int, kind := "normal", moody := true,
+		buses := true) -> Array[int]:
 	var w := cols * T
 	var hgt := rows * T
 	var racks: Array[int] = []
@@ -335,7 +337,8 @@ static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, 
 				break
 		if not clear or special:
 			pts = [[a.x, a.y], [(a + d * 20).x, (a + d * 20).y]]
-		bus(g, pts, 2)
+		if buses:
+			bus(g, pts, 2)
 		threshold(g, side, cols, rows)
 	for i in 3:
 		var hx := 3 * T + KitArt.hash3(salt, i, 44) % (w - 7 * T)

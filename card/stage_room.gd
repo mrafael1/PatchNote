@@ -35,6 +35,9 @@ var blocks: Array = []             ## interior walls, [[col, row, w, h]] in tile
 var props: Array = []              ## floor props against the walls, [[kind, x, y]] in art px
 var spawns: Array = []             ## [[enemy id, col, row]], in spawn order
 var salt := 0                      ## varies what is only looked at (the dressing)
+## M115: its wing of the BOOT SECTOR (the KEY STAGE): "w" the hardware wing, "e" the weapons
+## wing, "s" the pit stop ("" elsewhere, the start too). Not in text(): no digest changes by it.
+var wing := ""
 ## M79a: the stage it belongs to (its spawn table), and stage 2's loose chip on the floor
 ## ({} none; else {mimic, pick, col, row}: a real prototype module, or a mimic that bites).
 var stage_no := 1

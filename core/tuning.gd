@@ -1149,6 +1149,7 @@ var card_shop_discount := 0.3        # ...1.0: prices this much lower (overclock
 var card_shop_reach := 40.0          # ...art px: the player buys at a stall from this close under it
 var card_path_cache_bits := 12      # Path (M76): a CACHE room's data cache, opened with E once the room is clean
 var card_path_restore_hearts := 2   # ...a RESTORE room's station heals this many hearts (once)
+var card_pit_stop_hearts := 2       # M115: the BOOT SECTOR's pit stop: its restore point heals this many hearts (once), after its fight
 var card_path_elite_bits := 15      # ...an ELITE room's elite, when the stage's key card is already found: this bounty instead
 var card_path_weights: Array[int] = [4, 3, 2, 2]   # ...how often each card is dealt: FIGHT, CACHE, ELITE, RESTORE (pick_rng)
 # M77 (weapons: rarity, three epic guns, the Fusion and Evolve modules). First guesses.

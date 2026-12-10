@@ -105,6 +105,10 @@ static func generate(rng: RandomNumberGenerator, count := -1, stage_no := 1) -> 
 ## M88 (owner 2026-12-06, friends exe feedback): classic fight rooms too. Six rooms on KEY_GRID
 ## (KEY_ROOMS): the start in the middle of the top row, a classic room on each side of it and one
 ## south of it, an epic room at each end of the row behind its classic room.
+## M115 (owner 2026-12-10): THE BOOT SECTOR ("boot", KitBoot): the west wing is the hardware wing,
+## the east wing the weapons wing, the south room the pit stop (StageRoom.wing). The start room
+## has no interior blocks (its floor carries the two key traces to the armory door); its draws
+## are still made (the stream stays in step).
 const KEY_GRID := Vector2i(5, 2)
 const KEY_EXIT := "n"
 ## [cell, kind, the room it opens from (index), the side of that room]; index 0 is the start.
@@ -116,6 +120,8 @@ const KEY_ROOMS := [
 	[Vector2i(4, 0), StageRoom.ELITE, 3, "e"],
 	[Vector2i(2, 1), StageRoom.NORMAL, 0, "s"],
 ]
+## M115: each room's wing, by index (StageRoom.wing).
+const KEY_WINGS: Array[String] = ["", "w", "w", "e", "e", "s"]
 
 
 static func key_stage(rng: RandomNumberGenerator) -> Stage:
@@ -123,6 +129,7 @@ static func key_stage(rng: RandomNumberGenerator) -> Stage:
 	var stage := Stage.new()
 	stage.grid = KEY_GRID
 	stage.stage_no = 0
+	stage.biome = "boot"   # M115: THE BOOT SECTOR's BIOS look
 	stage.keys_needed = Tuning.card_key_stage_keys
 	for i in KEY_ROOMS.size():
 		var q: Array = KEY_ROOMS[i]
@@ -131,6 +138,7 @@ static func key_stage(rng: RandomNumberGenerator) -> Stage:
 		r.stage_no = 0
 		r.cell = q[0]
 		r.kind = q[1]
+		r.wing = KEY_WINGS[i]
 		stage.rooms.append(r)
 		if int(q[2]) >= 0:
 			_link(stage, stage.rooms[int(q[2])], r, String(q[3]))
@@ -141,6 +149,8 @@ static func key_stage(rng: RandomNumberGenerator) -> Stage:
 	for r in stage.rooms:
 		r.salt = rng.randi_range(1, 9999)
 		_blocks(r, rng)
+		if r.kind == StageRoom.START:
+			r.blocks = []   # M115: the key traces' floor (drawn, so the stream stays in step)
 		_props(r, rng)
 		_spawns(r, rng)
 	rng.state = keep

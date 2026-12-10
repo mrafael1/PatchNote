@@ -1,4 +1,12 @@
-# Next playtest: M113.6, upgrade pacing (PLAN 2.19)
+# Next playtest: M115, Stage 1 is THE BOOT SECTOR (PLAN 2.20)
+
+- **New look.** Stage 1 is a BIOS screen: blue floor, grey walls, a POST line and SAFE MODE on the floor. Stage 2 onwards looks as before.
+- **Key traces.** Two traces run from the side doors to the armory door: west mint, east orange. Take an epic's key and, back in the start room, its trace lights up all the way to the door.
+- **Wings.** West is the hardware wing (server boxes; its fight room brings a module). East is the weapons wing (gun cases; its fight room drops a gun when you clear it).
+- **Pit stop.** The south room is still a fight; once it is clear, a restore point appears (and the minimap shows it as the fountain): E heals 2 hearts, once.
+
+One-liners (PLAN 3, M115): 2 hearts at the pit stop, or 1, or all?
+# Earlier: M113.6, upgrade pacing (PLAN 2.19)
 
 - **Cores stop at V1.0.** A free core (the boss's, the mascot's, and the module ones) only raises a V0.1 prototype to V1.0. Every core has a small "V1.0" plate under it.
 - **Nothing to raise.** If no prototype is slotted, the core lies grey with "+75" under it. Taking it gives 75 bits and Blob says: "EVERY MODULE IS V1.0. CORES STOP THERE. THE ARMORY GOES FURTHER." The mascot stops offering cores until you slot a prototype.

@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M113.6"
+const BUILD := "M115"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -343,6 +343,10 @@ var bits_carry := 0.0
 var keys := 0
 var keys_dropped := 0
 var upgrade_drops := 0
+## M115 (the BOOT SECTOR): the wings ("w", "e") whose stage key was taken, in order, and those whose
+## trace the start room has shown lit (the light-up plays once, on the first view).
+var keys_from: Array[String] = []
+var _wires_shown := {}
 
 
 ## M85: the stage number the player sees for stage `n` (the KEY STAGE 0 is STAGE 1).
@@ -573,6 +577,7 @@ func _build(seed_n: int, tut := false) -> void:
 
 	# M85: stage 0, the KEY STAGE. M86: the tutorial's fixed map instead (no draw at all).
 	stage = CardTutorial.stage() if tut else StageGen.generate(RunState.director_rng, -1, stage_no)
+	room_view.biome = stage.biome   # M115: the first stage's look too (the BOOT SECTOR's)
 	if not tut:
 		CardOffers.mark(stage)   # M106: the carrier rooms
 	current = stage.start
@@ -857,6 +862,8 @@ func enter_room(index: int, from: String) -> void:
 		station.used = station_used()
 		world.add_child(station)
 		room_view.flow = not station_used()
+	elif pit_stop(r) and r.cleared:
+		_pit_station(false)   # M115
 	if not r.cleared:
 		RunState.start_grace(Tuning.card_room_grace)
 		# M84 (Normal): the room's commons times RunState.rules.enemy_count_mult (none on Easy); the
@@ -904,6 +911,10 @@ func _doors(r: StageRoom) -> void:
 		room_view.set_door(gate[1], "boss")
 	# M85: the KEY STAGE's armory door: shut until both stage keys open it; its plate counts them.
 	room_view.key_sign = {}
+	room_view.key_wires = {}
+	room_view.key_wires_on = key_door(r) != "" and stage.biome == "boot"
+	if room_view.key_wires_on:
+		_show_wires()
 	if key_door(r) != "":
 		room_view.key_sign = {r.exit_side: [keys, stage.keys_needed]}
 		if not stage.keys_open:
@@ -913,6 +924,34 @@ func _doors(r: StageRoom) -> void:
 			room_view.set_door(side, "locked")
 	if tutorial != null:
 		tutorial.doors(r)   # M86: the way on stays shut until its step is done
+
+
+## M115: the start room's key traces: each wing whose key was taken lit; the first time it is shown
+## lit, it lights up from its door to the gate (RoomView.WIRE_MS).
+func _show_wires() -> void:
+	for wing in keys_from:
+		room_view.key_wires[wing] = 0 if _wires_shown.has(wing) else Time.get_ticks_msec()
+		_wires_shown[wing] = true
+
+
+## M115: the BOOT SECTOR's pit stop (the south room): a fight room whose restore station stands
+## once it is clear.
+func pit_stop(r: StageRoom) -> bool:
+	return tutorial == null and stage != null and stage.biome == "boot" and r.wing == "s"
+
+
+## M115: the pit stop's restore station (CardStation, a RESTORE room's: Tuning.card_pit_stop_hearts,
+## once). `fresh`: it just came on (the room was cleared now): the mascot says so.
+func _pit_station(fresh: bool) -> void:
+	if is_instance_valid(station):
+		return
+	station = CardStation.new()
+	station.name = "Station"
+	station.position = StageRoom.middle().round()
+	station.used = station_used()
+	world.add_child(station)
+	if fresh:
+		perch.say("A RESTORE POINT. E TO PATCH UP.", KitArt.BLOB_HAPPY)
 
 
 ## M85: the side of room `r` that is the KEY STAGE's armory door ("" none).
@@ -1040,6 +1079,10 @@ func _physics_process(delta: float) -> void:
 			tutorial.on_cleared(r)   # M86: no offer in the tutorial; its way out opens
 		else:
 			perch.on_room_cleared()
+			if pit_stop(r):
+				_pit_station(true)   # M115: the pit stop's restore point
+			elif stage.biome == "boot" and r.wing == "e" and r.kind == StageRoom.NORMAL:
+				drop_gun(player.global_position if is_instance_valid(player) else StageRoom.middle(), Vector2(0, 0))   # M115: the weapons wing
 			# M106: no chip pops after a clear any more: a carrier brought it (or the room had none).
 			_last_hits = room_hits
 			_last_secs = (Engine.get_physics_frames() - _spawned_frame) / 60.0
@@ -3243,7 +3286,8 @@ func use_station() -> bool:
 	var own := current == stage.fountain
 	var path := card.module("path")
 	var mult := int(path.call(&"reward_mult", current)) if path != null and not own else 1   # M77d: Path evolved
-	var gave := mini(missing, Tuning.card_fountain_heal if own else Tuning.card_path_restore_hearts * mult)
+	var heal := Tuning.card_pit_stop_hearts if pit_stop(room()) else Tuning.card_path_restore_hearts * mult   # M115
+	var gave := mini(missing, Tuning.card_fountain_heal if own else heal)
 	h.heal(float(gave))
 	if own:
 		stage.fountain_used = true
@@ -3476,6 +3520,8 @@ func next_stage() -> void:
 	key = &"none"
 	keys = 0
 	keys_dropped = 0
+	keys_from = []
+	_wires_shown = {}
 	key_spot = Vector2.ZERO
 	key_room = -1
 	trail = []
@@ -4591,6 +4637,11 @@ func _on_pickup(what: StringName, id: StringName) -> void:
 	elif what == &"gem" and id == STAGE_KEY:
 		# M85: a stage key: the HUD's count goes up (a pop); both: the armory door can open.
 		keys += 1
+		var wing := room().wing   # M115: the trace this key lights
+		if wing in ["w", "e"] and not wing in keys_from:
+			keys_from.append(wing)
+			if room_view.key_wires_on:
+				_show_wires()
 		hud.pop_key()
 		if room_view.key_sign.size() == 1:
 			room_view.key_sign[room_view.key_sign.keys()[0]] = [keys, stage.keys_needed]
