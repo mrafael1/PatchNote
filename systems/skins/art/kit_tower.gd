@@ -25,7 +25,8 @@ const WW := 64         ## a widget mount
 const WH := 44
 const BAY_W := 28
 const BAY_H := 32
-const MASCOT_AT := Vector2i(16, -10)      ## M116.1: the mascot's spot: x its centre, y 1 px above the bezel's top edge, from the room's bottom-left (art px)
+const MASCOT_X := 16                 ## M116.1: the mascot's centre, from the room's left edge (it sits on the frame's bottom edge)
+const BAND_OVER := 9                 ## M116.1: the console band's top, this far over the room's bottom edge
 
 const GUNS := {
 	"pistol": [

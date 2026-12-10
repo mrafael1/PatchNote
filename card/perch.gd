@@ -4,8 +4,8 @@ extends Node2D
 ## the player is hit, surprised then happy when a room is cleared (with one short line), thinking
 ## on the way into a room that still has enemies. Lines go round in order: no dice, nothing to replay.
 ## M116.1 (mockup v23, owner 2026-12-10 "build with default"): the mascot is SYSOP, a beige terminal
-## (KitSysop) sitting on the bezel's top edge (owner: no dock); its origin is its base's centre, 1 px
-## above that edge. Its lines type out on the
+## (KitSysop) sitting on the frame's bottom edge (owner: no dock, a bit bigger); its origin is its
+## base's centre, 1 px above that edge. Its lines type out on the
 ## console line in the bezel under the room: no bubble over the floor. While enemies live it says
 ## nothing (`fighting`): a line in the first OPEN_TIME s of a room shows, a later one waits
 ## (`waiting`, only the newest is kept) and is said when the room is clear; a "loud" room (a boss,
@@ -32,6 +32,7 @@ var away := false            ## M71b: it hopped into the room with an offer (its
 var console_w := 384         ## M116.1: the console line's width (art px), set by the game
 var band_w := 432            ## M116.1: the bezel band's width (the room's)
 var band_h := 15             ## M116.1: its height (to the frame's bottom)
+var band_y := -14            ## M116.1: its top, from the origin (the room's bottom 9 px)
 ## M113.1: the recompiles per stage and those used (M116.1: the pips on the drive; max 0: none, the
 ## tutorial).
 var recompile_max := 0:
@@ -229,10 +230,10 @@ func _draw() -> void:
 	var bw := band_w
 	var bh := band_h
 	var lw := console_w
-	draw_texture(KitArt.tex_of("sysop_band|%d|%d|%d" % [bw, bh, lw], func() -> KitBuf: return KitSysop.band(bw, bh, lw)), Vector2(-16, 1))
+	draw_texture(KitArt.tex_of("sysop_band|%d|%d|%d" % [bw, bh, lw], func() -> KitBuf: return KitSysop.band(bw, bh, lw)), Vector2(-16, band_y))
 	var calm := SaveGame.reduce_flashing()
 	var shown := spoken()
-	var lcd := Vector2(KitSysop.LCD_X, KitSysop.LCD_Y)
+	var lcd := Vector2(KitSysop.LCD_X, band_y + KitSysop.LCD_Y)
 	var typing := false
 	if shown != "" and not _pages.is_empty():
 		var page := _pages[mini(_page, _pages.size() - 1)]
@@ -265,4 +266,4 @@ func _draw() -> void:
 	draw_texture(KitArt.tex_of(key, func() -> KitBuf: return KitSysop.body(face, st, n, mx, f, calm, bob, fight)),
 			Vector2(-KitSysop.W / 2, 1 - KitSysop.H + lift))
 	if _badge_left > 0.0:
-		draw_texture(KitArt.tex_of("sysop_badge|!", func() -> KitBuf: return KitSysop.badge("!")), Vector2(7, -31 + lift))
+		draw_texture(KitArt.tex_of("sysop_badge|!", func() -> KitBuf: return KitSysop.badge("!")), Vector2(8, -KitSysop.H - 8 + lift))

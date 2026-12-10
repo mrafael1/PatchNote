@@ -191,8 +191,8 @@ func test_the_mascot_plate_reads_used_of_max() -> void:
 	# M116.1: the plate is gone; the pips on SYSOP's drive count what is left.
 	var gold := KitSysop.body("happy", "", 1, 1, 0, true, 0, false)
 	var grey := KitSysop.body("happy", "", 0, 1, 0, true, 0, false)
-	assert_eq(gold.at(14, KitSysop.H - 4), KitArt.ramp("gold")[3], "a gold pip while one is left")
-	assert_eq(grey.at(14, KitSysop.H - 4), KitArt.ramp("grey")[1], "grey once spent")
+	assert_eq(gold.at(KitSysop.PIP_X, KitSysop.PIP_Y), KitArt.ramp("gold")[3], "a gold pip while one is left")
+	assert_eq(grey.at(KitSysop.PIP_X, KitSysop.PIP_Y), KitArt.ramp("grey")[1], "grey once spent")
 	var saved := Tuning.card_recompiles
 	Tuning.card_recompiles = 2
 	game.tower.time_shift += 5000   # the eject's flight is over

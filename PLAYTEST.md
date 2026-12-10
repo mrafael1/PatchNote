@@ -1,6 +1,6 @@
 # Next playtest: M116.1, SYSOP (PLAN 2.22)
 
-- **New mascot.** The blob is gone. The AI dev is SYSOP, an old beige terminal sitting on the bottom edge of the room. Its screen shows its mood.
+- **New mascot.** The blob is gone. The AI dev is SYSOP, an old beige terminal sitting on the bottom edge of the screen, at the bottom-left. Its screen shows its mood.
 - **Console line.** Its lines now type out on a console line under the room. No speech bubble covers the floor anymore.
 - **Quiet in fights.** While enemies are alive it only talks in the first 2 seconds of a room. After that it only reacts with its face, plus a "!" when you are hit. Anything it wanted to say comes when the room is clear. Bosses and the tutorial still talk.
 - **Recompile on the mascot.** The 0/1 plate is gone. Gold pips on SYSOP's base show the recompiles you have left. Hold a chip and its slot lights up. Drag the chip over it and the screen turns amber. Drop it and the chip goes into the drive.

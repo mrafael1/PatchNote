@@ -661,10 +661,11 @@ func _build(seed_n: int, tut := false) -> void:
 	_ui.add_child(offline_veil)
 	perch = Perch.new()
 	perch.name = "Perch"
-	perch.position = Vector2(room_at + Vector2i(0, room_px.y) + KitTower.MASCOT_AT)
+	perch.position = Vector2(room_at.x + KitTower.MASCOT_X, art.y - 1)   # M116.1: on the frame's bottom edge
 	perch.band_w = room_px.x   # M116.1: the bezel band under the room and its console line
-	perch.band_h = art.y - int(perch.position.y) - 1
-	perch.console_w = room_px.x - KitTower.MASCOT_AT.x - KitSysop.LCD_X - 14
+	perch.band_y = room_at.y + room_px.y - KitTower.BAND_OVER - int(perch.position.y)
+	perch.band_h = art.y - room_at.y - room_px.y + KitTower.BAND_OVER
+	perch.console_w = room_px.x - KitTower.MASCOT_X - KitSysop.LCD_X - 14
 	_ui.add_child(perch)
 	offer_view = OfferView.new()
 	offer_view.name = "Offer"
@@ -2216,7 +2217,7 @@ func recompile_used() -> int:
 
 ## The mascot's spot for a drop (art px of the frame): its body on the ledge, a little wider.
 func perch_rect() -> Rect2:
-	return Rect2(perch.position + Vector2(-14, -28), Vector2(28, 30)) if perch != null else Rect2()   # M116.1: the terminal
+	return Rect2(perch.position + Vector2(-KitSysop.W / 2.0, 1 - KitSysop.H), Vector2(KitSysop.W, KitSysop.H)) if perch != null else Rect2()   # M116.1: the terminal
 
 
 ## Bay `bay`'s module is recompiled into new chips on the floor. False (nothing happens) when it
@@ -2237,7 +2238,7 @@ func recompile(bay: int) -> bool:
 	_recompile_stage = stage_no
 	recompiles += 1
 	_recompile_group += 1
-	tower.pull_to = perch.position + Vector2(-KitCard.CHIP.x / 2.0, -KitCard.CHIP.y / 2.0 - 3)   # M116.1: into the drive
+	tower.pull_to = perch.position + Vector2(-KitCard.CHIP.x / 2.0, -KitCard.CHIP.y / 2.0 - 4)   # M116.1: into the drive
 	card.eject(bay)   # gone for good: what it was building goes with it
 	var picks: Array[String] = []
 	for i in mini(RECOMPILE_N, cands.size()):
