@@ -531,31 +531,97 @@ static func exit_door(o: Dictionary) -> KitBuf:
 	KitArt.panel(g, 0, 0, bw, SIGN_H - 3, "plum")
 	g.rect(x + 8, SIGN_H - 3, 2, 3, k).rect(x + w - 10, SIGN_H - 3, 2, 3, k)
 	KitArt.text(g, label, (bw - KitArt.text_width(label, big)) / 2, 1 if big else 2, gd[3], big, gd[4], gd[0])
-	# The passage: dark, the floor running in at its foot.
+	# M116 (owner 2026-12-10): a teleporter booth, not a door up into another room: a dark alcove
+	# with circuit traces on its back, the floor running in at its foot (the pad stands on it: a
+	# Teleporter node, CardTerminal's), a cyan emitter under the lintel, copper posts.
+	var cu := KitArt.ramp("orange")
+	var cy := KitArt.ramp("cyan")
 	g.rect(x, y, w, h, k)
-	var fh := 16
-	g.rect(x + DOOR_POST, y + h - fh, w - DOOR_POST * 2, fh, f[0]).rect(x + DOOR_POST, y + h - 9, w - DOOR_POST * 2, 9, f[1])
+	g.rect(x + DOOR_POST, y + 6, w - DOOR_POST * 2, h - 6, KitArt.c("ink", 1))
+	for tx: int in [x + DOOR_POST + 5, x + w - DOOR_POST - 7]:
+		g.rect(tx, y + 12, 1, h - 34, KitArt.c("ink", 3)).rect(tx - 1, y + 20, 3, 3, KitArt.c("ink", 3)).put(tx, y + 21, cy[1])
+	g.rect(x + DOOR_POST + 5, y + 12, w - DOOR_POST * 2 - 11, 1, KitArt.c("ink", 3))
+	var fh := 20
+	g.rect(x + DOOR_POST, y + h - fh, w - DOOR_POST * 2, fh, f[0]).rect(x + DOOR_POST, y + h - 12, w - DOOR_POST * 2, 12, f[1])
 	g.rect(x + DOOR_POST, y + h - 4, w - DOOR_POST * 2, 4, f[2]).rect(x + DOOR_POST, y + h - 4, w - DOOR_POST * 2, 1, f[3])
-	# Mint chevrons pointing in (up), one lit at a time; red while a chip is still on the floor.
-	var ch := r if ask == 1 else m
-	for i in 3:
-		var lit := step >= 0 and (2 - i) == step
-		var col: Color = Color.WHITE if lit and ask != 1 else (ch[3] if lit or step < 0 else ch[1])
-		KitProps.chevron(g, x + w / 2, y + 14 + i * 11, 0, col, 2)
-	# The posts and the lintel, gold like the rooms' doors, a light on each post.
+	# The emitter: a row of lenses under the lintel, one lit at a time; red while a chip is on the floor.
+	var ch := r if ask == 1 else cy
+	for i in 5:
+		var lit := step < 0 or i % 3 == step
+		g.rect(x + DOOR_POST + 3 + i * 6, y + 6, 4, 3, k).rect(x + DOOR_POST + 4 + i * 6, y + 7, 2, 1, ch[4] if lit else ch[1])
+	# The posts and the lintel in copper, a light on each post.
 	for sx: int in [x, x + w - DOOR_POST]:
-		g.rect(sx, y, DOOR_POST, h, gd[1]).rect(sx, y, 1, h, gd[3]).rect(sx + DOOR_POST - 1, y, 1, h, gd[0])
-		g.rect(sx, y + h - 5, DOOR_POST, 5, gd[2]).rect(sx, y + h - 5, DOOR_POST, 1, gd[4]).rect(sx, y + h - 1, DOOR_POST, 1, gd[0])
+		g.rect(sx, y, DOOR_POST, h, cu[1]).rect(sx, y, 1, h, cu[3]).rect(sx + DOOR_POST - 1, y, 1, h, cu[0])
+		g.rect(sx, y + h - 5, DOOR_POST, 5, cu[2]).rect(sx, y + h - 5, DOOR_POST, 1, cu[4]).rect(sx, y + h - 1, DOOR_POST, 1, cu[0])
+		for ly: int in [y + 16, y + 30, y + 44]:
+			g.rect(sx + 1, ly, 3, 1, cu[0])
 		var led: Color = r[3] if ask == 1 else m[3]
 		g.rect(sx + 1, y + 22, 3, 3, k).rect(sx + 2, y + 23, 1, 1, led)
-	g.rect(x, y, w, 6, gd[2]).rect(x, y, w, 1, gd[4]).rect(x, y + 5, w, 1, gd[0])
+	g.rect(x, y, w, 6, cu[2]).rect(x, y, w, 1, cu[4]).rect(x, y + 5, w, 1, cu[0])
 	for q: int in [x + 3, x + w - 5]:
-		g.rect(q, y + 2, 2, 2, gd[3]).put(q, y + 2, gd[4])
+		g.rect(q, y + 2, 2, 2, cu[3]).put(q, y + 2, cu[4])
 	if ask >= 0:
 		brackets(g, Rect2i(x - 3, y - 2, w + 6, h + 2), r[3])
 	elif bool(o.get("near", false)):
 		brackets(g, Rect2i(x - 3, y - 2, w + 6, h + 2), Color.WHITE)
 	return g
+
+
+## M116: the armory's entry airlock, on the floor's bottom edge (the player walked up into the
+## room through it): a buffer AIRLOCK big, a gold frame round a dark threshold and two hazard-
+## striped leaves that meet in the middle. `shut` 0 (open) .. AIRLOCK_STEPS (closed: a red light,
+## the seam locked); `sealed`: never opened this visit (a teleport's arrival), its light off.
+const AIRLOCK := Vector2i(52, 16)
+const AIRLOCK_STEPS := 6
+static func airlock(shut: int, sealed := false) -> KitBuf:
+	var g := KitBuf.new(AIRLOCK.x, AIRLOCK.y)
+	var k := KitArt.ink()
+	var gd := KitArt.ramp("gold")
+	var gy := KitArt.ramp("grey")
+	var w := AIRLOCK.x
+	var h := AIRLOCK.y
+	g.rect(0, 0, w, h, k)
+	g.rect(1, 1, w - 2, 3, gd[2]).rect(1, 1, w - 2, 1, gd[4]).rect(1, 3, w - 2, 1, gd[0])
+	for sx: int in [1, w - 5]:
+		g.rect(sx, 1, 4, h - 1, gd[1]).rect(sx, 1, 1, h - 1, gd[3]).rect(sx + 3, 1, 1, h - 1, gd[0])
+	# The threshold: the corridor's dark, a strip of its floor lit from the room.
+	var ix := 5
+	var iw := w - 10
+	g.rect(ix, 4, iw, h - 4, KitArt.c("ink", 0)).rect(ix, 4, iw, 2, KitArt.c("ink", 2))
+	# The leaves, from each post toward the middle.
+	var half := iw / 2
+	var lw := half * clampi(shut, 0, AIRLOCK_STEPS) / AIRLOCK_STEPS
+	for side in 2:
+		var lx := ix if side == 0 else ix + iw - lw
+		if lw <= 0:
+			continue
+		g.rect(lx, 4, lw, h - 4, gy[1]).rect(lx, 4, lw, 1, gy[3]).rect(lx, h - 1, lw, 1, gy[0])
+		for i in range(0, lw, 6):
+			var sxx := lx + i if side == 0 else lx + lw - i - 3
+			if sxx >= lx and sxx + 3 <= lx + lw:
+				g.rect(sxx, 7, 3, h - 10, gd[2]).rect(sxx, 7, 3, 1, gd[3])
+		var edge := lx + lw - 1 if side == 0 else lx
+		g.rect(edge, 4, 1, h - 4, gy[4] if shut < AIRLOCK_STEPS else k)
+	var closed := shut >= AIRLOCK_STEPS
+	var led: Color = gy[1] if sealed else (KitArt.c("red", 3) if closed else KitArt.c("mint", 3))
+	g.rect(w / 2 - 2, 0, 4, 4, k).rect(w / 2 - 1, 1, 2, 2, led)
+	return g
+
+
+## Where the airlock stands (its top-left): the floor's bottom edge under the door entry.
+static func airlock_at(w: int, h: int) -> Vector2i:
+	return Vector2i(door_entry_at(w, h).x - AIRLOCK.x / 2, h - AIRLOCK.y)
+
+
+## M116: where the player stands when they came in by a door (the KEY STAGE's): just inside the airlock.
+static func door_entry_at(w: int, h: int) -> Vector2i:
+	return Vector2i(w / 4, h - AIRLOCK.y - 14)
+
+
+## Where the exit pad stands (its middle): on the booth's floor.
+static func pad_at(w: int) -> Vector2i:
+	var d := door_at(w)
+	return Vector2i(d.x + DOOR.x / 2, WALL_H - 9)
 
 
 ## A chip socket (44 x 44). `lit`: a drop target (mint, dashed, two arrows; `k` the blink).

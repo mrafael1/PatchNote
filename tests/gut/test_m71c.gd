@@ -426,6 +426,8 @@ func test_the_teleporter_after_the_boss_opens_the_terminal() -> void:
 	assert_false(game.terminal.is_open)
 	game.player.global_position = game.tele_spot
 	await wait_physics_frames(2)
+	assert_false(game.terminal.is_open, "M116: the player is scanned away first")
+	await wait_physics_frames(CardGame.WARP_TICKS + 1)
 	assert_true(game.terminal.is_open, "walking onto it opens the armory")
 	assert_false(is_instance_valid(game.tele_view), "gone in the armory")
 	assert_false(get_tree().paused, "M74b: the armory is a room the player walks in (was: the run waits)")

@@ -102,6 +102,11 @@ var _bg: Texture2D
 var _wall_tex: Texture2D
 var _wall_key := ""
 var _opened := 0
+var by_door := false         ## M116: the player walked in (the KEY STAGE's door): the airlock shuts behind them
+var pad: Teleporter          ## M116: the exit booth's pad while the armory is open
+const AIRLOCK_WAIT := 0.45   ## M116: seconds the airlock stays open behind the player (the wipe runs)...
+const AIRLOCK_SHUT := 0.4    ## ...then takes to shut
+const PAD_BOOT := 0.7        ## M116: seconds before the exit pad powers up
 var _in_door := false        ## M74e: the player stood in the door's passage at the last frame
 var mouse := Vector2.INF     ## the pointer, art px of the room (the game writes it; INF: none)
 var _serpent: Node2D         ## the cable serpent's layer (over the player)
@@ -142,8 +147,9 @@ func _now() -> int:
 
 
 ## Opens on the run as it is. The module in the socket and both weapons: one draw from `rng`.
-func open(p_game: CardGame, rng: RandomNumberGenerator, p_stage_no := 1) -> void:
+func open(p_game: CardGame, rng: RandomNumberGenerator, p_stage_no := 1, p_by_door := false) -> void:
 	game = p_game
+	by_door = p_by_door
 	stage_no = p_stage_no
 	_rng = rng
 	rewire = false
@@ -179,6 +185,15 @@ func open(p_game: CardGame, rng: RandomNumberGenerator, p_stage_no := 1) -> void
 	is_open = true
 	visible = true
 	_opened = Time.get_ticks_msec()
+	if is_instance_valid(pad):
+		pad.queue_free()
+	pad = Teleporter.new()
+	pad.name = "ExitPad"
+	pad.tag = ""
+	pad.warp_in = false
+	pad.powered = false
+	pad.position = Vector2(KitTerm.pad_at(size.x))
+	add_child(pad)
 	_build_walls()
 	queue_redraw()
 
@@ -191,6 +206,9 @@ func close() -> void:
 	is_open = false
 	visible = false
 	sel = -1
+	if is_instance_valid(pad):
+		pad.queue_free()
+	pad = null
 	if _walls != null:
 		_walls.queue_free()
 		_walls = null
@@ -211,7 +229,16 @@ func machine_world() -> Rect2:
 
 ## Where the player stands as the armory opens (world px).
 func entry_world() -> Vector2:
-	return Vector2(KitTerm.entry_at(size.x, size.y)) * CardGame.WORLD_PX
+	return Vector2(KitTerm.door_entry_at(size.x, size.y) if by_door else KitTerm.entry_at(size.x, size.y)) * CardGame.WORLD_PX
+
+
+## M116: how far the entry airlock has shut, 0 .. KitTerm.AIRLOCK_STEPS (shut at once under
+## reduce_flashing, and always when the player teleported in).
+func airlock_shut() -> int:
+	if not by_door or SaveGame.reduce_flashing():
+		return KitTerm.AIRLOCK_STEPS
+	var t := (_now() - _opened) / 1000.0 - AIRLOCK_WAIT
+	return clampi(int(t / AIRLOCK_SHUT * KitTerm.AIRLOCK_STEPS), 0, KitTerm.AIRLOCK_STEPS)
 
 
 ## The room's bodies: the wall of machines, the room's three open sides, the upgrade machine
@@ -849,6 +876,8 @@ func _process(_delta: float) -> void:
 		if _deploy():
 			return
 	_in_door = inside
+	if is_instance_valid(pad):
+		pad.powered = not asking() and _now() - _opened >= int(PAD_BOOT * 1000.0)
 	if not flashing.is_empty() and flash_age() >= flash_time():
 		finish_flash()
 	if not rewire and not loaded.is_empty() and is_instance_valid(game.player) and _machine_dist() > _load_reach + LEAVE:
@@ -936,6 +965,10 @@ func _draw() -> void:
 	var door := {"stage_no": stage_no, "last": stage_no >= Tuning.card_stages, "k": -1 if plain else (k >> 1) % 3,
 		"ask": (1 if plain else int(k % 4 < 2)) if asking() else -1, "near": near == "deploy" or in_door()}
 	draw_texture(KitArt.tex_of("exitdoor|" + str(door), func() -> KitBuf: return KitTerm.exit_door(door)), Vector2(KitTerm.deploy_rect(size.x).position))
+	# M116: the entry airlock on the floor's bottom edge.
+	var shut := airlock_shut()
+	var sealed := not by_door
+	draw_texture(KitArt.tex_of("airlock|%d|%d" % [shut, int(sealed)], func() -> KitBuf: return KitTerm.airlock(shut, sealed)), Vector2(KitTerm.airlock_at(size.x, size.y)))
 	# The module on sale floats over the socket's well.
 	if module_id != "" and not module_sold:
 		var id := module_id

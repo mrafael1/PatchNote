@@ -646,7 +646,7 @@ func test_the_armory_line_is_the_plain_one_before_the_other_stages() -> void:
 	await wait_seconds(2.0)
 	game.open_terminal()
 	await wait_physics_frames(2)
-	assert_eq(game.perch.line, "THE ARMORY. SHOP, THEN TAKE THE DOOR.")
+	assert_eq(game.perch.line, "THE ARMORY. SHOP, THEN TAKE THE TELEPORTER.")
 
 
 ## M111b: VSYNC.SYS is a mid-run boss (Tuning.card_stages 5; test_m111b). With the run cut at THE
