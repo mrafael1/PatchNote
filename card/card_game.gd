@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M108.3"
+const BUILD := "M108.4"
 const ART_MIN := Vector2i(534, 300)
 const ART_MAX := Vector2i(640, 360)
 const TOWER_W := 102
@@ -175,6 +175,11 @@ var hud_links: HudLinks
 var boot_fx: BootFx                    ## M92.2: the install's screen boot (owner: "install effect was perfect")
 var _hurt_frames := 0
 var _blade_frames := 0
+var blade_stop_frames := 0             ## M108.4: ...the last one's length, drawn frames (tests)
+var blade_shakes := 0                  ## M108.4: camera shakes of a slash that hit (tests)
+var _blade_shake_at := -100000         ## msec: the last one began
+var _blade_shake_dir := Vector2.ZERO
+var _blade_shake_px := 0.0
 var blade_stops := 0                   ## M108: blade hit-stops started (tests)
 ## M92.3 (owner 2026-12-07): the combos and snaps on the card that the banner has shown. One that
 ## is lost (a module out, a pair pulled apart) leaves this set, so regaining it shows it again.
@@ -405,6 +410,7 @@ func _exit_tree() -> void:
 	RunState.clear_time_factor(HITSTOP)
 	RunState.clear_time_factor(INSTALL_SLOW)
 	RunState.clear_time_factor(BLADE_STOP)
+	RunState.clear_time_factor(&"card_katana_slow")
 	RunState.world = null
 	if _made_interact and InputMap.has_action(&"interact"):
 		InputMap.erase_action(&"interact")
@@ -1068,7 +1074,7 @@ func _process(delta: float) -> void:
 	_tick_hurt_stop()
 	_tick_blade_stop()
 	camera.offset = (Vector2(0, WORLD_PX) if Time.get_ticks_msec() < _kick_until else Vector2.ZERO) \
-			+ hurt_fx.shake(Time.get_ticks_msec()) * WORLD_PX
+			+ (hurt_fx.shake(Time.get_ticks_msec()) + blade_shake(Time.get_ticks_msec())) * WORLD_PX
 
 
 ## M93: the pointer is on the left HUD (the tower: the weapon bay and the module rack), art px.
@@ -1099,12 +1105,44 @@ func map_covered() -> bool:
 ## M92: the hit-stop's frames run out, then time is given back.
 ## M108: the blade's hit-stop (a parry, ONE CUT's strike, a slash that kills): a few drawn frames
 ## of slowed time through the RunState factor. Never under reduce_flashing.
-func blade_stop() -> void:
-	if SaveGame.reduce_flashing() or Tuning.card_blade_stop_frames <= 0 or ended != &"":
+## M108.4: `frames` the stop's length (a slash that hits, one that kills); the longer one wins.
+func blade_stop(frames := Tuning.card_blade_stop_frames) -> void:
+	if SaveGame.reduce_flashing() or frames <= 0 or ended != &"":
 		return
 	blade_stops += 1
-	_blade_frames = Tuning.card_blade_stop_frames
+	blade_stop_frames = frames
+	_blade_frames = maxi(_blade_frames, frames)
 	RunState.set_time_factor(BLADE_STOP, Tuning.card_hurt_stop)
+
+
+## M108.4 (owner: "a stronger visual impact"): a slash that hit shakes the camera along the cut
+## (`px` art px, damped, Tuning.card_katana_shake_s; times the shake setting, which
+## reduce_flashing caps). No RNG.
+func blade_shake_start(dir: Vector2, px: float) -> void:
+	blade_shakes += 1
+	_blade_shake_at = Time.get_ticks_msec()
+	_blade_shake_dir = dir.normalized()
+	_blade_shake_px = px
+
+
+func blade_shake(now: int) -> Vector2:
+	var life := int(Tuning.card_katana_shake_s * 1000.0)
+	var a := now - _blade_shake_at
+	if a < 0 or a >= life or life <= 0:
+		return Vector2.ZERO
+	var amp := _blade_shake_px * (1.0 - float(a) / life) * Settings.shake_mult()
+	return (_blade_shake_dir * amp * (1.0 if (a / 35) % 2 == 0 else -0.6)).round()
+
+
+## M108.4: the blade killed something at `at`: a ring and sparks around it (nothing under reduce_flashing).
+func cut_kill_fx(at: Vector2, dir: Vector2) -> void:
+	if SaveGame.reduce_flashing() or not is_instance_valid(world):
+		return
+	KitFx.ring(world, at, 14, "bone")
+	var side := dir.orthogonal()
+	for off: Vector2 in [dir * 14.0, dir * 8.0 + side * 12.0, dir * 8.0 - side * 12.0]:
+		KitFx.play(world, "fx_spark", at + off, 16.0)
+	KitFx.play(world, "fx_glint", at + Vector2(0, -18), 12.0)
 
 
 func _tick_blade_stop() -> void:
@@ -3863,9 +3901,9 @@ func slash_fx(at: Vector2, dir: Vector2, flip: bool, hot: bool) -> void:
 	var r := roundi(Tuning.card_katana_reach / KitFx.PX)
 	var span := roundi(Tuning.card_katana_arc_deg)
 	var fx := KitFx.new()
-	for f in range(1 if SaveGame.reduce_flashing() else 0, 4):
+	for f in range(1 if SaveGame.reduce_flashing() else 0, 5):
 		fx.frames.append(KitArt.tex_of("slash|%d|%d|%d|%d" % [r, span, f, int(hot)], func() -> KitBuf: return KitMods3.slash(r, span, f, hot)))
-	fx.fps = 20.0
+	fx.fps = 16.0   # M108.4: five frames at 16: it lives a third of a second (was 0.2 s)
 	fx.position = at.round()
 	fx.rotation = dir.angle()
 	fx.scale.y = -1.0 if flip else 1.0

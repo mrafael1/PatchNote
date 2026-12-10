@@ -39,6 +39,12 @@ var shots_cut := 0           ## evolved: enemy shots cut
 var strikes := 0             ## ONE CUT: strikes landed
 var strike_dashes := 0       ## ONE CUT: dashes to an attacker's back
 var kills := 0               ## enemies the blade killed (slash, wave, strike)
+var resets := 0              ## M108.4: recoveries a dash cleared
+var kill_slows := 0          ## M108.4: kill slow-motions started
+var _slow_until := -1.0      ## real seconds the kill's slow-motion ends (-1: none)
+var _tele_used := -1         ## Teleport's blinks and Grapple's throws seen (a new one clears the recovery)
+var _hook_used := -1
+const KILL_SLOW := &"card_katana_slow"
 var held := false            ## a test or a tool holds fire; play reads the player's input
 var last_dir := Vector2.RIGHT
 var _waves: Array[Node] = []
@@ -113,6 +119,7 @@ func on_eject() -> void:
 	_waves = []
 	_strike = null
 	_strike_left = 0.0
+	_end_kill_slow()
 	if is_instance_valid(_dasher) and _dasher.dashed.is_connected(_on_dashed):
 		_dasher.dashed.disconnect(_on_dashed)
 	_dasher = null
@@ -266,11 +273,18 @@ func swing(dir: Vector2) -> int:
 			continue
 		game.cut_fx(foe.global_position)   # M108.1: a cut shows on what it hit, as a shot's spark does
 		game.cut_mark_fx(foe, dir, dir.x < 0.0)   # M108.2: the enemy jolts, a cut mark crosses it
+		var foe_at := foe.global_position
 		if _cut(foe, dmg, from, dir * Tuning.card_katana_knockback, false):
 			killed = true
+			game.cut_kill_fx(foe_at, dir)
 		hit += 1
+	if hit > 0:
+		# M108.4 (owner: "small freeze on impact"): a slash that hits freezes a few frames, one that
+		# kills a few more; the camera shakes along the cut.
+		game.blade_stop(Tuning.card_katana_kill_stop if killed else Tuning.card_katana_hit_stop)
+		game.blade_shake_start(dir, Tuning.card_katana_shake * (1.5 if killed else 1.0))
 	if killed:
-		game.blade_stop()   # a slash that kills lands with the blade's tiny hit-stop
+		_start_kill_slow()
 	_break_crates(func(at: Vector2) -> bool:
 		var to := at - from
 		return to.length() <= reach + 14.0 and (to.length() <= Tuning.TILE * 0.5 or absf(dir.angle_to(to)) <= arc / 2.0))
@@ -397,12 +411,60 @@ func _cut_shots_near(at: Vector2, reach: float) -> int:
 	return n
 
 
+# --- M108.4: the dash resets the slash, the kill's slow-motion -------------------------------------
+
+## A dash began (the classic one, a blink, a hook): the edge is ready again at once, so slash,
+## dash, slash chains (owner 2026-12-10: "dashing reset auto, so you can attack dash attack").
+func reset_edge() -> void:
+	if blade == null or blade.ready_in <= 0.0:
+		return
+	blade.ready_in = 0.0
+	resets += 1
+
+
+## A blink or a hook's throw since the last tick clears the recovery as the classic dash does.
+func _watch_moves() -> void:
+	var tele := game.card.module("teleport")
+	var t := int(tele.get(&"used")) if tele != null else -1
+	var hook := game.card.module("grapple")
+	var h := int(hook.get(&"throws")) if hook != null else -1
+	if (_tele_used >= 0 and t > _tele_used) or (_hook_used >= 0 and h > _hook_used):
+		reset_edge()
+	_tele_used = t
+	_hook_used = h
+
+
+## With Slow motion or Anticipation on the card (any state, anywhere), a slash that kills slows
+## the world (the player too: a beat, not an advantage) for Tuning.card_katana_kill_slow real
+## seconds after its hit-stop; a new kill starts it again. 0: off. It is no flash: reduce_flashing
+## keeps it.
+func kill_slow_on() -> bool:
+	return Tuning.card_katana_kill_slow > 0.0 and game.card != null \
+			and (game.card.find("slow_motion") >= 0 or game.card.find("anticipation") >= 0)
+
+
+func _start_kill_slow() -> void:
+	if not kill_slow_on():
+		return
+	kill_slows += 1
+	var stop := 0.0 if SaveGame.reduce_flashing() else Tuning.card_katana_kill_stop / 60.0
+	_slow_until = RunState.real_time() + stop + Tuning.card_katana_kill_slow
+	RunState.set_time_factor(KILL_SLOW, Tuning.card_katana_kill_slow_factor)
+
+
+func _end_kill_slow() -> void:
+	if _slow_until >= 0.0:
+		_slow_until = -1.0
+		RunState.clear_time_factor(KILL_SLOW)
+
+
 # --- 1.0: the long dash ---------------------------------------------------------------------------
 
 ## The classic dash just began (Dasher.dashed): at 1.0 it goes on Tuning.card_katana_dash_far times
 ## as long at the same speed (so as far), nothing hurts for as long, and it cools
 ## card_katana_dash_cool times as long. Not while a Move module owns the dash key.
 func _on_dashed() -> void:
+	reset_edge()
 	if blade == null or not _live() or state < ONE or game.card.dash_owner() != null or not is_instance_valid(game.player):
 		return
 	var body := game.player
@@ -463,8 +525,11 @@ func refresh_dash() -> void:
 
 func tick(delta: float) -> void:
 	_tick_shoves(delta)
+	if _slow_until >= 0.0 and RunState.real_time() >= _slow_until:
+		_end_kill_slow()
 	if blade == null or not is_instance_valid(game.player):
 		return
+	_watch_moves()
 	# ONE CUT: the dash to the attacker's back ends, the strike lands.
 	if _strike_left > 0.0:
 		_strike_left -= delta

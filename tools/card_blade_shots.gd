@@ -128,7 +128,8 @@ func _run() -> void:
 		await _wait(4)
 		await _shot("1_tower_%s_live" % STATES[s], true)
 
-	# 2. The blade at the hip (facing right, then left), the slash with its lunge, the way back.
+	# 2. The blade on the back (M108.4: facing right, left, aiming up and down), the slash drawn from
+	# it with its lunge, the hit's frame, the way back, a kill.
 	await _boot()
 	_game.card.slot_in("katana", 0, 0)
 	await _settle()
@@ -139,15 +140,27 @@ func _run() -> void:
 	await _aim(Vector2(-200, -40))
 	await _wait(20)
 	await _shot("2_rest_left")
+	await _aim(Vector2(200, 0))
+	await _wait(4)
+	await _aim(Vector2(60, -200))
+	await _wait(20)
+	await _shot("2_rest_up")
+	await _aim(Vector2(60, 200))
+	await _wait(20)
+	await _shot("2_rest_down")
 	await _foe("beetle", Vector2(120, -30))
 	await _foe("trojan", Vector2(110, 58))
 	await _aim(Vector2(200, 0))
 	k2.call(&"swing", Vector2.RIGHT)
+	await _wait(1)   # the hit's frame: the freeze holds it
+	await _shot("2_slash_hit")
 	await _wait(3)   # mid-lunge, the blade across the front
 	await _shot("2_slash_mid")
 	await _wait(3)
 	await _shot("2_slash_end")
-	await _wait(12)
+	await _wait(10)   # the beetle died of it: the kill's ring and sparks
+	await _shot("2_kill")
+	await _wait(4)
 	await _shot("2_slash_back")
 	await _aim(Vector2(-200, 0))
 	await _foe("trojan", Vector2(-110, 0))
@@ -179,6 +192,25 @@ func _run() -> void:
 	await _shot("3_long_dash")
 	await _wait(20)
 	await _shot("3_long_dash_after", true)
+
+	# 3b. M108.4: slash, dash, slash: the dash gives the slash back (the card's edge bar full again).
+	await _boot()
+	_game.card.slot_in("katana", 0, 0)
+	await _settle()
+	var k3b: RefCounted = _game.card.module("katana")
+	var dasher3b: Node = load("res://core/component.gd").find(_game.player, load("res://components/dasher.gd"))
+	await _foe("trojan", Vector2(250, 0))
+	await _aim(Vector2(300, 0))
+	k3b.call(&"swing", Vector2.RIGHT)
+	await _wait(8)
+	await _shot("3b_slash_recovering", true)
+	dasher3b.call(&"try_dash", Vector2.RIGHT)
+	await _wait(4)
+	await _shot("3b_dash_edge_ready", true)
+	await _wait(8)
+	k3b.call(&"swing", Vector2.RIGHT)
+	await _wait(3)
+	await _shot("3b_second_slash")
 
 	# 4. The sword wave (overclocked).
 	await _boot()

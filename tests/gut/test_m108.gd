@@ -220,7 +220,7 @@ func test_one_strong_slash_cuts_a_wide_cone() -> void:
 	var back := await _foe(Vector2(-60, 0))
 	var far := await _foe(Vector2(Tuning.card_katana_reach + Tuning.card_katana_lunge + 80.0, 0))
 	var base := float(game.loadout().current().value(&"damage"))
-	assert_almost_eq(base, 6.0, 0.01, "the strong slash's damage at rank 1")
+	assert_almost_eq(base, 8.0, 0.01, "the strong slash's damage at rank 1 (M108.4: 6 to 8)")
 	assert_eq(m.call(&"swing", Vector2.RIGHT), 2, "the front and the side, in one slash")
 	assert_almost_eq(_hp(front), Tuning.tank_hp - base, 0.01)
 	assert_almost_eq(_hp(side), Tuning.tank_hp - base, 0.01)
@@ -228,7 +228,7 @@ func test_one_strong_slash_cuts_a_wide_cone() -> void:
 	assert_almost_eq(_hp(far), Tuning.tank_hp, 0.01, "never past the lunge and the reach")
 	game.loadout().current().ready_in = 0.0
 	m.call(&"swing", Vector2.RIGHT)
-	assert_almost_eq(_hp(front), Tuning.tank_hp - base * 2.0, 0.01, "every slash is the same: no string, no finisher")
+	assert_almost_eq(_hp(side), maxf(0.0, Tuning.tank_hp - base * 2.0), 0.01, "every slash is the same: no string, no finisher")
 	assert_eq(_player_shots().size(), 0, "the prototype throws no wave")
 
 
@@ -277,7 +277,7 @@ func test_the_lunge_stops_short_of_an_enemy_and_at_a_wall() -> void:
 func test_the_edge_recovers_before_the_next_slash() -> void:
 	await _boot()
 	var m := _slot("katana", 0)
-	assert_almost_eq(float(m.call(&"swing_s")), 0.5, 0.001)
+	assert_almost_eq(float(m.call(&"swing_s")), 0.65, 0.001, "M108.4: 0.5 to 0.65 s")
 	assert_eq(game.tower.card(0)["blade"], 8, "the tray: the edge ready")
 	assert_almost_eq(float(m.widget_state()["edge"]), 1.0, 0.001)
 	m.set(&"held", true)
@@ -288,7 +288,7 @@ func test_the_edge_recovers_before_the_next_slash() -> void:
 	assert_almost_eq(float(m.widget_state()["edge"]), 0.0, 0.001)
 	m.call(&"blade_tick", DT)
 	assert_eq(int(m.get(&"swings")), 1, "holding fire does not slash while the edge recovers")
-	game.loadout().current().ready_in = 0.25
+	game.loadout().current().ready_in = 0.325
 	assert_eq(game.tower.card(0)["blade"], 4, "half recovered")
 	game.loadout().current().ready_in = 0.0
 	m.call(&"blade_tick", DT)
@@ -399,17 +399,86 @@ func test_1_0_a_blade_kill_refreshes_the_dash() -> void:
 	assert_almost_eq(float(tele.get(&"cooldown")), 0.0, 0.001)
 
 
-## M108.3: a slash that kills takes the blade's tiny hit-stop; one that does not, none.
-func test_a_killing_slash_takes_the_hit_stop() -> void:
+## M108.4 (owner 2026-12-10: "small freeze on impact"): a slash that hits freezes
+## Tuning.card_katana_hit_stop frames and shakes the camera, one that kills card_katana_kill_stop;
+## a slash through the air does neither. Fails on M108.3 (a stop of 3 frames on a kill only).
+func test_a_slash_that_hits_freezes_and_a_kill_freezes_longer() -> void:
 	await _boot()
 	var m := _slot("katana", 0)
-	var foe := await _foe(Vector2(60, 0))
 	m.call(&"swing", Vector2.RIGHT)
-	assert_eq(game.blade_stops, 0)
-	_weaken(foe)
+	assert_eq(game.blade_stops, 0, "nothing hit: no stop")
+	assert_eq(game.blade_shakes, 0)
+	var foe := await _foe(Vector2(60, 0))
 	game.loadout().current().ready_in = 0.0
 	m.call(&"swing", Vector2.RIGHT)
 	assert_eq(game.blade_stops, 1)
+	assert_eq(game.blade_stop_frames, Tuning.card_katana_hit_stop)
+	assert_eq(game.blade_shakes, 1, "the camera shakes on a hit")
+	assert_true(RunState.has_time_factor(CardGame.BLADE_STOP))
+	_weaken(foe)
+	game.loadout().current().ready_in = 0.0
+	m.call(&"swing", Vector2.RIGHT)
+	assert_eq(game.blade_stops, 2)
+	assert_eq(game.blade_stop_frames, Tuning.card_katana_kill_stop)
+	assert_gt(Tuning.card_katana_kill_stop, Tuning.card_katana_hit_stop)
+
+
+## M108.4 (owner: "dashing reset auto, so you can attack dash attack"): a dash clears the edge's
+## recovery at once (the blink too). Fails on M108.3 (the recovery ran on through a dash).
+func test_a_dash_clears_the_slash_s_recovery() -> void:
+	await _boot()
+	var m := _slot("katana", 0)
+	var dasher := Component.find(game.player, Dasher) as Dasher
+	m.call(&"swing", Vector2.RIGHT)
+	assert_gt(game.loadout().current().ready_in, 0.5)
+	assert_eq(game.tower.card(0)["blade"], 0)
+	assert_true(dasher.try_dash(Vector2.RIGHT))
+	assert_eq(game.loadout().current().ready_in, 0.0, "the dash gives the slash back")
+	assert_eq(int(m.get(&"resets")), 1)
+	assert_eq(game.tower.card(0)["blade"], 8, "the card's edge bar snaps to ready")
+	await wait_physics_frames(20)
+	# Teleport owns the dash key: its blink clears it too.
+	var tele := _slot("teleport", 1)
+	m.call(&"tick", DT)
+	game.loadout().current().ready_in = 0.4
+	tele.set(&"used", int(tele.get(&"used")) + 1)
+	m.call(&"tick", DT)
+	assert_eq(game.loadout().current().ready_in, 0.0)
+
+
+## M108.4 (owner: "maybe combined with anticipation or slow motion it could create slow motion
+## when slashing kills an enemy"): only with one of them on the card, only on a kill, off at 0, and
+## it ends by itself. Fails on M108.3 (no such slow-motion).
+func test_a_killing_slash_slows_time_with_slow_motion_or_anticipation_only() -> void:
+	await _boot()
+	var m := _slot("katana", 0)
+	var foe := await _foe(Vector2(60, 0))
+	_weaken(foe)
+	m.call(&"swing", Vector2.RIGHT)
+	assert_eq(int(m.get(&"kill_slows")), 0, "the Katana alone: no slow-motion")
+	assert_false(RunState.has_time_factor(&"card_katana_slow"))
+	_slot("anticipation", 1)
+	foe = await _foe(Vector2(60, 0))
+	game.loadout().current().ready_in = 0.0
+	m.call(&"swing", Vector2.RIGHT)
+	assert_eq(int(m.get(&"kill_slows")), 0, "a slash that does not kill: none")
+	_weaken(foe)
+	game.loadout().current().ready_in = 0.0
+	m.call(&"swing", Vector2.RIGHT)
+	assert_eq(int(m.get(&"kill_slows")), 1)
+	assert_true(RunState.has_time_factor(&"card_katana_slow"))
+	m.set(&"_slow_until", RunState.real_time() - 0.01)
+	m.call(&"tick", DT)
+	assert_false(RunState.has_time_factor(&"card_katana_slow"), "it ends by itself")
+	var keep := Tuning.card_katana_kill_slow
+	Tuning.card_katana_kill_slow = 0.0
+	foe = await _foe(Vector2(60, 0))
+	_weaken(foe)
+	game.loadout().current().ready_in = 0.0
+	m.call(&"swing", Vector2.RIGHT)
+	Tuning.card_katana_kill_slow = keep
+	assert_eq(int(m.get(&"kill_slows")), 1, "0 switches it off")
+	assert_false(RunState.has_time_factor(&"card_katana_slow"))
 
 
 func test_overclocked_each_swing_throws_a_wave_that_the_slot_s_mods_ride() -> void:
@@ -461,7 +530,7 @@ func test_fusion_refuses_the_blade_and_evolve_counts_it_as_a_gun() -> void:
 	assert_null(CardGuns.infusable(lo))
 	var blade := lo.current()
 	assert_true(CardGuns.evolve(blade), "Evolve evolves it like a gun")
-	assert_almost_eq(float(blade.value(&"damage")), 6.0 * Tuning.card_evo_damage, 0.01)
+	assert_almost_eq(float(blade.value(&"damage")), 8.0 * Tuning.card_evo_damage, 0.01)
 
 
 func test_a_gun_from_the_floor_never_takes_the_blade_s_slot() -> void:
@@ -792,33 +861,41 @@ func test_the_blade_and_the_parry_draw_no_stream() -> void:
 	assert_eq(after, before, "no draw on any RunState stream")
 
 
-## M108.1 (owner: "I don't see any katana movement when attacking, only effect") and M108.3 (owner:
-## "katana should be held like a katana & not a sword"): at rest the blade is carried at the hip,
-## trailing behind the player, away from the aim; a slash is a draw-cut from there across the cone
-## to past the aim, then back to the hip. Fails on M108.2 (the blade pointed along the aim).
-func test_the_blade_rests_at_the_hip_and_draws_through_the_cut() -> void:
+## M108.4 (owner 2026-12-10: "katana should rest behind the player"): at rest the blade lies
+## across the back, drawn behind the body, and ignores the aim (only the facing mirrors it); a
+## slash is drawn from over the shoulder, across the cone to past the aim, then back onto the back.
+## Fails on M108.3 (the blade hung from the hip, drawn in front when it pointed down).
+func test_the_blade_rests_on_the_back_and_is_drawn_from_it() -> void:
 	var kit := KitActor.new()
 	kit.gun = "katana"
 	kit.aim = Vector2.RIGHT
 	var rest := kit.hold_dir()
-	assert_lt(rest.dot(Vector2.RIGHT), -0.5, "at rest the blade points away from the aim, behind the player")
-	assert_gt(rest.y, 0.2, "and down from the hip")
+	assert_true(kit.gun_behind(), "at rest it is drawn behind the body")
+	assert_gt(rest.x, 0.3, "the blade runs down across the back toward the facing side")
+	assert_gt(rest.y, 0.5)
+	assert_lt(kit.rest_grip().x, 0.0, "its handle over the shoulder away from the facing")
+	assert_lt(kit.rest_grip().y, 0.0)
+	for aim: Vector2 in [Vector2(0.2, -1.0).normalized(), Vector2(0.2, 1.0).normalized(), Vector2(1.0, 0.6).normalized()]:
+		kit.aim = aim
+		assert_almost_eq(kit.hold_dir().angle(), rest.angle(), 0.001, "it never follows the cursor")
+		assert_true(kit.gun_behind())
 	kit.aim = Vector2.LEFT
-	assert_gt(kit.hold_dir().dot(Vector2.RIGHT), 0.5, "mirrored when the player faces left")
-	assert_gt(kit.hold_dir().y, 0.2)
-	kit.aim = Vector2(0.2, -1.0).normalized()
-	assert_lt(kit.hold_dir().x, -0.5, "aiming up: still at the hip, not over the head")
+	assert_lt(kit.hold_dir().x, -0.3, "mirrored when the player faces left")
+	assert_gt(kit.rest_grip().x, 0.0)
 	kit.aim = Vector2.RIGHT
 	kit.swing(Vector2.RIGHT, 150.0, false)
-	assert_almost_eq(kit.hold_dir().angle(), rest.angle(), 0.05, "the cut starts from the hip")
+	var from := kit.hold_dir()
+	assert_lt(from.x, 0.0, "the cut starts over the shoulder behind")
+	assert_lt(from.y, 0.0)
 	kit._swing_t = KitActor.SWING_TIME * 0.5
 	assert_gt(kit.hold_dir().dot(Vector2.RIGHT), 0.0, "half-way it is already across the front")
+	assert_false(kit.gun_behind(), "and in front of the body")
 	kit._swing_t = KitActor.SWING_TIME - 0.001
 	var end := kit.hold_dir().angle()
-	assert_lt(end, deg_to_rad(-70.0), "it ends past the cone's far edge, above the aim")
-	assert_gt(end, deg_to_rad(-110.0))
+	assert_gt(end, deg_to_rad(70.0), "it ends past the cone's far edge, under the aim")
+	assert_lt(end, deg_to_rad(110.0))
 	kit._swing_t = 1.0
-	assert_almost_eq(kit.hold_dir().angle(), rest.angle(), 0.001, "then back to the hip")
+	assert_almost_eq(kit.hold_dir().angle(), rest.angle(), 0.001, "then back onto the back")
 	# A gun is still aimed.
 	kit.gun = "pistol"
 	assert_eq(kit.hold_dir(), Vector2.RIGHT)
@@ -868,5 +945,6 @@ func test_a_cut_enemy_slides_back_and_jolts() -> void:
 
 
 func test_the_blade_is_longer_than_a_gun_and_reaches_past_two_tiles() -> void:
-	assert_gt(KitGuns.reach("katana"), KitGuns.reach("shotgun"), "the blade outreaches the longest plain gun")
+	assert_gt(KitGuns.reach("katana"), KitGuns.reach("pistol"), "the blade outreaches a pistol")
+	assert_lt(KitGuns.reach("katana"), 21, "M108.4: a fifth shorter than M108.3's (24)")
 	assert_gt(Tuning.card_katana_reach, 2.0 * Tuning.TILE)

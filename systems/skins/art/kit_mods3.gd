@@ -221,7 +221,7 @@ static func slash(r: int, span: int, f: int, hot: bool) -> KitBuf:
 	var c := r + 1.0
 	var half := deg_to_rad(span) / 2.0
 	var ramp := KitArt.ramp("cyan" if hot else "bone")
-	var thick: float = [5.0, 6.0, 3.0, 2.0][f]
+	var thick: float = [7.0, 9.0, 7.0, 4.0, 2.0][f]   # M108.4: thicker, five frames (it lives longer)
 	for j in b.h:
 		for i in b.w:
 			var v := Vector2(i + 0.5 - c, j + 0.5 - c)
@@ -231,15 +231,18 @@ static func slash(r: int, span: int, f: int, hot: bool) -> KitBuf:
 			var u := a / half   # -1 (the top edge) .. 1
 			if f == 0 and u > 0.25:
 				continue
-			if f == 3 and (u < -0.1 or (i + j) % 2 == 0):
+			if f == 3 and u < -0.55:
+				continue
+			if f == 4 and (u < -0.1 or (i + j) % 2 == 0):
 				continue
 			var th := 1.0 + (thick - 1.0) * cos(u * PI / 2.0)
 			var d := v.length()
 			if d > r or d < r - th:
 				continue
-			var edge := d > r - 1.5
-			var col: Color = Color.WHITE if (f <= 1 and edge) or f == 0 else ramp[4 if edge else 3]
-			if f >= 2:
+			var edge := d > r - 2.5
+			var lead := u > 0.55 and f <= 2   # the bright leading end of the cut
+			var col: Color = Color.WHITE if (f <= 1 and edge) or f == 0 or lead else ramp[4 if edge else 3]
+			if f >= 3:
 				col = ramp[3 if edge else 2]
 			b.put(i, j, col)
 	return b
@@ -296,16 +299,18 @@ static func strike_line(n: int, f: int) -> KitBuf:
 ## M108.2: the mark a cut leaves across an enemy for a moment: a thin line along x, 25 art px,
 ## tapered; f 0 white and full, 1 bone, 2 shorter, 3 broken.
 static func cut_mark(f: int) -> KitBuf:
-	var b := KitBuf.new(27, 5)
+	var b := KitBuf.new(37, 7)   # M108.4: larger (35 art px), three px thick at its middle
 	var ramp := KitArt.ramp("bone")
-	var half: int = [12, 12, 9, 7][f]
+	var half: int = [17, 17, 13, 9][f]
 	for i in range(-half, half + 1):
 		if f == 3 and i % 2 == 0:
 			continue
 		var col: Color = Color.WHITE if f == 0 else ramp[4 if f == 1 else 3]
-		b.put(13 + i, 2, col)
+		b.put(18 + i, 3, col)
 		if f <= 1 and absi(i) < half - 4:
-			b.put(13 + i, 1 if i < 0 else 3, col)
+			b.put(18 + i, 2 if i < 0 else 4, col)
+		if f <= 1 and absi(i) < half - 10:
+			b.put(18 + i, 4 if i < 0 else 2, col)
 	return b.outlined(KitArt.ink()) if f <= 1 else b
 
 

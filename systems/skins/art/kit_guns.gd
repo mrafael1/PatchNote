@@ -103,10 +103,10 @@ const HELD := {
 	# a thin single-edged blade, its bright edge under a darker back, the far half one pixel up (the
 	# curve). The weapon card shows a shorter one (CARD_ROWS).
 	"katana": {"rows": [
-		".......b.........ddddd.",
-		"aAaAaAabdddddddddWWWWWW",
-		"aaaaaaabWWWWWWWWW......",
-		".......b..............."], "grip": Vector2i(4, 1), "tip": Vector2i(23, 1), "a": "red", "b": "gold"},
+		".....b.......dddd.",
+		"aAaAabdddddddWWWWW",
+		"aaaaabWWWWWWW.....",
+		".....b............"], "grip": Vector2i(3, 1), "tip": Vector2i(18, 1), "a": "red", "b": "gold"},   # M108.4: a fifth shorter (owner: "a bit too big")
 	"other": {"rows": [
 		"..WWWWWWWWW",
 		"WWWwwwwwwwW",
