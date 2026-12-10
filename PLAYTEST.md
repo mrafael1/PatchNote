@@ -1,4 +1,13 @@
-# Next playtest: M115, Stage 1 is THE BOOT SECTOR (PLAN 2.20)
+# Next playtest: M116, the polish pass (PLAN 2.21)
+
+- **Transitions.** Room doors keep the smooth fade. Arriving in the armory or a new stage opens top to bottom in raster bars with a scanline, tinted per stage.
+- **Teleporter pad.** The boss room's teleporter is a copper pad with cyan rings, rising pixels and a light column. Its tag now says ARMORY.
+- **Teleport animation.** Step on the pad: you hold still for a third of a second while a scan line erases you, then you are scanned back in on the other side. Same when a stage starts.
+- **Armory entry (stage 1).** You come in at the bottom of the room, and the airlock shuts behind you.
+- **Armory exit.** The door at the top is now a teleporter booth with a pad. Walk in: scan, next stage. The pad is dark for a moment when you arrive, and while a chip is still on the floor.
+
+One-liners (PLAN 3, M116): The booth in every armory or only stage 1's? Is the 0.35 s hold right? Airlock at the bottom, or on a side wall?
+# Earlier: M115, Stage 1 is THE BOOT SECTOR (PLAN 2.20)
 
 - **New look.** Stage 1 is a BIOS screen: blue floor, grey walls, a POST line and SAFE MODE on the floor. Stage 2 onwards looks as before.
 - **Key traces.** Two traces run from the side doors to the armory door: west mint, east orange. Take an epic's key and, back in the start room, its trace lights up all the way to the door.

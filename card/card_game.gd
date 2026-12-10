@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M115"
+const BUILD := "M116"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -139,7 +139,11 @@ var k := 1                             ## screen px per art px
 var art := ART_MIN                     ## the art frame this run was built for
 var room_at := Vector2i(102, 6)        ## the room's top-left on the art frame
 var _ui: Node2D
-var _veil: ColorRect
+var _veil: RoomWipe
+## M116: the player is teleporting out: {"left": physics ticks, "then": Callable}. Nothing else ticks.
+var _warp := {}
+const WARP_TICKS := 21               ## M116: TeleportFx.TIME at 60 ticks a second
+const STAGE_WIPE := 0.5              ## M116: seconds the wipe takes on a stage's or the armory's arrival
 var _end: Node2D
 var _bars: Node2D
 var _spawned_frame := -1
@@ -635,11 +639,9 @@ func _build(seed_n: int, tut := false) -> void:
 	hud.stage = stage
 	_ui.add_child(hud)
 	hud.z_index = 3   # M71c.2: above the slow wash (the hearts keep their colour)
-	_veil = ColorRect.new()
-	_veil.color = KitArt.alpha(KitArt.c("ink", 0), 0.0)
+	_veil = RoomWipe.new()   # M116: the raster wipe (was a black ColorRect that faded). Left unnamed, as the ColorRect was: a name here shifts the auto-named nodes the card hash reads
 	_veil.position = Vector2(room_at)
 	_veil.size = Vector2(room_px)
-	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(_veil)
 	tower = Tower.new()
 	tower.name = "Tower"
@@ -1036,6 +1038,9 @@ func enemies_left() -> int:
 func _physics_process(delta: float) -> void:
 	if stage == null or ended != &"" or get_tree().paused:
 		return
+	if not _warp.is_empty():
+		_warp_tick()
+		return
 	if terminal.is_open:
 		# M74b: the armory: no enemies, no doors; E buys, the card stays live. M84: a test range:
 		# the player shoots and swaps guns here, and no round is spent (Weapon.card_free).
@@ -1128,15 +1133,14 @@ func _physics_process(delta: float) -> void:
 		if path != null and bool(path.call(&"deals", r.doors[side])):
 			open_route(r.doors[side], side)
 			return
-		_veil.color.a = 1.0
-		_swap_left = Tuning.card_door_swap
+		_wipe(Tuning.card_door_swap)
 		enter_room(r.doors[side], Stage.OPPOSITE[side])
 
 
 func _process(delta: float) -> void:
 	if _swap_left > 0.0:
 		_swap_left = maxf(0.0, _swap_left - delta)
-		_veil.color.a = _swap_left / maxf(Tuning.card_door_swap, 0.001)
+	_veil.tick(delta)
 	hud.bits = bits
 	hud.key = key == &"held"
 	perch.recompile_max = 0 if tutorial != null else Tuning.card_recompiles   # M113.1: the plate
@@ -1633,8 +1637,7 @@ func route_go(i: int, now := false) -> void:
 	_route_frame = Engine.get_physics_frames()
 	if path != null and i >= 0 and i < hand.size():
 		path.call(&"deal", _route_to, hand[i])
-	_veil.color.a = 1.0
-	_swap_left = Tuning.card_door_swap
+	_wipe(Tuning.card_door_swap)
 	enter_room(_route_to, Stage.OPPOSITE[_route_side])
 
 
@@ -3480,9 +3483,15 @@ func open_terminal() -> void:
 	hud.visible = false
 	if gun_fx != null:
 		gun_fx.clear()
-	terminal.open(self, RunState.pick_rng, stage_no)
+	# M116: the KEY STAGE's armory is behind a door (an airlock shuts behind the player); a boss
+	# room's teleporter sets them down in the middle of the floor.
+	var walked := stage != null and stage.keys_needed > 0
+	terminal.open(self, RunState.pick_rng, stage_no, walked)
 	player.global_position = terminal.entry_world()
 	player.velocity = Vector2.ZERO
+	_wipe(STAGE_WIPE, true)
+	if not walked:
+		_warp_in(STAGE_WIPE * 0.6)
 	free_ammo(true)
 	_place_dummy()
 	_show_drops()
@@ -3490,10 +3499,21 @@ func open_terminal() -> void:
 		floor_guns.show_room()   # M77c: the room's guns go; the armory's (bought) show
 	# M110b (v21 stages_design.md 1): what the mascot says in the armory before a stage past THE KERNEL.
 	var deeper: String = ARMORY_LINES.get(stage_no + 1, "")
-	perch.say(deeper if deeper != "" else "THE ARMORY. SHOP, THEN TAKE THE DOOR.", KitArt.BLOB_SURPRISED if deeper != "" else -1)
+	perch.say(deeper if deeper != "" else "THE ARMORY. SHOP, THEN TAKE THE TELEPORTER.", KitArt.BLOB_SURPRISED if deeper != "" else -1)
 
 
+## M116: the armory's exit is a teleporter booth: standing in it, the player is scanned away first
+## (WARP_TICKS); a click on it from across the room goes at once, as before.
 func _on_deployed() -> void:
+	if not _warp.is_empty():
+		return
+	if terminal.in_door() and is_instance_valid(player):
+		_warp_out(_leave_armory)
+		return
+	_leave_armory()
+
+
+func _leave_armory() -> void:
 	terminal.close()
 	hud.visible = true
 	free_ammo(false)
@@ -3508,6 +3528,8 @@ func _on_deployed() -> void:
 		_finish(&"clean")
 	else:
 		next_stage()
+		_wipe(STAGE_WIPE, true)   # M116: out of the armory only (a dev boot into a stage stays a cut)
+		_warp_in(STAGE_WIPE * 0.6)
 
 
 ## M73: the next stage (a plain copy of the first for now: same generator, drawn on from
@@ -3560,6 +3582,57 @@ func next_stage() -> void:
 	prewarm()
 	enter_room(current, "")
 	perch.say("STAGE %d. STAY SHARP." % shown_stage(stage_no))
+
+
+# --- M116: the wipe and the teleport ------------------------------------------------------------
+
+## The room view goes dark now and the raster wipe clears it over `seconds` (real time).
+func _wipe(seconds: float, raster := false) -> void:
+	_swap_left = seconds
+	_veil.cover(seconds, stage.biome if stage != null else "", raster)
+
+
+func _player_kit() -> KitActor:
+	return player.get_node_or_null(^"Kit") as KitActor if is_instance_valid(player) else null
+
+
+## The player is scanned away where they stand (they hold still, nothing else ticks), then `then`
+## runs: the swap. No draw on any stream.
+func _warp_out(then: Callable) -> void:
+	if not _warp.is_empty():
+		return
+	_warp = {"left": WARP_TICKS, "then": then, "at": player.global_position}
+	player.velocity = Vector2.ZERO
+	TeleportFx.play(world, player.global_position, _player_kit(), true)
+	if sound != null:
+		sound.play(&"tele_out", 0.0)
+
+
+func _warp_tick() -> void:
+	if is_instance_valid(player):
+		player.velocity = Vector2.ZERO
+		player.global_position = _warp["at"]
+	_warp["left"] = int(_warp["left"]) - 1
+	if int(_warp["left"]) > 0:
+		return
+	var then: Callable = _warp["then"]
+	_warp = {}
+	var kit := _player_kit()
+	if kit != null:
+		kit.material = null   # the swap shows the player again unless an arrival scans them in
+	then.call()
+
+
+## The player is scanned in where they stand, `delay` seconds from now (the wipe first).
+func _warp_in(delay := 0.0) -> void:
+	if not is_instance_valid(player) or not is_instance_valid(world):
+		return
+	for c in world.get_children():
+		if c is TeleportFx:
+			c.queue_free()
+	TeleportFx.play(world, player.global_position, _player_kit(), false, delay)
+	if sound != null:
+		sound.play(&"tele_in", 0.0)
 
 
 # --- M74: states, luck, levels, bullet-mod cards ------------------------------------------------
@@ -3855,10 +3928,15 @@ func _tele_tick() -> void:
 	if not is_instance_valid(tele_view):
 		tele_view = Teleporter.new()
 		tele_view.name = "Teleporter"
-		tele_view.position = Vector2(room_at) + (tele_spot / WORLD_PX).round()
-		_ui.add_child(tele_view)
+		tele_view.tag = "ARMORY"
+		# M116: in the world, under the player (on the art layer it drew over them and their scan).
+		tele_view.position = (tele_spot / WORLD_PX).round() * WORLD_PX
+		tele_view.scale = Vector2(WORLD_PX, WORLD_PX)
+		tele_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		world.add_child(tele_view)
+		tele_view.z_index = -1
 	if is_instance_valid(player) and player.global_position.distance_to(tele_spot) <= Tuning.card_core_reach:
-		open_terminal()
+		_warp_out(open_terminal)   # M116: scanned away first
 
 
 ## M89.1: the mascot's upgrade: the boss's core, dropped where its offer would stand, with its
