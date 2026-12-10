@@ -324,7 +324,17 @@ func card(i: int) -> Dictionary:
 	return {"id": String(w.def.id), "active": i == loadout.active, "rank": w.rank, "pips": pips,
 		"open": maxi(open, w.rank), "maxed": w.rank >= cap, "six": CardRankSix.has(w),
 		"rounds": w.mag_left if w.has_magazine() else 0, "max_rounds": w.magazine(), "mods": mods, "endless": w.card_endless,
-		"look": CardGuns.look_of(w), "rarity": CardGuns.tier(String(w.def.id)), "evo": CardGuns.evolved(w)}   # M77
+		"look": CardGuns.look_of(w), "rarity": CardGuns.tier(String(w.def.id)), "evo": CardGuns.evolved(w),   # M77
+		"blade": _blade_step(w)}   # M108: the Katana's blade: its edge's cells lit (-1: a gun)
+
+
+## M108 / M108.3: how far the Katana's edge has recovered (0..8 cells; 8: a slash is ready) when `w`
+## is its blade; -1 for a gun.
+func _blade_step(w: Weapon) -> int:
+	if not CardGuns.is_blade(w):
+		return -1
+	var at := game_card.find("katana") if game_card != null else -1
+	return floori(float(game_card.at(at).call(&"edge")) * 8.0) if at >= 0 else 8
 
 
 ## The module id whose widget bay `i` shows now ("" none).
@@ -571,7 +581,12 @@ func _draw_weapons(t: float) -> void:
 						face + mod_tile_at(j))
 			# M90: Quick-draw charges nothing any more (a switch boosts at once): the M75 ring on the
 			# holstered gun's card is gone.
-			if bool(c.get("endless", false)):
+			var blade_step := int(c.get("blade", -1))
+			if blade_step >= 0:
+				# M108: the blade has no rounds: its tray shows the edge recovering.
+				draw_texture(KitArt.tex_of("blade_tray|%d" % blade_step, func() -> KitBuf: return KitMods3.blade_tray(blade_step)), face + Vector2(4, KitTower.CARD_H - 12),
+						Color.WHITE if active else Color(1, 1, 1, 0.7))
+			elif bool(c.get("endless", false)):
 				# M74 (Infinite ammo): the tray shows the infinity mark, not a count.
 				draw_texture(KitArt.tex_of("endless_tray", func() -> KitBuf: return KitCard.endless_tray()), face + Vector2(4, KitTower.CARD_H - 12),
 						Color.WHITE if active else Color(1, 1, 1, 0.7))

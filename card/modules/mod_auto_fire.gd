@@ -69,7 +69,7 @@ func _fire_other(lo: Loadout) -> void:
 		return
 	var o := lo.slots[(lo.active + 1) % lo.slots.size()]
 	var s := lo.shooter()
-	if o == null or s == null or o.reloading():
+	if o == null or s == null or o.reloading() or CardGuns.is_blade(o):   # M108: the blade never fires
 		return
 	var fired := s.fire(o, aim, true, 1.0, 0.0, &"", HotReload.shot_params(o))
 	if fired.is_empty():

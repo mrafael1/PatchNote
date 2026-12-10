@@ -392,7 +392,7 @@ func load_gun(slot: int) -> bool:
 	var lo := game.loadout()
 	if not is_instance_valid(stalls) or slot < 0 or slot >= lo.slots.size():
 		return false
-	if lo.slots.size() <= 1:
+	if lo.slots.size() <= 1 or CardGuns.is_blade(lo.slots[slot]):   # M108: the Katana's blade is the module's, never sold
 		_refuse_last_gun()
 		return false
 	_give_back()

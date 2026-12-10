@@ -12,7 +12,9 @@ it does and keeps what it gave.
 
 ---
 
-## 1. Katana (`katana`)
+## 1. Katana (`katana`): BUILT in M108
+
+Built as settled below (PLAN.md 2.10, MODULES.md, `card/modules/mod_katana.gd`). Kept for the record.
 
 - **Tag:** weapon / offense.
 - **Slot behaviour:** takes one weapon slot: a fast melee katana.
@@ -28,7 +30,9 @@ whether Fusion may merge it.
 
 ---
 
-## 2. Parry (`parry`)
+## 2. Parry (`parry`): BUILT in M108
+
+Built as settled below (PLAN.md 2.10, MODULES.md, `card/modules/mod_parry.gd`). Kept for the record.
 
 - **Tag:** active utility / defense.
 - **Key:** SPACE (free in a run: movement, the SHIFT / right-click dash and G / E stay as they are).
@@ -43,7 +47,9 @@ Open: does it parry melee contact too, or only shots? What does an evolved Parry
 
 ---
 
-## 3. Secret combo: ONE CUT (`katana` + `parry`)
+## 3. Secret combo: ONE CUT (`katana` + `parry`): BUILT in M108
+
+Built as settled below (PLAN.md 2.10). Kept for the record.
 
 Both on the card (anywhere: a secret combo is card-wide, CardCombos.TABLE).
 
@@ -102,3 +108,41 @@ The owner named it with no details yet. A first draft to react to (my proposal, 
 - **Readability:** a clear radial arc around the player during the parry's active frames, so the
   window can be read.
 - **RNG:** any random part draws on the RunState streams only (`gameplay_rng` shifts every hash).
+
+---
+
+## Settled by the owner, 2026-12-09 (the v21 modules mockup)
+
+The owner reviewed the mockup (`.check/mockups/v21/modules.html`, design doc beside it) and
+confirmed all 16 of its defaults. These win over the open points above. Katana, Parry and ONE CUT
+were built in M108; Transform, Trainer and ALPHA are not built yet.
+
+- **Tags and teeth:** Katana FORGE red / violet; Parry TIME violet / cyan; Transform CHAOS mint /
+  red; Trainer CONTROL cyan / mint.
+- **Keys:** Parry SPACE, Transform Q, capture E.
+- **Katana:** ranks up like a gun (cap 5); Fusion refuses it; Evolve counts it as a gun. Slotting it
+  stores the gun in hand, an eject gives that gun back. Auto-fire swings at an enemy in reach;
+  Quick-draw boosts swings; Infinite ammo and Time-reload do nothing for the blade's slot; bullet
+  mods ride the sword wave only. Evolved: swings and waves cut enemy shots.
+- **Parry:** also parries a touch (push back, stun 0.5 s); boss shots yes, a boss's body slam no.
+  Window 0.2 s (0.3 s from 1.0), miss cooldown 1.5 s, returned shot x2, Overdrive 3.5 s at x1.3.
+  Evolved: one parry returns every shot within 2 tiles.
+- **ONE CUT** (Katana + Parry): the name stands; a x3 critical; no teleport into a boss.
+- **Replaced by the owner, 2026-12-10 (after playing M108.2; built in M108.3):** the blade is held like
+  a katana (at the hip, drawn through the cut), fire is one strong slash with a short lunge instead
+  of a 3-cut string, the 1.0 lethal dash became a longer classic dash that a blade kill refreshes
+  (it cuts nothing), and ONE CUT dashes through the attacker to its back instead of teleporting
+  there. Where the tables above say otherwise, this wins.
+- **Transform:** a gauge of about 12 kills, kept between rooms; a beast form of 6 s (9 s from 1.0)
+  where a hit costs 1 s instead of a heart; 1.0 adds a leap slam on the dash key; OVERCLOCKED: kills
+  extend the form (+1.5 s) and it ends with a roar that stuns the room 2 s. In form the guns, the
+  Katana and the gun modules wait. Evolved: the form holds the last elite's attack, once per form.
+- **Trainer:** the guns stay and the cage starts empty (this replaces "the weapons go, a starting
+  creature"). Capture: E beside a common enemy under 25% HP; never an elite, a boss or a module
+  carrier; horde enemies yes; a champion joins at LV 3. Team of 1 / 2 / 3 by state; levels 1-5 from
+  its own kills; a fallen monster sleeps until the room is cleared; OVERCLOCKED: a LV 5 monster
+  grows and gains a second attack. No orders: the team focuses the enemy last hit. A full team
+  cannot capture. On eject the team leaves with the module. Evolved: the team shares your bullet
+  mods.
+- **ALPHA** (Trainer + Transform): the beast takes the form of your highest-level monster and the
+  team goes into a frenzy (x1.5, cannot fall).

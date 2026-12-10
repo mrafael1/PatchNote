@@ -1,7 +1,8 @@
-# Modules: what each state gives (build M90)
+# Modules: what each state gives (build M108)
 
 Read from the code (each `card/modules/mod_*.gd` header and `core/tuning.gd`), 2026-12-07.
 M90 reworked Quick-draw, Bank, Lucky Charm (was Lucky 7) and Evolve's widget.
+M108 added Katana (Forge) and Parry (Time): teeth red / violet and violet / cyan.
 A module works on the whole card. **Proto** = PROTOTYPE (as found), **1.0** = one upgrade,
 **OC** = OVERCLOCKED (two upgrades). **Evolved** = the module sits right below an overclocked
 Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the end.
@@ -29,6 +30,7 @@ Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the en
 |---|---|---|---|---|
 | **Anticipation** (shows enemy attacks before they land) | attack tells only | also door signs (what waits behind a door) | also a short auto-slow (35% for 0.5 s) when an attack is about to hit you, every 6 s at most | enemy shots fly at 60% speed, wind-ups run at 60% |
 | **Flask** (C drinks a charge: 1 heart; a charge refills every 25 kills) | 1 charge | 2 charges | 2 charges, and a drink blocks every hit for 3 s | +1 charge, and every drink heals 2 hearts |
+| **Parry** (M108. SPACE takes a short stance, an arc around you; an enemy shot that reaches the arc goes back toward the cursor at x2 damage; a touch is parried too: the attacker slides back 1.25 tiles and is stunned 0.5 s; a boss's shots yes, its body, a slam or a blast no; a parry has no cooldown, a miss cools 1.5 s; the dash stays) | a 0.2 s stance | 0.3 s, and a parry gives the dash back at once | a parry starts OVERDRIVE: 3.5 s of +30% move speed, fire rate and swing speed with a trail; a parry during it refills it | one parry sends back every enemy shot within 2 tiles |
 
 ## Loot
 
@@ -56,6 +58,7 @@ Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the en
 | **Level-up** (enemies drop gems; each level ranks a gun up, the only source of ranks) | ranks a random held gun, cap rank 3; then up to +1 max heart | ranks the gun in hand, cap rank 5; then up to +2 max hearts | cap rank 6 (rank 6 unlocks the gun's new mechanic); then up to +3 max hearts | every level also gives +1 max heart, no cap |
 | **Evolve** (transforms what it touches; its screen shows what the state evolves: the dash, the gun, the module) | the dash (or the dash module) recovers in 60% of its time | also the gun in hand evolves (family bonus, x1.2 damage) | also the holstered gun, and the overclocked chip right below it evolves; M99.1: a chip below that is not overclocked works one state up while it stays there | (Evolve evolves itself at OC) |
 | **Fusion** (G fuses the two held guns into a legendary; slot 2 empties; M99: it keeps the higher rank and both parents' rank-6 mechanics at every state) | two guns fuse into one | a third gun can merge into the legendary (its rank-6 mechanic, the higher rank) | a fourth gun can merge | one more merge (5 guns) |
+| **Katana** (M108, reworked M108.3. A blade takes the weapon slot in hand: that gun is stored and an eject gives it back. No magazine; fire is one strong slash toward the cursor: a 1.25-tile lunge (a wall stops it, it stops short of an enemy ahead, no invulnerability), then 8 damage across 150 degrees within 2.2 tiles (M108.4; a hit freezes the game a few frames, a kill a few more), then 0.9 s while the edge recovers (M108.8; was 0.65) (the card's tray and the widget show it); any dash, blink or hook gives the slash back at once (M108.4). The blade rests in a scabbard at the hip and leaves it only through the cut; a glint and a star show when the slash is ready (M108.7). Ranks like a gun: damage, +6% faster recovery a rank. Fusion and the Shop's SELL refuse it; a gun from the floor never takes its slot; Auto-fire slashes at a target within the lunge and the reach; Quick-draw's boost multiplies a cut) | the slash; it cuts no shot | DASH RESET (M108.9; the long dash is gone): a kill by the blade brings the dash back at once (Teleport's and the Grapple's cooldown too); the dash is the classic one and cuts nothing | SWORD WAVE: each slash throws its whole stroke toward the cursor (M108.5: the slash's size, cutting every enemy the stroke covers once), half the slash's damage, 6 tiles (its edge one reach further), through enemies; the slot's bullet mods ride it | slashes and waves cut enemy shots |
 
 ## Map
 
@@ -75,7 +78,12 @@ Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the en
 Some pairs interact anywhere on the card (for example Grapple + Auto-fire: the hook throws
 itself every 3 s; Time-reload + Infinite ammo: free hot rounds every 3 s). Two runs work only
 when touching: **STEP MODE** (Level-up, Slow motion, Anticipation in a row) and **HOUSE EDGE**
-(those three plus Gold). Touching pairs also **snap** for a small boost:
+(those three plus Gold). **FOCUS** (M108.7: Katana + Anticipation, or Katana + Slow motion, anywhere): a slash that kills slows time for a moment. **ONE CUT** (M108: Katana + Parry, anywhere): a parry sends you dashing
+through the attacker to its back (M108.3: a real dash, 0.12 s, nothing hurts, your dash's cooldown
+untouched), then the blade strikes it, x3 its damage (never a dash through a boss: the strike lands
+only within 3 tiles of it); Katana overclocked adds the sword wave, Parry overclocked the
+Overdrive. **Katana meets Slow motion or Anticipation** (M108.4, anywhere, any state): a slash that
+kills slows the world to 35% for 0.35 s (you too; `card_katana_kill_slow`, 0 turns it off). Touching pairs also **snap** for a small boost:
 
 | Snap | Pair | Boost |
 |---|---|---|

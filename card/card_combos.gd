@@ -24,6 +24,8 @@ const YEET := "YEET"
 const PAY_TO_WIN := "PAY TO WIN"
 const HIGH_NOON := "HIGH NOON"
 const PANIC_ROOM := "PANIC ROOM"
+const ONE_CUT := "ONE CUT"   ## M108 (owner 2026-12-09): Katana + Parry
+const FOCUS := "FOCUS"       ## M108.7 (owner 2026-12-10): Katana + Anticipation, or Katana + Slow motion (two rows, one name)
 
 ## [name, members], in table order (combos() lists what it finds in this order).
 const TABLE: Array = [
@@ -41,6 +43,9 @@ const TABLE: Array = [
 	[PAY_TO_WIN, ["bank", "shop"]],
 	[HIGH_NOON, ["quick_draw", "timer"]],
 	[PANIC_ROOM, ["locked_room", "booster"]],
+	[ONE_CUT, ["katana", "parry"]],
+	[FOCUS, ["katana", "anticipation"]],
+	[FOCUS, ["katana", "slow_motion"]],
 ]
 
 ## M98 (owner 2026-12-09): what each secret combo does, one tag line (22 characters at most): the
@@ -51,6 +56,7 @@ const DESC := {
 	ROULETTE_ROUTE: "LAST DOOR IS A SPIN", STEP_MODE: "TIME MOVES WHEN YOU DO", HOUSE_EDGE: "EACH MOVE SPINS A REEL",
 	IDENTITY_THEFT: "HOOK STEALS CROWNS", YEET: "HOOK THROWS CRATES", PAY_TO_WIN: "SHOP SELLS ON CREDIT",
 	HIGH_NOON: "FREE DRAW EACH FIGHT", PANIC_ROOM: "CACHES GIVE PACKS",
+	ONE_CUT: "PARRY STRIKES BEHIND", FOCUS: "BLADE KILLS SLOW TIME",
 }
 
 ## M89 (owner 2026-12-06, "snap boosts"): every module works on the whole card. The two-module
@@ -135,6 +141,7 @@ const LINKS: Array = [
 ## rack keeps one silhouette). The nine one-colour modules (M95.1's terminals: Bank, Champion,
 ## Flask, Fusion, Locked room, Lucky Charm, Mutation, Shop, Timer) wear their one colour on both
 ## edges and snap on both; the other fifteen have two colours. 103 of the 552 ordered pairs snap.
+## M108: Katana and Parry bring 26 modules: 125 of the 650 ordered pairs snap.
 ## M99 (owner 2026-12-08, FEEDBACK 7): Infinite ammo's top teeth were orange (LOADER LINK, a
 ## shorter reload, which does nothing with endless ammo): red now (POWER LINK, damage). 105 snap.
 const EDGES := {
@@ -142,6 +149,7 @@ const EDGES := {
 	"booster": ["orange", "mint"], "champion": ["cyan", "cyan"], "crates": ["mint", "red"],
 	"evolve": ["red", "violet"], "flask": ["mint", "mint"], "fusion": ["cyan", "cyan"],
 	"gold": ["mint", "red"], "grapple": ["mint", "violet"], "infinite_ammo": ["red", "cyan"],
+	"katana": ["red", "violet"], "parry": ["violet", "cyan"],   # M108
 	"level_up": ["orange", "red"], "locked_room": ["orange", "orange"], "lucky_7": ["mint", "mint"],
 	"mutation": ["red", "red"], "path": ["violet", "cyan"], "quick_draw": ["red", "cyan"],
 	"shop": ["violet", "violet"], "slow_motion": ["violet", "red"], "swarm": ["red", "mint"],
@@ -220,7 +228,7 @@ static func formed(ids: Array) -> Array[String]:
 		if mem.size() > 2:
 			if touching.has(String(row[0])):
 				out.append(String(row[0]))
-		elif mem.all(func(m: String) -> bool: return m in ids):
+		elif mem.all(func(m: String) -> bool: return m in ids) and not out.has(String(row[0])):   # M108.7: FOCUS has two rows: listed once
 			out.append(String(row[0]))
 	return out
 
@@ -230,7 +238,7 @@ const SOURCE := {
 	BULLET_TIME: "slow_motion", HOT_LOOP: "time_reload", FISHING_BOT: "auto_fire", CARD_COUNTING: "booster",
 	PARRY_BLINK: "teleport", DEAD_EYE: "quick_draw", ROULETTE_ROUTE: "gold", STEP_MODE: "slow_motion",
 	HOUSE_EDGE: "gold", IDENTITY_THEFT: "grapple", YEET: "grapple", PAY_TO_WIN: "bank", HIGH_NOON: "quick_draw",
-	PANIC_ROOM: "locked_room",
+	PANIC_ROOM: "locked_room", ONE_CUT: "parry", FOCUS: "katana",
 }
 
 

@@ -1,3 +1,62 @@
+# Next playtest: M108.9, Katana 1.0, the wave's end, the module's look (PLAN 2 "M108.9")
+
+- **1.0.** No longer dash: the classic one. A kill by the blade still brings the dash back at once.
+- **Recovery.** 0.9 s between slashes (M108.8); a dash still gives the slash back.
+- **The wave's end.** Overclocked, a wave thins out at the end of its 6 tiles instead of vanishing.
+- **The module.** The chip and the widget show a katana: curved blade, small guard, wrapped handle.
+
+# Earlier: M108.7, the sheath, the ready shine, the sheet and FOCUS (PLAN 2.10 "M108.7")
+
+Boot with it: `-- --inert-save --modules=katana:1` (add `,slow_motion` or `,anticipation` for FOCUS).
+
+- **Sheathed.** The blade rests in a scabbard at the hip, nearer level, its handle out in front. It leaves the scabbard only through a cut.
+- **Ready.** When the slash is back, a white glint runs down the scabbard and a small white star shows at the guard.
+- **Sheet + lunge streak.** The slash fills the whole hit cone, then thins out; a streak of light lies along the lunge behind you. The overclocked wave is still the crescent.
+- **FOCUS.** The kill slow-motion is a secret combo now, with its banner and chip: Katana + Anticipation, or Katana + Slow motion.
+
+One-liners (PLAN 3, M108.7): the wave as a crescent or the full sheet? The star only when the slash comes back, or for as long as it is ready? The scabbard's colours?
+
+# Earlier: M108.5, the Katana's carry and a full slash (PLAN 2.10 "M108.5")
+
+Boot with it: `-- --inert-save --modules=katana:1` (add `,slow_motion` or `,anticipation` for the kill slow-motion).
+
+- **At the hip, behind you.** The blade is back where M108.3 had it: low at the hip, trailing behind and a little down, now drawn behind the body. A slash is the draw-cut from the hip again.
+- **A full slash.** The cut is a solid stroke: white (cyan when overclocked), thick in the middle, sharp at both ends, growing in two frames and thinning out.
+- **The wave is the slash.** Overclocked, the whole stroke flies off at the slash's size and cuts everything it covers, not only what is on its centre line.
+- **Smaller blade.** About a fifth shorter in hand; the reach is the same 2.2 tiles.
+- **Heavier hit.** 8 damage, 0.65 s of recovery. A slash that hits freezes the game for 4 frames (7 on a kill), the camera shakes, the crescent is thicker and stays longer, the cut mark is larger, a kill bursts.
+- **Slash, dash, slash.** Any dash (the blink and the hook too) gives the slash back at once: the bar on the blade's card snaps to full.
+- **Kill slow-motion.** With Slow motion or Anticipation on the card, a killing slash slows everything (you too) to about a third for 0.35 s.
+
+One-liners (PLAN 3, M108.5): is the stroke the look you meant, is the wide wave too strong at half damage? (M108.4: is the freeze the right length, keep the kill slow-motion?)
+
+# Earlier: M108.3, the Katana around the dash and one strong slash (PLAN 2.10 "M108.3")
+
+Boot with it: `-- --inert-save --modules=katana:1,parry` (`katana` alone for the prototype, `katana:2,parry:2` overclocked).
+
+- **The hold.** Standing, the blade hangs from the hip behind you, on the side away from the cursor; it is never aimed like a gun.
+- **One strong slash.** Fire: you lunge about a tile and a quarter toward the cursor and cut everything in a wide cone (6 damage: one slash for a common enemy of stages 1-2). Then the edge recovers for 0.5 s: the bar on the blade's card and the gauge on the widget refill, gold when ready. Holding fire slashes again as soon as it is. The lunge stops short of an enemy in front of you, a wall stops it, and nothing protects you during it.
+- **1.0, the long dash.** The dash goes 1.6 times as far and takes 1.2 s to come back (0.8 s without the Katana). Kill something with the blade: the dash is back at once (the ring under you opens, the widget's dash strip flashes white). The dash cuts nothing any more.
+- **Overclocked.** The slash still throws the sword wave; a wave's kill refreshes the dash too.
+- **ONE CUT.** With Parry slotted, a parry sends you dashing through the attacker to its back, then the x3 strike lands. Your own dash stays ready. On a boss you stay where you are (the strike lands within 3 tiles).
+
+One-liners (PLAN 3, M108.3): is 6 damage strong enough, are the lunge and the long dash the right length, should the lunge stop short of enemies?
+
+# Next playtest: M108, Katana, Parry and ONE CUT (PLAN 2.10)
+
+Boot with them: `-- --inert-save --modules=katana,parry` (add `:1` or `:2` for 1.0 / overclocked, for example `katana:2,parry:2`).
+
+- **Katana.** Slot it: the gun in hand goes into the module and the blade takes its card (no rounds: three small cuts in the tray). Hold fire: two cuts then a wide third, toward the cursor (3 / 3 / 5 damage, about 1.75 tiles). Eject it: your gun is back. Level-up ranks it; Fusion and the Shop's SELL refuse it.
+- **Katana 1.0.** Dash through a line of enemies: each one on the path is slashed (4). The same along Teleport's blink.
+- **Katana overclocked.** Each swing throws a cyan crescent (half the swing, 6 tiles, through enemies).
+- **Parry.** SPACE: a white arc around you for 0.2 s. A shot that reaches it goes back at the cursor (x2). A touch is parried too: the enemy slides back and sees stars for 0.5 s. A parry has no cooldown; a miss costs 1.5 s (the red column on the widget). A boss's shots can be parried, its body cannot.
+- **Parry 1.0.** 0.3 s, and a parry gives the dash back.
+- **Parry overclocked.** A parry starts OVERDRIVE: 3.5 s faster (move, fire, swings), a trail behind you, the meter on the widget; parry again to refill it.
+- **ONE CUT.** With both slotted (anywhere), a parry puts you behind the attacker and the blade strikes it for x3. On a boss you stay where you are; the strike lands if it is within 3 tiles.
+- A short hit-stop on a parry, a shadow strike and a lethal-dash kill (off under "reduce flashing").
+
+One-liners (PLAN 3, M108): the blade's numbers and my other defaults are listed there; the art of both widgets, the cut and the arc is a first pass: what should change?
+
 # Next playtest: M98, passive chips polish (PLAN 6.143)
 
 - **Chips.** Each icon sits in the middle of its chip and never touches the coloured border.

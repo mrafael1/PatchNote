@@ -27,6 +27,9 @@ const FUSED: Array[String] = ["bit_gun", "glitch_gun", "ram_launcher", "tesla_gu
 ## Fusion's recipes, by the two parents sorted and joined with "+"; any other pair is the Glitch gun.
 const RECIPES := {"laser+pistol": "bit_gun", "launcher+shotgun": "ram_launcher", "laser+revolver": "tesla_gun"}
 const GLITCH := "glitch_gun"
+## M108 (the Katana module): the blade that sits in a weapon slot while Katana is slotted. Not a gun:
+## never in the pool, never fused (can_fuse, infusable), no magazine; it swings (mod_katana.gd).
+const BLADE := "katana"
 ## A base gun's rank-6 trait (its deep curve's third mechanic): a fused gun keeps it as a trait.
 const SIX_TRAIT := {"laser": &"overcharge", "launcher": &"mine_layer", "pistol": &"chain", "shotgun": &"shrapnel"}
 ## The rank-6 mechanics that live on the card side (CardRankSix): the revolver's and the epics'.
@@ -36,15 +39,16 @@ const EVO := {
 	"firewall": {"pellets": 1, "lifetime": 0.08}, "laser": {"pierce": 2, "size": 0.8}, "launcher": {"blast_radius": 0.6},
 	"overflow_rail": {"size": 0.8, "pierce": 99}, "packet_smg": {"pellets": 1, "spread_deg": 6.0}, "pistol": {"pellets": 1, "spread_deg": 8.0},
 	"revolver": {"pierce": 2, "size": 0.4}, "shotgun": {"pellets": 2},
+	"katana": {},   # M108: the blade evolves like a gun: the damage factor only
 }
 const EVO_ANY := {"pellets": 1, "spread_deg": 10.0}
 ## What an evolution gives, in the beat's words.
 const EVO_WORDS := {"firewall": "WIDER FLAME", "laser": "BIG BEAM", "launcher": "BIGGER BLAST", "overflow_rail": "THICK RAIL",
-	"packet_smg": "+1 PACKET", "pistol": "+1 SHOT", "revolver": "PIERCE 2", "shotgun": "+2 PELLETS"}
+	"packet_smg": "+1 PACKET", "pistol": "+1 SHOT", "revolver": "PIERCE 2", "shotgun": "+2 PELLETS", "katana": "SHARPER EDGE"}
 ## The card run's magazines for its own guns (CardGame.mag_of asks here first).
 const SOUND := {"bit_gun": [&"gun_pistol", 1.25], "firewall": [&"gun_shotgun", 1.7], "glitch_gun": [&"gun_revolver", 1.15],
 	"overflow_rail": [&"gun_laser", 0.7], "packet_smg": [&"gun_pistol", 1.55], "ram_launcher": [&"gun_launcher", 0.85],
-	"tesla_gun": [&"gun_laser", 1.35]}
+	"tesla_gun": [&"gun_laser", 1.35], "katana": [&"blade_wave", 1.0]}   # M108: the blade's only shot is its wave
 ## The Packet SMG's spray: each packet's turn off the aim, a share of Tuning.card_packet_jitter, by
 ## the gun's shot count (a fixed cycle: no stream).
 const SPRAY: Array[float] = [0.0, 0.8, -0.55, 0.3, -1.0, 0.6, -0.2, 1.0, -0.75, 0.15, -0.4, 0.9]
@@ -61,6 +65,11 @@ static func tier(id: String) -> int:
 	if id in FUSED:
 		return LEGENDARY
 	return int(TIER.get(id, COMMON))
+
+
+## M108: weapon `w` is the Katana module's blade.
+static func is_blade(w: Weapon) -> bool:
+	return w != null and w.def != null and String(w.def.id) == BLADE
 
 
 static func rarity_of(id: String) -> String:
@@ -161,7 +170,7 @@ static func can_fuse(lo: Loadout, _state: int) -> bool:
 	if lo == null or lo.slots.size() < 2:
 		return false
 	for w in lo.slots:
-		if tier(String(w.def.id)) == LEGENDARY:
+		if tier(String(w.def.id)) == LEGENDARY or is_blade(w):   # M108: the blade never fuses
 			return false
 	return true
 
@@ -233,6 +242,8 @@ static func infusable(lo: Loadout, charges := 1) -> Weapon:
 	var legend: Weapon = null
 	var other: Weapon = null
 	for w in lo.slots:
+		if is_blade(w):
+			return null   # M108: the blade never merges into a legendary
 		if tier(String(w.def.id)) == LEGENDARY:
 			if legend != null:
 				return null
@@ -354,6 +365,8 @@ static func shot_look(p: Node) -> String:
 			return "ram"
 		"tesla_gun":
 			return "tesla"
+		"katana":
+			return "wave"   # M108: the sword wave
 	return "bullet" if p.has_meta(&"card_glitch") else ""
 
 

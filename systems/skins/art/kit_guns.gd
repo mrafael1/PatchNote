@@ -99,6 +99,14 @@ const HELD := {
 		".WWk.B......",
 		".Wd.........",
 		".dd........."], "grip": Vector2i(2, 3), "tip": Vector2i(12, 1), "a": "magenta", "b": "lime"},
+	# M108 / M108.3: the Katana module's blade (a: the long wrapped handle, b: the small round guard):
+	# a thin single-edged blade, its bright edge under a darker back, the far half one pixel up (the
+	# curve). The weapon card shows a shorter one (CARD_ROWS).
+	"katana": {"rows": [
+		".....b.......dddd.",
+		"aAaAabdddddddWWWWW",
+		"aaaaabWWWWWWW.....",
+		".....b............"], "grip": Vector2i(3, 1), "tip": Vector2i(18, 1), "a": "red", "b": "gold"},   # M108.4: a fifth shorter (owner: "a bit too big")
 	"other": {"rows": [
 		"..WWWWWWWWW",
 		"WWWwwwwwwwW",
@@ -180,7 +188,14 @@ const BIG := {
 
 static var _held := {}
 ## M77: the guns whose big drawing is their held one at 2x.
-const BIG2X: Array[String] = ["bit_gun", "firewall", "glitch_gun", "overflow_rail", "packet_smg", "ram_launcher", "tesla_gun"]
+const BIG2X: Array[String] = ["bit_gun", "firewall", "glitch_gun", "katana", "overflow_rail", "packet_smg", "ram_launcher", "tesla_gun"]
+## M108.2: the blade in hand is longer than a weapon card is wide: the card keeps this shorter one
+## (M108.3: the same katana: long handle, small guard, curved single edge).
+const CARD_ROWS := {"katana": [
+	".....b......ddd.",
+	"aAaAabddddddWWWW",
+	"aaaaabWWWWWW....",
+	".....b.........."]}
 ## M77 (the Evolve module): "<id>@evo" is gun <id> evolved: the same shape in its accent's
 ## colours (body tinted, the accent turned magenta) with a spark on the barrel (EVO_SPARK).
 const EVO := "@evo"
@@ -227,7 +242,7 @@ static func big_rows(weapon_id: String) -> Array:
 	var base := _base(weapon_id)
 	if base in BIG2X:
 		var out: Array = []
-		for r: String in (HELD[base] as Dictionary)["rows"]:
+		for r: String in (CARD_ROWS[base] if CARD_ROWS.has(base) else (HELD[base] as Dictionary)["rows"]):
 			var wide := ""
 			for ch in r:
 				wide += ch + ch
@@ -369,6 +384,8 @@ static func shot(look: String, f := 0) -> KitBuf:
 			var g := KitBuf.new(7, 7)
 			g.rect(3, 0, 1, 7, c[3]).rect(0, 3, 7, 1, c[3]).rect(2, 2, 3, 3, c[4]).put(3, 3, Color.WHITE)
 			return g.outlined(k)
+		"wave":
+			return KitMods3.wave_shot(f)   # M108: the Katana's sword wave
 	return KitBuf.new(3, 3).rect(0, 0, 3, 3, Color.WHITE)
 
 

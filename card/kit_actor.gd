@@ -24,6 +24,7 @@ var px := PX                ## world px per art px (a half-size body draws at 2)
 var lift := 0.0             ## a floating body's height above its shadow, art px
 var gold := false           ## M71b (the Gold module): the sprite in the gold ramp
 var ghost := false          ## M81b: ROOT's echo: the sprite in the grey ramp
+var rush := false           ## M108: Parry's Overdrive: the dash's afterimages while the player moves
 ## M71b: what the ring under the player is: &"dash" (ready / cooling), or &"cells" (Slow
 ## motion's meter, set by the game each frame with ring_v and ring_active).
 var ring := &"dash"
@@ -49,6 +50,17 @@ var bar := false
 ## M71c.1: the weapon in hand, drawn apart from the body (KitGuns): its id ("" none), the exact
 ## aim (the art snaps to 16 directions; the shot does not), the recoil of the last shot.
 const KICK_TIME := 0.09
+const SWING_TIME := 0.11    ## M108.1: the Katana's blade sweeps its cut in this long...
+const SWING_HOLD := 0.36    ## ...then goes back to the hip until this long after the swing began
+const SWING_OVER := 1.15    ## M108.2: the sweep ends this far past the cone's far edge
+const REST_DEG := 165.0     ## M108.3 / M108.5 (owner: "same position, low on hips but behind player"); M108.7 (owner: "held a bit more horizontally", three references): at rest the sheathed blade trails behind, this far round from straight ahead (15 degrees under level)...
+const REST_GRIP := Vector2(2.0, 2.0)   ## ...the hand on the handle at the hip, the handle out in front: art px from the body's middle (facing right; mirrored facing left)
+const READY_SHINE := 0.22   ## M108.7: the slash is ready again: a white shine runs down the sheath in this long...
+const READY_TIME := 0.4     ## ...and a white star shows at the guard this long (none under reduce_flashing)
+const SWING_THRUST := 2.0   ## ...and the hand goes this many art px forward at its middle
+const JOLT_TIME := 0.16     ## M108.2: a cut enemy's sprite is knocked this long...
+const JOLT_PX := 3.0        ## ...this many art px along the cut, easing back
+const CUT_FLASH := 0.14     ## ...and its white hit frame lasts this long
 var gun := ""
 var aim := Vector2.RIGHT
 ## M73: Auto-fire holds the aim (the body faces the gun's target, not the mouse); a champion
@@ -68,6 +80,17 @@ var stunned := false
 ## M77d: a Swarm extra fighting for the player (Swarm evolved): a lime ring at its feet.
 var ally := false
 var _kick_at := -100000
+var _jolt_t := 100.0
+var _jolt_dir := Vector2.ZERO
+var _swing_t := 100.0       ## seconds since the swing began (frame time, as the cut's effect plays)
+var _swing_dir := Vector2.RIGHT
+var _swing_half := 0.0      ## half the cut's cone, radians
+var _swing_from := 0.0      ## the angle the cut starts from (the hip) and ends on, unwrapped: the blade travels from one to the other
+var _swing_to := 0.0
+var blade_ready := true     ## M108.7: the Katana's edge has recovered (CardGame writes it): the sheath shines when it turns true
+var _ready_was := true
+var _ready_t := 100.0       ## seconds since the sheath's shine began
+var dash_cool := 0.0        ## M108.3: the dash's cooldown the ring is drawn against (0: Tuning.dash_cooldown)
 var _ammo_was := -1
 var _ammo_kind_was := ""
 var _shot_at := -1000        ## msec: a round left the row
@@ -130,6 +153,14 @@ static func tick() -> int:
 func _process(delta: float) -> void:
 	_flash = maxf(0.0, _flash - delta)
 	_hit = maxf(0.0, _hit - delta)
+	_swing_t += delta
+	_jolt_t += delta
+	# M108.7: the shine starts when the edge is ready and the blade is back in its sheath.
+	var set_now := blade_ready and blade_held() and not swinging()
+	if set_now and not _ready_was:
+		_ready_t = 0.0
+	_ready_was = set_now
+	_ready_t += delta
 	var body := get_parent() as Node2D
 	if body == null:
 		return
@@ -157,7 +188,7 @@ func _process(delta: float) -> void:
 	var key := "%s|%d|%d|%d|%d|%d" % [look, _frame, int(_flash > 0.0), int(_flip), int(_dash_ready() * 44.0), int(gold) + 2 * int(ghost) + 4 * int(horde)]
 	if mode == &"enemy" and body.get(&"kit_badge") != null:
 		key += "|" + String(body.get(&"kit_badge"))   # M79a: a badge over its head
-	if key != _key or mode == &"player" or glitch > 0.0 or bar or look == "keycard" or look == KitStage.STAGE_KEY:
+	if key != _key or mode == &"player" or glitch > 0.0 or _jolt_t < JOLT_TIME + 0.05 or bar or look == "keycard" or look == KitStage.STAGE_KEY:
 		_key = key
 		queue_redraw()
 		if _shadow != null:
@@ -190,7 +221,10 @@ func _player_frame(body: Node2D, k: int) -> void:
 func _tick_trail(body: Node2D) -> void:
 	var now := Time.get_ticks_msec()
 	var mover := Component.find(body, Mover) as Mover
-	if mover != null and float(mover.get(&"_dash_left")) > 0.0 and now - _trail_at >= TRAIL_STEP:
+	var trailing := mover != null and float(mover.get(&"_dash_left")) > 0.0
+	if rush and not trailing and (_trail.is_empty() or (_trail[-1]["at"] as Vector2).distance_to(global_position) > 6.0):
+		trailing = now - _trail_at >= TRAIL_STEP * 2   # M108: a sparser trail than the dash's, only while moving
+	if trailing and now - _trail_at >= TRAIL_STEP:
 		var tex := _tex()
 		if tex != null:
 			_trail_at = now
@@ -231,7 +265,7 @@ func _dash_ready() -> float:
 	if dasher == null:
 		return 1.0
 	var left := float(dasher.get(&"_cooldown_left"))
-	return clampf(1.0 - left / maxf(Tuning.dash_cooldown, 0.001), 0.0, 1.0)
+	return clampf(1.0 - left / maxf(dash_cool if dash_cool > 0.0 else Tuning.dash_cooldown, 0.001), 0.0, 1.0)
 
 
 func _frames() -> int:
@@ -351,9 +385,9 @@ func _draw() -> void:
 			return
 		draw_texture_rect(tex, Rect2(-size / 2.0, size), false)
 		return
-	var at := Vector2(-roundf(size.x / 2.0), ground - size.y + px - lift * px)
+	var at := Vector2(-roundf(size.x / 2.0), ground - size.y + px - lift * px) + _jolt()
 	var armed := mode == &"player" and gun != ""
-	if armed and KitGuns.behind(gun_index()):
+	if armed and gun_behind():
 		_draw_gun()
 	if carry != "" and mode == &"enemy" and glitch <= 0.0:
 		_draw_carry_outline(at)
@@ -361,7 +395,7 @@ func _draw() -> void:
 		_draw_torn(tex, at)
 	else:
 		draw_texture_rect(tex, Rect2(at, size), false, Color(1, 1, 1, hurt_alpha(Time.get_ticks_msec())))
-	if armed and not KitGuns.behind(gun_index()):
+	if armed and not gun_behind():
 		_draw_gun()
 	var top := at.y
 	if crown and mode == &"player":
@@ -442,9 +476,106 @@ func kick() -> void:
 	_kick_at = Time.get_ticks_msec()
 
 
+## True when the weapon in hand is the Katana's blade (carried at the hip, never aimed like a gun).
+func blade_held() -> bool:
+	return gun.trim_suffix(KitGuns.EVO) == "katana"
+
+
+## The player faces left (the blade's rest is mirrored): the side the body's sprite faces, so an
+## aim almost straight up or down never moves it.
+func blade_flip() -> bool:
+	return aim.x < 0.0 if absf(aim.x) > 0.15 else _flip
+
+
+## M108.5: where the blade points at rest: trailing behind the player and a little down, on the
+## side away from where they face. Only the facing mirrors it.
+func rest_angle() -> float:
+	return deg_to_rad(180.0 - REST_DEG if blade_flip() else REST_DEG)
+
+
+## ...and where its handle is (world px from the body's middle): at the hip, a little behind.
+func rest_grip() -> Vector2:
+	return Vector2(-REST_GRIP.x if blade_flip() else REST_GRIP.x, REST_GRIP.y) * px
+
+
+## True when the weapon is drawn behind the body: a gun pointing up. M108.6 (owner 2026-12-10:
+## "katana in front is better"): the blade at the hip is drawn in front of the body, always.
+func gun_behind() -> bool:
+	if blade_held():
+		return false
+	return KitGuns.behind(gun_index())
+
+
+## M108.1: the Katana slashes: a draw-cut. The blade leaves the hip, sweeps under and across the
+## cone toward `dir` (`span_deg` wide) and ends past its far edge (M108.3), then goes back to the
+## hip. `flip`: the player faces left (the cut turns the other way round).
+func swing(dir: Vector2, span_deg: float, flip: bool) -> void:
+	_swing_t = 0.0
+	_swing_dir = dir.normalized()
+	_swing_half = deg_to_rad(span_deg) / 2.0
+	_swing_from = deg_to_rad(180.0 - REST_DEG if flip else REST_DEG)
+	var end := _swing_dir.angle() + _swing_half * SWING_OVER * (1.0 if flip else -1.0)
+	# Unwrapped, so the blade passes under the player (down), never over the head.
+	_swing_to = _swing_from + fposmod(end - _swing_from, TAU) if flip else _swing_from - fposmod(_swing_from - end, TAU)
+	queue_redraw()
+
+
+## M108.2: the blade cut this enemy along `dir`: its sprite jolts that way and eases back, and its
+## white hit frame lasts a little longer than a shot's (no white frame under reduce_flashing).
+func cut_hit(dir: Vector2) -> void:
+	_jolt_t = 0.0
+	_jolt_dir = dir.normalized()
+	if not SaveGame.reduce_flashing():
+		_flash = maxf(_flash, CUT_FLASH)
+	queue_redraw()
+
+
+func _jolt() -> Vector2:
+	if _jolt_t >= JOLT_TIME:
+		return Vector2.ZERO
+	var u := 1.0 - _jolt_t / JOLT_TIME
+	return (_jolt_dir * JOLT_PX * u * u).round() * px
+
+
+## True while a cut's sweep or its way back plays.
+func swinging() -> bool:
+	return _swing_t < SWING_HOLD
+
+
+## M108.7: the blade is in its sheath (only its handle and guard show): always, but through a cut.
+func sheathed() -> bool:
+	return blade_held() and not swinging()
+
+
+## M108.7: 0..1 through the ready shine (the sheath's glint, the star at the guard); -1: none
+## (not sheathed, long over, or reduce_flashing).
+func ready_glint() -> float:
+	if not sheathed() or _ready_t >= READY_TIME or SaveGame.reduce_flashing():
+		return -1.0
+	return _ready_t / READY_TIME
+
+
+## The blade's angle `t` seconds into a swing: from the hip across the cut to past its far edge
+## (fast, easing out), then back to the hip the short way (easing both ways).
+func swing_angle(t: float) -> float:
+	if t < SWING_TIME:
+		var u := 1.0 - t / SWING_TIME
+		return lerpf(_swing_from, _swing_to, 1.0 - u * u * u)
+	var back := smoothstep(0.0, 1.0, (t - SWING_TIME) / (SWING_HOLD - SWING_TIME))
+	return lerp_angle(_swing_to, rest_angle(), back)
+
+
+## Where the held weapon points as drawn: a gun along the aim; the blade at the hip, or along its
+## sweep while a cut plays.
+func hold_dir() -> Vector2:
+	if swinging():
+		return Vector2.from_angle(swing_angle(_swing_t))
+	return Vector2.from_angle(rest_angle()) if blade_held() else aim
+
+
 ## The direction the gun is drawn in (0..15, KitGuns.dir_index).
 func gun_index() -> int:
-	return KitGuns.dir_index(aim)
+	return KitGuns.dir_index(hold_dir())
 
 
 ## From the body's middle to the barrel's tip (world px): the hand held out, then the gun.
@@ -457,7 +588,7 @@ func gun_out() -> float:
 ## that point, so a shot leaves the barrel with no sideways step. The shot itself is born on
 ## the same line a little inside the barrel (Shooter.muzzle_offset, unchanged).
 func gun_tip() -> Vector2:
-	return (aim.normalized() * KitGuns.reach(gun)).round() * px
+	return (hold_dir().normalized() * KitGuns.reach(gun)).round() * px
 
 
 ## The gun's top-left (world px from the body's middle) as it is drawn now.
@@ -472,8 +603,66 @@ func gun_at() -> Vector2:
 
 
 func _draw_gun() -> void:
+	if swinging() or blade_held():
+		_draw_blade()
+		return
 	var tex := KitGuns.held_tex(gun, gun_index())
 	draw_texture_rect(tex, Rect2(gun_at(), tex.get_size() * px), false)
+
+
+## M108.2 / M108.3: the blade: the weapon's level drawing turned freely about the hand (the 16 held
+## directions step too coarsely for a 0.1 s sweep, and a carried blade is never aimed). At rest it
+## hangs from the hip; mid-cut the hand goes out and a little forward, and two fainter blades show
+## where it just was (the smear; none under reduce_flashing). Its back stays up whichever way it points.
+func _draw_blade() -> void:
+	var h := KitGuns.held(gun, 0)
+	var tex := KitGuns.held_tex(gun, 0)
+	var grip := Vector2(h["grip"] as Vector2i) * px
+	var live := swinging()
+	_draw_sheath(tex, grip, live)
+	if not live:
+		return
+	var steps: Array = [[0.0, 1.0]] if not live or SaveGame.reduce_flashing() or _swing_t >= SWING_TIME else [[0.036, 0.22], [0.018, 0.45], [0.0, 1.0]]
+	for row: Array in steps:
+		var t := maxf(0.0, _swing_t - float(row[0]))
+		var a := swing_angle(t) if live else rest_angle()
+		var at := rest_grip()
+		if live:
+			var back := smoothstep(0.0, 1.0, clampf((t - SWING_TIME) / (SWING_HOLD - SWING_TIME), 0.0, 1.0))
+			var out := KitGuns.HAND + SWING_THRUST * sin(clampf(t / SWING_TIME, 0.0, 1.0) * PI)
+			at = ((Vector2.from_angle(a) * out).round() * px).lerp(rest_grip(), back).round()
+		draw_set_transform(at, a, Vector2(1.0, -1.0 if cos(a) < 0.0 else 1.0))
+		draw_texture_rect(tex, Rect2(-grip, tex.get_size() * px), false, Color(1, 1, 1, float(row[1])))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## M108.7 (owner 2026-12-10: "katana should be sheathed by default", "a little white shine
+## animation on sheath + white 4px star light when slash is ready"): the scabbard at the hip, at
+## the rest angle, with the blade's own turn. Sheathed (`out` false), the blade's handle and guard
+## show at its mouth; through a cut the scabbard stays at the hip, empty. When the edge has
+## recovered a white glint runs from its mouth to its cap and a four-point star shows at the guard.
+func _draw_sheath(tex: Texture2D, grip: Vector2, out: bool) -> void:
+	var a := rest_angle()
+	var at := rest_grip()
+	var st := KitArt.tex_of("katana_sheath", func() -> KitBuf: return KitMods3.sheath())
+	draw_set_transform(at, a, Vector2(1.0, -1.0 if cos(a) < 0.0 else 1.0))
+	draw_texture_rect(st, Rect2(Vector2(KitMods3.SHEATH_AT - Vector2i.ONE) * px, st.get_size() * px), false)
+	if not out:
+		# The handle and the guard: the blade's drawing up to the scabbard's mouth.
+		var cut := grip.x / px + KitMods3.SHEATH_AT.x
+		draw_texture_rect_region(tex, Rect2(-grip, Vector2(cut, tex.get_height()) * px), Rect2(0, 0, cut, tex.get_height()))
+	var u := ready_glint()
+	if u >= 0.0 and _ready_t < READY_SHINE:
+		# The glint: two px of white running down the scabbard (the far half is one px up).
+		var i := floori(_ready_t / READY_SHINE * (KitMods3.SHEATH_LEN - 1))
+		var top := KitMods3.SHEATH_AT.y + (0 if i >= 7 else 1)
+		draw_rect(Rect2(Vector2(KitMods3.SHEATH_AT.x + i, top) * px, Vector2(2, 2) * px), Color.WHITE)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if u >= 0.0:
+		var f := mini(3, int(u * 4.0))
+		var star := KitArt.tex_of("katana_star|%d" % f, func() -> KitBuf: return KitMods3.ready_star(f))
+		var mid := (at + Vector2.from_angle(a) * 2.0 * px).round()
+		draw_texture_rect(star, Rect2(mid - Vector2(2, 2) * px, star.get_size() * px), false)
 
 
 ## M71c: the sprite torn (the boss's glitch): strips of it slide sideways by whole art pixels,

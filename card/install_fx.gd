@@ -282,6 +282,17 @@ static func _sign(g: KitBuf, id: String, x: int, y: int, r: Array) -> void:
 			# A heart, refilling.
 			KitCard.heart_icon(g, x, y + 3)
 			g.rect(x + 10, y + 5, 5, 1, Color.WHITE).rect(x + 12, y + 3, 1, 5, Color.WHITE)
+		# M108.
+		"katana":
+			# M108.3: one strong slash: a long cut, its diamond at the end.
+			g.rect(x, y + 6, 13, 1, r[3]).rect(x + 3, y + 5, 8, 1, Color.WHITE)
+			g.grid(KitMods3.CUT, {"X": KitArt.c("gold", 4)}, x + 13, y + 4)
+		"parry":
+			# Its key: SPACE.
+			var tw := KitArt.text_width("SPACE")
+			g.rect(x, y, tw + 4, 12, k).rect(x + 1, y + 1, tw + 2, 9, KitArt.c("bone", 3)).rect(x + 1, y + 1, tw + 2, 1, Color.WHITE)
+			g.rect(x + 1, y + 10, tw + 2, 1, KitArt.c("bone", 1))
+			KitArt.text(g, "SPACE", x + 2, y + 2, k)
 		"mutation":
 			# A door with a rule on it.
 			g.rect(x, y, 10, 12, k).rect(x + 1, y + 1, 8, 11, KitArt.c("ink", 2))

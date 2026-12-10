@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M107"
+const BUILD := "M108.9"
 const ART_MIN := Vector2i(534, 300)
 const ART_MAX := Vector2i(640, 360)
 const TOWER_W := 102
@@ -58,6 +58,7 @@ const DEV_ROOMS: Array[String] = [StageRoom.ELITE, "fountain", "door", "boss", "
 const BUMP_MS := 900                   ## a shut door answers a push this often at most
 const FUSE := &"card_fuse"             ## M77: the Fusion module's key (G), an action made at runtime
 const FLASK := &"flask"                ## M75: the Flask module's key (C), an action made at runtime
+const PARRY := &"card_parry"           ## M108: the Parry module's key (SPACE), an action made at runtime
 
 static var next_seed := 0              ## a test or a tool sets the run's seed (0: from the clock)
 static var force_art := Vector2i.ZERO  ## a test or a tool sets the art frame (ZERO: from the screen)
@@ -162,6 +163,7 @@ var slow_veil: SlowVeil
 ## world nearly stops for `Tuning.card_hurt_stop_frames` drawn frames after a hit (counted in
 ## frames, not msec, so a fixed-fps run replays; never under reduce_flashing).
 const HURT_STOP := &"card_hurt"
+const BLADE_STOP := &"card_blade"      ## M108: the hit-stop of a parry, ONE CUT's strike, a slash that kills
 const STATUS_Y := 1                    ## M94.2: art px from the frame's top edge to the status bar (owner: 1-2; M92.2: 3)
 const STATUS_X := TOWER_W + 5          ## M94.2 / M94.4: the bar's left on the frame: its tongue of fingers (HudLinks.PLUG.x) sits in the slot on the rack's border
 const COMBO_BANNER_Y := 34             ## art px from the room's top to the combo banner (under the rule banner)
@@ -172,6 +174,13 @@ var buff_bar: BuffBar
 var hud_links: HudLinks
 var boot_fx: BootFx                    ## M92.2: the install's screen boot (owner: "install effect was perfect")
 var _hurt_frames := 0
+var _blade_frames := 0
+var blade_stop_frames := 0             ## M108.4: ...the last one's length, drawn frames (tests)
+var blade_shakes := 0                  ## M108.4: camera shakes of a slash that hit (tests)
+var _blade_shake_at := -100000         ## msec: the last one began
+var _blade_shake_dir := Vector2.ZERO
+var _blade_shake_px := 0.0
+var blade_stops := 0                   ## M108: blade hit-stops started (tests)
 ## M92.3 (owner 2026-12-07): the combos and snaps on the card that the banner has shown. One that
 ## is lost (a module out, a pair pulled apart) leaves this set, so regaining it shows it again.
 var combos_shown := {}
@@ -190,6 +199,7 @@ var _unmuted := 1.0
 var _stolen_keys: Array[InputEvent] = []
 var _made_interact := false
 var _made_flask := false
+var _made_parry := false
 var _kick_until := 0                   ## msec: the install's screen kick ends
 var installs := 0                      ## modules that seated (tests)
 var bits_found := 0                    ## every bit picked up this run (the end's summary)
@@ -399,11 +409,15 @@ func _exit_tree() -> void:
 	RunState.clear_time_factor(&"card_antic")
 	RunState.clear_time_factor(HITSTOP)
 	RunState.clear_time_factor(INSTALL_SLOW)
+	RunState.clear_time_factor(BLADE_STOP)
+	RunState.clear_time_factor(&"card_katana_slow")
 	RunState.world = null
 	if _made_interact and InputMap.has_action(&"interact"):
 		InputMap.erase_action(&"interact")
 	if _made_flask and InputMap.has_action(FLASK):
 		InputMap.erase_action(FLASK)
+	if _made_parry and InputMap.has_action(PARRY):
+		InputMap.erase_action(PARRY)
 	if _made_fuse and InputMap.has_action(FUSE):
 		InputMap.erase_action(FUSE)
 	for e in _stolen_keys:
@@ -427,6 +441,13 @@ func _bind_interact() -> void:
 		c.physical_keycode = KEY_C
 		InputMap.action_add_event(FLASK, c)
 		_made_flask = true
+	# M108: SPACE takes the Parry's stance (SPACE is `jump`, which does nothing in a card run).
+	if not InputMap.has_action(PARRY):
+		InputMap.add_action(PARRY)
+		var sp := InputEventKey.new()
+		sp.physical_keycode = KEY_SPACE
+		InputMap.action_add_event(PARRY, sp)
+		_made_parry = true
 	# M77: G fuses the two guns (the Fusion module); made here, gone with the scene.
 	if not InputMap.has_action(FUSE):
 		InputMap.add_action(FUSE)
@@ -865,6 +886,7 @@ func _physics_process(delta: float) -> void:
 		apply_boosts()
 		lend_magazines()
 		CardGuns.rail_tick(self, delta * RunState.player_rate())
+		_blade_tick(delta)
 		card.each(&"tick", [delta])
 		return
 	var r := room()
@@ -901,6 +923,7 @@ func _physics_process(delta: float) -> void:
 	apply_boosts()
 	lend_magazines()
 	CardGuns.rail_tick(self, delta * RunState.player_rate())
+	_blade_tick(delta)
 	assist_shots(delta)
 	card.tick_offline(delta)
 	card.each(&"tick", [delta])
@@ -954,6 +977,9 @@ func _process(delta: float) -> void:
 		# M102: CROWN RUSH gilds the player; its last half second blinks (steady under reduce_flashing).
 		var cl := crown_left()
 		kit.gold = cl > 0.0 and (cl > 0.5 or SaveGame.reduce_flashing() or int(cl * 10.0) % 2 == 0)
+		kit.rush = overdrive() > 0.0   # M108: Parry's Overdrive leaves the dash's trail
+		var blade_mod := card.at(card.find("katana"))
+		kit.blade_ready = blade_mod != null and float(blade_mod.call(&"edge")) >= 1.0   # M108.7: the sheath shines when the slash is ready
 		if owner != null and owner.id == "slow_motion":
 			kit.ring = &"cells"
 			kit.ring_v = float(owner.get(&"meter"))
@@ -1046,8 +1072,9 @@ func _process(delta: float) -> void:
 	for tag: String in links_shown.keys():
 		links_shown[tag] = mini(int(links_shown[tag]), int(seams.get(tag, 0)))   # M98.2
 	_tick_hurt_stop()
+	_tick_blade_stop()
 	camera.offset = (Vector2(0, WORLD_PX) if Time.get_ticks_msec() < _kick_until else Vector2.ZERO) \
-			+ hurt_fx.shake(Time.get_ticks_msec()) * WORLD_PX
+			+ (hurt_fx.shake(Time.get_ticks_msec()) + blade_shake(Time.get_ticks_msec())) * WORLD_PX
 
 
 ## M93: the pointer is on the left HUD (the tower: the weapon bay and the module rack), art px.
@@ -1076,6 +1103,57 @@ func map_covered() -> bool:
 
 
 ## M92: the hit-stop's frames run out, then time is given back.
+## M108: the blade's hit-stop (a parry, ONE CUT's strike, a slash that kills): a few drawn frames
+## of slowed time through the RunState factor. Never under reduce_flashing.
+## M108.4: `frames` the stop's length (a slash that hits, one that kills); the longer one wins.
+func blade_stop(frames := Tuning.card_blade_stop_frames) -> void:
+	if SaveGame.reduce_flashing() or frames <= 0 or ended != &"":
+		return
+	blade_stops += 1
+	blade_stop_frames = frames
+	_blade_frames = maxi(_blade_frames, frames)
+	RunState.set_time_factor(BLADE_STOP, Tuning.card_hurt_stop)
+
+
+## M108.4 (owner: "a stronger visual impact"): a slash that hit shakes the camera along the cut
+## (`px` art px, damped, Tuning.card_katana_shake_s; times the shake setting, which
+## reduce_flashing caps). No RNG.
+func blade_shake_start(dir: Vector2, px: float) -> void:
+	blade_shakes += 1
+	_blade_shake_at = Time.get_ticks_msec()
+	_blade_shake_dir = dir.normalized()
+	_blade_shake_px = px
+
+
+func blade_shake(now: int) -> Vector2:
+	var life := int(Tuning.card_katana_shake_s * 1000.0)
+	var a := now - _blade_shake_at
+	if a < 0 or a >= life or life <= 0:
+		return Vector2.ZERO
+	var amp := _blade_shake_px * (1.0 - float(a) / life) * Settings.shake_mult()
+	return (_blade_shake_dir * amp * (1.0 if (a / 35) % 2 == 0 else -0.6)).round()
+
+
+## M108.4: the blade killed something at `at`: a ring and sparks around it (nothing under reduce_flashing).
+func cut_kill_fx(at: Vector2, dir: Vector2) -> void:
+	if SaveGame.reduce_flashing() or not is_instance_valid(world):
+		return
+	KitFx.ring(world, at, 14, "bone")
+	var side := dir.orthogonal()
+	for off: Vector2 in [dir * 14.0, dir * 8.0 + side * 12.0, dir * 8.0 - side * 12.0]:
+		KitFx.play(world, "fx_spark", at + off, 16.0)
+	KitFx.play(world, "fx_glint", at + Vector2(0, -18), 12.0)
+
+
+func _tick_blade_stop() -> void:
+	if _blade_frames <= 0:
+		return
+	_blade_frames -= 1
+	if _blade_frames == 0 or ended != &"":
+		_blade_frames = 0
+		RunState.clear_time_factor(BLADE_STOP)
+
+
 func _tick_hurt_stop() -> void:
 	if _hurt_frames <= 0:
 		return
@@ -1416,7 +1494,7 @@ var _kill_bits_frac := 0.0
 func apply_boosts() -> void:
 	var dmg := card.boost("damage")
 	var forged := card.boost("forged_damage")
-	var rate := card.boost("fire_rate") + crown_rush()
+	var rate := card.boost("fire_rate") + crown_rush() + overdrive()
 	for w in loadout().slots:
 		if w == null:
 			continue
@@ -1429,11 +1507,13 @@ func apply_boosts() -> void:
 		if w.card_boost != want:
 			w.card_boost = want
 	if is_instance_valid(player):
-		player.set(&"boost_speed", 1.0 + card.boost("move_speed") + crown_rush())
+		player.set(&"boost_speed", 1.0 + card.boost("move_speed") + crown_rush() + overdrive())
 
 
 func lend_magazines() -> void:
 	for w in loadout().slots:
+		if CardGuns.is_blade(w):
+			continue   # M108: the Katana's blade has no magazine
 		if w.def.magazine <= 0 and w.card_mag <= 0:
 			w.card_mag = mag_of(w.def.id)
 			w.card_reload_s = Tuning.card_reload_s
@@ -3630,6 +3710,11 @@ func hand_gun(id: String, w: Weapon, spot: Vector2) -> Weapon:
 	else:
 		if at < 0:
 			at = lo.active
+		if CardGuns.is_blade(lo.slots[at]):
+			# M108: the Katana's blade never leaves its slot for a gun: the other slot gives way.
+			if lo.slots.size() < 2:
+				return null
+			at = (at + 1) % lo.slots.size()
 		var old := lo.slots[at]
 		lo.slots[at] = w
 		floor_guns.place(String(old.def.id), here(), spot, Vector2.INF, old, DROP_LOCK_MS)
@@ -3792,6 +3877,152 @@ func luck_again(at := Vector2.INF) -> bool:
 	if at != Vector2.INF:
 		lucky_pop(at + Vector2(14, -8))
 	return true
+
+
+## M108: the Katana's swing, whether the module is jammed or not (a jammed Katana is a plain blade).
+func _blade_tick(delta: float) -> void:
+	var at := card.find("katana")
+	if at >= 0:
+		card.at(at).call(&"blade_tick", delta)
+
+
+## M108: Parry's Overdrive running now: this much more move speed and fire rate (0.0: none).
+func overdrive() -> float:
+	var p := card.module("parry") if card != null else null
+	return Tuning.card_parry_overdrive if p != null and bool(p.call(&"overdrive")) else 0.0
+
+
+## M108: the Katana's slash at `at` toward `dir`: a crescent (`flip` mirrors it: the draw-cut
+## rises from the hip the player carries the blade on; `hot`: overclocked). Under reduce_flashing
+## its white frame is skipped. M108.7: `lunge`: the px the player lunged to get to `at`: a streak
+## of light lies along it, behind the player (its white frames skipped under reduce_flashing).
+func slash_fx(at: Vector2, dir: Vector2, flip: bool, hot: bool, lunge := 0.0) -> void:
+	if not is_instance_valid(world):
+		return
+	if lunge >= 4.0:
+		# From 10 art px behind where the lunge began to 4 short of the player.
+		var n := roundi(lunge / KitFx.PX) + 6
+		var trail := KitFx.new()
+		for f in range(2 if SaveGame.reduce_flashing() else 0, KitMods3.STREAK_FRAMES):
+			trail.frames.append(KitArt.tex_of("streak|%d|%d|%d" % [n, f, int(hot)], func() -> KitBuf: return KitMods3.lunge_streak(n, f, hot)))
+		trail.fps = 20.0
+		trail.position = (at - dir * (4.0 * KitFx.PX + n * KitFx.PX / 2.0)).round()
+		trail.rotation = dir.angle()
+		trail.z_index = -1   # under the player, as the dash's afterimages
+		trail.set_meta(&"lunge_streak", true)
+		world.add_child(trail)
+	var r := roundi(Tuning.card_katana_reach / KitFx.PX)
+	var span := roundi(Tuning.card_katana_arc_deg)
+	var fx := KitFx.new()
+	KitMods3.wave_r = r   # M108.5: the sword wave is drawn at the slash's size
+	KitMods3.wave_span = span
+	for f in range(KitMods3.SLASH_FULL if SaveGame.reduce_flashing() else 0, KitMods3.SLASH_FRAMES):
+		fx.frames.append(KitArt.tex_of("slash|%d|%d|%d|%d" % [r, span, f, int(hot)], func() -> KitBuf: return KitMods3.slash(r, span, f, hot)))
+	fx.fps = 20.0   # M108.5: six frames at 20: the stroke lives 0.3 s
+	fx.position = at.round()
+	fx.rotation = dir.angle()
+	fx.scale.y = -1.0 if flip else 1.0
+	fx.z_index = 20
+	world.add_child(fx)
+	var held := player.get_node_or_null(^"Kit") as KitActor if is_instance_valid(player) else null
+	if held != null:
+		held.swing(dir, float(span), flip)   # M108.1: the blade itself sweeps the cone
+	sound.play(&"blade_swing", 0.06, 1.0)
+
+
+## M108.9: a sword wave ended at `at` (flying along `dir`): its stroke thins out there (the slash's
+## last two frames, the wave's crescent, cyan) instead of vanishing. Nothing under reduce_flashing.
+func wave_fade_fx(at: Vector2, dir: Vector2) -> void:
+	if SaveGame.reduce_flashing() or not is_instance_valid(world):
+		return
+	var r := KitMods3.wave_r
+	var span := KitMods3.wave_span
+	var fx := KitFx.new()
+	for f in [KitMods3.SLASH_FRAMES - 2, KitMods3.SLASH_FRAMES - 1]:
+		fx.frames.append(KitArt.tex_of("wavefade|%d|%d|%d" % [r, span, f], func() -> KitBuf: return KitMods3.slash(r, span, f, true, KitMods3.WAVE_THICK)))
+	fx.fps = 14.0
+	fx.position = at.round()
+	fx.rotation = dir.angle()
+	fx.scale.y = -1.0 if dir.x < 0.0 else 1.0
+	fx.z_index = 20
+	fx.set_meta(&"wave_fade", true)
+	world.add_child(fx)
+
+
+## M108.2 (owner: "enemy feedback should be improved on hit ... hit animation"): the blade cut
+## `foe` along `dir`: its sprite jolts (KitActor.cut_hit) and a cut mark crosses it.
+func cut_mark_fx(foe: Node2D, dir: Vector2, flip: bool) -> void:
+	var kit := foe.get_node_or_null(^"Kit") as KitActor
+	if kit != null:
+		kit.cut_hit(dir)
+	if not is_instance_valid(world):
+		return
+	var fx := KitFx.new()
+	for f in range(1 if SaveGame.reduce_flashing() else 0, 4):
+		fx.frames.append(KitArt.tex_of("cutmark|%d" % f, func() -> KitBuf: return KitMods3.cut_mark(f)))
+	fx.fps = 24.0
+	fx.position = foe.global_position.round()
+	fx.rotation = dir.angle() + (-1.0 if flip else 1.0) * PI * 0.3
+	fx.z_index = 21
+	world.add_child(fx)
+
+
+## M108: the blade cut something at `at` (an enemy on the dash's path, a shot): a spark; `big` the
+## shadow strike's ring. Nothing under reduce_flashing.
+func cut_fx(at: Vector2, big := false) -> void:
+	if SaveGame.reduce_flashing() or not is_instance_valid(world):
+		return
+	KitFx.play(world, "fx_spark", at, 20.0)
+	if big:
+		KitFx.ring(world, at, 12, "red")
+		KitFx.play(world, "fx_glint", at + Vector2(0, -20), 12.0)
+
+
+## M108: Parry's stance: the arc around the player for `window` seconds (white while active, then
+## it fades in two frames). It follows the player. Under reduce_flashing the arc is violet, steady.
+func parry_fx(window: float) -> void:
+	if not is_instance_valid(player):
+		return
+	for c in player.get_children():
+		if c is KitFx and c.has_meta(&"parry_arc"):
+			c.queue_free()
+	var calm := SaveGame.reduce_flashing()
+	var r := roundi(Tuning.card_parry_arc / KitFx.PX)
+	var fx := KitFx.new()
+	fx.fps = 30.0
+	for i in maxi(1, roundi(window * fx.fps)):
+		fx.frames.append(KitArt.tex_of("parryarc|%d|%d" % [r, 2 if calm else 0], func() -> KitBuf: return KitMods3.parry_arc(r, 2 if calm else 0)))
+	for f in [1, 2, 3]:
+		fx.frames.append(KitArt.tex_of("parryarc|%d|%d" % [r, f], func() -> KitBuf: return KitMods3.parry_arc(r, f)))
+	fx.set_meta(&"parry_arc", true)
+	fx.z_index = 20
+	player.add_child(fx)
+	sound.play(&"parry_stance", 0.0)
+
+
+## M108: a parry landed at `at`: a white ring, a glint (nothing under reduce_flashing), its sound.
+func parry_hit_fx(at: Vector2) -> void:
+	sound.play(&"parry_hit", 0.0)
+	if SaveGame.reduce_flashing() or not is_instance_valid(world):
+		return
+	KitFx.ring(world, at, 10, "bone")
+	KitFx.play(world, "fx_glint", at + Vector2(0, -14), 14.0)
+
+
+## M108 ONE CUT: the player dashes from `from` to `to` (through the attacker): the cut's line between them.
+func strike_fx(from: Vector2, to: Vector2) -> void:
+	sound.play(&"blade_strike", 0.0)
+	if SaveGame.reduce_flashing() or not is_instance_valid(world) or from.distance_to(to) < 8.0:
+		return
+	var n := maxi(2, roundi(from.distance_to(to) / KitFx.PX))
+	var fx := KitFx.new()
+	for f in 4:
+		fx.frames.append(KitArt.tex_of("strikeline|%d|%d" % [n, f], func() -> KitBuf: return KitMods3.strike_line(n, f)))
+	fx.fps = 18.0
+	fx.position = ((from + to) / 2.0).round()
+	fx.rotation = (to - from).angle()
+	fx.z_index = 20
+	world.add_child(fx)
 
 
 ## Teleport: a lime ring and a glint where the player lands (the blast where they left is the
@@ -4536,6 +4767,10 @@ func timed_buffs() -> Array:
 	if qd != null and bool(qd.call(&"boosting")):
 		out.append(["QUICK-DRAW", "X%s DAMAGE" % String.num(float(qd.call(&"mult")), 1).trim_suffix(".0"), "quick_draw",
 				float(qd.get(&"boost_left")), float(qd.call(&"boost_s"))])
+	var pr := card.module("parry")
+	if pr != null and bool(pr.call(&"overdrive")):
+		out.append(["OVERDRIVE", "+%d%% SPEED, FIRE RATE" % roundi(Tuning.card_parry_overdrive * 100.0), "parry",
+				float(pr.get(&"overdrive_left")), Tuning.card_parry_overdrive_s])   # M108
 	if crown_left() > 0.0:
 		out.append(["CROWN RUSH", "+%d%% FIRE RATE, SPEED" % roundi(Tuning.card_crown_rush * 100.0), "champion",
 				crown_left(), Tuning.card_crown_rush_s])   # M102

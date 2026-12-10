@@ -114,6 +114,10 @@ func _exit_tree() -> void:
 		SoundKit.join()
 
 
+## M108: the card sounds added since the M107 hash ref; their players carry a name (see _adopt).
+const NAMED: Array[StringName] = [&"blade_swing", &"blade_wave", &"blade_strike", &"parry_stance", &"parry_hit"]
+
+
 ## The card's sounds are rendered: their players, what was asked for meanwhile.
 func _adopt() -> void:
 	var kit := SoundKit.build()
@@ -126,6 +130,10 @@ func _adopt() -> void:
 		p.max_polyphony = int(spec["poly"])
 		p.volume_db = float(spec["db"])
 		p.bus = SoundKit.bus_of(key)
+		# M108: a player with no name takes one of Godot's auto-name numbers, and the card
+		# hash reads such a number through one unnamed foe. So new sounds get a real name.
+		if NAMED.has(key):
+			p.name = "Card_%s" % key
 		add_child(p)
 		_players[key] = p
 	card_ready = true

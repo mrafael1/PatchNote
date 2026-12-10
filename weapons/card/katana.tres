@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeaponDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"katana"
+title = "Katana"
+mode = &"aimed"
+cooldown = 0.9
+damage = 8.0
+pellets = 1
+spread_deg = 0.0
+pierce = 99
+bounces = 0
+speed = 720.0
+lifetime = 0.4
+size = 1.0
+blast_radius = 0.0
+rarity = &"common"
+pitch = "A blade. One strong slash toward the cursor, no rounds."
+card_text = PackedStringArray("Katana: A blade. One strong slash toward the cursor, no rounds.")
