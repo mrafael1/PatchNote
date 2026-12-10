@@ -199,10 +199,13 @@ func test_the_offer_the_boot_flag_and_the_key_can_bring_them() -> void:
 	for i in 60:
 		seen[String(offers.debug_next(game.card).get("id", ""))] = true
 	assert_true(seen.has("transform") and seen.has("trainer"))
-	assert_true(InputMap.has_action(CardGame.TRANSFORM), "Q is bound while a card run lives")
+	assert_true(InputMap.has_action(CardGame.TRANSFORM), "its key is bound while a card run lives")
 	var q := InputEventKey.new()
+	q.physical_keycode = KEY_SPACE
+	assert_true(InputMap.action_has_event(CardGame.TRANSFORM, q), "SPACE: the one module key (the Parry's too)")
+	assert_true(InputMap.action_has_event(CardGame.PARRY, q))
 	q.physical_keycode = KEY_Q
-	assert_true(InputMap.action_has_event(CardGame.TRANSFORM, q))
+	assert_false(InputMap.action_has_event(CardGame.TRANSFORM, q), "not Q any more")
 
 
 # --- Transform ---------------------------------------------------------------------------------
@@ -217,7 +220,7 @@ func test_kills_fill_the_gauge_and_it_is_kept_between_rooms() -> void:
 	assert_eq(int(t.get(&"gauge")), 1, "a kill, a cell")
 	t.set(&"pressed", true)
 	t.tick(DT)
-	assert_false(bool(t.call(&"in_form")), "Q on a gauge that is not full does nothing")
+	assert_false(bool(t.call(&"in_form")), "the key on a gauge that is not full does nothing")
 	for i in 5:
 		t.on_kill(null, DamageInfo.make(1.0, &"projectile", &"player"))
 	assert_eq(int(t.get(&"gauge")), 6)
@@ -471,11 +474,11 @@ func test_the_eject_ends_the_form_and_the_gauge_goes_with_the_chip() -> void:
 	await _boot()
 	var before := InputMap.action_get_events(&"weapon_prev").size()
 	var t := _slot("transform", 0)
-	assert_eq(InputMap.action_get_events(&"weapon_prev").size(), before - 1, "Q leaves weapon_prev while it is slotted")
+	assert_eq(InputMap.action_get_events(&"weapon_prev").size(), before, "Q stays the previous weapon while it is slotted")
 	for i in 5:
 		t.on_kill(null, DamageInfo.make(1.0, &"projectile", &"player"))
 	assert_true(game.card.swap(0, "gold"), "swapped out")
-	assert_eq(InputMap.action_get_events(&"weapon_prev").size(), before, "and comes back with the eject")
+	assert_eq(InputMap.action_get_events(&"weapon_prev").size(), before)
 	assert_true(game.card.swap(0, "transform"))
 	assert_eq(int(game.card.module("transform").get(&"gauge")), 5, "the chip kept its fill")
 
@@ -940,3 +943,21 @@ func test_the_beast_has_three_poses_and_never_wears_red_or_gold() -> void:
 			if mint.has(m.at(x, y).to_rgba32()):
 				mn += 1
 	assert_gt(mn, 30)
+
+
+## Owner 2026-12-10 ("when you de transform to human again => small invincibility window"): the
+## form's end leaves card_beast_end_iframes of invulnerability. Fails without it (none after the form).
+func test_the_form_s_end_leaves_a_short_invulnerability() -> void:
+	await _boot()
+	var t := _slot("transform", 0)
+	_beast(t)
+	RunState.invincible = false
+	var health := Component.find(game.player, Health) as Health
+	health.set(&"_invuln_until", -1.0)
+	t.set(&"form_left", 0.01)
+	t.tick(0.05)
+	assert_false(bool(t.call(&"in_form")), "the form is over")
+	assert_true(health.is_invulnerable(), "nothing hurts right after")
+	RunState.game_time += Tuning.card_beast_end_iframes + 0.05
+	assert_false(health.is_invulnerable(), "only for a moment")
+	RunState.invincible = true

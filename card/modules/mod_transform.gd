@@ -1,6 +1,6 @@
 extends CardModule
 ## TRANSFORM (CHAOS, M109; owner 2026-12-09, the v21 mockup): the player's kills fill a gauge
-## (Tuning.card_beast_kills; kept from room to room). Q (CardGame.TRANSFORM) on a full gauge: the
+## (Tuning.card_beast_kills; kept from room to room). SPACE (CardGame.TRANSFORM, the key Parry uses too) on a full gauge: the
 ## beast form for Tuning.card_beast_s: big and tanky (a hit taken costs Tuning.card_beast_hit_cost
 ## seconds of form, not a heart), with claws on the fire button (a wide swipe toward the cursor,
 ## Tuning.card_beast_swipe_*). In form the guns, the Katana and Auto-fire wait (CardGame.beast();
@@ -9,7 +9,7 @@ extends CardModule
 ## toward the cursor (a zone where it lands: damage and a short stun, Tuning.card_beast_leap_* /
 ## card_beast_slam_*); OVERCLOCKED a kill in form adds card_beast_kill_s (card_beast_cap_s a form
 ## at most) and the form ends on a roar that stuns the room card_beast_roar_stun (never a boss).
-## EVOLVED (Evolve overclocked right above it): the form holds the last elite's attack: Q in form
+## EVOLVED (Evolve overclocked right above it): the form holds the last elite's attack: SPACE in form
 ## throws a ring of shots, once a form (only after an elite was killed with the module slotted).
 ## ALPHA (with Trainer, card-wide): the beast takes the shape of the team's highest-level monster
 ## and the team is in a frenzy while the form lasts (mod_trainer.gd).
@@ -33,7 +33,7 @@ var extended := 0            ## kills that added time (overclocked)
 var elite_attacks := 0
 var last_elite := ""         ## the look of the last elite killed ("" none)
 var alpha := ""              ## ALPHA: the monster's look this form wears ("" the beast)
-var pressed := false         ## a test or a tool presses Q; play reads CardGame.TRANSFORM
+var pressed := false         ## a test or a tool presses the key; play reads CardGame.TRANSFORM
 var leap_pressed := false    ## ...the dash key (CardGame eats it in form: take_keys)
 var swipe_pressed := false   ## ...the fire button
 var _elite_used := false
@@ -43,7 +43,6 @@ var _leap_cool := 0.0
 var _leap := {}              ## the leap running: {from, to, t}
 var _landed := 0.0           ## seconds the slam's frame stays
 var _stunned := {}           ## enemy -> game seconds its stun ends
-var _stolen: Array[InputEvent] = []   ## the Q events taken from `weapon_prev` while it is slotted
 
 
 func form_s() -> float:
@@ -71,26 +70,10 @@ func restore(d: Dictionary) -> void:
 	last_elite = String(d.get("elite", ""))
 
 
-## Q is `weapon_prev` in the project's map: while Transform is slotted the key is the form's only
-## (the wheel, TAB and 1 / 2 still switch); an eject gives it back.
-func on_slot() -> void:
-	if not InputMap.has_action(&"weapon_prev"):
-		return
-	for ev in InputMap.action_get_events(&"weapon_prev"):
-		var kev := ev as InputEventKey
-		if kev != null and (kev.physical_keycode == KEY_Q or kev.keycode == KEY_Q):
-			InputMap.action_erase_event(&"weapon_prev", ev)
-			_stolen.append(ev)
-
-
 func on_eject() -> void:
 	if in_form():
 		_end(false)
 	_unstun_all()
-	for ev in _stolen:
-		if InputMap.has_action(&"weapon_prev"):
-			InputMap.action_add_event(&"weapon_prev", ev)
-	_stolen = []
 
 
 func on_room_entered(_room: StageRoom) -> void:
@@ -208,6 +191,11 @@ func _end(natural: bool) -> void:
 			kit.lift = 0.0
 		if is_instance_valid(game.world):
 			KitFx.play(game.world, "fx_poof", game.player.global_position, 10.0)
+		# Owner 2026-12-10 ("when you de transform to human again => small invincibility window"):
+		# back in the small body among what the beast was fighting, nothing hurts for a moment.
+		var health := Component.find(game.player, Health) as Health
+		if health != null and Tuning.card_beast_end_iframes > 0.0:
+			health.grant_invulnerability(Tuning.card_beast_end_iframes)
 	if natural and state >= OVERCLOCKED:
 		roar()
 

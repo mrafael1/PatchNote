@@ -93,7 +93,7 @@ static func _eye(g: KitBuf, cx: int, cy: int, hot: bool, blink: bool) -> void:
 
 ## Transform. s: level, gauge (0..1), full, form (0..1 of the form left; -1: none), secs, leap
 ## (the leap is ready), elite (evolved: an elite's attack is held).
-## PROTOTYPE: an egg in the vat, the gauge's six cells, the Q key. 1.0: the egg cracks, claws show,
+## PROTOTYPE: an egg in the vat, the gauge's six cells, the SPACE key. 1.0: the egg cracks, claws show,
 ## + the leap lamp. OVERCLOCKED: the beast's eye open, + the roar lamp.
 static func _transform(g: KitBuf, s: Dictionary, t: float) -> void:
 	var r := KitArt.ramp("magenta")
@@ -130,7 +130,12 @@ static func _transform(g: KitBuf, s: Dictionary, t: float) -> void:
 		if i < on:
 			g.rect(39, y, 7, 1, cy[4] if hot else (gd[4] if full else r[4]))
 	# The key: lit when the gauge is full (and, evolved, while an elite's attack is held).
-	KitCard.key(g, 50, 3, "Q", (full and not hot) or (hot and bool(s.get("elite", false))))
+	# (SPACE: a wide cap with the space bar's bracket.)
+	var key_lit: bool = (full and not hot) or (hot and bool(s.get("elite", false)))
+	var face := "gold" if key_lit else "bone"
+	g.rect(49, 3, 12, 12, k).rect(50, 4, 10, 9, KitArt.c(face, 4 if key_lit else 3)).rect(50, 4, 10, 1, Color.WHITE)
+	g.rect(50, 12, 10, 1, KitArt.c(face, 2)).rect(50, 13, 10, 1, KitArt.c(face, 1))
+	g.rect(52, 9, 6, 1, k).put(52, 8, k).put(57, 8, k)
 	# The form's seconds.
 	g.rect(49, 17, 12, 11, k).rect(50, 18, 10, 9, KitArt.c("ink", 1))
 	if hot:

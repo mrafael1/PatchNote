@@ -59,7 +59,7 @@ const BUMP_MS := 900                   ## a shut door answers a push this often 
 const FUSE := &"card_fuse"             ## M77: the Fusion module's key (G), an action made at runtime
 const FLASK := &"flask"                ## M75: the Flask module's key (C), an action made at runtime
 const PARRY := &"card_parry"           ## M108: the Parry module's key (SPACE), an action made at runtime
-const TRANSFORM := &"card_transform"   ## M109: the Transform module's key (Q), an action made at runtime
+const TRANSFORM := &"card_transform"   ## M109: the Transform module's key (SPACE, as the Parry's: the one module key, owner 2026-12-10), an action made at runtime
 
 static var next_seed := 0              ## a test or a tool sets the run's seed (0: from the clock)
 static var force_art := Vector2i.ZERO  ## a test or a tool sets the art frame (ZERO: from the screen)
@@ -452,11 +452,13 @@ func _bind_interact() -> void:
 		sp.physical_keycode = KEY_SPACE
 		InputMap.action_add_event(PARRY, sp)
 		_made_parry = true
-	# M109: Q takes the beast form (the Transform module; while it is slotted Q leaves `weapon_prev`: mod_transform.gd).
+	# M109 (owner 2026-12-10: "instead of Q => space maybe to create a universal key"): SPACE takes
+	# the beast form too. SPACE is the one key a module's own action is on: with Parry and Transform
+	# both slotted, one press does both. Q stays `weapon_prev`.
 	if not InputMap.has_action(TRANSFORM):
 		InputMap.add_action(TRANSFORM)
 		var q := InputEventKey.new()
-		q.physical_keycode = KEY_Q
+		q.physical_keycode = KEY_SPACE
 		InputMap.action_add_event(TRANSFORM, q)
 		_made_transform = true
 	# M77: G fuses the two guns (the Fusion module); made here, gone with the scene.

@@ -2,15 +2,15 @@
 
 Boot with them: `-- --inert-save --modules=transform:1`, `--modules=trainer:2`, or both for ALPHA (`--modules=trainer:2,transform:2`).
 
-- **Transform: the gauge.** Kills fill six cells on the widget (12 kills). Full, the Q key on the widget lights. Q is no longer "previous weapon" while the module is on the card.
-- **The beast.** Q: you are a big blue beast for 6 s (9 s at 1.0), a bar above you drains. Fire is a claw swipe toward the cursor. The gun cards go dark with a lock; Auto-fire and the Katana wait too. A hit costs 1 s of form ("-1 S"), not a heart.
+- **Transform: the gauge.** Kills fill six cells on the widget (12 kills). Full, the SPACE key on the widget lights (the same key as the Parry: the one module key).
+- **The beast.** SPACE: you are a big blue beast for 6 s (9 s at 1.0), a bar above you drains. Fire is a claw swipe toward the cursor. The gun cards go dark with a lock; Auto-fire and the Katana wait too. A hit costs 1 s of form ("-1 S"), not a heart. When the form ends nothing hurts for 0.6 s.
 - **Leap slam (1.0).** The dash key jumps toward the cursor and lands on a zone: damage and a short stun.
 - **Overclocked.** Each kill in form adds 1.5 s ("+1.5 S", 15 s at most); the form ends on a roar that stuns the room 2 s.
 - **Trainer: capture.** Shoot a common enemy down to its last quarter: a mint dashed ring turns around it, an E key shows when you are close. E: it is yours, in mint, with its HP pips and level above it.
 - **The team.** 1 / 2 / 3 monsters by state. They attack what you last hit. Each levels from its own kills (LV 2 at 2 kills, LV 5 at 14). One that falls turns grey and sleeps until the room is cleared. Overclocked, a LV 5 one is bigger and sends a shockwave.
 - **ALPHA.** Both on the card: in form you are your best monster, in blue, and the team goes into a frenzy (orange chevrons): faster, and nothing can drop it.
 
-One-liners (PLAN 3, M109): Q leaves "previous weapon" while Transform is slotted: fine? Capture at 25% or the last hit point: right, or too easy on 3 HP enemies? Should a bomb monster pop once and be gone, or keep popping every 3 s as built? Is one shot ring the right "elite attack" for every elite?
+One-liners (PLAN 3, M109): SPACE does the Parry and the Transform at once when both are slotted: fine? Capture at 25% or the last hit point: right, or too easy on 3 HP enemies? Should a bomb monster pop once and be gone, or keep popping every 3 s as built? Is one shot ring the right "elite attack" for every elite?
 
 # Earlier: M108.5, the Katana's carry and a full slash (PLAN 2.10 "M108.5")
 
