@@ -391,8 +391,8 @@ var card_noon_s := 3.0                # HIGH NOON (Quick-draw touching Timer): a
 var card_noon_par_s := 1.0            # ...and each draw-shot kill adds this many seconds to the par
 var card_panic_packs := 1             # PANIC ROOM (Locked room touching Booster): packs the sealed room's cache adds to the Booster's stack
 # M73: the second batch of modules (all first guesses, untuned) and the stage chain.
-var card_stages := 4                 # the last stage's number (M79a: stage 2 is THE HEAP; M81a: 3 is THE KERNEL; M110b: 4 is THE RASTER). M85: the run starts at
-                                     # stage 0, the KEY STAGE, so a run has card_stages + 1 stages, shown as STAGE 1-5
+var card_stages := 5                 # the last stage's number (M79a: stage 2 is THE HEAP; M81a: 3 is THE KERNEL; M110b: 4 is THE RASTER; M111b: 5 is THE NETWORK). M85: the run starts at
+                                     # stage 0, the KEY STAGE, so a run has card_stages + 1 stages, shown as STAGE 1-6
 var card_key_stage_keys := 2         # M85: the KEY STAGE's armory door needs this many stage keys (one per epic room)
 # M79a (v15 stages_design.md 3, owner 2026-12-04): stage 2, THE HEAP. First guesses, to tune by play.
 var card_stage_rooms: Array[int] = [9, 11, 13, 13, 13]   # rooms in stages 1, 2, 3 (owner: 9 / 11 / 13; stage 1 keeps card_rooms); M110a: stage 4, 13; M111a: stage 5, 13
@@ -737,7 +737,7 @@ var raster_vsync_beam3 := 3.0        # ...its beam this many times thicker...
 var raster_vsync_gap3_w := 3.0 * TILE   # ...with one gap this wide...
 var raster_vsync_hop := 2            # ...and the boss jumps to its next spot every this many beam steps
 # M111a (v21 stages_design.md 2 and 4, owner 2026-12-10): stage 5, THE NETWORK (shown as STAGE 6).
-# First guesses, to tune by play. A normal run still ends at VSYNC.SYS: card_stages stays 4 until M111b.
+# First guesses, to tune by play. M111b: the stage is in the normal run (card_stages 5).
 var card_s5_enemies := 2.0           # a stage 5 fight room's enemies times this (a botnet counts 4)
 var card_s5_deep := 4                # ...rooms this deep or deeper get one more
 var card_s5_enemies_max := 13
@@ -792,6 +792,40 @@ var network_lag_flash := 0.3         # ...a hit on the ghost flashes red this lo
 var network_lag_safe := 0.6          # ...then nothing hits the ghost for this long
 var network_lag_merge := 0.5 * TILE  # ...and never while it stands this close to the player (one hit, not two)
 var network_lag_reach := 0.4 * TILE  # ...a shot hits the ghost within this of its middle
+# M111b (v21 stages_design.md 4): stage 5's elite and boss. First guesses, to tune by play.
+var network_mitm_hp := 48.0          # MAN-IN-THE-MIDDLE (THE THROTTLER has 44)
+var network_mitm_speed := 70.0       # it walks at the player while it holds nothing to send
+var network_mitm_knockback_scale := 0.15
+var network_mitm_turn := 60.0        # its capture cone turns to the player at this many degrees a second...
+var network_mitm_arc := 90.0         # ...and catches the player's shots that come in within this arc of it
+var network_mitm_reach := 11.0 * TILE   # ...the cone is drawn this long (a shot is caught when it reaches the relay)
+var network_mitm_hold := 0.7         # no new catch for this long: it sends back what it holds...
+var network_mitm_max := 8            # ...or at once when it holds this many
+var network_mitm_tell := 1.0         # the LANE shows this long before the volley (x kernel_tell)...
+var network_mitm_gap := 0.08         # ...then one ring every this many seconds, one a caught shot
+var network_node_hp := 14.0          # DDOS.EXE's wall nodes
+var network_node_speed := 0.0        # ...they stand at their posts
+var network_node_knockback_scale := 0.0
+var network_node_every := 5.0        # ...each sends its one attack every this many seconds...
+var network_node_tell := 0.6         # ...told this long (x kernel_tell)
+var network_node_bounces := 2        # PING node: its packet's path, this many wall bounces out, then back
+var network_node_bots := 2           # BOTS node: it holds this many bots (a dead one is back on its next beat)...
+var network_node_leash := 14.0 * TILE   # ...they hunt this far from it
+var network_node_wall_hp := 0.5      # WALL node: it holds one FIREWALL with this share of a FIREWALL's HP
+var network_ddos_hp := 210.0         # DDOS.EXE (VSYNC.SYS has 190)
+var network_ddos_entrance := 1.0     # it boots this long: no damage, no target
+var network_ddos_phase2 := 0.6       # FLOOD at or under this HP (each dead node takes a quarter of the way there)...
+var network_ddos_phase3 := 0.25      # ...UNPLUGGED at or under this
+var network_ddos_shift := 0.8        # a phase change (no damage)
+var network_ddos_idle := 0.7         # between two floods
+var network_ddos_flood_tell := 1.0   # FLOOD: the WALL BARs and their gaps show this long (x kernel_tell)...
+var network_ddos_flood_speed := 330.0   # ...then the ring walls cross the room at this speed...
+var network_ddos_flood_th := 14.0    # ...they hurt within this of their line (one hit a wall)...
+var network_ddos_gap_w := 2.75 * TILE   # ...but in their gaps, each this wide
+var network_ddos_roll_tell := 0.8    # UNPLUGGED: the LANE shows this long (x kernel_tell)...
+var network_ddos_roll := 720.0       # ...the cable ball rolls it at this speed...
+var network_ddos_stuck := 1.5        # ...and is stuck this long on the wall it hits (its touch hurts nobody then)
+var network_ddos_ball_r := 81.0      # ...the ball's radius (world px)
 var card_autofire_range := 11.0 * TILE   # Auto-fire: how far it picks a target (in line of sight)
 var card_teleport_distance := 4.0 * TILE # Teleport: the blink (it stops before a wall)
 var card_teleport_min := 0.75 * TILE     # ...a blink shorter than this does not happen (and costs nothing)

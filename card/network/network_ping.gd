@@ -1,3 +1,4 @@
+class_name NetworkPing
 extends NetworkFoe
 ## M111a PING (`ping`; v21 stages_design.md 4): a shot with HP. It is the shot: a cyan ball that
 ## rests, aims at the player (Tuning.network_ping_tell x kernel_tell: a dashed red echo line shows
@@ -31,16 +32,23 @@ func _ready() -> void:
 ## The path from `from` along `dir`: `bounces` wall hits, each a mirror bounce (the body's half
 ## width off the wall; never past the floor).
 func plan(from: Vector2, dir: Vector2, bounces: int) -> Array[Vector2]:
+	if not is_inside_tree():
+		return [from]
+	return plan_path(get_world_2d().direct_space_state, [get_rid()], from, dir, bounces, half_width)
+
+
+## M111b: the same path for any body of half width `half` (DDOS.EXE's PING node sends a packet
+## along it): rays in `space`, never against the bodies in `skip`.
+static func plan_path(space: PhysicsDirectSpaceState2D, skip: Array[RID], from: Vector2, dir: Vector2, bounces: int, half: float) -> Array[Vector2]:
 	var out: Array[Vector2] = [from]
 	var at := from
 	var d := dir.normalized()
-	if d == Vector2.ZERO or not is_inside_tree():
+	if d == Vector2.ZERO or space == null:
 		return out
-	var space := get_world_2d().direct_space_state
-	var pad := half_width + 3.0
+	var pad := half + 3.0
 	for i in bounces:
 		var q := PhysicsRayQueryParameters2D.create(at, at + d * 4000.0, Tuning.LAYER_WORLD)
-		q.exclude = [get_rid()]
+		q.exclude = skip
 		var hit := space.intersect_ray(q)
 		var p := floor_exit(at, d)
 		var n := Vector2.ZERO
@@ -55,7 +63,7 @@ func plan(from: Vector2, dir: Vector2, bounces: int) -> Array[Vector2]:
 				1 if e.y <= fr.position.y + 8.0 else (-1 if e.y >= fr.end.y - 8.0 else 0))
 		if at.distance_to(p) < 4.0 and i > 0:
 			break
-		p = inside(p, half_width)
+		p = inside(p, half)
 		out.append(p)
 		at = p
 		if n == Vector2.ZERO:

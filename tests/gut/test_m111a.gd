@@ -4,8 +4,8 @@ extends GutTest
 ## the network's look; its five enemies (ping, botnet, firewall, phisher, lagspike) do what the
 ## design says; two fight rooms a stage are LAG rooms (the player's ghost 1 s behind; a hit on it
 ## is a hit on the player after a 0.3 s red flash); enemy shots travel x1.2 there; a normal run
-## still ends at VSYNC.SYS (Tuning.card_stages stays 4; the stage's elite and boss are stand-ins
-## until M111b). Plus the two M110b fixes: the boss's name on a dark plate, VSYNC.SYS's posts
+## ended at VSYNC.SYS until M111b (which put the stage in the run, Tuning.card_stages 5, and its
+## own elite and boss in place of the stand-ins; test_m111b). Plus the two M110b fixes: the boss's name on a dark plate, VSYNC.SYS's posts
 ## clear of the minimap.
 ## Every test here fails on 19dfab3 (no NetworkPlan, NetworkFoes, LagEvent, KitNetwork; stage 5
 ## was a copy of stage 1 that a boot could not reach; the name had no plate, the right post stood
@@ -245,8 +245,8 @@ func test_spawn_rules_debuts_and_the_mix() -> void:
 	assert_eq(NetworkPlan.bodies("botnet"), 4, "a botnet counts its bots")
 
 
-func test_a_dev_boot_reaches_stage_5_and_a_normal_run_does_not() -> void:
-	assert_eq(Tuning.card_stages, 4, "the run's last stage is still THE RASTER")
+func test_a_boot_reaches_stage_5_the_runs_last_stage() -> void:
+	assert_eq(Tuning.card_stages, 5, "M111b: the run's last stage is THE NETWORK")
 	assert_eq(Tuning.card_stages_built, 5)
 	await _boot(7, 5)
 	assert_eq(game.stage_no, 5)
@@ -256,14 +256,12 @@ func test_a_dev_boot_reaches_stage_5_and_a_normal_run_does_not() -> void:
 	assert_eq(game.room_view.biome, "network", "baked in the network's look")
 	assert_eq(game.stage.rooms.size(), 13)
 	assert_not_null(game.network_marks)
-	# Stand-ins until M111b: the stage's ELITE and BOSS rooms hold stage 4's.
-	assert_eq(CardFoes.NETWORK_ELITE_STANDIN, "throttler")
-	assert_eq(CardFoes.NETWORK_BOSS_STANDIN, "vsync")
+	# M111b: the stage's own elite and boss (the stand-ins are gone).
 	var elite := CardFoes.spawn(StageRoom.ELITE, _mid(), 5)
 	var boss := CardFoes.spawn("boss", _mid() + Vector2(0, -150), 5)
 	await wait_physics_frames(2)
-	assert_true(elite is ThrottlerElite, "THE THROTTLER stands in for the elite")
-	assert_true(boss is VsyncBoss, "VSYNC.SYS stands in for the boss")
+	assert_true(elite is MitmElite, "MAN-IN-THE-MIDDLE is the stage's elite")
+	assert_true(boss is DdosBoss, "DDOS.EXE is the stage's boss")
 
 
 func test_past_the_built_stages_a_boot_stops_at_stage_5() -> void:
@@ -271,15 +269,15 @@ func test_past_the_built_stages_a_boot_stops_at_stage_5() -> void:
 	assert_eq(game.stage_no, 5, "never past the last stage built")
 
 
-func test_a_normal_run_still_ends_at_vsync() -> void:
-	await _boot(7, 4, "boss")
+func test_a_normal_run_ends_at_stage_5s_boss() -> void:
+	await _boot(7, 5, "boss")
 	await wait_physics_frames(3)
-	assert_eq(game.stage.biome, "raster")
-	assert_true(game.boss is VsyncBoss, "VSYNC.SYS")
+	assert_eq(game.stage.biome, "network")
+	assert_true(game.boss is DdosBoss, "DDOS.EXE")
 	_kill(game.boss)
 	await wait_physics_frames(2)
-	assert_true(game.shipped, "stage 4 is still the run's last stage: its boss ends the run")
-	assert_eq(game.reward, "", "no module offer, no way on to stage 5")
+	assert_true(game.shipped, "M111b: stage 5 is the run's last stage: its boss ends the run")
+	assert_eq(game.reward, "", "no module offer")
 
 
 # --- the numbers -----------------------------------------------------------------------------------

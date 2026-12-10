@@ -272,6 +272,8 @@ func _enemy_frame(body: Node2D, k: int) -> void:
 		var p := get_tree().get_first_node_in_group(&"player") as Node2D
 		if p != null and absf(p.global_position.x - body.global_position.x) > 4.0:
 			_flip = p.global_position.x < body.global_position.x
+	if body.get(&"kit_flip") != null:
+		_flip = bool(body.get(&"kit_flip"))   # M111b: a body that says which way it faces (MAN-IN-THE-MIDDLE's funnel)
 	var visual := body.get_node_or_null(^"Visual") as RectVisual
 	var tell := visual != null and (visual.telegraph > 0.02 or visual.rim > 0.75)
 	_frame = 2 if tell else (k + int(body.get_index())) % 2

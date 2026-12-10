@@ -38,7 +38,8 @@ const GAPS3: Array[float] = [0.5, 0.2, 0.74, 0.36, 0.62]
 ## The two posts of DOUBLE BUFFER and the spots of FRAME DROP (a share of the floor's width).
 ## M111a: both posts stand left of the minimap's corner (0.74 put the right copy under it).
 const POSTS: Array[float] = [0.2, 0.6]
-const SPOTS: Array[float] = [0.2, 0.35, 0.5, 0.65, 0.8, 0.65, 0.5, 0.35]
+## M111b: the last spot was 0.8, under the minimap: the five now run 0.14 to 0.6 (DOUBLE BUFFER's right post).
+const SPOTS: Array[float] = [0.14, 0.25, 0.36, 0.48, 0.6, 0.48, 0.36, 0.25]
 const HOVER := 0.24                    ## its height: this share of the floor from the top
 
 var kind: StringName = &"enemy"
@@ -384,7 +385,8 @@ func _begin_phase() -> void:
 	# Phase 3: the nearest spot, then the cycle (a SCAN first).
 	var best := 0
 	for i in SPOTS.size():
-		if absf(point_at(SPOTS[i]).x - global_position.x) < absf(point_at(SPOTS[best]).x - global_position.x):
+		# M111b: `<=`: of a spot's two places in the cycle the later one, so its first hops go west.
+		if absf(point_at(SPOTS[i]).x - global_position.x) <= absf(point_at(SPOTS[best]).x - global_position.x):
 			best = i
 	spot = best
 	global_position = point_at(SPOTS[spot])

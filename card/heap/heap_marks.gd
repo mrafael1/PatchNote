@@ -96,7 +96,7 @@ func _draw() -> void:
 		for m: Dictionary in e.call(&"heap_marks"):
 			match String(m["kind"]):
 				"lane":
-					_lane(m["from"], m["to"], float(m.get("u", 0.5)), k, red)
+					_lane(m["from"], m["to"], float(m.get("u", 0.5)), k, red, float(m.get("w", 14.0)))   # M111b: `w`, a wide lane (DDOS.EXE's ball)
 				"spot":
 					_spot(m["at"], k)
 				"cone":
@@ -121,6 +121,9 @@ func _draw() -> void:
 					_heat(m, k, red)
 				"scan":
 					_scan(m, k, red)
+				# M111b: DDOS.EXE's FLOOD (the WALL BARs, their gaps, the ring walls).
+				"flood":
+					_flood(m, k, red)
 				# M81a: stage 3's marks.
 				"beam":
 					_beam(m["from"], m["to"], float(m.get("u", 0.5)), k, red)
@@ -203,9 +206,9 @@ func _prints(points: Array, ages: Array, max_age: float) -> void:
 			draw_rect(Rect2((p + side * s).round() - Vector2(PX, PX), Vector2(PX * 2.0, PX * 2.0)), col)
 
 
-func _lane(from: Vector2, to: Vector2, u: float, k: int, red: Color) -> void:
+func _lane(from: Vector2, to: Vector2, u: float, k: int, red: Color, half := 14.0) -> void:
 	var dir := (to - from).normalized()
-	var side := dir.orthogonal() * 14.0
+	var side := dir.orthogonal() * half
 	draw_colored_polygon(PackedVector2Array([from + side, to + side, to - side, from - side]), KitStage.lane_color(u))
 	var n := int(from.distance_to(to) / (8.0 * PX))
 	for i in n:
@@ -341,6 +344,58 @@ func _scan(m: Dictionary, k: int, red: Color) -> void:
 	var prog := clampf((y - fr.position.y) / maxf(fr.size.y, 1.0), 0.0, 1.0) if live else 0.0
 	draw_rect(Rect2(wb.position, Vector2(wb.size.x, roundf(wb.size.y * prog))), red)
 	draw_rect(Rect2(wb.position.x, wb.position.y + roundf(wb.size.y * prog), wb.size.x, PX), Color.WHITE)
+
+
+## M111b: DDOS.EXE's FLOOD. `bars`: [{side ("n" "s" "w" "e"), gaps [(start, width)]}], a WALL BAR
+## along each of those walls with its gaps cut dark, and the gaps as pale lanes across the room
+## (stand where two cross); `u` 0..1 while they are told. `walls`: [{side, at, gaps}], the ring
+## walls on their way (a row of hollow rings on the line, none in a gap).
+func _flood(m: Dictionary, k: int, red: Color) -> void:
+	var fr := StageRoom.floor_rect()
+	var u := clampf(float(m["u"]), 0.0, 1.0)
+	var bone := KitArt.ramp("bone")
+	for b: Dictionary in m["bars"]:
+		var side := String(b["side"])
+		var vert := side == "n" or side == "s"
+		for q: Vector2 in b["gaps"]:
+			var lane := Rect2(q.x, fr.position.y, q.y, fr.size.y) if vert else Rect2(fr.position.x, q.x, fr.size.x, q.y)
+			draw_rect(lane, KitArt.alpha(bone[4], 0.07 + 0.07 * u))
+			var along := int(lane.size.y if vert else lane.size.x)
+			for d in range(12, along - 12, 24):
+				if u >= 1.0 or (d / 24 + k) % 2 == 0:
+					for e: float in [0.0, q.y - PX]:
+						draw_rect(Rect2(q.x + e, fr.position.y + d, PX, 12.0) if vert else Rect2(fr.position.x + d, q.x + e, 12.0, PX), bone[3])
+	for b: Dictionary in m["bars"]:
+		var side := String(b["side"])
+		var vert := side == "n" or side == "s"
+		var bar := Rect2(fr.position.x + 9.0, fr.position.y + 3.0 if side == "n" else fr.end.y - 15.0, fr.size.x - 18.0, 12.0) if vert \
+			else Rect2(fr.position.x + 3.0 if side == "w" else fr.end.x - 15.0, fr.position.y + 9.0, 12.0, fr.size.y - 18.0)
+		draw_rect(bar.grow(PX), KitArt.ink())
+		draw_rect(bar, KitArt.c("red", 1).lerp(red, u))
+		if u >= 1.0 or k % 2 == 0:
+			draw_rect(Rect2(bar.position, Vector2(bar.size.x, PX) if vert else Vector2(PX, bar.size.y)), KitArt.c("red", 4))
+		for q: Vector2 in b["gaps"]:
+			var cut := Rect2(q.x, bar.position.y - PX, q.y, bar.size.y + 2.0 * PX) if vert else Rect2(bar.position.x - PX, q.x, bar.size.x + 2.0 * PX, q.y)
+			draw_rect(cut, KitArt.ink())
+			draw_rect(cut.grow(-PX), KitArt.c("ink", 1))
+	var rt := KitArt.tex("pingring", k % 2)
+	var rs := rt.get_size() * PX
+	for w: Dictionary in m["walls"]:
+		var side := String(w["side"])
+		var vert := side == "n" or side == "s"
+		var at := float(w["at"])
+		var lo := fr.position.x if vert else fr.position.y
+		var hi := fr.end.x if vert else fr.end.y
+		var c := lo + 18.0
+		while c < hi - 6.0:
+			var open := false
+			for q: Vector2 in w["gaps"]:
+				if c >= q.x - 6.0 and c <= q.x + q.y + 6.0:
+					open = true
+			if not open:
+				var p := Vector2(c, at) if vert else Vector2(at, c)
+				draw_texture_rect(rt, Rect2((p - rs / 2.0).round(), rs), false)
+			c += 36.0
 
 
 func _spot(p: Vector2, k: int) -> void:

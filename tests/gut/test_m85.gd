@@ -215,7 +215,8 @@ func test_a_key_left_on_the_floor_waits_in_its_room() -> void:
 func test_the_stages_keep_their_content_and_show_one_more() -> void:
 	assert_eq([CardGame.shown_stage(0), CardGame.shown_stage(1), CardGame.shown_stage(2), CardGame.shown_stage(3)], [1, 2, 3, 4])
 	assert_eq(CardGame.shown_stage(4), 5, "M110b: THE RASTER is shown as STAGE 5")
-	assert_eq(Tuning.card_stages, 4, "M110b: the last stage is number 4 (THE RASTER); THE KERNEL is still number 3")
+	assert_eq(CardGame.shown_stage(5), 6, "M111b: THE NETWORK is shown as STAGE 6")
+	assert_eq(Tuning.card_stages, 5, "M111b: the last stage is number 5 (THE NETWORK); THE KERNEL is still number 3")
 	var kinds := []
 	for n in 4:
 		var rng := RandomNumberGenerator.new()
@@ -244,7 +245,7 @@ func test_booting_a_stage_still_builds_the_ones_before_it() -> void:
 
 
 func test_the_last_stage_still_ends_the_run() -> void:
-	# M110b: the run is five stages; THE KERNEL's armory leads on, THE RASTER's is the exit.
+	# M111b: the run is six stages; THE KERNEL's and THE RASTER's armories lead on, THE NETWORK's is the exit.
 	await _boot(7, 3)
 	assert_eq(game.stage_no, 3)
 	game.open_terminal()
@@ -257,7 +258,13 @@ func test_the_last_stage_still_ends_the_run() -> void:
 	await wait_physics_frames(2)
 	game._on_deployed()
 	await wait_physics_frames(2)
-	assert_eq(game.ended, &"clean", "STAGE 5's armory is the run's exit")
+	assert_eq(game.ended, &"", "STAGE 5's armory is no longer the run's exit")
+	assert_eq(game.stage_no, 5)
+	game.open_terminal()
+	await wait_physics_frames(2)
+	game._on_deployed()
+	await wait_physics_frames(2)
+	assert_eq(game.ended, &"clean", "STAGE 6's armory is the run's exit")
 
 
 # --- the UPGRADE chip ----------------------------------------------------------------------------

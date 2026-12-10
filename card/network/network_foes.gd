@@ -4,6 +4,8 @@ extends RefCounted
 ## builds stage 4's: each kind is a NetworkFoe script on a body built here once (a CharacterBody2D
 ## with its box, the RectVisual the kit hides, a Mover and a Health), packed and kept.
 ## "botnet" spawns the master; it makes its own bots ("bot": not a room's spawn id).
+## M111b: the stage's elite ("mitm"), its boss ("ddos", which moves itself: no Mover) and the
+## boss's wall nodes ("node").
 
 const IDS: Array[String] = ["ping", "botnet", "firewall", "phisher", "lagspike"]
 const SCRIPTS := {
@@ -13,11 +15,15 @@ const SCRIPTS := {
 	"firewall": "res://card/network/network_firewall.gd",
 	"phisher": "res://card/network/network_phisher.gd",
 	"lagspike": "res://card/network/network_lagspike.gd",
+	"mitm": "res://card/network/network_mitm.gd",    # M111b: the elite
+	"ddos": "res://card/network/network_ddos.gd",    # M111b: the boss
+	"node": "res://card/network/network_node.gd",    # M111b: one of the boss's four wall nodes
 }
 ## The body's box in world px (3 world px to the art px; the sprite is drawn by KitActor).
 const BOX := {
 	"ping": Vector2(33, 33), "botnet": Vector2(54, 48), "bot": Vector2(27, 27), "firewall": Vector2(84, 54),
 	"phisher": Vector2(42, 42), "lagspike": Vector2(36, 54),
+	"mitm": Vector2(84, 78), "ddos": Vector2(156, 186), "node": Vector2(54, 48),
 }
 
 static var _scenes := {}
@@ -51,7 +57,11 @@ static func scene(kind: String) -> PackedScene:
 	mover.name = "Mover"
 	var health := Health.new()
 	health.name = "Health"
-	for c: Node in [cs, visual, mover, health]:
+	var parts: Array[Node] = [cs, visual, mover, health]
+	if kind == "ddos":
+		parts.erase(mover)   # M111b: the boss moves itself
+		mover.free()
+	for c: Node in parts:
 		body.add_child(c)
 		c.owner = body
 	var packed := PackedScene.new()

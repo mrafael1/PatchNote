@@ -613,7 +613,7 @@ func test_reduce_flashing_keeps_the_tells_and_the_art_has_its_frames() -> void:
 # --- the run ---------------------------------------------------------------------------------------
 
 func test_root_mid_run_ejects_gives_its_reward_and_the_armory_leads_to_the_raster() -> void:
-	assert_eq(Tuning.card_stages, 4, "the run's last stage is THE RASTER")
+	assert_eq(Tuning.card_stages, 5, "M111b: the run's last stage is THE NETWORK")
 	await _boot(7, 3, "boss")
 	await wait_physics_frames(3)
 	assert_true(game.boss is RootBoss)
@@ -649,7 +649,10 @@ func test_the_armory_line_is_the_plain_one_before_the_other_stages() -> void:
 	assert_eq(game.perch.line, "THE ARMORY. SHOP, THEN TAKE THE DOOR.")
 
 
-func test_the_run_ends_as_v1_at_vsync_with_its_screen_off() -> void:
+## M111b: VSYNC.SYS is a mid-run boss (Tuning.card_stages 5; test_m111b). With the run cut at THE
+## RASTER it still ends it as v1.0, its screen off.
+func test_with_the_run_cut_at_the_raster_vsync_ends_it_as_v1_with_its_screen_off() -> void:
+	_tune("card_stages", 4)
 	var v := await _vsync()
 	assert_eq(v.end_look(), "vsync_off")
 	_kill(v)
@@ -670,9 +673,9 @@ func test_the_run_ends_as_v1_at_vsync_with_its_screen_off() -> void:
 	assert_eq(String(game.end_rows()[0]), "VSYNC.SYS PATCHED", "the end names the last boss")
 
 
-func test_the_minimap_shows_five_stage_pips_and_the_door_is_the_last_at_stage_4() -> void:
-	assert_eq(KitProps.STAGE_PIPS, 5)
-	assert_eq(CardGame.shown_stage(Tuning.card_stages), 5, "the run shows 5 stages")
+func test_the_minimap_lights_the_fifth_stage_pip_in_stage_4() -> void:
+	assert_eq(KitProps.STAGE_PIPS, 6, "M111b: six pips (STAGE 1-6)")
+	assert_eq(CardGame.shown_stage(Tuning.card_stages), 6, "M111b: the run shows 6 stages")
 	await _boot(7, 4)
 	assert_eq(game.stage_no, 4)
 	# The minimap's pips: the 5th lights in stage 4 only, and it clears the key's slot.
@@ -681,9 +684,9 @@ func test_the_minimap_shows_five_stage_pips_and_the_door_is_the_last_at_stage_4(
 		var sz := KitProps.minimap_size(grid.x, grid.y)
 		var at4 := KitProps.minimap(grid.x, grid.y, [], [], [], -1, [], 4)
 		var at3 := KitProps.minimap(grid.x, grid.y, [], [], [], -1, [], 3)
-		var fifth := Vector2i(6 + 4 * 8 + 2, sz.y - 7)
+		var fifth := Vector2i(6 + 4 * KitProps.PIP_PITCH + 1, sz.y - 7)   # M111b: a pip every PIP_PITCH px
 		assert_eq(at4.at(fifth.x, fifth.y).to_html(), gold.to_html(), "stage 5's pip is lit in THE RASTER")
 		assert_ne(at3.at(fifth.x, fifth.y).to_html(), gold.to_html(), "and dark in THE KERNEL")
-		assert_lt(5 + 5 * 8, sz.x - 15, "the pips stop before the key's slot")
+		assert_lt(5 + KitProps.STAGE_PIPS * KitProps.PIP_PITCH, sz.x - 15, "the pips stop before the key's slot")
 	assert_eq(KitStage.boss_title(3), "ROOT")
 	assert_eq(KitStage.boss_title(2), "DEFRAG.EXE")

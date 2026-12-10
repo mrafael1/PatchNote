@@ -35,9 +35,13 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M111a"
+const BUILD := "M111b"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
-const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE."}
+const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
+	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE."}   # M111b
+## M111b: what the mascot says when a mid-run boss past THE KERNEL's falls (by its stage): it is
+## down, the bug is not. (The last boss ends the run instead.)
+const BOSS_DOWN_LINES := {3: "ROOT IS DOWN. THE BUG GOT OUT.", 4: "VSYNC.SYS IS DOWN.\nTHE BUG IS ON THE WIRE."}
 const ART_MIN := Vector2i(534, 300)
 const ART_MAX := Vector2i(640, 360)
 const TOWER_W := 102
@@ -164,7 +168,7 @@ var _pick_take := Callable()
 ## lock (msec: not takeable before)}], and their views in the room shown now.
 const TERMINAL_ROOM := -1
 const DROP_LOCK_MS := 600
-var stage_no := 0                      ## M85: 0 the KEY STAGE, then 1-4 (shown_stage: STAGE 1-5; M110b: 4 is THE RASTER)
+var stage_no := 0                      ## M85: 0 the KEY STAGE, then 1-5 (shown_stage: STAGE 1-6; M110b: 4 is THE RASTER, M111b: 5 THE NETWORK)
 var sound: Sound                       ## M72
 var ears: CardSound
 var dropped: Array[Dictionary] = []
@@ -1009,9 +1013,10 @@ func _physics_process(delta: float) -> void:
 				room_view.set_door(s, "open", true)
 			_door_hold = Time.get_ticks_msec() + RoomView.OPEN_MS
 			if not shipped:   # M81c: the last boss: Blob's "PATCHED. ...SHIP IT." stands, no offer
-				if stage_no == 3:
-					# M110b: ROOT is a mid-run boss now: it is down, the bug is not.
-					perch.say("ROOT IS DOWN. THE BUG GOT OUT.\nGRAB ITS CORE!" if not core.is_empty() else "ROOT IS DOWN. THE BUG GOT OUT.", KitArt.BLOB_SURPRISED)
+				if BOSS_DOWN_LINES.has(stage_no):
+					# M110b: ROOT is a mid-run boss now: it is down, the bug is not. M111b: VSYNC.SYS too.
+					var down := String(BOSS_DOWN_LINES[stage_no])
+					perch.say(down + "\nGRAB ITS CORE!" if not core.is_empty() else down, KitArt.BLOB_SURPRISED)
 				else:
 					perch.say("IT IS GONE. GRAB ITS CORE!" if not core.is_empty() else "IT IS GONE.", KitArt.BLOB_SURPRISED)
 			_reward()

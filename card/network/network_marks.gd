@@ -5,6 +5,8 @@ extends Node2D
 ## link beams (violet with a red core that runs: they hurt; a new one is dim until it is armed),
 ## the LAG SPIKE's marked ghost (a see-through copy of the player on its crosshair), the
 ## FIREWALL's front (an orange arc on the side that stops shots) and the spark of a stopped shot.
+## M111b: MAN-IN-THE-MIDDLE's capture cone and the shots it holds; DDOS.EXE's cables to its
+## nodes, the shield round its core, its PING node's packet.
 ## (Their SPOTs and crosshairs are HeapMarks'.) It finds nothing before stage 5. Under
 ## reduce_flashing nothing runs or blinks. Presentation only.
 
@@ -50,10 +52,68 @@ func _draw() -> void:
 					draw_texture_rect(gt, Rect2(Vector2(roundf(at.x - gs.x / 2.0), roundf(at.y + 15.0 - gs.y + PX)), gs), false, Color(1, 1, 1, 0.7))
 				"front":
 					_front(m["at"], m["dir"], float(m["r"]), float(m["arc"]))
+				# M111b: MAN-IN-THE-MIDDLE's capture cone; DDOS.EXE's cables, shield and PING packet.
+				"capture":
+					_capture(m, k)
+				"cable":
+					_cable(m["points"], String(m["col"]), k)
+				"shield":
+					var sn := 44
+					for i in sn:
+						if (i + k) % 6 < 4:
+							var sa := TAU * i / sn
+							draw_rect(Rect2(((m["at"] as Vector2) + Vector2(cos(sa), sin(sa) * 0.95) * float(m["r"])).round() - Vector2(PX, PX), Vector2(PX, PX) * 2.0), KitArt.c("cyan", 3))
+				"packet":
+					var kt := KitArt.tex("pingring", k % 2)
+					var ks := kt.get_size() * PX * 2.0
+					draw_texture_rect(kt, Rect2(((m["at"] as Vector2) - ks / 2.0).round(), ks), false)
 				"spark":
 					var st := KitArt.tex("fx_spark", k % maxi(1, KitArt.frames("fx_spark")))
 					var ss := st.get_size() * PX
 					draw_texture_rect(st, Rect2(((m["at"] as Vector2) - ss / 2.0).round(), ss), false)
+
+
+## M111b: MAN-IN-THE-MIDDLE's capture cone: a see-through violet wedge `arc` wide and `reach`
+## long from its funnel, its two edges dashed; the shots it holds (`held`) wait at its mouth.
+func _capture(m: Dictionary, k: int) -> void:
+	var at: Vector2 = m["at"]
+	var dir: Vector2 = m["dir"]
+	var reach := float(m["reach"])
+	var half := float(m["arc"]) * 0.5
+	var tip := at + dir * 36.0
+	var a := tip + dir.rotated(-half) * reach
+	var b := tip + dir.rotated(half) * reach
+	var v := KitArt.ramp("violet")
+	draw_colored_polygon(PackedVector2Array([tip, a, b]), KitArt.alpha(v[2], 0.22))
+	_dashes(tip, a, v[3], k, 0)
+	_dashes(tip, b, v[3], k, 0)
+	var held := int(m.get("held", 0))
+	if held > 0:
+		var bt := KitArt.tex("bullet", k % maxi(1, KitArt.frames("bullet")))
+		var bs := bt.get_size() * PX
+		var side := dir.orthogonal()
+		for i in mini(held, 8):
+			var p := tip + dir * (12.0 + (i / 2) * 15.0) + side * (9.0 if i % 2 == 0 else -9.0)
+			draw_texture_rect(bt, Rect2((p - bs / 2.0).round(), bs), false)
+
+
+## M111b: a cable on the floor through `points`: an ink bed and a line in the ramp `col` (a live
+## node's lamp colour, lights running along it); "": dark (a dead node's, an unplugged core's).
+func _cable(points: Array, col: String, k: int) -> void:
+	var run := 0
+	for i in range(1, points.size()):
+		var from: Vector2 = points[i - 1]
+		var to: Vector2 = points[i]
+		draw_line(from, to, KitArt.ink(), 3.0 * PX)
+		draw_line(from, to, KitArt.c(col, 2) if col != "" else KitArt.c("ink", 3), PX)
+		if col != "":
+			var d := from.distance_to(to)
+			var dir := (to - from) / maxf(d, 0.001)
+			var n := int(d / (4.0 * PX))
+			for j in n:
+				if (j + run - k) % 5 == 0:
+					draw_rect(Rect2((from + dir * (j * 4.0 * PX)).round() - Vector2(PX, PX) * 0.5, Vector2(PX, PX)), KitArt.c(col, 4))
+			run += n
 
 
 ## A dashed line: 2 art px on, 3 off, running with the clock. Returns the dash count so far (the

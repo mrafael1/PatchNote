@@ -14,7 +14,10 @@ extends RefCounted
 ## Drawn in code into KitBuf: no image file. Presentation only: no RNG, no Tuning, no rules.
 
 const T := 16
-const FRAMES := {"ping": 3, "botmaster": 3, "bot": 3, "firewall": 3, "phisher": 3, "lagspike": 3, "pingring": 2}
+const FRAMES := {"ping": 3, "botmaster": 3, "bot": 3, "firewall": 3, "phisher": 3, "lagspike": 3, "pingring": 2,
+	# M111b: the elite, the boss (its tower, its cable ball, each with its face off) and its four nodes.
+	"mitm": 3, "ddos": 3, "ddos_off": 1, "ddos_ball": 3, "ddos_ball_off": 1,
+	"node_ping": 3, "node_bots": 3, "node_wall": 3, "node_lag": 3}
 const NO_OUTLINE := ["pingring"]
 
 static var _tiles := {}
@@ -36,6 +39,18 @@ static func draw(name: String, f: int) -> KitBuf:
 			return lagspike(f)
 		"pingring":
 			return ring(f)
+		"mitm":
+			return mitm(f)
+		"ddos":
+			return ddos(f)
+		"ddos_off":
+			return ddos(0, true)
+		"ddos_ball":
+			return ddos_ball(f)
+		"ddos_ball_off":
+			return ddos_ball(0, true)
+	if name.begins_with("node_"):
+		return node(f, name.trim_prefix("node_"))
 	return KitBuf.new(8, 8).rect(0, 0, 8, 8, Color.MAGENTA)
 
 
@@ -157,6 +172,161 @@ static func lagspike(f: int) -> KitBuf:
 		b.put(8, 12, KitArt.c("red", 2))
 	b.put(8, 0, KitArt.WHITE)
 	return b
+
+
+# --- M111b: the elite and the boss ----------------------------------------------------------------
+
+## MAN-IN-THE-MIDDLE (stage 5's elite, 42 x 40): a grey relay box with two faces (one cyan eye,
+## one magenta), a wide violet capture funnel on its front (the art's left), a resend barrel on
+## top, the key card hung under it. Frame 2 (the tell): the funnel's rim and throat go white,
+## the eyes white with red pupils, the barrel's mouth white.
+static func mitm(f: int) -> KitBuf:
+	var gy := KitArt.ramp("grey")
+	var v := KitArt.ramp("violet")
+	var b := KitBuf.new(42, 40)
+	var tell := f == 2
+	var k := 1 if f == 1 else 0
+	for x in 13:
+		var hh := roundi(13 - x * 0.75)
+		b.rect(1 + x, 19 - hh, 1, hh * 2, (KitArt.WHITE if tell else v[4]) if x < 2 else (v[3] if x < 6 else v[2]))
+		b.put(1 + x, 19 - hh, v[4]).put(1 + x, 18 + hh, v[1])
+	b.rect(3, 12, 9, 14, KitArt.ink()).rect(4, 14, 7, 10, v[4] if tell else v[0])
+	if tell:
+		b.rect(6, 16, 4, 6, KitArt.WHITE)
+	b.rect(13, 8, 24, 24, gy[2]).rect(13, 8, 24, 1, gy[4]).rect(36, 9, 1, 23, gy[1]).rect(13, 31, 24, 1, gy[1]).rect(13, 9, 1, 22, gy[3])
+	b.rect(17, 13, 6, 5, KitArt.ink()).rect(28, 13, 6, 5, KitArt.ink())
+	b.rect(18, 14, 4, 3, KitArt.WHITE if tell else KitArt.c("cyan", 3)).rect(29, 14, 4, 3, KitArt.WHITE if tell else KitArt.c("magenta", 3))
+	b.put(19, 15, KitArt.c("red", 2) if tell else KitArt.ink()).put(31, 15, KitArt.c("red", 2) if tell else KitArt.ink())
+	b.rect(25, 9, 1, 22, gy[1]).rect(18, 22, 5, 1, KitArt.ink()).rect(28, 21, 5, 1, KitArt.ink()).put(28, 22, KitArt.ink()).put(32, 22, KitArt.ink())
+	b.rect(20, 2, 10, 6, gy[1]).rect(20, 2, 10, 1, gy[3]).rect(23, 0, 4, 3, KitArt.ink()).rect(24, 0, 2, 2, KitArt.WHITE if tell else v[3])
+	var legs := [15, 21, 28, 34]
+	for n in legs.size():
+		b.rect(legs[n], 32, 2, 3 + ((n + k) % 2), KitArt.c("ink", 3))
+	KitRaster._keycard(b, 19, 31)
+	return b
+
+
+## DDOS.EXE (stage 5's boss, 56 x 66): a black server tower with a face panel (violet, angry
+## brows), four drive rows with LEDs, ports on its sides. Frame 2 (the tell): red pupils, the
+## mouth open, the LEDs white. `off`: the panel dark, the eyes shut (the frame a last boss ejects).
+static func ddos(f: int, off := false) -> KitBuf:
+	var gy := KitArt.ramp("grey")
+	var v := KitArt.ramp("violet")
+	var k := KitArt.ramp("rack")
+	var b := KitBuf.new(56, 66)
+	var tell := f == 2 and not off
+	b.rect(4, 2, 48, 58, k[3]).rect(4, 2, 48, 2, k[4]).rect(4, 4, 2, 56, k[4]).rect(50, 4, 2, 56, k[1]).rect(4, 58, 48, 2, k[1])
+	b.rect(8, 6, 40, 22, KitArt.ink())
+	if off:
+		b.rect(9, 7, 38, 20, KitArt.c("ink", 1))
+		b.rect(13, 15, 10, 1, gy[1]).rect(33, 15, 10, 1, gy[1]).rect(22, 23, 12, 1, gy[1])
+	else:
+		b.rect(9, 7, 38, 20, v[1] if tell else v[0])
+		b.rect(13, 11, 10, 8, KitArt.WHITE).rect(33, 11, 10, 8, KitArt.WHITE)
+		var look := 1 if f == 1 else 0
+		var pupil: Color = KitArt.c("red", 2) if tell else v[2]
+		b.rect(18 + look, 14, 4, 4, pupil).rect(34 + look, 14, 4, 4, pupil)
+		b.line(11, 8, 24, 11, KitArt.ink()).line(45, 8, 32, 11, KitArt.ink()).line(11, 9, 24, 12, KitArt.ink()).line(45, 9, 32, 12, KitArt.ink())
+		if tell:
+			b.rect(20, 21, 16, 5, KitArt.ink())
+			for i in 8:
+				b.put(21 + i * 2, 21, KitArt.WHITE)
+			b.rect(22, 23, 12, 2, KitArt.c("red", 1))
+		else:
+			b.rect(22, 22, 12, 2, KitArt.ink())
+			for i in 6:
+				b.put(23 + i * 2, 22, KitArt.WHITE)
+	for j in 4:
+		var y := 31 + j * 7
+		b.rect(8, y, 40, 5, KitArt.ink()).rect(9, y + 1, 26, 3, k[2])
+		for i in 6:
+			b.rect(10 + i * 4, y + 2, 2, 1, k[4])
+		for i in 3:
+			var on := KitArt.hash3(i, j, f) % 3
+			var led: Color = KitArt.c("ink", 3) if off else (KitArt.WHITE if tell else (KitArt.c("lime", 3) if on == 0 else (KitArt.c("cyan", 3) if on == 1 else KitArt.c("lime", 1))))
+			b.put(38 + i * 3, y + 2, led)
+	for y: int in [14, 30, 46]:
+		b.rect(1, y, 3, 5, gy[1]).put(1, y + 2, KitArt.c("ink", 3) if off else KitArt.c("cyan", 3))
+		b.rect(52, y, 3, 5, gy[1]).put(54, y + 2, KitArt.c("ink", 3) if off else KitArt.c("cyan", 3))
+	b.rect(8, 60, 8, 4, gy[1]).rect(40, 60, 8, 4, gy[1]).rect(22, 0, 12, 2, gy[2])
+	return b
+
+
+## One of DDOS.EXE's wall nodes (22 x 24): a switch box with a face, four ports, and one lamp on
+## a stalk in its attack's colour (`id`: "ping" cyan, "bots" orange, "wall" brick, "lag" bone).
+## Frame 2 (the tell): the lamp white, the pupils red.
+static func node(f: int, id: String) -> KitBuf:
+	var c: Array = KitArt.ramp({"ping": "cyan", "bots": "orange", "wall": "brick", "lag": "bone"}.get(id, "cyan"))
+	var k := KitArt.ramp("rack")
+	var b := KitBuf.new(22, 24)
+	var tell := f == 2
+	b.rect(10, 0, 2, 5, KitArt.c("grey", 3)).disc(11, 1.5, 2, KitArt.WHITE if tell else c[3])
+	b.rect(1, 5, 20, 16, k[3]).rect(1, 5, 20, 1, k[4]).rect(20, 6, 1, 15, k[1]).rect(1, 20, 20, 1, k[1])
+	b.rect(3, 8, 16, 6, KitArt.ink()).rect(5, 9, 3, 3, KitArt.WHITE).rect(13, 9, 3, 3, KitArt.WHITE)
+	b.put(7, 11, KitArt.c("red", 2) if tell else KitArt.ink()).put(13, 11, KitArt.c("red", 2) if tell else KitArt.ink())
+	for i in 4:
+		b.rect(3 + i * 4, 16, 3, 3, KitArt.ink()).put(4 + i * 4, 17, c[3] if (i + f) % 2 == 1 else c[1])
+	b.rect(3, 21, 3, 2, KitArt.c("ink", 3)).rect(16, 21, 3, 2, KitArt.c("ink", 3))
+	return b
+
+
+## An ellipse's outline into `b`, 1 px, kept inside the disc of radius `clip` round (cx, cy).
+static func _loop(b: KitBuf, cx: float, cy: float, rx: float, ry: float, col: Color, clip: float, mx: float, my: float) -> void:
+	var n := int(maxf(rx, ry) * 7.0)
+	for i in n:
+		var a := TAU * i / n
+		var x := roundf(cx + cos(a) * rx)
+		var y := roundf(cy + sin(a) * ry)
+		if (x - mx) * (x - mx) + (y - my) * (y - my) < clip * clip - 4.0:
+			b.put(x, y, col)
+
+
+## DDOS.EXE unplugged (phase 3, 74 x 74): a ball of cables (cyan, lime, grey and violet loops on
+## a dark core) round its face, loose plugs whipping off it. Frames 0 and 1 roll; frame 2 (stuck
+## on a wall): the eyes wide, the mouth open. `off`: the eyes shut, the cables dim.
+static func ddos_ball(f: int, off := false) -> KitBuf:
+	var b := KitBuf.new(74, 74)
+	var m := 37.0
+	var r := 29.0
+	var gy := KitArt.ramp("grey")
+	b.disc(m, m, r + 1.0, KitArt.ink()).disc(m, m, r, gy[1] if not off else gy[0])
+	var cols: Array = [KitArt.c("cyan", 3), KitArt.c("lime", 3), gy[4], KitArt.c("violet", 3)]
+	if off:
+		cols = [KitArt.c("cyan", 1), KitArt.c("lime", 1), gy[2], KitArt.c("violet", 1)]
+	for i in 9:
+		var a := i * 0.7 + (f % 2) * 0.4
+		var rr := r - 2.0 - (i % 3) * 5.0
+		_loop(b, m + roundf(cos(a) * 3.0), m + roundf(sin(a) * 3.0), rr, maxf(3.0, roundf(rr * (0.35 + (i % 4) * 0.2))), cols[i % 4], r, m, m)
+	b.rect(m - 13, m - 7, 26, 15, KitArt.ink()).rect(m - 12, m - 6, 24, 13, KitArt.c("violet", 0))
+	if off:
+		b.rect(m - 9, m - 2, 6, 1, gy[1]).rect(m + 3, m - 2, 6, 1, gy[1]).rect(m - 6, m + 3, 12, 1, gy[1])
+	elif f == 2:
+		b.rect(m - 9, m - 5, 6, 6, KitArt.WHITE).rect(m + 3, m - 5, 6, 6, KitArt.WHITE)
+		b.rect(m - 7, m - 3, 2, 2, KitArt.c("red", 2)).rect(m + 5, m - 3, 2, 2, KitArt.c("red", 2))
+		b.rect(m - 5, m + 2, 10, 4, KitArt.ink()).rect(m - 4, m + 3, 8, 2, KitArt.c("red", 1))
+	else:
+		b.rect(m - 9, m - 4, 6, 5, KitArt.WHITE).rect(m + 3, m - 4, 6, 5, KitArt.WHITE)
+		b.rect(m - 6, m - 2, 3, 3, KitArt.c("red", 2)).rect(m + 3, m - 2, 3, 3, KitArt.c("red", 2))
+		b.rect(m - 6, m + 3, 12, 2, KitArt.ink())
+		for i in 6:
+			b.put(m - 5 + i * 2, m + 3, KitArt.WHITE)
+	if not off:
+		for i in 5:
+			var a2 := i * 1.3 + f * 0.4
+			var x0 := m + roundf(cos(a2) * r)
+			var y0 := m + roundf(sin(a2) * r)
+			var x1 := m + roundf(cos(a2 + 0.3) * (r + 6.0))
+			var y1 := m + roundf(sin(a2 + 0.3) * (r + 6.0))
+			b.line(x0, y0, x1, y1, KitArt.c("cyan", 2)).rect(x1 - 1, y1 - 1, 3, 3, KitArt.c("bone", 4))
+	return b
+
+
+## The boss room's socket (56 x 56 at `x`, `y`): a dark well in the floor with four contact
+## strips, where DDOS.EXE is plugged in.
+static func socket(g: KitBuf, x: int, y: int) -> void:
+	g.rect(x, y, 56, 56, KitArt.ink()).rect(x + 2, y + 2, 52, 52, KitArt.c("network", 0))
+	for i in 4:
+		g.rect(x + 6 + i * 12, y + 6, 8, 2, KitArt.c("network", 3))
 
 
 ## The S5 kinds' hollow ring (7 x 7, its own ink rim): red, lighter on its second frame.
@@ -385,7 +555,10 @@ static func room(cols: int, rows: int, doors: Array, blocks: Array, salt := 0) -
 
 ## Dresses a baked network room in place: the stage's floor props (StageRoom.props: they block the
 ## way) as floor racks and cable spools. No red in props. Returns no racks.
-static func dress(g: KitBuf, _cols: int, _rows: int, props: Array, _salt: int, _kind: String) -> Array[int]:
+static func dress(g: KitBuf, cols: int, rows: int, props: Array, _salt: int, kind: String) -> Array[int]:
+	if kind == "boss":
+		# M111b: DDOS.EXE's socket in the middle of the floor (it stays once the boss is down).
+		socket(g, cols * T / 2 - 28, (rows + 1) * T / 2 - 28)
 	for q: Array in props:
 		floor_prop(g, String(q[0]), int(q[1]), int(q[2]))
 	return []

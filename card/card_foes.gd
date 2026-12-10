@@ -19,11 +19,6 @@ const ELITE_SCENE := preload("res://card/elite.tscn")
 const BOSS_SCENE := preload("res://card/boss.tscn")
 ## Enemies also stop at the doors (a plug the player and the shots pass): this body layer.
 const PLUG_LAYER := 1 << 5
-## M111a: stage 5 (THE NETWORK) has no elite and no boss of its own yet: these RasterFoes ids stand
-## in its ELITE and BOSS rooms so a dev run of the stage can be finished. M111b replaces them with
-## MAN-IN-THE-MIDDLE and DDOS.EXE.
-const NETWORK_ELITE_STANDIN := "throttler"
-const NETWORK_BOSS_STANDIN := "vsync"
 ## M84 (PLAN 0.18, Normal): a common enemy of a crowded room carries its share of the room's bits
 ## (a float, base commons / all commons); CardGame pays per_kill times it, the fractions carried.
 const SHARE := &"card_bits_share"
@@ -164,7 +159,7 @@ static func spawn(id: String, at: Vector2, stage_no := 1) -> Node:
 		if stage_no == 4:
 			return RasterFoes.spawn("throttler", at)   # M110b: stage 4's elite, THE THROTTLER
 		if stage_no == 5:
-			return RasterFoes.spawn(NETWORK_ELITE_STANDIN, at)   # M111a: until M111b's MAN-IN-THE-MIDDLE
+			return NetworkFoes.spawn("mitm", at)   # M111b: stage 5's elite, MAN-IN-THE-MIDDLE
 		return RunState.spawn(ELITE_SCENE, at, {&"from_spawner": true})
 	if id == "boss":
 		if stage_no == 2:
@@ -174,7 +169,7 @@ static func spawn(id: String, at: Vector2, stage_no := 1) -> Node:
 		if stage_no == 4:
 			return RasterFoes.spawn("vsync", at)   # M110b: stage 4's boss, VSYNC.SYS
 		if stage_no == 5:
-			return RasterFoes.spawn(NETWORK_BOSS_STANDIN, at)   # M111a: until M111b's DDOS.EXE
+			return NetworkFoes.spawn("ddos", at)   # M111b: stage 5's boss, DDOS.EXE
 		return RunState.spawn(BOSS_SCENE, at, {&"from_spawner": true})
 	var ramp := 1.0 if id == "trojan" else common_hp(stage_no)   # M103: every common enemy, by stage (M103.1 owner: not the trojan, it had plenty)
 	if NetworkFoes.has(id):

@@ -1,4 +1,17 @@
-# Next playtest: M110b, a run of five stages: THE THROTTLER and VSYNC.SYS (PLAN 2.13)
+# Next playtest: M111b, a run of six stages: MAN-IN-THE-MIDDLE and DDOS.EXE (PLAN 2.15)
+
+Straight to the new stage: `godot --path . -- --inert-save --stage=5` (add `--room=elite` or `--room=boss` to start in that room).
+
+- **Six stages.** VSYNC.SYS is no longer the end: it drops its core and a module, the teleporter opens, and the armory's door says STAGE 6. The minimap has six (smaller) pips.
+- **MAN-IN-THE-MIDDLE (elite).** A grey relay with a violet cone that turns slowly toward you. Shots fired into the cone are caught ("CAUGHT n"); a red lane then shows where they come back ("RESEND n"). Go round it and shoot its back, or stop firing and step off the lane.
+- **DDOS.EXE, NODES.** The tower is shielded. Four small nodes on the walls (PING, BOTS, WALL, LAG) each run one attack; kill all four. Each one takes a piece of the boss's bar.
+- **FLOOD (60%).** Lit bars on two walls and light strips on the floor, then two walls of rings cross the room. Stand where two strips cross.
+- **UNPLUGGED (25%).** A ball of cable. A red lane, then it rolls and sticks to the wall for 1.5 s: hit it then.
+- **The end.** "V1.0 SHIPPED" now comes after DDOS.EXE.
+- **Fix.** VSYNC.SYS no longer hops under the minimap in FRAME DROP.
+
+One-liners (PLAN 3, M111b): Should a caught shot come back on its own path? Should piercing shots get through the cone? Is 10% a node right? Two flood walls a wave, or all four? Should the ball be hittable only when stuck? Are the two new mascot lines right? Are the smaller pips readable?
+# Earlier: M110b, a run of five stages: THE THROTTLER and VSYNC.SYS (PLAN 2.13)
 
 Straight to the new stage: `godot --path . -- --inert-save --stage=4` (add `--room=elite` or `--room=boss` to start in that room).
 

@@ -221,8 +221,8 @@ func test_spawn_rules_debuts_and_the_mix() -> void:
 	assert_between(share, 0.3, 0.6, "about half the mixed rooms' enemies are the stage's own (%.2f)" % share)
 
 
-func test_a_boot_reaches_stage_4_the_runs_last_stage() -> void:
-	assert_eq(Tuning.card_stages, 4, "M110b: the run's last stage is THE RASTER")
+func test_a_boot_reaches_stage_4_in_the_normal_run() -> void:
+	assert_eq(Tuning.card_stages, 5, "M111b: the run's last stage is THE NETWORK; THE RASTER is number 4, inside it")
 	assert_gte(Tuning.card_stages_built, 4)   # M111a: 5 (THE NETWORK, a dev boot only)
 	await _boot(7, 4)
 	assert_eq(game.stage_no, 4)
@@ -276,13 +276,25 @@ func test_root_is_a_mid_run_boss_once_the_run_has_a_stage_after_it() -> void:
 	assert_eq(game.ended, &"")
 
 
-func test_the_run_ends_at_stage_4s_boss_room() -> void:
+func test_the_run_ends_at_stage_4s_boss_room_when_it_is_cut_there() -> void:
+	_tune("card_stages", 4)   # the run as it was before M111b: VSYNC.SYS last
 	await _boot(7, 4, "boss")
 	await wait_physics_frames(3)
 	assert_true(game.boss is VsyncBoss, "VSYNC.SYS")
 	_kill(game.boss)
 	await wait_physics_frames(2)
-	assert_true(game.shipped, "stage 4 is the run's last stage: its boss ends the run")
+	assert_true(game.shipped, "stage 4 as the run's last stage: its boss ends the run")
+
+
+func test_vsync_is_a_mid_run_boss_once_the_run_has_a_stage_after_it() -> void:
+	await _boot(7, 4, "boss")
+	await wait_physics_frames(3)
+	assert_true(game.boss is VsyncBoss, "VSYNC.SYS")
+	_kill(game.boss)
+	await wait_seconds(2.5)
+	assert_false(game.shipped, "M111b: VSYNC.SYS is not the last boss any more")
+	assert_eq(game.ended, &"", "the run goes on")
+	assert_ne(game.reward, "", "its module offer comes")
 
 
 # --- the numbers -----------------------------------------------------------------------------------

@@ -28,6 +28,7 @@ const BOSS_NAME := "VIRUS.EXE"
 const BOSS_NAME_2 := "DEFRAG.EXE"   ## M79b: stage 2's boss
 const BOSS_NAME_3 := "ROOT"   ## M81b: stage 3's boss
 const BOSS_NAME_4 := "VSYNC.SYS"   ## M110b: stage 4's boss
+const BOSS_NAME_5 := "DDOS.EXE"   ## M111b: stage 5's boss
 const BAR_W := 232
 
 
@@ -534,7 +535,9 @@ static func boss_name(stage_no := 1) -> KitBuf:
 
 
 static func boss_title(stage_no := 1) -> String:
-	if stage_no >= 4:
+	if stage_no >= 5:
+		return BOSS_NAME_5
+	if stage_no == 4:
 		return BOSS_NAME_4
 	return BOSS_NAME_2 if stage_no == 2 else (BOSS_NAME_3 if stage_no == 3 else BOSS_NAME)
 
