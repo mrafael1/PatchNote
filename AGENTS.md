@@ -90,7 +90,7 @@ Rules nothing enforces:
   4. Doc/code mismatches found.
   5. Open questions and the defaults you took.
 - Ask first (a builder agent: stop and put the question in the report; an interactive session: ask the owner): a new plan revision or large design, changing a hash ref, any push outside a milestone, touching the owner's save or `builds\windows\`.
-- Never: delete an archived `PLAN.vN.md` / `ROADMAP.vN.md` without the owner's OK (v2-v8 went on the owner's request, 2026-12-10; git history keeps them), or retune difficulty from bot numbers alone.
+- Never: delete an archived `PLAN.vN.md` / `ROADMAP.vN.md` without the owner's OK (v1-v8 went on the owner's request, 2026-12-10; git history keeps them), or retune difficulty from bot numbers alone.
 
 ## 7. Docs and decisions
 
