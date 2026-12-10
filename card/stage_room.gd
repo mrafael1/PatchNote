@@ -42,7 +42,8 @@ var loose := {}
 ## M81a: a stage 3 GRAVITY BUG room (KernelPlan.gravity): gravity flips while its fight lasts.
 var gravity := false
 ## M110a: the map event of a stage past THE KERNEL that runs while this room's fight lasts ("":
-## none; "tear": stage 4's V-SYNC TEAR; StageGen.event_rooms). The minimap and the door plate mark it.
+## none; "tear": stage 4's V-SYNC TEAR; M111a "lag": stage 5's LAG; StageGen.event_rooms). The
+## minimap and the door plate mark it.
 var event := ""
 var visited := false
 var cleared := false

@@ -406,6 +406,12 @@ func _draw() -> void:
 			draw_texture_rect(fg, Rect2(-fgs / 2.0, fgs), false)
 			draw_set_transform(Vector2.ZERO)
 			return
+		if body != null and body.has_meta(&"card_ring"):
+			# M111a: stage 5's enemies fire hollow rings.
+			var rg := KitArt.tex("pingring", _frame % 2)
+			var rgs := rg.get_size() * px
+			draw_texture_rect(rg, Rect2(-rgs / 2.0, rgs), false)
+			return
 		if body != null and body.has_meta(&"card_packet"):
 			# M79a: stage 2's enemies fire square packets (the shape says which stage fired).
 			var pk := KitArt.tex("packet", _frame % 2)

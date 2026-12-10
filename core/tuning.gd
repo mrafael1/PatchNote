@@ -317,7 +317,7 @@ var card_room_enemies_per_depth := 1 # ...plus this many per room further from i
 var card_room_enemies_max := 7
 # M103 (owner 2026-12-09: enemies die too fast; shown STAGE 2 and later still easy). Inside numbers.
 var card_hp_all := 1.3               # every common enemy's HP times this (elites and bosses keep their own)
-var card_stage_hp: Array[float] = [1.0, 1.2, 1.4, 1.6, 1.8]   # ...then times this by stage (KEY STAGE, BOARD, HEAP, KERNEL; M110a: RASTER)
+var card_stage_hp: Array[float] = [1.0, 1.2, 1.4, 1.6, 1.8, 2.0]   # ...then times this by stage (KEY STAGE, BOARD, HEAP, KERNEL; M110a: RASTER; M111a: NETWORK)
 var card_s1_enemies := 1.15          # THE BOARD's fight rooms: enemies times this (its cap one more)
 var card_aggro_delay := 0.4          # M105: a room's enemies go about their business this long after the player comes in (or until hurt)
 var card_idle_rate := 1.6            # ...their sway's pace (radians a second)...
@@ -395,7 +395,7 @@ var card_stages := 4                 # the last stage's number (M79a: stage 2 is
                                      # stage 0, the KEY STAGE, so a run has card_stages + 1 stages, shown as STAGE 1-5
 var card_key_stage_keys := 2         # M85: the KEY STAGE's armory door needs this many stage keys (one per epic room)
 # M79a (v15 stages_design.md 3, owner 2026-12-04): stage 2, THE HEAP. First guesses, to tune by play.
-var card_stage_rooms: Array[int] = [9, 11, 13, 13]   # rooms in stages 1, 2, 3 (owner: 9 / 11 / 13; stage 1 keeps card_rooms); M110a: stage 4, 13
+var card_stage_rooms: Array[int] = [9, 11, 13, 13, 13]   # rooms in stages 1, 2, 3 (owner: 9 / 11 / 13; stage 1 keeps card_rooms); M110a: stage 4, 13; M111a: stage 5, 13
 var card_s2_enemies := 1.45          # a stage 2 fight room's enemies times this (a pair of racers counts 2)
 var card_s2_enemies_max := 10         # M103: 9 -> 10
 var card_s2_hp := 1.25               # the stage 1 kinds' HP in stage 2 times this (the S2 kinds have their own)
@@ -654,8 +654,8 @@ var kernel_kpixel_hp := 1.0          # the corrupted pixel
 var kernel_kpixel_speed := 110.0     # it glides into the arena at this speed
 # M110a (v21 stages_design.md 2 and 3, owner 2026-12-10): stage 4, THE RASTER (shown as STAGE 5).
 # First guesses, to tune by play. M110b: the stage is in the normal run (card_stages 4).
-var card_stages_built := 4           # the last stage StageGen can build: a dev boot (--stage=4, CardGame.next_stage_no) may go this far
-var card_shot_speed: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.1]   # every enemy shot's travel speed times this by stage (exactly 1.0 up to THE KERNEL)
+var card_stages_built := 5           # the last stage StageGen can build: a dev boot (--stage=5, CardGame.next_stage_no) may go this far (M111a: stage 5, THE NETWORK)
+var card_shot_speed: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.1, 1.2]   # every enemy shot's travel speed times this by stage (exactly 1.0 up to THE KERNEL)
 var card_s4_enemies := 1.9           # a stage 4 fight room's enemies times this (a dead pixel cluster counts 3)
 var card_s4_deep := 4                # ...rooms this deep or deeper get one more
 var card_s4_enemies_max := 12
@@ -736,6 +736,62 @@ var raster_vsync_step := 0.3         # FRAME DROP: the beam moves one band every
 var raster_vsync_beam3 := 3.0        # ...its beam this many times thicker...
 var raster_vsync_gap3_w := 3.0 * TILE   # ...with one gap this wide...
 var raster_vsync_hop := 2            # ...and the boss jumps to its next spot every this many beam steps
+# M111a (v21 stages_design.md 2 and 4, owner 2026-12-10): stage 5, THE NETWORK (shown as STAGE 6).
+# First guesses, to tune by play. A normal run still ends at VSYNC.SYS: card_stages stays 4 until M111b.
+var card_s5_enemies := 2.0           # a stage 5 fight room's enemies times this (a botnet counts 4)
+var card_s5_deep := 4                # ...rooms this deep or deeper get one more
+var card_s5_enemies_max := 13
+var card_s5_hp := 1.9                # the stage 1 kinds' HP in stage 5 times this...
+var card_s5_hp_heap := 1.5           # ...the stage 2 kinds' times this...
+var card_s5_hp_kernel := 1.3         # ...the stage 3 kinds' times this...
+var card_s5_hp_raster := 1.15        # ...the stage 4 kinds' times this (card_stage_hp is on top of each)
+var card_s5_bits_every := 1          # bits x2.0 in stage 5: one more bit every this many kills
+var card_s5_share: Array[int] = [50, 25, 15]   # a mixed room's draw, out of 100: a S5 kind, a S4 kind, a S3 kind (else a S2 kind)
+var card_s5_lag_rooms := 2           # LAG: this many fight rooms a stage
+var network_ring_speed := 460.0      # the S5 kinds' hollow rings (before card_shot_speed)
+var network_ping_hp := 2.0           # PING: a shot with HP (it keeps exactly this: no stage ramp)
+var network_ping_speed := 0.0        # ...it does not walk
+var network_ping_knockback_scale := 0.0   # ...nothing pushes it off its path
+var network_ping_fly := 540.0        # ...it flies its path at this speed...
+var network_ping_bounces := 3        # ...this many wall bounces out, then the same path back
+var network_ping_tell := 0.7         # ...the dashed echo line shows this long first (x kernel_tell)...
+var network_ping_rest := 1.1         # ...and it rests this long where it started before the next
+var network_ping_first := 0.6        # ...its first aim this long after it wakes
+var network_botnet_hp := 9.0         # BOTNET: the master
+var network_botnet_speed := 120.0
+var network_botnet_keep := 4.5 * TILE   # ...it keeps this far from the player
+var network_botnet_bots := 3         # ...it holds this many bots (one more on every other spawn tile)...
+var network_botnet_back := 3.0       # ...a dead bot is back this long after it died...
+var network_botnet_tell := 0.8       # ...the SPOT where it comes back shows this long (x kernel_tell)
+var network_botnet_leash := 6.5 * TILE   # ...a bot stays within this of its master (the link beam's length)
+var network_botnet_beam := 9.0       # ...the link beams hurt within this of their line...
+var network_botnet_beam_arm := 0.5   # ...once a bot is this old (a new beam is dim first)
+var network_bot_hp := 1.0            # a bot: the stage's hunter, it rushes the player
+var network_bot_speed := 300.0
+var network_firewall_hp := 12.0      # FIREWALL: a slow wall plate
+var network_firewall_speed := 95.0
+var network_firewall_knockback_scale := 0.2
+var network_firewall_turn := 55.0    # ...its front turns to the player at this many degrees a second...
+var network_firewall_arc := 170.0    # ...and stops the player's shots that come in within this arc of it
+var network_phisher_hp := 5.0        # PHISHER: a spy's walk, no gun
+var network_phisher_speed := 150.0
+var network_phisher_every := 4.5     # ...it drops a fake pickup every this many seconds...
+var network_phisher_tell := 0.6      # ...its rod up this long (x kernel_tell)...
+var network_phisher_max := 3         # ...at most this many lie about (the oldest goes)
+var network_phisher_bite := 1.0      # ...a fake bites this many hearts
+var network_lagspike_hp := 6.0       # LAG SPIKE: a pointer's hover
+var network_lagspike_speed := 130.0
+var network_lagspike_every := 3.8    # ...every this many seconds it marks...
+var network_lagspike_lag := 1.0      # ...where the player stood this long ago (your ghost)...
+var network_lagspike_land := 1.5     # ...and its rings land there this long after the mark
+var network_lagspike_rings := 5      # ...this many rings...
+var network_lagspike_gap := 0.09     # ...one every this many seconds...
+var network_lagspike_shot := 600.0   # ...at this speed
+var network_lag_delay := 1.0         # LAG: the ghost follows this long behind, on the player's path
+var network_lag_flash := 0.3         # ...a hit on the ghost flashes red this long, then it is a hit on the player
+var network_lag_safe := 0.6          # ...then nothing hits the ghost for this long
+var network_lag_merge := 0.5 * TILE  # ...and never while it stands this close to the player (one hit, not two)
+var network_lag_reach := 0.4 * TILE  # ...a shot hits the ghost within this of its middle
 var card_autofire_range := 11.0 * TILE   # Auto-fire: how far it picks a target (in line of sight)
 var card_teleport_distance := 4.0 * TILE # Teleport: the blink (it stops before a wall)
 var card_teleport_min := 0.75 * TILE     # ...a blink shorter than this does not happen (and costs nothing)

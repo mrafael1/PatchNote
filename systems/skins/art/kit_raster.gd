@@ -348,9 +348,12 @@ static func tear_mark(w: int, h: int) -> KitBuf:
 
 ## The mark on Anticipation's door plate, over its danger bars (16 x 14 on the plate's blue).
 static func tear_plate() -> KitBuf:
-	var b := KitBuf.new(16, 14).rect(0, 0, 16, 14, Color.html("#0b2244"))
-	b.blit(tear_mark(14, 13), 1, 0)
-	return b
+	return plate_blank().blit(tear_mark(14, 13), 1, 0)
+
+
+## The door plate's blue under a map event's mark (16 x 14).
+static func plate_blank() -> KitBuf:
+	return KitBuf.new(16, 14).rect(0, 0, 16, 14, Color.html("#0b2244"))
 
 
 ## A map event's mark by its name (StageRoom.event), `w` x `h`.
@@ -358,6 +361,8 @@ static func event_mark(event: String, w: int, h: int) -> KitBuf:
 	match event:
 		"tear":
 			return tear_mark(w, h)
+		"lag":
+			return KitNetwork.lag_mark(w, h)   # M111a: stage 5's LAG
 	return KitKernel.grav_mark(w, h)
 
 
@@ -365,6 +370,8 @@ static func event_plate(event: String) -> KitBuf:
 	match event:
 		"tear":
 			return tear_plate()
+		"lag":
+			return plate_blank().blit(KitNetwork.lag_mark(13, 13), 1, 0)   # M111a: LAG's mark, as the tear's
 	return KitKernel.grav_plate()
 
 

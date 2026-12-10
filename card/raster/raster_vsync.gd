@@ -36,7 +36,8 @@ const GAPS: Array = [[0.22, 0.7], [0.4, 0.86], [0.12, 0.56], [0.3, 0.78]]
 ## FRAME DROP's one gap, a fixed cycle.
 const GAPS3: Array[float] = [0.5, 0.2, 0.74, 0.36, 0.62]
 ## The two posts of DOUBLE BUFFER and the spots of FRAME DROP (a share of the floor's width).
-const POSTS: Array[float] = [0.26, 0.74]
+## M111a: both posts stand left of the minimap's corner (0.74 put the right copy under it).
+const POSTS: Array[float] = [0.2, 0.6]
 const SPOTS: Array[float] = [0.2, 0.35, 0.5, 0.65, 0.8, 0.65, 0.5, 0.35]
 const HOVER := 0.24                    ## its height: this share of the floor from the top
 

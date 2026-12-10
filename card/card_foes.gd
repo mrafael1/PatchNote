@@ -19,6 +19,11 @@ const ELITE_SCENE := preload("res://card/elite.tscn")
 const BOSS_SCENE := preload("res://card/boss.tscn")
 ## Enemies also stop at the doors (a plug the player and the shots pass): this body layer.
 const PLUG_LAYER := 1 << 5
+## M111a: stage 5 (THE NETWORK) has no elite and no boss of its own yet: these RasterFoes ids stand
+## in its ELITE and BOSS rooms so a dev run of the stage can be finished. M111b replaces them with
+## MAN-IN-THE-MIDDLE and DDOS.EXE.
+const NETWORK_ELITE_STANDIN := "throttler"
+const NETWORK_BOSS_STANDIN := "vsync"
 ## M84 (PLAN 0.18, Normal): a common enemy of a crowded room carries its share of the room's bits
 ## (a float, base commons / all commons); CardGame pays per_kill times it, the fractions carried.
 const SHARE := &"card_bits_share"
@@ -158,6 +163,8 @@ static func spawn(id: String, at: Vector2, stage_no := 1) -> Node:
 			return KernelFoes.spawn("keylogger", at)   # M81b: stage 3's elite
 		if stage_no == 4:
 			return RasterFoes.spawn("throttler", at)   # M110b: stage 4's elite, THE THROTTLER
+		if stage_no == 5:
+			return RasterFoes.spawn(NETWORK_ELITE_STANDIN, at)   # M111a: until M111b's MAN-IN-THE-MIDDLE
 		return RunState.spawn(ELITE_SCENE, at, {&"from_spawner": true})
 	if id == "boss":
 		if stage_no == 2:
@@ -166,15 +173,26 @@ static func spawn(id: String, at: Vector2, stage_no := 1) -> Node:
 			return KernelFoes.spawn("root", at)   # M81b: stage 3's boss (M110b: a mid-run boss)
 		if stage_no == 4:
 			return RasterFoes.spawn("vsync", at)   # M110b: stage 4's boss, VSYNC.SYS
+		if stage_no == 5:
+			return RasterFoes.spawn(NETWORK_BOSS_STANDIN, at)   # M111a: until M111b's DDOS.EXE
 		return RunState.spawn(BOSS_SCENE, at, {&"from_spawner": true})
 	var ramp := 1.0 if id == "trojan" else common_hp(stage_no)   # M103: every common enemy, by stage (M103.1 owner: not the trojan, it had plenty)
+	if NetworkFoes.has(id):
+		# M111a: stage 5's kinds. The PING is a shot with HP: it keeps Tuning.network_ping_hp as it is.
+		return NetworkFoes.spawn(id, at, {&"hp_mult": 1.0 if id == "ping" else ramp})
 	if RasterFoes.has(id):
+		if stage_no == 5:
+			return RasterFoes.spawn(id, at, {&"hp_mult": Tuning.card_s5_hp_raster * ramp})   # M111a: stage 4's kinds in stage 5
 		return RasterFoes.spawn(id, at, {&"hp_mult": ramp})   # M110a: stage 4's kinds
 	if KernelFoes.has(id):
+		if stage_no == 5:
+			return KernelFoes.spawn(id, at, {&"hp_mult": Tuning.card_s5_hp_kernel * ramp})   # M111a: stage 3's kinds in stage 5
 		if stage_no == 4:
 			return KernelFoes.spawn(id, at, {&"hp_mult": Tuning.card_s4_hp_kernel * ramp})   # M110a: stage 3's kinds in stage 4
 		return KernelFoes.spawn(id, at, {&"hp_mult": ramp})   # M81a: stage 3's kinds
 	if HeapFoes.has(id):
+		if stage_no == 5:
+			return HeapFoes.spawn(id, at, {&"hp_mult": Tuning.card_s5_hp_heap * ramp})   # M111a: stage 2's kinds in stage 5
 		if stage_no == 4:
 			return HeapFoes.spawn(id, at, {&"hp_mult": Tuning.card_s4_hp_heap * ramp})   # M110a: stage 2's kinds in stage 4
 		if stage_no == 3:
@@ -182,7 +200,7 @@ static func spawn(id: String, at: Vector2, stage_no := 1) -> Node:
 		return HeapFoes.spawn(id, at, {&"hp_mult": ramp})
 	if not BASE.has(id):
 		return null
-	var kind_hp := Tuning.card_s4_hp if stage_no == 4 else Tuning.card_s3_hp if stage_no == 3 else Tuning.card_s2_hp if stage_no == 2 else 1.0
+	var kind_hp := Tuning.card_s5_hp if stage_no == 5 else Tuning.card_s4_hp if stage_no == 4 else Tuning.card_s3_hp if stage_no == 3 else Tuning.card_s2_hp if stage_no == 2 else 1.0
 	if id == "glitch":
 		# M102.1: the glitch takes the stage's HP as the other stage 1 kinds do (it skipped it).
 		var gp := Spawner.variant_params(EnemyDB.variant(SPLITTER))

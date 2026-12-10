@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M110b"
+const BUILD := "M111a"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE."}
 const ART_MIN := Vector2i(534, 300)
@@ -307,6 +307,10 @@ var gravity_said := false
 var stage_event: StageEvent
 var raster_marks: RasterMarks
 var tear_said := false
+## M111a: stage 5's floor marks (the echo lines, the link beams, a marked ghost) and whether Blob
+## spoke of the first LAG room.
+var network_marks: NetworkMarks
+var lag_said := false
 ## M81b: kills by kind (the look each wore) for ROOT's echoes; echoes, threads, elites and bosses not.
 var tally := {}
 var held := {}
@@ -702,6 +706,9 @@ func _build(seed_n: int, tut := false) -> void:
 	raster_marks = RasterMarks.new()   # M110a: stage 4's marks over the bodies (it finds nothing before)
 	raster_marks.name = "RasterMarks"
 	world.add_child(raster_marks)
+	network_marks = NetworkMarks.new()   # M111a: stage 5's floor marks (it finds nothing before)
+	network_marks.name = "NetworkMarks"
+	world.add_child(network_marks)
 	floor_guns = CardGunFloor.new(self)
 	var top := Node2D.new()
 	top.name = "ArmoryTop"
@@ -2360,6 +2367,14 @@ func _event_room(r: StageRoom) -> void:
 			tear.name = "VsyncTear"
 			tear.tore.connect(_on_tear)
 			stage_event = tear
+		"lag":
+			# M111a: stage 5's LAG; the first LAG room of the run makes Blob speak.
+			var lag := LagEvent.new()
+			lag.name = "LagEvent"
+			stage_event = lag
+			if not lag_said:
+				lag_said = true
+				perch.say("YOU ARE LAGGING. WHAT HITS YOUR GHOST\nHITS YOU. KEEP MOVING.", KitArt.BLOB_SURPRISED)
 	if stage_event != null:
 		stage_event.game = self
 		world.add_child(stage_event)
@@ -2872,6 +2887,8 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 		per_kill += 1   # M81a: stage 3's bits x1.5, a fixed cycle
 	elif stage.stage_no == 4 and kills % maxi(2, Tuning.card_s4_bits_skip) != 0:
 		per_kill += 1   # M110a: stage 4's bits x1.75 (three kills in four), a fixed cycle
+	elif stage.stage_no == 5 and kills % maxi(1, Tuning.card_s5_bits_every) == 0:
+		per_kill += 1   # M111a: stage 5's bits x2.0 (one more bit every kill), as the cycles above count
 	if enemy.has_meta(CardFoes.SHARE):
 		per_kill = shared_bits(per_kill, float(enemy.get_meta(CardFoes.SHARE)))   # M84: Normal's crowd
 	# M89 CHAOS ENGINE (Mutation snapped to Swarm): a share of each kill's bits, carried.
