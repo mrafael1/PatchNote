@@ -459,7 +459,7 @@ static func minimap_cell(cell: Vector2i) -> Vector2i:
 ## been in it, or in a room next to it; a visited room is always seen); the boss door is the
 ## gold lock on its link (`gate`: [a, b]) until it is open; the key slot is bottom-right.
 static func minimap(gw: int, gh: int, cells: Array, kinds: Array, links: Array, cur: int, visited: Array,
-		stage_no := 1, seen: Array = [], gate: Array = [], gate_open := false, key := false, gravity: Array = []) -> KitBuf:
+		stage_no := 1, seen: Array = [], gate: Array = [], gate_open := false, key := false, gravity: Array = [], events := {}) -> KitBuf:
 	var sz := minimap_size(gw, gh)
 	var g := KitBuf.new(sz.x, sz.y)
 	var w := sz.x
@@ -510,6 +510,10 @@ static func minimap(gw: int, gh: int, cells: Array, kinds: Array, links: Array, 
 			# M81a: a GRAVITY BUG room (seen, its fight not over): the red down-arrow on a striped line.
 			g.rect(p.x, p.y, MAP_CW, MAP_CH, KitArt.c("ink", 2))
 			g.blit(KitKernel.grav_mark(9, 9), p.x + 2, p.y)
+		if events.has(id) and id != cur and (id in seen or v):
+			# M110a: a map-event room (seen, its fight not over): the event's mark (V-SYNC TEAR's torn picture).
+			g.rect(p.x, p.y, MAP_CW, MAP_CH, KitArt.c("ink", 2))
+			g.blit(KitRaster.event_mark(String(events[id]), 9, 9), p.x + 2, p.y)
 	# M85: four stage pips (the KEY STAGE is stage 0, shown as STAGE 1): pips up to the stage's lit.
 	for i in STAGE_PIPS:
 		g.rect(5 + i * 8, h - 9, 7, 5, KitArt.ink()).rect(6 + i * 8, h - 8, 5, 3, KitArt.c("gold", 3) if i <= stage_no else i3)

@@ -830,7 +830,8 @@ func test_the_stage_flag_boots_into_a_stage_and_the_same_seed_gives_the_same_one
 	RunState.reset(1)
 	CardGame.next_stage_no = 9
 	await _boot(9)
-	assert_eq(game.stage_no, Tuning.card_stages, "never past the last stage")
+	# M110a: a dev boot goes up to the last stage built (stage 4), past the run's last stage.
+	assert_eq(game.stage_no, maxi(Tuning.card_stages, Tuning.card_stages_built), "never past the last stage built")
 
 
 # --- reduce_flashing ---------------------------------------------------------------------------

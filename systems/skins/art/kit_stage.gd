@@ -526,7 +526,8 @@ static func boss_name(stage_no := 1) -> KitBuf:
 
 
 static func boss_title(stage_no := 1) -> String:
-	return BOSS_NAME_2 if stage_no == 2 else (BOSS_NAME_3 if stage_no == 3 else BOSS_NAME)
+	# M110a: stage 4's boss room holds ROOT as a stand-in until M110b's VSYNC.SYS (CardFoes.RASTER_BOSS_STANDIN).
+	return BOSS_NAME_2 if stage_no == 2 else (BOSS_NAME_3 if stage_no >= 3 else BOSS_NAME)
 
 
 ## The small bar under an elite (46 x 5): `filled` px of 44.

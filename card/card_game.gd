@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M109.2"
+const BUILD := "M110a"
 const ART_MIN := Vector2i(534, 300)
 const ART_MAX := Vector2i(640, 360)
 const TOWER_W := 102
@@ -300,6 +300,11 @@ var mimic_view: HeapChip
 ## M81a (stage 3, THE KERNEL): the room's GRAVITY BUG (null: none) and Blob's first word on it.
 var gravity_bug: GravityBug
 var gravity_said := false
+## M110a: the map event of a stage past THE KERNEL running in the room shown (StageRoom.event; null
+## none), stage 4's over-the-bodies marks, and whether Blob spoke of the first tear.
+var stage_event: StageEvent
+var raster_marks: RasterMarks
+var tear_said := false
 ## M81b: kills by kind (the look each wore) for ROOT's echoes; echoes, threads, elites and bosses not.
 var tally := {}
 var held := {}
@@ -388,7 +393,9 @@ func _ready() -> void:
 			next_stage_no = int(a.trim_prefix("--stage="))
 	var boot_stage := next_stage_no
 	next_stage_no = 0
-	while stage_no < mini(boot_stage, Tuning.card_stages):
+	# M110a: a dev boot (--stage=N, a tool's or a test's next_stage_no) may go past the run's last
+	# stage, up to the last one built (Tuning.card_stages_built: stage 4, THE RASTER).
+	while stage_no < mini(boot_stage, maxi(Tuning.card_stages, Tuning.card_stages_built)):
 		next_stage()   # the stages before it are built and thrown away: the streams stay in step
 	if boot_room != "":
 		dev_room(boot_room)
@@ -690,6 +697,9 @@ func _build(seed_n: int, tut := false) -> void:
 	heap_marks = HeapMarks.new()   # M79a: stage 2's floor tells (it finds nothing in stage 1)
 	heap_marks.name = "HeapMarks"
 	world.add_child(heap_marks)
+	raster_marks = RasterMarks.new()   # M110a: stage 4's marks over the bodies (it finds nothing before)
+	raster_marks.name = "RasterMarks"
+	world.add_child(raster_marks)
 	floor_guns = CardGunFloor.new(self)
 	var top := Node2D.new()
 	top.name = "ArmoryTop"
@@ -848,6 +858,7 @@ func enter_room(index: int, from: String) -> void:
 	_offers_ahead(r)
 	_carrier_pending = tutorial == null and not no_carriers and r.offer and not r.cleared and not r.carry_done
 	_gravity_room(r)
+	_event_room(r)
 	if key == &"floor" and r.kind == StageRoom.ELITE and (key_room < 0 or key_room == current):
 		_drop_key(key_spot)   # left behind: it waits where it fell
 	if r.kind == StageRoom.BOSS and r.cleared:
@@ -2280,7 +2291,7 @@ func _loose_chip(r: StageRoom) -> void:
 	mimic_view = HeapChip.new()
 	mimic_view.name = "Mimic"
 	mimic_view.id = id if id != "" else String(CardModules.ids()[int(r.loose["pick"]) % CardModules.ids().size()])
-	if stage.stage_no == 3:
+	if stage.stage_no >= 3:
 		# M81a: the hacked mimic copies one of your slotted modules (in bay order: the room's pick
 		# among the filled bays) and wears its chip; an empty card: it copies nothing.
 		var filled: Array[int] = []
@@ -2327,6 +2338,37 @@ func _end_gravity() -> void:
 	if is_instance_valid(gravity_bug):
 		gravity_bug.queue_free()
 	gravity_bug = null
+	_end_event()
+
+
+## M110a: a map-event room (StageRoom.event) whose fight is on gets its event; like the GRAVITY BUG
+## it ends with the fight, on leaving the room or in the armory (_end_gravity ends both). "tear":
+## stage 4's V-SYNC TEAR; the first tear of the run makes Blob speak.
+func _event_room(r: StageRoom) -> void:
+	_end_event()
+	if r.event == "" or r.cleared:
+		return
+	match r.event:
+		"tear":
+			var tear := VsyncTear.new()
+			tear.name = "VsyncTear"
+			tear.tore.connect(_on_tear)
+			stage_event = tear
+	if stage_event != null:
+		stage_event.game = self
+		world.add_child(stage_event)
+
+
+func _end_event() -> void:
+	if is_instance_valid(stage_event):
+		stage_event.queue_free()
+	stage_event = null
+
+
+func _on_tear(_half: int, _dir: float) -> void:
+	if not tear_said:
+		tear_said = true
+		perch.say("THE PICTURE IS TEARING. HOLD ON TO SOMETHING.", KitArt.BLOB_SURPRISED)
 
 
 func _on_gravity_flip(_dir: Vector2) -> void:
@@ -2354,7 +2396,7 @@ func top_kills(n: int) -> Array[String]:
 func _watch_mimic() -> void:
 	var spot := mimic_view.spot
 	mimic_view.tick = card.module("anticipation") != null
-	var hacked := stage.stage_no == 3
+	var hacked := stage.stage_no >= 3   # M110a: stage 4 keeps the hacked one
 	var reach := Tuning.kernel_mimic_wake if hacked else Tuning.heap_mimic_wake
 	var wake := is_instance_valid(player) and player.global_position.distance_to(spot) <= reach
 	for s in get_tree().get_nodes_in_group(&"player_projectile"):
@@ -2821,6 +2863,8 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 		per_kill += 1   # M79a: stage 2's bits x1.25, a fixed cycle
 	elif stage.stage_no == 3 and kills % maxi(1, Tuning.card_s3_bits_every) == 0:
 		per_kill += 1   # M81a: stage 3's bits x1.5, a fixed cycle
+	elif stage.stage_no == 4 and kills % maxi(2, Tuning.card_s4_bits_skip) != 0:
+		per_kill += 1   # M110a: stage 4's bits x1.75 (three kills in four), a fixed cycle
 	if enemy.has_meta(CardFoes.SHARE):
 		per_kill = shared_bits(per_kill, float(enemy.get_meta(CardFoes.SHARE)))   # M84: Normal's crowd
 	# M89 CHAOS ENGINE (Mutation snapped to Swarm): a share of each kill's bits, carried.
@@ -3071,7 +3115,10 @@ func _boss_down(body: Node2D) -> void:
 	boss = null
 	hud.boss_frac = -1.0
 	var at := body.global_position.round()
-	var final := body is RootBoss   # M81c: the last boss: the run ends as v1.0
+	# M81c: the last boss: the run ends as v1.0. M110a: "last" is the boss of the run's last stage
+	# (Tuning.card_stages), no longer ROOT by name: with a stage after THE KERNEL in the run, ROOT
+	# dies as DEFRAG does (a core, an epic, its module, the teleporter to the armory).
+	var final := stage_no >= Tuning.card_stages and stage.keys_needed == 0 and tutorial == null
 	var inside0 := StageRoom.floor_rect().grow(-12.0)
 	for group: StringName in [&"enemy", &"enemy_projectile"]:
 		for e in get_tree().get_nodes_in_group(group):
@@ -3095,7 +3142,8 @@ func _boss_down(body: Node2D) -> void:
 	gone.tex = KitArt.tex(String(body.get(&"card_look")), 0)
 	if final:
 		# M81c: the label reads 0000, the eye closes and the card ejects like a chip (scaled up).
-		gone.tex = KitArt.tex(String(body.call(&"end_look")), 0)
+		if body.has_method(&"end_look"):
+			gone.tex = KitArt.tex(String(body.call(&"end_look")), 0)
 		gone.eject = true
 		shipped = true
 		perch.say("PATCHED. ...SHIP IT.", KitArt.BLOB_HAPPY)
@@ -4407,6 +4455,12 @@ func _on_player_died() -> void:
 
 
 func _on_shot(projectile: Node) -> void:
+	if projectile is Node2D and StringName(projectile.get(&"faction")) == &"enemy":
+		# M110a (owner 2026-12-10: enemy shots faster by stage): every enemy shot's travel speed
+		# times the stage's Tuning.card_shot_speed. Exactly 1.0 up to THE KERNEL: nothing is touched.
+		var fast := CardFoes.shot_speed(stage.stage_no if stage != null else 0)
+		if fast != 1.0 and projectile.get(&"velocity") is Vector2:
+			projectile.set(&"velocity", (projectile.get(&"velocity") as Vector2) * fast)
 	if not (projectile is Node2D) or StringName(projectile.get(&"faction")) != &"player":
 		return
 	var p := projectile as Node2D

@@ -107,6 +107,15 @@ func _draw() -> void:
 					var ct := KitArt.tex_of("heap_cross|%d" % (k % 2), func() -> KitBuf: return KitHeap.crosshair(k % 2))
 					var cs := ct.get_size() * PX
 					draw_texture_rect(ct, Rect2(((m["at"] as Vector2) - cs / 2.0).round(), cs), false)
+				# M110a: stage 4's marks: an OVERHEAT's burning tile, a TEAR's strip.
+				"burn":
+					_burn(m["at"], float(m["r"]), float(m.get("u", 1.0)), bool(m.get("cool", false)), k, red)
+				"strip":
+					_lane(m["from"], m["to"], float(m.get("u", 0.5)), k, red)
+					var sf: Vector2 = m["from"]
+					var st: Vector2 = m["to"]
+					draw_rect(Rect2(sf.x, sf.y - 14.0 - PX, st.x - sf.x, PX), KitArt.c("cyan", 3))
+					draw_rect(Rect2(sf.x, sf.y + 14.0, st.x - sf.x, PX), KitArt.c("magenta", 2))
 				# M81a: stage 3's marks.
 				"beam":
 					_beam(m["from"], m["to"], float(m.get("u", 0.5)), k, red)
@@ -198,6 +207,30 @@ func _lane(from: Vector2, to: Vector2, u: float, k: int, red: Color) -> void:
 		if (i + k) % 2 == 0:
 			for s: float in [-1.0, 1.0]:
 				draw_rect(Rect2((from + dir * (i * 8.0 * PX) + side * s).round() - Vector2(PX, PX), Vector2(PX, PX) * 2.0), red)
+
+
+## M110a: a burning tile: a red ring that fills while it lights (`u` < 1: it hurts nobody yet),
+## then a hot pool with an orange heart; `cool`: its last half second, the ring alone.
+func _burn(at: Vector2, r: float, u: float, cool: bool, k: int, red: Color) -> void:
+	var ry := r * 0.8
+	var hot := u >= 1.0 and not cool
+	if hot:
+		draw_set_transform(at, 0.0, Vector2(1.0, 0.8))
+		draw_circle(Vector2.ZERO, r, KitArt.alpha(KitArt.c("red", 1), 0.75))
+		draw_circle(Vector2.ZERO, r * 0.55, KitArt.alpha(KitArt.c("red", 2), 0.8))
+		draw_set_transform(Vector2.ZERO)
+		var o := Vector2(PX if k % 2 == 0 else -PX, 0)
+		draw_rect(Rect2((at + o).round() - Vector2(PX, PX) * 1.5, Vector2(PX, PX) * 3.0), KitArt.c("orange", 3))
+		draw_rect(Rect2((at - o * 2.0).round() + Vector2(0, PX), Vector2(PX, PX)), KitArt.c("orange", 4))
+	elif not cool:
+		draw_set_transform(at, 0.0, Vector2(1.0, 0.8))
+		draw_circle(Vector2.ZERO, r * u, KitArt.alpha(KitArt.c("red", 1), 0.45))
+		draw_set_transform(Vector2.ZERO)
+	var n := maxi(12, int(r / 5.0))
+	for i in n:
+		if hot or (i + k) % 2 == 0:
+			var a := TAU * i / n
+			draw_rect(Rect2((at + Vector2(cos(a) * r, sin(a) * ry)).round() - Vector2(PX, PX), Vector2(PX, PX) * 2.0), red)
 
 
 func _spot(p: Vector2, k: int) -> void:

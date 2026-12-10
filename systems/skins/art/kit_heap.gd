@@ -406,6 +406,8 @@ static func latch_clips(side: String) -> KitBuf:
 ## KitArt.room: row 0 the north cap, row 1 its face, the last row and the side columns the caps.
 static func room(cols: int, rows: int, doors: Array, blocks: Array, salt := 0, biome := "heap") -> KitBuf:
 	KitArt.ramp("ink")
+	if biome == "raster":
+		return KitRaster.room(cols, rows, doors, blocks, salt)   # M110a: stage 4
 	var kernel := biome == "kernel"
 	var b := KitBuf.new(cols * T, rows * T)
 	if kernel:
@@ -636,6 +638,8 @@ static func block(tw: int, thh: int, c0: int, r0: int, kernel := false) -> KitBu
 static func dress(g: KitBuf, cols: int, rows: int, doors: Array, _blocks: Array, props: Array, salt: int, kind := "normal",
 		moody := true, biome := "heap", depth := 0) -> Array[int]:
 	var w := cols * T
+	if biome == "raster":
+		return KitRaster.dress(g, cols, rows, props, salt, kind)   # M110a: stage 4 keeps its wine floor in every room
 	if kind == "elite" or kind == "fountain" or (kind == "boss" and biome != "kernel"):
 		KitStage.floor_of(g, kind, cols, rows, moody)
 	if kind == "boss" and biome == "heap":

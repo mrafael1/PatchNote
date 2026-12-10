@@ -266,7 +266,11 @@ func _draw_rest(calm: bool, now: int) -> void:
 	for i in stage.gravity_rooms():
 		if not stage.rooms[i].cleared:
 			grav.append(i)
-	var map_key := "%d|%s|%d|%d|%s" % [current, str(stage.visited()), int(stage.boss_open), int(key), str(grav)]
+	var events := {}   # M110a: the map-event rooms whose fight is not over (room index -> event)
+	for i in stage.event_rooms():
+		if not stage.rooms[i].cleared:
+			events[i] = stage.rooms[i].event
+	var map_key := "%d|%s|%d|%d|%s|%s" % [current, str(stage.visited()), int(stage.boss_open), int(key), str(grav), str(events)]
 	if map_key != _map_key:
 		_map_key = map_key
 		var cells: Array = []
@@ -279,7 +283,7 @@ func _draw_rest(calm: bool, now: int) -> void:
 				seen.append(r.index)
 		var gate := stage.gate()
 		_map = KitProps.minimap(stage.grid.x, stage.grid.y, cells, kinds, stage.links, current, stage.visited(), stage.stage_no, seen,
-				[gate[0], stage.boss] if gate.size() == 2 else [], stage.boss_open, key, grav).texture()
+				[gate[0], stage.boss] if gate.size() == 2 else [], stage.boss_open, key, grav, events).texture()
 	var at := Vector2(map_origin())
 	draw_texture(_map, at, Color(1, 1, 1, map_alpha))   # M92: see-through while something plays behind it
 	# M106: an offer room seen on the map shows the default module pip (which module: Anticipation's

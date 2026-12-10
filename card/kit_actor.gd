@@ -398,6 +398,14 @@ func _draw() -> void:
 			var shs := sh.get_size() * px
 			draw_texture_rect(sh, Rect2(-shs / 2.0, shs), false)
 			return
+		if body != null and body.has_meta(&"card_frag"):
+			# M110a: stage 4's enemies fire triangle fragments.
+			var fg := KitArt.tex("frag", _frame % 2)
+			var fgs := fg.get_size() * px
+			draw_set_transform(Vector2.ZERO, PI / 2.0)   # the sprite points up; the shot turns with its way
+			draw_texture_rect(fg, Rect2(-fgs / 2.0, fgs), false)
+			draw_set_transform(Vector2.ZERO)
+			return
 		if body != null and body.has_meta(&"card_packet"):
 			# M79a: stage 2's enemies fire square packets (the shape says which stage fired).
 			var pk := KitArt.tex("packet", _frame % 2)
