@@ -480,7 +480,40 @@ func test_corrupt_takes_one_bay_off_and_its_pixel_brings_it_back() -> void:
 
 # --- the end ---------------------------------------------------------------------------------------
 
-func test_the_end_ejects_root_and_the_run_ends_as_v1_with_no_offer() -> void:
+## M110b: ROOT is a mid-run boss (Tuning.card_stages 4). Its end keeps its beat (0000, the eye
+## shut, the eject, the echoes as bits, the gravity off), then the run goes on as after DEFRAG:
+## a core, its module, the teleporter. The v1.0 ending itself is the last boss's (test_m110b,
+## and the next test with the run cut at THE KERNEL).
+func test_the_end_ejects_root_and_the_run_goes_on_with_its_reward() -> void:
+	var r := await _root(["LOOT"])
+	await _to_core(r)
+	r.set(&"_left", 99.0)
+	var echo := KernelFoes.spawn("ghost", StageRoom.floor_rect().get_center() + Vector2(100, 100), {&"echo_look": "beetle", &"root": r})
+	await wait_physics_frames(2)
+	var before := get_tree().get_nodes_in_group(&"pickup").size()
+	_kill(r)
+	assert_eq(r.label_value(), 0, "the label reads 0000")
+	assert_eq(r.card_look, "core_off", "the eye closes")
+	await wait_physics_frames(2)
+	assert_false(is_instance_valid(r), "the body goes: its last frame ejects")
+	var gone := game.world.get_node_or_null(^"BossDeath") as BossDeath
+	assert_not_null(gone)
+	assert_true(gone.eject, "the card ejects like a chip")
+	assert_false(is_instance_valid(echo) and not echo.is_queued_for_deletion(), "the echoes go...")
+	assert_gt(get_tree().get_nodes_in_group(&"pickup").size(), before, "...as bits")
+	assert_eq(game.gravity_bug, null, "the gravity stops")
+	assert_false(game.shipped, "ROOT is not the last boss any more")
+	assert_ne(game.perch.line, "PATCHED. ...SHIP IT.", "no SHIP IT here")
+	assert_false(game.core.is_empty(), "its upgrade core lies there")
+	await wait_seconds(BossDeath.EJECT_TIME + 0.6)
+	assert_eq(game.ended, &"", "the run goes on")
+	assert_ne(game.reward, "", "its module comes")
+	assert_true(game.perch.line.begins_with("ROOT IS DOWN") or game.perch.line == "IT DROPPED A MODULE!", "Blob: %s" % game.perch.line)
+	assert_true(game.tele_ready(), "the teleporter to the armory stands")
+
+
+func test_with_the_run_cut_at_the_kernel_root_ends_it_as_v1_with_no_offer() -> void:
+	_tune("card_stages", 3)
 	var r := await _root(["LOOT"])
 	await _to_core(r)
 	r.set(&"_left", 99.0)

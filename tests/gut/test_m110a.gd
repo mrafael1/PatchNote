@@ -3,7 +3,8 @@ extends GutTest
 ## (shown as STAGE 5), reachable by a dev boot only: a 13-room stage on the KERNEL's 5 x 4 map in
 ## the raster's look; its five enemies (overheat, zfighter, tear, deadpx, shader) do what the design
 ## says; two fight rooms a stage are V-SYNC TEAR rooms; enemy shots travel x1.1 there and exactly
-## x1.0 before; a normal run still ends at ROOT, and the end is keyed on Tuning.card_stages.
+## x1.0 before; the end of the run is keyed on Tuning.card_stages (M110b: 4, so ROOT is a mid-run
+## boss and the stage's own boss ends the run; its elite and boss are tested in test_m110b).
 ## Every test here fails on f9a5b29 (no RasterPlan, RasterFoes, VsyncTear, KitRaster; stage 4 was
 ## a copy of stage 1 that a boot could not reach).
 ## The card run opens neither the save nor the telemetry log; the log is redirected anyway.
@@ -220,8 +221,8 @@ func test_spawn_rules_debuts_and_the_mix() -> void:
 	assert_between(share, 0.3, 0.6, "about half the mixed rooms' enemies are the stage's own (%.2f)" % share)
 
 
-func test_a_dev_boot_reaches_stage_4_and_a_normal_run_does_not() -> void:
-	assert_eq(Tuning.card_stages, 3, "the run's last stage is still THE KERNEL")
+func test_a_boot_reaches_stage_4_the_runs_last_stage() -> void:
+	assert_eq(Tuning.card_stages, 4, "M110b: the run's last stage is THE RASTER")
 	assert_eq(Tuning.card_stages_built, 4)
 	await _boot(7, 4)
 	assert_eq(game.stage_no, 4)
@@ -231,12 +232,12 @@ func test_a_dev_boot_reaches_stage_4_and_a_normal_run_does_not() -> void:
 	assert_eq(game.room_view.biome, "raster", "baked in the raster's look")
 	assert_eq(game.stage.rooms.size(), 13)
 	assert_not_null(game.raster_marks)
-	# The stand-ins M110b replaces.
+	# M110b: the stage's own elite and boss (the stand-ins are gone).
 	var elite := CardFoes.spawn(StageRoom.ELITE, _mid(), 4)
 	var boss := CardFoes.spawn("boss", _mid() + Vector2(0, -150), 4)
 	await wait_physics_frames(2)
-	assert_eq(str(elite.get(&"heap_kind")), CardFoes.RASTER_ELITE_STANDIN, "the KEYLOGGER stands in for the elite")
-	assert_true(boss is RootBoss, "ROOT stands in for the boss")
+	assert_true(elite is ThrottlerElite, "THE THROTTLER is the stage's elite")
+	assert_true(boss is VsyncBoss, "VSYNC.SYS is the stage's boss")
 
 
 func test_past_the_built_stages_a_boot_stops_at_stage_4() -> void:
@@ -244,18 +245,18 @@ func test_past_the_built_stages_a_boot_stops_at_stage_4() -> void:
 	assert_eq(game.stage_no, 4, "never past the last stage built")
 
 
-func test_a_normal_run_still_ends_at_root() -> void:
+func test_the_end_is_keyed_on_the_last_stage_not_on_root() -> void:
+	_tune("card_stages", 3)   # the run as it was before M110b: ROOT last
 	await _boot(7, 3, "boss")
 	await wait_physics_frames(3)
 	assert_true(game.boss is RootBoss)
 	_kill(game.boss)
 	await wait_physics_frames(2)
-	assert_true(game.shipped, "ROOT is the run's last boss: v1.0")
+	assert_true(game.shipped, "the boss of the run's last stage ends it: v1.0")
 	assert_eq(game.reward, "", "no module offer")
 
 
 func test_root_is_a_mid_run_boss_once_the_run_has_a_stage_after_it() -> void:
-	_tune("card_stages", 4)
 	await _boot(7, 3, "boss")
 	await wait_physics_frames(3)
 	assert_true(game.boss is RootBoss)
@@ -275,13 +276,13 @@ func test_root_is_a_mid_run_boss_once_the_run_has_a_stage_after_it() -> void:
 	assert_eq(game.ended, &"")
 
 
-func test_the_stage_4_dev_run_ends_at_its_boss_room() -> void:
+func test_the_run_ends_at_stage_4s_boss_room() -> void:
 	await _boot(7, 4, "boss")
 	await wait_physics_frames(3)
-	assert_true(game.boss is RootBoss, "the stand-in")
+	assert_true(game.boss is VsyncBoss, "VSYNC.SYS")
 	_kill(game.boss)
 	await wait_physics_frames(2)
-	assert_true(game.shipped, "stage 4 is past the run's last stage: its boss ends the run")
+	assert_true(game.shipped, "stage 4 is the run's last stage: its boss ends the run")
 
 
 # --- the numbers -----------------------------------------------------------------------------------
@@ -294,6 +295,7 @@ func test_enemy_shots_are_faster_from_stage_4_and_untouched_before() -> void:
 	await _boot(7, 3)
 	var slow := CardFoes.shoot(_mid(), Vector2.RIGHT, 400.0)
 	assert_eq((slow.get(&"velocity") as Vector2), Vector2(400.0, 0.0), "stage 3: as fired")
+	await wait_physics_frames(2)   # the shot joins the world before the game goes: no orphan at exit
 	game.free()
 	game = null
 	RunState.reset(1)
@@ -307,6 +309,7 @@ func test_enemy_shots_are_faster_from_stage_4_and_untouched_before() -> void:
 	var mine := RunState.spawn(Shooter.PROJECTILE, _mid(), {&"kind": &"player_projectile", &"faction": &"player", &"velocity": Vector2(500, 0), &"damage": 1.0})
 	EventBus.projectile_fired.emit(mine)
 	assert_eq((mine.get(&"velocity") as Vector2).x, 500.0)
+	await wait_physics_frames(2)   # the shots join the world (it frees them): no orphan at exit
 
 
 func test_stage_4_numbers() -> void:

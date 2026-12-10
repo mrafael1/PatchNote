@@ -12,7 +12,8 @@ extends RefCounted
 ## Drawn in code into KitBuf: no image file. Presentation only: no RNG, no Tuning, no rules.
 
 const T := 16
-const FRAMES := {"overheat": 3, "zfighter": 3, "tear": 3, "deadpx": 3, "shader": 3, "frag": 2}
+const FRAMES := {"overheat": 3, "zfighter": 3, "tear": 3, "deadpx": 3, "shader": 3, "frag": 2,
+	"throttler": 3, "vsync": 3, "vsync_off": 1}   # M110b: the elite, the boss, its screen off
 const NO_OUTLINE := ["frag"]
 
 static var _tiles := {}
@@ -32,6 +33,12 @@ static func draw(name: String, f: int) -> KitBuf:
 			return shader(f)
 		"frag":
 			return frag(f)
+		"throttler":
+			return throttler(f)
+		"vsync":
+			return vsync(f)
+		"vsync_off":
+			return vsync(0, true)
 	return KitBuf.new(8, 8).rect(0, 0, 8, 8, Color.MAGENTA)
 
 
@@ -181,6 +188,146 @@ static func bubble(r: int, k: int) -> KitBuf:
 		var a := TAU * i / n
 		b.rect(roundi(r + 1 + cos(a) * r), roundi(ry + 1 + sin(a) * ry), 2, 2, m if (i / 2 + k) % 4 < 2 else KitArt.WHITE)
 	return b
+
+
+# --- M110b: the elite and the boss ----------------------------------------------------------------
+
+## The boss key card as an elite carries it (12 x 7).
+static func _keycard(b: KitBuf, x: int, y: int) -> void:
+	var g := KitArt.ramp("gold")
+	b.grid([".5555555555.", "544444444443", "5k4wwww4sss3", "54444444srs3", "54wwww44sss3", "544444444443", ".3333333333."],
+		{"5": g[4], "4": g[3], "3": g[2], "k": KitArt.ink(), "w": KitArt.WHITE, "s": KitArt.c("mint", 2), "r": KitArt.c("mint", 4)}, x, y)
+
+
+## THE THROTTLER (stage 4's elite, 40 x 42): a grey cooler shroud round a hot orange core, four
+## blades that turn by frame, the key card hung under it. Frame 2 (the tell): the well glows, the
+## blades go white-edged, the eyes red.
+static func throttler(f: int) -> KitBuf:
+	var gy := KitArt.ramp("grey")
+	var o := KitArt.ramp("orange")
+	var b := KitBuf.new(40, 42)
+	var tell := f == 2
+	var a0 := f * PI / 6.0
+	b.rect(2, 1, 36, 34, gy[2]).rect(1, 2, 38, 32, gy[2]).rect(2, 1, 36, 1, gy[4]).rect(1, 2, 1, 32, gy[3]).rect(38, 2, 1, 32, gy[1]).rect(2, 34, 36, 1, gy[1])
+	for q: Array in [[3, 3], [35, 3], [3, 31], [35, 31]]:
+		b.rect(q[0], q[1], 2, 2, KitArt.ink()).put(q[0], q[1], gy[4])
+	b.disc(20, 18, 15, KitArt.ink()).disc(20, 18, 14, o[1] if tell else KitArt.c("ink", 2))
+	for i in 4:
+		var a := a0 + i * PI / 2.0
+		var w := -0.38
+		while w <= 0.38:
+			b.line(20, 18, 20 + cos(a + w) * 13.0, 18 + sin(a + w) * 13.0, o[3] if tell else o[2])
+			w += 0.06
+		b.line(20, 18, 20 + cos(a - 0.38) * 13.0, 18 + sin(a - 0.38) * 13.0, KitArt.WHITE if tell else o[4])
+	b.disc(20, 18, 6.2, KitArt.ink())
+	b.ball(20, 18, 5.4, 5.4, [o[2], o[3], o[4], KitArt.WHITE, KitArt.WHITE] if tell else o)
+	b.rect(16, 16, 3, 2, KitArt.WHITE).rect(21, 16, 3, 2, KitArt.WHITE)
+	b.put(18, 17, KitArt.c("red", 2) if tell else KitArt.ink()).put(21, 17, KitArt.c("red", 2) if tell else KitArt.ink())
+	b.rect(18, 20, 4, 1, KitArt.ink())
+	var legs := [5, 12, 26, 33]
+	for n in legs.size():
+		b.rect(legs[n], 35, 2, 3 + ((n + f) % 2), KitArt.c("ink", 3))
+	_keycard(b, 14, 33)
+	return b
+
+
+## VSYNC.SYS (stage 4's boss, 78 x 62): a display head, fins on its back, a beam gun under it; a
+## violet screen with scanlines and a scan bar that steps by frame, an angry face. Frame 2 (the
+## tell): the screen lights, the pupils go red, the mouth opens, the gun's mouth goes white.
+## `off`: the screen dark, the eyes shut (the frame a last boss ejects).
+static func vsync(f: int, off := false) -> KitBuf:
+	var gy := KitArt.ramp("grey")
+	var v := KitArt.ramp("violet")
+	var b := KitBuf.new(78, 62)
+	var tell := f == 2 and not off
+	# The yoke and the gun.
+	b.rect(30, 46, 18, 6, gy[1]).rect(33, 52, 12, 5, gy[2]).rect(33, 52, 12, 1, gy[4]).rect(36, 57, 6, 4, KitArt.ink())
+	var mouth: Color = KitArt.c("ink", 3) if off else (KitArt.WHITE if tell else v[3])
+	b.rect(37, 57, 4, 3, mouth).put(38, 60, mouth if off or tell else v[4]).put(39, 60, mouth if off or tell else v[4])
+	# Fins on the back.
+	for i in 9:
+		b.rect(8 + i * 7, 0, 3, 5, gy[1]).rect(8 + i * 7, 0, 1, 5, gy[3])
+	# The bezel.
+	b.rect(2, 4, 74, 43, gy[2]).rect(1, 5, 76, 41, gy[2]).rect(2, 4, 74, 2, gy[4]).rect(1, 5, 2, 41, gy[3]).rect(75, 5, 2, 41, gy[1]).rect(2, 45, 74, 2, gy[1])
+	b.rect(6, 8, 66, 34, KitArt.ink())
+	if off:
+		b.rect(7, 9, 64, 32, KitArt.c("ink", 1))
+		for j in range(9, 41, 2):
+			b.rect(7, j, 64, 1, KitArt.c("ink", 2))
+		# Shut eyes, a flat mouth, one dot of light left in the middle.
+		b.rect(19, 21, 10, 1, gy[1]).rect(49, 21, 10, 1, gy[1]).rect(30, 33, 18, 1, gy[1])
+		b.rect(38, 25, 2, 1, v[3])
+		b.put(70, 43, KitArt.c("ink", 3)).put(67, 43, KitArt.c("ink", 3)).rect(5, 43, 8, 1, gy[0])
+		return b
+	b.rect(7, 9, 64, 32, v[2] if tell else v[0])
+	for j in range(9, 41, 2):
+		b.rect(7, j, 64, 1, v[3] if tell else v[1])
+	b.rect(7, 12 + f * 9, 64, 2, KitArt.WHITE if tell else v[3])   # the scan bar
+	# The face.
+	b.rect(18, 16, 12, 10, KitArt.ink()).rect(48, 16, 12, 10, KitArt.ink()).rect(19, 17, 10, 8, KitArt.WHITE).rect(49, 17, 10, 8, KitArt.WHITE)
+	var look := 1 if f == 1 else 0
+	var pupil: Color = KitArt.c("red", 2) if tell else v[2]
+	b.rect(24 + look, 20, 4, 4, pupil).rect(50 + look, 20, 4, 4, pupil)
+	b.line(16, 13, 30, 16, KitArt.ink()).line(61, 13, 47, 16, KitArt.ink()).line(16, 14, 30, 17, KitArt.ink()).line(61, 14, 47, 17, KitArt.ink())
+	if tell:
+		b.rect(28, 30, 22, 7, KitArt.ink())
+		for i in 11:
+			b.put(29 + i * 2, 30, KitArt.WHITE).put(30 + i * 2, 36, KitArt.WHITE)
+		b.rect(30, 32, 18, 3, KitArt.c("red", 1))
+	else:
+		b.rect(30, 32, 18, 3, KitArt.ink())
+		for i in 9:
+			b.put(31 + i * 2, 32, KitArt.WHITE)
+	b.put(70, 43, KitArt.c("lime", 3)).put(67, 43, KitArt.c("orange", 3)).rect(5, 43, 8, 1, gy[0])
+	return b
+
+
+## The BACK copy's fragment (7 x 7): the triangle's outline alone, in bone: a picture of a shot.
+static func frag_outline(f: int) -> KitBuf:
+	var c := KitArt.c("bone", 4 if f == 1 else 3)
+	return KitBuf.new(7, 7).grid(["...k...", "..k.k..", "..k.k..", ".k...k.", ".k...k.", "k.....k", "kkkkkkk"], {"k": c})
+
+
+## A small name plate: `style` 0 bone on ink, 1 dim (the BACK copy's), 2 the tell's red.
+static func plate(s: String, style := 0) -> KitBuf:
+	var r: Array = KitArt.ramp("ink") if style == 1 else (KitArt.ramp("red") if style == 2 else KitArt.ramp("bone"))
+	var t := KitArt.text_buf(s, r[4])
+	var b := KitBuf.new(t.w + 12, 13)
+	b.rect(0, 0, b.w, 13, KitArt.ink()).rect(1, 1, b.w - 2, 11, KitArt.c("ink", 0 if style == 1 else 1)).rect(1, 1, b.w - 2, 1, r[2])
+	b.blit(t, 6, 3)
+	return b
+
+
+## DOUBLE BUFFER's SWAP meter: the word and 4 ticks, `beat` of them lit; `hot`: the next one is
+## about to light (white).
+static func swap_meter(beat: int, hot: bool) -> KitBuf:
+	var t := KitArt.text_buf("SWAP", KitArt.c("bone", 3))
+	var b := KitBuf.new(t.w + 46, 14)
+	b.rect(0, 0, b.w, 14, KitArt.ink())
+	b.blit(t, 4, 3)
+	for i in 4:
+		var c := KitArt.c("red", 3) if i < beat else (KitArt.WHITE if hot and i == beat else KitArt.c("ink", 3))
+		b.rect(t.w + 8 + i * 9, 3, 7, 8, c)
+	return b
+
+
+## A floor fan alone (16 x 16), for the marks over the baked floor: `on` turns (`k`: its step),
+## off it stands still, its blades grey.
+static func fan(k: int, on: bool) -> KitBuf:
+	var b := KitBuf.new(16, 16)
+	floor_fan(b, 0, 0, k)
+	if not on:
+		var cy := KitArt.c("cyan", 3)
+		var grey := KitArt.c("grey", 2)
+		b = b.mapped(func(c: Color, _x: int, _y: int) -> Color:
+			return grey if c.is_equal_approx(cy) or c.is_equal_approx(KitArt.WHITE) else c)
+	return b
+
+
+## Where the elite room's 4 floor fans stand (tiles), for a room of `cols` x `rows`: off the
+## walls, clear of the doors' lanes, of the minimap's corner and of the mascot's.
+static func fan_tiles(cols: int, rows: int) -> Array[Vector2i]:
+	return [Vector2i(7, 6), Vector2i(cols - 8, 6), Vector2i(7, rows - 5), Vector2i(cols - 8, rows - 5)]
 
 
 # --- V-SYNC TEAR's mark -----------------------------------------------------------------------------
@@ -386,9 +533,13 @@ static func grille(b: KitBuf, x: int, y: int) -> void:
 ## Dresses a baked raster room in place: a flat floor fan in the corner no prop cluster uses (the
 ## fight rooms and the start), and the stage's floor props (StageRoom.props: they block the way)
 ## as heat-sink blocks and standing fans. No red in props. Returns no racks.
-static func dress(g: KitBuf, cols: int, _rows: int, props: Array, _salt: int, kind: String) -> Array[int]:
+static func dress(g: KitBuf, cols: int, rows: int, props: Array, _salt: int, kind: String) -> Array[int]:
 	if kind == "normal" or kind == "start" or kind == "cache":
 		floor_fan(g, (cols - 2) * T - 2, 2 * T + 3, 0)
+	elif kind == "elite":
+		# M110b: THE THROTTLER's 4 floor fans (they stay once it is down).
+		for t in fan_tiles(cols, rows):
+			floor_fan(g, t.x * T, t.y * T, 0)
 	for q: Array in props:
 		floor_prop(g, String(q[0]), int(q[1]), int(q[2]))
 	return []

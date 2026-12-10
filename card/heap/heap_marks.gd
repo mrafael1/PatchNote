@@ -116,6 +116,11 @@ func _draw() -> void:
 					var st: Vector2 = m["to"]
 					draw_rect(Rect2(sf.x, sf.y - 14.0 - PX, st.x - sf.x, PX), KitArt.c("cyan", 3))
 					draw_rect(Rect2(sf.x, sf.y + 14.0, st.x - sf.x, PX), KitArt.c("magenta", 2))
+				# M110b: THE THROTTLER's fans and HEAT PULSE, VSYNC.SYS's beam.
+				"heat":
+					_heat(m, k, red)
+				"scan":
+					_scan(m, k, red)
 				# M81a: stage 3's marks.
 				"beam":
 					_beam(m["from"], m["to"], float(m.get("u", 0.5)), k, red)
@@ -231,6 +236,111 @@ func _burn(at: Vector2, r: float, u: float, cool: bool, k: int, red: Color) -> v
 		if hot or (i + k) % 2 == 0:
 			var a := TAU * i / n
 			draw_rect(Rect2((at + Vector2(cos(a) * r, sin(a) * ry)).round() - Vector2(PX, PX), Vector2(PX, PX) * 2.0), red)
+
+
+## M110b: THE THROTTLER's room: its 4 floor fans (a dotted cyan rim round each running one: the
+## cool circle; the one that is off stands still, no rim), the WALL BAR filling along the north
+## wall while the pulse is told (`state` 1), the whole floor burning but the cool circles (2).
+func _heat(m: Dictionary, k: int, red: Color) -> void:
+	var fr := StageRoom.floor_rect()
+	var fans: Array = m["fans"]
+	var off := int(m["off"])
+	var r := float(m["r"])
+	var state := int(m["state"])
+	var u := clampf(float(m["u"]), 0.0, 1.0)
+	var cy := KitArt.ramp("cyan")
+	if state == 2:
+		draw_rect(fr, KitArt.alpha(KitArt.c("red", 1), 0.6))
+		for j in 110:
+			var h := KitArt.hash3(j, k >> 1, 3)
+			draw_rect(Rect2(fr.position + Vector2(h % int(fr.size.x - 9.0), (h >> 11) % int(fr.size.y - 9.0)), Vector2(PX, PX) * 3.0),
+				KitArt.alpha(KitArt.c("red", 3 if j % 3 == 0 else 2), 0.8))
+	elif state == 1:
+		draw_rect(fr, KitArt.alpha(KitArt.c("red", 1), 0.06 + 0.22 * u))
+	for i in fans.size():
+		var at: Vector2 = fans[i]
+		var on := i != off
+		if on:
+			if state > 0:
+				draw_set_transform(at, 0.0, Vector2(1.0, 0.8))
+				draw_circle(Vector2.ZERO, r, KitArt.alpha(cy[1], 0.75 if state == 2 else 0.2 + 0.3 * u))
+				draw_set_transform(Vector2.ZERO)
+			var n := 32
+			for d in n:
+				if state > 0 or d % 2 == 0:
+					var a := TAU * (d + (0.5 if state > 0 and k % 2 == 1 else 0.0)) / n
+					draw_rect(Rect2((at + Vector2(cos(a) * r, sin(a) * r * 0.8)).round() - Vector2(PX, PX), Vector2(PX, PX) * 2.0),
+						cy[3] if state > 0 else KitArt.alpha(cy[2], 0.7))
+		var kk := (k % 4) if on else 0
+		var ft := KitArt.tex_of("raster_fan|%d|%d" % [kk, int(on)], func() -> KitBuf: return KitRaster.fan(kk, on))
+		var fs := ft.get_size() * PX
+		draw_texture_rect(ft, Rect2((at - fs / 2.0).round(), fs), false)
+	if state > 0:
+		var bar := Rect2(fr.position.x + 9.0, fr.position.y + 3.0, fr.size.x - 18.0, 15.0)
+		draw_rect(bar.grow(PX), KitArt.ink())
+		draw_rect(bar, KitArt.c("ink", 2))
+		var fill := Rect2(bar.position, Vector2(roundf(bar.size.x * u), bar.size.y))
+		draw_rect(fill, red)
+		draw_rect(Rect2(fill.position, Vector2(fill.size.x, PX)), KitArt.c("red", 4))
+		if fill.size.x > PX:
+			draw_rect(Rect2(fill.end.x - PX, fill.position.y, PX, fill.size.y), Color.WHITE)
+		var pt := KitArt.tex_of("raster_plate|HEAT PULSE|2", func() -> KitBuf: return KitRaster.plate("HEAT PULSE", 2))
+		var ps := pt.get_size() * PX
+		draw_texture_rect(pt, Rect2(Vector2(roundf(fr.get_center().x - ps.x / 2.0), bar.end.y + 4.0 * PX), ps), false)
+
+
+## M110b: VSYNC.SYS's beam: a red bar across the room with dark gaps, faint drawn lines above it;
+## its gaps as pale columns down the room (shown before it runs: `live` false, the beam waits on
+## the north wall and brightens with `u`); `next`: FRAME DROP's next two bands, faint; a WALL BAR
+## on the west wall says how far down it is.
+func _scan(m: Dictionary, k: int, red: Color) -> void:
+	var fr := StageRoom.floor_rect()
+	var th := float(m["th"])
+	var live := bool(m["live"])
+	var u := clampf(float(m["u"]), 0.0, 1.0)
+	var gaps: Array = m["gaps"]
+	var y := clampf(float(m["y"]), fr.position.y, fr.end.y)
+	var bh := minf(th, fr.end.y - y)
+	var bone := KitArt.ramp("bone")
+	for q: Vector2 in gaps:
+		var col := Rect2(q.x, y + bh, q.y, maxf(0.0, fr.end.y - y - bh))
+		draw_rect(col, KitArt.alpha(bone[4], 0.1 + 0.08 * u))
+		for yy in range(int(col.position.y) + 12, int(col.end.y) - 12, 24):
+			if live or (yy / 24 + k) % 2 == 0 or u > 0.6:
+				draw_rect(Rect2(q.x, yy, PX, 12.0), bone[3])
+				draw_rect(Rect2(q.x + q.y - PX, yy, PX, 12.0), bone[3])
+	var nxt: Array = m.get("next", [])
+	for i in nxt.size():
+		var y2 := float(nxt[i])
+		if y2 >= fr.end.y or y2 < fr.position.y:
+			continue
+		var band := Rect2(fr.position.x, y2, fr.size.x, minf(th, fr.end.y - y2))
+		draw_rect(band, KitArt.alpha(KitArt.c("red", 2), 0.34 / (i + 1) + 0.08))
+		for q: Vector2 in gaps:
+			draw_rect(Rect2(q.x, y2, q.y, band.size.y), KitArt.alpha(KitArt.c("ink", 1), 0.75))
+	if live:
+		for i in range(1, 10):
+			var ly := y - i * 12.0
+			if ly > fr.position.y:
+				draw_rect(Rect2(fr.position.x, ly, fr.size.x, PX), KitArt.alpha(KitArt.c("red", 2), 0.5 * (1.0 - i / 10.0)))
+	if bh > 0.0:
+		draw_rect(Rect2(fr.position.x, y - PX, fr.size.x, bh + 2.0 * PX), KitArt.ink())
+		draw_rect(Rect2(fr.position.x, y, fr.size.x, bh), KitArt.c("red", 2) if live else KitArt.c("red", 1).lerp(KitArt.c("red", 2), u))
+		draw_rect(Rect2(fr.position.x, y, fr.size.x, PX), KitArt.c("red", 4))
+		draw_rect(Rect2(fr.position.x, y + bh - PX, fr.size.x, PX), KitArt.c("red", 1))
+		if live:
+			for x in range(int(fr.position.x), int(fr.end.x) - 12, 24):
+				draw_rect(Rect2(x + (k % 2) * 12.0, y + roundf(bh / 2.0 / PX) * PX - PX, 12.0, PX), Color.WHITE)
+		for q: Vector2 in gaps:
+			draw_rect(Rect2(q.x, y - PX, q.y, bh + 2.0 * PX), KitArt.ink())
+			draw_rect(Rect2(q.x + PX, y, q.y - 2.0 * PX, bh), KitArt.c("ink", 1))
+	# The west WALL BAR: how far down the beam is (it fills as the gaps are told, then runs down).
+	var wb := Rect2(fr.position.x + 3.0, fr.position.y + 9.0, 12.0, fr.size.y - 18.0)
+	draw_rect(wb.grow(PX), KitArt.ink())
+	draw_rect(wb, KitArt.c("ink", 2))
+	var prog := clampf((y - fr.position.y) / maxf(fr.size.y, 1.0), 0.0, 1.0) if live else 0.0
+	draw_rect(Rect2(wb.position, Vector2(wb.size.x, roundf(wb.size.y * prog))), red)
+	draw_rect(Rect2(wb.position.x, wb.position.y + roundf(wb.size.y * prog), wb.size.x, PX), Color.WHITE)
 
 
 func _spot(p: Vector2, k: int) -> void:

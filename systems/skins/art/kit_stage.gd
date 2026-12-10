@@ -26,7 +26,8 @@ const BOSS_PAD := Vector2i(10, 12)               ## where the kit's 68 x 64 body
 const BOSS_SIZE := Vector2i(88, 78)
 const BOSS_NAME := "VIRUS.EXE"
 const BOSS_NAME_2 := "DEFRAG.EXE"   ## M79b: stage 2's boss
-const BOSS_NAME_3 := "ROOT"   ## M81b: stage 3's, the final boss
+const BOSS_NAME_3 := "ROOT"   ## M81b: stage 3's boss
+const BOSS_NAME_4 := "VSYNC.SYS"   ## M110b: stage 4's boss
 const BAR_W := 232
 
 
@@ -526,8 +527,9 @@ static func boss_name(stage_no := 1) -> KitBuf:
 
 
 static func boss_title(stage_no := 1) -> String:
-	# M110a: stage 4's boss room holds ROOT as a stand-in until M110b's VSYNC.SYS (CardFoes.RASTER_BOSS_STANDIN).
-	return BOSS_NAME_2 if stage_no == 2 else (BOSS_NAME_3 if stage_no >= 3 else BOSS_NAME)
+	if stage_no >= 4:
+		return BOSS_NAME_4
+	return BOSS_NAME_2 if stage_no == 2 else (BOSS_NAME_3 if stage_no == 3 else BOSS_NAME)
 
 
 ## The small bar under an elite (46 x 5): `filled` px of 44.

@@ -35,7 +35,9 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M110a"
+const BUILD := "M110b"
+## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
+const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE."}
 const ART_MIN := Vector2i(534, 300)
 const ART_MAX := Vector2i(640, 360)
 const TOWER_W := 102
@@ -162,7 +164,7 @@ var _pick_take := Callable()
 ## lock (msec: not takeable before)}], and their views in the room shown now.
 const TERMINAL_ROOM := -1
 const DROP_LOCK_MS := 600
-var stage_no := 0                      ## M85: 0 the KEY STAGE, then 1-3 (shown_stage: STAGE 1-4)
+var stage_no := 0                      ## M85: 0 the KEY STAGE, then 1-4 (shown_stage: STAGE 1-5; M110b: 4 is THE RASTER)
 var sound: Sound                       ## M72
 var ears: CardSound
 var dropped: Array[Dictionary] = []
@@ -999,8 +1001,12 @@ func _physics_process(delta: float) -> void:
 			for s: String in r.sides():
 				room_view.set_door(s, "open", true)
 			_door_hold = Time.get_ticks_msec() + RoomView.OPEN_MS
-			if not shipped:   # M81c: ROOT: Blob's "PATCHED. ...SHIP IT." stands, no offer
-				perch.say("IT IS GONE. GRAB ITS CORE!" if not core.is_empty() else "IT IS GONE.", KitArt.BLOB_SURPRISED)
+			if not shipped:   # M81c: the last boss: Blob's "PATCHED. ...SHIP IT." stands, no offer
+				if stage_no == 3:
+					# M110b: ROOT is a mid-run boss now: it is down, the bug is not.
+					perch.say("ROOT IS DOWN. THE BUG GOT OUT.\nGRAB ITS CORE!" if not core.is_empty() else "ROOT IS DOWN. THE BUG GOT OUT.", KitArt.BLOB_SURPRISED)
+				else:
+					perch.say("IT IS GONE. GRAB ITS CORE!" if not core.is_empty() else "IT IS GONE.", KitArt.BLOB_SURPRISED)
 			_reward()
 		elif tutorial != null:
 			tutorial.on_cleared(r)   # M86: no offer in the tutorial; its way out opens
@@ -2695,7 +2701,8 @@ func close_controls() -> void:
 func end_rows() -> Array:
 	var sum := summary()
 	var secs := int(sum["seconds"])
-	var head: Array = ["ROOT PATCHED"] if shipped and ended == &"clean" else []
+	# M110b: the last boss by its name (it was "ROOT PATCHED" while ROOT ended the run).
+	var head: Array = ["%s PATCHED" % KitStage.boss_title(stage_no)] if shipped and ended == &"clean" else []
 	return head + ["ROOMS CLEANED %d" % int(sum["rooms"]), "BUGS REMOVED %d" % int(sum["kills"]), "BITS FOUND %d" % int(sum["bits"]),
 		"TIME %d:%02d" % [secs / 60, secs % 60], "MODULES %d" % (sum["modules"] as Array).size(), "", "SPACE: TITLE SCREEN", "ENTER: RUN AGAIN"]
 
@@ -3104,7 +3111,8 @@ func _watch_boss() -> void:
 	if int(boss.get(&"phase")) != _boss_phase:
 		_boss_phase = int(boss.get(&"phase"))
 		room_view.glitch()
-		perch.say("IT IS MUTATING!", KitArt.BLOB_SURPRISED)
+		# M110b: a boss may name its own phase (`phase_line()`).
+		perch.say(String(boss.call(&"phase_line")) if boss.has_method(&"phase_line") else "IT IS MUTATING!", KitArt.BLOB_SURPRISED)
 
 
 ## The boss died: what it called goes with it, its shots too; it glitches out (BossDeath), bits
@@ -3126,7 +3134,7 @@ func _boss_down(body: Node2D) -> void:
 				continue
 			if group == &"enemy" and e is Node2D:
 				KitFx.play(world, "fx_poof", (e as Node2D).global_position, 10.0)
-				if final and e.get(&"heap_kind") == "ghost":
+				if e.get(&"heap_kind") == "ghost":
 					_drop(&"gem", _clamp((e as Node2D).global_position, inside0))   # the echoes turn to bits
 			if e.get_parent() != null:
 				e.get_parent().remove_child(e)
@@ -3140,11 +3148,13 @@ func _boss_down(body: Node2D) -> void:
 	var gone := BossDeath.new()
 	gone.name = "BossDeath"
 	gone.tex = KitArt.tex(String(body.get(&"card_look")), 0)
-	if final:
+	if body.has_method(&"end_look") and (final or body is RootBoss):
 		# M81c: the label reads 0000, the eye closes and the card ejects like a chip (scaled up).
-		if body.has_method(&"end_look"):
-			gone.tex = KitArt.tex(String(body.call(&"end_look")), 0)
+		# M110b: any last boss with an `end_look` ends the run this way (VSYNC.SYS: its screen
+		# off); ROOT keeps the beat as a mid-run boss, and then the run goes on.
+		gone.tex = KitArt.tex(String(body.call(&"end_look")), 0)
 		gone.eject = true
+	if final:
 		shipped = true
 		perch.say("PATCHED. ...SHIP IT.", KitArt.BLOB_HAPPY)
 	var size := gone.tex.get_size() * WORLD_PX
@@ -3274,7 +3284,9 @@ func open_terminal() -> void:
 	_show_drops()
 	if floor_guns != null:
 		floor_guns.show_room()   # M77c: the room's guns go; the armory's (bought) show
-	perch.say("THE ARMORY. SHOP, THEN TAKE THE DOOR.")
+	# M110b (v21 stages_design.md 1): what the mascot says in the armory before a stage past THE KERNEL.
+	var deeper: String = ARMORY_LINES.get(stage_no + 1, "")
+	perch.say(deeper if deeper != "" else "THE ARMORY. SHOP, THEN TAKE THE DOOR.", KitArt.BLOB_SURPRISED if deeper != "" else -1)
 
 
 func _on_deployed() -> void:

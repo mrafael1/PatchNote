@@ -1,4 +1,16 @@
-# Next playtest: M109, Transform, Trainer and ALPHA (PLAN 2.11)
+# Next playtest: M110b, a run of five stages: THE THROTTLER and VSYNC.SYS (PLAN 2.13)
+
+Straight to the new stage: `godot --path . -- --inert-save --stage=4` (add `--room=elite` or `--room=boss` to start in that room).
+
+- **Five stages.** ROOT is no longer the end: it drops its core and a module, the teleporter opens, and the armory's door says STAGE 5. The minimap has five pips.
+- **THE THROTTLER (elite).** A big fan that walks at you. Every 6 s a bar fills on the top wall ("HEAT PULSE"), then the whole floor burns for 1.2 s. Stand in the blue circle round one of the four floor fans. The fan you used stops for the next pulse: pick another.
+- **VSYNC.SYS, SCAN.** Two lit columns show where the beam will have gaps; the beam then sweeps down the room. Between sweeps it fires two fans of fragments.
+- **DOUBLE BUFFER (65%).** Two screens. FRONT is real, BACK is a picture: its shots are white outlines and cannot hit, and your shots go through it. The SWAP meter fills in four ticks; on the fourth they trade places.
+- **FRAME DROP (30%).** "12 FPS": the beam is three times thicker and moves in steps, its next two steps shown; the boss jumps between spots, its next two shown as ghosts.
+- **The end.** "V1.0 SHIPPED" now comes after VSYNC.SYS.
+
+One-liners (PLAN 3, M110b): Is one hit a heat pulse right? Is the cool circle big enough? BACK as a picture that swaps with the real one, or two bodies? Should DOUBLE BUFFER keep the beam? Is the mid-run ROOT line right?
+# Earlier: M109, Transform, Trainer and ALPHA (PLAN 2.11)
 
 Boot with them: `-- --inert-save --modules=transform:1`, `--modules=trainer:2`, or both for ALPHA (`--modules=trainer:2,transform:2`).
 

@@ -19,11 +19,6 @@ const ELITE_SCENE := preload("res://card/elite.tscn")
 const BOSS_SCENE := preload("res://card/boss.tscn")
 ## Enemies also stop at the doors (a plug the player and the shots pass): this body layer.
 const PLUG_LAYER := 1 << 5
-## M110a: stage 4 (THE RASTER) has no elite and no boss of its own yet: these KernelFoes ids stand
-## in its ELITE and BOSS rooms so a dev run of the stage can be finished. M110b replaces them with
-## THE THROTTLER and VSYNC.SYS.
-const RASTER_ELITE_STANDIN := "keylogger"
-const RASTER_BOSS_STANDIN := "root"
 ## M84 (PLAN 0.18, Normal): a common enemy of a crowded room carries its share of the room's bits
 ## (a float, base commons / all commons); CardGame pays per_kill times it, the fractions carried.
 const SHARE := &"card_bits_share"
@@ -162,15 +157,15 @@ static func spawn(id: String, at: Vector2, stage_no := 1) -> Node:
 		if stage_no == 3:
 			return KernelFoes.spawn("keylogger", at)   # M81b: stage 3's elite
 		if stage_no == 4:
-			return KernelFoes.spawn(RASTER_ELITE_STANDIN, at)   # M110a: until M110b's THROTTLER
+			return RasterFoes.spawn("throttler", at)   # M110b: stage 4's elite, THE THROTTLER
 		return RunState.spawn(ELITE_SCENE, at, {&"from_spawner": true})
 	if id == "boss":
 		if stage_no == 2:
 			return HeapFoes.spawn("defrag", at)   # M79b: stage 2's boss
 		if stage_no == 3:
-			return KernelFoes.spawn("root", at)   # M81b: stage 3's boss, the final one
+			return KernelFoes.spawn("root", at)   # M81b: stage 3's boss (M110b: a mid-run boss)
 		if stage_no == 4:
-			return KernelFoes.spawn(RASTER_BOSS_STANDIN, at)   # M110a: until M110b's VSYNC.SYS
+			return RasterFoes.spawn("vsync", at)   # M110b: stage 4's boss, VSYNC.SYS
 		return RunState.spawn(BOSS_SCENE, at, {&"from_spawner": true})
 	var ramp := 1.0 if id == "trojan" else common_hp(stage_no)   # M103: every common enemy, by stage (M103.1 owner: not the trojan, it had plenty)
 	if RasterFoes.has(id):

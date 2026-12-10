@@ -5,6 +5,7 @@ extends RefCounted
 ## with its box, the RectVisual the kit hides, a Mover and a Health), packed and kept.
 ## "deadpx" spawns a whole cluster (Tuning.raster_deadpx_min to _max pixels by its spawn point, no
 ## draw) and returns its first pixel, as "racers" returns the pair's lead.
+## M110b: the stage's elite ("throttler") and boss ("vsync", which moves itself: no Mover).
 
 const IDS: Array[String] = ["overheat", "zfighter", "tear", "deadpx", "shader"]
 const SCRIPTS := {
@@ -13,11 +14,13 @@ const SCRIPTS := {
 	"tear": "res://card/raster/raster_tear.gd",
 	"deadpx": "res://card/raster/raster_deadpx.gd",
 	"shader": "res://card/raster/raster_shader.gd",
+	"throttler": "res://card/raster/raster_throttler.gd",   # M110b: the elite
+	"vsync": "res://card/raster/raster_vsync.gd",           # M110b: the boss
 }
 ## The body's box in world px (3 world px to the art px; the sprite is drawn by KitActor).
 const BOX := {
 	"overheat": Vector2(54, 48), "zfighter": Vector2(45, 45), "tear": Vector2(72, 36), "deadpx": Vector2(30, 30),
-	"shader": Vector2(42, 42),
+	"shader": Vector2(42, 42), "throttler": Vector2(102, 96), "vsync": Vector2(204, 132),
 }
 ## Where a cluster's pixels stand from its spawn point (world px), in order.
 const CLUSTER: Array[Vector2] = [Vector2(0, 0), Vector2(36, 0), Vector2(0, 36), Vector2(36, 36), Vector2(-36, 0)]
@@ -25,6 +28,7 @@ const CLUSTER: Array[Vector2] = [Vector2(0, 0), Vector2(36, 0), Vector2(0, 36), 
 static var _scenes := {}
 
 
+## True for the stage's common kinds (IDS: not its elite, not its boss).
 static func has(id: String) -> bool:
 	return id in IDS
 
@@ -52,7 +56,11 @@ static func scene(kind: String) -> PackedScene:
 	mover.name = "Mover"
 	var health := Health.new()
 	health.name = "Health"
-	for c: Node in [cs, visual, mover, health]:
+	var parts: Array[Node] = [cs, visual, mover, health]
+	if kind == "vsync":
+		parts.erase(mover)
+		mover.free()
+	for c: Node in parts:
 		body.add_child(c)
 		c.owner = body
 	var packed := PackedScene.new()

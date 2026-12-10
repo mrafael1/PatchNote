@@ -391,8 +391,8 @@ var card_noon_s := 3.0                # HIGH NOON (Quick-draw touching Timer): a
 var card_noon_par_s := 1.0            # ...and each draw-shot kill adds this many seconds to the par
 var card_panic_packs := 1             # PANIC ROOM (Locked room touching Booster): packs the sealed room's cache adds to the Booster's stack
 # M73: the second batch of modules (all first guesses, untuned) and the stage chain.
-var card_stages := 3                 # the last stage's number (M79a: stage 2 is THE HEAP; M81a: 3 is THE KERNEL). M85: the run starts at
-                                     # stage 0, the KEY STAGE, so a run has card_stages + 1 stages, shown as STAGE 1-4
+var card_stages := 4                 # the last stage's number (M79a: stage 2 is THE HEAP; M81a: 3 is THE KERNEL; M110b: 4 is THE RASTER). M85: the run starts at
+                                     # stage 0, the KEY STAGE, so a run has card_stages + 1 stages, shown as STAGE 1-5
 var card_key_stage_keys := 2         # M85: the KEY STAGE's armory door needs this many stage keys (one per epic room)
 # M79a (v15 stages_design.md 3, owner 2026-12-04): stage 2, THE HEAP. First guesses, to tune by play.
 var card_stage_rooms: Array[int] = [9, 11, 13, 13]   # rooms in stages 1, 2, 3 (owner: 9 / 11 / 13; stage 1 keeps card_rooms); M110a: stage 4, 13
@@ -653,7 +653,7 @@ var kernel_root_corrupt_s := 6.0     # ...this long, unless its corrupted pixel 
 var kernel_kpixel_hp := 1.0          # the corrupted pixel
 var kernel_kpixel_speed := 110.0     # it glides into the arena at this speed
 # M110a (v21 stages_design.md 2 and 3, owner 2026-12-10): stage 4, THE RASTER (shown as STAGE 5).
-# First guesses, to tune by play. A normal run still ends at ROOT: card_stages stays 3 until M110b.
+# First guesses, to tune by play. M110b: the stage is in the normal run (card_stages 4).
 var card_stages_built := 4           # the last stage StageGen can build: a dev boot (--stage=4, CardGame.next_stage_no) may go this far
 var card_shot_speed: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.1]   # every enemy shot's travel speed times this by stage (exactly 1.0 up to THE KERNEL)
 var card_s4_enemies := 1.9           # a stage 4 fight room's enemies times this (a dead pixel cluster counts 3)
@@ -706,6 +706,36 @@ var raster_vsync_every := 8.0      # ...a tear every this many seconds...
 var raster_vsync_bar := 1.0           # ...the bars on the half's two side walls fill this long...
 var raster_vsync_tiles := 2.0         # ...then the half slides this many tiles sideways...
 var raster_vsync_slide_s := 0.35      # ...in this long
+# M110b (v21 stages_design.md 3): stage 4's elite and boss. First guesses, to tune by play.
+var raster_throttler_hp := 44.0      # THE THROTTLER (the Keylogger has 36)
+var raster_throttler_speed := 85.0   # it walks at the player between pulses
+var raster_throttler_knockback_scale := 0.15
+var raster_throttler_every := 6.0    # a HEAT PULSE every this many seconds...
+var raster_throttler_tell := 0.9     # ...a WALL BAR on the north wall this long (x kernel_tell)...
+var raster_throttler_burn_s := 1.2   # ...then the whole floor burns this long (one hit a pulse at most)...
+var raster_throttler_cool_r := 90.0  # ...but within this of a running floor fan (an ellipse, x0.8 tall)
+var raster_vsync_hp := 190.0         # VSYNC.SYS (ROOT has 170 and its plates)
+var raster_vsync_entrance := 1.0     # it boots this long: no damage, no target
+var raster_vsync_phase2 := 0.65      # DOUBLE BUFFER at or under this HP...
+var raster_vsync_phase3 := 0.3       # ...FRAME DROP at or under this
+var raster_vsync_shift := 0.8        # a phase change (no damage)
+var raster_vsync_speed := 110.0      # it glides along the top of the room at most this fast...
+var raster_vsync_accel := 300.0      # ...easing its speed this much a second
+var raster_vsync_idle := 0.9         # between two attacks
+var raster_vsync_gap_tell := 0.9     # SCAN: the beam's gaps shown this long ahead (x kernel_tell)...
+var raster_vsync_gap_w := 2.75 * TILE   # ...each this wide...
+var raster_vsync_sweep_s := 2.4      # ...then the beam runs down the room in this long...
+var raster_vsync_beam := 18.0        # ...this thick (world px)
+var raster_vsync_fans := 2           # fragment fans between two sweeps...
+var raster_vsync_fan_tell := 0.5     # ...each told this long (x kernel_tell)...
+var raster_vsync_fan_n := 5          # ...this many fragments...
+var raster_vsync_fan_spread := 0.24  # ...this many radians apart
+var raster_vsync_tick := 0.9         # DOUBLE BUFFER: the SWAP beat's tick; both copies fire on ticks 1-3, they trade on the 4th
+var raster_vsync_swap_safe := 0.5    # ...the FRONT copy's touch hurts nobody this long after a swap
+var raster_vsync_step := 0.3         # FRAME DROP: the beam moves one band every this many seconds...
+var raster_vsync_beam3 := 3.0        # ...its beam this many times thicker...
+var raster_vsync_gap3_w := 3.0 * TILE   # ...with one gap this wide...
+var raster_vsync_hop := 2            # ...and the boss jumps to its next spot every this many beam steps
 var card_autofire_range := 11.0 * TILE   # Auto-fire: how far it picks a target (in line of sight)
 var card_teleport_distance := 4.0 * TILE # Teleport: the blink (it stops before a wall)
 var card_teleport_min := 0.75 * TILE     # ...a blink shorter than this does not happen (and costs nothing)

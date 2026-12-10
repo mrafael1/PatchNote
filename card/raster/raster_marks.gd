@@ -60,8 +60,11 @@ func _draw() -> void:
 			match String(m["kind"]):
 				"holo":
 					var look := String(m["look"])
-					var f := k % 2
-					var ht := KitArt.tex_of("raster_holo|%s|%d" % [look, f], func() -> KitBuf: return KitRaster.holo(KitArt.sprite(look, f)))
+					var f := int(m.get("frame", -1))
+					if f < 0:
+						f = k % 2
+					var ha := float(m.get("a", 0.85))   # M110b: VSYNC.SYS's BACK copy and afterimages are fainter
+					var ht := KitArt.tex_of("raster_holo|%s|%d|%d" % [look, f, roundi(ha * 100.0)], func() -> KitBuf: return KitRaster.holo(KitArt.sprite(look, f), ha))
 					var hs := ht.get_size() * PX
 					var at: Vector2 = m["at"]
 					draw_texture_rect(ht, Rect2(Vector2(roundf(at.x - hs.x / 2.0), roundf(at.y + float(m.get("ground", 15.0)) - hs.y + PX)), hs), false)
@@ -69,6 +72,25 @@ func _draw() -> void:
 					_dots(m["from"], m["to"], KitArt.c("lime", 1), k)
 				"paint":
 					_dots(m["from"], m["to"], KitArt.c("magenta", 3), k)
+				# M110b: VSYNC.SYS: the SWAP meter between the two copies, the name plates, the BACK
+				# copy's outline fragments.
+				"swap":
+					_swap(m, k)
+				"plate":
+					var style := 2 if bool(m.get("red", false)) else (1 if bool(m.get("dim", false)) else 0)
+					var text := String(m["text"])
+					var pt := KitArt.tex_of("raster_plate|%s|%d" % [text, style], func() -> KitBuf: return KitRaster.plate(text, style))
+					var ps := pt.get_size() * PX
+					var pa: Vector2 = m["at"]
+					draw_texture_rect(pt, Rect2(Vector2(roundf(pa.x - ps.x / 2.0), roundf(pa.y - ps.y / 2.0)), ps), false)
+				"outlines":
+					var of := k % 2
+					var ot := KitArt.tex_of("raster_frag_outline|%d" % of, func() -> KitBuf: return KitRaster.frag_outline(of))
+					var os := ot.get_size() * PX
+					for o: Dictionary in m["shots"]:
+						draw_set_transform((o["at"] as Vector2).round(), (o["vel"] as Vector2).angle() + PI / 2.0)
+						draw_texture_rect(ot, Rect2(-os / 2.0, os), false)
+					draw_set_transform(Vector2.ZERO)
 	for pop in pops:
 		var u := clampf(float(pop["t"]) / POP_S, 0.0, 1.0)
 		var r2 := (14.0 + 16.0 * u) * PX
@@ -76,6 +98,29 @@ func _draw() -> void:
 			var a := TAU * i / 10.0
 			draw_rect(Rect2(((pop["at"] as Vector2) + Vector2(cos(a), sin(a) * 0.9) * r2).round() - Vector2(PX, PX), Vector2(PX, PX) * 2.0),
 				KitArt.alpha(KitArt.c("magenta", 3) if i % 2 == 0 else Color.WHITE, 1.0 - u))
+
+
+## M110b: DOUBLE BUFFER's SWAP beat: the meter (4 ticks, the next one white just before it lights)
+## midway between the two copies, a dotted line and a chevron at each end: they will trade.
+func _swap(m: Dictionary, k: int) -> void:
+	var from: Vector2 = m["from"]
+	var to: Vector2 = m["to"]
+	var beat := int(m["beat"])
+	var hot := float(m["u"]) > 0.66
+	var mt := KitArt.tex_of("raster_swap|%d|%d" % [beat, int(hot)], func() -> KitBuf: return KitRaster.swap_meter(beat, hot))
+	var ms := mt.get_size() * PX
+	var mid := (from + to) / 2.0
+	draw_texture_rect(mt, Rect2(Vector2(roundf(mid.x - ms.x / 2.0), roundf(mid.y - 60.0 - ms.y / 2.0)), ms), false)
+	var dir := Vector2(signf(to.x - from.x), 0.0)
+	var a := Vector2(from.x, mid.y) + dir * 130.0
+	var b := Vector2(to.x, mid.y) - dir * 130.0
+	var bone := KitArt.c("bone", 3)
+	_dots(a, b, bone, k)
+	for end: Array in [[a, -dir], [b, dir]]:
+		var tip: Vector2 = (end[0] as Vector2) + (end[1] as Vector2) * 4.0 * PX
+		for i in 3:
+			for s: float in [-1.0, 1.0]:
+				draw_rect(Rect2((tip - (end[1] as Vector2) * i * PX + Vector2(0, s * i * PX)).round(), Vector2(PX, PX)), KitArt.c("bone", 4))
 
 
 ## A dotted line: a 1 art px dot every 4, stepping with the clock.
