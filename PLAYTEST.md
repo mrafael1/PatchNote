@@ -3,9 +3,9 @@
 - **New mascot.** The blob is gone. The AI dev is SYSOP, an old beige terminal sitting on the bottom edge of the screen, at the bottom-left. Its screen shows its mood.
 - **Console line.** Its lines now type out on a console line under the room. No speech bubble covers the floor anymore.
 - **Quiet in fights.** While enemies are alive it only talks in the first 2 seconds of a room. After that it only reacts with its face, plus a "!" when you are hit. Anything it wanted to say comes when the room is clear. Bosses and the tutorial still talk.
-- **Recompile on the mascot.** The 0/1 plate is gone. A lamp on SYSOP's base shows it: lit gold when a recompile is ready, dim during a fight, dark once used. Pick up a chip and a gold arrow appears over SYSOP. Drag the chip over it and the screen turns amber. Drop it and the chip goes into the drive. The chip you drag now stays in front of the mascot.
+- **Recompile on the mascot.** The 0/1 plate is gone. SYSOP's antenna is a reroll sign: gold and softly glowing when a recompile is ready, dim during a fight, grey once used. The first time it is ready, SYSOP tells you what it means. Pick up a chip and a gold arrow appears over SYSOP. Drag the chip over it and the screen turns amber. Drop it and the chip goes into the drive. The chip you drag now stays in front of the mascot.
 
-One-liners (PLAN 3, M116.1): Should bosses talk through the fight, or only at phase changes?
+One-liners (PLAN 3, M116.1): Should bosses talk through the fight, or only at phase changes? Is the reroll sign's explanation once per save enough?
 
 # Earlier: M116, the polish pass (PLAN 2.21)
 

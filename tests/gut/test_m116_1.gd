@@ -101,20 +101,30 @@ func test_the_terminal_wears_the_recompile_drive() -> void:
 	perch.lure = 0
 	perch.on_recompiled()
 	assert_eq(perch._state(), "busy", "the sign turns")
-	var over := KitSysop.body("happy", "over", 1, 1, 0, true, 0, false)
+	var over := KitSysop.body("happy", "over", 1, 0, true, 0)
 	assert_eq(over.at(5, 9).to_html(false), KitSysop.SCREEN_AMBER.to_html(false), "amber screen with a chip over it")
-	var ready := KitSysop.body("happy", "", 1, 1, 0, true, 0, false)
-	var fight := KitSysop.body("happy", "", 1, 1, 0, true, 0, true, false)
-	var spent := KitSysop.body("happy", "", 0, 1, 0, true, 0, false)
-	var at := Vector2i(KitSysop.RR_X + 3, KitSysop.RR_Y + 1)
-	assert_eq(ready.at(at.x, at.y), KitArt.ramp("gold")[3], "ready: a lit gold lamp on the base")
-	assert_eq(fight.at(at.x, at.y), KitArt.ramp("gold")[1], "not now: dim")
-	assert_eq(spent.at(at.x, at.y), KitArt.ramp("grey")[0], "spent: dark")
-	assert_eq(ready.at(5, KitSysop.H - 5), KitArt.ramp("gold")[1], "the ready slot glows")
+	var spent := KitSysop.body("happy", "", 0, 0, true, 0)
 	assert_eq(spent.at(5, KitSysop.H - 5), KitSysop.beige(1), "the spent slot is shuttered")
-	var two := KitSysop.body("happy", "", 2, 3, 0, true, 0, false)
-	assert_ne(two.at(KitSysop.RR_X, KitSysop.RR_Y + 2), ready.at(KitSysop.RR_X, KitSysop.RR_Y + 2), "more than one a stage: the count instead of the lamp")
 	assert_eq(KitSysop.arrow(false).at(4, 4), KitArt.ramp("gold")[3], "the drag arrow")
+
+
+## The antenna is the reroll sign (owner, mockup v28): gold and glowing when ready, dim amber in a
+## fight, grey once used; the plain cap in the tutorial.
+func test_the_antenna_is_the_reroll_sign() -> void:
+	perch.recompile_max = 1
+	perch.recompile_now = true
+	assert_eq(perch.sign_state(), 2, "ready")
+	perch.recompile_now = false
+	assert_eq(perch.sign_state(), 1, "a fight is on")
+	perch.recompile_used = 1
+	assert_eq(perch.sign_state(), 0, "used")
+	var px := Vector2i(1, 6)   # the ring's left edge
+	assert_eq(KitSysop.sign(2, false).at(px.x, px.y), KitArt.ramp("gold")[3])
+	assert_eq(KitSysop.sign(1, false).at(px.x, px.y), KitArt.ramp("gold")[1])
+	assert_eq(KitSysop.sign(0, false).at(px.x, px.y), KitArt.ramp("grey")[1])
+	assert_eq(KitSysop.sign(2, false).at(0, 6), KitArt.ink(), "an ink outline")
+	var glow := KitSysop.glow(1.0)
+	assert_gt(glow.at(10, 6).a, glow.at(10, 11).a, "the glow is brightest at the ring")
 	perch.on_room_entered(true)
 	assert_eq(perch._face("", false), "thinking", "into a fight")
 	perch._mood_left = 0.0
@@ -134,4 +144,22 @@ func test_the_mascot_sits_on_the_bezel_over_the_console() -> void:
 	assert_eq(int(game.perch.position.y) + game.perch.band_y + game.perch.band_h, game.art.y, "the band runs to the frame's bottom")
 	assert_true(game.perch_rect().has_point(game.perch.position + Vector2(0, -12)), "a chip over the terminal")
 	assert_lt(game.perch.get_index(), game.tower.get_index(), "a chip lifted from the rack draws over the mascot")
+	assert_true(game.perch_rect().has_point(game.perch.position + Vector2(0, 1 - KitSysop.H - 6)), "a chip over the antenna's sign")
+	# The first ready recompile with a module on the card: SYSOP says what the sign means, once.
+	SaveGame.go_inert()
+	assert_false(bool(Settings.get_value("recompile_taught")), "a new save: not taught")
+	game.perch.line = ""
+	assert_true(game.card.slot_in("gold"))
+	game.tower.time_shift += 5000
+	await wait_physics_frames(2)
+	await wait_process_frames(2)
+	if game.can_recompile():
+		assert_eq(game.perch.line, CardGame.RECOMPILE_TEACH, "taught")
+		assert_true(bool(Settings.get_value("recompile_taught")), "once a save")
+		game.perch.line = ""
+		await wait_process_frames(2)
+		assert_ne(game.perch.line, CardGame.RECOMPILE_TEACH, "not twice")
+	else:
+		fail_test("no recompile ready here: %s" % game.perch.line)
+	SaveGame.go_inert()
 	await wait_physics_frames(10)   # the run's lazy loads settle before it is freed

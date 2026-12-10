@@ -1150,7 +1150,8 @@ func _process(delta: float) -> void:
 	hud.key = key == &"held"
 	perch.recompile_max = 0 if tutorial != null else Tuning.card_recompiles   # M113.1: the plate
 	perch.recompile_used = recompile_used()
-	perch.recompile_now = can_rearrange()   # M116.1: the mark dims while a fight is on
+	perch.recompile_now = can_rearrange()   # M116.1: the antenna's sign dims while a fight is on
+	_teach_recompile()
 	hud.keys = keys
 	hud.keys_needed = stage.keys_needed if stage != null else 0
 	var now_msec := Time.get_ticks_msec()
@@ -2216,9 +2217,23 @@ func recompile_used() -> int:
 	return _recompile_n if _recompile_stage == stage_no else 0
 
 
-## The mascot's spot for a drop (art px of the frame): its body on the ledge, a little wider.
+## The mascot's spot for a drop (art px of the frame). M116.1: the terminal and its antenna's sign.
 func perch_rect() -> Rect2:
-	return Rect2(perch.position + Vector2(-KitSysop.W / 2.0, 1 - KitSysop.H), Vector2(KitSysop.W, KitSysop.H)) if perch != null else Rect2()   # M116.1: the terminal
+	return Rect2(perch.position + Vector2(-KitSysop.W / 2.0, 1 - KitSysop.H - KitSysop.SIGN_TOP), Vector2(KitSysop.W, KitSysop.H + KitSysop.SIGN_TOP)) if perch != null else Rect2()
+
+
+## M116.1: the first time a recompile is ready with a module on the card, SYSOP says what its
+## antenna's sign means (once a save: CardProfile's `recompile_taught`).
+const RECOMPILE_TEACH := "SEE MY ANTENNA? DROP A MODULE ON ME: I RECOMPILE IT INTO 3."
+
+
+func _teach_recompile() -> void:
+	if tutorial != null or perch.sign_state() != 2 or perch.spoken() != "" or card == null or card.count() == 0:
+		return
+	if bool(Settings.get_value("recompile_taught")) or not can_recompile():
+		return
+	CardProfile.store("recompile_taught", true)
+	perch.say(RECOMPILE_TEACH, KitArt.BLOB_HAPPY)
 
 
 ## Bay `bay`'s module is recompiled into new chips on the floor. False (nothing happens) when it

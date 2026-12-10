@@ -3,7 +3,7 @@ extends RefCounted
 ## M116.1 (mockup v23, owner 2026-12-10 "build with default"): SYSOP, the AI dev as an old beige
 ## terminal (26 x 32) sitting on the frame's bottom edge (owner: no dock, a bit bigger); the console line in the bezel
 ## under the room, where its lines type out (no bubble over the floor). The terminal's base is
-## the recompile drive: a slot, and one gold pip per recompile left. Ported from the mockup's
+## the recompile drive (a slot); its antenna is the reroll sign (owner, mockup v28). Ported from the mockup's
 ## sysop() shape for shape. Drawn in code; no RNG, no Tuning, no rules.
 
 const BEIGE: Array[String] = ["#5e4a32", "#8a6f4a", "#b89a6a", "#e6d2a4", "#fff4d6"]
@@ -13,11 +13,17 @@ const SCREEN_DIM := Color(10 / 255.0, 38 / 255.0, 48 / 255.0)    ## #0a2630: dim
 const SCREEN_AMBER := Color(58 / 255.0, 42 / 255.0, 8 / 255.0)  ## #3a2a08: the recompile sign's screen
 const LCD := Color(6 / 255.0, 34 / 255.0, 42 / 255.0)           ## #06222a: the console line
 const LCD_TOP := Color(4 / 255.0, 26 / 255.0, 32 / 255.0)       ## #041a20
-const WHITE_HOT := Color.WHITE                    ## the lamp's glint
+const WHITE_HOT := Color.WHITE                    ## the reroll sign's glint
 const W := 26                                     ## the terminal's buffer (x 0 = its centre - 13)
 const H := 32                                     ## (y 32 = the y under its base)
-const RR_X := 18                                  ## the recompile lamp on the base (5 x 4 in an ink rim), or the count
-const RR_Y := H - 6
+## M116.1 (owner, mockup v28): the antenna is the reroll sign, a round arrow (11 x 13) on a stalk;
+## gold when a recompile is ready, dim amber when one is left but a fight is on, dark grey once used.
+const SIGN_W := 11
+const SIGN_H := 13
+const SIGN_X := 11                                ## the sign's outlined box (13 x 15), from the body's left
+const SIGN_TOP := 12                              ## its top, this far above the body's top row
+const SIGN: Array[String] = ["......#....", "......##...", "...######..", ".##...##...", ".#....#....", "#.........#", "#.........#",
+		"#.........#", "#.........#", "#.........#", ".#.......#.", ".##.....##.", "...#####..."]
 ## The drag arrow over the terminal (9 x 9): "drop it here".
 const ARROW: Array[String] = ["..kkkkk..", "..kgggk..", "..kgggk..", "kkkgggkkk", "kgggggggk", ".kgggggk.", "..kgggk..", "...kgk...", "....k...."]
 const LCD_X := 18                                 ## the console line's left, from the mascot's centre
@@ -49,11 +55,10 @@ static func _box(g: KitBuf, x: int, y: int, w: int, h: int, c: Color) -> void:
 
 ## The terminal (W x H). face: a FACES key. st: "" / "held" (a chip is held: the slot lights) /
 ## "over" (the chip is over it: amber screen, the cycle sign) / "busy" (recompiling: the chip is in
-## the drive, the sign turns). n / mx: recompiles left / per stage (the pips; mx 0: none). f: the
-## quarter-second tick (0-3): the antenna light, the pips' twinkle, the sign's turn. calm: no blink
-## (reduce_flashing). bob: 1 = the head sits one px lower. fight: the antenna light turns red. now:
-## a recompile could be used now (false in a fight: the mark dims).
-static func body(face: String, st: String, n: int, mx: int, f: int, calm: bool, bob: int, fight: bool, now := true) -> KitBuf:
+## the drive, the sign turns). n: recompiles left (0: the slot is shuttered). f: the
+## quarter-second tick (0-3): the slot's blink, the sign's turn. calm: no blink
+## (reduce_flashing). bob: 1 = the head sits one px lower. The reroll sign on the antenna: sign().
+static func body(face: String, st: String, n: int, f: int, calm: bool, bob: int) -> KitBuf:
 	var g := KitBuf.new(W, H)
 	var k := KitArt.ink()
 	var gold := KitArt.ramp("gold")
@@ -70,27 +75,13 @@ static func body(face: String, st: String, n: int, mx: int, f: int, calm: bool, 
 	g.rect(3, by - 5, 13, 2, k if n > 0 else beige(1))   # spent: the slot is shuttered
 	if n > 0 and lit:
 		g.rect(4, by - 5, 11, 1, gold[4] if st == "over" and not calm and f % 2 == 1 else gold[3])
-	elif n > 0 and now:
-		g.rect(4, by - 5, 11, 1, gold[1])   # ready: the open slot glows
 	if st == "busy":
 		g.rect(5, by - 6, 9, 4, k).rect(6, by - 5, 7, 2, KitArt.c("violet", 2)).rect(7, by - 5, 5, 1, KitArt.c("violet", 3))
 		g.put(6, by - 2, gold[3]).put(12, by - 2, gold[3])
-	# The recompile lamp: lit gold when one is ready, dim gold while it cannot be used now (a fight),
-	# dark once spent. More than one a stage: the count left instead.
-	if mx > 0:
-		var on := n > 0 and now
-		var tones: Array = gold if n > 0 else grey
-		if mx > 1:
-			KitArt.digits(g, str(n), RR_X + 1, RR_Y - 1, tones[3] if on else tones[1])
-		else:
-			g.rect(RR_X - 1, RR_Y - 1, 7, 6, k)
-			g.rect(RR_X, RR_Y, 5, 4, tones[3] if on else tones[1] if n > 0 else grey[0])
-			if on:
-				g.rect(RR_X, RR_Y, 2, 1, gold[4] if calm or f != 3 else WHITE_HOT).rect(RR_X, RR_Y + 3, 5, 1, gold[2])
 	# The head.
 	var y := 1 + bob
 	var dim := face == "combat"
-	g.rect(16, y, 3, 3, k).put(17, y + 1, KitArt.c("red", 2) if fight else (mint[3] if calm or f < 2 else mint[1])).rect(17, y + 3, 1, 1, k)
+	g.rect(17, y + 2, 1, 2, k)   # the antenna's stalk (the sign sits on it: sign())
 	_box(g, 1, y + 4, 24, 18, k)
 	g.rect(2, y + 5, 22, 16, beige(3)).rect(2, y + 5, 22, 1, beige(4)).rect(2, y + 5, 1, 15, beige(4))
 	g.rect(2, y + 20, 22, 1, beige(2)).rect(23, y + 6, 1, 15, beige(2))
@@ -111,6 +102,42 @@ static func body(face: String, st: String, n: int, mx: int, f: int, calm: bool, 
 	for x: int in [4, 6, 8]:
 		g.put(x, y + 19, beige(2))
 	g.rect(20, y + 19, 2, 1, grey[1] if dim else mint[2])
+	return g
+
+
+## The reroll sign on the antenna (13 x 15 with its outline; its stalk meets the body's at x 17):
+## state 2 ready (gold, a glint on the tick when not calm), 1 not now (a fight: dim amber), 0 used
+## (dark grey).
+static func sign(state: int, glint: bool) -> KitBuf:
+	var gold := KitArt.ramp("gold")
+	var grey := KitArt.ramp("grey")
+	var col: Color = gold[3] if state == 2 else (gold[1] if state == 1 else grey[1])
+	var ic := KitBuf.new(SIGN_W, SIGN_H)
+	ic.grid(SIGN, {"#": col})
+	if state == 2:
+		var hi: Color = WHITE_HOT if glint else gold[4]
+		ic.put(3, 2, hi).put(4, 2, hi).put(2, 3, hi).put(1, 4, hi)
+	var g := ic.outlined(KitArt.ink())
+	return g
+
+
+## The glow round a ready sign (an alpha halo, 21 x 23): a soft gold disc, brightest at the ring.
+static func glow(a: float) -> KitBuf:
+	var g := KitBuf.new(21, 23)
+	var col := KitArt.c("gold", 3)
+	for y in g.h:
+		for x in g.w:
+			var d := Vector2(x + 0.5 - 10.5, y + 0.5 - 11.5).length()
+			var v := clampf(1.0 - absf(d - 5.0) / 5.0, 0.0, 1.0)
+			if v > 0.0:
+				g.put(x, y, KitArt.alpha(col, v * v * a))
+	return g
+
+
+## The antenna's plain cap (3 x 3, a mint light) when there is no recompile (the tutorial).
+static func cap() -> KitBuf:
+	var g := KitBuf.new(3, 3)
+	g.rect(0, 0, 3, 3, KitArt.ink()).put(1, 1, KitArt.c("mint", 3))
 	return g
 
 

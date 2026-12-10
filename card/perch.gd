@@ -10,7 +10,8 @@ extends Node2D
 ## nothing (`fighting`): a line in the first OPEN_TIME s of a room shows, a later one waits
 ## (`waiting`, only the newest is kept) and is said when the room is clear; a "loud" room (a boss,
 ## the tutorial) still talks. In a fight the screen dims to narrow eyes; a hit shows a "!" badge.
-## The terminal's base is the recompile drive: one gold pip per recompile left (the plate is gone).
+## The recompile: the antenna is a reroll sign (gold and glowing when ready, dim in a fight, grey once
+## used; the plate is gone), the base's drive takes the chip.
 
 const CLEAR_LINES: Array[String] = ["CLEAN.", "ROOM SCRUBBED.", "NICE SWEEP.", "ONE LESS NEST.", "DOORS ARE LIT.", "THAT ONE WAS UGLY."]
 const MOOD_TIME := 1.4
@@ -205,12 +206,20 @@ func _process(delta: float) -> void:
 				line = ""
 				_pages.clear()
 		queue_redraw()
-	if Time.get_ticks_msec() - _hop_at < 400 or lure > 0:
+	if Time.get_ticks_msec() - _hop_at < 400 or lure > 0 or (recompile_max > 0 and sign_state() == 2):
 		queue_redraw()
 	var t := int(RunState.real_time() * 4.0)
 	if t != _tick:
 		_tick = t
 		queue_redraw()
+
+
+## M116.1: the antenna's reroll sign: 2 ready (gold, glowing), 1 one is left but not now (a fight:
+## dim amber), 0 used this stage (dark grey).
+func sign_state() -> int:
+	if recompile_max - recompile_used <= 0:
+		return 0
+	return 2 if recompile_now else 1
 
 
 func _state() -> String:
@@ -265,16 +274,24 @@ func _draw() -> void:
 	if hop >= 0.0 and hop < 1.0:
 		lift = -roundi(sin(hop * PI) * 7.0)
 	var n := maxi(0, recompile_max - recompile_used)
-	var mx := recompile_max
-	var fight := fighting
-	var now := recompile_now
-	var key := "sysop|%s|%s|%d|%d|%d|%d|%d|%d|%d" % [face, st, n, mx, f, int(calm), bob, int(fight), int(now)]
-	draw_texture(KitArt.tex_of(key, func() -> KitBuf: return KitSysop.body(face, st, n, mx, f, calm, bob, fight, now)),
-			Vector2(-KitSysop.W / 2, 1 - KitSysop.H + lift))
+	var key := "sysop|%s|%s|%d|%d|%d|%d" % [face, st, mini(n, 1), f, int(calm), bob]
+	var at := Vector2(-KitSysop.W / 2, 1 - KitSysop.H + lift)
+	draw_texture(KitArt.tex_of(key, func() -> KitBuf: return KitSysop.body(face, st, n, f, calm, bob)), at)
+	# M116.1 (owner, mockup v28): the antenna is the reroll sign; it glows while one is ready.
+	var top := at + Vector2(KitSysop.SIGN_X, bob - KitSysop.SIGN_TOP)
+	if recompile_max <= 0:
+		draw_texture(KitArt.tex_of("sysop_cap", func() -> KitBuf: return KitSysop.cap()), at + Vector2(16, bob))
+	else:
+		var ss := sign_state()
+		if ss == 2:
+			var a := 0.4 if calm else 0.32 + 0.2 * sin(Time.get_ticks_msec() / 1000.0 * TAU * 0.7)
+			draw_texture(KitArt.tex_of("sysop_glow", func() -> KitBuf: return KitSysop.glow(1.0)), top + Vector2(-4, -3), Color(1, 1, 1, a))
+		var glint := ss == 2 and not calm and f == 3
+		draw_texture(KitArt.tex_of("sysop_sign|%d|%d" % [ss, int(glint)], func() -> KitBuf: return KitSysop.sign(ss, glint)), top)
 	if lure > 0:   # M116.1: a chip in hand: an arrow over it says "drop it here"
 		var over := lure == 2
 		var dip := 0 if calm else roundi(sin(Time.get_ticks_msec() / 1000.0 * TAU * 1.6) * 1.5)
 		draw_texture(KitArt.tex_of("sysop_arrow|%d" % int(over), func() -> KitBuf: return KitSysop.arrow(over)),
-				Vector2(-4, -KitSysop.H - 11 + dip + lift))
+				Vector2(-4, top.y - 11 + dip))
 	if _badge_left > 0.0:
-		draw_texture(KitArt.tex_of("sysop_badge|!", func() -> KitBuf: return KitSysop.badge("!")), Vector2(8, -KitSysop.H - 8 + lift))
+		draw_texture(KitArt.tex_of("sysop_badge|!", func() -> KitBuf: return KitSysop.badge("!")), Vector2(-KitSysop.W / 2 - 9, 5 - KitSysop.H + lift))

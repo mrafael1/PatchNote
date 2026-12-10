@@ -188,11 +188,10 @@ func test_the_mascot_plate_reads_used_of_max() -> void:
 	assert_true(game.recompile(0))
 	await wait_process_frames(1)
 	assert_eq(game.perch.recompile_used, 1, "1/1 when done")
-	# M116.1: the plate is gone; the lamp on SYSOP's base says if one is left.
-	var gold := KitSysop.body("happy", "", 1, 1, 0, true, 0, false)
-	var grey := KitSysop.body("happy", "", 0, 1, 0, true, 0, false)
-	assert_eq(gold.at(KitSysop.RR_X + 3, KitSysop.RR_Y + 1), KitArt.ramp("gold")[3], "a lit gold lamp while one is left")
-	assert_eq(grey.at(KitSysop.RR_X + 3, KitSysop.RR_Y + 1), KitArt.ramp("grey")[0], "dark once spent")
+	# M116.1: the plate is gone; the reroll sign on SYSOP's antenna says if one is left.
+	assert_eq(game.perch.sign_state(), 0, "used: the sign goes grey")
+	assert_eq(KitSysop.sign(2, false).at(1, 6), KitArt.ramp("gold")[3], "gold while one is left")
+	assert_eq(KitSysop.sign(0, false).at(1, 6), KitArt.ramp("grey")[1], "grey once spent")
 	var saved := Tuning.card_recompiles
 	Tuning.card_recompiles = 2
 	game.tower.time_shift += 5000   # the eject's flight is over
