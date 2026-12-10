@@ -7,6 +7,9 @@ extends Node2D
 ## (fly_to, FLY seconds, a cyan trail), bursts there and calls back; with nothing to upgrade it
 ## just bursts (burst). Under reduce_flashing: no pop, no glint, no sparkles, no flight (the game
 ## upgrades at once). Presentation only: the game owns the spot, the reach, the draw and the take.
+## M113.6: on the floor it wears a small "V1.0" plate (a core raises a prototype to 1.0, no
+## further); `grey` (the game sets it: no prototype slotted) it lies grey and dark, no glint, and
+## its plate reads what it pays instead ("+75").
 
 const ARC := 0.45
 const BOUNCE := 0.16
@@ -21,6 +24,7 @@ var _fly_to := Vector2.ZERO  ## the bay, relative to this node
 var _fly_start := Vector2.ZERO
 var _arrive := Callable()
 var _burst_t0 := -1          ## msec the burst began (-1: none)
+var grey := false            ## M113.6: nothing it can raise: spent look, its plate the bits
 
 
 func _ready() -> void:
@@ -85,8 +89,9 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	var k := int(_now() / 125.0)
 	var plain := SaveGame.reduce_flashing()
-	var f := 0 if plain else (k >> 1) % 4
-	var tex := KitArt.tex_of("core|%d" % f, func() -> KitBuf: return KitMods.core_item(f).outlined(KitArt.ink()))
+	var f := 0 if plain or grey else (k >> 1) % 4
+	var spent := grey
+	var tex := KitArt.tex_of("core|%d|%d" % [f, int(spent)], func() -> KitBuf: return KitMods.core_item(f, spent).outlined(KitArt.ink()))
 	var size := tex.get_size()
 	var cy := KitArt.ramp("cyan")
 	if _burst_t0 >= 0:
@@ -113,18 +118,22 @@ func _draw() -> void:
 	var hop := 0.0
 	if from != Vector2.ZERO and after < BOUNCE and not plain:
 		hop = roundf(sin(after / BOUNCE * PI) * 4.0)
-	var bob := 0 if plain else ([0, 1, 2, 2, 2, 1, 0, 0][k % 8] as int)
+	var bob := 0 if plain or grey else ([0, 1, 2, 2, 2, 1, 0, 0][k % 8] as int)
 	# A light pool on the floor under it (its own colour, pulsing with the heart).
 	var shadow := KitArt.shadow_tex(16 - bob * 2, 4)
 	draw_texture(shadow, Vector2(-shadow.get_width() / 2.0, -2))
-	if not plain:
+	# M113.6: its plate under it: the cap ("V1.0"), or the bits a spent core pays.
+	var label := "+%d" % Tuning.card_core_bits if grey else "V1.0"
+	var tag := KitArt.tex_of("core_tag|%s|%d" % [label, int(spent)], func() -> KitBuf: return KitMods.core_tag(label, spent))
+	draw_texture(tag, Vector2(-roundf(tag.get_width() / 2.0), 3))
+	if not plain and not grey:
 		var glow := KitArt.alpha(cy[3], 0.25 + 0.1 * float(f % 2))
 		draw_rect(Rect2(-7 + bob, -1, 14 - bob * 2, 2), glow)
 		draw_rect(Rect2(-4 + bob, 1, 8 - bob * 2, 1), glow)
 	var top := -size.y - 4 - bob - hop
 	var at := Vector2(-size.x / 2.0, top).round()
 	draw_texture(tex, at)
-	if plain:
+	if plain or grey:
 		return
 	# A glint runs across it every 1.5 s.
 	var g := posmod(_now(), 1500) / 1500.0

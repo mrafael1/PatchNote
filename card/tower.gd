@@ -128,6 +128,7 @@ const RANK_FLASH := 0.45 ## M74: a rank Level-up just gave: its cell blinks this
 var replace_on := false
 var hot_opt := -1
 var _state_at := {}      ## M74: bay -> msec its module changed state
+var core_lock := false   ## M113.6: a core lies in the stage: the 1.0+ chips show a lock by their pips
 var _rank_at := {}       ## M74: slot -> msec its new rank cell starts to blink
 ## M74b, the armory's upgrade machine: `hold_bay` is the bay whose chip the mouse took or that
 ## waits in the machine's socket (its bay shows empty with white corners, its widget dimmed;
@@ -821,8 +822,12 @@ func _draw_unit(i: int, t: float, dy := 0) -> void:
 	# M74: the state, as pips under the bay (1 orange, 2 mint, 3 gold).
 	var st := m.state
 	var pips_lit := changed and int(Time.get_ticks_msec() / 80.0) % 2 == 1
-	draw_texture(KitArt.tex_of("statepips|%d|%d" % [st, int(pips_lit)], func() -> KitBuf: return KitCard.state_pips(st, pips_lit)),
-			Vector2(bay.position.x + 7, bay.end.y + 2))   # M82: under the bay's middle (7 | 13 | 8)
+	var pips_tex := KitArt.tex_of("statepips|%d|%d" % [st, int(pips_lit)], func() -> KitBuf: return KitCard.state_pips(st, pips_lit))
+	draw_texture(pips_tex, Vector2(bay.position.x + 7, bay.end.y + 2))   # M82: under the bay's middle (7 | 13 | 8)
+	if core_lock and m.base_state >= CardModule.ONE:
+		# M113.6: a free core cannot raise it: a small lock right of its pips.
+		var lock := KitArt.tex_of("core_lock", func() -> KitBuf: return KitMods.lock_pip())
+		draw_texture(lock, Vector2(bay.position.x + 7 + pips_tex.get_width() + 1, bay.end.y + 1))
 	if state_flashing(i):
 		_hot = true
 	if not plain and since < SPARKS_END:

@@ -1064,8 +1064,8 @@ var card_mod_spark_damage := 0.5     # ...for this share of the shot's damage
 var card_mod_mag := 0.5              # big magazine: +50% rounds (gold: +100%)
 var card_mod_mag_gold := 1.0
 var card_cache_size := Vector2(48, 36)   # the data cache's body, world px (it blocks the player and shots)
-var card_term_up_random_price := 100 # ...upgrade a random slotted module
-var card_term_up_pick_price := 150   # ...upgrade a slotted module you choose (owner 2026-12-08: 250 was not worth it)
+var card_term_up_random_price := 150 # ...upgrade a random slotted module (M113.6, owner 2026-12-10: 100 -> 150, flat)
+var card_term_up_pick_price := 200   # ...upgrade a slotted module you choose (owner 2026-12-08: 250 was not worth it; M113.6: 150 -> 200)
 var card_term_link_price := 50       # the serpent's LINK BOOST: one card (the late-game bit sink)
 var card_term_link_step := 0.01      # ...raises that link colour's boost by this much, per seam, for the run
 # M74d (owner playtest): the acquiring plate stays readable (presentation; real seconds).
@@ -1081,7 +1081,7 @@ var card_hover_linger := 0.25
 # M74e (owner playtest): a boss drops an upgrade core where it died; walking onto it upgrades one
 # random slotted module below overclocked (one pick_rng draw when it is taken).
 var card_core_reach := 42.0          # world px: the player takes the core from this close
-var card_core_bits := 50             # nothing to upgrade when it is taken: it pays this many bits instead
+var card_core_bits := 75             # nothing to upgrade when it is taken: it pays this many bits instead (M113.6: 50 -> 75; a core only raises a prototype)
 # M75 (the third batch of modules: Quick-draw, Grapple, Flask, Mutation, Bank, Shop). First guesses.
 var card_qd_boost_s := 2.0           # M103 owner: 3 -> 2 s. Quick-draw (M90, owner 2026-12-07: no charge, no condition): a switch boosts every shot's damage this long (prototype)...
 var card_qd_boost_s_1 := 4.0         # ...1.0 and overclocked (M103 owner: 6 -> 4 s)
@@ -1142,7 +1142,7 @@ var card_shop_mod_price := 25        # ...1.0: a bullet-mod card...
 var card_shop_reroll_price := 10     # ...and the reroll of the weapon and the card
 var card_shop_sell_proto := 15       # ...the SELL kiosk (owner, M75 review): a prototype chip pays this many bits
 var card_shop_sell_1 := 40           # ...a 1.0 chip
-var card_shop_sell_oc := 80          # ...an overclocked chip (the armory's random upgrade costs 100)
+var card_shop_sell_oc := 80          # ...an overclocked chip (the armory's random upgrade costs 150)
 var card_shop_sell_gun: Array[int] = [20, 35, 60, 100]   # ...M75b (owner): a weapon sells by its rarity (common, rare, epic; M77: legendary)...
 var card_shop_sell_gun_rank := 10    # ...plus this much per rank above 1 (never the last weapon)
 var card_shop_discount := 0.3        # ...1.0: prices this much lower (overclocked: all free; owner, M75 review)

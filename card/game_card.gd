@@ -158,11 +158,12 @@ func upgrade(index: int) -> bool:
 	return m != null and m.upgrade()
 
 
-## M74: the bays whose module is below overclocked, in slot order.
-func upgradable() -> Array[int]:
+## M74: the bays whose module is below overclocked, in slot order. M113.6: `below` another state
+## (CardModule.ONE: the prototypes, what a free core may raise).
+func upgradable(below := CardModule.OVERCLOCKED) -> Array[int]:
 	var out: Array[int] = []
 	for i in slots.size():
-		if slots[i] != null and not slots[i].maxed():
+		if slots[i] != null and not slots[i].maxed() and slots[i].base_state < below:
 			out.append(i)
 	return out
 
