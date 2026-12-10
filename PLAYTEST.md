@@ -1,4 +1,15 @@
-# Next playtest: M108.5, the Katana's carry and a full slash (PLAN 2.10 "M108.5")
+# Next playtest: M108.7, the sheath, the ready shine, the sheet and FOCUS (PLAN 2.10 "M108.7")
+
+Boot with it: `-- --inert-save --modules=katana:1` (add `,slow_motion` or `,anticipation` for FOCUS).
+
+- **Sheathed.** The blade rests in a scabbard at the hip, nearer level, its handle out in front. It leaves the scabbard only through a cut.
+- **Ready.** When the slash is back, a white glint runs down the scabbard and a small white star shows at the guard.
+- **Sheet + lunge streak.** The slash fills the whole hit cone, then thins out; a streak of light lies along the lunge behind you. The overclocked wave is still the crescent.
+- **FOCUS.** The kill slow-motion is a secret combo now, with its banner and chip: Katana + Anticipation, or Katana + Slow motion.
+
+One-liners (PLAN 3, M108.7): the wave as a crescent or the full sheet? The star only when the slash comes back, or for as long as it is ready? The scabbard's colours?
+
+# Earlier: M108.5, the Katana's carry and a full slash (PLAN 2.10 "M108.5")
 
 Boot with it: `-- --inert-save --modules=katana:1` (add `,slow_motion` or `,anticipation` for the kill slow-motion).
 

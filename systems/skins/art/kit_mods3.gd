@@ -222,13 +222,19 @@ static func blade_tray(cells: int) -> KitBuf:
 ## thinner, 4 thin and its tail gone, 5 a few dithered streaks. `hot`: cyan (overclocked), else bone.
 const SLASH_FRAMES := 6
 const SLASH_FULL := 2        ## the whole stroke: where reduce_flashing starts, and the sword wave's shape
-const SLASH_THICK := 0.46
-static func slash(r: int, span: int, f: int, hot: bool) -> KitBuf:
+## M108.7 (owner 2026-12-10 on the v22 mockup: "sheet + lunge streak"): the slash is a sheet: 0.86
+## of the reach deep, so its whole frame fills the hit cone down to the player (the inner circle
+## below has no room left: its radius goes negative and cuts nothing), frame 3 stops a third of
+## the way out and the last two thin into a sliver. The sword wave keeps M108.5's crescent
+## (WAVE_THICK: what its cut covers, Tuning.card_katana_wave_band).
+const SLASH_THICK := 0.86
+const WAVE_THICK := 0.46
+static func slash(r: int, span: int, f: int, hot: bool, thick_k := SLASH_THICK) -> KitBuf:
 	var b := KitBuf.new(r * 2 + 2, r * 2 + 2)
 	var c := r + 1.0
 	var half := deg_to_rad(span) / 2.0
 	var ramp := KitArt.ramp("cyan" if hot else "bone")
-	var thick: float = r * SLASH_THICK * [1.0, 1.0, 1.0, 0.82, 0.42, 0.2][f]
+	var thick: float = r * thick_k * [1.0, 1.0, 1.0, 0.82, 0.42, 0.2][f]
 	# The inner edge: a flatter circle through the stroke's two ends (centre `s` on the axis, radius `rho`).
 	var s := ((r - thick) * (r - thick) - r * r) / (2.0 * (r - thick) - 2.0 * r * cos(half))
 	var rho := r - thick - s
@@ -345,4 +351,45 @@ static func cut_mark(f: int) -> KitBuf:
 static var wave_r := 35
 static var wave_span := 150
 static func wave_shot(f: int) -> KitBuf:
-	return slash(wave_r, wave_span, SLASH_FULL if f == 0 else SLASH_FULL + 1, true)
+	return slash(wave_r, wave_span, SLASH_FULL if f == 0 else SLASH_FULL + 1, true, WAVE_THICK)
+
+
+## M108.7 (the v22 mockup's C): the streak of light a slash's lunge leaves behind the player, so
+## the dash-in and the cut read as one stroke. `n` art px long, facing right (the player at its
+## right end), frame `f` of STREAK_FRAMES: a band that widens toward the player (5 px either side
+## of the line at most), white for two frames, then the ramp, thinner each frame. `hot`: cyan.
+const STREAK_FRAMES := 4
+const STREAK_H := 11
+static func lunge_streak(n: int, f: int, hot: bool) -> KitBuf:
+	var b := KitBuf.new(n, STREAK_H)
+	var ramp := KitArt.ramp("cyan" if hot else "bone")
+	var half: float = [5.0, 5.0, 3.0, 1.0][f]
+	for i in n:
+		var h := half * float(i) / maxf(1.0, n - 1.0)
+		for j in STREAK_H:
+			if absf(j - STREAK_H / 2) <= h:
+				b.put(i, j, Color.WHITE if f < 2 else ramp[4])
+	return b
+
+
+## M108.7 (owner: "katana should be sheathed by default"): the scabbard the blade rests in, drawn
+## with the held blade's own turn: its mouth (a gold ring) against the guard, the far half one
+## pixel up as the blade's curve, a gold cap on its end. Dark red lacquer, an ink outline (the
+## buffer is one pixel larger each side). SHEATH_AT: its top-left from the grip, art px, before
+## the outline; SHEATH_LEN: its length.
+const SHEATH := [".......hhhhhg", "mhhhhhhsssssg", "mssssss......"]
+const SHEATH_AT := Vector2i(3, -1)
+const SHEATH_LEN := 13
+static func sheath() -> KitBuf:
+	var r := KitArt.ramp("red")
+	var gd := KitArt.ramp("gold")
+	return KitBuf.new(SHEATH_LEN, 3).grid(SHEATH, {"h": r[1], "s": r[0], "m": gd[3], "g": gd[2]}).outlined(KitArt.ink())
+
+
+## M108.7 (owner: "white 4px star light when slash is ready"): the four-point star at the guard,
+## frame `f` of 4: a dot, the star (arms of 2), a small one, a dot. White only.
+static func ready_star(f: int) -> KitBuf:
+	var b := KitBuf.new(5, 5)
+	var arm: int = [0, 2, 1, 0][clampi(f, 0, 3)]
+	b.rect(2 - arm, 2, arm * 2 + 1, 1, Color.WHITE).rect(2, 2 - arm, 1, arm * 2 + 1, Color.WHITE)
+	return b

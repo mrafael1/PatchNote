@@ -303,7 +303,7 @@ func swing(dir: Vector2) -> int:
 	var hot := _live() and state >= OVERCLOCKED
 	if hot:
 		wave(dir, dmg * Tuning.card_katana_wave_mult)
-	game.slash_fx(from + dir * far, dir, dir.x < 0.0, hot)
+	game.slash_fx(from + dir * far, dir, dir.x < 0.0, hot, far)
 	return hit
 
 
@@ -471,19 +471,20 @@ func _watch_moves() -> void:
 	_hook_used = h
 
 
-## With Slow motion or Anticipation on the card (any state, anywhere), a slash that kills slows
+## FOCUS (M108.7, owner 2026-12-10: a named secret combo, Katana + Anticipation or Katana + Slow
+## motion): with Slow motion or Anticipation on the card (any state, anywhere), a slash that kills slows
 ## the world (the player too: a beat, not an advantage) for Tuning.card_katana_kill_slow real
 ## seconds after its hit-stop; a new kill starts it again. 0: off. It is no flash: reduce_flashing
 ## keeps it.
 func kill_slow_on() -> bool:
-	return Tuning.card_katana_kill_slow > 0.0 and game.card != null \
-			and (game.card.find("slow_motion") >= 0 or game.card.find("anticipation") >= 0)
+	return Tuning.card_katana_kill_slow > 0.0 and game.card != null and game.card.has_combo(CardCombos.FOCUS)
 
 
 func _start_kill_slow() -> void:
 	if not kill_slow_on():
 		return
 	kill_slows += 1
+	game.combo_fired(CardCombos.FOCUS, id)
 	var stop := 0.0 if SaveGame.reduce_flashing() else Tuning.card_katana_kill_stop / 60.0
 	_slow_until = RunState.real_time() + stop + Tuning.card_katana_kill_slow
 	RunState.set_time_factor(KILL_SLOW, Tuning.card_katana_kill_slow_factor)

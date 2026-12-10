@@ -148,6 +148,18 @@ func _run() -> void:
 	await _aim(Vector2(60, 200))
 	await _wait(20)
 	await _shot("2_rest_down")
+	# M108.7: the ready shine: a slash in the air, then the edge back (the glint on the sheath, the star).
+	await _aim(Vector2(200, 0))
+	k2.call(&"swing", Vector2.RIGHT)
+	await _wait(26)
+	_game.loadout().current().ready_in = 0.0
+	await _wait(3)
+	await _shot("2_ready_a")
+	await _wait(4)
+	await _shot("2_ready_b")
+	await _wait(6)
+	await _shot("2_ready_c")
+	await _wait(30)
 	await _foe("beetle", Vector2(120, -30))
 	await _foe("trojan", Vector2(110, 58))
 	await _aim(Vector2(200, 0))
