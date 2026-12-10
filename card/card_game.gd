@@ -643,6 +643,14 @@ func _build(seed_n: int, tut := false) -> void:
 	_veil.position = Vector2(room_at)
 	_veil.size = Vector2(room_px)
 	_ui.add_child(_veil)
+	perch = Perch.new()
+	perch.name = "Perch"
+	perch.position = Vector2(room_at.x + KitTower.MASCOT_X, art.y - 1)   # M116.1: on the frame's bottom edge
+	perch.band_w = room_px.x   # M116.1: the bezel band under the room and its console line
+	perch.band_y = room_at.y + room_px.y - KitTower.BAND_OVER - int(perch.position.y)
+	perch.band_h = art.y - room_at.y - room_px.y + KitTower.BAND_OVER
+	perch.console_w = room_px.x - KitTower.MASCOT_X - KitSysop.LCD_X - 14
+	_ui.add_child(perch)   # M116.1: before the tower, so a chip lifted from the rack draws over the mascot
 	tower = Tower.new()
 	tower.name = "Tower"
 	tower.loadout = loadout
@@ -659,14 +667,6 @@ func _build(seed_n: int, tut := false) -> void:
 	offline_veil.tower = tower   # M83: a meshed widget's veil follows it
 	offline_veil.position = tower.position
 	_ui.add_child(offline_veil)
-	perch = Perch.new()
-	perch.name = "Perch"
-	perch.position = Vector2(room_at.x + KitTower.MASCOT_X, art.y - 1)   # M116.1: on the frame's bottom edge
-	perch.band_w = room_px.x   # M116.1: the bezel band under the room and its console line
-	perch.band_y = room_at.y + room_px.y - KitTower.BAND_OVER - int(perch.position.y)
-	perch.band_h = art.y - room_at.y - room_px.y + KitTower.BAND_OVER
-	perch.console_w = room_px.x - KitTower.MASCOT_X - KitSysop.LCD_X - 14
-	_ui.add_child(perch)
 	offer_view = OfferView.new()
 	offer_view.name = "Offer"
 	offer_view.visible = false
@@ -1150,6 +1150,7 @@ func _process(delta: float) -> void:
 	hud.key = key == &"held"
 	perch.recompile_max = 0 if tutorial != null else Tuning.card_recompiles   # M113.1: the plate
 	perch.recompile_used = recompile_used()
+	perch.recompile_now = can_rearrange()   # M116.1: the mark dims while a fight is on
 	hud.keys = keys
 	hud.keys_needed = stage.keys_needed if stage != null else 0
 	var now_msec := Time.get_ticks_msec()

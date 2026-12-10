@@ -13,10 +13,13 @@ const SCREEN_DIM := Color(10 / 255.0, 38 / 255.0, 48 / 255.0)    ## #0a2630: dim
 const SCREEN_AMBER := Color(58 / 255.0, 42 / 255.0, 8 / 255.0)  ## #3a2a08: the recompile sign's screen
 const LCD := Color(6 / 255.0, 34 / 255.0, 42 / 255.0)           ## #06222a: the console line
 const LCD_TOP := Color(4 / 255.0, 26 / 255.0, 32 / 255.0)       ## #041a20
+const WHITE_HOT := Color.WHITE                    ## the lamp's glint
 const W := 26                                     ## the terminal's buffer (x 0 = its centre - 13)
 const H := 32                                     ## (y 32 = the y under its base)
-const PIP_X := 18                                 ## the first recompile pip on the drive
-const PIP_Y := H - 5
+const RR_X := 18                                  ## the recompile lamp on the base (5 x 4 in an ink rim), or the count
+const RR_Y := H - 6
+## The drag arrow over the terminal (9 x 9): "drop it here".
+const ARROW: Array[String] = ["..kkkkk..", "..kgggk..", "..kgggk..", "kkkgggkkk", "kgggggggk", ".kgggggk.", "..kgggk..", "...kgk...", "....k...."]
 const LCD_X := 18                                 ## the console line's left, from the mascot's centre
 const LCD_Y := 2                                  ## its top, from the band's top
 const LCD_H := 11
@@ -48,8 +51,9 @@ static func _box(g: KitBuf, x: int, y: int, w: int, h: int, c: Color) -> void:
 ## "over" (the chip is over it: amber screen, the cycle sign) / "busy" (recompiling: the chip is in
 ## the drive, the sign turns). n / mx: recompiles left / per stage (the pips; mx 0: none). f: the
 ## quarter-second tick (0-3): the antenna light, the pips' twinkle, the sign's turn. calm: no blink
-## (reduce_flashing). bob: 1 = the head sits one px lower. fight: the antenna light turns red.
-static func body(face: String, st: String, n: int, mx: int, f: int, calm: bool, bob: int, fight: bool) -> KitBuf:
+## (reduce_flashing). bob: 1 = the head sits one px lower. fight: the antenna light turns red. now:
+## a recompile could be used now (false in a fight: the mark dims).
+static func body(face: String, st: String, n: int, mx: int, f: int, calm: bool, bob: int, fight: bool, now := true) -> KitBuf:
 	var g := KitBuf.new(W, H)
 	var k := KitArt.ink()
 	var gold := KitArt.ramp("gold")
@@ -66,13 +70,23 @@ static func body(face: String, st: String, n: int, mx: int, f: int, calm: bool, 
 	g.rect(3, by - 5, 13, 2, k if n > 0 else beige(1))   # spent: the slot is shuttered
 	if n > 0 and lit:
 		g.rect(4, by - 5, 11, 1, gold[4] if st == "over" and not calm and f % 2 == 1 else gold[3])
+	elif n > 0 and now:
+		g.rect(4, by - 5, 11, 1, gold[1])   # ready: the open slot glows
 	if st == "busy":
 		g.rect(5, by - 6, 9, 4, k).rect(6, by - 5, 7, 2, KitArt.c("violet", 2)).rect(7, by - 5, 5, 1, KitArt.c("violet", 3))
 		g.put(6, by - 2, gold[3]).put(12, by - 2, gold[3])
-	for i in mini(mx, 3):
-		var left := i < n
-		g.put(PIP_X + i * 2, PIP_Y, (gold[3] if calm or f < 3 else gold[4]) if left else grey[1])
-		g.put(PIP_X + i * 2, PIP_Y + 1, gold[1] if left else grey[0])
+	# The recompile lamp: lit gold when one is ready, dim gold while it cannot be used now (a fight),
+	# dark once spent. More than one a stage: the count left instead.
+	if mx > 0:
+		var on := n > 0 and now
+		var tones: Array = gold if n > 0 else grey
+		if mx > 1:
+			KitArt.digits(g, str(n), RR_X + 1, RR_Y - 1, tones[3] if on else tones[1])
+		else:
+			g.rect(RR_X - 1, RR_Y - 1, 7, 6, k)
+			g.rect(RR_X, RR_Y, 5, 4, tones[3] if on else tones[1] if n > 0 else grey[0])
+			if on:
+				g.rect(RR_X, RR_Y, 2, 1, gold[4] if calm or f != 3 else WHITE_HOT).rect(RR_X, RR_Y + 3, 5, 1, gold[2])
 	# The head.
 	var y := 1 + bob
 	var dim := face == "combat"
@@ -97,6 +111,13 @@ static func body(face: String, st: String, n: int, mx: int, f: int, calm: bool, 
 	for x: int in [4, 6, 8]:
 		g.put(x, y + 19, beige(2))
 	g.rect(20, y + 19, 2, 1, grey[1] if dim else mint[2])
+	return g
+
+
+## The drag arrow (9 x 9): bright when the chip is over the terminal.
+static func arrow(over: bool) -> KitBuf:
+	var g := KitBuf.new(9, 9)
+	g.grid(ARROW, {"k": KitArt.ink(), "g": KitArt.c("gold", 4 if over else 3)})
 	return g
 
 

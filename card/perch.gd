@@ -45,6 +45,11 @@ var recompile_used := 0:
 		if v != recompile_used:
 			recompile_used = v
 			queue_redraw()
+var recompile_now := true:   ## M116.1: a recompile could be used now (out of a fight)
+	set(v):
+		if v != recompile_now:
+			recompile_now = v
+			queue_redraw()
 ## M113: a module chip is held and the mascot can recompile it: 1 the drive's slot lights and it
 ## looks at the chip, 2 the chip is over it (amber screen, the cycle sign, the slot blinks); 0 none.
 var lure := 0:
@@ -200,7 +205,7 @@ func _process(delta: float) -> void:
 				line = ""
 				_pages.clear()
 		queue_redraw()
-	if Time.get_ticks_msec() - _hop_at < 400 or lure == 2:
+	if Time.get_ticks_msec() - _hop_at < 400 or lure > 0:
 		queue_redraw()
 	var t := int(RunState.real_time() * 4.0)
 	if t != _tick:
@@ -262,8 +267,14 @@ func _draw() -> void:
 	var n := maxi(0, recompile_max - recompile_used)
 	var mx := recompile_max
 	var fight := fighting
-	var key := "sysop|%s|%s|%d|%d|%d|%d|%d|%d" % [face, st, n, mx, f, int(calm), bob, int(fight)]
-	draw_texture(KitArt.tex_of(key, func() -> KitBuf: return KitSysop.body(face, st, n, mx, f, calm, bob, fight)),
+	var now := recompile_now
+	var key := "sysop|%s|%s|%d|%d|%d|%d|%d|%d|%d" % [face, st, n, mx, f, int(calm), bob, int(fight), int(now)]
+	draw_texture(KitArt.tex_of(key, func() -> KitBuf: return KitSysop.body(face, st, n, mx, f, calm, bob, fight, now)),
 			Vector2(-KitSysop.W / 2, 1 - KitSysop.H + lift))
+	if lure > 0:   # M116.1: a chip in hand: an arrow over it says "drop it here"
+		var over := lure == 2
+		var dip := 0 if calm else roundi(sin(Time.get_ticks_msec() / 1000.0 * TAU * 1.6) * 1.5)
+		draw_texture(KitArt.tex_of("sysop_arrow|%d" % int(over), func() -> KitBuf: return KitSysop.arrow(over)),
+				Vector2(-4, -KitSysop.H - 11 + dip + lift))
 	if _badge_left > 0.0:
 		draw_texture(KitArt.tex_of("sysop_badge|!", func() -> KitBuf: return KitSysop.badge("!")), Vector2(8, -KitSysop.H - 8 + lift))
