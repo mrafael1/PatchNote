@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M112b"
+const BUILD := "M113"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -161,6 +161,13 @@ var _last_secs := 0.0
 var _carrier_pending := false
 var carriers := 0                       ## M106: carriers made this run (tests)
 var rejects := 0                        ## M106: carried chips shot apart this run
+## M113 (owner 2026-12-10): the mascot's recompile, once a stage (recompile()).
+const RECOMPILE_N := 3
+var _recompile_stage := -1             ## M113.1: the stage the count below is for
+var _recompile_n := 0                   ## ...recompiles used on it (recompile_used())
+var recompiles := 0                     ## recompiles this run (tests)
+var _recompile_hint_on := -1            ## the stage its "drop it on me" line was said on
+var _recompile_group := 0               ## the last recompile's id on its floor chips ("reroll")
 const CARRY_META := &"card_carrier"
 var _boss_at := Vector2.ZERO            ## M106.1: where the stage's boss fell (its module pops from there)
 var _pick_cards: Array[Dictionary] = []
@@ -1085,6 +1092,8 @@ func _process(delta: float) -> void:
 		_veil.color.a = _swap_left / maxf(Tuning.card_door_swap, 0.001)
 	hud.bits = bits
 	hud.key = key == &"held"
+	perch.recompile_max = 0 if tutorial != null else Tuning.card_recompiles   # M113.1: the plate
+	perch.recompile_used = recompile_used()
 	hud.keys = keys
 	hud.keys_needed = stage.keys_needed if stage != null else 0
 	var now_msec := Time.get_ticks_msec()
@@ -2136,6 +2145,61 @@ func _spawn_point(r: StageRoom, col: int, row: int) -> Vector2:
 	return to
 
 
+# --- M113: the mascot's recompile (owner 2026-12-10) ----------------------------------------------
+## Once a stage, out of a fight (can_rearrange), outside the armory and the tutorial, a slotted
+## module's chip dropped on the mascot is recompiled: it leaves the card for good (it flies into
+## the mascot) and the mascot throws RECOMPILE_N modules the card does not hold onto the floor, at
+## the module's state. Taking one scraps the others. pick_rng, only when it happens.
+func can_recompile() -> bool:
+	return tutorial == null and terminal != null and not terminal.is_open and recompile_used() < Tuning.card_recompiles and can_rearrange() \
+			and not tower.busy()
+
+
+## M113.1: recompiles used this stage (0 on a new stage); Tuning.card_recompiles a stage.
+func recompile_used() -> int:
+	return _recompile_n if _recompile_stage == stage_no else 0
+
+
+## The mascot's spot for a drop (art px of the frame): its body on the ledge, a little wider.
+func perch_rect() -> Rect2:
+	return Rect2(perch.position + Vector2(-18, -32), Vector2(36, 36)) if perch != null else Rect2()
+
+
+## Bay `bay`'s module is recompiled into new chips on the floor. False (nothing happens) when it
+## cannot be now or no module is left to offer.
+func recompile(bay: int) -> bool:
+	var m := card.at(bay) if bay >= 0 and bay < card.size() else null
+	if m == null or not can_recompile():
+		return false
+	var cands := _unslotted()
+	cands.erase(m.id)
+	for d in dropped:
+		cands.erase(String(d["id"]))
+	if cands.is_empty():
+		perch.say("NOTHING NEW TO COMPILE.", KitArt.BLOB_THINKING)
+		return false
+	var st := m.base_state
+	_recompile_n = recompile_used() + 1
+	_recompile_stage = stage_no
+	recompiles += 1
+	_recompile_group += 1
+	tower.pull_to = perch.position + Vector2(-KitCard.CHIP.x / 2.0, -20)
+	card.eject(bay)   # gone for good: what it was building goes with it
+	var picks: Array[String] = []
+	for i in mini(RECOMPILE_N, cands.size()):
+		var j := RunState.pick_rng.randi_range(0, cands.size() - 1)
+		picks.append(cands[j])
+		cands.remove_at(j)
+	var base := player.global_position if is_instance_valid(player) else floor_area().get_center()
+	for i in picks.size():
+		var spot := free_spot(base + Vector2((i - (picks.size() - 1) / 2.0) * 110.0, -110.0))
+		drop_at(picks[i], here(), st, spot, perch.position + Vector2(0, -16))
+		dropped.back()["reroll"] = _recompile_group
+	perch.on_installed()
+	perch.say("RECOMPILED! TAKE ONE.", KitArt.BLOB_HAPPY)
+	return true
+
+
 # --- M106: the carrier (owner 2026-12-09) ---------------------------------------------------------
 ## An offer room's chip is carried by one of its enemies, boosted by it (one boost per tag), named
 ## by the mascot as the player comes in; killed, it drops the chip on the floor (a prototype; 1.0
@@ -2273,6 +2337,9 @@ func _carrier_down(foe: Node) -> void:
 ## A carried chip on the floor takes the player's shots: Tuning.card_reject_hits of them break it
 ## for Tuning.card_reject_bits bits (rejected). Its view cracks a little more each hit.
 func _reject_tick() -> void:
+	# M113 (owner 2026-12-10): a fight's stray shots never break it; it takes them once the room is clear.
+	if not room().cleared:
+		return
 	for i in range(dropped.size() - 1, -1, -1):
 		var d := dropped[i]
 		if not bool(d.get("carrier", false)) or int(d["room"]) != here():
@@ -2481,7 +2548,11 @@ func drop_near() -> int:
 func _forget_drop(id: String) -> void:
 	for i in dropped.size():
 		if String(dropped[i]["id"]) == id and int(dropped[i]["room"]) == here():
+			# M113: one of a recompile's three taken: the other two are scrapped.
+			var group := int(dropped[i].get("reroll", 0))
 			dropped.remove_at(i)
+			if group > 0:
+				dropped = dropped.filter(func(d: Dictionary) -> bool: return int(d.get("reroll", 0)) != group)
 			break
 	_show_drops()
 
@@ -2744,16 +2815,46 @@ func end_rows() -> Array:
 		"TIME %d:%02d" % [secs / 60, secs % 60], "MODULES %d" % (sum["modules"] as Array).size(), "", "SPACE: TITLE SCREEN", "ENTER: RUN AGAIN"]
 
 
+## M113 (owner 2026-12-10): the passives the run ended with, for the end screen: the buff bar's
+## lasting chips (secret combos and links, not the timed buffs), [{kind, name, src, n, lv}].
+func end_passives() -> Array:
+	var out: Array = []
+	if buff_bar == null:
+		return out
+	for c: Dictionary in buff_bar.chips:
+		if String(c["kind"]) == "timed":
+			continue
+		out.append({"kind": String(c["kind"]), "name": String(c["name"]), "src": String(c["src"]), "n": int(c.get("n", 1)),
+			"lv": BuffBar.level_of(c, buff_bar.extras)})
+	return out
+
+
+## M113: one passive of the end screen: the armory's PASSIVES slot over its LV plate (a dash: no
+## LINK BOOST bought).
+static func end_passive(p: Dictionary) -> KitBuf:
+	var kind := String(p["kind"])
+	var src := String(p["src"])
+	var g := KitBuf.new(KitTerm.PASSIVE_SLOT, KitTerm.PASSIVE_SLOT_H + 1 + KitTerm.PASSIVE_LEVEL_H)
+	var tones: Array = KitArt.ramp("bone") if kind == "secret" or src == "" else KitStates.ramp(src, CardModules.tag_of(src))
+	g.blit(KitTerm.passive_slot(BuffBar.glyph_of(kind, String(p["name"])), tones, BuffBar.rim_of(kind, src), -1.0, false, kind,
+		int(p["n"]), int(p["lv"]) > 0), 0, 0)
+	g.blit(KitTerm.passive_level(int(p["lv"])), 0, KitTerm.PASSIVE_SLOT_H + 1)
+	return g
+
+
 func _draw_end() -> void:
 	var paused := ended == &""
 	var title := "PAUSED" if paused else ("V1.0 SHIPPED" if shipped and ended == &"clean" else ("STAGE CLEAN" if ended == &"clean" else "CRASHED"))
 	var sum := summary()
 	var mods: Array = sum["modules"]
 	var rows: Array = ["ESC TO GO ON", "ALT+F4 TO QUIT"] if paused else end_rows()
+	var pas: Array = [] if paused else end_passives()
 	var chips := 0 if paused or mods.is_empty() else KitCard.CHIP.y + 8
-	var w := 170
-	var h := 34 + rows.size() * 10 + chips
-	var buf := KitArt.tex_of("end|%s|%s|%s|%s" % [title, str(rows), str(mods), str(card.states())], func() -> KitBuf:
+	var pas_h := KitTerm.PASSIVE_SLOT_H + KitTerm.PASSIVE_LEVEL_H + 9   # M113: the passives' row
+	var pas_step := KitTerm.PASSIVE_SLOT + 3
+	var w := maxi(170, pas.size() * pas_step + 17)
+	var h := 34 + rows.size() * 10 + chips + (pas_h if not pas.is_empty() else 0)
+	var buf := KitArt.tex_of("end|%s|%s|%s|%s|%s" % [title, str(rows), str(mods), str(card.states()), str(pas)], func() -> KitBuf:
 		var b := KitBuf.new(w + 3, h + 3)
 		b.tint(3, 3, w, h, KitArt.SHADE)
 		KitArt.panel(b, 0, 0, w, h, "plum")
@@ -2768,6 +2869,13 @@ func _draw_end() -> void:
 					b.blit(KitCard.chip(id, CardModules.tag_of(id), st).outlined(KitArt.ink()), x - 1, y + 1)
 					x += KitCard.CHIP.x + 4
 				y += chips
+			if not pas.is_empty() and String(rows[i]) == "":
+				# M113: the passives beside them, each over its level plate.
+				var px := (w - pas.size() * pas_step + 3) / 2
+				for p: Dictionary in pas:
+					b.blit(end_passive(p), px, y + 1)
+					px += pas_step
+				y += pas_h
 			KitArt.text(b, String(rows[i]), (w - KitArt.text_width(String(rows[i]))) / 2, y, KitArt.c("bone", 4))
 			y += 10
 		return b)
@@ -4595,6 +4703,9 @@ func grab(bay: int, ui: Vector2) -> bool:
 			or not Tower.chip_rect(bay).has_point(ui) or not can_rearrange() or tower.busy():
 		return false
 	held = {"bay": bay, "grab": ui - Tower.seat_at(bay), "at": ui}
+	if can_recompile() and _recompile_hint_on != stage_no:
+		_recompile_hint_on = stage_no
+		perch.say("DROP IT ON ME: I RECOMPILE IT.", KitArt.BLOB_THINKING)
 	_held_view()
 	return true
 
@@ -4614,6 +4725,7 @@ func _held_view() -> void:
 	var room := ui.x >= KitTower.W and (terminal.drag_active() or (shop != null and not (shop.get(&"dragging") as Dictionary).is_empty()))
 	tower.lift = {"bay": bay, "at": ui - (held["grab"] as Vector2) + Vector2(0, -1), "shown": not room}
 	var over := _swap_bay(ui)
+	perch.lure = 0 if not can_recompile() else (2 if perch_rect().has_point(ui) else 1)   # M113
 	tower.hint = CardCombos.preview(card.ids(), bay, over) if over >= 0 and over != bay else {}
 	tower.hint_names = CardCombos.preview_names(card.ids(), CardCombos.moved(card.ids(), bay, over)) if over >= 0 and over != bay else {}
 
@@ -4649,6 +4761,7 @@ func swap_units(from: int, to: int, at := Vector2.INF) -> bool:
 
 func _clear_held() -> void:
 	held = {}
+	perch.lure = 0
 	tower.lift = {}
 	tower.hint = {}
 	tower.hint_names = {}
@@ -4712,6 +4825,15 @@ func _rearrange_input(event: InputEvent) -> bool:
 		return false        # the armory's and the Shop's chip drag start from the same press
 	if held.is_empty():
 		return false
+	if perch_rect().has_point(ui):
+		var from := int(held["bay"])
+		_clear_held()
+		perch.lure = 0
+		if can_recompile():
+			recompile(from)
+		elif recompile_used() >= Tuning.card_recompiles:
+			perch.say("NO RECOMPILE LEFT THIS STAGE.", KitArt.BLOB_THINKING)
+		return true
 	var to := _swap_bay(ui)
 	if to >= 0 and to != int(held["bay"]):
 		_end_other_drags()   # a drop on another bay is the swap's

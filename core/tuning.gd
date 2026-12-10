@@ -332,6 +332,7 @@ var card_carry_size := 1.3           # ...RISK / CHAOS: drawn and boxed this muc
 var card_carry_big_hp := 1.5         # ...with HP times this
 var card_reject_hits := 4            # M106: shots that break a carried chip on the floor (owner: 3-4, no misclick)...
 var card_reject_bits := 15           # ...for this many bits
+var card_recompiles := 1             # M113.1: the mascot's recompiles a stage (its plate reads used/this)
 var card_room_grace := 0.7           # seconds no enemy hurts after a room is entered
 var card_bits_per_kill := 2          # bits an enemy drops
 # M84 (PLAN 0.18, the friends playtest): the NORMAL difficulty, a set of multipliers on WorldRules

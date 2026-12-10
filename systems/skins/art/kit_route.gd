@@ -275,6 +275,8 @@ static func m2_slot(led: int) -> KitBuf:
 	g.rect(1, 1, 5, 1, gr[2]).rect(1, 16, 5, 1, gr[1])
 	g.rect(1, 1, 2, 2, gd[3]).put(1, 1, gd[4]).rect(1, 15, 2, 2, gd[2]).put(1, 15, gd[3])
 	g.put(5, 1, [KitArt.c("ink", 3), KitArt.c("red", 3), KitArt.c("mint", 3)][clampi(led, 0, 2)])
+	# M113: the mouth the fingers go into (the socket now sits over them): a lit metal lip.
+	g.rect(5, 3, 1, 12, gr[2]).rect(4, 3, 1, 12, gr[0])
 	return g
 
 

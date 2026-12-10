@@ -17,6 +17,9 @@ const SURGE_MS := 150
 const DATA_MS := 200
 const PLUG := Vector2i(5, 14)   ## M94.4: the tongue of gold fingers (M94: a USB plug, 8 x 10)
 const PORT := Vector2i(7, 18)   ## M94.4: the slot socket on the rack's border (M94: a USB port, 5 x 12)
+## M113 (owner 2026-12-10: "half inserted"): the fingers' px the socket covers (it is drawn over
+## them): SEAT of PLUG.x are in the slot, the rest shows between it and the bar.
+const SEAT := 3
 
 var wall_x := 102            ## the rack's right edge (the port sits in its brass trim)
 var status := Rect2()        ## the status bar on the frame
@@ -67,6 +70,11 @@ func plug_x() -> int:
 	return int(status.position.x) - PLUG.x
 
 
+## M113: the socket's left (it sits on the rack's border, over the fingers' first SEAT px).
+func slot_x() -> int:
+	return plug_x() + SEAT - PORT.x
+
+
 ## A cable's sag now, art px: `base`, one more on its slow beat (`period` msec, `shift` apart).
 static func sag(base: int, now: int, period: int, shift: int, calm: bool) -> int:
 	return base if calm else base + ((now + shift) / period) % 2
@@ -104,12 +112,13 @@ func _draw_usb(now: int, calm: bool) -> void:
 	var led := 2
 	if hot:
 		led = 1 if calm or ((now - _spark_at) / 50) % 2 == 0 else 0
-	draw_texture(KitArt.tex_of("m2_slot|%d" % led, func() -> KitBuf: return KitRoute.m2_slot(led)), Vector2(wall_x - 1, top + 1))
 	var lit := surge_step(now - _surge_at, calm)
 	draw_texture(KitArt.tex_of("m2_fingers|%d" % lit, func() -> KitBuf: return KitRoute.m2_fingers(lit)), Vector2(px, top + 3))
+	# M113: the socket over the fingers' seated half (was beside them, at the border's x - 1).
+	draw_texture(KitArt.tex_of("m2_slot2|%d" % led, func() -> KitBuf: return KitRoute.m2_slot(led)), Vector2(slot_x(), top + 1))
 	var sp := now - _spark_at
 	if not calm and sp >= 0 and sp < SPARK_MS:
-		draw_texture(KitArt.tex("fx_spark", mini(2, sp / 60)), Vector2(px - 2, top + 6))
+		draw_texture(KitArt.tex("fx_spark", mini(2, sp / 60)), Vector2(px + SEAT - 2, top + 6))
 
 
 ## M94.4: the finger a pickup's pulse is on, `ms` after it began: 0..4 one after the other over

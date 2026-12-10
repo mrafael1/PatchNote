@@ -268,13 +268,17 @@ func swing(dir: Vector2) -> int:
 	var hit := 0
 	var killed := false
 	for foe in _foes():
-		var to := foe.global_position - from
+		# M113.2 (owner 2026-12-10: "looks like it should hit but doesn't, especially bosses"): the
+		# blade cuts the body, not its centre: reach and cone are measured to the body's nearest
+		# point (a boss is up to 240 px wide). Point blank still reads the centre.
+		var near := body_point(foe, from)
+		var to := near - from
 		var d := to.length()
 		if d > reach + 14.0:
 			continue
-		if d > Tuning.TILE * 0.5 and absf(dir.angle_to(to)) > arc / 2.0:
+		if foe.global_position.distance_to(from) > Tuning.TILE * 0.5 and not in_cone(foe, from, near, dir, arc / 2.0):
 			continue
-		if EnemyCommon.ray_hits_world(body, from, foe.global_position):
+		if EnemyCommon.ray_hits_world(body, from, near):
 			continue
 		game.cut_fx(foe.global_position)   # M108.1: a cut shows on what it hit, as a shot's spark does
 		game.cut_mark_fx(foe, dir, dir.x < 0.0)   # M108.2: the enemy jolts, a cut mark crosses it
@@ -307,6 +311,60 @@ func swing(dir: Vector2) -> int:
 		wave(dir, dmg * Tuning.card_katana_wave_mult)
 	game.slash_fx(from + dir * far, dir, dir.x < 0.0, hot, far)
 	return hit
+
+
+## M113.2: the point of `foe`'s body (its CollisionShape2D: a rectangle or a circle) nearest to
+## `from`, world px; its centre when it has no such shape.
+static func body_point(foe: Node2D, from: Vector2) -> Vector2:
+	var cs := foe.get_node_or_null(^"CollisionShape2D") as CollisionShape2D
+	if cs == null or cs.shape == null:
+		return foe.global_position
+	var xf := cs.global_transform
+	var local := xf.affine_inverse() * from
+	if cs.shape is RectangleShape2D:
+		var h := (cs.shape as RectangleShape2D).size / 2.0
+		return xf * local.clamp(-h, h)
+	if cs.shape is CircleShape2D:
+		var r := (cs.shape as CircleShape2D).radius
+		return xf * (local.limit_length(r))
+	return foe.global_position
+
+
+## M113.2: `foe`'s body lies in the cone (apex `from`, axis `dir`, `half` radians each side): its
+## centre, its nearest point `near`, or the circle inside its box.
+static func in_cone(foe: Node2D, from: Vector2, near: Vector2, dir: Vector2, half: float) -> bool:
+	var c := foe.global_position - from
+	if absf(dir.angle_to(c)) <= half or (near != from and absf(dir.angle_to(near - from)) <= half):
+		return true
+	var r := body_inner(foe)
+	return r > 0.0 and c.length() > 0.0 and absf(dir.angle_to(c)) - asin(minf(1.0, r / c.length())) <= half
+
+
+## M113.2: the radius of the circle inside `foe`'s body (world px; 0 without a shape).
+static func body_inner(foe: Node2D) -> float:
+	var cs := foe.get_node_or_null(^"CollisionShape2D") as CollisionShape2D
+	if cs == null or cs.shape == null:
+		return 0.0
+	var sc := cs.global_transform.get_scale().abs()
+	if cs.shape is RectangleShape2D:
+		var h := (cs.shape as RectangleShape2D).size / 2.0 * sc
+		return minf(h.x, h.y)
+	if cs.shape is CircleShape2D:
+		return (cs.shape as CircleShape2D).radius * minf(sc.x, sc.y)
+	return 0.0
+
+
+## M113.2: how far `foe`'s body reaches from its centre at most (world px; 0 without a shape).
+static func body_extent(foe: Node2D) -> float:
+	var cs := foe.get_node_or_null(^"CollisionShape2D") as CollisionShape2D
+	if cs == null or cs.shape == null:
+		return 0.0
+	var sc := cs.global_transform.get_scale().abs()
+	if cs.shape is RectangleShape2D:
+		return ((cs.shape as RectangleShape2D).size / 2.0 * sc).length()
+	if cs.shape is CircleShape2D:
+		return (cs.shape as CircleShape2D).radius * maxf(sc.x, sc.y)
+	return 0.0
 
 
 func _foes() -> Array[Node2D]:
@@ -404,11 +462,13 @@ func _wave_sweep(w: Node2D) -> void:
 	for foe in _foes():
 		if seen.has(foe):
 			continue
-		var to := foe.global_position - at
+		var near := body_point(foe, at)   # M113.2: the body's nearest point, as the slash
+		var to := near - at
 		var d := to.length()
-		if d > r + 10.0 or d < r * (1.0 - Tuning.card_katana_wave_band) - 10.0 or absf(dir.angle_to(to)) > half:
+		var back := foe.global_position.distance_to(at) + body_extent(foe)
+		if d > r + 10.0 or back < r * (1.0 - Tuning.card_katana_wave_band) - 10.0 or not in_cone(foe, at, near, dir, half):
 			continue
-		if EnemyCommon.ray_hits_world(game.player, at, foe.global_position):
+		if EnemyCommon.ray_hits_world(game.player, at, near):
 			continue
 		seen[foe] = true
 		if foe is CollisionObject2D and w.get(&"_pierced") is Array:

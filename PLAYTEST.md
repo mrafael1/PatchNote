@@ -1,4 +1,13 @@
-# Next playtest: M112b, a run of seven stages: THE LINTER and THE COMPILER (PLAN 2.17)
+# Next playtest: M113, the QOL pass (PLAN 2.18)
+
+- **Mascot recompile.** Once a stage, out of a fight: drag a module chip from the rack onto the mascot (it lights up gold). The module is gone; three new ones land on the floor at the same version. Take one; the other two vanish. The plate right of the mascot shows it: gold "0/1" while you have it, grey "1/1" once used.
+- **Carried chips.** A chip an enemy dropped no longer breaks from your shots while the fight is on. Once the room is clear, 4 shots still scrap it for bits.
+- **Summary.** The end screen shows your passives (links and secret combos) under your modules, each with its LV.
+- **Status bar.** Its gold fingers now sit half inside the socket on the rack.
+- **Katana.** It now cuts what the stroke covers, measured to the enemy's body (bosses were missed when their centre was out of reach). An overclocked Level-up takes the held katana to level 6 before your other gun.
+
+One-liners (PLAN 3, M113): Drag onto the mascot, or a three-card screen? Keep the version, or start the new ones at V0.1? Is 2 px of fingers the right amount?
+# Earlier: M112b, a run of seven stages: THE LINTER and THE COMPILER (PLAN 2.17)
 
 Straight to the new stage: `godot --path . -- --inert-save --stage=6` (add `--room=elite` or `--room=boss` to start in that room).
 
