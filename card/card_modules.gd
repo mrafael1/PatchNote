@@ -5,7 +5,7 @@ extends RefCounted
 ## interning order).
 
 ## M73: 13 modules; M74: 15 (Infinite ammo, Lucky 7); M75: 21 (Quick-draw, Grapple, Flask,
-## Mutation, Bank, Shop); M76: 22 (Path); M77: 24 (Fusion, Evolve); M108: 26 (Katana, Parry). `dash`: the module takes the dash's place.
+## Mutation, Bank, Shop); M76: 22 (Path); M77: 24 (Fusion, Evolve); M108: 26 (Katana, Parry); M109: 28 (Transform, Trainer). `dash`: the module takes the dash's place.
 const DEFS := {
 	"anticipation": {"tag": "TIME", "title": "Anticipation", "script": "res://card/modules/mod_anticipation.gd"},
 	"auto_fire": {"tag": "CONTROL", "title": "Auto-fire", "script": "res://card/modules/mod_auto_fire.gd"},
@@ -33,6 +33,8 @@ const DEFS := {
 	"teleport": {"tag": "MOVE", "title": "Teleport", "script": "res://card/modules/mod_teleport.gd", "dash": true},
 	"time_reload": {"tag": "CONTROL", "title": "Time-reload", "script": "res://card/modules/mod_time_reload.gd"},
 	"timer": {"tag": "RISK", "title": "Timer", "script": "res://card/modules/mod_timer.gd"},
+	"trainer": {"tag": "CONTROL", "title": "Trainer", "script": "res://card/modules/mod_trainer.gd"},
+	"transform": {"tag": "CHAOS", "title": "Transform", "script": "res://card/modules/mod_transform.gd"},
 }
 
 

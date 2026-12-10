@@ -282,6 +282,13 @@ static func _sign(g: KitBuf, id: String, x: int, y: int, r: Array) -> void:
 			# A heart, refilling.
 			KitCard.heart_icon(g, x, y + 3)
 			g.rect(x + 10, y + 5, 5, 1, Color.WHITE).rect(x + 12, y + 3, 1, 5, Color.WHITE)
+		# M109.
+		"transform":
+			# Its key: Q.
+			KitCard.key(g, x, y, "Q", true)
+		"trainer":
+			# Its key: E.
+			KitCard.key(g, x, y, "E", true)
 		# M108.
 		"katana":
 			# M108.3: one strong slash: a long cut, its diamond at the end.

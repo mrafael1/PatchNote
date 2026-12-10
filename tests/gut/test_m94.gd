@@ -147,7 +147,7 @@ func test_same_colour_always_snaps_and_different_colours_never_do() -> void:
 			if same:
 				snaps += 1
 				assert_eq(String(found[0][0]), CardCombos.link_name(CardCombos.edge_colours(a)[1]))
-	assert_eq(snaps, 125, "M108: 125 of the 650 orders (M99: 105 of 552; M95.2: 103; 76 with M95.1's flat edges)")
+	assert_eq(snaps, 149, "M109: 149 of the 756 orders (M108: 125 of 650; M99: 105 of 552; M95.2: 103; 76 with M95.1's flat edges)")
 	assert_eq(CardCombos.edge_colours("infinite_ammo"), ["red", "cyan"] as Array[String], "M99: no reload link on endless ammo")
 	assert_eq(CardCombos.link_name(CardCombos.link_colour("time_reload", "infinite_ammo")), "", "LOADER LINK no longer reaches it")
 	# M95.2: a one-colour module snaps on both edges, in that colour.

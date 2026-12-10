@@ -1,8 +1,9 @@
-# Modules: what each state gives (build M108)
+# Modules: what each state gives (build M109)
 
 Read from the code (each `card/modules/mod_*.gd` header and `core/tuning.gd`), 2026-12-07.
 M90 reworked Quick-draw, Bank, Lucky Charm (was Lucky 7) and Evolve's widget.
 M108 added Katana (Forge) and Parry (Time): teeth red / violet and violet / cyan.
+M109 added Transform (Chaos) and Trainer (Control): teeth mint / red and cyan / mint. 28 modules.
 A module works on the whole card. **Proto** = PROTOTYPE (as found), **1.0** = one upgrade,
 **OC** = OVERCLOCKED (two upgrades). **Evolved** = the module sits right below an overclocked
 Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the end.
@@ -72,6 +73,19 @@ Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the en
 | Module | Proto | 1.0 | OC | Evolved |
 |---|---|---|---|---|
 | **Mutation** (each fight room gets a rule: rush hour, mitosis, rubber walls, ice floor, giants, big shots; clearing a ruled room pays 8/16/24 by danger) | a rule a room, the bounty | bounty x1.5, and BIT BURST (+3 bits a kill) can show up | as 1.0, and every 3rd ruled room cleared drops an upgrade core | choose between 2 rules at the door (E to swap within 4 s) |
+| **Transform** (M109; your kills fill a gauge of 12, kept between rooms; **Q** on a full gauge: the beast form. Big, a hit costs 1 s of form and not a heart, the fire button is a claw swipe: 4 damage, 2 tiles, a 140 degree cone, one every 0.32 s. In form the guns, the Katana and Auto-fire wait and the weapon cards show a lock; kills in form do not fill the gauge. Q stops being "previous weapon" while the module is slotted) | the form lasts 6 s | 9 s, and the dash key is a leap slam toward the cursor (up to 4.5 tiles, nothing hurts in the air, the landing does 3 within 2 tiles and stuns 0.5 s, one a second) | a kill in form adds 1.5 s (15 s a form at most); the form ends on a roar that stuns the whole room 2 s (never a boss) | Q in form throws the last elite's attack, a ring of 16 shots (2 damage each), once a form; needs an elite killed while the module was slotted |
+
+**Trainer** (M109, a Control module; its row is here beside Transform because the two pair up):
+
+| Module | Proto | 1.0 | OC | Evolved |
+|---|---|---|---|---|
+| **Trainer** (the guns stay, the cage starts empty. A common enemy at 25% HP or under, or on its last hit point, shows a mint dashed ring; **E** within 1.6 tiles captures it: no kill, no bits, it leaves the room's enemies and joins the team in mint. Never an elite, a boss or a module carrier; a horde enemy yes; a champion joins at LV 3. A monster keeps its kind's attack (melee; spy, pointer, jammer shoot; worm, racer lunge; bomb pops every 3 s), follows you between rooms and stages, has its own HP (3 to 5) and a level 1-5 from its own kills (2, 5, 9, 14), +25% damage a level. No orders: the team goes for the enemy you last hit, else the nearest. A monster at 0 HP sleeps where it fell until the room is cleared, then wakes at full HP. With the team full the ring is grey and E says TEAM FULL. An eject takes the team with it; a chip swapped or upgraded in the armory keeps it) | a team of 1 | a team of 2 | a team of 3; a LV 5 monster grows and gains a shockwave (2 damage, 2 tiles, every 4 s) | the team's shots carry the bullet mods of the gun in your hand |
+
+**Swarm and Trainer are different things.** Swarm (evolved) gives anonymous extras: an extra horde
+enemy that fights for you for 3 s after it spawns, stays one of the room's enemies the whole time
+and then turns on you. Trainer's team is a roster you build by hand: each monster is its own body,
+not an enemy at all (the room clears without it, enemy shots and touches hurt it, yours do not),
+it lasts the whole run and it levels.
 
 ## Card-wide pairs and snaps
 
@@ -82,7 +96,7 @@ when touching: **STEP MODE** (Level-up, Slow motion, Anticipation in a row) and 
 through the attacker to its back (M108.3: a real dash, 0.12 s, nothing hurts, your dash's cooldown
 untouched), then the blade strikes it, x3 its damage (never a dash through a boss: the strike lands
 only within 3 tiles of it); Katana overclocked adds the sword wave, Parry overclocked the
-Overdrive. **Katana meets Slow motion or Anticipation** (M108.4, anywhere, any state): a slash that
+Overdrive. **ALPHA** (M109: Trainer + Transform, anywhere): the beast takes the shape of your highest-level monster (blue, larger) and while the form lasts the team is in a frenzy: it attacks x1.5 as fast and cannot fall. **Katana meets Slow motion or Anticipation** (M108.4, anywhere, any state): a slash that
 kills slows the world to 35% for 0.35 s (you too; `card_katana_kill_slow`, 0 turns it off). Touching pairs also **snap** for a small boost:
 
 | Snap | Pair | Boost |

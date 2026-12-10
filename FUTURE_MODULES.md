@@ -72,7 +72,9 @@ The owner's working name was a real game's title; the combo takes its own name (
 
 ---
 
-## 5. Monster Tamer (`tamer`), from FEEDBACK 2026-12-08 item 14
+## 5. Monster Tamer (`tamer`): BUILT in M109 as Trainer (`trainer`), from FEEDBACK 2026-12-08 item 14
+
+Built as settled below ("Settled by the owner, 2026-12-09"); what follows is the first idea, kept for the record. As built: MODULES.md and PLAN.md "As built (M109)".
 
 - **Idea:** the player's weapons go; the run starts with a small allied creature instead. Up to
   **2** monsters captured in total.
@@ -85,7 +87,9 @@ The owner's working name was a real game's title; the combo takes its own name (
 
 ---
 
-## 6. Monster Transform (`transform`)
+## 6. Monster Transform (`transform`): BUILT in M109
+
+Built as settled below; the draft that follows was replaced (a kill gauge and a beast form, not a worn monster). The secret combo ALPHA (Trainer + Transform) was built with it.
 
 The owner named it with no details yet. A first draft to react to (my proposal, not the owner's):
 
@@ -115,7 +119,7 @@ The owner named it with no details yet. A first draft to react to (my proposal, 
 
 The owner reviewed the mockup (`.check/mockups/v21/modules.html`, design doc beside it) and
 confirmed all 16 of its defaults. These win over the open points above. Katana, Parry and ONE CUT
-were built in M108; Transform, Trainer and ALPHA are not built yet.
+were built in M108; Transform, Trainer and ALPHA were built in M109.
 
 - **Tags and teeth:** Katana FORGE red / violet; Parry TIME violet / cyan; Transform CHAOS mint /
   red; Trainer CONTROL cyan / mint.

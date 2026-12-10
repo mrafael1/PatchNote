@@ -59,6 +59,7 @@ const BUMP_MS := 900                   ## a shut door answers a push this often 
 const FUSE := &"card_fuse"             ## M77: the Fusion module's key (G), an action made at runtime
 const FLASK := &"flask"                ## M75: the Flask module's key (C), an action made at runtime
 const PARRY := &"card_parry"           ## M108: the Parry module's key (SPACE), an action made at runtime
+const TRANSFORM := &"card_transform"   ## M109: the Transform module's key (Q), an action made at runtime
 
 static var next_seed := 0              ## a test or a tool sets the run's seed (0: from the clock)
 static var force_art := Vector2i.ZERO  ## a test or a tool sets the art frame (ZERO: from the screen)
@@ -200,6 +201,7 @@ var _stolen_keys: Array[InputEvent] = []
 var _made_interact := false
 var _made_flask := false
 var _made_parry := false
+var _made_transform := false
 var _kick_until := 0                   ## msec: the install's screen kick ends
 var installs := 0                      ## modules that seated (tests)
 var bits_found := 0                    ## every bit picked up this run (the end's summary)
@@ -418,6 +420,8 @@ func _exit_tree() -> void:
 		InputMap.erase_action(FLASK)
 	if _made_parry and InputMap.has_action(PARRY):
 		InputMap.erase_action(PARRY)
+	if _made_transform and InputMap.has_action(TRANSFORM):
+		InputMap.erase_action(TRANSFORM)
 	if _made_fuse and InputMap.has_action(FUSE):
 		InputMap.erase_action(FUSE)
 	for e in _stolen_keys:
@@ -448,6 +452,13 @@ func _bind_interact() -> void:
 		sp.physical_keycode = KEY_SPACE
 		InputMap.action_add_event(PARRY, sp)
 		_made_parry = true
+	# M109: Q takes the beast form (the Transform module; while it is slotted Q leaves `weapon_prev`: mod_transform.gd).
+	if not InputMap.has_action(TRANSFORM):
+		InputMap.add_action(TRANSFORM)
+		var q := InputEventKey.new()
+		q.physical_keycode = KEY_Q
+		InputMap.action_add_event(TRANSFORM, q)
+		_made_transform = true
 	# M77: G fuses the two guns (the Fusion module); made here, gone with the scene.
 	if not InputMap.has_action(FUSE):
 		InputMap.add_action(FUSE)
@@ -887,6 +898,7 @@ func _physics_process(delta: float) -> void:
 		lend_magazines()
 		CardGuns.rail_tick(self, delta * RunState.player_rate())
 		_blade_tick(delta)
+		_beast_keys()
 		card.each(&"tick", [delta])
 		return
 	var r := room()
@@ -926,6 +938,7 @@ func _physics_process(delta: float) -> void:
 	_blade_tick(delta)
 	assist_shots(delta)
 	card.tick_offline(delta)
+	_beast_keys()
 	card.each(&"tick", [delta])
 	if mimic_view != null:
 		_watch_mimic()
@@ -3882,8 +3895,22 @@ func luck_again(at := Vector2.INF) -> bool:
 ## M108: the Katana's swing, whether the module is jammed or not (a jammed Katana is a plain blade).
 func _blade_tick(delta: float) -> void:
 	var at := card.find("katana")
-	if at >= 0:
+	if at >= 0 and not beast():   # M109: the blade waits in beast form
 		card.at(at).call(&"blade_tick", delta)
+
+
+## M109: the Transform module's beast form runs now: the guns, the Katana and Auto-fire wait.
+func beast() -> bool:
+	var t := card.module("transform") if card != null else null
+	return t != null and bool(t.call(&"in_form"))
+
+
+## M109: in beast form (from 1.0) the dash key is the leap: the module takes the press before the
+## player's dash and the modules on its key read it.
+func _beast_keys() -> void:
+	var t := card.module("transform")
+	if t != null:
+		t.call(&"take_keys")
 
 
 ## M108: Parry's Overdrive running now: this much more move speed and fire rate (0.0: none).

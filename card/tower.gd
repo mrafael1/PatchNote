@@ -321,7 +321,9 @@ func card(i: int) -> Dictionary:
 	var leveling := game_card != null and game_card.module("level_up") != null
 	var open := cap if leveling else 1
 	var pips := maxi(cap if leveling else w.rank, w.rank) if leveling or w.rank > 1 else 0
-	return {"id": String(w.def.id), "active": i == loadout.active, "rank": w.rank, "pips": pips,
+	var beast := game_card.module("transform") if game_card != null else null
+	var locked := beast != null and bool(beast.call(&"in_form"))   # M109: the beast form: the guns wait, their cards dim under a lock
+	return {"id": String(w.def.id), "active": i == loadout.active and not locked, "locked": locked, "rank": w.rank, "pips": pips,
 		"open": maxi(open, w.rank), "maxed": w.rank >= cap, "six": CardRankSix.has(w),
 		"rounds": w.mag_left if w.has_magazine() else 0, "max_rounds": w.magazine(), "mods": mods, "endless": w.card_endless,
 		"look": CardGuns.look_of(w), "rarity": CardGuns.tier(String(w.def.id)), "evo": CardGuns.evolved(w),   # M77
@@ -581,6 +583,10 @@ func _draw_weapons(t: float) -> void:
 						face + mod_tile_at(j))
 			# M90: Quick-draw charges nothing any more (a switch boosts at once): the M75 ring on the
 			# holstered gun's card is gone.
+			if bool(c.get("locked", false)):
+				var lt := KitArt.tex_of("beast_lock", func() -> KitBuf: return KitMods4.lock())
+				draw_rect(Rect2(face + Vector2(1, 1), Vector2(KitTower.CARD_W - 2, KitTower.CARD_H - 4)), KitArt.alpha(KitArt.ink(), 0.45))
+				draw_texture(lt, face + Vector2((KitTower.CARD_W - lt.get_width()) / 2, 12))
 			var blade_step := int(c.get("blade", -1))
 			if blade_step >= 0:
 				# M108: the blade has no rounds: its tray shows the edge recovering.

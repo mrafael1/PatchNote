@@ -77,6 +77,24 @@ var shield := false
 var stunned := false
 ## M77d: a Swarm extra fighting for the player (Swarm evolved): a lime ring at its feet.
 var ally := false
+## M109 (the Transform module): the player drawn as the beast ("beast"; ALPHA: a monster's look, in the
+## beast's cyan), its pose (0 idle, 1 swipe, 2 slam) and the form's bar over it (0..1; -1: none).
+var beast := ""
+var beast_pose := 0
+var beast_bar := -1.0
+var beast_gold := false
+## M109 (the Trainer module): an enemy that can be captured wears a dashed ring (1 mint, 2 grey: the
+## team is full); the one in reach shows the capture key.
+var capture := 0:
+	set(v):
+		if v != capture:
+			capture = v
+			queue_redraw()   # a stopped body (stunned, hooked) has no clock of its own
+var capture_key := false:
+	set(v):
+		if v != capture_key:
+			capture_key = v
+			queue_redraw()
 var _kick_at := -100000
 var _jolt_t := 100.0
 var _jolt_dir := Vector2.ZERO
@@ -182,6 +200,8 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		if _shadow != null:
 			_shadow.queue_redraw()
+	if capture > 0:
+		queue_redraw()   # M109: the capture ring turns
 
 
 func _player_frame(body: Node2D, k: int) -> void:
@@ -281,6 +301,16 @@ func hurt_alpha(now: int) -> float:
 
 ## The frame to draw: the kit's, a Level-up gem, or the frame gilded.
 func _tex() -> Texture2D:
+	if beast != "" and mode == &"player":
+		# M109: the beast form (ALPHA: the team's best monster, in the beast's colours).
+		var bl := beast
+		var bp := beast_pose
+		var bf := (tick() >> 1) % 2
+		var bw := _flash > 0.0
+		var bx := _flip
+		if bl == "beast":
+			return KitArt.tex_of("beast|%d|%d|%d|%d" % [bp, bf, int(bw), int(bx)], func() -> KitBuf: return KitMods4.beast(bp, bf, bw, bx))
+		return KitArt.tex_of("alpha|%s|%d|%d|%d" % [bl, bf, int(bw), int(bx)], func() -> KitBuf: return KitMods4.alpha(bl, bf, bw, bx))
 	if look == "xp":
 		var f := _frame % 2
 		return KitArt.tex_of("xp|%d" % f, func() -> KitBuf: return KitCard.xp_gem(f))
@@ -375,7 +405,7 @@ func _draw() -> void:
 		draw_texture_rect(tex, Rect2(-size / 2.0, size), false)
 		return
 	var at := Vector2(-roundf(size.x / 2.0), ground - size.y + px - lift * px) + _jolt()
-	var armed := mode == &"player" and gun != ""
+	var armed := mode == &"player" and gun != "" and beast == ""   # M109: the beast holds no gun
 	if armed and gun_behind():
 		_draw_gun()
 	if carry != "" and mode == &"enemy" and glitch <= 0.0:
@@ -440,6 +470,27 @@ func _draw() -> void:
 		var gk := tick() % 12
 		if gk < 3 and not SaveGame.reduce_flashing():
 			draw_texture_rect(KitArt.tex("fx_glint", gk), Rect2(at + Vector2(size.x - 2.0 * PX, -3.0 * PX), Vector2(5, 5) * PX), false)
+	if capture > 0 and mode == &"enemy":
+		# M109: it can be captured: a dashed ring round it, turning (still under reduce_flashing).
+		var crx := maxi(8, roundi(size.x / PX * 0.5) + 3)
+		var cgrey := capture >= 2
+		var cf := 0 if SaveGame.reduce_flashing() else tick() % 4
+		var crt := KitArt.tex_of("capring|%d|%d|%d" % [crx, cf, int(cgrey)], func() -> KitBuf: return KitMods4.dash_ring(crx, crx, cf, cgrey, true))
+		var crs := crt.get_size() * PX
+		draw_texture_rect(crt, Rect2(Vector2(-roundf(crs.x / 2.0), at.y + size.y / 2.0 - roundf(crs.y / 2.0)), crs), false)
+		if capture_key:
+			var kt := KitArt.tex_of("capkey", func() -> KitBuf: return KitMods4.key_e())
+			var ks := kt.get_size() * 2.0
+			draw_texture_rect(kt, Rect2(Vector2(-roundf(ks.x / 2.0), at.y + size.y / 2.0 - crs.y / 2.0 - ks.y - PX), ks), false)
+	if beast != "" and mode == &"player":
+		# M109: the form's time left, a bar over the beast.
+		if beast_bar >= 0.0:
+			var bn := clampi(roundi(beast_bar * 22.0), 0, 22)
+			var bg := beast_gold
+			var fb := KitArt.tex_of("formbar|%d|%d" % [bn, int(bg)], func() -> KitBuf: return KitMods4.form_bar(bn, bg))
+			var fs := fb.get_size() * PX
+			draw_texture_rect(fb, Rect2(Vector2(-roundf(fs.x / 2.0), top - fs.y - 2.0 * PX), fs), false)
+		return
 	if mode == &"player" and ammo_max > 0:
 		_draw_ammo(top)
 	if mode == &"player" and charge > 0.0:

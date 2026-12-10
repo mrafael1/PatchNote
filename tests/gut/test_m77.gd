@@ -569,7 +569,7 @@ func test_the_next_module_to_reach_overclocked_evolves() -> void:
 # --- 5. the modules' pieces and the art --------------------------------------------------------
 
 func test_fusion_and_evolve_are_forge_modules_with_their_art() -> void:
-	assert_eq(CardModules.ids().size(), 26)   # M108: Katana, Parry
+	assert_eq(CardModules.ids().size(), 28)   # M109: Transform, Trainer (M108: Katana, Parry)
 	for id: String in ["fusion", "evolve"]:
 		assert_eq(CardModules.tag_of(id), "FORGE")
 		assert_true(KitStates.COLOUR.has(id) and KitStates.PLATES.has(id))

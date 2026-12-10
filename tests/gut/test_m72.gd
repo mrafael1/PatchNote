@@ -871,6 +871,41 @@ func test_the_katana_and_the_parry_are_heard() -> void:
 	assert_eq(_n(&"blade_strike"), 1)
 
 
+func test_the_beast_and_the_team_are_heard() -> void:
+	# M109: the form starts, the claws, the leap's landing, the roar; a capture, a level, a fall.
+	await _boot()
+	RunState.invincible = true
+	await _kill_all()
+	game.card.slot_in("transform", 0, CardModule.OVERCLOCKED)
+	game.card.slot_in("trainer", 1)
+	var t := game.card.module("transform")
+	var tr := game.card.module("trainer")
+	for i in Tuning.card_beast_kills:
+		t.on_kill(null, DamageInfo.make(1.0, &"projectile", &"player"))
+	t.set(&"pressed", true)
+	t.tick(1.0 / 60.0)
+	assert_eq(_n(&"beast_on"), 1)
+	t.call(&"swipe", Vector2.RIGHT)
+	assert_eq(_n(&"beast_swipe"), 1)
+	assert_true(bool(t.call(&"leap", Vector2.LEFT)))
+	for i in 30:
+		t.tick(1.0 / 60.0)
+	assert_eq(_n(&"beast_slam"), 1)
+	t.tick(30.0)
+	assert_eq(_n(&"beast_roar"), 1)
+	var foe := CardFoes.spawn("trojan", game.player.global_position + Vector2(50, 0)) as Node2D
+	await _frames(2)
+	var h := Component.find(foe, Health) as Health
+	h.take(DamageInfo.make(h.hp() - 1.0, &"projectile", &"player", foe.global_position, &"test"))
+	assert_true(bool(tr.call(&"capture", foe)))
+	assert_eq(_n(&"monster_capture"), 1)
+	tr.call(&"credit", 0)
+	tr.call(&"credit", 0)
+	assert_eq(_n(&"monster_level"), 1)
+	tr.call(&"hurt", 0, 99.0)
+	assert_eq(_n(&"monster_down"), 1)
+
+
 func test_zz_every_key_was_reached_by_a_moment() -> void:
 	var missing: Array[String] = []
 	for key: StringName in SoundKit.CARD:

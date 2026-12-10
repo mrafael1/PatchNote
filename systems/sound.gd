@@ -115,7 +115,8 @@ func _exit_tree() -> void:
 
 
 ## M108: the card sounds added since the M107 hash ref; their players carry a name (see _adopt).
-const NAMED: Array[StringName] = [&"blade_swing", &"blade_wave", &"blade_strike", &"parry_stance", &"parry_hit"]
+const NAMED: Array[StringName] = [&"blade_swing", &"blade_wave", &"blade_strike", &"parry_stance", &"parry_hit",
+	&"beast_on", &"beast_swipe", &"beast_slam", &"beast_roar", &"monster_capture", &"monster_level", &"monster_down"]   # M109
 
 
 ## The card's sounds are rendered: their players, what was asked for meanwhile.
