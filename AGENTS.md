@@ -90,14 +90,14 @@ Rules nothing enforces:
   4. Doc/code mismatches found.
   5. Open questions and the defaults you took.
 - Ask first (a builder agent: stop and put the question in the report; an interactive session: ask the owner): a new plan revision or large design, changing a hash ref, any push outside a milestone, touching the owner's save or `builds\windows\`.
-- Never: delete an archived `PLAN.vN.md` / `ROADMAP.vN.md` without the owner's OK (v1-v8 went on the owner's request, 2026-12-10; git history keeps them), or retune difficulty from bot numbers alone.
+- Never: delete an archived `PLAN.vN.md` without the owner's OK (PLAN v1-v8 and every ROADMAP file went on the owner's request, 2026-12-10; git history keeps them), or retune difficulty from bot numbers alone.
 
 ## 7. Docs and decisions
 
-- Authority, highest first: the owner's latest message > PLAN.md (v12, the card run) > `PLAN.v9.md` 6.90-6.144 As built (how the card run's pieces work today) > the rest of `PLAN.v9.md` and other `PLAN.v*.md` / `ROADMAP.v*.md` archives (read-only, the old game).
+- Authority, highest first: the owner's latest message > PLAN.md (v12, the card run) > `PLAN.v9.md` 6.90-6.144 As built (how the card run's pieces work today) > the rest of `PLAN.v9.md` (read-only, the old game; its ROADMAP references point into git history).
 - Design rules: PLAN.md 0.3. Determinism, save and telemetry: PLAN.md 1. Modules: `MODULES.md`. Open defaults: PLAN.md "Still open".
 - A default you took without the owner goes into PLAN.md "Still open" with a one-line question for the next report. Unanswered means the default stands. Do not re-ask settled decisions.
-- `FEEDBACK.md` holds the owner's and friends' playtest notes; `FUTURE_MODULES.md` ideas for later. `ROADMAP.md` and `PLAYTEST.md` describe the old game (kept for the record).
+- `FEEDBACK.md` holds the owner's and friends' playtest notes; `FUTURE_MODULES.md` ideas for later. `PLAYTEST.md` holds what each playtest build changed, newest first.
 - Before a long pause, save resumable state (map, WIP diff, results) in `.check/handoff/`. Workflow run ids do not survive a new session.
 
 ## 8. Milestone routine
