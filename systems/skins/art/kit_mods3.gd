@@ -2,7 +2,7 @@ class_name KitMods3
 extends RefCounted
 ## M108 (owner 2026-12-09, the v21 mockup): the art of the Katana and the Parry modules: their
 ## icons, their widgets (a layout per state: KitStates.BY_LEVEL) and install sweeps, the blade
-## card's tray (the string's three cuts), and what they draw in the room: a cut's crescent, the
+## card's tray (the edge recovering), and what they draw in the room: a cut's crescent, the
 ## Parry's arc, ONE CUT's line. Presentation only: plain values in, pixels out. No RNG, no rules.
 
 const IDS: Array[String] = ["katana", "parry"]
@@ -38,12 +38,12 @@ static func widget(g: KitBuf, id: String, s: Dictionary, t: float) -> void:
 		_parry(g, s, t)
 
 
-## A widget's state `u` (0..1) through its install sweep: the string's cells light one by one; the
+## A widget's state `u` (0..1) through its install sweep: the edge's gauge fills; the
 ## dial's needle crosses its window.
 static func sweep(id: String, s: Dictionary, u: float) -> Dictionary:
 	var out := s.duplicate()
 	if id == "katana":
-		out["step"] = clampi(int(u * 4.0), 0, 3)
+		out["edge"] = u
 		out["dash"] = u
 	else:
 		out["stance"] = u
@@ -68,16 +68,19 @@ static func _blade(g: KitBuf, x: int, y: int, n: int, hot: bool, up: bool) -> vo
 	g.put(x + 7 + n, by, k).put(x + 6 + n, by + 1, k)
 
 
-## Katana. s: level, step (cuts made of the string running: 0..3), swing, dash (0..1), held.
-## PROTOTYPE: the blade on its rack, the three cut cells. 1.0: + the DASH strip (the dash's path and
-## its lamp). OVERCLOCKED: the blade hot, an arc over it, + the wave cell.
+## Katana. s: level, edge (0..1: the edge recovered; 1: a slash is ready), swing, dash (0..1),
+## fresh (a kill just brought the dash back), held.
+## PROTOTYPE: the blade on its rack, the EDGE gauge (it refills after a slash, gold and lit when
+## ready). 1.0: + the LONG DASH strip (a long path, three chevrons, its lamp; white when a kill
+## refreshed it). OVERCLOCKED: the blade hot, an arc over it, + the wave cell.
 static func _katana(g: KitBuf, s: Dictionary, t: float) -> void:
 	var r := KitArt.ramp("orange")
 	var k := KitArt.ink()
 	var lv := clampi(int(s.get("level", 1)), 0, 2)
-	var step := clampi(int(s.get("step", 0)), 0, 3)
+	var edge := clampf(float(s.get("edge", 1.0)), 0.0, 1.0)
 	var gy := KitArt.ramp("grey")
 	var cy := KitArt.ramp("cyan")
+	var gd := KitArt.ramp("gold")
 	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, r[0], r[2], KitArt.plate_lo(r), r[1])
 	KitCard._lcd(g, 3, 3, 40, 24, true)
 	# The rack: two posts on a base, the blade laid across them.
@@ -89,25 +92,27 @@ static func _katana(g: KitBuf, s: Dictionary, t: float) -> void:
 		for i in 13:
 			var a := PI * (0.2 + 0.6 * i / 12.0)
 			g.put(roundi(25.0 - cos(a) * 12.0), roundi(10.0 - sin(a) * 4.0), cy[3 if i % 4 != 0 else 4])
-	# The string: a cell a cut (1, 2, then the wide third), lit as the string goes.
-	for i in 3:
-		var y := 3 + i * 8
-		var lit := i < step
-		g.rect(45, y, 16, 8, k).rect(46, y + 1, 14, 6, (KitArt.c("gold", 3) if i == 2 else r[3]) if lit else KitArt.c("ink", 1))
-		if lit:
-			g.rect(46, y + 1, 14, 1, KitArt.c("gold", 4) if i == 2 else r[4])
-		for j in i + 1:
-			g.rect(48 + j * 4, y + 2, 2, 4, Color.WHITE if lit else KitArt.c("ink", 3))
-	# 1.0: the lethal dash: a line through a cross, two chevrons, its lamp (the dash is ready).
+	# The edge: one tall gauge. It empties on a slash and refills from the bottom (orange); full,
+	# it turns gold with one white cut across it: the strong slash is ready.
+	var ready := edge >= 1.0
+	g.rect(45, 3, 16, 24, k).rect(46, 4, 14, 22, KitArt.c("ink", 1))
+	var fill := roundi(22.0 * edge)
+	if fill > 0:
+		g.rect(46, 4 + 22 - fill, 14, fill, gd[3] if ready else r[2]).rect(46, 4 + 22 - fill, 14, 1, gd[4] if ready else r[4])
+	for i in 9:
+		g.put(49 + i, 19 - i * 1, Color.WHITE if ready else KitArt.c("ink", 3))
+		g.put(49 + i, 20 - i * 1, Color.WHITE if ready else KitArt.c("ink", 3))
+	# 1.0: the long dash: a long path, three chevrons, its lamp (the dash is ready; white for a
+	# moment when a kill brought it back).
 	if lv >= 1:
-		var ready := float(s.get("dash", 1.0)) >= 1.0
-		var c: Color = cy[3] if ready else KitArt.c("ink", 3)
+		var dash_ok := float(s.get("dash", 1.0)) >= 1.0
+		var fresh := bool(s.get("fresh", false))
+		var c: Color = Color.WHITE if fresh else (cy[3] if dash_ok else KitArt.c("ink", 3))
 		g.rect(3, 29, 40, 12, k).rect(4, 30, 38, 10, KitArt.c("ink", 1))
-		g.rect(7, 35, 14, 1, c)
-		g.grid(["X.X", ".X.", "X.X"], {"X": Color.WHITE if ready else KitArt.c("ink", 4)}, 12, 34)
-		for i in 2:
-			g.grid(["X..", "XX.", "XXX", "XX.", "X.."], {"X": c}, 23 + i * 4, 33)
-		KitTower._led(g, 35, 33, cy, ready)
+		g.rect(6, 35, 12, 1, c)
+		for i in 3:
+			g.grid(["X..", "XX.", "XXX", "XX.", "X.."], {"X": c}, 19 + i * 4, 33)
+		KitTower._led(g, 35, 33, cy, dash_ok)
 	else:
 		KitCard.screw(g, 4, 37)
 		KitCard.screw(g, 38, 37)
@@ -193,22 +198,18 @@ static func _parry(g: KitBuf, s: Dictionary, _t: float) -> void:
 			KitCard.screw(g, 52, 27)
 
 
-## The blade card's tray (36 x 8, where a gun's rounds are): the string's three cuts, joined by a
-## line, lit up to `step` (0: at rest); the third is the wide finisher.
-static func blade_tray(step: int) -> KitBuf:
+## The blade card's tray (36 x 8, where a gun's rounds are): the edge, a bar of 8 cells filling
+## as it recovers (`cells` 0..8); full, it is gold with a white diamond at its end: slash ready.
+static func blade_tray(cells: int) -> KitBuf:
 	var g := KitBuf.new(36, 8)
 	var gd := KitArt.ramp("gold")
 	var o := KitArt.ramp("orange")
+	var full := cells >= 8
 	g.rect(0, 0, 36, 8, KitArt.c("ink", 1))
-	g.rect(6, 4, 24, 1, o[1])
-	for i in 3:
-		var lit := i < step
-		var col: Color = (gd[4] if i == 2 else o[3]) if lit else KitArt.c("ink", 3)
-		g.grid(CUT, {"X": col}, 4 + i * 11, 2)
-		if i == 2:
-			g.put(31, 3, col).put(31, 5, col).put(25, 3, col).put(25, 5, col)   # the wide one
-		if lit:
-			g.put(6 + i * 11, 3, Color.WHITE)
+	for i in 8:
+		var lit := i < cells
+		g.rect(2 + i * 3, 3, 2, 2, (gd[4] if full else o[3]) if lit else KitArt.c("ink", 3))
+	g.grid(CUT, {"X": Color.WHITE if full else KitArt.c("ink", 3)}, 28, 2)
 	return g
 
 

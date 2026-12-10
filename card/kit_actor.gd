@@ -50,9 +50,11 @@ var bar := false
 ## M71c.1: the weapon in hand, drawn apart from the body (KitGuns): its id ("" none), the exact
 ## aim (the art snaps to 16 directions; the shot does not), the recoil of the last shot.
 const KICK_TIME := 0.09
-const SWING_TIME := 0.11    ## M108.1: the Katana's blade sweeps its cone in this long...
-const SWING_HOLD := 0.3     ## ...then comes back to the aim until this long after the swing began (M108.2)
-const SWING_OVER := 1.15    ## M108.2: the sweep starts and ends this far past the cone's edges
+const SWING_TIME := 0.11    ## M108.1: the Katana's blade sweeps its cut in this long...
+const SWING_HOLD := 0.34    ## ...then goes back to the hip until this long after the swing began (M108.3)
+const SWING_OVER := 1.15    ## M108.2: the sweep ends this far past the cone's far edge
+const REST_DEG := 150.0     ## M108.3 (owner: "held like a katana & not a sword"): at rest the blade trails behind, this far round from straight ahead (30 degrees under level)
+const REST_HAND := 3.0      ## ...the hand at the hip: this many art px from the body's middle (a gun's hand: KitGuns.HAND)
 const SWING_THRUST := 2.0   ## ...and the hand goes this many art px forward at its middle
 const JOLT_TIME := 0.16     ## M108.2: a cut enemy's sprite is knocked this long...
 const JOLT_PX := 3.0        ## ...this many art px along the cut, easing back
@@ -80,7 +82,10 @@ var _jolt_t := 100.0
 var _jolt_dir := Vector2.ZERO
 var _swing_t := 100.0       ## seconds since the swing began (frame time, as the cut's effect plays)
 var _swing_dir := Vector2.RIGHT
-var _swing_half := 0.0      ## half the swept cone, radians, signed (the way the blade travels)
+var _swing_half := 0.0      ## half the cut's cone, radians
+var _swing_from := 0.0      ## the angle the cut starts from (the hip) and ends on, unwrapped: the blade travels from one to the other
+var _swing_to := 0.0
+var dash_cool := 0.0        ## M108.3: the dash's cooldown the ring is drawn against (0: Tuning.dash_cooldown; the Katana's long dash cools longer)
 var _ammo_was := -1
 var _ammo_kind_was := ""
 var _shot_at := -1000        ## msec: a round left the row
@@ -249,7 +254,7 @@ func _dash_ready() -> float:
 	if dasher == null:
 		return 1.0
 	var left := float(dasher.get(&"_cooldown_left"))
-	return clampf(1.0 - left / maxf(Tuning.dash_cooldown, 0.001), 0.0, 1.0)
+	return clampf(1.0 - left / maxf(dash_cool if dash_cool > 0.0 else Tuning.dash_cooldown, 0.001), 0.0, 1.0)
 
 
 func _frames() -> int:
@@ -460,12 +465,28 @@ func kick() -> void:
 	_kick_at = Time.get_ticks_msec()
 
 
-## M108.1: the Katana swings: the blade in hand sweeps `span_deg` across `dir` (from one edge of
-## the cut's cone to the other; `flip` the other way round), then rests on the end for a moment.
+## True when the weapon in hand is the Katana's blade (carried at the hip, never aimed like a gun).
+func blade_held() -> bool:
+	return gun.trim_suffix(KitGuns.EVO) == "katana"
+
+
+## M108.3: where the blade points at rest: trailing behind the player and a little down, on the
+## side away from where they face (the aim's side).
+func rest_angle() -> float:
+	return deg_to_rad(REST_DEG if aim.x >= 0.0 else 180.0 - REST_DEG)
+
+
+## M108.1: the Katana slashes: a draw-cut. The blade leaves the hip, sweeps under and across the
+## cone toward `dir` (`span_deg` wide) and ends past its far edge (M108.3), then goes back to the
+## hip. `flip`: the player faces left (the cut turns the other way round).
 func swing(dir: Vector2, span_deg: float, flip: bool) -> void:
 	_swing_t = 0.0
 	_swing_dir = dir.normalized()
-	_swing_half = deg_to_rad(span_deg) / 2.0 * (-1.0 if flip else 1.0)
+	_swing_half = deg_to_rad(span_deg) / 2.0
+	_swing_from = deg_to_rad(180.0 - REST_DEG if flip else REST_DEG)
+	var end := _swing_dir.angle() + _swing_half * SWING_OVER * (1.0 if flip else -1.0)
+	# Unwrapped, so the blade passes under the player (down), never over the head.
+	_swing_to = _swing_from + fposmod(end - _swing_from, TAU) if flip else _swing_from - fposmod(_swing_from - end, TAU)
 	queue_redraw()
 
 
@@ -491,22 +512,22 @@ func swinging() -> bool:
 	return _swing_t < SWING_HOLD
 
 
-## The blade's angle `t` seconds into a swing (M108.2): from past one edge of the cone to past the
-## other (fast, easing out), then back to the aim (easing both ways).
+## The blade's angle `t` seconds into a swing: from the hip across the cut to past its far edge
+## (fast, easing out), then back to the hip the short way (easing both ways).
 func swing_angle(t: float) -> float:
-	var base := _swing_dir.angle()
 	if t < SWING_TIME:
 		var u := 1.0 - t / SWING_TIME
-		return base + lerpf(-_swing_half, _swing_half, 1.0 - u * u * u) * SWING_OVER
+		return lerpf(_swing_from, _swing_to, 1.0 - u * u * u)
 	var back := smoothstep(0.0, 1.0, (t - SWING_TIME) / (SWING_HOLD - SWING_TIME))
-	return lerp_angle(base + _swing_half * SWING_OVER, aim.angle(), back)
+	return lerp_angle(_swing_to, rest_angle(), back)
 
 
-## Where the held weapon points as drawn: the aim, or the swing's sweep while a cut plays.
+## Where the held weapon points as drawn: a gun along the aim; the blade at the hip, or along its
+## sweep while a cut plays.
 func hold_dir() -> Vector2:
-	if not swinging():
-		return aim
-	return Vector2.from_angle(swing_angle(_swing_t))
+	if swinging():
+		return Vector2.from_angle(swing_angle(_swing_t))
+	return Vector2.from_angle(rest_angle()) if blade_held() else aim
 
 
 ## The direction the gun is drawn in (0..15, KitGuns.dir_index).
@@ -539,26 +560,34 @@ func gun_at() -> Vector2:
 
 
 func _draw_gun() -> void:
-	if swinging():
-		_draw_swing()
+	if swinging() or blade_held():
+		_draw_blade()
 		return
 	var tex := KitGuns.held_tex(gun, gun_index())
 	draw_texture_rect(tex, Rect2(gun_at(), tex.get_size() * px), false)
 
 
-## M108.2: the blade mid-cut: the weapon's level drawing turned freely about the hand (the 16 held
-## directions step too coarsely for a 0.1 s sweep), the hand a little forward at the sweep's middle,
-## and two fainter blades where it just was (the smear; none under reduce_flashing).
-func _draw_swing() -> void:
+## M108.2 / M108.3: the blade: the weapon's level drawing turned freely about the hand (the 16 held
+## directions step too coarsely for a 0.1 s sweep, and a carried blade is never aimed). At rest it
+## hangs from the hip; mid-cut the hand goes out and a little forward, and two fainter blades show
+## where it just was (the smear; none under reduce_flashing). Its back stays up whichever way it points.
+func _draw_blade() -> void:
 	var h := KitGuns.held(gun, 0)
 	var tex := KitGuns.held_tex(gun, 0)
 	var grip := Vector2(h["grip"] as Vector2i) * px
-	var steps: Array = [[0.0, 1.0]] if SaveGame.reduce_flashing() or _swing_t >= SWING_TIME else [[0.036, 0.22], [0.018, 0.45], [0.0, 1.0]]
+	var live := swinging()
+	var steps: Array = [[0.0, 1.0]] if not live or SaveGame.reduce_flashing() or _swing_t >= SWING_TIME else [[0.036, 0.22], [0.018, 0.45], [0.0, 1.0]]
 	for row: Array in steps:
 		var t := maxf(0.0, _swing_t - float(row[0]))
-		var a := swing_angle(t)
-		var out := KitGuns.HAND + SWING_THRUST * sin(clampf(t / SWING_TIME, 0.0, 1.0) * PI)
-		draw_set_transform((Vector2.from_angle(a) * out).round() * px, a, Vector2.ONE)
+		var a := swing_angle(t) if live else rest_angle()
+		var out := REST_HAND
+		if live:
+			var back := clampf((t - SWING_TIME) / (SWING_HOLD - SWING_TIME), 0.0, 1.0)
+			out = lerpf(KitGuns.HAND + SWING_THRUST * sin(clampf(t / SWING_TIME, 0.0, 1.0) * PI), REST_HAND, back)
+		var at := (Vector2.from_angle(a) * out).round() * px
+		if not live:
+			at.y += 2.0 * px   # the hip sits under the body's middle
+		draw_set_transform(at, a, Vector2(1.0, -1.0 if cos(a) < 0.0 else 1.0))
 		draw_texture_rect(tex, Rect2(-grip, tex.get_size() * px), false, Color(1, 1, 1, float(row[1])))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

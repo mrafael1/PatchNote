@@ -128,6 +128,11 @@ were built in M108; Transform, Trainer and ALPHA are not built yet.
   Window 0.2 s (0.3 s from 1.0), miss cooldown 1.5 s, returned shot x2, Overdrive 3.5 s at x1.3.
   Evolved: one parry returns every shot within 2 tiles.
 - **ONE CUT** (Katana + Parry): the name stands; a x3 critical; no teleport into a boss.
+- **Replaced by the owner, 2026-12-10 (after playing M108.2; built in M108.3):** the blade is held like
+  a katana (at the hip, drawn through the cut), fire is one strong slash with a short lunge instead
+  of a 3-cut string, the 1.0 lethal dash became a longer classic dash that a blade kill refreshes
+  (it cuts nothing), and ONE CUT dashes through the attacker to its back instead of teleporting
+  there. Where the tables above say otherwise, this wins.
 - **Transform:** a gauge of about 12 kills, kept between rooms; a beast form of 6 s (9 s from 1.0)
   where a hit costs 1 s instead of a heart; 1.0 adds a leap slam on the dash key; OVERCLOCKED: kills
   extend the form (+1.5 s) and it ends with a roar that stuns the room 2 s. In form the guns, the

@@ -284,9 +284,9 @@ static func _sign(g: KitBuf, id: String, x: int, y: int, r: Array) -> void:
 			g.rect(x + 10, y + 5, 5, 1, Color.WHITE).rect(x + 12, y + 3, 1, 5, Color.WHITE)
 		# M108.
 		"katana":
-			# The string: two cuts, then the wide one.
-			for i in 3:
-				g.grid(KitMods3.CUT, {"X": KitArt.c("gold", 4) if i == 2 else r[3]}, x + i * 7, y + 4)
+			# M108.3: one strong slash: a long cut, its diamond at the end.
+			g.rect(x, y + 6, 13, 1, r[3]).rect(x + 3, y + 5, 8, 1, Color.WHITE)
+			g.grid(KitMods3.CUT, {"X": KitArt.c("gold", 4)}, x + 13, y + 4)
 		"parry":
 			# Its key: SPACE.
 			var tw := KitArt.text_width("SPACE")

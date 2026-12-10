@@ -1,3 +1,15 @@
+# Next playtest: M108.3, the Katana around the dash and one strong slash (PLAN 2.10 "M108.3")
+
+Boot with it: `-- --inert-save --modules=katana:1,parry` (`katana` alone for the prototype, `katana:2,parry:2` overclocked).
+
+- **The hold.** Standing, the blade hangs from the hip behind you, on the side away from the cursor; it is never aimed like a gun.
+- **One strong slash.** Fire: you lunge about a tile and a quarter toward the cursor and cut everything in a wide cone (6 damage: one slash for a common enemy of stages 1-2). Then the edge recovers for 0.5 s: the bar on the blade's card and the gauge on the widget refill, gold when ready. Holding fire slashes again as soon as it is. The lunge stops short of an enemy in front of you, a wall stops it, and nothing protects you during it.
+- **1.0, the long dash.** The dash goes 1.6 times as far and takes 1.2 s to come back (0.8 s without the Katana). Kill something with the blade: the dash is back at once (the ring under you opens, the widget's dash strip flashes white). The dash cuts nothing any more.
+- **Overclocked.** The slash still throws the sword wave; a wave's kill refreshes the dash too.
+- **ONE CUT.** With Parry slotted, a parry sends you dashing through the attacker to its back, then the x3 strike lands. Your own dash stays ready. On a boss you stay where you are (the strike lands within 3 tiles).
+
+One-liners (PLAN 3, M108.3): is 6 damage strong enough, are the lunge and the long dash the right length, should the lunge stop short of enemies?
+
 # Next playtest: M108, Katana, Parry and ONE CUT (PLAN 2.10)
 
 Boot with them: `-- --inert-save --modules=katana,parry` (add `:1` or `:2` for 1.0 / overclocked, for example `katana:2,parry:2`).

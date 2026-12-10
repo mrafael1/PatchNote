@@ -1,45 +1,54 @@
 extends CardModule
-## KATANA (FORGE, M108; owner 2026-12-09, the v21 mockup): a blade takes a weapon slot. Slotting it
-## stores the gun in hand inside the module and puts the blade (the weapon `katana`, CardGuns.BLADE)
-## in its place; an eject gives that gun back. The blade is a Weapon like a gun (its rank, its
-## card, Level-up ranks it, Evolve evolves it) but it has no magazine and never fires: with the
-## blade in hand, fire swings a 3-step string toward the cursor (two cuts, then a wide finisher:
-## Tuning.card_katana_finisher), every enemy in the cone within Tuning.card_katana_reach is cut.
-## The string's step shows on the blade's card and on the widget.
-## States: PROTOTYPE the string; 1.0 the LETHAL DASH: every enemy on the dash's path (and on
-## Teleport's blink; not the Grapple, not Slow motion) is slashed once a dash; OVERCLOCKED the
-## SWORD WAVE: each swing throws a crescent toward the cursor (Tuning.card_katana_wave_mult of the
-## swing, card_katana_wave_range, through enemies; the gun's bullet mods ride it).
-## EVOLVED (Evolve overclocked right above it): swings and waves cut enemy shots.
-## Meets: Auto-fire swings at its target when it is in reach; Quick-draw's boost multiplies a cut;
-## Fusion refuses the blade (CardGuns.can_fuse / infusable); Infinite ammo and Time-reload do
-## nothing for it; a gun taken from the floor never takes the blade's slot (CardGame.hand_gun).
-## ONE CUT (with Parry, card-wide): Parry calls shadow_strike() on a parry.
-## Draws no RNG. The swing runs from CardGame's tick (blade_tick), jammed or not: a jammed Katana
-## is a plain blade (the string only).
+## KATANA (FORGE, M108; owner 2026-12-09, the v21 mockup; M108.3, owner 2026-12-10: "gameplay
+## should be around dash / slash, not just spamming slash ... a strong slash"): a blade takes a
+## weapon slot. Slotting it stores the gun in hand inside the module and puts the blade (the weapon
+## `katana`, CardGuns.BLADE) in its place; an eject gives that gun back. The blade is a Weapon like
+## a gun (its rank, its card, Level-up ranks it, Evolve evolves it) but it has no magazine and never
+## fires: with the blade in hand, fire is ONE strong slash toward the cursor: the player lunges
+## (Tuning.card_katana_lunge, stopping short of the nearest enemy ahead; a wall stops it; no
+## invulnerability, not the dash) and every enemy in the cone (card_katana_arc_deg) within
+## card_katana_reach of the lunge is cut. Then the edge recovers (the blade's cooldown): the card's
+## tray and the widget show it.
+## States: PROTOTYPE the slash; 1.0 the LONG DASH: the classic dash goes card_katana_dash_far times
+## as far and cools card_katana_dash_cool times as long, and a kill by the blade (slash, wave, ONE
+## CUT's strike) brings the dash back at once (the blink's and the hook's cooldowns too; the length
+## is the classic dash's only); the dash itself cuts nothing; OVERCLOCKED the SWORD WAVE: the slash
+## throws a crescent toward the cursor (Tuning.card_katana_wave_mult of the slash,
+## card_katana_wave_range, through enemies; the gun's bullet mods ride it).
+## EVOLVED (Evolve overclocked right above it): slashes and waves cut enemy shots.
+## Meets: Auto-fire slashes at its target when it is within the lunge and the reach; Quick-draw's
+## boost multiplies a cut; Fusion refuses the blade (CardGuns.can_fuse / infusable); Infinite ammo
+## and Time-reload do nothing for it; a gun taken from the floor never takes the blade's slot
+## (CardGame.hand_gun).
+## ONE CUT (with Parry, card-wide): Parry calls shadow_strike() on a parry: the player dashes
+## through the attacker to its back, then the strike lands.
+## Draws no RNG. The slash runs from CardGame's tick (blade_tick), jammed or not: a jammed Katana
+## is a plain blade (the slash only).
 
 var blade: Weapon            ## the blade in the weapon slot (null: not slotted)
 var stored: Weapon           ## the gun it took the place of (back on eject; null: none)
-var step := 0                ## the next cut of the string: 0, 1, 2 (2: the finisher)
-var shown := 0               ## cuts made of the string running now (0: at rest): the card's and the widget's cells
-var swings := 0
-var cuts := 0                ## enemies a swing cut
+var swings := 0              ## slashes made
+var lunges := 0              ## ...that moved the player
+var cuts := 0                ## enemies a slash cut
 var _shoved := {}             ## M108.2: enemy -> [direction, px left, seconds left]: a cut's slide back
 var crates_cut := 0           ## M108.1: crates the blade broke
-var dash_cuts := 0           ## enemies the lethal dash cut
+var long_dashes := 0         ## 1.0: classic dashes made longer
+var dash_refreshes := 0      ## 1.0: dashes a blade kill brought back
 var waves := 0
 var shots_cut := 0           ## evolved: enemy shots cut
-var strikes := 0             ## ONE CUT: shadow strikes landed
-var kills := 0               ## enemies the blade killed (swing, dash, strike)
+var strikes := 0             ## ONE CUT: strikes landed
+var strike_dashes := 0       ## ONE CUT: dashes to an attacker's back
+var kills := 0               ## enemies the blade killed (slash, wave, strike)
 var held := false            ## a test or a tool holds fire; play reads the player's input
 var last_dir := Vector2.RIGHT
-var _string_left := 0.0
-var _was_dashing := false
-var _dash_prev := Vector2.ZERO
-var _dash_hit := {}          ## enemy -> true: cut by this dash
-var _tele_used := 0
 var _waves: Array[Node] = []
-var _swing_until := -1.0     ## real seconds the widget shows the swing until
+var _swing_until := -1.0     ## real seconds the widget shows the slash until
+var _fresh_until := -1.0     ## real seconds the widget shows the dash's refresh until
+var _strike: Node2D          ## ONE CUT: the attacker the dash under way ends behind
+var _strike_left := 0.0      ## ...seconds of that dash left
+const _HALF_TICK := 0.5 / 60.0   ## a forced move of n ticks is asked for n ticks less this (float error never adds a tick)
+var _lunging := false        ## a slash's lunge is under way
+var _dasher: Dasher          ## the player's dash, listened to while slotted
 
 
 func on_slot() -> void:
@@ -55,9 +64,10 @@ func on_slot() -> void:
 			return
 		blade = Weapon.new(def, 1, lo.curve)
 		_take_slot(lo)
-	blade.card_hold = true   # Loadout.try_fire never fires it: it swings (blade_tick)
-	step = 0
-	_tele_used = _tele_count()
+	blade.card_hold = true   # Loadout.try_fire never fires it: it slashes (blade_tick)
+	_dasher = Component.find(game.player, Dasher) as Dasher
+	if _dasher != null and not _dasher.dashed.is_connected(_on_dashed):
+		_dasher.dashed.connect(_on_dashed)
 	EventBus.weapon_changed.emit(lo.current().def.id, lo.current().rank)
 
 
@@ -100,10 +110,12 @@ func on_eject() -> void:
 	_put_back()
 	blade = null
 	stored = null
-	step = 0
-	shown = 0
-	_dash_hit = {}
 	_waves = []
+	_strike = null
+	_strike_left = 0.0
+	if is_instance_valid(_dasher) and _dasher.dashed.is_connected(_on_dashed):
+		_dasher.dashed.disconnect(_on_dashed)
+	_dasher = null
 
 
 ## The stored gun returns to the blade's slot. A gun the other slot holds by now is not doubled
@@ -137,34 +149,48 @@ func in_hand() -> bool:
 	return blade != null and is_instance_valid(game.player) and game.loadout().current() == blade
 
 
-## Seconds between two cuts now: the blade's own cooldown (the card's fire-rate boosts are in it),
-## faster by Tuning.card_katana_rank_speed a rank.
+## Seconds the edge recovers after a slash: the blade's own cooldown (the card's fire-rate boosts
+## are in it), shorter by Tuning.card_katana_rank_speed a rank.
 func swing_s() -> float:
 	if blade == null:
 		return 1.0
 	return float(blade.value(&"cooldown")) / (1.0 + Tuning.card_katana_rank_speed * maxi(0, blade.rank - 1))
 
 
-## One cut's damage (`n`: the string's step): the blade's, the finisher's factor, Quick-draw's boost.
-func cut_damage(n: int) -> float:
+## A slash's damage: the blade's, times Quick-draw's boost.
+func cut_damage() -> float:
 	if blade == null:
 		return 0.0
-	var d := float(blade.value(&"damage")) * (Tuning.card_katana_finisher if n >= 2 else 1.0)
+	var d := float(blade.value(&"damage"))
 	var qd := game.card.module("quick_draw")
 	if qd != null and bool(qd.call(&"boosting")):
 		d *= float(qd.call(&"mult"))
 	return d
 
 
-## The swing: called by CardGame every physics tick of play and of the armory (jammed or not).
-func blade_tick(delta: float) -> void:
+## 0..1: how far the edge has recovered (1: a slash is ready).
+func edge() -> float:
+	if blade == null:
+		return 0.0
+	return clampf(1.0 - blade.ready_in / maxf(0.01, swing_s()), 0.0, 1.0)
+
+
+## This module acts (slotted and not jammed): a jammed Katana is the plain slash.
+func _live() -> bool:
+	return game.card != null and game.card.module(id) == self
+
+
+## The slash: called by CardGame every physics tick of play and of the armory (jammed or not).
+func blade_tick(_delta: float) -> void:
 	if blade == null or not is_instance_valid(game.player):
 		return
-	if _string_left > 0.0:
-		_string_left = maxf(0.0, _string_left - delta)
-		if _string_left <= 0.0:
-			step = 0
-			shown = 0
+	if _lunging:
+		# The lunge ended: the player stops there (the mover leaves a dash at walking speed).
+		var mv := Component.find(game.player, Mover) as Mover
+		if mv == null or not mv.is_dashing():
+			_lunging = false
+			if game.player is CharacterBody2D:
+				(game.player as CharacterBody2D).velocity = Vector2.ZERO
 	if not in_hand() or blade.ready_in > 0.0:
 		return
 	var body := game.player
@@ -175,59 +201,92 @@ func blade_tick(delta: float) -> void:
 	var want := held or (input != null and input.fire and not bool(body.get(&"fire_locked")))
 	var auto := game.card.module("auto_fire")
 	if auto != null:
-		# Auto-fire swings at its target when it is in reach.
+		# Auto-fire slashes at its target when the lunge and the reach get there.
 		want = false
 		var t: Variant = auto.get(&"target")
-		if t is Node2D and is_instance_valid(t) and (t as Node2D).global_position.distance_to(body.global_position) <= Tuning.card_katana_reach + 14.0:
+		if t is Node2D and is_instance_valid(t) and (t as Node2D).global_position.distance_to(body.global_position) <= Tuning.card_katana_reach + Tuning.card_katana_lunge:
 			want = true
 			aim = ((t as Node2D).global_position - body.global_position).normalized()
 	if want and aim != Vector2.ZERO:
 		swing(aim.normalized())
 
 
-## One cut of the string toward `dir`. Returns the enemies it cut.
+## `seconds` as a whole number of physics ticks (a forced move lasts whole ticks: its length is exact).
+func _whole_ticks(seconds: float) -> float:
+	var tps := 60.0
+	return maxf(1.0, ceilf(seconds * tps - 0.001)) / tps
+
+
+## How far the slash's lunge goes from `from` along `dir`: Tuning.card_katana_lunge, less when an
+## enemy stands ahead in the cone (the player stops card_katana_lunge_gap short of the nearest: the
+## blade reaches it, its body does not touch). 0 while a dash or a pull moves the player.
+func lunge_len(from: Vector2, dir: Vector2) -> float:
+	var mover := Component.find(game.player, Mover) as Mover
+	if mover == null or mover.is_dashing():
+		return 0.0
+	var far := Tuning.card_katana_lunge
+	var half := deg_to_rad(Tuning.card_katana_arc_deg) / 2.0
+	for foe in _foes():
+		var to := foe.global_position - from
+		if to.length() > Tuning.card_katana_reach + Tuning.card_katana_lunge or absf(dir.angle_to(to)) > half:
+			continue
+		far = minf(far, maxf(0.0, to.dot(dir) - Tuning.card_katana_lunge_gap))
+	return far
+
+
+## One slash toward `dir`: the lunge, then every enemy in the cone within the reach of it is cut.
+## Returns the enemies it cut.
 func swing(dir: Vector2) -> int:
 	if blade == null or not is_instance_valid(game.player):
 		return 0
-	var n := step
-	var wide := n >= 2
-	var dmg := cut_damage(n)
-	var from: Vector2 = game.player.global_position
-	var arc := deg_to_rad(Tuning.card_katana_arc_deg_3 if wide else Tuning.card_katana_arc_deg)
+	var body := game.player
+	var dmg := cut_damage()
+	var from: Vector2 = body.global_position
+	var far := lunge_len(from, dir)
+	var reach := Tuning.card_katana_reach + far
+	var arc := deg_to_rad(Tuning.card_katana_arc_deg)
+	if far >= 4.0:
+		# The lunge: a short forced move (the body's own slide stops it at a wall). Not the dash:
+		# no invulnerability, no cooldown, no `dashed`.
+		var mover := Component.find(body, Mover) as Mover
+		var t := _whole_ticks(Tuning.card_katana_lunge_s)
+		mover.dash(dir * far / t, t - _HALF_TICK)
+		_lunging = true
+		lunges += 1
 	var hit := 0
+	var killed := false
 	for foe in _foes():
 		var to := foe.global_position - from
 		var d := to.length()
-		if d > Tuning.card_katana_reach + 14.0:
+		if d > reach + 14.0:
 			continue
 		if d > Tuning.TILE * 0.5 and absf(dir.angle_to(to)) > arc / 2.0:
 			continue
-		if EnemyCommon.ray_hits_world(game.player, from, foe.global_position):
+		if EnemyCommon.ray_hits_world(body, from, foe.global_position):
 			continue
 		game.cut_fx(foe.global_position)   # M108.1: a cut shows on what it hit, as a shot's spark does
-		game.cut_mark_fx(foe, dir, n == 1)   # M108.2: the enemy jolts, a cut mark crosses it
-		_cut(foe, dmg, from, dir * Tuning.card_katana_knockback * (1.6 if wide else 1.0), false)
+		game.cut_mark_fx(foe, dir, dir.x < 0.0)   # M108.2: the enemy jolts, a cut mark crosses it
+		if _cut(foe, dmg, from, dir * Tuning.card_katana_knockback, false):
+			killed = true
 		hit += 1
-	if hit > 0 and wide:
-		game.blade_stop()   # M108.1: the finisher lands with the blade's tiny hit-stop
+	if killed:
+		game.blade_stop()   # a slash that kills lands with the blade's tiny hit-stop
 	_break_crates(func(at: Vector2) -> bool:
 		var to := at - from
-		return to.length() <= Tuning.card_katana_reach + 14.0 and (to.length() <= Tuning.TILE * 0.5 or absf(dir.angle_to(to)) <= arc / 2.0))
+		return to.length() <= reach + 14.0 and (to.length() <= Tuning.TILE * 0.5 or absf(dir.angle_to(to)) <= arc / 2.0))
 	cuts += hit
 	swings += 1
 	last_dir = dir
-	blade.ready_in = swing_s() + (Tuning.card_katana_recover if wide else 0.0)
-	step = (n + 1) % 3
-	shown = n + 1
-	_string_left = blade.ready_in + Tuning.card_katana_string_s
+	blade.ready_in = swing_s()
 	_swing_until = RunState.real_time() + 0.25
 	if evolved():
-		var gone := cut_shots_in_cone(from, dir, arc)
+		var gone := cut_shots_in_cone(from, dir, arc, reach)
 		if gone > 0:
 			evo_sign()
-	if game.card.module(id) == self and state >= OVERCLOCKED:
+	var hot := _live() and state >= OVERCLOCKED
+	if hot:
 		wave(dir, dmg * Tuning.card_katana_wave_mult)
-	game.slash_fx(from, dir, wide, n == 1, game.card.module(id) == self and state >= OVERCLOCKED)
+	game.slash_fx(from + dir * far, dir, dir.x < 0.0, hot)
 	return hit
 
 
@@ -308,14 +367,14 @@ func wave(dir: Vector2, dmg: float) -> Node:
 
 
 ## Evolved: the enemy shots in the swing's cone are cut. Returns how many.
-func cut_shots_in_cone(from: Vector2, dir: Vector2, arc: float) -> int:
+func cut_shots_in_cone(from: Vector2, dir: Vector2, arc: float, reach := Tuning.card_katana_reach) -> int:
 	var n := 0
 	for p in game.get_tree().get_nodes_in_group(&"enemy_projectile"):
 		var shot := p as Node2D
 		if shot == null or shot.is_queued_for_deletion() or not shot.has_method(&"despawn"):
 			continue
 		var to := shot.global_position - from
-		if to.length() > Tuning.card_katana_reach + 8.0 or absf(dir.angle_to(to)) > arc / 2.0:
+		if to.length() > reach + 8.0 or absf(dir.angle_to(to)) > arc / 2.0:
 			continue
 		game.cut_fx(shot.global_position)
 		shot.call(&"despawn")
@@ -338,34 +397,79 @@ func _cut_shots_near(at: Vector2, reach: float) -> int:
 	return n
 
 
-func _tele_count() -> int:
-	var t := game.card.module("teleport")
-	return int(t.get(&"used")) if t != null else 0
+# --- 1.0: the long dash ---------------------------------------------------------------------------
+
+## The classic dash just began (Dasher.dashed): at 1.0 it goes on Tuning.card_katana_dash_far times
+## as long at the same speed (so as far), nothing hurts for as long, and it cools
+## card_katana_dash_cool times as long. Not while a Move module owns the dash key.
+func _on_dashed() -> void:
+	if blade == null or not _live() or state < ONE or game.card.dash_owner() != null or not is_instance_valid(game.player):
+		return
+	var body := game.player
+	var mover := Component.find(body, Mover) as Mover
+	if mover == null or not mover.is_dashing():
+		return
+	var vel: Vector2 = mover.get(&"_dash_velocity")
+	var t := Tuning.dash_time * Tuning.card_katana_dash_far
+	mover.dash(vel, t)
+	var health := Component.find(body, Health) as Health
+	if health != null and not RunState.rules.turn_based:
+		health.grant_invulnerability(t)
+	_dasher.set(&"_cooldown_left", Tuning.dash_cooldown * Tuning.card_katana_dash_cool)
+	long_dashes += 1
+
+
+## The dash's cooldown now, for the ring under the player (CardGame reads it): the classic one, or
+## the long dash's.
+func dash_cooldown() -> float:
+	var long := blade != null and _live() and state >= ONE and game.card.dash_owner() == null
+	return Tuning.dash_cooldown * (Tuning.card_katana_dash_cool if long else 1.0)
+
+
+## A kill (GameCard.each): at 1.0 one by the blade (its cut, its wave) brings the dash back.
+func on_kill(_enemy: Node, info: DamageInfo) -> void:
+	if info == null or blade == null:
+		return
+	var src := String(info.source_patch)
+	if src == "weapon:%s" % blade.id():
+		kills += 1   # the wave's (a cut counts its own in _cut)
+	elif src != "card:katana":
+		return
+	if state >= ONE:
+		refresh_dash()
+
+
+## The dash (or what owns its key: the blink, the hook) is ready again.
+func refresh_dash() -> void:
+	if not is_instance_valid(game.player):
+		return
+	dash_refreshes += 1
+	_fresh_until = RunState.real_time() + 0.4
+	var dasher := Component.find(game.player, Dasher) as Dasher
+	var was_cooling := dasher != null and not dasher.is_ready()
+	if dasher != null:
+		dasher.set(&"_cooldown_left", 0.0)
+	var tele := game.card.module("teleport")
+	if tele != null:
+		tele.set(&"cooldown", 0.0)
+		tele.set(&"charges", int(tele.call(&"max_charges")))
+	var hook := game.card.module("grapple")
+	if hook != null:
+		hook.set(&"cooldown", 0.0)
+	var kit := game.player.get_node_or_null(^"Kit") as KitActor
+	if kit != null and was_cooling:
+		kit.flash_ring(tag)   # the ring under the feet opens once: the dash is back
 
 
 func tick(delta: float) -> void:
 	_tick_shoves(delta)
 	if blade == null or not is_instance_valid(game.player):
 		return
-	var body := game.player
-	# 1.0: the lethal dash, and Teleport's blink.
-	var mover := Component.find(body, Mover) as Mover
-	var dashing := mover != null and mover.is_dashing()
-	var at: Vector2 = body.global_position
-	if state >= ONE:
-		if dashing:
-			if not _was_dashing:
-				_dash_hit = {}
-				_dash_prev = at
-			dash_cut(_dash_prev, at)
-			_dash_prev = at
-		var used := _tele_count()
-		if used > _tele_used:
-			var t := game.card.module("teleport")
-			_dash_hit = {}
-			dash_cut(t.get(&"last_from"), t.get(&"last_to"))
-		_tele_used = used
-	_was_dashing = dashing
+	# ONE CUT: the dash to the attacker's back ends, the strike lands.
+	if _strike_left > 0.0:
+		_strike_left -= delta
+		if _strike_left <= 0.0:
+			_land_strike()
 	# Evolved: a wave cuts the enemy shots it meets.
 	if not _waves.is_empty():
 		var live: Array[Node] = []
@@ -377,38 +481,16 @@ func tick(delta: float) -> void:
 		_waves = live
 
 
-## The lethal dash from `a` to `b` (world px): every enemy near the path it has not cut yet takes
-## the blade's damage times Tuning.card_katana_dash_mult. Returns the enemies cut.
-func dash_cut(a: Vector2, b: Vector2) -> int:
-	if blade == null:
-		return 0
-	var n := 0
-	var killed := false
-	var dmg := float(blade.value(&"damage")) * Tuning.card_katana_dash_mult
-	for foe in _foes():
-		if _dash_hit.has(foe):
-			continue
-		var p := foe.global_position
-		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) > Tuning.card_katana_dash_half:
-			continue
-		_dash_hit[foe] = true
-		n += 1
-		game.cut_fx(p)
-		if _cut(foe, dmg, a, Vector2.ZERO, true):
-			killed = true
-	_break_crates(func(at: Vector2) -> bool:
-		return at.distance_to(Geometry2D.get_closest_point_to_segment(at, a, b)) <= Tuning.card_katana_dash_half)
-	dash_cuts += n
-	if killed:
-		game.blade_stop()
-	return n
+# --- ONE CUT --------------------------------------------------------------------------------------
 
-
-## ONE CUT (Parry calls it on a parry): the player lands behind `foe` and the blade strikes it
-## (Tuning.card_onecut_mult, a critical). Never a teleport onto a boss: the strike lands only when
-## the boss is within Tuning.card_onecut_boss_reach. Overclocked: the wave too. False: no strike.
+## ONE CUT (Parry calls it on a parry; M108.3, owner 2026-12-10: "instead of teleporting behind,
+## you activate your dash automatically to enemy's back"): the player dashes through `foe` to its
+## back (Tuning.card_onecut_dash_s, nothing hurts meanwhile, the dash's cooldown untouched), then
+## the blade strikes it (Tuning.card_onecut_mult, a critical). Never a dash through a boss: the
+## strike lands at once, and only when the boss is within Tuning.card_onecut_boss_reach.
+## Overclocked: the wave too. False: no strike (a wall between, no room behind).
 func shadow_strike(foe: Node2D) -> bool:
-	if blade == null or not is_instance_valid(game.player) or not EnemyCommon.targetable(foe):
+	if blade == null or not is_instance_valid(game.player) or not EnemyCommon.targetable(foe) or _strike_left > 0.0:
 		return false
 	var body := game.player
 	var from: Vector2 = body.global_position
@@ -417,27 +499,51 @@ func shadow_strike(foe: Node2D) -> bool:
 	if foe.get(&"card_boss") == true:
 		if to.length() > Tuning.card_onecut_boss_reach:
 			return false
-	else:
-		var land := _behind(foe, dir)
-		var mover := Component.find(body, Mover) as Mover
-		if mover != null and mover.is_dashing():
-			mover.stop()
-		body.global_position = land
-		var health := Component.find(body, Health) as Health
-		if health != null:
-			health.grant_invulnerability(Tuning.card_onecut_iframes)
-		game.strike_fx(from, land)
-		dir = (foe.global_position - land).normalized() if foe.global_position != land else -dir
+		_strike = foe
+		_land_strike()
+		return true
+	if EnemyCommon.ray_hits_world(body, from, foe.global_position):
+		return false
+	var land := _behind(foe, dir)
+	if land.distance_to(from) < 4.0:
+		return false
+	var mover := Component.find(body, Mover) as Mover
+	if mover == null:
+		return false
+	var t := _whole_ticks(Tuning.card_onecut_dash_s)
+	_lunging = false
+	mover.stop()
+	mover.dash((land - from) / t, t - _HALF_TICK)
+	var health := Component.find(body, Health) as Health
+	if health != null:
+		health.grant_invulnerability(t + Tuning.card_onecut_iframes)
+	game.strike_fx(from, land)
+	_strike = foe
+	_strike_left = t
+	strike_dashes += 1
+	return true
+
+
+## The strike itself, where the player stands now (behind the attacker after the dash).
+func _land_strike() -> void:
+	_strike_left = 0.0
+	var foe := _strike
+	_strike = null
+	if blade == null or not is_instance_valid(game.player) or not is_instance_valid(foe) or not EnemyCommon.targetable(foe):
+		return
+	var at: Vector2 = game.player.global_position
+	var dir := (foe.global_position - at).normalized() if foe.global_position != at else -last_dir
 	strikes += 1
 	var dmg := float(blade.value(&"damage")) * Tuning.card_onecut_mult
-	_cut(foe, dmg, body.global_position, dir * Tuning.card_katana_knockback, true)
+	_cut(foe, dmg, at, dir * Tuning.card_katana_knockback, true)
 	game.cut_fx(foe.global_position, true)
-	if state >= OVERCLOCKED:
+	var hot := _live() and state >= OVERCLOCKED
+	if hot:
 		wave(dir, dmg * Tuning.card_katana_wave_mult)
 	last_dir = dir
 	_swing_until = RunState.real_time() + 0.25
+	game.slash_fx(at, dir, dir.x < 0.0, hot)
 	game.blade_stop()
-	return true
 
 
 ## Where the player stands behind `foe` (seen along `dir`): Tuning.card_onecut_behind past it, nearer
@@ -477,6 +583,6 @@ func _dash_ready() -> float:
 
 
 func widget_state() -> Dictionary:
-	# The string's cells: the cuts made of the string running now (0: at rest).
-	return {"step": shown, "swing": RunState.real_time() < _swing_until,
-		"dash": _dash_ready(), "held": in_hand(), "rank": blade.rank if blade != null else 1}
+	# The edge: 0..1 recovered (1: a slash is ready); the dash's lamp; `fresh`: a kill just brought it back.
+	return {"edge": edge(), "swing": RunState.real_time() < _swing_until, "dash": _dash_ready(),
+		"fresh": RunState.real_time() < _fresh_until, "held": in_hand(), "rank": blade.rank if blade != null else 1}

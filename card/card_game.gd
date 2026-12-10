@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M108.2"
+const BUILD := "M108.3"
 const ART_MIN := Vector2i(534, 300)
 const ART_MAX := Vector2i(640, 360)
 const TOWER_W := 102
@@ -163,7 +163,7 @@ var slow_veil: SlowVeil
 ## world nearly stops for `Tuning.card_hurt_stop_frames` drawn frames after a hit (counted in
 ## frames, not msec, so a fixed-fps run replays; never under reduce_flashing).
 const HURT_STOP := &"card_hurt"
-const BLADE_STOP := &"card_blade"      ## M108: the hit-stop of a parry, a shadow strike, a lethal-dash kill
+const BLADE_STOP := &"card_blade"      ## M108: the hit-stop of a parry, ONE CUT's strike, a slash that kills
 const STATUS_Y := 1                    ## M94.2: art px from the frame's top edge to the status bar (owner: 1-2; M92.2: 3)
 const STATUS_X := TOWER_W + 5          ## M94.2 / M94.4: the bar's left on the frame: its tongue of fingers (HudLinks.PLUG.x) sits in the slot on the rack's border
 const COMBO_BANNER_Y := 34             ## art px from the room's top to the combo banner (under the rule banner)
@@ -972,6 +972,8 @@ func _process(delta: float) -> void:
 		var cl := crown_left()
 		kit.gold = cl > 0.0 and (cl > 0.5 or SaveGame.reduce_flashing() or int(cl * 10.0) % 2 == 0)
 		kit.rush = overdrive() > 0.0   # M108: Parry's Overdrive leaves the dash's trail
+		var blade_mod := card.at(card.find("katana"))
+		kit.dash_cool = float(blade_mod.call(&"dash_cooldown")) if blade_mod != null else Tuning.dash_cooldown   # M108.3: the long dash cools longer
 		if owner != null and owner.id == "slow_motion":
 			kit.ring = &"cells"
 			kit.ring_v = float(owner.get(&"meter"))
@@ -1095,7 +1097,7 @@ func map_covered() -> bool:
 
 
 ## M92: the hit-stop's frames run out, then time is given back.
-## M108: the blade's hit-stop (a parry, a shadow strike, a lethal-dash kill): a few drawn frames
+## M108: the blade's hit-stop (a parry, ONE CUT's strike, a slash that kills): a few drawn frames
 ## of slowed time through the RunState factor. Never under reduce_flashing.
 func blade_stop() -> void:
 	if SaveGame.reduce_flashing() or Tuning.card_blade_stop_frames <= 0 or ended != &"":
@@ -3852,13 +3854,14 @@ func overdrive() -> float:
 	return Tuning.card_parry_overdrive if p != null and bool(p.call(&"overdrive")) else 0.0
 
 
-## M108: a cut of the Katana at `at` toward `dir`: a crescent (the finisher's is `wide`; `flip`
-## mirrors the second cut; `hot`: overclocked). Under reduce_flashing its white frame is skipped.
-func slash_fx(at: Vector2, dir: Vector2, wide: bool, flip: bool, hot: bool) -> void:
+## M108: the Katana's slash at `at` toward `dir`: a crescent (`flip` mirrors it: the draw-cut
+## rises from the hip the player carries the blade on; `hot`: overclocked). Under reduce_flashing
+## its white frame is skipped.
+func slash_fx(at: Vector2, dir: Vector2, flip: bool, hot: bool) -> void:
 	if not is_instance_valid(world):
 		return
 	var r := roundi(Tuning.card_katana_reach / KitFx.PX)
-	var span := roundi(Tuning.card_katana_arc_deg_3 if wide else Tuning.card_katana_arc_deg)
+	var span := roundi(Tuning.card_katana_arc_deg)
 	var fx := KitFx.new()
 	for f in range(1 if SaveGame.reduce_flashing() else 0, 4):
 		fx.frames.append(KitArt.tex_of("slash|%d|%d|%d|%d" % [r, span, f, int(hot)], func() -> KitBuf: return KitMods3.slash(r, span, f, hot)))
@@ -3871,7 +3874,7 @@ func slash_fx(at: Vector2, dir: Vector2, wide: bool, flip: bool, hot: bool) -> v
 	var held := player.get_node_or_null(^"Kit") as KitActor if is_instance_valid(player) else null
 	if held != null:
 		held.swing(dir, float(span), flip)   # M108.1: the blade itself sweeps the cone
-	sound.play(&"blade_swing", 0.06, 1.15 if wide else 1.0)
+	sound.play(&"blade_swing", 0.06, 1.0)
 
 
 ## M108.2 (owner: "enemy feedback should be improved on hit ... hit animation"): the blade cut
@@ -3934,7 +3937,7 @@ func parry_hit_fx(at: Vector2) -> void:
 	KitFx.play(world, "fx_glint", at + Vector2(0, -14), 14.0)
 
 
-## M108 ONE CUT: the player went from `from` to `to` in one step: the cut's line between them.
+## M108 ONE CUT: the player dashes from `from` to `to` (through the attacker): the cut's line between them.
 func strike_fx(from: Vector2, to: Vector2) -> void:
 	sound.play(&"blade_strike", 0.0)
 	if SaveGame.reduce_flashing() or not is_instance_valid(world) or from.distance_to(to) < 8.0:

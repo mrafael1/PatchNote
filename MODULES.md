@@ -58,7 +58,7 @@ Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the en
 | **Level-up** (enemies drop gems; each level ranks a gun up, the only source of ranks) | ranks a random held gun, cap rank 3; then up to +1 max heart | ranks the gun in hand, cap rank 5; then up to +2 max hearts | cap rank 6 (rank 6 unlocks the gun's new mechanic); then up to +3 max hearts | every level also gives +1 max heart, no cap |
 | **Evolve** (transforms what it touches; its screen shows what the state evolves: the dash, the gun, the module) | the dash (or the dash module) recovers in 60% of its time | also the gun in hand evolves (family bonus, x1.2 damage) | also the holstered gun, and the overclocked chip right below it evolves; M99.1: a chip below that is not overclocked works one state up while it stays there | (Evolve evolves itself at OC) |
 | **Fusion** (G fuses the two held guns into a legendary; slot 2 empties; M99: it keeps the higher rank and both parents' rank-6 mechanics at every state) | two guns fuse into one | a third gun can merge into the legendary (its rank-6 mechanic, the higher rank) | a fourth gun can merge | one more merge (5 guns) |
-| **Katana** (M108. A blade takes the weapon slot in hand: that gun is stored and an eject gives it back. No magazine; fire swings a 3-cut string toward the cursor, 3 / 3 / 5 damage, reach 1.75 tiles, the third wide. Ranks like a gun: damage, +6% swing speed a rank. Fusion and the Shop's SELL refuse it; a gun from the floor never takes its slot; Auto-fire swings at a target in reach; Quick-draw's boost multiplies a cut) | the string; it cuts no shot | LETHAL DASH: the dash (and Teleport's blink) slashes every enemy on its path once, 4 damage | SWORD WAVE: each swing throws a crescent toward the cursor, half the swing's damage, 6 tiles, through enemies; the slot's bullet mods ride it | swings and waves cut enemy shots |
+| **Katana** (M108, reworked M108.3. A blade takes the weapon slot in hand: that gun is stored and an eject gives it back. No magazine; fire is one strong slash toward the cursor: a 1.25-tile lunge (a wall stops it, it stops short of an enemy ahead, no invulnerability), then 6 damage across 150 degrees within 2.2 tiles, then 0.5 s while the edge recovers (the card's tray and the widget show it). The blade is carried at the hip and drawn through the cut. Ranks like a gun: damage, +6% faster recovery a rank. Fusion and the Shop's SELL refuse it; a gun from the floor never takes its slot; Auto-fire slashes at a target within the lunge and the reach; Quick-draw's boost multiplies a cut) | the slash; it cuts no shot | LONG DASH: the classic dash goes 1.6 x as far and cools 1.5 x as long; a kill by the blade brings the dash back at once (Teleport's and the Grapple's cooldown too); the dash cuts nothing | SWORD WAVE: each slash throws a crescent toward the cursor, half the slash's damage, 6 tiles, through enemies; the slot's bullet mods ride it | slashes and waves cut enemy shots |
 
 ## Map
 
@@ -78,8 +78,9 @@ Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the en
 Some pairs interact anywhere on the card (for example Grapple + Auto-fire: the hook throws
 itself every 3 s; Time-reload + Infinite ammo: free hot rounds every 3 s). Two runs work only
 when touching: **STEP MODE** (Level-up, Slow motion, Anticipation in a row) and **HOUSE EDGE**
-(those three plus Gold). **ONE CUT** (M108: Katana + Parry, anywhere): a parry puts you behind the
-attacker and the blade strikes it, x3 its damage (never a teleport onto a boss: the strike lands
+(those three plus Gold). **ONE CUT** (M108: Katana + Parry, anywhere): a parry sends you dashing
+through the attacker to its back (M108.3: a real dash, 0.12 s, nothing hurts, your dash's cooldown
+untouched), then the blade strikes it, x3 its damage (never a dash through a boss: the strike lands
 only within 3 tiles of it); Katana overclocked adds the sword wave, Parry overclocked the
 Overdrive. Touching pairs also **snap** for a small boost:
 

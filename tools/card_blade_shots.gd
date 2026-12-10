@@ -5,8 +5,8 @@ extends SceneTree
 ##   godot --path . -s tools/card_blade_shots.gd -- [out_dir] [--seed=N] [--size=WxH]
 ##
 ## Never opens the save (the run scene does not). The tower with each module in each state (the
-## whole frame, and the tower alone at twice the size), a cut, the finisher, the lethal dash, the
-## sword wave, the Parry's arc, a shot sent back, the Overdrive's trail, ONE CUT.
+## whole frame, and the tower alone at twice the size), the blade at the hip (facing right, left),
+## the slash and its lunge, a kill that refreshes the dash, the long dash, the sword wave, the Parry's arc, a shot sent back, the Overdrive's trail, ONE CUT.
 ## A hard timer quits the tool whatever happens.
 
 const HARD_QUIT := 170.0
@@ -110,7 +110,7 @@ func _run() -> void:
 	for i in 6:
 		await process_frame
 
-	# 1. The tower: Katana and Parry in each state, at rest; then mid-string and mid-stance.
+	# 1. The tower: Katana and Parry in each state, at rest; then the edge recovering and mid-stance.
 	for s in 3:
 		await _boot()
 		_game.card.slot_in("katana", 0, s)
@@ -122,45 +122,63 @@ func _run() -> void:
 		var p: RefCounted = _game.card.module("parry")
 		await _aim(Vector2(200, 0))
 		k.call(&"swing", Vector2.RIGHT)
-		_game.loadout().current().ready_in = 0.0
-		k.call(&"swing", Vector2.RIGHT)
+		await _wait(8)   # the edge a third recovered
 		await _enemy_shot(Vector2(40, -10), Vector2(-20, 0), _me() + Vector2(600, 0))
 		p.set(&"pressed", true)
 		await _wait(4)
 		await _shot("1_tower_%s_live" % STATES[s], true)
 
-	# 2. A cut, then the wide finisher, on two enemies.
+	# 2. The blade at the hip (facing right, then left), the slash with its lunge, the way back.
 	await _boot()
 	_game.card.slot_in("katana", 0, 0)
 	await _settle()
 	var k2: RefCounted = _game.card.module("katana")
-	await _foe("beetle", Vector2(62, -8))
-	await _foe("trojan", Vector2(40, 58))
+	await _aim(Vector2(200, 0))
+	await _wait(20)
+	await _shot("2_rest_right")
+	await _aim(Vector2(-200, -40))
+	await _wait(20)
+	await _shot("2_rest_left")
+	await _foe("beetle", Vector2(120, -30))
+	await _foe("trojan", Vector2(110, 58))
 	await _aim(Vector2(200, 0))
 	k2.call(&"swing", Vector2.RIGHT)
-	await _wait(5)   # M108.1: mid-sweep, so the blade in hand shows turned
-	await _shot("2_cut")
-	await _wait(10)
+	await _wait(3)   # mid-lunge, the blade across the front
+	await _shot("2_slash_mid")
+	await _wait(3)
+	await _shot("2_slash_end")
+	await _wait(12)
+	await _shot("2_slash_back")
+	await _aim(Vector2(-200, 0))
+	await _foe("trojan", Vector2(-110, 0))
 	_game.loadout().current().ready_in = 0.0
-	k2.call(&"swing", Vector2.RIGHT)
-	await _wait(10)
-	_game.loadout().current().ready_in = 0.0
-	k2.call(&"swing", Vector2.RIGHT)
-	await _wait(5)
-	await _shot("2_finisher")
+	k2.call(&"swing", Vector2.LEFT)
+	await _wait(4)
+	await _shot("2_slash_left")
 
-	# 3. The lethal dash (1.0) through a line of enemies.
+	# 3. 1.0: a kill by the blade brings the dash back (the ring under the player, the widget's
+	# lamp), then the long dash.
 	await _boot()
 	_game.card.slot_in("katana", 0, 1)
 	await _settle()
+	var k3: RefCounted = _game.card.module("katana")
+	var dasher3: Node = load("res://core/component.gd").find(_game.player, load("res://components/dasher.gd"))
+	await _foe("beetle", Vector2(90, 0))
+	await _aim(Vector2(300, 0))
+	dasher3.set(&"_cooldown_left", 1.0)
+	await _wait(4)
+	await _shot("3_dash_cooling", true)
+	k3.call(&"swing", Vector2.RIGHT)
+	await _wait(6)
+	await _shot("3_kill_refresh", true)
+	await _wait(30)
 	for i in 3:
 		await _foe("trojan", Vector2(60 + i * 44, 0))
-	await _aim(Vector2(300, 0))
-	load("res://core/component.gd").find(_game.player, load("res://components/dasher.gd")).call(&"try_dash", Vector2.RIGHT)
-	await _wait(7)
-	await _shot("3_lethal_dash")
-	await _wait(14)
-	await _shot("3_lethal_dash_after")
+	dasher3.call(&"try_dash", Vector2.RIGHT)
+	await _wait(9)
+	await _shot("3_long_dash")
+	await _wait(20)
+	await _shot("3_long_dash_after", true)
 
 	# 4. The sword wave (overclocked).
 	await _boot()
@@ -212,7 +230,7 @@ func _run() -> void:
 	await _shot("6_overdrive", true)
 	Input.action_release(&"move_right")
 
-	# 7. ONE CUT: the parry puts the player behind the attacker and strikes it.
+	# 7. ONE CUT: the parry sends the player dashing through the attacker to its back, then the strike.
 	await _boot()
 	_game.card.slot_in("katana", 0, 2)
 	_game.card.slot_in("parry", 1, 2)
@@ -223,9 +241,11 @@ func _run() -> void:
 	await _shot("7_one_cut_before")
 	await _enemy_shot(Vector2(40, -6), Vector2(-90, 14), foe7.global_position)
 	p7.set(&"pressed", true)
-	await _wait(3)
-	await _shot("7_one_cut")
-	await _wait(8)
+	await _wait(4)
+	await _shot("7_one_cut_dash")
+	await _wait(5)
+	await _shot("7_one_cut_strike")
+	await _wait(10)
 	await _shot("7_one_cut_after", true)
 
 	# 8. The install plates (the hint over the room) of both.

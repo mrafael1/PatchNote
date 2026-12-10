@@ -5,6 +5,7 @@ extends GutTest
 ## The card run opens neither the save nor the telemetry log; the log is redirected anyway.
 
 const TEST_LOG := "user://m108_check/runs.jsonl"
+const TOUGH := 40.0
 const DT := 1.0 / 60.0
 
 
@@ -94,6 +95,27 @@ func _foe(off: Vector2) -> Node2D:
 	return foe
 
 
+## `foe` is left with 1 HP (a hit nobody owns).
+func _weaken(foe: Node) -> void:
+	var h := Component.find(foe, Health) as Health
+	h.take(DamageInfo.make(h.hp() - 1.0, &"projectile", &"player", _me(), &"test"))
+
+
+## Pixels from the player to the first wall along `dir` (600 at most).
+func _free(dir: Vector2) -> float:
+	var d := 8.0
+	while d < 600.0 and not EnemyCommon.ray_hits_world(game.player, _me(), _me() + dir * d):
+		d += 8.0
+	return d
+
+
+## `foe` gets 40 HP (ONE CUT's strike is 18: it must live through it).
+func _tough(foe: Node) -> void:
+	var h := Component.find(foe, Health) as Health
+	h.min_max_hp = TOUGH
+	h.hp_ratio = 1.0
+
+
 func _hp(foe: Node) -> float:
 	return (Component.find(foe, Health) as Health).hp()
 
@@ -163,7 +185,7 @@ func test_katana_takes_the_slot_in_hand_and_an_eject_gives_the_gun_back() -> voi
 	assert_true(CardGuns.is_blade(lo.current()), "the blade is in hand")
 	assert_eq(lo.slots.size(), 1)
 	assert_eq(m.get(&"stored"), gun, "the gun is stored in the module")
-	assert_eq(game.tower.card(0)["blade"], 0, "the blade's card shows the string, at rest")
+	assert_eq(game.tower.card(0)["blade"], 8, "the blade's card shows the edge, ready")
 	assert_eq(game.tower.card(0)["max_rounds"], 0, "no magazine")
 	lo.upgrade(&"katana")
 	lo.upgrade(&"katana")
@@ -188,53 +210,93 @@ func test_the_blade_never_fires_and_has_no_magazine() -> void:
 	assert_eq(_player_shots().size(), 0)
 
 
-func test_the_string_two_cuts_then_a_wide_finisher() -> void:
+## M108.3 (owner 2026-12-10: "a strong slash", not a string to spam): one wide slash, the same every
+## time. Fails on M108.2 (a 110 degree cut for 3, a string with a finisher).
+func test_one_strong_slash_cuts_a_wide_cone() -> void:
 	await _boot()
 	var m := _slot("katana", 0)
 	var front := await _foe(Vector2(60, 0))
-	var side := await _foe(Vector2(60, 0).rotated(deg_to_rad(-70.0)))   # 70 degrees off: outside a cut's cone, inside the finisher's
+	var side := await _foe(Vector2(60, 0).rotated(deg_to_rad(-65.0)))   # inside the 150 degree cone
 	var back := await _foe(Vector2(-60, 0))
-	var far := await _foe(Vector2(Tuning.card_katana_reach + 60.0, 0))
+	var far := await _foe(Vector2(Tuning.card_katana_reach + Tuning.card_katana_lunge + 80.0, 0))
 	var base := float(game.loadout().current().value(&"damage"))
-	assert_eq(m.call(&"swing", Vector2.RIGHT), 1)
+	assert_almost_eq(base, 6.0, 0.01, "the strong slash's damage at rank 1")
+	assert_eq(m.call(&"swing", Vector2.RIGHT), 2, "the front and the side, in one slash")
 	assert_almost_eq(_hp(front), Tuning.tank_hp - base, 0.01)
-	assert_eq(int(m.get(&"shown")), 1)
-	assert_eq(game.tower.card(0)["blade"], 1, "the card's tray lights the first cut")
-	m.call(&"swing", Vector2.RIGHT)
-	assert_almost_eq(_hp(front), Tuning.tank_hp - base * 2.0, 0.01)
-	assert_almost_eq(_hp(side), Tuning.tank_hp, 0.01, "the cuts miss what stands at 70 degrees")
-	assert_eq(m.call(&"swing", Vector2.RIGHT), 2, "the finisher is wide")
-	assert_almost_eq(_hp(front), Tuning.tank_hp - base * (2.0 + Tuning.card_katana_finisher), 0.01)
-	assert_almost_eq(_hp(side), Tuning.tank_hp - base * Tuning.card_katana_finisher, 0.01)
+	assert_almost_eq(_hp(side), Tuning.tank_hp - base, 0.01)
 	assert_almost_eq(_hp(back), Tuning.tank_hp, 0.01, "never behind")
-	assert_almost_eq(_hp(far), Tuning.tank_hp, 0.01, "never past its reach")
-	assert_eq(int(m.get(&"step")), 0, "the string starts again")
-	assert_eq(int(m.get(&"shown")), 3)
+	assert_almost_eq(_hp(far), Tuning.tank_hp, 0.01, "never past the lunge and the reach")
+	game.loadout().current().ready_in = 0.0
+	m.call(&"swing", Vector2.RIGHT)
+	assert_almost_eq(_hp(front), Tuning.tank_hp - base * 2.0, 0.01, "every slash is the same: no string, no finisher")
 	assert_eq(_player_shots().size(), 0, "the prototype throws no wave")
 
 
-func test_fire_swings_at_the_blade_s_own_pace_and_the_string_breaks() -> void:
+## M108.3: the slash lunges the player forward (Tuning.card_katana_lunge), without the dash's
+## invulnerability or cooldown. Fails on M108.2 (a swing never moved the player).
+func test_the_slash_lunges_the_player_forward() -> void:
 	await _boot()
 	var m := _slot("katana", 0)
+	var dasher := Component.find(game.player, Dasher) as Dasher
+	var at := _me()
+	m.call(&"swing", Vector2.RIGHT)
+	assert_eq(int(m.get(&"lunges")), 1)
+	await wait_physics_frames(10)
+	assert_almost_eq(_me().x - at.x, Tuning.card_katana_lunge, 2.0, "1.25 tiles, then the player stands")
+	assert_almost_eq(_me().y, at.y, 2.0)
+	assert_true(dasher.is_ready(), "the lunge is not the dash: its cooldown is untouched")
+	assert_false((Component.find(game.player, Health) as Health).is_invulnerable(), "and nothing protects it")
+
+
+## M108.3: the lunge stops short of an enemy ahead (the blade reaches it, the body does not run
+## into it), and a wall stops it.
+func test_the_lunge_stops_short_of_an_enemy_and_at_a_wall() -> void:
+	await _boot()
+	var m := _slot("katana", 0)
+	var at := _me()
+	var foe := await _foe(Vector2(70, 0))
+	assert_almost_eq(float(m.call(&"lunge_len", at, Vector2.RIGHT)), 70.0 - Tuning.card_katana_lunge_gap, 0.01)
+	assert_eq(m.call(&"swing", Vector2.RIGHT), 1)
+	await wait_physics_frames(10)
+	assert_lt(_me().x, foe.global_position.x - 40.0, "the player stays in front of it")
+	foe.free()
+	# A wall: slash after slash toward the room's left wall, the player ends against it.
+	var x0 := _me().x
+	for i in 14:
+		x0 = _me().x
+		game.loadout().current().ready_in = 0.0
+		m.call(&"swing", Vector2.LEFT)
+		await wait_physics_frames(8)
+	assert_eq(int(m.get(&"lunges")), 15)
+	assert_almost_eq(_me().x, x0, 1.0, "the wall stopped the lunge")
+	assert_false(EnemyCommon.ray_hits_world(game.player, at, _me()), "and the player is still inside the room")
+
+
+## M108.3: the edge recovers for the blade's cooldown (0.5 s) after a slash; the card's tray and the
+## widget read it. Fails on M108.2 (0.22 s between cuts, a string readout).
+func test_the_edge_recovers_before_the_next_slash() -> void:
+	await _boot()
+	var m := _slot("katana", 0)
+	assert_almost_eq(float(m.call(&"swing_s")), 0.5, 0.001)
+	assert_eq(game.tower.card(0)["blade"], 8, "the tray: the edge ready")
+	assert_almost_eq(float(m.widget_state()["edge"]), 1.0, 0.001)
 	m.set(&"held", true)
 	_aim(Vector2.RIGHT)
 	m.call(&"blade_tick", DT)
 	assert_eq(int(m.get(&"swings")), 1)
+	assert_eq(game.tower.card(0)["blade"], 0, "the tray empties on the slash")
+	assert_almost_eq(float(m.widget_state()["edge"]), 0.0, 0.001)
 	m.call(&"blade_tick", DT)
-	assert_eq(int(m.get(&"swings")), 1, "the blade's cooldown runs")
+	assert_eq(int(m.get(&"swings")), 1, "holding fire does not slash while the edge recovers")
+	game.loadout().current().ready_in = 0.25
+	assert_eq(game.tower.card(0)["blade"], 4, "half recovered")
 	game.loadout().current().ready_in = 0.0
-	_aim(Vector2.RIGHT)
 	m.call(&"blade_tick", DT)
 	assert_eq(int(m.get(&"swings")), 2)
-	m.set(&"held", false)
-	m.call(&"blade_tick", Tuning.card_katana_string_s + 2.0)
-	assert_eq(int(m.get(&"step")), 0, "a pause breaks the string")
-	assert_eq(int(m.get(&"shown")), 0)
-	# The other weapon in hand: no swing.
+	# The other weapon in hand: no slash.
 	game.hand_gun("revolver", null, _me())
 	game.loadout().select_slot(1)
-	m.set(&"held", true)
-	_aim(Vector2.RIGHT)
+	game.loadout().slots[0].ready_in = 0.0
 	m.call(&"blade_tick", DT)
 	assert_eq(int(m.get(&"swings")), 2)
 
@@ -242,12 +304,12 @@ func test_fire_swings_at_the_blade_s_own_pace_and_the_string_breaks() -> void:
 func test_rank_makes_the_blade_hit_harder_and_swing_faster() -> void:
 	await _boot()
 	var m := _slot("katana", 0)
-	var d1 := float(m.call(&"cut_damage", 0))
+	var d1 := float(m.call(&"cut_damage"))
 	var s1 := float(m.call(&"swing_s"))
 	for i in 4:
 		game.loadout().upgrade(&"katana")
 	assert_eq(game.loadout().current().rank, 5)
-	assert_gt(float(m.call(&"cut_damage", 0)), d1)
+	assert_gt(float(m.call(&"cut_damage")), d1)
 	assert_lt(float(m.call(&"swing_s")), s1)
 
 
@@ -262,35 +324,92 @@ func test_level_up_overclocked_stops_the_blade_at_rank_5() -> void:
 	assert_eq(lv.call(&"open_slots"), [], "no rank 6 for the blade")
 
 
-func test_the_lethal_dash_is_the_1_0_state_s() -> void:
+## M108.3 (owner 2026-12-10: "dash should be a longer classic one (maybe recuperation longer / kill
+## could refresh it)"): at 1.0 the classic dash goes 1.6 times as far, cools 1.5 times as long, and
+## cuts nothing. Fails on M108.2 (the same dash, cutting what it crossed).
+func test_1_0_the_dash_is_longer_cools_longer_and_cuts_nothing() -> void:
 	await _boot()
 	var m := _slot("katana", 0, CardModule.PROTOTYPE)
-	var foe := await _foe(Vector2(70, 0))
 	var dasher := Component.find(game.player, Dasher) as Dasher
+	game.player.global_position = Vector2(_me().x - _free(Vector2.LEFT) + 60.0, _me().y)
+	await wait_physics_frames(2)
+	var start := _me()
+	assert_gt(_free(Vector2.RIGHT), Tuning.dash_distance * Tuning.card_katana_dash_far + 40.0, "room for the long dash")
 	assert_true(dasher.try_dash(Vector2.RIGHT))
-	await wait_physics_frames(16)
-	assert_eq(int(m.get(&"dash_cuts")), 0, "the prototype's dash cuts nothing")
-	assert_almost_eq(_hp(foe), Tuning.tank_hp, 0.01)
+	assert_almost_eq(float(dasher.get(&"_cooldown_left")), Tuning.dash_cooldown, 0.02)
+	await wait_physics_frames(40)
+	var plain := _me().x - start.x
+	assert_eq(int(m.get(&"long_dashes")), 0, "the prototype's dash is the classic one")
 	m.upgrade()
-	game.player.global_position = foe.global_position + Vector2(-70, 0)
+	game.player.global_position = start
 	dasher.set(&"_cooldown_left", 0.0)
 	await wait_physics_frames(2)
+	var foe := await _foe(Vector2(70, 0))
 	assert_true(dasher.try_dash(Vector2.RIGHT))
-	await wait_physics_frames(16)
-	assert_eq(int(m.get(&"dash_cuts")), 1, "once a dash")
-	assert_almost_eq(_hp(foe), Tuning.tank_hp - float(game.loadout().current().value(&"damage")) * Tuning.card_katana_dash_mult, 0.01)
-	assert_gt(_me().x, foe.global_position.x, "the dash went through it")
+	assert_eq(int(m.get(&"long_dashes")), 1)
+	assert_almost_eq(float(dasher.get(&"_cooldown_left")), Tuning.dash_cooldown * Tuning.card_katana_dash_cool, 0.02, "it cools longer")
+	assert_almost_eq(float(m.call(&"dash_cooldown")), Tuning.dash_cooldown * Tuning.card_katana_dash_cool, 0.001, "the ring under the player reads it")
+	await wait_physics_frames(40)
+	assert_almost_eq((_me().x - start.x) / plain, Tuning.card_katana_dash_far, 0.12, "1.6 times as far")
+	assert_gt(_me().x, foe.global_position.x, "through the enemy")
+	assert_almost_eq(_hp(foe), Tuning.tank_hp, 0.01, "the dash cuts nothing")
 
 
-func test_the_lethal_dash_runs_along_teleport_s_blink() -> void:
+## M108.3: a Move module owns the dash key: the long dash does not apply to it.
+func test_the_long_dash_leaves_a_move_module_s_dash_alone() -> void:
 	await _boot()
 	var m := _slot("katana", 0, CardModule.ONE)
+	_slot("teleport", 1)
+	assert_almost_eq(float(m.call(&"dash_cooldown")), Tuning.dash_cooldown, 0.001)
+	assert_eq(int(m.get(&"long_dashes")), 0)
+
+
+## M108.3: at 1.0 a kill by the blade brings the dash back at once (the blink too); a prototype's
+## kill does not. Fails on M108.2 (no refresh).
+func test_1_0_a_blade_kill_refreshes_the_dash() -> void:
+	await _boot()
+	var m := _slot("katana", 0, CardModule.PROTOTYPE)
+	var dasher := Component.find(game.player, Dasher) as Dasher
+	var foe := await _foe(Vector2(60, 0))
+	_weaken(foe)
+	dasher.set(&"_cooldown_left", 1.0)
+	m.call(&"swing", Vector2.RIGHT)
+	assert_eq(int(m.get(&"kills")), 1)
+	assert_false(dasher.is_ready(), "the prototype: a kill gives no dash")
+	m.upgrade()
+	var foe2 := await _foe(Vector2(60, 0))
+	dasher.set(&"_cooldown_left", 1.0)
+	game.loadout().current().ready_in = 0.0
+	m.call(&"swing", Vector2.RIGHT)
+	assert_lt(_hp(foe2), Tuning.tank_hp)
+	assert_false(dasher.is_ready(), "a cut that does not kill gives no dash")
+	_weaken(foe2)
+	game.loadout().current().ready_in = 0.0
+	m.call(&"swing", Vector2.RIGHT)
+	assert_eq(int(m.get(&"kills")), 2)
+	assert_true(dasher.is_ready(), "1.0: the kill brought the dash back")
+	assert_eq(int(m.get(&"dash_refreshes")), 1)
+	# The blink's cooldown too.
 	var tele := _slot("teleport", 1)
-	var foe := await _foe(Vector2(70, 0))
-	assert_true(bool(tele.call(&"blink", Vector2.RIGHT)))
-	await wait_physics_frames(2)
-	assert_eq(int(m.get(&"dash_cuts")), 1)
-	assert_lt(_hp(foe), Tuning.tank_hp)
+	tele.set(&"cooldown", 2.0)
+	var foe3 := await _foe(Vector2(60, 0))
+	_weaken(foe3)
+	game.loadout().current().ready_in = 0.0
+	m.call(&"swing", Vector2.RIGHT)
+	assert_almost_eq(float(tele.get(&"cooldown")), 0.0, 0.001)
+
+
+## M108.3: a slash that kills takes the blade's tiny hit-stop; one that does not, none.
+func test_a_killing_slash_takes_the_hit_stop() -> void:
+	await _boot()
+	var m := _slot("katana", 0)
+	var foe := await _foe(Vector2(60, 0))
+	m.call(&"swing", Vector2.RIGHT)
+	assert_eq(game.blade_stops, 0)
+	_weaken(foe)
+	game.loadout().current().ready_in = 0.0
+	m.call(&"swing", Vector2.RIGHT)
+	assert_eq(game.blade_stops, 1)
 
 
 func test_overclocked_each_swing_throws_a_wave_that_the_slot_s_mods_ride() -> void:
@@ -309,7 +428,7 @@ func test_overclocked_each_swing_throws_a_wave_that_the_slot_s_mods_ride() -> vo
 	var wave := shots[0]
 	assert_eq(String(wave.get_meta(&"card_src", "")), "katana", "the wave is the blade's shot (bullet mods ride it)")
 	assert_eq(CardGuns.shot_look(wave), "wave")
-	assert_almost_eq(float(wave.get(&"damage")), float(m.call(&"cut_damage", 0)) * Tuning.card_katana_wave_mult, 0.01)
+	assert_almost_eq(float(wave.get(&"damage")), float(m.call(&"cut_damage")) * Tuning.card_katana_wave_mult, 0.01)
 	assert_gte(int(wave.get(&"pierce_left")), 99, "through enemies")
 
 
@@ -342,7 +461,7 @@ func test_fusion_refuses_the_blade_and_evolve_counts_it_as_a_gun() -> void:
 	assert_null(CardGuns.infusable(lo))
 	var blade := lo.current()
 	assert_true(CardGuns.evolve(blade), "Evolve evolves it like a gun")
-	assert_almost_eq(float(blade.value(&"damage")), 3.0 * Tuning.card_evo_damage, 0.01)
+	assert_almost_eq(float(blade.value(&"damage")), 6.0 * Tuning.card_evo_damage, 0.01)
 
 
 func test_a_gun_from_the_floor_never_takes_the_blade_s_slot() -> void:
@@ -365,9 +484,9 @@ func test_auto_fire_swings_at_an_enemy_in_reach_only() -> void:
 	await _boot()
 	var m := _slot("katana", 0)
 	_slot("auto_fire", 1)
-	var foe := await _foe(Vector2(Tuning.card_katana_reach + 90.0, 0))
+	var foe := await _foe(Vector2(Tuning.card_katana_reach + Tuning.card_katana_lunge + 60.0, 0))
 	await wait_physics_frames(20)
-	assert_eq(int(m.get(&"swings")), 0, "out of reach: no swing")
+	assert_eq(int(m.get(&"swings")), 0, "past the lunge and the reach: no slash")
 	foe.global_position = _me() + Vector2(50, 0)
 	await wait_physics_frames(20)
 	assert_gt(int(m.get(&"swings")), 0)
@@ -378,9 +497,9 @@ func test_quick_draw_boosts_a_cut() -> void:
 	await _boot()
 	var m := _slot("katana", 0)
 	var qd := _slot("quick_draw", 1)
-	var plain := float(m.call(&"cut_damage", 0))
+	var plain := float(m.call(&"cut_damage"))
 	qd.call(&"_start", 2.0)
-	assert_almost_eq(float(m.call(&"cut_damage", 0)), plain * float(qd.call(&"mult")), 0.01)
+	assert_almost_eq(float(m.call(&"cut_damage")), plain * float(qd.call(&"mult")), 0.01)
 
 
 # --- Parry -------------------------------------------------------------------------------------
@@ -553,20 +672,38 @@ func test_no_hit_stop_under_reduce_flashing() -> void:
 
 # --- ONE CUT -----------------------------------------------------------------------------------
 
-func test_one_cut_a_parry_lands_behind_the_attacker_with_a_critical() -> void:
+## M108.3 (owner 2026-12-10: "instead of teleporting behind, you activate your dash automatically
+## to enemy's back"): the parry starts a dash through the attacker; the x3 strike lands when it
+## ends, and the dash's own cooldown is untouched. Fails on M108.2 (a teleport, the strike at once).
+func test_one_cut_a_parry_dashes_behind_the_attacker_then_strikes() -> void:
 	await _boot()
 	var k := _slot("katana", 0)
 	var p := _slot("parry", 2)
 	var foe := await _foe(Vector2(140, 0))
+	_tough(foe)
+	var at := _me()
+	var dasher := Component.find(game.player, Dasher) as Dasher
+	var mover := Component.find(game.player, Mover) as Mover
 	await _shot(Vector2(30, 0), Vector2(-30, 0), foe.global_position)
 	var base := float(game.loadout().current().value(&"damage"))
 	p.set(&"pressed", true)
 	p.tick(DT)
 	assert_eq(int(p.get(&"one_cuts")), 1)
+	assert_eq(int(k.get(&"strike_dashes")), 1)
+	assert_eq(_me(), at, "no teleport: the player has not moved yet")
+	assert_true(mover.is_dashing(), "a dash carries them")
+	assert_true((Component.find(game.player, Health) as Health).is_invulnerable(), "nothing hurts on the way")
+	assert_eq(int(k.get(&"strikes")), 0, "the strike waits for the dash")
+	assert_almost_eq(_hp(foe), TOUGH, 0.01)
+	await wait_physics_frames(3)
+	assert_gt(_me().x, at.x + 20.0, "on the way")
+	assert_lt(_me().x, foe.global_position.x + Tuning.card_onecut_behind - 10.0, "not there yet")
+	await wait_physics_frames(10)
 	assert_eq(int(k.get(&"strikes")), 1)
 	assert_gt(_me().x, foe.global_position.x, "the player is behind the attacker")
-	assert_almost_eq(_hp(foe), Tuning.tank_hp - base * Tuning.card_onecut_mult, 0.01, "x3")
+	assert_almost_eq(_hp(foe), TOUGH - base * Tuning.card_onecut_mult, 0.01, "x3")
 	assert_eq(int(k.get(&"waves")), 0, "no wave below overclocked")
+	assert_true(dasher.is_ready(), "the dash's cooldown was not spent")
 	assert_gt(game.combos_fired, 0)
 
 
@@ -578,9 +715,10 @@ func test_one_cut_overclocked_adds_the_wave_and_overdrive() -> void:
 	await _shot(Vector2(30, 0), Vector2(-30, 0), foe.global_position)
 	p.set(&"pressed", true)
 	p.tick(DT)
+	assert_gt(float(p.get(&"overdrive_left")), 0.0)
+	await wait_physics_frames(12)
 	assert_eq(int(k.get(&"strikes")), 1)
 	assert_eq(int(k.get(&"waves")), 1)
-	assert_gt(float(p.get(&"overdrive_left")), 0.0)
 
 
 func test_one_cut_needs_both_modules() -> void:
@@ -597,7 +735,7 @@ func test_one_cut_needs_both_modules() -> void:
 	assert_almost_eq(_hp(foe), Tuning.tank_hp, 0.01)
 
 
-func test_one_cut_never_teleports_into_a_boss() -> void:
+func test_one_cut_never_dashes_through_a_boss() -> void:
 	await _boot()
 	var k := _slot("katana", 0)
 	var p := _slot("parry", 1)
@@ -611,14 +749,16 @@ func test_one_cut_never_teleports_into_a_boss() -> void:
 	p.tick(DT)
 	assert_eq(int(p.get(&"parries")), 1, "a boss's shot is parried")
 	assert_eq(int(k.get(&"strikes")), 0, "too far: no strike")
-	assert_eq(_me(), at, "and no teleport")
+	assert_eq(_me(), at, "and no dash")
+	assert_eq(int(k.get(&"strike_dashes")), 0)
 	p.tick(1.0)
 	boss.global_position = _me() + Vector2(Tuning.card_onecut_boss_reach - 20.0, 0)
 	await _shot(Vector2(30, 0), Vector2(-30, 0), boss.global_position)
 	p.set(&"pressed", true)
 	p.tick(DT)
 	assert_eq(int(k.get(&"strikes")), 1, "in reach: the strike lands")
-	assert_eq(_me(), at, "still no teleport")
+	assert_false((Component.find(game.player, Mover) as Mover).is_dashing(), "still no dash")
+	assert_eq(int(k.get(&"strike_dashes")), 0)
 	boss.free()
 
 
@@ -629,17 +769,22 @@ func test_the_blade_and_the_parry_draw_no_stream() -> void:
 	var k := _slot("katana", 0, CardModule.OVERCLOCKED)
 	var p := _slot("parry", 1, CardModule.OVERCLOCKED)
 	var foe := await _foe(Vector2(140, 0))
+	_tough(foe)
 	await _shot(Vector2(30, 0), Vector2(-30, 0), foe.global_position)
 	var before: Array[int] = []
 	for s: RandomNumberGenerator in [RunState.director_rng, RunState.gameplay_rng, RunState.loot_rng, RunState.pick_rng]:
 		before.append(s.state)
 	# (Nothing dies here: a kill's drop is the loot stream's own draw.)
 	for i in 3:
+		game.loadout().current().ready_in = 0.0
 		k.call(&"swing", Vector2.LEFT)
-	assert_eq(int(k.call(&"dash_cut", _me() + Vector2(-60, 0), _me() + Vector2(-200, 0))), 0)
+	(Component.find(game.player, Dasher) as Dasher).try_dash(Vector2.LEFT)   # the long dash
+	assert_eq(int(k.get(&"long_dashes")), 1)
 	p.set(&"pressed", true)
 	p.tick(DT)
 	assert_eq(int(p.get(&"one_cuts")), 1)
+	k.tick(0.2)   # the dash to its back ends: the strike
+	assert_eq(int(k.get(&"strikes")), 1)
 	assert_eq(int(k.get(&"waves")), 4)
 	var after: Array[int] = []
 	for s: RandomNumberGenerator in [RunState.director_rng, RunState.gameplay_rng, RunState.loot_rng, RunState.pick_rng]:
@@ -647,20 +792,36 @@ func test_the_blade_and_the_parry_draw_no_stream() -> void:
 	assert_eq(after, before, "no draw on any RunState stream")
 
 
-## M108.1 (owner: "I don't see any katana movement when attacking, only effect"): the blade in hand
-## sweeps the cut's cone, then points back along the aim. Fails on M108 (no KitActor.swing).
-func test_the_blade_in_hand_sweeps_through_the_cut() -> void:
+## M108.1 (owner: "I don't see any katana movement when attacking, only effect") and M108.3 (owner:
+## "katana should be held like a katana & not a sword"): at rest the blade is carried at the hip,
+## trailing behind the player, away from the aim; a slash is a draw-cut from there across the cone
+## to past the aim, then back to the hip. Fails on M108.2 (the blade pointed along the aim).
+func test_the_blade_rests_at_the_hip_and_draws_through_the_cut() -> void:
 	var kit := KitActor.new()
+	kit.gun = "katana"
 	kit.aim = Vector2.RIGHT
-	assert_eq(kit.gun_index(), KitGuns.dir_index(Vector2.RIGHT), "at rest the blade points along the aim")
-	kit.swing(Vector2.RIGHT, 110.0, false)
-	var a := kit.hold_dir().angle()
-	assert_almost_eq(a, deg_to_rad(-55.0), 0.2, "a swing starts on one edge of the cone")
-	assert_ne(kit.gun_index(), KitGuns.dir_index(Vector2.RIGHT), "so the blade is drawn turned")
-	kit.swing(Vector2.RIGHT, 110.0, true)
-	assert_gt(kit.hold_dir().angle(), 0.5, "the second cut comes from the other side")
+	var rest := kit.hold_dir()
+	assert_lt(rest.dot(Vector2.RIGHT), -0.5, "at rest the blade points away from the aim, behind the player")
+	assert_gt(rest.y, 0.2, "and down from the hip")
+	kit.aim = Vector2.LEFT
+	assert_gt(kit.hold_dir().dot(Vector2.RIGHT), 0.5, "mirrored when the player faces left")
+	assert_gt(kit.hold_dir().y, 0.2)
+	kit.aim = Vector2(0.2, -1.0).normalized()
+	assert_lt(kit.hold_dir().x, -0.5, "aiming up: still at the hip, not over the head")
+	kit.aim = Vector2.RIGHT
+	kit.swing(Vector2.RIGHT, 150.0, false)
+	assert_almost_eq(kit.hold_dir().angle(), rest.angle(), 0.05, "the cut starts from the hip")
+	kit._swing_t = KitActor.SWING_TIME * 0.5
+	assert_gt(kit.hold_dir().dot(Vector2.RIGHT), 0.0, "half-way it is already across the front")
+	kit._swing_t = KitActor.SWING_TIME - 0.001
+	var end := kit.hold_dir().angle()
+	assert_lt(end, deg_to_rad(-70.0), "it ends past the cone's far edge, above the aim")
+	assert_gt(end, deg_to_rad(-110.0))
 	kit._swing_t = 1.0
-	assert_eq(kit.hold_dir(), Vector2.RIGHT, "after the cut it follows the aim again")
+	assert_almost_eq(kit.hold_dir().angle(), rest.angle(), 0.001, "then back to the hip")
+	# A gun is still aimed.
+	kit.gun = "pistol"
+	assert_eq(kit.hold_dir(), Vector2.RIGHT)
 	kit.free()
 
 

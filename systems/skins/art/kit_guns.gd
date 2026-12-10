@@ -99,12 +99,14 @@ const HELD := {
 		".WWk.B......",
 		".Wd.........",
 		".dd........."], "grip": Vector2i(2, 3), "tip": Vector2i(12, 1), "a": "magenta", "b": "lime"},
-	# M108: the Katana module's blade (a: the grip's wrap, b: the guard). Its big drawing is this at 2x.
+	# M108 / M108.3: the Katana module's blade (a: the long wrapped handle, b: the small round guard):
+	# a thin single-edged blade, its bright edge under a darker back, the far half one pixel up (the
+	# curve). The weapon card shows a shorter one (CARD_ROWS).
 	"katana": {"rows": [
-		".....b...............",
-		"aAaAabWWWWWWWWWWWWWWW",
-		"aaaaabwwwwwwwwwwwwww.",
-		".....b..............."], "grip": Vector2i(2, 1), "tip": Vector2i(21, 1), "a": "red", "b": "gold"},
+		".......b.........ddddd.",
+		"aAaAaAabdddddddddWWWWWW",
+		"aaaaaaabWWWWWWWWW......",
+		".......b..............."], "grip": Vector2i(4, 1), "tip": Vector2i(23, 1), "a": "red", "b": "gold"},
 	"other": {"rows": [
 		"..WWWWWWWWW",
 		"WWWwwwwwwwW",
@@ -187,11 +189,12 @@ const BIG := {
 static var _held := {}
 ## M77: the guns whose big drawing is their held one at 2x.
 const BIG2X: Array[String] = ["bit_gun", "firewall", "glitch_gun", "katana", "overflow_rail", "packet_smg", "ram_launcher", "tesla_gun"]
-## M108.2: the blade in hand grew longer than a weapon card is wide: the card keeps this shorter one.
+## M108.2: the blade in hand is longer than a weapon card is wide: the card keeps this shorter one
+## (M108.3: the same katana: long handle, small guard, curved single edge).
 const CARD_ROWS := {"katana": [
-	".....b..........",
-	"aAaAabWWWWWWWWWW",
-	"aaaaabwwwwwwwww.",
+	".....b......ddd.",
+	"aAaAabddddddWWWW",
+	"aaaaabWWWWWW....",
 	".....b.........."]}
 ## M77 (the Evolve module): "<id>@evo" is gun <id> evolved: the same shape in its accent's
 ## colours (body tinted, the accent turned magenta) with a spark on the barrel (EVO_SPARK).
