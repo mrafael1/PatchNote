@@ -4,7 +4,7 @@ extends RefCounted
 ## weapon bay and its two weapon cards (gun drawing, key cap, rank pips, rounds tray, active or
 ## held), the Game Card board with its four units (a bare widget mount, three traces and the
 ## chip's bay on the room side), the pair rail, the board furniture, the brass trim, the frame
-## bars above and under the view and the mascot's ledge. Art px; the tower is 102 wide and as
+## bars above and under the view. Art px; the tower is 102 wide and as
 ## tall as the art frame (300 in the mockup; a taller frame adds plain board under bay 4).
 ## Presentation only. The board is live: lights(t) lists the pixels that flicker.
 
@@ -25,7 +25,7 @@ const WW := 64         ## a widget mount
 const WH := 44
 const BAY_W := 28
 const BAY_H := 32
-const PERCH := Vector2i(13, -3)      ## the ledge: x its centre, y its top, from the room's bottom-left (art px)
+const MASCOT_AT := Vector2i(16, -10)      ## M116.1: the mascot's spot: x its centre, y 1 px above the bezel's top edge, from the room's bottom-left (art px)
 
 const GUNS := {
 	"pistol": [
@@ -509,7 +509,7 @@ static func _key(g: KitBuf, x: int, y: int, ch: String, lit: bool) -> void:
 	KitCard.key(g, x, y, ch, lit)
 
 
-# --- the frame around the view and the ledge -------------------------------------------------
+# --- the frame around the view ---------------------------------------------------------
 
 ## The case bar above (top = true) or under the view, view_w x 6, with its screws.
 static func frame_bar(view_w: int, top: bool, bar_h := 6) -> KitBuf:
@@ -524,12 +524,4 @@ static func frame_bar(view_w: int, top: bool, bar_h := 6) -> KitBuf:
 	for x in range(48, view_w - 8, 40):
 		if top or x > 48:
 			screw(g, x, sy)
-	return g
-
-
-## The mascot's perch: a brass ledge (28 x 4) on the frame's bottom-left corner.
-static func ledge() -> KitBuf:
-	var g := KitBuf.new(28, 4)
-	g.rect(0, 0, 28, 4, KitArt.ink()).rect(1, 0, 26, 3, KitArt.c("gold", 2)).rect(1, 0, 26, 1, KitArt.c("gold", 4)).rect(1, 2, 26, 1, KitArt.c("gold", 1))
-	g.put(3, 1, KitArt.ink()).put(24, 1, KitArt.ink())
 	return g

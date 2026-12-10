@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M116"
+const BUILD := "M116.1"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -661,7 +661,10 @@ func _build(seed_n: int, tut := false) -> void:
 	_ui.add_child(offline_veil)
 	perch = Perch.new()
 	perch.name = "Perch"
-	perch.position = Vector2(room_at + Vector2i(0, room_px.y) + KitTower.PERCH)
+	perch.position = Vector2(room_at + Vector2i(0, room_px.y) + KitTower.MASCOT_AT)
+	perch.band_w = room_px.x   # M116.1: the bezel band under the room and its console line
+	perch.band_h = art.y - int(perch.position.y) - 1
+	perch.console_w = room_px.x - KitTower.MASCOT_AT.x - KitSysop.LCD_X - 14
 	_ui.add_child(perch)
 	offer_view = OfferView.new()
 	offer_view.name = "Offer"
@@ -891,7 +894,7 @@ func enter_room(index: int, from: String) -> void:
 				foe.set_meta(CardFoes.SHARE, share)
 	_loose_chip(r)
 	_spawned_frame = Engine.get_physics_frames()
-	perch.on_room_entered(not r.cleared)
+	perch.on_room_entered(not r.cleared, r.kind == StageRoom.BOSS or tutorial != null)   # M116.1: a boss or the tutorial talks through the fight
 	card.each(&"on_room_entered", [r])
 	_offers_ahead(r)
 	_carrier_pending = tutorial == null and not no_carriers and r.offer and not r.cleared and not r.carry_done
@@ -1067,6 +1070,7 @@ func _physics_process(delta: float) -> void:
 		_end_gravity()   # M81a: the floor settles with the fight
 		room_view.queue_redraw()
 		card.each(&"on_room_cleared", [r])
+		perch.on_fight_over()   # M116.1: a line that waited is said now
 		if r.kind == StageRoom.BOSS:
 			# The boss is down: the arena unseals; its reward comes when it has glitched out.
 			for s: String in r.sides():
@@ -2212,7 +2216,7 @@ func recompile_used() -> int:
 
 ## The mascot's spot for a drop (art px of the frame): its body on the ledge, a little wider.
 func perch_rect() -> Rect2:
-	return Rect2(perch.position + Vector2(-18, -32), Vector2(36, 36)) if perch != null else Rect2()
+	return Rect2(perch.position + Vector2(-14, -28), Vector2(28, 30)) if perch != null else Rect2()   # M116.1: the terminal
 
 
 ## Bay `bay`'s module is recompiled into new chips on the floor. False (nothing happens) when it
@@ -2233,7 +2237,7 @@ func recompile(bay: int) -> bool:
 	_recompile_stage = stage_no
 	recompiles += 1
 	_recompile_group += 1
-	tower.pull_to = perch.position + Vector2(-KitCard.CHIP.x / 2.0, -20)
+	tower.pull_to = perch.position + Vector2(-KitCard.CHIP.x / 2.0, -KitCard.CHIP.y / 2.0 - 3)   # M116.1: into the drive
 	card.eject(bay)   # gone for good: what it was building goes with it
 	var picks: Array[String] = []
 	for i in mini(RECOMPILE_N, cands.size()):
@@ -2245,7 +2249,7 @@ func recompile(bay: int) -> bool:
 		var spot := free_spot(base + Vector2((i - (picks.size() - 1) / 2.0) * 110.0, -110.0))
 		drop_at(picks[i], here(), st, spot, perch.position + Vector2(0, -16))
 		dropped.back()["reroll"] = _recompile_group
-	perch.on_installed()
+	perch.on_recompiled()
 	perch.say("RECOMPILED! TAKE ONE.", KitArt.BLOB_HAPPY)
 	return true
 
