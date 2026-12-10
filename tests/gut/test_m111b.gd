@@ -655,7 +655,7 @@ func test_unplugged_at_25_percent_a_cable_ball_rolls_a_lane_and_is_stuck_on_the_
 	assert_eq(d.card_look, "ddos_ball", "a cable ball")
 	assert_eq((d.get_node(^"Kit") as KitActor).look, "ddos_ball", "and drawn as one")
 	assert_true(d.walls.is_empty() and d.bars.is_empty(), "the flood is over")
-	game.player.global_position = _mid() + Vector2(-300, 150)
+	game.player.global_position = _mid() + Vector2(-300, 60)   # M112b: a lane that does not end in the mascot's corner (there the ball stops short: test_m112b)
 	await _until_act(d, DdosBoss.Act.ROLL_TELL)
 	var from := d.global_position
 	var r := DdosBoss.ball_r()
@@ -706,7 +706,7 @@ func test_unplugged_at_25_percent_a_cable_ball_rolls_a_lane_and_is_stuck_on_the_
 # --- the run ---------------------------------------------------------------------------------------
 
 func test_vsync_mid_run_gives_its_reward_and_the_armory_leads_to_the_network() -> void:
-	assert_eq(Tuning.card_stages, 5, "the run's last stage is THE NETWORK")
+	assert_eq(Tuning.card_stages, 6, "M112b: the run's last stage is THE SOURCE")
 	await _boot(7, 4, "boss")
 	await wait_physics_frames(3)
 	assert_true(game.boss is VsyncBoss)
@@ -736,7 +736,8 @@ func test_vsync_mid_run_gives_its_reward_and_the_armory_leads_to_the_network() -
 func test_vsyncs_fall_has_its_own_short_line() -> void:
 	assert_true(String(CardGame.BOSS_DOWN_LINES[4]).begins_with("VSYNC.SYS IS DOWN."))
 	assert_true(String(CardGame.BOSS_DOWN_LINES[3]).begins_with("ROOT IS DOWN."))
-	assert_false(CardGame.BOSS_DOWN_LINES.has(5), "the last boss ends the run instead")
+	assert_true(String(CardGame.BOSS_DOWN_LINES[5]).begins_with("DDOS.EXE IS DOWN."), "M112b: DDOS.EXE is a mid-run boss too")
+	assert_false(CardGame.BOSS_DOWN_LINES.has(6), "the last boss ends the run instead")
 	await _boot(7, 4, "boss")
 	await wait_physics_frames(3)
 	_kill(game.boss)
@@ -748,7 +749,10 @@ func test_vsyncs_fall_has_its_own_short_line() -> void:
 	assert_true(game.perch.line.begins_with("VSYNC.SYS IS DOWN.\nTHE BUG IS ON THE WIRE."), "Blob: %s" % game.perch.line)
 
 
-func test_the_run_ends_as_v1_at_ddos() -> void:
+## M112b: the run ends at THE COMPILER (test_m112b). With the run cut at THE NETWORK, as it was
+## before M112b, DDOS.EXE still ends it this way.
+func test_a_run_cut_at_the_network_ends_as_v1_at_ddos() -> void:
+	_tune("card_stages", 5)
 	var d := await _ddos()
 	assert_eq(d.end_look(), "ddos_off")
 	_kill(d)
@@ -772,6 +776,7 @@ func test_the_run_ends_as_v1_at_ddos() -> void:
 
 
 func test_the_ball_ejects_with_its_face_off_when_it_dies_unplugged() -> void:
+	_tune("card_stages", 5)   # the run as it was before M112b: DDOS.EXE last
 	var d := await _ddos()
 	await _to_phase(d, 3)
 	assert_eq(d.end_look(), "ddos_ball_off")
@@ -781,9 +786,9 @@ func test_the_ball_ejects_with_its_face_off_when_it_dies_unplugged() -> void:
 	assert_true(game.shipped)
 
 
-func test_the_minimap_shows_six_stage_pips_and_seven_would_fit() -> void:
-	assert_eq(KitProps.STAGE_PIPS, 6)
-	assert_eq(CardGame.shown_stage(Tuning.card_stages), 6, "the run shows 6 stages")
+func test_the_minimap_lights_six_stage_pips_in_stage_5_and_seven_fit() -> void:
+	assert_eq(KitProps.STAGE_PIPS, 7, "M112b: seven pips")
+	assert_eq(CardGame.shown_stage(5), 6, "THE NETWORK is shown as STAGE 6")
 	var gold := KitArt.c("gold", 3)
 	for grid: Vector2i in [Vector2i(4, 3), Vector2i(5, 3), Vector2i(5, 4)]:
 		var sz := KitProps.minimap_size(grid.x, grid.y)
@@ -797,7 +802,7 @@ func test_the_minimap_shows_six_stage_pips_and_seven_would_fit() -> void:
 			if at5.at(6 + i * KitProps.PIP_PITCH + 1, sz.y - 7).to_html() == gold.to_html():
 				lit += 1
 			assert_eq(at5.at(5 + i * KitProps.PIP_PITCH + 5, sz.y - 7).to_html(), KitArt.ink().to_html() if i < 5 else at5.at(5 + i * KitProps.PIP_PITCH + 5, sz.y - 7).to_html(), "a gap between two pips")
-		assert_eq(lit, 6, "six pips")
+		assert_eq(lit, 6, "six of the seven pips are lit in stage 5")
 		assert_lt(5 + 7 * KitProps.PIP_PITCH, sz.x - 15, "seven pips stop before the key's slot")
 
 

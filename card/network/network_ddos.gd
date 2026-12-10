@@ -30,7 +30,8 @@ const ROLL := &"roll"
 const NODE := &"node"
 const HALF := Vector2(78, 93)          ## half its body box as a tower
 ## The nodes' posts (a share of the floor): PING, BOTS, WALL, LAG. Clear of the minimap's corner.
-const POSTS: Array[Vector2] = [Vector2(0.1, 0.3), Vector2(0.86, 0.34), Vector2(0.1, 0.84), Vector2(0.9, 0.84)]
+## M112b: WALL stands at the bottom's middle (it was in the bottom-left corner, under the mascot's bubble).
+const POSTS: Array[Vector2] = [Vector2(0.1, 0.3), Vector2(0.86, 0.34), Vector2(0.425, 0.9), Vector2(0.9, 0.84)]
 ## FLOOD's waves, a fixed cycle: the wall that runs down or up and its gap columns (their
 ## middles, a share of the floor's width), the wall that runs across and its gap rows. Every
 ## crossing is off the core's socket and under no HUD.
@@ -212,7 +213,8 @@ static func ball_r() -> float:
 	return Tuning.network_ddos_ball_r
 
 
-## Where a roll from `from` at `target` ends: on the wall behind the target, a radius off it.
+## Where a roll from `from` at `target` ends: on the wall behind the target, a radius off it
+## (M112b: short of a HUD corner, SourceFoe.hud_clear).
 static func roll_end(from: Vector2, target: Vector2) -> Vector2:
 	var dir := (target - from).normalized()
 	if dir == Vector2.ZERO:
@@ -227,7 +229,8 @@ static func roll_end(from: Vector2, target: Vector2) -> Vector2:
 		t = minf(t, (f.end.y - from.y) / dir.y)
 	elif dir.y < -0.001:
 		t = minf(t, (f.position.y - from.y) / dir.y)
-	return (from + dir * maxf(0.0, t)).clamp(f.position, f.end)
+	# M112b: never stuck under the mascot's corner or the minimap: it stops short of them.
+	return SourceFoe.hud_clear((from + dir * maxf(0.0, t)).clamp(f.position, f.end), from)
 
 
 # --- the tick --------------------------------------------------------------------------------------

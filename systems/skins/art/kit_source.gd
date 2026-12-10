@@ -18,7 +18,12 @@ const T := 16
 const FRAMES := {"loopcore": 3, "loopbug": 3, "mergehalf": 3, "todo": 3,
 	"todo_wire0": 1, "todo_wire1": 1, "todo_wire2": 1, "nullhole": 3,
 	"dep_beetle": 3, "dep_spy": 3, "dep_bomb": 3,
-	"glyph_semi": 2, "glyph_open": 2, "glyph_close": 2, "warntri": 2}
+	"glyph_semi": 2, "glyph_open": 2, "glyph_close": 2, "warntri": 2,
+	# M112b: the elite, the boss (grey; its clean 1.0 build; both with the screen dark), its belt
+	# gear, and the earlier elite that stands with THE LINTER (its key card greyed out; the
+	# WARDEN wears the virus elite's sprite).
+	"linter": 3, "compiler": 3, "compiler_release": 3, "compiler_off": 1, "compiler_release_off": 1,
+	"gear": 2, "gear_off": 1, "nokey_elite": 3, "nokey_keylogger": 3, "nokey_mitm": 3}
 const NO_OUTLINE := ["todo_wire0", "todo_wire1", "todo_wire2", "nullhole", "dep_beetle", "dep_spy", "dep_bomb",
 	"glyph_semi", "glyph_open", "glyph_close", "warntri"]
 ## The side-view bodies that face the player (KitActor), as KitArt's "spy" does.
@@ -60,6 +65,22 @@ static func draw(name: String, f: int) -> KitBuf:
 			return nullhole(f)
 		"warntri":
 			return warntri(f)
+		"linter":
+			return linter(f)
+		"compiler":
+			return compiler(f, false, false)
+		"compiler_release":
+			return compiler(f, true, false)
+		"compiler_off":
+			return compiler(0, false, true)
+		"compiler_release_off":
+			return compiler(0, true, true)
+		"gear":
+			return gear(f, true)
+		"gear_off":
+			return gear(0, false)
+	if name.begins_with("nokey_"):
+		return nokey(name.trim_prefix("nokey_"), f)
 	if GLY.has(name):
 		return glyph(name, f)
 	if name.begins_with("dep_"):
@@ -206,6 +227,198 @@ static func deprecated(base: String, f: int) -> KitBuf:
 	var my := src.h / 2 - 1
 	b.rect(0, my, src.w + 4, 3, KitArt.ink()).rect(1, my + 1, src.w + 2, 1, KitArt.c("bone", 4))
 	return b
+
+
+# --- M112b: THE LINTER, THE COMPILER ------------------------------------------------------------------
+
+## THE LINTER (stage 6's elite, 36 x 44): a clipboard on legs, a ruler arm, the boss key card hung
+## under it. The page's three lines are ticked (mint) or squiggled (red): line `f` on frames 0 and
+## 1, all three on frame 2 (the tell: red pupils, the ruler up).
+static func linter(f: int) -> KitBuf:
+	var bo := KitArt.ramp("bone")
+	var gy := KitArt.ramp("grey")
+	var red := KitArt.c("red", 2)
+	var mint := KitArt.c("mint", 2)
+	var b := KitBuf.new(36, 44)
+	var tell := f == 2
+	var k := 1 if f == 1 else 0
+	b.rect(3, 4, 30, 32, gy[1]).rect(3, 4, 30, 1, gy[3]).rect(32, 5, 1, 31, gy[0])
+	b.rect(5, 7, 26, 27, bo[4]).rect(5, 7, 26, 1, KitArt.WHITE).rect(30, 8, 1, 26, bo[2]).rect(5, 33, 26, 1, bo[2])
+	b.rect(12, 1, 12, 6, gy[2]).rect(12, 1, 12, 1, gy[4]).rect(15, 0, 6, 2, gy[3]).rect(16, 3, 4, 2, KitArt.ink())
+	b.rect(9, 10, 6, 5, KitArt.ink()).rect(21, 10, 6, 5, KitArt.ink()).rect(10, 11, 4, 3, KitArt.WHITE).rect(22, 11, 4, 3, KitArt.WHITE)
+	b.rect(12, 12, 2, 2, red if tell else KitArt.ink()).rect(22, 12, 2, 2, red if tell else KitArt.ink())
+	b.line(8, 8, 15, 9, KitArt.ink()).line(27, 8, 20, 9, KitArt.ink())
+	for i in 3:
+		var y := 19 + i * 5
+		b.rect(8, y, 14, 1, bo[1])
+		if tell or i == f:
+			for x in 14:
+				b.put(8 + x, y + 2 + (0 if x % 4 < 2 else 1), red)
+			b.rect(25, y - 1, 1, 3, red).put(25, y + 3, red)
+		else:
+			b.put(24, y + 1, mint).put(25, y + 2, mint).put(26, y + 1, mint).put(27, y, mint)
+	var up := 4 if tell else k
+	b.rect(0, 14 - up, 3, 16, bo[3])
+	for i in 5:
+		b.put(1, 16 - up + i * 3, KitArt.ink())
+	b.rect(33, 16 + k, 3, 8, gy[2])
+	var legs := [8, 15, 20, 27]
+	for n in legs.size():
+		b.rect(legs[n], 36, 2, 3 + ((n + k) % 2), KitArt.c("ink", 3))
+	KitRaster._keycard(b, 12, 35)
+	return b
+
+
+## THE COMPILER (the run's last boss, 88 x 66): a press with a hopper on top, a face screen, two
+## gauges and an output chute. Frame 2 (the tell): red pupils, the chute's teeth shut on red.
+## `rel`: phase 3, the clean 1.0 build (a white case, mint trim: never gold). `off`: the screen
+## dark, the eyes shut (the frame the end ejects).
+static func compiler(f: int, rel: bool, off: bool) -> KitBuf:
+	var bo := KitArt.ramp("bone")
+	var gy: Array = [bo[1], bo[2], bo[3], bo[4], KitArt.WHITE] if rel else KitArt.ramp("grey")
+	var v := KitArt.ramp("mint") if rel else KitArt.ramp("violet")
+	var red := KitArt.c("red", 2)
+	var b := KitBuf.new(88, 66)
+	var tell := f == 2 and not off
+	for j in 10:
+		b.rect(26 + j, j, 36 - j * 2, 1, gy[4 if j < 1 else 2]).put(26 + j, j, gy[4]).put(61 - j, j, gy[1])
+	b.rect(30, 1, 28, 2, KitArt.ink())
+	b.rect(4, 10, 80, 44, gy[2]).rect(3, 11, 82, 42, gy[2]).rect(4, 10, 80, 2, gy[4]).rect(3, 11, 2, 42, gy[3]).rect(83, 11, 2, 42, gy[1]).rect(4, 52, 80, 2, gy[1])
+	b.rect(3, 30, 82, 2, v[2]).rect(3, 30, 82, 1, v[4])
+	for q: Vector2i in [Vector2i(7, 13), Vector2i(79, 13), Vector2i(7, 48), Vector2i(79, 48)]:
+		b.rect(q.x, q.y, 2, 2, KitArt.ink()).put(q.x, q.y, gy[4])
+	b.rect(20, 14, 48, 15, KitArt.ink()).rect(21, 15, 46, 13, KitArt.c("ink", 1) if off else (v[1] if tell else v[0]))
+	if off:
+		b.rect(27, 21, 9, 1, v[2]).rect(52, 21, 9, 1, v[2]).rect(40, 25, 8, 1, v[1])
+	else:
+		var e := 1 if f == 1 else 0
+		b.rect(27, 17, 9, 7, KitArt.WHITE).rect(52, 17, 9, 7, KitArt.WHITE)
+		b.rect(31 + e, 19, 4, 4, red if tell else v[2]).rect(53 + e, 19, 4, 4, red if tell else v[2])
+		b.line(25, 15, 37, 17, KitArt.ink()).line(62, 15, 50, 17, KitArt.ink())
+		b.rect(40, 24, 8, 2, KitArt.WHITE if tell else v[3])
+	b.disc(12, 22, 5, KitArt.ink()).disc(12, 22, 4, gy[4]).line(12, 22, 12 + (2 if f == 1 else -2), 19, red)
+	b.disc(76, 22, 5, KitArt.ink()).disc(76, 22, 4, gy[4]).line(76, 22, 78, 20 + f, red)
+	b.rect(24, 34, 40, 16, KitArt.ink()).rect(25, 35, 38, 14, KitArt.c("mint", 0) if rel else KitArt.c("ink", 2))
+	if tell:
+		for i in 10:
+			b.rect(26 + i * 4, 35, 2, 3, KitArt.WHITE).rect(28 + i * 4, 46, 2, 3, KitArt.WHITE)
+		b.rect(30, 40, 28, 4, KitArt.c("red", 1))
+	else:
+		for i in 10:
+			b.rect(26 + i * 4, 35, 2, 2 + (1 if f > 0 else 0), KitArt.WHITE)
+		b.rect(27, 44, 34, 3, gy[1])
+		for i in 8:
+			b.rect(28 + i * 4 + f, 45, 2, 1, gy[3])
+	b.rect(9, 34, 6, 16, gy[1]).rect(10, 34 + (3 if f == 1 else 0), 4, 8, gy[4]).rect(73, 34, 6, 16, gy[1]).rect(74, 34 + (0 if f == 1 else 3), 4, 8, gy[4])
+	b.rect(8, 54, 14, 6, gy[1]).rect(66, 54, 14, 6, gy[1]).rect(8, 59, 14, 2, KitArt.c("ink", 3)).rect(66, 59, 14, 2, KitArt.c("ink", 3))
+	return b
+
+
+## The conveyor's drive gear (19 x 19): a bone wheel with four teeth that turn by frame, an ink
+## hub. `lit`: it can be stalled (bright); else dark (stalled, or spinning up again).
+static func gear(f: int, lit: bool) -> KitBuf:
+	var bo := KitArt.ramp("bone")
+	var gy := KitArt.ramp("grey")
+	var face: Color = (bo[4] if f % 2 == 0 else bo[3]) if lit else gy[1]
+	var tooth: Color = bo[4] if lit else gy[2]
+	var b := KitBuf.new(19, 19)
+	for n in 4:
+		var a := n * PI / 2.0 + (PI / 4.0 if f % 2 == 1 else 0.0)
+		b.rect(9 + roundi(cos(a) * 8.0) - 1, 9 + roundi(sin(a) * 8.0) - 1, 3, 3, tooth)
+	b.disc(9, 9, 7, KitArt.ink()).disc(9, 9, 6, face).rect(7, 7, 5, 5, KitArt.ink())
+	if lit:
+		b.put(8, 8, KitArt.WHITE)
+	return b
+
+
+## An earlier stage's elite as it stands beside THE LINTER: its own sprite with the key card's
+## gold greyed out (only THE LINTER carries the key card).
+static func nokey(look: String, f: int) -> KitBuf:
+	var gold := KitArt.ramp("gold")
+	var gy := KitArt.ramp("grey")
+	return KitArt._draw_sprite(look, f).mapped(func(c: Color, _x: int, _y: int) -> Color:
+		for i in gold.size():
+			if c.is_equal_approx(gold[i]):
+				return gy[mini(i, gy.size() - 1)]
+		return c)
+
+
+## One of THE LINTER's rule plates: the rule's words, `style` 0 in force (red, `u` of the red bar
+## under it left), 1 dim, 2 the next one (dim, a bone outline).
+static func rule_plate(text: String, style: int, u := 0.0) -> KitBuf:
+	var r: Array = KitArt.ramp("red") if style == 0 else KitArt.ramp("ink")
+	var t := KitArt.text_buf(text, r[4] if style == 0 else KitArt.c("bone", 2 if style == 2 else 1))
+	var b := KitBuf.new(t.w + 12, 17)
+	b.rect(0, 0, b.w, 13, KitArt.ink()).rect(1, 1, b.w - 2, 11, KitArt.c("ink", 1 if style == 0 else 0))
+	if style == 0:
+		b.rect(1, 1, b.w - 2, 1, r[2])
+		b.rect(0, 13, b.w, 4, KitArt.ink()).rect(1, 14, roundi((b.w - 2) * clampf(u, 0.0, 1.0)), 2, r[3])
+	elif style == 2:
+		b.rect(0, 0, b.w, 1, KitArt.c("bone", 3)).rect(0, 12, b.w, 1, KitArt.c("bone", 3))
+		b.rect(0, 13, b.w, 4, KitArt.ink()).rect(1, 14, roundi((b.w - 2) * clampf(u, 0.0, 1.0)), 2, KitArt.c("bone", 2))
+	return b.blit(t, 6, 3)
+
+
+## The rule's icon by the player (15 x 15): what is forbidden (0 standing still: a pause; 1 the
+## dash: chevrons; 2 firing: a shot) under a red strike. `on`: the rule is in force (else dim, no
+## strike: the rule that comes next).
+static func rule_icon(rule: int, on: bool) -> KitBuf:
+	var w: Color = KitArt.WHITE if on else KitArt.c("bone", 1)
+	var b := KitBuf.new(15, 15)
+	b.rect(1, 0, 13, 15, KitArt.ink()).rect(0, 1, 15, 13, KitArt.ink())
+	b.rect(1, 1, 13, 13, KitArt.c("red", 0) if on else KitArt.c("ink", 1))
+	match rule:
+		0:
+			b.rect(4, 4, 2, 7, w).rect(9, 4, 2, 7, w)
+		1:
+			for i in 2:
+				var x := 3 + i * 5
+				b.line(x, 4, x + 3, 7, w).line(x + 3, 7, x, 10, w)
+		_:
+			b.rect(3, 6, 6, 3, w).put(9, 7, w).rect(11, 4, 1, 1, w).rect(11, 10, 1, 1, w).rect(12, 7, 1, 1, w)
+	if on:
+		b.line(2, 12, 12, 2, KitArt.c("red", 3)).line(3, 12, 12, 3, KitArt.c("red", 3))
+	return b
+
+
+## A red squiggle, `w` art px wide (a breach under the player), on its ink shadow.
+static func squiggle(w: int) -> KitBuf:
+	var b := KitBuf.new(w, 3)
+	for i in w:
+		var y := 0 if i % 4 < 2 else 1
+		b.put(i, y + 1, KitArt.ink()).put(i, y, KitArt.c("red", 3))
+	return b
+
+
+## THE COMPILER's build log: a dark panel, a cyan top line, the header, then `rows` ([left,
+## right, ramp of the right word]) of which the first `shown` are printed.
+static func build_log(header: String, rows: Array, shown: int) -> KitBuf:
+	var w := 152
+	var b := KitBuf.new(w, 15 + rows.size() * 10)
+	b.rect(0, 0, w, b.h, KitArt.ink()).rect(1, 1, w - 2, b.h - 2, KitArt.c("ink", 0)).rect(1, 1, w - 2, 1, KitArt.c("cyan", 2))
+	KitArt.text(b, header, 5, 4, KitArt.c("cyan", 3))
+	for i in mini(shown, rows.size()):
+		var row: Array = rows[i]
+		KitArt.text(b, String(row[0]), 5, 15 + i * 10, KitArt.c("bone", 3))
+		var right := String(row[1])
+		if right != "":
+			KitArt.text(b, right, w - 5 - KitArt.text_width(right), 15 + i * 10, KitArt.c(String(row[2]), 3))
+	return b
+
+
+## LINK's BUILD bar: the word, a bar `u` (0..1) full with a white tick at each quarter, the
+## percent. `stalled`: the fill is mint (it does not move).
+static func build_bar(u: float, stalled: bool) -> KitBuf:
+	var pct := "%d%%" % clampi(roundi(u * 100.0), 0, 100)
+	var b := KitBuf.new(214, 11)
+	b.rect(0, 0, 214, 11, KitArt.ink()).rect(1, 1, 212, 9, KitArt.c("ink", 1))
+	var fill := clampi(roundi(212.0 * clampf(u, 0.0, 1.0)), 0, 212)
+	var ramp := "mint" if stalled else "red"
+	b.rect(1, 1, fill, 9, KitArt.c(ramp, 2)).rect(1, 1, fill, 2, KitArt.c(ramp, 4))
+	for q: float in [0.25, 0.5, 0.75]:
+		b.rect(1 + roundi(212.0 * q), 0, 1, 11, KitArt.WHITE)
+	var t := KitArt.text_buf("BUILD " + pct, KitArt.WHITE)
+	return b.blit(t, 212 - t.w - 2, 1)
 
 
 ## The S6 kinds' shot: a red key-cap with a code glyph on it (9 x 11, its own ink rim).

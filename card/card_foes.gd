@@ -19,11 +19,13 @@ const ELITE_SCENE := preload("res://card/elite.tscn")
 const BOSS_SCENE := preload("res://card/boss.tscn")
 ## Enemies also stop at the doors (a plug the player and the shots pass): this body layer.
 const PLUG_LAYER := 1 << 5
-## M112a: stage 6 (THE SOURCE) has no elite and no boss of its own yet: these NetworkFoes ids stand
-## in its ELITE and BOSS rooms so a dev run of the stage can be finished. M112b replaces them with
-## THE LINTER (plus one elite of an earlier stage) and THE COMPILER.
-const SOURCE_ELITE_STANDIN := "mitm"
-const SOURCE_BOSS_STANDIN := "ddos"
+## M112b (owner review 2026-12-10, "elite pairs in stage 7"): the earlier stages' elites that may
+## stand beside THE LINTER in stage 6's elite room (SourcePlan draws one into the room's spawn
+## list). THE THROTTLER is not one: its HEAT PULSE needs its four floor fans baked into the room,
+## and standing by a fan is what THE LINTER's first rule forbids. A pair elite carries no key card
+## (NO_KEY; its sprite's card is greyed: "nokey_<look>").
+const PAIR_ELITES: Array[String] = ["warden", "keylogger", "mitm"]
+const NO_KEY := &"card_no_key"
 ## M84 (PLAN 0.18, Normal): a common enemy of a crowded room carries its share of the room's bits
 ## (a float, base commons / all commons); CardGame pays per_kill times it, the fractions carried.
 const SHARE := &"card_bits_share"
@@ -156,6 +158,8 @@ static func _floor(room: StageRoom, c: Vector2i) -> bool:
 ## Spawns one enemy of the stage's id at a world point (through RunState.spawn, under the caps).
 ## M79a: stage 2's kinds (HeapFoes); `stage_no` 2 gives stage 1's kinds Tuning.card_s2_hp HP.
 static func spawn(id: String, at: Vector2, stage_no := 1) -> Node:
+	if id in PAIR_ELITES:
+		return pair_elite(id, at)
 	if id == KitStage.ELITE:
 		if stage_no == 2:
 			return HeapFoes.spawn("warden", at)   # M79b: stage 2's elite
@@ -166,7 +170,7 @@ static func spawn(id: String, at: Vector2, stage_no := 1) -> Node:
 		if stage_no == 5:
 			return NetworkFoes.spawn("mitm", at)   # M111b: stage 5's elite, MAN-IN-THE-MIDDLE
 		if stage_no == 6:
-			return NetworkFoes.spawn(SOURCE_ELITE_STANDIN, at)   # M112a: until M112b's LINTER
+			return SourceFoes.spawn("linter", at)   # M112b: stage 6's elite, THE LINTER
 		return RunState.spawn(ELITE_SCENE, at, {&"from_spawner": true})
 	if id == "boss":
 		if stage_no == 2:
@@ -178,7 +182,7 @@ static func spawn(id: String, at: Vector2, stage_no := 1) -> Node:
 		if stage_no == 5:
 			return NetworkFoes.spawn("ddos", at)   # M111b: stage 5's boss, DDOS.EXE
 		if stage_no == 6:
-			return NetworkFoes.spawn(SOURCE_BOSS_STANDIN, at)   # M112a: until M112b's COMPILER
+			return SourceFoes.spawn("compiler", at)   # M112b: stage 6's boss, THE COMPILER
 		return RunState.spawn(BOSS_SCENE, at, {&"from_spawner": true})
 	var ramp := 1.0 if id == "trojan" else common_hp(stage_no)   # M103: every common enemy, by stage (M103.1 owner: not the trojan, it had plenty)
 	if SourceFoes.has(id):
@@ -225,6 +229,21 @@ static func spawn(id: String, at: Vector2, stage_no := 1) -> Node:
 		gp[&"hp_mult"] = float(gp[&"hp_mult"]) * kind_hp * ramp
 		return RunState.spawn(Spawner.SCENES[BASE[id]], at, gp)
 	return RunState.spawn(Spawner.SCENES[BASE[id]], at, {&"from_spawner": true, &"hp_mult": kind_hp * ramp})
+
+
+## M112b: an earlier stage's elite as it stands beside THE LINTER: its own HP times
+## Tuning.source_pair_hp, no key card (the run reads NO_KEY), its key card greyed out.
+static func pair_elite(id: String, at: Vector2) -> Node:
+	var params := {&"hp_mult": Tuning.source_pair_hp}
+	if id == "keylogger":
+		# Its own numbers (Tuning.kernel_keylogger_*). In stage 3 the kernel kinds read the
+		# chaser's instead (their _init never reaches KernelFoe's: see PLAN "Still open").
+		params[&"tune_root"] = "kernel"
+	var foe: Node = HeapFoes.spawn(id, at, params) if id == "warden" else (KernelFoes.spawn(id, at, params) if id == "keylogger" else NetworkFoes.spawn(id, at, params))
+	if foe != null:
+		foe.set_meta(NO_KEY, true)
+		foe.set_meta(&"card_look", "nokey_" + look_of(foe))
+	return foe
 
 
 ## M103 (owner 2026-12-09: "monsters die too fast", the later stages too easy): a common enemy's

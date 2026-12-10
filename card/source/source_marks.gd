@@ -66,6 +66,24 @@ func _draw() -> void:
 					var at: Vector2 = m["at"]
 					draw_texture_rect(ht, Rect2(Vector2(roundf(at.x - hs.x / 2.0), roundf(at.y + 28.0 - hs.y + PX)), hs), false, Color(1, 1, 1, 0.8))
 					_bar(at + Vector2(0, 40), float(m["u"]), KitArt.c("red", 3), 10.0)
+				# M112b: a picture on the floor ({key, make, at, a}: the breach's squiggle), THE
+				# COMPILER's conveyor ("belt": points, run: it moves) and its rings' paths ("oval").
+				"buf":
+					var ft := KitArt.tex_of(String(m["key"]), m["make"])
+					var fs := ft.get_size() * PX
+					var fa: Vector2 = m["at"]
+					draw_texture_rect(ft, Rect2(Vector2(roundf(fa.x - fs.x / 2.0), roundf(fa.y - fs.y / 2.0)), fs), false, Color(1, 1, 1, float(m.get("a", 1.0))))
+				"belt":
+					_belt(m["points"], k if bool(m.get("run", true)) else 0)
+				"oval":
+					var oc: Vector2 = m["at"]
+					var orx := float(m["rx"])
+					var ory := float(m["ry"])
+					var on := int(orx / 4.0)
+					for i in on:
+						if i % 4 < 2:
+							var oa := TAU * i / on
+							draw_rect(Rect2((oc + Vector2(cos(oa) * orx, sin(oa) * ory)).round() - Vector2(PX, PX) * 0.5, Vector2(PX, PX)), KitArt.c("mint", 1))
 				"pop":
 					var u := float(m["u"])
 					var s := (2.0 + 3.0 * u) * PX
@@ -81,3 +99,28 @@ func _bar(at: Vector2, u: float, col: Color, w: float) -> void:
 	draw_rect(Rect2(tl - Vector2(PX, PX), size + Vector2(PX, PX) * 2.0), KitArt.ink())
 	draw_rect(Rect2(tl, size), KitArt.c("ink", 2))
 	draw_rect(Rect2(tl, Vector2(roundf(size.x * clampf(u, 0.0, 1.0) / PX) * PX, size.y)), col)
+
+
+## M112b: THE COMPILER's conveyor along `points` (world px): an ink bed 16 art px wide, grey
+## plates, a lighter slat every 8 that steps with `k` (the belt runs away from the first point).
+func _belt(points: Array, k: int) -> void:
+	var step := 2.0 * PX
+	var n := 0
+	for pass_i in 3:
+		n = 0
+		for i in points.size() - 1:
+			var a: Vector2 = points[i]
+			var b: Vector2 = points[i + 1]
+			var d := a.distance_to(b)
+			var dir := (b - a) / maxf(d, 0.001)
+			var j := 0.0
+			while j <= d:
+				var p := (a + dir * j).round()
+				if pass_i == 0:
+					draw_rect(Rect2(p - Vector2(8, 6) * PX, Vector2(16, 12) * PX), KitArt.ink())
+				elif pass_i == 1:
+					draw_rect(Rect2(p - Vector2(7, 5) * PX, Vector2(14, 10) * PX), KitArt.c("grey", 0))
+				elif posmod(n - k, 8) < 2:
+					draw_rect(Rect2(p - Vector2(5, 3) * PX, Vector2(10, 6) * PX), KitArt.c("grey", 1))
+				j += step
+				n += 1

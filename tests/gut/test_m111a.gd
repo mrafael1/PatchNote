@@ -245,8 +245,8 @@ func test_spawn_rules_debuts_and_the_mix() -> void:
 	assert_eq(NetworkPlan.bodies("botnet"), 4, "a botnet counts its bots")
 
 
-func test_a_boot_reaches_stage_5_the_runs_last_stage() -> void:
-	assert_eq(Tuning.card_stages, 5, "M111b: the run's last stage is THE NETWORK")
+func test_a_boot_reaches_stage_5_in_the_normal_run() -> void:
+	assert_eq(Tuning.card_stages, 6, "M112b: the run's last stage is THE SOURCE; THE NETWORK is number 5, inside it")
 	assert_eq(Tuning.card_stages_built, 6, "M112a: stage 6 (THE SOURCE) is built too, for a dev boot")
 	await _boot(7, 5)
 	assert_eq(game.stage_no, 5)
@@ -270,14 +270,17 @@ func test_past_the_built_stages_a_boot_stops_at_the_last_one() -> void:
 	assert_eq(game.stage_no, 6, "M112a: THE SOURCE")
 
 
-func test_a_normal_run_ends_at_stage_5s_boss() -> void:
+## M112b: DDOS.EXE is a mid-run boss (Tuning.card_stages 6; test_m112b). With the run cut at THE
+## NETWORK, as it was before M112b, its boss still ends it.
+func test_a_run_cut_at_stage_5_ends_at_its_boss() -> void:
+	_tune("card_stages", 5)
 	await _boot(7, 5, "boss")
 	await wait_physics_frames(3)
 	assert_eq(game.stage.biome, "network")
 	assert_true(game.boss is DdosBoss, "DDOS.EXE")
 	_kill(game.boss)
 	await wait_physics_frames(2)
-	assert_true(game.shipped, "M111b: stage 5 is the run's last stage: its boss ends the run")
+	assert_true(game.shipped, "the run's last stage: its boss ends the run")
 	assert_eq(game.reward, "", "no module offer")
 
 

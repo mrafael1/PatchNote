@@ -83,6 +83,14 @@ func _draw() -> void:
 					var ps := pt.get_size() * PX
 					var pa: Vector2 = m["at"]
 					draw_texture_rect(pt, Rect2(Vector2(roundf(pa.x - ps.x / 2.0), roundf(pa.y - ps.y / 2.0)), ps), false)
+				# M112b: any picture a body states (THE LINTER's rule plates and icon, THE COMPILER's
+				# build log, BUILD bar, tag badges and ring glyphs): {key, make (-> KitBuf), at (its
+				# middle), a}.
+				"buf":
+					var ft := KitArt.tex_of(String(m["key"]), m["make"])
+					var fs := ft.get_size() * PX
+					var fa: Vector2 = m["at"]
+					draw_texture_rect(ft, Rect2(Vector2(roundf(fa.x - fs.x / 2.0), roundf(fa.y - fs.y / 2.0)), fs), false, Color(1, 1, 1, float(m.get("a", 1.0))))
 				"outlines":
 					var of := k % 2
 					var ot := KitArt.tex_of("raster_frag_outline|%d" % of, func() -> KitBuf: return KitRaster.frag_outline(of))

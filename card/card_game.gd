@@ -35,13 +35,15 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M112a"
+const BUILD := "M112b"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
-	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE."}   # M111b
+	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
+	6: "THIS IS WHERE I AM WRITTEN.\nIT IS REWRITING US."}   # M112b
 ## M111b: what the mascot says when a mid-run boss past THE KERNEL's falls (by its stage): it is
 ## down, the bug is not. (The last boss ends the run instead.)
-const BOSS_DOWN_LINES := {3: "ROOT IS DOWN. THE BUG GOT OUT.", 4: "VSYNC.SYS IS DOWN.\nTHE BUG IS ON THE WIRE."}
+const BOSS_DOWN_LINES := {3: "ROOT IS DOWN. THE BUG GOT OUT.", 4: "VSYNC.SYS IS DOWN.\nTHE BUG IS ON THE WIRE.",
+	5: "DDOS.EXE IS DOWN.\nTHE BUG IS IN THE SOURCE."}   # M112b
 const ART_MIN := Vector2i(534, 300)
 const ART_MAX := Vector2i(640, 360)
 const TOWER_W := 102
@@ -2879,6 +2881,10 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 			keys_dropped += 1
 			_drop_stage_key(_clamp(at, inside.grow(-24.0)))
 			perch.say("A KEY! %d OF %d." % [mini(keys_dropped, stage.keys_needed), stage.keys_needed], KitArt.BLOB_SURPRISED)
+		elif enemy.has_meta(CardFoes.NO_KEY):
+			# M112b: the earlier stage's elite beside THE LINTER carries no key card: bits only.
+			ring = Tuning.card_path_elite_bits
+			perch.say("NO KEY ON THAT ONE.\nTHE LINTER HOLDS IT." if key == &"none" else "NO KEY ON THAT ONE. BITS.", KitArt.BLOB_HAPPY)
 		elif key == &"none":
 			key = &"floor"
 			key_room = current

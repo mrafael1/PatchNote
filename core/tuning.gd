@@ -391,8 +391,8 @@ var card_noon_s := 3.0                # HIGH NOON (Quick-draw touching Timer): a
 var card_noon_par_s := 1.0            # ...and each draw-shot kill adds this many seconds to the par
 var card_panic_packs := 1             # PANIC ROOM (Locked room touching Booster): packs the sealed room's cache adds to the Booster's stack
 # M73: the second batch of modules (all first guesses, untuned) and the stage chain.
-var card_stages := 5                 # the last stage's number (M79a: stage 2 is THE HEAP; M81a: 3 is THE KERNEL; M110b: 4 is THE RASTER; M111b: 5 is THE NETWORK). M85: the run starts at
-                                     # stage 0, the KEY STAGE, so a run has card_stages + 1 stages, shown as STAGE 1-6
+var card_stages := 6                 # the last stage's number (M79a: stage 2 is THE HEAP; M81a: 3 is THE KERNEL; M110b: 4 is THE RASTER; M111b: 5 is THE NETWORK; M112b: 6 is THE SOURCE). M85: the run starts at
+                                     # stage 0, the KEY STAGE, so a run has card_stages + 1 stages, shown as STAGE 1-7
 var card_key_stage_keys := 2         # M85: the KEY STAGE's armory door needs this many stage keys (one per epic room)
 # M79a (v15 stages_design.md 3, owner 2026-12-04): stage 2, THE HEAP. First guesses, to tune by play.
 var card_stage_rooms: Array[int] = [9, 11, 13, 13, 13, 15]   # rooms in stages 1, 2, 3 (owner: 9 / 11 / 13; stage 1 keeps card_rooms); M110a: stage 4, 13; M111a: stage 5, 13; M112a: stage 6, 15
@@ -793,7 +793,7 @@ var network_lag_safe := 0.6          # ...then nothing hits the ghost for this l
 var network_lag_merge := 0.5 * TILE  # ...and never while it stands this close to the player (one hit, not two)
 var network_lag_reach := 0.4 * TILE  # ...a shot hits the ghost within this of its middle
 # M112a (v21 stages_design.md 2 and 5, owner 2026-12-10): stage 6, THE SOURCE (shown as STAGE 7).
-# First guesses, to tune by play. A normal run still ends at DDOS.EXE: card_stages stays 5 until M112b.
+# First guesses, to tune by play. M112b: the stage is in the normal run (card_stages 6).
 var card_s6_enemies := 2.1           # a stage 6 fight room's enemies times this (a loop counts 6, a merge conflict 2)
 var card_s6_deep := 4                # ...rooms this deep or deeper get one more
 var card_s6_enemies_max := 13
@@ -849,6 +849,56 @@ var source_revert_bar := 1.0         # ...WALL BARs on all four walls this long.
 var source_revert_back := 3.0        # ...then every enemy stands where it stood this long ago...
 var source_revert_every := 7.0       # ...and the next bars come this long after a snap
 var source_revert_clear := 1.5 * TILE   # ...never closer than this to the player (plus the body's half width)
+# M112b: THE LINTER (stage 6's elite), the elite pair, THE COMPILER (the run's last boss). First guesses.
+var source_linter_hp := 52.0         # THE LINTER (MAN-IN-THE-MIDDLE has 48)
+var source_linter_speed := 60.0      # ...it walks at the player slowly: its rules are the danger
+var source_linter_knockback_scale := 0.15
+var source_linter_keep := 190.0      # ...and stops this far from them (px): it never covers the player and the icon
+var source_linter_rule_s := 3.0      # a rule is in force this long...
+var source_linter_free_s := 1.5      # ...then this long free (the next rule's plate is outlined), a fixed cycle of three
+var source_linter_grace := 0.3       # ...a rule does not bite for this long after it comes in
+var source_linter_still_speed := 40.0   # NO STANDING STILL: slower than this (px/s)...
+var source_linter_still_s := 0.35    # ...for this long is standing still
+var source_linter_squiggle := 0.4    # a breach: the red squiggle and the LANE show this long (x kernel_tell)...
+var source_linter_lock := 0.15       # ...the LANE follows the player until this long before the zap...
+var source_linter_zap_s := 0.2       # ...then the ruler zaps the LANE for this long (one hit)
+var source_linter_zap_w := 18.0      # ...this wide (half, world px)
+var source_linter_weak_s := 1.5      # after NO FIRING it takes...
+var source_linter_weak_mult := 2.0   # ...this many times the damage for that long
+var source_pair_hp := 1.5            # the earlier stage's elite that stands with THE LINTER: its own HP times this
+var source_compiler_hp := 240.0      # THE COMPILER (DDOS.EXE has 210)
+var source_compiler_line_s := 0.55   # entrance: one build log line every this many seconds (a header, a line a module, the kills)
+var source_compiler_log_hold := 1.2  # ...the full log stays this long, then the fight starts
+var source_compiler_plate_hp := 14.0 # an overclocked module adds a plate that soaks this much
+var source_compiler_plates_max := 4
+var source_compiler_phase2 := 0.65   # LINK from this HP
+var source_compiler_phase3 := 0.30   # RELEASE from this HP
+var source_compiler_shift := 1.2     # a phase change: this long without damage either way
+var source_compiler_idle := 1.1      # between two attacks
+var source_compiler_tell := 0.6      # every attack's tell (x kernel_tell)
+var source_compiler_semi_bursts := 3 # LEX ";": this many aimed fans of 3...
+var source_compiler_semi_gap := 0.16 # ...this far apart
+var source_compiler_open_n := 9      # LEX "{": one wide fan of this many...
+var source_compiler_open_arc := 150.0   # ...over this many degrees...
+var source_compiler_open_speed := 360.0
+var source_compiler_close_n := 14    # LEX "}": a full ring of this many...
+var source_compiler_close_speed := 290.0
+var source_compiler_build_s := 6.0   # LINK: the BUILD bar fills a quarter in this many seconds...
+var source_compiler_wave := 3        # ...and ships this many enemies at each quarter...
+var source_compiler_adds_max := 6    # ...unless this many of its enemies still stand (the bar waits at the mark)
+var source_compiler_wave_tell := 0.8 # ...their SPOTs show this long before (x kernel_tell)
+var source_compiler_stall := 3.0     # a hit on the lit belt gear stalls the bar this long...
+var source_compiler_gear_cool := 3.0 # ...then the gear is dark (it cannot be stalled) this long
+var source_compiler_link_idle := 1.6 # LINK: its own volleys are this far apart
+var source_compiler_ring_turn := 0.45   # RELEASE: the outer glyph ring turns this many radians a second, the inner one the other way x1.4
+var source_compiler_ring_in := 1.0   # ...the rings come in as outlines this long before they hurt
+var source_compiler_ring_r := 13.0   # ...a ring glyph hurts within this (world px)
+var source_compiler_lane_arc := 0.45 # the 3-LANE fan: the side lanes this many radians off the aimed one...
+var source_compiler_lane_s := 0.2    # ...lit this long (one hit)...
+var source_compiler_lane_w := 16.0   # ...this wide (half)
+var source_compiler_dash := 900.0    # its dash along a LANE through the player (px/s)...
+var source_compiler_rest := 0.7      # ...then it rests this long where it stopped...
+var source_compiler_back := 320.0    # ...and walks back to the room's middle at this speed
 # M111b (v21 stages_design.md 4): stage 5's elite and boss. First guesses, to tune by play.
 var network_mitm_hp := 48.0          # MAN-IN-THE-MIDDLE (THE THROTTLER has 44)
 var network_mitm_speed := 70.0       # it walks at the player while it holds nothing to send

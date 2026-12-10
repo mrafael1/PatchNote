@@ -18,10 +18,14 @@ const SCRIPTS := {
 	"bug": "res://card/source/source_bug.gd",
 	"half": "res://card/source/source_merge.gd",
 	"todo": "res://card/source/source_todo.gd",
+	"linter": "res://card/source/source_linter.gd",      # M112b: the elite
+	"compiler": "res://card/source/source_compiler.gd",  # M112b: the boss (it moves itself: no Mover)
+	"gear": "res://card/source/source_gear.gd",          # M112b: the boss's belt gear
 }
 ## The body's box in world px (3 world px to the art px; the sprite is drawn by KitActor).
 const BOX := {
 	"null": Vector2(42, 30), "loop": Vector2(48, 48), "bug": Vector2(24, 21), "half": Vector2(33, 57), "todo": Vector2(54, 51),
+	"linter": Vector2(90, 96), "compiler": Vector2(240, 156), "gear": Vector2(51, 51),
 }
 
 static var _scenes := {}
@@ -55,7 +59,11 @@ static func scene(kind: String) -> PackedScene:
 	mover.name = "Mover"
 	var health := Health.new()
 	health.name = "Health"
-	for c: Node in [cs, visual, mover, health]:
+	var parts: Array[Node] = [cs, visual, mover, health]
+	if kind == "compiler":
+		parts.erase(mover)   # M112b: the boss moves itself
+		mover.free()
+	for c: Node in parts:
 		body.add_child(c)
 		c.owner = body
 	var packed := PackedScene.new()

@@ -44,7 +44,8 @@ static func bodies(id: String) -> int:
 
 ## A room's spawn list: [[id, col, row]] (StageRoom.spawns). `debut`: the kind this room brings
 ## first ("" a mixed room). The elite's and the boss's rooms hold "elite" and "boss" as every
-## stage's do (CardFoes.spawn says what stands in for them until M112b).
+## stage's do (M112b: THE LINTER and THE COMPILER); the elite's room also holds one of
+## CardFoes.PAIR_ELITES.
 static func spawns(room: StageRoom, rng: RandomNumberGenerator, debut: String) -> void:
 	var mid := Vector2i(StageRoom.cols / 2, (StageRoom.rows + 1) / 2)
 	var taken: Array[Vector2i] = []
@@ -59,8 +60,15 @@ static func spawns(room: StageRoom, rng: RandomNumberGenerator, debut: String) -
 			else:
 				ids = mixed(rng, n)
 		StageRoom.ELITE:
-			room.spawns.append([StageRoom.ELITE, mid.x, mid.y])
-			taken.append(mid)
+			# M112b (owner review 2026-12-10): THE LINTER and one elite of an earlier stage, six
+			# tiles apart. Which one: the room's salt (drawn from the stage's stream just before), so
+			# no other draw of the stage moves.
+			var lint := Vector2i(mid.x - 3, mid.y)
+			var pair := Vector2i(mid.x + 3, mid.y)
+			room.spawns.append([StageRoom.ELITE, lint.x, lint.y])
+			room.spawns.append([CardFoes.PAIR_ELITES[posmod(room.salt, CardFoes.PAIR_ELITES.size())], pair.x, pair.y])
+			taken.append(lint)
+			taken.append(pair)
 			ids = mixed(rng, Tuning.card_elite_adds)
 		StageRoom.BOSS:
 			room.spawns.append(["boss", mid.x, mid.y - 2])

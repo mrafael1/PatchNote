@@ -63,3 +63,29 @@ static func safe_spot(body: Node2D, spots: Array, reach: float) -> Vector2:
 		if clear_of_player(body.get_tree(), s, reach) and free_at(body, s):
 			return s
 	return Vector2.INF
+
+
+## M112b: the corners of the room the HUD covers, as shares of the floor: the mascot and its
+## bubble (bottom-left), the minimap (top-right). Nothing that must be read stops there.
+const HUD_CORNERS: Array[Rect2] = [Rect2(0.0, 0.74, 0.42, 0.26), Rect2(0.74, 0.0, 0.26, 0.26)]
+
+
+## True when `p` (world px) is under the mascot's corner or the minimap.
+static func under_hud(p: Vector2) -> bool:
+	var f := StageRoom.floor_rect()
+	var s := (p - f.position) / f.size
+	for r in HUD_CORNERS:
+		if r.has_point(s):
+			return true
+	return false
+
+
+## `end` pulled back toward `from` until it is under no HUD corner (a move's last point).
+static func hud_clear(end: Vector2, from: Vector2) -> Vector2:
+	var back := (from - end).normalized() * 12.0
+	var out := end
+	var n := 0
+	while under_hud(out) and n < 80 and out.distance_to(from) > 12.0:
+		out += back
+		n += 1
+	return out

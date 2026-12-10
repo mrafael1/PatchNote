@@ -5,14 +5,21 @@ extends SceneTree
 ## merge half returning, the TODO's wireframe, its lane and its lunge, the DEPRECATED kinds and
 ## their warning triangles), then a REVERT room (the door plate and the minimap mark, the wall
 ## bars with the ghosts, the snap, the same under reduce_flashing).
+## M112b (--only=b): THE LINTER (its rule plates, the icon over the player, a breach's squiggle,
+## LANE and zap, the x2 window), the elite pair and the key card, THE COMPILER (the build log and
+## the framed bay, LEX's three glyph volleys, LINK's belt, gear, BUILD bar and wave, RELEASE's
+## rings, 3-LANE fan and dash, the eject and the end), the seven pips, DDOS.EXE's nodes clear of
+## the mascot, its ball stopping short of the mascot's corner, its mid-run reward and the armory
+## line before stage 7.
 ##
-##   godot --path . -s tools/card_source_shots.gd -- [out_dir]
+##   godot --path . -s tools/card_source_shots.gd -- [out_dir] [--only=a|b]
 ##
 ## Real window at 1602 x 900. Never opens the save (the run scene does not). The player is
 ## invincible. A hard timer quits the tool whatever happens.
 
-const HARD_QUIT := 300.0
+const HARD_QUIT := 540.0
 var _dir := "res://.check/m112a"
+var _only := ""
 var _game: Node   # a CardGame (untyped: a tool script compiles before the autoloads exist)
 
 
@@ -66,31 +73,43 @@ func _hold(at: Vector2, node: Object, prop: StringName, value: int, frames := 90
 		await physics_frame
 
 
-func _boot(stage_no: int) -> void:
+func _boot(stage_no: int, room := "") -> void:
 	var card_game: GDScript = load("res://card/card_game.gd")
 	card_game.next_seed = 7
 	card_game.next_stage_no = stage_no
-	card_game.next_room = ""
+	card_game.next_room = room
 	_game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
 	root.add_child(_game)
 	current_scene = _game
+	card_game.next_room = ""
 	await _wait(40)
 	root.get_node("RunState").invincible = true
 
 
 func _run() -> void:
 	for a: String in OS.get_cmdline_user_args():
-		if not a.begins_with("--"):
+		if a.begins_with("--only="):
+			_only = a.trim_prefix("--only=")
+		elif not a.begins_with("--"):
 			_dir = a
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir))
 	DisplayServer.window_set_size(Vector2i(1602, 900))
 	for i in 6:
 		await process_frame
-	await _boot(6)
-	await _shot("00_start_room")
-	await _rooms()
-	await _enemies()
-	await _revert()
+	if _only != "b":
+		await _boot(6)
+		await _shot("00_start_room")
+		await _rooms()
+		await _enemies()
+		await _revert()
+		paused = false
+		_game.queue_free()
+		for i in 6:
+			await process_frame
+	if _only != "a":
+		await _linter()
+		await _compiler()
+		await _ddos()
 	print("[card_source_shots] done")
 	quit(0)
 
@@ -273,3 +292,233 @@ func _revert() -> void:
 	await _stay(at, 3)
 	await _shot("67_revert_snapped_reduce_flashing")
 	settings["reduce_flashing"] = false
+
+
+# --- M112b -----------------------------------------------------------------------------------------
+
+## The player walks a small circle round `c` (never standing still) for `frames` ticks, or until
+## `node`'s `prop` is `value`.
+func _circle(c: Vector2, frames: int, node: Object = null, prop: StringName = &"", value: Variant = null) -> void:
+	for i in frames:
+		if node != null and is_instance_valid(node) and node.get(prop) == value:
+			break
+		_game.player.global_position = c + Vector2.from_angle(i * 0.12) * 46.0
+		await physics_frame
+	await process_frame
+
+
+func _again() -> void:
+	paused = false
+	_game.queue_free()
+	for i in 6:
+		await process_frame
+	paused = false
+
+
+func _linter() -> void:
+	var room_script: GDScript = load("res://card/stage_room.gd")
+	var info: GDScript = load("res://core/damage_info.gd")
+	await _boot(6)
+	await _shot("68_minimap_seven_pips")
+	_game.dev_room("elite")
+	await _wait(12)
+	await _shot("70_elite_pair_room")
+	var l: Node = null
+	var pair: Node = null
+	for e in get_nodes_in_group(&"enemy"):
+		if e.get(&"heap_kind") == "linter":
+			l = e
+		elif e.has_meta(&"card_no_key"):
+			pair = e
+		else:
+			e.queue_free()
+	var mid: Vector2 = room_script.floor_rect().get_center()
+	var at := mid + Vector2(-60, 230)
+	# The pair elite first: no key on it.
+	_kill(pair)
+	await _circle(at, 40)
+	await _shot("71_pair_elite_down_no_key")
+	# Free time: the next rule's plate is outlined.
+	await _circle(at, 600, l, &"on", false)
+	await _circle(at, 30)
+	await _shot("72_linter_free_next_rule_outlined")
+	# NO STANDING STILL: in force, then broken.
+	await _circle(at, 600, l, &"on", true)
+	await _circle(at, 40)
+	await _shot("73_linter_no_standing_still")
+	await _hold(at, l, &"breach", 1, 300)
+	await _stay(at, 12)
+	await _shot("74_linter_breach_squiggle_and_lane")
+	await _hold(at, l, &"breach", 2, 300)
+	await _stay(at, 4)
+	await _shot("75_linter_zap")
+	# NO DASH and NO FIRING.
+	await _circle(at, 900, l, &"rule", 1)
+	await _circle(at, 900, l, &"on", true)
+	await _circle(at, 50)
+	await _shot("76_linter_no_dash")
+	await _circle(at, 900, l, &"rule", 2)
+	await _circle(at, 900, l, &"on", true)
+	await _circle(at, 50)
+	await _shot("77_linter_no_firing")
+	# Its guard is down as NO FIRING ends.
+	await _circle(at, 900, l, &"on", false)
+	await _circle(at, 20)
+	l.get_node("Health").take(info.make(4.0, &"projectile", &"player", l.global_position + Vector2(0, 60)))
+	await _circle(at, 6)
+	await _shot("78_linter_guard_down_x2")
+	_kill(l)
+	await _circle(at, 50)
+	await _shot("79_linter_down_key_card")
+	await _again()
+
+
+func _compiler() -> void:
+	var room_script: GDScript = load("res://card/stage_room.gd")
+	var info: GDScript = load("res://core/damage_info.gd")
+	await _boot(6)
+	_game.card.slot_in("booster", -1, 0)
+	_game.card.slot_in("gold", -1, 2)
+	_game.card.slot_in("teleport", -1, 0)
+	_game.card.slot_in("level_up", -1, 2)
+	await _wait(4)
+	_game.dev_room("boss")
+	await _wait(6)
+	var c: Node = _game.boss
+	var fr: Rect2 = room_script.floor_rect()
+	var mid: Vector2 = fr.get_center()
+	var south := mid + Vector2(-80, 250)
+	for i in 600:
+		if int(c.log_shown) >= 2:
+			break
+		_game.player.global_position = south
+		await physics_frame
+	await _stay(south, 12)
+	await _shot("80_compiler_build_log_second_line_bay_framed")
+	for i in 600:
+		if int(c.log_shown) >= c.log_rows.size():
+			break
+		_game.player.global_position = south
+		await physics_frame
+	await _stay(south, 20)
+	await _shot("81_compiler_build_log_full")
+	await _hold(south, c, &"act", 2, 600)
+	await _stay(south, 10)
+	await _shot("82_compiler_plates_and_name")
+	# LEX: ";" "{" "}".
+	await _hold(south, c, &"act", 3, 600)
+	await _stay(south, 22)
+	await _shot("83_lex_semicolon_tell")
+	await _hold(south, c, &"act", 4, 300)
+	await _stay(south, 26)
+	await _shot("84_lex_semicolon_fans")
+	await _hold(south, c, &"act", 3, 600)
+	await _hold(south, c, &"act", 4, 300)
+	await _stay(south, 34)
+	await _shot("85_lex_open_brace_fan")
+	await _hold(south, c, &"act", 3, 600)
+	await _hold(south, c, &"act", 4, 300)
+	await _stay(south, 38)
+	await _shot("86_lex_close_brace_ring")
+	# LINK.
+	c.plates = 0
+	c.get_node("Health").hp_ratio = 0.6
+	var west := mid + Vector2(-330, 120)
+	await _stay(west, 30)
+	await _shot("87_link_shift_line")
+	await _hold(west, c, &"act", 2, 600)
+	await _stay(west, 150)
+	await _shot("88_link_belt_gear_build_bar")
+	for i in 900:
+		if c.wave_told():
+			break
+		_game.player.global_position = west
+		await physics_frame
+	await _stay(west, 24)
+	await _shot("89_link_wave_on_the_belt")
+	for i in 600:
+		if int(c.waves) >= 1:
+			break
+		_game.player.global_position = west
+		await physics_frame
+	await _stay(west, 30)
+	await _shot("90_link_wave_shipped")
+	for i in 600:
+		if c.gear_lit():
+			break
+		_game.player.global_position = west
+		await physics_frame
+	c.gear.get_node("Health").take(info.make(1.0, &"projectile", &"player", c.gear.global_position + Vector2(0, 40)))
+	await _stay(west, 40)
+	await _shot("91_link_gear_hit_stalled")
+	# RELEASE.
+	c.get_node("Health").hp_ratio = 0.28
+	await _stay(west, 40)
+	await _shot("92_release_shift")
+	var out := mid + Vector2(410, 300)
+	await _hold(out, c, &"act", 2, 600)
+	for i in 300:
+		if float(c.rings_u) >= 1.0:
+			break
+		_game.player.global_position = out
+		await physics_frame
+	await _stay(out, 10)
+	await _shot("93_release_white_and_mint_rings")
+	await _hold(out, c, &"act", 5, 600)
+	await _stay(out, 20)
+	await _shot("94_release_three_lane_tell")
+	await _hold(out, c, &"act", 6, 300)
+	await _stay(out, 5)
+	await _shot("95_release_three_lanes_zap")
+	var nw := mid + Vector2(-380, -230)
+	await _hold(nw, c, &"act", 7, 600)
+	await _stay(nw, 20)
+	await _shot("96_release_dash_tell")
+	await _hold(nw, c, &"act", 8, 300)
+	await _stay(nw, 4)
+	await _shot("97_release_dash")
+	await _hold(nw, c, &"act", 2, 900)
+	_kill(c)
+	await _wait(14)
+	await _shot("98_compiler_ejects")
+	for i in 400:
+		await process_frame
+		if _game.ended != &"":
+			break
+	for i in 30:
+		await process_frame
+	await _shot("99_end_summary_v1_shipped")
+	await _again()
+
+
+## DDOS.EXE: the leftovers of M111b and its mid-run fall.
+func _ddos() -> void:
+	var room_script: GDScript = load("res://card/stage_room.gd")
+	await _boot(5, "boss")
+	var d: Node = _game.boss
+	var fr: Rect2 = room_script.floor_rect()
+	var mid: Vector2 = fr.get_center()
+	var south := mid + Vector2(120, 230)
+	await _hold(south, d, &"act", 1, 900)
+	await _stay(south, 60)
+	await _shot("a0_ddos_wall_node_clear_of_the_mascot")
+	d.get_node("Health").hp_ratio = 0.2
+	var corner := Vector2(fr.position.x + 90.0, fr.end.y - 60.0)
+	await _hold(corner, d, &"act", 6, 1500)
+	await _stay(corner, 26)
+	await _shot("a1_ddos_lane_at_the_mascots_corner")
+	await _hold(corner, d, &"act", 8, 600)
+	await _stay(mid + Vector2(300, -100), 24)
+	await _shot("a2_ddos_ball_stuck_short_of_the_corner")
+	_kill(d)
+	await _wait(30)
+	await _shot("a3_ddos_mid_run_glitches_out")
+	for i in 300:
+		await physics_frame
+		if _game.reward != "":
+			break
+	await _wait(50)
+	await _shot("a4_ddos_mid_run_reward_and_core")
+	_game.open_terminal()
+	await _wait(50)
+	await _shot("a5_armory_line_before_stage_7")

@@ -266,7 +266,7 @@ func test_spawn_rules_debuts_and_the_mix() -> void:
 	assert_eq(Tuning.card_s6_share, [45, 20, 15] as Array[int])
 
 
-func test_a_dev_boot_reaches_stage_6_with_stand_ins() -> void:
+func test_a_boot_reaches_stage_6_the_runs_last_stage() -> void:
 	assert_eq(Tuning.card_stages_built, 6)
 	await _boot(7, 6)
 	assert_eq(game.stage_no, 6)
@@ -276,15 +276,12 @@ func test_a_dev_boot_reaches_stage_6_with_stand_ins() -> void:
 	assert_eq(game.room_view.biome, "source", "baked in the editor's look")
 	assert_eq(game.stage.rooms.size(), 15)
 	assert_not_null(game.source_marks)
-	assert_eq(CardGame.BUILD, "M112a")
-	# The stand-ins M112b replaces.
-	assert_eq(CardFoes.SOURCE_ELITE_STANDIN, "mitm")
-	assert_eq(CardFoes.SOURCE_BOSS_STANDIN, "ddos")
+	# M112b: the stage's own elite and boss (the stand-ins are gone).
 	var elite := CardFoes.spawn(StageRoom.ELITE, _mid(), 6)
 	var boss := CardFoes.spawn("boss", _mid() + Vector2(0, -150), 6)
 	await wait_physics_frames(2)
-	assert_true(elite is MitmElite, "MAN-IN-THE-MIDDLE stands in for the elite")
-	assert_true(boss is DdosBoss, "DDOS.EXE stands in for the boss")
+	assert_true(elite is LinterElite, "THE LINTER is the stage's elite")
+	assert_true(boss is CompilerBoss, "THE COMPILER is the stage's boss")
 
 
 func test_past_the_built_stages_a_boot_stops_at_stage_6() -> void:
@@ -292,8 +289,11 @@ func test_past_the_built_stages_a_boot_stops_at_stage_6() -> void:
 	assert_eq(game.stage_no, 6, "never past the last stage built")
 
 
-func test_a_normal_run_still_ends_at_ddos_exe() -> void:
-	assert_eq(Tuning.card_stages, 5, "the run's last stage is THE NETWORK until M112b")
+## M112b: the stage is in the normal run (Tuning.card_stages 6; test_m112b). With the run cut at
+## THE NETWORK, as it was in M112a, DDOS.EXE still ends it.
+func test_a_run_cut_at_the_network_still_ends_at_ddos_exe() -> void:
+	assert_eq(Tuning.card_stages, 6, "M112b: the run's last stage is THE SOURCE")
+	_tune("card_stages", 5)
 	await _boot(7, 5, "boss")
 	await wait_physics_frames(3)
 	assert_eq(game.stage.biome, "network")

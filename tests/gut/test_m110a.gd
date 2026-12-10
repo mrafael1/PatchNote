@@ -222,7 +222,7 @@ func test_spawn_rules_debuts_and_the_mix() -> void:
 
 
 func test_a_boot_reaches_stage_4_in_the_normal_run() -> void:
-	assert_eq(Tuning.card_stages, 5, "M111b: the run's last stage is THE NETWORK; THE RASTER is number 4, inside it")
+	assert_eq(Tuning.card_stages, 6, "M112b: the run's last stage is THE SOURCE; THE RASTER is number 4, inside it")
 	assert_gte(Tuning.card_stages_built, 4)   # M111a: 5 (THE NETWORK, a dev boot only)
 	await _boot(7, 4)
 	assert_eq(game.stage_no, 4)

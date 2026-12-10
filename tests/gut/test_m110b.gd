@@ -613,7 +613,7 @@ func test_reduce_flashing_keeps_the_tells_and_the_art_has_its_frames() -> void:
 # --- the run ---------------------------------------------------------------------------------------
 
 func test_root_mid_run_ejects_gives_its_reward_and_the_armory_leads_to_the_raster() -> void:
-	assert_eq(Tuning.card_stages, 5, "M111b: the run's last stage is THE NETWORK")
+	assert_eq(Tuning.card_stages, 6, "M112b: the run's last stage is THE SOURCE")
 	await _boot(7, 3, "boss")
 	await wait_physics_frames(3)
 	assert_true(game.boss is RootBoss)
@@ -674,8 +674,8 @@ func test_with_the_run_cut_at_the_raster_vsync_ends_it_as_v1_with_its_screen_off
 
 
 func test_the_minimap_lights_the_fifth_stage_pip_in_stage_4() -> void:
-	assert_eq(KitProps.STAGE_PIPS, 6, "M111b: six pips (STAGE 1-6)")
-	assert_eq(CardGame.shown_stage(Tuning.card_stages), 6, "M111b: the run shows 6 stages")
+	assert_eq(KitProps.STAGE_PIPS, 7, "M112b: seven pips (STAGE 1-7)")
+	assert_eq(CardGame.shown_stage(Tuning.card_stages), 7, "M112b: the run shows 7 stages")
 	await _boot(7, 4)
 	assert_eq(game.stage_no, 4)
 	# The minimap's pips: the 5th lights in stage 4 only, and it clears the key's slot.

@@ -808,7 +808,7 @@ func test_deploy_leads_to_stage_two_then_three_then_the_end() -> void:
 	assert_not_null(game.boss, "stage 3 has its boss")
 	assert_true(game.dev_room("terminal"))
 	game.terminal.buy(game.terminal.deploy_index())
-	# M110b: stage 3 is no longer the last. M111b: nor is stage 4; the run ends after stage 5.
+	# M110b: stage 3 is no longer the last. M111b: nor is stage 4. M112b: nor stage 5; the run ends after stage 6.
 	assert_eq(game.ended, &"", "the run goes on after stage 3")
 	assert_eq(game.stage_no, 4)
 	assert_true(game.dev_room("terminal"))
@@ -817,8 +817,12 @@ func test_deploy_leads_to_stage_two_then_three_then_the_end() -> void:
 	assert_eq(game.stage_no, 5)
 	assert_true(game.dev_room("terminal"))
 	game.terminal.buy(game.terminal.deploy_index())
-	assert_eq(game.ended, &"clean", "the run ends after stage 5")
-	assert_eq(game.stage_no, 5)
+	assert_eq(game.ended, &"", "M112b: the run goes on after stage 5")
+	assert_eq(game.stage_no, 6)
+	assert_true(game.dev_room("terminal"))
+	game.terminal.buy(game.terminal.deploy_index())
+	assert_eq(game.ended, &"clean", "the run ends after stage 6")
+	assert_eq(game.stage_no, 6)
 	assert_eq(game.summary()["modules"], ["crates", "timer"])
 	assert_true(get_tree().paused)
 	RunState.clear_pauses()
