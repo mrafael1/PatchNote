@@ -487,12 +487,12 @@ func rest_grip() -> Vector2:
 	return Vector2(-REST_GRIP.x if blade_flip() else REST_GRIP.x, REST_GRIP.y) * px
 
 
-## True when the weapon is drawn behind the body: a gun pointing up; the blade at rest (M108.5:
-## the body covers what of it overlaps) and on the last half of its way back to the hip.
+## True when the weapon is drawn behind the body: a gun pointing up. M108.6 (owner 2026-12-10:
+## "katana in front is better"): the blade at the hip is drawn in front of the body, always.
 func gun_behind() -> bool:
-	if swinging():
-		return _swing_t >= SWING_TIME + (SWING_HOLD - SWING_TIME) * 0.5 or KitGuns.behind(gun_index())
-	return blade_held() or KitGuns.behind(gun_index())
+	if blade_held():
+		return false
+	return KitGuns.behind(gun_index())
 
 
 ## M108.1: the Katana slashes: a draw-cut. The blade leaves the hip, sweeps under and across the

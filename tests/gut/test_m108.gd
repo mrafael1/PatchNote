@@ -871,7 +871,7 @@ func test_the_blade_rests_at_the_hip_behind_the_body() -> void:
 	kit.gun = "katana"
 	kit.aim = Vector2.RIGHT
 	var rest := kit.hold_dir()
-	assert_true(kit.gun_behind(), "at rest it is drawn behind the body")
+	assert_false(kit.gun_behind(), "M108.6: at rest it is drawn in front of the body")
 	assert_lt(rest.x, -0.5, "the blade trails behind, away from the facing")
 	assert_gt(rest.y, 0.2, "and a little down")
 	assert_lt(kit.rest_grip().x, 0.0, "the hand at the hip, behind the middle")
@@ -879,7 +879,7 @@ func test_the_blade_rests_at_the_hip_behind_the_body() -> void:
 	for aim: Vector2 in [Vector2(0.2, -1.0).normalized(), Vector2(0.2, 1.0).normalized(), Vector2(1.0, 0.6).normalized()]:
 		kit.aim = aim
 		assert_almost_eq(kit.hold_dir().angle(), rest.angle(), 0.001, "it never follows the cursor")
-		assert_true(kit.gun_behind())
+		assert_false(kit.gun_behind())
 	kit.aim = Vector2.LEFT
 	assert_gt(kit.hold_dir().x, 0.5, "mirrored when the player faces left")
 	assert_gt(kit.rest_grip().x, 0.0)
