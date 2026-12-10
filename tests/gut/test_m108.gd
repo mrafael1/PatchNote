@@ -277,7 +277,7 @@ func test_the_lunge_stops_short_of_an_enemy_and_at_a_wall() -> void:
 func test_the_edge_recovers_before_the_next_slash() -> void:
 	await _boot()
 	var m := _slot("katana", 0)
-	assert_almost_eq(float(m.call(&"swing_s")), 0.65, 0.001, "M108.4: 0.5 to 0.65 s")
+	assert_almost_eq(float(m.call(&"swing_s")), 0.9, 0.001, "M108.8 (owner: a bit too strong): 0.65 to 0.9 s")
 	assert_eq(game.tower.card(0)["blade"], 8, "the tray: the edge ready")
 	assert_almost_eq(float(m.widget_state()["edge"]), 1.0, 0.001)
 	m.set(&"held", true)
@@ -288,7 +288,7 @@ func test_the_edge_recovers_before_the_next_slash() -> void:
 	assert_almost_eq(float(m.widget_state()["edge"]), 0.0, 0.001)
 	m.call(&"blade_tick", DT)
 	assert_eq(int(m.get(&"swings")), 1, "holding fire does not slash while the edge recovers")
-	game.loadout().current().ready_in = 0.325
+	game.loadout().current().ready_in = 0.45
 	assert_eq(game.tower.card(0)["blade"], 4, "half recovered")
 	game.loadout().current().ready_in = 0.0
 	m.call(&"blade_tick", DT)
