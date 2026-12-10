@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M108.6"
+const BUILD := "M109.2"
 const ART_MIN := Vector2i(534, 300)
 const ART_MAX := Vector2i(640, 360)
 const TOWER_W := 102
@@ -1064,7 +1064,7 @@ func _process(delta: float) -> void:
 		kit.gold = cl > 0.0 and (cl > 0.5 or SaveGame.reduce_flashing() or int(cl * 10.0) % 2 == 0)
 		kit.rush = overdrive() > 0.0   # M108: Parry's Overdrive leaves the dash's trail
 		var blade_mod := card.at(card.find("katana"))
-		kit.dash_cool = float(blade_mod.call(&"dash_cooldown")) if blade_mod != null else Tuning.dash_cooldown   # M108.3: the long dash cools longer
+		kit.blade_ready = blade_mod != null and float(blade_mod.call(&"edge")) >= 1.0   # M108.7: the sheath shines when the slash is ready
 		if owner != null and owner.id == "slow_motion":
 			kit.ring = &"cells"
 			kit.ring_v = float(owner.get(&"meter"))
@@ -3994,10 +3994,23 @@ func overdrive() -> float:
 
 ## M108: the Katana's slash at `at` toward `dir`: a crescent (`flip` mirrors it: the draw-cut
 ## rises from the hip the player carries the blade on; `hot`: overclocked). Under reduce_flashing
-## its white frame is skipped.
-func slash_fx(at: Vector2, dir: Vector2, flip: bool, hot: bool) -> void:
+## its white frame is skipped. M108.7: `lunge`: the px the player lunged to get to `at`: a streak
+## of light lies along it, behind the player (its white frames skipped under reduce_flashing).
+func slash_fx(at: Vector2, dir: Vector2, flip: bool, hot: bool, lunge := 0.0) -> void:
 	if not is_instance_valid(world):
 		return
+	if lunge >= 4.0:
+		# From 10 art px behind where the lunge began to 4 short of the player.
+		var n := roundi(lunge / KitFx.PX) + 6
+		var trail := KitFx.new()
+		for f in range(2 if SaveGame.reduce_flashing() else 0, KitMods3.STREAK_FRAMES):
+			trail.frames.append(KitArt.tex_of("streak|%d|%d|%d" % [n, f, int(hot)], func() -> KitBuf: return KitMods3.lunge_streak(n, f, hot)))
+		trail.fps = 20.0
+		trail.position = (at - dir * (4.0 * KitFx.PX + n * KitFx.PX / 2.0)).round()
+		trail.rotation = dir.angle()
+		trail.z_index = -1   # under the player, as the dash's afterimages
+		trail.set_meta(&"lunge_streak", true)
+		world.add_child(trail)
 	var r := roundi(Tuning.card_katana_reach / KitFx.PX)
 	var span := roundi(Tuning.card_katana_arc_deg)
 	var fx := KitFx.new()
@@ -4015,6 +4028,25 @@ func slash_fx(at: Vector2, dir: Vector2, flip: bool, hot: bool) -> void:
 	if held != null:
 		held.swing(dir, float(span), flip)   # M108.1: the blade itself sweeps the cone
 	sound.play(&"blade_swing", 0.06, 1.0)
+
+
+## M108.9: a sword wave ended at `at` (flying along `dir`): its stroke thins out there (the slash's
+## last two frames, the wave's crescent, cyan) instead of vanishing. Nothing under reduce_flashing.
+func wave_fade_fx(at: Vector2, dir: Vector2) -> void:
+	if SaveGame.reduce_flashing() or not is_instance_valid(world):
+		return
+	var r := KitMods3.wave_r
+	var span := KitMods3.wave_span
+	var fx := KitFx.new()
+	for f in [KitMods3.SLASH_FRAMES - 2, KitMods3.SLASH_FRAMES - 1]:
+		fx.frames.append(KitArt.tex_of("wavefade|%d|%d|%d" % [r, span, f], func() -> KitBuf: return KitMods3.slash(r, span, f, true, KitMods3.WAVE_THICK)))
+	fx.fps = 14.0
+	fx.position = at.round()
+	fx.rotation = dir.angle()
+	fx.scale.y = -1.0 if dir.x < 0.0 else 1.0
+	fx.z_index = 20
+	fx.set_meta(&"wave_fade", true)
+	world.add_child(fx)
 
 
 ## M108.2 (owner: "enemy feedback should be improved on hit ... hit animation"): the blade cut

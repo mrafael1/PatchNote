@@ -277,7 +277,7 @@ func test_the_lunge_stops_short_of_an_enemy_and_at_a_wall() -> void:
 func test_the_edge_recovers_before_the_next_slash() -> void:
 	await _boot()
 	var m := _slot("katana", 0)
-	assert_almost_eq(float(m.call(&"swing_s")), 0.65, 0.001, "M108.4: 0.5 to 0.65 s")
+	assert_almost_eq(float(m.call(&"swing_s")), 0.9, 0.001, "M108.8 (owner: a bit too strong): 0.65 to 0.9 s")
 	assert_eq(game.tower.card(0)["blade"], 8, "the tray: the edge ready")
 	assert_almost_eq(float(m.widget_state()["edge"]), 1.0, 0.001)
 	m.set(&"held", true)
@@ -288,7 +288,7 @@ func test_the_edge_recovers_before_the_next_slash() -> void:
 	assert_almost_eq(float(m.widget_state()["edge"]), 0.0, 0.001)
 	m.call(&"blade_tick", DT)
 	assert_eq(int(m.get(&"swings")), 1, "holding fire does not slash while the edge recovers")
-	game.loadout().current().ready_in = 0.325
+	game.loadout().current().ready_in = 0.45
 	assert_eq(game.tower.card(0)["blade"], 4, "half recovered")
 	game.loadout().current().ready_in = 0.0
 	m.call(&"blade_tick", DT)
@@ -324,44 +324,30 @@ func test_level_up_overclocked_stops_the_blade_at_rank_5() -> void:
 	assert_eq(lv.call(&"open_slots"), [], "no rank 6 for the blade")
 
 
-## M108.3 (owner 2026-12-10: "dash should be a longer classic one (maybe recuperation longer / kill
-## could refresh it)"): at 1.0 the classic dash goes 1.6 times as far, cools 1.5 times as long, and
-## cuts nothing. Fails on M108.2 (the same dash, cutting what it crossed).
-func test_1_0_the_dash_is_longer_cools_longer_and_cuts_nothing() -> void:
+## M108.9 (owner 2026-12-10: "increase dash range & cooldown reset on kill is a bit much for one
+## module. V1 => dash reset on kill"): at 1.0 the dash is the classic one (its length, its
+## cooldown) and cuts nothing. Fails on M108.8 (1.6 times as far, 1.5 times the cooldown).
+func test_1_0_the_dash_is_the_classic_one_and_cuts_nothing() -> void:
 	await _boot()
 	var m := _slot("katana", 0, CardModule.PROTOTYPE)
 	var dasher := Component.find(game.player, Dasher) as Dasher
 	game.player.global_position = Vector2(_me().x - _free(Vector2.LEFT) + 60.0, _me().y)
 	await wait_physics_frames(2)
 	var start := _me()
-	assert_gt(_free(Vector2.RIGHT), Tuning.dash_distance * Tuning.card_katana_dash_far + 40.0, "room for the long dash")
 	assert_true(dasher.try_dash(Vector2.RIGHT))
-	assert_almost_eq(float(dasher.get(&"_cooldown_left")), Tuning.dash_cooldown, 0.02)
 	await wait_physics_frames(40)
 	var plain := _me().x - start.x
-	assert_eq(int(m.get(&"long_dashes")), 0, "the prototype's dash is the classic one")
 	m.upgrade()
 	game.player.global_position = start
 	dasher.set(&"_cooldown_left", 0.0)
 	await wait_physics_frames(2)
 	var foe := await _foe(Vector2(70, 0))
 	assert_true(dasher.try_dash(Vector2.RIGHT))
-	assert_eq(int(m.get(&"long_dashes")), 1)
-	assert_almost_eq(float(dasher.get(&"_cooldown_left")), Tuning.dash_cooldown * Tuning.card_katana_dash_cool, 0.02, "it cools longer")
-	assert_almost_eq(float(m.call(&"dash_cooldown")), Tuning.dash_cooldown * Tuning.card_katana_dash_cool, 0.001, "the ring under the player reads it")
+	assert_almost_eq(float(dasher.get(&"_cooldown_left")), Tuning.dash_cooldown, 0.02, "the classic cooldown")
 	await wait_physics_frames(40)
-	assert_almost_eq((_me().x - start.x) / plain, Tuning.card_katana_dash_far, 0.12, "1.6 times as far")
+	assert_almost_eq(_me().x - start.x, plain, 3.0, "as far as the classic dash")
 	assert_gt(_me().x, foe.global_position.x, "through the enemy")
 	assert_almost_eq(_hp(foe), Tuning.tank_hp, 0.01, "the dash cuts nothing")
-
-
-## M108.3: a Move module owns the dash key: the long dash does not apply to it.
-func test_the_long_dash_leaves_a_move_module_s_dash_alone() -> void:
-	await _boot()
-	var m := _slot("katana", 0, CardModule.ONE)
-	_slot("teleport", 1)
-	assert_almost_eq(float(m.call(&"dash_cooldown")), Tuning.dash_cooldown, 0.001)
-	assert_eq(int(m.get(&"long_dashes")), 0)
 
 
 ## M108.3: at 1.0 a kill by the blade brings the dash back at once (the blink too); a prototype's
@@ -847,8 +833,7 @@ func test_the_blade_and_the_parry_draw_no_stream() -> void:
 	for i in 3:
 		game.loadout().current().ready_in = 0.0
 		k.call(&"swing", Vector2.LEFT)
-	(Component.find(game.player, Dasher) as Dasher).try_dash(Vector2.LEFT)   # the long dash
-	assert_eq(int(k.get(&"long_dashes")), 1)
+	(Component.find(game.player, Dasher) as Dasher).try_dash(Vector2.LEFT)
 	p.set(&"pressed", true)
 	p.tick(DT)
 	assert_eq(int(p.get(&"one_cuts")), 1)
@@ -874,7 +859,8 @@ func test_the_blade_rests_at_the_hip_behind_the_body() -> void:
 	assert_false(kit.gun_behind(), "M108.6: at rest it is drawn in front of the body")
 	assert_lt(rest.x, -0.5, "the blade trails behind, away from the facing")
 	assert_gt(rest.y, 0.2, "and a little down")
-	assert_lt(kit.rest_grip().x, 0.0, "the hand at the hip, behind the middle")
+	assert_lt(absf(rest.y), 0.3, "M108.7: near level (15 degrees under), not 30")
+	assert_gt(kit.rest_grip().x, 0.0, "M108.7: the hand on the handle, out in front of the hip")
 	assert_gt(kit.rest_grip().y, 0.0, "low: under the body's middle")
 	for aim: Vector2 in [Vector2(0.2, -1.0).normalized(), Vector2(0.2, 1.0).normalized(), Vector2(1.0, 0.6).normalized()]:
 		kit.aim = aim
@@ -882,7 +868,7 @@ func test_the_blade_rests_at_the_hip_behind_the_body() -> void:
 		assert_false(kit.gun_behind())
 	kit.aim = Vector2.LEFT
 	assert_gt(kit.hold_dir().x, 0.5, "mirrored when the player faces left")
-	assert_gt(kit.rest_grip().x, 0.0)
+	assert_lt(kit.rest_grip().x, 0.0)
 	kit.aim = Vector2.RIGHT
 	kit.swing(Vector2.RIGHT, 150.0, false)
 	assert_almost_eq(kit.hold_dir().angle(), rest.angle(), 0.01, "the cut starts from the hip")
@@ -905,17 +891,19 @@ func test_the_slash_is_a_filled_stroke_white_then_cyan_overclocked() -> void:
 	var r := 35
 	var full := KitMods3.slash(r, 150, KitMods3.SLASH_FULL, false)
 	var c := r + 1
-	for depth: int in [1, 6, 11, 14]:
+	for depth: int in [1, 6, 11, 14, 22, 30]:
 		assert_true(full.filled(c + r - depth, c), "the stroke is solid %d px inside its edge" % depth)
-	assert_false(full.filled(c + 4, c), "but it is a stroke, not the whole fan")
 	assert_eq(full.at(c + r - 1, c), Color.WHITE, "a white edge")
-	# Sharp at both ends: far thinner near an end than in the middle.
+	# M108.7: the whole frame is the sheet (down to the player); the next one is a stroke again,
+	# sharp at both ends: far thinner near an end than in the middle.
+	var thin := KitMods3.slash(r, 150, KitMods3.SLASH_FULL + 1, false)
+	assert_false(thin.filled(c + 4, c), "then it leaves the player: a stroke, not the fan")
 	var mid := 0
 	var end := 0
 	for d in r:
-		mid += int(full.filled(c + r - d, c))
+		mid += int(thin.filled(c + r - d, c))
 		var v := Vector2.from_angle(deg_to_rad(68.0)) * (r - d - 0.5)
-		end += int(full.filled(c + int(v.x), c + int(v.y)))
+		end += int(thin.filled(c + int(v.x), c + int(v.y)))
 	assert_gt(mid, 12)
 	assert_lt(end, mid / 2, "it tapers to its ends")
 	var cyan: Array = KitArt.ramp("cyan")
@@ -1015,3 +1003,127 @@ func test_the_blade_is_longer_than_a_gun_and_reaches_past_two_tiles() -> void:
 	assert_gt(KitGuns.reach("katana"), KitGuns.reach("pistol"), "the blade outreaches a pistol")
 	assert_lt(KitGuns.reach("katana"), 21, "M108.4: a fifth shorter than M108.3's (24)")
 	assert_gt(Tuning.card_katana_reach, 2.0 * Tuning.TILE)
+
+
+## M108.7 (owner 2026-12-10 on the v22 mockup: "katana should be sheathed by default", "a little
+## white shine animation on sheath + white 4px star light when slash is ready"). Fails on M108.6
+## (no sheath, no shine: KitActor.sheathed / ready_glint and KitMods3.sheath / ready_star are new).
+func test_the_blade_is_sheathed_and_shines_when_the_slash_is_ready() -> void:
+	var kit := KitActor.new()
+	kit.gun = "katana"
+	kit.aim = Vector2.RIGHT
+	kit._process(0.016)
+	assert_true(kit.sheathed(), "at rest: in its sheath")
+	assert_lt(kit.ready_glint(), 0.0, "ready from the start: no shine")
+	kit.blade_ready = false
+	kit.swing(Vector2.RIGHT, 150.0, false)
+	kit._process(0.016)
+	assert_false(kit.sheathed(), "drawn through the cut")
+	kit.blade_ready = true   # a dash gave the slash back mid-cut
+	kit._process(0.016)
+	assert_lt(kit.ready_glint(), 0.0, "no shine while the blade is out")
+	kit._swing_t = KitActor.SWING_HOLD
+	kit._process(0.016)
+	assert_true(kit.sheathed())
+	assert_between(kit.ready_glint(), 0.0, 0.2, "back in the sheath and ready: the shine starts")
+	kit._process(KitActor.READY_TIME)
+	assert_lt(kit.ready_glint(), 0.0, "and ends")
+	kit.blade_ready = false
+	kit._process(0.016)
+	kit.blade_ready = true
+	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = true
+	kit._process(0.016)
+	assert_lt(kit.ready_glint(), 0.0, "never under reduce_flashing")
+	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = false
+	kit.gun = "pistol"
+	assert_false(kit.sheathed(), "a gun has no sheath")
+	kit.free()
+	# The sheath: as long as the blade past its guard, gold at its mouth and on its cap, red lacquer.
+	var sh := KitMods3.sheath()
+	assert_eq(sh.w, KitMods3.SHEATH_LEN + 2)
+	assert_true(sh.at(1, 2) in KitArt.ramp("gold"), "the mouth")
+	assert_true(sh.at(KitMods3.SHEATH_LEN, 2) in KitArt.ramp("gold"), "the cap")
+	assert_true(sh.at(5, 2) in KitArt.ramp("red"))
+	# The star: four points, 5 px across at its largest, white.
+	var star := KitMods3.ready_star(1)
+	assert_true(star.filled(0, 2) and star.filled(4, 2) and star.filled(2, 0) and star.filled(2, 4))
+	assert_false(star.filled(0, 0))
+	assert_eq(star.at(2, 2), Color.WHITE)
+	assert_false(KitMods3.ready_star(0).filled(1, 2), "it starts as a dot")
+
+
+## M108.7 (owner: "sheet + lunge streak animation", the mockup's C): a slash that lunges leaves a
+## streak along the lunge, widening toward the player; the wave keeps its crescent. Fails on
+## M108.6 (no streak; slash_fx took no lunge).
+func test_a_lunging_slash_leaves_a_streak_and_the_wave_stays_a_crescent() -> void:
+	var st := KitMods3.lunge_streak(20, 0, false)
+	var mid := KitMods3.STREAK_H / 2
+	assert_true(st.filled(19, mid - 4), "wide at the player's end")
+	assert_false(st.filled(3, mid - 4), "a point where the lunge began")
+	assert_eq(st.at(19, mid), Color.WHITE)
+	assert_true(KitMods3.lunge_streak(20, 2, true).at(19, mid) in KitArt.ramp("cyan"), "overclocked: cyan")
+	assert_false(KitMods3.lunge_streak(20, 3, false).filled(19, mid - 3), "it thins out")
+	var wave := KitMods3.wave_shot(0)
+	var c := KitMods3.wave_r + 1
+	assert_false(wave.filled(c + 6, c), "the wave is the crescent still, not the sheet")
+	await _boot()
+	var k := _slot("katana", 0)
+	_aim(Vector2.RIGHT)
+	k.call(&"swing", Vector2.RIGHT)
+	var streaks := game.world.get_children().filter(func(n: Node) -> bool: return n.has_meta(&"lunge_streak"))
+	assert_eq(streaks.size(), 1, "a slash with a lunge: one streak")
+	assert_lt((streaks[0] as Node2D).position.x, _me().x + Tuning.card_katana_lunge, "behind where the lunge ends")
+	# No lunge (an enemy right ahead): no streak.
+	for n: Node in streaks:
+		n.free()
+	await _foe(Vector2(Tuning.card_katana_lunge_gap + 2.0, 0))
+	game.loadout().current().ready_in = 0.0
+	(Component.find(game.player, Mover) as Mover).stop()
+	k.call(&"swing", Vector2.RIGHT)
+	assert_eq(game.world.get_children().filter(func(n: Node) -> bool: return n.has_meta(&"lunge_streak")).size(), 0)
+
+
+## M108.7 (owner 2026-12-10: "Katana + Anticipation secret combo could also work with slow motion
+## & its name FOCUS is good"): the kill's slow-motion is the secret combo FOCUS, formed by the
+## Katana with Anticipation or with Slow motion, listed once with both. Fails on M108.6 (no FOCUS).
+func test_focus_is_a_secret_combo_with_anticipation_or_slow_motion() -> void:
+	assert_true(CardCombos.FOCUS in CardCombos.formed(["katana", "", "anticipation", ""]))
+	assert_true(CardCombos.FOCUS in CardCombos.formed(["slow_motion", "gold", "", "katana"]))
+	assert_false(CardCombos.FOCUS in CardCombos.formed(["slow_motion", "anticipation", "", ""]), "it needs the Katana")
+	assert_eq(CardCombos.formed(["katana", "anticipation", "slow_motion", ""]).count(CardCombos.FOCUS), 1, "both: once")
+	assert_lte(String(CardCombos.DESC[CardCombos.FOCUS]).length(), 22)
+	assert_eq(CardCombos.source(CardCombos.FOCUS), "katana")
+	assert_true(KitRoute.GLYPHS.has(CardCombos.FOCUS))
+	await _boot()
+	var m := _slot("katana", 0)
+	assert_false(game.card.has_combo(CardCombos.FOCUS))
+	_slot("slow_motion", 2)
+	assert_true(game.card.has_combo(CardCombos.FOCUS))
+	var foe := await _foe(Vector2(60, 0))
+	_weaken(foe)
+	m.call(&"swing", Vector2.RIGHT)
+	assert_eq(int(m.get(&"kill_slows")), 1, "the kill slows time")
+	m.call(&"on_eject")
+
+
+## M108.9 (owner 2026-12-10: "precedent slash projectile disappear if you dash and slash to send
+## another one"): a second wave thrown while the first still flies leaves the first alone.
+func test_a_second_wave_leaves_the_first_flying() -> void:
+	await _boot()
+	var k := _slot("katana", 0, CardModule.OVERCLOCKED)
+	_aim(Vector2.RIGHT)
+	k.call(&"swing", Vector2.RIGHT)
+	await wait_physics_frames(6)
+	var first: Node = (k.get(&"_waves") as Array)[0]
+	assert_true(is_instance_valid(first) and not first.is_queued_for_deletion())
+	(Component.find(game.player, Dasher) as Dasher).try_dash(Vector2.RIGHT)
+	await wait_physics_frames(2)
+	assert_eq(game.loadout().current().ready_in, 0.0, "the dash gave the slash back")
+	k.call(&"swing", Vector2.RIGHT)
+	await wait_physics_frames(3)
+	assert_true(is_instance_valid(first) and not first.is_queued_for_deletion() and (first as Node2D).visible, "the first wave still flies")
+	assert_eq((k.get(&"_waves") as Array).size(), 2)
+	# At the end of its range it thins out where it was (it does not just vanish).
+	await wait_physics_frames(40)
+	assert_eq((k.get(&"_waves") as Array).size(), 0)
+	assert_eq(int(k.get(&"wave_fades")), 2, "each wave fades at its end")

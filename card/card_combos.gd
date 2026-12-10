@@ -25,6 +25,7 @@ const PAY_TO_WIN := "PAY TO WIN"
 const HIGH_NOON := "HIGH NOON"
 const PANIC_ROOM := "PANIC ROOM"
 const ONE_CUT := "ONE CUT"   ## M108 (owner 2026-12-09): Katana + Parry
+const FOCUS := "FOCUS"       ## M108.7 (owner 2026-12-10): Katana + Anticipation, or Katana + Slow motion (two rows, one name)
 const ALPHA := "ALPHA"       ## M109 (owner 2026-12-09): Trainer + Transform
 
 ## [name, members], in table order (combos() lists what it finds in this order).
@@ -44,6 +45,8 @@ const TABLE: Array = [
 	[HIGH_NOON, ["quick_draw", "timer"]],
 	[PANIC_ROOM, ["locked_room", "booster"]],
 	[ONE_CUT, ["katana", "parry"]],
+	[FOCUS, ["katana", "anticipation"]],
+	[FOCUS, ["katana", "slow_motion"]],
 	[ALPHA, ["trainer", "transform"]],
 ]
 
@@ -55,7 +58,7 @@ const DESC := {
 	ROULETTE_ROUTE: "LAST DOOR IS A SPIN", STEP_MODE: "TIME MOVES WHEN YOU DO", HOUSE_EDGE: "EACH MOVE SPINS A REEL",
 	IDENTITY_THEFT: "HOOK STEALS CROWNS", YEET: "HOOK THROWS CRATES", PAY_TO_WIN: "SHOP SELLS ON CREDIT",
 	HIGH_NOON: "FREE DRAW EACH FIGHT", PANIC_ROOM: "CACHES GIVE PACKS",
-	ONE_CUT: "PARRY STRIKES BEHIND",
+	ONE_CUT: "PARRY STRIKES BEHIND", FOCUS: "BLADE KILLS SLOW TIME",
 	ALPHA: "BEAST LEADS THE TEAM",
 }
 
@@ -230,7 +233,7 @@ static func formed(ids: Array) -> Array[String]:
 		if mem.size() > 2:
 			if touching.has(String(row[0])):
 				out.append(String(row[0]))
-		elif mem.all(func(m: String) -> bool: return m in ids):
+		elif mem.all(func(m: String) -> bool: return m in ids) and not out.has(String(row[0])):   # M108.7: FOCUS has two rows: listed once
 			out.append(String(row[0]))
 	return out
 
@@ -240,7 +243,7 @@ const SOURCE := {
 	BULLET_TIME: "slow_motion", HOT_LOOP: "time_reload", FISHING_BOT: "auto_fire", CARD_COUNTING: "booster",
 	PARRY_BLINK: "teleport", DEAD_EYE: "quick_draw", ROULETTE_ROUTE: "gold", STEP_MODE: "slow_motion",
 	HOUSE_EDGE: "gold", IDENTITY_THEFT: "grapple", YEET: "grapple", PAY_TO_WIN: "bank", HIGH_NOON: "quick_draw",
-	PANIC_ROOM: "locked_room", ONE_CUT: "parry", ALPHA: "transform",
+	PANIC_ROOM: "locked_room", ONE_CUT: "parry", FOCUS: "katana", ALPHA: "transform",
 }
 
 

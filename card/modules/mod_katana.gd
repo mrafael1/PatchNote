@@ -9,11 +9,11 @@ extends CardModule
 ## invulnerability, not the dash) and every enemy in the cone (card_katana_arc_deg) within
 ## card_katana_reach of the lunge is cut. Then the edge recovers (the blade's cooldown): the card's
 ## tray and the widget show it.
-## States: PROTOTYPE the slash; 1.0 the LONG DASH: the classic dash goes card_katana_dash_far times
-## as far and cools card_katana_dash_cool times as long, and a kill by the blade (slash, wave, ONE
-## CUT's strike) brings the dash back at once (the blink's and the hook's cooldowns too; the length
-## is the classic dash's only); the dash itself cuts nothing; OVERCLOCKED the SWORD WAVE: the slash
-## throws a crescent toward the cursor (Tuning.card_katana_wave_mult of the slash,
+## States: PROTOTYPE the slash; 1.0 (M108.9, owner 2026-12-10: "increase dash range & cooldown
+## reset on kill is a bit much for one module. V1 => dash reset on kill"): a kill by the blade
+## (slash, wave, ONE CUT's strike) brings the dash back at once (the blink's and the hook's
+## cooldowns too); the dash itself is the classic one and cuts nothing; OVERCLOCKED the SWORD WAVE:
+## the slash throws a crescent toward the cursor (Tuning.card_katana_wave_mult of the slash,
 ## card_katana_wave_range, through enemies; the gun's bullet mods ride it).
 ## EVOLVED (Evolve overclocked right above it): slashes and waves cut enemy shots.
 ## Meets: Auto-fire slashes at its target when it is within the lunge and the reach; Quick-draw's
@@ -32,7 +32,6 @@ var lunges := 0              ## ...that moved the player
 var cuts := 0                ## enemies a slash cut
 var _shoved := {}             ## M108.2: enemy -> [direction, px left, seconds left]: a cut's slide back
 var crates_cut := 0           ## M108.1: crates the blade broke
-var long_dashes := 0         ## 1.0: classic dashes made longer
 var dash_refreshes := 0      ## 1.0: dashes a blade kill brought back
 var waves := 0
 var shots_cut := 0           ## evolved: enemy shots cut
@@ -48,6 +47,8 @@ const KILL_SLOW := &"card_katana_slow"
 var held := false            ## a test or a tool holds fire; play reads the player's input
 var last_dir := Vector2.RIGHT
 var _waves: Array[Node] = []
+var _wave_marks: Array = []  ## M108.9: beside _waves: [where, which way] each wave was last seen (its fade is drawn there)
+var wave_fades := 0          ## M108.9: waves that thinned out at their end
 var _wave_hit := {}          ## M108.5: wave -> {enemy: true}: what its stroke cut already
 var wave_cuts := 0           ## M108.5: enemies a wave's stroke cut off its centre line
 var _swing_until := -1.0     ## real seconds the widget shows the slash until
@@ -119,6 +120,7 @@ func on_eject() -> void:
 	blade = null
 	stored = null
 	_waves = []
+	_wave_marks = []
 	_wave_hit = {}
 	_strike = null
 	_strike_left = 0.0
@@ -303,7 +305,7 @@ func swing(dir: Vector2) -> int:
 	var hot := _live() and state >= OVERCLOCKED
 	if hot:
 		wave(dir, dmg * Tuning.card_katana_wave_mult)
-	game.slash_fx(from + dir * far, dir, dir.x < 0.0, hot)
+	game.slash_fx(from + dir * far, dir, dir.x < 0.0, hot, far)
 	return hit
 
 
@@ -380,6 +382,7 @@ func wave(dir: Vector2, dmg: float) -> Node:
 		return null
 	waves += 1
 	_waves.append(fired[0])
+	_wave_marks.append([game.player.global_position, dir])
 	return fired[0]
 
 
@@ -471,19 +474,20 @@ func _watch_moves() -> void:
 	_hook_used = h
 
 
-## With Slow motion or Anticipation on the card (any state, anywhere), a slash that kills slows
+## FOCUS (M108.7, owner 2026-12-10: a named secret combo, Katana + Anticipation or Katana + Slow
+## motion): with Slow motion or Anticipation on the card (any state, anywhere), a slash that kills slows
 ## the world (the player too: a beat, not an advantage) for Tuning.card_katana_kill_slow real
 ## seconds after its hit-stop; a new kill starts it again. 0: off. It is no flash: reduce_flashing
 ## keeps it.
 func kill_slow_on() -> bool:
-	return Tuning.card_katana_kill_slow > 0.0 and game.card != null \
-			and (game.card.find("slow_motion") >= 0 or game.card.find("anticipation") >= 0)
+	return Tuning.card_katana_kill_slow > 0.0 and game.card != null and game.card.has_combo(CardCombos.FOCUS)
 
 
 func _start_kill_slow() -> void:
 	if not kill_slow_on():
 		return
 	kill_slows += 1
+	game.combo_fired(CardCombos.FOCUS, id)
 	var stop := 0.0 if SaveGame.reduce_flashing() else Tuning.card_katana_kill_stop / 60.0
 	_slow_until = RunState.real_time() + stop + Tuning.card_katana_kill_slow
 	RunState.set_time_factor(KILL_SLOW, Tuning.card_katana_kill_slow_factor)
@@ -495,34 +499,12 @@ func _end_kill_slow() -> void:
 		RunState.clear_time_factor(KILL_SLOW)
 
 
-# --- 1.0: the long dash ---------------------------------------------------------------------------
+# --- the dash --------------------------------------------------------------------------------------
 
-## The classic dash just began (Dasher.dashed): at 1.0 it goes on Tuning.card_katana_dash_far times
-## as long at the same speed (so as far), nothing hurts for as long, and it cools
-## card_katana_dash_cool times as long. Not while a Move module owns the dash key.
+## The classic dash just began (Dasher.dashed): the slash is ready again. (M108.3's long dash at
+## 1.0 is gone, M108.9: 1.0 is the kill's dash reset only.)
 func _on_dashed() -> void:
 	reset_edge()
-	if blade == null or not _live() or state < ONE or game.card.dash_owner() != null or not is_instance_valid(game.player):
-		return
-	var body := game.player
-	var mover := Component.find(body, Mover) as Mover
-	if mover == null or not mover.is_dashing():
-		return
-	var vel: Vector2 = mover.get(&"_dash_velocity")
-	var t := Tuning.dash_time * Tuning.card_katana_dash_far
-	mover.dash(vel, t)
-	var health := Component.find(body, Health) as Health
-	if health != null and not RunState.rules.turn_based:
-		health.grant_invulnerability(t)
-	_dasher.set(&"_cooldown_left", Tuning.dash_cooldown * Tuning.card_katana_dash_cool)
-	long_dashes += 1
-
-
-## The dash's cooldown now, for the ring under the player (CardGame reads it): the classic one, or
-## the long dash's.
-func dash_cooldown() -> float:
-	var long := blade != null and _live() and state >= ONE and game.card.dash_owner() == null
-	return Tuning.dash_cooldown * (Tuning.card_katana_dash_cool if long else 1.0)
 
 
 ## A kill (GameCard.each): at 1.0 one by the blade (its cut, its wave) brings the dash back.
@@ -575,14 +557,24 @@ func tick(delta: float) -> void:
 	# Evolved: a wave cuts the enemy shots it meets.
 	if not _waves.is_empty():
 		var live: Array[Node] = []
-		for w in _waves:
+		var marks: Array = []
+		for i in _waves.size():
+			var w := _waves[i]
 			if is_instance_valid(w) and not w.is_queued_for_deletion():
 				live.append(w)
+				var mark: Array = _wave_marks[i]
 				if w is Node2D and w.is_inside_tree():
+					var vel: Variant = w.get(&"velocity")
+					mark = [(w as Node2D).global_position, (vel as Vector2).normalized() if vel is Vector2 and vel != Vector2.ZERO else mark[1]]
 					_wave_sweep(w as Node2D)
+				marks.append(mark)
 			else:
 				_wave_hit.erase(w)
+				# M108.9 (owner: the wave "disappears"): it ended (its range, a wall): it thins out there.
+				wave_fades += 1
+				game.wave_fade_fx(_wave_marks[i][0], _wave_marks[i][1])
 		_waves = live
+		_wave_marks = marks
 
 
 # --- ONE CUT --------------------------------------------------------------------------------------

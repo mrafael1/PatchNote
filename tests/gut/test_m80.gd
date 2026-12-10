@@ -135,7 +135,7 @@ func test_the_five_combos_work_card_wide_and_every_module_has_teeth() -> void:
 		assert_true(name in CardCombos.formed([a, "gold", b, ""]), "%s works apart" % name)
 		assert_false(name in CardCombos.formed([a, "", "", ""]), "%s needs both" % name)
 		assert_eq(CardCombos.find([a, "", "", b]), [], "%s: bays 1 and 4 do not touch" % tag)
-	assert_eq(CardCombos.TABLE.size(), 16)   # M109: ALPHA (M108: ONE CUT)
+	assert_eq(CardCombos.TABLE.size(), 18)   # M108: ONE CUT; M108.7: FOCUS (two rows); M109: ALPHA
 	for f: String in DirAccess.get_files_at("res://card/modules"):
 		if f.begins_with("mod_") and f.ends_with(".gd"):
 			var id := f.trim_prefix("mod_").trim_suffix(".gd")
