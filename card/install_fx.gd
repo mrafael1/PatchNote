@@ -140,7 +140,7 @@ func _draw() -> void:
 	var pid := id
 	var cursor := f < 3 and (f < 2 or k % 2 == 0) and not hover
 	var st := state
-	var plate := KitArt.tex_of("iplate|%s|%d|%d|%d" % [pid, f, int(cursor), st], func() -> KitBuf: return InstallFx.plate_buf(pid, f, cursor, st))
+	var plate := KitArt.tex_of("iplate|%s|%d|%d|%d|%s" % [pid, f, int(cursor), st, KitCard.mod_key(pid, "")], func() -> KitBuf: return InstallFx.plate_buf(pid, f, cursor, st))
 	if f < 3:
 		draw_texture(plate, Vector2(PLATE_X, y))
 	else:
@@ -292,7 +292,11 @@ static func _sign(g: KitBuf, id: String, x: int, y: int, r: Array) -> void:
 			g.rect(x, y + 6, 13, 1, r[3]).rect(x + 3, y + 5, 8, 1, Color.WHITE)
 			g.grid(KitMods3.CUT, {"X": KitArt.c("gold", 4)}, x + 13, y + 4)
 		"parry", "transform":
-			# Its key: SPACE (M109: the Transform's too).
+			# Its key (M109.2: the module key it holds now; SPACE spelled out).
+			var cap := KitCard.mod_key(id, "SPACE")
+			if cap != "SPACE":
+				KitCard.key(g, x, y, cap, true)
+				return
 			var tw := KitArt.text_width("SPACE")
 			g.rect(x, y, tw + 4, 12, k).rect(x + 1, y + 1, tw + 2, 9, KitArt.c("bone", 3)).rect(x + 1, y + 1, tw + 2, 1, Color.WHITE)
 			g.rect(x + 1, y + 10, tw + 2, 1, KitArt.c("bone", 1))

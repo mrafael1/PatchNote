@@ -86,9 +86,22 @@ static func _grid_s(g: KitBuf, rows: Array, map: Dictionary, x: int, y: int, s: 
 ## A key cap (9 x 12) with its letter. M71c.1: the face is 7 x 9 so a 5 x 7 letter sits in its
 ## middle with a pixel of cap all round (it used to touch the cap's top).
 const KEY := Vector2i(9, 12)
+## M109.2: the module keys' caps, module id -> label ("SPACE", "Q", ...): CardGame writes it every
+## tick, the widgets and the install plates draw it.
+static var mod_keys := {}
+
+
+static func mod_key(id: String, fallback: String) -> String:
+	return String(mod_keys.get(id, fallback))
+
+
+## A key cap. A label longer than a letter ("SPACE") is drawn as the space bar's bracket.
 static func key(g: KitBuf, x: int, y: int, ch: String, lit: bool) -> void:
 	g.rect(x, y, KEY.x, KEY.y, KitArt.ink()).rect(x + 1, y + 1, 7, 9, KitArt.c("gold", 4) if lit else KitArt.c("bone", 3)).rect(x + 1, y + 1, 7, 1, Color.WHITE)
 	g.rect(x + 1, y + 10, 7, 1, KitArt.c("gold", 1) if lit else KitArt.c("bone", 1)).rect(x + 1, y + 9, 7, 1, KitArt.c("gold", 2) if lit else KitArt.c("bone", 2))
+	if ch.length() > 1:
+		g.rect(x + 2, y + 6, 5, 1, KitArt.ink()).put(x + 2, y + 5, KitArt.ink()).put(x + 6, y + 5, KitArt.ink())
+		return
 	var at := key_glyph_at(ch)
 	KitArt.text(g, ch, x + at.x, y + at.y, KitArt.ink())
 
@@ -862,7 +875,7 @@ static func _booster(g: KitBuf, s: Dictionary, t: float) -> void:
 			g.rect(54, sy + 2, 5, 2, mg[2]).rect(54, sy + 2, 5, 1, mg[3]).put(54, sy + 2, Color.WHITE).rect(53, sy + 4, 7, 1, gd[2])
 		else:
 			g.grid([".#.", "###"], {"#": KitArt.c("ink", 3)}, 55, sy + 2)
-	key(g, 52, 29, "F", n > 0 and (still or floori(t * 3) % 2 == 0))
+	key(g, 52, 29, mod_key("booster", "SPACE"), n > 0 and (still or floori(t * 3) % 2 == 0))
 
 
 ## A card over the booster (9 x 8): `back` one ramp step darker (bone3 face, bone2 edge, no white

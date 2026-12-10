@@ -373,19 +373,18 @@ func test_a_stunned_enemy_can_die() -> void:
 func test_flask_drinks_on_c_refuses_at_full_health_and_refills_by_kills() -> void:
 	await _boot()
 	var m := _slot("flask")
-	var ev := InputMap.action_get_events(CardGame.FLASK)
-	assert_eq(ev.size(), 1)
-	assert_eq((ev[0] as InputEventKey).physical_keycode, KEY_C, "C drinks")
+	await wait_physics_frames(2)
+	assert_eq(game.module_key_label("flask"), "SPACE", "M109.2: alone on the card, SPACE drinks")
 	assert_eq(int(m.get(&"charges")), 1, "found full")
 	var h := _health()
 	# At full health: refused.
-	await _press(CardGame.FLASK)
+	await _press(game.module_action("flask"))
 	assert_eq(int(m.get(&"refused")), 1, "a drink at full health is refused")
 	assert_eq(int(m.get(&"charges")), 1, "and nothing spent")
 	assert_true(game.sound.played.has(&"fountain_no"), "its small cue")
 	h.hp_ratio = (h.max_hp() - 1.0) / h.max_hp()
 	var hp := h.hp()
-	await _press(CardGame.FLASK)
+	await _press(game.module_action("flask"))
 	assert_almost_eq(h.hp(), hp + Tuning.card_flask_heal, 0.01, "one heart back")
 	assert_eq(int(m.get(&"charges")), 0)
 	assert_true(game.sound.played.has(&"flask_drink"))
@@ -403,7 +402,7 @@ func test_flask_drinks_on_c_refuses_at_full_health_and_refills_by_kills() -> voi
 	RunState.invincible = false
 	RunState._grace_until = -1.0
 	h.hp_ratio = (h.max_hp() - 1.0) / h.max_hp()
-	await _press(CardGame.FLASK)
+	await _press(game.module_action("flask"))
 	assert_true(bool(m.call(&"shielded")), "overclocked: the shield")
 	assert_true((game.player.get_node(^"Kit") as KitActor).shield)
 	hp = h.hp()

@@ -199,13 +199,47 @@ func test_the_offer_the_boot_flag_and_the_key_can_bring_them() -> void:
 	for i in 60:
 		seen[String(offers.debug_next(game.card).get("id", ""))] = true
 	assert_true(seen.has("transform") and seen.has("trainer"))
-	assert_true(InputMap.has_action(CardGame.TRANSFORM), "its key is bound while a card run lives")
-	var q := InputEventKey.new()
-	q.physical_keycode = KEY_SPACE
-	assert_true(InputMap.action_has_event(CardGame.TRANSFORM, q), "SPACE: the one module key (the Parry's too)")
-	assert_true(InputMap.action_has_event(CardGame.PARRY, q))
-	q.physical_keycode = KEY_Q
-	assert_false(InputMap.action_has_event(CardGame.TRANSFORM, q), "not Q any more")
+	assert_eq(game.module_key_label("transform"), "", "not slotted: no key")
+
+
+## M109.2 (owner 2026-12-10: "booster should be space too, flask too, fusion too; when multiple are
+## held ... 2 spaces, one goes to Q => 3, one space, one Q, one C"): the keyed modules share the
+## module keys down the bays; Q leaves "previous weapon" only while a second one holds it.
+## Fails on M109.1 (a fixed key each: F, C, G; Parry and Transform both on SPACE).
+func test_the_module_keys_are_shared_down_the_bays() -> void:
+	await _boot()
+	var before := InputMap.action_get_events(&"weapon_prev").size()
+	for id: String in ["parry", "transform", "booster", "flask", "fusion"]:
+		assert_true(id in CardGame.KEYED)
+	_slot("booster", 1)
+	await wait_physics_frames(2)
+	assert_eq(game.module_key_label("booster"), "SPACE", "one keyed module: SPACE")
+	assert_eq(String(KitCard.mod_keys.get("booster", "")), "SPACE", "the widget's cap")
+	assert_eq(InputMap.action_get_events(&"weapon_prev").size(), before, "Q is still the previous weapon")
+	_slot("flask", 3)
+	_slot("transform", 0)
+	await wait_physics_frames(2)
+	assert_eq(game.module_key_label("transform"), "SPACE", "the first down the bays")
+	assert_eq(game.module_key_label("booster"), "Q")
+	assert_eq(game.module_key_label("flask"), "C")
+	assert_eq(game.module_key_label("gold"), "", "a module with no action: no key")
+	assert_eq(InputMap.action_get_events(&"weapon_prev").size(), before - 1, "Q is lent while a second module holds it")
+	# The booster's key opens a pack; SPACE does not any more.
+	var bo: CardModule = game.card.module("booster")
+	bo.set(&"packs", 2)
+	Input.action_press(game.module_action("transform"))
+	await wait_physics_frames(2)
+	Input.action_release(game.module_action("transform"))
+	assert_eq(int(bo.get(&"packs")), 2, "SPACE is the Transform's")
+	Input.action_press(game.module_action("booster"))
+	await wait_physics_frames(2)
+	Input.action_release(game.module_action("booster"))
+	assert_eq(int(bo.get(&"packs")), 1, "Q opens the pack")
+	assert_true(game.card.swap(0, "gold"))
+	assert_true(game.card.swap(3, "swarm"))
+	await wait_physics_frames(2)
+	assert_eq(game.module_key_label("booster"), "SPACE", "alone again: back on SPACE")
+	assert_eq(InputMap.action_get_events(&"weapon_prev").size(), before, "and Q is given back")
 
 
 # --- Transform ---------------------------------------------------------------------------------

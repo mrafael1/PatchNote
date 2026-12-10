@@ -1,5 +1,5 @@
 extends CardModule
-## PARRY (TIME, M108; owner 2026-12-09, the v21 mockup): SPACE (CardGame.PARRY) takes a short
+## PARRY (TIME, M108; owner 2026-12-09, the v21 mockup): its module key (CardGame.module_key: SPACE alone on the card) takes a short
 ## stance, an arc around the player (white while it is active). An enemy shot that reaches the arc
 ## during the stance (Tuning.card_parry_arc) goes back toward the cursor at
 ## Tuning.card_parry_back_mult its damage; a touch (contact, a charge) is parried too: the attacker
@@ -27,7 +27,7 @@ var stances := 0
 var overdrives := 0          ## overdrives started or refilled
 var dash_resets := 0
 var one_cuts := 0            ## ONE CUT: shadow strikes
-var pressed := false         ## a test or a tool presses it; play reads CardGame.PARRY
+var pressed := false         ## a test or a tool presses it; play reads its module key
 var _hit := false            ## this stance parried something
 var _struck := false         ## this stance's ONE CUT is done
 var _pushed := {}            ## enemy -> [direction, seconds of slide left]: the push of a parried touch
@@ -59,7 +59,7 @@ func tick(delta: float) -> void:
 	cool_left = maxf(0.0, cool_left - delta)
 	overdrive_left = maxf(0.0, overdrive_left - delta)
 	_tick_stuns(delta)
-	var want := pressed or (InputMap.has_action(CardGame.PARRY) and Input.is_action_just_pressed(CardGame.PARRY))
+	var want := pressed or game.module_key_pressed(id)
 	pressed = false
 	if want:
 		start()

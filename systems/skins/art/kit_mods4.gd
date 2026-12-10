@@ -130,12 +130,7 @@ static func _transform(g: KitBuf, s: Dictionary, t: float) -> void:
 		if i < on:
 			g.rect(39, y, 7, 1, cy[4] if hot else (gd[4] if full else r[4]))
 	# The key: lit when the gauge is full (and, evolved, while an elite's attack is held).
-	# (SPACE: a wide cap with the space bar's bracket.)
-	var key_lit: bool = (full and not hot) or (hot and bool(s.get("elite", false)))
-	var face := "gold" if key_lit else "bone"
-	g.rect(49, 3, 12, 12, k).rect(50, 4, 10, 9, KitArt.c(face, 4 if key_lit else 3)).rect(50, 4, 10, 1, Color.WHITE)
-	g.rect(50, 12, 10, 1, KitArt.c(face, 2)).rect(50, 13, 10, 1, KitArt.c(face, 1))
-	g.rect(52, 9, 6, 1, k).put(52, 8, k).put(57, 8, k)
+	KitCard.key(g, 50, 3, KitCard.mod_key("transform", "SPACE"), (full and not hot) or (hot and bool(s.get("elite", false))))
 	# The form's seconds.
 	g.rect(49, 17, 12, 11, k).rect(50, 18, 10, 9, KitArt.c("ink", 1))
 	if hot:

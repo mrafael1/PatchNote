@@ -1,6 +1,6 @@
 extends CardModule
 ## TRANSFORM (CHAOS, M109; owner 2026-12-09, the v21 mockup): the player's kills fill a gauge
-## (Tuning.card_beast_kills; kept from room to room). SPACE (CardGame.TRANSFORM, the key Parry uses too) on a full gauge: the
+## (Tuning.card_beast_kills; kept from room to room). its module key (CardGame.module_key: SPACE alone on the card) on a full gauge: the
 ## beast form for Tuning.card_beast_s: big and tanky (a hit taken costs Tuning.card_beast_hit_cost
 ## seconds of form, not a heart), with claws on the fire button (a wide swipe toward the cursor,
 ## Tuning.card_beast_swipe_*). In form the guns, the Katana and Auto-fire wait (CardGame.beast();
@@ -33,7 +33,7 @@ var extended := 0            ## kills that added time (overclocked)
 var elite_attacks := 0
 var last_elite := ""         ## the look of the last elite killed ("" none)
 var alpha := ""              ## ALPHA: the monster's look this form wears ("" the beast)
-var pressed := false         ## a test or a tool presses the key; play reads CardGame.TRANSFORM
+var pressed := false         ## a test or a tool presses the key; play reads its module key
 var leap_pressed := false    ## ...the dash key (CardGame eats it in form: take_keys)
 var swipe_pressed := false   ## ...the fire button
 var _elite_used := false
@@ -117,7 +117,7 @@ func tick(delta: float) -> void:
 	_swipe_shown = maxf(0.0, _swipe_shown - delta)
 	_leap_cool = maxf(0.0, _leap_cool - delta)
 	_landed = maxf(0.0, _landed - delta)
-	var want := pressed or (InputMap.has_action(CardGame.TRANSFORM) and Input.is_action_just_pressed(CardGame.TRANSFORM))
+	var want := pressed or game.module_key_pressed(id)
 	pressed = false
 	if not is_instance_valid(game.player):
 		return
