@@ -1,4 +1,13 @@
-# Next playtest: M116.1, SYSOP (PLAN 2.22)
+# Next playtest: M114, settings (PLAN 2.25)
+
+- **SETTINGS.** A new screen, opened from the title (where DIFFICULTY was) and from the pause menu. It looks like a circuit board. Sound: master, SFX and UI volume, mute when the window loses focus. Display: window mode (windowed, fullscreen, borderless), window scale (in windowed only), vsync, FPS cap. Comfort: screen shake, reduce flashing. Arrows or the mouse; Esc goes back. Your choices are saved.
+- **Pause menu.** Esc now opens a real menu: RESUME, SETTINGS, CONTROLS, QUIT TO TITLE.
+- **Difficulty.** The title no longer has DIFFICULTY: every run is Easy for now.
+- **Your keys.** Key prompts show the keys on your own keyboard. On AZERTY the second module key shows A (not Q) and moving shows ZQSD. F11 and the volume keys (- = M) are saved too.
+
+One-liners (PLAN 3, M114): Board as drawn, menus stay purple plates, QUIT TO TITLE only: right? Does an AZERTY keyboard read right?
+
+# Earlier: M116.1, SYSOP (PLAN 2.22)
 
 - **Timer (M116.2).** The par clock now sits in the top row, right of the buff bar, instead of under the keys.
 - **New mascot.** The blob is gone. The AI dev is SYSOP, an old beige terminal sitting on the bottom edge of the screen, at the bottom-left. Its screen shows its mood.

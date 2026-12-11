@@ -987,7 +987,7 @@ func _draw() -> void:
 		_serpent.queue_redraw()
 	# The E key over what the player stands at.
 	if sel >= 0 and sel != deploy_index() and not rewire:   # M74e: the door takes no key: walk in
-		var cap := KitArt.tex_of("keycap|E|%d" % int(k % 4 < 2), func() -> KitBuf: return KitCard.key_buf("E", k % 4 < 2))
+		var cap := KitArt.tex_of("keycap|%s|%d" % [KitCard.use_key, int(k % 4 < 2)], func() -> KitBuf: return KitCard.key_buf(KitCard.use_key, k % 4 < 2))
 		draw_texture(cap, _cap_at(sel))
 	# The bits of a buy fly from the count to what was bought (the overlay's: over it, draw_top).
 	if not _fly_top:

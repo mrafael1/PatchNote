@@ -227,7 +227,7 @@ static func _trainer(g: KitBuf, s: Dictionary, t: float) -> void:
 		_cage(g, x0 + i * (w + 1), 3, w, 38, m, t, still)
 	if lv == 0:
 		# The key and the capture lamp: a dashed ring, lit (mint) when an enemy can be captured.
-		KitCard.key(g, 50, 3, "E", near)
+		KitCard.key(g, 50, 3, KitCard.use_key, near)
 		var c: Color = mt[4] if near else mt[1]
 		var ph := 0 if still or not near else int(t * 6.0) % 2
 		for i in 12:
@@ -424,7 +424,7 @@ static func sign(text: String, ramp_name: String) -> KitBuf:
 ## The capture key over an enemy.
 static func key_e() -> KitBuf:
 	var g := KitBuf.new(9, 12)
-	KitCard.key(g, 0, 0, "E", true)
+	KitCard.key(g, 0, 0, KitCard.use_key, true)
 	return g
 
 

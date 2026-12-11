@@ -121,11 +121,39 @@ static func number_row_label(physical: Key, label: Key) -> Key:
 
 
 ## The key printed at physical position `physical` on the current layout (headless has no
-## layout: the position's own name).
+## layout: the position's own name). M114: `test_layout` (a Callable physical -> label) stands in
+## for the player's layout when set (tests play an AZERTY board).
 static func layout_label(physical: Key) -> Key:
+	if test_layout.is_valid():
+		return test_layout.call(physical)
 	if DisplayServer.get_name() == "headless":
 		return physical
 	return DisplayServer.keyboard_get_label_from_physical(physical)
+
+
+## M114: tests only: a layout in place of the DisplayServer's (an invalid Callable: the real one).
+static var test_layout := Callable()
+
+
+## M114: an action's key as a cap reads it, upper case ("E", "SHIFT"; on AZERTY "A" for
+## weapon_prev), `fallback` when it has no key.
+static func cap(action: StringName, fallback: String) -> String:
+	var k := key_label(action)
+	return (k if k != "" else fallback).to_upper()
+
+
+## M114: the key at physical position `physical` as a cap reads it on the player's layout ("SPACE",
+## "Q"; "A" on AZERTY), upper case. A number-row key keeps its digit (number_row_label).
+static func physical_cap(physical: Key) -> String:
+	var code := layout_label(physical)
+	if code == KEY_NONE:
+		code = physical
+	return OS.get_keycode_string(number_row_label(physical, code)).to_upper()
+
+
+## M114: `text` with its "{key:<action>}" tokens as caps (expand_keys), upper case: Blob's lines.
+static func expand_caps(text: String) -> String:
+	return expand_keys(text).to_upper()
 
 
 ## `text` with each "{key:<action>}" replaced by that action's key label (key_label). An

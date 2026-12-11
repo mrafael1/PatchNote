@@ -34,12 +34,13 @@ const FOES: Array[String] = ["beetle", "beetle", "spy"]
 
 ## The lines (Blob's voice: short, upper case).
 const L_WALK := "%s TO MOVE. GO ON, STRETCH."   ## M87: the move keys as printed on the player's layout (walk_line)
-const L_DASH := "NOW DASH: SHIFT OR RIGHT CLICK."
-const L_GRAPPLE := "A MODULE! WALK TO IT, PRESS E."
+## M114: a "{key:<action>}" token is the player's own key (InputSetup.expand_caps), read as said.
+const L_DASH := "NOW DASH: {key:dash} OR RIGHT CLICK."
+const L_GRAPPLE := "A MODULE! WALK TO IT, PRESS {key:interact}."
 const L_GRAPPLE_IN := "GRAPPLE TOOK THE DASH KEY. TRY IT."
 const L_DOOR := "DOOR'S OPEN. NEXT ROOM."
 const L_AUTO := "THREE MODULES. GRAB THEM ALL."
-const L_MORE := "NEXT ONE. E AGAIN."
+const L_MORE := "NEXT ONE. {key:interact} AGAIN."
 const L_SWAP_1 := "YOUR CARD: DRAG A CHIP TO SWAP."
 const L_SWAP_2 := "AUTO-FIRE + AMMO: MAKE THEM TOUCH."
 const L_SNAP_1 := "SNAP! TOUCHING PAIRS GET A BOOST."
@@ -109,9 +110,10 @@ func _ready() -> void:
 		game.tower.snapped.connect(_on_snapped)
 
 
-## Queues a line: Blob says it once the bubble before it is gone.
+## Queues a line: Blob says it once the bubble before it is gone. M114: its key tokens as the
+## player's keys.
 func say(line: String) -> void:
-	_queue.append(line)
+	_queue.append(InputSetup.expand_caps(line))
 	_pump()
 
 
@@ -167,6 +169,7 @@ func bump(_side: String) -> bool:
 			line = L_SWAP_2
 		SNAP:
 			return true   # the lines are on their way
+	line = InputSetup.expand_caps(line)
 	if game.perch.line != line and not line in _queue:
 		say(line)
 	return true

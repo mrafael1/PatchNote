@@ -89,6 +89,9 @@ const KEY := Vector2i(9, 12)
 ## M109.2: the module keys' caps, module id -> label ("SPACE", "Q", ...): CardGame writes it every
 ## tick, the widgets and the install plates draw it.
 static var mod_keys := {}
+## M114: the interact key's cap ("E" on QWERTY and AZERTY; the layout's letter at that spot): CardGame
+## writes it from the input map at its boot, every "take / use" cap draws it.
+static var use_key := "E"
 
 
 static func mod_key(id: String, fallback: String) -> String:

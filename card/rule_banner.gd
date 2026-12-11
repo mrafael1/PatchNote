@@ -52,7 +52,7 @@ func _draw() -> void:
 	var at := alt_title
 	var ad := alt_danger
 	var alt_tex := KitArt.tex_of("rule_banner|%s|%d|dim" % [ar, ad], func() -> KitBuf: return KitMods2.rule_banner(ar, at, ad, true))
-	var key := KitArt.tex_of("rule_swap_key", func() -> KitBuf: return KitArt.text_buf("E: SWAP", KitArt.c("lime", 4), false, null, KitArt.ink()))
+	var key := KitArt.tex_of("rule_swap_key|" + KitCard.use_key, func() -> KitBuf: return KitArt.text_buf(KitCard.use_key + ": SWAP", KitArt.c("lime", 4), false, null, KitArt.ink()))
 	var y := dy + tex.get_height() + 2.0
 	var w := alt_tex.get_width() + 4 + key.get_width()
 	var x := -roundf(w / 2.0)

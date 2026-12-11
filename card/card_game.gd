@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M113.5"
+const BUILD := "M114"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -72,7 +72,7 @@ const FUSE := &"card_fuse"             ## M77: the Fusion module's key (G), an a
 ## SPACE, the next Q, then C, F, G. One module on the card is always on SPACE. While a second one
 ## holds Q, Q leaves `weapon_prev` (the wheel and 1 / 2 still switch). E stays the interact key.
 const MODULE_KEYS: Array[Key] = [KEY_SPACE, KEY_Q, KEY_C, KEY_F, KEY_G]
-const MODULE_KEY_LABELS: Array[String] = ["SPACE", "Q", "C", "F", "G"]
+const MODULE_KEY_LABELS: Array[String] = ["SPACE", "Q", "C", "F", "G"]   ## on QWERTY (M114: module_key_label reads the layout)
 const MODULE_ACTION := "card_key_%d"
 const KEYED: Array[String] = ["parry", "transform", "booster", "flask", "fusion"]
 
@@ -111,6 +111,8 @@ static var controls_seen := false
 static var force_controls := false
 const CONTROLS_PAUSE := &"card_controls"   ## M87: the game waits under the controls card
 const FEEDBACK_PAUSE := &"card_feedback"   ## M87: the end waits under the feedback panel
+const MENU_PAUSE := &"menu"                ## M114: the run waits under the pause menu
+const SETTINGS_PAUSE := &"card_settings"   ## M114: the game waits under the SETTINGS board
 
 var stage: Stage
 var current := 0
@@ -243,6 +245,8 @@ var tutorial: CardTutorial             ## M86: the tutorial while this run is it
 var dummy: TargetDummy                 ## M84: the armory's target dummy while it is open (null: none)
 var controls: ControlsCard             ## M87: the controls card while it is up (null: none)
 var feedback: FeedbackPanel            ## M87: the end-of-run feedback panel while it is up (null: none)
+var menu: CardTitle                    ## M114: the pause menu while it is up (null: none)
+var settings: SettingsBoard            ## M114: the SETTINGS board while it is up (null: none)
                                        ## M88: opened from the start screen's FEEDBACK button only
 var run_log := {}                      ## M87: the run's log line, waiting for the feedback ({}: none)
 var run_seed := 0                      ## M87: the run's seed (the log line)
@@ -366,16 +370,24 @@ func _ready() -> void:
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	var target := Vector2i(root.size)
 	var args := OS.get_cmdline_user_args()
+	# M114: the profile (the save's settings keys) before the window: a real boot opens on the saved
+	# WINDOW and WINDOW SCALE, and the volumes, vsync and FPS cap apply.
+	var applied := false
+	if not tool_run() and not CardProfile.loaded:
+		CardProfile.load_profile()
+		applied = true
 	if Settings.window_applies() and not _window_set:
 		_window_set = true
 		Settings.window_owned = true   # M89.5: the boot's deferred Settings.apply() keeps this choice
-		# A real boot: borderless fullscreen, unless a window was asked for. Nothing is saved.
-		if "--windowed" in args:
+		# A real boot: the saved WINDOW (borderless by default), or a window when asked for (not saved).
+		if "--windowed" in args or int(Settings.get_value("window_mode")) == 0:
 			art = ART_MIN
 			target = _fit_window()
 		else:
 			target = DisplayServer.screen_get_size()
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+			DisplayServer.window_set_mode(Settings.window_mode_of(int(Settings.get_value("window_mode"))))
+	if applied:
+		Settings.apply()   # after window_owned: the volumes, vsync and the FPS cap (the window is ours)
 	art = frame_for(target) if force_art == Vector2i.ZERO else force_art.clamp(ART_MIN, ART_MAX)
 	var tiles := room_tiles(art)
 	StageRoom.set_size(tiles.x, tiles.y)
@@ -394,12 +406,12 @@ func _ready() -> void:
 	# real boot reads the save's last choice (CardProfile, the first time) and the start screen
 	# changes it; the pick before each run is gone. A tool or a test sets it, else EASY.
 	var real := not tool_run()
-	if real and not CardProfile.loaded:
-		CardProfile.load_profile()
 	var show_title := force_title or (next_title and real) or wants_title(args, real)
 	force_title = false
 	next_title = false
-	RunState.difficulty = Difficulty.saved() if real and next_difficulty < 0 else maxi(0, next_difficulty)
+	# M114 (owner 2026-12-11): the pick shows Easy only; a real boot plays EASY whatever was saved
+	# (NORMAL stays in the code, `-- --difficulty=normal` and tests).
+	RunState.difficulty = Difficulty.EASY if real and next_difficulty < 0 else maxi(0, next_difficulty)
 	next_difficulty = -1
 	# `-- --tutorial` plays it at the process's first boot only (its end reloads into the real run).
 	var tut := next_tutorial or ("--tutorial" in args and not _tutorial_arg_used)
@@ -484,6 +496,7 @@ func _bind_interact() -> void:
 		e.physical_keycode = KEY_E
 		InputMap.action_add_event(&"interact", e)
 		_made_interact = true
+	KitCard.use_key = InputSetup.cap(&"interact", "E")   # M114: the interact caps, on the player's layout
 	# M109.2: the module keys (module_key): one action a key, made here, gone with the scene.
 	for i in MODULE_KEYS.size():
 		var act := StringName(MODULE_ACTION % i)
@@ -526,22 +539,40 @@ static func room_tiles(frame: Vector2i) -> Vector2i:
 	return Vector2i((frame.x - TOWER_W) / KitArt.T, (frame.y - 2 * BAR_MIN) / KitArt.T)
 
 
-## The biggest whole-pixel window of the run's art frame the screen holds (3 px at most).
+## The biggest whole-pixel window of the run's art frame the screen holds (3 px at most). M114: a
+## saved WINDOW SCALE (x1 .. x3) picks a smaller one; the screen still caps it.
 func _fit_window() -> Vector2i:
 	var screen := DisplayServer.screen_get_usable_rect()
 	var fit := mini((screen.size.x - 16) / art.x, (screen.size.y - 48) / art.y)
-	var size := art * clampi(fit, 1, 3)
+	var want := floori(float(Settings.get_value("window_scale")))
+	var size := art * clampi(fit if want <= 0 else mini(want, fit), 1, 3)
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	DisplayServer.window_set_size(size)
 	DisplayServer.window_set_position(screen.position + (screen.size - size) / 2)
 	return size
 
 
+## F11 / Alt+Enter: windowed <-> borderless. M114: it is the WINDOW setting now, kept in the save.
 func toggle_fullscreen() -> void:
-	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-	else:
+	var windowed := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED
+	Settings.set_value("window_mode", 2 if windowed else 0)
+	CardProfile.store("window_mode", 2 if windowed else 0)
+	apply_window()
+	if is_instance_valid(settings):
+		settings.queue_redraw()
+
+
+## M114: the window as WINDOW and WINDOW SCALE say (a real window only: never headless or in a tool).
+func apply_window() -> void:
+	if not Settings.window_applies():
+		return
+	var mode := int(Settings.get_value("window_mode"))
+	if mode == 0:
 		_fit_window()
+	else:
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+		DisplayServer.window_set_mode(Settings.window_mode_of(mode))
 
 
 ## The world point under a screen point (what the mouse aims at).
@@ -957,7 +988,7 @@ func _pit_station(fresh: bool) -> void:
 	station.used = station_used()
 	world.add_child(station)
 	if fresh:
-		perch.say("A RESTORE POINT. E TO PATCH UP.", KitArt.BLOB_HAPPY)
+		perch.say(InputSetup.expand_caps("A RESTORE POINT. {key:interact} TO PATCH UP."), KitArt.BLOB_HAPPY)
 
 
 ## M85: the side of room `r` that is the KEY STAGE's armory door ("" none).
@@ -980,10 +1011,11 @@ func module_key(id: String) -> int:
 	return -1
 
 
-## ...its cap's label ("SPACE", "Q", ...; "" none).
+## ...its cap's label ("SPACE", "Q", ...; "" none). M114: as printed on the player's layout (the
+## keys are physical: "A", not "Q", on AZERTY).
 func module_key_label(id: String) -> String:
 	var i := module_key(id)
-	return MODULE_KEY_LABELS[i] if i >= 0 else ""
+	return InputSetup.physical_cap(MODULE_KEYS[i]) if i >= 0 else ""
 
 
 ## ...its input action (&"" none).
@@ -1356,7 +1388,7 @@ func _tick_hurt_stop() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	# M87: the feedback panel types (M, - and = are letters there) and the controls card waits for a key.
-	for overlay: Variant in [feedback, controls]:
+	for overlay: Variant in [feedback, controls, settings]:
 		if is_instance_valid(overlay):
 			var at := Vector2.INF
 			if event is InputEventMouse:
@@ -1369,8 +1401,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if pressed.keycode == KEY_F11 or (pressed.keycode == KEY_ENTER and pressed.alt_pressed):
 			toggle_fullscreen()
 			return
-		# M72: the card run has no options screen yet: - / = turn the master volume, M mutes.
-		# Not saved (the run never opens the save).
+		# M72: - / = turn the master volume, M mutes. M114: the MASTER VOLUME setting, kept in the save.
 		var step := -1 if pressed.unicode == 45 else (1 if pressed.unicode in [43, 61] else 0)
 		if step != 0 or pressed.keycode == KEY_M:
 			var vol := AudioBuses.volume(&"Master")
@@ -1379,7 +1410,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				vol = _unmuted if vol <= 0.0 else 0.0
 			else:
 				vol = clampf(snappedf(vol + 0.1 * step, 0.1), 0.0, 1.0)
-			AudioBuses.set_volume(&"Master", vol)
+			Settings.set_value("vol_master", vol)
+			CardProfile.store("vol_master", vol)
 			perch.say("VOLUME %d%%" % roundi(vol * 100.0) if vol > 0.0 else "MUTED.")
 			return
 	if is_instance_valid(pick):
@@ -1396,6 +1428,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		if title.handle(event, at):
 			get_viewport().set_input_as_handled()
 		return   # M86: the run waits under the start screen
+	if is_instance_valid(menu):
+		var at := Vector2.INF
+		if event is InputEventMouse:
+			at = ((event as InputEventMouse).position - _ui.position) / k - menu.position
+		if event is InputEventJoypadButton and event.is_action_pressed(&"pause"):
+			close_menu()   # the pad's Start goes on too
+		elif menu.handle(event, at):
+			get_viewport().set_input_as_handled()
+		return   # M114: the run waits under the pause menu
 	if is_instance_valid(route):
 		if route.handle(event):
 			get_viewport().set_input_as_handled()
@@ -1450,9 +1491,74 @@ func _unhandled_input(event: InputEvent) -> void:
 			restart()
 		return
 	if event.is_action_pressed(&"pause"):
-		RunState.set_pause(&"menu", not RunState.is_paused_for(&"menu"))
-		_end.visible = RunState.is_paused_for(&"menu")
-		_end.queue_redraw()
+		open_menu()   # M114: the pause menu (RESUME, SETTINGS, CONTROLS, QUIT TO TITLE)
+
+
+# --- M114: the pause menu and the SETTINGS board -----------------------------------------------
+
+## The pause menu over the room (the start screen's plate); the run waits under it.
+func open_menu() -> void:
+	if is_instance_valid(menu) or ended != &"":
+		return
+	menu = CardTitle.pause_menu()
+	menu.name = "PauseMenu"
+	menu.position = (Vector2(room_at) + (Vector2(StageRoom.art_size()) - Vector2(CardTitle.W, menu.plate_h())) / 2.0).round()
+	menu.z_index = 48
+	menu.chosen.connect(_on_menu)
+	_ui.add_child(menu)
+	RunState.set_pause(MENU_PAUSE, true)
+
+
+func close_menu() -> void:
+	if is_instance_valid(menu):
+		menu.queue_free()
+	menu = null
+	RunState.set_pause(MENU_PAUSE, false)
+
+
+func _on_menu(id: String) -> void:
+	match id:
+		CardTitle.RESUME:
+			close_menu()
+		CardTitle.SETTINGS:
+			open_settings()
+		CardTitle.CONTROLS:
+			open_controls()
+		CardTitle.TO_TITLE:
+			close_menu()
+			to_title()
+
+
+## The SETTINGS board over the room (from the start screen or the pause menu, which wait under it).
+func open_settings() -> void:
+	if is_instance_valid(settings):
+		return
+	settings = SettingsBoard.new()
+	settings.name = "Settings"
+	settings.position = (Vector2(room_at) + (Vector2(StageRoom.art_size()) - Vector2(SettingsBoard.W, SettingsBoard.H + 9)) / 2.0).round()
+	settings.z_index = 54
+	settings.changed.connect(_on_setting)
+	settings.closed.connect(close_settings)
+	_ui.add_child(settings)
+	RunState.set_pause(SETTINGS_PAUSE, true)
+
+
+## A setting changed on the board (already live): the window follows WINDOW and WINDOW SCALE.
+func _on_setting(key: String) -> void:
+	if key == "window_mode" or key == "window_scale":
+		apply_window()
+
+
+## The board closed: what changed goes to the save in one write (CardProfile; nothing in tests).
+func close_settings(keys: Array = []) -> void:
+	var values := {}
+	for key: String in keys:
+		values[key] = SettingsBoard.value_of(key)
+	CardProfile.store_many(values)
+	if is_instance_valid(settings):
+		settings.queue_free()
+	settings = null
+	RunState.set_pause(SETTINGS_PAUSE, false)
 
 
 # --- M84: the difficulty before a run ----------------------------------------------------------
@@ -1557,6 +1663,8 @@ func _on_title(id: String) -> void:
 			title.set_level(level)
 		CardTitle.CONTROLS:
 			open_controls()
+		CardTitle.SETTINGS:
+			open_settings()
 		CardTitle.FEEDBACK:
 			open_feedback()
 		CardTitle.LOG:
