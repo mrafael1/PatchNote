@@ -574,9 +574,12 @@ static func ring_burst(r: int, f: int, ramp_name: String) -> KitBuf:
 
 ## The par clock in the room (a small clock and its seconds), in a state's colour: "run",
 ## "low", "won", "lost".
+const PAR_H := 11   ## the par tag's height (M116.2: CardGame centres it on the status bar)
+
+
 static func par_tag(txt: String, state: String) -> KitBuf:
 	var w := 9 + KitArt.text_width(txt) + 3
-	var g := KitBuf.new(w, 11)
+	var g := KitBuf.new(w, PAR_H)
 	var k := KitArt.ink()
 	var col: Color = KitArt.c("gold", 4)
 	match state:

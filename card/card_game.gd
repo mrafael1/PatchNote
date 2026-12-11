@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M116.1"
+const BUILD := "M116.2"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -5201,12 +5201,18 @@ var combos_said := {}
 var snap_lines := 0
 
 
+const PAR_GAP := 4                      ## M116.2: art px between the buff bar and the par clock
+var par_tag_at := Vector2()             ## M116.2: the par clock's top-left in the frame (_place_buff_bar)
+
+
 ## M94: the buff bar sits HudLinks.GAP right of the status bar (which grows with the hearts), same
 ## top; the connectors learn both places.
 func _place_buff_bar() -> void:
 	var at := hud.position + Vector2(hud.status_at)
 	var sz := Vector2(KitReadout.status_size(hud.hearts_max(), bits, hud.keys_needed))
 	buff_bar.position = at + Vector2(sz.x + HudLinks.GAP, 0)
+	# M116.2: the Timer's par clock right of the buff bar, centred on the status bar's height.
+	par_tag_at = buff_bar.position + Vector2(buff_bar.size().x + PAR_GAP, floorf((sz.y - KitMods.PAR_H) / 2.0))
 	hud_links.status = Rect2(at, sz)
 	# In the armory the bar's chips are on the wall's PASSIVES display (CardTerminal): the bar and
 	# its jumpers go, the pointer is the display's.

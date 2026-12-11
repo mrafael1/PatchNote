@@ -358,6 +358,7 @@ the milestone's Numbers.
 | M115 | **Stage 1, THE BOOT SECTOR: the BIOS look, the key traces, the wings, the pit stop** | owner 2026-12-10 (mockup `.check/m115/mockup.html`: look A, mint / orange traces, pit stop P3): stage 1 gets its own biome "boot" (KitBoot: the board's kit in BIOS blue and grey, a POST line and SAFE MODE on the floor); the start room is open floor and each stage key lights its wing's trace (west mint, east orange) to the armory door, running from the door on the first view; the west wing is the hardware wing (server boxes, chip spools; its fight room carries the module offer), the east wing the weapons wing (gun cases, ammo cans; its fight room drops a gun when clear); the south room is the pit stop (its fight, then a restore point, `card_pit_stop_hearts` 2, the fountain on the minimap). Card hash: the stage-0 digest moves (the open start room); new ref `ref_m115` | new test_m115 (6); captures `.check/m115` (`tools/card_boot_sector_shots.gd`) |
 | M116 | **Polish pass: the raster wipe, the teleporter pad, the scan, the armory's airlock and booth** | owner 2026-12-10: the black fade between rooms and stages is a raster-bar wipe in the stage's colour; the boss room's teleporter is a copper-and-cyan pad (rings, motes, unpowered / powered); the player is scanned away / in on a teleport; the KEY STAGE's armory is entered through an airlock that shuts; the armory's exit door is a teleporter booth (built: 2.21) | test_m116 8/8 |
 | M116.1 | **SYSOP: the mascot is a terminal; its lines go to a console under the room; silent in fights; the reroll sign on its antenna** | owner 2026-12-10 (mockup v23 `.check/mockups/v23/mascot_hud.html`, "build with default"; then "the table is not necessary, mascot could sit on the bottom edge"): mascot A SYSOP, Home 1 without the dock, the console line, the speech rule, the reroll drive (built: 2.22) | test_m116_1 7/7 |
+| M116.2 | **QOL: the Timer's par clock moves into the top row, right of the buff bar** | owner 2026-12-11 ("timer need to be repositioned with new status bar"): the par clock sat at a fixed spot under the keys, over the jumper cables (built: 2.23) | test_m73 +1 assertion block |
 
 ### 2.1 As built (M100): the big cleanup
 **What went:** 958 tracked files: `campaign/`, `devsession/`, `genres/`, `director/`, `events/`,
@@ -711,6 +712,14 @@ Owner 2026-12-10: the blob did not fit the theme and its bubble hid enemies. Moc
 **Numbers.** Card hash unchanged. test_m116_1 8/8; test_m113's plate test now reads the antenna's sign.
 
 **Review.** One build pass, captures in `.check/m116_1` (`card_shots.gd`, and the scratch `tool/sysop_shots.gd` for the states).
+
+### 2.23 As built (M116.2): the par clock in the top row
+
+Owner 2026-12-11: the Timer's par clock (`ParTag`) sat at a fixed (165, 4), under the status bar's keys and over the jumper cables. It now sits `CardGame.PAR_GAP` 4 px right of the buff bar, centred on the status bar's height (`KitMods.PAR_H` 11 in its 20), and follows the bar as it grows (`CardGame.par_tag_at`, set in `_place_buff_bar`; the tag draws from its top-left now). Presentation only.
+
+**Numbers.** Card hash unchanged (no play effect). test_m73 15/15 (the Timer test checks the place), test_m94 14/14, test_m116 8/8.
+
+**Review.** One build pass, a scratch capture (a running par in the KEY STAGE start room).
 
 ## 3. Still open (each with a proposed default)
 - **M116.1 (2.22):** my defaults: boss rooms and the tutorial talk through the fight (or only at phase changes?); a waiting line replaces the clear line; the console band covers the room's bottom 9 px (the wall), from the room's left edge to its right; the sign's teach line is said once a save (or once a run?).
