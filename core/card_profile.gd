@@ -18,7 +18,7 @@ extends RefCounted
 ## or when `live` is cleared. Tests turn it on with `force` and a scratch `path`; `force` with the
 ## real path is refused, so a test can never touch the owner's save.
 
-const KEYS: Array[String] = ["tutorial_done", "difficulty"]
+const KEYS: Array[String] = ["tutorial_done", "difficulty", "recompile_taught"]   ## M116.1: recompile_taught
 
 static var live := true                       ## a tool clears it (as StartScreen.save_live)
 static var force := false                     ## tests: on, even under -s (never on the real path)
@@ -110,7 +110,7 @@ static func _mirror(key: String, value: Variant) -> void:
 
 
 static func _coerce(key: String, v: Variant) -> Variant:
-	return bool(v) if key == "tutorial_done" else int(v)
+	return bool(v) if Settings.SPEC[key][0] == TYPE_BOOL else int(v)
 
 
 static func _read() -> Variant:

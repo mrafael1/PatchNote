@@ -342,7 +342,7 @@ func _modules() -> void:
 		tells = (anticipation.call(&"marks") as TellMarks).marks().size()
 	if _grew("tells", tells):
 		play(&"tell_ping")
-	var line := game.perch.line
+	var line := game.perch.spoken()   # M116.1: a line waiting for the clear is not heard yet
 	var bubble := game.perch._bubble_left
 	if line != "" and (line != String(_prev.get("line", "")) or bubble > float(_prev.get("bubble", 0.0)) + 0.5):
 		match game.perch.mood:

@@ -36,6 +36,8 @@ const SPEC := {
 	## M86: the card run's tutorial was played or skipped. Absent reads as done (an old save never
 	## forces it); CardProfile writes false into a brand-new save, true once it ends or is skipped.
 	"tutorial_done": [TYPE_BOOL, true],
+	## M116.1: SYSOP said what its antenna's reroll sign means (once a save; absent: not yet).
+	"recompile_taught": [TYPE_BOOL, false],
 }
 ## Window keys: ignored when window_applies() is false.
 const WINDOW_KEYS: Array[String] = ["window_mode", "vsync", "fps_cap", "window_scale"]
