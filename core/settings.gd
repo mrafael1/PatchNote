@@ -15,10 +15,14 @@ const SPEC := {
 	"vol_ui": [TYPE_FLOAT, 1.0, 0.0, 1.0],
 	"vol_voice": [TYPE_FLOAT, 1.0, 0.0, 1.0],
 	"mute_unfocused": [TYPE_BOOL, false],
-	"window_mode": [TYPE_INT, 0, [0, 1, 2]],          ## windowed / fullscreen / borderless
+	## M114: windowed / fullscreen (exclusive) / borderless (Godot's fullscreen). Absent reads as
+	## borderless, the card run's boot since M89.5 (the old game's default was windowed).
+	"window_mode": [TYPE_INT, 2, [0, 1, 2]],
 	"vsync": [TYPE_BOOL, true],
 	"fps_cap": [TYPE_INT, 0, [0, 30, 60, 120, 144]],  ## 0 = no cap
-	"window_scale": [TYPE_FLOAT, 1.0, [1.0, 1.5, 2.0]],
+	## M114: the windowed card run's whole-pixel scale of its art frame, 0 = the biggest that fits
+	## (the default). 1.5 is the old game's and stays valid (a saved 1.5 reads as x1).
+	"window_scale": [TYPE_FLOAT, 0.0, [0.0, 1.0, 1.5, 2.0, 3.0]],
 	"shake": [TYPE_FLOAT, 1.0, 0.0, 1.0],
 	"text_speed": [TYPE_INT, 45, [30, 45, 70, 0]],    ## characters per second, 0 = instant
 	"key_hints": [TYPE_BOOL, true],
@@ -177,7 +181,7 @@ static func apply(force := false) -> void:
 		_apply_key(key)
 	if force or window_applies():
 		for key in WINDOW_KEYS:
-			if window_owned and not force and (key == "window_mode" or key == "window_scale"):
+			if window_owned and (key == "window_mode" or key == "window_scale"):
 				continue
 			_apply_window(key)
 
@@ -193,6 +197,9 @@ static func _apply_key(key: String) -> void:
 		"vol_voice":
 			AudioBuses.set_volume(AudioBuses.VOICE, float(get_value(key)))
 		_:
+			# M114: the card run sizes its own window (CardGame.apply_window) on WINDOW / WINDOW SCALE.
+			if window_owned and (key == "window_mode" or key == "window_scale"):
+				return
 			if key in WINDOW_KEYS and window_applies():
 				_apply_window(key)
 
@@ -200,15 +207,8 @@ static func _apply_key(key: String) -> void:
 static func _apply_window(key: String) -> void:
 	match key:
 		"window_mode":
-			var mode := DisplayServer.WINDOW_MODE_WINDOWED
-			var borderless := false
-			match int(get_value(key)):
-				1:
-					mode = DisplayServer.WINDOW_MODE_FULLSCREEN
-				2:
-					mode = DisplayServer.WINDOW_MODE_MAXIMIZED
-					borderless = true
-			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, borderless)
+			var mode := window_mode_of(int(get_value(key)))
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
 			if DisplayServer.window_get_mode() != mode:
 				DisplayServer.window_set_mode(mode)
 			# M47.3 review: a scale chosen while fullscreen or borderless lands on the way back.
@@ -222,7 +222,7 @@ static func _apply_window(key: String) -> void:
 		"window_scale":
 			if _window_mode_now() != DisplayServer.WINDOW_MODE_WINDOWED:
 				return
-			var scale := float(get_value(key))
+			var scale := maxf(1.0, float(get_value(key)))   # M114: 0 (fit) is the card run's; x1 here
 			if scale == _scale_applied:
 				return
 			_scale_applied = scale
@@ -234,6 +234,17 @@ static func _apply_window(key: String) -> void:
 			var size := clamped_size(Vector2(_base_size) * scale, Vector2(screen.size))
 			DisplayServer.window_set_size(size)
 			DisplayServer.window_set_position(screen.position + (screen.size - size) / 2)
+
+
+## M114: the DisplayServer mode of a `window_mode` value (0 windowed, 1 exclusive fullscreen, 2
+## borderless: Godot's own fullscreen is a borderless window over the screen).
+static func window_mode_of(v: int) -> DisplayServer.WindowMode:
+	match v:
+		0:
+			return DisplayServer.WINDOW_MODE_WINDOWED
+		1:
+			return DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+	return DisplayServer.WINDOW_MODE_FULLSCREEN
 
 
 ## M47.5a: the window's size at scale 1 (GameHost: 1760x720 while the game is hosted beside

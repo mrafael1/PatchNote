@@ -109,7 +109,7 @@ func _draw() -> void:
 				draw_rect(Rect2(gx + Vector2(0, -2), Vector2(1, 5)), Color.WHITE)
 	if cap_shown():
 		var lit := k % 4 < 2
-		draw_texture(KitArt.tex_of("keycap|E|%d" % int(lit), func() -> KitBuf: return KitCard.key_buf("E", lit)), Vector2(-5, top - 15))
+		draw_texture(KitArt.tex_of("keycap|%s|%d" % [KitCard.use_key, int(lit)], func() -> KitBuf: return KitCard.key_buf(KitCard.use_key, lit)), Vector2(-5, top - 15))
 
 
 ## M106: a carried chip's cracks, one more jagged ink line a hit (fixed shapes, no stream); the

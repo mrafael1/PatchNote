@@ -18,7 +18,10 @@ extends RefCounted
 ## or when `live` is cleared. Tests turn it on with `force` and a scratch `path`; `force` with the
 ## real path is refused, so a test can never touch the owner's save.
 
-const KEYS: Array[String] = ["tutorial_done", "difficulty", "recompile_taught"]   ## M116.1: recompile_taught
+const KEYS: Array[String] = ["tutorial_done", "difficulty", "recompile_taught",   ## M116.1: recompile_taught
+	## M114: the SETTINGS board's keys (Settings.SPEC, sparse) and `reduce_flashing` (SaveGame's own).
+	"vol_master", "vol_sfx", "vol_ui", "mute_unfocused", "window_mode", "window_scale", "vsync",
+	"fps_cap", "shake", "reduce_flashing"]
 
 static var live := true                       ## a tool clears it (as StartScreen.save_live)
 static var force := false                     ## tests: on, even under -s (never on the real path)
@@ -42,7 +45,7 @@ static func on() -> bool:
 	return not "--inert-save" in user and not "--autostart" in user
 
 
-## Reads the two keys (once a process is enough; tests call it again). Off: nothing changes.
+## Reads its keys (once a process is enough; tests call it again). Off: nothing changes.
 static func load_profile() -> void:
 	loaded = true
 	existed = false
@@ -61,7 +64,7 @@ static func load_profile() -> void:
 	var s: Variant = (raw as Dictionary).get("settings")
 	if s is Dictionary:
 		for key in KEYS:
-			if (s as Dictionary).has(key) and Settings.valid(key, s[key]):
+			if (s as Dictionary).has(key) and valid(key, s[key]):
 				_mirror(key, _coerce(key, s[key]))
 
 
@@ -77,10 +80,19 @@ static func mark_tutorial_done() -> bool:
 
 ## Keeps `key` in memory and, when on and writable, patches it into the file. True when written.
 static func store(key: String, value: Variant) -> bool:
-	if not key in KEYS or not Settings.valid(key, value):
+	return store_many({key: value})
+
+
+## M114: keeps every key of `values` in memory and patches them all into the file in one write
+## (the SETTINGS board on close). An unknown key or a bad value leaves everything as it was.
+static func store_many(values: Dictionary) -> bool:
+	if values.is_empty():
 		return false
-	value = _coerce(key, value)
-	_mirror(key, value)
+	for key: String in values:
+		if not key in KEYS or not valid(key, values[key]):
+			return false
+	for key: String in values:
+		_mirror(key, _coerce(key, values[key]))
 	if not on() or not writable:
 		return false
 	var raw: Dictionary
@@ -92,12 +104,12 @@ static func store(key: String, value: Variant) -> bool:
 		raw = read
 	else:
 		raw = SaveGame.new_state()
-		if key != "tutorial_done":
-			(raw.settings as Dictionary)["tutorial_done"] = not tutorial_due()
+		(raw.settings as Dictionary)["tutorial_done"] = not tutorial_due()
 	var settings: Variant = raw.get("settings")
 	if not settings is Dictionary:
 		settings = {}
-	(settings as Dictionary)[key] = value
+	for key: String in values:
+		(settings as Dictionary)[key] = _coerce(key, values[key])
 	raw["settings"] = settings
 	if _write(_ints(raw)) != OK:
 		return false
@@ -109,8 +121,22 @@ static func _mirror(key: String, value: Variant) -> void:
 	(SaveGame.state().settings as Dictionary)[key] = value
 
 
+## A valid value for one of KEYS (`reduce_flashing` is SaveGame's strict bool, not in Settings.SPEC).
+static func valid(key: String, v: Variant) -> bool:
+	if key == "reduce_flashing":
+		return v is bool
+	return Settings.valid(key, v)
+
+
 static func _coerce(key: String, v: Variant) -> Variant:
-	return bool(v) if Settings.SPEC[key][0] == TYPE_BOOL else int(v)
+	if key == "reduce_flashing":
+		return bool(v)
+	match int(Settings.SPEC[key][0]):
+		TYPE_BOOL:
+			return bool(v)
+		TYPE_FLOAT:
+			return float(v)
+	return int(v)
 
 
 static func _read() -> Variant:

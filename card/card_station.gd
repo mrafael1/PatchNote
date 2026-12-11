@@ -72,7 +72,7 @@ func _draw() -> void:
 		var since := (now - _near0) / 1000.0
 		var pop := 0 if calm or since > 0.18 else (3 if since < 0.06 else (-2 if since < 0.12 else 1))
 		var lit := k % 4 < 2
-		var cap := KitArt.tex_of("keycap|E|%d" % int(lit), func() -> KitBuf: return KitCard.key_buf("E", lit))
+		var cap := KitArt.tex_of("keycap|%s|%d" % [KitCard.use_key, int(lit)], func() -> KitBuf: return KitCard.key_buf(KitCard.use_key, lit))
 		draw_texture_rect(cap, Rect2(Vector2(-5.0 * PX, at.y - 15.0 * PX + pop * PX), cap.get_size() * PX), false)
 	var since_use := (now - _used_at) / 1000.0
 	if used and since_use < HEAL_TIME and not calm:

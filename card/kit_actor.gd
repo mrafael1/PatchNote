@@ -516,7 +516,7 @@ func _draw() -> void:
 		var crs := crt.get_size() * PX
 		draw_texture_rect(crt, Rect2(Vector2(-roundf(crs.x / 2.0), at.y + size.y / 2.0 - roundf(crs.y / 2.0)), crs), false)
 		if capture_key:
-			var kt := KitArt.tex_of("capkey", func() -> KitBuf: return KitMods4.key_e())
+			var kt := KitArt.tex_of("capkey|" + KitCard.use_key, func() -> KitBuf: return KitMods4.key_e())
 			var ks := kt.get_size() * 2.0
 			draw_texture_rect(kt, Rect2(Vector2(-roundf(ks.x / 2.0), at.y + size.y / 2.0 - crs.y / 2.0 - ks.y - PX), ks), false)
 	if beast != "" and mode == &"player":

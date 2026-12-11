@@ -114,5 +114,5 @@ func _draw() -> void:
 		var since := (Time.get_ticks_msec() - _near0) / 1000.0
 		var pop := 0 if SaveGame.reduce_flashing() or since > 0.18 else (3 if since < 0.06 else (-2 if since < 0.12 else 1))
 		var lit := k % 4 < 2
-		var cap := KitArt.tex_of("keycap|E|%d" % int(lit), func() -> KitBuf: return KitCard.key_buf("E", lit))
+		var cap := KitArt.tex_of("keycap|%s|%d" % [KitCard.use_key, int(lit)], func() -> KitBuf: return KitCard.key_buf(KitCard.use_key, lit))
 		draw_texture(cap, Vector2(-5, top - 15 + pop))

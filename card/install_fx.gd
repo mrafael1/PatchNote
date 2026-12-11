@@ -284,8 +284,8 @@ static func _sign(g: KitBuf, id: String, x: int, y: int, r: Array) -> void:
 			g.rect(x + 10, y + 5, 5, 1, Color.WHITE).rect(x + 12, y + 3, 1, 5, Color.WHITE)
 		# M109.
 		"trainer":
-			# Its key: E.
-			KitCard.key(g, x, y, "E", true)
+			# Its key: E (M114: the interact key on the player's layout).
+			KitCard.key(g, x, y, KitCard.use_key, true)
 		# M108.
 		"katana":
 			# M108.3: one strong slash: a long cut, its diamond at the end.

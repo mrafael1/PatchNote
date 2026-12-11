@@ -259,8 +259,8 @@ func test_off_logs_nothing_and_the_real_path_is_refused() -> void:
 # --- the start screen, the controls card ----------------------------------------------------------
 
 func test_the_controls_card_opens_from_the_start_screen_and_before_the_tutorial() -> void:
-	assert_eq(CardTitle.IDS, [CardTitle.PLAY, CardTitle.TUTORIAL, CardTitle.CONTROLS, CardTitle.DIFFICULTY,
-			CardTitle.FEEDBACK, CardTitle.LOG, CardTitle.QUIT] as Array[String])
+	assert_eq(CardTitle.IDS, [CardTitle.PLAY, CardTitle.TUTORIAL, CardTitle.SETTINGS, CardTitle.CONTROLS,
+			CardTitle.FEEDBACK, CardTitle.LOG, CardTitle.QUIT] as Array[String])   # M114: SETTINGS for DIFFICULTY
 	assert_eq(CardTitle.caption(CardTitle.LOG, 0), "OPEN LOG FOLDER")
 	await _boot()
 	game.open_title()

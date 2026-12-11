@@ -313,6 +313,6 @@ static func leave(lit: bool) -> KitBuf:
 	var k := KitArt.ink()
 	g.rect(1, 0, g.w - 2, g.h, k).rect(0, 1, g.w, g.h - 2, k)
 	g.rect(1, 1, g.w - 2, g.h - 2, KitArt.c("ink", 2)).rect(1, 1, g.w - 2, 1, KitArt.c("ink", 4) if lit else KitArt.c("ink", 3))
-	KitCard.key(g, 24, (g.h - KitCard.KEY.y) / 2, "E", lit)
+	KitCard.key(g, 24, (g.h - KitCard.KEY.y) / 2, KitCard.use_key, lit)
 	KitArt.text(g, "LEAVE", 24 + KitCard.KEY.x + 6, 7, KitArt.WHITE if lit else KitArt.c("grey", 3), false, null, k)
 	return g

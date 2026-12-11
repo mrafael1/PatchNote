@@ -183,7 +183,7 @@ func test_room_1_teaches_walk_and_dash_then_gives_grapple() -> void:
 	assert_true(game.offer.is_empty(), "a dash before walking gives nothing yet")
 	await _room1()
 	_flush_lines()
-	assert_true(CardTutorial.L_DASH in game.tutorial.said, "Blob: dash")
+	assert_true(InputSetup.expand_caps(CardTutorial.L_DASH) in game.tutorial.said, "Blob: dash")
 	assert_eq(String(game.offer.get("id", "")), "grapple", "the dash done: Grapple through the offer")
 	assert_true(game.room_view.door_shut("e"))
 	await _take_offer()
@@ -402,8 +402,8 @@ func test_the_start_screen_buttons() -> void:
 	add_child_autofree(t)
 	var got: Array[String] = []
 	t.chosen.connect(func(id: String) -> void: got.append(id))
-	assert_eq(CardTitle.IDS, [CardTitle.PLAY, CardTitle.TUTORIAL, CardTitle.CONTROLS, CardTitle.DIFFICULTY, CardTitle.FEEDBACK, CardTitle.LOG,
-			CardTitle.QUIT] as Array[String])   # M87: CONTROLS and OPEN LOG FOLDER; M88: FEEDBACK
+	assert_eq(CardTitle.IDS, [CardTitle.PLAY, CardTitle.TUTORIAL, CardTitle.SETTINGS, CardTitle.CONTROLS, CardTitle.FEEDBACK, CardTitle.LOG,
+			CardTitle.QUIT] as Array[String])   # M87: CONTROLS and OPEN LOG FOLDER; M88: FEEDBACK; M114: SETTINGS for DIFFICULTY
 	assert_eq(t.sel, 0, "PLAY first")
 	assert_eq(CardTitle.caption(CardTitle.DIFFICULTY, Difficulty.NORMAL), "DIFFICULTY: NORMAL")
 	var key := func(code: Key) -> InputEventKey:
@@ -415,13 +415,10 @@ func test_the_start_screen_buttons() -> void:
 	assert_eq(t.sel, 1)
 	t.handle(key.call(KEY_ENTER))
 	assert_eq(got, [CardTitle.TUTORIAL] as Array[String], "Enter takes the selected one")
-	t.handle(key.call(KEY_DOWN))
-	t.handle(key.call(KEY_DOWN))   # M87: CONTROLS sits between TUTORIAL and DIFFICULTY
-	t.handle(key.call(KEY_RIGHT))
-	assert_eq(got[-1], "flip", "left / right flips the difficulty")
-	t.handle(key.call(KEY_UP))
-	t.handle(key.call(KEY_RIGHT))
-	assert_eq(got.size(), 2, "...only on its row")
+	for i in CardTitle.IDS.size():
+		t.handle(key.call(KEY_DOWN))
+		t.handle(key.call(KEY_RIGHT))
+	assert_eq(got.size(), 1, "M114: no DIFFICULTY row: left / right flips nothing")
 	var move := InputEventMouseMotion.new()
 	t.handle(move, CardTitle.button_rect(3).get_center())
 	assert_eq(t.sel, 3, "the mouse hovers")

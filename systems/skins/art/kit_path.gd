@@ -413,7 +413,7 @@ static func footer(w: int, reroll: bool) -> KitBuf:
 	cap(g, x, 5, "u")
 	cap(g, x + 15, 5, "d")
 	KitArt.text(g, "PICK", x + 33, 7, KitArt.c("bone", 3))
-	cap(g, x + 82, 5, "E")
+	cap(g, x + 82, 5, KitCard.use_key)
 	KitArt.text(g, "GO", x + 100, 7, KitArt.c("gold", 3))
 	if reroll:
 		cap(g, x + 124, 5, "R")

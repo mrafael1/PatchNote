@@ -78,6 +78,6 @@ func _draw() -> void:
 		draw_texture_rect(KitArt.tex("fx_glint", k), Rect2(at + Vector2(size.x - 4.0 * PX, -2.0 * PX), Vector2(5, 5) * PX), false)
 	if cap_shown():
 		var lit := int(Time.get_ticks_msec() / 125.0) % 4 < 2
-		var cap := KitArt.tex_of("keycap|E|%d" % int(lit), func() -> KitBuf: return KitCard.key_buf("E", lit))
+		var cap := KitArt.tex_of("keycap|%s|%d" % [KitCard.use_key, int(lit)], func() -> KitBuf: return KitCard.key_buf(KitCard.use_key, lit))
 		var cs := cap.get_size() * PX
 		draw_texture_rect(cap, Rect2(Vector2(-roundf(cs.x / 2.0), at.y - cs.y - 2.0 * PX), cs), false)
