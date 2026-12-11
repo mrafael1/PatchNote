@@ -1,11 +1,9 @@
 class_name StageSet
 extends Resource
-## A run's stages in order (PLAN v6 4), in levels/stages/<id>.tres. Without the Stages
-## step a run is single(): one stage on arena_0 that ends with its prompts, which is
-## the v0.0 run exactly. The Stages fork (M35) ships a set: the shipped take's preset
-## (Unlocks.stage_set()).
+## A run's stages in order (PLAN v6 4). Without the Stages step a run is single(): one
+## stage on arena_0 that ends with its prompts, which is the v0.0 run exactly. M113.5:
+## the old shipped sets (levels/stages/) and their loader are gone.
 
-const DIR := "res://levels/stages/"
 const ARENA_0 := "res://levels/arenas/arena_0.tres"
 
 ## Debug, bot and test override (`--stages=<id>`, PLAN v6 5): every run plays this
@@ -27,14 +25,6 @@ func stage(i: int) -> StageDef:
 	return stages[i] as StageDef
 
 
-## Returns false when there is no such set (the override is then left alone).
-static func use_override(set_id: StringName) -> bool:
-	var set := named(set_id)
-	if set != null:
-		override = set
-	return set != null
-
-
 ## The set the next run plays: the override, else the save's shipped Stages take, else
 ## the one-stage run.
 static func for_run() -> StageSet:
@@ -43,24 +33,6 @@ static func for_run() -> StageSet:
 	var shipped := Unlocks.stage_set()
 	return shipped if shipped != null else single()
 
-
-static func named(set_id: StringName) -> StageSet:
-	var path := DIR + String(set_id) + ".tres"
-	if not ResourceLoader.exists(path):
-		return null
-	return load(path) as StageSet
-
-
-static func ids() -> Array[StringName]:
-	var names: Array[String] = []
-	for f in DirAccess.get_files_at(DIR):
-		if f.ends_with(".tres"):
-			names.append(f.get_basename())
-	names.sort()   # as strings: StringNames sort by pointer
-	var out: Array[StringName] = []
-	for n in names:
-		out.append(StringName(n))
-	return out
 
 
 ## What is wrong with this set (empty = fine): stages, goals, arenas.
