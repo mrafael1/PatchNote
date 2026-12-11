@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M114"
+const BUILD := "M114.1"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -147,6 +147,8 @@ var _warp := {}
 const WARP_TICKS := 21               ## M116: TeleportFx.TIME at 60 ticks a second
 const STAGE_WIPE := 0.5              ## M116: seconds the wipe takes on a stage's or the armory's arrival
 var _end: Node2D
+var _dim: Node2D                       ## M114.1: the dim under the menu on top (title, pause, settings...)
+const VEIL_ALPHA := 0.7                ## the mockup's veil
 var _bars: Node2D
 var _spawned_frame := -1
 var _swap_left := 0.0
@@ -790,6 +792,14 @@ func _build(seed_n: int, tut := false) -> void:
 	_end.z_index = 47
 	_end.draw.connect(_draw_end)
 	_ui.add_child(_end)
+	# M114.1 (owner: "no dim on background"): the mockup's veil over the whole frame, just under the
+	# menu on top (its z follows it; the HUD and the room sit at 45 and under).
+	_dim = Node2D.new()
+	_dim.name = "Dim"
+	_dim.visible = false
+	_dim.draw.connect(func() -> void:
+		_dim.draw_rect(Rect2(Vector2.ZERO, Vector2(art)), KitArt.alpha(KitArt.c("ink", 0), VEIL_ALPHA)))
+	_ui.add_child(_dim)
 	prewarm()
 	if tut:
 		tutorial = CardTutorial.new()
@@ -1175,6 +1185,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_tick_dim()
 	if _swap_left > 0.0:
 		_swap_left = maxf(0.0, _swap_left - delta)
 	_veil.tick(delta)
@@ -1496,13 +1507,34 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # --- M114: the pause menu and the SETTINGS board -----------------------------------------------
 
+## The menu on top (the highest z of those up), null none.
+func top_menu() -> Node2D:
+	var top: Node2D = null
+	for n: Variant in [title, menu, pick, feedback, settings, controls]:
+		if is_instance_valid(n) and (top == null or (n as Node2D).z_index > top.z_index):
+			top = n
+	return top
+
+
+## M114.1: the dim follows the menu on top.
+func _tick_dim() -> void:
+	if _dim == null:
+		return
+	var top := top_menu()
+	if _dim.visible != (top != null):
+		_dim.visible = top != null
+		_dim.queue_redraw()
+	if top != null and _dim.z_index != top.z_index - 1:
+		_dim.z_index = top.z_index - 1
+
+
 ## The pause menu over the room (the start screen's plate); the run waits under it.
 func open_menu() -> void:
 	if is_instance_valid(menu) or ended != &"":
 		return
 	menu = CardTitle.pause_menu()
 	menu.name = "PauseMenu"
-	menu.position = (Vector2(room_at) + (Vector2(StageRoom.art_size()) - Vector2(CardTitle.W, menu.plate_h())) / 2.0).round()
+	menu.position = (Vector2(room_at) + (Vector2(StageRoom.art_size()) - Vector2(menu.plate_w(), menu.plate_h())) / 2.0).round()
 	menu.z_index = 48
 	menu.chosen.connect(_on_menu)
 	_ui.add_child(menu)
@@ -2970,7 +3002,7 @@ func open_controls() -> void:
 	controls_seen = true
 	controls = ControlsCard.new()
 	controls.name = "Controls"
-	controls.position = (Vector2(room_at) + (Vector2(StageRoom.art_size()) - Vector2(ControlsCard.W, ControlsCard.H)) / 2.0).round()
+	controls.position = (Vector2(room_at) + (Vector2(StageRoom.art_size()) - Vector2(ControlsCard.W, ControlsCard.H + 9)) / 2.0).round()
 	controls.z_index = 54
 	controls.closed.connect(close_controls)
 	_ui.add_child(controls)

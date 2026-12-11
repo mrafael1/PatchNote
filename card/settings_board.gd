@@ -130,13 +130,13 @@ static func row_at(at: Vector2) -> int:
 
 ## The ESC cap's box in the legend (a click there closes).
 static func back_rect() -> Rect2:
-	var w := legend_width()
+	var w := legend_width(LEGEND)
 	var x := (W - w) / 2
 	for g: Array in LEGEND:
 		for c in g.size() - 1:
 			if String(g[c]) == "ESC":
-				return Rect2(x, H - 21, _cap_w("ESC"), 12)
-			x += _cap_w(String(g[c])) + 2
+				return Rect2(x, H - 21, keycap_w("ESC"), 12)
+			x += keycap_w(String(g[c])) + 2
 		x += 2 + KitArt.text_width(String(g[-1])) + 12
 	return Rect2()
 
@@ -268,7 +268,7 @@ static func _tri(b: KitBuf, x: int, y: int, left: bool, col: Color) -> void:
 
 
 ## The gold frame round the chosen row, with its little arrow (CardTitle's).
-static func _frame(b: KitBuf, x: int, y: int, w: int, h: int) -> void:
+static func frame_row(b: KitBuf, x: int, y: int, w: int, h: int) -> void:
 	var gd := KitArt.ramp("gold")
 	b.rect(x - 1, y - 1, w + 2, 1, gd[3]).rect(x - 1, y + h, w + 2, 1, gd[2])
 	b.rect(x - 1, y - 1, 1, h + 2, gd[3]).rect(x + w, y - 1, 1, h + 2, gd[2])
@@ -343,14 +343,15 @@ static func _chip(b: KitBuf, x: int, y: int, w: int, h: int, label: String) -> v
 	KitArt.text(b, label, x + (w - KitArt.text_width(label)) / 2, y + (h - 7) / 2, KitArt.c("grey", 2))
 
 
-static func _cap_w(what: String) -> int:
-	return 11 if what.length() == 1 and "UDLR".contains(what) else KitArt.text_width(what) + 7
+static func keycap_w(what: String, arrows := true) -> int:
+	return 11 if arrows and what.length() == 1 and "UDLR".contains(what) else KitArt.text_width(what) + 7
 
 
-## A legend keycap ("U" / "D" / "L" / "R": an arrow); returns its width.
-static func _cap(b: KitBuf, x: int, y: int, what: String) -> int:
-	var tri := what.length() == 1 and "UDLR".contains(what)
-	var w := _cap_w(what)
+## A legend keycap ("U" / "D" / "L" / "R": an arrow, unless `arrows` is off: the controls card's
+## letters); returns its width.
+static func keycap(b: KitBuf, x: int, y: int, what: String, arrows := true) -> int:
+	var tri := arrows and what.length() == 1 and "UDLR".contains(what)
+	var w := keycap_w(what, arrows)
 	b.rect(x + 1, y, w - 2, 12, KitArt.ink()).rect(x, y + 1, w, 10, KitArt.ink())
 	b.rect(x + 1, y + 1, w - 2, 10, KitArt.c("grey", 1)).rect(x + 1, y + 1, w - 2, 8, KitArt.c("grey", 3)).rect(x + 1, y + 1, w - 2, 1, KitArt.c("grey", 4))
 	var k := KitArt.ink()
@@ -371,20 +372,20 @@ static func _cap(b: KitBuf, x: int, y: int, what: String) -> int:
 	return w
 
 
-static func legend_width() -> int:
+static func legend_width(legend: Array) -> int:
 	var x := 0
-	for g: Array in LEGEND:
+	for g: Array in legend:
 		for i in g.size() - 1:
-			x += _cap_w(String(g[i])) + 2
+			x += keycap_w(String(g[i])) + 2
 		x += 2 + KitArt.text_width(String(g[-1])) + 12
 	return x - 12
 
 
-static func _legend(b: KitBuf, y: int) -> void:
-	var x := (W - legend_width()) / 2
-	for g: Array in LEGEND:
+static func _legend(b: KitBuf, w: int, y: int, legend: Array) -> void:
+	var x := (w - legend_width(legend)) / 2
+	for g: Array in legend:
 		for i in g.size() - 1:
-			x += _cap(b, x, y, String(g[i])) + 2
+			x += keycap(b, x, y, String(g[i])) + 2
 		x += 2
 		KitArt.text(b, String(g[-1]), x, y + 2, KitArt.c("bone", 3))
 		x += KitArt.text_width(String(g[-1])) + 12
@@ -394,6 +395,49 @@ static func _legend(b: KitBuf, y: int) -> void:
 static func art(s: int) -> KitBuf:
 	var w := W
 	var h := H
+	var b := shell(w, h, TITLE, LEGEND)
+	var m := KitArt.ramp("mint")
+	var y := TOP
+	var n := 0
+	for g: Array in GROUPS:
+		var grows: Array = g[1]
+		var gh := grows.size() * ROW + 6
+		group_box(b, GX, y, GW, gh, String(g[0]))
+		for i in grows.size():
+			var ry := y + 13 + i * ROW
+			var on := n + i == s
+			var lv := live(String(grows[i][0]))
+			wire(b, w, GX, GW, ry)
+			if on:
+				b.rect(GX + 5, ry, GW - 10, 13, m[1])
+				frame_row(b, GX + 5, ry, GW - 10, 13)
+			KitArt.text(b, String(grows[i][1]), GX + 10, ry + 3, KitArt.c("gold", 4) if on else (KitArt.c("bone", 3) if lv else m[2]))
+			_hw(b, grows[i], GX + GW - 9, ry + 3, on)
+		y += gh + 15
+		n += grows.size()
+	return finish(b, w, h)
+
+
+## A silk-screened group: a dashed box `gh` + 6 tall under a title that breaks its top line.
+static func group_box(b: KitBuf, x: int, y: int, w: int, gh: int, title: String) -> void:
+	var m := KitArt.ramp("mint")
+	_dash_box(b, x, y + 5, w, gh + 6, m[2])
+	b.rect(x + 6, y + 5, KitArt.text_width(title) + 6, 1, m[0])
+	KitArt.text(b, title, x + 9, y + 1, m[3])
+
+
+## A row's wiring: a stub from each side bus to the group box and the gold pad at its left (row top `ry`).
+static func wire(b: KitBuf, w: int, gx: int, gw: int, ry: int) -> void:
+	var m := KitArt.ramp("mint")
+	b.rect(7, ry + 6, gx - 7, 1, m[1]).rect(gx + gw, ry + 6, w - 7 - gx - gw, 1, m[1])
+	_pad(b, gx - 2, ry + 4)
+
+
+## M114.1: the bare board, w x (h + 9), shared by SETTINGS, the pause menu and the controls card: the
+## teal PCB, its side buses, the mounting holes, the CFG and IO chips, the PWR LED, `title` in big
+## gold letters and the `legend` strip at its bottom. `finish` cuts its corners and adds the edge
+## connector and the shadow.
+static func shell(w: int, h: int, title: String, legend: Array) -> KitBuf:
 	var b := KitBuf.new(w, h + 9)
 	var m := KitArt.ramp("mint")
 	# The board: a dark teal PCB with a cut corner and a gold edge connector under it.
@@ -420,40 +464,37 @@ static func art(s: int) -> KitBuf:
 	# The header: a chip on each side of the title, a power LED, the silk-screen part number.
 	_chip(b, 18, 9, 40, 14, "CFG")
 	_chip(b, w - 62, 9, 26, 14, "IO")
-	b.rect(w - 30, 11, 5, 5, KitArt.ink()).rect(w - 29, 12, 3, 3, KitArt.c("lime", 3)).put(w - 29, 12, KitArt.c("lime", 4))
-	KitArt.text(b, "PWR", w - 34, 19, m[2])
-	var t := KitArt.text_buf(TITLE, KitArt.c("gold", 4), true, KitArt.c("gold", 3), KitArt.ink())
+	# M114.1: the LED over its label, each letter set by its own ink with a pixel between (the small
+	# font's W draws wider than it measures, so W and R ran together).
+	var glyphs: Array[KitBuf] = []
+	var lw := -1
+	for ch in "PWR":
+		var g := KitArt.text_buf(ch, m[2])
+		glyphs.append(g)
+		lw += g.img.get_used_rect().end.x + 1
+	var lx := w - 35
+	var led := lx + (lw - 5) / 2
+	b.rect(led, 11, 5, 5, KitArt.ink()).rect(led + 1, 12, 3, 3, KitArt.c("lime", 3)).put(led + 1, 12, KitArt.c("lime", 4))
+	for g in glyphs:
+		b.img.blend_rect(g.img, Rect2i(Vector2i.ZERO, g.img.get_size()), Vector2i(lx, 19))
+		lx += g.img.get_used_rect().end.x + 1
+	var t := KitArt.text_buf(title, KitArt.c("gold", 4), true, KitArt.c("gold", 3), KitArt.ink())
 	var ox: int = (w - t.img.get_width() * 2) / 2
 	for yy in t.img.get_height():
 		for xx in t.img.get_width():
 			var col := t.img.get_pixel(xx, yy)
 			if col.a > 0.0:
 				b.rect(ox + xx * 2, 6 + yy * 2, 2, 2, col)
-	var y := TOP
-	var n := 0
-	for g: Array in GROUPS:
-		var grows: Array = g[1]
-		var gh := grows.size() * ROW + 6
-		_dash_box(b, GX, y + 5, GW, gh + 6, m[2])
-		b.rect(GX + 6, y + 5, KitArt.text_width(String(g[0])) + 6, 1, m[0])
-		KitArt.text(b, String(g[0]), GX + 9, y + 1, m[3])
-		for i in grows.size():
-			var ry := y + 13 + i * ROW
-			var on := n + i == s
-			var lv := live(String(grows[i][0]))
-			b.rect(7, ry + 6, GX - 7, 1, m[1]).rect(GX + GW, ry + 6, w - 7 - GX - GW, 1, m[1])
-			_pad(b, GX - 2, ry + 4)
-			if on:
-				b.rect(GX + 5, ry, GW - 10, 13, m[1])
-				_frame(b, GX + 5, ry, GW - 10, 13)
-			KitArt.text(b, String(grows[i][1]), GX + 10, ry + 3, KitArt.c("gold", 4) if on else (KitArt.c("bone", 3) if lv else m[2]))
-			_hw(b, grows[i], GX + GW - 9, ry + 3, on)
-		y += gh + 15
-		n += grows.size()
 	# The legend strip, then the board's bottom edge.
 	b.rect(1, h - 24, w - 2, 1, KitArt.ink()).rect(1, h - 23, w - 2, 16, KitArt.c("ink", 1))
-	_legend(b, h - 21)
+	_legend(b, w, h - 21, legend)
 	b.rect(1, h - 7, w - 2, 1, KitArt.ink()).rect(1, h - 6, w - 2, 5, m[0]).rect(1, h - 2, w - 2, 1, m[1])
+	return b
+
+
+## The shell's corners cut, its edge connector and its shadow: (w + 3) x (h + 12).
+static func finish(b: KitBuf, w: int, h: int) -> KitBuf:
+	var m := KitArt.ramp("mint")
 	# Chamfered corners (a motherboard's cut corners).
 	var clear := Color(1, 1, 1, 0)
 	for i in 6:

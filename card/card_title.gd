@@ -10,7 +10,8 @@ extends Node2D
 ## M114 (mockup v29): SETTINGS (the SettingsBoard) takes DIFFICULTY's place, after TUTORIAL (the pick
 ## shows Easy only, so its button goes; DIFFICULTY and "flip" stay in the code, unlisted). The same
 ## plate is the pause menu (`pause_menu()`): PAUSED, RESUME / SETTINGS / CONTROLS / QUIT TO TITLE,
-## where Esc resumes.
+## where Esc resumes. M114.1 (owner: "paused & control menu should have an electronic style too"):
+## the pause menu is drawn on SettingsBoard's circuit board (`board`); the start screen stays plum.
 
 signal chosen(id: String)
 
@@ -35,12 +36,19 @@ const TITLE := "PATCH NOTES"
 const FOOT := "ARROWS + ENTER, OR CLICK."
 const PAUSE_TITLE := "PAUSED"
 const PAUSE_FOOT := "ESC TO GO ON."
+## M114.1: the board's layout (the pause menu).
+const BOARD_W := 220
+const BOARD_BTN := Vector2i(150, 15)
+const BOARD_Y := 52                     ## the first button's top
+const BOARD_STEP := 19
+const PAUSE_LEGEND := [["U", "D", "MOVE"], ["ENTER", "OK"], ["ESC", "RESUME"]]
 
 var sel := 0
 var level := Difficulty.EASY             ## shown on the DIFFICULTY button
 var ids: Array[String] = IDS             ## M114: the buttons (the pause menu has its own)
 var heading := TITLE
 var foot := FOOT
+var board := false                       ## M114.1: drawn on the circuit board (the pause menu)
 
 
 ## M114: the pause menu (the start screen's plate, its own buttons).
@@ -49,6 +57,7 @@ static func pause_menu() -> CardTitle:
 	t.ids = PAUSE_IDS
 	t.heading = PAUSE_TITLE
 	t.foot = PAUSE_FOOT
+	t.board = true
 	return t
 
 
@@ -57,8 +66,33 @@ static func height_for(n: int) -> int:
 	return BTN_Y + n * BTN_STEP + 18
 
 
+## The plate's full height in art px (the board's edge connector included).
 func plate_h() -> int:
-	return height_for(ids.size())
+	return board_h(ids.size()) + 9 if board else height_for(ids.size())
+
+
+func plate_w() -> int:
+	return BOARD_W if board else W
+
+
+## M114.1: the board's height for `n` buttons (its connector hangs 9 px under it).
+static func board_h(n: int) -> int:
+	return BOARD_Y + n * BOARD_STEP + 33
+
+
+## M114.1: button `i`'s box on the board.
+static func board_rect(i: int) -> Rect2:
+	return Rect2(Vector2((BOARD_W - BOARD_BTN.x) / 2, BOARD_Y + i * BOARD_STEP), Vector2(BOARD_BTN))
+
+
+## The button under `at` on this plate, -1 none.
+func button_under(at: Vector2) -> int:
+	if not board:
+		return button_at(at, ids.size())
+	for i in ids.size():
+		if board_rect(i).has_point(at):
+			return i
+	return -1
 
 
 func _ready() -> void:
@@ -146,14 +180,14 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 					take(ids.find(RESUME))   # M114: the pause menu's Esc goes on
 		return true
 	if event is InputEventMouseMotion and at != Vector2.INF:
-		var o := button_at(at, ids.size())
+		var o := button_under(at)
 		if o >= 0 and o != sel:
 			sel = o
 			queue_redraw()
 		return true
 	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and at != Vector2.INF:
 		if (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-			var o := button_at(at, ids.size())
+			var o := button_under(at)
 			if o >= 0:
 				take(o)
 		return true
@@ -161,6 +195,10 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 
 
 func _draw() -> void:
+	if board:
+		draw_texture(KitArt.tex_of("card_menu_board|%s|%s|%d" % [heading, ",".join(ids), sel], func() -> KitBuf:
+			return art_board(sel, ids, heading)), Vector2.ZERO)
+		return
 	var tex := KitArt.tex_of("card_title|%s|%d|%d" % [heading, sel, level], func() -> KitBuf: return art(sel, level, ids, foot))
 	draw_texture(tex, Vector2.ZERO)
 	# The title, twice the kit's big letters (nearest: crisp pixels).
@@ -168,6 +206,30 @@ func _draw() -> void:
 		return KitArt.text_buf(heading, KitArt.c("gold", 4), true, KitArt.c("gold", 3), KitArt.ink()))
 	var size := t.get_size() * 2.0
 	draw_texture_rect(t, Rect2(Vector2(roundf((W - size.x) / 2.0), 10), size), false)
+
+
+## M114.1: the menu on the circuit board (SettingsBoard's shell): the buttons in a SYSTEM group, each
+## wired to the side buses, a dark key face; the chosen one teal, gold-framed, its little arrow.
+static func art_board(s: int, list: Array[String], title: String) -> KitBuf:
+	var w := BOARD_W
+	var h := board_h(list.size())
+	var b := SettingsBoard.shell(w, h, title, PAUSE_LEGEND)
+	var m := KitArt.ramp("mint")
+	SettingsBoard.group_box(b, 16, BOARD_Y - 14, w - 32, list.size() * BOARD_STEP + 2, "SYSTEM")
+	for i in list.size():
+		var r := board_rect(i)
+		var x := int(r.position.x)
+		var y := int(r.position.y)
+		var on := i == s
+		SettingsBoard.wire(b, w, 16, w - 32, y + 1)
+		b.rect(x, y, BOARD_BTN.x, BOARD_BTN.y, KitArt.ink())
+		b.rect(x + 1, y + 1, BOARD_BTN.x - 2, BOARD_BTN.y - 2, m[1] if on else KitArt.c("ink", 1))
+		b.rect(x + 1, y + 1, BOARD_BTN.x - 2, 1, m[2] if on else KitArt.c("ink", 2))
+		if on:
+			SettingsBoard.frame_row(b, x, y, BOARD_BTN.x, BOARD_BTN.y)
+		var cap := caption(list[i], 0)
+		KitArt.text(b, cap, x + (BOARD_BTN.x - KitArt.text_width(cap)) / 2, y + 4, KitArt.c("gold", 4) if on else KitArt.c("bone", 3))
+	return SettingsBoard.finish(b, w, h)
 
 
 ## The plate with button `s` lit (KitArt's plum plate; the selected box gold-framed, the others dim).

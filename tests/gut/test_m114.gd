@@ -317,3 +317,49 @@ func test_blobs_lines_name_the_players_keys() -> void:
 		assert_false(InputSetup.expand_caps(line).contains("{"), "no token left")
 	InputSetup.test_layout = func(p: Key) -> Key: return KEY_R if p == KEY_E else p
 	assert_eq(InputSetup.expand_caps(CardTutorial.L_MORE), "NEXT ONE. R AGAIN.", "a layout with another letter there")
+
+
+# --- M114.1: the veil and the boards ---------------------------------------------------------------
+
+func test_a_veil_dims_under_the_menu_on_top() -> void:
+	await _boot()
+	game._process(0.016)
+	assert_false(game._dim.visible, "no menu: no veil")
+	game.open_menu()
+	game._process(0.016)
+	assert_true(game._dim.visible, "the pause menu: the veil")
+	assert_eq(game._dim.z_index, game.menu.z_index - 1, "just under it")
+	game.open_settings()
+	game._process(0.016)
+	assert_eq(game._dim.z_index, game.settings.z_index - 1, "the board on top: the veil under it, over the menu")
+	game.close_settings()
+	game.close_menu()
+	game._process(0.016)
+	assert_false(game._dim.visible, "all closed: gone")
+
+
+func test_the_pause_menu_and_the_controls_are_boards() -> void:
+	var t := CardTitle.pause_menu()
+	add_child_autofree(t)
+	assert_true(t.board)
+	assert_eq(t.plate_w(), CardTitle.BOARD_W)
+	assert_lte(t.plate_h() + 3, StageRoom.art_size().y, "the board fits in the room")
+	assert_eq(CardTitle.art_board(0, CardTitle.PAUSE_IDS, "PAUSED").img.get_size(),
+			Vector2i(CardTitle.BOARD_W + 3, CardTitle.board_h(4) + 12))
+	var got: Array[String] = []
+	t.chosen.connect(func(id: String) -> void: got.append(id))
+	var move := InputEventMouseMotion.new()
+	t.handle(move, CardTitle.board_rect(3).get_center())
+	assert_eq(t.sel, 3, "the board's buttons hover")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	t.handle(click, CardTitle.board_rect(1).get_center())
+	assert_eq(got, [CardTitle.SETTINGS] as Array[String], "and take")
+	var plain := CardTitle.new()
+	assert_false(plain.board, "the start screen stays a plum plate")
+	plain.free()
+	assert_eq(ControlsCard.art().img.get_size(), Vector2i(ControlsCard.W + 3, ControlsCard.H + 12))
+	assert_lt(ControlsCard.keys_right(), ControlsCard.W - ControlsCard.GX - 4, "every row's keys fit in the INPUT box")
+	assert_lte(ControlsCard.H + 12, StageRoom.art_size().y)
+	assert_lt(ControlsCard.ROW_Y + ControlsCard.rows().size() * ControlsCard.ROW_STEP, ControlsCard.H - 24, "the rows clear the legend")

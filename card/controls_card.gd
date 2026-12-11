@@ -7,18 +7,22 @@ extends Node2D
 ## spot on the player's layout, so AZERTY reads Z Q S D), mouse buttons and holds as words.
 ## Enter / Space / E / Esc or a click closes it (`closed`). No blink, no tween: nothing for
 ## reduce_flashing to calm. Reusable: no CardGame in here.
+## M114.1 (owner: "paused & control menu should have an electronic style too"): drawn on SettingsBoard's
+## circuit board, the rows in an INPUT group wired to the side buses, the keys as the legend's keycaps.
 
 signal closed
 
 const W := 300
-const H := 214
-const ROW_Y := 30
-const ROW_STEP := 15
-const LABEL_X := 14
+const H := 244                     ## the board; its edge connector hangs 9 px under it, its shadow 3 px
+const ROW_Y := 51                  ## the first row's top
+const ROW_STEP := 14
+const LABEL_X := 26
 const KEYS_X := 112
 const CAP_H := 12
+const GX := 16                     ## the INPUT group's box
 const TITLE := "CONTROLS"
 const FOOT := "ENTER OR CLICK TO CLOSE."
+const LEGEND := [["ENTER", "ESC", "CLOSE"]]
 
 var done := false
 
@@ -94,26 +98,35 @@ func _draw() -> void:
 	draw_texture(KitArt.tex_of("controls_card|" + words, func() -> KitBuf: return art()), Vector2.ZERO)
 
 
-## The plate: the title, then each row's label (gold) and its keycaps (dark caps, bone letters).
+## The board: the title, then each row's label (bone) and its keys as keycaps, the words between
+## them in the silk-screen's mint. (W + 3) x (H + 12).
 static func art() -> KitBuf:
-	var b := KitBuf.new(W + 3, H + 3)
-	b.tint(3, 3, W, H, KitArt.SHADE)
-	KitArt.panel(b, 0, 0, W, H, "plum")
-	KitArt.text(b, TITLE, (W - KitArt.text_width(TITLE, true)) / 2, 9, KitArt.c("gold", 4), true, null, KitArt.ink())
+	var b := SettingsBoard.shell(W, H, TITLE, LEGEND)
+	var m := KitArt.ramp("mint")
+	var all := rows()
+	SettingsBoard.group_box(b, GX, ROW_Y - 13, W - 2 * GX, all.size() * ROW_STEP + 6, "INPUT")
 	var y := ROW_Y
-	for r: Array in rows():
-		KitArt.text(b, String(r[0]), LABEL_X, y + 2, KitArt.c("gold", 4))
+	for r: Array in all:
+		SettingsBoard.wire(b, W, GX, W - 2 * GX, y)
+		KitArt.text(b, String(r[0]), LABEL_X, y + 3, KitArt.c("bone", 3))
 		var x := KEYS_X
 		for t: String in r[1]:
 			if t.begins_with("~"):
 				var word := t.trim_prefix("~")
-				KitArt.text(b, word, x, y + 2, KitArt.c("ink", 4))
+				KitArt.text(b, word, x, y + 3, m[3])
 				x += KitArt.text_width(word) + 5
 				continue
-			var cw := maxi(CAP_H, KitArt.text_width(t) + 7)
-			KitArt.panel(b, x, y, cw, CAP_H, "dark")
-			KitArt.text(b, t, x + (cw - KitArt.text_width(t)) / 2, y + 2, KitArt.c("bone", 4))
-			x += cw + 3
+			x += SettingsBoard.keycap(b, x, y + 1, t, false) + 3
 		y += ROW_STEP
-	KitArt.text(b, FOOT, (W - KitArt.text_width(FOOT)) / 2, H - 16, KitArt.c("bone", 3))
-	return b
+	return SettingsBoard.finish(b, W, H)
+
+
+## The keys' right edge on the board (tests: every row fits in its group).
+static func keys_right() -> int:
+	var right := 0
+	for r: Array in rows():
+		var x := KEYS_X
+		for t: String in r[1]:
+			x += (KitArt.text_width(t.trim_prefix("~")) + 5) if t.begins_with("~") else SettingsBoard.keycap_w(t, false) + 3
+		right = maxi(right, x)
+	return right

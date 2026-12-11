@@ -5,7 +5,8 @@ extends SceneTree
 ##
 ## Real window at 1602 x 900. Never opens the save (a tool run: CardProfile is off). Shots: 1_title
 ## (SETTINGS lit), 2_board (MASTER VOLUME lit), 3_board_window (WINDOWED picked, WINDOW SCALE live),
-## 4_pause (the pause menu, SETTINGS lit), 5_board_zoom (the rows, x5). A hard timer quits the tool
+## 4_pause (the pause menu, SETTINGS lit), 5_board_zoom (the rows, x5), 6_controls (the
+## controls card over the pause). M114.1: every menu over the dim. A hard timer quits the tool
 ## whatever happens.
 
 const HARD_QUIT := 60.0
@@ -87,4 +88,7 @@ func _run() -> void:
 	_game.menu.queue_redraw()
 	await _wait(3)
 	await _shot("4_pause")
+	_game.menu.take(2)   # CONTROLS
+	await _wait(3)
+	await _shot("6_controls")
 	quit()
