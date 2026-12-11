@@ -24,6 +24,7 @@ func before_each() -> void:
 	CardGame.next_difficulty = -1
 	CardGame.next_tutorial = false
 	CardGame.next_title = false
+	CardGame.next_hub = false
 	CardGame.force_title = false
 	CardGame.title_shown = false
 	CardGame.force_controls = false
@@ -50,6 +51,7 @@ func after_each() -> void:
 	CardGame.next_difficulty = -1
 	CardGame.next_tutorial = false
 	CardGame.next_title = false
+	CardGame.next_hub = false
 	CardGame.force_title = false
 	CardGame.title_shown = false
 	CardGame.force_controls = false
@@ -174,10 +176,11 @@ func test_no_feedback_panel_after_a_death() -> void:
 func test_space_on_the_end_screen_goes_back_to_the_start_screen() -> void:
 	await _boot()
 	game._on_player_died()
-	assert_true("SPACE: TITLE SCREEN" in game.end_rows())
+	assert_true("SPACE: HUB" in game.end_rows())
 	game._unhandled_input(_action(&"jump"))
 	assert_eq(game.restarts, 1, "the scene goes again")
 	assert_true(CardGame.next_title, "...on the start screen")
+	assert_true(CardGame.next_hub, "M123: zoomed in, on the hub")
 	assert_false(CardGame.next_tutorial)
 
 

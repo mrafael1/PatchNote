@@ -29,6 +29,7 @@ extends Node2D
 ## going down as keys are pressed, the camera going into the screen on PLAY (ZOOM_TIME 1.5 s).
 
 signal chosen(id: String)
+signal pushing   ## M123: PLAY's push into the screen starts (the hub goes on the glass)
 
 const PLAY := "play"
 const TUTORIAL := "tutorial"
@@ -236,7 +237,7 @@ static func caption(id: String, lvl: int) -> String:
 		RESUME:
 			return "RESUME"
 		TO_TITLE:
-			return "QUIT TO TITLE"
+			return "QUIT TO HUB"
 	return "QUIT"
 
 
@@ -264,6 +265,7 @@ func take(i := -1) -> void:
 		return
 	if desk and ids[sel] == PLAY and is_inside_tree():
 		zoom = 0.0   # M122: the push into the screen first (_process)
+		pushing.emit()
 		return
 	chosen.emit(ids[sel])
 

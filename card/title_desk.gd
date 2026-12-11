@@ -172,12 +172,15 @@ func zt() -> float:
 	return ease_io(fade())
 
 
-## The camera: into the screen's centre on PLAY, until 252 px of the scene fill the frame's width.
+const CAM_W := 252.0   ## M123: scene px across the frame once PLAY's camera is in (the hub fills them)
+
+
+## The camera: into the screen's centre on PLAY, until CAM_W px of the scene fill the frame's width.
 func _camera() -> void:
 	var f := Vector2(frame)
 	var z_t := zt()
 	var sc := Vector2(KitDesk.screen_at(frame)) + Vector2(KitDesk.SW, KitDesk.SH) / 2.0
-	var z := 1.0 + (f.x / 252.0 - 1.0) * z_t
+	var z := 1.0 + (f.x / CAM_W - 1.0) * z_t
 	var c := f / 2.0 + (sc - f / 2.0) * z_t
 	scale = Vector2(z, z)
 	position = f / 2.0 - c * z

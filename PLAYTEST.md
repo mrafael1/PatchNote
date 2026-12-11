@@ -1,9 +1,10 @@
 # Next playtest: M123, the hub (PLAN 2.29)
 
-- **A hub before the run.** PLAY now goes into the monitor and lands on SYSOP's desktop. Folders: TUTORIAL, UPGRADES, DEBUG ROOM on the left, RUN (the infected drive) in the middle. SETTINGS and SHUT DOWN are the two buttons at the bottom right.
+- **A hub before the run.** PLAY now goes into the monitor: the desktop appears on the screen as the camera goes in, and you land on it. Folders: TUTORIAL, UPGRADES, DEBUG ROOM on the left, RUN (the infected drive) in the middle. SETTINGS and SHUT DOWN are the two buttons at the bottom right.
 - **Choosing.** Arrows (or WASD) or the mouse. Your robot walks to the folder you pick and SYSOP says what it is on the console line. Enter, Space or a click sends the robot in.
 - **RUN.** Black bars close over the desktop, "DEPLOYING UNIT...", then the run starts (a brand-new save plays the tutorial first).
-- **DEBUG ROOM.** A small safe room in a window: move, click to shoot a dummy, Esc to leave.
+- **DEBUG ROOM.** A safe room in a big window: move, aim with the mouse (your pistol follows it), click to shoot a dummy, Esc to leave.
+- **Quitting a run.** QUIT TO HUB in the pause menu, and SPACE after a run ends, bring you back to the hub.
 - **SHUT DOWN** pulls the camera back out to the desk and the title menu. **UPGRADES** is not there yet.
 
 One-liners (PLAN 3, M123): Walk on the desktop, or snappier? RUN as one drive, or 7 sector folders?

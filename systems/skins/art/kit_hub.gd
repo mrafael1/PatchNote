@@ -15,9 +15,15 @@ const BAR_H := 13                        ## the menu bar
 const TASK_Y := 277                      ## the taskbar's top edge (ink), the bar under it
 ## The RUN drive's window and the debug room's.
 const RUN_WIN := Rect2i(188, 50, 158, 122)
-const DEBUG_WIN := Rect2i(150, 58, 234, 174)
+## The debug room (owner 2026-12-11: "a bit bigger, half the screen"): 20 x 11 tiles in a window
+## centred between the bars; two blocks (cols, rows, w, h), the dummy right of them.
+const DEBUG_COLS := 20
+const DEBUG_ROWS := 11
+const DEBUG_BLOCKS := [[6, 3, 1, 2], [12, 6, 2, 2]]
 const DEBUG_ROOM := Vector2i(13, 18)     ## the room inside the debug window
-const DUMMY := Vector2(150, 80)          ## the dummy, room px
+const DEBUG_WIN := Rect2i(94, 42, DEBUG_COLS * 16 + 26, DEBUG_ROWS * 16 + 30)
+const DUMMY := Vector2(262, 96)          ## the dummy, room px
+const DEBUG_GUN := "pistol"              ## the gun in the robot's hand (the run's first)
 
 ## The desktop's own colours (the mockup's).
 static func col(name: String) -> Color:

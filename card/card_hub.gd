@@ -61,6 +61,12 @@ var mouse := Vector2(-100, -100)
 var bugs: Array[Dictionary] = []
 var rot: Array[Vector3i] = []             ## corruption specks round RUN: x, y, kind
 var _sent := false
+## M123: on the title's screen (PLAY's push in, SHUT DOWN's pull out): the camera's node to follow,
+## input swallowed; `live` once it fills the frame.
+var follow: TitleDesk = null
+var live := true
+var leaving := false
+var glass := Rect2()                      ## the title's glass in hub px while on it
 
 
 func _init() -> void:
@@ -85,7 +91,47 @@ func _init() -> void:
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if live:
+		say(_line_of(String(ICONS[sel].id)))
+	else:
+		_follow()
+
+
+## The push is in: the hub is the screen.
+func land() -> void:
+	follow = null
+	live = true
+	transform = Transform2D.IDENTITY
+	modulate.a = 1.0
 	say(_line_of(String(ICONS[sel].id)))
+
+
+## SHUT DOWN: back onto the title's glass, riding the camera out; gone once the menu is back.
+func lift(scene: TitleDesk) -> void:
+	follow = scene
+	live = false
+	leaving = true
+	_follow()
+
+
+## On the glass: the hub's frame is the part of the screen the camera ends on (CAM_W scene px
+## across, centred), so the push lands on it exactly; the menu fades out as the hub fades in.
+func _follow() -> void:
+	if not is_instance_valid(follow):
+		if leaving:
+			queue_free()
+		return
+	var f := Vector2(frame)
+	var s := TitleDesk.CAM_W / f.x
+	var screen := Rect2(Vector2(KitDesk.screen_at(frame)), Vector2(KitDesk.SW, KitDesk.SH))
+	var inset := screen.get_center() - f * s / 2.0
+	var host := follow.get_parent() as Node2D
+	transform = host.transform * follow.transform * Transform2D(0.0, Vector2(s, s), 0.0, inset)
+	glass = Rect2((screen.position - inset) / s, screen.size / s)
+	var fd := follow.fade()
+	modulate.a = 1.0 - TitleDesk.step4(1.0 - fd * 2.2)
+	if leaving and fd <= 0.0:
+		queue_free()
 
 
 # --- layout ------------------------------------------------------------------------------------
@@ -223,6 +269,8 @@ func leave() -> void:
 # --- the tick ----------------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	if not live:
+		_follow()
 	step(delta)
 
 
@@ -269,9 +317,27 @@ static func _walk(o: Dictionary, to: Vector2, speed: float, dt: float) -> bool:
 	return false
 
 
-## The debug room's floor: inside the walls, off the block.
+## The debug room's floor (room px, the robot's middle): inside the walls, off the blocks.
 static func walkable(x: float, y: float) -> bool:
-	return x > 24 and x < 184 and y > 44 and y < 122 and not (x > 86 and x < 122 and y > 44 and y < 80)
+	if not (x > 24 and x < KitHub.DEBUG_COLS * 16 - 24 and y > 44 and y < KitHub.DEBUG_ROWS * 16 - 22):
+		return false
+	for q: Array in KitHub.DEBUG_BLOCKS:
+		var bx: float = q[0] * 16
+		var by: float = q[1] * 16
+		if x > bx - 10 and x < bx + q[2] * 16 + 10 and y > by - 4 and y < by + q[3] * 16:
+			return false
+	return true
+
+
+## The robot's aim in the debug room: toward the pointer.
+func aim() -> Vector2:
+	var d := mouse - debug_room_at() - Vector2(dbg.x, dbg.y)
+	return d.normalized() if d.length() > 0.5 else (Vector2.LEFT if dbg.flip else Vector2.RIGHT)
+
+
+## The barrel's tip, room px (as in the run: the drawing snaps to 16 directions round the aim line).
+func gun_tip() -> Vector2:
+	return Vector2(dbg.x, dbg.y) + (aim() * KitGuns.reach(KitHub.DEBUG_GUN)).round()
 
 
 func _step_debug(dt: float) -> void:
@@ -285,7 +351,7 @@ func _step_debug(dt: float) -> void:
 		if Vector2(s.x, s.y).distance_to(KitHub.DUMMY) < 9.0:
 			dbg.hit = 0.25
 			shots.remove_at(i)
-		elif s.x < 16 or s.x > 192 or s.y < 30 or s.y > 128:
+		elif s.x < 16 or s.x > KitHub.DEBUG_COLS * 16 - 16 or s.y < 30 or s.y > KitHub.DEBUG_ROWS * 16 - 16:
 			shots.remove_at(i)
 
 
@@ -298,22 +364,22 @@ func debug_move(v: Vector2, dt: float) -> void:
 		dbg.x = float(dbg.x) + n.x
 	if walkable(dbg.x, float(dbg.y) + n.y):
 		dbg.y = float(dbg.y) + n.y
-	if absf(v.x) > 0.1:
-		dbg.flip = v.x < 0.0
 
 
-## A shot from the robot toward `at` (frame px).
+## A shot from the gun's tip toward `at` (frame px).
 func shoot(at: Vector2) -> void:
-	var d := at - debug_room_at() - Vector2(dbg.x, dbg.y)
-	var dir := d.normalized() if d.length() > 0.0 else Vector2.RIGHT
-	shots.append({"x": dbg.x, "y": dbg.y, "vx": dir.x * SHOT_SPEED, "vy": dir.y * SHOT_SPEED})
-	dbg.flip = dir.x < 0.0
+	mouse = at
+	var dir := aim()
+	var tip := gun_tip()
+	shots.append({"x": tip.x, "y": tip.y, "vx": dir.x * SHOT_SPEED, "vy": dir.y * SHOT_SPEED})
 
 
 # --- input -------------------------------------------------------------------------------------
 
 ## One input event; `at`: the pointer in frame px (INF: none). Every key and click is the hub's.
 func handle(event: InputEvent, at := Vector2.INF) -> bool:
+	if not live:
+		return true   # on the glass: the push is still going
 	if at != Vector2.INF and event is InputEventMouse:
 		mouse = at
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
@@ -386,6 +452,8 @@ func _draw() -> void:
 	var fr := frame
 	var o := offset()
 	var oi := Vector2i(o)
+	if not live:   # on the glass: the wallpaper's colour to its edges
+		draw_rect(glass, KitHub.col("wall"))
 	draw_texture(_tex("wall|%d|%d" % [fr.x, fr.y], func() -> KitBuf: return KitHub.wallpaper(fr, oi)), Vector2.ZERO)
 	_draw_run_window(o)
 	# The icons: a blue bar behind the chosen label, as an OS does.
@@ -425,6 +493,11 @@ func _draw() -> void:
 		_draw_debug()
 	if mode == "deploy":
 		_draw_deploy()
+	if not live and is_instance_valid(follow):   # the screen's scanlines, going as the camera gets in
+		var s := KitDesk.SW / glass.size.x
+		var line := KitArt.alpha(KitArt.ink(), 0.10 * (1.0 - follow.zt()))
+		for y in range(0, KitDesk.SH, 2):
+			draw_rect(Rect2(glass.position.x, glass.position.y + y / s, glass.size.x, 1.0 / s), line)
 
 
 func _tag(id: String) -> Array:
@@ -515,14 +588,30 @@ func _draw_debug() -> void:
 	draw_texture(_txt("C:/DEBUG_ROOM", "bone", 4), w.position + Vector2(5, 2))
 	draw_rect(Rect2(w.position + Vector2(w.size.x - 12, 3), Vector2(8, 8)), KitHub.col("close"))
 	var ra := debug_room_at()
-	draw_texture(_tex("debug_room", func() -> KitBuf: return KitBoot.room(13, 9, [], [[6, 3, 1, 2]], 0)), ra)
+	draw_texture(_tex("debug_room", func() -> KitBuf:
+		return KitBoot.room(KitHub.DEBUG_COLS, KitHub.DEBUG_ROWS, [], KitHub.DEBUG_BLOCKS, 0)), ra)
 	var bz := _sprite_size("beetle")
 	_sprite("beetle", 2 if float(dbg.hit) > 0.0 else 0, ra + KitHub.DUMMY - bz / 2.0, true)
+	# The robot faces its aim and holds the run's gun (KitGuns, as KitActor draws it).
+	var dir := aim()
+	dbg.flip = dir.x < 0.0
+	var idx := KitGuns.dir_index(dir)
+	var h := KitGuns.held(KitHub.DEBUG_GUN, idx)
+	var gun_at := ra + gun_tip() - Vector2(h["tip"] as Vector2i)
+	var gun := KitGuns.held_tex(KitHub.DEBUG_GUN, idx)
+	if KitGuns.behind(idx):
+		draw_texture(gun, gun_at)
 	var pz := _sprite_size("player")
 	var f := 2 + int(t * 10.0) % 4 if dbg.moving else int(t * 2.0) % 2
 	_sprite("player", f, ra + Vector2(dbg.x, dbg.y) - pz / 2.0, bool(dbg.flip))
+	if not KitGuns.behind(idx):
+		draw_texture(gun, gun_at)
+	# Its shots: the run's bullet, turned with its flight.
 	for s: Dictionary in shots:
-		draw_rect(Rect2((ra + Vector2(s.x, s.y)).round() - Vector2(1, 1), Vector2(3, 2)), KitArt.c("gold", 3))
+		var bt := KitArt.tex("bullet", int(t * 10.0) % 2)
+		draw_set_transform((ra + Vector2(s.x, s.y)).round(), Vector2(float(s.vx), float(s.vy)).angle())
+		draw_texture(bt, -bt.get_size() / 2.0)
+	draw_set_transform(Vector2.ZERO)
 
 
 ## Deploying: black bars close over the desktop from alternate sides, then the line.

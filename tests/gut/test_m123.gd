@@ -25,6 +25,7 @@ func before_each() -> void:
 	CardGame.next_difficulty = -1
 	CardGame.next_tutorial = false
 	CardGame.next_title = false
+	CardGame.next_hub = false
 	CardGame.force_title = false
 	CardGame.title_shown = false
 	DirAccess.make_dir_recursive_absolute(TEST_DIR)
@@ -172,9 +173,14 @@ func test_the_debug_room_moves_shoots_and_lets_you_out() -> void:
 		h.debug_move(Vector2.UP, 1.0 / 60.0)
 	assert_true(CardHub.walkable(h.dbg.x, h.dbg.y), "the walls hold")
 	h.dbg.x = 60.0
-	h.dbg.y = 80.0
+	h.dbg.y = 120.0
+	assert_true(CardHub.walkable(h.dbg.x, h.dbg.y))
 	h.shoot(h.debug_room_at() + KitHub.DUMMY)
-	for k in 60:
+	assert_eq(Vector2(h.shots[0].x, h.shots[0].y), h.gun_tip(), "born at the gun's tip")
+	assert_gt(h.debug_win().size.x * h.debug_win().size.y, 534 * 300 * 0.4, "about half the screen")
+	for q: Array in KitHub.DEBUG_BLOCKS:
+		assert_false(CardHub.walkable(q[0] * 16 + 8, q[1] * 16 + 8), "off the blocks")
+	for k in 120:
 		h.step(1.0 / 60.0)
 		if float(h.dbg.hit) > 0.0:
 			break
@@ -228,3 +234,51 @@ func test_the_hub_in_the_run() -> void:
 	assert_true(is_instance_valid(h), "the hub fades off it")
 	await wait_frames(40)
 	assert_false(is_instance_valid(h), "gone")
+
+
+func test_the_push_ends_exactly_on_the_hub_and_shut_down_rides_it_out() -> void:
+	await get_tree().process_frame
+	CardGame.force_title = true
+	game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
+	add_child(game)
+	await wait_physics_frames(3)
+	var title := game.title
+	title.take(0)
+	var h := game.hub
+	assert_not_null(h)
+	assert_true(h.handle(_key(KEY_ENTER)), "on the glass: keys swallowed")
+	assert_eq(h.mode, "desk", "and nothing taken")
+	# The camera all the way in: the hub's frame is the frame (before it lands, by the math alone).
+	title.scene.mode = "play"
+	title.scene.mode_t = CardTitle.ZOOM_TIME
+	title.scene._camera()
+	h._follow()
+	assert_almost_eq(h.transform.get_scale().x, 1.0, 0.001)
+	assert_almost_eq(h.transform.origin.length(), 0.0, 0.01, "the push ends exactly on the hub")
+	assert_eq(h.modulate.a, 1.0)
+	title._process(CardTitle.ZOOM_TIME + 0.1)
+	assert_true(h.live)
+	# SHUT DOWN: the hub rides the glass back out and goes once the menu is back.
+	game._on_hub(CardHub.QUIT)
+	assert_null(game.hub)
+	assert_true(is_instance_valid(h) and h.leaving)
+	assert_false(h.live)
+	for i in 4:
+		title._process(CardTitle.ZOOM_TIME / 4.0 + 0.01)
+		h._follow()
+	assert_false(is_instance_valid(h) and not h.is_queued_for_deletion(), "gone")
+
+
+func test_quit_from_the_run_boots_onto_the_hub() -> void:
+	await get_tree().process_frame
+	CardGame.force_title = true
+	CardGame.next_hub = true
+	game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
+	add_child(game)
+	await wait_physics_frames(3)
+	assert_false(CardGame.next_hub, "spent by the boot")
+	assert_not_null(game.hub, "straight onto the hub")
+	assert_true(game.hub.live)
+	assert_eq(game.hub.modulate.a, 1.0, "no fade: it is the screen")
+	assert_true(game.title.zoomed, "the title zoomed in under it")
+	assert_true(get_tree().paused, "the run waits")

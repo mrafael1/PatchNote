@@ -6,7 +6,9 @@
 ## Real window. Never opens the save (a tool run: CardProfile is off). At 1602 x 900 (art 534 x 300):
 ## 1_hub (RUN chosen), 2_tutorial (TUTORIAL chosen, the robot beside it), 3_tray (SHUT DOWN lit),
 ## 4_debug (the debug room, a shot in flight), 5_deploy (the bars closed), 6_settings (the board over
-## the hub); then at 1920 x 1080 (art 640 x 360): 7_hub_wide. A hard timer quits the tool.
+## the hub); then at 1920 x 1080 (art 640 x 360): 7_hub_wide; then PLAY's push landing on the hub:
+## 8_push_30 / 8_push_60 / 8_push_100, 9_back_50 (SHUT DOWN's pull out), 10_quit_to_hub (a boot after
+## the run's QUIT). A hard timer quits the tool.
 
 const HARD_QUIT := 60.0
 var _dir := "res://.check/m123"
@@ -25,6 +27,11 @@ func _wait(frames: int) -> void:
 		await process_frame
 
 
+## Real seconds (the window's refresh may be above 60 Hz: frames would not time the push).
+func _wait_s(sec: float) -> void:
+	await create_timer(sec, true).timeout
+
+
 func _shot(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	var image := root.get_texture().get_image()
@@ -40,7 +47,7 @@ func _key(code: Key) -> InputEventKey:
 	return e
 
 
-func _boot(win: Vector2i, art: Vector2i) -> void:
+func _boot(win: Vector2i, art: Vector2i, skip := true) -> void:
 	DisplayServer.window_set_size(win)
 	await _wait(6)
 	var cg: Script = load("res://card/card_game.gd")
@@ -52,6 +59,8 @@ func _boot(win: Vector2i, art: Vector2i) -> void:
 	root.add_child(_game)
 	current_scene = _game
 	await _wait(30)
+	if not skip:
+		return
 	_game.title.zoomed = true
 	_game._on_title("play")
 	await _wait(40)
@@ -80,10 +89,10 @@ func _run() -> void:
 		await process_frame
 		if hub.mode == "debug":
 			break
-	hub.dbg.x = 50.0
-	hub.dbg.y = 100.0
-	hub.shoot(hub.debug_room_at() + Vector2(150, 80))
-	await _wait(12)
+	hub.dbg.x = 60.0
+	hub.dbg.y = 120.0
+	hub.shoot(hub.debug_room_at() + Vector2(262, 96))   # KitHub.DUMMY (a tool compiles before the autoloads)
+	await _wait_s(0.3)
 	await _shot("4_debug")
 	hub.leave()
 	hub.set_sel(3)
@@ -103,5 +112,23 @@ func _run() -> void:
 	await _boot(Vector2i(1920, 1080), Vector2i(640, 360))
 	await _wait(60)
 	await _shot("7_hub_wide")
+	_game.free()
+	await _boot(Vector2i(1602, 900), Vector2i(534, 300), false)
+	_game.title.take(0)
+	await _wait_s(0.45)
+	await _shot("8_push_30")
+	await _wait_s(0.45)
+	await _shot("8_push_60")
+	await _wait_s(0.8)
+	await _shot("8_push_100")
+	_game._on_hub("quit")
+	await _wait_s(0.75)
+	await _shot("9_back_50")
+	_game.free()
+	var cg: Script = load("res://card/card_game.gd")
+	cg.next_hub = true
+	await _boot(Vector2i(1602, 900), Vector2i(534, 300), false)
+	await _wait(20)
+	await _shot("10_quit_to_hub")
 	_game.free()
 	quit(0)
