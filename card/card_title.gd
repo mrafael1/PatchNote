@@ -24,6 +24,9 @@ extends Node2D
 ## room fills the frame; then `chosen` carries PLAY and the host fades the title off the live room.
 ## The zoom is a draw transform (the title lives on the UI layer, not under a Camera2D). Under
 ## reduce_flashing: the same zoom, no glow.
+## M122.1 (mockup v33, "night desk"): the desk is TitleDesk (a child this node feeds each frame): a
+## night room lit by the screen, parallax under the mouse, things to click, the desk keyboard's keys
+## going down as keys are pressed, the camera going into the screen on PLAY (ZOOM_TIME 1.5 s).
 
 signal chosen(id: String)
 
@@ -55,9 +58,7 @@ const BOARD_Y := 52                     ## the first button's top
 const BOARD_STEP := 19
 const PAUSE_LEGEND := [["U", "D", "MOVE"], ["ENTER", "OK"], ["ESC", "RESUME"]]
 const OFF_TIME := 0.5                   ## M122: QUIT's power-off, seconds
-const FPS := 8                          ## M122: the desk's motion ticks a second
-const ZOOM_TIME := 0.9                  ## M122: PLAY's push into the screen, seconds
-const GLOW := 0.7                       ## M122: the glass' glow at its peak (two thirds into the push)
+const ZOOM_TIME := 1.5                  ## M122.1 (v33): PLAY's push into the screen, seconds
 
 var sel := 0
 var level := Difficulty.EASY             ## shown on the DIFFICULTY button
@@ -68,7 +69,7 @@ var board := false                       ## M114.1: drawn on the circuit board (
 var desk := false                        ## M122: the full-frame computer on a desk (the start screen)
 var frame := Vector2i(KitDesk.FW, KitDesk.FH)   ## M122: the art frame the desk fills
 var version := ""                        ## M122: the build line under the logo
-var t := 0.0                             ## M122: seconds the desk has been up (its motion)
+var scene: TitleDesk                     ## M122.1: the desk scene (desk mode only)
 var off := -1.0                          ## M122: QUIT's power-off so far, seconds (-1: none)
 var zoom := -1.0                         ## M122: PLAY's push so far, seconds (-1: none)
 var zoomed := false                      ## M122: the push is done (the picture stays in, input stays locked)
@@ -137,26 +138,47 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process(desk)
+	if desk:
+		scene = TitleDesk.new()
+		scene.name = "Desk"
+		scene.frame = frame
+		scene.play_time = ZOOM_TIME
+		scene.off_time = OFF_TIME
+		add_child(scene)
+		_feed(0.0)
 
 
-## M122: the desk's motion (a redraw a tick) and QUIT's power-off.
+## M122: QUIT's power-off and PLAY's push; M122.1: the scene's tick.
 func _process(delta: float) -> void:
-	var was := int(t * FPS)
-	t += delta
 	if off >= 0.0:
 		off += delta
 		if off >= OFF_TIME:
 			_powered_off()
-		queue_redraw()
 	elif zoom >= 0.0:
 		zoom += delta
 		if zoom >= ZOOM_TIME:
 			zoom = -1.0
 			zoomed = true
 			chosen.emit(PLAY)
-		queue_redraw()
-	elif int(t * FPS) != was:
-		queue_redraw()
+	_feed(delta)
+
+
+## M122.1: the scene's state from the menu's, then its tick.
+func _feed(delta: float) -> void:
+	if scene == null:
+		return
+	scene.calm = SaveGame.reduce_flashing()
+	var mode := "off" if off >= 0.0 else ("play" if zoom >= 0.0 or zoomed else "menu")
+	scene.mode = mode
+	scene.mode_t = off if mode == "off" else (ZOOM_TIME if zoomed else maxf(zoom, 0.0))
+	scene.sel = sel
+	var caps: Array = []
+	for id in ids:
+		caps.append(caption(id, level))
+	scene.caps = caps
+	scene.version = version
+	scene.foot = foot
+	scene.step(delta)
 
 
 ## M122: the screen is dark: QUIT goes to the host.
@@ -235,6 +257,13 @@ func take(i := -1) -> void:
 ## One input event. `at`: the pointer in this node's art px (INF: none, a key). True when it was ours
 ## (every key and click is: the run waits under the screen).
 func handle(event: InputEvent, at := Vector2.INF) -> bool:
+	if scene != null:
+		# M122.1: every key pushes a desk key; the mouse slides the room (parallax).
+		if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
+			var k := (event as InputEventKey).physical_keycode
+			scene.press(k if k != KEY_NONE else (event as InputEventKey).keycode)
+		if event is InputEventMouseMotion and at != Vector2.INF:
+			scene.set_mouse(at)
 	if zoom >= 0.0 or zoomed:
 		return true   # M122: PLAY's push: the menu is locked
 	if off >= 0.0:
@@ -272,14 +301,15 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 			var o := button_under(at)
 			if o >= 0:
 				take(o)
+			elif scene != null:
+				scene.click(at)   # M122.1: the mug, the poster, the desk bugs
 		return true
 	return false
 
 
 func _draw() -> void:
 	if desk:
-		_draw_desk()
-		return
+		return   # M122.1: TitleDesk draws
 	if board:
 		draw_texture(KitArt.tex_of("card_menu_board|%s|%s|%d" % [heading, ",".join(ids), sel], func() -> KitBuf:
 			return art_board(sel, ids, heading)), Vector2.ZERO)
@@ -291,84 +321,6 @@ func _draw() -> void:
 		return KitArt.text_buf(heading, KitArt.c("gold", 4), true, KitArt.c("gold", 3), KitArt.ink()))
 	var size := t.get_size() * 2.0
 	draw_texture_rect(t, Rect2(Vector2(roundf((W - size.x) / 2.0), 10), size), false)
-
-
-## M122: the computer on a desk: the back, the LED and the steam, the screen's room, its bugs, the
-## veil, the menu, the glass; QUIT's power-off over the picture.
-func _draw_desk() -> void:
-	var calm := SaveGame.reduce_flashing()
-	var tick := int(t * FPS)
-	var o := Vector2(KitDesk.offset(frame))
-	var s := Vector2(KitDesk.screen_at(frame))
-	var fr := frame
-	# M122: PLAY's push: eased, the screen's centre slides to the frame's while the scale grows until
-	# the picture fills the frame.
-	var e := 1.0 if zoomed else (ease(clampf(zoom / ZOOM_TIME, 0.0, 1.0), -2.2) if zoom >= 0.0 else 0.0)
-	if e > 0.0:
-		var c := s + Vector2(KitDesk.SW, KitDesk.SH) / 2.0
-		var full := maxf(float(fr.x) / KitDesk.SW, float(fr.y) / KitDesk.SH)
-		var sc := lerpf(1.0, full, e)
-		draw_set_transform(c.lerp(Vector2(fr) / 2.0, e) - c * sc, 0.0, Vector2(sc, sc))
-	draw_texture(KitArt.tex_of("title_desk|%d|%d" % [fr.x, fr.y], func() -> KitBuf: return KitDesk.back(fr)), Vector2.ZERO)
-	# The power LED: lit 1.5 s, dark 0.5 s (steady under reduce_flashing); dark once QUIT powers off.
-	if off >= 0.0 or (not calm and tick % 16 >= 12):
-		var lp := o + Vector2(KitDesk.LED)
-		draw_rect(Rect2(lp, Vector2(5, 5)), KitArt.c("lime", 0))
-		draw_rect(Rect2(lp + Vector2.ONE, Vector2.ONE), KitArt.c("lime", 1))
-	# The mug's steam rises a px every two ticks.
-	var cols := KitDesk.steam_cols()
-	var rise := (tick / 2) % KitDesk.STEAM_SPAN
-	for p: Vector2i in KitDesk.STEAM:
-		var y := KitDesk.STEAM_TOP + posmod(p.y - KitDesk.STEAM_TOP - rise, KitDesk.STEAM_SPAN)
-		draw_rect(Rect2(o + Vector2(p.x, y), Vector2.ONE), cols[0])
-		draw_rect(Rect2(o + Vector2(p.x + 1, y), Vector2.ONE), cols[1])
-	var screen := Rect2(s, Vector2(KitDesk.SW, KitDesk.SH))
-	if off < 0.0:
-		draw_texture(KitArt.tex_of("title_room", func() -> KitBuf: return KitDesk.room()), s)
-		_draw_sprite("player", 0, false, s + Vector2(KitDesk.PLAYER))
-		for i in KitDesk.WALKERS.size():
-			var wa := KitDesk.walker_at(i, t)
-			_draw_sprite(String(KitDesk.WALKERS[i][0]), (tick / 2 + i) % 2, bool(wa[1]), s + (wa[0] as Vector2))
-		draw_rect(screen, KitArt.alpha(KitArt.ink(), KitDesk.VEIL * (1.0 - e)))
-		if e > 0.0 and not calm:
-			draw_rect(screen, KitArt.alpha(KitArt.c("cyan", 4), GLOW * sin(e * PI * 0.75)))
-		var caps: Array = []
-		for id in ids:
-			caps.append(caption(id, level))
-		var v := version
-		var f := foot
-		var cur := sel
-		var fade := clampf(1.0 - e * 2.5, 0.0, 1.0)
-		if fade > 0.0:
-			draw_texture(KitArt.tex_of("title_menu|%d|%s|%s|%s" % [cur, ",".join(caps), v, f], func() -> KitBuf:
-				return KitDesk.menu(cur, caps, v, f)), s, Color(1, 1, 1, fade))
-	else:
-		_draw_power_off(screen, clampf(off / OFF_TIME, 0.0, 1.0))
-	draw_texture(KitArt.tex_of("title_glass", func() -> KitBuf: return KitDesk.glass()), s, Color(1, 1, 1, 1.0 - e))
-	draw_set_transform(Vector2.ZERO)
-
-
-## M122: a kit sprite centred on `at`.
-func _draw_sprite(spr: String, f: int, flip: bool, at: Vector2) -> void:
-	var tex := KitArt.tex_of("title_spr|%s|%d|%s" % [spr, f, flip], func() -> KitBuf: return KitArt.sprite(spr, f, false, flip))
-	draw_texture(tex, (at - tex.get_size() / 2.0).floor())
-
-
-## M122: QUIT's power-off at `p` (0..1): the picture squashes to a bright line (first half), the line
-## shrinks to a dot, the dot dies.
-func _draw_power_off(screen: Rect2, p: float) -> void:
-	draw_rect(screen, KitArt.ink())
-	var c := screen.get_center().floor()
-	var hot := KitArt.c("grey", 4)
-	if p < 0.5:
-		var h := maxf(1.0, roundf(lerpf(screen.size.y * 0.5, 1.0, p / 0.5)))
-		draw_rect(Rect2(screen.position.x, c.y - floorf(h / 2.0), screen.size.x, h), KitArt.c("grey", 3))
-		draw_rect(Rect2(screen.position.x, c.y, screen.size.x, 1), hot)
-	elif p < 0.8:
-		var w := maxf(2.0, roundf(lerpf(screen.size.x, 2.0, (p - 0.5) / 0.3)))
-		draw_rect(Rect2(c.x - floorf(w / 2.0), c.y, w, 1), hot)
-	else:
-		draw_rect(Rect2(c.x - 1, c.y - 1, 2, 2), KitArt.alpha(hot, 1.0 - (p - 0.8) / 0.2))
 
 
 ## M114.1: the menu on the circuit board (SettingsBoard's shell): the buttons in a SYSTEM group, each

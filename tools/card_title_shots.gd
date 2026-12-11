@@ -6,7 +6,7 @@ extends SceneTree
 ## Real window. Never opens the save (a tool run: CardProfile is off). Shots at 1602 x 900 (art
 ## 534 x 300): 1_title (PLAY lit), 2_quit_row (QUIT lit, a second later: the bugs walked, the steam
 ## rose), 3_power_off (QUIT's power-off half way), 4_feedback (the feedback panel over the desk, LOG
-## FOLDER lit), 5_screen_zoom (the screen, x6 art px), 7_play_push_35 / _70 (PLAY's push); then at 1920 x 1080 (art 640 x 360):
+## FOLDER lit), 5_screen_zoom (the screen, x6 art px), 7_play_push_35 / _70 (PLAY's push), 8_desk_alive (parallax, clicks, keys; M122.1); then at 1920 x 1080 (art 640 x 360):
 ## 6_title_wide. A hard timer quits the tool whatever happens.
 
 const HARD_QUIT := 60.0
@@ -74,12 +74,30 @@ func _run() -> void:
 		_game._unhandled_input(_key(KEY_DOWN))
 	await _wait(60)
 	await _shot("2_quit_row")
+	# M122.1: the desk answers: the mouse far right (parallax), a click on the mug and the poster,
+	# keys down on the desk keyboard.
+	_game.title.scene.set_mouse(Vector2(_game.art.x, _game.art.y * 0.3))
+	var o2: Vector2 = Vector2(desk.offset(_game.art))
+	_game.title.scene.click(o2 + Vector2(desk.MUG) + Vector2(10, 10))
+	_game.title.scene.click(o2 + Vector2(desk.POSTER) + Vector2(10, 50))
+	_game.title.scene.click(o2 + Vector2(desk.BEETLE) + Vector2(6, 6))
+	await _wait(8)
+	for code: Key in [KEY_Q, KEY_SPACE, KEY_LEFT]:
+		_game.title.scene.press(code)
+	_game.title.scene.pressed["space"] = _game.title.scene.t + 5.0
+	await _wait(2)
+	await _shot("8_desk_alive")
+	_game.title.scene.set_mouse(Vector2(_game.art) / 2.0)
 	_game.title.take()
-	_game.title.off = 0.2   # half way (the tool's frames are not real time)
 	_game.title.set_process(false)
-	_game.title.queue_redraw()
+	_game.title.off = 0.2   # held (the tool's frames are not real time)
+	_game.title._feed(0.0)
 	await _wait(2)
 	await _shot("3_power_off")
+	_game.title.off = 0.45
+	_game.title._feed(0.0)
+	await _wait(2)
+	await _shot("3_power_off_dark")
 	_game.title.off = -1.0
 	_game.title.set_process(true)
 	_game.title.sel = 2
@@ -98,7 +116,7 @@ func _run() -> void:
 	_game.title.set_process(false)
 	for f: float in [0.35, 0.7]:
 		_game.title.zoom = f * _game.title.ZOOM_TIME
-		_game.title.queue_redraw()
+		_game.title._feed(0.0)
 		await _wait(2)
 		await _shot("7_play_push_%d" % roundi(f * 100))
 	_game.title.zoom = -1.0

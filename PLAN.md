@@ -363,6 +363,7 @@ the milestone's Numbers.
 | M113.5 | **Old-game sweep: 11 data files and two dead loaders** | PLAN 0.19.1: every resource loaded in the two boots, the card hash's seeded runs and the whole GUT suite logged (`--verbose`); what never loaded and nothing names is gone (built: 2.24) | no test change; card hash unchanged |
 | M114 | **Settings and key labels: the SETTINGS board, the pause menu, the player's keys** | owner 2026-12-11 ("let's build m114", mockup v29 `.check/mockups/v29/settings.html`): the circuit-board SETTINGS screen (SOUND, DISPLAY, COMFORT) from the start screen (in DIFFICULTY's place) and from a new pause menu (RESUME, SETTINGS, CONTROLS, QUIT TO TITLE), its keys kept in the save; every key cap and prompt reads the player's layout (built: 2.25) | new test_m114 (11); test_m86, test_m87 title lists; captures `.check/m114` (`tools/card_settings_shots.gd`) |
 | M122 | **Title: the computer on a desk, PLAY pushes into the screen** | owner 2026-12-11 ("implement" mockup v31 `.check/mockups/v31/title.html`; then "diegetic PLAY": lock, fade the logo and rows, the glass glows, zoom into the screen, no hard cut): the start screen fills the frame; PLAY, SETTINGS, FEEDBACK, QUIT; OPEN LOG FOLDER in the feedback panel; QUIT powers the screen off (built: 2.27) | new test_m122 (7); test_m86, test_m87, test_m114 title list |
+| M122.1 | **Title: the night desk (mockup v33)** | owner 2026-12-11 ("upgrade current one to this", `.check/mockups/v33/title.html`): a dark room lit by the screen alone, a lower camera and a deep desk top, parallax, things to click, the desk keyboard's keys going down, PLAY's camera into the screen over 1.5 s, QUIT darkens the room (built: 2.28) | test_m122 (10) |
 
 ### 2.1 As built (M100): the big cleanup
 **What went:** 958 tracked files: `campaign/`, `devsession/`, `genres/`, `director/`, `events/`,
@@ -777,7 +778,25 @@ Motion: the power LED is lit 1.5 s, dark 0.5 s (steady under reduce_flashing); t
 
 **Review.** One build pass; captures `tools/card_title_shots.gd` -> `.check/m122` (title, QUIT row, power-off, feedback panel, screen zoom, PLAY push at 35% and 70%, the 640 x 360 frame) checked against the mockup.
 
+### 2.28 As built (M122.1): the night desk
+
+Mockup v33 ("night desk"), built over M122. `KitDesk` now holds v33's drawing code, night only: the light falls off from the screen in three hard bands (`band`, `shade`, `lit`; the desk things facing the screen get a lit top edge), a lower camera (the desk top runs from y 218 to 292 in planks, no drawers), the WANTED poster, notes, the calendar and the shelf on a diamond-papered wall, the mug, the pencil, a flat floppy, the box of saves, the keyboard (its keys listed by `KitDesk.keys()`), the mouse, the two desk bugs. A new node, `TitleDesk` (`card/title_desk.gd`, a child `CardTitle` feeds each frame), draws and moves it:
+- Parallax: the mouse slides the wall up to 3 px and the desk things 2 px the other way, eased, in whole px (menu only).
+- The screen's bugs and the player wander the room round its two blocks (targets from `KitArt.hash3` over a counter: no RNG).
+- Clicks: the mug rattles and puffs steam, the poster swings from its pin (a hard row shear), the beetle and the one-eyed bug hop. Every key pressed pushes its own key on the desk keyboard (letters, digits, space, the arrows on the pad; a key it lacks pushes some key).
+- The screen lights the desk in three added bands with a slow stepped pulse; faint scanlines and one shimmer band on the glass.
+- PLAY: the veil and the rows fade in hard quarter steps, the picture brightens, and the camera (the node's transform) goes into the screen's centre until 252 scene px fill the frame's width (`ZOOM_TIME` 1.5 s, eased in and out); then the title fades off the run (M122).
+- QUIT: the picture squashes to a line and a dot, then the room goes dark (the only light is gone).
+- Under reduce_flashing: no pulse, no brightening, no shimmer, the LED steady, QUIT instant.
+
+**Deviations.** v33's "room light on" variant and its toggles are not built: night, parallax, scanlines and the glow are on, as the mockup opened. The mockup's "hub" (it stays zoomed in) is the run itself, reached by the M122 fade. v33's PLAY is the mockup's smooth zoom off the whole-pixel grid (its question 5), not stepped.
+
+**Numbers.** Card hash unchanged (`ref_m115`, 0 failures). GUT 937/937; check.ps1 passed. test_m122 10/10 (the layers opaque at 534 x 300 and 640 x 360; the light bands; the bugs keep to the glass and off the blocks; parallax, keys and clicks; the camera ends on the screen's centre; QUIT, PLAY, LOG FOLDER as M122).
+
+**Review.** One build pass; captures `.check/m122` (title, QUIT row, the desk answering the mouse, clicks and keys, the power-off and the dark room, the feedback panel, the push at 35% and 70%, the 640 x 360 frame) checked against the mockup.
+
 ## 3. Still open (each with a proposed default)
+- **M122.1 (2.28):** v33's five questions had no answer; my defaults: night (no room light); the lower camera and deep desk top; scanlines on (faint, the screen only); parallax 3 px wall / 2 px desk things; PLAY a smooth zoom (1.5 s). Right?
 - **M122 (2.27):** my defaults: no screen glitches or viruses climbing in (v31's motion list: LED, steam, bugs); QUIT plays the 0.5 s power-off on Enter or a click (skippable), Esc does nothing on the title; PLAY's push then a 0.35 s fade onto the first room (the tutorial on a new save loads after the push, a cut); TUTORIAL cannot be replayed from the title (a SETTINGS row later?); the LED blinks (dark 0.5 s every 2 s). Right?
 - **M114 (2.25):** the mockup's four questions had no answer; my defaults: the board as drawn (not knobs and faders); the title stays a plum plate (M114.1: the pause menu and the controls card are boards, the owner's call); the pause has QUIT TO TITLE only (no QUIT GAME: Alt+F4 or the title's QUIT); SETTINGS in DIFFICULTY's place. Also mine: WINDOW SCALE in whole pixels (FIT / X1 / X2 / X3); settings are written when the board closes; F11 and the volume keys save too. Right? The M114.1 controls capture on an AZERTY machine read ZQSD and A: a player's check still welcome.
 - **M113.5 (2.24):** the deep cut (the old fusions, evolutions, items and traits, `PathDB`'s old paths, the bot input, the shielder / sniper / swarm) needs code edits in `WeaponDB`, `Loadout`, `PathDef` and the old enemy code; my default: not before Playtest 2.0 (or do it now?).

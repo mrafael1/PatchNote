@@ -95,23 +95,94 @@ func test_four_rows_on_the_screen_at_any_frame() -> void:
 
 func test_the_desk_draws_opaque_at_every_frame() -> void:
 	for fr: Vector2i in [Vector2i(534, 300), Vector2i(640, 360)]:
-		var b := KitDesk.back(fr)
-		assert_eq(Vector2i(b.w, b.h), fr)
-		assert_eq(b.count(), fr.x * fr.y, "no hole at %s" % fr)
+		var o := KitDesk.offset(fr)
+		var wall := KitDesk.wall_bg(fr)
+		assert_eq(wall.w, fr.x + KitDesk.WM * 2, "the wall's parallax spare at %s" % fr)
+		assert_eq(wall.count(), wall.w * wall.h, "the wall has no hole at %s" % fr)
+		assert_gte(wall.h - KitDesk.WT, o.y + KitDesk.DESK, "it reaches the desk")
+		var mid := KitDesk.mid(fr)
+		assert_eq(Vector2i(mid.w, mid.h), fr)
+		for y in range(o.y + KitDesk.DESK, fr.y):
+			for x in [0, fr.x / 2, fr.x - 1]:
+				assert_eq(mid.at(x, y).a, 1.0, "the desk is solid to the frame's edges at %s" % fr)
 	assert_eq(KitDesk.room().count(), KitDesk.SW * KitDesk.SH, "the screen's room fills it")
 	assert_gt(KitDesk.menu(0, ["PLAY", "SETTINGS", "FEEDBACK", "QUIT"], "BUILD X", CardTitle.FOOT).count(), 4000)
-	assert_gt(KitDesk.glass().count(), 100)
+	for b: KitBuf in [KitDesk.wall_objs(), KitDesk.poster(), KitDesk.props(), KitDesk.mug(), KitDesk.glass(), KitDesk.desk_bug("spy", 0, true)]:
+		assert_gt(b.count(), 50)
 
 
-func test_the_bugs_stay_on_the_glass() -> void:
-	for i in KitDesk.WALKERS.size():
-		var xs: Array[float] = []
-		for k in 400:
-			var wa := KitDesk.walker_at(i, k * 0.25)
-			var p := wa[0] as Vector2
-			assert_between(p.x, 10.0, KitDesk.SW - 10.0, "walker %d inside" % i)
-			xs.append(p.x)
-		assert_gt(xs.max() - xs.min(), 30.0, "walker %d walks" % i)
+func test_the_night_light_falls_off_from_the_screen() -> void:
+	assert_eq(KitDesk.band(267, 120), 0, "under the screen: lit")
+	assert_eq(KitDesk.band(267 - 190, 120), 1, "the side: half")
+	assert_eq(KitDesk.band(0, 299), 2, "the far corner: dark")
+	var c := KitArt.c("bone", 3)
+	assert_gt(KitDesk.shade(c, 1).get_luminance(), KitDesk.shade(c, 2).get_luminance())
+
+
+func test_the_bugs_wander_round_the_blocks_on_the_glass() -> void:
+	var d := TitleDesk.new()
+	add_child_autofree(d)
+	var start: Array = []
+	for a: Dictionary in d.actors:
+		start.append(Vector2(a.x, a.y))
+	for k in 1200:
+		d.step(1.0 / 30.0)
+		for a: Dictionary in d.actors:
+			var p := Vector2(a.x, a.y)
+			assert_true(Rect2(20, 30, KitDesk.SW - 40, KitDesk.SH - 20).has_point(p), "%s on the glass" % a.name)
+			for b: Rect2 in KitDesk.BLOCKS:
+				assert_false(b.grow(-1).has_point(p), "%s keeps off the blocks" % a.name)
+	for i in d.actors.size():
+		var a: Dictionary = d.actors[i]
+		assert_gt(Vector2(a.x, a.y).distance_to(start[i]), 4.0, "%s walked" % a.name)
+
+
+func test_the_desk_answers_the_mouse_and_the_keys() -> void:
+	var d := TitleDesk.new()
+	add_child_autofree(d)
+	d.set_mouse(Vector2(534, 150))
+	for k in 60:
+		d.step(1.0 / 30.0)
+	assert_eq(d._wall_shift(), Vector2(3, 0), "the wall slides 3 px with the mouse")
+	assert_eq(d._desk_shift(), Vector2(-2, 0), "the desk things 2 px the other way")
+	d.mode = "play"
+	for k in 60:
+		d.step(1.0 / 30.0)
+	assert_eq(d._wall_shift(), Vector2.ZERO, "no parallax off the menu")
+	d.mode = "menu"
+	d.press(KEY_Q)
+	assert_true(d.pressed.has("1_1"), "Q pushes its own desk key")
+	d.press(KEY_SPACE)
+	assert_true(d.pressed.has("space"))
+	d.press(KEY_UP)
+	assert_true(d.pressed.has("p_3_1"), "the arrows on the pad")
+	d.press(KEY_F7)
+	assert_eq(d.pressed.size(), 4, "a key the desk lacks pushes some key")
+	for k in 10:
+		d.step(1.0 / 30.0)
+	assert_eq(d.pressed.size(), 0, "they come back up")
+	var o := Vector2(KitDesk.offset(d.frame))
+	assert_true(d.click(o + Vector2(KitDesk.MUG) + Vector2(10, 10)))
+	assert_gt(d.mug_shake, 0.0, "the mug rattles")
+	assert_true(d.click(o + Vector2(KitDesk.POSTER) + Vector2(10, 50)))
+	assert_ne(d.poster_va, 0.0, "the poster swings")
+	assert_true(d.click(o + Vector2(KitDesk.BEETLE) + Vector2(6, 6)))
+	assert_gt(float(d.hop["beetle"]), 0.0, "the beetle hops")
+	assert_false(d.click(o + Vector2(300, 100)), "the screen is no prop")
+
+
+func test_play_moves_the_camera_into_the_screen() -> void:
+	var d := TitleDesk.new()
+	add_child_autofree(d)
+	d.step(0.0)
+	assert_eq(d.scale, Vector2.ONE)
+	d.mode = "play"
+	d.mode_t = d.play_time
+	d.step(0.0)
+	var f := Vector2(d.frame)
+	assert_almost_eq(d.scale.x, f.x / 252.0, 0.001, "252 px fill the frame")
+	var c := Vector2(KitDesk.screen_at(d.frame)) + Vector2(KitDesk.SW, KitDesk.SH) / 2.0
+	assert_almost_eq((d.position + c * d.scale.x).distance_to(f / 2.0), 0.0, 0.01, "the screen's centre in the middle")
 
 
 func test_quit_powers_the_screen_off_then_quits() -> void:
