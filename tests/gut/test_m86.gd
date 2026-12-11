@@ -402,8 +402,7 @@ func test_the_start_screen_buttons() -> void:
 	add_child_autofree(t)
 	var got: Array[String] = []
 	t.chosen.connect(func(id: String) -> void: got.append(id))
-	assert_eq(CardTitle.IDS, [CardTitle.PLAY, CardTitle.TUTORIAL, CardTitle.SETTINGS, CardTitle.CONTROLS, CardTitle.FEEDBACK, CardTitle.LOG,
-			CardTitle.QUIT] as Array[String])   # M87: CONTROLS and OPEN LOG FOLDER; M88: FEEDBACK; M114: SETTINGS for DIFFICULTY
+	assert_eq(CardTitle.IDS, [CardTitle.PLAY, CardTitle.SETTINGS, CardTitle.FEEDBACK, CardTitle.QUIT] as Array[String])   # M122 (v31): four rows
 	assert_eq(t.sel, 0, "PLAY first")
 	assert_eq(CardTitle.caption(CardTitle.DIFFICULTY, Difficulty.NORMAL), "DIFFICULTY: NORMAL")
 	var key := func(code: Key) -> InputEventKey:
@@ -414,7 +413,7 @@ func test_the_start_screen_buttons() -> void:
 	assert_true(t.handle(key.call(KEY_DOWN)))
 	assert_eq(t.sel, 1)
 	t.handle(key.call(KEY_ENTER))
-	assert_eq(got, [CardTitle.TUTORIAL] as Array[String], "Enter takes the selected one")
+	assert_eq(got, [CardTitle.SETTINGS] as Array[String], "Enter takes the selected one")
 	for i in CardTitle.IDS.size():
 		t.handle(key.call(KEY_DOWN))
 		t.handle(key.call(KEY_RIGHT))

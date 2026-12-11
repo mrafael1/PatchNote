@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M114.1"
+const BUILD := "M122"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -1567,7 +1567,7 @@ func open_settings() -> void:
 		return
 	settings = SettingsBoard.new()
 	settings.name = "Settings"
-	settings.position = (Vector2(room_at) + (Vector2(StageRoom.art_size()) - Vector2(SettingsBoard.W, SettingsBoard.H + 9)) / 2.0).round()
+	settings.position = menu_at(Vector2(SettingsBoard.W, SettingsBoard.H + 9))
 	settings.z_index = 54
 	settings.changed.connect(_on_setting)
 	settings.closed.connect(close_settings)
@@ -1602,8 +1602,7 @@ func open_difficulty() -> void:
 	pick = DifficultyPick.new()
 	pick.name = "DifficultyPick"
 	pick.level = RunState.difficulty
-	pick.position = Vector2(room_at) + (Vector2(StageRoom.art_size()) - Vector2(DifficultyPick.W, DifficultyPick.H)) / 2.0
-	pick.position = pick.position.round()
+	pick.position = menu_at(Vector2(DifficultyPick.W, DifficultyPick.H))
 	pick.z_index = 50
 	pick.chosen.connect(_on_pick)
 	_ui.add_child(pick)
@@ -1656,10 +1655,11 @@ func open_title() -> void:
 			"real save" if CardProfile.on() else "inert save", Difficulty.name_of(RunState.difficulty),
 			"due" if CardProfile.tutorial_due() else "done", "on" if dev_keys() else "off",
 			"on" if CardRunLog.on() else "off"])   # M87: what a friends build has on
-	title = CardTitle.new()
+	# M122 (mockup v31): the computer on a desk fills the frame; the run waits under it, unseen.
+	title = CardTitle.desk_screen(art, "BUILD " + BUILD)
 	title.name = "Title"
 	title.level = RunState.difficulty
-	title.position = (Vector2(room_at) + (Vector2(StageRoom.art_size()) - Vector2(CardTitle.W, CardTitle.H)) / 2.0).round()
+	title.position = Vector2.ZERO
 	title.z_index = 48
 	title.chosen.connect(_on_title)
 	_ui.add_child(title)
@@ -1673,6 +1673,27 @@ func close_title() -> void:
 	RunState.set_pause(TITLE_PAUSE, false)
 
 
+## A menu of `size` art px: centred on the room, or on the whole frame over the start screen (M122:
+## the computer on a desk fills the frame).
+func menu_at(size: Vector2) -> Vector2:
+	if is_instance_valid(title):
+		return ((Vector2(art) - size) / 2.0).round()
+	return (Vector2(room_at) + (Vector2(StageRoom.art_size()) - size) / 2.0).round()
+
+
+## M122: PLAY's end: the title (pushed into its screen) fades off the run, which goes on under it.
+func leave_title() -> void:
+	var t := title
+	title = null
+	RunState.set_pause(TITLE_PAUSE, false)
+	if not is_instance_valid(t):
+		return
+	var tw := t.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(t, "modulate:a", 0.0, 0.15 if SaveGame.reduce_flashing() else 0.35)
+	tw.tween_callback(t.queue_free)
+
+
 ## A start screen button: PLAY (the tutorial first on a brand-new save), TUTORIAL, DIFFICULTY (the
 ## pick; "flip": left / right on it), QUIT.
 func _on_title(id: String) -> void:
@@ -1681,7 +1702,7 @@ func _on_title(id: String) -> void:
 			if CardProfile.tutorial_due():
 				play_tutorial()
 			else:
-				close_title()
+				leave_title()
 		CardTitle.TUTORIAL:
 			play_tutorial()
 		CardTitle.DIFFICULTY:
@@ -2953,9 +2974,12 @@ func open_feedback() -> void:
 	feedback = FeedbackPanel.new()
 	feedback.name = "Feedback"
 	feedback.heading = ""
-	feedback.position = (Vector2(room_at) + (Vector2(StageRoom.art_size()) - Vector2(FeedbackPanel.W, FeedbackPanel.H)) / 2.0).round()
+	feedback.position = menu_at(Vector2(FeedbackPanel.W, FeedbackPanel.H))
 	feedback.z_index = 52
 	feedback.done.connect(_on_feedback)
+	feedback.log_folder.connect(func() -> void:   # M122: OPEN LOG FOLDER left the title for here
+		CardRunLog.open_folder()
+		perch.say("THE LOG FOLDER. SEND CARD_RUNS.JSONL!", KitArt.BLOB_HAPPY))
 	_ui.add_child(feedback)
 	RunState.set_pause(FEEDBACK_PAUSE, true)
 
@@ -3002,7 +3026,7 @@ func open_controls() -> void:
 	controls_seen = true
 	controls = ControlsCard.new()
 	controls.name = "Controls"
-	controls.position = (Vector2(room_at) + (Vector2(StageRoom.art_size()) - Vector2(ControlsCard.W, ControlsCard.H + 9)) / 2.0).round()
+	controls.position = menu_at(Vector2(ControlsCard.W, ControlsCard.H + 9))
 	controls.z_index = 54
 	controls.closed.connect(close_controls)
 	_ui.add_child(controls)

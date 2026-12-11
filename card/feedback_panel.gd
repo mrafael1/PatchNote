@@ -11,12 +11,13 @@ extends Node2D
 ## No blink, no tween: nothing for reduce_flashing to calm. Reusable: no CardGame in here.
 
 signal done(answers: Dictionary, skipped: bool)
+signal log_folder                         ## M122: LOG FOLDER (the title's OPEN LOG FOLDER); the panel stays
 
 const W := 300
 const H := 196
 const ROWS: Array[String] = ["fun", "difficulty", "again", "note", "send"]
 const LABELS: Array[String] = ["FUN", "DIFFICULTY", "PLAY AGAIN?", "NOTE", ""]
-const OPTIONS := [["1", "2", "3", "4", "5"], ["TOO EASY", "RIGHT", "TOO HARD"], ["YES", "NO"], [], ["SEND", "SKIP"]]
+const OPTIONS := [["1", "2", "3", "4", "5"], ["TOO EASY", "RIGHT", "TOO HARD"], ["YES", "NO"], [], ["SEND", "SKIP", "LOG FOLDER"]]
 const VALUES := [[1, 2, 3, 4, 5], ["too_easy", "right", "too_hard"], ["yes", "no"], [], []]
 const ROW_Y := 40
 const ROW_STEP := 26
@@ -46,7 +47,7 @@ static func option_rect(r: int, i: int) -> Rect2:
 	if ROWS[r] == "note":
 		return Rect2(OPT_X, y, NOTE_W, OPT_H)
 	if ROWS[r] == "send":
-		return Rect2(Vector2(W / 2 - 86 + i * 92, y + 4), Vector2(80, OPT_H + 2))
+		return Rect2(Vector2(W / 2 - 134 + i * 92, y + 4), Vector2(84, OPT_H + 2))   # M122: three
 	var x := OPT_X
 	for j in i:
 		x += option_w(r, j) + 4
@@ -105,6 +106,16 @@ func skip() -> void:
 	done.emit(answers(), true)
 
 
+## The last row's button `i`: SEND, SKIP, or LOG FOLDER (M122: the panel stays up).
+func _take_send(i: int) -> void:
+	if i == 0:
+		send()
+	elif i == 2:
+		log_folder.emit()
+	else:
+		skip()
+
+
 ## A typed character for the note (the kit's small font covers printable ASCII).
 static func typable(unicode: int) -> String:
 	if unicode < 32 or unicode > 126:
@@ -130,10 +141,7 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 			if e.echo or e.alt_pressed:
 				return true
 			if ROWS[row] == "send":
-				if picks[row] == 0:
-					send()
-				else:
-					skip()
+				_take_send(picks[row])
 			else:
 				move(1)
 			return true
@@ -163,10 +171,7 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 		elif r == "fun" and k >= KEY_1 and k <= KEY_5:
 			pick(row, k - KEY_1)
 		elif k in [KEY_SPACE, KEY_E] and r == "send":
-			if picks[row] == 0:
-				send()
-			else:
-				skip()
+			_take_send(picks[row])
 		return true
 	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and at != Vector2.INF:
 		if (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
@@ -175,10 +180,7 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 				row = h.x
 				if ROWS[h.x] == "send":
 					picks[h.x] = h.y
-					if h.y == 0:
-						send()
-					else:
-						skip()
+					_take_send(h.y)
 				elif ROWS[h.x] != "note":
 					pick(h.x, h.y)
 				queue_redraw()
