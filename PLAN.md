@@ -364,6 +364,7 @@ the milestone's Numbers.
 | M114 | **Settings and key labels: the SETTINGS board, the pause menu, the player's keys** | owner 2026-12-11 ("let's build m114", mockup v29 `.check/mockups/v29/settings.html`): the circuit-board SETTINGS screen (SOUND, DISPLAY, COMFORT) from the start screen (in DIFFICULTY's place) and from a new pause menu (RESUME, SETTINGS, CONTROLS, QUIT TO TITLE), its keys kept in the save; every key cap and prompt reads the player's layout (built: 2.25) | new test_m114 (11); test_m86, test_m87 title lists; captures `.check/m114` (`tools/card_settings_shots.gd`) |
 | M122 | **Title: the computer on a desk, PLAY pushes into the screen** | owner 2026-12-11 ("implement" mockup v31 `.check/mockups/v31/title.html`; then "diegetic PLAY": lock, fade the logo and rows, the glass glows, zoom into the screen, no hard cut): the start screen fills the frame; PLAY, SETTINGS, FEEDBACK, QUIT; OPEN LOG FOLDER in the feedback panel; QUIT powers the screen off (built: 2.27) | new test_m122 (7); test_m86, test_m87, test_m114 title list |
 | M122.1 | **Title: the night desk (mockup v33)** | owner 2026-12-11 ("upgrade current one to this", `.check/mockups/v33/title.html`): a dark room lit by the screen alone, a lower camera and a deep desk top, parallax, things to click, the desk keyboard's keys going down, PLAY's camera into the screen over 1.5 s, QUIT darkens the room (built: 2.28) | test_m122 (10) |
+| M123 | **The hub: SYSOP's desktop between the title and the run (mockup v34b)** | owner 2026-12-11 ("there will be a hub before entering a run now", `.check/mockups/v34/hub.html`): PLAY's zoom lands on a desktop; folders TUTORIAL / UPGRADES / DEBUG ROOM / RUN, tray SETTINGS / SHUT DOWN; the robot walks to the chosen one and goes in; RUN deploys (bars), DEBUG ROOM a safe window room (built: 2.29) | test_m123 (7) |
 
 ### 2.1 As built (M100): the big cleanup
 **What went:** 958 tracked files: `campaign/`, `devsession/`, `genres/`, `director/`, `events/`,
@@ -795,7 +796,26 @@ Mockup v33 ("night desk"), built over M122. `KitDesk` now holds v33's drawing co
 
 **Review.** One build pass; captures `.check/m122` (title, QUIT row, the desk answering the mouse, clicks and keys, the power-off and the dark room, the feedback panel, the push at 35% and 70%, the 640 x 360 frame) checked against the mockup.
 
+### 2.29 As built (M123): the hub
+
+Mockup v34b ("SYSOP's desktop"). PLAY's push into the title's screen (M122.1) now lands on the hub, `CardHub` (`card/card_hub.gd`; art in `KitHub`, `systems/skins/art/kit_hub.gd`, the mockup's `hub_art.gd` ported), over the zoomed title and the paused run:
+- A full-frame desktop: the ring wallpaper and dot grid, the menu bar (SYSOP OS, the build), the taskbar with SYSOP on its edge typing what the chosen folder is into the console field, the tray (SETTINGS gear, SHUT DOWN power), the clock (the computer's own time).
+- Folders: TUTORIAL (CLEAN; NEW on a brand-new save), UPGRADES (SOON), DEBUG ROOM (SAFE) down the left; RUN (INFECTED, goo) in its own C:/RUN window, 7 sector pips, the rot leaking out. Bugs circle RUN (5) and TUTORIAL (1).
+- The robot walks to the chosen folder; arrows (or W A S D) move by direction, the mouse hovers, Enter / Space / E or a click takes. Going in: the robot walks into the folder, a poof, the folder opens.
+- RUN and TUTORIAL: bars close over the desktop, DEPLOYING UNIT..., then RUN starts the run (the tutorial first on a brand-new save) and TUTORIAL the tutorial. On RUN the title goes at once and the hub fades off the run (0.35 s; 0.15 under reduce_flashing).
+- DEBUG ROOM: a window with a small BIOS room, the robot (the move keys), a dummy beetle that flashes when shot (a click shoots), Esc or the close box out. Nothing of the run is touched.
+- SETTINGS opens the M114 board over the hub. SHUT DOWN closes the hub and pulls the title's camera back out of the screen (`CardTitle.unzoom`, 1.5 s, the menu locked until it is out).
+- UPGRADES: SYSOP says the board is not installed yet (M118).
+- reduce_flashing: the rot and the first sector pip stop blinking.
+
+**Deviations.** The mockup's debug room had a 1 x 1 block; `KitArt.block` needs two rows, so it is 1 x 2 at the same spot (the walk already kept off it). UPGRADES' tag is SOON, not "2 NEW" (no board yet). The robot walks faster than the mockup (200 px/s, 240 going in; the mockup's 110 / 150 felt slow from the tray). The bits readout in the menu bar is not drawn (no bank outside a run yet). The debug room has no dash (it moves and shoots).
+
+**Numbers.** Card hash unchanged (`ref_m115`). test_m123 7/7 (icons at both frames, arrows and hover, RUN deploys once, UPGRADES / SETTINGS / SHUT DOWN, the debug room moves, shoots, walls hold and Esc leaves, no RNG, the hub in the run with SETTINGS, SHUT DOWN's pull back and RUN); test_m122 and test_m86 now go through the hub.
+
+**Review.** One build pass; captures `.check/m123` (the desktop, TUTORIAL chosen, the tray, the debug room, the bars, SETTINGS over the hub, 640 x 360) checked against the mockup.
+
 ## 3. Still open (each with a proposed default)
+- **M123 (2.29):** v34b's four questions had no answer; my defaults: the robot walks on the desktop too (faster than the mockup), only the debug room is played; RUN is one drive with 7 sector pips (not 7 folders); the bug counts are mood (RUN 5, TUTORIAL 1), not real; mouse and keys both. Right?
 - **M122.1 (2.28):** v33's five questions had no answer; my defaults: night (no room light); the lower camera and deep desk top; scanlines on (faint, the screen only); parallax 3 px wall / 2 px desk things; PLAY a smooth zoom (1.5 s). Right?
 - **M122 (2.27):** my defaults: no screen glitches or viruses climbing in (v31's motion list: LED, steam, bugs); QUIT plays the 0.5 s power-off on Enter or a click (skippable), Esc does nothing on the title; PLAY's push then a 0.35 s fade onto the first room (the tutorial on a new save loads after the push, a cut); TUTORIAL cannot be replayed from the title (a SETTINGS row later?); the LED blinks (dark 0.5 s every 2 s). Right?
 - **M114 (2.25):** the mockup's four questions had no answer; my defaults: the board as drawn (not knobs and faders); the title stays a plum plate (M114.1: the pause menu and the controls card are boards, the owner's call); the pause has QUIT TO TITLE only (no QUIT GAME: Alt+F4 or the title's QUIT); SETTINGS in DIFFICULTY's place. Also mine: WINDOW SCALE in whole pixels (FIT / X1 / X2 / X3); settings are written when the board closes; F11 and the volume keys save too. Right? The M114.1 controls capture on an AZERTY machine read ZQSD and A: a player's check still welcome.

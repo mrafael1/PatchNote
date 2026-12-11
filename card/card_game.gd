@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M122.1"
+const BUILD := "M123"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -243,6 +243,7 @@ var trail: Array[int] = []             ## M76: the rooms entered this stage, in 
 var route: RouteView                   ## M76: the Path module's route screen while it is up (null: none)
 var pick: DifficultyPick               ## M84: the difficulty choice while it is up (null: none)
 var title: CardTitle                   ## M86: the start screen while it is up (null: none)
+var hub: CardHub                       ## M123: SYSOP's desktop while it is up (null: none)
 var tutorial: CardTutorial             ## M86: the tutorial while this run is it (null: a real run)
 var dummy: TargetDummy                 ## M84: the armory's target dummy while it is open (null: none)
 var controls: ControlsCard             ## M87: the controls card while it is up (null: none)
@@ -1432,6 +1433,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		if pick.handle(event, at):
 			get_viewport().set_input_as_handled()
 		return   # M84: the run waits for the difficulty
+	if is_instance_valid(hub):
+		var hat := Vector2.INF
+		if event is InputEventMouse:
+			hat = ((event as InputEventMouse).position - _ui.position) / k - hub.position
+		if hub.handle(event, hat):
+			get_viewport().set_input_as_handled()
+		return   # M123: the run waits under the hub
 	if is_instance_valid(title):
 		var at := Vector2.INF
 		if event is InputEventMouse:
@@ -1510,7 +1518,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## The menu on top (the highest z of those up), null none.
 func top_menu() -> Node2D:
 	var top: Node2D = null
-	for n: Variant in [title, menu, pick, feedback, settings, controls]:
+	for n: Variant in [title, hub, menu, pick, feedback, settings, controls]:
 		if is_instance_valid(n) and (top == null or (n as Node2D).z_index > top.z_index):
 			top = n
 	return top
@@ -1681,17 +1689,64 @@ func menu_at(size: Vector2) -> Vector2:
 	return (Vector2(room_at) + (Vector2(StageRoom.art_size()) - size) / 2.0).round()
 
 
-## M122: PLAY's end: the title (pushed into its screen) fades off the run, which goes on under it.
-func leave_title() -> void:
-	var t := title
-	title = null
-	RunState.set_pause(TITLE_PAUSE, false)
-	if not is_instance_valid(t):
+# --- M123: the hub, SYSOP's desktop ---------------------------------------------------------------
+
+## The hub over the zoomed-in title (it fades in over the title's screen room).
+func open_hub() -> void:
+	if is_instance_valid(hub):
 		return
-	var tw := t.create_tween()
+	hub = CardHub.new()
+	hub.name = "Hub"
+	hub.frame = art
+	hub.version = "BUILD " + BUILD
+	hub.tutorial_due = CardProfile.tutorial_due()
+	hub.calm = SaveGame.reduce_flashing()
+	hub.z_index = 49
+	hub.chosen.connect(_on_hub)
+	hub.modulate.a = 0.0
+	_ui.add_child(hub)
+	var tw := hub.create_tween()
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.tween_property(t, "modulate:a", 0.0, 0.15 if SaveGame.reduce_flashing() else 0.35)
-	tw.tween_callback(t.queue_free)
+	tw.tween_property(hub, "modulate:a", 1.0, 0.12 if SaveGame.reduce_flashing() else 0.3)
+
+
+func close_hub() -> void:
+	if is_instance_valid(hub):
+		hub.queue_free()
+	hub = null
+
+
+## A hub choice: RUN (the tutorial first on a brand-new save), TUTORIAL, SETTINGS, SHUT DOWN.
+func _on_hub(id: String) -> void:
+	match id:
+		CardHub.RUN:
+			if CardProfile.tutorial_due():
+				close_hub()
+				play_tutorial()
+			else:
+				_deploy()
+		CardHub.TUTORIAL:
+			close_hub()
+			play_tutorial()
+		CardHub.SETTINGS:
+			open_settings()
+		CardHub.QUIT:
+			close_hub()
+			if is_instance_valid(title):
+				title.unzoom()   # back out of the screen to the desk
+
+
+## The unit is deployed: the title goes at once, the hub (its bars closed) fades off the run.
+func _deploy() -> void:
+	var h := hub
+	hub = null
+	close_title()
+	if not is_instance_valid(h):
+		return
+	var tw := h.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(h, "modulate:a", 0.0, 0.15 if SaveGame.reduce_flashing() else 0.35)
+	tw.tween_callback(h.queue_free)
 
 
 ## A start screen button: PLAY (the tutorial first on a brand-new save), TUTORIAL, DIFFICULTY (the
@@ -1699,10 +1754,7 @@ func leave_title() -> void:
 func _on_title(id: String) -> void:
 	match id:
 		CardTitle.PLAY:
-			if CardProfile.tutorial_due():
-				play_tutorial()
-			else:
-				leave_title()
+			open_hub()   # M123: SYSOP's desktop first
 		CardTitle.TUTORIAL:
 			play_tutorial()
 		CardTitle.DIFFICULTY:

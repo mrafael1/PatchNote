@@ -73,6 +73,7 @@ var scene: TitleDesk                     ## M122.1: the desk scene (desk mode on
 var off := -1.0                          ## M122: QUIT's power-off so far, seconds (-1: none)
 var zoom := -1.0                         ## M122: PLAY's push so far, seconds (-1: none)
 var zoomed := false                      ## M122: the push is done (the picture stays in, input stays locked)
+var back := -1.0                         ## M123: SHUT DOWN's pull back out of the screen so far, seconds (-1: none)
 
 
 ## M122: the start screen, the computer on a desk filling `art_frame`.
@@ -160,7 +161,20 @@ func _process(delta: float) -> void:
 			zoom = -1.0
 			zoomed = true
 			chosen.emit(PLAY)
+	elif back >= 0.0:
+		back += delta
+		if back >= ZOOM_TIME:
+			back = -1.0   # out: the menu is live again
 	_feed(delta)
+
+
+## M123: the hub's SHUT DOWN: the camera pulls back out of the screen to the desk and the menu.
+func unzoom() -> void:
+	if not zoomed:
+		return
+	zoomed = false
+	back = 0.0
+	sel = 0
 
 
 ## M122.1: the scene's state from the menu's, then its tick.
@@ -168,9 +182,9 @@ func _feed(delta: float) -> void:
 	if scene == null:
 		return
 	scene.calm = SaveGame.reduce_flashing()
-	var mode := "off" if off >= 0.0 else ("play" if zoom >= 0.0 or zoomed else "menu")
+	var mode := "off" if off >= 0.0 else ("play" if zoom >= 0.0 or zoomed or back >= 0.0 else "menu")
 	scene.mode = mode
-	scene.mode_t = off if mode == "off" else (ZOOM_TIME if zoomed else maxf(zoom, 0.0))
+	scene.mode_t = off if mode == "off" else (ZOOM_TIME if zoomed else (ZOOM_TIME - back if back >= 0.0 else maxf(zoom, 0.0)))
 	scene.sel = sel
 	var caps: Array = []
 	for id in ids:
@@ -240,7 +254,7 @@ func set_level(lvl: int) -> void:
 
 ## Takes button `i` (-1: the one selected).
 func take(i := -1) -> void:
-	if off >= 0.0 or zoom >= 0.0 or zoomed:
+	if off >= 0.0 or zoom >= 0.0 or zoomed or back >= 0.0:
 		return
 	if i >= 0:
 		sel = clampi(i, 0, ids.size() - 1)
@@ -264,8 +278,8 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 			scene.press(k if k != KEY_NONE else (event as InputEventKey).keycode)
 		if event is InputEventMouseMotion and at != Vector2.INF:
 			scene.set_mouse(at)
-	if zoom >= 0.0 or zoomed:
-		return true   # M122: PLAY's push: the menu is locked
+	if zoom >= 0.0 or zoomed or back >= 0.0:
+		return true   # M122: PLAY's push (M123: and the pull back out): the menu is locked
 	if off >= 0.0:
 		# M122: QUIT's power-off: any key or click skips it.
 		if (event is InputEventKey and (event as InputEventKey).pressed) or (event is InputEventMouseButton and (event as InputEventMouseButton).pressed):
