@@ -672,6 +672,12 @@ func test_timer_pays_a_clear_under_par_and_never_punishes() -> void:
 	var n := r.spawns.size()
 	assert_almost_eq(float(m.get(&"par")), Tuning.card_timer_base + Tuning.card_timer_per_enemy * n, 0.01, "the par")
 	assert_eq(tag.shown(), "run")
+	# M116.2: the clock sits right of the buff bar, inside the status bar's height (not under the keys).
+	await wait_physics_frames(2)
+	var bar_right := game.buff_bar.position.x + game.buff_bar.size().x
+	assert_gt(tag.position.x, bar_right, "right of the buff bar")
+	var status: Rect2 = game.hud_links.status
+	assert_true(tag.position.y >= status.position.y and tag.position.y + KitMods.PAR_H <= status.end.y, "within the status bar's row")
 	var left := float(m.get(&"left"))
 	await wait_physics_frames(30)
 	assert_almost_eq(left - float(m.get(&"left")), 0.5, 0.05, "it counts down")

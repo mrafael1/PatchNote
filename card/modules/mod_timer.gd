@@ -44,7 +44,8 @@ func on_slot() -> void:
 	_tag = ParTag.new()
 	_tag.name = "ParTag"
 	(_tag as ParTag).module = self
-	game.ui_add(_tag, Vector2(165, 4))
+	game.ui_add(_tag, Vector2.ZERO)
+	_tag.position = game.par_tag_at   # M116.2: right of the buff bar (ParTag follows it)
 
 
 ## M89.3: an armory upgrade keeps the par streak.

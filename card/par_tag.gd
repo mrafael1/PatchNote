@@ -1,7 +1,8 @@
 class_name ParTag
 extends Node2D
-## M73 (the Timer module): the room's par clock, small, in the HUD row at the top of the game view (art px; its
-## origin is its middle). Gold while it runs, red and blinking in the last seconds, mint when
+## M73 (the Timer module): the room's par clock, small, in the HUD row at the top of the game view (art px).
+## M116.2: it sits right of the buff bar, centred on the status bar's height, and follows the bar
+## as it grows (CardGame.par_tag_at, its top-left; before: a fixed spot under the keys). Gold while it runs, red and blinking in the last seconds, mint when
 ## the par was beaten, grey when it passed. Nothing outside a timed room. Presentation only.
 
 var module: CardModule
@@ -22,6 +23,8 @@ func shown() -> String:
 
 
 func _process(_delta: float) -> void:
+	if module != null and module.game != null:
+		position = module.game.par_tag_at
 	queue_redraw()
 
 
@@ -33,4 +36,4 @@ func _draw() -> void:
 		return
 	var txt := String(module.call(&"text"))
 	var tex := KitArt.tex_of("par|%s|%s" % [txt, state], func() -> KitBuf: return KitMods.par_tag(txt, state))
-	draw_texture(tex, Vector2(-tex.get_width() / 2, 0))
+	draw_texture(tex, Vector2.ZERO)
