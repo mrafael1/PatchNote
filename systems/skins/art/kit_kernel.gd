@@ -330,26 +330,48 @@ static func grav_plate() -> KitBuf:
 
 # --- the room ---------------------------------------------------------------------------------------
 
+## M124.3: the privilege rings (RoomLight lights them): which rooms have them, their middle and
+## radii, and the dots of ring `i` (0: Ring 0, the innermost) as dress() draws them.
+static func has_rings(kind: String) -> bool:
+	return kind == "normal" or kind == "start" or kind == "boss" or kind == "cache"
+
+
+static func ring_mid(cols: int, rows: int) -> Vector2:
+	return Vector2((cols * 16) / 2.0, (2 * 16 + (rows - 1) * 16) / 2.0)
+
+
+static func ring_r(i: int) -> Vector2:
+	var rx := 52.0 + i * 46.0
+	return Vector2(rx, rx * 0.55)
+
+
+static func ring_dots(cols: int, rows: int, i: int) -> PackedVector2Array:
+	var T := 16
+	var mid := ring_mid(cols, rows)
+	var r := ring_r(i)
+	var n := int(r.x * 1.4)
+	var out := PackedVector2Array()
+	for j in n:
+		if j % 3 == 2:
+			continue
+		var a := TAU * j / n
+		var p := mid + Vector2(cos(a) * r.x, sin(a) * r.y)
+		if p.x > T + 2 and p.x < (cols - 1) * T - 2 and p.y > 2 * T + 2 and p.y < (rows - 1) * T - 2:
+			out.append(p)
+	return out
+
+
 ## Dresses a baked kernel room in place: thin violet privilege rings round the room's middle (Ring 0
 ## in it), corrupt tiles and hairline cracks that grow with the room's depth (room 1 has 0-1, the
 ## boss approach about 12), and the stage's floor props as breakpoint pylons, stack-frame slabs,
 ## dead-process tombstones and broken HUD shards (bone and grey, never gold). No red in props.
 static func dress(g: KitBuf, cols: int, rows: int, props: Array, salt: int, kind: String, depth: int) -> void:
 	var T := 16
-	var mid := Vector2((cols * T) / 2.0, (2 * T + (rows - 1) * T) / 2.0)
-	if kind == "normal" or kind == "start" or kind == "boss" or kind == "cache":
+	if has_rings(kind):
 		var ring := KitArt.c("violet", 1)
 		for i in 3:
-			var rx := 52.0 + i * 46.0
-			var ry := rx * 0.55
-			var n := int(rx * 1.4)
-			for j in n:
-				if j % 3 == 2:
-					continue
-				var a := TAU * j / n
-				var p := mid + Vector2(cos(a) * rx, sin(a) * ry)
-				if p.x > T + 2 and p.x < (cols - 1) * T - 2 and p.y > 2 * T + 2 and p.y < (rows - 1) * T - 2:
-					g.put(p.x, p.y, ring)
+			for p: Vector2 in ring_dots(cols, rows, i):
+				g.put(p.x, p.y, ring)
 	# Corruption: denser the deeper the room.
 	var n_corrupt := clampi(depth * 2, 0, 12) + (1 if kind == "boss" else 0) * 6
 	for i in n_corrupt:

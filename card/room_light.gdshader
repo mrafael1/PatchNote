@@ -21,6 +21,11 @@ uniform int rect_count = 0;
 uniform vec4 rects[48];
 uniform float rect_i[48];
 uniform float rect_r = 6.0;
+// M124.3: THE KERNEL's privilege rings (cx, cy, rx, ry), lit along their line.
+uniform int ring_count = 0;
+uniform vec4 rings[3];
+uniform float ring_i[3];
+uniform float ring_r = 10.0;
 uniform float vignette = 0.035;
 uniform vec3 lift = vec3(0.13, 0.22, 0.94);
 
@@ -56,6 +61,16 @@ void fragment() {
 		vec2 c = rects[i].xy + h;
 		float d = length(max(abs(p - c) - h, vec2(0.0)));
 		l += rect_i[i] * max(0.0, 1.0 - d / rect_r);
+	}
+	for (int i = 0; i < 3; i++) {
+		if (i >= ring_count) {
+			break;
+		}
+		vec2 q = (p - rings[i].xy) / rings[i].zw;
+		float lq = max(length(q), 0.0001);
+		float g = length(q / rings[i].zw) / lq;   // the gradient's length: f / |grad f| is the distance
+		float d = abs(lq - 1.0) / max(g, 0.0001);
+		l += ring_i[i] * max(0.0, 1.0 - d / ring_r);
 	}
 	vec2 lo = p - floor_rect.xy;
 	vec2 hi = floor_rect.xy + floor_rect.zw - p;

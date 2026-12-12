@@ -82,7 +82,10 @@ func test_only_the_boot_stage_lights_its_floor() -> void:
 	assert_not_null(game.room_view.light, "M124.2: THE HEAP is lit too")
 	game.free()
 	await _boot(3)
-	assert_null(game.room_view.light, "THE KERNEL is not lit yet")
+	assert_not_null(game.room_view.light, "M124.3: THE KERNEL is lit too")
+	game.free()
+	await _boot(4)
+	assert_null(game.room_view.light, "RASTER is not lit yet")
 	assert_null((game.room_view.get_node("Floor") as Node2D).material, "its floor is drawn as baked")
 
 
@@ -243,3 +246,40 @@ func test_m124_2_the_heaps_blocks_blink_a_kill_frees_one_and_the_clear_defrags()
 	for k in light.cells.size():
 		on += 1 if light.cell_state[k] != 0 else 0
 	assert_gt(on, light.cells.size() * 3 / 4, "the clear's defrag sweep lights the room")
+
+
+func test_m124_3_the_kernels_rings_ripple_a_kill_flashes_its_ring_the_clear_powers_them() -> void:
+	var cols := StageRoom.BASE_COLS
+	var rows := StageRoom.BASE_ROWS
+	var dots := 0
+	for i in 3:
+		dots += KitKernel.ring_dots(cols, rows, i).size()
+	assert_gt(dots, 100, "the rings' dots, as dress() draws them")
+	await _boot(3)
+	var room: StageRoom = null
+	for r in game.stage.rooms:
+		if r.kind == StageRoom.NORMAL and not r.cleared and room == null:
+			room = r
+	game.enter_room(room.index, "")
+	var light: RoomLight = game.room_view.light
+	assert_eq(light.rings.size(), 3, "three privilege rings")
+	light.awake_t = 5.0
+	var peak := PackedFloat32Array([0.0, 0.0, 0.0])
+	var low := PackedFloat32Array([9.0, 9.0, 9.0])
+	for f in 60:
+		light.tick(RoomLight.RIPPLE_S / 40.0, game.room_view)
+		for i in 3:
+			peak[i] = maxf(peak[i], light.ring_k[i])
+			low[i] = minf(low[i], light.ring_k[i])
+	for i in 3:
+		assert_gt(peak[i], 0.8, "the ripple reaches ring %d" % i)
+		assert_lt(low[i], 0.2, "and leaves it")
+	var on_ring := Vector2(light.rings[1].x + light.rings[1].z, light.rings[1].y)
+	light.on_kill(on_ring)
+	light.tick(0.016, game.room_view)
+	assert_gt(light.ring_k[1], 1.0, "a kill flashes the ring it fell on")
+	room.cleared = true
+	light.tick(0.016, game.room_view)
+	light.tick(RoomLight.RING_FLASH_S, game.room_view)
+	for i in 3:
+		assert_gt(light.ring_k[i], 0.5, "the clear powers ring %d" % i)

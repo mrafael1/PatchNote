@@ -118,7 +118,7 @@ func _light_room() -> void:
 	if _floor_mat == null:
 		_floor_mat = ShaderMaterial.new()
 		_floor_mat.shader = LIGHT_SHADER
-	var lift := KitArt.c({"boot": "bios", "heap": "heap"}.get(biome, "floor"), 4)
+	var lift := KitArt.c({"boot": "bios", "heap": "heap", "kernel": "kernel"}.get(biome, "floor"), 4)
 	_floor_mat.set_shader_parameter("lift", Vector3(lift.r, lift.g, lift.b))
 	_floor.material = _floor_mat
 	light.show(room, biome)
@@ -153,6 +153,13 @@ func _push_light() -> void:
 	if not light.segs.is_empty():
 		_floor_mat.set_shader_parameter("segs", light.segs)
 		_floor_mat.set_shader_parameter("seg_i", light.seg_i)
+	_floor_mat.set_shader_parameter("ring_count", light.rings.size())
+	if not light.rings.is_empty():
+		_floor_mat.set_shader_parameter("rings", PackedVector4Array(light.rings))
+		var ri := PackedFloat32Array()
+		for k in light.ring_k:
+			ri.append(k * RoomLight.RING_I)
+		_floor_mat.set_shader_parameter("ring_i", ri)
 	_floor_mat.set_shader_parameter("rect_count", light.rects.size())
 	if not light.rects.is_empty():
 		_floor_mat.set_shader_parameter("rects", light.rects)
@@ -613,6 +620,7 @@ func _draw_buses() -> void:
 				for i in range(n0, n):
 					draw_rect(Rect2((Vector2(px[i]) + o) * PX, Vector2(PX, PX)), c[1])
 	_draw_cells()
+	_draw_rings()
 	for p: Dictionary in light.pulses:
 		var px: Array[Vector2i] = light.buses[int(p["bus"])]["px"]
 		var head := roundi(float(p["pos"]))
@@ -651,6 +659,18 @@ func _draw_cells() -> void:
 		draw_rect(Rect2(at + Vector2(0, sz.y - PX), Vector2(sz.x, PX)), c)
 		draw_rect(Rect2(at + Vector2(sz.x - PX, 0), Vector2(PX, sz.y)), c)
 		draw_rect(Rect2(at + Vector2(2, 2) * PX, Vector2(2, 2) * PX), cy[4] if st == 1 else Color.WHITE)
+
+
+## M124.3: THE KERNEL's lit privilege rings: their dots redrawn bright, by the ring's light.
+func _draw_rings() -> void:
+	var vi := KitArt.ramp("violet")
+	for i in light.ring_dots.size():
+		var k := light.ring_k[i]
+		if k < 0.1:
+			continue
+		var c: Color = vi[4] if k > 1.0 else KitArt.alpha(vi[3], clampf(k, 0.0, 1.0))
+		for p: Vector2 in light.ring_dots[i]:
+			draw_rect(Rect2(p.floor() * PX, Vector2(PX, PX)), c)
 
 
 ## M124: the halos RoomLight gathered: three flat rings each, added over what is there.

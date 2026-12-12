@@ -16,11 +16,14 @@ extends RefCounted
 ## brightening its block and showing a cyan LED in its corner; a kill frees the block under it (a
 ## flash, then dark a while); the clear defrags the room (a sweep lights every block from the
 ## middle out, then it settles); a boss's tell frees blocks as it drains.
+## M124.3: THE KERNEL: its light runs in the privilege rings round the room's middle. In a fight a
+## ripple of power runs out from Ring 0 to the outer ring, over and over; a kill flashes the ring it
+## fell on; the clear powers all three, a slow ripple on top; a boss's tell drains them.
 ## Presentation only: it reads the room, the doors and the bodies on the floor and changes none of
 ## them. No RNG (the idle pulses take the buses in turn), no Tuning, no rules.
 
 ## The stages lit so far: THE BOOT SECTOR, THE BOARD.
-const BIOMES: Array[String] = ["boot", "", "heap"]
+const BIOMES: Array[String] = ["boot", "", "heap", "kernel"]
 
 const WAKE_DELAY := 0.15   ## s after a fight room is shown before its power comes up
 const WAKE_S := 0.9        ## s the power takes to flood its buses
@@ -52,6 +55,10 @@ const CELL_CLEAR_S := 1.8
 const FREE_S := 1.6        ## a block freed by a kill stays dark this long...
 const FREE_FLASH := 0.3    ## ...after flashing this long
 const SWEEP_S := 1.0       ## the clear's defrag sweep, from the middle out
+const RING_I := 0.22       ## M124.3: a fully lit ring's light, at its line
+const RIPPLE_S := 1.4      ## a fight's ripple, Ring 0 out to the last ring
+const RIPPLE_CLEAR_S := 3.0
+const RING_FLASH_S := 0.35 ## a kill's ring flash
 
 ## The buses: {"side", "px" (pixels of its first line, from the door inward), "chain" (its
 ## corners, Vector2)}.
@@ -80,6 +87,10 @@ var cell_state := PackedByteArray()
 var _freed := {}           ## block index -> s left dark
 var _t := 0.0              ## the blink clock (s since shown)
 var rects := PackedVector4Array()
+var rings: Array[Vector4] = []   ## M124.3: THE KERNEL's rings (mid x, mid y, rx, ry), Ring 0 first
+var ring_dots: Array[PackedVector2Array] = []
+var ring_k := PackedFloat32Array()   ## each ring's light now, 0..1+
+var _ring_flash := PackedFloat32Array()
 var rect_i := PackedFloat32Array()
 
 ## What tick() gathered, for the shader and RoomView: lights as Vector4(x, y, radius, strength)
@@ -97,6 +108,18 @@ func show(r: StageRoom, p_biome := "boot") -> void:
 	ramp = KitBoot.bus_ramp() if biome == "boot" else KitProps.bus_ramp()
 	cells.clear()
 	_freed.clear()
+	rings.clear()
+	ring_dots.clear()
+	ring_k.resize(0)
+	if biome == "kernel" and KitKernel.has_rings(r.kind):
+		var mid := KitKernel.ring_mid(StageRoom.cols, StageRoom.rows)
+		for i in 3:
+			var rr := KitKernel.ring_r(i)
+			rings.append(Vector4(mid.x, mid.y, rr.x, rr.y))
+			ring_dots.append(KitKernel.ring_dots(StageRoom.cols, StageRoom.rows, i))
+		ring_k.resize(3)
+		_ring_flash.resize(3)
+		_ring_flash.fill(0.0)
 	_t = 0.0
 	if biome == "heap":
 		_heap_cells(r)
@@ -206,6 +229,17 @@ func on_kill(at: Vector2) -> void:
 			near = i
 	if near >= 0:
 		_freed[near] = FREE_S
+	# M124.3: THE KERNEL: the ring it fell nearest flashes.
+	var ri := -1
+	var rd := INF
+	for i in rings.size():
+		var q := Vector2((at.x - rings[i].x) / rings[i].z, (at.y - rings[i].y) / rings[i].w)
+		var d := absf(q.length() - 1.0) * rings[i].z
+		if d < rd:
+			rd = d
+			ri = i
+	if ri >= 0:
+		_ring_flash[ri] = RING_FLASH_S
 
 
 ## The player fired from `at` (art px): a muzzle light for a moment.
@@ -218,6 +252,8 @@ func tick(delta: float, view: RoomView) -> void:
 	var r := view.room
 	awake_t += delta
 	_t += delta
+	for i in _ring_flash.size():
+		_ring_flash[i] = maxf(0.0, _ring_flash[i] - delta)
 	for i: int in _freed.keys():
 		_freed[i] = float(_freed[i]) - delta
 		if float(_freed[i]) <= 0.0:
@@ -369,12 +405,36 @@ func _gather_cells() -> void:
 		halos.append([Vector2(q.position + Vector2i(3, 3)), 3 if st == 1 else 7, cyan, 0.6 if st == 1 else 1.0])
 
 
+## M124.3: each ring's light now (ring_k) and its dots' halos.
+func _gather_rings() -> void:
+	if rings.is_empty():
+		return
+	var fight := wake and clear_t < 0.0
+	var period := RIPPLE_S if fight else RIPPLE_CLEAR_S
+	var front := fmod(_t, period) / period * 4.0 - 0.5   # past the last ring before it starts again
+	var base := 0.0 if fight else 0.55
+	if not wake:
+		base = 0.55
+	var violet := KitArt.c("violet", 4)
+	for i in rings.size():
+		var wave := maxf(0.0, 1.0 - absf(front - i) / 0.8)
+		var k := (base + (1.0 - base) * wave) * (power() if fight else 1.0)
+		k = k * (1.0 - boss_k) + _ring_flash[i] / RING_FLASH_S * 1.2
+		ring_k[i] = k
+		if k < 0.25:
+			continue
+		var dots := ring_dots[i]
+		for j in range(0, dots.size(), 7):
+			halos.append([dots[j], 3, violet, minf(1.0, k) * 0.7])
+
+
 func _gather(view: RoomView) -> void:
 	points.clear()
 	segs.clear()
 	seg_i.clear()
 	halos.clear()
 	_gather_cells()
+	_gather_rings()
 	var pw := power()
 	var px_w := RoomView.PX
 	for b: Dictionary in buses:
@@ -390,18 +450,19 @@ func _gather(view: RoomView) -> void:
 	var mint := KitArt.c("mint", 4)
 	var red := KitArt.c("red", 4)
 	var gold := KitArt.c("gold", 4)
+	var pale := 0.5 if biome == "kernel" else 1.0   # M124.3: the kernel's bone walls burn white under a full halo
 	for side: String in view.room.sides():
 		var at := Vector2(RoomView.door_front(side))
-		var fl := float(door_flash.get(side, 0.0)) / FLASH_S
+		var fl := (float(door_flash.get(side, 0.0)) / FLASH_S) * pale
 		if view.door_shut(side):
 			_light(at, 26.0, 0.32 + fl * 0.3)
-			halos.append([at, 9, red, 0.8 + fl])
+			halos.append([at, 9, red, 0.8 * pale + fl])
 		elif view.room.cleared:
 			_light(at, 26.0, 0.28 + fl * 0.3)
-			halos.append([at, 8, mint, 0.8 + fl])
+			halos.append([at, 8, mint, 0.8 * pale + fl])
 		else:
 			_light(at, 16.0, 0.14 + fl * 0.3)
-			halos.append([at, 5, mint, 0.4 + fl])
+			halos.append([at, 5, mint, 0.4 * pale + fl])
 	for x: int in view.rack_xs():
 		_light(Vector2(x + 8, 30), 20.0, 0.1 + 0.1 * pw)
 	for q: Array in view.lamps():
