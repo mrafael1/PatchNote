@@ -8,8 +8,14 @@ extends RefCounted
 ## pulse along the nearest bus to its door; a clear sends power out to every door, then the room
 ## idles with slow pulses. RoomView draws it (the lit buses, the pulses, the halos) and feeds the
 ## floor shader the lights gathered here.
+## M124.1: THE BOARD (biome "") too: its buses carry gold power, its wall lamps and monitors light
+## the floor, and its boss's tell is a brownout: the room dims and the buses drain toward the boss
+## through the tell, then the release flashes (not under reduce_flashing) and the power comes back.
 ## Presentation only: it reads the room, the doors and the bodies on the floor and changes none of
 ## them. No RNG (the idle pulses take the buses in turn), no Tuning, no rules.
+
+## The stages lit so far: THE BOOT SECTOR, THE BOARD.
+const BIOMES: Array[String] = ["boot", ""]
 
 const WAKE_DELAY := 0.15   ## s after a fight room is shown before its power comes up
 const WAKE_S := 0.9        ## s the power takes to flood its buses
@@ -28,6 +34,9 @@ const IDLE_EVERY := 1.1
 const IDLE_AFTER := 1.6
 const MUZZLE_S := 0.07
 const FLASH_S := 0.25      ## a door lit by a pulse that reached it
+const BROWNOUT := 0.34     ## M124.1: how far a boss's full tell takes the ambient down
+const RELEASE_S := 0.15    ## M124.1: the flash as the tell lets go (none under reduce_flashing)
+const DRAIN_EVERY := 0.11  ## M124.1: s between the pulses running to the boss as it drains
 
 ## The buses: {"side", "px" (pixels of its first line, from the door inward), "chain" (its
 ## corners, Vector2)}.
@@ -44,6 +53,11 @@ var _was_cleared := false
 var _idle_left := 0.0
 var _idle_k := 0
 var _muzzles: Array = []   ## [[art px, s left]]
+var ramp: Array[Color] = []   ## the powered buses' [glow, body, core] (cyan in boot, gold on the board)
+var boss_k := 0.0          ## M124.1: 0..1 through the boss's tell under way (0: none)
+var _boss_at := Vector2.ZERO
+var _release := 0.0        ## s left of the release flash
+var _drain_left := 0.0
 
 ## What tick() gathered, for the shader and RoomView: lights as Vector4(x, y, radius, strength)
 ## in art px; trace segments as Vector4(ax, ay, bx, by) with seg_i their strengths; halos as
@@ -55,13 +69,18 @@ var halos: Array = []
 
 
 ## A room is shown: its buses (KitBoot.light_buses), asleep if it still has a fight.
-func show(r: StageRoom) -> void:
+func show(r: StageRoom, biome := "boot") -> void:
+	ramp = KitBoot.bus_ramp() if biome == "boot" else KitProps.bus_ramp()
+	boss_k = 0.0
+	_release = 0.0
 	buses.clear()
 	pulses.clear()
 	keys.clear()
 	door_flash.clear()
 	_muzzles.clear()
-	for b: Dictionary in KitBoot.light_buses(StageRoom.cols, StageRoom.rows, r.sides(), r.blocks, r.salt, r.kind):
+	var list := KitBoot.light_buses(StageRoom.cols, StageRoom.rows, r.sides(), r.blocks, r.salt, r.kind) if biome == "boot" \
+			else KitProps.light_buses(StageRoom.cols, StageRoom.rows, r.sides(), r.blocks, r.salt, r.kind)
+	for b: Dictionary in list:
 		var pts: Array = b["pts"]
 		var px: Array[Vector2i] = []
 		var chain: Array[Vector2] = []
@@ -90,14 +109,19 @@ func power() -> float:
 	return 1.0 - (1.0 - u) * (1.0 - u)
 
 
+## M124.1: 0..1: how far a boss's tell has drained the buses from the doors.
+func drain() -> float:
+	return boss_k
+
+
 ## The floor's light with nothing near (the shader's ambient).
 func ambient() -> float:
-	if not wake:
-		return AMB_CLEAR
-	var a := lerpf(AMB_ASLEEP, AMB_FIGHT, power())
-	if clear_t >= 0.0:
-		a += (AMB_CLEAR - AMB_FIGHT) * minf(1.0, clear_t / CLEAR_S)
-	return a
+	var a := AMB_CLEAR
+	if wake:
+		a = lerpf(AMB_ASLEEP, AMB_FIGHT, power())
+		if clear_t >= 0.0:
+			a += (AMB_CLEAR - AMB_FIGHT) * minf(1.0, clear_t / CLEAR_S)
+	return a - BROWNOUT * boss_k + 3.0 * _release
 
 
 ## A foe died at `at` (art px): a pulse runs from the nearest bus pixel to its door.
@@ -156,11 +180,37 @@ func tick(delta: float, view: RoomView) -> void:
 	for m: Array in _muzzles:
 		m[1] = float(m[1]) - delta
 	_muzzles = _muzzles.filter(func(m: Array) -> bool: return float(m[1]) > 0.0)
+	_boss_tick(delta, view)
 	keys.clear()
 	if view.key_wires_on:
 		for side: String in view.key_wires.keys():
 			keys.append(_corners(KitBoot.trace_points(side, StageRoom.cols, StageRoom.rows)))
 	_gather(view)
+
+
+## M124.1: the boss's tell (CardBoss.tell_progress) dims the room and drains the buses toward it,
+## pulses running inward from the drain's front; the release flashes once.
+func _boss_tick(delta: float, view: RoomView) -> void:
+	_release = maxf(0.0, _release - delta)
+	var was := boss_k
+	boss_k = 0.0
+	var tree := view.get_tree()
+	if tree == null:
+		return
+	for e in tree.get_nodes_in_group(&"enemy"):
+		if e.get(&"card_boss") == true and e.has_method(&"tell_progress") and e is Node2D:
+			boss_k = clampf(float(e.call(&"tell_progress")), 0.0, 1.0)
+			_boss_at = (e as Node2D).global_position / RoomView.PX + Vector2(0, -10)
+			break
+	if was > 0.6 and boss_k <= 0.0 and not SaveGame.reduce_flashing():
+		_release = RELEASE_S
+	if boss_k > 0.0:
+		_drain_left -= delta
+		if _drain_left <= 0.0:
+			_drain_left = DRAIN_EVERY
+			for i in buses.size():
+				var n: int = (buses[i]["px"] as Array).size()
+				pulses.append({"bus": i, "pos": float(n) * boss_k, "v": 300.0, "s": 0.9})
 
 
 ## A pixel path's corners (where its direction turns), as Vector2.
@@ -176,23 +226,29 @@ static func _corners(px: Array[Vector2i]) -> Array[Vector2]:
 	return out
 
 
-## The part of a chain from its start to `u` (0..1 of its length) as segments.
-func _chain_segs(chain: Array, u: float, strength: float) -> void:
+## The part of a chain from `u0` to `u1` (0..1 of its length) as segments.
+func _chain_segs(chain: Array, u0: float, u1: float, strength: float) -> void:
 	var total := 0.0
 	for k in range(1, chain.size()):
 		total += (chain[k] as Vector2).distance_to(chain[k - 1])
-	var left := total * u
+	var from := total * u0
+	var to := total * u1
+	var at := 0.0
 	for k in range(1, chain.size()):
-		if left <= 0.0 or segs.size() >= MAX_SEGS:
+		if segs.size() >= MAX_SEGS or at >= to:
 			return
 		var a: Vector2 = chain[k - 1]
 		var b: Vector2 = chain[k]
 		var l := a.distance_to(b)
-		if l > left:
-			b = a.lerp(b, left / l)
-		segs.append(Vector4(a.x, a.y, b.x, b.y))
+		var s0 := clampf((from - at) / l, 0.0, 1.0) if l > 0.0 else 0.0
+		var s1 := clampf((to - at) / l, 0.0, 1.0) if l > 0.0 else 0.0
+		at += l
+		if s1 <= s0:
+			continue
+		var p := a.lerp(b, s0)
+		var q := a.lerp(b, s1)
+		segs.append(Vector4(p.x, p.y, q.x, q.y))
 		seg_i.append(strength)
-		left -= l
 
 
 func _light(at: Vector2, radius: float, strength: float) -> void:
@@ -208,9 +264,9 @@ func _gather(view: RoomView) -> void:
 	var pw := power()
 	var px_w := RoomView.PX
 	for b: Dictionary in buses:
-		_chain_segs(b["chain"], pw, SEG_I)
+		_chain_segs(b["chain"], boss_k, pw, SEG_I)
 	for chain: Array in keys:
-		_chain_segs(chain, 1.0, SEG_I)
+		_chain_segs(chain, 0.0, 1.0, SEG_I)
 	var tree := view.get_tree()
 	if tree == null:
 		return
@@ -234,12 +290,20 @@ func _gather(view: RoomView) -> void:
 			halos.append([at, 5, mint, 0.4 + fl])
 	for x: int in view.rack_xs():
 		_light(Vector2(x + 8, 30), 20.0, 0.1 + 0.1 * pw)
+	for q: Array in view.lamps():
+		var at := Vector2(q[0], q[1])
+		_light(at + Vector2(0, 6), 22.0, (0.1 + 0.12 * pw) * (1.0 - boss_k))
+		halos.append([at, 5, q[2], 0.6 * (1.0 - boss_k)])
+	if boss_k > 0.0 or _release > 0.0:
+		var k := maxf(boss_k, _release / RELEASE_S)
+		_light(_boss_at, 40.0 + 40.0 * k, 0.2 + 0.5 * k)
+		halos.append([_boss_at, 26 + roundi(26.0 * k), KitArt.c("red", 4), 0.3 + 0.5 * k])   # past the boss's own body
 	for p: Dictionary in pulses:
 		var b: Dictionary = buses[int(p["bus"])]
 		var px: Array[Vector2i] = b["px"]
 		var at := Vector2(px[clampi(roundi(float(p["pos"])), 0, px.size() - 1)])
 		_light(at, 16.0, 0.3 * float(p["s"]))
-		halos.append([at, 6, KitArt.c("cyan", 4), float(p["s"])])
+		halos.append([at, 6, ramp[2], float(p["s"])])
 	for m: Array in _muzzles:
 		_light(m[0], 18.0, 0.35)
 		halos.append([m[0], 10, gold, 0.4 if SaveGame.reduce_flashing() else 1.0])

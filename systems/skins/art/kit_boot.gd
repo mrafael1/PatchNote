@@ -104,8 +104,8 @@ static func room(cols: int, rows: int, doors: Array, blocks: Array, salt := 0) -
 ## in the start room: its key traces take their place), the floor's POST line and its SAFE MODE
 ## corners, then the floor props by the room's wing. Returns the racks' x positions.
 static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, props: Array, salt: int, kind: String,
-		moody: bool, wing: String) -> Array[int]:
-	var racks := KitProps.dress(g, cols, rows, doors, blocks, [], salt, kind, moody, kind != "start")
+		moody: bool, wing: String, lights: Array = []) -> Array[int]:
+	var racks := KitProps.dress(g, cols, rows, doors, blocks, [], salt, kind, moody, kind != "start", lights)
 	var txt := KitArt.c("bios", 4)
 	var w := cols * T
 	var y1 := (rows - 1) * T

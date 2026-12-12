@@ -370,6 +370,7 @@ the milestone's Numbers.
 | M122 | **Title: the computer on a desk, PLAY pushes into the screen** | owner 2026-12-11 ("implement" mockup v31 `.check/mockups/v31/title.html`; then "diegetic PLAY": lock, fade the logo and rows, the glass glows, zoom into the screen, no hard cut): the start screen fills the frame; PLAY, SETTINGS, FEEDBACK, QUIT; OPEN LOG FOLDER in the feedback panel; QUIT powers the screen off (built: 2.27) | new test_m122 (7); test_m86, test_m87, test_m114 title list |
 | M122.1 | **Title: the night desk (mockup v33)** | owner 2026-12-11 ("upgrade current one to this", `.check/mockups/v33/title.html`): a dark room lit by the screen alone, a lower camera and a deep desk top, parallax, things to click, the desk keyboard's keys going down, PLAY's camera into the screen over 1.5 s, QUIT darkens the room (built: 2.28) | test_m122 (10) |
 | M124 | **Living light: THE BOOT SECTOR lights itself** | owner 2026-12-12 ("Living light" mockup, `.check/light_pass/mockup.html`: "your view seems really good", enemy shots stay red, keep the cyan traces): the floor one step down and lit in flat steps by its own buses, key traces, racks, doors, the player, shots and bits; a fight room wakes, kills pulse to the doors, a clear powers the doors; halos; a kill's camera kick (built: 2.30) | new test_m124 (5); captures `.check/m124` |
+| M124.1 | **Living light: THE BOARD, and the boss brownout** | owner 2026-12-12 ("start next stage"): stage 2's buses carry gold power, its wall lamps and monitors light the floor, VIRUS.EXE's tells dim the room and drain the buses toward it, the release flashes (built: 2.31) | test_m124 (7); captures `.check/m125` |
 | M123 | **The hub: SYSOP's desktop between the title and the run (mockup v34b)** | owner 2026-12-11 ("there will be a hub before entering a run now", `.check/mockups/v34/hub.html`): PLAY's zoom lands on a desktop; folders TUTORIAL / UPGRADES / DEBUG ROOM / RUN, tray SETTINGS / SHUT DOWN; the robot walks to the chosen one and goes in; RUN deploys (bars), DEBUG ROOM a safe window room (built: 2.29) | test_m123 (9) |
 
 ### 2.1 As built (M100): the big cleanup
@@ -838,8 +839,22 @@ Owner 2026-12-12: a light pass that is not a classic dungeon crawler's ("stages 
 
 **Review.** One build pass; captures `.check/m124` (`tools/card_boot_sector_shots.gd`) checked against `.check/m115` and the mockup.
 
+### 2.31 As built (M124.1): living light, THE BOARD
+
+Owner 2026-12-12 ("start next stage"). Stage 2, THE BOARD (biome ""), the run's second stage (the mockup's table skipped it: it is the motherboard, so its light is the board's power).
+- `RoomLight.BIOMES` is ["boot", ""]; `show(room, biome)` takes the stage's buses (`KitProps.light_buses`: every door's, the start room's too) and colours (`KitProps.bus_ramp`: gold; THE BOOT SECTOR keeps cyan). The floor shader's lift is the board's floor[4].
+- The wall lamps and the monitors are light sources: `KitProps.dress` (and `KitBoot.dress`) record each one drawn into a `lights` list ([x, y, colour]); RoomView keeps it with the baked room (`lamps()`); each lights the floor under it (radius 22) and wears a small halo in its own colour (gold lamps, red in the boss room, magenta by the elite, mint monitors, red warning screens). THE BOOT SECTOR's lamps light up the same way.
+- The boss brownout (the mockup's "Brownout"): while a boss telegraphs (`tell_progress`, VIRUS.EXE), the ambient drops by up to 0.34, the buses drain from the doors toward it, pulses run inward from the drain's front every 0.11 s, the lamps fade, and the boss glows red (a halo past its own body, radius 26-52). When the tell lets go the room flashes for 0.15 s (not under reduce_flashing) and the power floods back.
+- `tools/card_stage_shots.gd` takes `--stage=N` (default 1, THE BOARD): since the KEY STAGE it booted stage 0's start room and crashed on the boss section.
+
+**Deviations.** The tutorial's map wears THE BOARD's biome, so it is lit too. The brownout reads every boss with `tell_progress` and `card_boss`; only VIRUS.EXE is in a lit stage now.
+
+**Numbers.** Card hash unchanged (`ref_m115`). test_m124 7/7 (+2: the lamps and monitors are recorded; a boss tell dims and drains, its release flashes, no flash under reduce_flashing; the stage test now checks THE BOARD lit gold and THE HEAP unlit).
+
+**Review.** One build pass; captures `.check/m125` (the elite fight, the boss door room, the fountain, VIRUS.EXE's tells and death, the reward) checked against `.check/m125_before`. The boss's first halo (radius 8-30) hid behind its body: raised to 26-52.
+
 ## 3. Still open (each with a proposed default)
-- **M124 (2.30):** the light is stage 1 only; my default for the next stages: each gets its own source as the mockup's table says (Heap cells, Kernel rails, Raster scanlines, Network packets, Source text), one stage per pass, with the boss brownout from stage 2. Right?
+- **M124 / M124.1 (2.30, 2.31):** stages 1 and 2 are lit; my default for the rest: one stage per pass with its own source (Heap memory cells, Kernel power rails, Raster scanlines, Network packets, Source text), each boss's tell a brownout. Is the brownout too dark for a fight?
 - **M123 (2.29):** v34b's four questions had no answer; my defaults: the robot walks on the desktop too (faster than the mockup), only the debug room is played; RUN is one drive with 7 sector pips (not 7 folders); the bug counts are mood (RUN 5, TUTORIAL 1), not real; mouse and keys both. Right?
 - **M122.1 (2.28):** v33's five questions had no answer; my defaults: night (no room light); the lower camera and deep desk top; scanlines on (faint, the screen only); parallax 3 px wall / 2 px desk things; PLAY a smooth zoom (1.5 s). Right?
 - **M122 (2.27):** my defaults: no screen glitches or viruses climbing in (v31's motion list: LED, steam, bugs); QUIT plays the 0.5 s power-off on Enter or a click (skippable), Esc does nothing on the title; PLAY's push then a 0.35 s fade onto the first room (the tutorial on a new save loads after the push, a cut); TUTORIAL cannot be replayed from the title (a SETTINGS row later?); the LED blinks (dark 0.5 s every 2 s). Right?

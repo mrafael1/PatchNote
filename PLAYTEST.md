@@ -1,12 +1,13 @@
-# Next playtest: M124, living light (PLAN 2.30)
+# Next playtest: M124 and M124.1, living light (PLAN 2.30, 2.31)
 
-- **Stage 1 lights itself.** The floor is a step darker and is lit by the room's own machine: the cyan buses from each door, the key traces, the server racks, the door locks, you, your shots and the bits.
+- **Stages 1 and 2 light themselves.** The floor is a step darker and is lit by the room's own machine: the buses from each door (cyan in stage 1, gold in stage 2), the key traces, the server racks, the wall lamps and monitors, the door locks, you, your shots and the bits.
 - **A fight room wakes.** When you walk into a room with enemies it starts dim, then power runs along the buses from the doors inward.
 - **Kills and clears move the light.** Each kill sends a pulse along the nearest bus to its door. Clearing the room sends power out to every door, the room settles a little brighter, and slow pulses keep it alive.
-- **Glow.** Shots (yours gold, theirs red), doors, pulses and bits wear a soft ringed glow.
+- **Boss brownout.** When VIRUS.EXE winds up an attack, it pulls the power: the room dims, the buses drain toward it and it glows red. When it attacks, a short flash (none with reduce flashing) and the light comes back.
+- **Glow.** Shots (yours gold, theirs red), doors, pulses, lamps and bits wear a soft ringed glow.
 - **A kill kicks the camera** a tiny bit (the screen shake setting scales it).
 
-One-liner (PLAN 3, M124): Dark enough, or too dark? Should the next stages get their own light this way?
+One-liner (PLAN 3, M124): Dark enough, or too dark? Is the boss brownout too dark to fight in?
 
 # Earlier: M123, the hub (PLAN 2.29)
 

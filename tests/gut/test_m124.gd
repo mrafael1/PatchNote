@@ -75,7 +75,11 @@ func test_only_the_boot_stage_lights_its_floor() -> void:
 	assert_true(fl.show_behind_parent, "under the doors, traces and plates")
 	game.free()
 	await _boot(1)
-	assert_null(game.room_view.light, "stage 2 is not lit yet")
+	assert_not_null(game.room_view.light, "M124.1: THE BOARD is lit too")
+	assert_eq(game.room_view.light.ramp, KitProps.bus_ramp(), "its buses carry gold power")
+	game.free()
+	await _boot(2)
+	assert_null(game.room_view.light, "THE HEAP is not lit yet")
 	assert_null((game.room_view.get_node("Floor") as Node2D).material, "its floor is drawn as baked")
 
 
@@ -147,3 +151,52 @@ func test_shots_doors_and_bits_light_the_floor_and_wear_halos() -> void:
 	assert_gte(golds, 2, "both wear a gold halo")
 	var tex := RoomView.halo(6, gold)
 	assert_gt(tex.at(6, 6).a, tex.at(6, 1).a, "a halo's rings step up to its middle")
+
+
+## M124.1: a stand-in for CardBoss: what RoomLight reads of it.
+class FakeBoss extends Node2D:
+	var card_boss := true
+	var k := 0.0
+
+	func tell_progress() -> float:
+		return k
+
+
+func test_m124_1_the_boards_lamps_and_monitors_are_recorded() -> void:
+	var cols := StageRoom.BASE_COLS
+	var rows := StageRoom.BASE_ROWS
+	var found := 0
+	for salt in [3, 77, 4021, 9]:
+		var lamps: Array = []
+		KitProps.dress(KitBuf.new(cols * 16, rows * 16), cols, rows, ["w", "e"], [], [], salt, "normal", true, true, lamps)
+		found += lamps.size()
+		for q: Array in lamps:
+			assert_true(q[2] is Color, "each with its colour")
+	assert_gt(found, 4, "the side lamps at least (two a side, off the doors)")
+
+
+func test_m124_1_a_boss_tell_is_a_brownout_and_its_release_flashes() -> void:
+	await _boot(1)
+	var light: RoomLight = game.room_view.light
+	var room := game.room()
+	room.cleared = true
+	light.show(room, "")
+	var calm := light.ambient()
+	var boss := FakeBoss.new()
+	boss.add_to_group(&"enemy")
+	add_child(boss)   # a stand-in, gone before the game's next frame reads its enemies
+	boss.k = 0.8
+	light.tick(0.016, game.room_view)
+	assert_almost_eq(light.drain(), 0.8, 0.001, "the buses drain toward the boss")
+	assert_almost_eq(light.ambient(), calm - RoomLight.BROWNOUT * 0.8, 0.001, "the room dims")
+	assert_gt(light.pulses.size(), 0, "power runs to the boss")
+	boss.k = 0.0
+	light.tick(0.016, game.room_view)
+	assert_gt(light.ambient(), calm, "the release flashes")
+	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = true
+	boss.k = 0.9
+	light.tick(0.3, game.room_view)
+	boss.k = 0.0
+	light.tick(0.016, game.room_view)
+	assert_almost_eq(light.ambient(), calm, 0.001, "no flash under reduce_flashing")
+	boss.free()

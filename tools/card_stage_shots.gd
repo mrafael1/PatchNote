@@ -1,7 +1,10 @@
 extends SceneTree
 ## M71c: windowed captures of the stage's ends (PLAN 0.16), for the builder to look at.
 ##
-##   godot --path . -s tools/card_stage_shots.gd -- [out_dir] [--seed=N] [--size=WxH] [--only=name,name]
+##   godot --path . -s tools/card_stage_shots.gd -- [out_dir] [--seed=N] [--size=WxH] [--only=name,name] [--stage=N]
+##
+## M124.1: `--stage` (default 1, THE BOARD) boots that stage; the run starts at the KEY STAGE now, so
+## without it the tool landed in stage 0's start room.
 ##
 ## Never opens the save (the run scene does not). The elite mid-fight, the key card on the
 ## floor and in the HUD slot, the fountain before and after, the locked boss door, the boss in
@@ -11,6 +14,7 @@ extends SceneTree
 const HARD_QUIT := 240.0
 var _dir := "res://.check/m71c"
 var _seed := 7
+var _stage := 1
 var _only: Array = []
 var _game: Node   # a CardGame (untyped: a tool script compiles before the autoloads exist)
 
@@ -48,6 +52,7 @@ func _boot(room: String, modules: Array = []) -> void:
 	var script: GDScript = load("res://card/card_game.gd")
 	script.next_seed = _seed
 	script.next_room = room
+	script.next_stage_no = _stage
 	_game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
 	root.add_child(_game)
 	current_scene = _game
@@ -93,6 +98,8 @@ func _run() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--seed="):
 			_seed = int(a.trim_prefix("--seed="))
+		elif a.begins_with("--stage="):
+			_stage = int(a.trim_prefix("--stage="))
 		elif a.begins_with("--only="):
 			_only = Array(a.trim_prefix("--only=").split(","))
 		elif not a.begins_with("--"):

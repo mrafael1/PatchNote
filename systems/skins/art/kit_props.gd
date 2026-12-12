@@ -112,6 +112,22 @@ static func bus_path(side: String, cols: int, rows: int, blocks: Array, salt: in
 	return pts
 
 
+## M124.1: the door buses RoomLight lights in a room of THE BOARD, each {"side", "pts"} (every door
+## has one: dress draws them in every room).
+static func light_buses(cols: int, rows: int, doors: Array, blocks: Array, salt: int, kind: String) -> Array:
+	var out: Array = []
+	var special := kind == "elite" or kind == "fountain" or kind == "boss"
+	for side: String in doors:
+		out.append({"side": side, "pts": bus_path(side, cols, rows, blocks, salt, special)})
+	return out
+
+
+## M124.1: THE BOARD's powered bus: [glow, body, core] in gold (the board's power).
+static func bus_ramp() -> Array[Color]:
+	var r := KitArt.ramp("gold")
+	return [KitArt.alpha(r[1], 0.55), r[3], r[4]]
+
+
 ## n traces side by side.
 static func bus(g: KitBuf, list: Array, n := 2) -> void:
 	for k in n:
@@ -326,8 +342,10 @@ static func _hits(r: Rect2i, blocks: Array, grow := 3) -> bool:
 ## what is only looked at. Returns the racks' x positions (their LEDs blink).
 ## M75b: `moody` false: the special floor's tint is on `g` already (KitStage.mood_rows).
 ## M115: `buses` false: no traces from the doors (the BOOT SECTOR's start room draws its key traces).
+## M124.1: `lights` (when given) gets each lamp and monitor drawn: [x, y, colour] at its glow, art px
+## (RoomLight lights the floor from them).
 static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, props: Array, salt: int, kind := "normal", moody := true,
-		buses := true) -> Array[int]:
+		buses := true, lights: Array = []) -> Array[int]:
 	var w := cols * T
 	var hgt := rows * T
 	var racks: Array[int] = []
@@ -386,9 +404,12 @@ static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, 
 				racks.append(x)
 				racked = true
 			elif roll < 7:
-				monitor(g, x + 2, 13, "warn" if roll == 6 or kind == "elite" or kind == "boss" else "ok")
+				var warn := roll == 6 or kind == "elite" or kind == "boss"
+				monitor(g, x + 2, 13, "warn" if warn else "ok")
+				lights.append([x + 10, 19, KitArt.c("red" if warn else "mint", 3)])
 			elif roll < 9:
 				lamp(g, x + 8, 15, lamp_col)
+				lights.append([x + 8, 18, lamp_col])
 			elif roll == 9:
 				vent(g, x + 3, 15)
 	# One cable drops from the first rack onto the floor, when the way is clear.
@@ -409,6 +430,7 @@ static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, 
 			if side in doors and absi(y - KitArt.door_row(rows) * T - 12) < 40:
 				continue
 			side_lamp(g, side, cols, y, lamp_col)
+			lights.append([13 if side == "w" else (cols - 1) * T + 2, y + 4, lamp_col])
 	var top := (KitArt.door_row(rows) + 3) * T
 	conduit(g, w - 7, top, top + 80)
 	for q: Array in props:

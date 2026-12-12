@@ -39,6 +39,7 @@ var signs_at := -100000      ## M71b.2: msec the signs came on (they pop in one 
 var path_deals := Callable()
 var _tex: Texture2D
 var _racks: Array[int] = []
+var _lamps: Array = []   ## M124.1: the shown room's lamps and monitors, [x, y, colour] (art px)
 var _baked := {}      ## room index -> [Texture2D, racks]
 var _walls: Node2D
 var _tick := -1
@@ -95,6 +96,7 @@ func show_room(p_room: StageRoom) -> void:
 	bake(room)
 	_tex = _baked[room.index][0]
 	_racks = _baked[room.index][1]
+	_lamps = _baked[room.index][2]
 	_build_walls()
 	_light_room()
 	queue_redraw()
@@ -104,7 +106,7 @@ func show_room(p_room: StageRoom) -> void:
 ## off elsewhere (the floor drawn as baked).
 func _light_room() -> void:
 	_floor.queue_redraw()   # the Floor child draws the room's baked art: a new room, a new picture
-	if biome != "boot":
+	if not biome in RoomLight.BIOMES:
 		light = null
 		_lit_tex = null
 		_floor.material = null
@@ -116,10 +118,10 @@ func _light_room() -> void:
 	if _floor_mat == null:
 		_floor_mat = ShaderMaterial.new()
 		_floor_mat.shader = LIGHT_SHADER
-		var lift := KitArt.c("bios", 4)
-		_floor_mat.set_shader_parameter("lift", Vector3(lift.r, lift.g, lift.b))
+	var lift := KitArt.c("bios" if biome == "boot" else "floor", 4)
+	_floor_mat.set_shader_parameter("lift", Vector3(lift.r, lift.g, lift.b))
 	_floor.material = _floor_mat
-	light.show(room)
+	light.show(room, biome)
 	var size := _tex.get_size()
 	_floor_mat.set_shader_parameter("art_size", size)
 	var fr := StageRoom.floor_rect()
@@ -127,7 +129,7 @@ func _light_room() -> void:
 	_floor_mat.set_shader_parameter("seg_r", RoomLight.SEG_R)
 	_lit_tex = null
 	if not light.buses.is_empty():
-		var c := KitBoot.bus_ramp()
+		var c := light.ramp
 		var g := KitBuf.new(int(size.x), int(size.y))
 		for b: Dictionary in light.buses:
 			for k in 2:
@@ -168,6 +170,11 @@ func light_shot(at: Vector2) -> void:
 ## M124: the shown room's racks (art px, their left edge on the north wall).
 func rack_xs() -> Array[int]:
 	return _racks
+
+
+## M124.1: the shown room's lamps and monitors, [x, y, colour] (art px).
+func lamps() -> Array:
+	return _lamps
 
 
 ## M110a: the shown room's baked art (V-SYNC TEAR draws torn rows of it).
@@ -243,11 +250,12 @@ func _step(job: Array) -> bool:
 	else:
 		var buf: KitBuf = job[2]
 		var racks: Array[int] = []
+		var lamps: Array = []   # M124.1: the lamps and monitors the room's light comes from
 		if biome == "boot":
-			racks = KitBoot.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0, r.wing)   # M115
+			racks = KitBoot.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0, r.wing, lamps)   # M115
 		else:
-			racks = KitProps.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0) if biome == "" 					else KitHeap.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0, biome, r.depth)
-		_baked[r.index] = [buf.texture(), racks]
+			racks = KitProps.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0, true, lamps) if biome == "" 					else KitHeap.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0, biome, r.depth)
+		_baked[r.index] = [buf.texture(), racks, lamps]
 		return true
 	job[1] = step + 1
 	return false
@@ -584,19 +592,21 @@ func _draw_floor() -> void:
 ## M124: the powered part of the buses (from each door inward, RoomLight.power), then the pulses
 ## running on them (a bright head, a tail of the body colour, on both lines).
 func _draw_buses() -> void:
-	var c := KitBoot.bus_ramp()
+	var c := light.ramp
 	var pw := light.power()
-	if _lit_tex != null and pw >= 1.0:
+	var dr := light.drain()   # M124.1: a boss's tell drains the buses from the doors toward it
+	if _lit_tex != null and pw >= 1.0 and dr <= 0.0:
 		draw_texture_rect(_lit_tex, Rect2(Vector2.ZERO, _lit_tex.get_size() * PX), false)
-	elif pw > 0.0:
+	elif pw > dr:
 		for b: Dictionary in light.buses:
 			var px: Array[Vector2i] = b["px"]
+			var n0 := roundi(px.size() * dr)
 			var n := roundi(px.size() * pw)
 			for k in 2:
 				var o := Vector2(k * 3, k * 3)
-				for i in n:
+				for i in range(n0, n):
 					draw_rect(Rect2((Vector2(px[i]) + o - Vector2.ONE) * PX, Vector2(3, 3) * PX), c[0])
-				for i in n:
+				for i in range(n0, n):
 					draw_rect(Rect2((Vector2(px[i]) + o) * PX, Vector2(PX, PX)), c[1])
 	for p: Dictionary in light.pulses:
 		var px: Array[Vector2i] = light.buses[int(p["bus"])]["px"]
