@@ -86,6 +86,48 @@ static func trace(g: KitBuf, list: Array, col: Variant = null) -> void:
 		g.rect(q[0] - 1, q[1] - 1, 3, 3, c).put(q[0], q[1], KitArt.c("floor", 0))
 
 
+## The bus from door `side` onto the floor ([[x, y], ...], art px, its first point at the door): a
+## run in from the door, a 45 degree jog, a run on; a short stub when that would cross an interior
+## block, or in a special room (its own floor takes the middle). M124: RoomLight lights the same path.
+static func bus_path(side: String, cols: int, rows: int, blocks: Array, salt: int, special: bool) -> Array:
+	var fr := KitArt.door_front(side, cols, rows)
+	var f: Vector2i = fr[0]
+	var d: Vector2i = fr[1]
+	var n := Vector2i(-d.y, d.x)   # along the wall
+	var jog := 10 + KitArt.hash3(salt, KitArt.SIDES.find(side), 41) % 12
+	var sgn := 1 if KitArt.hash3(salt, KitArt.SIDES.find(side), 42) % 2 else -1
+	var run := 34 + KitArt.hash3(salt, KitArt.SIDES.find(side), 43) % 40
+	var a := f + d * 6 - n * 4
+	var b1 := a + d * run
+	var c1 := b1 + d * jog + n * (jog * sgn)
+	var e1 := c1 + d * (30 + jog)
+	var pts: Array = [[a.x, a.y], [b1.x, b1.y], [c1.x, c1.y], [e1.x, e1.y]]
+	var clear := true
+	for p in _poly(pts):
+		if _hits(Rect2i(p.x - 2, p.y - 2, 8, 8), blocks, 2):
+			clear = false
+			break
+	if not clear or special:
+		pts = [[a.x, a.y], [(a + d * 20).x, (a + d * 20).y]]
+	return pts
+
+
+## M124.1: the door buses RoomLight lights in a room of THE BOARD, each {"side", "pts"} (every door
+## has one: dress draws them in every room).
+static func light_buses(cols: int, rows: int, doors: Array, blocks: Array, salt: int, kind: String) -> Array:
+	var out: Array = []
+	var special := kind == "elite" or kind == "fountain" or kind == "boss"
+	for side: String in doors:
+		out.append({"side": side, "pts": bus_path(side, cols, rows, blocks, salt, special)})
+	return out
+
+
+## M124.1: THE BOARD's powered bus: [glow, body, core] in gold (the board's power).
+static func bus_ramp() -> Array[Color]:
+	var r := KitArt.ramp("gold")
+	return [KitArt.alpha(r[1], 0.55), r[3], r[4]]
+
+
 ## n traces side by side.
 static func bus(g: KitBuf, list: Array, n := 2) -> void:
 	for k in n:
@@ -300,8 +342,10 @@ static func _hits(r: Rect2i, blocks: Array, grow := 3) -> bool:
 ## what is only looked at. Returns the racks' x positions (their LEDs blink).
 ## M75b: `moody` false: the special floor's tint is on `g` already (KitStage.mood_rows).
 ## M115: `buses` false: no traces from the doors (the BOOT SECTOR's start room draws its key traces).
+## M124.1: `lights` (when given) gets each lamp and monitor drawn: [x, y, colour] at its glow, art px
+## (RoomLight lights the floor from them).
 static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, props: Array, salt: int, kind := "normal", moody := true,
-		buses := true) -> Array[int]:
+		buses := true, lights: Array = []) -> Array[int]:
 	var w := cols * T
 	var hgt := rows * T
 	var racks: Array[int] = []
@@ -318,27 +362,8 @@ static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, 
 	elif not _hits(zr, blocks, 6):
 		zone(g, zr.position.x, zr.position.y, zr.size.x, zr.size.y, 3 + salt % 5)
 	for side: String in doors:
-		var fr := KitArt.door_front(side, cols, rows)
-		var f: Vector2i = fr[0]
-		var d: Vector2i = fr[1]
-		var n := Vector2i(-d.y, d.x)   # along the wall
-		var jog := 10 + KitArt.hash3(salt, KitArt.SIDES.find(side), 41) % 12
-		var sgn := 1 if KitArt.hash3(salt, KitArt.SIDES.find(side), 42) % 2 else -1
-		var run := 34 + KitArt.hash3(salt, KitArt.SIDES.find(side), 43) % 40
-		var a := f + d * 6 - n * 4
-		var b1 := a + d * run
-		var c1 := b1 + d * jog + n * (jog * sgn)
-		var e1 := c1 + d * (30 + jog)
-		var pts: Array = [[a.x, a.y], [b1.x, b1.y], [c1.x, c1.y], [e1.x, e1.y]]
-		var clear := true
-		for p in _poly(pts):
-			if _hits(Rect2i(p.x - 2, p.y - 2, 8, 8), blocks, 2):
-				clear = false
-				break
-		if not clear or special:
-			pts = [[a.x, a.y], [(a + d * 20).x, (a + d * 20).y]]
 		if buses:
-			bus(g, pts, 2)
+			bus(g, bus_path(side, cols, rows, blocks, salt, special), 2)
 		threshold(g, side, cols, rows)
 	for i in 3:
 		var hx := 3 * T + KitArt.hash3(salt, i, 44) % (w - 7 * T)
@@ -379,9 +404,12 @@ static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, 
 				racks.append(x)
 				racked = true
 			elif roll < 7:
-				monitor(g, x + 2, 13, "warn" if roll == 6 or kind == "elite" or kind == "boss" else "ok")
+				var warn := roll == 6 or kind == "elite" or kind == "boss"
+				monitor(g, x + 2, 13, "warn" if warn else "ok")
+				lights.append([x + 10, 19, KitArt.c("red" if warn else "mint", 3)])
 			elif roll < 9:
 				lamp(g, x + 8, 15, lamp_col)
+				lights.append([x + 8, 18, lamp_col])
 			elif roll == 9:
 				vent(g, x + 3, 15)
 	# One cable drops from the first rack onto the floor, when the way is clear.
@@ -402,6 +430,7 @@ static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, 
 			if side in doors and absi(y - KitArt.door_row(rows) * T - 12) < 40:
 				continue
 			side_lamp(g, side, cols, y, lamp_col)
+			lights.append([13 if side == "w" else (cols - 1) * T + 2, y + 4, lamp_col])
 	var top := (KitArt.door_row(rows) + 3) * T
 	conduit(g, w - 7, top, top + 80)
 	for q: Array in props:

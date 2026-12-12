@@ -1,4 +1,21 @@
-# Next playtest: M123, the hub (PLAN 2.29)
+# Next playtest: M124 to M124.6, living light (PLAN 2.30-2.36)
+
+- **Every stage lights itself.** The floor is a step darker and is lit by the room's own machine: the buses from each door (cyan in stage 1, gold in stage 2), the key traces, the server racks, the wall lamps and monitors, the door locks, you, your shots and the bits.
+- **A fight room wakes.** When you walk into a room with enemies it starts dim, then power runs along the buses from the doors inward.
+- **Kills and clears move the light.** Each kill sends a pulse along the nearest bus to its door. Clearing the room sends power out to every door, the room settles a little brighter, and slow pulses keep it alive.
+- **THE HEAP's memory blinks.** Its floor blocks light up and go dark as memory is allocated and freed; a kill frees the block under it (a flash, then dark); clearing the room defrags it, a sweep of light from the middle out.
+- **THE KERNEL's rings carry power.** In a fight a ripple runs out from the middle ring to the outer one; a kill flashes the ring it fell on; a cleared room keeps all three lit.
+- **RASTER refreshes.** A scanline beam sweeps the floor; the stuck RGB pixels flare as it passes and fade; the hot patches glow; a kill redraws its row in a flash line; VSYNC's tells freeze the beam.
+- **NETWORK carries traffic.** Packets of light run along the cable trays; a kill bursts some out; DDOS's tells flood every packet toward it.
+- **SOURCE runs its code.** A line of code lights as it runs, a short trace behind it, looping now and then; the line you stand on is faintly highlighted; a kill sets a red breakpoint on its line; clearing the room compiles it in a sweep of light.
+- **Boss brownout.** When a boss (VIRUS.EXE, DEFRAG.EXE, ROOT, VSYNC.SYS, DDOS.EXE, THE COMPILER) winds up an attack, it pulls the power: the room dims, the buses drain toward it and it glows red. When it attacks, a short flash (none with reduce flashing) and the light comes back.
+- **Enemy shots read redder:** a thicker (2 px) red edge round a small white middle.
+- **Glow.** Shots (yours gold, theirs red), doors, pulses, lamps and bits wear a soft ringed glow.
+- **A kill kicks the camera** a tiny bit (the screen shake setting scales it).
+
+One-liner (PLAN 3, M124): Dark enough, or too dark? Is the boss brownout too dark to fight in?
+
+# Earlier: M123, the hub (PLAN 2.29)
 
 - **A hub before the run.** PLAY now goes into the monitor: the desktop appears on the screen as the camera goes in, and you land on it. Folders: TUTORIAL, UPGRADES, DEBUG ROOM on the left, RUN (the infected drive) in the middle. SETTINGS and SHUT DOWN are the two buttons at the bottom right.
 - **Choosing.** Arrows (or WASD) or the mouse. Your robot walks to the folder you pick and SYSOP says what it is on the console line. Enter, Space or a click sends the robot in.

@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M123"
+const BUILD := "M124.7"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -212,6 +212,9 @@ var blade_shakes := 0                  ## M108.4: camera shakes of a slash that 
 var _blade_shake_at := -100000         ## msec: the last one began
 var _blade_shake_dir := Vector2.ZERO
 var _blade_shake_px := 0.0
+var _kill_shake_at := -100000          ## M124: msec the last kill's small camera kick began
+const KILL_SHAKE_MS := 120             ## M124: a kill's kick lasts this long...
+const KILL_SHAKE_PX := 1.0             ## ...from this many art px (times the shake setting)
 var blade_stops := 0                   ## M108: blade hit-stops started (tests)
 ## M92.3 (owner 2026-12-07): the combos and snaps on the card that the banner has shown. One that
 ## is lost (a module out, a pair pulled apart) leaves this set, so regaining it shows it again.
@@ -1315,7 +1318,7 @@ func _process(delta: float) -> void:
 	_tick_hurt_stop()
 	_tick_blade_stop()
 	camera.offset = (Vector2(0, WORLD_PX) if Time.get_ticks_msec() < _kick_until else Vector2.ZERO) \
-			+ (hurt_fx.shake(Time.get_ticks_msec()) + blade_shake(Time.get_ticks_msec())) * WORLD_PX
+			+ (hurt_fx.shake(Time.get_ticks_msec()) + blade_shake(Time.get_ticks_msec()) + kill_shake(Time.get_ticks_msec())) * WORLD_PX
 
 
 ## M93: the pointer is on the left HUD (the tower: the weapon bay and the module rack), art px.
@@ -1364,6 +1367,16 @@ func blade_shake_start(dir: Vector2, px: float) -> void:
 	_blade_shake_at = Time.get_ticks_msec()
 	_blade_shake_dir = dir.normalized()
 	_blade_shake_px = px
+
+
+## M124 (the "Living light" pass: motion before detail): a kill kicks the camera a little, damped,
+## on a fixed pattern (no RNG). Times the shake setting (which reduce_flashing caps).
+func kill_shake(now: int) -> Vector2:
+	var a := now - _kill_shake_at
+	if a < 0 or a >= KILL_SHAKE_MS:
+		return Vector2.ZERO
+	var amp := KILL_SHAKE_PX * (1.0 - float(a) / KILL_SHAKE_MS) * Settings.shake_mult()
+	return (Vector2(1, -0.5) * amp * (1.0 if (a / 30) % 2 == 0 else -1.0)).round()
 
 
 func blade_shake(now: int) -> Vector2:
@@ -3298,6 +3311,8 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 	if enemy.get(&"card_boss") == true:
 		_boss_down(enemy as Node2D)
 		return
+	room_view.light_kill(at)   # M124: its pulse runs along the nearest bus to its door
+	_kill_shake_at = Time.get_ticks_msec()
 	KitFx.play(world, "fx_poof", at, 10.0)
 	if enemy.get(&"card_elite") == true:
 		# The elite: more bits in a ring, and the boss key card where it fell. No stream.
@@ -5043,6 +5058,7 @@ func _on_shot(projectile: Node) -> void:
 	if not (projectile is Node2D) or StringName(projectile.get(&"faction")) != &"player":
 		return
 	var p := projectile as Node2D
+	room_view.light_shot(p.global_position)   # M124: a muzzle light in THE BOOT SECTOR
 	# M74: the bullet mods of the gun that fired it (the Booster's cards) shape the shot.
 	var fired_by: Variant = p.get(&"weapon_id")
 	var gun: Weapon = null

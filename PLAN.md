@@ -36,6 +36,11 @@ below it. The armory (swap, upgrade, test range), the bank, the shop and the ter
 - **No tooltips:** each module state is its own widget look; upgrades scale, they do not change kind.
 - **Colour is the boost:** a seam's colour says what it gives; secret combos stay named pairs.
 - **Every tween and flash respects `reduce_flashing`.**
+- **Light is current** (owner 2026-12-12, "Living light" mockup; not a torch-lit dungeon): a stage
+  lights itself. Every light has a source in the machine (traces, LEDs, locks, racks, pulses,
+  shots); light means something (red lock, mint open, gold yours, red theirs); light moves (a kill
+  sends a pulse, a clear sends power to the doors). The floor is lit in flat steps; bodies are
+  never darkened. Presentation only: the card hash never moves for light.
 - **Bots measure pacing, not fun**; never retune difficulty from bot numbers alone.
 - **Owner decisions in auto memory can be newer than this file**: follow them and copy them here in
   the same milestone.
@@ -364,6 +369,14 @@ the milestone's Numbers.
 | M114 | **Settings and key labels: the SETTINGS board, the pause menu, the player's keys** | owner 2026-12-11 ("let's build m114", mockup v29 `.check/mockups/v29/settings.html`): the circuit-board SETTINGS screen (SOUND, DISPLAY, COMFORT) from the start screen (in DIFFICULTY's place) and from a new pause menu (RESUME, SETTINGS, CONTROLS, QUIT TO TITLE), its keys kept in the save; every key cap and prompt reads the player's layout (built: 2.25) | new test_m114 (11); test_m86, test_m87 title lists; captures `.check/m114` (`tools/card_settings_shots.gd`) |
 | M122 | **Title: the computer on a desk, PLAY pushes into the screen** | owner 2026-12-11 ("implement" mockup v31 `.check/mockups/v31/title.html`; then "diegetic PLAY": lock, fade the logo and rows, the glass glows, zoom into the screen, no hard cut): the start screen fills the frame; PLAY, SETTINGS, FEEDBACK, QUIT; OPEN LOG FOLDER in the feedback panel; QUIT powers the screen off (built: 2.27) | new test_m122 (7); test_m86, test_m87, test_m114 title list |
 | M122.1 | **Title: the night desk (mockup v33)** | owner 2026-12-11 ("upgrade current one to this", `.check/mockups/v33/title.html`): a dark room lit by the screen alone, a lower camera and a deep desk top, parallax, things to click, the desk keyboard's keys going down, PLAY's camera into the screen over 1.5 s, QUIT darkens the room (built: 2.28) | test_m122 (10) |
+| M124 | **Living light: THE BOOT SECTOR lights itself** | owner 2026-12-12 ("Living light" mockup, `.check/light_pass/mockup.html`: "your view seems really good", enemy shots stay red, keep the cyan traces): the floor one step down and lit in flat steps by its own buses, key traces, racks, doors, the player, shots and bits; a fight room wakes, kills pulse to the doors, a clear powers the doors; halos; a kill's camera kick (built: 2.30) | new test_m124 (5); captures `.check/m124` |
+| M124.7 | **Enemy shots a tiny more pronounced** | owner 2026-12-12: the outer layer of the shot's white core turns red, a 2 px red edge round a white middle, both frames (`KitArt` "bullet_enemy", same 5 x 5 size) | captures `.check/m124_7` |
+| M124.6 | **Living light: SOURCE runs its code** | owner 2026-12-12 (away): an execution pointer lights the code a line at a time, the current-line band follows the player, a kill sets a breakpoint, the clear compiles the file, THE COMPILER's tells halt it; every stage is now lit (built: 2.36) | test_m124 (12); captures `.check/m124_6` |
+| M124.5 | **Living light: NETWORK's traffic** | owner 2026-12-12 (away): packets run along the cable trays, a kill bursts them out, DDOS's tells flood them toward it (built: 2.35) | test_m124 (11); captures `.check/m124_5` |
+| M124.4 | **Living light: RASTER's refresh beam** | owner 2026-12-12 (away): a refresh beam sweeps the floor, the stuck subpixel triads flare as it passes, the hot patches glow, a kill redraws its row, VSYNC's tells hold the beam (built: 2.34) | test_m124 (10); captures `.check/m124_4` |
+| M124.3 | **Living light: THE KERNEL's privilege rings** | owner 2026-12-12 (away, "go on to next stages"): the three privilege rings are its power rails: a ripple runs out from Ring 0 in a fight, a kill flashes its ring, the clear powers all three, ROOT's tells drain them (built: 2.33) | test_m124 (9); captures `.check/m124_3` |
+| M124.2 | **Living light: THE HEAP, its memory blinks** | owner 2026-12-12 ("go on to next stages"): the heap floor's allocated blocks blink as memory is allocated and freed; a kill frees its block; the clear defrags the room; DEFRAG's tells are a brownout (built: 2.32) | test_m124 (8); captures `.check/m124_2` |
+| M124.1 | **Living light: THE BOARD, and the boss brownout** | owner 2026-12-12 ("start next stage"): stage 2's buses carry gold power, its wall lamps and monitors light the floor, VIRUS.EXE's tells dim the room and drain the buses toward it, the release flashes (built: 2.31) | test_m124 (7); captures `.check/m125` |
 | M123 | **The hub: SYSOP's desktop between the title and the run (mockup v34b)** | owner 2026-12-11 ("there will be a hub before entering a run now", `.check/mockups/v34/hub.html`): PLAY's zoom lands on a desktop; folders TUTORIAL / UPGRADES / DEBUG ROOM / RUN, tray SETTINGS / SHUT DOWN; the robot walks to the chosen one and goes in; RUN deploys (bars), DEBUG ROOM a safe window room (built: 2.29) | test_m123 (9) |
 
 ### 2.1 As built (M100): the big cleanup
@@ -817,7 +830,110 @@ Mockup v34b ("SYSOP's desktop"). PLAY's push into the title's screen (M122.1) no
 
 **Review.** One build pass; captures `.check/m123` (the desktop, TUTORIAL chosen, the tray, the debug room, the bars, SETTINGS over the hub, 640 x 360) checked against the mockup.
 
+### 2.30 As built (M124): living light, THE BOOT SECTOR
+
+Owner 2026-12-12: a light pass that is not a classic dungeon crawler's ("stages feel alive with lights from the stage itself and well integrated"); the "Living light" mockup was approved with enemy shots kept red and the cyan traces kept. Stage 1 only; the other stages keep their flat floor until each gets its own light source.
+- `RoomView`'s baked room is drawn by a `Floor` child (under everything the view draws) through `card/room_light.gdshader`: the light at each art pixel is the ambient plus point lights and trace segments (straight falloff), minus a four-step vignette at the floor's edges, cut into six flat steps with a small ordered dither at a step's edge. Step 3 is the old floor; a fight room sits at step 2 (the floor's BIOS blue 168 -> 124), the walls stay in steps 1-4. Doors, traces, plates and every body keep their own colours.
+- `RoomLight` (`card/room_light.gd`) gathers the lights each frame: the powered door buses and the start room's lit key traces (segments), the racks, each door (red while shut, mint once the room is clear, a dim mint while it fights), the player (radius 30), the player's and the enemies' shots, the bits and hearts, a muzzle light per shot, the pulses.
+- The door buses are the ones the floor already bakes (`KitProps.bus_path`, factored out of `dress`); powered, both lines wear the cyan bus colours (`KitBoot.bus_ramp`). A room still to fight is shown asleep (ambient 0.16, buses dark), then wakes: power floods its buses from the doors inward over 0.9 s (ambient to 0.40). A kill sends a pulse from the nearest bus pixel to its door; the clear sends one out on every bus and the room settles at 0.48 over 1.5 s; a cleared room idles with a soft pulse every 1.1 s, the buses in turn.
+- Halos (`Glow` child, additive, over the shots): three flat rings (`RoomView.halo`) on the shots (gold / red), the doors, the pulses, the bits and each muzzle (dimmer under reduce_flashing).
+- A kill kicks the camera 1 art px for 120 ms (`CardGame.kill_shake`, times the shake setting, which reduce_flashing caps), in every stage.
+
+**Deviations.** The mockup's palette-only steps became flat brightness steps of the baked colours (the baked floor holds shade tints, so not every pixel is a ramp colour); the steps and the dither are kept. No boss brownout: THE BOOT SECTOR has no boss (it comes with stage 2's light). No spawn squash and no bit bounce yet (motion beyond the kill kick waits for the next pass). The mockup's extra cyan traces in the start room are not drawn: its floor carries the key traces instead (the board's own rule).
+
+**Numbers.** Card hash unchanged (`ref_m115`, 0 failures). test_m124 5/5 (the lit bus is the baked one; only the boot stage lights its floor; a fight room wakes, kills and the clear pulse to the doors, the cleared room settles brighter; the game feeds kills to the light and kicks the camera; shots, doors and bits light the floor and wear halos).
+
+**Review.** One build pass; captures `.check/m124` (`tools/card_boot_sector_shots.gd`) checked against `.check/m115` and the mockup.
+
+### 2.31 As built (M124.1): living light, THE BOARD
+
+Owner 2026-12-12 ("start next stage"). Stage 2, THE BOARD (biome ""), the run's second stage (the mockup's table skipped it: it is the motherboard, so its light is the board's power).
+- `RoomLight.BIOMES` is ["boot", ""]; `show(room, biome)` takes the stage's buses (`KitProps.light_buses`: every door's, the start room's too) and colours (`KitProps.bus_ramp`: gold; THE BOOT SECTOR keeps cyan). The floor shader's lift is the board's floor[4].
+- The wall lamps and the monitors are light sources: `KitProps.dress` (and `KitBoot.dress`) record each one drawn into a `lights` list ([x, y, colour]); RoomView keeps it with the baked room (`lamps()`); each lights the floor under it (radius 22) and wears a small halo in its own colour (gold lamps, red in the boss room, magenta by the elite, mint monitors, red warning screens). THE BOOT SECTOR's lamps light up the same way.
+- The boss brownout (the mockup's "Brownout"): while a boss telegraphs (`tell_progress`, VIRUS.EXE), the ambient drops by up to 0.34, the buses drain from the doors toward it, pulses run inward from the drain's front every 0.11 s, the lamps fade, and the boss glows red (a halo past its own body, radius 26-52). When the tell lets go the room flashes for 0.15 s (not under reduce_flashing) and the power floods back.
+- `tools/card_stage_shots.gd` takes `--stage=N` (default 1, THE BOARD): since the KEY STAGE it booted stage 0's start room and crashed on the boss section.
+
+**Deviations.** The tutorial's map wears THE BOARD's biome, so it is lit too. The brownout reads every boss with `tell_progress` and `card_boss`; only VIRUS.EXE is in a lit stage now.
+
+**Numbers.** Card hash unchanged (`ref_m115`). test_m124 7/7 (+2: the lamps and monitors are recorded; a boss tell dims and drains, its release flashes, no flash under reduce_flashing; the stage test now checks THE BOARD lit gold and THE HEAP unlit).
+
+**Review.** One build pass; captures `.check/m125` (the elite fight, the boss door room, the fountain, VIRUS.EXE's tells and death, the reward) checked against `.check/m125_before`. The boss's first halo (radius 8-30) hid behind its body: raised to 26-52.
+
+### 2.32 As built (M124.2): living light, THE HEAP
+
+Owner 2026-12-12 ("go on to next stages once you finish this one", away; no full suite). Stage 3, THE HEAP: no buses; its light is its memory.
+- `KitHeap.cells` (factored out of `_heap_floor`, same pixels) gives the floor's allocated blocks; `RoomLight` keeps the ones that show (not under an interior block, nor under a special room's middle floor).
+- A block is allocated (lit) or free: in a fight 35% of them at a time (times the wake's power), each changing every 0.55 s on its own phase (`KitArt.hash3` on the block and the clock, no stream); once clear 40%, every 1.8 s. A lit block brightens its own floor (the shader's new rect lights: inside, then 6 px past its edge), wears a cyan rim (alpha 0.4) and a cyan LED in its corner with a small halo.
+- A kill frees the block under it: its rim and LED flash white-cyan for 0.3 s, then it stays dark 1.3 s more. The clear defrags the room: a sweep lights every block from the middle out over 1 s, then it settles.
+- The brownout reads a boss without `tell_progress` from its `card_tells()`: while it shows tells the brownout deepens over 0.7 s (DEFRAG.EXE). Fewer blocks stay allocated as it drains.
+- `tools/card_stage_shots.gd`: another stage's boss gets one shot well into its first telegraph (`10_boss_tell`), then the tool quits (the rest of that section is VIRUS.EXE's).
+
+**Deviations.** 55% of the blocks lit in a clear room read busy in the captures: 40%, rims at 0.4.
+
+**Numbers.** Card hash unchanged (`ref_m115`). test_m124 8/8 (+1: the blocks tile the floor, blink over time and not all at once, a kill's flash then dark, the clear's sweep; the stage test: THE HEAP lit, THE KERNEL not). No check.ps1 (owner: no full suite while away).
+
+**Review.** One build pass; captures `.check/m124_2` (the elite room cleared, DEFRAG's bite tell) against `.check/m124_2_before`.
+
+### 2.33 As built (M124.3): living light, THE KERNEL
+
+Owner 2026-12-12 (away; no full suite). Stage 4, THE KERNEL: its light runs in the privilege rings round the room's middle (the mockup's "power rails": the rings are the kernel's rails).
+- `KitKernel.has_rings / ring_mid / ring_r / ring_dots` factored out of `dress` (same pixels). `RoomLight` keeps the three rings (normal, start, boss and cache rooms) and lights them: the shader's new ellipse lights (up to 3: centre, radii; lit along the line, falling off over 10 px; the distance is f / |grad f|), RoomView redraws the lit rings' dots bright violet, and every 7th dot wears a small violet halo.
+- In a fight a ripple of power runs out from Ring 0 to the outer ring every 1.4 s (times the wake's power); a kill flashes the ring it fell nearest (0.35 s, over full); the clear powers all three at 0.55 with a slow 3 s ripple on top; a boss tell (ROOT: `card_tells`) drains them with the brownout.
+- The door halos are halved on THE KERNEL: its pale bone walls burned white under a full one.
+
+**Deviations.** None from the vision. Rooms without rings (elite, fountain, reward) get the shared lights only (doors, the player, shots, pickups).
+
+**Numbers.** Card hash unchanged (`ref_m115`). test_m124 9/9 (+1: the dots as dress draws them, the ripple reaches and leaves each ring, a kill's flash, the clear powers them; the stage test: THE KERNEL lit, RASTER not). No check.ps1 (owner away: no full suite).
+
+**Review.** One build pass; captures `.check/m124_3` (a cleared room, the boss's entrance and its tell) against `.check/m124_3_before`.
+
+### 2.34 As built (M124.4): living light, RASTER
+
+Owner 2026-12-12 (away; no full suite). Stage 5, RASTER: its light is the screen's refresh (the mockup's "scanlines").
+- `KitRaster.mark / marks` factored out of `room` (same pixels): the floor's subpixel triads (mark 0) and hot patches (mark 1); `RoomLight` keeps those not under a block.
+- A refresh beam sweeps the floor top to bottom, 1.6 s in a fight (times the wake's power), 3.2 s once clear, with a short blank before the next frame: a rect light 3 px tall plus a phosphor trail (8 and 14 px at half and a quarter), and a faint white line drawn on it.
+- A triad the beam passes flares (its three bars redrawn bright, a light of radius 16, a mint halo at 0.45) and fades over 1.1 s. The hot patches glow orange (light 0.08, a small halo).
+- A kill redraws its row: a 2 px line of light across the floor, 0.3 fading over 0.35 s.
+- A boss's tell holds the beam (speed times 1 - brownout: VSYNC waits for the sync) and dims the hot patches.
+
+**Deviations.** A full mint halo washed the flared triads to white: 0.45.
+
+**Numbers.** Card hash unchanged (`ref_m115`). test_m124 10/10 (+1: the beam sweeps the floor, flares every triad, they fade, a kill's row line; the stage test: RASTER lit, NETWORK not). No check.ps1 (owner away).
+
+**Review.** One build pass; captures `.check/m124_4` (a cleared room mid-sweep, VSYNC.SYS's tell) against `.check/m124_4_before`.
+
+### 2.35 As built (M124.5): living light, NETWORK
+
+Owner 2026-12-12 (away; no full suite). Stage 6, NETWORK: its light is traffic (the mockup's "packets").
+- `KitNetwork.tray_rows / tray_cols` factored out of `room` (same pixels). `RoomLight` keeps every tray (across and down) and glows them faintly (segment lights, 0.25 times the wake's power in a fight, 0.35 once clear).
+- Packets run along the trays at 150 art px/s: one sent every 0.16 s in a fight (slower while the room wakes), every 0.55 s once clear, on a tray picked by `KitArt.hash3` on a counter (no stream), each way in turn; at most 28. Each is drawn as a white 4 x 2 streak with a dim tail (cyan across, lime down), lights the floor (radius 14) and wears a halo. Packets run under the rack cabinets (hidden there).
+- A kill bursts four packets out (both ways along the nearest tray of each kind, at 1.4 times the speed).
+- A boss's tell floods them: every packet turns toward the boss at up to twice the speed and is gone as it gets there, new ones every 0.08 s, the trays' glow drained (DDOS.EXE).
+
+**Deviations.** The packets steer to the boss one frame after the brownout starts (they move before the boss is read): not visible.
+
+**Numbers.** Card hash unchanged (`ref_m115`). test_m124 11/11 (+1: every tray, packets sent and running, a kill's burst of 4, a tell turns every packet toward the boss; the stage test: NETWORK lit, SOURCE not). No check.ps1 (owner away).
+
+**Review.** One build pass; captures `.check/m124_5` (a cleared room, DDOS.EXE's tell) against `.check/m124_5_before`.
+
+### 2.36 As built (M124.6): living light, SOURCE
+
+Owner 2026-12-12 (away; no full suite). Stage 7, SOURCE: its light is the code running (the mockup's "text"). Every stage is now lit.
+- `RoomLight` keeps the room's code lines with words (`KitSource.lines`, already shared with the floor). An execution pointer steps down them a line every 0.1 s in a fight (slower while the room wakes), 0.28 s once clear; now and then (`KitArt.hash3` on a step counter, no stream) it loops back up 2-5 lines. The line it runs and the three before it light up (1, 0.55, 0.3, 0.12): a rect light over the line, its words redrawn in their colour's bright steps (not under a folded block).
+- The editor's current-line band: a faint light (0.05) across the floor on the player's text row.
+- A kill sets a breakpoint on its line: a red gutter dot with a halo (up to 12 kept), the line flashed for 0.4 s.
+- The clear compiles the file: a sweep lights every line top to bottom over 1 s, each fading 160 px behind the front.
+- A boss's tell halts execution (the pointer's clock times 1 - brownout) and dims the lit lines (THE COMPILER).
+- The stage lights (RASTER, NETWORK, SOURCE) now tick after the clear is read, so the clear's sweep starts on its frame.
+
+**Deviations.** None from the vision.
+
+**Numbers.** Card hash unchanged (`ref_m115`). test_m124 12/12 (+1: the pointer steps through the code, lights a short trace only, a kill's breakpoint and flash, the clear's compile sweep; the stage test: SOURCE lit, a look RoomLight does not know left unlit). No check.ps1 (owner away).
+
+**Review.** One build pass; captures `.check/m124_6` (a cleared room, THE COMPILER's tell) against `.check/m124_6_before`.
+
 ## 3. Still open (each with a proposed default)
+- **M124-M124.6 (2.30-2.36):** every stage lights itself (BOOT buses, BOARD gold buses and lamps, HEAP memory blocks, KERNEL rings, RASTER refresh beam, NETWORK packets, SOURCE execution), each boss's tell a brownout. Built while the owner was away with my picks for stages 3-7: right sources? Is the brownout too dark for a fight?
 - **M123 (2.29):** v34b's four questions had no answer; my defaults: the robot walks on the desktop too (faster than the mockup), only the debug room is played; RUN is one drive with 7 sector pips (not 7 folders); the bug counts are mood (RUN 5, TUTORIAL 1), not real; mouse and keys both. Right?
 - **M122.1 (2.28):** v33's five questions had no answer; my defaults: night (no room light); the lower camera and deep desk top; scanlines on (faint, the screen only); parallax 3 px wall / 2 px desk things; PLAY a smooth zoom (1.5 s). Right?
 - **M122 (2.27):** my defaults: no screen glitches or viruses climbing in (v31's motion list: LED, steam, bugs); QUIT plays the 0.5 s power-off on Enter or a click (skippable), Esc does nothing on the title; PLAY's push then a 0.35 s fade onto the first room (the tutorial on a new save loads after the push, a cut); TUTORIAL cannot be replayed from the title (a SETTINGS row later?); the LED blinks (dark 0.5 s every 2 s). Right?

@@ -284,8 +284,10 @@ static func _draw_sprite(name: String, f: int) -> KitBuf:
 			return _g(["...343.", "B235w53", "AB4www4", "B235w53", "...343."], ["gold", "gold", "orange"], 7, 5)
 		"bullet_enemy":
 			if f == 0:
-				return _g([".343.", "35w53", "4www4", "35w53", ".343."], ["magenta"], 5, 5)
-			return _g([".333.", "34543", "35w53", "34543", ".333."], ["red"], 5, 5)
+				# M124.7 (owner: "a tiny more pronounced"): the white core's outer layer turns red: a 2 px
+				# red edge round a white middle.
+				return _g([".ccc.", "ccdcc", "cdwdc", "ccdcc", ".ccc."], ["magenta", "red"], 5, 5)
+			return _g([".333.", "33433", "34w43", "33433", ".333."], ["red"], 5, 5)
 		"bit":
 			return _g([
 				["55554", "5w443", "54433", "54332", "43322"],

@@ -448,6 +448,16 @@ static func block(tw: int, thh: int) -> KitBuf:
 
 
 ## A whole room in THE NETWORK, the same layout as KitArt.room.
+## M124.5: the cable trays' rows and columns (tiles; a tray's middle line is 8 px in): RoomLight
+## runs its packets along them.
+static func tray_rows(rows: int) -> Array:
+	return range(4, rows - 2, 5)
+
+
+static func tray_cols(cols: int) -> Array:
+	return range(6, cols - 3, 9)
+
+
 static func room(cols: int, rows: int, doors: Array, blocks: Array, salt := 0) -> KitBuf:
 	KitArt.ramp("ink")
 	var b := KitBuf.new(cols * T, rows * T)
@@ -492,12 +502,12 @@ static func room(cols: int, rows: int, doors: Array, blocks: Array, salt := 0) -
 	# The cable trays: one every 5 rows, one every 9 columns, clamps along them.
 	var fw := (cols - 2) * T
 	var fh := (rows - 3) * T
-	for r in range(4, rows - 2, 5):
+	for r: int in tray_rows(rows):
 		var ty := r * T + 5
 		b.rect(T, ty, fw, 6, i0).rect(T, ty + 1, fw, 1, KitArt.c("cyan", 1)).rect(T, ty + 3, fw, 1, KitArt.c("lime", 1)).rect(T, ty + 4, fw, 1, f[3])
 		for x in range(T + 6, x1 - 3, 18):
 			b.rect(x, ty - 1, 3, 8, f[4]).rect(x, ty - 1, 3, 1, KitArt.c("grey", 3))
-	for cl in range(6, cols - 3, 9):
+	for cl: int in tray_cols(cols):
 		var tx := cl * T + 5
 		b.rect(tx, 2 * T, 6, fh, i0).rect(tx + 1, 2 * T, 1, fh, KitArt.c("cyan", 1)).rect(tx + 3, 2 * T, 1, fh, KitArt.c("violet", 1))
 		for y in range(2 * T + 8, y1 - 3, 18):

@@ -104,8 +104,8 @@ static func room(cols: int, rows: int, doors: Array, blocks: Array, salt := 0) -
 ## in the start room: its key traces take their place), the floor's POST line and its SAFE MODE
 ## corners, then the floor props by the room's wing. Returns the racks' x positions.
 static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, props: Array, salt: int, kind: String,
-		moody: bool, wing: String) -> Array[int]:
-	var racks := KitProps.dress(g, cols, rows, doors, blocks, [], salt, kind, moody, kind != "start")
+		moody: bool, wing: String, lights: Array = []) -> Array[int]:
+	var racks := KitProps.dress(g, cols, rows, doors, blocks, [], salt, kind, moody, kind != "start", lights)
 	var txt := KitArt.c("bios", 4)
 	var w := cols * T
 	var y1 := (rows - 1) * T
@@ -218,6 +218,25 @@ static func trace_points(side: String, cols: int, rows: int) -> Array[Vector2i]:
 static func trace_ramp(side: String) -> Array[Color]:
 	var r := KitArt.ramp("mint" if side == "w" else "orange")
 	return [KitArt.alpha(r[2], 0.35), r[3], r[4]]
+
+
+## M124 (the "Living light" mockup): the door buses RoomLight lights in a boot room, each
+## {"side", "pts" (KitProps.bus_path: its corner points, from the door inward)}. None in the start
+## room (its key traces stand in for them, KitProps.dress draws none there).
+static func light_buses(cols: int, rows: int, doors: Array, blocks: Array, salt: int, kind: String) -> Array:
+	var out: Array = []
+	if kind == "start":
+		return out
+	var special := kind == "elite" or kind == "fountain" or kind == "boss"
+	for side: String in doors:
+		out.append({"side": side, "pts": KitProps.bus_path(side, cols, rows, blocks, salt, special)})
+	return out
+
+
+## M124: a powered bus's colours: [glow, body, core] (cyan, the board's data colour).
+static func bus_ramp() -> Array[Color]:
+	var r := KitArt.ramp("cyan")
+	return [KitArt.alpha(r[1], 0.55), r[3], r[4]]
 
 
 ## An unlit trace's colour (dim, on the BIOS floor).

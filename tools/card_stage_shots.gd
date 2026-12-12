@@ -1,7 +1,10 @@
 extends SceneTree
 ## M71c: windowed captures of the stage's ends (PLAN 0.16), for the builder to look at.
 ##
-##   godot --path . -s tools/card_stage_shots.gd -- [out_dir] [--seed=N] [--size=WxH] [--only=name,name]
+##   godot --path . -s tools/card_stage_shots.gd -- [out_dir] [--seed=N] [--size=WxH] [--only=name,name] [--stage=N]
+##
+## M124.1: `--stage` (default 1, THE BOARD) boots that stage; the run starts at the KEY STAGE now, so
+## without it the tool landed in stage 0's start room.
 ##
 ## Never opens the save (the run scene does not). The elite mid-fight, the key card on the
 ## floor and in the HUD slot, the fountain before and after, the locked boss door, the boss in
@@ -11,6 +14,7 @@ extends SceneTree
 const HARD_QUIT := 240.0
 var _dir := "res://.check/m71c"
 var _seed := 7
+var _stage := 1
 var _only: Array = []
 var _game: Node   # a CardGame (untyped: a tool script compiles before the autoloads exist)
 
@@ -48,6 +52,7 @@ func _boot(room: String, modules: Array = []) -> void:
 	var script: GDScript = load("res://card/card_game.gd")
 	script.next_seed = _seed
 	script.next_room = room
+	script.next_stage_no = _stage
 	_game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
 	root.add_child(_game)
 	current_scene = _game
@@ -83,7 +88,7 @@ func _until_tell(attack: StringName, part: float) -> bool:
 		var b := _boss()
 		if b == null:
 			return false
-		if StringName(b.get(&"attack")) == attack and int(b.get(&"act")) == 1 and float(b.call(&"tell_progress")) >= part:
+		if StringName(b.get(&"attack")) == attack and int(b.get(&"act")) == 1 and b.has_method(&"tell_progress") and float(b.call(&"tell_progress")) >= part:
 			await process_frame
 			return true
 	return false
@@ -93,6 +98,8 @@ func _run() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--seed="):
 			_seed = int(a.trim_prefix("--seed="))
+		elif a.begins_with("--stage="):
+			_stage = int(a.trim_prefix("--stage="))
 		elif a.begins_with("--only="):
 			_only = Array(a.trim_prefix("--only=").split(","))
 		elif not a.begins_with("--"):
@@ -184,7 +191,19 @@ func _run() -> void:
 		_game.player.global_position = room_script.middle() + Vector2(-260, 230)
 		await _wait(20)
 		await _shot("9_boss_enter")
-		if await _until_tell(&"ring", 0.6):
+		if _stage != 1:
+			# M124.2: another stage's boss: one shot well into its first telegraph (card_tells), then on.
+			var seen := 0
+			for i in 900:
+				await physics_frame
+				var bb := _boss()
+				seen = seen + 1 if bb != null and not (bb.call(&"card_tells") as Array).is_empty() else 0
+				if seen >= 24:
+					break
+			await _shot("10_boss_tell")
+			quit(0)   # the rest of this section is VIRUS.EXE's (its attacks, its zones)
+			return
+		elif await _until_tell(&"ring", 0.6):
 			await _shot("10_boss_p1_ring_tell")
 		if await _until_tell(&"charge", 0.7):
 			await _shot("11_boss_p1_charge_tell")
