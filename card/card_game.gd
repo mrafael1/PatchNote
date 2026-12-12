@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M124.7"
+const BUILD := "M117"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -100,6 +100,9 @@ static var next_tutorial := false
 ## M88 (owner 2026-12-06): SPACE on the end screen boots the next scene on the start screen.
 static var next_title := false
 static var next_hub := false   ## M123: the next boot lands on the hub (the title zoomed in under it)
+## M117: the tutorial was opened from the hub's TUTORIAL folder: its way out (or its skip) goes back
+## to the hub, not into the run.
+static var tutorial_to_hub := false
 static var _tutorial_arg_used := false
 ## M87 (the friends build): the dev aids F1 (the next module) and F2 (a module one state up) answer in
 ## debug builds only (the editor, tests, tools); an exported release build ignores them. -1: the
@@ -815,6 +818,7 @@ func _build(seed_n: int, tut := false) -> void:
 		tutorial = CardTutorial.new()
 		tutorial.name = "Tutorial"
 		tutorial.game = self
+		tutorial.to_hub = tutorial_to_hub
 		tutorial.position = Vector2(room_at + StageRoom.art_size() - Vector2i(20, 34))   # the skip hint: the floor's bottom right
 		tutorial.z_index = 45
 		tutorial.finished.connect(_on_tutorial_done)
@@ -938,7 +942,7 @@ func enter_room(index: int, from: String) -> void:
 			var foe := CardFoes.spawn(s[0], _spawn_point(r, s[1], s[2]), stage.stage_no)
 			if foe != null:
 				foe.set_meta(SPAWN_KEY, foe_key)
-				if String(s[0]) != "boss":
+				if String(s[0]) != "boss" and foe.get(&"card_boss") != true:   # M117: no boss sleeps (the tutorial's INSTALLER.EXE)
 					# M105: it goes about its business a moment before it aggroes (EnemyCommon.asleep).
 					foe.set_meta(EnemyCommon.SLEEP_META, RunState.game_time + Tuning.card_aggro_delay)
 					foe.set_meta(&"card_idle_phase", float((int(s[1]) * 7 + int(s[2]) * 3) % 10) / 10.0 * TAU)
@@ -1201,7 +1205,7 @@ func _process(delta: float) -> void:
 	_veil.tick(delta)
 	hud.bits = bits
 	hud.key = key == &"held"
-	perch.recompile_max = 0 if tutorial != null else Tuning.card_recompiles   # M113.1: the plate
+	perch.recompile_max = 0 if tutorial != null and not tutorial.allows_recompile() else Tuning.card_recompiles   # M113.1: the plate (M117: the tutorial's workshop shows it)
 	perch.recompile_used = recompile_used()
 	perch.recompile_now = can_rearrange()   # M116.1: the antenna's sign dims while a fight is on
 	_teach_recompile()
@@ -1751,6 +1755,7 @@ func close_hub() -> void:
 func _on_hub(id: String) -> void:
 	match id:
 		CardHub.RUN:
+			tutorial_to_hub = false   # M117: a first RUN's tutorial leads into the run
 			if CardProfile.tutorial_due():
 				close_hub()
 				play_tutorial()
@@ -1758,6 +1763,7 @@ func _on_hub(id: String) -> void:
 				_deploy()
 		CardHub.TUTORIAL:
 			close_hub()
+			tutorial_to_hub = true   # M117: its way out comes back here
 			play_tutorial()
 		CardHub.SETTINGS:
 			open_settings()
@@ -1852,6 +1858,10 @@ func _on_tutorial_done(skipped: bool) -> void:
 	next_tutorial = false
 	CardRunLog.tutorial_result = "skipped" if skipped else "done"   # M87: the log line
 	RunState.clear_pauses()
+	if tutorial_to_hub:
+		tutorial_to_hub = false
+		to_hub()   # M117: opened from the hub: back on it
+		return
 	_reload()
 
 
@@ -2460,7 +2470,7 @@ func _spawn_point(r: StageRoom, col: int, row: int) -> Vector2:
 ## the mascot) and the mascot throws RECOMPILE_N modules the card does not hold onto the floor, at
 ## the module's state. Taking one scraps the others. pick_rng, only when it happens.
 func can_recompile() -> bool:
-	return tutorial == null and terminal != null and not terminal.is_open and recompile_used() < Tuning.card_recompiles and can_rearrange() \
+	return (tutorial == null or tutorial.allows_recompile()) and terminal != null and not terminal.is_open and recompile_used() < Tuning.card_recompiles and can_rearrange() \
 			and not tower.busy()
 
 
@@ -3654,8 +3664,8 @@ func _boss_down(body: Node2D) -> void:
 	gone.position = at
 	gone.done.connect(_on_boss_gone)
 	world.add_child(gone)
-	if final:
-		return   # no core, no epic, no module offer: the v1.0 run end follows
+	if final or tutorial != null:
+		return   # no core, no epic, no module offer: the v1.0 run end follows (M117: or the tutorial's door)
 	_boss_at = at   # M106.1: its module pops out of here once the death plays
 	# M74e (owner playtest): the boss drops an upgrade core; walking onto it upgrades a module.
 	drop_core(at)

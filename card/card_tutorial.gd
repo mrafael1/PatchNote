@@ -1,44 +1,70 @@
 class_name CardTutorial
 extends Node2D
-## M86 (PLAN 0.18, the friends playtest; owner 2026-12-05/06): the tutorial, three hand-built rooms
-## in a row (no generation, no RNG: stage() is a fixed layout), taught by Blob from the ledge, one
-## short line at a time.
-##   Room 1  movement only: walk, then dash (the run's base action). It then gives GRAPPLE through
-##           the usual offer (E takes it), so the player learns to slot a module. The door opens.
-##   Room 2  M89.4 (owner 2026-12-06): it gives three modules, one after another (MODULES_2:
-##           Infinite ammo, Crates, Auto-fire), so the card reads Grapple, Infinite ammo, Crates,
-##           Auto-fire: no touching pair snaps, but Auto-fire snaps with Infinite ammo (or Grapple)
-##           and Crates with Grapple. Blob shows the swap (drag a chip on the card) and names one
-##           pair; the first snap made is told (a touching pair gets a boost, apart they still work
-##           together) and the door opens.
-##   Room 3  a short fight (three stage-1 commons) with the two modules; once clean, the door out
-##           is the way into the real run, which starts fresh (pistol, empty card): CardGame leaves
-##           the tutorial by reloading the scene, so nothing of it carries over.
-## Hold Enter to skip (the hint sits at the floor's bottom right). Ending or skipping marks the save
-## (CardProfile.mark_tutorial_done). The host (CardGame) calls on_room / on_cleared / doors /
-## bump / tick; this node draws only the skip hint.
+## M117 (mockup v35; replaces M86's three rooms): the first-run tutorial, six hand-built rooms in
+## a row (no generation: stage() is a fixed layout), taught by SYSOP from the bezel edge, one short
+## line at a time, with the player's own keys (M114). Each lesson room starts powered down and the
+## lesson is the power: doing what SYSOP asks lights the room (RoomLight.lesson) and a lit door is
+## open, the run's rule ("light is current") learned in the first minute.
+##   1 POWER ON      walk (the steps power the room), then dash: a FIREWALL beam across the room
+##                   lets a dash through (its invulnerability) and bounces a walk back.
+##   2 FIRST MODULE  GRAPPLE through the usual offer (E takes it); a GAP across the floor is
+##                   crossed by grappling to the far wall. A bridge lights up behind the player.
+##   3 LINKS         three more modules (MODULES_3: Infinite ammo, Crates, Auto-fire), so no
+##                   touching pair snaps; the swap is shown, the first snap is told (M89.4).
+##   4 FIRST FIGHT   three stage-1 commons with the four modules.
+##   5 WORKSHOP      no fight: a free core (a module goes up to V1.0), then SYSOP's antenna: drop
+##                   a module on SYSOP, it is recompiled into 3; taking one opens the door.
+##   6 MINI-BOSS     INSTALLER.EXE (InstallerBoss), slow and loudly telegraphed. The tutorial's
+##                   run keeps the player at one heart (WorldRules.hp_floor): it cannot kill.
+## Its east wall is the way out: into the real run (a first PLAY), or back to the hub (its
+## TUTORIAL folder), fresh either way: CardGame leaves the tutorial by reloading the scene.
+## Hold Enter to skip, from any room. Ending or skipping marks the save (CardProfile).
+## The host (CardGame) calls on_room / on_cleared / doors / bump / tick / allows_recompile; this
+## node draws the skip hint, and its Marks child (in the world) the firewall and the gap.
 
 signal finished(skipped: bool)
 
 ## Steps, in order.
-enum { WALK, DASH, GRAPPLE, TO_ROOM2, AUTO, SWAP, SNAP, TO_ROOM3, FIGHT, OUT, DONE }
+enum { WALK, DASH, TO_ROOM2, GRAPPLE, GAP, TO_ROOM3, AUTO, SWAP, SNAP, TO_ROOM4, FIGHT, TO_ROOM5,
+	CORE, RECOMPILE, TAKE, TO_ROOM6, BOSS, OUT, DONE }
+
+## The rooms (StageRoom.index).
+const POWER := 0
+const MODULE := 1
+const LINKS := 2
+const FIGHT_ROOM := 3
+const WORKSHOP := 4
+const BOSS_ROOM := 5
+const ROOMS := 6
 
 const MODULE_1 := "grapple"
-const MODULE_2 := "auto_fire"           ## the last of room 2's three (the one Blob tells to move)
-## M89.4: room 2's modules, in the order given (each fills the first free bay).
-const MODULES_2: Array[String] = ["infinite_ammo", "crates", "auto_fire"]
+const MODULE_2 := "auto_fire"           ## the last of room 3's three (the one SYSOP tells to move)
+## M89.4: room 3's modules, in the order given (each fills the first free bay).
+const MODULES_3: Array[String] = ["infinite_ammo", "crates", "auto_fire"]
 const WALK_TILES := 4.0                  ## tiles walked before the dash is taught
 const HOLD_SKIP := 1.0                   ## real seconds Enter is held to skip
 const SNAP_WAIT := 1.5                   ## real seconds after the slot: the lines come even if no snap was heard
 const FOES: Array[String] = ["beetle", "beetle", "spy"]
+const BOSS_ID := "installer"
+const BEAM_AT := 0.68                    ## the firewall: this share across room 1's floor
+const BEAM_HALF := 9.0                   ## world px either side of its line a body counts as in it
+const GAP_HALF := 1.5                    ## room 2's gap: tiles either side of the floor's middle
+const BRIDGE_HALF := 1.0                 ## the bridge's half height, tiles, on the door row
+const POWER_RATE := 1.4                  ## the room's light eases to its lesson this fast (1/s)
+const LIT_FLOOR := 0.25                  ## a lesson room's power before its lesson
+const BUMP_MS := 2500                    ## a barrier's line again no sooner than this
 
-## The lines (Blob's voice: short, upper case).
-const L_WALK := "%s TO MOVE. GO ON, STRETCH."   ## M87: the move keys as printed on the player's layout (walk_line)
+## The lines (SYSOP's voice: short, upper case).
+const L_WALK := "%s TO MOVE. YOUR STEPS POWER THE ROOM."   ## M87: the move keys as printed on the player's layout (walk_line)
 ## M114: a "{key:<action>}" token is the player's own key (InputSetup.expand_caps), read as said.
-const L_DASH := "NOW DASH: {key:dash} OR RIGHT CLICK."
-const L_GRAPPLE := "A MODULE! WALK TO IT, PRESS {key:interact}."
-const L_GRAPPLE_IN := "GRAPPLE TOOK THE DASH KEY. TRY IT."
+const L_DASH := "A FIREWALL. DASH THROUGH IT: {key:dash}."
+const L_BEAM := "WALKING WON'T DO. DASH: {key:dash} OR RIGHT CLICK."
+const L_BEAM_OK := "MID-DASH, NOTHING HITS YOU."
 const L_DOOR := "DOOR'S OPEN. NEXT ROOM."
+const L_GRAPPLE := "A MODULE! WALK TO IT, PRESS {key:interact}."
+const L_GRAPPLE_IN := "GRAPPLE TOOK THE DASH KEY. CROSS THE GAP."
+const L_GAP := "AIM AT THE FAR WALL: {key:dash}."
+const L_GAP_FIRST := "A GAP. TAKE THE MODULE FIRST."
 const L_AUTO := "THREE MODULES. GRAB THEM ALL."
 const L_MORE := "NEXT ONE. {key:interact} AGAIN."
 const L_SWAP_1 := "YOUR CARD: DRAG A CHIP TO SWAP."
@@ -46,7 +72,16 @@ const L_SWAP_2 := "AUTO-FIRE + AMMO: MAKE THEM TOUCH."
 const L_SNAP_1 := "SNAP! TOUCHING PAIRS GET A BOOST."
 const L_SNAP_2 := "APART, THEY STILL WORK TOGETHER."
 const L_FIGHT := "BUGS. LET THE MODULES WORK."
-const L_OUT := "CLEAN. THE REAL RUN IS THROUGH THERE."
+const L_CLEAN := "CLEAN. EVERY KILL POWERS SOMETHING."
+const L_CORE := "A FREE CORE. WALK ONTO IT."
+const L_CORE_IN := "V0.1 TO V1.0. STRONGER, SAME JOB."
+const L_RECOMPILE := "SEE MY ANTENNA? DROP A MODULE ON ME."
+const L_TAKE := "ONE NEW MODULE. THE DOOR'S OPEN."
+const L_BOSS_1 := "SOMETHING BIG. WATCH IT FIRST."
+const L_BOSS_2 := "ITS BAR FILLS, THEN IT FIRES."
+const L_OUT := "INSTALL FAILED. NICE WORK."
+const L_TO_RUN := "THE REAL RUN IS THROUGH THERE."
+const L_TO_HUB := "THAT DOOR GOES BACK TO MY DESK."
 const L_EMPTY := "THE REAL BUILD STARTS EMPTY."
 const L_SHUT := "NOT YET. BUGS FIRST."
 const HINT := "HOLD ENTER: SKIP TUTORIAL"
@@ -54,25 +89,33 @@ const HINT := "HOLD ENTER: SKIP TUTORIAL"
 var game: CardGame
 var step := WALK
 var walked := 0.0                        ## world px walked in room 1
+var beam_crossed := false
+var gap_crossed := false
 var done := false
 var skipped := false
+var to_hub := false                      ## the way out leads back to the hub (CardGame sets it)
 var _wait_release := false   ## M87: Enter closed the controls card; the skip waits until it is let go
 var said: Array[String] = []             ## every line said, in order (tests)
+var marks: Node2D                        ## the firewall and the gap, in the world
 var _queue: Array[String] = []
 var _last := Vector2.INF
 var _hold := 0.0
 var _snap_heard := false
 var _slot_at := -1
+var _bump_at := -BUMP_MS
+var _cores := 0
+var _recompiles := 0
+var _power := 0.0
 
 
-## The tutorial's map: three rooms in a row on a 3 x 1 grid, the start (room 1) in the west. No
-## enemies in rooms 1 and 2; room 3 holds FOES on fixed tiles; its east wall is the way out (its
-## exit_side, a door to no room). Built for the run's room size (StageRoom.cols / rows).
+## The tutorial's map: six rooms in a row on a 6 x 1 grid, the start (room 1) in the west. Room 4
+## holds FOES on fixed tiles, room 6 the boss; room 6's east wall is the way out (its exit_side, a
+## door to no room). Built for the run's room size (StageRoom.cols / rows).
 static func stage() -> Stage:
 	var s := Stage.new()
-	s.grid = Vector2i(3, 1)
+	s.grid = Vector2i(ROOMS, 1)
 	s.stage_no = 0
-	for i in 3:
+	for i in ROOMS:
 		var r := StageRoom.new()
 		r.index = i
 		r.stage_no = 0
@@ -81,23 +124,25 @@ static func stage() -> Stage:
 		r.salt = 1201 + i * 77
 		r.depth = i
 		s.rooms.append(r)
-	for i in 2:
+	for i in ROOMS - 1:
 		s.rooms[i].doors["e"] = i + 1
 		s.rooms[i + 1].doors["w"] = i
 		s.links.append([i, i + 1])
-	var fight := s.rooms[2]
-	fight.exit_side = "e"
 	var cols := StageRoom.cols
 	var rows := StageRoom.rows
 	var mid := StageRoom.door_row()
+	var fight := s.rooms[FIGHT_ROOM]
 	fight.blocks.append([cols / 2 - 2, 4, 3, 2])   # one block for cover, off the lanes
 	var spots: Array[Vector2i] = [Vector2i(cols / 2 + 3, 5), Vector2i(cols / 2 + 3, rows - 5), Vector2i(cols - 9, mid)]
 	for i in FOES.size():
 		fight.spawns.append([FOES[i], spots[i].x, spots[i].y])
-	s.rooms[0].props = StageGen.cluster("tl")
-	s.rooms[1].props = StageGen.cluster("tl")   # clear of the skip hint (bottom right) and the ledge (bottom left)
+	var arena := s.rooms[BOSS_ROOM]
+	arena.spawns.append([BOSS_ID, cols / 2, 5])
+	arena.exit_side = "e"
+	for i: int in [POWER, LINKS, WORKSHOP]:
+		s.rooms[i].props = StageGen.cluster("tl")   # clear of the skip hint (bottom right) and the ledge (bottom left)
 	s.start = 0
-	s.exit = 2
+	s.exit = BOSS_ROOM
 	return s
 
 
@@ -108,9 +153,21 @@ func _ready() -> void:
 	if game != null:
 		game.card.slotted.connect(_on_slotted)
 		game.tower.snapped.connect(_on_snapped)
+		RunState.rules.hp_floor = 1   # the tutorial cannot end a first run (RunState.reset makes new rules)
+		marks = Node2D.new()
+		marks.name = "TutorialMarks"
+		marks.z_index = -5
+		marks.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		marks.draw.connect(_draw_marks)
+		game.world.add_child(marks)
 
 
-## Queues a line: Blob says it once the bubble before it is gone. M114: its key tokens as the
+func _exit_tree() -> void:
+	if is_instance_valid(marks):
+		marks.queue_free()
+
+
+## Queues a line: SYSOP says it once the line before it is gone. M114: its key tokens as the
 ## player's keys.
 func say(line: String) -> void:
 	_queue.append(InputSetup.expand_caps(line))
@@ -125,6 +182,13 @@ func _pump() -> void:
 	game.perch.say(line, KitArt.BLOB_HAPPY)
 
 
+## Now and nothing queued before it.
+func _say_now(line: String) -> void:
+	_queue.clear()
+	game.perch.line = ""
+	say(line)
+
+
 ## M87 review: the walk line names the move keys printed on the player's keyboard (ZQSD on AZERTY, as
 ## the controls card), "WASD" on QWERTY and headless.
 static func walk_line() -> String:
@@ -135,22 +199,43 @@ static func walk_line() -> String:
 	return L_WALK % keys
 
 
+## The firewall's line (world px x) and room 2's gap (world px, its west and east edges).
+static func beam_x() -> float:
+	var f := StageRoom.floor_rect()
+	return roundf(f.position.x + f.size.x * BEAM_AT)
+
+
+static func gap_span() -> Vector2:
+	var mid := StageRoom.floor_rect().get_center().x
+	return Vector2(mid - GAP_HALF * Tuning.TILE, mid + GAP_HALF * Tuning.TILE)
+
+
+static func bridge_span() -> Vector2:
+	var y := StageRoom.tile_center(0, StageRoom.door_row()).y
+	return Vector2(y - BRIDGE_HALF * Tuning.TILE, y + BRIDGE_HALF * Tuning.TILE)
+
+
 ## The doors of room `r` as the tutorial stands: the way on stays shut until its step is done.
 func doors(r: StageRoom) -> void:
-	var side := _shut_side(r)
-	if side != "":
-		game.room_view.set_door(side, "locked")
+	if _shut(r.index):
+		game.room_view.set_door("e", "locked")
 
 
-func _shut_side(r: StageRoom) -> String:
-	match r.index:
-		0:
-			return "e" if step < TO_ROOM2 else ""
-		1:
-			return "e" if step < TO_ROOM3 else ""
-		2:
-			return "e" if step < OUT else ""
-	return ""
+func _shut(index: int) -> bool:
+	match index:
+		POWER:
+			return step < TO_ROOM2
+		MODULE:
+			return step < TO_ROOM3
+		LINKS:
+			return step < TO_ROOM4
+		FIGHT_ROOM:
+			return step < TO_ROOM5
+		WORKSHOP:
+			return step < TO_ROOM6
+		BOSS_ROOM:
+			return step < OUT
+	return false
 
 
 ## A shut door was pushed: true when it is the tutorial's (its line).
@@ -163,68 +248,103 @@ func bump(_side: String) -> bool:
 			line = L_DASH
 		GRAPPLE:
 			line = L_GRAPPLE
+		GAP:
+			line = L_GAP
 		AUTO:
 			line = L_MORE
 		SWAP:
 			line = L_SWAP_2
 		SNAP:
 			return true   # the lines are on their way
+		CORE:
+			line = L_CORE
+		RECOMPILE:
+			line = L_RECOMPILE
+		TAKE:
+			return true   # the game said "TAKE ONE"
 	line = InputSetup.expand_caps(line)
 	if game.perch.line != line and not line in _queue:
 		say(line)
 	return true
 
 
-func _open(side: String) -> void:
-	game.room_view.set_door(side, "open", true)
+func _open() -> void:
+	game.room_view.set_door("e", "open", true)
 
 
 ## A room was entered.
 func on_room(r: StageRoom) -> void:
 	_queue.clear()
+	_power = _target(r.index)
+	_light()
 	match r.index:
-		0:
+		POWER:
 			if step == WALK:
 				say(walk_line())
-		1:
+		MODULE:
+			if step < GRAPPLE:
+				step = GRAPPLE
+				game.call(&"_show_offer", {"id": MODULE_1, "flavour": "plain", "line": ""})
+				say(L_GRAPPLE)
+			elif step == GAP:
+				say(L_GAP)
+		LINKS:
 			if step <= AUTO and _next_module() != "":
 				var first := step < AUTO
 				step = AUTO
 				_offer_next()
 				say(L_AUTO if first else L_MORE)
-		2:
+		FIGHT_ROOM:
 			if step < FIGHT:
 				step = FIGHT
 				say(L_FIGHT)
+		WORKSHOP:
+			if step < CORE:
+				step = CORE
+				_cores = game.cores_taken
+				game.drop_core(StageRoom.middle() + Vector2(0, -Tuning.TILE))
+				say(L_CORE)
+			elif step == RECOMPILE:
+				say(L_RECOMPILE)
+		BOSS_ROOM:
+			if step < BOSS:
+				step = BOSS
+				say(L_BOSS_1)
+				say(L_BOSS_2)
 			elif step >= OUT:
-				say(L_EMPTY)
+				say(L_TO_HUB if to_hub else L_EMPTY)
 
 
 ## Room `r`'s fight is over (the host offers nothing in the tutorial).
 func on_cleared(r: StageRoom) -> void:
-	if r.index == 2 and step == FIGHT:
+	if r.index == FIGHT_ROOM and step == FIGHT:
+		step = TO_ROOM5
+		_open()
+		_say_now(L_CLEAN)
+		say(L_DOOR)
+	elif r.index == BOSS_ROOM and step == BOSS:
 		step = OUT
-		_open("e")
-		_queue.clear()
-		game.perch.line = ""
-		say(L_OUT)
-		say(L_EMPTY)
+		_open()
+		_say_now(L_OUT)
+		if to_hub:
+			say(L_TO_HUB)
+		else:
+			say(L_TO_RUN)
+			say(L_EMPTY)
+
+
+## SYSOP recompiles in the workshop only, once its core is in.
+func allows_recompile() -> bool:
+	return step == RECOMPILE and game != null and game.current == WORKSHOP
 
 
 func _on_dashed() -> void:
-	if step == DASH:
-		_give_grapple()
+	pass   # the dash is taught by the firewall (tick)
 
 
-func _give_grapple() -> void:
-	step = GRAPPLE
-	game.call(&"_show_offer", {"id": MODULE_1, "flavour": "plain", "line": ""})
-	say(L_GRAPPLE)
-
-
-## M89.4: the next of room 2's modules not on the card yet ("" all are).
+## M89.4: the next of room 3's modules not on the card yet ("" all are).
 func _next_module() -> String:
-	for id in MODULES_2:
+	for id in MODULES_3:
 		if not game.card.has(id):
 			return id
 	return ""
@@ -237,14 +357,11 @@ func _offer_next() -> void:
 
 
 func _on_slotted(_index: int, id: String) -> void:
-	if id == MODULE_1 and step <= GRAPPLE:
-		step = TO_ROOM2
-		_queue.clear()
-		say(L_GRAPPLE_IN)
-		say(L_DOOR)
-		if game.current == 0:
-			_open("e")
-	elif id in MODULES_2 and step == AUTO:
+	if id == MODULE_1 and step == GRAPPLE:
+		step = GAP
+		_say_now(L_GRAPPLE_IN)
+		say(L_GAP)
+	elif id in MODULES_3 and step == AUTO:
 		_queue.clear()
 		if _next_module() != "":
 			_offer_next.call_deferred()   # after take_offer clears the one just taken
@@ -254,6 +371,10 @@ func _on_slotted(_index: int, id: String) -> void:
 		if game.card.combos().is_empty():
 			say(L_SWAP_1)
 			say(L_SWAP_2)
+	elif (step == TAKE or (step == RECOMPILE and game.recompiles > _recompiles)) and game.current == WORKSHOP:
+		step = TO_ROOM6
+		_open()
+		_say_now(L_TAKE)
 
 
 func _on_snapped(_gap: int) -> void:
@@ -263,11 +384,11 @@ func _on_snapped(_gap: int) -> void:
 
 ## The snap is told: the two lines, then the door.
 func _after_snap() -> void:
-	step = TO_ROOM3
+	step = TO_ROOM4
 	say(L_SNAP_1)
 	say(L_SNAP_2)
-	if game.current == 1:
-		_open("e")
+	if game.current == LINKS:
+		_open()
 
 
 ## The run's frame (the host's physics step, while the tutorial's room plays).
@@ -275,13 +396,30 @@ func tick() -> void:
 	if done or game == null or not is_instance_valid(game.player):
 		return
 	var p := game.player.global_position
-	if step == WALK and game.current == 0:
-		if _last != Vector2.INF:
-			walked += p.distance_to(_last)
-		if walked >= WALK_TILES * Tuning.TILE:
-			step = DASH
-			say(L_DASH)
-	_last = p
+	match game.current:
+		POWER:
+			if step == WALK and _last != Vector2.INF:
+				walked += p.distance_to(_last)
+				if walked >= WALK_TILES * Tuning.TILE:
+					step = DASH
+					say(L_DASH)
+			if not beam_crossed:
+				_firewall(p)
+		MODULE:
+			if not gap_crossed:
+				_gap(p)
+			else:
+				_bridge(p)
+		WORKSHOP:
+			if step == CORE and game.cores_taken > _cores:
+				step = RECOMPILE
+				_say_now(L_CORE_IN)
+				say(L_RECOMPILE)
+				_recompiles = game.recompiles
+			elif step == RECOMPILE and game.recompiles > _recompiles:
+				step = TAKE
+				_queue.clear()   # the game says "RECOMPILED! TAKE ONE."
+	_last = game.player.global_position
 	# M89.4: a pair touches (the player swapped one in): the snap is told once it was heard (or after
 	# SNAP_WAIT if no sound came).
 	if step == SWAP and not game.card.combos().is_empty():
@@ -291,6 +429,106 @@ func tick() -> void:
 		_slot_at = Time.get_ticks_msec()
 	if step == SNAP and (_snap_heard or Time.get_ticks_msec() - _slot_at >= int(SNAP_WAIT * 1000.0)):
 		_after_snap()
+	_light()
+	if is_instance_valid(marks):
+		marks.queue_redraw()
+
+
+## The firewall: a dash goes through it (and opens the door); a walk is put back on its side.
+func _firewall(p: Vector2) -> void:
+	var x := beam_x()
+	var dashing := _dashing()
+	if dashing and p.x > x + BEAM_HALF:
+		beam_crossed = true
+		step = TO_ROOM2
+		_open()
+		_say_now(L_BEAM_OK)
+		say(L_DOOR)
+		return
+	if p.x > x - BEAM_HALF and not dashing:
+		_hold_back(x - BEAM_HALF - 1.0, L_BEAM)
+
+
+## Room 2's gap: the grapple's zip to a wall crosses it; anything else is put back on the west side.
+func _gap(p: Vector2) -> void:
+	var span := gap_span()
+	var zip := _zipping()
+	if p.x > span.y and (zip or _last.x >= span.y):
+		gap_crossed = true
+		step = TO_ROOM3
+		_open()
+		say(L_DOOR)
+		return
+	if p.x > span.x and not zip:
+		_hold_back(span.x - 1.0, L_GAP if game.card.has(MODULE_1) else L_GAP_FIRST)
+
+
+## Once crossed, the gap has a bridge on the door row: off it the gap still holds the player back.
+func _bridge(p: Vector2) -> void:
+	var span := gap_span()
+	var b := bridge_span()
+	if p.x <= span.x or p.x >= span.y or (p.y >= b.x and p.y <= b.y) or _zipping():
+		return
+	var back := _last if _last != Vector2.INF else Vector2(span.x - 1.0, p.y)
+	game.player.global_position = back
+	game.player.velocity = Vector2.ZERO
+
+
+func _hold_back(x: float, line: String) -> void:
+	game.player.global_position.x = x
+	game.player.velocity.x = minf(0.0, game.player.velocity.x)
+	var now := Time.get_ticks_msec()
+	if now - _bump_at >= BUMP_MS:
+		_bump_at = now
+		var l := InputSetup.expand_caps(line)
+		if game.perch.line != l and not l in _queue:
+			say(l)
+
+
+func _dashing() -> bool:
+	var m := Component.find(game.player, Mover) as Mover
+	return m != null and m.is_dashing()
+
+
+func _zipping() -> bool:
+	var m := game.card.module(MODULE_1)
+	if m == null:
+		return false
+	var h: Variant = m.get(&"hook")
+	return h != null and is_instance_valid(h) and h is GrappleHook and (h as GrappleHook).phase == "zip"
+
+
+## 0..1: how far the lesson of room `index` is done (-1: not a lesson room; it lights as the run's).
+func _target(index: int) -> float:
+	match index:
+		POWER:
+			if beam_crossed:
+				return 1.0
+			return lerpf(LIT_FLOOR, 0.7, clampf(walked / (WALK_TILES * Tuning.TILE), 0.0, 1.0))
+		MODULE:
+			return 1.0 if gap_crossed else (0.5 if step >= GAP else LIT_FLOOR)
+		LINKS:
+			if step >= TO_ROOM4:
+				return 1.0
+			var held := 0
+			for id in MODULES_3:
+				held += int(game.card.has(id))
+			return LIT_FLOOR + (0.7 - LIT_FLOOR) * held / MODULES_3.size()
+		WORKSHOP:
+			return 1.0 if step >= TO_ROOM6 else (0.65 if step >= RECOMPILE else LIT_FLOOR)
+	return -1.0
+
+
+func _light() -> void:
+	var light := game.room_view.light if game != null and game.room_view != null else null
+	if light == null:
+		return
+	var want := _target(game.current)
+	if want < 0.0:
+		light.lesson = -1.0
+		return
+	_power = move_toward(_power, want, POWER_RATE / Engine.physics_ticks_per_second)
+	light.lesson = _power
 
 
 ## The way out was taken (or the skip held): the save is marked and the host leaves.
@@ -338,3 +576,51 @@ static func hint_art(fill: int) -> KitBuf:
 	if fill > 0:
 		b.rect(5, 12, (w - 10) * fill / 10, 1, KitArt.c("gold", 4))
 	return b
+
+
+# --- the marks: room 1's firewall, room 2's gap (world px, whole art px) --------------------------
+
+func _draw_marks() -> void:
+	if game == null:
+		return
+	var f := StageRoom.floor_rect()
+	var px := CardGame.WORLD_PX
+	var calm := SaveGame.reduce_flashing()
+	var k := 0 if calm else int(RunState.real_time() * 8.0)
+	match game.current:
+		POWER:
+			var x := beam_x()
+			var grey := KitArt.ramp("grey")
+			# The two emitters, top and bottom, stay; the beam goes dark once crossed.
+			for y: float in [f.position.y, f.end.y - 3.0 * px]:
+				marks.draw_rect(Rect2(x - 2.0 * px, y, 4.0 * px, 3.0 * px), KitArt.ink())
+				marks.draw_rect(Rect2(x - px, y + px, 2.0 * px, px), grey[2] if beam_crossed else KitArt.c("red", 3))
+			if beam_crossed:
+				return
+			var red := KitArt.ramp("red")
+			var top := f.position.y + 3.0 * px
+			var h := f.size.y - 6.0 * px
+			marks.draw_rect(Rect2(x - 6.0 * px, top, 12.0 * px, h), red[2] * Color(1, 1, 1, 0.14))
+			marks.draw_rect(Rect2(x - 3.0 * px, top, 6.0 * px, h), red[3] * Color(1, 1, 1, 0.28))
+			marks.draw_rect(Rect2(x - px, top, 2.0 * px, h), red[4] if k % 2 == 0 else red[3])
+			# Scan lines running down it: the curtain is live.
+			for j in 6:
+				var yy := top + fmod(float(k * 3 + j * 37) * px, h)
+				marks.draw_rect(Rect2(x - 3.0 * px, roundf(yy / px) * px, 6.0 * px, px), red[3] * Color(1, 1, 1, 0.55))
+			# Sparks climbing the beam.
+			for i in 4:
+				var y2 := top + fmod(float(k * 7 + i * 61) * px, h)
+				marks.draw_rect(Rect2(x - px, roundf(y2 / px) * px, 2.0 * px, px), KitArt.WHITE)
+		MODULE:
+			var span := gap_span()
+			var ink := KitArt.ink()
+			var edge := KitArt.c("grey", 1)
+			marks.draw_rect(Rect2(span.x, f.position.y, span.y - span.x, f.size.y), ink)
+			marks.draw_rect(Rect2(span.x, f.position.y, px, f.size.y), edge)
+			marks.draw_rect(Rect2(span.y - px, f.position.y, px, f.size.y), edge)
+			if gap_crossed:
+				var b := bridge_span()
+				var cy := KitArt.ramp("cyan")
+				marks.draw_rect(Rect2(span.x, b.x, span.y - span.x, b.y - b.x), KitArt.c("grey", 2))
+				marks.draw_rect(Rect2(span.x, b.x, span.y - span.x, px), cy[3])
+				marks.draw_rect(Rect2(span.x, b.y - px, span.y - span.x, px), cy[3])

@@ -190,7 +190,7 @@ static func _shade_right(b: KitBuf, x0: int) -> KitBuf:
 # --- sprites -----------------------------------------------------------------------------
 
 static func frames(name: String) -> int:
-	return int(FRAMES.get(name, KitHeap.FRAMES.get(name, KitKernel.FRAMES.get(name, KitRoot.FRAMES.get(name, KitRaster.FRAMES.get(name, KitNetwork.FRAMES.get(name, KitSource.FRAMES.get(name, 0))))))))
+	return int(FRAMES.get(name, KitHeap.FRAMES.get(name, KitKernel.FRAMES.get(name, KitRoot.FRAMES.get(name, KitRaster.FRAMES.get(name, KitNetwork.FRAMES.get(name, KitSource.FRAMES.get(name, KitTutorial.FRAMES.get(name, 0)))))))))
 
 
 ## A sprite frame as a buffer (outlined unless it is an effect). `flash` is the white hit
@@ -340,6 +340,8 @@ static func _draw_sprite(name: String, f: int) -> KitBuf:
 		return KitNetwork.draw(name, f)   # M111a: stage 5's actors
 	if KitSource.FRAMES.has(name):
 		return KitSource.draw(name, f)   # M112a: stage 6's actors
+	if KitTutorial.FRAMES.has(name):
+		return KitTutorial.draw(name, f)   # M117: the tutorial's INSTALLER.EXE
 	return KitBuf.new(8, 8).rect(0, 0, 8, 8, Color.MAGENTA)
 
 

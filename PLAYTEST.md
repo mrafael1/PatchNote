@@ -1,4 +1,16 @@
-# Next playtest: M124 to M124.6, living light (PLAN 2.30-2.36)
+# Next playtest: M117, the tutorial (PLAN 2.37)
+
+- **Six rooms, each lit by what you learn.** Each room starts dark; doing what SYSOP asks powers it, and a lit door is open.
+- **1 POWER ON.** Walking powers the room, then a red FIREWALL across it: walking into it bounces you back, a dash goes through.
+- **2 FIRST MODULE.** Take GRAPPLE, then cross a gap in the floor by grappling to the far wall. A bridge lights up behind you.
+- **3 LINKS** (three modules and the snap) and **4 FIRST FIGHT** as before.
+- **5 WORKSHOP.** A free core (a module goes up to V1.0), then drop a module on SYSOP's antenna: it recompiles it into three, and you take one.
+- **6 MINI-BOSS: INSTALLER.EXE.** A setup window on legs. Its progress bar fills, and at 100% it fires a ring (step into a gap or dash through). At half health it gets stuck at 99%, then fires twice. The tutorial can't kill you (you keep one heart).
+- **Leaving.** On your first RUN the last door leads into the real run; from the hub's TUTORIAL folder it brings you back to the hub. Hold Enter to skip, as before.
+
+One-liner (PLAN 3, M117): Is INSTALLER.EXE too easy, or about right for a first fight?
+
+# Earlier: M124 to M124.6, living light (PLAN 2.30-2.36)
 
 - **Every stage lights itself.** The floor is a step darker and is lit by the room's own machine: the buses from each door (cyan in stage 1, gold in stage 2), the key traces, the server racks, the wall lamps and monitors, the door locks, you, your shots and the bits.
 - **A fight room wakes.** When you walk into a room with enemies it starts dim, then power runs along the buses from the doors inward.
