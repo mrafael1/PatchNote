@@ -25,6 +25,7 @@ func before_each() -> void:
 	CardGame.next_difficulty = -1
 	CardGame.next_tutorial = false
 	CardGame.next_title = false
+	CardGame.next_hub = false
 	CardGame.force_title = false
 	CardGame.title_shown = false
 	opened.clear()
@@ -258,7 +259,7 @@ func test_open_log_folder_is_in_the_feedback_panel() -> void:
 	assert_true(is_instance_valid(game.feedback), "still up")
 
 
-func test_play_pushes_into_the_screen_then_the_title_fades_off_the_run() -> void:
+func test_play_pushes_into_the_screen_then_the_hub_opens() -> void:
 	var t := CardTitle.desk_screen(Vector2i(534, 300))
 	add_child_autofree(t)
 	var got: Array[String] = []
@@ -277,7 +278,7 @@ func test_play_pushes_into_the_screen_then_the_title_fades_off_the_run() -> void
 	assert_true(t.zoomed, "the picture stays in")
 	t.take(0)
 	assert_eq(got.size(), 1, "once")
-	# In the run: the title fades off the live run, then goes.
+	# In the run (M123): the push lands on the hub, over the zoomed title.
 	CardGame.force_title = true
 	game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
 	add_child(game)
@@ -285,9 +286,17 @@ func test_play_pushes_into_the_screen_then_the_title_fades_off_the_run() -> void
 	var shown := game.title
 	shown.take(0)
 	assert_true(get_tree().paused, "the run waits during the push")
-	await wait_frames(int(CardTitle.ZOOM_TIME * 60) + 4)   # --fixed-fps 60: a frame is 1/60 s
-	assert_null(game.title, "PLAY taken")
-	assert_false(get_tree().paused, "the run goes on")
-	assert_true(is_instance_valid(shown), "still fading")
-	await wait_frames(40)
-	assert_false(is_instance_valid(shown), "gone")
+	assert_not_null(game.hub, "M123: the hub goes on the screen as the push starts")
+	assert_false(game.hub.live)
+	await wait_frames(int(CardTitle.ZOOM_TIME * 30))
+	var mid := game.hub
+	var shot := Rect2(mid.transform * Vector2.ZERO, mid.transform.get_scale() * Vector2(mid.frame))
+	assert_lt(mid.transform.get_scale().x, 1.0, "half way: smaller than the frame")
+	var glass := Rect2(shown.scene.transform * Vector2(KitDesk.screen_at(mid.frame)), shown.scene.scale * Vector2(KitDesk.SW, KitDesk.SH))
+	assert_true(glass.grow(0.5).encloses(shot), "inside the monitor's glass")
+	await wait_frames(int(CardTitle.ZOOM_TIME * 30) + 4)   # --fixed-fps 60: a frame is 1/60 s
+	assert_not_null(game.hub, "the hub is up")
+	assert_true(game.hub.live, "landed")
+	assert_eq(game.hub.transform, Transform2D.IDENTITY, "the screen zoomed in is the hub")
+	assert_true(is_instance_valid(game.title), "the title stays under it, zoomed in")
+	assert_true(get_tree().paused, "the run still waits")

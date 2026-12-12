@@ -39,6 +39,7 @@ func before_each() -> void:
 	CardGame.next_difficulty = -1
 	CardGame.next_tutorial = false
 	CardGame.next_title = false
+	CardGame.next_hub = false
 	CardGame.force_title = false
 	CardGame.title_shown = false
 	DirAccess.make_dir_recursive_absolute(TEST_DIR)
@@ -59,6 +60,7 @@ func after_each() -> void:
 	StageRoom.set_size(StageRoom.BASE_COLS, StageRoom.BASE_ROWS)
 	CardGame.force_art = Vector2i.ZERO
 	CardGame.next_title = false
+	CardGame.next_hub = false
 	CardGame.force_title = false
 	CardGame.title_shown = false
 	CardProfile.force = false
@@ -260,7 +262,7 @@ func test_esc_opens_the_pause_menu() -> void:
 	game._unhandled_input(esc)
 	assert_not_null(game.menu, "Esc: the pause menu")
 	assert_eq(game.menu.ids, CardTitle.PAUSE_IDS)
-	assert_eq(CardTitle.caption(CardTitle.TO_TITLE, 0), "QUIT TO TITLE")
+	assert_eq(CardTitle.caption(CardTitle.TO_TITLE, 0), "QUIT TO HUB")
 	assert_true(get_tree().paused)
 	assert_false(game._end.visible, "the old PAUSED plate is gone")
 	assert_lte(game.menu.plate_h(), StageRoom.art_size().y)
@@ -279,7 +281,8 @@ func test_esc_opens_the_pause_menu() -> void:
 	var restarts := game.restarts
 	game.menu.take(CardTitle.PAUSE_IDS.find(CardTitle.TO_TITLE))
 	assert_null(game.menu)
-	assert_true(CardGame.next_title, "QUIT TO TITLE: the start screen next")
+	assert_true(CardGame.next_title, "QUIT TO HUB: the start screen next")
+	assert_true(CardGame.next_hub, "M123: zoomed in, on the hub")
 	assert_eq(game.restarts, restarts + 1)
 
 

@@ -318,11 +318,13 @@ func test_the_tutorial_is_due_on_a_new_save_only() -> void:
 	CardProfile.load_profile()
 	assert_true(CardProfile.existed)
 	assert_false(CardProfile.tutorial_due(), "an existing save without the key: done")
-	# PLAY: the tutorial on a new save, the run on an old one.
+	# PLAY, then the hub's RUN (M123): the tutorial on a new save, the run on an old one.
 	await _boot(false)
 	game.open_title()
 	game._on_title(CardTitle.PLAY)
-	assert_null(game.title, "an old save: PLAY closes the screen")
+	assert_not_null(game.hub, "M123: PLAY opens the hub")
+	game._on_hub(CardHub.RUN)
+	assert_null(game.title, "an old save: RUN closes the screen")
 	assert_false(get_tree().paused, "the run goes")
 	assert_false(CardGame.next_tutorial)
 	_wipe()
@@ -330,7 +332,8 @@ func test_the_tutorial_is_due_on_a_new_save_only() -> void:
 	CardProfile.load_profile()
 	game.open_title()
 	game._on_title(CardTitle.PLAY)
-	assert_true(CardGame.next_tutorial, "a new save: PLAY plays the tutorial first")
+	game._on_hub(CardHub.RUN)
+	assert_true(CardGame.next_tutorial, "a new save: RUN plays the tutorial first")
 	assert_eq(game.restarts, 1)
 
 
