@@ -9,6 +9,7 @@
 - **NETWORK carries traffic.** Packets of light run along the cable trays; a kill bursts some out; DDOS's tells flood every packet toward it.
 - **SOURCE runs its code.** A line of code lights as it runs, a short trace behind it, looping now and then; the line you stand on is faintly highlighted; a kill sets a red breakpoint on its line; clearing the room compiles it in a sweep of light.
 - **Boss brownout.** When a boss (VIRUS.EXE, DEFRAG.EXE, ROOT, VSYNC.SYS, DDOS.EXE, THE COMPILER) winds up an attack, it pulls the power: the room dims, the buses drain toward it and it glows red. When it attacks, a short flash (none with reduce flashing) and the light comes back.
+- **Enemy shots read redder:** their white core is a single pixel inside a red cross.
 - **Glow.** Shots (yours gold, theirs red), doors, pulses, lamps and bits wear a soft ringed glow.
 - **A kill kicks the camera** a tiny bit (the screen shake setting scales it).
 
