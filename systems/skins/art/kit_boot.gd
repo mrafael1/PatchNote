@@ -220,6 +220,25 @@ static func trace_ramp(side: String) -> Array[Color]:
 	return [KitArt.alpha(r[2], 0.35), r[3], r[4]]
 
 
+## M124 (the "Living light" mockup): the door buses RoomLight lights in a boot room, each
+## {"side", "pts" (KitProps.bus_path: its corner points, from the door inward)}. None in the start
+## room (its key traces stand in for them, KitProps.dress draws none there).
+static func light_buses(cols: int, rows: int, doors: Array, blocks: Array, salt: int, kind: String) -> Array:
+	var out: Array = []
+	if kind == "start":
+		return out
+	var special := kind == "elite" or kind == "fountain" or kind == "boss"
+	for side: String in doors:
+		out.append({"side": side, "pts": KitProps.bus_path(side, cols, rows, blocks, salt, special)})
+	return out
+
+
+## M124: a powered bus's colours: [glow, body, core] (cyan, the board's data colour).
+static func bus_ramp() -> Array[Color]:
+	var r := KitArt.ramp("cyan")
+	return [KitArt.alpha(r[1], 0.55), r[3], r[4]]
+
+
 ## An unlit trace's colour (dim, on the BIOS floor).
 static func trace_dim() -> Color:
 	return KitArt.c("bios", 4)

@@ -1,0 +1,149 @@
+extends GutTest
+## M124 (owner 2026-12-12, the "Living light" mockup: "light is current"): THE BOOT SECTOR's room is
+## lit by its own machine. The baked room draws through the light shader (Floor child) in the boot
+## stage only; its door buses (the baked ones, KitProps.bus_path) are powered from the doors inward
+## when a fight room wakes; a kill sends a pulse along the nearest bus to its door; a clear sends one
+## out on every bus; shots, doors and bits light the floor and wear halos. All fail on M123 (no
+## RoomLight, no Floor child, no bus_path).
+
+const TEST_LOG := "user://m124_check/runs.jsonl"
+
+var game: CardGame
+
+
+func before_each() -> void:
+	Telemetry.log_path = TEST_LOG
+	RunState.reset(1)
+	StageRoom.set_size(StageRoom.BASE_COLS, StageRoom.BASE_ROWS)
+	CardGame.force_art = CardGame.ART_MIN
+	CardGame.next_room = ""
+	CardGame.next_stage_no = 0
+
+
+func after_each() -> void:
+	if is_instance_valid(game):
+		await wait_physics_frames(2)
+		game.free()
+	game = null
+	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = false
+	RunState.clear_pauses()
+	RunState.reset(0)
+	RunState.world = null
+	StageRoom.set_size(StageRoom.BASE_COLS, StageRoom.BASE_ROWS)
+	CardGame.force_art = Vector2i.ZERO
+	CardGame.next_room = ""
+	CardGame.next_stage_no = 0
+	Telemetry.log_path = Telemetry.DEFAULT_PATH
+
+
+func _boot(stage_no := 0) -> void:
+	CardGame.next_seed = 7
+	CardGame.next_stage_no = stage_no
+	game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
+	add_child(game)
+	await wait_physics_frames(3)
+	RunState.invincible = true
+
+
+func _room_of(wing: String, kind: String) -> StageRoom:
+	for r in game.stage.rooms:
+		if r.wing == wing and r.kind == kind:
+			return r
+	return null
+
+
+func test_the_bus_path_is_the_one_the_floor_bakes() -> void:
+	# The lit bus must sit on the baked one: dress() now draws bus_path's points.
+	var cols := StageRoom.BASE_COLS
+	var rows := StageRoom.BASE_ROWS
+	for salt in [3, 77, 4021]:
+		var g := KitBuf.new(cols * 16, rows * 16)
+		KitProps.dress(g, cols, rows, ["w"], [], [], salt, "normal", true, true)
+		var pts := KitProps.bus_path("w", cols, rows, [], salt, false)
+		assert_eq(pts.size(), 4, "a run, a jog, a run")
+		var mid: Array = pts[1]
+		assert_eq(g.at(mid[0], mid[1]), KitArt.c("floor", 3), "the baked bus passes its corner")
+	var stub := KitProps.bus_path("e", cols, rows, [], 5, true)
+	assert_eq(stub.size(), 2, "a special room's bus is a stub")
+
+
+func test_only_the_boot_stage_lights_its_floor() -> void:
+	await _boot()
+	assert_not_null(game.room_view.light, "THE BOOT SECTOR is lit")
+	var fl := game.room_view.get_node("Floor") as Node2D
+	assert_true(fl.material is ShaderMaterial, "its floor draws through the light shader")
+	assert_true(fl.show_behind_parent, "under the doors, traces and plates")
+	game.free()
+	await _boot(1)
+	assert_null(game.room_view.light, "stage 2 is not lit yet")
+	assert_null((game.room_view.get_node("Floor") as Node2D).material, "its floor is drawn as baked")
+
+
+func test_a_fight_room_wakes_then_kills_and_the_clear_pulse_to_the_doors() -> void:
+	await _boot()
+	var room := _room_of("e", StageRoom.NORMAL)
+	game.enter_room(room.index, "w")
+	var light: RoomLight = game.room_view.light
+	assert_false(light.buses.is_empty(), "its door buses")
+	assert_almost_eq(light.power(), 0.0, 0.001, "asleep when shown")
+	assert_almost_eq(light.ambient(), RoomLight.AMB_ASLEEP, 0.001)
+	await wait_seconds(RoomLight.WAKE_DELAY + RoomLight.WAKE_S + 0.2)
+	assert_almost_eq(light.power(), 1.0, 0.001, "awake: the buses are powered")
+	assert_gt(light.segs.size(), 0, "the powered buses light the floor")
+	light.pulses.clear()
+	var px: Array[Vector2i] = light.buses[0]["px"]
+	light.on_kill(Vector2(px[-1]))
+	assert_eq(light.pulses.size(), 1, "a kill sends a pulse")
+	assert_lt(float(light.pulses[0]["v"]), 0.0, "toward the door")
+	light.pulses.clear()
+	room.cleared = true
+	light.tick(0.016, game.room_view)
+	assert_eq(light.pulses.size(), light.buses.size(), "the clear sends one out on every bus")
+	assert_gte(light.clear_t, 0.0)
+	for i in 200:
+		light.tick(0.016, game.room_view)
+	assert_gt(light.ambient(), RoomLight.AMB_FIGHT, "a cleared room settles brighter")
+
+
+func test_a_kill_in_the_boot_stage_reaches_the_room_light() -> void:
+	await _boot()
+	var room := _room_of("e", StageRoom.NORMAL)
+	game.enter_room(room.index, "w")
+	var light: RoomLight = game.room_view.light
+	light.pulses.clear()
+	var foe := Node2D.new()
+	foe.global_position = StageRoom.middle()
+	add_child_autofree(foe)
+	game._on_enemy_killed(foe, null)
+	assert_eq(light.pulses.size(), 1, "the game tells the room light about the kill")
+	assert_ne(game.kill_shake(game._kill_shake_at + 10), Vector2.ZERO, "and the camera kicks")
+	assert_eq(game.kill_shake(game._kill_shake_at + CardGame.KILL_SHAKE_MS), Vector2.ZERO, "briefly")
+
+
+func test_shots_doors_and_bits_light_the_floor_and_wear_halos() -> void:
+	await _boot()
+	var room := _room_of("e", StageRoom.NORMAL)
+	game.enter_room(room.index, "w")
+	var light: RoomLight = game.room_view.light
+	await wait_physics_frames(2)
+	var doors := 0
+	for side: String in room.sides():
+		doors += 1
+	assert_gte(light.halos.size(), doors, "each door's lock wears a halo")
+	var shot := Node2D.new()
+	shot.add_to_group(&"player_projectile")
+	shot.global_position = StageRoom.middle()
+	var before := light.points.size()
+	add_child(shot)   # a stand-in, gone before the game's next frame reads its shots
+	light.on_shot(StageRoom.middle() / RoomView.PX)
+	light.tick(0.016, game.room_view)
+	shot.free()
+	assert_eq(light.points.size(), before + 2, "the shot and its muzzle light the floor")
+	var gold := KitArt.c("gold", 4)
+	var golds := 0
+	for h: Array in light.halos:
+		if h[2] == gold:
+			golds += 1
+	assert_gte(golds, 2, "both wear a gold halo")
+	var tex := RoomView.halo(6, gold)
+	assert_gt(tex.at(6, 6).a, tex.at(6, 1).a, "a halo's rings step up to its middle")

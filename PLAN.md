@@ -36,6 +36,11 @@ below it. The armory (swap, upgrade, test range), the bank, the shop and the ter
 - **No tooltips:** each module state is its own widget look; upgrades scale, they do not change kind.
 - **Colour is the boost:** a seam's colour says what it gives; secret combos stay named pairs.
 - **Every tween and flash respects `reduce_flashing`.**
+- **Light is current** (owner 2026-12-12, "Living light" mockup; not a torch-lit dungeon): a stage
+  lights itself. Every light has a source in the machine (traces, LEDs, locks, racks, pulses,
+  shots); light means something (red lock, mint open, gold yours, red theirs); light moves (a kill
+  sends a pulse, a clear sends power to the doors). The floor is lit in flat steps; bodies are
+  never darkened. Presentation only: the card hash never moves for light.
 - **Bots measure pacing, not fun**; never retune difficulty from bot numbers alone.
 - **Owner decisions in auto memory can be newer than this file**: follow them and copy them here in
   the same milestone.
@@ -364,6 +369,7 @@ the milestone's Numbers.
 | M114 | **Settings and key labels: the SETTINGS board, the pause menu, the player's keys** | owner 2026-12-11 ("let's build m114", mockup v29 `.check/mockups/v29/settings.html`): the circuit-board SETTINGS screen (SOUND, DISPLAY, COMFORT) from the start screen (in DIFFICULTY's place) and from a new pause menu (RESUME, SETTINGS, CONTROLS, QUIT TO TITLE), its keys kept in the save; every key cap and prompt reads the player's layout (built: 2.25) | new test_m114 (11); test_m86, test_m87 title lists; captures `.check/m114` (`tools/card_settings_shots.gd`) |
 | M122 | **Title: the computer on a desk, PLAY pushes into the screen** | owner 2026-12-11 ("implement" mockup v31 `.check/mockups/v31/title.html`; then "diegetic PLAY": lock, fade the logo and rows, the glass glows, zoom into the screen, no hard cut): the start screen fills the frame; PLAY, SETTINGS, FEEDBACK, QUIT; OPEN LOG FOLDER in the feedback panel; QUIT powers the screen off (built: 2.27) | new test_m122 (7); test_m86, test_m87, test_m114 title list |
 | M122.1 | **Title: the night desk (mockup v33)** | owner 2026-12-11 ("upgrade current one to this", `.check/mockups/v33/title.html`): a dark room lit by the screen alone, a lower camera and a deep desk top, parallax, things to click, the desk keyboard's keys going down, PLAY's camera into the screen over 1.5 s, QUIT darkens the room (built: 2.28) | test_m122 (10) |
+| M124 | **Living light: THE BOOT SECTOR lights itself** | owner 2026-12-12 ("Living light" mockup, `.check/light_pass/mockup.html`: "your view seems really good", enemy shots stay red, keep the cyan traces): the floor one step down and lit in flat steps by its own buses, key traces, racks, doors, the player, shots and bits; a fight room wakes, kills pulse to the doors, a clear powers the doors; halos; a kill's camera kick (built: 2.30) | new test_m124 (5); captures `.check/m124` |
 | M123 | **The hub: SYSOP's desktop between the title and the run (mockup v34b)** | owner 2026-12-11 ("there will be a hub before entering a run now", `.check/mockups/v34/hub.html`): PLAY's zoom lands on a desktop; folders TUTORIAL / UPGRADES / DEBUG ROOM / RUN, tray SETTINGS / SHUT DOWN; the robot walks to the chosen one and goes in; RUN deploys (bars), DEBUG ROOM a safe window room (built: 2.29) | test_m123 (9) |
 
 ### 2.1 As built (M100): the big cleanup
@@ -817,7 +823,23 @@ Mockup v34b ("SYSOP's desktop"). PLAY's push into the title's screen (M122.1) no
 
 **Review.** One build pass; captures `.check/m123` (the desktop, TUTORIAL chosen, the tray, the debug room, the bars, SETTINGS over the hub, 640 x 360) checked against the mockup.
 
+### 2.30 As built (M124): living light, THE BOOT SECTOR
+
+Owner 2026-12-12: a light pass that is not a classic dungeon crawler's ("stages feel alive with lights from the stage itself and well integrated"); the "Living light" mockup was approved with enemy shots kept red and the cyan traces kept. Stage 1 only; the other stages keep their flat floor until each gets its own light source.
+- `RoomView`'s baked room is drawn by a `Floor` child (under everything the view draws) through `card/room_light.gdshader`: the light at each art pixel is the ambient plus point lights and trace segments (straight falloff), minus a four-step vignette at the floor's edges, cut into six flat steps with a small ordered dither at a step's edge. Step 3 is the old floor; a fight room sits at step 2 (the floor's BIOS blue 168 -> 124), the walls stay in steps 1-4. Doors, traces, plates and every body keep their own colours.
+- `RoomLight` (`card/room_light.gd`) gathers the lights each frame: the powered door buses and the start room's lit key traces (segments), the racks, each door (red while shut, mint once the room is clear, a dim mint while it fights), the player (radius 30), the player's and the enemies' shots, the bits and hearts, a muzzle light per shot, the pulses.
+- The door buses are the ones the floor already bakes (`KitProps.bus_path`, factored out of `dress`); powered, both lines wear the cyan bus colours (`KitBoot.bus_ramp`). A room still to fight is shown asleep (ambient 0.16, buses dark), then wakes: power floods its buses from the doors inward over 0.9 s (ambient to 0.40). A kill sends a pulse from the nearest bus pixel to its door; the clear sends one out on every bus and the room settles at 0.48 over 1.5 s; a cleared room idles with a soft pulse every 1.1 s, the buses in turn.
+- Halos (`Glow` child, additive, over the shots): three flat rings (`RoomView.halo`) on the shots (gold / red), the doors, the pulses, the bits and each muzzle (dimmer under reduce_flashing).
+- A kill kicks the camera 1 art px for 120 ms (`CardGame.kill_shake`, times the shake setting, which reduce_flashing caps), in every stage.
+
+**Deviations.** The mockup's palette-only steps became flat brightness steps of the baked colours (the baked floor holds shade tints, so not every pixel is a ramp colour); the steps and the dither are kept. No boss brownout: THE BOOT SECTOR has no boss (it comes with stage 2's light). No spawn squash and no bit bounce yet (motion beyond the kill kick waits for the next pass). The mockup's extra cyan traces in the start room are not drawn: its floor carries the key traces instead (the board's own rule).
+
+**Numbers.** Card hash unchanged (`ref_m115`, 0 failures). test_m124 5/5 (the lit bus is the baked one; only the boot stage lights its floor; a fight room wakes, kills and the clear pulse to the doors, the cleared room settles brighter; the game feeds kills to the light and kicks the camera; shots, doors and bits light the floor and wear halos).
+
+**Review.** One build pass; captures `.check/m124` (`tools/card_boot_sector_shots.gd`) checked against `.check/m115` and the mockup.
+
 ## 3. Still open (each with a proposed default)
+- **M124 (2.30):** the light is stage 1 only; my default for the next stages: each gets its own source as the mockup's table says (Heap cells, Kernel rails, Raster scanlines, Network packets, Source text), one stage per pass, with the boss brownout from stage 2. Right?
 - **M123 (2.29):** v34b's four questions had no answer; my defaults: the robot walks on the desktop too (faster than the mockup), only the debug room is played; RUN is one drive with 7 sector pips (not 7 folders); the bug counts are mood (RUN 5, TUTORIAL 1), not real; mouse and keys both. Right?
 - **M122.1 (2.28):** v33's five questions had no answer; my defaults: night (no room light); the lower camera and deep desk top; scanlines on (faint, the screen only); parallax 3 px wall / 2 px desk things; PLAY a smooth zoom (1.5 s). Right?
 - **M122 (2.27):** my defaults: no screen glitches or viruses climbing in (v31's motion list: LED, steam, bugs); QUIT plays the 0.5 s power-off on Enter or a click (skippable), Esc does nothing on the title; PLAY's push then a 0.35 s fade onto the first room (the tutorial on a new save loads after the push, a cut); TUTORIAL cannot be replayed from the title (a SETTINGS row later?); the LED blinks (dark 0.5 s every 2 s). Right?

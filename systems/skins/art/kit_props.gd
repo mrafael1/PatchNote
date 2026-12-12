@@ -86,6 +86,32 @@ static func trace(g: KitBuf, list: Array, col: Variant = null) -> void:
 		g.rect(q[0] - 1, q[1] - 1, 3, 3, c).put(q[0], q[1], KitArt.c("floor", 0))
 
 
+## The bus from door `side` onto the floor ([[x, y], ...], art px, its first point at the door): a
+## run in from the door, a 45 degree jog, a run on; a short stub when that would cross an interior
+## block, or in a special room (its own floor takes the middle). M124: RoomLight lights the same path.
+static func bus_path(side: String, cols: int, rows: int, blocks: Array, salt: int, special: bool) -> Array:
+	var fr := KitArt.door_front(side, cols, rows)
+	var f: Vector2i = fr[0]
+	var d: Vector2i = fr[1]
+	var n := Vector2i(-d.y, d.x)   # along the wall
+	var jog := 10 + KitArt.hash3(salt, KitArt.SIDES.find(side), 41) % 12
+	var sgn := 1 if KitArt.hash3(salt, KitArt.SIDES.find(side), 42) % 2 else -1
+	var run := 34 + KitArt.hash3(salt, KitArt.SIDES.find(side), 43) % 40
+	var a := f + d * 6 - n * 4
+	var b1 := a + d * run
+	var c1 := b1 + d * jog + n * (jog * sgn)
+	var e1 := c1 + d * (30 + jog)
+	var pts: Array = [[a.x, a.y], [b1.x, b1.y], [c1.x, c1.y], [e1.x, e1.y]]
+	var clear := true
+	for p in _poly(pts):
+		if _hits(Rect2i(p.x - 2, p.y - 2, 8, 8), blocks, 2):
+			clear = false
+			break
+	if not clear or special:
+		pts = [[a.x, a.y], [(a + d * 20).x, (a + d * 20).y]]
+	return pts
+
+
 ## n traces side by side.
 static func bus(g: KitBuf, list: Array, n := 2) -> void:
 	for k in n:
@@ -318,27 +344,8 @@ static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, 
 	elif not _hits(zr, blocks, 6):
 		zone(g, zr.position.x, zr.position.y, zr.size.x, zr.size.y, 3 + salt % 5)
 	for side: String in doors:
-		var fr := KitArt.door_front(side, cols, rows)
-		var f: Vector2i = fr[0]
-		var d: Vector2i = fr[1]
-		var n := Vector2i(-d.y, d.x)   # along the wall
-		var jog := 10 + KitArt.hash3(salt, KitArt.SIDES.find(side), 41) % 12
-		var sgn := 1 if KitArt.hash3(salt, KitArt.SIDES.find(side), 42) % 2 else -1
-		var run := 34 + KitArt.hash3(salt, KitArt.SIDES.find(side), 43) % 40
-		var a := f + d * 6 - n * 4
-		var b1 := a + d * run
-		var c1 := b1 + d * jog + n * (jog * sgn)
-		var e1 := c1 + d * (30 + jog)
-		var pts: Array = [[a.x, a.y], [b1.x, b1.y], [c1.x, c1.y], [e1.x, e1.y]]
-		var clear := true
-		for p in _poly(pts):
-			if _hits(Rect2i(p.x - 2, p.y - 2, 8, 8), blocks, 2):
-				clear = false
-				break
-		if not clear or special:
-			pts = [[a.x, a.y], [(a + d * 20).x, (a + d * 20).y]]
 		if buses:
-			bus(g, pts, 2)
+			bus(g, bus_path(side, cols, rows, blocks, salt, special), 2)
 		threshold(g, side, cols, rows)
 	for i in 3:
 		var hx := 3 * T + KitArt.hash3(salt, i, 44) % (w - 7 * T)

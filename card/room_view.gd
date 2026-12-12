@@ -49,11 +49,39 @@ const MOOD_BAND := 48 ## rows of a special floor's tint a step (~6 ms)
 const BAKE_BUDGET_US := 6000
 const BAKE_WAIT := 3  ## frames the queue waits first (the new room's own first frames are busy)
 var _bake_wait := 0
+## M124 (the "Living light" mockup): THE BOOT SECTOR's room lit by its own machine (RoomLight; null
+## in the other stages). The baked room is drawn by the Floor child, through room_light.gdshader;
+## the halos by the Glow child, added over the bodies.
+var light: RoomLight
+var _floor: Node2D
+var _glow: Node2D
+var _floor_mat: ShaderMaterial
+var _lit_tex: Texture2D   ## M124: the shown room's buses, powered (built when it is shown)
+const LIGHT_SHADER := preload("res://card/room_light.gdshader")
+const GLOW_Z := 22        ## M124: the halos' layer, over the shots (KitFx at 20-21)
 
 
 func _ready() -> void:
 	z_index = -10
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	# M124: the baked room under everything this view draws (doors, traces, plates), so the light
+	# shader touches the room alone; the halos added over the bodies.
+	_floor = Node2D.new()
+	_floor.name = "Floor"
+	_floor.show_behind_parent = true
+	_floor.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_floor.draw.connect(_draw_floor)
+	add_child(_floor)
+	_glow = Node2D.new()
+	_glow.name = "Glow"
+	_glow.z_as_relative = false
+	_glow.z_index = GLOW_Z
+	_glow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_glow.material = add
+	_glow.draw.connect(_draw_glow)
+	add_child(_glow)
 
 
 func show_room(p_room: StageRoom) -> void:
@@ -68,7 +96,78 @@ func show_room(p_room: StageRoom) -> void:
 	_tex = _baked[room.index][0]
 	_racks = _baked[room.index][1]
 	_build_walls()
+	_light_room()
 	queue_redraw()
+
+
+## M124: the shown room's light: on in THE BOOT SECTOR (its buses, asleep while it has a fight),
+## off elsewhere (the floor drawn as baked).
+func _light_room() -> void:
+	_floor.queue_redraw()   # the Floor child draws the room's baked art: a new room, a new picture
+	if biome != "boot":
+		light = null
+		_lit_tex = null
+		_floor.material = null
+		_floor.queue_redraw()
+		_glow.queue_redraw()
+		return
+	if light == null:
+		light = RoomLight.new()
+	if _floor_mat == null:
+		_floor_mat = ShaderMaterial.new()
+		_floor_mat.shader = LIGHT_SHADER
+		var lift := KitArt.c("bios", 4)
+		_floor_mat.set_shader_parameter("lift", Vector3(lift.r, lift.g, lift.b))
+	_floor.material = _floor_mat
+	light.show(room)
+	var size := _tex.get_size()
+	_floor_mat.set_shader_parameter("art_size", size)
+	var fr := StageRoom.floor_rect()
+	_floor_mat.set_shader_parameter("floor_rect", Vector4(fr.position.x / PX, fr.position.y / PX, fr.size.x / PX, fr.size.y / PX))
+	_floor_mat.set_shader_parameter("seg_r", RoomLight.SEG_R)
+	_lit_tex = null
+	if not light.buses.is_empty():
+		var c := KitBoot.bus_ramp()
+		var g := KitBuf.new(int(size.x), int(size.y))
+		for b: Dictionary in light.buses:
+			for k in 2:
+				for p: Vector2i in b["px"]:
+					g.rect(p.x + k * 3 - 1, p.y + k * 3 - 1, 3, 3, c[0])
+		for b: Dictionary in light.buses:
+			for k in 2:
+				for p: Vector2i in b["px"]:
+					g.put(p.x + k * 3, p.y + k * 3, c[1])
+		_lit_tex = g.texture()
+	_push_light()
+
+
+## M124: what RoomLight gathered, into the floor shader.
+func _push_light() -> void:
+	_floor_mat.set_shader_parameter("ambient", light.ambient())
+	_floor_mat.set_shader_parameter("point_count", light.points.size())
+	_floor_mat.set_shader_parameter("seg_count", light.segs.size())
+	if not light.points.is_empty():
+		_floor_mat.set_shader_parameter("points", light.points)
+	if not light.segs.is_empty():
+		_floor_mat.set_shader_parameter("segs", light.segs)
+		_floor_mat.set_shader_parameter("seg_i", light.seg_i)
+
+
+## M124: a foe died at `at` (world px): its pulse runs to the nearest door.
+func light_kill(at: Vector2) -> void:
+	if light != null and visible:
+		light.on_kill(at / PX)
+
+
+## M124: the player fired from `at` (world px).
+func light_shot(at: Vector2) -> void:
+	if light != null and visible:
+		light.on_shot(at / PX)
+
+
+## M124: the shown room's racks (art px, their left edge on the north wall).
+func rack_xs() -> Array[int]:
+	return _racks
 
 
 ## M110a: the shown room's baked art (V-SYNC TEAR draws torn rows of it).
@@ -371,7 +470,7 @@ func _body(r: Rect2, layer: int) -> StaticBody2D:
 	return body
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not _jobs.is_empty():
 		_bake_some()   # M75b: the stage's rooms, a few ms a frame
 	var t := int(RunState.real_time() * 8.0)
@@ -379,12 +478,18 @@ func _process(_delta: float) -> void:
 		_tick = t
 		_hot = false
 		queue_redraw()
+	if light != null and visible and room != null:
+		light.tick(delta, self)
+		_push_light()
+		queue_redraw()   # the buses' power and the pulses
+		_glow.queue_redraw()
 
 
 func _draw() -> void:
 	if room == null or _tex == null:
 		return
-	draw_texture_rect(_tex, Rect2(Vector2.ZERO, _tex.get_size() * PX), false)
+	if light != null:
+		_draw_buses()
 	var k := maxi(_tick, 0)
 	var now := Time.get_ticks_msec()
 	if glitching():
@@ -466,6 +571,79 @@ func _draw() -> void:
 		var open := door_kind(side) == "open"
 		var plate := KitArt.tex_of("keyplate|%d|%d|%d" % [have, need, int(open)], func() -> KitBuf: return KitStage.key_plate(have, need, open))
 		draw_texture_rect(plate, Rect2(key_plate_at(side, Vector2i(plate.get_size())) * PX, plate.get_size() * PX), false)
+
+
+## M124: the baked room (the Floor child, under this view's own drawing; lit by the shader in THE
+## BOOT SECTOR).
+func _draw_floor() -> void:
+	if room == null or _tex == null:
+		return
+	_floor.draw_texture_rect(_tex, Rect2(Vector2.ZERO, _tex.get_size() * PX), false)
+
+
+## M124: the powered part of the buses (from each door inward, RoomLight.power), then the pulses
+## running on them (a bright head, a tail of the body colour, on both lines).
+func _draw_buses() -> void:
+	var c := KitBoot.bus_ramp()
+	var pw := light.power()
+	if _lit_tex != null and pw >= 1.0:
+		draw_texture_rect(_lit_tex, Rect2(Vector2.ZERO, _lit_tex.get_size() * PX), false)
+	elif pw > 0.0:
+		for b: Dictionary in light.buses:
+			var px: Array[Vector2i] = b["px"]
+			var n := roundi(px.size() * pw)
+			for k in 2:
+				var o := Vector2(k * 3, k * 3)
+				for i in n:
+					draw_rect(Rect2((Vector2(px[i]) + o - Vector2.ONE) * PX, Vector2(3, 3) * PX), c[0])
+				for i in n:
+					draw_rect(Rect2((Vector2(px[i]) + o) * PX, Vector2(PX, PX)), c[1])
+	for p: Dictionary in light.pulses:
+		var px: Array[Vector2i] = light.buses[int(p["bus"])]["px"]
+		var head := roundi(float(p["pos"]))
+		var d := 1 if float(p["v"]) < 0.0 else -1   # the tail trails behind the head
+		for j in 8:
+			var i := head + j * d
+			if i < 0 or i >= px.size():
+				continue
+			for k in 2:
+				var at := Vector2(px[i]) + Vector2(k * 3, k * 3)
+				if j < 3:
+					draw_rect(Rect2((at - Vector2.ONE) * PX, Vector2(3, 3) * PX), c[2])
+				else:
+					draw_rect(Rect2(at * PX, Vector2(PX, PX)), c[1])
+				if j < 2:
+					draw_rect(Rect2(at * PX, Vector2(PX, PX)), Color.WHITE)
+
+
+## M124: the halos RoomLight gathered: three flat rings each, added over what is there.
+func _draw_glow() -> void:
+	if light == null or not visible:
+		return
+	for h: Array in light.halos:
+		var r := int(h[1])
+		var col: Color = h[2]
+		var tex := KitArt.tex_of("halo|%d|%s" % [r, col.to_html()], func() -> KitBuf: return halo(r, col))
+		var at := (Vector2(h[0]) - Vector2(r, r)).round()
+		_glow.draw_texture_rect(tex, Rect2(at * PX, tex.get_size() * PX), false, Color(1, 1, 1, clampf(float(h[3]), 0.0, 1.0)))
+
+
+## M124: a halo of radius `r` in `col`: three flat discs (alpha 0.10, then 0.23, then 0.41 at the
+## middle), to be added.
+static func halo(r: int, col: Color) -> KitBuf:
+	var g := KitBuf.new(2 * r + 1, 2 * r + 1)
+	for y in 2 * r + 1:
+		for x in 2 * r + 1:
+			var d := Vector2(x - r, y - r).length()
+			if d > r + 0.5:
+				continue
+			var a := 0.10
+			if d <= r * 0.64 + 0.5:
+				a += 0.13
+			if d <= r * 0.34 + 0.5:
+				a += 0.18
+			g.put(x, y, KitArt.alpha(col, a))
+	return g
 
 
 ## M115: the BOOT SECTOR's two key traces, under the KEYS plate: dim 1 px while its key is out; lit

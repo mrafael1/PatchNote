@@ -1,4 +1,14 @@
-# Next playtest: M123, the hub (PLAN 2.29)
+# Next playtest: M124, living light (PLAN 2.30)
+
+- **Stage 1 lights itself.** The floor is a step darker and is lit by the room's own machine: the cyan buses from each door, the key traces, the server racks, the door locks, you, your shots and the bits.
+- **A fight room wakes.** When you walk into a room with enemies it starts dim, then power runs along the buses from the doors inward.
+- **Kills and clears move the light.** Each kill sends a pulse along the nearest bus to its door. Clearing the room sends power out to every door, the room settles a little brighter, and slow pulses keep it alive.
+- **Glow.** Shots (yours gold, theirs red), doors, pulses and bits wear a soft ringed glow.
+- **A kill kicks the camera** a tiny bit (the screen shake setting scales it).
+
+One-liner (PLAN 3, M124): Dark enough, or too dark? Should the next stages get their own light this way?
+
+# Earlier: M123, the hub (PLAN 2.29)
 
 - **A hub before the run.** PLAY now goes into the monitor: the desktop appears on the screen as the camera goes in, and you land on it. Folders: TUTORIAL, UPGRADES, DEBUG ROOM on the left, RUN (the infected drive) in the middle. SETTINGS and SHUT DOWN are the two buttons at the bottom right.
 - **Choosing.** Arrows (or WASD) or the mouse. Your robot walks to the folder you pick and SYSOP says what it is on the console line. Enter, Space or a click sends the robot in.
