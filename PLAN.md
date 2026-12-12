@@ -370,6 +370,7 @@ the milestone's Numbers.
 | M122 | **Title: the computer on a desk, PLAY pushes into the screen** | owner 2026-12-11 ("implement" mockup v31 `.check/mockups/v31/title.html`; then "diegetic PLAY": lock, fade the logo and rows, the glass glows, zoom into the screen, no hard cut): the start screen fills the frame; PLAY, SETTINGS, FEEDBACK, QUIT; OPEN LOG FOLDER in the feedback panel; QUIT powers the screen off (built: 2.27) | new test_m122 (7); test_m86, test_m87, test_m114 title list |
 | M122.1 | **Title: the night desk (mockup v33)** | owner 2026-12-11 ("upgrade current one to this", `.check/mockups/v33/title.html`): a dark room lit by the screen alone, a lower camera and a deep desk top, parallax, things to click, the desk keyboard's keys going down, PLAY's camera into the screen over 1.5 s, QUIT darkens the room (built: 2.28) | test_m122 (10) |
 | M124 | **Living light: THE BOOT SECTOR lights itself** | owner 2026-12-12 ("Living light" mockup, `.check/light_pass/mockup.html`: "your view seems really good", enemy shots stay red, keep the cyan traces): the floor one step down and lit in flat steps by its own buses, key traces, racks, doors, the player, shots and bits; a fight room wakes, kills pulse to the doors, a clear powers the doors; halos; a kill's camera kick (built: 2.30) | new test_m124 (5); captures `.check/m124` |
+| M124.5 | **Living light: NETWORK's traffic** | owner 2026-12-12 (away): packets run along the cable trays, a kill bursts them out, DDOS's tells flood them toward it (built: 2.35) | test_m124 (11); captures `.check/m124_5` |
 | M124.4 | **Living light: RASTER's refresh beam** | owner 2026-12-12 (away): a refresh beam sweeps the floor, the stuck subpixel triads flare as it passes, the hot patches glow, a kill redraws its row, VSYNC's tells hold the beam (built: 2.34) | test_m124 (10); captures `.check/m124_4` |
 | M124.3 | **Living light: THE KERNEL's privilege rings** | owner 2026-12-12 (away, "go on to next stages"): the three privilege rings are its power rails: a ripple runs out from Ring 0 in a fight, a kill flashes its ring, the clear powers all three, ROOT's tells drain them (built: 2.33) | test_m124 (9); captures `.check/m124_3` |
 | M124.2 | **Living light: THE HEAP, its memory blinks** | owner 2026-12-12 ("go on to next stages"): the heap floor's allocated blocks blink as memory is allocated and freed; a kill frees its block; the clear defrags the room; DEFRAG's tells are a brownout (built: 2.32) | test_m124 (8); captures `.check/m124_2` |
@@ -898,6 +899,20 @@ Owner 2026-12-12 (away; no full suite). Stage 5, RASTER: its light is the screen
 **Numbers.** Card hash unchanged (`ref_m115`). test_m124 10/10 (+1: the beam sweeps the floor, flares every triad, they fade, a kill's row line; the stage test: RASTER lit, NETWORK not). No check.ps1 (owner away).
 
 **Review.** One build pass; captures `.check/m124_4` (a cleared room mid-sweep, VSYNC.SYS's tell) against `.check/m124_4_before`.
+
+### 2.35 As built (M124.5): living light, NETWORK
+
+Owner 2026-12-12 (away; no full suite). Stage 6, NETWORK: its light is traffic (the mockup's "packets").
+- `KitNetwork.tray_rows / tray_cols` factored out of `room` (same pixels). `RoomLight` keeps every tray (across and down) and glows them faintly (segment lights, 0.25 times the wake's power in a fight, 0.35 once clear).
+- Packets run along the trays at 150 art px/s: one sent every 0.16 s in a fight (slower while the room wakes), every 0.55 s once clear, on a tray picked by `KitArt.hash3` on a counter (no stream), each way in turn; at most 28. Each is drawn as a white 4 x 2 streak with a dim tail (cyan across, lime down), lights the floor (radius 14) and wears a halo. Packets run under the rack cabinets (hidden there).
+- A kill bursts four packets out (both ways along the nearest tray of each kind, at 1.4 times the speed).
+- A boss's tell floods them: every packet turns toward the boss at up to twice the speed and is gone as it gets there, new ones every 0.08 s, the trays' glow drained (DDOS.EXE).
+
+**Deviations.** The packets steer to the boss one frame after the brownout starts (they move before the boss is read): not visible.
+
+**Numbers.** Card hash unchanged (`ref_m115`). test_m124 11/11 (+1: every tray, packets sent and running, a kill's burst of 4, a tell turns every packet toward the boss; the stage test: NETWORK lit, SOURCE not). No check.ps1 (owner away).
+
+**Review.** One build pass; captures `.check/m124_5` (a cleared room, DDOS.EXE's tell) against `.check/m124_5_before`.
 
 ## 3. Still open (each with a proposed default)
 - **M124 / M124.1 (2.30, 2.31):** stages 1 and 2 are lit; my default for the rest: one stage per pass with its own source (Heap memory cells, Kernel power rails, Raster scanlines, Network packets, Source text), each boss's tell a brownout. Is the brownout too dark for a fight?

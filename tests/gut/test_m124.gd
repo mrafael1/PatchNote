@@ -88,7 +88,10 @@ func test_only_the_boot_stage_lights_its_floor() -> void:
 	assert_not_null(game.room_view.light, "M124.4: RASTER is lit too")
 	game.free()
 	await _boot(5)
-	assert_null(game.room_view.light, "NETWORK is not lit yet")
+	assert_not_null(game.room_view.light, "M124.5: NETWORK is lit too")
+	game.free()
+	await _boot(6)
+	assert_null(game.room_view.light, "SOURCE is not lit yet")
 	assert_null((game.room_view.get_node("Floor") as Node2D).material, "its floor is drawn as baked")
 
 
@@ -321,3 +324,39 @@ func test_m124_4_rasters_beam_sweeps_lights_the_triads_a_kill_redraws_its_row() 
 		line = line or (absf(light.rects[i].y - 119.0) < 0.1 and light.rects[i].w == 2.0)
 	assert_true(line, "a kill redraws its row")
 	assert_gt(light.beam_y, top - 1.0, "the beam stays on the screen")
+
+
+func test_m124_5_networks_packets_run_the_trays_a_kill_bursts_them_a_boss_floods_them() -> void:
+	await _boot(5)
+	var room: StageRoom = null
+	for r in game.stage.rooms:
+		if r.kind == StageRoom.NORMAL and not r.cleared and room == null:
+			room = r
+	game.enter_room(room.index, "")
+	var light: RoomLight = game.room_view.light
+	assert_eq(light.trays.size(), KitNetwork.tray_rows(StageRoom.rows).size() + KitNetwork.tray_cols(StageRoom.cols).size(), "every tray")
+	light.awake_t = 5.0
+	var moved := false
+	for f in 30:
+		var before := light.packets.map(func(p: Dictionary) -> float: return float(p["pos"]))
+		light.tick(0.05, game.room_view)
+		moved = moved or (not before.is_empty() and float(light.packets[0]["pos"]) != float(before[0]))
+	assert_gt(light.packets.size(), 3, "packets are sent")
+	assert_true(moved, "and run along the trays")
+	light.packets.clear()
+	light.on_kill(Vector2(200, 100))
+	assert_eq(light.packets.size(), 4, "a kill bursts packets both ways along a tray of each kind")
+	var boss := FakeBoss.new()
+	boss.add_to_group(&"enemy")
+	boss.position = Vector2(300, 120) * RoomView.PX
+	add_child(boss)
+	boss.k = 0.6
+	light.tick(0.016, game.room_view)
+	light.tick(0.016, game.room_view)   # the brownout is read after the packets move: one frame late
+	var toward := 0
+	for p: Dictionary in light.packets:
+		var tr: Array = light.trays[int(p["tray"])]
+		var target: float = (300.0 if bool(tr[0]) else 110.0)
+		toward += 1 if signf(float(p["v"])) == signf(target - float(p["pos"])) else 0
+	assert_eq(toward, light.packets.size(), "a boss's tell floods every packet toward it")
+	boss.free()

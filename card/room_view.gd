@@ -118,7 +118,7 @@ func _light_room() -> void:
 	if _floor_mat == null:
 		_floor_mat = ShaderMaterial.new()
 		_floor_mat.shader = LIGHT_SHADER
-	var lift := KitArt.c({"boot": "bios", "heap": "heap", "kernel": "kernel", "raster": "raster"}.get(biome, "floor"), 4)
+	var lift := KitArt.c({"boot": "bios", "heap": "heap", "kernel": "kernel", "raster": "raster", "network": "network"}.get(biome, "floor"), 4)
 	_floor_mat.set_shader_parameter("lift", Vector3(lift.r, lift.g, lift.b))
 	_floor.material = _floor_mat
 	light.show(room, biome)
@@ -622,6 +622,7 @@ func _draw_buses() -> void:
 	_draw_cells()
 	_draw_rings()
 	_draw_raster()
+	_draw_packets()
 	for p: Dictionary in light.pulses:
 		var px: Array[Vector2i] = light.buses[int(p["bus"])]["px"]
 		var head := roundi(float(p["pos"]))
@@ -689,6 +690,21 @@ func _draw_raster() -> void:
 		var o := light.triads[i] - Vector2(4, 4)
 		for n in 3:
 			draw_rect(Rect2((o + Vector2(n * 3, 0)) * PX, Vector2(2, 8) * PX), KitArt.alpha(tri[n], k))
+
+
+## M124.5: NETWORK's packets: a bright 4 x 2 streak on their tray, a dimmer tail behind.
+func _draw_packets() -> void:
+	for p: Dictionary in light.packets:
+		var at: Variant = light.packet_at(p)
+		if at == null:
+			continue
+		var horiz: bool = light.trays[int(p["tray"])][0]
+		var back := Vector2(-signf(float(p["v"])), 0) if horiz else Vector2(0, -signf(float(p["v"])))
+		var c := KitArt.c("cyan", 4) if horiz else KitArt.c("lime", 4)
+		var sz := Vector2(4, 2) if horiz else Vector2(2, 4)
+		var o: Vector2 = (at as Vector2).floor() - sz / 2.0
+		draw_rect(Rect2((o + back * 4.0) * PX, sz * PX), KitArt.alpha(c, 0.35))
+		draw_rect(Rect2(o * PX, sz * PX), Color.WHITE)
 
 
 ## M124: the halos RoomLight gathered: three flat rings each, added over what is there.

@@ -23,11 +23,14 @@ extends RefCounted
 ## in a fight, slow once clear), a phosphor trail behind it; the stuck subpixel triads flare as it
 ## passes and fade; the hot patches glow orange; a kill redraws its row (a flash line); a boss's
 ## tell holds the beam (VSYNC: it waits for the sync) as the room browns out.
+## M124.5: NETWORK: its light is traffic. Packets run along the cable trays (many and quick in a
+## fight, a few once clear), the trays themselves glow faintly; a kill bursts packets out along the
+## trays nearest it; a boss's tell floods every packet toward it (DDOS) as the room browns out.
 ## Presentation only: it reads the room, the doors and the bodies on the floor and changes none of
 ## them. No RNG (the idle pulses take the buses in turn), no Tuning, no rules.
 
 ## The stages lit so far: THE BOOT SECTOR, THE BOARD.
-const BIOMES: Array[String] = ["boot", "", "heap", "kernel", "raster"]
+const BIOMES: Array[String] = ["boot", "", "heap", "kernel", "raster", "network"]
 
 const WAKE_DELAY := 0.15   ## s after a fight room is shown before its power comes up
 const WAKE_S := 0.9        ## s the power takes to flood its buses
@@ -68,6 +71,10 @@ const BEAM_CLEAR_S := 3.2  ## ...and once clear
 const BEAM_I := 0.2        ## its light
 const PHOSPHOR_S := 1.1    ## a triad's flare fades over this
 const LINE_S := 0.35       ## a kill's redrawn row
+const PACKET_EVERY := 0.16 ## M124.5: s between packets in a fight...
+const PACKET_CLEAR := 0.55 ## ...and once clear
+const PACKET_V := 150.0    ## art px/s (a boss's flood: twice that)
+const MAX_PACKETS := 28
 
 ## The buses: {"side", "px" (pixels of its first line, from the door inward), "chain" (its
 ## corners, Vector2)}.
@@ -103,6 +110,11 @@ var triad_k := PackedFloat32Array()
 var hots: Array[Vector2] = []      ## its hot patches (art px, their middle)
 var beam_y := 0.0                  ## the refresh beam (art px y; on the floor or past it)
 var _lines: Array = []             ## [[art px y, s left]]
+var trays: Array = []              ## M124.5: NETWORK's trays: [horizontal?, the line's x or y, from, to] (art px)
+var packets: Array = []            ## {tray, pos (art px along it), v (signed), s}
+var _packet_left := 0.0
+var _packet_n := 0
+var _block_px: Array[Rect2] = []   ## the room's interior blocks, art px (packets run under them)
 var ring_k := PackedFloat32Array()   ## each ring's light now, 0..1+
 var _ring_flash := PackedFloat32Array()
 var rect_i := PackedFloat32Array()
@@ -126,6 +138,18 @@ func show(r: StageRoom, p_biome := "boot") -> void:
 	ring_dots.clear()
 	triads.clear()
 	hots.clear()
+	trays.clear()
+	packets.clear()
+	_packet_left = 0.0
+	_packet_n = 0
+	_block_px.clear()
+	for q: Array in r.blocks:
+		_block_px.append(Rect2(int(q[0]) * 16, int(q[1]) * 16, int(q[2]) * 16, int(q[3]) * 16))
+	if biome == "network":
+		for row: int in KitNetwork.tray_rows(StageRoom.rows):
+			trays.append([true, row * 16.0 + 8.0, 16.0, (StageRoom.cols - 1) * 16.0])
+		for cl: int in KitNetwork.tray_cols(StageRoom.cols):
+			trays.append([false, cl * 16.0 + 8.0, 32.0, (StageRoom.rows - 1) * 16.0])
 	_lines.clear()
 	triad_k.resize(0)
 	beam_y = 2.0 * 16.0
@@ -276,6 +300,20 @@ func on_kill(at: Vector2) -> void:
 			ri = i
 	if ri >= 0:
 		_ring_flash[ri] = RING_FLASH_S
+	# M124.5: NETWORK: packets burst out both ways along the nearest tray of each kind.
+	for horiz: bool in [true, false]:
+		var best_t := -1
+		var tray_d := INF
+		for i in trays.size():
+			if bool(trays[i][0]) == horiz:
+				var d := absf((at.y if horiz else at.x) - float(trays[i][1]))
+				if d < tray_d:
+					tray_d = d
+					best_t = i
+		if best_t >= 0:
+			var along := at.x if horiz else at.y
+			for sgn: float in [-1.0, 1.0]:
+				_packet(best_t, along, sgn * PACKET_V * 1.4)
 	# M124.4: RASTER: its row is redrawn.
 	if biome == "raster":
 		_lines.append([at.y, LINE_S])
@@ -295,6 +333,8 @@ func tick(delta: float, view: RoomView) -> void:
 		_ring_flash[i] = maxf(0.0, _ring_flash[i] - delta)
 	if biome == "raster":
 		_raster_tick(delta)
+	if biome == "network":
+		_network_tick(delta)
 	for i: int in _freed.keys():
 		_freed[i] = float(_freed[i]) - delta
 		if float(_freed[i]) <= 0.0:
@@ -470,6 +510,72 @@ func _raster_tick(delta: float) -> void:
 	_lines = _lines.filter(func(l: Array) -> bool: return float(l[1]) > 0.0)
 
 
+func _packet(tray: int, pos: float, v: float) -> void:
+	if packets.size() >= MAX_PACKETS:
+		packets.pop_front()
+	packets.append({"tray": tray, "pos": pos, "v": v, "s": 1.0})
+
+
+## M124.5: packets are sent (in turn along the trays, each way in turn), move, and leave at the
+## tray's end; under a boss's tell each turns toward the boss and is gone as it gets there.
+func _network_tick(delta: float) -> void:
+	if trays.is_empty():
+		return
+	var fight := wake and clear_t < 0.0
+	var every := PACKET_EVERY / maxf(0.2, power()) if fight else PACKET_CLEAR
+	if boss_k > 0.0:
+		every = PACKET_EVERY * 0.5
+	_packet_left -= delta
+	if _packet_left <= 0.0:
+		_packet_left = every
+		var t := KitArt.hash3(_packet_n, 3, 97) % trays.size()
+		var fwd := _packet_n % 2 == 0
+		_packet(t, float(trays[t][2]) if fwd else float(trays[t][3]), PACKET_V if fwd else -PACKET_V)
+		_packet_n += 1
+	for p: Dictionary in packets:
+		var tr: Array = trays[int(p["tray"])]
+		if boss_k > 0.0:
+			var target := _boss_at.x if bool(tr[0]) else _boss_at.y
+			var dir := signf(target - float(p["pos"]))
+			p["v"] = dir * PACKET_V * (1.0 + boss_k)
+			if absf(target - float(p["pos"])) < 6.0:
+				p["s"] = 0.0
+		p["pos"] = float(p["pos"]) + float(p["v"]) * delta
+		if float(p["pos"]) < float(tr[2]) or float(p["pos"]) > float(tr[3]):
+			p["s"] = 0.0
+	packets = packets.filter(func(p: Dictionary) -> bool: return float(p["s"]) > 0.0)
+
+
+## M124.5: a packet's place (art px), or null under a block.
+func packet_at(p: Dictionary) -> Variant:
+	var tr: Array = trays[int(p["tray"])]
+	var at := Vector2(float(p["pos"]), float(tr[1])) if bool(tr[0]) else Vector2(float(tr[1]), float(p["pos"]))
+	for b: Rect2 in _block_px:
+		if b.has_point(at):
+			return null
+	return at
+
+
+func _gather_network() -> void:
+	if biome != "network":
+		return
+	var glow := (0.35 if clear_t >= 0.0 or not wake else 0.25 * power()) * (1.0 - boss_k)
+	for tr: Array in trays:
+		var a := Vector2(float(tr[2]), float(tr[1])) if bool(tr[0]) else Vector2(float(tr[1]), float(tr[2]))
+		var b := Vector2(float(tr[3]), float(tr[1])) if bool(tr[0]) else Vector2(float(tr[1]), float(tr[3]))
+		if segs.size() < MAX_SEGS:
+			segs.append(Vector4(a.x, a.y, b.x, b.y))
+			seg_i.append(SEG_I * glow)
+	var cyan := KitArt.c("cyan", 4)
+	var lime := KitArt.c("lime", 4)
+	for p: Dictionary in packets:
+		var at: Variant = packet_at(p)
+		if at == null:
+			continue
+		_light(at, 14.0, 0.26)
+		halos.append([at, 5, cyan if bool(trays[int(p["tray"])][0]) else lime, 0.9])
+
+
 func _gather_raster() -> void:
 	if biome != "raster":
 		return
@@ -534,6 +640,7 @@ func _gather(view: RoomView) -> void:
 	_gather_cells()
 	_gather_rings()
 	_gather_raster()
+	_gather_network()
 	var pw := power()
 	var px_w := RoomView.PX
 	for b: Dictionary in buses:
