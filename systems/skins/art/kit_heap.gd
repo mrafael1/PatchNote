@@ -454,20 +454,8 @@ static func room(cols: int, rows: int, doors: Array, blocks: Array, salt := 0, b
 static func _heap_floor(b: KitBuf, cols: int, rows: int, salt: int) -> void:
 	var h := KitArt.ramp("heap")
 	b.rect(T, 2 * T, (cols - 2) * T, (rows - 3) * T, h[2])
-	var r := 2
-	while r < rows - 1:
-		var bh := mini(2, rows - 1 - r)
-		var c := 1
-		while c < cols - 1:
-			var hs := KitArt.hash3(c + salt * 131, r, 70)
-			var bw := mini(2 + hs % 2, cols - 1 - c)
-			if bh == 2 and (hs >> 4) % 3 == 0:
-				_alloc(b, c, r, bw, 1, salt)
-				_alloc(b, c, r + 1, bw, 1, salt)
-			else:
-				_alloc(b, c, r, bw, bh, salt)
-			c += bw
-		r += bh
+	for q: Rect2i in cells(cols, rows, salt):
+		_alloc(b, q.position.x, q.position.y, q.size.x, q.size.y, salt)
 	# Faint traces between the blocks and a few corrupt specks.
 	for i in 5:
 		var hx := 2 * T + KitArt.hash3(salt, i, 71) % ((cols - 5) * T)
@@ -478,6 +466,27 @@ static func _heap_floor(b: KitBuf, cols: int, rows: int, salt: int) -> void:
 		var px := T + 4 + KitArt.hash3(salt, i, 74) % ((cols - 2) * T - 8)
 		var py := 2 * T + 4 + KitArt.hash3(salt, i, 75) % ((rows - 3) * T - 8)
 		b.put(px, py, KitArt.c("magenta", 1))
+
+
+## The heap floor's allocated blocks, in tiles (Rect2i: column, row, width, height), in the order the
+## floor draws them. M124.2: RoomLight lights them as memory cells.
+static func cells(cols: int, rows: int, salt: int) -> Array[Rect2i]:
+	var out: Array[Rect2i] = []
+	var r := 2
+	while r < rows - 1:
+		var bh := mini(2, rows - 1 - r)
+		var c := 1
+		while c < cols - 1:
+			var hs := KitArt.hash3(c + salt * 131, r, 70)
+			var bw := mini(2 + hs % 2, cols - 1 - c)
+			if bh == 2 and (hs >> 4) % 3 == 0:
+				out.append(Rect2i(c, r, bw, 1))
+				out.append(Rect2i(c, r + 1, bw, 1))
+			else:
+				out.append(Rect2i(c, r, bw, bh))
+			c += bw
+		r += bh
+	return out
 
 
 const HEX := "0123456789ABCDEF"

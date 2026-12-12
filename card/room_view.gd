@@ -118,7 +118,7 @@ func _light_room() -> void:
 	if _floor_mat == null:
 		_floor_mat = ShaderMaterial.new()
 		_floor_mat.shader = LIGHT_SHADER
-	var lift := KitArt.c("bios" if biome == "boot" else "floor", 4)
+	var lift := KitArt.c({"boot": "bios", "heap": "heap"}.get(biome, "floor"), 4)
 	_floor_mat.set_shader_parameter("lift", Vector3(lift.r, lift.g, lift.b))
 	_floor.material = _floor_mat
 	light.show(room, biome)
@@ -153,6 +153,10 @@ func _push_light() -> void:
 	if not light.segs.is_empty():
 		_floor_mat.set_shader_parameter("segs", light.segs)
 		_floor_mat.set_shader_parameter("seg_i", light.seg_i)
+	_floor_mat.set_shader_parameter("rect_count", light.rects.size())
+	if not light.rects.is_empty():
+		_floor_mat.set_shader_parameter("rects", light.rects)
+		_floor_mat.set_shader_parameter("rect_i", light.rect_i)
 
 
 ## M124: a foe died at `at` (world px): its pulse runs to the nearest door.
@@ -608,6 +612,7 @@ func _draw_buses() -> void:
 					draw_rect(Rect2((Vector2(px[i]) + o - Vector2.ONE) * PX, Vector2(3, 3) * PX), c[0])
 				for i in range(n0, n):
 					draw_rect(Rect2((Vector2(px[i]) + o) * PX, Vector2(PX, PX)), c[1])
+	_draw_cells()
 	for p: Dictionary in light.pulses:
 		var px: Array[Vector2i] = light.buses[int(p["bus"])]["px"]
 		var head := roundi(float(p["pos"]))
@@ -624,6 +629,28 @@ func _draw_buses() -> void:
 					draw_rect(Rect2(at * PX, Vector2(PX, PX)), c[1])
 				if j < 2:
 					draw_rect(Rect2(at * PX, Vector2(PX, PX)), Color.WHITE)
+
+
+## M124.2: THE HEAP's allocated blocks: a cyan rim on each and an LED in its corner; a block just
+## freed by a kill flashes its whole rim bright.
+func _draw_cells() -> void:
+	if light.cells.is_empty():
+		return
+	var cy := KitArt.ramp("cyan")
+	var rim := KitArt.alpha(cy[2], 0.4)
+	for i in light.cells.size():
+		var st := light.cell_state[i]
+		if st == 0:
+			continue
+		var q := light.cells[i]
+		var c: Color = rim if st == 1 else cy[4]
+		var at := Vector2(q.position) * PX
+		var sz := Vector2(q.size) * PX
+		draw_rect(Rect2(at, Vector2(sz.x, PX)), c)
+		draw_rect(Rect2(at, Vector2(PX, sz.y)), c)
+		draw_rect(Rect2(at + Vector2(0, sz.y - PX), Vector2(sz.x, PX)), c)
+		draw_rect(Rect2(at + Vector2(sz.x - PX, 0), Vector2(PX, sz.y)), c)
+		draw_rect(Rect2(at + Vector2(2, 2) * PX, Vector2(2, 2) * PX), cy[4] if st == 1 else Color.WHITE)
 
 
 ## M124: the halos RoomLight gathered: three flat rings each, added over what is there.

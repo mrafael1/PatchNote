@@ -16,6 +16,11 @@ uniform int seg_count = 0;
 uniform vec4 segs[24];
 uniform float seg_i[24];
 uniform float seg_r = 12.0;
+// M124.2: THE HEAP's allocated blocks (x, y, w, h), lit inside and falling off past their edge.
+uniform int rect_count = 0;
+uniform vec4 rects[48];
+uniform float rect_i[48];
+uniform float rect_r = 6.0;
 uniform float vignette = 0.035;
 uniform vec3 lift = vec3(0.13, 0.22, 0.94);
 
@@ -42,6 +47,15 @@ void fragment() {
 		vec2 ab = segs[i].zw - a;
 		float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 0.0001), 0.0, 1.0);
 		l += seg_i[i] * max(0.0, 1.0 - distance(p, a + ab * t) / seg_r);
+	}
+	for (int i = 0; i < 48; i++) {
+		if (i >= rect_count) {
+			break;
+		}
+		vec2 h = rects[i].zw * 0.5;
+		vec2 c = rects[i].xy + h;
+		float d = length(max(abs(p - c) - h, vec2(0.0)));
+		l += rect_i[i] * max(0.0, 1.0 - d / rect_r);
 	}
 	vec2 lo = p - floor_rect.xy;
 	vec2 hi = floor_rect.xy + floor_rect.zw - p;

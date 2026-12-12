@@ -88,7 +88,7 @@ func _until_tell(attack: StringName, part: float) -> bool:
 		var b := _boss()
 		if b == null:
 			return false
-		if StringName(b.get(&"attack")) == attack and int(b.get(&"act")) == 1 and float(b.call(&"tell_progress")) >= part:
+		if StringName(b.get(&"attack")) == attack and int(b.get(&"act")) == 1 and b.has_method(&"tell_progress") and float(b.call(&"tell_progress")) >= part:
 			await process_frame
 			return true
 	return false
@@ -191,7 +191,19 @@ func _run() -> void:
 		_game.player.global_position = room_script.middle() + Vector2(-260, 230)
 		await _wait(20)
 		await _shot("9_boss_enter")
-		if await _until_tell(&"ring", 0.6):
+		if _stage != 1:
+			# M124.2: another stage's boss: one shot well into its first telegraph (card_tells), then on.
+			var seen := 0
+			for i in 900:
+				await physics_frame
+				var bb := _boss()
+				seen = seen + 1 if bb != null and not (bb.call(&"card_tells") as Array).is_empty() else 0
+				if seen >= 24:
+					break
+			await _shot("10_boss_tell")
+			quit(0)   # the rest of this section is VIRUS.EXE's (its attacks, its zones)
+			return
+		elif await _until_tell(&"ring", 0.6):
 			await _shot("10_boss_p1_ring_tell")
 		if await _until_tell(&"charge", 0.7):
 			await _shot("11_boss_p1_charge_tell")

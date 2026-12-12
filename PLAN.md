@@ -370,6 +370,7 @@ the milestone's Numbers.
 | M122 | **Title: the computer on a desk, PLAY pushes into the screen** | owner 2026-12-11 ("implement" mockup v31 `.check/mockups/v31/title.html`; then "diegetic PLAY": lock, fade the logo and rows, the glass glows, zoom into the screen, no hard cut): the start screen fills the frame; PLAY, SETTINGS, FEEDBACK, QUIT; OPEN LOG FOLDER in the feedback panel; QUIT powers the screen off (built: 2.27) | new test_m122 (7); test_m86, test_m87, test_m114 title list |
 | M122.1 | **Title: the night desk (mockup v33)** | owner 2026-12-11 ("upgrade current one to this", `.check/mockups/v33/title.html`): a dark room lit by the screen alone, a lower camera and a deep desk top, parallax, things to click, the desk keyboard's keys going down, PLAY's camera into the screen over 1.5 s, QUIT darkens the room (built: 2.28) | test_m122 (10) |
 | M124 | **Living light: THE BOOT SECTOR lights itself** | owner 2026-12-12 ("Living light" mockup, `.check/light_pass/mockup.html`: "your view seems really good", enemy shots stay red, keep the cyan traces): the floor one step down and lit in flat steps by its own buses, key traces, racks, doors, the player, shots and bits; a fight room wakes, kills pulse to the doors, a clear powers the doors; halos; a kill's camera kick (built: 2.30) | new test_m124 (5); captures `.check/m124` |
+| M124.2 | **Living light: THE HEAP, its memory blinks** | owner 2026-12-12 ("go on to next stages"): the heap floor's allocated blocks blink as memory is allocated and freed; a kill frees its block; the clear defrags the room; DEFRAG's tells are a brownout (built: 2.32) | test_m124 (8); captures `.check/m124_2` |
 | M124.1 | **Living light: THE BOARD, and the boss brownout** | owner 2026-12-12 ("start next stage"): stage 2's buses carry gold power, its wall lamps and monitors light the floor, VIRUS.EXE's tells dim the room and drain the buses toward it, the release flashes (built: 2.31) | test_m124 (7); captures `.check/m125` |
 | M123 | **The hub: SYSOP's desktop between the title and the run (mockup v34b)** | owner 2026-12-11 ("there will be a hub before entering a run now", `.check/mockups/v34/hub.html`): PLAY's zoom lands on a desktop; folders TUTORIAL / UPGRADES / DEBUG ROOM / RUN, tray SETTINGS / SHUT DOWN; the robot walks to the chosen one and goes in; RUN deploys (bars), DEBUG ROOM a safe window room (built: 2.29) | test_m123 (9) |
 
@@ -852,6 +853,21 @@ Owner 2026-12-12 ("start next stage"). Stage 2, THE BOARD (biome ""), the run's 
 **Numbers.** Card hash unchanged (`ref_m115`). test_m124 7/7 (+2: the lamps and monitors are recorded; a boss tell dims and drains, its release flashes, no flash under reduce_flashing; the stage test now checks THE BOARD lit gold and THE HEAP unlit).
 
 **Review.** One build pass; captures `.check/m125` (the elite fight, the boss door room, the fountain, VIRUS.EXE's tells and death, the reward) checked against `.check/m125_before`. The boss's first halo (radius 8-30) hid behind its body: raised to 26-52.
+
+### 2.32 As built (M124.2): living light, THE HEAP
+
+Owner 2026-12-12 ("go on to next stages once you finish this one", away; no full suite). Stage 3, THE HEAP: no buses; its light is its memory.
+- `KitHeap.cells` (factored out of `_heap_floor`, same pixels) gives the floor's allocated blocks; `RoomLight` keeps the ones that show (not under an interior block, nor under a special room's middle floor).
+- A block is allocated (lit) or free: in a fight 35% of them at a time (times the wake's power), each changing every 0.55 s on its own phase (`KitArt.hash3` on the block and the clock, no stream); once clear 40%, every 1.8 s. A lit block brightens its own floor (the shader's new rect lights: inside, then 6 px past its edge), wears a cyan rim (alpha 0.4) and a cyan LED in its corner with a small halo.
+- A kill frees the block under it: its rim and LED flash white-cyan for 0.3 s, then it stays dark 1.3 s more. The clear defrags the room: a sweep lights every block from the middle out over 1 s, then it settles.
+- The brownout reads a boss without `tell_progress` from its `card_tells()`: while it shows tells the brownout deepens over 0.7 s (DEFRAG.EXE). Fewer blocks stay allocated as it drains.
+- `tools/card_stage_shots.gd`: another stage's boss gets one shot well into its first telegraph (`10_boss_tell`), then the tool quits (the rest of that section is VIRUS.EXE's).
+
+**Deviations.** 55% of the blocks lit in a clear room read busy in the captures: 40%, rims at 0.4.
+
+**Numbers.** Card hash unchanged (`ref_m115`). test_m124 8/8 (+1: the blocks tile the floor, blink over time and not all at once, a kill's flash then dark, the clear's sweep; the stage test: THE HEAP lit, THE KERNEL not). No check.ps1 (owner: no full suite while away).
+
+**Review.** One build pass; captures `.check/m124_2` (the elite room cleared, DEFRAG's bite tell) against `.check/m124_2_before`.
 
 ## 3. Still open (each with a proposed default)
 - **M124 / M124.1 (2.30, 2.31):** stages 1 and 2 are lit; my default for the rest: one stage per pass with its own source (Heap memory cells, Kernel power rails, Raster scanlines, Network packets, Source text), each boss's tell a brownout. Is the brownout too dark for a fight?

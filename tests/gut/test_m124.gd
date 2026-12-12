@@ -79,7 +79,10 @@ func test_only_the_boot_stage_lights_its_floor() -> void:
 	assert_eq(game.room_view.light.ramp, KitProps.bus_ramp(), "its buses carry gold power")
 	game.free()
 	await _boot(2)
-	assert_null(game.room_view.light, "THE HEAP is not lit yet")
+	assert_not_null(game.room_view.light, "M124.2: THE HEAP is lit too")
+	game.free()
+	await _boot(3)
+	assert_null(game.room_view.light, "THE KERNEL is not lit yet")
 	assert_null((game.room_view.get_node("Floor") as Node2D).material, "its floor is drawn as baked")
 
 
@@ -200,3 +203,43 @@ func test_m124_1_a_boss_tell_is_a_brownout_and_its_release_flashes() -> void:
 	light.tick(0.016, game.room_view)
 	assert_almost_eq(light.ambient(), calm, 0.001, "no flash under reduce_flashing")
 	boss.free()
+
+
+func test_m124_2_the_heaps_blocks_blink_a_kill_frees_one_and_the_clear_defrags() -> void:
+	var cols := StageRoom.BASE_COLS
+	var rows := StageRoom.BASE_ROWS
+	var tiles := 0
+	for q: Rect2i in KitHeap.cells(cols, rows, 11):
+		tiles += q.size.x * q.size.y
+	assert_eq(tiles, (cols - 2) * (rows - 3), "the blocks tile the floor")
+	await _boot(2)
+	var room: StageRoom = null
+	for r in game.stage.rooms:
+		if r.kind == StageRoom.NORMAL and not r.cleared and room == null:
+			room = r
+	game.enter_room(room.index, "")
+	var light: RoomLight = game.room_view.light
+	assert_true(light.buses.is_empty(), "no buses: its light is its memory")
+	assert_gt(light.cells.size(), 20, "its blocks")
+	light.awake_t = 5.0   # awake
+	var lit := {}
+	for i in 12:
+		light.tick(0.3, game.room_view)
+		for k in light.cells.size():
+			if light.cell_state[k] == 1:
+				lit[k] = true
+	assert_gt(lit.size(), 4, "blocks are allocated over time")
+	assert_lt(light.rects.size(), light.cells.size(), "not all at once")
+	var at := Vector2(light.cells[3].get_center())
+	light.on_kill(at)
+	light.tick(0.016, game.room_view)
+	assert_eq(light.cell_state[3], 2, "a kill frees the block under it: a flash...")
+	light.tick(RoomLight.FREE_FLASH + 0.05, game.room_view)
+	assert_eq(light.cell_state[3], 0, "...then it is dark")
+	room.cleared = true
+	light.tick(0.016, game.room_view)
+	light.tick(RoomLight.SWEEP_S * 0.95, game.room_view)
+	var on := 0
+	for k in light.cells.size():
+		on += 1 if light.cell_state[k] != 0 else 0
+	assert_gt(on, light.cells.size() * 3 / 4, "the clear's defrag sweep lights the room")

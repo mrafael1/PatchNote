@@ -11,11 +11,16 @@ extends RefCounted
 ## M124.1: THE BOARD (biome "") too: its buses carry gold power, its wall lamps and monitors light
 ## the floor, and its boss's tell is a brownout: the room dims and the buses drain toward the boss
 ## through the tell, then the release flashes (not under reduce_flashing) and the power comes back.
+## M124.2: THE HEAP: no buses; its light is its memory. The floor's allocated blocks (KitHeap.cells)
+## blink on and off as they are allocated and freed (quick in a fight, slow once clear), each lit one
+## brightening its block and showing a cyan LED in its corner; a kill frees the block under it (a
+## flash, then dark a while); the clear defrags the room (a sweep lights every block from the
+## middle out, then it settles); a boss's tell frees blocks as it drains.
 ## Presentation only: it reads the room, the doors and the bodies on the floor and changes none of
 ## them. No RNG (the idle pulses take the buses in turn), no Tuning, no rules.
 
 ## The stages lit so far: THE BOOT SECTOR, THE BOARD.
-const BIOMES: Array[String] = ["boot", ""]
+const BIOMES: Array[String] = ["boot", "", "heap"]
 
 const WAKE_DELAY := 0.15   ## s after a fight room is shown before its power comes up
 const WAKE_S := 0.9        ## s the power takes to flood its buses
@@ -37,6 +42,16 @@ const FLASH_S := 0.25      ## a door lit by a pulse that reached it
 const BROWNOUT := 0.34     ## M124.1: how far a boss's full tell takes the ambient down
 const RELEASE_S := 0.15    ## M124.1: the flash as the tell lets go (none under reduce_flashing)
 const DRAIN_EVERY := 0.11  ## M124.1: s between the pulses running to the boss as it drains
+const TELL_RAMP_S := 0.7   ## M124.2: a boss without tell_progress: its brownout deepens this fast while it shows tells
+const MAX_RECTS := 48      ## M124.2: room_light.gdshader's lit-block array
+const CELL_I := 0.14       ## a lit block's light
+const CELL_FIGHT := 35     ## % of the blocks allocated at a time in a fight...
+const CELL_FIGHT_S := 0.55 ## ...changing this often
+const CELL_CLEAR := 40     ## ...and once the room is clear
+const CELL_CLEAR_S := 1.8
+const FREE_S := 1.6        ## a block freed by a kill stays dark this long...
+const FREE_FLASH := 0.3    ## ...after flashing this long
+const SWEEP_S := 1.0       ## the clear's defrag sweep, from the middle out
 
 ## The buses: {"side", "px" (pixels of its first line, from the door inward), "chain" (its
 ## corners, Vector2)}.
@@ -58,6 +73,14 @@ var boss_k := 0.0          ## M124.1: 0..1 through the boss's tell under way (0:
 var _boss_at := Vector2.ZERO
 var _release := 0.0        ## s left of the release flash
 var _drain_left := 0.0
+var biome := ""
+var cells: Array[Rect2i] = []   ## M124.2: THE HEAP's blocks (art px)
+## M124.2: each block now: 0 free, 1 allocated, 2 flashing (just freed by a kill).
+var cell_state := PackedByteArray()
+var _freed := {}           ## block index -> s left dark
+var _t := 0.0              ## the blink clock (s since shown)
+var rects := PackedVector4Array()
+var rect_i := PackedFloat32Array()
 
 ## What tick() gathered, for the shader and RoomView: lights as Vector4(x, y, radius, strength)
 ## in art px; trace segments as Vector4(ax, ay, bx, by) with seg_i their strengths; halos as
@@ -69,8 +92,14 @@ var halos: Array = []
 
 
 ## A room is shown: its buses (KitBoot.light_buses), asleep if it still has a fight.
-func show(r: StageRoom, biome := "boot") -> void:
+func show(r: StageRoom, p_biome := "boot") -> void:
+	biome = p_biome
 	ramp = KitBoot.bus_ramp() if biome == "boot" else KitProps.bus_ramp()
+	cells.clear()
+	_freed.clear()
+	_t = 0.0
+	if biome == "heap":
+		_heap_cells(r)
 	boss_k = 0.0
 	_release = 0.0
 	buses.clear()
@@ -78,8 +107,11 @@ func show(r: StageRoom, biome := "boot") -> void:
 	keys.clear()
 	door_flash.clear()
 	_muzzles.clear()
-	var list := KitBoot.light_buses(StageRoom.cols, StageRoom.rows, r.sides(), r.blocks, r.salt, r.kind) if biome == "boot" \
-			else KitProps.light_buses(StageRoom.cols, StageRoom.rows, r.sides(), r.blocks, r.salt, r.kind)
+	var list: Array = []
+	if biome == "boot":
+		list = KitBoot.light_buses(StageRoom.cols, StageRoom.rows, r.sides(), r.blocks, r.salt, r.kind)
+	elif biome == "":
+		list = KitProps.light_buses(StageRoom.cols, StageRoom.rows, r.sides(), r.blocks, r.salt, r.kind)
 	for b: Dictionary in list:
 		var pts: Array = b["pts"]
 		var px: Array[Vector2i] = []
@@ -99,6 +131,29 @@ func show(r: StageRoom, biome := "boot") -> void:
 	clear_t = -1.0
 	_idle_left = IDLE_AFTER if wake else 0.3
 	_idle_k = 0
+
+
+## M124.2: the heap floor's blocks that show (not under an interior block, nor under a special
+## room's own floor in the middle), art px.
+func _heap_cells(r: StageRoom) -> void:
+	var cols := StageRoom.cols
+	var rows := StageRoom.rows
+	var hidden: Array[Rect2i] = []
+	for q: Array in r.blocks:
+		hidden.append(Rect2i(int(q[0]), int(q[1]), int(q[2]), int(q[3])) )
+	var special := r.kind == "elite" or r.kind == "fountain" or r.kind == "boss"
+	var mid := Vector2i(cols * 8, (2 * 16 + rows * 16 - 16) / 2)
+	var zone := Rect2i(mid.x - 124, mid.y - 90, 248, 180)
+	for q: Rect2i in KitHeap.cells(cols, rows, r.salt):
+		var covered := false
+		for b: Rect2i in hidden:
+			covered = covered or b.intersects(q)
+		var px := Rect2i(q.position * 16, q.size * 16)
+		if covered or (special and zone.intersects(px)):
+			continue
+		cells.append(px)
+	cell_state.resize(cells.size())
+	cell_state.fill(0)
 
 
 ## 0..1: how far the power has flooded the buses from the doors.
@@ -139,6 +194,18 @@ func on_kill(at: Vector2) -> void:
 				best_k = k
 	if best >= 0:
 		pulses.append({"bus": best, "pos": float(best_k), "v": -KILL_V, "s": 1.0})
+	# M124.2: THE HEAP: the block under it is freed (or the nearest one).
+	var near := -1
+	var near_d := INF
+	for i in cells.size():
+		var d := at.distance_squared_to(Vector2(cells[i].get_center()))
+		if cells[i].has_point(Vector2i(at)):
+			d = 0.0
+		if d < near_d:
+			near_d = d
+			near = i
+	if near >= 0:
+		_freed[near] = FREE_S
 
 
 ## The player fired from `at` (art px): a muzzle light for a moment.
@@ -150,6 +217,11 @@ func on_shot(at: Vector2) -> void:
 func tick(delta: float, view: RoomView) -> void:
 	var r := view.room
 	awake_t += delta
+	_t += delta
+	for i: int in _freed.keys():
+		_freed[i] = float(_freed[i]) - delta
+		if float(_freed[i]) <= 0.0:
+			_freed.erase(i)
 	if r.cleared and not _was_cleared and wake:
 		clear_t = 0.0
 		for i in buses.size():
@@ -198,10 +270,15 @@ func _boss_tick(delta: float, view: RoomView) -> void:
 	if tree == null:
 		return
 	for e in tree.get_nodes_in_group(&"enemy"):
-		if e.get(&"card_boss") == true and e.has_method(&"tell_progress") and e is Node2D:
+		if e.get(&"card_boss") != true or not (e is Node2D):
+			continue
+		if e.has_method(&"tell_progress"):
 			boss_k = clampf(float(e.call(&"tell_progress")), 0.0, 1.0)
-			_boss_at = (e as Node2D).global_position / RoomView.PX + Vector2(0, -10)
-			break
+		elif e.has_method(&"card_tells"):
+			# M124.2: a boss that only shows its tells (DEFRAG): the brownout deepens while it does.
+			boss_k = minf(1.0, was + delta / TELL_RAMP_S) if not (e.call(&"card_tells") as Array).is_empty() else 0.0
+		_boss_at = (e as Node2D).global_position / RoomView.PX + Vector2(0, -10)
+		break
 	if was > 0.6 and boss_k <= 0.0 and not SaveGame.reduce_flashing():
 		_release = RELEASE_S
 	if boss_k > 0.0:
@@ -256,11 +333,48 @@ func _light(at: Vector2, radius: float, strength: float) -> void:
 		points.append(Vector4(at.x, at.y, radius, strength))
 
 
+## M124.2: which heap blocks are allocated now (cell_state), and their light (rects).
+func _gather_cells() -> void:
+	rects.clear()
+	rect_i.clear()
+	if cells.is_empty():
+		return
+	var pct := CELL_CLEAR
+	var period := CELL_CLEAR_S
+	if wake and (clear_t < 0.0 or clear_t < SWEEP_S):
+		pct = roundi(CELL_FIGHT * power())
+		period = CELL_FIGHT_S
+	pct = roundi(pct * (1.0 - boss_k))
+	var sweep := -1.0
+	if wake and clear_t >= 0.0 and clear_t < SWEEP_S:
+		sweep = clear_t / SWEEP_S * 300.0
+	var mid := Vector2(StageRoom.cols * 8, StageRoom.rows * 8 + 8)
+	var cyan := KitArt.c("cyan", 4)
+	for i in cells.size():
+		var q := cells[i]
+		var st := 0
+		if _freed.has(i):
+			st = 2 if float(_freed[i]) > FREE_S - FREE_FLASH else 0
+		elif sweep >= 0.0:
+			st = 1 if Vector2(q.get_center()).distance_to(mid) <= sweep else 0
+		else:
+			var slot := floori(_t / period + float(i * 37 % 100) / 100.0)
+			st = 1 if KitArt.hash3(i, slot, 91) % 100 < pct else 0
+		cell_state[i] = st
+		if st == 0:
+			continue
+		if rects.size() < MAX_RECTS:
+			rects.append(Vector4(q.position.x, q.position.y, q.size.x, q.size.y))
+			rect_i.append(CELL_I if st == 1 else CELL_I * 2.5)
+		halos.append([Vector2(q.position + Vector2i(3, 3)), 3 if st == 1 else 7, cyan, 0.6 if st == 1 else 1.0])
+
+
 func _gather(view: RoomView) -> void:
 	points.clear()
 	segs.clear()
 	seg_i.clear()
 	halos.clear()
+	_gather_cells()
 	var pw := power()
 	var px_w := RoomView.PX
 	for b: Dictionary in buses:
