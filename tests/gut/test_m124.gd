@@ -85,7 +85,10 @@ func test_only_the_boot_stage_lights_its_floor() -> void:
 	assert_not_null(game.room_view.light, "M124.3: THE KERNEL is lit too")
 	game.free()
 	await _boot(4)
-	assert_null(game.room_view.light, "RASTER is not lit yet")
+	assert_not_null(game.room_view.light, "M124.4: RASTER is lit too")
+	game.free()
+	await _boot(5)
+	assert_null(game.room_view.light, "NETWORK is not lit yet")
 	assert_null((game.room_view.get_node("Floor") as Node2D).material, "its floor is drawn as baked")
 
 
@@ -283,3 +286,38 @@ func test_m124_3_the_kernels_rings_ripple_a_kill_flashes_its_ring_the_clear_powe
 	light.tick(RoomLight.RING_FLASH_S, game.room_view)
 	for i in 3:
 		assert_gt(light.ring_k[i], 0.5, "the clear powers ring %d" % i)
+
+
+func test_m124_4_rasters_beam_sweeps_lights_the_triads_a_kill_redraws_its_row() -> void:
+	await _boot(4)
+	var room: StageRoom = null
+	for r in game.stage.rooms:
+		if r.kind == StageRoom.NORMAL and not r.cleared and room == null:
+			room = r
+	game.enter_room(room.index, "")
+	var light: RoomLight = game.room_view.light
+	assert_gt(light.triads.size() + light.hots.size(), 0, "the floor's triads and hot patches")
+	light.awake_t = 5.0
+	var top := 32.0
+	var bottom := (StageRoom.rows - 1) * 16.0
+	var seen_bottom := false
+	var flared := {}
+	for f in 80:
+		light.tick(RoomLight.BEAM_S / 60.0, game.room_view)
+		seen_bottom = seen_bottom or light.beam_y > bottom - 20.0
+		for i in light.triad_k.size():
+			if light.triad_k[i] > 0.9:
+				flared[i] = true
+	assert_true(seen_bottom, "the beam sweeps the floor")
+	assert_eq(flared.size(), light.triads.size(), "it flares every triad it passes")
+	var low := 9.0
+	for k in light.triad_k:
+		low = minf(low, k)
+	assert_lt(low, 0.6, "and they fade")
+	light.on_kill(Vector2(100, 120))
+	light.tick(0.016, game.room_view)
+	var line := false
+	for i in light.rects.size():
+		line = line or (absf(light.rects[i].y - 119.0) < 0.1 and light.rects[i].w == 2.0)
+	assert_true(line, "a kill redraws its row")
+	assert_gt(light.beam_y, top - 1.0, "the beam stays on the screen")

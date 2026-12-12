@@ -473,7 +473,7 @@ static func room(cols: int, rows: int, doors: Array, blocks: Array, salt := 0) -
 		for cl in range(1, cols - 1):
 			var px := cl * T
 			var py := r * T
-			match KitArt.hash3(cl + salt * 131, r, 55) % 31:
+			match mark(cl, r, salt):
 				0:
 					for n in 3:
 						b.rect(px + 4 + n * 3, py + 4, 2, 8, triad[n]).rect(px + 4 + n * 3, py + 4, 2, 1, f[4])
@@ -530,6 +530,22 @@ static func room(cols: int, rows: int, doors: Array, blocks: Array, salt := 0) -
 			for cy: int in [mr * T - 4, mr * T + 32]:
 				b.rect(lx, cy, 6, 4, i0).rect(lx + 1, cy + 1, 4, 1, a[4]).rect(lx + 1, cy + 2, 4, 1, a[2])
 	return b
+
+
+## The floor's own mark on tile (cl, r): 0 a subpixel triad, 1 a hot patch, 2 a bright scanline, 3 a
+## dead dot, else none. M124.4: RoomLight lights the triads and the hot patches.
+static func mark(cl: int, r: int, salt: int) -> int:
+	return KitArt.hash3(cl + salt * 131, r, 55) % 31
+
+
+## The tiles (column, row) whose mark is `kind` (see mark()).
+static func marks(cols: int, rows: int, salt: int, kind: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for r in range(2, rows - 1):
+		for cl in range(1, cols - 1):
+			if mark(cl, r, salt) == kind:
+				out.append(Vector2i(cl, r))
+	return out
 
 
 ## A fan grille on the wall cap (14 x 12).

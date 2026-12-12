@@ -19,11 +19,15 @@ extends RefCounted
 ## M124.3: THE KERNEL: its light runs in the privilege rings round the room's middle. In a fight a
 ## ripple of power runs out from Ring 0 to the outer ring, over and over; a kill flashes the ring it
 ## fell on; the clear powers all three, a slow ripple on top; a boss's tell drains them.
+## M124.4: RASTER: its light is the screen's refresh. A beam sweeps the floor top to bottom (quick
+## in a fight, slow once clear), a phosphor trail behind it; the stuck subpixel triads flare as it
+## passes and fade; the hot patches glow orange; a kill redraws its row (a flash line); a boss's
+## tell holds the beam (VSYNC: it waits for the sync) as the room browns out.
 ## Presentation only: it reads the room, the doors and the bodies on the floor and changes none of
 ## them. No RNG (the idle pulses take the buses in turn), no Tuning, no rules.
 
 ## The stages lit so far: THE BOOT SECTOR, THE BOARD.
-const BIOMES: Array[String] = ["boot", "", "heap", "kernel"]
+const BIOMES: Array[String] = ["boot", "", "heap", "kernel", "raster"]
 
 const WAKE_DELAY := 0.15   ## s after a fight room is shown before its power comes up
 const WAKE_S := 0.9        ## s the power takes to flood its buses
@@ -59,6 +63,11 @@ const RING_I := 0.22       ## M124.3: a fully lit ring's light, at its line
 const RIPPLE_S := 1.4      ## a fight's ripple, Ring 0 out to the last ring
 const RIPPLE_CLEAR_S := 3.0
 const RING_FLASH_S := 0.35 ## a kill's ring flash
+const BEAM_S := 1.6        ## M124.4: the refresh beam's sweep, top to bottom, in a fight...
+const BEAM_CLEAR_S := 3.2  ## ...and once clear
+const BEAM_I := 0.2        ## its light
+const PHOSPHOR_S := 1.1    ## a triad's flare fades over this
+const LINE_S := 0.35       ## a kill's redrawn row
 
 ## The buses: {"side", "px" (pixels of its first line, from the door inward), "chain" (its
 ## corners, Vector2)}.
@@ -89,6 +98,11 @@ var _t := 0.0              ## the blink clock (s since shown)
 var rects := PackedVector4Array()
 var rings: Array[Vector4] = []   ## M124.3: THE KERNEL's rings (mid x, mid y, rx, ry), Ring 0 first
 var ring_dots: Array[PackedVector2Array] = []
+var triads: Array[Vector2] = []    ## M124.4: RASTER's subpixel triads (art px, their middle)
+var triad_k := PackedFloat32Array()
+var hots: Array[Vector2] = []      ## its hot patches (art px, their middle)
+var beam_y := 0.0                  ## the refresh beam (art px y; on the floor or past it)
+var _lines: Array = []             ## [[art px y, s left]]
 var ring_k := PackedFloat32Array()   ## each ring's light now, 0..1+
 var _ring_flash := PackedFloat32Array()
 var rect_i := PackedFloat32Array()
@@ -110,6 +124,20 @@ func show(r: StageRoom, p_biome := "boot") -> void:
 	_freed.clear()
 	rings.clear()
 	ring_dots.clear()
+	triads.clear()
+	hots.clear()
+	_lines.clear()
+	triad_k.resize(0)
+	beam_y = 2.0 * 16.0
+	if biome == "raster":
+		for t: Vector2i in KitRaster.marks(StageRoom.cols, StageRoom.rows, r.salt, 0):
+			if not _under_block(r, t):
+				triads.append(Vector2(t * 16) + Vector2(8, 8))
+		for t: Vector2i in KitRaster.marks(StageRoom.cols, StageRoom.rows, r.salt, 1):
+			if not _under_block(r, t):
+				hots.append(Vector2(t * 16) + Vector2(8, 8))
+		triad_k.resize(triads.size())
+		triad_k.fill(0.0)
 	ring_k.resize(0)
 	if biome == "kernel" and KitKernel.has_rings(r.kind):
 		var mid := KitKernel.ring_mid(StageRoom.cols, StageRoom.rows)
@@ -154,6 +182,14 @@ func show(r: StageRoom, p_biome := "boot") -> void:
 	clear_t = -1.0
 	_idle_left = IDLE_AFTER if wake else 0.3
 	_idle_k = 0
+
+
+## M124.4: is tile `t` under one of the room's interior blocks?
+static func _under_block(r: StageRoom, t: Vector2i) -> bool:
+	for q: Array in r.blocks:
+		if Rect2i(int(q[0]), int(q[1]), int(q[2]), int(q[3])).has_point(t):
+			return true
+	return false
 
 
 ## M124.2: the heap floor's blocks that show (not under an interior block, nor under a special
@@ -240,6 +276,9 @@ func on_kill(at: Vector2) -> void:
 			ri = i
 	if ri >= 0:
 		_ring_flash[ri] = RING_FLASH_S
+	# M124.4: RASTER: its row is redrawn.
+	if biome == "raster":
+		_lines.append([at.y, LINE_S])
 
 
 ## The player fired from `at` (art px): a muzzle light for a moment.
@@ -254,6 +293,8 @@ func tick(delta: float, view: RoomView) -> void:
 	_t += delta
 	for i in _ring_flash.size():
 		_ring_flash[i] = maxf(0.0, _ring_flash[i] - delta)
+	if biome == "raster":
+		_raster_tick(delta)
 	for i: int in _freed.keys():
 		_freed[i] = float(_freed[i]) - delta
 		if float(_freed[i]) <= 0.0:
@@ -405,6 +446,63 @@ func _gather_cells() -> void:
 		halos.append([Vector2(q.position + Vector2i(3, 3)), 3 if st == 1 else 7, cyan, 0.6 if st == 1 else 1.0])
 
 
+## M124.4: the refresh beam moves (held by a boss's tell), the triads it passes flare, the rows a
+## kill redrew fade.
+func _raster_tick(delta: float) -> void:
+	var top := 2.0 * 16.0
+	var bottom := (StageRoom.rows - 1) * 16.0
+	var span := bottom - top
+	var fight := wake and clear_t < 0.0
+	var v := span / (BEAM_S if fight else BEAM_CLEAR_S) * (1.0 - boss_k)
+	var was := beam_y
+	beam_y += v * delta
+	if beam_y > bottom + span * 0.25:   # a short blank before the next frame
+		beam_y = top
+		was = top - 1.0
+	for i in triads.size():
+		var y := triads[i].y
+		if y > was and y <= beam_y:
+			triad_k[i] = 1.0
+		else:
+			triad_k[i] = maxf(0.0, triad_k[i] - delta / PHOSPHOR_S)
+	for l: Array in _lines:
+		l[1] = float(l[1]) - delta
+	_lines = _lines.filter(func(l: Array) -> bool: return float(l[1]) > 0.0)
+
+
+func _gather_raster() -> void:
+	if biome != "raster":
+		return
+	var x0 := 16.0
+	var w := (StageRoom.cols - 2) * 16.0
+	var top := 2.0 * 16.0
+	var bottom := (StageRoom.rows - 1) * 16.0
+	var pw := power() if wake and clear_t < 0.0 else 1.0
+	if beam_y <= bottom:
+		var trail := [[3.0, 1.0], [8.0, 0.5], [14.0, 0.25]]
+		var above := 0.0
+		for t: Array in trail:
+			var hgt := float(t[0])
+			var y := maxf(top, beam_y - above - hgt)
+			rects.append(Vector4(x0, y, w, maxf(0.0, beam_y - above - y)))
+			rect_i.append(BEAM_I * float(t[1]) * pw)
+			above += hgt
+	for l: Array in _lines:
+		var k := float(l[1]) / LINE_S
+		rects.append(Vector4(x0, float(l[0]) - 1.0, w, 2.0))
+		rect_i.append(0.3 * k)
+	var mint := KitArt.c("mint", 4)
+	for i in triads.size():
+		var k := triad_k[i]
+		if k > 0.05:
+			_light(triads[i], 16.0, 0.28 * k)
+			halos.append([triads[i], 6, mint, 0.45 * k])   # its RGB still reads through
+	var orange := KitArt.c("orange", 3)
+	for h: Vector2 in hots:
+		_light(h, 12.0, 0.08 * (1.0 - boss_k))
+		halos.append([h, 4, orange, 0.35 * (1.0 - boss_k)])
+
+
 ## M124.3: each ring's light now (ring_k) and its dots' halos.
 func _gather_rings() -> void:
 	if rings.is_empty():
@@ -435,6 +533,7 @@ func _gather(view: RoomView) -> void:
 	halos.clear()
 	_gather_cells()
 	_gather_rings()
+	_gather_raster()
 	var pw := power()
 	var px_w := RoomView.PX
 	for b: Dictionary in buses:

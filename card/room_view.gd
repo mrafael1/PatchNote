@@ -118,7 +118,7 @@ func _light_room() -> void:
 	if _floor_mat == null:
 		_floor_mat = ShaderMaterial.new()
 		_floor_mat.shader = LIGHT_SHADER
-	var lift := KitArt.c({"boot": "bios", "heap": "heap", "kernel": "kernel"}.get(biome, "floor"), 4)
+	var lift := KitArt.c({"boot": "bios", "heap": "heap", "kernel": "kernel", "raster": "raster"}.get(biome, "floor"), 4)
 	_floor_mat.set_shader_parameter("lift", Vector3(lift.r, lift.g, lift.b))
 	_floor.material = _floor_mat
 	light.show(room, biome)
@@ -621,6 +621,7 @@ func _draw_buses() -> void:
 					draw_rect(Rect2((Vector2(px[i]) + o) * PX, Vector2(PX, PX)), c[1])
 	_draw_cells()
 	_draw_rings()
+	_draw_raster()
 	for p: Dictionary in light.pulses:
 		var px: Array[Vector2i] = light.buses[int(p["bus"])]["px"]
 		var head := roundi(float(p["pos"]))
@@ -671,6 +672,23 @@ func _draw_rings() -> void:
 		var c: Color = vi[4] if k > 1.0 else KitArt.alpha(vi[3], clampf(k, 0.0, 1.0))
 		for p: Vector2 in light.ring_dots[i]:
 			draw_rect(Rect2(p.floor() * PX, Vector2(PX, PX)), c)
+
+
+## M124.4: RASTER: the refresh beam's line, and the triads it lit drawn bright (fading).
+func _draw_raster() -> void:
+	if light.biome != "raster":
+		return
+	var bottom := (StageRoom.rows - 1) * 16.0
+	if light.beam_y <= bottom:
+		draw_rect(Rect2(Vector2(16, floorf(light.beam_y)) * PX, Vector2((StageRoom.cols - 2) * 16, 1) * PX), Color(1, 1, 1, 0.12))
+	var tri: Array[Color] = [KitArt.c("magenta", 4), KitArt.c("mint", 4), KitArt.c("cyan", 4)]
+	for i in light.triads.size():
+		var k := light.triad_k[i]
+		if k < 0.05:
+			continue
+		var o := light.triads[i] - Vector2(4, 4)
+		for n in 3:
+			draw_rect(Rect2((o + Vector2(n * 3, 0)) * PX, Vector2(2, 8) * PX), KitArt.alpha(tri[n], k))
 
 
 ## M124: the halos RoomLight gathered: three flat rings each, added over what is there.

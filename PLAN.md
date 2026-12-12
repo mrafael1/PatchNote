@@ -370,6 +370,7 @@ the milestone's Numbers.
 | M122 | **Title: the computer on a desk, PLAY pushes into the screen** | owner 2026-12-11 ("implement" mockup v31 `.check/mockups/v31/title.html`; then "diegetic PLAY": lock, fade the logo and rows, the glass glows, zoom into the screen, no hard cut): the start screen fills the frame; PLAY, SETTINGS, FEEDBACK, QUIT; OPEN LOG FOLDER in the feedback panel; QUIT powers the screen off (built: 2.27) | new test_m122 (7); test_m86, test_m87, test_m114 title list |
 | M122.1 | **Title: the night desk (mockup v33)** | owner 2026-12-11 ("upgrade current one to this", `.check/mockups/v33/title.html`): a dark room lit by the screen alone, a lower camera and a deep desk top, parallax, things to click, the desk keyboard's keys going down, PLAY's camera into the screen over 1.5 s, QUIT darkens the room (built: 2.28) | test_m122 (10) |
 | M124 | **Living light: THE BOOT SECTOR lights itself** | owner 2026-12-12 ("Living light" mockup, `.check/light_pass/mockup.html`: "your view seems really good", enemy shots stay red, keep the cyan traces): the floor one step down and lit in flat steps by its own buses, key traces, racks, doors, the player, shots and bits; a fight room wakes, kills pulse to the doors, a clear powers the doors; halos; a kill's camera kick (built: 2.30) | new test_m124 (5); captures `.check/m124` |
+| M124.4 | **Living light: RASTER's refresh beam** | owner 2026-12-12 (away): a refresh beam sweeps the floor, the stuck subpixel triads flare as it passes, the hot patches glow, a kill redraws its row, VSYNC's tells hold the beam (built: 2.34) | test_m124 (10); captures `.check/m124_4` |
 | M124.3 | **Living light: THE KERNEL's privilege rings** | owner 2026-12-12 (away, "go on to next stages"): the three privilege rings are its power rails: a ripple runs out from Ring 0 in a fight, a kill flashes its ring, the clear powers all three, ROOT's tells drain them (built: 2.33) | test_m124 (9); captures `.check/m124_3` |
 | M124.2 | **Living light: THE HEAP, its memory blinks** | owner 2026-12-12 ("go on to next stages"): the heap floor's allocated blocks blink as memory is allocated and freed; a kill frees its block; the clear defrags the room; DEFRAG's tells are a brownout (built: 2.32) | test_m124 (8); captures `.check/m124_2` |
 | M124.1 | **Living light: THE BOARD, and the boss brownout** | owner 2026-12-12 ("start next stage"): stage 2's buses carry gold power, its wall lamps and monitors light the floor, VIRUS.EXE's tells dim the room and drain the buses toward it, the release flashes (built: 2.31) | test_m124 (7); captures `.check/m125` |
@@ -882,6 +883,21 @@ Owner 2026-12-12 (away; no full suite). Stage 4, THE KERNEL: its light runs in t
 **Numbers.** Card hash unchanged (`ref_m115`). test_m124 9/9 (+1: the dots as dress draws them, the ripple reaches and leaves each ring, a kill's flash, the clear powers them; the stage test: THE KERNEL lit, RASTER not). No check.ps1 (owner away: no full suite).
 
 **Review.** One build pass; captures `.check/m124_3` (a cleared room, the boss's entrance and its tell) against `.check/m124_3_before`.
+
+### 2.34 As built (M124.4): living light, RASTER
+
+Owner 2026-12-12 (away; no full suite). Stage 5, RASTER: its light is the screen's refresh (the mockup's "scanlines").
+- `KitRaster.mark / marks` factored out of `room` (same pixels): the floor's subpixel triads (mark 0) and hot patches (mark 1); `RoomLight` keeps those not under a block.
+- A refresh beam sweeps the floor top to bottom, 1.6 s in a fight (times the wake's power), 3.2 s once clear, with a short blank before the next frame: a rect light 3 px tall plus a phosphor trail (8 and 14 px at half and a quarter), and a faint white line drawn on it.
+- A triad the beam passes flares (its three bars redrawn bright, a light of radius 16, a mint halo at 0.45) and fades over 1.1 s. The hot patches glow orange (light 0.08, a small halo).
+- A kill redraws its row: a 2 px line of light across the floor, 0.3 fading over 0.35 s.
+- A boss's tell holds the beam (speed times 1 - brownout: VSYNC waits for the sync) and dims the hot patches.
+
+**Deviations.** A full mint halo washed the flared triads to white: 0.45.
+
+**Numbers.** Card hash unchanged (`ref_m115`). test_m124 10/10 (+1: the beam sweeps the floor, flares every triad, they fade, a kill's row line; the stage test: RASTER lit, NETWORK not). No check.ps1 (owner away).
+
+**Review.** One build pass; captures `.check/m124_4` (a cleared room mid-sweep, VSYNC.SYS's tell) against `.check/m124_4_before`.
 
 ## 3. Still open (each with a proposed default)
 - **M124 / M124.1 (2.30, 2.31):** stages 1 and 2 are lit; my default for the rest: one stage per pass with its own source (Heap memory cells, Kernel power rails, Raster scanlines, Network packets, Source text), each boss's tell a brownout. Is the brownout too dark for a fight?
