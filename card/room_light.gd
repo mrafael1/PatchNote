@@ -26,11 +26,16 @@ extends RefCounted
 ## M124.5: NETWORK: its light is traffic. Packets run along the cable trays (many and quick in a
 ## fight, a few once clear), the trays themselves glow faintly; a kill bursts packets out along the
 ## trays nearest it; a boss's tell floods every packet toward it (DDOS) as the room browns out.
+## M124.6: SOURCE: its light is the code running. An execution pointer steps down the file a line
+## at a time (now and then looping back up), lighting the line it is on, a fading trace behind it;
+## the editor's current-line band follows the player; a kill sets a breakpoint on its line (a red
+## gutter dot, the line flashed); the clear compiles the file (a sweep lights every line); a boss's
+## tell halts execution as the room browns out.
 ## Presentation only: it reads the room, the doors and the bodies on the floor and changes none of
 ## them. No RNG (the idle pulses take the buses in turn), no Tuning, no rules.
 
 ## The stages lit so far: THE BOOT SECTOR, THE BOARD.
-const BIOMES: Array[String] = ["boot", "", "heap", "kernel", "raster", "network"]
+const BIOMES: Array[String] = ["boot", "", "heap", "kernel", "raster", "network", "source"]
 
 const WAKE_DELAY := 0.15   ## s after a fight room is shown before its power comes up
 const WAKE_S := 0.9        ## s the power takes to flood its buses
@@ -75,6 +80,13 @@ const PACKET_EVERY := 0.16 ## M124.5: s between packets in a fight...
 const PACKET_CLEAR := 0.55 ## ...and once clear
 const PACKET_V := 150.0    ## art px/s (a boss's flood: twice that)
 const MAX_PACKETS := 28
+const STEP_S := 0.1        ## M124.6: s per executed line in a fight...
+const STEP_CLEAR_S := 0.28 ## ...and once clear
+const TRACE := [1.0, 0.55, 0.3, 0.12]   ## the line run now, then the ones before it
+const LINE_I := 0.2        ## a run line's light
+const BREAK_FLASH_S := 0.4
+const MAX_BREAKS := 12
+const COMPILE_S := 1.0     ## the clear's compile sweep, top to bottom
 
 ## The buses: {"side", "px" (pixels of its first line, from the door inward), "chain" (its
 ## corners, Vector2)}.
@@ -115,6 +127,13 @@ var packets: Array = []            ## {tray, pos (art px along it), v (signed), 
 var _packet_left := 0.0
 var _packet_n := 0
 var _block_px: Array[Rect2] = []   ## the room's interior blocks, art px (packets run under them)
+var code: Array[Dictionary] = []   ## M124.6: SOURCE's code lines with words (KitSource.lines)
+var exec_trace: Array[int] = []    ## the lines run, the latest first (indexes into code)
+var line_k := PackedFloat32Array() ## each code line's light now
+var breaks: Array[int] = []        ## the lines a kill set a breakpoint on
+var _break_flash := {}             ## line -> s left
+var _step_left := 0.0
+var _step_n := 0
 var ring_k := PackedFloat32Array()   ## each ring's light now, 0..1+
 var _ring_flash := PackedFloat32Array()
 var rect_i := PackedFloat32Array()
@@ -145,6 +164,20 @@ func show(r: StageRoom, p_biome := "boot") -> void:
 	_block_px.clear()
 	for q: Array in r.blocks:
 		_block_px.append(Rect2(int(q[0]) * 16, int(q[1]) * 16, int(q[2]) * 16, int(q[3]) * 16))
+	code.clear()
+	exec_trace.clear()
+	breaks.clear()
+	_break_flash.clear()
+	_step_left = 0.0
+	_step_n = 0
+	if biome == "source":
+		for l: Dictionary in KitSource.lines(StageRoom.cols, StageRoom.rows, r.salt):
+			if not (l["words"] as Array).is_empty():
+				code.append(l)
+		line_k.resize(code.size())
+		line_k.fill(0.0)
+		if not code.is_empty():
+			exec_trace.append(0)
 	if biome == "network":
 		for row: int in KitNetwork.tray_rows(StageRoom.rows):
 			trays.append([true, row * 16.0 + 8.0, 16.0, (StageRoom.cols - 1) * 16.0])
@@ -314,6 +347,14 @@ func on_kill(at: Vector2) -> void:
 			var along := at.x if horiz else at.y
 			for sgn: float in [-1.0, 1.0]:
 				_packet(best_t, along, sgn * PACKET_V * 1.4)
+	# M124.6: SOURCE: a breakpoint on its line.
+	var bl := code_line_at(at.y)
+	if bl >= 0:
+		if not (bl in breaks):
+			breaks.append(bl)
+			if breaks.size() > MAX_BREAKS:
+				breaks.pop_front()
+		_break_flash[bl] = BREAK_FLASH_S
 	# M124.4: RASTER: its row is redrawn.
 	if biome == "raster":
 		_lines.append([at.y, LINE_S])
@@ -331,10 +372,6 @@ func tick(delta: float, view: RoomView) -> void:
 	_t += delta
 	for i in _ring_flash.size():
 		_ring_flash[i] = maxf(0.0, _ring_flash[i] - delta)
-	if biome == "raster":
-		_raster_tick(delta)
-	if biome == "network":
-		_network_tick(delta)
 	for i: int in _freed.keys():
 		_freed[i] = float(_freed[i]) - delta
 		if float(_freed[i]) <= 0.0:
@@ -346,6 +383,13 @@ func tick(delta: float, view: RoomView) -> void:
 	_was_cleared = r.cleared
 	if clear_t >= 0.0:
 		clear_t += delta
+	# M124.4-M124.6: each stage's own light, once the clear is known.
+	if biome == "raster":
+		_raster_tick(delta)
+	if biome == "network":
+		_network_tick(delta)
+	if biome == "source":
+		_source_tick(delta)
 	for p: Dictionary in pulses:
 		p["pos"] = float(p["pos"]) + float(p["v"]) * delta
 		var n: int = (buses[int(p["bus"])]["px"] as Array).size()
@@ -510,6 +554,87 @@ func _raster_tick(delta: float) -> void:
 	_lines = _lines.filter(func(l: Array) -> bool: return float(l[1]) > 0.0)
 
 
+## M124.6: the code line nearest art px y (-1: none within 6 px).
+func code_line_at(y: float) -> int:
+	var best := -1
+	var best_d := 6.0
+	for i in code.size():
+		var d := absf(float(code[i]["y"]) + 1.0 - y)
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+
+## M124.6: the pointer steps (a boss's tell holds it); each line's light from the trace, the
+## compile sweep and the breakpoint flashes.
+func _source_tick(delta: float) -> void:
+	if code.is_empty():
+		return
+	var fight := wake and clear_t < 0.0
+	var step := (STEP_S / maxf(0.25, power()) if fight else STEP_CLEAR_S)
+	_step_left -= delta * (1.0 - boss_k)
+	while _step_left <= 0.0:
+		_step_left += step
+		var at := exec_trace[0]
+		var nxt := at + 1
+		if KitArt.hash3(_step_n, 7, 61) % 9 == 0 and at > 3:
+			nxt = at - 2 - KitArt.hash3(_step_n, 8, 61) % 4   # a loop: back up a few lines
+		_step_n += 1
+		exec_trace.push_front(posmod(nxt, code.size()))
+		if exec_trace.size() > TRACE.size():
+			exec_trace.pop_back()
+	for l: int in _break_flash.keys():
+		_break_flash[l] = float(_break_flash[l]) - delta
+		if float(_break_flash[l]) <= 0.0:
+			_break_flash.erase(l)
+	line_k.fill(0.0)
+	for j in exec_trace.size():
+		line_k[exec_trace[j]] = maxf(line_k[exec_trace[j]], float(TRACE[j]))
+	if wake and clear_t >= 0.0 and clear_t < COMPILE_S + 0.5:
+		var top := 2.0 * 16.0
+		var front := top + clear_t / COMPILE_S * ((StageRoom.rows - 1) * 16.0 - top)
+		for i in code.size():
+			var y := float(code[i]["y"])
+			if y <= front:
+				line_k[i] = maxf(line_k[i], clampf(1.0 - (front - y) / 160.0, 0.0, 1.0))
+	for l: int in _break_flash.keys():
+		line_k[l] = maxf(line_k[l], float(_break_flash[l]) / BREAK_FLASH_S * 1.2)
+
+
+func _gather_source(view: RoomView) -> void:
+	if biome != "source":
+		return
+	for i in code.size():
+		var k := line_k[i] * (1.0 - 0.6 * boss_k)
+		if k < 0.05 or rects.size() >= MAX_RECTS:
+			continue
+		var l := code[i]
+		rects.append(Vector4(float(l["x0"]), float(l["y"]) - 2.0, float(l["x1"]) - float(l["x0"]), 6.0))
+		rect_i.append(LINE_I * k)
+	var red := KitArt.c("red", 4)
+	for b: int in breaks:
+		halos.append([Vector2(21, float(code[b]["y"]) + 1.0), 4, red, 0.8])
+	# The editor's current-line band, under the player.
+	var tree := view.get_tree()
+	if tree != null and rects.size() < MAX_RECTS:
+		for pl in tree.get_nodes_in_group(&"player"):
+			if pl is Node2D:
+				var y := (pl as Node2D).global_position.y / RoomView.PX
+				var band := floorf((y - 32.0) / 8.0) * 8.0 + 32.0
+				rects.append(Vector4(16.0, band, (StageRoom.cols - 2) * 16.0, 8.0))
+				rect_i.append(0.05)
+				break
+
+
+## M124.6: is art px `at` under one of the room's interior blocks?
+func under_block(at: Vector2) -> bool:
+	for b: Rect2 in _block_px:
+		if b.has_point(at):
+			return true
+	return false
+
+
 func _packet(tray: int, pos: float, v: float) -> void:
 	if packets.size() >= MAX_PACKETS:
 		packets.pop_front()
@@ -641,6 +766,7 @@ func _gather(view: RoomView) -> void:
 	_gather_rings()
 	_gather_raster()
 	_gather_network()
+	_gather_source(view)
 	var pw := power()
 	var px_w := RoomView.PX
 	for b: Dictionary in buses:

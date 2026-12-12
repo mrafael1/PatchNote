@@ -118,7 +118,7 @@ func _light_room() -> void:
 	if _floor_mat == null:
 		_floor_mat = ShaderMaterial.new()
 		_floor_mat.shader = LIGHT_SHADER
-	var lift := KitArt.c({"boot": "bios", "heap": "heap", "kernel": "kernel", "raster": "raster", "network": "network"}.get(biome, "floor"), 4)
+	var lift := KitArt.c({"boot": "bios", "heap": "heap", "kernel": "kernel", "raster": "raster", "network": "network", "source": "source"}.get(biome, "floor"), 4)
 	_floor_mat.set_shader_parameter("lift", Vector3(lift.r, lift.g, lift.b))
 	_floor.material = _floor_mat
 	light.show(room, biome)
@@ -623,6 +623,7 @@ func _draw_buses() -> void:
 	_draw_rings()
 	_draw_raster()
 	_draw_packets()
+	_draw_code()
 	for p: Dictionary in light.pulses:
 		var px: Array[Vector2i] = light.buses[int(p["bus"])]["px"]
 		var head := roundi(float(p["pos"]))
@@ -705,6 +706,31 @@ func _draw_packets() -> void:
 		var o: Vector2 = (at as Vector2).floor() - sz / 2.0
 		draw_rect(Rect2((o + back * 4.0) * PX, sz * PX), KitArt.alpha(c, 0.35))
 		draw_rect(Rect2(o * PX, sz * PX), Color.WHITE)
+
+
+## M124.6: SOURCE: the lines being run, their words redrawn bright by the line's light (not under
+## a folded block), and the breakpoints' red gutter dots.
+func _draw_code() -> void:
+	if light.biome != "source":
+		return
+	for i in light.code.size():
+		var k := minf(1.0, light.line_k[i])
+		if k < 0.1:
+			continue
+		var l: Dictionary = light.code[i]
+		var ly := float(l["y"])
+		for q: Array in l["words"]:
+			var at := Vector2(float(q[0]), ly)
+			if light.under_block(at):
+				continue
+			var col: Array = KitArt.ramp(String(q[2]))
+			draw_rect(Rect2(at * PX, Vector2(float(q[1]), 2) * PX), KitArt.alpha(col[3], k))
+			draw_rect(Rect2(at * PX, Vector2(float(q[1]), 1) * PX), KitArt.alpha(col[4], k))
+	var red := KitArt.ramp("red")
+	for b: int in light.breaks:
+		var y := float(light.code[b]["y"])
+		draw_rect(Rect2(Vector2(19, y - 1) * PX, Vector2(4, 4) * PX), red[3])
+		draw_rect(Rect2(Vector2(20, y - 1) * PX, Vector2(2, 1) * PX), red[4])
 
 
 ## M124: the halos RoomLight gathered: three flat rings each, added over what is there.

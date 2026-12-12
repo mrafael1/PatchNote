@@ -370,6 +370,7 @@ the milestone's Numbers.
 | M122 | **Title: the computer on a desk, PLAY pushes into the screen** | owner 2026-12-11 ("implement" mockup v31 `.check/mockups/v31/title.html`; then "diegetic PLAY": lock, fade the logo and rows, the glass glows, zoom into the screen, no hard cut): the start screen fills the frame; PLAY, SETTINGS, FEEDBACK, QUIT; OPEN LOG FOLDER in the feedback panel; QUIT powers the screen off (built: 2.27) | new test_m122 (7); test_m86, test_m87, test_m114 title list |
 | M122.1 | **Title: the night desk (mockup v33)** | owner 2026-12-11 ("upgrade current one to this", `.check/mockups/v33/title.html`): a dark room lit by the screen alone, a lower camera and a deep desk top, parallax, things to click, the desk keyboard's keys going down, PLAY's camera into the screen over 1.5 s, QUIT darkens the room (built: 2.28) | test_m122 (10) |
 | M124 | **Living light: THE BOOT SECTOR lights itself** | owner 2026-12-12 ("Living light" mockup, `.check/light_pass/mockup.html`: "your view seems really good", enemy shots stay red, keep the cyan traces): the floor one step down and lit in flat steps by its own buses, key traces, racks, doors, the player, shots and bits; a fight room wakes, kills pulse to the doors, a clear powers the doors; halos; a kill's camera kick (built: 2.30) | new test_m124 (5); captures `.check/m124` |
+| M124.6 | **Living light: SOURCE runs its code** | owner 2026-12-12 (away): an execution pointer lights the code a line at a time, the current-line band follows the player, a kill sets a breakpoint, the clear compiles the file, THE COMPILER's tells halt it; every stage is now lit (built: 2.36) | test_m124 (12); captures `.check/m124_6` |
 | M124.5 | **Living light: NETWORK's traffic** | owner 2026-12-12 (away): packets run along the cable trays, a kill bursts them out, DDOS's tells flood them toward it (built: 2.35) | test_m124 (11); captures `.check/m124_5` |
 | M124.4 | **Living light: RASTER's refresh beam** | owner 2026-12-12 (away): a refresh beam sweeps the floor, the stuck subpixel triads flare as it passes, the hot patches glow, a kill redraws its row, VSYNC's tells hold the beam (built: 2.34) | test_m124 (10); captures `.check/m124_4` |
 | M124.3 | **Living light: THE KERNEL's privilege rings** | owner 2026-12-12 (away, "go on to next stages"): the three privilege rings are its power rails: a ripple runs out from Ring 0 in a fight, a kill flashes its ring, the clear powers all three, ROOT's tells drain them (built: 2.33) | test_m124 (9); captures `.check/m124_3` |
@@ -914,8 +915,24 @@ Owner 2026-12-12 (away; no full suite). Stage 6, NETWORK: its light is traffic (
 
 **Review.** One build pass; captures `.check/m124_5` (a cleared room, DDOS.EXE's tell) against `.check/m124_5_before`.
 
+### 2.36 As built (M124.6): living light, SOURCE
+
+Owner 2026-12-12 (away; no full suite). Stage 7, SOURCE: its light is the code running (the mockup's "text"). Every stage is now lit.
+- `RoomLight` keeps the room's code lines with words (`KitSource.lines`, already shared with the floor). An execution pointer steps down them a line every 0.1 s in a fight (slower while the room wakes), 0.28 s once clear; now and then (`KitArt.hash3` on a step counter, no stream) it loops back up 2-5 lines. The line it runs and the three before it light up (1, 0.55, 0.3, 0.12): a rect light over the line, its words redrawn in their colour's bright steps (not under a folded block).
+- The editor's current-line band: a faint light (0.05) across the floor on the player's text row.
+- A kill sets a breakpoint on its line: a red gutter dot with a halo (up to 12 kept), the line flashed for 0.4 s.
+- The clear compiles the file: a sweep lights every line top to bottom over 1 s, each fading 160 px behind the front.
+- A boss's tell halts execution (the pointer's clock times 1 - brownout) and dims the lit lines (THE COMPILER).
+- The stage lights (RASTER, NETWORK, SOURCE) now tick after the clear is read, so the clear's sweep starts on its frame.
+
+**Deviations.** None from the vision.
+
+**Numbers.** Card hash unchanged (`ref_m115`). test_m124 12/12 (+1: the pointer steps through the code, lights a short trace only, a kill's breakpoint and flash, the clear's compile sweep; the stage test: SOURCE lit, a look RoomLight does not know left unlit). No check.ps1 (owner away).
+
+**Review.** One build pass; captures `.check/m124_6` (a cleared room, THE COMPILER's tell) against `.check/m124_6_before`.
+
 ## 3. Still open (each with a proposed default)
-- **M124 / M124.1 (2.30, 2.31):** stages 1 and 2 are lit; my default for the rest: one stage per pass with its own source (Heap memory cells, Kernel power rails, Raster scanlines, Network packets, Source text), each boss's tell a brownout. Is the brownout too dark for a fight?
+- **M124-M124.6 (2.30-2.36):** every stage lights itself (BOOT buses, BOARD gold buses and lamps, HEAP memory blocks, KERNEL rings, RASTER refresh beam, NETWORK packets, SOURCE execution), each boss's tell a brownout. Built while the owner was away with my picks for stages 3-7: right sources? Is the brownout too dark for a fight?
 - **M123 (2.29):** v34b's four questions had no answer; my defaults: the robot walks on the desktop too (faster than the mockup), only the debug room is played; RUN is one drive with 7 sector pips (not 7 folders); the bug counts are mood (RUN 5, TUTORIAL 1), not real; mouse and keys both. Right?
 - **M122.1 (2.28):** v33's five questions had no answer; my defaults: night (no room light); the lower camera and deep desk top; scanlines on (faint, the screen only); parallax 3 px wall / 2 px desk things; PLAY a smooth zoom (1.5 s). Right?
 - **M122 (2.27):** my defaults: no screen glitches or viruses climbing in (v31's motion list: LED, steam, bugs); QUIT plays the 0.5 s power-off on Enter or a click (skippable), Esc does nothing on the title; PLAY's push then a 0.35 s fade onto the first room (the tutorial on a new save loads after the push, a cut); TUTORIAL cannot be replayed from the title (a SETTINGS row later?); the LED blinks (dark 0.5 s every 2 s). Right?

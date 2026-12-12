@@ -91,7 +91,10 @@ func test_only_the_boot_stage_lights_its_floor() -> void:
 	assert_not_null(game.room_view.light, "M124.5: NETWORK is lit too")
 	game.free()
 	await _boot(6)
-	assert_null(game.room_view.light, "SOURCE is not lit yet")
+	assert_not_null(game.room_view.light, "M124.6: SOURCE is lit too: every stage is")
+	game.room_view.biome = "unknown"   # a look with no light of its own
+	game.room_view.show_room(game.room())
+	assert_null(game.room_view.light, "a look RoomLight does not know is not lit")
 	assert_null((game.room_view.get_node("Floor") as Node2D).material, "its floor is drawn as baked")
 
 
@@ -360,3 +363,36 @@ func test_m124_5_networks_packets_run_the_trays_a_kill_bursts_them_a_boss_floods
 		toward += 1 if signf(float(p["v"])) == signf(target - float(p["pos"])) else 0
 	assert_eq(toward, light.packets.size(), "a boss's tell floods every packet toward it")
 	boss.free()
+
+
+func test_m124_6_sources_pointer_runs_the_code_a_kill_sets_a_breakpoint_the_clear_compiles() -> void:
+	await _boot(6)
+	var room: StageRoom = null
+	for r in game.stage.rooms:
+		if r.kind == StageRoom.NORMAL and not r.cleared and room == null:
+			room = r
+	game.enter_room(room.index, "")
+	var light: RoomLight = game.room_view.light
+	assert_gt(light.code.size(), 8, "the room's code lines")
+	light.awake_t = 5.0
+	var run := {}
+	for f in 60:
+		light.tick(RoomLight.STEP_S, game.room_view)
+		run[light.exec_trace[0]] = true
+	assert_gt(run.size(), 8, "the pointer steps through the code")
+	var lit := 0
+	for k in light.line_k:
+		lit += 1 if k > 0.05 else 0
+	assert_between(lit, 1, RoomLight.TRACE.size(), "it lights the line it runs and a short trace")
+	var line := light.code[5]
+	light.on_kill(Vector2(100, float(line["y"]) + 1.0))
+	light.tick(0.016, game.room_view)
+	assert_true(5 in light.breaks, "a kill sets a breakpoint on its line")
+	assert_gt(light.line_k[5], 1.0, "and flashes it")
+	room.cleared = true
+	light.tick(0.016, game.room_view)
+	light.tick(RoomLight.COMPILE_S * 0.98, game.room_view)
+	lit = 0
+	for k in light.line_k:
+		lit += 1 if k > 0.05 else 0
+	assert_gt(lit, light.code.size() / 3, "the clear compiles the file: a sweep of lit lines")
