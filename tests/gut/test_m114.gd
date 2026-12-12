@@ -239,7 +239,7 @@ func test_the_profile_writes_nothing_in_tests_unless_forced() -> void:
 
 func test_settings_opens_from_the_start_screen() -> void:
 	await _boot(true)
-	assert_eq(CardTitle.IDS[2], CardTitle.SETTINGS, "SETTINGS in DIFFICULTY's place")
+	assert_eq(CardTitle.IDS[1], CardTitle.SETTINGS, "SETTINGS second (M122: TUTORIAL left the title)")
 	assert_false(CardTitle.DIFFICULTY in CardTitle.IDS, "the pick shows Easy only")
 	game.title.take(CardTitle.IDS.find(CardTitle.SETTINGS))
 	assert_not_null(game.settings, "the board opens")

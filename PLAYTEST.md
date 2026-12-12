@@ -1,4 +1,14 @@
-# Next playtest: M114, settings (PLAN 2.25)
+# Next playtest: M122 / M122.1, the title (PLAN 2.27, 2.28)
+
+- **New title screen.** A computer on a desk in a dark room, lit only by its screen; the game's menu is on the screen over a real room: PLAY, SETTINGS, FEEDBACK, QUIT. Bugs and the player wander the screen.
+- **Play with the desk.** Move the mouse: the wall and the desk slide a little (depth). Click the mug, the WANTED poster, or the bugs on the desk. Every key you press pushes its key on the desk keyboard.
+- **PLAY.** The menu fades, the screen brightens and the camera goes into the monitor, then the run fades in.
+- **QUIT.** The screen powers off like an old CRT (a line, then a dot) and the room goes dark. Any key skips it.
+- **Moved.** TUTORIAL and CONTROLS are gone from the title (a new save still starts with the tutorial; CONTROLS is in the pause menu). OPEN LOG FOLDER is now a button in FEEDBACK.
+
+One-liners (PLAN 3, M122 / M122.1): Night or room light? Scanlines on or off? Is the push into the screen the right length? Should TUTORIAL be replayable somewhere?
+
+# Earlier: M114, settings (PLAN 2.25)
 
 - **SETTINGS.** A new screen, opened from the title (where DIFFICULTY was) and from the pause menu. It looks like a circuit board. Sound: master, SFX and UI volume, mute when the window loses focus. Display: window mode (windowed, fullscreen, borderless), window scale (in windowed only), vsync, FPS cap. Comfort: screen shake, reduce flashing. Arrows or the mouse; Esc goes back. Your choices are saved.
 - **Pause menu.** Esc now opens a real menu: RESUME, SETTINGS, CONTROLS, QUIT TO TITLE. It and the controls card are circuit boards like SETTINGS.

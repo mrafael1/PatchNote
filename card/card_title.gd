@@ -12,6 +12,21 @@ extends Node2D
 ## plate is the pause menu (`pause_menu()`): PAUSED, RESUME / SETTINGS / CONTROLS / QUIT TO TITLE,
 ## where Esc resumes. M114.1 (owner: "paused & control menu should have an electronic style too"):
 ## the pause menu is drawn on SettingsBoard's circuit board (`board`); the start screen stays plum.
+## M122 (mockup v31, PLAN 0.19 the title): the start screen is a full frame (`desk`): a computer on a
+## desk at night (KitDesk), the menu on its screen over a stage-1 room: PLAY, SETTINGS, FEEDBACK,
+## QUIT (TUTORIAL and CONTROLS leave the title: a new save still plays the tutorial on the first
+## PLAY, CONTROLS stays in the pause menu; OPEN LOG FOLDER moves into the feedback panel). It moves:
+## the power LED blinks, the mug steams, the room's bugs walk on the screen. QUIT powers the screen
+## off (the picture squashes to a line, then a dot; OFF_TIME, any key or click skips) before
+## `chosen` carries it. Under reduce_flashing the LED stays lit and QUIT is instant.
+## M122 (owner 2026-12-11, "diegetic PLAY"): PLAY locks the menu, fades the logo and the rows, lifts
+## the veil while the glass glows, and zooms into the screen's centre (ZOOM_TIME) until the screen's
+## room fills the frame; then `chosen` carries PLAY and the host fades the title off the live room.
+## The zoom is a draw transform (the title lives on the UI layer, not under a Camera2D). Under
+## reduce_flashing: the same zoom, no glow.
+## M122.1 (mockup v33, "night desk"): the desk is TitleDesk (a child this node feeds each frame): a
+## night room lit by the screen, parallax under the mouse, things to click, the desk keyboard's keys
+## going down as keys are pressed, the camera going into the screen on PLAY (ZOOM_TIME 1.5 s).
 
 signal chosen(id: String)
 
@@ -25,7 +40,7 @@ const FEEDBACK := "feedback"            ## M88 (owner 2026-12-06): the feedback 
 const SETTINGS := "settings"            ## M114
 const RESUME := "resume"                ## M114: the pause menu's
 const TO_TITLE := "to_title"            ## M114: the pause menu's
-const IDS: Array[String] = [PLAY, TUTORIAL, SETTINGS, CONTROLS, FEEDBACK, LOG, QUIT]
+const IDS: Array[String] = [PLAY, SETTINGS, FEEDBACK, QUIT]   ## M122 (v31): four rows
 const PAUSE_IDS: Array[String] = [RESUME, SETTINGS, CONTROLS, TO_TITLE]
 const W := 220
 const H := 236                          ## the start screen's plate (seven buttons)
@@ -42,6 +57,8 @@ const BOARD_BTN := Vector2i(150, 15)
 const BOARD_Y := 52                     ## the first button's top
 const BOARD_STEP := 19
 const PAUSE_LEGEND := [["U", "D", "MOVE"], ["ENTER", "OK"], ["ESC", "RESUME"]]
+const OFF_TIME := 0.5                   ## M122: QUIT's power-off, seconds
+const ZOOM_TIME := 1.5                  ## M122.1 (v33): PLAY's push into the screen, seconds
 
 var sel := 0
 var level := Difficulty.EASY             ## shown on the DIFFICULTY button
@@ -49,6 +66,22 @@ var ids: Array[String] = IDS             ## M114: the buttons (the pause menu ha
 var heading := TITLE
 var foot := FOOT
 var board := false                       ## M114.1: drawn on the circuit board (the pause menu)
+var desk := false                        ## M122: the full-frame computer on a desk (the start screen)
+var frame := Vector2i(KitDesk.FW, KitDesk.FH)   ## M122: the art frame the desk fills
+var version := ""                        ## M122: the build line under the logo
+var scene: TitleDesk                     ## M122.1: the desk scene (desk mode only)
+var off := -1.0                          ## M122: QUIT's power-off so far, seconds (-1: none)
+var zoom := -1.0                         ## M122: PLAY's push so far, seconds (-1: none)
+var zoomed := false                      ## M122: the push is done (the picture stays in, input stays locked)
+
+
+## M122: the start screen, the computer on a desk filling `art_frame`.
+static func desk_screen(art_frame: Vector2i, build := "") -> CardTitle:
+	var d := CardTitle.new()
+	d.desk = true
+	d.frame = art_frame
+	d.version = build
+	return d
 
 
 ## M114: the pause menu (the start screen's plate, its own buttons).
@@ -87,6 +120,12 @@ static func board_rect(i: int) -> Rect2:
 
 ## The button under `at` on this plate, -1 none.
 func button_under(at: Vector2) -> int:
+	if desk:
+		var s := Vector2(KitDesk.screen_at(frame))
+		for i in ids.size():
+			if Rect2(KitDesk.plate_rect(i)).grow(1).has_point(at - s):
+				return i
+		return -1
 	if not board:
 		return button_at(at, ids.size())
 	for i in ids.size():
@@ -98,6 +137,56 @@ func button_under(at: Vector2) -> int:
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_process(desk)
+	if desk:
+		scene = TitleDesk.new()
+		scene.name = "Desk"
+		scene.frame = frame
+		scene.play_time = ZOOM_TIME
+		scene.off_time = OFF_TIME
+		add_child(scene)
+		_feed(0.0)
+
+
+## M122: QUIT's power-off and PLAY's push; M122.1: the scene's tick.
+func _process(delta: float) -> void:
+	if off >= 0.0:
+		off += delta
+		if off >= OFF_TIME:
+			_powered_off()
+	elif zoom >= 0.0:
+		zoom += delta
+		if zoom >= ZOOM_TIME:
+			zoom = -1.0
+			zoomed = true
+			chosen.emit(PLAY)
+	_feed(delta)
+
+
+## M122.1: the scene's state from the menu's, then its tick.
+func _feed(delta: float) -> void:
+	if scene == null:
+		return
+	scene.calm = SaveGame.reduce_flashing()
+	var mode := "off" if off >= 0.0 else ("play" if zoom >= 0.0 or zoomed else "menu")
+	scene.mode = mode
+	scene.mode_t = off if mode == "off" else (ZOOM_TIME if zoomed else maxf(zoom, 0.0))
+	scene.sel = sel
+	var caps: Array = []
+	for id in ids:
+		caps.append(caption(id, level))
+	scene.caps = caps
+	scene.version = version
+	scene.foot = foot
+	scene.step(delta)
+
+
+## M122: the screen is dark: QUIT goes to the host.
+func _powered_off() -> void:
+	if off < 0.0:
+		return
+	off = -1.0
+	chosen.emit(QUIT)
 
 
 ## Button `i`'s box in this node's art px.
@@ -151,15 +240,37 @@ func set_level(lvl: int) -> void:
 
 ## Takes button `i` (-1: the one selected).
 func take(i := -1) -> void:
+	if off >= 0.0 or zoom >= 0.0 or zoomed:
+		return
 	if i >= 0:
 		sel = clampi(i, 0, ids.size() - 1)
 	queue_redraw()
+	if desk and ids[sel] == QUIT and not SaveGame.reduce_flashing() and is_inside_tree():
+		off = 0.0   # M122: the screen powers off first (_process)
+		return
+	if desk and ids[sel] == PLAY and is_inside_tree():
+		zoom = 0.0   # M122: the push into the screen first (_process)
+		return
 	chosen.emit(ids[sel])
 
 
 ## One input event. `at`: the pointer in this node's art px (INF: none, a key). True when it was ours
 ## (every key and click is: the run waits under the screen).
 func handle(event: InputEvent, at := Vector2.INF) -> bool:
+	if scene != null:
+		# M122.1: every key pushes a desk key; the mouse slides the room (parallax).
+		if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
+			var k := (event as InputEventKey).physical_keycode
+			scene.press(k if k != KEY_NONE else (event as InputEventKey).keycode)
+		if event is InputEventMouseMotion and at != Vector2.INF:
+			scene.set_mouse(at)
+	if zoom >= 0.0 or zoomed:
+		return true   # M122: PLAY's push: the menu is locked
+	if off >= 0.0:
+		# M122: QUIT's power-off: any key or click skips it.
+		if (event is InputEventKey and (event as InputEventKey).pressed) or (event is InputEventMouseButton and (event as InputEventMouseButton).pressed):
+			_powered_off()
+		return true
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
 		var key := (event as InputEventKey).physical_keycode
 		if key == KEY_NONE:
@@ -190,11 +301,15 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 			var o := button_under(at)
 			if o >= 0:
 				take(o)
+			elif scene != null:
+				scene.click(at)   # M122.1: the mug, the poster, the desk bugs
 		return true
 	return false
 
 
 func _draw() -> void:
+	if desk:
+		return   # M122.1: TitleDesk draws
 	if board:
 		draw_texture(KitArt.tex_of("card_menu_board|%s|%s|%d" % [heading, ",".join(ids), sel], func() -> KitBuf:
 			return art_board(sel, ids, heading)), Vector2.ZERO)

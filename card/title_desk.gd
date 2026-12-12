@@ -1,0 +1,363 @@
+class_name TitleDesk
+extends Node2D
+## M122.1 (mockup v33, "night desk"): the start screen's scene, alive. CardTitle owns the menu (rows,
+## keys, QUIT, PLAY) and feeds this node its state; this node draws KitDesk's layers and moves them.
+## - Parallax: the mouse slides the wall up to 3 px one way and the desk things 2 px the other
+##   (whole px, eased; only while the menu is up).
+## - The bugs on the screen wander the room round its two blocks; the player strolls.
+## - A click on the mug rattles it and puffs steam; on the WANTED poster it swings from its pin; on
+##   the beetle or the one-eyed bug they hop. Every key pressed pushes a key on the desk keyboard.
+## - The screen lights the desk in three hard bands (added, a slow stepped pulse).
+## - PLAY (`mode` "play"): the veil and the menu fade in hard steps, the picture brightens and the
+##   camera goes into the screen (this node's transform, eased over `play_time`).
+## - QUIT (`mode` "off"): the picture squashes to a line, then a dot; the room goes dark.
+## reduce_flashing (`calm`): no pulse, no brightening, no shimmer band, the LED steady.
+## No RNG: the wander, the steam and the fidgets draw from KitArt.hash3 over a counter.
+
+const PAR_WALL := Vector2(3, 1)          ## the wall's slide at the frame's edge, px
+const PAR_DESK := Vector2(-2, -1)        ## the desk things'
+const KEY_DOWN_TIME := 0.12
+const HOP_TIME := 0.36
+const BANDS := [[170, 50, 0.45], [130, 34, 0.5], [90, 18, 1.0]]   ## half width, height, strength
+const BUGS: Array[String] = ["beetle", "spy"]
+## The desk keyboard's rows, by physical key (KitDesk.keys ids "row_col").
+const ROWS := [
+	[KEY_ESCAPE, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0, KEY_MINUS, KEY_EQUAL, KEY_BACKSPACE],
+	[KEY_TAB, KEY_Q, KEY_W, KEY_E, KEY_R, KEY_T, KEY_Y, KEY_U, KEY_I, KEY_O, KEY_P, KEY_BRACKETLEFT, KEY_BRACKETRIGHT, KEY_ENTER],
+	[KEY_CAPSLOCK, KEY_A, KEY_S, KEY_D, KEY_F, KEY_G, KEY_H, KEY_J, KEY_K, KEY_L, KEY_SEMICOLON, KEY_APOSTROPHE, KEY_BACKSLASH],
+	[KEY_SHIFT, KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B, KEY_N, KEY_M, KEY_COMMA, KEY_PERIOD, KEY_SLASH],
+	[KEY_CTRL, KEY_META, KEY_ALT],
+]
+const SPECIAL := {KEY_SPACE: "space", KEY_KP_ENTER: "1_13", KEY_UP: "p_3_1", KEY_LEFT: "p_4_0", KEY_DOWN: "p_4_1", KEY_RIGHT: "p_4_2"}
+
+var frame := Vector2i(KitDesk.FW, KitDesk.FH)
+var calm := false
+## The title's state, fed each tick.
+var mode := "menu"                       ## menu | play | off
+var mode_t := 0.0                        ## seconds in `mode`
+var play_time := 1.5
+var off_time := 0.5
+var sel := 0
+var caps: Array = []
+var version := ""
+var foot := ""
+
+var t := 0.0
+var mouse := Vector2.ZERO                ## the pointer over the frame, -1..1
+var pm := Vector2.ZERO                   ## its eased copy (the parallax)
+var poster_a := 0.0                      ## the poster's swing, radians
+var poster_va := 0.0
+var mug_shake := 0.0
+var hop := {"beetle": 0.0, "spy": 0.0}
+var fidget := {"beetle": 0.0, "spy": 0.0}
+var steam: Array[Dictionary] = []
+var pressed := {}                        ## key id -> the time it comes back up
+var actors: Array[Dictionary] = []
+var keys := {}                           ## key id -> {id, x, y, w}
+var _steam_t := 0.0
+var _n := 0
+var _glow: Node2D
+
+
+func _init() -> void:
+	for k: Dictionary in KitDesk.keys():
+		keys[String(k.id)] = k
+	for a: Array in [["player", 60, 100, 34.0], ["beetle", 212, 60, 11.0], ["worm", 232, 130, 8.0], ["spy", 44, 52, 9.0]]:
+		actors.append({"name": a[0], "x": float(a[1]), "y": float(a[2]), "tx": float(a[1]), "ty": float(a[2]),
+				"speed": a[3], "flip": false, "wait": _rnd(0.0, 2.0), "moving": false})
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_glow = Node2D.new()
+	_glow.name = "Glow"
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_glow.material = add
+	_glow.draw.connect(_draw_glow)
+	add_child(_glow)
+
+
+## A number in [a, b) from the counter (no RNG: presentation only).
+func _rnd(a: float, b: float) -> float:
+	_n += 1
+	return a + float(KitArt.hash3(_n, 41, 7) % 10000) / 10000.0 * (b - a)
+
+
+# --- the tick ----------------------------------------------------------------------------------
+
+func step(dt: float) -> void:
+	t += dt
+	var par := mouse if mode == "menu" else Vector2.ZERO
+	pm += (par - pm) * minf(1.0, dt * 6.0)
+	if mode != "off":
+		for a in actors:
+			_step_actor(a, dt)
+	poster_va += (-poster_a * 40.0 - poster_va * 2.2) * dt
+	poster_a += poster_va * dt
+	mug_shake = maxf(0.0, mug_shake - dt)
+	for b: String in BUGS:
+		hop[b] = maxf(0.0, float(hop[b]) - dt)
+		if float(fidget[b]) > 0.0:
+			fidget[b] = float(fidget[b]) - dt
+		elif _rnd(0.0, 1.0) < dt / 5.0:
+			fidget[b] = 0.8
+	_steam_t -= dt
+	if _steam_t <= 0.0:
+		_steam_t = 0.32
+		_puff(KitDesk.MUG.x + 6 + _rnd(0.0, 14.0), KitDesk.MUG.y + 1, _rnd(1.6, 2.6))
+	for i in range(steam.size() - 1, -1, -1):
+		var p := steam[i]
+		p.life = float(p.life) + dt
+		p.y = float(p.y) - 7.0 * dt
+		if float(p.life) > float(p.max):
+			steam.remove_at(i)
+	for id: String in pressed.keys():
+		if float(pressed[id]) < t:
+			pressed.erase(id)
+	_camera()
+	queue_redraw()
+	if _glow != null:
+		_glow.queue_redraw()
+
+
+func _puff(x: float, y: float, life: float) -> void:
+	steam.append({"x": x, "y": y, "life": 0.0, "max": life, "ph": _rnd(0.0, 6.0)})
+
+
+## A straight walk from (x0, y0) to (x1, y1) misses the room's blocks.
+static func clear_path(x0: float, y0: float, x1: float, y1: float) -> bool:
+	for i in 13:
+		var p := Vector2(x0, y0).lerp(Vector2(x1, y1), i / 12.0)
+		for b: Rect2 in KitDesk.BLOCKS:
+			if p.x > b.position.x and p.x < b.end.x and p.y > b.position.y and p.y < b.end.y:
+				return false
+	return true
+
+
+func _step_actor(a: Dictionary, dt: float) -> void:
+	if float(a.wait) > 0.0:
+		a.wait = float(a.wait) - dt
+		a.moving = false
+		return
+	var d := Vector2(float(a.tx) - float(a.x), float(a.ty) - float(a.y))
+	if d.length() < 1.0:
+		for i in 20:
+			var tx := _rnd(30.0, 242.0)
+			var ty := _rnd(44.0, 138.0)
+			if clear_path(a.x, a.y, tx, ty):
+				a.tx = tx
+				a.ty = ty
+				break
+		a.wait = _rnd(0.3, 1.4) if a.name == "player" else _rnd(0.5, 3.0)
+		return
+	a.moving = true
+	var v := d.normalized() * float(a.speed) * dt
+	a.x = float(a.x) + v.x
+	a.y = float(a.y) + v.y
+	if absf(d.x) > 0.5:
+		a.flip = d.x < 0.0
+
+
+static func ease_io(x: float) -> float:
+	return 4.0 * x * x * x if x < 0.5 else 1.0 - pow(-2.0 * x + 2.0, 3.0) / 2.0
+
+
+## PLAY's progress (0..1) and the camera's (eased).
+func fade() -> float:
+	return clampf(mode_t / play_time, 0.0, 1.0) if mode == "play" else 0.0
+
+
+func zt() -> float:
+	return ease_io(fade())
+
+
+## The camera: into the screen's centre on PLAY, until 252 px of the scene fill the frame's width.
+func _camera() -> void:
+	var f := Vector2(frame)
+	var z_t := zt()
+	var sc := Vector2(KitDesk.screen_at(frame)) + Vector2(KitDesk.SW, KitDesk.SH) / 2.0
+	var z := 1.0 + (f.x / 252.0 - 1.0) * z_t
+	var c := f / 2.0 + (sc - f / 2.0) * z_t
+	scale = Vector2(z, z)
+	position = f / 2.0 - c * z
+
+
+static func step4(a: float) -> float:
+	return roundf(clampf(a, 0.0, 1.0) * 4.0) / 4.0
+
+
+# --- input -------------------------------------------------------------------------------------
+
+func set_mouse(at: Vector2) -> void:
+	mouse = (at / Vector2(frame) * 2.0 - Vector2.ONE).clamp(-Vector2.ONE, Vector2.ONE)
+
+
+## A click on a desk thing (frame px): true when one was hit.
+func click(at: Vector2) -> bool:
+	var p := at - Vector2(KitDesk.offset(frame))
+	if Rect2(Vector2(KitDesk.POSTER), Vector2(KitDesk.POSTER_SIZE)).has_point(p):
+		poster_va += (1.0 if p.x < KitDesk.POSTER.x + 35 else -1.0) * 1.1
+		return true
+	if Rect2(Vector2(KitDesk.MUG) - Vector2(2, 12), Vector2(42, 44)).has_point(p):
+		mug_shake = 0.35
+		for i in 7:
+			_puff(KitDesk.MUG.x + 5 + _rnd(0.0, 16.0), KitDesk.MUG.y - _rnd(0.0, 6.0), _rnd(1.2, 2.4))
+		return true
+	if Rect2(Vector2(KitDesk.BEETLE) - Vector2(2, 2), Vector2(24, 20)).has_point(p):
+		hop["beetle"] = HOP_TIME
+		return true
+	if Rect2(Vector2(KitDesk.SPY) - Vector2(2, 2), Vector2(22, 23)).has_point(p):
+		hop["spy"] = HOP_TIME
+		return true
+	return false
+
+
+## The desk key a physical key pushes (one at random, by the counter, for a key it lacks).
+func key_id(code: Key) -> String:
+	if SPECIAL.has(code):
+		return String(SPECIAL[code])
+	for r in ROWS.size():
+		var i: int = (ROWS[r] as Array).find(code)
+		if i >= 0 and keys.has("%d_%d" % [r, i]):
+			return "%d_%d" % [r, i]
+	var ids := keys.keys()
+	return String(ids[int(_rnd(0.0, float(ids.size()))) % ids.size()])
+
+
+func press(code: Key) -> void:
+	pressed[key_id(code)] = t + KEY_DOWN_TIME
+
+
+# --- the picture -------------------------------------------------------------------------------
+
+static func _tex(key: String, make: Callable) -> Texture2D:
+	return KitArt.tex_of("tdesk|" + key, make)
+
+
+func _wall_shift() -> Vector2:
+	return (pm * PAR_WALL).round()
+
+
+func _desk_shift() -> Vector2:
+	return (pm * PAR_DESK).round()
+
+
+func _draw() -> void:
+	var fr := frame
+	var o := Vector2(KitDesk.offset(fr))
+	var w := _wall_shift()
+	var p := _desk_shift()
+	# Layer 0: the wall, its things, the poster swinging from its pin (a hard shear, row by row).
+	draw_texture(_tex("wall|%d|%d" % [fr.x, fr.y], func() -> KitBuf: return KitDesk.wall_bg(fr)), Vector2(-KitDesk.WM, -KitDesk.WT) + w)
+	draw_texture(_tex("objs", func() -> KitBuf: return KitDesk.wall_objs()), o + w)
+	var pt := _tex("poster", func() -> KitBuf: return KitDesk.poster())
+	var pp := o + Vector2(KitDesk.POSTER) + w
+	if absf(poster_a) < 0.004:
+		draw_texture(pt, pp)
+	else:
+		var sw := sin(poster_a)
+		for y in KitDesk.POSTER_SIZE.y:
+			var dx := roundf(sw * maxf(0.0, y - 2.0))
+			draw_texture_rect_region(pt, Rect2(pp + Vector2(dx, y), Vector2(KitDesk.POSTER_SIZE.x, 1)), Rect2(0, y, KitDesk.POSTER_SIZE.x, 1))
+	# Layer 1: the desk and the monitor, the picture, the glass, the LED.
+	draw_texture(_tex("mid|%d|%d" % [fr.x, fr.y], func() -> KitBuf: return KitDesk.mid(fr)), Vector2.ZERO)
+	var s := Vector2(KitDesk.screen_at(fr))
+	if mode == "off":
+		_draw_off(s)
+	else:
+		_draw_screen(s)
+	var ga := 1.0 - step4(zt() * 1.5)
+	if ga > 0.0:
+		draw_texture(_tex("glass", func() -> KitBuf: return KitDesk.glass()), s, Color(1, 1, 1, ga))
+	if mode == "off" or (not calm and int(t * 1.25) % 4 == 3):
+		draw_rect(Rect2(o + Vector2(KitDesk.LED), Vector2(5, 5)), KitDesk.led_off())
+	# Layer 2: the desk things, the mug, its steam, the desk bugs, the keys pressed.
+	draw_texture(_tex("props", func() -> KitBuf: return KitDesk.props()), o + p)
+	var shake := roundf(sin(mug_shake * 60.0)) if mug_shake > 0.0 else 0.0
+	draw_texture(_tex("mug", func() -> KitBuf: return KitDesk.mug()), o + Vector2(KitDesk.MUG) + p + Vector2(shake, 0))
+	var sc := KitDesk.steam_cols()
+	for q: Dictionary in steam:
+		var life := float(q.life) / float(q.max)
+		var al := 1.0 if life < 0.6 else (0.6 if life < 0.85 else 0.3)
+		var at := o + p + Vector2(roundf(float(q.x) + sin(float(q.life) * 2.2 + float(q.ph)) * 2.0), roundf(float(q.y)))
+		draw_rect(Rect2(at, Vector2.ONE), KitArt.alpha(sc[0], al))
+		draw_rect(Rect2(at + Vector2.RIGHT, Vector2.ONE), KitArt.alpha(sc[1], al))
+	for b: String in BUGS:
+		var h := float(hop[b])
+		var up := roundf(sin(h / HOP_TIME * PI) * 7.0) if h > 0.0 else 0.0
+		var f := 2 if h > 0.0 else (int(float(fidget[b]) * 6.0) % 2 if float(fidget[b]) > 0.0 else 0)
+		var flip := b == "spy"
+		var at := Vector2(KitDesk.BEETLE if b == "beetle" else KitDesk.SPY)
+		draw_texture(_tex("bug|%s|%d" % [b, f], func() -> KitBuf: return KitDesk.desk_bug(b, f, flip)), o + at + p - Vector2(0, up))
+	var kc := KitDesk.key_cols()
+	for id: String in pressed:
+		var k: Dictionary = keys[id]
+		var kp := o + p + Vector2(int(k.x), int(k.y))
+		draw_rect(Rect2(kp, Vector2(int(k.w), 4)), kc[0])
+		draw_rect(Rect2(kp + Vector2(0, 1), Vector2(int(k.w), 3)), kc[1])
+	# QUIT at night: the only light is gone.
+	if mode == "off" and mode_t > 0.3:
+		draw_rect(Rect2(-Vector2(KitDesk.WM, KitDesk.WT), Vector2(fr) + Vector2(KitDesk.WM, KitDesk.WT) * 2.0), KitArt.alpha(KitArt.ink(), 0.6))
+
+
+## The picture: the room and its bugs, the veil, the menu, the scanlines.
+func _draw_screen(s: Vector2) -> void:
+	draw_texture(_tex("room", func() -> KitBuf: return KitDesk.room()), s)
+	var order := actors.duplicate()
+	order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.y) < float(b.y))
+	for a: Dictionary in order:
+		var spr := String(a.name)
+		var f := 0
+		if spr == "player":
+			f = 2 + int(t * 10.0) % 4 if a.moving else int(t * 2.0) % 2
+		elif a.moving:
+			f = int(t * 4.0 + float(a.speed)) % 2
+		var flip := bool(a.flip)
+		var tex := KitArt.tex_of("title_spr|%s|%d|%s" % [spr, f, flip], func() -> KitBuf: return KitArt.sprite(spr, f, false, flip))
+		draw_texture(tex, (s + Vector2(float(a.x), float(a.y)) - tex.get_size() / 2.0).round())
+	var fd := fade()
+	var screen := Rect2(s, Vector2(KitDesk.SW, KitDesk.SH))
+	draw_rect(screen, KitArt.alpha(KitArt.ink(), KitDesk.VEIL * step4(1.0 - fd * 1.4)))
+	var ma := step4(1.0 - fd * 2.2)
+	if ma > 0.0:
+		var c := caps
+		var v := version
+		var ft := foot
+		var cur := sel
+		draw_texture(KitArt.tex_of("tdesk|menu|%d|%s|%s|%s" % [cur, ",".join(c), v, ft], func() -> KitBuf:
+			return KitDesk.menu(cur, c, v, ft)), s, Color(1, 1, 1, ma))
+	var line := KitArt.alpha(KitArt.ink(), 0.10)
+	for y in range(0, KitDesk.SH, 2):
+		draw_rect(Rect2(s.x, s.y + y, KitDesk.SW, 1), line)
+	if not calm:   # the phosphor shimmer: one slow band
+		var by := int(t * 22.0) % (KitDesk.SH + 40) - 20
+		var r := Rect2(s.x, s.y + by, KitDesk.SW, 8).intersection(screen)
+		if r.has_area():
+			draw_rect(r, Color(1, 1, 1, 0.035))
+
+
+## QUIT: the picture squashes to a line, the line shrinks to a dot, the dot dies.
+func _draw_off(s: Vector2) -> void:
+	var q := mode_t / (off_time * 0.9)
+	if q >= 1.0:
+		return
+	var hh := maxf(2.0, roundf(KitDesk.SH * (1.0 - q / 0.6))) if q < 0.6 else 2.0
+	var ww := float(KitDesk.SW) if q < 0.6 else maxf(2.0, roundf(KitDesk.SW * (1.0 - (q - 0.6) / 0.4)))
+	draw_rect(Rect2(s + Vector2(roundf((KitDesk.SW - ww) / 2.0), roundf((KitDesk.SH - hh) / 2.0)), Vector2(ww, hh)), Color.WHITE)
+
+
+## Added light: the screen's three bands on the desk (a slow stepped pulse) and PLAY's brightening.
+func _draw_glow() -> void:
+	if mode == "off":
+		return
+	var o := Vector2(KitDesk.offset(frame))
+	var fd := fade()
+	var pulse := 0.0 if calm else roundf((0.5 + 0.5 * sin(t * 1.6)) * 3.0) / 3.0
+	var a := (0.05 + 0.035 * pulse) * (1.0 + (0.0 if calm else 1.5 * sin(minf(1.0, fd) * PI)))
+	for bd: Array in BANDS:
+		var half: float = bd[0]
+		_glow.draw_rect(Rect2(o + Vector2(267.0 - half, KitDesk.DESK), Vector2(half * 2.0, float(bd[1]))), KitDesk.glow_col(a * float(bd[2])))
+	if fd > 0.0 and not calm:
+		_glow.draw_rect(Rect2(Vector2(KitDesk.screen_at(frame)), Vector2(KitDesk.SW, KitDesk.SH)),
+				KitDesk.brighten_col(0.22 * sin(minf(1.0, fd * 1.6) * PI)))
