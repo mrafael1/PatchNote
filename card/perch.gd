@@ -276,6 +276,12 @@ func _draw() -> void:
 	var n := maxi(0, recompile_max - recompile_used)
 	var key := "sysop|%s|%s|%d|%d|%d|%d" % [face, st, mini(n, 1), f, int(calm), bob]
 	var at := Vector2(-KitSysop.W / 2, 1 - KitSysop.H + lift)
+	if recompile_max > 0 and sign_state() == 2:
+		# M117.2 (owner: "mascot could be golden too when reroll is available"): a gold rim round the
+		# whole terminal, breathing with the antenna's glow (steady under reduce_flashing).
+		var ga := 0.85 if calm else 0.6 + 0.35 * sin(Time.get_ticks_msec() / 1000.0 * TAU * 0.7)
+		var rim := KitArt.tex_of("sysop_gold|" + key, func() -> KitBuf: return gold_rim(KitSysop.body(face, st, n, f, calm, bob)))
+		draw_texture(rim, at - Vector2(2, 2), Color(1, 1, 1, ga))
 	draw_texture(KitArt.tex_of(key, func() -> KitBuf: return KitSysop.body(face, st, n, f, calm, bob)), at)
 	# M116.1 (owner, mockup v28): the antenna is the reroll sign; it glows while one is ready.
 	var top := at + Vector2(KitSysop.SIGN_X, bob - KitSysop.SIGN_TOP)
@@ -295,3 +301,12 @@ func _draw() -> void:
 				Vector2(-4, top.y - 11 + dip))
 	if _badge_left > 0.0:
 		draw_texture(KitArt.tex_of("sysop_badge|!", func() -> KitBuf: return KitSysop.badge("!")), Vector2(-KitSysop.W / 2 - 9, 5 - KitSysop.H + lift))
+
+
+## M117.2: a body's silhouette as a two-pixel gold rim (bright inside, soft outside), 4 px wider and
+## taller than the body (drawn 2 px up and left of it).
+static func gold_rim(body: KitBuf) -> KitBuf:
+	var gold := KitArt.ramp("gold")
+	var inner := body.outlined(gold[4])
+	var outer := inner.outlined(gold[2])
+	return outer

@@ -430,3 +430,52 @@ func test_sysops_line_shows_on_the_room_too() -> void:
 	game.perch.line = ""
 	await wait_process_frames(2)
 	assert_eq(game.tutorial.banner_line, "", "gone with the console's line")
+
+
+# --- M117.2: the post, the hints, the chart, the gold SYSOP -----------------------------------------
+
+func test_room_2_has_a_post_past_the_gap_for_the_hook() -> void:
+	var s := CardTutorial.stage()
+	var post: Array = s.rooms[CardTutorial.MODULE].blocks[0]
+	assert_eq(post[0], CardTutorial.post_col())
+	assert_gt(post[0] * Tuning.TILE, CardTutorial.gap_span().y, "past the gap")
+	assert_lt(post[0] * Tuning.TILE - CardTutorial.gap_span().y, Tuning.card_hook_wall_stop + Tuning.TILE * 1.2, "near enough that the zip lands past it")
+	assert_lt(CardTutorial.post_center().x - CardTutorial.gap_span().x, Tuning.card_hook_range, "in the hook's reach from the gap's edge")
+
+
+func test_a_hint_points_after_a_pause_and_sysop_sits_by_the_line() -> void:
+	await _boot()
+	await _room1()
+	game.enter_room(CardTutorial.MODULE, "w")
+	await wait_physics_frames(2)
+	assert_false(game.perch.visible, "SYSOP leaves its spot in the lesson rooms")
+	assert_true(game.tutorial.face_shown())
+	game.tutorial.idle = 0.0
+	assert_true(game.tutorial.hint().is_empty(), "no hint while the player is busy")
+	game.tutorial.idle = CardTutorial.HINT_IDLE + 0.1
+	assert_true(game.tutorial.hint().has("at"), "then an arrow at the offer")
+	await _take_offer()
+	game.tutorial.idle = CardTutorial.HINT_IDLE + 0.1
+	var h := game.tutorial.hint()
+	assert_true(h.has("aim"), "the hook's aim at the post")
+	assert_almost_eq((h["aim"][1] as Vector2).x, (CardTutorial.post_center() / CardGame.WORLD_PX).round().x, 0.5)
+
+
+func test_the_link_chart_names_every_colour() -> void:
+	var b := CardTutorial.chart_art()
+	assert_eq(b.h, 46 + CardCombos.LINKS.size() * 11)
+	for i in CardCombos.LINKS.size():
+		var row: Array = CardCombos.LINKS[i]
+		assert_eq(b.at(11, 44 + i * 11 + 4), KitArt.c(String(row[5]), 3), "%s's swatch" % row[0])
+
+
+func test_sysop_glows_gold_while_a_reroll_is_ready() -> void:
+	var body := KitSysop.body("happy", "", 1, 0, true, 0)
+	var rim := Perch.gold_rim(body)
+	assert_eq(rim.w, body.w + 4)
+	var gold := KitArt.ramp("gold")
+	var found := false
+	for x in rim.w:
+		if rim.at(x, rim.h / 2) == gold[4] or rim.at(x, rim.h / 2) == gold[2]:
+			found = true
+	assert_true(found, "a gold rim")

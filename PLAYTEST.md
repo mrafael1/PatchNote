@@ -6,6 +6,11 @@
 - **3 LINKS** (three modules and the snap) and **4 FIRST FIGHT** as before.
 - **5 WORKSHOP.** A free core (a module goes up to V1.0), then drop a module on SYSOP's antenna: it recompiles it into three, and you take one.
 - **6 MINI-BOSS: INSTALLER.EXE.** A setup window on legs. Its progress bar fills, and at 100% it fires a ring (step into a gap or dash through). At half health it gets stuck at 99%, then fires twice. The tutorial can't kill you (you keep one heart).
+- **Room 2 has a post past the gap** to hook onto.
+- **Links explained:** modules have edges; when two touching edges match in colour they link, a passive boost. A chart in room 3 shows each colour's power (cyan fire rate, red damage, violet move speed, orange reload, mint kill bits).
+- **Hints:** stand still for a moment and a gold arrow shows what to do (the firewall, the chip, the post with an aim line, the two bays to swap on your card, the core, SYSOP, the door).
+- **SYSOP talks beside its line** in the tutorial; in the workshop it goes back to its spot for the reroll.
+- **SYSOP glows gold when a reroll is ready** (in the run too).
 - **SYSOP's lines show big on the room** (top middle; low in the boss room), not only on the console below.
 - **Leaving.** On your first RUN the last door leads into the real run; from the hub's TUTORIAL folder it brings you back to the hub. Hold Enter to skip, as before.
 

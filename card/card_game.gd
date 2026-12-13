@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M117.1"
+const BUILD := "M117.2"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -2486,7 +2486,7 @@ func perch_rect() -> Rect2:
 
 ## M116.1: the first time a recompile is ready with a module on the card, SYSOP says what its
 ## antenna's sign means (once a save: CardProfile's `recompile_taught`).
-const RECOMPILE_TEACH := "SEE MY ANTENNA? DROP A MODULE ON ME: I RECOMPILE IT INTO 3."
+const RECOMPILE_TEACH := "I GLOW GOLD WHEN A REROLL IS READY: DROP A MODULE ON ME, I RECOMPILE IT INTO 3."   # M117.2
 
 
 func _teach_recompile() -> void:

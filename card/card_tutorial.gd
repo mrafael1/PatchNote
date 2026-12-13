@@ -56,6 +56,9 @@ const BUMP_MS := 2500                    ## a barrier's line again no sooner tha
 ## M117.1 (owner 2026-12-13: "mascot text could be on the screen ... somewhere you see it directly"):
 ## SYSOP's line is also shown on the room, top middle, at twice the pixel size on a dark plate.
 const BANNER_SCALE := 2.0
+const CHART_TOP := 100                   ## art px: the link chart, right side, under the banner
+const HINT_IDLE := 1.5                   ## M117.2: s without a move or a click before the hint shows
+const FACE_GAP := 4                      ## art px between SYSOP and the banner's plate
 const BANNER_W := 200                    ## art px a banner line may take (before the scale)
 const BANNER_TOP := 36                   ## art px under the room's top edge (just under the north wall)
 const BANNER_LOW := 40                   ## the boss room: its bottom this far over the room's bottom (the boss walks the top)
@@ -70,19 +73,22 @@ const L_BEAM_OK := "MID-DASH, NOTHING HITS YOU."
 const L_DOOR := "DOOR'S OPEN. NEXT ROOM."
 const L_GRAPPLE := "A MODULE! WALK TO IT, PRESS {key:interact}."
 const L_GRAPPLE_IN := "GRAPPLE TOOK THE DASH KEY. CROSS THE GAP."
-const L_GAP := "AIM AT THE FAR WALL: {key:dash}."
+const L_GAP := L_GAP_POST
 const L_GAP_FIRST := "A GAP. TAKE THE MODULE FIRST."
 const L_AUTO := "THREE MODULES. GRAB THEM ALL."
 const L_MORE := "NEXT ONE. {key:interact} AGAIN."
-const L_SWAP_1 := "YOUR CARD: DRAG A CHIP TO SWAP."
-const L_SWAP_2 := "AUTO-FIRE + AMMO: MAKE THEM TOUCH."
-const L_SNAP_1 := "SNAP! TOUCHING PAIRS GET A BOOST."
-const L_SNAP_2 := "APART, THEY STILL WORK TOGETHER."
+## M117.2 (owner: "modules have edges ... matching colour creates a passive link", with a chart).
+const L_SWAP_1 := "MODULES HAVE EDGES. WHEN TWO EDGES MATCH IN COLOUR, THEY LINK."
+const L_SWAP_2 := "DRAG AUTO-FIRE UNDER INFINITE AMMO: CYAN MEETS CYAN."
+const L_SNAP_1 := "LINKED! A LINK IS A PASSIVE BOOST: ITS COLOUR IS ITS POWER."
+const L_SNAP_2 := "CYAN IS FIRE RATE, RED IS DAMAGE... SEE THE CHART."
+const L_GAP_POST := "HOOK THAT POST: AIM AT IT, {key:dash}."
+const L_REROLL := "SEE ME GLOW GOLD? A REROLL IS READY: DROP A MODULE ON ME."
 const L_FIGHT := "BUGS. LET THE MODULES WORK."
 const L_CLEAN := "CLEAN. EVERY KILL POWERS SOMETHING."
 const L_CORE := "A FREE CORE. WALK ONTO IT."
 const L_CORE_IN := "V0.1 TO V1.0. STRONGER, SAME JOB."
-const L_RECOMPILE := "SEE MY ANTENNA? DROP A MODULE ON ME."
+const L_RECOMPILE := L_REROLL
 const L_TAKE := "ONE NEW MODULE. THE DOOR'S OPEN."
 const L_BOSS_1 := "SOMETHING BIG. WATCH IT FIRST."
 const L_BOSS_2 := "ITS BAR FILLS, THEN IT FIRES."
@@ -106,6 +112,10 @@ var said: Array[String] = []             ## every line said, in order (tests)
 var marks: Node2D                        ## the firewall and the gap, in the world
 var banner: Node2D                       ## M117.1: SYSOP's line on the room
 var banner_line := ""                    ## what the banner shows ("" none)
+var guide: Node2D                        ## M117.2: the hints (an arrow, a dashed aim, the card's bays) and the link chart
+var idle := 0.0                          ## s since the player last moved or clicked (or the step changed)
+var _idle_step := -1
+var _idle_at := Vector2.INF
 var _banner_t := 0.0
 var _queue: Array[String] = []
 var _last := Vector2.INF
@@ -141,6 +151,8 @@ static func stage() -> Stage:
 	var cols := StageRoom.cols
 	var rows := StageRoom.rows
 	var mid := StageRoom.door_row()
+	# M117.2 (owner: "no wall to grab on the other side"): a post past the gap for the hook.
+	s.rooms[MODULE].blocks.append([post_col(), mid - 1, 2, 3])
 	var fight := s.rooms[FIGHT_ROOM]
 	fight.blocks.append([cols / 2 - 2, 4, 3, 2])   # one block for cover, off the lanes
 	var spots: Array[Vector2i] = [Vector2i(cols / 2 + 3, 5), Vector2i(cols / 2 + 3, rows - 5), Vector2i(cols - 9, mid)]
@@ -177,6 +189,13 @@ func _ready() -> void:
 		banner.position = Vector2(game.room_at.x + StageRoom.art_size().x / 2.0, game.room_at.y + BANNER_TOP)
 		banner.draw.connect(_draw_banner)
 		game._ui.add_child(banner)
+		guide = Node2D.new()
+		guide.name = "TutorialGuide"
+		guide.z_index = 46
+		guide.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		guide.position = Vector2(game.room_at)
+		guide.draw.connect(_draw_guide)
+		game._ui.add_child(guide)
 
 
 func _exit_tree() -> void:
@@ -184,6 +203,8 @@ func _exit_tree() -> void:
 		marks.queue_free()
 	if is_instance_valid(banner):
 		banner.queue_free()
+	if is_instance_valid(guide):
+		guide.queue_free()
 
 
 ## Queues a line: SYSOP says it once the line before it is gone. M114: its key tokens as the
@@ -566,6 +587,7 @@ func _process(delta: float) -> void:
 		return
 	_pump()
 	_banner_tick(delta)
+	_guide_tick(delta)
 	var held := Input.is_physical_key_pressed(KEY_ENTER) or Input.is_physical_key_pressed(KEY_KP_ENTER)
 	# M87: Enter closes the controls card over room 1: no skip while it is up, nor until Enter is let go.
 	if game != null and is_instance_valid(game.controls):
@@ -667,11 +689,33 @@ func _draw_banner() -> void:
 	var line := banner_line
 	var tex := KitArt.tex_of("tut_banner|" + line, func() -> KitBuf: return banner_art(line))
 	var size := tex.get_size() * BANNER_SCALE
+	var face := face_shown()
+	var lead := (KitSysop.W + FACE_GAP) if face else 0
 	var y := 0.0
-	if game != null and game.current == BOSS_ROOM:
-		y = StageRoom.art_size().y - BANNER_LOW - BANNER_TOP - size.y
+	if banner_low():
+		y = StageRoom.art_size().y - BANNER_LOW - BANNER_TOP - maxf(size.y, KitSysop.H)
 	var a := 1.0 if SaveGame.reduce_flashing() else clampf(_banner_t / BANNER_FADE, 0.0, 1.0)
-	banner.draw_texture_rect(tex, Rect2(Vector2(-roundf(size.x / 2.0 / BANNER_SCALE) * BANNER_SCALE, y), size), false, Color(1, 1, 1, a))
+	var x := -roundf((size.x + lead) / 2.0 / BANNER_SCALE) * BANNER_SCALE + lead
+	banner.draw_texture_rect(tex, Rect2(Vector2(x, y), size), false, Color(1, 1, 1, a))
+	if face:
+		# M117.2 (owner: "mascot icon could be next to big text"): SYSOP talks beside its line.
+		var f := int(RunState.real_time() * 8.0) % 4
+		var calm := SaveGame.reduce_flashing()
+		var mood := "happy" if calm or f % 2 == 0 else "surprised"
+		var body := KitArt.tex_of("tut_sysop|%s|%d|%d" % [mood, f, int(calm)], func() -> KitBuf: return KitSysop.body(mood, "", 0, f, calm, 0))
+		banner.draw_texture(body, Vector2(x - lead, y + roundf((size.y - KitSysop.H) / 2.0)), Color(1, 1, 1, a))
+
+
+## SYSOP sits beside the banner while it is hidden from its spot (every room but the workshop).
+func face_shown() -> bool:
+	return game == null or game.current != WORKSHOP
+
+
+## The banner sits low in the boss room (it walks the top) and while a combo's plate shows at the top.
+func banner_low() -> bool:
+	if game == null:
+		return false
+	return game.current == BOSS_ROOM or (game.combo_banner != null and game.combo_banner.visible)
 
 
 ## The banner's art at 1x: the line in mint, wrapped to BANNER_W, an ink outline, on a dark plate with
@@ -699,4 +743,176 @@ static func banner_art(line: String) -> KitBuf:
 	for i in rows.size():
 		var r: String = rows[i]
 		KitArt.text(b, r, (w - KitArt.text_width(r)) / 2, 3 + i * 10, mint[4])
+	return b
+
+
+# --- M117.2: the hints and the link chart -----------------------------------------------------------
+
+func _guide_tick(delta: float) -> void:
+	if not is_instance_valid(guide) or game == null or not is_instance_valid(game.player):
+		return
+	# SYSOP keeps its spot only in the workshop (its reroll); elsewhere it talks beside the banner.
+	game.perch.visible = game.current == WORKSHOP
+	var p := game.player.global_position
+	var moved := _idle_at != Vector2.INF and p.distance_to(_idle_at) > 1.5
+	var clicked := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	if moved or clicked or step != _idle_step:
+		idle = 0.0
+		_idle_step = step
+	else:
+		idle += delta
+	_idle_at = p
+	guide.queue_redraw()
+
+
+## What the hint points at now (art px from the room's top-left), or {} for nothing:
+## {"at": Vector2} an arrow down onto a spot; {"aim": [from, to]} a dashed aim line too;
+## {"drag": [from, to]} (frame px from the room) a chip's drag on the card; {"door": true}.
+func hint() -> Dictionary:
+	if game == null or idle < HINT_IDLE or done:
+		return {}
+	var w := func(v: Vector2) -> Vector2: return (v / CardGame.WORLD_PX).round()
+	var room_open := not _shut(game.current) and game.current != BOSS_ROOM
+	if room_open and step != OUT:
+		return {"at": w.call(StageRoom.door_gap("e").get_center()) + Vector2(-14, -6)}
+	match step:
+		DASH:
+			return {"at": Vector2(w.call(Vector2(beam_x(), game.player.global_position.y)))}
+		GRAPPLE, AUTO:
+			if not game.offer.is_empty():
+				return {"at": w.call(game.offer_spot) + Vector2(0, -12)}
+		GAP:
+			if game.card.has(MODULE_1):
+				var post: Vector2 = w.call(post_center())
+				return {"at": post + Vector2(0, -26), "aim": [w.call(game.player.global_position), post]}
+		SWAP:
+			var from := _bay_mid(3)
+			var to := _bay_mid(2)
+			return {"drag": [from, to]}
+		CORE:
+			if not game.core.is_empty():
+				return {"at": w.call(Vector2(game.core["spot"])) + Vector2(0, -14)}
+		RECOMPILE:
+			var r := game.perch_rect()
+			return {"drag": [_bay_mid(0), r.get_center() - Vector2(game.room_at)]}
+		TAKE:
+			if not game.dropped.is_empty():
+				return {"at": w.call(Vector2(game.dropped[0]["spot"])) + Vector2(0, -16)}
+	return {}
+
+
+## Bay `i`'s chip on the card, its middle (art px from the room's top-left).
+func _bay_mid(i: int) -> Vector2:
+	return game.tower.position + Tower.chip_rect(i).get_center() - Vector2(game.room_at)
+
+
+## Room 2's hook post (2 x 3 tiles on the door row): its first column, one tile past the gap (the
+## gap is the floor's middle, so it moves with the room's size).
+static func post_col() -> int:
+	return ceili(gap_span().y / Tuning.TILE) + 1
+
+
+## Its middle (world px).
+static func post_center() -> Vector2:
+	var mid := StageRoom.door_row()
+	return Vector2((post_col() + 1) * Tuning.TILE, (mid - 1 + 1.5) * Tuning.TILE)
+
+
+func _draw_guide() -> void:
+	if game == null:
+		return
+	if game.current == LINKS and step >= SWAP and step <= TO_ROOM4:
+		_draw_chart()
+	var h := hint()
+	if h.is_empty():
+		return
+	var calm := SaveGame.reduce_flashing()
+	var t := RunState.real_time()
+	var gold := KitArt.ramp("gold")
+	if h.has("aim"):
+		var a: Vector2 = h["aim"][0]
+		var b: Vector2 = h["aim"][1]
+		var n := int(a.distance_to(b) / 6.0)
+		var shift := 0.0 if calm else fmod(t * 3.0, 1.0)
+		for i in n:
+			var q := a.lerp(b, (i + shift) / maxf(n, 1))
+			guide.draw_rect(Rect2(q.round() - Vector2(1, 1), Vector2(2, 2)), gold[3])
+		_ring(b, 9.0 + (0.0 if calm else sin(t * TAU) * 1.5), gold[4])
+	if h.has("drag"):
+		var from: Vector2 = h["drag"][0]
+		var to: Vector2 = h["drag"][1]
+		var pulse: Color = KitArt.WHITE if calm or int(t * 4.0) % 2 == 0 else gold[4]
+		for c: Vector2 in [from, to]:
+			_brackets(c.round(), Vector2(18, 20), pulse)
+		var n2 := int(from.distance_to(to) / 5.0)
+		var sh := 0.0 if calm else fmod(t * 3.0, 1.0)
+		for i in n2:
+			var q2 := from.lerp(to, (i + sh) / maxf(n2, 1)) + Vector2(-14, 0)   # beside the chips, not over them
+			guide.draw_rect(Rect2(q2.round() + Vector2(-6, 0), Vector2(3, 3)), KitArt.WHITE)
+		var u := 0.6 if calm else fmod(t * 0.8, 1.0)
+		var hand := from.lerp(to, ease(u, -2.0)).round()
+		_arrow(hand + Vector2(0, -6), calm, t)
+		return
+	if h.has("at"):
+		_arrow(h["at"], calm, t)
+
+
+func _arrow(at: Vector2, calm: bool, t: float) -> void:
+	var dip := 0.0 if calm else roundf(sin(t * TAU * 1.6) * 2.0)
+	var tex := KitArt.tex_of("sysop_arrow|1", func() -> KitBuf: return KitSysop.arrow(true))
+	var size := tex.get_size() * 2.0
+	guide.draw_texture_rect(tex, Rect2((at - Vector2(size.x / 2.0, size.y) + Vector2(0, dip)).round(), size), false)
+
+
+## Four corners, 2 px thick and 6 long, round a spot (`r` art px out each way).
+func _brackets(c: Vector2, r: Vector2, col: Color) -> void:
+	for sx: int in [-1, 1]:
+		for sy: int in [-1, 1]:
+			var k := c + Vector2(sx * r.x, sy * r.y)
+			guide.draw_rect(Rect2(Vector2(k.x - (6 if sx > 0 else 0), k.y - (2 if sy > 0 else 0)), Vector2(6, 2)), col)
+			guide.draw_rect(Rect2(Vector2(k.x - (2 if sx > 0 else 0), k.y - (6 if sy > 0 else 0)), Vector2(2, 6)), col)
+
+
+func _ring(at: Vector2, r: float, col: Color) -> void:
+	for i in 24:
+		var q := at + Vector2.from_angle(TAU * i / 24.0) * r
+		guide.draw_rect(Rect2(q.round(), Vector2(1, 1)), col)
+
+
+## The link chart (room 3, from the swap on): two chips whose edges meet in one colour, and each
+## colour's power (CardCombos.LINKS).
+func _draw_chart() -> void:
+	var tex := KitArt.tex_of("tut_chart", func() -> KitBuf: return chart_art())
+	guide.draw_texture(tex, Vector2(StageRoom.art_size().x - tex.get_width() - 22, CHART_TOP))   # under the banner
+
+
+static func chart_art() -> KitBuf:
+	var rows: Array = CardCombos.LINKS
+	var w := 118
+	var h := 46 + rows.size() * 11
+	var b := KitBuf.new(w, h)
+	var ink := KitArt.ink()
+	var bone := KitArt.ramp("bone")
+	b.rect(1, 0, w - 2, h, ink).rect(0, 1, w, h - 2, ink)
+	b.rect(1, 1, w - 2, 1, KitArt.c("mint", 1)).rect(1, h - 2, w - 2, 1, KitArt.c("mint", 1))
+	KitArt.text(b, "LINKS", 6, 3, KitArt.c("mint", 4))
+	# Two chips: the upper one's bottom edge and the lower one's top edge both cyan: a link.
+	var cy := KitArt.ramp("cyan")
+	var gr := KitArt.ramp("grey")
+	for k in 2:
+		var y := 14 + k * 15
+		b.rect(8, y, 22, 11, gr[1]).rect(9, y + 1, 20, 9, gr[2])
+		var top_c: Color = KitArt.c("red", 3) if k == 0 else cy[3]
+		var bot_c: Color = cy[3] if k == 0 else KitArt.c("red", 3)
+		for tx in 5:
+			b.rect(10 + tx * 4, y - 1, 2, 2, top_c).rect(10 + tx * 4, y + 10, 2, 2, bot_c)
+	b.rect(8, 26, 22, 2, cy[4])
+	KitArt.text(b, "SAME COLOUR", 36, 14, bone[4])
+	KitArt.text(b, "= A LINK", 36, 24, cy[4])
+	for i in rows.size():
+		var row: Array = rows[i]
+		var y2 := 44 + i * 11
+		var col := KitArt.c(String(row[5]), 3)
+		b.rect(8, y2 + 1, 7, 7, ink).rect(9, y2 + 2, 5, 5, col)
+		KitArt.text(b, String(row[4]), 20, y2, bone[4])
 	return b
