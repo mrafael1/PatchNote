@@ -5,12 +5,13 @@
 ##
 ## Real window. Never opens the save (a tool run: CardProfile is off). At 1602 x 900 (art 534 x 300):
 ## 1_hub (RUN 1-7 chosen), 1b_quick (M120.1: RUN 1-4 chosen; 5_deploy goes into it), 2_tutorial (TUTORIAL chosen, the robot beside it), 3_tray (SHUT DOWN lit),
-## 4_debug (the debug room, a shot in flight), 5_deploy (the bars closed), 6_settings (the board over
+## 5_deploy (the bars closed), 6_settings (the board over
 ## the hub); then at 1920 x 1080 (art 640 x 360): 7_hub_wide; then PLAY's push landing on the hub:
 ## 8_push_30 / 8_push_60 / 8_push_100, 9_back_50 (SHUT DOWN's pull out), 10_quit_to_hub (a boot after
-## the run's QUIT). A hard timer quits the tool.
+## the run's QUIT); M120.2: 11_training (the DEBUG ROOM's training ground), 12_training_kill, 13_training_back
+## (the target back on its spot). A hard timer quits the tool.
 
-const HARD_QUIT := 60.0
+const HARD_QUIT := 90.0
 var _dir := "res://.check/m123"
 var _game: Node
 
@@ -84,19 +85,6 @@ func _run() -> void:
 	hub.set_sel(6)
 	await _wait(90)
 	await _shot("3_tray")
-	hub.set_sel(2)
-	await _wait(60)
-	hub.confirm()
-	for i in 900:
-		await process_frame
-		if hub.mode == "debug":
-			break
-	hub.dbg.x = 60.0
-	hub.dbg.y = 120.0
-	hub.shoot(hub.debug_room_at() + Vector2(262, 96))   # KitHub.DUMMY (a tool compiles before the autoloads)
-	await _wait_s(0.3)
-	await _shot("4_debug")
-	hub.leave()
 	hub.set_sel(3)
 	await _wait(10)
 	hub.confirm()
@@ -132,5 +120,18 @@ func _run() -> void:
 	await _boot(Vector2i(1602, 900), Vector2i(534, 300), false)
 	await _wait(20)
 	await _shot("10_quit_to_hub")
+	_game.free()
+	# M120.2: the DEBUG ROOM's training ground (a boot as the hub's reload makes it), a target shot.
+	cg.next_training = true
+	await _boot(Vector2i(1602, 900), Vector2i(534, 300), false)
+	await _wait(60)
+	await _shot("11_training")
+	var tr: Node = _game.get(&"training")
+	var foe: Node = tr.slots[2].foe
+	foe.get_node(^"Health").call(&"kill", DamageInfo.make(999.0, &"projectile", &"player", (foe as Node2D).global_position))
+	await _wait_s(0.5)
+	await _shot("12_training_kill")
+	await _wait_s(1.5)
+	await _shot("13_training_back")
 	_game.free()
 	quit(0)

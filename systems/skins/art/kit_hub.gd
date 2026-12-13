@@ -13,18 +13,9 @@ const FOLDER := Vector2i(44, 34)
 const TOOL := Vector2i(18, 18)
 const BAR_H := 13                        ## the menu bar
 const TASK_Y := 277                      ## the taskbar's top edge (ink), the bar under it
-## The RUN drives' windows (M120.1: RUN 1-4 left of RUN 1-7) and the debug room's.
+## The RUN drives' windows (M120.1: RUN 1-4 left of RUN 1-7). M120.2: the debug room is a real room (CardTraining).
 const QUICK_WIN := Rect2i(134, 50, 158, 122)
 const RUN_WIN := Rect2i(310, 50, 158, 122)
-## The debug room (owner 2026-12-11: "a bit bigger, half the screen"): 20 x 11 tiles in a window
-## centred between the bars; two blocks (cols, rows, w, h), the dummy right of them.
-const DEBUG_COLS := 20
-const DEBUG_ROWS := 11
-const DEBUG_BLOCKS := [[6, 3, 1, 2], [12, 6, 2, 2]]
-const DEBUG_ROOM := Vector2i(13, 18)     ## the room inside the debug window
-const DEBUG_WIN := Rect2i(94, 42, DEBUG_COLS * 16 + 26, DEBUG_ROWS * 16 + 30)
-const DUMMY := Vector2(262, 96)          ## the dummy, room px
-const DEBUG_GUN := "pistol"              ## the gun in the robot's hand (the run's first)
 
 ## The desktop's own colours (the mockup's).
 static func col(name: String) -> Color:
@@ -61,10 +52,6 @@ static func col(name: String) -> Color:
 			return Color.html("#2a3a5e")
 		"pick":
 			return Color.html("#2a6fd0")
-		"debug_bar":
-			return Color.html("#2a8fb0")
-		"close":
-			return Color.html("#e0455a")
 		"white":
 			return Color.html("#e8eef8")
 	return KitArt.c("gold", 3)

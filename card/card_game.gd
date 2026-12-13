@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M120.1"
+const BUILD := "M120.2"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -107,6 +107,8 @@ static var _tutorial_arg_used := false
 ## M120.1 (owner 2026-12-13): the hub's RUN 1-4 drive (the run as it was before stages 5-7, ROOT
 ## last). Kept across reloads (the tutorial first, a restart) until the hub chooses again.
 static var next_quick := false
+## M120.2: the next boot is the training ground (the hub's DEBUG ROOM; CardTraining).
+static var next_training := false
 ## M87 (the friends build): the dev aids F1 (the next module) and F2 (a module one state up) answer in
 ## debug builds only (the editor, tests, tools); an exported release build ignores them. -1: the
 ## engine says (OS.is_debug_build()); 0 / 1: a test's override.
@@ -253,6 +255,7 @@ var trail: Array[int] = []             ## M76: the rooms entered this stage, in 
 var route: RouteView                   ## M76: the Path module's route screen while it is up (null: none)
 var pick: DifficultyPick               ## M84: the difficulty choice while it is up (null: none)
 var title: CardTitle                   ## M86: the start screen while it is up (null: none)
+var training: CardTraining             ## M120.2: the training ground while it runs (null: a run or the tutorial)
 var quick := next_quick                ## M120.1: a RUN 1-4 (last_stage())
 var hub: CardHub                       ## M123: SYSOP's desktop while it is up (null: none)
 var tutorial: CardTutorial             ## M86: the tutorial while this run is it (null: a real run)
@@ -439,12 +442,14 @@ func _ready() -> void:
 	var tut := next_tutorial or ("--tutorial" in args and not _tutorial_arg_used)
 	_tutorial_arg_used = true
 	next_tutorial = false
+	var train := next_training and not tut
+	next_training = false
 	for a: String in args:
 		if a.begins_with("--difficulty="):
 			RunState.difficulty = Difficulty.from_name(a.trim_prefix("--difficulty="))
-	if tut:
+	if tut or train:
 		show_title = false
-	_build(seed_n, tut)
+	_build(seed_n, tut, train)
 	var boot_room := next_room
 	next_room = ""
 	for a: String in args:
@@ -605,7 +610,7 @@ func screen_to_world(p: Vector2) -> Vector2:
 	return (p - _ui.position - Vector2(room_at * k)) * WORLD_PX / k
 
 
-func _build(seed_n: int, tut := false) -> void:
+func _build(seed_n: int, tut := false, train := false) -> void:
 	RunState.reset(seed_n)
 	run_seed = seed_n
 	world = Node2D.new()
@@ -636,9 +641,9 @@ func _build(seed_n: int, tut := false) -> void:
 	EventBus.explosion.connect(_on_explosion)
 
 	# M85: stage 0, the KEY STAGE. M86: the tutorial's fixed map instead (no draw at all).
-	stage = CardTutorial.stage() if tut else StageGen.generate(RunState.director_rng, -1, stage_no)
+	stage = CardTutorial.stage() if tut else (CardTraining.stage() if train else StageGen.generate(RunState.director_rng, -1, stage_no))
 	room_view.biome = stage.biome   # M115: the first stage's look too (the BOOT SECTOR's)
-	if not tut:
+	if not tut and not train:
 		CardOffers.mark(stage)   # M106: the carrier rooms
 	current = stage.start
 
@@ -833,7 +838,15 @@ func _build(seed_n: int, tut := false) -> void:
 		tutorial.z_index = 45
 		tutorial.finished.connect(_on_tutorial_done)
 		_ui.add_child(tutorial)
+	if train:
+		_logged = true   # M120.2: the training ground writes no run line
+		training = CardTraining.new()
+		training.name = "Training"
+		training.game = self
+		world.add_child(training)
 	enter_room(current, "")
+	if training != null:
+		training.greet()
 	if stage.keys_needed > 0:
 		perch.say("TWO EPIC BUGS HOLD THE ARMORY KEYS.")
 	ears = CardSound.new()
@@ -1844,7 +1857,8 @@ func close_hub() -> void:
 	hub = null
 
 
-## A hub choice: RUN or RUN 1-4 (the tutorial first on a brand-new save), TUTORIAL, SETTINGS, SHUT DOWN.
+## A hub choice: RUN or RUN 1-4 (the tutorial first on a brand-new save), DEBUG ROOM (the training
+## ground), TUTORIAL, SETTINGS, SHUT DOWN.
 func _on_hub(id: String) -> void:
 	match id:
 		CardHub.RUN, CardHub.RUN_QUICK:
@@ -1856,6 +1870,9 @@ func _on_hub(id: String) -> void:
 				play_tutorial()
 			else:
 				_deploy()
+		CardHub.DEBUG:
+			close_hub()
+			play_training()
 		CardHub.TUTORIAL:
 			close_hub()
 			tutorial_to_hub = true   # M117: its way out comes back here
@@ -1936,6 +1953,15 @@ func _reload() -> void:
 func _reload_now() -> void:
 	if is_inside_tree() and get_tree().current_scene == self:
 		get_tree().reload_current_scene()
+
+
+## M120.2: the hub's DEBUG ROOM: this scene again, on the training ground (CardTraining).
+func play_training() -> void:
+	close_title()
+	_logged = true
+	next_training = true
+	RunState.clear_pauses()
+	_reload()
 
 
 ## The tutorial's run: this scene again, on the tutorial's map.

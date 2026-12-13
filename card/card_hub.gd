@@ -9,9 +9,9 @@ extends Node2D
 ##   types what the chosen folder is on the console field beside it.
 ## - The robot (the player's unit) walks to the chosen folder; Enter or a click sends it in.
 ##   A RUN drive and TUTORIAL deploy it: bars close over the desktop, "DEPLOYING UNIT...", then `chosen`
-##   carries the folder and the host starts the run (the tutorial first on a brand-new save) or the
-##   tutorial. DEBUG ROOM opens a window with the robot inside: move with the move keys, click to
-##   shoot the dummy, Esc (or the window's close box) leaves. UPGRADES is not installed yet (the
+##   carries the folder and the host starts the run (the tutorial first on a brand-new save), the
+##   tutorial. DEBUG ROOM deploys it too (M120.2): a real room of the run, the training ground
+##   (CardTraining). UPGRADES is not installed yet (the
 ##   Patch Notes board, M118): SYSOP says so. SETTINGS opens the board; SHUT DOWN goes back out to
 ##   the title (`chosen` "quit").
 ## Arrows (or W A S D) move between folders by direction; Enter / Space / E take; the mouse hovers
@@ -43,8 +43,6 @@ const TALK_TIME := 1.2                    ## SYSOP's mouth moves this long after
 const TYPE_PX := 600.0                    ## the console line types this many px a second
 const WALK := 200.0                       ## the robot's walk, px a second (240 going in)
 const DEPLOY_TIME := 1.6                  ## the bars close, then `chosen`
-const DEBUG_SPEED := 70.0
-const SHOT_SPEED := 240.0
 const HOME := 4                           ## RUN (1-7), chosen at the start
 
 var frame := Vector2i(KitHub.FW, KitHub.FH)
@@ -52,16 +50,13 @@ var tutorial_due := false
 var version := ""
 var calm := false
 var sel := HOME
-var mode := "desk"                        ## desk | enter | deploy | debug
+var mode := "desk"                        ## desk | enter | deploy
 var mode_t := 0.0
 var t := 0.0
 var target := -1                          ## the folder going in
 var line := ""                            ## the console line
 var talk := 0.0
 var bot := {"x": 425.0, "y": 124.0, "flip": false, "moving": false, "hidden": false}
-var dbg := {"x": 40.0, "y": 100.0, "flip": false, "moving": false, "hit": 0.0}
-var shots: Array[Dictionary] = []
-var mouse := Vector2(-100, -100)
 var bugs: Array[Dictionary] = []
 var rot: Array[Vector3i] = []             ## corruption specks round a drive: x, y from its window's centre, kind
 var _sent := false
@@ -202,19 +197,6 @@ func icon_at(at: Vector2) -> int:
 	return -1
 
 
-func debug_win() -> Rect2:
-	return Rect2(offset() + Vector2(KitHub.DEBUG_WIN.position), Vector2(KitHub.DEBUG_WIN.size))
-
-
-func debug_room_at() -> Vector2:
-	return debug_win().position + Vector2(KitHub.DEBUG_ROOM)
-
-
-func close_box() -> Rect2:
-	var w := debug_win()
-	return Rect2(Vector2(w.end.x - 14, w.position.y), Vector2(14, 14))
-
-
 # --- SYSOP's lines -----------------------------------------------------------------------------
 
 func _line_of(id: String) -> String:
@@ -228,7 +210,7 @@ func _line_of(id: String) -> String:
 		UPGRADES:
 			return "UPGRADES: THE PATCH NOTES BOARD. NOT INSTALLED YET."
 		DEBUG:
-			return "DEBUG ROOM: A SAFE ROOM. MOVE, SHOOT A DUMMY."
+			return "DEBUG ROOM: A TRAINING GROUND. REAL BUGS THAT STAND STILL."
 		SETTINGS:
 			return "SETTINGS: SOUND, DISPLAY, COMFORT."
 		QUIT:
@@ -239,12 +221,6 @@ func _line_of(id: String) -> String:
 func say(s: String) -> void:
 	line = s
 	talk = TALK_TIME
-
-
-func _debug_line() -> String:
-	var keys := "%s%s%s%s" % [ControlsCard.key(&"move_up", "W"), ControlsCard.key(&"move_left", "A"),
-			ControlsCard.key(&"move_down", "S"), ControlsCard.key(&"move_right", "D")]
-	return "%s MOVE - CLICK SHOOT - ESC LEAVE." % keys
 
 
 # --- choosing ----------------------------------------------------------------------------------
@@ -293,15 +269,6 @@ func _set_mode(m: String) -> void:
 	queue_redraw()
 
 
-## Out of the debug room (or a deploy) back to the desktop.
-func leave() -> void:
-	bot.hidden = false
-	target = -1
-	shots.clear()
-	_set_mode("desk")
-	say(_line_of(String(ICONS[sel].id)))
-
-
 # --- the tick ----------------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
@@ -321,20 +288,12 @@ func step(dt: float) -> void:
 			var r := icon_rect(target)
 			if _walk(bot, Vector2(r.get_center().x, r.end.y - 6), 240.0, dt):
 				bot.hidden = true
-				if String(ICONS[target].id) == DEBUG:
-					_set_mode("debug")
-					dbg.x = 40.0
-					dbg.y = 100.0
-					say(_debug_line())
-				else:
-					_set_mode("deploy")
-					say("UNIT DEPLOYED. GOOD HUNTING.")
+				_set_mode("deploy")
+				say("UNIT DEPLOYED. TRAINING." if String(ICONS[target].id) == DEBUG else "UNIT DEPLOYED. GOOD HUNTING.")
 		"deploy":
 			if mode_t >= DEPLOY_TIME and not _sent:
 				_sent = true
 				chosen.emit(String(ICONS[target].id))
-		"debug":
-			_step_debug(dt)
 	queue_redraw()
 
 
@@ -353,79 +312,17 @@ static func _walk(o: Dictionary, to: Vector2, speed: float, dt: float) -> bool:
 	return false
 
 
-## The debug room's floor (room px, the robot's middle): inside the walls, off the blocks.
-static func walkable(x: float, y: float) -> bool:
-	if not (x > 24 and x < KitHub.DEBUG_COLS * 16 - 24 and y > 44 and y < KitHub.DEBUG_ROWS * 16 - 22):
-		return false
-	for q: Array in KitHub.DEBUG_BLOCKS:
-		var bx: float = q[0] * 16
-		var by: float = q[1] * 16
-		if x > bx - 10 and x < bx + q[2] * 16 + 10 and y > by - 4 and y < by + q[3] * 16:
-			return false
-	return true
-
-
-## The robot's aim in the debug room: toward the pointer.
-func aim() -> Vector2:
-	var d := mouse - debug_room_at() - Vector2(dbg.x, dbg.y)
-	return d.normalized() if d.length() > 0.5 else (Vector2.LEFT if dbg.flip else Vector2.RIGHT)
-
-
-## The barrel's tip, room px (as in the run: the drawing snaps to 16 directions round the aim line).
-func gun_tip() -> Vector2:
-	return Vector2(dbg.x, dbg.y) + (aim() * KitGuns.reach(KitHub.DEBUG_GUN)).round()
-
-
-func _step_debug(dt: float) -> void:
-	var v := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
-	debug_move(v, dt)
-	dbg.hit = maxf(0.0, float(dbg.hit) - dt)
-	for i in range(shots.size() - 1, -1, -1):
-		var s := shots[i]
-		s.x = float(s.x) + float(s.vx) * dt
-		s.y = float(s.y) + float(s.vy) * dt
-		if Vector2(s.x, s.y).distance_to(KitHub.DUMMY) < 9.0:
-			dbg.hit = 0.25
-			shots.remove_at(i)
-		elif s.x < 16 or s.x > KitHub.DEBUG_COLS * 16 - 16 or s.y < 30 or s.y > KitHub.DEBUG_ROWS * 16 - 16:
-			shots.remove_at(i)
-
-
-func debug_move(v: Vector2, dt: float) -> void:
-	dbg.moving = v.length() > 0.1
-	if not dbg.moving:
-		return
-	var n := v.normalized() * DEBUG_SPEED * dt
-	if walkable(float(dbg.x) + n.x, dbg.y):
-		dbg.x = float(dbg.x) + n.x
-	if walkable(dbg.x, float(dbg.y) + n.y):
-		dbg.y = float(dbg.y) + n.y
-
-
-## A shot from the gun's tip toward `at` (frame px).
-func shoot(at: Vector2) -> void:
-	mouse = at
-	var dir := aim()
-	var tip := gun_tip()
-	shots.append({"x": tip.x, "y": tip.y, "vx": dir.x * SHOT_SPEED, "vy": dir.y * SHOT_SPEED})
-
-
 # --- input -------------------------------------------------------------------------------------
 
 ## One input event; `at`: the pointer in frame px (INF: none). Every key and click is the hub's.
 func handle(event: InputEvent, at := Vector2.INF) -> bool:
 	if not live:
 		return true   # on the glass: the push is still going
-	if at != Vector2.INF and event is InputEventMouse:
-		mouse = at
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
 		var key := (event as InputEventKey).physical_keycode
 		if key == KEY_NONE:
 			key = (event as InputEventKey).keycode
 		match mode:
-			"debug":
-				if key == KEY_ESCAPE:
-					leave()
 			"desk":
 				match key:
 					KEY_UP, KEY_W:
@@ -447,12 +344,7 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and at != Vector2.INF:
 		if (event as InputEventMouseButton).button_index != MOUSE_BUTTON_LEFT:
 			return true
-		if mode == "debug":
-			if close_box().has_point(at):
-				leave()
-			else:
-				shoot(at)
-		elif mode == "desk":
+		if mode == "desk":
 			var i := icon_at(at)
 			if i >= 0:
 				set_sel(i)
@@ -521,13 +413,11 @@ func _draw() -> void:
 		var f := 2 + int(t * 10.0) % 4 if bot.moving else int(t * 2.0) % 2
 		var sz := _sprite_size("player")
 		_sprite("player", f, Vector2(bot.x, bot.y) - Vector2(sz.x / 2.0, sz.y), bool(bot.flip))
-	if (mode == "debug" or mode == "deploy") and mode_t < 0.24 and target >= 0:
+	if mode == "deploy" and mode_t < 0.24 and target >= 0:
 		var r := icon_rect(target)
 		var psz := _sprite_size("fx_poof")
 		_sprite("fx_poof", 0 if mode_t < 0.12 else 1, Vector2(r.get_center().x - psz.x / 2.0, r.position.y + 6), false)
 	_draw_bars(o)
-	if mode == "debug":
-		_draw_debug()
 	if mode == "deploy":
 		_draw_deploy()
 	if not live and is_instance_valid(follow):   # the screen's scanlines, going as the camera gets in
@@ -619,42 +509,6 @@ func _draw_bars(o: Vector2) -> void:
 	if mode == "desk" and hint:
 		var ht := _txt("ARROWS + ENTER, OR CLICK A FOLDER.", "grey", 3)
 		draw_texture(ht, Vector2(fw - ht.get_width() - 6, ty - 13))
-
-
-## The debug room, a window: the room, the dummy, the robot, its shots.
-func _draw_debug() -> void:
-	var w := debug_win()
-	draw_rect(Rect2(w.position + Vector2(3, 3), w.size), KitHub.col("black"))
-	draw_rect(w, KitHub.col("bar"))
-	draw_rect(Rect2(w.position, Vector2(w.size.x, 14)), KitHub.col("debug_bar"))
-	draw_rect(w.grow(-0.5), KitHub.col("black"), false, 1.0)
-	draw_texture(_txt("C:/DEBUG_ROOM", "bone", 4), w.position + Vector2(5, 2))
-	draw_rect(Rect2(w.position + Vector2(w.size.x - 12, 3), Vector2(8, 8)), KitHub.col("close"))
-	var ra := debug_room_at()
-	draw_texture(_tex("debug_room", func() -> KitBuf:
-		return KitBoot.room(KitHub.DEBUG_COLS, KitHub.DEBUG_ROWS, [], KitHub.DEBUG_BLOCKS, 0)), ra)
-	var bz := _sprite_size("beetle")
-	_sprite("beetle", 2 if float(dbg.hit) > 0.0 else 0, ra + KitHub.DUMMY - bz / 2.0, true)
-	# The robot faces its aim and holds the run's gun (KitGuns, as KitActor draws it).
-	var dir := aim()
-	dbg.flip = dir.x < 0.0
-	var idx := KitGuns.dir_index(dir)
-	var h := KitGuns.held(KitHub.DEBUG_GUN, idx)
-	var gun_at := ra + gun_tip() - Vector2(h["tip"] as Vector2i)
-	var gun := KitGuns.held_tex(KitHub.DEBUG_GUN, idx)
-	if KitGuns.behind(idx):
-		draw_texture(gun, gun_at)
-	var pz := _sprite_size("player")
-	var f := 2 + int(t * 10.0) % 4 if dbg.moving else int(t * 2.0) % 2
-	_sprite("player", f, ra + Vector2(dbg.x, dbg.y) - pz / 2.0, bool(dbg.flip))
-	if not KitGuns.behind(idx):
-		draw_texture(gun, gun_at)
-	# Its shots: the run's bullet, turned with its flight.
-	for s: Dictionary in shots:
-		var bt := KitArt.tex("bullet", int(t * 10.0) % 2)
-		draw_set_transform((ra + Vector2(s.x, s.y)).round(), Vector2(float(s.vx), float(s.vy)).angle())
-		draw_texture(bt, -bt.get_size() / 2.0)
-	draw_set_transform(Vector2.ZERO)
 
 
 ## Deploying: black bars close over the desktop from alternate sides, then the line.
