@@ -399,6 +399,7 @@ var card_panic_packs := 1             # PANIC ROOM (Locked room touching Booster
 # M73: the second batch of modules (all first guesses, untuned) and the stage chain.
 var card_stages := 6                 # the last stage's number (M79a: stage 2 is THE HEAP; M81a: 3 is THE KERNEL; M110b: 4 is THE RASTER; M111b: 5 is THE NETWORK; M112b: 6 is THE SOURCE). M85: the run starts at
                                      # stage 0, the KEY STAGE, so a run has card_stages + 1 stages, shown as STAGE 1-7
+var card_quick_stages := 3           # M120.1 (owner 2026-12-13): the hub's RUN 1-4 drive ends after this stage (ROOT, THE KERNEL: the run before M110b)
 var card_key_stage_keys := 2         # M85: the KEY STAGE's armory door needs this many stage keys (one per epic room)
 # M79a (v15 stages_design.md 3, owner 2026-12-04): stage 2, THE HEAP. First guesses, to tune by play.
 var card_stage_rooms: Array[int] = [9, 11, 13, 13, 13, 15]   # rooms in stages 1, 2, 3 (owner: 9 / 11 / 13; stage 1 keeps card_rooms); M110a: stage 4, 13; M111a: stage 5, 13; M112a: stage 6, 15

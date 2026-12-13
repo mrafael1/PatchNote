@@ -107,9 +107,11 @@ func test_every_icon_is_on_screen_and_answers_the_mouse() -> void:
 func test_arrows_move_by_direction_and_sysop_says_what_it_is() -> void:
 	var h := _hub()
 	assert_eq(String(CardHub.ICONS[h.sel].id), CardHub.RUN, "RUN first")
-	assert_true(h.line.begins_with("RUN:"))
+	assert_true(h.line.begins_with("RUN 1-7:"))
 	h.handle(_key(KEY_LEFT))
-	assert_eq(String(CardHub.ICONS[h.sel].id), CardHub.UPGRADES, "left of RUN")
+	assert_eq(String(CardHub.ICONS[h.sel].id), CardHub.RUN_QUICK, "M120.1: RUN 1-4 left of RUN 1-7")
+	h.handle(_key(KEY_LEFT))
+	assert_eq(String(CardHub.ICONS[h.sel].id), CardHub.UPGRADES, "left of the drives")
 	h.handle(_key(KEY_UP))
 	assert_eq(String(CardHub.ICONS[h.sel].id), CardHub.TUTORIAL)
 	assert_true(h.line.begins_with("TUTORIAL:"), "SYSOP says what it is")

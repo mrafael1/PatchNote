@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M120"
+const BUILD := "M120.1"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -104,6 +104,9 @@ static var next_hub := false   ## M123: the next boot lands on the hub (the titl
 ## to the hub, not into the run.
 static var tutorial_to_hub := false
 static var _tutorial_arg_used := false
+## M120.1 (owner 2026-12-13): the hub's RUN 1-4 drive (the run as it was before stages 5-7, ROOT
+## last). Kept across reloads (the tutorial first, a restart) until the hub chooses again.
+static var next_quick := false
 ## M87 (the friends build): the dev aids F1 (the next module) and F2 (a module one state up) answer in
 ## debug builds only (the editor, tests, tools); an exported release build ignores them. -1: the
 ## engine says (OS.is_debug_build()); 0 / 1: a test's override.
@@ -250,6 +253,7 @@ var trail: Array[int] = []             ## M76: the rooms entered this stage, in 
 var route: RouteView                   ## M76: the Path module's route screen while it is up (null: none)
 var pick: DifficultyPick               ## M84: the difficulty choice while it is up (null: none)
 var title: CardTitle                   ## M86: the start screen while it is up (null: none)
+var quick := next_quick                ## M120.1: a RUN 1-4 (last_stage())
 var hub: CardHub                       ## M123: SYSOP's desktop while it is up (null: none)
 var tutorial: CardTutorial             ## M86: the tutorial while this run is it (null: a real run)
 var dummy: TargetDummy                 ## M84: the armory's target dummy while it is open (null: none)
@@ -371,6 +375,11 @@ var _wires_shown := {}
 ## M85: the stage number the player sees for stage `n` (the KEY STAGE 0 is STAGE 1).
 static func shown_stage(n: int) -> int:
 	return n + 1
+
+
+## M120.1: the run's last stage: Tuning.card_stages, or Tuning.card_quick_stages on a RUN 1-4.
+func last_stage() -> int:
+	return mini(Tuning.card_quick_stages, Tuning.card_stages) if quick else Tuning.card_stages
 
 
 func _ready() -> void:
@@ -1835,10 +1844,12 @@ func close_hub() -> void:
 	hub = null
 
 
-## A hub choice: RUN (the tutorial first on a brand-new save), TUTORIAL, SETTINGS, SHUT DOWN.
+## A hub choice: RUN or RUN 1-4 (the tutorial first on a brand-new save), TUTORIAL, SETTINGS, SHUT DOWN.
 func _on_hub(id: String) -> void:
 	match id:
-		CardHub.RUN:
+		CardHub.RUN, CardHub.RUN_QUICK:
+			next_quick = id == CardHub.RUN_QUICK   # M120.1: the drive's length, kept by the tutorial and restarts
+			quick = next_quick
 			tutorial_to_hub = false   # M117: a first RUN's tutorial leads into the run
 			if CardProfile.tutorial_due():
 				close_hub()
@@ -3740,7 +3751,7 @@ func _boss_down(body: Node2D) -> void:
 	# M81c: the last boss: the run ends as v1.0. M110a: "last" is the boss of the run's last stage
 	# (Tuning.card_stages), no longer ROOT by name: with a stage after THE KERNEL in the run, ROOT
 	# dies as DEFRAG does (a core, an epic, its module, the teleporter to the armory).
-	var final := stage_no >= Tuning.card_stages and stage.keys_needed == 0 and tutorial == null
+	var final := stage_no >= last_stage() and stage.keys_needed == 0 and tutorial == null
 	var inside0 := StageRoom.floor_rect().grow(-12.0)
 	for group: StringName in [&"enemy", &"enemy_projectile"]:
 		for e in get_tree().get_nodes_in_group(group):
@@ -3931,7 +3942,7 @@ func _leave_armory() -> void:
 		if e.get_parent() != null:
 			e.get_parent().remove_child(e)   # M84: the range's last shots stay in it
 		e.queue_free()
-	if stage_no >= Tuning.card_stages:
+	if stage_no >= last_stage():
 		_finish(&"clean")
 	else:
 		next_stage()

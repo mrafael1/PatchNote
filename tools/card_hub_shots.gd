@@ -4,7 +4,7 @@
 ##   godot --path . -s tools/card_hub_shots.gd -- [out_dir]
 ##
 ## Real window. Never opens the save (a tool run: CardProfile is off). At 1602 x 900 (art 534 x 300):
-## 1_hub (RUN chosen), 2_tutorial (TUTORIAL chosen, the robot beside it), 3_tray (SHUT DOWN lit),
+## 1_hub (RUN 1-7 chosen), 1b_quick (M120.1: RUN 1-4 chosen; 5_deploy goes into it), 2_tutorial (TUTORIAL chosen, the robot beside it), 3_tray (SHUT DOWN lit),
 ## 4_debug (the debug room, a shot in flight), 5_deploy (the bars closed), 6_settings (the board over
 ## the hub); then at 1920 x 1080 (art 640 x 360): 7_hub_wide; then PLAY's push landing on the hub:
 ## 8_push_30 / 8_push_60 / 8_push_100, 9_back_50 (SHUT DOWN's pull out), 10_quit_to_hub (a boot after
@@ -75,11 +75,13 @@ func _run() -> void:
 	var hub: Node2D = _game.hub
 	await _wait(80)
 	await _shot("1_hub")
-	hub.handle(_key(KEY_LEFT))
-	hub.handle(_key(KEY_UP))
+	hub.set_sel(3)   # M120.1: RUN 1-4 (the icons: TUTORIAL, UPGRADES, DEBUG, RUN 1-4, RUN 1-7, SETTINGS, SHUT DOWN)
 	await _wait(90)
+	await _shot("1b_quick")
+	hub.set_sel(0)
+	await _wait(120)
 	await _shot("2_tutorial")
-	hub.set_sel(5)
+	hub.set_sel(6)
 	await _wait(90)
 	await _shot("3_tray")
 	hub.set_sel(2)

@@ -2,12 +2,13 @@ class_name CardHub
 extends Node2D
 ## M123 (mockup v34b, owner 2026-12-11: "there will be a hub before entering a run now"): SYSOP's
 ## desktop, what PLAY's zoom into the title's screen lands on. Full frame, over the paused run.
-## - Folders are places: TUTORIAL, UPGRADES, DEBUG ROOM down the left; RUN, the infected drive, in
-##   the middle (its own window, rot leaking out, 7 sector pips); bugs circle the infected ones.
+## - Folders are places: TUTORIAL, UPGRADES, DEBUG ROOM down the left; the infected drives in the
+##   middle, each its own window with rot leaking out (M120.1, owner 2026-12-13: RUN 1-4, the quick
+##   run that ends at ROOT, with 4 sector pips; RUN 1-7, the whole run, with 7); bugs circle them.
 ## - SETTINGS and SHUT DOWN are tray buttons in the taskbar; SYSOP sits on the taskbar's edge and
 ##   types what the chosen folder is on the console field beside it.
 ## - The robot (the player's unit) walks to the chosen folder; Enter or a click sends it in.
-##   RUN and TUTORIAL deploy it: bars close over the desktop, "DEPLOYING UNIT...", then `chosen`
+##   A RUN drive and TUTORIAL deploy it: bars close over the desktop, "DEPLOYING UNIT...", then `chosen`
 ##   carries the folder and the host starts the run (the tutorial first on a brand-new save) or the
 ##   tutorial. DEBUG ROOM opens a window with the robot inside: move with the move keys, click to
 ##   shoot the dummy, Esc (or the window's close box) leaves. UPGRADES is not installed yet (the
@@ -21,6 +22,7 @@ extends Node2D
 signal chosen(id: String)
 
 const RUN := "run"
+const RUN_QUICK := "run_quick"   ## M120.1: stages 1-4 (Tuning.card_quick_stages)
 const TUTORIAL := "tutorial"
 const UPGRADES := "upgrades"
 const DEBUG := "debug"
@@ -31,18 +33,19 @@ const ICONS := [
 	{"id": TUTORIAL, "x": 34, "y": 42, "ramp": "gold"},
 	{"id": UPGRADES, "x": 34, "y": 112, "ramp": "violet"},
 	{"id": DEBUG, "x": 34, "y": 182, "ramp": "cyan"},
-	{"id": RUN, "x": 245, "y": 88, "ramp": "red"},
+	{"id": RUN_QUICK, "x": 191, "y": 88, "ramp": "orange"},
+	{"id": RUN, "x": 367, "y": 88, "ramp": "red"},
 	{"id": SETTINGS, "x": 448, "y": 280, "tray": true},
 	{"id": QUIT, "x": 469, "y": 280, "tray": true},
 ]
-const LABELS := {TUTORIAL: "TUTORIAL", RUN: "RUN", UPGRADES: "UPGRADES", DEBUG: "DEBUG ROOM", SETTINGS: "SETTINGS", QUIT: "SHUT DOWN"}
+const LABELS := {TUTORIAL: "TUTORIAL", RUN_QUICK: "RUN 1-4", RUN: "RUN 1-7", UPGRADES: "UPGRADES", DEBUG: "DEBUG ROOM", SETTINGS: "SETTINGS", QUIT: "SHUT DOWN"}
 const TALK_TIME := 1.2                    ## SYSOP's mouth moves this long after a line
 const TYPE_PX := 600.0                    ## the console line types this many px a second
 const WALK := 200.0                       ## the robot's walk, px a second (240 going in)
 const DEPLOY_TIME := 1.6                  ## the bars close, then `chosen`
 const DEBUG_SPEED := 70.0
 const SHOT_SPEED := 240.0
-const HOME := 3                           ## RUN, chosen at the start
+const HOME := 4                           ## RUN (1-7), chosen at the start
 
 var frame := Vector2i(KitHub.FW, KitHub.FH)
 var tutorial_due := false
@@ -55,12 +58,12 @@ var t := 0.0
 var target := -1                          ## the folder going in
 var line := ""                            ## the console line
 var talk := 0.0
-var bot := {"x": 240.0, "y": 150.0, "flip": false, "moving": false, "hidden": false}
+var bot := {"x": 425.0, "y": 124.0, "flip": false, "moving": false, "hidden": false}
 var dbg := {"x": 40.0, "y": 100.0, "flip": false, "moving": false, "hit": 0.0}
 var shots: Array[Dictionary] = []
 var mouse := Vector2(-100, -100)
 var bugs: Array[Dictionary] = []
-var rot: Array[Vector3i] = []             ## corruption specks round RUN: x, y, kind
+var rot: Array[Vector3i] = []             ## corruption specks round a drive: x, y from its window's centre, kind
 var _sent := false
 ## M123: on the title's screen (PLAY's push in, SHUT DOWN's pull out): the camera's node to follow,
 ## input swallowed; `live` once it fills the frame.
@@ -77,6 +80,8 @@ func _init() -> void:
 		match String(ICONS[i].id):
 			RUN:
 				n = 5
+			RUN_QUICK:
+				n = 3
 			TUTORIAL:
 				n = 1
 		for j in n:
@@ -87,7 +92,7 @@ func _init() -> void:
 		var h := KitArt.hash3(i, 5, 67)
 		var a := (h % 628) / 100.0
 		var d := 20.0 + (h / 1000 % 56)
-		rot.append(Vector3i(roundi((267.0 + cos(a) * d * 1.3) / 4.0) * 4, roundi((110.0 + sin(a) * d * 0.85) / 4.0) * 4, i % 3))
+		rot.append(Vector3i(roundi((cos(a) * d * 1.3) / 4.0) * 4, roundi((sin(a) * d * 0.85) / 4.0) * 4, i % 3))
 
 
 func _ready() -> void:
@@ -217,7 +222,9 @@ func _line_of(id: String) -> String:
 		TUTORIAL:
 			return "TUTORIAL: START HERE. THE BASICS, SAFE." if tutorial_due else "TUTORIAL: CLEANED ONCE. A FEW BUGS CAME BACK."
 		RUN:
-			return "RUN: 7 SECTORS INFECTED. THE TUTORIAL GOES FIRST." if tutorial_due else "RUN: 7 SECTORS INFECTED. SEND THE UNIT IN."
+			return "RUN 1-7: ALL 7 SECTORS. THE TUTORIAL GOES FIRST." if tutorial_due else "RUN 1-7: ALL 7 SECTORS INFECTED. SEND THE UNIT IN."
+		RUN_QUICK:
+			return "RUN 1-4: QUICK. 4 SECTORS, ROOT LAST. THE TUTORIAL GOES FIRST." if tutorial_due else "RUN 1-4: QUICK. 4 SECTORS, ROOT LAST."
 		UPGRADES:
 			return "UPGRADES: THE PATCH NOTES BOARD. NOT INSTALLED YET."
 		DEBUG:
@@ -484,7 +491,8 @@ func _draw() -> void:
 	if not live:   # on the glass: the wallpaper's colour to its edges
 		draw_rect(glass, KitHub.col("wall"))
 	draw_texture(_tex("wall|%d|%d" % [fr.x, fr.y], func() -> KitBuf: return KitHub.wallpaper(fr, oi)), Vector2.ZERO)
-	_draw_run_window(o)
+	_draw_run_window(o, KitHub.QUICK_WIN, "C:/RUN 1-4", 4, 40)
+	_draw_run_window(o, KitHub.RUN_WIN, "C:/RUN 1-7", 7, rot.size())
 	# The icons: a blue bar behind the chosen label, as an OS does.
 	for i in ICONS.size():
 		var ic: Dictionary = ICONS[i]
@@ -533,6 +541,8 @@ func _tag(id: String) -> Array:
 	match id:
 		RUN:
 			return ["INFECTED", "red"]
+		RUN_QUICK:
+			return ["QUICK", "gold"]
 		TUTORIAL:
 			return ["NEW", "gold"] if tutorial_due else ["CLEAN", "mint"]
 		DEBUG:
@@ -542,27 +552,31 @@ func _tag(id: String) -> Array:
 	return ["", ""]
 
 
-## The RUN drive: a window, its sector pips, the rot leaking out.
-func _draw_run_window(o: Vector2) -> void:
-	var w := Rect2(o + Vector2(KitHub.RUN_WIN.position), Vector2(KitHub.RUN_WIN.size))
+## A RUN drive (`win` in the 534 x 300 layout): a window titled `title`, its `pips` sector pips,
+## the first `specks` of the rot leaking out.
+func _draw_run_window(o: Vector2, win: Rect2i, title: String, pips: int, specks: int) -> void:
+	var w := Rect2(o + Vector2(win.position), Vector2(win.size))
+	var mid := Vector2(win.position) + Vector2(79, 60)   # the rot's and the pips' centre
 	draw_rect(Rect2(w.position + Vector2(3, 3), w.size), KitHub.col("black"))
 	draw_rect(w, KitHub.col("screen"))
 	draw_rect(Rect2(w.position, Vector2(w.size.x, 14)), KitHub.col("run_bar"))
 	draw_rect(Rect2(w.position, Vector2(w.size.x, 1)), KitHub.col("run_bar_hi"))
 	draw_rect(w.grow(-0.5), KitHub.col("black"), false, 1.0)
-	draw_texture(_txt("C:/RUN", "bone", 4), w.position + Vector2(5, 2))
+	draw_texture(_txt(title, "bone", 4), w.position + Vector2(5, 2))
 	draw_rect(Rect2(w.position + Vector2(w.size.x - 13, 3), Vector2(9, 9)), KitHub.col("black"))
 	draw_rect(Rect2(w.position + Vector2(w.size.x - 11, 7), Vector2(5, 1)), KitHub.col("white"))
-	for r: Vector3i in rot:
-		if not calm and sin(t * 1.3 + float(KitArt.hash3(r.x, r.y, 3) % 628) / 100.0) < -0.2:
+	for k in mini(specks, rot.size()):
+		var r := rot[k]
+		if not calm and sin(t * 1.3 + float(KitArt.hash3(r.x, r.y + int(mid.x), 3) % 628) / 100.0) < -0.2:
 			continue
 		var s := 2 if r.z == 1 else 4
-		draw_rect(Rect2(o + Vector2(r.x, r.y), Vector2(s, s)), KitHub.col("rot%d" % r.z))
-	for i in 7:
-		draw_rect(Rect2(o + Vector2(219 + i * 14, 139), Vector2(12, 7)), KitHub.col("black"))
+		draw_rect(Rect2(o + mid + Vector2(r.x, r.y), Vector2(s, s)), KitHub.col("rot%d" % r.z))
+	var x0 := mid.x - (pips * 14 - 2) / 2.0
+	for i in pips:
+		draw_rect(Rect2(o + Vector2(x0 + i * 14, 139), Vector2(12, 7)), KitHub.col("black"))
 		var lit := i == 0 and not calm and int(t * 2.0) % 2 == 1
-		draw_rect(Rect2(o + Vector2(220 + i * 14, 140), Vector2(10, 5)), KitArt.c("gold", 3) if lit else KitHub.col("sector"))
-	_draw_c(_txt("SECTOR 1/7: BOOT SECTOR", "bone", 3), o.x + 267, o.y + 152)
+		draw_rect(Rect2(o + Vector2(x0 + 1 + i * 14, 140), Vector2(10, 5)), KitArt.c("gold", 3) if lit else KitHub.col("sector"))
+	_draw_c(_txt("SECTOR 1/%d: BOOT SECTOR" % pips, "bone", 3), o.x + mid.x, o.y + 152)
 
 
 ## The menu bar, then the taskbar: SYSOP on its edge, the console field, the tray, the clock.

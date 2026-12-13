@@ -962,7 +962,7 @@ func _draw() -> void:
 		_wall_tex = KitTerm.wall(size.x, st).texture()
 	draw_texture(_wall_tex, Vector2.ZERO)
 	# M74e: the exit door (its chevrons step at 4 fps; still under reduce_flashing).
-	var door := {"stage_no": stage_no, "last": stage_no >= Tuning.card_stages, "k": -1 if plain else (k >> 1) % 3,
+	var door := {"stage_no": stage_no, "last": stage_no >= game.last_stage(), "k": -1 if plain else (k >> 1) % 3,
 		"ask": (1 if plain else int(k % 4 < 2)) if asking() else -1, "near": near == "deploy" or in_door()}
 	draw_texture(KitArt.tex_of("exitdoor|" + str(door), func() -> KitBuf: return KitTerm.exit_door(door)), Vector2(KitTerm.deploy_rect(size.x).position))
 	# M116: the entry airlock on the floor's bottom edge.
