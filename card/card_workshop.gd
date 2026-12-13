@@ -269,20 +269,29 @@ static func preview_parts(ci: CanvasItem, at: Vector2, s: float, levels: Diction
 		if lv < 0 or id == left_off:
 			continue
 		match id:
-			CardUpgrades.KIT:
-				px.call(8, 11, 4, 3, _ink())
-				px.call(9, 12, 2, 1, vcol(lv))
-			CardUpgrades.GUN:
-				px.call(5, 12, 2, 4, _ink())
-				px.call(5, 13, 2, 2, _c("bone", 1))
-				px.call(5, 13, 1, 1, vcol(lv))
-			CardUpgrades.BAY:
-				px.call(7, 1, 5, 2, _ink())
-				px.call(8, 1, 3, 1, _c("gold", 3))
-			CardUpgrades.BACKUP:
-				px.call(3, 8, 3, 4, _ink())
-				px.call(4, 9, 2, 2, _c("red", 2))
-				px.call(4, 9, 1, 1, _c("red", 4))
+			# M126 polish (owner: "effect added on robot could be polished a bit"): every part sits
+			# on the body (sprite px, facing right; the 18 x 17 player frame), ink-outlined, lit top-left.
+			CardUpgrades.KIT:   # a chip on the chest: ink case, its version's colour, a lit corner
+				px.call(6, 10, 5, 3, _ink())
+				px.call(7, 11, 3, 1, vcol(lv))
+				px.call(7, 11, 1, 1, _c("bone", 4))
+			CardUpgrades.GUN:   # a belt with a gold buckle, a holster on the front hip, its grip in the version's colour
+				px.call(5, 13, 5, 1, _c("orange", 0))
+				px.call(7, 13, 1, 1, _c("gold", 3))
+				px.call(10, 12, 3, 4, _ink())
+				px.call(11, 13, 1, 2, _c("orange", 1))
+				px.call(11, 13, 1, 1, _c("orange", 3))
+				px.call(11, 12, 1, 1, vcol(lv))
+			CardUpgrades.BAY:   # a gold crest set into the helmet's top: the 5th bay's cartridge
+				px.call(4, 1, 6, 2, _ink())
+				px.call(5, 1, 4, 1, _c("gold", 3))
+				px.call(5, 1, 1, 1, _c("gold", 4))
+				px.call(8, 1, 1, 1, _c("gold", 1))
+			CardUpgrades.BACKUP:   # a backpack: a red floppy on the back, its label and a lit edge
+				px.call(0, 6, 3, 5, _ink())
+				px.call(1, 7, 1, 3, _c("red", 2))
+				px.call(1, 7, 1, 1, _c("red", 4))
+				px.call(1, 9, 1, 1, _c("bone", 4))
 
 
 func _levels() -> Dictionary:
