@@ -27,6 +27,11 @@ const PANIC_ROOM := "PANIC ROOM"
 const ONE_CUT := "ONE CUT"   ## M108 (owner 2026-12-09): Katana + Parry
 const FOCUS := "FOCUS"       ## M108.7 (owner 2026-12-10): Katana + Anticipation, or Katana + Slow motion (two rows, one name)
 const ALPHA := "ALPHA"       ## M109 (owner 2026-12-09): Trainer + Transform
+const HIGH_ROLLER := "HIGH ROLLER"   ## M117.6 (mockup v36h): Shop + Gold, the shop room's slot machine
+const CHEATER := "CHEATER"           ## M117.6: the first legendary combo, Shop + Gold + Lucky 7 (PLAN 0.19.4 "CHEATING"): the rigged machine
+## M117.6: rows of more than two members that work card-wide (anywhere on the card, as the pairs do),
+## not as a run of touching bays.
+const ANYWHERE: Array[String] = [CHEATER]
 
 ## [name, members], in table order (combos() lists what it finds in this order).
 const TABLE: Array = [
@@ -34,7 +39,7 @@ const TABLE: Array = [
 	[HOT_LOOP, ["infinite_ammo", "time_reload"]],
 	[FISHING_BOT, ["grapple", "auto_fire"]],
 	[CARD_COUNTING, ["path", "booster"]],
-	[PARRY_BLINK, ["teleport", "anticipation"]],
+	[PARRY_BLINK, ["teleport", "parry"]],   # M117.6 (owner: "now that the Parry module exists"): was Teleport + Anticipation
 	[DEAD_EYE, ["quick_draw", "slow_motion"]],
 	[ROULETTE_ROUTE, ["path", "gold"]],
 	[STEP_MODE, ["level_up", "slow_motion", "anticipation"]],
@@ -48,18 +53,21 @@ const TABLE: Array = [
 	[FOCUS, ["katana", "anticipation"]],
 	[FOCUS, ["katana", "slow_motion"]],
 	[ALPHA, ["trainer", "transform"]],
+	[HIGH_ROLLER, ["shop", "gold"]],
+	[CHEATER, ["shop", "gold", "lucky_7"]],
 ]
 
 ## M98 (owner 2026-12-09): what each secret combo does, one tag line (22 characters at most): the
 ## second line under its passive chip.
 const DESC := {
-	BULLET_TIME: "KILLS REFILL SLOW-MO", HOT_LOOP: "RING RELOADS ITSELF", FISHING_BOT: "HOOK THROWS ITSELF",
-	CARD_COUNTING: "BEST OF 2 ROUTE HANDS", PARRY_BLINK: "BLINK HURTS ITS PATH", DEAD_EYE: "SLOW-MO SPLITS SHOTS",
+	BULLET_TIME: "KILLS REFILL SLOW-MO", HOT_LOOP: "BAR RELOADS ITSELF", FISHING_BOT: "HOOK THROWS ITSELF",
+	CARD_COUNTING: "BEST OF 2 ROUTE HANDS", PARRY_BLINK: "BLINK PARRIES ITS PATH", DEAD_EYE: "SLOW-MO SPLITS SHOTS",
 	ROULETTE_ROUTE: "LAST DOOR IS A SPIN", STEP_MODE: "TIME MOVES WHEN YOU DO", HOUSE_EDGE: "EACH MOVE SPINS A REEL",
 	IDENTITY_THEFT: "HOOK STEALS CROWNS", YEET: "HOOK THROWS CRATES", PAY_TO_WIN: "SHOP SELLS ON CREDIT",
 	HIGH_NOON: "FREE DRAW EACH FIGHT", PANIC_ROOM: "CACHES GIVE PACKS",
 	ONE_CUT: "PARRY STRIKES BEHIND", FOCUS: "BLADE KILLS SLOW TIME",
 	ALPHA: "BEAST LEADS THE TEAM",
+	HIGH_ROLLER: "SHOP RACKS PLAY SLOTS", CHEATER: "THE SLOTS ALWAYS WIN",
 }
 
 ## M89 (owner 2026-12-06, "snap boosts"): every module works on the whole card. The two-module
@@ -251,7 +259,7 @@ static func formed(ids: Array) -> Array[String]:
 	var out: Array[String] = []
 	for row: Array in TABLE:
 		var mem: Array = row[1]
-		if mem.size() > 2:
+		if mem.size() > 2 and not String(row[0]) in ANYWHERE:   # M117.6: CHEATER works anywhere, as a pair does
 			if touching.has(String(row[0])):
 				out.append(String(row[0]))
 		elif mem.all(func(m: String) -> bool: return m in ids) and not out.has(String(row[0])):   # M108.7: FOCUS has two rows: listed once
@@ -265,6 +273,7 @@ const SOURCE := {
 	PARRY_BLINK: "teleport", DEAD_EYE: "quick_draw", ROULETTE_ROUTE: "gold", STEP_MODE: "slow_motion",
 	HOUSE_EDGE: "gold", IDENTITY_THEFT: "grapple", YEET: "grapple", PAY_TO_WIN: "bank", HIGH_NOON: "quick_draw",
 	PANIC_ROOM: "locked_room", ONE_CUT: "parry", FOCUS: "katana", ALPHA: "transform",
+	HIGH_ROLLER: "shop", CHEATER: "shop",
 }
 
 
@@ -282,7 +291,7 @@ static func members(name: String) -> Array:
 static func snap_rows() -> Array:
 	var out: Array = []
 	for row: Array in TABLE:
-		if (row[1] as Array).size() > 2:
+		if (row[1] as Array).size() > 2 and not String(row[0]) in ANYWHERE:
 			out.append(row)
 	return out
 

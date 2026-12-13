@@ -12,6 +12,14 @@ extends Node2D
 ## M80: the module hears what the hook bites first: `caught` (an enemy, before its damage:
 ## IDENTITY THEFT steals a champion's crown, which makes it a common enemy the hook then pulls) and
 ## `grab_crate` (a Crates crate in its way: YEET throws it along the pull; the hook winds back, no zip).
+## M117.6 (owner: "grapple should be able to grab things"): the hook also catches the first thing
+## lying on the floor its line passes within Tuning.card_hook_item_reach of (an enemy met first
+## still wins): a pickup (a heart, bits, a key: the Pickup node, taken by the normal pickup path
+## when it arrives), a module chip (CardGame.dropped), the boss's core or a floor gun (their data
+## spot moves beside the player's feet, Tuning.card_hook_drop_at, for E; the core lands on the
+## player and is taken as if walked onto). It reels it in Tuning.card_hook_reel_s ("reel"; the item's own view rides the hook).
+## Something still locked (a fresh drop, the tutorial's held chips) or already at the player's
+## feet is passed over. YEET: the crate is reeled the same way and the player HOLDS it (Crates.hold).
 
 const LINK := 4.0            ## art px between two links of the chain
 const BACK_S := 0.12         ## an empty hook winds back this fast
@@ -34,6 +42,12 @@ var _second := false         ## this leg starts at the first enemy (overclocked'
 var _zip_to := Vector2.ZERO  ## M75b: where the player is pulled (world px)
 var zipped := false          ## the player was pulled to a wall
 var auto := false            ## thrown by Auto-fire: a wall only stops it (no pull the player did not ask for)
+var reel_kind := ""          ## M117.6: what it reels: "pickup", "chip", "core", "gun", "crate" ("": nothing)
+var reeled: Variant = null   ## ...the Pickup / CrateThrow node, or the chip's / core's / gun's Dictionary
+var _reel_from := Vector2.ZERO
+var _reel_room := 0          ## the room (CardGame.here) it was caught in
+var _reel_view: Node2D       ## a chip's / core's / gun's view on the frame (it rides the hook)
+var _reel_done := false
 
 
 func _ready() -> void:
@@ -56,6 +70,8 @@ func _physics_process(delta: float) -> void:
 			_pull(delta)
 		"zip":
 			_zip(delta)
+		"reel":
+			_reel_step()
 		_:
 			var u := clampf(age / BACK_S, 0.0, 1.0)
 			head = _back_from.lerp(_anchor(), u)
@@ -83,19 +99,29 @@ func _fly(delta: float) -> void:
 		if t >= 0.0 and t < best_t:
 			best_t = t
 			best = foe
+	# M117.6: the first thing on the floor along the line (an enemy met first or at once wins).
+	var item := _first_item(a, b)
+	var item_first := not item.is_empty() and float(item[0]) < best_t
+	var first_t := float(item[0]) if item_first else best_t
 	var space := get_world_2d().direct_space_state
-	var wall_to := b if best == null else a.lerp(b, best_t)
+	var wall_to := b if first_t > 1.0 else a.lerp(b, first_t)
 	var hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(a, wall_to, Tuning.LAYER_WORLD))
 	if not hit.is_empty():
 		head = hit["position"]
 		var body: Variant = hit.get("collider")
-		if body is CardCrate and module != null and module.has_method(&"grab_crate") and bool(module.call(&"grab_crate", body, dir)):
-			_go_back()   # M80 YEET: the crate flies; the hook winds back
-			return
+		if body is CardCrate and module != null and module.has_method(&"grab_crate"):
+			var held: Variant = module.call(&"grab_crate", body, dir)
+			if held is Node2D:
+				_reel(["crate", held, (held as Node2D).global_position])   # M117.6 YEET: reeled in, then held
+				return
 		if not _second and not auto and is_instance_valid(game.player):
 			_start_zip()
 		else:
 			_go_back()
+		return
+	if item_first:
+		head = a.lerp(b, first_t)
+		_reel(item.slice(1))
 		return
 	if best != null:
 		head = a.lerp(b, best_t)
@@ -104,6 +130,155 @@ func _fly(delta: float) -> void:
 	head = b
 	if travelled >= Tuning.card_hook_range - 0.5:
 		_go_back()
+
+
+## M117.6: the first thing lying on the floor along a -> b: [t, kind, the node or the Dictionary,
+## where it lies (world px)], or [] for none. In the tree's order then the lists' (no ids, no draw).
+func _first_item(a: Vector2, b: Vector2) -> Array:
+	if game == null or not is_instance_valid(game.player):
+		return []
+	var me := game.player.global_position
+	var now := Time.get_ticks_msec()
+	var here := game.here()
+	var spots: Array = []
+	for n in get_tree().get_nodes_in_group(&"pickup"):
+		var p := n as Pickup
+		if p != null and p.visible and not p.is_queued_for_deletion() and p.process_mode != Node.PROCESS_MODE_DISABLED:
+			spots.append(["pickup", p, p.global_position])
+	for d in game.drops_in(here):
+		if now >= int(d["lock"]):
+			spots.append(["chip", d, Vector2(d["spot"])])
+	if not game.core.is_empty() and int(game.core["room"]) == here and now >= int(game.core["lock"]) \
+			and not (is_instance_valid(game.core_view) and game.core_view.flying()):
+		spots.append(["core", game.core, Vector2(game.core["spot"])])
+	if game.floor_guns != null:
+		for d in game.floor_guns.guns:
+			if int(d["room"]) == here and now >= int(d.get("lock", 0)):
+				spots.append(["gun", d, Vector2(d["spot"])])
+	var r := Tuning.card_hook_item_reach
+	var best: Array = []
+	var best_t := 2.0
+	for s: Array in spots:
+		var at := Vector2(s[2])
+		if at.distance_to(me) <= Tuning.card_hook_stop:
+			continue   # already at the player's feet
+		# M117.6b (owner: "grab hitbox for module should be increased a bit"): chips, cores and guns are
+		# caught from farther than hearts and bits.
+		var rr := r if s[0] == "pickup" else Tuning.card_hook_chip_reach
+		var t := CardGame._segment_enters(a, b, Rect2(at - Vector2(rr, rr), Vector2(rr, rr) * 2.0))
+		if t >= 0.0 and t < best_t:
+			best_t = t
+			best = [t, s[0], s[1], at]
+	return best
+
+
+## M117.6: the hook caught `item` ([kind, the node or the Dictionary, where it lies]): it reels it in.
+func _reel(item: Array) -> void:
+	phase = "reel"
+	age = 0.0
+	reel_kind = String(item[0])
+	reeled = item[1]
+	_reel_from = Vector2(item[2])
+	_reel_room = game.here()
+	_reel_done = false
+	_reel_view = null
+	match reel_kind:
+		"pickup":
+			(reeled as Node).process_mode = Node.PROCESS_MODE_DISABLED   # its own pull and age wait
+		"chip":
+			for v in game._drop_views:
+				if is_instance_valid(v) and v.id == String((reeled as Dictionary)["id"]):
+					_reel_view = v
+		"core":
+			_reel_view = game.core_view if is_instance_valid(game.core_view) else null
+		"gun":
+			var spot := Vector2(game.room_at) + (_reel_from / CardGame.WORLD_PX).round()
+			for v in game.floor_guns._views:
+				if is_instance_valid(v) and not v.taken and v.gun == String((reeled as Dictionary)["gun"]) and v.position.is_equal_approx(spot):
+					_reel_view = v
+	if _reel_view != null:
+		_reel_view.set(&"from", Vector2.ZERO)   # no pop arc while it rides the hook
+	if module != null:
+		module.set(&"reels", int(module.get(&"reels")) + 1)
+
+
+func _reel_step() -> void:
+	var u := clampf(age / maxf(Tuning.card_hook_reel_s, 0.01), 0.0, 1.0)
+	var e := 1.0 - (1.0 - u) * (1.0 - u)
+	if game.here() != _reel_room or ((reel_kind == "pickup" or reel_kind == "crate") and not _reeled_ok()):
+		_unreel()
+		_go_back()
+		return
+	var at := _reel_from.lerp(_anchor(), e)
+	head = at
+	if reel_kind == "pickup" or reel_kind == "crate":
+		(reeled as Node2D).global_position = at
+	elif is_instance_valid(_reel_view):
+		_reel_view.position = Vector2(game.room_at) + (at / CardGame.WORLD_PX).round()
+	if u >= 1.0:
+		_deliver()
+		_go_back()
+
+
+func _reeled_ok() -> bool:
+	return reeled is Node and is_instance_valid(reeled) and not (reeled as Node).is_queued_for_deletion()
+
+
+## The reeled thing arrived: a pickup is taken (the normal path), a crate is held (YEET), a chip,
+## the core or a gun lies at the player's feet.
+func _deliver() -> void:
+	_reel_done = true
+	var feet := _reel_from
+	if is_instance_valid(game.player):
+		var off := Tuning.card_hook_drop_at
+		if _reel_from.x < game.player.global_position.x:
+			off.x = -off.x   # beside the player, on the side it came from (its view never covers the body)
+		feet = (game.player.global_position + off).round()
+	match reel_kind:
+		"pickup":
+			if _reeled_ok():
+				var p := reeled as Pickup
+				p.process_mode = Node.PROCESS_MODE_INHERIT
+				p.global_position = game.player.global_position if is_instance_valid(game.player) else p.global_position
+				p.take()
+		"crate":
+			if _reeled_ok() and module != null and module.has_method(&"crate_arrived"):
+				module.call(&"crate_arrived", reeled)
+		"chip", "gun":
+			var list: Array = game.dropped if reel_kind == "chip" else game.floor_guns.guns
+			for d: Dictionary in list:
+				if is_same(d, reeled):
+					d["spot"] = feet
+			_place_view(feet)
+		"core":
+			if is_same(game.core, reeled):
+				var on := game.player.global_position.round() if is_instance_valid(game.player) else feet
+				game.core["spot"] = on   # walked onto at once (core_near)
+				_place_view(on)
+
+
+func _place_view(spot: Vector2) -> void:
+	if is_instance_valid(_reel_view):
+		_reel_view.position = Vector2(game.room_at) + (spot / CardGame.WORLD_PX).round()
+
+
+## The reel stopped before it arrived (the room changed, the hook went): the thing is left where
+## it lay (a pickup wakes; a crate is still handed over: it left its tile).
+func _unreel() -> void:
+	if reel_kind == "" or _reel_done or not is_instance_valid(game) or game.is_queued_for_deletion():
+		return
+	_reel_done = true
+	match reel_kind:
+		"pickup":
+			if _reeled_ok():
+				(reeled as Node).process_mode = Node.PROCESS_MODE_INHERIT
+				(reeled as Node2D).global_position = _reel_from
+		"crate":
+			if _reeled_ok() and module != null and module.has_method(&"crate_arrived"):
+				module.call(&"crate_arrived", reeled)
+		_:
+			if game != null and game.here() == _reel_room:
+				_place_view(_reel_from)
 
 
 ## M75b: the hook bit a wall: the player is pulled along the chain to just short of it.
@@ -246,6 +421,7 @@ func _end() -> void:
 
 
 func _exit_tree() -> void:
+	_unreel()
 	for f in _froze:
 		if is_instance_valid(f) and f.process_mode == Node.PROCESS_MODE_DISABLED:
 			f.process_mode = Node.PROCESS_MODE_INHERIT

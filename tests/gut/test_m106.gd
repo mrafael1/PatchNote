@@ -1,7 +1,7 @@
 extends GutTest
 ## M106 (owner 2026-12-09): offers ride on a carrier. Offer rooms are marked when the stage is
 ## built (the minimap pip); a carrier holds the room's offer, boosted by its tag; killed, it drops
-## the chip (1.0 from a champion); Tuning.card_reject_hits shots break the chip for bits; a clear
+## the chip (1.0 from a champion); shots pass the chip (M117.5: no more reject); a clear
 ## pops no chip. All fail on M105 (no marks, no carrier, the chip popped on clear).
 
 const TEST_LOG := "user://m106_check/runs.jsonl"
@@ -128,23 +128,22 @@ func test_a_carrier_holds_the_offer_and_drops_it() -> void:
 	assert_true(found, "the chip lies on the floor")
 
 
-func test_four_shots_reject_the_chip_for_bits() -> void:
+## M117.5 (owner 2026-12-13): shots no longer break a carried chip: the reject is gone (no tick,
+## no tuning, no cracks) and the chip lies whole after a cleared room's frames.
+func test_shots_no_longer_break_a_carried_chip() -> void:
 	await _boot()
+	assert_false(game.has_method(&"_reject_tick"), "no reject tick")
+	assert_false(&"card_reject_hits" in Tuning, "no reject tuning")
+	var view := ChipDrop.new()
+	assert_false(&"cracks" in view, "no cracks on the chip")
+	view.free()
 	var spot := Vector2(400, 300)
 	game.drop_at("gold", game.current, 0, spot)
 	game.dropped.back()["carrier"] = true
-	game.dropped.back()["hits"] = 0
 	var bits0: int = game.bits
-	for i in Tuning.card_reject_hits:
-		assert_eq(game.dropped.size(), 1, "still there before hit %d" % (i + 1))
-		var s := Node2D.new()
-		s.add_to_group(&"player_projectile")
-		game.world.add_child(s)
-		s.global_position = spot - Vector2(0, 51)
-		await wait_physics_frames(2)
-	assert_eq(game.dropped.size(), 0, "broken")
-	assert_eq(game.bits, bits0 + Tuning.card_reject_bits, "bits only")
-	assert_eq(game.rejects, 1)
+	await wait_physics_frames(10)
+	assert_eq(game.dropped.size(), 1, "still there")
+	assert_eq(game.bits, bits0, "no bits")
 
 
 func test_a_clear_pops_no_chip() -> void:

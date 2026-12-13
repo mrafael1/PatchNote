@@ -328,7 +328,8 @@ func card(i: int) -> Dictionary:
 		"open": maxi(open, w.rank), "maxed": w.rank >= cap, "six": CardRankSix.has(w),
 		"rounds": w.mag_left if w.has_magazine() else 0, "max_rounds": w.magazine(), "mods": mods, "endless": w.card_endless,
 		"look": CardGuns.look_of(w), "rarity": CardGuns.tier(String(w.def.id)), "evo": CardGuns.evolved(w),   # M77
-		"blade": _blade_step(w)}   # M108: the Katana's blade: its edge's cells lit (-1: a gun)
+		"blade": _blade_step(w),   # M108: the Katana's blade: its edge's cells lit (-1: a gun)
+		"inside": CardGuns.inside(w)}   # M117.6: the guns a fused gun holds (its card shows them)
 
 
 ## M108 / M108.3: how far the Katana's edge has recovered (0..8 cells; 8: a slash is ready) when `w`
@@ -505,8 +506,11 @@ func _draw() -> void:
 
 ## M75 (owner, from the M74f captures): bullet-mod tile `j`'s place on a weapon card's face: the
 ## window's bottom-right corner, right to left (in the top-right corner it covered the barrel).
-static func mod_tile_at(j: int) -> Vector2:
-	return Vector2(KitTower.CARD_W - 12 - j * 10, KitTower.CARD_H - 29)
+## M117.6: a fused gun keeps every parent's mods (up to all six): past four of them (`count`) the
+## tiles close up, overlapping, so the row stays on the card.
+static func mod_tile_at(j: int, count := 1) -> Vector2:
+	var step := 10 if count <= 4 else floori((KitTower.CARD_W - 12 - 3) / float(count - 1))
+	return Vector2(KitTower.CARD_W - 12 - j * step, KitTower.CARD_H - 29)
 
 
 ## M77: the FUSE prompt (the result's drawing on a magenta plate, the key cap), and the fold.
@@ -581,7 +585,13 @@ func _draw_weapons(t: float) -> void:
 				var mid := String(mods[j][0])
 				var mgold := bool(mods[j][1])
 				draw_texture(KitArt.tex_of("modtile|%s|%d" % [mid, int(mgold)], func() -> KitBuf: return KitCard.mod_tile(mid, mgold)),
-						face + mod_tile_at(j))
+						face + mod_tile_at(j, mods.size()))
+			# M117.6 (owner: "I wasn't sure all weapons were inside"): a fused gun's card wears a tab on
+			# its top edge with a tiny drawing of every gun inside it, held or holstered.
+			var inside: Array = c.get("inside", [])
+			if not inside.is_empty():
+				var tab := KitArt.tex_of("inside_tab|" + "+".join(inside), func() -> KitBuf: return KitForge.inside_tab(inside))
+				draw_texture(tab, face + Vector2(roundf((KitTower.CARD_W - tab.get_width()) / 2.0) + 2, -4))
 			# M90: Quick-draw charges nothing any more (a switch boosts at once): the M75 ring on the
 			# holstered gun's card is gone.
 			if bool(c.get("locked", false)):

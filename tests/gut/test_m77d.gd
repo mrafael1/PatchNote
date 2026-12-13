@@ -275,12 +275,12 @@ func test_quick_draw_evolved_a_kill_refills_the_boost() -> void:
 
 # --- TIME ---------------------------------------------------------------------------------------
 
-func test_slow_motion_evolved_shots_hang_in_stopped_time_then_go_at_once() -> void:
+func test_slow_motion_evolved_shots_hang_while_it_runs_then_go_at_once() -> void:
 	await _boot()
 	var m := _slot("slow_motion", CardModule.ONE)
 	m.set(&"held", true)
 	await wait_physics_frames(2)
-	assert_true(bool(m.get(&"active")) and bool(m.call(&"stops")))
+	assert_true(bool(m.get(&"active")))   # M117.6: 1.0 slows (no stop); the shots still hang while it runs
 	Input.action_press(&"shoot")
 	await wait_physics_frames(4)
 	Input.action_release(&"shoot")

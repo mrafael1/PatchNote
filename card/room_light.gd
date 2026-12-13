@@ -221,7 +221,9 @@ func show(r: StageRoom, p_biome := "boot") -> void:
 	_muzzles.clear()
 	var list: Array = []
 	if biome == "boot":
-		list = KitBoot.light_buses(StageRoom.cols, StageRoom.rows, r.sides(), r.blocks, r.salt, r.kind)
+		# M117.5: a wing room's key trace leaves its west and east doors: their buses are short stubs.
+		var stubs: Array = ["w", "e"] if r.wing == "w" or r.wing == "e" else []
+		list = KitBoot.light_buses(StageRoom.cols, StageRoom.rows, r.sides(), r.blocks, r.salt, r.kind, stubs)
 	elif biome == "":
 		list = KitProps.light_buses(StageRoom.cols, StageRoom.rows, r.sides(), r.blocks, r.salt, r.kind)
 	for b: Dictionary in list:
@@ -425,7 +427,8 @@ func tick(delta: float, view: RoomView) -> void:
 	keys.clear()
 	if view.key_wires_on:
 		for side: String in view.key_wires.keys():
-			keys.append(_corners(KitBoot.trace_points(side, StageRoom.cols, StageRoom.rows)))
+			if view.key_paths.has(side):
+				keys.append(_corners(view.key_paths[side]))
 	_gather(view)
 
 

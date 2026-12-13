@@ -197,8 +197,13 @@ static func floor_prop(g: KitBuf, kind: String, x: int, y: int, wing: String) ->
 
 ## The key trace from wing door `side` ("w" or "e") to the armory door (north), art px: along the
 ## floor from the door, a 45 degree run, then straight up beside the KEYS plate.
+## M117.5 (owner 2026-12-13: the door's arrows sat on the line): a trace meets a west / east door
+## this far under its middle, below the door's arrows.
+const DOOR_LOW := 13
+
+
 static func trace_points(side: String, cols: int, rows: int) -> Array[Vector2i]:
-	var f: Vector2i = KitArt.door_front(side, cols, rows)[0]
+	var f: Vector2i = KitArt.door_front(side, cols, rows)[0] + Vector2i(0, DOOR_LOW)
 	var n: Vector2i = KitArt.door_front("n", cols, rows)[0]
 	var gx := n.x + (-10 if side == "w" else 10)
 	var turn_y := n.y + 22
@@ -214,6 +219,36 @@ static func trace_points(side: String, cols: int, rows: int) -> Array[Vector2i]:
 	return out
 
 
+## M117.5 (owner 2026-12-13: "the line on room 1 & until each epic room, not only in room 1"): the
+## wing's trace through a wing room, art px, flowing toward the start room. A classic room: from its
+## outer door to its inner door, DOOR_LOW px under the door row (a lane no block takes; the doors' bus
+## stubs keep the row), with a 45 degree hop up in its middle third; the epic room: a stub from
+## 48 px in to its inner door (its floor keeps the middle).
+static func wing_trace(wing: String, epic: bool, cols: int, rows: int) -> Array[Vector2i]:
+	var inner := "e" if wing == "w" else "w"
+	var fr := KitArt.door_front(inner, cols, rows)
+	var e: Vector2i = fr[0]
+	var corners: Array[Vector2i] = []
+	var low := Vector2i(0, DOOR_LOW)
+	e += low
+	if epic:
+		var d: Vector2i = fr[1]
+		corners = [e + d * 48, e]
+	else:
+		var s: Vector2i = KitArt.door_front(wing, cols, rows)[0] + low
+		var sgn := 1 if e.x > s.x else -1
+		var x1 := s.x + (e.x - s.x) / 3
+		var x2 := s.x + (e.x - s.x) * 2 / 3
+		corners = [s, Vector2i(x1, s.y), Vector2i(x1 + sgn * 10, s.y - 10), Vector2i(x2 - sgn * 10, s.y - 10), Vector2i(x2, s.y), e]
+	var out: Array[Vector2i] = []
+	for i in corners.size() - 1:
+		var pts := KitBuf.points(corners[i].x, corners[i].y, corners[i + 1].x, corners[i + 1].y)
+		if not out.is_empty() and not pts.is_empty() and pts[0] == out[-1]:
+			pts.remove_at(0)
+		out.append_array(pts)
+	return out
+
+
 ## The trace's colours by side: [glow, body, core] (west mint: modules; east orange: weapons).
 static func trace_ramp(side: String) -> Array[Color]:
 	var r := KitArt.ramp("mint" if side == "w" else "orange")
@@ -223,13 +258,13 @@ static func trace_ramp(side: String) -> Array[Color]:
 ## M124 (the "Living light" mockup): the door buses RoomLight lights in a boot room, each
 ## {"side", "pts" (KitProps.bus_path: its corner points, from the door inward)}. None in the start
 ## room (its key traces stand in for them, KitProps.dress draws none there).
-static func light_buses(cols: int, rows: int, doors: Array, blocks: Array, salt: int, kind: String) -> Array:
+static func light_buses(cols: int, rows: int, doors: Array, blocks: Array, salt: int, kind: String, stubs: Array = []) -> Array:
 	var out: Array = []
 	if kind == "start":
 		return out
 	var special := kind == "elite" or kind == "fountain" or kind == "boss"
 	for side: String in doors:
-		out.append({"side": side, "pts": KitProps.bus_path(side, cols, rows, blocks, salt, special)})
+		out.append({"side": side, "pts": KitProps.bus_path(side, cols, rows, blocks, salt, special or side in stubs)})
 	return out
 
 

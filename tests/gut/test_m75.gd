@@ -111,6 +111,14 @@ func _fight(skip := 0) -> StageRoom:
 	return found
 
 
+func _key(code: Key) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.physical_keycode = code
+	e.pressed = true
+	return e
+
+
 func _press(action: StringName) -> void:
 	Input.action_press(action)
 	await wait_physics_frames(2)
@@ -598,54 +606,70 @@ func test_shop_room_is_walked_into_and_its_kiosks_sell_with_e() -> void:
 	game.enter_room(i, "s")
 	await wait_physics_frames(4)
 	var stalls := m.get(&"stalls") as ShopStalls
-	assert_true(is_instance_valid(stalls), "the kiosks stand")
+	assert_true(is_instance_valid(stalls), "the tail stands")
 	for c in stalls.get_children():
 		assert_false(c is CollisionObject2D, "no body: nothing blocks the way")
-	assert_eq((m.call(&"kinds") as Array), ["heart", "weapon", "sell"], "prototype: a heart, a weapon, the SELL kiosk")
+	assert_eq((m.call(&"kinds") as Array), ["heart", "weapon", "sell"], "prototype: a heart, a weapon, SELL")
 	game.bits = 100
 	var h := _health()
 	h.hp_ratio = (h.max_hp() - 1.0) / h.max_hp()
-	# Walk (real input) under the heart's kiosk and press E.
-	var k0 := ShopStalls.kiosk_rect(0, 3)
-	assert_true(await _walk_to(Vector2(k0.get_center().x, k0.end.y + 14) * CardGame.WORLD_PX), "the player walks under it")
-	assert_eq(int(m.call(&"near")), 0)
-	var hp := h.hp()
+	# M117.6: walk (real input) to the tail and press E: the dialogue, over the paused run.
+	var foot := Vector2(m.call(&"tail_foot"))
+	assert_true(await _walk_to((foot + Vector2(0, 16)) * CardGame.WORLD_PX), "the player walks to the tail")
+	assert_true(bool(m.call(&"near")))
 	await _press(&"interact")
+	var panel := m.get(&"panel") as ShopPanel
+	assert_true(is_instance_valid(panel), "E: the dialogue")
+	assert_true(get_tree().paused, "the run waits")
+	# The heart (the first cell): E.
+	var hp := h.hp()
+	game._unhandled_input(_key(KEY_E))
 	assert_almost_eq(h.hp(), hp + 1.0, 0.01, "a heart")
 	assert_eq(game.bits, 100 - Tuning.card_shop_heart_price)
-	assert_true(game.sound.played.has(&"term_buy"))
-	# The weapon's kiosk.
-	var k1 := ShopStalls.kiosk_rect(1, 3)
-	assert_true(await _walk_to(Vector2(k1.get_center().x, k1.end.y + 14) * CardGame.WORLD_PX))
+	# The weapon's cell: D, E. It drops on the floor below the tail; E there takes it.
+	game._unhandled_input(_key(KEY_D))
 	var gun := String(m.call(&"item", "weapon"))
+	game._unhandled_input(_key(KEY_E))
+	assert_eq(game.bits, 100 - Tuning.card_shop_heart_price - Tuning.card_shop_weapon_price)
+	game._unhandled_input(_key(KEY_E))
+	assert_eq(int(m.get(&"denied")), 1, "sold out: refused")
+	game._unhandled_input(_key(KEY_ESCAPE))
+	assert_false(is_instance_valid(m.get(&"panel")) and not (m.get(&"panel") as ShopPanel).done, "Esc: closed")
+	await wait_physics_frames(2)
+	assert_false(get_tree().paused)
+	assert_true(game.sound.played.has(&"term_buy"), "the buy's sound")
+	var spot: Vector2 = game.floor_guns.guns[-1]["spot"]
+	game.floor_guns.guns[-1]["lock"] = 0
+	assert_true(await _walk_to(spot, 8.0), "to the gun")
 	await _press(&"interact")
 	assert_not_null(game.loadout().held(StringName(gun)), "the weapon")
-	assert_eq(game.bits, 100 - Tuning.card_shop_heart_price - Tuning.card_shop_weapon_price)
-	await _press(&"interact")
-	assert_eq(int(m.get(&"denied")), 1, "sold out: refused")
-	# The SELL kiosk (owner, M75 review): E loads the next slotted chip, E again sells it.
+	assert_false(is_instance_valid(m.get(&"panel")), "the gun lies out of the tail's reach")
+	# SELL (owner, M75 review), in the same panel: Q flips to it, the first slotted chip goes on the
+	# counter, E sells it.
 	assert_true(game.card.slot_in("gold", -1, CardModule.ONE))
 	var gold_bay := game.card.find("gold")
-	var k2 := ShopStalls.kiosk_rect(2, 3)
-	assert_true(await _walk_to(Vector2(k2.get_center().x, k2.end.y + 14) * CardGame.WORLD_PX))
-	assert_eq(int(m.call(&"near")), 2)
+	assert_true(await _walk_to((foot + Vector2(0, 16)) * CardGame.WORLD_PX))
 	await _press(&"interact")
-	assert_eq(String((m.get(&"selling") as Dictionary).get("id", "")), "gold", "the chip on the kiosk (the Shop never sells itself)")
+	panel = m.get(&"panel") as ShopPanel
+	game._unhandled_input(_key(KEY_Q))
+	assert_eq(panel.page, "sell")
+	assert_eq(String((m.get(&"selling") as Dictionary).get("id", "")), "gold", "the chip on the counter (the Shop never sells itself)")
 	assert_eq(game.tower.hold_bay, gold_bay, "its bay shows empty")
 	assert_eq(int(m.call(&"price", "sell")), Tuning.card_shop_sell_1, "a 1.0 chip's price")
 	var before_sale := game.bits
-	await _press(&"interact")
+	game._unhandled_input(_key(KEY_E))
 	assert_false(game.card.has("gold"), "sold: gone")
 	assert_eq(game.bits, before_sale + Tuning.card_shop_sell_1)
 	assert_eq(game.tower.hold_bay, -1)
 	assert_true(game.dropped.is_empty() or not game.dropped.any(func(d: Dictionary) -> bool: return String(d["id"]) == "gold"), "no chip on the floor")
+	game._unhandled_input(_key(KEY_ESCAPE))
 	await wait_physics_frames(3)
 	assert_true(game.sound.played.has(&"reel_coin"), "its coin")
-	# Every door of the room is reachable on foot from the kiosks.
+	# Every door of the room is reachable on foot from the tail.
 	for side: String in r.sides():
 		var gap := StageRoom.door_gap(side)
 		game.enter_room(i, "s")
-		game.player.global_position = Vector2(k1.get_center().x, k1.end.y + 14) * CardGame.WORLD_PX
+		game.player.global_position = (foot + Vector2(0, 16)) * CardGame.WORLD_PX
 		await wait_physics_frames(2)
 		var target := gap.get_center()
 		var before := game.current
@@ -655,7 +679,7 @@ func test_shop_room_is_walked_into_and_its_kiosks_sell_with_e() -> void:
 			var d := target - game.player.global_position
 			for a: StringName in [&"move_up", &"move_down", &"move_left", &"move_right"]:
 				Input.action_release(a)
-			# Line up with the door first (across the room, through the kiosks' spot), then go.
+			# Line up with the door first (across the room, through the tail's spot), then go.
 			var across := side in ["w", "e"]
 			var line := absf(d.y) > 16.0 if across else absf(d.x) > 16.0
 			if line == across:
@@ -703,14 +727,14 @@ func test_shop_states_and_the_minimap() -> void:
 	press.pressed = true
 	assert_true(m.call(&"mouse", press, ui, ui - Vector2(game.room_at)), "the chip taken from its bay")
 	assert_eq(String((m.get(&"dragging") as Dictionary).get("id", "")), "timer")
-	var kr := ShopStalls.kiosk_rect(4, 5)
+	var kr: Rect2 = m.call(&"sell_rect")   # M117.6: dropped on the tail
 	var release := InputEventMouseButton.new()
 	release.button_index = MOUSE_BUTTON_LEFT
 	release.pressed = false
 	assert_true(m.call(&"mouse", release, kr.get_center() + Vector2(game.room_at), kr.get_center()))
 	assert_eq(String((m.get(&"selling") as Dictionary).get("id", "")), "timer", "dropped on the kiosk: loaded")
 	hb = game.bits
-	game.player.global_position = Vector2(kr.get_center().x, kr.end.y + 14) * CardGame.WORLD_PX   # stays near
+	game.player.global_position = (Vector2(m.call(&"tail_foot")) + Vector2(0, 16)) * CardGame.WORLD_PX   # stays near
 	await wait_physics_frames(2)
 	assert_true(m.call(&"mouse", press, kr.get_center() + Vector2(game.room_at), kr.get_center()), "a click on it sells")
 	assert_false(game.card.has("timer"))

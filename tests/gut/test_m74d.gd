@@ -14,7 +14,9 @@ extends GutTest
 ## M91.3: re-pinned: the owner's fixes (Swarm's bits, Path's cards, Time-reload's marks, Fusion back).
 ## M91.4: re-pinned: Time-reload's marks 1 px left (centred after the margin fix).
 ## M109.2: re-pinned: the Booster's key cap is the module key (SPACE off a run), not F.
-const DIGEST_1_0 := "d3559f612a1d62793881341653f334971cd2036e7b3d46c54be39cbe1b5aeeae"
+## M117.6: re-pinned: Slow motion 1.0 shows the slow arrows (no state stops time; the pause bars
+## only under STEP MODE). With s.stop forced on the old digest comes back (d3559f6...).
+const DIGEST_1_0 := "9baba2642289d85ca746c677cc2928c2ce3305049851cb607541e99b2b5aedd4"
 ## M75: the digest covers the fifteen modules it was taken of (the six new ones are M75's).
 const M74_IDS: Array[String] = ["anticipation", "auto_fire", "booster", "champion", "crates", "gold", "infinite_ammo", "level_up",
 	"locked_room", "lucky_7", "slow_motion", "swarm", "teleport", "time_reload", "timer"]

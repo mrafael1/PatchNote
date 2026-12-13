@@ -13,11 +13,14 @@ extends CardModule
 ## time: a blink while it stands moves it (its time runs on). M77d review: after one ends the next
 ## needs Tuning.card_evo_decoy_rest_s (two charges and Evolve's quick recovery kept one up all the
 ## time). Ejected: it goes.
-## M78b PARRY BLINK (Anticipation in a touching bay): a blink through an attack whose tell is on
+## M78b PARRY BLINK (M117.6: with Parry on the card; it was Anticipation): a blink through an attack whose tell is on
 ## screen reflects it: every enemy shot within Tuning.card_parry_reach of the blink's line turns
 ## into the player's, flying back (card_parry_speed times its speed, card_parry_damage hard), and
 ## an enemy telling its attack that near takes the reflected hit. The spark runs from this module
-## to Anticipation.
+## to the Parry module.
+## M117.6 (owner: "it does not call for a parry"): each blink with it flashes the Parry module's
+## stance arc where it left and where it lands, and every reflected shot or hit foe gets the
+## parry hit (game.parry_tp_fx).
 
 var cooldown := 0.0          ## seconds until the next charge is back (0: all are)
 var charges := 1
@@ -147,6 +150,7 @@ func blink(dir := Vector2.ZERO) -> bool:
 ## Returns how many. Draws no RNG.
 func parry(from: Vector2, to: Vector2) -> int:
 	var n := 0
+	var sparks: Array = []
 	for p in game.get_tree().get_nodes_in_group(&"enemy_projectile"):
 		var shot := p as Node2D
 		if shot == null or shot.is_queued_for_deletion() or not shot.has_method(&"despawn"):
@@ -160,6 +164,7 @@ func parry(from: Vector2, to: Vector2) -> int:
 		RunState.spawn(Shooter.PROJECTILE, shot.position, {&"kind": &"player_projectile", &"faction": &"player",
 			&"velocity": back, &"damage": Tuning.card_parry_damage, &"source_patch": &"card:parry"})
 		shot.call(&"despawn")
+		sparks.append(at)
 		n += 1
 	for e in game.get_tree().get_nodes_in_group(&"enemy"):
 		var foe := e as Node2D
@@ -171,7 +176,9 @@ func parry(from: Vector2, to: Vector2) -> int:
 		var h := Component.find(foe, Health) as Health
 		if h != null and not h.dead:
 			h.take(DamageInfo.make(Tuning.card_parry_damage, &"projectile", &"player", at2))
+			sparks.append(at2)
 			n += 1
+	game.parry_tp_fx(from, to, sparks)   # M117.6
 	if n > 0:
 		parried += n
 		game.combo_fired(CardCombos.PARRY_BLINK, id)

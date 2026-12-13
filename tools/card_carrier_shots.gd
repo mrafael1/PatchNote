@@ -1,7 +1,7 @@
 extends SceneTree
 ## M106: windowed captures of the carrier: an enemy per boost kind holding a chip (tag outline,
 ## the chip over its head), the minimap's offer pip and Anticipation's door sign chip, then a
-## carried chip on the floor after 0, 2 and 3 of its 4 reject hits.
+## carried chip on the floor.
 ##
 ##   godot --path . -s tools/card_carrier_shots.gd -- [out_dir]
 ##
@@ -84,21 +84,10 @@ func _run() -> void:
 	for e in get_nodes_in_group(&"enemy"):
 		e.queue_free()
 	await _wait(4)
-	# 3-5: a carried chip on the floor, then 2, then 3 hits.
+	# 3: a carried chip on the floor (M117.5: no more reject hits).
 	var spot := mid + Vector2(0, 0)
 	_game.drop_at("lucky_7", _game.current, 0, spot)
 	_game.dropped.back()["carrier"] = true
-	_game.dropped.back()["hits"] = 0
 	await _wait(40)
 	await _shot("3_chip")
-	for n in 3:
-		var s := Node2D.new()
-		s.add_to_group(&"player_projectile")
-		_game.world.add_child(s)
-		s.global_position = spot - Vector2(0, 51)
-		await _wait(8)
-		if n == 1:
-			await _shot("4_two_hits")
-	await _wait(10)
-	await _shot("5_three_hits")
 	quit(0)

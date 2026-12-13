@@ -13,6 +13,10 @@ extends CardModule
 ## (FISHING BOT, IDENTITY THEFT, YEET); they never compete: the auto-throw is just a throw, and
 ## every hook (thrown by the key or by Auto-fire, a chain leg too) steals and throws the same way.
 ## The spark runs from this module to the partner.
+## M117.6 (owner 2026-12-13): the hook also reels in the first thing lying on the floor it passes
+## (a heart, bits, a chip, the core, a floor gun: GrappleHook "reel"). YEET changed: the hooked
+## crate is reeled to the player, who holds it over the head until the next click throws it at the
+## cursor (Crates.hold / throw_held; Tuning.card_yeet_damage 3 -> 5).
 ## Ejected: the dash is back; a hook in flight finishes.
 ## States: PROTOTYPE hurt and pull; 1.0 the pulled enemy is also stunned Tuning.card_hook_stun_s;
 ## OVERCLOCKED the hook then jumps to a second enemy within Tuning.card_hook_chain.
@@ -30,7 +34,8 @@ var stuns := 0
 var auto_throws := 0
 var blasts := 0              ## M77d: pulled enemies that exploded (evolved)
 var thefts := 0               ## M80 IDENTITY THEFT: crowns the hook pulled off
-var yeets := 0                ## M80 YEET: crates the hook threw
+var yeets := 0                ## M80 YEET: crates the hook grabbed (M117.6: reeled in to be held)
+var reels := 0                ## M117.6: things the hook reeled in (pickups, chips, cores, guns, crates)
 var pressed := false         ## a test or a tool presses it; play reads the dash action
 var hook: GrappleHook
 var _auto_left := 0.0
@@ -125,17 +130,28 @@ func caught(foe: Node) -> void:
 		game.combo_fired(CardCombos.IDENTITY_THEFT, id)
 
 
-## M80 YEET: the hook flying along `dir` met crate `crate`: it is thrown back along the pull.
-## False (the hook treats it as a wall) when YEET is not formed.
-func grab_crate(crate: Node, dir: Vector2) -> bool:
+## M80 YEET: the hook flying along `dir` met crate `crate`. M117.6: it leaves its tile and the
+## hook reels it in (the CrateThrow returned; the player holds it when it arrives: crate_arrived).
+## Null (the hook treats it as a wall) when YEET is not formed or a crate is held already.
+func grab_crate(crate: Node, _dir: Vector2) -> Node:
 	var crates := game.card.module("crates")
 	if crates == null or not game.card.has_combo(CardCombos.YEET):
-		return false
-	if not bool(crates.call(&"yeet", crate, -dir)):
-		return false
+		return null
+	var t: Variant = crates.call(&"grab", crate)
+	if not (t is Node):
+		return null
 	yeets += 1
 	game.combo_fired(CardCombos.YEET, id)
-	return true
+	return t
+
+
+## M117.6 YEET: the reeled crate `t` reached the player: held (Crates.hold).
+func crate_arrived(t: Node) -> void:
+	var crates := game.card.module("crates")
+	if crates != null:
+		crates.call(&"hold", t)
+	elif is_instance_valid(t):
+		t.queue_free()
 
 
 ## M77d: the hook brought `foe` to the player: evolved, it explodes (enemies only).
@@ -190,5 +206,5 @@ func _unstun_all() -> void:
 
 
 func widget_state() -> Dictionary:
-	return {"ready": ready(), "out": is_instance_valid(hook), "asleep": not owns_key(), "caught": is_instance_valid(hook) and hook.phase == "pull",
+	return {"ready": ready(), "out": is_instance_valid(hook), "asleep": not owns_key(), "caught": is_instance_valid(hook) and hook.phase in ["pull", "reel"],
 		"chain": state >= OVERCLOCKED}

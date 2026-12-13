@@ -22,15 +22,17 @@ const ICONS := {
 		"...wXXXWWXXXo", "...wXXXWWXXXo", "...wXXXXXXXXo", "...wXXXXXXXXo", "...wXxXxXxXxo", "....oooooooo"],
 	"level_up": [".......WW", "......WwwW", ".....WwXXwW", "....WwXooXwW", "...WwXo..oXwW", "...XXo.WW.oXX", "...oo.WwwW.oo",
 		".....WwXXwW", "....WwXooXwW", "...WwXo..oXwW", "...XXo....oXX", "...oo......oo", "", "...XXXXXXXXXX"],
-	"time_reload": ["", ".....XXXXXX", "....XX....XX.W", "...XX......WWW", "...X......WWWW", "..XX...ww", "..XX..wWWw", "..XX..wWWw",
+	"time_reload": [".....XXXXXX", "....XX....XX.W", "...XX......WWW", "...X......WWWW", "..XX...ww", "..XX..wWWw", "..XX..wWWw",
 		"..XX..XXXX", "..XX..XXXX..XX", "...X..oooo..X", "...XX......XX", "....XX....XX", ".....XXXXXX"],
-	"slow_motion": ["", "...XXXXXXXXXX", "...oXXXXXXXXo", "....XwwwwwwX", "....XwWWWWwX", ".....XWWWWX", "......XWWX", ".......XX",
+	"slow_motion": ["...XXXXXXXXXX", "...oXXXXXXXXo", "....XwwwwwwX", "....XwWWWWwX", ".....XWWWWX", "......XWWX", ".......XX",
 		"......X.WX", ".....X..W.X", "....X...W..X", "....X..WWW.X", "...oXWWWWWWXo", "...XXXXXXXXXX"],
 	"anticipation": ["", ".....XXXXXX", "...XXwwwwwwXX", "..XwwwXXXXwwwX", ".XwwwXXkkXXwwwX", ".XwwwXkWkXXwwwX", ".XwwwXXkkXXwwwX",
 		"..XwwwXXXXwwwX", "...XXwwwwwwXX", ".....XXXXXX", "", ".W..W..W..W..WW", ".............WW"],
 	# M74.
-	"infinite_ammo": ["", "", "..XXXX....XXXX", ".XX..XX..XX..XX", ".X....XWWX....X", ".X....XWWX....X", ".XX..XX..XX..XX", "..XXXX....XXXX",
-		"", "", "..wX.wX.wX.wX", "..XX.XX.XX.XX", "..oo.oo.oo.oo"],
+	# M117.5 (owner: "looks like glasses"): the rings are an infinity mark, two loops crossing in the middle
+	# (the HUD's INFINITY drawn at 13 x 6, cols 1..13, rows 2..7: centred with the rounds), no bridge bar.
+	"infinite_ammo": ["", "", "..XXX......XXX..", ".XW..X....X..WX.", ".X....X..X....X.", ".X.....XX.....X.", ".x....x..x....x.", ".x...x....x...x.",
+		"..xxx......xxx..", "", ".wX.wX.wX.wX", ".XX.XX.XX.XX", ".XX.XX.XX.XX", ".oo.oo.oo.oo"],
 	# M90 (owner 2026-12-07): Lucky 7 is the Lucky Charm: a horseshoe, ends up (two nail holes an arm), a
 	# sparkle between them. Rows 1..13, cols 1..13 (the id stays lucky_7).
 	"lucky_7": [".XXXX.....XXXX", ".XwwX.....XwwX", "..XwX..W..XwX", "..XwX.WWW.XwX", "..XkX..W..XkX", "..XwX.....XwX", "..XkX.....XkX",
@@ -217,11 +219,13 @@ static func icon(id: String, tag: String) -> KitBuf:
 		# M82 (v17 batch 2, option A): the rings (module colour) 1 px up, four rounds in the HUD's pistol
 		# colours (orange3 tip, gold4 | gold3 body, gold1 base), tips up: rings and rounds y 2..12.
 		var rows: Array = ICONS[id]
-		b.grid(rows.slice(0, 8), {"X": r[3], "x": r[2], "o": r[1], "w": r[4], "W": Color.WHITE}, 0, 0)
+		# M117.6 (owner: still glasses): a lying 8, the loops cross in a 3-row X (rows 2..8), rounds y 10..13;
+		# M117.6b (owner: centre it): 14 wide at cols 1..14 (1 px each side), the X on the two middle columns.
+		b.grid(rows.slice(0, 9), {"X": r[3], "x": r[2], "o": r[1], "w": r[4], "W": Color.WHITE}, 0, 0)
 		var gd := KitArt.ramp("gold")
 		for i in 4:
 			var x := 1 + 4 * i
-			b.rect(x, 9, 2, 1, KitArt.c("orange", 3)).rect(x, 10, 1, 2, gd[4]).rect(x + 1, 10, 1, 2, gd[3]).rect(x, 12, 2, 1, gd[1])
+			b.rect(x, 10, 2, 1, KitArt.c("orange", 3)).rect(x, 11, 1, 2, gd[4]).rect(x + 1, 11, 1, 2, gd[3]).rect(x, 13, 2, 1, gd[1])
 		return b
 	if id == "booster":
 		# M82 (v17 batch 2): the pack 1 row up (y 1..13: 1 | 13 | 1 on the chip's screen, off its lip).
@@ -1063,10 +1067,11 @@ static func _slow_motion(g: KitBuf, s: Dictionary, t: float) -> void:
 			g.rect(32, cy + 1, 8, 1, v[4]).rect(32, cy + 4, 8, 1, v[2])
 	g.rect(41, 6, 2, 30, k).rect(41, 7, 1, 28, v[2])
 	key(g, 47, 4, String(s.get("key", "^")), active)
-	# M91.2: from 1.0 time STOPS: pause bars, not the slow arrows; overclocked a skull with a gold
-	# chevron under them (a kill gives meter back).
+	# M91.2: overclocked a skull with a gold chevron under the arrows (a kill gives meter back).
+	# M117.6: no state stops time any more: the slow arrows at every state; the pause bars only
+	# while STEP MODE holds the world (s.stop).
 	var lv := clampi(int(s.get("level", 1)), 0, 2)
-	if lv >= 1:
+	if bool(s.get("stop", false)):
 		for d: int in [0, 7]:
 			g.rect(46 + d, 24, 5, 10, k).rect(47 + d, 25, 3, 8, Color.WHITE if active else v[4])
 	else:
@@ -1357,49 +1362,74 @@ static func round_color(kind: String) -> Color:
 		"bit_gun": "lime", "ram_launcher": "violet", "tesla_gun": "violet", "glitch_gun": "magenta"}.get(kind, "gold"), 3)
 
 
-const RING := 11
-## The reload ring's 28 cells, clockwise from the top.
-static func ring_cells() -> Array[Vector2i]:
-	var out: Array[Vector2i] = []
-	for i in 28:
-		var a := -PI / 2.0 + TAU * (i + 0.5) / 28.0
-		var p := Vector2i(roundi(5 + cos(a) * 4.4), roundi(5 + sin(a) * 4.4))
-		if not out.has(p):
-			out.append(p)
-	return out
+## M117.6 (owner: "make it easier to see (maybe a line instead of a circle)"): the reload over
+## the player's head is a horizontal bar, BAR_W x BAR_H art px. Its track is BAR_W - 2 cells
+## (x 1..BAR_W - 2, rows 2..4) in an ink frame (rows 1..5); the marker stands one px proud of it
+## above and below (rows 0 and 6).
+const BAR_W := 30
+const BAR_H := 7
 
 
-## The reload over the player's head: a small ring filling clockwise in the weapon's colour on a
-## dark track. With the timing window (`from` < `to`, 0..1 of the turn): the window is a gold arc
-## and a white marker sweeps round at `frac` (no fill); `jam`: the ring is red.
-static func reload_ring(kind: String, frac: float, from := 0.0, to := 0.0, jam := false) -> KitBuf:
-	var g := KitBuf.new(RING, RING)
-	var cells := ring_cells()
-	var n := cells.size()
+## The marker's x (art px) at `frac` (0..1) along the bar.
+static func bar_x(frac: float) -> int:
+	return 1 + clampi(floori(clampf(frac, 0.0, 1.0) * (BAR_W - 2)), 0, BAR_W - 3)
+
+
+## The reload bar: plain, it fills left to right in the weapon's colour on a dark track with a white
+## edge at `frac`. With the timing window (`from` < `to`, 0..1 of the reload): the window is a
+## bright gold zone (gold ticks over and under its ends), the run so far a dim fill and a white
+## marker with an ink outline crosses at `frac`. `jam`: the track goes red (no marker).
+static func reload_bar(kind: String, frac: float, from := 0.0, to := 0.0, jam := false) -> KitBuf:
+	var g := KitBuf.new(BAR_W, BAR_H)
 	var k := KitArt.ink()
-	for p in cells:
-		g.rect(p.x - 1, p.y - 1, 3, 3, k)
+	var gd := KitArt.ramp("gold")
+	var n := BAR_W - 2
+	g.rect(0, 1, BAR_W, 5, k)
 	var window := to > from
-	var at := clampi(floori(frac * n), 0, n - 1)
+	var at := bar_x(frac)
 	for i in n:
+		var x := 1 + i
 		var u := (i + 0.5) / n
 		var col: Color = KitArt.c("ink", 2)
+		var hi: Color = KitArt.c("ink", 3)
 		if jam:
-			col = KitArt.c("red", 3) if i <= at else KitArt.c("red", 1)
+			col = KitArt.c("red", 3) if x <= at else KitArt.c("red", 1)
+			hi = KitArt.c("red", 4) if x <= at else KitArt.c("red", 2)
 		elif window:
 			if u >= from and u <= to:
-				col = KitArt.c("gold", 4)
-			elif i < at:
+				col = gd[3]
+				hi = gd[4]
+			elif x < at:
 				col = KitArt.c("ink", 3)
-		elif i <= at:
+				hi = KitArt.c("bone", 2)
+		elif x <= at:
 			col = round_color(kind)
-		g.put(cells[i].x, cells[i].y, col)
+			hi = col.lerp(Color.WHITE, 0.35)
+		g.rect(x, 2, 1, 3, col).put(x, 2, hi)
 	if window and not jam:
-		g.put(cells[at].x, cells[at].y, Color.WHITE)
-		var q := cells[at] + Vector2i(signi(cells[at].x - 5), signi(cells[at].y - 5))
-		g.put(q.x, q.y, Color.WHITE)
+		var gx0 := 1 + clampi(floori(from * n), 0, n - 1)
+		var gx1 := 1 + clampi(ceili(to * n) - 1, 0, n - 1)
+		# The zone stands a px proud of the track over and under (it reads at a glance).
+		g.rect(gx0, 1, gx1 - gx0 + 1, 1, gd[4]).rect(gx0, 5, gx1 - gx0 + 1, 1, gd[2])
+		for gx: int in [gx0 - 1, gx1 + 1]:
+			g.rect(gx, 0, 1, BAR_H, k)
+		g.rect(gx0, 0, gx1 - gx0 + 1, 1, k).rect(gx0, 6, gx1 - gx0 + 1, 1, k)
+		g.rect(at - 1, 0, 3, BAR_H, k).rect(at, 0, 1, BAR_H, Color.WHITE)
 	elif not jam:
-		g.put(cells[at].x, cells[at].y, Color.WHITE)
+		g.rect(at, 1, 1, 5, Color.WHITE)
+	return g
+
+
+## M117.6: the "PERFECT" pop over the player after a perfect reload: the small font in bright gold
+## with a white top row, outlined in ink all round so it reads on any floor.
+static func perfect_word() -> KitBuf:
+	var word := "PERFECT"
+	var w := KitArt.text_width(word) + 2
+	var g := KitBuf.new(w, 11)
+	var k := KitArt.ink()
+	for d: Vector2i in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
+		KitArt.text(g, word, 1 + d.x, 1 + d.y, k)
+	KitArt.text(g, word, 1, 1, KitArt.c("gold", 4), false, Color.WHITE)
 	return g
 
 

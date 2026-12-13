@@ -179,7 +179,7 @@ static func can_fuse(lo: Loadout, _state: int) -> bool:
 ## FEEDBACK 12: "remove the level requirement"): at every state it keeps the higher rank and both
 ## parents' rank-6 mechanics (before M99: prototype rank 1, 1.0 the higher rank, overclocked also
 ## the mechanics). Fusion's state now only says how many guns may merge into it (merges()).
-## Slot 1's bullet mods stay on it. Both parents' evolutions go: the fused gun is a new gun
+## M117.6: both parents' bullet mods stay on it (keep_mods). Both parents' evolutions go: the fused gun is a new gun
 ## (Evolve, if slotted, evolves it at once once it is in hand). Returns the fused gun (null:
 ## refused).
 static func fuse(lo: Loadout, state: int) -> Weapon:
@@ -199,8 +199,9 @@ static func fuse(lo: Loadout, state: int) -> Weapon:
 	for p in w.card_parents:
 		_keep_six(w, String(p))
 	w.set_rank(rank)
+	# M117.6 (owner: "I wasn't sure all weapons were inside"): both parents' bullet mods stay.
 	w.card_mods = a.card_mods.duplicate(true)
-	w.card_mag_scale = a.card_mag_scale
+	keep_mods(w, b)
 	w.shots = a.shots + b.shots
 	if a.card_endless or b.card_endless:
 		w.card_endless = true
@@ -218,6 +219,54 @@ static func _keep_six(w: Weapon, six: String) -> void:
 	if SIX_TRAIT.has(six):
 		w.card_traits.append(SIX_TRAIT[six])
 	w.card_six.append(StringName(six))
+
+
+## M117.6 (owner 2026-12-13, KEEP BOTH): fused gun `w` takes gun `other`'s bullet mods. A mod `w`
+## lacks is appended (oldest first stays: `w`'s, then `other`'s); a mod both have stays once, gold
+## if either was gold (a mod is one roll per gun: CardBullets.level reads one entry, so the
+## stronger roll wins, never a stack). The big magazine's share follows the kept big_mag. No room
+## cap here: each gun inside brings its own mod room (CardBullets.give).
+static func keep_mods(w: Weapon, other: Weapon) -> void:
+	if w == null or other == null:
+		return
+	var before := w.magazine()
+	for m in other.card_mods:
+		var id := String(m["id"])
+		var found := false
+		for mine in w.card_mods:
+			if String(mine["id"]) == id:
+				mine["gold"] = bool(mine["gold"]) or bool(m["gold"])
+				found = true
+				break
+		if not found:
+			w.card_mods.append({"id": id, "gold": bool(m["gold"])})
+	var lv := CardBullets.level(w, "big_mag")
+	w.card_mag_scale = Tuning.card_mod_mag_gold if lv == 2 else (Tuning.card_mod_mag if lv == 1 else 0.0)
+	var after := w.magazine()
+	if not w.reloading():
+		w.mag_left = clampi(w.mag_left + maxi(0, after - before), 0, after)
+
+
+## M117.6: the guns inside weapon `w`, in the order they went in (a fused gun's two parents, then
+## each gun merged into it); empty for a gun that was never fused.
+static func inside(w: Weapon) -> Array[String]:
+	var out: Array[String] = []
+	if w != null:
+		for p in w.card_parents:
+			out.append(String(p))
+	return out
+
+
+## M117.6: the mascot's line naming every gun inside `w`: "BIT GUN: LASER + PISTOL." for a fusion,
+## "3 GUNS IN ONE: A + B + C." once a gun merged in.
+static func inside_line(w: Weapon) -> String:
+	var names: Array[String] = []
+	for id in inside(w):
+		var d := WeaponDB.get_weapon(StringName(id))
+		names.append(d.title.to_upper() if d != null else id.to_upper())
+	if names.size() <= 2:
+		return "%s: %s." % [w.def.title.to_upper(), " + ".join(names)]
+	return "%d GUNS IN ONE: %s." % [names.size(), " + ".join(names)]
 
 
 ## M99: the merges legendary `w` holds: its first fusion is one (2 guns), each gun merged into it
@@ -268,6 +317,7 @@ static func infuse(lo: Loadout, charges := 1) -> Weapon:
 		legend.card_parents = [legend.def.id]
 	legend.card_parents.append(other.def.id)
 	_keep_six(legend, six)
+	keep_mods(legend, other)   # M117.6: the absorbed gun's bullet mods stay too
 	legend.shots += other.shots
 	if other.card_endless:
 		legend.card_endless = true

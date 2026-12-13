@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M117.4"
+const BUILD := "M117.6"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -173,7 +173,6 @@ var _last_hits := 0
 var _last_secs := 0.0
 var _carrier_pending := false
 var carriers := 0                       ## M106: carriers made this run (tests)
-var rejects := 0                        ## M106: carried chips shot apart this run
 ## M113 (owner 2026-12-10): the mascot's recompile, once a stage (recompile()).
 const RECOMPILE_N := 3
 var _recompile_stage := -1             ## M113.1: the stage the count below is for
@@ -975,7 +974,8 @@ func _doors(r: StageRoom) -> void:
 	# M85: the KEY STAGE's armory door: shut until both stage keys open it; its plate counts them.
 	room_view.key_sign = {}
 	room_view.key_wires = {}
-	room_view.key_wires_on = key_door(r) != "" and stage.biome == "boot"
+	room_view.key_paths = key_paths(r)
+	room_view.key_wires_on = not room_view.key_paths.is_empty()
 	if room_view.key_wires_on:
 		_show_wires()
 	if key_door(r) != "":
@@ -990,11 +990,31 @@ func _doors(r: StageRoom) -> void:
 
 
 ## M115: the start room's key traces: each wing whose key was taken lit; the first time it is shown
-## lit, it lights up from its door to the gate (RoomView.WIRE_MS).
+## lit, it lights up from its door to the gate (RoomView.WIRE_MS). M117.5: also in the wing rooms,
+## each room's trace running up the first time that room shows it lit.
 func _show_wires() -> void:
 	for wing in keys_from:
-		room_view.key_wires[wing] = 0 if _wires_shown.has(wing) else Time.get_ticks_msec()
-		_wires_shown[wing] = true
+		if not room_view.key_paths.has(wing):
+			continue
+		var seen := "%d|%s" % [here(), wing]
+		room_view.key_wires[wing] = 0 if _wires_shown.has(seen) else Time.get_ticks_msec()
+		_wires_shown[seen] = true
+
+
+## M115 / M117.5 (owner 2026-12-13: "the line on room 1 & until each epic room"): the BOOT SECTOR's
+## key traces in room `r`, wing -> art px points: the start room's two to the armory door, a wing
+## room's own (classic: door to door; epic: a stub to its door). {} elsewhere.
+func key_paths(r: StageRoom) -> Dictionary:
+	var out := {}
+	if stage == null or stage.biome != "boot":
+		return out
+	if key_door(r) != "":
+		for side: String in ["w", "e"]:
+			if r.doors.has(side):
+				out[side] = KitBoot.trace_points(side, StageRoom.cols, StageRoom.rows)
+	elif r.wing == "w" or r.wing == "e":
+		out[r.wing] = KitBoot.wing_trace(r.wing, r.kind == StageRoom.ELITE, StageRoom.cols, StageRoom.rows)
+	return out
 
 
 ## M115: the BOOT SECTOR's pit stop (the south room): a fight room whose restore station stands
@@ -1122,7 +1142,6 @@ func _physics_process(delta: float) -> void:
 	if _carrier_pending and Engine.get_physics_frames() > _spawned_frame:
 		_carrier_pending = false
 		_pick_carrier(r)
-	_reject_tick()
 	if not r.cleared and Engine.get_physics_frames() > _spawned_frame + 1 and enemies_left() == 0:
 		r.cleared = true
 		rooms_cleared += 1
@@ -1292,10 +1311,16 @@ func _process(delta: float) -> void:
 			kit.ammo_from = clampf(HotReload.gold_from() / total, 0.0, 1.0) if timed else 0.0
 			kit.ammo_to = clampf(HotReload.gold_to() / total, 0.0, 1.0) if timed else 0.0
 			kit.ammo_pos = clampf(w.reload_ticks / total, 0.0, 1.0)
+			# M117.6: a perfect reload just landed on the gun in hand (the gold window hit, or
+			# Evolve's): its beat over the player.
+			if w == _try_weapon and w.reload_try == &"perfect" and _try_was != &"perfect":
+				perfect_reload_fx()
+			_try_weapon = w
+			_try_was = w.reload_try
 		if endless:
-			# M74 (Infinite ammo): no rounds row and no reload ring. M78a HOT LOOP (Time-reload in a
-			# touching bay): the ring turns by itself (M74f: each full turn is a perfect reload), its
-			# gold cue at the end.
+			# M74 (Infinite ammo): no rounds row and no reload bar. M78a HOT LOOP (Time-reload in a
+			# touching bay): the bar (M117.6; the ring before) runs by itself (M74f: each full run is
+			# a perfect reload), its gold cue at the end.
 			kit.ammo_max = 0
 			var combo := card.module("time_reload")
 			if combo != null and w != null and card.has_combo(CardCombos.HOT_LOOP):
@@ -1324,7 +1349,8 @@ func _process(delta: float) -> void:
 	_tick_hurt_stop()
 	_tick_blade_stop()
 	camera.offset = (Vector2(0, WORLD_PX) if Time.get_ticks_msec() < _kick_until else Vector2.ZERO) \
-			+ (hurt_fx.shake(Time.get_ticks_msec()) + blade_shake(Time.get_ticks_msec()) + kill_shake(Time.get_ticks_msec())) * WORLD_PX
+			+ (hurt_fx.shake(Time.get_ticks_msec()) + blade_shake(Time.get_ticks_msec()) + kill_shake(Time.get_ticks_msec())
+			+ perfect_shake(Time.get_ticks_msec())) * WORLD_PX
 
 
 ## M93: the pointer is on the left HUD (the tower: the weapon bay and the module rack), art px.
@@ -1385,6 +1411,36 @@ func kill_shake(now: int) -> Vector2:
 	return (Vector2(1, -0.5) * amp * (1.0 if (a / 30) % 2 == 0 else -1.0)).round()
 
 
+## M117.6 (owner: "improve the feel when reloading at the right time"): a perfect reload landed:
+## the "PERFECT" pop and the bar's white flash over the player and a squash (KitActor.pop_perfect),
+## and a short camera kick (perfect_shake). The sound is CardSound's reload_perfect. `perfect_pops`
+## counts them (tests).
+const PERFECT_SHAKE_MS := 120
+const PERFECT_SHAKE_PX := 1.5
+var perfect_pops := 0
+var _perfect_shake_at := -100000
+var _try_weapon: Weapon
+var _try_was: StringName = &""
+
+
+func perfect_reload_fx() -> void:
+	perfect_pops += 1
+	_perfect_shake_at = Time.get_ticks_msec()
+	var kit := player.get_node_or_null(^"Kit") as KitActor if is_instance_valid(player) else null
+	if kit != null:
+		kit.pop_perfect()
+
+
+## The perfect reload's kick: a short vertical bump, damped; times the shake setting (which
+## reduce_flashing caps). No RNG.
+func perfect_shake(now: int) -> Vector2:
+	var a := now - _perfect_shake_at
+	if a < 0 or a >= PERFECT_SHAKE_MS:
+		return Vector2.ZERO
+	var amp := PERFECT_SHAKE_PX * (1.0 - float(a) / PERFECT_SHAKE_MS) * Settings.shake_mult()
+	return (Vector2(0, 1) * amp * (1.0 if (a / 30) % 2 == 0 else -1.0)).round()
+
+
 func blade_shake(now: int) -> Vector2:
 	var life := int(Tuning.card_katana_shake_s * 1000.0)
 	var a := now - _blade_shake_at
@@ -1430,6 +1486,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event is InputEventMouse:
 			lat = (((event as InputEventMouse).position - _ui.position) / k - links_chart.position) / links_chart.scale.x
 		if links_chart.handle(event, lat):
+			get_viewport().set_input_as_handled()
+		return
+	# M117.6: the Shop's dialogue (ShopPanel) takes everything while it is up, the same way.
+	var shop_mod := card.module("shop") if card != null else null
+	var shop_panel := (shop_mod.get(&"panel") if shop_mod != null else null) as ShopPanel
+	if is_instance_valid(shop_panel) and not shop_panel.done:
+		var sat := Vector2.INF
+		if event is InputEventMouse:
+			sat = ((event as InputEventMouse).position - _ui.position) / k - shop_panel.position
+		if shop_panel.handle(event, sat):
 			get_viewport().set_input_as_handled()
 		return
 	# M87: the feedback panel types (M, - and = are letters there) and the controls card waits for a key.
@@ -2551,9 +2617,10 @@ func recompile(bay: int) -> bool:
 # --- M106: the carrier (owner 2026-12-09) ---------------------------------------------------------
 ## An offer room's chip is carried by one of its enemies, boosted by it (one boost per tag), named
 ## by the mascot as the player comes in; killed, it drops the chip on the floor (a prototype; 1.0
-## when it was the room's champion). The chip is a pull request: E takes it as any floor chip, or
-## Tuning.card_reject_hits shots break it for Tuning.card_reject_bits bits. An UPGRADE offer is
-## carried too (no boost): it drops the boss's core where the carrier fell.
+## when it was the room's champion). The chip is a pull request: E takes it as any floor chip.
+## M117.5 (owner 2026-12-13: "remove the feature allowing to destroy a module with shots"): shots
+## pass it (no more reject for bits). An UPGRADE offer is carried too (no boost): it drops the
+## boss's core where the carrier fell.
 
 ## Offers are made for the rooms next door as the player comes in (so Anticipation's door signs can
 ## name them), and for this one; a chip slotted since is made again. pick_rng, CardOffers.make.
@@ -2678,37 +2745,7 @@ func _carrier_down(foe: Node) -> void:
 	var from := Vector2(room_at) + ((spot - Vector2(0, 40)) / WORLD_PX).round()
 	drop_at(id, current, state, spot, from)
 	dropped.back()["carrier"] = true
-	dropped.back()["hits"] = 0
-	perch.say("MY %s! %s" % [CardModules.title_of(id).to_upper(), "AND IT GREW: 1.0!" if state == CardModule.ONE else "TAKE IT OR SCRAP IT."], KitArt.BLOB_HAPPY)
-
-
-## A carried chip on the floor takes the player's shots: Tuning.card_reject_hits of them break it
-## for Tuning.card_reject_bits bits (rejected). Its view cracks a little more each hit.
-func _reject_tick() -> void:
-	# M113 (owner 2026-12-10): a fight's stray shots never break it; it takes them once the room is clear.
-	if not room().cleared:
-		return
-	for i in range(dropped.size() - 1, -1, -1):
-		var d := dropped[i]
-		if not bool(d.get("carrier", false)) or int(d["room"]) != here():
-			continue
-		var c := Vector2(d["spot"]) - Vector2(0, 51)
-		for s in get_tree().get_nodes_in_group(&"player_projectile"):
-			if s.is_queued_for_deletion() or (s as Node2D).global_position.distance_to(c) > 40.0:
-				continue
-			s.queue_free()
-			d["hits"] = int(d["hits"]) + 1
-			for v in _drop_views:
-				if is_instance_valid(v) and v.id == String(d["id"]):
-					v.cracks = int(d["hits"])
-					v.hit_at = Time.get_ticks_msec()
-			if int(d["hits"]) >= Tuning.card_reject_hits:
-				dropped.remove_at(i)
-				_show_drops()
-				rejects += 1
-				par_fx(Tuning.card_reject_bits, "REJECTED")
-				perch.say("FINE. SCRAPPED.", KitArt.BLOB_WORRIED)
-				break
+	perch.say("MY %s! %s" % [CardModules.title_of(id).to_upper(), "AND IT GREW: 1.0!" if state == CardModule.ONE else "IT'S YOURS. TAKE IT."], KitArt.BLOB_HAPPY)
 
 
 ## M79a (stage 2): room `r`'s loose chip, the first time it is shown. A real one is a prototype
@@ -4637,6 +4674,7 @@ func combo_tick() -> void:
 	var kit := player.get_node_or_null(^"Kit") as KitActor
 	if kit != null:
 		kit.flash_row()
+		kit.flash_bar()   # M117.6: the HOT LOOP bar flashes white at each run's end
 
 
 ## M77d: an evolved module's extra fired at `at` (world px; INF: over the player, at the height
@@ -4842,6 +4880,49 @@ func strike_fx(from: Vector2, to: Vector2) -> void:
 	fx.rotation = (to - from).angle()
 	fx.z_index = 20
 	world.add_child(fx)
+
+
+## M117.6 PARRY BLINK (owner: "it does not call for a parry, it just looks like a new TP
+## animation"): the Parry module's look on the blink. Its stance arc (KitMods3.parry_arc, as
+## parry_fx draws it) flashes where the player left and where they land, a faint violet thread
+## joins the two, and every reflected shot or hit foe (`sparks`, world px) gets the parry hit
+## (parry_hit_fx: its sound, a bone ring and a glint). Every blink with the combo shows it (that is
+## how it reads as on). Under reduce_flashing only the parry hit's sound. `parry_tp_fxs` counts
+## them, `parry_tp_hits` the parry hits it gave (tests).
+var parry_tp_fxs := 0
+var parry_tp_hits := 0
+
+
+func parry_tp_fx(from: Vector2, to: Vector2, sparks: Array) -> void:
+	parry_tp_fxs += 1
+	sound.play(&"parry_stance", 0.0)
+	for s: Variant in sparks:
+		if s is Vector2:
+			parry_tp_hits += 1
+			parry_hit_fx(s)
+	if SaveGame.reduce_flashing() or not is_instance_valid(world):
+		return
+	var r := roundi(Tuning.card_parry_arc / KitFx.PX)
+	for at: Vector2 in [from, to]:
+		var arc := KitFx.new()
+		arc.fps = 24.0
+		for f: int in [0, 0, 0, 1, 1, 3]:
+			arc.frames.append(KitArt.tex_of("parryarc|%d|%d" % [r, f], func() -> KitBuf: return KitMods3.parry_arc(r, f)))
+		arc.position = at.round()
+		arc.z_index = 20
+		arc.set_meta(&"parry_tp", true)
+		world.add_child(arc)
+	if from.distance_to(to) >= 8.0:
+		var n := maxi(2, roundi(from.distance_to(to) / KitFx.PX))
+		var line := KitFx.new()
+		for f in 4:
+			line.frames.append(KitArt.tex_of("parrystreak|%d|%d" % [n, f], func() -> KitBuf: return KitMods3.parry_streak(n, f)))
+		line.fps = 12.0
+		line.position = ((from + to) / 2.0).round()
+		line.rotation = (to - from).angle()
+		line.z_index = 19
+		line.set_meta(&"parry_tp", true)
+		world.add_child(line)
 
 
 ## Teleport: a lime ring and a glint where the player lands (the blast where they left is the
@@ -5669,7 +5750,7 @@ func call_out_secrets() -> Array[String]:
 	_forget_lost_combos()
 	var said: Array[String] = []
 	for n: String in CardCombos.formed(card.ids()):
-		if combos_shown.has(n) or CardCombos.members(n).size() != 2:
+		if combos_shown.has(n) or (CardCombos.members(n).size() != 2 and not n in CardCombos.ANYWHERE):   # M117.6: CHEATER too
 			continue
 		combos_shown[n] = true
 		combo_banner.secret(n, CardCombos.members_on(n, card.ids()))   # M117.3: its modules' icons

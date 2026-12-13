@@ -55,6 +55,14 @@ var _time_factors := {}       ## owner -> time scale factor (PLAN v5 1.4): B1, h
 ## M78c: owner -> the player's own speed (real time) while that owner runs: classic bullet time
 ## (the world at the owner's time factor, the player at this). Empty: the player is the world.
 var _player_factors := {}
+## M117.6 (owner: "in slow motion OC the player is teleported"): a time scale written now only
+## reaches the next tick's delta, so player_rate() reads the factors the time scale in use was
+## written from (one physics tick behind the requests). Without it the tick a slow starts moved
+## the player player_factor / time_factor times a full-speed step (6x overclocked: a jump).
+var _live_time_factors := {}
+var _live_player_factors := {}
+var _next_time_factors := {}
+var _next_player_factors := {}
 
 
 
@@ -72,7 +80,11 @@ func _physics_process(delta: float) -> void:
 		menu_frames += 1
 	if not get_tree().paused:
 		game_time += delta
+	_live_time_factors = _next_time_factors
+	_live_player_factors = _next_player_factors
 	_update_time_scale()
+	_next_time_factors = _time_factors.duplicate()
+	_next_player_factors = _player_factors.duplicate()
 
 
 ## rules = base_rules with the difficulty folded in (M84: EASY is the identity).
@@ -124,11 +136,20 @@ func clear_player_factor(owner_id: StringName) -> void:
 ## M78c: the player's game-time multiplier: for each owner with a player factor, that factor
 ## over the owner's time factor (slow motion: 0.7 / 0.4 = 1.75 in a world at 0.4; 0.7 when the
 ## owner freezes the world instead of slowing it). 1.0 (exactly) with none.
+## M117.6: from the factors the time scale in use was written from (they reach this tick's delta),
+## not the ones asked for this tick (they reach the next one).
 func player_rate() -> float:
 	var r := 1.0
-	for id: StringName in _player_factors:
-		r *= float(_player_factors[id]) / maxf(float(_time_factors.get(id, 1.0)), MIN_TIME_SCALE)
+	for id: StringName in _live_player_factors:
+		r *= float(_live_player_factors[id]) / maxf(float(_live_time_factors.get(id, 1.0)), MIN_TIME_SCALE)
 	return r
+
+
+func _forget_live_factors() -> void:
+	_live_time_factors = {}
+	_live_player_factors = {}
+	_next_time_factors = {}
+	_next_player_factors = {}
 
 
 func has_time_factor(owner_id: StringName) -> bool:
@@ -188,6 +209,7 @@ func reset(new_seed: int) -> void:
 	_grace_until = -1.0
 	_time_factors.clear()
 	_player_factors.clear()
+	_forget_live_factors()
 	_pause_reasons.clear()
 	get_tree().paused = false
 	recompute()
@@ -312,6 +334,7 @@ func clear_pauses() -> void:
 	_pause_reasons.clear()
 	_time_factors.clear()
 	_player_factors.clear()
+	_forget_live_factors()
 	get_tree().paused = false
 	_update_time_scale()
 

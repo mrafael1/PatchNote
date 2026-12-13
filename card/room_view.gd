@@ -22,6 +22,7 @@ var key_sign := {}
 ## (0: lit before this visit, no light-up); a side not in it is dim. The game sets it as the room
 ## is shown ({} elsewhere: no traces drawn).
 var key_wires := {}
+var key_paths := {}          ## M117.5: each trace drawn here, wing -> art px points (CardGame._doors)
 var key_wires_on := false ## M115: draw the traces (the start room of the BOOT SECTOR)
 const WIRE_MS := 700      ## M115: a lit trace runs from its door to the gate in this long
 const SHAKE_MS := 320        ## a locked door tried: it shakes this long
@@ -519,6 +520,8 @@ func _draw() -> void:
 	for x in _racks:
 		for q: Array in KitProps.rack_leds(x, k):
 			draw_rect(Rect2(Vector2(q[0], q[1]) * PX, Vector2(1, 2) * PX), q[2])
+	if key_wires_on:
+		_draw_key_wires(now)   # M117.5 (owner): under the doors and their arrows, never over them
 	for side: String in room.sides():
 		var kind: String = door_kinds.get(side, "open")
 		var tex := KitArt.tex_of("door|%s|%s" % [side, kind], func() -> KitBuf: return KitArt.door(side, kind))
@@ -581,8 +584,6 @@ func _draw() -> void:
 					return (KitMods.core_item(0) if cid == "upgrade" else KitCard.chip(cid, ctag, 0, -1)).outlined(KitArt.ink()))
 				var cat := sign_pos(side) + Vector2(-ct.get_width() - 2, 0) + sign_pop
 				draw_texture_rect(ct, Rect2(cat * PX, ct.get_size() * PX), false)
-	if key_wires_on:
-		_draw_key_wires(now)
 	for side: String in key_sign:
 		var ks: Array = key_sign[side]
 		var have := int(ks[0])
@@ -770,9 +771,9 @@ static func halo(r: int, col: Color) -> KitBuf:
 func _draw_key_wires(now: int) -> void:
 	var plain := SaveGame.reduce_flashing()
 	for side: String in ["w", "e"]:
-		if not room.doors.has(side):
+		if not key_paths.has(side):
 			continue
-		var pts := KitBoot.trace_points(side, StageRoom.cols, StageRoom.rows)
+		var pts: Array[Vector2i] = key_paths[side]
 		if not key_wires.has(side):
 			var dim := KitBoot.trace_dim()
 			for p in pts:

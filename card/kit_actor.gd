@@ -115,6 +115,15 @@ var _shot_at := -1000        ## msec: a round left the row
 var charge := 0.0            ## M77: the Overflow railgun's charge, 0..1 (CardGame writes it)
 var _full_at := -1000        ## msec: the row came back full
 var _row_flash_at := -1000
+## M117.6: a perfect reload's beat: the "PERFECT" pop over the head, the bar flashing white and the
+## body's squash (msec; CardGame.perfect_reload_fx calls pop_perfect). `perfects` counts them.
+const PERFECT_MS := 700
+const PERFECT_FLASH_MS := 180
+const SQUASH_MS := 140
+var _perfect_at := -100000
+var _bar_flash_at := -100000
+var _bar_last := {}
+var perfects := 0
 var _ring_tag := ""
 var _ring_at := -1000
 var _flash := 0.0
@@ -450,7 +459,7 @@ func _draw() -> void:
 	if glitch > 0.0:
 		_draw_torn(tex, at)
 	else:
-		draw_texture_rect(tex, Rect2(at, size), false, Color(1, 1, 1, hurt_alpha(Time.get_ticks_msec())))
+		draw_texture_rect(tex, _squashed(Rect2(at, size)), false, Color(1, 1, 1, hurt_alpha(Time.get_ticks_msec())))
 	if armed and not gun_behind():
 		_draw_gun()
 	var top := at.y
@@ -530,8 +539,16 @@ func _draw() -> void:
 		return
 	if mode == &"player" and ammo_max > 0:
 		_draw_ammo(top)
+	if mode == &"player":
+		_draw_perfect(top)
 	if mode == &"player" and charge > 0.0:
 		_draw_charge(top - (9.0 * PX if ammo_max > 0 else 0.0))
+
+
+## M117.6: the reload bar's texture (cached by the marker's cell).
+func _bar_tex(kind: String, f: float, from: float, to: float, jam: bool) -> Texture2D:
+	return KitArt.tex_of("reloadbar|%s|%d|%d|%d|%d" % [kind, KitCard.bar_x(f), roundi(from * 100.0), roundi(to * 100.0), int(jam)],
+			func() -> KitBuf: return KitCard.reload_bar(kind, f, from, to, jam))
 
 
 ## M77: the Overflow railgun's charge over the player's head: a bar filling in cyan, magenta
@@ -774,9 +791,53 @@ func flash_row() -> void:
 	_row_flash_at = Time.get_ticks_msec()
 
 
-## True while the reload ring is shown in place of the rounds.
-func reload_ring_shown() -> bool:
+## True while the reload bar (M117.6; the ring before) is shown in place of the rounds.
+func reload_bar_shown() -> bool:
 	return mode == &"player" and ammo_max > 0 and ammo_frac >= 0.0
+
+
+## M117.6: a perfect reload landed: the "PERFECT" pop, the bar's white flash, the squash.
+func pop_perfect() -> void:
+	_perfect_at = Time.get_ticks_msec()
+	_bar_flash_at = _perfect_at
+	perfects += 1
+
+
+## M117.6: the bar flashes white once (HOT LOOP's turn).
+func flash_bar() -> void:
+	_bar_flash_at = Time.get_ticks_msec()
+
+
+## True while the "PERFECT" pop shows over the head.
+func perfect_shown() -> bool:
+	return Time.get_ticks_msec() - _perfect_at < PERFECT_MS
+
+
+## M117.6: the body's rect squashed for a moment after a perfect reload (wider and shorter, feet
+## kept). None under reduce_flashing.
+func _squashed(r: Rect2) -> Rect2:
+	var a := Time.get_ticks_msec() - _perfect_at
+	if mode != &"player" or a < 0 or a >= SQUASH_MS or SaveGame.reduce_flashing():
+		return r
+	var k := sin(float(a) / SQUASH_MS * PI) * 0.14
+	var sz := Vector2(roundf(r.size.x * (1.0 + k)), roundf(r.size.y * (1.0 - k)))
+	return Rect2(Vector2(roundf(r.position.x - (sz.x - r.size.x) / 2.0), r.end.y - sz.y), sz)
+
+
+## M117.6: "PERFECT" over the reload bar's place: it pops in big, settles and rises as it fades.
+## Under reduce_flashing it stands still at full size and only fades.
+func _draw_perfect(top: float) -> void:
+	var a := Time.get_ticks_msec() - _perfect_at
+	if a < 0 or a >= PERFECT_MS:
+		return
+	var calm := SaveGame.reduce_flashing()
+	var u := float(a) / PERFECT_MS
+	var word := KitArt.tex_of("perfect_pop", func() -> KitBuf: return KitCard.perfect_word())
+	var grow := 1.0 if calm or a >= 90 else lerpf(1.5, 1.0, a / 90.0)
+	var ws := (word.get_size() * PX * grow).round()
+	var rise := 0.0 if calm else roundf(u * 6.0) * PX
+	var fade := clampf((1.0 - u) / 0.3, 0.0, 1.0)
+	draw_texture_rect(word, Rect2(Vector2(-roundf(ws.x / 2.0), top - ws.y - (KitCard.BAR_H + 2) * PX - rise), ws), false, Color(1, 1, 1, fade))
 
 
 func _draw_ammo(top: float) -> void:
@@ -791,17 +852,28 @@ func _draw_ammo(top: float) -> void:
 	_ammo_kind_was = ammo_kind
 	var kind := ammo_kind
 	if ammo_frac >= 0.0:
-		# Reloading: the ring in the row's place.
+		# Reloading: the bar in the row's place (M117.6; the ring before).
 		var window := ammo_to > ammo_from
 		var f := ammo_pos if window else ammo_frac
 		var from := ammo_from
 		var to := ammo_to
 		var jam := ammo_jam
-		var ring := KitArt.tex_of("reload|%s|%d|%d|%d|%d" % [kind, roundi(f * 56.0), roundi(from * 100.0), roundi(to * 100.0), int(jam)],
-				func() -> KitBuf: return KitCard.reload_ring(kind, f, from, to, jam))
-		var rs := ring.get_size() * PX
+		_bar_last = {"kind": kind, "f": f, "from": from, "to": to} if window and not jam else {}
+		var bar_tex := _bar_tex(kind, f, from, to, jam)
+		var bs := bar_tex.get_size() * PX
 		var stutter := PX * ([1, 0, -1, 0][int(now / 50.0) % 4] as int) if jam and not calm else 0.0
-		draw_texture_rect(ring, Rect2(Vector2(-roundf(rs.x / 2.0) + stutter, top - rs.y - PX), rs), false)
+		var origin := Vector2(-roundf(bs.x / 2.0) + stutter, top - bs.y - PX)
+		draw_texture_rect(bar_tex, Rect2(origin, bs), false)
+		if not calm and now - _bar_flash_at < PERFECT_FLASH_MS:
+			draw_rect(Rect2(origin + Vector2(0, PX), bs - Vector2(0, 2.0 * PX)), Color(1, 1, 1, 0.8 * (1.0 - (now - _bar_flash_at) / float(PERFECT_FLASH_MS))))
+		return
+	if not calm and now - _perfect_at < PERFECT_FLASH_MS and not _bar_last.is_empty():
+		# M117.6: the perfect reload ended the reload: its bar stays a moment, flashing white.
+		var lt := _bar_tex(String(_bar_last["kind"]), float(_bar_last["f"]), float(_bar_last["from"]), float(_bar_last["to"]), false)
+		var ls := lt.get_size() * PX
+		var lo := Vector2(-roundf(ls.x / 2.0), top - ls.y - PX)
+		draw_texture_rect(lt, Rect2(lo, ls), false)
+		draw_rect(Rect2(lo + Vector2(0, PX), ls - Vector2(0, 2.0 * PX)), Color(1, 1, 1, 0.9 * (1.0 - (now - _perfect_at) / float(PERFECT_FLASH_MS))))
 		return
 	var a := ammo
 	var m := ammo_max
