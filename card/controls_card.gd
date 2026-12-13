@@ -51,9 +51,11 @@ static func rows() -> Array:
 		["SWAP GUN", [key(&"weapon_prev", "Q"), "~OR", "WHEEL", "~OR", key(&"weapon_1", "1"), key(&"weapon_2", "2")]],
 		["RELOAD", [key(&"reload", "R")]],
 		["MODULES", ["~DRAG WITH THE", "LEFT CLICK"]],
+		["LINKS CHART", [key(&"patch_history", "TAB"), "~OR CLICK THE PASSIVES"]],   # M117.4
 		["SKIP TUTORIAL", ["~HOLD", "ENTER"]],
 		["PAUSE", [key(&"pause", "ESC")]],
-		["FULLSCREEN", ["F11", "~VOLUME", "-", "+", "M"]],
+		# M117.4 (owner: "now that settings is here, remove fullscreen and sound"): the FULLSCREEN /
+		# VOLUME row went; SETTINGS holds them (F11, - / + / M still work).
 	]
 
 

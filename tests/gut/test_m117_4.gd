@@ -255,3 +255,10 @@ func test_room_4_points_at_the_bits_then_opens() -> void:
 	assert_eq(tut.step, CardTutorial.TO_ROOM5)
 	await wait_physics_frames(1)
 	assert_false(game.room_view.door_shut("e"), "then the door opens")
+
+
+## Owner 2026-12-13: the controls card lists the chart's key.
+func test_the_controls_card_lists_the_links_chart() -> void:
+	var labels: Array = ControlsCard.rows().map(func(r: Array) -> String: return String(r[0]))
+	assert_true("LINKS CHART" in labels)
+	assert_false("FULLSCREEN" in labels, "fullscreen and sound live in SETTINGS now")
