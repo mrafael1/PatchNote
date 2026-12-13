@@ -350,10 +350,14 @@ func test_room_3_tells_the_passives_bar_and_secret_combos_before_the_door() -> v
 	game.tutorial.chart_closed()
 	assert_eq(game.tutorial.focus(), "secret")
 	game.tutorial.next()
+	assert_eq(game.tutorial.focus(), "codex", "M126.2: then the CODEX")
+	game.open_links()
+	assert_not_null(game.links_chart.codex, "the chart opens on CODEX")
+	game.close_links()
 	assert_eq(game.tutorial.focus(), "bar", "then where the chart lives")
 	assert_true(game.room_view.door_shut("e"), "still shut: no NEXT on the last beat yet")
 	_flush_lines()
-	for line: String in [CardTutorial.L_CHART, CardTutorial.L_SECRET, CardTutorial.L_ANYTIME]:
+	for line: String in [CardTutorial.L_CHART, CardTutorial.L_SECRET, CardTutorial.L_CODEX, CardTutorial.L_ANYTIME]:
 		assert_true(line in game.tutorial.said, line)
 	assert_true(game.card.has_combo(CardCombos.YEET), "the secret combo told is on the card")
 	assert_eq(game.tutorial.step, CardTutorial.TO_ROOM4)

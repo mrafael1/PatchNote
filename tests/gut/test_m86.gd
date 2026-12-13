@@ -107,6 +107,8 @@ func test_holding_enter_skips_and_a_death_replays_the_tutorial() -> void:
 	game.restart()   # a death's restart
 	assert_true(CardGame.next_tutorial, "a restart in the tutorial plays it again")
 	CardGame.next_tutorial = false
+	assert_false(game.tutorial.can_skip, "M126.2: a new player's first tutorial is played through")
+	game.tutorial.can_skip = true   # a replay (tutorial done) may skip: the hold below
 	var enter := InputEventKey.new()
 	enter.physical_keycode = KEY_ENTER
 	enter.keycode = KEY_ENTER

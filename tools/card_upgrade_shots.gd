@@ -44,6 +44,19 @@ func _run() -> void:
 	DisplayServer.window_set_size(size)
 	for i in 6:
 		await process_frame
+	# M126.2: the hub's gates: a new save (TUTORIAL first), then UPGRADES due, then open.
+	for st: Array in [["0_hub_new", true, true], ["0_hub_upgrades_due", false, true], ["0_hub_open", false, false]]:
+		var hub: Node2D = load("res://card/card_hub.gd").new()
+		hub.set(&"tutorial_due", st[1])
+		hub.set(&"workshop_due", st[2])
+		hub.set(&"bytes", 20)
+		hub.scale = Vector2(3, 3)
+		hub.set(&"sel", hub.call(&"first_sel"))
+		root.add_child(hub)
+		await _wait(20)
+		await _shot(st[0])
+		hub.queue_free()
+		await _wait(2)
 	var profile: GDScript = load("res://core/card_profile.gd")
 	profile.upgrades = {"kit": 1, "gun": 2, "bay": 0, "backup": 0}
 	load("res://card/card_game.gd").next_seed = 7

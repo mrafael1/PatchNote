@@ -847,6 +847,7 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 		tutorial.name = "Tutorial"
 		tutorial.game = self
 		tutorial.to_hub = tutorial_to_hub
+		tutorial.can_skip = not (CardProfile.on() and CardProfile.tutorial_due())   # M126.2: a new player's first one is played through
 		tutorial.position = Vector2(room_at + StageRoom.art_size() - Vector2i(20, 34))   # the skip hint: the floor's bottom right
 		tutorial.z_index = 45
 		tutorial.finished.connect(_on_tutorial_done)
@@ -1877,6 +1878,8 @@ func open_hub(glass := false, instant := false) -> void:
 	hub.tutorial_due = CardProfile.tutorial_due()
 	hub.combos = combo_counts()
 	hub.bytes = CardProfile.bytes   # M126
+	hub.workshop_due = not CardProfile.workshop_seen   # M126.2: the runs wait for a first visit
+	hub.sel = hub.first_sel()
 	hub.calm = SaveGame.reduce_flashing()
 	hub.z_index = 49
 	hub.chosen.connect(_on_hub)
@@ -3339,7 +3342,8 @@ func open_links() -> void:
 	links_chart.name = "LinksChart"
 	links_chart.build = BUILD   # M118: CODEX's rev line
 	if tutorial != null:
-		LinksChart.last_section = 0   # M118: the tutorial's chart beats are on LINKS
+		# M118: the tutorial's chart beats are on LINKS; M126.2: its CODEX beat opens on CODEX.
+		LinksChart.last_section = 1 if tutorial.focus() == "codex" else 0
 	links_chart.calm = SaveGame.reduce_flashing()
 	var cs := fit_full(links_chart, Vector2(KitLinks.W, KitLinks.H))
 	links_chart.frame = Rect2(-links_chart.position / cs, Vector2(art) / cs)
@@ -3499,6 +3503,7 @@ func open_workshop() -> void:
 	workshop.z_index = 54
 	workshop.closed.connect(close_workshop)
 	_ui.add_child(workshop)
+	CardProfile.mark_workshop_seen()   # M126.2: the RUN drives open
 	RunState.set_pause(BOARD_PAUSE, true)
 
 
@@ -3509,6 +3514,7 @@ func close_workshop() -> void:
 	workshop = null
 	RunState.set_pause(BOARD_PAUSE, false)
 	if is_instance_valid(hub):
+		hub.workshop_due = not CardProfile.workshop_seen
 		hub.board_closed(combo_counts(), CardProfile.bytes)
 
 

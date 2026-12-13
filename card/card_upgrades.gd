@@ -41,6 +41,9 @@ const DEFS := {
 const KIT_CHOICES: Array[int] = [2, 3, 3]
 const RARE_GUNS: Array[String] = ["laser", "launcher"]
 const BACKUP_HEARTS := 2.0
+## M126.2 (owner 2026-12-13: "5th will be unlocked from the start"): installed on every save for the
+## playtest; the rest is bought with BYTES.
+const FREE: Array[String] = [BAY]
 
 
 static func def(id: String) -> Dictionary:

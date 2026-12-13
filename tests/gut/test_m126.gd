@@ -264,3 +264,72 @@ func test_bytes_come_from_real_runs_and_first_combos() -> void:
 	assert_eq(CardProfile.bytes, before)
 	game.tutorial.free()
 	game.tutorial = null
+
+
+# --- M126.2: the playtest's first steps ----------------------------------------------------------
+
+## The hub keeps the RUN drives locked while the tutorial or a first workshop visit is due, and
+## puts the cursor on the folder that is due; both runs open after.
+func test_m126_2_tutorial_then_upgrades_then_both_runs() -> void:
+	var h := CardHub.new()
+	h.tutorial_due = true
+	h.workshop_due = true
+	add_child_autofree(h)
+	var run_i := -1
+	var quick_i := -1
+	for j in CardHub.ICONS.size():
+		match String(CardHub.ICONS[j].id):
+			CardHub.RUN:
+				run_i = j
+			CardHub.RUN_QUICK:
+				quick_i = j
+	assert_eq(String(CardHub.ICONS[h.first_sel()].id), CardHub.TUTORIAL)
+	for i in [run_i, quick_i]:
+		h.set_sel(i)
+		h.confirm()
+		assert_eq(h.mode, "desk", "locked")
+		assert_true(h.line.contains("TUTORIAL FIRST"))
+		assert_eq(h._tag(String(CardHub.ICONS[i].id))[0], "LOCKED")
+	h.tutorial_due = false
+	assert_eq(String(CardHub.ICONS[h.first_sel()].id), CardHub.UPGRADES)
+	assert_eq(h._tag(CardHub.UPGRADES)[0], "NEW")
+	h.set_sel(run_i)
+	h.confirm()
+	assert_true(h.line.contains("UPGRADES FIRST"))
+	h.workshop_due = false
+	assert_eq(h.first_sel(), CardHub.HOME)
+	for i in [run_i, quick_i]:
+		h.mode = "desk"
+		h.set_sel(i)
+		h.confirm()
+		assert_eq(h.mode, "enter", "both runs open")
+
+
+## The workshop's first visit is written; EXPANSION BAY is installed on every profile a boot reads.
+func test_m126_2_free_bay_and_the_first_visit_are_saved() -> void:
+	var f := FileAccess.open(TEST_SAVE, FileAccess.WRITE)
+	f.store_string(JSON.stringify(SaveGame.new_state()))
+	f.close()
+	CardProfile.path = TEST_SAVE
+	CardProfile.force = true
+	CardProfile.load_profile()
+	assert_false(CardProfile.free_on, "a test's scratch profile gets nothing free")
+	assert_eq(CardUpgrades.level(CardUpgrades.BAY), -1)
+	CardProfile.free_on = true   # as a real boot's profile
+	assert_eq(CardUpgrades.level(CardUpgrades.BAY), 0, "the 5th bay from the start")
+	assert_false(CardProfile.workshop_seen)
+	assert_true(CardProfile.mark_workshop_seen())
+	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TEST_SAVE))
+	assert_true(raw[CardProfile.WORKSHOP_SEEN])
+	assert_false(raw.has(CardProfile.UPGRADES), "the free bay is not written")
+	CardProfile.clear_upgrades()
+	CardProfile.load_profile()
+	assert_true(CardProfile.workshop_seen, "read back")
+
+
+## The tutorial shows the secret combo in the chart's CODEX section.
+func test_m126_2_the_tutorial_has_a_codex_beat() -> void:
+	var foci: Array[String] = []
+	for b: Array in CardTutorial.PASSIVE_BEATS:
+		foci.append(String(b[1]))
+	assert_eq(foci, ["chart", "secret", "codex", "bar"] as Array[String])

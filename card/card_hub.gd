@@ -57,6 +57,9 @@ var sel := HOME
 var mode := "desk"                        ## desk | enter | deploy | board (M118: the robot is in PATCH NOTES)
 var combos := Vector3i.ZERO               ## M118: combos found, in all, NEW (CODEX's tag)
 var bytes := 0                            ## M126: BYTES to spend (UPGRADES' tag and line)
+## M126.2 (owner 2026-12-13, the playtest): a new player goes TUTORIAL, then UPGRADES, then a RUN:
+## the drives are locked while either is due (the host sets both).
+var workshop_due := false
 var mode_t := 0.0
 var t := 0.0
 var target := -1                          ## the folder going in
@@ -209,11 +212,13 @@ func _line_of(id: String) -> String:
 	match id:
 		TUTORIAL:
 			return "TUTORIAL: START HERE. THE BASICS, SAFE." if tutorial_due else "TUTORIAL: CLEANED ONCE. A FEW BUGS CAME BACK."
-		RUN:
-			return "RUN 1-7: ALL 7 SECTORS. THE TUTORIAL GOES FIRST." if tutorial_due else "RUN 1-7: ALL 7 SECTORS INFECTED. SEND THE UNIT IN."
-		RUN_QUICK:
-			return "RUN 1-4: QUICK. 4 SECTORS, ROOT LAST. THE TUTORIAL GOES FIRST." if tutorial_due else "RUN 1-4: QUICK. 4 SECTORS, ROOT LAST."
+		RUN, RUN_QUICK:
+			if runs_locked():
+				return "%s: LOCKED. %s" % [LABELS[id], _first_due()]
+			return "RUN 1-7: ALL 7 SECTORS INFECTED. SEND THE UNIT IN." if id == RUN else "RUN 1-4: QUICK. 4 SECTORS, ROOT LAST."
 		UPGRADES:
+			if workshop_due:
+				return "UPGRADES: YOUR FIRST BYTES. OPEN THE WORKSHOP, THEN THE RUNS OPEN."
 			return "UPGRADES: THE WORKSHOP. %d BYTES TO SPEND." % bytes
 		PATCH_NOTES:
 			if combos.z > 0:
@@ -226,6 +231,24 @@ func _line_of(id: String) -> String:
 		QUIT:
 			return "SHUT DOWN: BACK TO THE DESK."
 	return ""
+
+
+## M126.2: the RUN drives wait for the tutorial, then for a first visit to the workshop.
+func runs_locked() -> bool:
+	return tutorial_due or workshop_due
+
+
+func _first_due() -> String:
+	return "THE TUTORIAL FIRST." if tutorial_due else "OPEN UPGRADES FIRST."
+
+
+## M126.2: where the cursor starts: the folder that is due, else HOME.
+func first_sel() -> int:
+	var want := TUTORIAL if tutorial_due else (UPGRADES if workshop_due else "")
+	for i in ICONS.size():
+		if String(ICONS[i].id) == want:
+			return i
+	return HOME
 
 
 func say(s: String) -> void:
@@ -266,6 +289,8 @@ func confirm() -> void:
 	match id:
 		SETTINGS, QUIT:
 			chosen.emit(id)
+		RUN, RUN_QUICK when runs_locked():
+			say(_first_due())
 		_:
 			target = sel
 			_set_mode("enter")
@@ -453,15 +478,15 @@ func _draw() -> void:
 func _tag(id: String) -> Array:
 	match id:
 		RUN:
-			return ["INFECTED", "red"]
+			return ["LOCKED", "grey"] if runs_locked() else ["INFECTED", "red"]
 		RUN_QUICK:
-			return ["QUICK", "gold"]
+			return ["LOCKED", "grey"] if runs_locked() else ["QUICK", "gold"]
 		TUTORIAL:
 			return ["NEW", "gold"] if tutorial_due else ["CLEAN", "mint"]
 		DEBUG:
 			return ["SAFE", "cyan"]
 		UPGRADES:
-			return ["%d BYTES" % bytes, "cyan"]
+			return ["NEW", "gold"] if workshop_due and not tutorial_due else ["%d BYTES" % bytes, "cyan"]
 		PATCH_NOTES:
 			return ["NEW", "gold"] if combos.z > 0 else ["%d/%d" % [combos.x, combos.y], "cyan"]
 	return ["", ""]

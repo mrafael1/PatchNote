@@ -51,6 +51,9 @@ const UPGRADES := "card_upgrades"             ## M126: the save's key
 static var bytes := 0                         ## M126: BYTES to spend in the workshop
 static var upgrades := {}                     ## M126: upgrade id -> level (0 V0.1 .. 2 OC), installed ones only
 static var bytes_earned := 0                  ## M126: BYTES earned in this process (tests, the end screen)
+const WORKSHOP_SEEN := "card_workshop_seen"   ## M126.2: the save's key
+static var workshop_seen := false             ## M126.2: the UPGRADES workshop was opened once (the runs unlock)
+static var free_on := false                   ## M126.2: CardUpgrades.FREE count as installed (a real boot's profile)
 
 
 ## True when the profile reads and writes the disk.
@@ -75,6 +78,8 @@ static func load_profile() -> void:
 	last_build = ""
 	bytes = 0
 	upgrades = {}
+	workshop_seen = false
+	free_on = on() and not force   # M126.2: a real boot only (never a test's scratch profile, never a tool)
 	if not on():
 		return
 	if not FileAccess.file_exists(path):
@@ -181,7 +186,8 @@ static func clear_discovered() -> void:
 
 ## The level of upgrade `id` (-1: not installed).
 static func upgrade_level(id: String) -> int:
-	return int(upgrades.get(id, -1))
+	var lv := int(upgrades.get(id, -1))
+	return maxi(lv, 0) if free_on and id in CardUpgrades.FREE else lv
 
 
 ## `n` BYTES earned (kept in memory, written when on). True when written.
@@ -211,6 +217,18 @@ static func clear_upgrades() -> void:
 	bytes = 0
 	upgrades = {}
 	bytes_earned = 0
+	workshop_seen = false
+	free_on = false
+
+
+## M126.2: the workshop was opened: the RUN drives unlock (written when on). True when it changed.
+static func mark_workshop_seen() -> bool:
+	if workshop_seen:
+		return false
+	workshop_seen = true
+	if on() and writable:
+		_patch_top(WORKSHOP_SEEN, true)
+	return true
 
 
 static func _read_upgrades(raw: Dictionary) -> void:
@@ -227,6 +245,7 @@ static func _read_upgrades(raw: Dictionary) -> void:
 			var lv: Variant = (u as Dictionary)[id]
 			if id is String and CardUpgrades.DEFS.has(id) and (lv is int or lv is float):
 				upgrades[id] = clampi(int(lv), 0, CardUpgrades.steps(id) - 1)
+	workshop_seen = raw.get(WORKSHOP_SEEN) == true
 
 
 # --- M118: the Patch Notes board and WHAT'S NEW ------------------------------------------------------
