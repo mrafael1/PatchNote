@@ -97,6 +97,27 @@ const BOOSTS: Array = [
 ]
 
 
+## M117.3 (owner 2026-12-13: a secret combo shows which modules made it): the modules of secret
+## combo `name` on a card holding `ids`: the first TABLE row of that name all on it (FOCUS has
+## two rows), else its first row's.
+static func members_on(name: String, ids: Array) -> Array[String]:
+	var out: Array[String] = []
+	for row: Array in TABLE:
+		if String(row[0]) != name:
+			continue
+		var all := true
+		for m in row[1]:
+			if not String(m) in ids:
+				all = false
+		if all:
+			for m in row[1]:
+				out.append(String(m))
+			return out
+	for m in members(name):
+		out.append(String(m))
+	return out
+
+
 ## M89: true for a row that needs touching bays (a run of 3+ or a boost).
 static func snaps(name: String) -> bool:
 	return boost_row(name).size() > 0 or members(name).size() > 2

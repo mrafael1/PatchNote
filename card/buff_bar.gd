@@ -62,7 +62,8 @@ func has(name: String) -> bool:
 
 ## A chip docks (a timed one restarts if it is already there). `seconds` 0: permanent. M101.2: `n`
 ## a snap's seams as its banner strip called them: a link's x2 / x3 shows when its chip lands.
-func add(kind: String, name: String, readout: String, src: String, seconds := 0.0, n := 1) -> void:
+## M117.3: `mods` a secret combo's modules (CardCombos.members_on): their icons by its name on hover.
+func add(kind: String, name: String, readout: String, src: String, seconds := 0.0, n := 1, mods: Array = []) -> void:
 	for c: Dictionary in chips:
 		if String(c["name"]) == name:
 			c["left"] = seconds
@@ -73,7 +74,8 @@ func add(kind: String, name: String, readout: String, src: String, seconds := 0.
 			return
 	if kind == "snap" and float(extras.get(name, 0.0)) > 0.0:
 		readout = CardCombos.stacked_readout(name, 1, float(extras[name]))
-	chips.append({"kind": kind, "name": name, "readout": readout, "src": src, "life": seconds, "left": seconds, "n": 1})
+	chips.append({"kind": kind, "name": name, "readout": readout, "src": src, "life": seconds, "left": seconds, "n": 1,
+		"mods": mods.duplicate() if kind == "secret" else []})
 	if kind == "snap" and n > 1:
 		_set_n(chips[chips.size() - 1], n)
 	_flash_at = Time.get_ticks_msec()
@@ -84,7 +86,7 @@ func add(kind: String, name: String, readout: String, src: String, seconds := 0.
 ## A combo banner entry is over: its secret combo and each of its snaps dock.
 func take(e: Dictionary) -> void:
 	if String(e["secret"]) != "":
-		add("secret", String(e["secret"]), "", String(e["src"]))
+		add("secret", String(e["secret"]), "", String(e["src"]), 0.0, 1, e.get("mods", []))
 	for st: Array in ComboBanner.strips(e):
 		add("snap", String(st[0]), String(st[1]), String(st[2]))
 
@@ -235,6 +237,25 @@ static func tip_lines(c: Dictionary, p_extras: Dictionary) -> Array:
 	return lines
 
 
+## M117.3: a secret combo's modules as a tag: their 16 x 16 icons on the rack's dark plate, joined
+## by a gold "+".
+static func mods_tex(mods: Array) -> Texture2D:
+	return KitArt.tex_of("buff_mods|" + ",".join(PackedStringArray(mods)), func() -> KitBuf:
+		var n := mods.size()
+		var w := 4 + n * 16 + (n - 1) * 7
+		var g := KitBuf.new(w, 20)
+		var k := KitArt.ink()
+		g.rect(0, 0, w, 20, k).rect(1, 1, w - 2, 18, KitArt.c("ink", 1)).rect(1, 1, w - 2, 1, KitArt.c("ink", 2))
+		var gold := KitArt.ramp("gold")
+		var x := 2
+		for i in n:
+			if i > 0:
+				g.rect(x - 6, 9, 5, 1, gold[3]).rect(x - 4, 7, 1, 5, gold[3])
+			g.blit(KitCard.icon(String(mods[i]), CardModules.tag_of(String(mods[i]))), x, 2)
+			x += 16 + 7
+		return g)
+
+
 ## M98.1: chip `c`'s level: the LINK BOOSTs bought for it (0: not a link, or none).
 static func level_of(c: Dictionary, p_extras: Dictionary) -> int:
 	if String(c["kind"]) != "snap":
@@ -308,5 +329,14 @@ func _draw() -> void:
 	# The rack's dark tags, under the chip (tip_lines).
 	var lines := tip_lines(chips[h], extras)
 	var at := Vector2(KitRoute.slot_at(h)) + Vector2(0, KitRoute.CHIP_H + 4)
+	# M117.3 (owner 2026-12-13: "add its icon when hovering the secret combo next to its name"): the
+	# modules that made it, right of its name's tag; the lines under it step down to clear them.
+	var mods: Array = chips[h].get("mods", [])
+	var drop := 0.0
 	for j in lines.size():
-		draw_texture(tag_tex(lines[j]), at + Vector2(0, j * (KitSlots.GAP_H + 1)))
+		var tag := tag_tex(lines[j])
+		draw_texture(tag, at + Vector2(0, j * (KitSlots.GAP_H + 1) + drop))
+		if j == 0 and mods.size() >= 2:
+			var icons := mods_tex(mods)
+			draw_texture(icons, at + Vector2(tag.get_width() + 1, -2))
+			drop = icons.get_height() - 2 - KitSlots.GAP_H

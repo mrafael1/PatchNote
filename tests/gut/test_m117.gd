@@ -94,10 +94,11 @@ func _kill_all() -> void:
 	await wait_physics_frames(1)
 
 
-## Every queued tutorial line said (the bubbles skipped).
+## Every queued tutorial line said (the bubbles skipped), every beat's NEXT pressed (M117.3).
 func _flush_lines() -> void:
-	for i in 8:
+	for i in 16:
 		game.perch.line = ""
+		game.tutorial.next()
 		game.tutorial._pump()
 
 
@@ -141,13 +142,23 @@ func _room2() -> void:
 	hook.free()
 
 
-## Room 3 done: three modules, then the swap makes RAPID LINK.
+## M117.3: room 3's chip `id` taken from the floor.
+func _take_chip(id: String) -> void:
+	var i := game.tutorial._drop_of(id)
+	assert_gt(i, -1, "%s lies in room 3" % id)
+	game.player.global_position = Vector2(game.dropped[i]["spot"])
+	await wait_physics_frames(1)
+	assert_true(game.take_drop(i), "%s taken" % id)
+	await wait_physics_frames(2)
+
+
+## Room 3 done: three modules (their edges told first), then the swap makes RAPID LINK.
 func _room3() -> void:
 	game.enter_room(CardTutorial.LINKS, "w")
 	await wait_physics_frames(2)
+	_flush_lines()
 	for id in CardTutorial.MODULES_3:
-		assert_eq(String(game.offer.get("id", "")), id, "room 3 gives %s" % id)
-		await _take_offer()
+		await _take_chip(id)
 	await wait_physics_frames(3)
 	assert_true(game.swap_units(3, 2), "Auto-fire next to Infinite ammo")
 	await wait_physics_frames(2)
@@ -253,8 +264,8 @@ func test_room_3_teaches_the_snap_and_room_4_is_a_fight() -> void:
 	await _room3()
 	assert_eq(game.card.combos(), [["RAPID LINK", 1, 2]])
 	_flush_lines()
-	assert_true(CardTutorial.L_SNAP_1 in game.tutorial.said and CardTutorial.L_SNAP_2 in game.tutorial.said)
-	assert_false(game.room_view.door_shut("e"), "the snap opens the door")
+	assert_true(CardTutorial.L_CHART in game.tutorial.said, "the link sends the player to the chart")
+	assert_false(game.room_view.door_shut("e"), "the snap, then the bar told, opens the door")
 	game.enter_room(CardTutorial.FIGHT_ROOM, "w")
 	await wait_physics_frames(4)
 	assert_eq(_foes().size(), CardTutorial.FOES.size(), "a few commons")
@@ -263,7 +274,91 @@ func test_room_3_teaches_the_snap_and_room_4_is_a_fight() -> void:
 	await _kill_all()
 	await wait_physics_frames(3)
 	assert_true(game.offer.is_empty(), "no offer in the tutorial")
-	assert_false(game.room_view.door_shut("e"), "clean: the door opens")
+	assert_eq(game.tutorial.focus(), "bits", "clean: the bits are told first (M117.4)")
+	_flush_lines()
+	await wait_physics_frames(1)
+	assert_false(game.room_view.door_shut("e"), "then the door opens")
+
+
+## M117.3: the three chips land together and cannot be taken before their edges are told.
+func test_room_3_throws_three_chips_locked_until_their_edges_are_told() -> void:
+	await _boot()
+	await _room1()
+	await _room2()
+	game.enter_room(CardTutorial.LINKS, "w")
+	await wait_physics_frames(2)
+	assert_true(game.offer.is_empty(), "no one-by-one offer")
+	assert_eq(game.drops_in(CardTutorial.LINKS).size(), CardTutorial.MODULES_3.size(), "all three on the floor at once")
+	assert_eq(game.tutorial.step, CardTutorial.EDGES)
+	assert_true(game.tutorial.chips_locked())
+	var i := game.tutorial._drop_of("crates")
+	game.player.global_position = Vector2(game.dropped[i]["spot"])
+	await wait_physics_frames(1)
+	assert_eq(game.drop_near(), -1, "locked: not in reach for E")
+	assert_eq(game.tutorial.bump("e"), true)
+	# The beats wait for NEXT: lines that time out are shown again, the chips stay locked.
+	assert_true(game.tutorial.waiting_next())
+	assert_eq(game.tutorial.focus(), "chips")
+	for k in 3:
+		game.perch.line = ""
+		game.tutorial._pump()
+		await wait_physics_frames(1)
+	assert_eq(game.tutorial.beat, 0, "no NEXT: still the first beat")
+	assert_eq(game.perch.line, CardTutorial.L_THROW, "its line stays up")
+	assert_true(game.tutorial.chips_locked())
+	game.tutorial.next()
+	assert_eq(game.tutorial.focus(), "top", "the middle chip's top bar")
+	var r: Rect2 = game.tutorial.bar_box("crates", false)
+	var c: Rect2 = game.tutorial.chip_box("crates")
+	assert_almost_eq(r.position.y, c.position.y, 0.5, "the top bar sits on the chip's top border")
+	game.tutorial.next()
+	assert_eq(game.tutorial.focus(), "bottom")
+	assert_almost_eq(game.tutorial.bar_box("crates", true).end.y, c.end.y, 2.5, "the bottom bar on its bottom border")
+	game.tutorial.next()
+	assert_eq(game.tutorial.focus(), "match")
+	assert_true(game.tutorial.chips_locked(), "locked to the last beat")
+	game.tutorial.next()
+	_flush_lines()
+	var said := game.tutorial.said
+	var at := said.find(InputSetup.expand_caps(CardTutorial.L_GRAB))
+	for line: String in [CardTutorial.L_THROW, CardTutorial.L_EDGE_TOP, CardTutorial.L_EDGE_BOTTOM, CardTutorial.L_EDGE_MATCH]:
+		assert_between(said.find(line), 0, at - 1, line + " before the grab")
+	assert_false(game.tutorial.chips_locked(), "then they unlock")
+	assert_eq(game.tutorial.step, CardTutorial.AUTO)
+	assert_gt(game.drop_near(), -1, "in reach now")
+
+
+## M117.3: a pickup that snaps on its own skips the swap; the passives bar and the secret combos
+## are told before the door opens.
+func test_room_3_tells_the_passives_bar_and_secret_combos_before_the_door() -> void:
+	await _boot()
+	await _room1()
+	await _room2()
+	game.enter_room(CardTutorial.LINKS, "w")
+	await wait_physics_frames(2)
+	_flush_lines()
+	for id: String in ["crates", "infinite_ammo", "auto_fire"]:   # crates over ammo: red meets red
+		await _take_chip(id)
+	await wait_physics_frames(3)
+	game.tutorial._slot_at -= 5000   # the snap's sound may come late: its wait is over
+	await wait_physics_frames(2)
+	assert_false(game.card.combos().is_empty(), "linked on pickup")
+	assert_eq(game.tutorial.step, CardTutorial.PASSIVES, "no swap lesson needed")
+	assert_false(CardTutorial.L_SWAP_2 in game.tutorial.said)
+	assert_true(game.room_view.door_shut("e"), "shut while the bar is told")
+	assert_eq(game.tutorial.focus(), "chart", "first: the chart")
+	game.tutorial.chart_closed()
+	assert_eq(game.tutorial.focus(), "secret")
+	game.tutorial.next()
+	assert_eq(game.tutorial.focus(), "bar", "then where the chart lives")
+	assert_true(game.room_view.door_shut("e"), "still shut: no NEXT on the last beat yet")
+	_flush_lines()
+	for line: String in [CardTutorial.L_CHART, CardTutorial.L_SECRET, CardTutorial.L_ANYTIME]:
+		assert_true(line in game.tutorial.said, line)
+	assert_true(game.card.has_combo(CardCombos.YEET), "the secret combo told is on the card")
+	assert_eq(game.tutorial.step, CardTutorial.TO_ROOM4)
+	await wait_physics_frames(1)
+	assert_false(game.room_view.door_shut("e"), "then the door opens")
 
 
 func test_normal_does_not_crowd_the_tutorial_fight() -> void:
@@ -434,12 +529,40 @@ func test_sysops_line_shows_on_the_room_too() -> void:
 
 # --- M117.2: the post, the hints, the chart, the gold SYSOP -----------------------------------------
 
+## M117.3: a zip that ends over the gap (a side wall hooked) puts the player back on solid floor,
+## and the bridge holds the body's bottom too.
+func test_room_2_no_floating_over_the_gap_after_a_zip_or_off_the_bridge() -> void:
+	await _boot()
+	await _room1()
+	await _room2()
+	assert_true(game.tutorial.gap_crossed)
+	var span := CardTutorial.gap_span()
+	var b := CardTutorial.bridge_span()
+	var east := Vector2(span.y + 60.0, b.x - 3.0 * Tuning.TILE)
+	await _put(east)
+	await wait_physics_frames(2)
+	# A zip to the north wall ends over the gap.
+	var hook := GrappleHook.new()
+	hook.phase = "zip"
+	game.card.module("grapple").set(&"hook", hook)
+	await _put(Vector2((span.x + span.y) / 2.0, b.x - 2.0 * Tuning.TILE))
+	game.card.module("grapple").set(&"hook", null)
+	hook.free()
+	await wait_physics_frames(2)
+	assert_false(game.tutorial.over_void(game.player.global_position), "put back on solid floor")
+	assert_almost_eq(game.player.global_position.x, east.x, 1.0, "where it last stood")
+	# The bridge's bottom edge: the body's middle on it, its bottom off it.
+	var mid_x := (span.x + span.y) / 2.0
+	assert_false(game.tutorial.over_void(Vector2(mid_x, (b.x + b.y) / 2.0)), "on the bridge")
+	assert_true(game.tutorial.over_void(Vector2(mid_x, b.y - 2.0)), "half off its bottom is over the void")
+
+
 func test_room_2_has_a_post_past_the_gap_for_the_hook() -> void:
 	var s := CardTutorial.stage()
 	var post: Array = s.rooms[CardTutorial.MODULE].blocks[0]
 	assert_eq(post[0], CardTutorial.post_col())
 	assert_gt(post[0] * Tuning.TILE, CardTutorial.gap_span().y, "past the gap")
-	assert_lt(post[0] * Tuning.TILE - CardTutorial.gap_span().y, Tuning.card_hook_wall_stop + Tuning.TILE * 1.2, "near enough that the zip lands past it")
+	assert_gt(post[0] * Tuning.TILE - Tuning.card_hook_wall_stop - CardTutorial.BODY_HALF, CardTutorial.gap_span().y + 4.0, "far enough that the zip's stop leaves the whole body past the gap")
 	assert_lt(CardTutorial.post_center().x - CardTutorial.gap_span().x, Tuning.card_hook_range, "in the hook's reach from the gap's edge")
 
 
@@ -461,14 +584,6 @@ func test_a_hint_points_after_a_pause_and_sysop_sits_by_the_line() -> void:
 	assert_almost_eq((h["aim"][1] as Vector2).x, (CardTutorial.post_center() / CardGame.WORLD_PX).round().x, 0.5)
 
 
-func test_the_link_chart_names_every_colour() -> void:
-	var b := CardTutorial.chart_art()
-	assert_eq(b.h, 46 + CardCombos.LINKS.size() * 11)
-	for i in CardCombos.LINKS.size():
-		var row: Array = CardCombos.LINKS[i]
-		assert_eq(b.at(11, 44 + i * 11 + 4), KitArt.c(String(row[5]), 3), "%s's swatch" % row[0])
-
-
 func test_sysop_glows_gold_while_a_reroll_is_ready() -> void:
 	var body := KitSysop.body("happy", "", 1, 0, true, 0)
 	var rim := Perch.gold_rim(body)
@@ -479,3 +594,68 @@ func test_sysop_glows_gold_while_a_reroll_is_ready() -> void:
 		if rim.at(x, rim.h / 2) == gold[4] or rim.at(x, rim.h / 2) == gold[2]:
 			found = true
 	assert_true(found, "a gold rim")
+
+
+# --- M117.3: a secret combo shows its modules; a gold SYSOP --------------------------------------
+
+func test_a_secret_combo_names_the_modules_on_the_card() -> void:
+	assert_eq(CardCombos.members_on(CardCombos.FOCUS, ["katana", "slow_motion"]), ["katana", "slow_motion"] as Array[String], "FOCUS's second row")
+	assert_eq(CardCombos.members_on(CardCombos.FOCUS, ["katana", "anticipation"]), ["katana", "anticipation"] as Array[String])
+	assert_eq(CardCombos.members_on(CardCombos.YEET, ["grapple", "crates", "timer"]), ["grapple", "crates"] as Array[String])
+
+
+func test_the_secret_plate_shows_its_modules_icons_under_the_name() -> void:
+	var plain := KitReadout.combo_size(CardCombos.YEET)
+	var with := KitReadout.combo_size(CardCombos.YEET, 2)
+	assert_eq(with.y, plain.y + KitReadout.ICON_ROW, "a row for the icons")
+	var icons: Array = [KitCard.icon("grapple", CardModules.tag_of("grapple")), KitCard.icon("crates", CardModules.tag_of("crates"))]
+	var g := KitReadout.combo_plate(CardCombos.YEET, CardCombos.source(CardCombos.YEET), icons)
+	assert_eq(g.h, with.y)
+	var found := 0
+	var x := (g.w - KitReadout.icons_width(2)) / 2
+	for i in 2:
+		var ic: KitBuf = icons[i]
+		for yy in 16:
+			for xx in 16:
+				if ic.at(xx, yy).a > 0.0 and g.at(x + xx, 30 + yy) == ic.at(xx, yy):
+					found += 1
+					break
+		x += 16 + KitReadout.ICON_GAP
+	assert_gt(found, 20, "both icons drawn in the row")
+
+
+func test_hovering_a_secret_combo_shows_its_modules_by_its_name() -> void:
+	var bar := BuffBar.new()
+	add_child_autofree(bar)
+	bar.add("secret", CardCombos.YEET, "", "", 0.0, 1, ["grapple", "crates"])
+	bar.add("snap", "RAPID LINK", "+15% FIRE RATE", "auto_fire")
+	assert_eq(bar.chips[0]["mods"], ["grapple", "crates"])
+	assert_eq(bar.chips[1]["mods"], [], "a link keeps none")
+	assert_eq(bar.size(), KitRoute.bar_size(BuffBar.MIN_SLOTS), "the chips stay one slot each")
+	var tex := BuffBar.mods_tex(["grapple", "crates"])
+	assert_eq(tex.get_width(), 4 + 2 * 16 + 7)
+	var img := tex.get_image()
+	var icon := KitCard.icon("grapple", CardModules.tag_of("grapple"))
+	var same := 0
+	for y in 16:
+		for x in 16:
+			if icon.at(x, y).a > 0.0 and img.get_pixel(2 + x, 2 + y).is_equal_approx(icon.at(x, y)):
+				same += 1
+	assert_gt(same, 20, "Grapple's icon drawn whole")
+
+
+func test_sysop_is_gold_while_a_reroll_is_ready() -> void:
+	var body := KitSysop.body("happy", "", 1, 0, true, 0)
+	var gold := Perch.golden(body)
+	var g3: Color = KitArt.ramp("gold")[3]
+	var b3 := KitSysop.beige(3)
+	var beige_n := 0
+	var gold_n := 0
+	for y in body.h:
+		for x in body.w:
+			if body.at(x, y).to_html(false) == b3.to_html(false):
+				beige_n += 1
+				if gold.at(x, y).to_html(false) == g3.to_html(false):
+					gold_n += 1
+	assert_gt(beige_n, 50)
+	assert_eq(gold_n, beige_n, "every beige pixel of the case is gold")

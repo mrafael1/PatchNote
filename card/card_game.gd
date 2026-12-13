@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M117.2"
+const BUILD := "M117.4"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -117,6 +117,7 @@ const CONTROLS_PAUSE := &"card_controls"   ## M87: the game waits under the cont
 const FEEDBACK_PAUSE := &"card_feedback"   ## M87: the end waits under the feedback panel
 const MENU_PAUSE := &"menu"                ## M114: the run waits under the pause menu
 const SETTINGS_PAUSE := &"card_settings"   ## M114: the game waits under the SETTINGS board
+const LINKS_PAUSE := &"card_links"         ## M117.4: the run waits under the LINKS chart
 
 var stage: Stage
 var current := 0
@@ -254,6 +255,7 @@ var hub: CardHub                       ## M123: SYSOP's desktop while it is up (
 var tutorial: CardTutorial             ## M86: the tutorial while this run is it (null: a real run)
 var dummy: TargetDummy                 ## M84: the armory's target dummy while it is open (null: none)
 var controls: ControlsCard             ## M87: the controls card while it is up (null: none)
+var links_chart: LinksChart            ## M117.4: the LINKS chart while it is up (null: none)
 var feedback: FeedbackPanel            ## M87: the end-of-run feedback panel while it is up (null: none)
 var menu: CardTitle                    ## M114: the pause menu while it is up (null: none)
 var settings: SettingsBoard            ## M114: the SETTINGS board while it is up (null: none)
@@ -1327,7 +1329,7 @@ func _process(delta: float) -> void:
 
 ## M93: the pointer is on the left HUD (the tower: the weapon bay and the module rack), art px.
 func pointer_over_hud() -> bool:
-	return _mouse_ui != Vector2.INF and Rect2(0, 0, TOWER_W, art.y).has_point(_mouse_ui)
+	return _mouse_ui != Vector2.INF and (Rect2(0, 0, TOWER_W, art.y).has_point(_mouse_ui) or bar_hit(_mouse_ui))   # M117.4: the bar opens the chart
 
 
 ## M93: a chip is in the hand (a rack chip being moved, or the offered chip being dropped).
@@ -1422,6 +1424,14 @@ func _tick_hurt_stop() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# M117.4: the LINKS chart takes everything while it is up (Esc closes it, not the pause menu).
+	if is_instance_valid(links_chart):
+		var lat := Vector2.INF
+		if event is InputEventMouse:
+			lat = (((event as InputEventMouse).position - _ui.position) / k - links_chart.position) / links_chart.scale.x
+		if links_chart.handle(event, lat):
+			get_viewport().set_input_as_handled()
+		return
 	# M87: the feedback panel types (M, - and = are letters there) and the controls card waits for a key.
 	for overlay: Variant in [feedback, controls, settings]:
 		if is_instance_valid(overlay):
@@ -1485,6 +1495,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if panels.mode != &"":
 		_panel_input(event)
+		return
+	# M117.4: Tab, or a click on the passives bar, opens the LINKS chart.
+	if links_wanted(event):
+		open_links()
+		get_viewport().set_input_as_handled()
 		return
 	# M78a: the drag-swap sees the mouse first (a press on a bay also starts the armory's and the
 	# Shop's chip drag; a drop on another bay is the swap's, anywhere else theirs).
@@ -2486,7 +2501,7 @@ func perch_rect() -> Rect2:
 
 ## M116.1: the first time a recompile is ready with a module on the card, SYSOP says what its
 ## antenna's sign means (once a save: CardProfile's `recompile_taught`).
-const RECOMPILE_TEACH := "I GLOW GOLD WHEN A REROLL IS READY: DROP A MODULE ON ME, I RECOMPILE IT INTO 3."   # M117.2
+const RECOMPILE_TEACH := "I TURN GOLD WHEN A REROLL IS READY: DROP A MODULE ON ME, I RECOMPILE IT INTO 3."   # M117.2; M117.3 "TURN"
 
 
 func _teach_recompile() -> void:
@@ -3146,6 +3161,63 @@ func close_controls() -> void:
 		controls.queue_free()
 	controls = null
 	RunState.set_pause(CONTROLS_PAUSE, false)
+
+
+# --- M117.4: the LINKS chart ---------------------------------------------------------------------
+
+## True when the passives bar shows at `ui` (the art frame's px).
+func bar_hit(ui: Vector2) -> bool:
+	return buff_bar != null and buff_bar.visible and Rect2(buff_bar.position, Vector2(buff_bar.size())).has_point(ui)
+
+
+## The chart may open now: in a run or the tutorial, nothing else over the room, nothing paused.
+func links_ok() -> bool:
+	return ended == &"" and card != null and not is_instance_valid(links_chart) and not terminal.is_open \
+			and panels.mode == &"" and not get_tree().paused and buff_bar != null and buff_bar.visible
+
+
+## `event` asks for the chart: Tab (`patch_history`), or a left press on the passives bar.
+func links_wanted(event: InputEvent) -> bool:
+	if not links_ok():
+		return false
+	if event is InputEventKey and event.is_action_pressed(&"patch_history") and not (event as InputEventKey).echo:
+		return true
+	var click := event as InputEventMouseButton
+	return click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT \
+			and bar_hit((click.position - _ui.position) / k)
+
+
+## The chart over the paused run, on the page last seen. It keeps whole screen px where it can:
+## 640 x 360 at the biggest whole scale the frame holds (cs = s / k art px per chart px), centred;
+## when that would leave it under LINKS_FILL of the frame (a 1068 x 600 window: 1x), it fills the
+## frame instead, at an uneven scale.
+const LINKS_FILL := 0.75
+func open_links() -> void:
+	if is_instance_valid(links_chart):
+		return
+	links_chart = LinksChart.new()
+	links_chart.name = "LinksChart"
+	var full := Vector2(KitLinks.W, KitLinks.H)
+	var fit := minf(art.x * k / full.x, art.y * k / full.y)
+	var s := floorf(fit)
+	var cs := s / k if s >= 1.0 and s / fit >= LINKS_FILL else fit / k
+	links_chart.scale = Vector2(cs, cs)
+	links_chart.position = (((Vector2(art) - full * cs) * k / 2.0).floor() / k)
+	links_chart.frame = Rect2(-links_chart.position / cs, Vector2(art) / cs)
+	links_chart.bar = Rect2((buff_bar.position - links_chart.position) / cs, Vector2(buff_bar.size()) / cs)
+	links_chart.z_index = 54
+	links_chart.closed.connect(close_links)
+	_ui.add_child(links_chart)
+	RunState.set_pause(LINKS_PAUSE, true)
+
+
+func close_links() -> void:
+	if is_instance_valid(links_chart):
+		links_chart.queue_free()
+	links_chart = null
+	RunState.set_pause(LINKS_PAUSE, false)
+	if tutorial != null:
+		tutorial.chart_closed()
 
 
 ## The end screen's lines: the run's summary (M71c: rooms, kills, bits, modules, time).
@@ -5528,7 +5600,7 @@ func link_counts() -> Dictionary:
 func _on_banner_docked(e: Dictionary) -> void:
 	var on := combos_on()
 	if String(e["secret"]) != "" and on.has(String(e["secret"])):
-		buff_bar.add("secret", String(e["secret"]), "", String(e["src"]))
+		buff_bar.add("secret", String(e["secret"]), "", String(e["src"]), 0.0, 1, e.get("mods", []))
 	for st: Array in ComboBanner.strips(e):
 		if on.has(String(st[0])):
 			buff_bar.add("snap", String(st[0]), String(st[1]), String(st[2]), 0.0, int(st[4]))
@@ -5600,7 +5672,7 @@ func call_out_secrets() -> Array[String]:
 		if combos_shown.has(n) or CardCombos.members(n).size() != 2:
 			continue
 		combos_shown[n] = true
-		combo_banner.secret(n)
+		combo_banner.secret(n, CardCombos.members_on(n, card.ids()))   # M117.3: its modules' icons
 		said.append(n)
 	return said
 
@@ -5634,7 +5706,7 @@ func _on_snapped(g: int) -> void:
 				show.append(n)
 	for n in show:
 		if CardCombos.boost_row(n).is_empty():
-			combo_banner.secret(n)
+			combo_banner.secret(n, CardCombos.members_on(n, card.ids()))
 	# M98.2: a link is called out with its seams' count and total ("RAPID LINK x2", "+30% FIRE
 	# RATE"): when it forms, and again each time a new seam of its colour raises it.
 	var counts := link_counts()

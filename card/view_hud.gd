@@ -133,6 +133,12 @@ func bits_at() -> Vector2i:
 	return status_at + (_layout()["bits"] as Rect2i).position
 
 
+## M117.4: the bits' whole box (art px from the HUD's top-left; the tutorial points at it).
+func bits_box() -> Rect2i:
+	var r: Rect2i = _layout()["bits"]
+	return Rect2i(status_at + r.position, r.size)
+
+
 func key_at() -> Vector2i:
 	return status_at + (_layout()["keys"] as Rect2i).position
 

@@ -1,5 +1,12 @@
 # Next playtest: M117, the tutorial (PLAN 2.37)
 
+- **The LINKS chart:** click the passives bar (beside your hearts) or press Tab: the game pauses on a four-page picture card (1 EDGES, 2 COLOURS, 3 STACKING, 4 LEVELS). Keys 1-4 or the tabs pick a page, Q / E flip, Tab or Esc closes. It reopens on the page you last read. In the tutorial, your first link sends you straight to it (no more lines about links), then one line on the secret combo. Room 2's hook post is a tile farther, so the zip never drops you on the void. After room 4's fight, SYSOP points at your bits and says they are your money. Chips lying on the floor (and offered) glow in their two edge colours.
+- **Room 3: the three modules land together** and can't be picked up until SYSOP has explained the colour bars on their top and bottom. Each line waits for you (Enter or click: NEXT) and an arrow points at the bar it talks about.
+- **After your first link, SYSOP explains the passives bar** beside your hearts (X2 = two links of one colour, a gold corner = its LV from the armory) **and secret combos** (green rim: two modules anywhere on the card, like Grapple + Crates = YEET), one NEXT at a time. The door opens after that.
+- **Secret combos show which modules made them:** their two icons under the name on the SECRET COMBO plate, and next to its name when you point at its chip on the passives bar.
+- **SYSOP turns gold** (its whole case, not only a glow around it) when a reroll is ready.
+- **Room 2 fixes:** grappling a side wall over the gap no longer leaves you floating above the void (you're put back on solid floor), and the bridge's edge now matches what you see.
+
 - **Six rooms, each lit by what you learn.** Each room starts dark; doing what SYSOP asks powers it, and a lit door is open.
 - **1 POWER ON.** Walking powers the room, then a red FIREWALL across it: walking into it bounces you back, a dash goes through.
 - **2 FIRST MODULE.** Take GRAPPLE, then cross a gap in the floor by grappling to the far wall. A bridge lights up behind you.

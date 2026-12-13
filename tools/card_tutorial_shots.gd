@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --path . -s tools/card_tutorial_shots.gd -- [out_dir] [--only=name,name]
 ##
 ## Never opens the save (the run scene does not; the tutorial's end is never reached). Room 1 dark,
-## at the firewall, lit; room 2's gap with the Grapple offer, then its bridge; room 3's card; room
+## at the firewall, lit; room 2's gap with the Grapple offer, then its bridge; room 3's chips thrown, their edges told, the card, the passives bar; room
 ## 4's fight; room 5's core, then SYSOP's antenna; room 6's INSTALLER.EXE idle, filling, stuck at
 ## 99% in phase 2, and its way out. A hard timer quits the tool whatever happens.
 
@@ -99,13 +99,24 @@ func _run() -> void:
 	hook.free()
 	await _wait(90)
 	await _shot("05_module_bridge")
-	# Room 3: the three modules, the snap.
+	# Room 3: the three modules thrown together and locked while their edges are told (M117.3),
+	# then taken, the snap, the passives bar.
 	_game.enter_room(2, "w")
-	await _wait(10)
+	await _wait(50)
+	await _shot("05b_links_thrown")
+	# M117.3: the beats wait for NEXT (tut.next()): the top bar, the bottom bar, the match.
+	for shot: String in ["05c_links_top", "05d_links_bottom", "05e_links_match"]:
+		tut.call(&"next")
+		await _wait(12)
+		await _shot(shot)
+	tut.call(&"next")
 	for i in 3:
-		_game.player.global_position = _game.offer_spot
+		_flush()
+	for id: String in ["infinite_ammo", "crates", "auto_fire"]:
+		var at: int = tut.call(&"_drop_of", id)
+		_game.player.global_position = Vector2(_game.dropped[at]["spot"])
 		await _wait(2)
-		_game.take_offer()
+		_game.take_drop(at)
 		await _wait(20)
 	await _wait(130)
 	await _shot("06_links_swap")
@@ -115,7 +126,19 @@ func _run() -> void:
 	await _wait(40)
 	tut.set(&"_slot_at", -100000)
 	await _wait(60)
-	await _shot("07_links_snap")
+	await _shot("07_links_snap")   # M117.3/4: the link's first beat sends the player to the chart
+	tut.call(&"chart_closed")
+	await _wait(10)
+	await _shot("07b_links_secret")
+	# M117.3: the pointer on the secret combo's chip: its modules' icons by its name.
+	var bar: Node2D = _game.get(&"buff_bar")
+	for i in 30:
+		_game.set(&"_mouse_ui", bar.position + Vector2(9, 6))
+		await _wait(1)
+	await _shot("07c_secret_hover")
+	_game.set(&"_mouse_ui", Vector2(-100, -100))   # the pointer leaves the bar
+	for i in 3:
+		tut.call(&"next")
 	# Room 4: the fight.
 	_game.enter_room(3, "w")
 	await _wait(70)
@@ -125,6 +148,12 @@ func _run() -> void:
 		if h != null:
 			h.call(&"kill", load("res://core/damage_info.gd").make(9999.0, &"projectile", &"player", (e as Node2D).global_position, &""))
 	await _wait(60)
+	await _shot("08b_fight_bits")   # M117.4: the bits pointed at
+	tut.call(&"next")
+	await _wait(10)
+	await _shot("08c_fight_money")
+	tut.call(&"next")
+	await _wait(10)
 	# Room 5: the core, then the antenna.
 	_game.enter_room(4, "w")
 	await _wait(60)

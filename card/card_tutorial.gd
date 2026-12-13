@@ -9,8 +9,10 @@ extends Node2D
 ##                   lets a dash through (its invulnerability) and bounces a walk back.
 ##   2 FIRST MODULE  GRAPPLE through the usual offer (E takes it); a GAP across the floor is
 ##                   crossed by grappling to the far wall. A bridge lights up behind the player.
-##   3 LINKS         three more modules (MODULES_3: Infinite ammo, Crates, Auto-fire), so no
-##                   touching pair snaps; the swap is shown, the first snap is told (M89.4).
+##   3 LINKS         three more modules (MODULES_3: Infinite ammo, Crates, Auto-fire) thrown on
+##                   the floor together, locked until SYSOP has told their top and bottom colours
+##                   (M117.3); the first snap is told (or the swap shown), then the passives bar
+##                   (LV, X2) and the secret combos, then the door.
 ##   4 FIRST FIGHT   three stage-1 commons with the four modules.
 ##   5 WORKSHOP      no fight: a free core (a module goes up to V1.0), then SYSOP's antenna: drop
 ##                   a module on SYSOP, it is recompiled into 3; taking one opens the door.
@@ -25,8 +27,10 @@ extends Node2D
 signal finished(skipped: bool)
 
 ## Steps, in order.
-enum { WALK, DASH, TO_ROOM2, GRAPPLE, GAP, TO_ROOM3, AUTO, SWAP, SNAP, TO_ROOM4, FIGHT, TO_ROOM5,
-	CORE, RECOMPILE, TAKE, TO_ROOM6, BOSS, OUT, DONE }
+## M117.3: EDGES (room 3's chips lie locked while their edges are told), PASSIVES (the bar and the
+## secret combos are told; the door opens on the last line).
+enum { WALK, DASH, TO_ROOM2, GRAPPLE, GAP, TO_ROOM3, EDGES, AUTO, SWAP, SNAP, PASSIVES, TO_ROOM4, FIGHT,
+	BITS, TO_ROOM5, CORE, RECOMPILE, TAKE, TO_ROOM6, BOSS, OUT, DONE }
 
 ## The rooms (StageRoom.index).
 const POWER := 0
@@ -41,6 +45,8 @@ const MODULE_1 := "grapple"
 const MODULE_2 := "auto_fire"           ## the last of room 3's three (the one SYSOP tells to move)
 ## M89.4: room 3's modules, in the order given (each fills the first free bay).
 const MODULES_3: Array[String] = ["infinite_ammo", "crates", "auto_fire"]
+const THROW_STEP := 130.0                ## M117.3: world px between room 3's thrown chips
+const LOCKED := 1 << 60                  ## M117.3: a thrown chip's lock (msec) until its edges are told
 const WALK_TILES := 4.0                  ## tiles walked before the dash is taught
 const HOLD_SKIP := 1.0                   ## real seconds Enter is held to skip
 const SNAP_WAIT := 1.5                   ## real seconds after the slot: the lines come even if no snap was heard
@@ -50,13 +56,17 @@ const BEAM_AT := 0.68                    ## the firewall: this share across room
 const BEAM_HALF := 9.0                   ## world px either side of its line a body counts as in it
 const GAP_HALF := 1.5                    ## room 2's gap: tiles either side of the floor's middle
 const BRIDGE_HALF := 1.0                 ## the bridge's half height, tiles, on the door row
+## M117.3 (owner: "at the bottom of the bridge it appears as if player was floating above void"):
+## the player's body reaches this far under its middle (world px; its box is 34 x 34): on the
+## bridge means its bottom on the bridge too. Its top may stand this far over the bridge's top.
+const BODY_HALF := 17.0
+const BRIDGE_TOP_SLACK := 4.0
 const POWER_RATE := 1.4                  ## the room's light eases to its lesson this fast (1/s)
 const LIT_FLOOR := 0.25                  ## a lesson room's power before its lesson
 const BUMP_MS := 2500                    ## a barrier's line again no sooner than this
 ## M117.1 (owner 2026-12-13: "mascot text could be on the screen ... somewhere you see it directly"):
 ## SYSOP's line is also shown on the room, top middle, at twice the pixel size on a dark plate.
 const BANNER_SCALE := 2.0
-const CHART_TOP := 100                   ## art px: the link chart, right side, under the banner
 const HINT_IDLE := 1.5                   ## M117.2: s without a move or a click before the hint shows
 const FACE_GAP := 4                      ## art px between SYSOP and the banner's plate
 const BANNER_W := 200                    ## art px a banner line may take (before the scale)
@@ -75,17 +85,42 @@ const L_GRAPPLE := "A MODULE! WALK TO IT, PRESS {key:interact}."
 const L_GRAPPLE_IN := "GRAPPLE TOOK THE DASH KEY. CROSS THE GAP."
 const L_GAP := L_GAP_POST
 const L_GAP_FIRST := "A GAP. TAKE THE MODULE FIRST."
-const L_AUTO := "THREE MODULES. GRAB THEM ALL."
+## M117.3 (owner 2026-12-13: "throw the 3 modules together", "explain resting module top & bottom
+## color, prevent user from taking one before explanation"): the chips lie locked until L_GRAB.
+## M117.3 (owner, after the first pass: "going too fast", "too much explanation & little visual"):
+## each line is a beat that waits for NEXT (Enter or a click), the bar it names pointed at on a chip.
+const L_THROW := "THREE MODULES. LOOK FIRST."
+const L_EDGE_TOP := "THIS BAR: THE COLOUR OF ITS TOP EDGE."
+const L_EDGE_BOTTOM := "THIS ONE: ITS BOTTOM EDGE."
+const L_EDGE_MATCH := "BOTTOM ON TOP, SAME COLOUR: A LINK."
+const L_GRAB := "NOW GRAB ALL THREE: {key:interact}."
+const L_AUTO := L_THROW
+const NEXT_HINT := "ENTER / CLICK: NEXT"
+const BEAT_MIN := 0.35                   ## s a beat shows before NEXT takes (no double step)
+## [line, focus]: what each beat points at ("chips" all three, "top" / "bottom" the middle chip's
+## bar, "match" Infinite ammo's bottom and Auto-fire's top, "bar" the passives bar, "secret" its
+## first secret chip, "" nothing).
+const EDGE_BEATS := [[L_THROW, "chips"], [L_EDGE_TOP, "top"], [L_EDGE_BOTTOM, "bottom"], [L_EDGE_MATCH, "match"]]
 const L_MORE := "NEXT ONE. {key:interact} AGAIN."
 ## M117.2 (owner: "modules have edges ... matching colour creates a passive link", with a chart).
-const L_SWAP_1 := "MODULES HAVE EDGES. WHEN TWO EDGES MATCH IN COLOUR, THEY LINK."
+const L_SWAP_1 := "NO EDGES MATCH YET. MOVE ONE."
 const L_SWAP_2 := "DRAG AUTO-FIRE UNDER INFINITE AMMO: CYAN MEETS CYAN."
-const L_SNAP_1 := "LINKED! A LINK IS A PASSIVE BOOST: ITS COLOUR IS ITS POWER."
-const L_SNAP_2 := "CYAN IS FIRE RATE, RED IS DAMAGE... SEE THE CHART."
+## M117.4 (mockup v37f) then owner 2026-12-13 ("instead of explaining links after creating it, showing
+## the chart could be better"): the first link sends the player straight to the LINKS chart
+## (LinksChart): the bar, Tab, Enter or a click open it, and closing it ends the beat. Then the secret
+## combo on the bar, then where the chart lives; the door opens on the last NEXT.
+const L_CHART := "LINKED! SEE HOW LINKS WORK: CLICK THE BAR OR TAB."
+const L_SECRET := "GREEN RIM: A SECRET COMBO. GRAPPLE + CRATES = YEET."
+const L_ANYTIME := "THE CHART IS ALWAYS THERE: TAB OR CLICK THE BAR."
+const PASSIVE_BEATS := [[L_CHART, "chart"], [L_SECRET, "secret"], [L_ANYTIME, "bar"]]
 const L_GAP_POST := "HOOK THAT POST: AIM AT IT, {key:dash}."
-const L_REROLL := "SEE ME GLOW GOLD? A REROLL IS READY: DROP A MODULE ON ME."
+const L_REROLL := "SEE ME TURN GOLD? A REROLL IS READY: DROP A MODULE ON ME."
 const L_FIGHT := "BUGS. LET THE MODULES WORK."
-const L_CLEAN := "CLEAN. EVERY KILL POWERS SOMETHING."
+## M117.4 (owner 2026-12-13: "room 4, show where bits are going in status bar and quick explain
+## that it's a currency"): after the fight, two beats point at the status bar's bits.
+const L_BITS_1 := "CLEAN! BUGS DROP BITS. GRAB THEM: THEY COUNT UP HERE."
+const L_BITS_2 := "BITS ARE YOUR MONEY: SPEND THEM AT THE ARMORY."
+const BITS_BEATS := [[L_BITS_1, "bits"], [L_BITS_2, "bits"]]
 const L_CORE := "A FREE CORE. WALK ONTO IT."
 const L_CORE_IN := "V0.1 TO V1.0. STRONGER, SAME JOB."
 const L_RECOMPILE := L_REROLL
@@ -119,6 +154,10 @@ var _idle_at := Vector2.INF
 var _banner_t := 0.0
 var _queue: Array[String] = []
 var _last := Vector2.INF
+var beat := -1                           ## M117.3: the beat shown (an index of beats()), -1 none
+var _beat_t := 0.0
+var _beat_said := -1
+var _safe := Vector2.INF                 ## M117.3: room 2's last spot not over the void (put back there)
 var _hold := 0.0
 var _snap_heard := false
 var _slot_at := -1
@@ -220,6 +259,106 @@ func _pump() -> void:
 	var line: String = _queue.pop_front()
 	said.append(line)
 	game.perch.say(line, KitArt.BLOB_HAPPY)
+	# M117.3: room 3's chips unlock once their edges are told.
+	if line == InputSetup.expand_caps(L_GRAB) and step == EDGES:
+		_unlock()
+
+
+# --- M117.3: beats, lines that wait for NEXT --------------------------------------------------------
+
+## The beats of the step now ([] none).
+func beats() -> Array:
+	if step == EDGES:
+		return EDGE_BEATS
+	if step == PASSIVES:
+		return PASSIVE_BEATS
+	if step == BITS:
+		return BITS_BEATS
+	return []
+
+
+## True while a beat waits for NEXT.
+func waiting_next() -> bool:
+	return beat >= 0 and beat < beats().size() and game != null and game.current == (FIGHT_ROOM if step == BITS else LINKS)
+
+
+func focus() -> String:
+	return String(beats()[beat][1]) if waiting_next() else ""
+
+
+## Starts the step's beats (again from where they were after a room change).
+func _start_beats() -> void:
+	_queue.clear()
+	if beat < 0:
+		beat = 0
+	_beat_said = -1
+	_show_beat()
+
+
+func _show_beat() -> void:
+	if not waiting_next():
+		return
+	var line := InputSetup.expand_caps(String(beats()[beat][0]))
+	if _beat_said != beat:
+		_beat_said = beat
+		said.append(line)
+		_beat_t = 0.0
+	game.perch.line = ""
+	game.perch.say(line, KitArt.BLOB_HAPPY)
+
+
+## NEXT (Enter, a click; tests call it): the next beat, or the step's end.
+func next() -> void:
+	if not waiting_next():
+		return
+	beat += 1
+	if beat < beats().size():
+		_show_beat()
+		return
+	beat = -1
+	if step == EDGES:
+		_say_now(L_GRAB)   # unlocks the chips (_pump)
+	elif step == PASSIVES:
+		step = TO_ROOM4
+		game.perch.line = ""
+		_open()
+		say(L_DOOR)
+	elif step == BITS:
+		step = TO_ROOM5
+		game.perch.line = ""
+		_open()
+		say(L_DOOR)
+
+
+## M117.4: the LINKS chart was opened and closed: the chart beat is done.
+func chart_closed() -> void:
+	if focus() == "chart":
+		next()
+
+
+func _beat_tick(delta: float) -> void:
+	if not waiting_next():
+		return
+	_beat_t += delta
+	var line := InputSetup.expand_caps(String(beats()[beat][0]))
+	if game.perch.line != line:
+		_show_beat()   # the console's line timed out: a beat stays until NEXT
+
+
+func _input(event: InputEvent) -> void:
+	if done or not waiting_next() or _beat_t < BEAT_MIN or (game != null and (is_instance_valid(game.controls) or is_instance_valid(game.links_chart))):
+		return
+	var key := event as InputEventKey
+	var click := event as InputEventMouseButton
+	if click != null and focus() == "chart" and game.bar_hit((click.position - game._ui.position) / game.k):
+		return   # M117.4: the press on the bar opens the chart (CardGame), not NEXT
+	if (key != null and key.pressed and not key.echo and (key.physical_keycode == KEY_ENTER or key.physical_keycode == KEY_KP_ENTER)) \
+			or (click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT):
+		if focus() == "chart" and game.links_ok():
+			game.open_links()   # the chart beat's NEXT is the chart itself (chart_closed moves on)
+		else:
+			next()
+		get_viewport().set_input_as_handled()
 
 
 ## Now and nothing queued before it.
@@ -290,6 +429,8 @@ func bump(_side: String) -> bool:
 			line = L_GRAPPLE
 		GAP:
 			line = L_GAP
+		EDGES, PASSIVES, BITS:
+			return true   # the lines are on their way
 		AUTO:
 			line = L_MORE
 		SWAP:
@@ -315,6 +456,7 @@ func _open() -> void:
 ## A room was entered.
 func on_room(r: StageRoom) -> void:
 	_queue.clear()
+	_safe = Vector2.INF
 	_power = _target(r.index)
 	_light()
 	match r.index:
@@ -329,11 +471,15 @@ func on_room(r: StageRoom) -> void:
 			elif step == GAP:
 				say(L_GAP)
 		LINKS:
-			if step <= AUTO and _next_module() != "":
-				var first := step < AUTO
-				step = AUTO
-				_offer_next()
-				say(L_AUTO if first else L_MORE)
+			if step < EDGES:
+				step = EDGES
+				beat = -1
+				_throw_three()
+				_start_beats()
+			elif step == EDGES or step == PASSIVES:
+				_start_beats()
+			elif step == AUTO:
+				say(L_MORE)
 		FIGHT_ROOM:
 			if step < FIGHT:
 				step = FIGHT
@@ -358,10 +504,9 @@ func on_room(r: StageRoom) -> void:
 ## Room `r`'s fight is over (the host offers nothing in the tutorial).
 func on_cleared(r: StageRoom) -> void:
 	if r.index == FIGHT_ROOM and step == FIGHT:
-		step = TO_ROOM5
-		_open()
-		_say_now(L_CLEAN)
-		say(L_DOOR)
+		step = BITS   # the door opens after the bits beats (next)
+		beat = -1
+		_start_beats()
 	elif r.index == BOSS_ROOM and step == BOSS:
 		step = OUT
 		_open()
@@ -390,10 +535,43 @@ func _next_module() -> String:
 	return ""
 
 
-func _offer_next() -> void:
-	var id := _next_module()
-	if id != "":
-		game.call(&"_show_offer", {"id": id, "flavour": "plain", "line": ""})
+## M117.3: room 3's three chips fly out of SYSOP (by the banner) and land on the floor together,
+## in a row across the room's middle, locked until L_GRAB is said (_unlock).
+func _throw_three() -> void:
+	var from: Vector2 = banner.position if is_instance_valid(banner) else game.perch.position
+	for i in MODULES_3.size():
+		var id := MODULES_3[i]
+		if game.card.has(id) or _drop_of(id) >= 0:
+			continue
+		var spot := game.free_spot(StageRoom.middle() + Vector2((i - 1) * THROW_STEP, Tuning.TILE * 0.5))
+		game.drop_at(id, LINKS, 0, spot, from)
+		game.dropped.back()["lock"] = LOCKED
+
+
+## Room 3's dropped chip `id` (an index of game.dropped), -1 none.
+func _drop_of(id: String) -> int:
+	for i in game.dropped.size():
+		if String(game.dropped[i]["id"]) == id and int(game.dropped[i]["room"]) == LINKS:
+			return i
+	return -1
+
+
+## True while room 3's chips are still locked.
+func chips_locked() -> bool:
+	for d: Dictionary in game.dropped:
+		if int(d["room"]) == LINKS and String(d["id"]) in MODULES_3 and int(d["lock"]) >= LOCKED:
+			return true
+	return false
+
+
+func _unlock() -> void:
+	for d: Dictionary in game.dropped:
+		if int(d["room"]) == LINKS and String(d["id"]) in MODULES_3:
+			d["lock"] = 0
+	if step == EDGES:
+		step = AUTO
+
+
 
 
 func _on_slotted(_index: int, id: String) -> void:
@@ -404,7 +582,6 @@ func _on_slotted(_index: int, id: String) -> void:
 	elif id in MODULES_3 and step == AUTO:
 		_queue.clear()
 		if _next_module() != "":
-			_offer_next.call_deferred()   # after take_offer clears the one just taken
 			say(L_MORE)
 			return
 		step = SWAP
@@ -418,17 +595,17 @@ func _on_slotted(_index: int, id: String) -> void:
 
 
 func _on_snapped(_gap: int) -> void:
-	if step == SWAP or step == SNAP:
+	if step == AUTO or step == SWAP or step == SNAP:   # M117.3: a pickup may snap on its own
 		_snap_heard = true
 
 
-## The snap is told: the two lines, then the door.
+## The snap is told: the two lines, then the passives bar and the secret combos (M117.3), each a
+## beat waiting for NEXT, then the door.
 func _after_snap() -> void:
-	step = TO_ROOM4
-	say(L_SNAP_1)
-	say(L_SNAP_2)
+	step = PASSIVES
+	beat = -1
 	if game.current == LINKS:
-		_open()
+		_start_beats()
 
 
 ## The run's frame (the host's physics step, while the tutorial's room plays).
@@ -450,6 +627,9 @@ func tick() -> void:
 				_gap(p)
 			else:
 				_bridge(p)
+			var now_at := game.player.global_position
+			if not over_void(now_at) and not _zipping():
+				_safe = now_at
 		WORKSHOP:
 			if step == CORE and game.cores_taken > _cores:
 				step = RECOMPILE
@@ -504,14 +684,26 @@ func _gap(p: Vector2) -> void:
 
 
 ## Once crossed, the gap has a bridge on the door row: off it the gap still holds the player back.
+## M117.3 (owner: "you can grapple wall on the side & float above the void"): a zip that ends
+## over the void puts the player back on the last solid spot (_safe), never where the zip ended.
 func _bridge(p: Vector2) -> void:
-	var span := gap_span()
-	var b := bridge_span()
-	if p.x <= span.x or p.x >= span.y or (p.y >= b.x and p.y <= b.y) or _zipping():
+	if _zipping() or not over_void(p):
 		return
-	var back := _last if _last != Vector2.INF else Vector2(span.x - 1.0, p.y)
+	var back := _safe if _safe != Vector2.INF else Vector2(gap_span().x - 1.0, p.y)
 	game.player.global_position = back
 	game.player.velocity = Vector2.ZERO
+
+
+## True when a player standing at `p` is over room 2's gap and off its bridge (the bridge only
+## once crossed). The body's bottom must be on the bridge too (BODY_HALF).
+func over_void(p: Vector2) -> bool:
+	var span := gap_span()
+	if p.x <= span.x or p.x >= span.y:
+		return false
+	if not gap_crossed:
+		return true
+	var b := bridge_span()
+	return not (p.y >= b.x - BRIDGE_TOP_SLACK and p.y + BODY_HALF <= b.y)
 
 
 func _hold_back(x: float, line: String) -> void:
@@ -548,7 +740,7 @@ func _target(index: int) -> float:
 		MODULE:
 			return 1.0 if gap_crossed else (0.5 if step >= GAP else LIT_FLOOR)
 		LINKS:
-			if step >= TO_ROOM4:
+			if step >= PASSIVES:
 				return 1.0
 			var held := 0
 			for id in MODULES_3:
@@ -586,6 +778,7 @@ func _process(delta: float) -> void:
 	if done:
 		return
 	_pump()
+	_beat_tick(delta)
 	_banner_tick(delta)
 	_guide_tick(delta)
 	var held := Input.is_physical_key_pressed(KEY_ENTER) or Input.is_physical_key_pressed(KEY_KP_ENTER)
@@ -697,6 +890,12 @@ func _draw_banner() -> void:
 	var a := 1.0 if SaveGame.reduce_flashing() else clampf(_banner_t / BANNER_FADE, 0.0, 1.0)
 	var x := -roundf((size.x + lead) / 2.0 / BANNER_SCALE) * BANNER_SCALE + lead
 	banner.draw_texture_rect(tex, Rect2(Vector2(x, y), size), false, Color(1, 1, 1, a))
+	if waiting_next():
+		# M117.3: the beat waits: NEXT under the plate's right end, its arrow nudging (still when calm).
+		var nt := KitArt.tex_of("tut_next", func() -> KitBuf: return next_art())
+		var nudge := 0.0 if SaveGame.reduce_flashing() else float(int(RunState.real_time() * 3.0) % 2)
+		var ny := y - nt.get_height() + 1.0 if banner_low() else y + size.y - 1.0   # low: over the plate, clear of the skip hint
+		banner.draw_texture(nt, Vector2(x + size.x - nt.get_width() - 4.0 + nudge, ny), Color(1, 1, 1, a))
 	if face:
 		# M117.2 (owner: "mascot icon could be next to big text"): SYSOP talks beside its line.
 		var f := int(RunState.real_time() * 8.0) % 4
@@ -704,6 +903,19 @@ func _draw_banner() -> void:
 		var mood := "happy" if calm or f % 2 == 0 else "surprised"
 		var body := KitArt.tex_of("tut_sysop|%s|%d|%d" % [mood, f, int(calm)], func() -> KitBuf: return KitSysop.body(mood, "", 0, f, calm, 0))
 		banner.draw_texture(body, Vector2(x - lead, y + roundf((size.y - KitSysop.H) / 2.0)), Color(1, 1, 1, a))
+
+
+## M117.3: the NEXT tag: "ENTER / CLICK: NEXT" and a gold arrow, on an ink tab with a mint rim.
+static func next_art() -> KitBuf:
+	var tw := KitArt.text_width(NEXT_HINT)
+	var b := KitBuf.new(tw + 16, 11)
+	var mint := KitArt.ramp("mint")
+	b.rect(1, 0, b.w - 2, b.h, KitArt.ink()).rect(0, 0, b.w, b.h - 1, KitArt.ink())
+	b.rect(1, b.h - 2, b.w - 2, 1, mint[1])
+	KitArt.text(b, NEXT_HINT, 4, 2, mint[3])
+	var gold := KitArt.ramp("gold")
+	b.grid(["#..", "##.", "###", "##.", "#.."], {"#": gold[3]}, tw + 8, 2)
+	return b
 
 
 ## SYSOP sits beside the banner while it is hidden from its spot (every room but the workshop).
@@ -778,9 +990,17 @@ func hint() -> Dictionary:
 	match step:
 		DASH:
 			return {"at": Vector2(w.call(Vector2(beam_x(), game.player.global_position.y)))}
-		GRAPPLE, AUTO:
+		GRAPPLE:
 			if not game.offer.is_empty():
 				return {"at": w.call(game.offer_spot) + Vector2(0, -12)}
+		AUTO:
+			var best := Vector2.INF
+			for d: Dictionary in game.drops_in(LINKS):
+				var at := Vector2(d["spot"])
+				if String(d["id"]) in MODULES_3 and (best == Vector2.INF or game.player.global_position.distance_to(at) < game.player.global_position.distance_to(best)):
+					best = at
+			if best != Vector2.INF:
+				return {"at": w.call(best) + Vector2(0, -16)}
 		GAP:
 			if game.card.has(MODULE_1):
 				var post: Vector2 = w.call(post_center())
@@ -808,8 +1028,11 @@ func _bay_mid(i: int) -> Vector2:
 
 ## Room 2's hook post (2 x 3 tiles on the door row): its first column, one tile past the gap (the
 ## gap is the floor's middle, so it moves with the room's size).
+## M117.3 (owner: "room 2 wall should be a bit farther, currently you can land on void"): two
+## tiles past the gap, so the zip's stop (Tuning.card_hook_wall_stop short of it) leaves the whole
+## body (BODY_HALF) on the floor.
 static func post_col() -> int:
-	return ceili(gap_span().y / Tuning.TILE) + 1
+	return ceili(gap_span().y / Tuning.TILE) + 2
 
 
 ## Its middle (world px).
@@ -821,8 +1044,15 @@ static func post_center() -> Vector2:
 func _draw_guide() -> void:
 	if game == null:
 		return
-	if game.current == LINKS and step >= SWAP and step <= TO_ROOM4:
-		_draw_chart()
+	match focus():
+		"chips", "top", "bottom", "match":
+			_draw_edge_marks(focus())
+		"bar", "chart":
+			_draw_bar_marks()
+		"secret":
+			_draw_secret_marks()
+		"bits":
+			_draw_bits_marks()
 	var h := hint()
 	if h.is_empty():
 		return
@@ -857,6 +1087,138 @@ func _draw_guide() -> void:
 		_arrow(h["at"], calm, t)
 
 
+## M117.3: a lying chip's box (art px from the room's top-left), as ChipDrop draws it now.
+func chip_box(id: String) -> Rect2:
+	var i := _drop_of(id)
+	if i < 0:
+		return Rect2()
+	var at := (Vector2(game.dropped[i]["spot"]) / CardGame.WORLD_PX).round()
+	var cs := Vector2(KitCard.CHIP) + Vector2(2, 2)   # outlined
+	return Rect2(Vector2(at.x - cs.x / 2.0, at.y - cs.y - 6.0 - ChipDrop.bob_now()), cs)
+
+
+## M117.3: chip `id`'s top or bottom colour bar (art px from the room's top-left).
+func bar_box(id: String, bottom: bool) -> Rect2:
+	return ChipDrop.pip_rect(chip_box(id), bottom)
+
+
+## M117.3: the edge beats' pictures: brackets round the three chips ("chips"); the middle chip's top
+## or bottom bar ringed and pointed at ("top", "bottom"); Infinite ammo's bottom bar and Auto-fire's
+## top bar ringed in their shared colour, a dashed line between them ("match"). Steady under
+## reduce_flashing.
+func _draw_edge_marks(what: String) -> void:
+	var calm := SaveGame.reduce_flashing()
+	var t := RunState.real_time()
+	var pulse: Color = KitArt.WHITE if calm or int(t * 3.0) % 2 == 0 else KitArt.ramp("gold")[4]
+	match what:
+		"chips":
+			for id in MODULES_3:
+				var r := chip_box(id)
+				if r.size != Vector2.ZERO:
+					_brackets(r.get_center().round(), (r.size / 2.0 + Vector2(3, 3)).round(), pulse)
+		"top", "bottom":
+			var bottom := what == "bottom"
+			var r2 := bar_box(MODULES_3[1], bottom)
+			if r2.size == Vector2.ZERO:
+				return
+			_bar_ring(r2, pulse)
+			_arrow_at(r2, bottom, calm, t)
+		"match":
+			var col: Color = KitArt.ramp(CardCombos.edge_colours(MODULES_3[0])[1])[4]
+			var a := bar_box(MODULES_3[0], true)
+			var b := bar_box(MODULES_3[2], false)
+			if a.size == Vector2.ZERO or b.size == Vector2.ZERO:
+				return
+			_bar_ring(a, col)
+			_bar_ring(b, col)
+			_arrow_at(a, true, calm, t)
+			_arrow_at(b, false, calm, t)
+			# A dashed path: down from the bottom bar, across under the middle chip, up past the far chip
+			# to its top bar.
+			var under := chip_box(MODULES_3[1]).end.y + 10.0
+			var over := b.position.y - 6.0
+			var side := chip_box(MODULES_3[2]).position.x - 6.0
+			var pts := [a.get_center() + Vector2(0, 3), Vector2(a.get_center().x, under), Vector2(side, under), Vector2(side, over), b.get_center() + Vector2(-3, -3)]
+			var shift := 0.0 if calm else fmod(t * 3.0, 1.0)
+			for j in pts.size() - 1:
+				var p: Vector2 = pts[j]
+				var q: Vector2 = pts[j + 1]
+				var n := maxi(1, int(p.distance_to(q) / 5.0))
+				for k in n:
+					var m := p.lerp(q, (k + shift) / n)
+					guide.draw_rect(Rect2(m.round() - Vector2(1, 1), Vector2(2, 2)), col)
+
+
+## A bar ringed: a 1 px frame 2 px out from it, in `col`.
+func _bar_ring(r: Rect2, col: Color) -> void:
+	guide.draw_rect(r.grow(2.0), col, false, 1.0)
+
+
+## SYSOP's arrow at bar `r`: from above pointing down, or from below pointing up (`up`).
+func _arrow_at(r: Rect2, up: bool, calm: bool, t: float) -> void:
+	var dip := 0.0 if calm else roundf(sin(t * TAU * 1.6) * 1.5)
+	var tex := KitArt.tex_of("sysop_arrow|1", func() -> KitBuf: return KitSysop.arrow(true))
+	var size := tex.get_size()
+	if up:
+		var tip := Vector2(r.get_center().x, r.end.y + 3.0 + dip).round()
+		guide.draw_texture_rect(tex, Rect2(tip + Vector2(-size.x / 2.0, size.y), Vector2(size.x, -size.y)), false)
+	else:
+		var tip2 := Vector2(r.get_center().x, r.position.y - 3.0 - dip).round()
+		guide.draw_texture_rect(tex, Rect2(tip2 - Vector2(size.x / 2.0, size.y), size), false)
+
+
+## M117.3: the first secret combo's chip on the passives bar, bracketed.
+func _draw_secret_marks() -> void:
+	if not is_instance_valid(game.buff_bar) or not game.buff_bar.visible:
+		return
+	var bar := game.buff_bar
+	for i in bar.chips.size():
+		if String(bar.chips[i]["kind"]) == "secret":
+			var pos := bar.position + Vector2(KitRoute.slot_at(i)) - Vector2(game.room_at)
+			var sz := Vector2(KitRoute.CHIP, KitRoute.CHIP_H)
+			var calm := SaveGame.reduce_flashing()
+			var col: Color = KitArt.WHITE if calm or int(RunState.real_time() * 4.0) % 2 == 0 else KitArt.ramp("gold")[4]
+			_brackets((pos + sz / 2.0).round(), (sz / 2.0 + Vector2(3, 3)).round(), col)
+			_arrow_at(Rect2(pos, sz), true, calm, RunState.real_time())
+			return
+
+
+## M117.3: while the passives are told, brackets round the passives bar (BuffBar, beside the
+## status bar), blinking gold (white under reduce_flashing).
+func _draw_bar_marks() -> void:
+	if not is_instance_valid(game.buff_bar) or not game.buff_bar.visible:
+		return
+	var calm := SaveGame.reduce_flashing()
+	var col: Color = KitArt.WHITE if calm or int(RunState.real_time() * 4.0) % 2 == 0 else KitArt.ramp("gold")[4]
+	var sz := Vector2(game.buff_bar.size())
+	var c := game.buff_bar.position - Vector2(game.room_at) + sz / 2.0
+	_brackets(c.round(), (sz / 2.0 + Vector2(4, 4)).round(), col)
+	# An arrow under it, pointing up (SYSOP's arrow flipped: a negative height).
+	var tex := KitArt.tex_of("sysop_arrow|1", func() -> KitBuf: return KitSysop.arrow(true))
+	var size := tex.get_size()
+	var dip := 0.0 if calm else roundf(sin(RunState.real_time() * TAU * 1.6) * 1.0)
+	var tip := Vector2(c.x, c.y + sz.y / 2.0 + 3.0 + dip).round()
+	guide.draw_texture_rect(tex, Rect2(tip + Vector2(-size.x / 2.0, size.y), Vector2(size.x, -size.y)), false)
+
+
+## M117.4: while bits are told, brackets round the status bar's bits count and an arrow under it,
+## like the passives bar's.
+func _draw_bits_marks() -> void:
+	if game.hud == null or not game.hud.visible:
+		return
+	var calm := SaveGame.reduce_flashing()
+	var col: Color = KitArt.WHITE if calm or int(RunState.real_time() * 4.0) % 2 == 0 else KitArt.ramp("gold")[4]
+	var box := Rect2(game.hud.bits_box())
+	box.position += game.hud.position - Vector2(game.room_at)
+	var c := box.get_center()
+	_brackets(c.round(), (box.size / 2.0 + Vector2(3, 3)).round(), col)
+	var tex := KitArt.tex_of("sysop_arrow|1", func() -> KitBuf: return KitSysop.arrow(true))
+	var size := tex.get_size()
+	var dip := 0.0 if calm else roundf(sin(RunState.real_time() * TAU * 1.6) * 1.0)
+	var tip := Vector2(c.x, c.y + box.size.y / 2.0 + 3.0 + dip).round()
+	guide.draw_texture_rect(tex, Rect2(tip + Vector2(-size.x / 2.0, size.y), Vector2(size.x, -size.y)), false)
+
+
 func _arrow(at: Vector2, calm: bool, t: float) -> void:
 	var dip := 0.0 if calm else roundf(sin(t * TAU * 1.6) * 2.0)
 	var tex := KitArt.tex_of("sysop_arrow|1", func() -> KitBuf: return KitSysop.arrow(true))
@@ -877,42 +1239,3 @@ func _ring(at: Vector2, r: float, col: Color) -> void:
 	for i in 24:
 		var q := at + Vector2.from_angle(TAU * i / 24.0) * r
 		guide.draw_rect(Rect2(q.round(), Vector2(1, 1)), col)
-
-
-## The link chart (room 3, from the swap on): two chips whose edges meet in one colour, and each
-## colour's power (CardCombos.LINKS).
-func _draw_chart() -> void:
-	var tex := KitArt.tex_of("tut_chart", func() -> KitBuf: return chart_art())
-	guide.draw_texture(tex, Vector2(StageRoom.art_size().x - tex.get_width() - 22, CHART_TOP))   # under the banner
-
-
-static func chart_art() -> KitBuf:
-	var rows: Array = CardCombos.LINKS
-	var w := 118
-	var h := 46 + rows.size() * 11
-	var b := KitBuf.new(w, h)
-	var ink := KitArt.ink()
-	var bone := KitArt.ramp("bone")
-	b.rect(1, 0, w - 2, h, ink).rect(0, 1, w, h - 2, ink)
-	b.rect(1, 1, w - 2, 1, KitArt.c("mint", 1)).rect(1, h - 2, w - 2, 1, KitArt.c("mint", 1))
-	KitArt.text(b, "LINKS", 6, 3, KitArt.c("mint", 4))
-	# Two chips: the upper one's bottom edge and the lower one's top edge both cyan: a link.
-	var cy := KitArt.ramp("cyan")
-	var gr := KitArt.ramp("grey")
-	for k in 2:
-		var y := 14 + k * 15
-		b.rect(8, y, 22, 11, gr[1]).rect(9, y + 1, 20, 9, gr[2])
-		var top_c: Color = KitArt.c("red", 3) if k == 0 else cy[3]
-		var bot_c: Color = cy[3] if k == 0 else KitArt.c("red", 3)
-		for tx in 5:
-			b.rect(10 + tx * 4, y - 1, 2, 2, top_c).rect(10 + tx * 4, y + 10, 2, 2, bot_c)
-	b.rect(8, 26, 22, 2, cy[4])
-	KitArt.text(b, "SAME COLOUR", 36, 14, bone[4])
-	KitArt.text(b, "= A LINK", 36, 24, cy[4])
-	for i in rows.size():
-		var row: Array = rows[i]
-		var y2 := 44 + i * 11
-		var col := KitArt.c(String(row[5]), 3)
-		b.rect(8, y2 + 1, 7, 7, ink).rect(9, y2 + 2, 5, 5, col)
-		KitArt.text(b, String(row[4]), 20, y2, bone[4])
-	return b

@@ -103,6 +103,8 @@ func _draw() -> void:
 		var glow: Color = KitCard.tag_ramp(tag)[3]
 		draw_rect(Rect2(-5 + bob, 0, 10 - bob * 2, 1), glow)
 	var top := -cs.y - 6 - bob
+	if not CardOffers.is_upgrade(offer):
+		ChipDrop.edge_glow(self, id, Rect2(Vector2(-cs.x / 2.0, top) + fly, cs), float(CHIP_SCALE))
 	draw_texture_rect(chip, Rect2(Vector2(-cs.x / 2.0, top) + fly, cs), false)
 	if not CardOffers.is_upgrade(offer):
 		# M95.2: a module's teeth colours on the chip's top and bottom borders (no bar on the floor).
