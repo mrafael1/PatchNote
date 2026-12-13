@@ -13,6 +13,10 @@ extends RefCounted
 ## M120.3: one more sparse key, the top-level `card_discovered` ({"modules": [ids], "guns": [ids]},
 ## sorted Strings): every module slotted and gun held in any run or the tutorial, for the training
 ## ground's cable (CardTraining). Kept in memory while off (tests, tools), written when on.
+## M118: `card_discovered` gains "combos" (every secret combo formed on the card, any run or the
+## tutorial: the Patch Notes board's found ones), and two more top-level sparse keys:
+## `combos_seen` (the found combos the board has shown: the rest wear its NEW flag) and
+## `last_build` (the build that last booted this save: a returning player sees WHAT'S NEW once).
 ##   No file:            a brand-new save: the tutorial is due (tutorial_done false in memory, and
 ##                       written as false if a first write creates the file).
 ##   A file without it:  an existing save (the owner's own): the tutorial counts as done.
@@ -34,7 +38,11 @@ static var existed := false                   ## a file was there when it was re
 static var writable := false                  ## the file (or its absence) may be written
 static var writes := 0                        ## files written (tests)
 const DISCOVERED := "card_discovered"         ## M120.3: the save's key
-static var discovered := {"modules": [], "guns": []}   ## M120.3: sorted id Strings
+static var discovered := {"modules": [], "guns": [], "combos": []}   ## M120.3: sorted id Strings (M118: combo names)
+const COMBOS_SEEN := "combos_seen"            ## M118: the save's key
+const LAST_BUILD := "last_build"              ## M118: the save's key
+static var combos_seen: Array[String] = []    ## M118: sorted combo names the board has shown
+static var last_build := ""                   ## M118: the build that last booted this save ("" none)
 
 
 ## True when the profile reads and writes the disk.
@@ -55,6 +63,8 @@ static func load_profile() -> void:
 	loaded = true
 	existed = false
 	writable = false
+	combos_seen = []
+	last_build = ""
 	if not on():
 		return
 	if not FileAccess.file_exists(path):
@@ -67,6 +77,9 @@ static func load_profile() -> void:
 		return   # not ours to touch (the old game's loader handles such files); counts as an existing save
 	writable = true
 	_read_discovered((raw as Dictionary).get(DISCOVERED))
+	_read_seen((raw as Dictionary).get(COMBOS_SEEN))
+	var lb: Variant = (raw as Dictionary).get(LAST_BUILD)
+	last_build = String(lb) if lb is String else ""
 	var s: Variant = (raw as Dictionary).get("settings")
 	if s is Dictionary:
 		for key in KEYS:
@@ -148,7 +161,57 @@ static func found(kind: String) -> Array[String]:
 
 ## M120.3: forget it all (tests).
 static func clear_discovered() -> void:
-	discovered = {"modules": [], "guns": []}
+	discovered = {"modules": [], "guns": [], "combos": []}
+	combos_seen = []
+	last_build = ""
+
+
+# --- M118: the Patch Notes board and WHAT'S NEW ------------------------------------------------------
+
+## The found combos the board has not shown yet (its NEW flags), sorted.
+static func fresh_combos() -> Array[String]:
+	var out: Array[String] = []
+	for n: String in found("combos"):
+		if not n in combos_seen:
+			out.append(n)
+	return out
+
+
+## The board was seen: every found combo loses its NEW flag (written when on). True when it changed.
+static func mark_combos_seen() -> bool:
+	var now := found("combos")
+	if now == combos_seen:
+		return false
+	combos_seen = now
+	if on() and writable:
+		_patch_top(COMBOS_SEEN, combos_seen.duplicate())
+	return true
+
+
+## A returning player on a new build: a save that was there at boot, booted last by another build
+## (or by none: a Playtest 1 save). A brand-new save is never returning.
+static func returning(build: String) -> bool:
+	return existed and last_build != build
+
+
+## This boot's build is remembered (written when on; a brand-new save's file is made by it). True
+## when it changed.
+static func mark_build(build: String) -> bool:
+	if last_build == build:
+		return false
+	last_build = build
+	if on() and writable:
+		_patch_top(LAST_BUILD, build)
+	return true
+
+
+static func _read_seen(v: Variant) -> void:
+	combos_seen = []
+	if v is Array:
+		for n: Variant in v:
+			if n is String and not n in combos_seen:
+				combos_seen.append(n)
+	combos_seen.sort()
 
 
 static func _read_discovered(v: Variant) -> void:
@@ -165,6 +228,11 @@ static func _read_discovered(v: Variant) -> void:
 
 
 static func _patch_discovered() -> bool:
+	return _patch_top(DISCOVERED, discovered.duplicate(true))
+
+
+## M118: one top-level key patched into the file (the rest kept as it was).
+static func _patch_top(key: String, value: Variant) -> bool:
 	var raw: Dictionary
 	if FileAccess.file_exists(path):
 		var read: Variant = _read()
@@ -175,7 +243,7 @@ static func _patch_discovered() -> bool:
 	else:
 		raw = SaveGame.new_state()
 		(raw.settings as Dictionary)["tutorial_done"] = not tutorial_due()
-	raw[DISCOVERED] = discovered.duplicate(true)
+	raw[key] = value
 	if _write(_ints(raw)) != OK:
 		return false
 	writes += 1

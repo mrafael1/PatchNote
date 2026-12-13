@@ -1,5 +1,8 @@
 # Next playtest: M117, the tutorial (PLAN 2.37)
 
+- **The Patch Notes board (M118):** a new PATCH NOTES folder on the hub, under the two drives. The robot walks in and the board opens: every secret combo has its pair of chip sockets. The ones you have made in any run (or the tutorial) show their chips and their name, with a NEW flag the first time; the others are empty, with only their modules' colours as a hint. Point at one and SYSOP says what it is (or which kinds of module to plug together). Esc goes back. The folder's tag says how many you have found, or NEW.
+- **CODEX on Tab (M118):** the LINKS chart (Tab) has a second section, CODEX: the same combo board, in a run. Click CODEX at the top, or press 5; Q / E go round LINKS' pages then the board.
+- **What's new (M118):** coming back on a new build, a card over the title lists what changed. When you close it, it flies back into the sticky note on the monitor's border; click the note to read it again.
 - **Training ground extras (M120.3):** a HUB teleporter pad takes you back. The USB cable gives you, for free, any module you have ever owned (in the state you pick: prototype, 1.0 or overclocked), any gun you have held, and link level ups. A DPS meter replaces the minimap (live DPS, best, total). The targets drop no bits or hearts.
 - **DEBUG ROOM is a real training ground (M120.2):** it opens a real room with the six stage-1 bugs standing still. They take real hits and die, then come back after a moment, and you can't lose health. Esc, QUIT TO HUB to leave.
 - **Two runs on the hub (M120.1):** two drives sit side by side on SYSOP's desktop. RUN 1-4 is the quick run: stages 1-4, and beating ROOT ships v1.0. RUN 1-7 is the whole run. Both are open; pick either.

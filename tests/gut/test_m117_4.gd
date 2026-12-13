@@ -24,6 +24,7 @@ func before_each() -> void:
 	CardGame.force_title = false
 	CardGame.title_shown = false
 	LinksChart.last_page = 0
+	LinksChart.last_section = 0   # M118
 	DirAccess.make_dir_recursive_absolute(TEST_DIR)
 
 
@@ -42,6 +43,7 @@ func after_each() -> void:
 	CardGame.force_title = false
 	CardGame.title_shown = false
 	LinksChart.last_page = 0
+	LinksChart.last_section = 0   # M118
 	SaveGame.go_inert()
 	Telemetry.log_path = Telemetry.DEFAULT_PATH
 

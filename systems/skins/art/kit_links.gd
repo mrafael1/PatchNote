@@ -11,13 +11,20 @@ extends RefCounted
 
 const W := 640
 const H := 360
-const PANEL := Rect2i(12, 24, 616, 330)
-const TABS_X := 120
-const TAB_Y := 28
+const PANEL := Rect2i(0, 0, 640, 360)   ## M118: the whole frame, as CODEX's board (was 12, 24, 616 x 330)
+const TABS_X := 176                ## M118: right of the section tabs (was 120, right of the title)
+const TAB_Y := 12                  ## M118: beside the section tabs (was 28)
 const TAB_H := 15
 const TAB_GAP := 4
 const PAGES: Array[String] = ["EDGES", "COLOURS", "STACKING", "LEVELS"]
 const FOOT := "TAB: BACK"
+## M118 (owner 2026-12-13: "let's put it on TAB"): the chart's two sections, big tabs where the
+## LINKS title was; CODEX is the Patch Notes board (KitBoard draws the same tabs in its header).
+const SECTIONS: Array[String] = ["LINKS", "CODEX"]
+const SECTION_X := 20
+const SECTION_Y := 9               ## the same in both sections (the board's header)
+const SECTION_H := 20
+const SECTION_GAP := 4
 ## Page 2's x1 / x2 / x3 columns (their middles).
 const COLX: Array[int] = [430, 490, 550]
 ## Page 1's pairs and page 3's rack (module ids; their colours are the data's edges).
@@ -48,6 +55,29 @@ static func page(p: int, d: Dictionary) -> KitBuf:
 	return b
 
 
+## M118: section `i`'s tab box, its top at `y` (clicks; the chart's at SECTION_Y, the board's at 9).
+static func section_rect(i: int, y := SECTION_Y) -> Rect2i:
+	var x := SECTION_X
+	for j in SECTIONS.size():
+		var w := KitArt.text_width(SECTIONS[j]) * 2 + 12
+		if j == i:
+			return Rect2i(x, y, w, SECTION_H)
+		x += w + SECTION_GAP
+	return Rect2i()
+
+
+## M118: the two section tabs, `active` lit (mint), the other dark; their tops at `y`.
+static func section_tabs(b: KitBuf, active: int, y: int) -> void:
+	var ink := KitArt.ink()
+	for i in SECTIONS.size():
+		var r := section_rect(i, y)
+		var on := i == active
+		b.rect(r.position.x, r.position.y, r.size.x, r.size.y, ink)
+		b.rect(r.position.x + 1, r.position.y + 1, r.size.x - 2, r.size.y - 2, KitArt.c("mint", 1) if on else KitArt.c("ink", 1))
+		b.rect(r.position.x + 1, r.position.y + 1, r.size.x - 2, 1, KitArt.c("mint", 3) if on else KitArt.c("ink", 2))
+		text(b, SECTIONS[i], r.position.x + 6, r.position.y + 2, KitArt.c("mint", 4) if on else KitArt.c("grey", 2), 2)
+
+
 ## Tab `i`'s box on the frame (clicks).
 static func tab_rect(i: int) -> Rect2i:
 	var x := TABS_X
@@ -67,13 +97,13 @@ static func _tab_label(i: int) -> String:
 
 static func _frame(b: KitBuf, p: int) -> void:
 	var ink := KitArt.ink()
-	var r := PANEL
-	b.rect(r.position.x + 1, r.position.y, r.size.x - 2, r.size.y, ink).rect(r.position.x, r.position.y + 1, r.size.x, r.size.y - 2, ink)
-	b.rect(r.position.x + 1, r.position.y + 1, r.size.x - 2, r.size.y - 2, ink)
-	b.tint(r.position.x + 1, r.position.y + 1, r.size.x - 2, r.size.y - 2, KitArt.alpha(KitArt.c("ink", 1), 0.6))
-	b.rect(r.position.x + 1, r.position.y + 1, r.size.x - 2, 1, KitArt.c("mint", 1))
-	b.rect(r.position.x + 1, r.end.y - 2, r.size.x - 2, 1, KitArt.c("mint", 0))
-	text(b, "LINKS", 20, 29, KitArt.c("mint", 4), 2)
+	# M118 (owner: "links should be fullscreen"): the whole frame, laid out as CODEX's board (an ink
+	# edge, a 3 px rim, the face), in LINKS' own colours: a mint rim, the old see-through face made solid.
+	var mint := KitArt.ramp("mint")
+	b.rect(0, 0, W, H, ink)
+	b.rect(2, 2, W - 4, H - 4, mint[0]).rect(2, 2, W - 4, 1, mint[2]).rect(2, H - 3, W - 4, 1, KitArt.plate_lo(mint))
+	b.rect(5, 5, W - 10, H - 10, ink).rect(6, 6, W - 12, H - 12, ink.lerp(KitArt.c("ink", 1), 0.6))
+	section_tabs(b, 0, SECTION_Y)
 	for i in PAGES.size():
 		var t := tab_rect(i)
 		var on := i == p
@@ -85,8 +115,8 @@ static func _frame(b: KitBuf, p: int) -> void:
 			KitArt.text(b, _tab_label(i), t.position.x + 5, t.position.y + 3, ink)
 		else:
 			text(b, _tab_label(i), t.position.x + 5, t.position.y + 3, KitArt.c("bone", 3))
-	text(b, FOOT, 612 - KitArt.text_width(FOOT), 33, KitArt.c("bone", 2))
-	b.rect(14, 47, 612, 1, KitArt.c("ink", 2))
+	text(b, FOOT, 612 - KitArt.text_width(FOOT), 16, KitArt.c("bone", 2))
+	b.rect(14, 35, 612, 1, KitArt.c("ink", 2))   # M118: the board's header line
 
 
 # --- page 1: EDGES ------------------------------------------------------------------------------

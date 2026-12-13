@@ -33,6 +33,9 @@ const PLATE_X := 70
 const PLATE_Y := 54
 const PLATE_STEP := 23
 const VEIL := 0.5                    ## the menus' veil over the desktop on the screen (M117.5: the hub's, lighter: it reads)
+const NOTE := Vector2i(410, 24)      ## M118: the sticky note on the monitor case's right border, scene px
+                                     ## (the monitor's 30, lifted 6 as the case; WHAT'S NEW lives there)
+const NOTE_SIZE := Vector2i(23, 21)
 const LED := Vector2i(352, 203)      ## the power LED's lit square (5 x 5), the monitor lifted 6 px
 
 
@@ -332,11 +335,27 @@ static func _monitor(b: KitBuf) -> void:
 	for i in 4:
 		b.rect(371 + i * 6, 208, 4, 6, _bg(1)).rect(371 + i * 6, 208, 4, 1, _bg(0))
 	b.rect(402, 208, 6, 6, _bg(0)).rect(403, 209, 4, 4, _bg(2)).rect(404, 207, 2, 4, ink)
-	# A note on the bezel.
-	b.rect(410, 30, 23, 21, ink).rect(411, 31, 21, 19, _c("gold", 3)).rect(411, 31, 21, 2, _c("gold", 4)).rect(411, 47, 21, 3, _c("gold", 2)).rect(428, 46, 4, 4, _c("gold", 1))
+	# M118: the note on the bezel is drawn by TitleDesk over the monitor (note()), where it was: it can be clicked.
+
+
+## M118: the sticky note on the monitor case's border, NOTE_SIZE, as it was drawn (three scribbled
+## lines, a red dot), shaded as the case is (unlit face). `lit`: the pointer is on it (full paper, a
+## white rim).
+static func note(lit: bool) -> KitBuf:
+	var b := _note_paper(lit)
+	if lit:
+		return b
+	return b.mapped(func(c: Color, _x: int, _y: int) -> Color: return Color(c.r * 0.8, c.g * 0.8, c.b * 0.9, c.a))
+
+
+static func _note_paper(lit: bool) -> KitBuf:
+	var b := KitBuf.new(NOTE_SIZE.x, NOTE_SIZE.y)
+	b.rect(0, 0, 23, 21, Color.WHITE if lit else KitArt.ink()).rect(1, 1, 21, 19, _c("gold", 3)).rect(1, 1, 21, 2, _c("gold", 4))
+	b.rect(1, 17, 21, 3, _c("gold", 2)).rect(18, 16, 4, 4, _c("gold", 1))
 	for i in 3:
-		b.rect(414, 36 + i * 3, 14 - i * 3, 1, _c("gold", 0))
-	b.rect(414, 45, 3, 3, _c("red", 2))
+		b.rect(4, 6 + i * 3, 14 - i * 3, 1, _c("gold", 0))
+	b.rect(4, 15, 3, 3, _c("red", 2))
+	return b
 
 
 # --- layer 2: the desk things ------------------------------------------------------------------

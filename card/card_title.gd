@@ -41,6 +41,7 @@ const FEEDBACK := "feedback"            ## M88 (owner 2026-12-06): the feedback 
 const SETTINGS := "settings"            ## M114
 const RESUME := "resume"                ## M114: the pause menu's
 const TO_TITLE := "to_title"            ## M114: the pause menu's
+const WHATS_NEW := "whats_new"          ## M118: a click on the sticky note by the screen (the host opens WHAT'S NEW)
 const IDS: Array[String] = [PLAY, SETTINGS, FEEDBACK, QUIT]   ## M122 (v31): four rows
 const PAUSE_IDS: Array[String] = [RESUME, SETTINGS, CONTROLS, TO_TITLE]
 const W := 220
@@ -134,6 +135,16 @@ func button_under(at: Vector2) -> int:
 		if board_rect(i).has_point(at):
 			return i
 	return -1
+
+
+## M118: true when `at` is on the sticky note by the screen (desk mode).
+func note_under(at: Vector2) -> bool:
+	return scene != null and scene.note_rect().grow(2.0).has_point(at)
+
+
+## M118: the sticky note's box in this node's px (Rect2() without the desk).
+func note_rect() -> Rect2:
+	return scene.note_rect() if scene != null else Rect2()
 
 
 func _ready() -> void:
@@ -317,6 +328,8 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 			var o := button_under(at)
 			if o >= 0:
 				take(o)
+			elif note_under(at):
+				chosen.emit(WHATS_NEW)   # M118: the sticky note holds WHAT'S NEW
 			elif scene != null:
 				scene.click(at)   # M122.1: the mug, the poster, the desk bugs
 		return true

@@ -65,6 +65,11 @@ func _run() -> void:
 		_game.links_chart.call(&"set_page", p)
 		await _wait(4)
 		await _shot("%02d_page_%d" % [p + 1, p + 1])
+	# M118: the CODEX section (the Patch Notes board in the chart), a combo found and NEW.
+	(load("res://core/card_profile.gd") as GDScript).call(&"discover", "combos", "YEET")
+	_game.links_chart.call(&"set_section", 1)
+	await _wait(6)
+	await _shot("05_codex")
 	_game.call(&"close_links")
 	await _wait(4)
 	_game.queue_free()
@@ -83,5 +88,5 @@ func _run() -> void:
 	tut.beat = 0
 	tut.call(&"_show_beat")
 	await _wait(30)
-	await _shot("05_tutorial_chart_beat")
+	await _shot("06_tutorial_chart_beat")
 	quit(0)

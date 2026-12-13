@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M120.3"
+const BUILD := "M118"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -123,6 +123,8 @@ const FEEDBACK_PAUSE := &"card_feedback"   ## M87: the end waits under the feedb
 const MENU_PAUSE := &"menu"                ## M114: the run waits under the pause menu
 const SETTINGS_PAUSE := &"card_settings"   ## M114: the game waits under the SETTINGS board
 const LINKS_PAUSE := &"card_links"         ## M117.4: the run waits under the LINKS chart
+const BOARD_PAUSE := &"card_board"         ## M118: the game waits under the Patch Notes board
+const NEWS_PAUSE := &"card_news"           ## M118: the title waits under WHAT'S NEW
 
 var stage: Stage
 var current := 0
@@ -262,6 +264,8 @@ var tutorial: CardTutorial             ## M86: the tutorial while this run is it
 var dummy: TargetDummy                 ## M84: the armory's target dummy while it is open (null: none)
 var controls: ControlsCard             ## M87: the controls card while it is up (null: none)
 var links_chart: LinksChart            ## M117.4: the LINKS chart while it is up (null: none)
+var patch_board: PatchBoard            ## M118: the Patch Notes board while it is up (null: none)
+var whats_new: WhatsNew                ## M118: the WHAT'S NEW card while it is up (null: none)
 var feedback: FeedbackPanel            ## M87: the end-of-run feedback panel while it is up (null: none)
 var menu: CardTitle                    ## M114: the pause menu while it is up (null: none)
 var settings: SettingsBoard            ## M114: the SETTINGS board while it is up (null: none)
@@ -1514,6 +1518,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		if links_chart.handle(event, lat):
 			get_viewport().set_input_as_handled()
 		return
+	# M118: the Patch Notes board, the same way (over the hub).
+	if is_instance_valid(patch_board):
+		var bat := Vector2.INF
+		if event is InputEventMouse:
+			bat = (((event as InputEventMouse).position - _ui.position) / k - patch_board.position) / patch_board.scale.x
+		if patch_board.handle(event, bat):
+			get_viewport().set_input_as_handled()
+		return
 	# M117.6: the Shop's dialogue (ShopPanel) takes everything while it is up, the same way.
 	var shop_mod := card.module("shop") if card != null else null
 	var shop_panel := (shop_mod.get(&"panel") if shop_mod != null else null) as ShopPanel
@@ -1533,7 +1545,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	# M87: the feedback panel types (M, - and = are letters there) and the controls card waits for a key.
-	for overlay: Variant in [feedback, controls, settings]:
+	for overlay: Variant in [feedback, controls, settings, whats_new]:
 		if is_instance_valid(overlay):
 			var at := Vector2.INF
 			if event is InputEventMouse:
@@ -1656,7 +1668,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## The menu on top (the highest z of those up), null none.
 func top_menu() -> Node2D:
 	var top: Node2D = null
-	for n: Variant in [title, hub, menu, pick, feedback, settings, controls]:
+	for n: Variant in [title, hub, menu, pick, feedback, settings, controls, whats_new]:
 		if is_instance_valid(n) and (top == null or (n as Node2D).z_index > top.z_index):
 			top = n
 	return top
@@ -1813,6 +1825,11 @@ func open_title() -> void:
 	title.pushing.connect(open_hub.bind(true))   # M123: the hub on the screen as the camera goes in
 	_ui.add_child(title)
 	RunState.set_pause(TITLE_PAUSE, true)
+	# M118 (0.19.2): a returning player on a new build reads WHAT'S NEW once; the build is remembered.
+	var due := CardProfile.returning(BUILD)
+	CardProfile.mark_build(BUILD)
+	if due:
+		open_whats_new()
 
 
 func close_title() -> void:
@@ -1842,6 +1859,7 @@ func open_hub(glass := false, instant := false) -> void:
 	hub.frame = art
 	hub.version = "BUILD " + BUILD
 	hub.tutorial_due = CardProfile.tutorial_due()
+	hub.combos = combo_counts()
 	hub.calm = SaveGame.reduce_flashing()
 	hub.z_index = 49
 	hub.chosen.connect(_on_hub)
@@ -1888,6 +1906,8 @@ func _on_hub(id: String) -> void:
 			play_tutorial()
 		CardHub.SETTINGS:
 			open_settings()
+		CardHub.PATCH_NOTES:
+			open_patch_board()
 		CardHub.QUIT:
 			if is_instance_valid(title) and is_instance_valid(hub) and title.scene != null:
 				title.unzoom()   # back out of the screen to the desk; the hub rides the glass out
@@ -1944,6 +1964,8 @@ func _on_title(id: String) -> void:
 		CardTitle.QUIT:
 			RunState.clear_pauses()
 			get_tree().quit()
+		CardTitle.WHATS_NEW:
+			open_whats_new()   # M118: a click on the build number
 
 
 ## M86: this scene again (the next run). A copy that is not the current scene (a test's) only
@@ -3295,12 +3317,11 @@ func open_links() -> void:
 		return
 	links_chart = LinksChart.new()
 	links_chart.name = "LinksChart"
-	var full := Vector2(KitLinks.W, KitLinks.H)
-	var fit := minf(art.x * k / full.x, art.y * k / full.y)
-	var s := floorf(fit)
-	var cs := s / k if s >= 1.0 and s / fit >= LINKS_FILL else fit / k
-	links_chart.scale = Vector2(cs, cs)
-	links_chart.position = (((Vector2(art) - full * cs) * k / 2.0).floor() / k)
+	links_chart.build = BUILD   # M118: CODEX's rev line
+	if tutorial != null:
+		LinksChart.last_section = 0   # M118: the tutorial's chart beats are on LINKS
+	links_chart.calm = SaveGame.reduce_flashing()
+	var cs := fit_full(links_chart, Vector2(KitLinks.W, KitLinks.H))
 	links_chart.frame = Rect2(-links_chart.position / cs, Vector2(art) / cs)
 	links_chart.bar = Rect2((buff_bar.position - links_chart.position) / cs, Vector2(buff_bar.size()) / cs)
 	links_chart.z_index = 54
@@ -3309,8 +3330,91 @@ func open_links() -> void:
 	RunState.set_pause(LINKS_PAUSE, true)
 
 
+## M118: `node`, `full` art px, scaled and centred on the frame as the LINKS chart is; its scale.
+func fit_full(node: Node2D, full: Vector2) -> float:
+	var fit := minf(art.x * k / full.x, art.y * k / full.y)
+	var s := floorf(fit)
+	var cs := s / k if s >= 1.0 and s / fit >= LINKS_FILL else fit / k
+	node.scale = Vector2(cs, cs)
+	node.position = (((Vector2(art) - full * cs) * k / 2.0).floor() / k)
+	return cs
+
+
+# --- M118: the Patch Notes board and WHAT'S NEW ----------------------------------------------------
+
+## The secret combos for the hub's PATCH NOTES tag: found, in all, NEW (found, not yet on the board).
+static func combo_counts() -> Vector3i:
+	var names := {}
+	for row: Array in CardCombos.TABLE:
+		names[String(row[0])] = true
+	var got := 0
+	for n: String in CardProfile.found("combos"):
+		got += 1 if names.has(n) else 0
+	var fresh := 0
+	for n: String in CardProfile.fresh_combos():
+		fresh += 1 if names.has(n) else 0
+	return Vector3i(got, names.size(), fresh)
+
+
+## The board over the hub (the robot is in its folder), as big as the LINKS chart.
+func open_patch_board() -> void:
+	if is_instance_valid(patch_board):
+		return
+	patch_board = PatchBoard.new()
+	patch_board.name = "PatchBoard"
+	patch_board.calm = SaveGame.reduce_flashing()
+	patch_board.keyl = PatchBoard.q_label()
+	patch_board.setup(BUILD)
+	var cs := fit_full(patch_board, Vector2(KitBoard.W, KitBoard.H))
+	patch_board.frame = Rect2(-patch_board.position / cs, Vector2(art) / cs)
+	patch_board.z_index = 54
+	patch_board.closed.connect(close_patch_board)
+	_ui.add_child(patch_board)
+	RunState.set_pause(BOARD_PAUSE, true)
+
+
+## The board closed: its NEW flags are spent (the save), the robot steps out of the folder.
+func close_patch_board() -> void:
+	if is_instance_valid(patch_board):
+		patch_board.queue_free()
+	patch_board = null
+	RunState.set_pause(BOARD_PAUSE, false)
+	CardProfile.mark_combos_seen()
+	if is_instance_valid(hub):
+		hub.board_closed(combo_counts())
+
+
+## WHAT'S NEW over the title (or whatever is up), centred.
+func open_whats_new() -> void:
+	if is_instance_valid(whats_new):
+		return
+	whats_new = WhatsNew.new()
+	whats_new.name = "WhatsNew"
+	whats_new.build = BUILD
+	whats_new.position = menu_at(Vector2(WhatsNew.size()))
+	whats_new.frame = Rect2(-whats_new.position, Vector2(art))
+	whats_new.calm = SaveGame.reduce_flashing()
+	if is_instance_valid(title) and title.scene != null and not title.zoomed:
+		whats_new.note = Rect2(title.position + title.note_rect().position - whats_new.position, title.note_rect().size)
+	whats_new.z_index = 55
+	whats_new.closed.connect(close_whats_new)
+	_ui.add_child(whats_new)
+	RunState.set_pause(NEWS_PAUSE, true)
+
+
+func close_whats_new() -> void:
+	if is_instance_valid(whats_new):
+		if whats_new.landed and is_instance_valid(title) and title.scene != null:
+			title.scene.bump_note()   # M118: back in the sticky note
+		whats_new.queue_free()
+	whats_new = null
+	RunState.set_pause(NEWS_PAUSE, false)
+
+
 func close_links() -> void:
 	if is_instance_valid(links_chart):
+		if links_chart.codex_seen:
+			CardProfile.mark_combos_seen()   # M118: CODEX was seen: its NEW flags are spent
 		links_chart.queue_free()
 	links_chart = null
 	RunState.set_pause(LINKS_PAUSE, false)
@@ -5798,6 +5902,8 @@ func _forget_lost_combos() -> void:
 	if ids == _shown_ids:
 		return
 	_shown_ids = ids.duplicate()
+	for n: String in CardCombos.formed(ids):
+		CardProfile.discover("combos", n)   # M118: found, for the Patch Notes board (any run, the tutorial)
 	var on := combos_on()
 	if buff_bar != null:
 		buff_bar.keep_combos(on)   # M94: a lost combo's chip leaves the bar

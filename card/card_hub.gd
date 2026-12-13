@@ -11,8 +11,10 @@ extends Node2D
 ##   A RUN drive and TUTORIAL deploy it: bars close over the desktop, "DEPLOYING UNIT...", then `chosen`
 ##   carries the folder and the host starts the run (the tutorial first on a brand-new save), the
 ##   tutorial. DEBUG ROOM deploys it too (M120.2): a real room of the run, the training ground
-##   (CardTraining). UPGRADES is not installed yet (the
-##   Patch Notes board, M118): SYSOP says so. SETTINGS opens the board; SHUT DOWN goes back out to
+##   (CardTraining). UPGRADES is not installed yet (permanent upgrades, later): SYSOP says so.
+## - M118: PATCH NOTES, the folder under the drives: the robot walks in, the folder stays open and
+##   `chosen` carries it (the host opens the PatchBoard); board_closed() lets the robot back out. Its
+##   tag counts the combos found, "NEW" in gold while the board has some to show. SETTINGS opens the board; SHUT DOWN goes back out to
 ##   the title (`chosen` "quit").
 ## Arrows (or W A S D) move between folders by direction; Enter / Space / E take; the mouse hovers
 ## and clicks. reduce_flashing: the rot and the first sector pip stop blinking.
@@ -25,6 +27,7 @@ const RUN := "run"
 const RUN_QUICK := "run_quick"   ## M120.1: stages 1-4 (Tuning.card_quick_stages)
 const TUTORIAL := "tutorial"
 const UPGRADES := "upgrades"
+const PATCH_NOTES := "patch_notes"        ## M118: the Patch Notes board
 const DEBUG := "debug"
 const SETTINGS := "settings"
 const QUIT := "quit"
@@ -35,10 +38,11 @@ const ICONS := [
 	{"id": DEBUG, "x": 34, "y": 182, "ramp": "cyan"},
 	{"id": RUN_QUICK, "x": 191, "y": 88, "ramp": "orange"},
 	{"id": RUN, "x": 367, "y": 88, "ramp": "red"},
+	{"id": PATCH_NOTES, "x": 279, "y": 198, "ramp": "floor"},
 	{"id": SETTINGS, "x": 448, "y": 280, "tray": true},
 	{"id": QUIT, "x": 469, "y": 280, "tray": true},
 ]
-const LABELS := {TUTORIAL: "TUTORIAL", RUN_QUICK: "RUN 1-4", RUN: "RUN 1-7", UPGRADES: "UPGRADES", DEBUG: "DEBUG ROOM", SETTINGS: "SETTINGS", QUIT: "SHUT DOWN"}
+const LABELS := {TUTORIAL: "TUTORIAL", RUN_QUICK: "RUN 1-4", RUN: "RUN 1-7", UPGRADES: "UPGRADES", PATCH_NOTES: "PATCH NOTES", DEBUG: "DEBUG ROOM", SETTINGS: "SETTINGS", QUIT: "SHUT DOWN"}
 const TALK_TIME := 1.2                    ## SYSOP's mouth moves this long after a line
 const TYPE_PX := 600.0                    ## the console line types this many px a second
 const WALK := 200.0                       ## the robot's walk, px a second (240 going in)
@@ -50,7 +54,8 @@ var tutorial_due := false
 var version := ""
 var calm := false
 var sel := HOME
-var mode := "desk"                        ## desk | enter | deploy
+var mode := "desk"                        ## desk | enter | deploy | board (M118: the robot is in PATCH NOTES)
+var combos := Vector3i.ZERO               ## M118: combos found, in all, NEW (PATCH NOTES' tag)
 var mode_t := 0.0
 var t := 0.0
 var target := -1                          ## the folder going in
@@ -208,7 +213,11 @@ func _line_of(id: String) -> String:
 		RUN_QUICK:
 			return "RUN 1-4: QUICK. 4 SECTORS, ROOT LAST. THE TUTORIAL GOES FIRST." if tutorial_due else "RUN 1-4: QUICK. 4 SECTORS, ROOT LAST."
 		UPGRADES:
-			return "UPGRADES: THE PATCH NOTES BOARD. NOT INSTALLED YET."
+			return "UPGRADES: PERMANENT UPGRADES. NOT INSTALLED YET."
+		PATCH_NOTES:
+			if combos.z > 0:
+				return "PATCH NOTES: %d NEW COMBO%s ON THE BOARD." % [combos.z, "" if combos.z == 1 else "S"]
+			return "PATCH NOTES: THE SECRET COMBOS. %d OF %d FOUND." % [combos.x, combos.y]
 		DEBUG:
 			return "DEBUG ROOM: A TRAINING GROUND. REAL BUGS THAT STAND STILL."
 		SETTINGS:
@@ -257,10 +266,20 @@ func confirm() -> void:
 		SETTINGS, QUIT:
 			chosen.emit(id)
 		UPGRADES:
-			say("NOT INSTALLED YET. THE BOARD COMES SOON.")
+			say("NOT INSTALLED YET. LATER.")
 		_:
 			target = sel
 			_set_mode("enter")
+
+
+## M118: the board closed: the robot steps back out of PATCH NOTES. `c`: the combos now (found, all,
+## NEW).
+func board_closed(c := combos) -> void:
+	combos = c
+	bot.hidden = false
+	target = -1
+	_set_mode("desk")
+	say(_line_of(String(ICONS[sel].id)))
 
 
 func _set_mode(m: String) -> void:
@@ -288,6 +307,10 @@ func step(dt: float) -> void:
 			var r := icon_rect(target)
 			if _walk(bot, Vector2(r.get_center().x, r.end.y - 6), 240.0, dt):
 				bot.hidden = true
+				if String(ICONS[target].id) == PATCH_NOTES:
+					_set_mode("board")   # M118: the host opens the board; board_closed() brings the robot out
+					chosen.emit(PATCH_NOTES)
+					return
 				_set_mode("deploy")
 				say("UNIT DEPLOYED. TRAINING." if String(ICONS[target].id) == DEBUG else "UNIT DEPLOYED. GOOD HUNTING.")
 		"deploy":
@@ -439,6 +462,8 @@ func _tag(id: String) -> Array:
 			return ["SAFE", "cyan"]
 		UPGRADES:
 			return ["SOON", "grey"]
+		PATCH_NOTES:
+			return ["NEW", "gold"] if combos.z > 0 else ["%d/%d" % [combos.x, combos.y], "cyan"]
 	return ["", ""]
 
 
