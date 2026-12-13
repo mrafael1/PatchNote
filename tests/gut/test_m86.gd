@@ -137,6 +137,8 @@ func test_the_tutorial_is_due_on_a_new_save_only() -> void:
 	# PLAY, then the hub's RUN (M123): the tutorial on a new save, the run on an old one.
 	await _boot(false)
 	game.open_title()
+	assert_true(is_instance_valid(game.whats_new), "M118: an old save (no last_build) reads WHAT'S NEW once")
+	game.close_whats_new()   # M118: an old save is a returning player: WHAT'S NEW first
 	game._on_title(CardTitle.PLAY)
 	assert_not_null(game.hub, "M123: PLAY opens the hub")
 	game._on_hub(CardHub.RUN)
@@ -147,6 +149,7 @@ func test_the_tutorial_is_due_on_a_new_save_only() -> void:
 	SaveGame.go_inert()
 	CardProfile.load_profile()
 	game.open_title()
+	game.close_whats_new()   # M118: an old save is a returning player: WHAT'S NEW first
 	game._on_title(CardTitle.PLAY)
 	game._on_hub(CardHub.RUN)
 	assert_true(CardGame.next_tutorial, "a new save: RUN plays the tutorial first")
@@ -250,6 +253,7 @@ func test_the_start_screen_buttons() -> void:
 	await _boot(false)
 	assert_null(game.title, "a test boot: no start screen")
 	game.open_title()
+	game.close_whats_new()   # M118: an old save is a returning player: WHAT'S NEW first
 	assert_true(get_tree().paused, "the run waits under it")
 	game._on_title(CardTitle.DIFFICULTY)
 	assert_true(is_instance_valid(game.pick), "the pick opens")

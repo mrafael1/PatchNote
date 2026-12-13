@@ -41,6 +41,7 @@ const FEEDBACK := "feedback"            ## M88 (owner 2026-12-06): the feedback 
 const SETTINGS := "settings"            ## M114
 const RESUME := "resume"                ## M114: the pause menu's
 const TO_TITLE := "to_title"            ## M114: the pause menu's
+const WHATS_NEW := "whats_new"          ## M118: a click on the build number (the host opens WHAT'S NEW)
 const IDS: Array[String] = [PLAY, SETTINGS, FEEDBACK, QUIT]   ## M122 (v31): four rows
 const PAUSE_IDS: Array[String] = [RESUME, SETTINGS, CONTROLS, TO_TITLE]
 const W := 220
@@ -134,6 +135,15 @@ func button_under(at: Vector2) -> int:
 		if board_rect(i).has_point(at):
 			return i
 	return -1
+
+
+## M118: true when `at` is on the build number under the logo (desk mode).
+func version_under(at: Vector2) -> bool:
+	if not desk or version == "":
+		return false
+	var w := KitArt.text_width(version)
+	var s := Vector2(KitDesk.screen_at(frame))
+	return Rect2(s + Vector2((KitDesk.SW - w) / 2, 40), Vector2(w, 9)).grow(3).has_point(at)
 
 
 func _ready() -> void:
@@ -317,6 +327,8 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 			var o := button_under(at)
 			if o >= 0:
 				take(o)
+			elif version_under(at):
+				chosen.emit(WHATS_NEW)   # M118
 			elif scene != null:
 				scene.click(at)   # M122.1: the mug, the poster, the desk bugs
 		return true

@@ -94,6 +94,10 @@ static func folder(ramp: String, open: bool, kind: String) -> KitBuf:
 			b.rect(32, 19, 2, 3, k).rect(32, 23, 2, 1, k)
 		elif kind == "tutorial":   # a mortarboard
 			b.rect(29, 18, 8, 2, hi).rect(31, 17, 4, 1, hi).rect(30, 20, 6, 2, hi).rect(37, 19, 1, 4, KitArt.c("bone", 4))
+		elif kind == "patch_notes":   # M118: an IC chip on its legs
+			b.rect(29, 17, 9, 8, k).rect(30, 18, 7, 6, hi).rect(30, 18, 7, 1, KitArt.c("bone", 4)).put(31, 19, k)
+			for i in 3:
+				b.put(28, 18 + i * 2, hi).put(38, 18 + i * 2, hi)
 		elif kind == "upgrades":   # an arrow up
 			b.rect(32, 17, 2, 7, hi).rect(31, 18, 4, 1, hi).rect(30, 19, 6, 1, hi).rect(29, 20, 8, 1, hi)
 		else:                      # a target
