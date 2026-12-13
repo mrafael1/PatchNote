@@ -1,4 +1,29 @@
-# Next playtest: M124 to M124.6, living light (PLAN 2.30-2.36)
+# Next playtest: M117, the tutorial (PLAN 2.37)
+
+- **The LINKS chart:** click the passives bar (beside your hearts) or press Tab: the game pauses on a four-page picture card (1 EDGES, 2 COLOURS, 3 STACKING, 4 LEVELS). Keys 1-4 or the tabs pick a page, Q / E flip, Tab or Esc closes. It reopens on the page you last read. In the tutorial, your first link sends you straight to it (no more lines about links), then one line on the secret combo. Room 2's hook post is a tile farther, so the zip never drops you on the void. After room 4's fight, SYSOP points at your bits and says they are your money. Chips lying on the floor (and offered) glow in their two edge colours. The controls card lists the LINKS chart and no longer lists fullscreen and volume (they are in SETTINGS).
+- **Room 3: the three modules land together** and can't be picked up until SYSOP has explained the colour bars on their top and bottom. Each line waits for you (Enter or click: NEXT) and an arrow points at the bar it talks about.
+- **After your first link, SYSOP explains the passives bar** beside your hearts (X2 = two links of one colour, a gold corner = its LV from the armory) **and secret combos** (green rim: two modules anywhere on the card, like Grapple + Crates = YEET), one NEXT at a time. The door opens after that.
+- **Secret combos show which modules made them:** their two icons under the name on the SECRET COMBO plate, and next to its name when you point at its chip on the passives bar.
+- **SYSOP turns gold** (its whole case, not only a glow around it) when a reroll is ready.
+- **Room 2 fixes:** grappling a side wall over the gap no longer leaves you floating above the void (you're put back on solid floor), and the bridge's edge now matches what you see.
+
+- **Six rooms, each lit by what you learn.** Each room starts dark; doing what SYSOP asks powers it, and a lit door is open.
+- **1 POWER ON.** Walking powers the room, then a red FIREWALL across it: walking into it bounces you back, a dash goes through.
+- **2 FIRST MODULE.** Take GRAPPLE, then cross a gap in the floor by grappling to the far wall. A bridge lights up behind you.
+- **3 LINKS** (three modules and the snap) and **4 FIRST FIGHT** as before.
+- **5 WORKSHOP.** A free core (a module goes up to V1.0), then drop a module on SYSOP's antenna: it recompiles it into three, and you take one.
+- **6 MINI-BOSS: INSTALLER.EXE.** A setup window on legs. Its progress bar fills, and at 100% it fires a ring (step into a gap or dash through). At half health it gets stuck at 99%, then fires twice. The tutorial can't kill you (you keep one heart).
+- **Room 2 has a post past the gap** to hook onto.
+- **Links explained:** modules have edges; when two touching edges match in colour they link, a passive boost. A chart in room 3 shows each colour's power (cyan fire rate, red damage, violet move speed, orange reload, mint kill bits).
+- **Hints:** stand still for a moment and a gold arrow shows what to do (the firewall, the chip, the post with an aim line, the two bays to swap on your card, the core, SYSOP, the door).
+- **SYSOP talks beside its line** in the tutorial; in the workshop it goes back to its spot for the reroll.
+- **SYSOP glows gold when a reroll is ready** (in the run too).
+- **SYSOP's lines show big on the room** (top middle; low in the boss room), not only on the console below.
+- **Leaving.** On your first RUN the last door leads into the real run; from the hub's TUTORIAL folder it brings you back to the hub. Hold Enter to skip, as before.
+
+One-liner (PLAN 3, M117): Is INSTALLER.EXE too easy, or about right for a first fight?
+
+# Earlier: M124 to M124.6, living light (PLAN 2.30-2.36)
 
 - **Every stage lights itself.** The floor is a step darker and is lit by the room's own machine: the buses from each door (cyan in stage 1, gold in stage 2), the key traces, the server racks, the wall lamps and monitors, the door locks, you, your shots and the bits.
 - **A fight room wakes.** When you walk into a room with enemies it starts dim, then power runs along the buses from the doors inward.

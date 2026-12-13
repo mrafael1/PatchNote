@@ -26,6 +26,12 @@ func _ready() -> void:
 	_t0 = Time.get_ticks_msec()
 
 
+## M117.3: how far a lying chip floats up now (art px), the same for every chip (the tutorial's
+## marks follow it).
+static func bob_now() -> int:
+	return [0, 1, 2, 2, 2, 1, 0, 0][int(Time.get_ticks_msec() / 125.0) % 8] as int
+
+
 func since() -> float:
 	return (Time.get_ticks_msec() + time_shift - _t0) / 1000.0
 
@@ -57,8 +63,42 @@ static func edge_pips(on: CanvasItem, id: String, r: Rect2, s := 1.0) -> void:
 		on.draw_rect(Rect2(at.position.x - s, at.position.y, at.size.x + 2.0 * s, at.size.y), KitArt.ink())
 		# M99.1 (owner 2026-12-09: floor colours read alike): the saturated step 2 under a step-3 lit
 		# row (was 3 under 4: the step-4 row is near white for every colour).
-		on.draw_rect(at, col[2])
-		on.draw_rect(Rect2(at.position, Vector2(at.size.x, s)), col[3])
+		var body: Color = col[2]
+		var lit: Color = col[3]
+		if e[i] == "mint":
+			# Owner 2026-12-13: the green bar matches its glow (greener and more saturated than mint,
+			# to part it from cyan).
+			body.h = 0.37
+			body.s = 0.95
+			lit.h = 0.37
+			lit.s = 0.75
+		on.draw_rect(at, body)
+		on.draw_rect(Rect2(at.position, Vector2(at.size.x, s)), lit)
+
+
+## M117.4 (owner 2026-12-13, kept after a live test): a resting or offered chip's two colour bars
+## glow in their colour, to tell the colours apart on the floor. Stacked halos along each edge, each
+## 1 px wider, drawn under the chip (its art stays clean). Steady: no flash to respect.
+const EDGE_GLOW_A := 0.24
+const EDGE_GLOW_R := 4
+static func edge_glow(on: CanvasItem, id: String, r: Rect2, s := 1.0) -> void:
+	var e := CardCombos.edge_colours(id)
+	for i in 2:
+		if e[i] == "":
+			continue
+		var c: Color = KitArt.ramp(e[i])[3]
+		c.a = EDGE_GLOW_A
+		if e[i] == "mint":
+			# Owner 2026-12-13: green more pronounced beside blue: the saturated step 2, pulled from
+			# teal towards pure green, a little stronger (the glow only; the bar keeps its mint).
+			c = KitArt.ramp(e[i])[2]
+			c.h = 0.37
+			c.s = 0.95
+			c.a = EDGE_GLOW_A * 1.3
+		var at := pip_rect(r, i == 1, s)
+		at = Rect2(r.position.x, at.position.y, r.size.x, at.size.y)   # the chip's whole edge
+		for n in range(1, EDGE_GLOW_R + 1):
+			on.draw_rect(at.grow(n * s), c)
 
 
 ## M95.2: where a pip sits on the chip's box `r`: PIP wide, centred, on its top or bottom border.
@@ -84,6 +124,7 @@ func _draw() -> void:
 		var u := since() / ARC
 		var p := from.lerp(Vector2(0, -cs.y - 6), u) + Vector2(0, -sin(u * PI) * 30.0)
 		var air := (p - Vector2(cs.x / 2.0, 0)).round()
+		edge_glow(self, id, Rect2(air, cs))
 		draw_texture(chip, air)
 		edge_pips(self, id, Rect2(air, cs))
 		return
@@ -91,10 +132,11 @@ func _draw() -> void:
 	var hop := 0.0
 	if from != Vector2.ZERO and after < BOUNCE and not SaveGame.reduce_flashing():
 		hop = roundf(sin(after / BOUNCE * PI) * 4.0)
-	var bob := [0, 1, 2, 2, 2, 1, 0, 0][k % 8] as int
+	var bob := bob_now()
 	var shadow := KitArt.shadow_tex(18 - bob * 2, 4)
 	draw_texture(shadow, Vector2(-shadow.get_width() / 2.0, -2))
 	var top := -cs.y - 6 - bob - hop
+	edge_glow(self, id, Rect2(Vector2(-cs.x / 2.0, top), cs))
 	draw_texture(chip, Vector2(-cs.x / 2.0, top))
 	# M95.2: its teeth's colours on its own top and bottom borders (the tag's bar on the floor went).
 	edge_pips(self, id, Rect2(Vector2(-cs.x / 2.0, top), cs))

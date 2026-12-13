@@ -66,7 +66,7 @@ static func chips_of(e: Dictionary) -> Array:
 	var y := 0.0
 	if String(e["secret"]) != "":
 		out.append(["secret", String(e["src"]), 8.0, String(e["secret"])])
-		y = float(KitReadout.combo_size(String(e["secret"])).y)
+		y = float(KitReadout.combo_size(String(e["secret"]), (e.get("mods", []) as Array).size()).y)
 	for st: Array in strips(e):
 		out.append(["snap", String(st[2]), y, String(st[0])])   # M94.2: + the name (its glyph)
 		y += PITCH
@@ -120,27 +120,30 @@ static func strips(e: Dictionary) -> Array:
 	return out
 
 
-static func _entry(secret_name: String, snap_tag: String) -> Dictionary:
+## M117.3: `mods` the secret's modules (their icons under its name); none given: its first row's.
+static func _entry(secret_name: String, snap_tag: String, mods: Array = []) -> Dictionary:
 	var row := CardCombos.boost_row(snap_tag)
-	return {"secret": secret_name, "src": CardCombos.source(secret_name) if secret_name != "" else "",
+	if secret_name != "" and mods.is_empty():
+		mods = CardCombos.members(secret_name)
+	return {"mods": mods.duplicate(), "secret": secret_name, "src": CardCombos.source(secret_name) if secret_name != "" else "",
 		"snap": snap_tag, "readout": String(row[4]) if row.size() > 4 else "",
 		"snap_src": CardCombos.source(snap_tag) if snap_tag != "" else "", "sub_at": 0.0, "more": []}
 
 
 ## A secret combo formed. It takes the lone snap on screen as its tab if that one just came;
 ## otherwise it is the next banner.
-func secret(name: String) -> void:
+func secret(name: String, mods: Array = []) -> void:
 	for e: Dictionary in queue:
 		if String(e["secret"]) == name:
 			return
 	if queue.size() == 1 and String(queue[0]["secret"]) == "" and age < MERGE:
 		var tag := String(queue[0]["snap"])
 		var more: Array = queue[0]["more"]
-		queue[0] = _entry(name, tag)
+		queue[0] = _entry(name, tag, mods)
 		queue[0]["more"] = more
 		age = 0.0
 	else:
-		queue.append(_entry(name, ""))
+		queue.append(_entry(name, "", mods))
 	_wake()
 
 
@@ -265,8 +268,12 @@ func _draw() -> void:
 		_draw_more(more, dy + PITCH, a)
 		draw_texture(st, Vector2(-roundf(st.get_width() / 2.0), dy), Color(1, 1, 1, a))
 		return
-	var plate := KitArt.tex_of("combo_plate|%s|%d" % [name, int(white)], func() -> KitBuf:
-		var b := KitReadout.combo_plate(name, src)
+	var mods: Array = e.get("mods", [])
+	var plate := KitArt.tex_of("combo_plate|%s|%s|%d" % [name, ",".join(PackedStringArray(mods)), int(white)], func() -> KitBuf:
+		var icons: Array = []
+		for id in mods:
+			icons.append(KitCard.icon(String(id), CardModules.tag_of(String(id))))
+		var b := KitReadout.combo_plate(name, src, icons)
 		return b.flashed() if white else b)
 	var px := -roundf(plate.get_width() / 2.0)
 	if tag != "":

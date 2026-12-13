@@ -92,7 +92,7 @@ func test_the_room_view_wears_the_boot_look_and_the_tutorial_does_not() -> void:
 			if bios.has(t.at(x, y)):
 				found = true
 	assert_true(found, "the floor tile is BIOS blue")
-	assert_eq(CardTutorial.stage().biome, "", "the tutorial keeps its look (M117 redoes it)")
+	assert_eq(CardTutorial.stage().biome, "", "the tutorial keeps the board's look (M117: lit by its lessons)")
 
 
 func test_each_key_lights_its_wings_trace_once() -> void:

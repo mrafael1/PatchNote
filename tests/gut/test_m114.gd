@@ -314,7 +314,7 @@ func test_module_keys_read_the_layout() -> void:
 func test_blobs_lines_name_the_players_keys() -> void:
 	await _boot()   # the run makes `interact`
 	assert_eq(InputSetup.expand_caps(CardTutorial.L_GRAPPLE), "A MODULE! WALK TO IT, PRESS E.")
-	assert_eq(InputSetup.expand_caps(CardTutorial.L_DASH), "NOW DASH: SHIFT OR RIGHT CLICK.")
+	assert_eq(InputSetup.expand_caps(CardTutorial.L_DASH), "A FIREWALL. DASH THROUGH IT: SHIFT.")
 	assert_eq(InputSetup.expand_caps(CardTutorial.L_MORE), "NEXT ONE. E AGAIN.")
 	for line: String in [CardTutorial.L_DASH, CardTutorial.L_GRAPPLE, CardTutorial.L_MORE]:
 		assert_false(InputSetup.expand_caps(line).contains("{"), "no token left")

@@ -105,6 +105,9 @@ var _idle_k := 0
 var _muzzles: Array = []   ## [[art px, s left]]
 var ramp: Array[Color] = []   ## the powered buses' [glow, body, core] (cyan in boot, gold on the board)
 var boss_k := 0.0          ## M124.1: 0..1 through the boss's tell under way (0: none)
+## M117: the tutorial's lesson, 0..1: the room is powered as far as its lesson is done (the buses
+## flood from the doors, the floor comes up from asleep to clear). -1: not a lesson room.
+var lesson := -1.0
 var _boss_at := Vector2.ZERO
 var _release := 0.0        ## s left of the release flash
 var _drain_left := 0.0
@@ -150,6 +153,7 @@ var halos: Array = []
 ## A room is shown: its buses (KitBoot.light_buses), asleep if it still has a fight.
 func show(r: StageRoom, p_biome := "boot") -> void:
 	biome = p_biome
+	lesson = -1.0   # M117: the tutorial sets its own after the room is shown
 	ramp = KitBoot.bus_ramp() if biome == "boot" else KitProps.bus_ramp()
 	cells.clear()
 	_freed.clear()
@@ -274,6 +278,8 @@ func _heap_cells(r: StageRoom) -> void:
 
 ## 0..1: how far the power has flooded the buses from the doors.
 func power() -> float:
+	if lesson >= 0.0:
+		return lesson
 	if not wake:
 		return 1.0
 	var u := clampf((awake_t - WAKE_DELAY) / WAKE_S, 0.0, 1.0)
@@ -288,7 +294,9 @@ func drain() -> float:
 ## The floor's light with nothing near (the shader's ambient).
 func ambient() -> float:
 	var a := AMB_CLEAR
-	if wake:
+	if lesson >= 0.0:
+		a = lerpf(AMB_ASLEEP, AMB_CLEAR, lesson)
+	elif wake:
 		a = lerpf(AMB_ASLEEP, AMB_FIGHT, power())
 		if clear_t >= 0.0:
 			a += (AMB_CLEAR - AMB_FIGHT) * minf(1.0, clear_t / CLEAR_S)

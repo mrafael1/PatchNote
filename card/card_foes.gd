@@ -172,6 +172,8 @@ static func spawn(id: String, at: Vector2, stage_no := 1) -> Node:
 		if stage_no == 6:
 			return SourceFoes.spawn("linter", at)   # M112b: stage 6's elite, THE LINTER
 		return RunState.spawn(ELITE_SCENE, at, {&"from_spawner": true})
+	if id == "installer":
+		return InstallerBoss.spawn(at)   # M117: the tutorial's mini-boss
 	if id == "boss":
 		if stage_no == 2:
 			return HeapFoes.spawn("defrag", at)   # M79b: stage 2's boss
