@@ -471,7 +471,7 @@ func test_swarm_brings_more_enemies_each_weaker() -> void:
 		assert_true(e.has_meta(&"card_swarm"))
 		assert_eq(h.max_hp(), roundf(h.max_hp()), "whole points")
 		# M103: a plain enemy's HP takes the stage ramp first (CardFoes.common_hp), then x0.6 whole.
-		var plain := {"beetle": 3.0, "worm": 3.0, "spy": 2.0, "bomb": 2.0, "trojan": 12.0}
+		var plain := {"beetle": 3.0 * Tuning.card_beetle_hp, "worm": 3.0, "spy": 2.0, "bomb": 2.0, "trojan": Tuning.tank_hp}
 		var look := CardFoes.look_of(e)
 		if plain.has(look):
 			var ramp := 1.0 if look == "trojan" else CardFoes.common_hp(1)   # M103.1: not the trojan
@@ -518,7 +518,7 @@ func test_champion_crowns_one_enemy_a_room_and_pays_a_rank_once() -> void:
 	assert_true(kit.crown and kit.bar, "clearly marked: a crown and a life bar")
 	assert_gt(kit.px, KitActor.PX, "and drawn bigger")
 	var h := Component.find(champ, Health) as Health
-	var plain := {"beetle": 3.0, "worm": 3.0, "spy": 2.0, "bomb": 2.0, "trojan": 12.0, "glitch": 3.0}
+	var plain := {"beetle": 3.0 * Tuning.card_beetle_hp, "worm": 3.0, "spy": 2.0, "bomb": 2.0, "trojan": Tuning.tank_hp, "glitch": 3.0}
 	assert_almost_eq(h.max_hp(), float(plain[CardFoes.look_of(champ)]) * (1.0 if CardFoes.look_of(champ) == "trojan" else CardFoes.common_hp(1)) * Tuning.card_champion_hp, 0.01, "tougher (M103: the stage ramp)")
 	assert_gt(float(m.widget_state()["hp"]), 0.0)
 	assert_eq(m.call(&"champion"), champ)

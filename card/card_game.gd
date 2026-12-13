@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M117.6"
+const BUILD := "M120"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -940,7 +940,10 @@ func enter_room(index: int, from: String) -> void:
 			var foe_key := "s%d" % i
 			if r.killed.has(foe_key):
 				continue
-			var foe := CardFoes.spawn(s[0], _spawn_point(r, s[1], s[2]), stage.stage_no)
+			var at := _spawn_point(r, s[1], s[2])
+			if String(s[0]) == StageRoom.ELITE and CardFoes.epic_anchored(stage.stage_no):
+				at = StageRoom.middle()   # M120: shown STAGE 1-2's epic holds its room's centre
+			var foe := CardFoes.spawn(s[0], at, stage.stage_no)
 			if foe != null:
 				foe.set_meta(SPAWN_KEY, foe_key)
 				if String(s[0]) != "boss" and foe.get(&"card_boss") != true:   # M117: no boss sleeps (the tutorial's INSTALLER.EXE)

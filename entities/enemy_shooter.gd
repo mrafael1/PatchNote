@@ -32,6 +32,9 @@ var runs := 0              ## M107: runs from the player started (tests)
 var _run_left := 0.0       ## M107: seconds of the run left
 var _run_cd := 0.0
 var _run_dir := Vector2.ZERO
+## M120 (owner balance pass): false in shown STAGE 1-2 (CardFoes.ranged_runs, a spawn param): it
+## never runs from the player there, so its shots come from where it stood.
+var can_run := true
 
 @onready var mover: Mover = $Mover
 @onready var health: Health = $Health
@@ -51,7 +54,8 @@ func _ready() -> void:
 	mover.accel = Tuning.enemy_accel
 	shooter.faction = &"enemy"
 	# M84: Normal's shorter cooldown (RunState.rules.enemy_cooldown_mult; 1.0 on Easy, an exact no-op).
-	shooter.cooldown = maxf(0.0, Tuning.shooter_fire_interval - Tuning.shooter_windup) * RunState.rules.enemy_cooldown_mult
+	# M120: every ranged common's cooldown times Tuning.card_ranged_cd_mult (CardFoes.ranged_cd); the tell keeps its length.
+	shooter.cooldown = maxf(0.0, Tuning.shooter_fire_interval - Tuning.shooter_windup) * RunState.rules.enemy_cooldown_mult * CardFoes.ranged_cd()
 	shooter.projectile_speed = Tuning.shooter_projectile_speed
 	var v := EnemyDB.variant(variant) if variant != &"" else null
 	if v != null and v.telegraph > 0.0:
@@ -115,7 +119,7 @@ func _physics_process(delta: float) -> void:
 				steer = dir
 			EnemyCommon.Keep.BACK:
 				steer = -dir
-				if _run_cd <= 0.0 and _windup_left < 0.0:
+				if can_run and _run_cd <= 0.0 and _windup_left < 0.0:
 					# M107: it runs: a burst away, toward open floor.
 					_run_dir = EnemyCommon.run_dir(self, -dir)
 					_run_left = Tuning.card_run_time

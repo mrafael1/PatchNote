@@ -9,6 +9,8 @@ extends Node2D
 ## boss's own parts are not pulled. A calm follows; the next bar starts Tuning.kernel_grav_every
 ## after the last. The wall goes N, E, S, W in a fixed order, at most `max_flips` flips (-1: no
 ## cap). Each flip starts the engine's grace (Tuning.kernel_grav_grace). Fixed timings: no draws.
+## M120 (owner balance pass 2026-12-13: "gravity effects apply to the player only"): walkers and
+## enemy bullets are no longer pulled (Tuning.kernel_grav_walker and kernel_grav_bullet are 0: off).
 ## It never writes RunState.rules (the old campaign's platformer gravity stays off): the push is
 ## Mover.drift, so the player's own time (RunState.player_rate) scales it like any of its moves.
 ## It holds still while slow motion holds the world (its frozen list).
@@ -112,12 +114,16 @@ func _push(delta: float) -> void:
 			pm.drift += dir * pm.speed * Tuning.kernel_grav_player
 			pulled += 1
 	for e in tree.get_nodes_in_group(&"enemy"):
+		if Tuning.kernel_grav_walker == 0.0:
+			break   # M120: off
 		if e.is_queued_for_deletion() or floats(e):
 			continue
 		var em := Component.find(e, Mover) as Mover
 		if em != null:
 			em.drift += dir * Tuning.kernel_grav_walker
 	for s in tree.get_nodes_in_group(&"enemy_projectile"):
+		if Tuning.kernel_grav_bullet == 0.0:
+			break   # M120: off
 		if not s.is_queued_for_deletion() and s.get(&"velocity") is Vector2:
 			s.set(&"velocity", (s.get(&"velocity") as Vector2) + dir * Tuning.kernel_grav_bullet * delta)
 	var inside := StageRoom.floor_rect().grow(-14.0)

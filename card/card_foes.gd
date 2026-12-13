@@ -171,7 +171,11 @@ static func spawn(id: String, at: Vector2, stage_no := 1) -> Node:
 			return NetworkFoes.spawn("mitm", at)   # M111b: stage 5's elite, MAN-IN-THE-MIDDLE
 		if stage_no == 6:
 			return SourceFoes.spawn("linter", at)   # M112b: stage 6's elite, THE LINTER
-		return RunState.spawn(ELITE_SCENE, at, {&"from_spawner": true})
+		# M120: the KEY STAGE's and THE BOARD's epic holds the spot it spawns on (its room's centre).
+		var elite_params := {&"from_spawner": true}
+		if epic_anchored(stage_no):
+			elite_params[&"anchor_at"] = at
+		return RunState.spawn(ELITE_SCENE, at, elite_params)
 	if id == "installer":
 		return InstallerBoss.spawn(at)   # M117: the tutorial's mini-boss
 	if id == "boss":
@@ -230,7 +234,31 @@ static func spawn(id: String, at: Vector2, stage_no := 1) -> Node:
 		var gp := Spawner.variant_params(EnemyDB.variant(SPLITTER))
 		gp[&"hp_mult"] = float(gp[&"hp_mult"]) * kind_hp * ramp
 		return RunState.spawn(Spawner.SCENES[BASE[id]], at, gp)
-	return RunState.spawn(Spawner.SCENES[BASE[id]], at, {&"from_spawner": true, &"hp_mult": kind_hp * ramp})
+	var params := {&"from_spawner": true, &"hp_mult": kind_hp * ramp}
+	if id == "beetle":
+		params[&"hp_mult"] = kind_hp * ramp * Tuning.card_beetle_hp   # M120: the Ladybug's base HP
+	elif id == "spy":
+		params[&"can_run"] = ranged_runs(stage_no)   # M120: no evasive run in shown STAGE 1-2
+	return RunState.spawn(Spawner.SCENES[BASE[id]], at, params)
+
+
+## M120 (owner balance pass 2026-12-13): a ranged enemy (the spy, the pointer) runs from a player who
+## closes in (card_run_*) only from stage_no Tuning.card_ranged_run_stage on: never in the KEY STAGE
+## or THE BOARD (shown STAGE 1-2), so their shots come from where they stood.
+static func ranged_runs(stage_no: int) -> bool:
+	return stage_no >= Tuning.card_ranged_run_stage
+
+
+## M120: what every ranged common's attack cooldown is multiplied by (all stages; the tells keep
+## their length).
+static func ranged_cd() -> float:
+	return Tuning.card_ranged_cd_mult
+
+
+## M120 (owner 2026-12-13: "epic from stage 1 & 2 should stay in the center of their room"): true
+## when stage `stage_no`'s virus elite spawns on its room's centre and holds it (card_elite.gd anchor_at).
+static func epic_anchored(stage_no: int) -> bool:
+	return stage_no <= Tuning.card_epic_anchor_stage
 
 
 ## M112b: an earlier stage's elite as it stands beside THE LINTER: its own HP times

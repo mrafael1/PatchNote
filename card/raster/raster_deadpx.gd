@@ -35,7 +35,7 @@ func mine(b: int) -> bool:
 
 func _before_tick(delta: float) -> bool:
 	_t += delta
-	var beat := maxf(Tuning.raster_deadpx_beat, 0.05)
+	var beat := maxf(Tuning.raster_deadpx_beat * CardFoes.ranged_cd(), 0.05)   # M120: x card_ranged_cd_mult
 	var b := int(_t / beat)
 	var to_next := (b + 1) * beat - _t
 	visual.telegraph = 0.0

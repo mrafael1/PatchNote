@@ -107,7 +107,7 @@ func _attack_step(delta: float, to_player: Vector2, distance: float) -> bool:
 	else:
 		_next -= delta
 		if _next <= 0.0 and distance > 1.0:
-			_next = Tuning.source_merge_every * RunState.rules.enemy_cooldown_mult
+			_next = Tuning.source_merge_every * RunState.rules.enemy_cooldown_mult * CardFoes.ranged_cd()   # M120
 			_left = ktell(Tuning.source_merge_tell)
 			_aim = to_player / distance
 	visual.rim = 0.0

@@ -244,7 +244,7 @@ func test_a_gravity_room_flips_the_walls_in_order_and_ends() -> void:
 	assert_null(game.gravity_bug, "the event ends with the fight")
 
 
-func test_gravity_pushes_the_player_walkers_bits_and_shots() -> void:
+func test_gravity_pushes_the_player_and_bits_only() -> void:
 	_tune("kernel_grav_lead", 0.05)
 	_tune("kernel_grav_bar", 0.05)
 	_tune("kernel_grav_pull_s", 5.0)
@@ -266,7 +266,7 @@ func test_gravity_pushes_the_player_walkers_bits_and_shots() -> void:
 	var pm := Component.find(game.player, Mover) as Mover
 	assert_almost_eq(pm.drift_used, up * pm.speed * Tuning.kernel_grav_player, Vector2(0.5, 0.5), "the player drifts at 40% of its speed")
 	var bm := Component.find(beetle, Mover) as Mover
-	assert_almost_eq(bm.drift_used, up * Tuning.kernel_grav_walker, Vector2(0.5, 0.5), "walkers drift fast")
+	assert_eq(bm.drift_used, Vector2.ZERO, "M120: walkers are not pulled (gravity moves the player only)")
 	var wm := Component.find(well, Mover) as Mover
 	assert_eq(wm.drift_used, Vector2.ZERO, "a floater is not pulled")
 	# Walking against the pull keeps 60% of the speed.
@@ -283,7 +283,7 @@ func test_gravity_pushes_the_player_walkers_bits_and_shots() -> void:
 	game._drop(&"gem", mid + Vector2(100, 150))
 	await wait_physics_frames(10)
 	var sv: Vector2 = shot.get(&"velocity")
-	assert_lt(sv.y, -10.0, "the shot curves up")
+	assert_eq(sv, Vector2.RIGHT * 200.0, "M120: the shot flies straight (gravity moves the player only)")
 	var moved := false
 	for p in get_tree().get_nodes_in_group(&"pickup"):
 		if (p as Node2D).global_position.y < mid.y + 150 - 10.0:
@@ -468,7 +468,7 @@ func test_jammer_ignores_an_empty_card_and_an_overclocked_chip_resists() -> void
 	assert_lte(game.card.offline_left(1), Tuning.kernel_jammer_hold * Tuning.card_offline_oc + 0.01, "overclocked: half as long")
 
 
-func test_well_pulls_the_player_and_bends_every_bullet() -> void:
+func test_well_pulls_the_player_and_bends_no_bullet() -> void:
 	await _boot(7, 3)
 	var well := await _one("gwell", Vector2(200, 0))
 	well.set(&"_left", 0.0)
@@ -482,8 +482,8 @@ func test_well_pulls_the_player_and_bends_every_bullet() -> void:
 	await wait_physics_frames(6)
 	var pm := Component.find(game.player, Mover) as Mover
 	assert_lt(pm.drift_used.x, -1.0, "the player is drawn toward it")
-	assert_gt((shot.get(&"velocity") as Vector2).y, 1.0, "an enemy bullet curves into it")
-	assert_gt(int(well.get(&"bent")), 0)
+	assert_eq(shot.get(&"velocity"), Vector2.RIGHT * 200.0, "M120: no bullet bends (gravity moves the player only)")
+	assert_eq(int(well.get(&"bent")), 0)
 	assert_true(bool(well.get(&"floats")), "it floats: gravity leaves it")
 	assert_eq((well.call(&"heap_marks") as Array)[0]["kind"], "inbars")
 	assert_ne(p0, game.player.global_position)
@@ -556,7 +556,7 @@ func test_stage_3_numbers() -> void:
 	var b := CardFoes.spawn("beetle", mid, 3)
 	var l := CardFoes.spawn("leak", mid + Vector2(100, 0), 3)
 	await wait_physics_frames(2)
-	assert_almost_eq(float(b.get(&"hp_mult")), Tuning.card_s3_hp * CardFoes.common_hp(3), 0.0001, "stage 1 kinds x1.5 (M103: times the stage ramp)")
+	assert_almost_eq(float(b.get(&"hp_mult")), Tuning.card_s3_hp * CardFoes.common_hp(3) * Tuning.card_beetle_hp, 0.0001, "stage 1 kinds x1.5 (M103: times the stage ramp; M120: the beetle x0.7)")
 	assert_almost_eq(float(l.get(&"hp_mult")), Tuning.card_s3_hp_heap * CardFoes.common_hp(3), 0.0001, "stage 2 kinds x1.2 (on top of their own; M103: times the ramp)")
 	assert_eq(KernelFoe.ktell(1.0), Tuning.kernel_tell, "tells x0.8")
 	assert_eq(KernelFoe.ktell(0.2), Tuning.kernel_tell_min, "never under 0.45 s")

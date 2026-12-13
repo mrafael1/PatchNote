@@ -328,8 +328,8 @@ func test_enemy_shots_are_a_step_faster_and_are_glyph_key_caps() -> void:
 func test_stage_6_numbers() -> void:
 	assert_eq(Tuning.card_s6_enemies, 2.1)
 	assert_eq(Tuning.card_s6_enemies_max, 13)
-	assert_eq(Tuning.card_stage_hp[6], 2.2)
-	assert_eq(Tuning.card_stage_hp.slice(0, 6), [1.0, 1.2, 1.4, 1.6, 1.8, 2.0] as Array[float], "the earlier stages' ramp is as it was")
+	assert_eq(Tuning.card_stage_hp[6], 1.9)   # M120: the flatter ramp (2.2 before)
+	assert_eq(Tuning.card_stage_hp.slice(0, 6), [1.0, 1.15, 1.3, 1.45, 1.6, 1.75] as Array[float], "the earlier stages' ramp (M120: the flatter one)")
 	assert_eq(Tuning.card_stage_rooms.slice(0, 5), [9, 11, 13, 13, 13] as Array[int])
 	await _boot(7, 6)
 	await _clear()
@@ -341,12 +341,12 @@ func test_stage_6_numbers() -> void:
 	var l6 := CardFoes.spawn("loop", _mid() + Vector2(-250, 150), 6)
 	await wait_physics_frames(2)
 	var hp := func(e: Node) -> float: return (Component.find(e, Health) as Health).max_hp()
-	assert_almost_eq(hp.call(b6), Tuning.chaser_hp * Tuning.card_s6_hp * Tuning.card_hp_all * 2.2, 0.001)
+	assert_almost_eq(hp.call(b6), Tuning.chaser_hp * Tuning.card_s6_hp * Tuning.card_hp_all * Tuning.card_stage_hp[6] * Tuning.card_beetle_hp, 0.001)
 	assert_gt(hp.call(b6), hp.call(b5), "tougher than in THE NETWORK")
-	assert_almost_eq(hp.call(f6), Tuning.network_firewall_hp * Tuning.card_s6_hp_network * Tuning.card_hp_all * 2.2, 0.001, "a NETWORK kind: its own ramp")
-	assert_almost_eq(hp.call(o6), Tuning.raster_overheat_hp * Tuning.card_s6_hp_raster * Tuning.card_hp_all * 2.2, 0.001, "a RASTER kind: its own ramp")
+	assert_almost_eq(hp.call(f6), Tuning.network_firewall_hp * Tuning.card_s6_hp_network * Tuning.card_hp_all * Tuning.card_stage_hp[6], 0.001, "a NETWORK kind: its own ramp")
+	assert_almost_eq(hp.call(o6), Tuning.raster_overheat_hp * Tuning.card_s6_hp_raster * Tuning.card_hp_all * Tuning.card_stage_hp[6], 0.001, "a RASTER kind: its own ramp")
 	assert_eq(hp.call(p6), 2.0, "a PING keeps its 2 HP")
-	assert_almost_eq(hp.call(l6), Tuning.source_loop_hp * Tuning.card_hp_all * 2.2, 0.001, "a SOURCE kind: the stage's ramp")
+	assert_almost_eq(hp.call(l6), Tuning.source_loop_hp * Tuning.card_hp_all * Tuning.card_stage_hp[6], 0.001, "a SOURCE kind: the stage's ramp")
 	assert_eq(KernelFoe.ktell(1.0), maxf(Tuning.kernel_tell_min, Tuning.kernel_tell * RunState.rules.enemy_pause_mult), "the tell time is the KERNEL's")
 
 
@@ -528,7 +528,7 @@ func test_merge_conflict_is_two_halves_that_fire_glyphs() -> void:
 	assert_eq(right.partner, left)
 	assert_true(right.kit_flip and not left.kit_flip, "the right half is the art flipped")
 	assert_eq(CardFoes.look_of(left), "mergehalf")
-	assert_almost_eq(_hp(left).max_hp(), Tuning.source_merge_hp * Tuning.card_hp_all * 2.2, 0.001)
+	assert_almost_eq(_hp(left).max_hp(), Tuning.source_merge_hp * Tuning.card_hp_all * Tuning.card_stage_hp[6], 0.001)
 	var seen := {}
 	for i in 240:
 		await get_tree().physics_frame
@@ -629,7 +629,7 @@ func test_todo_is_a_1_hp_wireframe_that_compiles_into_a_brute() -> void:
 	await wait_seconds(1.0)
 	assert_true(todo.compiled, "it compiled")
 	assert_eq(String(todo.card_look), "todo")
-	assert_almost_eq(_hp(t).max_hp(), 1.0 * Tuning.source_todo_brute_hp * Tuning.card_hp_all * 2.2, 0.001, "x6 HP (times the stage's ramp)")
+	assert_almost_eq(_hp(t).max_hp(), 1.0 * Tuning.source_todo_brute_hp * Tuning.card_hp_all * Tuning.card_stage_hp[6], 0.001, "x6 HP (times the stage's ramp)")
 	assert_eq(Tuning.source_todo_brute_hp, 6.0)
 	assert_eq(_hp(t).hp_ratio, 1.0)
 	assert_true((todo.source_marks() as Array).is_empty(), "no bar once it is built")
@@ -701,7 +701,7 @@ func test_deprecated_is_an_old_kind_in_grey_that_bursts_into_six_warnings() -> v
 	assert_eq(looks.size(), 3, "a beetle, a spy and a bomb")
 	var beetle: Node = looks["beetle"]
 	assert_true(beetle is EnemyWalker)
-	assert_almost_eq(_hp(beetle).max_hp(), Tuning.chaser_hp * Tuning.card_s6_hp * Tuning.card_hp_all * 2.2, 0.001, "its old self with the stage's HP")
+	assert_almost_eq(_hp(beetle).max_hp(), Tuning.chaser_hp * Tuning.card_s6_hp * Tuning.card_hp_all * Tuning.card_stage_hp[6] * Tuning.card_beetle_hp, 0.001, "its old self with the stage's HP")
 	assert_eq((beetle.get_node(^"Kit") as KitActor).look, "dep_beetle", "it wears the struck-through look")
 	_kill(looks["spy"])
 	_kill(looks["bomb"])

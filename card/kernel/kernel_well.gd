@@ -4,6 +4,8 @@ extends KernelFoe
 ## short red bars point inward around it (Tuning.kernel_gwell_tell x kernel_tell: a WALL BAR in
 ## miniature), then for Tuning.kernel_gwell_pull_s it pulls the player (Mover.drift) and bends every
 ## bullet, enemy and player, toward itself within Tuning.kernel_gwell_reach. Fixed cycles: no draws.
+## M120 (owner balance pass: gravity moves the player only): Tuning.kernel_gwell_bend is 0, so it
+## bends no bullet now; it still pulls the player.
 
 enum Pull { DRIFT, TELL, PULL }
 
@@ -61,6 +63,8 @@ func _pull(delta: float) -> void:
 		var pm := Component.find(p, Mover) as Mover
 		if pm != null:
 			pm.drift += (global_position - p.global_position).normalized() * Tuning.kernel_gwell_pull
+	if Tuning.kernel_gwell_bend == 0.0:
+		return   # M120: off (no shot's path changes, not even by a rounding)
 	for group: StringName in [&"enemy_projectile", &"player_projectile"]:
 		for s in get_tree().get_nodes_in_group(group):
 			var n := s as Node2D

@@ -62,7 +62,7 @@ func _attack_step(delta: float, to_player: Vector2, distance: float) -> bool:
 				if _fired >= Tuning.raster_tear_frags:
 					visual.telegraph = 0.0
 					cut = Cut.ROAM
-					_left = Tuning.raster_tear_every
+					_left = Tuning.raster_tear_every * CardFoes.ranged_cd()   # M120: x card_ranged_cd_mult
 	visual.rim = 0.0
 	return true
 
