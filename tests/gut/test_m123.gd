@@ -120,7 +120,7 @@ func test_arrows_move_by_direction_and_sysop_says_what_it_is() -> void:
 	h.handle(motion, h.icon_rect(_idx(CardHub.DEBUG)).get_center())
 	assert_eq(String(CardHub.ICONS[h.sel].id), CardHub.DEBUG, "the mouse hovers")
 	h.tutorial_due = true
-	assert_true(h._line_of(CardHub.RUN).contains("TUTORIAL GOES FIRST"), "a new save is told")
+	assert_true(h._line_of(CardHub.RUN).contains("LOCKED. THE TUTORIAL FIRST."), "a new save is told (M126.2: locked)")
 
 
 func test_run_sends_the_unit_in_then_chosen() -> void:
@@ -142,14 +142,15 @@ func test_run_sends_the_unit_in_then_chosen() -> void:
 	assert_eq(h.mode, "deploy", "keys do nothing while deploying")
 
 
-func test_upgrades_is_not_installed_settings_and_shut_down_go_to_the_host() -> void:
+## M126: UPGRADES is the workshop now (the robot walks in, as CODEX); see test_m126.
+func test_upgrades_walks_in_settings_and_shut_down_go_to_the_host() -> void:
 	var h := _hub()
 	var got: Array[String] = []
 	h.chosen.connect(func(id: String) -> void: got.append(id))
 	h.set_sel(_idx(CardHub.UPGRADES))
 	h.confirm()
-	assert_eq(h.mode, "desk")
-	assert_true(h.line.contains("NOT INSTALLED"))
+	assert_eq(h.mode, "enter")
+	h.board_closed()
 	h.handle(_click(), h.icon_rect(_idx(CardHub.SETTINGS)).get_center())
 	h.handle(_click(), h.icon_rect(_idx(CardHub.QUIT)).get_center())
 	assert_eq(got, [CardHub.SETTINGS, CardHub.QUIT] as Array[String])

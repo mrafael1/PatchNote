@@ -9,9 +9,15 @@ extends RefCounted
 ## Presentation only. The board is live: lights(t) lists the pixels that flicker.
 
 const W := 102
-const UNITS := 4
+const UNITS := 4       ## the bays a card has without EXPANSION BAY
 const WY0 := 66        ## the first unit's top
 const PITCH := 57
+## M126: EXPANSION BAY's 5th bay. The tower holds `units` bays at `pitch` (set by Tower.layout from
+## the card's size and the frame's height): 4 at PITCH as ever; 5 at PITCH when the frame is tall
+## enough (H >= TALL_5, the reserved board under bay 4), else closer together to fit.
+const TALL_5 := 345
+static var units := UNITS
+static var pitch := PITCH
 const WP_H := 58       ## the weapon bay's height
 const CARD_Y := 6
 const CARD_H := 48
@@ -68,8 +74,19 @@ static func pip_w(pips: int) -> int:
 	return 9 if pips <= 3 else (7 if pips <= 5 else 6)
 
 
+## M126: the tower's bays (`n`) on a frame `h` px tall.
+static func layout(n: int, h: int) -> void:
+	units = clampi(n, 1, UNITS + 1)
+	pitch = PITCH if units <= UNITS or h >= TALL_5 else mini(PITCH, (maxi(h, 300) - 8 - WY0 - WH) / (units - 1))
+
+
+## M126: the bays sit closer than PITCH (5 on a short frame): no room for the teeth between them.
+static func packed() -> bool:
+	return pitch < PITCH
+
+
 static func unit_y(i: int) -> int:
-	return WY0 + i * PITCH
+	return WY0 + i * pitch
 
 
 ## A unit's widget mount (where M71b's widgets go), in tower art px.
@@ -131,14 +148,15 @@ static func base(H := 300) -> KitBuf:
 	g.rect(11, cy + 3, 46, 1, mint[1]).rect(23, cy + 3, 1, 3, mint[1]).rect(43, cy + 3, 1, 3, mint[1])
 	# M78a (v16): the gaps between the widgets are the couplers' space now: the board furniture
 	# that sat there (caps, tape label, test pads, the ribbon) and the gold pair rail are gone.
-	var g3 := unit_y(3) + 46
+	var g3 := unit_y(units - 1) + 46
 	_fingers(g, 3, H - 7, 46, 7)
-	if H >= 340:
+	if H >= 340 and units <= UNITS:
 		_spare(g, 300, H - 12)
-	g.rect(4, g3 + 3, 30, 1, mint[1]).rect(4, g3 + 3, 1, 4, mint[1]).rect(33, g3, 1, 4, mint[1])
-	for i in UNITS - 1:
-		g.rect(UX + 1, unit_y(i) + WH + 1, 63, 11, mint[0])
-	for i in UNITS:
+	if g3 + 4 < H - 8:
+		g.rect(4, g3 + 3, 30, 1, mint[1]).rect(4, g3 + 3, 1, 4, mint[1]).rect(33, g3, 1, 4, mint[1])
+	for i in units - 1:
+		g.rect(UX + 1, unit_y(i) + WH + 1, 63, maxi(0, pitch - WH - 2), mint[0])
+	for i in units:
 		_unit(g, UX, unit_y(i), i)
 	# The brass trim on the room side.
 	g.rect(W - 4, 0, 1, H, k).rect(W - 3, 0, 1, H, KitArt.c("gold", 3)).rect(W - 2, 0, 1, H, KitArt.c("gold", 1)).rect(W - 1, 0, 1, H, k)
@@ -273,7 +291,7 @@ static func _fingers(g: KitBuf, x: int, y: int, w: int, h: int) -> void:
 static func lights(t: float) -> Array:
 	var out: Array = []
 	var mint := KitArt.ramp("mint")
-	for n in UNITS:
+	for n in units:
 		var wy := unit_y(n)
 		var ux := UX
 		var bx := ux + 66

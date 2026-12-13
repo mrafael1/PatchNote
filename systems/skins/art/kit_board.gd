@@ -422,6 +422,14 @@ static func _news_icon(b: KitBuf, kind: String, x: int, y: int, mods: Dictionary
 				var px := x + 1 + i * 7
 				var hh := 8 + i * 3
 				b.rect(px - 1, y + 28 - hh - 1, 7, hh + 2, k).rect(px, y + 28 - hh, 5, hh, KitArt.c(ramps[i], 3)).rect(px, y + 28 - hh, 5, 1, KitArt.c(ramps[i], 4))
+		"workshop":   # M126: the robot on the teleporter's pad, a byte beside it
+			var cu := KitArt.ramp("orange")
+			b.rect(x + 3, y + 23, 30, 6, k).rect(x + 4, y + 24, 28, 4, cu[2]).rect(x + 4, y + 24, 28, 1, cu[4]).rect(x + 9, y + 25, 18, 2, KitArt.c("cyan", 3))
+			b.blit(KitArt.sprite("player", 0), x + 9, y + 9)
+			b.rect(x + 37, y + 10, 11, 7, k)
+			for i in 4:
+				for j in 2:
+					b.rect(x + 38 + i * 2 + (1 if i > 1 else 0), y + 11 + j * 3, 2, 2, KitArt.c("cyan", 3))
 		"tab":
 			var gr := KitArt.ramp("grey")
 			b.rect(x + 6, y + 6, 38, 20, k).rect(x + 7, y + 6, 36, 17, gr[3]).rect(x + 7, y + 6, 36, 1, gr[4]).rect(x + 7, y + 22, 36, 3, gr[1])

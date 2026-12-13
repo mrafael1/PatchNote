@@ -11,8 +11,8 @@ extends Node2D
 ##   A RUN drive and TUTORIAL deploy it: bars close over the desktop, "DEPLOYING UNIT...", then `chosen`
 ##   carries the folder and the host starts the run (the tutorial first on a brand-new save), the
 ##   tutorial. DEBUG ROOM deploys it too (M120.2): a real room of the run, the training ground
-##   (CardTraining). UPGRADES is not installed yet (permanent upgrades, later): SYSOP says so.
-## - M118: PATCH NOTES, the folder under the drives: the robot walks in, the folder stays open and
+##   (CardTraining). M126: UPGRADES opens the workshop (CardWorkshop) the way CODEX opens its board.
+## - M118: PATCH NOTES (M126, owner 2026-12-13: renamed CODEX), the folder under the drives: the robot walks in, the folder stays open and
 ##   `chosen` carries it (the host opens the PatchBoard); board_closed() lets the robot back out. Its
 ##   tag counts the combos found, "NEW" in gold while the board has some to show. SETTINGS opens the board; SHUT DOWN goes back out to
 ##   the title (`chosen` "quit").
@@ -42,7 +42,7 @@ const ICONS := [
 	{"id": SETTINGS, "x": 448, "y": 280, "tray": true},
 	{"id": QUIT, "x": 469, "y": 280, "tray": true},
 ]
-const LABELS := {TUTORIAL: "TUTORIAL", RUN_QUICK: "RUN 1-4", RUN: "RUN 1-7", UPGRADES: "UPGRADES", PATCH_NOTES: "PATCH NOTES", DEBUG: "DEBUG ROOM", SETTINGS: "SETTINGS", QUIT: "SHUT DOWN"}
+const LABELS := {TUTORIAL: "TUTORIAL", RUN_QUICK: "RUN 1-4", RUN: "RUN 1-7", UPGRADES: "UPGRADES", PATCH_NOTES: "CODEX", DEBUG: "DEBUG ROOM", SETTINGS: "SETTINGS", QUIT: "SHUT DOWN"}
 const TALK_TIME := 1.2                    ## SYSOP's mouth moves this long after a line
 const TYPE_PX := 600.0                    ## the console line types this many px a second
 const WALK := 200.0                       ## the robot's walk, px a second (240 going in)
@@ -55,7 +55,11 @@ var version := ""
 var calm := false
 var sel := HOME
 var mode := "desk"                        ## desk | enter | deploy | board (M118: the robot is in PATCH NOTES)
-var combos := Vector3i.ZERO               ## M118: combos found, in all, NEW (PATCH NOTES' tag)
+var combos := Vector3i.ZERO               ## M118: combos found, in all, NEW (CODEX's tag)
+var bytes := 0                            ## M126: BYTES to spend (UPGRADES' tag and line)
+## M126.2 (owner 2026-12-13, the playtest): a new player goes TUTORIAL, then UPGRADES, then a RUN:
+## the drives are locked while either is due (the host sets both).
+var workshop_due := false
 var mode_t := 0.0
 var t := 0.0
 var target := -1                          ## the folder going in
@@ -208,16 +212,18 @@ func _line_of(id: String) -> String:
 	match id:
 		TUTORIAL:
 			return "TUTORIAL: START HERE. THE BASICS, SAFE." if tutorial_due else "TUTORIAL: CLEANED ONCE. A FEW BUGS CAME BACK."
-		RUN:
-			return "RUN 1-7: ALL 7 SECTORS. THE TUTORIAL GOES FIRST." if tutorial_due else "RUN 1-7: ALL 7 SECTORS INFECTED. SEND THE UNIT IN."
-		RUN_QUICK:
-			return "RUN 1-4: QUICK. 4 SECTORS, ROOT LAST. THE TUTORIAL GOES FIRST." if tutorial_due else "RUN 1-4: QUICK. 4 SECTORS, ROOT LAST."
+		RUN, RUN_QUICK:
+			if runs_locked():
+				return "%s: LOCKED. %s" % [LABELS[id], _first_due()]
+			return "RUN 1-7: ALL 7 SECTORS INFECTED. SEND THE UNIT IN." if id == RUN else "RUN 1-4: QUICK. 4 SECTORS, ROOT LAST."
 		UPGRADES:
-			return "UPGRADES: PERMANENT UPGRADES. NOT INSTALLED YET."
+			if workshop_due:
+				return "UPGRADES: YOUR FIRST BYTES. OPEN THE WORKSHOP, THEN THE RUNS OPEN."
+			return "UPGRADES: THE WORKSHOP. %d BYTES TO SPEND." % bytes
 		PATCH_NOTES:
 			if combos.z > 0:
-				return "PATCH NOTES: %d NEW COMBO%s ON THE BOARD." % [combos.z, "" if combos.z == 1 else "S"]
-			return "PATCH NOTES: THE SECRET COMBOS. %d OF %d FOUND." % [combos.x, combos.y]
+				return "CODEX: %d NEW COMBO%s ON THE BOARD." % [combos.z, "" if combos.z == 1 else "S"]
+			return "CODEX: THE SECRET COMBOS. %d OF %d FOUND." % [combos.x, combos.y]
 		DEBUG:
 			return "DEBUG ROOM: A TRAINING GROUND. REAL BUGS THAT STAND STILL."
 		SETTINGS:
@@ -225,6 +231,24 @@ func _line_of(id: String) -> String:
 		QUIT:
 			return "SHUT DOWN: BACK TO THE DESK."
 	return ""
+
+
+## M126.2: the RUN drives wait for the tutorial, then for a first visit to the workshop.
+func runs_locked() -> bool:
+	return tutorial_due or workshop_due
+
+
+func _first_due() -> String:
+	return "THE TUTORIAL FIRST." if tutorial_due else "OPEN UPGRADES FIRST."
+
+
+## M126.2: where the cursor starts: the folder that is due, else HOME.
+func first_sel() -> int:
+	var want := TUTORIAL if tutorial_due else (UPGRADES if workshop_due else "")
+	for i in ICONS.size():
+		if String(ICONS[i].id) == want:
+			return i
+	return HOME
 
 
 func say(s: String) -> void:
@@ -265,17 +289,18 @@ func confirm() -> void:
 	match id:
 		SETTINGS, QUIT:
 			chosen.emit(id)
-		UPGRADES:
-			say("NOT INSTALLED YET. LATER.")
+		RUN, RUN_QUICK when runs_locked():
+			say(_first_due())
 		_:
 			target = sel
 			_set_mode("enter")
 
 
-## M118: the board closed: the robot steps back out of PATCH NOTES. `c`: the combos now (found, all,
-## NEW).
-func board_closed(c := combos) -> void:
+## M118: the board closed: the robot steps back out of CODEX (M126: or UPGRADES). `c`: the combos
+## now (found, all, NEW); `b`: the BYTES now.
+func board_closed(c := combos, b := bytes) -> void:
 	combos = c
+	bytes = b
 	bot.hidden = false
 	target = -1
 	_set_mode("desk")
@@ -307,9 +332,9 @@ func step(dt: float) -> void:
 			var r := icon_rect(target)
 			if _walk(bot, Vector2(r.get_center().x, r.end.y - 6), 240.0, dt):
 				bot.hidden = true
-				if String(ICONS[target].id) == PATCH_NOTES:
-					_set_mode("board")   # M118: the host opens the board; board_closed() brings the robot out
-					chosen.emit(PATCH_NOTES)
+				if String(ICONS[target].id) in [PATCH_NOTES, UPGRADES]:
+					_set_mode("board")   # M118: the host opens the board (M126: or the workshop); board_closed() brings the robot out
+					chosen.emit(String(ICONS[target].id))
 					return
 				_set_mode("deploy")
 				say("UNIT DEPLOYED. TRAINING." if String(ICONS[target].id) == DEBUG else "UNIT DEPLOYED. GOOD HUNTING.")
@@ -453,15 +478,15 @@ func _draw() -> void:
 func _tag(id: String) -> Array:
 	match id:
 		RUN:
-			return ["INFECTED", "red"]
+			return ["LOCKED", "grey"] if runs_locked() else ["INFECTED", "red"]
 		RUN_QUICK:
-			return ["QUICK", "gold"]
+			return ["LOCKED", "grey"] if runs_locked() else ["QUICK", "gold"]
 		TUTORIAL:
 			return ["NEW", "gold"] if tutorial_due else ["CLEAN", "mint"]
 		DEBUG:
 			return ["SAFE", "cyan"]
 		UPGRADES:
-			return ["SOON", "grey"]
+			return ["NEW", "gold"] if workshop_due and not tutorial_due else ["%d BYTES" % bytes, "cyan"]
 		PATCH_NOTES:
 			return ["NEW", "gold"] if combos.z > 0 else ["%d/%d" % [combos.x, combos.y], "cyan"]
 	return ["", ""]

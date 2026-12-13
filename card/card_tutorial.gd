@@ -111,8 +111,11 @@ const L_SWAP_2 := "DRAG AUTO-FIRE UNDER INFINITE AMMO: CYAN MEETS CYAN."
 ## combo on the bar, then where the chart lives; the door opens on the last NEXT.
 const L_CHART := "LINKED! SEE HOW LINKS WORK: CLICK THE BAR OR TAB."
 const L_SECRET := "GREEN RIM: A SECRET COMBO. GRAPPLE + CRATES = YEET."
-const L_ANYTIME := "THE CHART IS ALWAYS THERE: TAB OR CLICK THE BAR."
-const PASSIVE_BEATS := [[L_CHART, "chart"], [L_SECRET, "secret"], [L_ANYTIME, "bar"]]
+## M126.2 (owner 2026-12-13, playtest: "add codex tab inside it"): the secret combo is then shown in
+## the chart's CODEX section (opened on it; closing it ends the beat, as the chart beat).
+const L_CODEX := "YEET IS IN YOUR CODEX: EVERY SECRET COMBO YOU FIND. TAB, THEN CODEX."
+const L_ANYTIME := "LINKS AND CODEX ARE ALWAYS THERE: TAB OR CLICK THE BAR."
+const PASSIVE_BEATS := [[L_CHART, "chart"], [L_SECRET, "secret"], [L_CODEX, "codex"], [L_ANYTIME, "bar"]]
 const L_GAP_POST := "HOOK THAT POST: AIM AT IT, {key:dash}."
 const L_REROLL := "SEE ME TURN GOLD? A REROLL IS READY: DROP A MODULE ON ME."
 const L_FIGHT := "BUGS. LET THE MODULES WORK."
@@ -142,6 +145,7 @@ var gap_crossed := false
 var done := false
 var skipped := false
 var to_hub := false                      ## the way out leads back to the hub (CardGame sets it)
+var can_skip := true                     ## M126.2: false on a new player's first tutorial (no hold-to-skip, no hint)
 var _wait_release := false   ## M87: Enter closed the controls card; the skip waits until it is let go
 var said: Array[String] = []             ## every line said, in order (tests)
 var marks: Node2D                        ## the firewall and the gap, in the world
@@ -332,7 +336,7 @@ func next() -> void:
 
 ## M117.4: the LINKS chart was opened and closed: the chart beat is done.
 func chart_closed() -> void:
-	if focus() == "chart":
+	if focus() in ["chart", "codex"]:
 		next()
 
 
@@ -350,11 +354,11 @@ func _input(event: InputEvent) -> void:
 		return
 	var key := event as InputEventKey
 	var click := event as InputEventMouseButton
-	if click != null and focus() == "chart" and game.bar_hit((click.position - game._ui.position) / game.k):
+	if click != null and focus() in ["chart", "codex"] and game.bar_hit((click.position - game._ui.position) / game.k):
 		return   # M117.4: the press on the bar opens the chart (CardGame), not NEXT
 	if (key != null and key.pressed and not key.echo and (key.physical_keycode == KEY_ENTER or key.physical_keycode == KEY_KP_ENTER)) \
 			or (click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT):
-		if focus() == "chart" and game.links_ok():
+		if focus() in ["chart", "codex"] and game.links_ok():
 			game.open_links()   # the chart beat's NEXT is the chart itself (chart_closed moves on)
 		else:
 			next()
@@ -770,6 +774,8 @@ func finish(skip := false) -> void:
 	done = true
 	skipped = skip
 	step = DONE
+	if not skip and CardProfile.tutorial_due():
+		CardProfile.earn(CardUpgrades.BYTES_TUTORIAL)   # M126: the tutorial's BYTES, the first time it is done
 	CardProfile.mark_tutorial_done()
 	finished.emit(skip)
 
@@ -788,6 +794,8 @@ func _process(delta: float) -> void:
 	if _wait_release:
 		_wait_release = held
 		held = false
+	if not can_skip:
+		held = false   # M126.2: the first tutorial is played through
 	var was := _hold
 	_hold = minf(HOLD_SKIP, _hold + delta) if held and not Input.is_key_pressed(KEY_ALT) else 0.0
 	if _hold != was:
@@ -798,6 +806,8 @@ func _process(delta: float) -> void:
 
 ## The skip hint at the floor's bottom right (the node's origin is its top-right corner), a bar filling while Enter is held (no blink).
 func _draw() -> void:
+	if not can_skip:
+		return
 	var fill := int(roundf(_hold / HOLD_SKIP * 10.0))
 	var tex := KitArt.tex_of("tut_hint|%d" % fill, func() -> KitBuf: return hint_art(fill))
 	draw_texture(tex, Vector2(-tex.get_width(), 0))
@@ -1047,7 +1057,7 @@ func _draw_guide() -> void:
 	match focus():
 		"chips", "top", "bottom", "match":
 			_draw_edge_marks(focus())
-		"bar", "chart":
+		"bar", "chart", "codex":
 			_draw_bar_marks()
 		"secret":
 			_draw_secret_marks()

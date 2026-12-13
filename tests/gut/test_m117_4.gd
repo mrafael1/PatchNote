@@ -231,6 +231,8 @@ func test_tutorial_chart_beat_ends_when_the_chart_closes() -> void:
 	_press(KEY_ESCAPE)
 	assert_eq(tut.focus(), "secret", "closed: the beat is done")
 	tut.next()
+	assert_eq(tut.focus(), "codex", "M126.2: the CODEX beat")
+	tut.chart_closed()
 	tut.next()
 	assert_eq(tut.step, CardTutorial.TO_ROOM4, "then the door")
 	assert_true(CardTutorial.L_CHART in tut.said)

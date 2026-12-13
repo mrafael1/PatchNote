@@ -75,7 +75,7 @@ func _draw() -> void:
 		return
 	var calm := SaveGame.reduce_flashing()
 	var k := 0 if calm else int(Time.get_ticks_msec() / 90.0)
-	for i in mini(card.size(), KitTower.UNITS):
+	for i in mini(card.size(), KitTower.units):
 		var mount := tower.widget_rect(i) if tower != null else Rect2(KitTower.mount_rect(i))
 		var bay := Rect2(KitTower.bay_rect(i))
 		if card.is_offline(i):
@@ -110,7 +110,7 @@ func _draw() -> void:
 	if scan_u >= 0.0:
 		# M81c: SCAN, a red line running down the tower.
 		var top := Rect2(KitTower.mount_rect(0)).position.y - 6.0
-		var bottom := Rect2(KitTower.mount_rect(mini(card.size(), KitTower.UNITS) - 1)).end.y + 6.0
+		var bottom := Rect2(KitTower.mount_rect(mini(card.size(), KitTower.units) - 1)).end.y + 6.0
 		var y := lerpf(top, bottom, clampf(scan_u, 0.0, 1.0))
 		var x0 := Rect2(KitTower.mount_rect(0)).position.x - 4.0
 		var x1 := Rect2(KitTower.bay_rect(0)).end.x + 4.0

@@ -333,7 +333,7 @@ func test_the_hub_folder_walks_in_and_the_board_brings_the_robot_out() -> void:
 	for j in CardHub.ICONS.size():
 		if CardHub.ICONS[j].id == CardHub.PATCH_NOTES:
 			i = j
-	assert_gte(i, 0, "a PATCH NOTES folder")
+	assert_gte(i, 0, "a CODEX folder (M126: was PATCH NOTES)")
 	assert_true(Rect2(Vector2.ZERO, Vector2(KitHub.FW, KitHub.FH)).encloses(h.icon_rect(i)))
 	var got: Array[String] = []
 	h.chosen.connect(func(id: String) -> void: got.append(id))
