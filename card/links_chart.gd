@@ -27,7 +27,7 @@ var codex_seen := false              ## M118: CODEX was opened this time
 var build := ""                      ## M118: for the board's rev line
 var calm := false                    ## M118: the board's reduce_flashing
 var done := false
-var bar := Rect2()                   ## the passives bar, this node's px (lit, bracketed)
+var bar := Rect2()                   ## the passives bar, this node's px (M118: under the chart now; kept for the host)
 var frame := Rect2()                 ## the art frame, this node's px (dimmed)
 
 
@@ -157,7 +157,7 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 	var click := event as InputEventMouseButton
 	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and at != Vector2.INF:
 		for s in KitLinks.SECTIONS.size():   # M118: LINKS | CODEX (the board draws them higher)
-			if Rect2(KitLinks.section_rect(s, 9 if section == 1 else KitLinks.SECTION_Y)).has_point(at):
+			if Rect2(KitLinks.section_rect(s)).has_point(at):
 				if s != section:
 					set_section(s)
 				return true
@@ -171,9 +171,7 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 			if Rect2(KitLinks.tab_rect(i)).has_point(at):
 				set_page(i)
 				return true
-		if bar.has_point(at):
-			close()   # the bar again: the chart goes
-		return true
+		return true   # M118: the chart covers the bar now (Tab or Esc close it)
 	if section == 1 and event is InputEventMouseMotion and at != Vector2.INF:
 		codex.handle(event, at)
 		return true
@@ -184,24 +182,9 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 
 
 func _draw() -> void:
-	# The run dimmed, the passives bar left lit and bracketed (what opens and closes the chart).
-	var dim := KitArt.alpha(KitArt.ink(), 0.8)
+	# M118 (owner: "links should be fullscreen"): both sections fill the 640 x 360 frame; the run
+	# round it (a frame wider than the chart) is dimmed. The passives bar's lit hole is gone (covered).
 	var f := frame if frame.size != Vector2.ZERO else Rect2(Vector2.ZERO, Vector2(KitLinks.W, KitLinks.H))
-	if bar.size == Vector2.ZERO:
-		draw_rect(f, dim)
-	else:
-		var hole := bar.intersection(f)
-		draw_rect(Rect2(f.position, Vector2(f.size.x, hole.position.y - f.position.y)), dim)
-		draw_rect(Rect2(f.position.x, hole.end.y, f.size.x, f.end.y - hole.end.y), dim)
-		draw_rect(Rect2(f.position.x, hole.position.y, hole.position.x - f.position.x, hole.size.y), dim)
-		draw_rect(Rect2(hole.end.x, hole.position.y, f.end.x - hole.end.x, hole.size.y), dim)
-		var r := bar.grow(1.0)
-		var w := KitArt.WHITE
-		for c: Vector2 in [r.position, Vector2(r.end.x - 4, r.position.y), Vector2(r.position.x, r.end.y - 1), Vector2(r.end.x - 4, r.end.y - 1)]:
-			draw_rect(Rect2(c, Vector2(4, 1)), w)
-		for c: Vector2 in [r.position, Vector2(r.end.x - 1, r.position.y), Vector2(r.position.x, r.end.y - 4), Vector2(r.end.x - 1, r.end.y - 4)]:
-			draw_rect(Rect2(c, Vector2(1, 4)), w)
-		var tab := KitArt.tex_of("links_tab_word", func() -> KitBuf: return KitArt.text_buf("TAB", KitArt.c("bone", 3), false, null, KitArt.ink()))
-		draw_texture(tab, Vector2(r.end.x + 4, r.position.y + floorf((r.size.y - 9) / 2.0)))
+	draw_rect(f, KitArt.alpha(KitArt.ink(), 0.8))
 	if section == 0:
 		draw_texture(page_tex(page), Vector2.ZERO)   # M118: CODEX's board is a child, drawn over

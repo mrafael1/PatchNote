@@ -310,6 +310,19 @@ func test_the_codex_header_carries_the_section_tabs() -> void:
 	assert_eq(img.at(l.position.x + 2, l.end.y - 3), KitArt.c("ink", 1), "LINKS dark")
 
 
+## Owner: "links should be fullscreen": every LINKS page fills the frame as CODEX does, its section
+## tabs where CODEX's are (switching changes neither size nor tab place).
+func test_links_fills_the_frame_with_the_tabs_where_codex_has_them() -> void:
+	var d := LinksChart.data()
+	for p in KitLinks.PAGES.size():
+		var b := KitLinks.page(p, d)
+		for at: Vector2i in [Vector2i(1, 1), Vector2i(638, 358), Vector2i(320, 3), Vector2i(8, 200)]:
+			assert_eq(b.at(at.x, at.y).a, 1.0, "page %d covers %s" % [p, at])
+		var r := KitLinks.section_rect(0)
+		assert_eq(b.at(r.position.x + 2, r.end.y - 3), KitArt.c("mint", 1), "LINKS lit, at the board's place")
+	assert_eq(KitLinks.section_rect(1), KitLinks.section_rect(1, KitLinks.SECTION_Y))
+
+
 # --- the hub and the title ---------------------------------------------------------------------------
 
 func test_the_hub_folder_walks_in_and_the_board_brings_the_robot_out() -> void:

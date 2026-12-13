@@ -209,8 +209,8 @@ static func _header(b: KitBuf, page: int, d: Dictionary) -> void:
 	var entries: Array = d["entries"]
 	var hx := 164
 	if bool(d.get("sections", false)):   # M118: in the Tab chart, its LINKS | CODEX tabs take the title's place
-		KitLinks.section_tabs(b, 1, 9)
-		hx = KitLinks.section_rect(1, 9).end.x + 8
+		KitLinks.section_tabs(b, 1, KitLinks.SECTION_Y)
+		hx = KitLinks.section_rect(1).end.x + 8
 	else:
 		KitLinks.text(b, "PATCH NOTES", 24, 11, KitArt.c("bone", 4), 2)
 	KitLinks.text(b, "DIAG BOARD REV " + String(d.get("build", "")), hx, 11, KitArt.c("floor", 4))
