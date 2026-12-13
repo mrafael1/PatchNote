@@ -92,7 +92,9 @@ it lasts the whole run and it levels.
 Some pairs interact anywhere on the card (for example Grapple + Auto-fire: the hook throws
 itself every 3 s; Time-reload + Infinite ammo: free hot rounds every 3 s). Two runs work only
 when touching: **STEP MODE** (Level-up, Slow motion, Anticipation in a row) and **HOUSE EDGE**
-(those three plus Gold). **FOCUS** (M108.7: Katana + Anticipation, or Katana + Slow motion, anywhere): a slash that kills slows time for a moment. **ONE CUT** (M108: Katana + Parry, anywhere): a parry sends you dashing
+(those three plus Gold). Combos of three chips or more (STEP MODE, HOUSE EDGE, CHEATER) are
+**legendaries** (M127): the first time one forms in a run the game stops for its 3.3 s showcase
+(its chips ride cables into sockets, its name and its rule), then its gold chip sits in the buff bar. **FOCUS** (M108.7: Katana + Anticipation, or Katana + Slow motion, anywhere): a slash that kills slows time for a moment. **ONE CUT** (M108: Katana + Parry, anywhere): a parry sends you dashing
 through the attacker to its back (M108.3: a real dash, 0.12 s, nothing hurts, your dash's cooldown
 untouched), then the blade strikes it, x3 its damage (never a dash through a boss: the strike lands
 only within 3 tiles of it); Katana overclocked adds the sword wave, Parry overclocked the

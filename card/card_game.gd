@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M126"
+const BUILD := "M127"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -216,6 +216,7 @@ const STATUS_X := TOWER_W + 5          ## M94.2 / M94.4: the bar's left on the f
 const COMBO_BANNER_Y := 34             ## art px from the room's top to the combo banner (under the rule banner)
 var hurt_fx: HurtFx
 var combo_banner: ComboBanner
+var legend_show: LegendShow   ## M127: a legendary combo's showcase (the game stops for it)
 ## M94 (owner 2026-12-07): the buff bar (the banner docks into it), and the HUD's connectors.
 var buff_bar: BuffBar
 var hud_links: HudLinks
@@ -234,6 +235,9 @@ var blade_stops := 0                   ## M108: blade hit-stops started (tests)
 ## M92.3 (owner 2026-12-07): the combos and snaps on the card that the banner has shown. One that
 ## is lost (a module out, a pair pulled apart) leaves this set, so regaining it shows it again.
 var combos_shown := {}
+## M127 (owner default, v44): the legendaries whose showcase played this run (once a run, as the
+## SECRET COMBO plate; formed again later: only its gold chip lands in the buff bar).
+var legends_shown := {}
 ## M98.2 (owner 2026-12-09): the seams the banner last called out for each colour link, {tag: n}:
 ## a link that grows to two or three gets its own "x2" / "x3" callout; one that shrinks is
 ## lowered here, so growing again says it again.
@@ -778,6 +782,15 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 	hud_links.z_index = 3
 	hud_links.wall_x = TOWER_W - 1
 	_ui.add_child(hud_links)
+	legend_show = LegendShow.new()
+	legend_show.name = "LegendShow"
+	legend_show.room = Rect2(Vector2(room_at), Vector2(room_px))
+	legend_show.tower_at = tower.position
+	legend_show.banner = combo_banner
+	legend_show.dock_fn = func() -> Vector2: return buff_dock(0)
+	legend_show.gate = func() -> bool: return ended == &""
+	legend_show.docked.connect(_on_legend_docked)
+	_ui.add_child(legend_show)
 	combo_banner.dock_fn = buff_dock
 	combo_banner.dock_name_fn = buff_dock_of
 	combo_banner.docked.connect(_on_banner_docked)
@@ -1519,6 +1532,12 @@ func _tick_hurt_stop() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# M127: a legendary's showcase takes everything while it plays (Enter / Space / Esc / a click
+	# skip to its dock); not while the pause menu or a panel is over it.
+	if legend_show != null and legend_show.on and not RunState.is_paused_except(LegendShow.PAUSE):
+		if legend_show.handle(event):
+			get_viewport().set_input_as_handled()
+		return
 	# M117.4: the LINKS chart takes everything while it is up (Esc closes it, not the pause menu).
 	if is_instance_valid(links_chart):
 		var lat := Vector2.INF
@@ -2355,7 +2374,7 @@ func update_hover() -> void:
 	var bay := tower.bay_at(_mouse_ui) if _mouse_ui != Vector2.INF and is_instance_valid(tower) else -1
 	var m := card.at(bay) if bay >= 0 else null
 	var dragging := terminal.drag_active() or not held.is_empty() or tower.swapping()   # M78a: the drag-swap too
-	if m == null or dragging or bay == tower.hold_bay or panels.mode != &"" or ended != &"" \
+	if m == null or dragging or bay == tower.hold_bay or panels.mode != &"" or ended != &"" or (legend_show != null and legend_show.on) \
 			or (is_instance_valid(install_fx) and install_fx.bay == bay and not install_fx.done()):
 		if is_instance_valid(hover_fx):
 			if dragging or (m == null and bay >= 0):
@@ -6012,6 +6031,35 @@ func _on_banner_docked(e: Dictionary) -> void:
 			buff_bar.add("snap", String(st[0]), String(st[1]), String(st[2]), 0.0, int(st[4]))
 
 
+## M127: legendary `n` formed. Its showcase the first time in this run (its chips in bay order, top
+## to bottom: the cables never cross); after that only its gold chip lands in the buff bar.
+func call_out_legend(n: String) -> void:
+	var ids := card.ids()
+	var mods := CardCombos.members_on(n, ids)
+	if legends_shown.has(n):
+		if not buff_bar.has(n):
+			buff_bar.add("secret", n, "", CardCombos.source(n), 0.0, 1, mods)
+		return
+	legends_shown[n] = true
+	var bays: Array = []
+	for i in ids.size():
+		if ids[i] in mods and not (i in bays):
+			bays.append(i)
+	var order: Array = []
+	var states: Array = []
+	for i: int in bays:
+		order.append(ids[i])
+		var m := card.at(i)
+		states.append(m.state if m != null else 1)
+	legend_show.play(n, order, bays, states)
+
+
+## M127: the showcase is over: the legendary's gold chip lands, unless the card lost it meanwhile.
+func _on_legend_docked(n: String, mods: Array) -> void:
+	if combos_on().has(n) and not buff_bar.has(n):
+		buff_bar.add("secret", n, "", CardCombos.source(n), 0.0, 1, mods)
+
+
 ## M94: a chip docked: the status bar's rivets flash, a pulse in its colour crosses the jumpers.
 func _on_buff_landed(kind: String, src: String) -> void:
 	hud.status.flash()
@@ -6082,8 +6130,11 @@ func call_out_secrets() -> Array[String]:
 		if combos_shown.has(n) or (CardCombos.members(n).size() != 2 and not n in CardCombos.ANYWHERE):   # M117.6: CHEATER too
 			continue
 		combos_shown[n] = true
-		combo_banner.secret(n, CardCombos.members_on(n, card.ids()))   # M117.3: its modules' icons
 		said.append(n)
+		if CardCombos.legendary(n):
+			call_out_legend(n)   # M127: CHEATER, a legendary: its showcase, not the plate
+			continue
+		combo_banner.secret(n, CardCombos.members_on(n, card.ids()))   # M117.3: its modules' icons
 	return said
 
 
@@ -6116,7 +6167,10 @@ func _on_snapped(g: int) -> void:
 				show.append(n)
 	for n in show:
 		if CardCombos.boost_row(n).is_empty():
-			combo_banner.secret(n, CardCombos.members_on(n, card.ids()))
+			if CardCombos.legendary(n):
+				call_out_legend(n)   # M127: a run of 3+ is a legendary: its showcase (its snaps wait, then show alone)
+			else:
+				combo_banner.secret(n, CardCombos.members_on(n, card.ids()))
 	# M98.2: a link is called out with its seams' count and total ("RAPID LINK x2", "+30% FIRE
 	# RATE"): when it forms, and again each time a new seam of its colour raises it.
 	var counts := link_counts()

@@ -176,7 +176,7 @@ static func glyph_key(name: String, stat := "") -> String:
 static func buff_chip(rows: Array, tones: Array, rim: Array, frac := -1.0, white := false, kind := "", n := 1, boosted := false) -> KitBuf:
 	var g := KitBuf.new(CHIP, CHIP_H)
 	var k := KitArt.ink()
-	var hot := kind == "snap" and n >= 3
+	var hot := (kind == "snap" or kind == "legend") and n >= 3   # M127: a legendary's pulse lights it the same way
 	g.rect(1, 0, CHIP - 2, CHIP_H, k).rect(0, 1, CHIP, CHIP_H - 2, k)
 	g.rect(1, 1, CHIP - 2, CHIP_H - 2, rim[3] if hot else rim[2]).rect(1, 1, CHIP - 2, 1, rim[4] if hot else rim[3])
 	g.rect(2, 2, GLYPH + 2, GLYPH + 2, KitArt.c("ink", 1))
@@ -194,7 +194,7 @@ static func buff_chip(rows: Array, tones: Array, rim: Array, frac := -1.0, white
 		g.rect(1, fy, CHIP - 2, 2, k).rect(1, fy, lit, 2, rim[4]).rect(1, fy + 1, lit, 1, rim[3])
 	else:
 		g.rect(1, fy + 1, CHIP - 2, 1, rim[1])
-	if kind == "secret":
+	if kind == "secret" or kind == "legend":   # M127: a legendary (gold) is a secret combo too
 		cut_corners(g)
 	if boosted:
 		var gd := KitArt.ramp("gold")

@@ -47,6 +47,7 @@ func _boot(seed_n := 7) -> void:
 	add_child(game)
 	await wait_physics_frames(3)
 	RunState.invincible = true
+	game.legends_shown[CardCombos.CHEATER] = true   # M127: CHEATER's showcase stops the game; test_m127 covers it
 
 
 func _slot(id: String, state := 0) -> CardModule:

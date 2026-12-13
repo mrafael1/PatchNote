@@ -70,6 +70,31 @@ const DESC := {
 	HIGH_ROLLER: "SHOP RACKS PLAY SLOTS", CHEATER: "THE SLOTS ALWAYS WIN",
 }
 
+## M127 (owner 2026-12-14, mockup v44): a combo of three chips or more is a LEGENDARY: it gets its own
+## showcase (LegendShow) instead of the SECRET COMBO plate, the first time it forms in a run. Its
+## rule, [the line under its name (drawn x2), the smaller line under that]: what changed, in caps.
+const LEGEND := {
+	STEP_MODE: ["TIME MOVES WHEN YOU DO", "STAND STILL AND THE ROOM WAITS"],
+	HOUSE_EDGE: ["EACH MOVE SPINS A REEL", "THE WHOLE CARD PLAYS THE HOUSE"],
+	CHEATER: ["THE SLOTS ALWAYS WIN", "THE SHOP'S MACHINE IS RIGGED FOR YOU"],
+}
+
+
+## M127: true for a legendary: a TABLE row of three members or more (a pair never is).
+static func legendary(name: String) -> bool:
+	for row: Array in TABLE:
+		if String(row[0]) == name and (row[1] as Array).size() >= 3:
+			return true
+	return false
+
+
+## M127: legendary `name`'s two rule lines (LEGEND; one not written yet: its DESC, no sub line).
+static func legend_lines(name: String) -> Array[String]:
+	var l: Array = LEGEND.get(name, [String(DESC.get(name, "")), ""])
+	var out: Array[String] = [String(l[0]), String(l[1])]
+	return out
+
+
 ## M89 (owner 2026-12-06, "snap boosts"): every module works on the whole card. The two-module
 ## rows of TABLE are card-wide interactions now (both slotted, anywhere: formed()); only the runs
 ## (STEP MODE, HOUSE EDGE) still need their bays to touch. What snaps is BOOSTS: two modules that

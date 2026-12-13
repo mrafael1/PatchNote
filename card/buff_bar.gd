@@ -179,9 +179,10 @@ func clear() -> void:
 
 ## The rim a chip of `kind` wears (5 colours): green a secret combo, orange a snap, the source
 ## module's colour a timed buff.
-static func rim_of(kind: String, src: String) -> Array:
+## M127: a legendary's (`name` a secret combo of 3+ chips, CardCombos.legendary) is gold.
+static func rim_of(kind: String, src: String, name := "") -> Array:
 	if kind == "secret":
-		return KitArt.ramp("lime")
+		return KitArt.ramp("gold") if name != "" and CardCombos.legendary(name) else KitArt.ramp("lime")
 	if kind == "snap":
 		# M95: a snap's rim is its link's colour (LINKS' colour module); orange when unknown.
 		return KitStates.ramp(src, CardModules.tag_of(src)) if src != "" else KitArt.ramp("orange")
@@ -202,12 +203,26 @@ static func glyph_of(kind: String, name: String) -> Array:
 ## M94.2: a chip; its glyph is the buff's own (`name`), in the source module's colour (a secret
 ## combo's in bone), not a module's icon. M98: `n` a snap's seams (its foot pips), `boosted` the
 ## armory's LINK BOOST raised it (a gold corner).
+## M127: a legendary's chip is gold (KitRoute's "legend" look); `n` 3 on it: its slow pulse's lit beat.
 static func chip_tex(kind: String, name: String, src: String, frac := -1.0, white := false, n := 1, boosted := false) -> Texture2D:
 	var steps := KitRoute.CHIP - 2
 	var step := -1 if frac < 0.0 else clampi(ceili(frac * steps), 0, steps)
-	return KitArt.tex_of("buff_chip3|%s|%s|%s|%d|%d|%d|%d" % [kind, name, src, step, int(white), n, int(boosted)], func() -> KitBuf:
+	var look := "legend" if kind == "secret" and CardCombos.legendary(name) else kind
+	return KitArt.tex_of("buff_chip3|%s|%s|%s|%d|%d|%d|%d" % [look, name, src, step, int(white), n, int(boosted)], func() -> KitBuf:
 		var tones: Array = KitArt.ramp("bone") if kind == "secret" or src == "" else KitStates.ramp(src, CardModules.tag_of(src))
-		return KitRoute.buff_chip(glyph_of(kind, name), tones, rim_of(kind, src), float(step) / steps if step >= 0 else -1.0, white, kind, n, boosted))
+		if look == "legend":
+			tones = KitArt.ramp("gold")   # M127: gold through and through
+		return KitRoute.buff_chip(glyph_of(kind, name), tones, rim_of(kind, src, name), float(step) / steps if step >= 0 else -1.0, white, look, n, boosted))
+
+
+## M127 (owner default, v44): a legendary's chip pulses slowly on the bar (its rim one step brighter
+## for PULSE_ON of every PULSE seconds); steady under reduce_flashing.
+const PULSE := 1.6
+const PULSE_ON := 0.6
+
+
+static func pulse_lit(msec: int) -> bool:
+	return not SaveGame.reduce_flashing() and fmod(msec / 1000.0, PULSE) < PULSE_ON
 
 
 ## M98 (owner 2026-12-09): the dark tags under chip `c` (a row of `chips`), [[text, colour], ...]:
@@ -221,7 +236,7 @@ static func tip_lines(c: Dictionary, p_extras: Dictionary) -> Array:
 	var n := int(c.get("n", 1))
 	var gold := KitArt.c("gold", 3)
 	var lv := level_of(c, p_extras)
-	var head: Array = [name + (" x%d" % n if n > 1 else ""), rim_of(kind, String(c["src"]))[3]]
+	var head: Array = [name + (" x%d" % n if n > 1 else ""), rim_of(kind, String(c["src"]), name)[3]]
 	if lv > 0:
 		head.append_array([" (LV %d)" % lv, gold])
 	var lines: Array = [head]
@@ -318,8 +333,11 @@ func _draw() -> void:
 	for i in chips.size():
 		var c: Dictionary = chips[i]
 		var frac := float(c["left"]) / float(c["life"]) if float(c["life"]) > 0.0 else -1.0
+		var cn := int(c.get("n", 1))
+		if String(c["kind"]) == "secret" and CardCombos.legendary(String(c["name"])):
+			cn = 3 if pulse_lit(now) else 1   # M127: the gold chip's slow pulse
 		draw_texture(chip_tex(String(c["kind"]), String(c["name"]), String(c["src"]), frac, flash and i == chips.size() - 1,
-				int(c.get("n", 1)), boosted(c)), Vector2(KitRoute.slot_at(i)))
+				cn, boosted(c)), Vector2(KitRoute.slot_at(i)))
 	if flash:
 		var sz := Vector2(size())
 		draw_rect(Rect2(Vector2(0.5, 0.5), sz - Vector2.ONE), KitArt.c("gold", 4), false, 1.0)
