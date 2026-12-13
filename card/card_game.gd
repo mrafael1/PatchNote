@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M120"
+const BUILD := "M120.3"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -104,6 +104,11 @@ static var next_hub := false   ## M123: the next boot lands on the hub (the titl
 ## to the hub, not into the run.
 static var tutorial_to_hub := false
 static var _tutorial_arg_used := false
+## M120.1 (owner 2026-12-13): the hub's RUN 1-4 drive (the run as it was before stages 5-7, ROOT
+## last). Kept across reloads (the tutorial first, a restart) until the hub chooses again.
+static var next_quick := false
+## M120.2: the next boot is the training ground (the hub's DEBUG ROOM; CardTraining).
+static var next_training := false
 ## M87 (the friends build): the dev aids F1 (the next module) and F2 (a module one state up) answer in
 ## debug builds only (the editor, tests, tools); an exported release build ignores them. -1: the
 ## engine says (OS.is_debug_build()); 0 / 1: a test's override.
@@ -250,6 +255,8 @@ var trail: Array[int] = []             ## M76: the rooms entered this stage, in 
 var route: RouteView                   ## M76: the Path module's route screen while it is up (null: none)
 var pick: DifficultyPick               ## M84: the difficulty choice while it is up (null: none)
 var title: CardTitle                   ## M86: the start screen while it is up (null: none)
+var training: CardTraining             ## M120.2: the training ground while it runs (null: a run or the tutorial)
+var quick := next_quick                ## M120.1: a RUN 1-4 (last_stage())
 var hub: CardHub                       ## M123: SYSOP's desktop while it is up (null: none)
 var tutorial: CardTutorial             ## M86: the tutorial while this run is it (null: a real run)
 var dummy: TargetDummy                 ## M84: the armory's target dummy while it is open (null: none)
@@ -373,6 +380,11 @@ static func shown_stage(n: int) -> int:
 	return n + 1
 
 
+## M120.1: the run's last stage: Tuning.card_stages, or Tuning.card_quick_stages on a RUN 1-4.
+func last_stage() -> int:
+	return mini(Tuning.card_quick_stages, Tuning.card_stages) if quick else Tuning.card_stages
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -430,12 +442,14 @@ func _ready() -> void:
 	var tut := next_tutorial or ("--tutorial" in args and not _tutorial_arg_used)
 	_tutorial_arg_used = true
 	next_tutorial = false
+	var train := next_training and not tut
+	next_training = false
 	for a: String in args:
 		if a.begins_with("--difficulty="):
 			RunState.difficulty = Difficulty.from_name(a.trim_prefix("--difficulty="))
-	if tut:
+	if tut or train:
 		show_title = false
-	_build(seed_n, tut)
+	_build(seed_n, tut, train)
 	var boot_room := next_room
 	next_room = ""
 	for a: String in args:
@@ -596,7 +610,7 @@ func screen_to_world(p: Vector2) -> Vector2:
 	return (p - _ui.position - Vector2(room_at * k)) * WORLD_PX / k
 
 
-func _build(seed_n: int, tut := false) -> void:
+func _build(seed_n: int, tut := false, train := false) -> void:
 	RunState.reset(seed_n)
 	run_seed = seed_n
 	world = Node2D.new()
@@ -625,11 +639,12 @@ func _build(seed_n: int, tut := false) -> void:
 	EventBus.projectile_hit.connect(_on_shot_hit)
 	EventBus.projectile_hit_wall.connect(_on_shot_hit_wall)
 	EventBus.explosion.connect(_on_explosion)
+	EventBus.weapon_changed.connect(_on_weapon_found)   # M120.3: a gun held is discovered (CardProfile)
 
 	# M85: stage 0, the KEY STAGE. M86: the tutorial's fixed map instead (no draw at all).
-	stage = CardTutorial.stage() if tut else StageGen.generate(RunState.director_rng, -1, stage_no)
+	stage = CardTutorial.stage() if tut else (CardTraining.stage() if train else StageGen.generate(RunState.director_rng, -1, stage_no))
 	room_view.biome = stage.biome   # M115: the first stage's look too (the BOOT SECTOR's)
-	if not tut:
+	if not tut and not train:
 		CardOffers.mark(stage)   # M106: the carrier rooms
 	current = stage.start
 
@@ -824,7 +839,15 @@ func _build(seed_n: int, tut := false) -> void:
 		tutorial.z_index = 45
 		tutorial.finished.connect(_on_tutorial_done)
 		_ui.add_child(tutorial)
+	if train:
+		_logged = true   # M120.2: the training ground writes no run line
+		training = CardTraining.new()
+		training.name = "Training"
+		training.game = self
+		world.add_child(training)
 	enter_room(current, "")
+	if training != null:
+		training.greet()
 	if stage.keys_needed > 0:
 		perch.say("TWO EPIC BUGS HOLD THE ARMORY KEYS.")
 	ears = CardSound.new()
@@ -1501,6 +1524,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		if shop_panel.handle(event, sat):
 			get_viewport().set_input_as_handled()
 		return
+	# M120.3: the training ground's cable dialogue (TrainingPanel), the same way.
+	if training != null and training.panel_open():
+		var tat := Vector2.INF
+		if event is InputEventMouse:
+			tat = ((event as InputEventMouse).position - _ui.position) / k - training.panel.position
+		if training.panel.handle(event, tat):
+			get_viewport().set_input_as_handled()
+		return
 	# M87: the feedback panel types (M, - and = are letters there) and the controls card waits for a key.
 	for overlay: Variant in [feedback, controls, settings]:
 		if is_instance_valid(overlay):
@@ -1835,16 +1866,22 @@ func close_hub() -> void:
 	hub = null
 
 
-## A hub choice: RUN (the tutorial first on a brand-new save), TUTORIAL, SETTINGS, SHUT DOWN.
+## A hub choice: RUN or RUN 1-4 (the tutorial first on a brand-new save), DEBUG ROOM (the training
+## ground), TUTORIAL, SETTINGS, SHUT DOWN.
 func _on_hub(id: String) -> void:
 	match id:
-		CardHub.RUN:
+		CardHub.RUN, CardHub.RUN_QUICK:
+			next_quick = id == CardHub.RUN_QUICK   # M120.1: the drive's length, kept by the tutorial and restarts
+			quick = next_quick
 			tutorial_to_hub = false   # M117: a first RUN's tutorial leads into the run
 			if CardProfile.tutorial_due():
 				close_hub()
 				play_tutorial()
 			else:
 				_deploy()
+		CardHub.DEBUG:
+			close_hub()
+			play_training()
 		CardHub.TUTORIAL:
 			close_hub()
 			tutorial_to_hub = true   # M117: its way out comes back here
@@ -1925,6 +1962,15 @@ func _reload() -> void:
 func _reload_now() -> void:
 	if is_inside_tree() and get_tree().current_scene == self:
 		get_tree().reload_current_scene()
+
+
+## M120.2: the hub's DEBUG ROOM: this scene again, on the training ground (CardTraining).
+func play_training() -> void:
+	close_title()
+	_logged = true
+	next_training = true
+	RunState.clear_pauses()
+	_reload()
 
 
 ## The tutorial's run: this scene again, on the tutorial's map.
@@ -2017,6 +2063,8 @@ func press(action: StringName) -> void:
 			floor_guns.take(floor_guns.near())   # M77: an elite's or a boss's gun
 		elif station_near():
 			use_station()
+		elif training != null and training.near_cable():
+			training.open_panel()   # M120.3: the training ground's cable
 		elif terminal.is_open:
 			terminal.interact()   # M74b: what the player stands at in the armory
 
@@ -2227,7 +2275,17 @@ func _ease_install_slow() -> void:
 
 ## M74b: a module went into bay `index` (any way in): its acquiring effect, the install plate by
 ## the bay and its hint in the room. One at a time: a newer one replaces it.
+## M120.3: every gun in the hand is discovered for the training ground's cable (CardProfile): the
+## signal names the gun in hand, a picked-up gun may sit in the other slot.
+func _on_weapon_found(id: StringName, _rank: int) -> void:
+	CardProfile.discover("guns", String(id))
+	if is_instance_valid(player) and loadout() != null:
+		for w: Weapon in loadout().slots:
+			CardProfile.discover("guns", String(w.def.id))
+
+
 func _on_slotted(index: int, id: String) -> void:
+	CardProfile.discover("modules", id)   # M120.3: for the training ground's cable
 	if is_instance_valid(install_fx):
 		install_fx.queue_free()
 	install_fx = InstallFx.new()
@@ -3520,6 +3578,8 @@ static func _clamp(p: Vector2, r: Rect2) -> Vector2:
 
 
 func _drop(what: StringName, at: Vector2, id: StringName = &"") -> void:
+	if training != null and (what == &"gem" or what == &"heal"):
+		return   # M120.3 (owner 2026-12-13): the training ground's targets drop no bits and no hearts
 	_serial += 1
 	var wid := id if id != &"" else (BIT if what == &"gem" else &"")
 	var p := RunState.spawn(PICKUP_SCENE, at, {&"pickup_kind": what, &"serial": _serial, &"weapon_id": wid})
@@ -3740,7 +3800,7 @@ func _boss_down(body: Node2D) -> void:
 	# M81c: the last boss: the run ends as v1.0. M110a: "last" is the boss of the run's last stage
 	# (Tuning.card_stages), no longer ROOT by name: with a stage after THE KERNEL in the run, ROOT
 	# dies as DEFRAG does (a core, an epic, its module, the teleporter to the armory).
-	var final := stage_no >= Tuning.card_stages and stage.keys_needed == 0 and tutorial == null
+	var final := stage_no >= last_stage() and stage.keys_needed == 0 and tutorial == null
 	var inside0 := StageRoom.floor_rect().grow(-12.0)
 	for group: StringName in [&"enemy", &"enemy_projectile"]:
 		for e in get_tree().get_nodes_in_group(group):
@@ -3931,7 +3991,7 @@ func _leave_armory() -> void:
 		if e.get_parent() != null:
 			e.get_parent().remove_child(e)   # M84: the range's last shots stay in it
 		e.queue_free()
-	if stage_no >= Tuning.card_stages:
+	if stage_no >= last_stage():
 		_finish(&"clean")
 	else:
 		next_stage()

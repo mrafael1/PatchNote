@@ -4,13 +4,15 @@
 ##   godot --path . -s tools/card_hub_shots.gd -- [out_dir]
 ##
 ## Real window. Never opens the save (a tool run: CardProfile is off). At 1602 x 900 (art 534 x 300):
-## 1_hub (RUN chosen), 2_tutorial (TUTORIAL chosen, the robot beside it), 3_tray (SHUT DOWN lit),
-## 4_debug (the debug room, a shot in flight), 5_deploy (the bars closed), 6_settings (the board over
+## 1_hub (RUN 1-7 chosen), 1b_quick (M120.1: RUN 1-4 chosen; 5_deploy goes into it), 2_tutorial (TUTORIAL chosen, the robot beside it), 3_tray (SHUT DOWN lit),
+## 5_deploy (the bars closed), 6_settings (the board over
 ## the hub); then at 1920 x 1080 (art 640 x 360): 7_hub_wide; then PLAY's push landing on the hub:
 ## 8_push_30 / 8_push_60 / 8_push_100, 9_back_50 (SHUT DOWN's pull out), 10_quit_to_hub (a boot after
-## the run's QUIT). A hard timer quits the tool.
+## the run's QUIT); M120.2: 11_training (the DEBUG ROOM's training ground), 12_training_kill, 13_training_back
+## (the target back on its spot); M120.3: 14_cable_near (the E cap), 15_cable_modules (OC), 16_cable_links,
+## 17_cable_taken (the chip on the floor, the DPS meter). A hard timer quits the tool.
 
-const HARD_QUIT := 60.0
+const HARD_QUIT := 90.0
 var _dir := "res://.check/m123"
 var _game: Node
 
@@ -75,26 +77,15 @@ func _run() -> void:
 	var hub: Node2D = _game.hub
 	await _wait(80)
 	await _shot("1_hub")
-	hub.handle(_key(KEY_LEFT))
-	hub.handle(_key(KEY_UP))
+	hub.set_sel(3)   # M120.1: RUN 1-4 (the icons: TUTORIAL, UPGRADES, DEBUG, RUN 1-4, RUN 1-7, SETTINGS, SHUT DOWN)
 	await _wait(90)
+	await _shot("1b_quick")
+	hub.set_sel(0)
+	await _wait(120)
 	await _shot("2_tutorial")
-	hub.set_sel(5)
+	hub.set_sel(6)
 	await _wait(90)
 	await _shot("3_tray")
-	hub.set_sel(2)
-	await _wait(60)
-	hub.confirm()
-	for i in 900:
-		await process_frame
-		if hub.mode == "debug":
-			break
-	hub.dbg.x = 60.0
-	hub.dbg.y = 120.0
-	hub.shoot(hub.debug_room_at() + Vector2(262, 96))   # KitHub.DUMMY (a tool compiles before the autoloads)
-	await _wait_s(0.3)
-	await _shot("4_debug")
-	hub.leave()
 	hub.set_sel(3)
 	await _wait(10)
 	hub.confirm()
@@ -130,5 +121,42 @@ func _run() -> void:
 	await _boot(Vector2i(1602, 900), Vector2i(534, 300), false)
 	await _wait(20)
 	await _shot("10_quit_to_hub")
+	_game.free()
+	# M120.2: the DEBUG ROOM's training ground (a boot as the hub's reload makes it), a target shot.
+	cg.next_training = true
+	var prof: Script = load("res://core/card_profile.gd")   # M120.3: a few finds for the cable (memory only: the tool's profile is off)
+	for m: String in ["grapple", "crates", "auto_fire", "gold", "katana", "shop"]:
+		prof.discover("modules", m)
+	for g: String in ["shotgun", "laser"]:
+		prof.discover("guns", g)
+	await _boot(Vector2i(1602, 900), Vector2i(534, 300), false)
+	await _wait(60)
+	await _shot("11_training")
+	var tr: Node = _game.get(&"training")
+	var foe: Node = tr.slots[2].foe
+	foe.get_node(^"Health").call(&"kill", DamageInfo.make(999.0, &"projectile", &"player", (foe as Node2D).global_position))
+	await _wait_s(0.5)
+	await _shot("12_training_kill")
+	await _wait_s(1.5)
+	await _shot("13_training_back")
+	# M120.3: the cable's dialogue: MODULES overclocked, then LINKS after one LV UP.
+	var pl: Node2D = _game.get(&"player")
+	pl.global_position = tr.call(&"cable_foot") * 3.0 + Vector2(0, 30)
+	await _wait(20)
+	await _shot("14_cable_near")
+	tr.call(&"open_panel")
+	var panel: Node = tr.get(&"panel")
+	panel.call(&"step_state", 1)
+	panel.call(&"step_state", 1)
+	await _wait(10)
+	await _shot("15_cable_modules")
+	panel.call(&"act")
+	panel.call(&"set_page", "links")
+	panel.call(&"act")
+	await _wait(10)
+	await _shot("16_cable_links")
+	panel.call(&"close")
+	await _wait(40)
+	await _shot("17_cable_taken")
 	_game.free()
 	quit(0)

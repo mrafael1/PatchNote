@@ -127,9 +127,14 @@ static func find_target(me: Node) -> Node2D:
 ## in goes about its business until SLEEP_META's game time (Tuning.card_aggro_delay after the
 ## entry), or until it is hurt. CardGame sets the meta; nothing else sleeps (bosses, tests' spawns).
 const SLEEP_META := &"card_sleep_until"
+## M120.2: the training ground's targets (CardTraining): asleep for good, shots never wake them,
+## and they do not sway.
+const TRAINING_META := &"card_training"
 
 
 static func asleep(me: Node) -> bool:
+	if me != null and me.has_meta(TRAINING_META):
+		return true
 	if me == null or not me.has_meta(SLEEP_META):
 		return false
 	if RunState.game_time >= float(me.get_meta(SLEEP_META)):
@@ -145,7 +150,7 @@ static func asleep(me: Node) -> bool:
 ## M105: a sleeping enemy's idle life: a slow sway left and right around where it stands (its own
 ## phase from its spawn tile, no stream). Zero when awake.
 static func idle_wish(me: Node) -> Vector2:
-	if not asleep(me):
+	if not asleep(me) or me.has_meta(TRAINING_META):
 		return Vector2.ZERO
 	var ph := float(me.get_meta(&"card_idle_phase", 0.0))
 	return Vector2(cos(RunState.game_time * Tuning.card_idle_rate + ph), 0.0) * Tuning.card_idle_wish

@@ -85,6 +85,7 @@ static func record(game: CardGame, outcome: String) -> Dictionary:
 		"tutorial": tutorial_state(),
 		"outcome": outcome,
 		"stage": CardGame.shown_stage(game.stage_no),
+		"run_stages": CardGame.shown_stage(game.last_stage()),   # M120.1: 7, or 4 on the hub's RUN 1-4
 		"stage_name": KitStage.boss_title(game.stage_no) if game.stage_no > 0 else "KEY STAGE",
 		"room": "armory" if game.terminal.is_open else (r.kind if r != null else ""),
 		"killed_by": game.last_hit if outcome == "death" else "",

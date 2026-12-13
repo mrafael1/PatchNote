@@ -124,7 +124,10 @@ static func _plug(g: KitBuf, x: int, y: int) -> void:
 
 ## The panel's still frame (PANEL): the plate, the portrait (the tail's head), the name, the speech
 ## box with `line`, the BUY / SELL tabs (`page` lit), the keys.
-static func frame(line: String, page: String) -> KitBuf:
+## M120.3: `tabs` / `keys` (the training ground's cable: MODULES, GUNS, LINKS; its own key rows
+## [[cap, word]]); empty: the run's Shop (BUY, SELL; E buys, Q flips, ESC leaves). The tab named
+## `page` (upper case) is lit.
+static func frame(line: String, page: String, tabs: Array = [], keys: Array = []) -> KitBuf:
 	var g := KitBuf.new(PANEL.x, PANEL.y)
 	KitArt.panel(g, 0, 0, PANEL.x, PANEL.y, "plum")
 	var m := KitArt.ramp("mint")
@@ -148,9 +151,10 @@ static func frame(line: String, page: String) -> KitBuf:
 	g.rect(s.position.x - 4, s.position.y + 8, 5, 5, KitArt.ink()).rect(s.position.x - 3, s.position.y + 9, 4, 3, KitArt.c("bone", 3))
 	KitArt.text(g, line, s.position.x + 6, s.position.y + 6, KitArt.ink())
 	# The tabs.
-	for i in 2:
-		var name := "BUY" if i == 0 else "SELL"
-		var on := (page == "buy") == (i == 0)
+	var names: Array = tabs if not tabs.is_empty() else ["BUY", "SELL"]
+	for i in names.size():
+		var name := String(names[i])
+		var on := name == page.to_upper()
 		var tx := TABS_AT.x + i * (TAB.x + 4)
 		g.rect(tx, TABS_AT.y, TAB.x, TAB.y, KitArt.ink())
 		g.rect(tx + 1, TABS_AT.y + 1, TAB.x - 2, TAB.y - 1, KitArt.c("bone", 3) if on else KitArt.c("ink", 2))
@@ -158,7 +162,7 @@ static func frame(line: String, page: String) -> KitBuf:
 			g.rect(tx + 1, TABS_AT.y + 1, TAB.x - 2, 1, KitArt.c("bone", 4))
 		KitArt.text(g, name, tx + (TAB.x - KitArt.text_width(name)) / 2, TABS_AT.y + 2, KitArt.ink() if on else KitArt.c("ink", 4))
 	# The keys: E buys (sells), Q flips the page, ESC leaves.
-	var rows := [[KitCard.use_key, "SELL" if page == "sell" else "BUY"], ["Q", "BUY" if page == "sell" else "SELL"], ["", "ESC LEAVE"]]
+	var rows: Array = keys if not keys.is_empty() else [[KitCard.use_key, "SELL" if page == "sell" else "BUY"], ["Q", "BUY" if page == "sell" else "SELL"], ["", "ESC LEAVE"]]
 	for i in rows.size():
 		var y := KEYS_AT.y + i * 15
 		var cap := String(rows[i][0])
@@ -212,7 +216,9 @@ static func cell(v: Dictionary) -> KitBuf:
 	g.rect(2, 2, sw, 1, k).rect(2, 2, 1, 40, k)   # the screen's ink frame stays over the item
 	g.rect(2, 41, sw, 1, k).rect(CELL.x - 3, 2, 1, 40, k)
 	var py := 44
-	if kind == "chip" or kind == "gun":
+	if v.has("label"):   # M120.3: the training ground's cells (a module's state, FREE)
+		KitTerm.label_pill(g, 2, py, sw, String(v["label"]))
+	elif kind == "chip" or kind == "gun":
 		KitTerm.label_pill(g, 2, py, sw, "+%d" % int(v.get("pays", 0)))
 	elif sold:
 		KitTerm.label_pill(g, 2, py, sw, "SOLD")
@@ -242,8 +248,7 @@ static func _link_lv(g: KitBuf, cx: int, cy: int, ramp_name: String, short: Stri
 
 
 ## The SELL page with nothing on it.
-static func empty_note() -> KitBuf:
-	var s := "NOTHING TO SELL"
+static func empty_note(s := "NOTHING TO SELL") -> KitBuf:
 	var g := KitBuf.new(KitArt.text_width(s) + 2, 11)
 	KitArt.text(g, s, 1, 1, KitArt.c("ink", 4))
 	return g

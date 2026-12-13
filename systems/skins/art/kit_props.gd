@@ -485,6 +485,27 @@ static func minimap_cell(cell: Vector2i) -> Vector2i:
 	return Vector2i(5 + cell.x * (MAP_CW + MAP_GAP), 5 + cell.y * (MAP_CH + MAP_GAP))
 
 
+## M120.3: the training ground's DPS meter, in the minimap's place: a plum plate, "DPS" big over the
+## live number, PEAK and TOTAL under it (whole numbers; the live DPS one decimal under 100).
+const DPS_W := 74
+const DPS_H := 44
+static func dps_meter(dps: float, peak: float, total: float) -> KitBuf:
+	var g := KitBuf.new(DPS_W, DPS_H)
+	KitArt.panel(g, 0, 0, DPS_W, DPS_H, "plum")
+	var live := ("%.1f" % dps) if dps < 100.0 else str(roundi(dps))
+	KitArt.text(g, "DPS", 6, 5, KitArt.c("bone", 3))
+	var big := live
+	KitArt.text(g, big, DPS_W - 6 - KitArt.text_width(big), 5, KitArt.c("gold", 4) if dps > 0.0 else KitArt.c("ink", 4))
+	g.rect(5, 16, DPS_W - 10, 1, KitArt.c("ink", 1))
+	var rows := [["PEAK", str(roundi(peak)) if peak >= 10.0 else "%.1f" % peak], ["TOTAL", str(roundi(total))]]
+	for i in rows.size():
+		var y := 21 + i * 10
+		KitArt.text(g, String(rows[i][0]), 6, y, KitArt.c("ink", 4))
+		var v := String(rows[i][1])
+		KitArt.text(g, v, DPS_W - 6 - KitArt.text_width(v), y, KitArt.c("mint", 3))
+	return g
+
+
 ## The minimap: every room of the stage (cells: Array[Vector2i], kinds: "start", "normal",
 ## "exit"), links [[a, b]], the current room and the visited ones. Current: a bone cell with the
 ## player's dot (the caller blinks its ring); visited: floor blue; not yet seen: dark.

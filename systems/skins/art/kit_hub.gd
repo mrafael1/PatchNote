@@ -13,17 +13,9 @@ const FOLDER := Vector2i(44, 34)
 const TOOL := Vector2i(18, 18)
 const BAR_H := 13                        ## the menu bar
 const TASK_Y := 277                      ## the taskbar's top edge (ink), the bar under it
-## The RUN drive's window and the debug room's.
-const RUN_WIN := Rect2i(188, 50, 158, 122)
-## The debug room (owner 2026-12-11: "a bit bigger, half the screen"): 20 x 11 tiles in a window
-## centred between the bars; two blocks (cols, rows, w, h), the dummy right of them.
-const DEBUG_COLS := 20
-const DEBUG_ROWS := 11
-const DEBUG_BLOCKS := [[6, 3, 1, 2], [12, 6, 2, 2]]
-const DEBUG_ROOM := Vector2i(13, 18)     ## the room inside the debug window
-const DEBUG_WIN := Rect2i(94, 42, DEBUG_COLS * 16 + 26, DEBUG_ROWS * 16 + 30)
-const DUMMY := Vector2(262, 96)          ## the dummy, room px
-const DEBUG_GUN := "pistol"              ## the gun in the robot's hand (the run's first)
+## The RUN drives' windows (M120.1: RUN 1-4 left of RUN 1-7). M120.2: the debug room is a real room (CardTraining).
+const QUICK_WIN := Rect2i(134, 50, 158, 122)
+const RUN_WIN := Rect2i(310, 50, 158, 122)
 
 ## The desktop's own colours (the mockup's).
 static func col(name: String) -> Color:
@@ -60,10 +52,6 @@ static func col(name: String) -> Color:
 			return Color.html("#2a3a5e")
 		"pick":
 			return Color.html("#2a6fd0")
-		"debug_bar":
-			return Color.html("#2a8fb0")
-		"close":
-			return Color.html("#e0455a")
 		"white":
 			return Color.html("#e8eef8")
 	return KitArt.c("gold", 3)
@@ -100,7 +88,7 @@ static func folder(ramp: String, open: bool, kind: String) -> KitBuf:
 		b.rect(26, 15, 14, 11, r[0]).rect(27, 16, 12, 9, r[1]).rect(27, 24, 12, 1, r[3]).rect(38, 16, 1, 9, r[3])
 		b.rect(4, 17, 18, 7, k).rect(5, 18, 16, 5, bone[4]).rect(7, 19, 10, 1, bone[1]).rect(7, 21, 7, 1, bone[1])
 		var hi: Color = r[4]
-		if kind == "run":          # a warning sign
+		if kind.begins_with("run"):   # a warning sign
 			for i in 4:
 				b.rect(32 - i, 17 + i * 2, 2 + i * 2, 2, KitArt.c("gold", 3))
 			b.rect(32, 19, 2, 3, k).rect(32, 23, 2, 1, k)
@@ -110,7 +98,7 @@ static func folder(ramp: String, open: bool, kind: String) -> KitBuf:
 			b.rect(32, 17, 2, 7, hi).rect(31, 18, 4, 1, hi).rect(30, 19, 6, 1, hi).rect(29, 20, 8, 1, hi)
 		else:                      # a target
 			b.rect(29, 17, 8, 7, hi).rect(30, 18, 6, 5, r[1]).rect(32, 19, 2, 3, hi)
-	if kind == "run":
+	if kind.begins_with("run"):
 		var goo := KitArt.ramp("violet")
 		for d: Array in [[3, 5], [8, 2], [13, 7], [20, 3], [25, 4], [36, 6], [40, 2]]:
 			b.rect(d[0], top + 1, 3, d[1], goo[2]).rect(d[0], top + 1, 1, d[1], goo[3]).put(d[0] + 1, top + d[1] + 1, goo[2])

@@ -37,6 +37,9 @@ var _boss_hit_at := -100000
 var _refill_at := -100000
 var _refill_from := 0
 var _map_key := ""
+var dps := {}                          ## M120.3: the training ground's DPS meter in the minimap's place ({}: the map)
+var _dps_key := ""
+var _dps_tex: Texture2D
 var map_ripped := false               ## M81b: ROOT tore the minimap into the arena (not drawn)
 var _map: Texture2D
 var _tick := -1
@@ -274,6 +277,13 @@ func _draw_rest(calm: bool, now: int) -> void:
 		var sn := stage.stage_no if stage != null else 1
 		var name_tex := KitArt.tex_of("bossname|%d" % sn, func() -> KitBuf: return KitStage.boss_name(sn))
 		draw_texture(name_tex, Vector2(boss_bar_at()) + Vector2(18 + (KitStage.BAR_W - name_tex.get_width()) / 2, 16))
+	if not dps.is_empty():
+		var dv := [snappedf(float(dps.get("dps", 0.0)), 0.1), roundi(float(dps.get("peak", 0.0)) * 10.0) / 10.0, roundi(float(dps.get("total", 0.0)))]
+		if str(dv) != _dps_key or _dps_tex == null:   # its own texture, not KitArt's cache (a new number every hit)
+			_dps_key = str(dv)
+			_dps_tex = KitProps.dps_meter(dv[0], dv[1], dv[2]).texture()
+		draw_texture(_dps_tex, Vector2(view_w - MAP_MARGIN.x - KitProps.DPS_W, MAP_MARGIN.y))
+		return
 	if stage == null or map_ripped:
 		return
 	var grav: Array = []   # M81a: the GRAVITY BUG rooms whose fight is not over

@@ -1,7 +1,7 @@
 extends GutTest
 ## M123 (mockup v34b): the hub, SYSOP's desktop, between the title's PLAY and the run. Folders and
-## tray buttons hit at any frame; arrows move by direction; the robot goes into RUN and TUTORIAL
-## (bars, then `chosen`), into the DEBUG ROOM (move, shoot the dummy, Esc out); UPGRADES is not
+## tray buttons hit at any frame; arrows move by direction; the robot goes into RUN, TUTORIAL and
+## (M120.2) the DEBUG ROOM (bars, then `chosen`); UPGRADES is not
 ## installed; SETTINGS opens the board over it; SHUT DOWN pulls the title's camera back out.
 ## Every disk test uses a scratch path.
 
@@ -107,9 +107,11 @@ func test_every_icon_is_on_screen_and_answers_the_mouse() -> void:
 func test_arrows_move_by_direction_and_sysop_says_what_it_is() -> void:
 	var h := _hub()
 	assert_eq(String(CardHub.ICONS[h.sel].id), CardHub.RUN, "RUN first")
-	assert_true(h.line.begins_with("RUN:"))
+	assert_true(h.line.begins_with("RUN 1-7:"))
 	h.handle(_key(KEY_LEFT))
-	assert_eq(String(CardHub.ICONS[h.sel].id), CardHub.UPGRADES, "left of RUN")
+	assert_eq(String(CardHub.ICONS[h.sel].id), CardHub.RUN_QUICK, "M120.1: RUN 1-4 left of RUN 1-7")
+	h.handle(_key(KEY_LEFT))
+	assert_eq(String(CardHub.ICONS[h.sel].id), CardHub.UPGRADES, "left of the drives")
 	h.handle(_key(KEY_UP))
 	assert_eq(String(CardHub.ICONS[h.sel].id), CardHub.TUTORIAL)
 	assert_true(h.line.begins_with("TUTORIAL:"), "SYSOP says what it is")
@@ -153,42 +155,20 @@ func test_upgrades_is_not_installed_settings_and_shut_down_go_to_the_host() -> v
 	assert_eq(got, [CardHub.SETTINGS, CardHub.QUIT] as Array[String])
 
 
-func test_the_debug_room_moves_shoots_and_lets_you_out() -> void:
+## M120.2: the DEBUG ROOM deploys the unit like a run (the host boots the training ground).
+func test_the_debug_room_deploys_the_unit() -> void:
 	var h := _hub()
 	var got: Array[String] = []
 	h.chosen.connect(func(id: String) -> void: got.append(id))
 	h.set_sel(_idx(CardHub.DEBUG))
+	assert_true(h.line.contains("TRAINING GROUND"))
 	h.confirm()
 	for k in 600:
 		h.step(1.0 / 60.0)
-		if h.mode == "debug":
+		if not got.is_empty():
 			break
-	assert_eq(h.mode, "debug", "the window opens")
-	assert_true(h.line.contains("ESC LEAVE"))
-	var x0 := float(h.dbg.x)
-	for k in 30:
-		h.debug_move(Vector2.RIGHT, 1.0 / 60.0)
-	assert_gt(float(h.dbg.x), x0 + 10.0, "it walks")
-	for k in 600:
-		h.debug_move(Vector2.UP, 1.0 / 60.0)
-	assert_true(CardHub.walkable(h.dbg.x, h.dbg.y), "the walls hold")
-	h.dbg.x = 60.0
-	h.dbg.y = 120.0
-	assert_true(CardHub.walkable(h.dbg.x, h.dbg.y))
-	h.shoot(h.debug_room_at() + KitHub.DUMMY)
-	assert_eq(Vector2(h.shots[0].x, h.shots[0].y), h.gun_tip(), "born at the gun's tip")
-	assert_gt(h.debug_win().size.x * h.debug_win().size.y, 534 * 300 * 0.4, "about half the screen")
-	for q: Array in KitHub.DEBUG_BLOCKS:
-		assert_false(CardHub.walkable(q[0] * 16 + 8, q[1] * 16 + 8), "off the blocks")
-	for k in 120:
-		h.step(1.0 / 60.0)
-		if float(h.dbg.hit) > 0.0:
-			break
-	assert_gt(float(h.dbg.hit), 0.0, "the dummy is hit")
-	h.handle(_key(KEY_ESCAPE))
-	assert_eq(h.mode, "desk", "Esc leaves")
-	assert_false(h.bot.hidden)
-	assert_eq(got.size(), 0, "the debug room starts nothing")
+	assert_eq(got, [CardHub.DEBUG] as Array[String], "deployed once")
+	assert_eq(h.mode, "deploy")
 
 
 func test_no_rng_the_desktop_is_the_same_every_time() -> void:
