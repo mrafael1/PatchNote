@@ -6,6 +6,7 @@
 - **3 LINKS** (three modules and the snap) and **4 FIRST FIGHT** as before.
 - **5 WORKSHOP.** A free core (a module goes up to V1.0), then drop a module on SYSOP's antenna: it recompiles it into three, and you take one.
 - **6 MINI-BOSS: INSTALLER.EXE.** A setup window on legs. Its progress bar fills, and at 100% it fires a ring (step into a gap or dash through). At half health it gets stuck at 99%, then fires twice. The tutorial can't kill you (you keep one heart).
+- **SYSOP's lines show big on the room** (top middle; low in the boss room), not only on the console below.
 - **Leaving.** On your first RUN the last door leads into the real run; from the hub's TUTORIAL folder it brings you back to the hub. Hold Enter to skip, as before.
 
 One-liner (PLAN 3, M117): Is INSTALLER.EXE too easy, or about right for a first fight?

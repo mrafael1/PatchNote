@@ -370,6 +370,7 @@ the milestone's Numbers.
 | M122 | **Title: the computer on a desk, PLAY pushes into the screen** | owner 2026-12-11 ("implement" mockup v31 `.check/mockups/v31/title.html`; then "diegetic PLAY": lock, fade the logo and rows, the glass glows, zoom into the screen, no hard cut): the start screen fills the frame; PLAY, SETTINGS, FEEDBACK, QUIT; OPEN LOG FOLDER in the feedback panel; QUIT powers the screen off (built: 2.27) | new test_m122 (7); test_m86, test_m87, test_m114 title list |
 | M122.1 | **Title: the night desk (mockup v33)** | owner 2026-12-11 ("upgrade current one to this", `.check/mockups/v33/title.html`): a dark room lit by the screen alone, a lower camera and a deep desk top, parallax, things to click, the desk keyboard's keys going down, PLAY's camera into the screen over 1.5 s, QUIT darkens the room (built: 2.28) | test_m122 (10) |
 | M124 | **Living light: THE BOOT SECTOR lights itself** | owner 2026-12-12 ("Living light" mockup, `.check/light_pass/mockup.html`: "your view seems really good", enemy shots stay red, keep the cyan traces): the floor one step down and lit in flat steps by its own buses, key traces, racks, doors, the player, shots and bits; a fight room wakes, kills pulse to the doors, a clear powers the doors; halos; a kill's camera kick (built: 2.30) | new test_m124 (5); captures `.check/m124` |
+| M117.1 | **Tutorial: SYSOP's line on the room** | owner 2026-12-13 ("mascot text could be on the screen like on middle or somewhere you see it directly"): in the tutorial the console's line also shows big on the room (built: 2.38) | test_m117 (12); captures `.check/m117_1` |
 | M117 | **Tutorial: six rooms that light up as you learn** | owner 2026-12-13 ("let's build with your recommended", mockup v35 `.check/mockups/v35/tutorial.html`, mini-boss A after the Ladybug was dropped): POWER ON (walk powers the room, dash through a firewall), FIRST MODULE (Grapple across a gap), LINKS (three modules, the snap), FIRST FIGHT, WORKSHOP (a free core, SYSOP's recompile), MINI-BOSS INSTALLER.EXE; the room's light is the lesson; one-heart floor; the hub's TUTORIAL comes back to the hub (built: 2.37) | new test_m117 (11); test_m86 (its room tests moved), test_m114, test_m115; captures `.check/m117` (`tools/card_tutorial_shots.gd`) |
 | M124.7 | **Enemy shots a tiny more pronounced** | owner 2026-12-12: the outer layer of the shot's white core turns red, a 2 px red edge round a white middle, both frames (`KitArt` "bullet_enemy", same 5 x 5 size) | captures `.check/m124_7` |
 | M124.6 | **Living light: SOURCE runs its code** | owner 2026-12-12 (away): an execution pointer lights the code a line at a time, the current-line band follows the player, a kill sets a breakpoint, the clear compiles the file, THE COMPILER's tells halt it; every stage is now lit (built: 2.36) | test_m124 (12); captures `.check/m124_6` |
@@ -951,7 +952,19 @@ Owner 2026-12-13 ("let's build with your recommended": mockup v35's rooms and my
 
 **Review.** One build pass; captures `.check/m117` (15 shots, `tools/card_tutorial_shots.gd`): the installer redrawn 44 x 40 to 62 x 54 after the first look (it read small in the room), the firewall's glow widened.
 
+### 2.38 As built (M117.1): SYSOP's line on the room
+
+Owner 2026-12-13, after M117: the tutorial's lines were only on the console under the room.
+- `CardTutorial.banner` (a node on the art layer, z 46): the line the console shows now (`Perch.spoken()`), in the 5 x 7 font at twice the pixel size, mint on an ink plate with mint rims, centred on the room 36 art px under its top edge. Wrapped to 200 art px in balanced rows (no lone word), up to the room's width. It fades in over 0.15 s (at once under reduce_flashing) and goes with the console's line. In the boss room it sits low (its bottom 40 px over the room's), clear of INSTALLER.EXE. The console keeps its line too. The tutorial only: the run's lines stay on the console.
+
+**Deviations.** None.
+
+**Numbers.** Card hash not affected (the tutorial only). test_m117 12/12 (+1: the banner follows the console's line, wraps, goes); the workshop test now waits for the core's flight instead of a fixed 0.8 s.
+
+**Review.** One build pass; captures `.check/m117_1` (rooms 1 and 2 at the top, the boss room low).
+
 ## 3. Still open (each with a proposed default)
+- **M117.1 (2.38):** the banner at the top of the room (low in the boss room), the tutorial only, the console keeps the line: or the middle of the room, or the run's lines too?
 - **M117 (2.37):** my defaults: INSTALLER.EXE 60 HP (about 40 s?), two phases; the firewall and the gap as the dash and Grapple lessons; the core walked onto (not dropped on a module); the tutorial cannot kill (one heart left); the hub's TUTORIAL comes back to the hub. Right?
 - **M124-M124.6 (2.30-2.36):** every stage lights itself (BOOT buses, BOARD gold buses and lamps, HEAP memory blocks, KERNEL rings, RASTER refresh beam, NETWORK packets, SOURCE execution), each boss's tell a brownout. Built while the owner was away with my picks for stages 3-7: right sources? Is the brownout too dark for a fight?
 - **M123 (2.29):** v34b's four questions had no answer; my defaults: the robot walks on the desktop too (faster than the mockup), only the debug room is played; RUN is one drive with 7 sector pips (not 7 folders); the bug counts are mood (RUN 5, TUTORIAL 1), not real; mouse and keys both. Right?

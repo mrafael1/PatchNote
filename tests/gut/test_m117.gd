@@ -293,7 +293,10 @@ func test_room_5_a_free_core_then_the_recompile_then_the_door() -> void:
 	await wait_physics_frames(2)
 	assert_true(game.core.is_empty(), "taken")
 	game.tower.time_shift += 5000
-	await wait_seconds(0.8)
+	for i in 40:
+		if game.card.upgradable(CardModule.ONE).size() < before:
+			break
+		await wait_seconds(0.1)
 	assert_eq(game.card.upgradable(CardModule.ONE).size(), before - 1, "one module went up to V1.0")
 	assert_eq(game.tutorial.step, CardTutorial.RECOMPILE)
 	assert_true(game.can_recompile(), "SYSOP's antenna is on")
@@ -407,3 +410,23 @@ func test_installer_art_its_bar_fills_and_turns_red_on_the_tell() -> void:
 	assert_eq(KitArt.frames("installer_4"), 3, "registered with the kit")
 	assert_not_null(KitArt.sprite("installer_4", 2))
 	assert_eq(InstallerBoss.ring_angles(0.0, 0.0).size(), Tuning.tut_boss_ring - 2 * Tuning.card_boss_ring_gap, "two gaps")
+
+
+# --- M117.1: the banner ---------------------------------------------------------------------------
+
+func test_sysops_line_shows_on_the_room_too() -> void:
+	await _boot()
+	game.perch.line = ""
+	game.tutorial.say("A FIREWALL. DASH THROUGH IT.")
+	await wait_process_frames(2)
+	var line := game.perch.spoken()
+	assert_ne(line, "", "SYSOP talks")
+	assert_eq(game.tutorial.banner_line, line, "the banner shows the console's line")
+	assert_true(game.tutorial.banner.visible and game.tutorial.banner.is_inside_tree())
+	var art := CardTutorial.banner_art(CardTutorial.L_GRAPPLE_IN)
+	assert_lte(art.w, CardTutorial.BANNER_W + 10, "wrapped to the banner's width")
+	var long := CardTutorial.banner_art("WORD " .repeat(60))
+	assert_gt(long.h, 20, "a long line takes more rows")
+	game.perch.line = ""
+	await wait_process_frames(2)
+	assert_eq(game.tutorial.banner_line, "", "gone with the console's line")

@@ -53,6 +53,13 @@ const BRIDGE_HALF := 1.0                 ## the bridge's half height, tiles, on 
 const POWER_RATE := 1.4                  ## the room's light eases to its lesson this fast (1/s)
 const LIT_FLOOR := 0.25                  ## a lesson room's power before its lesson
 const BUMP_MS := 2500                    ## a barrier's line again no sooner than this
+## M117.1 (owner 2026-12-13: "mascot text could be on the screen ... somewhere you see it directly"):
+## SYSOP's line is also shown on the room, top middle, at twice the pixel size on a dark plate.
+const BANNER_SCALE := 2.0
+const BANNER_W := 200                    ## art px a banner line may take (before the scale)
+const BANNER_TOP := 36                   ## art px under the room's top edge (just under the north wall)
+const BANNER_LOW := 40                   ## the boss room: its bottom this far over the room's bottom (the boss walks the top)
+const BANNER_FADE := 0.15                ## s it fades in
 
 ## The lines (SYSOP's voice: short, upper case).
 const L_WALK := "%s TO MOVE. YOUR STEPS POWER THE ROOM."   ## M87: the move keys as printed on the player's layout (walk_line)
@@ -97,6 +104,9 @@ var to_hub := false                      ## the way out leads back to the hub (C
 var _wait_release := false   ## M87: Enter closed the controls card; the skip waits until it is let go
 var said: Array[String] = []             ## every line said, in order (tests)
 var marks: Node2D                        ## the firewall and the gap, in the world
+var banner: Node2D                       ## M117.1: SYSOP's line on the room
+var banner_line := ""                    ## what the banner shows ("" none)
+var _banner_t := 0.0
 var _queue: Array[String] = []
 var _last := Vector2.INF
 var _hold := 0.0
@@ -160,11 +170,20 @@ func _ready() -> void:
 		marks.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		marks.draw.connect(_draw_marks)
 		game.world.add_child(marks)
+		banner = Node2D.new()
+		banner.name = "TutorialBanner"
+		banner.z_index = 46
+		banner.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		banner.position = Vector2(game.room_at.x + StageRoom.art_size().x / 2.0, game.room_at.y + BANNER_TOP)
+		banner.draw.connect(_draw_banner)
+		game._ui.add_child(banner)
 
 
 func _exit_tree() -> void:
 	if is_instance_valid(marks):
 		marks.queue_free()
+	if is_instance_valid(banner):
+		banner.queue_free()
 
 
 ## Queues a line: SYSOP says it once the line before it is gone. M114: its key tokens as the
@@ -546,6 +565,7 @@ func _process(delta: float) -> void:
 	if done:
 		return
 	_pump()
+	_banner_tick(delta)
 	var held := Input.is_physical_key_pressed(KEY_ENTER) or Input.is_physical_key_pressed(KEY_KP_ENTER)
 	# M87: Enter closes the controls card over room 1: no skip while it is up, nor until Enter is let go.
 	if game != null and is_instance_valid(game.controls):
@@ -624,3 +644,59 @@ func _draw_marks() -> void:
 				marks.draw_rect(Rect2(span.x, b.x, span.y - span.x, b.y - b.x), KitArt.c("grey", 2))
 				marks.draw_rect(Rect2(span.x, b.x, span.y - span.x, px), cy[3])
 				marks.draw_rect(Rect2(span.x, b.y - px, span.y - span.x, px), cy[3])
+
+
+# --- M117.1: the banner, SYSOP's line on the room ---------------------------------------------------
+
+func _banner_tick(delta: float) -> void:
+	if not is_instance_valid(banner) or game == null or game.perch == null:
+		return
+	var now := game.perch.spoken()
+	if now != banner_line:
+		banner_line = now
+		_banner_t = 0.0
+		banner.queue_redraw()
+	elif banner_line != "" and _banner_t < BANNER_FADE:
+		_banner_t = minf(BANNER_FADE, _banner_t + delta)
+		banner.queue_redraw()
+
+
+func _draw_banner() -> void:
+	if banner_line == "":
+		return
+	var line := banner_line
+	var tex := KitArt.tex_of("tut_banner|" + line, func() -> KitBuf: return banner_art(line))
+	var size := tex.get_size() * BANNER_SCALE
+	var y := 0.0
+	if game != null and game.current == BOSS_ROOM:
+		y = StageRoom.art_size().y - BANNER_LOW - BANNER_TOP - size.y
+	var a := 1.0 if SaveGame.reduce_flashing() else clampf(_banner_t / BANNER_FADE, 0.0, 1.0)
+	banner.draw_texture_rect(tex, Rect2(Vector2(-roundf(size.x / 2.0 / BANNER_SCALE) * BANNER_SCALE, y), size), false, Color(1, 1, 1, a))
+
+
+## The banner's art at 1x: the line in mint, wrapped to BANNER_W, an ink outline, on a dark plate with
+## a mint rim.
+static func banner_art(line: String) -> KitBuf:
+	var rows := Perch.pages(line, BANNER_W)
+	if rows.size() > 1:
+		# Balanced rows: no lone word on the last one.
+		var even := ceili(float(KitArt.text_width(line)) / rows.size()) + 6
+		while even < BANNER_W:
+			var tried := Perch.pages(line, even)
+			if tried.size() == rows.size():
+				rows = tried
+				break
+			even += 4
+	var text_w := 0
+	for r in rows:
+		text_w = maxi(text_w, KitArt.text_width(r))
+	var w := text_w + 10
+	var h := rows.size() * 10 + 6
+	var b := KitBuf.new(w, h)
+	var mint := KitArt.ramp("mint")
+	b.rect(1, 0, w - 2, h, KitArt.ink()).rect(0, 1, w, h - 2, KitArt.ink())
+	b.rect(1, 1, w - 2, 1, mint[1]).rect(1, h - 2, w - 2, 1, mint[1])
+	for i in rows.size():
+		var r: String = rows[i]
+		KitArt.text(b, r, (w - KitArt.text_width(r)) / 2, 3 + i * 10, mint[4])
+	return b
