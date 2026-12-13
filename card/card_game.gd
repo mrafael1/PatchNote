@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M120.2"
+const BUILD := "M120.3"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -639,6 +639,7 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 	EventBus.projectile_hit.connect(_on_shot_hit)
 	EventBus.projectile_hit_wall.connect(_on_shot_hit_wall)
 	EventBus.explosion.connect(_on_explosion)
+	EventBus.weapon_changed.connect(_on_weapon_found)   # M120.3: a gun held is discovered (CardProfile)
 
 	# M85: stage 0, the KEY STAGE. M86: the tutorial's fixed map instead (no draw at all).
 	stage = CardTutorial.stage() if tut else (CardTraining.stage() if train else StageGen.generate(RunState.director_rng, -1, stage_no))
@@ -1523,6 +1524,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		if shop_panel.handle(event, sat):
 			get_viewport().set_input_as_handled()
 		return
+	# M120.3: the training ground's cable dialogue (TrainingPanel), the same way.
+	if training != null and training.panel_open():
+		var tat := Vector2.INF
+		if event is InputEventMouse:
+			tat = ((event as InputEventMouse).position - _ui.position) / k - training.panel.position
+		if training.panel.handle(event, tat):
+			get_viewport().set_input_as_handled()
+		return
 	# M87: the feedback panel types (M, - and = are letters there) and the controls card waits for a key.
 	for overlay: Variant in [feedback, controls, settings]:
 		if is_instance_valid(overlay):
@@ -2054,6 +2063,8 @@ func press(action: StringName) -> void:
 			floor_guns.take(floor_guns.near())   # M77: an elite's or a boss's gun
 		elif station_near():
 			use_station()
+		elif training != null and training.near_cable():
+			training.open_panel()   # M120.3: the training ground's cable
 		elif terminal.is_open:
 			terminal.interact()   # M74b: what the player stands at in the armory
 
@@ -2264,7 +2275,17 @@ func _ease_install_slow() -> void:
 
 ## M74b: a module went into bay `index` (any way in): its acquiring effect, the install plate by
 ## the bay and its hint in the room. One at a time: a newer one replaces it.
+## M120.3: every gun in the hand is discovered for the training ground's cable (CardProfile): the
+## signal names the gun in hand, a picked-up gun may sit in the other slot.
+func _on_weapon_found(id: StringName, _rank: int) -> void:
+	CardProfile.discover("guns", String(id))
+	if is_instance_valid(player) and loadout() != null:
+		for w: Weapon in loadout().slots:
+			CardProfile.discover("guns", String(w.def.id))
+
+
 func _on_slotted(index: int, id: String) -> void:
+	CardProfile.discover("modules", id)   # M120.3: for the training ground's cable
 	if is_instance_valid(install_fx):
 		install_fx.queue_free()
 	install_fx = InstallFx.new()
@@ -3557,6 +3578,8 @@ static func _clamp(p: Vector2, r: Rect2) -> Vector2:
 
 
 func _drop(what: StringName, at: Vector2, id: StringName = &"") -> void:
+	if training != null and (what == &"gem" or what == &"heal"):
+		return   # M120.3 (owner 2026-12-13): the training ground's targets drop no bits and no hearts
 	_serial += 1
 	var wid := id if id != &"" else (BIT if what == &"gem" else &"")
 	var p := RunState.spawn(PICKUP_SCENE, at, {&"pickup_kind": what, &"serial": _serial, &"weapon_id": wid})

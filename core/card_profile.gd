@@ -10,6 +10,9 @@ extends RefCounted
 ## write time, only `settings.<key>` changes, every other key stays as it was (whole-number floats
 ## are written back as ints, as SaveGame writes them; its loader takes either), then .tmp + rename.
 ## A file that is not a schema-SaveGame.SCHEMA save (corrupt, older, newer) is never written.
+## M120.3: one more sparse key, the top-level `card_discovered` ({"modules": [ids], "guns": [ids]},
+## sorted Strings): every module slotted and gun held in any run or the tutorial, for the training
+## ground's cable (CardTraining). Kept in memory while off (tests, tools), written when on.
 ##   No file:            a brand-new save: the tutorial is due (tutorial_done false in memory, and
 ##                       written as false if a first write creates the file).
 ##   A file without it:  an existing save (the owner's own): the tutorial counts as done.
@@ -30,6 +33,8 @@ static var loaded := false                    ## load_profile ran in this proces
 static var existed := false                   ## a file was there when it was read
 static var writable := false                  ## the file (or its absence) may be written
 static var writes := 0                        ## files written (tests)
+const DISCOVERED := "card_discovered"         ## M120.3: the save's key
+static var discovered := {"modules": [], "guns": []}   ## M120.3: sorted id Strings
 
 
 ## True when the profile reads and writes the disk.
@@ -61,6 +66,7 @@ static func load_profile() -> void:
 	if not raw is Dictionary or _schema_of(raw) != SaveGame.SCHEMA:
 		return   # not ours to touch (the old game's loader handles such files); counts as an existing save
 	writable = true
+	_read_discovered((raw as Dictionary).get(DISCOVERED))
 	var s: Variant = (raw as Dictionary).get("settings")
 	if s is Dictionary:
 		for key in KEYS:
@@ -111,6 +117,65 @@ static func store_many(values: Dictionary) -> bool:
 	for key: String in values:
 		(settings as Dictionary)[key] = _coerce(key, values[key])
 	raw["settings"] = settings
+	if _write(_ints(raw)) != OK:
+		return false
+	writes += 1
+	return true
+
+
+## M120.3: `id` of `kind` ("modules" or "guns") was owned: remembered (and written when on). True
+## when it was new.
+static func discover(kind: String, id: String) -> bool:
+	if id == "" or not discovered.has(kind):
+		return false
+	var list: Array = discovered[kind]
+	if id in list:
+		return false
+	list.append(id)
+	list.sort()
+	if on() and writable:
+		_patch_discovered()
+	return true
+
+
+## M120.3: what was discovered of `kind`, sorted (a copy).
+static func found(kind: String) -> Array[String]:
+	var out: Array[String] = []
+	for id: Variant in discovered.get(kind, []):
+		out.append(String(id))
+	return out
+
+
+## M120.3: forget it all (tests).
+static func clear_discovered() -> void:
+	discovered = {"modules": [], "guns": []}
+
+
+static func _read_discovered(v: Variant) -> void:
+	clear_discovered()
+	if not v is Dictionary:
+		return
+	for kind: String in discovered:
+		var list: Variant = (v as Dictionary).get(kind)
+		if list is Array:
+			for id: Variant in list:
+				if id is String and not id in discovered[kind]:
+					(discovered[kind] as Array).append(id)
+		(discovered[kind] as Array).sort()
+
+
+static func _patch_discovered() -> bool:
+	var raw: Dictionary
+	if FileAccess.file_exists(path):
+		var read: Variant = _read()
+		if not read is Dictionary or _schema_of(read) != SaveGame.SCHEMA:
+			writable = false
+			return false
+		raw = read
+	else:
+		raw = SaveGame.new_state()
+		(raw.settings as Dictionary)["tutorial_done"] = not tutorial_due()
+	raw[DISCOVERED] = discovered.duplicate(true)
 	if _write(_ints(raw)) != OK:
 		return false
 	writes += 1

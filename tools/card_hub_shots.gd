@@ -9,7 +9,8 @@
 ## the hub); then at 1920 x 1080 (art 640 x 360): 7_hub_wide; then PLAY's push landing on the hub:
 ## 8_push_30 / 8_push_60 / 8_push_100, 9_back_50 (SHUT DOWN's pull out), 10_quit_to_hub (a boot after
 ## the run's QUIT); M120.2: 11_training (the DEBUG ROOM's training ground), 12_training_kill, 13_training_back
-## (the target back on its spot). A hard timer quits the tool.
+## (the target back on its spot); M120.3: 14_cable_near (the E cap), 15_cable_modules (OC), 16_cable_links,
+## 17_cable_taken (the chip on the floor, the DPS meter). A hard timer quits the tool.
 
 const HARD_QUIT := 90.0
 var _dir := "res://.check/m123"
@@ -123,6 +124,11 @@ func _run() -> void:
 	_game.free()
 	# M120.2: the DEBUG ROOM's training ground (a boot as the hub's reload makes it), a target shot.
 	cg.next_training = true
+	var prof: Script = load("res://core/card_profile.gd")   # M120.3: a few finds for the cable (memory only: the tool's profile is off)
+	for m: String in ["grapple", "crates", "auto_fire", "gold", "katana", "shop"]:
+		prof.discover("modules", m)
+	for g: String in ["shotgun", "laser"]:
+		prof.discover("guns", g)
 	await _boot(Vector2i(1602, 900), Vector2i(534, 300), false)
 	await _wait(60)
 	await _shot("11_training")
@@ -133,5 +139,24 @@ func _run() -> void:
 	await _shot("12_training_kill")
 	await _wait_s(1.5)
 	await _shot("13_training_back")
+	# M120.3: the cable's dialogue: MODULES overclocked, then LINKS after one LV UP.
+	var pl: Node2D = _game.get(&"player")
+	pl.global_position = tr.call(&"cable_foot") * 3.0 + Vector2(0, 30)
+	await _wait(20)
+	await _shot("14_cable_near")
+	tr.call(&"open_panel")
+	var panel: Node = tr.get(&"panel")
+	panel.call(&"step_state", 1)
+	panel.call(&"step_state", 1)
+	await _wait(10)
+	await _shot("15_cable_modules")
+	panel.call(&"act")
+	panel.call(&"set_page", "links")
+	panel.call(&"act")
+	await _wait(10)
+	await _shot("16_cable_links")
+	panel.call(&"close")
+	await _wait(40)
+	await _shot("17_cable_taken")
 	_game.free()
 	quit(0)

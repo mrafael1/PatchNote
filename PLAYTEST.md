@@ -1,5 +1,6 @@
 # Next playtest: M117, the tutorial (PLAN 2.37)
 
+- **Training ground extras (M120.3):** a HUB teleporter pad takes you back. The USB cable gives you, for free, any module you have ever owned (in the state you pick: prototype, 1.0 or overclocked), any gun you have held, and link level ups. A DPS meter replaces the minimap (live DPS, best, total). The targets drop no bits or hearts.
 - **DEBUG ROOM is a real training ground (M120.2):** it opens a real room with the six stage-1 bugs standing still. They take real hits and die, then come back after a moment, and you can't lose health. Esc, QUIT TO HUB to leave.
 - **Two runs on the hub (M120.1):** two drives sit side by side on SYSOP's desktop. RUN 1-4 is the quick run: stages 1-4, and beating ROOT ships v1.0. RUN 1-7 is the whole run. Both are open; pick either.
 - **Balance (M120):** enemies have less HP as the run goes on (about 14 % less by stage 7); Ladybugs and the Troy Horse are much less spongy. The spy no longer dashes away in stages 1-2, and every ranged common shoots a quarter less often. The epic in stages 1-2 stays in the middle of its room. The gravity bug and the well only pull you: enemies and every shot fly straight.
