@@ -3317,6 +3317,10 @@ func open_links() -> void:
 		return
 	links_chart = LinksChart.new()
 	links_chart.name = "LinksChart"
+	links_chart.build = BUILD   # M118: CODEX's rev line
+	if tutorial != null:
+		LinksChart.last_section = 0   # M118: the tutorial's chart beats are on LINKS
+	links_chart.calm = SaveGame.reduce_flashing()
 	var cs := fit_full(links_chart, Vector2(KitLinks.W, KitLinks.H))
 	links_chart.frame = Rect2(-links_chart.position / cs, Vector2(art) / cs)
 	links_chart.bar = Rect2((buff_bar.position - links_chart.position) / cs, Vector2(buff_bar.size()) / cs)
@@ -3409,6 +3413,8 @@ func close_whats_new() -> void:
 
 func close_links() -> void:
 	if is_instance_valid(links_chart):
+		if links_chart.codex_seen:
+			CardProfile.mark_combos_seen()   # M118: CODEX was seen: its NEW flags are spent
 		links_chart.queue_free()
 	links_chart = null
 	RunState.set_pause(LINKS_PAUSE, false)

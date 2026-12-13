@@ -207,12 +207,17 @@ static func _header(b: KitBuf, page: int, d: Dictionary) -> void:
 	var k := KitArt.ink()
 	var found: Dictionary = d["found"]
 	var entries: Array = d["entries"]
-	KitLinks.text(b, "PATCH NOTES", 24, 11, KitArt.c("bone", 4), 2)
-	KitLinks.text(b, "DIAG BOARD REV " + String(d.get("build", "")), 164, 11, KitArt.c("floor", 4))
+	var hx := 164
+	if bool(d.get("sections", false)):   # M118: in the Tab chart, its LINKS | CODEX tabs take the title's place
+		KitLinks.section_tabs(b, 1, 9)
+		hx = KitLinks.section_rect(1, 9).end.x + 8
+	else:
+		KitLinks.text(b, "PATCH NOTES", 24, 11, KitArt.c("bone", 4), 2)
+	KitLinks.text(b, "DIAG BOARD REV " + String(d.get("build", "")), hx, 11, KitArt.c("floor", 4))
 	for i in entries.size():
 		var e: Dictionary = entries[i]
 		var on := found.has(String(e["name"]))
-		var x := 164 + i * 7
+		var x := hx + i * 7
 		b.rect(x - 1, 21, 6, 6, k).rect(x, 22, 4, 4, KitArt.c("gold", 2) if on else KitArt.c("ink", 3 if int(e["page"]) == page else 2))
 		if on:
 			b.rect(x, 22, 4, 1, KitArt.c("gold", 4))
@@ -340,7 +345,7 @@ static func readout(e: Dictionary, d: Dictionary) -> KitBuf:
 	else:
 		line = "PLUG THEM ON ONE CARD%s TO FIND IT." % (", BAYS TOUCHING," if bool(e.get("run", false)) else "")
 	KitLinks.text(b, line, tx, 33, KitArt.c("mint", 3) if found else KitArt.c("mint", 1))
-	var back := "ESC: BACK"
+	var back := String(d.get("back", "ESC: BACK"))
 	KitLinks.text(b, back, READ.size.x - 8 - KitArt.text_width(back), 6, KitArt.c("grey", 2))
 	var keys := "ARROWS / MOUSE"
 	if int(d.get("pages", 1)) > 1:

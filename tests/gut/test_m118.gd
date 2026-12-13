@@ -56,6 +56,8 @@ func after_each() -> void:
 	CardProfile.writable = false
 	CardProfile.existed = false
 	CardProfile.clear_discovered()
+	LinksChart.last_section = 0
+	LinksChart.last_page = 0
 	for f: String in [TEST_SAVE, TEST_SAVE + ".tmp"]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
@@ -248,6 +250,64 @@ func test_a_brand_new_save_never_sees_whats_new() -> void:
 	CardProfile.load_profile()
 	assert_false(CardProfile.existed)
 	assert_false(CardProfile.returning("M118"))
+
+
+# --- in a run: Tab's CODEX ---------------------------------------------------------------------------
+
+func _press(code: Key) -> void:
+	game._unhandled_input(_key(code))
+
+
+func test_tab_has_a_codex_section_that_spends_the_new_flags() -> void:
+	CardGame.next_seed = 7
+	game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
+	add_child(game)
+	await wait_physics_frames(3)
+	CardProfile.discover("combos", CardCombos.YEET)
+	_press(KEY_TAB)
+	var c := game.links_chart
+	assert_eq(c.section, 0, "LINKS first")
+	assert_null(c.codex)
+	# A click on the CODEX tab.
+	var at := Vector2(KitLinks.section_rect(1).get_center())
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	e.position = game._ui.position + (c.position + at * c.scale.x) * game.k
+	game._unhandled_input(e)
+	assert_eq(c.section, 1, "the CODEX tab opens the board")
+	assert_true(is_instance_valid(c.codex) and c.codex.sections)
+	assert_true(c.codex.fresh.has(CardCombos.YEET), "NEW in the run too")
+	# Q / E run one loop: CODEX <-> LINKS.
+	_press(KEY_Q)
+	assert_eq([c.section, c.page], [0, 3], "Q from CODEX: LINKS page 4")
+	_press(KEY_E)
+	assert_eq(c.section, 1, "E from page 4: CODEX")
+	_press(KEY_E)
+	assert_eq([c.section, c.page], [0, 0], "E past the last board: LINKS page 1")
+	_press(KEY_5)
+	assert_eq(c.section, 1, "5: CODEX")
+	var was: int = c.codex.sel
+	_press(KEY_RIGHT)
+	assert_ne(c.codex.sel, was, "the arrows move the board's cursor")
+	_press(KEY_TAB)
+	assert_null(game.links_chart, "Tab closes it from CODEX too")
+	assert_eq(CardProfile.fresh_combos().size(), 0, "seen")
+	_press(KEY_TAB)
+	assert_eq(game.links_chart.section, 1, "it reopens on CODEX")
+	_press(KEY_1)
+	assert_eq(game.links_chart.section, 0, "1: LINKS page 1")
+
+
+func test_the_codex_header_carries_the_section_tabs() -> void:
+	var b := _board(CardCombos.TABLE)
+	b.sections = true
+	b.setup("M118")
+	var img := KitBoard.board(0, b._data)
+	var r := KitLinks.section_rect(1, 9)
+	assert_eq(img.at(r.position.x + 2, r.end.y - 3), KitArt.c("mint", 1), "CODEX lit")
+	var l := KitLinks.section_rect(0, 9)
+	assert_eq(img.at(l.position.x + 2, l.end.y - 3), KitArt.c("ink", 1), "LINKS dark")
 
 
 # --- the hub and the title ---------------------------------------------------------------------------

@@ -27,6 +27,7 @@ var calm := false
 var keyl := "Q"                      ## the physical Q key's label
 var frame := Rect2()                 ## the art frame, this node's px (dimmed round the board)
 var done := false
+var sections := false                ## M118: in the Tab chart (LINKS | CODEX tabs, TAB: BACK)
 var t := 0.0
 var slide_from := -1                 ## the board sliding out (-1: none)
 var slide_t := 0.0
@@ -96,7 +97,7 @@ func setup(p_build: String, table: Array = CardCombos.TABLE, p_found: Variant = 
 			sel = i
 			break
 	_data = {"entries": entries, "found": found, "fresh": fresh, "pages": pages, "build": build, "keyl": keyl,
-		"mods": mods_of(entries), "desc": CardCombos.DESC}
+		"mods": mods_of(entries), "desc": CardCombos.DESC, "sections": sections, "back": "TAB: BACK" if sections else "ESC: BACK"}
 	queue_redraw()
 
 
@@ -117,7 +118,7 @@ func _key() -> String:
 	f.sort()
 	var n: Array = fresh.keys()
 	n.sort()
-	return "%s|%s|%s|%s|%d" % [build, keyl, ",".join(f), ",".join(n), entries.size()]
+	return "%s|%s|%s|%s|%d|%s" % [build, keyl, ",".join(f), ",".join(n), entries.size(), sections]
 
 
 func board_tex(p: int) -> Texture2D:

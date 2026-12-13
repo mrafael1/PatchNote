@@ -8,12 +8,24 @@ extends Node2D
 ## smaller frames, and `bar` (the passives bar, this node's px) for the lit hole in the dim.
 ## Its numbers are the game's: CardCombos.LINKS, the modules' edges, Tuning's boost per LV. No
 ## tween, no blink: nothing for reduce_flashing to calm.
+## M118 (owner 2026-12-13: the patch notes in a run, "let's put it on TAB"): two sections, LINKS (the
+## four pages) and CODEX (the Patch Notes board, a PatchBoard child in its `sections` look: the same
+## LINKS | CODEX tabs in its header, TAB: BACK). A click on a section tab or 5 opens CODEX, 1-4 a
+## LINKS page; Q / E run one loop: LINKS 1-4, then CODEX's boards, then LINKS 1 again. In CODEX the
+## arrows, WASD and the mouse are the board's. It reopens on the section last seen; seeing CODEX
+## spends its NEW flags when the chart closes (`codex_seen`, the host).
 
 signal closed
 
 static var last_page := 0           ## the page last seen this session
+static var last_section := 0        ## M118: 0 LINKS, 1 CODEX (the section last seen this session)
 
 var page := 0
+var section := 0                     ## M118
+var codex: PatchBoard                ## M118: the board while CODEX is up
+var codex_seen := false              ## M118: CODEX was opened this time
+var build := ""                      ## M118: for the board's rev line
+var calm := false                    ## M118: the board's reduce_flashing
 var done := false
 var bar := Rect2()                   ## the passives bar, this node's px (lit, bracketed)
 var frame := Rect2()                 ## the art frame, this node's px (dimmed)
@@ -23,6 +35,8 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	page = last_page
+	if last_section == 1:
+		set_section(1)
 
 
 ## What KitLinks draws from: the links (CardCombos.LINKS with each one's chip glyph and ramp), the
@@ -53,7 +67,54 @@ static func page_tex(p: int) -> Texture2D:
 func set_page(p: int) -> void:
 	page = clampi(p, 0, KitLinks.PAGES.size() - 1)
 	last_page = page
+	set_section(0)
 	queue_redraw()
+
+
+## M118: LINKS (0) or CODEX (1). `board`: CODEX's board to show (-1: the first).
+func set_section(s: int, board := -1) -> void:
+	section = s
+	last_section = s
+	if s == 1:
+		if codex == null:
+			codex = PatchBoard.new()
+			codex.name = "Codex"
+			codex.sections = true
+			codex.calm = calm
+			codex.keyl = PatchBoard.q_label()
+			codex.setup(build)
+			codex.closed.connect(close)
+			add_child(codex)
+		if board >= 0:
+			codex.calm = true   # a jump, not a slide
+			codex.page = 0
+			while codex.page < board and codex.flip(1):
+				pass
+			codex.calm = calm
+		codex_seen = true
+	elif codex != null:
+		codex.queue_free()
+		codex = null
+	queue_redraw()
+
+
+## M118: Q / E's loop: LINKS 1-4, CODEX's boards, LINKS 1 again.
+func step_loop(dir: int) -> void:
+	var n := KitLinks.PAGES.size()
+	if section == 0:
+		if dir > 0 and page == n - 1:
+			set_section(1, 0)
+		elif dir < 0 and page == 0:
+			set_section(1, 99)
+		else:
+			set_page(page + dir)
+		return
+	if dir > 0 and codex.page >= codex.pages - 1:
+		set_page(0)
+	elif dir < 0 and codex.page == 0:
+		set_page(n - 1)
+	else:
+		codex.flip(dir)
 
 
 func close() -> void:
@@ -79,19 +140,42 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 			set_page(k - KEY_1)
 		elif k >= KEY_KP_1 and k <= KEY_KP_4:
 			set_page(k - KEY_KP_1)
+		elif k == KEY_5 or k == KEY_KP_5:
+			set_section(1)
+		elif section == 1:
+			if k == KEY_Q:
+				step_loop(-1)
+			elif k == KEY_E:
+				step_loop(1)
+			else:
+				codex.handle(event)   # the arrows, WASD: the board's cursor
 		elif key.keycode == KEY_Q or k == KEY_LEFT or k == KEY_A:
-			set_page((page + KitLinks.PAGES.size() - 1) % KitLinks.PAGES.size())
+			step_loop(-1)
 		elif key.keycode == KEY_E or k == KEY_RIGHT or k == KEY_D:
-			set_page((page + 1) % KitLinks.PAGES.size())
+			step_loop(1)
 		return true
 	var click := event as InputEventMouseButton
 	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and at != Vector2.INF:
+		for s in KitLinks.SECTIONS.size():   # M118: LINKS | CODEX (the board draws them higher)
+			if Rect2(KitLinks.section_rect(s, 9 if section == 1 else KitLinks.SECTION_Y)).has_point(at):
+				if s != section:
+					set_section(s)
+				return true
+		if section == 1:
+			if not Rect2(KitBoard.READ.position + Vector2i(KitBoard.READ.size.x - 70, 0), Vector2i(70, 16)).has_point(at):
+				codex.handle(event, at)   # its side arrows (its BACK corner would close the whole chart: TAB is the way)
+			else:
+				close()
+			return true
 		for i in KitLinks.PAGES.size():
 			if Rect2(KitLinks.tab_rect(i)).has_point(at):
 				set_page(i)
 				return true
 		if bar.has_point(at):
 			close()   # the bar again: the chart goes
+		return true
+	if section == 1 and event is InputEventMouseMotion and at != Vector2.INF:
+		codex.handle(event, at)
 		return true
 	if event is InputEventJoypadButton and (event.is_action_pressed(&"patch_history") or event.is_action_pressed(&"pause")):
 		close()
@@ -119,4 +203,5 @@ func _draw() -> void:
 			draw_rect(Rect2(c, Vector2(1, 4)), w)
 		var tab := KitArt.tex_of("links_tab_word", func() -> KitBuf: return KitArt.text_buf("TAB", KitArt.c("bone", 3), false, null, KitArt.ink()))
 		draw_texture(tab, Vector2(r.end.x + 4, r.position.y + floorf((r.size.y - 9) / 2.0)))
-	draw_texture(page_tex(page), Vector2.ZERO)
+	if section == 0:
+		draw_texture(page_tex(page), Vector2.ZERO)   # M118: CODEX's board is a child, drawn over
