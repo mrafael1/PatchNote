@@ -294,16 +294,28 @@ func gilding(i: int) -> bool:
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_base = KitArt.tex_of("tower|base|%d" % height, func() -> KitBuf: return KitTower.base(height))
+	set_units(game_card.size() if game_card != null else KitTower.UNITS)
 
 
-## The parts a test can ask for: the weapon card slots and the four bays.
+## M126: the tower holds `n` bays (EXPANSION BAY: 5); its board is drawn again for them.
+func set_units(n: int) -> void:
+	KitTower.layout(n, height)
+	var h := height
+	_base = KitArt.tex_of(_base_key(h), func() -> KitBuf: return KitTower.base(h))
+	queue_redraw()
+
+
+static func _base_key(h: int) -> String:
+	return "tower|base|%d|%d|%d" % [h, KitTower.units, KitTower.pitch]
+
+
+## The parts a test can ask for: the weapon card slots and the four bays (M126: or five).
 func card_count() -> int:
 	return KitTower.CARD_X.size()
 
 
 func bay_count() -> int:
-	return KitTower.UNITS
+	return KitTower.units
 
 
 ## What a card slot shows: {id, active, rank, rounds, max_rounds} or {} when the slot is empty.
@@ -374,11 +386,11 @@ func bay_at(p: Vector2) -> int:
 	# M83: over the widget column a moved widget is hit where it is drawn (the bays never move).
 	if p.x < KitTower.UX + KitTower.WW + 1 and game_card != null:
 		var pos := offsets()
-		for i in KitTower.UNITS:
+		for i in KitTower.units:
 			var y0 := KitTower.unit_y(i) + pos[i]
 			if pos[i] != 0 and game_card.at(i) != null and p.y >= y0 - 2 and p.y < y0 + KitTower.WH + 2:
 				return i
-	for i in KitTower.UNITS:
+	for i in KitTower.units:
 		if p.y >= KitTower.unit_y(i) - 2 and p.y < KitTower.unit_y(i) + 50:
 			return i
 	return -1
@@ -485,7 +497,7 @@ func _draw() -> void:
 	var held := int(lift.get("bay", -1))
 	var pos := offsets()
 	_draw_clear(pos)
-	for i in mini(game_card.size(), KitTower.UNITS):
+	for i in mini(game_card.size(), KitTower.units):
 		if bool(unit_view(i)["dim"]):
 			_draw_unplugged(i, pos[i])
 		else:
@@ -936,7 +948,7 @@ func _draw_unit(i: int, t: float, dy := 0) -> void:
 
 ## The gaps between touching bays (gap g: between bays g and g + 1).
 func gap_count() -> int:
-	return maxi(0, mini(game_card.size() if game_card != null else 0, KitTower.UNITS) - 1)
+	return maxi(0, mini(game_card.size() if game_card != null else 0, KitTower.units) - 1)
 
 
 ## Gap `g`'s first row (tower art px): right under bay g's widget.
@@ -1191,7 +1203,10 @@ func _joints() -> Array:
 ## block centres, but its top widget moves down DOWN_MAX at most (none under Evolve's conduit).
 ## Pair +4 / -4; a 3-block +4 / -3 / -10; a full card +4 / -3 / -10 / -17. Tower height unchanged.
 func offsets() -> Array[int]:
-	var pos: Array[int] = [0, 0, 0, 0]
+	var pos: Array[int] = []
+	pos.resize(maxi(KitTower.units, KitTower.UNITS))   # M126: 5 with EXPANSION BAY (zeros)
+	if game_card == null or KitTower.packed():   # M126: packed bays do not slide together
+		return pos
 	if game_card == null:
 		return pos
 	var j := _joints()
@@ -1199,7 +1214,7 @@ func offsets() -> Array[int]:
 	var du: Array[int] = j[1]
 	var cg := conduit_gap()
 	var m0 := 0
-	while m0 < KitTower.UNITS:
+	while m0 < KitTower.units:
 		var m1 := m0
 		while m1 < c.size() and c[m1] != 0:
 			m1 += 1
@@ -1239,7 +1254,9 @@ func seam(g: int, pos: Array[int]) -> Dictionary:
 
 ## M83: bay `i`'s teeth show (its widget is whole: resting, or past its install's blink).
 func teeth_on(i: int) -> bool:
-	if game_card == null or i < 0 or i >= mini(game_card.size(), KitTower.UNITS) or game_card.at(i) == null:
+	if KitTower.packed():
+		return false   # M126: 5 bays on a short frame: no gap for the teeth (the links still work)
+	if game_card == null or i < 0 or i >= mini(game_card.size(), KitTower.units) or game_card.at(i) == null:
 		return false
 	var a: Dictionary = _anims.get(i, {})
 	if a.is_empty():
@@ -1406,7 +1423,7 @@ func evo_flash() -> void:
 ## The gap Evolve's conduit runs across (-1: no target, or Evolve is not overclocked).
 func conduit_gap() -> int:
 	var e := game_card.module("evolve") if game_card != null else null
-	if e == null or e.slot < 0 or e.slot + 1 >= mini(game_card.size(), KitTower.UNITS):
+	if e == null or e.slot < 0 or e.slot + 1 >= mini(game_card.size(), KitTower.units):
 		return -1
 	var tgt: Variant = e.call(&"target")
 	return e.slot if tgt != null and String(e.get(&"evolved_module")) == (tgt as CardModule).id else -1
@@ -1497,13 +1514,13 @@ func _draw_fold(m: CardModule, at: Vector2) -> void:
 ## flickering header and the idle trace pulses never show through a moved widget's old place).
 func _draw_clear(pos: Array[int]) -> void:
 	var bd := KitStates.board()
-	for i in mini(game_card.size(), KitTower.UNITS):
+	for i in mini(game_card.size(), KitTower.units):
 		if not teeth_on(i):
 			continue
 		var wy := KitTower.unit_y(i)
 		if i == 0:
 			draw_rect(Rect2(5, wy - 5, 58, 5), bd)
-		if i == KitTower.UNITS - 1:
+		if i == KitTower.units - 1:
 			draw_rect(Rect2(KitTower.UX, wy + KitTower.WH, KitTower.WW, 9), bd)
 		if pos[i] != 0:
 			if game_card.at(i).state >= CardModule.OVERCLOCKED:
@@ -1521,11 +1538,11 @@ func _draw_clear(pos: Array[int]) -> void:
 ## leaves in view), x 0..UX + WW - 1, as a texture.
 func _mount_tex(i: int, top: int) -> Texture2D:
 	var h := height
-	return KitArt.tex_of("mount|%d|%d|%d" % [h, i, top], func() -> KitBuf:
-		if not _base_memo.has(h):
-			_base_memo[h] = KitTower.base(h)
+	return KitArt.tex_of("mount|%d|%d|%d|%d|%d" % [h, i, top, KitTower.units, KitTower.pitch], func() -> KitBuf:
+		if not _base_memo.has(_base_key(h)):
+			_base_memo[_base_key(h)] = KitTower.base(h)
 		var b := KitBuf.new(KitTower.UX + KitTower.WW, top)
-		b.blit(_base_memo[h], 0, -KitTower.unit_y(i))
+		b.blit(_base_memo[_base_key(h)], 0, -KitTower.unit_y(i))
 		return b)
 
 
@@ -1561,13 +1578,13 @@ func _joint_tex(d: int, u: Dictionary, l: Dictionary) -> Texture2D:
 ## combo (the upper half lit, the lower in shadow), the slam's white tips and flared carriages, a
 ## firing source's half in its colour. M99.1: Evolve's gap keeps its teeth (the conduit on top).
 func _draw_teeth(pos: Array[int]) -> void:
-	var units := mini(game_card.size(), KitTower.UNITS)
+	var units := mini(game_card.size(), KitTower.units)
 	var on: Array[bool] = []
-	for i in KitTower.UNITS:
+	for i in KitTower.units:
 		on.append(i < units and teeth_on(i))
 	var k := KitArt.ink()
 	var band := KitSlots.TBX1 - KitSlots.TBX0 + 1
-	for i in KitTower.UNITS:
+	for i in KitTower.units:
 		if not on[i]:
 			continue
 		var e := edges(i)
@@ -1581,7 +1598,7 @@ func _draw_teeth(pos: Array[int]) -> void:
 			var top := _half(i, false, i == 0)
 			if not top.is_empty():
 				draw_texture(_joint_tex(KitSlots.OPEN_D, {}, top), Vector2(0, rt - KitSlots.OPEN_D))
-		if not (i + 1 < KitTower.UNITS and on[i + 1]):
+		if not (i + 1 < KitTower.units and on[i + 1]):
 			var low := _half(i, true)
 			if not low.is_empty():
 				draw_texture(_joint_tex(KitSlots.OPEN_D, low, {}), Vector2(0, wy + KitTower.WH + e.y))
@@ -1821,19 +1838,19 @@ func _bend_tex(i: int, m: CardModule, dy: int) -> Texture2D:
 	var id := m.id
 	var tag := m.tag
 	var st := m.state
-	return KitArt.tex_of("bend|%d|%d|%s|%d|%d|%d" % [h, i, id, st, s, f], func() -> KitBuf: return bend_strip(h, i, id, tag, st, s, f))
+	return KitArt.tex_of("bend|%d|%d|%s|%d|%d|%d|%d|%d" % [h, i, id, st, s, f, KitTower.units, KitTower.pitch], func() -> KitBuf: return bend_strip(h, i, id, tag, st, s, f))
 
 
 ## M83: bay `i`'s lines as drawn at home (the board, its lit traces, its jumper wires or its tubes
 ## at frame `f`), bent for an offset `s` (KitSlots.bend: only the pixels that change).
 static func bend_strip(h: int, i: int, id: String, tag: String, state: int, s: int, f: int) -> KitBuf:
-	if not _base_memo.has(h):
-		_base_memo[h] = KitTower.base(h)
+	if not _base_memo.has(_base_key(h)):
+		_base_memo[_base_key(h)] = KitTower.base(h)
 	var wy := KitTower.unit_y(i)
 	var y0 := wy - KitSlots.BEND_TOP
 	var x0 := KitSlots.BEND_X0
 	var src := KitBuf.new(KitSlots.BEND_W, KitSlots.BEND_H)
-	src.blit(_base_memo[h], -x0, -y0)
+	src.blit(_base_memo[_base_key(h)], -x0, -y0)
 	if state == CardModule.ONE:
 		var c: Color = KitStates.hue_ramp(id, tag)[3]
 		var bay := KitTower.bay_rect(i)
@@ -1847,7 +1864,7 @@ static func bend_strip(h: int, i: int, id: String, tag: String, state: int, s: i
 		# curved wires do not bend like traces; they are drawn again from the moved widget's edge.
 		src.blit(KitStates.jumpers(i % 2), KitStates.WIRES_AT.x - x0, KitStates.WIRES_AT.y + wy - y0)
 		var dst := KitBuf.new(KitSlots.BEND_W, KitSlots.BEND_H)
-		dst.blit(_base_memo[h], -x0, -y0)
+		dst.blit(_base_memo[_base_key(h)], -x0, -y0)
 		dst.blit(KitStates.jumpers(i % 2, s), KitStates.WIRES_AT.x - x0, KitStates.WIRES_AT.y + wy - y0)
 		var out := KitBuf.new(src.w, src.h)
 		for y in src.h:

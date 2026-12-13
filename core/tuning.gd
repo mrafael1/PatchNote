@@ -351,6 +351,7 @@ var card_heart_chance := 0.08        # ...and its chance to drop a heart (loot_r
 var card_door_swap := 0.32           # seconds a room transition takes (real time)
 # The Game Card's modules (M71b)
 var card_slots := 4
+var card_backup_invuln := 1.5       # M126: seconds of i-frames after BACKUP SAVE's revive
 var card_offer_first := 1            # an offer after this many cleared rooms...
 var card_offer_every := 2            # ...then after every this many more
 var card_mods_lead_until := 3        # M106.1: before this stage (internal; 3 = shown STAGE 4) a stage offers more modules than upgrades

@@ -770,6 +770,8 @@ func finish(skip := false) -> void:
 	done = true
 	skipped = skip
 	step = DONE
+	if not skip and CardProfile.tutorial_due():
+		CardProfile.earn(CardUpgrades.BYTES_TUTORIAL)   # M126: the tutorial's BYTES, the first time it is done
 	CardProfile.mark_tutorial_done()
 	finished.emit(skip)
 

@@ -196,16 +196,18 @@ func key(event: InputEventKey) -> bool:
 	if mode != &"swap":
 		return false
 	match event.keycode:
-		KEY_1, KEY_2, KEY_3, KEY_4:
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
+			if event.keycode - KEY_1 >= KitTower.units:
+				return true   # M126: 5 only with EXPANSION BAY's bay
 			sel = event.keycode - KEY_1
 			swap_chosen.emit(-1)   # moved: the game refreshes the panel
 			return true
 		KEY_UP, KEY_W:
-			sel = posmod(sel - 1, Tuning.card_slots)
+			sel = posmod(sel - 1, KitTower.units)   # M126: the tower's bays (5 with EXPANSION BAY)
 			swap_chosen.emit(-1)
 			return true
 		KEY_DOWN, KEY_S:
-			sel = posmod(sel + 1, Tuning.card_slots)
+			sel = posmod(sel + 1, KitTower.units)
 			swap_chosen.emit(-1)
 			return true
 		KEY_ENTER, KEY_SPACE, KEY_E:

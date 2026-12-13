@@ -142,14 +142,15 @@ func test_run_sends_the_unit_in_then_chosen() -> void:
 	assert_eq(h.mode, "deploy", "keys do nothing while deploying")
 
 
-func test_upgrades_is_not_installed_settings_and_shut_down_go_to_the_host() -> void:
+## M126: UPGRADES is the workshop now (the robot walks in, as CODEX); see test_m126.
+func test_upgrades_walks_in_settings_and_shut_down_go_to_the_host() -> void:
 	var h := _hub()
 	var got: Array[String] = []
 	h.chosen.connect(func(id: String) -> void: got.append(id))
 	h.set_sel(_idx(CardHub.UPGRADES))
 	h.confirm()
-	assert_eq(h.mode, "desk")
-	assert_true(h.line.contains("NOT INSTALLED"))
+	assert_eq(h.mode, "enter")
+	h.board_closed()
 	h.handle(_click(), h.icon_rect(_idx(CardHub.SETTINGS)).get_center())
 	h.handle(_click(), h.icon_rect(_idx(CardHub.QUIT)).get_center())
 	assert_eq(got, [CardHub.SETTINGS, CardHub.QUIT] as Array[String])

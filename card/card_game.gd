@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M118"
+const BUILD := "M126"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -142,6 +142,11 @@ var rooms_cleared := 0
 var ended := &""                       ## &"", &"clean" (the exit was reached), &"crashed"
 ## M81c: ROOT is down: the run ends clean as v1.0 (the end screen's title and first row).
 var shipped := false
+var bytes_run := 0                     ## M126: BYTES this run earned (the end screen)
+var upgrades_on := false               ## M126: the permanent upgrades were applied to this run
+var backup_left := false               ## M126: BACKUP SAVE's revive is still there this run
+var locker := -1                       ## M126: GUN LOCKER's level this run (-1: none)
+const STARTER := -1                    ## M126: the "reroll" group of the starter kit's chips
 var player: CharacterBody2D
 var world: Node2D
 var room_view: RoomView
@@ -265,6 +270,7 @@ var dummy: TargetDummy                 ## M84: the armory's target dummy while i
 var controls: ControlsCard             ## M87: the controls card while it is up (null: none)
 var links_chart: LinksChart            ## M117.4: the LINKS chart while it is up (null: none)
 var patch_board: PatchBoard            ## M118: the Patch Notes board while it is up (null: none)
+var workshop: CardWorkshop             ## M126: the UPGRADES workshop while it is up (null: none)
 var whats_new: WhatsNew                ## M118: the WHAT'S NEW card while it is up (null: none)
 var feedback: FeedbackPanel            ## M87: the end-of-run feedback panel while it is up (null: none)
 var menu: CardTitle                    ## M114: the pause menu while it is up (null: none)
@@ -475,6 +481,8 @@ func _ready() -> void:
 		dev_room(boot_room)
 	root.size_changed.connect(_layout)
 	_layout()
+	if not show_title and not tut and not train:
+		apply_upgrades()   # M126: a run that starts at once (a restart, after the tutorial)
 	if show_title:
 		open_title()
 		if hub_next and is_instance_valid(title):
@@ -1526,6 +1534,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		if patch_board.handle(event, bat):
 			get_viewport().set_input_as_handled()
 		return
+	# M126: the UPGRADES workshop, the same way (over the hub).
+	if is_instance_valid(workshop):
+		var wat := Vector2.INF
+		if event is InputEventMouse:
+			wat = (((event as InputEventMouse).position - _ui.position) / k - workshop.position) / workshop.scale.x
+		if workshop.handle(event, wat):
+			get_viewport().set_input_as_handled()
+		return
 	# M117.6: the Shop's dialogue (ShopPanel) takes everything while it is up, the same way.
 	var shop_mod := card.module("shop") if card != null else null
 	var shop_panel := (shop_mod.get(&"panel") if shop_mod != null else null) as ShopPanel
@@ -1860,6 +1876,7 @@ func open_hub(glass := false, instant := false) -> void:
 	hub.version = "BUILD " + BUILD
 	hub.tutorial_due = CardProfile.tutorial_due()
 	hub.combos = combo_counts()
+	hub.bytes = CardProfile.bytes   # M126
 	hub.calm = SaveGame.reduce_flashing()
 	hub.z_index = 49
 	hub.chosen.connect(_on_hub)
@@ -1908,6 +1925,8 @@ func _on_hub(id: String) -> void:
 			open_settings()
 		CardHub.PATCH_NOTES:
 			open_patch_board()
+		CardHub.UPGRADES:
+			open_workshop()
 		CardHub.QUIT:
 			if is_instance_valid(title) and is_instance_valid(hub) and title.scene != null:
 				title.unzoom()   # back out of the screen to the desk; the hub rides the glass out
@@ -1924,6 +1943,7 @@ func _deploy() -> void:
 	var h := hub
 	hub = null
 	close_title()
+	apply_upgrades()   # M126: the run under the title starts now
 	if not is_instance_valid(h):
 		return
 	var tw := h.create_tween()
@@ -3019,7 +3039,7 @@ func _forget_drop(id: String) -> void:
 			# M113: one of a recompile's three taken: the other two are scrapped.
 			var group := int(dropped[i].get("reroll", 0))
 			dropped.remove_at(i)
-			if group > 0:
+			if group != 0:   # M126: STARTER (-1), the starter kit's chips, the same way
 				dropped = dropped.filter(func(d: Dictionary) -> bool: return int(d.get("reroll", 0)) != group)
 			break
 	_show_drops()
@@ -3384,6 +3404,114 @@ func close_patch_board() -> void:
 		hub.board_closed(combo_counts())
 
 
+## M126: the permanent upgrades on this run, once, at its start (a real run only): EXPANSION BAY's
+## 5th bay, BACKUP SAVE's revive, STARTER KIT's chips and GUN LOCKER's guns on the first room's
+## floor (take one: the others go). Without upgrades nothing is drawn or changed (the card hash).
+func apply_upgrades() -> void:
+	if upgrades_on or tutorial != null or training != null or card == null:
+		return
+	upgrades_on = true
+	if CardUpgrades.level(CardUpgrades.BAY) >= 0 and card.size() < Tuning.card_slots + 1:
+		card.slots.resize(Tuning.card_slots + 1)
+		tower.set_units(card.size())
+	backup_left = CardUpgrades.level(CardUpgrades.BACKUP) >= 0
+	var said: Array[String] = []
+	var kit := CardUpgrades.level(CardUpgrades.KIT)
+	if kit >= 0:
+		_starter_kit(kit)
+		said.append("A MODULE")
+	locker = CardUpgrades.level(CardUpgrades.GUN)
+	if locker >= 0:
+		_gun_locker(locker)
+		said.append("A GUN")
+	if not said.is_empty():
+		perch.say("WORKSHOP PARTS: TAKE %s." % " AND ".join(said))
+
+
+## STARTER KIT: 2 chips (V1.0 and OC: 3) not on the card, drawn on pick_rng, on the floor over the
+## player; OC deals them at V1.0. One taken scraps the others (the recompile's way).
+func _starter_kit(lv: int) -> void:
+	var pool: Array[String] = []
+	for id in CardUpgrades.kit_pool():
+		if not card.has(id):
+			pool.append(id)
+	var n := mini(CardUpgrades.KIT_CHOICES[clampi(lv, 0, 2)], pool.size())
+	var c := StageRoom.floor_rect().get_center()
+	for i in n:
+		var id: String = pool.pop_at(RunState.pick_rng.randi_range(0, pool.size() - 1))
+		var spot := free_spot(c + Vector2((i - (n - 1) / 2.0) * 96.0, -96.0))
+		drop_at(id, here(), CardModule.ONE if lv >= 2 else 0, spot, Vector2.ZERO, true)
+		dropped.back()["reroll"] = STARTER
+
+
+## GUN LOCKER: the common guns the hand lacks under the player (OC: and a rare one, drawn on
+## pick_rng). V0.1: the one taken replaces the pistol; V1.0: it goes in the holster beside it.
+func _gun_locker(lv: int) -> void:
+	var ids: Array[String] = []
+	for id in CardUpgrades.common_guns():
+		if loadout().held(StringName(id)) == null:
+			ids.append(id)
+	if lv >= 2:
+		ids.append(CardUpgrades.RARE_GUNS[RunState.pick_rng.randi_range(0, CardUpgrades.RARE_GUNS.size() - 1)])
+	var c := StageRoom.floor_rect().get_center()
+	for i in ids.size():
+		var spot := free_spot(c + Vector2((i - (ids.size() - 1) / 2.0) * 110.0, 108.0))
+		floor_guns.place(ids[i], here(), spot)
+		floor_guns.guns.back()["starter"] = true
+
+
+## A GUN LOCKER gun taken: V0.1 swaps it for the gun in hand (the pistol is gone, not dropped);
+## V1.0 and OC put it in the free holster slot. True when it is in the hand.
+func take_starter_gun(id: String) -> bool:
+	var lo := loadout()
+	var def := WeaponDB.get_weapon(StringName(id))
+	if lo == null or def == null:
+		return false
+	var at := lo.active
+	if locker >= 1 and not lo.hand_full():
+		lo.slots.append(Weapon.new(def, 1, lo.curve))
+		at = lo.slots.size() - 1
+		lo.select_slot(at)
+	elif not lo.replace_slot(at, StringName(id), 1):
+		return false
+	tower.stamp(at)
+	EventBus.weapon_changed.emit(lo.current().def.id, lo.current().rank)
+	return true
+
+
+## M126: `n` BYTES for the workshop, from a real run only (not the tutorial, not the training ground).
+func earn_bytes(n: int) -> void:
+	if tutorial != null or training != null or n <= 0:
+		return
+	CardProfile.earn(n)
+	bytes_run += n
+
+
+## M126: the UPGRADES workshop over the hub (the robot is in its folder), fitted like the board.
+func open_workshop() -> void:
+	if is_instance_valid(workshop):
+		return
+	workshop = CardWorkshop.new()
+	workshop.name = "Workshop"
+	workshop.calm = SaveGame.reduce_flashing()
+	var cs := fit_full(workshop, Vector2(CardWorkshop.W, CardWorkshop.H))
+	workshop.frame = Rect2(-workshop.position / cs, Vector2(art) / cs)
+	workshop.z_index = 54
+	workshop.closed.connect(close_workshop)
+	_ui.add_child(workshop)
+	RunState.set_pause(BOARD_PAUSE, true)
+
+
+## The workshop closed: the robot steps out of UPGRADES with the BYTES left.
+func close_workshop() -> void:
+	if is_instance_valid(workshop):
+		workshop.queue_free()
+	workshop = null
+	RunState.set_pause(BOARD_PAUSE, false)
+	if is_instance_valid(hub):
+		hub.board_closed(combo_counts(), CardProfile.bytes)
+
+
 ## WHAT'S NEW over the title (or whatever is up), centred.
 func open_whats_new() -> void:
 	if is_instance_valid(whats_new):
@@ -3429,6 +3557,7 @@ func end_rows() -> Array:
 	# M110b: the last boss by its name (it was "ROOT PATCHED" while ROOT ended the run).
 	var head: Array = ["%s PATCHED" % KitStage.boss_title(stage_no)] if shipped and ended == &"clean" else []
 	return head + ["ROOMS CLEANED %d" % int(sum["rooms"]), "BUGS REMOVED %d" % int(sum["kills"]), "BITS FOUND %d" % int(sum["bits"]),
+		"BYTES EARNED %d" % bytes_run,   # M126: for the UPGRADES workshop
 		"TIME %d:%02d" % [secs / 60, secs % 60], "MODULES %d" % (sum["modules"] as Array).size(), "", "SPACE: HUB", "ENTER: RUN AGAIN"]
 
 
@@ -3934,6 +4063,7 @@ func _boss_down(body: Node2D) -> void:
 		gone.eject = true
 	if final:
 		shipped = true
+		earn_bytes(CardUpgrades.BYTES_STAGE + CardUpgrades.BYTES_WIN)   # M126: the last stage, and the win
 		perch.say("PATCHED. ...SHIP IT.", KitArt.BLOB_HAPPY)
 	var size := gone.tex.get_size() * WORLD_PX
 	gone.origin = Vector2(-roundf(size.x / 2.0), float(body.get(&"kit_ground")) - size.y + WORLD_PX)
@@ -4095,6 +4225,7 @@ func _leave_armory() -> void:
 		if e.get_parent() != null:
 			e.get_parent().remove_child(e)   # M84: the range's last shots stay in it
 		e.queue_free()
+	earn_bytes(CardUpgrades.BYTES_STAGE)   # M126: a stage cleaned
 	if stage_no >= last_stage():
 		_finish(&"clean")
 	else:
@@ -5350,12 +5481,33 @@ func _on_pickup(what: StringName, id: StringName) -> void:
 ## M75 (Health.guard): an enemy's hit about to land on the player: a slotted module may take it
 ## (Flask's shield, Bank's Ranter). Not while the room's grace or i-frames already stop it.
 func _guard_hit(info: DamageInfo) -> bool:
-	if card == null or info == null or info.faction != &"enemy" or RunState.in_grace():
+	if card == null or info == null:
 		return false
-	for m in card.in_seq():
-		if m.slot >= 0 and m.guard_hit(info):
-			return true
-	return false
+	if info.faction == &"enemy" and not RunState.in_grace():
+		for m in card.in_seq():
+			if m.slot >= 0 and m.guard_hit(info):
+				return true
+	return _backup_revive(info)
+
+
+## M126: BACKUP SAVE: the hit that would end the run restores the unit to 2 hearts instead (once a
+## run). A hit nothing would let through (the grace, the invincible tool run) spends nothing.
+func _backup_revive(info: DamageInfo) -> bool:
+	if not backup_left or not is_instance_valid(player) or RunState.invincible or ended != &"":
+		return false
+	if info.faction == &"enemy" and RunState.in_grace():
+		return false
+	var h := Component.find(player, Health) as Health
+	if h == null or h.hp() - info.amount > 0.001 or float(RunState.rules.hp_floor) > 0.0:
+		return false
+	backup_left = false
+	h.hp_ratio = minf(1.0, CardUpgrades.BACKUP_HEARTS / h.max_hp())
+	h.grant_invulnerability(Tuning.card_backup_invuln)
+	hurt_fx.hit(Vector2.ZERO)
+	KitFx.play(world, "fx_poof", player.global_position, 12.0)
+	sound.play(&"pick_take")
+	perch.say("BACKUP RESTORED. THAT WAS THE ONLY COPY.", KitArt.BLOB_HAPPY)
+	return true
 
 
 func _on_player_hit(info: RefCounted) -> void:
@@ -5449,14 +5601,14 @@ func _swap_bay(ui: Vector2) -> int:
 	if ui.x < 0.0 or ui.x >= KitTower.W:
 		return -1
 	var b := tower.bay_at(ui)
-	return b if b >= 0 and b < mini(card.size(), KitTower.UNITS) else -1
+	return b if b >= 0 and b < mini(card.size(), KitTower.units) else -1
 
 
 ## The mouse takes bay `bay`'s chip at `ui` (tower art px). M78a.1 (owner): the chip is the
 ## handle; a press on the widget takes nothing. False (and nothing shows) in a fight, on an empty
 ## bay or while the tower is busy (an install: a swap's two installs lock the drag until settled).
 func grab(bay: int, ui: Vector2) -> bool:
-	if not held.is_empty() or bay < 0 or bay >= mini(card.size(), KitTower.UNITS) or card.at(bay) == null \
+	if not held.is_empty() or bay < 0 or bay >= mini(card.size(), KitTower.units) or card.at(bay) == null \
 			or not Tower.chip_rect(bay).has_point(ui) or not can_rearrange() or tower.busy():
 		return false
 	held = {"bay": bay, "grab": ui - Tower.seat_at(bay), "at": ui}
@@ -5903,7 +6055,9 @@ func _forget_lost_combos() -> void:
 		return
 	_shown_ids = ids.duplicate()
 	for n: String in CardCombos.formed(ids):
-		CardProfile.discover("combos", n)   # M118: found, for the Patch Notes board (any run, the tutorial)
+		if CardProfile.discover("combos", n) and training == null:   # M118: found, for the board (any run, the tutorial)
+			CardProfile.earn(CardUpgrades.BYTES_COMBO)   # M126: a combo found for the first time
+			bytes_run += CardUpgrades.BYTES_COMBO
 	var on := combos_on()
 	if buff_bar != null:
 		buff_bar.keep_combos(on)   # M94: a lost combo's chip leaves the bar

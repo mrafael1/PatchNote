@@ -17,6 +17,9 @@ extends RefCounted
 ## tutorial: the Patch Notes board's found ones), and two more top-level sparse keys:
 ## `combos_seen` (the found combos the board has shown: the rest wear its NEW flag) and
 ## `last_build` (the build that last booted this save: a returning player sees WHAT'S NEW once).
+## M126: two more top-level sparse keys for the UPGRADES workshop (CardUpgrades): `card_bytes`
+## (an int, the BYTES to spend) and `card_upgrades` ({id: level}, level 0 V0.1 .. 2 OC). A save
+## without `card_bytes` whose tutorial is done starts with the tutorial's BYTES (it was played).
 ##   No file:            a brand-new save: the tutorial is due (tutorial_done false in memory, and
 ##                       written as false if a first write creates the file).
 ##   A file without it:  an existing save (the owner's own): the tutorial counts as done.
@@ -43,6 +46,11 @@ const COMBOS_SEEN := "combos_seen"            ## M118: the save's key
 const LAST_BUILD := "last_build"              ## M118: the save's key
 static var combos_seen: Array[String] = []    ## M118: sorted combo names the board has shown
 static var last_build := ""                   ## M118: the build that last booted this save ("" none)
+const BYTES := "card_bytes"                   ## M126: the save's key
+const UPGRADES := "card_upgrades"             ## M126: the save's key
+static var bytes := 0                         ## M126: BYTES to spend in the workshop
+static var upgrades := {}                     ## M126: upgrade id -> level (0 V0.1 .. 2 OC), installed ones only
+static var bytes_earned := 0                  ## M126: BYTES earned in this process (tests, the end screen)
 
 
 ## True when the profile reads and writes the disk.
@@ -65,6 +73,8 @@ static func load_profile() -> void:
 	writable = false
 	combos_seen = []
 	last_build = ""
+	bytes = 0
+	upgrades = {}
 	if not on():
 		return
 	if not FileAccess.file_exists(path):
@@ -85,6 +95,7 @@ static func load_profile() -> void:
 		for key in KEYS:
 			if (s as Dictionary).has(key) and valid(key, s[key]):
 				_mirror(key, _coerce(key, s[key]))
+	_read_upgrades(raw as Dictionary)
 
 
 ## The tutorial is due: a brand-new save, or one that says so (false written into a new file).
@@ -166,6 +177,58 @@ static func clear_discovered() -> void:
 	last_build = ""
 
 
+# --- M126: BYTES and the permanent upgrades ---------------------------------------------------------
+
+## The level of upgrade `id` (-1: not installed).
+static func upgrade_level(id: String) -> int:
+	return int(upgrades.get(id, -1))
+
+
+## `n` BYTES earned (kept in memory, written when on). True when written.
+static func earn(n: int) -> bool:
+	if n <= 0:
+		return false
+	bytes += n
+	bytes_earned += n
+	if on() and writable:
+		return _patch_top(BYTES, bytes)
+	return false
+
+
+## Upgrade `id` goes to `lv` for `cost` BYTES (one write for both keys when on). False when short.
+static func install(id: String, lv: int, cost: int) -> bool:
+	if cost > bytes or lv < 0:
+		return false
+	bytes -= cost
+	upgrades[id] = lv
+	if on() and writable:
+		_patch_many({BYTES: bytes, UPGRADES: upgrades.duplicate()})
+	return true
+
+
+## Forget BYTES and upgrades (tests).
+static func clear_upgrades() -> void:
+	bytes = 0
+	upgrades = {}
+	bytes_earned = 0
+
+
+static func _read_upgrades(raw: Dictionary) -> void:
+	bytes = 0
+	upgrades = {}
+	var b: Variant = raw.get(BYTES)
+	if b is int or b is float:
+		bytes = maxi(0, int(b))
+	elif not tutorial_due():
+		bytes = CardUpgrades.BYTES_TUTORIAL   # M126: an older save played its tutorial already
+	var u: Variant = raw.get(UPGRADES)
+	if u is Dictionary:
+		for id: Variant in u:
+			var lv: Variant = (u as Dictionary)[id]
+			if id is String and CardUpgrades.DEFS.has(id) and (lv is int or lv is float):
+				upgrades[id] = clampi(int(lv), 0, CardUpgrades.steps(id) - 1)
+
+
 # --- M118: the Patch Notes board and WHAT'S NEW ------------------------------------------------------
 
 ## The found combos the board has not shown yet (its NEW flags), sorted.
@@ -233,6 +296,11 @@ static func _patch_discovered() -> bool:
 
 ## M118: one top-level key patched into the file (the rest kept as it was).
 static func _patch_top(key: String, value: Variant) -> bool:
+	return _patch_many({key: value})
+
+
+## M126: top-level keys patched into the file in one write (the rest kept as it was).
+static func _patch_many(values: Dictionary) -> bool:
 	var raw: Dictionary
 	if FileAccess.file_exists(path):
 		var read: Variant = _read()
@@ -243,7 +311,8 @@ static func _patch_top(key: String, value: Variant) -> bool:
 	else:
 		raw = SaveGame.new_state()
 		(raw.settings as Dictionary)["tutorial_done"] = not tutorial_due()
-	raw[key] = value
+	for key: String in values:
+		raw[key] = values[key]
 	if _write(_ints(raw)) != OK:
 		return false
 	writes += 1

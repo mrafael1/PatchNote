@@ -16,8 +16,8 @@ signal closed
 
 ## This build's rows: [icon, headline, line]. Icons: board, stages, sysop, shop, tab (KitBoard).
 const ROWS: Array = [
-	["board", "COMBO BOARD", "YOUR SECRET COMBOS, IN THE HUB"],
-	["stages", "7 STAGES REBALANCED", "WAVES, SHOTS, BOSSES"],
+	["workshop", "UPGRADES", "EARN BYTES, INSTALL PARTS IN THE HUB"],   # M126
+	["board", "CODEX", "YOUR SECRET COMBOS, IN THE HUB"],
 	["sysop", "NEW TUTORIAL", "6 ROOMS AND A BOSS"],
 	["shop", "SHOP ROOM", "SHOP + GOLD = A SLOT MACHINE"],
 	["tab", "LINKS CHART", "PRESS TAB IN A RUN"],

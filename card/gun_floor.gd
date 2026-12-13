@@ -79,6 +79,20 @@ func _free_views() -> void:
 	_views.clear()
 
 
+## M126: the GUN LOCKER's other guns go once one is taken (their views pop away).
+func _scrap_starters() -> void:
+	var gone := guns.filter(func(g: Dictionary) -> bool: return bool(g.get("starter", false)))
+	guns = guns.filter(func(g: Dictionary) -> bool: return not bool(g.get("starter", false)))
+	for g: Dictionary in gone:
+		var at := Vector2(game.room_at) + (Vector2(g["spot"]) / CardGame.WORLD_PX).round()
+		for v in _views.duplicate():
+			if is_instance_valid(v) and not v.taken and v.position.is_equal_approx(at) and v.gun == String(g["gun"]):
+				if is_instance_valid(game.world) and not SaveGame.reduce_flashing():
+					KitFx.play(game.world, "fx_poof", Vector2(g["spot"]), 10.0)
+				v.queue_free()
+				_views.erase(v)
+
+
 ## The gun of this room the player stands by (-1 none).
 func near() -> int:
 	if not is_instance_valid(game.player):
@@ -114,7 +128,13 @@ func take(i: int) -> bool:
 	var spot := Vector2(d["spot"])
 	var at := Vector2(game.room_at) + (spot / CardGame.WORLD_PX).round()
 	guns.remove_at(i)
-	if game.hand_gun(String(d["gun"]), d["weapon"] if d["weapon"] is Weapon else null, spot) == null:
+	if bool(d.get("starter", false)):
+		# M126: a GUN LOCKER gun: into the hand by the locker's rule; the other starters go.
+		if not game.take_starter_gun(String(d["gun"])):
+			guns.insert(i, d)
+			return false
+		_scrap_starters()
+	elif game.hand_gun(String(d["gun"]), d["weapon"] if d["weapon"] is Weapon else null, spot) == null:
 		guns.insert(i, d)
 		return false
 	taken += 1
