@@ -7,9 +7,13 @@ extends Node2D
 ## is. Breaking is the Crates module's own (what it holds is drawn then, on loot_rng through
 ## luck, exactly as a crate shot open), so it spills its loot where it broke. It hops a little
 ## (a lift over its shadow) and trails two short speed lines; nothing stops the game.
+## M117.6 (owner): before it flies it is reeled in by the hook ("reel": the hook moves it) and held
+## over the player's head ("held": it follows the player, no shadow) until a click throws it
+## ("fly", from the player toward the cursor: Crates.throw_held).
 
 const PX := 3.0
 const HOP := 7.0             ## art px of lift at the middle of its flight
+const HOLD := Vector2(0, -62)   ## M117.6: held, its middle this far from the player's (world px: over the head)
 
 var game: CardGame
 var crates: CardModule       ## the Crates module (its break_at gives what the crate holds)
@@ -19,6 +23,7 @@ var travelled := 0.0
 var hit_foe: Node2D          ## the enemy it broke on (null: none; it may be freed since)
 var on_foe := false          ## it broke on an enemy
 var done := false
+var phase := "fly"           ## M117.6: "reel" (the hook brings it), "held" (over the head), "fly"
 
 
 func _ready() -> void:
@@ -27,8 +32,19 @@ func _ready() -> void:
 	z_index = 3
 
 
+## M117.6: held, it sits over the player's head.
+func follow() -> void:
+	if game != null and is_instance_valid(game.player):
+		global_position = (game.player.global_position + HOLD).round()
+	queue_redraw()
+
+
 func _physics_process(delta: float) -> void:
-	if done:
+	if done or phase == "reel":
+		queue_redraw()
+		return
+	if phase == "held":
+		follow()
 		return
 	var a := global_position
 	var b := a + dir * minf(Tuning.card_yeet_speed * delta, Tuning.card_yeet_range - travelled)
@@ -78,12 +94,19 @@ func _land() -> void:
 func _draw() -> void:
 	var tex := KitArt.tex("loot_crate", 0)
 	var size := tex.get_size() * PX
+	if phase == "held":
+		# Over the head: no shadow, no speed lines (the player's own shadow is under it).
+		draw_texture_rect(tex, Rect2(Vector2(-roundf(size.x / 2.0), -roundf(size.y / 2.0)), size), false)
+		return
 	var u := clampf(travelled / maxf(Tuning.card_yeet_range, 1.0), 0.0, 1.0)
 	var lift := roundf(sin(minf(1.0, u * 2.5) * PI) * HOP) * PX
 	var shadow := KitArt.shadow_tex(16, 4)
 	var ss := shadow.get_size() * PX
 	draw_texture_rect(shadow, Rect2(Vector2(-roundf(ss.x / 2.0), CardCrate.SIZE.y / 2.0 - roundf(ss.y / 2.0)), ss), false)
 	var at := Vector2(-roundf(size.x / 2.0), CardCrate.SIZE.y / 2.0 - size.y + PX - lift)
+	if phase == "reel":
+		draw_texture_rect(tex, Rect2(at, size), false)
+		return
 	# Two speed lines behind it (whole art px, the grey ramp; no flash).
 	var line := KitArt.c("grey", 4)
 	for j in 2:

@@ -135,7 +135,7 @@ func test_the_five_combos_work_card_wide_and_every_module_has_teeth() -> void:
 		assert_true(name in CardCombos.formed([a, "gold", b, ""]), "%s works apart" % name)
 		assert_false(name in CardCombos.formed([a, "", "", ""]), "%s needs both" % name)
 		assert_eq(CardCombos.find([a, "", "", b]), [], "%s: bays 1 and 4 do not touch" % tag)
-	assert_eq(CardCombos.TABLE.size(), 18)   # M108: ONE CUT; M108.7: FOCUS (two rows); M109: ALPHA
+	assert_eq(CardCombos.TABLE.size(), 20)   # M108: ONE CUT; M108.7: FOCUS (two rows); M109: ALPHA; M117.6: HIGH ROLLER, CHEATER
 	for f: String in DirAccess.get_files_at("res://card/modules"):
 		if f.begins_with("mod_") and f.ends_with(".gd"):
 			var id := f.trim_prefix("mod_").trim_suffix(".gd")
@@ -277,9 +277,18 @@ func test_yeet_throws_the_crate_along_the_pull_and_it_breaks_on_an_enemy_card_wi
 	assert_eq(int(gr.get(&"yeets")), 1, "YEET: the hook grabbed the crate")
 	assert_eq(int(gr.get(&"zips")), 0, "no zip")
 	assert_eq((cr.call(&"standing") as Array).size(), 0, "it left its tile")
+	# M117.6: reeled in and held; a click throws it at the aim (here back the way the hook came).
+	await _hook_gone(gr)
+	assert_true(is_instance_valid(cr.get(&"held")), "M117.6: the player holds it")
+	assert_eq((cr.call(&"in_air") as Array).size(), 0, "held, not thrown")
+	var pin := game.player.get(&"input") as PlayerInput
+	pin.fire = true
+	pin.aim_dir = -dir
+	cr.tick(1.0 / 60.0)
+	pin.fire = false
 	assert_eq((cr.call(&"in_air") as Array).size(), 1, "it flies")
 	var t := (cr.call(&"in_air") as Array)[0] as CrateThrow
-	assert_lt(t.dir.dot(dir), -0.99, "along the pull: back the way the hook came")
+	assert_lt(t.dir.dot(dir), -0.99, "toward the aim")
 	assert_eq(game.combos_fired, 1, "its jumper fires from Grapple")
 	for i in 40:
 		if int(cr.get(&"broken")) > 0:
@@ -310,7 +319,10 @@ func test_a_thrown_crate_breaks_at_a_wall_or_the_end_of_its_range() -> void:
 	var gr := _at("grapple", 0)
 	var cr := _at("crates", 1)
 	var crate := _crate(cr)
-	assert_true(bool(gr.call(&"grab_crate", crate, Vector2(1, 0))), "thrown left, along the pull")
+	var held: Variant = gr.call(&"grab_crate", crate, Vector2(1, 0))
+	assert_true(held is CrateThrow, "grabbed")
+	gr.call(&"crate_arrived", held)   # M117.6: reeled in, held
+	assert_true(bool(cr.call(&"throw_held", Vector2(-1, 0))), "thrown left")
 	for i in 60:
 		if int(cr.get(&"broken")) > 0:
 			break
@@ -359,7 +371,7 @@ func test_fishing_bot_and_yeet_coexist_the_auto_hook_throws_a_crate_in_its_way()
 			break
 		await wait_physics_frames(1)
 	assert_eq(int(gr.get(&"auto_throws")), 1, "FISHING BOT throws at the enemy")
-	assert_eq(int(gr.get(&"yeets")), 1, "the crate in its way is thrown")
+	assert_eq(int(gr.get(&"yeets")), 1, "the crate in its way is grabbed (M117.6: then held)")
 	assert_eq(game.combos_fired, 2)
 
 

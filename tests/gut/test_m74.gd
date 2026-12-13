@@ -392,7 +392,7 @@ func test_time_reload_hot_rounds_grow_and_the_overclocked_ones_are_big() -> void
 	assert_eq(w.hot_left, w.magazine())
 
 
-func test_slow_motion_slows_then_stops_time_then_refunds_kills() -> void:
+func test_slow_motion_slows_deeper_by_state_then_refunds_kills() -> void:
 	await _boot()
 	var m := _slot("slow_motion")
 	await _fight()
@@ -409,20 +409,19 @@ func test_slow_motion_slows_then_stops_time_then_refunds_kills() -> void:
 	m.set(&"held", true)
 	await wait_physics_frames(2)
 	assert_true(bool(m.get(&"active")))
-	assert_false(RunState.has_time_factor(&"card_slow"), "1.0: no slow: the player keeps full speed")
-	assert_eq(foe.process_mode, Node.PROCESS_MODE_DISABLED, "the enemies are frozen")
-	assert_eq((m.call(&"frozen") as Array).size(), _foes().size())
-	assert_true(bool(m.widget_state()["stop"]))
-	var at := foe.global_position
-	await wait_physics_frames(20)
-	assert_eq(foe.global_position, at, "it does not move")
+	# M117.6 (owner: "V1 & V2 shouldn't stop enemies"): 1.0 slows deeper, nothing is frozen.
+	assert_true(RunState.has_time_factor(&"card_slow"), "1.0: a deeper slow")
+	assert_almost_eq(float(m.call(&"world_factor")), Tuning.card_slow_factor_1, 0.0001)
+	assert_ne(foe.process_mode, Node.PROCESS_MODE_DISABLED, "M117.6: the enemies are not frozen")
+	assert_eq((m.call(&"frozen") as Array).size(), 0)
+	assert_false(bool(m.widget_state()["stop"]))
 	# Overclocked: a kill while it runs gives meter back.
 	m.set(&"meter", 0.5)
 	m.call(&"on_kill", foe, DamageInfo.make(1.0, &"projectile", &"player", Vector2.ZERO))
 	assert_almost_eq(float(m.get(&"meter")), 0.5, 0.001, "no refund at 1.0")
 	m.set(&"held", false)
 	await wait_physics_frames(2)
-	assert_ne(foe.process_mode, Node.PROCESS_MODE_DISABLED, "they thaw when it ends")
+	assert_false(RunState.has_time_factor(&"card_slow"), "time runs again when it ends")
 	m.upgrade()
 	m.set(&"meter", 1.0)
 	m.set(&"held", true)

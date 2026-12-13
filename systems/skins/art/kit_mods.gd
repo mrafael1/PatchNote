@@ -11,13 +11,13 @@ const IDS: Array[String] = ["auto_fire", "champion", "crates", "locked_room", "s
 ## Sprites KitArt serves by name (frames in KitArt.FRAMES).
 const NAMES: Array[String] = ["cache", "loot_crate", "crown"]
 const ICONS := {
-	"crates": ["", "", "..wwwwwwwwwwww", "..wXXXXXXXXXXo", "..wXWXooooXWXo", "..wXoWXooXWoXo", "..wXooWXXWooXo", "..wXoooWWoooXo",
+	"crates": ["", "..wwwwwwwwwwww", "..wXXXXXXXXXXo", "..wXWXooooXWXo", "..wXoWXooXWoXo", "..wXooWXXWooXo", "..wXoooWWoooXo",
 		"..wXooWXXWooXo", "..wXoWXooXWoXo", "..wXWXooooXWXo", "..wXXXXXXXXXXo", "..oooooooooooo"],
 	"auto_fire": [".......XX", ".....XXXXXX", "....XX.XX.XX", "...XX..XX..XX", "...X........X", "..XX........XX", ".XXXXX.WW.XXXXX",
 		".XXXXX.WW.XXXXX", "..XX........XX", "...X........X", "...XX..XX..XX", "....XX.XX.XX", ".....XXXXXX", ".......XX"],
-	"swarm": ["", "....X.X", "...XXXXX", "...XWXWX..X.X", "...XXXXX.XXXXX", "....X.X..XWXWX", ".........XXXXX", "..X.X.....X.X",
+	"swarm": ["....X.X", "...XXXXX", "...XWXWX..X.X", "...XXXXX.XXXXX", "....X.X..XWXWX", ".........XXXXX", "..X.X.....X.X",
 		".XXXXX", ".XWXWX...X.X", ".XXXXX..XXXXX", "..X.X...XWXWX", "........XXXXX", ".........X.X"],
-	"champion": ["", "", "", "..W....WW....W", "..XX..XXXX..XX", "..XXX.XXXX.XXX", "..XXXXXXXXXXXX", "..XXXXXXXXXXXX", "..XWXXWXXWXXWX",
+	"champion": ["", "", "..W....WW....W", "..XX..XXXX..XX", "..XXX.XXXX.XXX", "..XXXXXXXXXXXX", "..XXXXXXXXXXXX", "..XWXXWXXWXXWX",
 		"..XXXXXXXXXXXX", "..oooooooooooo", "..XXXXXXXXXXXX"],
 	"locked_room": ["", ".....XXXXXX", "....XX....XX", "....XX....XX", "....XX....XX", "...wwwwwwwwww", "...XXXXXXXXXX", "...XXXXkkXXXX",
 		"...XXXXkkXXXX", "...XXXXXkXXXX", "...XXXXXkXXXX", "...XXXXXXXXXX", "...oooooooooo"],

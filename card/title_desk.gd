@@ -4,15 +4,19 @@ extends Node2D
 ## keys, QUIT, PLAY) and feeds this node its state; this node draws KitDesk's layers and moves them.
 ## - Parallax: the mouse slides the wall up to 3 px one way and the desk things 2 px the other
 ##   (whole px, eased; only while the menu is up).
-## - The bugs on the screen wander the room round its two blocks; the player strolls.
+## - M117.5 (owner: "the computer should show the current OS, it'll help for the transition"): the
+##   screen shows the hub's desktop (a still CardHub on the glass, where PLAY's push lands), so the
+##   push only takes the menu away; SHUT DOWN's pull out hands the hub's desktop back to it.
 ## - A click on the mug rattles it and puffs steam; on the WANTED poster it swings from its pin; on
 ##   the beetle or the one-eyed bug they hop. Every key pressed pushes a key on the desk keyboard.
 ## - The screen lights the desk in three hard bands (added, a slow stepped pulse).
 ## - PLAY (`mode` "play"): the veil and the menu fade in hard steps, the picture brightens and the
 ##   camera goes into the screen (this node's transform, eased over `play_time`).
+## Drawn in three: `_back` (the wall, the desk, the monitor) and `desktop` behind this node, then
+## this node (the veil, the menu, the glass, the desk things), then the glow.
 ## - QUIT (`mode` "off"): the picture squashes to a line, then a dot; the room goes dark.
 ## reduce_flashing (`calm`): no pulse, no brightening, no shimmer band, the LED steady.
-## No RNG: the wander, the steam and the fidgets draw from KitArt.hash3 over a counter.
+## No RNG: the steam and the fidgets draw from KitArt.hash3 over a counter.
 
 const PAR_WALL := Vector2(3, 1)          ## the wall's slide at the frame's edge, px
 const PAR_DESK := Vector2(-2, -1)        ## the desk things'
@@ -52,23 +56,42 @@ var hop := {"beetle": 0.0, "spy": 0.0}
 var fidget := {"beetle": 0.0, "spy": 0.0}
 var steam: Array[Dictionary] = []
 var pressed := {}                        ## key id -> the time it comes back up
-var actors: Array[Dictionary] = []
 var keys := {}                           ## key id -> {id, x, y, w}
 var _steam_t := 0.0
 var _n := 0
 var _glow: Node2D
+var _back: Node2D
+## M117.5: the hub's desktop on the screen (a still CardHub: no input, no line), laid where the hub
+## on the glass goes (CardHub.on_glass); the hub picks it up on PLAY (CardHub.mirror).
+var desktop: CardHub
 
 
 func _init() -> void:
 	for k: Dictionary in KitDesk.keys():
 		keys[String(k.id)] = k
-	for a: Array in [["player", 60, 100, 34.0], ["beetle", 212, 60, 11.0], ["worm", 232, 130, 8.0], ["spy", 44, 52, 9.0]]:
-		actors.append({"name": a[0], "x": float(a[1]), "y": float(a[2]), "tx": float(a[1]), "ty": float(a[2]),
-				"speed": a[3], "flip": false, "wait": _rnd(0.0, 2.0), "moving": false})
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_back = Node2D.new()
+	_back.name = "Back"
+	_back.show_behind_parent = true
+	_back.draw.connect(_draw_back)
+	add_child(_back)
+	desktop = CardHub.new()
+	desktop.name = "Desktop"
+	desktop.frame = frame
+	desktop.live = false
+	desktop.hint = false   # the menu has its own
+	desktop.show_behind_parent = true
+	desktop.transform = CardHub.on_glass(frame)
+	desktop.glass = CardHub.glass_of(frame)
+	desktop.tutorial_due = CardProfile.tutorial_due()
+	var at := desktop.stand(CardHub.HOME)
+	desktop.bot.x = at.x
+	desktop.bot.y = at.y
+	add_child(desktop)
+	_feed_desktop()
 	_glow = Node2D.new()
 	_glow.name = "Glow"
 	var add := CanvasItemMaterial.new()
@@ -90,9 +113,7 @@ func step(dt: float) -> void:
 	t += dt
 	var par := mouse if mode == "menu" else Vector2.ZERO
 	pm += (par - pm) * minf(1.0, dt * 6.0)
-	if mode != "off":
-		for a in actors:
-			_step_actor(a, dt)
+	_feed_desktop()
 	poster_va += (-poster_a * 40.0 - poster_va * 2.2) * dt
 	poster_a += poster_va * dt
 	mug_shake = maxf(0.0, mug_shake - dt)
@@ -117,46 +138,27 @@ func step(dt: float) -> void:
 			pressed.erase(id)
 	_camera()
 	queue_redraw()
+	if _back != null:
+		_back.queue_redraw()
 	if _glow != null:
 		_glow.queue_redraw()
 
 
+## M117.5: the desktop on the screen follows the title: dark when QUIT turns it off, the build line,
+## reduce_flashing; back on the menu, its robot goes home to RUN (after SHUT DOWN left it on the tray).
+func _feed_desktop() -> void:
+	if desktop == null:
+		return
+	desktop.visible = mode != "off"
+	desktop.calm = calm
+	desktop.version = version
+	if mode == "menu" and desktop.sel != CardHub.HOME:
+		desktop.sel = CardHub.HOME
+		desktop.mode = "desk"
+
+
 func _puff(x: float, y: float, life: float) -> void:
 	steam.append({"x": x, "y": y, "life": 0.0, "max": life, "ph": _rnd(0.0, 6.0)})
-
-
-## A straight walk from (x0, y0) to (x1, y1) misses the room's blocks.
-static func clear_path(x0: float, y0: float, x1: float, y1: float) -> bool:
-	for i in 13:
-		var p := Vector2(x0, y0).lerp(Vector2(x1, y1), i / 12.0)
-		for b: Rect2 in KitDesk.BLOCKS:
-			if p.x > b.position.x and p.x < b.end.x and p.y > b.position.y and p.y < b.end.y:
-				return false
-	return true
-
-
-func _step_actor(a: Dictionary, dt: float) -> void:
-	if float(a.wait) > 0.0:
-		a.wait = float(a.wait) - dt
-		a.moving = false
-		return
-	var d := Vector2(float(a.tx) - float(a.x), float(a.ty) - float(a.y))
-	if d.length() < 1.0:
-		for i in 20:
-			var tx := _rnd(30.0, 242.0)
-			var ty := _rnd(44.0, 138.0)
-			if clear_path(a.x, a.y, tx, ty):
-				a.tx = tx
-				a.ty = ty
-				break
-		a.wait = _rnd(0.3, 1.4) if a.name == "player" else _rnd(0.5, 3.0)
-		return
-	a.moving = true
-	var v := d.normalized() * float(a.speed) * dt
-	a.x = float(a.x) + v.x
-	a.y = float(a.y) + v.y
-	if absf(d.x) > 0.5:
-		a.flip = d.x < 0.0
 
 
 static func ease_io(x: float) -> float:
@@ -246,25 +248,31 @@ func _desk_shift() -> Vector2:
 	return (pm * PAR_DESK).round()
 
 
-func _draw() -> void:
+## Layer 0: the wall, its things, the poster swinging from its pin (a hard shear, row by row); layer
+## 1: the desk and the monitor (behind this node, then the desktop on the screen).
+func _draw_back() -> void:
 	var fr := frame
 	var o := Vector2(KitDesk.offset(fr))
 	var w := _wall_shift()
-	var p := _desk_shift()
-	# Layer 0: the wall, its things, the poster swinging from its pin (a hard shear, row by row).
-	draw_texture(_tex("wall|%d|%d" % [fr.x, fr.y], func() -> KitBuf: return KitDesk.wall_bg(fr)), Vector2(-KitDesk.WM, -KitDesk.WT) + w)
-	draw_texture(_tex("objs", func() -> KitBuf: return KitDesk.wall_objs()), o + w)
+	_back.draw_texture(_tex("wall|%d|%d" % [fr.x, fr.y], func() -> KitBuf: return KitDesk.wall_bg(fr)), Vector2(-KitDesk.WM, -KitDesk.WT) + w)
+	_back.draw_texture(_tex("objs", func() -> KitBuf: return KitDesk.wall_objs()), o + w)
 	var pt := _tex("poster", func() -> KitBuf: return KitDesk.poster())
 	var pp := o + Vector2(KitDesk.POSTER) + w
 	if absf(poster_a) < 0.004:
-		draw_texture(pt, pp)
+		_back.draw_texture(pt, pp)
 	else:
 		var sw := sin(poster_a)
 		for y in KitDesk.POSTER_SIZE.y:
 			var dx := roundf(sw * maxf(0.0, y - 2.0))
-			draw_texture_rect_region(pt, Rect2(pp + Vector2(dx, y), Vector2(KitDesk.POSTER_SIZE.x, 1)), Rect2(0, y, KitDesk.POSTER_SIZE.x, 1))
-	# Layer 1: the desk and the monitor, the picture, the glass, the LED.
-	draw_texture(_tex("mid|%d|%d" % [fr.x, fr.y], func() -> KitBuf: return KitDesk.mid(fr)), Vector2.ZERO)
+			_back.draw_texture_rect_region(pt, Rect2(pp + Vector2(dx, y), Vector2(KitDesk.POSTER_SIZE.x, 1)), Rect2(0, y, KitDesk.POSTER_SIZE.x, 1))
+	_back.draw_texture(_tex("mid|%d|%d" % [fr.x, fr.y], func() -> KitBuf: return KitDesk.mid(fr)), Vector2.ZERO)
+
+
+func _draw() -> void:
+	var fr := frame
+	var o := Vector2(KitDesk.offset(fr))
+	var p := _desk_shift()
+	# Layer 1, over the desktop: the picture's veil and menu (or QUIT's squash), the glass, the LED.
 	var s := Vector2(KitDesk.screen_at(fr))
 	if mode == "off":
 		_draw_off(s)
@@ -304,21 +312,9 @@ func _draw() -> void:
 		draw_rect(Rect2(-Vector2(KitDesk.WM, KitDesk.WT), Vector2(fr) + Vector2(KitDesk.WM, KitDesk.WT) * 2.0), KitArt.alpha(KitArt.ink(), 0.6))
 
 
-## The picture: the room and its bugs, the veil, the menu, the scanlines.
+## The picture over the desktop (M117.5: the hub's, `desktop`, drawn behind): the veil, the menu,
+## the scanlines.
 func _draw_screen(s: Vector2) -> void:
-	draw_texture(_tex("room", func() -> KitBuf: return KitDesk.room()), s)
-	var order := actors.duplicate()
-	order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.y) < float(b.y))
-	for a: Dictionary in order:
-		var spr := String(a.name)
-		var f := 0
-		if spr == "player":
-			f = 2 + int(t * 10.0) % 4 if a.moving else int(t * 2.0) % 2
-		elif a.moving:
-			f = int(t * 4.0 + float(a.speed)) % 2
-		var flip := bool(a.flip)
-		var tex := KitArt.tex_of("title_spr|%s|%d|%s" % [spr, f, flip], func() -> KitBuf: return KitArt.sprite(spr, f, false, flip))
-		draw_texture(tex, (s + Vector2(float(a.x), float(a.y)) - tex.get_size() / 2.0).round())
 	var fd := fade()
 	var screen := Rect2(s, Vector2(KitDesk.SW, KitDesk.SH))
 	draw_rect(screen, KitArt.alpha(KitArt.ink(), KitDesk.VEIL * step4(1.0 - fd * 1.4)))

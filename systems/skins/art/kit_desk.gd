@@ -7,8 +7,8 @@ extends RefCounted
 ## as it is, night only (its "room light on" variant is not built).
 ##
 ## Layers, back to front (TitleDesk draws them): wall_bg (it slides with the mouse, WM / WT spare px),
-## wall_objs and the poster (slide with it), mid (the desk and the monitor, still), the screen (room,
-## bugs, veil, menu, glass), props, the mug and the two desk bugs (slide the other way), the keys
+## wall_objs and the poster (slide with it), mid (the desk and the monitor, still), the screen (M117.5:
+## the hub's desktop, a CardHub; then veil, menu, glass), props, the mug and the two desk bugs (slide the other way), the keys
 ## pressed. Drawn for the mockup's 534 x 300 and centred on the frame's foot; a wider or taller frame
 ## (up to 640 x 360) runs the wall and the desk on to its edges. No RNG, no Tuning, no rules.
 
@@ -32,10 +32,8 @@ const PLATE := Vector2i(132, 19)     ## a menu row, screen px
 const PLATE_X := 70
 const PLATE_Y := 54
 const PLATE_STEP := 23
-const VEIL := 0.62                   ## the menus' veil over the room on the screen
+const VEIL := 0.5                    ## the menus' veil over the desktop on the screen (M117.5: the hub's, lighter: it reads)
 const LED := Vector2i(352, 203)      ## the power LED's lit square (5 x 5), the monitor lifted 6 px
-## The room's blocks on the screen (screen px): the bugs walk round them.
-const BLOCKS: Array[Rect2] = [Rect2(70, 50, 52, 50), Rect2(166, 82, 52, 50)]
 
 
 ## Where the 534 x 300 scene sits in an art frame (centred, on the frame's foot).
@@ -454,14 +452,6 @@ static func desk_bug(spr: String, f: int, flip: bool) -> KitBuf:
 
 
 # --- the screen --------------------------------------------------------------------------------
-
-## The picture's room: a stage-1 room cut to the screen (SW x SH).
-static func room() -> KitBuf:
-	var s := KitBuf.new(SW, SH)
-	var r := KitBoot.room(17, 11, [], [[5, 4, 2, 2], [11, 6, 2, 2]], 0)
-	s.img.blit_rect(r.img, Rect2i(0, 4, SW, SH), Vector2i.ZERO)
-	return s
-
 
 ## The menu over the veil (see-through elsewhere): the logo, the build line, the rows (`sel`
 ## gold-framed, an arrow each side), the foot line.

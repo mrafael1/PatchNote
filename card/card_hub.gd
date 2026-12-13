@@ -42,12 +42,13 @@ const WALK := 200.0                       ## the robot's walk, px a second (240 
 const DEPLOY_TIME := 1.6                  ## the bars close, then `chosen`
 const DEBUG_SPEED := 70.0
 const SHOT_SPEED := 240.0
+const HOME := 3                           ## RUN, chosen at the start
 
 var frame := Vector2i(KitHub.FW, KitHub.FH)
 var tutorial_due := false
 var version := ""
 var calm := false
-var sel := 3                              ## RUN
+var sel := HOME
 var mode := "desk"                        ## desk | enter | deploy | debug
 var mode_t := 0.0
 var t := 0.0
@@ -67,6 +68,7 @@ var follow: TitleDesk = null
 var live := true
 var leaving := false
 var glass := Rect2()                      ## the title's glass in hub px while on it
+var hint := true                          ## M117.5: the keys hint over the taskbar (not on the title's desktop)
 
 
 func _init() -> void:
@@ -94,7 +96,19 @@ func _ready() -> void:
 	if live:
 		say(_line_of(String(ICONS[sel].id)))
 	else:
+		if is_instance_valid(follow) and follow.desktop != null:
+			mirror(follow.desktop)   # M117.5: the title's desktop, picked up where it is
 		_follow()
+
+
+## M117.5: `o`'s picture (the title's desktop and the hub on its glass are one desktop): the clock
+## the bugs circle on, the chosen icon, the robot.
+func mirror(o: CardHub) -> void:
+	t = o.t
+	sel = o.sel
+	bot = o.bot.duplicate()
+	bot.hidden = false
+	queue_redraw()
 
 
 ## The push is in: the hub is the screen.
@@ -111,23 +125,38 @@ func lift(scene: TitleDesk) -> void:
 	follow = scene
 	live = false
 	leaving = true
+	if scene.desktop != null:
+		scene.desktop.mirror(self)   # M117.5: the title's desktop goes on from here
 	_follow()
 
 
-## On the glass: the hub's frame is the part of the screen the camera ends on (CAM_W scene px
-## across, centred), so the push lands on it exactly; the menu fades out as the hub fades in.
+## M117.5: a `frame` hub on the title's screen, in the title scene's px: the part of the screen the
+## camera ends on (CAM_W scene px across, centred).
+static func on_glass(frame: Vector2i) -> Transform2D:
+	var f := Vector2(frame)
+	var s := TitleDesk.CAM_W / f.x
+	var screen := Rect2(Vector2(KitDesk.screen_at(frame)), Vector2(KitDesk.SW, KitDesk.SH))
+	return Transform2D(0.0, Vector2(s, s), 0.0, screen.get_center() - f * s / 2.0)
+
+
+## M117.5: the title's glass in a `frame` hub's px.
+static func glass_of(frame: Vector2i) -> Rect2:
+	var xf := on_glass(frame)
+	var s := xf.get_scale().x
+	return Rect2((Vector2(KitDesk.screen_at(frame)) - xf.origin) / s, Vector2(KitDesk.SW, KitDesk.SH) / s)
+
+
+## On the glass: the hub's frame is the part of the screen the camera ends on, so the push lands on
+## it exactly; the menu fades out as the hub fades in (M117.5: over the title's own desktop, the
+## same picture: only the menu goes).
 func _follow() -> void:
 	if not is_instance_valid(follow):
 		if leaving:
 			queue_free()
 		return
-	var f := Vector2(frame)
-	var s := TitleDesk.CAM_W / f.x
-	var screen := Rect2(Vector2(KitDesk.screen_at(frame)), Vector2(KitDesk.SW, KitDesk.SH))
-	var inset := screen.get_center() - f * s / 2.0
 	var host := follow.get_parent() as Node2D
-	transform = host.transform * follow.transform * Transform2D(0.0, Vector2(s, s), 0.0, inset)
-	glass = Rect2((screen.position - inset) / s, screen.size / s)
+	transform = host.transform * follow.transform * on_glass(frame)
+	glass = glass_of(frame)
 	var fd := follow.fade()
 	modulate.a = 1.0 - TitleDesk.step4(1.0 - fd * 2.2)
 	if leaving and fd <= 0.0:
@@ -573,9 +602,9 @@ func _draw_bars(o: Vector2) -> void:
 	draw_rect(Rect2(492 + dx, ty + 4, 1, 16), KitHub.col("black"))
 	var now := Time.get_time_dict_from_system()
 	draw_texture(_txt("%02d:%02d" % [int(now.hour), int(now.minute)], "bone", 3), Vector2(499 + dx, ty + 7))
-	if mode == "desk":
-		var hint := _txt("ARROWS + ENTER, OR CLICK A FOLDER.", "grey", 3)
-		draw_texture(hint, Vector2(fw - hint.get_width() - 6, ty - 13))
+	if mode == "desk" and hint:
+		var ht := _txt("ARROWS + ENTER, OR CLICK A FOLDER.", "grey", 3)
+		draw_texture(ht, Vector2(fw - ht.get_width() - 6, ty - 13))
 
 
 ## The debug room, a window: the room, the dummy, the robot, its shots.

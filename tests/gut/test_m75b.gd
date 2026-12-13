@@ -318,19 +318,29 @@ func test_lucky_7_doubles_the_bounty_and_overclocked_drops_a_core_every_third_ro
 
 # --- B. the Shop --------------------------------------------------------------------------------------
 
-func test_the_kiosk_awning_stays_inside_its_outline_and_sell_shows_once() -> void:
-	for kind: String in ["heart", "sell"]:
-		var g := KitMods2.kiosk({"kind": kind})
-		for y in range(2, 9):
-			assert_eq(g.at(42, y).a, 0.0, "%s: nothing past the awning's ink (y %d)" % [kind, y])
-	var s := KitMods2.kiosk({"kind": "sell"})
-	var m3 := KitArt.c("mint", 3)
-	var text := 0
-	for y in range(23, 30):
-		for x in range(10, 34):
-			if s.at(x, y).is_equal_approx(m3):
-				text += 1
-	assert_eq(text, 0, "no SELL text on the screen (the pill under it says it)")
+## M117.6: the kiosks went (mockup v36h); their cells in the dialogue: white brackets on the chosen
+## one, a bought cell empties.
+func test_a_shop_cell_brackets_the_chosen_one_and_empties_when_sold() -> void:
+	var plain := KitShop.cell({"kind": "heart", "price": 15, "can": true})
+	var chosen := KitShop.cell({"kind": "heart", "price": 15, "can": true, "sel": true})
+	assert_eq(plain.at(0, 0).a, 0.0, "no brackets unchosen")
+	assert_eq(chosen.at(0, 0), Color.WHITE, "white brackets on the chosen cell")
+	var sold := KitShop.cell({"kind": "heart", "price": 15, "sold": true})
+	var full := {}
+	var empty := {}
+	for y in range(4, 40):
+		for x in range(4, KitShop.CELL.x - 4):
+			full[plain.at(x, y).to_html()] = true
+			empty[sold.at(x, y).to_html()] = true
+	assert_gt(full.size(), empty.size() + 3, "sold: the heart is gone from its screen")
+
+
+func _tap(code: Key) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = code
+	ev.physical_keycode = code
+	ev.pressed = true
+	game._unhandled_input(ev)
 
 
 func test_the_shop_buys_a_weapon_but_never_the_last_one() -> void:
@@ -341,29 +351,37 @@ func test_the_shop_buys_a_weapon_but_never_the_last_one() -> void:
 	await wait_physics_frames(4)
 	var lo := game.loadout()
 	assert_eq(lo.slots.size(), 1, "the pistol alone")
-	# E under SELL with no other chip and one gun: refused, with a cue.
-	var kr := ShopStalls.kiosk_rect(2, 3)
-	game.player.global_position = Vector2(kr.get_center().x, kr.end.y + 14) * CardGame.WORLD_PX
+	# M117.6: E at the tail, Q to SELL; E with no other chip and one gun: refused, with a cue.
+	game.player.global_position = (Vector2(m.call(&"tail_foot")) + Vector2(0, 16)) * CardGame.WORLD_PX
 	await wait_physics_frames(2)
 	await _press(&"interact")
+	assert_true(m.call(&"panel_open"), "the dialogue")
+	_tap(KEY_Q)
+	assert_true((m.call(&"sell_entries") as Array).is_empty(), "nothing to sell")
+	_tap(KEY_E)
 	assert_true((m.get(&"selling") as Dictionary).is_empty(), "the last weapon is not loaded")
 	assert_eq(int(m.get(&"refusals")), 1)
 	assert_true(game.sound.played.has(&"fountain_no"), "a small no")
-	# A second gun: E loads the gun in hand, E sells it.
+	# A second gun: it is on the SELL page; chosen, it goes on the counter; E sells it.
 	assert_true(lo.give(&"laser", 2))
 	lo.select(&"laser")
-	await _press(&"interact")
+	assert_eq((m.call(&"sell_entries") as Array).size(), 2, "both guns now")
+	_tap(KEY_D)
 	var sel: Dictionary = m.get(&"selling")
-	assert_eq(String(sel.get("id", "")), "laser", "the gun in hand on the kiosk")
+	assert_eq(String(sel.get("id", "")), "laser", "the laser on the counter")
 	var price := Tuning.card_shop_sell_gun[1] + Tuning.card_shop_sell_gun_rank
 	assert_eq(int(m.call(&"price", "sell")), price, "a rare gun at rank 2")
 	var bits := game.bits
-	await _press(&"interact")
+	_tap(KEY_E)
 	assert_null(lo.held(&"laser"), "sold")
 	assert_eq(game.bits, bits + price)
 	assert_eq(lo.slots.size(), 1)
 	assert_eq(lo.active, 0)
-	# The mouse: a weapon card dragged from the tower onto the kiosk loads it; the last refuses.
+	_tap(KEY_ESCAPE)
+	assert_false(m.call(&"panel_open"))
+	await wait_physics_frames(2)
+	var kr: Rect2 = m.call(&"sell_rect")
+	# The mouse: a weapon card dragged from the tower onto the tail loads it; the last refuses.
 	assert_true(lo.give(&"shotgun", 1))
 	var ui := game.tower.card_rect(1).get_center()
 	var press := InputEventMouseButton.new()

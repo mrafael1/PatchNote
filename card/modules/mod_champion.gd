@@ -28,9 +28,15 @@ extends CardModule
 ## instead (guard_hit: i-frames, as Bank's Ranter); the bounty pays when the crown is lost or
 ## when a room is cleared with it on (the crown is cashed in then). One crown at a time: with a
 ## crown on, a hooked champion is only hurt. Ejected: the crown goes, unpaid (as a champion's).
+## M117.6 (owner 2026-12-13: "your size increases too & get champion buff"): while the stolen crown
+## is worn the player is drawn as big as a champion (the kit's px CROWN_PX; looks only, the body
+## and its hit box are unchanged) and CROWN RUSH runs the whole time (kept full each tick, so the
+## player is gilded and the buff bar shows it). Lost or cashed: the bounty's own 3 s rush follows;
+## ejected: the rush ends with the crown.
 
 const META := &"card_champion"
 const ALL := 999             ## overclocked: every common enemy
+const CROWN_PX := 4.0        ## M117.6: the crowned player's world px per art px (a champion's, _mark)
 
 var spawned := 0
 var paid := 0
@@ -62,6 +68,8 @@ func count() -> int:
 
 
 func on_eject() -> void:
+	if worn:
+		game.crown_until = minf(game.crown_until, RunState.game_time)   # M117.6: the worn crown's rush goes with it
 	_wear(false)
 	for c in _champs:
 		if is_instance_valid(c):
@@ -227,11 +235,16 @@ func steal(enemy: Node) -> bool:
 
 ## The player wears the stolen crown (or not).
 func _wear(on: bool) -> void:
+	var was := worn
 	worn = on
 	var kit := game.player.get_node_or_null(^"Kit") as KitActor if is_instance_valid(game.player) else null
 	if kit != null:
 		kit.crown = on
+		if on or was:
+			kit.px = CROWN_PX if on else KitActor.PX   # M117.6: drawn as big as a champion (looks only)
 		kit.queue_redraw()
+	if on:
+		game.crown_rush_start()   # M117.6: the champion's buff, kept while it is worn (tick)
 
 
 ## The worn crown pays its bounty (where the player stands) and leaves the head.
@@ -260,6 +273,8 @@ func on_room_cleared(_room: StageRoom) -> void:
 
 
 func tick(delta: float) -> void:
+	if worn:
+		game.crown_rush_start()   # M117.6: CROWN RUSH lasts while the crown is worn
 	if cards.is_empty() or not is_instance_valid(game.player):
 		return
 	var me: Vector2 = game.player.global_position

@@ -26,10 +26,12 @@ static func level(w: Weapon, id: String) -> int:
 
 
 ## Mod `id` goes on `w`, which holds `room` mods at most: the same mod is rolled again in place
-## of the old one; else it fills a free place, or pushes the oldest out.
+## of the old one; else it fills a free place, or pushes the oldest out. M117.6: a fused gun has
+## the room of every gun inside it (the mods it kept from them never get pushed out at once).
 static func give(w: Weapon, id: String, gold: bool, room := 1) -> void:
 	if w == null or not (id in IDS):
 		return
+	room = maxi(1, room) * maxi(1, w.card_parents.size())
 	var before := w.magazine()
 	for i in w.card_mods.size():
 		if String(w.card_mods[i]["id"]) == id:

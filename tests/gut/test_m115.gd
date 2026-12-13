@@ -102,9 +102,16 @@ func test_each_key_lights_its_wings_trace_once() -> void:
 	assert_true(game.room_view.key_wires.is_empty(), "both dim")
 	var west := _room_of("w", StageRoom.ELITE)
 	game.enter_room(west.index, "")
-	assert_false(game.room_view.key_wires_on, "only the start room has them")
+	assert_true(game.room_view.key_wires_on, "M117.5: the epic room has its wing's trace")
+	assert_eq(game.room_view.key_paths.keys(), ["w"], "its own wing's only")
+	assert_true(game.room_view.key_wires.is_empty(), "dim before the key")
 	game._on_pickup(&"gem", CardGame.STAGE_KEY)
 	assert_eq(game.keys_from, ["w"] as Array[String])
+	assert_gt(int(game.room_view.key_wires.get("w", 0)), 0, "the key lights it up there and then")
+	var classic := _room_of("w", StageRoom.NORMAL)
+	game.enter_room(classic.index, "")
+	assert_eq(game.room_view.key_paths.keys(), ["w"], "the classic room between carries it too")
+	assert_gt(int(game.room_view.key_wires.get("w", 0)), 0, "and lights it up on its first view")
 	game.enter_room(start, "")
 	assert_true(game.room_view.key_wires.has("w"))
 	assert_false(game.room_view.key_wires.has("e"), "the east one stays dim")
@@ -126,7 +133,7 @@ func test_each_key_lights_its_wings_trace_once() -> void:
 func test_the_traces_run_from_the_wing_doors_to_the_armory_door() -> void:
 	for side in ["w", "e"]:
 		var pts := KitBoot.trace_points(side, StageRoom.BASE_COLS, StageRoom.BASE_ROWS)
-		assert_eq(pts[0], KitArt.door_front(side, StageRoom.BASE_COLS, StageRoom.BASE_ROWS)[0], "from its door")
+		assert_eq(pts[0], KitArt.door_front(side, StageRoom.BASE_COLS, StageRoom.BASE_ROWS)[0] + Vector2i(0, KitBoot.DOOR_LOW), "from its door, under its arrows")
 		var n: Vector2i = KitArt.door_front("n", StageRoom.BASE_COLS, StageRoom.BASE_ROWS)[0]
 		assert_eq(pts[-1].y, n.y, "to the armory door")
 		assert_lt(absi(pts[-1].x - n.x), 16, "beside its middle")
@@ -176,3 +183,21 @@ func test_the_pit_stop_is_a_fight_then_a_restore_point() -> void:
 	assert_false(is_instance_valid(game.station))
 	game.enter_room(pit.index, "")
 	assert_true(is_instance_valid(game.station) and game.station.used, "it stays, spent")
+
+
+## M117.5 (owner 2026-12-13): the wing rooms carry the trace: a classic room's runs door to door
+## along the door lane (no block on it), an epic room's ends at its inner door.
+func test_the_wing_rooms_carry_the_trace_to_the_start_room() -> void:
+	var cols := StageRoom.BASE_COLS
+	var rows := StageRoom.BASE_ROWS
+	for wing in ["w", "e"]:
+		var inner := "e" if wing == "w" else "w"
+		var pts := KitBoot.wing_trace(wing, false, cols, rows)
+		var low := Vector2i(0, KitBoot.DOOR_LOW)
+		assert_eq(pts[0], KitArt.door_front(wing, cols, rows)[0] + low, "from the outer door, under its arrows")
+		assert_eq(pts[-1], KitArt.door_front(inner, cols, rows)[0] + low, "to the inner door")
+		var lane := StageGen.lane_rows()
+		for p in pts:
+			assert_between(p.y, (lane.x) * KitArt.T, (lane.y + 1) * KitArt.T, "inside the door lane")
+		var stub := KitBoot.wing_trace(wing, true, cols, rows)
+		assert_eq(stub[-1], KitArt.door_front(inner, cols, rows)[0] + low, "the epic room's ends at its door")

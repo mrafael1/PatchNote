@@ -89,8 +89,11 @@ func try_fuse() -> bool:
 		beat.word_ramp = "magenta"
 		beat.gun = last
 		beat.max_rank = true
+		beat.fly = CardGuns.inside(w)   # M117.6: both parents fly into it, then sit under the word
+		beat.inside = CardGuns.inside(w)
 	# M77c: a fusion drops both parents' evolutions; the mascot says so when one had evolved.
-	game.perch.say("%s! A LEGENDARY.%s" % [w.def.title.to_upper(), " EVOLUTIONS RESET." if was_evo else ""], KitArt.BLOB_SURPRISED)
+	# M117.6 (owner: "I wasn't sure all weapons were inside"): the line names every gun inside.
+	game.perch.say("%s A LEGENDARY.%s" % [CardGuns.inside_line(w), " EVOLUTIONS RESET." if was_evo else ""], KitArt.BLOB_SURPRISED)
 	return true
 
 
@@ -99,7 +102,7 @@ func _infuse(lo: Loadout) -> bool:
 	var third := ""
 	for g in lo.slots:
 		if CardGuns.tier(String(g.def.id)) != CardGuns.LEGENDARY:
-			third = g.def.title.to_upper()
+			third = String(g.def.id)
 	var w := CardGuns.infuse(lo, charges())
 	if w == null:
 		return false
@@ -114,9 +117,10 @@ func _infuse(lo: Loadout) -> bool:
 		beat.word_ramp = "magenta"
 		beat.gun = CardGuns.look_of(w)
 		beat.max_rank = true
+		beat.fly = [third] as Array[String]   # M117.6: the absorbed gun flies in; the row lists all
+		beat.inside = CardGuns.inside(w)
 	evo_sign()
-	game.perch.say("%s ABSORBS THE %s. %d GUNS IN ONE." % [w.def.title.to_upper(), third, CardGuns.merges(w) + 1],
-		KitArt.BLOB_SURPRISED)
+	game.perch.say(CardGuns.inside_line(w), KitArt.BLOB_SURPRISED)
 	return true
 
 

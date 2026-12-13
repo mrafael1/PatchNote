@@ -21,6 +21,12 @@ extends CardModule
 ## the end of its range, and breaks as a shot crate does (break_at: the same loot_rng luck draw,
 ## the same state rules), so its loot spills where it broke. Leaving the room or an eject while it
 ## flies: it never broke (it stands again in its room).
+## M117.6 (owner 2026-12-13: "grab a crate then click to throw it"): the hook no longer throws the
+## crate itself. It leaves its tile (grab) and is reeled to the player, who HOLDS it over the head
+## (hold; moving is free). The next fresh click (the fire button) throws it toward the cursor
+## instead of shooting (throw_held: the guns stay quiet until that click is let go); it then flies
+## and breaks as before, Tuning.card_yeet_damage now 5. YEET broken (Grapple ejected): the held
+## crate goes back to its tile; the room left or Crates ejected: it never broke (it stands again).
 
 const KINDS: Array[String] = ["bits", "heart", "feet", "hands"]
 const ALL := "all"           ## the jackpot: bits, a heart and a buff
@@ -36,6 +42,11 @@ var _nodes: Array[CardCrate] = []
 var _throws: Array[CrateThrow] = []   ## M80 YEET: crates in the air
 var thrown := 0              ## M80 YEET: crates thrown
 var thrown_hits := 0         ## ...that broke on an enemy
+var held: CrateThrow         ## M117.6: the crate the player holds over the head (null: none)
+var throw_pressed := false   ## M117.6: a test or a tool clicks (play reads the fire button)
+var _locking := false        ## ...the hold keeps the guns quiet (the player's fire_locked)...
+var _lock_was := false       ## ...which was this before
+var _fire_was := true        ## ...the fire button on the last tick (a throw needs a fresh click)
 var _open_until := -1.0
 var _left := {}              ## M74f: buff kind -> game seconds left
 var _total := {}             ## ...and the time it had when it last started or grew (the bar's full)
@@ -54,6 +65,7 @@ func on_slot() -> void:
 
 
 func on_eject() -> void:
+	_unlock()
 	EventBus.projectile_hit_wall.disconnect(_on_wall)
 	EventBus.explosion.disconnect(_on_blast)
 	_clear_nodes()
@@ -74,6 +86,7 @@ func _clear_nodes() -> void:
 			t.done = true
 			t.queue_free()
 	_throws = []
+	held = null
 
 
 func _end_buffs() -> void:
@@ -112,6 +125,7 @@ func start_buff(kind: String) -> void:
 
 
 func tick(delta: float) -> void:
+	_hold_tick()
 	if _left.is_empty():
 		return
 	for kind: String in _left.keys():
@@ -193,12 +207,16 @@ func _show(room: StageRoom) -> void:
 		var q: Array = list[i]
 		if bool(q[3]):
 			continue
-		var n := CardCrate.new()
-		n.name = "Crate%d" % i
-		n.index = i
-		n.position = StageRoom.tile_center(int(q[0]), int(q[1])).round()
-		game.world.add_child(n)
-		_nodes.append(n)
+		_stand(i, q)
+
+
+func _stand(i: int, q: Array) -> void:
+	var n := CardCrate.new()
+	n.name = "Crate%d" % i
+	n.index = i
+	n.position = StageRoom.tile_center(int(q[0]), int(q[1])).round()
+	game.world.add_child(n)
+	_nodes.append(n)
 
 
 ## Crates of a room's list that stand (a prototype shows the first one only).
@@ -256,15 +274,19 @@ func break_crate(n: CardCrate) -> void:
 	break_at(n.index, at)
 
 
-## M80 YEET: the hook throws standing crate `n` along `dir` (it leaves its tile at once; it breaks
-## where it lands). False when it is no crate of the room shown or broken already.
-func yeet(n: Node, dir: Vector2) -> bool:
+## M80 YEET, M117.6: the hook grabbed standing crate `n`: it leaves its tile at once (a CrateThrow
+## the hook reels in; hold takes it when it arrives). Null when it is no crate of the room shown,
+## broken already, or a crate is held or on its way already (one at a time).
+func grab(n: Node) -> CrateThrow:
 	var c := n as CardCrate
-	if c == null or not (c in _nodes) or dir == Vector2.ZERO:
-		return false
+	if c == null or not (c in _nodes) or is_instance_valid(held):
+		return null
+	for t in _throws:
+		if is_instance_valid(t) and t.phase == "reel":
+			return null
 	var list := crates_of(game.room())
 	if c.index < 0 or c.index >= list.size() or bool(list[c.index][3]):
-		return false
+		return null
 	_nodes.erase(c)
 	if c.get_parent() != null:
 		c.get_parent().remove_child(c)   # out of the physics space now: the throw's ray never meets it
@@ -274,19 +296,93 @@ func yeet(n: Node, dir: Vector2) -> bool:
 	t.game = game
 	t.crates = self
 	t.index = c.index
-	t.dir = dir.normalized()
+	t.phase = "reel"
 	t.position = c.position
 	game.world.add_child(t)
 	_throws.append(t)
+	return t
+
+
+## M117.6: the reeled crate `t` reached the player: held over the head; the guns wait for the click.
+func hold(t: Node) -> void:
+	var c := t as CrateThrow
+	if c == null or not is_instance_valid(c) or not (c in _throws) or c.done:
+		return
+	c.phase = "held"
+	held = c
+	c.follow()
+	if is_instance_valid(game.player) and not _locking:
+		_lock_was = bool(game.player.get(&"fire_locked"))
+		game.player.set(&"fire_locked", true)
+		_locking = true
+	_fire_was = _fire_down()   # a click already held when it arrives does not throw it
+
+
+## M117.6: the held crate is thrown along `dir` (the aim): it flies and breaks as a YEET crate.
+## False when nothing is held.
+func throw_held(dir: Vector2) -> bool:
+	if not is_instance_valid(held) or held.phase != "held" or dir == Vector2.ZERO:
+		return false
+	var t := held
+	held = null
+	t.dir = dir.normalized()
+	t.global_position = game.player.global_position + Vector2(0, -6) if is_instance_valid(game.player) else t.global_position
+	t.travelled = 0.0
+	t.phase = "fly"
+	t.queue_redraw()
 	thrown += 1
 	return true
 
 
-## M80 YEET: the thrown crates in the air now.
+## M117.6: YEET broke while a crate was held: it goes back onto its tile, unbroken.
+func drop_held() -> void:
+	if not is_instance_valid(held):
+		held = null
+		return
+	var t := held
+	held = null
+	_throws.erase(t)
+	t.done = true
+	t.queue_free()
+	var list := crates_of(game.room())
+	if t.index >= 0 and t.index < list.size() and not bool(list[t.index][3]):
+		_stand(t.index, list[t.index])
+
+
+func _fire_down() -> bool:
+	var input := game.player.get(&"input") as PlayerInput if is_instance_valid(game.player) else null
+	return input != null and input.fire
+
+
+## M117.6: each tick: a fresh click throws the held crate at the aim; the guns stay quiet while it
+## is held and until that click is let go.
+func _hold_tick() -> void:
+	var fire := _fire_down()
+	if is_instance_valid(held) and held.phase == "held":
+		if not game.card.has_combo(CardCombos.YEET):
+			drop_held()
+		elif (throw_pressed or (fire and not _fire_was)) and not game.terminal.is_open:
+			var input := game.player.get(&"input") as PlayerInput if is_instance_valid(game.player) else null
+			throw_held(input.aim_dir if input != null else Vector2.RIGHT)
+	elif held != null:
+		held = null
+	throw_pressed = false
+	_fire_was = fire
+	if _locking and not is_instance_valid(held) and not fire:
+		_unlock()
+
+
+func _unlock() -> void:
+	if _locking and is_instance_valid(game.player):
+		game.player.set(&"fire_locked", _lock_was)
+	_locking = false
+
+
+## M80 YEET: the thrown crates in the air now (M117.6: flying, not held nor reeled).
 func in_air() -> Array[CrateThrow]:
 	var out: Array[CrateThrow] = []
 	for t in _throws:
-		if is_instance_valid(t) and not t.done:
+		if is_instance_valid(t) and not t.done and t.phase == "fly":
 			out.append(t)
 	return out
 

@@ -125,25 +125,7 @@ func test_a_release_over_the_mascot_recompiles() -> void:
 	assert_eq(game.perch.lure, 0, "the frame goes")
 
 
-# --- a carried chip in a fight -------------------------------------------------------------------
-
-func test_a_carried_chip_takes_no_shot_while_the_fight_is_on() -> void:
-	await _boot()
-	var spot := Vector2(400, 300)
-	game.drop_at("gold", game.current, 0, spot)
-	game.dropped.back()["carrier"] = true
-	game.dropped.back()["hits"] = 0
-	game.room().cleared = false
-	for i in Tuning.card_reject_hits + 1:
-		var s := Node2D.new()
-		s.add_to_group(&"player_projectile")
-		game.world.add_child(s)
-		s.global_position = spot - Vector2(0, 51)
-		game._reject_tick()
-		s.queue_free()
-	assert_eq(game.dropped.size(), 1, "still whole mid-fight")
-	assert_eq(int(game.dropped[0]["hits"]), 0, "no crack either")
-	assert_eq(game.rejects, 0)
+# --- a carried chip in a fight: M117.5 removed the reject (test_m106 test_shots_pass_a_carried_chip) ---
 
 
 # --- the end screen's passives -------------------------------------------------------------------

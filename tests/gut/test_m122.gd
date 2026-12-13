@@ -1,8 +1,9 @@
 extends GutTest
 ## M122 (mockup v31): the start screen is a computer on a desk (KitDesk) filling the frame, its menu
 ## on the screen: PLAY, SETTINGS, FEEDBACK, QUIT. The rows are hit on the screen at any art frame;
-## QUIT powers the screen off first (skippable; instant under reduce_flashing); the room's bugs stay
-## on the glass; OPEN LOG FOLDER moved into the feedback panel. Every disk test uses a scratch path.
+## QUIT powers the screen off first (skippable; instant under reduce_flashing); OPEN LOG FOLDER moved
+## into the feedback panel (M117.5: the screen shows the hub's desktop, test_m117_5_title.gd). Every
+## disk test uses a scratch path.
 
 const TEST_DIR := "user://m122_check"
 const TEST_CARD_LOG := "user://m122_check/card_runs.jsonl"
@@ -106,7 +107,6 @@ func test_the_desk_draws_opaque_at_every_frame() -> void:
 		for y in range(o.y + KitDesk.DESK, fr.y):
 			for x in [0, fr.x / 2, fr.x - 1]:
 				assert_eq(mid.at(x, y).a, 1.0, "the desk is solid to the frame's edges at %s" % fr)
-	assert_eq(KitDesk.room().count(), KitDesk.SW * KitDesk.SH, "the screen's room fills it")
 	assert_gt(KitDesk.menu(0, ["PLAY", "SETTINGS", "FEEDBACK", "QUIT"], "BUILD X", CardTitle.FOOT).count(), 4000)
 	for b: KitBuf in [KitDesk.wall_objs(), KitDesk.poster(), KitDesk.props(), KitDesk.mug(), KitDesk.glass(), KitDesk.desk_bug("spy", 0, true)]:
 		assert_gt(b.count(), 50)
@@ -118,24 +118,6 @@ func test_the_night_light_falls_off_from_the_screen() -> void:
 	assert_eq(KitDesk.band(0, 299), 2, "the far corner: dark")
 	var c := KitArt.c("bone", 3)
 	assert_gt(KitDesk.shade(c, 1).get_luminance(), KitDesk.shade(c, 2).get_luminance())
-
-
-func test_the_bugs_wander_round_the_blocks_on_the_glass() -> void:
-	var d := TitleDesk.new()
-	add_child_autofree(d)
-	var start: Array = []
-	for a: Dictionary in d.actors:
-		start.append(Vector2(a.x, a.y))
-	for k in 1200:
-		d.step(1.0 / 30.0)
-		for a: Dictionary in d.actors:
-			var p := Vector2(a.x, a.y)
-			assert_true(Rect2(20, 30, KitDesk.SW - 40, KitDesk.SH - 20).has_point(p), "%s on the glass" % a.name)
-			for b: Rect2 in KitDesk.BLOCKS:
-				assert_false(b.grow(-1).has_point(p), "%s keeps off the blocks" % a.name)
-	for i in d.actors.size():
-		var a: Dictionary = d.actors[i]
-		assert_gt(Vector2(a.x, a.y).distance_to(start[i]), 4.0, "%s walked" % a.name)
 
 
 func test_the_desk_answers_the_mouse_and_the_keys() -> void:

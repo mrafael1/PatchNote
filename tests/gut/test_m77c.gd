@@ -195,7 +195,9 @@ func test_the_shop_drops_a_bought_gun_under_its_kiosk() -> void:
 	var gun := String(shop.call(&"item", "weapon"))
 	assert_true(bool(shop.call(&"buy", "weapon")))
 	assert_eq(game.panels.mode, &"", "no panel")
-	assert_gt(_floor(gun), -1, "it lies under the kiosk")
+	assert_gt(_floor(gun), -1, "it lies on the floor (M117.6: below the tail, out of its reach)")
+	var spot: Vector2 = game.floor_guns.guns[_floor(gun)]["spot"]
+	assert_gt(spot.distance_to(Vector2(shop.call(&"tail_foot")) * CardGame.WORLD_PX), Tuning.card_shop_reach * CardGame.WORLD_PX, "E there takes the gun, not the dialogue")
 	assert_eq(_lo().slots.size(), 2, "the hand is untouched until E")
 
 

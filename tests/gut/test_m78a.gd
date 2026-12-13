@@ -627,8 +627,7 @@ func test_the_shop_kiosk_and_the_swap_share_the_drag() -> void:
 	await wait_physics_frames(3)
 	await _ready_to_move()
 	assert_true(is_instance_valid(shop.get(&"stalls")), "the shop is open")
-	var kinds: Array = shop.call(&"kinds")
-	var kr := ShopStalls.kiosk_rect(kinds.find("sell"), kinds.size())
+	var kr: Rect2 = shop.call(&"sell_rect")   # M117.6: the tail takes a dragged chip
 	var kiosk := Vector2(game.room_at) + kr.get_center()
 	_mouse(_bay_ui(1))
 	assert_eq(String((shop.get(&"dragging") as Dictionary).get("id", "")), "timer")

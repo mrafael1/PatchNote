@@ -5,7 +5,8 @@ extends SceneTree
 ##
 ## Real window at 1602 x 900. Never opens the save (the run scene does not). One shot of each of
 ## the stage's rooms (room_<index>; the weapons wing and the pit stop again cleared: _clear), then
-## the start room as each key is taken (keys_<n>_lighting mid light-up, keys_<n> lit). A hard timer quits the tool whatever happens.
+## the start room as each key is taken (keys_<n>_lighting mid light-up, keys_<n> lit), then (M117.5)
+## the wing rooms with their traces lit (wing_<index>_lit). A hard timer quits the tool whatever happens.
 
 const HARD_QUIT := 90.0
 var _dir := "res://.check/m115"
@@ -71,4 +72,11 @@ func _run() -> void:
 		await _shot("keys_%d_lighting" % k)
 		await _wait(60)
 		await _shot("keys_%d" % k)
+	# M117.5: the wing rooms' traces, lit (rooms 1-4: classic west, epic west, classic east, epic east).
+	for i in [1, 2, 3, 4]:
+		_game.enter_room(i, "")
+		for e in get_nodes_in_group(&"enemy"):
+			e.queue_free()
+		await _wait(70)
+		await _shot("wing_%d_lit" % i)
 	quit()

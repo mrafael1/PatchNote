@@ -21,7 +21,7 @@ const ICONS := {
 	"mutation": ["", "...X.......X", "...XX.....XX", "....XWWWWWX", ".....X...X", "......XWX", ".......X", "......XWX", ".....X...X",
 		"....XWWWWWX", "...XX.....XX", "...X.......X"],
 	# M75b: a market stall, centred: a striped awning, two posts, goods on the counter.
-	"shop": ["", "", "..oooooooooooo..", ".WWXXWWXXWWXXWW.", ".WWXXWWXXWWXXWW.", ".wwxxwwxxwwxxww.", "..oooooooooooo..",
+	"shop": ["", "..oooooooooooo..", ".WWXXWWXXWWXXWW.", ".WWXXWWXXWWXXWW.", ".wwxxwwxxwwxxww.", "..oooooooooooo..",
 		"..x....WW....x..", "..x...WwwW...x..", "..x....WW....x..", ".wwwwwwwwwwwwww.", ".XXXXXXXXXXXXXX.", ".oooooooooooooo."],
 }
 ## The room rules' 9 x 9 icons (X their colour, W white) and their colours.

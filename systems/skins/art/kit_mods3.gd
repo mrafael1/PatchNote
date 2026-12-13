@@ -341,6 +341,27 @@ static func strike_line(n: int, f: int) -> KitBuf:
 	return b
 
 
+## M117.6 PARRY BLINK: the blink's guarded line, `n` art px along x, frame `f` of 4, in the Parry
+## stance's violet (a faint thread between the two arcs, not a teleport streak): a thin white core
+## edged in violet, then violet, then broken, then a few dots.
+static func parry_streak(n: int, f: int) -> KitBuf:
+	var b := KitBuf.new(n, 3)
+	var v := KitArt.ramp("violet")
+	match f:
+		0:
+			b.rect(0, 1, n, 1, Color.WHITE).rect(0, 0, n, 1, v[3]).rect(0, 2, n, 1, v[3])
+		1:
+			b.rect(0, 1, n, 1, v[4])
+		2:
+			for i in n:
+				if i % 3 != 2:
+					b.put(i, 1, v[3])
+		_:
+			for i in range(0, n, 4):
+				b.put(i, 1, v[2])
+	return b
+
+
 ## The sword wave (a shot's look, KitGuns.shot "wave"): a crescent flying right, frame `f` of 2.
 ## M108.2: the mark a cut leaves across an enemy for a moment: a thin line along x, 25 art px,
 ## tapered; f 0 white and full, 1 bone, 2 shorter, 3 broken.

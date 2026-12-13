@@ -21,7 +21,9 @@ const TICKS := 7             ## the room's hint: f0 0-1, f1 2-3, f2 4-5, f3 6
 const BREAK := 2             ## M74d: the plate's break-up, in ticks
 const STATE_TAGS: Array[String] = ["V0.1", "1.0", "OC"]
 const PLATE_X := 108         ## the frame's x of the plate (the tower's edge is 102)
-const INF_GRID := [".XXXX....XXXX.", "XX..XX..XX..XX", "X....XXXX....X", "XX..XX..XX..XX", ".XXXX....XXXX."]
+## M117.5: the HUD's infinity mark (KitCard.INFINITY) at 19 x 9, 1 px strokes, the loops crossing.
+const INF_MARK := ["..XXXX.......XXXX..", ".X....X.....X....X.", "X......X...X......X", "X.......X.X.......X", "X........X........X",
+	"X.......X.X.......X", "X......X...X......X", ".X....X.....X....X.", "..XXXX.......XXXX.."]
 const HOURGLASS := ["XXXXXXX", ".XoooX.", "..XoX..", "...X...", "..XoX..", ".XoooX.", "XXXXXXX"]
 const ARROW := ["X..", ".X.", "..X", ".X.", "X.."]
 ## The modules whose effect shows in the room (the rest: the plate and an icon pop over the head).
@@ -162,7 +164,11 @@ static func plate_buf(id: String, f: int, cursor: bool, state := -1) -> KitBuf:
 	var tag: String = STATE_TAGS[state] if state >= 0 and state < STATE_TAGS.size() and f >= 1 else ""
 	var tag_w := KitArt.text_width(tag) + 4 if tag != "" else 0
 	var w := 24 if f == 0 else maxi(KitArt.text_width(name) + 26 + (tag_w + 4 if tag != "" else 0), 66)
-	var h := 31 if f >= 2 else 15
+	# M117.5: the icon row, cropped to what it draws; the plate is wide enough for it (5 px clear on its right).
+	var row: KitBuf = hint_row(id) if f >= 2 else null
+	if row != null:
+		w = maxi(w, ROW_X + row.w + 6)
+	var h := 32 if f >= 2 else 15   # M117.5: 32 (was 31): the tallest icons (14 rows) keep 1 px each side
 	var n := 0 if f == 0 else (ceili(name.length() * 0.55) if f == 1 else name.length())
 	var shown := name.substr(0, n)
 	var m := KitArt.ramp("mint")
@@ -185,8 +191,37 @@ static func plate_buf(id: String, f: int, cursor: bool, state := -1) -> KitBuf:
 		KitArt.text(g, tag, w - tag_w - 2, 4, tc)
 	if f >= 2:
 		g.rect(5, 14, w - 7, 1, m[0])
-		hints(g, id, 9, 17)
+		# M117.5 (owner): the row at its old left anchor (ROW_X) and centred in rows 16..29, the same
+		# margin top and bottom, 1 px clear above the bottom ink (row 31).
+		g.blit(row, ROW_X, ROW_Y + (ROW_H - row.h) / 2)
 	return g
+
+
+const ROW_X := 9             ## M117.5: the icon row's left anchor (as before)
+const ROW_Y := 16            ## M117.5: the icon row's band on the plate, rows 16..29
+const ROW_H := 14
+const GAP := 4               ## between the icon, the chevron and the sign
+
+
+## M117.5: a buffer cropped to what it draws (a 1 x 1 clear one when it draws nothing).
+static func _crop(b: KitBuf) -> KitBuf:
+	var r := b.img.get_used_rect()
+	if r.size.x <= 0 or r.size.y <= 0:
+		return KitBuf.new(1, 1)
+	var o := KitBuf.new(r.size.x, r.size.y)
+	o.img.blit_rect(b.img, r, Vector2i.ZERO)
+	return o
+
+
+## M117.5: the plate's icon row as one buffer, cropped, at most ROW_H tall: the module's icon (its
+## content, not its 16 px cell), a chevron, the sign, each centred on the row's middle.
+static func hint_row(id: String) -> KitBuf:
+	var t := KitBuf.new(120, 16)
+	hints(t, id, 0, 1)
+	var row := _crop(t)
+	if row.h > ROW_H:
+		push_warning("InstallFx: %s's icon row is %d px tall" % [id, row.h])
+	return row
 
 
 static func _round(g: KitBuf, x: int, y: int, hot: bool) -> void:
@@ -209,38 +244,37 @@ static func hints(g: KitBuf, id: String, x: int, y: int) -> void:
 			g.rect(x, y + 2, 24, 8, k).rect(x + 1, y + 3, 22, 6, KitArt.c("ink", 1)).rect(x + 9, y + 3, 8, 6, KitArt.c("mint", 2)).rect(x + 9, y + 3, 8, 1, KitArt.c("mint", 4))
 			g.rect(x + 17, y + 3, 4, 6, KitArt.c("gold", 3)).rect(x + 17, y + 3, 4, 1, KitArt.c("gold", 4))
 			g.rect(x + 17, y, 4, 12, k).rect(x + 18, y + 1, 2, 10, Color.WHITE)
-			_chev(g, x + 30, y + 5)
+			_chev(g, x + 28, y + 5)
 			for i in 3:
-				_round(g, x + 38 + i * 6, y, true)
+				_round(g, x + 35 + i * 6, y, true)
 		"auto_fire":
 			# A crosshair -> a stream of shots.
 			g.disc(x + 6, y + 6, 6.0, k).disc(x + 6, y + 6, 5.0, KitArt.c("cyan", 3)).disc(x + 6, y + 6, 3.0, KitArt.c("ink", 1))
 			g.rect(x, y + 6, 13, 1, k).rect(x + 6, y, 1, 13, k).rect(x + 5, y + 5, 3, 3, KitArt.c("gold", 4))
-			_chev(g, x + 20, y + 6)
+			_chev(g, x + 17, y + 6)
 			for i in 3:
-				g.rect(x + 28 + i * 9, y + 3, 7, 6, k).rect(x + 29 + i * 9, y + 4, 5, 4, KitArt.c("gold", 3))
-				g.rect(x + 29 + i * 9, y + 4, 5, 1, KitArt.c("gold", 4)).rect(x + 29 + i * 9, y + 4, 1, 4, KitArt.c("orange", 3))
+				g.rect(x + 24 + i * 9, y + 3, 7, 6, k).rect(x + 25 + i * 9, y + 4, 5, 4, KitArt.c("gold", 3))
+				g.rect(x + 25 + i * 9, y + 4, 5, 1, KitArt.c("gold", 4)).rect(x + 25 + i * 9, y + 4, 1, 4, KitArt.c("orange", 3))
 		"infinite_ammo":
 			# Rounds -> infinity.
 			for i in 2:
 				_round(g, x + i * 6, y, false)
-			_chev(g, x + 18, y + 5)
-			g.rect(x + 26, y + 1, 18, 9, k).grid(INF_GRID, {"X": KitArt.c("cyan", 4)}, x + 28, y + 3)
+			_chev(g, x + 16, y + 5)
+			# M117.5 (owner: it read as glasses): the HUD's infinity mark (KitCard.INFINITY), redrawn at
+			# 19 x 9 with 1 px strokes so its crossing shows (x2 blocks read as two rings), on its ink shadow.
+			g.grid(INF_MARK, {"X": k}, x + 24, y + 3).grid(INF_MARK, {"X": Color.WHITE}, x + 23, y + 2)
 		_:
 			# The module's icon -> the sign of what it does.
-			var ic := KitCard.icon(id, CardModules.tag_of(id))
-			# M82 (v17 batch 2): rows 1..13 for the icons that start on row 1 (Bank, Booster, Gold: the plate has
-			# the row), so none loses its top; the others rows 2..13 as before.
-			var top := 2
-			for i in 16:
-				if ic.filled(i, 1):
-					top = 1
-			for j in (13 if top == 1 else 12):
-				for i in 16:
-					if ic.filled(i, j + top):
-						g.put(x + i, y + j, ic.at(i, j + top))
-			_chev(g, x + 21, y + 5)
-			_sign(g, id, x + 28, y, r)
+			# M117.5: the icon's content (never cropped) and the sign, each centred on the row's middle
+			# (y + 6.5 of a 14 px band); the chevron GAP px after the icon, the sign GAP px after it.
+			var ic := _crop(KitCard.icon(id, CardModules.tag_of(id)))
+			g.blit(ic, x, y + (ROW_H - ic.h) / 2)
+			var cx := x + ic.w + GAP
+			_chev(g, cx, y + 6)
+			var sb := KitBuf.new(48, 16)
+			_sign(sb, id, 0, 1, r)
+			var sg := _crop(sb)
+			g.blit(sg, cx + 3 + GAP, y + (ROW_H - sg.h) / 2)
 
 
 ## The small sign after the arrow (12 px tall).
@@ -329,6 +363,41 @@ static func _sign(g: KitBuf, id: String, x: int, y: int, r: Array) -> void:
 			g.rect(x, y + 4, 5, 1, KitArt.c("bone", 2)).rect(x + 2, y + 6, 5, 1, KitArt.c("bone", 3)).rect(x, y + 8, 5, 1, KitArt.c("bone", 2))
 			g.grid(["X..X..", "XX.XX.", "XXXXXX", "XX.XX.", "X..X.."], {"X": KitArt.c("lime", 4)}, x + 8, y + 4)
 			g.grid([".l.", "lWl", ".l."], {"l": KitArt.c("lime", 3), "W": Color.WHITE}, x + 15, y)
+		# M117.5 (owner: no more cross on these six).
+		"anticipation":
+			# The attack's tell: a red warning sign (a white !), then the shot's dotted path before it flies.
+			var rd := KitArt.ramp("red")
+			g.grid(["....X....", "...XXX...", "...XkX...", "..XXkXX..", "..XXkXX..", ".XXXXXXX.", ".XXXkXXX.", "XXXXXXXXX"],
+					{"X": rd[3], "k": Color.WHITE}, x, y + 2)
+			for i in 3:
+				g.rect(x + 11 + i * 3, y + 6, 2, 1, rd[2])
+			g.rect(x + 20, y + 5, 3, 3, k).put(x + 21, y + 6, rd[4])
+		"champion":
+			# A crowned enemy, then the bits it pays.
+			var gd := KitArt.ramp("gold")
+			g.grid(["X.X.X", "XXXXX"], {"X": gd[4]}, x, y + 2)
+			g.grid(KitMods.BUG, {"X": KitArt.c("red", 3), "k": k}, x, y + 5)
+			KitCard.sym(g, 0, x + 8, y + 2)
+		"crates":
+			# What a broken crate gives: bits or a heart.
+			KitCard.sym(g, 0, x, y + 2)
+			g.line(x + 11, y + 9, x + 13, y + 3, KitArt.c("bone", 3))
+			KitCard.heart_icon(g, x + 15, y + 4)
+		"locked_room":
+			# The data cache the cleared room opens, its lid glinting.
+			var gd := KitArt.ramp("gold")
+			g.rect(x, y + 3, 13, 9, k).rect(x + 1, y + 4, 11, 7, gd[2]).rect(x + 1, y + 4, 11, 2, gd[3]).rect(x + 1, y + 4, 11, 1, gd[4])
+			g.rect(x + 1, y + 6, 11, 1, k).rect(x + 5, y + 6, 3, 3, k).put(x + 6, y + 7, KitArt.c("mint", 4))
+			g.grid([".W.", "WWW", ".W."], {"W": Color.WHITE}, x + 11, y + 1)
+		"swarm":
+			# More, smaller enemies, each with its mint mark.
+			for p: Vector2i in [Vector2i(0, 6), Vector2i(6, 1), Vector2i(12, 6)]:
+				g.grid(KitMods.BUG, {"X": KitArt.c("red", 3), "k": k}, x + p.x, y + p.y)
+				g.put(x + p.x + 2, y + p.y - 1, KitArt.c("mint", 4))
+		"timer":
+			# Under par: PAR, then the bits it pays.
+			KitArt.text(g, "PAR", x, y + 3, KitArt.c("mint", 4))
+			KitCard.sym(g, 0, x + KitArt.text_width("PAR") + 2, y + 2)
 		_:
 			g.rect(x + 3, y + 1, 3, 10, r[3]).rect(x, y + 4, 9, 3, r[3]).rect(x + 4, y + 5, 1, 1, Color.WHITE)
 

@@ -641,7 +641,7 @@ func test_install_sequence_phases_and_the_seat() -> void:
 		assert_eq(s, {"fill": 0.0, "xp": 0.0})
 
 
-func test_rounds_are_bullets_and_the_reload_is_a_ring() -> void:
+func test_rounds_are_bullets_and_the_reload_is_a_bar() -> void:
 	var seen := {}
 	for kind: String in ["pistol", "shotgun", "launcher", "laser"]:
 		var full := KitCard.ammo_row(kind, 4, 4, 0)
@@ -651,23 +651,24 @@ func test_rounds_are_bullets_and_the_reload_is_a_ring() -> void:
 		var key := KitCard.round_buf(kind).img.get_data().hex_encode()
 		assert_false(seen.has(key), "%s has its own round" % kind)
 		seen[key] = true
-	var ring0 := KitCard.reload_ring("pistol", 0.1)
-	var ring1 := KitCard.reload_ring("pistol", 0.9)
-	assert_eq(Vector2i(ring0.w, ring0.h), Vector2i(KitCard.RING, KitCard.RING))
-	assert_ne(ring0.img.get_data(), ring1.img.get_data(), "it fills")
-	assert_ne(KitCard.reload_ring("pistol", 0.5, 0.4, 0.6).img.get_data(), KitCard.reload_ring("pistol", 0.5).img.get_data(), "the window is drawn")
-	assert_ne(KitCard.reload_ring("pistol", 0.5, 0.4, 0.6, true).img.get_data(), KitCard.reload_ring("pistol", 0.5, 0.4, 0.6).img.get_data(), "a jam is red")
+	# M117.6: the reload is a horizontal bar (the ring before).
+	var bar0 := KitCard.reload_bar("pistol", 0.1)
+	var bar1 := KitCard.reload_bar("pistol", 0.9)
+	assert_eq(Vector2i(bar0.w, bar0.h), Vector2i(KitCard.BAR_W, KitCard.BAR_H))
+	assert_ne(bar0.img.get_data(), bar1.img.get_data(), "it fills")
+	assert_ne(KitCard.reload_bar("pistol", 0.5, 0.4, 0.6).img.get_data(), KitCard.reload_bar("pistol", 0.5).img.get_data(), "the window is drawn")
+	assert_ne(KitCard.reload_bar("pistol", 0.5, 0.4, 0.6, true).img.get_data(), KitCard.reload_bar("pistol", 0.5, 0.4, 0.6).img.get_data(), "a jam is red")
 	await _boot()
 	game.loadout().give(&"shotgun")
 	var kit := game.player.get_node(^"Kit") as KitActor
 	var w := game.loadout().current()
 	await wait_process_frames(2)
 	assert_eq(kit.ammo_kind, "pistol")
-	assert_false(kit.reload_ring_shown(), "the bullets show")
+	assert_false(kit.reload_bar_shown(), "the bullets show")
 	w.spend_round()
 	game.reload_now()
 	await wait_process_frames(2)
-	assert_true(kit.reload_ring_shown(), "reloading: the ring takes their place")
+	assert_true(kit.reload_bar_shown(), "reloading: the bar takes their place")
 	assert_eq(kit.ammo_to, 0.0, "no window without Time-reload")
 	game.card.slot_in("time_reload")
 	await wait_process_frames(2)
@@ -675,8 +676,8 @@ func test_rounds_are_bullets_and_the_reload_is_a_ring() -> void:
 	w.reload_ticks = 1
 	game.loadout().press_reload()
 	await wait_process_frames(2)
-	assert_true(kit.ammo_jam, "a miss jams the ring")
+	assert_true(kit.ammo_jam, "a miss jams the bar")
 	game.loadout().select_slot(1)
 	await wait_process_frames(2)
 	assert_eq(kit.ammo_kind, "shotgun")
-	assert_false(kit.reload_ring_shown())
+	assert_false(kit.reload_bar_shown())

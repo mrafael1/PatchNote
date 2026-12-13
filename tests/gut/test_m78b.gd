@@ -139,7 +139,7 @@ func test_parry_blink_reflects_shots_along_the_blink_card_wide() -> void:
 	await _kill_all()
 	var tp := _at("teleport", 0)
 	_at("booster", 1)
-	_at("anticipation", 2)
+	_at("parry", 2)   # M117.6: Teleport + Parry (was Anticipation)
 	assert_true(game.card.has_combo(CardCombos.PARRY_BLINK), "M89: works apart")
 	tp.set(&"charges", 3)
 	var back := game.player.global_position
@@ -168,7 +168,7 @@ func test_parry_blink_hits_a_telling_enemy_on_the_line() -> void:
 	await _boot()
 	await _kill_all()
 	var tp := _at("teleport", 0)
-	_at("anticipation", 1)
+	_at("parry", 1)   # M117.6: Teleport + Parry
 	var foe := await _foe(Vector2(80, 0))
 	var h := Component.find(foe, Health) as Health
 	var hp := h.hp()
@@ -395,17 +395,18 @@ func test_slow_motion_alone_slows_the_player_to_0_7() -> void:
 	assert_eq(mover.time_mult, 1.0)
 
 
-func test_the_overclocked_stop_keeps_the_player_at_full_speed() -> void:
+func test_slow_motion_1_0_slows_deeper_and_the_player_less() -> void:
+	# M117.6 (owner: "V1 & V2 shouldn't stop enemies: 25%/15% for enemies & 80%/90% player").
 	await _boot()
 	await _kill_all()
 	var slow := _at("slow_motion", 0, CardModule.ONE)
 	var foe := await _foe(Vector2(200, 0))
 	slow.set(&"held", true)
 	await wait_physics_frames(3)
-	assert_true(bool(slow.call(&"stops")) and bool(slow.get(&"active")))
-	assert_eq(foe.process_mode, Node.PROCESS_MODE_DISABLED, "time stops for the world")
-	assert_eq(RunState.player_rate(), 1.0, "the player keeps full speed")
-	assert_eq((Component.find(game.player, Mover) as Mover).time_mult, 1.0)
+	assert_true(bool(slow.get(&"active")))
+	assert_eq(foe.process_mode, Node.PROCESS_MODE_INHERIT, "the world is slowed, not stopped")
+	assert_almost_eq(_slow_factor(), Tuning.card_slow_factor_1, 0.0001)
+	assert_almost_eq(RunState.player_rate(), Tuning.card_slow_player_1 / Tuning.card_slow_factor_1, 0.0001)
 	slow.set(&"held", false)
 	await wait_physics_frames(2)
 
@@ -546,7 +547,8 @@ func test_dropping_the_offer_on_a_bay_installs_it_and_drops_the_old_one() -> voi
 	assert_eq(game.sound.count_of(&"inst_fly"), fly + 1, "the install's score")
 	await _settle()
 	assert_eq(game.installs, installs + 1, "it installs")
-	assert_true(game.card.has_combo(CardCombos.PARRY_BLINK) and game.card.has_combo(CardCombos.BULLET_TIME))
+	assert_true(game.card.has_combo(CardCombos.BULLET_TIME))
+	assert_false(game.card.has_combo(CardCombos.PARRY_BLINK), "M117.6: PARRY BLINK is Teleport + Parry now")
 
 
 func test_the_offer_cannot_be_dragged_in_a_fight_or_on_a_card_with_room_and_e_still_opens_the_swap() -> void:

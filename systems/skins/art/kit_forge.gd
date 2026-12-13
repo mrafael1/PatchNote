@@ -7,11 +7,11 @@ extends RefCounted
 
 const IDS: Array[String] = ["evolve", "fusion"]
 ## Two guns (rings) whose lines meet in one bright gem.
-const FUSION := ["", "...XX......XX...", "..XooX....XooX..", "..XooX....XooX..", "...XX......XX...", "....X......X....",
+const FUSION := ["...XX......XX...", "..XooX....XooX..", "..XooX....XooX..", "...XX......XX...", "....X......X....",
 	".....X....X.....", "......X..X......", ".......XX.......", "......XwwX......", ".....XwWWwX.....", ".....XwWWwX.....",
 	"......XwwX......", ".......XX......."]
 ## An arrow rising out of a base, two sparks beside it.
-const EVOLVE := ["", ".......W.......", "......XWX......", ".....XXwXX.....", "....XXXwXXX....", "...XXXXwXXXX...", "......XwX......",
+const EVOLVE := [".......W.......", "......XWX......", ".....XXwXX.....", "....XXXwXXX....", "...XXXXwXXXX...", "......XwX......",
 	"......XwX......", "..o...XwX...o..", ".ooo..XwX..ooo.", "..o...XwX...o..", "......XXX......", ".....XXXXX.....",
 	"....XXXXXXX...."]
 
@@ -282,3 +282,49 @@ static func sweep(id: String, s: Dictionary, u: float) -> Dictionary:
 		o["lamps"] = [u > 0.75, gun_on and u > 0.75, reach.size() > 2 and bool(reach[2]) and u > 0.75]   # M90: the module too
 		o["reach"] = reach.duplicate()
 	return o
+
+
+# --- M117.6: the guns inside a fused gun ----------------------------------------------------------
+
+## M117.6 (owner 2026-12-13: "I wasn't sure all weapons were inside"): each base gun as a tiny
+## side view (KitGuns' letters: W body, w shade, d dark, k ink, a / A accent, b / B second), small
+## enough that four sit on one weapon card's tab. Bottom-aligned by inside_tab.
+const MINI := {
+	"pistol": ["WWWWW", "aWwdd", ".Ak..", ".d..."],
+	"revolver": [".WWWWW", "WaAwdd", ".bk...", ".b...."],
+	"shotgun": ["bWWWWWWW", "bBwaaadd", "b..k...."],
+	"launcher": [".WWWWWaa", "dWwwwwaA", "...W...."],
+	"laser": ["WaAAaWA", "bWWWWW.", ".dk...."],
+	"packet_smg": ["aWWWWA", "aWwwdd", ".Wbb..", ".dbb.."],
+	"overflow_rail": ["..WWWWWWW", "aWwwwwwAA", ".Wk......"],
+	"firewall": [".bbWWWaa", "bBWwwwaA", "..Wk...."],
+	"other": ["WWWWW", "Wdaad", "Wk..."],
+}
+
+
+static func mini_gun(id: String) -> KitBuf:
+	var base := id.trim_suffix(KitGuns.EVO)
+	var rows: Array = MINI.get(base, MINI["other"])
+	var map := KitGuns.map(base if KitGuns.HELD.has(base) else "other")
+	return KitBuf.new(String(rows[0]).length(), rows.size()).grid(rows, map).outlined(KitArt.ink())
+
+
+## M117.6: a fused gun's tab on its weapon card: the guns inside (`ids`, in the order they went
+## in), their tiny drawings side by side on a small legendary-magenta plate with an ink rim.
+static func inside_tab(ids: Array) -> KitBuf:
+	var minis: Array[KitBuf] = []
+	var w := 5   # rim and plate each side; the minis share their ink outlines (one px each)
+	var h := 0
+	for id in ids:
+		var b := mini_gun(String(id))
+		minis.append(b)
+		w += b.w - 1
+		h = maxi(h, b.h)
+	var m := KitArt.ramp("magenta")
+	var g := KitBuf.new(w, h + 3)
+	g.rect(0, 0, w, h + 3, KitArt.ink()).rect(1, 1, w - 2, h + 1, m[2]).rect(1, h + 1, w - 2, 1, m[1])
+	var x := 2
+	for b in minis:
+		g.blit(b, x, 1 + h - b.h)
+		x += b.w - 1
+	return g

@@ -13,6 +13,8 @@ const SPARKS := 0.5
 const HEAD := 19.0           ## art px from the player's middle up to the text's foot (over the rounds row)
 const RISE := 10.0           ## art px it floats up over its life
 const XS: Array[int] = [-6, 5, -3, 7, -7, 3]
+const FLY := 0.3             ## M117.6: seconds the parents take to fly into the result
+const FLY_FROM := 30.0       ## M117.6: art px out from the result's icon they start
 
 var game: CardGame
 var max_rank := false        ## M74f: the gun reached rank 6 (its new mechanic): "MAX" in gold, a longer gold ring
@@ -20,6 +22,11 @@ var gun := ""                ## M74f (owner): the ranked gun's id: its card icon
 var heart := false           ## M77f (owner): a bonus max heart: a heart with an up arrow floats over the text
 var word := ""               ## M77: a word instead of "LVL UP" ("FUSED", "EVOLVED"), in `word_ramp`
 var word_ramp := "magenta"
+## M117.6 (owner: "I wasn't sure all weapons were inside"): a fusion's or merge's guns. `fly`: the
+## guns whose small drawings fly into the result's icon (FLY seconds); `inside`: every gun inside
+## it, a row of small drawings under the word once they landed (what the result holds).
+var fly: Array[String] = []
+var inside: Array[String] = []
 var time_shift := 0          ## msec (tests)
 var plain := false
 var delay := 0.0             ## M77b: seconds it waits, hidden, for the beat before it (CardGame.level_beat)
@@ -71,7 +78,7 @@ func _follow() -> void:
 
 ## Its life (the MAX one holds a little longer).
 func life() -> float:
-	return LIFE * (1.4 if max_rank else 1.0)
+	return LIFE * (1.7 if not inside.is_empty() else (1.4 if max_rank else 1.0))
 
 
 func _process(_delta: float) -> void:
@@ -133,7 +140,55 @@ func _draw() -> void:
 	if gun != "":
 		var id := gun
 		var icon := KitArt.tex_of("lvlgun|" + id, func() -> KitBuf: return KitGuns.big(id).outlined(KitArt.ink()))
-		draw_texture(icon, (at - Vector2(icon.get_width() / 2.0, tex.get_height() + icon.get_height())).round(), Color(1, 1, 1, alpha()))
+		var lift := _inside_h() + 1 if not inside.is_empty() else 0
+		var gat := (at - Vector2(icon.get_width() / 2.0, tex.get_height() + icon.get_height() + lift)).round()
+		# M117.6: while the parents fly in the result fades in; it is whole as they land.
+		var grow := clampf(t / FLY, 0.4, 1.0) if not fly.is_empty() else 1.0
+		draw_texture(icon, gat, Color(1, 1, 1, alpha() * grow))
+		_draw_fly(t, gat + Vector2(icon.get_width(), icon.get_height()) / 2.0)
+	_draw_inside(t, at - Vector2(0, tex.get_height() + 1))
+
+
+## M117.6: each gun in `fly` slides from its side into the result's icon (middle `to`), fading as
+## it lands. Motion, not a flash: it plays under reduce_flashing too.
+func _draw_fly(t: float, to: Vector2) -> void:
+	if t >= FLY or fly.is_empty():
+		return
+	var u := t / FLY
+	var e := 1.0 - (1.0 - u) * (1.0 - u)
+	for i in fly.size():
+		var id := fly[i]
+		var tex := KitArt.tex_of("beatmini|" + id, func() -> KitBuf: return KitGuns.floor_gun(id, KitArt.ink()))
+		var side := -1.0 if fly.size() == 1 else lerpf(-1.0, 1.0, float(i) / (fly.size() - 1))
+		var from := to + Vector2(side * FLY_FROM, 6.0 - absf(side) * 4.0)
+		var p := from.lerp(to, e) - Vector2(tex.get_width(), tex.get_height()) / 2.0
+		draw_texture(tex, p.round(), Color(1, 1, 1, clampf((1.0 - u) / 0.3, 0.0, 1.0)))
+
+
+## M117.6: the row's height (art px): its tallest small drawing.
+func _inside_h() -> int:
+	var h := 0
+	for id in inside:
+		h = maxi(h, KitArt.tex_of("beatmini|" + id, func() -> KitBuf: return KitGuns.floor_gun(id, KitArt.ink())).get_height())
+	return h
+
+
+## M117.6: once they landed, every gun inside sits in a row between the result's icon and the word
+## (the row's bottom centre at `at`), small drawings 3 px apart: what the result holds. Only the
+## gun icon above it waits for the row's room (its place does not jump when the row shows).
+func _draw_inside(t: float, at: Vector2) -> void:
+	if inside.is_empty() or t < FLY * 0.8:
+		return
+	var texs: Array[Texture2D] = []
+	var w := -3
+	for id in inside:
+		var tx := KitArt.tex_of("beatmini|" + id, func() -> KitBuf: return KitGuns.floor_gun(id, KitArt.ink()))
+		texs.append(tx)
+		w += tx.get_width() + 3
+	var x := roundf(at.x - w / 2.0)
+	for tx in texs:
+		draw_texture(tx, Vector2(x, at.y - tx.get_height()), Color(1, 1, 1, alpha()))
+		x += tx.get_width() + 3
 
 
 ## M77f: a small heart with an up arrow beside it (a bonus max heart), outlined in ink.

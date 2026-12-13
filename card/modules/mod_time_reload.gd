@@ -17,6 +17,9 @@ extends CardModule
 ## M77d EVOLVED (Evolve overclocked): every reload is perfect: a reload that starts (the last
 ## round spent, or R) ends at once as a perfect reload (full, its hot rounds), no timing needed;
 ## the holstered gun's too. A small lime sign over the player.
+## M117.6 (owner: "make it easier to see (maybe a line instead of a circle)"): the ring over the
+## player is a horizontal bar now (KitCard.reload_bar; HOT LOOP's too: ring_pos is where its marker
+## runs); a perfect reload pops "PERFECT" over it (CardGame.perfect_reload_fx). Timing unchanged.
 
 var perfect := 0
 var ring_t := 0.0            ## the combo ring's turn, game seconds
