@@ -3389,6 +3389,9 @@ func open_whats_new() -> void:
 	whats_new.build = BUILD
 	whats_new.position = menu_at(Vector2(WhatsNew.size()))
 	whats_new.frame = Rect2(-whats_new.position, Vector2(art))
+	whats_new.calm = SaveGame.reduce_flashing()
+	if is_instance_valid(title) and title.scene != null and not title.zoomed:
+		whats_new.note = Rect2(title.position + title.note_rect().position - whats_new.position, title.note_rect().size)
 	whats_new.z_index = 55
 	whats_new.closed.connect(close_whats_new)
 	_ui.add_child(whats_new)
@@ -3397,6 +3400,8 @@ func open_whats_new() -> void:
 
 func close_whats_new() -> void:
 	if is_instance_valid(whats_new):
+		if whats_new.landed and is_instance_valid(title) and title.scene != null:
+			title.scene.bump_note()   # M118: back in the sticky note
 		whats_new.queue_free()
 	whats_new = null
 	RunState.set_pause(NEWS_PAUSE, false)

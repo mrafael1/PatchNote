@@ -3,7 +3,7 @@ extends SceneTree
 ##
 ##   godot --path . -s tools/card_board_shots.gd -- [out_dir] [--small]
 ##
-## The title with WHAT'S NEW over it, the hub with its PATCH NOTES folder (two NEW combos), the board
+## The title and its sticky note (and hovered), WHAT'S NEW growing out of it, open, flying back, the hub with its PATCH NOTES folder (two NEW combos), the board
 ## with seven found (two NEW), with every combo found, and a later build's two boards (made-up
 ## combos). --small boots on the smallest art frame (534 x 300). The profile is off under -s: the
 ## found combos live in memory only, the save is never opened. A hard timer quits the tool.
@@ -61,10 +61,25 @@ func _run() -> void:
 	root.add_child(_game)
 	current_scene = _game
 	await _wait(40)
+	await _shot("00a_title_note")
+	var title: Node = _game.title
+	var note: Rect2 = title.call(&"note_rect")
+	title.scene.call(&"set_mouse", note.get_center())
+	await _wait(2)
+	await _shot("00b_title_note_hover")
+	title.scene.call(&"set_mouse", Vector2.ZERO)
 	_game.call(&"open_whats_new")
 	await _wait(6)
-	await _shot("00_whats_new")
-	_game.call(&"close_whats_new")
+	await _shot("00c_whats_new_opening")
+	await _wait(30)
+	await _shot("00d_whats_new")
+	_game.whats_new.call(&"close")
+	await _wait(14)
+	await _shot("00e_whats_new_flying_back")
+	await _wait(30)
+	await _shot("00f_note_after")
+	if is_instance_valid(_game.whats_new):
+		_game.call(&"close_whats_new")
 	_game.title.zoomed = true
 	_game.call(&"_on_title", "play")
 	await _wait(40)

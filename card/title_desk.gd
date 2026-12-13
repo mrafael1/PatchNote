@@ -9,6 +9,8 @@ extends Node2D
 ##   push only takes the menu away; SHUT DOWN's pull out hands the hub's desktop back to it.
 ## - A click on the mug rattles it and puffs steam; on the WANTED poster it swings from its pin; on
 ##   the beetle or the one-eyed bug they hop. Every key pressed pushes a key on the desk keyboard.
+## - M118: the sticky note on the monitor's side is WHAT'S NEW's: it lights under the pointer, a
+##   click on it opens the card (CardTitle), and it wiggles when the card flies back into it.
 ## - The screen lights the desk in three hard bands (added, a slow stepped pulse).
 ## - PLAY (`mode` "play"): the veil and the menu fade in hard steps, the picture brightens and the
 ##   camera goes into the screen (this node's transform, eased over `play_time`).
@@ -52,6 +54,9 @@ var pm := Vector2.ZERO                   ## its eased copy (the parallax)
 var poster_a := 0.0                      ## the poster's swing, radians
 var poster_va := 0.0
 var mug_shake := 0.0
+var note_hover := false                  ## M118: the pointer is on the sticky note
+var note_bump := 0.0                     ## M118: the note's wiggle left, seconds
+const NOTE_BUMP := 0.4
 var hop := {"beetle": 0.0, "spy": 0.0}
 var fidget := {"beetle": 0.0, "spy": 0.0}
 var steam: Array[Dictionary] = []
@@ -117,6 +122,7 @@ func step(dt: float) -> void:
 	poster_va += (-poster_a * 40.0 - poster_va * 2.2) * dt
 	poster_a += poster_va * dt
 	mug_shake = maxf(0.0, mug_shake - dt)
+	note_bump = maxf(0.0, note_bump - dt)
 	for b: String in BUGS:
 		hop[b] = maxf(0.0, float(hop[b]) - dt)
 		if float(fidget[b]) > 0.0:
@@ -195,6 +201,11 @@ static func step4(a: float) -> float:
 # --- input -------------------------------------------------------------------------------------
 
 func set_mouse(at: Vector2) -> void:
+	var on := note_rect().grow(2.0).has_point(at)
+	if on != note_hover:
+		note_hover = on
+		if _back != null:
+			_back.queue_redraw()
 	mouse = (at / Vector2(frame) * 2.0 - Vector2.ONE).clamp(-Vector2.ONE, Vector2.ONE)
 
 
@@ -266,6 +277,22 @@ func _draw_back() -> void:
 			var dx := roundf(sw * maxf(0.0, y - 2.0))
 			_back.draw_texture_rect_region(pt, Rect2(pp + Vector2(dx, y), Vector2(KitDesk.POSTER_SIZE.x, 1)), Rect2(0, y, KitDesk.POSTER_SIZE.x, 1))
 	_back.draw_texture(_tex("mid|%d|%d" % [fr.x, fr.y], func() -> KitBuf: return KitDesk.mid(fr)), Vector2.ZERO)
+	var lit := note_hover and mode == "menu"
+	_back.draw_texture(_tex("note|%s" % lit, func() -> KitBuf: return KitDesk.note(lit)), note_rect().position)
+
+
+## M118: the sticky note's box in the frame: on the monitor's case (still, as the monitor is), over
+## the case's border; it hops while it wiggles.
+func note_rect() -> Rect2:
+	var up := 0.0
+	if note_bump > 0.0 and not calm:
+		up = roundf(sin((1.0 - note_bump / NOTE_BUMP) * PI * 3.0) * 2.0 * note_bump / NOTE_BUMP)
+	return Rect2(Vector2(KitDesk.offset(frame)) + Vector2(KitDesk.NOTE) - Vector2(0, up), Vector2(KitDesk.NOTE_SIZE))
+
+
+## M118: WHAT'S NEW landed back in the note.
+func bump_note() -> void:
+	note_bump = NOTE_BUMP
 
 
 func _draw() -> void:

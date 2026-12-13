@@ -3,8 +3,8 @@ extends GutTest
 ## `card_discovered.combos`); the board shows found ones seated and named, NEW until the board has
 ## been seen (`combos_seen`); one board holds 20 pairs and 3 bigger combos, more make more boards,
 ## flipped by Q / E, the arrows past the edge, or a side arrow. The hub's PATCH NOTES folder opens
-## it; WHAT'S NEW shows once over the title for a returning player (`last_build`), and a click on
-## the build number opens it again. Every test fails without M118 (no PatchBoard, KitBoard,
+## it; WHAT'S NEW shows once over the title for a returning player (`last_build`), a click on the
+## sticky note by the screen opens it again, and closing it flies the card back into the note. Every test fails without M118 (no PatchBoard, KitBoard,
 ## WhatsNew, CardHub.PATCH_NOTES, CardProfile.returning / mark_combos_seen).
 ## Disk tests use a scratch save path; the logs are redirected.
 
@@ -95,6 +95,12 @@ func _big_table(n: int) -> Array:
 	out.append(["FUTURE BIG A", [String(ids[1]), String(ids[2]), String(ids[5])]])
 	out.append(["FUTURE BIG B", [String(ids[4]), String(ids[6]), String(ids[8])]])
 	return out
+
+
+## Steps `n` (a WhatsNew) through `secs` of its flight.
+func _tick(n: Node, secs: float) -> void:
+	for i in roundi(secs * 60.0):
+		n.call(&"_process", 1.0 / 60.0)
 
 
 func _board(table: Array = CardCombos.TABLE, found: Array = [], fresh: Array = []) -> PatchBoard:
@@ -293,7 +299,7 @@ func test_the_board_over_the_hub_spends_the_new_flags() -> void:
 	assert_eq(game.hub.combos, Vector3i(1, CardGame.combo_counts().y, 0))
 
 
-func test_a_click_on_the_build_number_opens_whats_new() -> void:
+func test_the_sticky_note_opens_whats_new_and_the_card_flies_back_into_it() -> void:
 	await get_tree().process_frame
 	CardGame.force_title = true
 	game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
@@ -301,11 +307,23 @@ func test_a_click_on_the_build_number_opens_whats_new() -> void:
 	await wait_physics_frames(3)
 	assert_null(game.whats_new, "an inert save is never returning")
 	var t := game.title
-	var w := KitArt.text_width(t.version)
-	var at := Vector2(KitDesk.screen_at(t.frame)) + Vector2((KitDesk.SW - w) / 2 + w / 2, 44)
-	assert_true(t.version_under(at))
+	var at := t.note_rect().get_center()
+	assert_true(t.note_under(at))
+	assert_false(t.note_under(Vector2(KitDesk.screen_at(t.frame)) + Vector2(KitDesk.SW / 2, 44)), "the build number does not")
 	t.handle(_click(), at)
-	assert_true(is_instance_valid(game.whats_new))
+	var wn := game.whats_new
+	assert_true(is_instance_valid(wn))
+	assert_ne(wn.note, Rect2(), "it lives in the note")
+	assert_lt(wn.openness(), 1.0, "it grows out of the note")
+	_tick(wn, 0.4)   # the title pauses the tree: the card is stepped by hand
+	assert_eq(wn.openness(), 1.0, "open")
 	game._unhandled_input(_key(KEY_ENTER))
-	assert_null(game.whats_new, "Enter closes it")
+	assert_true(is_instance_valid(game.whats_new), "Enter: it flies back first")
+	assert_true(wn.handle(_click(), Vector2.ZERO), "input waits while it flies")
+	_tick(wn, 0.3)
+	assert_between(wn.openness(), 0.01, 0.99, "on its way, shrinking")
+	_tick(wn, 0.3)
+	assert_true(wn.landed, "landed")
+	assert_null(game.whats_new, "gone")
+	assert_gt(t.scene.note_bump, 0.0, "the note wiggles")
 	assert_true(is_instance_valid(game.title), "the title waits under it")
