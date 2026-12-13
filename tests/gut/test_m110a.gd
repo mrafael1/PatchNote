@@ -327,9 +327,9 @@ func test_enemy_shots_are_faster_from_stage_4_and_untouched_before() -> void:
 func test_stage_4_numbers() -> void:
 	assert_eq(Tuning.card_s4_enemies, 1.9)
 	assert_eq(Tuning.card_s4_enemies_max, 12)
-	assert_eq(Tuning.card_stage_hp[4], 1.8)
+	assert_eq(Tuning.card_stage_hp[4], 1.6)   # M120: the flatter ramp (1.8 before)
 	assert_eq(Tuning.card_s4_share, [50, 25, 15] as Array[int])
-	assert_eq(Tuning.card_stage_hp.slice(0, 4), [1.0, 1.2, 1.4, 1.6] as Array[float], "the earlier stages' ramp is as it was")
+	assert_eq(Tuning.card_stage_hp.slice(0, 4), [1.0, 1.15, 1.3, 1.45] as Array[float], "the earlier stages' ramp (M120: the flatter one)")
 	await _boot(7, 4)
 	await _clear()
 	var b3 := CardFoes.spawn("beetle", _mid() + Vector2(0, 100), 3)
@@ -339,10 +339,10 @@ func test_stage_4_numbers() -> void:
 	var k3 := CardFoes.spawn("jammer", _mid() + Vector2(-200, 150), 3)
 	await wait_physics_frames(2)
 	var hp := func(e: Node) -> float: return (Component.find(e, Health) as Health).max_hp()
-	assert_almost_eq(hp.call(b4), Tuning.chaser_hp * Tuning.card_s4_hp * Tuning.card_hp_all * 1.8, 0.001)
+	assert_almost_eq(hp.call(b4), Tuning.chaser_hp * Tuning.card_s4_hp * Tuning.card_hp_all * Tuning.card_stage_hp[4] * Tuning.card_beetle_hp, 0.001)
 	assert_gt(hp.call(b4), hp.call(b3), "tougher than in THE KERNEL")
-	assert_almost_eq(hp.call(o4), Tuning.raster_overheat_hp * Tuning.card_hp_all * 1.8, 0.001)
-	assert_almost_eq(float(hp.call(k4)) / float(hp.call(k3)), Tuning.card_s4_hp_kernel * 1.8 / 1.6, 0.001, "a KERNEL kind: its own ramp")
+	assert_almost_eq(hp.call(o4), Tuning.raster_overheat_hp * Tuning.card_hp_all * Tuning.card_stage_hp[4], 0.001)
+	assert_almost_eq(float(hp.call(k4)) / float(hp.call(k3)), Tuning.card_s4_hp_kernel * Tuning.card_stage_hp[4] / Tuning.card_stage_hp[3], 0.001, "a KERNEL kind: its own ramp")
 	assert_eq(KernelFoe.ktell(1.0), maxf(Tuning.kernel_tell_min, Tuning.kernel_tell * RunState.rules.enemy_pause_mult), "the tell time is the KERNEL's")
 
 
@@ -518,7 +518,7 @@ func test_dead_pixels_come_in_clusters_never_move_and_fire_plus_then_x() -> void
 	# Two beats: one pixel fires a +, the next an x. Never aimed: the same from anywhere.
 	var shapes: Array[String] = []
 	var dirs := []
-	var beat := int(Tuning.raster_deadpx_beat * 60.0)
+	var beat := int(Tuning.raster_deadpx_beat * CardFoes.ranged_cd() * 60.0)   # M120: x card_ranged_cd_mult
 	for b in 2:
 		for s in _shots():
 			s.queue_free()

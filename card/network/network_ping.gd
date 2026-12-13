@@ -138,7 +138,7 @@ func _attack_step(delta: float, to_player: Vector2, distance: float) -> bool:
 				fly = Fly.REST
 				returns += 1
 				path.clear()
-				_left = Tuning.network_ping_rest * RunState.rules.enemy_cooldown_mult
+				_left = Tuning.network_ping_rest * RunState.rules.enemy_cooldown_mult * CardFoes.ranged_cd()   # M120
 	return true
 
 

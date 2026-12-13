@@ -55,7 +55,7 @@ var chaser_contact_damage := 1.0
 var chaser_hop_cooldown := 0.5
 var chaser_knockback_scale := 1.0
 var tank_speed := 125.0   # M102: 105
-var tank_hp := 12.0
+var tank_hp := 9.0   # M120 (owner balance pass: the Troy Horse, CardFoes' trojan, -25%): 12.0
 var tank_contact_damage := 1.0
 var tank_hop_cooldown := 2.0
 var tank_knockback_scale := 0.2
@@ -102,6 +102,12 @@ var card_hold_strafe := 0.4         # M107: a ranged enemy holding its ground st
 var card_run_time := 0.45           # M107: the spy and the pointer run from a player inside shooter_near this long...
 var card_run_mult := 2.0            # ...at this times their speed...
 var card_run_cd := 1.5              # ...then not again for this long (you can catch them)
+# M120 (owner balance pass, 2026-12-13): ranged enemies read fairer.
+var card_ranged_run_stage := 2      # the spy and the pointer only run (card_run_*) from this stage_no on (0 KEY STAGE, 1 THE BOARD: shown STAGE 1-2 never)
+var card_ranged_cd_mult := 1.25     # every ranged common's attack cooldown times this, all stages (spy, pointer, tear, dead pixel, lagspike, ping, merge); tells unchanged
+# M120 (owner 2026-12-13: "epic from stage 1 & 2 should stay in the center of their room").
+var card_epic_anchor_stage := 1     # the virus elite of stage_no 0-this (shown STAGE 1-2) spawns at its room's centre and stays there...
+var card_epic_leash := 0.75 * TILE  # ...walking back once pushed further than this from it (knockback, the hook); it still turns, tells and throws its rings
 var shooter_near := 5.0 * TILE    # closer than this: back off
 var shooter_far := 8.0 * TILE     # M107: no longer read (a shooter holds while it sees the player in range)
 var shooter_range := 13.0 * TILE
@@ -317,7 +323,8 @@ var card_room_enemies_per_depth := 1 # ...plus this many per room further from i
 var card_room_enemies_max := 7
 # M103 (owner 2026-12-09: enemies die too fast; shown STAGE 2 and later still easy). Inside numbers.
 var card_hp_all := 1.3               # every common enemy's HP times this (elites and bosses keep their own)
-var card_stage_hp: Array[float] = [1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2]   # ...then times this by stage (KEY STAGE, BOARD, HEAP, KERNEL; M110a: RASTER; M111a: NETWORK; M112a: SOURCE)
+var card_stage_hp: Array[float] = [1.0, 1.15, 1.3, 1.45, 1.6, 1.75, 1.9]   # M120 (owner balance pass: the growth cut 25%, 0.2 to 0.15 a stage; was 1.0-2.2) ...then times this by stage (KEY STAGE, BOARD, HEAP, KERNEL; M110a: RASTER; M111a: NETWORK; M112a: SOURCE)
+var card_beetle_hp := 0.7           # M120 (owner balance pass: the Ladybug, CardFoes' beetle, base HP -30%, every stage)
 var card_s1_enemies := 1.15          # THE BOARD's fight rooms: enemies times this (its cap one more)
 var card_aggro_delay := 0.4          # M105: a room's enemies go about their business this long after the player comes in (or until hurt)
 var card_idle_rate := 1.6            # ...their sway's pace (radians a second)...
@@ -543,7 +550,7 @@ var kernel_gwell_every := 5.0         # ...every this many seconds...
 var kernel_gwell_tell := 0.8          # ...4 short bars point inward (x kernel_tell)...
 var kernel_gwell_pull_s := 2.5        # ...then it pulls the player and every bullet this long...
 var kernel_gwell_pull := 150.0        # ...the player's drift toward it (world px a second)...
-var kernel_gwell_bend := 520.0        # ...a bullet's turn toward it (world px a second, a second)...
+var kernel_gwell_bend := 0.0          # ...a bullet's turn toward it (world px a second, a second; M120 owner: gravity moves the player only, 0 = off; was 520)...
 var kernel_gwell_reach := 7.0 * TILE  # ...within this reach
 var kernel_mimic_hp := 7.0           # the hacked MIMIC: it copies a slotted module's tag
 var kernel_mimic_speed := 250.0
@@ -564,8 +571,8 @@ var kernel_grav_bar := 1.5           # ...the bar fills this long...
 var kernel_grav_pull_s := 4.0        # ...then gravity points at that wall this long (a calm the rest of the 8 s)
 var kernel_grav_flips := 3           # ...at most this many flips a room
 var kernel_grav_player := 0.4        # the player's drift, times the player's speed (against it: 1 - this = 60%)
-var kernel_grav_walker := 300.0      # walkers' drift (world px a second)
-var kernel_grav_bullet := 700.0      # enemy bullets curve toward the wall (world px a second, a second)
+var kernel_grav_walker := 0.0        # walkers' drift (world px a second; M120 owner: gravity moves the player only, 0 = off; was 300)
+var kernel_grav_bullet := 0.0        # enemy bullets curve toward the wall (world px a second, a second; M120: 0 = off; was 700)
 var kernel_grav_bits := 260.0        # bits slide (world px a second)
 var kernel_grav_grace := 1.5         # the engine's grace on each flip
 # M81b (v15 stages_design.md 4.4): the KEYLOGGER, stage 3's elite.

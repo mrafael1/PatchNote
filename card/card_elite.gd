@@ -21,11 +21,27 @@ var rings := 0                     ## rings thrown (tests)
 var _burst_left := 0.0
 var _next := 0.0
 var _echo_left := -1.0             ## M102.1: >= 0: a second ring is due
+## M120 (owner 2026-12-13: "epic from stage 1 & 2 should stay in the center of their room"): where
+## it holds (a spawn param: CardFoes gives its room's centre in shown STAGE 1-2); INF: it walks.
+var anchor_at := Vector2.INF
 
 
 func _ready() -> void:
 	super()
 	_next = Tuning.card_elite_burst_every * 0.6 * RunState.rules.enemy_cooldown_mult   # M84: 1.0 on Easy
+
+
+## M120: anchored, it never walks at the player: it stands, tells and throws its rings where it
+## spawned, and walks back once something pushed it further than Tuning.card_epic_leash (knockback,
+## the hook). It never wanders either (no stuck detector: no gameplay_rng draw).
+func _physics_process(delta: float) -> void:
+	super(delta)
+	if anchor_at == Vector2.INF or specimen:
+		return
+	_wander_left = 0.0
+	_stuck_time = 0.0
+	var off := anchor_at - global_position
+	mover.wish = off.normalized() if off.length() > Tuning.card_epic_leash else Vector2.ZERO
 
 
 func _attack_step(delta: float, _to_player: Vector2, _distance: float) -> bool:

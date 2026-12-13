@@ -295,7 +295,7 @@ func test_normal_enemies_strike_sooner_and_move_faster() -> void:
 	var spy := CardFoes.spawn("spy", game.player.global_position + Vector2(300, 0))
 	var worm := CardFoes.spawn("worm", game.player.global_position + Vector2(-300, 0))
 	await wait_physics_frames(3)
-	var base := maxf(0.0, Tuning.shooter_fire_interval - Tuning.shooter_windup)
+	var base := maxf(0.0, Tuning.shooter_fire_interval - Tuning.shooter_windup) * CardFoes.ranged_cd()   # M120: ranged cooldowns x1.25
 	assert_almost_eq(float((spy.get(&"shooter") as Shooter).cooldown), base * 0.8, 0.0001, "the spy's cooldown -20%")
 	assert_almost_eq(float((worm.get(&"mover") as Mover).speed), Tuning.lancer_speed * 1.1, 0.01, "the worm walks 10% faster")
 	game.free()

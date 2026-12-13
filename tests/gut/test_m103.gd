@@ -73,12 +73,12 @@ func test_jammer_boots_then_reaches_from_across_the_room() -> void:
 
 func test_common_enemies_tougher_by_stage() -> void:
 	assert_almost_eq(CardFoes.common_hp(0), 1.3, 0.0001, "every common x1.3")
-	assert_almost_eq(CardFoes.common_hp(3), 1.3 * 1.6, 0.0001, "the KERNEL's ramp")
+	assert_almost_eq(CardFoes.common_hp(3), 1.3 * 1.45, 0.0001, "the KERNEL's ramp (M120: 1.6 to 1.45)")
 	await _boot(7, 3)
 	await _clear()
 	var mid := StageRoom.floor_rect().get_center()
 	var beetle := CardFoes.spawn("beetle", mid, 2)
-	assert_almost_eq(float(beetle.get(&"hp_mult")), Tuning.card_s2_hp * CardFoes.common_hp(2), 0.0001,
+	assert_almost_eq(float(beetle.get(&"hp_mult")), Tuning.card_s2_hp * CardFoes.common_hp(2) * Tuning.card_beetle_hp, 0.0001,   # M120: the Ladybug's cut
 		"a stage-1 kind in the HEAP: its kind's HP times the stage ramp")
 	var pointer := CardFoes.spawn("pointer", mid + Vector2(80, 0), 2)
 	assert_almost_eq(float(pointer.get(&"hp_mult")), CardFoes.common_hp(2), 0.0001, "a HEAP kind takes the ramp too")

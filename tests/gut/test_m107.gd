@@ -62,7 +62,7 @@ func _pair(id: String, gap: float) -> Node2D:
 	var at := f.position + Vector2(2.0, 1.5) * Tuning.TILE
 	game.player.global_position = at
 	var foe: Node2D = (HeapFoes.spawn(id, at + Vector2(gap * Tuning.TILE, 0)) if id == "pointer"
-			else CardFoes.spawn(id, at + Vector2(gap * Tuning.TILE, 0), 1)) as Node2D
+			else CardFoes.spawn(id, at + Vector2(gap * Tuning.TILE, 0), 2)) as Node2D   # M120: a spy runs from stage_no 2 on
 	await wait_physics_frames(2)
 	assert_false(EnemyCommon.ray_hits_world(foe, foe.global_position, at), "open floor between them")
 	return foe

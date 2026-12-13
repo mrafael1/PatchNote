@@ -67,7 +67,7 @@ func _attack_step(delta: float, to_player: Vector2, distance: float) -> bool:
 	mover.wish = (steer + EnemyCommon.separation(self)).limit_length(1.0)
 	_next -= delta
 	if _next <= 0.0:
-		_next = Tuning.heap_pointer_every * RunState.rules.enemy_cooldown_mult   # M102.1: Normal (1.0 on Easy)
+		_next = Tuning.heap_pointer_every * RunState.rules.enemy_cooldown_mult * CardFoes.ranged_cd()   # M102.1: Normal (1.0 on Easy); M120: x card_ranged_cd_mult
 		marks.append({"at": old_spot(), "left": tell_s(Tuning.heap_pointer_tell), "land": -1.0})
 	var telling := false
 	for m in marks.duplicate():
