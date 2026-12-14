@@ -223,10 +223,10 @@ second draft; tags and teeth colours are not chosen.
 | UNDO (BUILT M133, PLAN 2.64; TIME) | Take it back: a key rewinds you (not the world) | 2 s back, position only, an 8 s cooldown | 3 s back, the magazine too | also the hearts lost in those 3 s, once a room |
 | CURSOR (BUILT M134, PLAN 2.65; CONTROL) | The mouse pointer is a body in the room | it pokes what it touches (1 damage, each enemy once a second) | a poke stuns 0.3 s; click-drag moves pickups and crates | click-drag a common enemy and drop it (never an elite or a boss) |
 | PORT FORWARDING (BUILT M135, PLAN 2.67; CONTROL) | Redirect: two linked ports, a shot that enters one leaves the other | your shots; the ports last 6 s | the ports stay until replaced; a forwarded shot hits x1.25 | enemy shots are forwarded too |
-| CLOCK | Act on the beat: the CPU clock ticks, the room's light pulses with it | an on-beat shot hits x1.25 | x1.5, and an on-beat dash has no cooldown | three perfect beats in a row fire a burst |
+| CLOCK (BUILT M136, PLAN 2.69; TIME) | Act on the beat: the CPU clock ticks, the room's light pulses with it | an on-beat shot hits x1.25 | x1.5, and an on-beat dash has no cooldown | three perfect beats in a row fire a burst |
 
 Kept out of the states on purpose (for an evolution or a combo): UNDO's echo that replays and
-shoots (BUILT M133 as UNDO's evolution), CURSOR's box-select (BUILT M134 as CURSOR's evolution), PORT FORWARDING carrying the player (BUILT M135 as PORT FORWARDING's evolution).
+shoots (BUILT M133 as UNDO's evolution), CURSOR's box-select (BUILT M134 as CURSOR's evolution), PORT FORWARDING carrying the player (BUILT M135 as PORT FORWARDING's evolution). CLOCK had no evolution drafted: BUILT M136 with the burst as a ring of 12 round the player.
 
 ### Combos
 

@@ -15,8 +15,12 @@ extends RefCounted
 ## the two ports on its screen with a shot going through, its key, PROTOTYPE the 6 s timer (1.0 up an
 ## infinity: the ports stay), 1.0 the x1.25 lamp, OVERCLOCKED the enemy-shot lamp, evolved a running
 ## figure between the ports; its install sweep and the ports PortFx draws in the room).
+## M136: the Clock module too (its icon: a violet metronome, its gold needle swung; its widget: the
+## metronome on its screen swinging with the beat (gold beat zones at both ends, the needle gold on the
+## beat) and its x1.25 / x1.5, the BEAT LED, 1.0 the DASH lamp, OVERCLOCKED the three-pip STREAK lamp,
+## evolved a lime ring round the pivot; its install sweep). ClockFx draws the room's part.
 
-const IDS: Array[String] = ["overheat", "undo", "cursor", "port_forwarding"]
+const IDS: Array[String] = ["overheat", "undo", "cursor", "port_forwarding", "clock"]
 ## M135: the ports' ramps, A then B.
 const PORT_RAMPS: Array[String] = ["orange", "cyan"]
 ## A heat step's colour ramp and step (0..1 heat in): cold grey, then gold, orange, red.
@@ -69,6 +73,8 @@ static func icon(id: String, _r: Array) -> KitBuf:
 		return cursor_icon()
 	if id == "port_forwarding":
 		return port_icon()
+	if id == "clock":
+		return clock_icon()
 	var b := KitBuf.new(16, 16)
 	thermo(b, 2, 1, 14, 0.8)
 	var o := KitArt.ramp("orange")
@@ -86,6 +92,9 @@ static func widget(g: KitBuf, id: String, s: Dictionary, t: float) -> void:
 		return
 	if id == "port_forwarding":
 		_port(g, s, t)
+		return
+	if id == "clock":
+		_clock(g, s, t)
 		return
 	_overheat(g, s, t)
 
@@ -107,6 +116,13 @@ static func sweep(id: String, s: Dictionary, u: float) -> Dictionary:
 		out["b"] = u >= 0.45
 		out["fwd"] = u >= 0.7
 		out["life"] = 1.0
+		return out
+	if id == "clock":
+		# The needle swings two beats, the streak fills, then the burst.
+		out["swing"] = cos(u * PI * 4.0)
+		out["on"] = absf(float(out["swing"])) > 0.87
+		out["streak"] = mini(3, int(u * 4.0))
+		out["burst"] = u >= 0.85
 		return out
 	if id == "undo":
 		out["ready"] = clampf(u / 0.8, 0.0, 1.0)
@@ -660,3 +676,135 @@ static func port_tex(slot: int, f: int) -> KitBuf:
 			b.put(8 + roundi(cos(ang) * 3.0), 8 + roundi(sin(ang) * 3.0), r[2 + (i % 2)])
 	b.put(8, 8, r[4])
 	return b
+
+
+# --- M136: Clock -----------------------------------------------------------------------------
+
+## The metronome (12 x 12, not inked): a violet pyramid, a bone slot down its face, a violet base and
+## its gold needle swung right with the weight on it.
+static func metronome() -> KitBuf:
+	var a := KitBuf.new(12, 12)
+	var v := KitArt.ramp("violet")
+	for y in 10:
+		var hw := 1 + roundi(float(y) * 4.0 / 9.0)   # 1 at the top, 5 at the foot
+		a.rect(6 - hw, y, hw * 2, 1, v[3]).put(6 - hw, y, v[4])   # its lit left edge
+		var fw := roundi(float(y) * 4.0 / 9.0) - 1
+		if y >= 2 and fw >= 1:
+			a.rect(6 - fw, y, fw * 2, 1, KitArt.c("bone", 2))
+	a.rect(0, 10, 12, 2, v[2]).rect(0, 10, 12, 1, v[3])
+	a.line(6, 9, 10, 1, KitArt.c("gold", 4))
+	a.rect(8, 4, 2, 2, KitArt.c("gold", 2))
+	return a
+
+
+## The module's 16 x 16 icon: the metronome, inked (14 x 14 at cols 1..14, rows 1..14: the plate's row
+## holds 14).
+static func clock_icon() -> KitBuf:
+	return KitBuf.new(16, 16).blit(metronome().outlined(KitArt.ink()), 1, 1)
+
+
+## The small sign on the install plate (12 px tall): the metronome, then three beats, the third the
+## burst's gold.
+static func clock_sign(g: KitBuf, x: int, y: int) -> void:
+	g.blit(metronome(), x, y)
+	for i in 3:
+		var c: Color = KitArt.c("gold", 4) if i == 2 else KitArt.c("violet", 4)
+		g.rect(x + 15 + i * 5, y + 4, 4, 4, KitArt.ink()).rect(x + 16 + i * 5, y + 5, 2, 2, c)
+
+
+## A "x1.25" readout at (x, y) (3 x 5 digits, a 3 x 3 "x", a 1 px point). Returns its width.
+static func mult_txt(g: KitBuf, m: float, x: int, y: int, col: Color) -> int:
+	g.grid(["X.X", ".X.", "X.X"], {"X": col}, x, y + 2)
+	var at := x + 4
+	var txt := ("%.2f" % m).rstrip("0").rstrip(".")
+	for ch in txt:
+		if ch == ".":
+			g.put(at, y + 4, col)
+			at += 2
+		else:
+			KitCard.digits3(g, ch, at, y, col)
+			at += 4
+	return at - x - 1
+
+
+## Clock. s: level, swing (-1..1: the needle, a beat at either end), zone (|swing| from which the beat's
+## window is open), on (on the beat now), mult, streak
+## (OVERCLOCKED: on-beat shots in a row), need (the streak's length), evo (evolved), hit (an on-beat shot
+## just left), miss (an off-beat one did), dash (1.0: a free dash just went), burst (a burst just fired).
+## Every state: the metronome on its screen (its scale, gold beat zones at both ends, the needle gold
+## while on the beat, red a moment on an off-beat shot) and its x1.25 (1.0 up x1.5), the BEAT LED top
+## right (lit on the beat). 1.0 adds the DASH lamp (a double chevron: lit on the beat, white on a free
+## dash); OVERCLOCKED the STREAK lamp (three pips, lit as the streak grows, white on a burst). Evolved:
+## a lime ring round the pivot (the ring burst; bright on a burst).
+static func _clock(g: KitBuf, s: Dictionary, _t: float) -> void:
+	var v := KitArt.ramp("violet")
+	var gd := KitArt.ramp("gold")
+	var k := KitArt.ink()
+	var lv := clampi(int(s.get("level", 1)), 0, 2)
+	var still := bool(s.get("still", false))
+	var swing := clampf(float(s.get("swing", 1.0)), -1.0, 1.0)
+	var on := bool(s.get("on", true))
+	var miss := bool(s.get("miss", false))
+	var burst := bool(s.get("burst", false))
+	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, v[0], v[2], KitArt.plate_lo(v), v[1])
+	KitCard._lcd(g, 3, 3, 43, 38, true)
+	# The metronome: its scale (an arc round the pivot), the beat zones at both ends.
+	var cx := 24
+	var cy := 37
+	var amp := deg_to_rad(40.0)
+	var zone := clampf(float(s.get("zone", 0.87)), 0.0, 1.0)   # where the beat's window starts on the swing
+	for i in 23:
+		var f := -1.0 + float(i) / 11.0
+		var a := -PI / 2.0 + amp * f
+		var p := Vector2(cx, cy) + Vector2(cos(a), sin(a)) * 25.0
+		if absf(f) >= zone:
+			# The beat zone: a gold block at each end of the swing (bright while it is open).
+			g.rect(roundi(p.x) - 1, roundi(p.y) - 1, 3, 3, gd[4] if on else gd[2])
+		else:
+			g.put(roundi(p.x), roundi(p.y), KitArt.c("grey", 3) if i % 2 == 0 else KitArt.c("grey", 1))
+	# Evolved: the lime ring round the pivot.
+	if bool(s.get("evo", false)):
+		var lm := KitArt.ramp("lime")
+		for i in 10:
+			var a2 := TAU * float(i) / 10.0
+			g.put(cx + roundi(cos(a2) * 6.0), cy - 3 + roundi(sin(a2) * 6.0), lm[4] if burst else lm[2])
+	# The needle (gold on the beat, red on a miss, white tipped on a hit).
+	var na := -PI / 2.0 + amp * swing
+	var tip := Vector2(cx, cy) + Vector2(cos(na), sin(na)) * 21.0
+	var nc: Color = KitArt.c("red", 3) if miss else (gd[4] if on else KitArt.c("bone", 3))
+	g.line(cx, cy, roundf(tip.x), roundf(tip.y), nc).line(cx + 1, cy, roundf(tip.x) + 1, roundf(tip.y), nc)   # 2 px wide
+	var wt := Vector2(cx, cy) + Vector2(cos(na), sin(na)) * 13.0
+	g.rect(roundi(wt.x) - 2, roundi(wt.y) - 1, 5, 4, k).rect(roundi(wt.x) - 1, roundi(wt.y), 3, 2, gd[4] if on else gd[2])
+	if bool(s.get("hit", false)) and not still:
+		g.rect(roundi(tip.x) - 1, roundi(tip.y) - 1, 3, 3, Color.WHITE)
+	g.disc_i(cx, cy, 2, v[3]).put(cx, cy, v[4])
+	# The multiplier, top left of the screen.
+	mult_txt(g, float(s.get("mult", 1.5 if lv >= 1 else 1.25)), 6, 6, gd[4] if on else gd[3])   # (the module sends its own)
+	# The BEAT LED, top right.
+	g.rect(48, 4, 13, 11, k).rect(49, 5, 11, 9, KitArt.c("ink", 1))
+	var led: Color = (Color.WHITE if bool(s.get("hit", false)) and not still else v[4]) if on else v[1]
+	g.disc_i(54, 9, 3, k).disc_i(54, 9, 2, led)
+	if on:
+		g.put(53, 8, Color.WHITE if not still else v[4])
+	# 1.0: the DASH lamp: a double chevron (lit on the beat: a dash now is free; white on a free dash).
+	g.rect(48, 18, 13, 10, k).rect(49, 19, 11, 8, KitArt.c("ink", 1))
+	if lv >= 1:
+		var dc: Color = (Color.WHITE if bool(s.get("dash", false)) and not still else v[4]) if on or bool(s.get("dash", false)) else v[1]
+		for j in 2:
+			g.grid(["X..", ".X.", "..X", ".X.", "X.."], {"X": dc}, 50 + j * 4, 20)
+		g.rect(58, 21, 1, 3, dc)
+	else:
+		KitCard.screw(g, 50, 21)
+		KitCard.screw(g, 55, 21)
+	# OVERCLOCKED: the STREAK lamp: three pips, lit as on-beat shots run in a row (white on a burst).
+	g.rect(48, 30, 13, 11, k).rect(49, 31, 11, 9, KitArt.c("ink", 1))
+	if lv >= 2:
+		var n := clampi(int(s.get("streak", 0)), 0, 3)
+		for i in 3:
+			var pc: Color = (Color.WHITE if burst and not still else gd[4]) if burst or i < n else gd[1]
+			g.rect(50 + i * 4, 33, 3, 5, pc)
+			if i < n or burst:
+				g.rect(50 + i * 4, 33, 3, 1, gd[4] if not burst or still else Color.WHITE)
+	else:
+		KitCard.screw(g, 50, 33)
+		KitCard.screw(g, 55, 33)

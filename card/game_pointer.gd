@@ -10,6 +10,8 @@ extends Node
 ## shot kicks the ticks out 2 then 1 art px; steady under reduce_flashing); ON TARGET red, tighter
 ## ticks over an enemy; RELOAD a gold ring that fills with the reload (grey for the rest); NO a red
 ## no-sign over a chip that cannot move now (a fight is on).
+## M136: with the CLOCK module on the card the AIM ticks turn violet while the beat's window is open
+## (AIM's arg + BEAT; not under reduce_flashing, not in a STRATEGY MODE turn fight).
 ## It is the hardware (OS) cursor, set with Input.set_custom_mouse_cursor from an Image scaled by the
 ## run's whole art scale `CardGame.k` (2 at 1280x720, 3 at 1080p): the game draws its own integer
 ## scaled frame (content scale off), so the pointer's pixels match the art's exactly, and a hardware
@@ -35,6 +37,7 @@ const NO_SIGN: Array[String] = ["..rrrrr..", ".rr...rr.", "rr....rrr", "r....rr.
 const RING_STEPS := 16        ## the reload ring's fill is drawn in this many steps
 const KICK_S := 0.1           ## real seconds a shot's kick lasts (2 px the first half, then 1)
 const TARGET_R := 8.0         ## art px: the aim within this of an enemy's middle is ON TARGET
+const BEAT := 10              ## M136: AIM's arg plus this: the CLOCK's beat is on (violet ticks)
 
 var game: CardGame
 var state := POINT            ## the state shown now
@@ -116,7 +119,16 @@ func want_at(ui: Vector2, down: bool) -> Array:
 		return [RELOAD, clampi(roundi(maxf(0.0, w.reload_frac()) * RING_STEPS), 0, RING_STEPS)]
 	if foe_at((ui - Vector2(g.room_at)) * CardGame.WORLD_PX):
 		return [ON_TARGET, 0]
-	return [AIM, kick()]
+	return [AIM, kick() + (BEAT if beat() else 0)]
+
+
+## M136: the CLOCK module is on the card and its beat's window is open now (never under reduce_flashing
+## nor in a turn fight).
+func beat() -> bool:
+	var c := game.card.module("clock") if game != null and game.card != null else null
+	if c == null or SaveGame.reduce_flashing() or game.turn_fight():
+		return false
+	return bool(c.call(&"on_beat"))
 
 
 ## The shot's kick now: 2 art px, then 1, then none (always none under reduce_flashing).
@@ -202,6 +214,8 @@ static func colour(ch: String) -> Color:
 			return KitArt.c("red", 3)
 		"e":
 			return KitArt.c("grey", 1)
+		"v":
+			return KitArt.c("violet", 4)
 	return KitArt.ink()
 
 
@@ -308,7 +322,7 @@ static func glyph_of(st: StringName, a := 0) -> Dictionary:
 		GRAB:
 			return glyph(CLAW_SHUT, Vector2i(5, 0))
 		AIM:
-			var t := ticks("g", 2 + a, 3, "w")
+			var t := ticks("v" if a >= BEAT else "g", 2 + a % BEAT, 3, "w")
 			return glyph(t["rows"], t["hot"])
 		ON_TARGET:
 			var t := ticks("r", 1, 3, "w")

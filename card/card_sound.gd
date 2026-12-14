@@ -394,6 +394,13 @@ func _batch_three() -> void:
 	var qd := game.card.module("quick_draw")
 	if qd != null and _grew("qd_draws", float(qd.get(&"draws"))):
 		play(&"reload_perfect", 0.0)
+	var clock := game.card.module("clock")
+	if clock != null:
+		# M136: the CPU clock's tick in a fight (a soft reel tick, high), the burst a hot shot.
+		if _grew("clock_ticks", float(clock.get(&"ticks"))):
+			play(&"reel_tick", 0.0, 1.5)
+		if _grew("clock_bursts", float(clock.get(&"bursts"))):
+			play(&"gun_hot", 0.0)
 	var gr := game.card.module("grapple")
 	if gr != null:
 		if _grew("hook_throws", float(gr.get(&"throws"))):

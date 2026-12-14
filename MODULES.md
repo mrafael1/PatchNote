@@ -13,6 +13,7 @@ M133 added Undo (Time, a module key): teeth cyan / orange. 32 modules.
 M134 added Cursor (Control, a module key for its drag): teeth cyan / mint. 33 modules.
 M135 added Port forwarding (Control, a module key): teeth cyan / orange. 34 modules.
 M135.1: a closed Trace loop stays lit 2 s (no harm) and the rest of its line goes at once.
+M136 added Clock (Time, no key): teeth orange / orange. 35 modules.
 A module works on the whole card. **Proto** = PROTOTYPE (as found), **1.0** = one upgrade,
 **OC** = OVERCLOCKED (two upgrades). **Evolved** = the module sits right below an overclocked
 Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the end.
@@ -46,6 +47,7 @@ Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the en
 | **Flask** (C drinks a charge: 1 heart; a charge refills every 25 kills) | 1 charge | 2 charges | 2 charges, and a drink blocks every hit for 3 s | +1 charge, and every drink heals 2 hearts |
 | **Parry** (M108. SPACE takes a short stance, an arc around you; an enemy shot that reaches the arc goes back toward the cursor at x2 damage; a touch is parried too: the attacker slides back 1.25 tiles and is stunned 0.5 s; a boss's shots yes, its body, a slam or a blast no; a parry has no cooldown, a miss cools 1.5 s; the dash stays) | a 0.2 s stance | 0.3 s, and a parry gives the dash back at once | a parry starts OVERDRIVE: 3.5 s of +30% move speed, fire rate and swing speed with a trail; a parry during it refills it | one parry sends back every enemy shot within 2 tiles |
 | **Undo** (M133. its module key rewinds YOU, not the world: you are back where you stood that long ago (the oldest point if the room is younger), a dash stops, 0.25 s of i-frames, a ghost runs back along the path; never through a wall; a new room forgets the path; an 8 s cooldown at every state; nothing in a STRATEGY MODE turn fight; Overheat clears the cooldown and a rewind heats 25%) | 2 s back, position only (the magazine stays as it is) | 3 s back, and the gun in hand gets its magazine (and its reload) back | as 1.0, and the hearts lost in those 3 s come back, once a room (a heart lamp goes dark) | the rewind leaves a lime echo that walks the undone path again and fires the shots you fired on it |
+| **Clock** (M136. no key: the CPU clock ticks every 0.6 s of game time (100 BPM, the same in every run; it slows with Slow motion); a shot or a dash within 0.1 s of a tick is ON THE BEAT. In a fight the room's light pulses on each tick (a slow, shallow breath under reduce flashing) and a soft tick plays; the widget's needle swings with it, the AIM pointer turns violet while the beat is open. An on-beat shot is ringed in violet, its hit shows ON BEAT. Every pellet of an on-beat trigger counts. STRATEGY MODE: your turn is the beat: its first SHOT is on it, later shots that turn are plain and neither count nor break the streak) | an on-beat shot hits x1.25 | x1.5, and an on-beat dash has no cooldown (the plain dash; a blink's or a hook's cooldown stays) | as 1.0, and three on-beat shots in a row (each on its own beat) fire a BURST: 4 extra shots in a 40 degree fan along the shot at the gun's own damage; an off-beat shot breaks the streak | the burst is a ring of 12 shots round you |
 
 ## Loot
 
@@ -125,7 +127,7 @@ FORM, then LEAP from 1.0 (Transform; SHOT is the claws in form), CAPTURE (Traine
 enemy in reach), FUSE (Fusion), M135 PORT (Port forwarding: a click on free floor places its next
 port; shots go through the ports on both turns). Every other module is a **bonus**: its passive works as ever (most on
 the enemies' second, when time runs); Auto-fire fires the gun once by itself at END TURN, Cursor
-pokes and drags on the enemies' turn. Real-time module keys do nothing in a turn fight.
+pokes and drags on the enemies' turn, M136 Clock makes each turn's first SHOT the beat. Real-time module keys do nothing in a turn fight.
 M128.2: in a turn fight nothing reloads by itself: RELOAD (R) fills the magazine at once for one
 action (Time-reload makes the first a turn free; Infinite ammo needs none) and SHOT waits on an empty magazine; elites, champions and bosses take x1.6 damage;
 T turns STRATEGY MODE off (real-time fights, the combo stays formed) and on again. (STEP MODE

@@ -1431,3 +1431,13 @@ var card_port_hops := 2                  # a shot is forwarded this many times a
 var card_port_mult := 1.25               # 1.0: a forwarded player shot hits this much harder (once a shot)
 var card_port_carry_gap := 0.6           # evolved: walking into a port carries you to the other, then this long before the next
 var card_port_iframes := 0.15            # ...with this many seconds of i-frames
+# M136: the CLOCK module (TIME): the CPU clock ticks; act on the beat.
+var card_clock_period := 0.6             # game seconds between two ticks (100 BPM), from game time 0
+var card_clock_window := 0.1             # a shot or a dash this close to a tick (either side) is on the beat
+var card_clock_mult := 1.25              # PROTOTYPE: an on-beat shot hits this much harder
+var card_clock_mult_1 := 1.5             # 1.0 up: ...this much
+var card_clock_streak := 3               # OVERCLOCKED: on-beat shots in a row (on as many beats) that fire the burst
+var card_clock_burst := 4                # ...the burst: this many extra shots in a fan from the gun...
+var card_clock_spread := 40.0            # ...this many degrees wide (the shot's own line in the middle)
+var card_clock_ring := 12                # evolved: the burst is a ring of this many round the player
+var card_clock_burst_mult := 1.0         # each burst shot's damage x the gun shot's own (before the beat's boost)

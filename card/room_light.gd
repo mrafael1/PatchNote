@@ -31,6 +31,9 @@ extends RefCounted
 ## the editor's current-line band follows the player; a kill sets a breakpoint on its line (a red
 ## gutter dot, the line flashed); the clear compiles the file (a sweep lights every line); a boss's
 ## tell halts execution as the room browns out.
+## M136: the CLOCK module's beat: a ClockFx in the `card_clock` group gives its pulse (light_beat, 0..1;
+## a slow shallow breath under reduce_flashing) and the floor's ambient rises by BEAT_AMB times it, in
+## every stage, in a fight only.
 ## Presentation only: it reads the room, the doors and the bodies on the floor and changes none of
 ## them. No RNG (the idle pulses take the buses in turn), no Tuning, no rules.
 
@@ -87,6 +90,7 @@ const LINE_I := 0.2        ## a run line's light
 const BREAK_FLASH_S := 0.4
 const MAX_BREAKS := 12
 const COMPILE_S := 1.0     ## the clear's compile sweep, top to bottom
+const BEAT_AMB := 0.1      ## M136: the ambient a full CLOCK tick adds (AMB_FIGHT is 0.40)
 
 ## The buses: {"side", "px" (pixels of its first line, from the door inward), "chain" (its
 ## corners, Vector2)}.
@@ -140,6 +144,7 @@ var _step_n := 0
 var ring_k := PackedFloat32Array()   ## each ring's light now, 0..1+
 var _ring_flash := PackedFloat32Array()
 var rect_i := PackedFloat32Array()
+var beat := 0.0            ## M136: the CLOCK module's pulse now (0..1; 0 without one)
 
 ## What tick() gathered, for the shader and RoomView: lights as Vector4(x, y, radius, strength)
 ## in art px; trace segments as Vector4(ax, ay, bx, by) with seg_i their strengths; halos as
@@ -302,7 +307,7 @@ func ambient() -> float:
 		a = lerpf(AMB_ASLEEP, AMB_FIGHT, power())
 		if clear_t >= 0.0:
 			a += (AMB_CLEAR - AMB_FIGHT) * minf(1.0, clear_t / CLEAR_S)
-	return a - BROWNOUT * boss_k + 3.0 * _release
+	return a - BROWNOUT * boss_k + 3.0 * _release + BEAT_AMB * beat
 
 
 ## A foe died at `at` (art px): a pulse runs from the nearest bus pixel to its door.
@@ -785,8 +790,11 @@ func _gather(view: RoomView) -> void:
 	for chain: Array in keys:
 		_chain_segs(chain, 0.0, 1.0, SEG_I)
 	var tree := view.get_tree()
+	beat = 0.0
 	if tree == null:
 		return
+	for n in tree.get_nodes_in_group(&"card_clock"):
+		beat = maxf(beat, float(n.call(&"light_beat")))   # M136: the CLOCK's tick
 	for pl in tree.get_nodes_in_group(&"player"):
 		if pl is Node2D:
 			_light((pl as Node2D).global_position / px_w + Vector2(0, -4), 30.0, 0.26)
