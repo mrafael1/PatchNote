@@ -151,7 +151,7 @@ func tick(delta: float) -> void:
 
 ## The form starts. False with the gauge not full, or in form already.
 func start() -> bool:
-	if in_form() or not full() or not is_instance_valid(game.player):
+	if in_form() or not full() or not is_instance_valid(game.player) or game.heat_locked():   # M132.2: Overheat's cooling delay
 		return false
 	gauge = 0
 	form_left = form_s()
@@ -277,7 +277,7 @@ func _claw(foe: Node2D, dmg: float, from: Vector2, push: Vector2) -> void:
 	var h := Component.find(foe, Health) as Health
 	if h == null or h.dead:
 		return
-	h.take(DamageInfo.make(dmg * game.heat_boost(), &"projectile", &"player", from, SOURCE))   # M132: Overheat 1.0
+	h.take(DamageInfo.make(dmg, &"projectile", &"player", from, SOURCE))
 	if h.dead or not is_instance_valid(foe):
 		return
 	var mover := Component.find(foe, Mover) as Mover

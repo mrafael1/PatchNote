@@ -3,7 +3,7 @@ extends RefCounted
 ## M132 (owner approved as drafted 2026-12-14): the art of the Overheat module: its icon (a
 ## thermometer in the red, heat rising off it), its widget (a layout per state: KitStates.BY_LEVEL),
 ## its install sweep and the bits OverheatFx draws in the room (the heat bar under the player, a
-## burning shot's flame). Presentation only: plain values in, pixels out. No RNG, no rules.
+## burning shot's flame; M132.2: the smoke off the cooling player and its red tint). Presentation only: plain values in, pixels out. No RNG, no rules.
 
 const IDS: Array[String] = ["overheat"]
 ## A heat step's colour ramp and step (0..1 heat in): cold grey, then gold, orange, red.
@@ -65,18 +65,30 @@ static func widget(g: KitBuf, _id: String, s: Dictionary, t: float) -> void:
 ## A widget's state `u` (0..1) through its install sweep: the bar fills, then empties.
 static func sweep(_id: String, s: Dictionary, u: float) -> Dictionary:
 	var out := s.duplicate()
-	out["heat"] = sin(u * PI) * 0.9
-	out["hot"] = int(out.get("level", 0)) >= 1 and float(out["heat"]) > 0.5
+	# The bar fills, then the cooling delay drains it.
+	out["lock"] = clampf((1.0 - u) / 0.4, 0.0, 1.0) if u >= 0.6 else 0.0
+	out["heat"] = u / 0.6 if u < 0.6 else float(out["lock"])
 	return out
 
 
-## Overheat. s: level, heat (0..1), hot (1.0: the boost runs), vent (a full bar just went), cool
-## (COOLANT: a drink just emptied it), free (overclocked: the next full bar costs no heart), wait
-## (a full bar waits out i-frames).
-## PROTOTYPE: a chip in its window glowing with the heat, heat rising off it, the heat bar on its
-## right, the heat in % on the counter. 1.0: + the boost lamp (an arrow up, lit over half heat; the
-## bar's half mark). OVERCLOCKED: + the vent lamp (a burst, and the heart the next full bar costs:
-## red, or crossed out when it is free).
+## The delay mark: an hourglass 5 x 7 at (x, y), its frame `c`, its sand `sand` (`top`: the sand
+## still up; else run down).
+static func hourglass(g: KitBuf, x: int, y: int, c: Color, sand: Color, top: bool) -> void:
+	g.grid(["XXXXX", "X...X", ".X.X.", "..X..", ".X.X.", "X...X", "XXXXX"], {"X": c}, x, y)
+	if top:
+		g.rect(x + 1, y + 1, 3, 1, sand).put(x + 2, y + 2, sand)
+	else:
+		g.rect(x + 1, y + 5, 3, 1, sand).put(x + 2, y + 4, sand)
+
+
+## Overheat. s: level, heat (0..1), vent (a full bar just went), cool (COOLANT: a drink just
+## emptied it), wait (a full bar waits out i-frames), lock (0..1: the cooling delay left), secs (the
+## delay's length, whole seconds).
+## Every state: a chip in its window glowing with the heat, heat rising off it (smoke while it
+## cools), the heat bar on its right, the heat in % on the counter, and the FULL BAR lamp: what a
+## full bar does. PROTOTYPE: a heart (it costs one) and the delay mark (an hourglass). 1.0: the
+## delay mark only, and its 2 seconds (the heart is gone). OVERCLOCKED: + the vent lamp (a burst).
+## The hourglass lights and runs while the delay does.
 static func _overheat(g: KitBuf, s: Dictionary, t: float) -> void:
 	var r := KitArt.ramp("red")
 	var k := KitArt.ink()
@@ -85,6 +97,7 @@ static func _overheat(g: KitBuf, s: Dictionary, t: float) -> void:
 	var h := clampf(float(s.get("heat", 0.0)), 0.0, 1.0)
 	var vent := bool(s.get("vent", false))
 	var cool := bool(s.get("cool", false))
+	var lock := clampf(float(s.get("lock", 0.0)), 0.0, 1.0)
 	var cy := KitArt.ramp("cyan")
 	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, r[0], r[2], KitArt.plate_lo(r), r[1])
 	KitCard._lcd(g, 3, 3, 38, 38, true)
@@ -101,6 +114,9 @@ static func _overheat(g: KitBuf, s: Dictionary, t: float) -> void:
 	var ph := 0 if still else int(t * 10.0) % 6
 	var cols := 0 if cool else clampi(int(h * 4.0 + 0.5), 0, 3)
 	var wc: Color = r[4] if h > 0.75 else KitArt.c("orange", 3)
+	if lock > 0.0:
+		cols = 3   # the cooling delay: smoke
+		wc = KitArt.c("grey", 3)
 	for i in cols:
 		wave(g, 10 + i * 5, 6 + (i % 2) * 2, 10, ph + i * 2, wc)
 	if cool and not still:
@@ -117,8 +133,6 @@ static func _overheat(g: KitBuf, s: Dictionary, t: float) -> void:
 		g.rect(32, y, 5, 1, c)
 	if n > 0:
 		g.rect(32, 38 - n, 5, 1, Color.WHITE if vent else heat_col(h, 4))
-	if lv >= 1:
-		g.rect(30, 21, 2, 1, Color.WHITE).rect(37, 21, 2, 1, Color.WHITE)   # the half mark
 	if vent and not still:
 		g.rect(31, 6, 7, 32, KitArt.c("orange", 4) if int(t * 16.0) % 2 == 0 else Color.WHITE)
 	# The counter: the heat in %.
@@ -126,44 +140,60 @@ static func _overheat(g: KitBuf, s: Dictionary, t: float) -> void:
 	var num := str(clampi(roundi(h * 100.0), 0, 100))
 	var nw := num.length() * 4 - 1
 	KitCard.digits3(g, num, 52 - nw / 2, 6, heat_col(h, 4) if h > 0.0 else KitArt.c("grey", 2))
-	if lv >= 1:
-		# The boost lamp: an arrow up, lit over half heat.
-		var hot := bool(s.get("hot", false))
-		g.rect(43, 15, 18, 12, k).rect(44, 16, 16, 10, KitArt.c("ink", 1))
-		var ac: Color = KitArt.c("orange", 4) if hot else KitArt.c("orange", 1)
-		g.grid(["...X...", "..XXX..", ".XXXXX.", "XXXXXXX", "..XXX..", "..XXX..", "..XXX.."], {"X": ac}, 49, 17)
-		if hot:
-			g.rect(52, 17, 1, 1, Color.WHITE)
-		if lv >= 2:
-			# The vent lamp: a burst; the heart the next full bar costs (crossed out: free).
-			g.rect(43, 29, 18, 12, k).rect(44, 30, 16, 10, KitArt.c("ink", 1))
-			var bc: Color = KitArt.c("orange", 4) if vent else KitArt.c("orange", 1)
-			g.grid(["X.X.X", ".XXX.", "XX.XX", ".XXX.", "X.X.X"], {"X": bc}, 45, 32)
-			KitCard.heart_icon(g, 52, 32)
-			if bool(s.get("free", false)):
-				for i in 7:
-					g.put(52 + i, 38 - i, Color.WHITE)
-		else:
-			KitCard.screw(g, 46, 33)
-			KitCard.screw(g, 55, 33)
+	# The full bar lamp: PROTOTYPE a heart and the delay mark; from 1.0 the delay mark and its 2 s.
+	g.rect(43, 15, 18, 12, k).rect(44, 16, 16, 10, KitArt.c("ink", 1))
+	var hc: Color = Color.WHITE if lock > 0.0 else KitArt.c("bone", 2)
+	var sand: Color = KitArt.c("gold", 4) if lock > 0.0 else KitArt.c("gold", 2)
+	var top := lock <= 0.0 or lock > 0.5
+	if lv == 0:
+		KitCard.heart_icon(g, 45, 18)
+		hourglass(g, 54, 17, hc, sand, top)
 	else:
-		KitCard.screw(g, 46, 20)
+		hourglass(g, 46, 17, hc, sand, top)
+		KitCard.digits3(g, str(clampi(int(s.get("secs", 2)), 0, 9)), 53, 18, hc)
+		g.rect(57, 20, 2, 1, hc).rect(57, 22, 2, 1, hc).put(57, 21, hc).put(58, 23, hc).rect(57, 24, 2, 1, hc)   # "s"
+	if lv >= 2:
+		# The vent lamp: a burst, lit when it vents.
+		g.rect(43, 29, 18, 12, k).rect(44, 30, 16, 10, KitArt.c("ink", 1))
+		var bc: Color = KitArt.c("orange", 4) if vent else KitArt.c("orange", 2)
+		g.grid(["X..X..X", ".X.X.X.", "..XXX..", "XXX.XXX", "..XXX..", ".X.X.X.", "X..X..X"], {"X": bc}, 48, 31)
+		if vent:
+			g.put(51, 34, Color.WHITE)
+	else:
+		KitCard.screw(g, 46, 33)
 		KitCard.screw(g, 55, 33)
 
 
 # --- in the room (OverheatFx) -----------------------------------------------------------------
 
-## The heat bar under the player: 16 x 4 (an inked frame, the fill `h` of 14 px; the half mark when
-## `mark`; `flash`: the fill one step brighter).
-static func heat_bar(h: float, mark: bool, flash: bool) -> KitBuf:
+## The heat bar under the player: 16 x 4 (an inked frame, the fill `h` of 14 px; `cooling`: the
+## delay drains it, all red, white end caps; `flash`: the fill one step brighter).
+static func heat_bar(h: float, cooling: bool, flash: bool) -> KitBuf:
 	var b := KitBuf.new(16, 4).rect(0, 0, 16, 4, KitArt.ink()).rect(1, 1, 14, 2, KitArt.c("ink", 1))
 	var n := roundi(clampf(h, 0.0, 1.0) * 14.0)
 	for i in n:
-		var c := bar_col(float(i) / 14.0, 4 if flash else 3)
+		var c: Color = KitArt.c("red", 3) if cooling else bar_col(float(i) / 14.0, 4 if flash else 3)
 		b.rect(1 + i, 1, 1, 2, c)
-	if mark:
-		b.put(8, 0, Color.WHITE).put(8, 3, Color.WHITE)
+	if cooling:
+		b.rect(0, 1, 1, 2, Color.WHITE).rect(15, 1, 1, 2, Color.WHITE)
 	return b
+
+
+## M132.2: a puff of the smoke rising off the cooling player, `f` its size (0 small .. 2 big): grey,
+## a lit top, inked.
+static func smoke(f: int) -> KitBuf:
+	var rows: Array = [
+		[".XX.", "XwXX", "XXXX", ".XX."],
+		["..XX..", ".XwwX.", "XXwXXX", "XXXXXX", ".XXXX.", "..XX.."],
+		["..XXX...", ".XwwXXX.", "XXwwXXXX", "XwXXXXXX", "XXXXXXXX", ".XXXXXX.", "..XXXX.."]][clampi(f, 0, 2)]
+	var w := String(rows[0]).length()
+	return KitBuf.new(w, rows.size()).grid(rows, {"X": KitArt.c("grey", 3), "w": KitArt.c("grey", 4)}, 0, 0).outlined(KitArt.ink())
+
+
+## M132.2: the cooling player's tint (multiplied over the sprite): red, `f` 1 a step lighter (the
+## slow pulse; reduce_flashing keeps frame 0).
+static func hot_tint(f: int) -> Color:
+	return KitArt.c("red", 3).lerp(Color.WHITE, 0.35 if f == 1 else 0.15)
 
 
 ## A burning shot's flame, `f` its frame (0..1): 13 x 7, a white-hot head (right), yellow, orange,

@@ -1,4 +1,4 @@
-# Modules: what each state gives (build M132)
+# Modules: what each state gives (build M132.2)
 
 Read from the code (each `card/modules/mod_*.gd` header and `core/tuning.gd`), 2026-12-07.
 M90 reworked Quick-draw, Bank, Lucky Charm (was Lucky 7) and Evolve's widget.
@@ -7,6 +7,7 @@ M109 added Transform (Chaos) and Trainer (Control): teeth mint / red and cyan / 
 M130 added Magnet (Loot): teeth mint / violet. 29 modules.
 M131 added Trace (Move, rides the dash, never takes its place): teeth orange / mint. 30 modules.
 M132 added Overheat (Risk): teeth orange / violet. 31 modules.
+M132.2 reworked Overheat (a full bar's 2 s cooling delay) and Trace (live wire, easier loops, the blink line by default).
 A module works on the whole card. **Proto** = PROTOTYPE (as found), **1.0** = one upgrade,
 **OC** = OVERCLOCKED (two upgrades). **Evolved** = the module sits right below an overclocked
 Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the end.
@@ -26,8 +27,8 @@ Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the en
 |---|---|---|---|---|
 | **Teleport** (blink 4 tiles toward where you move, 1.6 s cooldown) | blink only | a blast where you left (2 damage) | 2 charges | leaves a decoy that enemies chase for 2.5 s |
 | **Grapple** (hook up to 8 tiles: hurts 1, pulls a normal enemy to you; into a wall it pulls you; 1.8 s cooldown) | hurt and pull | the pulled enemy is stunned 0.8 s | the hook then jumps to a second enemy within 4 tiles | the pulled enemy explodes on arrival (2 damage, enemies only) |
-| **Overheat** (M132; the dash and the module keys have NO cooldown: the dash, Teleport's blink (always full), Grapple's throw, Parry's miss cooldown, Transform's leap; meters stay: Slow motion's meter, Transform's gauge, Flask's charges; each use (a dash, a blink, a throw by the key, a parry stance, a slow started, a leap, a form started, an E capture) heats a bar 25%, it cools 20% a second; nothing heats in the armory) | a full bar costs a heart and empties (while you are invulnerable it waits at 100%, and the keys cool as usual meanwhile) | over half heat your active modules are x1.25: the blink's blast (damage and radius), the hook's damage and stun, a parried shot, Slow motion drains slower, the beast's swipe and slam, your team's hits | a full bar vents a blast round you (3 tiles, 4 damage) and costs a heart only every other time | the first full bar of each room costs nothing |
-| **Trace** (M131; does NOT replace the dash: whatever dash you have, classic, Katana, Grapple's zip to a wall, lays a copper trace along its path; a dash starting within 1.5 tiles of a trace's end carries it on; a piece crossing or ending within 0.6 tile of an older piece closes a loop) | the trace lasts 2 s after its last piece; a loop zaps the first 2 enemies inside (5 damage) | the trace lasts 3 s; a loop zaps every enemy inside and stuns them 0.5 s | holding the dash key lays the trace while you walk too | a closed loop stays 3 s as a live fence: an enemy crossing it is zapped (2, stunned), once every 0.5 s |
+| **Overheat** (M132; the dash and the module keys have NO cooldown: the dash, Teleport's blink (always full), Grapple's throw, Parry's miss cooldown, Transform's leap; meters stay: Slow motion's meter, Transform's gauge, Flask's charges; each use (a dash, a blink, a throw by the key, a parry stance, a slow started, a leap, a form started, an E capture) heats a bar 25%, it cools 20% a second; nothing heats in the armory; M132.2: a full bar starts a 2 s COOLING delay at every state: no dash, no module key, the bar drains, you glow red and smoke) | a full bar costs a heart and the delay (while you are invulnerable it waits at 100%, and the keys cool as usual meanwhile) | no heart, only the delay | a full bar vents a blast round you (3 tiles, 4 damage) and the delay, no heart | the first full bar of each room has no delay |
+| **Trace** (M131; does NOT replace the dash: whatever dash you have, classic, Katana, Grapple's zip to a wall, lays a copper trace along its path; a dash starting within 1.5 tiles of a trace's end carries it on; a piece crossing or ending within 2 tiles of an older piece closes a loop; M132.2: a Teleport blink lays its straight line; every live trace is a live wire: 2 damage to an enemy touching it, once every 0.5 s) | the trace lasts 4 s after its last piece; a loop zaps every enemy inside (5 damage) | the trace lasts 5 s; the zapped are also stunned 0.5 s (never a boss) | holding the dash key lays the trace while you walk too | a closed loop stays 3 s as a live fence: an enemy crossing it is zapped (2, stunned), once every 0.5 s |
 | **Slow motion** (hold the dash key; a meter drains, refills after) | slows the world to 40%, you to 70% | time STOPS for everything but you | as 1.0, and a kill during it gives 15% meter back | your shots fired while time is stopped hang, then all go at once |
 
 ## Time
@@ -141,8 +142,8 @@ the bank); **LIGHTNING ROD** (Magnet 1.0 + Parry: the bend pulls shots in, towar
 away; a parry also sends back every shot bent in); **SCRAPYARD** (Magnet + Crates: a broken crate
 flies at you in 4 pieces that hit each enemy on their way for 2, its loot pulled with them even
 through walls).
-**M131 Trace** (anywhere): **JUMPER** (Trace + Teleport: the blink lays a straight trace from where
-you start to where you land, so a loop can close in one move); legendary **SHORT CIRCUIT** (Trace +
+**M131 Trace** (anywhere): (M132.2: JUMPER is gone: a Teleport blink laying its line is Trace's
+own behaviour now); legendary **SHORT CIRCUIT** (Trace +
 Trainer + Grapple: a closed loop captures the enemies inside at once, any HP, never an elite, a
 boss or a carrier, as many as the team has room for; the rest are zapped; and the flying hook's
 line is trace: crossing a trace twice, or once with its end at your feet, closes a loop from afar).

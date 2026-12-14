@@ -51,8 +51,10 @@ const POLARITY := "POLARITY"               ## Magnet + Grapple: the hook drags t
 const COLD_STORAGE := "COLD STORAGE"       ## Magnet + Bank: a bit pulled from across the room banks double
 const LIGHTNING_ROD := "LIGHTNING ROD"     ## Magnet + Parry: from Magnet 1.0 the bend pulls shots in; a parry returns every one bent in
 const SCRAPYARD := "SCRAPYARD"             ## Magnet + Crates: a broken crate flies to you in pieces that hit enemies on the way
-## M131 (owner picks 2026-12-14): the Trace module's pair and legendary (card-wide).
-const JUMPER := "JUMPER"                   ## Trace + Teleport: the blink lays trace from where you start to where you land
+## M131 (owner picks 2026-12-14): the Trace module's legendary (card-wide). M132.2 (owner
+## 2026-12-14): its pair JUMPER (Trace + Teleport: the blink lays trace) is gone: a blink laying
+## its line is the Trace module's own behaviour now. As with M128's two, an old save that found it
+## keeps the name; every count reads this table, so it is simply not counted.
 const SHORT_CIRCUIT := "SHORT CIRCUIT"     ## Trace + Trainer + Grapple (legendary): a loop captures what is inside; the hook's line is trace
 ## M132 (owner approved as drafted 2026-12-14): the Overheat module's pairs (card-wide).
 const COOLANT := "COOLANT"                 ## Overheat + Flask: a drink empties the heat bar
@@ -93,7 +95,6 @@ const TABLE: Array = [
 	[COLD_STORAGE, ["magnet", "bank"]],
 	[LIGHTNING_ROD, ["magnet", "parry"]],
 	[SCRAPYARD, ["magnet", "crates"]],
-	[JUMPER, ["trace", "teleport"]],   # M131
 	[COOLANT, ["overheat", "flask"]],   # M132
 	[RED_HOT, ["overheat", "parry"]],
 	[CHEATER, ["shop", "gold", "lucky_7"]],
@@ -123,7 +124,7 @@ const DESC := {
 	STAMPEDE: "HOOK SENDS THE TEAM", BLADE_DANCE: "SLOWED PARRIES CHAIN",
 	POLARITY: "HOOK DRAGS LOOT+SHOTS", COLD_STORAGE: "PULLED BITS BANK X2", LIGHTNING_ROD: "PARRY THE BENT SHOTS",
 	SCRAPYARD: "CRATES FLY AT YOU",
-	JUMPER: "BLINKS LAY TRACE", SHORT_CIRCUIT: "LOOPS CAPTURE INSIDE",   # M131
+	SHORT_CIRCUIT: "LOOPS CAPTURE INSIDE",   # M131
 	COOLANT: "DRINKS EMPTY THE HEAT", RED_HOT: "PARRIES VENT, BURN",   # M132
 }
 
@@ -370,7 +371,7 @@ const SOURCE := {
 	RICOCHET: "parry", PIGGYBACK: "bank", TIME_BOMB: "timer", DOUBLE_OR_NOTHING: "locked_room",
 	SPEED_LOADER: "time_reload", STAMPEDE: "grapple", BLADE_DANCE: "parry",
 	POLARITY: "magnet", COLD_STORAGE: "magnet", LIGHTNING_ROD: "magnet", SCRAPYARD: "magnet",   # M130
-	JUMPER: "trace", SHORT_CIRCUIT: "trace",   # M131
+	SHORT_CIRCUIT: "trace",   # M131
 	COOLANT: "overheat", RED_HOT: "overheat",   # M132
 }
 

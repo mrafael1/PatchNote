@@ -5,11 +5,13 @@ extends Node2D
 ## each end; it fades through its life), a closed loop's current running round it (a white head, a
 ## cyan tail; under reduce_flashing the loop just shows steady cyan), an evolved fence (lime, steady)
 ## and, with SHORT CIRCUIT, the flying hook's line as copper. The room's light (RoomLight) also
-## lights the floor along the trace: light_chains(). Looks only: it reads the module's lists and
+## lights the floor along the trace: light_chains(). M132.2: a blink's line is lit at once (a white
+## core for BLINK_S, then bright gold; under reduce_flashing bright gold, no white). Looks only: it reads the module's lists and
 ## draws pixels; it changes nothing.
 
 var trace: CardModule
 const LOOP_S := 0.8   ## real seconds a loop's current runs
+const BLINK_S := 0.35 ## real seconds a blink's line shows its white core
 
 
 func _ready() -> void:
@@ -79,8 +81,9 @@ func _draw() -> void:
 		var dots := _poly_px(pts)
 		for p in dots:
 			_pix(p, 3, cols[0])
+		var lit := RunState.real_time() - float(c.get("blink", -100.0)) < BLINK_S
 		for p in dots:
-			_pix(p, 1, cols[1])
+			_pix(p, 1, (pad if calm else Color.WHITE) if lit else cols[1])
 		for e: Vector2 in [pts[0], pts[-1]]:
 			var q := Vector2i((e / CardGame.WORLD_PX).round())
 			_pix(q, 3, ink)

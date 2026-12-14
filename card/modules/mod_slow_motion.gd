@@ -145,12 +145,12 @@ func tick(delta: float) -> void:
 	if not want:
 		_must_release = false
 	if active:
-		meter = maxf(0.0, meter - Tuning.card_slow_drain * real / (1.0 + game.card.boost("slow_meter")) / game.heat_boost())   # M89 DEEP FOCUS; M132 Overheat 1.0
+		meter = maxf(0.0, meter - Tuning.card_slow_drain * real / (1.0 + game.card.boost("slow_meter")))   # M89 DEEP FOCUS
 		if meter <= 0.0:
 			_must_release = true
 		if not want or meter <= 0.0:
 			_stop()
-	elif want and not _must_release and meter >= Tuning.card_slow_min:
+	elif want and not _must_release and meter >= Tuning.card_slow_min and not game.heat_locked():   # M132.2: Overheat's cooling delay
 		_start()
 	else:
 		meter = minf(1.0, meter + Tuning.card_slow_refill * real / game.dash_recovery())   # M77c: Evolve 1.0

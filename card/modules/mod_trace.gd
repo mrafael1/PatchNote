@@ -2,16 +2,21 @@ extends CardModule
 ## TRACE (MOVE, M131; owner picks 2026-12-14, FUTURE_MODULES "New modules"). The verb: encircle.
 ## The card's dash, whatever it is, lays a copper trace on the floor along its path (the classic
 ## dash and the Katana's ride Mover.is_dashing; Grapple's zip to a wall rides the hook's "zip"
-## phase; a Teleport blink has no path of its own: JUMPER, which forms whenever both chips are on the
-## card, lays its whole line). It does not take the dash's place. The trace is a set of chains (polylines sampled every
+## phase; a Teleport blink lays its whole straight line at once: M132.2, the module's own behaviour,
+## the pair JUMPER is gone). It does not take the dash's place. The trace is a set of chains (polylines sampled every
 ## Tuning.card_trace_step px); a new lay that starts within card_trace_join of a live chain's end
 ## carries that chain on (a straight piece from its end to the player), else it starts its own. A
 ## chain lives card_trace_life seconds after the last piece was laid on it (1.0: card_trace_life_one).
 ## A LOOP closes when a new piece crosses an older piece of its chain (not its neighbour), or ends
 ## within card_trace_meet of one; the polygon between is the loop (card_trace_min_area at least).
-## Every enemy inside it is ZAPPED (card_trace_zap_damage; PROTOTYPE: the first card_trace_zap_max in
-## the tree's order, "a loop zaps 2"; 1.0: all of them, each stunned card_trace_stun_s). The chain is
-## cut there (the closed part never closes again).
+## Every enemy inside it is ZAPPED (card_trace_zap_damage, all of them at every state since M132.2;
+## from 1.0 each is stunned card_trace_stun_s). The chain is cut there (the closed part never closes
+## again).
+## M132.2 (owner 2026-12-14, after playing it): LIVE WIRE, every state: an enemy touching a live piece
+## (its middle within card_trace_wire_touch of it, or its step this tick crossing it) takes
+## card_trace_wire_damage, once every card_trace_wire_gap seconds an enemy; never an ally, never the
+## player. Loops are easier: the meet distance is 2 tiles (the oldest piece the end comes that near
+## wins: the biggest loop), the closing straight piece is part of the polygon, a chain lives 4 s (5).
 ## OVERCLOCKED: holding the dash key lays the trace while walking too (the press still dashes:
 ## the dash then the walk lay one chain). No new key: SHIFT / right click / the left trigger.
 ## EVOLVED (Evolve overclocked right above it): a closed loop stays card_trace_fence_s as a live
@@ -21,7 +26,6 @@ extends CardModule
 ## (CardStrategy.move_to calls turn_lay); a loop closes and zaps at once, on your turn.
 ## Ejected: every trace, loop and fence goes; the stunned wake.
 ## Pairs (card-wide, CardCombos):
-##   JUMPER (Teleport)                 the blink lays trace from where it starts to where it lands.
 ##   SHORT CIRCUIT (Trainer + Grapple, legendary): a loop CAPTURES the enemies inside it at once
 ##       (Trainer's rules less the HP test: never an elite, a boss, a carrier; as many as the team
 ##       has room for, the tree's order; HIVE MIND, if on, packs the horde round each as its E
@@ -40,7 +44,8 @@ var closed := 0               ## loops closed
 var zapped := 0               ## enemies zapped (fences too)
 var stunned_n := 0            ## enemies stunned
 var fence_zaps := 0           ## evolved: crossings zapped
-var jumps := 0                ## JUMPER: blink lines laid
+var jumps := 0                ## blink lines laid (Teleport's blink; M131's JUMPER, the default since M132.2)
+var wire_hits := 0            ## LIVE WIRE: hits a live trace dealt
 var captured := 0             ## SHORT CIRCUIT: enemies captured by a loop
 var hook_loops := 0           ## SHORT CIRCUIT: loops the hook's line closed
 var last_zap: Array = []      ## the enemies the last loop zapped (tests)
@@ -51,6 +56,9 @@ var _blinks := -1             ## Teleport's `used` seen last tick
 var _hook: Node               ## the hook already closed a loop (one a throw)
 var _stunned := {}            ## enemy -> game seconds its stun ends
 var _zap_until := -1.0        ## real seconds the widget shows the zap until
+var _wire_until := -1.0       ## real seconds the widget shows a wire hit until
+var _wire_next := {}          ## LIVE WIRE: enemy -> game seconds it can be hit again
+var _wire_prev := {}          ## LIVE WIRE: enemy -> where it stood last tick
 
 
 func on_slot() -> void:
@@ -77,6 +85,8 @@ func clear() -> void:
 	chains = []
 	loops = []
 	fences = []
+	_wire_next = {}
+	_wire_prev = {}
 	_cur = -1
 	_hook = null
 
@@ -129,6 +139,7 @@ func tick(_delta: float) -> void:
 		c["live"] = false
 		_cur = -1
 	_hook_line()
+	_wire(now)
 	if evolved():
 		_fences(now)
 	if is_instance_valid(fx):
@@ -155,7 +166,8 @@ func _teleports() -> int:
 	return int(t.get(&"used")) if t != null else 0
 
 
-## A blink happened since the last tick: JUMPER lays its whole line.
+## A blink happened since the last tick: it lays its whole line, a live wire at once (M132.2: the
+## module's own behaviour whenever a Teleport blinks; `blink` marks the chain for TraceFx's flash).
 func _blink(_now: float) -> void:
 	var t := game.card.module("teleport")
 	var used := int(t.get(&"used")) if t != null else 0
@@ -169,12 +181,9 @@ func _blink(_now: float) -> void:
 	var to: Vector2 = t.get(&"last_to")
 	if from.distance_to(to) < 1.0:
 		return
-	if game.card.has_combo(CardCombos.JUMPER):
-		jumps += 1
-		lay_line(from, to)
-		game.combo_fired(CardCombos.JUMPER, id)
-	else:
-		_end_lay()   # a sleeping Teleport's pair is off: the blink has no path, the lay breaks
+	jumps += 1
+	var c := lay_line(from, to)
+	c["blink"] = RunState.real_time()
 
 
 func _end_lay() -> void:
@@ -183,9 +192,9 @@ func _end_lay() -> void:
 	_cur = -1
 
 
-## A straight trace from `from` to `to` (JUMPER, a STRATEGY MODE move): it carries a chain on when
-## `from` is near its end. Loops close at once.
-func lay_line(from: Vector2, to: Vector2) -> void:
+## A straight trace from `from` to `to` (a blink, a STRATEGY MODE move): it carries a chain on when
+## `from` is near its end. Loops close at once. Returns the chain.
+func lay_line(from: Vector2, to: Vector2) -> Dictionary:
 	var now := RunState.game_time
 	_end_lay()
 	var c := _join(from, now)
@@ -195,6 +204,7 @@ func lay_line(from: Vector2, to: Vector2) -> void:
 		_lay(c, from, now)
 	_lay(c, to, now)
 	c["live"] = false
+	return c
 
 
 ## STRATEGY MODE: the turn's MOVE or DASH went `from` -> `to`.
@@ -278,9 +288,12 @@ func _expire(now: float) -> void:
 	fences = fences.filter(func(f: Dictionary) -> bool: return now < float(f["until"]))
 
 
-## The loop the last point of `pts` closes (from point `cut` on): the polygon, or [] for none. The
-## last piece crossing an older one (not its neighbour), or its end within card_trace_meet of one
-## (the pieces between at least 3 x card_trace_meet long); the newest such first, card_trace_min_area.
+## The loop the last point of `pts` closes (from point `cut` on): the polygon, or [] for none.
+## First the last piece crossing an older one (not its neighbour), the newest such. Else (M132.2) its
+## end within card_trace_meet of an older piece, the path between them at least 3 x card_trace_meet
+## long (a straight dash can never meet itself: its path to a piece is as long as the gap): the
+## OLDEST such piece (the chain's start region: the biggest loop); the straight piece from the end to
+## the met point closes the polygon. card_trace_min_area at least.
 static func close_of(pts: Array, cut := 0) -> PackedVector2Array:
 	var j := pts.size() - 1
 	if j - cut < 2:
@@ -288,28 +301,30 @@ static func close_of(pts: Array, cut := 0) -> PackedVector2Array:
 	var a: Vector2 = pts[j - 1]
 	var b: Vector2 = pts[j]
 	var meet := Tuning.card_trace_meet
-	var along := a.distance_to(b)
+	var along := a.distance_to(b)   # the path from pts[k] to the end
+	var met := PackedVector2Array()
 	var k := j - 2
 	while k > cut:
 		var p: Vector2 = pts[k - 1]
 		var q: Vector2 = pts[k]
+		along += q.distance_to(pts[k + 1])
 		var x: Variant = Geometry2D.segment_intersects_segment(a, b, p, q)
-		var poly := PackedVector2Array()
 		if x != null:
-			poly.append(x as Vector2)
+			var poly := PackedVector2Array([x as Vector2])
 			for i in range(k, j):
 				poly.append(pts[i])
-		elif along + _length(pts, k, j - 1) >= meet * 3.0:
+			if poly.size() >= 3 and absf(_area(poly)) >= Tuning.card_trace_min_area:
+				return poly
+		elif along >= meet * 3.0:
 			var near := Geometry2D.get_closest_point_to_segment(b, p, q)
 			if near.distance_to(b) <= meet:
-				poly.append(near)
+				var poly := PackedVector2Array([near])
 				for i in range(k, j + 1):
 					poly.append(pts[i])
-		if poly.size() >= 3 and absf(_area(poly)) >= Tuning.card_trace_min_area:
-			return poly
-		along += q.distance_to(pts[k + 1])
+				if absf(_area(poly)) >= Tuning.card_trace_min_area:
+					met = poly   # an older one may still follow: the oldest wins
 		k -= 1
-	return PackedVector2Array()
+	return met
 
 
 static func _length(pts: Array, i0: int, i1: int) -> float:
@@ -340,8 +355,8 @@ func inside(poly: PackedVector2Array) -> Array[Node2D]:
 	return out
 
 
-## A loop closed on `poly`: SHORT CIRCUIT captures what it can, then the rest are zapped (PROTOTYPE:
-## card_trace_zap_max of them; 1.0: all, stunned). Returns how many were zapped.
+## A loop closed on `poly`: SHORT CIRCUIT captures what it can, then the rest are zapped (all of
+## them, M132.2; from 1.0 stunned). Returns how many were zapped.
 func zap(poly: PackedVector2Array) -> int:
 	closed += 1
 	var list := inside(poly)
@@ -357,7 +372,7 @@ func zap(poly: PackedVector2Array) -> int:
 		list = left.filter(func(n: Node2D) -> bool: return is_instance_valid(n) and not n.is_queued_for_deletion())
 		captured += took
 		game.combo_fired(CardCombos.SHORT_CIRCUIT, id)
-	var cap := list.size() if state >= ONE else mini(list.size(), Tuning.card_trace_zap_max)
+	var cap := list.size()
 	last_zap = []
 	for i in cap:
 		_hit(list[i], Tuning.card_trace_zap_damage)
@@ -436,6 +451,68 @@ func _unstun_all() -> void:
 	for foe: Variant in _stunned.keys():
 		_unstun(foe)
 	_stunned = {}
+
+
+# --- M132.2: the live wire ---------------------------------------------------------------------
+
+## Every live trace piece hurts an enemy that touches it (its middle within card_trace_wire_touch)
+## or whose step since the last tick crossed it: card_trace_wire_damage, once every
+## card_trace_wire_gap seconds an enemy. The tree's order; allies and the player never. No stun.
+func _wire(now: float) -> void:
+	var t := RunState.real_time()
+	var prev := _wire_prev
+	_wire_prev = {}
+	if chains.is_empty():
+		_wire_next = {}
+		return
+	var touch := Tuning.card_trace_wire_touch
+	var boxes: Array[Rect2] = []
+	for c: Dictionary in chains:
+		var pts: Array = c["pts"]
+		var box := Rect2(pts[0], Vector2.ZERO)
+		for p: Vector2 in pts:
+			box = box.expand(p)
+		boxes.append(box.grow(touch))
+	for e in game.get_tree().get_nodes_in_group(&"enemy"):
+		var foe := e as Node2D
+		if foe == null or foe.is_queued_for_deletion() or not EnemyCommon.targetable(foe) or foe.has_meta(&"card_ally"):
+			continue
+		var at := foe.global_position
+		var was: Vector2 = prev.get(foe, at)
+		_wire_prev[foe] = at
+		if _wire_next.has(foe) and now < float(_wire_next[foe]):
+			continue
+		if not _on_wire(at, was, boxes, touch):
+			continue
+		_wire_next[foe] = now + Tuning.card_trace_wire_gap
+		wire_hits += 1
+		_wire_until = t + 0.3
+		var h := Component.find(foe, Health) as Health
+		if h != null and not h.dead:
+			h.take(DamageInfo.make(Tuning.card_trace_wire_damage, &"blast", &"player", at, SOURCE))
+		if is_instance_valid(game.world) and not SaveGame.reduce_flashing():
+			KitFx.ring(game.world, at, 5, "gold")
+	for foe: Variant in _wire_next.keys():   # untyped: an enemy can be freed meanwhile
+		if not is_instance_valid(foe) or now >= float(_wire_next[foe]):
+			_wire_next.erase(foe)
+
+
+## An enemy at `at` (it stood at `was` last tick) touches a piece of a chain.
+func _on_wire(at: Vector2, was: Vector2, boxes: Array[Rect2], touch: float) -> bool:
+	var moved := at.distance_squared_to(was) > 0.01
+	var step := Rect2(was, Vector2.ZERO).expand(at).grow(1.0)
+	for ci in chains.size():
+		if not boxes[ci].intersects(step):
+			continue
+		var pts: Array = (chains[ci] as Dictionary)["pts"]
+		for k in range(1, pts.size()):
+			var p: Vector2 = pts[k - 1]
+			var q: Vector2 = pts[k]
+			if Geometry2D.get_closest_point_to_segment(at, p, q).distance_to(at) <= touch:
+				return true
+			if moved and Geometry2D.segment_intersects_segment(was, at, p, q) != null:
+				return true
+	return false
 
 
 # --- evolved: the fences -----------------------------------------------------------------------
@@ -527,4 +604,4 @@ func hook_trace() -> Array:
 func widget_state() -> Dictionary:
 	var now := RunState.real_time()
 	return {"level": state, "n": closed, "zap": now < _zap_until, "lay": _cur >= 0,
-		"hold": state >= OVERCLOCKED and held}
+		"hold": state >= OVERCLOCKED and held, "wire": now < _wire_until}

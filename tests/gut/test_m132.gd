@@ -1,10 +1,12 @@
 extends GutTest
 ## M132 (owner approved as drafted 2026-12-14): the OVERHEAT module (RISK): no cooldown on the dash
-## and the module keys, each use heats a bar that cools; a full bar costs a heart. 1.0 boosts the
-## actives over half heat, OVERCLOCKED vents a blast and pays every other time, evolved a room's first
-## full bar is free. Pairs COOLANT (Flask) and RED HOT (Parry).
-## Every test here fails on the M131 tree (no "overheat" module, no such CardCombos names, no
-## CardGame.heat_boost).
+## and the module keys, each use heats a bar that cools. Pairs COOLANT (Flask) and RED HOT (Parry).
+## M132.2 (owner 2026-12-14, after playing it): a full bar starts a 2 s COOLING delay at every state
+## (no dash, no module key; the bar drains over it); PROTOTYPE also pays a heart, 1.0 pays nothing
+## (the x1.25 boost is gone), OVERCLOCKED vents and pays nothing, evolved a room's first full bar has
+## no delay; COOLANT's drink ends the delay.
+## The M132.2 tests fail on the M132.1 tree (no cooling(), no CardGame.heat_locked, a heart at 1.0,
+## the dash never refused).
 ## The card run opens neither the save nor the telemetry log; the log is redirected anyway.
 
 const TEST_LOG := "user://m132_check/runs.jsonl"
@@ -122,14 +124,15 @@ func test_overheat_is_a_risk_module_with_teeth_art_and_three_widgets() -> void:
 	assert_eq(CardCombos.edge_colours("overheat"), ["orange", "violet"] as Array[String])
 	assert_true(KitStates.COLOUR.has("overheat") and KitStates.PLATES.has("overheat") and "overheat" in KitStates.BY_LEVEL)
 	assert_gt(KitCard.icon("overheat", "RISK").count(), 40, "its icon draws")
-	var s := {"heat": 0.6, "hot": true}
+	var s := {"heat": 0.6}
 	var a := KitCard.widget("overheat", s, 0.2, 0).img.get_data()
 	var b := KitCard.widget("overheat", s, 0.2, 1).img.get_data()
 	var c := KitCard.widget("overheat", s, 0.2, 2).img.get_data()
 	assert_ne(a, b)
 	assert_ne(b, c)
 	assert_ne(KitCard.widget("overheat", {"heat": 0.9}, 0.0, 0).img.get_data(), KitCard.widget("overheat", {"heat": 0.1}, 0.0, 0).img.get_data(), "the bar shows the heat")
-	assert_ne(KitCard.widget("overheat", {"heat": 0.3, "free": true}, 0.0, 2).img.get_data(), KitCard.widget("overheat", {"heat": 0.3}, 0.0, 2).img.get_data(), "the free vent")
+	assert_ne(KitCard.widget("overheat", {"heat": 0.5, "lock": 0.5}, 0.0, 1).img.get_data(), KitCard.widget("overheat", {"heat": 0.5}, 0.0, 1).img.get_data(), "the delay mark lights while it cools")
+	assert_ne(KitCard.widget("overheat", {"heat": 0.3, "vent": true}, 0.0, 2).img.get_data(), KitCard.widget("overheat", {"heat": 0.3}, 0.0, 2).img.get_data(), "the vent lamp")
 
 
 func test_coolant_and_red_hot_are_card_wide_pairs_in_the_table() -> void:
@@ -144,7 +147,7 @@ func test_coolant_and_red_hot_are_card_wide_pairs_in_the_table() -> void:
 	assert_true(CardCombos.COOLANT in CardCombos.formed(["overheat", "gold", "", "flask"]), "COOLANT works card-wide")
 	assert_true(CardCombos.RED_HOT in CardCombos.formed(["parry", "", "gold", "overheat"]), "RED HOT works card-wide")
 	assert_false(CardCombos.RED_HOT in CardCombos.formed(["overheat", "", "", ""]))
-	assert_eq(CardCombos.TABLE.size(), 39)
+	assert_eq(CardCombos.TABLE.size(), 38)   # M132.2: JUMPER is gone
 
 
 # --- 2. no cooldown, heat --------------------------------------------------------------------------
@@ -209,7 +212,7 @@ func test_heat_cools_twenty_percent_a_second() -> void:
 	assert_almost_eq(float(o.get(&"heat")), 0.6 - Tuning.card_heat_cool, 0.03, "one second: -20%")
 
 
-func test_a_full_bar_costs_a_heart_and_empties_but_waits_out_i_frames() -> void:
+func test_a_prototype_full_bar_waits_out_i_frames_then_costs_a_heart_and_locks() -> void:
 	await _boot()
 	var o := _slot("overheat", 0)
 	var h := _mortal()
@@ -220,10 +223,16 @@ func test_a_full_bar_costs_a_heart_and_empties_but_waits_out_i_frames() -> void:
 	assert_eq(h.hp(), hp, "i-frames: the bar waits")
 	assert_eq(float(o.get(&"heat")), 1.0, "...full")
 	assert_true(bool(o.widget_state()["wait"]))
+	assert_false(bool(o.call(&"cooling")), "no delay yet")
 	await wait_physics_frames(40)
 	assert_almost_eq(h.hp(), hp - Tuning.card_heat_heart, 0.001, "then the heart")
-	assert_eq(float(o.get(&"heat")), 0.0, "and the bar is empty")
 	assert_eq(int(o.get(&"hearts")), 1)
+	assert_true(bool(o.call(&"cooling")), "and the cooling delay")
+	assert_eq(int(o.get(&"locks")), 1)
+	await wait_physics_frames(roundi(Tuning.card_heat_lock * 60.0) + 2)
+	assert_false(bool(o.call(&"cooling")))
+	assert_eq(float(o.get(&"heat")), 0.0, "the bar drained to empty over the delay")
+	assert_almost_eq(h.hp(), hp - Tuning.card_heat_heart, 0.001, "one heart only")
 
 
 func test_while_the_full_bar_waits_the_dash_cools_as_usual() -> void:
@@ -240,25 +249,77 @@ func test_while_the_full_bar_waits_the_dash_cools_as_usual() -> void:
 
 # --- 3. the states ------------------------------------------------------------------------------------
 
-func test_one_point_oh_boosts_the_actives_over_half_heat() -> void:
+func test_the_cooling_delay_refuses_the_dash_then_allows_it() -> void:
 	await _boot()
-	var o := _slot("overheat", 0)
-	o.set(&"heat", 0.8)
-	assert_eq(game.heat_boost(), 1.0, "PROTOTYPE: no boost")
-	game.card.eject(0)
-	o = _slot("overheat", 0, CardModule.ONE)
-	o.set(&"heat", 0.4)
-	assert_eq(game.heat_boost(), 1.0, "under half: none")
-	o.set(&"heat", 0.6)
-	assert_eq(game.heat_boost(), Tuning.card_heat_boost, "over half: x1.25")
-	var tele := _slot("teleport", 1, CardModule.ONE)
+	var o := _slot("overheat", 0, CardModule.ONE)
+	var d := _dasher()
+	assert_eq(Tuning.card_heat_lock, 2.0)
+	for i in 5:
+		assert_true(d.try_dash(Vector2.RIGHT if i % 2 == 0 else Vector2.LEFT), "dash %d: no cooldown" % i)
+		await wait_physics_frames(14)
+	assert_true(bool(o.call(&"cooling")), "the fifth dash filled the bar (4 x 25% less what cooled): cooling")
+	assert_true(game.heat_locked())
+	assert_true(bool(game.player.get(&"dash_locked")), "the dash key is locked")
+	assert_false(d.try_dash(Vector2.RIGHT), "the dash is refused")
+	await wait_physics_frames(60)
+	assert_false(d.try_dash(Vector2.RIGHT), "still refused a second in")
+	assert_almost_eq(float(o.get(&"heat")), float(o.get(&"lock_left")) / Tuning.card_heat_lock, 0.02, "the bar drains with the delay")
+	assert_between(float(o.get(&"heat")), 0.2, 0.6)
+	assert_eq(int(o.get(&"uses")), 5, "nothing heats while it cools")
+	await wait_physics_frames(70)
+	assert_false(bool(o.call(&"cooling")), "2 s later it is over")
+	assert_false(bool(game.player.get(&"dash_locked")))
+	assert_true(d.try_dash(Vector2.RIGHT), "the dash is back")
+	await wait_physics_frames(2)
+	assert_true(d.is_ready(), "with no cooldown, as before")
+
+
+func test_the_cooling_delay_refuses_every_module_key() -> void:
+	await _boot()
+	var o := _slot("overheat", 0, CardModule.ONE)
+	var tele := _slot("teleport", 1)
+	var parry := _slot("parry", 2)
+	var beast := _slot("transform", 3, CardModule.ONE)
 	await wait_physics_frames(1)
-	o.set(&"heat", 0.7)
-	assert_true(bool(tele.call(&"blink", Vector2.RIGHT)))
-	assert_almost_eq(float(tele.get(&"last_blast")), Tuning.card_teleport_blast_radius * Tuning.card_heat_boost, 0.01, "the blink's blast is wider")
+	beast.set(&"gauge", 999)
+	assert_true(bool(beast.call(&"full")))
+	o.set(&"heat", 1.0)
+	await wait_physics_frames(2)
+	assert_true(bool(o.call(&"cooling")))
+	assert_false(bool(tele.call(&"blink", Vector2.RIGHT)), "no blink")
+	assert_false(bool(parry.call(&"start")), "no parry")
+	assert_false(bool(beast.call(&"start")), "no form")
+	assert_gt(float(beast.get(&"_leap_cool")), 1.0, "the leap is held")
+	game.card.eject(3)
+	var hook := _slot("grapple", 3)
+	await wait_physics_frames(2)
+	assert_false(bool(hook.call(&"throw", Vector2.RIGHT)), "no hook")
+	var src := FileAccess.get_file_as_string("res://card/modules/mod_slow_motion.gd") + FileAccess.get_file_as_string("res://card/modules/mod_trainer.gd") \
+			+ FileAccess.get_file_as_string("res://card/card_strategy.gd")
+	assert_eq(src.count("game.heat_locked()"), 3, "Slow motion's start, Trainer's E and STRATEGY MODE's DASH ask too")
+	await wait_physics_frames(roundi(Tuning.card_heat_lock * 60.0))
+	assert_false(bool(o.call(&"cooling")))
+	assert_true(bool(parry.call(&"start")), "after it: the parry")
+	assert_true(bool(tele.call(&"blink", Vector2.RIGHT)) or bool(tele.call(&"blink", Vector2.LEFT)), "and the blink")
 
 
-func test_overclocked_vents_a_blast_and_pays_every_other_time() -> void:
+func test_one_point_oh_a_full_bar_takes_no_heart_only_the_delay() -> void:
+	await _boot()
+	var o := _slot("overheat", 0, CardModule.ONE)
+	var h := _mortal()
+	var hp := h.hp()
+	o.set(&"heat", 1.0)
+	await wait_physics_frames(2)
+	assert_eq(h.hp(), hp, "1.0: no heart")
+	assert_eq(int(o.get(&"hearts")), 0)
+	assert_true(bool(o.call(&"cooling")), "only the delay")
+	assert_eq(int(o.get(&"vents")), 0)
+	assert_false(game.has_method(&"heat_boost"), "the x1.25 boost is gone")
+	assert_false(o.has_method(&"boosting"))
+	assert_null(Tuning.get(&"card_heat_boost"))
+
+
+func test_overclocked_vents_a_blast_and_locks_with_no_heart() -> void:
 	await _boot()
 	var o := _slot("overheat", 0, CardModule.OVERCLOCKED)
 	var foe := await _foe(Vector2(60, 0))
@@ -269,19 +330,45 @@ func test_overclocked_vents_a_blast_and_pays_every_other_time() -> void:
 	await wait_physics_frames(2)
 	assert_almost_eq(_hp(foe), 40.0 - Tuning.card_heat_vent_damage, 0.01, "the vent hits the near one")
 	assert_eq(_hp(far), 40.0, "not past its radius")
-	assert_almost_eq(h.hp(), hp - 1.0, 0.001, "the first full bar: a heart")
-	h.set(&"_invuln_until", -1.0)
+	assert_eq(h.hp(), hp, "no heart")
+	assert_eq(int(o.get(&"vents")), 1)
+	assert_true(bool(o.call(&"cooling")), "and the delay")
+	await wait_physics_frames(roundi(Tuning.card_heat_lock * 60.0) + 2)
 	o.set(&"heat", 1.0)
 	await wait_physics_frames(2)
-	assert_almost_eq(h.hp(), hp - 1.0, 0.001, "the second: free")
+	assert_eq(h.hp(), hp, "the second: no heart either")
 	assert_eq(int(o.get(&"vents")), 2)
-	h.set(&"_invuln_until", -1.0)
+
+
+func test_evolved_the_rooms_first_full_bar_has_no_delay() -> void:
+	await _boot()
+	var o := _slot("overheat", 0, CardModule.OVERCLOCKED)
+	o.set_evolved(true)
+	var foe := await _foe(Vector2(60, 0))
+	var h := _mortal()
+	var hp := h.hp()
 	o.set(&"heat", 1.0)
 	await wait_physics_frames(2)
-	assert_almost_eq(h.hp(), hp - 2.0, 0.001, "the third: a heart again")
+	assert_false(bool(o.call(&"cooling")), "the room's first: no cooling delay")
+	assert_eq(int(o.get(&"free_vents")), 1)
+	assert_eq(int(o.get(&"vents")), 1, "it still vents")
+	assert_lt(_hp(foe), 40.0)
+	assert_lt(float(o.get(&"heat")), 0.01, "the bar is empty")
+	assert_true(_dasher().try_dash(Vector2.RIGHT), "the dash goes on")
+	await wait_physics_frames(14)
+	o.set(&"heat", 1.0)
+	await wait_physics_frames(2)
+	assert_true(bool(o.call(&"cooling")), "the second: the delay")
+	assert_eq(h.hp(), hp, "never a heart overclocked")
+	await wait_physics_frames(roundi(Tuning.card_heat_lock * 60.0) + 2)
+	o.on_room_entered(game.room())
+	o.set(&"heat", 1.0)
+	await wait_physics_frames(2)
+	assert_false(bool(o.call(&"cooling")), "a new room: free again")
+	assert_eq(int(o.get(&"free_vents")), 2)
 
 
-func test_evolved_the_rooms_first_full_bar_is_free() -> void:
+func test_evolved_at_prototype_the_free_bar_costs_no_heart_either() -> void:
 	await _boot()
 	var o := _slot("overheat", 0)
 	o.set_evolved(true)
@@ -290,16 +377,12 @@ func test_evolved_the_rooms_first_full_bar_is_free() -> void:
 	o.set(&"heat", 1.0)
 	await wait_physics_frames(2)
 	assert_eq(h.hp(), hp, "the room's first: free")
-	assert_eq(int(o.get(&"free_vents")), 1)
+	assert_false(bool(o.call(&"cooling")))
 	h.set(&"_invuln_until", -1.0)
 	o.set(&"heat", 1.0)
 	await wait_physics_frames(2)
-	assert_almost_eq(h.hp(), hp - 1.0, 0.001, "the second costs")
-	o.on_room_entered(game.room())
-	h.set(&"_invuln_until", -1.0)
-	o.set(&"heat", 1.0)
-	await wait_physics_frames(2)
-	assert_almost_eq(h.hp(), hp - 1.0, 0.001, "a new room: free again")
+	assert_almost_eq(h.hp(), hp - 1.0, 0.001, "the second costs the heart")
+	assert_true(bool(o.call(&"cooling")), "and the delay")
 
 
 # --- 4. the pairs --------------------------------------------------------------------------------------
@@ -319,6 +402,24 @@ func test_coolant_a_drink_empties_the_bar() -> void:
 	o.set(&"heat", 0.8)
 	await wait_physics_frames(1)
 	assert_gt(float(o.get(&"heat")), 0.7, "no Flask, no COOLANT")
+
+
+func test_coolant_a_drink_ends_the_cooling_delay() -> void:
+	await _boot()
+	var o := _slot("overheat", 0, CardModule.ONE)
+	var flask := _slot("flask", 1)
+	await wait_physics_frames(1)
+	_health().hp_ratio = 0.5
+	o.set(&"heat", 1.0)
+	await wait_physics_frames(10)
+	assert_true(bool(o.call(&"cooling")))
+	assert_false(_dasher().try_dash(Vector2.RIGHT))
+	assert_true(bool(flask.call(&"drink")))
+	await wait_physics_frames(2)
+	assert_false(bool(o.call(&"cooling")), "COOLANT: the delay is over")
+	assert_eq(float(o.get(&"heat")), 0.0)
+	assert_eq(int(o.get(&"cools")), 1)
+	assert_true(_dasher().try_dash(Vector2.RIGHT), "the dash is back at once")
 
 
 func test_red_hot_a_parry_vents_and_over_half_heat_returns_the_shot_burning() -> void:

@@ -3,6 +3,22 @@
 Raw notes from playtests, newest first. Not decisions: each item becomes work only once the owner
 picks it (then PLAN.md gets the milestone). Logs named here stay outside the repo.
 
+## 2026-12-14: owner play of Overheat (M132) and Trace (M131)
+
+Source: owner playtest notes after M132.1. Built as M132.2 (PLAN 2.60).
+
+### Overheat
+
+1. **Near perfect.** Keep the feel; only the full bar needs more presence.
+2. **Full bar:** the player turns red with smoke rising off it, and a **2 s cooling delay** starts: no dash and no module keys until it ends.
+3. **V1.0 is too abstract:** drop the "x1.25 over half heat" boost. At V1.0 a full bar costs no heart, only the delay.
+4. **OC is good** as it is (the vent blast).
+
+### Trace
+
+5. **Too hard and the reward too small at V0.1 and V1.0:** a loop is hard to close and pays little. It must be doable from V0.1.
+6. **The blink line should be the default** (not a combo): a Teleport blink lays its line, and the line hurts enemies that cross it.
+
 ## 2026-12-08: owner review & M95 HUD/snapping pass
 
 Source: owner review of M95 captures and follow-up design notes.

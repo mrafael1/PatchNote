@@ -9,21 +9,24 @@ extends CardModule
 ## stance; a Slow motion start; a beast leap; a form started; an E capture, never SHORT CIRCUIT's).
 ## Heat cools Tuning.card_heat_cool a second (game time: on enemy turns only in a turn fight). Nothing
 ## heats in the armory (a test range); it still cools there.
-## A full bar (1.0) costs a heart (Health.take, the normal hurt: a DamageInfo of kind &"heat", the
-## player's own faction, so no module guard takes it and the room's grace does not stop it) and the
-## bar is empty again. While the player is invulnerable (a dash's, a blink's, a hit's i-frames) the
-## full bar WAITS at 100% and costs the heart when they end: i-frames are respected, never spent.
-## While it waits the cooldowns run as usual (chaining dashes cannot hold the i-frames up forever).
-## States: PROTOTYPE as above. 1.0: while the heat is over Tuning.card_heat_boost_at the active
-## modules are Tuning.card_heat_boost stronger (CardGame.heat_boost: the blink's blast damage and
-## radius, the hook's damage and its stun, the parried shot's damage, the slow's meter drains that
-## much slower, the beast's swipe and slam, the team's hits). OVERCLOCKED: a full bar VENTS: a blast
-## round the player (card_heat_vent_radius, card_heat_vent_damage, Explosion.blast, the player is not
-## pushed) and the heart is paid only every other time (the 1st, 3rd, 5th... full bar).
-## EVOLVED (Evolve overclocked right above it): the first full bar of each room vents with no heart
-## at all (a lime sign).
+## M132.2 (owner 2026-12-14, after playing it): a full bar (1.0) starts a COOLING delay of
+## Tuning.card_heat_lock seconds at every state: the dash and the module keys are refused (the
+## cooldowns are held up for the delay instead of cleared, the player's dash_locked is set, and the
+## uses that have no cooldown ask CardGame.heat_locked: Slow motion's start, Transform's form,
+## Trainer's E, STRATEGY MODE's DASH), nothing heats, the bar drains to empty over it and the player
+## glows red and smokes (OverheatFx reads cooling()). After it play goes on with no cooldowns.
+## States: PROTOTYPE: the full bar also costs a heart (Health.take, the normal hurt: a DamageInfo of
+## kind &"heat", the player's own faction, so no module guard takes it and the room's grace does not
+## stop it). While the player is invulnerable (a dash's, a blink's, a hit's i-frames) the full bar
+## WAITS at 100% and costs the heart (and starts the delay) when they end: i-frames are respected,
+## never spent; while it waits the cooldowns run as usual (no endless i-frame chain).
+## 1.0: no heart, only the delay (the old "x1.25 over half heat" boost is gone: too abstract).
+## OVERCLOCKED: the full bar also VENTS: a blast round the player (card_heat_vent_radius,
+## card_heat_vent_damage, Explosion.blast, the player is not pushed). No heart.
+## EVOLVED (Evolve overclocked right above it): the first full bar of each room is free: no cooling
+## delay (and no heart at PROTOTYPE); it still vents when overclocked (a lime sign).
 ## Pairs (card-wide, CardCombos):
-##   COOLANT (Flask)  a drink empties the bar.
+##   COOLANT (Flask)  a drink empties the bar and ends a running cooling delay.
 ##   RED HOT (Parry)  each parry vents Tuning.card_redhot_vent of heat; a shot parried while the heat
 ##                    is over card_redhot_at goes back BURNING: x card_redhot_mult damage and a flame
 ##                    trail (OverheatFx).
@@ -37,6 +40,8 @@ var fulls := 0               ## full bars
 var hearts := 0              ## hearts it cost
 var vents := 0               ## OVERCLOCKED: vent blasts
 var free_vents := 0          ## evolved: full bars that cost nothing (once a room)
+var locks := 0               ## cooling delays started
+var lock_left := 0.0         ## seconds of the cooling delay left (0: none)
 var cools := 0               ## COOLANT: drinks that emptied the bar
 var red_vents := 0           ## RED HOT: parries that vented heat
 var burning := 0             ## RED HOT: shots sent back burning
@@ -45,7 +50,6 @@ var shots: Array = []        ## burning shots in flight (OverheatFx draws their 
 var fx: Node2D
 var _seen := {}              ## a counter's name -> its last value
 var _dashes := 0             ## EventBus.player_dashed while slotted
-var _oc_fulls := 0           ## OVERCLOCKED: full bars so far (odd: a heart)
 var _free_spent := false     ## evolved: this room's free vent is used
 var _vent_until := -1.0      ## real seconds the widget shows a vent / a heart until
 var _cool_until := -1.0      ## real seconds the widget shows COOLANT's drink until
@@ -62,6 +66,7 @@ func on_slot() -> void:
 
 func on_eject() -> void:
 	heat = 0.0
+	lock_left = 0.0
 	_waiting = false
 	shots = []
 	if EventBus.player_dashed.is_connected(_on_dashed):
@@ -90,9 +95,9 @@ func _on_dashed() -> void:
 	_dashes += 1
 
 
-## 1.0 and up, the heat over Tuning.card_heat_boost_at: the active modules hit harder.
-func boosting() -> bool:
-	return state >= ONE and heat > Tuning.card_heat_boost_at
+## The COOLING delay runs: no dash, no module key (CardGame.heat_locked; OverheatFx's red and smoke).
+func cooling() -> bool:
+	return lock_left > 0.0
 
 
 ## RED HOT: a parry now sends the shot back burning.
@@ -109,6 +114,18 @@ func burning_shot(shot: Node) -> void:
 
 
 func tick(delta: float) -> void:
+	shots = shots.filter(func(s: Variant) -> bool: return is_instance_valid(s) and not (s as Node).is_queued_for_deletion())
+	if lock_left > 0.0:
+		# The cooling delay: nothing heats, the keys stay held, the bar drains with it.
+		lock_left = maxf(0.0, lock_left - delta)
+		_count_uses(false)
+		_pairs()   # COOLANT's drink ends it
+		if lock_left <= 0.0:
+			_unlock()
+		else:
+			heat = lock_left / maxf(0.01, Tuning.card_heat_lock)
+			_hold()
+		return
 	if not _waiting:
 		_cooldowns()   # a full bar waiting out i-frames lets the keys cool as usual: no endless i-frame chain
 	var n := _count_uses(true)
@@ -120,7 +137,44 @@ func tick(delta: float) -> void:
 		_full()
 	elif not _waiting:
 		heat = maxf(0.0, heat - Tuning.card_heat_cool * delta)
-	shots = shots.filter(func(s: Variant) -> bool: return is_instance_valid(s) and not (s as Node).is_queued_for_deletion())
+
+
+## The cooling delay starts: the keys are held, the player's dash is locked.
+func _lock() -> void:
+	lock_left = Tuning.card_heat_lock
+	locks += 1
+	heat = 1.0
+	_hold()
+	game.card.call(&"_dash_lock")
+
+
+## The cooling delay is over (or COOLANT ended it): the bar is empty, the keys are ready.
+func _unlock() -> void:
+	lock_left = 0.0
+	heat = 0.0
+	_cooldowns()
+	game.card.call(&"_dash_lock")
+
+
+## The cooling delay: every cooldown _cooldowns() clears is held up for what is left of it.
+func _hold() -> void:
+	if is_instance_valid(game.player):
+		var dasher := Component.find(game.player, Dasher) as Dasher
+		if dasher != null:
+			dasher.set(&"_cooldown_left", maxf(float(dasher.get(&"_cooldown_left")), lock_left))
+	var tele := game.card.module("teleport")
+	if tele != null:
+		tele.set(&"charges", 0)
+		tele.set(&"cooldown", maxf(float(tele.get(&"cooldown")), lock_left))
+	var hook := game.card.module("grapple")
+	if hook != null:
+		hook.set(&"cooldown", maxf(float(hook.get(&"cooldown")), lock_left))
+	var parry := game.card.module("parry")
+	if parry != null:
+		parry.set(&"cool_left", maxf(float(parry.get(&"cool_left")), lock_left))
+	var beast := game.card.module("transform")
+	if beast != null:
+		beast.set(&"_leap_cool", maxf(float(beast.get(&"_leap_cool")), lock_left))
 
 
 ## The dash and the module keys are ready again (cooldowns only: never a meter or a gauge).
@@ -184,6 +238,7 @@ func _pairs() -> void:
 		if _seen.has("drinks") and d > int(_seen["drinks"]) and game.card.has_combo(CardCombos.COOLANT):
 			heat = 0.0
 			_waiting = false
+			lock_left = 0.0   # M132.2: the drink ends a running cooling delay (tick unlocks)
 			cools += 1
 			_cool_until = RunState.real_time() + 0.8
 			game.combo_fired(CardCombos.COOLANT, id)
@@ -202,8 +257,9 @@ func _pairs() -> void:
 		_seen["parries"] = p
 
 
-## The bar is full: a heart (OVERCLOCKED: every other time, and a vent blast; evolved: the room's
-## first is free), then it is empty. Waits while the player cannot be hurt.
+## The bar is full: the cooling delay starts (PROTOTYPE: and a heart, waiting while the player
+## cannot be hurt; OVERCLOCKED: and a vent blast). Evolved: the room's first is free (no delay, no
+## heart), the bar just empties.
 func _full() -> void:
 	heat = 1.0
 	if not is_instance_valid(game.player):
@@ -211,35 +267,36 @@ func _full() -> void:
 	var h := Component.find(game.player, Health) as Health
 	if h == null or h.dead:
 		return
-	if h.is_invulnerable():
+	var free := evolved() and not _free_spent
+	var pay := state < ONE and not free
+	if pay and h.is_invulnerable():
 		if not _waiting:
 			waits += 1
 		_waiting = true
 		return
 	_waiting = false
 	fulls += 1
-	var pay := true
 	var me: Vector2 = game.player.global_position
-	if state >= OVERCLOCKED:
-		_oc_fulls += 1
-		pay = _oc_fulls % 2 == 1
+	var vented := state >= OVERCLOCKED
+	if vented:
 		vents += 1
 		Explosion.blast(me, Tuning.card_heat_vent_radius, Tuning.card_heat_vent_damage,
 				Tuning.card_heat_vent_knockback, &"blast", SOURCE, false)
-	if evolved() and not _free_spent:
+	_vent_until = RunState.real_time() + 0.8
+	if is_instance_valid(fx) and (pay or vented or not free):
+		fx.call(&"burnt" if pay else (&"vent" if vented else &"cooling"), me)
+	if free:
 		_free_spent = true
 		free_vents += 1
-		pay = false
+		heat = 0.0
 		evo_sign()
-	heat = 0.0
-	_vent_until = RunState.real_time() + 0.8
-	if is_instance_valid(fx):
-		fx.call(&"burnt" if pay else &"vent", me)
+		return
 	if pay and h.take(DamageInfo.make(Tuning.card_heat_heart, &"heat", &"player", me, SOURCE)):
 		hearts += 1
+	_lock()
 
 
 func widget_state() -> Dictionary:
 	var now := RunState.real_time()
-	return {"level": state, "heat": heat, "hot": boosting(), "vent": now < _vent_until, "cool": now < _cool_until,
-		"free": state >= OVERCLOCKED and _oc_fulls % 2 == 1, "wait": _waiting}
+	return {"level": state, "heat": heat, "vent": now < _vent_until, "cool": now < _cool_until, "wait": _waiting,
+		"lock": clampf(lock_left / maxf(0.01, Tuning.card_heat_lock), 0.0, 1.0), "secs": roundi(Tuning.card_heat_lock)}

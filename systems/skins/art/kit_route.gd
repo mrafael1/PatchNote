@@ -161,7 +161,6 @@ const GLYPHS := {
 	"COLD STORAGE": ["...#...", "#.###.#", ".#.#.#.", "###+###", ".#.#.#.", "#.###.#", "...#..."],   # M130: a snowflake (the bank's vault, cold)
 	"LIGHTNING ROD": ["..#...+", ".###.+.", "..#.+..", "..#..+.", "..#.+..", "..#+...", "#####.."],   # M130: a rod and the bolt it draws
 	"SCRAPYARD": ["##...##", "#+#.#+#", ".#...#.", "...#...", ".#...#.", "#+#.#+#", "##...##"],   # M130: a crate in four flying pieces
-	"JUMPER": ["#.....+", "##...+.", "#.#.+..", "#..#...", "#...#..", "#....#.", "#######"],   # M131: a blink's line closing a corner of trace
 	"SHORT CIRCUIT": ["#######", "#.....#", "#..+..#", "#.+++.#", "#..+..#", "#.....#", "###.###"],   # M131: a closed trace loop, a spark caught inside
 	"COOLANT": ["...#...", "..#.#..", ".#...#.", "#..+..#", "#.+++.#", ".#...#.", "..###.."],   # M132: a drop of coolant, the cold in it
 	"RED HOT": ["...+...", "..#+#..", "..#+#..", ".#+++#.", "#++#++#", "#+###+#", ".#####."],   # M132: a flame, its hot core

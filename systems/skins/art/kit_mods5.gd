@@ -82,6 +82,7 @@ static func sweep(id: String, s: Dictionary, u: float) -> Dictionary:
 		out["lay"] = u > 0.1 and u < 0.6
 		out["zap"] = u >= 0.6 and u < 0.9
 		out["n"] = 1 if u >= 0.6 else 0
+		out["wire"] = u > 0.3 and u < 0.5
 		return out
 	out["pull"] = u > 0.15 and u < 0.85
 	out["n"] = int(round(u * 3.0))
@@ -233,8 +234,10 @@ static func _ring_pts() -> Array[Vector2i]:
 
 
 ## Trace. s: level, n (loops closed), lay (a trace is being laid now), zap (a loop just zapped),
-## hold (overclocked: the walk trace's key held).
-## PROTOTYPE: a copper loop in its window laid by a running head, a bug inside, the counter.
+## hold (overclocked: the walk trace's key held), wire (M132.2: a live trace just hurt an enemy).
+## PROTOTYPE: a copper loop in its window laid by a running head, three bugs inside (a loop zaps
+## every one: all three light), a fourth bug on the wire itself (the live wire: it lights on a wire
+## hit), the counter.
 ## 1.0: + the stun lamp (stars over a bolt). OVERCLOCKED: + the walk lamp (the dash key's cap, a
 ## footprint trail).
 static func _trace(g: KitBuf, s: Dictionary, t: float) -> void:
@@ -266,10 +269,17 @@ static func _trace(g: KitBuf, s: Dictionary, t: float) -> void:
 	# The pads where pieces meet.
 	for q: Vector2i in [Vector2i(8, 8), Vector2i(32, 8), Vector2i(8, 32), Vector2i(32, 32)]:
 		g.rect(q.x, q.y, 4, 4, k).rect(q.x + 1, q.y + 1, 2, 2, gd[4] if zap else gd[2])
-	# The bug inside; a zap lights it cyan.
-	g.grid(KitMods.BUG, {"X": cy[4] if zap else KitArt.c("red", 3), "k": k}, 19, 19)
-	if zap and not still:
-		g.grid(["..X", ".X.", "XXX", ".X.", "X.."], {"X": Color.WHITE}, 26, 15)
+	# The bugs inside: a zap lights every one cyan (M132.2: a loop zaps all of them).
+	for q: Vector2i in [Vector2i(14, 14), Vector2i(24, 17), Vector2i(17, 24)]:
+		g.grid(KitMods.BUG, {"X": cy[4] if zap else KitArt.c("red", 3), "k": k}, q.x, q.y)
+		if zap and not still:
+			g.grid(["..X", ".X.", "XXX", ".X.", "X.."], {"X": Color.WHITE}, q.x + 5, q.y - 3)
+	# The live wire: a bug on the trace itself, lit gold when the wire bites.
+	var wire := bool(s.get("wire", false))
+	g.rect(30, 19, 7, 7, k)
+	g.grid(KitMods.BUG, {"X": gd[4] if wire else KitArt.c("red", 2), "k": k}, 31, 20)
+	if wire and not still:
+		g.put(29, 18, Color.WHITE).put(37, 18, Color.WHITE).put(29, 26, Color.WHITE).put(37, 26, Color.WHITE)
 	# The counter: loops closed.
 	g.rect(43, 3, 18, 10, k).rect(44, 4, 16, 8, KitArt.c("ink", 1))
 	var num := str(clampi(int(s.get("n", 0)), 0, 999))

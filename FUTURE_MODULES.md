@@ -199,7 +199,9 @@ nine pairs below (all but SMELTER) and the legendaries STAMPEDE and BLADE DANCE 
   pieces that hit enemies on the way).
 - **Overheat** (RISK; BUILT M132, PLAN 2.58): no cooldown on the dash and the module keys, but each
   use fills a heat bar; a full bar costs a heart. 1.0 makes the active modules x1.25 over half heat,
-  OC vents a blast and pays every other time. Its pairs, BUILT M132: COOLANT (+ Flask: a drink empties
+  OC vents a blast and pays every other time. Reworked M132.2 (PLAN 2.60, owner 2026-12-14): a full
+  bar starts a 2 s cooling delay (no keys, red and smoking) at every state; P also a heart, 1.0 only
+  the delay (the boost is gone), OC vents and the delay, no heart. Its pairs, BUILT M132: COOLANT (+ Flask: a drink empties
   the bar), RED HOT (+ Parry: a parry vents heat; over half heat the shot goes back burning).
 - **Hacking**: later. It needs stage furniture to hack first (turrets and the like).
 - Dropped: the "cooler" (an adjacent module acts one state higher): it is what Evolve already does.
@@ -216,7 +218,7 @@ second draft; tags and teeth colours are not chosen.
 
 | Module | The verb | PROTOTYPE | 1.0 | OVERCLOCKED |
 |---|---|---|---|---|
-| TRACE (BUILT M131, PLAN 2.57; MOVE) | Encircle: the dash lays a copper trace; a closed loop short-circuits what is inside | a 2 s trace from the dash only; a loop zaps 2 | the trace lasts 3 s and the zap stuns 0.5 s | hold the key to lay the trace while walking |
+| TRACE (BUILT M131, PLAN 2.57; MOVE) | Encircle: the dash lays a copper trace; a closed loop short-circuits what is inside | a 2 s trace from the dash only; a loop zaps 2 (M132.2: 4 s, a live wire, loops meet at 2 tiles and zap all) | the trace lasts 3 s and the zap stuns 0.5 s (M132.2: 5 s) | hold the key to lay the trace while walking |
 | UNDO | Take it back: a key rewinds you (not the world) | 2 s back, position only, an 8 s cooldown | 3 s back, the magazine too | also the hearts lost in those 3 s, once a room |
 | CURSOR | The mouse pointer is a body in the room | it pokes what it touches (1 damage, each enemy once a second) | a poke stuns 0.3 s; click-drag moves pickups and crates | click-drag a common enemy and drop it (never an elite or a boss) |
 | PORT FORWARDING | Redirect: two linked ports, a shot that enters one leaves the other | your shots; the ports last 6 s | the ports stay until replaced; a forwarded shot hits x1.25 | enemy shots are forwarded too |
@@ -248,7 +250,8 @@ shoots, CURSOR's box-select, PORT FORWARDING carrying the player.
   run, full stop, reduce_flashing shows the band complete with no white frames or flying chips.
 - **SHORT CIRCUIT** (BUILT M131, PLAN 2.57; TRACE + Trainer + Grapple): everything inside a closed loop is captured at
   once; the hook closes loops from afar. With it, the pair **JUMPER** (TRACE + Teleport: the blink
-  lays trace from where you start to where you land; BUILT M131, owner pick 2026-12-14).
+  lays trace from where you start to where you land; BUILT M131, owner pick 2026-12-14; removed
+  M132.2: the blink line is Trace's default now, a live wire hurting crossers).
 - **HOTFIX** (Mutation + Path + Lucky Charm): at each room's door, pick one line of patch notes for
   that room (a nerf to them, a removal, a trade for you).
 - Not picked: FORK() (UNDO + Trainer + Slow motion: each undo leaves a replaying past self). The

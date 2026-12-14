@@ -325,7 +325,7 @@ func _catch(foe: Node2D) -> void:
 		module.call(&"caught", foe)   # M80 IDENTITY THEFT: a champion's crown comes off first
 	var h := Component.find(foe, Health) as Health
 	if h != null:
-		h.take(DamageInfo.make(Tuning.card_hook_damage * game.heat_boost(), &"projectile", &"player", head, &"card_grapple"))   # M132: Overheat 1.0
+		h.take(DamageInfo.make(Tuning.card_hook_damage, &"projectile", &"player", head, &"card_grapple"))
 	if module != null:
 		module.set(&"hits", int(module.get(&"hits")) + 1)
 	if not is_instance_valid(foe) or foe.is_queued_for_deletion() or (h != null and h.dead):

@@ -284,6 +284,8 @@ func target_of(p: Vector2, reach_px: float) -> Vector2:
 func can_move(dash := false) -> bool:
 	if phase != YOU or moved:
 		return false
+	if dash and game.heat_locked():
+		return false   # M132.2: Overheat's cooling delay
 	if deck_on():
 		# the hand: the selected MOVE or DASH card is the cost
 		return played < Tuning.card_strategy_play and selected() == (DASH if dash else MOVE)
