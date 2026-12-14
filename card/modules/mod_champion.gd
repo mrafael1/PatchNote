@@ -53,6 +53,7 @@ var worn := false            ## M80 IDENTITY THEFT: a stolen crown sits on the p
 var stolen := 0              ## crowns stolen
 var crowns_paid := 0         ## stolen crowns that paid their bounty (lost or cashed in)
 var link_chips := 0          ## M102: LINK CHIPs champions dropped (at most one a room)
+var last_calls := 0          ## M129 LAST CALL: flask charges a champion's kill refilled
 
 
 func _memo() -> Dictionary:
@@ -149,6 +150,23 @@ func on_enemy_died(enemy: Node) -> void:
 		return
 	_champs.erase(enemy)
 	_pay((enemy as Node2D).global_position, game.current)
+	_last_call()
+
+
+## M129 LAST CALL (with Flask, card-wide): a champion's kill refills Tuning.card_lastcall_charges flask
+## charges (to the flask's max). A drink during CROWN RUSH lengthens it (mod_flask.gd).
+func _last_call() -> void:
+	if not game.card.has_combo(CardCombos.LAST_CALL):
+		return
+	var flask := game.card.module("flask")
+	if flask == null:
+		return
+	var was := int(flask.get(&"charges"))
+	flask.set(&"charges", mini(was + maxi(1, Tuning.card_lastcall_charges), int(flask.call(&"max_charges"))))
+	if int(flask.get(&"charges")) > was:
+		last_calls += 1
+		game.reward_fx("flask")
+		game.combo_fired(CardCombos.LAST_CALL, id)
 
 
 ## A champion's bounty at `at` (it fell there; M80: or the stolen crown paid), counted for room

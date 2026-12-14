@@ -21,6 +21,9 @@ extends CardModule
 ## M117.6 (owner: "it does not call for a parry"): each blink with it flashes the Parry module's
 ## stance arc where it left and where it lands, and every reflected shot or hit foe gets the
 ## parry hit (game.parry_tp_fx).
+## M129 TIME BOMB (with Timer, card-wide): while a par clock runs every blink blasts where the player
+## left (a prototype too), its radius and damage x (1 + Tuning.card_timebomb_grow x the share of
+## the par left); a par beaten gives every charge back (mod_timer.gd).
 
 var cooldown := 0.0          ## seconds until the next charge is back (0: all are)
 var charges := 1
@@ -33,6 +36,8 @@ var decoy: CardDecoy         ## M77d: the decoy standing now (null: none)
 var decoys := 0
 var _decoy_ready_at := -INF  ## game seconds when a new decoy may stand (the review's rest)
 var parried := 0             ## M78b PARRY BLINK: attacks reflected
+var bombs := 0               ## M129 TIME BOMB: blasts the par grew
+var last_blast := 0.0        ## ...the radius of the last blast (world px; tests)
 
 
 func replaces_dash() -> bool:
@@ -67,15 +72,17 @@ func tick(delta: float) -> void:
 		if cooldown <= 0.0:
 			charges += 1
 			cooldown = Tuning.card_teleport_cooldown if charges < max_charges() else 0.0
-	var want := pressed or Input.is_action_just_pressed(&"dash")
+	var want := (pressed or Input.is_action_just_pressed(&"dash")) and not game.turn_fight()   # M128: STRATEGY MODE's DASH is the bar's
 	pressed = false
 	if want and owns_key():
 		blink()
 
 
 ## Where a blink along `dir` lands: as far as the body's own shape travels before a wall, then
-## back by 8 px steps while it would stand on an enemy.
-func landing(dir: Vector2) -> Vector2:
+## back by 8 px steps while it would stand on an enemy. M134.1: `far` (STRATEGY MODE's BLINK, a click
+## inside the ring) a shorter blink; < 0 the full distance.
+func landing(dir: Vector2, far := -1.0) -> Vector2:
+	var dist := Tuning.card_teleport_distance if far < 0.0 else minf(far, Tuning.card_teleport_distance)
 	var body := game.player
 	var from := body.global_position
 	var shape: Shape2D = null
@@ -89,11 +96,11 @@ func landing(dir: Vector2) -> Vector2:
 	var q := PhysicsShapeQueryParameters2D.new()
 	q.shape = shape
 	q.transform = Transform2D(0.0, from)
-	q.motion = dir * Tuning.card_teleport_distance
+	q.motion = dir * dist
 	q.collision_mask = Tuning.LAYER_WORLD
 	q.exclude = [body.get_rid()]
 	var r := space.cast_motion(q)
-	var d := Tuning.card_teleport_distance * (float(r[0]) if r.size() >= 2 else 1.0)
+	var d := dist * (float(r[0]) if r.size() >= 2 else 1.0)
 	q.motion = Vector2.ZERO
 	q.collision_mask = Tuning.LAYER_ENEMY_BODY
 	while d > 0.0:
@@ -105,8 +112,8 @@ func landing(dir: Vector2) -> Vector2:
 
 
 ## One blink (`dir` ZERO: the move input, else the aim). False if it is cooling, has no
-## direction, or a wall is right there (nothing is spent).
-func blink(dir := Vector2.ZERO) -> bool:
+## direction, or a wall is right there (nothing is spent). M134.1: `far` as landing's (STRATEGY MODE).
+func blink(dir := Vector2.ZERO, far := -1.0) -> bool:
 	if charges <= 0 or not is_instance_valid(game.player):
 		return false
 	var body := game.player
@@ -118,7 +125,7 @@ func blink(dir := Vector2.ZERO) -> bool:
 		return false
 	dir = dir.normalized()
 	var from := body.global_position
-	var to := landing(dir)
+	var to := landing(dir, far)
 	if from.distance_to(to) < Tuning.card_teleport_min:
 		return false
 	var mover := Component.find(body, Mover) as Mover
@@ -134,16 +141,41 @@ func blink(dir := Vector2.ZERO) -> bool:
 	used += 1
 	last_from = from
 	last_to = to
-	if state >= ONE:
+	var bomb := time_bomb()
+	if state >= ONE or bomb > 0.0:
 		blasts += 1
-		Explosion.blast(from, Tuning.card_teleport_blast_radius * (1.0 + game.card.boost("blink_radius")), Tuning.card_teleport_blast_damage,
+		var grow := 1.0 + Tuning.card_timebomb_grow * bomb
+		last_blast = Tuning.card_teleport_blast_radius * (1.0 + game.card.boost("blink_radius")) * grow
+		Explosion.blast(from, last_blast, Tuning.card_teleport_blast_damage * grow,
 				Tuning.card_teleport_blast_knockback, &"blast", &"", false)
+		if bomb > 0.0:
+			bombs += 1
+			game.combo_fired(CardCombos.TIME_BOMB, "timer")
 	game.blink_fx(from, to)
 	if game.card.has_combo(CardCombos.PARRY_BLINK):
 		parry(from, to)
 	if evolved():
 		_leave_decoy(from)
 	return true
+
+
+## M129 TIME BOMB: the share of the par left (0..1) while a par clock runs with the pair on the
+## card; 0 otherwise (a clock that is not running never grows a blast).
+func time_bomb() -> float:
+	if not game.card.has_combo(CardCombos.TIME_BOMB):
+		return 0.0
+	var timer := game.card.module("timer")
+	if timer == null or not bool(timer.get(&"running")) or float(timer.get(&"par")) <= 0.0:
+		return 0.0
+	return clampf(float(timer.get(&"left")) / float(timer.get(&"par")), 0.0, 1.0)
+
+
+## M129 TIME BOMB: a par beaten: every charge back. True when one was missing.
+func recharge() -> bool:
+	var was := charges < max_charges() or cooldown > 0.0
+	charges = max_charges()
+	cooldown = 0.0
+	return was
 
 
 ## M78b PARRY BLINK: the attacks along the blink from `from` to `to` (world px) are reflected.

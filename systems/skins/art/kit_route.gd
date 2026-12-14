@@ -134,8 +134,6 @@ const GLYPHS := {
 	"PARRY BLINK": ["#######", "#..#..#", "#..#..#", "#######", ".#.#.#.", "..###..", "...#..."],
 	"DEAD-EYE": ["..###..", ".#...#.", "#.....#", "#..+..#", "#.....#", ".#...#.", "..###.."],
 	"ROULETTE ROUTE": ["..###..", ".#.#.#.", "#..#..#", "###+###", "#..#..#", ".#.#.#.", "..###.."],
-	"STEP MODE": [".....##", ".....##", "...####", "...####", ".######", ".######", "#######"],
-	"HOUSE EDGE": ["...#...", "..###..", ".#####.", "#######", ".#...#.", ".#.+.#.", ".#.+.#."],
 	"IDENTITY THEFT": ["##...##", "#######", "#.+#+.#", "###.###", ".#...#."],
 	"YEET": ["..###..", ".#...#.", "#.....#", "......#", "....#.#", ".....##", "....###"],
 	"PAY TO WIN": ["...#...", ".#####.", "#..#...", ".#####.", "...#..#", ".#####.", "...#..."],
@@ -146,6 +144,33 @@ const GLYPHS := {
 	"ALPHA": ["#.....#", "##...##", "#+###+#", ".#####.", ".##+##.", "..###..", "...#..."],   # M109: a beast's head
 	"HIGH ROLLER": ["#######", "#.#.#.#", "#+#+#+#", "#.#.#.#", "#######", "..#.#..", ".#####."],   # M117.6: three reels on a stand
 	"CHEATER": ["..###..", ".#+++#.", "#+#+#+#", "#++#++#", "#+#+#+#", ".#+++#.", "..###.."],   # M117.6: a loaded coin
+	"STRATEGY MODE": ["...#...", "..###..", "..###..", "...#...", "..###..", ".#####.", "#######"],   # M128: a pawn on its base
+	"SPIN CYCLE": ["..###..", ".#...##", "#....##", "#..+..#", "#.....#", ".#...#.", "..###.."],   # M129: a turn round a point
+	"LAST CALL": ["#.#.#.#", "#######", "..###..", "..#.#..", ".#+++#.", "#+++++#", ".#####."],   # M129: a crowned flask
+	"HIVE MIND": [".#...#.", "#+#.#+#", ".#.#.#.", "..#+#..", ".#.#.#.", "#+#.#+#", ".#...#."],   # M129: a pack of four
+	"PATIENT ZERO": ["#..#..#", ".......", "...#...", "#.#+#.#", "...#...", ".......", "#..#..#"],   # M129: one spreads to its neighbours
+	"RICOCHET": ["#.....#", ".#...#.", "..#.#..", "...#...", "+.+.+.+"],   # M129: a bounce and its burst
+	"PIGGYBACK": ["#.....#", "#######", "#+###+#", "###+###", "##+.+##", "#######", ".#...#."],   # M129: the piggy's face
+	"TIME BOMB": ["....#.#", ".....#.", "..###..", ".#####.", "##+####", ".#####.", "..###.."],   # M129: a bomb and its fuse
+	"DOUBLE OR NOTHING": ["###.###", "#+#.#.#", "###.###", ".......", "###.###", "#.#.#+#", "###.###"],   # M129: two caches, one empty
+	"SPEED LOADER": ["..###..", ".#+#+#.", "##...##", "#+.#.+#", "##...##", ".#+#+#.", "..###.."],   # M129: a speed loader's six rounds
+	"STAMPEDE": ["#.....#", "#.....#", ".#...#.", "..###..", ".#+#+#.", ".#####.", "..#.#.."],   # M129: a bull's head, horns up
+	"BLADE DANCE": ["..#...#", ".#...#.", "#...#..", "...#...", "..#...#", ".#...#.", "#...#.."],   # M129: three cuts in a row
+	"POLARITY": ["###.+..", "#....+.", "#.....+", "#......", "#.....+", "#....+.", "###.+.."],   # M130: a magnet's poles and its field
+	"COLD STORAGE": ["...#...", "#.###.#", ".#.#.#.", "###+###", ".#.#.#.", "#.###.#", "...#..."],   # M130: a snowflake (the bank's vault, cold)
+	"LIGHTNING ROD": ["..#...+", ".###.+.", "..#.+..", "..#..+.", "..#.+..", "..#+...", "#####.."],   # M130: a rod and the bolt it draws
+	"SCRAPYARD": ["##...##", "#+#.#+#", ".#...#.", "...#...", ".#...#.", "#+#.#+#", "##...##"],   # M130: a crate in four flying pieces
+	"COOLANT": ["...#...", "..#.#..", ".#...#.", "#..+..#", "#.+++.#", ".#...#.", "..###.."],   # M132: a drop of coolant, the cold in it
+	"RED HOT": ["...+...", "..#+#..", "..#+#..", ".#+++#.", "#++#++#", "#+###+#", ".#####."],   # M132: a flame, its hot core
+	"HOTFIX": ["#####..", "#...##.", "#+##.##", "#.....#", "#+###.#", "#.....#", "#######"],   # M137: a page of patch notes, its corner folded
+	"CLICK TO HOOK": ["#......", "##.....", "#+#....", "#++#...", "###..#.", "....#.#", ".....##"],   # M137.2: the pointer, the hook's claw at its tip
+	"COPY PASTE": ["####...", "#++#...", "#++#...", "#######", "...#++#", "...#++#", "...####"],   # M137.2: a crate and its copy
+	"IN TIME": ["..###..", ".#.+.#.", "#..+..#", "#..+..#", "#.....#", ".#...#.", "..###.."],   # M137.2: a clock face, its hand on the beat
+	"MUTAGEN": ["#.....#", ".#...#.", "..+++..", "...#...", "..+++..", ".#...#.", "#.....#"],   # M138.2: a twist of two strands (the rule, and yours)
+	"GUN DOG": ["#####..", "#+####.", "..##...", "..#..#.", "....#.#", "...#+#.", "...###."],   # M138.2: a gun over a paw
+	"BLOWBACK": ["#..#..#", ".#.#.#.", "..+++..", "###+###", "..+++..", ".#.#.#.", "#..#..#"],   # M138.2: the vent's burst
+	"CTRL+Z": ["..###..", ".#...#.", "+++..#.", ".+.####", "...#++#", "...#++#", "...####"],   # M138.2: the rewind arrow over a crate
+	"QUANTIZE": ["+.#.#.#", ".+.....", "#.+.#.#", "...+...", "#.#.+.#", ".....+.", "#.#.#.+"],   # M138: the tile grid's corners, a step on each beat down it
 	# Timed buffs.
 	"OVERDRIVE": ["#...#..", ".#...#.", "..+...+", ".#...#.", "#...#.."],   # M108: Parry overclocked
 	"QUICK-DRAW": ["######+", "######.", ".##.#..", ".##....", ".##...."],
@@ -176,7 +201,7 @@ static func glyph_key(name: String, stat := "") -> String:
 static func buff_chip(rows: Array, tones: Array, rim: Array, frac := -1.0, white := false, kind := "", n := 1, boosted := false) -> KitBuf:
 	var g := KitBuf.new(CHIP, CHIP_H)
 	var k := KitArt.ink()
-	var hot := kind == "snap" and n >= 3
+	var hot := (kind == "snap" or kind == "legend") and n >= 3   # M127: a legendary's pulse lights it the same way
 	g.rect(1, 0, CHIP - 2, CHIP_H, k).rect(0, 1, CHIP, CHIP_H - 2, k)
 	g.rect(1, 1, CHIP - 2, CHIP_H - 2, rim[3] if hot else rim[2]).rect(1, 1, CHIP - 2, 1, rim[4] if hot else rim[3])
 	g.rect(2, 2, GLYPH + 2, GLYPH + 2, KitArt.c("ink", 1))
@@ -194,7 +219,7 @@ static func buff_chip(rows: Array, tones: Array, rim: Array, frac := -1.0, white
 		g.rect(1, fy, CHIP - 2, 2, k).rect(1, fy, lit, 2, rim[4]).rect(1, fy + 1, lit, 1, rim[3])
 	else:
 		g.rect(1, fy + 1, CHIP - 2, 1, rim[1])
-	if kind == "secret":
+	if kind == "secret" or kind == "legend":   # M127: a legendary (gold) is a secret combo too
 		cut_corners(g)
 	if boosted:
 		var gd := KitArt.ramp("gold")

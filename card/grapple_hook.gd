@@ -20,6 +20,20 @@ extends Node2D
 ## player and is taken as if walked onto). It reels it in Tuning.card_hook_reel_s ("reel"; the item's own view rides the hook).
 ## Something still locked (a fresh drop, the tutorial's held chips) or already at the player's
 ## feet is passed over. YEET: the crate is reeled the same way and the player HOLDS it (Crates.hold).
+## M137.2 CLICK TO HOOK: a hook with a `target` (the pointer's point) flies to it over what lies on the
+## way (a wall still stops it); at its end it takes the enemy nearest the point within
+## Tuning.card_clickhook_reach, else the floor thing nearest it, else winds back.
+## M138.1 (owner 2026-12-15: "the hook's visual must also go to the destination"): the M137.2 hook
+## stopped at its range (8 tiles) but still took what lay at a farther pointer, so the drawn claw and
+## chain ended short of what it caught. Now a targeted hook flies all the way to the pointer (it is on
+## the room's floor: at most the room's width), and what it takes is found round its head (draw_head).
+## M138.2 CABLE MANAGEMENT (Port forwarding on the card, any state; no pair): flying into a standing port
+## the hook comes out of the other one (PortForwarding.hook_through; once a throw: `via`) and flies on
+## the same way, its range counted on. What it bites beyond comes back the same way (a pull, a reel and
+## the hook winding back run out-port then in-port: _along), and a zip pulls the player into the port
+## it went in by, out of the other (carried_out), then on to the wall. The chain is drawn in two: from
+## the player to the port it entered, and from the port it left to the claw. A targeted hook (CLICK TO
+## HOOK) flies on as a plain one from there.
 
 const LINK := 4.0            ## art px between two links of the chain
 const BACK_S := 0.12         ## an empty hook winds back this fast
@@ -48,6 +62,11 @@ var _reel_from := Vector2.ZERO
 var _reel_room := 0          ## the room (CardGame.here) it was caught in
 var _reel_view: Node2D       ## a chip's / core's / gun's view on the frame (it rides the hook)
 var _reel_done := false
+var target := Vector2.INF    ## M137.2 CLICK TO HOOK: the point it flies to (INF: a plain throw)
+## M138.2 CABLE MANAGEMENT: {} or the pass through the ports: "in" (where it entered), "out" (where it
+## left), "from" / "to" (the two ports' indexes), "a" / "b" (the two ports' middles).
+var via := {}
+var _past := false           ## ...what it brings back has come out on the player's side
 
 
 func _ready() -> void:
@@ -74,21 +93,40 @@ func _physics_process(delta: float) -> void:
 			_reel_step()
 		_:
 			var u := clampf(age / BACK_S, 0.0, 1.0)
-			head = _back_from.lerp(_anchor(), u)
+			head = _along(_back_from, _anchor(), u)
 			if u >= 1.0:
 				_end()
 				return
 	queue_redraw()
 
 
+## How far this leg flies: the range, or (CLICK TO HOOK) the pointer's point (M138.1: however far:
+## the pointer is on the floor).
+func reach() -> float:
+	if target == Vector2.INF:
+		return Tuning.card_hook_range
+	return from.distance_to(target)
+
+
+## M138.1: where the claw is drawn now (world px): the head (the chain runs from the anchor to it).
+func draw_head() -> Vector2:
+	return head
+
+
 func _fly(delta: float) -> void:
 	var step := Tuning.card_hook_speed * delta
 	var a := head
-	var b := head + dir * minf(step, Tuning.card_hook_range - travelled)
+	var b := head + dir * minf(step, reach() - travelled)
+	var hop := _port_pass(a, b)   # M138.2 CABLE MANAGEMENT: up to the port's mouth this tick
+	if not hop.is_empty():
+		b = Vector2(hop["in"])
 	travelled += a.distance_to(b)
 	var best: Node2D = null
 	var best_t := 2.0
+	var precise := target != Vector2.INF
 	for e in get_tree().get_nodes_in_group(&"enemy"):
+		if precise:
+			break   # M137.2: it flies over what is on its way
 		var foe := e as Node2D
 		var kit := e.get_node_or_null(^"Kit") as KitActor
 		if kit == null or foe == caught or not EnemyCommon.targetable(foe):
@@ -100,7 +138,7 @@ func _fly(delta: float) -> void:
 			best_t = t
 			best = foe
 	# M117.6: the first thing on the floor along the line (an enemy met first or at once wins).
-	var item := _first_item(a, b)
+	var item := _first_item(a, b) if not precise else []
 	var item_first := not item.is_empty() and float(item[0]) < best_t
 	var first_t := float(item[0]) if item_first else best_t
 	var space := get_world_2d().direct_space_state
@@ -128,13 +166,114 @@ func _fly(delta: float) -> void:
 		_catch(best)
 		return
 	head = b
-	if travelled >= Tuning.card_hook_range - 0.5:
+	if not hop.is_empty():
+		_through(hop)
+		return
+	if travelled >= reach() - 0.5:
+		if precise:
+			_at_point()
+			return
 		_go_back()
+
+
+## M138.2 CABLE MANAGEMENT: the port pass of the move a -> b ({} none: no Port forwarding, the ports not
+## both standing, or this throw went through once already).
+func _port_pass(a: Vector2, b: Vector2) -> Dictionary:
+	if not via.is_empty() or game == null or game.card == null:
+		return {}
+	var port := game.card.module("port_forwarding")
+	if port == null:
+		return {}
+	return port.call(&"hook_through", a, b, dir)
+
+
+## M138.2: the hook entered a port: it leaves the other and flies on (a targeted one as a plain hook).
+func _through(hop: Dictionary) -> void:
+	var port := game.card.module("port_forwarding")
+	var ports: Array = port.get(&"ports")
+	via = {"in": hop["in"], "out": hop["out"], "from": int(hop["from"]), "to": int(hop["to"]),
+		"a": ports[int(hop["from"])], "b": ports[int(hop["to"])]}
+	head = Vector2(hop["out"])
+	_past = false
+	if target != Vector2.INF:
+		target = Vector2.INF
+	port.call(&"hook_passed", int(hop["from"]), int(hop["to"]))
+
+
+## M138.2: a point `u` (0..1) of the way from `p` (beyond the ports when the hook went through) to `q`
+## (the player's side): through the port it left, then out of the one it entered. A straight lerp with
+## no pass.
+func _along(p: Vector2, q: Vector2, u: float) -> Vector2:
+	if via.is_empty():
+		return p.lerp(q, u)
+	var b := Vector2(via["b"])
+	var a := Vector2(via["a"])
+	var l1 := p.distance_to(b)
+	var l2 := a.distance_to(q)
+	var d := u * (l1 + l2)
+	_past = d > l1 and l1 + l2 >= 0.001
+	if not _past:
+		return p.lerp(b, d / maxf(l1, 0.001))
+	return a.lerp(q, (d - l1) / maxf(l2, 0.001))
+
+
+## M138.2: true while the head is beyond the ports (the chain is drawn in two).
+func beyond() -> bool:
+	return not via.is_empty() and not _past
+
+
+## M137.2 CLICK TO HOOK: the hook reached its point: the enemy nearest it within
+## Tuning.card_clickhook_reach is caught, else the floor thing nearest it is reeled, else it winds back.
+func _at_point() -> void:
+	var r := Tuning.card_clickhook_reach
+	var best: Node2D = null
+	var best_d := r
+	for e in get_tree().get_nodes_in_group(&"enemy"):
+		var foe := e as Node2D
+		if foe == null or foe == caught or not EnemyCommon.targetable(foe) or foe.has_meta(&"card_ally"):
+			continue
+		var d := foe.global_position.distance_to(head)   # M138.1: round the claw (it stands on the point)
+		if d <= best_d:
+			best_d = d
+			best = foe
+	target = Vector2.INF   # a chain leg after it flies as a plain one
+	if best != null:
+		_catch(best)
+		return
+	var item: Array = []
+	best_d = r
+	for s: Array in _spots():
+		var d := Vector2(s[2]).distance_to(head)
+		if d <= best_d:
+			best_d = d
+			item = s
+	if not item.is_empty():
+		_reel(item)
+		return
+	_go_back()
 
 
 ## M117.6: the first thing lying on the floor along a -> b: [t, kind, the node or the Dictionary,
 ## where it lies (world px)], or [] for none. In the tree's order then the lists' (no ids, no draw).
 func _first_item(a: Vector2, b: Vector2) -> Array:
+	var r := Tuning.card_hook_item_reach
+	var best: Array = []
+	var best_t := 2.0
+	for s: Array in _spots():
+		var at := Vector2(s[2])
+		# M117.6b (owner: "grab hitbox for module should be increased a bit"): chips, cores and guns are
+		# caught from farther than hearts and bits.
+		var rr := r if s[0] == "pickup" else Tuning.card_hook_chip_reach
+		var t := CardGame._segment_enters(a, b, Rect2(at - Vector2(rr, rr), Vector2(rr, rr) * 2.0))
+		if t >= 0.0 and t < best_t:
+			best_t = t
+			best = [t, s[0], s[1], at]
+	return best
+
+
+## The things lying on the floor the hook may reel: [kind, the node or the Dictionary, where it lies],
+## in the tree's order then the lists' (none already at the player's feet, none still locked).
+func _spots() -> Array:
 	if game == null or not is_instance_valid(game.player):
 		return []
 	var me := game.player.global_position
@@ -155,21 +294,7 @@ func _first_item(a: Vector2, b: Vector2) -> Array:
 		for d in game.floor_guns.guns:
 			if int(d["room"]) == here and now >= int(d.get("lock", 0)):
 				spots.append(["gun", d, Vector2(d["spot"])])
-	var r := Tuning.card_hook_item_reach
-	var best: Array = []
-	var best_t := 2.0
-	for s: Array in spots:
-		var at := Vector2(s[2])
-		if at.distance_to(me) <= Tuning.card_hook_stop:
-			continue   # already at the player's feet
-		# M117.6b (owner: "grab hitbox for module should be increased a bit"): chips, cores and guns are
-		# caught from farther than hearts and bits.
-		var rr := r if s[0] == "pickup" else Tuning.card_hook_chip_reach
-		var t := CardGame._segment_enters(a, b, Rect2(at - Vector2(rr, rr), Vector2(rr, rr) * 2.0))
-		if t >= 0.0 and t < best_t:
-			best_t = t
-			best = [t, s[0], s[1], at]
-	return best
+	return spots.filter(func(s: Array) -> bool: return Vector2(s[2]).distance_to(me) > Tuning.card_hook_stop)   # not already at the player's feet
 
 
 ## M117.6: the hook caught `item` ([kind, the node or the Dictionary, where it lies]): it reels it in.
@@ -209,7 +334,7 @@ func _reel_step() -> void:
 		_unreel()
 		_go_back()
 		return
-	var at := _reel_from.lerp(_anchor(), e)
+	var at := _along(_reel_from, _anchor(), e)
 	head = at
 	if reel_kind == "pickup" or reel_kind == "crate":
 		(reeled as Node2D).global_position = at
@@ -228,6 +353,7 @@ func _reeled_ok() -> bool:
 ## the core or a gun lies at the player's feet.
 func _deliver() -> void:
 	_reel_done = true
+	via = {}   # it is at the player: the way back is short
 	var feet := _reel_from
 	if is_instance_valid(game.player):
 		var off := Tuning.card_hook_drop_at
@@ -285,7 +411,7 @@ func _unreel() -> void:
 func _start_zip() -> void:
 	var body := game.player as CharacterBody2D
 	var to := head - dir * Tuning.card_hook_wall_stop
-	var span := to - body.global_position
+	var span := to - (Vector2(via["out"]) if not via.is_empty() else body.global_position)
 	if span.dot(dir) <= 1.0:
 		_go_back()   # already that close to the wall
 		return
@@ -302,14 +428,43 @@ func _zip(delta: float) -> void:
 	if body == null or not is_instance_valid(body) or age >= Tuning.card_hook_zip_s:
 		_go_back()
 		return
-	var left := _zip_to - body.global_position
 	var step := Tuning.card_hook_zip_speed * delta
+	if not via.is_empty():
+		_zip_in(body, step)
+		return
+	var left := _zip_to - body.global_position
 	if left.length() <= step or left.dot(dir) <= 0.0:
 		body.move_and_collide(left.project(dir) if left.dot(dir) > 0.0 else Vector2.ZERO)
 		_go_back()
 		return
 	if body.move_and_collide(dir * step) != null:
 		_go_back()   # a wall corner or a body in the way: it stops against it, never in it
+
+
+## M138.2 CABLE MANAGEMENT: the zip's first part: the player is pulled into the port the hook went in
+## by and out of the other (the port's OVERCLOCKED walk-in carry may do it first); then on to the wall.
+func _zip_in(body: CharacterBody2D, step: float) -> void:
+	var a := Vector2(via["a"])
+	var b := Vector2(via["b"])
+	var port := game.card.module("port_forwarding")
+	if body.global_position.distance_to(b) <= Tuning.card_port_radius:
+		via = {}   # already carried out (Port forwarding overclocked)
+		return
+	if port == null or not bool(port.call(&"linked")):
+		_go_back()   # the ports went: the zip stops where it is
+		return
+	var left := a - body.global_position
+	if left.length() <= Tuning.card_port_radius:
+		var out := Vector2(via["out"]) + Vector2(0, 6)
+		if not bool(port.call(&"_fits", out)):
+			_go_back()
+			return
+		body.global_position = out
+		port.call(&"carried_out", int(via["to"]))
+		via = {}
+		return
+	if body.move_and_collide(left.normalized() * minf(step, left.length())) != null:
+		_go_back()
 
 
 func _go_back() -> void:
@@ -328,14 +483,20 @@ func _catch(foe: Node2D) -> void:
 		h.take(DamageInfo.make(Tuning.card_hook_damage, &"projectile", &"player", head, &"card_grapple"))
 	if module != null:
 		module.set(&"hits", int(module.get(&"hits")) + 1)
-	if not is_instance_valid(foe) or foe.is_queued_for_deletion() or (h != null and h.dead) or not pullable(foe):
+	if not is_instance_valid(foe) or foe.is_queued_for_deletion() or (h != null and h.dead):
+		_next_leg(foe)
+		return
+	if not auto and module != null and module.has_method(&"spin") and bool(module.call(&"spin", foe)):
+		_go_back()   # M129 SPIN CYCLE: the player swings round it (any enemy: the player moves, not it)
+		return
+	if not pullable(foe):
 		_next_leg(foe)
 		return
 	var to := _anchor()
-	var away := (foe.global_position - to)
+	var away := (foe.global_position - to) if via.is_empty() else (Vector2(via["a"]) - to)   # M138.2: it comes out of the port it went in by
 	var stop := to + (away.normalized() if away.length() > 1.0 else Vector2.RIGHT) * Tuning.card_hook_stop
 	var space := get_world_2d().direct_space_state
-	if not space.intersect_ray(PhysicsRayQueryParameters2D.create(foe.global_position, stop, Tuning.LAYER_WORLD)).is_empty():
+	if via.is_empty() and not space.intersect_ray(PhysicsRayQueryParameters2D.create(foe.global_position, stop, Tuning.LAYER_WORLD)).is_empty():
 		_next_leg(foe)   # a wall between it and the player: it is only hurt
 		return
 	phase = "pull"
@@ -361,9 +522,10 @@ func _pull(_delta: float) -> void:
 	if not is_instance_valid(caught) or caught.is_queued_for_deletion():
 		_go_back()
 		return
-	caught.global_position = _pull_from.lerp(_pull_to, e)
+	caught.global_position = _along(_pull_from, _pull_to, e)
 	head = caught.global_position + Vector2(0, -6)
 	if u >= 1.0:
+		via = {}   # M138.2: it came through: the rest is plain
 		var arrived := caught
 		_release(arrived)
 		if module != null and module.has_method(&"arrived"):
@@ -387,6 +549,7 @@ func _next_leg(foe: Node2D) -> void:
 		_go_back()
 		return
 	chain_left -= 1
+	via = {}   # M138.2: a new leg from the enemy
 	var best: Node2D = null
 	var best_d := Tuning.card_hook_chain
 	for e in get_tree().get_nodes_in_group(&"enemy"):
@@ -412,6 +575,16 @@ func _next_leg(foe: Node2D) -> void:
 	caught = foe
 
 
+## The chain's links from `a` to `b`.
+func _links(a: Vector2, b: Vector2) -> void:
+	var px := CardGame.WORLD_PX
+	var link := KitArt.tex_of("hook_link", func() -> KitBuf: return KitMods2.hook_link())
+	var n := int(a.distance_to(b) / (LINK * px))
+	for i in n:
+		var p := a.lerp(b, (i + 0.5) / maxf(1.0, float(n)))
+		draw_texture_rect(link, Rect2((p / px).round() * px - Vector2(1, 1) * px, Vector2(3, 3) * px), false)
+
+
 func _end() -> void:
 	for f in _froze:
 		if is_instance_valid(f) and f.process_mode == Node.PROCESS_MODE_DISABLED:
@@ -432,13 +605,13 @@ func _draw() -> void:
 	var a := from if phase == "out" and _second else _anchor()
 	if phase == "zip":
 		a = _anchor()
-	var b := head
+	var b := draw_head()
 	var px := CardGame.WORLD_PX
-	var link := KitArt.tex_of("hook_link", func() -> KitBuf: return KitMods2.hook_link())
-	var n := int(a.distance_to(b) / (LINK * px))
-	for i in n:
-		var p := a.lerp(b, (i + 0.5) / maxf(1.0, float(n)))
-		draw_texture_rect(link, Rect2((p / px).round() * px - Vector2(1, 1) * px, Vector2(3, 3) * px), false)
+	if beyond():
+		# M138.2 CABLE MANAGEMENT: the player to the port it went in by; the port it left to the claw.
+		_links(a, Vector2(via["a"]))
+		a = Vector2(via["b"])
+	_links(a, b)
 	var d := (b - a).normalized() if b != a else dir
 	var q := posmod(roundi(d.angle() / (PI / 2.0)), 4)
 	var claw := KitArt.tex_of("hook_claw|%d" % q, func() -> KitBuf: return KitMods2.hook_claw(q))

@@ -28,6 +28,17 @@ extends CardModule
 ## and breaks as before, Tuning.card_yeet_damage now 5. YEET broken (Grapple ejected): the held
 ## crate goes back to its tile; the room left or Crates ejected: it never broke (it stands again).
 
+## M130 SCRAPYARD (with Magnet, card-wide): a broken crate flies to the player in pieces that hit the
+## enemies on their way, its loot pulled with them (mod_magnet.gd scrap).
+## M137.2 COPY PASTE (with Cursor, card-wide): a crate the Cursor dragged and let go leaves a copy on
+## the tile it was picked up from, once a room (paste). The copy joins the room's list as a crate of
+## its own ([col, row, "", false, true]: the 5th field marks a copy, shown at every state); what it
+## holds is drawn when it breaks, as any crate's (content: loot_rng). The dragged crate's tile moves
+## to where it was let go, so the two never stand on one tile when the room is shown again.
+## M138.2 CTRL+Z (with Undo, card-wide): a rewind stands the crates broken inside its window again on
+## their tiles (unbreak), as cover: EMPTY (the list's 6th field), so one broken again gives nothing (no
+## loot, no luck draw, no buff, no blast, no SCRAPYARD pieces). A body on the tile: that one stays down.
+
 const KINDS: Array[String] = ["bits", "heart", "feet", "hands"]
 const ALL := "all"           ## the jackpot: bits, a heart and a buff
 const SCORE := {"bits": 0.0, "feet": 1.0, "hands": 1.0, "heart": 2.0, "all": 3.0}
@@ -50,6 +61,9 @@ var _fire_was := true        ## ...the fire button on the last tick (a throw nee
 var _open_until := -1.0
 var _left := {}              ## M74f: buff kind -> game seconds left
 var _total := {}             ## ...and the time it had when it last started or grew (the bar's full)
+var _broke: Array = []       ## M138.2 CTRL+Z: [list index, game seconds] of the crates broken in this room
+var rebuilt := 0             ## ...crates a rewind stood up again
+var empties := 0             ## ...rebuilt crates broken again (they gave nothing)
 
 
 func _memo() -> Dictionary:
@@ -70,9 +84,11 @@ func on_eject() -> void:
 	EventBus.explosion.disconnect(_on_blast)
 	_clear_nodes()
 	_end_buffs()
+	_broke = []
 
 
 func on_room_entered(room: StageRoom) -> void:
+	_broke = []
 	_show(room)
 
 
@@ -203,17 +219,99 @@ func _tiles(room: StageRoom) -> Array[Vector2i]:
 func _show(room: StageRoom) -> void:
 	_clear_nodes()
 	var list := crates_of(room)
-	for i in mini(list.size(), shown_max()):
+	for i in list.size():
 		var q: Array = list[i]
-		if bool(q[3]):
+		if bool(q[3]) or (i >= shown_max() and not copy(q)):
 			continue
 		_stand(i, q)
+
+
+## M137.2 COPY PASTE: entry `q` of a room's list is a pasted copy.
+static func copy(q: Array) -> bool:
+	return q.size() > 4 and bool(q[4])
+
+
+## M137.2 COPY PASTE: standing crate `c` (dragged by the Cursor) was let go; `from` is where it was
+## picked up (world px). Its copy stands on that tile: once a room, only if it moved at least
+## Tuning.card_paste_min, and only on a tile no body stands on. True: pasted.
+func paste(c: CardCrate, from: Vector2) -> bool:
+	if c == null or not (c in standing()) or not game.card.has_combo(CardCombos.COPY_PASTE):
+		return false
+	var room := game.room()
+	var done: Dictionary = game.memo.get("copy_paste", {})
+	if done.has(room.index) or c.position.distance_to(from) < Tuning.card_paste_min:
+		return false
+	var list := crates_of(room)
+	if c.index < 0 or c.index >= list.size() or bool(list[c.index][3]):
+		return false
+	var tile := Vector2i((from / Tuning.TILE).floor())
+	var spot := StageRoom.tile_center(tile.x, tile.y).round()
+	var bodies: Array = game.get_tree().get_nodes_in_group(&"enemy")
+	if is_instance_valid(game.player):
+		bodies.append(game.player)
+	for b in bodies:
+		if b is Node2D and (b as Node2D).global_position.distance_to(spot) < Tuning.TILE * 0.75:
+			return false   # someone stands there: no copy (yet)
+	var to := Vector2i((c.position / Tuning.TILE).floor())
+	list[c.index][0] = to.x   # the original keeps where it was let go (the two never share a tile)
+	list[c.index][1] = to.y
+	var q: Array = [tile.x, tile.y, "", false, true]
+	list.append(q)
+	done[room.index] = true
+	game.memo["copy_paste"] = done
+	_stand(list.size() - 1, q)
+	return true
+
+
+## M138.2 CTRL+Z: entry `q` of a room's list was rebuilt by a rewind: it holds nothing.
+static func empty(q: Array) -> bool:
+	return q.size() > 5 and bool(q[5])
+
+
+## M138.2 CTRL+Z: Undo rewound `back` game seconds: every crate of this room broken since stands again
+## on its tile, empty (no draw: what it held was given when it broke). Not one whose tile a body stands
+## on (it stays broken). Returns how many stood up.
+func unbreak(back: float) -> int:
+	if game == null or not game.card.has_combo(CardCombos.CTRL_Z) or game.terminal.is_open:
+		return 0
+	var since := RunState.game_time - back - 0.0001
+	var list := crates_of(game.room())
+	var bodies: Array = game.get_tree().get_nodes_in_group(&"enemy")
+	if is_instance_valid(game.player):
+		bodies.append(game.player)
+	var n := 0
+	for b: Array in _broke.duplicate():
+		var i := int(b[0])
+		if float(b[1]) < since or i < 0 or i >= list.size() or not bool(list[i][3]):
+			continue
+		var q: Array = list[i]
+		var spot := StageRoom.tile_center(int(q[0]), int(q[1])).round()
+		var blocked := false
+		for body in bodies:
+			if body is Node2D and (body as Node2D).global_position.distance_to(spot) < Tuning.TILE * 0.75:
+				blocked = true
+		if blocked:
+			continue
+		while q.size() < 5:
+			q.append(false)   # [col, row, kind, broken, copy]
+		if q.size() < 6:
+			q.append(true)
+		q[5] = true           # empty
+		q[3] = false
+		_broke.erase(b)
+		_stand(i, q)
+		n += 1
+	if n > 0:
+		rebuilt += n
+		game.combo_fired(CardCombos.CTRL_Z, "undo")
+	return n
 
 
 func _stand(i: int, q: Array) -> void:
 	var n := CardCrate.new()
 	n.name = "Crate%d" % i
 	n.index = i
+	n.hollow = empty(q)   # M138.2 CTRL+Z
 	n.position = StageRoom.tile_center(int(q[0]), int(q[1])).round()
 	game.world.add_child(n)
 	_nodes.append(n)
@@ -400,7 +498,15 @@ func break_at(index: int, at: Vector2) -> void:
 				thrown_hits += 1
 	list[index][3] = true
 	broken += 1
+	_broke.append([index, RunState.game_time])   # M138.2 CTRL+Z
 	_open_until = RunState.real_time() + 0.6
+	if empty(list[index]):
+		# M138.2 CTRL+Z: a rebuilt crate: it breaks, it gives nothing (no draw, no buff, no blast).
+		empties += 1
+		last = "empty"
+		if is_instance_valid(game.world):
+			KitFx.play(game.world, "fx_poof", at, 10.0)
+		return
 	var kind := String(list[index][2])
 	if kind == "":
 		kind = content(at)
@@ -422,6 +528,9 @@ func break_at(index: int, at: Vector2) -> void:
 			start_buff(b)
 			game.crate_fx(at, b)
 		evo_sign(at + Vector2(0, -36))
+	var magnet := game.card.module("magnet")
+	if magnet != null:
+		magnet.call(&"scrap", at)   # M130 SCRAPYARD: the crate flies to the player in pieces, its loot with them
 	if state >= OVERCLOCKED:
 		blasts += 1
 		Explosion.blast(at, Tuning.card_crate_blast_radius, Tuning.card_crate_blast_damage, Tuning.card_crate_blast_knockback,

@@ -16,6 +16,7 @@ extends CardModule
 ## with no switch needed (the spark runs from Timer as the window opens); and every kill made by
 ## a boosted shot adds Tuning.card_noon_par_s to Timer's par while its clock runs.
 ## M89 snaps: HAIR TRIGGER (Auto-fire) a longer boost; STEADY HAND (Slow motion) a harder one.
+## M129 SPEED LOADER (Time-reload on the card): a perfect reload counts as a switch (speed_load).
 
 var draws := 0               ## boosts started by a switch
 var boosted := 0             ## shots the boost made harder
@@ -30,6 +31,7 @@ var noon_until := -1.0       ## M80 HIGH NOON: game seconds the free boost's win
 var noons := 0               ## ...windows opened
 var noon_kills := 0          ## ...boosted kills that lengthened the par
 var _noon_arm := false
+var speed_loads := 0         ## M129 SPEED LOADER: boosts a perfect reload started
 
 
 func on_slot() -> void:
@@ -121,6 +123,19 @@ func _on_switch() -> void:
 	_first = true
 	_start(boost_s())
 	game.draw_fx()
+
+
+## M129 SPEED LOADER: a perfect reload counts as a switch (the same rule: no boost while one runs).
+## True: a boost started.
+func speed_load() -> bool:
+	if not is_instance_valid(game.player) or game.terminal.is_open or game.loadout().current() == null or boosting():
+		return false
+	speed_loads += 1
+	draws += 1
+	_first = true
+	_start(boost_s())
+	game.draw_fx()
+	return true
 
 
 func _start(seconds: float) -> void:

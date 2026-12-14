@@ -45,7 +45,7 @@ static func press(lo: Loadout) -> StringName:
 		return &""
 	var w := lo.current()
 	var at := w.reload_ticks
-	if in_gold(w):
+	if in_gold(w) or (lo.perfect_also.is_valid() and bool(lo.perfect_also.call())):   # M137.2 IN TIME: a press on the beat
 		w.reload_try = &"perfect"
 		w.reload_left = 0.0
 		w.reload_ticks = -1

@@ -296,8 +296,12 @@ static func _sign(g: KitBuf, id: String, x: int, y: int, r: Array) -> void:
 			KitCard.sym(g, 0, x, y + 1)
 			g.rect(x + 12, y + 1, 1, 5, Color.WHITE).rect(x + 10, y + 3, 5, 1, Color.WHITE)
 		"lucky_7":
-			KitCard.sym(g, 1, x, y + 1)
-			KitCard.sym(g, 1, x + 10, y + 1)
+			# M134.1 (the clover icon): a draw made better: a skull struck out, then a gem.
+			g.grid(KitCard.SKULL, {"W": KitArt.c("ink", 3), "k": KitArt.c("bone", 2)}, x, y + 2)
+			for i in 9:
+				g.put(x + i, y + 10 - i, KitArt.c("red", 3))
+			_chev(g, x + 12, y + 6)
+			KitCard.sym(g, 2, x + 17, y + 1)
 		"level_up":
 			for i in 2:
 				g.grid(["...X...", "..XXX..", ".XXXXX.", "XXXXXXX"], {"X": r[3 - i]}, x, y + 2 + i * 5)
@@ -316,6 +320,41 @@ static func _sign(g: KitBuf, id: String, x: int, y: int, r: Array) -> void:
 			# A heart, refilling.
 			KitCard.heart_icon(g, x, y + 3)
 			g.rect(x + 10, y + 5, 5, 1, Color.WHITE).rect(x + 12, y + 3, 1, 5, Color.WHITE)
+		# M130.
+		"magnet":
+			# A bit flying into the poles.
+			g.blit(KitMods5.horseshoe(7, 7, 3, 2), x, y + 1)
+			for i in 2:
+				g.rect(x + 10 + i * 3, y + 5, 2, 1, KitArt.c("cyan", 3))
+			KitCard.sym(g, 0, x + 16, y + 1)
+		# M132.
+		"overheat":
+			# A thermometer in the red, heat rising off it.
+			KitMods6.thermo(g, x + 1, y, 12, 0.85)
+			KitMods6.wave(g, x + 9, y + 1, 8, 0, KitArt.c("orange", 4))
+			KitMods6.wave(g, x + 13, y + 3, 6, 3, KitArt.c("orange", 2))
+		# M133.
+		"undo":
+			# A double back arrow, the dotted path it runs back along, the player at its end.
+			KitMods6.undo_sign(g, x, y)
+		# M134.
+		"cursor":
+			# A bug, the pointer poking it, a spark at its tip.
+			KitMods6.cursor_sign(g, x, y)
+		# M135.
+		"port_forwarding":
+			# Port A, a dotted link, port B, a shot leaving it.
+			KitMods6.port_sign(g, x, y)
+		# M136.
+		"clock":
+			# The metronome, then three beats (the third the burst's gold).
+			KitMods6.clock_sign(g, x, y)
+		# M131.
+		"trace":
+			# A loop of copper closing round a bug, a spark on it.
+			KitMods5.loop(g, x, y + 1, 11, 10, KitArt.ramp("orange"), true)
+			g.grid(KitMods.BUG, {"X": KitArt.c("red", 3), "k": k}, x + 3, y + 4)
+			g.grid(["..X", ".X.", "XXX", ".X.", "X.."], {"X": KitArt.c("cyan", 4)}, x + 14, y + 3)
 		# M109.
 		"trainer":
 			# Its key: E (M114: the interact key on the player's layout).
@@ -473,15 +512,15 @@ func _draw_hint(f: int, k: int) -> void:
 			if f >= 1:
 				_pop_ring(e + Vector2(0, -10), f - 1, gd[3])
 		"lucky_7":
-			# A 7 flips over the head.
-			var seven := KitArt.tex_of("ifx_seven", InstallFx._seven_buf)
+			# A clover flips over the head (M134.1: was a 7).
+			var seven := KitArt.tex_of("ifx_clover", InstallFx._seven_buf)
 			var sx: float = [0.2, 1.0, -1.0, 1.0][f]
 			var c := p + Vector2(0, -42)
 			draw_set_transform(c, 0.0, Vector2(sx, 1.0))
 			draw_texture(seven, Vector2(-9, -9))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			if f == 2:
-				_pop_ring(c, 1, KitArt.c("red", 3))
+				_pop_ring(c, 1, KitArt.c("lime", 3))
 
 
 static func _pack_buf() -> KitBuf:
@@ -490,9 +529,10 @@ static func _pack_buf() -> KitBuf:
 	return b
 
 
+## M134.1: the Lucky Charm's clover, 18 x 18 (13 cells, centred; was the reel's 7 at x2).
 static func _seven_buf() -> KitBuf:
 	var b := KitBuf.new(18, 18)
-	KitCard.sym(b, 1, 0, 0, 2)
+	KitCard.clover(b, 2, 2)
 	return b
 
 

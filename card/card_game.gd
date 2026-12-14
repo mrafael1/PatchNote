@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M126"
+const BUILD := "M138.2"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -74,7 +74,7 @@ const FUSE := &"card_fuse"             ## M77: the Fusion module's key (G), an a
 const MODULE_KEYS: Array[Key] = [KEY_SPACE, KEY_Q, KEY_C, KEY_F, KEY_G]
 const MODULE_KEY_LABELS: Array[String] = ["SPACE", "Q", "C", "F", "G"]   ## on QWERTY (M114: module_key_label reads the layout)
 const MODULE_ACTION := "card_key_%d"
-const KEYED: Array[String] = ["parry", "transform", "booster", "flask", "fusion"]
+const KEYED: Array[String] = ["parry", "transform", "booster", "flask", "fusion", "undo", "cursor", "port_forwarding"]   # M133: Undo; M134: Cursor (its drag key); M135: Port forwarding (it places a port)
 
 static var next_seed := 0              ## a test or a tool sets the run's seed (0: from the clock)
 static var force_art := Vector2i.ZERO  ## a test or a tool sets the art frame (ZERO: from the screen)
@@ -216,6 +216,13 @@ const STATUS_X := TOWER_W + 5          ## M94.2 / M94.4: the bar's left on the f
 const COMBO_BANNER_Y := 34             ## art px from the room's top to the combo banner (under the rule banner)
 var hurt_fx: HurtFx
 var combo_banner: ComboBanner
+var legend_show: LegendShow   ## M127: a legendary combo's showcase (the game stops for it)
+## M128: STRATEGY MODE's turn fights (made with the run; its two views the first time a fight runs).
+var strategy: CardStrategy
+var hotfix: CardHotfix   ## M137: the HOTFIX legendary's patch notes (a RefCounted: nothing the hash reads)
+var quantize: CardQuantize   ## M138: the QUANTIZE legendary's snapped fights (a RefCounted: nothing the hash reads)
+var quantize_views: Array[QuantizeView] = []
+var strategy_views: Array[StrategyView] = []
 ## M94 (owner 2026-12-07): the buff bar (the banner docks into it), and the HUD's connectors.
 var buff_bar: BuffBar
 var hud_links: HudLinks
@@ -234,6 +241,9 @@ var blade_stops := 0                   ## M108: blade hit-stops started (tests)
 ## M92.3 (owner 2026-12-07): the combos and snaps on the card that the banner has shown. One that
 ## is lost (a module out, a pair pulled apart) leaves this set, so regaining it shows it again.
 var combos_shown := {}
+## M127 (owner default, v44): the legendaries whose showcase played this run (once a run, as the
+## SECRET COMBO plate; formed again later: only its gold chip lands in the buff bar).
+var legends_shown := {}
 ## M98.2 (owner 2026-12-09): the seams the banner last called out for each colour link, {tag: n}:
 ## a link that grows to two or three gets its own "x2" / "x3" callout; one that shrinks is
 ## lowered here, so growing again says it again.
@@ -292,6 +302,7 @@ var hover_fx: InstallFx        ## M74d: the plate of the module unit under the m
 var _slow_from := -1           ## M74d: msec the install's slow-down started (-1: none)
 var _slow_ids := {}            ## M74e: modules acquired from an offer whose seat gets the slow-down
 var _mouse_ui := Vector2.INF   ## M74d: the mouse on the art frame (INF: never seen)
+var pointer: GamePointer       ## M135.1: the game's own mouse pointer (set A)
 var boss: Node                         ## the boss while it lives
 var boss_dead := false
 var reward := ""                       ## the boss's module ("" before it is drawn)
@@ -481,6 +492,10 @@ func _ready() -> void:
 		dev_room(boot_room)
 	root.size_changed.connect(_layout)
 	_layout()
+	pointer = GamePointer.new()   # M135.1: the game's own mouse pointer (mockup v45, set A)
+	pointer.name = "Pointer"
+	pointer.game = self
+	add_child(pointer)
 	if not show_title and not tut and not train:
 		apply_upgrades()   # M126: a run that starts at once (a restart, after the tutorial)
 	if show_title:
@@ -495,6 +510,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	HumanInput.release_hud()   # M93
+	HumanInput.turn_hold = false   # M128
 	_log_on_leave()   # M87: before the card lets go of its modules
 	var root := get_tree().root
 	if _prev_scale.size() == 3:
@@ -730,6 +746,9 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 	tower.loadout = loadout
 	tower.height = art.y
 	card = GameCard.new(self)
+	strategy = CardStrategy.new(self)   # M128 (a RefCounted: no node, nothing the hash reads)
+	hotfix = CardHotfix.new(self)   # M137: does nothing (no draw) unless HOTFIX is on the card
+	quantize = CardQuantize.new(self)   # M138: does nothing (no node, no pause) unless QUANTIZE is on the card
 	offers = CardOffers.new()
 	tower.game_card = card
 	tower.seated.connect(_on_seated)
@@ -778,6 +797,15 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 	hud_links.z_index = 3
 	hud_links.wall_x = TOWER_W - 1
 	_ui.add_child(hud_links)
+	legend_show = LegendShow.new()
+	legend_show.name = "LegendShow"
+	legend_show.room = Rect2(Vector2(room_at), Vector2(room_px))
+	legend_show.tower_at = tower.position
+	legend_show.banner = combo_banner
+	legend_show.dock_fn = func() -> Vector2: return buff_dock(0)
+	legend_show.gate = func() -> bool: return ended == &""
+	legend_show.docked.connect(_on_legend_docked)
+	_ui.add_child(legend_show)
 	combo_banner.dock_fn = buff_dock
 	combo_banner.dock_name_fn = buff_dock_of
 	combo_banner.docked.connect(_on_banner_docked)
@@ -912,6 +940,8 @@ func room() -> StageRoom:
 ## M79d: the bits and hearts on the last room's floor are kept in its memory (floor_items) and
 ## this room's lie where they were.
 func enter_room(index: int, from: String) -> void:
+	if quantize != null:
+		quantize.on_room_entered(null)   # M138: a snapped fight left behind lets go of the world first
 	_keep_floor(current)
 	for group: StringName in [&"enemy", &"player_projectile", &"enemy_projectile", &"pickup"]:
 		for e in get_tree().get_nodes_in_group(group):
@@ -992,6 +1022,8 @@ func enter_room(index: int, from: String) -> void:
 	_spawned_frame = Engine.get_physics_frames()
 	perch.on_room_entered(not r.cleared, r.kind == StageRoom.BOSS or tutorial != null)   # M116.1: a boss or the tutorial talks through the fight
 	card.each(&"on_room_entered", [r])
+	if hotfix != null:
+		hotfix.on_room_entered(r)   # M137: HOTFIX's card (after Mutation's rule is on); the last room's line ends
 	_offers_ahead(r)
 	_carrier_pending = tutorial == null and not no_carriers and r.offer and not r.cleared and not r.carry_done
 	_gravity_room(r)
@@ -1114,6 +1146,10 @@ func module_key_pressed(id: String) -> bool:
 	var i := module_key(id)
 	if i < 0:
 		return false
+	if MODULE_KEYS[i] == KEY_SPACE and strategy != null and (strategy.holding() or strategy.space_eaten()):
+		return false   # M128: Space ends your turn; the module on it (Parry) waits for a fresh press
+	if turn_fight():
+		return false   # M134.1: in a turn fight a module's action is the turn panel's (CardStrategy.MOD_ACTIONS)
 	var act := StringName(MODULE_ACTION % i)
 	return InputMap.has_action(act) and Input.is_action_just_pressed(act)
 
@@ -1157,6 +1193,10 @@ func enemies_left() -> int:
 
 
 func _physics_process(delta: float) -> void:
+	if strategy != null and stage != null:
+		strategy.tick(delta)   # M128: before the pause test (your turn holds the tree)
+	if quantize != null and stage != null:
+		quantize.tick(delta)   # M138: before the pause test too (a snapped room holds the tree between beats)
 	if stage == null or ended != &"" or get_tree().paused:
 		return
 	if not _warp.is_empty():
@@ -1187,6 +1227,8 @@ func _physics_process(delta: float) -> void:
 		_end_gravity()   # M81a: the floor settles with the fight
 		room_view.queue_redraw()
 		card.each(&"on_room_cleared", [r])
+		hotfix.on_room_cleared(r)   # M137: a TRADE line pays, the line ends
+		quantize.on_room_cleared(r)   # M138: Timer's par paid, times the fight's best combo
 		perch.on_fight_over()   # M116.1: a line that waited is said now
 		if r.kind == StageRoom.BOSS:
 			# The boss is down: the arena unseals; its reward comes when it has glitched out.
@@ -1214,6 +1256,8 @@ func _physics_process(delta: float) -> void:
 			_last_secs = (Engine.get_physics_frames() - _spawned_frame) / 60.0
 			offers.cleared += 1
 	for action: StringName in [&"open_pack", &"reload", &"interact", FUSE]:
+		if (action == &"reload" or action == &"open_pack" or action == FUSE) and turn_fight():
+			continue   # M128.2: in a turn fight R is the panel's RELOAD (an action on your turn), never a timed reload; M134.1: PACK and FUSE too
 		if Input.is_action_just_pressed(action) and not (action == &"interact" and Engine.get_physics_frames() <= _route_frame + 1):
 			press(action)
 	_module_keys_tick()
@@ -1226,6 +1270,7 @@ func _physics_process(delta: float) -> void:
 	card.tick_offline(delta)
 	_beast_keys()
 	card.each(&"tick", [delta])
+	hotfix.tick()   # M137: the picked line lands on the room's enemies (and its shots)
 	if mimic_view != null:
 		_watch_mimic()
 	if is_instance_valid(core_view):
@@ -1260,6 +1305,10 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_tick_dim()
+	_strategy_views()
+	if quantize != null:
+		_quantize_views()
+		quantize.frame()   # M138: the bodies' glides on the grid, the stumble
 	if _swap_left > 0.0:
 		_swap_left = maxf(0.0, _swap_left - delta)
 	_veil.tick(delta)
@@ -1350,6 +1399,9 @@ func _process(delta: float) -> void:
 			kit.ammo_from = clampf(HotReload.gold_from() / total, 0.0, 1.0) if timed else 0.0
 			kit.ammo_to = clampf(HotReload.gold_to() / total, 0.0, 1.0) if timed else 0.0
 			kit.ammo_pos = clampf(w.reload_ticks / total, 0.0, 1.0)
+			# M138.1 IN TIME: the Clock's beat windows marked on the bar (an on-beat R is perfect too).
+			var trm: CardModule = card.module("time_reload") if timed else null
+			kit.ammo_beats = trm.call(&"beat_marks", w) if trm != null else []
 			# M117.6: a perfect reload just landed on the gun in hand (the gold window hit, or
 			# Evolve's): its beat over the player.
 			if w == _try_weapon and w.reload_try == &"perfect" and _try_was != &"perfect":
@@ -1370,8 +1422,8 @@ func _process(delta: float) -> void:
 				kit.ammo_to = 1.0
 				kit.ammo_jam = false
 	_ease_install_slow()
-	if (not held.is_empty() or not offer_held.is_empty()) and not can_rearrange():
-		cancel_held()   # M78a: an enemy appeared (or a panel opened): the layout stays as it was
+	if (not offer_held.is_empty() and not can_rearrange()) or (not held.is_empty() and not can_swap_units()):
+		cancel_held()   # M78a: an enemy appeared (or a panel opened): the layout stays as it was (M138.1: CURSOR keeps a chip held)
 	update_hover()
 	hud.map_covered = map_covered()
 	# M93: a press on the module rack, or while a chip is held, is not a shot (HumanInput latches it).
@@ -1380,6 +1432,7 @@ func _process(delta: float) -> void:
 	_forget_lost_combos()
 	_place_buff_bar()
 	buff_bar.mouse = _mouse_ui
+	buff_bar.notes = strategy_notes() if strategy != null and strategy.on_card() else {}
 	buff_bar.sync_timed(timed_buffs())
 	var seams := link_counts()
 	buff_bar.sync_counts(seams, combo_banner.held())   # M95.1: x2 / x3 on a colour's chip; M101.2: when it lands
@@ -1392,9 +1445,19 @@ func _process(delta: float) -> void:
 			+ perfect_shake(Time.get_ticks_msec())) * WORLD_PX
 
 
+## M135.1: the mouse on the art frame, art px (INF: never seen).
+func mouse_ui() -> Vector2:
+	return _mouse_ui
+
+
 ## M93: the pointer is on the left HUD (the tower: the weapon bay and the module rack), art px.
 func pointer_over_hud() -> bool:
-	return _mouse_ui != Vector2.INF and (Rect2(0, 0, TOWER_W, art.y).has_point(_mouse_ui) or bar_hit(_mouse_ui))   # M117.4: the bar opens the chart
+	return hud_at(_mouse_ui)
+
+
+## M134: art px `ui` of the frame is on the left HUD (the tower) or the passives bar (M93, M117.4).
+func hud_at(ui: Vector2) -> bool:
+	return ui != Vector2.INF and (Rect2(0, 0, TOWER_W, art.y).has_point(ui) or bar_hit(ui))   # M117.4: the bar opens the chart
 
 
 ## M93: a chip is in the hand (a rack chip being moved, or the offered chip being dropped).
@@ -1519,6 +1582,12 @@ func _tick_hurt_stop() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# M127: a legendary's showcase takes everything while it plays (Enter / Space / Esc / a click
+	# skip to its dock); not while the pause menu or a panel is over it.
+	if legend_show != null and legend_show.on and not RunState.is_paused_except(LegendShow.PAUSE):
+		if legend_show.handle(event):
+			get_viewport().set_input_as_handled()
+		return
 	# M117.4: the LINKS chart takes everything while it is up (Esc closes it, not the pause menu).
 	if is_instance_valid(links_chart):
 		var lat := Vector2.INF
@@ -1622,12 +1691,44 @@ func _unhandled_input(event: InputEvent) -> void:
 		if route.handle(event):
 			get_viewport().set_input_as_handled()
 		return
+	# M137: HOTFIX's patch notes card takes everything but Esc (the pause menu opens over it).
+	if hotfix != null and hotfix.is_open():
+		var hat := Vector2.INF
+		if event is InputEventMouse:
+			hat = ((event as InputEventMouse).position - _ui.position) / k - hotfix.view.position
+		if hotfix.view.handle(event, hat):
+			get_viewport().set_input_as_handled()
+			return
+		if not event.is_action_pressed(&"pause"):
+			return
 	if panels.mode != &"":
 		_panel_input(event)
 		return
 	# M117.4: Tab, or a click on the passives bar, opens the LINKS chart.
 	if links_wanted(event):
 		open_links()
+		get_viewport().set_input_as_handled()
+		return
+	# M128: STRATEGY MODE: your turn's clicks, keys 1 2 3, Space and the wheel (M132.4: and the SQUAD
+	# phase's, Tab its NEXT).
+	if strategy != null and strategy.holding() and ended == &"":
+		var sui := Vector2.INF
+		var sw := Vector2.INF
+		if event is InputEventMouse:
+			sui = ((event as InputEventMouse).position - _ui.position) / k
+			sw = screen_to_world((event as InputEventMouse).position)
+		if strategy.handle(event, sui, sw):
+			get_viewport().set_input_as_handled()
+			return
+	# M138: QUANTIZE: a snapped room's move keys step on the beat (the dash key does nothing).
+	if quantize != null and quantize.snapped and ended == &"" and quantize.handle(event):
+		get_viewport().set_input_as_handled()
+		return
+	# M128.2: T turns STRATEGY MODE off and on (real time, the enemy's turn; your turn: handle()).
+	if strategy != null and ended == &"" and event is InputEventKey and event.pressed and not event.echo \
+			and ((event as InputEventKey).physical_keycode == CardStrategy.TOGGLE_KEY or ((event as InputEventKey).physical_keycode == KEY_NONE \
+			and (event as InputEventKey).keycode == CardStrategy.TOGGLE_KEY)) and strategy.on_card() and not get_tree().paused:
+		strategy.toggle()
 		get_viewport().set_input_as_handled()
 		return
 	# M78a: the drag-swap sees the mouse first (a press on a bay also starts the armory's and the
@@ -2355,7 +2456,7 @@ func update_hover() -> void:
 	var bay := tower.bay_at(_mouse_ui) if _mouse_ui != Vector2.INF and is_instance_valid(tower) else -1
 	var m := card.at(bay) if bay >= 0 else null
 	var dragging := terminal.drag_active() or not held.is_empty() or tower.swapping()   # M78a: the drag-swap too
-	if m == null or dragging or bay == tower.hold_bay or panels.mode != &"" or ended != &"" \
+	if m == null or dragging or bay == tower.hold_bay or panels.mode != &"" or ended != &"" or (legend_show != null and legend_show.on) \
 			or (is_instance_valid(install_fx) and install_fx.bay == bay and not install_fx.done()):
 		if is_instance_valid(hover_fx):
 			if dragging or (m == null and bay >= 0):
@@ -3704,6 +3805,8 @@ func _dress(entity: Node) -> void:
 	entity.add_child(actor)
 	if kind == &"enemy" and card != null:
 		card.each(&"on_enemy_spawned", [entity])
+		if hotfix != null:
+			hotfix.on_enemy_spawned(entity)   # M137
 
 
 static func _half_height(entity: Node) -> float:
@@ -3724,6 +3827,8 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 		tally[look] = int(tally.get(look, 0)) + 1
 	if info is DamageInfo and (info as DamageInfo).faction == &"player":
 		card.each(&"on_kill", [enemy, info])
+		hotfix.on_kill(enemy)   # M137: TRADE "bits"
+		quantize.on_kill(enemy)   # M138: the combo's bits
 	card.each(&"on_enemy_died", [enemy])
 	var at := (enemy as Node2D).global_position if enemy is Node2D else Vector2.ZERO
 	var inside := StageRoom.floor_rect().grow(-12.0)
@@ -3738,7 +3843,11 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 		# M76: a stage can hold two elites (the Path module deals one): the first one down drops
 		# the key card, the other one a bigger ring of bits instead.
 		var ring := Tuning.card_elite_bits
-		if stage.keys_needed > 0:
+		if enemy.has_meta(CardFoes.NO_KEY) and stage.keys_needed > 0:
+			# M129 DOUBLE OR NOTHING: the cache's elite carries no stage key either: bits only.
+			ring = Tuning.card_path_elite_bits
+			perch.say("NO KEY ON THAT ONE. BITS.", KitArt.BLOB_HAPPY)
+		elif stage.keys_needed > 0:
 			# M85: the KEY STAGE: each epic drops a stage key where it fell (no key card here).
 			keys_dropped += 1
 			_drop_stage_key(_clamp(at, inside.grow(-24.0)))
@@ -5047,6 +5156,14 @@ func _beast_keys() -> void:
 		t.call(&"take_keys")
 
 
+## M132.2: Overheat's COOLING delay runs (a full bar; Tuning.card_heat_lock): the dash and the module
+## keys are refused (the player's dash_locked, the cooldowns held up by the module, and the uses with
+## no cooldown ask here: Slow motion's start, Transform's form, Trainer's E).
+func heat_locked() -> bool:
+	var o := card.module("overheat") if card != null else null
+	return o != null and bool(o.call(&"cooling"))
+
+
 ## M108: Parry's Overdrive running now: this much more move speed and fire rate (0.0: none).
 func overdrive() -> float:
 	var p := card.module("parry") if card != null else null
@@ -5493,6 +5610,8 @@ func _guard_hit(info: DamageInfo) -> bool:
 		for m in card.in_seq():
 			if m.slot >= 0 and m.guard_hit(info):
 				return true
+		if hotfix != null and hotfix.guard_hit(info):
+			return true   # M137: REMOVED "THE FIRST HIT ON YOU"
 	return _backup_revive(info)
 
 
@@ -5562,6 +5681,8 @@ func _on_shot(projectile: Node) -> void:
 	CardRankSix.on_shot(self, gun, p)
 	# M75: Quick-draw's draw shot, the room rules, Bank's crypto. M84: not in the armory (a test
 	# range: no module hears its shots, so nothing there moves a meter or pays).
+	if quantize != null:
+		quantize.on_shot(p)   # M138: the beat's shot carries the combo (before the Clock hears it)
 	if not terminal.is_open:
 		card.each(&"on_shot", [p])
 	# The shot enters the tree deferred (RunState.spawn), so its rotation is not set yet: read
@@ -5602,6 +5723,20 @@ func can_rearrange() -> bool:
 			and enemies_left() == 0 and not (is_instance_valid(boss) and not boss_dead) and (terminal == null or terminal.flashing.is_empty())
 
 
+## M138.1 (owner 2026-12-15: "CURSOR: drag and drop modules too"): the tower's chips may be dragged and
+## swapped now: as can_rearrange, or in a fight with CURSOR on the card at 1.0 or up (its drag's state;
+## the same swap, install plays and link previews). Never with a panel, a route screen, the pause, the
+## end screen or an upgrade flashing in the armory.
+func can_swap_units() -> bool:
+	if can_rearrange():
+		return true
+	if card == null or ended != &"" or get_tree().paused or panels.mode != &"" or is_instance_valid(route) \
+			or (terminal != null and not terminal.flashing.is_empty()):
+		return false
+	var cur := card.module("cursor")
+	return cur != null and cur.state >= CardModule.ONE
+
+
 ## The bay a tower point (art px) can drop on (-1 none).
 func _swap_bay(ui: Vector2) -> int:
 	if ui.x < 0.0 or ui.x >= KitTower.W:
@@ -5615,7 +5750,7 @@ func _swap_bay(ui: Vector2) -> int:
 ## bay or while the tower is busy (an install: a swap's two installs lock the drag until settled).
 func grab(bay: int, ui: Vector2) -> bool:
 	if not held.is_empty() or bay < 0 or bay >= mini(card.size(), KitTower.units) or card.at(bay) == null \
-			or not Tower.chip_rect(bay).has_point(ui) or not can_rearrange() or tower.busy():
+			or not Tower.chip_rect(bay).has_point(ui) or not can_swap_units() or tower.busy():
 		return false
 	held = {"bay": bay, "grab": ui - Tower.seat_at(bay), "at": ui}
 	if can_recompile() and _recompile_hint_on != stage_no:
@@ -5654,7 +5789,7 @@ func drop(ui: Vector2) -> bool:
 	var at: Vector2 = tower.lift.get("at", Tower.seat_at(from))
 	_clear_held()
 	var to := _swap_bay(ui)
-	if to < 0 or to == from or not can_rearrange():
+	if to < 0 or to == from or not can_swap_units():
 		return false
 	return swap_units(from, to, at)
 
@@ -5884,30 +6019,56 @@ func _draw_offer_held(node: Node2D) -> void:
 	node.draw_texture(chip, at)
 
 
-## M78b STEP MODE: the player acts now. An action is: moving (the move input past 0.2), firing
-## (the trigger held), a reload (pressed, or the gun in hand reloading), a gun switch (a step or a
-## slot) or a dash press (unless the dash key is Slow motion's own, held for STEP MODE itself).
-## Aiming alone, standing still, is not an action. With the keyboard and mouse the held keys are
-## also read live (`Input`), so a key down this tick counts before the input node's own poll.
-## `force_act` (tests, tools): 1 acting, 0 still, -1 read the input.
-var force_act := -1
+## M128: a STRATEGY MODE turn fight runs (either side's turn): the modules that act on their own
+## or on a key wait (Slow motion, Auto-fire, the dash modules, Transform).
+func turn_fight() -> bool:
+	return strategy != null and strategy.fighting()
 
 
-func acting() -> bool:
-	if force_act >= 0:
-		return force_act == 1
-	if not is_instance_valid(player):
-		return false
-	var input := player.get(&"input") as PlayerInput
-	if input == null:
-		return false
-	var w := loadout().current() if loadout() != null else null
-	var dash_acts := card.dash_owner() == null or card.dash_owner().id != "slow_motion"
-	if input is HumanInput and (Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down").length() > 0.2 \
-			or (Input.is_action_pressed(&"shoot") and not HumanInput.hud_drag and not HumanInput.ui_press) or Input.is_action_pressed(&"reload")):
-		return true
-	return input.move.length() > 0.2 or input.fire or input.reload_pressed or input.switch_step != 0 or input.select_slot >= 0 \
-			or (input.dash_pressed and dash_acts) or (w != null and w.reloading())
+## M128.2: STRATEGY MODE's chip tip on the buff bar: the toggle's key and state (M137.1: the squad
+## has no chip of its own: it is STRATEGY MODE with a Trainer).
+func strategy_notes() -> Dictionary:
+	var cap := CardStrategy.toggle_cap()
+	var line: Array = ["%s: REAL TIME" % cap, KitArt.c("gold", 3), false] if strategy.enabled \
+			else ["OFF  %s: TURNS" % cap, KitArt.c("grey", 3), true]
+	return {CardCombos.STRATEGY_MODE: line}
+
+
+## M128: STRATEGY MODE's two views, made the first time a turn fight runs (never in a run without
+## it: a node made here would shift the auto-named nodes the card hash reads).
+func _strategy_views() -> void:
+	if strategy == null or not strategy_views.is_empty() or not (strategy.fighting() or strategy.idle_off()):
+		return
+	for on_ui: bool in [false, true]:
+		var v := StrategyView.new()
+		v.name = "StrategyUi" if on_ui else "StrategyFloor"
+		v.strategy = strategy
+		v.ui = on_ui
+		if on_ui:
+			_ui.add_child(v)
+		else:
+			v.scale = Vector2(WORLD_PX, WORLD_PX)
+			world.add_child(v)
+		strategy_views.append(v)
+
+
+## M138: QUANTIZE's three views, made the first time a room snaps or a boss fight runs with it (never in
+## a run without it: a node made here would shift the auto-named nodes the card hash reads).
+func _quantize_views() -> void:
+	quantize_views = quantize_views.filter(func(v: QuantizeView) -> bool: return is_instance_valid(v))
+	if quantize == null or not quantize_views.is_empty() or not (quantize.snapped or quantize.boss_real_time()):
+		return
+	for layer: int in [QuantizeView.FLOOR, QuantizeView.MARKS, QuantizeView.UI]:
+		var v := QuantizeView.new()
+		v.name = ["QuantizeFloor", "QuantizeMarks", "QuantizeUi"][layer]
+		v.q = quantize
+		v.layer = layer
+		if layer == QuantizeView.UI:
+			_ui.add_child(v)
+		else:
+			v.scale = Vector2(WORLD_PX, WORLD_PX)
+			world.add_child(v)
+		quantize_views.append(v)
 
 
 ## M78a: combo `name` just acted because module `source` did (BULLET TIME's slow kill, HOT LOOP's
@@ -6012,6 +6173,35 @@ func _on_banner_docked(e: Dictionary) -> void:
 			buff_bar.add("snap", String(st[0]), String(st[1]), String(st[2]), 0.0, int(st[4]))
 
 
+## M127: legendary `n` formed. Its showcase the first time in this run (its chips in bay order, top
+## to bottom: the cables never cross); after that only its gold chip lands in the buff bar.
+func call_out_legend(n: String) -> void:
+	var ids := card.ids()
+	var mods := CardCombos.members_on(n, ids)
+	if legends_shown.has(n):
+		if not buff_bar.has(n):
+			buff_bar.add("secret", n, "", CardCombos.source(n), 0.0, 1, mods)
+		return
+	legends_shown[n] = true
+	var bays: Array = []
+	for i in ids.size():
+		if ids[i] in mods and not (i in bays):
+			bays.append(i)
+	var order: Array = []
+	var states: Array = []
+	for i: int in bays:
+		order.append(ids[i])
+		var m := card.at(i)
+		states.append(m.state if m != null else 1)
+	legend_show.play(n, order, bays, states)
+
+
+## M127: the showcase is over: the legendary's gold chip lands, unless the card lost it meanwhile.
+func _on_legend_docked(n: String, mods: Array) -> void:
+	if combos_on().has(n) and not buff_bar.has(n):
+		buff_bar.add("secret", n, "", CardCombos.source(n), 0.0, 1, mods)
+
+
 ## M94: a chip docked: the status bar's rivets flash, a pulse in its colour crosses the jumpers.
 func _on_buff_landed(kind: String, src: String) -> void:
 	hud.status.flash()
@@ -6082,8 +6272,11 @@ func call_out_secrets() -> Array[String]:
 		if combos_shown.has(n) or (CardCombos.members(n).size() != 2 and not n in CardCombos.ANYWHERE):   # M117.6: CHEATER too
 			continue
 		combos_shown[n] = true
-		combo_banner.secret(n, CardCombos.members_on(n, card.ids()))   # M117.3: its modules' icons
 		said.append(n)
+		if CardCombos.legendary(n):
+			call_out_legend(n)   # M127: CHEATER, a legendary: its showcase, not the plate
+			continue
+		combo_banner.secret(n, CardCombos.members_on(n, card.ids()))   # M117.3: its modules' icons
 	return said
 
 
@@ -6116,7 +6309,10 @@ func _on_snapped(g: int) -> void:
 				show.append(n)
 	for n in show:
 		if CardCombos.boost_row(n).is_empty():
-			combo_banner.secret(n, CardCombos.members_on(n, card.ids()))
+			if CardCombos.legendary(n):
+				call_out_legend(n)   # M127: a run of 3+ is a legendary: its showcase (its snaps wait, then show alone)
+			else:
+				combo_banner.secret(n, CardCombos.members_on(n, card.ids()))
 	# M98.2: a link is called out with its seams' count and total ("RAPID LINK x2", "+30% FIRE
 	# RATE"): when it forms, and again each time a new seam of its colour raises it.
 	var counts := link_counts()

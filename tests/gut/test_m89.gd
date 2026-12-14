@@ -63,7 +63,8 @@ func test_auto_fire_and_infinite_ammo_snap_and_boosts_add_up() -> void:
 		assert_true(c2.slot_in(String(pair[0]), int(pair[1])))
 	assert_almost_eq(c2.boost("damage"), 0.2, 0.0001, "POWER LINK twice")
 	assert_eq(CardCombos.source("POWER LINK"), "swarm", "its colour's module")
-	assert_true(CardCombos.snaps("POWER LINK") and CardCombos.snaps("STEP MODE"))
+	assert_true(CardCombos.snaps("POWER LINK"))
+	assert_false(CardCombos.snaps(CardCombos.STRATEGY_MODE), "M128: the 3-chip legendary works anywhere")
 	assert_false(CardCombos.snaps("HOT LOOP"), "a pair interaction is card-wide, not a snap")
 
 

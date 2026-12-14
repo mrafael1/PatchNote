@@ -27,6 +27,8 @@ var _reels: Array = []           ## [msec, key] still to play
 var _prev := {}                  ## what the last frame saw
 var _flips := 0
 var _station: CardStation       ## the station watched last frame (a new room has a new one)
+var track: QuantizeTrack        ## M138.1: QUANTIZE's track (made the first time QUANTIZE is on the card)
+var _track_room := -1           ## ...the room its fight snapped in
 
 
 func _ready() -> void:
@@ -194,6 +196,7 @@ func _watch(first: bool) -> void:
 	_panels()
 	_fights()
 	_places()
+	_quantize()
 	# The install's score, beat by beat on the tower's clock.
 	var i := 0
 	while i < _beats.size():
@@ -394,6 +397,14 @@ func _batch_three() -> void:
 	var qd := game.card.module("quick_draw")
 	if qd != null and _grew("qd_draws", float(qd.get(&"draws"))):
 		play(&"reload_perfect", 0.0)
+	var clock := game.card.module("clock")
+	if clock != null:
+		# M136: the CPU clock's tick in a fight (a soft reel tick, high), the burst a hot shot.
+		var snapped := game.quantize != null and game.quantize.snapped
+		if _grew("clock_ticks", float(clock.get(&"ticks"))) and not snapped:
+			play(&"reel_tick", 0.0, 1.5)   # M138.1: in a snapped room the track's kick is the tick
+		if _grew("clock_bursts", float(clock.get(&"bursts"))):
+			play(&"gun_hot", 0.0)
 	var gr := game.card.module("grapple")
 	if gr != null:
 		if _grew("hook_throws", float(gr.get(&"throws"))):
@@ -515,6 +526,25 @@ func _fights() -> void:
 	# M106.1: the boss's module pops onto the floor (taken from the offer: reward_taken set as it drops).
 	if _rose("reward", game.reward != "" and game.reward_taken and game.boss_dead):
 		play(&"reward_chip", 0.0)
+
+
+## M138.1: QUANTIZE's track runs while a room is snapped (QuantizeTrack: on the beat's game time); the
+## room cleared, its last hit; left, it stops.
+func _quantize() -> void:
+	var q := game.quantize
+	if q == null:
+		return
+	if track == null:
+		if not q.on():
+			return
+		track = QuantizeTrack.new()
+		track.name = "QuantizeTrack"
+		track.sound = sound
+		add_child(track)
+	if q.snapped:
+		_track_room = game.current
+	var cleared := not q.snapped and game.ended == &"" and game.current == _track_room and game.enemies_left() == 0
+	track.update(RunState.game_time, q.snapped, cleared)
 
 
 func _places() -> void:

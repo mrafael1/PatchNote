@@ -40,6 +40,13 @@ const COLOUR := {
 	"fusion": "magenta", "evolve": "lime",   # M77
 	"katana": "orange", "parry": "violet",   # M108
 	"transform": "magenta", "trainer": "cyan",   # M109
+	"magnet": "red",   # M130: a LOOT module in its widget's own accent (the horseshoe's red), no new gold
+	"trace": "orange",   # M131: copper
+	"overheat": "red",   # M132: red hot
+	"undo": "violet",   # M133: TIME's violet (the rewind itself is cyan on its screen)
+	"cursor": "cyan",   # M134: CONTROL's cyan
+	"port_forwarding": "cyan",   # M135: CONTROL's cyan (its ports are orange and cyan on its screen)
+	"clock": "violet",   # M136: TIME's violet
 }
 ## Each widget's plate: its ramp and how it is drawn ("p": KitCard._plate, base 2 / hi 4 / mid 3
 ## / lo 1; "c": _plate_c(r0, r2, KitArt.plate_lo, r1) (M82: was ink); "g": Level-up's grey plate, base 1 / hi 3 / mid 2 / lo 0).
@@ -55,6 +62,13 @@ const PLATES := {
 	"fusion": ["magenta", "c"], "evolve": ["lime", "c"],   # M77
 	"katana": ["orange", "c"], "parry": ["violet", "c"],   # M108
 	"transform": ["magenta", "c"], "trainer": ["cyan", "c"],   # M109
+	"magnet": ["red", "c"],   # M130
+	"trace": ["orange", "c"],   # M131
+	"overheat": ["red", "c"],   # M132
+	"undo": ["violet", "c"],   # M133
+	"cursor": ["cyan", "c"],   # M134
+	"port_forwarding": ["cyan", "c"],   # M135
+	"clock": ["violet", "c"],   # M136
 }
 ## [base, hi, mid, lo (-1: ink), rim light, rim dark] ramp steps per plate style.
 const STYLE := {"p": [2, 4, 3, 1, 4, 1], "c": [0, 2, 1, -1, 3, 1], "g": [1, 3, 2, 0, 3, 0]}
@@ -62,6 +76,9 @@ const STYLE := {"p": [2, 4, 3, 1, 4, 1], "c": [0, 2, 1, -1, 3, 1], "g": [1, 3, 2
 ## M82 (v17 batch 2): Time-reload's R key x 52, Booster's F key on its gauge's bottom line.
 const KEYS := {"time_reload": [Rect2i(52, 3, 9, 12)], "slow_motion": [Rect2i(47, 4, 9, 12)], "booster": [Rect2i(52, 29, 9, 12)],
 	"flask": [Rect2i(50, 4, 9, 12)],
+	"undo": [Rect2i(50, 4, 9, 12)],   # M133: its module key
+	"cursor": [Rect2i(50, 4, 9, 12)],   # M134: its drag key
+	"port_forwarding": [Rect2i(50, 4, 9, 12)],   # M135: its module key
 	"transform": [Rect2i(50, 3, 9, 12)],   # M109: the Q key
 	"locked_room": [Rect2i(40, 22, 21, 11)]}   # M91.1: the cache's tray keeps its dark face and its prizes' colours
 ## M82 (v17): widgets whose layout changes with the module's state (s.level).
@@ -73,7 +90,8 @@ const BY_LEVEL: Array[String] = ["lucky_7", "bank", "booster", "level_up", "gold
 	"auto_fire", "time_reload", "grapple", "slow_motion", "anticipation", "flask", "crates", "swarm", "timer",
 	"path", "mutation",
 	"katana", "parry",
-	"transform", "trainer"]   # M109; M108; M91.2: the rest (M91.3: not Fusion: its effect is reworked first)
+	"transform", "trainer",
+	"magnet", "trace", "overheat", "undo", "cursor", "port_forwarding", "clock"]   # M136; M135; M134; M133; M132; M131; M130; M109; M108; M91.2: the rest (M91.3: not Fusion: its effect is reworked first)
 ## The mockup's own breadboards. M82 (v17 batch 2): Booster's went: its prototype is the dressed 1.0.
 const HAND_MADE: Array[String] = ["auto_fire", "slow_motion", "time_reload"]
 const ARROWS := ["..X..X", ".XX.XX", "XXXXXX", ".XX.XX", "..X..X"]

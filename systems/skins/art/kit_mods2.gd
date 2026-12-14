@@ -599,6 +599,20 @@ static func rule_banner(rule: String, title: String, stars := 0, dim := false) -
 	return g
 
 
+## M138.2 MUTAGEN: the plate under the player's feet: the rule's 9 x 9 icon and what it does for you
+## (lime), on the banner's magenta; `dim` (GIANTS' first hit taken): the text grey.
+static func mutagen_tag(rule: String, text: String, dim := false) -> KitBuf:
+	var m := KitArt.ramp("magenta")
+	var k := KitArt.ink()
+	var w := KitArt.text_width(text) + 17
+	var h := 13
+	var g := KitBuf.new(w, h)
+	g.rect(1, 0, w - 2, h, k).rect(0, 1, w, h - 2, k).rect(1, 1, w - 2, h - 2, m[1]).rect(1, 1, w - 2, 1, m[3]).rect(1, h - 2, w - 2, 1, m[0])
+	rule_icon(g, rule, 2, 2)
+	KitArt.text(g, text, 13, 3, KitArt.c("grey", 3) if dim else KitArt.c("lime", 4), false, null, k)
+	return g
+
+
 ## The ice rule's frost over the floor of a `w` x `h` room (art px): a pale wash, frost streaks
 ## and glints placed by KitArt.hash3 (no RNG).
 static func frost(w: int, h: int) -> KitBuf:

@@ -21,6 +21,9 @@ var min_max_hp := 0.0
 ## M50.3c (PLAN v9 1.9): asked before a hit lands; true stops it whole (a shielder's front:
 ## no damage, shield_hit fires). Invalid (every other entity): nothing is asked.
 var guard := Callable()
+## M128.2 (STRATEGY MODE's turn fights): every hit on this entity counts this many times (CardStrategy
+## sets it on elites, champions and bosses while a turn fight runs, and back to 1.0 after). 1.0: the old numbers.
+var taken_mult := 1.0
 var _invuln_until := -1.0
 
 
@@ -111,7 +114,7 @@ func take(info: DamageInfo) -> bool:
 		# below the floor (or below the current HP, if it is already lower).
 		hp_ratio = maxf(hp() - info.amount, minf(hp(), hp_floor)) / max_hp()
 	else:
-		hp_ratio = maxf(0.0, (hp() - info.amount) / max_hp())
+		hp_ratio = maxf(0.0, (hp() - info.amount * taken_mult) / max_hp())
 	if invuln_time > 0.0:
 		grant_invulnerability(invuln_time)
 	EventBus.entity_damaged.emit(entity, info)

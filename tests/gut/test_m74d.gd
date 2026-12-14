@@ -15,7 +15,7 @@ extends GutTest
 ## M91.4: re-pinned: Time-reload's marks 1 px left (centred after the margin fix).
 ## M109.2: re-pinned: the Booster's key cap is the module key (SPACE off a run), not F.
 ## M117.6: re-pinned: Slow motion 1.0 shows the slow arrows (no state stops time; the pause bars
-## only under STEP MODE). With s.stop forced on the old digest comes back (d3559f6...).
+## only under STEP MODE; M128: while STRATEGY MODE holds a turn fight). With s.stop forced on the old digest comes back (d3559f6...).
 const DIGEST_1_0 := "9baba2642289d85ca746c677cc2928c2ce3305049851cb607541e99b2b5aedd4"
 ## M75: the digest covers the fifteen modules it was taken of (the six new ones are M75's).
 const M74_IDS: Array[String] = ["anticipation", "auto_fire", "booster", "champion", "crates", "gold", "infinite_ammo", "level_up",
@@ -31,7 +31,7 @@ func _data(id: String, state: int, t := 0.25, anim := true) -> PackedByteArray:
 
 
 func test_every_module_has_three_different_widgets() -> void:
-	assert_eq(CardModules.ids().size(), 28, "M109: twenty-eight")
+	assert_eq(CardModules.ids().size(), 35, "M136: thirty-five")
 	for id in CardModules.ids():
 		var p := _data(id, 0)
 		var one := _data(id, 1)

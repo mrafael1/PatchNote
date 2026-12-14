@@ -383,12 +383,18 @@ var card_parry_speed := 1.25          # ...flying back at this times its speed..
 var card_parry_damage := 2.0          # ...as the player's, this hard; a telling enemy this near the line takes it as a hit
 var card_deadeye_targets := 3         # DEAD-EYE (Quick-draw touching Slow motion): a draw shot fired in slow motion splits to this many nearest enemies
 var card_roulette_weights: Array[int] = [2, 3, 3, 2]   # ROULETTE ROUTE (Path touching Gold): the reel's odds for FIGHT / CACHE / ELITE / RESTORE (a luck draw on loot_rng)
-var card_step_still := 0.0            # STEP MODE (Level-up, Slow motion, Anticipation in a run; M78c): the world's speed while slow motion is held and you do nothing (0: frozen, as the 1.0 stop; acting runs it at card_slow_factor)
-var card_step_drain := 1.0            # ...the meter drains this times its usual rate (real time), only while you act
-var card_step_turns := 3              # ...free turns a level gives: an action that keeps the world frozen (no drain) instead of running it...
-var card_step_turn_s := 0.5           # ...for this many real seconds of acting
-var card_step_turns_cap := 9          # ...free turns kept at most
-var card_house_match_mult := 3        # HOUSE EDGE (the full card: STEP MODE's three and Gold): three of a kind pay this times the line
+# M128 (owner 2026-12-14, mockup v43): STRATEGY MODE (Slow motion + Anticipation + Path, anywhere): fights are turns.
+var card_strategy_move := 5.0 * TILE   # a MOVE on your turn: a click inside this ring (80 art px)...
+var card_strategy_dash := 130.0 * 3.0  # ...or a DASH inside this one (130 art px): it clears the enemy shots on its line...
+var card_strategy_dash_clear := 27.0   # ...within this of it (world px, 9 art px)...
+var card_strategy_actions := 3         # M132.4: your turn's actions, any mix: MOVE, DASH, SHOT (it lands at once), RELOAD cost 1 each
+var card_strategy_enemy_s := 1.0       # END TURN: the world runs this many seconds of normal game time, then it is your turn again
+var card_strategy_hit_r := 24.0        # Anticipation's forecast: a shot passing this near a spot hits it (world px)...
+var card_strategy_bite_r := 42.0       # ...a walker ending this near it bites it
+var card_strategy_big_dmg := 1.6        # M128.2: in a turn fight elites, champions and bosses take this much damage (their HP x0.625)
+var card_squad_move := 4.0 * TILE      # M132.3 STRATEGY SQUAD: a monster's MOVE (M132.4: in the SQUAD phase), a ring this wide (world px; a monster
+                                       # walks 300 px/s, so ~0.65 s of its walk: a tile under yours, the team keeps round you)
+var card_squad_actions := 2            # M132.4: each monster's actions in the SQUAD phase (after your turn), any mix of MOVE / ATTACK
 # M80 (PLAN 0.17, owner picks 2026-12-04): five more combos. First guesses, to tune by play.
 var card_yeet_speed := 1100.0         # YEET (Grapple touching Crates): a hooked crate flies along the pull this fast (world px a second)...
 var card_yeet_range := 8.0 * TILE     # ...this far at most (then it breaks where it is)...
@@ -1307,7 +1313,7 @@ var card_beast_evo_shots := 16           # Transform evolved, the last elite's a
 var card_beast_evo_damage := 2.0         # ...each this hard
 var card_trainer_capture_hp := 0.25      # Trainer: E captures a common enemy at this share of its HP or under...
 var card_trainer_capture_min := 1.0      # ...or at its last hit point (a 3 HP enemy never shows 25%)
-var card_trainer_reach := 1.6 * TILE     # ...from this near
+var card_trainer_reach := 2.1 * TILE     # ...from this near (M137.2 owner: 1.6 -> 2.1 tiles, +30%; STRATEGY MODE's CAPTURE reads it too)
 var card_trainer_champion_lv := 3        # ...a captured champion joins at this level
 var card_trainer_levels: Array[int] = [2, 5, 9, 14]   # ...a monster's own kills for LV 2, 3, 4, 5
 var card_trainer_hp := 3.0               # ...its HP at LV 1...
@@ -1328,3 +1334,161 @@ var card_trainer_wave_s := 4.0           # Trainer overclocked: a LV 5 monster's
 var card_trainer_wave_reach := 2.0 * TILE
 var card_trainer_wave_damage := 2.0
 var card_alpha_frenzy := 1.5             # ALPHA (Trainer + Transform): in beast form the team attacks this much faster (and cannot fall)
+# M129 (owner picks 2026-12-14): nine secret pairs and two legendaries on the modules that exist. First guesses, modest.
+var card_spin_s := 0.35                  # SPIN CYCLE (Grapple + Katana, the blade in hand): the swing round the hooked enemy lasts this long...
+var card_spin_radius := 1.2 * TILE       # ...the player ends this far from it (the swing closes in from where the hook bit)...
+var card_spin_reach := 2.4 * TILE        # ...then the 360 cut hits every enemy this near the hooked one...
+var card_spin_mult := 1.5                # ...at the slash's damage times this
+var card_lastcall_charges := 1           # LAST CALL (Flask + Champion): a champion's kill refills this many flask charges...
+var card_lastcall_extend_s := 2.0        # ...and a drink while CROWN RUSH runs adds this many seconds to it
+var card_hive_reach := 2.0 * TILE        # HIVE MIND (Swarm + Trainer): capturing a horde enemy takes the horde enemies this near it...
+var card_hive_max := 4                   # ...this many at most; the pack monster's LV is the bodies in it (5 at most)
+var card_zero_reach := 4.0 * TILE        # PATIENT ZERO (Mutation + Swarm, a room rule on): a horde death stuns the nearest horde enemy this near...
+var card_zero_stun_s := 0.8              # ...this long
+var card_ricochet_shots := 3             # RICOCHET (Parry + Infinite ammo): a parried shot comes back as this many shots of the gun in hand...
+var card_ricochet_spread := 8.0          # ...this many degrees apart...
+var card_ricochet_speed := 720.0         # ...at this speed (the gun's damage and bullet mods)
+var card_ricochet_ramp_s := 0.3          # ...and the overclocked ramp counts this long after it as fire held (it keeps climbing)
+var card_piggyback_pay := 2              # PIGGYBACK (Bank + Trainer): a piggy kill banks card_piggy_pay times this, at every tier...
+var card_timebomb_grow := 0.75           # TIME BOMB (Timer + Teleport): the blink's blast (every state while the par runs) grows by this share at a full par left (radius and damage)
+var card_double_elite := 0.35            # DOUBLE OR NOTHING (Lucky Charm + Locked room): the cache's second opening is an elite this often (loot_rng), else its bits again
+var card_stampede_s := 0.4               # STAMPEDE (Trainer + Swarm + Grapple): the team's charge down the hook's line lasts this long...
+var card_stampede_width := 0.9 * TILE    # ...tramples what is this near a charging monster...
+var card_stampede_mult := 2.0            # ...at the monster's damage times this...
+var card_stampede_knock := 260.0         # ...and pushes it off the line
+var card_dance_mult := 2.0               # BLADE DANCE (Katana + Parry + Slow motion): each parry in the slow queues a strike of the blade's damage times this...
+var card_dance_gap := 0.15               # ...they land this many seconds apart when the slow ends (M132.5: the player blinks to each; was 0.1)...
+var card_dance_max := 6                  # ...this many queued at most
+# M130 (owner picks 2026-12-14): the MAGNET module (LOOT) and its four pairs. First guesses, modest.
+var card_magnet_speed := 720.0           # Magnet: a pickup the room dropped flies to the player this fast (world px a second; the room's own pull: pickup_fly_speed)
+var card_magnet_bend_reach := 2.5 * TILE # Magnet 1.0: an enemy shot this near the player, coming at it, is bent...
+var card_magnet_bend_rate := 3.0         # ...turning away by up to this many radians a second (full at the player, none at the reach's edge: a nudge, never immunity)
+var card_magnet_orbit_s := 1.0           # Magnet overclocked: a bit pulled from across the room circles the player this long before it is taken...
+var card_magnet_orbit_r := 1.1 * TILE    # ...this far out...
+var card_magnet_orbit_spin := 7.0        # ...turning this many radians a second...
+var card_magnet_orbit_hit := 16.0        # ...and hits an enemy whose middle it passes this near...
+var card_magnet_orbit_damage := 1.0      # ...for this much (once an enemy a bit)
+var card_magnet_orbit_max := 12          # ...this many bits circle at most (the rest come straight in)
+var card_polarity_reach := 1.0 * TILE    # POLARITY (Magnet + Grapple): a pickup or an enemy shot this near the hook's line rides it back (a shot is gone when the hook is)
+var card_cold_bank := 1                  # COLD STORAGE (Magnet + Bank): a bit the magnet pulled from across the room also banks this many bits (one in the wallet, one in the bank)
+var card_scrap_pieces := 4               # SCRAPYARD (Magnet + Crates): a broken crate flies to the player in this many pieces...
+var card_scrap_speed := 540.0            # ...this fast...
+var card_scrap_hit := 0.5 * TILE         # ...hitting an enemy they pass this near...
+var card_scrap_damage := 2.0             # ...for this much (once an enemy a piece)
+# M131 (owner picks 2026-12-14): the TRACE module (MOVE) and its pair / legendary. First guesses.
+var card_trace_life := 4.0               # Trace: a chain of trace lasts this long after its last piece was laid (PROTOTYPE; M132.2: was 2)...
+var card_trace_life_one := 5.0           # ...this long from 1.0 (M132.2: was 3)
+var card_trace_step := 6.0               # ...a point every this many world px of the lay
+var card_trace_join := 1.5 * TILE        # ...a new lay starting this near a chain's end carries it on (a straight piece between)
+var card_trace_meet := 2.0 * TILE        # ...a lay ending this near an older piece of its chain closes the loop (crossing it always does; M132.2: was 0.6)
+var card_trace_min_area := 1.0 * TILE * TILE   # ...a loop smaller than this is no loop
+var card_trace_zap_damage := 5.0         # ...a loop zaps each enemy inside for this much (M132.2: every one, at every state)...
+var card_trace_stun_s := 0.5             # ...1.0: each stunned this long
+var card_trace_chains := 8               # ...this many chains at most (the oldest goes)
+var card_trace_max_pts := 240            # ...this many points a chain at most (the oldest go)
+var card_trace_circuit_s := 2.0          # M135.1: a closed loop stays lit (cyan, no harm) this long; its chain's other copper goes at once
+var card_trace_fence_s := 3.0            # Trace evolved: a closed loop stays a live fence this long...
+var card_trace_fence_damage := 2.0       # ...an enemy crossing it is zapped for this much...
+var card_trace_fence_gap := 0.5          # ...once every this many seconds per fence
+var card_trace_wire_damage := 2.0        # M132.2 LIVE WIRE: an enemy touching a live trace takes this much...
+var card_trace_wire_gap := 0.5           # ...once every this many seconds an enemy...
+var card_trace_wire_touch := 0.3 * TILE  # ...its middle this near a piece counts as touching (crossing a piece always does)
+# M132 (owner approved as drafted 2026-12-14): the OVERHEAT module (RISK) and its pairs. First guesses.
+var card_heat_use := 0.25                # Overheat: each use of the dash or a module key adds this much heat (1.0: a full bar)...
+var card_heat_cool := 0.20               # ...it cools this much a second (game time)
+var card_heat_heart := 1.0               # ...PROTOTYPE: a full bar costs this many hearts (M132.2: from 1.0 none)
+var card_heat_lock := 2.0                # M132.2: a full bar starts a COOLING delay this long: no dash, no module key; the bar drains over it
+var card_heat_vent_radius := 3.0 * TILE  # Overheat overclocked: a full bar vents as a blast this wide round the player...
+var card_heat_vent_damage := 4.0         # ...this much damage to each enemy in it...
+var card_heat_vent_knockback := 300.0    # ...pushing them off
+var card_redhot_vent := 0.30             # RED HOT (Overheat + Parry): each parry vents this much heat...
+var card_redhot_at := 0.5                # ...a parry over this much heat returns the shot burning...
+var card_redhot_mult := 1.5              # ...for this much more damage
+# M133: the UNDO module (TIME): its key rewinds the player (not the world).
+var card_undo_back := 2.0                # PROTOTYPE: seconds back (the oldest point when the room is younger)...
+var card_undo_back_one := 3.0            # ...from 1.0 (and the magazine of the gun in hand comes back too)
+var card_undo_cooldown := 8.0            # ...seconds before the key works again (every state; Overheat clears it)
+var card_undo_iframes := 0.25            # ...seconds nothing hurts after a rewind
+var card_undo_echo_mult := 1.0           # evolved: the echo's replayed shots hit this hard (x the shot's own damage)
+# M134: the CURSOR module (CONTROL): the mouse pointer is a body in the room.
+var card_cursor_radius := 15.0           # the pointer's hit circle, world px (5 art px)...
+var card_cursor_damage := 1.0            # ...a poke's damage...
+var card_cursor_gap := 1.0               # ...once this many game seconds an enemy
+var card_cursor_stun_s := 0.3            # 1.0: a poke stuns this long (never a boss)
+var card_cursor_grab := 24.0             # 1.0: the drag key takes what lies within this of the pointer (world px)
+var card_cursor_hold_s := 3.0            # OVERCLOCKED: a lifted enemy wriggles free after this long...
+var card_cursor_regrab := 1.0            # ...and cannot be lifted again for this long after a drop
+var card_cursor_thud := 2.0              # ...dropped onto another enemy: both take this
+var card_cursor_thud_reach := 36.0       # ...when their middles are this close (world px, 0.75 tile)
+var card_cursor_box_min := 24.0          # evolved: a box narrower and lower than this is a click, not a box
+var card_cursor_box_damage := 2.0        # ...each enemy inside takes this...
+var card_cursor_box_stun_s := 0.6        # ...and is stunned this long (never a boss)...
+var card_cursor_box_gap := 4.0           # ...then the box waits this many game seconds
+# M135: the PORT FORWARDING module (CONTROL): two linked ports; a shot entering one leaves the other.
+var card_port_radius := 21.0             # a port's mouth, world px (7 art px: about a tile across)
+var card_port_life := 6.0                # PROTOTYPE: both ports go this many game seconds after a pair stands
+var card_port_hops := 2                  # a shot is forwarded this many times at most (no endless loop)
+var card_port_evo_mult := 1.5            # M137.1 evolved: a player shot out of a port hits this much harder (once a shot; 1.0's x1.25 is gone)...
+var card_port_evo_pierce := 1            # ...and pierces this many more enemies
+var card_port_carry_gap := 0.6           # OVERCLOCKED (M137.1; evolved before): walking into a port carries you to the other, then this long before the next
+var card_port_iframes := 0.15            # ...with this many seconds of i-frames
+# M136: the CLOCK module (TIME): the CPU clock ticks; act on the beat.
+var card_clock_period := 0.6             # game seconds between two ticks (100 BPM), from game time 0
+var card_clock_window := 0.1             # a shot or a dash this close to a tick (either side) is on the beat
+var card_clock_mult := 1.25              # PROTOTYPE: an on-beat shot hits this much harder
+var card_clock_mult_1 := 1.5             # 1.0 up: ...this much
+var card_clock_streak := 3               # OVERCLOCKED: on-beat shots in a row (on as many beats) that fire the burst
+var card_clock_burst := 4                # ...the burst: this many extra shots in a fan from the gun...
+var card_clock_spread := 40.0            # ...this many degrees wide (the shot's own line in the middle)
+var card_clock_ring := 12                # evolved: the burst is a ring of this many round the player
+var card_clock_burst_mult := 1.0         # each burst shot's damage x the gun shot's own (before the beat's boost)
+# M137.2: three pairs (card-wide). IN TIME (Clock + Time-reload) has no number: the Clock's own window.
+var card_clickhook_reach := 24.0         # CLICK TO HOOK (Cursor + Grapple): at the pointer the hook takes what lies this close (world px, the Cursor's grab)
+var card_paste_min := 48.0               # COPY PASTE (Cursor + Crates): a dragged crate let go this far (world px, one tile) from where it was picked up leaves its copy there
+# M137: the HOTFIX legendary (Mutation + Path + Lucky Charm): a fight room's patch notes. Each pair is
+# [the line, its lucky version] (CardHotfix.LINES; one line of the three is lucky).
+var card_hotfix_hp: Array[float] = [0.75, 0.6]           # NERF: enemies' max HP x this
+var card_hotfix_slow: Array[float] = [0.8, 0.65]         # NERF: enemies' speed x this
+var card_hotfix_shots: Array[float] = [0.7, 0.5]         # NERF: enemy shots' speed x this
+var card_hotfix_nap: Array[float] = [3.0, 6.0]           # NERF: enemies wake this many game seconds later
+var card_hotfix_remove: Array[int] = [1, 2]              # REMOVED: this many commons go (one always stays)
+var card_hotfix_hits: Array[int] = [1, 2]                # REMOVED: this many hits on you are stopped whole
+var card_hotfix_iframes := 0.6                           # ...with this many seconds of i-frames after each
+var card_hotfix_kill_bits: Array[int] = [2, 4]           # TRADE: bits a kill...
+var card_hotfix_kill_speed := 1.2                        # ...for enemies this much faster
+var card_hotfix_glass_hp := 0.5                          # TRADE: enemies' max HP x this (your hits count double)...
+var card_hotfix_glass_shots: Array[float] = [1.4, 1.2]   # ...for enemy shots this much faster
+var card_hotfix_hearts: Array[int] = [1, 2]              # TRADE: hearts on the clear, for one more enemy
+var card_hotfix_clear_bits: Array[int] = [20, 40]        # TRADE: bits on the clear...
+var card_hotfix_clear_hp := 1.3                          # ...for enemies' max HP x this
+# M138: the QUANTIZE legendary (Timer + Clock + Infinite ammo): a fight room snaps to its tiles on the
+# CLOCK's tick (card_clock_period); one step a beat, the gun fires by itself on each tick.
+var card_quantize_window := 0.15         # a step this close to a tick (either side) is on the beat (Clock's own boost keeps card_clock_window)
+var card_quantize_x2 := 4                # on-beat actions in a row for the combo's x2...
+var card_quantize_x3 := 8                # ...and for its x3 (damage and kill bits)
+var card_quantize_big_dmg := 1.6         # elites and champions take this much damage while the room is snapped (STRATEGY MODE's x0.6 HP)
+var card_quantize_hurt := 1.0            # a bite, a charge or a grid shot on your tile takes this much
+var card_quantize_charge := 3            # a charger's charge: tiles a beat
+var card_quantize_dizzy := 2             # ...then it stands dizzy this many beats
+var card_quantize_lane := 12             # a charger tells when you share its row or column within this many tiles
+var card_quantize_vacuum := 1.2          # real seconds the room's pickups fly to you after the clear
+# M138.2: four pairs (card-wide). MUTAGEN (Evolve + Mutation): the room's rule has a counterpart for you.
+var card_mutagen_rush := 1.25            # RUSH HOUR: you move this much faster too
+var card_mutagen_skin := 1.0             # GIANTS: the room's first hit on you is this much smaller (a 1-heart hit: none)
+var card_mutagen_chill := 0.6            # ICE FLOOR: an enemy your shot hits moves this much slower...
+var card_mutagen_chill_s := 1.5          # ...for this many game seconds
+var card_mutagen_split := 0.5            # MITOSIS: a kill by your gun splits its shot in two, each this share of the hit's damage...
+var card_mutagen_split_deg := 25.0       # ...this many degrees either side of the shot's way
+var card_mutagen_slow_shots := 0.7       # BIG SHOTS: the enemies' shots fly this much slower
+var card_mutagen_bank := 1.5             # RUBBER WALLS: a shot of yours that bounced off a wall hits this much harder (once)
+var card_mutagen_burst_radius := 1.5 * TILE   # BIT BURST: each kill bursts, a blast this wide...
+var card_mutagen_burst_damage := 1.0     # ...this hard (the enemies only)
+# GUN DOG (Fusion + Trainer): the Fusion key feeds the spare gun to an awake monster this near you.
+var card_gundog_reach := 2.1 * TILE      # (the Trainer's E reach)
+var card_gundog_damage := 0.5            # the monster's shots hit this share of the gun's own damage
+var card_gundog_rate := 2.0              # ...and fire this many times slower than the gun (at least card_trainer_shot_s / 2 apart)
+# BLOWBACK (Undo + Overheat): a rewind vents the heat bar as a blast at the spot you left.
+var card_blowback_min := 0.1             # under this much heat nothing blows (the bar still empties)
+var card_blowback_radius: Array[float] = [1.5 * TILE, 3.5 * TILE]   # the blast's radius at no heat .. a full bar
+var card_blowback_damage := 6.0          # its damage at a full bar (x the heat vented)
+var card_blowback_knockback := 300.0

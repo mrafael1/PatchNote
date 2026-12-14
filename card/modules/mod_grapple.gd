@@ -17,6 +17,20 @@ extends CardModule
 ## (a heart, bits, a chip, the core, a floor gun: GrappleHook "reel"). YEET changed: the hooked
 ## crate is reeled to the player, who holds it over the head until the next click throws it at the
 ## cursor (Crates.hold / throw_held; Tuning.card_yeet_damage 3 -> 5).
+## M129 SPIN CYCLE (with Katana, card-wide): a hook (thrown by the key) that bites an enemy while
+## the blade is in hand swings the player round it and the blade cuts all round (mod_katana.gd
+## spin_cycle) instead of the pull; the spark runs from this module to the Katana.
+## M129 STAMPEDE (legendary, with Trainer and Swarm, card-wide): with a monster of the team awake, the
+## key sends the whole team charging down the hook's line instead of a throw (mod_trainer.gd
+## stampede: they trample what is in the way); no team awake: the hook as usual. Same cooldown.
+## M130 POLARITY (with Magnet, card-wide): the pickups and enemy shots near the flying hook's line ride
+## it back (mod_magnet.gd: the pickups are taken at its end, the shots are gone).
+## M137.2 CLICK TO HOOK (with Cursor, card-wide): a key-thrown hook (never FISHING BOT's, never a chain
+## leg) flies to the pointer's point instead of along the aim (while the Cursor's pointer is a body:
+## on the floor, not over the HUD, not in a turn fight), at most the hook's range. It passes over the
+## enemies and the floor things on its way (a wall still stops it) and, where it ends, takes the enemy
+## nearest the point within Tuning.card_clickhook_reach, else the floor thing nearest it; nothing
+## there: it winds back. A precise grab.
 ## Ejected: the dash is back; a hook in flight finishes.
 ## States: PROTOTYPE hurt and pull; 1.0 the pulled enemy is also stunned Tuning.card_hook_stun_s;
 ## OVERCLOCKED the hook then jumps to a second enemy within Tuning.card_hook_chain.
@@ -36,8 +50,12 @@ var blasts := 0              ## M77d: pulled enemies that exploded (evolved)
 var thefts := 0               ## M80 IDENTITY THEFT: crowns the hook pulled off
 var yeets := 0                ## M80 YEET: crates the hook grabbed (M117.6: reeled in to be held)
 var reels := 0                ## M117.6: things the hook reeled in (pickups, chips, cores, guns, crates)
+var spins := 0                ## M129 SPIN CYCLE: hooks that swung the player round their catch
+var stampedes := 0            ## M129 STAMPEDE: charges the key sent
+var clicks := 0               ## M137.2 CLICK TO HOOK: hooks thrown at the pointer
 var pressed := false         ## a test or a tool presses it; play reads the dash action
 var hook: GrappleHook
+var last_head := Vector2.ZERO   ## M134.1: where the last turn throw's hook went furthest (world px; the turn's look)
 var _auto_left := 0.0
 var _stunned := {}           ## enemy -> game seconds its stun ends
 
@@ -66,7 +84,7 @@ func on_room_entered(_room: StageRoom) -> void:
 
 func tick(delta: float) -> void:
 	cooldown = maxf(0.0, cooldown - delta / game.dash_recovery() / maxf(0.05, 1.0 - game.card.boost("dash_cooldown")))   # M77c: Evolve 1.0; M89 REEL-IN
-	var want := pressed or Input.is_action_just_pressed(&"dash")
+	var want := (pressed or Input.is_action_just_pressed(&"dash")) and not game.turn_fight()   # M128: STRATEGY MODE's DASH is the bar's
 	pressed = false
 	if want and owns_key():
 		throw()
@@ -85,23 +103,95 @@ func tick(delta: float) -> void:
 func throw(dir := Vector2.ZERO, auto := false) -> bool:
 	if cooldown > 0.0 or is_instance_valid(hook) or not is_instance_valid(game.player) or game.terminal.is_open:
 		return false
+	var from := game.player.global_position + Vector2(0, -6)
+	var point := click_point(from) if not auto and dir == Vector2.ZERO else Vector2.INF
+	if point != Vector2.INF:
+		dir = point - from   # M137.2 CLICK TO HOOK: straight at the pointer
 	if dir == Vector2.ZERO:
 		var input := game.player.get(&"input") as PlayerInput
 		if input != null:
 			dir = input.aim_dir
 	if dir == Vector2.ZERO:
 		return false
+	if not auto and stampede(dir.normalized()):
+		return true
 	hook = GrappleHook.new()
 	hook.name = "Hook"
 	hook.game = game
 	hook.module = self
 	hook.dir = dir.normalized()
-	hook.from = game.player.global_position + Vector2(0, -6)
+	hook.from = from
+	if point != Vector2.INF:
+		hook.target = point
+		clicks += 1
+		game.combo_fired(CardCombos.CLICK_TO_HOOK, "cursor")
 	hook.chain_left = 1 if state >= OVERCLOCKED else 0
 	hook.auto = auto
 	game.world.add_child(hook)
 	cooldown = Tuning.card_hook_cooldown
 	throws += 1
+	return true
+
+
+## M134.1 STRATEGY MODE's HOOK (an action on your turn, the world held): a throw along `dir`, the
+## hook then run to its end at once, tick by tick (its own _physics_process, at most 4 s of it, as a
+## shot is landed): the bite, the pull (1.0's stun waits for the enemies' turn), the zip to a wall,
+## the reel. False when it cannot throw (cooling, a hook out). STAMPEDE's charge and SPIN CYCLE's swing
+## start here and play on the enemies' turn (they run on the module's tick).
+func turn_throw(dir: Vector2) -> bool:
+	if not throw(dir):
+		return false
+	var h := hook
+	last_head = game.player.global_position
+	var n := 0
+	while is_instance_valid(h) and not h.is_queued_for_deletion() and n < 240:
+		if h.phase == "out" or h.phase == "pull" or h.phase == "reel":
+			if h.head.distance_to(game.player.global_position) > last_head.distance_to(game.player.global_position):
+				last_head = h.head
+		h.call(&"_physics_process", 1.0 / 60.0)
+		n += 1
+	return true
+
+
+## M137.2 CLICK TO HOOK: the pointer's world point a key throw from `from` flies to (INF: a plain
+## throw: no pair, no Cursor, the pointer off the floor or under the HUD, a turn fight, or the pointer
+## on the hook's own start).
+func click_point(from: Vector2) -> Vector2:
+	if not game.card.has_combo(CardCombos.CLICK_TO_HOOK) or game.turn_fight():
+		return Vector2.INF
+	var cur := game.card.module("cursor")
+	if cur == null:
+		return Vector2.INF
+	var p: Vector2 = cur.call(&"pointer_now")
+	if not bool(cur.call(&"acts_at", p)) or p.distance_to(from) < Tuning.card_hook_stop:
+		return Vector2.INF
+	return p
+
+
+## M129 STAMPEDE: the throw along `dir` sends the team charging instead (Trainer.stampede). False:
+## not formed, no Trainer, nobody awake to charge.
+func stampede(dir: Vector2) -> bool:
+	if not game.card.has_combo(CardCombos.STAMPEDE):
+		return false
+	var trainer := game.card.module("trainer")
+	if trainer == null or not bool(trainer.call(&"stampede", game.player.global_position, dir)):
+		return false
+	cooldown = Tuning.card_hook_cooldown
+	throws += 1
+	stampedes += 1
+	game.combo_fired(CardCombos.STAMPEDE, id)
+	return true
+
+
+## M129 SPIN CYCLE: the hook bit `foe` (alive): with the pair on the card and the blade in hand,
+## the Katana swings the player round it. True: no pull (the hook winds back).
+func spin(foe: Node2D) -> bool:
+	if not game.card.has_combo(CardCombos.SPIN_CYCLE):
+		return false
+	var katana := game.card.module("katana")
+	if katana == null or not bool(katana.call(&"spin_cycle", foe)):
+		return false
+	spins += 1
 	return true
 
 

@@ -5,14 +5,16 @@ extends RefCounted
 ## interning order).
 
 ## M73: 13 modules; M74: 15 (Infinite ammo, Lucky 7); M75: 21 (Quick-draw, Grapple, Flask,
-## Mutation, Bank, Shop); M76: 22 (Path); M77: 24 (Fusion, Evolve); M108: 26 (Katana, Parry); M109: 28 (Transform, Trainer). `dash`: the module takes the dash's place.
+## Mutation, Bank, Shop); M76: 22 (Path); M77: 24 (Fusion, Evolve); M108: 26 (Katana, Parry); M109: 28 (Transform, Trainer); M130: 29 (Magnet); M131: 30 (Trace); M132: 31 (Overheat); M133: 32 (Undo); M134: 33 (Cursor); M135: 34 (Port forwarding); M136: 35 (Clock). `dash`: the module takes the dash's place.
 const DEFS := {
 	"anticipation": {"tag": "TIME", "title": "Anticipation", "script": "res://card/modules/mod_anticipation.gd"},
 	"auto_fire": {"tag": "CONTROL", "title": "Auto-fire", "script": "res://card/modules/mod_auto_fire.gd"},
 	"bank": {"tag": "LOOT", "title": "Bank", "script": "res://card/modules/mod_bank.gd"},
 	"booster": {"tag": "LOOT", "title": "Booster", "script": "res://card/modules/mod_booster.gd"},
 	"champion": {"tag": "RISK", "title": "Champion", "script": "res://card/modules/mod_champion.gd"},
+	"clock": {"tag": "TIME", "title": "Clock", "script": "res://card/modules/mod_clock.gd"},   # M136
 	"crates": {"tag": "LOOT", "title": "Crates", "script": "res://card/modules/mod_crates.gd"},
+	"cursor": {"tag": "CONTROL", "title": "Cursor", "script": "res://card/modules/mod_cursor.gd"},   # M134
 	"evolve": {"tag": "FORGE", "title": "Evolve", "script": "res://card/modules/mod_evolve.gd"},
 	"flask": {"tag": "TIME", "title": "Flask", "script": "res://card/modules/mod_flask.gd"},
 	"fusion": {"tag": "FORGE", "title": "Fusion", "script": "res://card/modules/mod_fusion.gd"},
@@ -23,9 +25,12 @@ const DEFS := {
 	"level_up": {"tag": "FORGE", "title": "Level-up", "script": "res://card/modules/mod_level_up.gd"},
 	"locked_room": {"tag": "RISK", "title": "Locked room", "script": "res://card/modules/mod_locked_room.gd"},
 	"lucky_7": {"tag": "LOOT", "title": "Lucky Charm","script": "res://card/modules/mod_lucky_7.gd"},
+	"magnet": {"tag": "LOOT", "title": "Magnet", "script": "res://card/modules/mod_magnet.gd"},   # M130
 	"mutation": {"tag": "CHAOS", "title": "Mutation", "script": "res://card/modules/mod_mutation.gd"},
+	"overheat": {"tag": "RISK", "title": "Overheat", "script": "res://card/modules/mod_overheat.gd"},   # M132
 	"parry": {"tag": "TIME", "title": "Parry", "script": "res://card/modules/mod_parry.gd"},
 	"path": {"tag": "MAP", "title": "Path", "script": "res://card/modules/mod_path.gd"},
+	"port_forwarding": {"tag": "CONTROL", "title": "Port forwarding", "script": "res://card/modules/mod_port_forwarding.gd"},   # M135
 	"quick_draw": {"tag": "CONTROL", "title": "Quick-draw", "script": "res://card/modules/mod_quick_draw.gd"},
 	"shop": {"tag": "MAP", "title": "Shop", "script": "res://card/modules/mod_shop.gd"},
 	"slow_motion": {"tag": "TIME", "title": "Slow motion", "script": "res://card/modules/mod_slow_motion.gd", "dash": true},
@@ -33,8 +38,10 @@ const DEFS := {
 	"teleport": {"tag": "MOVE", "title": "Teleport", "script": "res://card/modules/mod_teleport.gd", "dash": true},
 	"time_reload": {"tag": "CONTROL", "title": "Time-reload", "script": "res://card/modules/mod_time_reload.gd"},
 	"timer": {"tag": "RISK", "title": "Timer", "script": "res://card/modules/mod_timer.gd"},
+	"trace": {"tag": "MOVE", "title": "Trace", "script": "res://card/modules/mod_trace.gd"},   # M131
 	"trainer": {"tag": "CONTROL", "title": "Trainer", "script": "res://card/modules/mod_trainer.gd"},
 	"transform": {"tag": "CHAOS", "title": "Transform", "script": "res://card/modules/mod_transform.gd"},
+	"undo": {"tag": "TIME", "title": "Undo", "script": "res://card/modules/mod_undo.gd"},   # M133
 }
 
 

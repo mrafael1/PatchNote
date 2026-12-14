@@ -29,6 +29,17 @@ extends CardModule
 ## there) swaps to the second, once: the enemies already in lose the first rule's change and take
 ## the second's. The choice is kept for the stage. A small lime sign on the swap.
 ## Lucky 7 evolved: the cleared room's bounty is drawn and paid twice.
+## M138.2 MUTAGEN (with Evolve, card-wide; owner pick 2026-12-15): the room's rule also works FOR YOU,
+## in your own way, while it is on (MINE; it ends with the rule: the clear, a room change, an eject, the
+## pair broken). A small plate under the player's feet (MutagenTag) echoes the banner: the rule's icon
+## and what it does for you. Nothing here draws from any RNG; nothing ranks up.
+##   rush       you move Tuning.card_mutagen_rush faster too (the player's mutagen_mult)
+##   giants     the room's first hit on you is card_mutagen_skin smaller (a 1-heart hit: none)
+##   ice        a shot of yours that hits an enemy chills it: x card_mutagen_chill speed, card_mutagen_chill_s
+##   mitosis    a gun's shot that kills splits in two (card_mutagen_split of its damage, +-card_mutagen_split_deg)
+##   big_shots  the enemies' shots fly card_mutagen_slow_shots slower
+##   bounce     a shot of yours that bounced off a wall hits card_mutagen_bank harder (once a shot)
+##   burst      each kill bursts: a blast of card_mutagen_burst_radius, card_mutagen_burst_damage
 
 const RULES: Array[String] = ["big_shots", "bounce", "giants", "ice", "mitosis", "rush"]
 const BONUS := "burst"
@@ -37,6 +48,12 @@ const TITLES := {"big_shots": "BIG SHOTS", "bounce": "RUBBER WALLS", "giants": "
 const SPLIT := &"card_split"
 ## M75b (owner): how dangerous a rule is, in stars.
 const DANGER := {"big_shots": 1, "bounce": 1, "rush": 2, "giants": 2, "ice": 2, "mitosis": 3, "burst": 1}
+## M138.2 MUTAGEN: what each rule does for you (the plate under your feet).
+const MINE := {"rush": "YOU MOVE FASTER", "giants": "FIRST HIT -1", "ice": "YOUR HITS CHILL", "mitosis": "YOUR KILLS SPLIT",
+	"big_shots": "THEIR SHOTS SLOW", "bounce": "BOUNCES HIT X1.5", "burst": "YOUR KILLS BURST"}
+const MUTAGEN_SOURCE := &"card:mutagen"
+const SLOWED := &"card_mutagen_slow"   ## an enemy shot's meta: MUTAGEN slowed it
+const BANKED := &"card_mutagen_bank"   ## a shot of yours' meta: its bounce boost is spent
 
 var rule := ""               ## the rule on now ("" none)
 var rooms_ruled := 0         ## rooms entered with a rule on
@@ -54,6 +71,11 @@ var _floor: Node2D
 var alt := ""                ## M77d evolved: the other rule E may still swap to ("" none)
 var swaps := 0
 var _pick_until := -1.0      ## game seconds: E swaps until then
+var mine_uses := {}          ## M138.2 MUTAGEN: rule -> times its counterpart acted (tests)
+var skin_spent := false      ## ...GIANTS: this room's first hit was taken
+var mine_tag: Node2D         ## ...the plate under the player's feet (null: none)
+var _chilled := {}           ## ...ICE: enemy -> game seconds its chill ends
+var _mine_was := false
 
 
 static func title_of(r: String) -> String:
@@ -109,6 +131,8 @@ static func ruled(r: StageRoom) -> bool:
 
 
 func on_slot() -> void:
+	if not EventBus.projectile_hit_wall.is_connected(_on_wall):
+		EventBus.projectile_hit_wall.connect(_on_wall)
 	if game.stage != null and not game.terminal.is_open:
 		var r := game.room()
 		if ruled(r) and not r.cleared:
@@ -117,6 +141,8 @@ func on_slot() -> void:
 
 func on_eject() -> void:
 	_stop()
+	if EventBus.projectile_hit_wall.is_connected(_on_wall):
+		EventBus.projectile_hit_wall.disconnect(_on_wall)
 
 
 func on_room_entered(room: StageRoom) -> void:
@@ -240,6 +266,7 @@ func _pay(r: String) -> void:
 func _start(r: String, show: bool) -> void:
 	rule = r
 	rooms_ruled += 1
+	skin_spent = false
 	if r == "ice":
 		game.player.set(&"traction_mult", Tuning.card_rule_ice)
 		_floor = RuleFloor.new()
@@ -269,6 +296,7 @@ func _stop() -> void:
 		_floor.queue_free()
 	_floor = null
 	rule = ""
+	_mine_off()
 
 
 static func _common(enemy: Node) -> bool:
@@ -307,9 +335,14 @@ func on_enemy_died(enemy: Node) -> void:
 			splits += 1
 
 
-func on_kill(enemy: Node, _info: DamageInfo) -> void:
+func on_kill(enemy: Node, info: DamageInfo) -> void:
 	if rule == "" or not (enemy is Node2D):
 		return
+	if rule == BONUS and mine() and (info == null or info.source_patch != MUTAGEN_SOURCE):
+		# M138.2 MUTAGEN, BIT BURST for you: the kill bursts (its own blasts' kills do not chain).
+		_used("burst")
+		Explosion.blast((enemy as Node2D).global_position, Tuning.card_mutagen_burst_radius, Tuning.card_mutagen_burst_damage,
+				120.0, &"blast", MUTAGEN_SOURCE, false)
 	var n := 1 if rule == "rush" else 0   # M75b: no overclocked +1 any more (the bounty pays)
 	if rule == BONUS:
 		n += Tuning.card_rule_burst_bits
@@ -325,6 +358,134 @@ func on_shot(shot: Node2D) -> void:
 			shot.set(&"bounces_left", int(shot.get(&"bounces_left")) + 1)
 		"big_shots":
 			game.big_shot(shot, Tuning.card_rule_big_scale, Tuning.card_rule_big_mult)
+
+
+# --- M138.2 MUTAGEN: the rule works for you too -------------------------------------------------------
+
+## The pair is on the card and a rule is on now: its counterpart works for you.
+func mine() -> bool:
+	return rule != "" and game != null and game.card != null and game.card.has_combo(CardCombos.MUTAGEN)
+
+
+## What the rule on now does for you ("" none): the plate's line.
+func mine_title() -> String:
+	return String(MINE.get(rule, "")) if mine() else ""
+
+
+func _used(r: String) -> void:
+	mine_uses[r] = int(mine_uses.get(r, 0)) + 1
+
+
+func tick(_delta: float) -> void:
+	var on := mine()
+	if on and not _mine_was:
+		game.combo_fired(CardCombos.MUTAGEN, id)
+	_mine_was = on
+	if is_instance_valid(game.player):
+		var fast := Tuning.card_mutagen_rush if on and rule == "rush" else 1.0
+		if float(game.player.get(&"mutagen_mult")) != fast:
+			game.player.set(&"mutagen_mult", fast)
+			if fast != 1.0:
+				_used("rush")
+	if on and rule == "big_shots":
+		for p in game.get_tree().get_nodes_in_group(&"enemy_projectile"):
+			if p is Node2D and not p.has_meta(SLOWED) and p.get(&"velocity") is Vector2:
+				p.set(&"velocity", (p.get(&"velocity") as Vector2) * Tuning.card_mutagen_slow_shots)
+				p.set_meta(SLOWED, true)
+				_used("big_shots")
+	_thaw(not (on and rule == "ice"))
+	if on and not is_instance_valid(mine_tag) and is_instance_valid(game.world):
+		mine_tag = MutagenTag.new()
+		mine_tag.name = "MutagenTag"
+		mine_tag.set(&"mutation", self)
+		game.world.add_child(mine_tag)
+	elif not on and is_instance_valid(mine_tag):
+		mine_tag.queue_free()
+		mine_tag = null
+
+
+## Every counterpart off (the rule lifted): your speed back, the chilled thawed, the plate gone.
+func _mine_off() -> void:
+	_mine_was = false
+	if game != null and is_instance_valid(game.player):
+		game.player.set(&"mutagen_mult", 1.0)
+	_thaw(true)
+	if is_instance_valid(mine_tag):
+		mine_tag.queue_free()
+	mine_tag = null
+
+
+## ICE: chills that ran out (`all`: every one) end: the enemy's speed back.
+func _thaw(all: bool) -> void:
+	for e: Variant in _chilled.keys():
+		if all or not is_instance_valid(e) or RunState.game_time >= float(_chilled[e]):
+			if is_instance_valid(e):
+				_speed(e as Node, 1.0 / Tuning.card_mutagen_chill)
+			_chilled.erase(e)
+
+
+static func _speed(e: Node, mult: float) -> void:
+	if e.get(&"_speed_mult") != null:
+		e.set(&"_speed_mult", float(e.get(&"_speed_mult")) * mult)
+	elif e.get(&"card_speed_mult") != null:
+		e.set(&"card_speed_mult", float(e.get(&"card_speed_mult")) * mult)
+
+
+## The enemies chilled now (tests).
+func chilled() -> Array:
+	return _chilled.keys().filter(func(e: Variant) -> bool: return is_instance_valid(e))
+
+
+## GIANTS: the room's first hit on you is card_mutagen_skin smaller (gone whole when that is all of it).
+func guard_hit(info: DamageInfo) -> bool:
+	if not mine() or rule != "giants" or skin_spent or info == null:
+		return false
+	skin_spent = true
+	_used("giants")
+	info.amount -= Tuning.card_mutagen_skin
+	if is_instance_valid(game.world) and is_instance_valid(game.player):
+		KitFx.rise(game.world, KitArt.tex_of("m109sign|-1|lime", func() -> KitBuf: return KitMods4.sign("-1", "lime")),
+				game.player.global_position + Vector2(0, -44), 0.8)
+	if info.amount > 0.0001:
+		return false
+	var h := Component.find(game.player, Health) as Health if is_instance_valid(game.player) else null
+	if h != null:
+		h.grant_invulnerability(Tuning.card_hotfix_iframes)
+	return true
+
+
+## ICE (chill the enemy hit) and MITOSIS (a gun's killing shot splits in two).
+func on_shot_hit(shot: Node, target: Node, _pos: Vector2) -> void:
+	if not mine() or shot == null or target == null or not target.is_in_group(&"enemy"):
+		return
+	if rule == "ice":
+		if not _chilled.has(target):
+			_speed(target, Tuning.card_mutagen_chill)
+			_used("ice")
+		_chilled[target] = RunState.game_time + Tuning.card_mutagen_chill_s
+	elif rule == "mitosis" and String(shot.get(&"source_patch")).begins_with("weapon:"):
+		var h := Component.find(target, Health) as Health
+		var v: Variant = shot.get(&"velocity")
+		if h == null or not h.dead or not (v is Vector2) or (v as Vector2) == Vector2.ZERO or not (target is Node2D):
+			return
+		_used("mitosis")
+		var at := (target as Node2D).global_position
+		var dmg := maxf(0.5, float(shot.get(&"damage")) * Tuning.card_mutagen_split)
+		for s: float in [-1.0, 1.0]:
+			RunState.spawn(Shooter.PROJECTILE, at + (v as Vector2).normalized() * 18.0, {&"kind": &"player_projectile",
+				&"faction": &"player", &"velocity": (v as Vector2).rotated(deg_to_rad(Tuning.card_mutagen_split_deg) * s),
+				&"damage": dmg, &"size": 0.7, &"source_patch": MUTAGEN_SOURCE})
+
+
+## RUBBER WALLS: a shot of yours that bounced hits harder (once a shot).
+func _on_wall(projectile: Node, _pos: Vector2, _normal: Vector2) -> void:
+	if not mine() or rule != "bounce" or not is_instance_valid(projectile) or projectile.has_meta(BANKED):
+		return
+	if StringName(projectile.get(&"faction")) != &"player" or bool(projectile.get(&"_dead")):
+		return
+	projectile.set_meta(BANKED, true)
+	projectile.set(&"damage", float(projectile.get(&"damage")) * Tuning.card_mutagen_bank)
+	_used("bounce")
 
 
 func widget_state() -> Dictionary:

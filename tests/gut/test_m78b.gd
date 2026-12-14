@@ -1,6 +1,7 @@
 extends GutTest
 ## M78b (PLAN 0.17): the design's other five combos (PARRY BLINK, DEAD-EYE, ROULETTE ROUTE, the
-## runs STEP MODE and HOUSE EDGE) and the full-card offer dropped on a bay. Every test here fails
+## runs STEP MODE and HOUSE EDGE: M128 removed those two, their tests went with them) and the
+## full-card offer dropped on a bay. Every test here fails
 ## on the M78a.1 tree (66d74c1: no such combos in CardCombos, no Teleport.parry, no split, no SPIN
 ## card, no stepping, no Gold.house_stop, no offer drag).
 ## The card run opens neither the save nor the telemetry log; the log is redirected anyway.
@@ -119,19 +120,9 @@ func test_the_five_combos_live_only_while_their_bays_touch() -> void:
 	assert_eq(CardCombos.find(["quick_draw", "", "slow_motion", ""]), [])
 	assert_eq(CardCombos.find(["", "", "gold", "path"]), [], "red over violet")
 	assert_eq(CardCombos.find(["path", "booster", "gold", ""]), [["BITS LINK", 1, 2]], "only mint over mint")
-	# STEP MODE: the three in a run, any order (BULLET TIME stays inside it where its pair touches).
-	for order: Array in [["level_up", "slow_motion", "anticipation"], ["anticipation", "level_up", "slow_motion"], ["slow_motion", "anticipation", "level_up"]]:
-		var ids: Array = order + [""]
-		var names := CardCombos.find(ids).map(func(f: Array) -> String: return String(f[0]))
-		assert_true("STEP MODE" in names, "STEP MODE in %s" % [order])
-		assert_false("HOUSE EDGE" in names)
-	assert_eq(CardCombos.find(["level_up", "slow_motion", "", "anticipation"]), [], "an empty bay breaks the run")
-	assert_eq(CardCombos.find(["level_up", "booster", "slow_motion", "anticipation"]), [], "a foreign module breaks it")
-	# HOUSE EDGE: the full card, any order.
-	var full := CardCombos.find(["gold", "anticipation", "level_up", "slow_motion"]).map(func(f: Array) -> String: return String(f[0]))
-	assert_true("HOUSE EDGE" in full and "STEP MODE" in full)
-	assert_eq(CardCombos.links(["level_up", "slow_motion", "anticipation", "gold"]), [true, true, true] as Array[bool])
-	assert_eq(CardCombos.gap_names(["level_up", "slow_motion", "anticipation", "gold"])[0], ["STEP MODE", "HOUSE EDGE"])
+	# M128: STEP MODE and HOUSE EDGE (the two runs) are gone: three in a row make no run now.
+	assert_eq(CardCombos.find(["level_up", "slow_motion", "anticipation", "gold"]), [], "no run, no link")
+	assert_eq(CardCombos.snap_rows(), [], "no TABLE row needs touching bays any more")
 
 
 func test_parry_blink_reflects_shots_along_the_blink_card_wide() -> void:
@@ -270,94 +261,6 @@ func test_roulette_route_deals_a_spin_card_the_reel_resolves_card_wide() -> void
 	assert_eq(game.combos_fired, 1)
 
 
-func test_step_mode_freezes_the_world_while_still_and_slows_it_while_acting() -> void:
-	# M78c (owner): STEP MODE is an upgrade: still = frozen and free, acting = the usual slow.
-	await _boot()
-	await _kill_all()
-	_at("level_up", 0)
-	_at("booster", 1)
-	var slow := _at("slow_motion", 2)
-	_at("anticipation", 3)
-	var foe := await _foe(Vector2(200, 0))
-	game.force_act = 0
-	slow.set(&"held", true)
-	await wait_physics_frames(3)
-	assert_false(bool(slow.get(&"stepping")), "broken run: the usual slow")
-	assert_almost_eq(_slow_factor(), Tuning.card_slow_factor, 0.0001)
-	assert_eq(foe.process_mode, Node.PROCESS_MODE_INHERIT)
-	game.card.eject(1)
-	game.card.move(0, 1)   # [ "", level_up, slow_motion, anticipation ]
-	assert_true(game.card.has_combo(CardCombos.STEP_MODE))
-	await wait_physics_frames(3)
-	assert_true(bool(slow.get(&"stepping")), "the run formed while held: STEP MODE")
-	assert_eq(foe.process_mode, Node.PROCESS_MODE_DISABLED, "standing still: the world is frozen")
-	assert_false(RunState.has_time_factor(&"card_slow"), "a real freeze, not a tiny time factor")
-	assert_almost_eq(Tuning.card_step_still, 0.0, 0.0001)
-	var m0 := float(slow.get(&"meter"))
-	await wait_physics_frames(20)
-	assert_almost_eq(float(slow.get(&"meter")), m0, 0.0001, "standing still to plan is free")
-	game.force_act = 1
-	await wait_physics_frames(2)
-	assert_eq(foe.process_mode, Node.PROCESS_MODE_INHERIT, "acting: the world runs...")
-	assert_almost_eq(_slow_factor(), Tuning.card_slow_factor, 0.0001, "...at the slow, never faster")
-	assert_almost_eq(RunState.player_rate(), Tuning.card_slow_player / Tuning.card_slow_factor, 0.0001, "the player at 0.7")
-	var m1 := float(slow.get(&"meter"))
-	await wait_physics_frames(10)
-	assert_lt(float(slow.get(&"meter")), m1, "acting drains the meter")
-	game.force_act = 0
-	await wait_physics_frames(2)
-	assert_eq(foe.process_mode, Node.PROCESS_MODE_DISABLED, "still again: frozen again")
-	assert_almost_eq(RunState.player_rate(), Tuning.card_slow_player, 0.0001, "the player at 0.7 in a frozen world")
-	game.card.eject(1)
-	await wait_physics_frames(3)
-	assert_false(bool(slow.get(&"stepping")), "broken: back to the plain slow")
-	assert_eq(foe.process_mode, Node.PROCESS_MODE_INHERIT)
-	slow.set(&"held", false)
-	await wait_physics_frames(3)
-	assert_false(RunState.has_time_factor(&"card_slow"), "released: time runs")
-	assert_eq(RunState.player_rate(), 1.0)
-
-
-func test_a_level_in_step_mode_gives_free_turns_that_keep_the_world_frozen() -> void:
-	await _boot()
-	await _kill_all()
-	var lv := _at("level_up", 0)
-	var slow := _at("slow_motion", 1)
-	_at("anticipation", 2, CardModule.ONE)
-	var foe := await _foe(Vector2(200, 0))
-	lv.call(&"level_now")
-	assert_eq(int(slow.get(&"turns")), Tuning.card_step_turns, "a level gives free turns")
-	assert_eq(game.combos_fired, 1)
-	slow.set(&"turns", 0)
-	game.card.eject(2)
-	lv.call(&"level_now")
-	assert_eq(int(slow.get(&"turns")), 0, "broken: none")
-	_at("anticipation", 2)
-	slow.call(&"add_turns", 99)
-	assert_eq(int(slow.get(&"turns")), Tuning.card_step_turns_cap, "capped")
-	slow.set(&"turns", 1)
-	game.force_act = 0
-	slow.set(&"held", true)
-	await wait_physics_frames(3)
-	assert_eq(foe.process_mode, Node.PROCESS_MODE_DISABLED, "still: frozen")
-	var m0 := float(slow.get(&"meter"))
-	game.force_act = 1
-	await wait_physics_frames(2)
-	assert_eq(int(slow.get(&"turns")), 0, "an action spends a free turn")
-	assert_true(bool(slow.call(&"in_turn")))
-	assert_eq(foe.process_mode, Node.PROCESS_MODE_DISABLED, "the world stays frozen for it")
-	assert_false(RunState.has_time_factor(&"card_slow"))
-	await wait_physics_frames(6)
-	assert_almost_eq(float(slow.get(&"meter")), m0, 0.0001, "a free turn costs no meter")
-	slow.set(&"_turn_until", 0.0)   # its card_step_turn_s ran out
-	await wait_physics_frames(2)
-	assert_false(bool(slow.call(&"in_turn")))
-	assert_eq(foe.process_mode, Node.PROCESS_MODE_INHERIT, "still acting: the world runs again")
-	assert_almost_eq(_slow_factor(), Tuning.card_slow_factor, 0.0001)
-	slow.set(&"held", false)
-	await wait_physics_frames(2)
-
-
 # --- M78c: classic bullet time ------------------------------------------------------------------
 
 func test_slow_motion_alone_slows_the_player_to_0_7() -> void:
@@ -411,66 +314,6 @@ func test_slow_motion_1_0_slows_deeper_and_the_player_less() -> void:
 	await wait_physics_frames(2)
 
 
-func test_house_edge_stops_a_reel_window_per_action_and_the_line_pays() -> void:
-	await _boot()
-	await _kill_all()
-	_at("level_up", 0)
-	var slow := _at("slow_motion", 1)
-	_at("anticipation", 2)
-	game.force_act = 0
-	slow.set(&"held", true)
-	await wait_physics_frames(2)
-	game.force_act = 1
-	await wait_physics_frames(2)
-	assert_eq(game.combos_fired, 1, "STEP MODE only (its start)")
-	var gold := _at("gold", 3)
-	assert_true(game.card.has_combo(CardCombos.HOUSE_EDGE))
-	var bits := game.bits
-	var loot0 := RunState.loot_rng.state
-	for i in 3:
-		game.force_act = 0
-		await wait_physics_frames(2)
-		game.force_act = 1
-		await wait_physics_frames(2)
-		if i < 2:
-			assert_eq((gold.get(&"house") as Array).size(), i + 1, "one window per action")
-	assert_ne(RunState.loot_rng.state, loot0, "each window a loot_rng draw")
-	assert_eq(int(gold.get(&"lines")), 1, "the third window pays the line")
-	assert_eq((gold.get(&"house") as Array).size(), 0)
-	assert_eq(game.bits - bits, int(gold.get(&"line_paid")))
-	assert_eq(game.combos_fired, 2, "the line's spark")
-	# Holding still is no action: no window.
-	game.force_act = 1
-	await wait_physics_frames(4)
-	assert_eq((gold.get(&"house") as Array).size(), 0, "one action, however long")
-	game.card.eject(3)
-	game.force_act = 0
-	await wait_physics_frames(2)
-	game.force_act = 1
-	await wait_physics_frames(2)
-	assert_eq(int(gold.get(&"lines")), 1, "ejected: nothing")
-	slow.set(&"held", false)
-	await wait_physics_frames(2)
-
-
-func test_a_run_passes_the_spark_gap_by_gap_and_names_every_combo_on_hover() -> void:
-	await _boot()
-	await _kill_all()
-	_at("level_up", 0)
-	_at("slow_motion", 1)
-	_at("anticipation", 2)
-	await _settle()
-	game.tower.time_shift += 1000
-	await wait_process_frames(2)
-	game.combo_fired(CardCombos.STEP_MODE, "level_up")
-	# M83: the source's teeth flash (no spark any more), passed on gap by gap.
-	assert_eq(game.tower.fire_lit(0), 1, "Level-up's teeth flash")
-	assert_eq(game.tower.fire_lit(1), 0, "the next gap waits")
-	game.tower.time_shift += int(Tower.FIRE_RUN * 1000.0) + 1
-	assert_eq(game.tower.fire_lit(1), 1, "then it passes on")
-	assert_eq(game.tower.gap_names(1), ["STEP MODE"], "M95: the run (red over violet makes no link)")
-
-
 # --- the full-card offer, dropped on a bay --------------------------------------------------------
 
 func _full_card_offer(id: String, layout: Array) -> void:
@@ -492,7 +335,7 @@ func test_hovering_a_bay_with_the_offer_shows_the_red_edge_and_the_links() -> vo
 	assert_true(HumanInput.hud_drag, "the press fires no shot")
 	_move_to(_bay_ui(1) + Vector2(0, 3))
 	assert_eq(game.tower.replace_bay, 1, "the widget it would replace")
-	assert_eq(game.tower.hint["link"], [0, 1, 2], "M95: a SWIFT LINK (violet over violet) and STEP MODE would form")
+	assert_eq(game.tower.hint["link"], [0], "M95: a SWIFT LINK (violet over violet) would form (M128: STEP MODE is gone)")
 	assert_eq(game.tower.hint["break"], [])
 	assert_true(game.tower.hint_rects().has(Rect2(game.tower.unit_at(1), Vector2(KitCard.WW, KitCard.WH))), "the red dashed edge")
 	_move_to(_bay_ui(3) + Vector2(0, 3))

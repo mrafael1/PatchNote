@@ -12,6 +12,8 @@ extends CardModule
 ## M77d EVOLVED (Evolve overclocked): the overclocked ramp starts already full: the fire rate is
 ## Tuning.card_endless_ramp_cap from the first shot (the widget's ramp bar stays full); a small
 ## lime sign over the player when fire starts.
+## M129 RICOCHET (with Parry): a parry's burst counts as fire held for Tuning.card_ricochet_ramp_s
+## (ricochet_until): the overclocked ramp keeps climbing through the stance, never resets on it.
 
 var ramp := 0.0              ## 0..1 (overclocked: how far the fire rate has ramped)
 var held := false            ## a test or a tool holds fire; play reads the player's input
@@ -19,6 +21,7 @@ var shots := 0               ## shots it saw leave
 var _seen := {}              ## Weapon -> its shot count at the last tick
 var _fired_until := -1.0
 var _was_firing := false
+var ricochet_until := -1.0   ## M129 RICOCHET: game seconds a parry's burst counts as fire held until
 
 
 func on_slot() -> void:
@@ -57,7 +60,7 @@ func rate() -> float:
 
 
 func _firing() -> bool:
-	if held:
+	if held or RunState.game_time < ricochet_until:
 		return true
 	var input := game.player.get(&"input") as PlayerInput
 	var auto := game.card.module("auto_fire")

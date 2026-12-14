@@ -3,6 +3,113 @@
 Raw notes from playtests, newest first. Not decisions: each item becomes work only once the owner
 picks it (then PLAN.md gets the milestone). Logs named here stay outside the repo.
 
+## 2026-12-15: owner picks on the second round of pairs
+
+Source: owner picks, 2026-12-15. All built as M138.2 (PLAN 2.75).
+
+1. **MUTAGEN** (Evolve + Mutation): the room's Mutation rule also works FOR YOU, in your own way.
+2. **GUN DOG** (Fusion + Trainer): instead of fusing a spare gun, feed it to a monster; it fires that gun's shots for the rest of the stage, drawn holding it. One gun a monster; a new feed replaces it.
+3. **BLOWBACK** (Undo + Overheat): a rewind vents your heat as a blast at the spot you left.
+4. **CTRL+Z** (Undo + Crates): crates broken during the rewind window are rebuilt on rewind, without their loot.
+5. **CABLE MANAGEMENT, as plain behaviour (not a pair):** the Grapple's hook passes through Port forwarding's ports like a shot, whenever both are on the card.
+6. **Rejected:** ADAPTATION, SIDEARM, PACKET SNIFFER, CROSS CUT, INDUCTION, SHORT FUSE, OSCILLATOR, TIME LOOP. Trace stays without a pair.
+
+## 2026-12-15: owner notes after M138 (Clock, Cursor, UNDO, QUANTIZE, the new pairs)
+
+Source: owner notes, 2026-12-15. All built as M138.1 (PLAN 2.74).
+
+1. **Clock, OVERCLOCKED:** the third box's icons (the streak pips) overlap the box's edge; making the burst 2 on-beat shots instead of 3 is fine if that is what it takes to fit.
+2. **CURSOR:** drag and drop modules too.
+3. **UNDO (rollback):** icons instead of text for what comes back (the heart; the magazine at 1.0).
+4. **QUANTIZE:** it needs a beat / a melody during the snapped fight, so the beat is easier to follow and it feels better.
+5. **IN TIME (Clock + Time-reload):** show the reload bar when reloading.
+6. **CLICK TO HOOK:** the hook's visual must also go to the destination.
+7. **COPY PASTE:** the drag should be available from PROTOTYPE.
+(From the review of the M138 captures: a MISS sign still floated at x3; the "KEYS: STEP  GUN: AUTO / PAR n BEATS" text sat on the room's bottom-left wall.)
+
+## 2026-12-15: owner picks on the new pairs, the showcase, the Trainer and the rhythm mockup v46
+
+Source: owner notes, 2026-12-15. Items 1-4 built as M137.2 (PLAN 2.72); 5 is M138.
+
+1. **Pairs picked:** CLICK TO HOOK (Cursor + Grapple: the hook goes where you point, a precise grab), COPY PASTE (Cursor + Crates: a dragged crate leaves a copy where it was, once a room), IN TIME (Clock + Time-reload: a reload on the beat is always perfect). UNDO gets no pairs (those interactions are normal module combos); no Port forwarding pair picked.
+2. **Legendary showcase:** during the title announcement the cables between the modules should come out of the golden pins on the chips' sides (today they leave from between the pins).
+3. **The showcase must not replay** when you leave a room and come back.
+4. **Trainer's E capture range a bit bigger.**
+5. **Rhythm legendary mockup v46:** "UI is perfect", "overall really good". Shooting A (the gun fires by itself on the beat). Name: QUANTIZE. Timer instead of Slow motion: Timer + Clock + Infinite ammo.
+
+## 2026-12-15: owner notes on Undo, Port forwarding, Clock and STRATEGY SQUAD after M137
+
+Source: owner notes, 2026-12-15. Items 1, 2 and 5 built as M137.1 (PLAN 2.71); 3 nothing to do; 4 and 6 open.
+
+1. **UNDO: a ghost should show where you will go**, so you can read where the key takes you.
+2. **PORT FORWARDING re-split:** 1.0 = the ports are infinite (they last until replaced); OVERCLOCKED = enemy shots go through too AND you can walk into a port to come out of the other. The evolution needs a new rule.
+3. **CLOCK is perfect.**
+4. **A rhythm legendary:** Slow motion + Clock + Infinite ammo, with tile-by-tile movement on the beat. Mockup first.
+5. **STRATEGY SQUAD isn't a legendary:** it is just how the squad works in strategy (STRATEGY MODE with the Trainer).
+6. **Why do the new modules have no pairs?** (Undo, Cursor, Port forwarding, Clock.)
+
+## 2026-12-15: owner notes on the mouse pointer and Trace after M135
+
+Source: owner notes, 2026-12-15. Built as M135.1 (PLAN 2.68).
+
+1. **There is no game pointer currently:** take the mockup (v45) and use set A.
+2. **Trace: the old trace is confusing after a circuit.** When a circuit is created, the "old" trace can't form a circle any more, so it is confusing if you want to make a new circuit. Either the old circuit gets another colour or it disappears after creating the circuit (the circuit could last longer).
+
+## 2026-12-15: owner notes on STRATEGY MODE, PIGGYBACK and the Lucky Charm after M134
+
+Source: owner notes, 2026-12-15. Built as M134.1 (PLAN 2.66).
+
+1. **STRATEGY MODE is a lot better.**
+2. **Modules that give mechanics become an action or a bonus in STRATEGY MODE:** a module with a verb of its own (blink, hook, slash, parry, drink, rewind...) should be an action on your turn (it costs an action); every other module keeps working as a bonus.
+3. **PIGGYBACK should also form with Level-up** (Bank + Level-up), not only Bank + Trainer.
+4. **The Lucky Charm's icon should be a four-leaf clover.**
+
+## 2026-12-15: owner notes on Trace, BLADE DANCE and SHORT CIRCUIT after M132.4
+
+Source: owner notes, 2026-12-15. Built as M132.5 (PLAN 2.63).
+
+1. **Trace: hold to draw from V0.1.** Holding the dash key should lay the trace while walking at every state, not only Overclocked. The dash still lays it too.
+2. **Trace Overclocked: it always draws** (no key needed) whenever you move.
+3. **Trace + Slow motion: drawing does not work.** Slow motion owns the dash key, so holding it slows time and no line is drawn. Owner pick: with Slow motion on the card, the held key both slows time and draws.
+4. **BLADE DANCE: teleport to each parried attacker,** one after the other, a more stylised chain (afterimages, a sword path, a slash on each, a final flourish).
+5. **SHORT CIRCUIT can't really be procced:** remove it for now.
+
+## 2026-12-15: owner play of STRATEGY MODE / STRATEGY SQUAD after M132.3
+
+Source: owner notes after playing M132.3, read at 1280 x 720. Built as M132.4 (PLAN 2.62).
+
+1. **The T key tag is still hard to read** (the "T" cap beside REAL TIME on the turn plate, and its copy on the panel at the top and the STRATEGY OFF tag): not polished. It must be a properly sized key cap, like the action bar's caps (1, SPACE), which read well.
+2. **Actions become points:** 3 actions a turn, each choice (MOVE, DASH, SHOT, RELOAD) costs 1; no separate move and shot allowances. END TURN costs nothing.
+3. **STRATEGY SQUAD: the squad's turn comes after the player's turn.** You play your actions and end the turn; then the monsters play, one after the other, each with its own actions (each choice costs 1); then the enemies.
+
+## 2026-12-14: owner play of STRATEGY MODE after M128.3
+
+Source: owner notes after playing STRATEGY MODE (M128-M128.3), read at 1280 x 720. Built as M132.3 (PLAN 2.61).
+
+1. **A lot better than the first iteration.**
+2. **YOUR TURN plate:** a bit lower, so it reads better.
+3. **The T key cap** (the toggle tag) is stuck to the top edge: give it margin.
+4. **REAL TIME** is not centred inside its box.
+5. **The UI at the top** (the panel taking the plate's place when you stand low): same problem, it sits too high; it must come lower.
+6. **Remove the legendary STRATEGY DECK.** Make the Trainer the legendary's fourth module instead.
+7. **You control your monsters:** in a turn fight each monster gets its own turn, **1 move + 1 action** each.
+
+## 2026-12-14: owner play of Overheat (M132) and Trace (M131)
+
+Source: owner playtest notes after M132.1. Built as M132.2 (PLAN 2.60).
+
+### Overheat
+
+1. **Near perfect.** Keep the feel; only the full bar needs more presence.
+2. **Full bar:** the player turns red with smoke rising off it, and a **2 s cooling delay** starts: no dash and no module keys until it ends.
+3. **V1.0 is too abstract:** drop the "x1.25 over half heat" boost. At V1.0 a full bar costs no heart, only the delay.
+4. **OC is good** as it is (the vent blast).
+
+### Trace
+
+5. **Too hard and the reward too small at V0.1 and V1.0:** a loop is hard to close and pays little. It must be doable from V0.1.
+6. **The blink line should be the default** (not a combo): a Teleport blink lays its line, and the line hurts enemies that cross it.
+
 ## 2026-12-08: owner review & M95 HUD/snapping pass
 
 Source: owner review of M95 captures and follow-up design notes.

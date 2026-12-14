@@ -33,11 +33,22 @@ const ICONS := {
 	# (the HUD's INFINITY drawn at 13 x 6, cols 1..13, rows 2..7: centred with the rounds), no bridge bar.
 	"infinite_ammo": ["", "", "..XXX......XXX..", ".XW..X....X..WX.", ".X....X..X....X.", ".X.....XX.....X.", ".x....x..x....x.", ".x...x....x...x.",
 		"..xxx......xxx..", "", ".wX.wX.wX.wX", ".XX.XX.XX.XX", ".XX.XX.XX.XX", ".oo.oo.oo.oo"],
-	# M90 (owner 2026-12-07): Lucky 7 is the Lucky Charm: a horseshoe, ends up (two nail holes an arm), a
-	# sparkle between them. Rows 1..13, cols 1..13 (the id stays lucky_7).
-	"lucky_7": [".XXXX.....XXXX", ".XwwX.....XwwX", "..XwX..W..XwX", "..XwX.WWW.XwX", "..XkX..W..XkX", "..XwX.....XwX", "..XkX.....XkX",
-		"..XwX.....XwX", "..XwXX...XXwX", "..XXwXXXXXwXX", "...XXwwwwwXX", "....XXXXXXX", ".....XXXXX"],
 }
+## M134.1 (owner 2026-12-15: "the Lucky charm icon becomes a four-leaf clover"; M90's horseshoe is
+## gone): four heart leaves round a lit middle, each leaf's notch outward and an ink gap between them,
+## the stem down the gap to the bottom right. 13 x 13 at cols 1..13, rows 1..13 (the id stays lucky_7).
+## K ink, L the leaf (lime 2), w its light (lime 4), M its shade (lime 1), v the middle (lime 3),
+## s the stem (lime 1).
+const CLOVER := ["....KK.KK....", "...KwLKLLK...", "...KLLLLMK...", ".KK.KLLMK.KK.", "KwLK.KLK.KLLK", "KLLLKLLLKLLLK",
+	".KLLLLvLLLLK.", "KLLMKLLLKMLLK", "KLMK.KLK.KMLK", ".KK.KLLMKsKK.", "...KLLLLMKs..", "...KLLKLLK.s.", "....KK.KK..s."]
+
+
+## M134.1: the clover at `s` px a cell, its top-left at x, y (13 x 13 cells).
+static func clover(g: KitBuf, x: int, y: int, s := 1) -> void:
+	var lm := KitArt.ramp("lime")
+	_grid_s(g, CLOVER, {"K": KitArt.ink(), "L": lm[2], "w": lm[4], "M": lm[1], "v": lm[3], "s": lm[1]}, x, y, s)
+
+
 ## M74: the infinity mark (11 x 5 cells) and the prototype tape's 3 x 5 letters.
 const INFINITY := [".XXX...XXX.", "X...X.X...X", "X....X....X", "X...X.X...X", ".XXX...XXX."]
 const TAPE := {"V": ["X.X", "X.X", "X.X", "X.X", ".X."], "0": ["XXX", "X.X", "X.X", "X.X", "XXX"], ".": [".", ".", ".", ".", "X"],
@@ -209,7 +220,9 @@ static func icon(id: String, tag: String) -> KitBuf:
 	var r := tag_ramp(tag)
 	var b := KitBuf.new(16, 16)
 	if id == "lucky_7":
-		r = KitArt.ramp("red")   # M77c (owner): Lucky 7's 7 is red, like its pop and its module colour
+		# M134.1: the four-leaf clover (M77c's red seven, then M90's red horseshoe, before it).
+		clover(b, 1, 1)
+		return b
 	if id == "gold":
 		# M82 (v17 batch 2): the name and the icon match: a 13 px gold coin from the coin family (y 1..13:
 		# 1 | 13 | 1 on the chip's screen), a sparkle on its free top-right rim (1 px clear of the screen).
@@ -244,6 +257,10 @@ static func icon(id: String, tag: String) -> KitBuf:
 		return KitMods3.icon(id, r)   # M108
 	if KitMods4.has(id):
 		return KitMods4.icon(id, r)   # M109
+	if KitMods5.has(id):
+		return KitMods5.icon(id, r)   # M130
+	if KitMods6.has(id):
+		return KitMods6.icon(id, r)   # M132
 	b.rect(4, 4, 8, 8, r[3]).rect(6, 6, 4, 4, Color.WHITE)
 	return b
 
@@ -555,6 +572,10 @@ static func _widget_1(id: String, s: Dictionary, t: float) -> KitBuf:
 				KitMods3.widget(g, id, s, t)   # M108
 			elif KitMods4.has(id):
 				KitMods4.widget(g, id, s, t)   # M109
+			elif KitMods5.has(id):
+				KitMods5.widget(g, id, s, t)   # M130
+			elif KitMods6.has(id):
+				KitMods6.widget(g, id, s, t)   # M132
 			else:
 				_plate(g, 0, 0, WW, WH, KitArt.ramp("grey"))
 	_margin_fix(g, id)
@@ -1379,7 +1400,10 @@ static func bar_x(frac: float) -> int:
 ## edge at `frac`. With the timing window (`from` < `to`, 0..1 of the reload): the window is a
 ## bright gold zone (gold ticks over and under its ends), the run so far a dim fill and a white
 ## marker with an ink outline crosses at `frac`. `jam`: the track goes red (no marker).
-static func reload_bar(kind: String, frac: float, from := 0.0, to := 0.0, jam := false) -> KitBuf:
+## M138.1 IN TIME (Clock + Time-reload): `beats` ([Vector2(u0, u1)], 0..1 of the reload) are the Clock's
+## beat windows: violet zones on the track (the gold window drawn over them), a violet tick over and
+## under each (an R press inside one is a perfect reload too).
+static func reload_bar(kind: String, frac: float, from := 0.0, to := 0.0, jam := false, beats: Array = []) -> KitBuf:
 	var g := KitBuf.new(BAR_W, BAR_H)
 	var k := KitArt.ink()
 	var gd := KitArt.ramp("gold")
@@ -1399,6 +1423,9 @@ static func reload_bar(kind: String, frac: float, from := 0.0, to := 0.0, jam :=
 			if u >= from and u <= to:
 				col = gd[3]
 				hi = gd[4]
+			elif _in_beat(u, n, beats):
+				col = KitArt.c("violet", 3) if x >= at else KitArt.c("violet", 2)
+				hi = KitArt.c("violet", 4)
 			elif x < at:
 				col = KitArt.c("ink", 3)
 				hi = KitArt.c("bone", 2)
@@ -1407,6 +1434,10 @@ static func reload_bar(kind: String, frac: float, from := 0.0, to := 0.0, jam :=
 			hi = col.lerp(Color.WHITE, 0.35)
 		g.rect(x, 2, 1, 3, col).put(x, 2, hi)
 	if window and not jam:
+		for b: Vector2 in beats:
+			var bx0 := 1 + clampi(floori(b.x * n), 0, n - 1)
+			var bx1 := 1 + clampi(ceili(b.y * n) - 1, 0, n - 1)
+			g.rect(bx0, 1, bx1 - bx0 + 1, 1, KitArt.c("violet", 4)).rect(bx0, 5, bx1 - bx0 + 1, 1, KitArt.c("violet", 2))
 		var gx0 := 1 + clampi(floori(from * n), 0, n - 1)
 		var gx1 := 1 + clampi(ceili(to * n) - 1, 0, n - 1)
 		# The zone stands a px proud of the track over and under (it reads at a glance).
@@ -1418,6 +1449,14 @@ static func reload_bar(kind: String, frac: float, from := 0.0, to := 0.0, jam :=
 	elif not jam:
 		g.rect(at, 1, 1, 5, Color.WHITE)
 	return g
+
+
+## M138.1: cell `u` (its middle, 0..1) of an `n`-cell track lies in one of the beat windows.
+static func _in_beat(u: float, n: int, beats: Array) -> bool:
+	for b: Vector2 in beats:
+		if u >= b.x - 0.5 / n and u <= b.y + 0.5 / n:
+			return true
+	return false
 
 
 ## M117.6: the "PERFECT" pop over the player after a perfect reload: the small font in bright gold
@@ -1462,6 +1501,10 @@ static func sweep_state(id: String, s: Dictionary, u: float) -> Dictionary:
 		return KitMods3.sweep(id, s, u)
 	if KitMods4.has(id):
 		return KitMods4.sweep(id, s, u)
+	if KitMods5.has(id):
+		return KitMods5.sweep(id, s, u)   # M130
+	if KitMods6.has(id):
+		return KitMods6.sweep(id, s, u)   # M132
 	var o := s.duplicate()
 	var up := sin(u * PI)
 	match id:

@@ -20,24 +20,74 @@ extends CardModule
 ## M117.6 (owner: "make it easier to see (maybe a line instead of a circle)"): the ring over the
 ## player is a horizontal bar now (KitCard.reload_bar; HOT LOOP's too: ring_pos is where its marker
 ## runs); a perfect reload pops "PERFECT" over it (CardGame.perfect_reload_fx). Timing unchanged.
+## M129 SPEED LOADER (with Quick-draw, card-wide): a perfect reload (pressed, or evolved's every
+## reload; not HOT LOOP's ring) counts as a gun switch: Quick-draw's boost starts (mod_quick_draw.gd
+## speed_load; as a switch, never while a boost runs).
+## M137.2 IN TIME (with Clock, card-wide): an R press while it reloads that lands on the Clock's beat
+## (its window, Tuning.card_clock_window either side of a tick) is a perfect reload wherever the
+## sweep is; off the beat the gold window rules as before (Loadout.perfect_also asks in_time).
 
 var perfect := 0
 var ring_t := 0.0            ## the combo ring's turn, game seconds
 var combo_hits := 0          ## turns the ring completed (each one a perfect reload)
+var in_times := 0            ## M137.2 IN TIME: presses outside the gold the beat made perfect
 var _hit_until := -1.0
 
 
 func on_slot() -> void:
 	game.loadout().hot_reload = true
+	game.loadout().perfect_also = in_time
 	perfect = game.loadout().perfect_reloads
 
 
 func on_eject() -> void:
 	var lo := game.loadout()
 	lo.hot_reload = false
+	lo.perfect_also = Callable()
 	for w in lo.slots:
 		w.reload_try = &""
 		w.hot_left = 0
+
+
+## M137.2 IN TIME: a press outside the gold window (HotReload.press asks): true when the pair is on
+## the card and the Clock reads the beat now.
+func in_time() -> bool:
+	if game == null or not game.card.has_combo(CardCombos.IN_TIME):
+		return false
+	var clock := game.card.module("clock")
+	if clock == null or not bool(clock.call(&"on_beat")):
+		return false
+	in_times += 1
+	game.combo_fired(CardCombos.IN_TIME, "clock")
+	return true
+
+
+## M138.1 IN TIME (owner 2026-12-15: "show the bar on reload"): the Clock's beat windows over `w`'s
+## reload, as 0..1 of its bar ([Vector2(u0, u1)], clipped to the bar; [] without the pair or a reload).
+## The bar moves a tick a physics frame and the beat runs on game time: a tick is
+## Engine.time_scale / physics_ticks_per_second game seconds (read only). Looks only.
+func beat_marks(w: Weapon) -> Array:
+	var out: Array = []
+	if game == null or w == null or not w.reloading() or w.reload_ticks < 0 or not game.card.has_combo(CardCombos.IN_TIME):
+		return out
+	var clock := game.card.module("clock")
+	if clock == null:
+		return out
+	var total := float(maxi(1, HotReload.ticks(maxf(w.reload_total, 0.01))))
+	var per_s := float(Engine.physics_ticks_per_second) / maxf(Engine.time_scale, 0.05) / total   # bar per game second
+	var t := float(clock.call(&"now"))
+	var pos := clampf(w.reload_ticks / total, 0.0, 1.0)
+	var p := maxf(Tuning.card_clock_period, 0.01)
+	var start := t - pos / per_s                 # the game time the bar stood at 0
+	var end := t + (1.0 - pos) / per_s
+	var k := floori((start - Tuning.card_clock_window) / p)
+	while float(k) * p - Tuning.card_clock_window <= end:
+		var a := (float(k) * p - Tuning.card_clock_window - start) * per_s
+		var b := (float(k) * p + Tuning.card_clock_window - start) * per_s
+		if b >= 0.0 and a <= 1.0:
+			out.append(Vector2(clampf(a, 0.0, 1.0), clampf(b, 0.0, 1.0)))
+		k += 1
+	return out
 
 
 ## True while the ring turns by itself (M78a: HOT LOOP, Infinite ammo in a touching bay).
@@ -78,6 +128,9 @@ func tick(delta: float) -> void:
 	if lo.perfect_reloads > perfect:
 		perfect = lo.perfect_reloads
 		_landed(lo.current())
+		var qd := game.card.module("quick_draw")
+		if qd != null and game.card.has_combo(CardCombos.SPEED_LOADER) and bool(qd.call(&"speed_load")):
+			game.combo_fired(CardCombos.SPEED_LOADER, id)
 
 
 ## M77d evolved: each gun that reloads ends it now as a perfect reload (the gun in hand counts as

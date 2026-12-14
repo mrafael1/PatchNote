@@ -66,7 +66,8 @@ func test_one_colour_an_edge_one_partner_bottom_only() -> void:
 		if e[0] == e[1]:
 			one_colour.append(id)
 	one_colour.sort()
-	assert_eq(one_colour, ["bank", "champion", "flask", "fusion", "locked_room", "lucky_7", "mutation", "shop", "timer"] as Array[String])
+	# M136: Clock orange on both (the only colour under 7 on either edge): a tenth.
+	assert_eq(one_colour, ["bank", "champion", "clock", "flask", "fusion", "locked_room", "lucky_7", "mutation", "shop", "timer"] as Array[String])
 	assert_eq(CardCombos.edge_colours("flask"), ["mint", "mint"] as Array[String])
 	assert_eq(CardCombos.EDGES.size(), CardModules.DEFS.size())
 	assert_eq(CardCombos.LINKS.size(), 5)
@@ -147,7 +148,7 @@ func test_same_colour_always_snaps_and_different_colours_never_do() -> void:
 			if same:
 				snaps += 1
 				assert_eq(String(found[0][0]), CardCombos.link_name(CardCombos.edge_colours(a)[1]))
-	assert_eq(snaps, 149, "M109: 149 of the 756 orders (M108: 125 of 650; M99: 105 of 552; M95.2: 103; 76 with M95.1's flat edges)")
+	assert_eq(snaps, 235, "M136: 235 of the 1190 orders (M135: 223 of 1122; M134: 210 of 1056; M133: 196 of 992; M132: 183 of 930; M131: 172 of 870; M130: 161 of 812; M109: 149 of 756; M108: 125 of 650; M99: 105 of 552; M95.2: 103; 76 with M95.1's flat edges)")
 	assert_eq(CardCombos.edge_colours("infinite_ammo"), ["red", "cyan"] as Array[String], "M99: no reload link on endless ammo")
 	assert_eq(CardCombos.link_name(CardCombos.link_colour("time_reload", "infinite_ammo")), "", "LOADER LINK no longer reaches it")
 	# M95.2: a one-colour module snaps on both edges, in that colour.
@@ -170,8 +171,8 @@ func test_same_colour_always_snaps_and_different_colours_never_do() -> void:
 	assert_eq(CardCombos.links(["auto_fire", "anticipation", "auto_fire"]), [false, true] as Array[bool])
 	# The secret combos are card-wide, as before: no colour needed.
 	assert_true(CardCombos.BULLET_TIME in CardCombos.formed(["slow_motion", "flask", "anticipation"]))
-	# The runs take any order, as before.
-	assert_eq(CardCombos.find(["anticipation", "level_up", "slow_motion"]).filter(func(f: Array) -> bool: return String(f[0]) == CardCombos.STEP_MODE).size(), 1)
+	# M128: the runs are gone (STEP MODE); STRATEGY MODE forms anywhere, any order.
+	assert_true(CardCombos.STRATEGY_MODE in CardCombos.formed(["path", "flask", "slow_motion", "anticipation"]))
 
 
 func test_two_seams_of_a_colour_show_x2_and_the_total() -> void:

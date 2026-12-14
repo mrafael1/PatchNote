@@ -117,7 +117,7 @@ func tick(delta: float) -> void:
 	_swipe_shown = maxf(0.0, _swipe_shown - delta)
 	_leap_cool = maxf(0.0, _leap_cool - delta)
 	_landed = maxf(0.0, _landed - delta)
-	var want := pressed or game.module_key_pressed(id)
+	var want := (pressed or game.module_key_pressed(id)) and not game.turn_fight()   # M128: no form starts in a turn fight
 	pressed = false
 	if not is_instance_valid(game.player):
 		return
@@ -151,7 +151,7 @@ func tick(delta: float) -> void:
 
 ## The form starts. False with the gauge not full, or in form already.
 func start() -> bool:
-	if in_form() or not full() or not is_instance_valid(game.player):
+	if in_form() or not full() or not is_instance_valid(game.player) or game.heat_locked():   # M132.2: Overheat's cooling delay
 		return false
 	gauge = 0
 	form_left = form_s()
@@ -304,20 +304,27 @@ func _claw_fx(at: Vector2, dir: Vector2) -> void:
 
 # --- the leap slam (1.0) ----------------------------------------------------------------------
 
+## Where a leap toward `dir` lands: Tuning.card_beast_leap away (M134.1: `far` a shorter one, < 0
+## the full leap), before a wall, on the floor.
+func leap_to(dir: Vector2, far := -1.0) -> Vector2:
+	var from := (game.player as Node2D).global_position
+	var to := from + dir.normalized() * (Tuning.card_beast_leap if far < 0.0 else minf(far, Tuning.card_beast_leap))
+	var query := PhysicsRayQueryParameters2D.create(from, to, Tuning.LAYER_WORLD)
+	var found := (game.player as Node2D).get_world_2d().direct_space_state.intersect_ray(query)
+	if not found.is_empty():
+		to = (found["position"] as Vector2) - dir.normalized() * 26.0
+	var area := StageRoom.floor_rect().grow(-18.0)
+	return Vector2(clampf(to.x, area.position.x, area.end.x), clampf(to.y, area.position.y, area.end.y))
+
+
 ## The leap toward `dir`: the beast lands Tuning.card_beast_leap away (a wall: before it) and slams.
-## False while one runs or cools, or under 1.0.
-func leap(dir: Vector2) -> bool:
+## False while one runs or cools, or under 1.0. M134.1: `far` as leap_to's.
+func leap(dir: Vector2, far := -1.0) -> bool:
 	if not in_form() or state < ONE or leaping() or _leap_cool > 0.0 or dir == Vector2.ZERO:
 		return false
 	var body := game.player as Node2D
 	var from := body.global_position
-	var to := from + dir.normalized() * Tuning.card_beast_leap
-	var query := PhysicsRayQueryParameters2D.create(from, to, Tuning.LAYER_WORLD)
-	var found := body.get_world_2d().direct_space_state.intersect_ray(query)
-	if not found.is_empty():
-		to = (found["position"] as Vector2) - dir.normalized() * 26.0
-	var area := StageRoom.floor_rect().grow(-18.0)
-	to = Vector2(clampf(to.x, area.position.x, area.end.x), clampf(to.y, area.position.y, area.end.y))
+	var to := leap_to(dir, far)
 	_leap = {"from": from, "to": to, "t": 0.0}
 	_leap_cool = Tuning.card_beast_leap_cool
 	leaps += 1
@@ -329,6 +336,24 @@ func leap(dir: Vector2) -> bool:
 		h.grant_invulnerability(Tuning.card_beast_leap_s + 0.1)
 	game.sound.play(&"beast_swipe", 0.0, 0.7)
 	return true
+
+
+## M134.1 STRATEGY MODE's LEAP (the module action in form, 1.0 up): the leap toward `dir` (`far` at
+## most), run to its landing and slam at once (the world is held on your turn).
+func turn_leap(dir: Vector2, far := -1.0) -> bool:
+	if not leap(dir, far):
+		return false
+	var n := 0
+	while leaping() and n < 120:
+		_tick_leap(1.0 / 60.0)
+		n += 1
+	return true
+
+
+## M134.1 STRATEGY MODE: SHOT in form is one swipe at once (the claws' recovery does not wait).
+func turn_swipe(dir: Vector2) -> int:
+	_swipe_in = 0.0
+	return swipe(dir)
 
 
 func _tick_leap(delta: float) -> void:

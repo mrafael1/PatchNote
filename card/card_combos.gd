@@ -9,6 +9,17 @@ extends RefCounted
 ## M80 (owner picks 2026-12-04): five more pairs of the v15 design (IDENTITY THEFT, YEET, PAY TO
 ## WIN, HIGH NOON, PANIC ROOM). RIGGED was rejected (Lucky 7 already only boosts the others);
 ## CROSSBREED was not picked.
+## M128 (owner 2026-12-14): STEP MODE (Level-up, Slow motion, Anticipation) and HOUSE EDGE (those
+## three and Gold) are gone: STRATEGY MODE (Slow motion, Anticipation, Path; card-wide) takes their
+## place, fights become turns (CardStrategy). An old save that found them keeps their names; every
+## count reads this table, so they are simply not counted.
+## M132.3 (owner 2026-12-14): STRATEGY DECK (STRATEGY MODE + Booster, the hand of cards) is gone the
+## same way; STRATEGY SQUAD (STRATEGY MODE + Trainer, card-wide) takes its place in the table: in a
+## turn fight you move your monsters too. An old save that found STRATEGY DECK keeps the name.
+## M137.1 (owner 2026-12-15: "STRATEGY SQUAD isn't a legendary, just how the squad works in
+## strategy"): STRATEGY SQUAD is gone from the table the same way (no row, no showcase, no CODEX cell,
+## no buff-bar chip); CardStrategy.squad_on() is STRATEGY MODE + the Trainer on the card. An old save
+## that found it keeps the name.
 
 const BULLET_TIME := "BULLET TIME"
 const HOT_LOOP := "HOT LOOP"
@@ -17,8 +28,6 @@ const CARD_COUNTING := "CARD COUNTING"
 const PARRY_BLINK := "PARRY BLINK"
 const DEAD_EYE := "DEAD-EYE"
 const ROULETTE_ROUTE := "ROULETTE ROUTE"
-const STEP_MODE := "STEP MODE"
-const HOUSE_EDGE := "HOUSE EDGE"
 const IDENTITY_THEFT := "IDENTITY THEFT"
 const YEET := "YEET"
 const PAY_TO_WIN := "PAY TO WIN"
@@ -29,9 +38,50 @@ const FOCUS := "FOCUS"       ## M108.7 (owner 2026-12-10): Katana + Anticipation
 const ALPHA := "ALPHA"       ## M109 (owner 2026-12-09): Trainer + Transform
 const HIGH_ROLLER := "HIGH ROLLER"   ## M117.6 (mockup v36h): Shop + Gold, the shop room's slot machine
 const CHEATER := "CHEATER"           ## M117.6: the first legendary combo, Shop + Gold + Lucky 7 (PLAN 0.19.4 "CHEATING"): the rigged machine
+const STRATEGY_MODE := "STRATEGY MODE"   ## M128 (owner 2026-12-14): Slow motion + Anticipation + Path: fights are turns
+## M129 (owner picks 2026-12-14, FUTURE_MODULES "Ideas the owner liked, 2026-12-13"): nine pairs and
+## two legendaries, all on modules that exist. Pairs work card-wide, as every pair does.
+const SPIN_CYCLE := "SPIN CYCLE"           ## Grapple + Katana: the hook swings you round its catch, a 360 slash
+const LAST_CALL := "LAST CALL"             ## Flask + Champion: a champion's kill refills a charge; a drink in CROWN RUSH lengthens it
+const HIVE_MIND := "HIVE MIND"             ## Swarm + Trainer: a horde capture takes the horde near it, one pack monster
+const PATIENT_ZERO := "PATIENT ZERO"       ## Mutation + Swarm: a horde death stuns the nearest horde enemy
+const RICOCHET := "RICOCHET"               ## Parry + Infinite ammo: a parried shot comes back as a burst of your gun
+const PIGGYBACK := "PIGGYBACK"             ## Bank + Trainer, or Bank + Level-up (M134.1: two rows, one name, as FOCUS): the piggy levels like a monster, its kills bank double
+const TIME_BOMB := "TIME BOMB"             ## Timer + Teleport: the blink's blast grows with the par left; a par beaten refills the blinks
+const DOUBLE_OR_NOTHING := "DOUBLE OR NOTHING"   ## Lucky Charm + Locked room: the cache opens twice; the second may be an elite
+const SPEED_LOADER := "SPEED LOADER"       ## Time-reload + Quick-draw: a perfect reload starts the draw boost
+const STAMPEDE := "STAMPEDE"               ## Trainer + Swarm + Grapple (legendary): the hook sends the team charging down its line
+const BLADE_DANCE := "BLADE DANCE"         ## Katana + Parry + Slow motion (legendary): parries in the slow queue strikes, they land as it ends
+## M130 (owner picks 2026-12-14, FUTURE_MODULES "New modules"): the Magnet's four pairs (card-wide).
+const POLARITY := "POLARITY"               ## Magnet + Grapple: the hook drags the pickups and enemy shots near its line back with it
+const COLD_STORAGE := "COLD STORAGE"       ## Magnet + Bank: a bit pulled from across the room banks double
+const LIGHTNING_ROD := "LIGHTNING ROD"     ## Magnet + Parry: from Magnet 1.0 the bend pulls shots in; a parry returns every one bent in
+const SCRAPYARD := "SCRAPYARD"             ## Magnet + Crates: a broken crate flies to you in pieces that hit enemies on the way
+## M131 (owner picks 2026-12-14): the Trace module's legendary SHORT CIRCUIT (Trace + Trainer +
+## Grapple) and pair JUMPER. M132.2 (owner 2026-12-14): JUMPER (Trace + Teleport: the blink lays
+## trace) is gone: a blink laying its line is the Trace module's own behaviour now. M132.5 (owner
+## 2026-12-15: "the effect can't really be procced"): SHORT CIRCUIT is parked (FUTURE_MODULES). As with
+## M128's two, an old save that found either keeps the name; every count reads this table, so they
+## are simply not counted.
+## M132 (owner approved as drafted 2026-12-14): the Overheat module's pairs (card-wide).
+const COOLANT := "COOLANT"                 ## Overheat + Flask: a drink empties the heat bar
+const RED_HOT := "RED HOT"                 ## Overheat + Parry: a parry vents heat; over half heat the shot goes back burning
+## M137 (owner go 2026-12-15, FUTURE_MODULES "Second brainstorm"): the HOTFIX legendary (card-wide).
+const HOTFIX := "HOTFIX"                   ## Mutation + Path + Lucky Charm (legendary): each new fight room, pick one line of its patch notes
+## M137.2 (owner picks 2026-12-15): three pairs on the Cursor and the Clock (card-wide).
+const CLICK_TO_HOOK := "CLICK TO HOOK"     ## Cursor + Grapple: the hook flies to the pointer and takes what lies there
+const COPY_PASTE := "COPY PASTE"           ## Cursor + Crates: a dragged crate leaves a copy where it was picked up, once a room
+const IN_TIME := "IN TIME"                 ## Clock + Time-reload: a reload pressed on the beat is always perfect
+## M138 (owner approved mockup v46 2026-12-15): the QUANTIZE legendary (card-wide).
+const QUANTIZE := "QUANTIZE"               ## Timer + Clock + Infinite ammo (legendary): a fight snaps to its tiles, one step a beat, the gun keeps time (CardQuantize)
+## M138.2 (owner picks 2026-12-15): four pairs (card-wide).
+const MUTAGEN := "MUTAGEN"                 ## Evolve + Mutation: the room's rule also works for you, in your own way (mod_mutation.gd MINE)
+const GUN_DOG := "GUN DOG"                 ## Fusion + Trainer: the Fusion key feeds the spare gun to the monster beside you; it fires it
+const BLOWBACK := "BLOWBACK"               ## Undo + Overheat: a rewind vents the heat as a blast where you left
+const CTRL_Z := "CTRL+Z"                   ## Undo + Crates: crates broken in the rewind's window stand again, empty
 ## M117.6: rows of more than two members that work card-wide (anywhere on the card, as the pairs do),
-## not as a run of touching bays.
-const ANYWHERE: Array[String] = [CHEATER]
+## not as a run of touching bays. M128: STRATEGY MODE too (the newest legendary's way; PLAN Still open).
+const ANYWHERE: Array[String] = [CHEATER, STRATEGY_MODE, STAMPEDE, BLADE_DANCE, HOTFIX, QUANTIZE]   # M129: both new legendaries too (M131's SHORT CIRCUIT parked in M132.5); M137: HOTFIX; M137.1: STRATEGY SQUAD folded into STRATEGY MODE; M138: QUANTIZE
 
 ## [name, members], in table order (combos() lists what it finds in this order).
 const TABLE: Array = [
@@ -42,8 +92,6 @@ const TABLE: Array = [
 	[PARRY_BLINK, ["teleport", "parry"]],   # M117.6 (owner: "now that the Parry module exists"): was Teleport + Anticipation
 	[DEAD_EYE, ["quick_draw", "slow_motion"]],
 	[ROULETTE_ROUTE, ["path", "gold"]],
-	[STEP_MODE, ["level_up", "slow_motion", "anticipation"]],
-	[HOUSE_EDGE, ["level_up", "slow_motion", "anticipation", "gold"]],
 	[IDENTITY_THEFT, ["grapple", "champion"]],
 	[YEET, ["grapple", "crates"]],
 	[PAY_TO_WIN, ["bank", "shop"]],
@@ -54,25 +102,115 @@ const TABLE: Array = [
 	[FOCUS, ["katana", "slow_motion"]],
 	[ALPHA, ["trainer", "transform"]],
 	[HIGH_ROLLER, ["shop", "gold"]],
+	[SPIN_CYCLE, ["grapple", "katana"]],   # M129: the nine pairs
+	[LAST_CALL, ["flask", "champion"]],
+	[HIVE_MIND, ["swarm", "trainer"]],
+	[PATIENT_ZERO, ["mutation", "swarm"]],
+	[RICOCHET, ["parry", "infinite_ammo"]],
+	[PIGGYBACK, ["bank", "trainer"]],
+	[PIGGYBACK, ["bank", "level_up"]],   # M134.1 (owner 2026-12-15): Level-up forms it too, no Trainer needed
+	[TIME_BOMB, ["timer", "teleport"]],
+	[DOUBLE_OR_NOTHING, ["lucky_7", "locked_room"]],
+	[SPEED_LOADER, ["time_reload", "quick_draw"]],
+	[POLARITY, ["magnet", "grapple"]],   # M130: the Magnet's four pairs
+	[COLD_STORAGE, ["magnet", "bank"]],
+	[LIGHTNING_ROD, ["magnet", "parry"]],
+	[SCRAPYARD, ["magnet", "crates"]],
+	[COOLANT, ["overheat", "flask"]],   # M132
+	[RED_HOT, ["overheat", "parry"]],
+	[CLICK_TO_HOOK, ["cursor", "grapple"]],   # M137.2
+	[COPY_PASTE, ["cursor", "crates"]],
+	[IN_TIME, ["clock", "time_reload"]],
+	[MUTAGEN, ["evolve", "mutation"]],   # M138.2
+	[GUN_DOG, ["fusion", "trainer"]],
+	[BLOWBACK, ["undo", "overheat"]],
+	[CTRL_Z, ["undo", "crates"]],
 	[CHEATER, ["shop", "gold", "lucky_7"]],
+	[STRATEGY_MODE, ["slow_motion", "anticipation", "path"]],
+	[STAMPEDE, ["trainer", "swarm", "grapple"]],   # M129: HIVE MIND forms with it
+	[BLADE_DANCE, ["katana", "parry", "slow_motion"]],   # M129: ONE CUT and FOCUS form with it (BLADE DANCE wins while slowed)
+	[HOTFIX, ["mutation", "path", "lucky_7"]],   # M137: CardHotfix (card/card_hotfix.gd)
+	[QUANTIZE, ["timer", "clock", "infinite_ammo"]],   # M138: CardQuantize (card/card_quantize.gd)
 ]
+
+## M138.2 (owner 2026-12-15): each combo's CODEX number (U01...), frozen: the numbers are M138.1's table
+## order (distinct names), new combos take the next free numbers in the order they were added, and a
+## removed combo's number is never given again (STEP MODE, HOUSE EDGE, STRATEGY DECK, JUMPER, SHORT
+## CIRCUIT and STRATEGY SQUAD left before M138.1 and never had one here). The board's places stay in
+## table order; only the label reads this.
+const REFS := {
+	BULLET_TIME: 1, HOT_LOOP: 2, FISHING_BOT: 3, CARD_COUNTING: 4, PARRY_BLINK: 5, DEAD_EYE: 6, ROULETTE_ROUTE: 7,
+	IDENTITY_THEFT: 8, YEET: 9, PAY_TO_WIN: 10, HIGH_NOON: 11, PANIC_ROOM: 12, ONE_CUT: 13, FOCUS: 14, ALPHA: 15,
+	HIGH_ROLLER: 16, SPIN_CYCLE: 17, LAST_CALL: 18, HIVE_MIND: 19, PATIENT_ZERO: 20, RICOCHET: 21, PIGGYBACK: 22,
+	TIME_BOMB: 23, DOUBLE_OR_NOTHING: 24, SPEED_LOADER: 25, POLARITY: 26, COLD_STORAGE: 27, LIGHTNING_ROD: 28,
+	SCRAPYARD: 29, COOLANT: 30, RED_HOT: 31, CLICK_TO_HOOK: 32, COPY_PASTE: 33, IN_TIME: 34, CHEATER: 35,
+	STRATEGY_MODE: 36, STAMPEDE: 37, BLADE_DANCE: 38, HOTFIX: 39, QUANTIZE: 40,
+	MUTAGEN: 41, GUN_DOG: 42, BLOWBACK: 43, CTRL_Z: 44,   # M138.2
+}
+
+
+## M138.2: combo `name`'s CODEX number (0: none in REFS: a made-up row of a test).
+static func ref_of(name: String) -> int:
+	return int(REFS.get(name, 0))
+
 
 ## M98 (owner 2026-12-09): what each secret combo does, one tag line (22 characters at most): the
 ## second line under its passive chip.
 const DESC := {
 	BULLET_TIME: "KILLS REFILL SLOW-MO", HOT_LOOP: "BAR RELOADS ITSELF", FISHING_BOT: "HOOK THROWS ITSELF",
 	CARD_COUNTING: "BEST OF 2 ROUTE HANDS", PARRY_BLINK: "BLINK PARRIES ITS PATH", DEAD_EYE: "SLOW-MO SPLITS SHOTS",
-	ROULETTE_ROUTE: "LAST DOOR IS A SPIN", STEP_MODE: "TIME MOVES WHEN YOU DO", HOUSE_EDGE: "EACH MOVE SPINS A REEL",
+	ROULETTE_ROUTE: "LAST DOOR IS A SPIN",
 	IDENTITY_THEFT: "HOOK STEALS CROWNS", YEET: "HOOK THROWS CRATES", PAY_TO_WIN: "SHOP SELLS ON CREDIT",
 	HIGH_NOON: "FREE DRAW EACH FIGHT", PANIC_ROOM: "CACHES GIVE PACKS",
 	ONE_CUT: "PARRY STRIKES BEHIND", FOCUS: "BLADE KILLS SLOW TIME",
 	ALPHA: "BEAST LEADS THE TEAM",
 	HIGH_ROLLER: "SHOP RACKS PLAY SLOTS", CHEATER: "THE SLOTS ALWAYS WIN",
+	STRATEGY_MODE: "FIGHTS ARE TURNS NOW",
+	SPIN_CYCLE: "HOOK SPINS A 360 CUT", LAST_CALL: "CROWNS REFILL FLASKS", HIVE_MIND: "HORDE JOINS AS A PACK",
+	PATIENT_ZERO: "HORDE DEATHS STUN", RICOCHET: "PARRIES FIRE BURSTS", PIGGYBACK: "PIGGY LEVELS UP",
+	TIME_BOMB: "PAR TIME FEEDS BLINKS", DOUBLE_OR_NOTHING: "CACHES OPEN TWICE", SPEED_LOADER: "PERFECT RELOAD DRAWS",
+	STAMPEDE: "HOOK SENDS THE TEAM", BLADE_DANCE: "SLOWED PARRIES CHAIN",
+	POLARITY: "HOOK DRAGS LOOT+SHOTS", COLD_STORAGE: "PULLED BITS BANK X2", LIGHTNING_ROD: "PARRY THE BENT SHOTS",
+	SCRAPYARD: "CRATES FLY AT YOU",
+	COOLANT: "DRINKS EMPTY THE HEAT", RED_HOT: "PARRIES VENT, BURN",   # M132
+	HOTFIX: "PATCH EACH FIGHT ROOM",   # M137
+	CLICK_TO_HOOK: "HOOK GOES TO POINTER", COPY_PASTE: "DRAGGED CRATES COPY", IN_TIME: "ON-BEAT RELOAD PERFECT",   # M137.2
+	QUANTIZE: "FIGHTS SNAP TO A GRID",   # M138
+	MUTAGEN: "RULES WORK FOR YOU TOO", GUN_DOG: "FEED A GUN TO A PET",   # M138.2
+	BLOWBACK: "REWIND VENTS THE HEAT", CTRL_Z: "REWIND REBUILDS CRATES",
 }
+
+## M127 (owner 2026-12-14, mockup v44): a combo of three chips or more is a LEGENDARY: it gets its own
+## showcase (LegendShow) instead of the SECRET COMBO plate, the first time it forms in a run. Its
+## rule, [the line under its name (drawn x2), the smaller line under that]: what changed, in caps.
+const LEGEND := {
+	CHEATER: ["THE SLOTS ALWAYS WIN", "THE SHOP'S MACHINE IS RIGGED FOR YOU"],
+	STRATEGY_MODE: ["FIGHTS ARE TURNS NOW", "3 ACTIONS A TURN, THEN THE ENEMIES PLAY"],   # M132.4
+	STAMPEDE: ["THE HOOK SENDS THE TEAM", "YOUR MONSTERS CHARGE DOWN ITS LINE"],
+	BLADE_DANCE: ["SLOWED PARRIES CHAIN", "YOU BLINK TO EACH PARRIED FOE AND CUT"],   # M132.5: the chain teleports
+	HOTFIX: ["PATCH EVERY FIGHT", "EACH NEW ROOM: PICK ONE LINE OF ITS NOTES"],   # M137
+	QUANTIZE: ["THE FIGHT SNAPS TO THE GRID", "ONE TILE PER BEAT. THE GUN KEEPS TIME."],   # M138 (mockup v46)
+}
+
+
+## M127: true for a legendary: a TABLE row of three members or more (a pair never is).
+static func legendary(name: String) -> bool:
+	for row: Array in TABLE:
+		if String(row[0]) == name and (row[1] as Array).size() >= 3:
+			return true
+	return false
+
+
+## M127: legendary `name`'s two rule lines (LEGEND; one not written yet: its DESC, no sub line).
+static func legend_lines(name: String) -> Array[String]:
+	var l: Array = LEGEND.get(name, [String(DESC.get(name, "")), ""])
+	var out: Array[String] = [String(l[0]), String(l[1])]
+	return out
+
 
 ## M89 (owner 2026-12-06, "snap boosts"): every module works on the whole card. The two-module
 ## rows of TABLE are card-wide interactions now (both slotted, anywhere: formed()); only the runs
-## (STEP MODE, HOUSE EDGE) still need their bays to touch. What snaps is BOOSTS: two modules that
+## (M128: none left; STEP MODE and HOUSE EDGE were the two) still need their bays to touch. What snaps is BOOSTS: two modules that
 ## work well together, in touching bays, give one small named stat boost (GameCard.boost).
 ## [tag, [source, other], stat, amount, readout]. The source is the snap's colour (as SOURCE).
 ## Amounts are fractions (0.15 = +15%; a cooldown or reload stat shortens by it), except
@@ -126,9 +264,10 @@ static func members_on(name: String, ids: Array) -> Array[String]:
 	return out
 
 
-## M89: true for a row that needs touching bays (a run of 3+ or a boost).
+## M89: true for a row that needs touching bays (a run of 3+ or a boost). M128: never a row that
+## works anywhere (ANYWHERE: CHEATER, STRATEGY MODE, STAMPEDE, ...).
 static func snaps(name: String) -> bool:
-	return boost_row(name).size() > 0 or members(name).size() > 2
+	return boost_row(name).size() > 0 or (members(name).size() > 2 and not name in ANYWHERE)
 
 
 ## M89: the BOOSTS row of tag `name` ([] for none). M95: a LINKS row first (what snaps now).
@@ -175,6 +314,13 @@ const LINKS: Array = [
 ## edges and snap on both; the other fifteen have two colours. 103 of the 552 ordered pairs snap.
 ## M108: Katana and Parry bring 26 modules: 125 of the 650 ordered pairs snap.
 ## M109: Transform (mint / red) and Trainer (cyan / mint) bring 28: 149 of the 756.
+## M130: Magnet (mint / violet) brings 29: 161 of the 812.
+## M131: Trace (orange / mint) brings 30: 172 of the 870.
+## M132: Overheat (orange / violet) brings 31: 183 of the 930.
+## M133: Undo (cyan / orange) brings 32: 196 of the 992.
+## M134: Cursor (cyan / mint) brings 33: 210 of the 1056.
+## M135: Port forwarding (cyan / orange) brings 34: 223 of the 1122.
+## M136: Clock (orange / orange) brings 35: 235 of the 1190.
 ## M99 (owner 2026-12-08, FEEDBACK 7): Infinite ammo's top teeth were orange (LOADER LINK, a
 ## shorter reload, which does nothing with endless ammo): red now (POWER LINK, damage). 105 snap.
 const EDGES := {
@@ -184,6 +330,13 @@ const EDGES := {
 	"gold": ["mint", "red"], "grapple": ["mint", "violet"], "infinite_ammo": ["red", "cyan"],
 	"katana": ["red", "violet"], "parry": ["violet", "cyan"],   # M108
 	"transform": ["mint", "red"], "trainer": ["cyan", "mint"],   # M109
+	"magnet": ["mint", "violet"],   # M130: BITS LINK on top (it brings bits), SWIFT LINK under (it bends shots: dodge)
+	"overheat": ["orange", "violet"],   # M132: LOADER LINK on top (a hot barrel), SWIFT LINK under (the dash it frees; test_m94: red / mint tops were full)
+	"undo": ["cyan", "orange"],   # M133: RAPID LINK on top (TIME's tape), LOADER LINK under (1.0 gives the magazine back; test_m94: cyan tops and orange bottoms had room)
+	"cursor": ["cyan", "mint"],   # M134: RAPID LINK on top (CONTROL's cyan), BITS LINK under (it drags the bits; test_m94: cyan tops 5 -> 6, mint bottoms 6 -> 7)
+	"port_forwarding": ["cyan", "orange"],   # M135: RAPID LINK on top (shots), LOADER LINK under (test_m94: the only room left: cyan / orange tops 6, orange bottoms 5; now cyan tops 7, orange bottoms 6)
+	"clock": ["orange", "orange"],   # M136: LOADER LINK on both edges (test_m94: orange was the only colour under 7 on either edge: tops 6 -> 7, bottoms 6 -> 7)
+	"trace": ["orange", "mint"],   # M131: copper (LOADER LINK) on top, BITS LINK under (test_m94 keeps 3-7 of a colour an edge: violet / red were full)
 	"level_up": ["orange", "red"], "locked_room": ["orange", "orange"], "lucky_7": ["mint", "mint"],
 	"mutation": ["red", "red"], "path": ["violet", "cyan"], "quick_draw": ["red", "cyan"],
 	"shop": ["violet", "violet"], "slow_motion": ["violet", "red"], "swarm": ["red", "mint"],
@@ -270,10 +423,19 @@ static func formed(ids: Array) -> Array[String]:
 ## can fire it). Its colour is the snap's frame lines and the hover tag's text.
 const SOURCE := {
 	BULLET_TIME: "slow_motion", HOT_LOOP: "time_reload", FISHING_BOT: "auto_fire", CARD_COUNTING: "booster",
-	PARRY_BLINK: "teleport", DEAD_EYE: "quick_draw", ROULETTE_ROUTE: "gold", STEP_MODE: "slow_motion",
-	HOUSE_EDGE: "gold", IDENTITY_THEFT: "grapple", YEET: "grapple", PAY_TO_WIN: "bank", HIGH_NOON: "quick_draw",
+	PARRY_BLINK: "teleport", DEAD_EYE: "quick_draw", ROULETTE_ROUTE: "gold",
+	IDENTITY_THEFT: "grapple", YEET: "grapple", PAY_TO_WIN: "bank", HIGH_NOON: "quick_draw",
 	PANIC_ROOM: "locked_room", ONE_CUT: "parry", FOCUS: "katana", ALPHA: "transform",
-	HIGH_ROLLER: "shop", CHEATER: "shop",
+	HIGH_ROLLER: "shop", CHEATER: "shop", STRATEGY_MODE: "slow_motion",
+	SPIN_CYCLE: "grapple", LAST_CALL: "champion", HIVE_MIND: "trainer", PATIENT_ZERO: "mutation",
+	RICOCHET: "parry", PIGGYBACK: "bank", TIME_BOMB: "timer", DOUBLE_OR_NOTHING: "locked_room",
+	SPEED_LOADER: "time_reload", STAMPEDE: "grapple", BLADE_DANCE: "parry",
+	POLARITY: "magnet", COLD_STORAGE: "magnet", LIGHTNING_ROD: "magnet", SCRAPYARD: "magnet",   # M130
+	COOLANT: "overheat", RED_HOT: "overheat",   # M132
+	HOTFIX: "mutation",   # M137: the room's rules are Mutation's
+	CLICK_TO_HOOK: "cursor", COPY_PASTE: "cursor", IN_TIME: "clock",   # M137.2
+	QUANTIZE: "clock",   # M138: the beat is the Clock's
+	MUTAGEN: "mutation", GUN_DOG: "trainer", BLOWBACK: "overheat", CTRL_Z: "undo",   # M138.2
 }
 
 

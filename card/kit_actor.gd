@@ -41,6 +41,7 @@ var ammo_kind := "pistol"
 var ammo_from := 0.0
 var ammo_to := 0.0
 var ammo_pos := 0.0
+var ammo_beats: Array = []   ## M138.1 IN TIME: the Clock's beat windows on the reload bar ([Vector2(u0, u1)])
 var ammo_jam := false
 ## M71c: a body that tears (the boss reads 0..1 from its `glitch`); what a shot hits when it is
 ## not the whole sprite (the elite's ball, the boss's body); a small health bar under an elite.
@@ -263,6 +264,11 @@ func _tick_trail(body: Node2D) -> void:
 	if _trail_node != null:
 		_trail_node.global_position = Vector2.ZERO
 		_trail_node.queue_redraw()
+
+
+## M132.5: the sprite as it is drawn now (BLADE DANCE's afterimages leave it where the player was).
+func sprite_tex() -> Texture2D:
+	return _tex()
 
 
 func _draw_trail() -> void:
@@ -546,9 +552,12 @@ func _draw() -> void:
 
 
 ## M117.6: the reload bar's texture (cached by the marker's cell).
-func _bar_tex(kind: String, f: float, from: float, to: float, jam: bool) -> Texture2D:
-	return KitArt.tex_of("reloadbar|%s|%d|%d|%d|%d" % [kind, KitCard.bar_x(f), roundi(from * 100.0), roundi(to * 100.0), int(jam)],
-			func() -> KitBuf: return KitCard.reload_bar(kind, f, from, to, jam))
+func _bar_tex(kind: String, f: float, from: float, to: float, jam: bool, beats: Array = []) -> Texture2D:
+	var bk := ""
+	for b: Vector2 in beats:
+		bk += "|%d-%d" % [KitCard.bar_x(b.x), KitCard.bar_x(b.y)]   # M138.1: cached by the beats' cells
+	return KitArt.tex_of("reloadbar|%s|%d|%d|%d|%d%s" % [kind, KitCard.bar_x(f), roundi(from * 100.0), roundi(to * 100.0), int(jam), bk],
+			func() -> KitBuf: return KitCard.reload_bar(kind, f, from, to, jam, beats))
 
 
 ## M77: the Overflow railgun's charge over the player's head: a bar filling in cyan, magenta
@@ -858,8 +867,8 @@ func _draw_ammo(top: float) -> void:
 		var from := ammo_from
 		var to := ammo_to
 		var jam := ammo_jam
-		_bar_last = {"kind": kind, "f": f, "from": from, "to": to} if window and not jam else {}
-		var bar_tex := _bar_tex(kind, f, from, to, jam)
+		_bar_last = {"kind": kind, "f": f, "from": from, "to": to, "beats": ammo_beats} if window and not jam else {}
+		var bar_tex := _bar_tex(kind, f, from, to, jam, ammo_beats if window else [])
 		var bs := bar_tex.get_size() * PX
 		var stutter := PX * ([1, 0, -1, 0][int(now / 50.0) % 4] as int) if jam and not calm else 0.0
 		var origin := Vector2(-roundf(bs.x / 2.0) + stutter, top - bs.y - PX)
@@ -869,7 +878,7 @@ func _draw_ammo(top: float) -> void:
 		return
 	if not calm and now - _perfect_at < PERFECT_FLASH_MS and not _bar_last.is_empty():
 		# M117.6: the perfect reload ended the reload: its bar stays a moment, flashing white.
-		var lt := _bar_tex(String(_bar_last["kind"]), float(_bar_last["f"]), float(_bar_last["from"]), float(_bar_last["to"]), false)
+		var lt := _bar_tex(String(_bar_last["kind"]), float(_bar_last["f"]), float(_bar_last["from"]), float(_bar_last["to"]), false, _bar_last.get("beats", []))
 		var ls := lt.get_size() * PX
 		var lo := Vector2(-roundf(ls.x / 2.0), top - ls.y - PX)
 		draw_texture_rect(lt, Rect2(lo, ls), false)

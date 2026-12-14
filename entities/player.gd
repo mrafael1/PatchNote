@@ -20,6 +20,8 @@ var speed_mult := 1.0
 var boost_speed := 1.0   ## M89: the card's snapped SPEEDRUN boost (1.0: none); apart from speed_mult (Crates' buff)
 ## M79a (stage 2's leak puddles, HeapMarks): the move speed times this too (1.0 everywhere else).
 var puddle_mult := 1.0
+## M138.2 (MUTAGEN, Evolve + Mutation: RUSH HOUR for you): the move speed times this too (1.0 elsewhere).
+var mutagen_mult := 1.0
 ## M75 (the Mutation module's "ice" room rule): acceleration and friction times this.
 var traction_mult := 1.0
 ## Before the session has `health` (owner, M39.2) nothing hurts the player: enemies
@@ -163,7 +165,7 @@ func _physics_process(delta: float) -> void:
 	mover.time_mult = rate
 	loadout.time_mult = rate
 	delta *= rate
-	mover.speed = Tuning.player_speed * RunState.rules.player_speed_mult * speed_mult * boost_speed * puddle_mult
+	mover.speed = Tuning.player_speed * RunState.rules.player_speed_mult * speed_mult * boost_speed * puddle_mult * mutagen_mult
 	mover.accel = Tuning.player_accel * traction_mult
 	mover.friction = Tuning.player_friction * traction_mult
 	shooter.cooldown = Tuning.shoot_cooldown

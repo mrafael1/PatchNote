@@ -21,6 +21,29 @@ extends CardModule
 ## SWARM and TRAINER: Swarm's allies (evolved) are anonymous extras that stand still, stay in the
 ## enemy group (`card_ally`) and turn hostile after a few seconds; the team is a roster of bodies
 ## that are not enemies at all, that last and level.
+## M129 HIVE MIND (with Swarm, card-wide): capturing a horde enemy also takes every horde enemy
+## within Tuning.card_hive_reach of it (card_hive_max at most; any HP; never an elite, a boss, a
+## carrier: as capturable, less the HP test) into ONE pack monster: one team slot, its LV the bodies
+## in it (5 at most; its HP and damage are that level's), drawn big. The others leave the room as a
+## captured enemy does (no kill, no bits).
+## M131 SHORT CIRCUIT (a closed trace loop captured what was inside, any HP) was parked in M132.5;
+## capture(enemy, true) still skips the HP test (the tests' quick captures use it).
+## M129 STAMPEDE (legendary, with Swarm and Grapple; Grapple's key asks stampede()): every awake
+## monster charges down the hook's line (a lane each, side by side) over Tuning.card_stampede_s and
+## tramples what it passes within card_stampede_width: its damage x card_stampede_mult (its kills
+## level it) and a push off the line (never a boss). A charging monster takes no hit.
+## M132.3 STRATEGY SQUAD (M137.1: no longer a legendary: STRATEGY MODE with the Trainer on the card,
+## CardStrategy.squad_on): in a turn fight the monsters take
+## orders (CardStrategy: M132.4 in the SQUAD phase after your turn, 2 actions each: turn_move, turn_attack) and never act
+## on their own (tick: they still take hits on the enemy's turn). Without it, as before.
+## M138.2 GUN DOG (with Fusion, card-wide; owner pick 2026-12-15): the Fusion key, with an awake
+## monster within Tuning.card_gundog_reach of the player (its Fusion key cap shows over it) and a spare
+## gun held (one not in hand, not the Katana's blade), FEEDS that gun to it instead of fusing: the gun
+## leaves the hand (Loadout.remove_slot; its rank goes with it, nothing is ranked up) and the monster
+## holds it (TeamMonster.gun) and fires its shots (its bullet kind, its pellets and bullet mods, x
+## Tuning.card_gundog_damage of its damage, card_gundog_rate times slower) at its target from a shooter's
+## range, for the rest of the stage (a new stage: the gun is gone). One gun a monster; a new feed
+## replaces the old one (spent). STRATEGY MODE's squad orders keep the kind's own attack.
 ## Draws no RNG.
 
 const SOURCE := "card:trainer"
@@ -30,6 +53,11 @@ const ATTACK := {"spy": "shot", "pointer": "shot", "jammer": "shot", "worm": "lu
 	"ping": "lunge", "lagspike": "shot", "botmaster": "shot",   # M111a: stage 5's kinds (the rest: melee)
 	"mergehalf": "shot", "todo": "lunge", "dep_spy": "shot", "dep_bomb": "blast"}   # M112a: stage 6's kinds (the rest: melee)
 const MELEE_REACH := 52.0
+## M132.1 (STAMPEDE readability): the charge's lanes, world px apart (a body's width and a little; a
+## big one's), and how far ahead of the player each lane starts.
+const LANE := 60.0
+const LANE_BIG := 84.0
+const LANE_AHEAD := 24.0
 const BODY := 15.0
 
 var team: Array[Dictionary] = []   ## {look, lv, kills, hp, asleep, cool, hurt, wave, lunge, node}
@@ -43,6 +71,12 @@ var team_kills := 0
 var team_shots := 0
 var waves := 0
 var hits_taken := 0
+var packs := 0                     ## M129 HIVE MIND: pack monsters made...
+var pack_bodies := 0               ## ...horde enemies they took on top of the captured one
+var charges := 0                   ## M129 STAMPEDE: monsters sent charging
+var trampled := 0                  ## ...hits their charges landed
+var feeds := 0                     ## M138.2 GUN DOG: guns fed to the team
+var dog_shots := 0                 ## ...shots the fed guns fired
 var _near := false                 ## a capturable enemy is beside the player (the widget's lamp)
 var _carried := false
 
@@ -75,7 +109,8 @@ static func kills_for(lv: int) -> int:
 # --- capture --------------------------------------------------------------------------------
 
 ## True when `enemy` may join a team: a common enemy, weak enough. (The team's size is not asked.)
-func capturable(enemy: Node) -> bool:
+## `any_hp` skips the HP test (M131's SHORT CIRCUIT, parked in M132.5; tests use it).
+func capturable(enemy: Node, any_hp := false) -> bool:
 	if not EnemyCommon.targetable(enemy) or not enemy.is_in_group(&"enemy") or not (enemy is Node2D):
 		return false
 	if enemy.get(&"card_plain") == true or enemy.get(&"card_boss") == true or enemy.get(&"card_elite") == true:
@@ -85,6 +120,8 @@ func capturable(enemy: Node) -> bool:
 	var h := Component.find(enemy, Health) as Health
 	if h == null or h.dead or h.hp() <= 0.0:
 		return false
+	if any_hp:
+		return true
 	return h.hp() <= maxf(Tuning.card_trainer_capture_min, h.max_hp() * Tuning.card_trainer_capture_hp) + 0.001
 
 
@@ -105,9 +142,10 @@ func capture_target() -> Node2D:
 	return best
 
 
-## `enemy` joins the team. False when it cannot (not capturable, the team is full).
-func capture(enemy: Node) -> bool:
-	if not capturable(enemy):
+## `enemy` joins the team. False when it cannot (not capturable, the team is full). `any_hp` skips
+## the HP test (M131's SHORT CIRCUIT used it; parked in M132.5, the tests still do).
+func capture(enemy: Node, any_hp := false) -> bool:
+	if not capturable(enemy, any_hp):
 		return false
 	var at := (enemy as Node2D).global_position
 	if team.size() >= cap():
@@ -115,8 +153,11 @@ func capture(enemy: Node) -> bool:
 		_sign("TEAM FULL", "grey", at + Vector2(0, -44))
 		return false
 	var lv := Tuning.card_trainer_champion_lv if enemy.has_meta(&"card_champion") else 1
+	var pack := _hive(enemy, at)   # M129 HIVE MIND
+	if pack > 1:
+		lv = maxi(lv, mini(5, pack))
 	var m := {"look": CardFoes.look_of(enemy), "lv": lv, "kills": kills_for(lv - 1) if lv > 1 else 0, "hp": max_hp_at(lv),
-		"asleep": false, "cool": 0.5, "hurt": 0.0, "wave": Tuning.card_trainer_wave_s, "lunge": 0.0, "node": null}
+		"asleep": false, "cool": 0.5, "hurt": 0.0, "wave": Tuning.card_trainer_wave_s, "lunge": 0.0, "node": null, "pack": pack}
 	team.append(m)
 	captures += 1
 	if focus == enemy:
@@ -135,9 +176,51 @@ func capture(enemy: Node) -> bool:
 	return true
 
 
+## M129 HIVE MIND: `enemy` (being captured at `at`) is a horde enemy: the horde within
+## Tuning.card_hive_reach joins it (the nearest first, card_hive_max at most), each leaving the room
+## as a captured one does. Returns the bodies of the pack (1: no pack).
+func _hive(enemy: Node, at: Vector2) -> int:
+	if not game.card.has_combo(CardCombos.HIVE_MIND) or not enemy.has_meta(&"card_swarm"):
+		return 1
+	var near: Array = []
+	for e in game.get_tree().get_nodes_in_group(&"enemy"):
+		if e == enemy or not e.has_meta(&"card_swarm") or not (e is Node2D) or not EnemyCommon.targetable(e):
+			continue
+		if e.get(&"card_plain") == true or e.get(&"card_boss") == true or e.get(&"card_elite") == true:
+			continue
+		if e.has_meta(CardGame.CARRY_META) or e.has_meta(&"card_ally") or e.has_meta(&"card_transforming"):
+			continue
+		var d := (e as Node2D).global_position.distance_to(at)
+		if d <= Tuning.card_hive_reach:
+			near.append([d, e])
+	near.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var n := 0
+	for row: Array in near:
+		if n >= Tuning.card_hive_max:
+			break
+		var e: Node2D = row[1]
+		n += 1
+		if focus == e:
+			focus = null
+		if e.has_meta(CardGame.SPAWN_KEY) and game.stage != null and not game.room().cleared:
+			game.room().killed[String(e.get_meta(CardGame.SPAWN_KEY))] = true
+		if is_instance_valid(game.world) and not SaveGame.reduce_flashing():
+			KitFx.ring(game.world, e.global_position, 8, "mint")
+		e.remove_from_group(&"enemy")
+		e.queue_free()
+	if n > 0:
+		packs += 1
+		pack_bodies += n
+		_sign("PACK x%d" % (n + 1), "mint", at + Vector2(0, -60))
+		game.combo_fired(CardCombos.HIVE_MIND, id)
+	return n + 1
+
+
 func on_action(action: StringName) -> void:
 	if action != &"interact" or game.offer_near() or game.drop_near() >= 0:
 		return
+	if game.heat_locked() or game.turn_fight():
+		return   # M132.2: Overheat's cooling delay; M134.1: in a turn fight CAPTURE is the bar's action
 	var e := capture_target()
 	if e != null:
 		capture(e)
@@ -204,6 +287,8 @@ func _show(i: int) -> void:
 	n.max_hp = max_hp_at(int(m["lv"]))
 	n.asleep = bool(m["asleep"])
 	n.big = _big(m)
+	n.pack = int(m.get("pack", 1))   # M129 HIVE MIND
+	n.gun = CardGuns.look_of(m["gun"] as Weapon) if m.get("gun") is Weapon else ""   # M138.2 GUN DOG
 	n.frenzy = frenzy() and not bool(m["asleep"])
 
 
@@ -267,7 +352,8 @@ func _free_node(i: int, puff: bool) -> void:
 func carry() -> Dictionary:
 	var rows: Array = []
 	for m in team:
-		rows.append({"look": m["look"], "lv": m["lv"], "kills": m["kills"], "hp": m["hp"], "asleep": m["asleep"]})
+		rows.append({"look": m["look"], "lv": m["lv"], "kills": m["kills"], "hp": m["hp"], "asleep": m["asleep"], "pack": m.get("pack", 1),
+			"gun": m.get("gun"), "gun_stage": m.get("gun_stage", -1)})   # M138.2 GUN DOG
 	_carried = true
 	return {"team": rows}
 
@@ -278,7 +364,11 @@ func restore(d: Dictionary) -> void:
 		if team.size() >= cap():
 			break
 		team.append({"look": String(row["look"]), "lv": int(row["lv"]), "kills": int(row["kills"]), "hp": int(row["hp"]),
-			"asleep": bool(row["asleep"]), "cool": 0.5, "hurt": 0.0, "wave": Tuning.card_trainer_wave_s, "lunge": 0.0, "node": null})
+			"asleep": bool(row["asleep"]), "cool": 0.5, "hurt": 0.0, "wave": Tuning.card_trainer_wave_s, "lunge": 0.0, "node": null,
+			"pack": int(row.get("pack", 1))})
+		if row.get("gun") is Weapon:
+			team[team.size() - 1]["gun"] = row["gun"]   # M138.2 GUN DOG: the fed gun stays with its monster
+			team[team.size() - 1]["gun_stage"] = int(row.get("gun_stage", -1))
 	for i in team.size():
 		_node(i)
 
@@ -351,14 +441,23 @@ func tick(delta: float) -> void:
 	if focus != null and (not is_instance_valid(focus) or not EnemyCommon.targetable(focus) or not focus.is_in_group(&"enemy")):
 		focus = null
 	var fast := frenzy()
+	var held := game.strategy != null and game.strategy.squad()
+	var feed_to := feed_target() if can_feed_any() else -1
 	for i in team.size():
 		var m := team[i]
+		if m.get("gun") is Weapon and int(m.get("gun_stage", -1)) != game.stage_no:
+			m.erase("gun")   # M138.2 GUN DOG: for the rest of the stage only
+			_show(i)
 		var n := _node(i)
 		if n == null:
 			continue
+		n.feed_key = KitCard.mod_key("fusion", "G") if i == feed_to else ""
 		n.frenzy = fast and not bool(m["asleep"])
 		n.big = _big(m)
 		if bool(m["asleep"]):
+			continue
+		if m.has("charge"):
+			_charge(i, n, delta)   # M129 STAMPEDE: no hit taken, no attack of its own meanwhile
 			continue
 		m["cool"] = float(m["cool"]) - delta * (Tuning.card_alpha_frenzy if fast else 1.0)
 		m["hurt"] = float(m["hurt"]) - delta
@@ -367,7 +466,194 @@ func tick(delta: float) -> void:
 			_take_hits(i, n)
 			if bool(m["asleep"]):
 				continue
+		if held:
+			continue   # M132.3 STRATEGY SQUAD: it acts on your orders only (CardStrategy)
 		_act(i, n, delta)
+
+
+# --- M132.3 STRATEGY SQUAD: a monster's turn ----------------------------------------------------------
+
+## Monster `i`'s body in the room (null: none; made when missing, as the tick does).
+func body(i: int) -> TeamMonster:
+	if i < 0 or i >= team.size():
+		return null
+	return _node(i)
+
+
+## What monster `i`'s ACTION does (the panel's readout): its kind's attack.
+func turn_kind(i: int) -> String:
+	match attack_of(String(team[i]["look"])):
+		"shot":
+			return "SHOOTS"
+		"lunge":
+			return "LUNGE X2"
+		"blast":
+			return "BLAST X2"
+	return "BITE"
+
+
+## Monster `i`'s attack reach on its turn (world px): a shooter's range, a lunger's lunge (4 tiles),
+## a blaster's blast, a biter's bite and a body.
+func turn_reach(i: int) -> float:
+	match attack_of(String(team[i]["look"])):
+		"shot":
+			return Tuning.card_trainer_range
+		"lunge":
+			return Tuning.TILE * 4.0
+		"blast":
+			return Tuning.card_trainer_blast_reach
+	return MELEE_REACH + BODY
+
+
+## Monster `i` can attack `foe` from where it stands: awake, in reach, and (a shot, a lunge) a clear line.
+func can_attack(i: int, foe: Node2D) -> bool:
+	if i < 0 or i >= team.size() or bool(team[i]["asleep"]) or not is_instance_valid(foe) or not EnemyCommon.targetable(foe):
+		return false
+	var n := body(i)
+	if n == null or n.global_position.distance_to(foe.global_position) > turn_reach(i):
+		return false
+	var kind := attack_of(String(team[i]["look"]))
+	return not ((kind == "shot" or kind == "lunge") and EnemyCommon.ray_hits_world(n, n.global_position, foe.global_position))
+
+
+## MOVE: monster `i` goes to `to` at once (CardStrategy clamped it to its ring and the floor).
+func turn_move(i: int, to: Vector2) -> void:
+	var n := body(i)
+	if n == null:
+		return
+	if absf(to.x - n.global_position.x) > 4.0:
+		n.flip = to.x < n.global_position.x
+	n.global_position = to
+	team[i]["lunge"] = 0.0
+	n.queue_redraw()
+
+
+## ACTION: monster `i`'s own attack on `foe`, at once (its damage and level rules; a kill levels it
+## through on_kill as ever). A biter steps up to bite, a lunger lunges to the foe (x2), a shooter
+## fires its shot (it lands at once: CardStrategy.land_all), a blaster pops round itself (x2).
+## False when it cannot (can_attack).
+func turn_attack(i: int, foe: Node2D) -> bool:
+	if not can_attack(i, foe):
+		return false
+	var m := team[i]
+	var n := body(i)
+	var to := foe.global_position - n.global_position
+	var dmg := damage_at(int(m["lv"]))
+	if absf(to.x) > 4.0:
+		n.flip = to.x < 0.0
+	match attack_of(String(m["look"])):
+		"shot":
+			_fire(i, n, to.normalized(), dmg)
+		"lunge":
+			n.global_position = _clamp(foe.global_position - to.normalized() * (MELEE_REACH - 12.0))
+			_hit(i, n, foe, dmg * 2.0)
+			n.strike = 0.4
+		"blast":
+			n.strike = 0.25
+			Explosion.blast(n.global_position, Tuning.card_trainer_blast_reach, dmg * 2.0, 200.0, &"explosion",
+					StringName("%s%d" % [SOURCE, i]), false)
+		_:
+			if to.length() > MELEE_REACH:
+				n.global_position = _clamp(foe.global_position - to.normalized() * (MELEE_REACH - 8.0))
+			_hit(i, n, foe, dmg)
+	n.queue_redraw()
+	return true
+
+
+# --- M129 STAMPEDE -------------------------------------------------------------------------------
+
+## The hook's key from `from` along `dir` (Grapple asks): every awake monster charges down the line,
+## a lane each. False: nobody awake (the hook throws as usual).
+func stampede(from: Vector2, dir: Vector2) -> bool:
+	if dir == Vector2.ZERO or not is_instance_valid(game.player):
+		return false
+	var who: Array[int] = []
+	for i in team.size():
+		if not bool(team[i]["asleep"]) and _node(i) != null:
+			who.append(i)
+	if who.is_empty():
+		return false
+	var d := dir.normalized()
+	var far := Tuning.card_hook_range
+	while far > Tuning.TILE and EnemyCommon.ray_hits_world(game.player, from, from + d * far):
+		far -= 16.0
+	var side := d.orthogonal()
+	var gap := LANE
+	for i in who:
+		var b := _node(i)
+		if b.big or b.pack > 1:
+			gap = LANE_BIG
+	var calm := SaveGame.reduce_flashing()
+	for k in who.size():
+		var i := who[k]
+		var n := _node(i)
+		# M132.1: each monster takes its own lane from beside the player (a body apart: they never
+		# overlap), not from where it stood (the paths crossed).
+		var lane := side * (k - (who.size() - 1) / 2.0) * gap
+		var start := _clamp(from + lane + d * LANE_AHEAD)
+		if is_instance_valid(game.world) and not calm and n.global_position.distance_to(start) > 8.0:
+			KitFx.play(game.world, "fx_poof", n.global_position, 14.0)
+		n.global_position = start
+		team[i]["charge"] = {"from": start, "to": _clamp(from + lane + d * far), "t": 0.0, "hit": {}, "dir": d}
+		team[i]["lunge"] = 0.0
+		n.strike = Tuning.card_stampede_s
+		n.flip = d.x < 0.0
+		n.charge_dir = d
+		charges += 1
+	if is_instance_valid(game.world) and not SaveGame.reduce_flashing():
+		KitFx.play(game.world, "fx_poof", from, 10.0)
+	return true
+
+
+## Monster `i` charging: along its lane, trampling what it passes.
+func _charge(i: int, n: TeamMonster, delta: float) -> void:
+	var m := team[i]
+	var c: Dictionary = m["charge"]
+	c["t"] = float(c["t"]) + delta
+	var u := clampf(float(c["t"]) / maxf(Tuning.card_stampede_s, 0.02), 0.0, 1.0)
+	n.global_position = (c["from"] as Vector2).lerp(c["to"] as Vector2, u)
+	n.strike = maxf(n.strike, 0.1)
+	var d: Vector2 = c["dir"]
+	var hit: Dictionary = c["hit"]
+	var dmg := damage_at(int(m["lv"])) * Tuning.card_stampede_mult
+	for e in game.get_tree().get_nodes_in_group(&"enemy"):
+		var foe := e as Node2D
+		if foe == null or hit.has(foe) or not EnemyCommon.targetable(foe) or foe.has_meta(&"card_ally") or foe.has_meta(&"card_transforming"):
+			continue
+		if foe.global_position.distance_to(n.global_position) > Tuning.card_stampede_width:
+			continue
+		hit[foe] = true
+		trampled += 1
+		var h := Component.find(foe, Health) as Health
+		if h != null and not h.dead:
+			h.take(DamageInfo.make(dmg, &"projectile", &"player", n.global_position, StringName("%s%d" % [SOURCE, i])))
+		if is_instance_valid(foe) and foe.get(&"card_boss") != true:
+			var mover := Component.find(foe, Mover) as Mover
+			var away := d.orthogonal() * signf(d.orthogonal().dot(foe.global_position - n.global_position) + 0.001)
+			if mover != null:
+				mover.knockback(away * Tuning.card_stampede_knock)
+		if is_instance_valid(game.world) and is_instance_valid(foe):
+			KitFx.play(game.world, "fx_spark", foe.global_position, 20.0)
+			# M132.1: the trampled one shows it: a white frame and a jolt off the line (KitActor.cut_hit;
+			# no white under reduce_flashing), a mint ring (none under reduce_flashing).
+			var kit := foe.get_node_or_null(^"Kit") as KitActor
+			if kit != null:
+				kit.cut_hit(d.orthogonal() * signf(d.orthogonal().dot(foe.global_position - n.global_position) + 0.001) + d)
+			if not SaveGame.reduce_flashing():
+				KitFx.ring(game.world, foe.global_position, 12, "mint")
+	# M132.1: dust kicked up along the line, every fourth tick a monster (still under reduce_flashing:
+	# dust does not flash).
+	if is_instance_valid(game.world) and (Engine.get_physics_frames() + i) % 4 == 0:
+		KitFx.play(game.world, "fx_poof", n.global_position + Vector2(0, TeamMonster.GROUND - 4.0), 18.0)
+	if u >= 1.0:
+		m.erase("charge")
+		m["hurt"] = 0.3
+		n.charge_dir = Vector2.ZERO
+
+
+## The monsters charging now (tests).
+func charging() -> int:
+	return team.filter(func(m: Dictionary) -> bool: return m.has("charge")).size()
 
 
 ## The capture rings: every enemy that can be captured wears one (grey with the team full); the
@@ -437,6 +723,16 @@ func _act(i: int, n: TeamMonster, delta: float) -> void:
 	var blocked := EnemyCommon.ray_hits_world(n, n.global_position, foe.global_position)
 	if absf(to.x) > 4.0:
 		n.flip = to.x < 0.0
+	if m.get("gun") is Weapon:
+		# M138.2 GUN DOG: it holds a fed gun: it shoots that from a shooter's range (the kind's attack waits).
+		n.aim = to.normalized() if to != Vector2.ZERO else n.aim
+		if dist > Tuning.card_trainer_range or blocked:
+			_walk(n, foe.global_position, speed, delta)
+		elif float(m["cool"]) <= 0.0:
+			var w := m["gun"] as Weapon
+			m["cool"] = maxf(float(w.value(&"cooldown")) * Tuning.card_gundog_rate, Tuning.card_trainer_shot_s * 0.5)
+			fire_gun(i, n, to.normalized())
+		return
 	# Overclocked: a LV 5 monster's second attack, a shockwave around it.
 	if _big(m) and float(m["wave"]) <= 0.0 and dist <= Tuning.card_trainer_wave_reach:
 		m["wave"] = Tuning.card_trainer_wave_s
@@ -516,6 +812,113 @@ func _fire(i: int, n: TeamMonster, dir: Vector2, dmg: float) -> void:
 			evo_sign(n.global_position + Vector2(0, -40))
 
 
+# --- M138.2 GUN DOG: a fed gun ---------------------------------------------------------------------
+
+## The held gun that would be fed (the first slot not in hand; never the Katana's blade): -1 none.
+func spare_gun() -> int:
+	var lo := game.loadout() if is_instance_valid(game.player) else null
+	if lo == null or lo.slots.size() < 2:
+		return -1
+	for i in lo.slots.size():
+		if i != lo.active and not CardGuns.is_blade(lo.slots[i]):
+			return i
+	return -1
+
+
+## The pair is on, a spare gun is held, it is no turn fight and nothing is over.
+func can_feed_any() -> bool:
+	return game.card.has_combo(CardCombos.GUN_DOG) and not game.turn_fight() and game.ended == &"" \
+			and not game.terminal.is_open and spare_gun() >= 0
+
+
+## The awake monster nearest the player within Tuning.card_gundog_reach (-1: none).
+func feed_target() -> int:
+	if not is_instance_valid(game.player):
+		return -1
+	var best := -1
+	var best_d := Tuning.card_gundog_reach
+	for i in team.size():
+		var m := team[i]
+		var n: Variant = m.get("node")
+		if bool(m["asleep"]) or m.has("charge") or not is_instance_valid(n):
+			continue
+		var d := (n as Node2D).global_position.distance_to(game.player.global_position)
+		if d <= best_d:
+			best_d = d
+			best = i
+	return best
+
+
+## The Fusion key with GUN DOG: the spare gun goes to the monster beside the player (it replaces the
+## gun that monster held). False when there is nothing to feed or nobody near (the key fuses as ever).
+func feed() -> bool:
+	if not can_feed_any():
+		return false
+	var i := feed_target()
+	var slot := spare_gun()
+	if i < 0 or slot < 0:
+		return false
+	var lo := game.loadout()
+	var w: Weapon = lo.slots[slot]
+	if not lo.remove_slot(slot):
+		return false
+	var m := team[i]
+	m["gun"] = w
+	m["gun_stage"] = game.stage_no
+	m["cool"] = minf(float(m["cool"]), 0.3)
+	feeds += 1
+	_show(i)
+	game.combo_fired(CardCombos.GUN_DOG, id)
+	game.sound.play(&"rank_gild", 0.0)
+	var n: Variant = m.get("node")
+	if is_instance_valid(n):
+		_sign("GUN DOG", "mint", (n as Node2D).global_position + Vector2(0, -50))
+	return true
+
+
+## The gun monster `i` holds (null: none).
+func gun_of(i: int) -> Weapon:
+	if i < 0 or i >= team.size():
+		return null
+	return team[i].get("gun") as Weapon
+
+
+## Monster `i` fires its fed gun along `dir`: the gun's pellets in its fan, its speed, pierce, bounces,
+## size and blast, its bullet mods (CardBullets), x Tuning.card_gundog_damage of its damage; the shots
+## are the team's (its kills level that monster) and wear the gun's look (weapon_id).
+func fire_gun(i: int, n: TeamMonster, dir: Vector2) -> int:
+	var w := gun_of(i)
+	if w == null or dir == Vector2.ZERO:
+		return 0
+	n.strike = 0.2
+	n.aim = dir
+	n.kick()
+	var count := maxi(1, int(w.value(&"pellets")))
+	var spread := float(w.value(&"spread_deg"))
+	var muzzle := n.global_position + n.muzzle()
+	var fired := 0
+	for k in count:
+		var a := 0.0 if count <= 1 else deg_to_rad(-spread / 2.0 + spread * k / (count - 1))
+		var shot := RunState.spawn(Shooter.PROJECTILE, muzzle, {&"kind": &"player_projectile", &"faction": &"player",
+			&"velocity": dir.rotated(a) * float(w.value(&"speed")), &"damage": float(w.value(&"damage")) * Tuning.card_gundog_damage,
+			&"pierce_left": int(w.value(&"pierce")), &"bounces_left": int(w.value(&"bounces")), &"size": float(w.value(&"size")),
+			&"lifetime": float(w.value(&"lifetime")), &"blast_radius": float(w.value(&"blast_radius")) * Tuning.TILE,
+			&"knockback": -1.0, &"weapon_id": w.id(), &"source_patch": StringName("%s%d" % [SOURCE, i]), &"origin": muzzle})
+		if shot == null:
+			continue
+		CardBullets.apply(w, shot as Node2D)
+		fired += 1
+	dog_shots += fired
+	if fired > 0:
+		var own := CardGuns.sound_of(String(w.src_id()))   # the gun's own sound (CardSound's way), a little lower
+		var key := StringName("gun_" + String(w.src_id()))
+		if not own.is_empty():
+			game.sound.play(own[0], 0.0, float(own[1]) * 0.9)
+		else:
+			game.sound.play(key if SoundKit.CARD.has(key) else &"gun_pistol", 0.0, 0.9)
+	return fired
+
+
 ## What reaches monster `i` hurts it: an enemy's shot, an enemy's touch (one hit at most every
 ## Tuning.card_trainer_hurt_s). At 0 HP it falls asleep where it stands.
 func _take_hits(i: int, n: TeamMonster) -> void:
@@ -569,5 +972,6 @@ func hurt(i: int, dmg: float) -> void:
 func widget_state() -> Dictionary:
 	var rows: Array = []
 	for m in team:
-		rows.append({"look": m["look"], "hp": m["hp"], "max": max_hp_at(int(m["lv"])), "lv": m["lv"], "asleep": m["asleep"], "big": _big(m)})
+		rows.append({"look": m["look"], "hp": m["hp"], "max": max_hp_at(int(m["lv"])), "lv": m["lv"], "asleep": m["asleep"], "big": _big(m),
+			"gun": CardGuns.look_of(m["gun"] as Weapon) if m.get("gun") is Weapon else ""})
 	return {"team": rows, "cap": cap(), "near": _near, "full": team.size() >= cap()}

@@ -14,6 +14,13 @@ extends CardModule
 ## Tuning.card_parry_evo_reach.
 ## ONE CUT (with Katana, card-wide): a parry puts the player behind the attacker and the blade
 ## strikes it (mod_katana.gd shadow_strike), once a stance.
+## M129 RICOCHET (with Infinite ammo, card-wide): a shot sent back comes out as a burst of the gun in
+## hand instead (Tuning.card_ricochet_shots, card_ricochet_spread degrees apart, the gun's damage and
+## bullet mods); Infinite ammo's overclocked ramp counts it as fire held (it keeps climbing).
+## M129 BLADE DANCE (legendary, with Katana and Slow motion): while the slow runs, a parry queues a
+## strike on its attacker (mod_katana.gd dance_queue) instead of ONE CUT; not slowed, ONE CUT.
+## M130 LIGHTNING ROD (with Magnet 1.0, card-wide): a parry also sends back every shot the magnet bent
+## in that still flies (mod_magnet.gd rod_return).
 ## Draws no RNG.
 
 var stance_left := 0.0       ## seconds of stance left (0: none)
@@ -27,12 +34,15 @@ var stances := 0
 var overdrives := 0          ## overdrives started or refilled
 var dash_resets := 0
 var one_cuts := 0            ## ONE CUT: shadow strikes
+var ricochets := 0           ## M129 RICOCHET: bursts fired back
+var dances := 0              ## M129 BLADE DANCE: strikes queued by a parry in the slow
 var pressed := false         ## a test or a tool presses it; play reads its module key
 var _hit := false            ## this stance parried something
 var _struck := false         ## this stance's ONE CUT is done
 var _pushed := {}            ## enemy -> [direction, seconds of slide left]: the push of a parried touch
 var _stunned := {}           ## enemy -> game seconds its stun ends
 var _ok_until := -1.0        ## real seconds the widget shows the parry until
+var turn_once := false       ## M134.1: a STRATEGY MODE stance: it ends at its first parry
 
 
 func window() -> float:
@@ -82,7 +92,24 @@ func start() -> bool:
 	return true
 
 
+## M134.1 STRATEGY MODE's STANCE (an action on your turn; it starts with the enemies' turn): the
+## stance lasts that whole turn (Tuning.card_strategy_enemy_s) and ends at its first parry (every
+## shot reaching the arc on that tick goes back; a touch is parried as ever). One that parried nothing
+## cools as a miss does. False while one runs or it cools.
+func turn_stance() -> bool:
+	if stance_left > 0.0 or cool_left > 0.0 or not is_instance_valid(game.player):
+		return false
+	stance_left = Tuning.card_strategy_enemy_s + 1.0 / 60.0
+	_hit = false
+	_struck = false
+	turn_once = true
+	stances += 1
+	game.parry_fx(stance_left)
+	return true
+
+
 func _end() -> void:
+	turn_once = false
 	stance_left = 0.0
 	if not _hit:
 		misses += 1
@@ -129,9 +156,43 @@ func send_back(shot: Node2D) -> Node2D:
 
 func _fire_back(at: Vector2, aim: Vector2, speed: float, dmg: float) -> void:
 	returned += 1
-	RunState.spawn(Shooter.PROJECTILE, at, {&"kind": &"player_projectile", &"faction": &"player",
-		&"velocity": aim * speed * Tuning.card_parry_back_speed, &"damage": maxf(1.0, dmg) * Tuning.card_parry_back_mult,
+	if _ricochet(at, aim):
+		return
+	# M132: RED HOT over half heat sends it back burning.
+	var heat := game.card.module("overheat")
+	var burn := heat != null and bool(heat.call(&"red_hot"))
+	var mult := Tuning.card_redhot_mult if burn else 1.0
+	var shot := RunState.spawn(Shooter.PROJECTILE, at, {&"kind": &"player_projectile", &"faction": &"player",
+		&"velocity": aim * speed * Tuning.card_parry_back_speed, &"damage": maxf(1.0, dmg) * Tuning.card_parry_back_mult * mult,
 		&"source_patch": &"card:parry"})
+	if burn:
+		heat.call(&"burning_shot", shot)
+
+
+## M129 RICOCHET: the shot comes back as a burst of the gun in hand (its damage, its bullet mods)
+## instead. False: not formed, no gun in hand (the blade has no shots: the plain return).
+func _ricochet(at: Vector2, aim: Vector2) -> bool:
+	if not game.card.has_combo(CardCombos.RICOCHET) or not is_instance_valid(game.player):
+		return false
+	var lo := game.loadout()
+	var gun := lo.current() if lo != null else null
+	if gun == null or CardGuns.is_blade(gun):
+		return false
+	var n := maxi(1, Tuning.card_ricochet_shots)
+	var dmg := float(gun.value(&"damage"))
+	for i in n:
+		var a := deg_to_rad(Tuning.card_ricochet_spread) * (i - (n - 1) / 2.0)
+		var d := aim.rotated(a)
+		var shot := RunState.spawn(Shooter.PROJECTILE, at + d * 6.0, {&"kind": &"player_projectile", &"faction": &"player",
+			&"velocity": d * Tuning.card_ricochet_speed, &"damage": maxf(1.0, dmg), &"source_patch": &"card:ricochet"})
+		if shot != null:
+			CardBullets.apply(gun, shot as Node2D)
+	ricochets += 1
+	var ia := game.card.module("infinite_ammo")
+	if ia != null:
+		ia.set(&"ricochet_until", RunState.game_time + Tuning.card_ricochet_ramp_s)
+	game.combo_fired(CardCombos.RICOCHET, id)
+	return true
 
 
 func _nearest_foe(at: Vector2, within := INF) -> Node2D:
@@ -182,6 +243,8 @@ func _success(foe: Node2D, at: Vector2) -> void:
 	parries += 1
 	_hit = true
 	cool_left = 0.0
+	if turn_once:
+		stance_left = minf(stance_left, 0.0001)   # M134.1: the turn's stance ends with this tick
 	_ok_until = RunState.real_time() + 0.4
 	var body := game.player
 	var health := Component.find(body, Health) as Health
@@ -203,9 +266,17 @@ func _success(foe: Node2D, at: Vector2) -> void:
 				n += 1
 		if n > 0:
 			evo_sign()
+	var magnet := game.card.module("magnet")
+	if magnet != null:
+		magnet.call(&"rod_return", self)   # M130 LIGHTNING ROD: the shots it bent in go back too
 	game.parry_hit_fx(at)
 	game.blade_stop()
-	if not _struck and game.card.has_combo(CardCombos.ONE_CUT) and foe != null and is_instance_valid(foe):
+	var katana_m := game.card.module("katana")
+	if katana_m != null and bool(katana_m.call(&"dance_slowing")):
+		# M129 BLADE DANCE wins while the slow runs: the strike waits for its end.
+		if foe != null and is_instance_valid(foe) and bool(katana_m.call(&"dance_queue", foe)):
+			dances += 1
+	elif not _struck and game.card.has_combo(CardCombos.ONE_CUT) and foe != null and is_instance_valid(foe):
 		var katana := game.card.module("katana")
 		if katana != null and bool(katana.call(&"shadow_strike", foe)):
 			_struck = true

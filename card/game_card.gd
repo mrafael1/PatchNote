@@ -197,7 +197,7 @@ func dash_owner() -> CardModule:
 
 func _dash_lock() -> void:
 	if game != null and is_instance_valid(game.player):
-		game.player.set(&"dash_locked", dash_replaced())
+		game.player.set(&"dash_locked", dash_replaced() or game.heat_locked())   # M132.2: Overheat's cooling delay
 
 
 ## M78a: bay `from`'s unit (widget and chip) goes to bay `to`; a unit in `to` goes to `from`

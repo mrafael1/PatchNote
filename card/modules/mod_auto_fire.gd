@@ -49,9 +49,9 @@ func pick() -> Node2D:
 func tick(delta: float) -> void:
 	aim = Vector2.ZERO
 	_other_in = maxf(0.0, _other_in - delta)
-	if game.beast():
+	if game.beast() or game.turn_fight():
 		target = null
-		return   # M109: the guns wait in beast form
+		return   # M109: the guns wait in beast form; M128: in a STRATEGY MODE fight your SHOT aims
 	target = pick() if is_instance_valid(game.player) else null
 	if target == null:
 		return

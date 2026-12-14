@@ -30,6 +30,17 @@ extends CardModule
 ## owed, only new credit needs the link) and is whole bits, never below 0. Ejected in debt: the
 ## balance settles it first, then the wallet down to 0; what is left is written off. A run ends
 ## with the module (a new run builds a new card): no debt crosses a run.
+## M129 PIGGYBACK (with Trainer, card-wide): the piggy joins the team: it levels as a monster does
+## (pig_lv 1-5 by its own kills, Tuning.card_trainer_levels; its shots hit card_trainer_damage_lv
+## harder a level), it shoots the team's target first (the enemy the player last hit), and each of
+## its kills banks Tuning.card_piggy_pay x card_piggyback_pay at every tier. Its level is the
+## module's (an armory upgrade carries it); it stays when the pair breaks, and counts only with it.
+## M134.1 (owner 2026-12-15): Bank + Level-up forms PIGGYBACK too (a second TABLE row, the same
+## name): the piggy levels on its own kills the same way (Level-up's XP levels are the gun's, not
+## the piggy's); without a Trainer there is no team target, so it shoots its own nearest enemy.
+
+## M130 COLD STORAGE (with Magnet, card-wide): a bit the magnet pulled from across the room also puts
+## Tuning.card_cold_bank bits straight into the bank (deposit; a debt is repaid first).
 
 const TIERS: Array[String] = ["SMALL SPENDER", "INVESTOR", "BANKER", "TYCOON"]
 const PIGGY := &"card_piggy"
@@ -44,6 +55,8 @@ var repaid := 0              ## ...paid back in all
 var piggy: Piggy
 var twin: Piggy              ## M77d: the evolved bank's second piggy (null: none)
 var _frac := 0.0
+var pig_lv := 1              ## M129 PIGGYBACK: the piggy's level (1-5)...
+var pig_kills := 0           ## ...and its kills toward the next
 
 
 func on_slot() -> void:
@@ -53,7 +66,7 @@ func on_slot() -> void:
 ## M89.3: an armory upgrade keeps the balance and the debt (the eject neither pays nor settles).
 func carry() -> Dictionary:
 	var d := {}
-	for k: String in ["balance", "debt", "banked", "piggy_kills", "paid_out", "borrowed", "repaid", "_frac"]:
+	for k: String in ["balance", "debt", "banked", "piggy_kills", "paid_out", "borrowed", "repaid", "_frac", "pig_lv", "pig_kills"]:
 		d[k] = get(k)
 	balance = 0
 	debt = 0
@@ -161,7 +174,38 @@ func fire_s() -> float:
 ## M90: a piggy shot's damage: by the tier, and harder overclocked.
 func shot_damage() -> float:
 	var by: Array[float] = [Tuning.card_piggy_damage, Tuning.card_piggy_damage_1, Tuning.card_piggy_damage_2, Tuning.card_piggy_damage_3]
-	return by[tier()] * (Tuning.card_piggy_oc_damage if state >= OVERCLOCKED else 1.0)
+	return by[tier()] * (Tuning.card_piggy_oc_damage if state >= OVERCLOCKED else 1.0) * piggyback_mult()
+
+
+## M129 PIGGYBACK: the piggy's level adds to its shots as a monster's does (1.0 without the pair).
+func piggyback_mult() -> float:
+	if not game.card.has_combo(CardCombos.PIGGYBACK):
+		return 1.0
+	return 1.0 + (pig_lv - 1) * Tuning.card_trainer_damage_lv
+
+
+## M129 PIGGYBACK: the team's target (the enemy the player last hit) for the piggy, null for none
+## (M134.1: Bank + Level-up with no Trainer: none, the piggy's own nearest).
+func team_focus() -> Node2D:
+	if not game.card.has_combo(CardCombos.PIGGYBACK):
+		return null
+	var tr := game.card.module("trainer")
+	var f: Variant = tr.get(&"focus") if tr != null else null
+	return f as Node2D if is_instance_valid(f) and EnemyCommon.targetable(f as Node2D) else null
+
+
+## M129 PIGGYBACK: one kill for the piggy; a level when it has enough (Trainer's steps).
+func _pig_credit() -> void:
+	pig_kills += 1
+	var steps: Array[int] = Tuning.card_trainer_levels
+	while pig_lv < 5 and pig_lv - 1 < steps.size() and pig_kills >= steps[pig_lv - 1]:
+		pig_lv += 1
+		game.sound.play(&"monster_level", 0.0)
+		if is_instance_valid(piggy) and is_instance_valid(game.world):
+			var text := "LV %d" % pig_lv
+			var ramp := "gold" if pig_lv >= 5 else "mint"
+			KitFx.rise(game.world, KitArt.tex_of("m109sign|%s|%s" % [text, ramp], func() -> KitBuf: return KitMods4.sign(text, ramp)),
+					piggy.global_position + Vector2(0, -50), 0.8)
 
 
 func on_bits(n: int) -> void:
@@ -179,12 +223,29 @@ func on_bits(n: int) -> void:
 	game.bits -= w
 
 
+## M130 COLD STORAGE (Magnet): `n` bits straight into the bank (not out of the wallet). In debt
+## (PAY TO WIN) they repay it first, as a piggy's pay does.
+func deposit(n: int) -> void:
+	var owed := mini(maxi(0, n), debt)
+	debt -= owed
+	repaid += owed
+	n -= owed
+	if n <= 0:
+		return
+	balance += n
+	banked += n
+
+
 func on_kill(_enemy: Node, info: DamageInfo) -> void:
 	if info != null and info.source_patch == PIGGY:
 		piggy_kills += 1
-		if tier() >= 1:
-			# M80: in debt, the piggy's pay repays it before it is banked.
-			var pay := Tuning.card_piggy_pay
+		var back := game.card.has_combo(CardCombos.PIGGYBACK)
+		if back:
+			_pig_credit()
+			game.combo_fired(CardCombos.PIGGYBACK, id)
+		if tier() >= 1 or back:
+			# M80: in debt, the piggy's pay repays it before it is banked. M129 PIGGYBACK: double, any tier.
+			var pay := Tuning.card_piggy_pay * (maxi(1, Tuning.card_piggyback_pay) if back else 1)
 			var owed := mini(pay, debt)
 			if owed > 0:
 				debt -= owed
@@ -233,4 +294,5 @@ func in_debt() -> bool:
 
 func widget_state() -> Dictionary:
 	return {"balance": balance, "debt": debt, "limit": Tuning.card_credit_limit, "tier": tier(), "next": next_at(), "level": state,
+		"pig_lv": pig_lv if game.card.has_combo(CardCombos.PIGGYBACK) else 0,   # M129
 		"shoot": (is_instance_valid(piggy) and piggy.shot_flash()) or (is_instance_valid(twin) and twin.shot_flash())}

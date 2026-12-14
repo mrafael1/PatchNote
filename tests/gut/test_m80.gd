@@ -135,13 +135,13 @@ func test_the_five_combos_work_card_wide_and_every_module_has_teeth() -> void:
 		assert_true(name in CardCombos.formed([a, "gold", b, ""]), "%s works apart" % name)
 		assert_false(name in CardCombos.formed([a, "", "", ""]), "%s needs both" % name)
 		assert_eq(CardCombos.find([a, "", "", b]), [], "%s: bays 1 and 4 do not touch" % tag)
-	assert_eq(CardCombos.TABLE.size(), 20)   # M108: ONE CUT; M108.7: FOCUS (two rows); M109: ALPHA; M117.6: HIGH ROLLER, CHEATER
+	assert_eq(CardCombos.TABLE.size(), 46)   # M138.2: MUTAGEN, GUN DOG, BLOWBACK, CTRL+Z; M138: QUANTIZE; M137.2: CLICK TO HOOK, COPY PASTE, IN TIME; M137.1: STRATEGY SQUAD folded into STRATEGY MODE; M137: HOTFIX; M134.1: PIGGYBACK's second row (Bank + Level-up); M132.5: SHORT CIRCUIT parked; M132.3: STRATEGY SQUAD for STRATEGY DECK; M132.2: JUMPER gone; M132: COOLANT, RED HOT; M131: SHORT CIRCUIT; M130: the Magnet's four pairs; M108: ONE CUT; M108.7: FOCUS (two rows); M109: ALPHA; M117.6: HIGH ROLLER, CHEATER; M128: STRATEGY MODE for STEP MODE and HOUSE EDGE; M128.1: STRATEGY DECK; M129: 9 pairs, STAMPEDE, BLADE DANCE
 	for f: String in DirAccess.get_files_at("res://card/modules"):
 		if f.begins_with("mod_") and f.ends_with(".gd"):
 			var id := f.trim_prefix("mod_").trim_suffix(".gd")
 			assert_eq(CardCombos.edge_colours(id).size(), 2, "%s wears teeth" % id)
 			assert_true(CardCombos.EDGES.has(id), "%s has its two colours" % id)
-	assert_eq(CardCombos.EDGES.size(), 28, "every module has teeth")
+	assert_eq(CardCombos.EDGES.size(), 35, "every module has teeth")
 
 
 func test_the_hover_tag_names_the_new_combos() -> void:

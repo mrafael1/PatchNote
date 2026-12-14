@@ -42,6 +42,13 @@ var dock_fn := Callable()
 var dock_name_fn := Callable()
 signal docked(entry: Dictionary)
 var _last := -1
+## M127: a legendary's showcase (LegendShow) plays or waits: the banner holds still and hidden (its
+## queue keeps; a snap that came with the legendary shows as its own strip after the showcase).
+var hold := false:
+	set(v):
+		hold = v
+		_last = -1
+		queue_redraw()
 
 
 func _ready() -> void:
@@ -226,7 +233,7 @@ func advance(real: float) -> void:
 
 
 func _process(_delta: float) -> void:
-	if queue.is_empty():
+	if queue.is_empty() or hold:
 		return
 	var now := Time.get_ticks_msec()
 	if _last >= 0:
@@ -245,7 +252,7 @@ func sub_out() -> float:
 
 
 func _draw() -> void:
-	if queue.is_empty():
+	if queue.is_empty() or hold:
 		return
 	var e: Dictionary = queue[0]
 	var calm := SaveGame.reduce_flashing()
