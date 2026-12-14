@@ -976,7 +976,7 @@ func test_a_boss_kill_gives_one_free_random_upgrade_through_its_core() -> void:
 
 func test_fifteen_modules_and_the_two_new_ones_have_an_icon_a_chip_and_a_widget() -> void:
 	var ids := CardModules.ids()
-	assert_eq(ids.size(), 33, "M134: thirty-three")
+	assert_eq(ids.size(), 34, "M135: thirty-four")
 	var sorted := ids.duplicate()
 	sorted.sort()
 	assert_eq(ids, sorted, "String order")

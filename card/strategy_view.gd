@@ -539,3 +539,11 @@ func _draw_mod(id: String) -> void:
 				_brackets(Rect2(f.x - 10, f.y - 12, 20, 18), KitArt.c("gold", 4) if foe == aim else mint[3], 4)
 			if aim != null:
 				_dots(me, aim.global_position / k, mint[4], 4.0)
+		"port_forwarding":
+			# M135: the next port's mouth at the pointer (orange A, cyan B; grey off free floor).
+			var pm := s.game.card.module(id)
+			var ok := bool(pm.call(&"free_at", s.pointer_world()))
+			var rp3 := KitArt.ramp(["orange", "cyan"][int(pm.get(&"_next"))] if ok else "grey")
+			var r3 := Tuning.card_port_radius / k
+			_ring(p, r3, rp3[4], rp3[4])
+			_ring(p, r3 - 1.0, rp3[3], rp3[3])

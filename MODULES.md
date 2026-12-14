@@ -1,4 +1,4 @@
-# Modules: what each state gives (build M134)
+# Modules: what each state gives (build M135)
 
 Read from the code (each `card/modules/mod_*.gd` header and `core/tuning.gd`), 2026-12-07.
 M90 reworked Quick-draw, Bank, Lucky Charm (was Lucky 7) and Evolve's widget.
@@ -11,6 +11,7 @@ M132.2 reworked Overheat (a full bar's 2 s cooling delay) and Trace (live wire, 
 M132.5: Trace is drawn by holding the dash key from Prototype (Overclocked: whenever you move, no key; with Slow motion the held key slows and draws), SHORT CIRCUIT parked, BLADE DANCE's chain teleports.
 M133 added Undo (Time, a module key): teeth cyan / orange. 32 modules.
 M134 added Cursor (Control, a module key for its drag): teeth cyan / mint. 33 modules.
+M135 added Port forwarding (Control, a module key): teeth cyan / orange. 34 modules.
 A module works on the whole card. **Proto** = PROTOTYPE (as found), **1.0** = one upgrade,
 **OC** = OVERCLOCKED (two upgrades). **Evolved** = the module sits right below an overclocked
 Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the end.
@@ -24,6 +25,7 @@ Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the en
 | **Time-reload** (press R again in the gold window: perfect reload; outside it jams) | a perfect reload makes the first 2 rounds hot | the whole magazine is hot | the whole magazine as BIG rounds (x1.6 size, x1.25 damage) | every reload is perfect, no timing needed (both guns) |
 | **Quick-draw** (switching guns boosts every shot's damage for a few seconds; no charge, no condition) | x2 damage for 3 s | x2 for 6 s | x3 for 6 s | a kill during the boost fills it back up |
 | **Cursor** (M134. the mouse pointer is a body in the room: a circle of 15 world px at the pointer, shown by a ring; only on the room's floor, never over the HUD, never in the armory or a STRATEGY MODE turn fight. The DRAG: hold its module key (SPACE when it is your only key module) or the middle mouse button over a thing, it follows the pointer and stays where you let go; the right button stays the dash) | it POKES every enemy it touches: 1 damage, each enemy once a second | a poke also stuns 0.3 s (never a boss); the drag moves pickups (bits, hearts, keys, link chips: only over free floor) and crates (as a body: walls and bodies stop them) | the drag also lifts a common enemy (never an elite, a boss, a carrier or an ally): it does nothing while held but shots still hit it; it wriggles free after 3 s; dropped onto another enemy both take 2; not lifted again for 1 s | BOX-SELECT: a drag press on nothing draws a box; let go, every enemy inside takes 2 and is stunned 0.6 s (never a boss), then 4 s before the next box |
+| **Port forwarding** (M135. its module key (SPACE when it is your only key module) places port A at the mouse pointer, the next press port B, a third press replaces the older one; a port is a ring about a tile across and stands only on free floor (never in a wall, on a block or under the HUD). A shot that enters one port leaves the other just outside it, same heading and speed; a shot is forwarded twice at most (no endless loop). Shots only: the guns' shots (laser and rail too), the blade's wave, the piggy's; the Katana's cut and the hook are not shots. A new room or the armory clears the ports. Overheat: each port heats 25%, its cooling delay refuses a port. STRATEGY MODE: the action PORT (1), a click places it; shots go through on both turns) | your shots; the pair goes 6 s after it stands | the ports stay until replaced; a forwarded shot of yours hits x1.25 (tinted orange) | enemy shots are forwarded too (at their own damage) | walking into a port carries you to the other (0.15 s of i-frames, then 0.6 s before the next carry) |
 
 ## Move (replace the dash; the highest one on the card owns the dash key)
 
@@ -119,7 +121,8 @@ while it cannot act): BLINK (Teleport, a click in its 4-tile ring), HOOK (Grappl
 runs to its end at once), SLASH (Katana), STANCE (Parry: armed for the enemies' whole turn, it ends at
 its first parry), DRINK (Flask), REWIND (Undo: back to where your last turn started), PACK (Booster),
 FORM, then LEAP from 1.0 (Transform; SHOT is the claws in form), CAPTURE (Trainer, a click on a weak
-enemy in reach), FUSE (Fusion). Every other module is a **bonus**: its passive works as ever (most on
+enemy in reach), FUSE (Fusion), M135 PORT (Port forwarding: a click on free floor places its next
+port; shots go through the ports on both turns). Every other module is a **bonus**: its passive works as ever (most on
 the enemies' second, when time runs); Auto-fire fires the gun once by itself at END TURN, Cursor
 pokes and drags on the enemies' turn. Real-time module keys do nothing in a turn fight.
 M128.2: in a turn fight nothing reloads by itself: RELOAD (R) fills the magazine at once for one

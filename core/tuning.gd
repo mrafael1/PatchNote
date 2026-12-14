@@ -1423,3 +1423,10 @@ var card_cursor_box_min := 24.0          # evolved: a box narrower and lower tha
 var card_cursor_box_damage := 2.0        # ...each enemy inside takes this...
 var card_cursor_box_stun_s := 0.6        # ...and is stunned this long (never a boss)...
 var card_cursor_box_gap := 4.0           # ...then the box waits this many game seconds
+# M135: the PORT FORWARDING module (CONTROL): two linked ports; a shot entering one leaves the other.
+var card_port_radius := 21.0             # a port's mouth, world px (7 art px: about a tile across)
+var card_port_life := 6.0                # PROTOTYPE: both ports go this many game seconds after a pair stands
+var card_port_hops := 2                  # a shot is forwarded this many times at most (no endless loop)
+var card_port_mult := 1.25               # 1.0: a forwarded player shot hits this much harder (once a shot)
+var card_port_carry_gap := 0.6           # evolved: walking into a port carries you to the other, then this long before the next
+var card_port_iframes := 0.15            # ...with this many seconds of i-frames

@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M134.1"
+const BUILD := "M135"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -74,7 +74,7 @@ const FUSE := &"card_fuse"             ## M77: the Fusion module's key (G), an a
 const MODULE_KEYS: Array[Key] = [KEY_SPACE, KEY_Q, KEY_C, KEY_F, KEY_G]
 const MODULE_KEY_LABELS: Array[String] = ["SPACE", "Q", "C", "F", "G"]   ## on QWERTY (M114: module_key_label reads the layout)
 const MODULE_ACTION := "card_key_%d"
-const KEYED: Array[String] = ["parry", "transform", "booster", "flask", "fusion", "undo", "cursor"]   # M133: Undo; M134: Cursor (its drag key)
+const KEYED: Array[String] = ["parry", "transform", "booster", "flask", "fusion", "undo", "cursor", "port_forwarding"]   # M133: Undo; M134: Cursor (its drag key); M135: Port forwarding (it places a port)
 
 static var next_seed := 0              ## a test or a tool sets the run's seed (0: from the clock)
 static var force_art := Vector2i.ZERO  ## a test or a tool sets the art frame (ZERO: from the screen)

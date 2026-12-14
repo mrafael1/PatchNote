@@ -341,6 +341,10 @@ static func _sign(g: KitBuf, id: String, x: int, y: int, r: Array) -> void:
 		"cursor":
 			# A bug, the pointer poking it, a spark at its tip.
 			KitMods6.cursor_sign(g, x, y)
+		# M135.
+		"port_forwarding":
+			# Port A, a dotted link, port B, a shot leaving it.
+			KitMods6.port_sign(g, x, y)
 		# M131.
 		"trace":
 			# A loop of copper closing round a bug, a spark on it.

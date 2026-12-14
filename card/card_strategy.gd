@@ -43,7 +43,8 @@ extends RefCounted
 ## armed now, it runs through the enemies' whole turn and ends at its first parry), DRINK (Flask),
 ## REWIND (Undo: back to where you stood at the start of your last turn), PACK (Booster), FORM / LEAP
 ## (Transform; SHOT is the claws in form), CAPTURE (Trainer, a click on an enemy in reach), FUSE
-## (Fusion). Their real-time keys do nothing in a turn fight (CardGame.module_key_pressed). Every
+## (Fusion), M135 PORT (Port forwarding: a click on free floor places its next port; shots go through
+## the ports on both turns: land() steps each shot through them). Their real-time keys do nothing in a turn fight (CardGame.module_key_pressed). Every
 ## other module is a BONUS: its passive keeps working (most on the enemies' turn, when time runs);
 ## Auto-fire fires the held gun once by itself at END TURN; Cursor acts on the enemies' turn.
 
@@ -73,6 +74,7 @@ const MOD_ACTIONS := {
 	"teleport": ["BLINK", "point"], "grapple": ["HOOK", "point"], "katana": ["SLASH", "point"],
 	"parry": ["STANCE", ""], "flask": ["DRINK", ""], "undo": ["REWIND", ""], "booster": ["PACK", ""],
 	"transform": ["FORM", ""], "trainer": ["CAPTURE", "foe"], "fusion": ["FUSE", ""],
+	"port_forwarding": ["PORT", "point"],   # M135: a click on free floor places the next port
 }
 const MOD_KEYS: Array[Key] = [KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9]
 const ROW_GAP := 4.0          ## M134.1: between two rows of buttons (the module actions' row under yours)
@@ -609,16 +611,26 @@ func land_all() -> int:
 	return n
 
 
-## One shot run to its end: hits, pierces, bounces and mods as in play, tick by tick.
+## One shot run to its end: hits, pierces, bounces and mods as in play, tick by tick. M135: each step
+## goes through Port forwarding's ports (a shot entering one leaves the other); the tracer then runs
+## from where it left the last port.
 func land(q: Node2D) -> void:
 	var from := q.global_position
 	var to := from
+	var port := game.card.module("port_forwarding") if game != null and game.card != null else null
+	if port != null:
+		port.call(&"step_shot", q)   # where it starts (a shot born in a port leaves the other)
+		from = q.global_position
 	for i in LAND_STEPS:
 		if not is_instance_valid(q) or q.is_queued_for_deletion() or bool(q.get(&"_dead")):
 			break
 		if q.has_method(&"is_held") and bool(q.call(&"is_held")):
 			break
 		q.call(&"_physics_process", STEP)
+		if port != null and is_instance_valid(q) and not q.is_queued_for_deletion() and bool(port.call(&"step_shot", q)):
+			var fl: Array = (port.get(&"flashes") as Array).back()   # [the port it entered, the one it left, ...]
+			fx.append({"k": "tracer", "from": from, "to": fl[0], "at": Time.get_ticks_msec()})
+			from = q.global_position
 		if is_instance_valid(q):
 			to = q.global_position
 	landed += 1
@@ -765,6 +777,9 @@ func mod_why(id: String) -> String:
 		"fusion":
 			if not bool(m.call(&"ready")):
 				return "NOT READY"
+		"port_forwarding":
+			if _heat():
+				return "COOLING"
 	return ""
 
 
@@ -831,7 +846,7 @@ func mod_act(id: String, p := Vector2.INF) -> bool:
 	if aim != "" and p == Vector2.INF:
 		return false
 	var dir := (p - me).normalized() if aim == "point" and p.distance_to(me) >= 1.0 else Vector2.ZERO
-	if aim == "point" and dir == Vector2.ZERO:
+	if aim == "point" and dir == Vector2.ZERO and id != "port_forwarding":   # (a port may go under your feet)
 		return false
 	var ok := false
 	match id:
@@ -873,6 +888,10 @@ func mod_act(id: String, p := Vector2.INF) -> bool:
 			ok = bool(m.call(&"capture", foe))
 		"fusion":
 			ok = bool(m.call(&"try_fuse"))
+		"port_forwarding":
+			if not bool(m.call(&"free_at", p)):
+				return _refuse("NO FLOOR")
+			ok = bool(m.call(&"place", p))
 	if not ok:
 		return _refuse("BLOCKED")
 	actions -= 1
@@ -1456,6 +1475,8 @@ func mod_readout(id: String) -> String:
 			return "%d NEAR" % capture_targets().size()
 		"fusion":
 			return "READY"
+		"port_forwarding":
+			return "PORT %s" % ["A", "B"][int(m.get(&"_next"))]
 	return ""
 
 

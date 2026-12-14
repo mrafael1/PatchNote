@@ -269,6 +269,7 @@ const LINKS: Array = [
 ## M132: Overheat (orange / violet) brings 31: 183 of the 930.
 ## M133: Undo (cyan / orange) brings 32: 196 of the 992.
 ## M134: Cursor (cyan / mint) brings 33: 210 of the 1056.
+## M135: Port forwarding (cyan / orange) brings 34: 223 of the 1122.
 ## M99 (owner 2026-12-08, FEEDBACK 7): Infinite ammo's top teeth were orange (LOADER LINK, a
 ## shorter reload, which does nothing with endless ammo): red now (POWER LINK, damage). 105 snap.
 const EDGES := {
@@ -282,6 +283,7 @@ const EDGES := {
 	"overheat": ["orange", "violet"],   # M132: LOADER LINK on top (a hot barrel), SWIFT LINK under (the dash it frees; test_m94: red / mint tops were full)
 	"undo": ["cyan", "orange"],   # M133: RAPID LINK on top (TIME's tape), LOADER LINK under (1.0 gives the magazine back; test_m94: cyan tops and orange bottoms had room)
 	"cursor": ["cyan", "mint"],   # M134: RAPID LINK on top (CONTROL's cyan), BITS LINK under (it drags the bits; test_m94: cyan tops 5 -> 6, mint bottoms 6 -> 7)
+	"port_forwarding": ["cyan", "orange"],   # M135: RAPID LINK on top (shots), LOADER LINK under (test_m94: the only room left: cyan / orange tops 6, orange bottoms 5; now cyan tops 7, orange bottoms 6)
 	"trace": ["orange", "mint"],   # M131: copper (LOADER LINK) on top, BITS LINK under (test_m94 keeps 3-7 of a colour an edge: violet / red were full)
 	"level_up": ["orange", "red"], "locked_room": ["orange", "orange"], "lucky_7": ["mint", "mint"],
 	"mutation": ["red", "red"], "path": ["violet", "cyan"], "quick_draw": ["red", "cyan"],

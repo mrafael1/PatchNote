@@ -11,8 +11,14 @@ extends RefCounted
 ## widget: the pointer over a bug on its screen, its drag key, from 1.0 the hand lamp, OVERCLOCKED
 ## the lift lamp (a claw holding a bug), evolved the lime selection box; its install sweep). CursorFx
 ## draws the pointer's body in the room.
+## M135: the Port forwarding module too (its icon: two linked rings, orange A and cyan B; its widget:
+## the two ports on its screen with a shot going through, its key, PROTOTYPE the 6 s timer (1.0 up an
+## infinity: the ports stay), 1.0 the x1.25 lamp, OVERCLOCKED the enemy-shot lamp, evolved a running
+## figure between the ports; its install sweep and the ports PortFx draws in the room).
 
-const IDS: Array[String] = ["overheat", "undo", "cursor"]
+const IDS: Array[String] = ["overheat", "undo", "cursor", "port_forwarding"]
+## M135: the ports' ramps, A then B.
+const PORT_RAMPS: Array[String] = ["orange", "cyan"]
 ## A heat step's colour ramp and step (0..1 heat in): cold grey, then gold, orange, red.
 const HEAT_RAMPS: Array[String] = ["grey", "gold", "orange", "red"]
 
@@ -61,6 +67,8 @@ static func icon(id: String, _r: Array) -> KitBuf:
 		return undo_icon()
 	if id == "cursor":
 		return cursor_icon()
+	if id == "port_forwarding":
+		return port_icon()
 	var b := KitBuf.new(16, 16)
 	thermo(b, 2, 1, 14, 0.8)
 	var o := KitArt.ramp("orange")
@@ -76,6 +84,9 @@ static func widget(g: KitBuf, id: String, s: Dictionary, t: float) -> void:
 	if id == "cursor":
 		_cursor(g, s, t)
 		return
+	if id == "port_forwarding":
+		_port(g, s, t)
+		return
 	_overheat(g, s, t)
 
 
@@ -89,6 +100,13 @@ static func sweep(id: String, s: Dictionary, u: float) -> Dictionary:
 		out["poke"] = u >= 0.45 and u < 0.7
 		out["grab"] = "item" if u >= 0.75 else ""
 		out["held"] = u >= 0.75
+		return out
+	if id == "port_forwarding":
+		# Port A, then B, then a shot goes through.
+		out["a"] = u >= 0.2
+		out["b"] = u >= 0.45
+		out["fwd"] = u >= 0.7
+		out["life"] = 1.0
 		return out
 	if id == "undo":
 		out["ready"] = clampf(u / 0.8, 0.0, 1.0)
@@ -493,3 +511,152 @@ static func _cursor(g: KitBuf, s: Dictionary, t: float) -> void:
 	else:
 		KitCard.screw(g, 50, 33)
 		KitCard.screw(g, 55, 33)
+
+
+# --- M135: Port forwarding -------------------------------------------------------------------
+
+## A port's ring at (cx, cy), radius `r` (>= 3): an inked rim in `ramp` (lit: steps 3 / 4, else 1 / 2)
+## round a dark mouth, its light on the top left. `dash`: an unplaced port, a dotted grey outline.
+static func port_ring(g: KitBuf, cx: int, cy: int, r: int, ramp: Array, lit := true, dash := false) -> void:
+	if dash:
+		for i in 16:
+			if i % 2 == 0:
+				var a := TAU * float(i) / 16.0
+				g.put(cx + roundi(cos(a) * r), cy + roundi(sin(a) * r), KitArt.c("grey", 2))
+		return
+	var k := KitArt.ink()
+	g.disc_i(cx, cy, r, k)
+	g.disc_i(cx, cy, r - 1, ramp[3] if lit else ramp[1])
+	g.disc_i(cx, cy, r - 3, k)
+	if r >= 5:
+		g.disc_i(cx, cy, r - 4, KitArt.c("ink", 1))
+	# Its light: the rim's top-left quarter a step up.
+	for j in range(-r + 1, 1):
+		for i in range(-r + 1, 1):
+			var d := sqrt(float(i * i + j * j))
+			if d > r - 2.6 and d <= r - 0.5 and (i < -1 or j < -1):
+				g.put(cx + i, cy + j, ramp[4] if lit else ramp[2])
+
+
+## The module's 16 x 16 icon: port A (orange) bottom left, port B (cyan) top right, touching, a gold
+## shot in each mouth (it goes in one and out the other).
+static func port_icon() -> KitBuf:
+	var a := KitBuf.new(12, 12)
+	var o := KitArt.ramp("orange")
+	var cy := KitArt.ramp("cyan")
+	a.disc_i(3, 8, 3, o[3]).disc_i(8, 3, 3, cy[3])
+	a.put(2, 6, o[4]).put(1, 7, o[4]).put(7, 1, cy[4]).put(6, 2, cy[4])
+	a.disc_i(3, 8, 1, KitArt.c("ink", 1)).disc_i(8, 3, 1, KitArt.c("ink", 1))
+	a.put(3, 8, KitArt.c("gold", 4)).put(8, 3, KitArt.c("gold", 4))
+	# Inked (14 x 14), in the 16 x 16 icon at (1, 1): cols 1..14, rows 1..14 (the plate's row holds 14).
+	return KitBuf.new(16, 16).blit(a.outlined(KitArt.ink()), 1, 1)
+
+
+## The small sign on the install plate (12 px tall): port A, a dotted link, port B, a shot leaving it.
+static func port_sign(g: KitBuf, x: int, y: int) -> void:
+	port_ring(g, x + 5, y + 6, 5, KitArt.ramp("orange"))
+	for i in 3:
+		g.rect(x + 12 + i * 3, y + 6, 2, 1, KitArt.c("bone", 3))
+	port_ring(g, x + 26, y + 6, 5, KitArt.ramp("cyan"))
+	g.rect(x + 33, y + 5, 4, 3, KitArt.ink()).rect(x + 34, y + 6, 3, 1, KitArt.c("gold", 4)).put(x + 33, y + 6, KitArt.c("orange", 3))
+
+
+## A shot (5 x 3, inked): gold, or `c`.
+static func shot_px(g: KitBuf, x: int, y: int, c: Color) -> void:
+	g.rect(x, y, 5, 3, KitArt.ink()).rect(x + 1, y + 1, 3, 1, c)
+
+
+## Port forwarding. s: level, a / b (that port stands), next (0 / 1: the port the next press places),
+## life (0..1: PROTOTYPE's 6 s left; 1 from 1.0), secs (the life, whole seconds), fwd (a shot just
+## went through), foe (OVERCLOCKED: an enemy shot did), evo (evolved), carry (the player was just
+## carried), flash (a port was just placed), no (a press refused).
+## Every state: the two ports on its screen (orange A, cyan B; a dotted grey outline where one is not
+## placed yet), a dotted link and a shot going in A and out of B while both stand, the key top right.
+## PROTOTYPE: the timer under them (a bar draining over the 6 s and its "6"); from 1.0 the bar stays
+## full with an infinity (the ports stay). 1.0 adds the x1.25 lamp (a hot shot and a plus); OVERCLOCKED
+## the enemy-shot lamp (a red shot in a ring). Evolved: a running figure between the ports.
+static func _port(g: KitBuf, s: Dictionary, t: float) -> void:
+	var cy := KitArt.ramp("cyan")
+	var k := KitArt.ink()
+	var lv := clampi(int(s.get("level", 1)), 0, 2)
+	var still := bool(s.get("still", false))
+	var a := bool(s.get("a", true))
+	var b := bool(s.get("b", true))
+	var linked := a and b
+	var fwd := bool(s.get("fwd", false))
+	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, cy[0], cy[2], KitArt.plate_lo(cy), cy[1])
+	KitCard._lcd(g, 3, 3, 43, 38, true)
+	var o := KitArt.ramp("orange")
+	# The link (dotted, bone; gold while a shot goes through).
+	if linked:
+		for i in range(21, 28, 2):
+			g.put(i, 16, KitArt.c("gold", 4) if fwd and not still else KitArt.c("bone", 2))
+	port_ring(g, 13, 16, 7, o, true, not a)
+	port_ring(g, 35, 16, 7, cy, true, not b)
+	if bool(s.get("flash", false)) and not still:
+		var nx := 13 if int(s.get("next", 0)) == 1 else 35   # the one just placed (next is the other)
+		g.disc_i(nx, 16, 2, Color.WHITE)
+	# A shot going in A and out of B.
+	if linked:
+		var u := 0.75 if still else fposmod(t * 1.2, 1.0)
+		var gd: Color = Color.WHITE if fwd and not still else KitArt.c("gold", 4)
+		if u < 0.5:
+			shot_px(g, 3 + roundi(u * 2.0 * 6.0), 15, gd)
+		else:
+			shot_px(g, 39 + roundi((u - 0.5) * 2.0 * 2.0), 15, gd)
+	# Evolved: a running figure between the ports (bright on a carry).
+	if bool(s.get("evo", false)):
+		var lm := KitArt.ramp("lime")
+		var ph := 0 if still else int(t * 8.0) % 2
+		var rows: Array = [[".XX..", ".XX..", "XXXX.", ".X.X.", ".XX..", "X..X.", "X...X"],
+			["..XX.", "..XX.", ".XXX.", "X.X..", "..XX.", ".X.X.", ".X..X"]][ph]
+		g.grid(rows, {"X": lm[4] if bool(s.get("carry", false)) else lm[3]}, 22, 21)
+	# The timer: PROTOTYPE the bar draining and its seconds; from 1.0 full, an infinity.
+	var life := clampf(float(s.get("life", 1.0)), 0.0, 1.0) if lv == 0 else 1.0
+	g.rect(6, 31, 24, 6, k).rect(7, 32, 22, 4, KitArt.c("ink", 1))
+	var n := roundi(life * 22.0) if linked or lv >= 1 else 0
+	if n > 0:
+		g.rect(7, 32, n, 4, cy[3] if lv >= 1 else o[3]).rect(7, 32, n, 1, cy[4] if lv >= 1 else o[4])
+	if lv == 0:
+		var sc: Color = o[4] if linked else KitArt.c("grey", 2)
+		KitCard.digits3(g, str(clampi(int(s.get("secs", 6)), 0, 9)), 35, 32, sc)   # the seconds alone ("6s" read "65")
+	else:
+		g.grid(KitCard.INFINITY, {"X": cy[4]}, 32, 32)
+	# The key, top right (dark a moment on a refusal).
+	KitCard.key(g, 50, 4, KitCard.mod_key("port_forwarding", "SPACE"), not bool(s.get("no", false)))
+	# 1.0: the x1.25 lamp: a hot shot and a plus (lit while the ports stand, white on a forward).
+	g.rect(48, 18, 13, 10, k).rect(49, 19, 11, 8, KitArt.c("ink", 1))
+	if lv >= 1:
+		var hc: Color = (Color.WHITE if fwd and not still else o[4]) if linked else o[1]
+		g.rect(50, 22, 5, 2, hc).put(49, 22, KitArt.c("gold", 2) if linked else o[1])
+		var pc: Color = KitArt.c("gold", 4) if linked else KitArt.c("grey", 1)
+		g.rect(56, 20, 1, 5, pc).rect(54, 22, 5, 1, pc)
+	else:
+		KitCard.screw(g, 50, 21)
+		KitCard.screw(g, 55, 21)
+	# OVERCLOCKED: the enemy-shot lamp: a red shot in a cyan ring (bright when one was forwarded).
+	g.rect(48, 30, 13, 11, k).rect(49, 31, 11, 9, KitArt.c("ink", 1))
+	if lv >= 2:
+		var foe := bool(s.get("foe", false))
+		port_ring(g, 54, 35, 4, cy, foe or linked)
+		g.rect(53, 34, 3, 3, KitArt.c("red", 4) if foe else KitArt.c("red", 2))
+		if foe and not still:
+			g.put(54, 35, Color.WHITE)
+	else:
+		KitCard.screw(g, 50, 33)
+		KitCard.screw(g, 55, 33)
+
+
+## A port in the room, `slot` 0 (A, orange) or 1 (B, cyan), frame `f` (0..3: the swirl in its mouth
+## turning; reduce_flashing keeps 0): 17 x 17, a ring of 7 art px round its centre (8, 8).
+static func port_tex(slot: int, f: int) -> KitBuf:
+	var r := KitArt.ramp(PORT_RAMPS[clampi(slot, 0, 1)])
+	var b := KitBuf.new(17, 17)
+	port_ring(b, 8, 8, 8, r)
+	# The swirl: two short arcs in the mouth, a quarter turn a frame.
+	for arc in 2:
+		for i in 3:
+			var ang := TAU * (float(f) / 8.0 + float(arc) * 0.5 + float(i) * 0.06)
+			b.put(8 + roundi(cos(ang) * 3.0), 8 + roundi(sin(ang) * 3.0), r[2 + (i % 2)])
+	b.put(8, 8, r[4])
+	return b
