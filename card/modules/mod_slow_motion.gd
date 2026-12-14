@@ -16,22 +16,16 @@ extends CardModule
 ## go on at once when time runs again (a small lime sign over the player). The meter drains as
 ## usual. Ejected or a state change: time runs, the shots go.
 ## M78c (owner, M78b play: "slow motion is maybe too strong alone"): classic bullet time. While the
-## slow runs (PROTOTYPE, and STEP MODE) the world goes at Tuning.card_slow_factor and the player at
+## slow runs (PROTOTYPE) the world goes at Tuning.card_slow_factor and the player at
 ## Tuning.card_slow_player: a RunState player factor, so his Mover, Loadout (fire rate, reload),
 ## shots, Quick-draw rings and rail charge run on his own time. The 1.0 stop keeps him at 1.0.
-## M78b STEP MODE (Level-up, this module and Anticipation in an unbroken run, any order), M78c
-## (owner: it must be an upgrade): while it is held, standing still (not CardGame.acting(): moving,
-## firing, reloading, switching guns, a dash press) FREEZES the world (enemies and their shots held
-## as the 1.0 stop does, no time factor) and the meter rests; acting runs the world at
-## card_slow_factor (never faster) and drains the meter (card_step_drain times its real-time
-## rate). The player is at card_slow_player throughout. Each level gives card_step_turns free turns
-## (up to card_step_turns_cap): an action taken with a free turn keeps the world frozen, with no
-## drain, for card_step_turn_s real seconds. HOUSE EDGE (the full card: the three and Gold): each
-## action (acting after not acting) stops one of Gold's three reel windows (Gold.house_stop).
+## M128 (owner 2026-12-14): STEP MODE (M78b-c: standing still froze the world while held) and
+## HOUSE EDGE are gone. STRATEGY MODE (this module, Anticipation and Path) makes fights turns
+## (CardStrategy): in a turn fight this module sleeps (no slow, the meter rests; the widget shows
+## the pause bars) and the dash key does nothing.
 ## M117.6 (owner: "too strong: V0.1 is good, V1 & V2 shouldn't stop enemies"): no state stops
 ## time any more. 1.0 and OVERCLOCKED slow the world to Tuning.card_slow_factor_1 and the player
-## to card_slow_player_1 (owner: OC "just keep the refill on kills": no further slow). Only STEP MODE still freezes the world (standing still, or a free turn: the combo's own
-## rule). EVOLVED: the shots fired while it runs hang still and all go when it ends, as before.
+## to card_slow_player_1 (owner: OC "just keep the refill on kills": no further slow). EVOLVED: the shots fired while it runs hang still and all go when it ends, as before.
 ## Nothing here draws RNG.
 
 const FACTOR := &"card_slow"
@@ -44,13 +38,6 @@ var _must_release := false
 var _frozen: Array[Node] = []
 var _hung: Array[Node] = []  ## M77d: shots hanging in stopped time
 var released := 0            ## M77d: hung shots that went on (tests)
-var stepping := false        ## M78b STEP MODE runs now
-var turns := 0               ## M78b: free turns left
-var turns_used := 0
-var step_factor := 1.0       ## M78b: the world's time factor STEP MODE asks for now (1.0 while frozen)
-var draining := false        ## M78c: STEP MODE runs the world now (acting, no free turn): the meter drains
-var _turn_until := -1.0      ## M78b: real seconds a free turn runs until (-1 none)
-var _was_acting := false
 
 
 func replaces_dash() -> bool:
@@ -68,7 +55,7 @@ func world_factor() -> float:
 	return Tuning.card_slow_factor
 
 
-## M117.6: the player's own factor while it runs, by state (STEP MODE keeps card_slow_player).
+## M117.6: the player's own factor while it runs, by state.
 func player_factor() -> float:
 	if state >= ONE:
 		return Tuning.card_slow_player_1
@@ -83,23 +70,12 @@ func on_state_changed() -> void:
 func _start() -> void:
 	active = true
 	used += 1
-	if game.card.has_combo(CardCombos.STEP_MODE):
-		RunState.set_player_factor(FACTOR, Tuning.card_slow_player)   # M78c: bullet time
-		stepping = true
-		_was_acting = false
-		_step()
-		game.combo_fired(CardCombos.STEP_MODE, id)
-		return
 	RunState.set_player_factor(FACTOR, player_factor())   # M78c / M117.6: bullet time at every state
 	RunState.set_time_factor(FACTOR, world_factor())
 
 
 func _stop() -> void:
 	active = false
-	stepping = false
-	step_factor = 1.0
-	draining = false
-	_turn_until = -1.0
 	RunState.clear_time_factor(FACTOR)
 	RunState.clear_player_factor(FACTOR)
 	for n in _frozen:
@@ -149,16 +125,6 @@ func hung() -> Array[Node]:
 	return _hung.filter(func(n: Node) -> bool: return is_instance_valid(n))
 
 
-## Every enemy and enemy shot in the room stops where it is (the ones that come in later too:
-## called every tick while time is stopped). M117.6: STEP MODE's only.
-func _freeze() -> void:
-	for group: StringName in [&"enemy", &"enemy_projectile"]:
-		for n in game.get_tree().get_nodes_in_group(group):
-			if n.process_mode != Node.PROCESS_MODE_DISABLED and not n.is_queued_for_deletion():
-				n.process_mode = Node.PROCESS_MODE_DISABLED
-				_frozen.append(n)
-
-
 ## The enemies and shots it holds still now (tests).
 func frozen() -> Array[Node]:
 	return _frozen.filter(func(n: Node) -> bool: return is_instance_valid(n))
@@ -168,16 +134,14 @@ func tick(delta: float) -> void:
 	var want := held or Input.is_action_pressed(&"dash")
 	if game.card.dash_owner() != self:
 		want = false   # M73 / M78a: a dash module higher on the tower owns the key
+	if game.turn_fight():
+		# M128 STRATEGY MODE: a turn fight; the slow sleeps (its meter rests) and the key does nothing.
+		if active:
+			_stop()
+		_must_release = false
+		return
 	# A physics tick is 1/60 s of GAME time: while slowed it lasts longer on the clock.
 	var real := delta / (world_factor() if active else 1.0)
-	if active and stepping != game.card.has_combo(CardCombos.STEP_MODE):
-		_stop()   # M78b: the run formed or broke while held: it starts again the other way
-		_must_release = false
-	if stepping:
-		# M78c: the tick that just ran: frozen (or a free turn) costs nothing; acting drains in
-		# real time (this tick lasted delta / step_factor real seconds).
-		real = delta / maxf(step_factor, 0.001) * Tuning.card_step_drain if draining else 0.0
-		_step()
 	if not want:
 		_must_release = false
 	if active:
@@ -192,48 +156,6 @@ func tick(delta: float) -> void:
 		meter = minf(1.0, meter + Tuning.card_slow_refill * real / game.dash_recovery())   # M77c: Evolve 1.0
 
 
-## M78b STEP MODE: free turns from a level (kept up to card_step_turns_cap).
-func add_turns(n: int) -> void:
-	turns = mini(turns + n, maxi(0, Tuning.card_step_turns_cap))
-
-
-## M78b: a free turn runs now (the world stopped while the player acts).
-func in_turn() -> bool:
-	return _turn_until >= 0.0 and RunState.real_time() < _turn_until
-
-
-## M78b STEP MODE, each tick while held: the world runs as the player acts (M78c: frozen while
-## still or in a free turn, at card_slow_factor while acting).
-func _step() -> void:
-	var acting := game.acting()
-	var fresh := acting and not _was_acting
-	_was_acting = acting
-	if fresh and game.card.has_combo(CardCombos.HOUSE_EDGE):
-		var gold := game.card.module("gold")
-		if gold != null:
-			gold.call(&"house_stop")
-	if _turn_until >= 0.0 and not in_turn():
-		_turn_until = -1.0
-	if fresh and turns > 0 and _turn_until < 0.0:
-		turns -= 1
-		turns_used += 1
-		_turn_until = RunState.real_time() + Tuning.card_step_turn_s
-		game.combo_fired(CardCombos.STEP_MODE, id)
-	draining = false
-	if in_turn() or (not acting and Tuning.card_step_still <= 0.0):
-		_freeze()
-		step_factor = 1.0
-		RunState.clear_time_factor(FACTOR)
-		return
-	for n in _frozen:
-		if is_instance_valid(n):
-			n.process_mode = Node.PROCESS_MODE_INHERIT
-	_frozen = []
-	draining = acting
-	step_factor = Tuning.card_slow_factor if acting else Tuning.card_step_still
-	RunState.set_time_factor(FACTOR, step_factor)
-
-
 func on_kill(_enemy: Node, _info: DamageInfo) -> void:
 	if active and game.card.has_combo(CardCombos.BULLET_TIME):
 		meter = minf(1.0, meter + Tuning.card_combo_bullet_refund)
@@ -243,4 +165,5 @@ func on_kill(_enemy: Node, _info: DamageInfo) -> void:
 
 
 func widget_state() -> Dictionary:
-	return {"fill": meter, "active": active, "key": "S", "asleep": game.card.dash_owner() != self, "stop": stepping}
+	return {"fill": meter, "active": active, "key": "S", "asleep": game.card.dash_owner() != self,
+		"stop": game.turn_fight()}   # M128: the pause bars while STRATEGY MODE holds the fight

@@ -3,8 +3,8 @@ extends SceneTree
 ##
 ##   godot --path . -s tools/card_legend_shots.gd -- [out_dir] [--small]
 ##
-## A run (seed 7): CHEATER (3 chips: Shop, Gold, Lucky 7 in bays 0, 1, 3) and HOUSE EDGE (4 chips,
-## bays 0-3) each formed, their showcase held at 0.1, 0.6, 1.1, 1.6, 2.4, 3.0 s and 0.3 s after it
+## A run (seed 7): CHEATER (3 chips: Shop, Gold, Lucky 7 in bays 0, 1, 3) and STRATEGY MODE (M128,
+## was HOUSE EDGE: 3 chips, bays 0, 2, 3) each formed, their showcase held at 0.1, 0.6, 1.1, 1.6, 2.4, 3.0 s and 0.3 s after it
 ## (3.6: play resumed, the gold chip in the buff bar), then CHEATER at 1.6 s under reduce_flashing.
 ## --small boots the smallest art frame (534 x 300). Never opens the save (the run scene does not).
 ## A hard timer quits the tool whatever happens.
@@ -97,13 +97,13 @@ func _run() -> void:
 	while Time.get_ticks_msec() < until:
 		await process_frame
 	await _shot("cheater_440")
-	# HOUSE EDGE on a fresh run (a full card, four sockets).
+	# STRATEGY MODE on a fresh run (M128; three sockets, card-wide).
 	_game.queue_free()
 	await _wait(4)
 	root.get_node(^"RunState").call(&"clear_pauses")
 	await _boot()
-	await _form("HOUSE EDGE", ["level_up", "slow_motion", "anticipation", "gold"], [0, 1, 2, 3])
-	await _series("house_edge")
+	await _form("STRATEGY MODE", ["slow_motion", "path", "anticipation"], [0, 2, 3])
+	await _series("strategy_mode")
 	# reduce_flashing: CHEATER again, complete at once.
 	_game.queue_free()
 	await _wait(4)

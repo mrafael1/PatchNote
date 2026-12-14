@@ -67,7 +67,7 @@ func tick(delta: float) -> void:
 		if cooldown <= 0.0:
 			charges += 1
 			cooldown = Tuning.card_teleport_cooldown if charges < max_charges() else 0.0
-	var want := pressed or Input.is_action_just_pressed(&"dash")
+	var want := (pressed or Input.is_action_just_pressed(&"dash")) and not game.turn_fight()   # M128: STRATEGY MODE's DASH is the bar's
 	pressed = false
 	if want and owns_key():
 		blink()

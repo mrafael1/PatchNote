@@ -9,6 +9,10 @@ extends RefCounted
 ## M80 (owner picks 2026-12-04): five more pairs of the v15 design (IDENTITY THEFT, YEET, PAY TO
 ## WIN, HIGH NOON, PANIC ROOM). RIGGED was rejected (Lucky 7 already only boosts the others);
 ## CROSSBREED was not picked.
+## M128 (owner 2026-12-14): STEP MODE (Level-up, Slow motion, Anticipation) and HOUSE EDGE (those
+## three and Gold) are gone: STRATEGY MODE (Slow motion, Anticipation, Path; card-wide) takes their
+## place, fights become turns (CardStrategy). An old save that found them keeps their names; every
+## count reads this table, so they are simply not counted.
 
 const BULLET_TIME := "BULLET TIME"
 const HOT_LOOP := "HOT LOOP"
@@ -17,8 +21,6 @@ const CARD_COUNTING := "CARD COUNTING"
 const PARRY_BLINK := "PARRY BLINK"
 const DEAD_EYE := "DEAD-EYE"
 const ROULETTE_ROUTE := "ROULETTE ROUTE"
-const STEP_MODE := "STEP MODE"
-const HOUSE_EDGE := "HOUSE EDGE"
 const IDENTITY_THEFT := "IDENTITY THEFT"
 const YEET := "YEET"
 const PAY_TO_WIN := "PAY TO WIN"
@@ -29,9 +31,10 @@ const FOCUS := "FOCUS"       ## M108.7 (owner 2026-12-10): Katana + Anticipation
 const ALPHA := "ALPHA"       ## M109 (owner 2026-12-09): Trainer + Transform
 const HIGH_ROLLER := "HIGH ROLLER"   ## M117.6 (mockup v36h): Shop + Gold, the shop room's slot machine
 const CHEATER := "CHEATER"           ## M117.6: the first legendary combo, Shop + Gold + Lucky 7 (PLAN 0.19.4 "CHEATING"): the rigged machine
+const STRATEGY_MODE := "STRATEGY MODE"   ## M128 (owner 2026-12-14): Slow motion + Anticipation + Path: fights are turns
 ## M117.6: rows of more than two members that work card-wide (anywhere on the card, as the pairs do),
-## not as a run of touching bays.
-const ANYWHERE: Array[String] = [CHEATER]
+## not as a run of touching bays. M128: STRATEGY MODE too (the newest legendary's way; PLAN Still open).
+const ANYWHERE: Array[String] = [CHEATER, STRATEGY_MODE]
 
 ## [name, members], in table order (combos() lists what it finds in this order).
 const TABLE: Array = [
@@ -42,8 +45,6 @@ const TABLE: Array = [
 	[PARRY_BLINK, ["teleport", "parry"]],   # M117.6 (owner: "now that the Parry module exists"): was Teleport + Anticipation
 	[DEAD_EYE, ["quick_draw", "slow_motion"]],
 	[ROULETTE_ROUTE, ["path", "gold"]],
-	[STEP_MODE, ["level_up", "slow_motion", "anticipation"]],
-	[HOUSE_EDGE, ["level_up", "slow_motion", "anticipation", "gold"]],
 	[IDENTITY_THEFT, ["grapple", "champion"]],
 	[YEET, ["grapple", "crates"]],
 	[PAY_TO_WIN, ["bank", "shop"]],
@@ -55,6 +56,7 @@ const TABLE: Array = [
 	[ALPHA, ["trainer", "transform"]],
 	[HIGH_ROLLER, ["shop", "gold"]],
 	[CHEATER, ["shop", "gold", "lucky_7"]],
+	[STRATEGY_MODE, ["slow_motion", "anticipation", "path"]],
 ]
 
 ## M98 (owner 2026-12-09): what each secret combo does, one tag line (22 characters at most): the
@@ -62,21 +64,21 @@ const TABLE: Array = [
 const DESC := {
 	BULLET_TIME: "KILLS REFILL SLOW-MO", HOT_LOOP: "BAR RELOADS ITSELF", FISHING_BOT: "HOOK THROWS ITSELF",
 	CARD_COUNTING: "BEST OF 2 ROUTE HANDS", PARRY_BLINK: "BLINK PARRIES ITS PATH", DEAD_EYE: "SLOW-MO SPLITS SHOTS",
-	ROULETTE_ROUTE: "LAST DOOR IS A SPIN", STEP_MODE: "TIME MOVES WHEN YOU DO", HOUSE_EDGE: "EACH MOVE SPINS A REEL",
+	ROULETTE_ROUTE: "LAST DOOR IS A SPIN",
 	IDENTITY_THEFT: "HOOK STEALS CROWNS", YEET: "HOOK THROWS CRATES", PAY_TO_WIN: "SHOP SELLS ON CREDIT",
 	HIGH_NOON: "FREE DRAW EACH FIGHT", PANIC_ROOM: "CACHES GIVE PACKS",
 	ONE_CUT: "PARRY STRIKES BEHIND", FOCUS: "BLADE KILLS SLOW TIME",
 	ALPHA: "BEAST LEADS THE TEAM",
 	HIGH_ROLLER: "SHOP RACKS PLAY SLOTS", CHEATER: "THE SLOTS ALWAYS WIN",
+	STRATEGY_MODE: "FIGHTS ARE TURNS NOW",
 }
 
 ## M127 (owner 2026-12-14, mockup v44): a combo of three chips or more is a LEGENDARY: it gets its own
 ## showcase (LegendShow) instead of the SECRET COMBO plate, the first time it forms in a run. Its
 ## rule, [the line under its name (drawn x2), the smaller line under that]: what changed, in caps.
 const LEGEND := {
-	STEP_MODE: ["TIME MOVES WHEN YOU DO", "STAND STILL AND THE ROOM WAITS"],
-	HOUSE_EDGE: ["EACH MOVE SPINS A REEL", "THE WHOLE CARD PLAYS THE HOUSE"],
 	CHEATER: ["THE SLOTS ALWAYS WIN", "THE SHOP'S MACHINE IS RIGGED FOR YOU"],
+	STRATEGY_MODE: ["FIGHTS ARE TURNS NOW", "1 MOVE + 2 SHOTS, THEN THE ENEMIES PLAY"],
 }
 
 
@@ -97,7 +99,7 @@ static func legend_lines(name: String) -> Array[String]:
 
 ## M89 (owner 2026-12-06, "snap boosts"): every module works on the whole card. The two-module
 ## rows of TABLE are card-wide interactions now (both slotted, anywhere: formed()); only the runs
-## (STEP MODE, HOUSE EDGE) still need their bays to touch. What snaps is BOOSTS: two modules that
+## (M128: none left; STEP MODE and HOUSE EDGE were the two) still need their bays to touch. What snaps is BOOSTS: two modules that
 ## work well together, in touching bays, give one small named stat boost (GameCard.boost).
 ## [tag, [source, other], stat, amount, readout]. The source is the snap's colour (as SOURCE).
 ## Amounts are fractions (0.15 = +15%; a cooldown or reload stat shortens by it), except
@@ -151,9 +153,10 @@ static func members_on(name: String, ids: Array) -> Array[String]:
 	return out
 
 
-## M89: true for a row that needs touching bays (a run of 3+ or a boost).
+## M89: true for a row that needs touching bays (a run of 3+ or a boost). M128: never a row that
+## works anywhere (ANYWHERE: CHEATER, STRATEGY MODE).
 static func snaps(name: String) -> bool:
-	return boost_row(name).size() > 0 or members(name).size() > 2
+	return boost_row(name).size() > 0 or (members(name).size() > 2 and not name in ANYWHERE)
 
 
 ## M89: the BOOSTS row of tag `name` ([] for none). M95: a LINKS row first (what snaps now).
@@ -295,10 +298,10 @@ static func formed(ids: Array) -> Array[String]:
 ## can fire it). Its colour is the snap's frame lines and the hover tag's text.
 const SOURCE := {
 	BULLET_TIME: "slow_motion", HOT_LOOP: "time_reload", FISHING_BOT: "auto_fire", CARD_COUNTING: "booster",
-	PARRY_BLINK: "teleport", DEAD_EYE: "quick_draw", ROULETTE_ROUTE: "gold", STEP_MODE: "slow_motion",
-	HOUSE_EDGE: "gold", IDENTITY_THEFT: "grapple", YEET: "grapple", PAY_TO_WIN: "bank", HIGH_NOON: "quick_draw",
+	PARRY_BLINK: "teleport", DEAD_EYE: "quick_draw", ROULETTE_ROUTE: "gold",
+	IDENTITY_THEFT: "grapple", YEET: "grapple", PAY_TO_WIN: "bank", HIGH_NOON: "quick_draw",
 	PANIC_ROOM: "locked_room", ONE_CUT: "parry", FOCUS: "katana", ALPHA: "transform",
-	HIGH_ROLLER: "shop", CHEATER: "shop",
+	HIGH_ROLLER: "shop", CHEATER: "shop", STRATEGY_MODE: "slow_motion",
 }
 
 

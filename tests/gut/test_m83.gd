@@ -119,7 +119,7 @@ func test_a_pair_rests_pulled_together_3_down_4_up() -> void:
 func test_a_3_run_uses_option_c() -> void:
 	await _boot()
 	await _kill_all()
-	_layout(["slow_motion", "level_up", "anticipation", "crates"])
+	_layout(["anticipation", "auto_fire", "mutation", "bank"])   # M128 (no 3-chip run left): cyan, red
 	await _settle()
 	assert_eq(game.tower.offsets(), [4, -3, -10, 0] as Array[int], "3-run: +4 / -3 / -10")
 
@@ -127,7 +127,7 @@ func test_a_3_run_uses_option_c() -> void:
 func test_the_full_card_pulls_all_four_and_slot_5_stays_put() -> void:
 	await _boot()
 	await _kill_all()
-	_layout(["gold", "level_up", "slow_motion", "anticipation"])
+	_layout(["anticipation", "auto_fire", "mutation", "katana"])   # M128: cyan, red, red
 	await _settle()
 	assert_eq(game.tower.offsets(), [4, -3, -10, -17] as Array[int], "full card: +4 / -3 / -10 / -17")
 	for g in 3:
@@ -137,7 +137,7 @@ func test_the_full_card_pulls_all_four_and_slot_5_stays_put() -> void:
 func test_chips_and_bays_never_move() -> void:
 	await _boot()
 	await _kill_all()
-	_layout(["gold", "level_up", "slow_motion", "anticipation"])
+	_layout(["anticipation", "auto_fire", "mutation", "katana"])   # M128: cyan, red, red
 	await _settle()
 	for i in 4:
 		assert_eq(game.tower.unit_view(i)["chip"], Tower.seat_at(i), "bay %d's chip on its pitch" % i)

@@ -170,8 +170,8 @@ func test_same_colour_always_snaps_and_different_colours_never_do() -> void:
 	assert_eq(CardCombos.links(["auto_fire", "anticipation", "auto_fire"]), [false, true] as Array[bool])
 	# The secret combos are card-wide, as before: no colour needed.
 	assert_true(CardCombos.BULLET_TIME in CardCombos.formed(["slow_motion", "flask", "anticipation"]))
-	# The runs take any order, as before.
-	assert_eq(CardCombos.find(["anticipation", "level_up", "slow_motion"]).filter(func(f: Array) -> bool: return String(f[0]) == CardCombos.STEP_MODE).size(), 1)
+	# M128: the runs are gone (STEP MODE); STRATEGY MODE forms anywhere, any order.
+	assert_true(CardCombos.STRATEGY_MODE in CardCombos.formed(["path", "flask", "slow_motion", "anticipation"]))
 
 
 func test_two_seams_of_a_colour_show_x2_and_the_total() -> void:

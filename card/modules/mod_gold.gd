@@ -4,8 +4,8 @@ extends CardModule
 ## a heart, a 7 (M74: Tuning.card_gold_seven_bits bits; it no longer ranks a weapon up), or a
 ## skull (nothing).
 ## M78b ROULETTE ROUTE (Path in a touching bay): the reel also turns when Path's SPIN card is
-## taken (Path draws the room; `show_sym` only turns this widget to its symbol). HOUSE EDGE (the full
-## card in STEP MODE): each action stops one of three windows (`house_stop`), the line pays.
+## taken (Path draws the room; `show_sym` only turns this widget to its symbol). M128: HOUSE EDGE
+## (M78b: each STEP MODE action stopped one of three reel windows) is gone (FUTURE_MODULES standby).
 ## Ejected: enemies come in plain again and no reel turns; the bits and hearts stay.
 ## M74 states: PROTOTYPE the reel as it was; 1.0 fewer skulls; OVERCLOCKED keeps 1.0's skulls (M74f
 ## below; M82 fixed this line, it said "no skull").
@@ -35,9 +35,6 @@ var last := COIN              ## M82 (v17): a fresh module's reel shows the coin
 var results: Array[int] = []
 var topped := 0              ## M77d: spins the evolution topped up to card_evo_gold_min
 var _spin_until := -1.0
-var house: Array[int] = []   ## M78b HOUSE EDGE: the line's windows stopped so far (0..3)
-var lines := 0               ## ...lines paid
-var line_paid := 0           ## ...bits the lines paid
 
 
 func on_slot() -> void:
@@ -46,7 +43,6 @@ func on_slot() -> void:
 
 
 func on_eject() -> void:
-	house = []
 	for e in game.get_tree().get_nodes_in_group(&"enemy"):
 		_look(e, false)
 
@@ -168,38 +164,6 @@ static func label_of(got: int) -> String:
 		HEART:
 			return "+1"
 	return ""
-
-
-## M78b HOUSE EDGE: an action in STEP MODE stops the next of three windows (a luck draw on
-## RunState.loot_rng, this state's strip); the third pays the line: every window's bits, a heart
-## for each heart, Tuning.card_house_match_mult times when all three match. Returns the symbol.
-func house_stop() -> int:
-	var at := game.player.global_position if is_instance_valid(game.player) else Vector2.INF
-	var strip := odds()
-	var got := int(game.luck_roll(RunState.loot_rng, func(rng: RandomNumberGenerator) -> int: return symbol(strip, rng.randi_range(0, 99)),
-			func(v: Variant) -> float: return float(SCORE[int(v)]), SEVEN if state >= ONE else GEM, SKULL, at))
-	house.append(got)
-	show_sym(got)
-	var x := (house.size() - 2) * 48.0   # the three windows side by side over the player
-	if house.size() < 3:
-		if at != Vector2.INF:
-			game.reel_pop(at + Vector2(x, -40), got, "")
-		return got
-	var pay := 0
-	for s in house:
-		pay += bits_of(s)
-		if s == HEART:
-			game.heal_heart()
-	if house[0] == house[1] and house[1] == house[2]:
-		pay *= maxi(1, Tuning.card_house_match_mult)
-	game.bits += pay
-	line_paid += pay
-	lines += 1
-	house = []
-	if at != Vector2.INF:
-		game.reel_pop(at + Vector2(x, -40), got, "+%d" % pay if pay > 0 else "")
-	game.combo_fired(CardCombos.HOUSE_EDGE, id)
-	return got
 
 
 ## M78b: the widget's reel turns and stops on `sym` (ROULETTE ROUTE's pick); nothing is paid.

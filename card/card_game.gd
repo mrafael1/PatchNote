@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M127"
+const BUILD := "M128"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -217,6 +217,9 @@ const COMBO_BANNER_Y := 34             ## art px from the room's top to the comb
 var hurt_fx: HurtFx
 var combo_banner: ComboBanner
 var legend_show: LegendShow   ## M127: a legendary combo's showcase (the game stops for it)
+## M128: STRATEGY MODE's turn fights (made with the run; its two views the first time a fight runs).
+var strategy: CardStrategy
+var strategy_views: Array[StrategyView] = []
 ## M94 (owner 2026-12-07): the buff bar (the banner docks into it), and the HUD's connectors.
 var buff_bar: BuffBar
 var hud_links: HudLinks
@@ -499,6 +502,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	HumanInput.release_hud()   # M93
+	HumanInput.turn_hold = false   # M128
 	_log_on_leave()   # M87: before the card lets go of its modules
 	var root := get_tree().root
 	if _prev_scale.size() == 3:
@@ -734,6 +738,7 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 	tower.loadout = loadout
 	tower.height = art.y
 	card = GameCard.new(self)
+	strategy = CardStrategy.new(self)   # M128 (a RefCounted: no node, nothing the hash reads)
 	offers = CardOffers.new()
 	tower.game_card = card
 	tower.seated.connect(_on_seated)
@@ -1127,6 +1132,8 @@ func module_key_pressed(id: String) -> bool:
 	var i := module_key(id)
 	if i < 0:
 		return false
+	if MODULE_KEYS[i] == KEY_SPACE and strategy != null and (strategy.your_turn() or strategy.space_eaten()):
+		return false   # M128: Space ends your turn; the module on it (Parry) waits for a fresh press
 	var act := StringName(MODULE_ACTION % i)
 	return InputMap.has_action(act) and Input.is_action_just_pressed(act)
 
@@ -1170,6 +1177,8 @@ func enemies_left() -> int:
 
 
 func _physics_process(delta: float) -> void:
+	if strategy != null and stage != null:
+		strategy.tick(delta)   # M128: before the pause test (your turn holds the tree)
 	if stage == null or ended != &"" or get_tree().paused:
 		return
 	if not _warp.is_empty():
@@ -1273,6 +1282,7 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_tick_dim()
+	_strategy_views()
 	if _swap_left > 0.0:
 		_swap_left = maxf(0.0, _swap_left - delta)
 	_veil.tick(delta)
@@ -1649,6 +1659,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		open_links()
 		get_viewport().set_input_as_handled()
 		return
+	# M128: STRATEGY MODE: your turn's clicks, keys 1 2 3, Space and the wheel.
+	if strategy != null and strategy.your_turn() and ended == &"":
+		var sui := Vector2.INF
+		var sw := Vector2.INF
+		if event is InputEventMouse:
+			sui = ((event as InputEventMouse).position - _ui.position) / k
+			sw = screen_to_world((event as InputEventMouse).position)
+		if strategy.handle(event, sui, sw):
+			get_viewport().set_input_as_handled()
+			return
 	# M78a: the drag-swap sees the mouse first (a press on a bay also starts the armory's and the
 	# Shop's chip drag; a drop on another bay is the swap's, anywhere else theirs).
 	if ended == &"" and card != null and _rearrange_input(event):
@@ -5572,6 +5592,8 @@ func _on_shot(projectile: Node) -> void:
 	if fired_by != null and StringName(fired_by) != &"":
 		gun = loadout().held(StringName(fired_by))
 		CardBullets.apply(gun, p)
+		if strategy != null:
+			strategy.shape_shot(p)   # M128.1: a mod card played on this shot
 		CardGuns.on_shot(self, gun, p)   # M77: the epics' and the fused guns' shots
 	# M74f: Time-reload overclocked makes a hot round a big one; the revolver's rank-6 dead-eye.
 	if p.get(&"hot") == true:
@@ -5903,30 +5925,28 @@ func _draw_offer_held(node: Node2D) -> void:
 	node.draw_texture(chip, at)
 
 
-## M78b STEP MODE: the player acts now. An action is: moving (the move input past 0.2), firing
-## (the trigger held), a reload (pressed, or the gun in hand reloading), a gun switch (a step or a
-## slot) or a dash press (unless the dash key is Slow motion's own, held for STEP MODE itself).
-## Aiming alone, standing still, is not an action. With the keyboard and mouse the held keys are
-## also read live (`Input`), so a key down this tick counts before the input node's own poll.
-## `force_act` (tests, tools): 1 acting, 0 still, -1 read the input.
-var force_act := -1
+## M128: a STRATEGY MODE turn fight runs (either side's turn): the modules that act on their own
+## or on a key wait (Slow motion, Auto-fire, the dash modules, Transform).
+func turn_fight() -> bool:
+	return strategy != null and strategy.fighting()
 
 
-func acting() -> bool:
-	if force_act >= 0:
-		return force_act == 1
-	if not is_instance_valid(player):
-		return false
-	var input := player.get(&"input") as PlayerInput
-	if input == null:
-		return false
-	var w := loadout().current() if loadout() != null else null
-	var dash_acts := card.dash_owner() == null or card.dash_owner().id != "slow_motion"
-	if input is HumanInput and (Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down").length() > 0.2 \
-			or (Input.is_action_pressed(&"shoot") and not HumanInput.hud_drag and not HumanInput.ui_press) or Input.is_action_pressed(&"reload")):
-		return true
-	return input.move.length() > 0.2 or input.fire or input.reload_pressed or input.switch_step != 0 or input.select_slot >= 0 \
-			or (input.dash_pressed and dash_acts) or (w != null and w.reloading())
+## M128: STRATEGY MODE's two views, made the first time a turn fight runs (never in a run without
+## it: a node made here would shift the auto-named nodes the card hash reads).
+func _strategy_views() -> void:
+	if strategy == null or not strategy_views.is_empty() or not strategy.fighting():
+		return
+	for on_ui: bool in [false, true]:
+		var v := StrategyView.new()
+		v.name = "StrategyUi" if on_ui else "StrategyFloor"
+		v.strategy = strategy
+		v.ui = on_ui
+		if on_ui:
+			_ui.add_child(v)
+		else:
+			v.scale = Vector2(WORLD_PX, WORLD_PX)
+			world.add_child(v)
+		strategy_views.append(v)
 
 
 ## M78a: combo `name` just acted because module `source` did (BULLET TIME's slow kill, HOT LOOP's

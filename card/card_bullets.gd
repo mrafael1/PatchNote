@@ -52,20 +52,26 @@ static func apply(w: Weapon, p: Node) -> void:
 	if w == null or p == null or w.card_mods.is_empty():
 		return
 	for m in w.card_mods:
-		var gold := bool(m["gold"])
-		match String(m["id"]):
-			"pierce":
-				p.set(&"pierce_left", int(p.get(&"pierce_left")) + (2 if gold else 1))
-			"ricochet":
-				p.set(&"bounces_left", int(p.get(&"bounces_left")) + (2 if gold else 1))
-			"explosive":
-				var r := (Tuning.card_mod_blast_tiles_gold if gold else Tuning.card_mod_blast_tiles) * Tuning.TILE
-				p.set(&"blast_radius", maxf(float(p.get(&"blast_radius")), r))
-			"chain":
-				var spark: ProjectileMod = SparkMod.new()
-				spark.jumps = 2 if gold else 1
-				p.call(&"add_mod", spark)
-			"split":
-				var split: ProjectileMod = SplitMod.new()
-				split.parts = 3 if gold else 2
-				p.call(&"add_mod", split)
+		apply_one(String(m["id"]), bool(m["gold"]), p)
+
+
+## M128.1: one mod `id` (silver or gold) shapes shot `p` (apply's body; STRATEGY DECK's mod cards).
+static func apply_one(id: String, gold: bool, p: Node) -> void:
+	if p == null:
+		return
+	match id:
+		"pierce":
+			p.set(&"pierce_left", int(p.get(&"pierce_left")) + (2 if gold else 1))
+		"ricochet":
+			p.set(&"bounces_left", int(p.get(&"bounces_left")) + (2 if gold else 1))
+		"explosive":
+			var r := (Tuning.card_mod_blast_tiles_gold if gold else Tuning.card_mod_blast_tiles) * Tuning.TILE
+			p.set(&"blast_radius", maxf(float(p.get(&"blast_radius")), r))
+		"chain":
+			var spark: ProjectileMod = SparkMod.new()
+			spark.jumps = 2 if gold else 1
+			p.call(&"add_mod", spark)
+		"split":
+			var split: ProjectileMod = SplitMod.new()
+			split.parts = 3 if gold else 2
+			p.call(&"add_mod", split)

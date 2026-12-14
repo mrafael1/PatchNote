@@ -219,13 +219,16 @@ shoots, CURSOR's box-select, PORT FORWARDING carrying the player.
 
 ### Combos
 
-- **STRATEGY MODE** (owner's design, 2026-12-13; replaces STEP MODE, where Level-up "felt weird"):
+- **STRATEGY MODE** (BUILT M128, PLAN 2.51; owner's design, 2026-12-13; replaces STEP MODE, where Level-up "felt weird"):
   Slow motion + Anticipation + a third module (open; my proposal: Path). Fights become turns, as in
   a tactics game: you input one movement (a move or a dash) and 2 or 3 attacks, your turn ends, the
   enemies play theirs. With Booster as a fourth chip your actions are drawn from a booster each
   turn, by the cards you took. Owner's answers, 2026-12-13: movement is free but limited to a
   distance (a range ring, no grid); always on in fights for now; bosses play in turns too (to be
   revisited if a boss needs changes); HOUSE EDGE is on standby (the owner was not a fan of it).
+  **HOUSE EDGE (removed M128, standby):** Level-up + Slow motion + Anticipation + Gold in a row, on
+  top of STEP MODE: every action spun one reel, a match paid bits x3, the whole card played the
+  house. Removed from the game with STEP MODE (owner 2026-12-14); kept here as a design to revisit.
   Playable mockup: `.check/mockups/v43/strategy.html` (my assumptions, unconfirmed: move 80 px,
   dash 130 px and costs a shot, 2 shots that land at once, the enemies' turn = one second of the
   normal game; with Booster, draw 4 cards and play up to 3).

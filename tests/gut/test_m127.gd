@@ -63,8 +63,7 @@ func _key(code: Key) -> InputEventKey:
 # --- 1. what a legendary is -------------------------------------------------------------------
 
 func test_a_legendary_is_a_row_of_three_chips_or_more_never_a_pair() -> void:
-	assert_true(CardCombos.legendary(CardCombos.STEP_MODE))
-	assert_true(CardCombos.legendary(CardCombos.HOUSE_EDGE))
+	assert_true(CardCombos.legendary(CardCombos.STRATEGY_MODE))   # M128: STEP MODE and HOUSE EDGE are gone
 	assert_true(CardCombos.legendary(CardCombos.CHEATER))
 	var n := 0
 	for row: Array in CardCombos.TABLE:
@@ -72,7 +71,7 @@ func test_a_legendary_is_a_row_of_three_chips_or_more_never_a_pair() -> void:
 		assert_eq(CardCombos.legendary(String(row[0])), big, String(row[0]))
 		if big:
 			n += 1
-	assert_eq(n, 3, "three legendaries today")
+	assert_eq(n, 2, "M128: two legendaries today (CHEATER, STRATEGY MODE)")
 	for name: String in ["RAPID LINK", "OVERVOLT", "NOT A COMBO", ""]:
 		assert_false(CardCombos.legendary(name), "a link, a boost, nothing: %s" % name)
 
@@ -211,39 +210,24 @@ func test_a_pair_still_gets_the_plate_and_play_goes_on() -> void:
 	assert_false(get_tree().paused, "a secret combo never stops play")
 
 
-func test_house_edge_shows_four_sockets_and_its_snaps_wait_for_it() -> void:
+func test_strategy_mode_plays_its_showcase_with_three_sockets_wherever_its_chips_sit() -> void:
+	# M128 (was HOUSE EDGE's four sockets): STRATEGY MODE works card-wide, its bays need not touch.
 	await _boot()
-	for id: String in ["level_up", "slow_motion", "anticipation", "gold"]:
-		assert_true(game.card.slot_in(id, -1))
-	# The run forms as its teeth bite (Tower.snapped).
-	for i in 60:
-		game.tower.time_shift += 400
-		await wait_process_frames(2)
-		if game.legends_shown.has(CardCombos.HOUSE_EDGE):
-			break
+	for pair: Array in [["slow_motion", 0], ["path", 2], ["anticipation", 3]]:
+		assert_true(game.card.slot_in(String(pair[0]), int(pair[1])))
+	assert_true(CardCombos.STRATEGY_MODE in game.call_out_secrets())
 	var ls := game.legend_show
-	assert_true(game.legends_shown.has(CardCombos.HOUSE_EDGE), "HOUSE EDGE's showcase")
-	assert_true(game.legends_shown.has(CardCombos.STEP_MODE), "and STEP MODE's, its three inside")
-	assert_eq(ls.queue.size(), 2, "one after the other")
+	assert_true(game.legends_shown.has(CardCombos.STRATEGY_MODE))
 	ls.advance(0.0)
-	var names: Array = []
-	for e: Dictionary in ls.queue:
-		names.append(String(e["name"]))
-		assert_false(game.combo_banner.queue.any(func(b: Dictionary) -> bool: return String(b["secret"]) == String(e["name"])), "no plate")
-	assert_true(CardCombos.HOUSE_EDGE in names)
-	var he: Dictionary = ls.queue[names.find(CardCombos.HOUSE_EDGE)]
-	assert_eq((he["mods"] as Array).size(), 4)
-	assert_eq(he["bays"], [0, 1, 2, 3])
-	assert_true(game.combo_banner.hold)
-	ls.advance(LegendShow.T_END + 0.01)
-	assert_true(game.combo_banner.hold, "the second one still to play")
-	ls.advance(0.0)
+	assert_true(ls.on)
+	assert_eq(ls.showing()["name"], CardCombos.STRATEGY_MODE)
+	assert_eq(ls.showing()["mods"], ["slow_motion", "path", "anticipation"], "its chips in bay order")
+	assert_eq(ls.showing()["bays"], [0, 2, 3])
+	assert_eq(ls.showing()["line"], "FIGHTS ARE TURNS NOW")
+	assert_eq(ls.showing()["sub"], "1 MOVE + 2 SHOTS, THEN THE ENEMIES PLAY")
 	ls.advance(LegendShow.T_END + 0.01)
 	assert_false(ls.busy())
-	assert_false(game.combo_banner.hold, "the snaps that came with it show now, alone")
-	assert_false(get_tree().paused)
-	assert_true(game.buff_bar.has(CardCombos.HOUSE_EDGE))
-	assert_true(game.buff_bar.has(CardCombos.STEP_MODE))
+	assert_true(game.buff_bar.has(CardCombos.STRATEGY_MODE), "its gold chip docks")
 
 
 # --- 3. the beats -----------------------------------------------------------------------------

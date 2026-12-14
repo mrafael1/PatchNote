@@ -139,9 +139,9 @@ func test_every_combo_has_one_cell_focus_folds_its_two_recipes() -> void:
 		var big := (e["mem"] as Array).size() > 2
 		assert_false(seen_big and not big, "pairs first, then the 3+ row")
 		seen_big = seen_big or big
-	var step: Dictionary = list.filter(func(e: Dictionary) -> bool: return e["name"] == CardCombos.STEP_MODE)[0]
+	var strat: Dictionary = list.filter(func(e: Dictionary) -> bool: return e["name"] == CardCombos.STRATEGY_MODE)[0]
 	var cheat: Dictionary = list.filter(func(e: Dictionary) -> bool: return e["name"] == CardCombos.CHEATER)[0]
-	assert_true(step["run"], "a run says BAYS TOUCHING")
+	assert_false(strat["run"], "M128: STRATEGY MODE works anywhere (no run left to say BAYS TOUCHING)")
 	assert_false(cheat["run"], "CHEATER works anywhere")
 
 
@@ -157,7 +157,7 @@ func test_todays_combos_fit_one_board_on_screen_without_overlap() -> void:
 
 
 func test_more_combos_make_more_boards() -> void:
-	var list := PatchBoard.entries_of(_big_table(14))   # 16 + 14 pairs, 3 + 2 big
+	var list := PatchBoard.entries_of(_big_table(14))   # 16 + 14 pairs, today's big (M128: CHEATER, STRATEGY MODE) + 2
 	assert_eq(KitBoard.layout(list), 2)
 	var per := {}
 	for e: Dictionary in list:
@@ -166,7 +166,8 @@ func test_more_combos_make_more_boards() -> void:
 	assert_eq(per["0|true"], KitBoard.PER)
 	assert_eq(per["0|false"], KitBoard.BIG_PER)
 	assert_eq(per["1|true"], 10)
-	assert_eq(per["1|false"], 2)
+	var big := PatchBoard.entries_of(CardCombos.TABLE).filter(func(e: Dictionary) -> bool: return (e["mem"] as Array).size() > 2).size()
+	assert_eq(per["1|false"], big + 2 - KitBoard.BIG_PER)
 
 
 # --- the board ---------------------------------------------------------------------------------------

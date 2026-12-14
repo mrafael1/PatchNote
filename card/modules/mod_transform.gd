@@ -117,7 +117,7 @@ func tick(delta: float) -> void:
 	_swipe_shown = maxf(0.0, _swipe_shown - delta)
 	_leap_cool = maxf(0.0, _leap_cool - delta)
 	_landed = maxf(0.0, _landed - delta)
-	var want := pressed or game.module_key_pressed(id)
+	var want := (pressed or game.module_key_pressed(id)) and not game.turn_fight()   # M128: no form starts in a turn fight
 	pressed = false
 	if not is_instance_valid(game.player):
 		return

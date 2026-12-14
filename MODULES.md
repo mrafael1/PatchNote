@@ -90,10 +90,14 @@ it lasts the whole run and it levels.
 ## Card-wide pairs and snaps
 
 Some pairs interact anywhere on the card (for example Grapple + Auto-fire: the hook throws
-itself every 3 s; Time-reload + Infinite ammo: free hot rounds every 3 s). Two runs work only
-when touching: **STEP MODE** (Level-up, Slow motion, Anticipation in a row) and **HOUSE EDGE**
-(those three plus Gold). Combos of three chips or more (STEP MODE, HOUSE EDGE, CHEATER) are
-**legendaries** (M127): the first time one forms in a run the game stops for its 3.3 s showcase
+itself every 3 s; Time-reload + Infinite ammo: free hot rounds every 3 s). **STRATEGY MODE**
+(M128: Slow motion, Anticipation and Path, anywhere on the card) makes every fight turn-based:
+on your turn the world waits, you take one movement (MOVE in a 5-tile ring, or DASH in a wider
+ring that clears enemy shots on its line and costs a shot) and two shots that land at once, then
+END TURN (Space) plays one second of the normal game; Anticipation draws the enemies' next
+second (red lines and rings) and a red "!" on the ghost where you would be hit. Outside fights
+the game is real time. (STEP MODE and HOUSE EDGE are gone since M128.) Combos of three chips or
+more (STRATEGY MODE, CHEATER) are **legendaries** (M127): the first time one forms in a run the game stops for its 3.3 s showcase
 (its chips ride cables into sockets, its name and its rule), then its gold chip sits in the buff bar. **FOCUS** (M108.7: Katana + Anticipation, or Katana + Slow motion, anywhere): a slash that kills slows time for a moment. **ONE CUT** (M108: Katana + Parry, anywhere): a parry sends you dashing
 through the attacker to its back (M108.3: a real dash, 0.12 s, nothing hurts, your dash's cooldown
 untouched), then the blade strikes it, x3 its damage (never a dash through a boss: the strike lands

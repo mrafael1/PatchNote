@@ -23,6 +23,10 @@ static var hud_drag := false
 static var over_hud := false
 static var dragging_module := false
 static var ui_press := false
+## M128 (STRATEGY MODE, CardStrategy): a turn fight runs. The body takes no move, fire, dash, jump,
+## switch, slot, pack or reload from the keys and the mouse (your turn's actions are the strategy's;
+## the enemy's turn is theirs); the aim still follows the pointer. Only a human's input reads it.
+static var turn_hold := false
 
 
 ## M93: the latch, from the shoot button's state this tick. Returns whether the press is a shot.
@@ -54,6 +58,20 @@ func _physics_process(_delta: float) -> void:
 		select_slot = -1
 		open_pack_pressed = false
 		reload_pressed = false
+		return
+	if turn_hold:
+		move = Vector2.ZERO
+		fire = false
+		dash_pressed = false
+		jump_pressed = false
+		jump_held = false
+		wait_pressed = false
+		switch_step = 0
+		_pending_step = 0
+		select_slot = -1
+		open_pack_pressed = false
+		reload_pressed = false
+		_aim_at_pointer()
 		return
 	move = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 	fire = shot_allowed(Input.is_action_pressed(&"shoot"), Input.is_action_just_pressed(&"shoot"))
@@ -90,6 +108,10 @@ func _physics_process(_delta: float) -> void:
 			# A digit tapped and released before this tick still reads just-pressed now.
 			select_slot = -1
 
+	_aim_at_pointer()
+
+
+func _aim_at_pointer() -> void:
 	var stick := Input.get_vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down")
 	if stick.length() > 0.3:
 		_stick_aim_active = true

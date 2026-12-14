@@ -25,8 +25,7 @@ extends CardModule
 ## the level is BLOCKED: the bar holds full and dims with a small lock, gems add nothing, and the
 ## held level is given as soon as something can level (a new gun, a higher cap). No heal-on-level
 ## any more. A heart level shows a heart with an up arrow over the "LVL UP" beat.
-## M78b STEP MODE (with Slow motion and Anticipation in a run): every level also gives Slow motion
-## Tuning.card_step_turns free turns (the spark runs from this module along the run).
+## M128: STEP MODE (M78b: a level gave Slow motion free turns) is gone (STRATEGY MODE replaced it).
 
 const Gems := preload("res://paths/auto/gems.gd")
 const LevelMeter := preload("res://paths/auto/level_meter.gd")
@@ -155,10 +154,6 @@ static func hearts_of(st: int) -> int:
 func level_now() -> Dictionary:
 	var lo := game.loadout()
 	picks += 1
-	var slow := game.card.module("slow_motion")
-	if slow != null and game.card.has_combo(CardCombos.STEP_MODE):
-		slow.call(&"add_turns", Tuning.card_step_turns)
-		game.combo_fired(CardCombos.STEP_MODE, id)
 	if evolved() and is_instance_valid(game.player):
 		for i in Tuning.card_evo_level_hearts:
 			game.gain_heart()
