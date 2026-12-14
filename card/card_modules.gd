@@ -5,7 +5,7 @@ extends RefCounted
 ## interning order).
 
 ## M73: 13 modules; M74: 15 (Infinite ammo, Lucky 7); M75: 21 (Quick-draw, Grapple, Flask,
-## Mutation, Bank, Shop); M76: 22 (Path); M77: 24 (Fusion, Evolve); M108: 26 (Katana, Parry); M109: 28 (Transform, Trainer); M130: 29 (Magnet); M131: 30 (Trace); M132: 31 (Overheat). `dash`: the module takes the dash's place.
+## Mutation, Bank, Shop); M76: 22 (Path); M77: 24 (Fusion, Evolve); M108: 26 (Katana, Parry); M109: 28 (Transform, Trainer); M130: 29 (Magnet); M131: 30 (Trace); M132: 31 (Overheat); M133: 32 (Undo). `dash`: the module takes the dash's place.
 const DEFS := {
 	"anticipation": {"tag": "TIME", "title": "Anticipation", "script": "res://card/modules/mod_anticipation.gd"},
 	"auto_fire": {"tag": "CONTROL", "title": "Auto-fire", "script": "res://card/modules/mod_auto_fire.gd"},
@@ -38,6 +38,7 @@ const DEFS := {
 	"trace": {"tag": "MOVE", "title": "Trace", "script": "res://card/modules/mod_trace.gd"},   # M131
 	"trainer": {"tag": "CONTROL", "title": "Trainer", "script": "res://card/modules/mod_trainer.gd"},
 	"transform": {"tag": "CHAOS", "title": "Transform", "script": "res://card/modules/mod_transform.gd"},
+	"undo": {"tag": "TIME", "title": "Undo", "script": "res://card/modules/mod_undo.gd"},   # M133
 }
 
 

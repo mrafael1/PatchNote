@@ -141,7 +141,7 @@ func test_the_five_combos_work_card_wide_and_every_module_has_teeth() -> void:
 			var id := f.trim_prefix("mod_").trim_suffix(".gd")
 			assert_eq(CardCombos.edge_colours(id).size(), 2, "%s wears teeth" % id)
 			assert_true(CardCombos.EDGES.has(id), "%s has its two colours" % id)
-	assert_eq(CardCombos.EDGES.size(), 31, "every module has teeth")
+	assert_eq(CardCombos.EDGES.size(), 32, "every module has teeth")
 
 
 func test_the_hover_tag_names_the_new_combos() -> void:

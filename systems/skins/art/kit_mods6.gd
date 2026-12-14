@@ -4,8 +4,11 @@ extends RefCounted
 ## thermometer in the red, heat rising off it), its widget (a layout per state: KitStates.BY_LEVEL),
 ## its install sweep and the bits OverheatFx draws in the room (the heat bar under the player, a
 ## burning shot's flame; M132.2: the smoke off the cooling player and its red tint). Presentation only: plain values in, pixels out. No RNG, no rules.
+## M133: the Undo module too (its icon: a rewind arrow round a double back arrow; its widget: the
+## rewind dial and its seconds, the key, from 1.0 the magazine lamp, OVERCLOCKED the heart lamp,
+## evolved the echo; its install sweep). UndoFx draws the rewind in the room with the player's sprite.
 
-const IDS: Array[String] = ["overheat"]
+const IDS: Array[String] = ["overheat", "undo"]
 ## A heat step's colour ramp and step (0..1 heat in): cold grey, then gold, orange, red.
 const HEAT_RAMPS: Array[String] = ["grey", "gold", "orange", "red"]
 
@@ -49,7 +52,9 @@ static func wave(g: KitBuf, x: int, y: int, h: int, ph: int, c: Color) -> void:
 
 
 ## The module's 16 x 16 icon: a thermometer, full and red, heat rising beside it.
-static func icon(_id: String, _r: Array) -> KitBuf:
+static func icon(id: String, _r: Array) -> KitBuf:
+	if id == "undo":
+		return undo_icon()
 	var b := KitBuf.new(16, 16)
 	thermo(b, 2, 1, 14, 0.8)
 	var o := KitArt.ramp("orange")
@@ -58,13 +63,21 @@ static func icon(_id: String, _r: Array) -> KitBuf:
 	return b
 
 
-static func widget(g: KitBuf, _id: String, s: Dictionary, t: float) -> void:
+static func widget(g: KitBuf, id: String, s: Dictionary, t: float) -> void:
+	if id == "undo":
+		_undo(g, s, t)
+		return
 	_overheat(g, s, t)
 
 
-## A widget's state `u` (0..1) through its install sweep: the bar fills, then empties.
-static func sweep(_id: String, s: Dictionary, u: float) -> Dictionary:
+## A widget's state `u` (0..1) through its install sweep: the bar fills, then empties. M133 Undo: the
+## dial winds up, then the rewind flashes.
+static func sweep(id: String, s: Dictionary, u: float) -> Dictionary:
 	var out := s.duplicate()
+	if id == "undo":
+		out["ready"] = clampf(u / 0.8, 0.0, 1.0)
+		out["flash"] = u >= 0.85
+		return out
 	# The bar fills, then the cooling delay drains it.
 	out["lock"] = clampf((1.0 - u) / 0.4, 0.0, 1.0) if u >= 0.6 else 0.0
 	out["heat"] = u / 0.6 if u < 0.6 else float(out["lock"])
@@ -203,3 +216,113 @@ static func flame(f: int) -> KitBuf:
 		["....rr.......", "..rroooyy....", "rroooyyyyWW..", ".rrooyyyWWWW.", "rroooyyyyWW..", "..rroooyy....", "....rr......."],
 		[".r...r.......", "rr.rooooyy...", ".rroooyyyWW..", "rrrooyyyWWWW.", ".rroooyyyWW..", "rr.rooooyy...", ".r...r......."]][clampi(f, 0, 1)]
 	return KitBuf.new(13, 7).grid(rows, {"r": KitArt.c("red", 3), "o": KitArt.c("orange", 4), "y": KitArt.c("gold", 4), "W": Color.WHITE}, 0, 0).outlined(KitArt.ink())
+
+
+# --- M133: Undo ------------------------------------------------------------------------------
+
+## The module's 16 x 16 icon: a violet arrow turning back round a cyan double back arrow, inked.
+static func undo_icon() -> KitBuf:
+	var a := KitBuf.new(12, 12)
+	var cl := Color(1, 1, 1, 0)
+	var v := KitArt.ramp("violet")
+	a.disc_i(6, 6, 5, v[3])
+	a.disc_i(6, 6, 3, cl)
+	a.rect(0, 0, 6, 5, cl)   # the gap, top left: where the arrow turns back
+	a.rect(6, 1, 3, 1, v[4]).rect(10, 4, 1, 3, v[4])   # its light, top right
+	a.grid(["..X", ".XX", "XXX", ".XX", "..X"], {"X": v[3]}, 3, 0)
+	a.grid(KitStates.ARROWS, {"X": KitArt.c("cyan", 4)}, 3, 4)
+	# Inked (14 x 14), in the 16 x 16 icon at (1, 1): cols 2..14, rows 1..14 (the chip window's centre).
+	return KitBuf.new(16, 16).blit(a.outlined(KitArt.ink()), 1, 1)
+
+
+## The rewind dial: Tuning.card_undo_cooldown as 12 ticks round (cx, cy), lit `ready` (0..1) of the
+## way round from the top; all lit and bright when ready.
+static func dial(g: KitBuf, cx: int, cy: int, r: int, ready: float, c_on: Color, c_off: Color) -> void:
+	var n := 12
+	var lit := n if ready >= 1.0 else int(ready * n)
+	for i in n:
+		var a := -PI / 2.0 + TAU * float(i) / float(n)
+		var p := Vector2(cx, cy) + Vector2(cos(a), sin(a)) * float(r)
+		var q := Vector2(cx, cy) + Vector2(cos(a), sin(a)) * float(r - 2)
+		g.line(roundf(q.x), roundf(q.y), roundf(p.x), roundf(p.y), c_on if i < lit else c_off)
+
+
+## A tiny standing figure (5 x 7): the player's ghost / the echo.
+static func figure(g: KitBuf, x: int, y: int, c: Color) -> void:
+	g.grid([".XXX.", ".XXX.", "..X..", "XXXXX", "..X..", ".X.X.", ".X.X."], {"X": c}, x, y)
+
+
+## Undo. s: level, ready (0..1: the cooldown run; 1 ready), secs (seconds back), heart (OVERCLOCKED:
+## the room's hearts not yet given back), echo (evolved: an echo walks now), evo (evolved), flash (a
+## rewind just went), no (a press refused).
+## Every state: the dial in its window (the cooldown as 12 ticks round a double back arrow, the
+## arrow lit when ready) and its seconds back under it ("-2"), the module key on the right. 1.0 adds the
+## MAGAZINE lamp (three rounds: the rewind gives them back); OVERCLOCKED the HEART lamp (dark once
+## the room's hearts came back). Evolved: the echo, a lime figure beside the dial (bright while one
+## walks).
+static func _undo(g: KitBuf, s: Dictionary, t: float) -> void:
+	var v := KitArt.ramp("violet")
+	var cy := KitArt.ramp("cyan")
+	var k := KitArt.ink()
+	var lv := clampi(int(s.get("level", 1)), 0, 2)
+	var ready := clampf(float(s.get("ready", 1.0)), 0.0, 1.0)
+	var flash := bool(s.get("flash", false))
+	var no := bool(s.get("no", false))
+	var still := bool(s.get("still", false))
+	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, v[0], v[2], KitArt.plate_lo(v), v[1])
+	KitCard._lcd(g, 3, 3, 43, 38, true)
+	# The dial and the arrow in it.
+	var on: Color = cy[4] if ready >= 1.0 else cy[3]
+	dial(g, 24, 19, 13, ready, Color.WHITE if flash and not still else on, KitArt.c("ink", 2))
+	var ac: Color = KitArt.c("red", 3) if no else (cy[4] if ready >= 1.0 else KitArt.c("grey", 2))
+	if flash and not still:
+		ac = Color.WHITE
+	KitCard._grid_s(g, KitStates.ARROWS, {"X": ac}, 18, 14, 2)
+	# The seconds back, under the dial.
+	var sc: Color = cy[4] if ready >= 1.0 else KitArt.c("grey", 3)
+	g.rect(19, 36, 3, 1, sc)   # "-": seconds back ("2s" read as "25" at this size)
+	KitCard.digits3(g, str(clampi(int(s.get("secs", 2)), 0, 9)), 23, 34, sc)
+	# Evolved: the echo beside the dial.
+	if bool(s.get("evo", false)):
+		var lm := KitArt.ramp("lime")
+		var walking := bool(s.get("echo", false))
+		var dx := 0 if still or not walking else int(t * 6.0) % 2
+		figure(g, 6 + dx, 31, lm[4] if walking else lm[2])
+		if walking:
+			figure(g, 38, 31, KitArt.alpha(lm[2], 0.6))
+	# The key, top right.
+	KitCard.key(g, 50, 4, KitCard.mod_key("undo", "SPACE"), ready >= 1.0)
+	# 1.0: the magazine lamp (three rounds, lit when a rewind would give them back).
+	g.rect(48, 18, 13, 10, k).rect(49, 19, 11, 8, KitArt.c("ink", 1))
+	if lv >= 1:
+		var gd := KitArt.ramp("gold")
+		var hot := ready >= 1.0
+		for i in 3:
+			var x := 50 + i * 4
+			g.rect(x, 20, 2, 1, KitArt.c("orange", 3) if hot else KitArt.c("orange", 1))
+			g.rect(x, 21, 2, 4, gd[4] if hot else gd[1]).rect(x + 1, 21, 1, 4, gd[3] if hot else gd[1])
+			g.rect(x, 25, 2, 1, gd[1])
+		if flash and not still:
+			g.rect(49, 19, 11, 1, Color.WHITE)
+	else:
+		KitCard.screw(g, 50, 21)
+		KitCard.screw(g, 55, 21)
+	# OVERCLOCKED: the heart lamp (dark once this room's hearts came back).
+	g.rect(48, 30, 13, 11, k).rect(49, 31, 11, 9, KitArt.c("ink", 1))
+	if lv >= 2:
+		if bool(s.get("heart", true)):
+			KitCard.heart_icon(g, 51, 32)
+		else:
+			KitCard._grid_s(g, [".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."], {"X": KitArt.c("grey", 1)}, 51, 32, 1)
+	else:
+		KitCard.screw(g, 50, 33)
+		KitCard.screw(g, 55, 33)
+
+
+## The small sign on the install plate (12 px tall): a double back arrow and the dotted path it
+## runs back along.
+static func undo_sign(g: KitBuf, x: int, y: int) -> void:
+	KitCard._grid_s(g, KitStates.ARROWS, {"X": KitArt.c("cyan", 4)}, x, y + 1, 2)
+	for i in 3:
+		g.rect(x + 14 + i * 3, y + 5, 2, 2, KitArt.c("cyan", 2 + (i % 2)))
+	figure(g, x + 24, y + 2, KitArt.c("violet", 4))

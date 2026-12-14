@@ -1403,3 +1403,9 @@ var card_heat_vent_knockback := 300.0    # ...pushing them off
 var card_redhot_vent := 0.30             # RED HOT (Overheat + Parry): each parry vents this much heat...
 var card_redhot_at := 0.5                # ...a parry over this much heat returns the shot burning...
 var card_redhot_mult := 1.5              # ...for this much more damage
+# M133: the UNDO module (TIME): its key rewinds the player (not the world).
+var card_undo_back := 2.0                # PROTOTYPE: seconds back (the oldest point when the room is younger)...
+var card_undo_back_one := 3.0            # ...from 1.0 (and the magazine of the gun in hand comes back too)
+var card_undo_cooldown := 8.0            # ...seconds before the key works again (every state; Overheat clears it)
+var card_undo_iframes := 0.25            # ...seconds nothing hurts after a rewind
+var card_undo_echo_mult := 1.0           # evolved: the echo's replayed shots hit this hard (x the shot's own damage)

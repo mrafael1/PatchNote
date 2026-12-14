@@ -1,4 +1,4 @@
-# Modules: what each state gives (build M132.5)
+# Modules: what each state gives (build M133)
 
 Read from the code (each `card/modules/mod_*.gd` header and `core/tuning.gd`), 2026-12-07.
 M90 reworked Quick-draw, Bank, Lucky Charm (was Lucky 7) and Evolve's widget.
@@ -9,6 +9,7 @@ M131 added Trace (Move, rides the dash, never takes its place): teeth orange / m
 M132 added Overheat (Risk): teeth orange / violet. 31 modules.
 M132.2 reworked Overheat (a full bar's 2 s cooling delay) and Trace (live wire, easier loops, the blink line by default).
 M132.5: Trace is drawn by holding the dash key from Prototype (Overclocked: whenever you move, no key; with Slow motion the held key slows and draws), SHORT CIRCUIT parked, BLADE DANCE's chain teleports.
+M133 added Undo (Time, a module key): teeth cyan / orange. 32 modules.
 A module works on the whole card. **Proto** = PROTOTYPE (as found), **1.0** = one upgrade,
 **OC** = OVERCLOCKED (two upgrades). **Evolved** = the module sits right below an overclocked
 Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the end.
@@ -39,6 +40,7 @@ Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the en
 | **Anticipation** (shows enemy attacks before they land) | attack tells only | also door signs (what waits behind a door) | also a short auto-slow (35% for 0.5 s) when an attack is about to hit you, every 6 s at most | enemy shots fly at 60% speed, wind-ups run at 60% |
 | **Flask** (C drinks a charge: 1 heart; a charge refills every 25 kills) | 1 charge | 2 charges | 2 charges, and a drink blocks every hit for 3 s | +1 charge, and every drink heals 2 hearts |
 | **Parry** (M108. SPACE takes a short stance, an arc around you; an enemy shot that reaches the arc goes back toward the cursor at x2 damage; a touch is parried too: the attacker slides back 1.25 tiles and is stunned 0.5 s; a boss's shots yes, its body, a slam or a blast no; a parry has no cooldown, a miss cools 1.5 s; the dash stays) | a 0.2 s stance | 0.3 s, and a parry gives the dash back at once | a parry starts OVERDRIVE: 3.5 s of +30% move speed, fire rate and swing speed with a trail; a parry during it refills it | one parry sends back every enemy shot within 2 tiles |
+| **Undo** (M133. its module key rewinds YOU, not the world: you are back where you stood that long ago (the oldest point if the room is younger), a dash stops, 0.25 s of i-frames, a ghost runs back along the path; never through a wall; a new room forgets the path; an 8 s cooldown at every state; nothing in a STRATEGY MODE turn fight; Overheat clears the cooldown and a rewind heats 25%) | 2 s back, position only (the magazine stays as it is) | 3 s back, and the gun in hand gets its magazine (and its reload) back | as 1.0, and the hearts lost in those 3 s come back, once a room (a heart lamp goes dark) | the rewind leaves a lime echo that walks the undone path again and fires the shots you fired on it |
 
 ## Loot
 

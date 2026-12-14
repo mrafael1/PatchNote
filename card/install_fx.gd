@@ -329,6 +329,10 @@ static func _sign(g: KitBuf, id: String, x: int, y: int, r: Array) -> void:
 			KitMods6.thermo(g, x + 1, y, 12, 0.85)
 			KitMods6.wave(g, x + 9, y + 1, 8, 0, KitArt.c("orange", 4))
 			KitMods6.wave(g, x + 13, y + 3, 6, 3, KitArt.c("orange", 2))
+		# M133.
+		"undo":
+			# A double back arrow, the dotted path it runs back along, the player at its end.
+			KitMods6.undo_sign(g, x, y)
 		# M131.
 		"trace":
 			# A loop of copper closing round a bug, a spark on it.

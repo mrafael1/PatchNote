@@ -6,7 +6,8 @@ extends CardModule
 ## gauges that are not cooldowns stay (Slow motion's meter, Transform's kill gauge, Flask's charges,
 ## Trainer's team room). Instead each USE adds Tuning.card_heat_use of heat (a dash, STRATEGY MODE's
 ## DASH too: EventBus.player_dashed; a blink; a hook throw by the key, never FISHING BOT's; a parry
-## stance; a Slow motion start; a beast leap; a form started; an E capture).
+## stance; a Slow motion start; a beast leap; a form started; an E capture; M133: an Undo rewind,
+## whose cooldown is cleared and held like the others).
 ## Heat cools Tuning.card_heat_cool a second (game time: on enemy turns only in a turn fight). Nothing
 ## heats in the armory (a test range); it still cools there.
 ## M132.2 (owner 2026-12-14, after playing it): a full bar (1.0) starts a COOLING delay of
@@ -175,6 +176,9 @@ func _hold() -> void:
 	var beast := game.card.module("transform")
 	if beast != null:
 		beast.set(&"_leap_cool", maxf(float(beast.get(&"_leap_cool")), lock_left))
+	var undo := game.card.module("undo")   # M133
+	if undo != null:
+		undo.set(&"cooldown", maxf(float(undo.get(&"cooldown")), lock_left))
 
 
 ## The dash and the module keys are ready again (cooldowns only: never a meter or a gauge).
@@ -196,6 +200,9 @@ func _cooldowns() -> void:
 	var beast := game.card.module("transform")
 	if beast != null:
 		beast.set(&"_leap_cool", 0.0)
+	var undo := game.card.module("undo")   # M133
+	if undo != null:
+		undo.set(&"cooldown", 0.0)
 
 
 ## The uses since the last look (`add` false: only remembers where each counter stands).
@@ -220,6 +227,9 @@ func _count_uses(add: bool) -> int:
 	var team := game.card.module("trainer")
 	if team != null:
 		now["capture"] = int(team.get(&"captures"))
+	var undo := game.card.module("undo")   # M133
+	if undo != null:
+		now["undo"] = int(undo.get(&"used"))
 	var n := 0
 	for k: String in now:
 		var v := int(now[k])

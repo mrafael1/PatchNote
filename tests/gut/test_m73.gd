@@ -138,7 +138,7 @@ func test_thirteen_modules_each_with_a_tag_an_icon_a_chip_and_a_live_widget() ->
 	var ids := CardModules.ids()
 	assert_eq(ids, ["anticipation", "auto_fire", "bank", "booster", "champion", "crates", "evolve", "flask", "fusion", "gold", "grapple", "infinite_ammo", "katana", "level_up",
 		"locked_room", "lucky_7", "magnet", "mutation", "overheat", "parry", "path", "quick_draw", "shop", "slow_motion",
-		"swarm", "teleport", "time_reload", "timer", "trace", "trainer", "transform"] as Array[String], "M132: thirty-one")
+		"swarm", "teleport", "time_reload", "timer", "trace", "trainer", "transform", "undo"] as Array[String], "M133: thirty-two")
 	assert_eq(CardModules.tag_of("teleport"), "MOVE")
 	assert_eq(CardModules.tag_of("auto_fire"), "CONTROL")
 	assert_eq(CardModules.tag_of("crates"), "LOOT")
@@ -737,7 +737,7 @@ func test_the_offers_the_dev_key_and_the_boot_flag_can_deal_all_thirteen() -> vo
 	for i in 400:
 		var o := offers.make(card, 0, 1.0, rng)
 		seen[String(o["id"])] = true
-	assert_eq(seen.size(), 31, "the AI can offer every module (M132: thirty-one)")
+	assert_eq(seen.size(), 32, "the AI can offer every module (M133: thirty-two)")
 	var dev := {}
 	for i in 22:
 		dev[String(offers.debug_next(card)["id"])] = true
