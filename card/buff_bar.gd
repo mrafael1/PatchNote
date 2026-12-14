@@ -19,7 +19,7 @@ var chips: Array = []
 var extras := {}             ## the armory's LINK BOOST per snap tag (GameCard.link_extra): the readouts count it
 var mouse := Vector2.INF
 ## M128.2: a chip's extra tip line and whether it is switched off: name -> [text, Color, off: bool]
-## (STRATEGY MODE / DECK: "T: REAL TIME", or "OFF, T: TURNS" greyed). CardGame sets it every frame.
+## (STRATEGY MODE / SQUAD: "T: REAL TIME", or "OFF, T: TURNS" greyed). CardGame sets it every frame.
 var notes := {}
 var _flash_at := -100000
 var _last := -1

@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M132.2"
+const BUILD := "M132.3"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -1662,7 +1662,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		open_links()
 		get_viewport().set_input_as_handled()
 		return
-	# M128: STRATEGY MODE: your turn's clicks, keys 1 2 3, Space and the wheel.
+	# M128: STRATEGY MODE: your turn's clicks, keys 1 2 3, Space and the wheel (M132.3 SQUAD: Tab).
 	if strategy != null and strategy.your_turn() and ended == &"":
 		var sui := Vector2.INF
 		var sw := Vector2.INF
@@ -5614,8 +5614,6 @@ func _on_shot(projectile: Node) -> void:
 	if fired_by != null and StringName(fired_by) != &"":
 		gun = loadout().held(StringName(fired_by))
 		CardBullets.apply(gun, p)
-		if strategy != null:
-			strategy.shape_shot(p)   # M128.1: a mod card played on this shot
 		CardGuns.on_shot(self, gun, p)   # M77: the epics' and the fused guns' shots
 	# M74f: Time-reload overclocked makes a hot round a big one; the revolver's rank-6 dead-eye.
 	if p.get(&"hot") == true:
@@ -5953,14 +5951,14 @@ func turn_fight() -> bool:
 	return strategy != null and strategy.fighting()
 
 
-## M128.2: STRATEGY MODE's (and DECK's) chip tip on the buff bar: the toggle's key and state.
+## M128.2: STRATEGY MODE's (and M132.3 SQUAD's) chip tip on the buff bar: the toggle's key and state.
 func strategy_notes() -> Dictionary:
 	var cap := CardStrategy.toggle_cap()
 	var line: Array = ["%s: REAL TIME" % cap, KitArt.c("gold", 3), false] if strategy.enabled \
 			else ["OFF  %s: TURNS" % cap, KitArt.c("grey", 3), true]
 	var out := {CardCombos.STRATEGY_MODE: line}
-	if strategy.deck_on():
-		out[CardCombos.STRATEGY_DECK] = line
+	if strategy.squad_on():
+		out[CardCombos.STRATEGY_SQUAD] = line
 	return out
 
 

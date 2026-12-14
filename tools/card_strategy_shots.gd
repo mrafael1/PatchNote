@@ -6,15 +6,18 @@ extends SceneTree
 ## A run (seed 7, stage 1): the showcase at 2.4 s; a fight (two beetles, two spies, two enemy shots
 ## in the air): your turn with the MOVE ring, the forecast and the ghost's "!", the DASH ring, a
 ## shot landing, the enemy turn; then the stage's boss room on your turn. M128.1: with Booster too,
-## the STRATEGY DECK showcase and the hand of four with one card selected.
+## the STRATEGY DECK showcase and the hand (both gone in M132.3).
 ## M128.2: the turn panel (key caps), an empty magazine with RELOAD lit, T's OFF state (the plate, the
-## greyed chip and its tip), the panel on top when the player stands low, the hand mid-deal (the
-## booster opening), the dealt hand, the hand on an empty gun. Default out: .check/m128_2.
+## greyed chip and its tip), the panel on top when the player stands low.
+## M132.3: with Trainer too, the STRATEGY SQUAD showcase; a squad turn (two monsters: your panel with
+## TAB TEAM, a monster selected with its MOVE ring, its ATTACK reach and targets, its bite landed,
+## the second monster selected); the CODEX board with SQUAD (no DECK) and its read. Default out:
+## .check/m132_3.
 ## --small boots the smallest art frame (534 x 300). Never opens the save (the run scene does not).
 ## A hard timer quits the tool whatever happens.
 
 const HARD_QUIT := 180.0
-var _dir := "res://.check/m128_2"
+var _dir := "res://.check/m132_3"
 var _small := false
 var _game: Node   # a CardGame (untyped: a tool script compiles before the autoloads exist)
 
@@ -55,7 +58,8 @@ func _boot() -> void:
 	current_scene = _game
 	await _wait(40)
 	root.get_node(^"RunState").set(&"invincible", true)
-	_game.legend_show.manual = true
+	if _game.get(&"legend_show") != null:
+		_game.legend_show.manual = true
 
 
 func _fresh() -> void:
@@ -210,38 +214,93 @@ func _run() -> void:
 	s.set(&"pointer", _game.player.global_position + Vector2(160, -60))
 	await _wait(3)
 	await _shot("09_boss_turn")
-	# M128.1 / M128.2: the hand (Booster as the 4th chip), dealt out of a pack.
+	# M132.3: STRATEGY SQUAD (Trainer as the 4th chip): two monsters, a squad turn.
 	await _fresh()
-	await _form("STRATEGY DECK", ["slow_motion", "path", "anticipation", "booster"], [0, 1, 2, 3], "")
-	var lo: Node = _game.call(&"loadout")
-	var gun: Object = lo.call(&"current")
-	var bullets := load("res://card/card_bullets.gd")
-	bullets.call(&"give", gun, "pierce", false, 1)
+	await _form("STRATEGY SQUAD", ["slow_motion", "trainer", "anticipation", "path"], [0, 1, 2, 3], "13_squad_showcase_240")
+	var tr: Object = _game.card.call(&"module", "trainer")
+	tr.set(&"state", 1)   # a second cage
+	await _kill_all()
+	me = _game.player.global_position
+	var foes := load("res://card/card_foes.gd")
+	for f: Array in [["beetle", Vector2(-110, 70)], ["spy", Vector2(120, 80)]]:
+		var e: Node = foes.call(&"spawn", String(f[0]), me + Vector2(f[1]))
+		await _phys(2)
+		tr.call(&"capture", e, true)
+		await _phys(2)
+	await _wait(30)
 	await _fight()
 	s = _game.strategy
-	for frac: float in [0.25, 0.4, 0.62]:
-		s.set(&"deal_shift", int(s.get(&"dealt_at")) + roundi(frac * 600.0) - Time.get_ticks_msec())
-		await _wait(1)
-		await _shot("10_deal_%d" % roundi(frac * 100.0))
-	s.set(&"deal_shift", 0)
-	s.call(&"finish_deal")
-	s.set(&"hand", [{"c": "MOVE", "used": false}, {"c": "PIERCE", "used": false},
-		{"c": "SHOT", "used": false}, {"c": "DASH", "used": false}])
-	s.call(&"select_card", 1)
-	s.set(&"pointer", _foes()[1].global_position)
-	var cards: Array = (s.call(&"buttons") as Array).filter(func(b: Dictionary) -> bool: return b.has("card"))
-	_game.set(&"_mouse_ui", (cards[2]["rect"] as Rect2).get_center() + Vector2(4, 0))
+	s.set(&"mode", "SHOT")
+	s.set(&"pointer", _foes()[0].global_position)
 	await _wait(3)
-	await _shot("11_hand")
-	# A card played leaves the hand; the gun empty: the shot cards dark, RELOAD lit.
-	s.call(&"shoot_at", _foes()[1].global_position)
-	(lo.call(&"current") as Object).set(&"mag_left", 0)
-	_game.set(&"_mouse_ui", Vector2.INF)
-	await _phys(1)
+	await _shot("14_squad_your_panel")
+	s.call(&"select_unit", 0)
+	var body: Node2D = s.call(&"unit_body", 0)
+	s.set(&"pointer", body.global_position + Vector2(-160, -110))
 	await _wait(3)
-	await _shot("12_hand_empty")
+	await _shot("15_squad_move")
+	s.call(&"unit_move", 0, body.global_position + Vector2(-160, -110))
+	var prey: Node2D = _foes()[0]
+	prey.global_position = body.global_position + Vector2(56, -6)
+	s.set(&"pointer", prey.global_position)
+	await _wait(3)
+	await _shot("16_squad_attack")
+	s.call(&"unit_attack", 0, prey.global_position)
+	await _wait(2)
+	await _shot("17_squad_hit")
+	s.set(&"pointer", (s.call(&"unit_body", 1) as Node2D).global_position + Vector2(0, -150))
+	await _wait(2)
+	await _shot("18_squad_second")
 	_game.strategy.leave()
 	_game.queue_free()
 	await _wait(4)
 	root.get_node(^"RunState").call(&"clear_pauses")
+	await _board()
 	quit(0)
+
+
+## M132.3: the CODEX (hub, PATCH NOTES) with every combo found, STRATEGY SQUAD new; its read.
+func _board() -> void:
+	var prof: GDScript = load("res://core/card_profile.gd")
+	prof.call(&"clear_discovered")
+	var all: Array[String] = []
+	for row: Array in (load("res://card/card_combos.gd") as GDScript).get(&"TABLE"):
+		if not String(row[0]) in all:
+			all.append(String(row[0]))
+	for n: String in all:
+		prof.call(&"discover", "combos", n)
+	var seen: Array[String] = []
+	for n: String in all:
+		if n != "STRATEGY SQUAD":
+			seen.append(n)
+	seen.sort()
+	prof.set(&"combos_seen", seen)
+	var script: GDScript = load("res://card/card_game.gd")
+	script.force_title = true
+	await _boot()
+	_game.title.zoomed = true
+	_game.call(&"_on_title", "play")
+	await _wait(40)
+	var hub: Node = _game.hub
+	var icons: Array = (load("res://card/card_hub.gd") as GDScript).get_script_constant_map()["ICONS"]
+	for i in icons.size():
+		if String(icons[i].id) == "patch_notes":
+			hub.call(&"set_sel", i)
+	await _wait(50)
+	hub.call(&"confirm")
+	for i in 600:
+		if _game.get(&"patch_board") != null:
+			break
+		await _wait(1)
+	await _wait(40)
+	await _shot("20_codex_board_1")
+	var board: Node = _game.patch_board
+	board.set(&"calm", true)
+	for i in (board.get(&"entries") as Array).size():
+		if String(board.get(&"entries")[i]["name"]) == "STRATEGY SQUAD":
+			board.set(&"sel", i)
+	await _wait(2)
+	await _shot("21_codex_squad_read")
+	_game.queue_free()
+	await _wait(4)
+	root.get_node(^"RunState").call(&"clear_pauses")

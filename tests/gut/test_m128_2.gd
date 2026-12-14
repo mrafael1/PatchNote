@@ -4,7 +4,7 @@ extends GutTest
 ## first a turn is free) and nothing reloads by itself in a turn fight; SHOT waits on an empty
 ## magazine; Infinite ammo needs no reload; elites, champions and bosses take
 ## Tuning.card_strategy_big_dmg damage in turn fights only; T turns STRATEGY MODE off and on; the
-## hand is dealt out of a booster pack (any press finishes the deal). These fail on the M128.1 tree
+## hand was dealt out of a booster pack (M132.3: the hand is gone). These fail on the M128.1 tree
 ## (2e03eef): no CardStrategy.reload / toggle / panel_rect / deal_frac, no Health.taken_mult, and an
 ## empty gun there reloads by itself on the enemy's turn.
 
@@ -78,16 +78,13 @@ func _kill_all() -> void:
 	await wait_physics_frames(1)
 
 
-## STRATEGY MODE (bays 0 2 3), STRATEGY DECK too with `deck` (Booster in bay 1); showcases seen.
-func _combo(deck := false) -> void:
+## STRATEGY MODE (bays 0 2 3); its showcase seen. (M132.3: STRATEGY DECK's hand and its tests are gone.)
+func _combo() -> void:
 	game.legends_shown[CardCombos.STRATEGY_MODE] = true
-	game.legends_shown[CardCombos.STRATEGY_DECK] = true
 	var ids := ["slow_motion", "anticipation", "path"]
 	var bays := [0, 2, 3]
 	for i in 3:
 		assert_true(game.card.slot_in(ids[i], int(bays[i])))
-	if deck:
-		assert_true(game.card.slot_in("booster", 1))
 
 
 ## A clean room, then a fight in it (a tough beetle, or `id`), until your turn.
@@ -168,27 +165,6 @@ func test_nothing_reloads_by_itself_in_a_turn_fight_and_real_time_reloads_again(
 	# Real time again (the fight over): an empty gun reloads as it would have.
 	s.leave()
 	assert_true(w.reloading(), "out of the turn fight the empty gun reloads")
-
-
-func test_the_hand_reload_is_one_of_the_three_plays_and_needs_no_card() -> void:
-	await _boot()
-	_combo(true)
-	await _fight()
-	var s := game.strategy
-	assert_true(s.deck_on())
-	s.finish_deal()
-	var w := game.loadout().current()
-	w.mag_left = 0
-	for i in s.hand.size():
-		var c := String(s.hand[i]["c"])
-		if c != CardStrategy.MOVE and c != CardStrategy.DASH:
-			assert_false(s.card_open(i), "a shot card waits on an empty magazine")
-	assert_eq(s.reload_cost(), "1 PLAY")
-	assert_true(s.reload())
-	assert_eq(w.mag_left, w.magazine())
-	assert_eq(s.played, 1, "RELOAD is one of the 3 plays")
-	assert_eq(s.hand.filter(func(h: Dictionary) -> bool: return bool(h["used"])).size(), 0, "no card was spent")
-	assert_eq(s.shots, Tuning.card_strategy_shots, "the hand spends no shot pips")
 
 
 func test_time_reload_makes_one_reload_a_turn_free() -> void:
@@ -316,7 +292,7 @@ func test_the_toggle_resets_when_the_combo_forms_again() -> void:
 	assert_true(s.enabled, "T does nothing without the combo")
 
 
-# --- 4. the panel and the hand ------------------------------------------------------------------------------
+# --- 4. the panel ------------------------------------------------------------------------------
 
 func test_every_button_and_card_shows_its_key_and_the_panel_stays_in_the_room() -> void:
 	await _boot()
@@ -340,63 +316,3 @@ func test_every_button_and_card_shows_its_key_and_the_panel_stays_in_the_room() 
 	click.position = game._ui.position + (r["rect"] as Rect2).get_center() * game.k
 	game._unhandled_input(click)
 	assert_eq(s.reloads, 1, "the RELOAD button")
-
-
-## M128.3 (.check/m128_2/11_hand.png: the lifted card hid the next one's "3" and "4" and cut
-## "HITS NOW"): no card of the hand covers another, the selected one's brackets included, and the
-## panel still fits in the room. Fails at the M128.2 fan (CARD_STEP 48: 10 px of overlap).
-func test_m128_3_no_card_of_the_hand_covers_another() -> void:
-	await _boot()
-	_combo(true)
-	await _fight()
-	var s := game.strategy
-	var cards: Array = s.buttons().filter(func(b: Dictionary) -> bool: return b.has("card"))
-	assert_eq(cards.size(), 4, "a full hand")
-	for j in range(1, cards.size()):
-		var a := cards[j - 1]["rect"] as Rect2
-		var b := cards[j]["rect"] as Rect2
-		assert_false(a.grow(2.0).intersects(b) or a.intersects(b.grow(2.0)), "card %d and card %d side by side (a selected one's brackets included)" % [j, j + 1])
-	var room := Rect2(Vector2(game.room_at), Vector2(StageRoom.art_size()))
-	var pr := s.panel_rect()
-	assert_true(room.encloses(pr), "the wider panel stays in the room")
-	for b: Dictionary in s.buttons():
-		assert_true(pr.encloses(b["rect"]), "%s on the panel" % b["id"])
-	# Every card's cap, label and readout fit on the narrower card (StrategyView._card's layout).
-	var reads := {CardStrategy.MOVE: "5 TILES", CardStrategy.DASH: "8 TILES", CardStrategy.SHOT: "HITS NOW"}
-	reads.merge(CardStrategy.CARD_MOD)
-	for label: String in CardStrategy.CARD_RAMP:
-		assert_lte(2.0 + CardStrategy.cap_w("4") + 3.0 + KitArt.text_width(label), CardStrategy.CARD_W - 2.0, "%s fits" % label)
-		assert_lte(4.0 + KitArt.text_width(String(reads[label])), CardStrategy.CARD_W - 2.0, "%s's readout fits" % label)
-
-
-func test_the_hand_is_dealt_out_of_a_pack_and_any_press_finishes_it() -> void:
-	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = false
-	await _boot()
-	_combo(true)
-	await _fight()
-	var s := game.strategy
-	assert_true(s.dealing(), "the pack opens as the turn starts")
-	assert_lt(s.deal_frac(), 1.0)
-	var cards: Array = s.buttons().filter(func(b: Dictionary) -> bool: return b.has("card"))
-	assert_eq(cards.map(func(b: Dictionary) -> String: return String(b["key"])), ["1", "2", "3", "4"], "a key cap on each card")
-	var first := -1
-	for i in s.hand.size():
-		if s.card_open(i):
-			first = i
-			break
-	_key([KEY_1, KEY_2, KEY_3, KEY_4][first])
-	assert_false(s.dealing(), "a press finishes the deal")
-	assert_eq(s.sel, first, "and still plays: the card is picked")
-	# A played card leaves the hand.
-	var c := String(s.hand[first]["c"])
-	if c == CardStrategy.MOVE or c == CardStrategy.DASH:
-		assert_true(s.move_to(game.player.global_position + Vector2(-60, 0), c == CardStrategy.DASH))
-	else:
-		assert_true(s.shoot_at(game.player.global_position + Vector2(200, 0)))
-	var left: Array = s.buttons().filter(func(b: Dictionary) -> bool: return b.has("card"))
-	assert_eq(left.size(), 3, "played: out of the hand")
-	assert_false(left.any(func(b: Dictionary) -> bool: return int(b["id"]) == first))
-	# reduce_flashing: no opening, the cards are just there.
-	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = true
-	assert_false(s.dealing())
-	assert_eq(s.deal_frac(), 1.0)

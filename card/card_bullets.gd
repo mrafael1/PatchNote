@@ -55,7 +55,7 @@ static func apply(w: Weapon, p: Node) -> void:
 		apply_one(String(m["id"]), bool(m["gold"]), p)
 
 
-## M128.1: one mod `id` (silver or gold) shapes shot `p` (apply's body; STRATEGY DECK's mod cards).
+## M128.1: one mod `id` (silver or gold) shapes shot `p` (apply's body).
 static func apply_one(id: String, gold: bool, p: Node) -> void:
 	if p == null:
 		return

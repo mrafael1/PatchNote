@@ -229,7 +229,7 @@ shoots, CURSOR's box-select, PORT FORWARDING carrying the player.
 
 ### Combos
 
-- **STRATEGY MODE** (BUILT M128, PLAN 2.51; the Booster hand BUILT M128.1 as STRATEGY DECK, 2.52; owner's design, 2026-12-13; replaces STEP MODE, where Level-up "felt weird"):
+- **STRATEGY MODE** (BUILT M128, PLAN 2.51; the Booster hand BUILT M128.1 as STRATEGY DECK, 2.52, removed M132.3 for STRATEGY SQUAD, the Trainer's turn-by-turn team, 2.61; owner's design, 2026-12-13; replaces STEP MODE, where Level-up "felt weird"):
   Slow motion + Anticipation + a third module (open; my proposal: Path). Fights become turns, as in
   a tactics game: you input one movement (a move or a dash) and 2 or 3 attacks, your turn ends, the
   enemies play theirs. With Booster as a fourth chip your actions are drawn from a booster each

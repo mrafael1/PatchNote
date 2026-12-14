@@ -32,6 +32,9 @@ extends CardModule
 ## monster charges down the hook's line (a lane each, side by side) over Tuning.card_stampede_s and
 ## tramples what it passes within card_stampede_width: its damage x card_stampede_mult (its kills
 ## level it) and a push off the line (never a boss). A charging monster takes no hit.
+## M132.3 STRATEGY SQUAD (legendary, with STRATEGY MODE's three): in a turn fight the monsters take
+## orders (CardStrategy: 1 MOVE + 1 ACTION each on your turn: turn_move, turn_attack) and never act
+## on their own (tick: they still take hits on the enemy's turn). Without it, as before.
 ## Draws no RNG.
 
 const SOURCE := "card:trainer"
@@ -422,6 +425,7 @@ func tick(delta: float) -> void:
 	if focus != null and (not is_instance_valid(focus) or not EnemyCommon.targetable(focus) or not focus.is_in_group(&"enemy")):
 		focus = null
 	var fast := frenzy()
+	var held := game.strategy != null and game.strategy.squad()
 	for i in team.size():
 		var m := team[i]
 		var n := _node(i)
@@ -441,7 +445,98 @@ func tick(delta: float) -> void:
 			_take_hits(i, n)
 			if bool(m["asleep"]):
 				continue
+		if held:
+			continue   # M132.3 STRATEGY SQUAD: it acts on your orders only (CardStrategy)
 		_act(i, n, delta)
+
+
+# --- M132.3 STRATEGY SQUAD: a monster's turn ----------------------------------------------------------
+
+## Monster `i`'s body in the room (null: none; made when missing, as the tick does).
+func body(i: int) -> TeamMonster:
+	if i < 0 or i >= team.size():
+		return null
+	return _node(i)
+
+
+## What monster `i`'s ACTION does (the panel's readout): its kind's attack.
+func turn_kind(i: int) -> String:
+	match attack_of(String(team[i]["look"])):
+		"shot":
+			return "SHOOTS"
+		"lunge":
+			return "LUNGE X2"
+		"blast":
+			return "BLAST X2"
+	return "BITE"
+
+
+## Monster `i`'s attack reach on its turn (world px): a shooter's range, a lunger's lunge (4 tiles),
+## a blaster's blast, a biter's bite and a body.
+func turn_reach(i: int) -> float:
+	match attack_of(String(team[i]["look"])):
+		"shot":
+			return Tuning.card_trainer_range
+		"lunge":
+			return Tuning.TILE * 4.0
+		"blast":
+			return Tuning.card_trainer_blast_reach
+	return MELEE_REACH + BODY
+
+
+## Monster `i` can attack `foe` from where it stands: awake, in reach, and (a shot, a lunge) a clear line.
+func can_attack(i: int, foe: Node2D) -> bool:
+	if i < 0 or i >= team.size() or bool(team[i]["asleep"]) or not is_instance_valid(foe) or not EnemyCommon.targetable(foe):
+		return false
+	var n := body(i)
+	if n == null or n.global_position.distance_to(foe.global_position) > turn_reach(i):
+		return false
+	var kind := attack_of(String(team[i]["look"]))
+	return not ((kind == "shot" or kind == "lunge") and EnemyCommon.ray_hits_world(n, n.global_position, foe.global_position))
+
+
+## MOVE: monster `i` goes to `to` at once (CardStrategy clamped it to its ring and the floor).
+func turn_move(i: int, to: Vector2) -> void:
+	var n := body(i)
+	if n == null:
+		return
+	if absf(to.x - n.global_position.x) > 4.0:
+		n.flip = to.x < n.global_position.x
+	n.global_position = to
+	team[i]["lunge"] = 0.0
+	n.queue_redraw()
+
+
+## ACTION: monster `i`'s own attack on `foe`, at once (its damage and level rules; a kill levels it
+## through on_kill as ever). A biter steps up to bite, a lunger lunges to the foe (x2), a shooter
+## fires its shot (it lands at once: CardStrategy.land_all), a blaster pops round itself (x2).
+## False when it cannot (can_attack).
+func turn_attack(i: int, foe: Node2D) -> bool:
+	if not can_attack(i, foe):
+		return false
+	var m := team[i]
+	var n := body(i)
+	var to := foe.global_position - n.global_position
+	var dmg := damage_at(int(m["lv"]))
+	if absf(to.x) > 4.0:
+		n.flip = to.x < 0.0
+	match attack_of(String(m["look"])):
+		"shot":
+			_fire(i, n, to.normalized(), dmg)
+		"lunge":
+			n.global_position = _clamp(foe.global_position - to.normalized() * (MELEE_REACH - 12.0))
+			_hit(i, n, foe, dmg * 2.0)
+			n.strike = 0.4
+		"blast":
+			n.strike = 0.25
+			Explosion.blast(n.global_position, Tuning.card_trainer_blast_reach, dmg * 2.0, 200.0, &"explosion",
+					StringName("%s%d" % [SOURCE, i]), false)
+		_:
+			if to.length() > MELEE_REACH:
+				n.global_position = _clamp(foe.global_position - to.normalized() * (MELEE_REACH - 8.0))
+			_hit(i, n, foe, dmg)
+	n.queue_redraw()
+	return true
 
 
 # --- M129 STAMPEDE -------------------------------------------------------------------------------

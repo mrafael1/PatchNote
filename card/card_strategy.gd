@@ -17,13 +17,18 @@ extends RefCounted
 ## Anticipation's forecast on your turn: forecast(), straight lines over that second (see there).
 ## The player's input (HumanInput.turn_hold) gives the body no move, fire, dash or switch while a
 ## turn fight runs; your turn's actions come from handle() (clicks, keys 1 2 3, Space, the wheel).
-## M128.1 STRATEGY DECK (Booster as the 4th chip): your turn's actions are a hand: deck(), draw().
-## Nothing here draws from gameplay_rng; the hand's shuffle is on RunState.pick_rng.
-## M128.2 (owner 2026-12-14): the bar is a turn panel (key caps on every button and card); RELOAD
-## (R) is an action (one of the shots, or one of the hand's plays; Time-reload makes one a turn free)
-## and nothing reloads by itself in a turn fight; elites, champions and bosses take
-## Tuning.card_strategy_big_dmg damage while a turn fight runs; T turns STRATEGY MODE off and on
-## (`enabled`, per run, ON each time the combo forms); the hand is dealt out of a booster pack.
+## Nothing here draws from any RNG.
+## M128.2 (owner 2026-12-14): the bar is a turn panel (key caps on every button); RELOAD (R) is an
+## action (one of the shots; Time-reload makes one a turn free) and nothing reloads by itself in a
+## turn fight; elites, champions and bosses take Tuning.card_strategy_big_dmg damage while a turn
+## fight runs; T turns STRATEGY MODE off and on (`enabled`, per run, ON each time the combo forms).
+## M132.3 (owner 2026-12-14): STRATEGY DECK (the hand of cards, M128.1) is gone. STRATEGY SQUAD
+## (Trainer as the 4th chip): your turn is your side's turn: the player and each awake monster (a
+## HIVE MIND pack is one) are units; each monster has 1 MOVE (a Tuning.card_squad_move ring) and 1
+## ACTION (its own attack on an enemy in its reach: mod_trainer.gd turn_attack). Tab or a click on
+## a unit selects it (`unit`: -1 the player, else the team index); a spent monster passes the turn
+## on by itself. With SQUAD on the card the monsters never act on their own in a turn fight
+## (squad()); without it they act on the enemy's turn as before.
 
 const PAUSE := &"card_strategy"
 const OFF := 0
@@ -35,12 +40,11 @@ const SHOT := "SHOT"
 const END := "END"
 const RELOAD := "RELOAD"          ## M128.2: an action (R)
 const TOGGLE_KEY := KEY_T         ## M128.2: STRATEGY MODE off / on (a physical key, free in a run)
-## M128.1: the hand's bullet-mod cards (the mockup's three), each a real CardBullets mod or x2 damage.
-const PIERCE := "PIERCE"
-const SPLIT := "SPLIT"
-const HEAVY := "HEAVY"
-const CARD_MOD := {PIERCE: "THROUGH", SPLIT: "3 LINES", HEAVY: "X2 DMG"}   ## readouts (a card is 52 art px wide)
-const CARD_RAMP := {MOVE: "cyan", DASH: "violet", SHOT: "gold", PIERCE: "orange", SPLIT: "lime", HEAVY: "red"}
+const ATTACK := "ATTACK"          ## M132.3: a monster's action (2)
+const NEXT := "NEXT"              ## M132.3: the next unit with something left (Tab)
+const UNIT_KEY := KEY_TAB
+const PICK_R := 34.0              ## M132.3: a click this near a monster's body selects it (world px)
+const AIM_R := 60.0               ## ...an ATTACK click this near an enemy aims at it
 const STEP := 1.0 / 60.0
 const LAND_STEPS := 240       ## a shot is run at most this many ticks to its end (4 s of flight)
 const FX_TRACER_MS := 140
@@ -51,7 +55,7 @@ var phase := OFF
 var turn := 0
 var moved := false
 var shots := 0
-var mode := ""                ## MOVE / DASH / SHOT / "" (the hand: the selected card's label)
+var mode := ""                ## MOVE / DASH / SHOT / "" (a monster selected: MOVE / ATTACK / "")
 var ran := 0.0                ## game seconds the enemy turn has run so far
 var last_ran := 0.0           ## ...and the last one in all (tests)
 var fights := 0               ## turn fights entered (tests)
@@ -63,19 +67,16 @@ var said := ""                ## the bar's last refusal ("RELOADING"), with said
 var said_at := -100000
 var _space_eaten := false     ## the Space that ended the turn is still down: Parry waits for a fresh press
 var _ending := false
-## M128.1 the hand.
-var hand: Array = []          ## [{c: label, used: bool}]
-var played := 0
-var sel := -1
-var draws := 0
-var pending_mod := ""         ## the bullet-mod card being played on this shot (CardGame._on_shot reads it)
 ## M128.2.
 var enabled := true           ## T: off = real-time fights with the combo on the card (per run; ON when it forms)
 var reloads := 0              ## RELOAD actions taken (tests)
 var free_reload_used := false ## Time-reload's free RELOAD this turn is gone
-var dealt_at := -100000       ## msec the hand was dealt (the pack's opening runs Tuning.card_strategy_deal_s)
-var deal_shift := 0           ## msec (tools: a frame of the deal)
 var _big: Array = []          ## the Health components whose taken_mult this fight set
+## M132.3 STRATEGY SQUAD.
+var unit := -1                ## the selected unit: -1 the player, else the Trainer's team index
+var squad_left := {}          ## team index -> {"move": bool, "act": bool} still to take this turn
+var unit_moves := 0           ## monster MOVEs taken (tests)
+var unit_attacks := 0         ## monster ACTIONs taken (tests)
 
 
 func _init(p_game: CardGame = null) -> void:
@@ -89,14 +90,16 @@ func on_card() -> bool:
 	return game != null and game.card != null and game.card.has_combo(CardCombos.STRATEGY_MODE)
 
 
-## M128.1: the hand: STRATEGY DECK (Booster too) is on the card.
-func deck_on() -> bool:
-	return game != null and game.card != null and game.card.has_combo(CardCombos.STRATEGY_DECK)
+## M132.3: STRATEGY SQUAD (Trainer too) is on the card: you control your monsters in turn fights.
+func squad_on() -> bool:
+	return game != null and game.card != null and game.card.has_combo(CardCombos.STRATEGY_SQUAD) \
+			and game.card.module("trainer") != null
 
 
-## M128.1: the hand's selected card ("" for none).
-func selected() -> String:
-	return String(hand[sel]["c"]) if sel >= 0 and sel < hand.size() and not bool(hand[sel]["used"]) else ""
+## M132.3: the monsters take orders now (a turn fight with SQUAD): mod_trainer.gd's tick asks it and
+## then lets no monster act on its own (they still take hits on the enemy's turn).
+func squad() -> bool:
+	return phase != OFF and squad_on()
 
 
 ## M128.2: the combo is on the card and T has not turned it off.
@@ -206,9 +209,7 @@ func _begin_turn() -> void:
 	free_reload_used = false
 	RunState.set_pause(PAUSE, true)
 	hold_reloads()
-	if deck_on():
-		draw()
-		dealt_at = Time.get_ticks_msec()
+	_deal_squad()
 
 
 ## END TURN: the world runs card_strategy_enemy_s. False when it is not your turn.
@@ -218,7 +219,8 @@ func end_turn() -> bool:
 	phase = FOES
 	ran = 0.0
 	mode = ""
-	sel = -1
+	unit = -1
+	squad_left = {}   # M132.3: what a monster did not take is dropped (no carry over)
 	turns_ended += 1
 	_space_eaten = Input.is_key_pressed(KEY_SPACE)
 	RunState.set_pause(PAUSE, false)
@@ -230,8 +232,8 @@ func leave() -> void:
 	phase = OFF
 	_ending = false
 	mode = ""
-	hand = []
-	sel = -1
+	unit = -1
+	squad_left = {}
 	RunState.set_pause(PAUSE, false)
 	HumanInput.turn_hold = false
 	_unscale_big()
@@ -266,8 +268,9 @@ func reach() -> float:
 
 ## Where a movement toward `p` ends: inside the ring of `reach_px` around the player, on the
 ## floor (a body's half from the walls) and off the blocks (walked back toward the player).
-func target_of(p: Vector2, reach_px: float) -> Vector2:
-	var from: Vector2 = game.player.global_position
+## M132.3: `origin` another unit's spot (a monster's move).
+func target_of(p: Vector2, reach_px: float, origin := Vector2.INF) -> Vector2:
+	var from: Vector2 = game.player.global_position if origin == Vector2.INF else origin
 	var to := p
 	if to.distance_to(from) > reach_px:
 		to = from + (to - from).normalized() * reach_px
@@ -282,13 +285,10 @@ func target_of(p: Vector2, reach_px: float) -> Vector2:
 
 ## The movement can be taken: your turn, none taken yet (a dash also needs a shot left).
 func can_move(dash := false) -> bool:
-	if phase != YOU or moved:
+	if phase != YOU or moved or unit >= 0:
 		return false
 	if dash and game.heat_locked():
 		return false   # M132.2: Overheat's cooling delay
-	if deck_on():
-		# the hand: the selected MOVE or DASH card is the cost
-		return played < Tuning.card_strategy_play and selected() == (DASH if dash else MOVE)
 	return not dash or shots >= 1
 
 
@@ -299,8 +299,7 @@ func move_to(p: Vector2, dash := false) -> bool:
 	var from: Vector2 = game.player.global_position
 	var to := target_of(p, Tuning.card_strategy_dash if dash else Tuning.card_strategy_move)
 	if dash:
-		if not deck_on():
-			shots -= 1
+		shots -= 1
 		_clear_shots(from, to)
 		fx.append({"k": "trail", "from": from, "to": to, "at": Time.get_ticks_msec()})
 		EventBus.player_dashed.emit()
@@ -309,9 +308,7 @@ func move_to(p: Vector2, dash := false) -> bool:
 	if trace != null:
 		trace.call(&"turn_lay", from, to)   # M131: the move lays trace on its line; a loop zaps now
 	moved = true
-	_spend()
-	if not deck_on():
-		mode = SHOT if shots > 0 else ""
+	mode = SHOT if shots > 0 else ""
 	return true
 
 
@@ -331,13 +328,11 @@ func _clear_shots(from: Vector2, to: Vector2) -> int:
 	return n
 
 
-## A shot can be fired: your turn and a shot left (the hand: a SHOT or mod card selected).
+## A shot can be fired: your turn and a shot left (the player selected).
 ## M128.2: never from an empty magazine (RELOAD first).
 func can_shoot() -> bool:
-	if phase != YOU or empty():
+	if phase != YOU or empty() or unit >= 0:
 		return false
-	if deck_on():
-		return played < Tuning.card_strategy_play and (selected() == SHOT or CARD_MOD.has(selected()))
 	return shots >= 1
 
 
@@ -369,18 +364,14 @@ func shoot_at(p: Vector2) -> bool:
 		if w.card_hold:
 			w.card_charge = 1.0   # the railgun: a full charge, fired now
 			w.card_release = true
-		pending_mod = mode if CARD_MOD.has(mode) else ""
 		var ok := lo.try_fire(dir)
-		pending_mod = ""
 		if w.card_hold:
 			w.card_release = false
 		if not ok:
 			return _refuse("EMPTY: RELOAD" if w.reloading() else "JAMMED")
 		hold_reloads()   # M128.2: the last round starts no reload in a turn fight
-	if not deck_on():
-		shots -= 1
-		mode = SHOT if shots > 0 else (MOVE if not moved else "")
-	_spend()
+	shots -= 1
+	mode = SHOT if shots > 0 else (MOVE if not moved else "")
 	land_all()
 	return true
 
@@ -415,20 +406,20 @@ func reload_free() -> bool:
 	return not free_reload_used and game.card != null and game.card.module("time_reload") != null
 
 
-## RELOAD can be taken now: your turn, something to reload, and its cost (a shot; the hand: a play).
+## RELOAD can be taken now: your turn, something to reload, and its cost (a shot).
 func can_reload() -> bool:
 	if phase != YOU or not reload_needed():
 		return false
 	if reload_free():
 		return true
-	return played < Tuning.card_strategy_play if deck_on() else shots >= 1
+	return shots >= 1
 
 
-## What RELOAD costs now ("FREE", "1 SHOT", "1 PLAY").
+## What RELOAD costs now ("FREE", "1 SHOT").
 func reload_cost() -> String:
 	if reload_free():
 		return "FREE"
-	return "1 PLAY" if deck_on() else "1 SHOT"
+	return "1 SHOT"
 
 
 ## RELOAD (R): the held gun's magazine is full at once, for one action. False (and `said`) if not.
@@ -447,14 +438,9 @@ func reload() -> bool:
 	reloads += 1
 	if reload_free():
 		free_reload_used = true
-	elif deck_on():
-		played += 1
-		if played >= Tuning.card_strategy_play:
-			sel = -1
-			mode = ""
 	else:
 		shots -= 1
-	if not deck_on():
+	if unit < 0:
 		mode = SHOT if shots > 0 else (MOVE if not moved else "")
 	return true
 
@@ -532,13 +518,12 @@ func land(q: Node2D) -> void:
 	fx.append({"k": "tracer", "from": from, "to": to, "at": Time.get_ticks_msec()})
 
 
-## The action under key `i` (0, 1, 2: MOVE, DASH, SHOT; the hand: card i).
+## The action under key `i` (0, 1, 2: MOVE, DASH, SHOT; M132.3 a monster selected: 0, 1: MOVE, ATTACK).
 func pick(i: int) -> bool:
 	if phase != YOU:
 		return false
-	if deck_on():
-		return select_card(i)
-	var m: String = [MOVE, DASH, SHOT][i] if i >= 0 and i < 3 else ""
+	var ids: Array = [MOVE, ATTACK] if unit >= 0 else [MOVE, DASH, SHOT]
+	var m: String = ids[i] if i >= 0 and i < ids.size() else ""
 	if m == "" or off(m):
 		return false
 	mode = m
@@ -546,99 +531,213 @@ func pick(i: int) -> bool:
 
 
 ## A click in the room at world point `p`: the selected action. True when something happened.
+## M132.3: with SQUAD a click on another unit (a monster with something left, or the player) selects it.
 func act(p: Vector2) -> bool:
-	if phase != YOU or mode == "":
+	if phase != YOU:
 		return false
+	if squad_on():
+		var who := unit_at(p)
+		if who != -2 and who != unit:
+			return select_unit(who)
+	if mode == "":
+		return false
+	if unit >= 0:
+		return unit_move(unit, p) if mode == MOVE else unit_attack(unit, p)
 	if mode == MOVE or mode == DASH:
 		return move_to(p, mode == DASH)
 	return shoot_at(p)
 
 
-# --- M128.1: the hand -----------------------------------------------------------------------------
+# --- M132.3: STRATEGY SQUAD, your monsters' turns ---------------------------------------------------
 
-## The deck the hand is drawn from: MOVE x2, DASH, SHOT x4, and one card of each bullet mod the
-## guns in hand carry (the Booster's packs): PIERCE, SPLIT; HEAVY (x2 damage) for every other mod.
-func deck() -> Array[String]:
-	var out: Array[String] = [MOVE, MOVE, DASH, SHOT, SHOT, SHOT, SHOT]
-	var have := {}
-	var lo := game.loadout()
-	if lo != null:
-		for w in lo.weapons():
-			for m: Dictionary in w.card_mods:
-				var id := String(m["id"])
-				have[PIERCE if id == "pierce" else (SPLIT if id == "split" else HEAVY)] = true
-	for c: String in [HEAVY, PIERCE, SPLIT]:   # sorted as Strings
-		if have.has(c):
-			out.append(c)
+## The Trainer module on the card (null: none).
+func trainer() -> CardModule:
+	return game.card.module("trainer") if game != null and game.card != null else null
+
+
+## Each awake monster in the room gets its move and its action (your turn's start).
+func _deal_squad() -> void:
+	unit = -1
+	squad_left = {}
+	if not squad_on():
+		return
+	var tr := trainer()
+	var team: Array = tr.get(&"team")
+	for i in team.size():
+		if not bool(team[i]["asleep"]) and tr.call(&"body", i) != null:
+			squad_left[i] = {"move": true, "act": true}
+
+
+## Monster `i`'s body in the room (null: none, or no such monster).
+func unit_body(i: int) -> Node2D:
+	var tr := trainer()
+	if tr == null or i < 0 or i >= (tr.get(&"team") as Array).size():
+		return null
+	return tr.call(&"body", i) as Node2D
+
+
+## The monsters of this turn, in team order.
+func squad_units() -> Array[int]:
+	var out: Array[int] = []
+	for i: int in squad_left:
+		out.append(i)
+	out.sort()
 	return out
 
 
-## Draws card_strategy_draw cards from the deck (a shuffle on RunState.pick_rng, no repeats until
-## the deck runs out); a hand with no MOVE or DASH gets a MOVE in place of its first card.
-func draw() -> void:
-	var d := deck()
-	var order: Array[int] = []
-	for i in d.size():
-		order.append(i)
-	for i in range(order.size() - 1, 0, -1):
-		var j := RunState.pick_rng.randi_range(0, i)
-		var t := order[i]
-		order[i] = order[j]
-		order[j] = t
-	hand = []
-	for i in mini(Tuning.card_strategy_draw, order.size()):
-		hand.append({"c": d[order[i]], "used": false})
-	while hand.size() < Tuning.card_strategy_draw:
-		hand.append({"c": SHOT, "used": false})
-	if not hand.any(func(h: Dictionary) -> bool: return h["c"] == MOVE or h["c"] == DASH):
-		hand[0]["c"] = MOVE
-	draws += 1
-	played = 0
-	sel = -1
-	mode = ""
+func can_unit_move(i: int) -> bool:
+	return phase == YOU and squad_left.has(i) and bool(squad_left[i]["move"]) and unit_body(i) != null
 
 
-## A card of the hand can be selected: not played, the hand not spent, a movement not taken twice.
-func card_open(i: int) -> bool:
-	if i < 0 or i >= hand.size() or bool(hand[i]["used"]) or played >= Tuning.card_strategy_play:
+func can_unit_act(i: int) -> bool:
+	return phase == YOU and squad_left.has(i) and bool(squad_left[i]["act"]) and unit_body(i) != null
+
+
+## Monster `i` still has its move or its action this turn.
+func unit_left(i: int) -> bool:
+	return can_unit_move(i) or can_unit_act(i)
+
+
+## The player still has its movement or a shot this turn.
+func player_left() -> bool:
+	return not moved or shots > 0
+
+
+## The unit under world point `p`: a monster with something left (its index), the player (-1), or
+## -2 for none.
+func unit_at(p: Vector2) -> int:
+	for i in squad_units():
+		var n := unit_body(i)
+		if n != null and unit_left(i) and (n.global_position + Vector2(0, -12)).distance_to(p) <= PICK_R:
+			return i
+	if is_instance_valid(game.player) and (game.player.global_position + Vector2(0, -12)).distance_to(p) <= PICK_R:
+		return -1
+	return -2
+
+
+## Select unit `who` (-1 the player): its first action left is picked. False: a monster with nothing left.
+func select_unit(who: int) -> bool:
+	if phase != YOU or not squad_on():
 		return false
-	var c := String(hand[i]["c"])
-	if c == MOVE or c == DASH:
-		return not moved
-	return not empty()   # M128.2: a shot card waits for a RELOAD
-
-
-func select_card(i: int) -> bool:
-	if phase != YOU or not card_open(i):
+	if who >= 0 and not unit_left(who):
 		return false
-	sel = i
-	mode = String(hand[i]["c"])
+	unit = who
+	if who < 0:
+		mode = MOVE if not moved else (SHOT if shots > 0 and not empty() else "")
+	else:
+		mode = MOVE if can_unit_move(who) else (ATTACK if can_unit_act(who) else "")
 	return true
 
 
-## The hand: the selected card was played.
-func _spend() -> void:
-	if not deck_on():
-		return
-	if sel >= 0 and sel < hand.size():
-		hand[sel]["used"] = true
-	played += 1
-	sel = -1
-	mode = ""
+## Tab / NEXT: the next unit after the selected one (round the list) that has something left; the
+## player when nobody else has (END TURN is theirs).
+func next_unit() -> bool:
+	if phase != YOU or not squad_on():
+		return false
+	var order: Array[int] = [-1]
+	order.append_array(squad_units())
+	var at := maxi(0, order.find(unit))
+	for k in range(1, order.size()):
+		var who := order[(at + k) % order.size()]
+		if (who < 0 and player_left()) or (who >= 0 and unit_left(who)):
+			return select_unit(who)
+	if unit >= 0:
+		return select_unit(-1)
+	return false
 
 
-## M128.1: a mod card's shot (CardGame._on_shot, the shot not in the tree yet), on top of the gun's
-## own mods: PIERCE goes through every enemy in line, SPLIT is a gold split (3 parts), HEAVY x2 damage.
-func shape_shot(p: Node) -> void:
-	if pending_mod == "" or p == null:
+## MOVE of monster `i` toward world point `p`: inside its ring (Tuning.card_squad_move), on the
+## floor, off the blocks (as the player's). True when it moved.
+func unit_move(i: int, p: Vector2) -> bool:
+	if not can_unit_move(i):
+		return false
+	var n := unit_body(i)
+	var from := n.global_position
+	var to := target_of(p, Tuning.card_squad_move, from)
+	trainer().call(&"turn_move", i, to)
+	squad_left[i]["move"] = false
+	unit_moves += 1
+	fx.append({"k": "step", "from": from, "to": to, "at": Time.get_ticks_msec()})
+	_after_unit(i)
+	return true
+
+
+## ACTION of monster `i`: its own attack on the enemy nearest `p` (within AIM_R of it) that is in its
+## reach. False (and `said`) when none is.
+func unit_attack(i: int, p: Vector2) -> bool:
+	if not can_unit_act(i):
+		return false
+	var foe := unit_target(i, p)
+	if foe == null:
+		return _refuse("OUT OF REACH")
+	if not bool(trainer().call(&"turn_attack", i, foe)):
+		return _refuse("BLOCKED")
+	squad_left[i]["act"] = false
+	unit_attacks += 1
+	land_all()   # a shooter's shot lands at once as yours do (it enters the tree next tick: tick() lands it)
+	_after_unit(i)
+	return true
+
+
+## After monster `i` took something: its other action is picked, or, spent, the next unit.
+func _after_unit(i: int) -> void:
+	if unit != i:
 		return
-	match pending_mod:
-		PIERCE:
-			p.set(&"pierce_left", int(p.get(&"pierce_left")) + 99)
-		SPLIT:
-			CardBullets.apply_one("split", true, p)
-		HEAVY:
-			p.set(&"damage", float(p.get(&"damage")) * 2.0)
+	if unit_left(i):
+		mode = MOVE if can_unit_move(i) else ATTACK
+	else:
+		next_unit()
+
+
+## Monster `i`'s attack reach (world px; 0: none).
+func unit_reach(i: int) -> float:
+	var tr := trainer()
+	return float(tr.call(&"turn_reach", i)) if tr != null and unit_body(i) != null else 0.0
+
+
+## The enemies monster `i` can attack now (in its reach and its line).
+func unit_targets(i: int) -> Array[Node2D]:
+	var out: Array[Node2D] = []
+	var tr := trainer()
+	if tr == null or unit_body(i) == null:
+		return out
+	for e in game.get_tree().get_nodes_in_group(&"enemy"):
+		var foe := e as Node2D
+		if foe == null or not EnemyCommon.targetable(foe) or foe.has_meta(&"card_ally") or foe.has_meta(&"card_transforming"):
+			continue
+		if bool(tr.call(&"can_attack", i, foe)):
+			out.append(foe)
+	return out
+
+
+## The enemy an ATTACK click at `p` aims at: of those in reach, the nearest `p` within AIM_R (null: none).
+func unit_target(i: int, p: Vector2) -> Node2D:
+	var best: Node2D = null
+	var best_d := AIM_R
+	for foe in unit_targets(i):
+		var d := foe.global_position.distance_to(p)
+		if d <= best_d:
+			best_d = d
+			best = foe
+	return best
+
+
+## Monster `i`'s name on the panel ("BEETLE", "PACK X3").
+func unit_name(i: int) -> String:
+	var tr := trainer()
+	if tr == null or i < 0 or i >= (tr.get(&"team") as Array).size():
+		return ""
+	var m: Dictionary = (tr.get(&"team") as Array)[i]
+	if int(m.get("pack", 1)) > 1:
+		return "PACK X%d" % int(m["pack"])
+	return String(m["look"]).get_slice("_", 0).to_upper()
+
+
+func unit_lv(i: int) -> int:
+	var tr := trainer()
+	if tr == null or i < 0 or i >= (tr.get(&"team") as Array).size():
+		return 0
+	return int(((tr.get(&"team") as Array)[i] as Dictionary)["lv"])
 
 
 # --- Anticipation's forecast ---------------------------------------------------------------------
@@ -692,14 +791,19 @@ func ghost_at() -> Vector2:
 # --- the turn panel (M128.2) -----------------------------------------------------------------------
 
 const BTN_H := 28.0           ## a button of the panel (art px)
-const CARD_W := 52.0          ## a card of the hand (M128.3: 58 -> 52, its cap, label and readout still fit)
-const CARD_H := 36.0
-const CARD_STEP := 55.0       ## the fan: one card to the next. M128.3: CARD_W + 3, no overlap (the owner's rule: the key shows
-                              ## on each card; at 48 a lifted card covered the next one's cap and label); the selected one's
-                              ## brackets (2 px) stay in the gap
-const HAND_TOP := 6.0         ## the hand sits this far into the panel (its top row is over RELOAD / END TURN)
 const PANEL_HEAD := 16.0      ## the panel's top row (the actions left, T)
 const PANEL_PAD := 5.0
+## M132.3 (owner, read at 1280 x 720): the turn plate and the panel on top sit lower, T's tag gives
+## its key cap a margin and centres its text.
+const PLATE_Y := 14.0         ## the turn plate's top, below the room's top (M128.2: 6, on the wall's top edge)
+const PLATE_Y_BOSS := 40.0    ## ...in the boss's room (under its health bar)
+const PLATE_H := 16.0         ## M128.2: 15
+const TOP_Y := 14.0           ## the panel on top: its top below the room's (M128.2: 4, against the HUD's top row)
+const TOP_Y_BOSS := 59.0
+const TAG_H := 16.0           ## T's tag (M128.2: 14, its cap against the top edge)
+const TAG_CAP := Vector2(3, 2)   ## the cap inside the tag: 2 px from the top rim (1 px light edge, 1 clear)
+const TAG_GAP := 5.0          ## the cap to the text, and the text to the tag's inner right edge
+const TEXT_ROWS := 7          ## the small font's capitals (KitArt: rows 0-6)
 
 ## The key cap of a button (the layout's own label).
 static func key_cap(id: Variant) -> String:
@@ -708,12 +812,14 @@ static func key_cap(id: Variant) -> String:
 	match String(id):
 		MOVE:
 			return InputSetup.physical_cap(KEY_1)
-		DASH:
+		DASH, ATTACK:
 			return InputSetup.physical_cap(KEY_2)
 		SHOT:
 			return InputSetup.physical_cap(KEY_3)
 		RELOAD:
 			return InputSetup.physical_cap(KEY_R)
+		NEXT:
+			return "TAB"
 		END:
 			return "SPACE"
 	return ""
@@ -729,10 +835,31 @@ static func cap_w(cap: String) -> float:
 	return KitArt.text_width(cap) + 7.0
 
 
+## M132.3: T's tag beside the plate ("REAL TIME", "TURNS"): its width; the cap at TAG_CAP, the text
+## TAG_GAP after it and TAG_GAP + 1 (the rim) before the right edge.
+static func tag_w(what: String) -> float:
+	return TAG_CAP.x + cap_w(toggle_cap()) + TAG_GAP + KitArt.text_width(what) + TAG_GAP + 1.0
+
+
+## M132.3: where the tag's text goes inside it: centred between the cap and the right rim, and
+## between the top rim and the bottom rim (the plate's light top row and dark bottom row included).
+static func tag_text_at(what: String) -> Vector2:
+	var x0 := TAG_CAP.x + cap_w(toggle_cap())
+	var x1 := tag_w(what) - 1.0
+	return Vector2(roundf(x0 + (x1 - x0 - KitArt.text_width(what)) / 2.0), floorf((TAG_H - TEXT_ROWS) / 2.0))
+
+
 ## A plain button's width: its cap, its label in the big font.
 static func button_w(id: String) -> float:
 	var label := "END TURN" if id == END else id
 	return maxf(56.0, 4.0 + cap_w(key_cap(id)) + 3.0 + KitArt.text_width(label, true) + 5.0)
+
+
+## The panel's buttons, left to right: yours, or (M132.3) the selected monster's.
+func button_ids() -> Array[String]:
+	if unit >= 0:
+		return [MOVE, ATTACK, NEXT, END]
+	return [MOVE, DASH, SHOT, RELOAD, END]
 
 
 ## The panel's rect on the art frame (the bottom of the room; the top, under the turn plate, when
@@ -740,22 +867,16 @@ static func button_w(id: String) -> float:
 func panel_rect() -> Rect2:
 	var room := Rect2(Vector2(game.room_at), Vector2(StageRoom.art_size()))
 	var w := PANEL_PAD * 2.0
-	var h := PANEL_HEAD + PANEL_PAD
-	if deck_on():
-		var n := maxi(1, _open_cards().size())
-		w += (n - 1) * CARD_STEP + CARD_W + 8.0 + button_w(RELOAD) + 4.0 + button_w(END)
-		h = HAND_TOP + CARD_H + 4.0 + PANEL_PAD
-	else:
-		for id: String in [MOVE, DASH, SHOT, RELOAD, END]:
-			w += button_w(id) + 4.0
-		w -= 4.0
-		h += BTN_H
+	var h := PANEL_HEAD + PANEL_PAD + BTN_H
+	for id: String in button_ids():
+		w += button_w(id) + 4.0
+	w -= 4.0
 	w = minf(w, room.size.x - 8.0)
 	var x := roundf(room.get_center().x - w / 2.0)
 	var y := room.end.y - 16.0 - h   # on the floor's bottom edge (the room's last row is under the console line)
 	if on_top():
 		# Over the room's top wall, the turn plate in its top row (the boss's room: under its bar and plate).
-		y = room.position.y + (59.0 if boss_room() else 4.0)
+		y = room.position.y + (TOP_Y_BOSS if boss_room() else TOP_Y)
 		if game.hud != null and not game.hud.map_ripped:
 			# Left of the minimap (it sits in the room's top right).
 			var m: Rect2 = game.hud.map_rect()
@@ -763,6 +884,11 @@ func panel_rect() -> Rect2:
 			if Rect2(x, y, w, h).intersects(m):
 				x = maxf(room.position.x + 4.0, m.position.x - 4.0 - w)
 	return Rect2(x, y, w, h)
+
+
+## The turn plate's top on the art frame.
+func plate_y() -> float:
+	return float(game.room_at.y) + (PLATE_Y_BOSS if boss_room() else PLATE_Y)
 
 
 ## The boss's room (its health bar on the room's top edge).
@@ -781,42 +907,17 @@ func on_top() -> bool:
 		return false
 	var room := Rect2(Vector2(game.room_at), Vector2(StageRoom.art_size()))
 	var py: float = room.position.y + game.player.global_position.y / CardGame.WORLD_PX
-	var h := HAND_TOP + CARD_H + 4.0 + PANEL_PAD if deck_on() else PANEL_HEAD + PANEL_PAD + BTN_H
+	var h := PANEL_HEAD + PANEL_PAD + BTN_H
 	return py > room.end.y - 16.0 - h - 20.0
 
 
-## The hand's cards still in it (played cards leave): their indices.
-func _open_cards() -> Array[int]:
-	var out: Array[int] = []
-	for i in hand.size():
-		if not bool(hand[i]["used"]):
-			out.append(i)
-	return out
-
-
-## The panel's buttons (art px on the frame): [{id, label, key, rect}] (the hand: {id: card index,
-## card, fan: its y offset in the fan}). The cards come first, left to right (M128.3: side by side).
+## The panel's buttons (art px on the frame): [{id, label, key, rect}].
 func buttons() -> Array:
 	var pr := panel_rect()
 	var x := pr.position.x + PANEL_PAD
 	var y := pr.position.y + PANEL_HEAD
 	var out: Array = []
-	if deck_on():
-		var open := _open_cards()
-		var n := open.size()
-		for j in n:
-			var i := open[j]
-			var mid := (n - 1) / 2.0
-			var fan := roundf(absf(j - mid) * absf(j - mid) * 1.5)
-			out.append({"id": i, "label": String(hand[i]["c"]), "key": key_cap(i), "card": hand[i], "fan": fan,
-				"rect": Rect2(x + j * CARD_STEP, pr.position.y + HAND_TOP, CARD_W, CARD_H)})
-		x += maxi(1, n) * CARD_STEP - CARD_STEP + CARD_W + 8.0
-		for id: String in [RELOAD, END]:
-			out.append({"id": id, "label": "END TURN" if id == END else id, "key": key_cap(id),
-				"rect": Rect2(x, y, button_w(id), BTN_H)})
-			x += button_w(id) + 4.0
-		return out
-	for id: String in [MOVE, DASH, SHOT, RELOAD, END]:
+	for id: String in button_ids():
 		out.append({"id": id, "label": "END TURN" if id == END else id, "key": key_cap(id), "rect": Rect2(x, y, button_w(id), BTN_H)})
 		x += button_w(id) + 4.0
 	return out
@@ -824,6 +925,13 @@ func buttons() -> Array:
 
 ## A button is off (greyed): its action cannot be taken now.
 func off(id: Variant) -> bool:
+	if unit >= 0:
+		match id:
+			MOVE:
+				return not can_unit_move(unit)
+			ATTACK:
+				return not can_unit_act(unit)
+		return false
 	match id:
 		MOVE:
 			return moved
@@ -838,6 +946,20 @@ func off(id: Variant) -> bool:
 
 ## The panel's readout under a button's label.
 func readout(id: String) -> String:
+	if unit >= 0:
+		match id:
+			MOVE:
+				return "USED" if not can_unit_move(unit) else "%d TILES" % roundi(Tuning.card_squad_move / Tuning.TILE)
+			ATTACK:
+				if not can_unit_act(unit):
+					return "USED"
+				var tr := trainer()
+				return String(tr.call(&"turn_kind", unit)) if tr != null else ""
+			NEXT:
+				return _next_name()
+			END:
+				return "FOES PLAY %d S" % roundi(Tuning.card_strategy_enemy_s)
+		return ""
 	var w := gun()
 	match id:
 		MOVE:
@@ -859,45 +981,27 @@ func readout(id: String) -> String:
 	return ""
 
 
-# --- the hand's deal (M128.2) ----------------------------------------------------------------------
-
-## The pack's opening runs (0..1 done; 1: the hand is out). Under reduce_flashing the cards are just there.
-func deal_frac() -> float:
-	if not deck_on() or phase != YOU or SaveGame.reduce_flashing():
-		return 1.0
-	return clampf((Time.get_ticks_msec() + deal_shift - dealt_at) / (Tuning.card_strategy_deal_s * 1000.0), 0.0, 1.0)
-
-
-func dealing() -> bool:
-	return deal_frac() < 1.0
-
-
-## Any input finishes the deal at once.
-func finish_deal() -> void:
-	dealt_at = Time.get_ticks_msec() + deal_shift - roundi(Tuning.card_strategy_deal_s * 1000.0) - 1
-
-
-## The card under the pointer (a hand index, -1: none); the right-most card is on top.
-func hovered_card() -> int:
-	if not deck_on() or game._mouse_ui == Vector2.INF:
-		return -1
-	var bs := buttons()
-	for j in range(bs.size() - 1, -1, -1):
-		var b: Dictionary = bs[j]
-		if b.has("card") and (b["rect"] as Rect2).has_point(game._mouse_ui):
-			return int(b["id"])
-	return -1
+## Who NEXT would select ("YOU", a monster's name).
+func _next_name() -> String:
+	var order: Array[int] = [-1]
+	order.append_array(squad_units())
+	var at := maxi(0, order.find(unit))
+	for k in range(1, order.size()):
+		var who := order[(at + k) % order.size()]
+		if who < 0 and player_left():
+			return "YOU"
+		if who >= 0 and unit_left(who):
+			return unit_name(who)
+	return "YOU"
 
 
 ## The run's input while a turn fight runs (CardGame._unhandled_input; `ui` the pointer on the art
-## frame, `world` in the room). Your turn: a click on the panel picks, in the room acts; 1 2 3 (and
-## 4 for the hand) pick; R reloads; T turns STRATEGY MODE off; Space ends the turn; the wheel
-## switches guns. A press while the hand is dealt finishes the deal (and still acts). True: taken.
+## frame, `world` in the room). Your turn: a click on the panel picks, in the room acts; 1 2 3 pick;
+## R reloads; T turns STRATEGY MODE off; Space ends the turn; the wheel switches guns. M132.3 with
+## SQUAD: Tab selects the next unit, a click on a unit selects it. True: taken.
 func handle(event: InputEvent, ui: Vector2, world: Vector2) -> bool:
 	if phase != YOU:
 		return false
-	if (event is InputEventKey or event is InputEventMouseButton) and event.is_pressed() and dealing():
-		finish_deal()
 	if event is InputEventKey:
 		var ke := event as InputEventKey
 		if not ke.pressed or ke.echo:
@@ -909,14 +1013,18 @@ func handle(event: InputEvent, ui: Vector2, world: Vector2) -> bool:
 		if code == TOGGLE_KEY:
 			toggle()
 			return true
-		if code == KEY_R:
-			reload()
+		if (code == UNIT_KEY or ke.keycode == UNIT_KEY) and squad_on():
+			next_unit()
 			return true
-		var keys := [KEY_1, KEY_2, KEY_3, KEY_4]
+		if code == KEY_R:
+			if unit < 0:
+				reload()
+			return true
+		var keys := [KEY_1, KEY_2, KEY_3]
 		var i := keys.find(code)
 		if i < 0:
 			i = keys.find(ke.keycode)
-		if i >= 0 and (i < 3 or deck_on()):
+		if i >= 0:
 			pick(i)
 			return true
 		return false
@@ -931,18 +1039,17 @@ func handle(event: InputEvent, ui: Vector2, world: Vector2) -> bool:
 			return true
 		if mb.button_index != MOUSE_BUTTON_LEFT:
 			return mb.button_index == MOUSE_BUTTON_RIGHT and _in_room(ui)
-		var bs := buttons()
-		for j in range(bs.size() - 1, -1, -1):
-			var b: Dictionary = bs[j]
+		for b: Dictionary in buttons():
 			if (b["rect"] as Rect2).grow(1.0).has_point(ui):
-				if b["id"] is int:
-					select_card(int(b["id"]))
-				elif String(b["id"]) == END:
+				var id := String(b["id"])
+				if id == END:
 					end_turn()
-				elif String(b["id"]) == RELOAD:
+				elif id == RELOAD:
 					reload()
-				elif not off(b["id"]):
-					mode = String(b["id"])
+				elif id == NEXT:
+					next_unit()
+				elif not off(id):
+					mode = id
 				return true
 		if panel_rect().grow(1.0).has_point(ui):
 			return true   # the panel's own face: nothing under it acts

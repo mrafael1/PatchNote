@@ -3,6 +3,18 @@
 Raw notes from playtests, newest first. Not decisions: each item becomes work only once the owner
 picks it (then PLAN.md gets the milestone). Logs named here stay outside the repo.
 
+## 2026-12-14: owner play of STRATEGY MODE after M128.3
+
+Source: owner notes after playing STRATEGY MODE (M128-M128.3), read at 1280 x 720. Built as M132.3 (PLAN 2.61).
+
+1. **A lot better than the first iteration.**
+2. **YOUR TURN plate:** a bit lower, so it reads better.
+3. **The T key cap** (the toggle tag) is stuck to the top edge: give it margin.
+4. **REAL TIME** is not centred inside its box.
+5. **The UI at the top** (the panel taking the plate's place when you stand low): same problem, it sits too high; it must come lower.
+6. **Remove the legendary STRATEGY DECK.** Make the Trainer the legendary's fourth module instead.
+7. **You control your monsters:** in a turn fight each monster gets its own turn, **1 move + 1 action** each.
+
 ## 2026-12-14: owner play of Overheat (M132) and Trace (M131)
 
 Source: owner playtest notes after M132.1. Built as M132.2 (PLAN 2.60).
