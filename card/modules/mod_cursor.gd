@@ -24,6 +24,9 @@ extends CardModule
 ## there; let go, every enemy inside takes card_cursor_box_damage and is stunned card_cursor_box_stun_s
 ## (never a boss); then the box waits card_cursor_box_gap game seconds. A box smaller than
 ## card_cursor_box_min both ways is a click (nothing spent).
+## M137.2 COPY PASTE (with Crates, card-wide): a crate dragged and let go at least
+## Tuning.card_paste_min from where it was picked up leaves a copy there, once a room (Crates.paste).
+## M137.2 CLICK TO HOOK (with Grapple): the hook flies to the pointer (mod_grapple.gd click_point).
 ## Overheat ignores it (no key cooldown; the box's wait is the evolution's own). CursorFx shows the
 ## pointer's body (a ring), the pokes, the drag and the box. Ejected or a new room: it lets go of
 ## everything, the stunned wake. Draws no RNG; reads the tree's order only.
@@ -53,6 +56,8 @@ var _stunned := {}           ## enemy -> game seconds its stun ends
 var _dropped := {}           ## enemy -> game seconds it may be lifted again
 var _hold_t := 0.0           ## game seconds the lifted enemy has been held
 var _off := Vector2.ZERO     ## the held thing's offset from the pointer
+var _grab_from := Vector2.INF   ## M137.2 COPY PASTE: where the dragged crate was picked up (world px)
+var pastes := 0              ## M137.2 COPY PASTE: crates copied
 var _was_down := false
 var _last_at := Vector2.INF  ## the last floor point the pointer had (a box let go off the floor)
 var _poke_until := -1.0      ## real seconds the widget shows the poke until
@@ -322,6 +327,7 @@ func _take(n: Node2D, kind: String) -> void:
 	grabbed = n
 	grab_kind = kind
 	_off = n.global_position - at if kind != "item" else Vector2.ZERO
+	_grab_from = n.global_position
 	_hold_t = 0.0
 	match kind:
 		"item":
@@ -348,7 +354,10 @@ func _release() -> void:
 	if box_from != Vector2.INF:
 		_box(box_from, at if at != Vector2.INF else _last_at)
 		box_from = Vector2.INF
+	var crate: CardCrate = grabbed as CardCrate if grab_kind == "crate" else null
 	let_go()
+	if crate != null:
+		_paste(crate)   # M137.2 COPY PASTE: only a real let go (not a room change, an eject, a turn)
 
 
 ## What the drag holds stays where it is (a lifted enemy wakes; dropped onto another, a thud).
@@ -407,6 +416,19 @@ func _drag_step(delta: float) -> void:
 				(grabbed as PhysicsBody2D).move_and_collide(to - grabbed.global_position)
 			elif free_floor(to):
 				grabbed.global_position = to
+
+
+## M137.2 COPY PASTE: the dragged crate `c` was let go: with the pair on the card, its copy stands
+## where it was picked up (Crates.paste: once a room, far enough, the spot free).
+func _paste(c: CardCrate) -> void:
+	var from := _grab_from
+	_grab_from = Vector2.INF
+	if c == null or from == Vector2.INF or not game.card.has_combo(CardCombos.COPY_PASTE):
+		return
+	var crates := game.card.module("crates")
+	if crates != null and bool(crates.call(&"paste", c, from)):
+		pastes += 1
+		game.combo_fired(CardCombos.COPY_PASTE, id)
 
 
 ## OVERCLOCKED: the dropped enemy landed on another: both take card_cursor_thud.

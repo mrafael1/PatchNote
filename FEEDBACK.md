@@ -3,6 +3,16 @@
 Raw notes from playtests, newest first. Not decisions: each item becomes work only once the owner
 picks it (then PLAN.md gets the milestone). Logs named here stay outside the repo.
 
+## 2026-12-15: owner picks on the new pairs, the showcase, the Trainer and the rhythm mockup v46
+
+Source: owner notes, 2026-12-15. Items 1-4 built as M137.2 (PLAN 2.72); 5 is M138.
+
+1. **Pairs picked:** CLICK TO HOOK (Cursor + Grapple: the hook goes where you point, a precise grab), COPY PASTE (Cursor + Crates: a dragged crate leaves a copy where it was, once a room), IN TIME (Clock + Time-reload: a reload on the beat is always perfect). UNDO gets no pairs (those interactions are normal module combos); no Port forwarding pair picked.
+2. **Legendary showcase:** during the title announcement the cables between the modules should come out of the golden pins on the chips' sides (today they leave from between the pins).
+3. **The showcase must not replay** when you leave a room and come back.
+4. **Trainer's E capture range a bit bigger.**
+5. **Rhythm legendary mockup v46:** "UI is perfect", "overall really good". Shooting A (the gun fires by itself on the beat). Name: QUANTIZE. Timer instead of Slow motion: Timer + Clock + Infinite ammo.
+
 ## 2026-12-15: owner notes on Undo, Port forwarding, Clock and STRATEGY SQUAD after M137
 
 Source: owner notes, 2026-12-15. Items 1, 2 and 5 built as M137.1 (PLAN 2.71); 3 nothing to do; 4 and 6 open.

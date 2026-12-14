@@ -23,24 +23,43 @@ extends CardModule
 ## M129 SPEED LOADER (with Quick-draw, card-wide): a perfect reload (pressed, or evolved's every
 ## reload; not HOT LOOP's ring) counts as a gun switch: Quick-draw's boost starts (mod_quick_draw.gd
 ## speed_load; as a switch, never while a boost runs).
+## M137.2 IN TIME (with Clock, card-wide): an R press while it reloads that lands on the Clock's beat
+## (its window, Tuning.card_clock_window either side of a tick) is a perfect reload wherever the
+## sweep is; off the beat the gold window rules as before (Loadout.perfect_also asks in_time).
 
 var perfect := 0
 var ring_t := 0.0            ## the combo ring's turn, game seconds
 var combo_hits := 0          ## turns the ring completed (each one a perfect reload)
+var in_times := 0            ## M137.2 IN TIME: presses outside the gold the beat made perfect
 var _hit_until := -1.0
 
 
 func on_slot() -> void:
 	game.loadout().hot_reload = true
+	game.loadout().perfect_also = in_time
 	perfect = game.loadout().perfect_reloads
 
 
 func on_eject() -> void:
 	var lo := game.loadout()
 	lo.hot_reload = false
+	lo.perfect_also = Callable()
 	for w in lo.slots:
 		w.reload_try = &""
 		w.hot_left = 0
+
+
+## M137.2 IN TIME: a press outside the gold window (HotReload.press asks): true when the pair is on
+## the card and the Clock reads the beat now.
+func in_time() -> bool:
+	if game == null or not game.card.has_combo(CardCombos.IN_TIME):
+		return false
+	var clock := game.card.module("clock")
+	if clock == null or not bool(clock.call(&"on_beat")):
+		return false
+	in_times += 1
+	game.combo_fired(CardCombos.IN_TIME, "clock")
+	return true
 
 
 ## True while the ring turns by itself (M78a: HOT LOOP, Infinite ammo in a touching bay).

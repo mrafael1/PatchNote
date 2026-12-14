@@ -258,11 +258,13 @@ shoots (BUILT M133 as UNDO's evolution), CURSOR's box-select (BUILT M134 as CURS
   M132.2: the blink line is Trace's default now, a live wire hurting crossers).
 - **HOTFIX** (Mutation + Path + Lucky Charm): at each room's door, pick one line of patch notes for
   that room (a nerf to them, a removal, a trade for you). BUILT M137, PLAN 2.70.
-- **RHYTHM legendary (owner idea 2026-12-15, mockup first, not a decision):** Slow motion + Clock +
-  Infinite ammo; with it the player moves tile by tile on the beat (a rhythm game's grid steps). Name,
-  exact rule and how the dash and Slow motion's key behave are open; a mockup comes before any build.
-- **Pairs for the new modules (owner question 2026-12-15: why do Undo, Cursor, Port forwarding and
-  Clock have no pairs?):** none were drafted with them (each milestone added the module only, PLAN
-  2.64-2.69 "No new pairs"); candidates to draft for the owner's pick.
+- **QUANTIZE** (the rhythm legendary; owner idea 2026-12-15, mockup v46 APPROVED 2026-12-15: "UI is
+  perfect", "overall really good"): **Timer + Clock + Infinite ammo** (Timer replaces the idea's Slow
+  motion); the player moves tile by tile on the beat; shooting A: the gun fires by itself on the beat.
+  To build as M138.
+- **Pairs for the new modules (owner question 2026-12-15):** picked and BUILT M137.2 (PLAN 2.72):
+  CLICK TO HOOK (Cursor + Grapple), COPY PASTE (Cursor + Crates), IN TIME (Clock + Time-reload).
+  UNDO gets no pairs (owner: those interactions are normal module combos); no Port forwarding pair
+  picked.
 - Not picked: FORK() (UNDO + Trainer + Slow motion: each undo leaves a replaying past self). The
   four pairs GRIND, THROWAWAY, GRAZE, FRIENDLY FIRE were not commented on.

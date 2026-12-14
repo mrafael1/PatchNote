@@ -1,4 +1,4 @@
-# Modules: what each state gives (build M137.1)
+# Modules: what each state gives (build M137.2)
 
 Read from the code (each `card/modules/mod_*.gd` header and `core/tuning.gd`), 2026-12-07.
 M90 reworked Quick-draw, Bank, Lucky Charm (was Lucky 7) and Evolve's widget.
@@ -15,6 +15,7 @@ M135 added Port forwarding (Control, a module key): teeth cyan / orange. 34 modu
 M135.1: a closed Trace loop stays lit 2 s (no harm) and the rest of its line goes at once.
 M136 added Clock (Time, no key): teeth orange / orange. 35 modules.
 M137.1: Undo shows a ghost where its key would take you; Port forwarding re-split (1.0 the ports last for ever, OC enemy shots and the walk-through, Evolved overcharged shots); STRATEGY SQUAD is no legendary (STRATEGY MODE with the Trainer is the squad).
+M137.2: three pairs (CLICK TO HOOK, COPY PASTE, IN TIME); the Trainer's E reaches 2.1 tiles (was 1.6).
 A module works on the whole card. **Proto** = PROTOTYPE (as found), **1.0** = one upgrade,
 **OC** = OVERCLOCKED (two upgrades). **Evolved** = the module sits right below an overclocked
 Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the end.
@@ -97,7 +98,7 @@ Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the en
 
 | Module | Proto | 1.0 | OC | Evolved |
 |---|---|---|---|---|
-| **Trainer** (the guns stay, the cage starts empty. A common enemy at 25% HP or under, or on its last hit point, shows a mint dashed ring; **E** within 1.6 tiles captures it: no kill, no bits, it leaves the room's enemies and joins the team in mint. Never an elite, a boss or a module carrier; a horde enemy yes; a champion joins at LV 3. A monster keeps its kind's attack (melee; spy, pointer, jammer shoot; worm, racer lunge; bomb pops every 3 s), follows you between rooms and stages, has its own HP (3 to 5) and a level 1-5 from its own kills (2, 5, 9, 14), +25% damage a level. No orders: the team goes for the enemy you last hit, else the nearest. A monster at 0 HP sleeps where it fell until the room is cleared, then wakes at full HP. With the team full the ring is grey and E says TEAM FULL. An eject takes the team with it; a chip swapped or upgraded in the armory keeps it) | a team of 1 | a team of 2 | a team of 3; a LV 5 monster grows and gains a shockwave (2 damage, 2 tiles, every 4 s) | the team's shots carry the bullet mods of the gun in your hand |
+| **Trainer** (the guns stay, the cage starts empty. A common enemy at 25% HP or under, or on its last hit point, shows a mint dashed ring; **E** within 2.1 tiles (M137.2; was 1.6) captures it: no kill, no bits, it leaves the room's enemies and joins the team in mint. Never an elite, a boss or a module carrier; a horde enemy yes; a champion joins at LV 3. A monster keeps its kind's attack (melee; spy, pointer, jammer shoot; worm, racer lunge; bomb pops every 3 s), follows you between rooms and stages, has its own HP (3 to 5) and a level 1-5 from its own kills (2, 5, 9, 14), +25% damage a level. No orders: the team goes for the enemy you last hit, else the nearest. A monster at 0 HP sleeps where it fell until the room is cleared, then wakes at full HP. With the team full the ring is grey and E says TEAM FULL. An eject takes the team with it; a chip swapped or upgraded in the armory keeps it) | a team of 1 | a team of 2 | a team of 3; a LV 5 monster grows and gains a shockwave (2 damage, 2 tiles, every 4 s) | the team's shots carry the bullet mods of the gun in your hand |
 
 **Swarm and Trainer are different things.** Swarm (evolved) gives anonymous extras: an extra horde
 enemy that fights for you for 3 s after it spawns, stays one of the room's enemies the whole time
@@ -178,7 +179,14 @@ own behaviour now; M132.5: the legendary SHORT CIRCUIT, Trace + Trainer + Grappl
 FUTURE_MODULES: it could not really be procced).
 **M132 Overheat** (anywhere): **COOLANT** (Overheat + Flask: a drink empties the heat bar); **RED
 HOT** (Overheat + Parry: each parry vents 30% heat; a shot parried over half heat goes back burning,
-x1.5 damage with a flame trail). Touching pairs also **snap** for a small boost:
+x1.5 damage with a flame trail).
+**M137.2 pairs** (anywhere): **CLICK TO HOOK** (Cursor + Grapple: while the pointer is on the floor
+the hook key throws straight at it, as far as the hook's range, over what is in between, and catches
+the enemy within 24 px of the point, else reels the pickup / chip / core / gun nearest it, else comes
+back); **COPY PASTE** (Cursor + Crates: a crate dragged a tile or more and let go leaves a copy on the
+tile it was picked up from, once a room; the copy is a normal crate, its loot drawn when it breaks);
+**IN TIME** (Clock + Time-reload: an R press while reloading that lands on the beat, +-0.1 s of a
+tick, is a perfect reload wherever the sweep is). Touching pairs also **snap** for a small boost:
 
 | Snap | Pair | Boost |
 |---|---|---|

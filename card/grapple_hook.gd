@@ -20,6 +20,9 @@ extends Node2D
 ## player and is taken as if walked onto). It reels it in Tuning.card_hook_reel_s ("reel"; the item's own view rides the hook).
 ## Something still locked (a fresh drop, the tutorial's held chips) or already at the player's
 ## feet is passed over. YEET: the crate is reeled the same way and the player HOLDS it (Crates.hold).
+## M137.2 CLICK TO HOOK: a hook with a `target` (the pointer's point) flies to it, at most its range,
+## over what lies on the way (a wall still stops it); at its end it takes the enemy nearest the point
+## within Tuning.card_clickhook_reach, else the floor thing nearest it, else winds back.
 
 const LINK := 4.0            ## art px between two links of the chain
 const BACK_S := 0.12         ## an empty hook winds back this fast
@@ -48,6 +51,7 @@ var _reel_from := Vector2.ZERO
 var _reel_room := 0          ## the room (CardGame.here) it was caught in
 var _reel_view: Node2D       ## a chip's / core's / gun's view on the frame (it rides the hook)
 var _reel_done := false
+var target := Vector2.INF    ## M137.2 CLICK TO HOOK: the point it flies to (INF: a plain throw)
 
 
 func _ready() -> void:
@@ -81,14 +85,24 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
+## How far this leg flies: the range, or (CLICK TO HOOK) the pointer's point when nearer.
+func reach() -> float:
+	if target == Vector2.INF:
+		return Tuning.card_hook_range
+	return minf(Tuning.card_hook_range, from.distance_to(target))
+
+
 func _fly(delta: float) -> void:
 	var step := Tuning.card_hook_speed * delta
 	var a := head
-	var b := head + dir * minf(step, Tuning.card_hook_range - travelled)
+	var b := head + dir * minf(step, reach() - travelled)
 	travelled += a.distance_to(b)
 	var best: Node2D = null
 	var best_t := 2.0
+	var precise := target != Vector2.INF
 	for e in get_tree().get_nodes_in_group(&"enemy"):
+		if precise:
+			break   # M137.2: it flies over what is on its way
 		var foe := e as Node2D
 		var kit := e.get_node_or_null(^"Kit") as KitActor
 		if kit == null or foe == caught or not EnemyCommon.targetable(foe):
@@ -100,7 +114,7 @@ func _fly(delta: float) -> void:
 			best_t = t
 			best = foe
 	# M117.6: the first thing on the floor along the line (an enemy met first or at once wins).
-	var item := _first_item(a, b)
+	var item := _first_item(a, b) if not precise else []
 	var item_first := not item.is_empty() and float(item[0]) < best_t
 	var first_t := float(item[0]) if item_first else best_t
 	var space := get_world_2d().direct_space_state
@@ -128,13 +142,65 @@ func _fly(delta: float) -> void:
 		_catch(best)
 		return
 	head = b
-	if travelled >= Tuning.card_hook_range - 0.5:
+	if travelled >= reach() - 0.5:
+		if precise:
+			_at_point()
+			return
 		_go_back()
+
+
+## M137.2 CLICK TO HOOK: the hook reached its point: the enemy nearest it within
+## Tuning.card_clickhook_reach is caught, else the floor thing nearest it is reeled, else it winds back.
+func _at_point() -> void:
+	var r := Tuning.card_clickhook_reach
+	var best: Node2D = null
+	var best_d := r
+	for e in get_tree().get_nodes_in_group(&"enemy"):
+		var foe := e as Node2D
+		if foe == null or foe == caught or not EnemyCommon.targetable(foe) or foe.has_meta(&"card_ally"):
+			continue
+		var d := foe.global_position.distance_to(target)
+		if d <= best_d:
+			best_d = d
+			best = foe
+	target = Vector2.INF   # a chain leg after it flies as a plain one
+	if best != null:
+		_catch(best)
+		return
+	var item: Array = []
+	best_d = r
+	for s: Array in _spots():
+		var d := Vector2(s[2]).distance_to(head)
+		if d <= best_d:
+			best_d = d
+			item = s
+	if not item.is_empty():
+		_reel(item)
+		return
+	_go_back()
 
 
 ## M117.6: the first thing lying on the floor along a -> b: [t, kind, the node or the Dictionary,
 ## where it lies (world px)], or [] for none. In the tree's order then the lists' (no ids, no draw).
 func _first_item(a: Vector2, b: Vector2) -> Array:
+	var r := Tuning.card_hook_item_reach
+	var best: Array = []
+	var best_t := 2.0
+	for s: Array in _spots():
+		var at := Vector2(s[2])
+		# M117.6b (owner: "grab hitbox for module should be increased a bit"): chips, cores and guns are
+		# caught from farther than hearts and bits.
+		var rr := r if s[0] == "pickup" else Tuning.card_hook_chip_reach
+		var t := CardGame._segment_enters(a, b, Rect2(at - Vector2(rr, rr), Vector2(rr, rr) * 2.0))
+		if t >= 0.0 and t < best_t:
+			best_t = t
+			best = [t, s[0], s[1], at]
+	return best
+
+
+## The things lying on the floor the hook may reel: [kind, the node or the Dictionary, where it lies],
+## in the tree's order then the lists' (none already at the player's feet, none still locked).
+func _spots() -> Array:
 	if game == null or not is_instance_valid(game.player):
 		return []
 	var me := game.player.global_position
@@ -155,21 +221,7 @@ func _first_item(a: Vector2, b: Vector2) -> Array:
 		for d in game.floor_guns.guns:
 			if int(d["room"]) == here and now >= int(d.get("lock", 0)):
 				spots.append(["gun", d, Vector2(d["spot"])])
-	var r := Tuning.card_hook_item_reach
-	var best: Array = []
-	var best_t := 2.0
-	for s: Array in spots:
-		var at := Vector2(s[2])
-		if at.distance_to(me) <= Tuning.card_hook_stop:
-			continue   # already at the player's feet
-		# M117.6b (owner: "grab hitbox for module should be increased a bit"): chips, cores and guns are
-		# caught from farther than hearts and bits.
-		var rr := r if s[0] == "pickup" else Tuning.card_hook_chip_reach
-		var t := CardGame._segment_enters(a, b, Rect2(at - Vector2(rr, rr), Vector2(rr, rr) * 2.0))
-		if t >= 0.0 and t < best_t:
-			best_t = t
-			best = [t, s[0], s[1], at]
-	return best
+	return spots.filter(func(s: Array) -> bool: return Vector2(s[2]).distance_to(me) > Tuning.card_hook_stop)   # not already at the player's feet
 
 
 ## M117.6: the hook caught `item` ([kind, the node or the Dictionary, where it lies]): it reels it in.

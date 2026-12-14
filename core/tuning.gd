@@ -1313,7 +1313,7 @@ var card_beast_evo_shots := 16           # Transform evolved, the last elite's a
 var card_beast_evo_damage := 2.0         # ...each this hard
 var card_trainer_capture_hp := 0.25      # Trainer: E captures a common enemy at this share of its HP or under...
 var card_trainer_capture_min := 1.0      # ...or at its last hit point (a 3 HP enemy never shows 25%)
-var card_trainer_reach := 1.6 * TILE     # ...from this near
+var card_trainer_reach := 2.1 * TILE     # ...from this near (M137.2 owner: 1.6 -> 2.1 tiles, +30%; STRATEGY MODE's CAPTURE reads it too)
 var card_trainer_champion_lv := 3        # ...a captured champion joins at this level
 var card_trainer_levels: Array[int] = [2, 5, 9, 14]   # ...a monster's own kills for LV 2, 3, 4, 5
 var card_trainer_hp := 3.0               # ...its HP at LV 1...
@@ -1442,6 +1442,9 @@ var card_clock_burst := 4                # ...the burst: this many extra shots i
 var card_clock_spread := 40.0            # ...this many degrees wide (the shot's own line in the middle)
 var card_clock_ring := 12                # evolved: the burst is a ring of this many round the player
 var card_clock_burst_mult := 1.0         # each burst shot's damage x the gun shot's own (before the beat's boost)
+# M137.2: three pairs (card-wide). IN TIME (Clock + Time-reload) has no number: the Clock's own window.
+var card_clickhook_reach := 24.0         # CLICK TO HOOK (Cursor + Grapple): at the pointer the hook takes what lies this close (world px, the Cursor's grab)
+var card_paste_min := 48.0               # COPY PASTE (Cursor + Crates): a dragged crate let go this far (world px, one tile) from where it was picked up leaves its copy there
 # M137: the HOTFIX legendary (Mutation + Path + Lucky Charm): a fight room's patch notes. Each pair is
 # [the line, its lucky version] (CardHotfix.LINES; one line of the three is lucky).
 var card_hotfix_hp: Array[float] = [0.75, 0.6]           # NERF: enemies' max HP x this

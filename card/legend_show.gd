@@ -16,6 +16,9 @@ extends Node2D
 ##   (cream, gold drop shadow), its rule line (x2, gold), its sub line (cream-lo);
 ## - 2.9 DOCK: the band folds, the dither lifts, a gold chip flies to the buff bar; play resumes at
 ##   3.3 s and the chip lands (docked).
+## M137.2 (owner 2026-12-15): every cable comes out of a socket's GOLD PINS: a member's cable ends on
+## a pin of its socket's left side (cable_end), the lock's gold traces run from a right-side pin of one
+## socket to the same pin of the next (trace_rects), each the pin's own height.
 ## No rays, no halos. reduce_flashing: no white frame, no flight; the band shows complete, holds
 ## and goes. Real time (the node runs while the tree is paused); its clock waits while anything
 ## else pauses the game (the pause menu, a panel). Art px: this node sits at the art frame's
@@ -40,6 +43,11 @@ const LINGER := 1.2      ## the rack's gold brackets stay this long after play r
 const HALF := 86         ## the band's half height, open
 const PITCH := 62        ## from one socket to the next
 const SOCK := Vector2(44, 52)   ## a socket's inside: a chip at x2
+const PINS := 6          ## M137.2: a socket's gold pins on each side...
+const PIN_TOP := 4       ## ...the first this far under the socket's inside top...
+const PIN_GAP := 8       ## ...one every PIN_GAP px...
+const PIN := Vector2(4, 3)   ## ...each this big, outside the socket's rim (2 px off its inside)
+const TRACE_PINS: Array[int] = [1, 2, 3, 4]   ## the pins the lock's traces join (the middle four)
 
 var room := Rect2()
 var tower_at := Vector2.ZERO
@@ -306,16 +314,40 @@ static func _chip_tex(id: String, state: int) -> Texture2D:
 	return KitArt.tex_of("legend_chip|%s|%d" % [id, state], func() -> KitBuf: return KitCard.chip(id, CardModules.tag_of(id), state))
 
 
+## M137.2: pin `i` (0 at the top) of the socket whose inside starts at `at`, on its right side or its left.
+static func pin_rect(at: Vector2, i: int, right: bool) -> Rect2:
+	return Rect2(at.x + (SOCK.x + 2.0 if right else -2.0 - PIN.x), at.y + PIN_TOP + i * PIN_GAP, PIN.x, PIN.y)
+
+
+## M137.2: where member `k`'s cable (of `n`) ends: the outer end of its socket's left pin 1 + k (a pin
+## of its own, so the cables come in on rows apart), at the pin's middle row.
+func cable_end(k: int, n: int) -> Vector2:
+	var pin := pin_rect(socket_at(k, n), clampi(1 + k, 0, PINS - 1), false)
+	return Vector2(pin.position.x - 1.0, pin.position.y + floorf(PIN.y / 2.0))
+
+
+## M137.2: the lock's gold traces from socket `k` to socket `k + 1` (of `n`), fully drawn: one per
+## TRACE_PINS pin, from the right pin's outer end to the next socket's left pin's, the pin's height.
+func trace_rects(k: int, n: int) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for i: int in TRACE_PINS:
+		var a := pin_rect(socket_at(k, n), i, true)
+		var b := pin_rect(socket_at(k + 1, n), i, false)
+		out.append(Rect2(a.end.x, a.position.y, b.position.x - a.end.x, PIN.y))
+	return out
+
+
 func _socket(at: Vector2, lit: bool) -> void:
 	var gold := KitArt.ramp("gold")
 	var k := KitArt.ink()
 	_rect(self, at.x - 3, at.y - 3, SOCK.x + 6, SOCK.y + 6, k)
 	_rect(self, at.x - 2, at.y - 2, SOCK.x + 4, SOCK.y + 4, gold[1] if lit else KitArt.c("ink", 2))
 	_rect(self, at.x, at.y, SOCK.x, SOCK.y, KitArt.c("ink", 1))
-	for i in 6:
+	for i in PINS:
 		var pin: Color = gold[3] if lit else KitArt.c("grey", 1)
-		_rect(self, at.x - 6, at.y + 4 + i * 8, 4, 3, pin)
-		_rect(self, at.x + SOCK.x + 2, at.y + 4 + i * 8, 4, 3, pin)
+		for right: bool in [false, true]:
+			var r := pin_rect(at, i, right)
+			draw_rect(r, pin)
 
 
 func _draw() -> void:
@@ -397,10 +429,10 @@ func _draw_inside(e: Dictionary, t: float, n: int, mods: Array) -> void:
 		for k in n:
 			var id := String(mods[k])
 			var from := tower_at + Vector2(KitTower.bay_rect(int(bays[k])).end.x, 0) + Vector2(0, bay_mid(int(bays[k])).y - tower_at.y)
-			var y1 := sy + 26.0
+			var end := cable_end(k, n)   # M137.2: on a gold pin of its socket's left side
 			var midx := room.position.x + 30.0 + k * 6.0
 			var col: Color = KitCard.tag_ramp(CardModules.tag_of(id))[3] if t >= T_PULL + k * STEP else KitArt.c("ink", 3)
-			var pts := [from, Vector2(midx, from.y), Vector2(midx, y1), Vector2(socket_at(k, n).x - 4.0, y1)]
+			var pts := [from, Vector2(midx, from.y), Vector2(midx, end.y), end]
 			for q in 3:
 				_dots(pts[q], pts[q + 1], col)
 	# The sockets, then the chips flying to them (x1 -> x2) and landing with a click.
@@ -428,12 +460,11 @@ func _draw_inside(e: Dictionary, t: float, n: int, mods: Array) -> void:
 	if t >= T_LOCK:
 		var u := 1.0 if calm else _ease((t - T_LOCK) / LOCK_IN)
 		for k in n - 1:
-			var a := socket_at(k, n).x + SOCK.x + 6.0
-			var b := socket_at(k + 1, n).x - 6.0
-			for y: float in [sy + 14.0, sy + 26.0, sy + 38.0]:
-				_rect(self, a, y, roundf((b - a) * u), 2, gold[2])
+			for r: Rect2 in trace_rects(k, n):   # M137.2: pin to pin (the pins' rows, their height)
+				_rect(self, r.position.x, r.position.y, roundf(r.size.x * u), r.size.y, gold[2])
+				_rect(self, r.position.x, r.position.y + r.size.y - 1.0, roundf(r.size.x * u), 1, gold[1])
 				if u >= 1.0 and not calm:
-					_rect(self, a + fposmod(t * 40.0 + y, b - a), y, 2, 2, Color.WHITE)
+					_rect(self, r.position.x + fposmod(t * 40.0 + r.position.y * 3.0, r.size.x - 2.0), r.position.y, 2, 2, Color.WHITE)
 		var pad := roundf((1.0 - u) * 14.0)
 		var x0 := socket_at(0, n).x
 		var x1 := socket_at(n - 1, n).x + SOCK.x

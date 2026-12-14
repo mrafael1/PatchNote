@@ -30,6 +30,11 @@ extends CardModule
 
 ## M130 SCRAPYARD (with Magnet, card-wide): a broken crate flies to the player in pieces that hit the
 ## enemies on their way, its loot pulled with them (mod_magnet.gd scrap).
+## M137.2 COPY PASTE (with Cursor, card-wide): a crate the Cursor dragged and let go leaves a copy on
+## the tile it was picked up from, once a room (paste). The copy joins the room's list as a crate of
+## its own ([col, row, "", false, true]: the 5th field marks a copy, shown at every state); what it
+## holds is drawn when it breaks, as any crate's (content: loot_rng). The dragged crate's tile moves
+## to where it was let go, so the two never stand on one tile when the room is shown again.
 
 const KINDS: Array[String] = ["bits", "heart", "feet", "hands"]
 const ALL := "all"           ## the jackpot: bits, a heart and a buff
@@ -206,11 +211,48 @@ func _tiles(room: StageRoom) -> Array[Vector2i]:
 func _show(room: StageRoom) -> void:
 	_clear_nodes()
 	var list := crates_of(room)
-	for i in mini(list.size(), shown_max()):
+	for i in list.size():
 		var q: Array = list[i]
-		if bool(q[3]):
+		if bool(q[3]) or (i >= shown_max() and not copy(q)):
 			continue
 		_stand(i, q)
+
+
+## M137.2 COPY PASTE: entry `q` of a room's list is a pasted copy.
+static func copy(q: Array) -> bool:
+	return q.size() > 4 and bool(q[4])
+
+
+## M137.2 COPY PASTE: standing crate `c` (dragged by the Cursor) was let go; `from` is where it was
+## picked up (world px). Its copy stands on that tile: once a room, only if it moved at least
+## Tuning.card_paste_min, and only on a tile no body stands on. True: pasted.
+func paste(c: CardCrate, from: Vector2) -> bool:
+	if c == null or not (c in standing()) or not game.card.has_combo(CardCombos.COPY_PASTE):
+		return false
+	var room := game.room()
+	var done: Dictionary = game.memo.get("copy_paste", {})
+	if done.has(room.index) or c.position.distance_to(from) < Tuning.card_paste_min:
+		return false
+	var list := crates_of(room)
+	if c.index < 0 or c.index >= list.size() or bool(list[c.index][3]):
+		return false
+	var tile := Vector2i((from / Tuning.TILE).floor())
+	var spot := StageRoom.tile_center(tile.x, tile.y).round()
+	var bodies: Array = game.get_tree().get_nodes_in_group(&"enemy")
+	if is_instance_valid(game.player):
+		bodies.append(game.player)
+	for b in bodies:
+		if b is Node2D and (b as Node2D).global_position.distance_to(spot) < Tuning.TILE * 0.75:
+			return false   # someone stands there: no copy (yet)
+	var to := Vector2i((c.position / Tuning.TILE).floor())
+	list[c.index][0] = to.x   # the original keeps where it was let go (the two never share a tile)
+	list[c.index][1] = to.y
+	var q: Array = [tile.x, tile.y, "", false, true]
+	list.append(q)
+	done[room.index] = true
+	game.memo["copy_paste"] = done
+	_stand(list.size() - 1, q)
+	return true
 
 
 func _stand(i: int, q: Array) -> void:

@@ -64,6 +64,9 @@ var max_items := 0
 var hot_reload := false
 var perfect_reloads := 0
 var missed_reloads := 0
+## M137.2 (the card run's IN TIME, Clock + Time-reload): -> bool, asked when a press falls outside the
+## gold window: true makes it a perfect reload all the same (empty: never). Set by the Time-reload module.
+var perfect_also := Callable()
 
 ## M69b (Arcade's draw shot, DrawShot): set by PathRunner once the `draw_shot` basic is live on the
 ## path (apply_path resets it); the holstered card then charges while the card in hand fires. A switch

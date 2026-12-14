@@ -68,6 +68,10 @@ const COOLANT := "COOLANT"                 ## Overheat + Flask: a drink empties 
 const RED_HOT := "RED HOT"                 ## Overheat + Parry: a parry vents heat; over half heat the shot goes back burning
 ## M137 (owner go 2026-12-15, FUTURE_MODULES "Second brainstorm"): the HOTFIX legendary (card-wide).
 const HOTFIX := "HOTFIX"                   ## Mutation + Path + Lucky Charm (legendary): each new fight room, pick one line of its patch notes
+## M137.2 (owner picks 2026-12-15): three pairs on the Cursor and the Clock (card-wide).
+const CLICK_TO_HOOK := "CLICK TO HOOK"     ## Cursor + Grapple: the hook flies to the pointer and takes what lies there
+const COPY_PASTE := "COPY PASTE"           ## Cursor + Crates: a dragged crate leaves a copy where it was picked up, once a room
+const IN_TIME := "IN TIME"                 ## Clock + Time-reload: a reload pressed on the beat is always perfect
 ## M117.6: rows of more than two members that work card-wide (anywhere on the card, as the pairs do),
 ## not as a run of touching bays. M128: STRATEGY MODE too (the newest legendary's way; PLAN Still open).
 const ANYWHERE: Array[String] = [CHEATER, STRATEGY_MODE, STAMPEDE, BLADE_DANCE, HOTFIX]   # M129: both new legendaries too (M131's SHORT CIRCUIT parked in M132.5); M137: HOTFIX; M137.1: STRATEGY SQUAD folded into STRATEGY MODE
@@ -107,6 +111,9 @@ const TABLE: Array = [
 	[SCRAPYARD, ["magnet", "crates"]],
 	[COOLANT, ["overheat", "flask"]],   # M132
 	[RED_HOT, ["overheat", "parry"]],
+	[CLICK_TO_HOOK, ["cursor", "grapple"]],   # M137.2
+	[COPY_PASTE, ["cursor", "crates"]],
+	[IN_TIME, ["clock", "time_reload"]],
 	[CHEATER, ["shop", "gold", "lucky_7"]],
 	[STRATEGY_MODE, ["slow_motion", "anticipation", "path"]],
 	[STAMPEDE, ["trainer", "swarm", "grapple"]],   # M129: HIVE MIND forms with it
@@ -134,6 +141,7 @@ const DESC := {
 	SCRAPYARD: "CRATES FLY AT YOU",
 	COOLANT: "DRINKS EMPTY THE HEAT", RED_HOT: "PARRIES VENT, BURN",   # M132
 	HOTFIX: "PATCH EACH FIGHT ROOM",   # M137
+	CLICK_TO_HOOK: "HOOK GOES TO POINTER", COPY_PASTE: "DRAGGED CRATES COPY", IN_TIME: "ON-BEAT RELOAD PERFECT",   # M137.2
 }
 
 ## M127 (owner 2026-12-14, mockup v44): a combo of three chips or more is a LEGENDARY: it gets its own
@@ -388,6 +396,7 @@ const SOURCE := {
 	POLARITY: "magnet", COLD_STORAGE: "magnet", LIGHTNING_ROD: "magnet", SCRAPYARD: "magnet",   # M130
 	COOLANT: "overheat", RED_HOT: "overheat",   # M132
 	HOTFIX: "mutation",   # M137: the room's rules are Mutation's
+	CLICK_TO_HOOK: "cursor", COPY_PASTE: "cursor", IN_TIME: "clock",   # M137.2
 }
 
 
