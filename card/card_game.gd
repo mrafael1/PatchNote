@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M133"
+const BUILD := "M134"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -74,7 +74,7 @@ const FUSE := &"card_fuse"             ## M77: the Fusion module's key (G), an a
 const MODULE_KEYS: Array[Key] = [KEY_SPACE, KEY_Q, KEY_C, KEY_F, KEY_G]
 const MODULE_KEY_LABELS: Array[String] = ["SPACE", "Q", "C", "F", "G"]   ## on QWERTY (M114: module_key_label reads the layout)
 const MODULE_ACTION := "card_key_%d"
-const KEYED: Array[String] = ["parry", "transform", "booster", "flask", "fusion", "undo"]   # M133: Undo
+const KEYED: Array[String] = ["parry", "transform", "booster", "flask", "fusion", "undo", "cursor"]   # M133: Undo; M134: Cursor (its drag key)
 
 static var next_seed := 0              ## a test or a tool sets the run's seed (0: from the clock)
 static var force_art := Vector2i.ZERO  ## a test or a tool sets the art frame (ZERO: from the screen)
@@ -1420,7 +1420,12 @@ func _process(delta: float) -> void:
 
 ## M93: the pointer is on the left HUD (the tower: the weapon bay and the module rack), art px.
 func pointer_over_hud() -> bool:
-	return _mouse_ui != Vector2.INF and (Rect2(0, 0, TOWER_W, art.y).has_point(_mouse_ui) or bar_hit(_mouse_ui))   # M117.4: the bar opens the chart
+	return hud_at(_mouse_ui)
+
+
+## M134: art px `ui` of the frame is on the left HUD (the tower) or the passives bar (M93, M117.4).
+func hud_at(ui: Vector2) -> bool:
+	return ui != Vector2.INF and (Rect2(0, 0, TOWER_W, art.y).has_point(ui) or bar_hit(ui))   # M117.4: the bar opens the chart
 
 
 ## M93: a chip is in the hand (a rack chip being moved, or the offered chip being dropped).

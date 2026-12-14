@@ -7,8 +7,12 @@ extends RefCounted
 ## M133: the Undo module too (its icon: a rewind arrow round a double back arrow; its widget: the
 ## rewind dial and its seconds, the key, from 1.0 the magazine lamp, OVERCLOCKED the heart lamp,
 ## evolved the echo; its install sweep). UndoFx draws the rewind in the room with the player's sprite.
+## M134: the Cursor module too (its icon: the bone and gold pointer poking, a spark at its tip; its
+## widget: the pointer over a bug on its screen, its drag key, from 1.0 the hand lamp, OVERCLOCKED
+## the lift lamp (a claw holding a bug), evolved the lime selection box; its install sweep). CursorFx
+## draws the pointer's body in the room.
 
-const IDS: Array[String] = ["overheat", "undo"]
+const IDS: Array[String] = ["overheat", "undo", "cursor"]
 ## A heat step's colour ramp and step (0..1 heat in): cold grey, then gold, orange, red.
 const HEAT_RAMPS: Array[String] = ["grey", "gold", "orange", "red"]
 
@@ -55,6 +59,8 @@ static func wave(g: KitBuf, x: int, y: int, h: int, ph: int, c: Color) -> void:
 static func icon(id: String, _r: Array) -> KitBuf:
 	if id == "undo":
 		return undo_icon()
+	if id == "cursor":
+		return cursor_icon()
 	var b := KitBuf.new(16, 16)
 	thermo(b, 2, 1, 14, 0.8)
 	var o := KitArt.ramp("orange")
@@ -67,6 +73,9 @@ static func widget(g: KitBuf, id: String, s: Dictionary, t: float) -> void:
 	if id == "undo":
 		_undo(g, s, t)
 		return
+	if id == "cursor":
+		_cursor(g, s, t)
+		return
 	_overheat(g, s, t)
 
 
@@ -74,6 +83,13 @@ static func widget(g: KitBuf, id: String, s: Dictionary, t: float) -> void:
 ## dial winds up, then the rewind flashes.
 static func sweep(id: String, s: Dictionary, u: float) -> Dictionary:
 	var out := s.duplicate()
+	if id == "cursor":
+		# The pointer comes onto the floor, pokes, then grabs.
+		out["on"] = u >= 0.2
+		out["poke"] = u >= 0.45 and u < 0.7
+		out["grab"] = "item" if u >= 0.75 else ""
+		out["held"] = u >= 0.75
+		return out
 	if id == "undo":
 		out["ready"] = clampf(u / 0.8, 0.0, 1.0)
 		out["flash"] = u >= 0.85
@@ -326,3 +342,154 @@ static func undo_sign(g: KitBuf, x: int, y: int) -> void:
 	for i in 3:
 		g.rect(x + 14 + i * 3, y + 5, 2, 2, KitArt.c("cyan", 2 + (i % 2)))
 	figure(g, x + 24, y + 2, KitArt.c("violet", 4))
+
+
+# --- M134: Cursor ----------------------------------------------------------------------------
+
+## The game's pointer (owner's "set A", bone and gold), 8 x 12, its tip at (0, 0): inked, a bone
+## face, a gold tail.
+const POINTER := [
+	"k.......",
+	"kk......",
+	"kwk.....",
+	"kwwk....",
+	"kwwwk...",
+	"kwwwwk..",
+	"kwwwwwk.",
+	"kwwwkkkk",
+	"kwkwgk..",
+	"kk.kwgk.",
+	"....kwgk",
+	".....kk.",
+]
+## A grabbing hand (9 x 7): the drag.
+const HAND := [
+	".k.k.k.k.",
+	"kwkwkwkwk",
+	"kwwwwwwwk",
+	"kwwwwwwwk",
+	".kwwwwwk.",
+	"..kwwwk..",
+	"...kkk...",
+]
+## A claw holding a bug (7 x 7): the lift.
+const LIFT := [
+	"k.k.k.k",
+	"kkkkkkk",
+	"..k.k..",
+	".rrrrr.",
+	"rRrrrRr",
+	".rrrrr.",
+	"r.r.r.r",
+]
+
+
+## The pointer at (x, y) (its tip), `lit`: its face bone and its tail gold, else greyed.
+static func pointer(g: KitBuf, x: int, y: int, lit := true) -> void:
+	var w: Color = KitArt.c("bone", 4) if lit else KitArt.c("grey", 2)
+	var gd: Color = KitArt.c("gold", 4) if lit else KitArt.c("grey", 3)
+	g.grid(POINTER, {"k": KitArt.ink(), "w": w, "g": gd}, x, y)
+
+
+## A poke's spark round a tip at (x, y): three short rays, `c`.
+static func poke_spark(g: KitBuf, x: int, y: int, c: Color) -> void:
+	g.rect(x, y - 3, 1, 2, c).rect(x - 3, y, 2, 1, c).put(x - 2, y - 2, c).put(x - 3, y - 3, c)
+
+
+## The module's 16 x 16 icon: the pointer, a gold spark at its tip.
+static func cursor_icon() -> KitBuf:
+	var a := KitBuf.new(11, 14)
+	var sp := KitArt.c("gold", 4)
+	a.put(3, 0, sp).rect(0, 2, 2, 1, sp).put(1, 0, sp)   # a spark at the tip
+	pointer(a, 3, 2)
+	# 11 x 14 in the 16 x 16 icon: cols 2..12, rows 1..14 (the chip window's centre; the plate's row
+	# holds 14 at most).
+	return KitBuf.new(16, 16).blit(a, 2, 1)
+
+
+## The small sign on the install plate (12 px tall): a bug, the pointer poking it, a spark.
+static func cursor_sign(g: KitBuf, x: int, y: int) -> void:
+	g.grid(KitMods.BUG, {"X": KitArt.c("red", 3), "k": KitArt.ink()}, x, y + 4)
+	poke_spark(g, x + 9, y + 3, KitArt.c("gold", 4))
+	pointer(g, x + 7, y + 1)
+
+
+## Cursor. s: level, on (the pointer is a body on the floor now), poke (a poke just landed), stun
+## (1.0: it stunned), grab ("item" / "crate" / "foe" / ""), held (the drag key is down), evo
+## (evolved), box (a box being drawn), box_ready (0..1: the box's wait run).
+## Every state: the pointer over a bug on its screen (a dotted ring round its tip while it is a body,
+## a spark on a poke), the drag key on the right. 1.0 adds the stars on a stun and the HAND lamp (lit
+## while it drags); OVERCLOCKED the LIFT lamp (a claw holding a bug, lit while it holds an enemy; the
+## bug on the screen is lifted then). Evolved: a lime selection box round the bug.
+static func _cursor(g: KitBuf, s: Dictionary, t: float) -> void:
+	var cy := KitArt.ramp("cyan")
+	var k := KitArt.ink()
+	var lv := clampi(int(s.get("level", 1)), 0, 2)
+	var still := bool(s.get("still", false))
+	var on := bool(s.get("on", true))
+	var poke := bool(s.get("poke", false))
+	var grab := String(s.get("grab", ""))
+	var held := bool(s.get("held", false))
+	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, cy[0], cy[2], KitArt.plate_lo(cy), cy[1])
+	KitCard._lcd(g, 3, 3, 43, 38, true)
+	# The floor's dots.
+	for j in range(7, 40, 6):
+		for i in range(6, 44, 6):
+			g.put(i, j, KitArt.c("ink", 2))
+	# Evolved: the selection box round the bug (bright while one is drawn, dim while it waits).
+	if bool(s.get("evo", false)):
+		var lm := KitArt.ramp("lime")
+		var ready := clampf(float(s.get("box_ready", 1.0)), 0.0, 1.0)
+		var bc: Color = lm[4] if bool(s.get("box", false)) else (lm[3] if ready >= 1.0 else lm[1])
+		var ph := 0 if still else int(t * 8.0) % 2
+		for i in range(4, 31):
+			if (i + ph) % 3 != 0:
+				g.put(i, 6, bc).put(i, 30, bc)
+		for j in range(6, 31):
+			if (j + ph) % 3 != 0:
+				g.put(4, j, bc).put(30, j, bc)
+	# The bug (x2): lifted (OVERCLOCKED holding an enemy), else on the floor.
+	var lifted := grab == "foe"
+	var bx := 7
+	var by := 9 if lifted else 13
+	if lifted:
+		g.rect(bx + 2, 27, 14, 2, KitArt.c("ink", 2))   # its shadow on the floor
+	var red := KitArt.ramp("red")
+	KitCard._grid_s(g, ["X.X.X.X.X", ".XXXXXXX.", "XXkXXXkXX", "XXXXXXXXX", ".XXXXXXX.", "X.X...X.X"],
+		{"X": Color.WHITE if poke and not still else red[3], "k": k}, bx, by, 2)
+	if bool(s.get("stun", false)) or lifted:
+		var gd := KitArt.c("gold", 4)
+		for sx: int in [bx + 1, bx + 12]:
+			g.put(sx + 1, by - 5, gd).rect(sx, by - 4, 3, 1, gd).put(sx + 1, by - 3, gd)
+	# The pointer (x2), its tip on the bug's back; the body's ring round the tip while it is on the floor.
+	var tx := bx + 14
+	var ty := by + 3
+	if on:
+		var rc: Color = KitArt.c("gold", 3) if grab != "" else cy[3]
+		for i in 20:
+			if i % 2 == 0:
+				var a := TAU * float(i) / 20.0
+				g.put(tx + roundi(cos(a) * 8.0), ty + roundi(sin(a) * 8.0), rc)
+	if poke:
+		var pc: Color = Color.WHITE if not still else KitArt.c("gold", 4)
+		g.rect(tx, ty - 6, 2, 3, pc).rect(tx - 6, ty, 3, 2, pc).rect(tx - 5, ty - 5, 2, 2, pc)
+	var w: Color = KitArt.c("bone", 4) if on else KitArt.c("grey", 2)
+	KitCard._grid_s(g, POINTER, {"k": k, "w": w, "g": KitArt.c("gold", 4) if on else KitArt.c("grey", 3)}, tx, ty, 2)
+	# The drag key, top right (lit while held from 1.0).
+	KitCard.key(g, 50, 4, KitCard.mod_key("cursor", "SPACE"), held and lv >= 1)
+	# 1.0: the hand lamp (lit while it drags a pickup or a crate).
+	g.rect(48, 18, 13, 10, k).rect(49, 19, 11, 8, KitArt.c("ink", 1))
+	if lv >= 1:
+		var hot := grab == "item" or grab == "crate"
+		g.grid(HAND, {"k": KitArt.c("gold", 2) if hot else KitArt.c("grey", 1), "w": KitArt.c("gold", 4) if hot else KitArt.c("bone", 1)}, 50, 19)
+	else:
+		KitCard.screw(g, 50, 21)
+		KitCard.screw(g, 55, 21)
+	# OVERCLOCKED: the lift lamp (lit while it holds an enemy).
+	g.rect(48, 30, 13, 11, k).rect(49, 31, 11, 9, KitArt.c("ink", 1))
+	if lv >= 2:
+		g.grid(LIFT, {"k": KitArt.c("gold", 4) if lifted else KitArt.c("grey", 2),
+			"r": red[3] if lifted else red[1], "R": red[4] if lifted else red[2]}, 51, 32)
+	else:
+		KitCard.screw(g, 50, 33)
+		KitCard.screw(g, 55, 33)

@@ -1,4 +1,4 @@
-# Modules: what each state gives (build M133)
+# Modules: what each state gives (build M134)
 
 Read from the code (each `card/modules/mod_*.gd` header and `core/tuning.gd`), 2026-12-07.
 M90 reworked Quick-draw, Bank, Lucky Charm (was Lucky 7) and Evolve's widget.
@@ -10,6 +10,7 @@ M132 added Overheat (Risk): teeth orange / violet. 31 modules.
 M132.2 reworked Overheat (a full bar's 2 s cooling delay) and Trace (live wire, easier loops, the blink line by default).
 M132.5: Trace is drawn by holding the dash key from Prototype (Overclocked: whenever you move, no key; with Slow motion the held key slows and draws), SHORT CIRCUIT parked, BLADE DANCE's chain teleports.
 M133 added Undo (Time, a module key): teeth cyan / orange. 32 modules.
+M134 added Cursor (Control, a module key for its drag): teeth cyan / mint. 33 modules.
 A module works on the whole card. **Proto** = PROTOTYPE (as found), **1.0** = one upgrade,
 **OC** = OVERCLOCKED (two upgrades). **Evolved** = the module sits right below an overclocked
 Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the end.
@@ -22,6 +23,7 @@ Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the en
 | **Infinite ammo** (no magazine, no reload) | fire rate x0.8 | no penalty | holding fire ramps the rate up to x1.8 over 2.5 s (resets on release) | the ramp starts full (x1.8 from the first shot) |
 | **Time-reload** (press R again in the gold window: perfect reload; outside it jams) | a perfect reload makes the first 2 rounds hot | the whole magazine is hot | the whole magazine as BIG rounds (x1.6 size, x1.25 damage) | every reload is perfect, no timing needed (both guns) |
 | **Quick-draw** (switching guns boosts every shot's damage for a few seconds; no charge, no condition) | x2 damage for 3 s | x2 for 6 s | x3 for 6 s | a kill during the boost fills it back up |
+| **Cursor** (M134. the mouse pointer is a body in the room: a circle of 15 world px at the pointer, shown by a ring; only on the room's floor, never over the HUD, never in the armory or a STRATEGY MODE turn fight. The DRAG: hold its module key (SPACE when it is your only key module) or the middle mouse button over a thing, it follows the pointer and stays where you let go; the right button stays the dash) | it POKES every enemy it touches: 1 damage, each enemy once a second | a poke also stuns 0.3 s (never a boss); the drag moves pickups (bits, hearts, keys, link chips: only over free floor) and crates (as a body: walls and bodies stop them) | the drag also lifts a common enemy (never an elite, a boss, a carrier or an ally): it does nothing while held but shots still hit it; it wriggles free after 3 s; dropped onto another enemy both take 2; not lifted again for 1 s | BOX-SELECT: a drag press on nothing draws a box; let go, every enemy inside takes 2 and is stunned 0.6 s (never a boss), then 4 s before the next box |
 
 ## Move (replace the dash; the highest one on the card owns the dash key)
 

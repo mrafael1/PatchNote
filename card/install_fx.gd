@@ -333,6 +333,10 @@ static func _sign(g: KitBuf, id: String, x: int, y: int, r: Array) -> void:
 		"undo":
 			# A double back arrow, the dotted path it runs back along, the player at its end.
 			KitMods6.undo_sign(g, x, y)
+		# M134.
+		"cursor":
+			# A bug, the pointer poking it, a spark at its tip.
+			KitMods6.cursor_sign(g, x, y)
 		# M131.
 		"trace":
 			# A loop of copper closing round a bug, a spark on it.

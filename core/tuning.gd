@@ -1409,3 +1409,17 @@ var card_undo_back_one := 3.0            # ...from 1.0 (and the magazine of the 
 var card_undo_cooldown := 8.0            # ...seconds before the key works again (every state; Overheat clears it)
 var card_undo_iframes := 0.25            # ...seconds nothing hurts after a rewind
 var card_undo_echo_mult := 1.0           # evolved: the echo's replayed shots hit this hard (x the shot's own damage)
+# M134: the CURSOR module (CONTROL): the mouse pointer is a body in the room.
+var card_cursor_radius := 15.0           # the pointer's hit circle, world px (5 art px)...
+var card_cursor_damage := 1.0            # ...a poke's damage...
+var card_cursor_gap := 1.0               # ...once this many game seconds an enemy
+var card_cursor_stun_s := 0.3            # 1.0: a poke stuns this long (never a boss)
+var card_cursor_grab := 24.0             # 1.0: the drag key takes what lies within this of the pointer (world px)
+var card_cursor_hold_s := 3.0            # OVERCLOCKED: a lifted enemy wriggles free after this long...
+var card_cursor_regrab := 1.0            # ...and cannot be lifted again for this long after a drop
+var card_cursor_thud := 2.0              # ...dropped onto another enemy: both take this
+var card_cursor_thud_reach := 36.0       # ...when their middles are this close (world px, 0.75 tile)
+var card_cursor_box_min := 24.0          # evolved: a box narrower and lower than this is a click, not a box
+var card_cursor_box_damage := 2.0        # ...each enemy inside takes this...
+var card_cursor_box_stun_s := 0.6        # ...and is stunned this long (never a boss)...
+var card_cursor_box_gap := 4.0           # ...then the box waits this many game seconds
