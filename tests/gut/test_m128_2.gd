@@ -342,6 +342,33 @@ func test_every_button_and_card_shows_its_key_and_the_panel_stays_in_the_room() 
 	assert_eq(s.reloads, 1, "the RELOAD button")
 
 
+## M128.3 (.check/m128_2/11_hand.png: the lifted card hid the next one's "3" and "4" and cut
+## "HITS NOW"): no card of the hand covers another, the selected one's brackets included, and the
+## panel still fits in the room. Fails at the M128.2 fan (CARD_STEP 48: 10 px of overlap).
+func test_m128_3_no_card_of_the_hand_covers_another() -> void:
+	await _boot()
+	_combo(true)
+	await _fight()
+	var s := game.strategy
+	var cards: Array = s.buttons().filter(func(b: Dictionary) -> bool: return b.has("card"))
+	assert_eq(cards.size(), 4, "a full hand")
+	for j in range(1, cards.size()):
+		var a := cards[j - 1]["rect"] as Rect2
+		var b := cards[j]["rect"] as Rect2
+		assert_false(a.grow(2.0).intersects(b) or a.intersects(b.grow(2.0)), "card %d and card %d side by side (a selected one's brackets included)" % [j, j + 1])
+	var room := Rect2(Vector2(game.room_at), Vector2(StageRoom.art_size()))
+	var pr := s.panel_rect()
+	assert_true(room.encloses(pr), "the wider panel stays in the room")
+	for b: Dictionary in s.buttons():
+		assert_true(pr.encloses(b["rect"]), "%s on the panel" % b["id"])
+	# Every card's cap, label and readout fit on the narrower card (StrategyView._card's layout).
+	var reads := {CardStrategy.MOVE: "5 TILES", CardStrategy.DASH: "8 TILES", CardStrategy.SHOT: "HITS NOW"}
+	reads.merge(CardStrategy.CARD_MOD)
+	for label: String in CardStrategy.CARD_RAMP:
+		assert_lte(2.0 + CardStrategy.cap_w("4") + 3.0 + KitArt.text_width(label), CardStrategy.CARD_W - 2.0, "%s fits" % label)
+		assert_lte(4.0 + KitArt.text_width(String(reads[label])), CardStrategy.CARD_W - 2.0, "%s's readout fits" % label)
+
+
 func test_the_hand_is_dealt_out_of_a_pack_and_any_press_finishes_it() -> void:
 	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = false
 	await _boot()

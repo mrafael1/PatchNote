@@ -685,9 +685,11 @@ func ghost_at() -> Vector2:
 # --- the turn panel (M128.2) -----------------------------------------------------------------------
 
 const BTN_H := 28.0           ## a button of the panel (art px)
-const CARD_W := 58.0          ## a card of the hand
+const CARD_W := 52.0          ## a card of the hand (M128.3: 58 -> 52, its cap, label and readout still fit)
 const CARD_H := 36.0
-const CARD_STEP := 48.0       ## the fan: each card overlaps the one before by CARD_W - CARD_STEP (its cap, label and readout stay clear)
+const CARD_STEP := 55.0       ## the fan: one card to the next. M128.3: CARD_W + 3, no overlap (the owner's rule: the key shows
+                              ## on each card; at 48 a lifted card covered the next one's cap and label); the selected one's
+                              ## brackets (2 px) stay in the gap
 const HAND_TOP := 6.0         ## the hand sits this far into the panel (its top row is over RELOAD / END TURN)
 const PANEL_HEAD := 16.0      ## the panel's top row (the actions left, T)
 const PANEL_PAD := 5.0
@@ -786,7 +788,7 @@ func _open_cards() -> Array[int]:
 
 
 ## The panel's buttons (art px on the frame): [{id, label, key, rect}] (the hand: {id: card index,
-## card, fan: its y offset in the fan}). The cards come first, left to right (the right one on top).
+## card, fan: its y offset in the fan}). The cards come first, left to right (M128.3: side by side).
 func buttons() -> Array:
 	var pr := panel_rect()
 	var x := pr.position.x + PANEL_PAD

@@ -474,7 +474,7 @@ func _card(b: Dictionary, r: Rect2) -> void:
 	_px(x + 1, y + 1, w - 2, 1, inkr[4] if grey else band[4])
 	var cw := _cap(String(b["key"]), Vector2(x + 2, y + 2), grey)
 	var tc: Color = KitArt.c("grey", 1) if grey else ink
-	_text(label, Vector2(x + 2 + cw + 3, y + 3), tc)   # left: the next card covers this one's right side
+	_text(label, Vector2(x + 2 + cw + 3, y + 3), tc)   # M128.3: the cards no longer overlap (CardStrategy.CARD_STEP)
 	var read := String({CardStrategy.MOVE: "5 TILES", CardStrategy.DASH: "8 TILES", CardStrategy.SHOT: "HITS NOW"}.get(label, CardStrategy.CARD_MOD.get(label, "")))
 	if grey and (label == CardStrategy.MOVE or label == CardStrategy.DASH):
 		read = "MOVED"
