@@ -97,7 +97,11 @@ ring that clears enemy shots on its line and costs a shot) and two shots that la
 END TURN (Space) plays one second of the normal game; Anticipation draws the enemies' next
 second (red lines and rings) and a red "!" on the ghost where you would be hit. Outside fights
 the game is real time. With Booster too it is **STRATEGY DECK** (M128.1): your turn is a hand of
-4 cards (MOVE, DASH, SHOT and one card per bullet mod your guns carry), play up to 3. (STEP MODE
+4 cards (MOVE, DASH, SHOT and one card per bullet mod your guns carry), play up to 3. M128.2: in
+a turn fight nothing reloads by itself: RELOAD (R) fills the magazine at once for one action (a
+shot; in the hand one of the 3 plays; Time-reload makes the first a turn free; Infinite ammo
+needs none) and SHOT waits on an empty magazine; elites, champions and bosses take x1.6 damage;
+T turns STRATEGY MODE off (real-time fights, the combo stays formed) and on again. (STEP MODE
 and HOUSE EDGE are gone since M128.) Combos of three chips or
 more (STRATEGY MODE, STRATEGY DECK, CHEATER) are **legendaries** (M127): the first time one forms in a run the game stops for its 3.3 s showcase
 (its chips ride cables into sockets, its name and its rule), then its gold chip sits in the buff bar. **FOCUS** (M108.7: Katana + Anticipation, or Katana + Slow motion, anywhere): a slash that kills slows time for a moment. **ONE CUT** (M108: Katana + Parry, anywhere): a parry sends you dashing

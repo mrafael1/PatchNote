@@ -7,11 +7,14 @@ extends SceneTree
 ## in the air): your turn with the MOVE ring, the forecast and the ghost's "!", the DASH ring, a
 ## shot landing, the enemy turn; then the stage's boss room on your turn. M128.1: with Booster too,
 ## the STRATEGY DECK showcase and the hand of four with one card selected.
+## M128.2: the turn panel (key caps), an empty magazine with RELOAD lit, T's OFF state (the plate, the
+## greyed chip and its tip), the panel on top when the player stands low, the hand mid-deal (the
+## booster opening), the dealt hand, the hand on an empty gun. Default out: .check/m128_2.
 ## --small boots the smallest art frame (534 x 300). Never opens the save (the run scene does not).
 ## A hard timer quits the tool whatever happens.
 
 const HARD_QUIT := 180.0
-var _dir := "res://.check/m128"
+var _dir := "res://.check/m128_2"
 var _small := false
 var _game: Node   # a CardGame (untyped: a tool script compiles before the autoloads exist)
 
@@ -77,7 +80,8 @@ func _form(name: String, ids: Array, bays: Array, tag: String, t := 2.4) -> void
 	_game.legend_show.set(&"age", t)
 	_game.legend_show.call(&"advance", 0.0)
 	await _wait(3)
-	await _shot(tag)
+	if tag != "":
+		await _shot(tag)
 	for i in 4:
 		_game.legend_show.call(&"advance", 4.0)
 	await _wait(3)
@@ -140,31 +144,34 @@ func _run() -> void:
 	var settings: Dictionary = (load("res://core/save_game.gd") as GDScript).call(&"state").settings
 	settings["reduce_flashing"] = false
 	await _boot()
-	await _form("STRATEGY MODE", ["slow_motion", "path", "anticipation"], [0, 2, 3], "showcase_240")
+	await _form("STRATEGY MODE", ["slow_motion", "path", "anticipation"], [0, 2, 3], "")
 	await _fight()
 	var s: RefCounted = _game.strategy
 	var me: Vector2 = _game.player.global_position
-	# MOVE: the ghost where the spy's shot comes down (its "!").
+	# The turn panel: MOVE picked, the ghost where the spy's shot comes down (its "!").
 	s.set(&"mode", "MOVE")
 	s.set(&"pointer", me + Vector2(-20, -140))
-	await _wait(3)
-	await _shot("01_move_ring")
-	s.set(&"pointer", me + Vector2(200, 120))
-	await _wait(3)
-	await _shot("02_move_safe")
+	await _wait(12)
+	await _shot("01_panel_move")
 	s.set(&"mode", "DASH")
 	s.set(&"pointer", me + Vector2(-420, 60))
 	await _wait(3)
-	await _shot("03_dash_ring")
-	# SHOT at a beetle: the tracer, the hit.
+	await _shot("02_panel_dash")
 	s.set(&"mode", "SHOT")
 	var target: Node2D = _foes()[0]
 	s.set(&"pointer", target.global_position)
 	await _wait(2)
-	await _shot("04_shot_aim")
+	await _shot("03_panel_shot")
+	# An empty magazine: SHOT dark ("EMPTY"), RELOAD lit gold.
+	var w: Object = _game.call(&"loadout").call(&"current")
+	w.set(&"mag_left", 0)
+	s.call(&"shoot_at", target.global_position)   # refused: "EMPTY: RELOAD" in the panel's top row
+	await _wait(3)
+	await _shot("04_empty_reload")
+	s.call(&"reload")
 	s.call(&"shoot_at", target.global_position)
 	await _phys(1)
-	await _shot("05_shot_landed")
+	await _shot("05_reloaded_shot")
 	s.call(&"end_turn")
 	await _phys(24)
 	await _shot("06_enemy_turn")
@@ -172,9 +179,25 @@ func _run() -> void:
 		if s.call(&"your_turn"):
 			break
 		await _phys(1)
-	s.set(&"pointer", Vector2.INF)
+	# T: real time, the OFF plate; the chip greyed, its tip under the pointer.
+	s.call(&"toggle")
+	await _phys(20)
+	await _shot("07_toggle_off")
+	var bar: Node2D = _game.get(&"buff_bar")
+	var at: Vector2 = bar.position + Vector2(load("res://systems/skins/art/kit_route.gd").call(&"slot_at", int(bar.call(&"index_of", "STRATEGY MODE")))) + Vector2(6, 6)
+	_game.set(&"_mouse_ui", at)
 	await _wait(3)
-	await _shot("07_your_turn_2")
+	await _shot("07b_toggle_off_tip")
+	s.call(&"toggle")
+	await _phys(2)
+	_game.set(&"_mouse_ui", Vector2.INF)
+	# The player low in the room: the panel sits under the plate.
+	var fl: Rect2 = load("res://card/stage_room.gd").call(&"floor_rect")
+	_game.player.global_position = Vector2(fl.get_center().x - 60, fl.end.y - 40)
+	s.set(&"mode", "MOVE")
+	s.set(&"pointer", _game.player.global_position + Vector2(160, -40))
+	await _wait(4)
+	await _shot("08_panel_top")
 	# The boss on your turn.
 	s.call(&"leave")
 	_game.call(&"dev_room", "boss")
@@ -182,34 +205,41 @@ func _run() -> void:
 		if s.call(&"your_turn"):
 			break
 		await _phys(1)
-	await _wait(6)
+	await _wait(12)
 	s.set(&"mode", "MOVE")
 	s.set(&"pointer", _game.player.global_position + Vector2(160, -60))
 	await _wait(3)
-	await _shot("08_boss_turn")
-	# M128.1: the hand (Booster as the 4th chip).
-	if (load("res://card/card_combos.gd") as GDScript).get_script_constant_map().has("STRATEGY_DECK"):
-		await _fresh()
-		await _form("STRATEGY DECK", ["slow_motion", "path", "anticipation", "booster"], [0, 1, 2, 3], "deck_showcase_240")
-		var lo: Node = _game.call(&"loadout")
-		var w: Object = lo.call(&"current")
-		var bullets := load("res://card/card_bullets.gd")
-		bullets.call(&"give", w, "pierce", false, 1)
-		await _fight()
-		s = _game.strategy
-		s.call(&"select_card", 1)
-		s.set(&"pointer", _game.player.global_position + Vector2(120, -90))
-		await _wait(3)
-		await _shot("09_hand")
-		# A hand with every kind: a movement played, a mod card selected, the PLAYED and locked looks.
-		s.set(&"hand", [{"c": "MOVE", "used": true}, {"c": "PIERCE", "used": false},
-			{"c": "DASH", "used": false}, {"c": "HEAVY", "used": false}])
-		s.set(&"played", 1)
-		s.set(&"moved", true)
-		s.call(&"select_card", 1)
-		s.set(&"pointer", _foes()[1].global_position)
-		await _wait(3)
-		await _shot("10_hand_mods")
+	await _shot("09_boss_turn")
+	# M128.1 / M128.2: the hand (Booster as the 4th chip), dealt out of a pack.
+	await _fresh()
+	await _form("STRATEGY DECK", ["slow_motion", "path", "anticipation", "booster"], [0, 1, 2, 3], "")
+	var lo: Node = _game.call(&"loadout")
+	var gun: Object = lo.call(&"current")
+	var bullets := load("res://card/card_bullets.gd")
+	bullets.call(&"give", gun, "pierce", false, 1)
+	await _fight()
+	s = _game.strategy
+	for frac: float in [0.25, 0.4, 0.62]:
+		s.set(&"deal_shift", int(s.get(&"dealt_at")) + roundi(frac * 600.0) - Time.get_ticks_msec())
+		await _wait(1)
+		await _shot("10_deal_%d" % roundi(frac * 100.0))
+	s.set(&"deal_shift", 0)
+	s.call(&"finish_deal")
+	s.set(&"hand", [{"c": "MOVE", "used": false}, {"c": "PIERCE", "used": false},
+		{"c": "SHOT", "used": false}, {"c": "DASH", "used": false}])
+	s.call(&"select_card", 1)
+	s.set(&"pointer", _foes()[1].global_position)
+	var cards: Array = (s.call(&"buttons") as Array).filter(func(b: Dictionary) -> bool: return b.has("card"))
+	_game.set(&"_mouse_ui", (cards[2]["rect"] as Rect2).get_center() + Vector2(4, 0))
+	await _wait(3)
+	await _shot("11_hand")
+	# A card played leaves the hand; the gun empty: the shot cards dark, RELOAD lit.
+	s.call(&"shoot_at", _foes()[1].global_position)
+	(lo.call(&"current") as Object).set(&"mag_left", 0)
+	_game.set(&"_mouse_ui", Vector2.INF)
+	await _phys(1)
+	await _wait(3)
+	await _shot("12_hand_empty")
 	_game.strategy.leave()
 	_game.queue_free()
 	await _wait(4)

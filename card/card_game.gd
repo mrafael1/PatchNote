@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M128.1"
+const BUILD := "M128.2"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -1236,6 +1236,8 @@ func _physics_process(delta: float) -> void:
 			_last_secs = (Engine.get_physics_frames() - _spawned_frame) / 60.0
 			offers.cleared += 1
 	for action: StringName in [&"open_pack", &"reload", &"interact", FUSE]:
+		if action == &"reload" and turn_fight():
+			continue   # M128.2: in a turn fight R is the panel's RELOAD (an action on your turn), never a timed reload
 		if Input.is_action_just_pressed(action) and not (action == &"interact" and Engine.get_physics_frames() <= _route_frame + 1):
 			press(action)
 	_module_keys_tick()
@@ -1403,6 +1405,7 @@ func _process(delta: float) -> void:
 	_forget_lost_combos()
 	_place_buff_bar()
 	buff_bar.mouse = _mouse_ui
+	buff_bar.notes = strategy_notes() if strategy != null and strategy.on_card() else {}
 	buff_bar.sync_timed(timed_buffs())
 	var seams := link_counts()
 	buff_bar.sync_counts(seams, combo_banner.held())   # M95.1: x2 / x3 on a colour's chip; M101.2: when it lands
@@ -1669,6 +1672,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		if strategy.handle(event, sui, sw):
 			get_viewport().set_input_as_handled()
 			return
+	# M128.2: T turns STRATEGY MODE off and on (real time, the enemy's turn; your turn: handle()).
+	if strategy != null and ended == &"" and event is InputEventKey and event.pressed and not event.echo \
+			and ((event as InputEventKey).physical_keycode == CardStrategy.TOGGLE_KEY or ((event as InputEventKey).physical_keycode == KEY_NONE \
+			and (event as InputEventKey).keycode == CardStrategy.TOGGLE_KEY)) and strategy.on_card() and not get_tree().paused:
+		strategy.toggle()
+		get_viewport().set_input_as_handled()
+		return
 	# M78a: the drag-swap sees the mouse first (a press on a bay also starts the armory's and the
 	# Shop's chip drag; a drop on another bay is the swap's, anywhere else theirs).
 	if ended == &"" and card != null and _rearrange_input(event):
@@ -5931,10 +5941,21 @@ func turn_fight() -> bool:
 	return strategy != null and strategy.fighting()
 
 
+## M128.2: STRATEGY MODE's (and DECK's) chip tip on the buff bar: the toggle's key and state.
+func strategy_notes() -> Dictionary:
+	var cap := CardStrategy.toggle_cap()
+	var line: Array = ["%s: REAL TIME" % cap, KitArt.c("gold", 3), false] if strategy.enabled \
+			else ["OFF  %s: TURNS" % cap, KitArt.c("grey", 3), true]
+	var out := {CardCombos.STRATEGY_MODE: line}
+	if strategy.deck_on():
+		out[CardCombos.STRATEGY_DECK] = line
+	return out
+
+
 ## M128: STRATEGY MODE's two views, made the first time a turn fight runs (never in a run without
 ## it: a node made here would shift the auto-named nodes the card hash reads).
 func _strategy_views() -> void:
-	if strategy == null or not strategy_views.is_empty() or not strategy.fighting():
+	if strategy == null or not strategy_views.is_empty() or not (strategy.fighting() or strategy.idle_off()):
 		return
 	for on_ui: bool in [false, true]:
 		var v := StrategyView.new()

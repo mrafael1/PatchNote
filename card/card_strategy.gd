@@ -17,6 +17,11 @@ extends RefCounted
 ## turn fight runs; your turn's actions come from handle() (clicks, keys 1 2 3, Space, the wheel).
 ## M128.1 STRATEGY DECK (Booster as the 4th chip): your turn's actions are a hand: deck(), draw().
 ## Nothing here draws from gameplay_rng; the hand's shuffle is on RunState.pick_rng.
+## M128.2 (owner 2026-12-14): the bar is a turn panel (key caps on every button and card); RELOAD
+## (R) is an action (one of the shots, or one of the hand's plays; Time-reload makes one a turn free)
+## and nothing reloads by itself in a turn fight; elites, champions and bosses take
+## Tuning.card_strategy_big_dmg damage while a turn fight runs; T turns STRATEGY MODE off and on
+## (`enabled`, per run, ON each time the combo forms); the hand is dealt out of a booster pack.
 
 const PAUSE := &"card_strategy"
 const OFF := 0
@@ -26,6 +31,8 @@ const MOVE := "MOVE"
 const DASH := "DASH"
 const SHOT := "SHOT"
 const END := "END"
+const RELOAD := "RELOAD"          ## M128.2: an action (R)
+const TOGGLE_KEY := KEY_T         ## M128.2: STRATEGY MODE off / on (a physical key, free in a run)
 ## M128.1: the hand's bullet-mod cards (the mockup's three), each a real CardBullets mod or x2 damage.
 const PIERCE := "PIERCE"
 const SPLIT := "SPLIT"
@@ -60,6 +67,13 @@ var played := 0
 var sel := -1
 var draws := 0
 var pending_mod := ""         ## the bullet-mod card being played on this shot (CardGame._on_shot reads it)
+## M128.2.
+var enabled := true           ## T: off = real-time fights with the combo on the card (per run; ON when it forms)
+var reloads := 0              ## RELOAD actions taken (tests)
+var free_reload_used := false ## Time-reload's free RELOAD this turn is gone
+var dealt_at := -100000       ## msec the hand was dealt (the pack's opening runs Tuning.card_strategy_deal_s)
+var deal_shift := 0           ## msec (tools: a frame of the deal)
+var _big: Array = []          ## the Health components whose taken_mult this fight set
 
 
 func _init(p_game: CardGame = null) -> void:
@@ -83,10 +97,37 @@ func selected() -> String:
 	return String(hand[sel]["c"]) if sel >= 0 and sel < hand.size() and not bool(hand[sel]["used"]) else ""
 
 
+## M128.2: the combo is on the card and T has not turned it off.
+func active() -> bool:
+	return enabled and on_card()
+
+
+## M128.2: T: STRATEGY MODE off (a running turn fight goes back to real time at once) or on (a fight
+## going on starts your turn at once). Returns `enabled`.
+func toggle() -> bool:
+	if not on_card():
+		return enabled
+	enabled = not enabled
+	if not enabled and phase != OFF:
+		leave()
+	elif enabled and phase == OFF and wanted():
+		_enter()
+	return enabled
+
+
+## M128.2: the combo is on the card, off, and a fight would be turns (the OFF plate shows).
+func idle_off() -> bool:
+	return not enabled and on_card() and _fight_here()
+
+
 ## A turn fight should run now: the combo, a room not cleared with enemies in it (or coming), the
 ## run on, nothing else in charge (the armory, a warp, the route screen, a legendary's showcase).
 func wanted() -> bool:
-	if not on_card() or game.ended != &"" or game.stage == null or not is_instance_valid(game.player):
+	return active() and _fight_here()
+
+
+func _fight_here() -> bool:
+	if game == null or game.card == null or game.ended != &"" or game.stage == null or not is_instance_valid(game.player):
 		return false
 	if game.terminal != null and game.terminal.is_open:
 		return false
@@ -111,8 +152,13 @@ func your_turn() -> bool:
 func tick(delta: float) -> void:
 	if _space_eaten and not Input.is_key_pressed(KEY_SPACE):
 		_space_eaten = false
+	if not enabled and not on_card():
+		enabled = true   # M128.2: ON again each time the combo forms
 	if phase == YOU:
 		land_all()
+	if phase != OFF:
+		hold_reloads()
+		_scale_big()
 	if not wanted():
 		if phase != OFF:
 			leave()
@@ -140,6 +186,7 @@ func _enter() -> void:
 	if game.player is CharacterBody2D:
 		(game.player as CharacterBody2D).velocity = Vector2.ZERO
 	_begin_turn()
+	_scale_big()
 
 
 func _begin_turn() -> void:
@@ -154,9 +201,12 @@ func _begin_turn() -> void:
 	moved = false
 	shots = Tuning.card_strategy_shots
 	mode = MOVE
+	free_reload_used = false
 	RunState.set_pause(PAUSE, true)
+	hold_reloads()
 	if deck_on():
 		draw()
+		dealt_at = Time.get_ticks_msec()
 
 
 ## END TURN: the world runs card_strategy_enemy_s. False when it is not your turn.
@@ -182,6 +232,13 @@ func leave() -> void:
 	sel = -1
 	RunState.set_pause(PAUSE, false)
 	HumanInput.turn_hold = false
+	_unscale_big()
+	# M128.2: real time again: an empty gun reloads as it would have after its last round.
+	var lo := game.loadout() if game != null and is_instance_valid(game.player) else null
+	if lo != null:
+		for w in lo.slots:
+			if w != null and w.has_magazine() and w.mag_left <= 0 and not w.reloading():
+				w.start_reload()
 
 
 ## Space was pressed to end the turn and is still down: the module key on it (Parry) waits.
@@ -268,8 +325,9 @@ func _clear_shots(from: Vector2, to: Vector2) -> int:
 
 
 ## A shot can be fired: your turn and a shot left (the hand: a SHOT or mod card selected).
+## M128.2: never from an empty magazine (RELOAD first).
 func can_shoot() -> bool:
-	if phase != YOU:
+	if phase != YOU or empty():
 		return false
 	if deck_on():
 		return played < Tuning.card_strategy_play and (selected() == SHOT or CARD_MOD.has(selected()))
@@ -279,6 +337,8 @@ func can_shoot() -> bool:
 ## SHOT at world point `p`: the held gun fires its real shots (they land at once: land_all), the
 ## Katana in hand slashes. False (and `said`) when the gun cannot: reloading, no gun.
 func shoot_at(p: Vector2) -> bool:
+	if phase == YOU and empty():
+		return _refuse("EMPTY: RELOAD")
 	if not can_shoot() or not is_instance_valid(game.player):
 		return false
 	var dir: Vector2 = (p - game.player.global_position)
@@ -297,7 +357,7 @@ func shoot_at(p: Vector2) -> bool:
 		if w == null:
 			return _refuse("NO GUN")
 		if w.reloading():
-			return _refuse("RELOADING")
+			return _refuse("EMPTY: RELOAD")
 		w.ready_in = 0.0
 		if w.card_hold:
 			w.card_charge = 1.0   # the railgun: a full charge, fired now
@@ -308,13 +368,123 @@ func shoot_at(p: Vector2) -> bool:
 		if w.card_hold:
 			w.card_release = false
 		if not ok:
-			return _refuse("RELOADING" if w.reloading() else "JAMMED")
+			return _refuse("EMPTY: RELOAD" if w.reloading() else "JAMMED")
+		hold_reloads()   # M128.2: the last round starts no reload in a turn fight
 	if not deck_on():
 		shots -= 1
 		mode = SHOT if shots > 0 else (MOVE if not moved else "")
 	_spend()
 	land_all()
 	return true
+
+
+# --- M128.2: RELOAD is an action ------------------------------------------------------------------
+
+## The held gun (null: none, or the Katana's blade in hand).
+func gun() -> Weapon:
+	if game == null or not is_instance_valid(game.player):
+		return null
+	var blade := game.card.module("katana") if game.card != null else null
+	if blade != null and bool(blade.call(&"in_hand")):
+		return null
+	var lo := game.loadout()
+	return lo.current() if lo != null else null
+
+
+## The held gun's magazine is empty (Infinite ammo never is; the Katana has none).
+func empty() -> bool:
+	var w := gun()
+	return w != null and w.has_magazine() and not w.card_endless and w.mag_left <= 0
+
+
+## RELOAD would do something: a magazine not full, not endless.
+func reload_needed() -> bool:
+	var w := gun()
+	return w != null and w.has_magazine() and not w.card_endless and (w.mag_left < w.magazine() or w.reloading())
+
+
+## Time-reload on the card: its perfect reload makes one RELOAD a turn free.
+func reload_free() -> bool:
+	return not free_reload_used and game.card != null and game.card.module("time_reload") != null
+
+
+## RELOAD can be taken now: your turn, something to reload, and its cost (a shot; the hand: a play).
+func can_reload() -> bool:
+	if phase != YOU or not reload_needed():
+		return false
+	if reload_free():
+		return true
+	return played < Tuning.card_strategy_play if deck_on() else shots >= 1
+
+
+## What RELOAD costs now ("FREE", "1 SHOT", "1 PLAY").
+func reload_cost() -> String:
+	if reload_free():
+		return "FREE"
+	return "1 PLAY" if deck_on() else "1 SHOT"
+
+
+## RELOAD (R): the held gun's magazine is full at once, for one action. False (and `said`) if not.
+func reload() -> bool:
+	if phase != YOU:
+		return false
+	if not reload_needed():
+		var g := gun()
+		return _refuse("FULL" if g != null and g.has_magazine() and not g.card_endless else "NO NEED")
+	if not can_reload():
+		return _refuse("NO ACTION LEFT")
+	var w := gun()
+	w.reload_left = 0.0
+	w.reload_ticks = -1
+	w.mag_left = w.magazine()
+	reloads += 1
+	if reload_free():
+		free_reload_used = true
+	elif deck_on():
+		played += 1
+		if played >= Tuning.card_strategy_play:
+			sel = -1
+			mode = ""
+	else:
+		shots -= 1
+	if not deck_on():
+		mode = SHOT if shots > 0 else (MOVE if not moved else "")
+	return true
+
+
+## No reload runs by itself in a turn fight: a reload under way stops (the magazine stays as it is;
+## RELOAD fills it). Every gun held.
+func hold_reloads() -> void:
+	var lo := game.loadout() if game != null and is_instance_valid(game.player) else null
+	if lo == null:
+		return
+	for w in lo.slots:
+		if w != null and w.reload_left > 0.0:
+			w.reload_left = 0.0
+			w.reload_ticks = -1
+
+
+## An elite, a champion or a boss (their HP is the fight's length).
+static func big(foe: Node) -> bool:
+	return foe != null and (foe.get(&"card_boss") == true or foe.get(&"card_elite") == true or foe.has_meta(&"card_champion"))
+
+
+## While a turn fight runs, the big ones take Tuning.card_strategy_big_dmg damage.
+func _scale_big() -> void:
+	for e in game.get_tree().get_nodes_in_group(&"enemy"):
+		if not big(e):
+			continue
+		var h := Component.find(e, Health) as Health
+		if h != null and h.taken_mult != Tuning.card_strategy_big_dmg:
+			h.taken_mult = Tuning.card_strategy_big_dmg
+			_big.append(h)
+
+
+func _unscale_big() -> void:
+	for h: Variant in _big:
+		if is_instance_valid(h):
+			(h as Health).taken_mult = 1.0
+	_big.clear()
 
 
 func _refuse(what: String) -> bool:
@@ -362,7 +532,7 @@ func pick(i: int) -> bool:
 	if deck_on():
 		return select_card(i)
 	var m: String = [MOVE, DASH, SHOT][i] if i >= 0 and i < 3 else ""
-	if m == "":
+	if m == "" or off(m):
 		return false
 	mode = m
 	return true
@@ -426,7 +596,9 @@ func card_open(i: int) -> bool:
 	if i < 0 or i >= hand.size() or bool(hand[i]["used"]) or played >= Tuning.card_strategy_play:
 		return false
 	var c := String(hand[i]["c"])
-	return not ((c == MOVE or c == DASH) and moved)
+	if c == MOVE or c == DASH:
+		return not moved
+	return not empty()   # M128.2: a shot card waits for a RELOAD
 
 
 func select_card(i: int) -> bool:
@@ -510,31 +682,134 @@ func ghost_at() -> Vector2:
 	return game.player.global_position if is_instance_valid(game.player) else Vector2.ZERO
 
 
-# --- the bar ----------------------------------------------------------------------------------------
+# --- the turn panel (M128.2) -----------------------------------------------------------------------
 
-## The bar's buttons (art px on the frame): [{id, label, rect}] (the hand: {id: card index, card}).
-func buttons() -> Array:
+const BTN_H := 28.0           ## a button of the panel (art px)
+const CARD_W := 58.0          ## a card of the hand
+const CARD_H := 36.0
+const CARD_STEP := 48.0       ## the fan: each card overlaps the one before by CARD_W - CARD_STEP (its cap, label and readout stay clear)
+const HAND_TOP := 6.0         ## the hand sits this far into the panel (its top row is over RELOAD / END TURN)
+const PANEL_HEAD := 16.0      ## the panel's top row (the actions left, T)
+const PANEL_PAD := 5.0
+
+## The key cap of a button (the layout's own label).
+static func key_cap(id: Variant) -> String:
+	if id is int:
+		return InputSetup.physical_cap([KEY_1, KEY_2, KEY_3, KEY_4][clampi(int(id), 0, 3)])
+	match String(id):
+		MOVE:
+			return InputSetup.physical_cap(KEY_1)
+		DASH:
+			return InputSetup.physical_cap(KEY_2)
+		SHOT:
+			return InputSetup.physical_cap(KEY_3)
+		RELOAD:
+			return InputSetup.physical_cap(KEY_R)
+		END:
+			return "SPACE"
+	return ""
+
+
+## The toggle's key cap ("T" on QWERTY).
+static func toggle_cap() -> String:
+	return InputSetup.physical_cap(TOGGLE_KEY)
+
+
+## A key cap's width (art px): the small font's text and 7.
+static func cap_w(cap: String) -> float:
+	return KitArt.text_width(cap) + 7.0
+
+
+## A plain button's width: its cap, its label in the big font.
+static func button_w(id: String) -> float:
+	var label := "END TURN" if id == END else id
+	return maxf(56.0, 4.0 + cap_w(key_cap(id)) + 3.0 + KitArt.text_width(label, true) + 5.0)
+
+
+## The panel's rect on the art frame (the bottom of the room; the top, under the turn plate, when
+## the player stands where it would cover them).
+func panel_rect() -> Rect2:
 	var room := Rect2(Vector2(game.room_at), Vector2(StageRoom.art_size()))
-	var y := minf(room.end.y + 4.0, float(game.art.y) - 21.0)
+	var w := PANEL_PAD * 2.0
+	var h := PANEL_HEAD + PANEL_PAD
+	if deck_on():
+		var n := maxi(1, _open_cards().size())
+		w += (n - 1) * CARD_STEP + CARD_W + 8.0 + button_w(RELOAD) + 4.0 + button_w(END)
+		h = HAND_TOP + CARD_H + 4.0 + PANEL_PAD
+	else:
+		for id: String in [MOVE, DASH, SHOT, RELOAD, END]:
+			w += button_w(id) + 4.0
+		w -= 4.0
+		h += BTN_H
+	w = minf(w, room.size.x - 8.0)
+	var x := roundf(room.get_center().x - w / 2.0)
+	var y := room.end.y - 16.0 - h   # on the floor's bottom edge (the room's last row is under the console line)
+	if on_top():
+		# Over the room's top wall, the turn plate in its top row (the boss's room: under its bar and plate).
+		y = room.position.y + (59.0 if boss_room() else 4.0)
+		if game.hud != null and not game.hud.map_ripped:
+			# Left of the minimap (it sits in the room's top right).
+			var m: Rect2 = game.hud.map_rect()
+			m.position += game.hud.position
+			if Rect2(x, y, w, h).intersects(m):
+				x = maxf(room.position.x + 4.0, m.position.x - 4.0 - w)
+	return Rect2(x, y, w, h)
+
+
+## The boss's room (its health bar on the room's top edge).
+func boss_room() -> bool:
+	return game.stage != null and game.room().kind == StageRoom.BOSS
+
+
+## The turn plate is the panel's top row (the panel at the top of a room that is not the boss's).
+func plate_in_panel() -> bool:
+	return phase == YOU and on_top() and not boss_room()
+
+
+## The panel goes to the room's top: the player stands in its band at the bottom.
+func on_top() -> bool:
+	if not is_instance_valid(game.player):
+		return false
+	var room := Rect2(Vector2(game.room_at), Vector2(StageRoom.art_size()))
+	var py: float = room.position.y + game.player.global_position.y / CardGame.WORLD_PX
+	var h := HAND_TOP + CARD_H + 4.0 + PANEL_PAD if deck_on() else PANEL_HEAD + PANEL_PAD + BTN_H
+	return py > room.end.y - 16.0 - h - 20.0
+
+
+## The hand's cards still in it (played cards leave): their indices.
+func _open_cards() -> Array[int]:
+	var out: Array[int] = []
+	for i in hand.size():
+		if not bool(hand[i]["used"]):
+			out.append(i)
+	return out
+
+
+## The panel's buttons (art px on the frame): [{id, label, key, rect}] (the hand: {id: card index,
+## card, fan: its y offset in the fan}). The cards come first, left to right (the right one on top).
+func buttons() -> Array:
+	var pr := panel_rect()
+	var x := pr.position.x + PANEL_PAD
+	var y := pr.position.y + PANEL_HEAD
 	var out: Array = []
 	if deck_on():
-		var cw := 52.0
-		var n := hand.size()
-		var total := n * (cw + 4.0) - 4.0 + 8.0 + 64.0
-		var x := roundf(room.get_center().x - total / 2.0)
-		var cy := minf(room.end.y + 4.0, float(game.art.y) - 31.0)   # a card is 30 high: all of it on screen
-		for i in n:
-			out.append({"id": i, "label": String(hand[i]["c"]), "rect": Rect2(x + i * (cw + 4.0), cy, cw, 30.0), "card": hand[i]})
-		out.append({"id": END, "label": "END TURN", "rect": Rect2(x + n * (cw + 4.0) + 4.0, cy + 5.0, 64.0, 20.0)})
+		var open := _open_cards()
+		var n := open.size()
+		for j in n:
+			var i := open[j]
+			var mid := (n - 1) / 2.0
+			var fan := roundf(absf(j - mid) * absf(j - mid) * 1.5)
+			out.append({"id": i, "label": String(hand[i]["c"]), "key": key_cap(i), "card": hand[i], "fan": fan,
+				"rect": Rect2(x + j * CARD_STEP, pr.position.y + HAND_TOP, CARD_W, CARD_H)})
+		x += maxi(1, n) * CARD_STEP - CARD_STEP + CARD_W + 8.0
+		for id: String in [RELOAD, END]:
+			out.append({"id": id, "label": "END TURN" if id == END else id, "key": key_cap(id),
+				"rect": Rect2(x, y, button_w(id), BTN_H)})
+			x += button_w(id) + 4.0
 		return out
-	var widths := [[MOVE, 44.0], [DASH, 44.0], [SHOT, 56.0], [END, 64.0]]
-	var total2 := 0.0
-	for wv: Array in widths:
-		total2 += float(wv[1]) + 6.0
-	var x2 := roundf(room.get_center().x - (total2 - 6.0) / 2.0)
-	for wv: Array in widths:
-		out.append({"id": String(wv[0]), "label": "END TURN" if wv[0] == END else String(wv[0]), "rect": Rect2(x2, y, float(wv[1]), 20.0)})
-		x2 += float(wv[1]) + 6.0
+	for id: String in [MOVE, DASH, SHOT, RELOAD, END]:
+		out.append({"id": id, "label": "END TURN" if id == END else id, "key": key_cap(id), "rect": Rect2(x, y, button_w(id), BTN_H)})
+		x += button_w(id) + 4.0
 	return out
 
 
@@ -546,25 +821,90 @@ func off(id: Variant) -> bool:
 		DASH:
 			return moved or shots < 1
 		SHOT:
-			return shots < 1
+			return shots < 1 or empty()
+		RELOAD:
+			return not can_reload()
 	return false
 
 
+## The panel's readout under a button's label.
+func readout(id: String) -> String:
+	var w := gun()
+	match id:
+		MOVE:
+			return "USED" if moved else "5 TILES"
+		DASH:
+			return "USED" if moved else "-1 SHOT"
+		SHOT:
+			if empty():
+				return "EMPTY"
+			if w != null and w.has_magazine() and not w.card_endless:
+				return "MAG %d/%d" % [w.mag_left, w.magazine()]
+			return "HITS NOW"
+		RELOAD:
+			if not reload_needed():
+				return "FULL" if w != null and w.has_magazine() and not w.card_endless else "NO NEED"
+			return reload_cost()
+		END:
+			return "FOES PLAY %d S" % roundi(Tuning.card_strategy_enemy_s)
+	return ""
+
+
+# --- the hand's deal (M128.2) ----------------------------------------------------------------------
+
+## The pack's opening runs (0..1 done; 1: the hand is out). Under reduce_flashing the cards are just there.
+func deal_frac() -> float:
+	if not deck_on() or phase != YOU or SaveGame.reduce_flashing():
+		return 1.0
+	return clampf((Time.get_ticks_msec() + deal_shift - dealt_at) / (Tuning.card_strategy_deal_s * 1000.0), 0.0, 1.0)
+
+
+func dealing() -> bool:
+	return deal_frac() < 1.0
+
+
+## Any input finishes the deal at once.
+func finish_deal() -> void:
+	dealt_at = Time.get_ticks_msec() + deal_shift - roundi(Tuning.card_strategy_deal_s * 1000.0) - 1
+
+
+## The card under the pointer (a hand index, -1: none); the right-most card is on top.
+func hovered_card() -> int:
+	if not deck_on() or game._mouse_ui == Vector2.INF:
+		return -1
+	var bs := buttons()
+	for j in range(bs.size() - 1, -1, -1):
+		var b: Dictionary = bs[j]
+		if b.has("card") and (b["rect"] as Rect2).has_point(game._mouse_ui):
+			return int(b["id"])
+	return -1
+
+
 ## The run's input while a turn fight runs (CardGame._unhandled_input; `ui` the pointer on the art
-## frame, `world` in the room). Your turn: a click on the bar picks, in the room acts; 1 2 3 (and
-## 4 for the hand) pick; Space ends the turn; the wheel switches guns. True: taken.
+## frame, `world` in the room). Your turn: a click on the panel picks, in the room acts; 1 2 3 (and
+## 4 for the hand) pick; R reloads; T turns STRATEGY MODE off; Space ends the turn; the wheel
+## switches guns. A press while the hand is dealt finishes the deal (and still acts). True: taken.
 func handle(event: InputEvent, ui: Vector2, world: Vector2) -> bool:
 	if phase != YOU:
 		return false
+	if (event is InputEventKey or event is InputEventMouseButton) and event.is_pressed() and dealing():
+		finish_deal()
 	if event is InputEventKey:
 		var ke := event as InputEventKey
 		if not ke.pressed or ke.echo:
 			return false
-		if ke.keycode == KEY_SPACE:
+		var code := ke.physical_keycode if ke.physical_keycode != KEY_NONE else ke.keycode
+		if ke.keycode == KEY_SPACE or code == KEY_SPACE:
 			end_turn()
 			return true
+		if code == TOGGLE_KEY:
+			toggle()
+			return true
+		if code == KEY_R:
+			reload()
+			return true
 		var keys := [KEY_1, KEY_2, KEY_3, KEY_4]
-		var i := keys.find(ke.physical_keycode if ke.physical_keycode != KEY_NONE else ke.keycode)
+		var i := keys.find(code)
 		if i < 0:
 			i = keys.find(ke.keycode)
 		if i >= 0 and (i < 3 or deck_on()):
@@ -582,15 +922,21 @@ func handle(event: InputEvent, ui: Vector2, world: Vector2) -> bool:
 			return true
 		if mb.button_index != MOUSE_BUTTON_LEFT:
 			return mb.button_index == MOUSE_BUTTON_RIGHT and _in_room(ui)
-		for b: Dictionary in buttons():
+		var bs := buttons()
+		for j in range(bs.size() - 1, -1, -1):
+			var b: Dictionary = bs[j]
 			if (b["rect"] as Rect2).grow(1.0).has_point(ui):
-				if b["id"] is String and String(b["id"]) == END:
-					end_turn()
-				elif b["id"] is int:
+				if b["id"] is int:
 					select_card(int(b["id"]))
+				elif String(b["id"]) == END:
+					end_turn()
+				elif String(b["id"]) == RELOAD:
+					reload()
 				elif not off(b["id"]):
 					mode = String(b["id"])
 				return true
+		if panel_rect().grow(1.0).has_point(ui):
+			return true   # the panel's own face: nothing under it acts
 		if _in_room(ui):
 			act(world)
 			return true

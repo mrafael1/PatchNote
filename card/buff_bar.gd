@@ -18,6 +18,9 @@ const FLASH_MS := 150
 var chips: Array = []
 var extras := {}             ## the armory's LINK BOOST per snap tag (GameCard.link_extra): the readouts count it
 var mouse := Vector2.INF
+## M128.2: a chip's extra tip line and whether it is switched off: name -> [text, Color, off: bool]
+## (STRATEGY MODE / DECK: "T: REAL TIME", or "OFF, T: TURNS" greyed). CardGame sets it every frame.
+var notes := {}
 var _flash_at := -100000
 var _last := -1
 
@@ -338,6 +341,10 @@ func _draw() -> void:
 			cn = 3 if pulse_lit(now) else 1   # M127: the gold chip's slow pulse
 		draw_texture(chip_tex(String(c["kind"]), String(c["name"]), String(c["src"]), frac, flash and i == chips.size() - 1,
 				cn, boosted(c)), Vector2(KitRoute.slot_at(i)))
+		var note: Array = notes.get(String(c["name"]), [])
+		if note.size() > 2 and bool(note[2]):
+			# M128.2: switched off (T): the chip greyed under the ink's dither.
+			draw_rect(Rect2(Vector2(KitRoute.slot_at(i)), Vector2(KitRoute.CHIP, KitRoute.CHIP_H)), KitArt.alpha(KitArt.c("ink", 0), 0.6))
 	if flash:
 		var sz := Vector2(size())
 		draw_rect(Rect2(Vector2(0.5, 0.5), sz - Vector2.ONE), KitArt.c("gold", 4), false, 1.0)
@@ -346,6 +353,9 @@ func _draw() -> void:
 		return
 	# The rack's dark tags, under the chip (tip_lines).
 	var lines := tip_lines(chips[h], extras)
+	var note2: Array = notes.get(String(chips[h]["name"]), [])
+	if note2.size() > 1:
+		lines.append([String(note2[0]), note2[1]])   # M128.2: the toggle's key and state
 	var at := Vector2(KitRoute.slot_at(h)) + Vector2(0, KitRoute.CHIP_H + 4)
 	# M117.3 (owner 2026-12-13: "add its icon when hovering the secret combo next to its name"): the
 	# modules that made it, right of its name's tag; the lines under it step down to clear them.
