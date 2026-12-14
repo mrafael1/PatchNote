@@ -174,6 +174,8 @@ func _fight_here() -> bool:
 		return false
 	if game.legend_show != null and game.legend_show.busy():
 		return false
+	if game.hotfix != null and game.hotfix.is_open():
+		return false   # M137: HOTFIX's card first; the turns begin once its line is picked
 	return not game.room().cleared and game.enemies_left() > 0
 
 

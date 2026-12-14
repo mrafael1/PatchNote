@@ -1441,3 +1441,19 @@ var card_clock_burst := 4                # ...the burst: this many extra shots i
 var card_clock_spread := 40.0            # ...this many degrees wide (the shot's own line in the middle)
 var card_clock_ring := 12                # evolved: the burst is a ring of this many round the player
 var card_clock_burst_mult := 1.0         # each burst shot's damage x the gun shot's own (before the beat's boost)
+# M137: the HOTFIX legendary (Mutation + Path + Lucky Charm): a fight room's patch notes. Each pair is
+# [the line, its lucky version] (CardHotfix.LINES; one line of the three is lucky).
+var card_hotfix_hp: Array[float] = [0.75, 0.6]           # NERF: enemies' max HP x this
+var card_hotfix_slow: Array[float] = [0.8, 0.65]         # NERF: enemies' speed x this
+var card_hotfix_shots: Array[float] = [0.7, 0.5]         # NERF: enemy shots' speed x this
+var card_hotfix_nap: Array[float] = [3.0, 6.0]           # NERF: enemies wake this many game seconds later
+var card_hotfix_remove: Array[int] = [1, 2]              # REMOVED: this many commons go (one always stays)
+var card_hotfix_hits: Array[int] = [1, 2]                # REMOVED: this many hits on you are stopped whole
+var card_hotfix_iframes := 0.6                           # ...with this many seconds of i-frames after each
+var card_hotfix_kill_bits: Array[int] = [2, 4]           # TRADE: bits a kill...
+var card_hotfix_kill_speed := 1.2                        # ...for enemies this much faster
+var card_hotfix_glass_hp := 0.5                          # TRADE: enemies' max HP x this (your hits count double)...
+var card_hotfix_glass_shots: Array[float] = [1.4, 1.2]   # ...for enemy shots this much faster
+var card_hotfix_hearts: Array[int] = [1, 2]              # TRADE: hearts on the clear, for one more enemy
+var card_hotfix_clear_bits: Array[int] = [20, 40]        # TRADE: bits on the clear...
+var card_hotfix_clear_hp := 1.3                          # ...for enemies' max HP x this

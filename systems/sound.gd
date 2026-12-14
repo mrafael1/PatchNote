@@ -173,7 +173,7 @@ func play(key: StringName, pitch_jitter := 0.04, pitch := 1.0) -> bool:
 			db += SoundKit.DUCK_DB
 		p.volume_db = db
 	last_pitch = pitch * pitch_for(RunState.felt_time_scale())
-	if silent:
+	if silent or not p.is_inside_tree():   # a scene leaving the tree (the card ejects its modules on exit) plays nothing
 		return true
 	p.pitch_scale = last_pitch * (1.0 + _rng.randf_range(-pitch_jitter, pitch_jitter))
 	p.play()

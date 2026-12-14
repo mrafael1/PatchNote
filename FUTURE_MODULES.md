@@ -257,6 +257,6 @@ shoots (BUILT M133 as UNDO's evolution), CURSOR's box-select (BUILT M134 as CURS
   lays trace from where you start to where you land; BUILT M131, owner pick 2026-12-14; removed
   M132.2: the blink line is Trace's default now, a live wire hurting crossers).
 - **HOTFIX** (Mutation + Path + Lucky Charm): at each room's door, pick one line of patch notes for
-  that room (a nerf to them, a removal, a trade for you).
+  that room (a nerf to them, a removal, a trade for you). BUILT M137, PLAN 2.70.
 - Not picked: FORK() (UNDO + Trainer + Slow motion: each undo leaves a replaying past self). The
   four pairs GRIND, THROWAWAY, GRAZE, FRIENDLY FIRE were not commented on.

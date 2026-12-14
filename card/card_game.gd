@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M136"
+const BUILD := "M137"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -219,6 +219,7 @@ var combo_banner: ComboBanner
 var legend_show: LegendShow   ## M127: a legendary combo's showcase (the game stops for it)
 ## M128: STRATEGY MODE's turn fights (made with the run; its two views the first time a fight runs).
 var strategy: CardStrategy
+var hotfix: CardHotfix   ## M137: the HOTFIX legendary's patch notes (a RefCounted: nothing the hash reads)
 var strategy_views: Array[StrategyView] = []
 ## M94 (owner 2026-12-07): the buff bar (the banner docks into it), and the HUD's connectors.
 var buff_bar: BuffBar
@@ -744,6 +745,7 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 	tower.height = art.y
 	card = GameCard.new(self)
 	strategy = CardStrategy.new(self)   # M128 (a RefCounted: no node, nothing the hash reads)
+	hotfix = CardHotfix.new(self)   # M137: does nothing (no draw) unless HOTFIX is on the card
 	offers = CardOffers.new()
 	tower.game_card = card
 	tower.seated.connect(_on_seated)
@@ -1015,6 +1017,8 @@ func enter_room(index: int, from: String) -> void:
 	_spawned_frame = Engine.get_physics_frames()
 	perch.on_room_entered(not r.cleared, r.kind == StageRoom.BOSS or tutorial != null)   # M116.1: a boss or the tutorial talks through the fight
 	card.each(&"on_room_entered", [r])
+	if hotfix != null:
+		hotfix.on_room_entered(r)   # M137: HOTFIX's card (after Mutation's rule is on); the last room's line ends
 	_offers_ahead(r)
 	_carrier_pending = tutorial == null and not no_carriers and r.offer and not r.cleared and not r.carry_done
 	_gravity_room(r)
@@ -1216,6 +1220,7 @@ func _physics_process(delta: float) -> void:
 		_end_gravity()   # M81a: the floor settles with the fight
 		room_view.queue_redraw()
 		card.each(&"on_room_cleared", [r])
+		hotfix.on_room_cleared(r)   # M137: a TRADE line pays, the line ends
 		perch.on_fight_over()   # M116.1: a line that waited is said now
 		if r.kind == StageRoom.BOSS:
 			# The boss is down: the arena unseals; its reward comes when it has glitched out.
@@ -1257,6 +1262,7 @@ func _physics_process(delta: float) -> void:
 	card.tick_offline(delta)
 	_beast_keys()
 	card.each(&"tick", [delta])
+	hotfix.tick()   # M137: the picked line lands on the room's enemies (and its shots)
 	if mimic_view != null:
 		_watch_mimic()
 	if is_instance_valid(core_view):
@@ -1671,6 +1677,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		if route.handle(event):
 			get_viewport().set_input_as_handled()
 		return
+	# M137: HOTFIX's patch notes card takes everything but Esc (the pause menu opens over it).
+	if hotfix != null and hotfix.is_open():
+		var hat := Vector2.INF
+		if event is InputEventMouse:
+			hat = ((event as InputEventMouse).position - _ui.position) / k - hotfix.view.position
+		if hotfix.view.handle(event, hat):
+			get_viewport().set_input_as_handled()
+			return
+		if not event.is_action_pressed(&"pause"):
+			return
 	if panels.mode != &"":
 		_panel_input(event)
 		return
@@ -3771,6 +3787,8 @@ func _dress(entity: Node) -> void:
 	entity.add_child(actor)
 	if kind == &"enemy" and card != null:
 		card.each(&"on_enemy_spawned", [entity])
+		if hotfix != null:
+			hotfix.on_enemy_spawned(entity)   # M137
 
 
 static func _half_height(entity: Node) -> float:
@@ -3791,6 +3809,7 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 		tally[look] = int(tally.get(look, 0)) + 1
 	if info is DamageInfo and (info as DamageInfo).faction == &"player":
 		card.each(&"on_kill", [enemy, info])
+		hotfix.on_kill(enemy)   # M137: TRADE "bits"
 	card.each(&"on_enemy_died", [enemy])
 	var at := (enemy as Node2D).global_position if enemy is Node2D else Vector2.ZERO
 	var inside := StageRoom.floor_rect().grow(-12.0)
@@ -5572,6 +5591,8 @@ func _guard_hit(info: DamageInfo) -> bool:
 		for m in card.in_seq():
 			if m.slot >= 0 and m.guard_hit(info):
 				return true
+		if hotfix != null and hotfix.guard_hit(info):
+			return true   # M137: REMOVED "THE FIRST HIT ON YOU"
 	return _backup_revive(info)
 
 

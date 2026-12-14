@@ -63,9 +63,11 @@ const SCRAPYARD := "SCRAPYARD"             ## Magnet + Crates: a broken crate fl
 ## M132 (owner approved as drafted 2026-12-14): the Overheat module's pairs (card-wide).
 const COOLANT := "COOLANT"                 ## Overheat + Flask: a drink empties the heat bar
 const RED_HOT := "RED HOT"                 ## Overheat + Parry: a parry vents heat; over half heat the shot goes back burning
+## M137 (owner go 2026-12-15, FUTURE_MODULES "Second brainstorm"): the HOTFIX legendary (card-wide).
+const HOTFIX := "HOTFIX"                   ## Mutation + Path + Lucky Charm (legendary): each new fight room, pick one line of its patch notes
 ## M117.6: rows of more than two members that work card-wide (anywhere on the card, as the pairs do),
 ## not as a run of touching bays. M128: STRATEGY MODE too (the newest legendary's way; PLAN Still open).
-const ANYWHERE: Array[String] = [CHEATER, STRATEGY_MODE, STRATEGY_SQUAD, STAMPEDE, BLADE_DANCE]   # M129: both new legendaries too (M131's SHORT CIRCUIT parked in M132.5)
+const ANYWHERE: Array[String] = [CHEATER, STRATEGY_MODE, STRATEGY_SQUAD, STAMPEDE, BLADE_DANCE, HOTFIX]   # M129: both new legendaries too (M131's SHORT CIRCUIT parked in M132.5); M137: HOTFIX
 
 ## [name, members], in table order (combos() lists what it finds in this order).
 const TABLE: Array = [
@@ -107,6 +109,7 @@ const TABLE: Array = [
 	[STRATEGY_SQUAD, ["slow_motion", "anticipation", "path", "trainer"]],   # M132.3 (was STRATEGY DECK's row): both form (the squad needs the mode)
 	[STAMPEDE, ["trainer", "swarm", "grapple"]],   # M129: HIVE MIND forms with it
 	[BLADE_DANCE, ["katana", "parry", "slow_motion"]],   # M129: ONE CUT and FOCUS form with it (BLADE DANCE wins while slowed)
+	[HOTFIX, ["mutation", "path", "lucky_7"]],   # M137: CardHotfix (card/card_hotfix.gd)
 ]
 
 ## M98 (owner 2026-12-09): what each secret combo does, one tag line (22 characters at most): the
@@ -129,6 +132,7 @@ const DESC := {
 	POLARITY: "HOOK DRAGS LOOT+SHOTS", COLD_STORAGE: "PULLED BITS BANK X2", LIGHTNING_ROD: "PARRY THE BENT SHOTS",
 	SCRAPYARD: "CRATES FLY AT YOU",
 	COOLANT: "DRINKS EMPTY THE HEAT", RED_HOT: "PARRIES VENT, BURN",   # M132
+	HOTFIX: "PATCH EACH FIGHT ROOM",   # M137
 }
 
 ## M127 (owner 2026-12-14, mockup v44): a combo of three chips or more is a LEGENDARY: it gets its own
@@ -140,6 +144,7 @@ const LEGEND := {
 	STRATEGY_SQUAD: ["YOUR MONSTERS TAKE TURNS", "AFTER YOURS: 2 ACTIONS EACH, YOUR ORDERS"],   # M132.4
 	STAMPEDE: ["THE HOOK SENDS THE TEAM", "YOUR MONSTERS CHARGE DOWN ITS LINE"],
 	BLADE_DANCE: ["SLOWED PARRIES CHAIN", "YOU BLINK TO EACH PARRIED FOE AND CUT"],   # M132.5: the chain teleports
+	HOTFIX: ["PATCH EVERY FIGHT", "EACH NEW ROOM: PICK ONE LINE OF ITS NOTES"],   # M137
 }
 
 
@@ -382,6 +387,7 @@ const SOURCE := {
 	SPEED_LOADER: "time_reload", STAMPEDE: "grapple", BLADE_DANCE: "parry",
 	POLARITY: "magnet", COLD_STORAGE: "magnet", LIGHTNING_ROD: "magnet", SCRAPYARD: "magnet",   # M130
 	COOLANT: "overheat", RED_HOT: "overheat",   # M132
+	HOTFIX: "mutation",   # M137: the room's rules are Mutation's
 }
 
 
