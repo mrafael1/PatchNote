@@ -99,16 +99,17 @@ it lasts the whole run and it levels.
 Some pairs interact anywhere on the card (for example Grapple + Auto-fire: the hook throws
 itself every 3 s; Time-reload + Infinite ammo: free hot rounds every 3 s). **STRATEGY MODE**
 (M128: Slow motion, Anticipation and Path, anywhere on the card) makes every fight turn-based:
-on your turn the world waits, you take one movement (MOVE in a 5-tile ring, or DASH in a wider
-ring that clears enemy shots on its line and costs a shot) and two shots that land at once, then
-END TURN (Space) plays one second of the normal game; Anticipation draws the enemies' next
+on your turn the world waits and you have 3 actions, any mix (M132.4; each costs 1): MOVE in a
+5-tile ring, DASH in a wider ring that clears enemy shots on its line, SHOT (it lands at once),
+RELOAD; then END TURN (Space, free) plays one second of the normal game; Anticipation draws the enemies' next
 second (red lines and rings) and a red "!" on the ghost where you would be hit. Outside fights
 the game is real time. With Trainer too it is **STRATEGY SQUAD** (M132.3; it replaced M128.1's
-STRATEGY DECK, the Booster hand of cards): on your turn each awake monster of the team (a HIVE
-MIND pack is one) gets 1 MOVE (a 4-tile ring) and 1 ACTION (its own attack on an enemy in its
-reach), Tab or a click selects a unit, and the monsters never act on their own in a turn fight.
+STRATEGY DECK, the Booster hand of cards): after your turn comes the squad's (M132.4): each awake
+monster of the team (a HIVE MIND pack is one), one after the other in team order, gets 2 actions,
+any mix of MOVE (a 4-tile ring) and ATTACK (its own attack on an enemy in its reach); Tab passes to
+the next, and the monsters never act on their own in a turn fight.
 M128.2: in a turn fight nothing reloads by itself: RELOAD (R) fills the magazine at once for one
-action (a shot; Time-reload makes the first a turn free; Infinite ammo needs none) and SHOT waits on an empty magazine; elites, champions and bosses take x1.6 damage;
+action (Time-reload makes the first a turn free; Infinite ammo needs none) and SHOT waits on an empty magazine; elites, champions and bosses take x1.6 damage;
 T turns STRATEGY MODE off (real-time fights, the combo stays formed) and on again. (STEP MODE
 and HOUSE EDGE are gone since M128.) Combos of three chips or
 more (STRATEGY MODE, STRATEGY SQUAD, CHEATER, M129 STAMPEDE and BLADE DANCE, M131 SHORT CIRCUIT) are **legendaries** (M127): the first time one forms in a run the game stops for its 3.3 s showcase

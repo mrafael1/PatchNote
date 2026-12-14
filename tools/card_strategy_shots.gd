@@ -11,13 +11,15 @@ extends SceneTree
 ## greyed chip and its tip), the panel on top when the player stands low.
 ## M132.3: with Trainer too, the STRATEGY SQUAD showcase; a squad turn (two monsters: your panel with
 ## TAB TEAM, a monster selected with its MOVE ring, its ATTACK reach and targets, its bite landed,
-## the second monster selected); the CODEX board with SQUAD (no DECK) and its read. Default out:
-## .check/m132_3.
+## the second monster selected); the CODEX board with SQUAD (no DECK) and its read.
+## M132.4: the ACTIONS pips after 1 and 3 actions (04b, 05b); the squad plays in its SQUAD phase
+## after END TURN (15-18: the first monster, then the second); T's big key cap on every tag. Default
+## out: .check/m132_4.
 ## --small boots the smallest art frame (534 x 300). Never opens the save (the run scene does not).
 ## A hard timer quits the tool whatever happens.
 
 const HARD_QUIT := 180.0
-var _dir := "res://.check/m132_3"
+var _dir := "res://.check/m132_4"
 var _small := false
 var _game: Node   # a CardGame (untyped: a tool script compiles before the autoloads exist)
 
@@ -173,9 +175,15 @@ func _run() -> void:
 	await _wait(3)
 	await _shot("04_empty_reload")
 	s.call(&"reload")
+	await _wait(2)
+	await _shot("04b_one_action")   # M132.4: RELOAD took 1 of the 3 actions
 	s.call(&"shoot_at", target.global_position)
 	await _phys(1)
 	await _shot("05_reloaded_shot")
+	s.call(&"shoot_at", target.global_position)
+	await _phys(1)
+	await _wait(2)
+	await _shot("05b_no_actions")   # 3 actions taken: the pips out, END TURN gold
 	s.call(&"end_turn")
 	await _phys(24)
 	await _shot("06_enemy_turn")
@@ -234,7 +242,8 @@ func _run() -> void:
 	s.set(&"pointer", _foes()[0].global_position)
 	await _wait(3)
 	await _shot("14_squad_your_panel")
-	s.call(&"select_unit", 0)
+	s.call(&"end_turn")   # M132.4: the SQUAD phase, the first monster up (its panel rises: 160 ms)
+	await _wait(20)
 	var body: Node2D = s.call(&"unit_body", 0)
 	s.set(&"pointer", body.global_position + Vector2(-160, -110))
 	await _wait(3)
@@ -242,10 +251,11 @@ func _run() -> void:
 	s.call(&"unit_move", 0, body.global_position + Vector2(-160, -110))
 	var prey: Node2D = _foes()[0]
 	prey.global_position = body.global_position + Vector2(56, -6)
+	s.set(&"mode", "ATTACK")   # key 2 (none was in reach when it moved: MOVE stayed picked)
 	s.set(&"pointer", prey.global_position)
 	await _wait(3)
 	await _shot("16_squad_attack")
-	s.call(&"unit_attack", 0, prey.global_position)
+	s.call(&"unit_attack", 0, prey.global_position)   # its 2nd action: spent, the second monster is up
 	await _wait(2)
 	await _shot("17_squad_hit")
 	s.set(&"pointer", (s.call(&"unit_body", 1) as Node2D).global_position + Vector2(0, -150))

@@ -224,7 +224,7 @@ func test_strategy_mode_plays_its_showcase_with_three_sockets_wherever_its_chips
 	assert_eq(ls.showing()["mods"], ["slow_motion", "path", "anticipation"], "its chips in bay order")
 	assert_eq(ls.showing()["bays"], [0, 2, 3])
 	assert_eq(ls.showing()["line"], "FIGHTS ARE TURNS NOW")
-	assert_eq(ls.showing()["sub"], "1 MOVE + 2 SHOTS, THEN THE ENEMIES PLAY")
+	assert_eq(ls.showing()["sub"], "3 ACTIONS A TURN, THEN THE ENEMIES PLAY")   # M132.4
 	ls.advance(LegendShow.T_END + 0.01)
 	assert_false(ls.busy())
 	assert_true(game.buff_bar.has(CardCombos.STRATEGY_MODE), "its gold chip docks")

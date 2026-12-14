@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M132.3"
+const BUILD := "M132.4"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -1132,7 +1132,7 @@ func module_key_pressed(id: String) -> bool:
 	var i := module_key(id)
 	if i < 0:
 		return false
-	if MODULE_KEYS[i] == KEY_SPACE and strategy != null and (strategy.your_turn() or strategy.space_eaten()):
+	if MODULE_KEYS[i] == KEY_SPACE and strategy != null and (strategy.holding() or strategy.space_eaten()):
 		return false   # M128: Space ends your turn; the module on it (Parry) waits for a fresh press
 	var act := StringName(MODULE_ACTION % i)
 	return InputMap.has_action(act) and Input.is_action_just_pressed(act)
@@ -1662,8 +1662,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		open_links()
 		get_viewport().set_input_as_handled()
 		return
-	# M128: STRATEGY MODE: your turn's clicks, keys 1 2 3, Space and the wheel (M132.3 SQUAD: Tab).
-	if strategy != null and strategy.your_turn() and ended == &"":
+	# M128: STRATEGY MODE: your turn's clicks, keys 1 2 3, Space and the wheel (M132.4: and the SQUAD
+	# phase's, Tab its NEXT).
+	if strategy != null and strategy.holding() and ended == &"":
 		var sui := Vector2.INF
 		var sw := Vector2.INF
 		if event is InputEventMouse:

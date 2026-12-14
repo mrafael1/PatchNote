@@ -18,6 +18,11 @@ extends Node2D
 ## bracketed (the one under the pointer gold); a mint chevron over each other monster with something
 ## left; a monster's move leaves mint dots. On the panel the monster's buttons (MOVE, ATTACK, NEXT,
 ## END TURN) and its name, level and pips; the player's top row says TAB for the team.
+## M132.4: the squad plays in its own SQUAD phase after your turn (the plate SQUAD TURN in mint): the
+## active monster bracketed with its ring or reach, a mint chevron over each monster still to come;
+## your top row reads ACTIONS with 3 pips (its row says SQUAD NEXT n), the monster's ACTIONS with 2.
+## T's cap is a big key cap (the display font's capital, CardStrategy.TAG_CAP_H), the plate and the
+## tag 19 rows high.
 ## Runs while the tree is paused. Looks only: it reads CardStrategy and draws; no RNG, no rules.
 
 var strategy: CardStrategy
@@ -133,9 +138,9 @@ func _draw_world() -> void:
 	var game := s.game
 	var k := CardGame.WORLD_PX
 	var now := Time.get_ticks_msec()
-	if s.your_turn() and s.squad_on():
+	if s.squad_turn():
 		_draw_squad()
-	if s.your_turn() and is_instance_valid(game.player):
+	if s.holding() and is_instance_valid(game.player):   # M132.4: the forecast in the SQUAD phase too
 		var me: Vector2 = game.player.global_position / k
 		var moving := (s.mode == CardStrategy.MOVE or s.mode == CardStrategy.DASH) and s.can_move(s.mode == CardStrategy.DASH)
 		var ghost := s.ghost_at() / k
@@ -218,6 +223,23 @@ func _cap(t: String, at: Vector2, dim := false) -> float:
 	return w
 
 
+## M132.4: T's key cap, the big one: the display font's capital (ink) on the cream face with
+## TAG_KEY_PAD clear each side and a clear row above and below it, the 2-row lip, the ink rim with cut
+## corners; CardStrategy.TAG_CAP_H rows. Returns its width.
+func _big_cap(t: String, at: Vector2) -> float:
+	var w := CardStrategy.tag_cap_w(t)
+	var h := CardStrategy.TAG_CAP_H
+	var bone := KitArt.ramp("bone")
+	var x := roundf(at.x)
+	var y := roundf(at.y)
+	_px(x + 1, y, w - 2, h, KitArt.ink())
+	_px(x, y + 1, w, h - 2, KitArt.ink())
+	_px(x + 1, y + 1, w - 2, h - 2, bone[2])          # the lip (its last 2 rows show)
+	_px(x + 1, y + 1, w - 2, h - 4, bone[4])          # the face
+	_text(t, Vector2(x + 1 + CardStrategy.TAG_KEY_PAD, y + CardStrategy.TAG_GLYPH_Y), KitArt.ink(), true)
+	return w
+
+
 ## A flat button face: ink rim with cut corners, its fill, a light top and a dark bottom row.
 func _face(r: Rect2, fill: Color, hi: Color, lo: Color) -> void:
 	var ink := KitArt.ink()
@@ -249,12 +271,12 @@ func _draw_ui() -> void:
 		var ow := KitArt.text_width(off_label, true) + 16
 		var opr := Rect2(roundf(room.get_center().x - ow / 2.0), plate_y, ow, CardStrategy.PLATE_H)
 		_plate(opr, KitArt.ramp("grey"))
-		_text_c(off_label, opr.get_center().x, opr.position.y + 3, KitArt.ink(), true)
+		_text_c(off_label, opr.get_center().x, opr.position.y + CardStrategy.PLATE_TEXT_Y, KitArt.ink(), true)
 		_toggle_tag(_tag_at(opr, "TURNS"), "TURNS")
 		return
 	if not s.fighting():
 		return
-	var mine := s.your_turn()
+	var mine := s.holding()   # M132.4: your turn or the squad's (the world held)
 	if mine:
 		# Time is stopped: a violet dither just inside the floor's top and bottom edges.
 		var vi := KitArt.c("violet", 2)
@@ -264,7 +286,7 @@ func _draw_ui() -> void:
 				if (int(x) + int(yy)) % 4 == 0:
 					_px(x, yy, 1, 1, vi)
 			x += 2
-	var label := "YOUR TURN %d" % s.turn if mine else "ENEMY TURN"
+	var label := s.plate_label()   # M132.4: YOUR TURN n / SQUAD TURN / ENEMY TURN
 	var lw := KitArt.text_width(label, true) + 16
 	# In the boss's room its health bar sits on the room's top edge: the plate goes under it.
 	var pr := Rect2(roundf(room.get_center().x - lw / 2.0), plate_y, lw, CardStrategy.PLATE_H)
@@ -275,8 +297,8 @@ func _draw_ui() -> void:
 			var tag_w := CardStrategy.tag_w("REAL TIME")
 			pr.position.x = maxf(room.position.x + 4, roundf(me.x - 16 - tag_w - 4 - lw))   # left of the player, its tag too
 	if not tip_open and not s.plate_in_panel():
-		_plate(pr, KitArt.ramp("cyan" if mine else "red"))
-		_text_c(label, pr.get_center().x, pr.position.y + 3, KitArt.ink(), true)
+		_plate(pr, KitArt.ramp(s.plate_ramp()))
+		_text_c(label, pr.get_center().x, pr.position.y + CardStrategy.PLATE_TEXT_Y, KitArt.ink(), true)
 		_toggle_tag(_tag_at(pr, "REAL TIME"), "REAL TIME")
 	if not mine:
 		_turn_seen = -1
@@ -298,10 +320,10 @@ func _tag_at(pr: Rect2, what: String) -> Vector2:
 
 
 ## The toggle's tag beside the turn plate: T's cap on a dark plate and what it does. M132.3: the cap
-## 2 px under the top rim, the text centred between the cap and the right rim.
+## 2 px under the top rim, the text centred between the cap and the right rim. M132.4: the big cap.
 func _toggle_tag(at: Vector2, what: String) -> void:
 	_plate(Rect2(at.x, at.y, CardStrategy.tag_w(what), CardStrategy.TAG_H), KitArt.ramp("ink"))
-	_cap(CardStrategy.toggle_cap(), at + CardStrategy.TAG_CAP)
+	_big_cap(CardStrategy.toggle_cap(), at + CardStrategy.TAG_CAP)
 	_text(what, at + CardStrategy.tag_text_at(what), KitArt.c("bone", 3))
 
 
@@ -311,8 +333,8 @@ func _toggle_tag(at: Vector2, what: String) -> void:
 func _panel() -> void:
 	var s := strategy
 	var now := Time.get_ticks_msec()
-	if _turn_seen != s.turn:
-		_turn_seen = s.turn
+	if _turn_seen != s.turn * 4 + s.phase:   # M132.4: the SQUAD phase's panel rises too
+		_turn_seen = s.turn * 4 + s.phase
 		_turn_at = now
 	var pr := s.panel_rect()
 	var rise := 0.0
@@ -328,34 +350,33 @@ func _panel() -> void:
 	var hx := p2.position.x + 6
 	var dx := hx - 3
 	while dx < p2.end.x - 3:
-		_px(dx, p2.position.y + 13, 1, 1, vi)
+		_px(dx, p2.position.y + CardStrategy.PANEL_HEAD - 3, 1, 1, vi)
 		dx += 2
-	var hy := p2.position.y + 3
+	var hy := p2.position.y + CardStrategy.HEAD_TEXT_Y
 	var bone3 := KitArt.c("bone", 3)
-	if s.unit >= 0:
+	if s.squad_turn():
+		# M132.4: the active monster: its name and level, its actions left, its place in the line.
 		hx += _text("%s LV %d" % [s.unit_name(s.unit), s.unit_lv(s.unit)], Vector2(hx, hy), KitArt.c("mint", 3)) + 8
-		hx += _text("MOVE", Vector2(hx, hy), bone3) + 4
-		hx += _pips(Vector2(hx, hy + 2), 1 if s.can_unit_move(s.unit) else 0, 1, KitArt.c("mint", 3)) + 8
-		hx += _text("ACTION", Vector2(hx, hy), bone3) + 4
-		hx += _pips(Vector2(hx, hy + 2), 1 if s.can_unit_act(s.unit) else 0, 1, KitArt.c("red", 3))
+		hx += _text("ACTIONS", Vector2(hx, hy), bone3) + 4
+		hx += _pips(Vector2(hx, hy + 1), s.unit_actions(s.unit), Tuning.card_squad_actions, KitArt.c("mint", 3)) + 8
+		var line := s.squad_units()
+		hx += _text("%d/%d" % [line.find(s.unit) + 1, line.size()], Vector2(hx, hy), bone3)
 	else:
-		hx += _text("MOVE", Vector2(hx, hy), bone3) + 4
-		hx += _pips(Vector2(hx, hy + 2), 0 if s.moved else 1, 1, KitArt.c("cyan", 3)) + 8
-		hx += _text("SHOTS", Vector2(hx, hy), bone3) + 4
-		hx += _pips(Vector2(hx, hy + 2), s.shots, Tuning.card_strategy_shots, KitArt.c("gold", 3))
-		var team := s.squad_units().filter(func(i: int) -> bool: return s.unit_left(i)).size()
-		if s.squad_on() and team > 0:
+		# M132.4: one pool of actions (MOVE, DASH, SHOT, RELOAD: 1 each).
+		hx += _text("ACTIONS", Vector2(hx, hy), bone3) + 4
+		hx += _pips(Vector2(hx, hy + 1), s.actions, Tuning.card_strategy_actions, KitArt.c("gold", 3))
+		var team := s.squad_count()
+		if team > 0:
 			hx += 8
-			hx += _text("TAB", Vector2(hx, hy), KitArt.c("mint", 3)) + 4
-			hx += _text("TEAM %d" % team, Vector2(hx, hy), bone3)
+			hx += _text("SQUAD NEXT %d" % team, Vector2(hx, hy), KitArt.c("mint", 3))
 	if s.plate_in_panel():
-		# The panel took the plate's place: "YOUR TURN n" and T's cap and text in its top row (M132.3:
-		# the cap 2 px under the panel's rim, the texts on its middle).
-		var tl := "YOUR TURN %d" % s.turn
-		var cw := CardStrategy.cap_w(CardStrategy.toggle_cap())
+		# The panel took the plate's place: the plate's text and T's cap and text in its top row (M132.3:
+		# the cap 2 px under the panel's rim, the texts on its middle; M132.4: the big cap).
+		var tl := s.plate_label()
+		var cw := CardStrategy.tag_cap_w(CardStrategy.toggle_cap())
 		var tx := p2.end.x - 6 - (cw + CardStrategy.TAG_GAP + KitArt.text_width("REAL TIME"))
-		_text(tl, Vector2(tx - 10 - KitArt.text_width(tl, true), p2.position.y + 3), KitArt.c("cyan", 3), true)
-		_cap(CardStrategy.toggle_cap(), Vector2(tx, p2.position.y + CardStrategy.TAG_CAP.y))
+		_text(tl, Vector2(tx - 10 - KitArt.text_width(tl, true), p2.position.y + CardStrategy.PLATE_TEXT_Y), KitArt.c(s.plate_ramp(), 3), true)
+		_big_cap(CardStrategy.toggle_cap(), Vector2(tx, p2.position.y + CardStrategy.TAG_CAP.y))
 		_text("REAL TIME", Vector2(tx + cw + CardStrategy.TAG_GAP, p2.position.y + CardStrategy.tag_text_at("REAL TIME").y), bone3)
 	if now - s.said_at < 1200:
 		var sx := hx + 8 if s.plate_in_panel() else p2.end.x - 6 - KitArt.text_width(s.said)
@@ -375,7 +396,7 @@ func _button(b: Dictionary, off: Vector2) -> void:
 	var is_end := id == CardStrategy.END
 	var dark := s.off(id)
 	var picked := not dark and s.mode == id and id in [CardStrategy.MOVE, CardStrategy.DASH, CardStrategy.SHOT, CardStrategy.ATTACK]
-	var spent := not s.player_left() and not s.squad_units().any(func(i: int) -> bool: return s.unit_left(i))
+	var spent := s.your_turn() and not s.player_left()   # M132.4: your actions are gone
 	var hot := (id == CardStrategy.RELOAD and s.empty() and s.can_reload()) or (is_end and spent)
 	var grey := KitArt.ramp("grey")
 	var gold := KitArt.ramp("gold")
@@ -433,7 +454,7 @@ func _draw_squad() -> void:
 		if i == s.unit:
 			continue
 		if s.unit_left(i):
-			# A chevron over a monster that still has something to do (Tab or a click selects it).
+			# A chevron over a monster still to play this phase (M132.4: in team order).
 			var y := c.y - 24.0   # over its level bar
 			var ink := KitArt.ink()
 			_px(c.x - 3, y - 1, 7, 2, ink)

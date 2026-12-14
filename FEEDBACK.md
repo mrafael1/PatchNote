@@ -3,6 +3,14 @@
 Raw notes from playtests, newest first. Not decisions: each item becomes work only once the owner
 picks it (then PLAN.md gets the milestone). Logs named here stay outside the repo.
 
+## 2026-12-15: owner play of STRATEGY MODE / STRATEGY SQUAD after M132.3
+
+Source: owner notes after playing M132.3, read at 1280 x 720. Built as M132.4 (PLAN 2.62).
+
+1. **The T key tag is still hard to read** (the "T" cap beside REAL TIME on the turn plate, and its copy on the panel at the top and the STRATEGY OFF tag): not polished. It must be a properly sized key cap, like the action bar's caps (1, SPACE), which read well.
+2. **Actions become points:** 3 actions a turn, each choice (MOVE, DASH, SHOT, RELOAD) costs 1; no separate move and shot allowances. END TURN costs nothing.
+3. **STRATEGY SQUAD: the squad's turn comes after the player's turn.** You play your actions and end the turn; then the monsters play, one after the other, each with its own actions (each choice costs 1); then the enemies.
+
 ## 2026-12-14: owner play of STRATEGY MODE after M128.3
 
 Source: owner notes after playing STRATEGY MODE (M128-M128.3), read at 1280 x 720. Built as M132.3 (PLAN 2.61).

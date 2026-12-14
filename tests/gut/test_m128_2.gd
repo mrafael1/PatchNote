@@ -1,6 +1,6 @@
 extends GutTest
 ## M128.2 (owner feedback 2026-12-14 on M128 / M128.1): the turn panel with a key cap on every button
-## and card; RELOAD is an action (one of the two shots; the hand: one of the 3 plays; Time-reload's
+## and card; RELOAD is an action (one of the two shots, M132.4 one of the 3 actions; the hand: one of the 3 plays; Time-reload's
 ## first a turn is free) and nothing reloads by itself in a turn fight; SHOT waits on an empty
 ## magazine; Infinite ammo needs no reload; elites, champions and bosses take
 ## Tuning.card_strategy_big_dmg damage in turn fights only; T turns STRATEGY MODE off and on; the
@@ -133,17 +133,18 @@ func test_an_empty_gun_cannot_shoot_and_reload_fills_it_at_once_for_a_shot() -> 
 	s.mode = CardStrategy.SHOT
 	assert_false(s.shoot_at(foe.global_position))
 	assert_eq(s.said, "EMPTY: RELOAD")
-	assert_eq(s.shots, Tuning.card_strategy_shots, "a refused shot costs nothing")
+	assert_eq(s.actions, Tuning.card_strategy_actions, "a refused shot costs nothing")
 	assert_true(s.can_reload())
 	_key(KEY_R)
 	assert_eq(w.mag_left, w.magazine(), "R: the magazine is full at once")
 	assert_false(w.reloading())
 	assert_eq(s.reloads, 1)
-	assert_eq(s.shots, Tuning.card_strategy_shots - 1, "it cost one of the two shots")
-	assert_true(s.shoot_at(foe.global_position), "and the last shot fires")
-	assert_eq(s.shots, 0)
+	assert_eq(s.actions, Tuning.card_strategy_actions - 1, "it cost one action (M132.4)")
+	assert_true(s.shoot_at(foe.global_position), "and a shot fires")
+	assert_true(s.shoot_at(foe.global_position), "and the last action's shot")
+	assert_eq(s.actions, 0)
 	w.mag_left = 0
-	assert_false(s.can_reload(), "no shot left: no RELOAD either")
+	assert_false(s.can_reload(), "no action left: no RELOAD either")
 
 
 func test_nothing_reloads_by_itself_in_a_turn_fight_and_real_time_reloads_again() -> void:
@@ -177,11 +178,11 @@ func test_time_reload_makes_one_reload_a_turn_free() -> void:
 	w.mag_left = 0
 	assert_eq(s.reload_cost(), "FREE")
 	assert_true(s.reload())
-	assert_eq(s.shots, Tuning.card_strategy_shots, "the first one is free")
+	assert_eq(s.actions, Tuning.card_strategy_actions, "the first one is free")
 	w.mag_left = 0
-	assert_eq(s.reload_cost(), "1 SHOT")
+	assert_eq(s.reload_cost(), "1 ACTION")
 	assert_true(s.reload())
-	assert_eq(s.shots, Tuning.card_strategy_shots - 1, "the second costs a shot")
+	assert_eq(s.actions, Tuning.card_strategy_actions - 1, "the second costs an action")
 
 
 func test_infinite_ammo_needs_no_reload() -> void:

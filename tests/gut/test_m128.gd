@@ -2,7 +2,7 @@ extends GutTest
 ## M128 (owner 2026-12-14, mockup v43): STRATEGY MODE (Slow motion + Anticipation + Path, anywhere)
 ## replaces STEP MODE; HOUSE EDGE is gone. With it on the card a fight is turn-based (CardStrategy):
 ## your turn holds the world (one movement in a ring, two shots that land at once), END TURN runs
-## exactly one second of the normal game. These fail on the M127 tree (6d22874): no STRATEGY_MODE in
+## exactly one second of the normal game (M132.4: one pool of 3 actions, test_m132_4). These fail on the M127 tree (6d22874): no STRATEGY_MODE in
 ## CardCombos, no CardStrategy, no CardGame.strategy; STEP MODE and HOUSE EDGE still in the table.
 
 const TEST_LOG := "user://m128_check/runs.jsonl"
@@ -120,7 +120,7 @@ func test_strategy_mode_forms_with_its_three_chips_anywhere_and_the_old_two_are_
 	assert_true(CardCombos.legendary(CardCombos.STRATEGY_MODE))
 	assert_lte(String(CardCombos.DESC[CardCombos.STRATEGY_MODE]).length(), 22)
 	assert_eq(CardCombos.DESC[CardCombos.STRATEGY_MODE], "FIGHTS ARE TURNS NOW")
-	assert_eq(CardCombos.legend_lines(CardCombos.STRATEGY_MODE), ["FIGHTS ARE TURNS NOW", "1 MOVE + 2 SHOTS, THEN THE ENEMIES PLAY"] as Array[String])
+	assert_eq(CardCombos.legend_lines(CardCombos.STRATEGY_MODE), ["FIGHTS ARE TURNS NOW", "3 ACTIONS A TURN, THEN THE ENEMIES PLAY"] as Array[String])
 	assert_eq(CardCombos.source(CardCombos.STRATEGY_MODE), "slow_motion")
 	for row: Array in CardCombos.TABLE:
 		assert_false(String(row[0]) in ["STEP MODE", "HOUSE EDGE"], "gone from the table")
@@ -157,8 +157,7 @@ func test_a_fight_becomes_turns_the_world_held_on_yours_then_exactly_one_second(
 	assert_almost_eq(s.last_ran, Tuning.card_strategy_enemy_s, 0.0001)
 	assert_ne(foe.global_position, at, "the beetle walked on its turn")
 	assert_true(get_tree().paused, "and it is held again")
-	assert_false(s.moved)
-	assert_eq(s.shots, Tuning.card_strategy_shots, "the move and the shots refilled")
+	assert_eq(s.actions, Tuning.card_strategy_actions, "the actions refilled (M132.4)")
 
 
 func test_out_of_fights_play_is_real_time() -> void:
@@ -193,7 +192,7 @@ func test_without_the_combo_a_fight_is_real_time() -> void:
 
 # --- 3. your actions ----------------------------------------------------------------------------------
 
-func test_a_move_is_clamped_to_its_ring_and_taken_once() -> void:
+func test_a_move_is_clamped_to_its_ring_and_costs_one_action() -> void:
 	await _boot()
 	_combo()
 	await _fight(Vector2(330, -100))
@@ -208,13 +207,13 @@ func test_a_move_is_clamped_to_its_ring_and_taken_once() -> void:
 	assert_true(s.move_to(from + dir * 2000.0))
 	assert_lte(game.player.global_position.distance_to(from), Tuning.card_strategy_move + 1.0, "never past the ring (80 art px)")
 	assert_true(StageRoom.floor_rect().has_point(game.player.global_position), "on the floor")
-	assert_false(s.move_to(from), "one movement a turn")
-	assert_false(s.can_move(true), "no dash after it either")
-	assert_eq(s.mode, CardStrategy.SHOT, "then the shots")
+	assert_eq(s.actions, Tuning.card_strategy_actions - 1, "M132.4: a move costs one action")
+	assert_true(s.can_move() and s.can_move(true), "another movement costs another action")
+	assert_eq(s.mode, CardStrategy.SHOT, "then SHOT is offered")
 	assert_eq(Tuning.card_strategy_move, 5.0 * Tuning.TILE)
 
 
-func test_a_dash_reaches_further_costs_a_shot_and_clears_the_shots_on_its_line() -> void:
+func test_a_dash_reaches_further_costs_an_action_and_clears_the_shots_on_its_line() -> void:
 	await _boot()
 	_combo()
 	await _fight(Vector2(0, 260))
@@ -229,13 +228,13 @@ func test_a_dash_reaches_further_costs_a_shot_and_clears_the_shots_on_its_line()
 	s.mode = CardStrategy.DASH
 	assert_true(s.move_to(to, true))
 	assert_almost_eq(game.player.global_position.distance_to(from), 340.0, 1.5, "inside the 130 px ring (390 world px)")
-	assert_eq(s.shots, Tuning.card_strategy_shots - 1, "a dash costs a shot")
+	assert_eq(s.actions, Tuning.card_strategy_actions - 1, "M132.4: a dash costs one action")
 	assert_true(shot.is_queued_for_deletion() or bool(shot.get(&"_dead")), "the shot on its line is gone")
 	assert_false(aside.is_queued_for_deletion(), "one off the line stays")
 	assert_eq(Tuning.card_strategy_dash, 390.0)
 
 
-func test_two_shots_land_at_once_on_your_turn_then_no_more() -> void:
+func test_shots_land_at_once_on_your_turn_until_the_actions_run_out() -> void:
 	await _boot()
 	_combo()
 	var foe := await _fight(Vector2(240, 0))
@@ -248,15 +247,16 @@ func test_two_shots_land_at_once_on_your_turn_then_no_more() -> void:
 	await wait_physics_frames(2)
 	assert_true(s.your_turn() and get_tree().paused, "still your turn, the world held")
 	assert_lt(h.hp(), hp0, "the shot landed at once")
-	assert_eq(s.shots, 1)
+	assert_eq(s.actions, Tuning.card_strategy_actions - 1)
 	assert_eq(get_tree().get_nodes_in_group(&"player_projectile").filter(func(n: Node) -> bool: return not n.is_queued_for_deletion()).size(), 0, "no shot of yours waits in the air")
 	var hp1 := h.hp()
 	assert_true(s.shoot_at(foe.global_position))
 	await wait_physics_frames(2)
 	assert_lt(h.hp(), hp1, "the second one too")
-	assert_eq(s.shots, 0)
-	assert_false(s.shoot_at(foe.global_position), "two shots a turn")
-	assert_true(s.off(CardStrategy.SHOT) and s.off(CardStrategy.DASH))
+	assert_true(s.shoot_at(foe.global_position), "M132.4: a third (3 actions)")
+	assert_eq(s.actions, 0)
+	assert_false(s.shoot_at(foe.global_position), "no action left")
+	assert_true(s.off(CardStrategy.SHOT) and s.off(CardStrategy.DASH) and s.off(CardStrategy.MOVE))
 
 
 func test_keys_and_clicks_act_on_your_turn() -> void:
@@ -281,7 +281,7 @@ func test_keys_and_clicks_act_on_your_turn() -> void:
 	click.pressed = true
 	click.position = game._ui.position + ui * game.k
 	game._unhandled_input(click)
-	assert_true(s.moved, "the click moved")
+	assert_eq(s.actions, Tuning.card_strategy_actions - 1, "the click moved")
 	assert_almost_eq(game.player.global_position.x, me.x - 90.0, 3.5)
 	# A click on the bar's END TURN, then Space on the next turn.
 	var end: Dictionary = s.buttons().filter(func(b: Dictionary) -> bool: return b["id"] == CardStrategy.END)[0]

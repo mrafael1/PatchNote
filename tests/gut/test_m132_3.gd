@@ -3,7 +3,8 @@ extends GutTest
 ## hand of cards) is gone; STRATEGY SQUAD (STRATEGY MODE + Trainer, card-wide) takes its row: in a
 ## turn fight each awake monster gets 1 MOVE + 1 ACTION on your turn (Tab or a click selects it) and
 ## never acts on its own while the fight runs. The turn plate and the panel on top sit lower, T's
-## tag gives its cap a margin and centres "REAL TIME". These fail on the M132.2 tree (d14d16a): no
+## tag gives its cap a margin and centres "REAL TIME". M132.4: the squad plays in its own phase
+## after your turn, 2 actions a monster (test_m132_4); the tests below follow it. These fail on the M132.2 tree (d14d16a): no
 ## STRATEGY_SQUAD, STRATEGY DECK still in the table, no CardStrategy.unit / unit_move / unit_attack,
 ## no Trainer turn_attack, no CardStrategy.PLATE_Y / tag_text_at (the plate at 6, the tag 14 high).
 
@@ -172,7 +173,8 @@ func test_strategy_squad_forms_with_the_four_modules_anywhere() -> void:
 
 # --- 2. your monsters' turns ---------------------------------------------------------------------------
 
-func test_in_a_squad_turn_a_monster_gets_one_move_and_one_action_then_is_spent() -> void:
+func test_in_the_squad_phase_a_monster_moves_and_attacks_then_the_enemies_play() -> void:
+	# M132.4: the squad plays after your turn (it was inside it in M132.3), 2 actions a monster.
 	await _boot()
 	var tr := _squad()
 	assert_eq(await _monster(tr), 1)
@@ -180,42 +182,45 @@ func test_in_a_squad_turn_a_monster_gets_one_move_and_one_action_then_is_spent()
 	var s := game.strategy
 	assert_true(s.your_turn())
 	assert_true(s.squad_on())
-	assert_eq(s.unit, -1, "your turn starts on you")
-	assert_eq(s.squad_units(), [0] as Array[int])
-	# Tab selects the monster, MOVE picked.
-	_key(KEY_TAB)
+	assert_eq(s.unit, -1, "your turn: no monster up")
+	assert_false(s.can_unit_move(0), "the monster waits for the squad phase")
+	assert_true(s.end_turn())
+	assert_true(s.squad_turn(), "END TURN: the squad's turn")
+	assert_true(get_tree().paused, "the world still held")
 	assert_eq(s.unit, 0)
 	assert_eq(s.mode, CardStrategy.MOVE)
-	assert_false(s.can_move(), "the player's MOVE is not the selected unit's")
+	assert_false(s.can_move(), "the player's MOVE is not the squad's")
 	var body := s.unit_body(0)
 	var from := body.global_position
 	assert_true(s.unit_move(0, from + Vector2(2000, 0)))
 	assert_lte(body.global_position.distance_to(from), Tuning.card_squad_move + 1.0, "never past its ring")
 	assert_gt(body.global_position.distance_to(from), Tuning.card_squad_move * 0.5, "it walked toward the click")
-	assert_false(s.unit_move(0, from), "one move a turn")
-	assert_eq(s.mode, CardStrategy.ATTACK, "then its action")
+	assert_eq(s.unit_actions(0), Tuning.card_squad_actions - 1)
 	# The foe beside it: its bite (BITE: melee), at once, while the world is held.
 	foe.global_position = body.global_position + Vector2(50, 0)
 	var h := Component.find(foe, Health) as Health
 	var hp0 := h.hp()
 	assert_false(s.unit_attack(0, foe.global_position + Vector2(0, 400)), "nothing there: refused")
 	assert_eq(s.said, "OUT OF REACH")
+	assert_eq(s.unit_actions(0), Tuning.card_squad_actions - 1, "a refused attack costs nothing")
 	assert_true(s.unit_attack(0, foe.global_position))
 	assert_lt(h.hp(), hp0, "its hit landed")
 	assert_almost_eq(hp0 - h.hp(), float(tr.call(&"damage_at", 1)), 0.01, "its own damage at LV 1")
-	assert_false(s.unit_left(0), "1 move + 1 action: spent")
-	assert_false(s.unit_attack(0, foe.global_position), "no second action")
-	assert_eq(s.unit, -1, "spent: the turn passes back to you")
 	assert_eq(s.unit_moves, 1)
 	assert_eq(s.unit_attacks, 1)
-	assert_true(get_tree().paused, "still your turn")
-	# Next turn: it has both again.
+	assert_false(s.squad_turn(), "spent, the last monster: the enemies play")
+	assert_false(get_tree().paused)
+	await _until_your_turn()
+	assert_false(s.can_unit_move(0), "your next turn: the monster waits again")
 	s.end_turn()
+	assert_true(s.squad_turn() and s.unit_actions(0) == Tuning.card_squad_actions, "refilled in the next squad phase")
+
+
+func _until_your_turn() -> void:
 	for i in 200:
-		if s.your_turn():
-			break
+		if game.strategy.your_turn():
+			return
 		await wait_physics_frames(1)
-	assert_true(s.unit_left(0) and s.can_unit_move(0) and s.can_unit_act(0), "refilled on your next turn")
 
 
 func test_a_monster_kill_levels_it_as_usual() -> void:
@@ -231,7 +236,8 @@ func test_a_monster_kill_levels_it_as_usual() -> void:
 	var hw := Component.find(weak, Health) as Health
 	hw.base_max_hp = 1.0
 	hw.hp_ratio = 1.0
-	assert_true(s.select_unit(0))
+	assert_true(s.end_turn())
+	assert_true(s.squad_turn())
 	s.mode = CardStrategy.ATTACK
 	assert_true(s.unit_attack(0, weak.global_position))
 	assert_true(hw.dead, "its bite killed it")
@@ -248,9 +254,10 @@ func test_monsters_cannot_act_on_the_enemy_turn_with_squad() -> void:
 	var at := body.global_position
 	var h := Component.find(foe, Health) as Health
 	var hp0 := h.hp()
-	s.end_turn()
+	s.end_turn()   # M132.4: the squad phase
+	s.end_turn()   # ...ended: the enemies
 	assert_false(s.unit_move(0, at + Vector2(60, 0)), "no orders on the enemy turn")
-	assert_false(s.select_unit(0))
+	assert_false(s.next_unit())
 	await wait_physics_frames(30)
 	assert_false(s.your_turn())
 	assert_eq(body.global_position, at, "it does not walk on its own")
@@ -281,7 +288,7 @@ func test_without_squad_running_monsters_act_on_their_own_as_before() -> void:
 	assert_false(s.squad_on())
 
 
-func test_a_click_selects_a_unit_and_the_panel_shows_its_buttons() -> void:
+func test_the_squad_phase_panel_shows_the_monster_buttons() -> void:
 	await _boot()
 	var tr := _squad()
 	await _monster(tr)
@@ -289,8 +296,11 @@ func test_a_click_selects_a_unit_and_the_panel_shows_its_buttons() -> void:
 	var s := game.strategy
 	var ids: Array = s.buttons().map(func(b: Dictionary) -> String: return String(b["id"]))
 	assert_eq(ids, [CardStrategy.MOVE, CardStrategy.DASH, CardStrategy.SHOT, CardStrategy.RELOAD, CardStrategy.END], "yours")
-	assert_true(s.act(s.unit_body(0).global_position + Vector2(0, -12)), "a click on the monster selects it")
-	assert_eq(s.unit, 0)
+	assert_eq(s.readout(CardStrategy.END), "SQUAD PLAYS")
+	_key(KEY_SPACE)
+	assert_true(s.squad_turn())
+	assert_eq(s.plate_label(), "SQUAD TURN")
+	assert_eq(s.plate_ramp(), "mint")
 	ids = s.buttons().map(func(b: Dictionary) -> String: return String(b["id"]))
 	assert_eq(ids, [CardStrategy.MOVE, CardStrategy.ATTACK, CardStrategy.NEXT, CardStrategy.END], "the monster's")
 	var keys: Array = s.buttons().map(func(b: Dictionary) -> String: return String(b["key"]))
@@ -299,10 +309,11 @@ func test_a_click_selects_a_unit_and_the_panel_shows_its_buttons() -> void:
 	assert_true(room.encloses(s.panel_rect()), "the panel stays in the room")
 	assert_eq(s.readout(CardStrategy.ATTACK), "BITE")
 	assert_eq(s.readout(CardStrategy.MOVE), "4 TILES")
+	assert_eq(s.readout(CardStrategy.NEXT), "FOES", "the last monster: NEXT hands over to the enemies")
 	_key(KEY_2)
 	assert_eq(s.mode, CardStrategy.ATTACK, "2: ATTACK")
 	_key(KEY_TAB)
-	assert_eq(s.unit, -1, "Tab: back to you")
+	assert_false(s.squad_turn(), "Tab on the last monster: the enemies play")
 	assert_eq(Tuning.card_squad_move, 4.0 * Tuning.TILE)
 
 
@@ -312,10 +323,10 @@ func test_the_plate_and_the_top_panel_sit_lower_and_the_tag_centres_its_text() -
 	assert_gt(CardStrategy.PLATE_Y, 6.0, "the plate lower than M128.2's 6 px")
 	assert_gt(CardStrategy.TOP_Y, 4.0, "the panel on top lower than M128.2's 4 px")
 	assert_gte(CardStrategy.TAG_CAP.y, 2.0, "T's cap clear of the tag's top rim (it sat on it)")
-	assert_lte(CardStrategy.TAG_CAP.y + 12.0, CardStrategy.TAG_H - 2.0, "and of its bottom rim")
+	assert_lte(CardStrategy.TAG_CAP.y + CardStrategy.TAG_CAP_H, CardStrategy.TAG_H - 2.0, "and of its bottom rim (M132.4: the big cap)")
 	var what := "REAL TIME"
 	var at := CardStrategy.tag_text_at(what)
-	var left := at.x - (CardStrategy.TAG_CAP.x + CardStrategy.cap_w(CardStrategy.toggle_cap()))
+	var left := at.x - (CardStrategy.TAG_CAP.x + CardStrategy.tag_cap_w(CardStrategy.toggle_cap()))
 	var right := (CardStrategy.tag_w(what) - 1.0) - (at.x + KitArt.text_width(what))
 	assert_lte(absf(left - right), 1.0, "centred across (cap to rim): %d / %d" % [left, right])
 	var top := at.y - 1.0
