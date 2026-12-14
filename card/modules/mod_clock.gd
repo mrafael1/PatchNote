@@ -16,6 +16,8 @@ extends CardModule
 ## beat (boosted, counts for the streak); more shots that turn are plain and neither count nor break
 ## it. The dash rule does nothing there (DASH is a turn action). The armory hears no shot (CardGame).
 ## Overheat: no key, nothing to heat or clear. Draws no RNG; only reads game time.
+## M138 QUANTIZE (with Timer and Infinite ammo): while a room is snapped the combo replaces the x1.25
+## (on_shot leaves the beat's shots alone) and the widget shows QUANTIZE's window, combo and MISS.
 
 const SOURCE := &"card:clock"
 const BEAT := &"card_clock_beat"     ## a shot's meta: it was on the beat (ClockFx tints it)
@@ -137,7 +139,7 @@ func tick(_delta: float) -> void:
 
 ## A gun's shot left (CardGame._on_shot; never the armory's). Each pellet of one trigger shares its beat.
 func on_shot(shot: Node2D) -> void:
-	if shot.get(&"weapon_id") == null or shot.has_meta(BURST):
+	if shot.get(&"weapon_id") == null or shot.has_meta(BURST) or _quantized():
 		return
 	var frame := _trigger()
 	if frame == _frame:
@@ -261,9 +263,21 @@ func _on_dashed() -> void:
 	last_dash = [game.player.global_position, RunState.real_time()]
 
 
+## M138: a QUANTIZE room is snapped now (its beat, window and combo are the widget's).
+func _quantized() -> bool:
+	return game != null and game.quantize != null and game.quantize.snapped
+
+
 func widget_state() -> Dictionary:
 	var ms := Time.get_ticks_msec()
 	var t := now()
+	if _quantized():
+		var q: CardQuantize = game.quantize
+		var st := {"level": state, "phase": phase_at(t), "swing": cos(PI * t / maxf(Tuning.card_clock_period, 0.01)),
+			"zone": cos(PI * CardQuantize.window() / maxf(Tuning.card_clock_period, 0.01)), "on": q.in_window(), "mult": float(q.mult()),
+			"streak": 0, "need": Tuning.card_clock_streak, "evo": evolved(), "burst": false, "dash": false,
+			"hit": ms - q.beat_ms < 250 and q.combo > 0, "miss": ms - q.miss_ms < 250}
+		return st
 	return {"level": state, "phase": phase_at(t), "swing": cos(PI * t / maxf(Tuning.card_clock_period, 0.01)),
 		"zone": cos(PI * Tuning.card_clock_window / maxf(Tuning.card_clock_period, 0.01)), "on": on_beat_at(t), "mult": mult(),
 		"streak": streak, "need": Tuning.card_clock_streak, "evo": evolved(),

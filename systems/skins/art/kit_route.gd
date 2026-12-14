@@ -166,6 +166,7 @@ const GLYPHS := {
 	"CLICK TO HOOK": ["#......", "##.....", "#+#....", "#++#...", "###..#.", "....#.#", ".....##"],   # M137.2: the pointer, the hook's claw at its tip
 	"COPY PASTE": ["####...", "#++#...", "#++#...", "#######", "...#++#", "...#++#", "...####"],   # M137.2: a crate and its copy
 	"IN TIME": ["..###..", ".#.+.#.", "#..+..#", "#..+..#", "#.....#", ".#...#.", "..###.."],   # M137.2: a clock face, its hand on the beat
+	"QUANTIZE": ["+.#.#.#", ".+.....", "#.+.#.#", "...+...", "#.#.+.#", ".....+.", "#.#.#.+"],   # M138: the tile grid's corners, a step on each beat down it
 	# Timed buffs.
 	"OVERDRIVE": ["#...#..", ".#...#.", "..+...+", ".#...#.", "#...#.."],   # M108: Parry overclocked
 	"QUICK-DRAW": ["######+", "######.", ".##.#..", ".##....", ".##...."],

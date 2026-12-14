@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M137.2"
+const BUILD := "M138"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -220,6 +220,8 @@ var legend_show: LegendShow   ## M127: a legendary combo's showcase (the game st
 ## M128: STRATEGY MODE's turn fights (made with the run; its two views the first time a fight runs).
 var strategy: CardStrategy
 var hotfix: CardHotfix   ## M137: the HOTFIX legendary's patch notes (a RefCounted: nothing the hash reads)
+var quantize: CardQuantize   ## M138: the QUANTIZE legendary's snapped fights (a RefCounted: nothing the hash reads)
+var quantize_views: Array[QuantizeView] = []
 var strategy_views: Array[StrategyView] = []
 ## M94 (owner 2026-12-07): the buff bar (the banner docks into it), and the HUD's connectors.
 var buff_bar: BuffBar
@@ -746,6 +748,7 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 	card = GameCard.new(self)
 	strategy = CardStrategy.new(self)   # M128 (a RefCounted: no node, nothing the hash reads)
 	hotfix = CardHotfix.new(self)   # M137: does nothing (no draw) unless HOTFIX is on the card
+	quantize = CardQuantize.new(self)   # M138: does nothing (no node, no pause) unless QUANTIZE is on the card
 	offers = CardOffers.new()
 	tower.game_card = card
 	tower.seated.connect(_on_seated)
@@ -937,6 +940,8 @@ func room() -> StageRoom:
 ## M79d: the bits and hearts on the last room's floor are kept in its memory (floor_items) and
 ## this room's lie where they were.
 func enter_room(index: int, from: String) -> void:
+	if quantize != null:
+		quantize.on_room_entered(null)   # M138: a snapped fight left behind lets go of the world first
 	_keep_floor(current)
 	for group: StringName in [&"enemy", &"player_projectile", &"enemy_projectile", &"pickup"]:
 		for e in get_tree().get_nodes_in_group(group):
@@ -1190,6 +1195,8 @@ func enemies_left() -> int:
 func _physics_process(delta: float) -> void:
 	if strategy != null and stage != null:
 		strategy.tick(delta)   # M128: before the pause test (your turn holds the tree)
+	if quantize != null and stage != null:
+		quantize.tick(delta)   # M138: before the pause test too (a snapped room holds the tree between beats)
 	if stage == null or ended != &"" or get_tree().paused:
 		return
 	if not _warp.is_empty():
@@ -1221,6 +1228,7 @@ func _physics_process(delta: float) -> void:
 		room_view.queue_redraw()
 		card.each(&"on_room_cleared", [r])
 		hotfix.on_room_cleared(r)   # M137: a TRADE line pays, the line ends
+		quantize.on_room_cleared(r)   # M138: Timer's par paid, times the fight's best combo
 		perch.on_fight_over()   # M116.1: a line that waited is said now
 		if r.kind == StageRoom.BOSS:
 			# The boss is down: the arena unseals; its reward comes when it has glitched out.
@@ -1298,6 +1306,9 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	_tick_dim()
 	_strategy_views()
+	if quantize != null:
+		_quantize_views()
+		quantize.frame()   # M138: the bodies' glides on the grid, the stumble
 	if _swap_left > 0.0:
 		_swap_left = maxf(0.0, _swap_left - delta)
 	_veil.tick(delta)
@@ -1706,6 +1717,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if strategy.handle(event, sui, sw):
 			get_viewport().set_input_as_handled()
 			return
+	# M138: QUANTIZE: a snapped room's move keys step on the beat (the dash key does nothing).
+	if quantize != null and quantize.snapped and ended == &"" and quantize.handle(event):
+		get_viewport().set_input_as_handled()
+		return
 	# M128.2: T turns STRATEGY MODE off and on (real time, the enemy's turn; your turn: handle()).
 	if strategy != null and ended == &"" and event is InputEventKey and event.pressed and not event.echo \
 			and ((event as InputEventKey).physical_keycode == CardStrategy.TOGGLE_KEY or ((event as InputEventKey).physical_keycode == KEY_NONE \
@@ -3810,6 +3825,7 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 	if info is DamageInfo and (info as DamageInfo).faction == &"player":
 		card.each(&"on_kill", [enemy, info])
 		hotfix.on_kill(enemy)   # M137: TRADE "bits"
+		quantize.on_kill(enemy)   # M138: the combo's bits
 	card.each(&"on_enemy_died", [enemy])
 	var at := (enemy as Node2D).global_position if enemy is Node2D else Vector2.ZERO
 	var inside := StageRoom.floor_rect().grow(-12.0)
@@ -5662,6 +5678,8 @@ func _on_shot(projectile: Node) -> void:
 	CardRankSix.on_shot(self, gun, p)
 	# M75: Quick-draw's draw shot, the room rules, Bank's crypto. M84: not in the armory (a test
 	# range: no module hears its shots, so nothing there moves a meter or pays).
+	if quantize != null:
+		quantize.on_shot(p)   # M138: the beat's shot carries the combo (before the Clock hears it)
 	if not terminal.is_open:
 		card.each(&"on_shot", [p])
 	# The shot enters the tree deferred (RunState.spawn), so its rotation is not set yet: read
@@ -6015,6 +6033,25 @@ func _strategy_views() -> void:
 			v.scale = Vector2(WORLD_PX, WORLD_PX)
 			world.add_child(v)
 		strategy_views.append(v)
+
+
+## M138: QUANTIZE's three views, made the first time a room snaps or a boss fight runs with it (never in
+## a run without it: a node made here would shift the auto-named nodes the card hash reads).
+func _quantize_views() -> void:
+	quantize_views = quantize_views.filter(func(v: QuantizeView) -> bool: return is_instance_valid(v))
+	if quantize == null or not quantize_views.is_empty() or not (quantize.snapped or quantize.boss_real_time()):
+		return
+	for layer: int in [QuantizeView.FLOOR, QuantizeView.MARKS, QuantizeView.UI]:
+		var v := QuantizeView.new()
+		v.name = ["QuantizeFloor", "QuantizeMarks", "QuantizeUi"][layer]
+		v.q = quantize
+		v.layer = layer
+		if layer == QuantizeView.UI:
+			_ui.add_child(v)
+		else:
+			v.scale = Vector2(WORLD_PX, WORLD_PX)
+			world.add_child(v)
+		quantize_views.append(v)
 
 
 ## M78a: combo `name` just acted because module `source` did (BULLET TIME's slow kill, HOT LOOP's

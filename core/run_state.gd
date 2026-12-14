@@ -9,6 +9,10 @@ const BASE_RULES_PATH := "res://core/base_rules.tres"
 const MIN_TIME_SCALE := 0.05
 const HIT_STOP := &"hit_stop"   ## the look's time factor (PLAN v5 1.7); not a slow-motion cue
 const MENU := &"menu"           ## the pause menu's pause reason (M47.3)
+## M138: pause reasons under which the run's clock (game_time) still runs: QUANTIZE holds the world
+## between its beats, and its beat is the CLOCK's, read from game time. Any other reason with them
+## (the pause menu, a panel) stops the clock as before.
+const CLOCK_HOLDS: Array[StringName] = [&"card_quantize"]
 
 var base_rules: WorldRules
 var rules: WorldRules
@@ -78,13 +82,23 @@ func _physics_process(delta: float) -> void:
 	real_frames += 1
 	if _pause_reasons.has(MENU):
 		menu_frames += 1
-	if not get_tree().paused:
+	if not get_tree().paused or _clock_runs():
 		game_time += delta
 	_live_time_factors = _next_time_factors
 	_live_player_factors = _next_player_factors
 	_update_time_scale()
 	_next_time_factors = _time_factors.duplicate()
 	_next_player_factors = _player_factors.duplicate()
+
+
+## M138: the tree is paused only by CLOCK_HOLDS reasons (the clock goes on).
+func _clock_runs() -> bool:
+	if _pause_reasons.is_empty():
+		return false
+	for r: StringName in _pause_reasons:
+		if not r in CLOCK_HOLDS:
+			return false
+	return true
 
 
 ## rules = base_rules with the difficulty folded in (M84: EASY is the identity).

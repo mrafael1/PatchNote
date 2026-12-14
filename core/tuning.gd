@@ -1461,3 +1461,14 @@ var card_hotfix_glass_shots: Array[float] = [1.4, 1.2]   # ...for enemy shots th
 var card_hotfix_hearts: Array[int] = [1, 2]              # TRADE: hearts on the clear, for one more enemy
 var card_hotfix_clear_bits: Array[int] = [20, 40]        # TRADE: bits on the clear...
 var card_hotfix_clear_hp := 1.3                          # ...for enemies' max HP x this
+# M138: the QUANTIZE legendary (Timer + Clock + Infinite ammo): a fight room snaps to its tiles on the
+# CLOCK's tick (card_clock_period); one step a beat, the gun fires by itself on each tick.
+var card_quantize_window := 0.15         # a step this close to a tick (either side) is on the beat (Clock's own boost keeps card_clock_window)
+var card_quantize_x2 := 4                # on-beat actions in a row for the combo's x2...
+var card_quantize_x3 := 8                # ...and for its x3 (damage and kill bits)
+var card_quantize_big_dmg := 1.6         # elites and champions take this much damage while the room is snapped (STRATEGY MODE's x0.6 HP)
+var card_quantize_hurt := 1.0            # a bite, a charge or a grid shot on your tile takes this much
+var card_quantize_charge := 3            # a charger's charge: tiles a beat
+var card_quantize_dizzy := 2             # ...then it stands dizzy this many beats
+var card_quantize_lane := 12             # a charger tells when you share its row or column within this many tiles
+var card_quantize_vacuum := 1.2          # real seconds the room's pickups fly to you after the clear

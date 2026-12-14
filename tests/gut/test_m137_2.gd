@@ -122,7 +122,7 @@ func test_the_three_pairs_form_card_wide_with_a_line_a_source_a_glyph_and_a_code
 		assert_eq(CardCombos.source(name), "clock" if name == CardCombos.IN_TIME else "cursor")
 		assert_true(KitRoute.GLYPHS.has(name), "%s has a glyph" % name)
 		assert_true(name in cells, "%s has its CODEX cell" % name)
-	assert_eq(CardCombos.TABLE.size(), 41)   # M137.2: CLICK TO HOOK, COPY PASTE, IN TIME
+	assert_eq(CardCombos.TABLE.size(), 42)   # M138: QUANTIZE; M137.2: CLICK TO HOOK, COPY PASTE, IN TIME
 
 
 # --- 2. CLICK TO HOOK -----------------------------------------------------------------------------

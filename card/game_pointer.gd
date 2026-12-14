@@ -128,6 +128,8 @@ func beat() -> bool:
 	var c := game.card.module("clock") if game != null and game.card != null else null
 	if c == null or SaveGame.reduce_flashing() or game.turn_fight():
 		return false
+	if game.quantize != null and game.quantize.snapped:
+		return game.quantize.in_window()   # M138: QUANTIZE's own window (the step's)
 	return bool(c.call(&"on_beat"))
 
 

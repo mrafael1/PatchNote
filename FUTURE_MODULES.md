@@ -261,7 +261,7 @@ shoots (BUILT M133 as UNDO's evolution), CURSOR's box-select (BUILT M134 as CURS
 - **QUANTIZE** (the rhythm legendary; owner idea 2026-12-15, mockup v46 APPROVED 2026-12-15: "UI is
   perfect", "overall really good"): **Timer + Clock + Infinite ammo** (Timer replaces the idea's Slow
   motion); the player moves tile by tile on the beat; shooting A: the gun fires by itself on the beat.
-  To build as M138.
+  BUILT M138, PLAN 2.73 (boss rooms stay real time: their beat patterns are a follow-up).
 - **Pairs for the new modules (owner question 2026-12-15):** picked and BUILT M137.2 (PLAN 2.72):
   CLICK TO HOOK (Cursor + Grapple), COPY PASTE (Cursor + Crates), IN TIME (Clock + Time-reload).
   UNDO gets no pairs (owner: those interactions are normal module combos); no Port forwarding pair

@@ -72,9 +72,11 @@ const HOTFIX := "HOTFIX"                   ## Mutation + Path + Lucky Charm (leg
 const CLICK_TO_HOOK := "CLICK TO HOOK"     ## Cursor + Grapple: the hook flies to the pointer and takes what lies there
 const COPY_PASTE := "COPY PASTE"           ## Cursor + Crates: a dragged crate leaves a copy where it was picked up, once a room
 const IN_TIME := "IN TIME"                 ## Clock + Time-reload: a reload pressed on the beat is always perfect
+## M138 (owner approved mockup v46 2026-12-15): the QUANTIZE legendary (card-wide).
+const QUANTIZE := "QUANTIZE"               ## Timer + Clock + Infinite ammo (legendary): a fight snaps to its tiles, one step a beat, the gun keeps time (CardQuantize)
 ## M117.6: rows of more than two members that work card-wide (anywhere on the card, as the pairs do),
 ## not as a run of touching bays. M128: STRATEGY MODE too (the newest legendary's way; PLAN Still open).
-const ANYWHERE: Array[String] = [CHEATER, STRATEGY_MODE, STAMPEDE, BLADE_DANCE, HOTFIX]   # M129: both new legendaries too (M131's SHORT CIRCUIT parked in M132.5); M137: HOTFIX; M137.1: STRATEGY SQUAD folded into STRATEGY MODE
+const ANYWHERE: Array[String] = [CHEATER, STRATEGY_MODE, STAMPEDE, BLADE_DANCE, HOTFIX, QUANTIZE]   # M129: both new legendaries too (M131's SHORT CIRCUIT parked in M132.5); M137: HOTFIX; M137.1: STRATEGY SQUAD folded into STRATEGY MODE; M138: QUANTIZE
 
 ## [name, members], in table order (combos() lists what it finds in this order).
 const TABLE: Array = [
@@ -119,6 +121,7 @@ const TABLE: Array = [
 	[STAMPEDE, ["trainer", "swarm", "grapple"]],   # M129: HIVE MIND forms with it
 	[BLADE_DANCE, ["katana", "parry", "slow_motion"]],   # M129: ONE CUT and FOCUS form with it (BLADE DANCE wins while slowed)
 	[HOTFIX, ["mutation", "path", "lucky_7"]],   # M137: CardHotfix (card/card_hotfix.gd)
+	[QUANTIZE, ["timer", "clock", "infinite_ammo"]],   # M138: CardQuantize (card/card_quantize.gd)
 ]
 
 ## M98 (owner 2026-12-09): what each secret combo does, one tag line (22 characters at most): the
@@ -142,6 +145,7 @@ const DESC := {
 	COOLANT: "DRINKS EMPTY THE HEAT", RED_HOT: "PARRIES VENT, BURN",   # M132
 	HOTFIX: "PATCH EACH FIGHT ROOM",   # M137
 	CLICK_TO_HOOK: "HOOK GOES TO POINTER", COPY_PASTE: "DRAGGED CRATES COPY", IN_TIME: "ON-BEAT RELOAD PERFECT",   # M137.2
+	QUANTIZE: "FIGHTS SNAP TO A GRID",   # M138
 }
 
 ## M127 (owner 2026-12-14, mockup v44): a combo of three chips or more is a LEGENDARY: it gets its own
@@ -153,6 +157,7 @@ const LEGEND := {
 	STAMPEDE: ["THE HOOK SENDS THE TEAM", "YOUR MONSTERS CHARGE DOWN ITS LINE"],
 	BLADE_DANCE: ["SLOWED PARRIES CHAIN", "YOU BLINK TO EACH PARRIED FOE AND CUT"],   # M132.5: the chain teleports
 	HOTFIX: ["PATCH EVERY FIGHT", "EACH NEW ROOM: PICK ONE LINE OF ITS NOTES"],   # M137
+	QUANTIZE: ["THE FIGHT SNAPS TO THE GRID", "ONE TILE PER BEAT. THE GUN KEEPS TIME."],   # M138 (mockup v46)
 }
 
 
@@ -397,6 +402,7 @@ const SOURCE := {
 	COOLANT: "overheat", RED_HOT: "overheat",   # M132
 	HOTFIX: "mutation",   # M137: the room's rules are Mutation's
 	CLICK_TO_HOOK: "cursor", COPY_PASTE: "cursor", IN_TIME: "clock",   # M137.2
+	QUANTIZE: "clock",   # M138: the beat is the Clock's
 }
 
 

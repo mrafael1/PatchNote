@@ -158,7 +158,7 @@ func test_the_squad_is_strategy_mode_with_the_trainer_anywhere() -> void:
 	assert_true(CardCombos.STRATEGY_MODE in on and "STRATEGY SQUAD" not in on, "apart, any order: STRATEGY MODE, no squad combo")
 	assert_false(KitRoute.GLYPHS.has("STRATEGY DECK"))
 	# The table (M132.5: SHORT CIRCUIT parked; M137.1: SQUAD out).
-	assert_eq(CardCombos.TABLE.size(), 41)   # M137.2: CLICK TO HOOK, COPY PASTE, IN TIME; M137.1: STRATEGY SQUAD folded into STRATEGY MODE; M137: HOTFIX; M134.1: PIGGYBACK's second row (Bank + Level-up)
+	assert_eq(CardCombos.TABLE.size(), 42)   # M138: QUANTIZE; M137.2: CLICK TO HOOK, COPY PASTE, IN TIME; M137.1: STRATEGY SQUAD folded into STRATEGY MODE; M137: HOTFIX; M134.1: PIGGYBACK's second row (Bank + Level-up)
 
 
 # --- 2. your monsters' turns ---------------------------------------------------------------------------

@@ -133,7 +133,7 @@ M128.2: in a turn fight nothing reloads by itself: RELOAD (R) fills the magazine
 action (Time-reload makes the first a turn free; Infinite ammo needs none) and SHOT waits on an empty magazine; elites, champions and bosses take x1.6 damage;
 T turns STRATEGY MODE off (real-time fights, the combo stays formed) and on again. (STEP MODE
 and HOUSE EDGE are gone since M128.) Combos of three chips or
-more (STRATEGY MODE, CHEATER, M129 STAMPEDE and BLADE DANCE, M137 HOTFIX; M131's SHORT CIRCUIT parked in M132.5, STRATEGY SQUAD folded into STRATEGY MODE in M137.1) are **legendaries** (M127): the first time one forms in a run the game stops for its 3.3 s showcase
+more (STRATEGY MODE, CHEATER, M129 STAMPEDE and BLADE DANCE, M137 HOTFIX, M138 QUANTIZE; M131's SHORT CIRCUIT parked in M132.5, STRATEGY SQUAD folded into STRATEGY MODE in M137.1) are **legendaries** (M127): the first time one forms in a run the game stops for its 3.3 s showcase
 (its chips ride cables into sockets, its name and its rule), then its gold chip sits in the buff bar. **FOCUS** (M108.7: Katana + Anticipation, or Katana + Slow motion, anywhere): a slash that kills slows time for a moment. **ONE CUT** (M108: Katana + Parry, anywhere): a parry sends you dashing
 through the attacker to its back (M108.3: a real dash, 0.12 s, nothing hurts, your dash's cooldown
 untouched), then the blade strikes it, x3 its damage (never a dash through a boss: the strike lands
@@ -167,6 +167,12 @@ not cleared, never the boss's, the run stops on a PATCH NOTES card for that room
 NERF to them, one REMOVED, one TRADE, one of the three lucky (gold, stronger); 1 / 2 / 3 or a click
 patches the room until it is over; the room's Mutation rule shows on the card and can be the
 removed line; PLAN 2.70 has the 12 lines).
+**M138 legendary** (anywhere): **QUANTIZE** (Timer + Clock + Infinite ammo: a fight room, never the
+boss's, snaps to its floor tiles on the Clock's first tick: you step one tile a beat inside +-0.15 s
+of the tick (off it a MISS: no step, that beat's shot skipped, the combo reset), the gun fires once
+by itself at the pointer on every tick, the enemies step a tile a beat on patterns marked red a beat
+ahead (chaser, shooter, charger), a combo of 4 / 8 on-beat actions hits x2 / x3 (damage and kill
+bits); Timer's par counts in beats and a par beaten pays again times the best combo; PLAN 2.73).
 **M130 Magnet pairs** (anywhere): **POLARITY** (Magnet + Grapple: the pickups and enemy shots within
 a tile of the flying hook's line ride it back; the pickups are yours, the shots are gone);
 **COLD STORAGE** (Magnet + Bank: a bit pulled from across the room also puts 1 bit straight into
