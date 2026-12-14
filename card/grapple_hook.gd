@@ -328,7 +328,13 @@ func _catch(foe: Node2D) -> void:
 		h.take(DamageInfo.make(Tuning.card_hook_damage, &"projectile", &"player", head, &"card_grapple"))
 	if module != null:
 		module.set(&"hits", int(module.get(&"hits")) + 1)
-	if not is_instance_valid(foe) or foe.is_queued_for_deletion() or (h != null and h.dead) or not pullable(foe):
+	if not is_instance_valid(foe) or foe.is_queued_for_deletion() or (h != null and h.dead):
+		_next_leg(foe)
+		return
+	if not auto and module != null and module.has_method(&"spin") and bool(module.call(&"spin", foe)):
+		_go_back()   # M129 SPIN CYCLE: the player swings round it (any enemy: the player moves, not it)
+		return
+	if not pullable(foe):
 		_next_leg(foe)
 		return
 	var to := _anchor()

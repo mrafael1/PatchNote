@@ -22,6 +22,14 @@ extends CardModule
 ## (CardGame.hand_gun).
 ## ONE CUT (with Parry, card-wide): Parry calls shadow_strike() on a parry: the player dashes
 ## through the attacker to its back, then the strike lands.
+## M129 SPIN CYCLE (with Grapple, card-wide): the hook that bites an enemy while the blade is in
+## hand swings the player round it (spin_cycle: Tuning.card_spin_s, closing in to card_spin_radius;
+## a wall stops the swing where it is) instead of pulling it, then a 360 cut hits every enemy within
+## card_spin_reach of the hooked one (the slash's damage x card_spin_mult).
+## M129 BLADE DANCE (legendary, with Parry and Slow motion, card-wide; extends ONE CUT): while Slow
+## motion's slow runs, a parry queues a strike on its attacker instead of ONE CUT's dash
+## (dance_queue, card_dance_max at most; a violet ring flashes on each); when the slow ends they all land in a chain,
+## Tuning.card_dance_gap apart, each the blade's damage x card_dance_mult. Not slowed: ONE CUT as before.
 ## Draws no RNG. The slash runs from CardGame's tick (blade_tick), jammed or not: a jammed Katana
 ## is a plain blade (the slash only).
 
@@ -58,6 +66,18 @@ var _strike_left := 0.0      ## ...seconds of that dash left
 const _HALF_TICK := 0.5 / 60.0   ## a forced move of n ticks is asked for n ticks less this (float error never adds a tick)
 var _lunging := false        ## a slash's lunge is under way
 var _dasher: Dasher          ## the player's dash, listened to while slotted
+var spins := 0               ## M129 SPIN CYCLE: swings round a hooked enemy
+var spin_cuts := 0           ## ...enemies their 360 cut hit
+var _spin_at := Vector2.INF  ## ...the swing's centre (INF: none under way)
+var _spin_foe: Node2D        ## ...the hooked enemy
+var _spin_a0 := 0.0          ## ...the swing's start angle and radius
+var _spin_r0 := 0.0
+var _spin_t := 0.0           ## ...seconds into it
+var _dance: Array[Node2D] = []   ## M129 BLADE DANCE: the attackers whose strikes wait for the slow's end
+var _dance_left := 0.0       ## ...seconds to the next strike of the chain (the chain runs while > 0 or a strike waits)
+var _dancing := false        ## ...the chain is landing
+var danced := 0              ## ...strikes queued
+var dance_hits := 0          ## ...strikes landed
 
 
 func on_slot() -> void:
@@ -604,6 +624,8 @@ func refresh_dash() -> void:
 
 func tick(delta: float) -> void:
 	_tick_shoves(delta)
+	_tick_spin(delta)
+	_tick_dance(delta)
 	if _slow_until >= 0.0 and RunState.real_time() >= _slow_until:
 		_end_kill_slow()
 	if blade == null or not is_instance_valid(game.player):
@@ -742,3 +764,149 @@ func widget_state() -> Dictionary:
 	# The edge: 0..1 recovered (1: a slash is ready); the dash's lamp; `fresh`: a kill just brought it back.
 	return {"edge": edge(), "swing": RunState.real_time() < _swing_until, "dash": _dash_ready(),
 		"fresh": RunState.real_time() < _fresh_until, "held": in_hand(), "rank": blade.rank if blade != null else 1}
+
+
+# --- M129 SPIN CYCLE ----------------------------------------------------------------------------------
+
+## The hook bit `foe` with the blade in hand (Grapple.spin asks): the player swings round it, then
+## the 360 cut. False (the hook pulls as usual): no blade in hand, no player, a swing under way.
+func spin_cycle(foe: Node2D) -> bool:
+	if not in_hand() or not is_instance_valid(game.player) or not is_instance_valid(foe) or _spin_at != Vector2.INF:
+		return false
+	var body := game.player
+	var at := foe.global_position
+	var off: Vector2 = body.global_position - at
+	_spin_at = at
+	_spin_foe = foe
+	_spin_a0 = off.angle() if off != Vector2.ZERO else PI
+	_spin_r0 = maxf(off.length(), Tuning.card_spin_radius)
+	_spin_t = 0.0
+	spins += 1
+	var mover := Component.find(body, Mover) as Mover
+	if mover != null:
+		mover.stop()
+	_lunging = false
+	var health := Component.find(body, Health) as Health
+	if health != null:
+		health.grant_invulnerability(Tuning.card_spin_s + 0.2)
+	return true
+
+
+## A swing is under way.
+func spinning() -> bool:
+	return _spin_at != Vector2.INF
+
+
+## Where the swing has the player `u` (0..1) of the way: a full turn round the centre, the radius
+## closing from where the hook bit to Tuning.card_spin_radius.
+func spin_point(u: float) -> Vector2:
+	var e := 1.0 - (1.0 - u) * (1.0 - u)
+	var r := lerpf(_spin_r0, Tuning.card_spin_radius, e)
+	var a := _spin_a0 + TAU * e
+	return _spin_at + Vector2(cos(a), sin(a)) * r
+
+
+func _tick_spin(delta: float) -> void:
+	if _spin_at == Vector2.INF:
+		return
+	if not is_instance_valid(game.player):
+		_spin_at = Vector2.INF
+		return
+	_spin_t += delta
+	var u := clampf(_spin_t / maxf(Tuning.card_spin_s, 0.02), 0.0, 1.0)
+	var body := game.player
+	var to := spin_point(u)
+	if EnemyCommon.ray_hits_world(body, body.global_position, to):
+		u = 1.0   # a wall: the swing ends where it is
+	else:
+		body.global_position = to
+		if body is CharacterBody2D:
+			(body as CharacterBody2D).velocity = Vector2.ZERO
+	if u >= 1.0:
+		_spin_cut()
+
+
+## The swing's end: every enemy within Tuning.card_spin_reach of the hooked one is cut (it too).
+func _spin_cut() -> void:
+	var centre := _spin_at
+	if is_instance_valid(_spin_foe):
+		centre = _spin_foe.global_position
+	_spin_at = Vector2.INF
+	_spin_foe = null
+	if blade == null or not is_instance_valid(game.player):
+		return
+	var me: Vector2 = game.player.global_position
+	var dmg := cut_damage() * Tuning.card_spin_mult
+	for foe in _foes():
+		if foe.global_position.distance_to(centre) > Tuning.card_spin_reach:
+			continue
+		var away := (foe.global_position - centre).normalized()
+		spin_cuts += 1
+		game.cut_fx(foe.global_position, true)
+		_cut(foe, dmg, me, (away if away != Vector2.ZERO else Vector2.RIGHT) * Tuning.card_katana_knockback, true)
+	_break_crates(func(p: Vector2) -> bool: return p.distance_to(centre) <= Tuning.card_spin_reach)
+	for d: Vector2 in [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]:
+		game.slash_fx(me, d, d.x < 0.0, false)
+	_swing_until = RunState.real_time() + 0.25
+	game.blade_stop()
+	game.combo_fired(CardCombos.SPIN_CYCLE, "grapple")
+
+
+# --- M129 BLADE DANCE ---------------------------------------------------------------------------------
+
+## BLADE DANCE is on and Slow motion's slow runs now (a parry queues instead of ONE CUT).
+func dance_slowing() -> bool:
+	if blade == null or game.card == null or not game.card.has_combo(CardCombos.BLADE_DANCE):
+		return false
+	var slow := game.card.module("slow_motion")
+	return slow != null and bool(slow.get(&"active"))
+
+
+## A parry of `foe` in the slow (Parry asks): its strike waits for the slow's end. False: not
+## dancing, the queue is full, `foe` waits already or cannot be cut.
+func dance_queue(foe: Node2D) -> bool:
+	if not dance_slowing() or not EnemyCommon.targetable(foe) or dance_queued().has(foe) or dance_queued().size() >= Tuning.card_dance_max:
+		return false
+	_dance.append(foe)
+	danced += 1
+	if is_instance_valid(game.world) and not SaveGame.reduce_flashing():
+		KitFx.ring(game.world, foe.global_position, 8, "violet")
+	return true
+
+
+## The strikes waiting now (tests, the marks).
+func dance_queued() -> Array[Node2D]:
+	var out: Array[Node2D] = []
+	for f: Variant in _dance:
+		if is_instance_valid(f):
+			out.append(f as Node2D)
+	return out
+
+
+func _tick_dance(delta: float) -> void:
+	if _dance.is_empty():
+		_dancing = false
+		return
+	if not _dancing:
+		if dance_slowing():
+			return
+		_dancing = true   # the slow ended (or the combo broke): the chain lands
+		_dance_left = 0.0
+	_dance_left -= delta
+	if _dance_left > 0.0:
+		return
+	_dance_left = Tuning.card_dance_gap
+	var v: Variant = _dance.pop_front()   # untyped: a queued attacker can be freed (killed) meanwhile
+	if blade == null or not is_instance_valid(v) or not EnemyCommon.targetable(v as Node2D) or not is_instance_valid(game.player):
+		return
+	var foe := v as Node2D
+	var at: Vector2 = game.player.global_position
+	var dir := (foe.global_position - at).normalized() if foe.global_position != at else last_dir
+	dance_hits += 1
+	strikes += 1
+	_cut(foe, float(blade.value(&"damage")) * Tuning.card_dance_mult, at, dir * Tuning.card_katana_knockback, true)
+	game.cut_fx(foe.global_position, true)
+	game.slash_fx(foe.global_position - dir * 20.0, dir, dir.x < 0.0, false)
+	game.blade_stop()
+	if dance_hits == 1 or _dance.is_empty():
+		game.combo_fired(CardCombos.BLADE_DANCE, "parry")

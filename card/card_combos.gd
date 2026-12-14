@@ -33,9 +33,22 @@ const HIGH_ROLLER := "HIGH ROLLER"   ## M117.6 (mockup v36h): Shop + Gold, the s
 const CHEATER := "CHEATER"           ## M117.6: the first legendary combo, Shop + Gold + Lucky 7 (PLAN 0.19.4 "CHEATING"): the rigged machine
 const STRATEGY_MODE := "STRATEGY MODE"   ## M128 (owner 2026-12-14): Slow motion + Anticipation + Path: fights are turns
 const STRATEGY_DECK := "STRATEGY DECK"   ## M128.1: STRATEGY MODE + Booster: your turn's actions are a hand of cards
+## M129 (owner picks 2026-12-14, FUTURE_MODULES "Ideas the owner liked, 2026-12-13"): nine pairs and
+## two legendaries, all on modules that exist. Pairs work card-wide, as every pair does.
+const SPIN_CYCLE := "SPIN CYCLE"           ## Grapple + Katana: the hook swings you round its catch, a 360 slash
+const LAST_CALL := "LAST CALL"             ## Flask + Champion: a champion's kill refills a charge; a drink in CROWN RUSH lengthens it
+const HIVE_MIND := "HIVE MIND"             ## Swarm + Trainer: a horde capture takes the horde near it, one pack monster
+const PATIENT_ZERO := "PATIENT ZERO"       ## Mutation + Swarm: a horde death stuns the nearest horde enemy
+const RICOCHET := "RICOCHET"               ## Parry + Infinite ammo: a parried shot comes back as a burst of your gun
+const PIGGYBACK := "PIGGYBACK"             ## Bank + Trainer: the piggy levels like a monster, its kills bank double
+const TIME_BOMB := "TIME BOMB"             ## Timer + Teleport: the blink's blast grows with the par left; a par beaten refills the blinks
+const DOUBLE_OR_NOTHING := "DOUBLE OR NOTHING"   ## Lucky Charm + Locked room: the cache opens twice; the second may be an elite
+const SPEED_LOADER := "SPEED LOADER"       ## Time-reload + Quick-draw: a perfect reload starts the draw boost
+const STAMPEDE := "STAMPEDE"               ## Trainer + Swarm + Grapple (legendary): the hook sends the team charging down its line
+const BLADE_DANCE := "BLADE DANCE"         ## Katana + Parry + Slow motion (legendary): parries in the slow queue strikes, they land as it ends
 ## M117.6: rows of more than two members that work card-wide (anywhere on the card, as the pairs do),
 ## not as a run of touching bays. M128: STRATEGY MODE too (the newest legendary's way; PLAN Still open).
-const ANYWHERE: Array[String] = [CHEATER, STRATEGY_MODE, STRATEGY_DECK]
+const ANYWHERE: Array[String] = [CHEATER, STRATEGY_MODE, STRATEGY_DECK, STAMPEDE, BLADE_DANCE]   # M129: both new legendaries too
 
 ## [name, members], in table order (combos() lists what it finds in this order).
 const TABLE: Array = [
@@ -56,9 +69,20 @@ const TABLE: Array = [
 	[FOCUS, ["katana", "slow_motion"]],
 	[ALPHA, ["trainer", "transform"]],
 	[HIGH_ROLLER, ["shop", "gold"]],
+	[SPIN_CYCLE, ["grapple", "katana"]],   # M129: the nine pairs
+	[LAST_CALL, ["flask", "champion"]],
+	[HIVE_MIND, ["swarm", "trainer"]],
+	[PATIENT_ZERO, ["mutation", "swarm"]],
+	[RICOCHET, ["parry", "infinite_ammo"]],
+	[PIGGYBACK, ["bank", "trainer"]],
+	[TIME_BOMB, ["timer", "teleport"]],
+	[DOUBLE_OR_NOTHING, ["lucky_7", "locked_room"]],
+	[SPEED_LOADER, ["time_reload", "quick_draw"]],
 	[CHEATER, ["shop", "gold", "lucky_7"]],
 	[STRATEGY_MODE, ["slow_motion", "anticipation", "path"]],
 	[STRATEGY_DECK, ["slow_motion", "anticipation", "path", "booster"]],   # M128.1: both form (the deck needs the mode)
+	[STAMPEDE, ["trainer", "swarm", "grapple"]],   # M129: HIVE MIND forms with it
+	[BLADE_DANCE, ["katana", "parry", "slow_motion"]],   # M129: ONE CUT and FOCUS form with it (BLADE DANCE wins while slowed)
 ]
 
 ## M98 (owner 2026-12-09): what each secret combo does, one tag line (22 characters at most): the
@@ -74,6 +98,10 @@ const DESC := {
 	HIGH_ROLLER: "SHOP RACKS PLAY SLOTS", CHEATER: "THE SLOTS ALWAYS WIN",
 	STRATEGY_MODE: "FIGHTS ARE TURNS NOW",
 	STRATEGY_DECK: "YOUR ACTIONS ARE CARDS",
+	SPIN_CYCLE: "HOOK SPINS A 360 CUT", LAST_CALL: "CROWNS REFILL FLASKS", HIVE_MIND: "HORDE JOINS AS A PACK",
+	PATIENT_ZERO: "HORDE DEATHS STUN", RICOCHET: "PARRIES FIRE BURSTS", PIGGYBACK: "PIGGY LEVELS UP",
+	TIME_BOMB: "PAR TIME FEEDS BLINKS", DOUBLE_OR_NOTHING: "CACHES OPEN TWICE", SPEED_LOADER: "PERFECT RELOAD DRAWS",
+	STAMPEDE: "HOOK SENDS THE TEAM", BLADE_DANCE: "SLOWED PARRIES CHAIN",
 }
 
 ## M127 (owner 2026-12-14, mockup v44): a combo of three chips or more is a LEGENDARY: it gets its own
@@ -83,6 +111,8 @@ const LEGEND := {
 	CHEATER: ["THE SLOTS ALWAYS WIN", "THE SHOP'S MACHINE IS RIGGED FOR YOU"],
 	STRATEGY_MODE: ["FIGHTS ARE TURNS NOW", "1 MOVE + 2 SHOTS, THEN THE ENEMIES PLAY"],
 	STRATEGY_DECK: ["YOUR ACTIONS ARE A HAND OF CARDS", "DRAW 4 EACH TURN, PLAY UP TO 3"],
+	STAMPEDE: ["THE HOOK SENDS THE TEAM", "YOUR MONSTERS CHARGE DOWN ITS LINE"],
+	BLADE_DANCE: ["SLOWED PARRIES CHAIN", "EACH PARRY IN SLOW-MO QUEUES A STRIKE"],
 }
 
 
@@ -306,6 +336,9 @@ const SOURCE := {
 	IDENTITY_THEFT: "grapple", YEET: "grapple", PAY_TO_WIN: "bank", HIGH_NOON: "quick_draw",
 	PANIC_ROOM: "locked_room", ONE_CUT: "parry", FOCUS: "katana", ALPHA: "transform",
 	HIGH_ROLLER: "shop", CHEATER: "shop", STRATEGY_MODE: "slow_motion", STRATEGY_DECK: "booster",
+	SPIN_CYCLE: "grapple", LAST_CALL: "champion", HIVE_MIND: "trainer", PATIENT_ZERO: "mutation",
+	RICOCHET: "parry", PIGGYBACK: "bank", TIME_BOMB: "timer", DOUBLE_OR_NOTHING: "locked_room",
+	SPEED_LOADER: "time_reload", STAMPEDE: "grapple", BLADE_DANCE: "parry",
 }
 
 

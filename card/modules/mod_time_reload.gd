@@ -20,6 +20,9 @@ extends CardModule
 ## M117.6 (owner: "make it easier to see (maybe a line instead of a circle)"): the ring over the
 ## player is a horizontal bar now (KitCard.reload_bar; HOT LOOP's too: ring_pos is where its marker
 ## runs); a perfect reload pops "PERFECT" over it (CardGame.perfect_reload_fx). Timing unchanged.
+## M129 SPEED LOADER (with Quick-draw, card-wide): a perfect reload (pressed, or evolved's every
+## reload; not HOT LOOP's ring) counts as a gun switch: Quick-draw's boost starts (mod_quick_draw.gd
+## speed_load; as a switch, never while a boost runs).
 
 var perfect := 0
 var ring_t := 0.0            ## the combo ring's turn, game seconds
@@ -78,6 +81,9 @@ func tick(delta: float) -> void:
 	if lo.perfect_reloads > perfect:
 		perfect = lo.perfect_reloads
 		_landed(lo.current())
+		var qd := game.card.module("quick_draw")
+		if qd != null and game.card.has_combo(CardCombos.SPEED_LOADER) and bool(qd.call(&"speed_load")):
+			game.combo_fired(CardCombos.SPEED_LOADER, id)
 
 
 ## M77d evolved: each gun that reloads ends it now as a perfect reload (the gun in hand counts as

@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M128.3"
+const BUILD := "M129"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -3787,7 +3787,11 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 		# M76: a stage can hold two elites (the Path module deals one): the first one down drops
 		# the key card, the other one a bigger ring of bits instead.
 		var ring := Tuning.card_elite_bits
-		if stage.keys_needed > 0:
+		if enemy.has_meta(CardFoes.NO_KEY) and stage.keys_needed > 0:
+			# M129 DOUBLE OR NOTHING: the cache's elite carries no stage key either: bits only.
+			ring = Tuning.card_path_elite_bits
+			perch.say("NO KEY ON THAT ONE. BITS.", KitArt.BLOB_HAPPY)
+		elif stage.keys_needed > 0:
 			# M85: the KEY STAGE: each epic drops a stage key where it fell (no key card here).
 			keys_dropped += 1
 			_drop_stage_key(_clamp(at, inside.grow(-24.0)))

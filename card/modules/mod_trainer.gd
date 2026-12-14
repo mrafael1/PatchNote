@@ -21,6 +21,15 @@ extends CardModule
 ## SWARM and TRAINER: Swarm's allies (evolved) are anonymous extras that stand still, stay in the
 ## enemy group (`card_ally`) and turn hostile after a few seconds; the team is a roster of bodies
 ## that are not enemies at all, that last and level.
+## M129 HIVE MIND (with Swarm, card-wide): capturing a horde enemy also takes every horde enemy
+## within Tuning.card_hive_reach of it (card_hive_max at most; any HP; never an elite, a boss, a
+## carrier: as capturable, less the HP test) into ONE pack monster: one team slot, its LV the bodies
+## in it (5 at most; its HP and damage are that level's), drawn big. The others leave the room as a
+## captured enemy does (no kill, no bits).
+## M129 STAMPEDE (legendary, with Swarm and Grapple; Grapple's key asks stampede()): every awake
+## monster charges down the hook's line (a lane each, side by side) over Tuning.card_stampede_s and
+## tramples what it passes within card_stampede_width: its damage x card_stampede_mult (its kills
+## level it) and a push off the line (never a boss). A charging monster takes no hit.
 ## Draws no RNG.
 
 const SOURCE := "card:trainer"
@@ -43,6 +52,10 @@ var team_kills := 0
 var team_shots := 0
 var waves := 0
 var hits_taken := 0
+var packs := 0                     ## M129 HIVE MIND: pack monsters made...
+var pack_bodies := 0               ## ...horde enemies they took on top of the captured one
+var charges := 0                   ## M129 STAMPEDE: monsters sent charging
+var trampled := 0                  ## ...hits their charges landed
 var _near := false                 ## a capturable enemy is beside the player (the widget's lamp)
 var _carried := false
 
@@ -115,8 +128,11 @@ func capture(enemy: Node) -> bool:
 		_sign("TEAM FULL", "grey", at + Vector2(0, -44))
 		return false
 	var lv := Tuning.card_trainer_champion_lv if enemy.has_meta(&"card_champion") else 1
+	var pack := _hive(enemy, at)   # M129 HIVE MIND
+	if pack > 1:
+		lv = maxi(lv, mini(5, pack))
 	var m := {"look": CardFoes.look_of(enemy), "lv": lv, "kills": kills_for(lv - 1) if lv > 1 else 0, "hp": max_hp_at(lv),
-		"asleep": false, "cool": 0.5, "hurt": 0.0, "wave": Tuning.card_trainer_wave_s, "lunge": 0.0, "node": null}
+		"asleep": false, "cool": 0.5, "hurt": 0.0, "wave": Tuning.card_trainer_wave_s, "lunge": 0.0, "node": null, "pack": pack}
 	team.append(m)
 	captures += 1
 	if focus == enemy:
@@ -133,6 +149,46 @@ func capture(enemy: Node) -> bool:
 		KitFx.ring(game.world, at, 10, "mint")
 		KitFx.play(game.world, "fx_glint", at + Vector2(0, -18), 12.0)
 	return true
+
+
+## M129 HIVE MIND: `enemy` (being captured at `at`) is a horde enemy: the horde within
+## Tuning.card_hive_reach joins it (the nearest first, card_hive_max at most), each leaving the room
+## as a captured one does. Returns the bodies of the pack (1: no pack).
+func _hive(enemy: Node, at: Vector2) -> int:
+	if not game.card.has_combo(CardCombos.HIVE_MIND) or not enemy.has_meta(&"card_swarm"):
+		return 1
+	var near: Array = []
+	for e in game.get_tree().get_nodes_in_group(&"enemy"):
+		if e == enemy or not e.has_meta(&"card_swarm") or not (e is Node2D) or not EnemyCommon.targetable(e):
+			continue
+		if e.get(&"card_plain") == true or e.get(&"card_boss") == true or e.get(&"card_elite") == true:
+			continue
+		if e.has_meta(CardGame.CARRY_META) or e.has_meta(&"card_ally") or e.has_meta(&"card_transforming"):
+			continue
+		var d := (e as Node2D).global_position.distance_to(at)
+		if d <= Tuning.card_hive_reach:
+			near.append([d, e])
+	near.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var n := 0
+	for row: Array in near:
+		if n >= Tuning.card_hive_max:
+			break
+		var e: Node2D = row[1]
+		n += 1
+		if focus == e:
+			focus = null
+		if e.has_meta(CardGame.SPAWN_KEY) and game.stage != null and not game.room().cleared:
+			game.room().killed[String(e.get_meta(CardGame.SPAWN_KEY))] = true
+		if is_instance_valid(game.world) and not SaveGame.reduce_flashing():
+			KitFx.ring(game.world, e.global_position, 8, "mint")
+		e.remove_from_group(&"enemy")
+		e.queue_free()
+	if n > 0:
+		packs += 1
+		pack_bodies += n
+		_sign("PACK x%d" % (n + 1), "mint", at + Vector2(0, -60))
+		game.combo_fired(CardCombos.HIVE_MIND, id)
+	return n + 1
 
 
 func on_action(action: StringName) -> void:
@@ -204,6 +260,7 @@ func _show(i: int) -> void:
 	n.max_hp = max_hp_at(int(m["lv"]))
 	n.asleep = bool(m["asleep"])
 	n.big = _big(m)
+	n.pack = int(m.get("pack", 1))   # M129 HIVE MIND
 	n.frenzy = frenzy() and not bool(m["asleep"])
 
 
@@ -267,7 +324,7 @@ func _free_node(i: int, puff: bool) -> void:
 func carry() -> Dictionary:
 	var rows: Array = []
 	for m in team:
-		rows.append({"look": m["look"], "lv": m["lv"], "kills": m["kills"], "hp": m["hp"], "asleep": m["asleep"]})
+		rows.append({"look": m["look"], "lv": m["lv"], "kills": m["kills"], "hp": m["hp"], "asleep": m["asleep"], "pack": m.get("pack", 1)})
 	_carried = true
 	return {"team": rows}
 
@@ -278,7 +335,8 @@ func restore(d: Dictionary) -> void:
 		if team.size() >= cap():
 			break
 		team.append({"look": String(row["look"]), "lv": int(row["lv"]), "kills": int(row["kills"]), "hp": int(row["hp"]),
-			"asleep": bool(row["asleep"]), "cool": 0.5, "hurt": 0.0, "wave": Tuning.card_trainer_wave_s, "lunge": 0.0, "node": null})
+			"asleep": bool(row["asleep"]), "cool": 0.5, "hurt": 0.0, "wave": Tuning.card_trainer_wave_s, "lunge": 0.0, "node": null,
+			"pack": int(row.get("pack", 1))})
 	for i in team.size():
 		_node(i)
 
@@ -360,6 +418,9 @@ func tick(delta: float) -> void:
 		n.big = _big(m)
 		if bool(m["asleep"]):
 			continue
+		if m.has("charge"):
+			_charge(i, n, delta)   # M129 STAMPEDE: no hit taken, no attack of its own meanwhile
+			continue
 		m["cool"] = float(m["cool"]) - delta * (Tuning.card_alpha_frenzy if fast else 1.0)
 		m["hurt"] = float(m["hurt"]) - delta
 		m["wave"] = float(m["wave"]) - delta * (Tuning.card_alpha_frenzy if fast else 1.0)
@@ -368,6 +429,77 @@ func tick(delta: float) -> void:
 			if bool(m["asleep"]):
 				continue
 		_act(i, n, delta)
+
+
+# --- M129 STAMPEDE -------------------------------------------------------------------------------
+
+## The hook's key from `from` along `dir` (Grapple asks): every awake monster charges down the line,
+## a lane each. False: nobody awake (the hook throws as usual).
+func stampede(from: Vector2, dir: Vector2) -> bool:
+	if dir == Vector2.ZERO or not is_instance_valid(game.player):
+		return false
+	var who: Array[int] = []
+	for i in team.size():
+		if not bool(team[i]["asleep"]) and _node(i) != null:
+			who.append(i)
+	if who.is_empty():
+		return false
+	var d := dir.normalized()
+	var far := Tuning.card_hook_range
+	while far > Tuning.TILE and EnemyCommon.ray_hits_world(game.player, from, from + d * far):
+		far -= 16.0
+	var side := d.orthogonal()
+	for k in who.size():
+		var i := who[k]
+		var n := _node(i)
+		var lane := side * (k - (who.size() - 1) / 2.0) * 26.0
+		team[i]["charge"] = {"from": n.global_position, "to": _clamp(from + lane + d * far), "t": 0.0, "hit": {}, "dir": d}
+		team[i]["lunge"] = 0.0
+		n.strike = Tuning.card_stampede_s
+		n.flip = d.x < 0.0
+		charges += 1
+	if is_instance_valid(game.world) and not SaveGame.reduce_flashing():
+		KitFx.play(game.world, "fx_poof", from, 10.0)
+	return true
+
+
+## Monster `i` charging: along its lane, trampling what it passes.
+func _charge(i: int, n: TeamMonster, delta: float) -> void:
+	var m := team[i]
+	var c: Dictionary = m["charge"]
+	c["t"] = float(c["t"]) + delta
+	var u := clampf(float(c["t"]) / maxf(Tuning.card_stampede_s, 0.02), 0.0, 1.0)
+	n.global_position = (c["from"] as Vector2).lerp(c["to"] as Vector2, u)
+	n.strike = maxf(n.strike, 0.1)
+	var d: Vector2 = c["dir"]
+	var hit: Dictionary = c["hit"]
+	var dmg := damage_at(int(m["lv"])) * Tuning.card_stampede_mult
+	for e in game.get_tree().get_nodes_in_group(&"enemy"):
+		var foe := e as Node2D
+		if foe == null or hit.has(foe) or not EnemyCommon.targetable(foe) or foe.has_meta(&"card_ally") or foe.has_meta(&"card_transforming"):
+			continue
+		if foe.global_position.distance_to(n.global_position) > Tuning.card_stampede_width:
+			continue
+		hit[foe] = true
+		trampled += 1
+		var h := Component.find(foe, Health) as Health
+		if h != null and not h.dead:
+			h.take(DamageInfo.make(dmg, &"projectile", &"player", n.global_position, StringName("%s%d" % [SOURCE, i])))
+		if is_instance_valid(foe) and foe.get(&"card_boss") != true:
+			var mover := Component.find(foe, Mover) as Mover
+			var away := d.orthogonal() * signf(d.orthogonal().dot(foe.global_position - n.global_position) + 0.001)
+			if mover != null:
+				mover.knockback(away * Tuning.card_stampede_knock)
+		if is_instance_valid(game.world) and is_instance_valid(foe):
+			KitFx.play(game.world, "fx_spark", foe.global_position, 20.0)
+	if u >= 1.0:
+		m.erase("charge")
+		m["hurt"] = 0.3
+
+
+## The monsters charging now (tests).
+func charging() -> int:
+	return team.filter(func(m: Dictionary) -> bool: return m.has("charge")).size()
 
 
 ## The capture rings: every enemy that can be captured wears one (grey with the team full); the

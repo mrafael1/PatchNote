@@ -14,6 +14,11 @@ extends CardModule
 ## Tuning.card_parry_evo_reach.
 ## ONE CUT (with Katana, card-wide): a parry puts the player behind the attacker and the blade
 ## strikes it (mod_katana.gd shadow_strike), once a stance.
+## M129 RICOCHET (with Infinite ammo, card-wide): a shot sent back comes out as a burst of the gun in
+## hand instead (Tuning.card_ricochet_shots, card_ricochet_spread degrees apart, the gun's damage and
+## bullet mods); Infinite ammo's overclocked ramp counts it as fire held (it keeps climbing).
+## M129 BLADE DANCE (legendary, with Katana and Slow motion): while the slow runs, a parry queues a
+## strike on its attacker (mod_katana.gd dance_queue) instead of ONE CUT; not slowed, ONE CUT.
 ## Draws no RNG.
 
 var stance_left := 0.0       ## seconds of stance left (0: none)
@@ -27,6 +32,8 @@ var stances := 0
 var overdrives := 0          ## overdrives started or refilled
 var dash_resets := 0
 var one_cuts := 0            ## ONE CUT: shadow strikes
+var ricochets := 0           ## M129 RICOCHET: bursts fired back
+var dances := 0              ## M129 BLADE DANCE: strikes queued by a parry in the slow
 var pressed := false         ## a test or a tool presses it; play reads its module key
 var _hit := false            ## this stance parried something
 var _struck := false         ## this stance's ONE CUT is done
@@ -129,9 +136,37 @@ func send_back(shot: Node2D) -> Node2D:
 
 func _fire_back(at: Vector2, aim: Vector2, speed: float, dmg: float) -> void:
 	returned += 1
+	if _ricochet(at, aim):
+		return
 	RunState.spawn(Shooter.PROJECTILE, at, {&"kind": &"player_projectile", &"faction": &"player",
 		&"velocity": aim * speed * Tuning.card_parry_back_speed, &"damage": maxf(1.0, dmg) * Tuning.card_parry_back_mult,
 		&"source_patch": &"card:parry"})
+
+
+## M129 RICOCHET: the shot comes back as a burst of the gun in hand (its damage, its bullet mods)
+## instead. False: not formed, no gun in hand (the blade has no shots: the plain return).
+func _ricochet(at: Vector2, aim: Vector2) -> bool:
+	if not game.card.has_combo(CardCombos.RICOCHET) or not is_instance_valid(game.player):
+		return false
+	var lo := game.loadout()
+	var gun := lo.current() if lo != null else null
+	if gun == null or CardGuns.is_blade(gun):
+		return false
+	var n := maxi(1, Tuning.card_ricochet_shots)
+	var dmg := float(gun.value(&"damage"))
+	for i in n:
+		var a := deg_to_rad(Tuning.card_ricochet_spread) * (i - (n - 1) / 2.0)
+		var d := aim.rotated(a)
+		var shot := RunState.spawn(Shooter.PROJECTILE, at + d * 6.0, {&"kind": &"player_projectile", &"faction": &"player",
+			&"velocity": d * Tuning.card_ricochet_speed, &"damage": maxf(1.0, dmg), &"source_patch": &"card:ricochet"})
+		if shot != null:
+			CardBullets.apply(gun, shot as Node2D)
+	ricochets += 1
+	var ia := game.card.module("infinite_ammo")
+	if ia != null:
+		ia.set(&"ricochet_until", RunState.game_time + Tuning.card_ricochet_ramp_s)
+	game.combo_fired(CardCombos.RICOCHET, id)
+	return true
 
 
 func _nearest_foe(at: Vector2, within := INF) -> Node2D:
@@ -205,7 +240,12 @@ func _success(foe: Node2D, at: Vector2) -> void:
 			evo_sign()
 	game.parry_hit_fx(at)
 	game.blade_stop()
-	if not _struck and game.card.has_combo(CardCombos.ONE_CUT) and foe != null and is_instance_valid(foe):
+	var katana_m := game.card.module("katana")
+	if katana_m != null and bool(katana_m.call(&"dance_slowing")):
+		# M129 BLADE DANCE wins while the slow runs: the strike waits for its end.
+		if foe != null and is_instance_valid(foe) and bool(katana_m.call(&"dance_queue", foe)):
+			dances += 1
+	elif not _struck and game.card.has_combo(CardCombos.ONE_CUT) and foe != null and is_instance_valid(foe):
 		var katana := game.card.module("katana")
 		if katana != null and bool(katana.call(&"shadow_strike", foe)):
 			_struck = true

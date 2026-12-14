@@ -103,13 +103,31 @@ shot; in the hand one of the 3 plays; Time-reload makes the first a turn free; I
 needs none) and SHOT waits on an empty magazine; elites, champions and bosses take x1.6 damage;
 T turns STRATEGY MODE off (real-time fights, the combo stays formed) and on again. (STEP MODE
 and HOUSE EDGE are gone since M128.) Combos of three chips or
-more (STRATEGY MODE, STRATEGY DECK, CHEATER) are **legendaries** (M127): the first time one forms in a run the game stops for its 3.3 s showcase
+more (STRATEGY MODE, STRATEGY DECK, CHEATER, M129 STAMPEDE and BLADE DANCE) are **legendaries** (M127): the first time one forms in a run the game stops for its 3.3 s showcase
 (its chips ride cables into sockets, its name and its rule), then its gold chip sits in the buff bar. **FOCUS** (M108.7: Katana + Anticipation, or Katana + Slow motion, anywhere): a slash that kills slows time for a moment. **ONE CUT** (M108: Katana + Parry, anywhere): a parry sends you dashing
 through the attacker to its back (M108.3: a real dash, 0.12 s, nothing hurts, your dash's cooldown
 untouched), then the blade strikes it, x3 its damage (never a dash through a boss: the strike lands
 only within 3 tiles of it); Katana overclocked adds the sword wave, Parry overclocked the
 Overdrive. **ALPHA** (M109: Trainer + Transform, anywhere): the beast takes the shape of your highest-level monster (blue, larger) and while the form lasts the team is in a frenzy: it attacks x1.5 as fast and cannot fall. **Katana meets Slow motion or Anticipation** (M108.4, anywhere, any state): a slash that
-kills slows the world to 35% for 0.35 s (you too; `card_katana_kill_slow`, 0 turns it off). Touching pairs also **snap** for a small boost:
+kills slows the world to 35% for 0.35 s (you too; `card_katana_kill_slow`, 0 turns it off).
+**M129 pairs** (anywhere): **SPIN CYCLE** (Grapple + Katana, the blade in hand: the hook swings you
+round the enemy it bites, then a 360 cut x1.5 hits everything within 2.4 tiles of it); **LAST CALL**
+(Flask + Champion: a champion's kill refills a flask charge; a drink during CROWN RUSH adds 2 s);
+**HIVE MIND** (Swarm + Trainer: capturing a horde enemy takes up to 4 more horde enemies within 2
+tiles into one pack monster, its LV the bodies in it); **PATIENT ZERO** (Mutation + Swarm, a room
+rule on: a horde death stuns the nearest horde enemy 0.8 s); **RICOCHET** (Parry + Infinite ammo: a
+parried shot comes back as a 3-shot burst of your gun, and Infinite ammo's ramp keeps climbing);
+**PIGGYBACK** (Bank + Trainer: the piggy levels 1-5 by its kills like a monster, shoots the team's
+target, its kills bank double at any tier); **TIME BOMB** (Timer + Teleport: while the par runs
+every blink blasts, up to +75% bigger and harder with the full par left; a par beaten refills the
+blinks); **DOUBLE OR NOTHING** (Lucky Charm + Locked room: the cache opens twice; the second time
+it is its bits again, or 35% of the time the stage's elite climbs out, with no key); **SPEED
+LOADER** (Time-reload + Quick-draw: a perfect reload counts as a switch and starts the draw boost).
+**M129 legendaries** (anywhere): **STAMPEDE** (Trainer + Swarm + Grapple: with a monster awake the
+hook key sends the whole team charging down the hook's line, trampling what is in the way for x2
+their damage and a push); **BLADE DANCE** (Katana + Parry + Slow motion: while the slow runs every
+parry queues a strike, x2 the blade, instead of ONE CUT; when the slow ends they land in a chain,
+0.1 s apart; not slowed, ONE CUT as before). Touching pairs also **snap** for a small boost:
 
 | Snap | Pair | Boost |
 |---|---|---|

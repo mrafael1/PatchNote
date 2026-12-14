@@ -9,6 +9,8 @@ extends CardModule
 ## M77d EVOLVED (Evolve overclocked): Tuning.card_evo_flask_charges more charge (it comes full)
 ## and every drink heals Tuning.card_evo_flask_heal hearts; a small lime sign on the drink.
 ## No longer evolved: the extra charge goes if it is unused.
+## M129 LAST CALL (with Champion, card-wide): a champion's kill refills a charge (mod_champion.gd);
+## a drink while CROWN RUSH runs adds Tuning.card_lastcall_extend_s to it.
 
 var charges := 1
 var kills := 0               ## kills toward the next charge
@@ -19,6 +21,7 @@ var pressed := false         ## a test or a tool presses it; play reads the acti
 var shield_until := -1.0     ## game seconds
 var refused_at := -100000    ## msec (the widget's shake)
 var _filled := false
+var rush_drinks := 0         ## M129 LAST CALL: drinks that lengthened CROWN RUSH
 
 
 func max_charges() -> int:
@@ -111,6 +114,10 @@ func drink() -> bool:
 	if state >= OVERCLOCKED:
 		shield_until = RunState.game_time + Tuning.card_flask_shield_s
 		_shield_look(true)
+	if game.card.has_combo(CardCombos.LAST_CALL) and game.crown_left() > 0.0:
+		game.crown_until += Tuning.card_lastcall_extend_s
+		rush_drinks += 1
+		game.combo_fired(CardCombos.LAST_CALL, id)
 	return true
 
 

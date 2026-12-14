@@ -156,28 +156,30 @@ were built in M108; Transform, Trainer and ALPHA were built in M109.
 ## Ideas the owner liked, 2026-12-13 (after the M118 board mockup v38; not decisions yet)
 
 Drafts from a brainstorm; numbers and details are open. The board (M118) already scales to them
-(20 pairs and a 3+ chip row a board, then a second board).
+(20 pairs and a 3+ chip row a board, then a second board). **M129 (owner picks 2026-12-14):** the
+nine pairs below (all but SMELTER) and the legendaries STAMPEDE and BLADE DANCE are BUILT (PLAN
+2.55, MODULES.md); SMELTER and LIVE WIRE stay unpicked.
 
 ### Secret pairs
 
 | Name | Pair | Draft effect |
 |---|---|---|
-| SPIN CYCLE | Grapple + Katana | Hooking an enemy with the blade in hand swings you around it in a 360 degree slash. |
-| LAST CALL | Flask + Champion | A champion's kill refills a flask charge; a drink during CROWN RUSH extends it. |
-| HIVE MIND | Swarm + Trainer | Capturing a horde enemy captures every horde enemy within 2 tiles as one pack monster. |
-| PATIENT ZERO | Mutation + Swarm | The room's rule infects the horde: each horde kill passes a short stun (or the pop) on. |
-| RICOCHET | Parry + Infinite ammo | A parried shot comes back as a burst from your own gun (the rate ramp kept). |
-| PIGGYBACK | Bank + Trainer | The piggy joins the team: it levels like a monster and its kills bank double. |
-| TIME BOMB | Timer + Teleport | The blink's blast grows with the par time left; a clear under par recharges both blinks. |
-| DOUBLE OR NOTHING | Lucky Charm + Locked room | The cache opens twice, but the second opening can spawn an elite instead. |
-| SPEED LOADER | Time-reload + Quick-draw | A perfect reload counts as a gun switch: it starts the draw boost. |
+| SPIN CYCLE (BUILT M129) | Grapple + Katana | Hooking an enemy with the blade in hand swings you around it in a 360 degree slash. |
+| LAST CALL (BUILT M129) | Flask + Champion | A champion's kill refills a flask charge; a drink during CROWN RUSH extends it. |
+| HIVE MIND (BUILT M129) | Swarm + Trainer | Capturing a horde enemy captures every horde enemy within 2 tiles as one pack monster. |
+| PATIENT ZERO (BUILT M129) | Mutation + Swarm | The room's rule infects the horde: each horde kill passes a short stun (or the pop) on. |
+| RICOCHET (BUILT M129) | Parry + Infinite ammo | A parried shot comes back as a burst from your own gun (the rate ramp kept). |
+| PIGGYBACK (BUILT M129) | Bank + Trainer | The piggy joins the team: it levels like a monster and its kills bank double. |
+| TIME BOMB (BUILT M129) | Timer + Teleport | The blink's blast grows with the par time left; a clear under par recharges both blinks. |
+| DOUBLE OR NOTHING (BUILT M129) | Lucky Charm + Locked room | The cache opens twice, but the second opening can spawn an elite instead. |
+| SPEED LOADER (BUILT M129) | Time-reload + Quick-draw | A perfect reload counts as a gun switch: it starts the draw boost. |
 | SMELTER (owner unsure: explained, awaiting a verdict) | Fusion + Crates | A spare gun dropped on a crate is melted: the crate pays bits and a bullet-mod card. |
 
 ### Legendary (3+ chips)
 
-- **BLADE DANCE** (Katana + Parry + Slow motion; extends ONE CUT): in stopped time every parry
+- **BLADE DANCE** (BUILT M129; Katana + Parry + Slow motion; extends ONE CUT): in stopped time every parry
   queues a strike; when time resumes they all land in a chain (as the hung shots do).
-- **STAMPEDE** (Trainer + Swarm + Grapple; liked by the owner): the hook, instead of pulling one
+- **STAMPEDE** (BUILT M129; Trainer + Swarm + Grapple; liked by the owner): the hook, instead of pulling one
   enemy, sends the whole team and pack charging along its line, trampling what is in the way.
 - **Turn-by-turn combat** (owner question 2026-12-13, a draft answer, not picked): STEP MODE
   (Level-up + Slow motion + Anticipation, built) plus Trainer, the full card as HOUSE EDGE is. Time

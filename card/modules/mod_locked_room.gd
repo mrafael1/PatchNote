@@ -24,6 +24,12 @@ extends CardModule
 ## overclocked-only combo): the cache also adds Tuning.card_panic_packs packs to the Booster's
 ## stack as it opens (a pack rises from it; the spark runs from this module to the Booster).
 
+## M129 DOUBLE OR NOTHING (with Lucky Charm, card-wide): the cache opens twice. After its first
+## opening it shuts again (it waits in its room for the second); the second is a gamble drawn on
+## RunState.loot_rng (plain: the charm does not soften it): Tuning.card_double_elite of the time the
+## stage's elite climbs out of it instead (no key card, no stage key: CardFoes.NO_KEY; the room stays
+## cleared, its doors open), else its bits again (Tuning.card_cache_bits).
+
 var sealed := false
 var seals := 0
 var opened := 0
@@ -33,6 +39,9 @@ var cores_offered := 0       ## M77d: caches that offered a core (evolved)
 var panic_packs := 0         ## M80 PANIC ROOM: packs the caches added to the Booster's stack
 var hearts := 0              ## M102: hearts the caches gave
 var link_chips := 0          ## M102: LINK CHIPs the overclocked caches gave
+var doubles := 0             ## M129 DOUBLE OR NOTHING: second openings that paid
+var nothings := 0            ## ...that let an elite out
+var _reshut_at := -1.0       ## ...game seconds the opened cache shuts again for its second opening
 var _cache: CardCache
 var _gun: GunDrop
 
@@ -127,6 +136,11 @@ func cache_near() -> bool:
 
 
 func tick(_delta: float) -> void:
+	if _reshut_at >= 0.0 and RunState.game_time >= _reshut_at:
+		_reshut_at = -1.0
+		if is_instance_valid(_cache):
+			_cache.open = false   # M129 DOUBLE OR NOTHING: it shuts for its second opening
+			_cache.queue_redraw()
 	if is_instance_valid(_cache):
 		_cache.near = cache_near()
 	if is_instance_valid(_gun):
@@ -234,9 +248,16 @@ func _gun_taken() -> void:
 func open_cache() -> bool:
 	if not cache_waits():
 		return false
+	if int(_memo().get("dbl%d" % game.current, 0)) == 1:
+		return _second_opening()
 	_cache.open_now()
 	opened += 1
 	_memo()[game.current] = true
+	if game.card.has_combo(CardCombos.DOUBLE_OR_NOTHING):
+		# M129: it stays in its room (shut again in a moment) for the second opening.
+		_memo()[game.current] = _cache.position
+		_memo()["dbl%d" % game.current] = 1
+		_reshut_at = RunState.game_time + 0.6
 	var is_rich := bool(game.luck_roll(RunState.loot_rng, func(rng: RandomNumberGenerator) -> bool: return rng.randf() < Tuning.card_cache_rich,
 			func(v: Variant) -> float: return 1.0 if bool(v) else 0.0, true, null, _cache.position + Vector2(0, -30)))
 	rich += int(is_rich)
@@ -267,6 +288,34 @@ func open_cache() -> bool:
 		else:
 			game.bits += Tuning.card_core_bits
 		evo_sign(_cache.position + Vector2(0, -40))
+	return true
+
+
+## M129 DOUBLE OR NOTHING: the second opening: its bits again, or the stage's elite (a loot_rng draw).
+func _second_opening() -> bool:
+	_cache.open_now()
+	_reshut_at = -1.0
+	_memo()[game.current] = true
+	_memo()["dbl%d" % game.current] = 2
+	var at := _cache.position
+	var nothing := RunState.loot_rng.randf() < Tuning.card_double_elite
+	if nothing:
+		nothings += 1
+		var r := StageRoom.floor_rect().grow(-60.0)
+		var spot := at + Vector2(0, -110)
+		spot = Vector2(clampf(spot.x, r.position.x, r.end.x), clampf(spot.y, r.position.y, r.end.y))
+		var foe := CardFoes.spawn(StageRoom.ELITE, spot, game.stage.stage_no if game.stage != null else 1)
+		if foe != null:
+			foe.set_meta(CardFoes.NO_KEY, true)
+		game.perch.say("NOTHING. SOMETHING CLIMBS OUT.", KitArt.BLOB_SURPRISED)
+		if is_instance_valid(game.world) and not SaveGame.reduce_flashing():
+			KitFx.ring(game.world, spot, 14, "red")
+	else:
+		doubles += 1
+		game.drop_bits(at, Tuning.card_cache_bits, 58.0)
+		game.reward_fx(id, Tuning.card_cache_bits)
+		_open_fx(at)
+	game.combo_fired(CardCombos.DOUBLE_OR_NOTHING, id)
 	return true
 
 

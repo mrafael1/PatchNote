@@ -21,6 +21,9 @@ extends CardModule
 ## M117.6 (owner: "it does not call for a parry"): each blink with it flashes the Parry module's
 ## stance arc where it left and where it lands, and every reflected shot or hit foe gets the
 ## parry hit (game.parry_tp_fx).
+## M129 TIME BOMB (with Timer, card-wide): while a par clock runs every blink blasts where the player
+## left (a prototype too), its radius and damage x (1 + Tuning.card_timebomb_grow x the share of
+## the par left); a par beaten gives every charge back (mod_timer.gd).
 
 var cooldown := 0.0          ## seconds until the next charge is back (0: all are)
 var charges := 1
@@ -33,6 +36,8 @@ var decoy: CardDecoy         ## M77d: the decoy standing now (null: none)
 var decoys := 0
 var _decoy_ready_at := -INF  ## game seconds when a new decoy may stand (the review's rest)
 var parried := 0             ## M78b PARRY BLINK: attacks reflected
+var bombs := 0               ## M129 TIME BOMB: blasts the par grew
+var last_blast := 0.0        ## ...the radius of the last blast (world px; tests)
 
 
 func replaces_dash() -> bool:
@@ -134,16 +139,41 @@ func blink(dir := Vector2.ZERO) -> bool:
 	used += 1
 	last_from = from
 	last_to = to
-	if state >= ONE:
+	var bomb := time_bomb()
+	if state >= ONE or bomb > 0.0:
 		blasts += 1
-		Explosion.blast(from, Tuning.card_teleport_blast_radius * (1.0 + game.card.boost("blink_radius")), Tuning.card_teleport_blast_damage,
+		var grow := 1.0 + Tuning.card_timebomb_grow * bomb
+		last_blast = Tuning.card_teleport_blast_radius * (1.0 + game.card.boost("blink_radius")) * grow
+		Explosion.blast(from, last_blast, Tuning.card_teleport_blast_damage * grow,
 				Tuning.card_teleport_blast_knockback, &"blast", &"", false)
+		if bomb > 0.0:
+			bombs += 1
+			game.combo_fired(CardCombos.TIME_BOMB, "timer")
 	game.blink_fx(from, to)
 	if game.card.has_combo(CardCombos.PARRY_BLINK):
 		parry(from, to)
 	if evolved():
 		_leave_decoy(from)
 	return true
+
+
+## M129 TIME BOMB: the share of the par left (0..1) while a par clock runs with the pair on the
+## card; 0 otherwise (a clock that is not running never grows a blast).
+func time_bomb() -> float:
+	if not game.card.has_combo(CardCombos.TIME_BOMB):
+		return 0.0
+	var timer := game.card.module("timer")
+	if timer == null or not bool(timer.get(&"running")) or float(timer.get(&"par")) <= 0.0:
+		return 0.0
+	return clampf(float(timer.get(&"left")) / float(timer.get(&"par")), 0.0, 1.0)
+
+
+## M129 TIME BOMB: a par beaten: every charge back. True when one was missing.
+func recharge() -> bool:
+	var was := charges < max_charges() or cooldown > 0.0
+	charges = max_charges()
+	cooldown = 0.0
+	return was
 
 
 ## M78b PARRY BLINK: the attacks along the blink from `from` to `to` (world px) are reflected.

@@ -17,6 +17,8 @@ extends CardModule
 ## small lime sign as the clock starts. (Overclocked's "under half the par" reads the longer par.)
 ## M80 HIGH NOON (Quick-draw in a touching bay): each draw-shot kill adds Tuning.card_noon_par_s to
 ## the par while the clock runs (add_par: the par and the time left both grow).
+## M129 TIME BOMB (with Teleport, card-wide): the blink's blast grows with the par left (mod_teleport.gd);
+## a par beaten gives the blinks back (every charge).
 
 var par := 0.0
 var left := 0.0
@@ -30,6 +32,7 @@ var beaten := 0
 var passed := 0
 var _arm := false
 var added := 0.0             ## M80 HIGH NOON: par seconds the draw-shot kills added
+var recharges := 0           ## M129 TIME BOMB: pars beaten that refilled the blinks
 var _tag: Node2D
 var _stamp_until := -1.0
 
@@ -114,6 +117,11 @@ func on_room_cleared(room: StageRoom) -> void:
 	_stamp_until = RunState.real_time() + 0.7
 	game.par_fx(last_pay, text(), par_mult())
 	game.reward_fx(id, last_pay)
+	var tele := game.card.module("teleport")
+	if tele != null and game.card.has_combo(CardCombos.TIME_BOMB):
+		tele.call(&"recharge")
+		recharges += 1
+		game.combo_fired(CardCombos.TIME_BOMB, id)
 	# M102 (owner 2026-12-09, option A): a full streak pays something you pick up: 1.0 and up, the
 	# x4 streak drops a LINK CHIP by the player and the streak starts again; overclocked, a clear
 	# under half the par also drops a heart.

@@ -16,6 +16,10 @@ extends CardModule
 ## and it touches no one), with a lime ring at its feet, and shoots the nearest other enemy every
 ## Tuning.card_evo_ally_fire_s with a player shot (Tuning.card_evo_ally_damage; no bullet mods).
 ## Then the ring goes and it turns hostile. A small lime sign as it joins.
+## M129 PATIENT ZERO (with Mutation, card-wide, while a room rule is on): the rule infects the horde:
+## each horde enemy's death stuns the nearest other horde enemy within Tuning.card_zero_reach for
+## card_zero_stun_s (its body stops, stars over it, a red ring). A stun kills nothing, so it never
+## chains by itself; a pop (overclocked) that kills passes it on again.
 
 const ALLY := &"card_ally"
 const PROJECTILE := preload("res://entities/projectile.tscn")
@@ -34,6 +38,8 @@ var allied := 0              ## M77d: extras that fought for the player (evolved
 var turned := 0              ## ...and turned hostile after
 var ally_shots := 0
 var _allies := {}            ## enemy -> [game seconds it turns, seconds to its next shot]
+var infected := 0            ## M129 PATIENT ZERO: horde enemies a death stunned
+var _sick := {}              ## ...enemy -> game seconds its stun ends
 
 
 func on_slot() -> void:
@@ -86,6 +92,7 @@ func on_enemy_died(enemy: Node) -> void:
 	if not enemy.has_meta(META) or enemy.has_meta(POPPED) or not (enemy is Node2D):
 		return
 	var at := (enemy as Node2D).global_position
+	_infect(enemy, at)   # M129 PATIENT ZERO
 	enemy.set_meta(POPPED, true)
 	enemy.remove_meta(EXTRA)
 	if state >= ONE:
@@ -168,7 +175,71 @@ func allies() -> Array[Node]:
 	return out
 
 
+## M129 PATIENT ZERO: horde enemy `dead` died at `at`: the nearest other horde enemy is stunned.
+func _infect(dead: Node, at: Vector2) -> void:
+	if not game.card.has_combo(CardCombos.PATIENT_ZERO):
+		return
+	var mut := game.card.module("mutation")
+	if mut == null or String(mut.get(&"rule")) == "":
+		return
+	var best: Node2D = null
+	var best_d := Tuning.card_zero_reach
+	for e in game.get_tree().get_nodes_in_group(&"enemy"):
+		var foe := e as Node2D
+		if foe == null or foe == dead or not foe.has_meta(META) or foe.has_meta(POPPED) or not EnemyCommon.targetable(foe):
+			continue
+		if foe.has_meta(ALLY) or foe.has_meta(&"card_transforming") or _sick.has(foe):
+			continue
+		var d := foe.global_position.distance_to(at)
+		if d < best_d:
+			best_d = d
+			best = foe
+	if best == null:
+		return
+	infected += 1
+	if best.process_mode != Node.PROCESS_MODE_DISABLED:
+		best.process_mode = Node.PROCESS_MODE_DISABLED
+		_sick[best] = RunState.game_time + Tuning.card_zero_stun_s
+		var kit := best.get_node_or_null(^"Kit") as KitActor
+		if kit != null:
+			kit.set(&"stunned", true)
+			kit.queue_redraw()
+	if is_instance_valid(game.world) and not SaveGame.reduce_flashing():
+		KitFx.ring(game.world, best.global_position, 8, "red")
+	game.combo_fired(CardCombos.PATIENT_ZERO, "mutation")
+
+
+## M129: the enemies PATIENT ZERO holds still now (tests).
+func sick() -> Array[Node]:
+	var out: Array[Node] = []
+	for e: Variant in _sick.keys():
+		if is_instance_valid(e):
+			out.append(e)
+	return out
+
+
+func _tick_sick() -> void:
+	for e: Variant in _sick.keys():   # untyped: a stunned enemy can be freed (killed) meanwhile
+		if not is_instance_valid(e):
+			_sick.erase(e)
+		elif RunState.game_time >= float(_sick[e]):
+			_cure(e)
+
+
+func _cure(e: Variant) -> void:
+	_sick.erase(e)
+	if is_instance_valid(e):
+		var n := e as Node
+		if n.process_mode == Node.PROCESS_MODE_DISABLED and not n.has_meta(&"card_transforming") and not n.has_meta(ALLY):
+			n.process_mode = Node.PROCESS_MODE_INHERIT
+		var kit := n.get_node_or_null(^"Kit") as KitActor
+		if kit != null:
+			kit.set(&"stunned", false)
+
+
 func tick(delta: float) -> void:
+	if not _sick.is_empty():
+		_tick_sick()
 	if _allies.is_empty():
 		return
 	for e: Variant in _allies.keys():   # untyped: an ally can be freed meanwhile
@@ -216,6 +287,8 @@ func on_evolved(on: bool) -> void:
 
 
 func on_eject() -> void:
+	for e: Variant in _sick.keys():
+		_cure(e)
 	_release_all()
 	for e in game.get_tree().get_nodes_in_group(&"enemy"):
 		if e.has_meta(META):

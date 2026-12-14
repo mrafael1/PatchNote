@@ -17,6 +17,7 @@ var hp := 3
 var max_hp := 3
 var asleep := false
 var big := false
+var pack := 1               ## M129 HIVE MIND: the bodies in it (2 and up: drawn big)
 var frenzy := false         ## ALPHA: two orange chevrons over it
 var flip := false
 var strike := 0.0           ## seconds left of its attack frame (the kit's tell frame)
@@ -49,7 +50,8 @@ func _frame() -> int:
 
 
 func _draw() -> void:
-	var s := PX * (BIG if big else 1.0)
+	var large := big or pack > 1   # M129: a pack monster is drawn big too
+	var s := PX * (BIG if large else 1.0)
 	var f := _frame()
 	var lk := look
 	var fl := flip
@@ -61,7 +63,7 @@ func _draw() -> void:
 	var size := tex.get_size() * s
 	var at := Vector2(-roundf(size.x / 2.0), GROUND - size.y + s)
 	# The ring at its feet (a sleeper has none).
-	var rx := roundi(tex.get_width() * (BIG if big else 1.0) * 0.55)
+	var rx := roundi(tex.get_width() * (BIG if large else 1.0) * 0.55)
 	if not asleep:
 		var rf := (KitActor.tick() >> 1) % 2
 		var rt := KitArt.tex_of("teamring|%d|%d" % [rx, rf], func() -> KitBuf: return KitMods4.dash_ring(rx, maxi(2, rx / 3), rf))

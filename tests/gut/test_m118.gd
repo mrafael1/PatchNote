@@ -145,29 +145,36 @@ func test_every_combo_has_one_cell_focus_folds_its_two_recipes() -> void:
 	assert_false(cheat["run"], "CHEATER works anywhere")
 
 
-func test_todays_combos_fit_one_board_on_screen_without_overlap() -> void:
+## M129: 25 pairs and 5 legendaries: two boards (the second holds 5 pairs, STAMPEDE and BLADE DANCE).
+func test_todays_combos_fit_two_boards_on_screen_without_overlap() -> void:
 	var list := PatchBoard.entries_of(CardCombos.TABLE)
-	assert_eq(KitBoard.layout(list), 1)
+	assert_eq(KitBoard.layout(list), 2)
 	var frame := Rect2i(6, 36, KitBoard.W - 12, KitBoard.READ.position.y - 36)
 	for i in list.size():
 		var a := Rect2i(list[i]["box"])
 		assert_true(frame.encloses(a), "%s above the readout" % list[i]["name"])
 		for j in range(i + 1, list.size()):
-			assert_false(a.intersects(Rect2i(list[j]["box"])), "%s / %s" % [list[i]["name"], list[j]["name"]])
+			if int(list[i]["page"]) == int(list[j]["page"]):
+				assert_false(a.intersects(Rect2i(list[j]["box"])), "%s / %s" % [list[i]["name"], list[j]["name"]])
+	var second: Array = list.filter(func(e: Dictionary) -> bool: return int(e["page"]) == 1).map(func(e: Dictionary) -> String: return String(e["name"]))
+	assert_true(CardCombos.STAMPEDE in second and CardCombos.BLADE_DANCE in second, "the new legendaries' row is on the second board")
 
 
 func test_more_combos_make_more_boards() -> void:
-	var list := PatchBoard.entries_of(_big_table(14))   # 16 + 14 pairs, today's big (M128: CHEATER, STRATEGY MODE) + 2
-	assert_eq(KitBoard.layout(list), 2)
+	var list := PatchBoard.entries_of(_big_table(14))   # M129: 25 + 14 pairs, today's 5 big + 2: three boards
+	assert_eq(KitBoard.layout(list), 3)
 	var per := {}
 	for e: Dictionary in list:
 		var key := "%d|%s" % [int(e["page"]), (e["mem"] as Array).size() == 2]
 		per[key] = int(per.get(key, 0)) + 1
 	assert_eq(per["0|true"], KitBoard.PER)
 	assert_eq(per["0|false"], KitBoard.BIG_PER)
-	assert_eq(per["1|true"], 10)
-	var big := PatchBoard.entries_of(CardCombos.TABLE).filter(func(e: Dictionary) -> bool: return (e["mem"] as Array).size() > 2).size()
-	assert_eq(per["1|false"], big + 2 - KitBoard.BIG_PER)
+	var today := PatchBoard.entries_of(CardCombos.TABLE)
+	var pairs := today.filter(func(e: Dictionary) -> bool: return (e["mem"] as Array).size() == 2).size()
+	assert_eq(per["1|true"], pairs + 14 - KitBoard.PER)
+	var big := today.size() - pairs
+	assert_eq(per["1|false"], KitBoard.BIG_PER)
+	assert_eq(per["2|false"], big + 2 - 2 * KitBoard.BIG_PER)
 
 
 # --- the board ---------------------------------------------------------------------------------------
@@ -183,7 +190,7 @@ func test_found_cells_are_seated_new_until_seen_and_the_cursor_starts_on_a_new_o
 
 func test_keys_flip_boards_move_and_close() -> void:
 	var b := _board(_big_table(14))
-	assert_eq(b.pages, 2)
+	assert_eq(b.pages, 3)   # M129: three with today's table
 	b.calm = true
 	b.handle(_key(KEY_Q))
 	assert_eq(b.page, 0, "no board before the first")
@@ -284,6 +291,8 @@ func test_tab_has_a_codex_section_that_spends_the_new_flags() -> void:
 	assert_eq([c.section, c.page], [0, 3], "Q from CODEX: LINKS page 4")
 	_press(KEY_E)
 	assert_eq(c.section, 1, "E from page 4: CODEX")
+	_press(KEY_E)
+	assert_eq([c.section, c.codex.page], [1, 1], "M129: E, the second board")
 	_press(KEY_E)
 	assert_eq([c.section, c.page], [0, 0], "E past the last board: LINKS page 1")
 	_press(KEY_5)

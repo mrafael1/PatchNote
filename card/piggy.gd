@@ -66,6 +66,9 @@ func _physics_process(delta: float) -> void:
 func _target() -> Node2D:
 	var best: Node2D = null
 	var best_d := Tuning.card_piggy_range if bank == null else float(bank.call(&"reach"))   # M90: further from 1.0
+	var focus: Node2D = bank.call(&"team_focus") if bank != null else null   # M129 PIGGYBACK: the team's target first
+	if focus != null and focus.global_position.distance_to(global_position) < best_d:
+		return focus
 	for e in get_tree().get_nodes_in_group(&"enemy"):
 		var foe := e as Node2D
 		if not EnemyCommon.targetable(foe) or foe.process_mode == Node.PROCESS_MODE_DISABLED and foe.has_meta(&"card_transforming") \
