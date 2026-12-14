@@ -35,6 +35,17 @@ extends RefCounted
 ## world still held), one monster after the other in team order, each with Tuning.card_squad_actions
 ## (2) of MOVE / ATTACK; a spent monster or NEXT (Tab) passes to the next one; after the last (or
 ## END TURN in the phase) the enemies play. No unit is selected by hand any more.
+## M134.1 (owner 2026-12-15: "modules that give mechanics should either be an action or a bonus"):
+## every module with a verb of its own on the card is a MODULE ACTION on your turn (MOD_ACTIONS: a
+## button in the panel's second row, keys 4-9 in bay order, its module key too when it is not Space;
+## 1 of the turn's actions each, dark while it cannot act): BLINK (Teleport, a click in its ring),
+## HOOK (Grapple, a click: the hook is run to its end at once), SLASH (Katana, a click), STANCE (Parry:
+## armed now, it runs through the enemies' whole turn and ends at its first parry), DRINK (Flask),
+## REWIND (Undo: back to where you stood at the start of your last turn), PACK (Booster), FORM / LEAP
+## (Transform; SHOT is the claws in form), CAPTURE (Trainer, a click on an enemy in reach), FUSE
+## (Fusion). Their real-time keys do nothing in a turn fight (CardGame.module_key_pressed). Every
+## other module is a BONUS: its passive keeps working (most on the enemies' turn, when time runs);
+## Auto-fire fires the held gun once by itself at END TURN; Cursor acts on the enemies' turn.
 
 const PAUSE := &"card_strategy"
 const OFF := 0
@@ -55,6 +66,17 @@ const STEP := 1.0 / 60.0
 const LAND_STEPS := 240       ## a shot is run at most this many ticks to its end (4 s of flight)
 const FX_TRACER_MS := 140
 const FX_TRAIL_MS := 300
+## M134.1: the module actions: module id -> [its label, what it aims at ("point": a click in its
+## ring, "foe": a click on an enemy, "": at once)]. The panel lists the ones on the card in bay order.
+## Slow motion, Anticipation and Path are STRATEGY MODE itself; Cursor is a bonus (the enemies' turn).
+const MOD_ACTIONS := {
+	"teleport": ["BLINK", "point"], "grapple": ["HOOK", "point"], "katana": ["SLASH", "point"],
+	"parry": ["STANCE", ""], "flask": ["DRINK", ""], "undo": ["REWIND", ""], "booster": ["PACK", ""],
+	"transform": ["FORM", ""], "trainer": ["CAPTURE", "foe"], "fusion": ["FUSE", ""],
+}
+const MOD_KEYS: Array[Key] = [KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9]
+const ROW_GAP := 4.0          ## M134.1: between two rows of buttons (the module actions' row under yours)
+const MARKS := 2              ## M134.1: turn-start spots kept for REWIND (this turn's and the last one's)
 
 var game: CardGame
 var phase := OFF
@@ -82,6 +104,11 @@ var unit := -1                ## the SQUAD phase's monster (the Trainer's team i
 var squad_left := {}          ## M132.4: team index -> its actions left in the SQUAD phase
 var unit_moves := 0           ## monster MOVEs taken (tests)
 var unit_attacks := 0         ## monster ACTIONs taken (tests)
+## M134.1 module actions and bonuses.
+var mod_uses := 0             ## module actions taken (tests)
+var parry_armed := false      ## STANCE was taken: the stance runs through the next enemy turn
+var auto_shots := 0           ## Auto-fire's END TURN shots (tests)
+var _marks: Array = []        ## the player at each turn's start, oldest first (REWIND): {at, gun, mag, reload, total, ticks, hp}
 
 
 func _init(p_game: CardGame = null) -> void:
@@ -201,6 +228,8 @@ func tick(delta: float) -> void:
 func _enter() -> void:
 	fights += 1
 	turn = 0
+	_marks = []
+	parry_armed = false
 	HumanInput.turn_hold = true
 	var mv := Component.find(game.player, Mover) as Mover
 	if mv != null:
@@ -225,8 +254,24 @@ func _begin_turn() -> void:
 	free_reload_used = false
 	unit = -1
 	squad_left = {}
+	parry_armed = false
+	_mark()
 	RunState.set_pause(PAUSE, true)
 	hold_reloads()
+
+
+## M134.1: where the player stands as this turn starts (REWIND's spots), with the gun in hand's
+## magazine and the hearts; MARKS kept, oldest first.
+func _mark() -> void:
+	if game == null or not is_instance_valid(game.player):
+		return
+	var h := Component.find(game.player, Health) as Health
+	var w: Weapon = game.loadout().current() if game.loadout() != null else null
+	_marks.append({"at": game.player.global_position, "gun": w, "mag": w.mag_left if w != null else 0,
+		"reload": w.reload_left if w != null else 0.0, "total": w.reload_total if w != null else 0.0,
+		"ticks": w.reload_ticks if w != null else -1, "hp": h.hp() if h != null else 0.0})
+	while _marks.size() > MARKS:
+		_marks.pop_front()
 
 
 ## END TURN: your turn ends; with STRATEGY SQUAD and a monster to play the SQUAD phase starts (the
@@ -236,6 +281,7 @@ func end_turn() -> bool:
 	if phase == YOU:
 		turns_ended += 1
 		_space_eaten = Input.is_key_pressed(KEY_SPACE)
+		_auto_shot()   # M134.1: Auto-fire's bonus
 		if _start_squad():
 			return true
 		_to_foes()
@@ -255,6 +301,12 @@ func _to_foes() -> void:
 	unit = -1
 	squad_left = {}   # what a monster did not take is dropped (no carry over)
 	RunState.set_pause(PAUSE, false)
+	if parry_armed:
+		# M134.1 STANCE: the stance runs through this enemy turn (mod_parry.gd turn_stance).
+		parry_armed = false
+		var parry := game.card.module("parry") if game.card != null else null
+		if parry != null:
+			parry.call(&"turn_stance")
 
 
 ## The fight is over (cleared, left, the combo broke, the run ended): real time again.
@@ -264,6 +316,8 @@ func leave() -> void:
 	mode = ""
 	unit = -1
 	squad_left = {}
+	parry_armed = false
+	_marks = []
 	RunState.set_pause(PAUSE, false)
 	HumanInput.turn_hold = false
 	_unscale_big()
@@ -317,9 +371,15 @@ func target_of(p: Vector2, reach_px: float, origin := Vector2.INF) -> Vector2:
 func can_move(dash := false) -> bool:
 	if phase != YOU or actions < 1:
 		return false
-	if dash and game.heat_locked():
+	if dash and _heat():
 		return false   # M132.2: Overheat's cooling delay
 	return true
+
+
+## M132.2: Overheat's cooling delay runs (DASH and the module actions that heat wait; M134.1: one
+## place asks the game).
+func _heat() -> bool:
+	return game.heat_locked()
 
 
 ## M132.4: an action was spent: the mode to offer next (a movement hands over to SHOT, as before;
@@ -371,15 +431,21 @@ func _clear_shots(from: Vector2, to: Vector2) -> int:
 ## A shot can be fired: your turn and an action left (M132.4).
 ## M128.2: never from an empty magazine (RELOAD first).
 func can_shoot() -> bool:
-	if phase != YOU or empty():
+	if phase != YOU or actions < 1:
 		return false
-	return actions >= 1
+	return beast_form() or not empty()   # M134.1: in the beast form SHOT is the claws (no magazine)
+
+
+## M134.1: Transform's beast form runs (SHOT swipes; LEAP is its module action from 1.0).
+func beast_form() -> bool:
+	var t := game.card.module("transform") if game != null and game.card != null else null
+	return t != null and bool(t.call(&"in_form"))
 
 
 ## SHOT at world point `p`: the held gun fires its real shots (they land at once: land_all), the
 ## Katana in hand slashes. False (and `said`) when the gun cannot: reloading, no gun.
 func shoot_at(p: Vector2) -> bool:
-	if phase == YOU and empty():
+	if phase == YOU and empty() and not beast_form():
 		return _refuse("EMPTY: RELOAD")
 	if not can_shoot() or not is_instance_valid(game.player):
 		return false
@@ -388,7 +454,9 @@ func shoot_at(p: Vector2) -> bool:
 		return false
 	dir = dir.normalized()
 	var blade := game.card.module("katana")
-	if blade != null and bool(blade.call(&"in_hand")):
+	if beast_form():
+		game.card.module("transform").call(&"turn_swipe", dir)   # M134.1: the claws, at once
+	elif blade != null and bool(blade.call(&"in_hand")):
 		var bw := blade.get(&"blade") as Weapon
 		if bw != null:
 			bw.ready_in = 0.0
@@ -562,8 +630,14 @@ func pick(i: int) -> bool:
 	if not holding():
 		return false
 	var ids: Array = [MOVE, ATTACK] if phase == SQUAD else [MOVE, DASH, SHOT]
+	if phase == YOU:
+		ids.append_array(mod_ids())   # M134.1: keys 4-9, the module actions in bay order
 	var m: String = ids[i] if i >= 0 and i < ids.size() else ""
-	if m == "" or off(m):
+	if m == "":
+		return false
+	if is_mod(m):
+		return mod_pick(m)
+	if off(m):
 		return false
 	mode = m
 	return true
@@ -578,7 +652,253 @@ func act(p: Vector2) -> bool:
 		return unit_move(unit, p) if mode == MOVE else unit_attack(unit, p)
 	if mode == MOVE or mode == DASH:
 		return move_to(p, mode == DASH)
+	if is_mod(mode):
+		return mod_act(mode, p)
 	return shoot_at(p)
+
+
+# --- M134.1: the module actions ------------------------------------------------------------------------
+
+## Module `id` has an action in a turn fight (MOD_ACTIONS).
+static func is_mod(id: String) -> bool:
+	return MOD_ACTIONS.has(id)
+
+
+## The module actions on the card now, in bay order (your turn's second row; none in the SQUAD phase).
+func mod_ids() -> Array[String]:
+	var out: Array[String] = []
+	if phase == SQUAD or game == null or game.card == null:
+		return out
+	for id: String in game.card.ids():
+		if is_mod(id) and not out.has(id) and game.card.module(id) != null:
+			out.append(id)
+	return out
+
+
+## Module action `id`'s label on its button (Transform in form: LEAP).
+func mod_label(id: String) -> String:
+	if id == "transform" and beast_form():
+		return "LEAP"
+	return String((MOD_ACTIONS.get(id, [id.to_upper(), ""]) as Array)[0])
+
+
+## What module action `id` aims at: "point", "foe" or "" (at once).
+func mod_target(id: String) -> String:
+	if id == "transform":
+		return "point" if beast_form() else ""
+	return String((MOD_ACTIONS.get(id, ["", ""]) as Array)[1])
+
+
+## Module action `id`'s key cap: 4, 5, ... by its place in the row (the layout's own label).
+func mod_cap(id: String) -> String:
+	var i := mod_ids().find(id)
+	return InputSetup.physical_cap(MOD_KEYS[i]) if i >= 0 and i < MOD_KEYS.size() else ""
+
+
+## The ring a module action aims in (world px; 0: none): the blink's distance, the hook's range, the
+## slash's lunge and reach, the leap, the capture's reach.
+func mod_reach(id: String) -> float:
+	match id:
+		"teleport":
+			return Tuning.card_teleport_distance
+		"grapple":
+			return Tuning.card_hook_range
+		"katana":
+			return Tuning.card_katana_lunge + Tuning.card_katana_reach
+		"transform":
+			return Tuning.card_beast_leap if beast_form() else 0.0
+		"trainer":
+			return Tuning.card_trainer_reach
+	return 0.0
+
+
+## Why module action `id` cannot be taken now ("": it can): the dark button's readout and the refusal.
+## Your actions left are not asked here (mod_ok does).
+func mod_why(id: String) -> String:
+	var m := game.card.module(id) if game != null and game.card != null else null
+	if m == null or not is_instance_valid(game.player):
+		return "OFFLINE"
+	match id:
+		"teleport":
+			if _heat() or int(m.get(&"charges")) <= 0:
+				return "COOLING"
+		"grapple":
+			if _heat() or float(m.get(&"cooldown")) > 0.0 or is_instance_valid(m.get(&"hook")):
+				return "COOLING"
+		"katana":
+			if m.get(&"blade") == null:
+				return "NO BLADE"
+		"parry":
+			if parry_armed:
+				return "ARMED"
+			if _heat() or float(m.get(&"cool_left")) > 0.0 or bool(m.call(&"in_stance")):
+				return "COOLING"
+		"flask":
+			if int(m.get(&"charges")) <= 0:
+				return "EMPTY"
+			var h := Component.find(game.player, Health) as Health
+			if h != null and h.hp() >= h.max_hp() - 0.001:
+				return "FULL HP"
+		"undo":
+			if _heat() or float(m.get(&"cooldown")) > 0.0:
+				return "COOLING"
+			if _marks.is_empty():
+				return "NOTHING"
+		"booster":
+			if int(m.get(&"packs")) <= 0:
+				return "NO PACK"
+		"transform":
+			if beast_form():
+				if m.state < CardModule.ONE:
+					return "IN FORM"
+				if _heat() or bool(m.call(&"leaping")) or float(m.get(&"_leap_cool")) > 0.0:
+					return "COOLING"
+			elif _heat() or not bool(m.call(&"full")):
+				return "CHARGING"
+		"trainer":
+			if _heat():
+				return "COOLING"
+			if (m.get(&"team") as Array).size() >= int(m.call(&"cap")):
+				return "TEAM FULL"
+			if capture_targets().is_empty():
+				return "NONE NEAR"
+		"fusion":
+			if not bool(m.call(&"ready")):
+				return "NOT READY"
+	return ""
+
+
+## Module action `id` can be taken now: your turn, an action left, nothing in its way.
+func mod_ok(id: String) -> bool:
+	return phase == YOU and actions >= 1 and is_mod(id) and mod_why(id) == ""
+
+
+## A module action's button or key: one that aims is picked (its ring shows, a click in the room takes
+## it); one that does not is taken at once. False (and `said`) when it cannot act.
+func mod_pick(id: String) -> bool:
+	if phase != YOU:
+		return false
+	if actions < 1:
+		return _refuse("NO ACTION LEFT")
+	var why := mod_why(id)
+	if why != "":
+		return _refuse(why)
+	if mod_target(id) != "":
+		mode = id
+		return true
+	return mod_act(id)
+
+
+## The enemies CAPTURE can take now: capturable (Trainer's rule) and within its reach of the player.
+func capture_targets() -> Array[Node2D]:
+	var out: Array[Node2D] = []
+	var tr := trainer()
+	if tr == null or not is_instance_valid(game.player):
+		return out
+	var me: Vector2 = game.player.global_position
+	for e in game.get_tree().get_nodes_in_group(&"enemy"):
+		var foe := e as Node2D
+		if foe != null and bool(tr.call(&"capturable", foe)) and foe.global_position.distance_to(me) <= Tuning.card_trainer_reach:
+			out.append(foe)
+	return out
+
+
+## The enemy a CAPTURE click at `p` takes: of capture_targets, the nearest `p` within AIM_R (null: none).
+func capture_target(p: Vector2) -> Node2D:
+	var best: Node2D = null
+	var best_d := AIM_R
+	for foe in capture_targets():
+		var d := foe.global_position.distance_to(p)
+		if d <= best_d:
+			best_d = d
+			best = foe
+	return best
+
+
+## Module action `id`, aimed at world point `p` when it aims (INF: one that does not). One of your
+## actions; the module's own rules (its cooldown, charges, state) as in real time. True when it acted.
+func mod_act(id: String, p := Vector2.INF) -> bool:
+	if phase != YOU or not is_mod(id):
+		return false
+	if actions < 1:
+		return _refuse("NO ACTION LEFT")
+	var why := mod_why(id)
+	if why != "":
+		return _refuse(why)
+	var m := game.card.module(id)
+	var me: Vector2 = game.player.global_position
+	var aim := mod_target(id)
+	if aim != "" and p == Vector2.INF:
+		return false
+	var dir := (p - me).normalized() if aim == "point" and p.distance_to(me) >= 1.0 else Vector2.ZERO
+	if aim == "point" and dir == Vector2.ZERO:
+		return false
+	var ok := false
+	match id:
+		"teleport":
+			ok = bool(m.call(&"blink", dir, minf(p.distance_to(me), Tuning.card_teleport_distance)))
+			if ok:
+				fx.append({"k": "trail", "from": me, "to": game.player.global_position, "at": Time.get_ticks_msec()})
+				var trace := game.card.module("trace")
+				if trace != null:
+					trace.call(&"_blink", RunState.game_time)   # the blink's line now, not on the enemies' turn
+		"grapple":
+			ok = bool(m.call(&"turn_throw", dir))
+			if ok:
+				fx.append({"k": "hook", "from": me, "to": m.get(&"last_head"), "at": Time.get_ticks_msec()})
+				var trace := game.card.module("trace")
+				if trace != null and game.player.global_position.distance_to(me) >= 1.0:
+					trace.call(&"turn_lay", me, game.player.global_position)   # a zip to a wall lays its line
+		"katana":
+			var bw := m.get(&"blade") as Weapon
+			bw.ready_in = 0.0
+			m.call(&"swing", dir)
+			ok = true
+		"parry":
+			parry_armed = true   # the stance starts with the enemies' turn (_to_foes)
+			ok = true
+		"flask":
+			ok = bool(m.call(&"drink"))
+		"undo":
+			# The start of your last turn first, else of this one.
+			ok = bool(m.call(&"turn_rewind", _marks.duplicate()))
+		"booster":
+			ok = bool(m.call(&"open"))
+		"transform":
+			ok = bool(m.call(&"turn_leap", dir, p.distance_to(me))) if beast_form() else bool(m.call(&"start"))
+		"trainer":
+			var foe := capture_target(p)
+			if foe == null:
+				return _refuse("OUT OF REACH")
+			ok = bool(m.call(&"capture", foe))
+		"fusion":
+			ok = bool(m.call(&"try_fuse"))
+	if not ok:
+		return _refuse("BLOCKED")
+	actions -= 1
+	mod_uses += 1
+	land_all()
+	_after_action()
+	return true
+
+
+## M134.1 Auto-fire (a BONUS in turn fights: its own fire waits there): END TURN fires the held gun
+## once by itself at the nearest enemy in sight (its pick: range and a clear line), free. The shot
+## flies on the enemies' turn (it lands at once when the squad plays first). Not the blade, not in
+## the beast form, not from an empty magazine.
+func _auto_shot() -> void:
+	var auto := game.card.module("auto_fire") if game.card != null else null
+	if auto == null or not is_instance_valid(game.player) or beast_form() or empty() or gun() == null:
+		return
+	var t := auto.call(&"pick") as Node2D
+	if t == null:
+		return
+	var lo := game.loadout()
+	var w := lo.current()
+	w.ready_in = 0.0
+	if lo.try_fire((t.global_position - game.player.global_position).normalized(), true):
+		auto_shots += 1
+		hold_reloads()
 
 
 # --- M132.3 / M132.4: STRATEGY SQUAD, the squad's turn after yours ----------------------------------
@@ -814,7 +1134,24 @@ func forecast(at: Vector2) -> Dictionary:
 func ghost_at() -> Vector2:
 	if phase == YOU and (mode == MOVE or mode == DASH) and can_move(mode == DASH):
 		return target_of(pointer_world(), reach())
+	var at := mod_spot()
+	if at != Vector2.INF:
+		return at
 	return game.player.global_position if is_instance_valid(game.player) else Vector2.ZERO
+
+
+## M134.1: where a picked BLINK or LEAP would land (INF: neither picked, or it cannot act).
+func mod_spot() -> Vector2:
+	if phase != YOU or not (mode == "teleport" or (mode == "transform" and beast_form())) or not mod_ok(mode):
+		return Vector2.INF
+	var me: Vector2 = game.player.global_position
+	var p := pointer_world()
+	var d := p - me
+	if d.length() < 1.0:
+		return Vector2.INF
+	if mode == "teleport":
+		return game.card.module("teleport").call(&"landing", d.normalized(), minf(d.length(), Tuning.card_teleport_distance))
+	return game.card.module("transform").call(&"leap_to", d.normalized(), d.length())
 
 
 # --- the turn panel (M128.2) -----------------------------------------------------------------------
@@ -930,10 +1267,11 @@ func plate_ramp() -> String:
 func panel_rect() -> Rect2:
 	var room := Rect2(Vector2(game.room_at), Vector2(StageRoom.art_size()))
 	var w := PANEL_PAD * 2.0
-	var h := PANEL_HEAD + PANEL_PAD + BTN_H
-	for id: String in button_ids():
-		w += button_w(id) + 4.0
-	w -= 4.0
+	var h := panel_h()
+	var widest := 0.0
+	for row: Array in rows():
+		widest = maxf(widest, row_w(row))
+	w += widest
 	w = minf(w, room.size.x - 8.0)
 	var x := roundf(room.get_center().x - w / 2.0)
 	var y := room.end.y - 16.0 - h   # on the floor's bottom edge (the room's last row is under the console line)
@@ -970,19 +1308,65 @@ func on_top() -> bool:
 		return false
 	var room := Rect2(Vector2(game.room_at), Vector2(StageRoom.art_size()))
 	var py: float = room.position.y + game.player.global_position.y / CardGame.WORLD_PX
-	var h := PANEL_HEAD + PANEL_PAD + BTN_H
+	var h := panel_h()
 	return py > room.end.y - 16.0 - h - 20.0
 
 
-## The panel's buttons (art px on the frame): [{id, label, key, rect}].
+## M134.1: the panel's rows of buttons: yours (button_ids), then the module actions in rows of their
+## own under it, wrapped at your row's width (at 1280 x 720 the room holds five buttons a row).
+func rows() -> Array:
+	var main := button_ids()
+	var out: Array = [main]
+	var mods := mod_ids()
+	if mods.is_empty():
+		return out
+	var cap := row_w(main)
+	var row: Array[String] = []
+	for id in mods:
+		var test := row.duplicate()
+		test.append(id)
+		if not row.is_empty() and row_w(test) > cap:
+			out.append(row)
+			row = []
+		row.append(id)
+	out.append(row)
+	return out
+
+
+## A row's width (art px): its buttons and the 4 px between them.
+func row_w(row: Array) -> float:
+	var w := 0.0
+	for id: String in row:
+		w += bw(id) + 4.0
+	return maxf(0.0, w - 4.0)
+
+
+## A button's width: a plain one's (button_w), a module action's from its own cap and label.
+func bw(id: String) -> float:
+	if not is_mod(id):
+		return button_w(id)
+	return maxf(56.0, 4.0 + cap_w(mod_cap(id)) + 3.0 + KitArt.text_width(mod_label(id), true) + 5.0)
+
+
+## The panel's height: the top row, the rows of buttons.
+func panel_h() -> float:
+	var n := rows().size()
+	return PANEL_HEAD + PANEL_PAD + BTN_H * n + ROW_GAP * (n - 1)
+
+
+## The panel's buttons (art px on the frame): [{id, label, key, rect, mod}].
 func buttons() -> Array:
 	var pr := panel_rect()
-	var x := pr.position.x + PANEL_PAD
 	var y := pr.position.y + PANEL_HEAD
 	var out: Array = []
-	for id: String in button_ids():
-		out.append({"id": id, "label": "END TURN" if id == END else id, "key": key_cap(id), "rect": Rect2(x, y, button_w(id), BTN_H)})
-		x += button_w(id) + 4.0
+	for row: Array in rows():
+		var x := pr.position.x + PANEL_PAD
+		for id: String in row:
+			var m := is_mod(id)
+			var label := mod_label(id) if m else ("END TURN" if id == END else id)
+			out.append({"id": id, "label": label, "key": mod_cap(id) if m else key_cap(id), "rect": Rect2(x, y, bw(id), BTN_H), "mod": m})
+			x += bw(id) + 4.0
+		y += BTN_H + ROW_GAP
 	return out
 
 
@@ -995,6 +1379,8 @@ func off(id: Variant) -> bool:
 			ATTACK:
 				return not can_unit_act(unit)
 		return false
+	if id is String and is_mod(String(id)):
+		return not mod_ok(String(id))   # M134.1
 	match id:
 		MOVE:
 			return not can_move()
@@ -1021,6 +1407,8 @@ func readout(id: String) -> String:
 			END:
 				return "FOES PLAY %d S" % roundi(Tuning.card_strategy_enemy_s)
 		return ""
+	if is_mod(id):
+		return mod_readout(id)
 	var w := gun()
 	match id:
 		MOVE:
@@ -1039,6 +1427,35 @@ func readout(id: String) -> String:
 			return reload_cost()
 		END:
 			return "SQUAD PLAYS" if squad_count() > 0 else "FOES PLAY %d S" % roundi(Tuning.card_strategy_enemy_s)
+	return ""
+
+
+## M134.1: a module action's readout: why it cannot act, else what it does.
+func mod_readout(id: String) -> String:
+	var why := mod_why(id)
+	if why != "":
+		return why
+	var m := game.card.module(id)
+	match id:
+		"teleport", "grapple":
+			return "%d TILES" % roundi(mod_reach(id) / Tuning.TILE)
+		"katana":
+			return "CUT"
+		"parry":
+			return "NEXT SHOT"
+		"flask":
+			return "%d/%d LEFT" % [int(m.get(&"charges")), int(m.call(&"max_charges"))]
+		"undo":
+			return "1 TURN" if _marks.size() >= MARKS else "THIS TURN"
+		"booster":
+			var n := int(m.get(&"packs"))
+			return "%d PACK%s" % [n, "" if n == 1 else "S"]
+		"transform":
+			return "%d TILES" % roundi(mod_reach(id) / Tuning.TILE) if beast_form() else "READY"
+		"trainer":
+			return "%d NEAR" % capture_targets().size()
+		"fusion":
+			return "READY"
 	return ""
 
 
@@ -1086,13 +1503,20 @@ func handle(event: InputEvent, ui: Vector2, world: Vector2) -> bool:
 		if code == KEY_R:
 			reload()   # your turn only (refused in the SQUAD phase)
 			return true
-		var keys := [KEY_1, KEY_2, KEY_3]
+		var keys := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9]   # M134.1: 4-9 the module actions
 		var i := keys.find(code)
 		if i < 0:
 			i = keys.find(ke.keycode)
 		if i >= 0:
 			pick(i)
 			return true
+		if phase == YOU:
+			# M134.1: a module action's own module key (not Space: END TURN) takes it too.
+			for id in mod_ids():
+				var k := game.module_key(id)
+				if k >= 0 and CardGame.MODULE_KEYS[k] != KEY_SPACE and code == CardGame.MODULE_KEYS[k]:
+					mod_pick(id)
+					return true
 		return false
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
@@ -1114,6 +1538,8 @@ func handle(event: InputEvent, ui: Vector2, world: Vector2) -> bool:
 					reload()
 				elif id == NEXT:
 					next_unit()
+				elif is_mod(id):
+					mod_pick(id)   # M134.1
 				elif not off(id):
 					mode = id
 				return true

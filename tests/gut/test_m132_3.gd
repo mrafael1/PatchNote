@@ -168,7 +168,7 @@ func test_strategy_squad_forms_with_the_four_modules_anywhere() -> void:
 	assert_true(KitRoute.GLYPHS.has(n), "its glyph")
 	assert_false(KitRoute.GLYPHS.has("STRATEGY DECK"))
 	# The table keeps its size (SQUAD in DECK's place; M132.5: SHORT CIRCUIT parked).
-	assert_eq(CardCombos.TABLE.size(), 37)
+	assert_eq(CardCombos.TABLE.size(), 38)   # M134.1: PIGGYBACK's second row (Bank + Level-up)
 
 
 # --- 2. your monsters' turns ---------------------------------------------------------------------------
@@ -295,7 +295,7 @@ func test_the_squad_phase_panel_shows_the_monster_buttons() -> void:
 	await _fight()
 	var s := game.strategy
 	var ids: Array = s.buttons().map(func(b: Dictionary) -> String: return String(b["id"]))
-	assert_eq(ids, [CardStrategy.MOVE, CardStrategy.DASH, CardStrategy.SHOT, CardStrategy.RELOAD, CardStrategy.END], "yours")
+	assert_eq(ids, [CardStrategy.MOVE, CardStrategy.DASH, CardStrategy.SHOT, CardStrategy.RELOAD, CardStrategy.END, "trainer"], "yours (M134.1: CAPTURE in the second row)")
 	assert_eq(s.readout(CardStrategy.END), "SQUAD PLAYS")
 	_key(KEY_SPACE)
 	assert_true(s.squad_turn())

@@ -52,7 +52,7 @@ Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the en
 | **Booster** (kills fill a gauge; a full gauge stacks a pack; F opens it: bullet-mod cards on the floor) | 1 card a pack | 2 cards (take one, the other fizzles) | 2 cards, and each gun holds 2 mods | every card can be taken, no floor timer |
 | **Crates** (crates in fight rooms; break one for loot) | 1 crate a room, bits (4) or a heart | up to 3 crates, and buffs: feet (x1.3 speed) or hands (x0.55 reload), 12 s | broken crates blast nearby enemies (2 damage); stronger buffs (x1.45, x0.4) that stack, up to 30 s | every crate also starts both buffs |
 | **Magnet** (M130; every pickup the room drops, bits, hearts, keys, flies to you from across the room; a heart waits while your hearts are full; a wall stops the pull) | the pull | also bends enemy shots coming at you within 2.5 tiles (up to 3 rad/s at you, nothing at the edge: a nudge, not a shield) | a bit pulled from across the room circles you for 1 s and hits each enemy it passes (1 damage), up to 12 at once | the pull goes through walls, and guns lying in the room slide to your feet |
-| **Lucky Charm** (was Lucky 7; changes other modules' luck draws only; a gold kill shows both rolls on two reels, other draws pop two dice) | each draw rolled twice, best kept | also no dud (no skull) | every draw is its jackpot | lucky draws happen twice (two reels, two crate contents, an extra card...) |
+| **Lucky Charm** (was Lucky 7; M134.1 its icon is a four-leaf clover; changes other modules' luck draws only; a gold kill shows both rolls on two reels, other draws pop two dice) | each draw rolled twice, best kept | also no dud (no skull) | every draw is its jackpot | lucky draws happen twice (two reels, two crate contents, an extra card...) |
 
 ## Risk
 
@@ -113,6 +113,15 @@ STRATEGY DECK, the Booster hand of cards): after your turn comes the squad's (M1
 monster of the team (a HIVE MIND pack is one), one after the other in team order, gets 2 actions,
 any mix of MOVE (a 4-tile ring) and ATTACK (its own attack on an enemy in its reach); Tab passes to
 the next, and the monsters never act on their own in a turn fight.
+M134.1: every module with a verb of its own is a **module action** on your turn, in the panel's
+second row (keys 4-9 in bay order, its own module key too unless it is Space; 1 action each, dark
+while it cannot act): BLINK (Teleport, a click in its 4-tile ring), HOOK (Grapple, a click: the hook
+runs to its end at once), SLASH (Katana), STANCE (Parry: armed for the enemies' whole turn, it ends at
+its first parry), DRINK (Flask), REWIND (Undo: back to where your last turn started), PACK (Booster),
+FORM, then LEAP from 1.0 (Transform; SHOT is the claws in form), CAPTURE (Trainer, a click on a weak
+enemy in reach), FUSE (Fusion). Every other module is a **bonus**: its passive works as ever (most on
+the enemies' second, when time runs); Auto-fire fires the gun once by itself at END TURN, Cursor
+pokes and drags on the enemies' turn. Real-time module keys do nothing in a turn fight.
 M128.2: in a turn fight nothing reloads by itself: RELOAD (R) fills the magazine at once for one
 action (Time-reload makes the first a turn free; Infinite ammo needs none) and SHOT waits on an empty magazine; elites, champions and bosses take x1.6 damage;
 T turns STRATEGY MODE off (real-time fights, the combo stays formed) and on again. (STEP MODE
@@ -131,8 +140,9 @@ round the enemy it bites, then a 360 cut x1.5 hits everything within 2.4 tiles o
 tiles into one pack monster, its LV the bodies in it); **PATIENT ZERO** (Mutation + Swarm, a room
 rule on: a horde death stuns the nearest horde enemy 0.8 s); **RICOCHET** (Parry + Infinite ammo: a
 parried shot comes back as a 3-shot burst of your gun, and Infinite ammo's ramp keeps climbing);
-**PIGGYBACK** (Bank + Trainer: the piggy levels 1-5 by its kills like a monster, shoots the team's
-target, its kills bank double at any tier); **TIME BOMB** (Timer + Teleport: while the par runs
+**PIGGYBACK** (Bank + Trainer, or since M134.1 Bank + Level-up: the piggy levels 1-5 by its kills
+like a monster, shoots the team's target (with no Trainer its own nearest), its kills bank double at
+any tier); **TIME BOMB** (Timer + Teleport: while the par runs
 every blink blasts, up to +75% bigger and harder with the full par left; a par beaten refills the
 blinks); **DOUBLE OR NOTHING** (Lucky Charm + Locked room: the cache opens twice; the second time
 it is its bits again, or 35% of the time the stage's elite climbs out, with no key); **SPEED

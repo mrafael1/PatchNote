@@ -42,6 +42,7 @@ var _struck := false         ## this stance's ONE CUT is done
 var _pushed := {}            ## enemy -> [direction, seconds of slide left]: the push of a parried touch
 var _stunned := {}           ## enemy -> game seconds its stun ends
 var _ok_until := -1.0        ## real seconds the widget shows the parry until
+var turn_once := false       ## M134.1: a STRATEGY MODE stance: it ends at its first parry
 
 
 func window() -> float:
@@ -91,7 +92,24 @@ func start() -> bool:
 	return true
 
 
+## M134.1 STRATEGY MODE's STANCE (an action on your turn; it starts with the enemies' turn): the
+## stance lasts that whole turn (Tuning.card_strategy_enemy_s) and ends at its first parry (every
+## shot reaching the arc on that tick goes back; a touch is parried as ever). One that parried nothing
+## cools as a miss does. False while one runs or it cools.
+func turn_stance() -> bool:
+	if stance_left > 0.0 or cool_left > 0.0 or not is_instance_valid(game.player):
+		return false
+	stance_left = Tuning.card_strategy_enemy_s + 1.0 / 60.0
+	_hit = false
+	_struck = false
+	turn_once = true
+	stances += 1
+	game.parry_fx(stance_left)
+	return true
+
+
 func _end() -> void:
+	turn_once = false
 	stance_left = 0.0
 	if not _hit:
 		misses += 1
@@ -225,6 +243,8 @@ func _success(foe: Node2D, at: Vector2) -> void:
 	parries += 1
 	_hit = true
 	cool_left = 0.0
+	if turn_once:
+		stance_left = minf(stance_left, 0.0001)   # M134.1: the turn's stance ends with this tick
 	_ok_until = RunState.real_time() + 0.4
 	var body := game.player
 	var health := Component.find(body, Health) as Health

@@ -23,6 +23,12 @@ extends Node2D
 ## your top row reads ACTIONS with 3 pips (its row says SQUAD NEXT n), the monster's ACTIONS with 2.
 ## T's cap is a big key cap (the display font's capital, CardStrategy.TAG_CAP_H), the plate and the
 ## tag 19 rows high.
+## M134.1: the module actions. In the room a picked one's ring (BLINK lime with the ghost where it
+## lands, HOOK lime with the line to the range's end, SLASH gold with the aim line, LEAP cyan with the
+## ghost, CAPTURE mint with the enemies it can take bracketed, the one under the pointer gold); a hook
+## leaves its lime chain dots for a moment. On the panel their row under yours: the same buttons with
+## a stripe of the module's tag colour on the left, the key cap 4-9, the label and the readout;
+## STANCE gold while armed.
 ## Runs while the tree is paused. Looks only: it reads CardStrategy and draws; no RNG, no rules.
 
 var strategy: CardStrategy
@@ -176,13 +182,15 @@ func _draw_world() -> void:
 				_px(ghost.x - 2, ghost.y - 22, 5, 9, ink)
 				_px(ghost.x - 1, ghost.y - 21, 3, 5, red[3])
 				_px(ghost.x - 1, ghost.y - 15, 3, 1, red[3])
-		elif s.can_shoot() and s.mode != "":
+		elif s.can_shoot() and s.mode == CardStrategy.SHOT:
 			_dots(me, s.pointer_world() / k, KitArt.c("gold", 2), 5.0)
 			if bool(fc["hit"]):
 				var ink2 := KitArt.ink()
 				_px(me.x - 2, me.y - 26, 5, 9, ink2)
 				_px(me.x - 1, me.y - 25, 3, 5, red[3])
 				_px(me.x - 1, me.y - 19, 3, 1, red[3])
+	if s.your_turn() and is_instance_valid(game.player) and CardStrategy.is_mod(s.mode) and s.mod_ok(s.mode):
+		_draw_mod(s.mode)
 	var keep: Array = []
 	for e: Dictionary in s.fx:
 		var age := now - int(e["at"])
@@ -195,6 +203,10 @@ func _draw_world() -> void:
 		elif String(e["k"]) == "step":
 			if age < CardStrategy.FX_TRAIL_MS:
 				_dots(a3, b3, KitArt.c("mint", 3), 3.0, 2.0)
+				keep.append(e)
+		elif String(e["k"]) == "hook":
+			if age < CardStrategy.FX_TRAIL_MS:
+				_dots(a3, b3, KitArt.c("lime", 3), 3.0, 2.0)   # M134.1: the hook's chain, run at once
 				keep.append(e)
 		elif age < CardStrategy.FX_TRAIL_MS:
 			for i in range(1, 4):
@@ -394,10 +406,11 @@ func _button(b: Dictionary, off: Vector2) -> void:
 	r.position += off
 	var id := String(b["id"])
 	var is_end := id == CardStrategy.END
-	var dark := s.off(id)
-	var picked := not dark and s.mode == id and id in [CardStrategy.MOVE, CardStrategy.DASH, CardStrategy.SHOT, CardStrategy.ATTACK]
+	var dark := s.off(id) and not (id == "parry" and s.parry_armed)   # M134.1: an armed STANCE shows gold
+	var picked := not dark and s.mode == id and (id in [CardStrategy.MOVE, CardStrategy.DASH, CardStrategy.SHOT, CardStrategy.ATTACK] \
+			or (CardStrategy.is_mod(id) and s.mod_target(id) != ""))
 	var spent := s.your_turn() and not s.player_left()   # M132.4: your actions are gone
-	var hot := (id == CardStrategy.RELOAD and s.empty() and s.can_reload()) or (is_end and spent)
+	var hot := (id == CardStrategy.RELOAD and s.empty() and s.can_reload()) or (is_end and spent) or (id == "parry" and s.parry_armed)
 	var grey := KitArt.ramp("grey")
 	var gold := KitArt.ramp("gold")
 	if dark:
@@ -409,10 +422,16 @@ func _button(b: Dictionary, off: Vector2) -> void:
 		_face(r, mint[3], mint[4], mint[2])
 	else:
 		_face(r, grey[3], grey[4], grey[2])
+	if bool(b.get("mod", false)):
+		# M134.1: a module action: a stripe of its tag's colour down the face's left edge.
+		var tr := KitCard.tag_ramp(CardModules.tag_of(id))
+		_px(r.position.x + 1, r.position.y + 2, 2, r.size.y - 5, tr[1] if dark else tr[3])
 	var cw := _cap(String(b["key"]), r.position + Vector2(4, 3), dark)
 	_text(String(b["label"]), r.position + Vector2(4 + cw + 3, 4), grey[1] if dark else KitArt.ink(), true)
 	var read := s.readout(id)
 	var rc: Color = grey[1] if dark else KitArt.c("ink", 2)
+	if hot and id == "parry":
+		read = "ARMED"
 	if id == CardStrategy.SHOT and s.empty():
 		rc = KitArt.c("red", 2)
 	_text(read, r.position + Vector2(5, 16), rc)
@@ -485,3 +504,38 @@ func _draw_squad() -> void:
 			_brackets(Rect2(f.x - 10, f.y - 12, 20, 18), KitArt.c("gold", 4) if foe == aim else red[3], 4)
 		if aim != null:
 			_dots(me, aim.global_position / k, KitArt.c("gold", 3), 4.0)
+
+
+# --- M134.1: a module action picked, in the room ------------------------------------------------------
+
+func _draw_mod(id: String) -> void:
+	var s := strategy
+	var k := CardGame.WORLD_PX
+	var me: Vector2 = s.game.player.global_position / k
+	var p := s.pointer_world() / k
+	match id:
+		"teleport", "transform":
+			var rp := KitArt.ramp("lime" if id == "teleport" else "cyan")
+			var r := s.mod_reach(id) / k
+			_ring(me, r, rp[2], rp[4])
+			_ring(me, r - 2.0, rp[1], rp[1])
+			var at := s.mod_spot()
+			if at != Vector2.INF:
+				var g := at / k
+				_dots(me, g, rp[3], 3.0)
+				_ghost("player", 0, g, g.x < me.x)
+		"grapple", "katana":
+			var rp2 := KitArt.ramp("lime" if id == "grapple" else "gold")
+			var r2 := s.mod_reach(id) / k
+			_ring(me, r2, rp2[2], rp2[4])
+			if p.distance_to(me) >= 1.0:
+				_dots(me, me + (p - me).normalized() * r2, rp2[3], 4.0, 2.0 if id == "grapple" else 1.0)
+		"trainer":
+			var mint := KitArt.ramp("mint")
+			_ring(me, s.mod_reach(id) / k, mint[2], mint[4])
+			var aim := s.capture_target(s.pointer_world())
+			for foe in s.capture_targets():
+				var f := foe.global_position / k
+				_brackets(Rect2(f.x - 10, f.y - 12, 20, 18), KitArt.c("gold", 4) if foe == aim else mint[3], 4)
+			if aim != null:
+				_dots(me, aim.global_position / k, mint[4], 4.0)

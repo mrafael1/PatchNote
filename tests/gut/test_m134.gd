@@ -209,7 +209,9 @@ func test_nothing_over_the_hud_or_off_the_floor() -> void:
 	assert_false(bool(o.call(&"acts_at", floor_p)), "under the HUD: no body")
 
 
-func test_nothing_in_a_strategy_mode_turn_fight() -> void:
+## M134.1 (owner 2026-12-15): Cursor is a BONUS in STRATEGY MODE: nothing while your turn holds the
+## world (it lets go), its pokes on the enemies' turn (real time).
+func test_a_bonus_in_a_strategy_mode_turn_fight_on_the_enemies_turn_only() -> void:
 	await _boot()
 	game.legends_shown[CardCombos.STRATEGY_MODE] = true
 	var ids := ["slow_motion", "anticipation", "path"]
@@ -227,9 +229,18 @@ func test_nothing_in_a_strategy_mode_turn_fight() -> void:
 	o.set(&"pointer", foe.global_position)
 	o.set(&"held", true)
 	await wait_physics_frames(5)
-	assert_eq(_hp(foe), hp, "a turn fight: no poke")
+	assert_eq(_hp(foe), hp, "your turn: no poke")
 	assert_eq(String(o.get(&"grab_kind")), "", "and no lift")
 	assert_eq(int(o.get(&"pokes")), 0)
+	o.set(&"held", false)
+	game.strategy.end_turn()
+	for i in 30:
+		await wait_physics_frames(1)
+		o.set(&"pointer", foe.global_position)
+		if int(o.get(&"pokes")) > 0:
+			break
+	assert_gt(int(o.get(&"pokes")), 0, "the enemies' turn: it pokes")
+	assert_lt(_hp(foe), hp)
 
 
 # --- 3. the drag ---------------------------------------------------------------------------------

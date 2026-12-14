@@ -208,8 +208,8 @@ func _hive(enemy: Node, at: Vector2) -> int:
 func on_action(action: StringName) -> void:
 	if action != &"interact" or game.offer_near() or game.drop_near() >= 0:
 		return
-	if game.heat_locked():
-		return   # M132.2: Overheat's cooling delay
+	if game.heat_locked() or game.turn_fight():
+		return   # M132.2: Overheat's cooling delay; M134.1: in a turn fight CAPTURE is the bar's action
 	var e := capture_target()
 	if e != null:
 		capture(e)

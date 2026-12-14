@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M134"
+const BUILD := "M134.1"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -1134,6 +1134,8 @@ func module_key_pressed(id: String) -> bool:
 		return false
 	if MODULE_KEYS[i] == KEY_SPACE and strategy != null and (strategy.holding() or strategy.space_eaten()):
 		return false   # M128: Space ends your turn; the module on it (Parry) waits for a fresh press
+	if turn_fight():
+		return false   # M134.1: in a turn fight a module's action is the turn panel's (CardStrategy.MOD_ACTIONS)
 	var act := StringName(MODULE_ACTION % i)
 	return InputMap.has_action(act) and Input.is_action_just_pressed(act)
 
@@ -1236,8 +1238,8 @@ func _physics_process(delta: float) -> void:
 			_last_secs = (Engine.get_physics_frames() - _spawned_frame) / 60.0
 			offers.cleared += 1
 	for action: StringName in [&"open_pack", &"reload", &"interact", FUSE]:
-		if action == &"reload" and turn_fight():
-			continue   # M128.2: in a turn fight R is the panel's RELOAD (an action on your turn), never a timed reload
+		if (action == &"reload" or action == &"open_pack" or action == FUSE) and turn_fight():
+			continue   # M128.2: in a turn fight R is the panel's RELOAD (an action on your turn), never a timed reload; M134.1: PACK and FUSE too
 		if Input.is_action_just_pressed(action) and not (action == &"interact" and Engine.get_physics_frames() <= _route_frame + 1):
 			press(action)
 	_module_keys_tick()

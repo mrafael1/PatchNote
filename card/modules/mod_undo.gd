@@ -195,6 +195,69 @@ func rewind() -> bool:
 	return true
 
 
+## M134.1 STRATEGY MODE's REWIND (an action on your turn; the key does nothing in a turn fight):
+## the player back to the first of `marks` (CardStrategy's turn-start spots: the start of your last
+## turn, then of this one) the body fits on now, as a rewind does: i-frames, 1.0 that gun's magazine,
+## OVERCLOCKED the hearts lost since (once a room), the cooldown (game time: the enemies' turns run it),
+## REWIND's look. No echo (a held turn logs no path). False (a small cue) while it cools or when no
+## spot fits.
+func turn_rewind(marks: Array) -> bool:
+	var s := {}
+	if cooldown <= 0.0 and is_instance_valid(game.player):
+		for m: Dictionary in marks:
+			if _fits(m["at"] as Vector2):
+				s = m
+				break
+	if s.is_empty():
+		refused += 1
+		_refused_at = Time.get_ticks_msec()
+		return false
+	var body := game.player
+	var from := body.global_position
+	var to: Vector2 = s["at"]
+	body.global_position = to
+	body.set(&"velocity", Vector2.ZERO)
+	var h := Component.find(body, Health) as Health
+	if h != null:
+		h.grant_invulnerability(Tuning.card_undo_iframes)
+	if state >= ONE:
+		_restore_mag(s)
+	var healed := 0.0
+	if state >= OVERCLOCKED and not hearts_spent and h != null and not h.dead:
+		var lost := float(s["hp"]) - h.hp()
+		if lost > 0.001:
+			h.heal(lost)
+			healed = lost
+			hearts += lost
+			hearts_spent = true
+	last_back = 0.0
+	used += 1
+	last_from = from
+	last_to = to
+	cooldown = Tuning.card_undo_cooldown
+	_rewound_at = Time.get_ticks_msec()
+	_log = []
+	_shots = []
+	if is_instance_valid(fx):
+		var path: Array[Vector2] = [from, to]
+		fx.call(&"rewind", path, body.get_node_or_null(^"Kit"), healed)
+	return true
+
+
+## M134.1: the player's body fits on `at` now (no wall, no enemy body).
+func _fits(at: Vector2) -> bool:
+	var body := game.player
+	for c in body.get_children():
+		if c is CollisionShape2D and (c as CollisionShape2D).shape != null:
+			var q := PhysicsShapeQueryParameters2D.new()
+			q.shape = (c as CollisionShape2D).shape
+			q.collision_mask = Tuning.LAYER_WORLD | Tuning.LAYER_ENEMY_BODY
+			q.exclude = [body.get_rid()]
+			q.transform = Transform2D(0.0, at)
+			return body.get_world_2d().direct_space_state.intersect_shape(q, 1).is_empty()
+	return true
+
+
 ## The first recorded point from `i` on that the player's body fits on now (no wall, no enemy body:
 ## a door shut since, a foe standing there); the newest when none does.
 func _clear_from(i: int) -> int:

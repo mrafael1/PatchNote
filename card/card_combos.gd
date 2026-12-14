@@ -43,7 +43,7 @@ const LAST_CALL := "LAST CALL"             ## Flask + Champion: a champion's kil
 const HIVE_MIND := "HIVE MIND"             ## Swarm + Trainer: a horde capture takes the horde near it, one pack monster
 const PATIENT_ZERO := "PATIENT ZERO"       ## Mutation + Swarm: a horde death stuns the nearest horde enemy
 const RICOCHET := "RICOCHET"               ## Parry + Infinite ammo: a parried shot comes back as a burst of your gun
-const PIGGYBACK := "PIGGYBACK"             ## Bank + Trainer: the piggy levels like a monster, its kills bank double
+const PIGGYBACK := "PIGGYBACK"             ## Bank + Trainer, or Bank + Level-up (M134.1: two rows, one name, as FOCUS): the piggy levels like a monster, its kills bank double
 const TIME_BOMB := "TIME BOMB"             ## Timer + Teleport: the blink's blast grows with the par left; a par beaten refills the blinks
 const DOUBLE_OR_NOTHING := "DOUBLE OR NOTHING"   ## Lucky Charm + Locked room: the cache opens twice; the second may be an elite
 const SPEED_LOADER := "SPEED LOADER"       ## Time-reload + Quick-draw: a perfect reload starts the draw boost
@@ -92,6 +92,7 @@ const TABLE: Array = [
 	[PATIENT_ZERO, ["mutation", "swarm"]],
 	[RICOCHET, ["parry", "infinite_ammo"]],
 	[PIGGYBACK, ["bank", "trainer"]],
+	[PIGGYBACK, ["bank", "level_up"]],   # M134.1 (owner 2026-12-15): Level-up forms it too, no Trainer needed
 	[TIME_BOMB, ["timer", "teleport"]],
 	[DOUBLE_OR_NOTHING, ["lucky_7", "locked_room"]],
 	[SPEED_LOADER, ["time_reload", "quick_draw"]],

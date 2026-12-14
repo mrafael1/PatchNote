@@ -3,6 +3,15 @@
 Raw notes from playtests, newest first. Not decisions: each item becomes work only once the owner
 picks it (then PLAN.md gets the milestone). Logs named here stay outside the repo.
 
+## 2026-12-15: owner notes on STRATEGY MODE, PIGGYBACK and the Lucky Charm after M134
+
+Source: owner notes, 2026-12-15. Built as M134.1 (PLAN 2.66).
+
+1. **STRATEGY MODE is a lot better.**
+2. **Modules that give mechanics become an action or a bonus in STRATEGY MODE:** a module with a verb of its own (blink, hook, slash, parry, drink, rewind...) should be an action on your turn (it costs an action); every other module keeps working as a bonus.
+3. **PIGGYBACK should also form with Level-up** (Bank + Level-up), not only Bank + Trainer.
+4. **The Lucky Charm's icon should be a four-leaf clover.**
+
 ## 2026-12-15: owner notes on Trace, BLADE DANCE and SHORT CIRCUIT after M132.4
 
 Source: owner notes, 2026-12-15. Built as M132.5 (PLAN 2.63).

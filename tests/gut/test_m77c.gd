@@ -320,14 +320,14 @@ func test_the_mutation_banner_shows_danger_as_red_bars() -> void:
 	assert_eq(gold, 0, "no gold star")
 
 
-func test_gold_is_a_coin_and_lucky_7_is_red() -> void:
+func test_gold_is_a_coin_and_lucky_7_is_a_clover() -> void:
 	var lucky := KitCard.icon("lucky_7", "LOOT")
-	var red3 := 0
+	var leaf := 0
 	for y in 16:
 		for x in 16:
-			if lucky.filled(x, y) and lucky.at(x, y).is_equal_approx(KitArt.c("red", 3)):
-				red3 += 1
-	assert_gt(red3, 10, "Lucky 7's 7 is red")
+			if lucky.filled(x, y) and lucky.at(x, y).is_equal_approx(KitArt.c("lime", 2)):
+				leaf += 1
+	assert_gt(leaf, 30, "M134.1 (owner 2026-12-15): the Lucky Charm is a green four-leaf clover (M90's red horseshoe, M77c's red 7 before it)")
 	var gold := KitCard.icon("gold", "RISK")
 	# M82 (v17 batch 2): the name and the icon match: a gold coin of the coin family (lemon face, a
 	# dark-orange rim), not the red disc with a square hole.

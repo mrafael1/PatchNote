@@ -48,6 +48,7 @@ var spins := 0                ## M129 SPIN CYCLE: hooks that swung the player ro
 var stampedes := 0            ## M129 STAMPEDE: charges the key sent
 var pressed := false         ## a test or a tool presses it; play reads the dash action
 var hook: GrappleHook
+var last_head := Vector2.ZERO   ## M134.1: where the last turn throw's hook went furthest (world px; the turn's look)
 var _auto_left := 0.0
 var _stunned := {}           ## enemy -> game seconds its stun ends
 
@@ -114,6 +115,26 @@ func throw(dir := Vector2.ZERO, auto := false) -> bool:
 	game.world.add_child(hook)
 	cooldown = Tuning.card_hook_cooldown
 	throws += 1
+	return true
+
+
+## M134.1 STRATEGY MODE's HOOK (an action on your turn, the world held): a throw along `dir`, the
+## hook then run to its end at once, tick by tick (its own _physics_process, at most 4 s of it, as a
+## shot is landed): the bite, the pull (1.0's stun waits for the enemies' turn), the zip to a wall,
+## the reel. False when it cannot throw (cooling, a hook out). STAMPEDE's charge and SPIN CYCLE's swing
+## start here and play on the enemies' turn (they run on the module's tick).
+func turn_throw(dir: Vector2) -> bool:
+	if not throw(dir):
+		return false
+	var h := hook
+	last_head = game.player.global_position
+	var n := 0
+	while is_instance_valid(h) and not h.is_queued_for_deletion() and n < 240:
+		if h.phase == "out" or h.phase == "pull" or h.phase == "reel":
+			if h.head.distance_to(game.player.global_position) > last_head.distance_to(game.player.global_position):
+				last_head = h.head
+		h.call(&"_physics_process", 1.0 / 60.0)
+		n += 1
 	return true
 
 

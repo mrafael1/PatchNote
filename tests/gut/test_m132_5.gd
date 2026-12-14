@@ -199,7 +199,7 @@ func test_short_circuit_is_gone_and_an_old_save_naming_it_loads() -> void:
 	assert_false("SHORT CIRCUIT" in CardCombos.ANYWHERE)
 	assert_false(KitRoute.GLYPHS.has("SHORT CIRCUIT"))
 	assert_eq(CardCombos.formed(["trace", "trainer", "grapple", ""]), [] as Array[String], "Trace + Trainer + Grapple form nothing")
-	assert_eq(CardCombos.TABLE.size(), 37)
+	assert_eq(CardCombos.TABLE.size(), 38)   # M134.1: PIGGYBACK's second row (Bank + Level-up)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://m132_5_check"))
 	var raw := SaveGame.new_state()
 	raw[CardProfile.DISCOVERED] = {"modules": [], "guns": [], "combos": ["BULLET TIME", "SHORT CIRCUIT"]}

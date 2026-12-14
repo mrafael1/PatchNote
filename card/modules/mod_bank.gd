@@ -35,6 +35,9 @@ extends CardModule
 ## harder a level), it shoots the team's target first (the enemy the player last hit), and each of
 ## its kills banks Tuning.card_piggy_pay x card_piggyback_pay at every tier. Its level is the
 ## module's (an armory upgrade carries it); it stays when the pair breaks, and counts only with it.
+## M134.1 (owner 2026-12-15): Bank + Level-up forms PIGGYBACK too (a second TABLE row, the same
+## name): the piggy levels on its own kills the same way (Level-up's XP levels are the gun's, not
+## the piggy's); without a Trainer there is no team target, so it shoots its own nearest enemy.
 
 ## M130 COLD STORAGE (with Magnet, card-wide): a bit the magnet pulled from across the room also puts
 ## Tuning.card_cold_bank bits straight into the bank (deposit; a debt is repaid first).
@@ -181,7 +184,8 @@ func piggyback_mult() -> float:
 	return 1.0 + (pig_lv - 1) * Tuning.card_trainer_damage_lv
 
 
-## M129 PIGGYBACK: the team's target (the enemy the player last hit) for the piggy, null for none.
+## M129 PIGGYBACK: the team's target (the enemy the player last hit) for the piggy, null for none
+## (M134.1: Bank + Level-up with no Trainer: none, the piggy's own nearest).
 func team_focus() -> Node2D:
 	if not game.card.has_combo(CardCombos.PIGGYBACK):
 		return null

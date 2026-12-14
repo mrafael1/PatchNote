@@ -3,8 +3,9 @@ extends CardModule
 ## mouse pointer is a body in the room: a small circle (Tuning.card_cursor_radius) at the pointer's
 ## world point (CardGame.screen_to_world, the aim's own mapping). It acts only on the room's floor
 ## (StageRoom.floor_rect), never over the HUD (CardGame.hud_at: the tower, the passives bar), never
-## in the armory, never in a STRATEGY MODE turn fight (either side's turn: it pokes and drags
-## nothing there, and lets go of what it holds).
+## in the armory. M134.1 (a BONUS in STRATEGY MODE): on the enemies' turn (time runs) it pokes and
+## drags as in real time; while your turn (or the squad's) holds the world it lets go of what it holds
+## (M134: nothing on either side's turn).
 ## PROTOTYPE: it POKES what it touches: Tuning.card_cursor_damage to each enemy body under the circle,
 ## once every Tuning.card_cursor_gap game seconds an enemy (allies and untargetable ones never).
 ## 1.0: a poke also stuns Tuning.card_cursor_stun_s (the Parry's way: the enemy stops, stars over it;
@@ -136,7 +137,8 @@ func tick(delta: float) -> void:
 	_tick_stuns()
 	if box_cool > 0.0:
 		box_cool = maxf(0.0, box_cool - delta)
-	if not is_instance_valid(game.player) or game.terminal.is_open or game.turn_fight() or game.ended != &"":
+	if not is_instance_valid(game.player) or game.terminal.is_open or game.ended != &"" \
+			or (game.strategy != null and game.strategy.holding()):   # M134.1: the enemies' turn is real time
 		at = Vector2.INF
 		let_go()
 		box_from = Vector2.INF

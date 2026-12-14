@@ -33,11 +33,22 @@ const ICONS := {
 	# (the HUD's INFINITY drawn at 13 x 6, cols 1..13, rows 2..7: centred with the rounds), no bridge bar.
 	"infinite_ammo": ["", "", "..XXX......XXX..", ".XW..X....X..WX.", ".X....X..X....X.", ".X.....XX.....X.", ".x....x..x....x.", ".x...x....x...x.",
 		"..xxx......xxx..", "", ".wX.wX.wX.wX", ".XX.XX.XX.XX", ".XX.XX.XX.XX", ".oo.oo.oo.oo"],
-	# M90 (owner 2026-12-07): Lucky 7 is the Lucky Charm: a horseshoe, ends up (two nail holes an arm), a
-	# sparkle between them. Rows 1..13, cols 1..13 (the id stays lucky_7).
-	"lucky_7": [".XXXX.....XXXX", ".XwwX.....XwwX", "..XwX..W..XwX", "..XwX.WWW.XwX", "..XkX..W..XkX", "..XwX.....XwX", "..XkX.....XkX",
-		"..XwX.....XwX", "..XwXX...XXwX", "..XXwXXXXXwXX", "...XXwwwwwXX", "....XXXXXXX", ".....XXXXX"],
 }
+## M134.1 (owner 2026-12-15: "the Lucky charm icon becomes a four-leaf clover"; M90's horseshoe is
+## gone): four heart leaves round a lit middle, each leaf's notch outward and an ink gap between them,
+## the stem down the gap to the bottom right. 13 x 13 at cols 1..13, rows 1..13 (the id stays lucky_7).
+## K ink, L the leaf (lime 2), w its light (lime 4), M its shade (lime 1), v the middle (lime 3),
+## s the stem (lime 1).
+const CLOVER := ["....KK.KK....", "...KwLKLLK...", "...KLLLLMK...", ".KK.KLLMK.KK.", "KwLK.KLK.KLLK", "KLLLKLLLKLLLK",
+	".KLLLLvLLLLK.", "KLLMKLLLKMLLK", "KLMK.KLK.KMLK", ".KK.KLLMKsKK.", "...KLLLLMKs..", "...KLLKLLK.s.", "....KK.KK..s."]
+
+
+## M134.1: the clover at `s` px a cell, its top-left at x, y (13 x 13 cells).
+static func clover(g: KitBuf, x: int, y: int, s := 1) -> void:
+	var lm := KitArt.ramp("lime")
+	_grid_s(g, CLOVER, {"K": KitArt.ink(), "L": lm[2], "w": lm[4], "M": lm[1], "v": lm[3], "s": lm[1]}, x, y, s)
+
+
 ## M74: the infinity mark (11 x 5 cells) and the prototype tape's 3 x 5 letters.
 const INFINITY := [".XXX...XXX.", "X...X.X...X", "X....X....X", "X...X.X...X", ".XXX...XXX."]
 const TAPE := {"V": ["X.X", "X.X", "X.X", "X.X", ".X."], "0": ["XXX", "X.X", "X.X", "X.X", "XXX"], ".": [".", ".", ".", ".", "X"],
@@ -209,7 +220,9 @@ static func icon(id: String, tag: String) -> KitBuf:
 	var r := tag_ramp(tag)
 	var b := KitBuf.new(16, 16)
 	if id == "lucky_7":
-		r = KitArt.ramp("red")   # M77c (owner): Lucky 7's 7 is red, like its pop and its module colour
+		# M134.1: the four-leaf clover (M77c's red seven, then M90's red horseshoe, before it).
+		clover(b, 1, 1)
+		return b
 	if id == "gold":
 		# M82 (v17 batch 2): the name and the icon match: a 13 px gold coin from the coin family (y 1..13:
 		# 1 | 13 | 1 on the chip's screen), a sparkle on its free top-right rim (1 px clear of the screen).

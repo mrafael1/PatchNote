@@ -79,8 +79,10 @@ func tick(delta: float) -> void:
 
 
 ## Where a blink along `dir` lands: as far as the body's own shape travels before a wall, then
-## back by 8 px steps while it would stand on an enemy.
-func landing(dir: Vector2) -> Vector2:
+## back by 8 px steps while it would stand on an enemy. M134.1: `far` (STRATEGY MODE's BLINK, a click
+## inside the ring) a shorter blink; < 0 the full distance.
+func landing(dir: Vector2, far := -1.0) -> Vector2:
+	var dist := Tuning.card_teleport_distance if far < 0.0 else minf(far, Tuning.card_teleport_distance)
 	var body := game.player
 	var from := body.global_position
 	var shape: Shape2D = null
@@ -94,11 +96,11 @@ func landing(dir: Vector2) -> Vector2:
 	var q := PhysicsShapeQueryParameters2D.new()
 	q.shape = shape
 	q.transform = Transform2D(0.0, from)
-	q.motion = dir * Tuning.card_teleport_distance
+	q.motion = dir * dist
 	q.collision_mask = Tuning.LAYER_WORLD
 	q.exclude = [body.get_rid()]
 	var r := space.cast_motion(q)
-	var d := Tuning.card_teleport_distance * (float(r[0]) if r.size() >= 2 else 1.0)
+	var d := dist * (float(r[0]) if r.size() >= 2 else 1.0)
 	q.motion = Vector2.ZERO
 	q.collision_mask = Tuning.LAYER_ENEMY_BODY
 	while d > 0.0:
@@ -110,8 +112,8 @@ func landing(dir: Vector2) -> Vector2:
 
 
 ## One blink (`dir` ZERO: the move input, else the aim). False if it is cooling, has no
-## direction, or a wall is right there (nothing is spent).
-func blink(dir := Vector2.ZERO) -> bool:
+## direction, or a wall is right there (nothing is spent). M134.1: `far` as landing's (STRATEGY MODE).
+func blink(dir := Vector2.ZERO, far := -1.0) -> bool:
 	if charges <= 0 or not is_instance_valid(game.player):
 		return false
 	var body := game.player
@@ -123,7 +125,7 @@ func blink(dir := Vector2.ZERO) -> bool:
 		return false
 	dir = dir.normalized()
 	var from := body.global_position
-	var to := landing(dir)
+	var to := landing(dir, far)
 	if from.distance_to(to) < Tuning.card_teleport_min:
 		return false
 	var mover := Component.find(body, Mover) as Mover
