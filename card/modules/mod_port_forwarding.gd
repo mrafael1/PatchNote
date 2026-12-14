@@ -28,6 +28,10 @@ extends CardModule
 ## panel's PORT action (1) places one at a click (CardStrategy.MOD_ACTIONS); shots are forwarded on
 ## both turns (CardStrategy.land runs each step through step_shot). The armory clears the ports (a
 ## test range of its own). A new room or an eject clears them. Draws no RNG; reads the tree's order only.
+## M138.2 CABLE MANAGEMENT (owner 2026-12-15; plain behaviour, no pair: whenever the Grapple is on the
+## card too, any state): the hook passes through the ports as a shot does: thrown into one, it comes
+## out of the other and flies on (GrappleHook asks hook_through; once a throw), and pulls, reels or zips
+## from there through the same two ports.
 
 const SOURCE := &"card:port"
 const HOPS := &"card_port_hops"      ## a shot's meta: times it was forwarded
@@ -43,6 +47,7 @@ var forwarded := 0           ## shots forwarded (a shot forwarded twice counts t
 var foe_forwarded := 0       ## OVERCLOCKED: enemy shots among them
 var boosted := 0             ## evolved (M137.1): shots overcharged (x1.5, +1 pierce)
 var carries := 0             ## OVERCLOCKED (M137.1; evolved before): times the player was carried
+var hooks := 0               ## M138.2 CABLE MANAGEMENT: hooks that went through
 var flashes: Array = []      ## [from port, to port, real seconds, enemy?] of recent forwards (PortFx)
 var last_carry := []         ## OVERCLOCKED: [from, to, real seconds] of the last carry (PortFx)
 var fx: Node2D
@@ -267,6 +272,39 @@ static func enter_t(a: Vector2, b: Vector2, c: Vector2, r: float) -> float:
 		return -1.0
 	var t := (-bq - sqrt(disc)) / (2.0 * len2)
 	return t if t >= 0.0 and t <= 1.0 else -1.0
+
+
+## M138.2 CABLE MANAGEMENT: the Grapple's hook moving from `a` to `b` along `dir`: {} when it enters no
+## port (or they are not both standing), else {"t": how far along, "in": where it enters, "out": where
+## it leaves the other port (just outside its mouth, the same way), "from": the port it entered, "to":
+## the one it leaves (their indexes)}.
+func hook_through(a: Vector2, b: Vector2, dir: Vector2) -> Dictionary:
+	if not linked() or dir == Vector2.ZERO:
+		return {}
+	var best := -1
+	var best_t := INF
+	for i in 2:
+		var t := enter_t(a, b, ports[i], Tuning.card_port_radius)
+		if t >= 0.0 and t < best_t:
+			best_t = t
+			best = i
+	if best < 0:
+		return {}
+	return {"t": best_t, "in": a.lerp(b, best_t), "out": ports[1 - best] + dir.normalized() * (Tuning.card_port_radius + 1.0),
+		"from": best, "to": 1 - best}
+
+
+## M138.2: the hook went through from port `from` to port `to` (PortFx's flash, the widget's lamp).
+func hook_passed(from: int, to: int) -> void:
+	hooks += 1
+	_fwd_at = Time.get_ticks_msec()
+	flashes.append([ports[from], ports[to], RunState.real_time(), false])
+
+
+## M138.2: the hook's zip carried the player out of port `i`: standing in it does nothing until they leave.
+func carried_out(i: int) -> void:
+	_in = i
+	_carry_cool = maxf(_carry_cool, Tuning.card_port_carry_gap)
 
 
 ## OVERCLOCKED (M137.1; evolved before): walking into a port carries the player to the other.

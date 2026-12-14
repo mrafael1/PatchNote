@@ -36,6 +36,14 @@ extends CardModule
 ## CardStrategy.squad_on): in a turn fight the monsters take
 ## orders (CardStrategy: M132.4 in the SQUAD phase after your turn, 2 actions each: turn_move, turn_attack) and never act
 ## on their own (tick: they still take hits on the enemy's turn). Without it, as before.
+## M138.2 GUN DOG (with Fusion, card-wide; owner pick 2026-12-15): the Fusion key, with an awake
+## monster within Tuning.card_gundog_reach of the player (its Fusion key cap shows over it) and a spare
+## gun held (one not in hand, not the Katana's blade), FEEDS that gun to it instead of fusing: the gun
+## leaves the hand (Loadout.remove_slot; its rank goes with it, nothing is ranked up) and the monster
+## holds it (TeamMonster.gun) and fires its shots (its bullet kind, its pellets and bullet mods, x
+## Tuning.card_gundog_damage of its damage, card_gundog_rate times slower) at its target from a shooter's
+## range, for the rest of the stage (a new stage: the gun is gone). One gun a monster; a new feed
+## replaces the old one (spent). STRATEGY MODE's squad orders keep the kind's own attack.
 ## Draws no RNG.
 
 const SOURCE := "card:trainer"
@@ -67,6 +75,8 @@ var packs := 0                     ## M129 HIVE MIND: pack monsters made...
 var pack_bodies := 0               ## ...horde enemies they took on top of the captured one
 var charges := 0                   ## M129 STAMPEDE: monsters sent charging
 var trampled := 0                  ## ...hits their charges landed
+var feeds := 0                     ## M138.2 GUN DOG: guns fed to the team
+var dog_shots := 0                 ## ...shots the fed guns fired
 var _near := false                 ## a capturable enemy is beside the player (the widget's lamp)
 var _carried := false
 
@@ -278,6 +288,7 @@ func _show(i: int) -> void:
 	n.asleep = bool(m["asleep"])
 	n.big = _big(m)
 	n.pack = int(m.get("pack", 1))   # M129 HIVE MIND
+	n.gun = CardGuns.look_of(m["gun"] as Weapon) if m.get("gun") is Weapon else ""   # M138.2 GUN DOG
 	n.frenzy = frenzy() and not bool(m["asleep"])
 
 
@@ -341,7 +352,8 @@ func _free_node(i: int, puff: bool) -> void:
 func carry() -> Dictionary:
 	var rows: Array = []
 	for m in team:
-		rows.append({"look": m["look"], "lv": m["lv"], "kills": m["kills"], "hp": m["hp"], "asleep": m["asleep"], "pack": m.get("pack", 1)})
+		rows.append({"look": m["look"], "lv": m["lv"], "kills": m["kills"], "hp": m["hp"], "asleep": m["asleep"], "pack": m.get("pack", 1),
+			"gun": m.get("gun"), "gun_stage": m.get("gun_stage", -1)})   # M138.2 GUN DOG
 	_carried = true
 	return {"team": rows}
 
@@ -354,6 +366,9 @@ func restore(d: Dictionary) -> void:
 		team.append({"look": String(row["look"]), "lv": int(row["lv"]), "kills": int(row["kills"]), "hp": int(row["hp"]),
 			"asleep": bool(row["asleep"]), "cool": 0.5, "hurt": 0.0, "wave": Tuning.card_trainer_wave_s, "lunge": 0.0, "node": null,
 			"pack": int(row.get("pack", 1))})
+		if row.get("gun") is Weapon:
+			team[team.size() - 1]["gun"] = row["gun"]   # M138.2 GUN DOG: the fed gun stays with its monster
+			team[team.size() - 1]["gun_stage"] = int(row.get("gun_stage", -1))
 	for i in team.size():
 		_node(i)
 
@@ -427,11 +442,16 @@ func tick(delta: float) -> void:
 		focus = null
 	var fast := frenzy()
 	var held := game.strategy != null and game.strategy.squad()
+	var feed_to := feed_target() if can_feed_any() else -1
 	for i in team.size():
 		var m := team[i]
+		if m.get("gun") is Weapon and int(m.get("gun_stage", -1)) != game.stage_no:
+			m.erase("gun")   # M138.2 GUN DOG: for the rest of the stage only
+			_show(i)
 		var n := _node(i)
 		if n == null:
 			continue
+		n.feed_key = KitCard.mod_key("fusion", "G") if i == feed_to else ""
 		n.frenzy = fast and not bool(m["asleep"])
 		n.big = _big(m)
 		if bool(m["asleep"]):
@@ -703,6 +723,16 @@ func _act(i: int, n: TeamMonster, delta: float) -> void:
 	var blocked := EnemyCommon.ray_hits_world(n, n.global_position, foe.global_position)
 	if absf(to.x) > 4.0:
 		n.flip = to.x < 0.0
+	if m.get("gun") is Weapon:
+		# M138.2 GUN DOG: it holds a fed gun: it shoots that from a shooter's range (the kind's attack waits).
+		n.aim = to.normalized() if to != Vector2.ZERO else n.aim
+		if dist > Tuning.card_trainer_range or blocked:
+			_walk(n, foe.global_position, speed, delta)
+		elif float(m["cool"]) <= 0.0:
+			var w := m["gun"] as Weapon
+			m["cool"] = maxf(float(w.value(&"cooldown")) * Tuning.card_gundog_rate, Tuning.card_trainer_shot_s * 0.5)
+			fire_gun(i, n, to.normalized())
+		return
 	# Overclocked: a LV 5 monster's second attack, a shockwave around it.
 	if _big(m) and float(m["wave"]) <= 0.0 and dist <= Tuning.card_trainer_wave_reach:
 		m["wave"] = Tuning.card_trainer_wave_s
@@ -782,6 +812,113 @@ func _fire(i: int, n: TeamMonster, dir: Vector2, dmg: float) -> void:
 			evo_sign(n.global_position + Vector2(0, -40))
 
 
+# --- M138.2 GUN DOG: a fed gun ---------------------------------------------------------------------
+
+## The held gun that would be fed (the first slot not in hand; never the Katana's blade): -1 none.
+func spare_gun() -> int:
+	var lo := game.loadout() if is_instance_valid(game.player) else null
+	if lo == null or lo.slots.size() < 2:
+		return -1
+	for i in lo.slots.size():
+		if i != lo.active and not CardGuns.is_blade(lo.slots[i]):
+			return i
+	return -1
+
+
+## The pair is on, a spare gun is held, it is no turn fight and nothing is over.
+func can_feed_any() -> bool:
+	return game.card.has_combo(CardCombos.GUN_DOG) and not game.turn_fight() and game.ended == &"" \
+			and not game.terminal.is_open and spare_gun() >= 0
+
+
+## The awake monster nearest the player within Tuning.card_gundog_reach (-1: none).
+func feed_target() -> int:
+	if not is_instance_valid(game.player):
+		return -1
+	var best := -1
+	var best_d := Tuning.card_gundog_reach
+	for i in team.size():
+		var m := team[i]
+		var n: Variant = m.get("node")
+		if bool(m["asleep"]) or m.has("charge") or not is_instance_valid(n):
+			continue
+		var d := (n as Node2D).global_position.distance_to(game.player.global_position)
+		if d <= best_d:
+			best_d = d
+			best = i
+	return best
+
+
+## The Fusion key with GUN DOG: the spare gun goes to the monster beside the player (it replaces the
+## gun that monster held). False when there is nothing to feed or nobody near (the key fuses as ever).
+func feed() -> bool:
+	if not can_feed_any():
+		return false
+	var i := feed_target()
+	var slot := spare_gun()
+	if i < 0 or slot < 0:
+		return false
+	var lo := game.loadout()
+	var w: Weapon = lo.slots[slot]
+	if not lo.remove_slot(slot):
+		return false
+	var m := team[i]
+	m["gun"] = w
+	m["gun_stage"] = game.stage_no
+	m["cool"] = minf(float(m["cool"]), 0.3)
+	feeds += 1
+	_show(i)
+	game.combo_fired(CardCombos.GUN_DOG, id)
+	game.sound.play(&"rank_gild", 0.0)
+	var n: Variant = m.get("node")
+	if is_instance_valid(n):
+		_sign("GUN DOG", "mint", (n as Node2D).global_position + Vector2(0, -50))
+	return true
+
+
+## The gun monster `i` holds (null: none).
+func gun_of(i: int) -> Weapon:
+	if i < 0 or i >= team.size():
+		return null
+	return team[i].get("gun") as Weapon
+
+
+## Monster `i` fires its fed gun along `dir`: the gun's pellets in its fan, its speed, pierce, bounces,
+## size and blast, its bullet mods (CardBullets), x Tuning.card_gundog_damage of its damage; the shots
+## are the team's (its kills level that monster) and wear the gun's look (weapon_id).
+func fire_gun(i: int, n: TeamMonster, dir: Vector2) -> int:
+	var w := gun_of(i)
+	if w == null or dir == Vector2.ZERO:
+		return 0
+	n.strike = 0.2
+	n.aim = dir
+	n.kick()
+	var count := maxi(1, int(w.value(&"pellets")))
+	var spread := float(w.value(&"spread_deg"))
+	var muzzle := n.global_position + n.muzzle()
+	var fired := 0
+	for k in count:
+		var a := 0.0 if count <= 1 else deg_to_rad(-spread / 2.0 + spread * k / (count - 1))
+		var shot := RunState.spawn(Shooter.PROJECTILE, muzzle, {&"kind": &"player_projectile", &"faction": &"player",
+			&"velocity": dir.rotated(a) * float(w.value(&"speed")), &"damage": float(w.value(&"damage")) * Tuning.card_gundog_damage,
+			&"pierce_left": int(w.value(&"pierce")), &"bounces_left": int(w.value(&"bounces")), &"size": float(w.value(&"size")),
+			&"lifetime": float(w.value(&"lifetime")), &"blast_radius": float(w.value(&"blast_radius")) * Tuning.TILE,
+			&"knockback": -1.0, &"weapon_id": w.id(), &"source_patch": StringName("%s%d" % [SOURCE, i]), &"origin": muzzle})
+		if shot == null:
+			continue
+		CardBullets.apply(w, shot as Node2D)
+		fired += 1
+	dog_shots += fired
+	if fired > 0:
+		var own := CardGuns.sound_of(String(w.src_id()))   # the gun's own sound (CardSound's way), a little lower
+		var key := StringName("gun_" + String(w.src_id()))
+		if not own.is_empty():
+			game.sound.play(own[0], 0.0, float(own[1]) * 0.9)
+		else:
+			game.sound.play(key if SoundKit.CARD.has(key) else &"gun_pistol", 0.0, 0.9)
+	return fired
+
+
 ## What reaches monster `i` hurts it: an enemy's shot, an enemy's touch (one hit at most every
 ## Tuning.card_trainer_hurt_s). At 0 HP it falls asleep where it stands.
 func _take_hits(i: int, n: TeamMonster) -> void:
@@ -835,5 +972,6 @@ func hurt(i: int, dmg: float) -> void:
 func widget_state() -> Dictionary:
 	var rows: Array = []
 	for m in team:
-		rows.append({"look": m["look"], "hp": m["hp"], "max": max_hp_at(int(m["lv"])), "lv": m["lv"], "asleep": m["asleep"], "big": _big(m)})
+		rows.append({"look": m["look"], "hp": m["hp"], "max": max_hp_at(int(m["lv"])), "lv": m["lv"], "asleep": m["asleep"], "big": _big(m),
+			"gun": CardGuns.look_of(m["gun"] as Weapon) if m.get("gun") is Weapon else ""})
 	return {"team": rows, "cap": cap(), "near": _near, "full": team.size() >= cap()}

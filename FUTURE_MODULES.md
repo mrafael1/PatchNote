@@ -268,3 +268,9 @@ shoots (BUILT M133 as UNDO's evolution), CURSOR's box-select (BUILT M134 as CURS
   picked.
 - Not picked: FORK() (UNDO + Trainer + Slow motion: each undo leaves a replaying past self). The
   four pairs GRIND, THROWAWAY, GRAZE, FRIENDLY FIRE were not commented on.
+- **Pairs, round 2 (owner picks 2026-12-15):** picked and BUILT M138.2 (PLAN 2.75): MUTAGEN (Evolve +
+  Mutation: the room's rule works for you too), GUN DOG (Fusion + Trainer: feed a spare gun to a
+  monster, it fires it), BLOWBACK (Undo + Overheat: a rewind vents the heat where you left), CTRL+Z
+  (Undo + Crates: a rewind rebuilds the crates you broke, empty); and CABLE MANAGEMENT as plain
+  behaviour, no pair (the hook goes through Port forwarding's ports). Rejected: ADAPTATION, SIDEARM,
+  PACKET SNIFFER, CROSS CUT, INDUCTION, SHORT FUSE, OSCILLATOR, TIME LOOP. Trace has no pair yet.

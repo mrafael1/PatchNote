@@ -82,9 +82,18 @@ static func layout(entries: Array) -> int:
 	var p := 0
 	var b := 0
 	var rows := {}
+	var top := 0
+	for v: Variant in CardCombos.REFS.values():
+		top = maxi(top, int(v))
+	var extra := 0
 	for i in entries.size():
 		var e: Dictionary = entries[i]
-		e["ref"] = "U%02d" % (i + 1)
+		# M138.2: the frozen number (CardCombos.REFS); a row without one (a test's made-up row) after them all.
+		var n := CardCombos.ref_of(String(e.get("name", "")))
+		if n <= 0:
+			extra += 1
+			n = top + extra
+		e["ref"] = "U%02d" % n
 		if (e["mem"] as Array).size() == 2:
 			var k := p % PER
 			e["page"] = p / PER

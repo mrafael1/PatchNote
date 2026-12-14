@@ -19,6 +19,9 @@ extends CardModule
 ## Ejected: nothing more fuses; a fused gun stays (what a module gave stays).
 ## EVOLVED (Evolve overclocked right above it; M99, replacing M77d's evolved-only third-gun
 ## infusion, which every state now has): one more merge charge.
+## M138.2 GUN DOG (with Trainer, card-wide): the key with an awake monster within
+## Tuning.card_gundog_reach and a spare gun held feeds that gun to the monster instead (mod_trainer.gd
+## feed); away from the team it fuses as ever.
 
 var fused := 0               ## fusions made (tests)
 var last := ""               ## the last fused gun's id
@@ -29,6 +32,9 @@ var _say_at := -100000
 
 func on_action(action: StringName) -> void:
 	if action == CardGame.FUSE:
+		var team := game.card.module("trainer")
+		if team != null and bool(team.call(&"feed")):
+			return   # M138.2 GUN DOG: a monster beside you takes the spare gun instead of a fusion
 		try_fuse()
 
 

@@ -32,6 +32,10 @@ extends CardModule
 ##   RED HOT (Parry)  each parry vents Tuning.card_redhot_vent of heat; a shot parried while the heat
 ##                    is over card_redhot_at goes back BURNING: x card_redhot_mult damage and a flame
 ##                    trail (OverheatFx).
+##   BLOWBACK (Undo)  M138.2: a rewind vents the bar as a blast at the spot the player LEFT (blowback):
+##                    its radius and damage grow with the heat vented (Tuning.card_blowback_*), the bar
+##                    empties, the rewind itself heats nothing. Under card_blowback_min nothing blows
+##                    (the bar still empties). A cooling delay cannot meet it: the delay holds Undo's key.
 ## Ejected: the heat is gone; the cooldowns run again as usual. Draws no RNG.
 
 const SOURCE := &"card:overheat"
@@ -48,6 +52,8 @@ var cools := 0               ## COOLANT: drinks that emptied the bar
 var red_vents := 0           ## RED HOT: parries that vented heat
 var burning := 0             ## RED HOT: shots sent back burning
 var waits := 0               ## full bars that waited out i-frames
+var blowbacks := 0           ## M138.2 BLOWBACK: rewinds that blew
+var last_blowback := []      ## ...[where, radius, heat vented] of the last one
 var shots: Array = []        ## burning shots in flight (OverheatFx draws their flames)
 var fx: Node2D
 var _seen := {}              ## a counter's name -> its last value
@@ -95,6 +101,29 @@ func _show_fx() -> void:
 
 func _on_dashed() -> void:
 	_dashes += 1
+
+
+## M138.2 BLOWBACK (Undo + Overheat, card-wide): Undo's rewind just left `at`: the heat vents there as
+## a blast (radius and damage by the heat), the bar empties, and the rewind's own use heats nothing.
+## False without the pair, or under Tuning.card_blowback_min of heat (the bar empties all the same).
+func blowback(at: Vector2) -> bool:
+	if game == null or not game.card.has_combo(CardCombos.BLOWBACK):
+		return false
+	var h := heat
+	_count_uses(false)   # the rewind's use is seen now: it heats nothing
+	heat = 0.0
+	_waiting = false
+	if h < Tuning.card_blowback_min:
+		return false
+	var r := lerpf(Tuning.card_blowback_radius[0], Tuning.card_blowback_radius[1], h)
+	Explosion.blast(at, r, Tuning.card_blowback_damage * h, Tuning.card_blowback_knockback, &"blast", SOURCE, false)
+	blowbacks += 1
+	last_blowback = [at, r, h]
+	_vent_until = RunState.real_time() + 0.8
+	game.combo_fired(CardCombos.BLOWBACK, id)
+	if is_instance_valid(fx):
+		fx.call(&"blowback", at, r)
+	return true
 
 
 ## The COOLING delay runs: no dash, no module key (CardGame.heat_locked; OverheatFx's red and smoke).

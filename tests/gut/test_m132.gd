@@ -147,7 +147,7 @@ func test_coolant_and_red_hot_are_card_wide_pairs_in_the_table() -> void:
 	assert_true(CardCombos.COOLANT in CardCombos.formed(["overheat", "gold", "", "flask"]), "COOLANT works card-wide")
 	assert_true(CardCombos.RED_HOT in CardCombos.formed(["parry", "", "gold", "overheat"]), "RED HOT works card-wide")
 	assert_false(CardCombos.RED_HOT in CardCombos.formed(["overheat", "", "", ""]))
-	assert_eq(CardCombos.TABLE.size(), 42)   # M138: QUANTIZE; M137.2: CLICK TO HOOK, COPY PASTE, IN TIME; M137.1: STRATEGY SQUAD folded into STRATEGY MODE; M137: HOTFIX; M134.1: PIGGYBACK's second row (Bank + Level-up)   # M132.5: SHORT CIRCUIT parked; M132.2: JUMPER is gone
+	assert_eq(CardCombos.TABLE.size(), 46)   # M138.2: MUTAGEN, GUN DOG, BLOWBACK, CTRL+Z; M138: QUANTIZE; M137.2: CLICK TO HOOK, COPY PASTE, IN TIME; M137.1: STRATEGY SQUAD folded into STRATEGY MODE; M137: HOTFIX; M134.1: PIGGYBACK's second row (Bank + Level-up)   # M132.5: SHORT CIRCUIT parked; M132.2: JUMPER is gone
 
 
 # --- 2. no cooldown, heat --------------------------------------------------------------------------

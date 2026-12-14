@@ -17,6 +17,7 @@ M136 added Clock (Time, no key): teeth orange / orange. 35 modules.
 M137.1: Undo shows a ghost where its key would take you; Port forwarding re-split (1.0 the ports last for ever, OC enemy shots and the walk-through, Evolved overcharged shots); STRATEGY SQUAD is no legendary (STRATEGY MODE with the Trainer is the squad).
 M137.2: three pairs (CLICK TO HOOK, COPY PASTE, IN TIME); the Trainer's E reaches 2.1 tiles (was 1.6).
 M138.1: Cursor 1.0 moves the tower's chips in a fight; Undo's icons; CLICK TO HOOK flies all the way to the pointer; COPY PASTE drags crates from Proto; IN TIME marks the beat on the reload bar; QUANTIZE's track.
+M138.2: four pairs (MUTAGEN, GUN DOG, BLOWBACK, CTRL+Z); the Grapple's hook goes through Port forwarding's ports (no pair).
 A module works on the whole card. **Proto** = PROTOTYPE (as found), **1.0** = one upgrade,
 **OC** = OVERCLOCKED (two upgrades). **Evolved** = the module sits right below an overclocked
 Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the end.
@@ -196,7 +197,22 @@ tile it was picked up from, once a room; the copy is a normal crate, its loot dr
 with the pair the Cursor drags crates from Proto, pickups still from 1.0);
 **IN TIME** (Clock + Time-reload: an R press while reloading that lands on the beat, +-0.1 s of a
 tick, is a perfect reload wherever the sweep is; M138.1: the reload bar marks the beat's windows in
-violet). Touching pairs also **snap** for a small boost:
+violet).
+**M138.2 pairs** (anywhere): **MUTAGEN** (Evolve + Mutation: the room's rule also works for you while
+it is on, a small plate under your feet says how: RUSH HOUR you move x1.25 faster; GIANTS the room's
+first hit on you is a heart smaller; ICE FLOOR your hits chill the enemy, x0.6 speed for 1.5 s;
+MITOSIS a kill by your gun splits its shot in two half shots; BIG SHOTS the enemies' shots fly x0.7
+slower; RUBBER WALLS a shot of yours that bounced hits x1.5; BIT BURST each kill bursts, 1 damage
+round it); **GUN DOG** (Fusion + Trainer: the Fusion key with an awake monster beside you (2.1 tiles,
+its key cap shows over it) and a second gun held feeds the gun not in hand to it instead of fusing; the
+monster holds it and fires its shots, half their damage, half as often, for the rest of the stage;
+one gun a monster, a new one replaces it; away from the team the key fuses as ever); **BLOWBACK** (Undo
++ Overheat: a rewind vents the heat bar as a blast at the spot you left, 1.5 to 3.5 tiles wide and up
+to 6 damage by the heat; the bar empties and the rewind heats nothing); **CTRL+Z** (Undo + Crates: the
+crates you broke inside the rewind's window stand again on their tiles, see-through and empty: cover,
+no second loot). **The hook through the ports** (M138.2, no pair: Grapple and Port forwarding on the
+card, any state): the hook flies into one port and out of the other, then bites, reels or zips from
+there; what it pulls comes back through the same two ports. Touching pairs also **snap** for a small boost:
 
 | Snap | Pair | Boost |
 |---|---|---|

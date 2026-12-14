@@ -3,6 +3,17 @@
 Raw notes from playtests, newest first. Not decisions: each item becomes work only once the owner
 picks it (then PLAN.md gets the milestone). Logs named here stay outside the repo.
 
+## 2026-12-15: owner picks on the second round of pairs
+
+Source: owner picks, 2026-12-15. All built as M138.2 (PLAN 2.75).
+
+1. **MUTAGEN** (Evolve + Mutation): the room's Mutation rule also works FOR YOU, in your own way.
+2. **GUN DOG** (Fusion + Trainer): instead of fusing a spare gun, feed it to a monster; it fires that gun's shots for the rest of the stage, drawn holding it. One gun a monster; a new feed replaces it.
+3. **BLOWBACK** (Undo + Overheat): a rewind vents your heat as a blast at the spot you left.
+4. **CTRL+Z** (Undo + Crates): crates broken during the rewind window are rebuilt on rewind, without their loot.
+5. **CABLE MANAGEMENT, as plain behaviour (not a pair):** the Grapple's hook passes through Port forwarding's ports like a shot, whenever both are on the card.
+6. **Rejected:** ADAPTATION, SIDEARM, PACKET SNIFFER, CROSS CUT, INDUCTION, SHORT FUSE, OSCILLATOR, TIME LOOP. Trace stays without a pair.
+
 ## 2026-12-15: owner notes after M138 (Clock, Cursor, UNDO, QUANTIZE, the new pairs)
 
 Source: owner notes, 2026-12-15. All built as M138.1 (PLAN 2.74).

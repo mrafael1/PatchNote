@@ -159,7 +159,7 @@ func test_the_four_pairs_are_in_the_table_with_a_line_a_source_and_a_glyph() -> 
 		assert_true(KitRoute.GLYPHS.has(name), "%s has a glyph" % name)
 		assert_true(name in CardCombos.formed(["magnet", "", "", pairs[name]]), "%s works card-wide" % name)
 		assert_false(name in CardCombos.formed(["magnet", "", "", ""]), "%s needs both" % name)
-	assert_eq(CardCombos.TABLE.size(), 42)   # M138: QUANTIZE; M137.2: CLICK TO HOOK, COPY PASTE, IN TIME; M137.1: STRATEGY SQUAD folded into STRATEGY MODE; M137: HOTFIX; M134.1: PIGGYBACK's second row (Bank + Level-up)   # M132.5: SHORT CIRCUIT parked; M132.2: JUMPER gone; M132: COOLANT, RED HOT; M131: SHORT CIRCUIT
+	assert_eq(CardCombos.TABLE.size(), 46)   # M138.2: MUTAGEN, GUN DOG, BLOWBACK, CTRL+Z; M138: QUANTIZE; M137.2: CLICK TO HOOK, COPY PASTE, IN TIME; M137.1: STRATEGY SQUAD folded into STRATEGY MODE; M137: HOTFIX; M134.1: PIGGYBACK's second row (Bank + Level-up)   # M132.5: SHORT CIRCUIT parked; M132.2: JUMPER gone; M132: COOLANT, RED HOT; M131: SHORT CIRCUIT
 
 
 # --- 2. the pull ------------------------------------------------------------------------------------

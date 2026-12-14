@@ -5,6 +5,9 @@ extends Node2D
 ## lying still, a "z" over it. Not an entity: it is in no group, so it never counts as an enemy
 ## (a room clears without it), no gun aims at it and no enemy hunts it. mod_trainer.gd moves it
 ## and makes it fight; this node only draws what the module wrote. Presentation only.
+## M138.2 GUN DOG: a monster fed a gun holds it (`gun`, the look id) along `aim`, the player's way
+## (KitGuns' held drawing, behind the body when it points up, a kick on each shot); `feed_key` (the
+## Fusion key's cap) shows over the monster the key would feed now.
 
 const PX := 3.0
 const BIG := 1.5            ## a level-5 monster of an overclocked Trainer is drawn this much bigger
@@ -22,7 +25,13 @@ var frenzy := false         ## ALPHA: two orange chevrons over it
 var flip := false
 var strike := 0.0           ## seconds left of its attack frame (the kit's tell frame)
 var charge_dir := Vector2.ZERO   ## M132.1 STAMPEDE: the way it charges now (ZERO: not charging): speed lines behind it
+var gun := ""               ## M138.2 GUN DOG: the fed gun's look ("" none)
+var aim := Vector2.RIGHT    ## ...where it points
+var feed_key := ""          ## ...the Fusion key's cap over it ("" none)
 var _flash := 0.0
+var _mid := Vector2(0, -4)  ## the body's middle (world px from the node), as last drawn
+var _kick_at := -100000
+const KICK_MS := 90
 
 
 func _ready() -> void:
@@ -34,6 +43,29 @@ func _ready() -> void:
 func hurt() -> void:
 	if not SaveGame.reduce_flashing():
 		_flash = FLASH
+
+
+## M138.2 GUN DOG: a shot left: the gun kicks back a moment (not under reduce_flashing).
+func kick() -> void:
+	_kick_at = Time.get_ticks_msec()
+
+
+## M138.2 GUN DOG: where its shots leave, from the node (world px): the held gun's barrel tip.
+func muzzle() -> Vector2:
+	if gun == "":
+		return _mid
+	return _mid + (aim.normalized() * KitGuns.reach(gun)).round() * PX
+
+
+func _draw_gun() -> void:
+	var idx := KitGuns.dir_index(aim)
+	var h := KitGuns.held(gun, idx)
+	var tex := KitGuns.held_tex(gun, idx)
+	var back := Vector2.ZERO
+	if Time.get_ticks_msec() - _kick_at < KICK_MS and not SaveGame.reduce_flashing():
+		back = KitGuns.dir_of(idx).round()
+	var at := muzzle() - (Vector2(h["tip"] as Vector2i) + back) * PX
+	draw_texture_rect(tex, Rect2(at.round(), tex.get_size() * PX), false)
 
 
 func _process(delta: float) -> void:
@@ -89,7 +121,13 @@ func _draw() -> void:
 		draw_texture_rect(rt, Rect2(Vector2(-roundf(rs.x / 2.0), GROUND - roundf(rs.y / 2.0)), rs), false)
 	if charge_dir != Vector2.ZERO and not asleep:
 		_speed_lines(s, size)
+	_mid = Vector2(0, roundf(at.y + size.y / 2.0))
+	var armed := gun != "" and not asleep
+	if armed and KitGuns.behind(KitGuns.dir_index(aim)):
+		_draw_gun()
 	draw_texture_rect(tex, Rect2(at, size), false, Color(1, 1, 1, 0.8) if asleep else Color.WHITE)
+	if armed and not KitGuns.behind(KitGuns.dir_index(aim)):
+		_draw_gun()
 	var top := at.y
 	if asleep:
 		var zf := (KitActor.tick() >> 2) % 2
@@ -103,6 +141,11 @@ func _draw() -> void:
 	var bs := bt.get_size() * 2.0   # smaller than the body's pixels, as a carrier's chip is
 	top -= bs.y + PX
 	draw_texture_rect(bt, Rect2(Vector2(-roundf(bs.x / 2.0), top), bs), false)
+	if feed_key != "":
+		var fk := feed_key
+		var kt := KitArt.tex_of("feedkey|" + fk, func() -> KitBuf: return KitCard.key_buf(fk, true))
+		var ks := kt.get_size() * PX   # the body's own pixels: it reads as a prompt (2x was too small)
+		draw_texture_rect(kt, Rect2(Vector2(-roundf(ks.x / 2.0), top - ks.y - PX - (8.0 * PX if frenzy else 0.0)), ks), false)
 	if frenzy:
 		var ff := KitActor.tick() % 2
 		var ft := KitArt.tex_of("teamfrenzy|%d" % ff, func() -> KitBuf: return KitMods4.frenzy_mark(ff))

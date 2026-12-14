@@ -335,7 +335,8 @@ func test_overheat_clears_its_cooldown_and_heats_on_a_rewind() -> void:
 	assert_true(bool(o.call(&"rewind")))
 	await wait_physics_frames(2)
 	assert_eq(float(o.get(&"cooldown")), 0.0, "no cooldown with Overheat")
-	assert_almost_eq(float(heat.get(&"heat")), Tuning.card_heat_use, 0.02, "a rewind heats 25%")
+	# M138.2: Undo + Overheat form BLOWBACK: the rewind vents the bar and heats nothing (test_m138_2).
+	assert_lt(float(heat.get(&"heat")), 0.01, "with BLOWBACK a rewind empties the bar")
 	heat.set(&"heat", 1.0)
 	_health().set(&"_invuln_until", -1.0)
 	await wait_physics_frames(2)

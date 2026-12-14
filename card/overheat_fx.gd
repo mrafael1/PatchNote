@@ -121,6 +121,20 @@ func vent(_at: Vector2) -> void:
 	_sign("VENT", "orange")
 
 
+## M138.2 BLOWBACK: the bar vented at `at` (the spot a rewind left): the VENT sign rises there, with an
+## the bomb's blast frames the blast's size (none under reduce_flashing: the blast's own fading ring stays).
+func blowback(at: Vector2, radius: float) -> void:
+	var game := overheat.game if overheat != null else null
+	if game == null or not is_instance_valid(game.world):
+		return
+	if not SaveGame.reduce_flashing():
+		KitFx.blast(game.world, at, radius)
+	# The sign over the blast's top edge, added after it (the blast's frames never cover it).
+	var sign := KitFx.rise(game.world, KitArt.tex_of("m109sign|BLOWBACK|orange", func() -> KitBuf: return KitMods4.sign("BLOWBACK", "orange")),
+			at + Vector2(0, -minf(radius, 120.0) - 14.0), 0.8)
+	sign.z_index = 21
+
+
 ## A full bar cost a heart.
 func burnt(_at: Vector2) -> void:
 	_sign("OVERHEAT", "red")

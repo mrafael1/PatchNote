@@ -1472,3 +1472,23 @@ var card_quantize_charge := 3            # a charger's charge: tiles a beat
 var card_quantize_dizzy := 2             # ...then it stands dizzy this many beats
 var card_quantize_lane := 12             # a charger tells when you share its row or column within this many tiles
 var card_quantize_vacuum := 1.2          # real seconds the room's pickups fly to you after the clear
+# M138.2: four pairs (card-wide). MUTAGEN (Evolve + Mutation): the room's rule has a counterpart for you.
+var card_mutagen_rush := 1.25            # RUSH HOUR: you move this much faster too
+var card_mutagen_skin := 1.0             # GIANTS: the room's first hit on you is this much smaller (a 1-heart hit: none)
+var card_mutagen_chill := 0.6            # ICE FLOOR: an enemy your shot hits moves this much slower...
+var card_mutagen_chill_s := 1.5          # ...for this many game seconds
+var card_mutagen_split := 0.5            # MITOSIS: a kill by your gun splits its shot in two, each this share of the hit's damage...
+var card_mutagen_split_deg := 25.0       # ...this many degrees either side of the shot's way
+var card_mutagen_slow_shots := 0.7       # BIG SHOTS: the enemies' shots fly this much slower
+var card_mutagen_bank := 1.5             # RUBBER WALLS: a shot of yours that bounced off a wall hits this much harder (once)
+var card_mutagen_burst_radius := 1.5 * TILE   # BIT BURST: each kill bursts, a blast this wide...
+var card_mutagen_burst_damage := 1.0     # ...this hard (the enemies only)
+# GUN DOG (Fusion + Trainer): the Fusion key feeds the spare gun to an awake monster this near you.
+var card_gundog_reach := 2.1 * TILE      # (the Trainer's E reach)
+var card_gundog_damage := 0.5            # the monster's shots hit this share of the gun's own damage
+var card_gundog_rate := 2.0              # ...and fire this many times slower than the gun (at least card_trainer_shot_s / 2 apart)
+# BLOWBACK (Undo + Overheat): a rewind vents the heat bar as a blast at the spot you left.
+var card_blowback_min := 0.1             # under this much heat nothing blows (the bar still empties)
+var card_blowback_radius: Array[float] = [1.5 * TILE, 3.5 * TILE]   # the blast's radius at no heat .. a full bar
+var card_blowback_damage := 6.0          # its damage at a full bar (x the heat vented)
+var card_blowback_knockback := 300.0

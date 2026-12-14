@@ -146,7 +146,7 @@ func test_jumper_is_gone() -> void:
 	assert_false((CardCombos as Script).get_script_constant_map().has("JUMPER"))
 	assert_false(CardCombos.DESC.has("JUMPER") or CardCombos.SOURCE.has("JUMPER") or KitRoute.GLYPHS.has("JUMPER"))
 	assert_eq(CardCombos.formed(["trace", "teleport", "", ""]).size(), 0, "Trace + Teleport form nothing")
-	assert_eq(CardCombos.TABLE.size(), 42)   # M138: QUANTIZE; M137.2: CLICK TO HOOK, COPY PASTE, IN TIME; M137.1: STRATEGY SQUAD folded into STRATEGY MODE; M137: HOTFIX; M134.1: PIGGYBACK's second row (Bank + Level-up)   # M132.5: SHORT CIRCUIT parked
+	assert_eq(CardCombos.TABLE.size(), 46)   # M138.2: MUTAGEN, GUN DOG, BLOWBACK, CTRL+Z; M138: QUANTIZE; M137.2: CLICK TO HOOK, COPY PASTE, IN TIME; M137.1: STRATEGY SQUAD folded into STRATEGY MODE; M137: HOTFIX; M134.1: PIGGYBACK's second row (Bank + Level-up)   # M132.5: SHORT CIRCUIT parked
 
 
 func test_an_old_save_naming_jumper_still_loads() -> void:

@@ -74,6 +74,11 @@ const COPY_PASTE := "COPY PASTE"           ## Cursor + Crates: a dragged crate l
 const IN_TIME := "IN TIME"                 ## Clock + Time-reload: a reload pressed on the beat is always perfect
 ## M138 (owner approved mockup v46 2026-12-15): the QUANTIZE legendary (card-wide).
 const QUANTIZE := "QUANTIZE"               ## Timer + Clock + Infinite ammo (legendary): a fight snaps to its tiles, one step a beat, the gun keeps time (CardQuantize)
+## M138.2 (owner picks 2026-12-15): four pairs (card-wide).
+const MUTAGEN := "MUTAGEN"                 ## Evolve + Mutation: the room's rule also works for you, in your own way (mod_mutation.gd MINE)
+const GUN_DOG := "GUN DOG"                 ## Fusion + Trainer: the Fusion key feeds the spare gun to the monster beside you; it fires it
+const BLOWBACK := "BLOWBACK"               ## Undo + Overheat: a rewind vents the heat as a blast where you left
+const CTRL_Z := "CTRL+Z"                   ## Undo + Crates: crates broken in the rewind's window stand again, empty
 ## M117.6: rows of more than two members that work card-wide (anywhere on the card, as the pairs do),
 ## not as a run of touching bays. M128: STRATEGY MODE too (the newest legendary's way; PLAN Still open).
 const ANYWHERE: Array[String] = [CHEATER, STRATEGY_MODE, STAMPEDE, BLADE_DANCE, HOTFIX, QUANTIZE]   # M129: both new legendaries too (M131's SHORT CIRCUIT parked in M132.5); M137: HOTFIX; M137.1: STRATEGY SQUAD folded into STRATEGY MODE; M138: QUANTIZE
@@ -116,6 +121,10 @@ const TABLE: Array = [
 	[CLICK_TO_HOOK, ["cursor", "grapple"]],   # M137.2
 	[COPY_PASTE, ["cursor", "crates"]],
 	[IN_TIME, ["clock", "time_reload"]],
+	[MUTAGEN, ["evolve", "mutation"]],   # M138.2
+	[GUN_DOG, ["fusion", "trainer"]],
+	[BLOWBACK, ["undo", "overheat"]],
+	[CTRL_Z, ["undo", "crates"]],
 	[CHEATER, ["shop", "gold", "lucky_7"]],
 	[STRATEGY_MODE, ["slow_motion", "anticipation", "path"]],
 	[STAMPEDE, ["trainer", "swarm", "grapple"]],   # M129: HIVE MIND forms with it
@@ -123,6 +132,27 @@ const TABLE: Array = [
 	[HOTFIX, ["mutation", "path", "lucky_7"]],   # M137: CardHotfix (card/card_hotfix.gd)
 	[QUANTIZE, ["timer", "clock", "infinite_ammo"]],   # M138: CardQuantize (card/card_quantize.gd)
 ]
+
+## M138.2 (owner 2026-12-15): each combo's CODEX number (U01...), frozen: the numbers are M138.1's table
+## order (distinct names), new combos take the next free numbers in the order they were added, and a
+## removed combo's number is never given again (STEP MODE, HOUSE EDGE, STRATEGY DECK, JUMPER, SHORT
+## CIRCUIT and STRATEGY SQUAD left before M138.1 and never had one here). The board's places stay in
+## table order; only the label reads this.
+const REFS := {
+	BULLET_TIME: 1, HOT_LOOP: 2, FISHING_BOT: 3, CARD_COUNTING: 4, PARRY_BLINK: 5, DEAD_EYE: 6, ROULETTE_ROUTE: 7,
+	IDENTITY_THEFT: 8, YEET: 9, PAY_TO_WIN: 10, HIGH_NOON: 11, PANIC_ROOM: 12, ONE_CUT: 13, FOCUS: 14, ALPHA: 15,
+	HIGH_ROLLER: 16, SPIN_CYCLE: 17, LAST_CALL: 18, HIVE_MIND: 19, PATIENT_ZERO: 20, RICOCHET: 21, PIGGYBACK: 22,
+	TIME_BOMB: 23, DOUBLE_OR_NOTHING: 24, SPEED_LOADER: 25, POLARITY: 26, COLD_STORAGE: 27, LIGHTNING_ROD: 28,
+	SCRAPYARD: 29, COOLANT: 30, RED_HOT: 31, CLICK_TO_HOOK: 32, COPY_PASTE: 33, IN_TIME: 34, CHEATER: 35,
+	STRATEGY_MODE: 36, STAMPEDE: 37, BLADE_DANCE: 38, HOTFIX: 39, QUANTIZE: 40,
+	MUTAGEN: 41, GUN_DOG: 42, BLOWBACK: 43, CTRL_Z: 44,   # M138.2
+}
+
+
+## M138.2: combo `name`'s CODEX number (0: none in REFS: a made-up row of a test).
+static func ref_of(name: String) -> int:
+	return int(REFS.get(name, 0))
+
 
 ## M98 (owner 2026-12-09): what each secret combo does, one tag line (22 characters at most): the
 ## second line under its passive chip.
@@ -146,6 +176,8 @@ const DESC := {
 	HOTFIX: "PATCH EACH FIGHT ROOM",   # M137
 	CLICK_TO_HOOK: "HOOK GOES TO POINTER", COPY_PASTE: "DRAGGED CRATES COPY", IN_TIME: "ON-BEAT RELOAD PERFECT",   # M137.2
 	QUANTIZE: "FIGHTS SNAP TO A GRID",   # M138
+	MUTAGEN: "RULES WORK FOR YOU TOO", GUN_DOG: "FEED A GUN TO A PET",   # M138.2
+	BLOWBACK: "REWIND VENTS THE HEAT", CTRL_Z: "REWIND REBUILDS CRATES",
 }
 
 ## M127 (owner 2026-12-14, mockup v44): a combo of three chips or more is a LEGENDARY: it gets its own
@@ -403,6 +435,7 @@ const SOURCE := {
 	HOTFIX: "mutation",   # M137: the room's rules are Mutation's
 	CLICK_TO_HOOK: "cursor", COPY_PASTE: "cursor", IN_TIME: "clock",   # M137.2
 	QUANTIZE: "clock",   # M138: the beat is the Clock's
+	MUTAGEN: "mutation", GUN_DOG: "trainer", BLOWBACK: "overheat", CTRL_Z: "undo",   # M138.2
 }
 
 

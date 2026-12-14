@@ -21,6 +21,10 @@ extends CardModule
 ## STRATEGY MODE: the key does nothing in a turn fight (as the hook's and the blink's). Overheat
 ## clears its cooldown and heats on each rewind (mod_overheat.gd). Ejected: the log and the echo
 ## go. Draws no RNG.
+## M138.2 pairs (card-wide): BLOWBACK (Overheat): a rewind vents the heat bar as a blast at the spot it
+## left (mod_overheat.gd blowback); CTRL+Z (Crates): the crates broken inside the window stand again on
+## their tiles, empty (mod_crates.gd unbreak). Both after the move, on the key's rewind and on STRATEGY
+## MODE's REWIND (which reaches the window back).
 
 const SOURCE := &"card:undo"
 
@@ -214,6 +218,7 @@ func rewind() -> bool:
 	_rewound_at = Time.get_ticks_msec()
 	_log = []
 	_shots = []
+	_pairs(from, last_back)
 	if is_instance_valid(fx):
 		fx.call(&"rewind", path, body.get_node_or_null(^"Kit"), healed, mag)
 	return true
@@ -263,10 +268,22 @@ func turn_rewind(marks: Array) -> bool:
 	_rewound_at = Time.get_ticks_msec()
 	_log = []
 	_shots = []
+	_pairs(from, window())
 	if is_instance_valid(fx):
 		var path: Array[Vector2] = [from, to]
 		fx.call(&"rewind", path, body.get_node_or_null(^"Kit"), healed, mag)
 	return true
+
+
+## M138.2: a rewind from `from`, `back` game seconds back: BLOWBACK vents there, CTRL+Z rebuilds the
+## crates broken since (each module asks its own pair).
+func _pairs(from: Vector2, back: float) -> void:
+	var hot := game.card.module("overheat")
+	if hot != null:
+		hot.call(&"blowback", from)
+	var crates := game.card.module("crates")
+	if crates != null:
+		crates.call(&"unbreak", back)
 
 
 ## M134.1: the player's body fits on `at` now (no wall, no enemy body).

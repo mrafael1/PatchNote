@@ -8,6 +8,7 @@ const SIZE := Vector2(42, 33)     ## its body, world px
 const PX := 3.0
 
 var index := -1                   ## its place in the room's list (the module's)
+var hollow := false               ## M138.2 CTRL+Z: rebuilt by a rewind, empty: drawn see-through
 
 
 func _ready() -> void:
@@ -32,4 +33,5 @@ func _draw() -> void:
 	var shadow := KitArt.shadow_tex(16, 4)
 	var ss := shadow.get_size() * PX
 	draw_texture_rect(shadow, Rect2(Vector2(-roundf(ss.x / 2.0), SIZE.y / 2.0 - roundf(ss.y / 2.0)), ss), false)
-	draw_texture_rect(tex, Rect2(Vector2(-roundf(size.x / 2.0), SIZE.y / 2.0 - size.y + PX), size), false)
+	draw_texture_rect(tex, Rect2(Vector2(-roundf(size.x / 2.0), SIZE.y / 2.0 - size.y + PX), size), false,
+			Color(1, 1, 1, 0.6) if hollow else Color.WHITE)
