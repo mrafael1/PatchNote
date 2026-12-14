@@ -9,7 +9,7 @@ extends SceneTree
 ## the STRATEGY DECK showcase and the hand (both gone in M132.3).
 ## M128.2: the turn panel (key caps), an empty magazine with RELOAD lit, T's OFF state (the plate, the
 ## greyed chip and its tip), the panel on top when the player stands low.
-## M132.3: with Trainer too, the STRATEGY SQUAD showcase; a squad turn (two monsters: your panel with
+## M132.3: with Trainer too, the STRATEGY SQUAD showcase (M137.1: gone, the squad is STRATEGY MODE with the Trainer); a squad turn (two monsters: your panel with
 ## TAB TEAM, a monster selected with its MOVE ring, its ATTACK reach and targets, its bite landed,
 ## the second monster selected); the CODEX board with SQUAD (no DECK) and its read.
 ## M132.4: the ACTIONS pips after 1 and 3 actions (04b, 05b); the squad plays in its SQUAD phase
@@ -222,9 +222,9 @@ func _run() -> void:
 	s.set(&"pointer", _game.player.global_position + Vector2(160, -60))
 	await _wait(3)
 	await _shot("09_boss_turn")
-	# M132.3: STRATEGY SQUAD (Trainer as the 4th chip): two monsters, a squad turn.
+	# M132.3: the squad (Trainer as the 4th chip; M137.1: no showcase of its own, STRATEGY MODE's plays): two monsters, a squad turn.
 	await _fresh()
-	await _form("STRATEGY SQUAD", ["slow_motion", "trainer", "anticipation", "path"], [0, 1, 2, 3], "13_squad_showcase_240")
+	await _form("STRATEGY MODE", ["slow_motion", "trainer", "anticipation", "path"], [0, 1, 2, 3], "")
 	var tr: Object = _game.card.call(&"module", "trainer")
 	tr.set(&"state", 1)   # a second cage
 	await _kill_all()
@@ -269,7 +269,7 @@ func _run() -> void:
 	quit(0)
 
 
-## M132.3: the CODEX (hub, PATCH NOTES) with every combo found, STRATEGY SQUAD new; its read.
+## M132.3: the CODEX (hub, PATCH NOTES) with every combo found, STRATEGY SQUAD new; its read (M137.1: STRATEGY MODE new, the squad has no cell).
 func _board() -> void:
 	var prof: GDScript = load("res://core/card_profile.gd")
 	prof.call(&"clear_discovered")
@@ -281,7 +281,7 @@ func _board() -> void:
 		prof.call(&"discover", "combos", n)
 	var seen: Array[String] = []
 	for n: String in all:
-		if n != "STRATEGY SQUAD":
+		if n != "STRATEGY MODE":   # M137.1: STRATEGY SQUAD is no combo now
 			seen.append(n)
 	seen.sort()
 	prof.set(&"combos_seen", seen)
@@ -307,7 +307,7 @@ func _board() -> void:
 	var board: Node = _game.patch_board
 	board.set(&"calm", true)
 	for i in (board.get(&"entries") as Array).size():
-		if String(board.get(&"entries")[i]["name"]) == "STRATEGY SQUAD":
+		if String(board.get(&"entries")[i]["name"]) == "STRATEGY MODE":
 			board.set(&"sel", i)
 	await _wait(2)
 	await _shot("21_codex_squad_read")

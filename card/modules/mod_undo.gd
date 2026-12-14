@@ -8,7 +8,8 @@ extends CardModule
 ## never goes through a wall; a spot a door or an enemy now fills is skipped for the next one (the
 ## same shape test as Teleport's landing). A room change (and the armory's door) clears the log.
 ## Then Tuning.card_undo_cooldown seconds (game time) before the key works again, at every state.
-## UndoFx shows it: a ghost running back along the path, a "REWIND" sign.
+## UndoFx shows it: a ghost running back along the path, a "REWIND" sign. M137.1: while the key is
+## ready a translucent ghost stands where it would take you (ghost_at), hidden while it cools.
 ## States: PROTOTYPE Tuning.card_undo_back seconds back, the position only (the magazine stays as
 ## it is). 1.0: Tuning.card_undo_back_one seconds, and the gun in hand gets its magazine (and its
 ## reload) back as it was. OVERCLOCKED: the hearts lost inside the window come back too, once a
@@ -42,6 +43,27 @@ var _shots: Array = []       ## evolved: the player's shots in the window: {t, o
 var _armory := false
 var _rewound_at := -100000   ## msec (the widget's flash)
 var _refused_at := -100000   ## msec (the widget's shake)
+
+
+## M137.1 (owner 2026-12-15: "show where you will go"): where the key would put the player now
+## (world px), UndoFx's standing GHOST; INF while it cools (the ghost hides), with nothing logged, or
+## off the player's turn. In real time the logged point a rewind takes (the window back, past spots
+## the body no longer fits on), so it walks the player's own path a window behind. In a STRATEGY MODE
+## turn fight, on your turn while REWIND can be taken, the first turn-start mark the body fits on.
+func ghost_at() -> Vector2:
+	if cooldown > 0.0 or game == null or not is_instance_valid(game.player):
+		return Vector2.INF
+	if game.turn_fight():
+		var s: CardStrategy = game.strategy
+		if not s.your_turn() or s.mod_why(id) != "":
+			return Vector2.INF
+		for m: Dictionary in s.rewind_marks():
+			if _fits(m["at"] as Vector2):
+				return m["at"] as Vector2
+		return Vector2.INF
+	if _log.size() < 2:
+		return Vector2.INF
+	return _log[_clear_from(0)]["at"] as Vector2
 
 
 ## Seconds a rewind goes back at this state.

@@ -3,6 +3,17 @@
 Raw notes from playtests, newest first. Not decisions: each item becomes work only once the owner
 picks it (then PLAN.md gets the milestone). Logs named here stay outside the repo.
 
+## 2026-12-15: owner notes on Undo, Port forwarding, Clock and STRATEGY SQUAD after M137
+
+Source: owner notes, 2026-12-15. Items 1, 2 and 5 built as M137.1 (PLAN 2.71); 3 nothing to do; 4 and 6 open.
+
+1. **UNDO: a ghost should show where you will go**, so you can read where the key takes you.
+2. **PORT FORWARDING re-split:** 1.0 = the ports are infinite (they last until replaced); OVERCLOCKED = enemy shots go through too AND you can walk into a port to come out of the other. The evolution needs a new rule.
+3. **CLOCK is perfect.**
+4. **A rhythm legendary:** Slow motion + Clock + Infinite ammo, with tile-by-tile movement on the beat. Mockup first.
+5. **STRATEGY SQUAD isn't a legendary:** it is just how the squad works in strategy (STRATEGY MODE with the Trainer).
+6. **Why do the new modules have no pairs?** (Undo, Cursor, Port forwarding, Clock.)
+
 ## 2026-12-15: owner notes on the mouse pointer and Trace after M135
 
 Source: owner notes, 2026-12-15. Built as M135.1 (PLAN 2.68).

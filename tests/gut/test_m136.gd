@@ -283,7 +283,6 @@ func test_evolved_the_burst_is_a_ring_round_the_player() -> void:
 func test_strategy_mode_each_turns_first_shot_is_on_the_beat() -> void:
 	await _boot()
 	game.legends_shown[CardCombos.STRATEGY_MODE] = true
-	game.legends_shown[CardCombos.STRATEGY_SQUAD] = true
 	for i in 3:
 		assert_true(game.card.slot_in(["slow_motion", "anticipation", "path"][i], [0, 2, 3][i]))
 	var c := _slot(ID, 1, CardModule.OVERCLOCKED)

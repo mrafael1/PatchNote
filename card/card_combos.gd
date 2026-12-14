@@ -16,6 +16,10 @@ extends RefCounted
 ## M132.3 (owner 2026-12-14): STRATEGY DECK (STRATEGY MODE + Booster, the hand of cards) is gone the
 ## same way; STRATEGY SQUAD (STRATEGY MODE + Trainer, card-wide) takes its place in the table: in a
 ## turn fight you move your monsters too. An old save that found STRATEGY DECK keeps the name.
+## M137.1 (owner 2026-12-15: "STRATEGY SQUAD isn't a legendary, just how the squad works in
+## strategy"): STRATEGY SQUAD is gone from the table the same way (no row, no showcase, no CODEX cell,
+## no buff-bar chip); CardStrategy.squad_on() is STRATEGY MODE + the Trainer on the card. An old save
+## that found it keeps the name.
 
 const BULLET_TIME := "BULLET TIME"
 const HOT_LOOP := "HOT LOOP"
@@ -35,7 +39,6 @@ const ALPHA := "ALPHA"       ## M109 (owner 2026-12-09): Trainer + Transform
 const HIGH_ROLLER := "HIGH ROLLER"   ## M117.6 (mockup v36h): Shop + Gold, the shop room's slot machine
 const CHEATER := "CHEATER"           ## M117.6: the first legendary combo, Shop + Gold + Lucky 7 (PLAN 0.19.4 "CHEATING"): the rigged machine
 const STRATEGY_MODE := "STRATEGY MODE"   ## M128 (owner 2026-12-14): Slow motion + Anticipation + Path: fights are turns
-const STRATEGY_SQUAD := "STRATEGY SQUAD" ## M132.3: STRATEGY MODE + Trainer: your monsters take turns (1 move + 1 action each)
 ## M129 (owner picks 2026-12-14, FUTURE_MODULES "Ideas the owner liked, 2026-12-13"): nine pairs and
 ## two legendaries, all on modules that exist. Pairs work card-wide, as every pair does.
 const SPIN_CYCLE := "SPIN CYCLE"           ## Grapple + Katana: the hook swings you round its catch, a 360 slash
@@ -67,7 +70,7 @@ const RED_HOT := "RED HOT"                 ## Overheat + Parry: a parry vents he
 const HOTFIX := "HOTFIX"                   ## Mutation + Path + Lucky Charm (legendary): each new fight room, pick one line of its patch notes
 ## M117.6: rows of more than two members that work card-wide (anywhere on the card, as the pairs do),
 ## not as a run of touching bays. M128: STRATEGY MODE too (the newest legendary's way; PLAN Still open).
-const ANYWHERE: Array[String] = [CHEATER, STRATEGY_MODE, STRATEGY_SQUAD, STAMPEDE, BLADE_DANCE, HOTFIX]   # M129: both new legendaries too (M131's SHORT CIRCUIT parked in M132.5); M137: HOTFIX
+const ANYWHERE: Array[String] = [CHEATER, STRATEGY_MODE, STAMPEDE, BLADE_DANCE, HOTFIX]   # M129: both new legendaries too (M131's SHORT CIRCUIT parked in M132.5); M137: HOTFIX; M137.1: STRATEGY SQUAD folded into STRATEGY MODE
 
 ## [name, members], in table order (combos() lists what it finds in this order).
 const TABLE: Array = [
@@ -106,7 +109,6 @@ const TABLE: Array = [
 	[RED_HOT, ["overheat", "parry"]],
 	[CHEATER, ["shop", "gold", "lucky_7"]],
 	[STRATEGY_MODE, ["slow_motion", "anticipation", "path"]],
-	[STRATEGY_SQUAD, ["slow_motion", "anticipation", "path", "trainer"]],   # M132.3 (was STRATEGY DECK's row): both form (the squad needs the mode)
 	[STAMPEDE, ["trainer", "swarm", "grapple"]],   # M129: HIVE MIND forms with it
 	[BLADE_DANCE, ["katana", "parry", "slow_motion"]],   # M129: ONE CUT and FOCUS form with it (BLADE DANCE wins while slowed)
 	[HOTFIX, ["mutation", "path", "lucky_7"]],   # M137: CardHotfix (card/card_hotfix.gd)
@@ -124,7 +126,6 @@ const DESC := {
 	ALPHA: "BEAST LEADS THE TEAM",
 	HIGH_ROLLER: "SHOP RACKS PLAY SLOTS", CHEATER: "THE SLOTS ALWAYS WIN",
 	STRATEGY_MODE: "FIGHTS ARE TURNS NOW",
-	STRATEGY_SQUAD: "MONSTERS TAKE TURNS",
 	SPIN_CYCLE: "HOOK SPINS A 360 CUT", LAST_CALL: "CROWNS REFILL FLASKS", HIVE_MIND: "HORDE JOINS AS A PACK",
 	PATIENT_ZERO: "HORDE DEATHS STUN", RICOCHET: "PARRIES FIRE BURSTS", PIGGYBACK: "PIGGY LEVELS UP",
 	TIME_BOMB: "PAR TIME FEEDS BLINKS", DOUBLE_OR_NOTHING: "CACHES OPEN TWICE", SPEED_LOADER: "PERFECT RELOAD DRAWS",
@@ -141,7 +142,6 @@ const DESC := {
 const LEGEND := {
 	CHEATER: ["THE SLOTS ALWAYS WIN", "THE SHOP'S MACHINE IS RIGGED FOR YOU"],
 	STRATEGY_MODE: ["FIGHTS ARE TURNS NOW", "3 ACTIONS A TURN, THEN THE ENEMIES PLAY"],   # M132.4
-	STRATEGY_SQUAD: ["YOUR MONSTERS TAKE TURNS", "AFTER YOURS: 2 ACTIONS EACH, YOUR ORDERS"],   # M132.4
 	STAMPEDE: ["THE HOOK SENDS THE TEAM", "YOUR MONSTERS CHARGE DOWN ITS LINE"],
 	BLADE_DANCE: ["SLOWED PARRIES CHAIN", "YOU BLINK TO EACH PARRIED FOE AND CUT"],   # M132.5: the chain teleports
 	HOTFIX: ["PATCH EVERY FIGHT", "EACH NEW ROOM: PICK ONE LINE OF ITS NOTES"],   # M137
@@ -220,7 +220,7 @@ static func members_on(name: String, ids: Array) -> Array[String]:
 
 
 ## M89: true for a row that needs touching bays (a run of 3+ or a boost). M128: never a row that
-## works anywhere (ANYWHERE: CHEATER, STRATEGY MODE, STRATEGY SQUAD, ...).
+## works anywhere (ANYWHERE: CHEATER, STRATEGY MODE, STAMPEDE, ...).
 static func snaps(name: String) -> bool:
 	return boost_row(name).size() > 0 or (members(name).size() > 2 and not name in ANYWHERE)
 
@@ -381,7 +381,7 @@ const SOURCE := {
 	PARRY_BLINK: "teleport", DEAD_EYE: "quick_draw", ROULETTE_ROUTE: "gold",
 	IDENTITY_THEFT: "grapple", YEET: "grapple", PAY_TO_WIN: "bank", HIGH_NOON: "quick_draw",
 	PANIC_ROOM: "locked_room", ONE_CUT: "parry", FOCUS: "katana", ALPHA: "transform",
-	HIGH_ROLLER: "shop", CHEATER: "shop", STRATEGY_MODE: "slow_motion", STRATEGY_SQUAD: "trainer",
+	HIGH_ROLLER: "shop", CHEATER: "shop", STRATEGY_MODE: "slow_motion",
 	SPIN_CYCLE: "grapple", LAST_CALL: "champion", HIVE_MIND: "trainer", PATIENT_ZERO: "mutation",
 	RICOCHET: "parry", PIGGYBACK: "bank", TIME_BOMB: "timer", DOUBLE_OR_NOTHING: "locked_room",
 	SPEED_LOADER: "time_reload", STAMPEDE: "grapple", BLADE_DANCE: "parry",

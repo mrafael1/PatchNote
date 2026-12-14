@@ -222,15 +222,15 @@ second draft; tags and teeth colours are not chosen.
 | TRACE (BUILT M131, PLAN 2.57; MOVE) | Encircle: the dash lays a copper trace; a closed loop short-circuits what is inside | a 2 s trace from the dash only; a loop zaps 2 (M132.2: 4 s, a live wire, loops meet at 2 tiles and zap all) | the trace lasts 3 s and the zap stuns 0.5 s (M132.2: 5 s) | hold the key to lay the trace while walking |
 | UNDO (BUILT M133, PLAN 2.64; TIME) | Take it back: a key rewinds you (not the world) | 2 s back, position only, an 8 s cooldown | 3 s back, the magazine too | also the hearts lost in those 3 s, once a room |
 | CURSOR (BUILT M134, PLAN 2.65; CONTROL) | The mouse pointer is a body in the room | it pokes what it touches (1 damage, each enemy once a second) | a poke stuns 0.3 s; click-drag moves pickups and crates | click-drag a common enemy and drop it (never an elite or a boss) |
-| PORT FORWARDING (BUILT M135, PLAN 2.67; CONTROL) | Redirect: two linked ports, a shot that enters one leaves the other | your shots; the ports last 6 s | the ports stay until replaced; a forwarded shot hits x1.25 | enemy shots are forwarded too |
+| PORT FORWARDING (BUILT M135, PLAN 2.67; CONTROL) | Redirect: two linked ports, a shot that enters one leaves the other | your shots; the ports last 6 s | the ports stay until replaced; a forwarded shot hits x1.25 (M137.1: the ports last for ever, no boost) | enemy shots are forwarded too (M137.1: and walking into a port carries you) |
 | CLOCK (BUILT M136, PLAN 2.69; TIME) | Act on the beat: the CPU clock ticks, the room's light pulses with it | an on-beat shot hits x1.25 | x1.5, and an on-beat dash has no cooldown | three perfect beats in a row fire a burst |
 
 Kept out of the states on purpose (for an evolution or a combo): UNDO's echo that replays and
-shoots (BUILT M133 as UNDO's evolution), CURSOR's box-select (BUILT M134 as CURSOR's evolution), PORT FORWARDING carrying the player (BUILT M135 as PORT FORWARDING's evolution). CLOCK had no evolution drafted: BUILT M136 with the burst as a ring of 12 round the player.
+shoots (BUILT M133 as UNDO's evolution), CURSOR's box-select (BUILT M134 as CURSOR's evolution), PORT FORWARDING carrying the player (BUILT M135 as PORT FORWARDING's evolution; M137.1, owner 2026-12-15: moved to OVERCLOCKED, the evolution is now OVERCHARGE: a shot of yours out of a port hits x1.5 and pierces one more enemy). CLOCK had no evolution drafted: BUILT M136 with the burst as a ring of 12 round the player.
 
 ### Combos
 
-- **STRATEGY MODE** (BUILT M128, PLAN 2.51; the Booster hand BUILT M128.1 as STRATEGY DECK, 2.52, removed M132.3 for STRATEGY SQUAD, the Trainer's turn-by-turn team, 2.61; owner's design, 2026-12-13; replaces STEP MODE, where Level-up "felt weird"):
+- **STRATEGY MODE** (BUILT M128, PLAN 2.51; the Booster hand BUILT M128.1 as STRATEGY DECK, 2.52, removed M132.3 for STRATEGY SQUAD, the Trainer's turn-by-turn team, 2.61; M137.1, owner 2026-12-15: STRATEGY SQUAD is no legendary, the squad's turn simply happens with STRATEGY MODE and the Trainer on the card; owner's design, 2026-12-13; replaces STEP MODE, where Level-up "felt weird"):
   Slow motion + Anticipation + a third module (open; my proposal: Path). Fights become turns, as in
   a tactics game: you input one movement (a move or a dash) and 2 or 3 attacks, your turn ends, the
   enemies play theirs. With Booster as a fourth chip your actions are drawn from a booster each
@@ -258,5 +258,11 @@ shoots (BUILT M133 as UNDO's evolution), CURSOR's box-select (BUILT M134 as CURS
   M132.2: the blink line is Trace's default now, a live wire hurting crossers).
 - **HOTFIX** (Mutation + Path + Lucky Charm): at each room's door, pick one line of patch notes for
   that room (a nerf to them, a removal, a trade for you). BUILT M137, PLAN 2.70.
+- **RHYTHM legendary (owner idea 2026-12-15, mockup first, not a decision):** Slow motion + Clock +
+  Infinite ammo; with it the player moves tile by tile on the beat (a rhythm game's grid steps). Name,
+  exact rule and how the dash and Slow motion's key behave are open; a mockup comes before any build.
+- **Pairs for the new modules (owner question 2026-12-15: why do Undo, Cursor, Port forwarding and
+  Clock have no pairs?):** none were drafted with them (each milestone added the module only, PLAN
+  2.64-2.69 "No new pairs"); candidates to draft for the owner's pick.
 - Not picked: FORK() (UNDO + Trainer + Slow motion: each undo leaves a replaying past self). The
   four pairs GRIND, THROWAWAY, GRAZE, FRIENDLY FIRE were not commented on.

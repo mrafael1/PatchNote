@@ -9,10 +9,19 @@ extends Node2D
 ## Under reduce_flashing: no white (the ghost's core and the tape are cyan / bone), no ring; the ghost
 ## still runs (a movement, not a flash). Looks only: it reads the module and draws pixels; it changes
 ## nothing, draws no RNG.
+## M137.1 (owner 2026-12-15: "a ghost shows where you will go"): while the key is ready a translucent
+## cyan GHOST of the player stands where a rewind would put them (the module's ghost_at: the logged
+## point the window back, so it walks the player's own path behind them; in a STRATEGY MODE turn
+## fight, REWIND's turn-start mark on your turn), with a small dotted ring at its feet. While the key
+## cools the ghost is hidden; when it is ready again the ghost fades in over SHOW_S (an alpha ramp,
+## the same under reduce_flashing: nothing on it ever blinks). Hidden while it stands on the player.
 
 const RUN_S := 0.25       ## real seconds the ghost takes to run back
 const FADE_S := 0.45      ## ...then the tape fades over this
 const TRAIL: Array[float] = [0.0, 0.035, 0.07]   ## the ghost and the two behind it (real seconds later)
+const SHOW_S := 0.3       ## M137.1: real seconds the standing ghost takes to fade in once the key is ready
+const GHOST_A := 0.6      ## ...its body's alpha (a pale hologram, not a body)
+const NEAR := 10.0        ## ...hidden while it stands this close to the player (world px)
 
 var undo: CardModule
 var path: Array[Vector2] = []   ## newest first: from where the player left to where they landed
@@ -21,11 +30,14 @@ var _t := -100.0                ## real seconds the last rewind started
 var _tex: Texture2D             ## the player's sprite at the last rewind (the ghost, the echo)
 var _px := 3.0
 var _ground := 15.0
+var ghost := Vector2.INF        ## M137.1: where the standing ghost is drawn now (INF: hidden)
+var ghost_a := 0.0              ## ...its strength (0..1: the fade-in)
+var _shown_t := -100.0          ## real seconds the key last became ready (the fade-in's start)
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	process_mode = Node.PROCESS_MODE_PAUSABLE
+	process_mode = Node.PROCESS_MODE_ALWAYS   # M137.1: drawn on a STRATEGY MODE turn too (the tree held)
 	z_index = 5
 	add_to_group(&"card_undo_fx")
 
@@ -83,7 +95,28 @@ func point_at(u: float) -> Vector2:
 
 
 func _process(_delta: float) -> void:
+	_track()
 	queue_redraw()
+
+
+## M137.1: where the standing ghost is now and how strong (hidden while the key cools, fading in when
+## it is ready again, hidden on the player).
+func _track() -> void:
+	var at := Vector2.INF
+	if undo != null and undo.game != null and is_instance_valid(undo.game.player):
+		at = undo.call(&"ghost_at")
+		if at != Vector2.INF and at.distance_to(undo.game.player.global_position) < NEAR:
+			at = Vector2.INF
+	var now := RunState.real_time()
+	if at == Vector2.INF:
+		ghost = Vector2.INF
+		ghost_a = 0.0
+		_shown_t = -100.0
+		return
+	if ghost == Vector2.INF and _shown_t < 0.0:
+		_shown_t = now
+	ghost = at
+	ghost_a = clampf((now - _shown_t) / SHOW_S, 0.0, 1.0)
 
 
 func _pix(p: Vector2i, size: int, c: Color) -> void:
@@ -103,11 +136,41 @@ func _ghost(at: Vector2, rim: Color, tint: Color) -> void:
 	draw_texture_rect(_tex, Rect2(o, size), false, tint)
 
 
+## M137.1: the standing ghost where the key would put the player: a dotted cyan ring at its feet and
+## the player's own sprite (as it is now) in a translucent cyan, steady (no flicker at any setting).
+func _draw_standing(cy: Array) -> void:
+	if ghost == Vector2.INF or ghost_a <= 0.0:
+		return
+	var actor := undo.game.player.get_node_or_null(^"Kit") as KitActor
+	var tex := actor.sprite_tex() if actor != null else null
+	# The ring at its feet (every other art px of a 5 px circle, flattened: the floor).
+	var feet := Vector2i((ghost / CardGame.WORLD_PX).round()) + Vector2i(0, 4)
+	var rc: Color = cy[4]
+	rc.a = 0.85 * ghost_a
+	for i in 20:
+		if i % 2 == 0:
+			var a := TAU * float(i) / 20.0
+			_pix(feet + Vector2i(roundi(cos(a) * 7.0), roundi(sin(a) * 3.0)), 1, rc)
+	if tex == null:
+		return
+	var px := actor.px
+	var size := tex.get_size() * px
+	var o := ghost + Vector2(-roundf(size.x / 2.0), actor.ground - size.y + px)
+	var rim: Color = cy[4]
+	rim.a = 0.5 * ghost_a
+	for d: Vector2 in [Vector2(px, 0), Vector2(-px, 0), Vector2(0, px), Vector2(0, -px)]:
+		draw_texture_rect(tex, Rect2(o + d, size), false, rim)
+	var tint: Color = cy[4].lerp(Color.WHITE, 0.5)   # a pale hologram (the sprite's own colours read dark under cyan)
+	tint.a = GHOST_A * ghost_a
+	draw_texture_rect(tex, Rect2(o, size), false, tint)
+
+
 func _draw() -> void:
 	if undo == null or undo.game == null:
 		return
 	var calm := SaveGame.reduce_flashing()
 	var cy := KitArt.ramp("cyan")
+	_draw_standing(cy)
 	var s := strength()
 	if s > 0.0 and path.size() >= 1:
 		var u := run_u()

@@ -83,7 +83,6 @@ func _combo() -> void:
 ## STRATEGY SQUAD (Trainer in bay 1) with `n` monsters captured beside the player. Returns the Trainer.
 func _squad(n: int) -> CardModule:
 	game.legends_shown[CardCombos.STRATEGY_MODE] = true
-	game.legends_shown[CardCombos.STRATEGY_SQUAD] = true
 	var ids := ["slow_motion", "trainer", "anticipation", "path"]
 	for i in 4:
 		assert_true(game.card.slot_in(ids[i], i))

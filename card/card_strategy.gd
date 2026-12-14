@@ -23,7 +23,7 @@ extends RefCounted
 ## turn fight; elites, champions and bosses take Tuning.card_strategy_big_dmg damage while a turn
 ## fight runs; T turns STRATEGY MODE off and on (`enabled`, per run, ON each time the combo forms).
 ## M132.3 (owner 2026-12-14): STRATEGY DECK (the hand of cards, M128.1) is gone. STRATEGY SQUAD
-## (Trainer as the 4th chip): your turn is your side's turn: the player and each awake monster (a
+## (Trainer as the 4th chip; M137.1: no longer a combo, just STRATEGY MODE with a Trainer): your turn is your side's turn: the player and each awake monster (a
 ## HIVE MIND pack is one) are units; each monster has 1 MOVE (a Tuning.card_squad_move ring) and 1
 ## ACTION (its own attack on an enemy in its reach: mod_trainer.gd turn_attack). Tab or a click on
 ## a unit selects it (`unit`: -1 the player, else the team index); a spent monster passes the turn
@@ -124,10 +124,16 @@ func on_card() -> bool:
 	return game != null and game.card != null and game.card.has_combo(CardCombos.STRATEGY_MODE)
 
 
-## M132.3: STRATEGY SQUAD (Trainer too) is on the card: you control your monsters in turn fights.
+## M132.3: the squad: you control your monsters in turn fights. M137.1 (owner 2026-12-15: "it is not a
+## legendary, just how the squad works in strategy"): no combo any more: STRATEGY MODE on the card and
+## the Trainer anywhere on it (its awake monsters with a body play the SQUAD TURN: _start_squad).
 func squad_on() -> bool:
-	return game != null and game.card != null and game.card.has_combo(CardCombos.STRATEGY_SQUAD) \
-			and game.card.module("trainer") != null
+	return on_card() and game.card.module("trainer") != null
+
+
+## M137.1: the turn-start spots REWIND goes back to (oldest first; UndoFx's ghost reads them).
+func rewind_marks() -> Array:
+	return _marks
 
 
 ## M132.3: the monsters take orders now (a turn fight with SQUAD): mod_trainer.gd's tick asks it and

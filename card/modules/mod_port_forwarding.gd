@@ -12,13 +12,17 @@ extends CardModule
 ## Projectile nodes (the guns' shots, the laser's and the rail's included, the blade's wave, the
 ## piggy's, the echo's); a shot a mod holds (sticky) waits; the Katana's cut, the hook and the
 ## beams' looks are not shots and are never forwarded.
-## States: PROTOTYPE: your shots; both ports go Tuning.card_port_life game seconds after a pair
-## stands (each placement that leaves two standing restarts it). 1.0: the ports stay until replaced,
-## and a forwarded shot of yours hits x Tuning.card_port_mult (once a shot; PortFx tints it).
-## OVERCLOCKED: the enemies' shots are forwarded too (at their own damage).
-## EVOLVED (Evolve overclocked right above it): walking into a port carries the player to the other
-## (Tuning.card_port_iframes of i-frames, then Tuning.card_port_carry_gap before the next); standing in
-## the port you arrived at does nothing until you leave it.
+## States (M137.1 re-split, owner 2026-12-15): PROTOTYPE: your shots; both ports go
+## Tuning.card_port_life game seconds after a pair stands (each placement that leaves two standing
+## restarts it). 1.0: the ports last for ever (until replaced); no damage boost.
+## OVERCLOCKED: the enemies' shots are forwarded too (at their own damage), and walking into a port
+## carries the player to the other (Tuning.card_port_iframes of i-frames, then
+## Tuning.card_port_carry_gap before the next); standing in the port you arrived at does nothing
+## until you leave it.
+## EVOLVED (Evolve overclocked right above it): a shot of yours that comes out of a port is
+## OVERCHARGED: x Tuning.card_port_evo_mult damage and Tuning.card_port_evo_pierce more enemies
+## pierced (once a shot; PortFx tints it lime). The ports become a weapon of their own: line one up
+## behind a crowd.
 ## Overheat: no cooldown to clear; each placement heats (mod_overheat.gd's uses) and its cooling delay
 ## refuses a placement (CardGame.heat_locked). STRATEGY MODE: the key does nothing in a turn fight; the
 ## panel's PORT action (1) places one at a click (CardStrategy.MOD_ACTIONS); shots are forwarded on
@@ -27,7 +31,7 @@ extends CardModule
 
 const SOURCE := &"card:port"
 const HOPS := &"card_port_hops"      ## a shot's meta: times it was forwarded
-const HOT := &"card_port_hot"        ## ...1.0: its x1.25 is on (PortFx tints it)
+const HOT := &"card_port_hot"        ## ...evolved (M137.1; 1.0's x1.25 before): it is overcharged (PortFx tints it)
 
 var ports: Array[Vector2] = [Vector2.INF, Vector2.INF]   ## A, B (world px; INF: not placed)
 var pointer := Vector2.INF   ## a test or a tool places the pointer (world px; INF: the real mouse)
@@ -37,14 +41,14 @@ var placed := 0              ## ports placed (Overheat counts these)
 var refused := 0             ## presses that placed nothing
 var forwarded := 0           ## shots forwarded (a shot forwarded twice counts twice)
 var foe_forwarded := 0       ## OVERCLOCKED: enemy shots among them
-var boosted := 0             ## 1.0: shots that got the x1.25
-var carries := 0             ## evolved: times the player was carried
+var boosted := 0             ## evolved (M137.1): shots overcharged (x1.5, +1 pierce)
+var carries := 0             ## OVERCLOCKED (M137.1; evolved before): times the player was carried
 var flashes: Array = []      ## [from port, to port, real seconds, enemy?] of recent forwards (PortFx)
-var last_carry := []         ## evolved: [from, to, real seconds] of the last carry (PortFx)
+var last_carry := []         ## OVERCLOCKED: [from, to, real seconds] of the last carry (PortFx)
 var fx: Node2D
 var _next := 0               ## the slot the next press fills (0: A, 1: B)
 var _last := {}              ## shot -> its position at the last look
-var _in := -1                ## evolved: the port the player stands in (-1: none)
+var _in := -1                ## OVERCLOCKED: the port the player stands in (-1: none)
 var _carry_cool := 0.0
 var _armory := false
 var _placed_at := -100000    ## msec (the widget's flash)
@@ -52,6 +56,7 @@ var _refused_at := -100000
 var _fwd_at := -100000
 var _foe_at := -100000
 var _carry_at := -100000
+var _evo_at := -100000       ## M137.1: the last overcharged shot (the widget's evolved lamp)
 
 
 func on_slot() -> void:
@@ -230,10 +235,15 @@ func step_shot(shot: Node2D) -> bool:
 	if enemy:
 		foe_forwarded += 1
 		_foe_at = _fwd_at
-	elif state >= ONE and not shot.has_meta(HOT):
-		shot.set(&"damage", float(shot.get(&"damage")) * Tuning.card_port_mult)
+	elif evolved() and not shot.has_meta(HOT):
+		# M137.1 evolved: overcharged, once a shot (x1.5, one more enemy pierced).
+		shot.set(&"damage", float(shot.get(&"damage")) * Tuning.card_port_evo_mult)
+		if shot.get(&"pierce_left") != null:
+			shot.set(&"pierce_left", int(shot.get(&"pierce_left")) + Tuning.card_port_evo_pierce)
 		shot.set_meta(HOT, true)
 		boosted += 1
+		_evo_at = _fwd_at
+		evo_sign(out)
 	flashes.append([ports[best], out, RunState.real_time(), enemy])
 	return true
 
@@ -259,9 +269,9 @@ static func enter_t(a: Vector2, b: Vector2, c: Vector2, r: float) -> float:
 	return t if t >= 0.0 and t <= 1.0 else -1.0
 
 
-## Evolved: walking into a port carries the player to the other.
+## OVERCLOCKED (M137.1; evolved before): walking into a port carries the player to the other.
 func _carry() -> void:
-	if not evolved() or not linked() or not is_instance_valid(game.player):
+	if state < OVERCLOCKED or not linked() or not is_instance_valid(game.player):
 		_in = -1
 		return
 	var me := game.player.global_position
@@ -288,7 +298,6 @@ func _carry() -> void:
 	carries += 1
 	_carry_at = Time.get_ticks_msec()
 	last_carry = [me, to, RunState.real_time()]
-	evo_sign(to)
 
 
 ## The player's body fits on `at` now (no wall, no enemy body).
@@ -310,5 +319,6 @@ func widget_state() -> Dictionary:
 	return {"level": state, "a": ports[0] != Vector2.INF, "b": ports[1] != Vector2.INF, "next": _next,
 		"life": clampf(life / maxf(0.01, Tuning.card_port_life), 0.0, 1.0) if state < ONE else 1.0,
 		"secs": roundi(Tuning.card_port_life), "evo": evolved(), "fwd": now - _fwd_at < 300,
-		"foe": now - _foe_at < 500, "carry": now - _carry_at < 500, "flash": now - _placed_at < 300,
+		"foe": now - _foe_at < 500, "carry": now - _carry_at < 500, "hot": now - _evo_at < 500,
+		"flash": now - _placed_at < 300,
 		"no": now - _refused_at < 400}

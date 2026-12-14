@@ -2,9 +2,10 @@ extends GutTest
 ## M135 (owner go 2026-12-15, FUTURE_MODULES "Second brainstorm"): the PORT FORWARDING module (CONTROL,
 ## keyed): its key places port A at the pointer, then B, then replaces the older; a shot entering one
 ## port leaves the other at the same heading and speed, twice at most. PROTOTYPE your shots, the pair
-## lasts 6 s; 1.0 the ports stay and a forwarded shot hits x1.25; OVERCLOCKED enemy shots too;
-## evolved walking into a port carries you to the other. Overheat heats on each port placed; STRATEGY
-## MODE's PORT action costs 1 and shots go through the ports on your turn too.
+## lasts 6 s; 1.0 the ports stay; OVERCLOCKED enemy shots too and walking into a port carries you to
+## the other (M137.1 re-split: 1.0's x1.25 is gone, the carry moved from evolved to OVERCLOCKED; the
+## evolution's overcharge is test_m137_1's). Overheat heats on each port placed; STRATEGY MODE's PORT
+## action costs 1 and shots go through the ports on your turn too.
 ## Every test fails on the M134.1 tree (no port_forwarding module, no KEYED entry, no PortFx, no PORT
 ## action). The card run opens neither the save nor the telemetry log; the log is redirected anyway.
 
@@ -136,12 +137,12 @@ func test_port_forwarding_is_a_keyed_control_module_with_teeth_art_and_three_wid
 	var a := KitCard.widget(ID, s, 0.2, 0).img.get_data()
 	var b := KitCard.widget(ID, s, 0.2, 1).img.get_data()
 	var c := KitCard.widget(ID, s, 0.2, 2).img.get_data()
-	assert_ne(a, b, "1.0 adds the x1.25 lamp (and the timer turns infinite)")
-	assert_ne(b, c, "OVERCLOCKED adds the enemy-shot lamp")
+	assert_ne(a, b, "1.0: the timer turns infinite")
+	assert_ne(b, c, "OVERCLOCKED adds the enemy-shot lamp and the runner")
 	assert_ne(KitCard.widget(ID, {"a": true, "b": true, "life": 0.2}, 0.0, 0).img.get_data(), KitCard.widget(ID, {"a": true, "b": true, "life": 1.0}, 0.0, 0).img.get_data(), "the timer drains")
 	assert_ne(KitCard.widget(ID, {"a": true, "b": false}, 0.0, 0).img.get_data(), KitCard.widget(ID, {"a": true, "b": true}, 0.0, 0).img.get_data(), "an unplaced port shows")
 	assert_ne(KitCard.widget(ID, {"foe": true}, 0.0, 2).img.get_data(), KitCard.widget(ID, {}, 0.0, 2).img.get_data(), "the enemy-shot lamp lights")
-	assert_ne(KitCard.widget(ID, {"evo": true}, 0.0, 2).img.get_data(), KitCard.widget(ID, {}, 0.0, 2).img.get_data(), "the running figure")
+	assert_ne(KitCard.widget(ID, {"evo": true}, 0.0, 2).img.get_data(), KitCard.widget(ID, {}, 0.0, 2).img.get_data(), "the overcharge lamp (M137.1)")
 
 
 func test_it_holds_the_next_free_module_key() -> void:
@@ -226,7 +227,7 @@ func test_a_shot_cannot_loop_for_ever() -> void:
 		assert_lt(shot.global_position.x, pr[0].x, "past A at last")
 
 
-func test_prototype_ports_go_after_six_seconds_one_point_oh_stay_and_boost() -> void:
+func test_prototype_ports_go_after_six_seconds_one_point_oh_stay_with_no_boost() -> void:
 	await _boot()
 	var o := _slot(ID, 0)
 	_pair(o)
@@ -257,8 +258,8 @@ func test_prototype_ports_go_after_six_seconds_one_point_oh_stay_and_boost() -> 
 		await wait_physics_frames(1)
 		if h.hp() < 500.0:
 			break
-	assert_eq(int(o.get(&"boosted")), 1)
-	assert_almost_eq(h.hp(), 500.0 - 4.0 * Tuning.card_port_mult, 0.01, "a forwarded shot hits x1.25")
+	assert_eq(int(o.get(&"boosted")), 0, "M137.1: no x1.25 at 1.0")
+	assert_almost_eq(h.hp(), 500.0 - 4.0, 0.01, "a forwarded shot hits as hard as ever")
 	assert_false(is_instance_valid(shot) and not shot.is_queued_for_deletion(), "it landed")
 
 
@@ -282,18 +283,19 @@ func test_prototype_and_one_point_oh_never_forward_enemy_shots_overclocked_does(
 		await wait_physics_frames(1)
 
 
-# --- 4. evolved ----------------------------------------------------------------------------------
+# --- 4. the carry (M137.1: OVERCLOCKED) ----------------------------------------------------------
 
-func test_evolved_walking_into_a_port_carries_the_player_to_the_other() -> void:
+func test_overclocked_walking_into_a_port_carries_the_player_to_the_other() -> void:
+	# M137.1: the carry is OVERCLOCKED's now (it was the evolution's).
 	await _boot()
-	var o := _slot(ID, 0, CardModule.OVERCLOCKED)
+	var o := _slot(ID, 0, CardModule.ONE)
 	var pr := _pair(o)
 	game.player.global_position = pr[0] + Vector2(-80, 0)
 	await wait_physics_frames(2)
 	game.player.global_position = pr[0]
 	await wait_physics_frames(2)
-	assert_eq(int(o.get(&"carries")), 0, "not evolved: nothing")
-	o.set_evolved(true)
+	assert_eq(int(o.get(&"carries")), 0, "1.0: nothing")
+	assert_true(o.upgrade(), "OVERCLOCKED now")
 	game.player.global_position = pr[0] + Vector2(-80, 0)
 	await wait_physics_frames(2)
 	game.player.global_position = pr[0] + Vector2(-5, 0)
@@ -337,7 +339,6 @@ func test_overheat_heats_on_each_port_and_its_delay_refuses_one() -> void:
 func test_strategy_mode_port_action_costs_one_and_shots_go_through_on_your_turn() -> void:
 	await _boot()
 	game.legends_shown[CardCombos.STRATEGY_MODE] = true
-	game.legends_shown[CardCombos.STRATEGY_SQUAD] = true
 	for i in 3:
 		assert_true(game.card.slot_in(["slow_motion", "anticipation", "path"][i], [0, 2, 3][i]))
 	var o := _slot(ID, 1)

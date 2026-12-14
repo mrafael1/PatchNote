@@ -77,7 +77,6 @@ func _kill_all() -> void:
 ## STRATEGY MODE in bays 0 2 3 (its showcase seen) and module `id` in bay 1 (its state `state`).
 func _combo(id := "", state := CardModule.PROTOTYPE) -> CardModule:
 	game.legends_shown[CardCombos.STRATEGY_MODE] = true
-	game.legends_shown[CardCombos.STRATEGY_SQUAD] = true
 	for i in 3:
 		assert_true(game.card.slot_in(["slow_motion", "anticipation", "path"][i], [0, 2, 3][i]))
 	if id == "":

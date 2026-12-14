@@ -32,7 +32,8 @@ extends CardModule
 ## monster charges down the hook's line (a lane each, side by side) over Tuning.card_stampede_s and
 ## tramples what it passes within card_stampede_width: its damage x card_stampede_mult (its kills
 ## level it) and a push off the line (never a boss). A charging monster takes no hit.
-## M132.3 STRATEGY SQUAD (legendary, with STRATEGY MODE's three): in a turn fight the monsters take
+## M132.3 STRATEGY SQUAD (M137.1: no longer a legendary: STRATEGY MODE with the Trainer on the card,
+## CardStrategy.squad_on): in a turn fight the monsters take
 ## orders (CardStrategy: M132.4 in the SQUAD phase after your turn, 2 actions each: turn_move, turn_attack) and never act
 ## on their own (tick: they still take hits on the enemy's turn). Without it, as before.
 ## Draws no RNG.

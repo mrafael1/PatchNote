@@ -13,8 +13,8 @@ extends RefCounted
 ## draws the pointer's body in the room.
 ## M135: the Port forwarding module too (its icon: two linked rings, orange A and cyan B; its widget:
 ## the two ports on its screen with a shot going through, its key, PROTOTYPE the 6 s timer (1.0 up an
-## infinity: the ports stay), 1.0 the x1.25 lamp, OVERCLOCKED the enemy-shot lamp, evolved a running
-## figure between the ports; its install sweep and the ports PortFx draws in the room).
+## infinity: the ports stay), M137.1: OVERCLOCKED the enemy-shot lamp and a running figure between the
+## ports, evolved the overcharge lamp; its install sweep and the ports PortFx draws in the room).
 ## M136: the Clock module too (its icon: a violet metronome, its gold needle swung; its widget: the
 ## metronome on its screen swinging with the beat (gold beat zones at both ends, the needle gold on the
 ## beat) and its x1.25 / x1.5, the BEAT LED, 1.0 the DASH lamp, OVERCLOCKED the three-pip STREAK lamp,
@@ -589,8 +589,10 @@ static func shot_px(g: KitBuf, x: int, y: int, c: Color) -> void:
 ## Every state: the two ports on its screen (orange A, cyan B; a dotted grey outline where one is not
 ## placed yet), a dotted link and a shot going in A and out of B while both stand, the key top right.
 ## PROTOTYPE: the timer under them (a bar draining over the 6 s and its "6"); from 1.0 the bar stays
-## full with an infinity (the ports stay). 1.0 adds the x1.25 lamp (a hot shot and a plus); OVERCLOCKED
-## the enemy-shot lamp (a red shot in a ring). Evolved: a running figure between the ports.
+## full with an infinity (the ports last for ever: 1.0's whole change, M137.1). OVERCLOCKED: the
+## enemy-shot lamp (a red shot in a ring, upper window) and a running figure between the ports (the
+## carry). Evolved: the overcharge lamp (a lime shot through a red enemy, lower window). `hot`: a shot
+## was just overcharged.
 static func _port(g: KitBuf, s: Dictionary, t: float) -> void:
 	var cy := KitArt.ramp("cyan")
 	var k := KitArt.ink()
@@ -620,13 +622,13 @@ static func _port(g: KitBuf, s: Dictionary, t: float) -> void:
 			shot_px(g, 3 + roundi(u * 2.0 * 6.0), 15, gd)
 		else:
 			shot_px(g, 39 + roundi((u - 0.5) * 2.0 * 2.0), 15, gd)
-	# Evolved: a running figure between the ports (bright on a carry).
-	if bool(s.get("evo", false)):
-		var lm := KitArt.ramp("lime")
+	# OVERCLOCKED (M137.1; evolved before): a running figure between the ports (white on a carry).
+	if lv >= 2:
 		var ph := 0 if still else int(t * 8.0) % 2
 		var rows: Array = [[".XX..", ".XX..", "XXXX.", ".X.X.", ".XX..", "X..X.", "X...X"],
 			["..XX.", "..XX.", ".XXX.", "X.X..", "..XX.", ".X.X.", ".X..X"]][ph]
-		g.grid(rows, {"X": lm[4] if bool(s.get("carry", false)) else lm[3]}, 22, 21)
+		var carry := bool(s.get("carry", false)) and not still
+		g.grid(rows, {"X": Color.WHITE if carry else KitArt.c("bone", 3)}, 22, 21)
 	# The timer: PROTOTYPE the bar draining and its seconds; from 1.0 full, an infinity.
 	var life := clampf(float(s.get("life", 1.0)), 0.0, 1.0) if lv == 0 else 1.0
 	g.rect(6, 31, 24, 6, k).rect(7, 32, 22, 4, KitArt.c("ink", 1))
@@ -640,24 +642,29 @@ static func _port(g: KitBuf, s: Dictionary, t: float) -> void:
 		g.grid(KitCard.INFINITY, {"X": cy[4]}, 32, 32)
 	# The key, top right (dark a moment on a refusal).
 	KitCard.key(g, 50, 4, KitCard.mod_key("port_forwarding", "SPACE"), not bool(s.get("no", false)))
-	# 1.0: the x1.25 lamp: a hot shot and a plus (lit while the ports stand, white on a forward).
+	# M137.1: 1.0 is the infinity only (its x1.25 lamp is gone). OVERCLOCKED: the enemy-shot lamp in
+	# the upper window: a red shot in a cyan ring (bright when one was forwarded).
 	g.rect(48, 18, 13, 10, k).rect(49, 19, 11, 8, KitArt.c("ink", 1))
-	if lv >= 1:
-		var hc: Color = (Color.WHITE if fwd and not still else o[4]) if linked else o[1]
-		g.rect(50, 22, 5, 2, hc).put(49, 22, KitArt.c("gold", 2) if linked else o[1])
-		var pc: Color = KitArt.c("gold", 4) if linked else KitArt.c("grey", 1)
-		g.rect(56, 20, 1, 5, pc).rect(54, 22, 5, 1, pc)
+	if lv >= 2:
+		var foe := bool(s.get("foe", false))
+		port_ring(g, 54, 23, 4, cy, foe or linked)
+		g.rect(53, 22, 3, 3, KitArt.c("red", 4) if foe else KitArt.c("red", 2))
+		if foe and not still:
+			g.put(54, 23, Color.WHITE)
 	else:
 		KitCard.screw(g, 50, 21)
 		KitCard.screw(g, 55, 21)
-	# OVERCLOCKED: the enemy-shot lamp: a red shot in a cyan ring (bright when one was forwarded).
+	# Evolved: the OVERCHARGE lamp in the lower window: a lime shot running through a red enemy and
+	# out the other side (x1.5, +1 pierce; white on an overcharged shot).
 	g.rect(48, 30, 13, 11, k).rect(49, 31, 11, 9, KitArt.c("ink", 1))
-	if lv >= 2:
-		var foe := bool(s.get("foe", false))
-		port_ring(g, 54, 35, 4, cy, foe or linked)
-		g.rect(53, 34, 3, 3, KitArt.c("red", 4) if foe else KitArt.c("red", 2))
-		if foe and not still:
-			g.put(54, 35, Color.WHITE)
+	if bool(s.get("evo", false)):
+		var lm := KitArt.ramp("lime")
+		var hot := bool(s.get("hot", false)) and not still
+		var rd := KitArt.ramp("red")
+		g.rect(53, 32, 3, 6, k).rect(54, 33, 1, 4, rd[3] if linked else rd[1])   # the enemy, pierced
+		var sc: Color = Color.WHITE if hot else (lm[4] if linked else lm[1])
+		g.rect(50, 35, 9, 1, KitArt.alpha(sc, 0.5)).rect(50, 34, 2, 3, sc).rect(57, 34, 2, 3, sc)
+		g.put(59, 35, sc)
 	else:
 		KitCard.screw(g, 50, 33)
 		KitCard.screw(g, 55, 33)

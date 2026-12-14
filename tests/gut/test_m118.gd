@@ -157,7 +157,8 @@ func test_todays_combos_fit_two_boards_on_screen_without_overlap() -> void:
 			if int(list[i]["page"]) == int(list[j]["page"]):
 				assert_false(a.intersects(Rect2i(list[j]["box"])), "%s / %s" % [list[i]["name"], list[j]["name"]])
 	var second: Array = list.filter(func(e: Dictionary) -> bool: return int(e["page"]) == 1).map(func(e: Dictionary) -> String: return String(e["name"]))
-	assert_true(CardCombos.STAMPEDE in second and CardCombos.BLADE_DANCE in second, "the new legendaries' row is on the second board")
+	# M137.1: five legendaries (STRATEGY SQUAD folded): STAMPEDE moved up to the first board's 3+ row.
+	assert_true(CardCombos.BLADE_DANCE in second and CardCombos.HOTFIX in second, "the newest legendaries' row is on the second board")
 
 
 func test_more_combos_make_more_boards() -> void:

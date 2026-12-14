@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M137"
+const BUILD := "M137.1"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -5990,15 +5990,13 @@ func turn_fight() -> bool:
 	return strategy != null and strategy.fighting()
 
 
-## M128.2: STRATEGY MODE's (and M132.3 SQUAD's) chip tip on the buff bar: the toggle's key and state.
+## M128.2: STRATEGY MODE's chip tip on the buff bar: the toggle's key and state (M137.1: the squad
+## has no chip of its own: it is STRATEGY MODE with a Trainer).
 func strategy_notes() -> Dictionary:
 	var cap := CardStrategy.toggle_cap()
 	var line: Array = ["%s: REAL TIME" % cap, KitArt.c("gold", 3), false] if strategy.enabled \
 			else ["OFF  %s: TURNS" % cap, KitArt.c("grey", 3), true]
-	var out := {CardCombos.STRATEGY_MODE: line}
-	if strategy.squad_on():
-		out[CardCombos.STRATEGY_SQUAD] = line
-	return out
+	return {CardCombos.STRATEGY_MODE: line}
 
 
 ## M128: STRATEGY MODE's two views, made the first time a turn fight runs (never in a run without

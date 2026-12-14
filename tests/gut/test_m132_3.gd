@@ -78,10 +78,10 @@ func _kill_all() -> void:
 	await wait_physics_frames(1)
 
 
-## STRATEGY MODE in bays 0 2 3, Trainer in bay 1 (STRATEGY SQUAD); both showcases seen. Returns the Trainer.
+## STRATEGY MODE in bays 0 2 3, Trainer in bay 1 (the squad: M137.1 no combo of its own); the
+## showcase seen. Returns the Trainer.
 func _squad() -> CardModule:
 	game.legends_shown[CardCombos.STRATEGY_MODE] = true
-	game.legends_shown[CardCombos.STRATEGY_SQUAD] = true
 	var ids := ["slow_motion", "trainer", "anticipation", "path"]
 	for i in 4:
 		assert_true(game.card.slot_in(ids[i], i))
@@ -148,27 +148,17 @@ func test_strategy_deck_is_gone_and_an_old_save_naming_it_still_loads() -> void:
 	b.setup("M132.3")
 	add_child_autofree(b)
 	assert_false(b.entries.any(func(e: Dictionary) -> bool: return String(e["name"]) == "STRATEGY DECK"), "no cell for it")
-	assert_true(b.entries.any(func(e: Dictionary) -> bool: return String(e["name"]) == CardCombos.STRATEGY_SQUAD), "SQUAD's cell")
+	# M137.1: STRATEGY SQUAD has no cell either (folded into STRATEGY MODE: test_m137_1).
 
 
-func test_strategy_squad_forms_with_the_four_modules_anywhere() -> void:
-	var n := CardCombos.STRATEGY_SQUAD
-	assert_eq(n, "STRATEGY SQUAD")
-	assert_eq(CardCombos.members(n), ["slow_motion", "anticipation", "path", "trainer"])
+func test_the_squad_is_strategy_mode_with_the_trainer_anywhere() -> void:
+	# M137.1: no STRATEGY SQUAD combo: STRATEGY MODE forms with the Trainer anywhere on the card, and
+	# the squad is the Trainer on a card with STRATEGY MODE (CardStrategy.squad_on).
 	var on := CardCombos.formed(["trainer", "path", "", "anticipation", "slow_motion"])
-	assert_true(n in on and CardCombos.STRATEGY_MODE in on, "apart, any order: both form")
-	assert_false(n in CardCombos.formed(["slow_motion", "anticipation", "path"]), "three chips: STRATEGY MODE only")
-	assert_false(n in CardCombos.formed(["slow_motion", "anticipation", "trainer", "booster"]), "Path is a member")
-	assert_true(n in CardCombos.ANYWHERE)
-	assert_true(CardCombos.legendary(n))
-	assert_false(CardCombos.snaps(n))
-	assert_lte(String(CardCombos.DESC[n]).length(), 22)
-	assert_eq(CardCombos.legend_lines(n)[0], "YOUR MONSTERS TAKE TURNS")
-	assert_eq(CardCombos.source(n), "trainer")
-	assert_true(KitRoute.GLYPHS.has(n), "its glyph")
+	assert_true(CardCombos.STRATEGY_MODE in on and "STRATEGY SQUAD" not in on, "apart, any order: STRATEGY MODE, no squad combo")
 	assert_false(KitRoute.GLYPHS.has("STRATEGY DECK"))
-	# The table keeps its size (SQUAD in DECK's place; M132.5: SHORT CIRCUIT parked).
-	assert_eq(CardCombos.TABLE.size(), 39)   # M137: HOTFIX; M134.1: PIGGYBACK's second row (Bank + Level-up)
+	# The table (M132.5: SHORT CIRCUIT parked; M137.1: SQUAD out).
+	assert_eq(CardCombos.TABLE.size(), 38)   # M137.1: STRATEGY SQUAD folded into STRATEGY MODE; M137: HOTFIX; M134.1: PIGGYBACK's second row (Bank + Level-up)
 
 
 # --- 2. your monsters' turns ---------------------------------------------------------------------------
@@ -266,7 +256,7 @@ func test_monsters_cannot_act_on_the_enemy_turn_with_squad() -> void:
 
 
 func test_without_squad_running_monsters_act_on_their_own_as_before() -> void:
-	# Trainer + STRATEGY MODE always form SQUAD, so the case is the same team with turns off (T): real
+	# Trainer + STRATEGY MODE always make the squad, so the case is the same team with turns off (T): real
 	# time, the monster walks to the foe and bites on its own (the tick's old path).
 	await _boot()
 	var tr := _squad()

@@ -1428,8 +1428,9 @@ var card_cursor_box_gap := 4.0           # ...then the box waits this many game 
 var card_port_radius := 21.0             # a port's mouth, world px (7 art px: about a tile across)
 var card_port_life := 6.0                # PROTOTYPE: both ports go this many game seconds after a pair stands
 var card_port_hops := 2                  # a shot is forwarded this many times at most (no endless loop)
-var card_port_mult := 1.25               # 1.0: a forwarded player shot hits this much harder (once a shot)
-var card_port_carry_gap := 0.6           # evolved: walking into a port carries you to the other, then this long before the next
+var card_port_evo_mult := 1.5            # M137.1 evolved: a player shot out of a port hits this much harder (once a shot; 1.0's x1.25 is gone)...
+var card_port_evo_pierce := 1            # ...and pierces this many more enemies
+var card_port_carry_gap := 0.6           # OVERCLOCKED (M137.1; evolved before): walking into a port carries you to the other, then this long before the next
 var card_port_iframes := 0.15            # ...with this many seconds of i-frames
 # M136: the CLOCK module (TIME): the CPU clock ticks; act on the beat.
 var card_clock_period := 0.6             # game seconds between two ticks (100 BPM), from game time 0

@@ -4,9 +4,10 @@ extends Node2D
 ## a ring about a tile across (A orange, B cyan; KitMods6.port_tex) with a swirl turning in its mouth,
 ## and while both stand a faint dotted link between them. PROTOTYPE's last LOW_S seconds the pair
 ## fades out (no blinking). A forward: a short burst of rays round both mouths (white first; gold
-## when an enemy shot went through: a red core) for FLASH_S; none under reduce_flashing. 1.0's
-## boosted shots (x1.25) are tinted orange while they fly. Evolved, a carry: a lime dotted streak from
-## the port walked into to the other, fading over CARRY_S.
+## when an enemy shot went through: a red core) for FLASH_S; none under reduce_flashing. M137.1:
+## OVERCLOCKED's carry: a cyan dotted streak from the port walked into to the other, fading over
+## CARRY_S; evolved's overcharged shots (x1.5, +1 pierce) are tinted lime while they fly (1.0's
+## orange x1.25 tint is gone with the boost).
 ## Looks only: it reads the module and draws pixels (it tints the boosted shots' modulate); it changes
 ## no play, draws no RNG.
 
@@ -29,9 +30,9 @@ func _process(_delta: float) -> void:
 	_tint()
 
 
-## 1.0's boosted shots: tinted while they fly.
+## Evolved's overcharged shots: tinted lime (the evolution's colour) while they fly.
 func _tint() -> void:
-	var c := KitArt.c("orange", 4).lerp(Color.WHITE, 0.25)
+	var c := KitArt.c("lime", 4).lerp(Color.WHITE, 0.25)
 	for n in get_tree().get_nodes_in_group(&"player_projectile"):
 		var shot := n as Node2D
 		if shot != null and shot.has_meta(&"card_port_hot") and shot.modulate != c:
@@ -98,12 +99,12 @@ func _draw() -> void:
 					var n := reach - (2 if d.x != 0 and d.y != 0 else 0)
 					_pix(m + d * n, hot)
 					_pix(m + d * (n + 1), KitArt.c("red", 4) if foe else KitArt.c("gold", 3))
-	# Evolved: a carry's streak.
+	# OVERCLOCKED: a carry's streak (cyan: the module's own colour; lime is the evolution's).
 	var lc2: Array = port.get(&"last_carry")
 	if lc2.size() == 3:
 		var age2 := now - float(lc2[2])
 		if age2 >= 0.0 and age2 < CARRY_S:
-			var lm := KitArt.ramp("lime")
+			var lm := KitArt.ramp("cyan")
 			var col: Color = lm[4]
 			col.a = 1.0 - age2 / CARRY_S
 			var a2 := _cell(lc2[0] as Vector2)
