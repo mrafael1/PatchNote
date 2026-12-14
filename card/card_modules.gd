@@ -5,7 +5,7 @@ extends RefCounted
 ## interning order).
 
 ## M73: 13 modules; M74: 15 (Infinite ammo, Lucky 7); M75: 21 (Quick-draw, Grapple, Flask,
-## Mutation, Bank, Shop); M76: 22 (Path); M77: 24 (Fusion, Evolve); M108: 26 (Katana, Parry); M109: 28 (Transform, Trainer). `dash`: the module takes the dash's place.
+## Mutation, Bank, Shop); M76: 22 (Path); M77: 24 (Fusion, Evolve); M108: 26 (Katana, Parry); M109: 28 (Transform, Trainer); M130: 29 (Magnet). `dash`: the module takes the dash's place.
 const DEFS := {
 	"anticipation": {"tag": "TIME", "title": "Anticipation", "script": "res://card/modules/mod_anticipation.gd"},
 	"auto_fire": {"tag": "CONTROL", "title": "Auto-fire", "script": "res://card/modules/mod_auto_fire.gd"},
@@ -23,6 +23,7 @@ const DEFS := {
 	"level_up": {"tag": "FORGE", "title": "Level-up", "script": "res://card/modules/mod_level_up.gd"},
 	"locked_room": {"tag": "RISK", "title": "Locked room", "script": "res://card/modules/mod_locked_room.gd"},
 	"lucky_7": {"tag": "LOOT", "title": "Lucky Charm","script": "res://card/modules/mod_lucky_7.gd"},
+	"magnet": {"tag": "LOOT", "title": "Magnet", "script": "res://card/modules/mod_magnet.gd"},   # M130
 	"mutation": {"tag": "CHAOS", "title": "Mutation", "script": "res://card/modules/mod_mutation.gd"},
 	"parry": {"tag": "TIME", "title": "Parry", "script": "res://card/modules/mod_parry.gd"},
 	"path": {"tag": "MAP", "title": "Path", "script": "res://card/modules/mod_path.gd"},

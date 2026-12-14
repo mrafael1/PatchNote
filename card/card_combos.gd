@@ -46,6 +46,11 @@ const DOUBLE_OR_NOTHING := "DOUBLE OR NOTHING"   ## Lucky Charm + Locked room: t
 const SPEED_LOADER := "SPEED LOADER"       ## Time-reload + Quick-draw: a perfect reload starts the draw boost
 const STAMPEDE := "STAMPEDE"               ## Trainer + Swarm + Grapple (legendary): the hook sends the team charging down its line
 const BLADE_DANCE := "BLADE DANCE"         ## Katana + Parry + Slow motion (legendary): parries in the slow queue strikes, they land as it ends
+## M130 (owner picks 2026-12-14, FUTURE_MODULES "New modules"): the Magnet's four pairs (card-wide).
+const POLARITY := "POLARITY"               ## Magnet + Grapple: the hook drags the pickups and enemy shots near its line back with it
+const COLD_STORAGE := "COLD STORAGE"       ## Magnet + Bank: a bit pulled from across the room banks double
+const LIGHTNING_ROD := "LIGHTNING ROD"     ## Magnet + Parry: from Magnet 1.0 the bend pulls shots in; a parry returns every one bent in
+const SCRAPYARD := "SCRAPYARD"             ## Magnet + Crates: a broken crate flies to you in pieces that hit enemies on the way
 ## M117.6: rows of more than two members that work card-wide (anywhere on the card, as the pairs do),
 ## not as a run of touching bays. M128: STRATEGY MODE too (the newest legendary's way; PLAN Still open).
 const ANYWHERE: Array[String] = [CHEATER, STRATEGY_MODE, STRATEGY_DECK, STAMPEDE, BLADE_DANCE]   # M129: both new legendaries too
@@ -78,6 +83,10 @@ const TABLE: Array = [
 	[TIME_BOMB, ["timer", "teleport"]],
 	[DOUBLE_OR_NOTHING, ["lucky_7", "locked_room"]],
 	[SPEED_LOADER, ["time_reload", "quick_draw"]],
+	[POLARITY, ["magnet", "grapple"]],   # M130: the Magnet's four pairs
+	[COLD_STORAGE, ["magnet", "bank"]],
+	[LIGHTNING_ROD, ["magnet", "parry"]],
+	[SCRAPYARD, ["magnet", "crates"]],
 	[CHEATER, ["shop", "gold", "lucky_7"]],
 	[STRATEGY_MODE, ["slow_motion", "anticipation", "path"]],
 	[STRATEGY_DECK, ["slow_motion", "anticipation", "path", "booster"]],   # M128.1: both form (the deck needs the mode)
@@ -102,6 +111,8 @@ const DESC := {
 	PATIENT_ZERO: "HORDE DEATHS STUN", RICOCHET: "PARRIES FIRE BURSTS", PIGGYBACK: "PIGGY LEVELS UP",
 	TIME_BOMB: "PAR TIME FEEDS BLINKS", DOUBLE_OR_NOTHING: "CACHES OPEN TWICE", SPEED_LOADER: "PERFECT RELOAD DRAWS",
 	STAMPEDE: "HOOK SENDS THE TEAM", BLADE_DANCE: "SLOWED PARRIES CHAIN",
+	POLARITY: "HOOK DRAGS LOOT+SHOTS", COLD_STORAGE: "PULLED BITS BANK X2", LIGHTNING_ROD: "PARRY THE BENT SHOTS",
+	SCRAPYARD: "CRATES FLY AT YOU",
 }
 
 ## M127 (owner 2026-12-14, mockup v44): a combo of three chips or more is a LEGENDARY: it gets its own
@@ -237,6 +248,7 @@ const LINKS: Array = [
 ## edges and snap on both; the other fifteen have two colours. 103 of the 552 ordered pairs snap.
 ## M108: Katana and Parry bring 26 modules: 125 of the 650 ordered pairs snap.
 ## M109: Transform (mint / red) and Trainer (cyan / mint) bring 28: 149 of the 756.
+## M130: Magnet (mint / violet) brings 29: 161 of the 812.
 ## M99 (owner 2026-12-08, FEEDBACK 7): Infinite ammo's top teeth were orange (LOADER LINK, a
 ## shorter reload, which does nothing with endless ammo): red now (POWER LINK, damage). 105 snap.
 const EDGES := {
@@ -246,6 +258,7 @@ const EDGES := {
 	"gold": ["mint", "red"], "grapple": ["mint", "violet"], "infinite_ammo": ["red", "cyan"],
 	"katana": ["red", "violet"], "parry": ["violet", "cyan"],   # M108
 	"transform": ["mint", "red"], "trainer": ["cyan", "mint"],   # M109
+	"magnet": ["mint", "violet"],   # M130: BITS LINK on top (it brings bits), SWIFT LINK under (it bends shots: dodge)
 	"level_up": ["orange", "red"], "locked_room": ["orange", "orange"], "lucky_7": ["mint", "mint"],
 	"mutation": ["red", "red"], "path": ["violet", "cyan"], "quick_draw": ["red", "cyan"],
 	"shop": ["violet", "violet"], "slow_motion": ["violet", "red"], "swarm": ["red", "mint"],
@@ -339,6 +352,7 @@ const SOURCE := {
 	SPIN_CYCLE: "grapple", LAST_CALL: "champion", HIVE_MIND: "trainer", PATIENT_ZERO: "mutation",
 	RICOCHET: "parry", PIGGYBACK: "bank", TIME_BOMB: "timer", DOUBLE_OR_NOTHING: "locked_room",
 	SPEED_LOADER: "time_reload", STAMPEDE: "grapple", BLADE_DANCE: "parry",
+	POLARITY: "magnet", COLD_STORAGE: "magnet", LIGHTNING_ROD: "magnet", SCRAPYARD: "magnet",   # M130
 }
 
 

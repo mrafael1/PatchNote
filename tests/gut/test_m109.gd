@@ -168,7 +168,7 @@ func _fight_room(n: int) -> int:
 
 func test_both_modules_are_registered_with_their_tags_teeth_and_combo() -> void:
 	assert_true(CardModules.has("transform") and CardModules.has("trainer"))
-	assert_eq(CardModules.ids().size(), 28, "M109: twenty-eight")
+	assert_eq(CardModules.ids().size(), 29, "M130: twenty-nine (M109: twenty-eight)")
 	assert_eq(CardModules.tag_of("transform"), "CHAOS")
 	assert_eq(CardModules.tag_of("trainer"), "CONTROL")
 	assert_eq(CardCombos.EDGES["transform"], ["mint", "red"])

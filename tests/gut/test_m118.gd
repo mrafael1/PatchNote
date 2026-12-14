@@ -161,7 +161,7 @@ func test_todays_combos_fit_two_boards_on_screen_without_overlap() -> void:
 
 
 func test_more_combos_make_more_boards() -> void:
-	var list := PatchBoard.entries_of(_big_table(14))   # M129: 25 + 14 pairs, today's 5 big + 2: three boards
+	var list := PatchBoard.entries_of(_big_table(10))   # M130: 29 + 10 pairs, today's 5 big + 2: three boards (M129: 25 + 14)
 	assert_eq(KitBoard.layout(list), 3)
 	var per := {}
 	for e: Dictionary in list:
@@ -171,7 +171,7 @@ func test_more_combos_make_more_boards() -> void:
 	assert_eq(per["0|false"], KitBoard.BIG_PER)
 	var today := PatchBoard.entries_of(CardCombos.TABLE)
 	var pairs := today.filter(func(e: Dictionary) -> bool: return (e["mem"] as Array).size() == 2).size()
-	assert_eq(per["1|true"], pairs + 14 - KitBoard.PER)
+	assert_eq(per["1|true"], pairs + 10 - KitBoard.PER)
 	var big := today.size() - pairs
 	assert_eq(per["1|false"], KitBoard.BIG_PER)
 	assert_eq(per["2|false"], big + 2 - 2 * KitBoard.BIG_PER)

@@ -23,6 +23,8 @@ extends CardModule
 ## M129 STAMPEDE (legendary, with Trainer and Swarm, card-wide): with a monster of the team awake, the
 ## key sends the whole team charging down the hook's line instead of a throw (mod_trainer.gd
 ## stampede: they trample what is in the way); no team awake: the hook as usual. Same cooldown.
+## M130 POLARITY (with Magnet, card-wide): the pickups and enemy shots near the flying hook's line ride
+## it back (mod_magnet.gd: the pickups are taken at its end, the shots are gone).
 ## Ejected: the dash is back; a hook in flight finishes.
 ## States: PROTOTYPE hurt and pull; 1.0 the pulled enemy is also stunned Tuning.card_hook_stun_s;
 ## OVERCLOCKED the hook then jumps to a second enemy within Tuning.card_hook_chain.

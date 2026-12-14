@@ -36,6 +36,9 @@ extends CardModule
 ## its kills banks Tuning.card_piggy_pay x card_piggyback_pay at every tier. Its level is the
 ## module's (an armory upgrade carries it); it stays when the pair breaks, and counts only with it.
 
+## M130 COLD STORAGE (with Magnet, card-wide): a bit the magnet pulled from across the room also puts
+## Tuning.card_cold_bank bits straight into the bank (deposit; a debt is repaid first).
+
 const TIERS: Array[String] = ["SMALL SPENDER", "INVESTOR", "BANKER", "TYCOON"]
 const PIGGY := &"card_piggy"
 
@@ -214,6 +217,19 @@ func on_bits(n: int) -> void:
 	balance += w
 	banked += w
 	game.bits -= w
+
+
+## M130 COLD STORAGE (Magnet): `n` bits straight into the bank (not out of the wallet). In debt
+## (PAY TO WIN) they repay it first, as a piggy's pay does.
+func deposit(n: int) -> void:
+	var owed := mini(maxi(0, n), debt)
+	debt -= owed
+	repaid += owed
+	n -= owed
+	if n <= 0:
+		return
+	balance += n
+	banked += n
 
 
 func on_kill(_enemy: Node, info: DamageInfo) -> void:

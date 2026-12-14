@@ -191,8 +191,12 @@ nine pairs below (all but SMELTER) and the legendaries STAMPEDE and BLADE DANCE 
 
 ### New modules
 
-- **Magnet** (LOOT): bits, hearts and gems fly to you from across the room; 1.0 bends enemy shots
-  slightly off course; OC the pulled bits orbit you and hit enemies.
+- **Magnet** (BUILT M130, PLAN 2.56; LOOT): bits, hearts and gems fly to you from across the room; 1.0 bends enemy shots
+  slightly off course; OC the pulled bits orbit you and hit enemies. Its four pairs (owner picks
+  2026-12-14), BUILT M130: POLARITY (+ Grapple: the hook drags pickups and enemy shots near its
+  line), COLD STORAGE (+ Bank: pulled bits bank double), LIGHTNING ROD (+ Parry: from 1.0 the bend
+  pulls shots in; a parry returns them all), SCRAPYARD (+ Crates: a broken crate flies at you in
+  pieces that hit enemies on the way).
 - **Overheat** (RISK): no cooldown on the dash and the module keys, but each use fills a heat bar;
   a full bar costs a heart. Makes every active module stronger.
 - **Hacking**: later. It needs stage furniture to hack first (turrets and the like).

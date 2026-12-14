@@ -19,6 +19,8 @@ extends CardModule
 ## bullet mods); Infinite ammo's overclocked ramp counts it as fire held (it keeps climbing).
 ## M129 BLADE DANCE (legendary, with Katana and Slow motion): while the slow runs, a parry queues a
 ## strike on its attacker (mod_katana.gd dance_queue) instead of ONE CUT; not slowed, ONE CUT.
+## M130 LIGHTNING ROD (with Magnet 1.0, card-wide): a parry also sends back every shot the magnet bent
+## in that still flies (mod_magnet.gd rod_return).
 ## Draws no RNG.
 
 var stance_left := 0.0       ## seconds of stance left (0: none)
@@ -238,6 +240,9 @@ func _success(foe: Node2D, at: Vector2) -> void:
 				n += 1
 		if n > 0:
 			evo_sign()
+	var magnet := game.card.module("magnet")
+	if magnet != null:
+		magnet.call(&"rod_return", self)   # M130 LIGHTNING ROD: the shots it bent in go back too
 	game.parry_hit_fx(at)
 	game.blade_stop()
 	var katana_m := game.card.module("katana")

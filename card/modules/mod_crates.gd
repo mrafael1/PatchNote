@@ -28,6 +28,9 @@ extends CardModule
 ## and breaks as before, Tuning.card_yeet_damage now 5. YEET broken (Grapple ejected): the held
 ## crate goes back to its tile; the room left or Crates ejected: it never broke (it stands again).
 
+## M130 SCRAPYARD (with Magnet, card-wide): a broken crate flies to the player in pieces that hit the
+## enemies on their way, its loot pulled with them (mod_magnet.gd scrap).
+
 const KINDS: Array[String] = ["bits", "heart", "feet", "hands"]
 const ALL := "all"           ## the jackpot: bits, a heart and a buff
 const SCORE := {"bits": 0.0, "feet": 1.0, "hands": 1.0, "heart": 2.0, "all": 3.0}
@@ -422,6 +425,9 @@ func break_at(index: int, at: Vector2) -> void:
 			start_buff(b)
 			game.crate_fx(at, b)
 		evo_sign(at + Vector2(0, -36))
+	var magnet := game.card.module("magnet")
+	if magnet != null:
+		magnet.call(&"scrap", at)   # M130 SCRAPYARD: the crate flies to the player in pieces, its loot with them
 	if state >= OVERCLOCKED:
 		blasts += 1
 		Explosion.blast(at, Tuning.card_crate_blast_radius, Tuning.card_crate_blast_damage, Tuning.card_crate_blast_knockback,

@@ -1,9 +1,10 @@
-# Modules: what each state gives (build M109)
+# Modules: what each state gives (build M130)
 
 Read from the code (each `card/modules/mod_*.gd` header and `core/tuning.gd`), 2026-12-07.
 M90 reworked Quick-draw, Bank, Lucky Charm (was Lucky 7) and Evolve's widget.
 M108 added Katana (Forge) and Parry (Time): teeth red / violet and violet / cyan.
 M109 added Transform (Chaos) and Trainer (Control): teeth mint / red and cyan / mint. 28 modules.
+M130 added Magnet (Loot): teeth mint / violet. 29 modules.
 A module works on the whole card. **Proto** = PROTOTYPE (as found), **1.0** = one upgrade,
 **OC** = OVERCLOCKED (two upgrades). **Evolved** = the module sits right below an overclocked
 Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the end.
@@ -40,6 +41,7 @@ Evolve and is overclocked too. Snap boosts (touching pairs) are listed at the en
 | **Bank** (15% of every bits gain goes into the bank; a piggy follows and shoots. The savings make it shoot faster and harder at every state: 0+ every 1.5 s for 0.5; 25+ 0.8 s for 1 and its kills bank 2 bits; 50+ 0.65 s for 1.25; 150+ 0.5 s for 1.5) | the piggy reaches 5 tiles | it reaches 9 tiles | it also fires x1.4 faster and x1.5 harder | a second piggy |
 | **Booster** (kills fill a gauge; a full gauge stacks a pack; F opens it: bullet-mod cards on the floor) | 1 card a pack | 2 cards (take one, the other fizzles) | 2 cards, and each gun holds 2 mods | every card can be taken, no floor timer |
 | **Crates** (crates in fight rooms; break one for loot) | 1 crate a room, bits (4) or a heart | up to 3 crates, and buffs: feet (x1.3 speed) or hands (x0.55 reload), 12 s | broken crates blast nearby enemies (2 damage); stronger buffs (x1.45, x0.4) that stack, up to 30 s | every crate also starts both buffs |
+| **Magnet** (M130; every pickup the room drops, bits, hearts, keys, flies to you from across the room; a heart waits while your hearts are full; a wall stops the pull) | the pull | also bends enemy shots coming at you within 2.5 tiles (up to 3 rad/s at you, nothing at the edge: a nudge, not a shield) | a bit pulled from across the room circles you for 1 s and hits each enemy it passes (1 damage), up to 12 at once | the pull goes through walls, and guns lying in the room slide to your feet |
 | **Lucky Charm** (was Lucky 7; changes other modules' luck draws only; a gold kill shows both rolls on two reels, other draws pop two dice) | each draw rolled twice, best kept | also no dud (no skull) | every draw is its jackpot | lucky draws happen twice (two reels, two crate contents, an extra card...) |
 
 ## Risk
@@ -127,7 +129,14 @@ LOADER** (Time-reload + Quick-draw: a perfect reload counts as a switch and star
 hook key sends the whole team charging down the hook's line, trampling what is in the way for x2
 their damage and a push); **BLADE DANCE** (Katana + Parry + Slow motion: while the slow runs every
 parry queues a strike, x2 the blade, instead of ONE CUT; when the slow ends they land in a chain,
-0.1 s apart; not slowed, ONE CUT as before). Touching pairs also **snap** for a small boost:
+0.1 s apart; not slowed, ONE CUT as before).
+**M130 Magnet pairs** (anywhere): **POLARITY** (Magnet + Grapple: the pickups and enemy shots within
+a tile of the flying hook's line ride it back; the pickups are yours, the shots are gone);
+**COLD STORAGE** (Magnet + Bank: a bit pulled from across the room also puts 1 bit straight into
+the bank); **LIGHTNING ROD** (Magnet 1.0 + Parry: the bend pulls shots in, toward you, instead of
+away; a parry also sends back every shot bent in); **SCRAPYARD** (Magnet + Crates: a broken crate
+flies at you in 4 pieces that hit each enemy on their way for 2, its loot pulled with them even
+through walls). Touching pairs also **snap** for a small boost:
 
 | Snap | Pair | Boost |
 |---|---|---|

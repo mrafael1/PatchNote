@@ -316,6 +316,13 @@ static func _sign(g: KitBuf, id: String, x: int, y: int, r: Array) -> void:
 			# A heart, refilling.
 			KitCard.heart_icon(g, x, y + 3)
 			g.rect(x + 10, y + 5, 5, 1, Color.WHITE).rect(x + 12, y + 3, 1, 5, Color.WHITE)
+		# M130.
+		"magnet":
+			# A bit flying into the poles.
+			g.blit(KitMods5.horseshoe(7, 7, 3, 2), x, y + 1)
+			for i in 2:
+				g.rect(x + 10 + i * 3, y + 5, 2, 1, KitArt.c("cyan", 3))
+			KitCard.sym(g, 0, x + 16, y + 1)
 		# M109.
 		"trainer":
 			# Its key: E (M114: the interact key on the player's layout).
