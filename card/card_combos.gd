@@ -54,6 +54,9 @@ const SCRAPYARD := "SCRAPYARD"             ## Magnet + Crates: a broken crate fl
 ## M131 (owner picks 2026-12-14): the Trace module's pair and legendary (card-wide).
 const JUMPER := "JUMPER"                   ## Trace + Teleport: the blink lays trace from where you start to where you land
 const SHORT_CIRCUIT := "SHORT CIRCUIT"     ## Trace + Trainer + Grapple (legendary): a loop captures what is inside; the hook's line is trace
+## M132 (owner approved as drafted 2026-12-14): the Overheat module's pairs (card-wide).
+const COOLANT := "COOLANT"                 ## Overheat + Flask: a drink empties the heat bar
+const RED_HOT := "RED HOT"                 ## Overheat + Parry: a parry vents heat; over half heat the shot goes back burning
 ## M117.6: rows of more than two members that work card-wide (anywhere on the card, as the pairs do),
 ## not as a run of touching bays. M128: STRATEGY MODE too (the newest legendary's way; PLAN Still open).
 const ANYWHERE: Array[String] = [CHEATER, STRATEGY_MODE, STRATEGY_DECK, STAMPEDE, BLADE_DANCE, SHORT_CIRCUIT]   # M129: both new legendaries too; M131: SHORT CIRCUIT
@@ -91,6 +94,8 @@ const TABLE: Array = [
 	[LIGHTNING_ROD, ["magnet", "parry"]],
 	[SCRAPYARD, ["magnet", "crates"]],
 	[JUMPER, ["trace", "teleport"]],   # M131
+	[COOLANT, ["overheat", "flask"]],   # M132
+	[RED_HOT, ["overheat", "parry"]],
 	[CHEATER, ["shop", "gold", "lucky_7"]],
 	[STRATEGY_MODE, ["slow_motion", "anticipation", "path"]],
 	[STRATEGY_DECK, ["slow_motion", "anticipation", "path", "booster"]],   # M128.1: both form (the deck needs the mode)
@@ -119,6 +124,7 @@ const DESC := {
 	POLARITY: "HOOK DRAGS LOOT+SHOTS", COLD_STORAGE: "PULLED BITS BANK X2", LIGHTNING_ROD: "PARRY THE BENT SHOTS",
 	SCRAPYARD: "CRATES FLY AT YOU",
 	JUMPER: "BLINKS LAY TRACE", SHORT_CIRCUIT: "LOOPS CAPTURE INSIDE",   # M131
+	COOLANT: "DRINKS EMPTY THE HEAT", RED_HOT: "PARRIES VENT, BURN",   # M132
 }
 
 ## M127 (owner 2026-12-14, mockup v44): a combo of three chips or more is a LEGENDARY: it gets its own
@@ -257,6 +263,7 @@ const LINKS: Array = [
 ## M109: Transform (mint / red) and Trainer (cyan / mint) bring 28: 149 of the 756.
 ## M130: Magnet (mint / violet) brings 29: 161 of the 812.
 ## M131: Trace (orange / mint) brings 30: 172 of the 870.
+## M132: Overheat (orange / violet) brings 31: 183 of the 930.
 ## M99 (owner 2026-12-08, FEEDBACK 7): Infinite ammo's top teeth were orange (LOADER LINK, a
 ## shorter reload, which does nothing with endless ammo): red now (POWER LINK, damage). 105 snap.
 const EDGES := {
@@ -267,6 +274,7 @@ const EDGES := {
 	"katana": ["red", "violet"], "parry": ["violet", "cyan"],   # M108
 	"transform": ["mint", "red"], "trainer": ["cyan", "mint"],   # M109
 	"magnet": ["mint", "violet"],   # M130: BITS LINK on top (it brings bits), SWIFT LINK under (it bends shots: dodge)
+	"overheat": ["orange", "violet"],   # M132: LOADER LINK on top (a hot barrel), SWIFT LINK under (the dash it frees; test_m94: red / mint tops were full)
 	"trace": ["orange", "mint"],   # M131: copper (LOADER LINK) on top, BITS LINK under (test_m94 keeps 3-7 of a colour an edge: violet / red were full)
 	"level_up": ["orange", "red"], "locked_room": ["orange", "orange"], "lucky_7": ["mint", "mint"],
 	"mutation": ["red", "red"], "path": ["violet", "cyan"], "quick_draw": ["red", "cyan"],
@@ -363,6 +371,7 @@ const SOURCE := {
 	SPEED_LOADER: "time_reload", STAMPEDE: "grapple", BLADE_DANCE: "parry",
 	POLARITY: "magnet", COLD_STORAGE: "magnet", LIGHTNING_ROD: "magnet", SCRAPYARD: "magnet",   # M130
 	JUMPER: "trace", SHORT_CIRCUIT: "trace",   # M131
+	COOLANT: "overheat", RED_HOT: "overheat",   # M132
 }
 
 

@@ -277,7 +277,7 @@ func _claw(foe: Node2D, dmg: float, from: Vector2, push: Vector2) -> void:
 	var h := Component.find(foe, Health) as Health
 	if h == null or h.dead:
 		return
-	h.take(DamageInfo.make(dmg, &"projectile", &"player", from, SOURCE))
+	h.take(DamageInfo.make(dmg * game.heat_boost(), &"projectile", &"player", from, SOURCE))   # M132: Overheat 1.0
 	if h.dead or not is_instance_valid(foe):
 		return
 	var mover := Component.find(foe, Mover) as Mover

@@ -479,7 +479,7 @@ func _charge(i: int, n: TeamMonster, delta: float) -> void:
 	n.strike = maxf(n.strike, 0.1)
 	var d: Vector2 = c["dir"]
 	var hit: Dictionary = c["hit"]
-	var dmg := damage_at(int(m["lv"])) * Tuning.card_stampede_mult
+	var dmg := damage_at(int(m["lv"])) * Tuning.card_stampede_mult * game.heat_boost()   # M132: Overheat 1.0
 	for e in game.get_tree().get_nodes_in_group(&"enemy"):
 		var foe := e as Node2D
 		if foe == null or hit.has(foe) or not EnemyCommon.targetable(foe) or foe.has_meta(&"card_ally") or foe.has_meta(&"card_transforming"):
@@ -571,7 +571,7 @@ func _act(i: int, n: TeamMonster, delta: float) -> void:
 		return
 	var to := foe.global_position - n.global_position
 	var dist := to.length()
-	var dmg := damage_at(int(m["lv"]))
+	var dmg := damage_at(int(m["lv"])) * game.heat_boost()   # M132: Overheat 1.0
 	var blocked := EnemyCommon.ray_hits_world(n, n.global_position, foe.global_position)
 	if absf(to.x) > 4.0:
 		n.flip = to.x < 0.0

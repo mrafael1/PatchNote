@@ -197,8 +197,10 @@ nine pairs below (all but SMELTER) and the legendaries STAMPEDE and BLADE DANCE 
   line), COLD STORAGE (+ Bank: pulled bits bank double), LIGHTNING ROD (+ Parry: from 1.0 the bend
   pulls shots in; a parry returns them all), SCRAPYARD (+ Crates: a broken crate flies at you in
   pieces that hit enemies on the way).
-- **Overheat** (RISK): no cooldown on the dash and the module keys, but each use fills a heat bar;
-  a full bar costs a heart. Makes every active module stronger.
+- **Overheat** (RISK; BUILT M132, PLAN 2.58): no cooldown on the dash and the module keys, but each
+  use fills a heat bar; a full bar costs a heart. 1.0 makes the active modules x1.25 over half heat,
+  OC vents a blast and pays every other time. Its pairs, BUILT M132: COOLANT (+ Flask: a drink empties
+  the bar), RED HOT (+ Parry: a parry vents heat; over half heat the shot goes back burning).
 - **Hacking**: later. It needs stage furniture to hack first (turrets and the like).
 - Dropped: the "cooler" (an adjacent module acts one state higher): it is what Evolve already does.
 

@@ -143,8 +143,9 @@ func blink(dir := Vector2.ZERO) -> bool:
 	if state >= ONE or bomb > 0.0:
 		blasts += 1
 		var grow := 1.0 + Tuning.card_timebomb_grow * bomb
-		last_blast = Tuning.card_teleport_blast_radius * (1.0 + game.card.boost("blink_radius")) * grow
-		Explosion.blast(from, last_blast, Tuning.card_teleport_blast_damage * grow,
+		var hb := game.heat_boost()   # M132: Overheat 1.0 over half heat
+		last_blast = Tuning.card_teleport_blast_radius * (1.0 + game.card.boost("blink_radius")) * grow * hb
+		Explosion.blast(from, last_blast, Tuning.card_teleport_blast_damage * grow * hb,
 				Tuning.card_teleport_blast_knockback, &"blast", &"", false)
 		if bomb > 0.0:
 			bombs += 1

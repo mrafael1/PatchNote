@@ -323,6 +323,12 @@ static func _sign(g: KitBuf, id: String, x: int, y: int, r: Array) -> void:
 			for i in 2:
 				g.rect(x + 10 + i * 3, y + 5, 2, 1, KitArt.c("cyan", 3))
 			KitCard.sym(g, 0, x + 16, y + 1)
+		# M132.
+		"overheat":
+			# A thermometer in the red, heat rising off it.
+			KitMods6.thermo(g, x + 1, y, 12, 0.85)
+			KitMods6.wave(g, x + 9, y + 1, 8, 0, KitArt.c("orange", 4))
+			KitMods6.wave(g, x + 13, y + 3, 6, 3, KitArt.c("orange", 2))
 		# M131.
 		"trace":
 			# A loop of copper closing round a bug, a spark on it.

@@ -140,9 +140,15 @@ func _fire_back(at: Vector2, aim: Vector2, speed: float, dmg: float) -> void:
 	returned += 1
 	if _ricochet(at, aim):
 		return
-	RunState.spawn(Shooter.PROJECTILE, at, {&"kind": &"player_projectile", &"faction": &"player",
-		&"velocity": aim * speed * Tuning.card_parry_back_speed, &"damage": maxf(1.0, dmg) * Tuning.card_parry_back_mult,
+	# M132: Overheat 1.0 over half heat hits harder; RED HOT over half heat sends it back burning.
+	var heat := game.card.module("overheat")
+	var burn := heat != null and bool(heat.call(&"red_hot"))
+	var mult := game.heat_boost() * (Tuning.card_redhot_mult if burn else 1.0)
+	var shot := RunState.spawn(Shooter.PROJECTILE, at, {&"kind": &"player_projectile", &"faction": &"player",
+		&"velocity": aim * speed * Tuning.card_parry_back_speed, &"damage": maxf(1.0, dmg) * Tuning.card_parry_back_mult * mult,
 		&"source_patch": &"card:parry"})
+	if burn:
+		heat.call(&"burning_shot", shot)
 
 
 ## M129 RICOCHET: the shot comes back as a burst of the gun in hand (its damage, its bullet mods)

@@ -208,7 +208,7 @@ func arrived(foe: Node) -> void:
 func stun(foe: Node) -> void:
 	stuns += 1
 	foe.process_mode = Node.PROCESS_MODE_DISABLED
-	_stunned[foe] = RunState.game_time + Tuning.card_hook_stun_s
+	_stunned[foe] = RunState.game_time + Tuning.card_hook_stun_s * game.heat_boost()   # M132: Overheat 1.0
 	var kit := foe.get_node_or_null(^"Kit") as KitActor
 	if kit != null:
 		kit.set(&"stunned", true)

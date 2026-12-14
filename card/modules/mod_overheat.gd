@@ -1,0 +1,245 @@
+extends CardModule
+## OVERHEAT (RISK, M132; owner approved as drafted 2026-12-14, FUTURE_MODULES "New modules"). The
+## verb: push it. While it is slotted the dash and every module key have NO cooldown: the player's
+## Dasher (the classic dash), Teleport's blink (its cooldown and charges: always full), Grapple's
+## throw, Parry's miss cooldown and Transform's beast leap are made ready every tick. Meters and
+## gauges that are not cooldowns stay (Slow motion's meter, Transform's kill gauge, Flask's charges,
+## Trainer's team room). Instead each USE adds Tuning.card_heat_use of heat (a dash, STRATEGY MODE's
+## DASH too: EventBus.player_dashed; a blink; a hook throw by the key, never FISHING BOT's; a parry
+## stance; a Slow motion start; a beast leap; a form started; an E capture, never SHORT CIRCUIT's).
+## Heat cools Tuning.card_heat_cool a second (game time: on enemy turns only in a turn fight). Nothing
+## heats in the armory (a test range); it still cools there.
+## A full bar (1.0) costs a heart (Health.take, the normal hurt: a DamageInfo of kind &"heat", the
+## player's own faction, so no module guard takes it and the room's grace does not stop it) and the
+## bar is empty again. While the player is invulnerable (a dash's, a blink's, a hit's i-frames) the
+## full bar WAITS at 100% and costs the heart when they end: i-frames are respected, never spent.
+## While it waits the cooldowns run as usual (chaining dashes cannot hold the i-frames up forever).
+## States: PROTOTYPE as above. 1.0: while the heat is over Tuning.card_heat_boost_at the active
+## modules are Tuning.card_heat_boost stronger (CardGame.heat_boost: the blink's blast damage and
+## radius, the hook's damage and its stun, the parried shot's damage, the slow's meter drains that
+## much slower, the beast's swipe and slam, the team's hits). OVERCLOCKED: a full bar VENTS: a blast
+## round the player (card_heat_vent_radius, card_heat_vent_damage, Explosion.blast, the player is not
+## pushed) and the heart is paid only every other time (the 1st, 3rd, 5th... full bar).
+## EVOLVED (Evolve overclocked right above it): the first full bar of each room vents with no heart
+## at all (a lime sign).
+## Pairs (card-wide, CardCombos):
+##   COOLANT (Flask)  a drink empties the bar.
+##   RED HOT (Parry)  each parry vents Tuning.card_redhot_vent of heat; a shot parried while the heat
+##                    is over card_redhot_at goes back BURNING: x card_redhot_mult damage and a flame
+##                    trail (OverheatFx).
+## Ejected: the heat is gone; the cooldowns run again as usual. Draws no RNG.
+
+const SOURCE := &"card:overheat"
+
+var heat := 0.0              ## 0..1
+var uses := 0                ## uses that heated it
+var fulls := 0               ## full bars
+var hearts := 0              ## hearts it cost
+var vents := 0               ## OVERCLOCKED: vent blasts
+var free_vents := 0          ## evolved: full bars that cost nothing (once a room)
+var cools := 0               ## COOLANT: drinks that emptied the bar
+var red_vents := 0           ## RED HOT: parries that vented heat
+var burning := 0             ## RED HOT: shots sent back burning
+var waits := 0               ## full bars that waited out i-frames
+var shots: Array = []        ## burning shots in flight (OverheatFx draws their flames)
+var fx: Node2D
+var _seen := {}              ## a counter's name -> its last value
+var _dashes := 0             ## EventBus.player_dashed while slotted
+var _oc_fulls := 0           ## OVERCLOCKED: full bars so far (odd: a heart)
+var _free_spent := false     ## evolved: this room's free vent is used
+var _vent_until := -1.0      ## real seconds the widget shows a vent / a heart until
+var _cool_until := -1.0      ## real seconds the widget shows COOLANT's drink until
+var _waiting := false
+
+
+func on_slot() -> void:
+	_seen = {}
+	_count_uses(false)
+	if not EventBus.player_dashed.is_connected(_on_dashed):
+		EventBus.player_dashed.connect(_on_dashed)
+	_show_fx()
+
+
+func on_eject() -> void:
+	heat = 0.0
+	_waiting = false
+	shots = []
+	if EventBus.player_dashed.is_connected(_on_dashed):
+		EventBus.player_dashed.disconnect(_on_dashed)
+	if is_instance_valid(fx):
+		fx.queue_free()
+	fx = null
+
+
+func on_room_entered(_room: StageRoom) -> void:
+	_free_spent = false
+	shots = []
+	_show_fx()
+
+
+func _show_fx() -> void:
+	if is_instance_valid(fx) or game == null or not is_instance_valid(game.world):
+		return
+	fx = OverheatFx.new()
+	fx.name = "OverheatFx"
+	fx.set(&"overheat", self)
+	game.world.add_child(fx)
+
+
+func _on_dashed() -> void:
+	_dashes += 1
+
+
+## 1.0 and up, the heat over Tuning.card_heat_boost_at: the active modules hit harder.
+func boosting() -> bool:
+	return state >= ONE and heat > Tuning.card_heat_boost_at
+
+
+## RED HOT: a parry now sends the shot back burning.
+func red_hot() -> bool:
+	return game != null and game.card.has_combo(CardCombos.RED_HOT) and heat > Tuning.card_redhot_at
+
+
+## Parry's _fire_back: `shot` went back burning (RED HOT).
+func burning_shot(shot: Node) -> void:
+	burning += 1
+	if shot != null:
+		shots.append(shot)
+	game.combo_fired(CardCombos.RED_HOT, id)
+
+
+func tick(delta: float) -> void:
+	if not _waiting:
+		_cooldowns()   # a full bar waiting out i-frames lets the keys cool as usual: no endless i-frame chain
+	var n := _count_uses(true)
+	if n > 0 and not game.terminal.is_open:
+		heat = minf(1.0, heat + Tuning.card_heat_use * n)
+		uses += n
+	_pairs()
+	if heat >= 1.0 - 0.0001:
+		_full()
+	elif not _waiting:
+		heat = maxf(0.0, heat - Tuning.card_heat_cool * delta)
+	shots = shots.filter(func(s: Variant) -> bool: return is_instance_valid(s) and not (s as Node).is_queued_for_deletion())
+
+
+## The dash and the module keys are ready again (cooldowns only: never a meter or a gauge).
+func _cooldowns() -> void:
+	if is_instance_valid(game.player):
+		var dasher := Component.find(game.player, Dasher) as Dasher
+		if dasher != null:
+			dasher.set(&"_cooldown_left", 0.0)
+	var tele := game.card.module("teleport")
+	if tele != null:
+		tele.set(&"cooldown", 0.0)
+		tele.set(&"charges", int(tele.call(&"max_charges")))
+	var hook := game.card.module("grapple")
+	if hook != null:
+		hook.set(&"cooldown", 0.0)
+	var parry := game.card.module("parry")
+	if parry != null:
+		parry.set(&"cool_left", 0.0)
+	var beast := game.card.module("transform")
+	if beast != null:
+		beast.set(&"_leap_cool", 0.0)
+
+
+## The uses since the last look (`add` false: only remembers where each counter stands).
+func _count_uses(add: bool) -> int:
+	var now := {"dash": _dashes}
+	var tele := game.card.module("teleport")
+	if tele != null:
+		now["blink"] = int(tele.get(&"used"))
+	var hook := game.card.module("grapple")
+	if hook != null:
+		now["hook"] = int(hook.get(&"throws")) - int(hook.get(&"auto_throws"))
+	var parry := game.card.module("parry")
+	if parry != null:
+		now["parry"] = int(parry.get(&"stances"))
+	var slow := game.card.module("slow_motion")
+	if slow != null:
+		now["slow"] = int(slow.get(&"used"))
+	var beast := game.card.module("transform")
+	if beast != null:
+		now["leap"] = int(beast.get(&"leaps"))
+		now["form"] = int(beast.get(&"forms"))
+	var team := game.card.module("trainer")
+	if team != null:
+		var trace := game.card.module("trace")
+		now["capture"] = int(team.get(&"captures")) - (int(trace.get(&"captured")) if trace != null else 0)
+	var n := 0
+	for k: String in now:
+		var v := int(now[k])
+		if add and _seen.has(k):
+			n += maxi(0, v - int(_seen[k]))
+		_seen[k] = v
+	return n
+
+
+## COOLANT and RED HOT read their partners' counters.
+func _pairs() -> void:
+	var flask := game.card.module("flask")
+	if flask != null:
+		var d := int(flask.get(&"drinks"))
+		if _seen.has("drinks") and d > int(_seen["drinks"]) and game.card.has_combo(CardCombos.COOLANT):
+			heat = 0.0
+			_waiting = false
+			cools += 1
+			_cool_until = RunState.real_time() + 0.8
+			game.combo_fired(CardCombos.COOLANT, id)
+			if is_instance_valid(fx):
+				fx.call(&"steam")
+		_seen["drinks"] = d
+	var parry := game.card.module("parry")
+	if parry != null:
+		var p := int(parry.get(&"parries"))
+		if _seen.has("parries") and p > int(_seen["parries"]) and game.card.has_combo(CardCombos.RED_HOT):
+			var k := p - int(_seen["parries"])
+			heat = maxf(0.0, heat - Tuning.card_redhot_vent * k)
+			red_vents += k
+			if heat < 1.0:
+				_waiting = false
+		_seen["parries"] = p
+
+
+## The bar is full: a heart (OVERCLOCKED: every other time, and a vent blast; evolved: the room's
+## first is free), then it is empty. Waits while the player cannot be hurt.
+func _full() -> void:
+	heat = 1.0
+	if not is_instance_valid(game.player):
+		return
+	var h := Component.find(game.player, Health) as Health
+	if h == null or h.dead:
+		return
+	if h.is_invulnerable():
+		if not _waiting:
+			waits += 1
+		_waiting = true
+		return
+	_waiting = false
+	fulls += 1
+	var pay := true
+	var me: Vector2 = game.player.global_position
+	if state >= OVERCLOCKED:
+		_oc_fulls += 1
+		pay = _oc_fulls % 2 == 1
+		vents += 1
+		Explosion.blast(me, Tuning.card_heat_vent_radius, Tuning.card_heat_vent_damage,
+				Tuning.card_heat_vent_knockback, &"blast", SOURCE, false)
+	if evolved() and not _free_spent:
+		_free_spent = true
+		free_vents += 1
+		pay = false
+		evo_sign()
+	heat = 0.0
+	_vent_until = RunState.real_time() + 0.8
+	if is_instance_valid(fx):
+		fx.call(&"burnt" if pay else &"vent", me)
+	if pay and h.take(DamageInfo.make(Tuning.card_heat_heart, &"heat", &"player", me, SOURCE)):
+		hearts += 1
+
+
+func widget_state() -> Dictionary:
+	var now := RunState.real_time()
+	return {"level": state, "heat": heat, "hot": boosting(), "vent": now < _vent_until, "cool": now < _cool_until,
+		"free": state >= OVERCLOCKED and _oc_fulls % 2 == 1, "wait": _waiting}

@@ -246,6 +246,8 @@ static func icon(id: String, tag: String) -> KitBuf:
 		return KitMods4.icon(id, r)   # M109
 	if KitMods5.has(id):
 		return KitMods5.icon(id, r)   # M130
+	if KitMods6.has(id):
+		return KitMods6.icon(id, r)   # M132
 	b.rect(4, 4, 8, 8, r[3]).rect(6, 6, 4, 4, Color.WHITE)
 	return b
 
@@ -559,6 +561,8 @@ static func _widget_1(id: String, s: Dictionary, t: float) -> KitBuf:
 				KitMods4.widget(g, id, s, t)   # M109
 			elif KitMods5.has(id):
 				KitMods5.widget(g, id, s, t)   # M130
+			elif KitMods6.has(id):
+				KitMods6.widget(g, id, s, t)   # M132
 			else:
 				_plate(g, 0, 0, WW, WH, KitArt.ramp("grey"))
 	_margin_fix(g, id)
@@ -1468,6 +1472,8 @@ static func sweep_state(id: String, s: Dictionary, u: float) -> Dictionary:
 		return KitMods4.sweep(id, s, u)
 	if KitMods5.has(id):
 		return KitMods5.sweep(id, s, u)   # M130
+	if KitMods6.has(id):
+		return KitMods6.sweep(id, s, u)   # M132
 	var o := s.duplicate()
 	var up := sin(u * PI)
 	match id:

@@ -140,7 +140,7 @@ func test_jumper_and_short_circuit_are_in_the_table() -> void:
 	assert_true(CardCombos.JUMPER in CardCombos.formed(["trace", "gold", "", "teleport"]), "JUMPER works card-wide")
 	assert_true(CardCombos.SHORT_CIRCUIT in CardCombos.formed(["trace", "gold", "trainer", "grapple"]), "SHORT CIRCUIT anywhere")
 	assert_false(CardCombos.SHORT_CIRCUIT in CardCombos.formed(["trace", "trainer", "", ""]), "it needs all three")
-	assert_eq(CardCombos.TABLE.size(), 37)
+	assert_eq(CardCombos.TABLE.size(), 39)   # M132: COOLANT, RED HOT
 
 
 # --- 2. the loop ----------------------------------------------------------------------------------
