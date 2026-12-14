@@ -4,8 +4,10 @@ extends RefCounted
 ## its widget (a layout per state: KitStates.BY_LEVEL) and install sweep, and what it draws in the
 ## room (MagnetFx): SCRAPYARD's crate pieces and the bend's field spark. Presentation only: plain
 ## values in, pixels out. No RNG, no rules.
+## M131: the Trace module's too: its icon (a copper loop round a spark), its widget per state, its
+## sweep and the copper loop the install sign draws (TraceFx draws the room's trace itself).
 
-const IDS: Array[String] = ["magnet"]
+const IDS: Array[String] = ["magnet", "trace"]
 static var _shoe: KitBuf   ## the widget's horseshoe, drawn once
 const SCRAP_KINDS := 4
 ## The crate's pieces (the crate's wood, its iron band): a board, a corner, a splinter, a band bit.
@@ -49,8 +51,15 @@ static func horseshoe(w: int, h: int, arm: int, tip: int) -> KitBuf:
 	return b.outlined(KitArt.ink())
 
 
-## The module's 16 x 16 icon: the horseshoe, poles up, the field between its poles.
-static func icon(_id: String, _r: Array) -> KitBuf:
+## The module's 16 x 16 icon: the horseshoe, poles up, the field between its poles. M131 Trace: a
+## copper loop closed round a cyan spark, a pad where it closed.
+static func icon(id: String, _r: Array) -> KitBuf:
+	if id == "trace":
+		var t := KitBuf.new(16, 16)
+		loop(t, 1, 2, 14, 12, KitArt.ramp("orange"), true)
+		t.grid(["..X", ".X.", "XXX", ".X.", "X.."], {"X": KitArt.c("cyan", 4)}, 7, 5)
+		t.put(6, 7, KitArt.c("cyan", 2)).put(10, 7, KitArt.c("cyan", 2))
+		return t
 	var b := KitBuf.new(16, 16)
 	var m := horseshoe(11, 10, 3, 3).rot90().rot90().rot90()   # poles up: 12 x 13
 	b.blit(m, 2, 1)
@@ -58,13 +67,22 @@ static func icon(_id: String, _r: Array) -> KitBuf:
 	return b
 
 
-static func widget(g: KitBuf, _id: String, s: Dictionary, t: float) -> void:
-	_magnet(g, s, t)
+static func widget(g: KitBuf, id: String, s: Dictionary, t: float) -> void:
+	if id == "trace":
+		_trace(g, s, t)
+	else:
+		_magnet(g, s, t)
 
 
 ## A widget's state `u` (0..1) through its install sweep: the field wakes, the counter climbs.
-static func sweep(_id: String, s: Dictionary, u: float) -> Dictionary:
+## M131 Trace: the loop is laid, then it zaps.
+static func sweep(id: String, s: Dictionary, u: float) -> Dictionary:
 	var out := s.duplicate()
+	if id == "trace":
+		out["lay"] = u > 0.1 and u < 0.6
+		out["zap"] = u >= 0.6 and u < 0.9
+		out["n"] = 1 if u >= 0.6 else 0
+		return out
 	out["pull"] = u > 0.15 and u < 0.85
 	out["n"] = int(round(u * 3.0))
 	return out
@@ -172,3 +190,122 @@ static func spark(rod: bool) -> KitBuf:
 	var r := KitArt.ramp("mint" if rod else "violet")
 	return KitBuf.new(9, 9).grid(["..kXXXk..", ".X.....X.", "k.......k", "X.......X", "X.......X", "X.......X", "k.......k", ".X.....X.",
 		"..kXXXk.."], {"X": r[4], "k": r[2]}, 0, 0)
+
+
+# --- M131: Trace ---------------------------------------------------------------------------------
+
+## A rectangular copper trace loop `w` x `h` at (x, y): 2 px wide, cut corners, a lit top edge, ink
+## round it (`pads`: a solder pad on its bottom edge where the loop closed).
+static func loop(g: KitBuf, x: int, y: int, w: int, h: int, cu: Array, pads := false) -> void:
+	var k := KitArt.ink()
+	for i in range(1, w - 1):
+		for j: int in [0, h - 1]:
+			g.put(x + i, y + j, k)
+	for j in range(1, h - 1):
+		for i: int in [0, w - 1]:
+			g.put(x + i, y + j, k)
+	for i in range(2, w - 2):
+		g.put(x + i, y + 1, cu[4]).put(x + i, y + h - 2, cu[2])
+	for j in range(2, h - 2):
+		g.put(x + 1, y + j, cu[3]).put(x + w - 2, y + j, cu[2])
+	g.put(x + 1, y + 1, k).put(x + w - 2, y + 1, k).put(x + 1, y + h - 2, k).put(x + w - 2, y + h - 2, k)
+	for j in range(2, h - 2):
+		g.put(x + 2, y + j, k).put(x + w - 3, y + j, k)
+	for i in range(3, w - 3):
+		g.put(x + i, y + 2, k).put(x + i, y + h - 3, k)
+	if pads:
+		var m := x + w / 2
+		g.rect(m - 1, y + h - 3, 3, 3, KitArt.c("gold", 4)).put(m, y + h - 2, k)
+
+
+## The loop the widget draws: its points round the window's square (clockwise from the top left).
+static func _ring_pts() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for i in range(9, 33):
+		out.append(Vector2i(i, 9))
+	for j in range(9, 33):
+		out.append(Vector2i(33, j))
+	for i in range(33, 9, -1):
+		out.append(Vector2i(i, 33))
+	for j in range(33, 9, -1):
+		out.append(Vector2i(9, j))
+	return out
+
+
+## Trace. s: level, n (loops closed), lay (a trace is being laid now), zap (a loop just zapped),
+## hold (overclocked: the walk trace's key held).
+## PROTOTYPE: a copper loop in its window laid by a running head, a bug inside, the counter.
+## 1.0: + the stun lamp (stars over a bolt). OVERCLOCKED: + the walk lamp (the dash key's cap, a
+## footprint trail).
+static func _trace(g: KitBuf, s: Dictionary, t: float) -> void:
+	var r := KitArt.ramp("orange")
+	var k := KitArt.ink()
+	var lv := clampi(int(s.get("level", 1)), 0, 2)
+	var still := bool(s.get("still", false))
+	var lay := bool(s.get("lay", false))
+	var zap := bool(s.get("zap", false))
+	var cy := KitArt.ramp("cyan")
+	var gd := KitArt.ramp("gold")
+	KitCard._plate_c(g, 0, 0, KitCard.WW, KitCard.WH, r[0], r[2], KitArt.plate_lo(r), r[1])
+	KitCard._lcd(g, 3, 3, 38, 38, true)
+	# The board's grid, faint.
+	for j in range(6, 40, 6):
+		for i in range(6, 40, 6):
+			g.put(i, j, KitArt.c("ink", 2))
+	# The loop: laid by a head running round it (lay), whole and dim (rest), whole and bright (zap).
+	var ring := _ring_pts()
+	var u := 1.0 if still or not lay else fmod(t * 0.9, 1.0)
+	var shown := ring.size() if not lay or still else roundi(u * ring.size())
+	for i in shown:
+		var p: Vector2i = ring[i]
+		var c: Color = (cy[4] if (i / 3) % 2 == int(t * 12.0) % 2 and not still else Color.WHITE) if zap else (gd[3] if lay else r[3])
+		g.rect(p.x, p.y, 2, 2, c)
+	if lay and not still and shown > 0 and shown < ring.size():
+		var h: Vector2i = ring[shown - 1]
+		g.rect(h.x - 1, h.y - 1, 4, 4, Color.WHITE)
+	# The pads where pieces meet.
+	for q: Vector2i in [Vector2i(8, 8), Vector2i(32, 8), Vector2i(8, 32), Vector2i(32, 32)]:
+		g.rect(q.x, q.y, 4, 4, k).rect(q.x + 1, q.y + 1, 2, 2, gd[4] if zap else gd[2])
+	# The bug inside; a zap lights it cyan.
+	g.grid(KitMods.BUG, {"X": cy[4] if zap else KitArt.c("red", 3), "k": k}, 19, 19)
+	if zap and not still:
+		g.grid(["..X", ".X.", "XXX", ".X.", "X.."], {"X": Color.WHITE}, 26, 15)
+	# The counter: loops closed.
+	g.rect(43, 3, 18, 10, k).rect(44, 4, 16, 8, KitArt.c("ink", 1))
+	var num := str(clampi(int(s.get("n", 0)), 0, 999))
+	var nw := num.length() * 4 - 1
+	KitCard.digits3(g, num, 52 - nw / 2, 6, gd[4] if zap else gd[2])
+	if lv >= 1:
+		# The stun lamp: a bolt and two stars over it.
+		g.rect(43, 15, 18, 12, k).rect(44, 16, 16, 10, KitArt.c("ink", 1))
+		var bc: Color = cy[4] if zap else cy[1]
+		g.grid(["..XX", ".XX.", "XXXX", ".XX.", "XX.."], {"X": bc}, 50, 19)
+		var sc: Color = gd[4] if zap else gd[1]
+		g.grid([".X.", "XXX", ".X."], {"X": sc}, 45, 17).grid([".X.", "XXX", ".X."], {"X": sc}, 56, 17)
+		if lv >= 2:
+			# The walk lamp: the dash key's cap and the trace behind a footprint.
+			var hold := bool(s.get("hold", false))
+			g.rect(43, 29, 18, 12, k).rect(44, 30, 16, 10, KitArt.c("ink", 1))
+			g.rect(45, 31, 7, 8, k).rect(46, 32, 5, 6, gd[4] if hold else KitArt.c("bone", 2))
+			g.grid(["..X..", ".XXX.", "XXXXX", ".XXX."], {"X": k}, 46, 33)
+			for i in 3:
+				g.rect(53 + i * 2, 37, 1, 1, gd[3] if hold else r[2])
+			g.rect(53, 34, 6, 1, gd[3] if hold else r[2])
+		else:
+			KitCard.screw(g, 46, 33)
+			KitCard.screw(g, 55, 33)
+	else:
+		KitCard.screw(g, 46, 20)
+		KitCard.screw(g, 55, 33)
+
+
+## TraceFx: the colours of a trace `age` (0..1 of its life) old: [glow, core].
+static func trace_cols(age: float) -> Array[Color]:
+	var r := KitArt.ramp("orange")
+	var gd := KitArt.ramp("gold")
+	var fade := clampf(1.0 - age, 0.25, 1.0)
+	var glow: Color = r[2]
+	glow.a = 0.9 * fade
+	var core: Color = gd[3] if age < 0.5 else r[3]
+	core.a = fade
+	return [glow, core]

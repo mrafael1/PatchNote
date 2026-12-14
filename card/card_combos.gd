@@ -51,9 +51,12 @@ const POLARITY := "POLARITY"               ## Magnet + Grapple: the hook drags t
 const COLD_STORAGE := "COLD STORAGE"       ## Magnet + Bank: a bit pulled from across the room banks double
 const LIGHTNING_ROD := "LIGHTNING ROD"     ## Magnet + Parry: from Magnet 1.0 the bend pulls shots in; a parry returns every one bent in
 const SCRAPYARD := "SCRAPYARD"             ## Magnet + Crates: a broken crate flies to you in pieces that hit enemies on the way
+## M131 (owner picks 2026-12-14): the Trace module's pair and legendary (card-wide).
+const JUMPER := "JUMPER"                   ## Trace + Teleport: the blink lays trace from where you start to where you land
+const SHORT_CIRCUIT := "SHORT CIRCUIT"     ## Trace + Trainer + Grapple (legendary): a loop captures what is inside; the hook's line is trace
 ## M117.6: rows of more than two members that work card-wide (anywhere on the card, as the pairs do),
 ## not as a run of touching bays. M128: STRATEGY MODE too (the newest legendary's way; PLAN Still open).
-const ANYWHERE: Array[String] = [CHEATER, STRATEGY_MODE, STRATEGY_DECK, STAMPEDE, BLADE_DANCE]   # M129: both new legendaries too
+const ANYWHERE: Array[String] = [CHEATER, STRATEGY_MODE, STRATEGY_DECK, STAMPEDE, BLADE_DANCE, SHORT_CIRCUIT]   # M129: both new legendaries too; M131: SHORT CIRCUIT
 
 ## [name, members], in table order (combos() lists what it finds in this order).
 const TABLE: Array = [
@@ -87,11 +90,13 @@ const TABLE: Array = [
 	[COLD_STORAGE, ["magnet", "bank"]],
 	[LIGHTNING_ROD, ["magnet", "parry"]],
 	[SCRAPYARD, ["magnet", "crates"]],
+	[JUMPER, ["trace", "teleport"]],   # M131
 	[CHEATER, ["shop", "gold", "lucky_7"]],
 	[STRATEGY_MODE, ["slow_motion", "anticipation", "path"]],
 	[STRATEGY_DECK, ["slow_motion", "anticipation", "path", "booster"]],   # M128.1: both form (the deck needs the mode)
 	[STAMPEDE, ["trainer", "swarm", "grapple"]],   # M129: HIVE MIND forms with it
-	[BLADE_DANCE, ["katana", "parry", "slow_motion"]],   # M129: ONE CUT and FOCUS form with it (BLADE DANCE wins while slowed)
+	[BLADE_DANCE, ["katana", "parry", "slow_motion"]],
+	[SHORT_CIRCUIT, ["trace", "trainer", "grapple"]],   # M131: works with STAMPEDE's two (both can form: 5 chips)   # M129: ONE CUT and FOCUS form with it (BLADE DANCE wins while slowed)
 ]
 
 ## M98 (owner 2026-12-09): what each secret combo does, one tag line (22 characters at most): the
@@ -113,6 +118,7 @@ const DESC := {
 	STAMPEDE: "HOOK SENDS THE TEAM", BLADE_DANCE: "SLOWED PARRIES CHAIN",
 	POLARITY: "HOOK DRAGS LOOT+SHOTS", COLD_STORAGE: "PULLED BITS BANK X2", LIGHTNING_ROD: "PARRY THE BENT SHOTS",
 	SCRAPYARD: "CRATES FLY AT YOU",
+	JUMPER: "BLINKS LAY TRACE", SHORT_CIRCUIT: "LOOPS CAPTURE INSIDE",   # M131
 }
 
 ## M127 (owner 2026-12-14, mockup v44): a combo of three chips or more is a LEGENDARY: it gets its own
@@ -124,6 +130,7 @@ const LEGEND := {
 	STRATEGY_DECK: ["YOUR ACTIONS ARE A HAND OF CARDS", "DRAW 4 EACH TURN, PLAY UP TO 3"],
 	STAMPEDE: ["THE HOOK SENDS THE TEAM", "YOUR MONSTERS CHARGE DOWN ITS LINE"],
 	BLADE_DANCE: ["SLOWED PARRIES CHAIN", "EACH PARRY IN SLOW-MO QUEUES A STRIKE"],
+	SHORT_CIRCUIT: ["LOOPS CAPTURE WHAT'S INSIDE", "THE HOOK'S LINE CLOSES LOOPS FROM AFAR"],   # M131
 }
 
 
@@ -249,6 +256,7 @@ const LINKS: Array = [
 ## M108: Katana and Parry bring 26 modules: 125 of the 650 ordered pairs snap.
 ## M109: Transform (mint / red) and Trainer (cyan / mint) bring 28: 149 of the 756.
 ## M130: Magnet (mint / violet) brings 29: 161 of the 812.
+## M131: Trace (orange / mint) brings 30: 172 of the 870.
 ## M99 (owner 2026-12-08, FEEDBACK 7): Infinite ammo's top teeth were orange (LOADER LINK, a
 ## shorter reload, which does nothing with endless ammo): red now (POWER LINK, damage). 105 snap.
 const EDGES := {
@@ -259,6 +267,7 @@ const EDGES := {
 	"katana": ["red", "violet"], "parry": ["violet", "cyan"],   # M108
 	"transform": ["mint", "red"], "trainer": ["cyan", "mint"],   # M109
 	"magnet": ["mint", "violet"],   # M130: BITS LINK on top (it brings bits), SWIFT LINK under (it bends shots: dodge)
+	"trace": ["orange", "mint"],   # M131: copper (LOADER LINK) on top, BITS LINK under (test_m94 keeps 3-7 of a colour an edge: violet / red were full)
 	"level_up": ["orange", "red"], "locked_room": ["orange", "orange"], "lucky_7": ["mint", "mint"],
 	"mutation": ["red", "red"], "path": ["violet", "cyan"], "quick_draw": ["red", "cyan"],
 	"shop": ["violet", "violet"], "slow_motion": ["violet", "red"], "swarm": ["red", "mint"],
@@ -353,6 +362,7 @@ const SOURCE := {
 	RICOCHET: "parry", PIGGYBACK: "bank", TIME_BOMB: "timer", DOUBLE_OR_NOTHING: "locked_room",
 	SPEED_LOADER: "time_reload", STAMPEDE: "grapple", BLADE_DANCE: "parry",
 	POLARITY: "magnet", COLD_STORAGE: "magnet", LIGHTNING_ROD: "magnet", SCRAPYARD: "magnet",   # M130
+	JUMPER: "trace", SHORT_CIRCUIT: "trace",   # M131
 }
 
 

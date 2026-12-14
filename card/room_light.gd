@@ -835,6 +835,10 @@ func _gather(view: RoomView) -> void:
 			var at := (s as Node2D).global_position / px_w
 			_light(at, 10.0, 0.18)
 			halos.append([at, 6, red, 0.9])
+	for n in tree.get_nodes_in_group(&"card_trace"):
+		# M131: the Trace module's copper lights the floor along it (TraceFx.light_chains).
+		for row: Array in n.call(&"light_chains"):
+			_chain_segs(row[0], 0.0, 1.0, float(row[1]))
 	for q in tree.get_nodes_in_group(&"pickup"):
 		if q is Node2D:
 			var at := (q as Node2D).global_position / px_w

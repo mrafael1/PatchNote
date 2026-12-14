@@ -214,7 +214,7 @@ second draft; tags and teeth colours are not chosen.
 
 | Module | The verb | PROTOTYPE | 1.0 | OVERCLOCKED |
 |---|---|---|---|---|
-| TRACE | Encircle: the dash lays a copper trace; a closed loop short-circuits what is inside | a 2 s trace from the dash only; a loop zaps 2 | the trace lasts 3 s and the zap stuns 0.5 s | hold the key to lay the trace while walking |
+| TRACE (BUILT M131, PLAN 2.57; MOVE) | Encircle: the dash lays a copper trace; a closed loop short-circuits what is inside | a 2 s trace from the dash only; a loop zaps 2 | the trace lasts 3 s and the zap stuns 0.5 s | hold the key to lay the trace while walking |
 | UNDO | Take it back: a key rewinds you (not the world) | 2 s back, position only, an 8 s cooldown | 3 s back, the magazine too | also the hearts lost in those 3 s, once a room |
 | CURSOR | The mouse pointer is a body in the room | it pokes what it touches (1 damage, each enemy once a second) | a poke stuns 0.3 s; click-drag moves pickups and crates | click-drag a common enemy and drop it (never an elite or a boss) |
 | PORT FORWARDING | Redirect: two linked ports, a shot that enters one leaves the other | your shots; the ports last 6 s | the ports stay until replaced; a forwarded shot hits x1.25 | enemy shots are forwarded too |
@@ -244,8 +244,9 @@ shoots, CURSOR's box-select, PORT FORWARDING carrying the player.
   from its bay to a socket, gold traces lock them, "LEGENDARY COMBO" + the name at x3 + one line
   saying the new rule, then a gold chip docks in the buff bar. No rays or halos. Defaults: once a
   run, full stop, reduce_flashing shows the band complete with no white frames or flying chips.
-- **SHORT CIRCUIT** (TRACE + Trainer + Grapple): everything inside a closed loop is captured at
-  once; the hook closes loops from afar.
+- **SHORT CIRCUIT** (BUILT M131, PLAN 2.57; TRACE + Trainer + Grapple): everything inside a closed loop is captured at
+  once; the hook closes loops from afar. With it, the pair **JUMPER** (TRACE + Teleport: the blink
+  lays trace from where you start to where you land; BUILT M131, owner pick 2026-12-14).
 - **HOTFIX** (Mutation + Path + Lucky Charm): at each room's door, pick one line of patch notes for
   that room (a nerf to them, a removal, a trade for you).
 - Not picked: FORK() (UNDO + Trainer + Slow motion: each undo leaves a replaying past self). The

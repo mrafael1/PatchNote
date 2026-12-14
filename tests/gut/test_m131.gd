@@ -1,0 +1,422 @@
+extends GutTest
+## M131 (owner picks 2026-12-14): the TRACE module (MOVE): the dash lays a copper trace, a closed loop
+## zaps what is inside; its pair JUMPER (Teleport) and its legendary SHORT CIRCUIT (Trainer + Grapple).
+## Every test here fails on the M130 tree (no "trace" module, no such CardCombos names, no
+## Trainer.capture(any_hp), no CardStrategy hook).
+## The card run opens neither the save nor the telemetry log; the log is redirected anyway.
+
+const TEST_LOG := "user://m131_check/runs.jsonl"
+const DT := 1.0 / 60.0
+
+var game: CardGame
+
+
+func before_each() -> void:
+	SaveGame.go_inert()
+	Telemetry.log_path = TEST_LOG
+	RunState.reset(1)
+	StageRoom.set_size(StageRoom.BASE_COLS, StageRoom.BASE_ROWS)
+	CardGame.force_art = CardGame.ART_MIN
+	CardGame.next_room = ""
+	CardGame.next_stage_no = 0
+
+
+func after_each() -> void:
+	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = false
+	if is_instance_valid(game):
+		await wait_physics_frames(2)
+		game.free()
+	game = null
+	RunState.clear_pauses()
+	RunState.reset(0)
+	RunState.world = null
+	StageRoom.set_size(StageRoom.BASE_COLS, StageRoom.BASE_ROWS)
+	CardGame.force_art = Vector2i.ZERO
+	CardGame.next_room = ""
+	CardGame.next_stage_no = 0
+	Telemetry.log_path = Telemetry.DEFAULT_PATH
+
+
+func _boot() -> void:
+	CardGame.next_stage_no = 1
+	CardGame.next_seed = 7
+	game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
+	add_child(game)
+	await wait_physics_frames(3)
+	RunState.invincible = true
+	game.legend_show.manual = true
+	await _kill_all()
+	await wait_physics_frames(1)
+
+
+func _foes() -> Array[Node]:
+	var out: Array[Node] = []
+	for e in get_tree().get_nodes_in_group(&"enemy"):
+		if not e.is_queued_for_deletion():
+			out.append(e)
+	return out
+
+
+func _kill_all() -> void:
+	for round_n in 3:
+		for e in _foes():
+			var h := Component.find(e, Health) as Health
+			if h != null and not h.dead:
+				h.kill(DamageInfo.make(999.0, &"projectile", &"player", (e as Node2D).global_position, &""))
+		await wait_physics_frames(4)
+	for p in get_tree().get_nodes_in_group(&"enemy_projectile"):
+		p.queue_free()
+	await wait_physics_frames(1)
+
+
+func _slot(id: String, bay: int, state := 0) -> CardModule:
+	assert_true(game.card.slot_in(id, bay, state), "slot %s in bay %d" % [id, bay])
+	return game.card.module(id)
+
+
+func _me() -> Vector2:
+	return game.player.global_position
+
+
+## A held-still enemy `off` from the player (40 HP).
+func _foe(off: Vector2) -> Node2D:
+	var foe := CardFoes.spawn("trojan", _me() + off) as Node2D
+	await wait_physics_frames(2)
+	foe.process_mode = Node.PROCESS_MODE_DISABLED
+	foe.global_position = _me() + off
+	var h := Component.find(foe, Health) as Health
+	h.min_max_hp = 40.0
+	h.hp_ratio = 1.0
+	return foe
+
+
+func _hp(foe: Node) -> float:
+	return (Component.find(foe, Health) as Health).hp()
+
+
+func _gone(n: Variant) -> bool:
+	return not is_instance_valid(n) or (n as Node).is_queued_for_deletion()
+
+
+## A square of side `s` round point `c`, laid as four straight lines (the player's moves).
+func _square(t: CardModule, c: Vector2, s: float) -> void:
+	var h := s / 2.0
+	var corners: Array[Vector2] = [c + Vector2(-h, -h), c + Vector2(h, -h), c + Vector2(h, h), c + Vector2(-h, h), c + Vector2(-h, -h - 10.0)]
+	for i in 4:
+		t.call(&"lay_line", corners[i], corners[i + 1])
+
+
+# --- 1. the module and the table ----------------------------------------------------------------
+
+func test_trace_is_a_move_module_with_teeth_art_and_three_widgets() -> void:
+	assert_true(CardModules.has("trace"))
+	assert_eq(CardModules.tag_of("trace"), "MOVE")
+	assert_eq(CardModules.title_of("trace"), "Trace")
+	assert_false(CardModules.replaces_dash("trace"), "it rides the dash, never takes its place")
+	assert_eq(CardCombos.edge_colours("trace"), ["orange", "mint"] as Array[String])
+	assert_true(KitStates.COLOUR.has("trace") and KitStates.PLATES.has("trace") and "trace" in KitStates.BY_LEVEL)
+	assert_gt(KitCard.icon("trace", "MOVE").count(), 40, "its icon draws")
+	var a := KitCard.widget("trace", {"n": 2, "lay": true}, 0.2, 0).img.get_data()
+	var b := KitCard.widget("trace", {"n": 2, "lay": true}, 0.2, 1).img.get_data()
+	var c := KitCard.widget("trace", {"n": 2, "lay": true}, 0.2, 2).img.get_data()
+	assert_ne(a, b)
+	assert_ne(b, c)
+	assert_ne(KitCard.widget("trace", {"zap": true}, 0.0, 1).img.get_data(), KitCard.widget("trace", {}, 0.0, 1).img.get_data(), "a zap lights it")
+	assert_ne(KitCard.widget("trace", {"hold": true}, 0.0, 2).img.get_data(), KitCard.widget("trace", {}, 0.0, 2).img.get_data(), "the walk lamp")
+
+
+func test_jumper_and_short_circuit_are_in_the_table() -> void:
+	assert_eq(CardCombos.members(CardCombos.JUMPER), ["trace", "teleport"])
+	assert_eq(CardCombos.members(CardCombos.SHORT_CIRCUIT), ["trace", "trainer", "grapple"])
+	for name: String in [CardCombos.JUMPER, CardCombos.SHORT_CIRCUIT]:
+		assert_true(CardCombos.DESC.has(name) and String(CardCombos.DESC[name]).length() <= 22, "%s's line" % name)
+		assert_eq(CardCombos.source(name), "trace")
+		assert_true(KitRoute.GLYPHS.has(name), "%s has a glyph" % name)
+		assert_false(CardCombos.snaps(name), "%s: card-wide" % name)
+	assert_false(CardCombos.legendary(CardCombos.JUMPER))
+	assert_true(CardCombos.legendary(CardCombos.SHORT_CIRCUIT), "three chips: a legendary")
+	assert_true(CardCombos.SHORT_CIRCUIT in CardCombos.ANYWHERE)
+	assert_true(CardCombos.LEGEND.has(CardCombos.SHORT_CIRCUIT))
+	assert_true(CardCombos.JUMPER in CardCombos.formed(["trace", "gold", "", "teleport"]), "JUMPER works card-wide")
+	assert_true(CardCombos.SHORT_CIRCUIT in CardCombos.formed(["trace", "gold", "trainer", "grapple"]), "SHORT CIRCUIT anywhere")
+	assert_false(CardCombos.SHORT_CIRCUIT in CardCombos.formed(["trace", "trainer", "", ""]), "it needs all three")
+	assert_eq(CardCombos.TABLE.size(), 37)
+
+
+# --- 2. the loop ----------------------------------------------------------------------------------
+
+func test_a_square_closes_and_an_open_zigzag_does_not() -> void:
+	var s := 120.0
+	var sq: Array = [Vector2(0, 0), Vector2(s, 0), Vector2(s, s), Vector2(0, s)]
+	var mod := load("res://card/modules/mod_trace.gd")
+	assert_eq(mod.close_of(sq).size(), 0, "three sides: open")
+	var closed: Array = sq.duplicate()
+	closed.append(Vector2(0, -10))   # the fourth side crosses the first
+	var poly: PackedVector2Array = mod.close_of(closed)
+	assert_gt(poly.size(), 3, "the fourth side closes it")
+	assert_true(Geometry2D.is_point_in_polygon(Vector2(s / 2, s / 2), poly), "its middle is inside")
+	# A side ending near the start (no crossing) also closes it.
+	var near: Array = sq.duplicate()
+	near.append(Vector2(0, 14))
+	assert_gt(mod.close_of(near).size(), 3, "meeting its start closes it")
+	# An open zigzag never closes, however long.
+	var zig: Array = []
+	for i in 12:
+		zig.append(Vector2(i * 60.0, 0.0 if i % 2 == 0 else 80.0))
+	for j in range(2, zig.size() + 1):
+		assert_eq(mod.close_of(zig.slice(0, j)).size(), 0, "zigzag of %d points" % j)
+	# A loop too small is no loop.
+	var tiny: Array = [Vector2(0, 0), Vector2(10, 0), Vector2(10, 10), Vector2(0, 10), Vector2(0, -2)]
+	assert_eq(mod.close_of(tiny).size(), 0, "smaller than card_trace_min_area")
+
+
+# --- 3. the dash lays it ------------------------------------------------------------------------
+
+func test_the_dash_lays_a_trace_and_an_eject_clears_it() -> void:
+	await _boot()
+	var dasher := Component.find(game.player, Dasher) as Dasher
+	assert_not_null(dasher)
+	assert_true(dasher.try_dash(Vector2.RIGHT))
+	await wait_physics_frames(20)
+	var t := _slot("trace", 0)
+	assert_eq(int(t.call(&"points")), 0, "nothing laid before it was slotted")
+	await wait_physics_frames(50)   # the cooldown
+	var from := _me()
+	assert_true(dasher.try_dash(Vector2.LEFT))
+	await wait_physics_frames(20)
+	assert_gt(int(t.call(&"points")), 4, "the dash laid points along its path")
+	var c: Dictionary = (t.get(&"chains") as Array)[0]
+	assert_lt(((c["pts"] as Array)[0] as Vector2).distance_to(from), 30.0, "from where it started")
+	assert_lt(((c["pts"] as Array)[-1] as Vector2).distance_to(_me()), 20.0, "to where it ended (the body slides a little after)")
+	# Walking does not lay it (not overclocked).
+	var n := int(t.call(&"points"))
+	game.player.global_position += Vector2(0, 30)
+	await wait_physics_frames(3)
+	assert_eq(int(t.call(&"points")), n, "a walk lays nothing")
+	game.card.eject(0)
+	assert_eq((t.get(&"chains") as Array).size(), 0, "an eject clears the traces")
+
+
+func test_the_trace_fades_after_its_life() -> void:
+	await _boot()
+	var t := _slot("trace", 0)
+	t.call(&"lay_line", _me(), _me() + Vector2(100, 0))
+	assert_eq((t.get(&"chains") as Array).size(), 1)
+	await wait_physics_frames(roundi(Tuning.card_trace_life * 60.0) + 10)
+	assert_eq((t.get(&"chains") as Array).size(), 0, "gone after card_trace_life")
+	t.upgrade()
+	t.call(&"lay_line", _me(), _me() + Vector2(100, 0))
+	await wait_physics_frames(roundi(Tuning.card_trace_life * 60.0) + 10)
+	assert_eq((t.get(&"chains") as Array).size(), 1, "1.0: it lasts longer")
+
+
+# --- 4. the zap per state -----------------------------------------------------------------------
+
+func test_a_prototype_loop_zaps_two_and_1_0_zaps_all_and_stuns() -> void:
+	await _boot()
+	var t := _slot("trace", 0)
+	var foes: Array[Node2D] = []
+	for off: Vector2 in [Vector2(-30, -20), Vector2(30, -20), Vector2(0, 30)]:
+		foes.append(await _foe(off))
+	var out := await _foe(Vector2(0, 160))
+	var hp := _hp(foes[0])
+	_square(t, _me(), 150.0)
+	assert_eq(int(t.get(&"closed")), 1, "the square closed")
+	assert_eq(int(t.get(&"zapped")), 2, "a prototype loop zaps 2")
+	var hit := 0
+	for f in foes:
+		if _hp(f) < hp:
+			hit += 1
+	assert_eq(hit, 2)
+	assert_eq(_hp(out), hp, "outside: untouched")
+	# 1.0: all of them, stunned.
+	t.upgrade()
+	for f in foes:
+		f.process_mode = Node.PROCESS_MODE_INHERIT
+	_square(t, _me() + Vector2(0, 2), 150.0)
+	assert_eq(int(t.get(&"zapped")), 5, "1.0 zaps every one inside")
+	for f in foes:
+		assert_true(bool(t.call(&"stunned", f)), "stunned")
+		assert_eq(f.process_mode, Node.PROCESS_MODE_DISABLED)
+	await wait_physics_frames(roundi(Tuning.card_trace_stun_s * 60.0) + 6)
+	for f in foes:
+		assert_false(bool(t.call(&"stunned", f)), "the stun wears off")
+
+
+# --- 5. overclocked: the walk trace -------------------------------------------------------------
+
+func test_overclocked_the_held_key_lays_the_walk() -> void:
+	await _boot()
+	var t := _slot("trace", 0, CardModule.ONE)
+	t.set(&"held", true)
+	for i in 6:
+		game.player.global_position += Vector2(10, 0)
+		await wait_physics_frames(1)
+	assert_eq(int(t.call(&"points")), 0, "1.0: the key lays nothing")
+	t.upgrade()
+	for i in 6:
+		game.player.global_position += Vector2(10, 0)
+		await wait_physics_frames(1)
+	assert_gt(int(t.call(&"points")), 3, "overclocked: the walk lays trace while held")
+	t.set(&"held", false)
+	await wait_physics_frames(1)
+	var n := int(t.call(&"points"))
+	game.player.global_position += Vector2(30, 0)
+	await wait_physics_frames(2)
+	assert_eq(int(t.call(&"points")), n, "released: nothing more")
+
+
+# --- 6. evolved: the fence ----------------------------------------------------------------------
+
+func test_evolved_a_loop_stays_a_fence_that_zaps_crossers() -> void:
+	await _boot()
+	var t := _slot("trace", 0, CardModule.OVERCLOCKED)
+	t.set_evolved(true)
+	var foe := await _foe(Vector2(0, 120))
+	var hp := _hp(foe)
+	_square(t, _me(), 120.0)
+	assert_eq((t.get(&"fences") as Array).size(), 1, "the loop stays as a fence")
+	await wait_physics_frames(2)
+	assert_eq(_hp(foe), hp, "outside, it is not zapped yet")
+	foe.global_position = _me()
+	await wait_physics_frames(2)
+	assert_eq(int(t.get(&"fence_zaps")), 1, "crossing in zaps it")
+	assert_lt(_hp(foe), hp)
+	await wait_physics_frames(roundi(Tuning.card_trace_fence_s * 60.0) + 4)
+	assert_eq((t.get(&"fences") as Array).size(), 0, "the fence goes after card_trace_fence_s")
+	t.set_evolved(false)
+	_square(t, _me() + Vector2(3, 0), 120.0)
+	assert_eq((t.get(&"fences") as Array).size(), 0, "not evolved: no fence")
+
+
+# --- 7. JUMPER --------------------------------------------------------------------------------------
+
+func test_jumper_the_blink_lays_its_whole_line_and_closes_loops_in_one_move() -> void:
+	await _boot()
+	var t := _slot("trace", 0)
+	var tp := _slot("teleport", 3)
+	assert_true(game.card.has_combo(CardCombos.JUMPER), "card-wide")
+	var d := _clear_dir(Tuning.teleport_distance + 20.0)
+	assert_ne(d, Vector2.ZERO, "a clear line in the room")
+	var from := _me()
+	assert_true(bool(tp.call(&"blink", d)))
+	var to := _me()
+	assert_gt(from.distance_to(to), Tuning.TILE)
+	await wait_physics_frames(2)
+	assert_eq(int(t.get(&"jumps")), 1)
+	var c: Dictionary = (t.get(&"chains") as Array)[0]
+	var pts: Array = c["pts"]
+	assert_lt((pts[0] as Vector2).distance_to(from), 1.0, "from where it started")
+	assert_lt((pts[-1] as Vector2).distance_to(to), 1.0, "to where it landed: one straight piece")
+	assert_eq(pts.size(), 2)
+
+
+func _clear_dir(dist: float) -> Vector2:
+	var space := game.player.get_world_2d().direct_space_state
+	for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
+		var to := _me() + d * dist
+		if StageRoom.floor_rect().grow(-20.0).has_point(to) and space.intersect_ray(PhysicsRayQueryParameters2D.create(_me(), to, Tuning.LAYER_WORLD)).is_empty():
+			return d
+	return Vector2.ZERO
+
+
+# --- 8. SHORT CIRCUIT --------------------------------------------------------------------------------
+
+func test_short_circuit_a_loop_captures_what_the_team_has_room_for_and_zaps_the_rest() -> void:
+	await _boot()
+	var t := _slot("trace", 0)
+	var tr := _slot("trainer", 1)
+	_slot("grapple", 2)
+	assert_true(game.card.has_combo(CardCombos.SHORT_CIRCUIT), "the legendary forms")
+	var a := await _foe(Vector2(-30, 0))
+	var b := await _foe(Vector2(30, 0))
+	assert_eq(int(tr.call(&"cap")), 1, "a prototype team holds one")
+	_square(t, _me(), 150.0)
+	assert_eq(int(t.get(&"captured")), 1, "captured at full HP: the loop skips the HP test")
+	assert_eq((tr.get(&"team") as Array).size(), 1)
+	assert_true(_gone(a), "the first inside joined the team")
+	assert_false(_gone(b))
+	assert_lt(_hp(b), 40.0, "the team is full: the rest is zapped")
+	assert_eq(int(t.get(&"zapped")), 1)
+
+
+func test_short_circuit_never_takes_a_carrier() -> void:
+	await _boot()
+	var t := _slot("trace", 0)
+	var tr := _slot("trainer", 1)
+	_slot("grapple", 2)
+	var a := await _foe(Vector2(0, 0))
+	a.set_meta(CardGame.CARRY_META, true)
+	_square(t, _me(), 150.0)
+	assert_eq((tr.get(&"team") as Array).size(), 0, "never a carrier (nor an elite, a boss)")
+	assert_false(_gone(a))
+	assert_eq(int(t.get(&"zapped")), 1, "zapped instead")
+
+
+func test_short_circuit_the_hooks_line_closes_a_loop_across_a_u() -> void:
+	await _boot()
+	var t := _slot("trace", 0)
+	_slot("trainer", 1)
+	_slot("grapple", 2)
+	var c := _me()
+	# A U of trace open at the top: a line across its arms closes it.
+	t.call(&"lay_line", c + Vector2(-80, -80), c + Vector2(-80, 80))
+	t.call(&"lay_line", c + Vector2(-80, 80), c + Vector2(80, 80))
+	t.call(&"lay_line", c + Vector2(80, 80), c + Vector2(80, -80))
+	assert_eq(int(t.get(&"closed")), 0, "a U is open")
+	var poly: PackedVector2Array = t.call(&"hook_line", c + Vector2(-140, -60), c + Vector2(140, -60))
+	assert_gt(poly.size(), 3, "the hook's line crossed both arms: a loop")
+	assert_true(Geometry2D.is_point_in_polygon(c + Vector2(0, 20), poly))
+
+
+func test_short_circuit_a_thrown_hook_closes_the_loop_in_play() -> void:
+	await _boot()
+	var t := _slot("trace", 0)
+	var tr := _slot("trainer", 1, CardModule.ONE)
+	var g := _slot("grapple", 2)
+	var d := _clear_dir(5.0 * Tuning.TILE)
+	assert_ne(d, Vector2.ZERO, "a clear line in the room")
+	var n := d.orthogonal()
+	var c := _me()
+	# A U lying across the hook's path, open toward the player: the hook crosses both arms.
+	t.call(&"lay_line", c + d * 70.0 + n * 70.0, c + d * 70.0 - n * 70.0)
+	t.call(&"lay_line", c + d * 70.0 - n * 70.0, c + d * 150.0 - n * 70.0)
+	t.call(&"lay_line", c + d * 150.0 - n * 70.0, c + d * 150.0 + n * 70.0)
+	assert_eq(int(t.get(&"closed")), 0)
+	var foe := await _foe(d * 110.0 - n * 45.0)
+	assert_true(bool(g.call(&"throw", d)))
+	for i in 40:
+		await wait_physics_frames(1)
+		if int(t.get(&"hook_loops")) > 0:
+			break
+	assert_eq(int(t.get(&"hook_loops")), 1, "the flying hook's line closed the loop")
+	assert_true(_gone(foe), "and what was inside was captured")
+	assert_eq((tr.get(&"team") as Array).size(), 1)
+	assert_eq(int(t.get(&"captured")), 1)
+
+
+func test_without_the_legendary_the_hook_is_no_trace() -> void:
+	await _boot()
+	var t := _slot("trace", 0)
+	var g := _slot("grapple", 2)
+	var d := _clear_dir(5.0 * Tuning.TILE)
+	var n := d.orthogonal()
+	var c := _me()
+	t.call(&"lay_line", c + d * 70.0 + n * 70.0, c + d * 70.0 - n * 70.0)
+	t.call(&"lay_line", c + d * 70.0 - n * 70.0, c + d * 150.0 - n * 70.0)
+	t.call(&"lay_line", c + d * 150.0 - n * 70.0, c + d * 150.0 + n * 70.0)
+	assert_true(bool(g.call(&"throw", d)))
+	await wait_physics_frames(20)
+	assert_eq(int(t.get(&"hook_loops")), 0, "no SHORT CIRCUIT: the hook closes nothing")
+	assert_eq(int(t.get(&"closed")), 0)
+
+
+# --- 9. STRATEGY MODE -------------------------------------------------------------------------------
+
+func test_a_turn_move_lays_trace_on_its_line() -> void:
+	await _boot()
+	var t := _slot("trace", 0)
+	t.call(&"turn_lay", _me(), _me() + Vector2(120, 0))
+	assert_eq((t.get(&"chains") as Array).size(), 1, "a straight trace")
+	var src := FileAccess.get_file_as_string("res://card/card_strategy.gd")
+	assert_true(src.contains("\"turn_lay\""), "CardStrategy.move_to calls it")

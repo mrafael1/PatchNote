@@ -26,6 +26,8 @@ extends CardModule
 ## carrier: as capturable, less the HP test) into ONE pack monster: one team slot, its LV the bodies
 ## in it (5 at most; its HP and damage are that level's), drawn big. The others leave the room as a
 ## captured enemy does (no kill, no bits).
+## M131 SHORT CIRCUIT (legendary, with Trace and Grapple): a closed trace loop captures the enemies
+## inside it at once, any HP (capture(enemy, true); mod_trace.gd zap), as many as the team has room for.
 ## M129 STAMPEDE (legendary, with Swarm and Grapple; Grapple's key asks stampede()): every awake
 ## monster charges down the hook's line (a lane each, side by side) over Tuning.card_stampede_s and
 ## tramples what it passes within card_stampede_width: its damage x card_stampede_mult (its kills
@@ -88,7 +90,8 @@ static func kills_for(lv: int) -> int:
 # --- capture --------------------------------------------------------------------------------
 
 ## True when `enemy` may join a team: a common enemy, weak enough. (The team's size is not asked.)
-func capturable(enemy: Node) -> bool:
+## M131 SHORT CIRCUIT: `any_hp` skips the HP test (a loop takes the enemies inside it whatever their HP).
+func capturable(enemy: Node, any_hp := false) -> bool:
 	if not EnemyCommon.targetable(enemy) or not enemy.is_in_group(&"enemy") or not (enemy is Node2D):
 		return false
 	if enemy.get(&"card_plain") == true or enemy.get(&"card_boss") == true or enemy.get(&"card_elite") == true:
@@ -98,6 +101,8 @@ func capturable(enemy: Node) -> bool:
 	var h := Component.find(enemy, Health) as Health
 	if h == null or h.dead or h.hp() <= 0.0:
 		return false
+	if any_hp:
+		return true
 	return h.hp() <= maxf(Tuning.card_trainer_capture_min, h.max_hp() * Tuning.card_trainer_capture_hp) + 0.001
 
 
@@ -118,9 +123,10 @@ func capture_target() -> Node2D:
 	return best
 
 
-## `enemy` joins the team. False when it cannot (not capturable, the team is full).
-func capture(enemy: Node) -> bool:
-	if not capturable(enemy):
+## `enemy` joins the team. False when it cannot (not capturable, the team is full). M131: `any_hp`
+## (SHORT CIRCUIT's loop) skips the HP test.
+func capture(enemy: Node, any_hp := false) -> bool:
+	if not capturable(enemy, any_hp):
 		return false
 	var at := (enemy as Node2D).global_position
 	if team.size() >= cap():

@@ -323,6 +323,12 @@ static func _sign(g: KitBuf, id: String, x: int, y: int, r: Array) -> void:
 			for i in 2:
 				g.rect(x + 10 + i * 3, y + 5, 2, 1, KitArt.c("cyan", 3))
 			KitCard.sym(g, 0, x + 16, y + 1)
+		# M131.
+		"trace":
+			# A loop of copper closing round a bug, a spark on it.
+			KitMods5.loop(g, x, y + 1, 11, 10, KitArt.ramp("orange"), true)
+			g.grid(KitMods.BUG, {"X": KitArt.c("red", 3), "k": k}, x + 3, y + 4)
+			g.grid(["..X", ".X.", "XXX", ".X.", "X.."], {"X": KitArt.c("cyan", 4)}, x + 14, y + 3)
 		# M109.
 		"trainer":
 			# Its key: E (M114: the interact key on the player's layout).

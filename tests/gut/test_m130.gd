@@ -159,7 +159,7 @@ func test_the_four_pairs_are_in_the_table_with_a_line_a_source_and_a_glyph() -> 
 		assert_true(KitRoute.GLYPHS.has(name), "%s has a glyph" % name)
 		assert_true(name in CardCombos.formed(["magnet", "", "", pairs[name]]), "%s works card-wide" % name)
 		assert_false(name in CardCombos.formed(["magnet", "", "", ""]), "%s needs both" % name)
-	assert_eq(CardCombos.TABLE.size(), 35)
+	assert_eq(CardCombos.TABLE.size(), 37)   # M131: JUMPER, SHORT CIRCUIT
 
 
 # --- 2. the pull ------------------------------------------------------------------------------------

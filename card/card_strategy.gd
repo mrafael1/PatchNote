@@ -12,6 +12,8 @@ extends RefCounted
 ## - END TURN (Space or the bar): the world runs exactly card_strategy_enemy_s of normal game time
 ##   (counted in physics ticks of game time; the pause comes back at the end of the tick that reaches
 ##   it), then it is your turn again, the movement and the shots refilled.
+## M131: with the Trace module on the card the turn's MOVE and DASH lay a straight trace (mod_trace.gd
+## turn_lay); a loop it closes zaps on your turn.
 ## Anticipation's forecast on your turn: forecast(), straight lines over that second (see there).
 ## The player's input (HumanInput.turn_hold) gives the body no move, fire, dash or switch while a
 ## turn fight runs; your turn's actions come from handle() (clicks, keys 1 2 3, Space, the wheel).
@@ -301,6 +303,9 @@ func move_to(p: Vector2, dash := false) -> bool:
 		fx.append({"k": "trail", "from": from, "to": to, "at": Time.get_ticks_msec()})
 		EventBus.player_dashed.emit()
 	game.player.global_position = to
+	var trace := game.card.module("trace")
+	if trace != null:
+		trace.call(&"turn_lay", from, to)   # M131: the move lays trace on its line; a loop zaps now
 	moved = true
 	_spend()
 	if not deck_on():
