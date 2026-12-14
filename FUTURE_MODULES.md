@@ -179,6 +179,7 @@ nine pairs below (all but SMELTER) and the legendaries STAMPEDE and BLADE DANCE 
 
 - **BLADE DANCE** (BUILT M129; Katana + Parry + Slow motion; extends ONE CUT): in stopped time every parry
   queues a strike; when time resumes they all land in a chain (as the hung shots do).
+  M132.5 (owner 2026-12-15): the chain teleports you to each queued attacker in turn (BUILT).
 - **STAMPEDE** (BUILT M129; Trainer + Swarm + Grapple; liked by the owner): the hook, instead of pulling one
   enemy, sends the whole team and pack charging along its line, trampling what is in the way.
 - **Turn-by-turn combat** (owner question 2026-12-13, a draft answer, not picked): STEP MODE
@@ -249,7 +250,10 @@ shoots, CURSOR's box-select, PORT FORWARDING carrying the player.
   saying the new rule, then a gold chip docks in the buff bar. No rays or halos. Defaults: once a
   run, full stop, reduce_flashing shows the band complete with no white frames or flying chips.
 - **SHORT CIRCUIT** (BUILT M131, PLAN 2.57; TRACE + Trainer + Grapple): everything inside a closed loop is captured at
-  once; the hook closes loops from afar. With it, the pair **JUMPER** (TRACE + Teleport: the blink
+  once; the hook closes loops from afar. **Parked, owner 2026-12-15: could not be procced** (removed
+  in M132.5: a loop round enemies while the team has room and the hook flying is too rare to see;
+  an old save that found it keeps the name). To bring it back, give it a trigger you meet in a
+  normal fight. With it, the pair **JUMPER** (TRACE + Teleport: the blink
   lays trace from where you start to where you land; BUILT M131, owner pick 2026-12-14; removed
   M132.2: the blink line is Trace's default now, a live wire hurting crossers).
 - **HOTFIX** (Mutation + Path + Lucky Charm): at each room's door, pick one line of patch notes for

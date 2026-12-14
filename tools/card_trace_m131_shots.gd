@@ -319,6 +319,5 @@ func _run() -> void:
 	await _walk()
 	await _fence()
 	await _jumper()
-	await _legend("SHORT CIRCUIT", ["trace", "trainer", "grapple"], [0, 1, 3], 2.4, "16_short_circuit_showcase_240")
-	await _short()
+	# M132.5: SHORT CIRCUIT is parked (its showcase and _short() would find no combo, no hook_loops).
 	quit(0)

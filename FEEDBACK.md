@@ -3,6 +3,16 @@
 Raw notes from playtests, newest first. Not decisions: each item becomes work only once the owner
 picks it (then PLAN.md gets the milestone). Logs named here stay outside the repo.
 
+## 2026-12-15: owner notes on Trace, BLADE DANCE and SHORT CIRCUIT after M132.4
+
+Source: owner notes, 2026-12-15. Built as M132.5 (PLAN 2.63).
+
+1. **Trace: hold to draw from V0.1.** Holding the dash key should lay the trace while walking at every state, not only Overclocked. The dash still lays it too.
+2. **Trace Overclocked: it always draws** (no key needed) whenever you move.
+3. **Trace + Slow motion: drawing does not work.** Slow motion owns the dash key, so holding it slows time and no line is drawn. Owner pick: with Slow motion on the card, the held key both slows time and draws.
+4. **BLADE DANCE: teleport to each parried attacker,** one after the other, a more stylised chain (afterimages, a sword path, a slash on each, a final flourish).
+5. **SHORT CIRCUIT can't really be procced:** remove it for now.
+
 ## 2026-12-15: owner play of STRATEGY MODE / STRATEGY SQUAD after M132.3
 
 Source: owner notes after playing M132.3, read at 1280 x 720. Built as M132.4 (PLAN 2.62).

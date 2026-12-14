@@ -26,8 +26,8 @@ extends CardModule
 ## carrier: as capturable, less the HP test) into ONE pack monster: one team slot, its LV the bodies
 ## in it (5 at most; its HP and damage are that level's), drawn big. The others leave the room as a
 ## captured enemy does (no kill, no bits).
-## M131 SHORT CIRCUIT (legendary, with Trace and Grapple): a closed trace loop captures the enemies
-## inside it at once, any HP (capture(enemy, true); mod_trace.gd zap), as many as the team has room for.
+## M131 SHORT CIRCUIT (a closed trace loop captured what was inside, any HP) was parked in M132.5;
+## capture(enemy, true) still skips the HP test (the tests' quick captures use it).
 ## M129 STAMPEDE (legendary, with Swarm and Grapple; Grapple's key asks stampede()): every awake
 ## monster charges down the hook's line (a lane each, side by side) over Tuning.card_stampede_s and
 ## tramples what it passes within card_stampede_width: its damage x card_stampede_mult (its kills
@@ -98,7 +98,7 @@ static func kills_for(lv: int) -> int:
 # --- capture --------------------------------------------------------------------------------
 
 ## True when `enemy` may join a team: a common enemy, weak enough. (The team's size is not asked.)
-## M131 SHORT CIRCUIT: `any_hp` skips the HP test (a loop takes the enemies inside it whatever their HP).
+## `any_hp` skips the HP test (M131's SHORT CIRCUIT, parked in M132.5; tests use it).
 func capturable(enemy: Node, any_hp := false) -> bool:
 	if not EnemyCommon.targetable(enemy) or not enemy.is_in_group(&"enemy") or not (enemy is Node2D):
 		return false
@@ -131,8 +131,8 @@ func capture_target() -> Node2D:
 	return best
 
 
-## `enemy` joins the team. False when it cannot (not capturable, the team is full). M131: `any_hp`
-## (SHORT CIRCUIT's loop) skips the HP test.
+## `enemy` joins the team. False when it cannot (not capturable, the team is full). `any_hp` skips
+## the HP test (M131's SHORT CIRCUIT used it; parked in M132.5, the tests still do).
 func capture(enemy: Node, any_hp := false) -> bool:
 	if not capturable(enemy, any_hp):
 		return false

@@ -1,6 +1,7 @@
 extends GutTest
 ## M131 (owner picks 2026-12-14): the TRACE module (MOVE): the dash lays a copper trace, a closed loop
-## zaps what is inside; its legendary SHORT CIRCUIT (Trainer + Grapple).
+## zaps what is inside; its legendary SHORT CIRCUIT (Trainer + Grapple; parked in M132.5, its tests
+## went with it: test_m132_5 checks it is gone).
 ## M132.2 (owner 2026-12-14, after playing it): the trace is a LIVE WIRE (2 damage to an enemy
 ## touching it, once every 0.5 s an enemy, never an ally), loops are easier (the end meets an older
 ## piece within 2 tiles, a chain lives 4 s / 5 s), a loop zaps EVERY enemy inside at every state, and
@@ -133,29 +134,19 @@ func test_trace_is_a_move_module_with_teeth_art_and_three_widgets() -> void:
 	assert_ne(a, b)
 	assert_ne(b, c)
 	assert_ne(KitCard.widget("trace", {"zap": true}, 0.0, 1).img.get_data(), KitCard.widget("trace", {}, 0.0, 1).img.get_data(), "a zap lights it")
-	assert_ne(KitCard.widget("trace", {"hold": true}, 0.0, 2).img.get_data(), KitCard.widget("trace", {}, 0.0, 2).img.get_data(), "the walk lamp")
+	assert_true(KitCard.widget("trace", {"hold": true}, 0.0, 0).img.get_data() != KitCard.widget("trace", {}, 0.0, 0).img.get_data(), "M132.5: the key lamp from PROTOTYPE")
 	assert_ne(KitCard.widget("trace", {"wire": true}, 0.0, 0).img.get_data(), KitCard.widget("trace", {}, 0.0, 0).img.get_data(), "the live wire's bug")
 
 
-func test_short_circuit_is_in_the_table_and_jumper_is_gone() -> void:
-	assert_eq(CardCombos.members(CardCombos.SHORT_CIRCUIT), ["trace", "trainer", "grapple"])
-	var name := CardCombos.SHORT_CIRCUIT
-	assert_true(CardCombos.DESC.has(name) and String(CardCombos.DESC[name]).length() <= 22)
-	assert_eq(CardCombos.source(name), "trace")
-	assert_true(KitRoute.GLYPHS.has(name))
-	assert_false(CardCombos.snaps(name), "card-wide")
-	assert_true(CardCombos.legendary(CardCombos.SHORT_CIRCUIT), "three chips: a legendary")
-	assert_true(CardCombos.SHORT_CIRCUIT in CardCombos.ANYWHERE)
-	assert_true(CardCombos.LEGEND.has(CardCombos.SHORT_CIRCUIT))
-	assert_true(CardCombos.SHORT_CIRCUIT in CardCombos.formed(["trace", "gold", "trainer", "grapple"]), "SHORT CIRCUIT anywhere")
-	assert_false(CardCombos.SHORT_CIRCUIT in CardCombos.formed(["trace", "trainer", "", ""]), "it needs all three")
+func test_jumper_is_gone() -> void:
+	# M132.5: SHORT CIRCUIT is parked too (test_m132_5).
 	# M132.2: the blink line is the module's own: no JUMPER row, const, line, source or glyph.
 	for row: Array in CardCombos.TABLE:
 		assert_ne(String(row[0]), "JUMPER", "gone from the table")
 	assert_false((CardCombos as Script).get_script_constant_map().has("JUMPER"))
 	assert_false(CardCombos.DESC.has("JUMPER") or CardCombos.SOURCE.has("JUMPER") or KitRoute.GLYPHS.has("JUMPER"))
 	assert_eq(CardCombos.formed(["trace", "teleport", "", ""]).size(), 0, "Trace + Teleport form nothing")
-	assert_eq(CardCombos.TABLE.size(), 38)
+	assert_eq(CardCombos.TABLE.size(), 37)   # M132.5: SHORT CIRCUIT parked
 
 
 func test_an_old_save_naming_jumper_still_loads() -> void:
@@ -380,25 +371,21 @@ func test_a_live_trace_hurts_an_enemy_on_it_once_every_half_second_and_never_an_
 
 # --- 5. overclocked: the walk trace -------------------------------------------------------------
 
-func test_overclocked_the_held_key_lays_the_walk() -> void:
+func test_overclocked_the_walk_lays_with_or_without_the_key() -> void:
+	# M132.5 (owner 2026-12-15): the held key draws at every state (test_m132_5); OVERCLOCKED draws
+	# whenever the player moves, no key.
 	await _boot()
-	var t := _slot("trace", 0, CardModule.ONE)
+	var t := _slot("trace", 0, CardModule.OVERCLOCKED)
 	t.set(&"held", true)
-	for i in 6:
-		game.player.global_position += Vector2(10, 0)
-		await wait_physics_frames(1)
-	assert_eq(int(t.call(&"points")), 0, "1.0: the key lays nothing")
-	t.upgrade()
 	for i in 6:
 		game.player.global_position += Vector2(10, 0)
 		await wait_physics_frames(1)
 	assert_gt(int(t.call(&"points")), 3, "overclocked: the walk lays trace while held")
 	t.set(&"held", false)
-	await wait_physics_frames(1)
-	var n := int(t.call(&"points"))
-	game.player.global_position += Vector2(30, 0)
-	await wait_physics_frames(2)
-	assert_eq(int(t.call(&"points")), n, "released: nothing more")
+	for i in 6:
+		game.player.global_position += Vector2(10, 0)
+		await wait_physics_frames(1)
+	assert_gt(int(t.call(&"points")), 6, "...and with the key released")
 
 
 # --- 6. evolved: the fence ----------------------------------------------------------------------
@@ -457,97 +444,6 @@ func _clear_dir(dist: float) -> Vector2:
 		if StageRoom.floor_rect().grow(-20.0).has_point(to) and space.intersect_ray(PhysicsRayQueryParameters2D.create(_me(), to, Tuning.LAYER_WORLD)).is_empty():
 			return d
 	return Vector2.ZERO
-
-
-# --- 8. SHORT CIRCUIT --------------------------------------------------------------------------------
-
-func test_short_circuit_a_loop_captures_what_the_team_has_room_for_and_zaps_the_rest() -> void:
-	await _boot()
-	var t := _slot("trace", 0)
-	var tr := _slot("trainer", 1)
-	_slot("grapple", 2)
-	assert_true(game.card.has_combo(CardCombos.SHORT_CIRCUIT), "the legendary forms")
-	var a := await _foe(Vector2(-30, 0))
-	var b := await _foe(Vector2(30, 0))
-	assert_eq(int(tr.call(&"cap")), 1, "a prototype team holds one")
-	_square(t, _me(), 150.0)
-	assert_eq(int(t.get(&"captured")), 1, "captured at full HP: the loop skips the HP test")
-	assert_eq((tr.get(&"team") as Array).size(), 1)
-	assert_true(_gone(a), "the first inside joined the team")
-	assert_false(_gone(b))
-	assert_lt(_hp(b), 40.0, "the team is full: the rest is zapped")
-	assert_eq(int(t.get(&"zapped")), 1)
-
-
-func test_short_circuit_never_takes_a_carrier() -> void:
-	await _boot()
-	var t := _slot("trace", 0)
-	var tr := _slot("trainer", 1)
-	_slot("grapple", 2)
-	var a := await _foe(Vector2(0, 0))
-	a.set_meta(CardGame.CARRY_META, true)
-	_square(t, _me(), 150.0)
-	assert_eq((tr.get(&"team") as Array).size(), 0, "never a carrier (nor an elite, a boss)")
-	assert_false(_gone(a))
-	assert_eq(int(t.get(&"zapped")), 1, "zapped instead")
-
-
-func test_short_circuit_the_hooks_line_closes_a_loop_across_a_u() -> void:
-	await _boot()
-	var t := _slot("trace", 0)
-	_slot("trainer", 1)
-	_slot("grapple", 2)
-	var c := _me()
-	# A U of trace open at the top: a line across its arms closes it.
-	t.call(&"lay_line", c + Vector2(-80, -80), c + Vector2(-80, 80))
-	t.call(&"lay_line", c + Vector2(-80, 80), c + Vector2(80, 80))
-	t.call(&"lay_line", c + Vector2(80, 80), c + Vector2(80, -80))
-	assert_eq(int(t.get(&"closed")), 0, "a U is open")
-	var poly: PackedVector2Array = t.call(&"hook_line", c + Vector2(-140, -60), c + Vector2(140, -60))
-	assert_gt(poly.size(), 3, "the hook's line crossed both arms: a loop")
-	assert_true(Geometry2D.is_point_in_polygon(c + Vector2(0, 20), poly))
-
-
-func test_short_circuit_a_thrown_hook_closes_the_loop_in_play() -> void:
-	await _boot()
-	var t := _slot("trace", 0)
-	var tr := _slot("trainer", 1, CardModule.ONE)
-	var g := _slot("grapple", 2)
-	var d := _clear_dir(5.0 * Tuning.TILE)
-	assert_ne(d, Vector2.ZERO, "a clear line in the room")
-	var n := d.orthogonal()
-	var c := _me()
-	# A U lying across the hook's path, open toward the player: the hook crosses both arms.
-	t.call(&"lay_line", c + d * 70.0 + n * 70.0, c + d * 70.0 - n * 70.0)
-	t.call(&"lay_line", c + d * 70.0 - n * 70.0, c + d * 180.0 - n * 70.0)   # M132.2: arms over 2 tiles apart (the meet)
-	t.call(&"lay_line", c + d * 180.0 - n * 70.0, c + d * 180.0 + n * 70.0)
-	assert_eq(int(t.get(&"closed")), 0)
-	var foe := await _foe(d * 125.0 - n * 40.0)
-	assert_true(bool(g.call(&"throw", d)))
-	for i in 40:
-		await wait_physics_frames(1)
-		if int(t.get(&"hook_loops")) > 0:
-			break
-	assert_eq(int(t.get(&"hook_loops")), 1, "the flying hook's line closed the loop")
-	assert_true(_gone(foe), "and what was inside was captured")
-	assert_eq((tr.get(&"team") as Array).size(), 1)
-	assert_eq(int(t.get(&"captured")), 1)
-
-
-func test_without_the_legendary_the_hook_is_no_trace() -> void:
-	await _boot()
-	var t := _slot("trace", 0)
-	var g := _slot("grapple", 2)
-	var d := _clear_dir(5.0 * Tuning.TILE)
-	var n := d.orthogonal()
-	var c := _me()
-	t.call(&"lay_line", c + d * 70.0 + n * 70.0, c + d * 70.0 - n * 70.0)
-	t.call(&"lay_line", c + d * 70.0 - n * 70.0, c + d * 180.0 - n * 70.0)   # M132.2: arms over 2 tiles apart (the meet)
-	t.call(&"lay_line", c + d * 180.0 - n * 70.0, c + d * 180.0 + n * 70.0)
-	assert_true(bool(g.call(&"throw", d)))
-	await wait_physics_frames(20)
-	assert_eq(int(t.get(&"hook_loops")), 0, "no SHORT CIRCUIT: the hook closes nothing")
-	assert_eq(int(t.get(&"closed")), 0)
 
 
 # --- 9. STRATEGY MODE -------------------------------------------------------------------------------

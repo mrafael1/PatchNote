@@ -54,17 +54,18 @@ const POLARITY := "POLARITY"               ## Magnet + Grapple: the hook drags t
 const COLD_STORAGE := "COLD STORAGE"       ## Magnet + Bank: a bit pulled from across the room banks double
 const LIGHTNING_ROD := "LIGHTNING ROD"     ## Magnet + Parry: from Magnet 1.0 the bend pulls shots in; a parry returns every one bent in
 const SCRAPYARD := "SCRAPYARD"             ## Magnet + Crates: a broken crate flies to you in pieces that hit enemies on the way
-## M131 (owner picks 2026-12-14): the Trace module's legendary (card-wide). M132.2 (owner
-## 2026-12-14): its pair JUMPER (Trace + Teleport: the blink lays trace) is gone: a blink laying
-## its line is the Trace module's own behaviour now. As with M128's two, an old save that found it
-## keeps the name; every count reads this table, so it is simply not counted.
-const SHORT_CIRCUIT := "SHORT CIRCUIT"     ## Trace + Trainer + Grapple (legendary): a loop captures what is inside; the hook's line is trace
+## M131 (owner picks 2026-12-14): the Trace module's legendary SHORT CIRCUIT (Trace + Trainer +
+## Grapple) and pair JUMPER. M132.2 (owner 2026-12-14): JUMPER (Trace + Teleport: the blink lays
+## trace) is gone: a blink laying its line is the Trace module's own behaviour now. M132.5 (owner
+## 2026-12-15: "the effect can't really be procced"): SHORT CIRCUIT is parked (FUTURE_MODULES). As with
+## M128's two, an old save that found either keeps the name; every count reads this table, so they
+## are simply not counted.
 ## M132 (owner approved as drafted 2026-12-14): the Overheat module's pairs (card-wide).
 const COOLANT := "COOLANT"                 ## Overheat + Flask: a drink empties the heat bar
 const RED_HOT := "RED HOT"                 ## Overheat + Parry: a parry vents heat; over half heat the shot goes back burning
 ## M117.6: rows of more than two members that work card-wide (anywhere on the card, as the pairs do),
 ## not as a run of touching bays. M128: STRATEGY MODE too (the newest legendary's way; PLAN Still open).
-const ANYWHERE: Array[String] = [CHEATER, STRATEGY_MODE, STRATEGY_SQUAD, STAMPEDE, BLADE_DANCE, SHORT_CIRCUIT]   # M129: both new legendaries too; M131: SHORT CIRCUIT
+const ANYWHERE: Array[String] = [CHEATER, STRATEGY_MODE, STRATEGY_SQUAD, STAMPEDE, BLADE_DANCE]   # M129: both new legendaries too (M131's SHORT CIRCUIT parked in M132.5)
 
 ## [name, members], in table order (combos() lists what it finds in this order).
 const TABLE: Array = [
@@ -104,8 +105,7 @@ const TABLE: Array = [
 	[STRATEGY_MODE, ["slow_motion", "anticipation", "path"]],
 	[STRATEGY_SQUAD, ["slow_motion", "anticipation", "path", "trainer"]],   # M132.3 (was STRATEGY DECK's row): both form (the squad needs the mode)
 	[STAMPEDE, ["trainer", "swarm", "grapple"]],   # M129: HIVE MIND forms with it
-	[BLADE_DANCE, ["katana", "parry", "slow_motion"]],
-	[SHORT_CIRCUIT, ["trace", "trainer", "grapple"]],   # M131: works with STAMPEDE's two (both can form: 5 chips)   # M129: ONE CUT and FOCUS form with it (BLADE DANCE wins while slowed)
+	[BLADE_DANCE, ["katana", "parry", "slow_motion"]],   # M129: ONE CUT and FOCUS form with it (BLADE DANCE wins while slowed)
 ]
 
 ## M98 (owner 2026-12-09): what each secret combo does, one tag line (22 characters at most): the
@@ -127,7 +127,6 @@ const DESC := {
 	STAMPEDE: "HOOK SENDS THE TEAM", BLADE_DANCE: "SLOWED PARRIES CHAIN",
 	POLARITY: "HOOK DRAGS LOOT+SHOTS", COLD_STORAGE: "PULLED BITS BANK X2", LIGHTNING_ROD: "PARRY THE BENT SHOTS",
 	SCRAPYARD: "CRATES FLY AT YOU",
-	SHORT_CIRCUIT: "LOOPS CAPTURE INSIDE",   # M131
 	COOLANT: "DRINKS EMPTY THE HEAT", RED_HOT: "PARRIES VENT, BURN",   # M132
 }
 
@@ -139,8 +138,7 @@ const LEGEND := {
 	STRATEGY_MODE: ["FIGHTS ARE TURNS NOW", "3 ACTIONS A TURN, THEN THE ENEMIES PLAY"],   # M132.4
 	STRATEGY_SQUAD: ["YOUR MONSTERS TAKE TURNS", "AFTER YOURS: 2 ACTIONS EACH, YOUR ORDERS"],   # M132.4
 	STAMPEDE: ["THE HOOK SENDS THE TEAM", "YOUR MONSTERS CHARGE DOWN ITS LINE"],
-	BLADE_DANCE: ["SLOWED PARRIES CHAIN", "EACH PARRY IN SLOW-MO QUEUES A STRIKE"],
-	SHORT_CIRCUIT: ["LOOPS CAPTURE WHAT'S INSIDE", "THE HOOK'S LINE CLOSES LOOPS FROM AFAR"],   # M131
+	BLADE_DANCE: ["SLOWED PARRIES CHAIN", "YOU BLINK TO EACH PARRIED FOE AND CUT"],   # M132.5: the chain teleports
 }
 
 
@@ -374,7 +372,6 @@ const SOURCE := {
 	RICOCHET: "parry", PIGGYBACK: "bank", TIME_BOMB: "timer", DOUBLE_OR_NOTHING: "locked_room",
 	SPEED_LOADER: "time_reload", STAMPEDE: "grapple", BLADE_DANCE: "parry",
 	POLARITY: "magnet", COLD_STORAGE: "magnet", LIGHTNING_ROD: "magnet", SCRAPYARD: "magnet",   # M130
-	SHORT_CIRCUIT: "trace",   # M131
 	COOLANT: "overheat", RED_HOT: "overheat",   # M132
 }
 

@@ -167,8 +167,8 @@ func test_strategy_squad_forms_with_the_four_modules_anywhere() -> void:
 	assert_eq(CardCombos.source(n), "trainer")
 	assert_true(KitRoute.GLYPHS.has(n), "its glyph")
 	assert_false(KitRoute.GLYPHS.has("STRATEGY DECK"))
-	# The table keeps its size and its six legendaries (SQUAD in DECK's place).
-	assert_eq(CardCombos.TABLE.size(), 38)
+	# The table keeps its size (SQUAD in DECK's place; M132.5: SHORT CIRCUIT parked).
+	assert_eq(CardCombos.TABLE.size(), 37)
 
 
 # --- 2. your monsters' turns ---------------------------------------------------------------------------

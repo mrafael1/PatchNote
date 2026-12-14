@@ -17,20 +17,22 @@ extends CardModule
 ## card_trace_wire_damage, once every card_trace_wire_gap seconds an enemy; never an ally, never the
 ## player. Loops are easier: the meet distance is 2 tiles (the oldest piece the end comes that near
 ## wins: the biggest loop), the closing straight piece is part of the polygon, a chain lives 4 s (5).
-## OVERCLOCKED: holding the dash key lays the trace while walking too (the press still dashes:
-## the dash then the walk lay one chain). No new key: SHIFT / right click / the left trigger.
+## M132.5 (owner 2026-12-15): HOLD TO DRAW at every state: holding the dash key lays the trace while
+## walking (the press still dashes: the dash then the walk lay one chain). No new key: SHIFT / right
+## click / the left trigger. With Slow motion on the card (it owns the dash key) the same held key
+## slows time AND lays the trace (M132.4 and before: below OVERCLOCKED only the Mover's dash laid it,
+## and Slow motion takes the dash's place, so nothing was ever laid). OVERCLOCKED: it draws whenever
+## the player moves, no key needed (standing still ends the lay; moving on carries the chain on).
+## 1.0's stun and the evolved fence as before.
 ## EVOLVED (Evolve overclocked right above it): a closed loop stays card_trace_fence_s as a live
 ## fence; an enemy crossing it (in or out) is zapped (card_trace_fence_damage, stunned from 1.0),
 ## once every card_trace_fence_gap seconds per enemy and fence.
 ## STRATEGY MODE (turn fights): the turn's MOVE and DASH lay a straight trace on their line
 ## (CardStrategy.move_to calls turn_lay); a loop closes and zaps at once, on your turn.
 ## Ejected: every trace, loop and fence goes; the stunned wake.
-## Pairs (card-wide, CardCombos):
-##   SHORT CIRCUIT (Trainer + Grapple, legendary): a loop CAPTURES the enemies inside it at once
-##       (Trainer's rules less the HP test: never an elite, a boss, a carrier; as many as the team
-##       has room for, the tree's order; HIVE MIND, if on, packs the horde round each as its E
-##       capture does), then zaps the rest; and the hook's line counts as trace while it flies out:
-##       crossing a chain twice (or once, the chain's end at the player) closes a loop from afar.
+## M132.5: its legendary SHORT CIRCUIT (Trace + Trainer + Grapple: a loop captured what was inside,
+## the hook's line was trace) is parked (owner 2026-12-15: it could not really be procced;
+## FUTURE_MODULES). No pair today.
 ## Draws no RNG; reads the tree's order only.
 
 const SOURCE := &"card:trace"
@@ -46,14 +48,12 @@ var stunned_n := 0            ## enemies stunned
 var fence_zaps := 0           ## evolved: crossings zapped
 var jumps := 0                ## blink lines laid (Teleport's blink; M131's JUMPER, the default since M132.2)
 var wire_hits := 0            ## LIVE WIRE: hits a live trace dealt
-var captured := 0             ## SHORT CIRCUIT: enemies captured by a loop
-var hook_loops := 0           ## SHORT CIRCUIT: loops the hook's line closed
 var last_zap: Array = []      ## the enemies the last loop zapped (tests)
-var held := false             ## a test or a tool holds the walk-trace key; play reads the dash action
+var held := false             ## a test or a tool holds the draw key; play reads the dash action
 var fx: Node2D
 var _cur := -1                ## the chain being laid (-1: none)
 var _blinks := -1             ## Teleport's `used` seen last tick
-var _hook: Node               ## the hook already closed a loop (one a throw)
+var _was := Vector2.INF       ## M132.5: where the player stood last tick (OVERCLOCKED draws while it moves)
 var _stunned := {}            ## enemy -> game seconds its stun ends
 var _zap_until := -1.0        ## real seconds the widget shows the zap until
 var _wire_until := -1.0       ## real seconds the widget shows a wire hit until
@@ -88,7 +88,7 @@ func clear() -> void:
 	_wire_next = {}
 	_wire_prev = {}
 	_cur = -1
-	_hook = null
+	_was = Vector2.INF
 
 
 func _show_fx() -> void:
@@ -124,7 +124,9 @@ func tick(_delta: float) -> void:
 	_expire(now)
 	_blink(now)
 	var me: Vector2 = game.player.global_position
-	if _laying():
+	var moved := _was != Vector2.INF and me.distance_to(_was) > 0.5
+	_was = me
+	if _laying(moved):
 		if _cur < 0:
 			_start(me, now)
 		else:
@@ -138,7 +140,6 @@ func tick(_delta: float) -> void:
 			_lay(c, me, now)
 		c["live"] = false
 		_cur = -1
-	_hook_line()
 	_wire(now)
 	if evolved():
 		_fences(now)
@@ -146,8 +147,15 @@ func tick(_delta: float) -> void:
 		fx.queue_redraw()
 
 
-## The card's dash moves the player now (or, overclocked, the dash key is held).
-func _laying() -> bool:
+## M132.5: the draw key (the dash action) is held now: a test's or a tool's `held`, or play's input.
+## Whatever owns the key (the dash, Slow motion, the blink, the hook) still gets it.
+func key_held() -> bool:
+	return held or Input.is_action_pressed(&"dash")
+
+
+## The trace is laid now: the card's dash moves the player (the classic dash, the Katana's, Grapple's
+## zip), or (M132.5, every state) the dash key is held, or, OVERCLOCKED, the player moved this tick.
+func _laying(moved: bool) -> bool:
 	if game.turn_fight():
 		return false   # STRATEGY MODE: the turn's moves lay it (turn_lay)
 	var mover := Component.find(game.player, Mover) as Mover
@@ -158,7 +166,9 @@ func _laying() -> bool:
 		var h: Variant = g.get(&"hook")
 		if is_instance_valid(h) and String((h as Node).get(&"phase")) == "zip":
 			return true
-	return state >= OVERCLOCKED and (held or Input.is_action_pressed(&"dash"))
+	if key_held():
+		return true
+	return state >= OVERCLOCKED and moved
 
 
 func _teleports() -> int:
@@ -355,30 +365,18 @@ func inside(poly: PackedVector2Array) -> Array[Node2D]:
 	return out
 
 
-## A loop closed on `poly`: SHORT CIRCUIT captures what it can, then the rest are zapped (all of
-## them, M132.2; from 1.0 stunned). Returns how many were zapped.
+## A loop closed on `poly`: every enemy inside is zapped (M132.2; from 1.0 stunned). Returns how
+## many were zapped.
 func zap(poly: PackedVector2Array) -> int:
 	closed += 1
 	var list := inside(poly)
-	var took := 0
-	if game.card.has_combo(CardCombos.SHORT_CIRCUIT):
-		var trainer := game.card.module("trainer")
-		var left: Array[Node2D] = []
-		for foe in list:
-			if trainer != null and _room_in_team(trainer) and trainer.call(&"capture", foe, true):
-				took += 1
-			else:
-				left.append(foe)
-		list = left.filter(func(n: Node2D) -> bool: return is_instance_valid(n) and not n.is_queued_for_deletion())
-		captured += took
-		game.combo_fired(CardCombos.SHORT_CIRCUIT, id)
 	var cap := list.size()
 	last_zap = []
 	for i in cap:
 		_hit(list[i], Tuning.card_trace_zap_damage)
 		last_zap.append(list[i])
 	zapped += cap
-	loops.append({"poly": poly, "at": RunState.real_time(), "n": cap + took})
+	loops.append({"poly": poly, "at": RunState.real_time(), "n": cap})
 	if evolved():
 		var side := {}
 		for e in game.get_tree().get_nodes_in_group(&"enemy"):
@@ -390,10 +388,6 @@ func zap(poly: PackedVector2Array) -> int:
 	if game.sound != null:
 		game.sound.play(&"parry_hit", 0.0)
 	return cap
-
-
-func _room_in_team(trainer: CardModule) -> bool:
-	return (trainer.get(&"team") as Array).size() < int(trainer.call(&"cap"))
 
 
 static func _middle(poly: PackedVector2Array) -> Vector2:
@@ -540,68 +534,9 @@ func _fences(now: float) -> void:
 			evo_sign(foe.global_position)
 
 
-# --- SHORT CIRCUIT: the hook's line ------------------------------------------------------------
-
-## The hook (thrown) flying out: its line from the player to its head is trace. Crossing a chain
-## twice closes the loop between; crossing it once with the chain's end at the player too.
-func hook_line(a: Vector2, b: Vector2) -> PackedVector2Array:
-	for c: Dictionary in chains:
-		var pts: Array = c["pts"]
-		var cut := int(c["cut"])
-		var hits: Array = []
-		for k in range(cut + 1, pts.size()):
-			var x: Variant = Geometry2D.segment_intersects_segment(a, b, pts[k - 1], pts[k])
-			if x != null:
-				hits.append([k, x])
-		var poly := PackedVector2Array()
-		if hits.size() >= 2:
-			var k1 := int(hits[0][0])
-			var k2 := int(hits[1][0])
-			poly.append(hits[0][1] as Vector2)
-			for i in range(k1, k2):
-				poly.append(pts[i])
-			poly.append(hits[1][1] as Vector2)
-		elif hits.size() == 1 and a.distance_to(pts[-1]) <= Tuning.card_trace_join:
-			poly.append(hits[0][1] as Vector2)
-			for i in range(int(hits[0][0]), pts.size()):
-				poly.append(pts[i])
-			poly.append(a)
-		if poly.size() >= 3 and absf(_area(poly)) >= Tuning.card_trace_min_area:
-			c["cut"] = pts.size() - 1
-			return poly
-	return PackedVector2Array()
-
-
-func _hook_line() -> void:
-	if not game.card.has_combo(CardCombos.SHORT_CIRCUIT):
-		return
-	var g := game.card.module("grapple")
-	var h: Variant = g.get(&"hook") if g != null else null
-	if not is_instance_valid(h) or (h as Node).is_queued_for_deletion() or h == _hook:
-		return
-	var hook := h as Node2D
-	if String(hook.get(&"phase")) != "out":
-		return
-	var poly := hook_line(game.player.global_position, hook.get(&"head"))
-	if poly.is_empty():
-		return
-	_hook = hook
-	hook_loops += 1
-	zap(poly)
-
-
-## The hook's line, while SHORT CIRCUIT makes it trace (TraceFx draws it copper): [a, b] or [].
-func hook_trace() -> Array:
-	if game == null or not game.card.has_combo(CardCombos.SHORT_CIRCUIT) or not is_instance_valid(game.player):
-		return []
-	var g := game.card.module("grapple")
-	var h: Variant = g.get(&"hook") if g != null else null
-	if not is_instance_valid(h) or String((h as Node).get(&"phase")) != "out":
-		return []
-	return [game.player.global_position + Vector2(0, -6), (h as Node2D).get(&"head")]
-
-
 func widget_state() -> Dictionary:
 	var now := RunState.real_time()
+	# M132.5: `hold` the draw key held (the key cap below OVERCLOCKED); `auto` OVERCLOCKED draws with
+	# no key (the trail lamp).
 	return {"level": state, "n": closed, "zap": now < _zap_until, "lay": _cur >= 0,
-		"hold": state >= OVERCLOCKED and held, "wire": now < _wire_until}
+		"hold": key_held(), "auto": state >= OVERCLOCKED, "wire": now < _wire_until}

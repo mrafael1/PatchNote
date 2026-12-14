@@ -234,12 +234,15 @@ static func _ring_pts() -> Array[Vector2i]:
 
 
 ## Trace. s: level, n (loops closed), lay (a trace is being laid now), zap (a loop just zapped),
-## hold (overclocked: the walk trace's key held), wire (M132.2: a live trace just hurt an enemy).
+## hold (M132.5: the draw key held), auto (M132.5: overclocked, it draws with no key), wire (M132.2:
+## a live trace just hurt an enemy).
 ## PROTOTYPE: a copper loop in its window laid by a running head, three bugs inside (a loop zaps
 ## every one: all three light), a fourth bug on the wire itself (the live wire: it lights on a wire
 ## hit), the counter.
-## 1.0: + the stun lamp (stars over a bolt). OVERCLOCKED: + the walk lamp (the dash key's cap, a
-## footprint trail).
+## M132.5 (owner 2026-12-15: hold to draw from V0.1): PROTOTYPE and 1.0 the key lamp (the dash
+## key's cap, pressed down and gold with the pen-line beside it while held: hold to draw).
+## 1.0: + the stun lamp (stars over a bolt). OVERCLOCKED: the key lamp becomes the trail lamp (no
+## key: a footprint and the copper trail it lays behind it, its head running: it always draws).
 static func _trace(g: KitBuf, s: Dictionary, t: float) -> void:
 	var r := KitArt.ramp("orange")
 	var k := KitArt.ink()
@@ -292,21 +295,48 @@ static func _trace(g: KitBuf, s: Dictionary, t: float) -> void:
 		g.grid(["..XX", ".XX.", "XXXX", ".XX.", "XX.."], {"X": bc}, 50, 19)
 		var sc: Color = gd[4] if zap else gd[1]
 		g.grid([".X.", "XXX", ".X."], {"X": sc}, 45, 17).grid([".X.", "XXX", ".X."], {"X": sc}, 56, 17)
-		if lv >= 2:
-			# The walk lamp: the dash key's cap and the trace behind a footprint.
-			var hold := bool(s.get("hold", false))
-			g.rect(43, 29, 18, 12, k).rect(44, 30, 16, 10, KitArt.c("ink", 1))
-			g.rect(45, 31, 7, 8, k).rect(46, 32, 5, 6, gd[4] if hold else KitArt.c("bone", 2))
-			g.grid(["..X..", ".XXX.", "XXXXX", ".XXX."], {"X": k}, 46, 33)
-			for i in 3:
-				g.rect(53 + i * 2, 37, 1, 1, gd[3] if hold else r[2])
-			g.rect(53, 34, 6, 1, gd[3] if hold else r[2])
-		else:
-			KitCard.screw(g, 46, 33)
-			KitCard.screw(g, 55, 33)
 	else:
 		KitCard.screw(g, 46, 20)
-		KitCard.screw(g, 55, 33)
+		KitCard.screw(g, 55, 20)
+	if lv >= 2:
+		_trail_lamp(g, still, t)
+	else:
+		_key_lamp(g, bool(s.get("hold", false)))
+
+
+## M132.5: the key lamp (PROTOTYPE, 1.0: hold to draw): the dash key's cap, and the pen-line it lays.
+## Held: the cap pressed down a pixel and gold, the line lit; else the cap bone, the line dim.
+static func _key_lamp(g: KitBuf, hold: bool) -> void:
+	var r := KitArt.ramp("orange")
+	var gd := KitArt.ramp("gold")
+	var k := KitArt.ink()
+	g.rect(43, 29, 18, 12, k).rect(44, 30, 16, 10, KitArt.c("ink", 1))
+	var y := 32 if hold else 31
+	g.rect(45, y, 7, 7, k).rect(46, y + 1, 5, 5, gd[4] if hold else KitArt.c("bone", 2))
+	g.grid(["..X..", ".XXX.", "XXXXX"], {"X": k}, 46, y + 2)
+	if not hold:
+		g.rect(45, 38, 7, 1, KitArt.c("bone", 0))   # the cap's side: it stands up
+	# The line it draws: a pen head and the copper behind it.
+	var c: Color = gd[3] if hold else r[1]
+	g.rect(53, 35, 6, 1, c).rect(53, 36, 6, 1, r[2] if hold else KitArt.c("ink", 2))
+	g.rect(58, 33, 2, 2, Color.WHITE if hold else r[1])
+
+
+## M132.5: the trail lamp (OVERCLOCKED: it always draws, no key): a footprint, the copper trail
+## behind it, a gold head running along the trail (still: it rests at the foot).
+static func _trail_lamp(g: KitBuf, still: bool, t: float) -> void:
+	var r := KitArt.ramp("orange")
+	var gd := KitArt.ramp("gold")
+	var k := KitArt.ink()
+	g.rect(43, 29, 18, 12, k).rect(44, 30, 16, 10, KitArt.c("ink", 1))
+	# The trail: a wave from the lamp's left edge to the foot.
+	var ys: Array[int] = [36, 36, 35, 34, 34, 35, 36, 36, 35, 34, 34]
+	for i in ys.size():
+		g.rect(45 + i, ys[i], 1, 2, r[3] if i % 2 == 0 else r[2])
+	var head := ys.size() - 1 if still else int(fmod(t * 14.0, float(ys.size())))
+	g.rect(45 + head, ys[head] - 1, 2, 2, gd[4])
+	# The footprint at the trail's end.
+	g.grid([".XX", "XXX", "XXX", ".X.", "XX."], {"X": KitArt.c("bone", 3)}, 57, 32)
 
 
 ## TraceFx: the colours of a trace `age` (0..1 of its life) old: [glow, core].

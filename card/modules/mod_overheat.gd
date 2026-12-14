@@ -6,7 +6,7 @@ extends CardModule
 ## gauges that are not cooldowns stay (Slow motion's meter, Transform's kill gauge, Flask's charges,
 ## Trainer's team room). Instead each USE adds Tuning.card_heat_use of heat (a dash, STRATEGY MODE's
 ## DASH too: EventBus.player_dashed; a blink; a hook throw by the key, never FISHING BOT's; a parry
-## stance; a Slow motion start; a beast leap; a form started; an E capture, never SHORT CIRCUIT's).
+## stance; a Slow motion start; a beast leap; a form started; an E capture).
 ## Heat cools Tuning.card_heat_cool a second (game time: on enemy turns only in a turn fight). Nothing
 ## heats in the armory (a test range); it still cools there.
 ## M132.2 (owner 2026-12-14, after playing it): a full bar (1.0) starts a COOLING delay of
@@ -219,8 +219,7 @@ func _count_uses(add: bool) -> int:
 		now["form"] = int(beast.get(&"forms"))
 	var team := game.card.module("trainer")
 	if team != null:
-		var trace := game.card.module("trace")
-		now["capture"] = int(team.get(&"captures")) - (int(trace.get(&"captured")) if trace != null else 0)
+		now["capture"] = int(team.get(&"captures"))
 	var n := 0
 	for k: String in now:
 		var v := int(now[k])

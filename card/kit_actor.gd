@@ -265,6 +265,11 @@ func _tick_trail(body: Node2D) -> void:
 		_trail_node.queue_redraw()
 
 
+## M132.5: the sprite as it is drawn now (BLADE DANCE's afterimages leave it where the player was).
+func sprite_tex() -> Texture2D:
+	return _tex()
+
+
 func _draw_trail() -> void:
 	var now := Time.get_ticks_msec()
 	for g in _trail:

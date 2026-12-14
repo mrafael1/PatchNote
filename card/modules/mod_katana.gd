@@ -30,6 +30,9 @@ extends CardModule
 ## motion's slow runs, a parry queues a strike on its attacker instead of ONE CUT's dash
 ## (dance_queue, card_dance_max at most; a violet ring flashes on each); when the slow ends they all land in a chain,
 ## Tuning.card_dance_gap apart, each the blade's damage x card_dance_mult. Not slowed: ONE CUT as before.
+## M132.5 (owner 2026-12-15): the chain TELEPORTS the player to each queued attacker in turn (behind
+## it, a floor spot), cuts it, and ends at the last one; nothing hurts the player meanwhile; a dead
+## one is skipped. DanceFx draws the sword path, the afterimages and the last cut's X.
 ## Draws no RNG. The slash runs from CardGame's tick (blade_tick), jammed or not: a jammed Katana
 ## is a plain blade (the slash only).
 
@@ -78,6 +81,10 @@ var _dance_left := 0.0       ## ...seconds to the next strike of the chain (the 
 var _dancing := false        ## ...the chain is landing
 var danced := 0              ## ...strikes queued
 var dance_hits := 0          ## ...strikes landed
+var dance_skips := 0         ## M132.5: ...queued attackers dead or gone before their turn
+var dance_blinks := 0        ## M132.5: ...blinks to an attacker
+var dance_path: Array[Vector2] = []   ## M132.5: ...where each strike was cut from (tests)
+var _dance_fx: DanceFx       ## M132.5: ...the chain's look (the sword path, the afterimages)
 
 
 func on_slot() -> void:
@@ -144,6 +151,8 @@ func on_eject() -> void:
 	_wave_hit = {}
 	_strike = null
 	_strike_left = 0.0
+	_dance = []
+	_end_dance()
 	_end_kill_slow()
 	if is_instance_valid(_dasher) and _dasher.dashed.is_connected(_on_dashed):
 		_dasher.dashed.disconnect(_on_dashed)
@@ -726,14 +735,15 @@ func _land_strike() -> void:
 
 ## Where the player stands behind `foe` (seen along `dir`): Tuning.card_onecut_behind past it, nearer
 ## while the body would stand in a wall (8 px steps); the foe's own place at worst.
-func _behind(foe: Node2D, dir: Vector2) -> Vector2:
+## M132.5: `far` how far behind (BLADE DANCE: more past a boss's body).
+func _behind(foe: Node2D, dir: Vector2, far := Tuning.card_onecut_behind) -> Vector2:
 	var body := game.player
 	var shape: Shape2D = null
 	for c in body.get_children():
 		if c is CollisionShape2D and (c as CollisionShape2D).shape != null:
 			shape = (c as CollisionShape2D).shape
 			break
-	var d := Tuning.card_onecut_behind
+	var d := far
 	if shape == null:
 		return foe.global_position + dir * d
 	var space := body.get_world_2d().direct_space_state
@@ -741,7 +751,7 @@ func _behind(foe: Node2D, dir: Vector2) -> Vector2:
 	q.shape = shape
 	q.collision_mask = Tuning.LAYER_WORLD
 	q.exclude = [body.get_rid()]
-	while d > -Tuning.card_onecut_behind:
+	while d > -far:
 		q.transform = Transform2D(0.0, foe.global_position + dir * d)
 		if space.intersect_shape(q, 1).is_empty() and not EnemyCommon.ray_hits_world(body, foe.global_position, foe.global_position + dir * d):
 			return foe.global_position + dir * d
@@ -883,30 +893,118 @@ func dance_queued() -> Array[Node2D]:
 	return out
 
 
+## The chain is under way (tests, the look).
+func dancing() -> bool:
+	return _dancing
+
+
+## M132.5 (owner 2026-12-15: "teleport to each parried attacker, a more stylised chain"): when the
+## slow ends the chain plays: every Tuning.card_dance_gap seconds the player BLINKS to the next queued
+## attacker (the spot behind it seen from where the player stands: ONE CUT's _behind, a floor spot
+## clear of walls; none: the strike lands from where the player is) and cuts it (the blade's damage x
+## card_dance_mult, once). An attacker dead or gone before its turn is skipped (dance_skips). The
+## player stays at the last one (my default: the chain ends where its last cut lands). Nothing hurts
+## the player from the chain's start to card_onecut_iframes after its last cut. The look: DanceFx
+## (the sword path stop to stop, a violet afterimage where the player stood, the last cut's X), the
+## slash's crescent and the blade's hit-stop (RunState's factor; none under reduce_flashing).
 func _tick_dance(delta: float) -> void:
 	if _dance.is_empty():
-		_dancing = false
+		if _dancing:
+			_end_dance()
 		return
 	if not _dancing:
 		if dance_slowing():
 			return
-		_dancing = true   # the slow ended (or the combo broke): the chain lands
+		_dancing = true   # the slow ended (or the combo broke): the chain plays
 		_dance_left = 0.0
+		if is_instance_valid(game.player):
+			_guard(_dance.size())
+			_dance_fx = DanceFx.new()
+			_dance_fx.name = "DanceFx"
+			if is_instance_valid(game.world):
+				game.world.add_child(_dance_fx)
+			_dance_fx.begin(game.player.global_position)
 	_dance_left -= delta
 	if _dance_left > 0.0:
 		return
 	_dance_left = Tuning.card_dance_gap
-	var v: Variant = _dance.pop_front()   # untyped: a queued attacker can be freed (killed) meanwhile
-	if blade == null or not is_instance_valid(v) or not EnemyCommon.targetable(v as Node2D) or not is_instance_valid(game.player):
+	var foe: Node2D = null
+	while not _dance.is_empty() and foe == null:
+		var v: Variant = _dance.pop_front()   # untyped: a queued attacker can be freed (killed) meanwhile
+		if is_instance_valid(v) and not (v as Node).is_queued_for_deletion() and EnemyCommon.targetable(v as Node2D):
+			foe = v as Node2D
+		else:
+			dance_skips += 1
+	if foe == null or blade == null or not is_instance_valid(game.player):
+		_dance = []
+		_end_dance()
 		return
-	var foe := v as Node2D
-	var at: Vector2 = game.player.global_position
-	var dir := (foe.global_position - at).normalized() if foe.global_position != at else last_dir
+	var last := dance_queued().filter(func(n: Node2D) -> bool: return not n.is_queued_for_deletion() and EnemyCommon.targetable(n)).is_empty()
+	_dance_strike(foe, last)
+
+
+## The player is untouchable for the `left` strikes still to come, and a moment after.
+func _guard(left: int) -> void:
+	var health := Component.find(game.player, Health) as Health
+	if health != null:
+		health.grant_invulnerability(Tuning.card_dance_gap * (left + 1) + Tuning.card_onecut_iframes)
+
+
+## One strike of the chain: the blink to `foe`, the cut; `last`: the flourish.
+func _dance_strike(foe: Node2D, last: bool) -> void:
+	var body := game.player
+	var from: Vector2 = body.global_position
+	var to := foe.global_position - from
+	var dir := to.normalized() if to.length() > 1.0 else last_dir
+	var far := Tuning.card_onecut_behind
+	if foe.get(&"card_boss") == true:
+		far += body_extent(foe)   # never inside a boss's body
+	var land := _behind(foe, dir, far)
+	var mover := Component.find(body, Mover) as Mover
+	if mover != null:
+		mover.stop()
+	_lunging = false
+	var kit := body.get_node_or_null(^"Kit") as KitActor
+	if land.distance_to(from) >= 4.0:
+		body.global_position = land
+		if body is CharacterBody2D:
+			(body as CharacterBody2D).velocity = Vector2.ZERO
+		dance_blinks += 1
+	if is_instance_valid(_dance_fx):
+		_dance_fx.blink(kit, from, body.global_position)
+	_guard(_dance.size())
+	var at: Vector2 = body.global_position
+	var cut := (foe.global_position - at).normalized() if foe.global_position.distance_to(at) > 1.0 else dir
 	dance_hits += 1
 	strikes += 1
-	_cut(foe, float(blade.value(&"damage")) * Tuning.card_dance_mult, at, dir * Tuning.card_katana_knockback, true)
-	game.cut_fx(foe.global_position, true)
-	game.slash_fx(foe.global_position - dir * 20.0, dir, dir.x < 0.0, false)
-	game.blade_stop()
-	if dance_hits == 1 or _dance.is_empty():
+	dance_path.append(at)
+	var foe_at := foe.global_position
+	game.cut_mark_fx(foe, cut, cut.x < 0.0)
+	if _cut(foe, float(blade.value(&"damage")) * Tuning.card_dance_mult, at, cut * Tuning.card_katana_knockback, true):
+		game.cut_kill_fx(foe_at, cut)
+	game.cut_fx(foe_at, true)
+	game.slash_fx(at, cut, cut.x < 0.0, false)
+	game.sound.play(&"blade_strike", 0.0)
+	last_dir = cut
+	_swing_until = RunState.real_time() + 0.25
+	if last:
+		# The flourish: the X over the last one, a longer stop, the camera along the cut.
+		if is_instance_valid(_dance_fx):
+			_dance_fx.flourish(foe_at, cut)
+		if is_instance_valid(game.world) and not SaveGame.reduce_flashing():
+			KitFx.ring(game.world, foe_at, 16, "violet")
+		game.blade_stop(Tuning.card_katana_kill_stop)
+		game.blade_shake_start(cut, Tuning.card_katana_shake * 1.5)
+	else:
+		game.blade_stop()
+	if dance_hits == 1 or last:
 		game.combo_fired(CardCombos.BLADE_DANCE, "parry")
+
+
+## The chain is over: the path fades, the queue is empty.
+func _end_dance() -> void:
+	_dancing = false
+	_dance_left = 0.0
+	if is_instance_valid(_dance_fx):
+		_dance_fx.finish()
+	_dance_fx = null

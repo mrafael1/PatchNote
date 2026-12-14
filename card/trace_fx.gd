@@ -3,8 +3,8 @@ extends Node2D
 ## M131: what the Trace module (mod_trace.gd) shows in the room, on the floor under everything that
 ## stands on it: the copper trace (a dim copper glow 3 art px wide, a bright core, a solder pad at
 ## each end; it fades through its life), a closed loop's current running round it (a white head, a
-## cyan tail; under reduce_flashing the loop just shows steady cyan), an evolved fence (lime, steady)
-## and, with SHORT CIRCUIT, the flying hook's line as copper. The room's light (RoomLight) also
+## cyan tail; under reduce_flashing the loop just shows steady cyan) and an evolved fence (lime,
+## steady). (M132.5: SHORT CIRCUIT's copper hook line went with the legendary.) The room's light (RoomLight) also
 ## lights the floor along the trace: light_chains(). M132.2: a blink's line is lit at once (a white
 ## core for BLINK_S, then bright gold; under reduce_flashing bright gold, no white). Looks only: it reads the module's lists and
 ## draws pixels; it changes nothing.
@@ -88,11 +88,6 @@ func _draw() -> void:
 			var q := Vector2i((e / CardGame.WORLD_PX).round())
 			_pix(q, 3, ink)
 			_pix(q, 1, pad)
-	var hook: Array = trace.call(&"hook_trace")
-	if hook.size() == 2:
-		var cols := KitMods5.trace_cols(0.0)
-		for p in line_px(hook[0], hook[1]):
-			_pix(p, 1, cols[1])
 	var lime := KitArt.ramp("lime")
 	for f: Dictionary in trace.get(&"fences"):
 		var ring: Array = Array(f["poly"] as PackedVector2Array)
