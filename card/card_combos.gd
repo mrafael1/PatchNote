@@ -32,9 +32,10 @@ const ALPHA := "ALPHA"       ## M109 (owner 2026-12-09): Trainer + Transform
 const HIGH_ROLLER := "HIGH ROLLER"   ## M117.6 (mockup v36h): Shop + Gold, the shop room's slot machine
 const CHEATER := "CHEATER"           ## M117.6: the first legendary combo, Shop + Gold + Lucky 7 (PLAN 0.19.4 "CHEATING"): the rigged machine
 const STRATEGY_MODE := "STRATEGY MODE"   ## M128 (owner 2026-12-14): Slow motion + Anticipation + Path: fights are turns
+const STRATEGY_DECK := "STRATEGY DECK"   ## M128.1: STRATEGY MODE + Booster: your turn's actions are a hand of cards
 ## M117.6: rows of more than two members that work card-wide (anywhere on the card, as the pairs do),
 ## not as a run of touching bays. M128: STRATEGY MODE too (the newest legendary's way; PLAN Still open).
-const ANYWHERE: Array[String] = [CHEATER, STRATEGY_MODE]
+const ANYWHERE: Array[String] = [CHEATER, STRATEGY_MODE, STRATEGY_DECK]
 
 ## [name, members], in table order (combos() lists what it finds in this order).
 const TABLE: Array = [
@@ -57,6 +58,7 @@ const TABLE: Array = [
 	[HIGH_ROLLER, ["shop", "gold"]],
 	[CHEATER, ["shop", "gold", "lucky_7"]],
 	[STRATEGY_MODE, ["slow_motion", "anticipation", "path"]],
+	[STRATEGY_DECK, ["slow_motion", "anticipation", "path", "booster"]],   # M128.1: both form (the deck needs the mode)
 ]
 
 ## M98 (owner 2026-12-09): what each secret combo does, one tag line (22 characters at most): the
@@ -71,6 +73,7 @@ const DESC := {
 	ALPHA: "BEAST LEADS THE TEAM",
 	HIGH_ROLLER: "SHOP RACKS PLAY SLOTS", CHEATER: "THE SLOTS ALWAYS WIN",
 	STRATEGY_MODE: "FIGHTS ARE TURNS NOW",
+	STRATEGY_DECK: "YOUR ACTIONS ARE CARDS",
 }
 
 ## M127 (owner 2026-12-14, mockup v44): a combo of three chips or more is a LEGENDARY: it gets its own
@@ -79,6 +82,7 @@ const DESC := {
 const LEGEND := {
 	CHEATER: ["THE SLOTS ALWAYS WIN", "THE SHOP'S MACHINE IS RIGGED FOR YOU"],
 	STRATEGY_MODE: ["FIGHTS ARE TURNS NOW", "1 MOVE + 2 SHOTS, THEN THE ENEMIES PLAY"],
+	STRATEGY_DECK: ["YOUR ACTIONS ARE A HAND OF CARDS", "DRAW 4 EACH TURN, PLAY UP TO 3"],
 }
 
 
@@ -154,7 +158,7 @@ static func members_on(name: String, ids: Array) -> Array[String]:
 
 
 ## M89: true for a row that needs touching bays (a run of 3+ or a boost). M128: never a row that
-## works anywhere (ANYWHERE: CHEATER, STRATEGY MODE).
+## works anywhere (ANYWHERE: CHEATER, STRATEGY MODE, STRATEGY DECK).
 static func snaps(name: String) -> bool:
 	return boost_row(name).size() > 0 or (members(name).size() > 2 and not name in ANYWHERE)
 
@@ -301,7 +305,7 @@ const SOURCE := {
 	PARRY_BLINK: "teleport", DEAD_EYE: "quick_draw", ROULETTE_ROUTE: "gold",
 	IDENTITY_THEFT: "grapple", YEET: "grapple", PAY_TO_WIN: "bank", HIGH_NOON: "quick_draw",
 	PANIC_ROOM: "locked_room", ONE_CUT: "parry", FOCUS: "katana", ALPHA: "transform",
-	HIGH_ROLLER: "shop", CHEATER: "shop", STRATEGY_MODE: "slow_motion",
+	HIGH_ROLLER: "shop", CHEATER: "shop", STRATEGY_MODE: "slow_motion", STRATEGY_DECK: "booster",
 }
 
 

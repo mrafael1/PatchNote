@@ -264,7 +264,7 @@ func _card(b: Dictionary, r: Rect2) -> void:
 	var inkr := KitArt.ramp("ink")
 	var bone := KitArt.ramp("bone")
 	var band := KitArt.ramp(String(CardStrategy.CARD_RAMP.get(label, "gold")))
-	var y := r.position.y + 8 - (5 if picked else 0)
+	var y := r.position.y - (5 if picked else 0)
 	var x := r.position.x
 	var w := r.size.x
 	var h := 30.0
@@ -275,7 +275,7 @@ func _card(b: Dictionary, r: Rect2) -> void:
 	_px(x + 1, y + 1, w - 2, 1, inkr[4] if grey else band[4])
 	var tc: Color = KitArt.c("grey", 1) if grey else ink
 	_text_c(label, x + w / 2.0, y + 1, tc)
-	var read := "PLAYED" if used else String({CardStrategy.MOVE: "5 TILES", CardStrategy.DASH: "8 TILES", CardStrategy.SHOT: "SHOT"}.get(label, CardStrategy.CARD_MOD.get(label, "")))
+	var read := "PLAYED" if used else String({CardStrategy.MOVE: "5 TILES", CardStrategy.DASH: "8 TILES", CardStrategy.SHOT: "HITS NOW"}.get(label, CardStrategy.CARD_MOD.get(label, "")))
 	_text_c(read, x + w / 2.0, y + 16, KitArt.c("grey", 1) if grey else KitArt.c("ink", 1))
 	if picked:
 		_brackets(Rect2(x - 2, y - 2, w + 4, h + 4), Color.WHITE)

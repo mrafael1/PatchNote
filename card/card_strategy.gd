@@ -30,7 +30,7 @@ const END := "END"
 const PIERCE := "PIERCE"
 const SPLIT := "SPLIT"
 const HEAVY := "HEAVY"
-const CARD_MOD := {PIERCE: "ALL IN LINE", SPLIT: "3 LINES", HEAVY: "X2 DAMAGE"}   ## readouts
+const CARD_MOD := {PIERCE: "THROUGH", SPLIT: "3 LINES", HEAVY: "X2 DMG"}   ## readouts (a card is 52 art px wide)
 const CARD_RAMP := {MOVE: "cyan", DASH: "violet", SHOT: "gold", PIERCE: "orange", SPLIT: "lime", HEAVY: "red"}
 const STEP := 1.0 / 60.0
 const LAND_STEPS := 240       ## a shot is run at most this many ticks to its end (4 s of flight)
@@ -73,9 +73,14 @@ func on_card() -> bool:
 	return game != null and game.card != null and game.card.has_combo(CardCombos.STRATEGY_MODE)
 
 
-## M128.1: the hand: STRATEGY DECK (Booster too) is on the card. M128: not built yet.
+## M128.1: the hand: STRATEGY DECK (Booster too) is on the card.
 func deck_on() -> bool:
-	return false
+	return game != null and game.card != null and game.card.has_combo(CardCombos.STRATEGY_DECK)
+
+
+## M128.1: the hand's selected card ("" for none).
+func selected() -> String:
+	return String(hand[sel]["c"]) if sel >= 0 and sel < hand.size() and not bool(hand[sel]["used"]) else ""
 
 
 ## A turn fight should run now: the combo, a room not cleared with enemies in it (or coming), the
@@ -221,7 +226,8 @@ func can_move(dash := false) -> bool:
 	if phase != YOU or moved:
 		return false
 	if deck_on():
-		return true   # the hand: the card is the cost
+		# the hand: the selected MOVE or DASH card is the cost
+		return played < Tuning.card_strategy_play and selected() == (DASH if dash else MOVE)
 	return not dash or shots >= 1
 
 
@@ -265,7 +271,9 @@ func _clear_shots(from: Vector2, to: Vector2) -> int:
 func can_shoot() -> bool:
 	if phase != YOU:
 		return false
-	return played < Tuning.card_strategy_play if deck_on() else shots >= 1
+	if deck_on():
+		return played < Tuning.card_strategy_play and (selected() == SHOT or CARD_MOD.has(selected()))
+	return shots >= 1
 
 
 ## SHOT at world point `p`: the held gun fires its real shots (they land at once: land_all), the
@@ -510,13 +518,14 @@ func buttons() -> Array:
 	var y := minf(room.end.y + 4.0, float(game.art.y) - 21.0)
 	var out: Array = []
 	if deck_on():
-		var cw := 46.0
+		var cw := 52.0
 		var n := hand.size()
 		var total := n * (cw + 4.0) - 4.0 + 8.0 + 64.0
 		var x := roundf(room.get_center().x - total / 2.0)
+		var cy := minf(room.end.y + 4.0, float(game.art.y) - 31.0)   # a card is 30 high: all of it on screen
 		for i in n:
-			out.append({"id": i, "label": String(hand[i]["c"]), "rect": Rect2(x + i * (cw + 4.0), y - 8.0, cw, 30.0), "card": hand[i]})
-		out.append({"id": END, "label": "END TURN", "rect": Rect2(x + n * (cw + 4.0) + 4.0, y, 64.0, 20.0)})
+			out.append({"id": i, "label": String(hand[i]["c"]), "rect": Rect2(x + i * (cw + 4.0), cy, cw, 30.0), "card": hand[i]})
+		out.append({"id": END, "label": "END TURN", "rect": Rect2(x + n * (cw + 4.0) + 4.0, cy + 5.0, 64.0, 20.0)})
 		return out
 	var widths := [[MOVE, 44.0], [DASH, 44.0], [SHOT, 56.0], [END, 64.0]]
 	var total2 := 0.0

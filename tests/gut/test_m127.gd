@@ -71,7 +71,7 @@ func test_a_legendary_is_a_row_of_three_chips_or_more_never_a_pair() -> void:
 		assert_eq(CardCombos.legendary(String(row[0])), big, String(row[0]))
 		if big:
 			n += 1
-	assert_eq(n, 2, "M128: two legendaries today (CHEATER, STRATEGY MODE)")
+	assert_eq(n, 3, "M128.1: three legendaries today (CHEATER, STRATEGY MODE, STRATEGY DECK)")
 	for name: String in ["RAPID LINK", "OVERVOLT", "NOT A COMBO", ""]:
 		assert_false(CardCombos.legendary(name), "a link, a boost, nothing: %s" % name)
 

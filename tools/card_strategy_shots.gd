@@ -201,6 +201,15 @@ func _run() -> void:
 		s.set(&"pointer", _game.player.global_position + Vector2(120, -90))
 		await _wait(3)
 		await _shot("09_hand")
+		# A hand with every kind: a movement played, a mod card selected, the PLAYED and locked looks.
+		s.set(&"hand", [{"c": "MOVE", "used": true}, {"c": "PIERCE", "used": false},
+			{"c": "DASH", "used": false}, {"c": "HEAVY", "used": false}])
+		s.set(&"played", 1)
+		s.set(&"moved", true)
+		s.call(&"select_card", 1)
+		s.set(&"pointer", _foes()[1].global_position)
+		await _wait(3)
+		await _shot("10_hand_mods")
 	_game.strategy.leave()
 	_game.queue_free()
 	await _wait(4)
