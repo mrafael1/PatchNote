@@ -41,6 +41,11 @@ const ATTACK := {"spy": "shot", "pointer": "shot", "jammer": "shot", "worm": "lu
 	"ping": "lunge", "lagspike": "shot", "botmaster": "shot",   # M111a: stage 5's kinds (the rest: melee)
 	"mergehalf": "shot", "todo": "lunge", "dep_spy": "shot", "dep_bomb": "blast"}   # M112a: stage 6's kinds (the rest: melee)
 const MELEE_REACH := 52.0
+## M132.1 (STAMPEDE readability): the charge's lanes, world px apart (a body's width and a little; a
+## big one's), and how far ahead of the player each lane starts.
+const LANE := 60.0
+const LANE_BIG := 84.0
+const LANE_AHEAD := 24.0
 const BODY := 15.0
 
 var team: Array[Dictionary] = []   ## {look, lv, kills, hp, asleep, cool, hurt, wave, lunge, node}
@@ -455,14 +460,27 @@ func stampede(from: Vector2, dir: Vector2) -> bool:
 	while far > Tuning.TILE and EnemyCommon.ray_hits_world(game.player, from, from + d * far):
 		far -= 16.0
 	var side := d.orthogonal()
+	var gap := LANE
+	for i in who:
+		var b := _node(i)
+		if b.big or b.pack > 1:
+			gap = LANE_BIG
+	var calm := SaveGame.reduce_flashing()
 	for k in who.size():
 		var i := who[k]
 		var n := _node(i)
-		var lane := side * (k - (who.size() - 1) / 2.0) * 26.0
-		team[i]["charge"] = {"from": n.global_position, "to": _clamp(from + lane + d * far), "t": 0.0, "hit": {}, "dir": d}
+		# M132.1: each monster takes its own lane from beside the player (a body apart: they never
+		# overlap), not from where it stood (the paths crossed).
+		var lane := side * (k - (who.size() - 1) / 2.0) * gap
+		var start := _clamp(from + lane + d * LANE_AHEAD)
+		if is_instance_valid(game.world) and not calm and n.global_position.distance_to(start) > 8.0:
+			KitFx.play(game.world, "fx_poof", n.global_position, 14.0)
+		n.global_position = start
+		team[i]["charge"] = {"from": start, "to": _clamp(from + lane + d * far), "t": 0.0, "hit": {}, "dir": d}
 		team[i]["lunge"] = 0.0
 		n.strike = Tuning.card_stampede_s
 		n.flip = d.x < 0.0
+		n.charge_dir = d
 		charges += 1
 	if is_instance_valid(game.world) and not SaveGame.reduce_flashing():
 		KitFx.play(game.world, "fx_poof", from, 10.0)
@@ -498,9 +516,21 @@ func _charge(i: int, n: TeamMonster, delta: float) -> void:
 				mover.knockback(away * Tuning.card_stampede_knock)
 		if is_instance_valid(game.world) and is_instance_valid(foe):
 			KitFx.play(game.world, "fx_spark", foe.global_position, 20.0)
+			# M132.1: the trampled one shows it: a white frame and a jolt off the line (KitActor.cut_hit;
+			# no white under reduce_flashing), a mint ring (none under reduce_flashing).
+			var kit := foe.get_node_or_null(^"Kit") as KitActor
+			if kit != null:
+				kit.cut_hit(d.orthogonal() * signf(d.orthogonal().dot(foe.global_position - n.global_position) + 0.001) + d)
+			if not SaveGame.reduce_flashing():
+				KitFx.ring(game.world, foe.global_position, 12, "mint")
+	# M132.1: dust kicked up along the line, every fourth tick a monster (still under reduce_flashing:
+	# dust does not flash).
+	if is_instance_valid(game.world) and (Engine.get_physics_frames() + i) % 4 == 0:
+		KitFx.play(game.world, "fx_poof", n.global_position + Vector2(0, TeamMonster.GROUND - 4.0), 18.0)
 	if u >= 1.0:
 		m.erase("charge")
 		m["hurt"] = 0.3
+		n.charge_dir = Vector2.ZERO
 
 
 ## The monsters charging now (tests).

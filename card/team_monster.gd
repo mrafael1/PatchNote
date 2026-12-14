@@ -21,6 +21,7 @@ var pack := 1               ## M129 HIVE MIND: the bodies in it (2 and up: drawn
 var frenzy := false         ## ALPHA: two orange chevrons over it
 var flip := false
 var strike := 0.0           ## seconds left of its attack frame (the kit's tell frame)
+var charge_dir := Vector2.ZERO   ## M132.1 STAMPEDE: the way it charges now (ZERO: not charging): speed lines behind it
 var _flash := 0.0
 
 
@@ -49,6 +50,23 @@ func _frame() -> int:
 	return KitActor.tick() % 2
 
 
+## M132.1: three speed lines streaming behind a charging monster (mint, pixel thick, fading), the
+## middle one longest. Lines, not a flash: drawn under reduce_flashing too.
+func _speed_lines(s: float, size: Vector2) -> void:
+	var back := -charge_dir.normalized()
+	var perp := charge_dir.normalized().orthogonal()
+	var mid := Vector2(0, GROUND - size.y / 2.0)
+	var r := KitArt.ramp("mint")
+	for j in 3:
+		var off := mid + perp * (j - 1) * 4.0 * s + back * size.x * 0.35
+		var n := 7 if j == 1 else 4
+		for p in n:
+			var c: Color = r[4] if p < 2 else (r[3] if p < 4 else r[2])
+			c.a = 1.0 - float(p) / n * 0.7
+			var at := (off + back * p * 2.0 * s).round()
+			draw_rect(Rect2(at - Vector2(s, s) / 2.0, Vector2(s * 2.0, s)), c)
+
+
 func _draw() -> void:
 	var large := big or pack > 1   # M129: a pack monster is drawn big too
 	var s := PX * (BIG if large else 1.0)
@@ -69,6 +87,8 @@ func _draw() -> void:
 		var rt := KitArt.tex_of("teamring|%d|%d" % [rx, rf], func() -> KitBuf: return KitMods4.dash_ring(rx, maxi(2, rx / 3), rf))
 		var rs := rt.get_size() * PX
 		draw_texture_rect(rt, Rect2(Vector2(-roundf(rs.x / 2.0), GROUND - roundf(rs.y / 2.0)), rs), false)
+	if charge_dir != Vector2.ZERO and not asleep:
+		_speed_lines(s, size)
 	draw_texture_rect(tex, Rect2(at, size), false, Color(1, 1, 1, 0.8) if asleep else Color.WHITE)
 	var top := at.y
 	if asleep:
