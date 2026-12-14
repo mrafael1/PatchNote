@@ -14,7 +14,8 @@ extends Node2D
 ## - UI (on the art frame): the "x2  COMBO n" plate top middle (grey, violet at x2, gold at x3); the beat
 ##   bar on the floor's bottom edge (the top when you stand in its band): beats slide in from both sides
 ##   to the metronome, the gold blocks the window (bright while it is open), the centre red on a MISS;
-##   "KEYS: STEP  GUN: AUTO" and Timer's "PAR n BEATS" left of it, "100 BPM" and "WIN 150 MS" right.
+##   "KEYS: STEP  GUN: AUTO" and Timer's "PAR n BEATS" left of it, "100 BPM" and "WIN 150 MS" right
+##   (M138.1: each pair on a dark plate of its own on the floor, off the walls).
 ##   In a boss fight the grey "BOSS: REAL TIME" plate instead.
 ## Runs while the tree is held. Looks only: it reads CardQuantize and draws; no RNG, no rules.
 
@@ -233,7 +234,7 @@ func _draw_marks() -> void:
 	var signs: Array = []
 	for s: Dictionary in q.signs:
 		var age := ms - int(s["ms"])
-		if age >= CardQuantize.SIGN_MS:
+		if age >= int(s.get("life", CardQuantize.SIGN_MS)):   # M138.1: a MISS lives a beat
 			continue
 		signs.append(s)
 		var at3: Vector2 = Vector2(s["at"]) / CardGame.WORLD_PX - Vector2(0, minf(8.0, age * 0.03))
@@ -286,9 +287,14 @@ func _beat_bar(room: Rect2) -> void:
 	var ink := KitArt.ink()
 	var ms := Time.get_ticks_msec()
 	var left := "KEYS: STEP  GUN: AUTO"
-	var left_w := float(KitArt.text_width(left))
+	var par := q.par_beats()
+	var par_txt := "PAR %d BEATS" % par if par >= 0 else ""
+	var left_w := float(maxi(KitArt.text_width(left), KitArt.text_width(par_txt)))
+	# M138.1 (review of M138: the keys line sat on the room's left wall): the side texts stand on the
+	# floor (clear of the room's bottom-left corner sign), each on a dark plate of its own like the bar's.
+	var lx := roundf(room.position.x + StageRoom.floor_rect().position.x / CardGame.WORLD_PX + 18.0)
 	var cx := roundf(room.get_center().x)
-	var w := clampf(2.0 * (cx - (room.position.x + 4.0 + left_w + 8.0)), 96.0, 232.0)
+	var w := clampf(2.0 * (cx - (lx + left_w + 10.0)), 96.0, 232.0)
 	w = roundf(w / 2.0) * 2.0
 	var y := room.end.y - 16.0 - BAR_H
 	if is_instance_valid(game.player):
@@ -321,9 +327,14 @@ func _beat_bar(room: Rect2) -> void:
 	var icon := KitArt.tex_of("quant_clock_icon", func() -> KitBuf: return KitCard.icon("clock", CardModules.tag_of("clock")))
 	var isz := icon.get_size()
 	draw_texture(icon, Vector2(cx - roundf(isz.x / 2.0), y + roundf((BAR_H - isz.y) / 2.0)))
-	_text("%d BPM" % roundi(60.0 / p), Vector2(cx + w / 2.0 + 6.0, y + 3), KitArt.c("grey", 2))
-	_text("WIN %d MS" % roundi(CardQuantize.window() * 1000.0), Vector2(cx + w / 2.0 + 6.0, y + 12), KitArt.c("grey", 1))
-	_text(left, Vector2(room.position.x + 4.0, y + 3), KitArt.c("grey", 2))
-	var par := q.par_beats()
+	var bpm := "%d BPM" % roundi(60.0 / p)
+	var win_txt := "WIN %d MS" % roundi(CardQuantize.window() * 1000.0)
+	var rx := cx + w / 2.0 + 8.0
+	var rw := float(maxi(KitArt.text_width(bpm), KitArt.text_width(win_txt)))
+	_plate(Rect2(rx - 4.0, y, rw + 8.0, BAR_H), KitArt.ramp("ink"))
+	_text(bpm, Vector2(rx, y + 3), KitArt.c("grey", 3))
+	_text(win_txt, Vector2(rx, y + 12), KitArt.c("grey", 2))
+	_plate(Rect2(lx - 4.0, y, left_w + 8.0, BAR_H), KitArt.ramp("ink"))
+	_text(left, Vector2(lx, y + 3), KitArt.c("grey", 3))
 	if par >= 0:
-		_text("PAR %d BEATS" % par, Vector2(room.position.x + 4.0, y + 12), KitArt.c("red", 3) if par <= 5 else KitArt.c("violet", 4))
+		_text(par_txt, Vector2(lx, y + 12), KitArt.c("red", 3) if par <= 5 else KitArt.c("violet", 4))

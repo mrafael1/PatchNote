@@ -62,6 +62,34 @@ func in_time() -> bool:
 	return true
 
 
+## M138.1 IN TIME (owner 2026-12-15: "show the bar on reload"): the Clock's beat windows over `w`'s
+## reload, as 0..1 of its bar ([Vector2(u0, u1)], clipped to the bar; [] without the pair or a reload).
+## The bar moves a tick a physics frame and the beat runs on game time: a tick is
+## Engine.time_scale / physics_ticks_per_second game seconds (read only). Looks only.
+func beat_marks(w: Weapon) -> Array:
+	var out: Array = []
+	if game == null or w == null or not w.reloading() or w.reload_ticks < 0 or not game.card.has_combo(CardCombos.IN_TIME):
+		return out
+	var clock := game.card.module("clock")
+	if clock == null:
+		return out
+	var total := float(maxi(1, HotReload.ticks(maxf(w.reload_total, 0.01))))
+	var per_s := float(Engine.physics_ticks_per_second) / maxf(Engine.time_scale, 0.05) / total   # bar per game second
+	var t := float(clock.call(&"now"))
+	var pos := clampf(w.reload_ticks / total, 0.0, 1.0)
+	var p := maxf(Tuning.card_clock_period, 0.01)
+	var start := t - pos / per_s                 # the game time the bar stood at 0
+	var end := t + (1.0 - pos) / per_s
+	var k := floori((start - Tuning.card_clock_window) / p)
+	while float(k) * p - Tuning.card_clock_window <= end:
+		var a := (float(k) * p - Tuning.card_clock_window - start) * per_s
+		var b := (float(k) * p + Tuning.card_clock_window - start) * per_s
+		if b >= 0.0 and a <= 1.0:
+			out.append(Vector2(clampf(a, 0.0, 1.0), clampf(b, 0.0, 1.0)))
+		k += 1
+	return out
+
+
 ## True while the ring turns by itself (M78a: HOT LOOP, Infinite ammo in a touching bay).
 func combo() -> bool:
 	return game.endless and game.card.has_combo(CardCombos.HOT_LOOP)

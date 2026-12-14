@@ -10,6 +10,7 @@ extends CardModule
 ## Then Tuning.card_undo_cooldown seconds (game time) before the key works again, at every state.
 ## UndoFx shows it: a ghost running back along the path, a "REWIND" sign. M137.1: while the key is
 ## ready a translucent ghost stands where it would take you (ghost_at), hidden while it cools.
+## M138.1: what came back rises as icons over the sign (UndoFx: a heart +n, a magazine), no words.
 ## States: PROTOTYPE Tuning.card_undo_back seconds back, the position only (the magazine stays as
 ## it is). 1.0: Tuning.card_undo_back_one seconds, and the gun in hand gets its magazine (and its
 ## reload) back as it was. OVERCLOCKED: the hearts lost inside the window come back too, once a
@@ -192,8 +193,9 @@ func rewind() -> bool:
 	var h := Component.find(body, Health) as Health
 	if h != null:
 		h.grant_invulnerability(Tuning.card_undo_iframes)
+	var mag := false
 	if state >= ONE:
-		_restore_mag(s)
+		mag = _restore_mag(s)
 	var healed := 0.0
 	if state >= OVERCLOCKED and not hearts_spent and h != null and not h.dead:
 		var lost := float(s["hp"]) - h.hp()
@@ -213,7 +215,7 @@ func rewind() -> bool:
 	_log = []
 	_shots = []
 	if is_instance_valid(fx):
-		fx.call(&"rewind", path, body.get_node_or_null(^"Kit"), healed)
+		fx.call(&"rewind", path, body.get_node_or_null(^"Kit"), healed, mag)
 	return true
 
 
@@ -242,8 +244,9 @@ func turn_rewind(marks: Array) -> bool:
 	var h := Component.find(body, Health) as Health
 	if h != null:
 		h.grant_invulnerability(Tuning.card_undo_iframes)
+	var mag := false
 	if state >= ONE:
-		_restore_mag(s)
+		mag = _restore_mag(s)
 	var healed := 0.0
 	if state >= OVERCLOCKED and not hearts_spent and h != null and not h.dead:
 		var lost := float(s["hp"]) - h.hp()
@@ -262,7 +265,7 @@ func turn_rewind(marks: Array) -> bool:
 	_shots = []
 	if is_instance_valid(fx):
 		var path: Array[Vector2] = [from, to]
-		fx.call(&"rewind", path, body.get_node_or_null(^"Kit"), healed)
+		fx.call(&"rewind", path, body.get_node_or_null(^"Kit"), healed, mag)
 	return true
 
 
@@ -303,16 +306,19 @@ func _clear_from(i: int) -> int:
 	return _log.size() - 1
 
 
-## 1.0: the gun in hand as it was (its rounds and its reload), when it is the same gun.
-func _restore_mag(s: Dictionary) -> void:
+## 1.0: the gun in hand as it was (its rounds and its reload), when it is the same gun. M138.1: true
+## when that gave something back (rounds, or a reload undone: UndoFx's magazine icon).
+func _restore_mag(s: Dictionary) -> bool:
 	var w: Weapon = game.loadout().current() if game.loadout() != null else null
 	if w == null or s["gun"] != w or not w.has_magazine():
-		return
+		return false
+	var back := int(s["mag"]) > w.mag_left or (w.reloading() and float(s["reload"]) <= 0.0)
 	rounds += maxi(0, int(s["mag"]) - w.mag_left)
 	w.mag_left = int(s["mag"])
 	w.reload_left = float(s["reload"])
 	w.reload_total = float(s["total"])
 	w.reload_ticks = int(s["ticks"])
+	return back
 
 
 ## Evolved: the echo walks the undone path (from point `i` on) again, firing the shots fired on it.

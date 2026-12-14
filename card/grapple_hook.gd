@@ -20,9 +20,13 @@ extends Node2D
 ## player and is taken as if walked onto). It reels it in Tuning.card_hook_reel_s ("reel"; the item's own view rides the hook).
 ## Something still locked (a fresh drop, the tutorial's held chips) or already at the player's
 ## feet is passed over. YEET: the crate is reeled the same way and the player HOLDS it (Crates.hold).
-## M137.2 CLICK TO HOOK: a hook with a `target` (the pointer's point) flies to it, at most its range,
-## over what lies on the way (a wall still stops it); at its end it takes the enemy nearest the point
-## within Tuning.card_clickhook_reach, else the floor thing nearest it, else winds back.
+## M137.2 CLICK TO HOOK: a hook with a `target` (the pointer's point) flies to it over what lies on the
+## way (a wall still stops it); at its end it takes the enemy nearest the point within
+## Tuning.card_clickhook_reach, else the floor thing nearest it, else winds back.
+## M138.1 (owner 2026-12-15: "the hook's visual must also go to the destination"): the M137.2 hook
+## stopped at its range (8 tiles) but still took what lay at a farther pointer, so the drawn claw and
+## chain ended short of what it caught. Now a targeted hook flies all the way to the pointer (it is on
+## the room's floor: at most the room's width), and what it takes is found round its head (draw_head).
 
 const LINK := 4.0            ## art px between two links of the chain
 const BACK_S := 0.12         ## an empty hook winds back this fast
@@ -85,11 +89,17 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
-## How far this leg flies: the range, or (CLICK TO HOOK) the pointer's point when nearer.
+## How far this leg flies: the range, or (CLICK TO HOOK) the pointer's point (M138.1: however far:
+## the pointer is on the floor).
 func reach() -> float:
 	if target == Vector2.INF:
 		return Tuning.card_hook_range
-	return minf(Tuning.card_hook_range, from.distance_to(target))
+	return from.distance_to(target)
+
+
+## M138.1: where the claw is drawn now (world px): the head (the chain runs from the anchor to it).
+func draw_head() -> Vector2:
+	return head
 
 
 func _fly(delta: float) -> void:
@@ -159,7 +169,7 @@ func _at_point() -> void:
 		var foe := e as Node2D
 		if foe == null or foe == caught or not EnemyCommon.targetable(foe) or foe.has_meta(&"card_ally"):
 			continue
-		var d := foe.global_position.distance_to(target)
+		var d := foe.global_position.distance_to(head)   # M138.1: round the claw (it stands on the point)
 		if d <= best_d:
 			best_d = d
 			best = foe
@@ -490,7 +500,7 @@ func _draw() -> void:
 	var a := from if phase == "out" and _second else _anchor()
 	if phase == "zip":
 		a = _anchor()
-	var b := head
+	var b := draw_head()
 	var px := CardGame.WORLD_PX
 	var link := KitArt.tex_of("hook_link", func() -> KitBuf: return KitMods2.hook_link())
 	var n := int(a.distance_to(b) / (LINK * px))

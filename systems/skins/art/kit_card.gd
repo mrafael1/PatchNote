@@ -1400,7 +1400,10 @@ static func bar_x(frac: float) -> int:
 ## edge at `frac`. With the timing window (`from` < `to`, 0..1 of the reload): the window is a
 ## bright gold zone (gold ticks over and under its ends), the run so far a dim fill and a white
 ## marker with an ink outline crosses at `frac`. `jam`: the track goes red (no marker).
-static func reload_bar(kind: String, frac: float, from := 0.0, to := 0.0, jam := false) -> KitBuf:
+## M138.1 IN TIME (Clock + Time-reload): `beats` ([Vector2(u0, u1)], 0..1 of the reload) are the Clock's
+## beat windows: violet zones on the track (the gold window drawn over them), a violet tick over and
+## under each (an R press inside one is a perfect reload too).
+static func reload_bar(kind: String, frac: float, from := 0.0, to := 0.0, jam := false, beats: Array = []) -> KitBuf:
 	var g := KitBuf.new(BAR_W, BAR_H)
 	var k := KitArt.ink()
 	var gd := KitArt.ramp("gold")
@@ -1420,6 +1423,9 @@ static func reload_bar(kind: String, frac: float, from := 0.0, to := 0.0, jam :=
 			if u >= from and u <= to:
 				col = gd[3]
 				hi = gd[4]
+			elif _in_beat(u, n, beats):
+				col = KitArt.c("violet", 3) if x >= at else KitArt.c("violet", 2)
+				hi = KitArt.c("violet", 4)
 			elif x < at:
 				col = KitArt.c("ink", 3)
 				hi = KitArt.c("bone", 2)
@@ -1428,6 +1434,10 @@ static func reload_bar(kind: String, frac: float, from := 0.0, to := 0.0, jam :=
 			hi = col.lerp(Color.WHITE, 0.35)
 		g.rect(x, 2, 1, 3, col).put(x, 2, hi)
 	if window and not jam:
+		for b: Vector2 in beats:
+			var bx0 := 1 + clampi(floori(b.x * n), 0, n - 1)
+			var bx1 := 1 + clampi(ceili(b.y * n) - 1, 0, n - 1)
+			g.rect(bx0, 1, bx1 - bx0 + 1, 1, KitArt.c("violet", 4)).rect(bx0, 5, bx1 - bx0 + 1, 1, KitArt.c("violet", 2))
 		var gx0 := 1 + clampi(floori(from * n), 0, n - 1)
 		var gx1 := 1 + clampi(ceili(to * n) - 1, 0, n - 1)
 		# The zone stands a px proud of the track over and under (it reads at a glance).
@@ -1439,6 +1449,14 @@ static func reload_bar(kind: String, frac: float, from := 0.0, to := 0.0, jam :=
 	elif not jam:
 		g.rect(at, 1, 1, 5, Color.WHITE)
 	return g
+
+
+## M138.1: cell `u` (its middle, 0..1) of an `n`-cell track lies in one of the beat windows.
+static func _in_beat(u: float, n: int, beats: Array) -> bool:
+	for b: Vector2 in beats:
+		if u >= b.x - 0.5 / n and u <= b.y + 0.5 / n:
+			return true
+	return false
 
 
 ## M117.6: the "PERFECT" pop over the player after a perfect reload: the small font in bright gold

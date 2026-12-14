@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M138"
+const BUILD := "M138.1"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -1399,6 +1399,9 @@ func _process(delta: float) -> void:
 			kit.ammo_from = clampf(HotReload.gold_from() / total, 0.0, 1.0) if timed else 0.0
 			kit.ammo_to = clampf(HotReload.gold_to() / total, 0.0, 1.0) if timed else 0.0
 			kit.ammo_pos = clampf(w.reload_ticks / total, 0.0, 1.0)
+			# M138.1 IN TIME: the Clock's beat windows marked on the bar (an on-beat R is perfect too).
+			var trm: CardModule = card.module("time_reload") if timed else null
+			kit.ammo_beats = trm.call(&"beat_marks", w) if trm != null else []
 			# M117.6: a perfect reload just landed on the gun in hand (the gold window hit, or
 			# Evolve's): its beat over the player.
 			if w == _try_weapon and w.reload_try == &"perfect" and _try_was != &"perfect":
@@ -1419,8 +1422,8 @@ func _process(delta: float) -> void:
 				kit.ammo_to = 1.0
 				kit.ammo_jam = false
 	_ease_install_slow()
-	if (not held.is_empty() or not offer_held.is_empty()) and not can_rearrange():
-		cancel_held()   # M78a: an enemy appeared (or a panel opened): the layout stays as it was
+	if (not offer_held.is_empty() and not can_rearrange()) or (not held.is_empty() and not can_swap_units()):
+		cancel_held()   # M78a: an enemy appeared (or a panel opened): the layout stays as it was (M138.1: CURSOR keeps a chip held)
 	update_hover()
 	hud.map_covered = map_covered()
 	# M93: a press on the module rack, or while a chip is held, is not a shot (HumanInput latches it).
@@ -5720,6 +5723,20 @@ func can_rearrange() -> bool:
 			and enemies_left() == 0 and not (is_instance_valid(boss) and not boss_dead) and (terminal == null or terminal.flashing.is_empty())
 
 
+## M138.1 (owner 2026-12-15: "CURSOR: drag and drop modules too"): the tower's chips may be dragged and
+## swapped now: as can_rearrange, or in a fight with CURSOR on the card at 1.0 or up (its drag's state;
+## the same swap, install plays and link previews). Never with a panel, a route screen, the pause, the
+## end screen or an upgrade flashing in the armory.
+func can_swap_units() -> bool:
+	if can_rearrange():
+		return true
+	if card == null or ended != &"" or get_tree().paused or panels.mode != &"" or is_instance_valid(route) \
+			or (terminal != null and not terminal.flashing.is_empty()):
+		return false
+	var cur := card.module("cursor")
+	return cur != null and cur.state >= CardModule.ONE
+
+
 ## The bay a tower point (art px) can drop on (-1 none).
 func _swap_bay(ui: Vector2) -> int:
 	if ui.x < 0.0 or ui.x >= KitTower.W:
@@ -5733,7 +5750,7 @@ func _swap_bay(ui: Vector2) -> int:
 ## bay or while the tower is busy (an install: a swap's two installs lock the drag until settled).
 func grab(bay: int, ui: Vector2) -> bool:
 	if not held.is_empty() or bay < 0 or bay >= mini(card.size(), KitTower.units) or card.at(bay) == null \
-			or not Tower.chip_rect(bay).has_point(ui) or not can_rearrange() or tower.busy():
+			or not Tower.chip_rect(bay).has_point(ui) or not can_swap_units() or tower.busy():
 		return false
 	held = {"bay": bay, "grab": ui - Tower.seat_at(bay), "at": ui}
 	if can_recompile() and _recompile_hint_on != stage_no:
@@ -5772,7 +5789,7 @@ func drop(ui: Vector2) -> bool:
 	var at: Vector2 = tower.lift.get("at", Tower.seat_at(from))
 	_clear_held()
 	var to := _swap_bay(ui)
-	if to < 0 or to == from or not can_rearrange():
+	if to < 0 or to == from or not can_swap_units():
 		return false
 	return swap_units(from, to, at)
 

@@ -21,6 +21,10 @@ extends RefCounted
 ## evolved a lime ring round the pivot; its install sweep). ClockFx draws the room's part.
 
 const IDS: Array[String] = ["overheat", "undo", "cursor", "port_forwarding", "clock"]
+## M138.1: the Clock's three lamps (x 47..61, 15 wide) and its first streak pip's x (three, 4 px apart: 49..59).
+const LAMP_X := 47
+const LAMP_W := 15
+const PIP_X := 49
 ## M135: the ports' ramps, A then B.
 const PORT_RAMPS: Array[String] = ["orange", "cyan"]
 ## A heat step's colour ramp and step (0..1 heat in): cold grey, then gold, orange, red.
@@ -788,13 +792,13 @@ static func _clock(g: KitBuf, s: Dictionary, _t: float) -> void:
 	# The multiplier, top left of the screen.
 	mult_txt(g, float(s.get("mult", 1.5 if lv >= 1 else 1.25)), 6, 6, gd[4] if on else gd[3])   # (the module sends its own)
 	# The BEAT LED, top right.
-	g.rect(48, 4, 13, 11, k).rect(49, 5, 11, 9, KitArt.c("ink", 1))
+	g.rect(LAMP_X, 4, LAMP_W, 11, k).rect(LAMP_X + 1, 5, LAMP_W - 2, 9, KitArt.c("ink", 1))   # M138.1: the lamps 15 wide
 	var led: Color = (Color.WHITE if bool(s.get("hit", false)) and not still else v[4]) if on else v[1]
 	g.disc_i(54, 9, 3, k).disc_i(54, 9, 2, led)
 	if on:
 		g.put(53, 8, Color.WHITE if not still else v[4])
 	# 1.0: the DASH lamp: a double chevron (lit on the beat: a dash now is free; white on a free dash).
-	g.rect(48, 18, 13, 10, k).rect(49, 19, 11, 8, KitArt.c("ink", 1))
+	g.rect(LAMP_X, 18, LAMP_W, 10, k).rect(LAMP_X + 1, 19, LAMP_W - 2, 8, KitArt.c("ink", 1))
 	if lv >= 1:
 		var dc: Color = (Color.WHITE if bool(s.get("dash", false)) and not still else v[4]) if on or bool(s.get("dash", false)) else v[1]
 		for j in 2:
@@ -804,14 +808,16 @@ static func _clock(g: KitBuf, s: Dictionary, _t: float) -> void:
 		KitCard.screw(g, 50, 21)
 		KitCard.screw(g, 55, 21)
 	# OVERCLOCKED: the STREAK lamp: three pips, lit as on-beat shots run in a row (white on a burst).
-	g.rect(48, 30, 13, 11, k).rect(49, 31, 11, 9, KitArt.c("ink", 1))
+	# M138.1 (owner: the third pip sat on the box's edge): the box is 15 wide, its pips 3 wide with a px
+	# between them and a px of dark either side (x 49..59 inside 48..60).
+	g.rect(LAMP_X, 30, LAMP_W, 11, k).rect(LAMP_X + 1, 31, LAMP_W - 2, 9, KitArt.c("ink", 1))
 	if lv >= 2:
 		var n := clampi(int(s.get("streak", 0)), 0, 3)
 		for i in 3:
 			var pc: Color = (Color.WHITE if burst and not still else gd[4]) if burst or i < n else gd[1]
-			g.rect(50 + i * 4, 33, 3, 5, pc)
+			g.rect(PIP_X + i * 4, 33, 3, 5, pc)
 			if i < n or burst:
-				g.rect(50 + i * 4, 33, 3, 1, gd[4] if not burst or still else Color.WHITE)
+				g.rect(PIP_X + i * 4, 33, 3, 1, gd[4] if not burst or still else Color.WHITE)
 	else:
 		KitCard.screw(g, 50, 33)
 		KitCard.screw(g, 55, 33)

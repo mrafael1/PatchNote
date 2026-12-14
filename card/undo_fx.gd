@@ -4,7 +4,7 @@ extends Node2D
 ## where they stood; a cyan GHOST of them runs back along the undone path from where they left to
 ## where they landed in RUN_S (fast), leaving the path behind it as a dotted cyan tape with two
 ## fainter ghosts trailing (each gone once it lands); the tape then fades over FADE_S. A small cyan ring at the landing and the
-## "REWIND" sign; OVERCLOCKED's hearts coming back add a "HEART BACK" sign. Evolved: the ECHO, a lime
+## "REWIND" sign; OVERCLOCKED's hearts coming back add a heart icon (M138.1; a "HEART BACK" sign before). Evolved: the ECHO, a lime
 ## ghost of the player walking the undone path again (the module moves it and fires its shots).
 ## Under reduce_flashing: no white (the ghost's core and the tape are cyan / bone), no ring; the ghost
 ## still runs (a movement, not a flash). Looks only: it reads the module and draws pixels; it changes
@@ -15,6 +15,10 @@ extends Node2D
 ## fight, REWIND's turn-start mark on your turn), with a small dotted ring at its feet. While the key
 ## cools the ghost is hidden; when it is ready again the ghost fades in over SHOW_S (an alpha ramp,
 ## the same under reduce_flashing: nothing on it ever blinks). Hidden while it stands on the player.
+## M138.1 (owner 2026-12-15: "icons instead of text"): what comes back rises as an icon, no words: the
+## hearts a red heart and its +n in lime (heart_icon), 1.0's magazine a gold magazine of rounds with a
+## lime up arrow (ammo_icon); side by side over the REWIND sign. Drawn in the kit's way (ink
+## outline); they rise the same under reduce_flashing (a drift, no flash).
 
 const RUN_S := 0.25       ## real seconds the ghost takes to run back
 const FADE_S := 0.45      ## ...then the tape fades over this
@@ -33,6 +37,7 @@ var _ground := 15.0
 var ghost := Vector2.INF        ## M137.1: where the standing ghost is drawn now (INF: hidden)
 var ghost_a := 0.0              ## ...its strength (0..1: the fade-in)
 var _shown_t := -100.0          ## real seconds the key last became ready (the fade-in's start)
+var last_icons: Array[String] = []   ## M138.1: the icons the last rewind raised ("heart", "ammo"; tests)
 
 
 func _ready() -> void:
@@ -43,8 +48,8 @@ func _ready() -> void:
 
 
 ## A rewind along `p` (newest first); `kit` the player's KitActor (null: no ghost); `healed` the
-## hearts it gave back (OVERCLOCKED).
-func rewind(p: Array[Vector2], kit: Node, healed := 0.0) -> void:
+## hearts it gave back (OVERCLOCKED); `mag` true when 1.0 gave the magazine back (M138.1: its icon).
+func rewind(p: Array[Vector2], kit: Node, healed := 0.0, mag := false) -> void:
 	path = p
 	_lens = [0.0]
 	for i in range(1, path.size()):
@@ -61,14 +66,61 @@ func rewind(p: Array[Vector2], kit: Node, healed := 0.0) -> void:
 		return
 	var to := path[path.size() - 1]
 	_sign("REWIND", "cyan", to + Vector2(0, -44))
+	last_icons = []
 	if healed > 0.0:
-		_sign("HEART BACK", "red", to + Vector2(0, -84))   # a sign higher (each is 33 world px tall)
+		last_icons.append("heart")
+	if mag:
+		last_icons.append("ammo")
+	# M138.1: the icons a row over the sign (each about 30 world px tall), side by side when both (a
+	# gap of 4 art px between them).
+	for i in last_icons.size():
+		var dx := 0.0 if last_icons.size() == 1 else (-42.0 if i == 0 else 36.0)
+		var n := maxi(1, roundi(healed))
+		var tex := KitArt.tex_of("undo_icon|%s|%d" % [last_icons[i], n], func() -> KitBuf: return icon(last_icons[i], n))
+		KitFx.rise(get_parent(), tex, to + Vector2(dx, -84), 0.8)
 	if not SaveGame.reduce_flashing():
 		KitFx.ring(get_parent(), to + Vector2(0, 10), 10, "cyan")
 
 
 func _sign(text: String, ramp: String, at: Vector2) -> void:
 	KitFx.rise(get_parent(), KitArt.tex_of("m109sign|%s|%s" % [text, ramp], func() -> KitBuf: return KitMods4.sign(text, ramp)), at, 0.8)
+
+
+## M138.1: the icon of what came back: "heart" (n hearts) or "ammo".
+static func icon(kind: String, n := 1) -> KitBuf:
+	return heart_icon(n) if kind == "heart" else ammo_icon()
+
+
+## The small lime up arrow (5 x 7: a 3-row head on a 2 px shaft): what it stands beside came back.
+static func _arrow(g: KitBuf, x: int, y: int) -> void:
+	var a := KitArt.c("lime", 4)
+	g.put(x + 2, y, a).rect(x + 1, y + 1, 3, 1, a).rect(x, y + 2, 5, 1, a).rect(x + 1, y + 3, 3, 4, a)
+	g.rect(x + 1, y + 3, 1, 4, KitArt.c("lime", 3))
+
+
+## The hearts back: a red heart (7 x 6) and +n in lime (3 x 5 digits), ink outlined.
+static func heart_icon(n := 1) -> KitBuf:
+	var g := KitBuf.new(7 + 2 + 3 + 1 + 3, 7)
+	KitCard.heart_icon(g, 0, 0)
+	var lm := KitArt.c("lime", 4)
+	g.rect(9, 3, 3, 1, lm).rect(10, 2, 1, 3, lm)   # the plus (3 x 3)
+	KitCard.digits3(g, str(clampi(n, 1, 9)), 13, 1, lm)
+	return g.outlined(KitArt.ink())
+
+
+## The magazine back: a dark magazine (a gold round's tip over each of its three rounds) and the up
+## arrow, ink outlined. No text.
+static func ammo_icon() -> KitBuf:
+	var g := KitBuf.new(10 + 2 + 5, 9)
+	var gd := KitArt.ramp("gold")
+	var k := KitArt.c("ink", 2)
+	g.rect(0, 2, 10, 7, k).rect(0, 2, 10, 1, KitArt.c("grey", 2))   # the magazine
+	for i in 3:
+		var x := 1 + i * 3
+		g.rect(x, 0, 2, 2, KitArt.c("orange", 3))                        # the round's tip
+		g.rect(x, 2, 2, 6, gd[4]).rect(x + 1, 2, 1, 6, gd[3])          # its brass
+	_arrow(g, 12, 1)
+	return g.outlined(KitArt.ink())
 
 
 ## 0..1 of the way back the ghost is now (1: landed).

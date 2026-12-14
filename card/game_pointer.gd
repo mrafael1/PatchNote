@@ -107,8 +107,8 @@ func want_at(ui: Vector2, down: bool) -> Array:
 			return [TAKE, 0]   # M117.4: a click opens the LINKS chart
 		var bay := g.tower.bay_at(ui) if is_instance_valid(g.tower) else -1
 		if bay >= 0 and g.card.at(bay) != null:
-			if not g.can_rearrange():
-				return [NO, 0]
+			if not g.can_swap_units():
+				return [NO, 0]   # M138.1: CURSOR 1.0+ moves chips in a fight too
 			return [GRAB if down else TAKE, 0]
 		return [POINT, 0]
 	if g.strategy != null and g.strategy.holding():

@@ -26,6 +26,8 @@ extends CardModule
 ## card_cursor_box_min both ways is a click (nothing spent).
 ## M137.2 COPY PASTE (with Crates, card-wide): a crate dragged and let go at least
 ## Tuning.card_paste_min from where it was picked up leaves a copy there, once a room (Crates.paste).
+## M138.1: with the pair the drag works from PROTOTYPE, for crates only (crates_early). And CURSOR at
+## 1.0 or up moves the tower's chips in a fight too (CardGame.can_swap_units: the M78a drag-swap).
 ## M137.2 CLICK TO HOOK (with Grapple): the hook flies to the pointer (mod_grapple.gd click_point).
 ## Overheat ignores it (no key cooldown; the box's wait is the evolution's own). CursorFx shows the
 ## pointer's body (a ring), the pokes, the drag and the box. Ejected or a new room: it lets go of
@@ -123,6 +125,11 @@ func acts_at(p: Vector2) -> bool:
 ## Free floor for a pickup at `p`: the floor, off the blocks.
 func free_floor(p: Vector2) -> bool:
 	return StageRoom.floor_rect().grow(-8.0).has_point(p) and not game._on_block(p, 8.0)
+
+
+## M138.1: COPY PASTE lets a PROTOTYPE Cursor drag crates (CURSOR's drag is 1.0's otherwise).
+func crates_early() -> bool:
+	return state < ONE and game != null and game.card != null and game.card.has_combo(CardCombos.COPY_PASTE)
 
 
 ## The drag is held: the module key, the middle mouse button (or `held`).
@@ -280,12 +287,16 @@ func _ok(n: Variant) -> bool:
 
 ## The thing the drag would take at the pointer now ([node, kind]; [] none): the nearest within
 ## Tuning.card_cursor_grab (a crate when the pointer is on it), an enemy only OVERCLOCKED.
+## M138.1 (owner 2026-12-15): with COPY PASTE on the card the drag works from PROTOTYPE, for crates only
+## (pickups and enemies keep their states).
 func grab_target() -> Array:
-	if state < ONE or at == Vector2.INF:
+	if at == Vector2.INF or (state < ONE and not crates_early()):
 		return []
 	var best: Array = []
 	var best_d := Tuning.card_cursor_grab
 	for n in game.get_tree().get_nodes_in_group(&"pickup"):
+		if state < ONE:
+			break   # M138.1: PROTOTYPE drags crates only (COPY PASTE)
 		var p := n as Pickup
 		if p == null or not _ok(p) or not p.visible or p.untouchable or p.process_mode == Node.PROCESS_MODE_DISABLED:
 			continue

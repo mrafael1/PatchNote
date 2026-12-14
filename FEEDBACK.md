@@ -3,6 +3,19 @@
 Raw notes from playtests, newest first. Not decisions: each item becomes work only once the owner
 picks it (then PLAN.md gets the milestone). Logs named here stay outside the repo.
 
+## 2026-12-15: owner notes after M138 (Clock, Cursor, UNDO, QUANTIZE, the new pairs)
+
+Source: owner notes, 2026-12-15. All built as M138.1 (PLAN 2.74).
+
+1. **Clock, OVERCLOCKED:** the third box's icons (the streak pips) overlap the box's edge; making the burst 2 on-beat shots instead of 3 is fine if that is what it takes to fit.
+2. **CURSOR:** drag and drop modules too.
+3. **UNDO (rollback):** icons instead of text for what comes back (the heart; the magazine at 1.0).
+4. **QUANTIZE:** it needs a beat / a melody during the snapped fight, so the beat is easier to follow and it feels better.
+5. **IN TIME (Clock + Time-reload):** show the reload bar when reloading.
+6. **CLICK TO HOOK:** the hook's visual must also go to the destination.
+7. **COPY PASTE:** the drag should be available from PROTOTYPE.
+(From the review of the M138 captures: a MISS sign still floated at x3; the "KEYS: STEP  GUN: AUTO / PAR n BEATS" text sat on the room's bottom-left wall.)
+
 ## 2026-12-15: owner picks on the new pairs, the showcase, the Trainer and the rhythm mockup v46
 
 Source: owner notes, 2026-12-15. Items 1-4 built as M137.2 (PLAN 2.72); 5 is M138.

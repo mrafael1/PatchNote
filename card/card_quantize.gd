@@ -209,6 +209,17 @@ func tick(delta: float) -> void:
 		snap(_wait)
 
 
+## M138.1 (owner review of M138: a MISS still floated at x3): a MISS sign lives one beat (a period, real
+## msec) at most, and the next on-beat action takes it off (_clear_signs).
+func miss_life_ms() -> int:
+	return mini(SIGN_MS, roundi(period() * 1000.0))
+
+
+## Takes every sign reading `s` off.
+func _clear_signs(s: String) -> void:
+	signs = signs.filter(func(e: Dictionary) -> bool: return String(e["s"]) != s)
+
+
 ## Every frame (CardGame._process): the bodies' glides, the stumble, the effects keep moving.
 func frame() -> void:
 	if not snapped and _glides.is_empty():
@@ -728,6 +739,7 @@ func step(d: Vector2i, t := -1.0) -> String:
 		bumps += 1
 	combo += 1
 	best = maxi(best, combo)
+	_clear_signs("MISS")   # M138.1: a good beat takes the last MISS off at once
 	return out
 
 
@@ -737,7 +749,7 @@ func _miss(n: int) -> void:
 	combo = 0
 	miss_ms = Time.get_ticks_msec()
 	if is_instance_valid(game.player):
-		_sign("MISS", game.player.global_position + Vector2(0, -72), "red", 3)
+		_sign("MISS", game.player.global_position + Vector2(0, -72), "red", 3, miss_life_ms())
 	if game.sound != null:
 		game.sound.play(&"pick_take", 0.0, 0.5)
 
@@ -888,7 +900,8 @@ func _unscale_big() -> void:
 	_big.clear()
 
 
-func _sign(s: String, at: Vector2, ramp: String, i: int) -> void:
-	signs.append({"s": s, "at": at, "ramp": ramp, "i": i, "ms": Time.get_ticks_msec()})
+## A rising sign (QuantizeView draws it) for `life` real msec (M138.1; SIGN_MS by default).
+func _sign(s: String, at: Vector2, ramp: String, i: int, life := SIGN_MS) -> void:
+	signs.append({"s": s, "at": at, "ramp": ramp, "i": i, "ms": Time.get_ticks_msec(), "life": life})
 	while signs.size() > 12:
 		signs.pop_front()
