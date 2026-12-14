@@ -1386,6 +1386,7 @@ var card_trace_zap_damage := 5.0         # ...a loop zaps each enemy inside for 
 var card_trace_stun_s := 0.5             # ...1.0: each stunned this long
 var card_trace_chains := 8               # ...this many chains at most (the oldest goes)
 var card_trace_max_pts := 240            # ...this many points a chain at most (the oldest go)
+var card_trace_circuit_s := 2.0          # M135.1: a closed loop stays lit (cyan, no harm) this long; its chain's other copper goes at once
 var card_trace_fence_s := 3.0            # Trace evolved: a closed loop stays a live fence this long...
 var card_trace_fence_damage := 2.0       # ...an enemy crossing it is zapped for this much...
 var card_trace_fence_gap := 0.5          # ...once every this many seconds per fence

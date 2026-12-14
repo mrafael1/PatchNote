@@ -10,8 +10,9 @@ extends CardModule
 ## A LOOP closes when a new piece crosses an older piece of its chain (not its neighbour), or ends
 ## within card_trace_meet of one; the polygon between is the loop (card_trace_min_area at least).
 ## Every enemy inside it is ZAPPED (card_trace_zap_damage, all of them at every state since M132.2;
-## from 1.0 each is stunned card_trace_stun_s). The chain is cut there (the closed part never closes
-## again).
+## from 1.0 each is stunned card_trace_stun_s). M135.1 (owner 2026-12-15): the closed circuit leaves
+## the chain and stays lit card_trace_circuit_s (no live wire, it never joins or closes anything);
+## all the chain's other copper goes at once, so every copper line left on the floor can close a loop.
 ## M132.2 (owner 2026-12-14, after playing it): LIVE WIRE, every state: an enemy touching a live piece
 ## (its middle within card_trace_wire_touch of it, or its step this tick crossing it) takes
 ## card_trace_wire_damage, once every card_trace_wire_gap seconds an enemy; never an ally, never the
@@ -280,7 +281,11 @@ func _lay(c: Dictionary, at: Vector2, now: float) -> void:
 	var poly := close_of(pts, int(c["cut"]))
 	if poly.is_empty():
 		return
-	c["cut"] = pts.size() - 1
+	# M135.1 (owner 2026-12-15: the old trace could not close again and confused the next circuit):
+	# the closed circuit leaves the chain (it stays lit as a loop, card_trace_circuit_s) and the rest
+	# of the chain's copper goes at once; the chain carries on from its last point only.
+	c["pts"] = [at]
+	c["cut"] = 0
 	zap(poly)
 
 
@@ -294,7 +299,7 @@ func _expire(now: float) -> void:
 	chains = keep
 	_cur = _index(cur) if not cur.is_empty() else -1
 	var t := RunState.real_time()
-	loops = loops.filter(func(l: Dictionary) -> bool: return t - float(l["at"]) < 0.8)
+	loops = loops.filter(func(l: Dictionary) -> bool: return t < float(l["until"]))
 	fences = fences.filter(func(f: Dictionary) -> bool: return now < float(f["until"]))
 
 
@@ -376,7 +381,10 @@ func zap(poly: PackedVector2Array) -> int:
 		_hit(list[i], Tuning.card_trace_zap_damage)
 		last_zap.append(list[i])
 	zapped += cap
-	loops.append({"poly": poly, "at": RunState.real_time(), "n": cap})
+	# M135.1: the lit circuit shows card_trace_circuit_s (evolved: the current's run only, then the
+	# fence shows it for card_trace_fence_s).
+	var lit_s := TraceFx.LOOP_S if evolved() else Tuning.card_trace_circuit_s
+	loops.append({"poly": poly, "at": RunState.real_time(), "until": RunState.real_time() + lit_s, "n": cap})
 	if evolved():
 		var side := {}
 		for e in game.get_tree().get_nodes_in_group(&"enemy"):

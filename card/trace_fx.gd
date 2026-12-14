@@ -3,7 +3,8 @@ extends Node2D
 ## M131: what the Trace module (mod_trace.gd) shows in the room, on the floor under everything that
 ## stands on it: the copper trace (a dim copper glow 3 art px wide, a bright core, a solder pad at
 ## each end; it fades through its life), a closed loop's current running round it (a white head, a
-## cyan tail; under reduce_flashing the loop just shows steady cyan) and an evolved fence (lime,
+## cyan tail; under reduce_flashing the loop just shows steady cyan; M135.1: then the closed circuit
+## stays lit, steady cyan, for card_trace_circuit_s, its old copper already gone) and an evolved fence (lime,
 ## steady). (M132.5: SHORT CIRCUIT's copper hook line went with the legendary.) The room's light (RoomLight) also
 ## lights the floor along the trace: light_chains(). M132.2: a blink's line is lit at once (a white
 ## core for BLINK_S, then bright gold; under reduce_flashing bright gold, no white). Looks only: it reads the module's lists and
@@ -12,6 +13,7 @@ extends Node2D
 var trace: CardModule
 const LOOP_S := 0.8   ## real seconds a loop's current runs
 const BLINK_S := 0.35 ## real seconds a blink's line shows its white core
+const FADE_S := 0.3   ## M135.1: real seconds a lit circuit eases out at the end of its time
 
 
 func _ready() -> void:
@@ -105,12 +107,20 @@ func _draw() -> void:
 		var dots := _poly_px(ring)
 		if dots.is_empty():
 			continue
-		var u := clampf((t - float(l["at"])) / LOOP_S, 0.0, 1.0)
+		var age := t - float(l["at"])
+		var u := clampf(age / LOOP_S, 0.0, 1.0)
+		# M135.1: after the current's run the closed circuit stays lit, steady cyan, until its time is
+		# up (card_trace_circuit_s), easing out over its last FADE_S (a fade, no flash).
+		var a := clampf((float(l["until"]) - t) / FADE_S, 0.0, 1.0)
+		var edge: Color = cy[1]
+		var core: Color = cy[4] if calm or u >= 1.0 else cy[3]
+		edge.a = a
+		core.a = a
 		for p in dots:
-			_pix(p, 3, cy[1])
+			_pix(p, 3, edge)
 		for p in dots:
-			_pix(p, 1, cy[4] if calm else cy[3])
-		if calm:
+			_pix(p, 1, core)
+		if calm or u >= 1.0:
 			continue
 		# The current: twice round the loop, a white head, a cyan tail.
 		var head := roundi(u * 2.0 * dots.size())

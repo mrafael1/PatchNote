@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M135"
+const BUILD := "M135.1"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -299,6 +299,7 @@ var hover_fx: InstallFx        ## M74d: the plate of the module unit under the m
 var _slow_from := -1           ## M74d: msec the install's slow-down started (-1: none)
 var _slow_ids := {}            ## M74e: modules acquired from an offer whose seat gets the slow-down
 var _mouse_ui := Vector2.INF   ## M74d: the mouse on the art frame (INF: never seen)
+var pointer: GamePointer       ## M135.1: the game's own mouse pointer (set A)
 var boss: Node                         ## the boss while it lives
 var boss_dead := false
 var reward := ""                       ## the boss's module ("" before it is drawn)
@@ -488,6 +489,10 @@ func _ready() -> void:
 		dev_room(boot_room)
 	root.size_changed.connect(_layout)
 	_layout()
+	pointer = GamePointer.new()   # M135.1: the game's own mouse pointer (mockup v45, set A)
+	pointer.name = "Pointer"
+	pointer.game = self
+	add_child(pointer)
 	if not show_title and not tut and not train:
 		apply_upgrades()   # M126: a run that starts at once (a restart, after the tutorial)
 	if show_title:
@@ -1418,6 +1423,11 @@ func _process(delta: float) -> void:
 	camera.offset = (Vector2(0, WORLD_PX) if Time.get_ticks_msec() < _kick_until else Vector2.ZERO) \
 			+ (hurt_fx.shake(Time.get_ticks_msec()) + blade_shake(Time.get_ticks_msec()) + kill_shake(Time.get_ticks_msec())
 			+ perfect_shake(Time.get_ticks_msec())) * WORLD_PX
+
+
+## M135.1: the mouse on the art frame, art px (INF: never seen).
+func mouse_ui() -> Vector2:
+	return _mouse_ui
 
 
 ## M93: the pointer is on the left HUD (the tower: the weapon bay and the module rack), art px.

@@ -3,6 +3,13 @@
 Raw notes from playtests, newest first. Not decisions: each item becomes work only once the owner
 picks it (then PLAN.md gets the milestone). Logs named here stay outside the repo.
 
+## 2026-12-15: owner notes on the mouse pointer and Trace after M135
+
+Source: owner notes, 2026-12-15. Built as M135.1 (PLAN 2.68).
+
+1. **There is no game pointer currently:** take the mockup (v45) and use set A.
+2. **Trace: the old trace is confusing after a circuit.** When a circuit is created, the "old" trace can't form a circle any more, so it is confusing if you want to make a new circuit. Either the old circuit gets another colour or it disappears after creating the circuit (the circuit could last longer).
+
 ## 2026-12-15: owner notes on STRATEGY MODE, PIGGYBACK and the Lucky Charm after M134
 
 Source: owner notes, 2026-12-15. Built as M134.1 (PLAN 2.66).

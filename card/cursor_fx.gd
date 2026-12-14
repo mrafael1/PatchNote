@@ -2,7 +2,7 @@ class_name CursorFx
 extends Node2D
 ## M134: what the CURSOR module (mod_cursor.gd) shows in the room. While the pointer is a body on the
 ## floor: a dotted ring round it (cyan; gold while the drag holds something), so the player sees the
-## OS pointer is in the room now. A poke: a short spark of four rays at the pointer (none under
+## pointer is in the room now (M135.1: the ring round the game's own pointer, GamePointer). A poke: a short spark of four rays at the pointer (none under
 ## reduce_flashing). Evolved: the box being drawn (a dashed lime rectangle from where the press began
 ## to the pointer) and, once let go, the box held a moment and fading (white edge first; under
 ## reduce_flashing lime only). A lifted enemy draws itself (its stars); a dragged pickup or crate too.
@@ -64,8 +64,8 @@ func _draw() -> void:
 			_pix(q + Vector2i(1, 1), shade)
 		for q: Vector2i in cells:
 			_pix(q, c)
-		# The centre: one bright art px (the pointer's own tip is the OS cursor).
-		_pix(mid, c)
+		# M135.1: no centre px any more: the game pointer (GamePointer, set A) marks the centre with its
+		# own white dot, and the ring's gaps on the axes take the aim's four ticks.
 	# The pokes' sparks.
 	if not calm:
 		for s: Array in cursor.get(&"sparks"):
