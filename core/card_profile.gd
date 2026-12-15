@@ -20,6 +20,8 @@ extends RefCounted
 ## M126: two more top-level sparse keys for the UPGRADES workshop (CardUpgrades): `card_bytes`
 ## (an int, the BYTES to spend) and `card_upgrades` ({id: level}, level 0 V0.1 .. 2 OC). A save
 ## without `card_bytes` whose tutorial is done starts with the tutorial's BYTES (it was played).
+## M144: one more top-level sparse key, `card_records` ({mode: {bugs, bits, ship_s}}): the end card's
+## BEST tags. A save without it loads with no records.
 ##   No file:            a brand-new save: the tutorial is due (tutorial_done false in memory, and
 ##                       written as false if a first write creates the file).
 ##   A file without it:  an existing save (the owner's own): the tutorial counts as done.
@@ -55,6 +57,9 @@ static var bytes_earned := 0                  ## M126: BYTES earned in this proc
 const WORKSHOP_SEEN := "card_workshop_seen"   ## M126.2: the save's key
 static var workshop_seen := false             ## M126.2: the UPGRADES workshop was opened once (the runs unlock)
 static var free_on := false                   ## M126.2: CardUpgrades.FREE count as installed (a real boot's profile)
+const RECORDS := "card_records"               ## M144: the save's key
+const RECORD_KEYS: Array[String] = ["bugs", "bits", "ship_s"]   ## M144: most bugs, most bits, fastest V1.0 (seconds)
+static var records := {}                      ## M144: run mode ("run" RUN 1-7, "quick" RUN 1-4) -> {RECORD_KEYS: int}
 
 
 ## True when the profile reads and writes the disk.
@@ -80,6 +85,7 @@ static func load_profile() -> void:
 	bytes = 0
 	upgrades = {}
 	workshop_seen = false
+	records = {}
 	free_on = on() and not force   # M126.2: a real boot only (never a test's scratch profile, never a tool)
 	if not on():
 		return
@@ -103,6 +109,7 @@ static func load_profile() -> void:
 			if (s as Dictionary).has(key) and valid(key, s[key]):
 				_mirror(key, _coerce(key, s[key]))
 	_read_upgrades(raw as Dictionary)
+	_read_records((raw as Dictionary).get(RECORDS))
 
 
 ## The tutorial is due: a brand-new save, or one that says so (false written into a new file).
@@ -267,6 +274,55 @@ static func _read_upgrades(raw: Dictionary) -> void:
 			if id is String and CardUpgrades.DEFS.has(id) and (lv is int or lv is float):
 				upgrades[id] = clampi(int(lv), 0, CardUpgrades.steps(id) - 1)
 	workshop_seen = raw.get(WORKSHOP_SEEN) == true
+
+
+# --- M144: the run-end card's records -----------------------------------------------------------------
+
+## M144: a run of `mode` ended with `bugs` kills and `bits` found (`ship_s`: its V1.0 time in seconds,
+## -1 when it did not ship). The records it set are kept (and written when on, one patch of the top
+## key `card_records`). Returns the RECORD_KEYS it BEAT: an existing record only (the very first one
+## of a mode is set, not beaten).
+static func record_run(mode: String, bugs: int, bits: int, ship_s := -1) -> Array[String]:
+	var old: Dictionary = records.get(mode, {})
+	var now := old.duplicate()
+	var beat: Array[String] = []
+	for key: String in ["bugs", "bits"]:
+		var v := bugs if key == "bugs" else bits
+		if not old.has(key) or v > int(old[key]):
+			now[key] = v
+			if old.has(key):
+				beat.append(key)
+	if ship_s >= 0 and (not old.has("ship_s") or ship_s < int(old["ship_s"])):
+		now["ship_s"] = ship_s
+		if old.has("ship_s"):
+			beat.append("ship_s")
+	if now != old:
+		records[mode] = now
+		if on() and writable:
+			_patch_top(RECORDS, records.duplicate(true))
+	return beat
+
+
+## Forget the records (tests).
+static func clear_records() -> void:
+	records = {}
+
+
+static func _read_records(v: Variant) -> void:
+	records = {}
+	if not v is Dictionary:
+		return
+	for mode: Variant in v:
+		var r: Variant = (v as Dictionary)[mode]
+		if not (mode is String and r is Dictionary):
+			continue
+		var keep := {}
+		for key: String in RECORD_KEYS:
+			var x: Variant = (r as Dictionary).get(key)
+			if (x is int or x is float) and int(x) >= 0:
+				keep[key] = int(x)
+		if not keep.is_empty():
+			records[mode] = keep
 
 
 # --- M118: the Patch Notes board and WHAT'S NEW ------------------------------------------------------

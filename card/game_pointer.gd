@@ -190,6 +190,8 @@ func menu_take(ui: Vector2) -> bool:
 			return false
 	if is_instance_valid(g.setmenu):
 		return g.setmenu.button_under(ui - g.setmenu.position) >= 0   # M141
+	if g.ended != &"" and is_instance_valid(g.end_card):
+		return g.end_card.button_at(ui - g.end_card.position) >= 0   # M144: the report window's buttons
 	if is_instance_valid(g.hub):
 		return g.hub.take_at(ui - g.hub.position)   # M139: a folder or a file
 	if is_instance_valid(g.title):
