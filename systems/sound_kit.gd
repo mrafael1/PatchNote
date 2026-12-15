@@ -334,14 +334,47 @@ static var _made := {}
 static var _done := false
 static var last_build_ms := 0.0
 static var thread_ms := 0.0  ## what the thread's rendering took
+static var _keys: Array = []
+
+
+## M140: every key SoundKit renders: the card's (CARD), then the menus' (SoundMenus.SOUNDS, mockup v48).
+static func keys() -> Array:
+	if _keys.is_empty():
+		_keys = CARD.keys() + SoundMenus.SOUNDS.keys()
+	return _keys
+
+
+## M140: a key's spec (CARD's shape), from CARD or SoundMenus.SOUNDS; empty when unknown.
+static func spec(key: StringName) -> Dictionary:
+	if CARD.has(key):
+		return CARD[key]
+	return SoundMenus.SOUNDS.get(key, {})
+
+
+## M140 (owner 2026-12-15: "check so that previous sound & new ones share the same volume"): the menus'
+## sounds measured 4 dB under the card's (median level, RMS + the player's dB): they get it back here.
+const MENU_GAIN_DB := 4.0
+
+
+## A key's player volume, dB (the menus' with MENU_GAIN_DB).
+static func db_of(key: StringName) -> float:
+	return float(spec(key).get("db", -10.0)) + (MENU_GAIN_DB if SoundMenus.SOUNDS.has(key) else 0.0)
+
+
+static func has(key: StringName) -> bool:
+	return CARD.has(key) or SoundMenus.SOUNDS.has(key)
 
 
 static func bus_of(key: StringName) -> StringName:
-	match String((CARD[key] as Dictionary).get("bus", "S")):
+	match String(spec(key).get("bus", "S")):
 		"U":
 			return AudioBuses.UI
 		"V":
 			return AudioBuses.VOICE
+		"M":
+			return AudioBuses.MUSIC
+		"A":
+			return AudioBuses.AMBIENCE
 	return AudioBuses.SFX
 
 
@@ -351,7 +384,7 @@ static func build(fresh := false) -> Dictionary:
 	join()
 	var t0 := Time.get_ticks_usec()
 	var out := {}
-	for key: StringName in CARD:
+	for key: StringName in keys():
 		if fresh or not _cache.has(key):
 			_cache[key] = wav(render(key), key in LOOPS)
 		out[key] = _cache[key]
@@ -374,7 +407,7 @@ static func _work() -> void:
 	var made := {}
 	for key: StringName in FIRST:
 		made[key] = wav(render(key), key in LOOPS)
-	for key: StringName in CARD:
+	for key: StringName in keys():
 		if not made.has(key):
 			made[key] = wav(render(key), key in LOOPS)
 	_made = made
@@ -405,12 +438,12 @@ static func join() -> void:
 	for key: StringName in _made:
 		_cache[key] = _made[key]
 	_made = {}
-	_done = _cache.size() >= CARD.size()
+	_done = _cache.size() >= keys().size()
 
 
 ## One sound's samples before the limiter.
 static func render(key: StringName) -> PackedFloat32Array:
-	var spec: Dictionary = CARD[key]
+	var spec: Dictionary = spec(key)
 	var out := PackedFloat32Array()
 	out.resize(int(float(spec["d"]) * RATE))
 	var rng := RandomNumberGenerator.new()
@@ -515,10 +548,11 @@ static func wav(samples: PackedFloat32Array, loop := false) -> AudioStreamWAV:
 ## A stream's samples back as floats (the tests and the sound sheet read them).
 static func samples_of(stream: AudioStreamWAV) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
-	var n := stream.data.size() / 2
+	var data := stream.data  ## once: each stream.data read copies the whole array
+	var n := data.size() / 2
 	out.resize(n)
 	for i in n:
-		out[i] = stream.data.decode_s16(i * 2) / 32767.0
+		out[i] = data.decode_s16(i * 2) / 32767.0
 	return out
 
 

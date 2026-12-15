@@ -9,6 +9,8 @@ extends RefCounted
 const SFX := &"SFX"
 const UI := &"UI"
 const VOICE := &"Voice"
+const MUSIC := &"Music"          ## M140 (mockup v48): the title and hub themes
+const AMBIENCE := &"Ambience"    ## M140: the room tones and the stages' loops
 const VOICE_KEYS: Array[StringName] = [&"compile", &"glitch", &"edit_warn"]
 const UI_KEYS: Array[StringName] = [&"click", &"prompt", &"release_candidate", &"pack_tear", &"card_flip",
 		&"card_slot", &"fuse_chime"]   # M50.7: the pack beats
@@ -16,7 +18,7 @@ const UI_KEYS: Array[StringName] = [&"click", &"prompt", &"release_candidate", &
 
 ## Adds SFX, UI and Voice when missing (idempotent).
 static func ensure() -> void:
-	for bus: StringName in [SFX, UI, VOICE]:
+	for bus: StringName in [SFX, UI, VOICE, MUSIC, AMBIENCE]:
 		if AudioServer.get_bus_index(bus) >= 0:
 			continue
 		AudioServer.add_bus()

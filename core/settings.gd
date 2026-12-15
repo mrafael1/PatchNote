@@ -14,6 +14,8 @@ const SPEC := {
 	"vol_sfx": [TYPE_FLOAT, 1.0, 0.0, 1.0],
 	"vol_ui": [TYPE_FLOAT, 1.0, 0.0, 1.0],
 	"vol_voice": [TYPE_FLOAT, 1.0, 0.0, 1.0],
+	"vol_music": [TYPE_FLOAT, 1.0, 0.0, 1.0],       ## M140 (mockup v48): the title and hub themes
+	"vol_ambience": [TYPE_FLOAT, 1.0, 0.0, 1.0],    ## M140: the room tones and the stages' loops
 	"mute_unfocused": [TYPE_BOOL, false],
 	## M114: windowed / fullscreen (exclusive) / borderless (Godot's fullscreen). Absent reads as
 	## borderless, the card run's boot since M89.5 (the old game's default was windowed).
@@ -180,7 +182,7 @@ static var window_owned := false
 ## (the windowed fullscreen check only).
 static func apply(force := false) -> void:
 	AudioBuses.ensure()
-	for key: String in ["vol_master", "vol_sfx", "vol_ui", "vol_voice"]:
+	for key: String in ["vol_master", "vol_sfx", "vol_ui", "vol_voice", "vol_music", "vol_ambience"]:
 		_apply_key(key)
 	if force or window_applies():
 		for key in WINDOW_KEYS:
@@ -199,6 +201,10 @@ static func _apply_key(key: String) -> void:
 			AudioBuses.set_volume(AudioBuses.UI, float(get_value(key)))
 		"vol_voice":
 			AudioBuses.set_volume(AudioBuses.VOICE, float(get_value(key)))
+		"vol_music":
+			AudioBuses.set_volume(AudioBuses.MUSIC, float(get_value(key)))
+		"vol_ambience":
+			AudioBuses.set_volume(AudioBuses.AMBIENCE, float(get_value(key)))
 		_:
 			# M114: the card run sizes its own window (CardGame.apply_window) on WINDOW / WINDOW SCALE.
 			if window_owned and (key == "window_mode" or key == "window_scale"):

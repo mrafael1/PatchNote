@@ -101,6 +101,8 @@ func set_section(s: int, board := -1) -> void:
 ## M118: Q / E's loop: LINKS 1-4, CODEX's boards, LINKS 1 again.
 func step_loop(dir: int) -> void:
 	var n := KitLinks.PAGES.size()
+	if section == 0 or (dir > 0 and codex.page >= codex.pages - 1) or (dir < 0 and codex.page == 0):
+		Sound.ui(&"ui_tab")   # M140 (mockup v48): the drive head seeks (CODEX's own flips play codex_flip)
 	if section == 0:
 		if dir > 0 and page == n - 1:
 			set_section(1, 0)
@@ -121,6 +123,7 @@ func close() -> void:
 	if done:
 		return
 	done = true
+	Sound.ui(&"ui_back")   # M140 (mockup v48): the relay drops out
 	closed.emit()
 
 

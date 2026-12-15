@@ -251,17 +251,21 @@ func click(at: Vector2) -> bool:
 	var pw := p - _wall_shift()
 	if Rect2(Vector2(KitDesk.POSTER), Vector2(KitDesk.POSTER_SIZE)).has_point(pw):
 		poster_va += (1.0 if pw.x < KitDesk.POSTER.x + 35 else -1.0) * 1.1
+		Sound.ui(&"desk_poster")   # M140
 		return true
 	if Rect2(Vector2(KitDesk.MUG) - Vector2(2, 12), Vector2(42, 44)).has_point(p):
 		mug_shake = 0.35
+		Sound.ui(&"desk_mug")   # M140
 		for i in 7:
 			_puff(KitDesk.MUG.x + 5 + _rnd(0.0, 16.0), KitDesk.MUG.y - _rnd(0.0, 6.0), _rnd(1.2, 2.4))
 		return true
 	if Rect2(Vector2(KitDesk.BEETLE) - Vector2(2, 2), Vector2(24, 20)).has_point(p):
 		hop["beetle"] = HOP_TIME
+		Sound.ui(&"desk_bug")   # M140
 		return true
 	if Rect2(Vector2(KitDesk.SPY) - Vector2(2, 2), Vector2(22, 23)).has_point(p):
 		hop["spy"] = HOP_TIME
+		Sound.ui(&"desk_bug", 1.2)   # M140
 		return true
 	return false
 
@@ -280,6 +284,7 @@ func key_id(code: Key) -> String:
 
 func press(code: Key) -> void:
 	pressed[key_id(code)] = t + KEY_DOWN_TIME
+	Sound.ui(&"desk_key")   # M140
 
 
 # --- the picture -------------------------------------------------------------------------------

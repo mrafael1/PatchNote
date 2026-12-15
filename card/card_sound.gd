@@ -160,6 +160,34 @@ func _on_picked(index: int) -> void:
 
 func _process(_delta: float) -> void:
 	_watch(false)
+	_music()
+
+
+## M140 (mockup v48): which loops play. The hub: its theme and hum (silent through the intro until
+## the robot wakes); the start screen: the night desk's (PLAY's dive fades it out over the push); a
+## run: its stage's loop, the fight layer in while the room's enemies live (not under a boss, not
+## while QUANTIZE's own track plays), out once it is clear or the run ended.
+func _music() -> void:
+	var m := game.music
+	if m == null:
+		return
+	if is_instance_valid(game.hub):
+		var intro := game.hub.intro
+		if intro != null and intro.ct() < CardIntro.WAKE:
+			m.stop(0.3)
+		else:
+			m.screen("hub")
+		return
+	if is_instance_valid(game.title):
+		if game.title.zoom >= 0.0 or game.title.zoomed:
+			m.stop(CardTitle.ZOOM_TIME)
+		else:
+			m.screen("title")
+		return
+	m.stage(game.stage.biome if game.stage != null else "")
+	var boss := is_instance_valid(game.boss) and not game.boss_dead
+	var snapped := game.quantize != null and game.quantize.snapped
+	m.fight(game.ended == &"" and not boss and not snapped and game.enemies_left() > 0)
 
 
 ## True when `name` changed since the last frame; the new value is remembered.

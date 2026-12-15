@@ -98,6 +98,8 @@ var bot := {"x": 425.0, "y": 124.0, "flip": false, "moving": false, "hidden": fa
 var bugs: Array[Dictionary] = []
 var rot: Array[Vector3i] = []             ## corruption specks round a drive: x, y from its window's centre, kind
 var _sent := false
+var _foot := -1                           ## M140: the walk frame that last ticked a step
+var _type_tick := -1                      ## M140: the console line's last typing tick (every 3 letters)
 ## M123: on the title's screen (PLAY's push in, SHUT DOWN's pull out): the camera's node to follow,
 ## input swallowed; `live` once it fills the frame.
 var follow: TitleDesk = null
@@ -220,6 +222,8 @@ func _start_purge() -> void:
 	_purge_done = true
 	purge_from = t
 	purge_t = PURGE_TIME if calm else 0.0
+	if not calm:
+		Sound.ui(&"hub_purge")   # M140
 
 
 ## Polish (owner 2026-12-15): the TUTORIAL virus orbits: while the tutorial is due, on the glass
@@ -338,6 +342,7 @@ func open_file(id: String) -> void:
 		"notes", "trash":
 			win = id
 			win_t = OPEN_TIME if calm else 0.0
+			Sound.ui(&"ui_open")   # M140
 			queue_redraw()
 		"exe":
 			var now := Time.get_ticks_msec()
@@ -356,6 +361,7 @@ func hover_file(id: String) -> void:
 	if id == "" or id == fsel:
 		return
 	fsel = id
+	Sound.ui(&"hub_hover")   # M140
 	say(String(FILE_LINES.get(id, "")))
 	queue_redraw()
 
@@ -374,6 +380,8 @@ func win_rect(id: String) -> Rect2:
 
 
 func close_win() -> void:
+	if win != "":
+		Sound.ui(&"ui_close")   # M140
 	win = ""
 	queue_redraw()
 
@@ -451,6 +459,7 @@ func first_sel() -> int:
 func say(s: String) -> void:
 	line = s
 	talk = TALK_TIME
+	_type_tick = -1
 
 
 # --- choosing ----------------------------------------------------------------------------------
@@ -460,6 +469,8 @@ func set_sel(i: int) -> void:
 		return
 	fsel = ""   # M139: back on a folder
 	sel = i
+	if live:
+		Sound.ui(&"hub_hover")   # M140 (mockup v48, set B): a drive head tick
 	say(_line_of(String(ICONS[i].id)))
 	queue_redraw()
 
@@ -487,10 +498,14 @@ func confirm() -> void:
 	var id := String(ICONS[sel].id)
 	match id:
 		SETTINGS, QUIT:
+			if id == QUIT:
+				Sound.ui(&"hub_shutdown")   # M140 (SETTINGS: the board's own ui_open)
 			chosen.emit(id)
 		_ when locked(id):   # M139.1: the first steps go in order
+			Sound.ui(&"hub_locked")   # M140
 			say(_first_due())
 		_:
+			Sound.ui(&"hub_open")   # M140
 			target = sel
 			_set_mode("enter")
 
@@ -527,6 +542,7 @@ func step(dt: float) -> void:
 	if purge_t >= 0.0:
 		purge_t = minf(PURGE_TIME, purge_t + dt)   # Polish (owner 2026-12-15): the purge's clock
 	win_t += dt
+	_ticks()
 	if intro != null:   # M139: the intro moves the scene (on the glass it waits at its first frame)
 		if live and intro.advance(dt):
 			finish_intro()
@@ -544,12 +560,33 @@ func step(dt: float) -> void:
 					chosen.emit(String(ICONS[target].id))
 					return
 				_set_mode("deploy")
+				Sound.ui(&"hub_deploy")   # M140: the ten bars slam
 				say("UNIT DEPLOYED. TRAINING." if String(ICONS[target].id) == DEBUG else "UNIT DEPLOYED. GOOD HUNTING.")
 		"deploy":
 			if mode_t >= DEPLOY_TIME and not _sent:
 				_sent = true
 				chosen.emit(String(ICONS[target].id))
 	queue_redraw()
+
+
+## M140 (mockup v48): hub_step when the robot's foot lands (every other walk frame), hub_type every
+## third letter SYSOP's console line types.
+func _ticks() -> void:
+	var f := int(t * 10.0) if bot.moving and not bot.hidden and intro == null else -1
+	if f != _foot and f >= 0 and f % 2 == 0:
+		Sound.ui(&"hub_step")
+	_foot = f
+	if line == "" or intro != null or talk <= 0.0:
+		return
+	var w := maxf(1.0, float(_txt(line, _line_ramp(), 3).get_width()))
+	var letters := int(minf(1.0, (TALK_TIME - talk) * TYPE_PX / w) * line.length())
+	if letters < line.length() and letters / 3 != _type_tick:
+		_type_tick = letters / 3
+		Sound.ui(&"hub_type")
+
+
+func _line_ramp() -> String:
+	return "gold" if line.begins_with("UNIT") or line.contains("LEAVE.") else "mint"
 
 
 ## Walks `o` toward `to`; true once there.
@@ -932,7 +969,7 @@ func _draw_bars(o: Vector2) -> void:
 	var bob := 1 if face == "talk" else 0
 	draw_texture(_tex("sysop|%s|%d" % [face, bob], func() -> KitBuf: return KitSysop.body(face, "", 3, 0, true, bob)), Vector2(6, fh - 54) + jolt)
 	if line != "" and intro == null:
-		var lt := _txt(line, "gold" if line.begins_with("UNIT") or line.contains("LEAVE.") else "mint", 3)
+		var lt := _txt(line, _line_ramp(), 3)
 		var shown := minf(lt.get_width(), roundf((TALK_TIME - talk) * TYPE_PX))
 		if shown > 0.0:
 			draw_texture_rect_region(lt, Rect2(Vector2(44, ty + 7), Vector2(shown, lt.get_height())), Rect2(Vector2.ZERO, Vector2(shown, lt.get_height())))

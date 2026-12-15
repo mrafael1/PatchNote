@@ -15,6 +15,9 @@ const MIN_GAP_MS := {&"shoot": 45, &"enemy_shoot": 60, &"hit": 35, &"bounce": 40
 enum Wave { SQUARE, SAW, SINE, TRIANGLE, NOISE }
 
 var muted := false
+## M140: the card run's Sound (the one CardGame builds at boot, under the title too): the menus, the
+## hub, the workshop and the intro play through it (Sound.ui). Null outside the card game.
+static var main: Sound
 ## Under a tool script (-s: bots, captures, hashes, tests) nothing reaches the speakers; the
 ## play bookkeeping still runs. `-- --sound` keeps the sound for a tool run (owner, 2026-11-30).
 var silent := Sound.silent_for(OS.get_cmdline_args(), OS.get_cmdline_user_args())
@@ -60,6 +63,7 @@ func _ready() -> void:
 		_players[key] = p
 	set_process(false)
 	if card:
+		main = self
 		# M72: a real boot renders the card's sounds on a thread and takes them when they are
 		# ready (about a second in; the boot sting waits for them). A tool run or a test
 		# (`card_wait`) renders them here.
@@ -112,6 +116,14 @@ func _process(_delta: float) -> void:
 func _exit_tree() -> void:
 	if card:
 		SoundKit.join()
+		if main == self:
+			main = null
+
+
+## M140: plays `key` on the card game's Sound, if there is one (the menus' one-shots: no jitter).
+static func ui(key: StringName, pitch := 1.0) -> void:
+	if main != null and is_instance_valid(main):
+		main.play(key, 0.0, pitch)
 
 
 ## M108: the card sounds added since the M107 hash ref; their players carry a name (see _adopt).
@@ -123,17 +135,17 @@ const NAMED: Array[StringName] = [&"blade_swing", &"blade_wave", &"blade_strike"
 func _adopt() -> void:
 	var kit := SoundKit.build()
 	for key: StringName in kit:
-		var spec: Dictionary = SoundKit.CARD[key]
+		var spec: Dictionary = SoundKit.spec(key)
 		streams[key] = kit[key]
 		_gaps[key] = int(spec["gap"])
 		var p := AudioStreamPlayer.new()
 		p.stream = kit[key]
-		p.max_polyphony = int(spec["poly"])
-		p.volume_db = float(spec["db"])
+		p.max_polyphony = int(spec.get("poly", 2))
+		p.volume_db = SoundKit.db_of(key)
 		p.bus = SoundKit.bus_of(key)
 		# M108: a player with no name takes one of Godot's auto-name numbers, and the card
 		# hash reads such a number through one unnamed foe. So new sounds get a real name.
-		if NAMED.has(key):
+		if NAMED.has(key) or SoundMenus.SOUNDS.has(key):   # M140: the menus' too
 			p.name = "Card_%s" % key
 		add_child(p)
 		_players[key] = p
@@ -164,11 +176,12 @@ func play(key: StringName, pitch_jitter := 0.04, pitch := 1.0) -> bool:
 		played.pop_front()
 	play_counts[key] = int(play_counts.get(key, 0)) + 1
 	var p := _players[key] as AudioStreamPlayer
-	if SoundKit.CARD.has(key):
+	if SoundKit.has(key):
 		# A big sting ducks what starts on the SFX bus right after it.
-		var db := float((SoundKit.CARD[key] as Dictionary)["db"])
+		var db := SoundKit.db_of(key)
 		if key in SoundKit.STINGS:
 			_duck_until = now + SoundKit.DUCK_MS
+			MusicBox.duck_all()   # M140: the music and the ambience duck too
 		elif now < _duck_until and p.bus == AudioBuses.SFX:
 			db += SoundKit.DUCK_DB
 		p.volume_db = db

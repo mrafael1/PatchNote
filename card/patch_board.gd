@@ -101,6 +101,7 @@ func setup(p_build: String, table: Array = CardCombos.TABLE, p_found: Variant = 
 		if int(entries[i]["page"]) == 0 and fresh.has(n):
 			sel = i
 			break
+	Sound.ui(&"codex_new" if not fresh.is_empty() else &"ui_open")   # M140: a NEW combo shown, else the panel opens
 	_data = {"entries": entries, "found": found, "fresh": fresh, "pages": pages, "build": build, "keyl": keyl,
 		"mods": mods_of(entries), "desc": CardCombos.DESC, "sections": sections, "back": "TAB: BACK" if sections else "ESC: BACK"}
 	queue_redraw()
@@ -148,6 +149,7 @@ func flip(dir: int) -> bool:
 		slide_t = 0.0
 	page = to
 	sel = _first_on(to)
+	Sound.ui(&"codex_flip")   # M140 (mockup v48)
 	queue_redraw()
 	return true
 
@@ -171,6 +173,7 @@ func move_dir(d: Vector2i) -> void:
 			best = i
 	if best >= 0:
 		sel = best
+		Sound.ui(&"ui_hover")   # M140
 		queue_redraw()
 	elif d.x != 0:
 		flip(d.x)
@@ -188,6 +191,7 @@ func close() -> void:
 	if done:
 		return
 	done = true
+	Sound.ui(&"ui_back")   # M140 (mockup v48): the relay drops out
 	closed.emit()
 
 
