@@ -341,6 +341,11 @@ func is_paused_for(reason: StringName) -> bool:
 	return _pause_reasons.has(reason)
 
 
+## M141: the tree is paused for `reason` and nothing else (QUANTIZE's hold between beats is no menu).
+func paused_only_for(reason: StringName) -> bool:
+	return _pause_reasons.size() == 1 and _pause_reasons.has(reason)
+
+
 ## M47.3 (PLAN 1.16): leaving a session from the pause menu. Every pause reason and every
 ## time factor goes (a hit stop held by the menu must not leave the title at 0.05), the
 ## tree runs again and the time scale is rewritten now.

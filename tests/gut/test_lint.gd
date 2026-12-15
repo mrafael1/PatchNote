@@ -80,7 +80,11 @@ func test_skins_read_no_gameplay_rng_tuning_or_world_rules() -> void:
 
 
 ## No image file under a game folder: art is drawn in GDScript or shaders. Exempt: addons/ (GUT's
-## icons), .check/, .godot/, builds/.
+## icons), .check/, .godot/, builds/, and M142's boot splash (Godot shows it before any script runs;
+## tools/make_splash.gd draws it with the art kit).
+const BOOT_SPLASH := "res://boot/splash.png"
+
+
 func test_no_image_files_under_game_folders() -> void:
 	var found: Array[String] = []
 	_images_under("res://", found)
@@ -89,7 +93,7 @@ func test_no_image_files_under_game_folders() -> void:
 
 func _images_under(dir: String, out: Array[String]) -> void:
 	for f in DirAccess.get_files_at(dir):
-		if f.get_extension().to_lower() in ["png", "webp", "svg", "jpg", "jpeg"]:
+		if f.get_extension().to_lower() in ["png", "webp", "svg", "jpg", "jpeg"] and dir + f != BOOT_SPLASH:
 			out.append(dir + f)
 	for sub in DirAccess.get_directories_at(dir):
 		if sub in ["addons", ".godot", ".check", "builds"]:

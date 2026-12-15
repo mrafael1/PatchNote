@@ -96,6 +96,7 @@ const L_EDGE_MATCH := "BOTTOM ON TOP, SAME COLOUR: A LINK."
 const L_GRAB := "NOW GRAB ALL THREE: {key:interact}."
 const L_AUTO := L_THROW
 const NEXT_HINT := "ENTER / CLICK: NEXT"
+const PAD_NEXT_HINT := "%s: NEXT"         ## M141: the pad's (InputSetup.pad_used; the top button's name)
 const BEAT_MIN := 0.35                   ## s a beat shows before NEXT takes (no double step)
 ## [line, focus]: what each beat points at ("chips" all three, "top" / "bottom" the middle chip's
 ## bar, "match" Infinite ammo's bottom and Auto-fire's top, "bar" the passives bar, "secret" its
@@ -136,6 +137,7 @@ const L_TO_HUB := "THAT DOOR GOES BACK TO MY DESK."
 const L_EMPTY := "THE REAL BUILD STARTS EMPTY."
 const L_SHUT := "NOT YET. BUGS FIRST."
 const HINT := "HOLD ENTER: SKIP TUTORIAL"
+const PAD_HINT := "HOLD %s: SKIP TUTORIAL"   ## M141
 
 var game: CardGame
 var step := WALK
@@ -354,6 +356,11 @@ func _input(event: InputEvent) -> void:
 		return
 	var key := event as InputEventKey
 	var click := event as InputEventMouseButton
+	var pad := event as InputEventJoypadButton   # M141: the pad's Y is Enter here
+	if pad != null and pad.pressed and pad.button_index == JOY_BUTTON_Y:
+		key = InputEventKey.new()
+		key.physical_keycode = KEY_ENTER
+		key.pressed = true
 	if click != null and focus() in ["chart", "codex"] and game.bar_hit((click.position - game._ui.position) / game.k):
 		return   # M117.4: the press on the bar opens the chart (CardGame), not NEXT
 	if (key != null and key.pressed and not key.echo and (key.physical_keycode == KEY_ENTER or key.physical_keycode == KEY_KP_ENTER)) \
@@ -787,7 +794,7 @@ func _process(delta: float) -> void:
 	_beat_tick(delta)
 	_banner_tick(delta)
 	_guide_tick(delta)
-	var held := Input.is_physical_key_pressed(KEY_ENTER) or Input.is_physical_key_pressed(KEY_KP_ENTER)
+	var held := Input.is_physical_key_pressed(KEY_ENTER) or Input.is_physical_key_pressed(KEY_KP_ENTER) or pad_held(JOY_BUTTON_Y)
 	# M87: Enter closes the controls card over room 1: no skip while it is up, nor until Enter is let go.
 	if game != null and is_instance_valid(game.controls):
 		_wait_release = true
@@ -809,15 +816,17 @@ func _draw() -> void:
 	if not can_skip:
 		return
 	var fill := int(roundf(_hold / HOLD_SKIP * 10.0))
-	var tex := KitArt.tex_of("tut_hint|%d" % fill, func() -> KitBuf: return hint_art(fill))
+	var pad := InputSetup.pad_used
+	var tex := KitArt.tex_of("tut_hint|%d|%d|%s" % [fill, int(pad), InputSetup.pad_kind], func() -> KitBuf: return hint_art(fill, pad))
 	draw_texture(tex, Vector2(-tex.get_width(), 0))
 
 
-static func hint_art(fill: int) -> KitBuf:
-	var w := KitArt.text_width(HINT) + 10
+static func hint_art(fill: int, pad := false) -> KitBuf:
+	var hint := PAD_HINT % InputSetup.pad_name("Y") if pad else HINT
+	var w := KitArt.text_width(hint) + 10
 	var b := KitBuf.new(w, 15)
 	b.tint(0, 0, w, 15, KitArt.SHADE)
-	KitArt.text(b, HINT, 5, 3, KitArt.c("bone", 4))
+	KitArt.text(b, hint, 5, 3, KitArt.c("bone", 4))
 	if fill > 0:
 		b.rect(5, 12, (w - 10) * fill / 10, 1, KitArt.c("gold", 4))
 	return b
@@ -902,7 +911,8 @@ func _draw_banner() -> void:
 	banner.draw_texture_rect(tex, Rect2(Vector2(x, y), size), false, Color(1, 1, 1, a))
 	if waiting_next():
 		# M117.3: the beat waits: NEXT under the plate's right end, its arrow nudging (still when calm).
-		var nt := KitArt.tex_of("tut_next", func() -> KitBuf: return next_art())
+		var pad := InputSetup.pad_used
+		var nt := KitArt.tex_of("tut_next|%d|%s" % [int(pad), InputSetup.pad_kind], func() -> KitBuf: return next_art(pad))
 		var nudge := 0.0 if SaveGame.reduce_flashing() else float(int(RunState.real_time() * 3.0) % 2)
 		var ny := y - nt.get_height() + 1.0 if banner_low() else y + size.y - 1.0   # low: over the plate, clear of the skip hint
 		banner.draw_texture(nt, Vector2(x + size.x - nt.get_width() - 4.0 + nudge, ny), Color(1, 1, 1, a))
@@ -916,13 +926,14 @@ func _draw_banner() -> void:
 
 
 ## M117.3: the NEXT tag: "ENTER / CLICK: NEXT" and a gold arrow, on an ink tab with a mint rim.
-static func next_art() -> KitBuf:
-	var tw := KitArt.text_width(NEXT_HINT)
+static func next_art(pad := false) -> KitBuf:
+	var hint := PAD_NEXT_HINT % InputSetup.pad_name("Y") if pad else NEXT_HINT
+	var tw := KitArt.text_width(hint)
 	var b := KitBuf.new(tw + 16, 11)
 	var mint := KitArt.ramp("mint")
 	b.rect(1, 0, b.w - 2, b.h, KitArt.ink()).rect(0, 0, b.w, b.h - 1, KitArt.ink())
 	b.rect(1, b.h - 2, b.w - 2, 1, mint[1])
-	KitArt.text(b, NEXT_HINT, 4, 2, mint[3])
+	KitArt.text(b, hint, 4, 2, mint[3])
 	var gold := KitArt.ramp("gold")
 	b.grid(["#..", "##.", "###", "##.", "#.."], {"#": gold[3]}, tw + 8, 2)
 	return b
@@ -1249,3 +1260,11 @@ func _ring(at: Vector2, r: float, col: Color) -> void:
 	for i in 24:
 		var q := at + Vector2.from_angle(TAU * i / 24.0) * r
 		guide.draw_rect(Rect2(q.round(), Vector2(1, 1)), col)
+
+
+## M141: pad button `button` is held on any connected pad.
+static func pad_held(button: JoyButton) -> bool:
+	for d in Input.get_connected_joypads():
+		if Input.is_joy_button_pressed(d, button):
+			return true
+	return false

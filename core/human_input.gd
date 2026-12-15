@@ -27,6 +27,14 @@ static var ui_press := false
 ## switch, slot, pack or reload from the keys and the mouse (your turn's actions are the strategy's;
 ## the enemy's turn is theirs); the aim still follows the pointer. Only a human's input reads it.
 static var turn_hold := false
+## M141 (PadCursor, the card run's gamepad): `pad_pointer`: a stick moves the pointer (a menu, a turn
+## fight's target), so the right stick does not aim; the aim follows the pointer.
+## `pad_warps`: the right stick aims and the pointer is warped round the player to show it, so a mouse
+## move (ours) does not hand the aim back to the mouse. `pad_hold`: the module rack's selector is up
+## (its up / down picks a bay): the body stands still and nothing fires. All false: as before.
+static var pad_pointer := false
+static var pad_warps := false
+static var pad_hold := false
 
 
 ## M93: the latch, from the shoot button's state this tick. Returns whether the press is a shot.
@@ -73,8 +81,8 @@ func _physics_process(_delta: float) -> void:
 		reload_pressed = false
 		_aim_at_pointer()
 		return
-	move = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
-	fire = shot_allowed(Input.is_action_pressed(&"shoot"), Input.is_action_just_pressed(&"shoot"))
+	move = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down") if not pad_hold else Vector2.ZERO
+	fire = not pad_hold and shot_allowed(Input.is_action_pressed(&"shoot"), Input.is_action_just_pressed(&"shoot"))
 	dash_pressed = Input.is_action_just_pressed(&"dash")
 	jump_pressed = Input.is_action_just_pressed(&"jump")
 	jump_held = Input.is_action_pressed(&"jump")
@@ -113,7 +121,7 @@ func _physics_process(_delta: float) -> void:
 
 func _aim_at_pointer() -> void:
 	var stick := Input.get_vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down")
-	if stick.length() > 0.3:
+	if stick.length() > 0.3 and not pad_pointer:
 		_stick_aim_active = true
 		aim_dir = stick.normalized()
 	elif not _stick_aim_active:
@@ -137,7 +145,8 @@ func _slot_held() -> bool:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
-		_stick_aim_active = false
+		if not pad_warps:
+			_stick_aim_active = false
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
 		# The wheel presses and releases in one frame: a physics-tick read can miss it.
 		match (event as InputEventMouseButton).button_index:

@@ -47,6 +47,11 @@ const SPEC := {
 	## M139: the hub's intro was seen (ended or skipped). Absent reads as seen (an old save never
 	## plays it); CardProfile writes false into a brand-new save, true once it ends.
 	"has_seen_intro": [TYPE_BOOL, true],
+	## M141 (owner: controller settings): the gamepad. pad_layout: 0 AUTO (a Switch pad confirms with
+	## its right button, labelled A; any other pad with the bottom one), 1 XBOX (the bottom button
+	## confirms), 2 NINTENDO (the right one does: A and B swapped). pad_dead: the sticks' dead zone (low / normal / high). InputSetup reads them.
+	"pad_layout": [TYPE_INT, 0, [0, 1, 2]],
+	"pad_dead": [TYPE_INT, 1, [0, 1, 2]],
 }
 ## Window keys: ignored when window_applies() is false.
 const WINDOW_KEYS: Array[String] = ["window_mode", "vsync", "fps_cap", "window_scale"]
@@ -184,6 +189,7 @@ static func apply(force := false) -> void:
 	AudioBuses.ensure()
 	for key: String in ["vol_master", "vol_sfx", "vol_ui", "vol_voice", "vol_music", "vol_ambience"]:
 		_apply_key(key)
+	InputSetup.apply_pad()   # M141: the pad's layout and dead zone (a save's settings just read)
 	if force or window_applies():
 		for key in WINDOW_KEYS:
 			if window_owned and (key == "window_mode" or key == "window_scale"):
