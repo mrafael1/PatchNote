@@ -165,14 +165,15 @@ func test_the_feedback_is_saved_into_its_own_line() -> void:
 	game.open_feedback()   # M88: the start screen's FEEDBACK button
 	var fb := game.feedback
 	assert_not_null(fb)
-	assert_gt(FeedbackPanel.art("CRASHED", 0, [-1, -1, -1, -1, 0], "").count(), 1000, "drawn")
+	assert_gt(FeedbackPanel.art("CRASHED", 0, [-1, -1, -1, -1, -1, -1, -1, 0], "").count(), 1000, "drawn")
 	game._unhandled_input(_key(KEY_4))             # FUN 4
 	game._unhandled_input(_key(KEY_DOWN))
 	game._unhandled_input(_key(KEY_RIGHT))         # DIFFICULTY: TOO EASY ...
 	game._unhandled_input(_key(KEY_RIGHT))         # ... RIGHT
 	game._unhandled_input(_key(KEY_ENTER))         # on to PLAY AGAIN?
 	game._unhandled_input(_key(KEY_RIGHT))         # YES
-	game._unhandled_input(_key(KEY_DOWN))          # the note: keys type, M and - included
+	for i in 4:
+		game._unhandled_input(_key(KEY_DOWN))      # past M119's three rows to the note: keys type, M and - included
 	var vol := AudioBuses.volume(&"Master")
 	for ch: String in "more guns-m":
 		game._unhandled_input(_key(KEY_A, ch.unicode_at(0)))
@@ -201,9 +202,9 @@ func test_the_feedback_is_saved_into_its_own_line() -> void:
 	p.handle(click, FeedbackPanel.option_rect(0, 1).get_center())
 	p.handle(click, FeedbackPanel.option_rect(1, 2).get_center())
 	p.handle(click, FeedbackPanel.option_rect(2, 1).get_center())
-	p.handle(click, FeedbackPanel.option_rect(4, 0).get_center())
+	p.handle(click, FeedbackPanel.option_rect(FeedbackPanel.ROWS.find("send"), 0).get_center())
 	assert_eq(got.size(), 1)
-	assert_eq(got[0][0], {"fun": 2, "difficulty": "too_hard", "again": "no", "note": ""})
+	assert_eq(got[0][0], {"fun": 2, "difficulty": "too_hard", "again": "no", "links": null, "reroll": null, "length": null, "note": ""})
 	assert_false(got[0][1], "sent, not skipped")
 
 

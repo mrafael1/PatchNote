@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M140"
+const BUILD := "M119"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -293,6 +293,12 @@ var rooms_entered := 0                 ## M87: rooms walked into, revisits inclu
 var last_hit := ""                     ## M87: the kind of the last hit the player took (the log line)
 var upgrade_log: Array[String] = []    ## M87: "<module>:<state>" per upgrade taken (the log line)
 var _logged := false                   ## M87: this run's line is written (or will never be)
+var _tut_logged := false               ## M119: this tutorial's line is written
+var _tut_first := false                ## M119: this tutorial is the save's first (not a replay)
+var tutorial_reached := 0              ## M119: the tutorial rooms entered so far (the furthest, 1-based)
+var snaps := 0                         ## M119: links snapped on the card this run (a lost one snapped again counts again)
+var stage_log: Array = []              ## M119: one {stage, seconds, recompiles} per stage left (stage_times())
+var _stage_from_msec := 0              ## M119: play_msec when this stage began
 var _route_to := -1
 var _route_side := ""
 var _route_frame := -1                 ## the physics frame the route screen closed (its E opens nothing)
@@ -880,6 +886,7 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 		tutorial.game = self
 		tutorial.to_hub = tutorial_to_hub
 		tutorial.can_skip = not (CardProfile.on() and CardProfile.tutorial_due())   # M126.2: a new player's first one is played through
+		_tut_first = CardProfile.tutorial_due()   # M119: the log line's "first"
 		tutorial.position = Vector2(room_at + StageRoom.art_size() - Vector2i(20, 34))   # the skip hint: the floor's bottom right
 		tutorial.z_index = 45
 		tutorial.finished.connect(_on_tutorial_done)
@@ -961,6 +968,8 @@ func enter_room(index: int, from: String) -> void:
 	_show_offer({})   # walking out declines
 	room_hits = 0
 	rooms_entered += 1
+	if tutorial != null:
+		tutorial_reached = maxi(tutorial_reached, index + 1)   # M119: the log's tutorial rooms
 	_sealed = []
 	current = index
 	_restore_floor(index)
@@ -1958,6 +1967,7 @@ func open_title() -> void:
 	var due := CardProfile.returning(BUILD)
 	CardProfile.mark_build(BUILD)
 	if due:
+		CardRunLog.whats_new = "auto"   # M119
 		open_whats_new()
 
 
@@ -2110,6 +2120,8 @@ func _on_title(id: String) -> void:
 			RunState.clear_pauses()
 			get_tree().quit()
 		CardTitle.WHATS_NEW:
+			if CardRunLog.whats_new == "":
+				CardRunLog.whats_new = "opened"   # M119
 			open_whats_new()   # M118: a click on the build number
 
 
@@ -2154,6 +2166,7 @@ func play_tutorial() -> void:
 func _on_tutorial_done(skipped: bool) -> void:
 	next_tutorial = false
 	CardRunLog.tutorial_result = "skipped" if skipped else "done"   # M87: the log line
+	_log_tutorial(CardRunLog.tutorial_result)   # M119
 	RunState.clear_pauses()
 	if tutorial_to_hub:
 		tutorial_to_hub = false
@@ -3417,12 +3430,39 @@ func _write_log(answers: Variant, state: String) -> void:
 ## The scene goes (a restart, the window closed): a line still waiting is written as it stands, and a
 ## real run left mid-way (a second or more of play, nothing over it) is logged as "quit".
 func _log_on_leave() -> void:
+	if tutorial != null:
+		_log_tutorial("quit")   # M119: left mid-way (a no-op once its end was logged)
 	if not run_log.is_empty():
 		_write_log(null, "none")
 	elif (not _logged and ended == &"" and tutorial == null and card != null and stage != null
 			and not is_instance_valid(title) and play_msec >= 1000 and CardRunLog.on()):
 		_logged = true
 		CardRunLog.write(CardRunLog.record(self, "quit"))
+
+
+## M119: the tutorial's own line, once (CardRunLog.tutorial_line); the run lines after it carry the rooms.
+func _log_tutorial(result: String) -> void:
+	if stage != null:
+		tutorial_reached = maxi(tutorial_reached, current + 1)
+	CardRunLog.tutorial_rooms = tutorial_reached
+	if _tut_logged:
+		return
+	_tut_logged = true
+	if CardRunLog.on():
+		CardRunLog.write(CardRunLog.tutorial_line(result, tutorial_reached, play_msec / 1000, _tut_first))
+
+
+## M119: one {stage (as shown), seconds (its armory included), recompiles} per stage of the run so
+## far, the stage being played last.
+func stage_times() -> Array:
+	var out := stage_log.duplicate(true)
+	if stage != null:
+		out.append(_stage_entry())
+	return out
+
+
+func _stage_entry() -> Dictionary:
+	return {"stage": CardGame.shown_stage(stage_no), "seconds": (play_msec - _stage_from_msec) / 1000, "recompiles": recompile_used()}
 
 
 func _notification(what: int) -> void:
@@ -4406,6 +4446,8 @@ func _leave_armory() -> void:
 ## over; the key card, the boss, the chips left on the floor and the rooms' memory do not.
 func next_stage() -> void:
 	var reroll_back := recompile_used() > 0   # Polish (owner 2026-12-15): a reroll used on the stage left comes back
+	stage_log.append(_stage_entry())   # M119: before the stage number moves (recompile_used() reads it)
+	_stage_from_msec = play_msec
 	stage_no += 1
 	stage = StageGen.generate(RunState.director_rng, -1, stage_no)   # M79a: stage 2 is THE HEAP
 	CardOffers.mark(stage)   # M106: the carrier rooms
@@ -6338,6 +6380,7 @@ func call_out_secrets() -> Array[String]:
 
 
 func _on_snapped(g: int) -> void:
+	snaps += 1   # M119: the log
 	var a := g
 	var b := g
 	while a > 0 and tower.link_shown(a - 1):
