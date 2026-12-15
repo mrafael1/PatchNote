@@ -548,10 +548,11 @@ static func wav(samples: PackedFloat32Array, loop := false) -> AudioStreamWAV:
 ## A stream's samples back as floats (the tests and the sound sheet read them).
 static func samples_of(stream: AudioStreamWAV) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
-	var n := stream.data.size() / 2
+	var data := stream.data  ## once: each stream.data read copies the whole array
+	var n := data.size() / 2
 	out.resize(n)
 	for i in n:
-		out[i] = stream.data.decode_s16(i * 2) / 32767.0
+		out[i] = data.decode_s16(i * 2) / 32767.0
 	return out
 
 

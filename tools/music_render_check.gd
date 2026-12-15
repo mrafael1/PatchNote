@@ -3,10 +3,10 @@ extends SceneTree
 ## length, render time, peak and RMS (a loop that clips or is silent shows here). With --wav=<dir>
 ## (a res:// or absolute folder) it also writes them as .wav files to listen to.
 ## godot --headless --path . -s tools/music_render_check.gd [-- --wav=res://.check/m140_wav]
-## Loaded by path (load()): a -s tool cannot compile class names that need autoloads.
+## Loaded by path (load()) in _initialize, once the autoloads exist.
 
 
-func _init() -> void:
+func _initialize() -> void:
 	var wav_dir := ""
 	var only := ""
 	for a in OS.get_cmdline_user_args():

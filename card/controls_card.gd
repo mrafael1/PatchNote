@@ -73,6 +73,7 @@ func close() -> void:
 	if done:
 		return
 	done = true
+	Sound.ui(&"ui_back")   # M140 (mockup v48): the relay drops out
 	closed.emit()
 
 

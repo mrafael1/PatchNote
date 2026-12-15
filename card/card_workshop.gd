@@ -101,8 +101,7 @@ func install(i: int) -> bool:
 	var old := CardUpgrades.level(id)
 	var cost := CardUpgrades.price(id, old)
 	if cost < 0 or not CardUpgrades.buy(id):
-		if cost >= 0:
-			Sound.ui(&"ws_poor")   # M140 (mockup v48)
+		Sound.ui(&"ws_poor" if cost >= 0 else &"ui_denied")   # M140 (mockup v48): short of BYTES, or maxed
 		return false
 	Sound.ui(&"ws_install")   # M140: the 1.8 s scene's clamps, beam and done
 	inst = {"i": i, "id": id, "p": 0.0, "old": old, "cost": cost}

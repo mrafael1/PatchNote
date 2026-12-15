@@ -35,6 +35,7 @@ var _target := {}            ## slot -> linear target
 var _rate := {}              ## slot -> gain per second toward the target
 var _db := {}                ## slot -> the loop's own volume, dB
 var _duck_until := 0
+var _fight_at := -1          ## msec the fight layer's fade-in starts (the calm loop's next beat), -1 none
 
 
 func _ready() -> void:
@@ -93,13 +94,28 @@ func stage(biome: String) -> void:
 
 
 ## The fight layer in (a room's enemies live) or out.
+## It comes in on the beat (the mockup's default): the fade waits for the calm loop's next quarter note.
 func fight(on: bool) -> void:
 	if now.get("fight", "") == "":
 		return
-	var t := 1.0 if on else 0.0
-	if not is_equal_approx(float(_target["fight"]), t):
-		_target["fight"] = t
-		_rate["fight"] = 1.0 / (FIGHT_IN if on else FIGHT_OUT)
+	if on:
+		if _fight_at < 0 and not is_equal_approx(float(_target["fight"]), 1.0):
+			_fight_at = Time.get_ticks_msec() + int(_to_beat() * 1000.0)
+		return
+	_fight_at = -1
+	if not is_equal_approx(float(_target["fight"]), 0.0):
+		_target["fight"] = 0.0
+		_rate["fight"] = 1.0 / FIGHT_OUT
+
+
+## Seconds to the calm loop's next beat (60 / bpm); 0 when it is not playing.
+func _to_beat() -> float:
+	var calm: AudioStreamPlayer = _players["calm"]
+	var st := _stage_of(String(now.get("fight", "")))
+	if not calm.playing or st.is_empty():
+		return 0.0
+	var beat := 60.0 / float(st["bpm"])
+	return fposmod(beat - fposmod(calm.get_playback_position(), beat), beat)
 
 
 ## Everything fades out over `seconds` (PLAY's dive: the title's 1.5 s).
@@ -118,6 +134,8 @@ static func stage_id(biome: String) -> String:
 ## Points `slot` at loop `key` ("" none): the old one fades out over `fade`, then the new one fades
 ## in to `gain`.
 func _point(slot: String, key: String, fade: float, gain := 1.0) -> void:
+	if slot == "fight":
+		_fight_at = -1
 	if String(now.get(slot, "")) == key:
 		_target[slot] = gain if key != "" else 0.0
 		return
@@ -134,6 +152,10 @@ func _point(slot: String, key: String, fade: float, gain := 1.0) -> void:
 
 func _process(delta: float) -> void:
 	_adopt()
+	if _fight_at >= 0 and Time.get_ticks_msec() >= _fight_at:
+		_fight_at = -1
+		_target["fight"] = 1.0
+		_rate["fight"] = 1.0 / FIGHT_IN
 	var duck := DUCK_DB if Time.get_ticks_msec() < _duck_until else 0.0
 	for s: String in SLOTS:
 		var p: AudioStreamPlayer = _players[s]
