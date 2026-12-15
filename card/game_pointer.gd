@@ -45,6 +45,7 @@ var arg := 0                  ## AIM: the kick (0-2); RELOAD: the ring's filled 
 var scale_k := 0              ## the art scale the cursor was drawn at (0: none yet)
 var hotspot := Vector2i.ZERO  ## the shown cursor's hotspot, screen px
 var applied := 0              ## cursors set (tests)
+var intro_hidden := false          ## M139: hidden while the hub's intro plays
 var _key := ""
 var _cache := {}
 var _shot_at := -100.0
@@ -64,6 +65,11 @@ func _process(_delta: float) -> void:
 	_shots = n
 	var want := want_at(game.mouse_ui(), Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
 	show_state(want[0], int(want[1]), game.k)
+	# M139: the hub's intro draws SYSOP's own pointer; the player's comes back when it ends.
+	var hide := is_instance_valid(game.hub) and game.hub.intro_on()
+	if hide != intro_hidden:
+		intro_hidden = hide
+		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if hide else Input.MOUSE_MODE_VISIBLE
 
 
 ## Sets the cursor to state `st` (its `a`) at art scale `k`, if it changed.
@@ -85,6 +91,8 @@ func show_state(st: StringName, a: int, k: int) -> void:
 
 func _exit_tree() -> void:
 	Input.set_custom_mouse_cursor(null)   # the OS arrow again, once no run is there to keep it
+	if intro_hidden:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 ## The state the pointer wants at art px `ui` of the frame (INF: never seen), `down` the left button.
@@ -177,7 +185,7 @@ func menu_take(ui: Vector2) -> bool:
 		if is_instance_valid(n):
 			return false
 	if is_instance_valid(g.hub):
-		return g.hub.mode == "desk" and g.hub.icon_at(ui - g.hub.position) >= 0
+		return g.hub.take_at(ui - g.hub.position)   # M139: a folder or a file
 	if is_instance_valid(g.title):
 		return not g.title.zoomed and g.title.button_under(ui - g.title.position) >= 0
 	if is_instance_valid(g.menu):

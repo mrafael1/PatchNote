@@ -42,6 +42,9 @@ const SPEC := {
 	"tutorial_done": [TYPE_BOOL, true],
 	## M116.1: SYSOP said what its antenna's reroll sign means (once a save; absent: not yet).
 	"recompile_taught": [TYPE_BOOL, false],
+	## M139: the hub's intro was seen (ended or skipped). Absent reads as seen (an old save never
+	## plays it); CardProfile writes false into a brand-new save, true once it ends.
+	"has_seen_intro": [TYPE_BOOL, true],
 }
 ## Window keys: ignored when window_applies() is false.
 const WINDOW_KEYS: Array[String] = ["window_mode", "vsync", "fps_cap", "window_scale"]

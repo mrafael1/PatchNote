@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M138.2"
+const BUILD := "M139.1"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -1938,6 +1938,10 @@ func open_title() -> void:
 	title = CardTitle.desk_screen(art, "BUILD " + BUILD)
 	title.name = "Title"
 	title.level = RunState.difficulty
+	# M139.1 (owner 2026-12-15: "a fresh save should only have play"): until its first steps are done
+	# (the intro, the tutorial, a first visit to UPGRADES) the start screen shows PLAY alone.
+	if CardProfile.on() and (CardProfile.intro_due() or CardProfile.tutorial_due() or not CardProfile.workshop_seen):
+		title.ids = [CardTitle.PLAY] as Array[String]
 	title.position = Vector2.ZERO
 	title.z_index = 48
 	title.chosen.connect(_on_title)
@@ -1983,8 +1987,10 @@ func open_hub(glass := false, instant := false) -> void:
 	hub.workshop_due = not CardProfile.workshop_seen   # M126.2: the runs wait for a first visit
 	hub.sel = hub.first_sel()
 	hub.calm = SaveGame.reduce_flashing()
+	hub.intro_due = CardProfile.intro_due()   # M139: a fresh save sees SYSOP infect its desktop first
 	hub.z_index = 49
 	hub.chosen.connect(_on_hub)
+	hub.intro_over.connect(_on_intro_over)
 	hub.modulate.a = 0.0
 	if glass and is_instance_valid(title) and title.scene != null:
 		hub.follow = title.scene
@@ -1998,6 +2004,14 @@ func open_hub(glass := false, instant := false) -> void:
 	var tw := hub.create_tween()
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tw.tween_property(hub, "modulate:a", 1.0, 0.12 if SaveGame.reduce_flashing() else 0.3)
+
+
+## M139: the intro ended or was skipped: remembered in the save, and the title's own desktop shows
+## the infected hub from now on.
+func _on_intro_over() -> void:
+	CardProfile.mark_intro_seen()
+	if is_instance_valid(title) and title.scene != null and title.scene.desktop != null:
+		title.scene.desktop.drop_intro()
 
 
 func close_hub() -> void:
@@ -3627,6 +3641,9 @@ func open_workshop() -> void:
 	workshop.z_index = 54
 	workshop.closed.connect(close_workshop)
 	_ui.add_child(workshop)
+	if not CardProfile.workshop_seen:   # M139.1: the first visit: the free 5th bay goes on, animated
+		for id: String in CardUpgrades.FREE:
+			workshop.gift(id)
 	CardProfile.mark_workshop_seen()   # M126.2: the RUN drives open
 	RunState.set_pause(BOARD_PAUSE, true)
 
@@ -3640,6 +3657,8 @@ func close_workshop() -> void:
 	if is_instance_valid(hub):
 		hub.workshop_due = not CardProfile.workshop_seen
 		hub.board_closed(combo_counts(), CardProfile.bytes)
+	if is_instance_valid(title) and not CardProfile.tutorial_due():
+		title.ids = CardTitle.IDS   # M139.1: the first steps are done: the whole start screen again
 
 
 ## WHAT'S NEW over the title (or whatever is up), centred.
