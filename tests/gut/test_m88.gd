@@ -143,7 +143,7 @@ func test_feedback_from_the_start_screen_writes_its_own_line() -> void:
 	assert_not_null(game.feedback, "the panel opens over the start screen")
 	assert_true(is_instance_valid(game.title), "the start screen stays under it")
 	game._unhandled_input(_key(KEY_3))     # FUN 3, then down to SEND and take it
-	for i in 4:
+	for i in FeedbackPanel.ROWS.find("send"):   # M119: three more rows
 		game._unhandled_input(_key(KEY_DOWN))
 	game._unhandled_input(_key(KEY_ENTER))
 	assert_null(game.feedback, "sent: the panel goes")

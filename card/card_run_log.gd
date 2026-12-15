@@ -17,6 +17,8 @@ static var live := true                ## a tool clears it
 static var force := false              ## tests: on, even under -s (never on the real path)
 static var opener := Callable()        ## tests and tools: called with the folder instead of OS.shell_open
 static var tutorial_result := ""       ## "done" / "skipped": how this process's tutorial ended ("" none)
+static var tutorial_rooms := 0         ## M119: the rooms (of CardTutorial.ROOMS) this process's tutorial reached
+static var whats_new := ""             ## M119: WHAT'S NEW this process: "auto" (a returning player), "opened" (a click), "" none
 static var lines := 0                  ## lines written this process (tests)
 static var _runs := 0
 
@@ -103,6 +105,12 @@ static func record(game: CardGame, outcome: String) -> Dictionary:
 		"upgrades": game.upgrades,
 		"upgrade_log": game.upgrade_log.duplicate(),
 		"swaps": game.swaps,
+		# M119 (PLAN 0.19.1): Playtest 2.0's measures
+		"recompiles": game.recompiles,
+		"stages_log": game.stage_times(),
+		"snaps": game.snaps,
+		"tutorial_rooms": tutorial_rooms,
+		"whats_new": whats_new if whats_new != "" else "none",
 		"feedback": null,
 		"feedback_state": "none",
 	}
@@ -121,7 +129,28 @@ static func feedback_line(answers: Dictionary) -> Dictionary:
 		"runs_before": _runs,
 		"difficulty": Difficulty.name_of(RunState.difficulty),
 		"tutorial": tutorial_state(),
+		"tutorial_rooms": tutorial_rooms,   # M119
+		"whats_new": whats_new if whats_new != "" else "none",
 		"feedback": answers,
+	}
+
+
+## M119: a tutorial's end as its own line (`kind` "card_tutorial"): `result` "done", "skipped" or "quit"
+## (the window closed or the player left mid-way), the rooms it reached of CardTutorial.ROOMS, its
+## seconds, and whether it was the save's first (a replay from the hub is not).
+static func tutorial_line(result: String, rooms: int, seconds: int, first: bool) -> Dictionary:
+	return {
+		"kind": "card_tutorial",
+		"schema": Telemetry.CARD_SCHEMA,
+		"build": CardGame.BUILD,
+		"date": Time.get_datetime_string_from_system(false, true),
+		"unix": int(Time.get_unix_time_from_system()),
+		"session": Telemetry.session(),
+		"result": result,
+		"rooms": rooms,
+		"rooms_total": CardTutorial.ROOMS,
+		"seconds": seconds,
+		"first": first,
 	}
 
 

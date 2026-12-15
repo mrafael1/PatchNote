@@ -3,6 +3,8 @@ extends Node2D
 ## M87 (PLAN 0.18, the friends playtest): three quick ratings after a run ends (a death or the v1.0
 ## win), in the kit's plate style, before the end screen's summary: FUN 1-5, DIFFICULTY (TOO EASY /
 ## RIGHT / TOO HARD), PLAY AGAIN? (YES / NO), an optional one-line NOTE, then SEND or SKIP.
+## M119 (PLAN 0.19.1, Playtest 2.0): three more rows before the NOTE: LINKS CLEAR? (YES / SORT OF /
+## NO), USED REROLL? (YES / NO / WHAT REROLL?) and RUN LENGTH (TOO SHORT / RIGHT / TOO LONG).
 ## Keyboard: up / down (Tab) moves between rows, left / right picks on a row (1-5 on the FUN row),
 ## Enter goes on (on SEND / SKIP it takes them), Esc skips. On the NOTE row keys type (letters, digits,
 ## space and punctuation, upper-cased, NOTE_MAX long), Backspace deletes, only the arrows, Tab, Enter
@@ -14,13 +16,16 @@ signal done(answers: Dictionary, skipped: bool)
 signal log_folder                         ## M122: LOG FOLDER (the title's OPEN LOG FOLDER); the panel stays
 
 const W := 300
-const H := 196
-const ROWS: Array[String] = ["fun", "difficulty", "again", "note", "send"]
-const LABELS: Array[String] = ["FUN", "DIFFICULTY", "PLAY AGAIN?", "NOTE", ""]
-const OPTIONS := [["1", "2", "3", "4", "5"], ["TOO EASY", "RIGHT", "TOO HARD"], ["YES", "NO"], [], ["SEND", "SKIP", "LOG FOLDER"]]
-const VALUES := [[1, 2, 3, 4, 5], ["too_easy", "right", "too_hard"], ["yes", "no"], [], []]
+const H := 236
+const ROWS: Array[String] = ["fun", "difficulty", "again", "links", "reroll", "length", "note", "send"]
+const LABELS: Array[String] = ["FUN", "DIFFICULTY", "PLAY AGAIN?", "LINKS CLEAR?", "USED REROLL?", "RUN LENGTH", "NOTE", ""]
+const OPTIONS := [["1", "2", "3", "4", "5"], ["TOO EASY", "RIGHT", "TOO HARD"], ["YES", "NO"],
+		["YES", "SORT OF", "NO"], ["YES", "NO", "WHAT REROLL?"], ["TOO SHORT", "RIGHT", "TOO LONG"],
+		[], ["SEND", "SKIP", "LOG FOLDER"]]
+const VALUES := [[1, 2, 3, 4, 5], ["too_easy", "right", "too_hard"], ["yes", "no"],
+		["yes", "sort_of", "no"], ["yes", "no", "unknown"], ["too_short", "right", "too_long"], [], []]
 const ROW_Y := 40
-const ROW_STEP := 26
+const ROW_STEP := 22                      ## M119: 26 -> 22, eight rows on the plate
 const LABEL_X := 12
 const OPT_X := 92
 const OPT_H := 16
@@ -31,7 +36,7 @@ const FOOT := "ARROWS, ENTER. ESC SKIPS. OPTIONAL."
 
 var heading := ""                         ## the run's end ("CRASHED", "V1.0 SHIPPED"), over the title
 var row := 0                              ## the row the keys work on
-var picks := [-1, -1, -1, -1, 0]          ## the option chosen on each row (-1: none; the last row's cursor)
+var picks := [-1, -1, -1, -1, -1, -1, -1, 0]   ## the option chosen on each row (-1: none; the last row's cursor)
 var note := ""
 var finished := false
 
@@ -71,7 +76,9 @@ static func hit(at: Vector2) -> Vector2i:
 ## The answers so far: unanswered rows are null; the note "" when none.
 func answers() -> Dictionary:
 	var out := {}
-	for r in 3:
+	for r in ROWS.size():
+		if (VALUES[r] as Array).is_empty():
+			continue
 		out[ROWS[r]] = VALUES[r][picks[r]] if picks[r] >= 0 else null
 	out["note"] = note.strip_edges()
 	return out
