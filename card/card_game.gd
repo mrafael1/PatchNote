@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M141.1"
+const BUILD := "M145.1"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -148,6 +148,7 @@ var shipped := false
 var bytes_run := 0                     ## M126: BYTES this run earned (the end screen)
 var upgrades_on := false               ## M126: the permanent upgrades were applied to this run
 var backup_left := false               ## M126: BACKUP SAVE's revive is still there this run
+var backup_spent := false              ## M145: ...and it fired this run (the low-HP split is a step stronger)
 var locker := -1                       ## M126: GUN LOCKER's level this run (-1: none)
 const STARTER := -1                    ## M126: the "reroll" group of the starter kit's chips
 var player: CharacterBody2D
@@ -215,10 +216,12 @@ var slow_veil: SlowVeil
 ## frames, not msec, so a fixed-fps run replays; never under reduce_flashing).
 const HURT_STOP := &"card_hurt"
 const BLADE_STOP := &"card_blade"      ## M108: the hit-stop of a parry, ONE CUT's strike, a slash that kills
+const KILL_STOP := &"card_kill"        ## M145: the hit-stop of a heavy kill, an elite's, a boss's
 const STATUS_Y := 1                    ## M94.2: art px from the frame's top edge to the status bar (owner: 1-2; M92.2: 3)
 const STATUS_X := TOWER_W + 5          ## M94.2 / M94.4: the bar's left on the frame: its tongue of fingers (HudLinks.PLUG.x) sits in the slot on the rack's border
 const COMBO_BANNER_Y := 34             ## art px from the room's top to the combo banner (under the rule banner)
 var hurt_fx: HurtFx
+var instability: InstabilityFx         ## M145: SYSTEM INSTABILITY's edge split, BACKUP SAVE's reboot
 var combo_banner: ComboBanner
 var legend_show: LegendShow   ## M127: a legendary combo's showcase (the game stops for it)
 ## M128: STRATEGY MODE's turn fights (made with the run; its two views the first time a fight runs).
@@ -233,6 +236,10 @@ var hud_links: HudLinks
 var boot_fx: BootFx                    ## M92.2: the install's screen boot (owner: "install effect was perfect")
 var _hurt_frames := 0
 var _blade_frames := 0
+var _kill_frames := 0
+var kill_stops := 0                    ## M145: kill hit-stops started (tests)
+var kill_stop_frames := 0              ## M145: ...the last one's length, drawn frames (tests)
+var danger_beeps := 0                  ## M145: the BIOS beep played on a drop into danger (tests)
 var blade_stop_frames := 0             ## M108.4: ...the last one's length, drawn frames (tests)
 var blade_shakes := 0                  ## M108.4: camera shakes of a slash that hit (tests)
 var _blade_shake_at := -100000         ## msec: the last one began
@@ -547,6 +554,7 @@ func _exit_tree() -> void:
 	RunState.clear_time_factor(HITSTOP)
 	RunState.clear_time_factor(INSTALL_SLOW)
 	RunState.clear_time_factor(BLADE_STOP)
+	RunState.clear_time_factor(KILL_STOP)   # M145
 	RunState.clear_time_factor(&"card_katana_slow")
 	RunState.world = null
 	if _made_interact and InputMap.has_action(&"interact"):
@@ -850,6 +858,12 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 	hurt_fx.view = Rect2(Vector2(room_at), Vector2(room_px))
 	_ui.add_child(hurt_fx.make_pulse())
 	_ui.add_child(hurt_fx)
+	# M145 (mockup v50): the low-HP edge split and BACKUP SAVE's reboot, over the room as the hit's.
+	instability = InstabilityFx.new()
+	instability.name = "Instability"
+	instability.view = Rect2(Vector2(room_at), Vector2(room_px))
+	_ui.add_child(instability.make_rect())
+	_ui.add_child(instability)
 	combo_banner = ComboBanner.new()
 	combo_banner.name = "ComboBanner"
 	combo_banner.position = Vector2(room_at.x + room_px.x / 2, room_at.y + COMBO_BANNER_Y)
@@ -980,6 +994,8 @@ func _layout() -> void:
 	camera.position = -Vector2(origin + room_at * k) / zoom
 	if hurt_fx != null:
 		hurt_fx.k = k   # M92: the pulse splits by whole art px
+	if instability != null:
+		instability.k = k   # M145
 	if boot_fx != null:
 		boot_fx.k = k
 	_bars.queue_redraw()
@@ -1515,6 +1531,8 @@ func _process(delta: float) -> void:
 		links_shown[tag] = mini(int(links_shown[tag]), int(seams.get(tag, 0)))   # M98.2
 	_tick_hurt_stop()
 	_tick_blade_stop()
+	_tick_kill_stop()
+	_tick_instability()
 	camera.offset = (Vector2(0, WORLD_PX) if Time.get_ticks_msec() < _kick_until else Vector2.ZERO) \
 			+ (hurt_fx.shake(Time.get_ticks_msec()) + blade_shake(Time.get_ticks_msec()) + kill_shake(Time.get_ticks_msec())
 			+ perfect_shake(Time.get_ticks_msec())) * WORLD_PX
@@ -1654,6 +1672,82 @@ func _tick_hurt_stop() -> void:
 	if _hurt_frames == 0 or ended != &"":
 		_hurt_frames = 0
 		RunState.clear_time_factor(HURT_STOP)
+
+
+## M145: the hurt hit-stop for `frames` drawn frames (a hit, a shield's break, BACKUP SAVE's
+## reboot); the longer one wins. Never under reduce_flashing, never once the run ended.
+func hurt_stop(frames: int) -> void:
+	if SaveGame.reduce_flashing() or frames <= 0 or ended != &"":
+		return
+	_hurt_frames = maxi(_hurt_frames, frames)
+	RunState.set_time_factor(HURT_STOP, Tuning.card_hurt_stop)
+
+
+## M145 (owner 2026-12-16, mockup v50): a kill's hit-stop: a heavy single hit's kill (the OVERFLOW
+## RAIL, a LAUNCHER's or RAM LAUNCHER's blast, the revolver's dead-eye), an elite's or a champion's,
+## a boss's. The longer one wins, so a blast that kills five stops once. Never on the fast guns,
+## never under reduce_flashing, never once the run ended.
+func kill_stop(frames: int) -> void:
+	if SaveGame.reduce_flashing() or frames <= 0 or ended != &"":
+		return
+	kill_stops += 1
+	kill_stop_frames = frames
+	_kill_frames = maxi(_kill_frames, frames)
+	RunState.set_time_factor(KILL_STOP, Tuning.card_hurt_stop)
+
+
+func _tick_kill_stop() -> void:
+	if _kill_frames <= 0:
+		return
+	_kill_frames -= 1
+	if _kill_frames == 0 or ended != &"":
+		_kill_frames = 0
+		RunState.clear_time_factor(KILL_STOP)
+
+
+## M145: the blast of a heavy gun (a LAUNCHER, a RAM LAUNCHER) killed: its hit-stop.
+const HEAVY_BLASTS: Array[StringName] = [&"weapon:launcher", &"weapon:ram_launcher"]
+
+
+func heavy_blast_kill(info: RefCounted) -> bool:
+	return info is DamageInfo and (info as DamageInfo).faction == &"player" and (info as DamageInfo).kind == &"blast" \
+			and (info as DamageInfo).source_patch in HEAVY_BLASTS
+
+
+## M145: a heavy single shot (the OVERFLOW RAIL, the revolver's dead-eye) that killed `target`.
+func heavy_shot_kill(projectile: Node, target: Node) -> bool:
+	if projectile == null or StringName(projectile.get(&"faction")) != &"player":
+		return false
+	if StringName(projectile.get(&"weapon_id")) != &"overflow_rail" and not projectile.has_meta(&"card_deadeye"):
+		return false
+	var h: Health = Component.find(target, Health) as Health if is_instance_valid(target) else null
+	return h != null and h.dead
+
+
+## M145 SYSTEM INSTABILITY: the unit's hearts are at Tuning.card_danger_frac of its max or less (at
+## least its last heart). Not once the run ended.
+func in_danger() -> bool:
+	if not is_instance_valid(player) or ended != &"":
+		return false
+	var h := Component.find(player, Health) as Health
+	if h == null:
+		return false
+	var hp := h.hp()
+	return hp > 0.001 and hp <= maxf(1.0, h.max_hp() * Tuning.card_danger_frac) + 0.001
+
+
+## M145: the edge split on or off (the BIOS beep once, as it comes on), the unit's spot for the
+## reboot, the floppy pip while BACKUP SAVE waits.
+func _tick_instability() -> void:
+	if instability == null:
+		return
+	if is_instance_valid(player):
+		instability.unit_at = Vector2(room_at) + (player.global_position / WORLD_PX).round()
+	instability.no_net = backup_spent
+	if instability.set_danger(in_danger(), Time.get_ticks_msec()):
+		danger_beeps += 1
+		sound.play(&"bios_beep")
+	hud.backup = backup_left
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -4025,6 +4119,14 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 	if enemy.get(&"card_boss") == true:
 		_boss_down(enemy as Node2D)
 		return
+	# M145: an elite's or a champion's kill stops the world a moment (a gold ring where it fell); a
+	# heavy blast's kill a shorter one.
+	if enemy.get(&"card_elite") == true or enemy.has_meta(&"card_champion"):
+		kill_stop(Tuning.card_elite_kill_stop)
+		if not SaveGame.reduce_flashing():
+			KitFx.ring(world, at, 14, "gold")
+	elif heavy_blast_kill(info):
+		kill_stop(Tuning.card_heavy_kill_stop)
 	room_view.light_kill(at)   # M124: its pulse runs along the nearest bus to its door
 	_kill_shake_at = Time.get_ticks_msec()
 	KitFx.play(world, "fx_poof", at, 10.0)
@@ -4331,6 +4433,7 @@ func _watch_boss() -> void:
 ## burst in a ring (no stream). The reward comes when it is gone. M74e: no hit-stop any more,
 ## and the free upgrade is an item now: the upgrade core lies where the boss died.
 func _boss_down(body: Node2D) -> void:
+	kill_stop(Tuning.card_boss_kill_stop)   # M145: before its death plays
 	boss_dead = true
 	boss = null
 	hud.boss_frac = -1.0
@@ -5804,8 +5907,10 @@ func _guard_hit(info: DamageInfo) -> bool:
 	if info.faction == &"enemy" and not RunState.in_grace():
 		for m in card.in_seq():
 			if m.slot >= 0 and m.guard_hit(info):
+				hurt_stop(Tuning.card_shield_stop_frames)   # M145: a shield's break stops as a hit
 				return true
 		if hotfix != null and hotfix.guard_hit(info):
+			hurt_stop(Tuning.card_shield_stop_frames)   # M145
 			return true   # M137: REMOVED "THE FIRST HIT ON YOU"
 	return _backup_revive(info)
 
@@ -5821,11 +5926,18 @@ func _backup_revive(info: DamageInfo) -> bool:
 	if h == null or h.hp() - info.amount > 0.001 or float(RunState.rules.hp_floor) > 0.0:
 		return false
 	backup_left = false
+	backup_spent = true
 	h.hp_ratio = minf(1.0, CardUpgrades.BACKUP_HEARTS / h.max_hp())
 	h.grant_invulnerability(Tuning.card_backup_invuln)
-	hurt_fx.hit(Vector2.ZERO)
-	KitFx.play(world, "fx_poof", player.global_position, 12.0)
-	sound.play(&"pick_take")
+	# M145 (mockup v50, A REBOOT): the hit lands as a hit (its vignette, its kick, its sound), the
+	# world stops Tuning.card_backup_stop_frames, the room drops to ink and scans back in, the
+	# floppy loads and breaks (InstabilityFx), the two hearts come back one by one.
+	hurt_fx.hit(info.pos - player.global_position if info.pos != Vector2.ZERO else Vector2.ZERO)
+	hurt_stop(Tuning.card_backup_stop_frames)
+	instability.reboot(Time.get_ticks_msec())
+	hud.refill(0, InstabilityFx.FREEZE * 1000.0 + 120.0)
+	sound.play(&"hurt")
+	sound.play(&"backup_restore")
 	perch.say("BACKUP RESTORED. THAT WAS THE ONLY COPY.", KitArt.BLOB_HAPPY)
 	return true
 
@@ -5841,9 +5953,7 @@ func _on_player_hit(info: RefCounted) -> void:
 	if info is DamageInfo and is_instance_valid(player) and (info as DamageInfo).pos != Vector2.ZERO:
 		toward = (info as DamageInfo).pos - player.global_position
 	hurt_fx.hit(toward)
-	if not SaveGame.reduce_flashing() and Tuning.card_hurt_stop_frames > 0 and ended == &"":
-		_hurt_frames = Tuning.card_hurt_stop_frames
-		RunState.set_time_factor(HURT_STOP, Tuning.card_hurt_stop)
+	hurt_stop(Tuning.card_hurt_stop_frames)
 
 
 func _on_player_died() -> void:
@@ -5897,6 +6007,8 @@ func _on_shot(projectile: Node) -> void:
 
 func _on_shot_hit(projectile: Node, target: Node, pos: Vector2) -> void:
 	KitFx.play(world, "fx_spark", pos, 20.0)
+	if heavy_shot_kill(projectile, target):
+		kill_stop(Tuning.card_heavy_kill_stop)   # M145
 	if projectile != null and StringName(projectile.get(&"faction")) == &"player" and not terminal.is_open:
 		card.each(&"on_shot_hit", [projectile, target, pos])   # M84: never the armory's dummy (Bank's crypto mines nothing there)
 

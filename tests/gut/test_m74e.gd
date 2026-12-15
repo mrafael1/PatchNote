@@ -236,7 +236,11 @@ func test_the_boss_drops_a_core_and_walking_onto_it_upgrades_a_module() -> void:
 	game.card.slot_in("timer", -1, CardModule.ONE)
 	game.card.slot_in("swarm", -1, CardModule.OVERCLOCKED)
 	var at := await _kill_boss()
-	assert_true(_full_speed(), "no hit-stop at the boss's death")
+	# M145 (owner 2026-12-16, mockup v50): the boss's kill now stops the world
+	# Tuning.card_boss_kill_stop drawn frames (it was "no hit-stop at the boss's death"), then runs on.
+	assert_eq(game.kill_stop_frames, Tuning.card_boss_kill_stop, "M145: the boss's kill hit-stop")
+	await wait_physics_frames(Tuning.card_boss_kill_stop + 2)
+	assert_true(_full_speed(), "nothing stays stopped")
 	var spot := game.core_spot()
 	assert_ne(spot, Vector2.INF, "the core lies in the room")
 	assert_lt(spot.distance_to(at), 300.0, "where the boss died")

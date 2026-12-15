@@ -65,6 +65,7 @@ var status: StatusBar
 ## M94: the run's buff bar shows the Crates buffs as timed chips; the wall rail's row is not drawn
 ## (it would sit under the bar on the smallest frame). False without a buff bar (a bare HUD).
 var buffs_in_bar := false
+var backup := false                   ## M145: BACKUP SAVE waits this run (the status bar's floppy pip)
 var status_at := Vector2i(5, 3)
 
 
@@ -88,6 +89,7 @@ func _sync_status() -> void:
 	status.keys = keys
 	status.keys_needed = keys_needed
 	status.want = key_wanted() and (SaveGame.reduce_flashing() or _tick % 2 == 0)
+	status.backup = backup
 
 
 func _layout() -> Dictionary:
@@ -162,10 +164,11 @@ func pop_key() -> void:
 		status.pop_key()
 
 
-## The restore station: the hearts from `from` on fill one by one.
-func refill(from: int) -> void:
+## The restore station: the hearts from `from` on fill one by one. M145: `delay_ms` later
+## (BACKUP SAVE's reboot: the hearts from `from` lie empty until then).
+func refill(from: int, delay_ms := 0.0) -> void:
 	_refill_from = from
-	_refill_at = Time.get_ticks_msec()
+	_refill_at = Time.get_ticks_msec() + int(delay_ms)
 
 
 ## Hearts drawn full now (the refill shows them one at a time).
@@ -174,7 +177,7 @@ func hearts_drawn() -> int:
 	var since := Time.get_ticks_msec() - _refill_at
 	if SaveGame.reduce_flashing() or since > 2000:
 		return have
-	return mini(have, _refill_from + int(since / 110.0))
+	return mini(have, _refill_from + int(maxi(0, since) / 110.0) if since >= 0 else _refill_from)
 
 
 ## M74f: where buff `i`'s icon sits (art px, its top-left). M77d review: on the hearts row (its

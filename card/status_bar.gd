@@ -23,6 +23,7 @@ var key := false             ## the key card (when keys_needed is 0)
 var keys := 0
 var keys_needed := 0
 var want := false            ## a locked door was tried without the key: the keys window's rim goes gold
+var backup := false          ## M145: BACKUP SAVE waits: a small floppy right of the hearts
 var _seen := {}
 var _lost_at := -100000
 var _lost_from := 0
@@ -121,6 +122,8 @@ func _draw() -> void:
 			draw_texture(white if bool(loss[2]) else empty, at + Vector2(int(loss[0]), int(loss[1])))
 		else:
 			draw_texture(full if i < hearts else empty, at)
+	if backup:
+		_pip(h0 + Vector2(hm * KitReadout.HEART_STEP - 2, 2))
 	# Bits: the bit, then the count.
 	var br := lay["bits"] as Rect2i
 	var bp := pulse(_bits_at, now)
@@ -152,3 +155,14 @@ func _draw() -> void:
 				Vector2(kr.position) + Vector2(4 + need * 13, 3))
 	if bool(kp[1]) or want:
 		draw_rect(Rect2(Vector2(kr.position), Vector2(kr.size)), KitArt.c("gold", 4), false, 1.0)
+
+
+## M145 (mockup v50): BACKUP SAVE's pip, a 6 x 6 floppy in the gap between the hearts and the bits.
+const PIP: Array[String] = ["kkkkkk", "kgsskk", "kggggk", "kwwwwk", "kwkkwk", "kkkkkk"]
+
+
+func _pip(at: Vector2) -> void:
+	var cols := {"k": KitArt.ink(), "g": KitArt.c("gold", 2), "s": KitArt.c("ink", 4), "w": KitArt.c("bone", 3)}
+	for r in PIP.size():
+		for c in PIP[r].length():
+			draw_rect(Rect2(at + Vector2(c, r), Vector2.ONE), cols[PIP[r][c]])

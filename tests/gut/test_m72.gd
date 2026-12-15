@@ -906,6 +906,22 @@ func test_the_beast_and_the_team_are_heard() -> void:
 	assert_eq(_n(&"monster_down"), 1)
 
 
+## M145: the drop into danger beeps once; BACKUP SAVE's revive plays its restore.
+func test_danger_and_the_backup_are_heard() -> void:
+	CardProfile.upgrades = {CardUpgrades.BACKUP: 0}
+	await _boot()
+	CardProfile.clear_upgrades()
+	var h := Component.find(game.player, Health) as Health
+	h.hp_ratio = 1.0 / h.max_hp()
+	await _frames(2)
+	assert_eq(_n(&"bios_beep"), 1)
+	var hit := DamageInfo.new()
+	hit.amount = 99.0
+	hit.faction = &"player"
+	h.take(hit)
+	assert_eq(_n(&"backup_restore"), 1)
+
+
 func test_zz_every_key_was_reached_by_a_moment() -> void:
 	var missing: Array[String] = []
 	for key: StringName in SoundKit.CARD:

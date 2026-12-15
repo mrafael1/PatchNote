@@ -113,6 +113,17 @@ func _attack_step(delta: float, to_player: Vector2, distance: float) -> bool:
 	return true
 
 
+## M145.1 (owner bug 2026-12-16: "with quantize, enemy that become invulnerable ... never leave its
+## invulnerable phase"): QUANTIZE holds the world, so the dig's clock never runs; on the grid the
+## ROOTKIT stands surfaced (hittable) and walks the beats as any CHASE. Back in real time it ends
+## its UP and dives as ever.
+func quantize_surface() -> void:
+	dig = Dig.UP
+	_left = Tuning.kernel_rootkit_up
+	visual.telegraph = 0.0
+	_hide(false)
+
+
 ## M79d (EnemyCommon.targetable): under the floor it is no target (auto-aim, homing and hooks
 ## pass it by); surfaced it is.
 func targetable() -> bool:

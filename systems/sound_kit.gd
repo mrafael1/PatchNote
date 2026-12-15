@@ -72,6 +72,13 @@ const CARD := {
 		"l": [[TR, 0, 0.03, 1400, 1000, 0.3, {"c": 2.0}]]},
 	&"hurt": {"d": 0.26, "db": -5.0, "gap": 150, "poly": 1, "bus": "S", "when": "the player loses a heart", "desc": "sting: saw 260>70 Hz crushed, noise slap, 90>45 Hz sine thud",
 		"l": [[SA, 0, 0.22, 260, 70, 0.36, {"c": 1.6, "step": 3}], [NO, 0, 0.08, 0, 0, 0.3, {"c": 2.0}], [SI, 0, 0.22, 90, 45, 0.5, {"c": 1.6}]]},
+	# M145 (mockup v50): the drop into danger, BACKUP SAVE's reboot.
+	&"bios_beep": {"d": 0.13, "db": -15.0, "gap": 300, "poly": 1, "bus": "S", "when": "the hit that drops you to 25% of the hearts or less (once)", "desc": "BIOS POST beep: square 1000 Hz, 0.11 s, soft",
+		"l": [[SQ, 0, 0.11, 1000, 1000, 0.2, {"duty": 0.5, "c": 0.3, "lp": 0.6}]]},
+	&"backup_restore": {"d": 0.64, "db": -9.0, "gap": 800, "poly": 1, "bus": "S", "when": "BACKUP SAVE's revive (after the hit and the still moment)", "desc": "three disk-seek noise ticks from 0.22 s, rising chirps 660>880, 880>1175, 1320>1760 Hz, a noise snap as the floppy breaks",
+		"l": [[NO, 0.22, 0.02, 0, 0, 0.3, {"c": 2.0, "hp": 0.4}], [NO, 0.31, 0.02, 0, 0, 0.3, {"c": 2.0, "hp": 0.4}], [NO, 0.40, 0.02, 0, 0, 0.3, {"c": 2.0, "hp": 0.4}],
+			[TR, 0.30, 0.06, 660, 880, 0.26, {"c": 1.4}], [TR, 0.41, 0.06, 880, 1175, 0.26, {"c": 1.4}], [TR, 0.50, 0.12, 1320, 1760, 0.22, {"c": 1.6}],
+			[NO, 0.50, 0.1, 0, 0, 0.22, {"c": 2.2, "step": 3}]]},
 	&"death": {"d": 0.8, "db": -5.0, "gap": 500, "poly": 1, "bus": "S", "when": "the player dies (the run crashes)", "desc": "power-down: saw 330>30 Hz with a slowing wobble, crushed noise, sub drop",
 		"l": [[SA, 0, 0.8, 330, 30, 0.36, {"c": 1.1, "vib": 9.0, "vibd": 0.08, "step": 2}], [NO, 0, 0.5, 0, 0, 0.22, {"c": 1.6, "step": 6}], [SI, 0, 0.7, 110, 28, 0.45, {"c": 1.2}]]},
 	# --- movement and time ---
