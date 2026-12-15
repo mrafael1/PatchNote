@@ -107,6 +107,19 @@ func install(i: int) -> bool:
 	return true
 
 
+## M139.1 (owner 2026-12-15: "upgrade folder (for playtest 2.0 => 5th slot unlock from the start with
+## animation)"): the first visit installs a free upgrade (CardUpgrades.FREE: the EXPANSION BAY) with
+## the install's own animation, nothing paid; Enter / a click / Esc skip it like any install.
+func gift(id: String) -> bool:
+	var i := CardUpgrades.IDS.find(id)
+	if installing() or i < 0:
+		return false
+	sel = i
+	inst = {"i": i, "id": id, "p": 0.0, "old": -1, "cost": 0, "gift": true}
+	queue_redraw()
+	return true
+
+
 ## Ends the install now (the part is on).
 func skip() -> void:
 	inst = {}
@@ -807,7 +820,7 @@ func _draw_say(id: String, lv: int, bytes: int) -> void:
 	var l2 := ""
 	var col := _c("mint", 1)
 	if installing():
-		l1 = "HOLD STILL. THIS DOES NOT HURT. MUCH."
+		l1 = "A GIFT FOR YOUR FIRST VISIT: A 5TH BAY. ON THE HOUSE." if inst.get("gift", false) else "HOLD STILL. THIS DOES NOT HURT. MUCH."
 		l2 = "ENTER: SKIP"
 	elif nx >= CardUpgrades.steps(id):
 		l2 = "INSTALLED. IT IS ON YOU FOR GOOD." if CardUpgrades.single(id) else "FULLY OVERCLOCKED."

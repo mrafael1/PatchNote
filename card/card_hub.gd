@@ -392,6 +392,8 @@ func icon_at(at: Vector2) -> int:
 # --- SYSOP's lines -----------------------------------------------------------------------------
 
 func _line_of(id: String) -> String:
+	if locked(id):   # M139.1
+		return "%s: LOCKED. %s" % [LABELS[id], _first_due()]
 	match id:
 		TUTORIAL:
 			return "TUTORIAL: START HERE. THE BASICS, SAFE." if tutorial_due else "TUTORIAL: CLEAN. PLAY IT AGAIN ANY TIME."   # Polish (owner 2026-12-15): its virus is gone
@@ -419,6 +421,18 @@ func _line_of(id: String) -> String:
 ## M126.2: the RUN drives wait for the tutorial, then for a first visit to the workshop.
 func runs_locked() -> bool:
 	return tutorial_due or workshop_due
+
+
+## M139.1 (owner 2026-12-15: a fresh save "always follows" intro, TUTORIAL, UPGRADES, then free): while
+## a step is due every folder but its own is locked (the tray's SETTINGS and SHUT DOWN never are).
+func locked(id: String) -> bool:
+	if id in [SETTINGS, QUIT]:
+		return false
+	if tutorial_due:
+		return id != TUTORIAL
+	if workshop_due:
+		return id != UPGRADES
+	return false
 
 
 func _first_due() -> String:
@@ -474,7 +488,7 @@ func confirm() -> void:
 	match id:
 		SETTINGS, QUIT:
 			chosen.emit(id)
-		RUN, RUN_QUICK when runs_locked():
+		_ when locked(id):   # M139.1: the first steps go in order
 			say(_first_due())
 		_:
 			target = sel
@@ -835,6 +849,8 @@ func _draw_purge(v: Vector2) -> void:
 
 
 func _tag(id: String) -> Array:
+	if locked(id):   # M139.1
+		return ["LOCKED", "grey"]
 	match id:
 		RUN:
 			return ["LOCKED", "grey"] if runs_locked() else ["INFECTED", "red"]
