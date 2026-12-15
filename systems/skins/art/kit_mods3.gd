@@ -188,19 +188,25 @@ static func _parry(g: KitBuf, s: Dictionary, _t: float) -> void:
 		var col: Color = mt[3] if cool <= 0.0 else KitArt.c("red", 3)
 		g.rect(38, 4 + 29 - fill, 5, fill, col).rect(38, 4 + 29 - fill, 1, fill, mt[4] if cool <= 0.0 else KitArt.c("red", 4))
 	# 1.0: the dash-reset lamp (two chevrons falling back into the dash).
+	# Polish (owner 2026-12-15: "the arrow, the square under it and the number aren't centred"): the
+	# right column is 11 px inside (x 49..59, centre 54), so the odd-width chevrons, lamp and digit
+	# all sit on its centre column (it was 12 inside, centre 53.5: each part sat half a px or more off).
 	if lv >= 1:
-		g.rect(47, 3, 14, 20, k).rect(48, 4, 12, 18, KitArt.c("ink", 1))
+		g.rect(48, 3, 13, 20, k).rect(49, 4, 11, 18, KitArt.c("ink", 1))
 		for i in 2:
-			g.grid(["X...X", ".X.X.", "..X.."], {"X": Color.WHITE if ok else r[4]}, 51, 7 + i * 5)
-		KitTower._led(g, 52, 17, mt, ok)
+			g.grid(["X...X", ".X.X.", "..X.."], {"X": Color.WHITE if ok else r[4]}, 52, 7 + i * 5)
+		# The lamp: 5 x 5 with its ink ring (KitTower._led is 4 wide: it cannot centre on a column).
+		g.rect(52, 16, 5, 5, k).rect(53, 17, 3, 3, mt[3] if ok else mt[0])
+		if ok:
+			g.put(53, 17, mt[4])
 	else:
-		KitCard.screw(g, 52, 6)
+		KitCard.screw(g, 53, 6)
 	# Overclocked: the Overdrive's seconds and its meter along the bottom.
 	if lv >= 2:
 		var od := clampf(float(s.get("od", 0.0)), 0.0, 1.0)
-		g.rect(47, 24, 14, 10, k).rect(48, 25, 12, 8, KitArt.c("ink", 1))
+		g.rect(48, 24, 13, 10, k).rect(49, 25, 11, 8, KitArt.c("ink", 1))
 		var txt := str(clampi(int(s.get("od_s", 0)), 0, 9))
-		KitArt.text(g, txt, 52, 26, gd[4] if od > 0.0 else KitArt.c("ink", 3))
+		KitArt.text(g, txt, 54 - (KitArt.text_width(txt) - 1) / 2, 26, gd[4] if od > 0.0 else KitArt.c("ink", 3))
 		var cells := 8
 		var on := ceili(od * cells)
 		for i in cells:
@@ -211,7 +217,7 @@ static func _parry(g: KitBuf, s: Dictionary, _t: float) -> void:
 		KitCard.screw(g, 4, 38)
 		KitCard.screw(g, 57, 38)
 		if lv >= 1:
-			KitCard.screw(g, 52, 27)
+			KitCard.screw(g, 53, 27)
 
 
 ## The blade card's tray (36 x 8, where a gun's rounds are): the edge, a bar of 8 cells filling

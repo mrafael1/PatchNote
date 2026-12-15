@@ -280,7 +280,7 @@ func _draw() -> void:
 		var icons: Array = []
 		for id in mods:
 			icons.append(KitCard.icon(String(id), CardModules.tag_of(String(id))))
-		var b := KitReadout.combo_plate(name, src, icons)
+		var b := KitReadout.combo_plate(name, src, icons, BuffBar.chip_buf("secret", name, src))
 		return b.flashed() if white else b)
 	var px := -roundf(plate.get_width() / 2.0)
 	if tag != "":
@@ -326,6 +326,18 @@ func _draw_more(more: Array, y: float, a: float) -> void:
 		draw_texture(tex, Vector2(-roundf(tex.get_width() / 2.0), y + i * PITCH - roundf((1.0 - out) * PITCH)), Color(1, 1, 1, a))
 
 
+## Polish (owner 2026-12-15: "show the icon during the combo title"): where entry `e`'s buff chip
+## sits on its SECRET COMBO plate (this node's px, its top-left; Vector2.INF: no icon row, no chip).
+static func plate_chip(e: Dictionary) -> Vector2:
+	var name := String(e["secret"])
+	var n := (e.get("mods", []) as Array).size()
+	if name == "" or n < 2:
+		return Vector2.INF
+	var sz := KitReadout.combo_size(name, n, KitRoute.CHIP)
+	var at := KitReadout.plate_chip_at(name, n, KitRoute.CHIP, KitRoute.CHIP_H)
+	return Vector2(-roundf(sz.x / 2.0) + at.x, at.y)
+
+
 ## M93: the fold and the flight. Each strip of the banner shrinks to a 16 x 16 block in two flat
 ## steps (no scaling: a bar, then the chip), then the chip flies to its seat on the buff bar, whole
 ## px, easing out.
@@ -337,6 +349,14 @@ func _draw_dock(e: Dictionary) -> void:
 		var src := String(list[i][1])
 		var from := Vector2(-8.0, float(list[i][2]))
 		var rim: Array = BuffBar.rim_of(kind, src)
+		var seat := plate_chip(e) if kind == "secret" else Vector2.INF
+		if seat != Vector2.INF:
+			# Polish (owner 2026-12-15): the chip was on the plate all along: the plate goes, the chip
+			# stays in its seat through the fold, then flies from there.
+			from = seat
+			if t < FOLD:
+				draw_texture(BuffBar.chip_tex(kind, String(list[i][3]), src), from)
+				continue
 		if t < FOLD:
 			var w := 64.0 if t < FOLD / 2.0 else 30.0
 			draw_rect(Rect2(-w / 2.0, from.y + 4.0, w, 8.0), KitArt.ink())

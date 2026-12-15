@@ -15,6 +15,11 @@ extends Node2D
 signal closed
 
 const SLIDE_TIME := 0.28
+const ARROW_EVERY := 1.6   ## seconds between two taps of the side arrows' chevrons
+const ARROW_TAP := 0.25    ## how long a tap holds the chevron 1 px out
+const HEADER_H := 36       ## the header band (title, lights, board plate, counter; its rule at y 35)
+## What slides between boards: inside the copper border (6..634 x 6..354), under the header.
+const INSIDE := Rect2(6, HEADER_H, KitBoard.W - 12, KitBoard.H - 6 - HEADER_H)
 
 var entries: Array = []              ## KitBoard.layout's cells, table order
 var pages := 1
@@ -225,6 +230,9 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 			for dir: int in [-1, 1]:
 				if Rect2(KitBoard.arrow_rect(dir)).grow(5).has_point(at) and flip(dir):
 					return true
+				# Polish (owner 2026-12-15): the board plate's arrows turn the board too.
+				if pages > 1 and Rect2(KitBoard.pager_rect(dir, page, pages)).grow(4).has_point(at) and flip(dir):
+					return true
 			if Rect2(KitBoard.READ.position + Vector2i(KitBoard.READ.size.x - 70, 0), Vector2i(70, 16)).has_point(at):
 				close()   # ESC: BACK
 		return true
@@ -251,16 +259,38 @@ func _draw() -> void:
 		u = 1.0 - (1.0 - u) * (1.0 - u)
 		var d := signf(page - slide_from)
 		var off := roundf(KitBoard.W * u)
-		_draw_board(slide_from, Vector2(-d * off, 0), false)
-		_draw_board(page, Vector2(d * (KitBoard.W - off), 0), true)
+		# Polish (owner 2026-12-15: "switching boards should switch the header" / "borders shouldn't
+		# move"): the frame (copper border, corner holes) and the header band stay put and show the new
+		# board at once; only the board's inside under the header slides, clipped to it.
+		draw_texture(board_tex(page), Vector2.ZERO)
+		_slide_inside(slide_from, -d * off)
+		_slide_inside(page, d * (KitBoard.W - off))
+		for hole: Vector2 in [Vector2(9, 342), Vector2(622, 342)]:   # the bottom corner holes sit inside: keep them
+			draw_texture_rect_region(board_tex(page), Rect2(hole, Vector2(9, 9)), Rect2(hole, Vector2(9, 9)))
 		return
 	_draw_board(page, Vector2.ZERO, true)
+
+
+## Board `p`'s inside (INSIDE) shifted `dx` px, clipped to INSIDE.
+func _slide_inside(p: int, dx: float) -> void:
+	var dest := INSIDE.intersection(Rect2(INSIDE.position + Vector2(dx, 0), INSIDE.size))
+	if dest.size.x <= 0.0:
+		return
+	draw_texture_rect_region(board_tex(p), dest, Rect2(dest.position - Vector2(dx, 0), dest.size))
 
 
 func _draw_board(p: int, o: Vector2, live: bool) -> void:
 	draw_texture(board_tex(p), o)
 	if not live or entries.is_empty():
 		return
+	# Polish (owner 2026-12-15): the side arrows' chevrons tap 1 px toward their board for 0.25 s every
+	# 1.6 s (still under reduce_flashing: the board's baked arrows).
+	if not calm and fmod(t, ARROW_EVERY) < ARROW_TAP:
+		for dir: int in [-1, 1]:
+			if (dir < 0 and p > 0) or (dir > 0 and p < pages - 1):
+				var ar := KitBoard.arrow_rect(dir)
+				draw_texture(KitArt.tex_of("pboard_arrow|%d|1" % dir, func() -> KitBuf: return KitBoard.side_arrow(dir, 1)),
+						o + Vector2(ar.position - Vector2i.ONE))
 	# The live traces carry a pulse; the NEW flags blink (both still under reduce_flashing).
 	if not calm:
 		var g := KitArt.c("gold", 4)

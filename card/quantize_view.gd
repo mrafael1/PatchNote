@@ -14,7 +14,7 @@ extends Node2D
 ## - UI (on the art frame): the "x2  COMBO n" plate top middle (grey, violet at x2, gold at x3); the beat
 ##   bar on the floor's bottom edge (the top when you stand in its band): beats slide in from both sides
 ##   to the metronome, the gold blocks the window (bright while it is open), the centre red on a MISS;
-##   "KEYS: STEP  GUN: AUTO" and Timer's "PAR n BEATS" left of it, "100 BPM" and "WIN 150 MS" right
+##   "KEYS: STEP + SHOOT  DASH: HOP" (Polish 2026-12-15: the hop; an acted beat fires) and Timer's "PAR n BEATS" (then "E: USE", Polish 2026-12-15) left of it, "100 BPM" and "WIN 150 MS" right
 ##   (M138.1: each pair on a dark plate of its own on the floor, off the walls).
 ##   In a boss fight the grey "BOSS: REAL TIME" plate instead.
 ## Runs while the tree is held. Looks only: it reads CardQuantize and draws; no RNG, no rules.
@@ -286,10 +286,14 @@ func _beat_bar(room: Rect2) -> void:
 	var game := q.game
 	var ink := KitArt.ink()
 	var ms := Time.get_ticks_msec()
-	var left := "KEYS: STEP  GUN: AUTO"
+	var left := "KEYS: STEP + SHOOT  DASH: HOP"   # Polish (owner 2026-12-15): the dash key hops; only a beat you act on fires
 	var par := q.par_beats()
 	var par_txt := "PAR %d BEATS" % par if par >= 0 else ""
-	var left_w := float(maxi(KitArt.text_width(left), KitArt.text_width(par_txt)))
+	# Polish (owner 2026-12-15): E works in the snap (takes, opens, uses: free, not a beat action); its cap
+	# on the second line, after the par.
+	var use_txt := "%s: USE" % KitCard.use_key
+	var use_x := float(KitArt.text_width(par_txt + "  ")) if par >= 0 else 0.0
+	var left_w := float(maxi(KitArt.text_width(left), roundi(use_x) + KitArt.text_width(use_txt)))
 	# M138.1 (review of M138: the keys line sat on the room's left wall): the side texts stand on the
 	# floor (clear of the room's bottom-left corner sign), each on a dark plate of its own like the bar's.
 	var lx := roundf(room.position.x + StageRoom.floor_rect().position.x / CardGame.WORLD_PX + 18.0)
@@ -338,3 +342,4 @@ func _beat_bar(room: Rect2) -> void:
 	_text(left, Vector2(lx, y + 3), KitArt.c("grey", 3))
 	if par >= 0:
 		_text(par_txt, Vector2(lx, y + 12), KitArt.c("red", 3) if par <= 5 else KitArt.c("violet", 4))
+	_text(use_txt, Vector2(lx + use_x, y + 12), KitArt.c("grey", 2))   # Polish (owner 2026-12-15)

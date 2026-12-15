@@ -3,7 +3,8 @@ extends Node2D
 ## M122.1 (mockup v33, "night desk"): the start screen's scene, alive. CardTitle owns the menu (rows,
 ## keys, QUIT, PLAY) and feeds this node its state; this node draws KitDesk's layers and moves them.
 ## - Parallax: the mouse slides the wall up to 3 px one way and the desk things 2 px the other
-##   (whole px, eased; only while the menu is up).
+##   (whole px, eased; only while the menu is up). Polish (owner 2026-12-15): the wall and its
+##   things (the poster too) slide; the desk things stay still (_desk_shift is unused).
 ## - M117.5 (owner: "the computer should show the current OS, it'll help for the transition"): the
 ##   screen shows the hub's desktop (a still CardHub on the glass, where PLAY's push lands), so the
 ##   push only takes the menu away; SHUT DOWN's pull out hands the hub's desktop back to it.
@@ -43,6 +44,13 @@ var mode := "menu"                       ## menu | play | off
 var mode_t := 0.0                        ## seconds in `mode`
 var play_time := 1.5
 var off_time := 0.5
+## Polish (owner 2026-12-15, easter egg): the monitor's power button. A click turns the screen off (QUIT's
+## squash, no dark room); a second click, or NAP_TIME later, boots it again (the squash backwards).
+const POWER := Rect2(399, 199, 12, 12)   ## the power button (scene px, the monitor lifted 6 px), grown
+const NAP_TIME := 4.5
+const NAP_SQUASH := 0.45                 ## the squash, both ways
+var nap := -1.0                          ## seconds since the button turned the screen off (-1: on)
+var wake := -1.0                         ## seconds into the boot (-1: none)
 var sel := 0
 var caps: Array = []
 var version := ""
@@ -116,6 +124,14 @@ func _rnd(a: float, b: float) -> float:
 
 func step(dt: float) -> void:
 	t += dt
+	if nap >= 0.0:
+		nap += dt
+		if nap >= NAP_TIME or mode != "menu":
+			power()
+	elif wake >= 0.0:
+		wake += dt
+		if wake >= NAP_SQUASH:
+			wake = -1.0
 	var par := mouse if mode == "menu" else Vector2.ZERO
 	pm += (par - pm) * minf(1.0, dt * 6.0)
 	_feed_desktop()
@@ -155,12 +171,26 @@ func step(dt: float) -> void:
 func _feed_desktop() -> void:
 	if desktop == null:
 		return
-	desktop.visible = mode != "off"
+	desktop.visible = mode != "off" and not dark()
 	desktop.calm = calm
 	desktop.version = version
 	if mode == "menu" and desktop.sel != CardHub.HOME:
 		desktop.sel = CardHub.HOME
 		desktop.mode = "desk"
+
+
+## Polish (owner 2026-12-15): the screen is off by its power button, or still booting back.
+func dark() -> bool:
+	return nap >= 0.0 or wake >= 0.0
+
+
+## The power button: off, or back on.
+func power() -> void:
+	if nap >= 0.0:
+		nap = -1.0
+		wake = -1.0 if calm else 0.0
+	elif wake < 0.0 and mode == "menu":
+		nap = 0.0
 
 
 func _puff(x: float, y: float, life: float) -> void:
@@ -212,8 +242,14 @@ func set_mouse(at: Vector2) -> void:
 ## A click on a desk thing (frame px): true when one was hit.
 func click(at: Vector2) -> bool:
 	var p := at - Vector2(KitDesk.offset(frame))
-	if Rect2(Vector2(KitDesk.POSTER), Vector2(KitDesk.POSTER_SIZE)).has_point(p):
-		poster_va += (1.0 if p.x < KitDesk.POSTER.x + 35 else -1.0) * 1.1
+	if POWER.has_point(p):
+		power()   # Polish (owner 2026-12-15): the easter egg
+		return true
+	# Polish (owner 2026-12-15): the poster slides with the wall, so its box does too (the desk things
+	# below no longer slide: their boxes are fixed, as they are drawn).
+	var pw := p - _wall_shift()
+	if Rect2(Vector2(KitDesk.POSTER), Vector2(KitDesk.POSTER_SIZE)).has_point(pw):
+		poster_va += (1.0 if pw.x < KitDesk.POSTER.x + 35 else -1.0) * 1.1
 		return true
 	if Rect2(Vector2(KitDesk.MUG) - Vector2(2, 12), Vector2(42, 44)).has_point(p):
 		mug_shake = 0.35
@@ -265,6 +301,8 @@ func _draw_back() -> void:
 	var fr := frame
 	var o := Vector2(KitDesk.offset(fr))
 	var w := _wall_shift()
+	# Polish (owner 2026-12-15: "items on wall should still move with parallax"): the wall, its things
+	# and the poster slide together; click() offsets the poster's box by the same _wall_shift().
 	_back.draw_texture(_tex("wall|%d|%d" % [fr.x, fr.y], func() -> KitBuf: return KitDesk.wall_bg(fr)), Vector2(-KitDesk.WM, -KitDesk.WT) + w)
 	_back.draw_texture(_tex("objs", func() -> KitBuf: return KitDesk.wall_objs()), o + w)
 	var pt := _tex("poster", func() -> KitBuf: return KitDesk.poster())
@@ -298,17 +336,22 @@ func bump_note() -> void:
 func _draw() -> void:
 	var fr := frame
 	var o := Vector2(KitDesk.offset(fr))
-	var p := _desk_shift()
+	# Polish (owner 2026-12-15): the desk things (mug, desk bugs, keys: click targets) no longer slide.
+	var p := Vector2.ZERO
 	# Layer 1, over the desktop: the picture's veil and menu (or QUIT's squash), the glass, the LED.
 	var s := Vector2(KitDesk.screen_at(fr))
 	if mode == "off":
-		_draw_off(s)
+		_draw_off(s, mode_t / (off_time * 0.9))
+	elif nap >= 0.0:
+		_draw_off(s, 1.0 if calm else nap / NAP_SQUASH)
+	elif wake >= 0.0:
+		_draw_off(s, 1.0 - wake / NAP_SQUASH)
 	else:
 		_draw_screen(s)
 	var ga := 1.0 - step4(zt() * 1.5)
 	if ga > 0.0:
 		draw_texture(_tex("glass", func() -> KitBuf: return KitDesk.glass()), s, Color(1, 1, 1, ga))
-	if mode == "off" or (not calm and int(t * 1.25) % 4 == 3):
+	if mode == "off" or nap >= 0.0 or (not calm and int(t * 1.25) % 4 == 3):
 		draw_rect(Rect2(o + Vector2(KitDesk.LED), Vector2(5, 5)), KitDesk.led_off())
 	# Layer 2: the desk things, the mug, its steam, the desk bugs, the keys pressed.
 	draw_texture(_tex("props", func() -> KitBuf: return KitDesk.props()), o + p)
@@ -364,9 +407,9 @@ func _draw_screen(s: Vector2) -> void:
 
 
 ## QUIT: the picture squashes to a line, the line shrinks to a dot, the dot dies.
-func _draw_off(s: Vector2) -> void:
-	var q := mode_t / (off_time * 0.9)
-	if q >= 1.0:
+## `q`: 0 (the full picture) .. 1 (gone).
+func _draw_off(s: Vector2, q: float) -> void:
+	if q >= 1.0 or q < 0.0:
 		return
 	var hh := maxf(2.0, roundf(KitDesk.SH * (1.0 - q / 0.6))) if q < 0.6 else 2.0
 	var ww := float(KitDesk.SW) if q < 0.6 else maxf(2.0, roundf(KitDesk.SW * (1.0 - (q - 0.6) / 0.4)))
@@ -375,7 +418,7 @@ func _draw_off(s: Vector2) -> void:
 
 ## Added light: the screen's three bands on the desk (a slow stepped pulse) and PLAY's brightening.
 func _draw_glow() -> void:
-	if mode == "off":
+	if mode == "off" or dark():
 		return
 	var o := Vector2(KitDesk.offset(frame))
 	var fd := fade()

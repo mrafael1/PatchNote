@@ -2,7 +2,7 @@ class_name CardHotfix
 extends RefCounted
 ## M137 (owner go 2026-12-15, FUTURE_MODULES "Second brainstorm, 2026-12-13"): the HOTFIX legendary,
 ## Mutation + Path + Lucky Charm anywhere on the card. Walking into a fight room that is not cleared
-## (a normal, elite or cache room; never the boss's, the tutorial or the training ground) stops the run
+## (a normal, elite or cache room; never the boss's or the tutorial; the training ground: _train_tick) stops the run
 ## on a PATCH NOTES card (HotfixPanel) before the enemies wake: three lines of patch notes for this
 ## room, one of each kind (KINDS), drawn on RunState.pick_rng from the lines the room allows. One of
 ## the three is LUCKY (Lucky Charm's part: a gold frame, its stronger version). The room's Mutation
@@ -38,6 +38,7 @@ var lucky := false               ## ...its lucky version
 var hits_left := 0               ## REMOVED "hit": hits still stopped in this room
 var removed_rule := ""           ## REMOVED "rule": the Mutation rule it took off
 var _pending := false            ## the line waits for the room's enemies to be in (the first tick after their spawn)
+var _train_dealt := false        ## Polish (owner 2026-12-15): the training ground's card was dealt for the combo on now
 ## Tests and the captures.
 var offered := 0                 ## cards opened this run
 var picks := 0                   ## lines picked from a card
@@ -51,10 +52,12 @@ func _init(g: CardGame) -> void:
 	game = g
 
 
-## The combo is on the card, in a real run.
+## The combo is on the card, in a real run. Polish (owner 2026-12-15: legendaries must work in the
+## DEBUG ROOM): in the training ground too, where its one room deals a card each time the combo forms
+## (_train_tick): that room has no spawn list and is never walked into again, so patched() never holds.
 func on() -> bool:
 	return game != null and game.card != null and game.card.has_combo(CardCombos.HOTFIX) \
-			and game.tutorial == null and game.training == null
+			and game.tutorial == null
 
 
 ## A room the card opens in: a fight room not cleared yet (never the boss's).
@@ -286,6 +289,7 @@ func _end() -> void:
 
 ## Every physics tick of an unpaused run in a stage (CardGame, after the modules' tick).
 func tick() -> void:
+	_train_tick()
 	if line == "" or room != game.current:
 		return
 	if _pending and Engine.get_physics_frames() > game._spawned_frame:
@@ -298,6 +302,27 @@ func tick() -> void:
 				continue
 			s.set_meta(MARK, true)
 			s.set(&"velocity", (s.get(&"velocity") as Vector2) * mult)
+
+
+## Polish (owner 2026-12-15): the training ground (never a run): the combo formed there deals a fresh
+## card for its room at once (pick_rng, as a room's card; the training ground replays nothing), the
+## pick patches its targets (and the ones that come back: on_enemy_spawned); the combo broken ends the
+## line, and forming it again deals a new card.
+func _train_tick() -> void:
+	if game == null or game.training == null or game.stage == null:
+		return
+	if not on():
+		if _train_dealt:
+			_train_dealt = false
+			_end()
+		return
+	if _train_dealt or is_open() or line != "":
+		return
+	_train_dealt = true
+	var r := game.room()
+	var e := draw(r)
+	_memo()[str(r.index)] = e
+	_open(r, e)
 
 
 ## The line lands on the room: what it removes goes, what it adds comes, every enemy in is patched.

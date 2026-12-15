@@ -18,8 +18,10 @@ const ICONS := {
 		".....oXXXXo....."],
 	"flask": ["", "......XXXX", "......XwwX", ".......XX", "......XWWX", ".....XooooX", "....XooooooX", "...XxxxxxxxxX", "...XxWxxxxxxX",
 		"...XxWxxxxxxX", "...XxxxxxxxxX", "....XxxxxxxX", ".....XXXXXX"],
-	"mutation": ["", "...X.......X", "...XX.....XX", "....XWWWWWX", ".....X...X", "......XWX", ".......X", "......XWX", ".....X...X",
-		"....XWWWWWX", "...XX.....XX", "...X.......X"],
+	# Polish (owner 2026-12-15: "not centred"): 10 wide (cols 3..12), mirrored on the window's centre;
+	# it was 9 wide on col 7 (half a px left).
+	"mutation": ["", "...X........X", "...XX......XX", "....XWWWWWWX", ".....X....X", "......XWWX", ".......XX", "......XWWX", ".....X....X",
+		"....XWWWWWWX", "...XX......XX", "...X........X"],
 	# M75b: a market stall, centred: a striped awning, two posts, goods on the counter.
 	"shop": ["", "..oooooooooooo..", ".WWXXWWXXWWXXWW.", ".WWXXWWXXWWXXWW.", ".wwxxwwxxwwxxww.", "..oooooooooooo..",
 		"..x....WW....x..", "..x...WwwW...x..", "..x....WW....x..", ".wwwwwwwwwwwwww.", ".XXXXXXXXXXXXXX.", ".oooooooooooooo."],

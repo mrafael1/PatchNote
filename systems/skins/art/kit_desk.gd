@@ -8,7 +8,7 @@ extends RefCounted
 ##
 ## Layers, back to front (TitleDesk draws them): wall_bg (it slides with the mouse, WM / WT spare px),
 ## wall_objs and the poster (slide with it), mid (the desk and the monitor, still), the screen (M117.5:
-## the hub's desktop, a CardHub; then veil, menu, glass), props, the mug and the two desk bugs (slide the other way), the keys
+## the hub's desktop, a CardHub; then veil, menu, glass), props, the mug and the two desk bugs (Polish, owner 2026-12-15: still now, no slide), the keys
 ## pressed. Drawn for the mockup's 534 x 300 and centred on the frame's foot; a wider or taller frame
 ## (up to 640 x 360) runs the wall and the desk on to its edges. No RNG, no Tuning, no rules.
 

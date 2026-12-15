@@ -127,8 +127,15 @@ var _bar_last := {}
 var perfects := 0
 var _ring_tag := ""
 var _ring_at := -1000
+## Polish (owner 2026-12-15): the mobility ring under the player (the dash's, the Grapple's and the
+## Teleport's blink ring, Slow motion's cells) just filled: a RING_CUE_MS white/cyan flash, 1 px wider,
+## and a glint. Real time, no RNG; none under reduce_flashing.
+const RING_CUE_MS := 200
+var _ring_full_was := true
+var _ring_cue_at := -100000
 var _flash := 0.0
 var _hit := 0.0
+var stepping := false        ## Polish (owner 2026-12-15): a QUANTIZE step or hop glides now (the run frames)
 var _trail: Array[Dictionary] = []   ## M102.3: the dash's afterimages: {at (world), tex, t (msec)}
 var _trail_node: Node2D
 var _trail_at := -100000
@@ -179,6 +186,15 @@ static func tick() -> int:
 
 
 func _process(delta: float) -> void:
+	animate(delta)
+
+
+## The kit's frame: its clocks, its animation frame, its redraw; `place` puts it on its body.
+## Polish (owner 2026-12-15: "the robot should still be animated instead of frozen", "enemies should
+## also have their hit effect"): a QUANTIZE room holds the world between its beats, so the bodies (and
+## this kit under them) do not process; CardQuantize.frame() calls this on real time instead, with
+## `place` false (its glides move the kit off its body). Looks only.
+func animate(delta: float, place := true) -> void:
 	_flash = maxf(0.0, _flash - delta)
 	_hit = maxf(0.0, _hit - delta)
 	_swing_t += delta
@@ -192,7 +208,7 @@ func _process(delta: float) -> void:
 	var body := get_parent() as Node2D
 	if body == null:
 		return
-	if mode != &"shot":
+	if mode != &"shot" and place:
 		# Whole world px: the art never lands between two screen pixels at the design size.
 		global_position = body.global_position.round()
 		global_rotation = 0.0
@@ -201,6 +217,7 @@ func _process(delta: float) -> void:
 		&"player":
 			_player_frame(body, k)
 			_tick_trail(body)
+			_tick_ring_cue()
 		&"enemy":
 			var worn: Variant = body.get(&"card_look")   # M71c: the boss changes its sprite at phase 2
 			if worn != null and String(worn) != "":
@@ -240,7 +257,7 @@ func _player_frame(body: Node2D, k: int) -> void:
 		_frame = KitArt.ANIM_PLAYER["dash"][0]
 		if absf(vel.x) > 10.0:
 			_flip = vel.x < 0.0
-	elif vel.length() > 30.0:
+	elif vel.length() > 30.0 or stepping:   # Polish (owner 2026-12-15): QUANTIZE's step glides run too
 		_frame = KitArt.ANIM_PLAYER["run"][k % 4]
 	else:
 		_frame = KitArt.ANIM_PLAYER["idle"][(k >> 2) % 2]
@@ -303,6 +320,42 @@ func _dash_ready() -> float:
 		return 1.0
 	var left := float(dasher.get(&"_cooldown_left"))
 	return clampf(1.0 - left / maxf(dash_cool if dash_cool > 0.0 else Tuning.dash_cooldown, 0.001), 0.0, 1.0)
+
+
+## Polish (owner 2026-12-15): 0..1, how full the ring under the player is (whichever mobility owns it).
+func _ring_fill() -> float:
+	return ring_v if ring == &"cells" or ring == &"blink" else _dash_ready()
+
+
+## Polish (owner 2026-12-15): the frame the ring goes from not full to full starts its cue.
+func _tick_ring_cue() -> void:
+	var full := _ring_fill() >= 1.0
+	if full and not _ring_full_was:
+		_ring_cue_at = Time.get_ticks_msec()
+	_ring_full_was = full
+
+
+## Polish (owner 2026-12-15): the full ring of this kind, as a KitBuf (the cue's shape).
+static func _full_ring(kind: StringName) -> KitBuf:
+	if kind == &"cells":
+		return KitCard.cell_ring(1.0, 0, false)
+	if kind == &"blink":
+		return KitMods.blink_ring(1.0, 0)
+	return KitProps.dash_ring(1.0, 0)
+
+
+## Polish (owner 2026-12-15): the ring just filled: it flashes white with a cyan rim 1 px out
+## (fading over RING_CUE_MS) and a glint sparkles on its top-right. Nothing under reduce_flashing.
+func _draw_ring_cue(ring_at: Vector2, rs: Vector2) -> void:
+	var a := Time.get_ticks_msec() - _ring_cue_at
+	if a < 0 or a >= RING_CUE_MS or SaveGame.reduce_flashing():
+		return
+	var u := float(a) / RING_CUE_MS
+	var kind := ring
+	var cue := KitArt.tex_of("ring_cue|" + String(kind), func() -> KitBuf: return _full_ring(kind).flashed().outlined(KitArt.c("cyan", 4)))
+	_shadow.draw_texture_rect(cue, Rect2(ring_at - Vector2(PX, PX), cue.get_size() * PX), false, Color(1, 1, 1, 0.85 * (1.0 - u)))
+	var gk := mini(int(u * 3.0), 2)
+	_shadow.draw_texture_rect(KitArt.tex("fx_glint", gk), Rect2(ring_at + Vector2(rs.x - 3.0 * PX, -3.0 * PX), Vector2(5, 5) * PX), false)
 
 
 func _frames() -> int:
@@ -944,6 +997,7 @@ func _draw_ground() -> void:
 			_shadow.draw_texture_rect(burst, Rect2(Vector2(-roundf(bs.x / 2.0), ground - roundf(bs.y / 2.0)), bs), false)
 		var rs := ring_tex.get_size() * PX
 		_shadow.draw_texture_rect(ring_tex, Rect2(Vector2(-roundf(rs.x / 2.0), ground - roundf(rs.y / 2.0) - PX), rs), false)
+		_draw_ring_cue(Vector2(-roundf(rs.x / 2.0), ground - roundf(rs.y / 2.0) - PX), rs)   # Polish (owner 2026-12-15)
 		if shield:
 			# M75 (Flask overclocked): a dotted violet ring round the whole body; it turns (still
 			# under reduce_flashing).

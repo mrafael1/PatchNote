@@ -275,7 +275,11 @@ static func chip(id: String, tag: String, state := 0, heat := -1) -> KitBuf:
 		return _chip_proto(id, tag)
 	if state >= 2:
 		return _chip_oc(id, tag, heat)
-	var r := tag_ramp(tag)
+	# Polish (owner 2026-12-15): the casing takes the module's own colour (KitStates.hue_ramp, as the
+	# overclocked chip's casing and its widget's tubes do), so a chip keeps one colour from 1.0 to
+	# OVERCLOCKED; it was the tag's colour (14 modules changed colour at the overclock). The icon
+	# keeps its tag's ramp.
+	var r := KitStates.hue_ramp(id, tag) if id != "" else tag_ramp(tag)
 	var b := KitBuf.new(CHIP.x, CHIP.y)
 	var gd := KitArt.ramp("gold")
 	var k := KitArt.ink()

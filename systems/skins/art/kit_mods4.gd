@@ -14,8 +14,10 @@ const TRANSFORM := ["", ".....XXXXX......", "....XwwwwwX.....", "...XwWWwwwwX...
 	".XwwwwxwxwwwwX..", ".XwwxwwwwxwwwX..", ".XwxwxwwxwxwwXo.", ".XwwwwxxwwwwwXo.", ".XwwwwwwwwwwwXo.", "..XwwwwwwwwwX.o.",
 	"..XwwwwwwwwwX...", "...XXwwwwwXX....", ".....XXXXX......"]
 ## A cage, a small bug in it.
-const TRAINER := ["", ".XXXXXXXXXXXXXX.", ".X............X.", ".X.X..X..X..X.X.", ".X.X.wwwww..X.X.", ".X.XwwwwwwwX..X.", ".X.wwWwwwWww..X.",
-	".X.wwwwwwwww..X.", ".X.XwwwwwwwX..X.", ".X.X.w.w.w..X.X.", ".X.X..X..X..X.X.", ".X............X.", ".XXXXXXXXXXXXXX.",
+## Polish (owner 2026-12-15: "centre the monster"): the bug is 8 wide (cols 4..11), mirrored on the
+## cage's centre (cols 7 | 8), its eyes and legs paired; it sat at cols 3..11, a px left.
+const TRAINER := ["", ".XXXXXXXXXXXXXX.", ".X............X.", ".X.X..X..X..X.X.", ".X.X..wwww..X.X.", ".X.X.wwwwww.X.X.", ".X..wwWwwWww..X.",
+	".X..wwwwwwww..X.", ".X.X.wwwwww.X.X.", ".X.X.w.ww.w.X.X.", ".X.X..X..X..X.X.", ".X............X.", ".XXXXXXXXXXXXXX.",
 	"..oo........oo..", "..oo........oo.."]
 const LOCK := [".XXX.", "X...X", "X...X", "XXXXX", "XXoXX", "XXoXX", "XXXXX"]
 const STAR := ["..X..", ".XXX.", "XXXXX", ".XXX.", "X...X"]
