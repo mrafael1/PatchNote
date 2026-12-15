@@ -36,14 +36,15 @@ const LEGEND := [["ENTER", "ESC", "CLOSE"]]
 const KEYBOARD := 0
 const CONTROLLER := 1
 const PAGES := ["KEYBOARD", "CONTROLLER"]
-const STATUS_Y := 52               ## the CONTROLLER page: the connected pad's line
-const SET_Y := 60                  ## its SETTINGS group's top
-const PAD_Y := 112                 ## its BUTTONS group's top
+const STATUS_Y := 49               ## the CONTROLLER page: the connected pad's line
+const SET_Y := 56                  ## its SETTINGS group's top
+const PAD_Y := 114                 ## its BUTTONS group's top (M141.1: 112 -> 114, STATUS_Y 52 -> 49, SET_Y 60 -> 56: the AIM ASSIST row)
 const COL2_X := 154                ## the BUTTONS group's second column
 ## [key, label, kind, options] as SettingsBoard's rows (its readouts and push buttons draw them).
 const PAD_SETTINGS := [
 	["pad_layout", "BUTTON LAYOUT", "c", [[0, "AUTO"], [1, "XBOX"], [2, "NINTENDO"]]],
 	["pad_dead", "STICK DEAD ZONE", "c", [[0, "LOW"], [1, "NORMAL"], [2, "HIGH"]]],
+	["pad_assist", "AIM ASSIST", "c", [[0, "OFF"], [1, "ON"]]],   # M141.1
 ]
 
 ## Tests and capture tools: [name, kind] in place of the pad connected ([]: the real one).

@@ -339,6 +339,7 @@ static func apply_pad() -> void:
 	for action in STICK_ACTIONS:
 		if InputMap.has_action(action):
 			InputMap.action_set_deadzone(action, maxf(pad_dead(), 0.05))
+	HumanInput.assist_on = int(Settings.get_value("pad_assist")) != 0   # M141.1
 
 
 ## A pad button bound at runtime (CardGame's interact) at its place after the layout.
