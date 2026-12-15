@@ -236,7 +236,10 @@ func test_the_boss_drops_a_core_and_walking_onto_it_upgrades_a_module() -> void:
 	game.card.slot_in("timer", -1, CardModule.ONE)
 	game.card.slot_in("swarm", -1, CardModule.OVERCLOCKED)
 	var at := await _kill_boss()
-	assert_true(_full_speed(), "no hit-stop at the boss's death")
+	# M143 (owner 2026-12-15): the boss's death now has a short eased slow-motion (CardGame.BOSS_SLOW),
+	# never a hit-stop (a freeze).
+	assert_eq(RunState._time_factors.keys(), [CardGame.BOSS_SLOW], "no hit-stop at the boss's death: only its slow-motion")
+	assert_gt(RunState.motion_factor(), 0.0, "never a freeze")
 	var spot := game.core_spot()
 	assert_ne(spot, Vector2.INF, "the core lies in the room")
 	assert_lt(spot.distance_to(at), 300.0, "where the boss died")

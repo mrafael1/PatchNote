@@ -61,6 +61,9 @@ var _floor_mat: ShaderMaterial
 var _lit_tex: Texture2D   ## M124: the shown room's buses, powered (built when it is shown)
 const LIGHT_SHADER := preload("res://card/room_light.gdshader")
 const GLOW_Z := 22        ## M124: the halos' layer, over the shots (KitFx at 20-21)
+## M143: the fight's marks on the floor (kept per room for the stage), over the baked floor and
+## under the doors, traces and every body.
+var marks: FloorMarks
 
 
 func _ready() -> void:
@@ -74,6 +77,10 @@ func _ready() -> void:
 	_floor.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_floor.draw.connect(_draw_floor)
 	add_child(_floor)
+	marks = FloorMarks.new()
+	marks.name = "Marks"
+	marks.show_behind_parent = true
+	add_child(marks)
 	_glow = Node2D.new()
 	_glow.name = "Glow"
 	_glow.z_as_relative = false
@@ -100,6 +107,8 @@ func show_room(p_room: StageRoom) -> void:
 	_lamps = _baked[room.index][2]
 	_build_walls()
 	_light_room()
+	if marks != null:
+		marks.show_room(room.index)   # M143
 	queue_redraw()
 
 
@@ -165,6 +174,13 @@ func _push_light() -> void:
 	if not light.rects.is_empty():
 		_floor_mat.set_shader_parameter("rects", light.rects)
 		_floor_mat.set_shader_parameter("rect_i", light.rect_i)
+
+
+## M143: a foe died at `at` (world px, its feet) in the shown room: its mark stays on the floor
+## (FloorMarks: `kind` from FloorMarks.kind_for, `look` its sprite).
+func mark_kill(at: Vector2, kind: String, look := "") -> void:
+	if room != null and marks != null:
+		marks.add(room.index, at, kind, look)
 
 
 ## M124: a foe died at `at` (world px): its pulse runs to the nearest door.
@@ -267,6 +283,7 @@ func _step(job: Array) -> bool:
 			racks = KitBoot.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0, r.wing, lamps)   # M115
 		else:
 			racks = KitProps.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0, true, lamps) if biome == "" 					else KitHeap.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0, biome, r.depth)
+		FloorMarks.details(buf, r, biome)   # M143: a few low-contrast details in the room's middle
 		_baked[r.index] = [buf.texture(), racks, lamps]
 		return true
 	job[1] = step + 1
@@ -359,6 +376,8 @@ func hide_room() -> void:
 func forget() -> void:
 	_baked.clear()
 	_jobs.clear()
+	if marks != null:
+		marks.clear()   # M143: the last stage's fights
 
 
 ## M71c: a door's state: "open", "locked" or "boss". Anything but open is a wall. `slide`: a
