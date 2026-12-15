@@ -128,6 +128,13 @@ static func alpha(col: Color, a: float) -> Color:
 	return Color(col.r, col.g, col.b, a)
 
 
+## M143: a palette colour's [ramp name, index] ([] when it is none of the ramps').
+static func ramp_of(col: Color) -> Array:
+	ramp("ink")
+	var r: Variant = _rev.get(col.to_rgba32())
+	return r if r != null else []
+
+
 ## The kit's hash (the mockup's, bit for bit, so a room's floor matches its still).
 static func hash3(a: int, b: int, d: int) -> int:
 	var h := _imul(a, 374761393) ^ _imul(b, 668265263) ^ _imul(d + 7, 1274126177)
