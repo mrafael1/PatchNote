@@ -100,6 +100,7 @@ func _ready() -> void:
 	desktop.transform = CardHub.on_glass(frame)
 	desktop.glass = CardHub.glass_of(frame)
 	desktop.tutorial_due = CardProfile.tutorial_due()
+	desktop.intro_due = CardProfile.intro_due()   # M139: a fresh save's screen shows the clean desktop
 	var at := desktop.stand(CardHub.HOME)
 	desktop.bot.x = at.x
 	desktop.bot.y = at.y

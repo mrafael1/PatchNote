@@ -20,8 +20,14 @@ extends Node2D
 ## and clicks. reduce_flashing: the rot and the first sector pip stop blinking.
 ## Laid out for 534 x 300 (KitHub), centred in a bigger frame; the bars run to the edges.
 ## Presentation and menus only: no RNG (KitArt.hash3), nothing of the run is touched.
+## M139 (mockup v47c): on a fresh save the intro plays here first (CardIntro: SYSOP infects its own
+## desktop, the robot wakes as the antivirus; Esc, Enter, Space or a click skips), then `intro_over`
+## (the host remembers it). Four small files sit out of the folders' way (FILES): WEBSPIDER,
+## NOTES.TXT, TRASH and FREE_BITS.EXE; the mouse finds them (the arrows only walk the folders), a
+## click makes SYSOP say a line, a double-click on FREE_BITS.EXE plays the intro again.
 
 signal chosen(id: String)
+signal intro_over                         ## M139: the intro ended or was skipped
 
 const RUN := "run"
 const RUN_QUICK := "run_quick"   ## M120.1: stages 1-4 (Tuning.card_quick_stages)
@@ -55,6 +61,20 @@ const HOME := 4                           ## RUN (1-7), chosen at the start
 ## reduce_flashing: no purge, the end state at once.
 const PURGE_TIME := 1.0
 const PURGE_POP := 0.55
+## M139: the new files, 20 x 20 icons in the 534 x 300 layout (grey labels), and what SYSOP says.
+const FILES := [
+	{"id": "web", "x": 494, "y": 40, "label": "WEBSPIDER"},
+	{"id": "notes", "x": 494, "y": 112, "label": "NOTES.TXT"},
+	{"id": "trash", "x": 494, "y": 196, "label": "TRASH"},
+	{"id": "exe", "x": 146, "y": 198, "label": "FREE_BITS.EXE"},
+]
+const FILE_LINES := {"web": "WEBSPIDER: OFFLINE. FOR EVERYONE'S SAFETY.", "notes": "NOTES.TXT: SYSOP'S TO-DO.",
+	"trash": "TRASH: 1 ITEM.", "exe": "FREE_BITS.EXE: EMPTY NOW. OPEN IT TO REPLAY THE INTRO."}
+const DOUBLE_MS := 400                    ## two clicks this close are a double-click
+## Polish (owner 2026-12-15: "notes & trash should open instead of mascot talking"): NOTES.TXT and
+## TRASH open a window (KitIntro.file_window) left of their icon; Esc, Enter, Space, E or a click
+## closes it. It opens in OPEN_TIME s (stepped outlines from the icon; at once under reduce_flashing).
+const OPEN_TIME := 0.15
 static var _saw_due := false              ## a hub showed the tutorial due in this process
 static var _purge_done := false           ## the purge played (or was skipped) in this process
 
@@ -87,6 +107,12 @@ var glass := Rect2()                      ## the title's glass in hub px while o
 var hint := true                          ## M117.5: the keys hint over the taskbar (not on the title's desktop)
 var purge_t := -1.0                       ## Polish (owner 2026-12-15): the purge's clock (-1: none)
 var purge_from := 0.0                     ## `t` when it started (the virus stops on its orbit there)
+var intro_due := false                    ## M139: the host sets it on a fresh save (before _ready)
+var intro: CardIntro = null               ## M139: the intro while it plays (on the glass: waiting at 0)
+var fsel := ""                            ## M139: the file under the mouse ("" none)
+var win := ""                             ## Polish: the file window open ("" none)
+var win_t := 0.0                          ## how long it has been open
+var _click_ms := -10000                   ## M139: the last click on FREE_BITS.EXE (a double-click replays)
 
 
 func _init() -> void:
@@ -115,6 +141,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if tutorial_due:
 		_saw_due = true   # Polish (owner 2026-12-15): the next hub that shows it done purges the virus
+	if intro_due:
+		play_intro()   # M139: it runs once the hub is live (on the glass it waits at its first frame)
 	if live:
 		_start_purge()
 		say(_line_of(String(ICONS[sel].id)))
@@ -142,6 +170,46 @@ func land() -> void:
 	modulate.a = 1.0
 	_start_purge()   # Polish (owner 2026-12-15): on the glass it waits for the landing
 	say(_line_of(String(ICONS[sel].id)))
+
+
+## M139: the intro from its first frame (a fresh save, or a double-click on FREE_BITS.EXE).
+func play_intro() -> void:
+	intro = CardIntro.new(self)
+	fsel = ""
+	win = ""
+	target = -1
+	mode = "desk"
+	queue_redraw()
+
+
+## M139: the intro is playing (live: it runs and takes every input).
+func intro_on() -> bool:
+	return intro != null and live
+
+
+## M139: the intro's end (or a skip): today's fresh-save hub, the robot at its folder.
+func finish_intro() -> void:
+	if intro == null:
+		return
+	intro = null
+	t = CardIntro.END_S   # the bugs go on round their orbits from where the intro left them
+	sel = first_sel()
+	var at := stand(sel)
+	bot.x = at.x
+	bot.y = at.y
+	bot.flip = false
+	bot.moving = false
+	bot.hidden = false
+	say(_line_of(String(ICONS[sel].id)))
+	queue_redraw()
+	intro_over.emit()
+
+
+## M139: the title's own desktop drops its waiting intro once the intro was seen.
+func drop_intro() -> void:
+	intro = null
+	intro_due = false
+	queue_redraw()
 
 
 ## Polish (owner 2026-12-15): the tutorial is done and a hub showed it due earlier in this process:
@@ -242,6 +310,74 @@ func stand(i: int) -> Vector2:
 	return r.end + Vector2(14, 2)
 
 
+## M139: file `j`'s icon box in the frame (20 x 20).
+func file_rect(j: int) -> Rect2:
+	return Rect2(offset() + Vector2(int(FILES[j].x), int(FILES[j].y)), Vector2(KitIntro.FILE, KitIntro.FILE))
+
+
+## M139: the file under `at` (frame px), "" none: a little round its box and its label.
+func file_at(at: Vector2) -> String:
+	for j in FILES.size():
+		var r := file_rect(j)
+		if Rect2(r.position - Vector2(4, 2), r.size + Vector2(8, 14)).has_point(at):
+			return String(FILES[j].id)
+	return ""
+
+
+## M139: a click takes something under `at` (the game pointer's gold arrow).
+func take_at(at: Vector2) -> bool:
+	if intro_on() or mode != "desk" or win != "":
+		return false
+	return icon_at(at) >= 0 or file_at(at) != ""
+
+
+## M139: a click on file `id`: NOTES.TXT and TRASH open their window (Polish), WEBSPIDER says its
+## line, a double-click on FREE_BITS.EXE plays the intro again.
+func open_file(id: String) -> void:
+	match id:
+		"notes", "trash":
+			win = id
+			win_t = OPEN_TIME if calm else 0.0
+			queue_redraw()
+		"exe":
+			var now := Time.get_ticks_msec()
+			if now - _click_ms < DOUBLE_MS:
+				_click_ms = -10000
+				play_intro()
+				return
+			_click_ms = now
+			say(FILE_LINES.exe)
+		_:
+			say(String(FILE_LINES.get(id, "")))
+
+
+## M139: file `id` is hovered.
+func hover_file(id: String) -> void:
+	if id == "" or id == fsel:
+		return
+	fsel = id
+	say(String(FILE_LINES.get(id, "")))
+	queue_redraw()
+
+
+## Polish: file window `id`'s box in the frame: left of its icon, its top by the icon's (kept
+## between the menu bar and the taskbar).
+func win_rect(id: String) -> Rect2:
+	var size := Vector2(KitIntro.NOTES_WIN if id == "notes" else KitIntro.TRASH_WIN)
+	for j in FILES.size():
+		if String(FILES[j].id) == id:
+			var r := file_rect(j)
+			var at := Vector2(r.position.x - 10.0 - size.x, r.position.y - 4.0)
+			at.y = clampf(at.y, 18.0, frame.y - 30.0 - size.y)
+			return Rect2(at, size)
+	return Rect2()
+
+
+func close_win() -> void:
+	win = ""
+	queue_redraw()
+
+
 ## The icon under `at` (frame px), -1 none. Folders answer a little round their box and label.
 func icon_at(at: Vector2) -> int:
 	for i in ICONS.size():
@@ -306,8 +442,9 @@ func say(s: String) -> void:
 # --- choosing ----------------------------------------------------------------------------------
 
 func set_sel(i: int) -> void:
-	if i == sel or i < 0:
+	if i < 0 or (i == sel and fsel == ""):
 		return
+	fsel = ""   # M139: back on a folder
 	sel = i
 	say(_line_of(String(ICONS[i].id)))
 	queue_redraw()
@@ -332,6 +469,7 @@ func move_dir(dir: Vector2) -> void:
 
 ## Takes the chosen icon.
 func confirm() -> void:
+	fsel = ""   # M139: Enter takes the folder, never a file
 	var id := String(ICONS[sel].id)
 	match id:
 		SETTINGS, QUIT:
@@ -374,6 +512,12 @@ func step(dt: float) -> void:
 	talk = maxf(0.0, talk - dt)
 	if purge_t >= 0.0:
 		purge_t = minf(PURGE_TIME, purge_t + dt)   # Polish (owner 2026-12-15): the purge's clock
+	win_t += dt
+	if intro != null:   # M139: the intro moves the scene (on the glass it waits at its first frame)
+		if live and intro.advance(dt):
+			finish_intro()
+		queue_redraw()
+		return
 	match mode:
 		"desk":
 			_walk(bot, stand(sel), WALK, dt)
@@ -415,6 +559,29 @@ static func _walk(o: Dictionary, to: Vector2, speed: float, dt: float) -> bool:
 func handle(event: InputEvent, at := Vector2.INF) -> bool:
 	if not live:
 		return true   # on the glass: the push is still going
+	if intro != null:   # M139: Esc, Enter, Space or a click skips; nothing else gets through
+		if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
+			var k := (event as InputEventKey).physical_keycode
+			if k == KEY_NONE:
+				k = (event as InputEventKey).keycode
+			if k in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE] and not (event as InputEventKey).alt_pressed:
+				finish_intro()
+		elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+			finish_intro()
+		return true
+	if win != "":   # Polish: a file window is open: Esc, Enter, Space, E or a click closes it
+		if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
+			var wk := (event as InputEventKey).physical_keycode
+			if wk == KEY_NONE:
+				wk = (event as InputEventKey).keycode
+			if wk in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_E] and not (event as InputEventKey).alt_pressed:
+				close_win()
+			return true
+		if event is InputEventMouseButton:
+			if (event as InputEventMouseButton).pressed:
+				close_win()
+			return true
+		return true
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
 		var key := (event as InputEventKey).physical_keycode
 		if key == KEY_NONE:
@@ -436,7 +603,11 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 		return true
 	if event is InputEventMouseMotion and at != Vector2.INF:
 		if mode == "desk":
-			set_sel(icon_at(at))
+			var i := icon_at(at)
+			if i >= 0:
+				set_sel(i)
+			else:
+				hover_file(file_at(at))   # M139
 		return true
 	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and at != Vector2.INF:
 		if (event as InputEventMouseButton).button_index != MOUSE_BUTTON_LEFT:
@@ -446,6 +617,11 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 			if i >= 0:
 				set_sel(i)
 				confirm()
+			else:
+				var f := file_at(at)   # M139: a file says its line (FREE_BITS.EXE: a double-click replays)
+				if f != "":
+					hover_file(f)
+					open_file(f)
 		return true
 	return event is InputEventMouse
 
@@ -479,9 +655,14 @@ func _draw() -> void:
 	var oi := Vector2i(o)
 	if not live:   # on the glass: the wallpaper's colour to its edges
 		draw_rect(glass, KitHub.col("wall"))
-	draw_texture(_tex("wall|%d|%d" % [fr.x, fr.y], func() -> KitBuf: return KitHub.wallpaper(fr, oi)), Vector2.ZERO)
-	_draw_run_window(o, KitHub.QUICK_WIN, "C:/RUN 1-4", 4, 40)
-	_draw_run_window(o, KitHub.RUN_WIN, "C:/RUN 1-7", 7, rot.size())
+	var wall := _tex("wall|%d|%d" % [fr.x, fr.y], func() -> KitBuf: return KitHub.wallpaper(fr, oi))
+	draw_texture(wall, Vector2.ZERO)
+	if intro != null:   # M139: the drives clean until their bug lands
+		intro.draw_window(o, KitHub.QUICK_WIN, "C:/RUN 1-4", 4, _icon_of(RUN_QUICK))
+		intro.draw_window(o, KitHub.RUN_WIN, "C:/RUN 1-7", 7, _icon_of(RUN))
+	else:
+		_draw_run_window(o, KitHub.QUICK_WIN, "C:/RUN 1-4", 4, 40)
+		_draw_run_window(o, KitHub.RUN_WIN, "C:/RUN 1-7", 7, rot.size())
 	# The icons: a blue bar behind the chosen label, as an OS does.
 	for i in ICONS.size():
 		var ic: Dictionary = ICONS[i]
@@ -489,22 +670,42 @@ func _draw() -> void:
 			continue
 		var id := String(ic.id)
 		var open := target == i and mode != "desk"
-		var on := i == sel and mode == "desk"
+		var on := i == sel and mode == "desk" and fsel == ""
+		if intro != null:
+			on = i == intro.sel()
 		var r := icon_rect(i)
 		var ramp := String(ic.ramp)
-		draw_texture(_tex("folder|%s|%s" % [id, open], func() -> KitBuf: return KitHub.folder(ramp, open, id)), r.position - Vector2(0, 1 if on else 0))
+		var kind := "drive" if intro != null and id in [RUN, RUN_QUICK] and intro.drive_clean(i) else id   # M139: clean, no goo
+		draw_texture(_tex("folder|%s|%s" % [kind + ramp, open], func() -> KitBuf: return KitHub.folder(ramp, open, kind)), r.position - Vector2(0, 1 if on else 0))
 		var lb := _txt(String(LABELS[id]), "bone", 4)
 		if on:
 			draw_rect(Rect2(roundf(r.get_center().x - lb.get_width() / 2.0) - 3, r.end.y + 2, lb.get_width() + 5, 12), KitHub.col("pick"))
 		_draw_c(lb, r.get_center().x, r.end.y + 2)
 		var tag := _tag(id)
-		if id == TUTORIAL and not tutorial_due:
+		var itag: Array = intro.tag(i) if intro != null else []
+		if not itag.is_empty():
+			if itag[0] != "":
+				_draw_c(_txt(itag[0], itag[1], 3), r.get_center().x, r.position.y - 13)
+		elif id == TUTORIAL and not tutorial_due:
 			# Polish (owner 2026-12-15): CLEAN is a badge, on once the virus is gone (a 1 px pop as it lands).
 			if not _virus_on():
 				var pop := 1.0 if purge_t >= PURGE_POP and purge_t < PURGE_POP + 0.12 else 0.0
 				_draw_c(_tex("badge|%s|%s" % tag, func() -> KitBuf: return KitHub.badge(tag[0], tag[1])), r.get_center().x, r.position.y - 14 - pop)
 		elif tag[0] != "":
 			_draw_c(_txt(tag[0], tag[1], 3), r.get_center().x, r.position.y - 13)
+	_draw_files()
+	if intro != null:   # M139: the intro's own bugs, robot, browser, pointer; then the bars and its box
+		intro.draw_poofs()
+		intro.draw_bugs()
+		intro.draw_robot()
+		intro.draw_browser()
+		intro.draw_pointer()
+		_draw_bars(o)
+		if live:
+			intro.draw_box(bars_rect())
+		intro.draw_tears(wall)
+		_draw_scanlines()
+		return
 	var virus := Vector2.INF   # Polish (owner 2026-12-15): the TUTORIAL virus's centre, for the purge
 	for b: Dictionary in bugs:
 		var tut := String(ICONS[int(b.icon)].id) == TUTORIAL
@@ -532,14 +733,70 @@ func _draw() -> void:
 		var r := icon_rect(target)
 		var psz := _sprite_size("fx_poof")
 		_sprite("fx_poof", 0 if mode_t < 0.12 else 1, Vector2(r.get_center().x - psz.x / 2.0, r.position.y + 6), false)
+	if win != "":
+		_draw_win()
 	_draw_bars(o)
 	if mode == "deploy":
 		_draw_deploy()
-	if not live and is_instance_valid(follow):   # the screen's scanlines, going as the camera gets in
+	_draw_scanlines()
+
+
+## On the title's glass: the screen's scanlines, going as the camera gets in.
+func _draw_scanlines() -> void:
+	if not live and is_instance_valid(follow):
 		var s := KitDesk.SW / glass.size.x
-		var line := KitArt.alpha(KitArt.ink(), 0.10 * (1.0 - follow.zt()))
+		var sl := KitArt.alpha(KitArt.ink(), 0.10 * (1.0 - follow.zt()))
 		for y in range(0, KitDesk.SH, 2):
-			draw_rect(Rect2(glass.position.x, glass.position.y + y / s, glass.size.x, 1.0 / s), line)
+			draw_rect(Rect2(glass.position.x, glass.position.y + y / s, glass.size.x, 1.0 / s), sl)
+
+
+## Polish: the open file window: three stepped outlines out of its icon (OPEN_TIME), then the window.
+func _draw_win() -> void:
+	var r := win_rect(win)
+	if win_t < OPEN_TIME:
+		var ic := Rect2()
+		for j in FILES.size():
+			if String(FILES[j].id) == win:
+				ic = file_rect(j)
+		var n := mini(3, 1 + int(win_t / (OPEN_TIME / 3.0)))
+		for k in n:
+			var q := (k + 1) / 3.0
+			var fr := Rect2(ic.position.lerp(r.position, q).round(), ic.size.lerp(r.size, q).round())
+			var col := KitArt.c("bone", 4) if k == n - 1 else KitArt.c("grey", 2)
+			draw_rect(Rect2(fr.position, Vector2(fr.size.x, 1)), col)
+			draw_rect(Rect2(fr.position + Vector2(0, fr.size.y - 1), Vector2(fr.size.x, 1)), col)
+			draw_rect(Rect2(fr.position, Vector2(1, fr.size.y)), col)
+			draw_rect(Rect2(fr.position + Vector2(fr.size.x - 1, 0), Vector2(1, fr.size.y)), col)
+		return
+	var id := win
+	draw_texture(_tex("filewin|%s" % id, func() -> KitBuf: return KitIntro.file_window(id)), r.position.round())
+
+
+## M139: ICONS' index of folder `id`.
+func _icon_of(id: String) -> int:
+	for i in ICONS.size():
+		if String(ICONS[i].id) == id:
+			return i
+	return -1
+
+
+## M139: the four small files, grey labels (a blue bar under the hovered one; FREE_BITS.EXE's in red
+## once it cracked). While the intro plays it says which are there and lit.
+func _draw_files() -> void:
+	for j in FILES.size():
+		var id := String(FILES[j].id)
+		if intro != null and not intro.file_shown(id):
+			continue
+		var cracked := intro == null or intro.exe_cracked()
+		var bob := intro != null and intro.sticker_bob()
+		var r := file_rect(j)
+		draw_texture(_tex("file|%s|%s|%s" % [id, cracked, bob], func() -> KitBuf: return KitIntro.file_icon(id, cracked, bob)),
+				r.position - Vector2(KitIntro.FILE_PAD, KitIntro.FILE_PAD))
+		var on := intro.file_lit(id) if intro != null else ((fsel == id or win == id) and mode == "desk")
+		var lb := _txt(String(FILES[j].label), "bone" if on else ("red" if id == "exe" and cracked else "grey"), 4 if on else 3)
+		if on:
+			draw_rect(Rect2(roundf(r.get_center().x - lb.get_width() / 2.0) - 3, r.end.y + 2, lb.get_width() + 5, 12), KitHub.col("pick"))
+		_draw_c(lb, r.get_center().x, r.end.y + 2)
 
 
 ## Polish (owner 2026-12-15): the purge is playing.
@@ -636,7 +893,10 @@ func _draw_bars(o: Vector2) -> void:
 	draw_rect(Rect2(0, 0, fw, 1), KitHub.col("bar_hi"))
 	draw_rect(Rect2(0, 13, fw, 1), KitHub.col("black"))
 	draw_texture(_txt("SYSOP OS 0.1", "mint", 3), Vector2(6, 1))
-	draw_texture(_txt("FILE   VIEW   TOOLS   HELP", "grey", 3), Vector2(84, 1))
+	if intro != null and intro.frozen():   # M139: the freeze
+		draw_texture(_txt("(NOT RESPONDING)", "red", 3), Vector2(84, 1))
+	else:
+		draw_texture(_txt("FILE   VIEW   TOOLS   HELP", "grey", 3), Vector2(84, 1))
 	if version != "":
 		var vt := _txt(version, "grey", 3)
 		draw_texture(vt, Vector2(fw - vt.get_width() - 6, 1))
@@ -649,9 +909,13 @@ func _draw_bars(o: Vector2) -> void:
 	draw_rect(Rect2(39, ty + 19, 401 + dx, 1), KitHub.col("bar_hi"))
 	var talking := talk > 0.0 and int(t * 8.0) % 2 == 0
 	var face := "talk" if talking else "happy"
-	var bob := 1 if talking else 0
-	draw_texture(_tex("sysop|%s" % face, func() -> KitBuf: return KitSysop.body(face, "", 3, 0, true, bob)), Vector2(6, fh - 54))
-	if line != "":
+	var jolt := Vector2.ZERO
+	if intro != null:   # M139: the scene's face (its panic shakes it); the text box says the lines
+		face = intro.face()
+		jolt = intro.jolt()
+	var bob := 1 if face == "talk" else 0
+	draw_texture(_tex("sysop|%s|%d" % [face, bob], func() -> KitBuf: return KitSysop.body(face, "", 3, 0, true, bob)), Vector2(6, fh - 54) + jolt)
+	if line != "" and intro == null:
 		var lt := _txt(line, "gold" if line.begins_with("UNIT") or line.contains("LEAVE.") else "mint", 3)
 		var shown := minf(lt.get_width(), roundf((TALK_TIME - talk) * TYPE_PX))
 		if shown > 0.0:
@@ -664,7 +928,11 @@ func _draw_bars(o: Vector2) -> void:
 	draw_rect(Rect2(492 + dx, ty + 4, 1, 16), KitHub.col("black"))
 	var now := Time.get_time_dict_from_system()
 	draw_texture(_txt("%02d:%02d" % [int(now.hour), int(now.minute)], "bone", 3), Vector2(499 + dx, ty + 7))
-	if mode == "desk" and hint:
+	if intro != null:
+		if live:   # M139: the skip prompt, over the text box's line
+			var sk := _txt("ESC / CLICK TO SKIP", "grey", 3)
+			draw_texture(sk, Vector2(fw - sk.get_width() - 6, fh - CardIntro.BOX.position.y - 13))
+	elif mode == "desk" and hint:
 		var ht := _txt("ARROWS + ENTER, OR CLICK A FOLDER.", "grey", 3)
 		draw_texture(ht, Vector2(fw - ht.get_width() - 6, ty - 13))
 	draw_set_transform(Vector2.ZERO)

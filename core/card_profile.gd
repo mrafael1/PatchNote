@@ -31,7 +31,8 @@ extends RefCounted
 const KEYS: Array[String] = ["tutorial_done", "difficulty", "recompile_taught",   ## M116.1: recompile_taught
 	## M114: the SETTINGS board's keys (Settings.SPEC, sparse) and `reduce_flashing` (SaveGame's own).
 	"vol_master", "vol_sfx", "vol_ui", "mute_unfocused", "window_mode", "window_scale", "vsync",
-	"fps_cap", "shake", "reduce_flashing"]
+	"fps_cap", "shake", "reduce_flashing",
+	"has_seen_intro"]   ## M139: the hub's intro (absent: seen; false in a brand-new save)
 
 static var live := true                       ## a tool clears it (as StartScreen.save_live)
 static var force := false                     ## tests: on, even under -s (never on the real path)
@@ -85,6 +86,7 @@ static func load_profile() -> void:
 	if not FileAccess.file_exists(path):
 		writable = true
 		_mirror("tutorial_done", false)   # a brand-new save: the tutorial is due
+		_mirror("has_seen_intro", false)   # M139: and the intro plays
 		return
 	existed = true
 	var raw: Variant = _read()
@@ -113,6 +115,26 @@ static func mark_tutorial_done() -> bool:
 	return store("tutorial_done", true)
 
 
+## M139: the hub's intro is due: a brand-new save (false written into a new file) until it ends.
+static func intro_due() -> bool:
+	return not bool(Settings.get_value("has_seen_intro"))
+
+
+## M139: the intro ended or was skipped.
+static func mark_intro_seen() -> bool:
+	if not intro_due():
+		return false
+	return store("has_seen_intro", true)
+
+
+## A brand-new file's contents: the schema, and the keys that say a new player is new.
+static func _fresh() -> Dictionary:
+	var raw := SaveGame.new_state()
+	(raw.settings as Dictionary)["tutorial_done"] = not tutorial_due()
+	(raw.settings as Dictionary)["has_seen_intro"] = not intro_due()   # M139
+	return raw
+
+
 ## Keeps `key` in memory and, when on and writable, patches it into the file. True when written.
 static func store(key: String, value: Variant) -> bool:
 	return store_many({key: value})
@@ -138,8 +160,7 @@ static func store_many(values: Dictionary) -> bool:
 			return false
 		raw = read
 	else:
-		raw = SaveGame.new_state()
-		(raw.settings as Dictionary)["tutorial_done"] = not tutorial_due()
+		raw = _fresh()
 	var settings: Variant = raw.get("settings")
 	if not settings is Dictionary:
 		settings = {}
@@ -328,8 +349,7 @@ static func _patch_many(values: Dictionary) -> bool:
 			return false
 		raw = read
 	else:
-		raw = SaveGame.new_state()
-		(raw.settings as Dictionary)["tutorial_done"] = not tutorial_due()
+		raw = _fresh()
 	for key: String in values:
 		raw[key] = values[key]
 	if _write(_ints(raw)) != OK:
