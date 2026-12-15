@@ -26,6 +26,8 @@ const ROWH := 53
 const BIGY := ROW0 + 4 * ROWH + 4
 const READ := Rect2i(24, 308, 592, 44)   ## SYSOP's readout
 const ARROW_Y := 158                      ## the side arrows' top
+const TITLE := "CODEX"                    ## Polish (owner 2026-12-15): was PATCH NOTES (the hub's folder says CODEX)
+const PAGER_Y := 16                       ## the board plate's arrows' top
 const NEWS_W := 320                       ## the WHAT'S NEW card
 const NEWS_ROW := 40
 
@@ -149,7 +151,8 @@ static func new_at(e: Dictionary) -> Vector2i:
 
 ## The side arrow toward board `dir` (-1 left, 1 right), 7 x 25 (clicks: a little wider).
 static func arrow_rect(dir: int) -> Rect2i:
-	return Rect2i(7 if dir < 0 else 626, ARROW_Y, 7, 25)
+	# Polish (owner 2026-12-15): 1 px of board between each arrow's ink and the border's (they touched).
+	return Rect2i(8 if dir < 0 else 625, ARROW_Y, 7, 25)
 
 
 # --- the board ------------------------------------------------------------------------------------
@@ -221,29 +224,50 @@ static func _header(b: KitBuf, page: int, d: Dictionary) -> void:
 		KitLinks.section_tabs(b, 1, KitLinks.SECTION_Y)
 		hx = KitLinks.section_rect(1).end.x + 8
 	else:
-		KitLinks.text(b, "PATCH NOTES", 24, 11, KitArt.c("bone", 4), 2)
+		KitLinks.text(b, TITLE, 24, 11, KitArt.c("bone", 4), 2)
 	KitLinks.text(b, "DIAG BOARD REV " + String(d.get("build", "")), hx, 11, KitArt.c("floor", 4))
+	var pages := int(d.get("pages", 1))
+	var xr := 486
+	var s := "BOARD %d/%d" % [page + 1, pages]
+	var w := KitArt.text_width(s)
+	# Polish (owner 2026-12-15: "the board plate hides combo lights"): the lights end 4 px before the
+	# board plate (or the counter): their pitch shrinks from 7 to 5 px (neighbours share an ink edge)
+	# to fit. 44 combos at 7 px ran 8 lights under the plate.
+	var stop := (xr - w - 34 if pages > 1 else 496) - 4
+	var pitch := clampi((stop - hx) / maxi(entries.size(), 1), 5, 7)
 	for i in entries.size():
 		var e: Dictionary = entries[i]
 		var on := found.has(String(e["name"]))
-		var x := hx + i * 7
+		var x := hx + i * pitch
 		b.rect(x - 1, 21, 6, 6, k).rect(x, 22, 4, 4, KitArt.c("gold", 2) if on else KitArt.c("ink", 3 if int(e["page"]) == page else 2))
 		if on:
 			b.rect(x, 22, 4, 1, KitArt.c("gold", 4))
-	var pages := int(d.get("pages", 1))
 	if pages > 1:
-		var s := "BOARD %d/%d" % [page + 1, pages]
-		var xr := 486
-		var w := KitArt.text_width(s)
-		b.rect(xr - w - 34, 13, w + 38, 13, k).rect(xr - w - 33, 14, w + 36, 11, KitArt.c("ink", 1))
-		KitArt.text(b, String(d.get("keyl", "Q")), xr - w - 29, 16, KitArt.c("gold", 3) if page > 0 else KitArt.c("ink", 3))
+		b.rect(xr - w - 34, 13, w + 36, 13, k).rect(xr - w - 33, 14, w + 34, 11, KitArt.c("ink", 1))
+		# Polish (owner 2026-12-15): arrows, not key letters (Q / E, A / D and the arrow keys all turn the
+		# board): a left and a right triangle, gold when that way has a board.
+		_pager_arrow(b, pager_rect(-1, page, pages).position.x, PAGER_Y, -1, KitArt.c("gold", 3) if page > 0 else KitArt.c("ink", 3))
 		KitArt.text(b, s, xr - w - 16, 16, KitArt.c("bone", 4))
-		KitArt.text(b, "E", xr - 4, 16, KitArt.c("gold", 3) if page < pages - 1 else KitArt.c("ink", 3))
+		_pager_arrow(b, pager_rect(1, page, pages).position.x, PAGER_Y, 1, KitArt.c("gold", 3) if page < pages - 1 else KitArt.c("ink", 3))
 	b.rect(496, 9, 116, 21, k).rect(497, 10, 114, 19, KitArt.c("lime", 0)).rect(497, 10, 114, 1, KitArt.c("mint", 1))
 	KitArt.text(b, "COMBOS", 503, 16, KitArt.c("lime", 2))
 	var n := "%02d/%d" % [found.size(), entries.size()]
 	var tb := KitArt.text_buf(n, KitArt.c("lime", 4))
 	KitLinks.blit_s(b, tb, 606 - KitArt.text_width(n) * 2, 13, 2)
+
+
+## Polish (owner 2026-12-15: "clicking the arrows by BOARD x/2 should turn the board too"): the board
+## plate's arrow toward `dir` (4 x 7, board px; PatchBoard widens it for clicks).
+static func pager_rect(dir: int, page: int, pages: int) -> Rect2i:
+	var w := KitArt.text_width("BOARD %d/%d" % [page + 1, pages])
+	return Rect2i(486 - w - 28 if dir < 0 else 486 - 8, PAGER_Y, 4, 7)
+
+
+## A 4 x 7 triangle pointing `dir` (-1 left, 1 right), its left column at x.
+static func _pager_arrow(b: KitBuf, x: int, y: int, dir: int, col: Color) -> void:
+	for i in 4:
+		var cx := x + (i if dir > 0 else 3 - i)
+		b.rect(cx, y + i, 1, 7 - 2 * i, col)
 
 
 static func _via(b: KitBuf, x: int, y: int) -> void:
@@ -253,10 +277,21 @@ static func _via(b: KitBuf, x: int, y: int) -> void:
 
 static func _side_arrow(b: KitBuf, dir: int) -> void:
 	var r := arrow_rect(dir)
+	b.blit(side_arrow(dir, 0), r.position.x - 1, r.position.y - 1)
+
+
+## The side arrow toward board `dir` with its ink edge (9 x 27; drawn at arrow_rect's position - 1).
+## Polish (owner 2026-12-15: "should the arrow move?"): `nudge` 1 steps the chevron 1 px toward the
+## next board inside its gold tab (PatchBoard taps it now and then); the tab never moves, so it keeps
+## its 1 px off the border.
+static func side_arrow(dir: int, nudge: int) -> KitBuf:
+	var b := KitBuf.new(9, 27)
 	var g := KitArt.ramp("gold")
-	b.rect(r.position.x - 1, r.position.y - 1, 9, 27, KitArt.ink()).rect(r.position.x, r.position.y, 7, 25, g[1]).rect(r.position.x, r.position.y, 7, 1, g[3])
+	b.rect(0, 0, 9, 27, KitArt.ink()).rect(1, 1, 7, 25, g[1]).rect(1, 1, 7, 1, g[3])
+	var x0 := (2 + nudge) if dir > 0 else (2 - nudge)
 	for i in 4:
-		b.rect(r.position.x + (1 + i if dir > 0 else 5 - i), r.position.y + 9 + i, 1, 7 - 2 * i, g[4])
+		b.rect(x0 + (i if dir > 0 else 4 - i), 10 + i, 1, 7 - 2 * i, g[4])
+	return b
 
 
 ## An IC socket at (x, y): `id`'s chip seated, or empty pins round its tag colour's pad.

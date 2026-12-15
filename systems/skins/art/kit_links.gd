@@ -68,14 +68,18 @@ static func section_rect(i: int, y := SECTION_Y) -> Rect2i:
 
 ## M118: the two section tabs, `active` lit (mint), the other dark; their tops at `y`.
 static func section_tabs(b: KitBuf, active: int, y: int) -> void:
+	# Polish (owner 2026-12-15: "underline the current section"): no boxes (a filled box read as a
+	# button). The open section's name is bright with a 2 px mint underline (an ink edge under it);
+	# the other's is dim. The boxes stay as the click areas (section_rect).
 	var ink := KitArt.ink()
 	for i in SECTIONS.size():
 		var r := section_rect(i, y)
 		var on := i == active
-		b.rect(r.position.x, r.position.y, r.size.x, r.size.y, ink)
-		b.rect(r.position.x + 1, r.position.y + 1, r.size.x - 2, r.size.y - 2, KitArt.c("mint", 1) if on else KitArt.c("ink", 1))
-		b.rect(r.position.x + 1, r.position.y + 1, r.size.x - 2, 1, KitArt.c("mint", 3) if on else KitArt.c("ink", 2))
-		text(b, SECTIONS[i], r.position.x + 6, r.position.y + 2, KitArt.c("mint", 4) if on else KitArt.c("grey", 2), 2)
+		text(b, SECTIONS[i], r.position.x + 6, r.position.y + 2, KitArt.c("bone", 4) if on else KitArt.c("grey", 2), 2)
+		if on:
+			var w := KitArt.text_width(SECTIONS[i]) * 2
+			b.rect(r.position.x + 5, r.position.y + r.size.y - 2, w + 2, 3, ink)
+			b.rect(r.position.x + 6, r.position.y + r.size.y - 2, w, 2, KitArt.c("mint", 3))
 
 
 ## Tab `i`'s box on the frame (clicks).

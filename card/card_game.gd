@@ -789,7 +789,7 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 	# M94: the buff bar right of the status bar, the banner folding into it, the USB lead and jumpers.
 	buff_bar = BuffBar.new()
 	buff_bar.name = "BuffBar"
-	buff_bar.z_index = 3
+	buff_bar.z_index = BuffBar.BASE_Z
 	_ui.add_child(buff_bar)
 	hud.buffs_in_bar = true
 	hud_links = HudLinks.new()
@@ -1198,6 +1198,7 @@ func _physics_process(delta: float) -> void:
 	if quantize != null and stage != null:
 		quantize.tick(delta)   # M138: before the pause test too (a snapped room holds the tree between beats)
 	if stage == null or ended != &"" or get_tree().paused:
+		_held_interact()   # Polish (owner 2026-12-15): E in STRATEGY's turn and QUANTIZE's snap
 		return
 	if not _warp.is_empty():
 		_warp_tick()
@@ -2190,6 +2191,28 @@ func route_go(i: int, now := false) -> void:
 
 func loadout() -> Loadout:
 	return Component.find(player, Loadout) as Loadout
+
+
+## Polish (owner 2026-12-15: "during STRATEGY and QUANTIZE you should be able to break crates, equip a
+## weapon, etc."): the held world (STRATEGY MODE's turn, QUANTIZE's snap) returned before the tick's
+## `interact` poll, so E took nothing. On your turn (STRATEGY) or any time in a snapped room (QUANTIZE:
+## not a beat action) E does what it does in real time, at the real reach, free (no action spent); a
+## panel it opens pauses over the mode as in play. The caches' E cap is kept fresh (their module's tick
+## is held). Runs only while one of the two holds the world (no real-time run reaches it).
+func _held_interact() -> void:
+	if stage == null or ended != &"":
+		return
+	var held := (strategy != null and strategy.your_turn() and not RunState.is_paused_except(CardStrategy.PAUSE)) \
+			or (quantize != null and quantize.snapped and not RunState.is_paused_except(CardQuantize.PAUSE))
+	if not held:
+		return
+	for id: String in ["locked_room", "path"]:
+		var m := card.module(id)
+		var cache := m.get(&"_cache") as CardCache if m != null else null
+		if is_instance_valid(cache):
+			cache.near = bool(m.call(&"cache_near"))
+	if Input.is_action_just_pressed(&"interact"):
+		press(&"interact")
 
 
 ## An action reached the run: the slotted modules hear it; `interact` takes the offer.
@@ -4353,6 +4376,7 @@ func _leave_armory() -> void:
 ## RunState.director_rng). The card, the weapons and their ranks, the hearts and the bits carry
 ## over; the key card, the boss, the chips left on the floor and the rooms' memory do not.
 func next_stage() -> void:
+	var reroll_back := recompile_used() > 0   # Polish (owner 2026-12-15): a reroll used on the stage left comes back
 	stage_no += 1
 	stage = StageGen.generate(RunState.director_rng, -1, stage_no)   # M79a: stage 2 is THE HEAP
 	CardOffers.mark(stage)   # M106: the carrier rooms
@@ -4399,6 +4423,8 @@ func next_stage() -> void:
 	prewarm()
 	enter_room(current, "")
 	perch.say("STAGE %d. STAY SHARP." % shown_stage(stage_no))
+	if reroll_back:
+		perch.on_reroll_reset(STAGE_WIPE * 0.6)   # Polish (owner 2026-12-15): "REROLL RESET" over the terminal, once the wipe is in
 
 
 # --- M116: the wipe and the teleport ------------------------------------------------------------
@@ -5718,9 +5744,11 @@ func _on_explosion(pos: Vector2, radius: float) -> void:
 
 ## True when units may be moved: no enemy alive or on its way (a cleared room, a corridor, the
 ## armory, the Shop), nothing paused, no panel or route screen, no upgrade flash in the armory.
+## Polish (owner 2026-12-15: "debug room should allow drag & drop of modules"): its targets never count
+## as a fight there, so the card is always open to drags and swaps.
 func can_rearrange() -> bool:
 	return card != null and ended == &"" and not get_tree().paused and panels.mode == &"" and not is_instance_valid(route) \
-			and enemies_left() == 0 and not (is_instance_valid(boss) and not boss_dead) and (terminal == null or terminal.flashing.is_empty())
+			and (enemies_left() == 0 or training != null) and not (is_instance_valid(boss) and not boss_dead) and (terminal == null or terminal.flashing.is_empty())
 
 
 ## M138.1 (owner 2026-12-15: "CURSOR: drag and drop modules too"): the tower's chips may be dragged and

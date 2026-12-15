@@ -1470,7 +1470,8 @@ var card_quantize_big_dmg := 1.6         # elites and champions take this much d
 var card_quantize_hurt := 1.0            # a bite, a charge or a grid shot on your tile takes this much
 var card_quantize_charge := 3            # a charger's charge: tiles a beat
 var card_quantize_dizzy := 2             # ...then it stands dizzy this many beats
-var card_quantize_lane := 12             # a charger tells when you share its row or column within this many tiles
+var card_quantize_hop := 2               # Polish (owner 2026-12-15): the dash key's hop in a snapped room: tiles at most
+var card_quantize_lane := 12            # a charger tells when you share its row or column within this many tiles
 var card_quantize_vacuum := 1.2          # real seconds the room's pickups fly to you after the clear
 # M138.2: four pairs (card-wide). MUTAGEN (Evolve + Mutation): the room's rule has a counterpart for you.
 var card_mutagen_rush := 1.25            # RUSH HOUR: you move this much faster too

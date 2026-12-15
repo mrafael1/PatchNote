@@ -2,7 +2,7 @@ class_name CardQuantize
 extends RefCounted
 ## M138 (owner approved the playable mockup v46 2026-12-15, `.check/mockups/v46/rhythm.html`): the
 ## QUANTIZE legendary, Timer + Clock + Infinite ammo anywhere on the card. A fight room (normal, elite or
-## cache; never the boss's, the tutorial or the training ground) SNAPS to its own floor tiles on the
+## cache; never the boss's or the tutorial; Polish 2026-12-15: the training ground's room too) SNAPS to its own floor tiles on the
 ## CLOCK's first tick after the fight is on, and stays snapped while enemies are left:
 ## - The world is held between the beats (a RunState pause, PAUSE: every enemy, shot and pickup holds)
 ##   while the run's clock goes on (RunState.CLOCK_HOLDS), so the beat stays the CLOCK's: a tick every
@@ -13,6 +13,16 @@ extends RefCounted
 ## - On every tick Infinite ammo's gun fires once by itself at the pointer (its real shots, run to their
 ##   end at once as STRATEGY MODE's); the combo (x2 from Tuning.card_quantize_x2 on-beat actions in a
 ##   row, x3 from card_quantize_x3) multiplies its damage and the kill's bits. Clock's own x1.25 waits.
+##   Polish (owner 2026-12-15: "only shoots if you move ... to stop the player standing still"): a beat
+##   fires ONLY when you took its on-beat action (a step, a hop, or a bump: each an on-beat key press);
+##   a beat with no key fires nothing (the combo is kept, but it does not grow) and a MISS fires
+##   nothing. An action before the tick fires on the tick; one after it (still in the window) fires as
+##   it lands. The gun is the one in hand then (Polish (owner 2026-12-15): the slot keys, the switch keys
+##   and the wheel swap it any time, free: no beat action, no MISS). The pointer on an enemy's tile (or
+##   its drawn body just above) aims the shot at its body's middle (Polish (owner 2026-12-15): the hit is
+##   the tile's, not the sprite edge's). The enemies act on a beat once its shot has landed (the next
+##   physics frame), or, with no action yet, when the action comes or the window closes: the shot always
+##   hits them where they stood when the beat came.
 ## - The enemies step one tile a beat on telegraphed patterns, planned one beat ahead (QuantizeView draws
 ##   them red): CHASE (steps toward you every other beat; a step onto your tile is a bite), SHOOT (a
 ##   3-beat loop: idle, aim, fire; its shot steps one tile a beat), CHARGE (walks its row; shares your row
@@ -22,7 +32,20 @@ extends RefCounted
 ##   beaten pays Timer's own reward, times the best combo multiplier of the fight (on_room_cleared).
 ## - Pickups sit where they fell (stepping on a tile takes what lies on it); on the clear the room's
 ##   pickups fly to you (Tuning.card_quantize_vacuum).
-## No dash (the dash key does nothing in a snapped room). Boss rooms stay real time (M138: a plate says
+## - Polish (owner 2026-12-15: "you should be able to break crates, equip a weapon, etc."): the use key
+##   (E) works any time, free (no beat action, no MISS), at its real reach from your tile: a floor gun,
+##   a chip, a cache, the offer (CardGame._held_interact). A standing crate is solid (walkable(): a step
+##   into it is a bump, a hop stops before it); the beat's shot breaks it as its real shot does.
+## - Polish (owner 2026-12-15): the dash key on the beat HOPS Tuning.card_quantize_hop tiles (the held
+##   move keys' way, else the last step's): blocked as a step (it stops before a wall or a body; none
+##   free: a bump), one beat action (combo +1), off the beat a MISS. No dash cooldown or charge: the beat
+##   is the limit. When Slow motion owns the dash key it stays Slow motion's (no hop): its tick runs on
+##   the snap's own physics ticks, so the slow drains its meter and ends after its normal real seconds.
+## - Polish (owner 2026-12-15): the held world's bodies keep their looks: a dash caught by the snap ends
+##   at once (its speed, its i-frames, its pose: CardQuantize.snap), and the player's and the enemies'
+##   kits animate on real time (idle, the step's run frames, the white hit frame, the gun's kick, the
+##   gun turned to the pointer) through frame().
+## Boss rooms stay real time (M138: a plate says
 ## so). It cannot form with STRATEGY MODE (six modules), and on() is false if both were ever on the card.
 ## Nothing here draws from any RNG, and a run without QUANTIZE never builds a node or pauses here.
 
@@ -31,10 +54,16 @@ const CHASE := "chase"
 const SHOOT := "shoot"
 const CHARGE := "charge"
 ## Enemy scripts (their file names) that shoot or charge; every other common chases. The spy (the
-## shooter archetype), the worm (lancer) and the trojan (tank) by their archetype; elites and champions
-## charge (QuantizeView's table in PLAN 2.73).
+## shooter archetype), the worm (lancer) and the trojan (tank) by their archetype (QuantizeView's table
+## in PLAN 2.73). Polish (owner 2026-12-15: "elites from stages 1 & 2 should still throw bullets"): an
+## elite or a champion SHOOTS when its real attack fires projectiles, else it CHARGES: a champion by the
+## common it was made from (a champion spy shoots), an elite by SHOOT_ELITES.
 const SHOOT_SCRIPTS: Array[String] = ["heap_pointer", "network_lagspike", "network_ping", "raster_deadpx", "raster_tear", "source_merge"]
 const CHARGE_SCRIPTS: Array[String] = ["heap_racer"]
+## The elites whose real attack calls CardFoes.shoot (checked 2026-12-15: the virus elite's bullet ring,
+## the WARDEN's packet streams); KEYLOGGER, MAN-IN-THE-MIDDLE, THROTTLER and LINTER fire none.
+const SHOOT_ELITES: Array[String] = ["card_elite", "heap_warden"]
+const HOP_SOUND := &"dash_card"   ## Polish (owner 2026-12-15): the hop's sound (the dash's)
 const MULT_META := &"card_quantize_mult"   ## a shot of the beat's: the combo multiplier it carries
 const BEAT_META := &"card_clock_beat"      ## ClockFx tints and rings a shot with it (mod_clock.gd BEAT)
 const BASE := &"card_quantize_base"        ## a body's Kit: where it rests (the glides and the stumble move it)
@@ -87,6 +116,11 @@ var _big: Array = []
 var _glides := {}            ## Node2D (a body's Kit) -> [offset from, base position, start msec]
 var _stick := Vector2i.ZERO
 var _vacuum_until := -1.0
+var hops := 0                ## Polish (owner 2026-12-15): hops made (tests, probes)
+var _act := -1               ## Polish (owner 2026-12-15): the tick whose enemy actions wait for its shot to land
+var _act_ready := false      ## ...its action came (its shot fired): they act once it landed; false: they wait for it or the window's close
+var _anim_ms := -1           ## ...real msec of the kits' last frame (frame())
+var _last_dir := Vector2i.RIGHT   ## ...the last step's or hop's way (a hop with no move key held)
 
 
 func _init(p_game: CardGame = null) -> void:
@@ -96,10 +130,17 @@ func _init(p_game: CardGame = null) -> void:
 # --- when it runs ------------------------------------------------------------------------------
 
 ## QUANTIZE is on the card, in a real run (never with STRATEGY MODE: one fight mode).
+## Polish (owner 2026-12-15: legendaries must work in the DEBUG ROOM): the training ground too; its
+## room is a fight while a target stands (training()), and its targets hold still on the grid.
 func on() -> bool:
 	return game != null and game.card != null and game.card.has_combo(CardCombos.QUANTIZE) \
-			and game.tutorial == null and game.training == null \
+			and game.tutorial == null \
 			and not (game.strategy != null and game.strategy.on_card())
+
+
+## Polish (owner 2026-12-15): the training ground runs (CardTraining; never in a run).
+func training() -> bool:
+	return game != null and game.training != null
 
 
 static func period() -> float:
@@ -131,12 +172,14 @@ func _room_live() -> bool:
 		return false
 	if game.hotfix != null and game.hotfix.is_open():
 		return false
+	if training():
+		return game.enemies_left() > 0   # Polish (owner 2026-12-15): its room is marked cleared at once (no spawn list)
 	return not game.room().cleared and game.enemies_left() > 0
 
 
-## A fight QUANTIZE would snap now.
+## A fight QUANTIZE would snap now (Polish (owner 2026-12-15): the training ground's room too).
 func wanted() -> bool:
-	return on() and _room_live() and fight_room(game.room())
+	return on() and _room_live() and (fight_room(game.room()) or training())
 
 
 ## M138: a boss fight with QUANTIZE on the card (real time; the plate says so).
@@ -185,12 +228,20 @@ func _timer() -> CardModule:
 ## Every physics tick of the run (CardGame, before the pause test: the snap holds the tree).
 func tick(delta: float) -> void:
 	if snapped:
-		if not on() or not _room_live() or not fight_room(game.room()):
+		if not wanted():   # Polish (owner 2026-12-15): the same test as the snap's (the training ground's room too)
 			unsnap(game != null and game.stage != null and game.ended == &"" and game.enemies_left() == 0)
 			return
 		if RunState.is_paused_except(PAUSE):
 			return   # the pause menu, a panel: the beat waits with the clock
+		# Polish (owner 2026-12-15: "slow motion currently activates infinitely during quantize"): the
+		# modules' ticks are held with the world, so a slow begun before the snap never drained. Its own
+		# tick runs here: held, it drains its meter on real seconds (its formula) and ends as in play.
+		var slow := game.card.module("slow_motion")
+		if slow != null:
+			slow.call(&"tick", delta)
 		_land_all()
+		if _act_ready and RunState.pending_count(&"player_projectile") == 0:
+			_flush_act()   # Polish (owner 2026-12-15): the beat's shot has landed (none still entering): the enemies act now
 		_poll_stick()
 		advance_to(now())
 		_land_all()
@@ -246,6 +297,38 @@ func frame() -> void:
 		for c in game.world.get_children():
 			if c is KitFx and c.process_mode != Node.PROCESS_MODE_ALWAYS:
 				c.process_mode = Node.PROCESS_MODE_ALWAYS   # a poof or a spark plays on in the held world
+		_animate_kits(ms)
+
+
+## Polish (owner 2026-12-15: "the robot should still be animated instead of frozen", "enemies should
+## also have their hit effect"): the held bodies' kits do not process, so the player stood in the pose
+## it had at the snap (a dash's) and an enemy's white hit frame never showed. Each kit is animated here
+## on real msec (its own clocks: the idle, the step's run frames, the hit frame, the gun's kick, the
+## afterimages fading; reduce_flashing as the kit reads it), left where the glides put it. The player's
+## gun turns to where the beat's shot goes. Looks only: no RNG, no rule; the pause menu holds it.
+func _animate_kits(ms: int) -> void:
+	var dt := clampf(float(ms - _anim_ms) / 1000.0, 0.0, 0.1) if _anim_ms >= 0 else 0.0
+	_anim_ms = ms
+	if RunState.is_paused_except(PAUSE) or not is_instance_valid(game.player):
+		return
+	var input := game.player.get(&"input") as PlayerInput
+	if input != null:
+		var aim := aim_point() - game.player.global_position
+		if aim.length() > 1.0:
+			input.aim_dir = aim.normalized()
+	var ph := Component.find(game.player, Health) as Health
+	if ph != null:   # the player's own _process (held) dims it while invulnerable
+		game.player.modulate.a = 0.45 if ph.is_invulnerable() and not ph.dead else 1.0
+	var me := _kit(game.player) as KitActor
+	if me != null and not me.can_process():
+		me.stepping = _glides.has(me)
+		me.animate(dt, false)
+	for f: Dictionary in foes:
+		if not _alive(f):
+			continue
+		var k := _kit(f["node"]) as KitActor
+		if k != null and not k.can_process():
+			k.animate(dt, false)
 
 
 ## Runs every tick and every closing window up to game time `t` (in order).
@@ -256,9 +339,11 @@ func advance_to(t: float) -> void:
 		var next_tick := float(ticked + 1) * p
 		var next_res := float(resolved + 1) * p + w
 		if next_tick <= t + 0.00001 and next_tick <= next_res:
+			_flush_act()   # Polish (owner 2026-12-15): the last tick's enemies act before the next one
 			ticked += 1
 			_on_tick(ticked)
 		elif next_res <= t + 0.00001:
+			_flush_act()   # ...and before its window closes
 			resolved += 1
 			_on_resolve(resolved)
 		else:
@@ -292,7 +377,19 @@ func snap(beat: int) -> void:
 		(game.player as CharacterBody2D).velocity = Vector2.ZERO
 	var mv := Component.find(game.player, Mover) as Mover
 	if mv != null:
+		# Polish (owner 2026-12-15: "I dashed and the effect started, so the robot was stuck in dash
+		# position"): a dash caught by the snap ends here, its i-frames with it (the pose: frame()).
+		if mv.is_dashing():
+			var ph := Component.find(game.player, Health) as Health
+			if ph != null:
+				ph.set(&"_invuln_until", minf(float(ph.get(&"_invuln_until")), RunState.game_time))
 		mv.stop()
+	_act = -1
+	_act_ready = false
+	_anim_ms = Time.get_ticks_msec()
+	_last_dir = _axis(game.player.get(&"_facing") as Vector2) if game.player.get(&"_facing") is Vector2 else Vector2i.RIGHT
+	if _last_dir == Vector2i.ZERO:
+		_last_dir = Vector2i.RIGHT
 	tile = _free_near(tile_of(game.player.global_position), {})
 	_place(game.player, tile)
 	prev_tile = tile
@@ -326,6 +423,11 @@ func unsnap(cleared := false) -> void:
 	HumanInput.turn_hold = false
 	_unscale_big()
 	_glides.clear()
+	_act = -1
+	_act_ready = false
+	var me := _kit(game.player) as KitActor if game != null else null
+	if me != null:
+		me.stepping = false   # Polish (owner 2026-12-15): the kit runs on its own process again
 	_rest(game.player)
 	for f: Dictionary in foes:
 		_rest(f.get("node"))
@@ -391,8 +493,21 @@ func _walk_map() -> void:
 				_walk[Vector2i(x, y)] = true
 
 
+## Polish (owner 2026-12-15): a standing crate (the Crates module's) is solid as in play: its tile is no
+## floor while it stands (a step into it is a bump, a hop stops before it, no enemy steps or shoots
+## through it); the beat's shot breaks it as its real shot does, and the tile is floor again.
 func walkable(c: Vector2i) -> bool:
-	return _walk.has(c)
+	return _walk.has(c) and not crate_at(c)
+
+
+func crate_at(c: Vector2i) -> bool:
+	var crates := game.card.module("crates") if game != null and game.card != null else null
+	if crates == null:
+		return false
+	for n: CardCrate in crates.call(&"standing"):
+		if tile_of(n.position) == c:
+			return true
+	return false
 
 
 ## The free floor tiles (QuantizeView's seams).
@@ -490,7 +605,17 @@ static func _alive(f: Dictionary) -> bool:
 ## The enemy's beat pattern (CHASE, SHOOT or CHARGE).
 static func pattern_of(e: Node) -> String:
 	if e.get(&"card_elite") == true or e.has_meta(&"card_champion"):
+		# Polish (owner 2026-12-15): a big one that throws bullets in real time shoots on the grid too.
+		var s0 := e.get_script() as Script
+		var f0 := s0.resource_path.get_file().get_basename() if s0 != null else ""
+		if f0 in SHOOT_ELITES or (e.get(&"card_elite") != true and _common_pattern(e) == SHOOT):
+			return SHOOT
 		return CHARGE
+	return _common_pattern(e)
+
+
+## A common's beat pattern (by its archetype, then its script).
+static func _common_pattern(e: Node) -> String:
 	var arch: Variant = e.get(&"archetype")
 	if arch != null:
 		match StringName(arch):
@@ -566,6 +691,8 @@ func _plan_all(n: int) -> void:
 ## What enemy `f` does on beat `n` (drawn red until then): {k: idle / step / aim / fire / tell /
 ## charge / dizzy, at, d, lane}.
 func plan(f: Dictionary, n: int) -> Dictionary:
+	if training():
+		return {"k": "idle"}   # Polish (owner 2026-12-15): the training ground's targets stand still on the beat too
 	var at := Vector2i(f["tile"])
 	match String(f["pat"]):
 		CHASE:
@@ -618,7 +745,12 @@ func _move(f: Dictionary, c: Vector2i) -> void:
 	_place(f["node"], c)
 
 
-## Tick `n`: the enemy shots step, the enemies act on their plans, the gun fires (not after a MISS).
+## Tick `n`: the gun fires when the beat's action came before it (Polish (owner 2026-12-15): never on a
+## beat with no action, nor after a MISS); the enemy shots step and the enemies act on their plans once
+## that shot has landed (_flush_act).
+## Polish (owner 2026-12-15: "sometimes shots go through enemies"): the enemies used to act first, so
+## the beat's shot (it enters the tree deferred and lands on the next physics frame) met them on their
+## new tiles while their sprites still glided from the old ones, where you aimed.
 func _on_tick(n: int) -> void:
 	beat_ms = Time.get_ticks_msec()
 	var clock := game.card.module("clock")
@@ -628,6 +760,33 @@ func _on_tick(n: int) -> void:
 	if t != null:
 		t.call(&"tick", period())   # Timer's par counts down a beat at a time
 	prev_tile = tile
+	_adopt()
+	_act = n
+	# Polish (owner 2026-12-15): only a beat you acted on fires; an action still to come in the window
+	# fires as it lands (_beat_action), and the enemies wait for it (or the window's close).
+	_act_ready = used == n
+	if used == n and stumble != n:
+		_auto_fire(n)
+
+
+## Polish (owner 2026-12-15): beat `n` took its on-beat action (a step, a hop, a bump). After its tick
+## the shot fires now and the enemies act once it has landed; before it, the tick fires it.
+func _beat_action(n: int) -> void:
+	if n <= ticked and _act == n and not _act_ready:
+		_act_ready = true
+		if stumble != n:
+			_auto_fire(n)
+
+
+## The waiting tick's enemy actions run now (its shot landed; tests run them before the next tick or
+## the window's close).
+func _flush_act() -> void:
+	if _act < 0:
+		return
+	_act = -1
+	_act_ready = false
+	if not snapped:
+		return
 	_adopt()
 	for b: Dictionary in shots:
 		b["prev"] = b["at"]
@@ -674,8 +833,6 @@ func _on_tick(n: int) -> void:
 					f["cdir"] = Vector2i.ZERO
 			"dizzy":
 				f["dizzy"] = int(f["dizzy"]) - 1
-	if stumble != n:
-		_auto_fire(n)
 
 
 ## The window of beat `n` closes: what landed on your tile hurts, then beat n + 1 is planned.
@@ -727,6 +884,7 @@ func step(d: Vector2i, t := -1.0) -> String:
 	if used == n or stumble == n:
 		return "used"
 	used = n
+	_last_dir = d   # Polish (owner 2026-12-15): a hop with no move key held goes this way
 	var to := tile + d
 	var out := "bump"
 	if walkable(to) and foe_at(to).is_empty():
@@ -740,7 +898,62 @@ func step(d: Vector2i, t := -1.0) -> String:
 	combo += 1
 	best = maxi(best, combo)
 	_clear_signs("MISS")   # M138.1: a good beat takes the last MISS off at once
+	_beat_action(n)   # Polish (owner 2026-12-15): the beat's shot (from where you now stand)
 	return out
+
+
+## Polish (owner 2026-12-15: "should the player be able to use dash during it maybe?"): the dash key
+## at game time `t` (-1: now) hops up to Tuning.card_quantize_hop tiles along `d` (ZERO: the held move
+## keys' way, else the last step's). "hop" (it moved: 1 tile when only 1 is free), "bump" (on the beat,
+## nothing free), "miss" (off the beat), "used" (the window already took an action), "" (not snapped).
+## One beat action, as a step; no dash cooldown, no charge, no dash event (the beat is the limit).
+func hop(d := Vector2i.ZERO, t := -1.0) -> String:
+	if not snapped:
+		return ""
+	if d == Vector2i.ZERO:
+		d = held_dir()
+	if d == Vector2i.ZERO:
+		d = _last_dir
+	if t < 0.0:
+		t = now()
+	var n := roundi(t / period())
+	if not on_beat_at(t):
+		_miss(n)
+		return "miss"
+	if used == n or stumble == n:
+		return "used"
+	used = n
+	_last_dir = d
+	var to := tile
+	for i in maxi(1, Tuning.card_quantize_hop):
+		var nx := to + d
+		if not walkable(nx) or not foe_at(nx).is_empty():
+			break
+		to = nx
+	var out := "bump"
+	if to != tile:
+		var c := tile
+		tile = to
+		_place(game.player, to)
+		while c != to:
+			c += d
+			_take_pickups(c)   # what lies on the tiles it crossed
+		hops += 1
+		out = "hop"
+		if game.sound != null:
+			game.sound.play(HOP_SOUND)
+	else:
+		bumps += 1
+	combo += 1
+	best = maxi(best, combo)
+	_clear_signs("MISS")
+	_beat_action(n)   # Polish (owner 2026-12-15): the beat's shot (from where you landed)
+	return out
+
+
+## The move keys held now, as one axis (ZERO: none).
+static func held_dir() -> Vector2i:
+	return _axis(Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down"))
 
 
 func _miss(n: int) -> void:
@@ -790,17 +1003,44 @@ func _poll_stick() -> void:
 
 
 ## CardGame._unhandled_input while snapped: a move key steps (keys and pad buttons; the stick is
-## polled), the dash key does nothing. True when it was taken.
+## polled), the dash key hops, the gun keys and the wheel switch the gun. True when it was taken.
 func handle(event: InputEvent) -> bool:
-	if not snapped or not (event is InputEventKey or event is InputEventJoypadButton):
+	if not snapped or not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton):
 		return false
 	if not event.is_pressed() or event.is_echo():
+		return false
+	# Polish (owner 2026-12-15: "switching gun should also be possible"): free, any time (no beat
+	# action, no MISS); the next tick fires the gun now in hand.
+	var lo := game.loadout() if is_instance_valid(game.player) else null
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			if lo != null:
+				lo.switch(1 if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
+			return true
+	for i in HumanInput.SLOT_ACTIONS.size():
+		if InputMap.has_action(HumanInput.SLOT_ACTIONS[i]) and event.is_action_pressed(HumanInput.SLOT_ACTIONS[i]):
+			if lo != null:
+				lo.select_slot(i)
+			return true
+	for sw: StringName in [&"weapon_next", &"weapon_prev"]:
+		if InputMap.has_action(sw) and event.is_action_pressed(sw):
+			if lo != null:
+				lo.switch(1 if sw == &"weapon_next" else -1)
+			return true
+	if event is InputEventMouseButton and not event.is_action_pressed(&"dash"):
 		return false
 	for a: StringName in DIRS:
 		if event.is_action_pressed(a):
 			step(DIRS[a])
 			return true
-	return event.is_action_pressed(&"dash")
+	if event.is_action_pressed(&"dash"):
+		# Polish (owner 2026-12-15): the dash key hops on the beat; Slow motion keeps a key it owns.
+		var keeper := game.card.dash_owner() if game.card != null else null
+		if (keeper == null or keeper.id != "slow_motion") and not game.heat_locked():   # Overheat's cooling locks it as the dash
+			hop()
+		return true
+	return false
 
 
 # --- the gun ------------------------------------------------------------------------------------
@@ -814,6 +1054,30 @@ func pointer_world() -> Vector2:
 	return (game._mouse_ui - Vector2(game.room_at)) * CardGame.WORLD_PX
 
 
+## Polish (owner 2026-12-15: "check hitbox precisely ... sometimes shots go through enemies"): where the
+## beat's shot goes: the middle of the body whose tile (or its drawn body, up to a tile above the tile's
+## middle) is under the pointer, the nearest one; else the pointer. A body's box is about half its
+## sprite (a beetle: 30 x 30 world px under a 60 x 48 sprite), so a shot at the sprite's top or side
+## passed beside the box.
+func aim_point() -> Vector2:
+	var p := pointer_world()
+	var best_d := INF
+	var out := p
+	for f: Dictionary in foes:
+		if not _alive(f):
+			continue
+		var body := f["node"] as Node2D
+		var c := center(Vector2i(f["tile"]))
+		var r := Rect2(c + Vector2(-Tuning.TILE / 2.0, -Tuning.TILE), Vector2(Tuning.TILE, Tuning.TILE * 1.5))
+		if not r.has_point(p):
+			continue
+		var d := p.distance_squared_to(c)
+		if d < best_d:
+			best_d = d
+			out = body.global_position
+	return out
+
+
 ## Tick `n`'s shot: the held gun fires once at the pointer (its real shots; they land at once).
 func _auto_fire(n: int) -> void:
 	if not is_instance_valid(game.player):
@@ -823,7 +1087,7 @@ func _auto_fire(n: int) -> void:
 	var blade := game.card.module("katana")
 	if w == null or (blade != null and bool(blade.call(&"in_hand"))):
 		return
-	var dir := pointer_world() - game.player.global_position
+	var dir := aim_point() - game.player.global_position
 	if dir.length() < 1.0:
 		dir = Vector2.RIGHT
 	w.ready_in = 0.0

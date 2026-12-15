@@ -293,6 +293,12 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 			scene.set_mouse(at)
 	if zoom >= 0.0 or zoomed or back >= 0.0:
 		return true   # M122: PLAY's push (M123: and the pull back out): the menu is locked
+	if scene != null and scene.dark():
+		# Polish (owner 2026-12-15): the screen is off by its power button: only a click reaches the desk.
+		if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and at != Vector2.INF \
+				and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			scene.click(at)
+		return true
 	if off >= 0.0:
 		# M122: QUIT's power-off: any key or click skips it.
 		if (event is InputEventKey and (event as InputEventKey).pressed) or (event is InputEventMouseButton and (event as InputEventMouseButton).pressed):

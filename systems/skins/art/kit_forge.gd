@@ -11,9 +11,11 @@ const FUSION := ["...XX......XX...", "..XooX....XooX..", "..XooX....XooX..", "..
 	".....X....X.....", "......X..X......", ".......XX.......", "......XwwX......", ".....XwWWwX.....", ".....XwWWwX.....",
 	"......XwwX......", ".......XX......."]
 ## An arrow rising out of a base, two sparks beside it.
-const EVOLVE := [".......W.......", "......XWX......", ".....XXwXX.....", "....XXXwXXX....", "...XXXXwXXXX...", "......XwX......",
-	"......XwX......", "..o...XwX...o..", ".ooo..XwX..ooo.", "..o...XwX...o..", "......XXX......", ".....XXXXX.....",
-	"....XXXXXXX...."]
+## Polish (owner 2026-12-15: "evolve icon isn't centred"): 16 wide and even, a 2 px shaft, mirrored on
+## the window's centre (cols 7 | 8); it was 15 wide with a 1 px shaft on col 7 (half a px left).
+const EVOLVE := [".......WW.......", "......XWWX......", ".....XXwwXX.....", "....XXXwwXXX....", "...XXXXwwXXXX...", "......XwwX......",
+	"......XwwX......", "..o...XwwX...o..", ".ooo..XwwX..ooo.", "..o...XwwX...o..", "......XXXX......", ".....XXXXXX.....",
+	"....XXXXXXXX...."]
 
 
 static func has(id: String) -> bool:

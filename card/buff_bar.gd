@@ -13,6 +13,8 @@ signal landed(kind: String, src: String)   ## a chip docked (the status bar flas
 
 const MIN_SLOTS := 4
 const FLASH_MS := 150
+const BASE_Z := 3    ## its place among the HUD (CardGame used to set it)
+const HOVER_Z := 32  ## a hovered chip's tags over the combo banner (z 31) and its snap strip
 
 ## [{kind: "secret" | "snap" | "timed", name, readout, src, life, left}] (life 0: permanent).
 var chips: Array = []
@@ -212,10 +214,17 @@ static func chip_tex(kind: String, name: String, src: String, frac := -1.0, whit
 	var step := -1 if frac < 0.0 else clampi(ceili(frac * steps), 0, steps)
 	var look := "legend" if kind == "secret" and CardCombos.legendary(name) else kind
 	return KitArt.tex_of("buff_chip3|%s|%s|%s|%d|%d|%d|%d" % [look, name, src, step, int(white), n, int(boosted)], func() -> KitBuf:
-		var tones: Array = KitArt.ramp("bone") if kind == "secret" or src == "" else KitStates.ramp(src, CardModules.tag_of(src))
-		if look == "legend":
-			tones = KitArt.ramp("gold")   # M127: gold through and through
-		return KitRoute.buff_chip(glyph_of(kind, name), tones, rim_of(kind, src, name), float(step) / steps if step >= 0 else -1.0, white, look, n, boosted))
+		return chip_buf(kind, name, src, float(step) / steps if step >= 0 else -1.0, white, n, boosted))
+
+
+## The chip's pixels (chip_tex's; `frac` -1: no time bar). Polish (2026-12-15): the SECRET COMBO plate
+## shows the same chip beside its modules' icons.
+static func chip_buf(kind: String, name: String, src: String, frac := -1.0, white := false, n := 1, boosted := false) -> KitBuf:
+	var look := "legend" if kind == "secret" and CardCombos.legendary(name) else kind
+	var tones: Array = KitArt.ramp("bone") if kind == "secret" or src == "" else KitStates.ramp(src, CardModules.tag_of(src))
+	if look == "legend":
+		tones = KitArt.ramp("gold")   # M127: gold through and through
+	return KitRoute.buff_chip(glyph_of(kind, name), tones, rim_of(kind, src, name), frac, white, look, n, boosted)
 
 
 ## M127 (owner default, v44): a legendary's chip pulses slowly on the bar (its rim one step brighter
@@ -325,6 +334,9 @@ func _process(_delta: float) -> void:
 	if _last >= 0:
 		advance(mini(now - _last, 50) / 1000.0)
 	_last = now
+	# Polish (owner 2026-12-15): a hovered chip's tags draw over the combo banner (z 31) and its snap
+	# strip, which shows just under the bar after a link; the bar sits back at 3 otherwise.
+	z_index = HOVER_Z if hovered() >= 0 else BASE_Z
 	queue_redraw()
 
 
@@ -358,13 +370,10 @@ func _draw() -> void:
 		lines.append([String(note2[0]), note2[1]])   # M128.2: the toggle's key and state
 	var at := Vector2(KitRoute.slot_at(h)) + Vector2(0, KitRoute.CHIP_H + 4)
 	# M117.3 (owner 2026-12-13: "add its icon when hovering the secret combo next to its name"): the
-	# modules that made it, right of its name's tag; the lines under it step down to clear them.
+	# modules that made it. Polish (owner 2026-12-15: "under the explanation"): under the last line, on
+	# the tags' left edge, 1 px clear (it sat right of the name, 2 px high, off its line).
 	var mods: Array = chips[h].get("mods", [])
-	var drop := 0.0
 	for j in lines.size():
-		var tag := tag_tex(lines[j])
-		draw_texture(tag, at + Vector2(0, j * (KitSlots.GAP_H + 1) + drop))
-		if j == 0 and mods.size() >= 2:
-			var icons := mods_tex(mods)
-			draw_texture(icons, at + Vector2(tag.get_width() + 1, -2))
-			drop = icons.get_height() - 2 - KitSlots.GAP_H
+		draw_texture(tag_tex(lines[j]), at + Vector2(0, j * (KitSlots.GAP_H + 1)))
+	if mods.size() >= 2:
+		draw_texture(mods_tex(mods), at + Vector2(0, lines.size() * (KitSlots.GAP_H + 1) + 1))

@@ -57,7 +57,7 @@ func _draw() -> void:
 # --- helpers (art px) -------------------------------------------------------------------------------
 
 func _px(x: float, y: float, w: float, h: float, col: Color) -> void:
-	draw_rect(Rect2(roundf(x), roundf(y), w, h), col)
+	draw_rect(Rect2(roundf(x), roundf(y), w, h), Color(col, col.a * _ui_a))
 
 
 func _dots(a: Vector2, b: Vector2, col: Color, gap := 4.0, w := 1.0) -> void:
@@ -80,7 +80,7 @@ func _ring(c: Vector2, r: float, col: Color, col2: Color) -> void:
 func _text(s: String, at: Vector2, col: Color, big := false) -> float:
 	var key := "strat|%s|%s|%d" % [s, col.to_html(), int(big)]
 	var tex := KitArt.tex_of(key, func() -> KitBuf: return KitArt.text_buf(s, col, big))
-	draw_texture(tex, at.round())
+	draw_texture(tex, at.round(), Color(1, 1, 1, _ui_a))
 	return KitArt.text_width(s, big)
 
 
@@ -217,6 +217,18 @@ func _draw_world() -> void:
 
 # --- the frame ----------------------------------------------------------------------------------------
 
+## Polish (owner 2026-12-15: "instead of moving the UI around, change opacity"): the turn plate and the
+## panel stay where they are and fade to FADED while the player stands under them (back to full while
+## the pointer is over the panel, to click it). Each eases over FADE_MS (at once under reduce_flashing).
+const FADED := 0.3
+const FADE_MS := 140.0
+var _ui_a := 1.0           ## the alpha every _px / _text draws with (1 outside the plate and the panel)
+var _fade := {}            ## {"plate"/"panel": [alpha, last msec]}
+const PANEL_SLIDE_MS := 220.0
+var _slide_y := INF        ## the panel's target top (art px)
+var _slide_from := 0.0
+var _slide_at := 0
+var _shown_y := 0.0
 var _turn_seen := -1
 var _turn_at := 0
 
@@ -302,16 +314,15 @@ func _draw_ui() -> void:
 	var lw := KitArt.text_width(label, true) + 16
 	# In the boss's room its health bar sits on the room's top edge: the plate goes under it.
 	var pr := Rect2(roundf(room.get_center().x - lw / 2.0), plate_y, lw, CardStrategy.PLATE_H)
-	if is_instance_valid(game.player):
-		# M128.2: never over the player (the boss's room puts the plate where its door lets you in).
-		var me: Vector2 = room.position + game.player.global_position / CardGame.WORLD_PX
-		if pr.grow_individual(4, 4, 70, 22).has_point(me):
-			var tag_w := CardStrategy.tag_w("REAL TIME")
-			pr.position.x = maxf(room.position.x + 4, roundf(me.x - 16 - tag_w - 4 - lw))   # left of the player, its tag too
 	if not tip_open and not s.plate_in_panel():
+		# Polish (owner 2026-12-15): the plate stays put and fades over the player (was: moved aside).
+		var tag := _tag_at(pr, "REAL TIME")
+		var whole := pr.merge(Rect2(tag, Vector2(CardStrategy.tag_w("REAL TIME"), CardStrategy.TAG_H)))
+		_ui_a = _faded("plate", whole, false)
 		_plate(pr, KitArt.ramp(s.plate_ramp()))
 		_text_c(label, pr.get_center().x, pr.position.y + CardStrategy.PLATE_TEXT_Y, KitArt.ink(), true)
-		_toggle_tag(_tag_at(pr, "REAL TIME"), "REAL TIME")
+		_toggle_tag(tag, "REAL TIME")
+		_ui_a = 1.0
 	if not mine:
 		_turn_seen = -1
 		return
@@ -353,9 +364,21 @@ func _panel() -> void:
 	if not SaveGame.reduce_flashing() and not s.on_top():
 		var u := clampf((now - _turn_at) / 160.0, 0.0, 1.0)
 		rise = roundf((1.0 - u) * (1.0 - u) * (pr.size.y + 4.0))
+	# Polish (owner 2026-12-15): a change of side (CardStrategy.on_top) slides over PANEL_SLIDE_MS, eased.
+	if _slide_y == INF or SaveGame.reduce_flashing() or rise > 0.0:
+		_slide_from = pr.position.y
+		_slide_y = pr.position.y
+	elif pr.position.y != _slide_y:
+		_slide_from = _shown_y
+		_slide_y = pr.position.y
+		_slide_at = now
+	var su := clampf((now - _slide_at) / PANEL_SLIDE_MS, 0.0, 1.0)
+	_shown_y = roundf(lerpf(_slide_from, _slide_y, 1.0 - (1.0 - su) * (1.0 - su) * (1.0 - su)))
+	rise += _shown_y - pr.position.y
 	var off := Vector2(0, rise)
 	var inkr := KitArt.ramp("ink")
 	var p2 := Rect2(pr.position + off, pr.size)
+	_ui_a = _faded("panel", pr, true)   # Polish (owner 2026-12-15): faded over the player, not moved
 	_plate(p2, inkr)
 	var vi := KitArt.c("violet", 2)
 	# The top row: what is left this turn, a refusal.
@@ -395,6 +418,32 @@ func _panel() -> void:
 		_text(s.said, Vector2(sx, hy), KitArt.c("red", 3))
 	for b: Dictionary in s.buttons():
 		_button(b, off)
+	_ui_a = 1.0
+
+
+## Polish (owner 2026-12-15): `what`'s alpha this frame: FADED while the player's body overlaps `r` (art
+## px), 1 otherwise (and, with `click`, while the pointer is over it), eased on real time.
+func _faded(what: String, r: Rect2, click: bool) -> float:
+	var game := strategy.game
+	var want := 1.0
+	if is_instance_valid(game.player):
+		var room_at := Vector2(game.room_at)
+		var feet: Vector2 = room_at + game.player.global_position / CardGame.WORLD_PX
+		var body := Rect2(feet - Vector2(8, 24), Vector2(16, 26))
+		if body.intersects(r.grow(2.0)) and not (click and r.grow(2.0).has_point(get_local_mouse_position())):
+			want = FADED
+	if click and strategy.see_through(get_local_mouse_position()):
+		want = FADED   # aiming MOVE / DASH behind the panel: see where the robot goes, click through
+	var now := Time.get_ticks_msec()
+	var st: Array = _fade.get(what, [want, now])
+	var a := float(st[0])
+	if SaveGame.reduce_flashing():
+		a = want
+	else:
+		var stepv := float(now - int(st[1])) / FADE_MS * (1.0 - FADED)
+		a = move_toward(a, want, stepv)
+	_fade[what] = [a, now]
+	return a
 
 
 ## A button: its key cap and label, the readout under them; the picked one gold in white brackets,

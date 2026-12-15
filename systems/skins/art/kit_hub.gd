@@ -62,6 +62,19 @@ static func text(s: String, ramp: String, i: int) -> KitBuf:
 	return KitArt.text_buf(s, KitArt.c(ramp, i), false, null, KitArt.ink())
 
 
+## Polish (owner 2026-12-15): a tag as a badge (TUTORIAL's CLEAN): an ink-outlined plate in `ramp`
+## (dark fill, a lit top row, a shaded foot) with the label in its light step; 12 px tall.
+static func badge(s: String, ramp: String) -> KitBuf:
+	var r := KitArt.ramp(ramp)
+	var k := KitArt.ink()
+	var w := KitArt.text_width(s) + 7
+	var b := KitBuf.new(w, 12)
+	b.rect(0, 0, w, 12, k).put(0, 0, KitBuf.CLEAR).put(w - 1, 0, KitBuf.CLEAR).put(0, 11, KitBuf.CLEAR).put(w - 1, 11, KitBuf.CLEAR)
+	b.rect(1, 1, w - 2, 10, r[0]).rect(1, 1, w - 2, 1, r[2]).rect(1, 10, w - 2, 1, r[1])
+	KitArt.text(b, s, 3, 2, r[4], false, null, k)
+	return b
+
+
 ## A folder, 44 x 34: a tabbed back, two sheets peeking out, a bevelled front flap with a recessed
 ## emblem plate and a label strip; a hard shadow under it. Open: the flap is down and the inside
 ## glows. The RUN folder is infected: violet goo runs down its flap.
@@ -92,8 +105,13 @@ static func folder(ramp: String, open: bool, kind: String) -> KitBuf:
 			for i in 4:
 				b.rect(32 - i, 17 + i * 2, 2 + i * 2, 2, KitArt.c("gold", 3))
 			b.rect(32, 19, 2, 3, k).rect(32, 23, 2, 1, k)
-		elif kind == "tutorial":   # a mortarboard
-			b.rect(29, 18, 8, 2, hi).rect(31, 17, 4, 1, hi).rect(30, 20, 6, 2, hi).rect(37, 19, 1, 4, KitArt.c("bone", 4))
+		elif kind == "tutorial":
+			# Polish (owner 2026-12-15: "tutorial folder icon is a bit weird"): the mortarboard read as a
+			# beige smudge; now a bold "?" (START HERE) in bone, 1 px ink outline, centred on the plate.
+			var q: Array[String] = [".###.", "#...#", "....#", "..##.", "..#..", ".....", "..#.."]
+			for d: Vector2i in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
+				b.grid(q, {"#": k}, 31 + d.x, 17 + d.y)
+			b.grid(q, {"#": KitArt.c("bone", 4)}, 31, 17)
 		elif kind == "patch_notes":   # M118: an IC chip on its legs
 			b.rect(29, 17, 9, 8, k).rect(30, 18, 7, 6, hi).rect(30, 18, 7, 1, KitArt.c("bone", 4)).put(31, 19, k)
 			for i in 3:

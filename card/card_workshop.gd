@@ -260,14 +260,18 @@ static func _oval(b: KitBuf, cx: int, cy: int, w: int, h: int, col: Color) -> vo
 
 ## The parts the robot wears (sprite px of the 18 x 17 player frame, facing right) by upgrade level:
 ## the kit's chest chip coloured by version, the locker's holster, the bay's gold plate on the
-## head, the backup's red pack. `levels`: id -> level (-1 none); `hide`: an id left off.
-static func preview_parts(ci: CanvasItem, at: Vector2, s: float, levels: Dictionary, flip := false, left_off := "") -> void:
-	var px := func(ax: int, ay: int, w: int, h: int, col: Color) -> void:
-		ci.draw_rect(Rect2(at.x + (18 - ax - w if flip else ax) * s, at.y + ay * s, w * s, h * s), col)
+## head, the backup's red pack. `levels`: id -> level (-1 none); `hide`: an id left off. `f`: the
+## player frame drawn under them (Polish, owner 2026-12-15: the parts on the head, chest and back
+## ride its idle bob, idle_bob; the holster on the hip stays, as the idle frames' hips and legs do).
+static func preview_parts(ci: CanvasItem, at: Vector2, s: float, levels: Dictionary, flip := false, left_off := "", f := 0) -> void:
+	var bob := idle_bob(f)
 	for id: String in CardUpgrades.IDS:
 		var lv := int(levels.get(id, -1))
 		if lv < 0 or id == left_off:
 			continue
+		var dy := 0 if id == CardUpgrades.GUN else bob
+		var px := func(ax: int, ay: int, w: int, h: int, col: Color) -> void:
+			ci.draw_rect(Rect2(at.x + (18 - ax - w if flip else ax) * s, at.y + (ay + dy) * s, w * s, h * s), col)
 		match id:
 			# M126 polish (owner: "effect added on robot could be polished a bit"): every part sits
 			# on the body (sprite px, facing right; the 18 x 17 player frame), ink-outlined, lit top-left.
@@ -292,6 +296,28 @@ static func preview_parts(ci: CanvasItem, at: Vector2, s: float, levels: Diction
 				px.call(1, 7, 1, 3, _c("red", 2))
 				px.call(1, 7, 1, 1, _c("red", 4))
 				px.call(1, 9, 1, 1, _c("bone", 4))
+
+
+## Polish (owner 2026-12-15): player frame `f`'s idle bob in sprite px, read off KitArt's own frames:
+## how far its top row (the helmet's antenna) sits below frame 0's (idle frame 1: 1 px down).
+static func idle_bob(f: int) -> int:
+	if not _bobs.has(f):
+		_bobs[f] = _top_row(f) - _top_row(0)
+	return int(_bobs[f])
+
+
+static var _bobs := {}   ## Polish (owner 2026-12-15): frame -> idle_bob, cached
+
+
+static func _top_row(f: int) -> int:
+	var b := KitArt.sprite("player", f)
+	if b == null:
+		return 0
+	for y in b.h:
+		for x in b.w:
+			if b.filled(x, y):
+				return y
+	return 0
 
 
 func _levels() -> Dictionary:
@@ -642,7 +668,7 @@ func _draw() -> void:
 	var r4 := Vector2(CX - 36, gy + 9)
 	_sprite("player", f, r4, 4.0, flash)
 	if not flash:
-		preview_parts(self, r4, 4.0, levels, false, hid)
+		preview_parts(self, r4, 4.0, levels, false, hid, f)   # Polish (owner 2026-12-15): the parts ride frame f's bob
 	_t("UNIT", gx + 4, gy + 4, _c("mint", 2), 1, false)
 	var n := 0
 	for id: String in CardUpgrades.IDS:
@@ -692,7 +718,7 @@ func _draw() -> void:
 	var rr := Vector2(CX - 9, PADC - 16)
 	_sprite("player", f, rr, 1.0, flash)
 	if not flash:
-		preview_parts(self, rr, 1.0, levels, false, hid)
+		preview_parts(self, rr, 1.0, levels, false, hid, f)   # Polish (owner 2026-12-15): the parts ride frame f's bob
 	# The clamps close round it.
 	var c := 0.0
 	if installing():

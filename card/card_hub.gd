@@ -48,6 +48,15 @@ const TYPE_PX := 600.0                    ## the console line types this many px
 const WALK := 200.0                       ## the robot's walk, px a second (240 going in)
 const DEPLOY_TIME := 1.6                  ## the bars close, then `chosen`
 const HOME := 4                           ## RUN (1-7), chosen at the start
+## Polish (owner 2026-12-15): the tutorial done, its virus is gone and TUTORIAL wears a CLEAN badge.
+## The first hub this process shows done after one that showed it due plays the purge: the robot
+## zaps the virus (PURGE_TIME s: the beam, the virus blinks, a poof at PURGE_POP, mint sparks, the
+## badge pops). Remembered in the process only (no save key): a later boot just shows it clean.
+## reduce_flashing: no purge, the end state at once.
+const PURGE_TIME := 1.0
+const PURGE_POP := 0.55
+static var _saw_due := false              ## a hub showed the tutorial due in this process
+static var _purge_done := false           ## the purge played (or was skipped) in this process
 
 var frame := Vector2i(KitHub.FW, KitHub.FH)
 var tutorial_due := false
@@ -76,6 +85,8 @@ var live := true
 var leaving := false
 var glass := Rect2()                      ## the title's glass in hub px while on it
 var hint := true                          ## M117.5: the keys hint over the taskbar (not on the title's desktop)
+var purge_t := -1.0                       ## Polish (owner 2026-12-15): the purge's clock (-1: none)
+var purge_from := 0.0                     ## `t` when it started (the virus stops on its orbit there)
 
 
 func _init() -> void:
@@ -102,7 +113,10 @@ func _init() -> void:
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if tutorial_due:
+		_saw_due = true   # Polish (owner 2026-12-15): the next hub that shows it done purges the virus
 	if live:
+		_start_purge()
 		say(_line_of(String(ICONS[sel].id)))
 	else:
 		if is_instance_valid(follow) and follow.desktop != null:
@@ -126,7 +140,40 @@ func land() -> void:
 	live = true
 	transform = Transform2D.IDENTITY
 	modulate.a = 1.0
+	_start_purge()   # Polish (owner 2026-12-15): on the glass it waits for the landing
 	say(_line_of(String(ICONS[sel].id)))
+
+
+## Polish (owner 2026-12-15): the tutorial is done and a hub showed it due earlier in this process:
+## the robot purges the virus (once; under reduce_flashing straight to the end state).
+func _start_purge() -> void:
+	if tutorial_due or not _saw_due or _purge_done or purge_t >= 0.0:
+		return
+	_purge_done = true
+	purge_from = t
+	purge_t = PURGE_TIME if calm else 0.0
+
+
+## Polish (owner 2026-12-15): the TUTORIAL virus orbits: while the tutorial is due, on the glass
+## while a purge waits for the landing, and in the purge until the poof.
+func _virus_on() -> bool:
+	if tutorial_due:
+		return true
+	if purge_t >= 0.0:
+		return purge_t < PURGE_POP
+	return not live and _saw_due and not _purge_done
+
+
+## Bug `b`'s centre at time `tt` (its orbit round its icon).
+func _bug_at(b: Dictionary, tt: float) -> Vector2:
+	var r := icon_rect(int(b.icon))
+	var a := float(b.ph) + tt * float(b.sp)
+	var ry := float(b.r) * 0.6
+	if String(ICONS[int(b.icon)].id) == TUTORIAL:
+		# Polish (owner 2026-12-15): the TUTORIAL virus sat on the folder's corner over its label's "L":
+		# its orbit flattens so the sprite's foot stays above the label (r.end.y + 2).
+		ry = minf(ry, r.end.y - r.get_center().y - _sprite_size(String(b.name)).y / 2.0)
+	return r.get_center() + Vector2(cos(a) * float(b.r) * 1.3, sin(a) * ry)
 
 
 ## SHUT DOWN: back onto the title's glass, riding the camera out; gone once the menu is back.
@@ -211,7 +258,7 @@ func icon_at(at: Vector2) -> int:
 func _line_of(id: String) -> String:
 	match id:
 		TUTORIAL:
-			return "TUTORIAL: START HERE. THE BASICS, SAFE." if tutorial_due else "TUTORIAL: CLEANED ONCE. A FEW BUGS CAME BACK."
+			return "TUTORIAL: START HERE. THE BASICS, SAFE." if tutorial_due else "TUTORIAL: CLEAN. PLAY IT AGAIN ANY TIME."   # Polish (owner 2026-12-15): its virus is gone
 		RUN, RUN_QUICK:
 			if runs_locked():
 				return "%s: LOCKED. %s" % [LABELS[id], _first_due()]
@@ -325,6 +372,8 @@ func step(dt: float) -> void:
 	t += dt
 	mode_t += dt
 	talk = maxf(0.0, talk - dt)
+	if purge_t >= 0.0:
+		purge_t = minf(PURGE_TIME, purge_t + dt)   # Polish (owner 2026-12-15): the purge's clock
 	match mode:
 		"desk":
 			_walk(bot, stand(sel), WALK, dt)
@@ -449,18 +498,36 @@ func _draw() -> void:
 			draw_rect(Rect2(roundf(r.get_center().x - lb.get_width() / 2.0) - 3, r.end.y + 2, lb.get_width() + 5, 12), KitHub.col("pick"))
 		_draw_c(lb, r.get_center().x, r.end.y + 2)
 		var tag := _tag(id)
-		if tag[0] != "":
+		if id == TUTORIAL and not tutorial_due:
+			# Polish (owner 2026-12-15): CLEAN is a badge, on once the virus is gone (a 1 px pop as it lands).
+			if not _virus_on():
+				var pop := 1.0 if purge_t >= PURGE_POP and purge_t < PURGE_POP + 0.12 else 0.0
+				_draw_c(_tex("badge|%s|%s" % tag, func() -> KitBuf: return KitHub.badge(tag[0], tag[1])), r.get_center().x, r.position.y - 14 - pop)
+		elif tag[0] != "":
 			_draw_c(_txt(tag[0], tag[1], 3), r.get_center().x, r.position.y - 13)
+	var virus := Vector2.INF   # Polish (owner 2026-12-15): the TUTORIAL virus's centre, for the purge
 	for b: Dictionary in bugs:
-		var r := icon_rect(int(b.icon))
-		var a := float(b.ph) + t * float(b.sp)
+		var tut := String(ICONS[int(b.icon)].id) == TUTORIAL
+		if tut and not _virus_on() and not _purging():
+			continue
+		var tt := purge_from if tut and purge_t >= 0.0 else t   # the purge stops it on its orbit
+		var a := float(b.ph) + tt * float(b.sp)
 		var sz := _sprite_size(String(b.name))
-		var at := r.get_center() + Vector2(cos(a) * float(b.r) * 1.3, sin(a) * float(b.r) * 0.6) - sz / 2.0
-		_sprite(String(b.name), int(t * 4.0 + float(b.ph)) % 2, at, sin(a) * float(b.sp) > 0.0)
+		var c := _bug_at(b, tt)
+		if tut:
+			virus = c
+			if not _virus_on() or (purge_t >= 0.35 and int(purge_t * 20.0) % 2 == 1):
+				continue   # gone, or blinking under the beam
+		_sprite(String(b.name), int(t * 4.0 + float(b.ph)) % 2, c - sz / 2.0, sin(a) * float(b.sp) > 0.0)
 	if not bot.hidden:
 		var f := 2 + int(t * 10.0) % 4 if bot.moving else int(t * 2.0) % 2
 		var sz := _sprite_size("player")
-		_sprite("player", f, Vector2(bot.x, bot.y) - Vector2(sz.x / 2.0, sz.y), bool(bot.flip))
+		var flip := bool(bot.flip)
+		if _purging() and virus != Vector2.INF and not bot.moving:
+			flip = virus.x < float(bot.x)   # Polish (owner 2026-12-15): it faces the virus it zaps
+		_sprite("player", f, Vector2(bot.x, bot.y) - Vector2(sz.x / 2.0, sz.y), flip)
+	if _purging() and virus != Vector2.INF:
+		_draw_purge(virus)
 	if mode == "deploy" and mode_t < 0.24 and target >= 0:
 		var r := icon_rect(target)
 		var psz := _sprite_size("fx_poof")
@@ -473,6 +540,41 @@ func _draw() -> void:
 		var line := KitArt.alpha(KitArt.ink(), 0.10 * (1.0 - follow.zt()))
 		for y in range(0, KitDesk.SH, 2):
 			draw_rect(Rect2(glass.position.x, glass.position.y + y / s, glass.size.x, 1.0 / s), line)
+
+
+## Polish (owner 2026-12-15): the purge is playing.
+func _purging() -> bool:
+	return purge_t >= 0.0 and purge_t < PURGE_TIME
+
+
+## Polish (owner 2026-12-15): the purge round the virus at `v`: the robot's beam crawls to it in mint
+## dashes (0.15 s to PURGE_POP), then a poof where it was and six mint sparks rising (no RNG:
+## KitArt.hash3). Never under reduce_flashing (the purge is skipped there).
+func _draw_purge(v: Vector2) -> void:
+	var mint := KitArt.ramp("mint")
+	if purge_t >= 0.15 and purge_t < PURGE_POP and not bot.hidden:
+		var src := Vector2(bot.x, bot.y) - Vector2(0, roundf(_sprite_size("player").y * 0.6))
+		var reach := clampf((purge_t - 0.15) / 0.15, 0.0, 1.0)   # it reaches the virus in 0.15 s
+		var dst := src.lerp(v, reach).round()
+		var pts := KitBuf.points(src.x, src.y, dst.x, dst.y)
+		var crawl := int(purge_t * 60.0)
+		for i in pts.size():
+			if (i + crawl) % 4 < 2:
+				draw_rect(Rect2(Vector2(pts[i]), Vector2.ONE), mint[4] if (i + crawl) % 8 < 2 else mint[3])
+		if reach >= 1.0:   # the hit: a small mint cross on the virus
+			draw_rect(Rect2(v.round() - Vector2(3, 0), Vector2(7, 1)), mint[4])
+			draw_rect(Rect2(v.round() - Vector2(0, 3), Vector2(1, 7)), mint[4])
+	if purge_t >= PURGE_POP:
+		var q := (purge_t - PURGE_POP) / (PURGE_TIME - PURGE_POP)
+		if purge_t < PURGE_POP + 0.24:
+			var psz := _sprite_size("fx_poof")
+			_sprite("fx_poof", 0 if purge_t < PURGE_POP + 0.12 else 1, v - psz / 2.0, false)
+		for i in 6:
+			var h := KitArt.hash3(i, 7, 71)
+			var dx := float(h % 15) - 7.0
+			var up := (6.0 + float(h / 100 % 10)) * q
+			var s := 2.0 if q < 0.5 else 1.0
+			draw_rect(Rect2((v + Vector2(dx, -2.0 - up)).round(), Vector2(s, s)), mint[4] if i % 2 == 0 else mint[3])
 
 
 func _tag(id: String) -> Array:
@@ -521,9 +623,15 @@ func _draw_run_window(o: Vector2, win: Rect2i, title: String, pips: int, specks:
 
 ## The menu bar, then the taskbar: SYSOP on its edge, the console field, the tray, the clock.
 func _draw_bars(o: Vector2) -> void:
-	var fw := float(frame.x)
-	var fh := float(frame.y)
+	# Polish (owner 2026-12-15: "the OS preview's taskbar isn't on the edge, the top isn't either"): on
+	# the title's glass the bars sit on the glass's edges (it is taller and wider than the frame), and
+	# they ride to the frame's edges as PLAY's camera pushes in, so the push still lands on the hub.
+	var r := bars_rect()
+	var fw := r.size.x
+	var fh := r.size.y
 	var dx := fw - KitHub.FW
+	var tray := r.size - Vector2(frame)   # the tray is anchored to the frame's bottom right
+	draw_set_transform(r.position)
 	draw_rect(Rect2(0, 0, fw, 13), KitHub.col("bar"))
 	draw_rect(Rect2(0, 0, fw, 1), KitHub.col("bar_hi"))
 	draw_rect(Rect2(0, 13, fw, 1), KitHub.col("black"))
@@ -552,13 +660,24 @@ func _draw_bars(o: Vector2) -> void:
 		if ICONS[i].get("tray", false):
 			var on := i == sel and mode == "desk"
 			var power := String(ICONS[i].id) == QUIT
-			draw_texture(_tex("tool|%s|%s" % [power, on], func() -> KitBuf: return KitHub.tool(power, on)), icon_rect(i).position)
+			draw_texture(_tex("tool|%s|%s" % [power, on], func() -> KitBuf: return KitHub.tool(power, on)), icon_rect(i).position + tray)
 	draw_rect(Rect2(492 + dx, ty + 4, 1, 16), KitHub.col("black"))
 	var now := Time.get_time_dict_from_system()
 	draw_texture(_txt("%02d:%02d" % [int(now.hour), int(now.minute)], "bone", 3), Vector2(499 + dx, ty + 7))
 	if mode == "desk" and hint:
 		var ht := _txt("ARROWS + ENTER, OR CLICK A FOLDER.", "grey", 3)
 		draw_texture(ht, Vector2(fw - ht.get_width() - 6, ty - 13))
+	draw_set_transform(Vector2.ZERO)
+
+
+## Where the bars go: the frame, or on the title's glass its edges (to the frame as the camera pushes in).
+func bars_rect() -> Rect2:
+	var fr := Rect2(Vector2.ZERO, Vector2(frame))
+	if live or glass.size.x <= 0.0:
+		return fr
+	var desk := follow if is_instance_valid(follow) else get_parent() as TitleDesk   # the title's own desktop: its parent
+	var z := desk.zt() if desk != null else 0.0
+	return Rect2(glass.position.lerp(fr.position, z), glass.size.lerp(fr.size, z))
 
 
 ## Deploying: black bars close over the desktop from alternate sides, then the line.

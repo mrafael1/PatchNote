@@ -57,8 +57,8 @@ static func hue(src: String) -> Array:
 
 
 ## M117.3: `icons` the modules that made it (2 or more: a row of their icons under the name).
-static func combo_size(name: String, icons := 0) -> Vector2i:
-	var w := maxi(maxi(KitArt.text_width(name, true), KitArt.text_width(TITLE) + 34), icons_width(icons) + 8) + PAD * 2
+static func combo_size(name: String, icons := 0, chip_w := 0) -> Vector2i:
+	var w := maxi(maxi(KitArt.text_width(name, true), KitArt.text_width(TITLE) + 34), row_width(icons, chip_w) + 8) + PAD * 2
 	return Vector2i(w + (w & 1), 31 + (ICON_ROW if icons >= 2 else 0))
 
 
@@ -70,12 +70,25 @@ static func icons_width(n: int) -> int:
 	return 0 if n < 2 else n * 16 + (n - 1) * ICON_GAP
 
 
+## Polish (owner 2026-12-15: "show the icon during the combo title"): the icon row with the combo's
+## own buff chip (`chip_w` px wide, 0: none) after a gold "=": the modules, then what they make.
+static func row_width(n: int, chip_w := 0) -> int:
+	return icons_width(n) + (ICON_GAP + chip_w if n >= 2 and chip_w > 0 else 0)
+
+
+## Where the chip (`chip_w` x `chip_h`) sits on the plate (its top-left, plate px).
+static func plate_chip_at(name: String, n: int, chip_w: int, chip_h: int) -> Vector2i:
+	var sz := combo_size(name, n, chip_w)
+	return Vector2i((sz.x - row_width(n, chip_w)) / 2 + icons_width(n) + ICON_GAP, 30 + (16 - chip_h) / 2)
+
+
 ## The SECRET COMBO plate: the title in gold between two traces, `name` under it in the big caps,
 ## in `src`'s colour, a gold rail along the bottom.
 ## M117.3 (owner 2026-12-13: "during title show the 2 icons below it"): `icons` (16 x 16 each, the
 ## modules that made it), 2 or more: a row under the name window, joined by gold "+" signs.
-static func combo_plate(name: String, src: String, icons: Array = []) -> KitBuf:
-	var sz := combo_size(name, icons.size())
+static func combo_plate(name: String, src: String, icons: Array = [], chip: KitBuf = null) -> KitBuf:
+	var cw := chip.w if chip != null and icons.size() >= 2 else 0
+	var sz := combo_size(name, icons.size(), cw)
 	var g := KitBuf.new(sz.x, sz.y)
 	var gd := KitArt.ramp("gold")
 	board(g, 0, 0, sz.x, sz.y)
@@ -90,13 +103,19 @@ static func combo_plate(name: String, src: String, icons: Array = []) -> KitBuf:
 	var nw := KitArt.text_width(name, true)
 	KitArt.text(g, name, (sz.x - nw) / 2, 16, r[3], true, r[4])
 	if icons.size() >= 2:
-		var x := (sz.x - icons_width(icons.size())) / 2
+		var x := (sz.x - row_width(icons.size(), cw)) / 2
 		for i in icons.size():
 			if i > 0:
 				var cx := x - 6   # the gap's middle (ICON_GAP 11)
 				g.rect(cx - 2, 38, 5, 1, gd[3]).rect(cx, 36, 1, 5, gd[3])
 			g.blit((icons[i] as KitBuf).outlined(KitArt.ink()), x - 1, 29)
 			x += 16 + ICON_GAP
+		if cw > 0:
+			# The "=" in the gap, then the chip as it sits on the buff bar.
+			var ex := x - 6
+			g.rect(ex - 2, 36, 5, 1, gd[3]).rect(ex - 2, 39, 5, 1, gd[3])
+			var at := plate_chip_at(name, icons.size(), chip.w, chip.h)
+			g.blit(chip.outlined(KitArt.ink()), at.x - 1, at.y - 1)
 	g.rect(6, sz.y - 3, sz.x - 12, 1, gd[1])
 	return g
 

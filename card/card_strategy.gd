@@ -47,6 +47,10 @@ extends RefCounted
 ## the ports on both turns: land() steps each shot through them). Their real-time keys do nothing in a turn fight (CardGame.module_key_pressed). Every
 ## other module is a BONUS: its passive keeps working (most on the enemies' turn, when time runs);
 ## Auto-fire fires the held gun once by itself at END TURN; Cursor acts on the enemies' turn.
+## Polish (owner 2026-12-15: "you should be able to break crates, equip a weapon, etc."): on your turn
+## the use key (E) does what it does in play, free (no action), at its real reach: a floor gun, a chip,
+## a cache, the offer (CardGame._held_interact); a panel it opens pauses over the turn. A crate is solid
+## (a MOVE or a DASH ends off it: _on_crate); SHOT, SLASH and blasts break it (their real hit paths).
 
 const PAUSE := &"card_strategy"
 const OFF := 0
@@ -182,6 +186,11 @@ func _fight_here() -> bool:
 		return false
 	if game.hotfix != null and game.hotfix.is_open():
 		return false   # M137: HOTFIX's card first; the turns begin once its line is picked
+	# Polish (owner 2026-12-15: "legendary combos only fire visually in the debug room"): the training
+	# ground's one room has no spawn list, so CardGame.enter_room marks it cleared at once and no fight
+	# ever ran there; its held targets are a fight while any stands. (A run never has `training`.)
+	if game.training != null:
+		return game.enemies_left() > 0
 	return not game.room().cleared and game.enemies_left() > 0
 
 
@@ -371,10 +380,22 @@ func target_of(p: Vector2, reach_px: float, origin := Vector2.INF) -> Vector2:
 	var fl := StageRoom.floor_rect().grow(-20.0)
 	to = to.clamp(fl.position, fl.end)
 	var n := 0
-	while game._on_block(to, 20.0) and n < 60:
+	while (game._on_block(to, 20.0) or _on_crate(to)) and n < 60:
 		to = to.move_toward(from, 8.0)
 		n += 1
 	return to.round()
+
+
+## Polish (owner 2026-12-15): a standing crate (the Crates module's) is solid as in play: a MOVE or a
+## DASH ends off it (walked back toward the player), never inside it. A SHOT, a SLASH or a blast breaks it.
+func _on_crate(p: Vector2) -> bool:
+	var crates := game.card.module("crates") if game.card != null else null
+	if crates == null:
+		return false
+	for c: CardCrate in crates.call(&"standing"):
+		if c.rect().grow(20.0).has_point(p):
+			return true
+	return false
 
 
 ## A movement can be taken: your turn and an action left (M132.4: any number a turn, 1 action each).
@@ -1292,6 +1313,11 @@ func plate_ramp() -> String:
 ## The panel's rect on the art frame (the bottom of the room; the top, under the turn plate, when
 ## the player stands where it would cover them).
 func panel_rect() -> Rect2:
+	return panel_rect_at(on_top())
+
+
+## The panel's rect on a side (top: over the room's top wall).
+func panel_rect_at(top: bool) -> Rect2:
 	var room := Rect2(Vector2(game.room_at), Vector2(StageRoom.art_size()))
 	var w := PANEL_PAD * 2.0
 	var h := panel_h()
@@ -1302,7 +1328,7 @@ func panel_rect() -> Rect2:
 	w = minf(w, room.size.x - 8.0)
 	var x := roundf(room.get_center().x - w / 2.0)
 	var y := room.end.y - 16.0 - h   # on the floor's bottom edge (the room's last row is under the console line)
-	if on_top():
+	if top:
 		# Over the room's top wall, the turn plate in its top row (the boss's room: under its bar and plate).
 		y = room.position.y + (TOP_Y_BOSS if boss_room() else TOP_Y)
 		if game.hud != null and not game.hud.map_ripped:
@@ -1330,13 +1356,48 @@ func plate_in_panel() -> bool:
 
 
 ## The panel goes to the room's top: the player stands in its band at the bottom.
+## Polish (owner 2026-12-15: the old jump "was too direct"): it moves only while the world is held (an
+## action has landed, never while the robot walks), with a dead band (TOP_IN to go up, TOP_OUT to come
+## back) so it does not flip at the band's edge; StrategyView slides it there over PANEL_SLIDE_MS.
+const TOP_IN := 20.0
+const TOP_OUT := 44.0
+var _top := false
+## Polish (owner 2026-12-15: "if the MOVE / DASH preview is under the panel and the fade is not enough
+## (behind the buttons), smoothly move the UI"): aiming MOVE or DASH with the pointer in the panel's
+## button rows sends it to the other side (the same slide) until the pointer leaves where it was (AIM_PAD).
+const AIM_PAD := 12.0
+var _aim_flip := false
+var _aim_zone := Rect2()
+
+
 func on_top() -> bool:
-	if not is_instance_valid(game.player):
-		return false
+	var base := _side()
+	var ui: Vector2 = game._mouse_ui
+	var aiming := (mode == MOVE or mode == DASH) and holding() and ui != Vector2.INF
+	if _aim_flip:
+		if not aiming or not _aim_zone.grow(AIM_PAD).has_point(ui):
+			_aim_flip = false
+	elif aiming:
+		var r := panel_rect_at(base)
+		var rows_r := Rect2(r.position.x, r.position.y + PANEL_HEAD, r.size.x, r.size.y - PANEL_HEAD)
+		if rows_r.has_point(ui):
+			_aim_flip = true
+			_aim_zone = r
+	return base != _aim_flip
+
+
+## The side from the player alone (the dead band above).
+func _side() -> bool:
+	if not is_instance_valid(game.player) or not holding():
+		return _top
 	var room := Rect2(Vector2(game.room_at), Vector2(StageRoom.art_size()))
 	var py: float = room.position.y + game.player.global_position.y / CardGame.WORLD_PX
-	var h := panel_h()
-	return py > room.end.y - 16.0 - h - 20.0
+	var edge := room.end.y - 16.0 - panel_h()
+	if not _top and py > edge - TOP_IN:
+		_top = true
+	elif _top and py < edge - TOP_OUT:
+		_top = false
+	return _top
 
 
 ## M134.1: the panel's rows of buttons: yours (button_ids), then the module actions in rows of their
@@ -1572,12 +1633,25 @@ func handle(event: InputEvent, ui: Vector2, world: Vector2) -> bool:
 				elif not off(id):
 					mode = id
 				return true
-		if panel_rect().grow(1.0).has_point(ui):
+		if panel_rect().grow(1.0).has_point(ui) and not see_through(ui):
 			return true   # the panel's own face: nothing under it acts
 		if _in_room(ui):
 			act(world)
 			return true
 	return false
+
+
+## Polish (owner 2026-12-15: "when an action goes behind it (move / dash), lower its opacity to show where
+## the robot goes, and allow a click behind it"): aiming MOVE or DASH with the pointer on the panel but
+## off its buttons, the panel is see-through (StrategyView fades it) and a click acts on the floor under it.
+## Over a button the panel is whole and the click presses the button.
+func see_through(ui: Vector2) -> bool:
+	if not (mode == MOVE or mode == DASH) or not panel_rect().grow(1.0).has_point(ui):
+		return false
+	for b: Dictionary in buttons():
+		if (b["rect"] as Rect2).grow(1.0).has_point(ui):
+			return false
+	return true
 
 
 func _in_room(ui: Vector2) -> bool:

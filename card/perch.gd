@@ -68,6 +68,11 @@ var _busy_left := 0.0
 var _pages: Array[String] = []
 var _page := 0
 var _page_t := 0.0
+## Polish (owner 2026-12-15): a new stage gave back a used reroll: "REROLL RESET" rises over the
+## antenna for RESET_MS (msec clock; it starts at _reset_at, which may be a little ahead).
+const RESET_MS := 1200
+const RESET_WORD := "REROLL RESET"
+var _reset_at := -100000
 
 
 func _ready() -> void:
@@ -101,6 +106,18 @@ func on_installed() -> void:
 func on_recompiled() -> void:
 	_busy_left = BUSY_TIME
 	_mood(KitArt.BLOB_HAPPY, 1.0)
+
+
+## Polish (owner 2026-12-15): the reroll used on the last stage is back: the pop over the antenna,
+## `delay` seconds from now (after the arrival's wipe).
+func on_reroll_reset(delay := 0.0) -> void:
+	_reset_at = Time.get_ticks_msec() + roundi(delay * 1000.0)
+	queue_redraw()
+
+
+## Polish (owner 2026-12-15): true while the "REROLL RESET" pop shows (or waits to).
+func reset_shown() -> bool:
+	return Time.get_ticks_msec() - _reset_at < RESET_MS
 
 
 func on_room_cleared() -> void:
@@ -206,7 +223,7 @@ func _process(delta: float) -> void:
 				line = ""
 				_pages.clear()
 		queue_redraw()
-	if Time.get_ticks_msec() - _hop_at < 400 or lure > 0 or (recompile_max > 0 and sign_state() == 2):
+	if Time.get_ticks_msec() - _hop_at < 400 or lure > 0 or (recompile_max > 0 and sign_state() == 2) or reset_shown():   # Polish (owner 2026-12-15): the reset pop
 		queue_redraw()
 	var t := int(RunState.real_time() * 4.0)
 	if t != _tick:
@@ -305,6 +322,21 @@ func _draw() -> void:
 				Vector2(-4, top.y - 11 + dip))
 	if _badge_left > 0.0:
 		draw_texture(KitArt.tex_of("sysop_badge|!", func() -> KitBuf: return KitSysop.badge("!")), Vector2(-KitSysop.W / 2 - 9, 5 - KitSysop.H + lift))
+	_draw_reset(top.y, calm)
+
+
+## Polish (owner 2026-12-15): "REROLL RESET" in gold over the antenna: it rises 6 px and fades out
+## over its last 30%. Under reduce_flashing it stands still at full alpha and is gone at the end.
+func _draw_reset(top_y: float, calm: bool) -> void:
+	var a := Time.get_ticks_msec() - _reset_at
+	if a < 0 or a >= RESET_MS:
+		return
+	var u := float(a) / RESET_MS
+	var word := KitArt.tex_of("sysop_reset", func() -> KitBuf:
+		return KitArt.text_buf(RESET_WORD, KitArt.c("gold", 4), false, null, KitArt.c("orange", 1)).outlined(KitArt.ink()))
+	var rise := 0.0 if calm else roundf(u * 6.0)
+	var fade := 1.0 if calm else clampf((1.0 - u) / 0.3, 0.0, 1.0)
+	draw_texture(word, Vector2(-roundf(word.get_width() / 2.0), top_y - word.get_height() - 2.0 - rise), Color(1, 1, 1, fade))
 
 
 ## M117.3: the terminal's beige case in the gold ramp, step for step (its screen, face and ink stay).

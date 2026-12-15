@@ -25,6 +25,14 @@ const TELE_TILE := Vector2i(3, 14)   ## the teleporter's middle (tile)
 const DPS_WINDOW := 3.0              ## seconds (game time) the live DPS averages over
 const IDLE_RESET := 5.0              ## seconds without a hit: the live DPS and the burst's total reset
 const PISTOL := "pistol"             ## always in the GUNS tab (every run starts with it)
+## Polish (owner 2026-12-15): "cap floor-spawned modules at 10 (automatically freeing the oldest via
+## FIFO), add a purge"; "never spawn modules on top of the snake or overlapping existing modules".
+const FLOOR_CAP := 10                ## the cable's chips and guns lying at once (the oldest goes first)
+const CABLE_KEY := "cable"           ## a `dropped` / floor gun entry the cable made: its number (the order)
+const ITEM := Vector2(28.0, 40.0)    ## art px: a chip's (or a floor gun's) footprint, the bob and shadow in
+const ITEM_UP := 36.0                ## art px: the footprint's top above its spot (ChipDrop: chip + 6 + bob)
+const ITEM_GAP := 4.0                ## art px between two footprints
+const ITEM_RINGS := 8                ## rings of the spot search round the drop point
 
 var game: CardGame
 ## One per target: {id, at, foe, wait}.
@@ -37,6 +45,8 @@ var total := 0.0                     ## the current burst's damage
 var peak := 0.0                      ## the best live DPS of this visit
 var last_hit := -1000.0
 var burst_from := 0.0
+var _seq := 0                        ## Polish (owner 2026-12-15): the cable's things landed so far (CABLE_KEY)
+var purged := 0                      ## Polish (owner 2026-12-15): things the purge and the cap took off (tests)
 
 
 ## The training ground's map: one room, no doors, no generation (no RNG drawn).
@@ -216,18 +226,25 @@ func link_lv(name: String) -> int:
 
 
 ## The panel's E: `id` of tab `page` (a module in `state`). Free. True when it went through.
+## Polish (owner 2026-12-15): what lands keeps FLOOR_CAP things of the cable's on the floor (the
+## oldest goes first) and never lands on the tail or on another thing lying there (item_spot).
 func take(page: String, id: String, state: int) -> bool:
-	var spot := game.free_spot(StageRoom.tile_center(CABLE_TILE.x + 2, CABLE_TILE.y + 2))
 	match page:
 		"modules":
 			if not CardModules.has(id):
 				return false
-			game.drop_at(id, game.here(), clampi(state, CardModule.PROTOTYPE, CardModule.OVERCLOCKED), spot)
+			_make_room()
+			game.drop_at(id, game.here(), clampi(state, CardModule.PROTOTYPE, CardModule.OVERCLOCKED), item_spot())
+			var chip: Dictionary = game.dropped.back()
+			chip[CABLE_KEY] = _next_seq()   # Polish (owner 2026-12-15): the cable's, in order
 			return true
 		"guns":
 			if not id in guns():
 				return false
-			game.floor_guns.place(id, game.current, spot)
+			_make_room()
+			game.floor_guns.place(id, game.current, item_spot())
+			var gun: Dictionary = game.floor_guns.guns.back()
+			gun[CABLE_KEY] = _next_seq()   # Polish (owner 2026-12-15): the cable's, in order
 			return true
 		"links":
 			game.card.link_extra[id] = float(game.card.link_extra.get(id, 0.0)) + Tuning.card_term_link_step
@@ -235,6 +252,136 @@ func take(page: String, id: String, state: int) -> bool:
 			game.buff_bar.refresh(id)
 			return true
 	return false
+
+
+# --- Polish (owner 2026-12-15): the cable's things on the floor --------------------------------------
+
+## The tail's rows drawn: those above the hole's centre line. The gland is drawn with its hole's
+## centre (KitShop.GLAND_C) on the foot, and the tail's buffer starts FOOT.y rows above the foot.
+static func tail_rows() -> int:
+	return KitShop.FOOT.y
+
+
+## The tail, its gland and its key cap (world px): nothing the cable gives lands on them.
+static func snake_rect() -> Rect2:
+	var foot := cable_foot()
+	var r := Rect2(foot - Vector2(KitShop.FOOT), Vector2(KitShop.TAIL.x, tail_rows()))
+	r = r.merge(Rect2(foot - KitShop.GLAND_C, Vector2(KitShop.GLAND)))
+	r = r.merge(Rect2(foot + Vector2(12, -KitShop.FOOT.y + 4), Vector2(12, 12)))   # the E cap (_draw)
+	return Rect2(r.position * CardGame.WORLD_PX, r.size * CardGame.WORLD_PX)
+
+
+## The footprint (world px) of a chip or a gun lying at `spot` (world px): drawn above its spot.
+static func item_rect(spot: Vector2) -> Rect2:
+	var px := CardGame.WORLD_PX
+	return Rect2((spot / px + Vector2(-ITEM.x / 2.0, -ITEM_UP)) * px, ITEM * px)
+
+
+## Where the next thing lands (world px): the drop point beside the tail, else the nearest spot round
+## it (rings of footprints outward, reading order in a ring: no draw) that keeps off the tail, off
+## every chip and gun lying in the room, off the blocks, the walls and the teleporter. None: the
+## game's own free_spot.
+func item_spot() -> Vector2:
+	var near := StageRoom.tile_center(CABLE_TILE.x + 2, CABLE_TILE.y + 2)
+	var step := (ITEM + Vector2(ITEM_GAP, ITEM_GAP)) * CardGame.WORLD_PX
+	for d in ITEM_RINGS + 1:
+		var ring: Array[Vector2i] = []
+		for y in range(-d, d + 1):
+			for x in range(-d, d + 1):
+				if maxi(absi(x), absi(y)) == d:
+					ring.append(Vector2i(x, y))
+		# The nearest of a ring first (its sides before its corners), then reading order.
+		ring.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			var la := Vector2(a.x * step.x, a.y * step.y).length_squared()
+			var lb := Vector2(b.x * step.x, b.y * step.y).length_squared()
+			if not is_equal_approx(la, lb):
+				return la < lb
+			return a.y < b.y or (a.y == b.y and a.x < b.x))
+		for c: Vector2i in ring:
+			var p := (near + Vector2(c.x * step.x, c.y * step.y)).round()
+			if spot_free(p):
+				return p
+	return game.free_spot(near)
+
+
+## A thing may land at `p` (world px): see item_spot.
+func spot_free(p: Vector2) -> bool:
+	var box := item_rect(p)
+	if not StageRoom.floor_rect().grow(-12.0).encloses(box):
+		return false
+	var wide := box.grow(ITEM_GAP * CardGame.WORLD_PX)
+	if wide.intersects(snake_rect()) or wide.has_point(tele_at()):
+		return false
+	for d: Dictionary in game.drops_in(game.here()):
+		if wide.intersects(item_rect(Vector2(d["spot"]))):
+			return false
+	if game.floor_guns != null:
+		for g: Dictionary in game.floor_guns.guns:
+			if int(g["room"]) == game.here() and wide.intersects(item_rect(Vector2(g["spot"]))):
+				return false
+	for q: Array in game.room().blocks:
+		var r := Rect2(StageRoom.tile_center(int(q[0]), int(q[1])) - Vector2(Tuning.TILE, Tuning.TILE) / 2.0, Vector2(int(q[2]), int(q[3])) * Tuning.TILE)
+		if box.intersects(r):
+			return false
+	return true
+
+
+func _next_seq() -> int:
+	_seq += 1
+	return _seq
+
+
+## The cable's chips and guns lying on the floor now (their `dropped` / floor gun entries), oldest first.
+func cable_items() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for d: Dictionary in game.dropped:
+		if d.has(CABLE_KEY):
+			out.append(d)
+	if game.floor_guns != null:
+		for g: Dictionary in game.floor_guns.guns:
+			if g.has(CABLE_KEY):
+				out.append(g)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a[CABLE_KEY]) < int(b[CABLE_KEY]))
+	return out
+
+
+## Room for one more: the oldest of the cable's things go until FLOOR_CAP - 1 lie (FIFO).
+func _make_room() -> void:
+	var list := cable_items()
+	var gone := {}
+	for i in maxi(0, list.size() - (FLOOR_CAP - 1)):
+		gone[int(list[i][CABLE_KEY])] = true
+	_remove(gone)
+
+
+## The purge: every chip and gun the cable put on the floor goes (never a module on the card, never a
+## chip the player dropped from it). Returns how many went.
+func purge() -> int:
+	var gone := {}
+	for d: Dictionary in cable_items():
+		gone[int(d[CABLE_KEY])] = true
+	_remove(gone)
+	return gone.size()
+
+
+## The cable's things numbered in `gone` leave the floor: their entries go from `dropped` and the floor
+## guns, and their views are rebuilt (the old ones freed).
+func _remove(gone: Dictionary) -> void:
+	if gone.is_empty():
+		return
+	var calm := SaveGame.reduce_flashing()
+	var kept := func(d: Dictionary) -> bool:
+		if not gone.has(int(d.get(CABLE_KEY, -1))):
+			return true
+		if not calm and is_instance_valid(game.world):
+			KitFx.play(game.world, "fx_poof", Vector2(d["spot"]), 10.0)
+		return false
+	game.dropped = game.dropped.filter(kept)
+	game._show_drops()
+	if game.floor_guns != null:
+		game.floor_guns.guns = game.floor_guns.guns.filter(kept)
+		game.floor_guns.show_room()
+	purged += gone.size()
 
 
 func _draw() -> void:
@@ -249,7 +396,12 @@ func _draw() -> void:
 		if d.length() < ShopStalls.LEAN_NEAR:
 			lean = clampi(roundi(d.x / 10.0), -3, 3)
 	var tl := KitArt.tex_of("shop_tail|%d|%d|%d" % [sway, lean, 0], func() -> KitBuf: return KitShop.tail(sway, lean, 0))
-	draw_texture_rect(tl, Rect2((foot - Vector2(KitShop.FOOT)) * px, tl.get_size() * px), false)
+	# Polish (owner 2026-12-15): the tail comes out of the hole's dead centre. The buffer runs TAIL.y
+	# rows, FOOT.y + 6 below its top, so the whole of it hung its cut end under the gland's lower lip;
+	# only the rows above the hole's centre line are drawn (the gland's hole is centred on `foot`:
+	# GLAND_C), as the Shop room's stall does.
+	var rows := tail_rows()
+	draw_texture_rect_region(tl, Rect2((foot - Vector2(KitShop.FOOT)) * px, Vector2(KitShop.TAIL.x, rows) * px), Rect2(0, 0, KitShop.TAIL.x, rows))
 	if game != null and near_cable() and not panel_open():
 		var cap := KitArt.tex_of("train_ecap|%s" % KitCard.use_key, func() -> KitBuf:
 			var g := KitBuf.new(12, 12)
