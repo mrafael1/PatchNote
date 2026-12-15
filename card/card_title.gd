@@ -256,6 +256,7 @@ func move(step: int) -> void:
 	if step == 0:
 		return
 	sel = posmod(sel + step, ids.size())
+	_hover_sound()
 	queue_redraw()
 
 
@@ -271,6 +272,7 @@ func take(i := -1) -> void:
 	if i >= 0:
 		sel = clampi(i, 0, ids.size() - 1)
 	queue_redraw()
+	_take_sound(ids[sel])
 	if desk and ids[sel] == QUIT and not SaveGame.reduce_flashing() and is_inside_tree():
 		off = 0.0   # M122: the screen powers off first (_process)
 		return
@@ -279,6 +281,24 @@ func take(i := -1) -> void:
 		pushing.emit()
 		return
 	chosen.emit(ids[sel])
+
+
+## M140 (mockup v48, set B): the start screen's TV channel knob; the pause menu's hover is the same.
+func _hover_sound() -> void:
+	Sound.ui(&"title_hover" if desk else &"ui_hover")
+
+
+## M140: PLAY's dive, QUIT's power-off, the power button for the rest; the pause menu clicks (RESUME:
+## the drive spinning up).
+func _take_sound(id: String) -> void:
+	if not desk:
+		Sound.ui(&"pause_out" if id == RESUME else &"ui_click")
+	elif id == PLAY:
+		Sound.ui(&"title_play")
+	elif id == QUIT:
+		Sound.ui(&"title_quit")
+	else:
+		Sound.ui(&"title_select")
 
 
 ## One input event. `at`: the pointer in this node's art px (INF: none, a key). True when it was ours
@@ -327,6 +347,7 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 		var o := button_under(at)
 		if o >= 0 and o != sel:
 			sel = o
+			_hover_sound()
 			queue_redraw()
 		return true
 	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and at != Vector2.INF:

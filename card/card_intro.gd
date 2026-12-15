@@ -91,8 +91,32 @@ static func length() -> float:
 
 ## Real seconds `dt` pass; true once it is over.
 func advance(dt: float) -> bool:
+	var c0 := ct()
 	real += dt
+	var c1 := ct()
+	for cue: Array in cues():   # M140 (mockup v48): the intro's sounds, on the script's clock
+		if float(cue[0]) > c0 and float(cue[0]) <= c1:
+			Sound.ui(StringName(cue[1]))
 	return real >= length()
+
+
+## M140: the intro's sounds, [script s, key], in order (the handoff's table, .check/handoff/sound_v48.md).
+func cues() -> Array:
+	var out := []
+	for c: float in CLICKS:
+		out.append([c, "in_click"])
+	out.append([1.9, "in_open"])
+	for i in KitIntro.SEARCH.length():
+		out.append([TYPE0 + (i + 0.5) / TYPE_CPS, "desk_key"])
+	out.append_array([[4.75, "in_load"], [5.75, "in_load"], [7.1, "in_download"], [EXE_SHOWS + 0.05, "in_pop"],
+		[FREEZE.x, "in_freeze"], [TEAR, "in_tear"], [TEAR + 0.1, "in_tear"], [TEAR + 0.2, "in_tear"], [BURST, "in_burst"]])
+	for l: float in land:
+		out.append([l, "in_infect"])
+	for ln: Array in LINES:
+		if String(ln[2]) == "panic":
+			out.append([float(ln[0]), "in_panic"])
+	out.append_array([[WAKE, "in_launch"], [WAKE + 0.35, "in_boot"]])
+	return out
 
 
 ## Script time now (the holds stop it).

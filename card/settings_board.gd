@@ -23,6 +23,8 @@ const SOUND := [
 	["vol_master", "MASTER VOLUME", "v", []],
 	["vol_sfx", "SFX", "v", []],
 	["vol_ui", "UI", "v", []],
+	["vol_music", "MUSIC", "v", []],         # M140 (mockup v48)
+	["vol_ambience", "AMBIENCE", "v", []],   # M140
 	["mute_unfocused", "MUTE WHEN UNFOCUSED", "t", []],
 ]
 const DISPLAY := [
@@ -37,7 +39,7 @@ const COMFORT := [
 ]
 const GROUPS := [["SOUND", SOUND], ["DISPLAY", DISPLAY], ["COMFORT", COMFORT]]
 const W := 300
-const H := 268                 ## the board; its edge connector hangs 9 px under it, its shadow 3 px
+const H := 296                 ## M140: +2 rows (MUSIC, AMBIENCE). The board; its edge connector hangs 9 px under it, its shadow 3 px
 const GX := 16                 ## a group's box
 const GW := W - 32
 const TOP := 38                ## the first group's top
@@ -147,6 +149,7 @@ func move(step: int) -> void:
 		sel = posmod(sel + step, n)
 		if live(String(rows()[sel][0])):
 			break
+	Sound.ui(&"ui_hover")   # M140
 	queue_redraw()
 
 
@@ -171,6 +174,13 @@ func set_key(key: String, v: Variant) -> void:
 	if value_of(key) == v:
 		return
 	Settings.set_value(key, v)
+	# M140 (mockup v48, set B): a knob's detent pitched by the value, the power switch, a click.
+	if v is bool:
+		Sound.ui(&"ui_toggle_on" if v else &"ui_toggle_off")
+	elif key.begins_with("vol_") or key == "shake":
+		Sound.ui(&"ui_slider", 0.8 + 0.8 * float(v))
+	else:
+		Sound.ui(&"ui_click")
 	if not key in touched:
 		touched.append(key)
 	queue_redraw()
@@ -181,6 +191,7 @@ func close() -> void:
 	if done:
 		return
 	done = true
+	Sound.ui(&"ui_close")   # M140
 	closed.emit(touched.duplicate())
 
 
@@ -214,6 +225,7 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 		var o := row_at(at)
 		if o >= 0 and o != sel and live(String(rows()[o][0])):
 			sel = o
+			Sound.ui(&"ui_hover")   # M140
 			queue_redraw()
 		return true
 	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and at != Vector2.INF:

@@ -220,6 +220,8 @@ func _start_purge() -> void:
 	_purge_done = true
 	purge_from = t
 	purge_t = PURGE_TIME if calm else 0.0
+	if not calm:
+		Sound.ui(&"hub_purge")   # M140
 
 
 ## Polish (owner 2026-12-15): the TUTORIAL virus orbits: while the tutorial is due, on the glass
@@ -338,6 +340,7 @@ func open_file(id: String) -> void:
 		"notes", "trash":
 			win = id
 			win_t = OPEN_TIME if calm else 0.0
+			Sound.ui(&"ui_open")   # M140
 			queue_redraw()
 		"exe":
 			var now := Time.get_ticks_msec()
@@ -356,6 +359,7 @@ func hover_file(id: String) -> void:
 	if id == "" or id == fsel:
 		return
 	fsel = id
+	Sound.ui(&"hub_hover")   # M140
 	say(String(FILE_LINES.get(id, "")))
 	queue_redraw()
 
@@ -374,6 +378,8 @@ func win_rect(id: String) -> Rect2:
 
 
 func close_win() -> void:
+	if win != "":
+		Sound.ui(&"ui_close")   # M140
 	win = ""
 	queue_redraw()
 
@@ -460,6 +466,8 @@ func set_sel(i: int) -> void:
 		return
 	fsel = ""   # M139: back on a folder
 	sel = i
+	if live:
+		Sound.ui(&"hub_hover")   # M140 (mockup v48, set B): a drive head tick
 	say(_line_of(String(ICONS[i].id)))
 	queue_redraw()
 
@@ -487,10 +495,14 @@ func confirm() -> void:
 	var id := String(ICONS[sel].id)
 	match id:
 		SETTINGS, QUIT:
+			if id == QUIT:
+				Sound.ui(&"hub_shutdown")   # M140 (SETTINGS: the board's own ui_open)
 			chosen.emit(id)
 		_ when locked(id):   # M139.1: the first steps go in order
+			Sound.ui(&"hub_locked")   # M140
 			say(_first_due())
 		_:
+			Sound.ui(&"hub_open")   # M140
 			target = sel
 			_set_mode("enter")
 
@@ -544,6 +556,7 @@ func step(dt: float) -> void:
 					chosen.emit(String(ICONS[target].id))
 					return
 				_set_mode("deploy")
+				Sound.ui(&"hub_deploy")   # M140: the ten bars slam
 				say("UNIT DEPLOYED. TRAINING." if String(ICONS[target].id) == DEBUG else "UNIT DEPLOYED. GOOD HUNTING.")
 		"deploy":
 			if mode_t >= DEPLOY_TIME and not _sent:

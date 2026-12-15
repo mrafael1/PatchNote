@@ -203,6 +203,7 @@ const TERMINAL_ROOM := -1
 const DROP_LOCK_MS := 600
 var stage_no := 0                      ## M85: 0 the KEY STAGE, then 1-5 (shown_stage: STAGE 1-6; M110b: 4 is THE RASTER, M111b: 5 THE NETWORK)
 var sound: Sound                       ## M72
+var music: MusicBox                    ## M140: its loops (CardSound says which)
 var ears: CardSound
 var dropped: Array[Dictionary] = []
 var slow_veil: SlowVeil
@@ -658,6 +659,9 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 	sound.name = "Sound"
 	sound.card = true   # M72: the card run's own sounds (SoundKit), played by CardSound
 	add_child(sound)
+	music = MusicBox.new()   # M140 (mockup v48): the title / hub themes, the room tones, the stages' loops
+	music.name = "Music"
+	add_child(music)
 	EventBus.entity_spawned.connect(_dress)
 	EventBus.enemy_killed.connect(_on_enemy_killed)
 	EventBus.player_hit.connect(_on_player_hit)
@@ -1817,6 +1821,7 @@ func open_menu() -> void:
 	menu.z_index = 48
 	menu.chosen.connect(_on_menu)
 	_ui.add_child(menu)
+	Sound.ui(&"pause_in")   # M140 (mockup v48, set B): the drive spinning down
 	RunState.set_pause(MENU_PAUSE, true)
 
 
@@ -1851,6 +1856,7 @@ func open_settings() -> void:
 	settings.changed.connect(_on_setting)
 	settings.closed.connect(close_settings)
 	_ui.add_child(settings)
+	Sound.ui(&"ui_open")   # M140
 	RunState.set_pause(SETTINGS_PAUSE, true)
 
 
@@ -3377,6 +3383,7 @@ func open_feedback() -> void:
 		return
 	feedback = FeedbackPanel.new()
 	feedback.name = "Feedback"
+	Sound.ui(&"ui_open")   # M140
 	feedback.heading = ""
 	feedback.position = menu_at(Vector2(FeedbackPanel.W, FeedbackPanel.H))
 	feedback.z_index = 52
@@ -3428,6 +3435,7 @@ func open_controls() -> void:
 	if is_instance_valid(controls):
 		return
 	controls_seen = true
+	Sound.ui(&"ui_open")   # M140
 	controls = ControlsCard.new()
 	controls.name = "Controls"
 	controls.position = menu_at(Vector2(ControlsCard.W, ControlsCard.H + 9))
@@ -3478,6 +3486,7 @@ func open_links() -> void:
 		return
 	links_chart = LinksChart.new()
 	links_chart.name = "LinksChart"
+	Sound.ui(&"ui_open")   # M140
 	links_chart.build = BUILD   # M118: CODEX's rev line
 	if tutorial != null:
 		# M118: the tutorial's chart beats are on LINKS; M126.2: its CODEX beat opens on CODEX.
@@ -3667,6 +3676,7 @@ func open_whats_new() -> void:
 		return
 	whats_new = WhatsNew.new()
 	whats_new.name = "WhatsNew"
+	Sound.ui(&"whats_new")   # M140: the card pops
 	whats_new.build = BUILD
 	whats_new.position = menu_at(Vector2(WhatsNew.size()))
 	whats_new.frame = Rect2(-whats_new.position, Vector2(art))

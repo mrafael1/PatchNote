@@ -101,7 +101,10 @@ func install(i: int) -> bool:
 	var old := CardUpgrades.level(id)
 	var cost := CardUpgrades.price(id, old)
 	if cost < 0 or not CardUpgrades.buy(id):
+		if cost >= 0:
+			Sound.ui(&"ws_poor")   # M140 (mockup v48)
 		return false
+	Sound.ui(&"ws_install")   # M140: the 1.8 s scene's clamps, beam and done
 	inst = {"i": i, "id": id, "p": 0.0, "old": old, "cost": cost}
 	queue_redraw()
 	return true
@@ -115,6 +118,7 @@ func gift(id: String) -> bool:
 	if installing() or i < 0:
 		return false
 	sel = i
+	Sound.ui(&"ws_install")   # M140
 	inst = {"i": i, "id": id, "p": 0.0, "old": -1, "cost": 0, "gift": true}
 	queue_redraw()
 	return true
@@ -129,7 +133,10 @@ func skip() -> void:
 func move(d: int) -> void:
 	if installing():
 		return
+	var was := sel
 	sel = clampi(sel + d, 0, CardUpgrades.IDS.size() - 1)
+	if sel != was:
+		Sound.ui(&"ws_pick")   # M140
 	queue_redraw()
 
 
@@ -137,6 +144,7 @@ func close() -> void:
 	if done:
 		return
 	done = true
+	Sound.ui(&"ui_close")   # M140
 	closed.emit()
 
 
@@ -169,6 +177,7 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 		var i := hologram_at(at)
 		if i >= 0 and i != sel and not installing():
 			sel = i
+			Sound.ui(&"ws_pick")   # M140
 			queue_redraw()
 		return true
 	var click := event as InputEventMouseButton
