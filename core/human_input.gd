@@ -27,6 +27,14 @@ static var ui_press := false
 ## switch, slot, pack or reload from the keys and the mouse (your turn's actions are the strategy's;
 ## the enemy's turn is theirs); the aim still follows the pointer. Only a human's input reads it.
 static var turn_hold := false
+## M141 (PadCursor, the card run's gamepad): `pad_pointer`: a stick moves the pointer (a menu, a turn
+## fight's target), so the right stick does not aim; the aim follows the pointer.
+## `pad_warps`: the right stick aims and the pointer is warped round the player to show it, so a mouse
+## move (ours) does not hand the aim back to the mouse. `pad_hold`: the module rack's selector is up
+## (its up / down picks a bay): the body stands still and nothing fires. All false: as before.
+static var pad_pointer := false
+static var pad_warps := false
+static var pad_hold := false
 
 
 ## M93: the latch, from the shoot button's state this tick. Returns whether the press is a shot.
@@ -73,8 +81,8 @@ func _physics_process(_delta: float) -> void:
 		reload_pressed = false
 		_aim_at_pointer()
 		return
-	move = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
-	fire = shot_allowed(Input.is_action_pressed(&"shoot"), Input.is_action_just_pressed(&"shoot"))
+	move = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down") if not pad_hold else Vector2.ZERO
+	fire = not pad_hold and shot_allowed(Input.is_action_pressed(&"shoot"), Input.is_action_just_pressed(&"shoot"))
 	dash_pressed = Input.is_action_just_pressed(&"dash")
 	jump_pressed = Input.is_action_just_pressed(&"jump")
 	jump_held = Input.is_action_pressed(&"jump")
@@ -113,15 +121,64 @@ func _physics_process(_delta: float) -> void:
 
 func _aim_at_pointer() -> void:
 	var stick := Input.get_vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down")
-	if stick.length() > 0.3:
+	if stick.length() > 0.3 and not pad_pointer:
 		_stick_aim_active = true
-		aim_dir = stick.normalized()
+		aim_dir = assisted(stick.normalized(), get_parent() as Node2D)
 	elif not _stick_aim_active:
 		var parent := get_parent() as Node2D
 		if parent:
 			var to_mouse := parent.get_global_mouse_position() - parent.global_position
 			if to_mouse.length() > 1.0:
 				aim_dir = to_mouse.normalized()
+
+
+## M141.1 (owner 2026-12-15: "a subtle magnetism cone (3-5 degrees) for ranged weapons on twin-stick
+## controllers, disabled automatically for mouse"): the right stick's aim leans onto the enemy it
+## nearly points at. Only the stick's aim reaches here (a mouse move clears _stick_aim_active), only
+## with a gun in hand (the Katana's blade swings where the stick says), only with the CONTROLLER
+## page's AIM ASSIST on. A human's input only: no RNG, no bot or hashed run ever has a pad.
+const ASSIST_DEG := 4.0                     ## the cone's half angle
+const ASSIST_RANGE := 16.0 * Tuning.TILE    ## an enemy farther than this is never pulled to
+## AIM ASSIST (the setting, through InputSetup.apply_pad); tests set it.
+static var assist_on := true
+
+
+## `dir` (unit) leaned onto the spot in `spots` (world px) nearest to its line within ASSIST_DEG of it
+## and ASSIST_RANGE of `from`, all the way: past the cone's edge the aim is the stick's again.
+## A tie goes to the nearer spot. `dir` itself when none is in the cone.
+static func magnet(dir: Vector2, from: Vector2, spots: Array[Vector2]) -> Vector2:
+	var best := dir
+	var best_a := deg_to_rad(ASSIST_DEG)
+	var best_d := INF
+	for p in spots:
+		var to := p - from
+		var d := to.length()
+		if d < 1.0 or d > ASSIST_RANGE:
+			continue
+		var a := absf(dir.angle_to(to))
+		if a < best_a - 0.0001 or (absf(a - best_a) <= 0.0001 and d < best_d):
+			best_a = a
+			best_d = d
+			best = to / d
+	return best
+
+
+## The stick's aim `dir` for `body` (the player) after AIM ASSIST: magnet() over the live enemies
+## when the setting is on and the weapon in hand shoots (not the Katana's blade, which swings).
+## PadCursor's reticle shows the same aim (QUANTIZE's held beats aim where the reticle is).
+static func assisted(dir: Vector2, body: Node2D) -> Vector2:
+	if not assist_on or body == null or not body.is_inside_tree():
+		return dir
+	var lo := body.get(&"loadout") as Loadout
+	var w := lo.current() if lo != null else null
+	if w != null and w.def != null and String(w.def.id) == "katana":
+		return dir
+	var spots: Array[Vector2] = []
+	for e in body.get_tree().get_nodes_in_group(&"enemy"):
+		var n := e as Node2D
+		if n != null and is_instance_valid(n) and not n.is_queued_for_deletion() and n.visible:
+			spots.append(n.global_position)
+	return magnet(dir, body.global_position, spots)
 
 
 func require_fresh_press() -> void:
@@ -137,7 +194,8 @@ func _slot_held() -> bool:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
-		_stick_aim_active = false
+		if not pad_warps:
+			_stick_aim_active = false
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
 		# The wheel presses and releases in one frame: a physics-tick read can miss it.
 		match (event as InputEventMouseButton).button_index:

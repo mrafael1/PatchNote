@@ -356,12 +356,16 @@ static func _chip(b: KitBuf, x: int, y: int, w: int, h: int, label: String) -> v
 
 
 static func keycap_w(what: String, arrows := true) -> int:
+	if what.begins_with("="):
+		return keycap_w(what.substr(1), false)   # M141: "=L" is the letter L (a Switch pad's bumper)
 	return 11 if arrows and what.length() == 1 and "UDLR".contains(what) else KitArt.text_width(what) + 7
 
 
 ## A legend keycap ("U" / "D" / "L" / "R": an arrow, unless `arrows` is off: the controls card's
-## letters); returns its width.
+## letters, or it starts with "=": "=L" is the letter L); returns its width.
 static func keycap(b: KitBuf, x: int, y: int, what: String, arrows := true) -> int:
+	if what.begins_with("="):
+		return keycap(b, x, y, what.substr(1), false)
 	var tri := arrows and what.length() == 1 and "UDLR".contains(what)
 	var w := keycap_w(what, arrows)
 	b.rect(x + 1, y, w - 2, 12, KitArt.ink()).rect(x, y + 1, w, 10, KitArt.ink())

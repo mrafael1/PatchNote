@@ -66,7 +66,8 @@ func _process(_delta: float) -> void:
 	var want := want_at(game.mouse_ui(), Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
 	show_state(want[0], int(want[1]), game.k)
 	# M139: the hub's intro draws SYSOP's own pointer; the player's comes back when it ends.
-	var hide := is_instance_valid(game.hub) and game.hub.intro_on()
+	# M141: a pad's selector lights the buttons itself: the pointer hides while the pad is played.
+	var hide := (is_instance_valid(game.hub) and game.hub.intro_on()) or (is_instance_valid(game.pad) and game.pad.hides_pointer())
 	if hide != intro_hidden:
 		intro_hidden = hide
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if hide else Input.MOUSE_MODE_VISIBLE
@@ -166,9 +167,12 @@ func foe_at(at: Vector2) -> bool:
 ## A menu, a panel or a screen is over the run (the run waits, or it ended).
 func menu_up() -> bool:
 	var g := game
-	if get_tree().paused or g.ended != &"" or g.panels.mode != &"" or is_instance_valid(g.route):
+	# M141 (owner 2026-12-15: "during quantize with controller, aim cursor is removed"): QUANTIZE holds
+	# the tree between beats; that alone is play (the aim reticle, the pad's right stick), not a menu.
+	var held := get_tree().paused and not RunState.paused_only_for(CardQuantize.PAUSE)
+	if held or g.ended != &"" or g.panels.mode != &"" or is_instance_valid(g.route):
 		return true
-	for n: Variant in [g.title, g.hub, g.menu, g.pick, g.links_chart, g.patch_board, g.workshop, g.settings,
+	for n: Variant in [g.title, g.hub, g.menu, g.pick, g.setmenu, g.links_chart, g.patch_board, g.workshop, g.settings,
 			g.controls, g.feedback, g.whats_new]:
 		if is_instance_valid(n):
 			return true
@@ -184,6 +188,8 @@ func menu_take(ui: Vector2) -> bool:
 	for n: Variant in [g.links_chart, g.patch_board, g.workshop, g.settings, g.controls, g.feedback, g.whats_new, g.pick]:
 		if is_instance_valid(n):
 			return false
+	if is_instance_valid(g.setmenu):
+		return g.setmenu.button_under(ui - g.setmenu.position) >= 0   # M141
 	if is_instance_valid(g.hub):
 		return g.hub.take_at(ui - g.hub.position)   # M139: a folder or a file
 	if is_instance_valid(g.title):

@@ -44,6 +44,13 @@ const TO_TITLE := "to_title"            ## M114: the pause menu's
 const WHATS_NEW := "whats_new"          ## M118: a click on the sticky note by the screen (the host opens WHAT'S NEW)
 const IDS: Array[String] = [PLAY, SETTINGS, FEEDBACK, QUIT]   ## M122 (v31): four rows
 const PAUSE_IDS: Array[String] = [RESUME, SETTINGS, CONTROLS, TO_TITLE]
+## M141 (owner 2026-12-15: "settings on title menu should open a hub menu section with video settings
+## & controls"): the title's SETTINGS opens this board: the SETTINGS board (video, sound, comfort), the
+## CONTROLS card (keyboard and controller), BACK.
+const VIDEO := "video"
+const BACK := "back"
+const SETTINGS_IDS: Array[String] = [VIDEO, CONTROLS, BACK]
+const SETTINGS_LEGEND := [["U", "D", "MOVE"], ["ENTER", "OK"], ["ESC", "BACK"]]
 const W := 220
 const H := 236                          ## the start screen's plate (seven buttons)
 const BTN := Vector2i(150, 21)
@@ -109,6 +116,16 @@ func plate_h() -> int:
 
 func plate_w() -> int:
 	return BOARD_W if board else W
+
+
+## M141: the title's SETTINGS menu (the pause menu's board, its own buttons; Esc is BACK).
+static func settings_menu() -> CardTitle:
+	var t := CardTitle.new()
+	t.ids = SETTINGS_IDS
+	t.heading = "SETTINGS"
+	t.foot = ""
+	t.board = true
+	return t
 
 
 ## M114.1: the board's height for `n` buttons (its connector hangs 9 px under it).
@@ -249,6 +266,10 @@ static func caption(id: String, lvl: int) -> String:
 			return "RESUME"
 		TO_TITLE:
 			return "QUIT TO HUB"
+		VIDEO:
+			return "VIDEO & SOUND"
+		BACK:
+			return "BACK"
 	return "QUIT"
 
 
@@ -342,6 +363,8 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 			KEY_ESCAPE:
 				if RESUME in ids:
 					take(ids.find(RESUME))   # M114: the pause menu's Esc goes on
+				elif BACK in ids:
+					take(ids.find(BACK))   # M141: the settings menu's Esc goes back
 		return true
 	if event is InputEventMouseMotion and at != Vector2.INF:
 		var o := button_under(at)
@@ -384,7 +407,7 @@ func _draw() -> void:
 static func art_board(s: int, list: Array[String], title: String) -> KitBuf:
 	var w := BOARD_W
 	var h := board_h(list.size())
-	var b := SettingsBoard.shell(w, h, title, PAUSE_LEGEND)
+	var b := SettingsBoard.shell(w, h, title, SETTINGS_LEGEND if BACK in list else PAUSE_LEGEND)
 	var m := KitArt.ramp("mint")
 	SettingsBoard.group_box(b, 16, BOARD_Y - 14, w - 32, list.size() * BOARD_STEP + 2, "SYSTEM")
 	for i in list.size():

@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M119"
+const BUILD := "M141.1"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -74,6 +74,9 @@ const FUSE := &"card_fuse"             ## M77: the Fusion module's key (G), an a
 const MODULE_KEYS: Array[Key] = [KEY_SPACE, KEY_Q, KEY_C, KEY_F, KEY_G]
 const MODULE_KEY_LABELS: Array[String] = ["SPACE", "Q", "C", "F", "G"]   ## on QWERTY (M114: module_key_label reads the layout)
 const MODULE_ACTION := "card_key_%d"
+## M141: the module keys on the pad (PadCursor), bay order: the d-pad up, right, down, left, then L3.
+const MODULE_PADS: Array[JoyButton] = [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN,
+	JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_LEFT_STICK]
 const KEYED: Array[String] = ["parry", "transform", "booster", "flask", "fusion", "undo", "cursor", "port_forwarding"]   # M133: Undo; M134: Cursor (its drag key); M135: Port forwarding (it places a port)
 
 static var next_seed := 0              ## a test or a tool sets the run's seed (0: from the clock)
@@ -286,6 +289,7 @@ var whats_new: WhatsNew                ## M118: the WHAT'S NEW card while it is 
 var feedback: FeedbackPanel            ## M87: the end-of-run feedback panel while it is up (null: none)
 var menu: CardTitle                    ## M114: the pause menu while it is up (null: none)
 var settings: SettingsBoard            ## M114: the SETTINGS board while it is up (null: none)
+var setmenu: CardTitle                 ## M141: the title's SETTINGS menu (VIDEO & SOUND, CONTROLS, BACK)
                                        ## M88: opened from the start screen's FEEDBACK button only
 var run_log := {}                      ## M87: the run's log line, waiting for the feedback ({}: none)
 var run_seed := 0                      ## M87: the run's seed (the log line)
@@ -310,6 +314,7 @@ var _slow_from := -1           ## M74d: msec the install's slow-down started (-1
 var _slow_ids := {}            ## M74e: modules acquired from an offer whose seat gets the slow-down
 var _mouse_ui := Vector2.INF   ## M74d: the mouse on the art frame (INF: never seen)
 var pointer: GamePointer       ## M135.1: the game's own mouse pointer (set A)
+var pad: PadCursor            ## M141: the gamepad drives the pointer (null in tool runs)
 var boss: Node                         ## the boss while it lives
 var boss_dead := false
 var reward := ""                       ## the boss's module ("" before it is drawn)
@@ -503,6 +508,13 @@ func _ready() -> void:
 	pointer.name = "Pointer"
 	pointer.game = self
 	add_child(pointer)
+	if not tool_run():
+		# M141: the gamepad's pointer. Under the root, after the scene: its _input comes first, so a
+		# pad button it turns into a click or a key reaches nothing else.
+		pad = PadCursor.new()
+		pad.name = "PadCursor"
+		pad.game = self
+		get_tree().root.add_child.call_deferred(pad)
 	if not show_title and not tut and not train:
 		apply_upgrades()   # M126: a run that starts at once (a restart, after the tutorial)
 	if show_title:
@@ -518,6 +530,8 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	HumanInput.release_hud()   # M93
 	HumanInput.turn_hold = false   # M128
+	if is_instance_valid(pad):
+		pad.queue_free()   # M141: it lives under the root; a restart makes its own
 	_log_on_leave()   # M87: before the card lets go of its modules
 	var root := get_tree().root
 	if _prev_scale.size() == 3:
@@ -560,6 +574,8 @@ func _bind_interact() -> void:
 		var e := InputEventKey.new()
 		e.physical_keycode = KEY_E
 		InputMap.action_add_event(&"interact", e)
+		# M141: the pad's confirm button takes and uses (A; a Switch pad's A on the NINTENDO layout).
+		InputMap.action_add_event(&"interact", InputSetup.pad_event(JOY_BUTTON_A))
 		_made_interact = true
 	KitCard.use_key = InputSetup.cap(&"interact", "E")   # M114: the interact caps, on the player's layout
 	# M109.2: the module keys (module_key): one action a key, made here, gone with the scene.
@@ -570,6 +586,9 @@ func _bind_interact() -> void:
 			var kev := InputEventKey.new()
 			kev.physical_keycode = MODULE_KEYS[i]
 			InputMap.action_add_event(act, kev)
+			var pev := InputEventJoypadButton.new()   # M141: the pad's d-pad and L3
+			pev.button_index = MODULE_PADS[i]
+			InputMap.action_add_event(act, pev)
 			_made_keys.append(act)
 	# The Fusion's action stays (the prompt's click and the tests press it), with no key of its own.
 	if not InputMap.has_action(FUSE):
@@ -643,6 +662,45 @@ func apply_window() -> void:
 ## The world point under a screen point (what the mouse aims at).
 func screen_to_world(p: Vector2) -> Vector2:
 	return (p - _ui.position - Vector2(room_at * k)) * WORLD_PX / k
+
+
+## M141: the screen point over world point `w` (screen_to_world's inverse).
+func world_to_screen(w: Vector2) -> Vector2:
+	return w * k / WORLD_PX + _ui.position + Vector2(room_at * k)
+
+
+## M141.1: SYSOP's desktop takes a pointer now (the pad's right stick moves one over it): the hub is up
+## on the screen, on its desk, no file window and no intro, nothing over it.
+func hub_desk() -> bool:
+	if not is_instance_valid(hub) or not hub.live or hub.mode != "desk" or hub.win != "" or hub.intro_on():
+		return false
+	for n: Variant in [menu, pick, setmenu, links_chart, patch_board, workshop, settings, controls, feedback, whats_new]:
+		if is_instance_valid(n):
+			return false
+	return true
+
+
+## M141.1: the screen point over hub frame px `p` (the hub's input `at`, inverted).
+func hub_to_screen(p: Vector2) -> Vector2:
+	return (p + hub.position) * k + _ui.position
+
+
+## M141.1: the art frame on the screen, screen px.
+func frame_rect() -> Rect2:
+	return Rect2(_ui.position if _ui != null else Vector2.ZERO, Vector2(art * k))
+
+
+## M141: a dialogue that reads the pad itself is up (the Shop's, the training ground's: d-pad, A, B),
+## or the end screen (A: the hub, B: again): the pad passes through PadCursor untouched.
+func pad_native() -> bool:
+	var shop_mod := card.module("shop") if card != null else null
+	var shop_panel := (shop_mod.get(&"panel") if shop_mod != null else null) as ShopPanel
+	if is_instance_valid(shop_panel) and not shop_panel.done:
+		return true
+	if training != null and training.panel_open():
+		return true
+	return ended != &"" and not is_instance_valid(feedback) and not is_instance_valid(settings) \
+			and not is_instance_valid(controls) and not is_instance_valid(menu)
 
 
 func _build(seed_n: int, tut := false, train := false) -> void:
@@ -1145,6 +1203,8 @@ func module_key(id: String) -> int:
 ## keys are physical: "A", not "Q", on AZERTY).
 func module_key_label(id: String) -> String:
 	var i := module_key(id)
+	if i >= 0 and InputSetup.pad_used:
+		return InputSetup.button_name(MODULE_PADS[i])   # M141: the d-pad / L3 while the pad is played
 	return InputSetup.physical_cap(MODULE_KEYS[i]) if i >= 0 else ""
 
 
@@ -1177,6 +1237,7 @@ func _module_keys_tick() -> void:
 			caps[id] = module_key_label(id)
 			used += 1
 	KitCard.mod_keys = caps
+	KitCard.use_key = InputSetup.cap(&"interact", "E")   # M141: the pad's button while the pad is played
 	_lend_q(used >= 2)
 	if module_key_pressed("booster"):
 		press(&"open_pack")
@@ -1645,7 +1706,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	# M87: the feedback panel types (M, - and = are letters there) and the controls card waits for a key.
-	for overlay: Variant in [feedback, controls, settings, whats_new]:
+	for overlay: Variant in [feedback, controls, settings, setmenu, whats_new]:
 		if is_instance_valid(overlay):
 			var at := Vector2.INF
 			if event is InputEventMouse:
@@ -1800,7 +1861,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## The menu on top (the highest z of those up), null none.
 func top_menu() -> Node2D:
 	var top: Node2D = null
-	for n: Variant in [title, hub, menu, pick, feedback, settings, controls, whats_new]:
+	for n: Variant in [title, hub, menu, pick, feedback, setmenu, settings, controls, whats_new]:
 		if is_instance_valid(n) and (top == null or (n as Node2D).z_index > top.z_index):
 			top = n
 	return top
@@ -1867,6 +1928,37 @@ func open_settings() -> void:
 	_ui.add_child(settings)
 	Sound.ui(&"ui_open")   # M140
 	RunState.set_pause(SETTINGS_PAUSE, true)
+
+
+## M141: the title's (and the hub's) SETTINGS menu, over the screen; the board or the card it opens
+## sits over it, and closing that comes back to it.
+func open_setmenu() -> void:
+	if is_instance_valid(setmenu):
+		return
+	setmenu = CardTitle.settings_menu()
+	setmenu.name = "SettingsMenu"
+	setmenu.position = menu_at(Vector2(setmenu.plate_w(), setmenu.plate_h()))
+	setmenu.z_index = 52
+	setmenu.chosen.connect(_on_setmenu)
+	_ui.add_child(setmenu)
+	Sound.ui(&"ui_open")
+
+
+func close_setmenu() -> void:
+	if is_instance_valid(setmenu):
+		setmenu.queue_free()
+		Sound.ui(&"ui_back")
+	setmenu = null
+
+
+func _on_setmenu(id: String) -> void:
+	match id:
+		CardTitle.VIDEO:
+			open_settings()
+		CardTitle.CONTROLS:
+			open_controls()
+		CardTitle.BACK:
+			close_setmenu()
 
 
 ## A setting changed on the board (already live): the window follows WINDOW and WINDOW SCALE.
@@ -2057,7 +2149,7 @@ func _on_hub(id: String) -> void:
 			tutorial_to_hub = true   # M117: its way out comes back here
 			play_tutorial()
 		CardHub.SETTINGS:
-			open_settings()
+			open_setmenu()   # M141: as the title's
 		CardHub.PATCH_NOTES:
 			open_patch_board()
 		CardHub.UPGRADES:
@@ -2110,7 +2202,7 @@ func _on_title(id: String) -> void:
 		CardTitle.CONTROLS:
 			open_controls()
 		CardTitle.SETTINGS:
-			open_settings()
+			open_setmenu()   # M141: VIDEO & SOUND, CONTROLS, BACK
 		CardTitle.FEEDBACK:
 			open_feedback()
 		CardTitle.LOG:
@@ -3487,6 +3579,12 @@ func open_controls() -> void:
 
 func close_controls() -> void:
 	if is_instance_valid(controls):
+		# M141: the CONTROLLER page's settings go to the save in one write, as SETTINGS' do.
+		var values := {}
+		for key: String in controls.touched:
+			values[key] = Settings.get_value(key)
+		if not values.is_empty():
+			CardProfile.store_many(values)
 		controls.queue_free()
 	controls = null
 	RunState.set_pause(CONTROLS_PAUSE, false)

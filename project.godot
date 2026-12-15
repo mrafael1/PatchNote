@@ -6,8 +6,12 @@ config_version=5
 [application]
 
 config/name="Patch Notes"
-run/main_scene="res://card/card_game.tscn"
+run/main_scene="res://card/boot_screen.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+boot_splash/bg_color=Color(0.054902, 0.039216, 0.094118, 1)
+boot_splash/image="res://boot/splash.png"
+boot_splash/stretch_mode=1
+boot_splash/use_filter=false
 
 [autoload]
 

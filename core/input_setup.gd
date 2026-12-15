@@ -59,6 +59,14 @@ func _init() -> void:
 	_bind(&"debug_prompt", [_key(KEY_F6)])
 	_bind(&"debug_bot", [_key(KEY_F7)])
 	_bind(&"debug_session", [_key(KEY_F9)])   # Shift+F9 ships without the screen
+	# M141: Godot 4.7's built-in ui_accept / ui_cancel have no pad button: the pad's A and B (the Shop's
+	# and the training ground's dialogues read them; the BUTTON LAYOUT swaps them with the rest).
+	for pair: Array in [[&"ui_accept", JOY_BUTTON_A], [&"ui_cancel", JOY_BUTTON_B]]:
+		var has := false
+		for ev in InputMap.action_get_events(pair[0]):
+			has = has or ev is InputEventJoypadButton
+		if InputMap.has_action(pair[0]) and not has:
+			InputMap.action_add_event(pair[0], _pad(pair[1]))
 
 
 ## M47.3 (PLAN 1.16): the settings reach the engine at boot (buses, volumes; the window
@@ -71,6 +79,7 @@ func _ready() -> void:
 
 func _apply_settings() -> void:
 	Settings.apply()
+	apply_pad()   # M141: the pad's layout and dead zone
 
 
 ## M47.3: "Mute when unfocused" mutes Master while the window has no focus.
@@ -138,6 +147,10 @@ static var test_layout := Callable()
 ## M114: an action's key as a cap reads it, upper case ("E", "SHIFT"; on AZERTY "A" for
 ## weapon_prev), `fallback` when it has no key.
 static func cap(action: StringName, fallback: String) -> String:
+	if pad_used:
+		var p := pad_label(action)   # M141: the pad's button while the pad is played
+		if p != "":
+			return p
 	var k := key_label(action)
 	return (k if k != "" else fallback).to_upper()
 
@@ -166,7 +179,9 @@ static func expand_keys(text: String, to_label := Callable()) -> String:
 		if close < 0:
 			break
 		var action := out.substr(at + 5, close - at - 5)
-		var label := key_label(StringName(action), to_label)
+		var label := pad_label(StringName(action)) if pad_used and not to_label.is_valid() else ""   # M141
+		if label == "":
+			label = key_label(StringName(action), to_label)
 		if label == "":
 			label = action
 		out = out.left(at) + label + out.substr(close + 1)
@@ -186,6 +201,152 @@ static func keys_problem(text: String) -> String:
 			return "unknown action {key:%s} in '%s'" % [action, text]
 		at = text.find("{key:", close)
 	return ""
+
+
+# --- M141: the gamepad's state, names and settings ----------------------------------------------
+
+const PAD_XBOX := &"xbox"
+const PAD_SWITCH := &"switch"
+## The names printed on an Xbox pad and a Switch pad at each place (Godot reads a pad by place: the
+## bottom face button is JOY_BUTTON_A on both, labelled A on Xbox, B on Switch).
+const XBOX_BUTTONS := {
+	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
+	JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_BACK: "VIEW",
+	JOY_BUTTON_START: "MENU", JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_RIGHT_STICK: "R3",
+	JOY_BUTTON_DPAD_UP: "D-UP", JOY_BUTTON_DPAD_DOWN: "D-DOWN", JOY_BUTTON_DPAD_LEFT: "D-LEFT",
+	JOY_BUTTON_DPAD_RIGHT: "D-RIGHT", JOY_BUTTON_GUIDE: "HOME",
+}
+const SWITCH_BUTTONS := {
+	JOY_BUTTON_A: "B", JOY_BUTTON_B: "A", JOY_BUTTON_X: "Y", JOY_BUTTON_Y: "X",
+	JOY_BUTTON_LEFT_SHOULDER: "L", JOY_BUTTON_RIGHT_SHOULDER: "R", JOY_BUTTON_BACK: "-",
+	JOY_BUTTON_START: "+",
+}
+const XBOX_AXES := {JOY_AXIS_TRIGGER_LEFT: "LT", JOY_AXIS_TRIGGER_RIGHT: "RT", JOY_AXIS_LEFT_X: "LS",
+	JOY_AXIS_LEFT_Y: "LS", JOY_AXIS_RIGHT_X: "RS", JOY_AXIS_RIGHT_Y: "RS"}
+const SWITCH_AXES := {JOY_AXIS_TRIGGER_LEFT: "ZL", JOY_AXIS_TRIGGER_RIGHT: "ZR"}
+## Settings' pad_dead, by its value (0 / 1 / 2).
+const PAD_DEADS: Array[float] = [0.12, 0.2, 0.3]
+## The actions a stick moves (their dead zone follows pad_dead).
+const STICK_ACTIONS: Array[StringName] = [&"move_left", &"move_right", &"move_up", &"move_down",
+	&"aim_left", &"aim_right", &"aim_up", &"aim_down"]
+
+## The last input was the pad's: the prompts show its buttons (cap, expand_keys).
+static var pad_used := false
+## The kind of the pad last used (its names; AUTO's A / B).
+static var pad_kind := PAD_XBOX
+## A and B are swapped in the input map now (pad_layout NINTENDO, or AUTO on a Switch pad).
+static var pad_swapped := false
+
+
+## The kind of pad named `joy_name` (Input.get_joy_name): a Nintendo pad, else Xbox's names.
+static func kind_of(joy_name: String) -> StringName:
+	var n := joy_name.to_lower()
+	for word: String in ["nintendo", "switch", "pro controller", "joy-con", "joycon"]:
+		if n.contains(word):
+			return PAD_SWITCH
+	return PAD_XBOX
+
+
+## The pad `device` was used: the prompts turn to its names, its A / B follow the layout setting.
+static func pad_touched(device: int) -> void:
+	pad_used = true
+	var kind := kind_of(Input.get_joy_name(device))
+	if kind != pad_kind:
+		pad_kind = kind
+		apply_pad()
+
+
+## The name printed on the pad last used at button place `b`.
+static func button_name(b: JoyButton) -> String:
+	if pad_kind == PAD_SWITCH and SWITCH_BUTTONS.has(b):
+		return SWITCH_BUTTONS[b]
+	return String(XBOX_BUTTONS.get(b, "?"))
+
+
+## ...and at axis `a` (a trigger, a stick).
+static func axis_name(a: JoyAxis) -> String:
+	if pad_kind == PAD_SWITCH and SWITCH_AXES.has(a):
+		return SWITCH_AXES[a]
+	return String(XBOX_AXES.get(a, "?"))
+
+
+## The pad's name for `action` (its first pad event in the input map), "" when it has none.
+static func pad_label(action: StringName) -> String:
+	if not InputMap.has_action(action):
+		return ""
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventJoypadButton:
+			return button_name((ev as InputEventJoypadButton).button_index)
+		if ev is InputEventJoypadMotion:
+			return axis_name((ev as InputEventJoypadMotion).axis)
+	return ""
+
+
+## The pad's name for the Xbox name `xbox` ("A", "RT", ...) as the pad last used prints it at that
+## place (the controls card's rows are written in Xbox names).
+static func pad_name(xbox: String) -> String:
+	for b: JoyButton in XBOX_BUTTONS:
+		if XBOX_BUTTONS[b] == xbox:
+			return button_name(b)
+	for a: JoyAxis in XBOX_AXES:
+		if XBOX_AXES[a] == xbox:
+			return axis_name(a)
+	return xbox
+
+
+## A and B should be swapped now (pad_layout, the kind of pad last used).
+static func want_swap() -> bool:
+	match int(Settings.get_value("pad_layout")):
+		1:
+			return false
+		2:
+			return true
+	return pad_kind == PAD_SWITCH
+
+
+## The place that confirms (takes, clicks) and the one that goes back, after the layout.
+static func confirm_button() -> JoyButton:
+	return JOY_BUTTON_B if pad_swapped else JOY_BUTTON_A
+
+
+static func back_button() -> JoyButton:
+	return JOY_BUTTON_A if pad_swapped else JOY_BUTTON_B
+
+
+## A pad button event's place after the layout: what A and B do, wherever they are.
+static func logical(b: JoyButton) -> JoyButton:
+	if pad_swapped and (b == JOY_BUTTON_A or b == JOY_BUTTON_B):
+		return JOY_BUTTON_B if b == JOY_BUTTON_A else JOY_BUTTON_A
+	return b
+
+
+## The sticks' dead zone (the setting).
+static func pad_dead() -> float:
+	return PAD_DEADS[clampi(int(Settings.get_value("pad_dead")), 0, 2)]
+
+
+## The pad settings reach the input map: A and B swapped or not (every action's A and B events trade
+## places, the built-in ui_accept / ui_cancel too), the stick actions' dead zone.
+static func apply_pad() -> void:
+	var want := want_swap()
+	if want != pad_swapped:
+		for action in InputMap.get_actions():
+			for ev in InputMap.action_get_events(action):
+				var b := ev as InputEventJoypadButton
+				if b != null and (b.button_index == JOY_BUTTON_A or b.button_index == JOY_BUTTON_B):
+					b.button_index = JOY_BUTTON_B if b.button_index == JOY_BUTTON_A else JOY_BUTTON_A
+		pad_swapped = want
+	for action in STICK_ACTIONS:
+		if InputMap.has_action(action):
+			InputMap.action_set_deadzone(action, maxf(pad_dead(), 0.05))
+	HumanInput.assist_on = int(Settings.get_value("pad_assist")) != 0   # M141.1
+
+
+## A pad button bound at runtime (CardGame's interact) at its place after the layout.
+static func pad_event(b: JoyButton) -> InputEventJoypadButton:
+	var e := InputEventJoypadButton.new()
+	e.button_index = logical(b)
+	return e
 
 
 func _bind(action: StringName, events: Array) -> void:
