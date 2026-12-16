@@ -39,11 +39,12 @@ const COMFORT := [
 ]
 const GROUPS := [["SOUND", SOUND], ["DISPLAY", DISPLAY], ["COMFORT", COMFORT]]
 const W := 300
-const H := 296                 ## M140: +2 rows (MUSIC, AMBIENCE). The board; its edge connector hangs 9 px under it, its shadow 3 px
+const H := 276                 ## The board; its edge connector hangs 9 px under it, its shadow 3 px (M145.2: H + 12 fits the 288 px room again with M140's 12 rows)
 const GX := 16                 ## a group's box
 const GW := W - 32
-const TOP := 38                ## the first group's top
-const ROW := 14
+const TOP := 36                ## the first group's top
+const ROW := 13                ## M145.2: 14 -> 13 (M140's MUSIC and AMBIENCE rows pushed the board out of the room)
+const GAP := 13                ## M145.2: the space between two groups' boxes (was 15)
 const TITLE := "SETTINGS"
 
 var sel := 0
@@ -114,7 +115,7 @@ static func row_y(i: int) -> int:
 		var count: int = (g[1] as Array).size()
 		if i < n + count:
 			return y + 13 + (i - n) * ROW
-		y += count * ROW + 6 + 15
+		y += count * ROW + 6 + GAP
 		n += count
 	return -100
 
@@ -429,7 +430,7 @@ static func art(s: int) -> KitBuf:
 				frame_row(b, GX + 5, ry, GW - 10, 13)
 			KitArt.text(b, String(grows[i][1]), GX + 10, ry + 3, KitArt.c("gold", 4) if on else (KitArt.c("bone", 3) if lv else m[2]))
 			_hw(b, grows[i], GX + GW - 9, ry + 3, on)
-		y += gh + 15
+		y += gh + GAP
 		n += grows.size()
 	return finish(b, w, h)
 

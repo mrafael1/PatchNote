@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M145.1"
+const BUILD := "M145.2"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -1052,10 +1052,21 @@ func room() -> StageRoom:
 ## M79d: the bits and hearts on the last room's floor are kept in its memory (floor_items) and
 ## this room's lie where they were.
 func enter_room(index: int, from: String) -> void:
+	if shipped and ended == &"":
+		# M145.2: the last boss is down and the run is won: leaving its room before the eject has
+		# played (a door, a Path route) ends the run here, as the eject would have.
+		for c in world.get_children():
+			if c is BossDeath:
+				(c as BossDeath).finished = true
+		_finish(&"clean")
+		return
 	if quantize != null:
 		quantize.on_room_entered(null)   # M138: a snapped fight left behind lets go of the world first
 	_keep_floor(current)
-	for group: StringName in [&"enemy", &"player_projectile", &"enemy_projectile", &"pickup"]:
+	# M145.2: the rank-6 traits' mines, caltrops, overcharge beams and burn zones, and Teleport's
+	# decoy, stay in the room they were left in (every room shares the world's coordinates).
+	for group: StringName in [&"enemy", &"player_projectile", &"enemy_projectile", &"pickup",
+			&"mine", &"caltrop", &"overcharge_beam", &"burn_line_zone", &"card_decoy"]:
 		for e in get_tree().get_nodes_in_group(group):
 			if e.get_parent() != null:
 				e.get_parent().remove_child(e)
@@ -1262,6 +1273,8 @@ func module_key_pressed(id: String) -> bool:
 	var i := module_key(id)
 	if i < 0:
 		return false
+	if Engine.get_physics_frames() <= _route_frame + 1:
+		return false   # M145.2: the press that took a HOTFIX line (or closed the route screen) uses no module
 	if MODULE_KEYS[i] == KEY_SPACE and strategy != null and (strategy.holding() or strategy.space_eaten()):
 		return false   # M128: Space ends your turn; the module on it (Parry) waits for a fresh press
 	if turn_fight():
@@ -1350,9 +1363,11 @@ func _physics_process(delta: float) -> void:
 		perch.on_fight_over()   # M116.1: a line that waited is said now
 		if r.kind == StageRoom.BOSS:
 			# The boss is down: the arena unseals; its reward comes when it has glitched out.
-			for s: String in r.sides():
-				room_view.set_door(s, "open", true)
-			_door_hold = Time.get_ticks_msec() + RoomView.OPEN_MS
+			# M145.2: not the last boss's: the run ends when it has ejected, so the arena stays shut.
+			if not shipped:
+				for s: String in r.sides():
+					room_view.set_door(s, "open", true)
+				_door_hold = Time.get_ticks_msec() + RoomView.OPEN_MS
 			if not shipped:   # M81c: the last boss: Blob's "PATCHED. ...SHIP IT." stands, no offer
 				if BOSS_DOWN_LINES.has(stage_no):
 					# M110b: ROOT is a mid-run boss now: it is down, the bug is not. M111b: VSYNC.SYS too.
@@ -3486,7 +3501,10 @@ func take_drop(i: int) -> bool:
 	var d := dropped[i]
 	var id := String(d["id"])
 	if card.has(id):
-		_forget_drop(id)
+		# M145.2: a copy of a module the card holds goes alone: nothing was taken, so its starter
+		# kit or recompile group stays on the floor.
+		dropped.remove_at(i)
+		_show_drops()
 		return false
 	if card.full():
 		_offer_keep = offer
@@ -3643,6 +3661,11 @@ func _finish(how: StringName) -> void:
 		return
 	ended = how
 	RunState.set_pause(END, true)
+	# M145.2: the modules' slow-downs stop with the run (their ticks no longer run), so the end
+	# card's sounds and the time scale behind it are not left at Slow motion's or the Katana's.
+	for id: StringName in [&"card_slow", &"card_antic", &"card_katana_slow"]:
+		RunState.clear_time_factor(id)
+		RunState.clear_player_factor(id)
 	# M87: a logged run (a real boot, not the tutorial) writes its line. M88 (owner 2026-12-06): no
 	# feedback panel after each death any more (the start screen's FEEDBACK button has it); the line is
 	# written at once with feedback "none".
@@ -3943,20 +3966,33 @@ func _gun_locker(lv: int) -> void:
 		floor_guns.guns.back()["starter"] = true
 
 
-## A GUN LOCKER gun taken: V0.1 swaps it for the gun in hand (the pistol is gone, not dropped);
+## A GUN LOCKER gun taken: V0.1 swaps it for the starting pistol (the pistol is gone, not dropped);
 ## V1.0 and OC put it in the free holster slot. True when it is in the hand.
-func take_starter_gun(id: String) -> bool:
+## M145.2: any other hand (the pistol already swapped, the Katana's blade, a full holster, the gun
+## already held) takes it as a floor gun (hand_gun): the gun it replaces drops at `spot`, the
+## blade keeps its slot.
+func take_starter_gun(id: String, spot := Vector2.INF) -> bool:
 	var lo := loadout()
 	var def := WeaponDB.get_weapon(StringName(id))
 	if lo == null or def == null:
 		return false
 	var at := lo.active
-	if locker >= 1 and not lo.hand_full():
+	var pistol := -1   # V0.1: the run's starting pistol's slot (the one in hand first)
+	for i in lo.slots.size():
+		if lo.slots[i].def.id == lo.start_id and not CardGuns.is_blade(lo.slots[i]) and (pistol < 0 or i == at):
+			pistol = i
+	if lo.held(StringName(id)) == null and locker >= 1 and not lo.hand_full():
 		lo.slots.append(Weapon.new(def, 1, lo.curve))
 		at = lo.slots.size() - 1
 		lo.select_slot(at)
-	elif not lo.replace_slot(at, StringName(id), 1):
-		return false
+	elif lo.held(StringName(id)) == null and locker == 0 and pistol >= 0:
+		at = pistol
+		if not lo.replace_slot(at, StringName(id), 1):
+			return false
+	else:
+		if spot == Vector2.INF and is_instance_valid(player):
+			spot = player.global_position
+		return hand_gun(id, null, spot) != null
 	tower.stamp(at)
 	EventBus.weapon_changed.emit(lo.current().def.id, lo.current().rank)
 	return true

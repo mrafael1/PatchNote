@@ -223,11 +223,19 @@ func _draw() -> void:
 		var qs := [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]
 		for q in 4:
 			var side: Vector2 = qs[q]
-			if g > 0.2 and (int(g * 30.0) + q) % 2 == 1:
+			if not shard_shown(g, q, calm):
 				continue   # the last frames blink out
 			var off := Vector2(roundf(side.x * (4.0 + g * 40.0)), roundf(-20.0 * g + 120.0 * g * g) + (2.0 if side.y > 0 else 0.0))
 			_floppy(_floppy_at + off, func(c: int, r: int) -> bool:
 				return (c < 5 if side.x < 0 else c >= 5) and (r < 5 if side.y < 0 else r >= 5))
+
+
+## M145.2: floppy piece `q` at `g` seconds into its fall: it blinks out over the last frames
+## (~15 Hz); under reduce_flashing (`calm`) it just goes at once, no blink.
+static func shard_shown(g: float, q: int, calm: bool) -> bool:
+	if g <= 0.2:
+		return true
+	return not calm and (int(g * 30.0) + q) % 2 == 0
 
 
 func _floppy(at: Vector2, keep: Callable) -> void:

@@ -9,7 +9,7 @@ extends SceneTree
 ## Never opens the save (the run scene does not). The elite mid-fight, the key card on the
 ## floor and in the HUD slot, the fountain before and after, the locked boss door, the boss in
 ## both phases with an attack telegraphed, a glitch frame, the reward chip, the terminal, the
-## end summary, the minimap with its icons. A hard timer quits the tool whatever happens.
+## end summary, the minimap with its icons; M145.2: the Rewire overlay lit by a pad (`--only=rewire`). A hard timer quits the tool whatever happens.
 
 const HARD_QUIT := 240.0
 var _dir := "res://.check/m71c"
@@ -268,6 +268,21 @@ func _run() -> void:
 		_game.terminal.buy(_game.terminal.deploy_index())
 		await _wait(12)
 		await _shot("22_end_summary")
+
+	if _want("rewire"):
+		# M145.2: the Rewire overlay driven without a mouse (a pad or the arrow keys).
+		await _boot("terminal", ["gold", "booster"])
+		_game.bits = 999
+		_game.terminal.open_rewire()
+		_game.terminal.pad_step(Vector2i.RIGHT)   # ROLL lit
+		await _wait(12)
+		await _shot("24_rewire_pad_roll")
+		_game.terminal.pad_step(Vector2i.DOWN)   # a chip in the socket, CONFIRM lit
+		await _wait(12)
+		await _shot("25_rewire_pad_confirm")
+		_game.terminal.pad_step(Vector2i.RIGHT)   # the first LINK BOOST card
+		await _wait(12)
+		await _shot("26_rewire_pad_link")
 
 	if _want("map"):
 		# The minimap with every room seen: walk the whole stage by hand.

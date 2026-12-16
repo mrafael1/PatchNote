@@ -291,6 +291,7 @@ func knock_offline(index: int, seconds := -1.0) -> bool:
 	if m.state >= CardModule.OVERCLOCKED:
 		secs *= Tuning.card_offline_oc
 	offline[m] = secs
+	m.on_offline(true)   # M145.2: no tick runs while offline: what only its tick ends, ends here
 	_dash_lock()
 	return true
 
@@ -312,6 +313,7 @@ func restore(index: int) -> bool:
 	if m == null or not offline.has(m):
 		return false
 	offline.erase(m)
+	m.on_offline(false)   # M145.2
 	restored += 1
 	_dash_lock()
 	return true

@@ -80,6 +80,16 @@ func on_room_entered(_room: StageRoom) -> void:
 	_stunned = {}
 
 
+## M145.2: knocked offline (a Kernel Jammer, ROOT) in form, the form ends (no roar) and its stuns
+## let go: no tick runs while offline, so the beast would stand frozen with the guns locked.
+func on_offline(on: bool) -> void:
+	if not on:
+		return
+	if in_form():
+		_end(false)
+	_unstun_all()
+
+
 ## A kill fills the gauge; in form it adds time instead (overclocked). An elite's attack is kept.
 func on_kill(enemy: Node, _info: DamageInfo) -> void:
 	if enemy != null and enemy.get(&"card_elite") == true:

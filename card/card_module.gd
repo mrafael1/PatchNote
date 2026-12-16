@@ -89,6 +89,22 @@ func on_eject() -> void:
 	pass
 
 
+## M145.2: its bay went offline (on: a Kernel Jammer, ROOT; GameCard.knock_offline) or came back
+## (off: GameCard.restore). No tick runs while it is offline, so an effect that only its tick ends
+## (Slow motion's slow, Transform's form) ends here.
+func on_offline(_on: bool) -> void:
+	pass
+
+
+## M145.2: in beast form from 1.0 the dash key is Transform's leap (Transform.take_keys): a module on
+## the dash key (Teleport, Grapple, Slow motion, Trace) leaves the press alone.
+func dash_eaten() -> bool:
+	if game == null or game.card == null:
+		return false
+	var t := game.card.module("transform")
+	return t != null and t.state >= ONE and bool(t.call(&"in_form"))
+
+
 ## M78a: the player moved units between bays (GameCard.move; `slot` is this module's bay now,
 ## maybe a new one). Every slotted module hears it. Not an eject: everything it holds stays.
 func on_moved() -> void:

@@ -104,29 +104,31 @@ func _read_save() -> Dictionary:
 
 # --- the board -----------------------------------------------------------------------------------
 
-func test_the_board_has_three_groups_and_ten_rows() -> void:
+func test_the_board_has_three_groups_and_twelve_rows() -> void:
 	assert_eq(SettingsBoard.GROUPS.size(), 3)
-	assert_eq(SettingsBoard.keys(), ["vol_master", "vol_sfx", "vol_ui", "mute_unfocused", "window_mode", "window_scale",
-			"vsync", "fps_cap", "shake", "reduce_flashing"] as Array[String])
+	assert_eq(SettingsBoard.keys(), ["vol_master", "vol_sfx", "vol_ui", "vol_music", "vol_ambience", "mute_unfocused",
+			"window_mode", "window_scale", "vsync", "fps_cap", "shake", "reduce_flashing"] as Array[String],
+			"M140: MUSIC and AMBIENCE")
 	for key in SettingsBoard.keys():
 		assert_true(key in CardProfile.KEYS, "%s is kept in the save" % key)
 	assert_false("text_speed" in SettingsBoard.keys(), "the old game's keys stay hidden")
 	var b := SettingsBoard.art(0)
 	assert_eq(b.img.get_size(), Vector2i(SettingsBoard.W + 3, SettingsBoard.H + 12))
 	assert_lte(SettingsBoard.H + 12, StageRoom.art_size().y, "the board fits in the room")
-	assert_lt(SettingsBoard.row_y(9) + 13, SettingsBoard.H - 24, "the last row clears the legend")
+	assert_lt(SettingsBoard.row_y(11) + 13, SettingsBoard.H - 24, "the last row clears the legend")
 
 
 func test_the_readouts_and_the_defaults() -> void:
 	var r: Array = SettingsBoard.rows()
 	assert_eq(SettingsBoard.readout(r[0]), "100", "master at 100")
-	assert_eq(SettingsBoard.readout(r[3]), "OFF")
-	assert_eq(SettingsBoard.readout(r[4]), "BORDERLESS", "M114: absent reads as borderless, the run's boot")
-	assert_eq(SettingsBoard.readout(r[5]), "FIT")
-	assert_eq(SettingsBoard.readout(r[7]), "NONE")
+	assert_eq(SettingsBoard.readout(r[3]), "100", "M140: music at 100")
+	assert_eq(SettingsBoard.readout(r[5]), "OFF")
+	assert_eq(SettingsBoard.readout(r[6]), "BORDERLESS", "M114: absent reads as borderless, the run's boot")
+	assert_eq(SettingsBoard.readout(r[7]), "FIT")
+	assert_eq(SettingsBoard.readout(r[9]), "NONE")
 	assert_false(SettingsBoard.live("window_scale"), "WINDOW SCALE is off outside WINDOWED")
 	Settings.set_value("window_scale", 1.5)
-	assert_eq(SettingsBoard.readout(r[5]), "X1", "the old game's 1.5 reads as x1")
+	assert_eq(SettingsBoard.readout(r[7]), "X1", "the old game's 1.5 reads as x1")
 
 
 func test_keys_move_and_change_and_skip_a_dead_row() -> void:
@@ -140,26 +142,25 @@ func test_keys_move_and_change_and_skip_a_dead_row() -> void:
 	b.handle(_key(KEY_D))
 	assert_almost_eq(float(Settings.get_value("vol_master")), 0.9, 0.001, "D: a tenth up")
 	assert_almost_eq(AudioBuses.volume(&"Master"), 0.9, 0.01, "live on the bus")
-	b.handle(_key(KEY_DOWN))
-	b.handle(_key(KEY_DOWN))
-	b.handle(_key(KEY_DOWN))
-	assert_eq(b.sel, 3)
+	for i in 5:
+		b.handle(_key(KEY_DOWN))
+	assert_eq(b.sel, 5, "MUTE WHEN UNFOCUSED (M140: under MUSIC and AMBIENCE)")
 	b.handle(_key(KEY_ENTER))
 	assert_true(bool(Settings.get_value("mute_unfocused")), "Enter flips a switch")
 	b.handle(_key(KEY_DOWN))
-	assert_eq(b.sel, 4, "WINDOW")
+	assert_eq(b.sel, 6, "WINDOW")
 	b.handle(_key(KEY_DOWN))
-	assert_eq(b.sel, 6, "WINDOW SCALE is skipped while borderless")
+	assert_eq(b.sel, 8, "WINDOW SCALE is skipped while borderless")
 	b.handle(_key(KEY_UP))
 	b.handle(_key(KEY_RIGHT))
 	assert_eq(int(Settings.get_value("window_mode")), 0, "a choice wraps: BORDERLESS -> WINDOWED")
 	b.handle(_key(KEY_DOWN))
-	assert_eq(b.sel, 5, "...and WINDOW SCALE is live now")
+	assert_eq(b.sel, 7, "...and WINDOW SCALE is live now")
 	b.handle(_key(KEY_RIGHT))
 	assert_eq(float(Settings.get_value("window_scale")), 1.0, "FIT -> X1")
-	for i in 6:
+	for i in 8:
 		b.handle(_key(KEY_UP))
-	assert_eq(b.sel, 9, "up wraps to REDUCE FLASHING")
+	assert_eq(b.sel, 11, "up wraps to REDUCE FLASHING")
 	b.handle(_key(KEY_SPACE))
 	assert_true(SaveGame.reduce_flashing(), "SaveGame's own key flips too")
 	assert_eq(seen, ["vol_master", "vol_master", "vol_master", "mute_unfocused", "window_mode", "window_scale",
@@ -184,13 +185,13 @@ func test_the_mouse_sets_a_meter_and_steps_a_choice() -> void:
 	assert_eq(b.sel, 1)
 	b.handle(click, Vector2(x0 - 2, SettingsBoard.row_y(1) + 5))
 	assert_almost_eq(float(Settings.get_value("vol_sfx")), 0.0, 0.001, "left of the first: off")
-	b.handle(click, Vector2(xr - 3, SettingsBoard.row_y(7) + 5))
+	b.handle(click, Vector2(xr - 3, SettingsBoard.row_y(9) + 5))   # FPS CAP (M140: row 9)
 	assert_eq(int(Settings.get_value("fps_cap")), 30, "the right button: on")
-	b.handle(click, Vector2(xr - 11 - 66 - 5, SettingsBoard.row_y(7) + 5))
+	b.handle(click, Vector2(xr - 11 - 66 - 5, SettingsBoard.row_y(9) + 5))
 	assert_eq(int(Settings.get_value("fps_cap")), 0, "the left button: back")
 	var hover := InputEventMouseMotion.new()
-	b.handle(hover, Vector2(40, SettingsBoard.row_y(8) + 5))
-	assert_eq(b.sel, 8, "the mouse hovers a row")
+	b.handle(hover, Vector2(40, SettingsBoard.row_y(10) + 5))
+	assert_eq(b.sel, 10, "the mouse hovers a row")
 	var shut := []
 	b.closed.connect(func(k: Array) -> void: shut.append(k))
 	b.handle(click, SettingsBoard.back_rect().get_center())
@@ -222,6 +223,11 @@ func test_the_profile_keeps_the_settings_in_one_write() -> void:
 	assert_false(CardProfile.store_many({"vol_master": 3.0}), "out of range: nothing")
 	assert_false(CardProfile.store_many({"text_speed": 30}), "not the run's key: nothing")
 	assert_eq(CardProfile.writes, before + 1)
+	# M145.2: the rest of a batch is kept when one key is not the run's.
+	assert_true(CardProfile.store_many({"text_speed": 30, "vsync": false}), "the run's key still written")
+	assert_eq(_read_save().settings.vsync, false)
+	assert_false(_read_save().settings.has("text_speed"), "the other one dropped")
+	assert_eq(CardProfile.writes, before + 2, "one more write")
 	# A fresh process reads them back.
 	SaveGame.go_inert()
 	CardProfile.load_profile()
@@ -244,6 +250,8 @@ func test_settings_opens_from_the_start_screen() -> void:
 	assert_eq(CardTitle.IDS[1], CardTitle.SETTINGS, "SETTINGS second (M122: TUTORIAL left the title)")
 	assert_false(CardTitle.DIFFICULTY in CardTitle.IDS, "the pick shows Easy only")
 	game.title.take(CardTitle.IDS.find(CardTitle.SETTINGS))
+	assert_not_null(game.setmenu, "M141: the settings menu opens (VIDEO & SOUND, CONTROLS, BACK)")
+	game._unhandled_input(_key(KEY_ENTER))   # VIDEO & SOUND, lit first
 	assert_not_null(game.settings, "the board opens")
 	assert_true(is_instance_valid(game.title), "the start screen waits under it")
 	game._unhandled_input(_key(KEY_LEFT))
@@ -251,6 +259,10 @@ func test_settings_opens_from_the_start_screen() -> void:
 	assert_eq(game.title.sel, CardTitle.IDS.find(CardTitle.SETTINGS), "the title did not move")
 	game._unhandled_input(_key(KEY_ESCAPE))
 	assert_null(game.settings, "Esc closes it")
+	assert_not_null(game.setmenu, "back on the settings menu")
+	game._unhandled_input(_key(KEY_ESCAPE))
+	await wait_physics_frames(1)
+	assert_false(is_instance_valid(game.setmenu), "Esc: BACK")
 	assert_true(is_instance_valid(game.title) and get_tree().paused, "back on the start screen")
 
 

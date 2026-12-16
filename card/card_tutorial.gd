@@ -354,6 +354,8 @@ func _beat_tick(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if done or not waiting_next() or _beat_t < BEAT_MIN or (game != null and (is_instance_valid(game.controls) or is_instance_valid(game.links_chart))):
 		return
+	if game != null and _menu_over():
+		return   # M145.2: the pause menu's (or SETTINGS') Enter and clicks, not NEXT
 	var key := event as InputEventKey
 	var click := event as InputEventMouseButton
 	var pad := event as InputEventJoypadButton   # M141: the pad's Y is Enter here
@@ -370,6 +372,11 @@ func _input(event: InputEvent) -> void:
 		else:
 			next()
 		get_viewport().set_input_as_handled()
+
+
+## M145.2: a menu is over the room (the pause menu, the SETTINGS board or menu, the feedback panel).
+func _menu_over() -> bool:
+	return is_instance_valid(game.menu) or is_instance_valid(game.settings) or is_instance_valid(game.setmenu) or is_instance_valid(game.feedback)
 
 
 ## Now and nothing queued before it.

@@ -50,6 +50,21 @@ func on_slot() -> void:
 	charges = mini(charges, max_charges())
 
 
+## M145.2: the charges and the kills toward the next one stay in the chip (a swap's floor chip,
+## the armory's upgrade); the upgrade to 1.0 still brings its new charge full.
+func carry() -> Dictionary:
+	return {"charges": charges, "kills": kills, "state": base_state}
+
+
+func restore(d: Dictionary) -> void:
+	_filled = true
+	charges = int(d.get("charges", charges))
+	kills = int(d.get("kills", kills))
+	if int(d.get("state", base_state)) < ONE and base_state >= ONE:
+		charges += maxi(0, Tuning.card_flask_charges_1 - Tuning.card_flask_charges)
+	charges = clampi(charges, 0, max_charges())
+
+
 func on_state_changed() -> void:
 	# The upgrade to 1.0 brings its new charge full.
 	var more := Tuning.card_flask_charges_1 - Tuning.card_flask_charges if state == ONE else 0

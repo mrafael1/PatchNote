@@ -32,6 +32,11 @@ func on_slot() -> void:
 func on_eject() -> void:
 	game.endless = false
 	_mark(false)
+	# M145.2: a gun it marked that left the hand since (dropped on the floor, stored by Katana) is
+	# not endless any more either.
+	for w in _seen:
+		if w is Weapon and (w as Weapon).card_endless:
+			_endless(w, false)
 
 
 func _mark(on: bool) -> void:
@@ -39,6 +44,8 @@ func _mark(on: bool) -> void:
 		return
 	for w in game.loadout().slots:
 		_endless(w, on)
+		if on and not _seen.has(w):
+			_seen[w] = w.shots
 
 
 static func _endless(w: Weapon, on: bool) -> void:
