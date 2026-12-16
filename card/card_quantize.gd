@@ -658,6 +658,8 @@ func _adopt() -> void:
 		var f := {"node": e, "tile": at, "pat": pattern_of(e), "ph": foes.size() % 2, "st": "walk",
 			"dir": 1 if foes.size() % 2 == 0 else -1, "cdir": Vector2i.ZERO, "dizzy": 0, "plan": {}, "bite": null, "sweep": []}
 		foes.append(f)
+		if e.has_method(&"quantize_surface"):
+			e.call(&"quantize_surface")   # M145.1: a body hiding on its own clock comes up (the ROOTKIT)
 		_place(e, at)
 		if e is CharacterBody2D:
 			(e as CharacterBody2D).velocity = Vector2.ZERO

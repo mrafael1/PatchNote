@@ -1098,7 +1098,14 @@ var card_install_slow := 0.25        # at the slot, the game runs at this speed.
 var card_install_slow_s := 0.35      # ...this long (real seconds; never in the armory, never under reduce_flashing)
 var card_install_ease_s := 0.25      # ...then eases back to full speed over this
 var card_hurt_stop := 0.05           # M92: the hit-stop as the player is hit: the world runs at this speed...
-var card_hurt_stop_frames := 4       # ...for this many drawn frames (0: none; never under reduce_flashing)
+var card_hurt_stop_frames := 5       # ...for this many drawn frames (0: none; never under reduce_flashing). M145: 4 -> 5
+# M145 (owner 2026-12-16, mockup v50): more hit-stops, drawn frames at that speed (never under reduce_flashing)
+var card_heavy_kill_stop := 2        # a heavy single hit's kill: OVERFLOW RAIL, a LAUNCHER / RAM LAUNCHER blast, the dead-eye
+var card_elite_kill_stop := 4        # an elite's or a champion's kill
+var card_boss_kill_stop := 6         # a boss's kill (then its death plays)
+var card_shield_stop_frames := 5     # a shield took the hit (a module's guard, HOTFIX's first hit)
+var card_backup_stop_frames := 11    # BACKUP SAVE's revive (the reboot's still moment)
+var card_danger_frac := 0.25         # SYSTEM INSTABILITY: at this share of the max hearts or less (at least the last heart)
 # M74d: hovering a module unit on the tower shows its plate; it lingers this long after the mouse leaves.
 var card_hover_linger := 0.25
 # M74e (owner playtest): a boss drops an upgrade core where it died; walking onto it upgrades one
