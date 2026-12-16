@@ -278,6 +278,50 @@ reload in turn fights, RELOAD refills the magazine at once for one action (a sho
 of the 3 plays), SHOT is off on an empty magazine, Infinite ammo needs none; (4) elites and bosses
 have less HP in turn fights so fights don't drag; (5) a toggle turns STRATEGY MODE off and on.
 
+### 0.21 Learn by playing (owner 2026-12-16, mockup v51b/v51c; this section wins over 2.37-2.41 on the tutorial and over M139.1 on the first-boot order)
+
+The owner asked for a much simpler start where mechanics are found by playing (the mechanic only,
+inspired by Dead Cells and Hades: the first level is the tutorial). Evidence: FEEDBACK.md (a friend
+skipped the tutorial, died on Stage 2 once, then won runs 2 and 3); the M117 tutorial is 6 rooms
+and 13 NEXT stops before the first real fight, and never teaches shooting.
+
+1. **Order.** PLAY → intro → the hub, the robot already on RUN 1-4 → the run. The FIRST run only
+   (the profile has no `tutorial_done`) opens with a 4-room corridor, built by hand in front of
+   Stage 1's start room, outside the generated grid (the stage's map does not change). `hp_floor = 1`
+   in its rooms only (the hearts visibly stop at 1). Room 4's door opens on BOOT SECTOR's start room:
+   no loading screen. Later runs start at BOOT SECTOR.
+2. **The four rooms**, one SYSOP line each (two at most), no NEXT stop:
+   (1) POWER ON: move, dash through the firewall. (2) FIRST BLOOD: three sleeping bugs; click to
+   shoot, the mouse aims; the R line only if the magazine empties; the third bug wakes.
+   (3) FIRST MODULE: a carrier holds the **Parry** chip; kill it, E takes it; then one shooter fires
+   slow shots and SPACE as one arrives sends it back toward the pointer. (4) INSTALLER.EXE as today;
+   its ring shots can be parried, so it passes by dashing through the gap or by parrying. On the
+   exit: +20 BYTES and SYSOP's "TAB: LINKS AND CODEX." **No Grapple in the corridor** (it takes the
+   dash key, which room 4 needs). No Auto-fire either (it turns the fire button off).
+3. **Hub.** UPGRADES, CODEX and RUN 1-7 stay locked until the first run ends (any ending), then
+   open, each with its own small effect; UPGRADES flashes and SYSOP explains BYTES. The 5th bay is
+   installed with the save (no animation); the workshop's hologram reads INSTALLED FOR THE PLAYTEST.
+   The TUTORIAL folder stays open, not highlighted, and replays the corridor alone. The old links and
+   workshop rooms go.
+4. **SYSOP coach lines.** About 8 first-time lines in SYSOP's console, with the tutorial's
+   `TutorialGuide` marks where useful: a chip on the floor (E); two held modules that could link; the
+   first link formed; a full card and a new chip (swap); the first armory; the first core; the first
+   secret combo; the first death (on FATAL ERROR, aimed at what the run did not do) and the hub after
+   it (UPGRADES). Rules: once per save (a sparse `CardProfile` key per line); never mid-fight (it waits
+   for the room's clear, one a room, the rest queue); skipped when the player already did the thing;
+   SETTINGS > COMFORT > SYSOP TIPS turns them off. Presentation only: no RNG, no gameplay read.
+   **No TIPS tab:** Tab stays LINKS + CODEX.
+5. **Run-1 combo bias: RICOCHET** (Parry + Infinite ammo). In the first run, while Parry is on the
+   card, the module offers lean toward Infinite ammo. A bias, never a guarantee: it changes the
+   weights of the offer's existing pick_rng draws, never adds a draw, and runs only with an active
+   profile (card_hash runs have none: the hash must not move; check it). Runs 2 and later: no bias
+   yet (the legendary-hunt idea of v51b stays open).
+6. **Save and telemetry** only gain keys: the coach flags; `tutorial_rooms` counts the corridor's
+   rooms.
+
+Split: M146 the corridor, the run start and the hub lock; M146.1 the coach lines; M146.2 the run-1
+bias.
+
 ## 1. Contracts
 
 ### 1.1 Determinism
@@ -1780,6 +1824,7 @@ Owner 2026-12-13: a permanent LINKS chart, "understood at a glance, pixel art ov
 **Review.** One build.
 
 ## 3. Still open (each with a proposed default)
+- **0.21 (v51c):** my defaults: a run quit inside the corridor replays the corridor at the next PLAY (`tutorial_done` is set on room 4's exit); the corridor's 20 BYTES are kept even if the run dies on Stage 1; the run-1 bias weights Infinite ammo x3 among the eligible modules (never forced); no bias from run 2. Right?
 - **M144 (2.84):** my defaults: ROOMS CLEANED a plain number (no cleared/total); SYSOP's lines three per ending (mine); Esc and the pad's back take HUB; the records are per mode (RUN 1-7 / RUN 1-4) and only real runs set them; the count ticks with the hub's drive-head tick. Right, and is ~4 s the right length?
 - **M143 (2.83):** my defaults: boss slow-motion 0.3 for 0.3 s then eased back over 0.45 s; a 0.16 s bone flash; 40 marks a room kept for the stage; stray bits as 1-px mint/grey specks; 4-6 subtle floor details a room. Stronger or longer anywhere, or the slow-motion off under reduce_flashing too?
 - **M145 (2.85):** my defaults: the 13 px colour disc round the unit in the reboot's dither; the floppy pip shows in every run that has BACKUP SAVE (tutorial and training never have it); the SYSOP line still comes at the hit (the mockup typed it at 0.55 s); the danger split also in the armory and the Shop (any room with the player).
