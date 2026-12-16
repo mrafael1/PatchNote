@@ -102,6 +102,9 @@ var workshop_due := false
 ## RUN 1-7 and DEBUG ROOM are locked, the robot starts on RUN 1-4; TUTORIAL stays open, not highlighted.
 var run_due := false
 var unlocking := false                    ## M146: this hub plays the unlock
+## M146.1 (PLAN 0.21.4): SYSOP's coach line for UPGRADES (CardCoach.hub_line; "" none): said once the
+## hub is live, the robot on UPGRADES. Never set when M146's unlock plays (its line says it).
+var coach_line := ""
 var unlock_t := -1.0                      ## ...its clock, s (negative: waiting for the purge; UNLOCK_TIME: over)
 var mode_t := 0.0
 var t := 0.0
@@ -165,6 +168,7 @@ func _ready() -> void:
 		_start_purge()
 		say(_line_of(String(ICONS[sel].id)))
 		_start_unlock()
+		_coach()
 	else:
 		if is_instance_valid(follow) and follow.desktop != null:
 			mirror(follow.desktop)   # M117.5: the title's desktop, picked up where it is
@@ -192,6 +196,7 @@ func land() -> void:
 	_start_purge()   # Polish (owner 2026-12-15): on the glass it waits for the landing
 	say(_line_of(String(ICONS[sel].id)))
 	_start_unlock()
+	_coach()
 
 
 ## M139: the intro from its first frame (a fresh save, or a double-click on FREE_BITS.EXE).
@@ -256,6 +261,20 @@ func _start_unlock() -> void:
 	unlock_t = UNLOCK_TIME if calm else -_unlock_wait()
 	sel = _icon_of(UPGRADES)
 	say(_line_of(UPGRADES))
+
+
+## M146.1: true when a hub opened now with `run_due` (false: unlocked) plays M146's unlock.
+static func unlock_coming(p_run_due: bool) -> bool:
+	return not p_run_due and _saw_run_due and not _unlock_done
+
+
+## M146.1: the coach's UPGRADES line, once (not during the intro, nor with the unlock).
+func _coach() -> void:
+	if coach_line == "" or unlocking or intro != null:
+		return
+	sel = _icon_of(UPGRADES)
+	say(coach_line)
+	coach_line = ""
 
 
 ## s the unlock waits for a purge playing now (it goes after it).

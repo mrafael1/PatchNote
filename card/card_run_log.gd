@@ -111,6 +111,7 @@ static func record(game: CardGame, outcome: String) -> Dictionary:
 		"stages_log": game.stage_times(),
 		"snaps": game.snaps,
 		"tutorial_rooms": tutorial_rooms,
+		"coach": game.coach.said.duplicate() if game.coach != null else [],   # M146.1: the coach lines said in this run (PLAN 0.21.6)
 		"whats_new": whats_new if whats_new != "" else "none",
 		"feedback": null,
 		"feedback_state": "none",

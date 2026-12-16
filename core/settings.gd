@@ -51,6 +51,20 @@ const SPEC := {
 	## locked); CardProfile writes false into a brand-new save, true at the first run's end. The hub
 	## keeps UPGRADES, CODEX and RUN 1-7 locked until then.
 	"first_run_done": [TYPE_BOOL, true],
+	## M146.1 (PLAN 0.21.4): SETTINGS > COMFORT > SYSOP TIPS, SYSOP's first-time coach lines (on).
+	"sysop_tips": [TYPE_BOOL, true],
+	## M146.1: each coach line was said (or its thing done) on this save (CardCoach). Absent reads as
+	## said (an existing save); CardProfile mirrors them false for a brand-new save or one whose first
+	## run is still to come, and writes them with the first run's end.
+	"coach_chip": [TYPE_BOOL, true],
+	"coach_link_ready": [TYPE_BOOL, true],
+	"coach_link": [TYPE_BOOL, true],
+	"coach_swap": [TYPE_BOOL, true],
+	"coach_armory": [TYPE_BOOL, true],
+	"coach_core": [TYPE_BOOL, true],
+	"coach_combo": [TYPE_BOOL, true],
+	"coach_death": [TYPE_BOOL, true],
+	"coach_hub": [TYPE_BOOL, true],
 	## M141 (owner: controller settings): the gamepad. pad_layout: 0 AUTO (a Switch pad confirms with
 	## its right button, labelled A; any other pad with the bottom one), 1 XBOX (the bottom button
 	## confirms), 2 NINTENDO (the right one does: A and B swapped). pad_dead: the sticks' dead zone (low / normal / high). InputSetup reads them.

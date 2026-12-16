@@ -3,7 +3,7 @@ extends Node2D
 ## M114 (mockup v29, owner 2026-12-11): the SETTINGS screen, a circuit board of the machine (the
 ## module tower's teal PCB): mounting holes, two chips, a power LED, gold fingers on its bottom edge.
 ## Three silk-screened groups, SOUND (master, SFX, UI, mute when unfocused), DISPLAY (window, window
-## scale, vsync, FPS cap) and COMFORT (screen shake, reduce flashing). A volume is an LED meter with
+## scale, vsync, FPS cap) and COMFORT (screen shake, reduce flashing; M146.1 SYSOP TIPS). A volume is an LED meter with
 ## an LCD number, an on / off a slide switch with its LED, a choice an LCD readout between two push
 ## buttons (dark while the row is off: WINDOW SCALE outside WINDOWED).
 ##
@@ -36,14 +36,18 @@ const DISPLAY := [
 const COMFORT := [
 	["shake", "SCREEN SHAKE", "v", []],
 	["reduce_flashing", "REDUCE FLASHING", "t", []],
+	["sysop_tips", "SYSOP TIPS", "t", []],   # M146.1 (PLAN 0.21.4): the first-time coach lines
 ]
 const GROUPS := [["SOUND", SOUND], ["DISPLAY", DISPLAY], ["COMFORT", COMFORT]]
 const W := 300
-const H := 296                 ## M140: +2 rows (MUSIC, AMBIENCE). The board; its edge connector hangs 9 px under it, its shadow 3 px
+## M140: +2 rows (MUSIC, AMBIENCE). M146.1: +1 (SYSOP TIPS) and the rows and groups packed tighter
+## (ROW 14 -> 13, GAP 15 -> 11), so the board (H + 9 with its connector) fits the 300 px frame.
+const H := 289                 ## the board; its edge connector hangs 9 px under it, its shadow 3 px
 const GX := 16                 ## a group's box
 const GW := W - 32
 const TOP := 38                ## the first group's top
-const ROW := 14
+const ROW := 13
+const GAP := 11                ## M146.1: between two groups' boxes
 const TITLE := "SETTINGS"
 
 var sel := 0
@@ -114,7 +118,7 @@ static func row_y(i: int) -> int:
 		var count: int = (g[1] as Array).size()
 		if i < n + count:
 			return y + 13 + (i - n) * ROW
-		y += count * ROW + 6 + 15
+		y += count * ROW + 6 + GAP
 		n += count
 	return -100
 
@@ -429,7 +433,7 @@ static func art(s: int) -> KitBuf:
 				frame_row(b, GX + 5, ry, GW - 10, 13)
 			KitArt.text(b, String(grows[i][1]), GX + 10, ry + 3, KitArt.c("gold", 4) if on else (KitArt.c("bone", 3) if lv else m[2]))
 			_hw(b, grows[i], GX + GW - 9, ry + 3, on)
-		y += gh + 15
+		y += gh + GAP
 		n += grows.size()
 	return finish(b, w, h)
 
