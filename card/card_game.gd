@@ -35,7 +35,7 @@ extends Node2D
 ## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M143"
+const BUILD := "M144"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -146,6 +146,10 @@ var ended := &""                       ## &"", &"clean" (the exit was reached), 
 ## M81c: ROOT is down: the run ends clean as v1.0 (the end screen's title and first row).
 var shipped := false
 var bytes_run := 0                     ## M126: BYTES this run earned (the end screen)
+var codex_new: Array[String] = []      ## M144: the secret combos this run found for the first time (the end card's NEW IN CODEX)
+var combos_run := {}                   ## M144: every secret combo formed this run (the end card's SECRET COMBOS)
+var end_card: EndCard                  ## M144: the run-end card (null until the run ends)
+var records_beat: Array[String] = []   ## M144: the records this run beat (CardProfile.record_run)
 var upgrades_on := false               ## M126: the permanent upgrades were applied to this run
 var backup_left := false               ## M126: BACKUP SAVE's revive is still there this run
 var locker := -1                       ## M126: GUN LOCKER's level this run (-1: none)
@@ -708,7 +712,8 @@ func frame_rect() -> Rect2:
 
 
 ## M141: a dialogue that reads the pad itself is up (the Shop's, the training ground's: d-pad, A, B),
-## or the end screen (A: the hub, B: again): the pad passes through PadCursor untouched.
+## or the end screen (A: the hub, B: again): the pad passes through PadCursor untouched. M144: the
+## end's report window (EndCard) is a menu instead (the d-pad picks, confirm takes, back is the hub).
 func pad_native() -> bool:
 	var shop_mod := card.module("shop") if card != null else null
 	var shop_panel := (shop_mod.get(&"panel") if shop_mod != null else null) as ShopPanel
@@ -716,7 +721,8 @@ func pad_native() -> bool:
 		return true
 	if training != null and training.panel_open():
 		return true
-	return ended != &"" and not is_instance_valid(feedback) and not is_instance_valid(settings) \
+	# M144: the end screen is a menu now (its buttons step with the d-pad, confirm takes the lit one).
+	return ended != &"" and not is_instance_valid(end_card) and not is_instance_valid(feedback) and not is_instance_valid(settings) \
 			and not is_instance_valid(controls) and not is_instance_valid(menu)
 
 
@@ -1865,6 +1871,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F4 			and ended == &"" and not get_tree().paused and dev_keys():
 		debug_bits()   # bits to spend
+		return
+	if ended != &"" and is_instance_valid(end_card):
+		# M144: the report window takes everything (it skips, picks and takes RUN AGAIN / HUB).
+		var eat := Vector2.INF
+		if event is InputEventMouse:
+			eat = ((event as InputEventMouse).position - _ui.position) / k - end_card.position
+		if end_card.handle(event, eat):
+			get_viewport().set_input_as_handled()
 		return
 	if ended != &"":
 		# M88 (owner 2026-12-06): SPACE goes back to the start screen; Enter or R runs again.
@@ -3541,8 +3555,23 @@ func _finish(how: StringName) -> void:
 	if tutorial == null and not _logged and CardRunLog.on():
 		run_log = CardRunLog.record(self, "death" if how == &"crashed" else ("win" if shipped else "clean"))
 		_write_log(null, "none")
+	# M144: the run's records (a real run only), then the report window over the room.
+	if tutorial == null and training == null:
+		records_beat = CardProfile.record_run("quick" if quick else "run", kills, bits_found,
+				play_msec / 1000 if shipped and how == &"clean" else -1)
 	_end.visible = true
 	_end.queue_redraw()
+	end_card = EndCard.new()
+	end_card.name = "EndCard"
+	end_card.data = EndCard.data_of(self, records_beat)
+	end_card.position = Vector2(TOWER_W + (art.x - TOWER_W - KitEnd.W) / 2, (art.y - KitEnd.H) / 2)
+	end_card.z_index = 47   # as _end (M97): under the title and the panels it opens
+	end_card.chosen.connect(func(which: StringName) -> void:
+		if which == &"hub":
+			to_hub()   # M123: the hub, not the desk
+		else:
+			restart())
+	_ui.add_child(end_card)
 
 
 # --- M87: the run log, the feedback panel, the controls card -----------------------------------
@@ -3957,6 +3986,10 @@ static func end_passive(p: Dictionary) -> KitBuf:
 
 
 func _draw_end() -> void:
+	if ended != &"" and is_instance_valid(end_card):
+		# M144: the report window (EndCard) draws itself; the room dims under it as before.
+		_end.draw_rect(Rect2(Vector2(room_at), Vector2(StageRoom.art_size())), KitArt.alpha(KitArt.c("ink", 0), 0.55))
+		return
 	var paused := ended == &""
 	var title := "PAUSED" if paused else ("V1.0 SHIPPED" if shipped and ended == &"clean" else ("STAGE CLEAN" if ended == &"clean" else "CRASHED"))
 	var sum := summary()
@@ -6526,7 +6559,11 @@ func _forget_lost_combos() -> void:
 		return
 	_shown_ids = ids.duplicate()
 	for n: String in CardCombos.formed(ids):
-		if CardProfile.discover("combos", n) and training == null:   # M118: found, for the board (any run, the tutorial)
+		combos_run[n] = true   # M144: the end card's count
+		var first := CardProfile.discover("combos", n)
+		if first:
+			codex_new.append(n)   # M144: NEW IN CODEX
+		if first and training == null:   # M118: found, for the board (any run, the tutorial)
 			CardProfile.earn(CardUpgrades.BYTES_COMBO)   # M126: a combo found for the first time
 			bytes_run += CardUpgrades.BYTES_COMBO
 	var on := combos_on()

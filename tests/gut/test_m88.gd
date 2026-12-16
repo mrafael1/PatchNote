@@ -177,6 +177,8 @@ func test_space_on_the_end_screen_goes_back_to_the_start_screen() -> void:
 	await _boot()
 	game._on_player_died()
 	assert_true("SPACE: HUB" in game.end_rows())
+	game._unhandled_input(_action(&"jump"))   # M144: the first press skips the end card's count
+	assert_eq(game.restarts, 0, "M144: a skip, not the hub")
 	game._unhandled_input(_action(&"jump"))
 	assert_eq(game.restarts, 1, "the scene goes again")
 	assert_true(CardGame.next_title, "...on the start screen")
@@ -187,6 +189,8 @@ func test_space_on_the_end_screen_goes_back_to_the_start_screen() -> void:
 func test_enter_on_the_end_screen_still_runs_again() -> void:
 	await _boot()
 	game._on_player_died()
+	game._unhandled_input(_key(KEY_ENTER))   # M144: the first press skips the end card's count
+	assert_eq(game.restarts, 0, "M144: a skip, not a run")
 	game._unhandled_input(_key(KEY_ENTER))
 	assert_eq(game.restarts, 1)
 	assert_false(CardGame.next_title, "straight into a run")
