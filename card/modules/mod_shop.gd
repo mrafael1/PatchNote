@@ -135,6 +135,8 @@ func _ensure() -> void:
 	for r in game.stage.rooms:
 		if r.kind != StageRoom.NORMAL or r.index == game.current:
 			continue
+		if game.sealed_room(r):
+			continue   # M147: the corridor wing's classic room is visited but out of reach
 		any.append(r.index)
 		if not r.visited:
 			fresh.append(r.index)

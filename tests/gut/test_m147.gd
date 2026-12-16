@@ -205,6 +205,30 @@ func test_the_next_stage_and_the_hub_replay_carry_no_corridor_wing() -> void:
 	assert_true(CardGame.next_hub)
 
 
+## Review fix: the Shop never puts its room in the sealed west classic room. Slotted in the pit
+## stop after the east classic room was visited, the only reachable NORMAL room left is the east one
+## (without the fix the fallback pool held the west room too: pick_rng took it on some draws).
+func test_the_shop_never_lands_in_the_sealed_west_room() -> void:
+	await _first_run_handed_over()
+	var west := _room_of("w", StageRoom.NORMAL)
+	var east := _room_of("e", StageRoom.NORMAL)
+	var pit := _room_of("s", StageRoom.NORMAL)
+	assert_true(game.sealed_room(west))
+	assert_false(game.sealed_room(east) or game.sealed_room(pit))
+	east.visited = true
+	game.enter_room(pit.index, "n")
+	assert_true(game.card.slot_in("shop", -1, 0), "slot shop")
+	var m := game.card.module("shop")
+	for i in 12:
+		var got := int(m.call(&"room_index"))
+		assert_eq(got, east.index, "draw %d: the shop is the east classic room, never the west one" % i)
+		if got >= 0:
+			game.stage.rooms[got].kind = StageRoom.NORMAL
+		game.memo.erase("shop")
+		m.call(&"_ensure")
+	assert_eq(west.kind, StageRoom.NORMAL)
+
+
 func test_a_plain_run_is_unchanged_two_keys_six_rooms_every_door_open() -> void:
 	await _boot(false)
 	assert_false(game.corridor_wing)
@@ -217,4 +241,6 @@ func test_a_plain_run_is_unchanged_two_keys_six_rooms_every_door_open() -> void:
 	assert_true(game.room_view.sealed_sides.is_empty())
 	assert_eq(game.stage.visited(), [game.stage.start] as Array[int], "only the start room")
 	assert_eq(game.sealed_side(game.room()), "")
+	for r in game.stage.rooms:
+		assert_false(game.sealed_room(r), "a plain run seals no room")
 	assert_eq(game.perch.line, "TWO EPIC BUGS HOLD THE ARMORY KEYS.")

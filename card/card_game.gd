@@ -4928,6 +4928,12 @@ func sealed_side(r: StageRoom) -> String:
 	return ""
 
 
+## M147: a room the player can never walk into this stage (the corridor wing's rooms on a first
+## run: the corridor stood in for them and the start room's west door stays shut).
+func sealed_room(r: StageRoom) -> bool:
+	return corridor_wing and r.wing == "w"
+
+
 # --- M116: the wipe and the teleport ------------------------------------------------------------
 
 ## The room view goes dark now and the raster wipe clears it over `seconds` (real time).
