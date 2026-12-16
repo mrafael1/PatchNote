@@ -250,6 +250,13 @@ func pick(i: int) -> bool:
 	e["pick"] = i
 	picks += 1
 	RunState.set_pause(PAUSE, false)
+	# M145.2: the key or click that took the line is still down on the unpaused tick that follows:
+	# E opens nothing (the route screen's guard), 1-3 / the click / Space wait for a fresh press.
+	game._route_frame = Engine.get_physics_frames()
+	if is_instance_valid(game.player):
+		var input: Variant = game.player.get(&"input")
+		if input is PlayerInput:
+			(input as PlayerInput).require_fresh_press()
 	if game.sound != null:
 		game.sound.play(&"pick_take")
 	_take(game.room(), e)

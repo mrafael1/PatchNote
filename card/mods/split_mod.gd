@@ -16,6 +16,9 @@ var _age := 0.0
 func steer(p: Node2D, delta: float) -> void:
 	if done:
 		return
+	if p.has_method(&"is_held") and bool(p.call(&"is_held")):
+		done = true   # M145.2: a shell that stuck keeps its own fuse and blast
+		return
 	_age += delta
 	if _age < Tuning.card_mod_split_after:
 		return

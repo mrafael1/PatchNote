@@ -29,6 +29,7 @@ const PLAY := &"play"
 const NATIVE := &"native"
 const RACK := &"rack"
 const TURN := &"turn"
+const REWIRE := &"rewire"     ## M145.2: the armory serpent's Rewire overlay (CardTerminal.pad_step / pad_take / pad_back)
 const AIM_R := 34.0           ## art px from the player the aim reticle sits at
 const OURS_PX := 2.0          ## a mouse move this close to where we warped it is ours, not the mouse's
 const RECENT := 8             ## warps remembered for their late echoes
@@ -63,6 +64,7 @@ var _dir_t := 0.0             ## s until it repeats
 var _action := -1             ## a turn fight's action picked with the bumpers
 var _last_mode := &""
 var _last_us := 0
+var device := -1              ## M145.2: the pad last pressed or tilted (-1: none yet): the one _pad() reads
 
 
 func _ready() -> void:
@@ -112,6 +114,8 @@ func mode() -> StringName:
 		return TURN
 	if is_instance_valid(g.pointer) and g.pointer.menu_up():
 		return MENU
+	if is_instance_valid(g.terminal) and g.terminal.is_open and g.terminal.rewire:
+		return REWIRE
 	return PLAY
 
 
@@ -143,12 +147,14 @@ func _input(event: InputEvent) -> void:
 	if motion_pad != null:
 		if absf(motion_pad.axis_value) > InputSetup.pad_dead():
 			InputSetup.pad_touched(motion_pad.device)
+			device = motion_pad.device
 		return
 	var b := event as InputEventJoypadButton
 	if b == null:
 		return
 	if b.pressed:
 		InputSetup.pad_touched(b.device)
+		device = b.device
 	var role := InputSetup.logical(b.button_index)   # confirm / back, wherever the layout put them
 	match mode():
 		MENU:
@@ -178,6 +184,17 @@ func _input(event: InputEvent) -> void:
 				_swallow(b)   # the pause still opens
 		TURN:
 			_turn_button(b, role)
+		REWIRE:
+			if b.button_index in DPAD:
+				_swallow(b)   # the directions step the overlay (_process)
+			elif role == JOY_BUTTON_A:
+				if b.pressed:
+					game.terminal.pad_take()
+				_swallow(b)   # else A is `interact`, which shuts the overlay
+			elif role == JOY_BUTTON_B:
+				if b.pressed:
+					game.terminal.pad_back()
+				_swallow(b)
 		PLAY:
 			if b.pressed and b.button_index == JOY_BUTTON_RIGHT_STICK:
 				rack_enter()
@@ -210,7 +227,7 @@ func _process(_delta: float) -> void:
 		_orbit()
 	_desk_pointer(m, right, dt)
 	var d := _held_dir()
-	if d == Vector2i.ZERO or (m != MENU and m != RACK and m != TURN):
+	if d == Vector2i.ZERO or (m != MENU and m != RACK and m != TURN and m != REWIRE):
 		_dir = Vector2i.ZERO
 		return
 	if d != _dir:
@@ -262,6 +279,8 @@ func _step(m: StringName, d: Vector2i) -> void:
 				rack_move(d.y)
 		TURN:
 			turn_move(d)
+		REWIRE:
+			game.terminal.pad_step(d)
 
 
 ## A mode begins: a turn fight's target starts on the player.
@@ -271,6 +290,8 @@ func _enter(m: StringName) -> void:
 		_action = -1
 		if InputSetup.pad_used:
 			turn_move(Vector2i.ZERO)
+	elif m == REWIRE and InputSetup.pad_used and game.terminal.pad_hot == "":
+		game.terminal.pad_step(Vector2i.RIGHT)   # M145.2: ROLL lit, so A does something
 
 
 # --- M141.1: SYSOP's desktop pointer ---------------------------------------------------------------
@@ -532,7 +553,10 @@ func _swallow(b: InputEventJoypadButton) -> void:
 			Input.action_release(action)
 
 
-## The pad that drives the selector: the first one connected.
+## The pad that drives the selector: M145.2: the one last pressed or tilted while it is still
+## connected (a second or virtual pad next to it), else the first one connected.
 func _pad() -> int:
 	var pads := Input.get_connected_joypads()
+	if device in pads:
+		return device
 	return pads[0] if not pads.is_empty() else 0

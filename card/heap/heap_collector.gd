@@ -12,11 +12,43 @@ var eaten := 0                       ## bits it holds
 var slams := 0                       ## slams made (tests)
 var slam_dir := Vector2.RIGHT
 var _left := 0.0
+var _born: Array = []                ## M145.2: [stage_no, room] it was spawned in
 
 
 func _init() -> void:
 	heap_kind = "collector"
 	card_look = "collector"
+
+
+func _ready() -> void:
+	super()
+	var g := KernelFoe.game_of()
+	if g != null and g.stage != null:
+		_born = [g.stage_no, g.current]
+
+
+## M145.2: walked out on alive (CardGame.enter_room takes it out of the tree before it frees it; a
+## kill queues it first): what it ate goes back on that room's floor memory as plain bits, a ring
+## round where it stood. The kill's x1.25 is a kill's; no draw.
+func _exit_tree() -> void:
+	if eaten <= 0 or is_queued_for_deletion() or health == null or health.dead or _born.is_empty():
+		return
+	var g := KernelFoe.game_of()
+	if g == null or g.is_queued_for_deletion() or g.training != null or (g.terminal != null and g.terminal.is_open):
+		return
+	if g.stage_no != int(_born[0]) or g.current != int(_born[1]):
+		return
+	var inside := StageRoom.floor_rect().grow(-12.0)
+	var kept: Array = g.floor_items.get(g.current, [])
+	for i in eaten:
+		var a := TAU * i / maxf(1.0, eaten)
+		var at := position + Vector2(cos(a), sin(a) * 0.7) * (34.0 + 10.0 * (i % 3))
+		g._serial += 1
+		kept.append({"kind": &"gem", "id": CardGame.BIT, "value": 1, "serial": g._serial, "age": 0.0,
+			"at": Vector2(clampf(at.x, inside.position.x, inside.end.x), clampf(at.y, inside.position.y, inside.end.y))})
+	g.floor_items[g.current] = kept
+	eaten = 0
+	heap_bits = 0
 
 
 ## The nearest bit lying on the floor (null: none), in tree order on a tie.

@@ -130,7 +130,7 @@ func take(i: int) -> bool:
 	guns.remove_at(i)
 	if bool(d.get("starter", false)):
 		# M126: a GUN LOCKER gun: into the hand by the locker's rule; the other starters go.
-		if not game.take_starter_gun(String(d["gun"])):
+		if not game.take_starter_gun(String(d["gun"]), spot):   # M145.2: a gun it replaces drops here
 			guns.insert(i, d)
 			return false
 		_scrap_starters()

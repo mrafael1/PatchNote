@@ -85,6 +85,8 @@ func on_room_entered(_room: StageRoom) -> void:
 func tick(delta: float) -> void:
 	cooldown = maxf(0.0, cooldown - delta / game.dash_recovery() / maxf(0.05, 1.0 - game.card.boost("dash_cooldown")))   # M77c: Evolve 1.0; M89 REEL-IN
 	var want := (pressed or Input.is_action_just_pressed(&"dash")) and not game.turn_fight()   # M128: STRATEGY MODE's DASH is the bar's
+	if dash_eaten():
+		want = false   # M145.2: the beast's leap took the press
 	pressed = false
 	if want and owns_key():
 		throw()

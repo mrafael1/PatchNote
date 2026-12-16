@@ -208,9 +208,11 @@ func test_the_title_fills_the_frame_in_the_run() -> void:
 	assert_eq(game.title.frame, game.art)
 	assert_eq(game.title.position, Vector2.ZERO)
 	assert_eq(game.title.version, "BUILD " + CardGame.BUILD)
-	# A click on SETTINGS (the title's own px) opens the board.
+	# A click on SETTINGS (the title's own px) opens the settings menu (M141), then the board.
 	game.title.handle(_click(), _row_at(game.art, 1))
-	assert_true(is_instance_valid(game.settings), "SETTINGS from the screen")
+	assert_true(is_instance_valid(game.setmenu), "SETTINGS from the screen")
+	game._on_setmenu(CardTitle.VIDEO)
+	assert_true(is_instance_valid(game.settings), "VIDEO & SOUND: the board")
 
 
 func test_open_log_folder_is_in_the_feedback_panel() -> void:

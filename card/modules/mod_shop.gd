@@ -132,15 +132,23 @@ func _ensure() -> void:
 		return
 	var fresh: Array[int] = []
 	var any: Array[int] = []
+	var plain_fresh: Array[int] = []   # M145.2: rooms that carry no module offer still to come...
+	var plain_any: Array[int] = []
 	for r in game.stage.rooms:
 		if r.kind != StageRoom.NORMAL or r.index == game.current:
 			continue
 		if game.sealed_room(r):
 			continue   # M147: the corridor wing's classic room is visited but out of reach
 		any.append(r.index)
+		var carrier := r.offer and not r.carry_done and not r.cleared
+		if not carrier:
+			plain_any.append(r.index)
 		if not r.visited:
 			fresh.append(r.index)
-	var pool := fresh if not fresh.is_empty() else any
+			if not carrier:
+				plain_fresh.append(r.index)
+	# ...first: the shop never eats a carrier's offer while another room can take it (one draw either way).
+	var pool := plain_fresh if not plain_fresh.is_empty() else (plain_any if not plain_any.is_empty() else (fresh if not fresh.is_empty() else any))
 	var roll := RunState.pick_rng.randi_range(0, 9999)
 	if pool.is_empty():
 		_memo()["room"] = -1
@@ -326,6 +334,8 @@ func can_buy(kind: String) -> bool:
 		return not selling.is_empty()
 	if sold(kind) or (kind != "heart" and kind != "reroll" and item(kind) == ""):
 		return false
+	if kind == "reroll" and sold("weapon") and sold("mod") and (state < OVERCLOCKED or sold("link") or item("link") == ""):
+		return false   # M145.2: nothing left to redraw, so nothing to pay for
 	if game.bits + credit() < price(kind):
 		return false
 	if kind == "weapon" and game.loadout().held(StringName(item(kind))) != null:
@@ -859,8 +869,8 @@ func _get_caught() -> void:
 	caught += 1
 	game.perch.say("CHEATER DETECTED. SECURITY!", KitArt.BLOB_SURPRISED)
 	game.sound.play(&"term_no")
-	if not is_instance_valid(stalls) or game.stage == null:
-		return
+	if not is_instance_valid(stalls) or game.stage == null or game.current != room_index():
+		return   # M145.2: settled after the player left: security never walks into the next room
 	var ids := security_ids()
 	var spots := security_spots()
 	for i in Tuning.card_cheat_security:
