@@ -24,6 +24,9 @@ var key_sign := {}
 var key_wires := {}
 var key_paths := {}          ## M117.5: each trace drawn here, wing -> art px points (CardGame._doors)
 var key_wires_on := false ## M115: draw the traces (the start room of the BOOT SECTOR)
+## M147: the shown room's doors shut for good (a first run's corridor-wing west door): no Anticipation
+## plate on them. The game sets it with the doors (CardGame._doors).
+var sealed_sides: Array = []
 const WIRE_MS := 700      ## M115: a lit trace runs from its door to the gate in this long
 const SHAKE_MS := 320        ## a locked door tried: it shakes this long
 const OPEN_MS := 480         ## the boss door slides away in this long
@@ -570,7 +573,7 @@ func _draw() -> void:
 			draw_texture_rect(lit, Rect2(Vector2(KitProps.door_lit_origin(side, StageRoom.cols, StageRoom.rows)) * PX, lit.get_size() * PX), false)
 		if signs != null and sign_age < 0.3:
 			_hot = true   # M74e: redrawn next frame (a deferred redraw from _draw stalled the frame)
-		if signs != null and sign_age >= 0.0:
+		if signs != null and sign_age >= 0.0 and not sealed_sides.has(side):
 			# M76: the scene-7 plate: the room's icon, then its danger bars or a tick; its scan
 			# lines and beams step with the clock (still under reduce_flashing).
 			var sg := sign_of(side)
