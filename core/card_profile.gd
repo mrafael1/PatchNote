@@ -34,7 +34,8 @@ const KEYS: Array[String] = ["tutorial_done", "difficulty", "recompile_taught", 
 	## M114: the SETTINGS board's keys (Settings.SPEC, sparse) and `reduce_flashing` (SaveGame's own).
 	"vol_master", "vol_sfx", "vol_ui", "mute_unfocused", "window_mode", "window_scale", "vsync",
 	"fps_cap", "shake", "reduce_flashing",
-	"has_seen_intro"]   ## M139: the hub's intro (absent: seen; false in a brand-new save)
+	"has_seen_intro",   ## M139: the hub's intro (absent: seen; false in a brand-new save)
+	"first_run_done"]   ## M146: the first run ended (absent: done; false in a brand-new save)
 
 static var live := true                       ## a tool clears it (as StartScreen.save_live)
 static var force := false                     ## tests: on, even under -s (never on the real path)
@@ -93,6 +94,7 @@ static func load_profile() -> void:
 		writable = true
 		_mirror("tutorial_done", false)   # a brand-new save: the tutorial is due
 		_mirror("has_seen_intro", false)   # M139: and the intro plays
+		_mirror("first_run_done", false)   # M146: and the hub stays locked until a first run ends
 		return
 	existed = true
 	var raw: Variant = _read()
@@ -108,6 +110,11 @@ static func load_profile() -> void:
 		for key in KEYS:
 			if (s as Dictionary).has(key) and valid(key, s[key]):
 				_mirror(key, _coerce(key, s[key]))
+		# M146: a save made new on M139-M145 that has not finished its tutorial yet has
+		# `tutorial_done: false` written and no `first_run_done`: it is a first run still to come.
+		var td: Variant = (s as Dictionary).get("tutorial_done")
+		if td is bool and not td and not (s as Dictionary).has("first_run_done"):
+			_mirror("first_run_done", false)
 	_read_upgrades(raw as Dictionary)
 	_read_records((raw as Dictionary).get(RECORDS))
 
@@ -120,6 +127,24 @@ static func tutorial_due() -> bool:
 ## The tutorial ended or was skipped.
 static func mark_tutorial_done() -> bool:
 	return store("tutorial_done", true)
+
+
+## M146: the save's first run has not ended yet (a brand-new save, or one that says so).
+static func first_run_due() -> bool:
+	return not bool(Settings.get_value("first_run_done"))
+
+
+## M146: a first run ended (death, clean, win, or the pause menu's quit after the corridor).
+static func mark_first_run_done() -> bool:
+	if not first_run_due():
+		return false
+	return store("first_run_done", true)
+
+
+## M146: the hub's UPGRADES, CODEX, RUN 1-7 and DEBUG ROOM wait: the tutorial corridor or the first
+## run is still to come (a save left half-way stays locked).
+static func hub_locked() -> bool:
+	return tutorial_due() or first_run_due()
 
 
 ## M139: the hub's intro is due: a brand-new save (false written into a new file) until it ends.
@@ -139,6 +164,7 @@ static func _fresh() -> Dictionary:
 	var raw := SaveGame.new_state()
 	(raw.settings as Dictionary)["tutorial_done"] = not tutorial_due()
 	(raw.settings as Dictionary)["has_seen_intro"] = not intro_due()   # M139
+	(raw.settings as Dictionary)["first_run_done"] = not first_run_due()   # M146
 	return raw
 
 

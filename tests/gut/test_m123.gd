@@ -119,8 +119,8 @@ func test_arrows_move_by_direction_and_sysop_says_what_it_is() -> void:
 	var motion := InputEventMouseMotion.new()
 	h.handle(motion, h.icon_rect(_idx(CardHub.DEBUG)).get_center())
 	assert_eq(String(CardHub.ICONS[h.sel].id), CardHub.DEBUG, "the mouse hovers")
-	h.tutorial_due = true
-	assert_true(h._line_of(CardHub.RUN).contains("LOCKED. THE TUTORIAL FIRST."), "a new save is told (M126.2: locked)")
+	h.run_due = true
+	assert_true(h._line_of(CardHub.RUN).contains("LOCKED. FINISH A RUN FIRST: RUN 1-4."), "a new save is told (M146: locked until a first run)")
 
 
 func test_run_sends_the_unit_in_then_chosen() -> void:

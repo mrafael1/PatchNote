@@ -5,7 +5,8 @@ extends SceneTree
 ##
 ## The workshop alone, x2 in a 1280 x 720 window. Never opens the save (a tool run: CardProfile is
 ## off; BYTES and upgrades are set in memory). 1_few_runs (130 BYTES, kit and locker V0.1),
-## 2_first_visit (20 BYTES, nothing), 3_all_installed, 3b_all_installed_backup (the backup chosen),
+## 2_first_visit (20 BYTES, nothing), 2b_playtest_bay (M146: the free bay, INSTALLED FOR THE
+## PLAYTEST), 3_all_installed, 3b_all_installed_backup (the backup chosen),
 ## 4_short (the bay chosen, 20 BYTES short), then the starter kit's install at p 0.2 / 0.42 / 0.64 /
 ## 0.8 (5_install_*), and 6_calm_064 (reduce_flashing: no white frame). A hard timer quits the tool.
 
@@ -70,6 +71,12 @@ func _run() -> void:
 	_save(20, {})
 	_fresh(0.4)
 	await _shot("2_first_visit")
+	# M146: a real profile's free 5th bay (CardProfile.free_on): INSTALLED FOR THE PLAYTEST, no gift.
+	_prof.set(&"free_on", true)
+	_fresh(0.4)
+	_ws.set(&"sel", 2)
+	await _shot("2b_playtest_bay")
+	_prof.set(&"free_on", false)
 	_save(0, {"kit": 2, "gun": 2, "bay": 0, "backup": 0})
 	_fresh(0.4)
 	await _shot("3_all_installed")

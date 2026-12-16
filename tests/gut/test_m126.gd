@@ -269,11 +269,14 @@ func test_bytes_come_from_real_runs_and_first_combos() -> void:
 # --- M126.2: the playtest's first steps ----------------------------------------------------------
 
 ## The hub keeps the RUN drives locked while the tutorial or a first workshop visit is due, and
-## puts the cursor on the folder that is due; both runs open after.
+## puts the cursor on the folder that is due; both runs open after. M146 (PLAN 0.21.3): RUN 1-4 is
+## first and open (the corridor opens the first run); RUN 1-7 and UPGRADES wait for the first run's
+## end, and a first workshop visit no longer locks anything.
 func test_m126_2_tutorial_then_upgrades_then_both_runs() -> void:
 	var h := CardHub.new()
 	h.tutorial_due = true
 	h.workshop_due = true
+	h.run_due = true
 	add_child_autofree(h)
 	var run_i := -1
 	var quick_i := -1
@@ -283,21 +286,17 @@ func test_m126_2_tutorial_then_upgrades_then_both_runs() -> void:
 				run_i = j
 			CardHub.RUN_QUICK:
 				quick_i = j
-	assert_eq(String(CardHub.ICONS[h.first_sel()].id), CardHub.TUTORIAL)
-	for i in [run_i, quick_i]:
-		h.set_sel(i)
-		h.confirm()
-		assert_eq(h.mode, "desk", "locked")
-		assert_true(h.line.contains("TUTORIAL FIRST"))
-		assert_eq(h._tag(String(CardHub.ICONS[i].id))[0], "LOCKED")
-	h.tutorial_due = false
-	assert_eq(String(CardHub.ICONS[h.first_sel()].id), CardHub.UPGRADES)
-	assert_eq(h._tag(CardHub.UPGRADES)[0], "NEW")
+	assert_eq(h.first_sel(), quick_i, "M146: RUN 1-4 first")
 	h.set_sel(run_i)
 	h.confirm()
-	assert_true(h.line.contains("UPGRADES FIRST"))
-	h.workshop_due = false
-	assert_eq(h.first_sel(), CardHub.HOME)
+	assert_eq(h.mode, "desk", "RUN 1-7 locked")
+	assert_true(h.line.contains("FINISH A RUN FIRST"))
+	assert_eq(h._tag(CardHub.RUN)[0], "LOCKED")
+	assert_eq(h._tag(CardHub.UPGRADES)[0], "LOCKED", "UPGRADES waits too")
+	h.run_due = false
+	h.tutorial_due = false
+	assert_eq(h._tag(CardHub.UPGRADES)[0], "NEW", "then UPGRADES is new")
+	assert_eq(h.first_sel(), CardHub.HOME, "a first visit is not due")
 	for i in [run_i, quick_i]:
 		h.mode = "desk"
 		h.set_sel(i)
@@ -327,9 +326,4 @@ func test_m126_2_free_bay_and_the_first_visit_are_saved() -> void:
 	assert_true(CardProfile.workshop_seen, "read back")
 
 
-## The tutorial shows the secret combo in the chart's CODEX section.
-func test_m126_2_the_tutorial_has_a_codex_beat() -> void:
-	var foci: Array[String] = []
-	for b: Array in CardTutorial.PASSIVE_BEATS:
-		foci.append(String(b[1]))
-	assert_eq(foci, ["chart", "secret", "codex", "bar"] as Array[String])
+# M146: the tutorial's CODEX beat went with its links room (the coach lines are M146.1).

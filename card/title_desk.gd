@@ -101,7 +101,8 @@ func _ready() -> void:
 	desktop.glass = CardHub.glass_of(frame)
 	desktop.tutorial_due = CardProfile.tutorial_due()
 	desktop.intro_due = CardProfile.intro_due()   # M139: a fresh save's screen shows the clean desktop
-	var at := desktop.stand(CardHub.HOME)
+	desktop.run_due = CardProfile.hub_locked()   # M146: the robot waits by RUN 1-4 until a first run ends
+	var at := desktop.stand(desktop.first_sel())
 	desktop.bot.x = at.x
 	desktop.bot.y = at.y
 	add_child(desktop)
@@ -168,15 +169,16 @@ func step(dt: float) -> void:
 
 
 ## M117.5: the desktop on the screen follows the title: dark when QUIT turns it off, the build line,
-## reduce_flashing; back on the menu, its robot goes home to RUN (after SHUT DOWN left it on the tray).
+## reduce_flashing; back on the menu, its robot goes home to RUN (after SHUT DOWN left it on the tray;
+## M146: RUN 1-4 while the first run is due, CardHub.first_sel).
 func _feed_desktop() -> void:
 	if desktop == null:
 		return
 	desktop.visible = mode != "off" and not dark()
 	desktop.calm = calm
 	desktop.version = version
-	if mode == "menu" and desktop.sel != CardHub.HOME:
-		desktop.sel = CardHub.HOME
+	if mode == "menu" and desktop.sel != desktop.first_sel():
+		desktop.sel = desktop.first_sel()
 		desktop.mode = "desk"
 
 

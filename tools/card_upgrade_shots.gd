@@ -44,19 +44,33 @@ func _run() -> void:
 	DisplayServer.window_set_size(size)
 	for i in 6:
 		await process_frame
-	# M126.2: the hub's gates: a new save (TUTORIAL first), then UPGRADES due, then open.
-	for st: Array in [["0_hub_new", true, true], ["0_hub_upgrades_due", false, true], ["0_hub_open", false, false]]:
-		var hub: Node2D = load("res://card/card_hub.gd").new()
+	# M146: the hub's gates: a new save (RUN 1-4 first, UPGRADES / CODEX / RUN 1-7 locked), the
+	# first hub after the first run (the unlock mid-effect, twice), then open.
+	var hub_script: GDScript = load("res://card/card_hub.gd")
+	hub_script.call(&"reset_statics")
+	for st: Array in [["0_hub_new", true, -1.0], ["0_hub_unlock_a", false, 0.3], ["0_hub_unlock_b", false, 0.8], ["0_hub_open", false, -1.0]]:
+		var hub: Node2D = hub_script.new()
 		hub.set(&"tutorial_due", st[1])
-		hub.set(&"workshop_due", st[2])
+		hub.set(&"run_due", st[1])
+		hub.set(&"workshop_due", true)
 		hub.set(&"bytes", 20)
 		hub.scale = Vector2(3, 3)
 		hub.set(&"sel", hub.call(&"first_sel"))
 		root.add_child(hub)
+		if float(st[2]) >= 0.0:
+			hub.set_process(false)   # the unlock's clock by hand
+			hub.set(&"unlock_t", float(st[2]))
+			hub.queue_redraw()
 		await _wait(20)
 		await _shot(st[0])
 		hub.queue_free()
 		await _wait(2)
+		if String(st[0]) == "0_hub_unlock_a":
+			hub_script.call(&"reset_statics")   # the unlock once more for the second shot
+			var due: Node2D = hub_script.new()
+			due.set(&"run_due", true)
+			root.add_child(due)
+			due.queue_free()
 	var profile: GDScript = load("res://core/card_profile.gd")
 	profile.upgrades = {"kit": 1, "gun": 2, "bay": 0, "backup": 0}
 	load("res://card/card_game.gd").next_seed = 7
