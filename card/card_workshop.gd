@@ -110,8 +110,8 @@ func install(i: int) -> bool:
 
 
 ## M146 (PLAN 0.21.3; replaces M139.1's first-visit gift): a free upgrade (CardUpgrades.FREE: the
-## EXPANSION BAY) came with a real profile (CardProfile.free_on): no animation, its hologram, its
-## card and SYSOP say INSTALLED FOR THE PLAYTEST. A test's or a tool's profile has none.
+## EXPANSION BAY) came with a real profile (CardProfile.free_on): no animation: its
+## hologram reads FOR THE PLAYTEST and SYSOP INSTALLED FOR THE PLAYTEST. A test's or a tool's profile has none.
 static func playtest_free(id: String) -> bool:
 	return CardProfile.free_on and id in CardUpgrades.FREE
 
@@ -402,8 +402,8 @@ static func holo_buf(id: String, lv: int, can: bool, sel: bool, phase: int) -> K
 		_byte(b, bx, 93, _c("cyan", 3) if can else _c("red", 2))
 		_text(b, s, bx + 14, 92, _c("cyan", 4) if can else _c("red", 3))
 	elif playtest_free(id):
-		for row: Array in [["INSTALLED", 86], ["FOR THE PLAYTEST", 93]]:   # M146: two lines in the 104 px
-			_text(b, row[0], roundi(HW / 2.0 - _tw(row[0]) / 2.0), row[1], _c("gold", 3))
+		var s3 := "FOR THE PLAYTEST"   # M146: one line under the ON badge (two ran into it)
+		_text(b, s3, roundi(HW / 2.0 - _tw(s3) / 2.0), 92, _c("gold", 3))
 	else:
 		var s2 := "INSTALLED" if single else "MAXED"
 		_text(b, s2, roundi(HW / 2.0 - _tw(s2) / 2.0), 92, _c("gold", 3))
@@ -462,7 +462,7 @@ static func card_buf(id: String, lv: int, bytes: int, blink: int) -> KitBuf:
 	var ic := icon_buf(id, lv)
 	_blit_s(b, ic, 7, 7, 1.0, 0.5 if lv < 0 else 1.0)
 	_text(b, String(d.get("name", "")), 68, 6, _c("grey", 3) if lv < 0 else _c("bone", 4), 2)
-	var tag := "NOT INSTALLED" if lv < 0 else ("INSTALLED FOR THE PLAYTEST" if playtest_free(id) else ("INSTALLED" if single else CardUpgrades.STATES[lv]))
+	var tag := "NOT INSTALLED" if lv < 0 else ("INSTALLED" if single else CardUpgrades.STATES[lv])   # M146: the panel says FOR THE PLAYTEST (the long tag ran into the name)
 	_text(b, tag, w - 8 - _tw(tag), 6, _c("grey", 2) if lv < 0 else (_c("gold", 3) if single else vcol(lv)))
 	var lines: Array = d.get("lines", [])
 	for i in lines.size():

@@ -784,15 +784,15 @@ func _draw() -> void:
 		var ramp := String(ic.ramp)
 		var kind := "drive" if intro != null and id in [RUN, RUN_QUICK] and intro.drive_clean(i) else id   # M139: clean, no goo
 		draw_texture(_tex("folder|%s|%s" % [kind + ramp, open], func() -> KitBuf: return KitHub.folder(ramp, open, kind)), r.position - Vector2(0, 1 if on else 0))
-		var lb := _txt(String(LABELS[id]), "bone", 4)
-		if on:
-			draw_rect(Rect2(roundf(r.get_center().x - lb.get_width() / 2.0) - 3, r.end.y + 2, lb.get_width() + 5, 12), KitHub.col("pick"))
-		_draw_c(lb, r.get_center().x, r.end.y + 2)
 		var tag := _tag(id)
 		var itag: Array = intro.tag(i) if intro != null else []
 		var uq := unlock_of(id) if intro == null else 1.0
 		if uq >= 0.0 and uq < 1.0:
-			_draw_unlock(id, r, uq)   # M146: its unlock effect (UPGRADES' and RUN 1-7's tag in it)
+			_draw_unlock(id, r, uq)   # M146: its unlock effect (UPGRADES' and RUN 1-7's tag in it), under the label
+		var lb := _txt(String(LABELS[id]), "bone", 4)
+		if on:
+			draw_rect(Rect2(roundf(r.get_center().x - lb.get_width() / 2.0) - 3, r.end.y + 2, lb.get_width() + 5, 12), KitHub.col("pick"))
+		_draw_c(lb, r.get_center().x, r.end.y + 2)
 		if not itag.is_empty():
 			if itag[0] != "":
 				_draw_c(_txt(itag[0], itag[1], 3), r.get_center().x, r.position.y - 13)
