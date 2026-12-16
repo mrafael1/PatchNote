@@ -298,9 +298,12 @@ func echo_down(e: Node) -> void:
 func rip_down() -> void:
 	rip = null
 	rip_state = 2
-	act = Act.STAGGER
-	visual.telegraph = 0.0
-	_left = Tuning.kernel_root_stagger
+	# M145.2: no stagger while ROOT changes phase (SCAN or CRACK): it would skip _copy_in or _shed.
+	if act != Act.SCAN and act != Act.CRACK and act != Act.DEAD:
+		_drop_tell()
+		act = Act.STAGGER
+		visual.telegraph = 0.0
+		_left = Tuning.kernel_root_stagger
 	var g := KernelFoe.game_of()
 	if g != null:
 		g.hud.map_ripped = false

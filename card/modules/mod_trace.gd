@@ -151,7 +151,7 @@ func tick(_delta: float) -> void:
 ## M132.5: the draw key (the dash action) is held now: a test's or a tool's `held`, or play's input.
 ## Whatever owns the key (the dash, Slow motion, the blink, the hook) still gets it.
 func key_held() -> bool:
-	return held or Input.is_action_pressed(&"dash")
+	return (held or Input.is_action_pressed(&"dash")) and not dash_eaten()   # M145.2: the beast's leap took the press
 
 
 ## The trace is laid now: the card's dash moves the player (the classic dash, the Katana's, Grapple's

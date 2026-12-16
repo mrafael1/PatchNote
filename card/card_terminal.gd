@@ -121,6 +121,7 @@ var passive_tip := {}        ## the passive under the pointer: {at (its slot), l
 ## (reduce_flashing: nothing).
 var link_fx := {}
 var _leave_hot := false
+var pad_hot := ""            ## M145.2: what a pad (or the arrow keys) lit on the overlay (pad_targets; "" none)
 var _rng: RandomNumberGenerator
 var _line := ""              ## the serpent's last answer
 var _line_at := -100000
@@ -155,6 +156,7 @@ func open(p_game: CardGame, rng: RandomNumberGenerator, p_stage_no := 1, p_by_do
 	rewire = false
 	link_offers = []
 	link_hot = -1
+	pad_hot = ""
 	_line = ""
 	var roll := rng.randi_range(0, 9999)
 	var cands: Array[String] = []
@@ -419,6 +421,82 @@ func click(p: Vector2) -> bool:
 	return false
 
 
+# --- M145.2: the Rewire overlay for a pad (PadCursor's REWIRE mode) and the arrow keys -------------
+
+## The overlay's things a pad steps across, left to right: ROLL, CONFIRM, the LINK BOOST cards, LEAVE.
+func pad_targets() -> Array[String]:
+	var out: Array[String] = ["roll", "confirm"]
+	for i in link_offers.size():
+		out.append("link%d" % i)
+	out.append("leave")
+	return out
+
+
+## Left / right: the next thing lit (wraps). Up / down: the socket's chip, the next bay that can go
+## a tier up (CHOOSE without a mouse drag).
+func pad_step(d: Vector2i) -> void:
+	if not rewire:
+		return
+	if d.y != 0:
+		_pad_load(d.y)
+		return
+	var list := pad_targets()
+	var at := list.find(pad_hot)
+	pad_hot = list[posmod(at + d.x, list.size())] if at >= 0 else list[0 if d.x >= 0 else list.size() - 1]
+	link_hot = int(pad_hot.substr(4)) if pad_hot.begins_with("link") else -1
+	_leave_hot = pad_hot == "leave"
+	queue_redraw()
+	if top != null:
+		top.queue_redraw()
+
+
+## Confirm: takes the lit thing (nothing lit: ROLL is lit first).
+func pad_take() -> bool:
+	if not rewire:
+		return false
+	if pad_hot == "":
+		pad_step(Vector2i.RIGHT)
+		return false
+	match pad_hot:
+		"roll":
+			return buy(random_index())
+		"confirm":
+			if loaded.is_empty():
+				if flashing.is_empty():
+					_say("UP / DOWN PUTS A CHIP IN THE SOCKET.")
+				return false
+			return buy(pick_index())
+		"leave":
+			close_rewire()
+			return true
+	return buy_link(int(pad_hot.substr(4)))
+
+
+## Back: the chip in the socket goes back; else the overlay shuts.
+func pad_back() -> void:
+	if not cancel():
+		close_rewire()
+
+
+func _pad_load(step: int) -> void:
+	if game == null or not flashing.is_empty():
+		return
+	var bays: Array[int] = []
+	for b in mini(game.card.size(), KitTower.units):
+		var m := game.card.at(b)
+		if m != null and not m.maxed():
+			bays.append(b)
+	if bays.is_empty():
+		_say("EVERY CHIP IS OVERCLOCKED. NOTHING LEFT TO REWIRE.")
+		return
+	var at := bays.find(int(loaded.get("bay", -1)))
+	var bay := bays[posmod(at + step, bays.size())] if at >= 0 else bays[0 if step > 0 else bays.size() - 1]
+	if load_bay(bay):
+		pad_hot = "confirm"
+		link_hot = -1
+		_leave_hot = false
+
+
 func _click_rewire(p: Vector2) -> bool:
 	var w := size.x
 	if Rect2(KitRewire.leave_rect(w)).has_point(p):
@@ -469,6 +547,7 @@ func close_rewire() -> void:
 	rewire = false
 	link_hot = -1
 	_leave_hot = false
+	pad_hot = ""
 	_line = ""
 	_lock(false)
 	queue_redraw()
@@ -490,8 +569,13 @@ func _lock(on: bool) -> void:
 		p.set(&"fire_locked", true)
 		p.velocity = Vector2.ZERO
 	else:
-		p.set(&"movement_locked", bool(_locks.get("move", false)))
-		p.set(&"fire_locked", bool(_locks.get("fire", false)))
+		# M145.2: what the card says now, not the snapshot: a beast form (or a leap, a held crate) that
+		# ended under the overlay must not leave the guns or the feet locked for good.
+		var t := game.card.module("transform") if game.card != null else null
+		var crates := game.card.module("crates") if game.card != null else null
+		p.set(&"movement_locked", t != null and bool(t.call(&"leaping")))
+		var auto := game.card != null and game.card.find("auto_fire") >= 0
+		p.set(&"fire_locked", game.beast() or auto or (crates != null and bool(crates.get(&"_locking"))))
 		_locks = {}
 
 
@@ -734,6 +818,7 @@ func drag_active() -> bool:
 ## The pointer moved to `at` (art px of the room).
 func pointer(at: Vector2) -> void:
 	if rewire:
+		pad_hot = ""   # M145.2: the mouse lights things again
 		link_hot = -1
 		for i in link_offers.size():
 			if Rect2(KitRewire.link_rect(size.x, i)).has_point(at):
@@ -857,6 +942,14 @@ func key(event: InputEventKey) -> bool:
 			return true
 		if rewire:
 			close_rewire()
+			return true
+	if rewire:   # M145.2: the overlay without a mouse
+		var arrows := {KEY_LEFT: Vector2i.LEFT, KEY_RIGHT: Vector2i.RIGHT, KEY_UP: Vector2i.UP, KEY_DOWN: Vector2i.DOWN}
+		if event.keycode in arrows:
+			pad_step(arrows[event.keycode])
+			return true
+		if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
+			pad_take()
 			return true
 	return false
 
@@ -1293,7 +1386,7 @@ func _draw_rewire(node: Node2D) -> void:
 	node.draw_texture(KitArt.tex_of("rewire_price|%d|%d|%d" % [pick_price, int(pick_ok), int(is_loaded)], func() -> KitBuf: return KitRewire.price(KitRewire.PICK_PILL.size.x, pick_price, pick_ok, is_loaded)),
 			at + Vector2(KitRewire.PICK_PILL.position))
 	var go := is_loaded and bool(ms["can_pick"])
-	var hot := go and tick % 4 < 2
+	var hot := (go and tick % 4 < 2) or pad_hot == "confirm"   # M145.2: lit by a pad
 	node.draw_texture(KitArt.tex_of("rewire_btn|CONFIRM|%d|%d" % [int(go), int(hot)], func() -> KitBuf: return KitRewire.button("CONFIRM", KitRewire.CONFIRM.size.x, go, hot, true)),
 			at + Vector2(KitRewire.CONFIRM.position))
 	# RANDOM: the dice, the price, ROLL.
@@ -1304,7 +1397,7 @@ func _draw_rewire(node: Node2D) -> void:
 	var random_ok := game.bits >= random_price
 	node.draw_texture(KitArt.tex_of("rewire_price|%d|%d|0" % [random_price, int(random_ok)], func() -> KitBuf: return KitRewire.price(KitRewire.RANDOM_PILL.size.x, random_price, random_ok)),
 			at + Vector2(KitRewire.RANDOM_PILL.position))
-	node.draw_texture(KitArt.tex_of("rewire_btn|ROLL|%d|0" % int(can_random), func() -> KitBuf: return KitRewire.button("ROLL", KitRewire.ROLL.size.x, can_random)),
+	node.draw_texture(KitArt.tex_of("rewire_btn|ROLL|%d|%d" % [int(can_random), int(pad_hot == "roll")], func() -> KitBuf: return KitRewire.button("ROLL", KitRewire.ROLL.size.x, can_random, pad_hot == "roll")),
 			at + Vector2(KitRewire.ROLL.position))
 	# LINK BOOST: its price, the three cards.
 	var link_price := Tuning.card_term_link_price

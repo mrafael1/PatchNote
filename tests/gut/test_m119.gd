@@ -197,4 +197,6 @@ func test_every_row_fits_on_the_plate_and_the_plate_in_the_frame() -> void:
 	assert_lte(FeedbackPanel.H + 3, CardGame.ART_MIN.y, "the plate fits the smallest frame")
 	assert_eq(FeedbackPanel.ROWS.size(), FeedbackPanel.OPTIONS.size())
 	assert_eq(FeedbackPanel.ROWS.size(), FeedbackPanel.VALUES.size())
-	assert_eq(FeedbackPanel.ROWS.size(), FeedbackPanel.new().picks.size())
+	var panel := FeedbackPanel.new()
+	assert_eq(FeedbackPanel.ROWS.size(), panel.picks.size())
+	panel.free()   # M145.2: a bare node outside the tree leaked at exit (check.ps1's "resources still in use")

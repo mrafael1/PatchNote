@@ -325,9 +325,15 @@ func _draw_rest(calm: bool, now: int) -> void:
 			draw_rect(Rect2(c, Vector2(5, 5)), KitArt.alpha(KitArt.ink(), map_alpha))
 			draw_rect(Rect2(c + Vector2.ONE, Vector2(3, 3)), KitArt.alpha(KitArt.c("bone", 4), map_alpha))
 			draw_rect(Rect2(c + Vector2(2, 2), Vector2.ONE), KitArt.alpha(KitArt.ink(), map_alpha))
-	if _tick % 4 >= 2:   # the current room's ring blinks gold / white
+	if ring_on(_tick, calm):   # the current room's ring blinks gold / white
 		var p := Vector2(KitProps.minimap_cell(stage.rooms[current].cell)) + at
 		draw_rect(Rect2(p - Vector2.ONE, Vector2(KitProps.MAP_CW + 2, KitProps.MAP_CH + 2)), Color(1, 1, 1, map_alpha), false, 1.0)
+
+
+## M145.2: the current room's map ring at 8 Hz tick `tick`: on 2 ticks, off 2; steady under
+## reduce_flashing (`calm`).
+static func ring_on(tick: int, calm: bool) -> bool:
+	return calm or tick % 4 >= 2
 
 
 ## M74f: one Crates buff under the hearts: its icon and a bar of its time left (mint; red and

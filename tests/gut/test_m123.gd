@@ -190,11 +190,14 @@ func test_the_hub_in_the_run() -> void:
 	assert_not_null(game.hub)
 	assert_eq(game.hub.frame, game.art)
 	assert_eq(game.top_menu(), game.hub, "the hub is the menu on top")
-	# SETTINGS opens the board over it.
+	# SETTINGS opens the settings menu (M141), VIDEO & SOUND the board over it.
 	game._on_hub(CardHub.SETTINGS)
+	assert_true(is_instance_valid(game.setmenu))
+	game._on_setmenu(CardTitle.VIDEO)
 	assert_true(is_instance_valid(game.settings))
 	assert_true(is_instance_valid(game.hub), "the hub waits under it")
 	game.close_settings()
+	game.close_setmenu()
 	# SHUT DOWN: back out of the screen to the title's menu.
 	game._on_hub(CardHub.QUIT)
 	assert_null(game.hub)

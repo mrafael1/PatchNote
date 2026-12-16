@@ -108,6 +108,10 @@ func slide(by: Vector2) -> void:
 			continue
 		if n is CharacterBody2D:
 			(n as CharacterBody2D).move_and_collide(by)
+			if n == p:
+				# M145.2: an open door's gap stops enemies only: the player stays on the floor. Along
+				# the slide only, so a player walking out through a top or bottom door is not pulled back.
+				n.global_position.x = _on_floor(n.global_position, 14.0).x
 		else:
 			n.global_position = _on_floor(n.global_position + by, 14.0)
 	for group: StringName in [&"enemy_projectile", &"player_projectile"]:

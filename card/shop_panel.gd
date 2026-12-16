@@ -203,6 +203,8 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 			choose(sel - 1)
 		elif event.is_action_pressed(&"ui_right"):
 			choose(sel + 1)
+		elif event.is_action_pressed(&"weapon_prev") or event.is_action_pressed(&"weapon_next") or event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_down"):
+			set_page("sell" if page == "buy" else "buy")   # M145.2: LB / RB / d-pad up-down flip BUY / SELL (Q's job)
 		return true
 	return event is InputEventMouse
 
