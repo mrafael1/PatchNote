@@ -376,6 +376,18 @@ func offset() -> Vector2:
 	return ((Vector2(frame) - Vector2(KitHub.FW, KitHub.FH)) / 2.0).floor()
 
 
+## Polish (owner 2026-12-16): the folder the player should take next, -1 none: RUN 1-4 while the
+## first run locks the rest, then UPGRADES until it is first opened (after its unlock plays).
+func guide_icon() -> int:
+	if intro != null or not live or mode != "desk":
+		return -1
+	if run_due:
+		return _icon_of(RUN_QUICK)
+	if workshop_due and not (unlocking and unlock_t < UNLOCK_TIME):
+		return _icon_of(UPGRADES)
+	return -1
+
+
 ## Icon `i`'s box in the frame (a folder 44 x 34, a tray button 18 x 18).
 func icon_rect(i: int) -> Rect2:
 	var ic: Dictionary = ICONS[i]
@@ -860,6 +872,8 @@ func _draw() -> void:
 		_sprite("player", f, Vector2(bot.x, bot.y) - Vector2(sz.x / 2.0, sz.y), flip)
 	if _purging() and virus != Vector2.INF:
 		_draw_purge(virus)
+	_draw_guide()
+	_draw_plate()
 	if mode == "deploy" and mode_t < 0.24 and target >= 0:
 		var r := icon_rect(target)
 		var psz := _sprite_size("fx_poof")
@@ -963,6 +977,77 @@ func _draw_purge(v: Vector2) -> void:
 			var up := (6.0 + float(h / 100 % 10)) * q
 			var s := 2.0 if q < 0.5 else 1.0
 			draw_rect(Rect2((v + Vector2(dx, -2.0 - up)).round(), Vector2(s, s)), mint[4] if i % 2 == 0 else mint[3])
+
+
+## Polish (owner 2026-12-16): guide_icon's folder gets gold corner brackets and the tutorial's gold
+## arrow on its left, pointing right (above, it would sit on TUTORIAL's label and RUN 1-4's title bar).
+## The brackets frame the tag, the folder and the label. Both step 1 px (the arrow nudges, the
+## brackets breathe); still under reduce_flashing.
+func _draw_guide() -> void:
+	var i := guide_icon()
+	if i < 0:
+		return
+	var r := icon_rect(i)
+	var beat := 0 if calm else int(t * 3.0) % 2
+	var box := Rect2(r.position - Vector2(8, 18), r.size + Vector2(16, 34)).grow(beat)
+	var gold := KitArt.c("gold", 4)
+	var ink := KitArt.ink()
+	var arm := 6
+	for corner: Vector2 in [box.position, Vector2(box.end.x - 1, box.position.y), Vector2(box.position.x, box.end.y - 1), box.end - Vector2.ONE]:
+		var sx := 1.0 if corner.x <= box.position.x else -1.0
+		var sy := 1.0 if corner.y <= box.position.y else -1.0
+		for pass_i in 2:   # an ink shadow 1 px down-right, then the gold
+			var c := ink if pass_i == 0 else gold
+			var o := Vector2.ONE if pass_i == 0 else Vector2.ZERO
+			draw_rect(Rect2(corner + o + Vector2(minf(0.0, sx * arm) + (1.0 if sx < 0.0 else 0.0), 0), Vector2(arm, 1)), c)
+			draw_rect(Rect2(corner + o + Vector2(0, minf(0.0, sy * arm) + (1.0 if sy < 0.0 else 0.0)), Vector2(1, arm)), c)
+	var tex := KitArt.tex_of("sysop_arrow|1", func() -> KitBuf: return KitSysop.arrow(true))
+	var sz := tex.get_size() * 2.0   # x2, as the run's coach draws it: RUN 1-4's bugs orbit round it
+	var tip := Vector2(box.position.x - 2 - beat, roundf(r.get_center().y))
+	draw_set_transform(tip, -PI / 2.0)   # the down arrow turned to point right, its tip at `tip`
+	draw_texture_rect(tex, Rect2(Vector2(-roundf(sz.x / 2.0), -sz.y), sz), false)
+	draw_set_transform(Vector2.ZERO)
+
+
+## Polish (owner 2026-12-16: "hint text on the bottom, you don't really see them"): SYSOP's line also
+## shows on the desktop, the tutorial banner's plate (CardTutorial.banner_art) beside what it is
+## about: right of the chosen folder or file (left of it when that runs off the frame), over a tray
+## button. On the desk only (not going in, not on the title's glass, not in the intro).
+const PLATE_WRAP := 120
+const PLATE_GAP := 26                     ## px right of the box: clear of the robot standing there
+
+
+func plate_rect() -> Rect2:
+	if line == "" or intro != null or mode != "desk" or not live:
+		return Rect2()
+	var anchor := icon_rect(sel)
+	var tray := bool(ICONS[sel].get("tray", false))
+	if fsel != "":
+		for j in FILES.size():
+			if String(FILES[j].id) == fsel:
+				anchor = file_rect(j)
+				tray = false
+	var sz := _plate_tex().get_size()
+	var at := Vector2(anchor.end.x + PLATE_GAP, roundf(anchor.get_center().y - sz.y / 2.0))
+	if tray:
+		at = Vector2(anchor.get_center().x - sz.x / 2.0, anchor.position.y - sz.y - 6)
+	elif at.x + sz.x > frame.x - 4:
+		at.x = anchor.position.x - 8 - sz.x
+	at.x = clampf(at.x, 4.0, frame.x - 4.0 - sz.x)
+	at.y = clampf(at.y, 17.0, frame.y - 27.0 - sz.y)
+	return Rect2(at.round(), sz)
+
+
+func _plate_tex() -> Texture2D:
+	var s := line
+	return _tex("hub_plate|" + s, func() -> KitBuf: return CardTutorial.banner_art(s, PLATE_WRAP))
+
+
+func _draw_plate() -> void:
+	var r := plate_rect()
+	if r.size.x <= 0.0:
+		return
+	draw_texture(_plate_tex(), r.position)
 
 
 ## M146: folder `id`'s unlock effect at `q` (0..1) round its box `r`, in whole steps (no ease;

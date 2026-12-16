@@ -251,7 +251,9 @@ func test_the_boss_down_opens_the_way_out_with_no_core_and_leads_into_the_run() 
 	assert_false(game.room_view.door_shut("e"), "the way out opens")
 	_flush_lines()
 	assert_true(CardTutorial.L_TO_RUN in game.tutorial.said)
-	assert_eq(game.tutorial.said, [CardTutorial.L_BOSS, CardTutorial.L_TO_RUN], "M146 review: two lines in room 4")
+	var tab := InputSetup.expand_caps(CardTutorial.L_TAB)
+	assert_eq(game.tutorial.said, [CardTutorial.L_BOSS, CardTutorial.L_TO_RUN, tab],
+			"Polish (owner 2026-12-16): the Tab line is the corridor's last")
 	var ends: Array = []
 	game.tutorial.finished.connect(func(skipped: bool) -> void: ends.append(skipped))
 	var gap := StageRoom.door_gap("e")
@@ -263,6 +265,7 @@ func test_the_boss_down_opens_the_way_out_with_no_core_and_leads_into_the_run() 
 	assert_eq(game.restarts, 0, "no reload")
 	assert_false(CardGame.next_tutorial, "the real run next")
 	assert_false(CardGame.next_hub)
+	assert_false(game.perch.line.contains(tab), "said after the boss: the handoff does not repeat it")
 
 
 func test_from_the_hubs_folder_the_way_out_goes_back_to_the_hub() -> void:
@@ -311,6 +314,19 @@ func test_sysops_line_shows_on_the_room_too() -> void:
 	assert_true(game.tutorial.banner.visible and game.tutorial.banner.is_inside_tree())
 	var art := CardTutorial.banner_art(CardTutorial.L_PARRY % "SPACE")
 	assert_lte(art.w, CardTutorial.BANNER_W + 10, "wrapped to the banner's width")
+	# Polish (owner 2026-12-16): every key in a corridor line as a key cap, not its word.
+	var capped := CardTutorial.banner_art(CardTutorial.L_PARRY % "SPACE", CardTutorial.BANNER_W, {1: ["SPACE"]})
+	assert_eq(capped.h, art.h + 4, "2 px more above and below for the 12 px cap")
+	assert_lte(capped.w, art.w, "the cap is narrower than the word")
+	assert_eq(CardTutorial.banner_art("NO KEY HERE.", CardTutorial.BANNER_W, {}).h, CardTutorial.banner_art("NO KEY HERE.").h)
+	var tut: CardTutorial = game.tutorial
+	assert_eq(tut.banner_caps(tut.parry_line()).keys(), [1], "Parry's key")
+	var reload := InputSetup.expand_caps(CardTutorial.L_RELOAD)
+	assert_eq(tut.banner_caps(reload), {1: [reload.split(" ")[1].rstrip(".")]}, "R for reload")
+	var tab := InputSetup.expand_caps(CardTutorial.L_TAB)
+	assert_eq(tut.banner_caps(tab), {1: [tab.split(" ")[1]]}, "Tab for the links")
+	assert_eq((tut.banner_caps(CardTutorial.walk_line())[0] as Array).size(), 4, "one cap per move key")
+	assert_eq(tut.banner_caps(CardTutorial.L_BOSS), {}, "no key: words")
 	var long := CardTutorial.banner_art("WORD " .repeat(60))
 	assert_gt(long.h, 20, "a long line takes more rows")
 	game.perch.line = ""

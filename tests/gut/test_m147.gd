@@ -149,7 +149,7 @@ func test_the_first_runs_handoff_holds_the_west_key_and_the_west_wing_is_done() 
 	assert_true(_room_of("w", StageRoom.ELITE).index in seen and _room_of("w", StageRoom.NORMAL).index in seen,
 			"the minimap shows the west wing visited")
 	var line := game.perch.line
-	assert_true(line.contains("LINKS AND CODEX."), "the Tab line stays as it is")
+	assert_true(line.contains("SEE HOW YOUR MODULES LINK."), "the Tab line (the boss never fell)")
 	assert_true(line.ends_with(" ONE EPIC BUG HOLDS THE LAST KEY."), line)
 	assert_false(line.contains("TWO EPIC"))
 

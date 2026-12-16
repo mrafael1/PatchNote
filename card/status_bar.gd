@@ -123,7 +123,9 @@ func _draw() -> void:
 		else:
 			draw_texture(full if i < hearts else empty, at)
 	if backup:
-		_pip(h0 + Vector2(hm * KitReadout.HEART_STEP - 2, 2))
+		# Polish (owner 2026-12-16): on the first heart's centre (the gap after the last heart before),
+		# 1 px over the middle: a heart's bulk sits high.
+		_pip(h0 + ((full.get_size() - Vector2(6, 6)) / 2.0).floor() - Vector2(0, 1))
 	# Bits: the bit, then the count.
 	var br := lay["bits"] as Rect2i
 	var bp := pulse(_bits_at, now)
@@ -157,7 +159,7 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2(kr.position), Vector2(kr.size)), KitArt.c("gold", 4), false, 1.0)
 
 
-## M145 (mockup v50): BACKUP SAVE's pip, a 6 x 6 floppy in the gap between the hearts and the bits.
+## M145 (mockup v50): BACKUP SAVE's pip, a 6 x 6 floppy (Polish 2026-12-16: on the first heart).
 const PIP: Array[String] = ["kkkkkk", "kgsskk", "kggggk", "kwwwwk", "kwkkwk", "kkkkkk"]
 
 

@@ -316,7 +316,7 @@ func test_the_way_out_hands_over_to_boot_sector_in_place() -> void:
 	assert_true(game.perch.visible)
 	assert_true(game.card.has("parry"), "Parry stays on the card")
 	assert_almost_eq(h.hp(), h.max_hp(), 0.001, "the run starts whole")
-	assert_true(game.perch.line.contains("LINKS AND CODEX"), "SYSOP's Tab line")
+	assert_true(game.perch.line.contains("SEE HOW YOUR MODULES LINK."), "SYSOP's Tab line (the boss never fell: said here)")
 	assert_eq(game.kills, 0, "the run's counts start here")
 	assert_eq(game.play_msec, 0)
 	assert_eq(game.bytes_run, CardUpgrades.BYTES_TUTORIAL, "the end card shows the corridor's BYTES")
@@ -441,6 +441,28 @@ func test_the_first_hub_after_the_first_run_plays_the_unlock_once() -> void:
 	assert_eq(calm.unlock_t, CardHub.UNLOCK_TIME)
 	assert_eq(calm.unlock_of(CardHub.RUN), 1.0)
 	assert_true(calm.line.begins_with("UPGRADES"))
+
+
+## Polish (owner 2026-12-16): an arrow and a highlight on RUN 1-4 while the rest is locked, then on
+## UPGRADES (after its unlock) until it is first opened.
+func test_the_hub_points_at_run_1_4_then_at_upgrades() -> void:
+	var locked := CardHub.new()
+	locked.run_due = true
+	locked.workshop_due = true
+	add_child_autofree(locked)
+	assert_eq(locked.guide_icon(), _icon(CardHub.RUN_QUICK), "everything locked: RUN 1-4")
+	locked.mode = "enter"
+	assert_eq(locked.guide_icon(), -1, "not while the robot goes in")
+	var h := CardHub.new()
+	h.workshop_due = true
+	add_child_autofree(h)
+	assert_true(h.unlocking)
+	assert_eq(h.guide_icon(), -1, "not over the unlock")
+	h.step(CardHub.UNLOCK_TIME + 0.1)
+	assert_eq(h.guide_icon(), _icon(CardHub.UPGRADES), "after the first run: UPGRADES")
+	var seen := CardHub.new()
+	add_child_autofree(seen)
+	assert_eq(seen.guide_icon(), -1, "the workshop opened once: no arrow")
 
 
 func test_the_title_desktop_and_the_landed_hub_stand_on_run_1_4() -> void:

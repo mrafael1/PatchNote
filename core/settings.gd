@@ -65,6 +65,7 @@ const SPEC := {
 	"coach_combo": [TYPE_BOOL, true],
 	"coach_death": [TYPE_BOOL, true],
 	"coach_hub": [TYPE_BOOL, true],
+	"coach_tab": [TYPE_BOOL, true],   # Polish 2026-12-16: the LINKS button's first-run badge
 	## M141 (owner: controller settings): the gamepad. pad_layout: 0 AUTO (a Switch pad confirms with
 	## its right button, labelled A; any other pad with the bottom one), 1 XBOX (the bottom button
 	## confirms), 2 NINTENDO (the right one does: A and B swapped). pad_dead: the sticks' dead zone (low / normal / high). InputSetup reads them.

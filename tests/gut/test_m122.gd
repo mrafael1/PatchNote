@@ -127,7 +127,7 @@ func test_the_desk_answers_the_mouse_and_the_keys() -> void:
 	for k in 60:
 		d.step(1.0 / 30.0)
 	assert_eq(d._wall_shift(), Vector2(3, 0), "the wall slides 3 px with the mouse")
-	assert_eq(d._desk_shift(), Vector2(-2, 0), "the desk things 2 px the other way")
+	assert_eq(d._desk_shift(), Vector2(-6, 0), "Polish (owner 2026-12-16): the desk things 6 px the other way")
 	d.mode = "play"
 	for k in 60:
 		d.step(1.0 / 30.0)
@@ -152,6 +152,14 @@ func test_the_desk_answers_the_mouse_and_the_keys() -> void:
 	assert_true(d.click(o + Vector2(KitDesk.BEETLE) + Vector2(6, 6)))
 	assert_gt(float(d.hop["beetle"]), 0.0, "the beetle hops")
 	assert_false(d.click(o + Vector2(300, 100)), "the screen is no prop")
+	# Polish (owner 2026-12-16): slid, the desk things' click boxes slide with them.
+	for k in 60:
+		d.step(1.0 / 30.0)
+	var ds := d._desk_shift()
+	assert_eq(ds, Vector2(-6, 0))
+	d.hop["spy"] = 0.0
+	assert_true(d.click(o + Vector2(KitDesk.SPY) + Vector2(18, 10) + ds), "the spy, where it is drawn")
+	assert_gt(float(d.hop["spy"]), 0.0)
 
 
 func test_play_moves_the_camera_into_the_screen() -> void:

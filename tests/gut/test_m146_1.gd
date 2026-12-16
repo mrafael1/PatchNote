@@ -150,9 +150,11 @@ func test_the_chip_line_fires_once_stores_its_key_and_never_again_after_a_reload
 	assert_false(game.perch.line.contains("{key:"), "the player's key, not a token")
 	assert_ne(game.coach.mark_at(), Vector2.INF, "the tutorial's arrow over the chip")
 	assert_not_null(game._ui.get_node_or_null(^"CoachGuide"), "the mark's node (live only)")
+	assert_eq(game.coach.banner_now(), game.perch.line, "Polish (owner 2026-12-16): the line shows on the room too")
 	assert_true(bool(Settings.get_value("coach_chip")), "remembered")
 	assert_true(bool(_read_raw().settings.get("coach_chip", false)), "written to the save")
 	await _idle()
+	assert_eq(game.coach.banner_now(), "", "the banner goes with its line")
 	assert_eq(game.coach.said.size(), 1, "never twice")
 	# A relaunch: the key is on the save.
 	game.free()
@@ -230,6 +232,9 @@ func test_sysop_tips_off_silences_every_line() -> void:
 	assert_false(bool(Settings.get_value("coach_chip")), "nothing stored")
 	assert_eq(game.coach.on_finish(&"crashed"), [], "no death line")
 	assert_eq(CardCoach.hub_line(5, false), "", "no hub line")
+	game.perch.say("ANY LINE.")
+	game.coach.hint("ANY LINE.")
+	assert_eq(game.coach.banner_now(), "", "no banner on the room either")
 	assert_true("sysop_tips" in SettingsBoard.keys(), "the board's row")
 	var comfort: Array = SettingsBoard.GROUPS[2][1]
 	assert_eq(String(comfort[-1][0]), "sysop_tips", "COMFORT > SYSOP TIPS")
@@ -354,6 +359,47 @@ func test_the_hub_says_the_upgrades_line_with_the_robot_on_upgrades() -> void:
 	assert_eq(game.hub.line, CardCoach.HUB_LINE % CardProfile.bytes)
 	assert_eq(String(CardHub.ICONS[game.hub.sel].id), CardHub.UPGRADES)
 	game.close_hub()
+
+
+## Polish (owner 2026-12-16): the LINKS button wears a "!" badge on a first-run save until the chart
+## is opened once; remembered on the save; an existing save never shows it.
+func test_the_links_button_badge_until_the_chart_opens_once() -> void:
+	_new_profile()
+	await _boot()
+	await _idle()
+	assert_true(game.buff_bar.nudge, "a brand-new save: the badge")
+	game.open_links()
+	game.close_links()
+	await _idle()
+	assert_false(game.buff_bar.nudge, "opened once: gone")
+	assert_true(bool(_read_raw().settings.get("coach_tab", false)), "written to the save")
+	game.free()
+	game = null
+	CardProfile.load_profile()
+	assert_false(CardCoach.due("tab"), "never again after a relaunch")
+	# An existing save (the owner's) reads it as done: test_an_existing_save_... loops every IDS, "tab" too.
+
+
+## Polish (owner 2026-12-16): the hub's line shows on the desktop beside its folder, not only in the
+## taskbar; over a tray button; none while going in.
+func test_the_hub_line_shows_on_a_plate_beside_its_folder() -> void:
+	var h := CardHub.new()
+	h.frame = Vector2i(KitHub.FW, KitHub.FH)
+	add_child_autofree(h)
+	h.set_sel(1)   # UPGRADES, down the left
+	var r := h.plate_rect()
+	var icon := h.icon_rect(1)
+	assert_gt(r.size.x, 0.0, "a plate")
+	assert_gt(r.position.x, icon.end.x, "right of the folder")
+	assert_lt(r.end.y, float(h.frame.y - 23), "over the taskbar, on the desktop")
+	assert_true(Rect2(Vector2.ZERO, Vector2(h.frame)).encloses(r), "inside the frame")
+	h.set_sel(4)   # RUN 1-7, near the right edge
+	assert_true(Rect2(Vector2.ZERO, Vector2(h.frame)).encloses(h.plate_rect()), "kept inside the frame")
+	var quit := 7
+	h.set_sel(quit)
+	assert_lt(h.plate_rect().end.y, h.icon_rect(quit).position.y, "over a tray button")
+	h.mode = "enter"
+	assert_eq(h.plate_rect().size.x, 0.0, "none while going in")
 
 
 # --- the save ------------------------------------------------------------------------------------

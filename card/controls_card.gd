@@ -86,7 +86,7 @@ static func rows() -> Array:
 		["SWAP GUN", [key(&"weapon_prev", "Q"), "~OR", "WHEEL", "~OR", key(&"weapon_1", "1"), key(&"weapon_2", "2")]],
 		["RELOAD", [key(&"reload", "R")]],
 		["MODULES", ["~DRAG WITH THE", "LEFT CLICK"]],
-		["LINKS CHART", [key(&"patch_history", "TAB"), "~OR CLICK THE PASSIVES"]],   # M117.4
+		["LINKS CHART", [key(&"patch_history", "TAB"), "~OR THE LINKS BUTTON"]],   # M117.4; Polish 2026-12-16: the button, not the bar
 		["SKIP TUTORIAL", ["~HOLD", "ENTER"]],
 		["PAUSE", [key(&"pause", "ESC")]],
 		# M117.4 (owner: "now that settings is here, remove fullscreen and sound"): the FULLSCREEN /

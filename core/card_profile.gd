@@ -41,7 +41,8 @@ const KEYS: Array[String] = ["tutorial_done", "difficulty", "recompile_taught", 
 	"sysop_tips",   ## M146.1: SETTINGS > COMFORT > SYSOP TIPS
 	## M146.1: the coach lines (CardCoach; absent: said; false in a brand-new or first-run save)
 	"coach_chip", "coach_link_ready", "coach_link", "coach_swap", "coach_armory", "coach_core",
-	"coach_combo", "coach_death", "coach_hub"]
+	"coach_combo", "coach_death", "coach_hub",
+	"coach_tab"]   ## Polish 2026-12-16: the LINKS button's badge (the chart never opened)
 
 static var live := true                       ## a tool clears it (as StartScreen.save_live)
 static var force := false                     ## tests: on, even under -s (never on the real path)
