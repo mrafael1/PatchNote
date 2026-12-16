@@ -1,7 +1,7 @@
 class_name LinksChart
 extends Node2D
 ## M117.4 (mockup v37f, owner 2026-12-13): the LINKS chart, a reference card over the paused run.
-## CardGame opens it from a click on the passives bar or Tab (the `patch_history` action), in a run
+## CardGame opens it from a click on the LINKS button right of the passives bar (Polish 2026-12-16; the bar before) or Tab (the `patch_history` action), in a run
 ## and in the tutorial; Tab or Esc closes it (`closed`), 1-4 or a click on a tab picks a page, Q / E
 ## or the arrows flip. It opens on the page last seen this session (page 1 the first time). Drawn
 ## by KitLinks at the 640 x 360 frame's art size; CardGame sets `scale` so it stays whole-pixel on

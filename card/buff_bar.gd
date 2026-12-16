@@ -32,6 +32,74 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
+## Polish (owner 2026-12-16: "a button in the top HUD bar, right of the 4 slots" instead of a click on
+## the bar; then "bronze edge & round corner, TAB text centred, the button sized to fit"): the chart's
+## key (`patch_history`, as the player's keyboard prints it), centred on a dark plate with a bronze rim
+## and 2 px round corners, BTN_PAD px each side, the bar's height, BTN_GAP px right of the bar.
+## Hovered: the rim brightens and the tag LINKS + CODEX (the chart's two sections) shows under it.
+## A click opens the chart (CardGame.links_wanted); the bar itself no longer does.
+## Until the save's player opens the chart once (CardCoach "tab": a first-run save; `nudge`, set by
+## CardGame), a small red "!" badge on its corner and the rim's 2-frame pulse (the badge alone under
+## reduce_flashing).
+const BTN_GAP := 3
+const BTN_PAD := 6
+const BTN_TIP := "LINKS + CODEX"
+const PULSE_S := 0.5          ## s a pulse frame holds
+var nudge := false
+
+
+## The button's box in this node's parent's art px.
+func button_rect() -> Rect2:
+	return Rect2(position + Vector2(size().x + BTN_GAP, 0), Vector2(button_w(), KitRoute.BUFF_H))
+
+
+static func button_key() -> String:
+	return InputSetup.expand_caps("{key:patch_history}")
+
+
+static func button_w() -> int:
+	return BTN_PAD + KitArt.text_width(button_key()) + BTN_PAD
+
+
+func button_hot() -> bool:
+	return mouse != Vector2.INF and button_rect().has_point(mouse)
+
+
+## The button's plate. `lit`: the rim one step up (hovered, or the nudge's bright frame).
+static func button_tex(hot: bool, lit := false) -> Texture2D:
+	var key := button_key()
+	return KitArt.tex_of("links_btn2|%s|%d|%d" % [key, int(hot), int(lit)], func() -> KitBuf:
+		var w := button_w()
+		var h := KitRoute.BUFF_H
+		var g := KitBuf.new(w, h + 1)
+		var cu := KitArt.ramp("orange")   # bronze (the board's copper)
+		var up := 1 if hot or lit else 0
+		var face := KitArt.c("mint", 0)
+		g.tint(1, 1, w, h, KitArt.SHADE)
+		# Ink outline, 2 px round corners.
+		g.rect(2, 0, w - 4, h, KitArt.ink()).rect(1, 1, w - 2, h - 2, KitArt.ink()).rect(0, 2, w, h - 4, KitArt.ink())
+		# The bronze rim: lit along the top, deep along the bottom.
+		g.rect(2, 1, w - 4, h - 2, cu[1 + up]).rect(1, 2, w - 2, h - 4, cu[1 + up])
+		g.rect(2, 1, w - 4, 1, cu[3 + up]).rect(1, 2, 1, h - 5, cu[2 + up])
+		# The face, its corners round too.
+		g.rect(3, 2, w - 6, h - 4, face).rect(2, 3, w - 4, h - 6, face)
+		g.rect(3, 2, w - 6, 1, KitArt.c("mint", 1))
+		var tw := KitArt.text_width(key)
+		KitArt.text(g, key, (w - tw) / 2, 5, KitArt.c("bone", 4) if hot else KitArt.c("gold", 4), false, null, KitArt.ink())
+		return g)
+
+
+## The first-run badge: a red round "!" 5 x 7.
+static func badge_tex() -> Texture2D:
+	return KitArt.tex_of("links_btn_badge", func() -> KitBuf:
+		var g := KitBuf.new(7, 9)
+		var r := KitArt.ramp("red")
+		g.rect(1, 0, 5, 9, KitArt.ink()).rect(0, 1, 7, 7, KitArt.ink())
+		g.rect(1, 1, 5, 7, r[3]).rect(2, 1, 3, 1, r[4])
+		g.rect(3, 2, 1, 3, KitArt.WHITE).rect(3, 6, 1, 1, KitArt.WHITE)
+		return g)
+
+
 func slots() -> int:
 	return maxi(MIN_SLOTS, chips.size())
 
@@ -336,13 +404,27 @@ func _process(_delta: float) -> void:
 	_last = now
 	# Polish (owner 2026-12-15): a hovered chip's tags draw over the combo banner (z 31) and its snap
 	# strip, which shows just under the bar after a link; the bar sits back at 3 otherwise.
-	z_index = HOVER_Z if hovered() >= 0 else BASE_Z
+	z_index = HOVER_Z if hovered() >= 0 or button_hot() else BASE_Z   # Polish: the button's tag too
 	queue_redraw()
+
+
+## Polish (owner 2026-12-16): the LINKS button, its first-run nudge, its tag when hovered.
+func _draw_button() -> void:
+	var hot := button_hot()
+	var calm := SaveGame.reduce_flashing()
+	var lit := nudge and not calm and int(Time.get_ticks_msec() / (PULSE_S * 1000.0)) % 2 == 1
+	var at := button_rect().position - position
+	draw_texture(button_tex(hot, lit), at)
+	if nudge:
+		draw_texture(badge_tex(), at + Vector2(button_w() - 5, 0))
+	if hot:
+		draw_texture(tag_tex([BTN_TIP, KitArt.c("bone", 4)]), at + Vector2(0, KitRoute.BUFF_H + 3))
 
 
 func _draw() -> void:
 	var n := slots()
 	draw_texture(KitArt.tex_of("buff_case|%d" % n, func() -> KitBuf: return KitRoute.bar_case(n)), Vector2.ZERO)
+	_draw_button()
 	var now := Time.get_ticks_msec()
 	var flash := not SaveGame.reduce_flashing() and now - _flash_at < FLASH_MS
 	for i in chips.size():

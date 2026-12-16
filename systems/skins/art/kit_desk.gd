@@ -7,8 +7,9 @@ extends RefCounted
 ## as it is, night only (its "room light on" variant is not built).
 ##
 ## Layers, back to front (TitleDesk draws them): wall_bg (it slides with the mouse, WM / WT spare px),
-## wall_objs and the poster (slide with it), mid (the desk and the monitor, still), the screen (M117.5:
-## the hub's desktop, a CardHub; then veil, menu, glass), props, the mug and the two desk bugs (Polish, owner 2026-12-15: still now, no slide), the keys
+## wall_objs and the poster (slide with it), desk (slides the other way, Polish 2026-12-16) and
+## monitor_layer (still; `mid` is both at rest), the screen (M117.5:
+## the hub's desktop, a CardHub; then veil, menu, glass), props, the mug and the two desk bugs (slide with the desk), the keys
 ## pressed. Drawn for the mockup's 534 x 300 and centred on the frame's foot; a wider or taller frame
 ## (up to 640 x 360) runs the wall and the desk on to its edges. No RNG, no Tuning, no rules.
 
@@ -22,7 +23,7 @@ const DESK := 218                    ## the desk top's far edge
 const LIP := 292                     ## its near edge
 const WM := 8                        ## the wall's spare px left and right (parallax)
 const WT := 4                        ## and above
-const MUG := Vector2i(84, 238)
+const MUG := Vector2i(84, 238)   # Polish (owner 2026-12-16): its foot sunk in the holder (coaster_front, drawn over it)
 const MUG_SIZE := Vector2i(38, 30)
 const POSTER := Vector2i(18, 17)
 const POSTER_SIZE := Vector2i(70, 99)
@@ -252,33 +253,50 @@ static func poster() -> KitBuf:
 
 # --- layer 1: the desk and the monitor ---------------------------------------------------------
 
-## The desk top (seen from above: boards wider toward the camera) across the whole frame, and the
-## monitor on it (frame px).
-static func mid(frame: Vector2i) -> KitBuf:
+## Polish (owner 2026-12-16: "parallax should move the table & the items on it"): the desk top is
+## its own layer, sliding with the props; DM px spare left and right, DB below. The monitor stays.
+const DM := 8
+const DB := 4
+
+
+## The desk top (seen from above: boards wider toward the camera) across the whole frame plus the
+## spare: the buffer's (0, 0) is the frame's (-DM, 0).
+static func desk(frame: Vector2i) -> KitBuf:
 	var f := frame.max(Vector2i(FW, FH))
 	var o := offset(f)
 	var ink := KitArt.ink()
-	var d := KitBuf.new(f.x, f.y)
+	var W := f.x + DM * 2
+	var H := f.y + DB
+	var ox := o.x + DM   # the scene's x in this buffer
+	var d := KitBuf.new(W, H)
 	var top := o.y + DESK
-	d.rect(0, top - 1, f.x, 1, ink)
-	d.rect(0, top, f.x, LIP - DESK, wood(2)).rect(0, top, f.x, 1, wood(1))
+	d.rect(0, top - 1, W, 1, ink)
+	d.rect(0, top, W, LIP - DESK, wood(2)).rect(0, top, W, 1, wood(1))
 	var seams := [230, 246, 268]
 	for sy: int in seams:
-		d.rect(0, o.y + sy, f.x, 1, wood(0)).rect(0, o.y + sy + 1, f.x, 1, wood(3))
-	for i in 46 * f.x / FW:
+		d.rect(0, o.y + sy, W, 1, wood(0)).rect(0, o.y + sy + 1, W, 1, wood(3))
+	for i in 46 * W / FW:
 		var h := KitArt.hash3(i, 7, 3)
 		var gy := DESK + 3 + (h % 23) * 3
 		if gy in seams or gy - 1 in seams or gy + 1 in seams:
 			continue
-		var gx := (h / 16) % f.x
+		var gx := (h / 16) % W
 		d.rect(gx, o.y + gy, 22 + (h / 256) % 50, 1, wood(1)).rect(gx + 6, o.y + gy + 1, 10 + (h / 64) % 26, 1, wood(3))
 	var rows := [DESK, 230, 246, 268, LIP]
 	for r in 4:
-		for j in range(-1, ceili(float(f.x) / 180.0) + 1):
-			var x := (KitArt.hash3(r, j, 9) % 150) + j * 180 + o.x
+		for j in range(-1, ceili(float(W) / 180.0) + 1):
+			var x := (KitArt.hash3(r, j, 9) % 150) + j * 180 + ox
 			d.rect(x, o.y + rows[r] + 2, 1, rows[r + 1] - rows[r] - 2, wood(0)).rect(x + 1, o.y + rows[r] + 2, 1, rows[r + 1] - rows[r] - 2, wood(3))
 	var ly := o.y + LIP
-	d.rect(0, ly, f.x, 1, _c("gold", 2)).rect(0, ly + 1, f.x, 2, wood(4)).rect(0, ly + 3, f.x, f.y - ly - 3, wood(1)).rect(0, ly + 3, f.x, 1, wood(0))
+	d.rect(0, ly, W, 1, _c("gold", 2)).rect(0, ly + 1, W, 2, wood(4)).rect(0, ly + 3, W, H - ly - 3, wood(1)).rect(0, ly + 3, W, 1, wood(0))
+	return lit(d, -ox, -o.y, false)
+
+
+## The monitor (still) and its shadow on the desk (frame px).
+static func monitor_layer(frame: Vector2i) -> KitBuf:
+	var f := frame.max(Vector2i(FW, FH))
+	var o := offset(f)
+	var d := KitBuf.new(f.x, f.y)
 	_sh(d, o.x + 203, o.y + 236, 128, 3)
 	d = lit(d, -o.x, -o.y, false)
 	# The monitor, drawn 6 px lower then lifted; a shade darker than the room (its face is unlit).
@@ -286,6 +304,15 @@ static func mid(frame: Vector2i) -> KitBuf:
 	_monitor(m)
 	m = m.mapped(func(c: Color, _x: int, _y: int) -> Color: return Color(c.r * 0.8, c.g * 0.8, c.b * 0.9, c.a))
 	d.blit(m, o.x, o.y - 6)
+	return d
+
+
+## The desk and the monitor at rest, as one (frame px).
+static func mid(frame: Vector2i) -> KitBuf:
+	var f := frame.max(Vector2i(FW, FH))
+	var d := KitBuf.new(f.x, f.y)
+	d.blit(desk(frame), -DM, 0)
+	d.blit(monitor_layer(frame), 0, 0)
 	return d
 
 
@@ -398,15 +425,18 @@ static func _keyboard(b: KitBuf, out: Array) -> void:
 static func props() -> KitBuf:
 	var ink := KitArt.ink()
 	var b := KitBuf.new(FW, FH)
+	# Polish (owner 2026-12-16: "we can see the black outlines"): the floppies sit 2 px deeper and the
+	# box's top is a lit grey rim (was its ink line over a 2 px dark slot: a black band under them).
 	for i in 4:
 		var fr: Array = KitArt.ramp(["violet", "cyan", "red", "lime"][i])
 		var fx := 428 + i * 11
-		var fy := 204 - (4 if i == 1 else 0)
+		var fy := 206 - (4 if i == 1 else 0)
 		b.rect(fx, fy, 12, 22, ink).rect(fx + 1, fy + 1, 10, 20, fr[2]).rect(fx + 1, fy + 1, 10, 1, fr[4]).rect(fx + 1, fy + 2, 1, 19, fr[3]).rect(fx + 3, fy + 2, 6, 5, _c("grey", 3)).rect(fx + 6, fy + 3, 2, 3, fr[0]).rect(fx + 2, fy + 9, 8, 8, _c("bone", 4))
 		b.rect(fx + 3, fy + 11, 6, 1, _c("bone", 1)).rect(fx + 3, fy + 13, 4, 1, _c("bone", 1))
 	_sh(b, 426, 244, 54, 3)
 	_box(b, 424, 220, 56, 24, KitArt.ramp("grey"), 2)
-	b.rect(425, 221, 54, 2, _c("grey", 1)).rect(432, 226, 40, 13, ink).rect(433, 227, 38, 11, _c("bone", 4))
+	b.rect(425, 220, 54, 1, _c("grey", 4)).rect(425, 221, 54, 1, _c("grey", 3))
+	b.rect(432, 226, 40, 13, ink).rect(433, 227, 38, 11, _c("bone", 4))
 	KitArt.text(b, "SAVES", 433 + (38 - KitArt.text_width("SAVES")) / 2, 228, _c("ink", 2))
 	# The keyboard's coiled cable, up to the monitor's foot.
 	for i in 8:
@@ -431,7 +461,7 @@ static func props() -> KitBuf:
 	b.blit(KitArt.sprite("keycard", 0), 414, 270)
 	# The mug's coaster.
 	_sh(b, 82, 272, 34, 3)
-	b.rect(80, 265, 38, 7, ink).rect(81, 266, 36, 5, _c("bone", 2)).rect(81, 266, 36, 2, _c("bone", 3)).rect(81, 270, 36, 1, _c("bone", 1))
+	# (the holder itself: coaster_front, drawn over the mug)
 	# A loose floppy, flat.
 	_sh(b, 446, 286, 24, 2)
 	b.rect(444, 262, 26, 24, ink).rect(445, 263, 24, 22, _c("cyan", 2)).rect(445, 263, 24, 1, _c("cyan", 4)).rect(445, 264, 1, 21, _c("cyan", 3)).rect(468, 264, 1, 21, _c("cyan", 1))
@@ -446,6 +476,20 @@ static func props() -> KitBuf:
 	_sh(b, BEETLE.x + 3, BEETLE.y + 15, 14, 2)
 	_sh(b, SPY.x + 3, SPY.y + 18, 12, 2)
 	return lit(b, 0, 0, true)
+
+
+## Polish (owner 2026-12-16: "the cup holder is behind the cup"): the coaster's front wall, drawn
+## over the mug's foot so the mug stands in its holder (frame px at COASTER_FRONT).
+const COASTER_FRONT := Vector2i(80, 262)
+
+
+static func coaster_front() -> KitBuf:
+	# The coaster as it was drawn (M122.1: ink, two lit rows, a dark foot row, its top edge lit by the
+	# screen), 2 px deeper, all of it in front: it hides the mug's last 6 px.
+	var ink := KitArt.ink()
+	var b := KitBuf.new(38, 9)
+	b.rect(0, 0, 38, 9, ink).rect(1, 1, 36, 7, _c("bone", 2)).rect(1, 1, 36, 2, _c("bone", 3)).rect(1, 6, 36, 1, _c("bone", 1))
+	return lit(b, COASTER_FRONT.x, COASTER_FRONT.y, true)
 
 
 ## The mug alone (MUG_SIZE), standing at MUG: seen a little from above, coffee in it.

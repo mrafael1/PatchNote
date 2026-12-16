@@ -97,12 +97,20 @@ func test_esc_closes_the_chart_without_the_pause_menu() -> void:
 	assert_false(get_tree().paused)
 
 
-func test_a_click_on_the_passives_bar_opens_it() -> void:
+func test_a_click_on_the_links_button_opens_it_not_on_the_bar() -> void:
 	await _boot()
 	var bar := Rect2(game.buff_bar.position, Vector2(game.buff_bar.size()))
-	assert_true(game.bar_hit(bar.get_center()))
+	var btn := game.buff_bar.button_rect()
+	assert_gt(btn.position.x, bar.end.x, "Polish (owner 2026-12-16): right of the bar's slots")
+	assert_eq(btn.position.y, bar.position.y, "on the same top bar")
+	assert_lt(btn.end.x, game.par_tag_at.x, "the par clock moves past it")
+	assert_lt(btn.end.x, game.hud.position.x + game.hud.map_origin().x, "clear of the minimap (compact when the word won't fit)")
+	assert_false(game.bar_hit(bar.get_center()), "the bar is not the button any more")
 	_click(bar.get_center())
-	assert_true(is_instance_valid(game.links_chart), "a click on the bar opens it")
+	assert_null(game.links_chart, "a click on the bar does not open it")
+	assert_true(game.bar_hit(btn.get_center()))
+	_click(btn.get_center())
+	assert_true(is_instance_valid(game.links_chart), "a click on the button opens it")
 	# The lit hole is the bar, in the chart's px.
 	var c := game.links_chart
 	var back := c.position + c.bar.position * c.scale.x

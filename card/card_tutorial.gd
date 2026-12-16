@@ -76,7 +76,9 @@ const L_PARRY := "PARRY: %s AS A SHOT ARRIVES. IT FLIES BACK AT THE POINTER."   
 const L_BOSS := "SOMETHING BIG. WATCH IT: ITS BAR FILLS, THEN IT FIRES."
 const L_TO_RUN := "INSTALL FAILED. BOOT SECTOR IS THROUGH THERE."
 const L_TO_HUB := "INSTALL FAILED. THAT DOOR GOES BACK TO MY DESK."
-const L_TAB := "{key:patch_history}: LINKS AND CODEX."   ## CardGame says it at the handoff into the run
+## Polish (owner 2026-12-16): the corridor's last line, after the boss's exit line. CardGame says it at
+## the handoff into the run only if the corridor never got to it.
+const L_TAB := "PRESS {key:patch_history} ANY TIME: SEE HOW YOUR MODULES LINK."
 const L_SHUT := "NOT YET. BUGS FIRST."
 const HINT := "HOLD ENTER: SKIP TUTORIAL"
 const PAD_HINT := "HOLD %s: SKIP TUTORIAL"   ## M141
@@ -341,6 +343,7 @@ func on_cleared(r: StageRoom) -> void:
 		step = OUT
 		_open()
 		_say_now(L_TO_HUB if to_hub else L_TO_RUN)
+		say(L_TAB)   # Polish (owner 2026-12-16): the last line, the links chart's key
 
 
 ## Room 3 is done: Parry sent a shot back (or the room is clear with Parry held).
@@ -600,7 +603,9 @@ func _draw_banner() -> void:
 	if banner_line == "":
 		return
 	var line := banner_line
-	var tex := KitArt.tex_of("tut_banner|" + line, func() -> KitBuf: return banner_art(line))
+	# Polish (owner 2026-12-16): every key in the line shows as a key cap, not its word.
+	var caps := banner_caps(line)
+	var tex := KitArt.tex_of("tut_banner|%s|%s" % [line, str(caps)], func() -> KitBuf: return banner_art(line, BANNER_W, caps))
 	var size := tex.get_size() * BANNER_SCALE
 	var lead := KitSysop.W + FACE_GAP
 	var y := 0.0
@@ -631,30 +636,138 @@ func banner_low() -> bool:
 
 ## The banner's art at 1x: the line in mint, wrapped to BANNER_W, an ink outline, on a dark plate with
 ## a mint rim.
-static func banner_art(line: String) -> KitBuf:
-	var rows := Perch.pages(line, BANNER_W)
+## Polish (owner 2026-12-16): `wrap` narrower for the hub's plate beside a folder. `caps`: word index
+## (in the line) -> the key caps drawn in place of that word (its punctuation after them); the plate
+## 2 px taller above and below for the caps' 12 px.
+static func banner_art(line: String, wrap := BANNER_W, caps := {}) -> KitBuf:
+	var rows := Perch.pages(line, wrap)
 	if rows.size() > 1:
 		# Balanced rows: no lone word on the last one.
 		var even := ceili(float(KitArt.text_width(line)) / rows.size()) + 6
-		while even < BANNER_W:
+		while even < wrap:
 			var tried := Perch.pages(line, even)
 			if tried.size() == rows.size():
 				rows = tried
 				break
 			even += 4
+	var pad := 2 if not caps.is_empty() else 0
+	# Each row's words, with their index in the line.
+	var row_words: Array = []
+	var n := 0
+	for r: String in rows:
+		var ws: Array = []
+		for word in r.split(" ", false):
+			ws.append([n, word])
+			n += 1
+		row_words.append(ws)
+	var widths: Array[int] = []
 	var text_w := 0
-	for r in rows:
-		text_w = maxi(text_w, KitArt.text_width(r))
+	for ws: Array in row_words:
+		var rw := 0
+		for i in ws.size():
+			rw += _word_w(ws[i][1], caps.get(ws[i][0], []))
+			if i < ws.size() - 1:
+				rw += _space_w()
+		widths.append(rw)
+		text_w = maxi(text_w, rw)
 	var w := text_w + 10
-	var h := rows.size() * 10 + 6
+	var h := rows.size() * 10 + 6 + pad * 2
 	var b := KitBuf.new(w, h)
 	var mint := KitArt.ramp("mint")
 	b.rect(1, 0, w - 2, h, KitArt.ink()).rect(0, 1, w, h - 2, KitArt.ink())
 	b.rect(1, 1, w - 2, 1, mint[1]).rect(1, h - 2, w - 2, 1, mint[1])
-	for i in rows.size():
-		var r: String = rows[i]
-		KitArt.text(b, r, (w - KitArt.text_width(r)) / 2, 3 + i * 10, mint[4])
+	for ri in row_words.size():
+		var ws: Array = row_words[ri]
+		var x := (w - widths[ri]) / 2
+		var y := 3 + pad + ri * 10
+		for i in ws.size():
+			var word: String = ws[i][1]
+			var kc: Array = caps.get(ws[i][0], [])
+			if kc.is_empty():
+				KitArt.text(b, word, x, y, mint[4])
+			else:
+				var cx := x
+				for c: String in kc:
+					b.blit(cap_buf(c), cx, y - 2)
+					cx += cap_w(c) + 1
+				var tail := _cap_tail(word)
+				if tail != "":
+					KitArt.text(b, tail, cx, y, mint[4])
+			x += _word_w(word, kc) + _space_w()
 	return b
+
+
+## A space between words, with its gaps (KitArt's small font).
+static func _space_w() -> int:
+	return KitArt.text_width(" ") + 2
+
+
+## A word's width: its text, or its caps (1 px apart) then its punctuation.
+static func _word_w(word: String, kc: Array) -> int:
+	if kc.is_empty():
+		return KitArt.text_width(word)
+	var w := 0
+	for c: String in kc:
+		w += cap_w(c) + 1
+	var tail := _cap_tail(word)
+	return w + (KitArt.text_width(tail) if tail != "" else -1)
+
+
+## The punctuation a key word ends with ("SHIFT." -> ".").
+static func _cap_tail(word: String) -> String:
+	var core := word.rstrip(".,:!?")
+	return word.substr(core.length())
+
+
+## A key cap's width: the module widgets' 9 px cap for one letter and the space bar; a wider cap for a
+## longer name (TAB, SHIFT).
+static func cap_w(label: String) -> int:
+	return KitCard.KEY.x if label.length() <= 1 or label == "SPACE" else KitArt.text_width(label) + 6
+
+
+static func cap_buf(label: String) -> KitBuf:
+	if label.length() <= 1 or label == "SPACE":
+		return KitCard.key_buf(label, false)
+	var w := cap_w(label)
+	var g := KitBuf.new(w, KitCard.KEY.y)
+	g.rect(0, 0, w, KitCard.KEY.y, KitArt.ink()).rect(1, 1, w - 2, 9, KitArt.c("bone", 3)).rect(1, 1, w - 2, 1, Color.WHITE)
+	g.rect(1, 10, w - 2, 1, KitArt.c("bone", 1)).rect(1, 9, w - 2, 1, KitArt.c("bone", 2))
+	KitArt.text(g, label, 3, 2, KitArt.ink())
+	return g
+
+
+## Which words of a corridor line are keys (banner_art's `caps`): the lines with a {key:...} token,
+## Parry's line (its module key), the walk line (one cap per move key). {} for any other line.
+func banner_caps(line: String) -> Dictionary:
+	var out := {}
+	if line == "":
+		return out
+	if line == walk_line():
+		var keys := line.split(" ")[0]
+		var each: Array = []
+		for ch in keys:
+			each.append(ch)
+		out[0] = each
+		return out
+	if line == parry_line():
+		out[1] = [_cap_tail_core(line.split(" ")[1])]
+		return out
+	for tpl: String in [L_DASH, L_BEAM, L_RELOAD, L_CHIP, L_TAB]:
+		if InputSetup.expand_caps(tpl) != line:
+			continue
+		var tw := tpl.split(" ")
+		var lw := line.split(" ")
+		if tw.size() != lw.size():
+			return out   # a key name with a space in it: words, as before
+		for i in tw.size():
+			if tw[i].contains("{key:"):
+				out[i] = [_cap_tail_core(lw[i])]
+		return out
+	return out
+
+
+static func _cap_tail_core(word: String) -> String:
+	return word.rstrip(".,:!?")
 
 
 # --- M117.2: the hints ------------------------------------------------------------------------------

@@ -113,7 +113,7 @@ func want_at(ui: Vector2, down: bool) -> Array:
 	# The left HUD (the tower) and the passives bar.
 	if g.hud_at(ui):
 		if g.bar_hit(ui):
-			return [TAKE, 0]   # M117.4: a click opens the LINKS chart
+			return [TAKE, 0]   # M117.4: a click opens the LINKS chart (Polish 2026-12-16: on its button)
 		var bay := g.tower.bay_at(ui) if is_instance_valid(g.tower) else -1
 		if bay >= 0 and g.card.at(bay) != null:
 			if not g.can_swap_units():

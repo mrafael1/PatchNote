@@ -4,7 +4,8 @@ extends Node2D
 ## keys, QUIT, PLAY) and feeds this node its state; this node draws KitDesk's layers and moves them.
 ## - Parallax: the mouse slides the wall up to 3 px one way and the desk things 2 px the other
 ##   (whole px, eased; only while the menu is up). Polish (owner 2026-12-15): the wall and its
-##   things (the poster too) slide; the desk things stay still (_desk_shift is unused).
+##   things (the poster too) slide. Polish (owner 2026-12-16): the desk top and the things on it
+##   slide together the other way, PAR_DESK (6 px across), their click boxes with them; the monitor stays.
 ## - M117.5 (owner: "the computer should show the current OS, it'll help for the transition"): the
 ##   screen shows the hub's desktop (a still CardHub on the glass, where PLAY's push lands), so the
 ##   push only takes the menu away; SHUT DOWN's pull out hands the hub's desktop back to it.
@@ -22,7 +23,7 @@ extends Node2D
 ## No RNG: the steam and the fidgets draw from KitArt.hash3 over a counter.
 
 const PAR_WALL := Vector2(3, 1)          ## the wall's slide at the frame's edge, px
-const PAR_DESK := Vector2(-2, -1)        ## the desk things'
+const PAR_DESK := Vector2(-6, -1)        ## the desk and its things' (Polish 2026-12-16: back on, the desk top too; was -2, -1)
 const KEY_DOWN_TIME := 0.12
 const HOP_TIME := 0.36
 const BANDS := [[170, 50, 0.45], [130, 34, 0.5], [90, 18, 1.0]]   ## half width, height, strength
@@ -248,24 +249,25 @@ func click(at: Vector2) -> bool:
 	if POWER.has_point(p):
 		power()   # Polish (owner 2026-12-15): the easter egg
 		return true
-	# Polish (owner 2026-12-15): the poster slides with the wall, so its box does too (the desk things
-	# below no longer slide: their boxes are fixed, as they are drawn).
+	# Polish (owner 2026-12-15): the poster slides with the wall, so its box does too; (2026-12-16) the
+	# desk things slide again, so theirs follow _desk_shift().
 	var pw := p - _wall_shift()
+	var pd := p - _desk_shift()
 	if Rect2(Vector2(KitDesk.POSTER), Vector2(KitDesk.POSTER_SIZE)).has_point(pw):
 		poster_va += (1.0 if pw.x < KitDesk.POSTER.x + 35 else -1.0) * 1.1
 		Sound.ui(&"desk_poster")   # M140
 		return true
-	if Rect2(Vector2(KitDesk.MUG) - Vector2(2, 12), Vector2(42, 44)).has_point(p):
+	if Rect2(Vector2(KitDesk.MUG) - Vector2(2, 12), Vector2(42, 44)).has_point(pd):
 		mug_shake = 0.35
 		Sound.ui(&"desk_mug")   # M140
 		for i in 7:
 			_puff(KitDesk.MUG.x + 5 + _rnd(0.0, 16.0), KitDesk.MUG.y - _rnd(0.0, 6.0), _rnd(1.2, 2.4))
 		return true
-	if Rect2(Vector2(KitDesk.BEETLE) - Vector2(2, 2), Vector2(24, 20)).has_point(p):
+	if Rect2(Vector2(KitDesk.BEETLE) - Vector2(2, 2), Vector2(24, 20)).has_point(pd):
 		hop["beetle"] = HOP_TIME
 		Sound.ui(&"desk_bug")   # M140
 		return true
-	if Rect2(Vector2(KitDesk.SPY) - Vector2(2, 2), Vector2(22, 23)).has_point(p):
+	if Rect2(Vector2(KitDesk.SPY) - Vector2(2, 2), Vector2(22, 23)).has_point(pd):
 		hop["spy"] = HOP_TIME
 		Sound.ui(&"desk_bug", 1.2)   # M140
 		return true
@@ -322,7 +324,10 @@ func _draw_back() -> void:
 		for y in KitDesk.POSTER_SIZE.y:
 			var dx := roundf(sw * maxf(0.0, y - 2.0))
 			_back.draw_texture_rect_region(pt, Rect2(pp + Vector2(dx, y), Vector2(KitDesk.POSTER_SIZE.x, 1)), Rect2(0, y, KitDesk.POSTER_SIZE.x, 1))
-	_back.draw_texture(_tex("mid|%d|%d" % [fr.x, fr.y], func() -> KitBuf: return KitDesk.mid(fr)), Vector2.ZERO)
+	# Polish (owner 2026-12-16: "parallax should move the table & items on it"): the desk top slides
+	# with the things on it (_draw's props); the monitor and its shadow stay.
+	_back.draw_texture(_tex("desk|%d|%d" % [fr.x, fr.y], func() -> KitBuf: return KitDesk.desk(fr)), Vector2(-KitDesk.DM, 0) + _desk_shift())
+	_back.draw_texture(_tex("monitor|%d|%d" % [fr.x, fr.y], func() -> KitBuf: return KitDesk.monitor_layer(fr)), Vector2.ZERO)
 	var lit := note_hover and mode == "menu"
 	_back.draw_texture(_tex("note|%s" % lit, func() -> KitBuf: return KitDesk.note(lit)), note_rect().position)
 
@@ -344,8 +349,9 @@ func bump_note() -> void:
 func _draw() -> void:
 	var fr := frame
 	var o := Vector2(KitDesk.offset(fr))
-	# Polish (owner 2026-12-15): the desk things (mug, desk bugs, keys: click targets) no longer slide.
-	var p := Vector2.ZERO
+	# Polish (owner 2026-12-16: "add parallax again on first plan, I wanna see something"): the desk
+	# things slide again, against the wall, wider than before; click() follows them.
+	var p := _desk_shift()
 	# Layer 1, over the desktop: the picture's veil and menu (or QUIT's squash), the glass, the LED.
 	var s := Vector2(KitDesk.screen_at(fr))
 	if mode == "off":
@@ -365,6 +371,7 @@ func _draw() -> void:
 	draw_texture(_tex("props", func() -> KitBuf: return KitDesk.props()), o + p)
 	var shake := roundf(sin(mug_shake * 60.0)) if mug_shake > 0.0 else 0.0
 	draw_texture(_tex("mug", func() -> KitBuf: return KitDesk.mug()), o + Vector2(KitDesk.MUG) + p + Vector2(shake, 0))
+	draw_texture(_tex("coaster_front", func() -> KitBuf: return KitDesk.coaster_front()), o + Vector2(KitDesk.COASTER_FRONT) + p)
 	var sc := KitDesk.steam_cols()
 	for q: Dictionary in steam:
 		var life := float(q.life) / float(q.max)

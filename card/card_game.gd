@@ -37,7 +37,7 @@ extends Node2D
 ## way out swaps BOOT SECTOR in place (_corridor_to_run): no reload, the run goes on.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M147"
+const BUILD := "M147.1"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -1593,6 +1593,7 @@ func _process(delta: float) -> void:
 	_forget_lost_combos()
 	_place_buff_bar()
 	buff_bar.mouse = _mouse_ui
+	buff_bar.nudge = CardCoach.due("tab")   # Polish (owner 2026-12-16): the LINKS button's badge until the chart is opened once
 	buff_bar.notes = strategy_notes() if strategy != null and strategy.on_card() else {}
 	buff_bar.sync_timed(timed_buffs())
 	var seams := link_counts()
@@ -1620,7 +1621,10 @@ func pointer_over_hud() -> bool:
 
 ## M134: art px `ui` of the frame is on the left HUD (the tower) or the passives bar (M93, M117.4).
 func hud_at(ui: Vector2) -> bool:
-	return ui != Vector2.INF and (Rect2(0, 0, TOWER_W, art.y).has_point(ui) or bar_hit(ui))   # M117.4: the bar opens the chart
+	if ui == Vector2.INF:
+		return false
+	var on_bar := buff_bar != null and buff_bar.visible and Rect2(buff_bar.position, Vector2(buff_bar.size())).has_point(ui)
+	return Rect2(0, 0, TOWER_W, art.y).has_point(ui) or on_bar or bar_hit(ui)   # the bar (its chips' tags) and its LINKS button: no shot
 
 
 ## M93: a chip is in the hand (a rack chip being moved, or the offered chip being dropped).
@@ -1943,7 +1947,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if panels.mode != &"":
 		_panel_input(event)
 		return
-	# M117.4: Tab, or a click on the passives bar, opens the LINKS chart.
+	# M117.4: Tab, or a click on the LINKS button (Polish 2026-12-16; the passives bar before), opens the LINKS chart.
 	if links_wanted(event):
 		open_links()
 		get_viewport().set_input_as_handled()
@@ -2452,6 +2456,8 @@ func _on_tutorial_done(skipped: bool) -> void:
 func _corridor_to_run() -> void:
 	var t := tutorial
 	var paid := t != null and t.paid
+	var tab_line := InputSetup.expand_caps(CardTutorial.L_TAB)
+	var tab_said := t != null and t.said.has(tab_line)   # Polish (owner 2026-12-16): said after the boss
 	tutorial = null
 	if is_instance_valid(t):
 		t.queue_free()   # its marks, banner and guide go with it (CardTutorial._exit_tree)
@@ -2492,11 +2498,15 @@ func _corridor_to_run() -> void:
 	if corridor_wing:
 		hud.pop_key()   # M147: the west key, held: the slot reads 1/2
 	apply_upgrades()   # the 5th bay, BACKUP SAVE, the kit and the locker on BOOT SECTOR's start room
-	var line := InputSetup.expand_caps(CardTutorial.L_TAB)
+	var line := "" if tab_said else tab_line
 	if stage.keys_needed > 0:
 		# M147: the corridor was the west wing (its key is held): the east epic holds the other one.
 		line += " ONE EPIC BUG HOLDS THE LAST KEY." if corridor_wing else " TWO EPIC BUGS HOLD THE ARMORY KEYS."
-	perch.say(line, KitArt.BLOB_HAPPY)
+	line = line.strip_edges()
+	if line != "":
+		perch.say(line, KitArt.BLOB_HAPPY)
+		if coach != null:
+			coach.hint(line)   # Polish (owner 2026-12-16): on the room too, not only on the console
 
 
 ## M146: the five streams' states, in _streams_at's order.
@@ -3221,6 +3231,8 @@ func _teach_recompile() -> void:
 		return
 	CardProfile.store("recompile_taught", true)
 	perch.say(RECOMPILE_TEACH, KitArt.BLOB_HAPPY)
+	if coach != null:
+		coach.hint(RECOMPILE_TEACH)   # Polish (owner 2026-12-16): on the room too
 
 
 ## Bay `bay`'s module is recompiled into new chips on the floor. False (nothing happens) when it
@@ -3912,9 +3924,10 @@ func close_controls() -> void:
 
 # --- M117.4: the LINKS chart ---------------------------------------------------------------------
 
-## True when the passives bar shows at `ui` (the art frame's px).
+## True when the passives bar's LINKS button shows at `ui` (the art frame's px). Polish (owner
+## 2026-12-16): the button, right of the bar, replaced a click on the bar itself.
 func bar_hit(ui: Vector2) -> bool:
-	return buff_bar != null and buff_bar.visible and Rect2(buff_bar.position, Vector2(buff_bar.size())).has_point(ui)
+	return buff_bar != null and buff_bar.visible and buff_bar.button_rect().has_point(ui)
 
 
 ## The chart may open now: in a run or the tutorial, nothing else over the room, nothing paused.
@@ -3923,7 +3936,7 @@ func links_ok() -> bool:
 			and panels.mode == &"" and not get_tree().paused and buff_bar != null and buff_bar.visible
 
 
-## `event` asks for the chart: Tab (`patch_history`), or a left press on the passives bar.
+## `event` asks for the chart: Tab (`patch_history`), or a left press on the LINKS button.
 func links_wanted(event: InputEvent) -> bool:
 	if not links_ok():
 		return false
@@ -3953,6 +3966,8 @@ func open_links() -> void:
 	links_chart.z_index = 54
 	links_chart.closed.connect(close_links)
 	_ui.add_child(links_chart)
+	if coach != null:
+		coach.done("tab")   # Polish (owner 2026-12-16): the button's badge goes for good
 	RunState.set_pause(LINKS_PAUSE, true)
 
 
@@ -6725,7 +6740,7 @@ func _place_buff_bar() -> void:
 	var sz := Vector2(KitReadout.status_size(hud.hearts_max(), bits, hud.keys_needed))
 	buff_bar.position = at + Vector2(sz.x + HudLinks.GAP, 0)
 	# M116.2: the Timer's par clock right of the buff bar, centred on the status bar's height.
-	par_tag_at = buff_bar.position + Vector2(buff_bar.size().x + PAR_GAP, floorf((sz.y - KitMods.PAR_H) / 2.0))
+	par_tag_at = Vector2(buff_bar.button_rect().end.x + PAR_GAP, buff_bar.position.y + floorf((sz.y - KitMods.PAR_H) / 2.0))   # Polish: past the LINKS button
 	hud_links.status = Rect2(at, sz)
 	# In the armory the bar's chips are on the wall's PASSIVES display (CardTerminal): the bar and
 	# its jumpers go, the pointer is the display's.

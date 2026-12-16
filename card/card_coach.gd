@@ -27,7 +27,9 @@ extends RefCounted
 ## writes them false with the first run's end (mark_first_run_done), so they stay due across a
 ## relaunch until said.
 
-const IDS: Array[String] = ["chip", "link_ready", "link", "swap", "armory", "core", "combo", "death", "hub"]
+## Polish (owner 2026-12-16): "tab" is no line: the LINKS button's first-run badge, done when the
+## chart first opens (BuffBar.nudge).
+const IDS: Array[String] = ["chip", "link_ready", "link", "swap", "armory", "core", "combo", "death", "hub", "tab"]
 const LINES := {
 	"chip": "A CHIP ON THE FLOOR. WALK TO IT, {key:interact} TAKES IT.",
 	"link_ready": "TWO OF YOUR CHIPS HAVE MATCHING TEETH. DRAG ONE NEXT TO THE OTHER: THEY LINK.",
@@ -57,6 +59,11 @@ var shown := ""                     ## the line on the console now (expanded; ""
 var shown_id := ""
 var guide: Node2D                   ## the mark over a chip or a core (made only when live)
 var _said_visit := -1
+## Polish (owner 2026-12-16: "hint text on the bottom, you don't really see them"): a coach line, and
+## the run's other teaching lines (hint()), also show on the room as the tutorial's banner while
+## SYSOP's console says them. SYSOP stays on its bezel (no face beside the plate).
+var banner := ""                    ## the line the banner shows while the console says it ("" none)
+var _banner_at := 0.0               ## RunState.real_time() it came up (its fade)
 
 
 func _init(g: CardGame = null) -> void:
@@ -116,6 +123,8 @@ func on_combo() -> void:
 ## Every frame (CardGame._process): what came up, what the player did, and a waiting line said when
 ## the moment is calm.
 func tick() -> void:
+	if guide != null:
+		guide.queue_redraw()   # Polish: the banner goes with its line, even past the early outs below
 	if game == null or game.stage == null or game.card == null or game.tutorial != null or game.training != null or game.ended != &"":
 		return
 	if not CardProfile.on():
@@ -179,6 +188,24 @@ func say(id: String) -> void:
 	_said_visit = visit
 	CardProfile.store(key_of(id), true)
 	game.perch.say(shown, KitArt.BLOB_HAPPY)
+	hint(shown)
+
+
+## Polish (owner 2026-12-16): line `line`, just said on SYSOP's console (expanded), also shows on the
+## room while the console says it. Nothing when the coach cannot talk (SYSOP TIPS off, no profile).
+func hint(line: String) -> void:
+	if not live():
+		return
+	banner = line
+	_banner_at = RunState.real_time()
+	_mark_tick()
+
+
+## The banner's line now ("" none): only while the console still says it, and never in a fight.
+func banner_now() -> String:
+	if banner == "" or game == null or game.perch == null or game.perch.spoken() != banner or game.ended != &"":
+		return ""
+	return banner
 
 
 ## The nearest chip on this room's floor the card does not hold ({} none).
@@ -275,6 +302,7 @@ func _mark_tick() -> void:
 
 ## The tutorial's gold arrow (CardTutorial._arrow), bobbing; still under reduce_flashing.
 func _draw_mark() -> void:
+	_draw_banner()
 	var at := mark_at()
 	if at == Vector2.INF:
 		return
@@ -283,3 +311,21 @@ func _draw_mark() -> void:
 	var tex := KitArt.tex_of("sysop_arrow|1", func() -> KitBuf: return KitSysop.arrow(true))
 	var size := tex.get_size() * 2.0
 	guide.draw_texture_rect(tex, Rect2((at - Vector2(size.x / 2.0, size.y) + Vector2(0, dip)).round(), size), false)
+
+
+## Polish (owner 2026-12-16): the tutorial's banner (CardTutorial.banner_art) centred under the
+## room's north wall, low while a combo's plate holds the top; fades in over BANNER_FADE (at once
+## under reduce_flashing).
+func _draw_banner() -> void:
+	var line := banner_now()
+	if line == "":
+		return
+	var tex := KitArt.tex_of("tut_banner|" + line, func() -> KitBuf: return CardTutorial.banner_art(line))
+	var size := tex.get_size() * CardTutorial.BANNER_SCALE
+	var art := Vector2(StageRoom.art_size())
+	var y := float(CardTutorial.BANNER_TOP)
+	if game.combo_banner != null and game.combo_banner.visible:
+		y = art.y - CardTutorial.BANNER_LOW - size.y
+	var a := 1.0 if SaveGame.reduce_flashing() else clampf((RunState.real_time() - _banner_at) / CardTutorial.BANNER_FADE, 0.0, 1.0)
+	var x := roundf((art.x - size.x) / 2.0 / CardTutorial.BANNER_SCALE) * CardTutorial.BANNER_SCALE
+	guide.draw_texture_rect(tex, Rect2(Vector2(x, y), size), false, Color(1, 1, 1, a))
