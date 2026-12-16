@@ -7,7 +7,7 @@ extends Node
 ## menu the pad is those keys: the d-pad or the left stick steps (held: it repeats), confirm is Enter,
 ## back is Esc, and the pointer hides. No screen knows about the pad.
 ## MENU: a menu, a panel or a screen is up (GamePointer.menu_up). NATIVE: the Shop's and the training
-## ground's dialogues and the end screen read the pad themselves. RACK (R3 in a room where modules can
+## ground's dialogues and the end screen read the pad themselves (M144: the end's report window is a MENU). RACK (R3 in a room where modules can
 ## move): the module rack's selector: up / down picks a bay (its plate shows), confirm lifts the chip,
 ## up / down carries it (the link previews follow), confirm drops it there, back puts it down or leaves,
 ## R3 leaves; the body stands still meanwhile. TURN (a STRATEGY turn waits for your pick): the target
