@@ -167,6 +167,7 @@ func test_the_corridor_is_four_rooms_with_a_preset_parry_and_draws_nothing() -> 
 
 func test_room_2_bugs_sleep_until_shot_and_the_last_one_wakes() -> void:
 	await _boot()
+	game.tutorial.said.clear()   # room 1's line said at boot
 	game.enter_room(CardTutorial.FIGHT_ROOM, "w")
 	await wait_physics_frames(3)
 	var foes := _foes()
@@ -185,7 +186,7 @@ func test_room_2_bugs_sleep_until_shot_and_the_last_one_wakes() -> void:
 	assert_eq(left.size(), 1)
 	assert_false(left[0].has_meta(EnemyCommon.SLEEP_META), "two down: the third wakes")
 	_flush()
-	assert_true(CardTutorial.L_WAKE in game.tutorial.said)
+	assert_eq(game.tutorial.said, [CardTutorial.L_BLOOD], "M146 review: no line for the waking bug")
 	# The R line, once, when a magazine is empty.
 	var w := game.loadout().current()
 	w.card_mag = 6
@@ -196,6 +197,10 @@ func test_room_2_bugs_sleep_until_shot_and_the_last_one_wakes() -> void:
 	_kill(left[0])
 	await wait_physics_frames(4)
 	assert_false(game.room_view.door_shut("e"), "clear: the door opens")
+	_flush()
+	var r_line := InputSetup.expand_caps(CardTutorial.L_RELOAD)
+	assert_eq(game.tutorial.said.filter(func(l: String) -> bool: return l != r_line),
+			[CardTutorial.L_BLOOD, CardTutorial.L_DOOR], "M146 review: two lines in room 2 (the R line aside)")
 
 
 # --- room 3: FIRST MODULE ----------------------------------------------------------------------
@@ -203,6 +208,7 @@ func test_room_2_bugs_sleep_until_shot_and_the_last_one_wakes() -> void:
 func test_room_3_the_carrier_drops_parry_the_shooter_wakes_slow_and_a_parry_opens() -> void:
 	await _boot()
 	var pick := RunState.pick_rng.state
+	game.tutorial.said.clear()   # room 1's line said at boot
 	game.enter_room(CardTutorial.MODULE, "w")
 	await wait_physics_frames(3)
 	assert_eq(game.carriers, 1, "the preset carry has its carrier")
@@ -219,9 +225,11 @@ func test_room_3_the_carrier_drops_parry_the_shooter_wakes_slow_and_a_parry_open
 	assert_gt(float(spy.get_meta(EnemyCommon.SLEEP_META, 0.0)), RunState.game_time + 100.0, "the shooter sleeps")
 	assert_eq((spy.get(&"shooter") as Shooter).cooldown, Tuning.tut_parry_cd, "its slow cooldown")
 	assert_true(game.room_view.door_shut("e"))
+	assert_false(game.perch.line.contains("ATE MY"), "M146 review: the game's carrier line is off in the corridor")
 	_kill(carrier)
 	await wait_physics_frames(3)
 	assert_true(game.room().carry_done)
+	assert_false(game.perch.line.contains("TAKE IT"), "M146 review: L_CHIP, not the game's drop line")
 	assert_eq(game.tutorial.step, CardTutorial.TAKE)
 	var at := -1
 	for i in game.dropped.size():
@@ -247,6 +255,9 @@ func test_room_3_the_carrier_drops_parry_the_shooter_wakes_slow_and_a_parry_open
 	await wait_physics_frames(2)
 	assert_eq(game.tutorial.step, CardTutorial.TO_ROOM4)
 	assert_false(game.room_view.door_shut("e"), "sent back: the door opens")
+	_flush()
+	assert_eq(game.tutorial.said, [InputSetup.expand_caps(CardTutorial.L_CHIP), game.tutorial.parry_line()],
+			"M146 review: two lines in room 3")
 
 
 # --- room 4: INSTALLER.EXE ---------------------------------------------------------------------
@@ -403,6 +414,11 @@ func test_the_first_hub_after_the_first_run_plays_the_unlock_once() -> void:
 	assert_eq(h.sel, _icon(CardHub.UPGRADES), "the robot goes to UPGRADES")
 	assert_true(h.line.begins_with("UPGRADES: OPEN!") and h.line.contains("BYTES"), "SYSOP says what BYTES are")
 	assert_eq(h._tag(CardHub.RUN)[0], "LOCKED", "RUN 1-7 waits for its turn")
+	h.sel = _icon(CardHub.RUN)
+	h.confirm()   # Enter or a click on a folder still drawn LOCKED
+	assert_ne(h.mode, "enter", "a folder drawn LOCKED does not open before its unlock")
+	assert_eq(h.target, -1, "the robot does not walk in")
+	h.sel = _icon(CardHub.UPGRADES)
 	h.step(0.5)
 	assert_between(h.unlock_of(CardHub.UPGRADES), 0.0, 1.0)
 	h.step(1.0)
@@ -483,6 +499,10 @@ func test_first_run_done_absent_is_done_new_is_due_and_half_way_stays_locked() -
 	assert_true(CardProfile.first_run_due(), "half-way: its first run is still to come")
 	CardProfile.mark_tutorial_done()
 	assert_true(CardProfile.hub_locked(), "the corridor done, the run not yet")
+	SaveGame.go_inert()
+	CardProfile.load_profile()   # a relaunch after the corridor, before the run ends
+	assert_false(CardProfile.tutorial_due())
+	assert_true(CardProfile.hub_locked(), "a half-way save stays locked after a relaunch")
 	assert_true(CardProfile.mark_first_run_done())
 	assert_false(CardProfile.hub_locked())
 	assert_false(CardProfile.mark_first_run_done(), "once")

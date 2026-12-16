@@ -3292,7 +3292,8 @@ func make_carrier(foe: Node, carry: Dictionary) -> void:
 	var h := Component.find(foe, Health) as Health
 	h.died.connect(func(_info: DamageInfo) -> void: _carrier_down(foe), CONNECT_ONE_SHOT)
 	var what := "UPGRADE" if up else CardModules.title_of(id).to_upper()
-	perch.say("THAT %s ATE MY %s!" % [CardFoes.look_of(foe).to_upper(), what], KitArt.BLOB_SURPRISED)
+	if tutorial == null:   # M146 review: the corridor's room 3 keeps to its own two lines (PLAN 0.21.2)
+		perch.say("THAT %s ATE MY %s!" % [CardFoes.look_of(foe).to_upper(), what], KitArt.BLOB_SURPRISED)
 
 
 ## M106: the boost a carrier gets from its chip's tag: "speed" (MOVE, TIME), "fire" (CONTROL,
@@ -3351,7 +3352,8 @@ func _carrier_down(foe: Node) -> void:
 	var from := Vector2(room_at) + ((spot - Vector2(0, 40)) / WORLD_PX).round()
 	drop_at(id, current, state, spot, from)
 	dropped.back()["carrier"] = true
-	perch.say("MY %s! %s" % [CardModules.title_of(id).to_upper(), "AND IT GREW: 1.0!" if state == CardModule.ONE else "IT'S YOURS. TAKE IT."], KitArt.BLOB_HAPPY)
+	if tutorial == null:   # M146 review: the corridor says L_CHIP instead
+		perch.say("MY %s! %s" % [CardModules.title_of(id).to_upper(), "AND IT GREW: 1.0!" if state == CardModule.ONE else "IT'S YOURS. TAKE IT."], KitArt.BLOB_HAPPY)
 
 
 ## M79a (stage 2): room `r`'s loose chip, the first time it is shown. A real one is a prototype

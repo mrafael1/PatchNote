@@ -124,9 +124,10 @@ static func tutorial_due() -> bool:
 	return not bool(Settings.get_value("tutorial_done"))
 
 
-## The tutorial ended or was skipped.
+## The tutorial ended or was skipped. M146: `first_run_done` is written with it, so a half-way
+## M139-M145 save (its key absent, false only in memory) stays locked after a relaunch.
 static func mark_tutorial_done() -> bool:
-	return store("tutorial_done", true)
+	return store_many({"tutorial_done": true, "first_run_done": not first_run_due()})
 
 
 ## M146: the save's first run has not ended yet (a brand-new save, or one that says so).

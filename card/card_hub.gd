@@ -551,6 +551,8 @@ func confirm() -> void:
 		_ when locked(id):   # M139.1: the first steps go in order
 			Sound.ui(&"hub_locked")   # M140
 			say(_first_due())
+		_ when _unlock_pending(id):   # M146 review: still drawn LOCKED, its unlock still to come
+			Sound.ui(&"hub_locked")   # no line: SYSOP's unlock line stands
 		_:
 			Sound.ui(&"hub_open")   # M140
 			target = sel

@@ -63,22 +63,19 @@ const BANNER_FADE := 0.15                ## s it fades in
 ## The lines (SYSOP's voice: short, upper case).
 const L_WALK := "%s TO MOVE. YOUR STEPS POWER THE ROOM."   ## M87: the move keys as printed on the player's layout (walk_line)
 ## M114: a "{key:<action>}" token is the player's own key (InputSetup.expand_caps), read as said.
-const L_DASH := "A FIREWALL. DASH THROUGH IT: {key:dash}."
+## M146 review (PLAN 0.21.2): each room says two lines at most on its way through; a line the
+## player triggers (L_BEAM, L_RELOAD, a shut door's) is aside.
+const L_DASH := "A FIREWALL. DASH THROUGH IT: {key:dash}. MID-DASH, NOTHING HITS YOU."
 const L_BEAM := "WALKING WON'T DO. DASH: {key:dash} OR RIGHT CLICK."
-const L_BEAM_OK := "MID-DASH, NOTHING HITS YOU."
 const L_DOOR := "DOOR'S OPEN. NEXT ROOM."
 const L_BLOOD := "SLEEPING BUGS. CLICK TO SHOOT: THE MOUSE AIMS."
 const PAD_BLOOD := "SLEEPING BUGS. %s TO SHOOT: THE RIGHT STICK AIMS."   ## M141-style: the pad's trigger
 const L_RELOAD := "EMPTY. {key:reload} RELOADS."
-const L_WAKE := "THAT ONE WOKE UP."
 const L_CHIP := "A MODULE! WALK TO IT, PRESS {key:interact}."
 const L_PARRY := "PARRY: %s AS A SHOT ARRIVES. IT FLIES BACK AT THE POINTER."   ## the module key (CardGame.module_key_label)
-const L_PARRY_OK := "SENT BACK. DOOR'S OPEN."
-const L_BOSS_1 := "SOMETHING BIG. WATCH IT FIRST."
-const L_BOSS_2 := "ITS BAR FILLS, THEN IT FIRES."
-const L_OUT := "INSTALL FAILED. NICE WORK."
-const L_TO_RUN := "BOOT SECTOR IS THROUGH THERE."
-const L_TO_HUB := "THAT DOOR GOES BACK TO MY DESK."
+const L_BOSS := "SOMETHING BIG. WATCH IT: ITS BAR FILLS, THEN IT FIRES."
+const L_TO_RUN := "INSTALL FAILED. BOOT SECTOR IS THROUGH THERE."
+const L_TO_HUB := "INSTALL FAILED. THAT DOOR GOES BACK TO MY DESK."
 const L_TAB := "{key:patch_history}: LINKS AND CODEX."   ## CardGame says it at the handoff into the run
 const L_SHUT := "NOT YET. BUGS FIRST."
 const HINT := "HOLD ENTER: SKIP TUTORIAL"
@@ -327,8 +324,7 @@ func on_room(r: StageRoom) -> void:
 		BOSS_ROOM:
 			if step < BOSS:
 				step = BOSS
-				say(L_BOSS_1)
-				say(L_BOSS_2)
+				say(L_BOSS)
 			elif step >= OUT:
 				say(L_TO_HUB if to_hub else L_TO_RUN)
 
@@ -344,8 +340,7 @@ func on_cleared(r: StageRoom) -> void:
 	elif r.index == BOSS_ROOM and step == BOSS:
 		step = OUT
 		_open()
-		_say_now(L_OUT)
-		say(L_TO_HUB if to_hub else L_TO_RUN)
+		_say_now(L_TO_HUB if to_hub else L_TO_RUN)
 
 
 ## Room 3 is done: Parry sent a shot back (or the room is clear with Parry held).
@@ -353,8 +348,7 @@ func _open_parry() -> void:
 	if step >= TO_ROOM4 or game.current != MODULE:
 		return
 	step = TO_ROOM4
-	_open()
-	_say_now(L_PARRY_OK)
+	_open()   # no line: the open door says it (two a room)
 
 
 func _on_slotted(_index: int, id: String) -> void:
@@ -415,8 +409,7 @@ func _fight_tick() -> void:
 	if step == SHOOT and not _woke and game.enemies_left() == 1:
 		_woke = true
 		for e in _room_foes():
-			e.remove_meta(EnemyCommon.SLEEP_META)
-		say(L_WAKE)
+			e.remove_meta(EnemyCommon.SLEEP_META)   # no line: it walks (two a room)
 	if not _reload_said:
 		var w := game.loadout().current() if game.loadout() != null else null
 		if w != null and w.has_magazine() and w.mag_left == 0:
@@ -429,7 +422,7 @@ func _fight_tick() -> void:
 func _module_tick() -> void:
 	if step == CARRIER and game.room().carry_done:
 		step = TAKE
-		say(L_CHIP)   # after the game's "MY PARRY! IT'S YOURS. TAKE IT."
+		say(L_CHIP)   # the game's carrier lines are off in the corridor
 	for e in _room_foes():
 		if String(e.get_meta(CardGame.SPAWN_KEY, "")) == SHOOTER_KEY and e.is_node_ready() and not e.has_meta(&"tut_slow"):
 			e.set_meta(&"tut_slow", true)
@@ -449,9 +442,8 @@ func _firewall(p: Vector2) -> void:
 	if dashing and p.x > x + BEAM_HALF:
 		beam_crossed = true
 		step = TO_ROOM2
-		_open()
-		_say_now(L_BEAM_OK)
-		say(L_DOOR)
+		_open()   # no line: L_DASH said it (two a room)
+		_queue.clear()
 		return
 	if p.x > x - BEAM_HALF and not dashing:
 		_hold_back(x - BEAM_HALF - 1.0, L_BEAM)

@@ -171,6 +171,11 @@ func test_room_1_a_walk_is_held_at_the_firewall_and_a_dash_goes_through() -> voi
 	await _put(Vector2(x + 30.0, y))
 	assert_true(game.tutorial.beam_crossed, "a dash goes through")
 	assert_false(game.room_view.door_shut("e"), "the door opens")
+	_flush_lines()
+	var beam := InputSetup.expand_caps(CardTutorial.L_BEAM)
+	assert_eq(game.tutorial.said.filter(func(l: String) -> bool: return l != beam),
+			[CardTutorial.walk_line(), InputSetup.expand_caps(CardTutorial.L_DASH)],
+			"M146 review: two lines in room 1 (the walk's L_BEAM aside)")
 	await wait_physics_frames(60)
 	assert_almost_eq(game.room_view.light.lesson, 1.0, 0.01, "the room is lit")
 
@@ -237,6 +242,7 @@ func test_installer_stalls_at_99_in_phase_2_then_fires_twice() -> void:
 
 func test_the_boss_down_opens_the_way_out_with_no_core_and_leads_into_the_run() -> void:
 	await _boot()
+	game.tutorial.said.clear()   # room 1's line said at boot
 	game.enter_room(CardTutorial.BOSS_ROOM, "w")
 	await wait_physics_frames(3)
 	await _kill_all()
@@ -245,6 +251,7 @@ func test_the_boss_down_opens_the_way_out_with_no_core_and_leads_into_the_run() 
 	assert_false(game.room_view.door_shut("e"), "the way out opens")
 	_flush_lines()
 	assert_true(CardTutorial.L_TO_RUN in game.tutorial.said)
+	assert_eq(game.tutorial.said, [CardTutorial.L_BOSS, CardTutorial.L_TO_RUN], "M146 review: two lines in room 4")
 	var ends: Array = []
 	game.tutorial.finished.connect(func(skipped: bool) -> void: ends.append(skipped))
 	var gap := StageRoom.door_gap("e")
