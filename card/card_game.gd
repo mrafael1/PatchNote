@@ -690,6 +690,27 @@ func world_to_screen(w: Vector2) -> Vector2:
 	return w * k / WORLD_PX + _ui.position + Vector2(room_at * k)
 
 
+## M141.1: SYSOP's desktop takes a pointer now (the pad's right stick moves one over it): the hub is up
+## on the screen, on its desk, no file window and no intro, nothing over it.
+func hub_desk() -> bool:
+	if not is_instance_valid(hub) or not hub.live or hub.mode != "desk" or hub.win != "" or hub.intro_on():
+		return false
+	for n: Variant in [menu, pick, setmenu, links_chart, patch_board, workshop, settings, controls, feedback, whats_new]:
+		if is_instance_valid(n):
+			return false
+	return true
+
+
+## M141.1: the screen point over hub frame px `p` (the hub's input `at`, inverted).
+func hub_to_screen(p: Vector2) -> Vector2:
+	return (p + hub.position) * k + _ui.position
+
+
+## M141.1: the art frame on the screen, screen px.
+func frame_rect() -> Rect2:
+	return Rect2(_ui.position if _ui != null else Vector2.ZERO, Vector2(art * k))
+
+
 ## M141: a dialogue that reads the pad itself is up (the Shop's, the training ground's: d-pad, A, B),
 ## or the end screen (A: the hub, B: again): the pad passes through PadCursor untouched. M144: the
 ## end's report window (EndCard) is a menu instead (the d-pad picks, confirm takes, back is the hub).

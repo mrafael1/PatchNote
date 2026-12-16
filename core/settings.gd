@@ -52,6 +52,9 @@ const SPEC := {
 	## confirms), 2 NINTENDO (the right one does: A and B swapped). pad_dead: the sticks' dead zone (low / normal / high). InputSetup reads them.
 	"pad_layout": [TYPE_INT, 0, [0, 1, 2]],
 	"pad_dead": [TYPE_INT, 1, [0, 1, 2]],
+	## M141.1 (owner: "subtle magnetism cone"): the right stick's aim leans onto an enemy within a few
+	## degrees of it (ranged guns only; never the mouse). 0 off, 1 on.
+	"pad_assist": [TYPE_INT, 1, [0, 1]],
 }
 ## Window keys: ignored when window_applies() is false.
 const WINDOW_KEYS: Array[String] = ["window_mode", "vsync", "fps_cap", "window_scale"]

@@ -162,6 +162,49 @@ func _run() -> void:
 	else:
 		print("[pad_shots] the room did not clear: no rack shots")
 
+	# 2d. M141.1: a pad plugged in: the toast drops in at the top of the frame.
+	_pad.call(&"_on_joy", 0, true)
+	await _wait(20)
+	_check(bool((_pad.get(&"toast") as Node).call(&"on")), "the connect toast is up")
+	await _shot("3d_toast_connected", false)
+	_pad.call(&"_on_joy", 0, false)
+	await _wait(20)
+	await _shot("3e_toast_disconnected", false)
+
+	# 2e. M141.1: SYSOP's desktop: the right stick moves a pointer, the d-pad snaps it onto an icon.
+	# (with no real pad plugged in Godot drops the parsed A / B: close what 2 and 2b left open)
+	if is_instance_valid(_game.get(&"menu")):
+		_game.call(&"close_menu")
+	if is_instance_valid(_game.get(&"setmenu")):
+		_game.call(&"close_setmenu")
+	await _wait(3)
+	_game.call(&"open_title")
+	await _wait(5)
+	(_game.get(&"title") as Node).set(&"zoomed", true)
+	_game.call(&"open_hub", false, true)
+	await _wait(10)
+	var hub: Node = _game.get(&"hub")
+	if bool(hub.call(&"intro_on")):
+		hub.call(&"finish_intro")
+		await _wait(5)
+	_isu().pad_used = true
+	_check(bool(_game.call(&"hub_desk")), "the desktop takes a pointer")
+	_pad.set(&"test_right", Vector2(0.6, 0.35))
+	await _wait(25)
+	_pad.set(&"test_right", Vector2.ZERO)
+	await _wait(5)
+	_check(bool(_pad.get(&"os_cursor")) and not bool(_pad.call(&"hides_pointer")), "the stick's pointer shows")
+	await _shot("3f_desk_pointer")
+	_pad.set(&"test_dir", Vector2i.RIGHT)
+	await _wait(2)
+	_pad.set(&"test_dir", Vector2i.ZERO)
+	await _wait(6)
+	var on_icon: Vector2 = _game.call(&"hub_to_screen", (hub.call(&"icon_rect", int(hub.get(&"sel"))) as Rect2).get_center())
+	_check(root.get_mouse_position().distance_to(on_icon) < 3.0, "the d-pad snapped the pointer onto the lit icon")
+	await _shot("3g_desk_snap")
+	_game.call(&"close_hub")
+	await _wait(5)
+
 	# 3. The pad's labels and the CONTROLLER page (no pad, an Xbox pad, a Switch pad on AUTO).
 	var cc: GDScript = load("res://card/controls_card.gd")
 	var tut: GDScript = load("res://card/card_tutorial.gd")

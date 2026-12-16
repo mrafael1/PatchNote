@@ -18,6 +18,11 @@ extends Node
 ## its names and its settings live in InputSetup. A real mouse move hands everything back to the mouse.
 ## Input only: no RNG, nothing of the run's play changes (a pad's input is a human's; the bots and the
 ## hashed runs never have one).
+## M141.1 (owner 2026-12-15): on SYSOP's desktop (CardGame.hub_desk) the right stick moves a pointer
+## smoothly (OS_SPEED, the stick's curve) and A clicks where it is (a folder, a file, FREE_BITS.EXE's
+## double-click); the d-pad / left stick still step the lit icon and the pointer snaps onto it. A pad
+## plugged in or pulled out shows a small toast (PadToast). In a room the right stick's aim leans onto
+## an enemy within a few degrees (HumanInput.assisted; the reticle shows it).
 
 const MENU := &"menu"
 const PLAY := &"play"
@@ -32,6 +37,7 @@ const REPEAT_FIRST := 0.38    ## s a held direction waits before it repeats
 const REPEAT_EVERY := 0.11    ## s between repeats
 const ARROWS := {Vector2i.UP: KEY_UP, Vector2i.DOWN: KEY_DOWN, Vector2i.LEFT: KEY_LEFT, Vector2i.RIGHT: KEY_RIGHT}
 const DPAD := [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
+const OS_SPEED := 240.0       ## M141.1: art px / s the desktop's pointer crosses at the stick's full tilt
 
 var game: CardGame
 var aim := Vector2.ZERO       ## the right stick's last aim (zero: never aimed)
@@ -41,6 +47,9 @@ var keys_sent: Array[Key] = []    ## keys sent (tests)
 var rack_on := false          ## the module rack's selector is up
 var rack_sel := -1            ## its bay
 var turn_tile := Vector2i(-1, -1)  ## a turn fight's target tile (-1: not placed yet)
+var os_cursor := false        ## M141.1: the right stick moved the desktop's pointer (shown; A clicks)
+var os_at := Vector2.INF      ## ...where it is, screen px (a float: slow tilts add up)
+var toast: PadToast           ## M141.1: the connect / disconnect toast
 ## Tests and capture tools: the sticks' tilt and the d-pad's direction in place of a pad's
 ## (Vector2.INF / Vector2i(-9, -9): read the pad).
 var test_left := Vector2.INF
@@ -60,12 +69,27 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_last_us = Time.get_ticks_usec()
 	Input.joy_connection_changed.connect(_on_joy)
+	var layer := CanvasLayer.new()   # M141.1: over the run, its menus and the pointer's layers
+	layer.layer = 120
+	add_child(layer)
+	toast = PadToast.new()
+	toast.game = game
+	layer.add_child(toast)
 
 
-## A pad came or went: the last one gone, the mouse aims again.
-func _on_joy(_device: int, connected: bool) -> void:
+## A pad came or went: the last one gone, the mouse aims again. M141.1: a toast says so.
+func _on_joy(device: int, connected: bool) -> void:
 	if not connected and Input.get_connected_joypads().is_empty():
 		_to_mouse()
+	if toast != null:
+		toast.pop(toast_line(Input.get_joy_name(device) if connected else "", connected), connected)
+
+
+## M141.1: the toast's line for a pad named `joy_name` connected, or one gone.
+static func toast_line(joy_name: String, connected: bool) -> String:
+	if not connected:
+		return "CONTROLLER DISCONNECTED"
+	return "%s CONTROLLER CONNECTED" % ("SWITCH" if InputSetup.kind_of(joy_name) == InputSetup.PAD_SWITCH else "XBOX")
 
 
 func _exit_tree() -> void:
@@ -98,6 +122,8 @@ func hides_pointer() -> bool:
 	if not InputSetup.pad_used:
 		return false
 	var m := mode()
+	if m == MENU and os_cursor and game != null and is_instance_valid(game) and game.hub_desk():
+		return false   # M141.1: the desktop's pointer
 	return not (m == TURN or (m == PLAY and aiming))
 
 
@@ -130,7 +156,11 @@ func _input(event: InputEvent) -> void:
 				_swallow(b)   # the directions are the arrow keys (_process): nothing reads the d-pad twice
 			elif role == JOY_BUTTON_A:
 				if b.pressed:
-					_key(KEY_ENTER)
+					if os_cursor and game != null and game.hub_desk():
+						_click(true)   # M141.1: the desktop's pointer clicks where it is
+						_click(false)
+					else:
+						_key(KEY_ENTER)
 				_swallow(b)
 			elif role == JOY_BUTTON_B:
 				if b.pressed:
@@ -178,6 +208,7 @@ func _process(_delta: float) -> void:
 	HumanInput.pad_warps = aiming and m == PLAY
 	if m == PLAY and aiming:
 		_orbit()
+	_desk_pointer(m, right, dt)
 	var d := _held_dir()
 	if d == Vector2i.ZERO or (m != MENU and m != RACK and m != TURN):
 		_dir = Vector2i.ZERO
@@ -220,7 +251,12 @@ static func lean(v: Vector2) -> Vector2i:
 func _step(m: StringName, d: Vector2i) -> void:
 	match m:
 		MENU:
-			_key(ARROWS[d])
+			if os_cursor and game != null and is_instance_valid(game) and game.hub_desk():
+				game.hub.move_dir(Vector2(d))   # M141.1: the desktop steps now and its pointer snaps onto the lit icon
+				os_at = game.hub_to_screen(game.hub.icon_rect(game.hub.sel).get_center())
+				_warp_to(os_at)
+			else:
+				_key(ARROWS[d])
 		RACK:
 			if d.y != 0:
 				rack_move(d.y)
@@ -235,6 +271,28 @@ func _enter(m: StringName) -> void:
 		_action = -1
 		if InputSetup.pad_used:
 			turn_move(Vector2i.ZERO)
+
+
+# --- M141.1: SYSOP's desktop pointer ---------------------------------------------------------------
+
+## The right stick moves the desktop's pointer (its first move puts it on the lit icon); a step of the
+## d-pad or the left stick snaps it onto the icon the step lit.
+func _desk_pointer(m: StringName, right: Vector2, dt: float) -> void:
+	var g := game
+	if g == null or not is_instance_valid(g.hub):
+		os_cursor = false
+		return
+	if m != MENU or not g.hub_desk():
+		return
+	if right == Vector2.ZERO:
+		return
+	if not os_cursor or os_at == Vector2.INF:
+		os_cursor = true
+		os_at = g.hub_to_screen(g.hub.icon_rect(g.hub.sel).get_center())
+	os_at += right * OS_SPEED * g.k * dt
+	var fr := g.frame_rect()
+	os_at = os_at.clamp(fr.position, fr.end - Vector2.ONE)
+	_warp_to(os_at)
 
 
 # --- the module rack's selector ---------------------------------------------------------------------
@@ -392,7 +450,7 @@ func _orbit() -> void:
 	var g := game
 	if g == null or not is_instance_valid(g.player) or g.k <= 0:
 		return
-	var at := g.world_to_screen(g.player.global_position) + aim * AIM_R * g.k
+	var at := g.world_to_screen(g.player.global_position) + HumanInput.assisted(aim, g.player) * AIM_R * g.k   # M141.1: the assisted aim
 	var size := get_viewport().get_visible_rect().size
 	_warp_to(at.clamp(Vector2.ZERO, size - Vector2.ONE))
 
@@ -429,6 +487,8 @@ func _to_mouse() -> void:
 	InputSetup.pad_used = false
 	aiming = false
 	aim = Vector2.ZERO
+	os_cursor = false   # M141.1
+	os_at = Vector2.INF
 	_warp = Vector2.INF
 	_recent.clear()
 	rack_exit()
