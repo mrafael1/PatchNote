@@ -9,8 +9,9 @@ extends RefCounted
 ## start screen's OPEN LOG FOLDER opens the folder so the file can be sent by hand.
 ## Draws no RNG (the run id is Telemetry's session id and a counter).
 ##
-## Off (nothing written) for tests and tools (-s), `-- --inert-save`, `-- --autostart`, the tutorial,
-## or when `live` is cleared. Tests turn it on with `force` and a scratch Telemetry.card_log_path;
+## Off (nothing written) for tests and tools (-s), `-- --inert-save`, `-- --autostart`, the tutorial
+## (M146: its corridor rooms; a first run is logged from BOOT SECTOR on, its `tutorial_rooms` the
+## corridor's), or when `live` is cleared. Tests turn it on with `force` and a scratch Telemetry.card_log_path;
 ## `force` with the real path is refused, so a test can never write the friends' log.
 
 static var live := true                ## a tool clears it

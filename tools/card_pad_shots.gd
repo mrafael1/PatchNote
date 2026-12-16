@@ -224,7 +224,7 @@ func _run() -> void:
 	_art("7_tut_skip_switch", tut.call(&"hint_art", 6, true), 4)
 	isu.pad_kind = &"xbox"
 	isu.call(&"apply_pad")
-	_art("8_tut_next_xbox", tut.call(&"next_art", true), 4)
+	# M146: 8_tut_next_xbox went with the tutorial's NEXT stops.
 	_art("9_keyboard_page", cc.call(&"art", 0, 0))
 	cc.set(&"test_pad", [])
 	isu.pad_used = false

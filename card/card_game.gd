@@ -29,10 +29,12 @@ extends Node2D
 ## `-- --modules=booster:1,gold:2` boots modules at a state (0 prototype, 1 "1.0", 2 overclocked).
 ##
 ## The save is never opened here (SaveGame stays inert): every run is a fresh start.
-## M86: except two sparse settings keys, `tutorial_done` and `difficulty`, which CardProfile reads
-## at the first boot and patches into the file (never in tests and tools, nor under --inert-save /
-## --autostart). The first real boot opens the start screen (CardTitle) over the run's first room;
-## PLAY on a brand-new save plays the tutorial (CardTutorial) first, which leads into the run.
+## M86: except CardProfile's sparse keys (settings keys such as `tutorial_done`, `difficulty`,
+## `first_run_done`, and top-level ones such as `card_bytes`), which it reads at the first boot and
+## patches into the file (never in tests and tools, nor under --inert-save / --autostart). The
+## first real boot opens the start screen (CardTitle) over the run's first room. M146: a save's
+## first run opens with the tutorial corridor (CardTutorial, a reload into its fixed map), whose
+## way out swaps BOOT SECTOR in place (_corridor_to_run): no reload, the run goes on.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
 const BUILD := "M145.2"
@@ -97,14 +99,14 @@ static var _window_set := false        ## the window mode is chosen once, at the
 const TITLE_PAUSE := &"card_title"
 static var title_shown := false
 static var force_title := false
-## M86: the next boot plays the tutorial (the start screen's TUTORIAL, PLAY on a new save, a death in
-## the tutorial, `-- --tutorial`).
+## M86: the next boot plays the tutorial (the start screen's TUTORIAL, M146: a save's first RUN 1-4,
+## a death in the tutorial, `-- --tutorial`).
 static var next_tutorial := false
 ## M88 (owner 2026-12-06): SPACE on the end screen boots the next scene on the start screen.
 static var next_title := false
 static var next_hub := false   ## M123: the next boot lands on the hub (the title zoomed in under it)
 ## M117: the tutorial was opened from the hub's TUTORIAL folder: its way out (or its skip) goes back
-## to the hub, not into the run.
+## to the hub, not into the run (M146: a first run's corridor hands over to BOOT SECTOR in place).
 static var tutorial_to_hub := false
 static var _tutorial_arg_used := false
 ## M120.1 (owner 2026-12-13): the hub's RUN 1-4 drive (the run as it was before stages 5-7, ROOT
@@ -327,6 +329,9 @@ var _logged := false                   ## M87: this run's line is written (or wi
 var _tut_logged := false               ## M119: this tutorial's line is written
 var _tut_first := false                ## M119: this tutorial is the save's first (not a replay)
 var tutorial_reached := 0              ## M119: the tutorial rooms entered so far (the furthest, 1-based)
+## M146: the five streams' states as _build left them for the corridor (director, gameplay, loot,
+## pick, pack): restored at the handoff, so BOOT SECTOR starts as a corridor-less run of the seed.
+var _streams_at: Array[int] = []
 var snaps := 0                         ## M119: links snapped on the card this run (a lost one snapped again counts again)
 var stage_log: Array = []              ## M119: one {stage, seconds, recompiles} per stage left (stage_times())
 var _stage_from_msec := 0              ## M119: play_msec when this stage began
@@ -498,7 +503,7 @@ func _ready() -> void:
 	# (NORMAL stays in the code, `-- --difficulty=normal` and tests).
 	RunState.difficulty = Difficulty.EASY if real and next_difficulty < 0 else maxi(0, next_difficulty)
 	next_difficulty = -1
-	# `-- --tutorial` plays it at the process's first boot only (its end reloads into the real run).
+	# `-- --tutorial` plays it at the process's first boot only (M146: its end hands over to BOOT SECTOR in place).
 	var tut := next_tutorial or ("--tutorial" in args and not _tutorial_arg_used)
 	_tutorial_arg_used = true
 	next_tutorial = false
@@ -737,6 +742,8 @@ func pad_native() -> bool:
 func _build(seed_n: int, tut := false, train := false) -> void:
 	RunState.reset(seed_n)
 	run_seed = seed_n
+	if tut:
+		_streams_at = _stream_states()   # M146: a variable only (no node, no draw): the run's path is unchanged
 	world = Node2D.new()
 	world.name = "World"
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -1139,7 +1146,10 @@ func enter_room(index: int, from: String) -> void:
 				foe.set_meta(SPAWN_KEY, foe_key)
 				if String(s[0]) != "boss" and foe.get(&"card_boss") != true:   # M117: no boss sleeps (the tutorial's INSTALLER.EXE)
 					# M105: it goes about its business a moment before it aggroes (EnemyCommon.asleep).
-					foe.set_meta(EnemyCommon.SLEEP_META, RunState.game_time + Tuning.card_aggro_delay)
+					# M146: the corridor's sleepers sleep until shot (CardTutorial.sleep_for), set
+					# here, before the foe is in the tree (the spawn is deferred).
+					var nap := Tuning.card_aggro_delay if tutorial == null else tutorial.sleep_for(r, foe_key, Tuning.card_aggro_delay)
+					foe.set_meta(EnemyCommon.SLEEP_META, RunState.game_time + nap)
 					foe.set_meta(&"card_idle_phase", float((int(s[1]) * 7 + int(s[2]) * 3) % 10) / 10.0 * TAU)
 			if foe != null and share < 1.0 and String(s[0]) in CardFoes.IDS:
 				foe.set_meta(CardFoes.SHARE, share)
@@ -1150,7 +1160,8 @@ func enter_room(index: int, from: String) -> void:
 	if hotfix != null:
 		hotfix.on_room_entered(r)   # M137: HOTFIX's card (after Mutation's rule is on); the last room's line ends
 	_offers_ahead(r)
-	_carrier_pending = tutorial == null and not no_carriers and r.offer and not r.cleared and not r.carry_done
+	# M146: the corridor's room 3 has a preset carry (Parry): its carrier is made with no draw.
+	_carrier_pending = (tutorial == null or not r.carry.is_empty()) and not no_carriers and r.offer and not r.cleared and not r.carry_done
 	_gravity_room(r)
 	_event_room(r)
 	if key == &"floor" and r.kind == StageRoom.ELITE and (key_room < 0 or key_room == current):
@@ -1447,7 +1458,7 @@ func _process(delta: float) -> void:
 	_veil.tick(delta)
 	hud.bits = bits
 	hud.key = key == &"held"
-	perch.recompile_max = 0 if tutorial != null and not tutorial.allows_recompile() else Tuning.card_recompiles   # M113.1: the plate (M117: the tutorial's workshop shows it)
+	perch.recompile_max = 0 if tutorial != null else Tuning.card_recompiles   # M113.1: the plate (M146: none in the corridor)
 	perch.recompile_used = recompile_used()
 	perch.recompile_now = can_rearrange()   # M116.1: the antenna's sign dims while a fight is on
 	_teach_recompile()
@@ -2057,6 +2068,8 @@ func _on_menu(id: String) -> void:
 			open_controls()
 		CardTitle.TO_TITLE:
 			close_menu()
+			if tutorial == null and training == null and stage != null:
+				CardProfile.mark_first_run_done()   # M146: a quit after the corridor is an ending too (not inside it)
 			to_hub()   # M123 (owner 2026-12-11): quit goes to the hub
 
 
@@ -2191,8 +2204,8 @@ func open_title() -> void:
 	title.name = "Title"
 	title.level = RunState.difficulty
 	# M139.1 (owner 2026-12-15: "a fresh save should only have play"): until its first steps are done
-	# (the intro, the tutorial, a first visit to UPGRADES) the start screen shows PLAY alone.
-	if CardProfile.on() and (CardProfile.intro_due() or CardProfile.tutorial_due() or not CardProfile.workshop_seen):
+	# (the intro; M146: the corridor and a first run) the start screen shows PLAY alone.
+	if CardProfile.on() and (CardProfile.intro_due() or CardProfile.hub_locked()):
 		title.ids = [CardTitle.PLAY] as Array[String]
 	title.position = Vector2.ZERO
 	title.z_index = 48
@@ -2237,7 +2250,8 @@ func open_hub(glass := false, instant := false) -> void:
 	hub.tutorial_due = CardProfile.tutorial_due()
 	hub.combos = combo_counts()
 	hub.bytes = CardProfile.bytes   # M126
-	hub.workshop_due = not CardProfile.workshop_seen   # M126.2: the runs wait for a first visit
+	hub.workshop_due = not CardProfile.workshop_seen   # M146: UPGRADES' NEW tag until a first visit
+	hub.run_due = CardProfile.hub_locked()   # M146: UPGRADES, CODEX, RUN 1-7, DEBUG wait for a first run
 	hub.sel = hub.first_sel()
 	hub.calm = SaveGame.reduce_flashing()
 	hub.intro_due = CardProfile.intro_due()   # M139: a fresh save sees SYSOP infect its desktop first
@@ -2273,14 +2287,14 @@ func close_hub() -> void:
 	hub = null
 
 
-## A hub choice: RUN or RUN 1-4 (the tutorial first on a brand-new save), DEBUG ROOM (the training
+## A hub choice: RUN or RUN 1-4 (M146: a save's first run opens with the tutorial corridor), DEBUG ROOM (the training
 ## ground), TUTORIAL, SETTINGS, SHUT DOWN.
 func _on_hub(id: String) -> void:
 	match id:
 		CardHub.RUN, CardHub.RUN_QUICK:
 			next_quick = id == CardHub.RUN_QUICK   # M120.1: the drive's length, kept by the tutorial and restarts
 			quick = next_quick
-			tutorial_to_hub = false   # M117: a first RUN's tutorial leads into the run
+			tutorial_to_hub = false   # M146: a first run's corridor hands over to BOOT SECTOR
 			if CardProfile.tutorial_due():
 				close_hub()
 				play_tutorial()
@@ -2398,18 +2412,76 @@ func play_tutorial() -> void:
 	_reload()
 
 
-## The tutorial ended (its way out) or was skipped: the real run, fresh (this scene again: nothing of
-## the tutorial carries over, the pistol and an empty card as every run starts).
+## The tutorial ended (its way out) or was skipped. From the hub's TUTORIAL folder: back on the hub
+## (a reload). M146: on a first run, BOOT SECTOR is swapped in place (_corridor_to_run): no reload.
 func _on_tutorial_done(skipped: bool) -> void:
 	next_tutorial = false
 	CardRunLog.tutorial_result = "skipped" if skipped else "done"   # M87: the log line
-	_log_tutorial(CardRunLog.tutorial_result)   # M119
+	_log_tutorial(CardRunLog.tutorial_result)   # M119 (before `current` moves: the corridor's rooms)
 	RunState.clear_pauses()
 	if tutorial_to_hub:
 		tutorial_to_hub = false
 		to_hub()   # M117: opened from the hub: back on it
 		return
-	_reload()
+	_corridor_to_run()
+
+
+## M146 (PLAN 0.21.1): the corridor's way out is BOOT SECTOR's start room, entered from its west
+## door behind a door's wipe (no loading screen). The corridor's node goes (every `tutorial`
+## branch acts as the run's from here); the gun, the card (Parry), the bits wallet carry over; the
+## hearts are full again; the five streams go back to where _build left them, so BOOT SECTOR plays
+## as a corridor-less run of this seed; the run's clock, rooms and counts start here.
+func _corridor_to_run() -> void:
+	var t := tutorial
+	var paid := t != null and t.paid
+	tutorial = null
+	if is_instance_valid(t):
+		t.queue_free()   # its marks, banner and guide go with it (CardTutorial._exit_tree)
+	RunState.rules.hp_floor = 0   # the corridor's rooms only
+	perch.visible = true
+	if _streams_at.size() == 5:
+		RunState.director_rng.state = _streams_at[0]
+		RunState.gameplay_rng.state = _streams_at[1]
+		RunState.loot_rng.state = _streams_at[2]
+		RunState.pick_rng.state = _streams_at[3]
+		RunState.pack_rng.state = _streams_at[4]
+	_streams_at = []
+	play_msec = 0
+	_stage_from_msec = 0
+	rooms_entered = 0
+	rooms_cleared = 0
+	kills = 0
+	tally = {}
+	last_hit = ""
+	carriers = 0
+	upgrades = 0
+	upgrade_log = []
+	snaps = 0
+	swaps = 0
+	bits_found = 0
+	RunState.kills = 0
+	RunState.kills_by_source.clear()
+	room_hits = 0
+	_last_hits = 0
+	_last_secs = 0.0
+	if paid:
+		bytes_run += CardUpgrades.BYTES_TUTORIAL   # the end card shows them with the run's
+	var h := Component.find(player, Health) as Health if is_instance_valid(player) else null
+	if h != null:
+		h.heal(h.max_hp())   # INSTALLER's hits stopped at one heart: the run starts whole
+	_swap_in(StageGen.generate(RunState.director_rng, -1, stage_no), "w")
+	_wipe(Tuning.card_door_swap)   # after the swap: the wipe wears BOOT SECTOR's look
+	apply_upgrades()   # the 5th bay, BACKUP SAVE, the kit and the locker on BOOT SECTOR's start room
+	var line := InputSetup.expand_caps(CardTutorial.L_TAB)
+	if stage.keys_needed > 0:
+		line += " TWO EPIC BUGS HOLD THE ARMORY KEYS."   # as _build says it at a run's start
+	perch.say(line, KitArt.BLOB_HAPPY)
+
+
+## M146: the five streams' states, in _streams_at's order.
+static func _stream_states() -> Array[int]:
+	return [RunState.director_rng.state, RunState.gameplay_rng.state, RunState.loot_rng.state,
+			RunState.pick_rng.state, RunState.pack_rng.state]
 
 
 # --- M76: the Path module's route screen ------------------------------------------------------
@@ -3100,7 +3172,7 @@ func _spawn_point(r: StageRoom, col: int, row: int) -> Vector2:
 ## the mascot) and the mascot throws RECOMPILE_N modules the card does not hold onto the floor, at
 ## the module's state. Taking one scraps the others. pick_rng, only when it happens.
 func can_recompile() -> bool:
-	return (tutorial == null or tutorial.allows_recompile()) and terminal != null and not terminal.is_open and recompile_used() < Tuning.card_recompiles and can_rearrange() \
+	return tutorial == null and terminal != null and not terminal.is_open and recompile_used() < Tuning.card_recompiles and can_rearrange() \
 			and not tower.busy()
 
 
@@ -3235,7 +3307,8 @@ func make_carrier(foe: Node, carry: Dictionary) -> void:
 	var h := Component.find(foe, Health) as Health
 	h.died.connect(func(_info: DamageInfo) -> void: _carrier_down(foe), CONNECT_ONE_SHOT)
 	var what := "UPGRADE" if up else CardModules.title_of(id).to_upper()
-	perch.say("THAT %s ATE MY %s!" % [CardFoes.look_of(foe).to_upper(), what], KitArt.BLOB_SURPRISED)
+	if tutorial == null:   # M146 review: the corridor's room 3 keeps to its own two lines (PLAN 0.21.2)
+		perch.say("THAT %s ATE MY %s!" % [CardFoes.look_of(foe).to_upper(), what], KitArt.BLOB_SURPRISED)
 
 
 ## M106: the boost a carrier gets from its chip's tag: "speed" (MOVE, TIME), "fire" (CONTROL,
@@ -3294,7 +3367,8 @@ func _carrier_down(foe: Node) -> void:
 	var from := Vector2(room_at) + ((spot - Vector2(0, 40)) / WORLD_PX).round()
 	drop_at(id, current, state, spot, from)
 	dropped.back()["carrier"] = true
-	perch.say("MY %s! %s" % [CardModules.title_of(id).to_upper(), "AND IT GREW: 1.0!" if state == CardModule.ONE else "IT'S YOURS. TAKE IT."], KitArt.BLOB_HAPPY)
+	if tutorial == null:   # M146 review: the corridor says L_CHIP instead
+		perch.say("MY %s! %s" % [CardModules.title_of(id).to_upper(), "AND IT GREW: 1.0!" if state == CardModule.ONE else "IT'S YOURS. TAKE IT."], KitArt.BLOB_HAPPY)
 
 
 ## M79a (stage 2): room `r`'s loose chip, the first time it is shown. A real one is a prototype
@@ -3674,6 +3748,7 @@ func _finish(how: StringName) -> void:
 		_write_log(null, "none")
 	# M144: the run's records (a real run only), then the report window over the room.
 	if tutorial == null and training == null:
+		CardProfile.mark_first_run_done()   # M146: the hub's locks open (before any reload: the next hub sees it)
 		records_beat = CardProfile.record_run("quick" if quick else "run", kills, bits_found,
 				play_msec / 1000 if shipped and how == &"clean" else -1)
 	_end.visible = true
@@ -3843,9 +3918,6 @@ func open_links() -> void:
 	links_chart.name = "LinksChart"
 	Sound.ui(&"ui_open")   # M140
 	links_chart.build = BUILD   # M118: CODEX's rev line
-	if tutorial != null:
-		# M118: the tutorial's chart beats are on LINKS; M126.2: its CODEX beat opens on CODEX.
-		LinksChart.last_section = 1 if tutorial.focus() == "codex" else 0
 	links_chart.calm = SaveGame.reduce_flashing()
 	var cs := fit_full(links_chart, Vector2(KitLinks.W, KitLinks.H))
 	links_chart.frame = Rect2(-links_chart.position / cs, Vector2(art) / cs)
@@ -4018,10 +4090,7 @@ func open_workshop() -> void:
 	workshop.z_index = 54
 	workshop.closed.connect(close_workshop)
 	_ui.add_child(workshop)
-	if not CardProfile.workshop_seen:   # M139.1: the first visit: the free 5th bay goes on, animated
-		for id: String in CardUpgrades.FREE:
-			workshop.gift(id)
-	CardProfile.mark_workshop_seen()   # M126.2: the RUN drives open
+	CardProfile.mark_workshop_seen()   # M146: UPGRADES' NEW tag goes (the 5th bay came with the save: no gift)
 	RunState.set_pause(BOARD_PAUSE, true)
 
 
@@ -4034,7 +4103,7 @@ func close_workshop() -> void:
 	if is_instance_valid(hub):
 		hub.workshop_due = not CardProfile.workshop_seen
 		hub.board_closed(combo_counts(), CardProfile.bytes)
-	if is_instance_valid(title) and not CardProfile.tutorial_due():
+	if is_instance_valid(title) and not CardProfile.hub_locked():
 		title.ids = CardTitle.IDS   # M139.1: the first steps are done: the whole start screen again
 
 
@@ -4073,8 +4142,6 @@ func close_links() -> void:
 		links_chart.queue_free()
 	links_chart = null
 	RunState.set_pause(LINKS_PAUSE, false)
-	if tutorial != null:
-		tutorial.chart_closed()
 
 
 ## The end screen's lines: the run's summary (M71c: rooms, kills, bits, modules, time).
@@ -4797,7 +4864,17 @@ func next_stage() -> void:
 	stage_log.append(_stage_entry())   # M119: before the stage number moves (recompile_used() reads it)
 	_stage_from_msec = play_msec
 	stage_no += 1
-	stage = StageGen.generate(RunState.director_rng, -1, stage_no)   # M79a: stage 2 is THE HEAP
+	_swap_in(StageGen.generate(RunState.director_rng, -1, stage_no))   # M79a: stage 2 is THE HEAP
+	perch.say("STAGE %d. STAY SHARP." % shown_stage(stage_no))
+	if reroll_back:
+		perch.on_reroll_reset(STAGE_WIPE * 0.6)   # Polish (owner 2026-12-15): "REROLL RESET" over the terminal, once the wipe is in
+
+
+## M146 (from next_stage, same order): stage `s` in place of the one played: the key card, the
+## boss, the chips left on the floor and the rooms' memory go; the player in the middle of its start
+## room, entered from `from` ("" the middle). No draw here.
+func _swap_in(s: Stage, from := "") -> void:
+	stage = s
 	CardOffers.mark(stage)   # M106: the carrier rooms
 	key = &"none"
 	keys = 0
@@ -4840,10 +4917,7 @@ func next_stage() -> void:
 	player.global_position = StageRoom.floor_rect().get_center()
 	player.velocity = Vector2.ZERO
 	prewarm()
-	enter_room(current, "")
-	perch.say("STAGE %d. STAY SHARP." % shown_stage(stage_no))
-	if reroll_back:
-		perch.on_reroll_reset(STAGE_WIPE * 0.6)   # Polish (owner 2026-12-15): "REROLL RESET" over the terminal, once the wipe is in
+	enter_room(current, from)
 
 
 # --- M116: the wipe and the teleport ------------------------------------------------------------
@@ -6112,6 +6186,8 @@ func _on_shot(projectile: Node) -> void:
 		# M110a (owner 2026-12-10: enemy shots faster by stage): every enemy shot's travel speed
 		# times the stage's Tuning.card_shot_speed. Exactly 1.0 up to THE KERNEL: nothing is touched.
 		var fast := CardFoes.shot_speed(stage.stage_no if stage != null else 0)
+		if tutorial != null:
+			fast *= tutorial.slow()   # M146: the corridor's room 3 fires slow shots (the parry lesson)
 		if fast != 1.0 and projectile.get(&"velocity") is Vector2:
 			projectile.set(&"velocity", (projectile.get(&"velocity") as Vector2) * fast)
 	if not (projectile is Node2D) or StringName(projectile.get(&"faction")) != &"player":

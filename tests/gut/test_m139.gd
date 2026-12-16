@@ -1,7 +1,7 @@
 extends GutTest
 ## M139 (mockup v47c): the hub's intro on a fresh save (CardIntro): it waits on the title's glass,
 ## runs once the hub is live, Esc / Enter / Space / a click skip it, it ends on today's fresh-save hub
-## (TUTORIAL chosen, the robot beside it) and the save remembers it (`has_seen_intro`, absent = seen).
+## (M146: RUN 1-4 chosen, the robot beside it) and the save remembers it (`has_seen_intro`, absent = seen).
 ## The four new desktop files: hover lines, NOTES.TXT's to-do, a double-click on FREE_BITS.EXE
 ## replays. Every disk test uses a scratch path.
 
@@ -81,6 +81,7 @@ func _hub(intro := true, live := true) -> CardHub:
 	h.frame = Vector2i(640, 360)
 	h.tutorial_due = true
 	h.workshop_due = true
+	h.run_due = true   # M146: a fresh save's hub (the robot ends on RUN 1-4)
 	h.intro_due = intro
 	h.live = live
 	h.sel = h.first_sel()
@@ -153,10 +154,10 @@ func test_it_runs_live_and_ends_on_the_fresh_save_hub() -> void:
 	assert_null(h.intro, "over after its length")
 	assert_almost_eq(steps * 0.1 + 5.0, CardIntro.length(), 0.15)
 	assert_eq(over[0], 1, "intro_over once")
-	assert_eq(String(CardHub.ICONS[h.sel].id), CardHub.TUTORIAL, "TUTORIAL chosen")
+	assert_eq(String(CardHub.ICONS[h.sel].id), CardHub.RUN_QUICK, "M146: RUN 1-4 chosen")
 	assert_almost_eq(Vector2(h.bot.x, h.bot.y).distance_to(h.stand(h.sel)), 0.0, 0.01, "the robot beside it")
 	assert_false(h.bot.hidden)
-	assert_true(h.line.begins_with("TUTORIAL:"), "SYSOP's console line is back")
+	assert_true(h.line.begins_with("RUN 1-4:"), "SYSOP's console line is back")
 
 
 func test_on_the_glass_it_waits_at_its_first_frame() -> void:
@@ -182,7 +183,7 @@ func test_esc_enter_space_or_a_click_skip_and_nothing_else() -> void:
 		h.handle(_click() if skip is String else _key(skip as Key), Vector2(320, 180))
 		assert_null(h.intro, "%s skips" % skip)
 		assert_eq(over[0], 1)
-		assert_eq(String(CardHub.ICONS[h.sel].id), CardHub.TUTORIAL)
+		assert_eq(String(CardHub.ICONS[h.sel].id), CardHub.RUN_QUICK, "M146")
 		assert_eq(h.mode, "desk", "the click that skipped took nothing")
 
 

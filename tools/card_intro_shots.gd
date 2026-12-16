@@ -37,6 +37,7 @@ func _hub(calm: bool) -> Node2D:
 	hub.set(&"version", "BUILD M139")
 	hub.set(&"tutorial_due", true)
 	hub.set(&"workshop_due", true)
+	hub.set(&"run_due", true)   # M146: a fresh save: the robot walks to RUN 1-4
 	hub.set(&"calm", calm)
 	hub.set(&"intro_due", true)
 	hub.set(&"sel", hub.call(&"first_sel"))

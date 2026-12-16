@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --path . -s tools/card_links_shots.gd -- [out_dir] [--small]
 ##
 ## A run (seed 7) with two link chips and a secret combo on the passives bar, then the chart opened
-## from the bar on each of its four pages, then the tutorial's room 3 on the chart beat. --small
+## from the bar on each of its four pages (M146: the tutorial's chart beat is gone). --small
 ## boots the run on the smallest art frame (534 x 300: the chart keeps whole screen px, centred).
 ## Never opens the save (the run scene does not). A hard timer quits the tool whatever happens.
 
@@ -75,18 +75,5 @@ func _run() -> void:
 	_game.queue_free()
 	await _wait(4)
 	root.get_node(^"RunState").call(&"clear_pauses")
-	if _small:
-		quit(0)
-		return
-	# The tutorial: room 3 on its last passives beat, the bar pointed at.
-	await _boot(true)
-	var ct: GDScript = load("res://card/card_tutorial.gd")
-	_game.call(&"enter_room", ct.LINKS, "w")
-	await _wait(10)
-	var tut: Node = _game.tutorial
-	tut.step = ct.PASSIVES
-	tut.beat = 0
-	tut.call(&"_show_beat")
-	await _wait(30)
-	await _shot("06_tutorial_chart_beat")
+	# M146: the tutorial's chart beat (06) went with its links room.
 	quit(0)

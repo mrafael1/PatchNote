@@ -9,8 +9,8 @@ extends Node2D
 ##   types what the chosen folder is on the console field beside it.
 ## - The robot (the player's unit) walks to the chosen folder; Enter or a click sends it in.
 ##   A RUN drive and TUTORIAL deploy it: bars close over the desktop, "DEPLOYING UNIT...", then `chosen`
-##   carries the folder and the host starts the run (the tutorial first on a brand-new save), the
-##   tutorial. DEBUG ROOM deploys it too (M120.2): a real room of the run, the training ground
+##   carries the folder and the host starts the run (M146: a save's first run opens with the
+##   tutorial corridor), the tutorial. DEBUG ROOM deploys it too (M120.2): a real room of the run, the training ground
 ##   (CardTraining). M126: UPGRADES opens the workshop (CardWorkshop) the way CODEX opens its board.
 ## - M118: PATCH NOTES (M126, owner 2026-12-13: renamed CODEX), the folder under the drives: the robot walks in, the folder stays open and
 ##   `chosen` carries it (the host opens the PatchBoard); board_closed() lets the robot back out. Its
@@ -77,6 +77,16 @@ const DOUBLE_MS := 400                    ## two clicks this close are a double-
 const OPEN_TIME := 0.15
 static var _saw_due := false              ## a hub showed the tutorial due in this process
 static var _purge_done := false           ## the purge played (or was skipped) in this process
+## M146 (PLAN 0.21.3): the first hub this process shows unlocked after one that showed `run_due`
+## plays the unlock: UPGRADES, CODEX and RUN 1-7 each get their effect (UNLOCK_STAGGER apart, after
+## the purge if one plays), the robot walks to UPGRADES and SYSOP says what BYTES are. Process only
+## (no save key), as the purge; reduce_flashing: the end state at once, the line still said.
+static var _saw_run_due := false
+static var _unlock_done := false
+const UNLOCKS: Array[String] = [UPGRADES, PATCH_NOTES, RUN]
+const UNLOCK_STAGGER := 0.35
+const UNLOCK_EACH := 0.6                  ## s one folder's effect lasts
+const UNLOCK_TIME := 1.3                  ## the last one's end (2 x UNLOCK_STAGGER + UNLOCK_EACH)
 
 var frame := Vector2i(KitHub.FW, KitHub.FH)
 var tutorial_due := false
@@ -86,9 +96,13 @@ var sel := HOME
 var mode := "desk"                        ## desk | enter | deploy | board (M118: the robot is in PATCH NOTES)
 var combos := Vector3i.ZERO               ## M118: combos found, in all, NEW (CODEX's tag)
 var bytes := 0                            ## M126: BYTES to spend (UPGRADES' tag and line)
-## M126.2 (owner 2026-12-13, the playtest): a new player goes TUTORIAL, then UPGRADES, then a RUN:
-## the drives are locked while either is due (the host sets both).
+## M146: UPGRADES was never opened: its NEW tag (once the first run is over). It locks nothing now.
 var workshop_due := false
+## M146 (PLAN 0.21.3): the save's first run has not ended (CardProfile.hub_locked): UPGRADES, CODEX,
+## RUN 1-7 and DEBUG ROOM are locked, the robot starts on RUN 1-4; TUTORIAL stays open, not highlighted.
+var run_due := false
+var unlocking := false                    ## M146: this hub plays the unlock
+var unlock_t := -1.0                      ## ...its clock, s (negative: waiting for the purge; UNLOCK_TIME: over)
 var mode_t := 0.0
 var t := 0.0
 var target := -1                          ## the folder going in
@@ -143,11 +157,14 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if tutorial_due:
 		_saw_due = true   # Polish (owner 2026-12-15): the next hub that shows it done purges the virus
+	if run_due:
+		_saw_run_due = true   # M146: the next hub that shows it unlocked plays the unlock
 	if intro_due:
 		play_intro()   # M139: it runs once the hub is live (on the glass it waits at its first frame)
 	if live:
 		_start_purge()
 		say(_line_of(String(ICONS[sel].id)))
+		_start_unlock()
 	else:
 		if is_instance_valid(follow) and follow.desktop != null:
 			mirror(follow.desktop)   # M117.5: the title's desktop, picked up where it is
@@ -170,8 +187,11 @@ func land() -> void:
 	live = true
 	transform = Transform2D.IDENTITY
 	modulate.a = 1.0
+	if run_due and intro == null:
+		sel = first_sel()   # M146: the title's desktop stood on HOME; the robot walks to RUN 1-4
 	_start_purge()   # Polish (owner 2026-12-15): on the glass it waits for the landing
 	say(_line_of(String(ICONS[sel].id)))
+	_start_unlock()
 
 
 ## M139: the intro from its first frame (a fresh save, or a double-click on FREE_BITS.EXE).
@@ -224,6 +244,45 @@ func _start_purge() -> void:
 	purge_t = PURGE_TIME if calm else 0.0
 	if not calm:
 		Sound.ui(&"hub_purge")   # M140
+
+
+## M146: the first run is over and a hub showed it due earlier in this process: UPGRADES, CODEX
+## and RUN 1-7 unlock (once), the robot goes to UPGRADES and SYSOP says what BYTES are for.
+func _start_unlock() -> void:
+	if run_due or not _saw_run_due or _unlock_done or unlocking:
+		return
+	_unlock_done = true
+	unlocking = true
+	unlock_t = UNLOCK_TIME if calm else -_unlock_wait()
+	sel = _icon_of(UPGRADES)
+	say(_line_of(UPGRADES))
+
+
+## s the unlock waits for a purge playing now (it goes after it).
+func _unlock_wait() -> float:
+	return PURGE_TIME - purge_t if purge_t >= 0.0 and purge_t < PURGE_TIME else 0.0
+
+
+## M146: folder `id`'s unlock effect: < 0 still to come (drawn locked), 0..1 playing, 1 done (or
+## none playing on this hub).
+func unlock_of(id: String) -> float:
+	var k := UNLOCKS.find(id)
+	if k < 0 or not unlocking:
+		return 1.0
+	return clampf((unlock_t - k * UNLOCK_STAGGER) / UNLOCK_EACH, -1.0, 1.0)
+
+
+## M146: true while folder `id` waits for its unlock effect (still drawn locked).
+func _unlock_pending(id: String) -> bool:
+	return unlocking and UNLOCKS.has(id) and unlock_of(id) < 0.0
+
+
+## M146: tests reset the process-only one-shots (the purge's and the unlock's).
+static func reset_statics() -> void:
+	_saw_due = false
+	_purge_done = false
+	_saw_run_due = false
+	_unlock_done = false
 
 
 ## Polish (owner 2026-12-15): the TUTORIAL virus orbits: while the tutorial is due, on the glass
@@ -404,14 +463,14 @@ func _line_of(id: String) -> String:
 		return "%s: LOCKED. %s" % [LABELS[id], _first_due()]
 	match id:
 		TUTORIAL:
-			return "TUTORIAL: START HERE. THE BASICS, SAFE." if tutorial_due else "TUTORIAL: CLEAN. PLAY IT AGAIN ANY TIME."   # Polish (owner 2026-12-15): its virus is gone
+			return "TUTORIAL: THE BASICS, SAFE. PLAY IT ANY TIME." if tutorial_due else "TUTORIAL: CLEAN. PLAY IT AGAIN ANY TIME."   # Polish (owner 2026-12-15): its virus is gone
 		RUN, RUN_QUICK:
-			if runs_locked():
-				return "%s: LOCKED. %s" % [LABELS[id], _first_due()]
+			if id == RUN_QUICK and run_due:
+				return "RUN 1-4: START HERE. 4 SECTORS, ROOT LAST."   # M146: the first run
 			return "RUN 1-7: ALL 7 SECTORS INFECTED. SEND THE UNIT IN." if id == RUN else "RUN 1-4: QUICK. 4 SECTORS, ROOT LAST."
 		UPGRADES:
 			if workshop_due:
-				return "UPGRADES: YOUR FIRST BYTES. OPEN THE WORKSHOP, THEN THE RUNS OPEN."
+				return "UPGRADES: OPEN! BYTES FROM RUNS BUY PARTS THAT STAY. %d TO SPEND." % bytes   # M146: SYSOP says what BYTES are
 			return "UPGRADES: THE WORKSHOP. %d BYTES TO SPEND." % bytes
 		PATCH_NOTES:
 			if combos.z > 0:
@@ -426,34 +485,22 @@ func _line_of(id: String) -> String:
 	return ""
 
 
-## M126.2: the RUN drives wait for the tutorial, then for a first visit to the workshop.
-func runs_locked() -> bool:
-	return tutorial_due or workshop_due
-
-
-## M139.1 (owner 2026-12-15: a fresh save "always follows" intro, TUTORIAL, UPGRADES, then free): while
-## a step is due every folder but its own is locked (the tray's SETTINGS and SHUT DOWN never are).
+## M146 (PLAN 0.21.3, over M139.1's order): until the save's first run ends (run_due) UPGRADES,
+## CODEX, RUN 1-7 and DEBUG ROOM are locked; RUN 1-4 and TUTORIAL are open (the tray's SETTINGS and
+## SHUT DOWN never are).
 func locked(id: String) -> bool:
 	if id in [SETTINGS, QUIT]:
 		return false
-	if tutorial_due:
-		return id != TUTORIAL
-	if workshop_due:
-		return id != UPGRADES
-	return false
+	return run_due and id in [UPGRADES, PATCH_NOTES, RUN, DEBUG]
 
 
 func _first_due() -> String:
-	return "THE TUTORIAL FIRST." if tutorial_due else "OPEN UPGRADES FIRST."
+	return "FINISH A RUN FIRST: RUN 1-4."
 
 
-## M126.2: where the cursor starts: the folder that is due, else HOME.
+## M126.2: where the cursor starts: M146: RUN 1-4 while the first run is due, else HOME.
 func first_sel() -> int:
-	var want := TUTORIAL if tutorial_due else (UPGRADES if workshop_due else "")
-	for i in ICONS.size():
-		if String(ICONS[i].id) == want:
-			return i
-	return HOME
+	return _icon_of(RUN_QUICK) if run_due else HOME
 
 
 func say(s: String) -> void:
@@ -504,6 +551,8 @@ func confirm() -> void:
 		_ when locked(id):   # M139.1: the first steps go in order
 			Sound.ui(&"hub_locked")   # M140
 			say(_first_due())
+		_ when _unlock_pending(id):   # M146 review: still drawn LOCKED, its unlock still to come
+			Sound.ui(&"hub_locked")   # no line: SYSOP's unlock line stands
 		_:
 			Sound.ui(&"hub_open")   # M140
 			target = sel
@@ -541,6 +590,13 @@ func step(dt: float) -> void:
 	talk = maxf(0.0, talk - dt)
 	if purge_t >= 0.0:
 		purge_t = minf(PURGE_TIME, purge_t + dt)   # Polish (owner 2026-12-15): the purge's clock
+	if unlocking and unlock_t < UNLOCK_TIME:
+		var was := unlock_t
+		unlock_t = minf(UNLOCK_TIME, unlock_t + dt)
+		for k in UNLOCKS.size():
+			var at := k * UNLOCK_STAGGER
+			if was <= at and unlock_t > at:
+				Sound.ui(&"hub_open")   # M146: M140's folder sound, one a folder as it opens
 	win_t += dt
 	_ticks()
 	if intro != null:   # M139: the intro moves the scene (on the glass it waits at its first frame)
@@ -728,15 +784,20 @@ func _draw() -> void:
 		var ramp := String(ic.ramp)
 		var kind := "drive" if intro != null and id in [RUN, RUN_QUICK] and intro.drive_clean(i) else id   # M139: clean, no goo
 		draw_texture(_tex("folder|%s|%s" % [kind + ramp, open], func() -> KitBuf: return KitHub.folder(ramp, open, kind)), r.position - Vector2(0, 1 if on else 0))
+		var tag := _tag(id)
+		var itag: Array = intro.tag(i) if intro != null else []
+		var uq := unlock_of(id) if intro == null else 1.0
+		if uq >= 0.0 and uq < 1.0:
+			_draw_unlock(id, r, uq)   # M146: its unlock effect (UPGRADES' and RUN 1-7's tag in it), under the label
 		var lb := _txt(String(LABELS[id]), "bone", 4)
 		if on:
 			draw_rect(Rect2(roundf(r.get_center().x - lb.get_width() / 2.0) - 3, r.end.y + 2, lb.get_width() + 5, 12), KitHub.col("pick"))
 		_draw_c(lb, r.get_center().x, r.end.y + 2)
-		var tag := _tag(id)
-		var itag: Array = intro.tag(i) if intro != null else []
 		if not itag.is_empty():
 			if itag[0] != "":
 				_draw_c(_txt(itag[0], itag[1], 3), r.get_center().x, r.position.y - 13)
+		elif uq >= 0.0 and uq < 1.0 and id != PATCH_NOTES:
+			pass
 		elif id == TUTORIAL and not tutorial_due:
 			# Polish (owner 2026-12-15): CLEAN is a badge, on once the virus is gone (a 1 px pop as it lands).
 			if not _virus_on():
@@ -885,20 +946,56 @@ func _draw_purge(v: Vector2) -> void:
 			draw_rect(Rect2((v + Vector2(dx, -2.0 - up)).round(), Vector2(s, s)), mint[4] if i % 2 == 0 else mint[3])
 
 
+## M146: folder `id`'s unlock effect at `q` (0..1) round its box `r`, in whole steps (no ease;
+## never drawn under reduce_flashing: the unlock starts at its end there).
+##   UPGRADES: the folder lit, three violet rings stepping out of it, then its gold NEW tag pops.
+##   CODEX: bone sparks rise off the folder.
+##   RUN 1-7: the grey LOCKED tag falls 8 px and fades, then INFECTED pops in red.
+func _draw_unlock(id: String, r: Rect2, q: float) -> void:
+	var cx := r.get_center().x
+	match id:
+		UPGRADES:
+			draw_rect(r, Color(1, 1, 1, 0.3 if q < 0.5 else 0.15))
+			var violet := KitArt.ramp("violet")
+			for j in 3:
+				var k := q * 1.5 - j * 0.25
+				if k < 0.0 or k > 1.0:
+					continue
+				var g := floorf(k * 6.0) * 2.0 + 1.0
+				draw_rect(r.grow(g), violet[4 - j], false, 1.0)
+			if q >= 0.7:
+				var tag := _tag(UPGRADES)
+				_draw_c(_txt(tag[0], tag[1], 3), cx, r.position.y - 13 - (1.0 if q < 0.8 else 0.0))
+		PATCH_NOTES:
+			for i in 6:
+				var h := KitArt.hash3(i, 3, 83)
+				var up := floorf(q * 7.0) * 2.0 + float(h / 100 % 4)
+				var at := Vector2(r.position.x + 4.0 + float(h % 36), r.position.y + 6.0 - up)
+				var sz := 2.0 if q < 0.5 else 1.0
+				draw_rect(Rect2(at, Vector2(sz, sz)), KitArt.c("bone", 4))
+		RUN:
+			if q < 0.5:
+				var n := floorf(q * 8.0)   # 0..3: four steps down, fading a quarter a step
+				var lt := _txt("LOCKED", "grey", 3)
+				draw_texture(lt, Vector2(roundf(cx - lt.get_width() / 2.0), r.position.y - 13 + n * 2.0), Color(1, 1, 1, 1.0 - n * 0.25))
+			else:
+				_draw_c(_txt("INFECTED", "red", 3), cx, r.position.y - 13 - (1.0 if q < 0.62 else 0.0))
+
+
 func _tag(id: String) -> Array:
-	if locked(id):   # M139.1
+	if locked(id) or _unlock_pending(id):   # M139.1; M146: an unlock still to come
 		return ["LOCKED", "grey"]
 	match id:
 		RUN:
-			return ["LOCKED", "grey"] if runs_locked() else ["INFECTED", "red"]
+			return ["INFECTED", "red"]
 		RUN_QUICK:
-			return ["LOCKED", "grey"] if runs_locked() else ["QUICK", "gold"]
+			return ["QUICK", "gold"]
 		TUTORIAL:
-			return ["NEW", "gold"] if tutorial_due else ["CLEAN", "mint"]
+			return ["", ""] if tutorial_due else ["CLEAN", "mint"]   # M146: open, not highlighted
 		DEBUG:
 			return ["SAFE", "cyan"]
 		UPGRADES:
-			return ["NEW", "gold"] if workshop_due and not tutorial_due else ["%d BYTES" % bytes, "cyan"]
+			return ["NEW", "gold"] if workshop_due and not run_due else ["%d BYTES" % bytes, "cyan"]
 		PATCH_NOTES:
 			return ["NEW", "gold"] if combos.z > 0 else ["%d/%d" % [combos.x, combos.y], "cyan"]
 	return ["", ""]

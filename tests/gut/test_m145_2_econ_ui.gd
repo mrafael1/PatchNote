@@ -1,8 +1,8 @@
 extends GutTest
 ## M145.2 (playtest bug pass, econ / UI group): the press that takes a HOTFIX line acts in the room on
 ## the next tick; a pad cannot flip the Shop to SELL; the armory's Rewire overlay is mouse-only; its
-## shutting restores a stale gun lock; the tutorial eats the pause menu's Enter; the pad selector reads
-## only the first pad. Every test fails on the tree before M145.2. The card run opens neither the save
+## shutting restores a stale gun lock; the pad selector reads
+## only the first pad. (The tutorial's NEXT-beat test went with M146, which removed the beats.) Every test fails on the tree before M145.2. The card run opens neither the save
 ## nor the telemetry log; the log is redirected anyway.
 
 const TEST_LOG := "user://m145_2_econ_check/runs.jsonl"
@@ -194,31 +194,6 @@ func test_shutting_the_overlay_does_not_restore_a_stale_gun_lock() -> void:
 	assert_true(t.open_rewire())
 	t.close_rewire()
 	assert_true(bool(game.player.get(&"fire_locked")), "Auto-fire's lock stays")
-
-
-# --- 16. the tutorial leaves the pause menu its Enter ------------------------------------------------
-
-func test_the_tutorial_leaves_enter_to_the_pause_menu() -> void:
-	await _boot("", true)
-	var tut := game.tutorial
-	assert_not_null(tut)
-	tut.step = CardTutorial.EDGES
-	tut.beat = 0
-	game.current = CardTutorial.LINKS
-	tut._beat_t = 1.0
-	assert_true(tut.waiting_next(), "a beat waits for NEXT")
-	var ev := InputEventKey.new()
-	ev.physical_keycode = KEY_ENTER
-	ev.keycode = KEY_ENTER
-	ev.pressed = true
-	game.open_menu()
-	assert_true(is_instance_valid(game.menu))
-	tut._input(ev)
-	assert_eq(tut.beat, 0, "the menu's Enter: no NEXT")
-	game.close_menu()
-	tut._beat_t = 1.0
-	tut._input(ev)
-	assert_eq(tut.beat, 1, "no menu: Enter is NEXT")
 
 
 # --- 19. the pad the player uses drives the selector -------------------------------------------------

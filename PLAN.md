@@ -278,6 +278,50 @@ reload in turn fights, RELOAD refills the magazine at once for one action (a sho
 of the 3 plays), SHOT is off on an empty magazine, Infinite ammo needs none; (4) elites and bosses
 have less HP in turn fights so fights don't drag; (5) a toggle turns STRATEGY MODE off and on.
 
+### 0.21 Learn by playing (owner 2026-12-16, mockup v51b/v51c; this section wins over 2.37-2.41 on the tutorial and over M139.1 on the first-boot order)
+
+The owner asked for a much simpler start where mechanics are found by playing (the mechanic only,
+inspired by Dead Cells and Hades: the first level is the tutorial). Evidence: FEEDBACK.md (a friend
+skipped the tutorial, died on Stage 2 once, then won runs 2 and 3); the M117 tutorial is 6 rooms
+and 13 NEXT stops before the first real fight, and never teaches shooting.
+
+1. **Order.** PLAY → intro → the hub, the robot already on RUN 1-4 → the run. The FIRST run only
+   (the profile has no `tutorial_done`) opens with a 4-room corridor, built by hand in front of
+   Stage 1's start room, outside the generated grid (the stage's map does not change). `hp_floor = 1`
+   in its rooms only (the hearts visibly stop at 1). Room 4's door opens on BOOT SECTOR's start room:
+   no loading screen. Later runs start at BOOT SECTOR.
+2. **The four rooms**, one SYSOP line each (two at most), no NEXT stop:
+   (1) POWER ON: move, dash through the firewall. (2) FIRST BLOOD: three sleeping bugs; click to
+   shoot, the mouse aims; the R line only if the magazine empties; the third bug wakes.
+   (3) FIRST MODULE: a carrier holds the **Parry** chip; kill it, E takes it; then one shooter fires
+   slow shots and SPACE as one arrives sends it back toward the pointer. (4) INSTALLER.EXE as today;
+   its ring shots can be parried, so it passes by dashing through the gap or by parrying. On the
+   exit: +20 BYTES and SYSOP's "TAB: LINKS AND CODEX." **No Grapple in the corridor** (it takes the
+   dash key, which room 4 needs). No Auto-fire either (it turns the fire button off).
+3. **Hub.** UPGRADES, CODEX and RUN 1-7 stay locked until the first run ends (any ending), then
+   open, each with its own small effect; UPGRADES flashes and SYSOP explains BYTES. The 5th bay is
+   installed with the save (no animation); the workshop's hologram reads INSTALLED FOR THE PLAYTEST.
+   The TUTORIAL folder stays open, not highlighted, and replays the corridor alone. The old links and
+   workshop rooms go.
+4. **SYSOP coach lines.** About 8 first-time lines in SYSOP's console, with the tutorial's
+   `TutorialGuide` marks where useful: a chip on the floor (E); two held modules that could link; the
+   first link formed; a full card and a new chip (swap); the first armory; the first core; the first
+   secret combo; the first death (on FATAL ERROR, aimed at what the run did not do) and the hub after
+   it (UPGRADES). Rules: once per save (a sparse `CardProfile` key per line); never mid-fight (it waits
+   for the room's clear, one a room, the rest queue); skipped when the player already did the thing;
+   SETTINGS > COMFORT > SYSOP TIPS turns them off. Presentation only: no RNG, no gameplay read.
+   **No TIPS tab:** Tab stays LINKS + CODEX.
+5. **Run-1 combo bias: RICOCHET** (Parry + Infinite ammo). In the first run, while Parry is on the
+   card, the module offers lean toward Infinite ammo. A bias, never a guarantee: it changes the
+   weights of the offer's existing pick_rng draws, never adds a draw, and runs only with an active
+   profile (card_hash runs have none: the hash must not move; check it). Runs 2 and later: no bias
+   yet (the legendary-hunt idea of v51b stays open).
+6. **Save and telemetry** only gain keys: the coach flags; `tutorial_rooms` counts the corridor's
+   rooms.
+
+Split: M146 the corridor, the run start and the hub lock; M146.1 the coach lines; M146.2 the run-1
+bias.
+
 ## 1. Contracts
 
 ### 1.1 Determinism
@@ -290,8 +334,11 @@ ref moves only when a milestone changes the run's play on purpose; record a new 
 the milestone's Numbers.
 
 ### 1.2 Save and telemetry
-`SaveGame` (schema 2) holds `settings` only (`reduce_flashing`, `asked`); `CardProfile` patches
-`settings.tutorial_done` and `settings.difficulty` into the file. Tools, tests, `--inert-save` and
+`SaveGame` (schema 2) holds `settings` (`reduce_flashing`, `asked`); `CardProfile` patches its own
+keys into the file: the settings in `CardProfile.KEYS` (`tutorial_done`, `difficulty`,
+`recompile_taught`, the SETTINGS board's keys, `has_seen_intro`, `first_run_done` since M146) and
+top-level keys (`card_discovered`, `combos_seen`, `last_build`, `card_bytes`, `card_upgrades`,
+`card_workshop_seen`, `card_records`). Tools, tests, `--inert-save` and
 `--autostart` never write it. The run log is `user://playtest/card_runs.jsonl`
 (`Telemetry.CARD_SCHEMA`, `CardRunLog`). Both only gain keys: readers ignore unknown ones.
 
@@ -427,6 +474,7 @@ the milestone's Numbers.
 | M144 | **The run-end card: SYSOP OS report window (mockup v49e)** | owner 2026-12-16 on mockup v49e ("perfect build it"; BEST approved): the run's end is a SYSOP OS window like the hub's NOTES.TXT / TRASH: a bar with the log's path by ending (blue REPORT.LOG, red FATAL ERROR, gold RELEASE.LOG), the big title, the stage line and a strip of the run's stages in their own ramps; THE RUN (CRASH LOG) counts up row by row then BYTES EARNED, with BEST when an existing per-mode record falls (most bugs, most bits, fastest V1.0: a new save key `card_records`); YOUR CARD's sockets (4, 5 with EXPANSION BAY), the chips and the passives' tags; SYSOP's face and typed line, NEW IN CODEX for combos found for the first time; RUN AGAIN / HUB buttons (arrows, the pad's d-pad, Enter, a click); real time, ~4 s, any press skips (built: 2.84) | test_m144; `tools/card_end_m144_shots.gd` (real window) |
 | M145 | **SYSTEM INSTABILITY, BACKUP SAVE's reboot, more hit-stop (mockup v50)** | owner 2026-12-16 (mockup `.check/mockups/v50/index.html`, "I like your ideas (recommended)"): at 25% of the max hearts or less (at least the last heart) the room's outer 16 art px split their colour in two flat steps (look A FRINGE), a spike on entry, one soft BIOS beep (A POST) as danger begins, a step stronger once BACKUP SAVE is spent; BACKUP SAVE's revive becomes A REBOOT (an 11-frame hit-stop, the room in ink dither with the unit in colour, the colour scanning back in, a floppy that loads and breaks, the two hearts back one by one, a bone ring, looks only) and a floppy pip beside the hearts while it waits; new hit-stops: a heavy kill 2 frames (OVERFLOW RAIL, a LAUNCHER / RAM LAUNCHER blast, the dead-eye), an elite's or champion's kill 4, a boss's 6, a shield's break 5, the player's hit 4 -> 5; fast guns none (built: 2.85) | test_m145; `tools/card_instability_shots.gd` (real window) |
 | M145.1 | **QUANTIZE brings a hidden ROOTKIT up** | owner bug 2026-12-16 ("with quantize, ennemy that become invulnerable in stage 4 never leave its invulnerable phase"): QUANTIZE holds the world between beats, so the ROOTKIT's dig clock never ran and a ROOTKIT under the floor stayed unhittable; taken onto the grid (`CardQuantize._adopt`) a body with `quantize_surface` comes up: the ROOTKIT stands surfaced (UP, its collision layer on) and walks the beats as a CHASE; back in real time it ends its UP and dives as ever (built: 2.86) | test_m145 (the rootkit test) |
+| M146 | **The first run opens with the tutorial corridor (0.21, mockup v51c)** | owner 2026-12-16 (PLAN 0.21; Parry in room 3, the hub's UPGRADES / CODEX / RUN 1-7 locked until the first run ends, no tips tab, the corridor's 20 BYTES kept, a quit inside the corridor replays it): the tutorial is four rooms (POWER ON, FIRST BLOOD with three sleeping bugs, FIRST MODULE with a carrier dropping Parry and a slow-shot spy, INSTALLER.EXE) and its east door hands over in place to BOOT SECTOR (same seed streams as a plain run, no reload); a new save's hub opens on RUN 1-4 with the other folders LOCKED, then unlocks them once with a short effect after the first run ends (new sparse save key `first_run_done`); the workshop's first-visit gift is gone, the free 5th bay reads INSTALLED FOR THE PLAYTEST (built: 2.87) | test_m146; `tools/card_tutorial_shots.gd`, `card_hub_shots.gd`, `card_upgrade_shots.gd`, `card_workshop_shots.gd` (real window) |
 | M145.2 | **Pre-playtest bug sweep** | owner 2026-12-16 ("do a big bug check before playtest", then "yes fix them"): a 14-slice bug hunt with an adversarial check found 26 real bugs; all fixed, plus the GUT files that had gone stale (M140 rows, M142 boot screen, CODEX tabs, QUANTIZE acted beats, the stage bake's floor details) (built: 2.88) | test_m145_2_card_game, _settings, _modules_a, _modules_b, _stages, _econ_ui, _fx; `tools/card_settings_shots.gd` (real window) |
 | M130 | **The MAGNET module and its four pairs** | owner picks 2026-12-14 (FUTURE_MODULES "New modules"): Magnet (LOOT, teeth mint / violet): every pickup the room drops flies to you; 1.0 bends enemy shots coming at you; OC far bits orbit you and hit; evolved through walls + floor guns slide to the feet; pairs POLARITY (Grapple), COLD STORAGE (Bank), LIGHTNING ROD (Parry), SCRAPYARD (Crates), card-wide (built: 2.56) | new test_m130 (14); test_m73 / m109 / m117_5 / m74 / m74d / m75 / m77 / m80 / m94 / m118 counts; captures `.check/m130` |
 | M129 | **Nine secret pairs and two legendaries on today's modules** | owner picks 2026-12-14 (FUTURE_MODULES "Ideas the owner liked, 2026-12-13"): SPIN CYCLE, LAST CALL, HIVE MIND, PATIENT ZERO, RICOCHET, PIGGYBACK, TIME BOMB, DOUBLE OR NOTHING, SPEED LOADER (pairs, card-wide) and the legendaries STAMPEDE (Trainer + Swarm + Grapple) and BLADE DANCE (Katana + Parry + Slow motion), card-wide, with their showcase; the CODEX holds them on two boards (built: 2.55) | new test_m129 (16); test_m80 / m118 / m127 counts; captures `.check/m129` |
@@ -1780,6 +1828,19 @@ Owner 2026-12-13: a permanent LINKS chart, "understood at a glance, pixel art ov
 
 **Review.** One build.
 
+### 2.87 As built (M146): the first run opens with the tutorial corridor
+
+- **The corridor** (`card/card_tutorial.gd`, rewritten): four fixed rooms, `POWER` 0, `FIGHT_ROOM` 1, `MODULE` 2, `BOSS_ROOM` 3. Room 1 as before (walk, dash the firewall). Room 2 FIRST BLOOD: the cover block and three beetles asleep (`sleep_for`, read by CardGame's spawn loop) until the player fires; the last one wakes when two are down; an empty magazine says `L_RELOAD` once; the shoot line is `L_BLOOD` (`PAD_BLOOD` with RT on a pad). Room 3 FIRST MODULE: a beetle carrier with a preset Parry carry (`r.carry`, no `pick_rng`) and a spy that sleeps until Parry is slotted; its shots fly at `Tuning.tut_parry_shot` 0.5 speed every `tut_parry_cd` 2.2 s (`slow()` in `_on_shot`, the spy's cooldown set in `tick`); the door opens on the first returned shot (Parry's `returned` count) or on a clear with Parry held. Room 4 INSTALLER.EXE as before. The beats/NEXT machinery, the gap and bridge, the links, workshop and chart beats and their marks are gone; the hints are the door arrow, the dash, the aim at the nearest bug and the chip on the floor.
+- **The handoff** (`CardGame._corridor_to_run`): room 4's east door (or the skip hold) frees the tutorial node, clears `hp_floor`, restores the five RunState streams saved right after `RunState.reset` (`_streams_at`), resets the run's counters (time, rooms, kills, tally, carriers, upgrades, snaps, swaps, bits found, hits), adds the corridor's 20 BYTES to `bytes_run` when it paid them, heals to full, swaps in BOOT SECTOR through `_swap_in` (split out of `next_stage`, same order) entered from its west door, wipes, applies the upgrades (the 5th bay appears here) and says the Tab line with the armory keys. No reload: `restarts` stays 0.
+- **The save** (`core/settings.gd`, `core/card_profile.gd`): a new sparse key `first_run_done` (bool, absent = done, so every existing save is unchanged); a new save writes it false, a half-way save (`tutorial_done` false, the key absent) reads false. `mark_first_run_done` on any real run's end (`_finish`) or the pause menu's QUIT TO HUB after the corridor; closing the window does not count. `hub_locked() = tutorial_due() or first_run_due()`.
+- **The hub** (`card/card_hub.gd`, `title_desk.gd`, `card_intro.gd`): `run_due` locks UPGRADES, CODEX (PATCH_NOTES), RUN 1-7 and DEBUG ("FINISH A RUN FIRST: RUN 1-4."); the cursor and the robot start on RUN 1-4 ("RUN 1-4: START HERE. 4 SECTORS, ROOT LAST."); the intro ends there ("CLEAN UP MY MESS. START WITH RUN 1-4."). The first hub after the first run plays a one-shot unlock (process-static, after the TUTORIAL purge): UPGRADES (white overlay, violet rings, NEW), CODEX (bone sparks), RUN 1-7 (LOCKED falls, INFECTED pops), 0.35 s apart, `hub_open` each; calm under reduce_flashing. The start screen shows PLAY alone while `hub_locked()`.
+- **The workshop** (`card/card_workshop.gd`): the first-visit gift is gone; `playtest_free(id)` marks the free EXPANSION BAY "INSTALLED FOR THE PLAYTEST" (tag, hologram, SYSOP's panel).
+
+**Deviations.** From the plan, following the critique: the sleep is set in CardGame's spawn loop (`tutorial.sleep_for`), not after spawn (spawns are deferred); the spy's slow cooldown is set in `tick` (its `_ready` overwrites an earlier value); the hearts are healed to full and more counters are reset at the handoff; the wipe runs after `_swap_in`; a half-way save mirrors `first_run_done` false; `PAD_BLOOD` added. Mine: `parry_line` falls back to SPACE when no key is bound; `L_TAB` uses `{key:patch_history}`; the Tab line and the armory-keys line are one perch line (`Perch.say` replaces, it does not queue); room 2 has no lesson light (-1). Tests: the freed tutorial node is no longer read after the handoff (tests listen to `finished`).
+
+**Numbers.** INSTALLER.EXE keeps 60 HP; with the pistol (0.18 s, 1.0 damage) and its phases about 25-35 s (estimate; re-time from the captures). Corridor: room 3's shots at x0.5 speed, every 2.2 s. GUT: test_m146 13/13 (fails before M146: no `first_run_done`, `run_due`, `sleep_for`, `_corridor_to_run`, `playtest_free`); test_m117 15/15, test_m117_4 12/12, test_m126 13/13, test_m139 7/7, test_m119 7/7, test_m141 18/18, test_m86 7/7 updated; full suite 1412/1427, the 15 failures the same on the base without M146 (test_m114 5, test_m118 2, test_m122 1, test_m123 1, test_m138 3, test_m71a 2, test_m75b 1). Card hash: no ref changed. Against `ref_m120` the run moves 8 of 72 lines, the same move M145's hit-stops made (2.85, ref not yet recorded); against a ref recorded on the base ee068c1 (seeds 1 2 3) M146 gives `summary: 0 failures (72 lines)`. check.ps1: CHECK FAILED only on those two pre-existing causes (the 15 base GUT failures, the M145 hash move); both inert boots pass.
+
+**Review.** One build; plan + critique by the workflow; captures in `.check/m146/` (card_tutorial_shots, card_hub_shots, card_upgrade_shots, card_workshop_shots), all opened: two overlaps fixed after them (the workshop's FOR THE PLAYTEST ran into the ON badge and the card's name: the hologram says FOR THE PLAYTEST on one line, the card tag INSTALLED, SYSOP's panel keeps the full line; the UPGRADES unlock rings covered the folder's label: the label is now drawn over the effect). Review fixes (4 findings, all fixed): (1) a half-way M139-M145 save lost its lock after the corridor and a relaunch (`first_run_done` was only mirrored in memory, `mark_tutorial_done` wrote `tutorial_done` alone): `mark_tutorial_done` now writes `first_run_done` with it (test_m146 reloads the profile and stays locked). (2) A folder still drawn LOCKED while its unlock waited (behind the purge or its 0.35 s stagger) could be entered: `CardHub.confirm` ignores it (the `hub_locked` click, no line; test_m146). (3) PLAN 0.21.2's line budget (two a room) was not met: room 1 says the walk line and `L_DASH` (now with "MID-DASH, NOTHING HITS YOU."; `L_BEAM_OK` and room 1's `L_DOOR` gone); room 2 `L_BLOOD` and `L_DOOR` (`L_WAKE` gone); room 3 `L_CHIP` and the parry line (CardGame's two carrier lines are off while the corridor plays, `L_PARRY_OK` gone); room 4 `L_BOSS` (the two boss lines in one) and `L_TO_RUN` / `L_TO_HUB` (each now starting "INSTALL FAILED.", `L_OUT` gone). Lines the player triggers (`L_BEAM`, `L_RELOAD`, a shut door's) stay aside. test_m117 and test_m146 check each room's `said`. (4) PLAYTEST's "`--tutorial` for the corridor alone" was wrong (it goes on into a live run on the real save): reworded. After the fixes: test_m146 13/13, test_m117 15/15; full suite 1412/1427, the same 15 base failures.
 
 ### 2.88 As built (M145.2): pre-playtest bug sweep
 
@@ -1791,18 +1852,20 @@ A 14-slice bug hunt (each slice checked by an adversarial verifier: 34 reports, 
 - **Guns:** a GUN LOCKER gun replaces only the starting pistol at V0.1, else goes through `hand_gun` (the held gun drops, the blade is kept); Infinite ammo clears every gun it marked; SPLIT SHOT skips a shell that has stuck; rank-6 trait mines, caltrops, beams, burn lines and decoys go with the room.
 - **Modules:** Flask keeps its charges in the chip; the beast's leap press is `dash_eaten()` for Teleport, Slow motion, Grapple and Trace; CHEATER's security only in the room it was caught in; Shop REROLL is dark with nothing to reroll; the Shop never takes a module-offer room unless every candidate carries one; a duplicate floor chip removes only itself.
 - **Stages:** ROOT's MINIMAP RIP no longer cancels a phase change; the GARBAGE COLLECTOR drops the bits it ate when the player leaves; V-SYNC TEAR keeps the player off the door gaps (x only).
-- **Input:** a HOTFIX pick's key does nothing else that tick (`module_key_pressed` honours `_route_frame`); the tutorial lets Enter and clicks through to the pause menu, SETTINGS and FEEDBACK; the shop's SELL page and the Rewire overlay work with a pad and the arrow keys (`pad_hot`: ROLL, CONFIRM, the LINK cards, LEAVE; up / down loads the next chip); PadCursor reads the pad last used, else the first connected.
+- **Input:** a HOTFIX pick's key does nothing else that tick (`module_key_pressed` honours `_route_frame`) (the tutorial's NEXT-beat input fix was dropped in the merge: M146 removed the beats); the shop's SELL page and the Rewire overlay work with a pad and the arrow keys (`pad_hot`: ROLL, CONFIRM, the LINK cards, LEAVE; up / down loads the next chip); PadCursor reads the pad last used, else the first connected.
 - **Reduce flashing:** the minimap's current-room ring, Anticipation's tell marks and BACKUP SAVE's floppy shards stay steady.
 - **Run end sound:** `_finish` clears the Slow motion, Anticipation and Katana time factors, so the end card does not play pitched down.
 - **Stale tests brought up to date:** test_m114 (M140 rows), test_m71a (M142 boot screen), test_m118 (CODEX tabs since M143), test_m138 (QUANTIZE fires on an acted beat since the M138 polish), test_m75b (the bake's floor details step), test_m122 / test_m123 (M141 settings menu). Tools: `card_settings_shots.gd` goes through the M141 menu; `card_stage_shots.gd --only=rewire` shows the overlay lit by a pad.
 
 **Deviations.** The pause-panel half of the pitched-sound finding is not fixed (only death clears the factors). Two stage guard tests pass both ways (kept to catch double pay).
 
-**Numbers.** GUT 1466/1466 (125 scripts; 7 new files `test_m145_2_*`, 42 tests, each fix test checked failing on HEAD). Card hash: 0 failures (72 lines) against a fresh record of b05e58e (M145 + M145.1), so no play change; against `ref_m120` the 8 lines M145's hit-stops moved: the owner OK'd the new ref 2026-12-16, recorded as `.check/ref_m145/card_a.jsonl` (72 lines). The GUT log's `ERROR: 1 resources still in use at exit` (older than M145) was test_m119's unfreed FeedbackPanel, now freed.
+**Numbers.** GUT 1466/1466 (125 scripts; 7 new files `test_m145_2_*`, 42 tests (41 after the merge with M146: the tutorial beat test went with the beats; merged tree 1468/1468, check.ps1 CHECK PASSED against `ref_m145`), each fix test checked failing on HEAD). Card hash: 0 failures (72 lines) against a fresh record of b05e58e (M145 + M145.1), so no play change; against `ref_m120` the 8 lines M145's hit-stops moved: the owner OK'd the new ref 2026-12-16, recorded as `.check/ref_m145/card_a.jsonl` (72 lines). The GUT log's `ERROR: 1 resources still in use at exit` (older than M145) was test_m119's unfreed FeedbackPanel, now freed.
 
 **Review.** Bug hunt: 14 finders + 13 verifiers (32 of 34 confirmed, duplicates merged). Fixes: 8 groups, each with an adversarial review that fixed what it found (the Crates unlock, the Rewire null check, the tear's x-only clamp), then `card_game.gd` with its own review.
 
 ## 3. Still open (each with a proposed default)
+- **M146 (2.87):** my defaults: the hub's TUTORIAL folder and a death still reload into the corridor behind the DEPLOY bars (only room 4 -> BOOT SECTOR is seamless); "any ending" of the first run includes the pause menu's QUIT TO HUB after the corridor, not closing the window; DEBUG ROOM stays locked until the first run ends; INSTALLER keeps 60 HP; the unlock effect plays once per launch (skipped if the game closes between the run's end and the hub); corridor bits stay in the wallet while its kills, bits found, time and rooms reset; the corridor's card has 4 bays (the 5th appears at BOOT SECTOR); room 3's door opens on the first parried shot or a clear with Parry held; BOOT SECTOR is entered at its west door; the unlock reuses the `hub_open` sound. Right?
+- **0.21 (v51c):** my defaults: a run quit inside the corridor replays the corridor at the next PLAY (`tutorial_done` is set on room 4's exit); the corridor's 20 BYTES are kept even if the run dies on Stage 1; the run-1 bias weights Infinite ammo x3 among the eligible modules (never forced); no bias from run 2. Right?
 - **M144 (2.84):** my defaults: ROOMS CLEANED a plain number (no cleared/total); SYSOP's lines three per ending (mine); Esc and the pad's back take HUB; the records are per mode (RUN 1-7 / RUN 1-4) and only real runs set them; the count ticks with the hub's drive-head tick. Right, and is ~4 s the right length?
 - **M143 (2.83):** my defaults: boss slow-motion 0.3 for 0.3 s then eased back over 0.45 s; a 0.16 s bone flash; 40 marks a room kept for the stage; stray bits as 1-px mint/grey specks; 4-6 subtle floor details a room. Stronger or longer anywhere, or the slow-motion off under reduce_flashing too?
 - **M145 (2.85):** my defaults: the 13 px colour disc round the unit in the reboot's dither; the floppy pip shows in every run that has BACKUP SAVE (tutorial and training never have it); the SYSOP line still comes at the hit (the mockup typed it at 0.55 s); the danger split also in the armory and the Shop (any room with the player).
