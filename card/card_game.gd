@@ -248,6 +248,22 @@ var _blade_shake_px := 0.0
 var _kill_shake_at := -100000          ## M124: msec the last kill's small camera kick began
 const KILL_SHAKE_MS := 120             ## M124: a kill's kick lasts this long...
 const KILL_SHAKE_PX := 1.0             ## ...from this many art px (times the shake setting)
+## M143 (owner 2026-12-15: "boss deaths feel small"): the boss's death weight: a flash (BossFlash),
+## a slow-motion that eases back (a RunState time factor, real seconds) and a big damped shake; a
+## small kick again when its glitch-out ends. No RNG; the shake times the shake setting.
+const BOSS_SLOW := &"card_boss_slow"
+const BOSS_SLOW_F := 0.3               ## the world's speed at the boss's death...
+const BOSS_SLOW_HOLD := 0.3            ## ...held this many real seconds...
+const BOSS_SLOW_EASE := 0.45           ## ...then eased back to full speed over these
+const BOSS_SHAKE_MS := 620
+const BOSS_SHAKE_PX := 5.0             ## art px, the first kick (times the shake setting)
+const BOSS_KICK_MS := 200              ## the glitch-out's end: a small kick
+const BOSS_KICK_PX := 2.0
+var boss_flash: BossFlash
+var boss_falls := 0                    ## M143: boss deaths given their weight (tests)
+var _boss_slow_age := -1.0             ## real seconds since the boss's death (-1: no slow)
+var _boss_shake_at := -100000          ## msec the death's shake began
+var _boss_kick_at := -100000           ## msec the glitch-out's kick began
 var blade_stops := 0                   ## M108: blade hit-stops started (tests)
 ## M92.3 (owner 2026-12-07): the combos and snaps on the card that the banner has shown. One that
 ## is lost (a module out, a pair pulled apart) leaves this set, so regaining it shows it again.
@@ -556,6 +572,7 @@ func _exit_tree() -> void:
 	RunState.clear_time_factor(BLADE_STOP)
 	RunState.clear_time_factor(KILL_STOP)   # M145
 	RunState.clear_time_factor(&"card_katana_slow")
+	RunState.clear_time_factor(BOSS_SLOW)   # M143
 	RunState.world = null
 	if _made_interact and InputMap.has_action(&"interact"):
 		InputMap.erase_action(&"interact")
@@ -858,6 +875,10 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 	hurt_fx.view = Rect2(Vector2(room_at), Vector2(room_px))
 	_ui.add_child(hurt_fx.make_pulse())
 	_ui.add_child(hurt_fx)
+	boss_flash = BossFlash.new()   # M143: the boss's death flash, over the room only
+	boss_flash.name = "BossFlash"
+	boss_flash.view = Rect2(Vector2(room_at), Vector2(room_px))
+	_ui.add_child(boss_flash)
 	# M145 (mockup v50): the low-HP edge split and BACKUP SAVE's reboot, over the room as the hit's.
 	instability = InstabilityFx.new()
 	instability.name = "Instability"
@@ -1513,6 +1534,7 @@ func _process(delta: float) -> void:
 				kit.ammo_to = 1.0
 				kit.ammo_jam = false
 	_ease_install_slow()
+	_ease_boss_slow(delta)
 	if (not offer_held.is_empty() and not can_rearrange()) or (not held.is_empty() and not can_swap_units()):
 		cancel_held()   # M78a: an enemy appeared (or a panel opened): the layout stays as it was (M138.1: CURSOR keeps a chip held)
 	update_hover()
@@ -1535,7 +1557,7 @@ func _process(delta: float) -> void:
 	_tick_instability()
 	camera.offset = (Vector2(0, WORLD_PX) if Time.get_ticks_msec() < _kick_until else Vector2.ZERO) \
 			+ (hurt_fx.shake(Time.get_ticks_msec()) + blade_shake(Time.get_ticks_msec()) + kill_shake(Time.get_ticks_msec())
-			+ perfect_shake(Time.get_ticks_msec())) * WORLD_PX
+			+ perfect_shake(Time.get_ticks_msec()) + boss_shake(Time.get_ticks_msec())) * WORLD_PX
 
 
 ## M135.1: the mouse on the art frame, art px (INF: never seen).
@@ -2646,6 +2668,55 @@ func chip_at() -> Vector2:
 	if String(offer.get("flavour", "")) == "terminal":
 		return Vector2(room_at + KitTerm.station_at(terminal.size.x)) + Vector2(34, 20)
 	return offer_view.position + Vector2(-KitCard.CHIP.x / 2.0, offer_view.chip_top)
+
+
+## M143: the boss died: its weight (see BOSS_SLOW). The flash only without reduce_flashing (BossFlash);
+## the shake through the shake setting (which reduce_flashing caps); the slow-motion either way.
+func boss_fall() -> void:
+	boss_falls += 1
+	_boss_shake_at = Time.get_ticks_msec()
+	if boss_flash != null:
+		boss_flash.flash()
+	if ended == &"":
+		_boss_slow_age = 0.0
+		RunState.set_time_factor(BOSS_SLOW, BOSS_SLOW_F)
+
+
+## M143: the boss's slow-motion: BOSS_SLOW_F for BOSS_SLOW_HOLD real seconds, eased back over
+## BOSS_SLOW_EASE. Its clock stops with a pause (the tree's); a run end or the terminal clears it.
+func _ease_boss_slow(delta: float) -> void:
+	if _boss_slow_age < 0.0:
+		return
+	if not get_tree().paused:
+		_boss_slow_age += delta / maxf(Engine.time_scale, 0.01)
+	var a := _boss_slow_age - BOSS_SLOW_HOLD
+	if a >= BOSS_SLOW_EASE or ended != &"" or terminal.is_open:
+		_boss_slow_age = -1.0
+		RunState.clear_time_factor(BOSS_SLOW)
+	elif a > 0.0:
+		RunState.set_time_factor(BOSS_SLOW, lerpf(BOSS_SLOW_F, 1.0, smoothstep(0.0, 1.0, a / BOSS_SLOW_EASE)))
+
+
+## M143: the boss's death shake: big, damped (quadratic), on a fixed four-way pattern; then the
+## glitch-out's small kick. Art px, times the shake setting (which reduce_flashing caps). No RNG.
+func boss_shake(now: int) -> Vector2:
+	var out := Vector2.ZERO
+	var a := now - _boss_shake_at
+	if a >= 0 and a < BOSS_SHAKE_MS:
+		var u := 1.0 - float(a) / BOSS_SHAKE_MS
+		var dirs := [Vector2(1, -0.6), Vector2(-0.8, 0.5), Vector2(0.5, 0.9), Vector2(-0.6, -0.8)]
+		out += (dirs[(a / 40) % 4] as Vector2) * BOSS_SHAKE_PX * u * u
+	var b := now - _boss_kick_at
+	if b >= 0 and b < BOSS_KICK_MS:
+		out += Vector2(0, 1) * BOSS_KICK_PX * (1.0 - float(b) / BOSS_KICK_MS) * (1.0 if (b / 35) % 2 == 0 else -1.0)
+	return (out * Settings.shake_mult()).round()
+
+
+## M143: how far below its position a foe's feet are (world px): its kit ground, else half its shape.
+func _feet(enemy: Node) -> float:
+	if enemy.get(&"kit_ground") != null:
+		return float(enemy.get(&"kit_ground")) * 0.8
+	return _half_height(enemy) * 0.6
 
 
 ## M74d: the install's slow-down: Tuning.card_install_slow for card_install_slow_s (real
@@ -4116,6 +4187,9 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 	card.each(&"on_enemy_died", [enemy])
 	var at := (enemy as Node2D).global_position if enemy is Node2D else Vector2.ZERO
 	var inside := StageRoom.floor_rect().grow(-12.0)
+	# M143: what it leaves on the floor, at its feet (kept for the stage; no stream).
+	room_view.mark_kill(at + Vector2(0, _feet(enemy)), FloorMarks.kind_for(CardFoes.look_of(enemy), enemy.get(&"card_boss") == true,
+			enemy.get(&"card_elite") == true), CardFoes.look_of(enemy))
 	if enemy.get(&"card_boss") == true:
 		_boss_down(enemy as Node2D)
 		return
@@ -4460,6 +4534,7 @@ func _boss_down(body: Node2D) -> void:
 		var reach := Tuning.card_bits_boss_burst_r * (1.0 if i % 2 == 0 else 0.6)
 		_drop(&"gem", _clamp(at + Vector2(cos(a), sin(a) * 0.7) * reach, inside))
 	room_view.glitch()
+	boss_fall()   # M143: the flash, the slow-motion, the shake
 	var gone := BossDeath.new()
 	gone.name = "BossDeath"
 	gone.tex = KitArt.tex(String(body.get(&"card_look")), 0)
@@ -4489,6 +4564,9 @@ func _boss_down(body: Node2D) -> void:
 
 func _on_boss_gone() -> void:
 	_death_done = true
+	_boss_kick_at = Time.get_ticks_msec()   # M143: the glitch-out ends with a small kick
+	if boss_flash != null:
+		boss_flash.flash(0.4)
 	if shipped:
 		_finish(&"clean")   # M81c: ROOT ejected: the run ends as v1.0, no offer
 		return
