@@ -233,6 +233,7 @@ var legend_show: LegendShow   ## M127: a legendary combo's showcase (the game st
 ## M128: STRATEGY MODE's turn fights (made with the run; its two views the first time a fight runs).
 var strategy: CardStrategy
 var hotfix: CardHotfix   ## M137: the HOTFIX legendary's patch notes (a RefCounted: nothing the hash reads)
+var coach: CardCoach   ## M146.1: SYSOP's first-time coach lines (a RefCounted: nothing the hash reads; silent off the profile)
 var quantize: CardQuantize   ## M138: the QUANTIZE legendary's snapped fights (a RefCounted: nothing the hash reads)
 var quantize_views: Array[QuantizeView] = []
 var strategy_views: Array[StrategyView] = []
@@ -860,6 +861,7 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 	strategy = CardStrategy.new(self)   # M128 (a RefCounted: no node, nothing the hash reads)
 	hotfix = CardHotfix.new(self)   # M137: does nothing (no draw) unless HOTFIX is on the card
 	quantize = CardQuantize.new(self)   # M138: does nothing (no node, no pause) unless QUANTIZE is on the card
+	coach = CardCoach.new(self)   # M146.1: says nothing, stores nothing, makes no node off the profile
 	offers = CardOffers.new()
 	tower.game_card = card
 	tower.seated.connect(_on_seated)
@@ -1092,6 +1094,8 @@ func enter_room(index: int, from: String) -> void:
 	_show_offer({})   # walking out declines
 	room_hits = 0
 	rooms_entered += 1
+	if coach != null:
+		coach.on_room()   # M146.1: one coach line a room
 	if tutorial != null:
 		tutorial_reached = maxi(tutorial_reached, index + 1)   # M119: the log's tutorial rooms
 	_sealed = []
@@ -1472,6 +1476,8 @@ func _process(delta: float) -> void:
 	perch.recompile_used = recompile_used()
 	perch.recompile_now = can_rearrange()   # M116.1: the antenna's sign dims while a fight is on
 	_teach_recompile()
+	if coach != null:
+		coach.tick()   # M146.1: a first-time line, out of a fight
 	hud.keys = keys
 	hud.keys_needed = stage.keys_needed if stage != null else 0
 	var now_msec := Time.get_ticks_msec()
@@ -2265,6 +2271,8 @@ func open_hub(glass := false, instant := false) -> void:
 	hub.sel = hub.first_sel()
 	hub.calm = SaveGame.reduce_flashing()
 	hub.intro_due = CardProfile.intro_due()   # M139: a fresh save sees SYSOP infect its desktop first
+	if not hub.intro_due:
+		hub.coach_line = CardCoach.hub_line(CardProfile.bytes, CardHub.unlock_coming(hub.run_due))   # M146.1: UPGRADES after the first run (not over M146's unlock line)
 	hub.z_index = 49
 	hub.chosen.connect(_on_hub)
 	hub.intro_over.connect(_on_intro_over)
@@ -3005,6 +3013,8 @@ func _swap_offer(index: int, from: Vector2) -> bool:
 	tower.fly_from = Vector2.ZERO
 	if swapped:
 		_offer_taken()
+		if coach != null:
+			coach.done("swap")   # M146.1: the swap is known
 		if flavour == "drop":
 			_forget_drop(id)
 		drop_chip(out_id, index, here(), card.out_state)
@@ -3604,6 +3614,8 @@ func take_drop(i: int) -> bool:
 	card.slot_in(id, bay if bay >= 0 and bay < card.size() and card.at(bay) == null else -1, int(d.get("state", 0)))
 	tower.fly_from = Vector2.ZERO
 	_forget_drop(id)
+	if coach != null and tutorial == null:
+		coach.done("chip")   # M146.1: a chip taken from the floor (M146.1 review: not the corridor's Parry, so the run's first floor chip still gets its line and arrow)
 	return true
 
 
@@ -3753,6 +3765,7 @@ func _finish(how: StringName) -> void:
 	for id: StringName in [&"card_slow", &"card_antic", &"card_katana_slow"]:
 		RunState.clear_time_factor(id)
 		RunState.clear_player_factor(id)
+	var coach_rows: Array = coach.on_finish(how) if coach != null else []   # M146.1: the first death's line (before the log)
 	# M87: a logged run (a real boot, not the tutorial) writes its line. M88 (owner 2026-12-06): no
 	# feedback panel after each death any more (the start screen's FEEDBACK button has it); the line is
 	# written at once with feedback "none".
@@ -3769,6 +3782,8 @@ func _finish(how: StringName) -> void:
 	end_card = EndCard.new()
 	end_card.name = "EndCard"
 	end_card.data = EndCard.data_of(self, records_beat)
+	if not coach_rows.is_empty():
+		end_card.data["line"] = coach_rows   # M146.1: SYSOP's first-death tip in place of his quip
 	end_card.position = Vector2(TOWER_W + (art.x - TOWER_W - KitEnd.W) / 2, (art.y - KitEnd.H) / 2)
 	end_card.z_index = 47   # as _end (M97): under the title and the panels it opens
 	end_card.chosen.connect(func(which: StringName) -> void:
@@ -4838,6 +4853,8 @@ func open_terminal() -> void:
 	# M110b (v21 stages_design.md 1): what the mascot says in the armory before a stage past THE KERNEL.
 	var deeper: String = ARMORY_LINES.get(stage_no + 1, "")
 	perch.say(deeper if deeper != "" else "THE ARMORY. SHOP, THEN TAKE THE TELEPORTER.", KitArt.BLOB_SURPRISED if deeper != "" else -1)
+	if coach != null:
+		coach.on_armory()   # M146.1: the first armory's coach line (after this one)
 
 
 ## M116: the armory's exit is a teleporter booth: standing in it, the player is scanned away first
@@ -6863,11 +6880,15 @@ func call_out_secrets() -> Array[String]:
 			call_out_legend(n)   # M127: CHEATER, a legendary: its showcase, not the plate
 			continue
 		combo_banner.secret(n, CardCombos.members_on(n, card.ids()))   # M117.3: its modules' icons
+	if not said.is_empty() and coach != null:
+		coach.on_combo()   # M146.1: the first secret combo's coach line
 	return said
 
 
 func _on_snapped(g: int) -> void:
 	snaps += 1   # M119: the log
+	if coach != null:
+		coach.on_link()   # M146.1: the first link's coach line
 	var a := g
 	var b := g
 	while a > 0 and tower.link_shown(a - 1):

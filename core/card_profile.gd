@@ -37,7 +37,11 @@ const KEYS: Array[String] = ["tutorial_done", "difficulty", "recompile_taught", 
 	"has_seen_intro",   ## M139: the hub's intro (absent: seen; false in a brand-new save)
 	"vol_music", "vol_ambience",   ## M145.2: M140's MUSIC and AMBIENCE rows (were never saved)
 	"pad_layout", "pad_dead", "pad_assist",   ## M145.2: M141's CONTROLLER page (were never saved)
-	"first_run_done"]   ## M146: the first run ended (absent: done; false in a brand-new save)
+	"first_run_done",   ## M146: the first run ended (absent: done; false in a brand-new save)
+	"sysop_tips",   ## M146.1: SETTINGS > COMFORT > SYSOP TIPS
+	## M146.1: the coach lines (CardCoach; absent: said; false in a brand-new or first-run save)
+	"coach_chip", "coach_link_ready", "coach_link", "coach_swap", "coach_armory", "coach_core",
+	"coach_combo", "coach_death", "coach_hub"]
 
 static var live := true                       ## a tool clears it (as StartScreen.save_live)
 static var force := false                     ## tests: on, even under -s (never on the real path)
@@ -97,6 +101,7 @@ static func load_profile() -> void:
 		_mirror("tutorial_done", false)   # a brand-new save: the tutorial is due
 		_mirror("has_seen_intro", false)   # M139: and the intro plays
 		_mirror("first_run_done", false)   # M146: and the hub stays locked until a first run ends
+		_coach_due()   # M146.1: and SYSOP's coach lines are to come
 		return
 	existed = true
 	var raw: Variant = _read()
@@ -117,6 +122,12 @@ static func load_profile() -> void:
 		var td: Variant = (s as Dictionary).get("tutorial_done")
 		if td is bool and not td and not (s as Dictionary).has("first_run_done"):
 			_mirror("first_run_done", false)
+		# M146.1: a save whose first run is still to come has its coach lines due (each one absent
+		# from the file: an existing save, the owner's, reads them as said).
+		if first_run_due():
+			for key: String in coach_keys():
+				if not (s as Dictionary).has(key):
+					_mirror(key, false)
 	_read_upgrades(raw as Dictionary)
 	_read_records((raw as Dictionary).get(RECORDS))
 
@@ -138,10 +149,30 @@ static func first_run_due() -> bool:
 
 
 ## M146: a first run ended (death, clean, win, or the pause menu's quit after the corridor).
+## M146.1: the coach lines are written with it as they stand (false: still due), so a relaunch
+## keeps the ones not said yet (absent would read as said).
 static func mark_first_run_done() -> bool:
 	if not first_run_due():
 		return false
-	return store("first_run_done", true)
+	var values := {"first_run_done": true}
+	for key: String in coach_keys():
+		values[key] = bool(Settings.get_value(key))
+	return store_many(values)
+
+
+## M146.1: the coach lines' keys (CardCoach.IDS), in order.
+static func coach_keys() -> Array[String]:
+	var out: Array[String] = []
+	for key: String in KEYS:
+		if key.begins_with("coach_"):
+			out.append(key)
+	return out
+
+
+## M146.1: every coach line due (in memory; a brand-new save writes them with its first file).
+static func _coach_due() -> void:
+	for key: String in coach_keys():
+		_mirror(key, false)
 
 
 ## M146: the hub's UPGRADES, CODEX, RUN 1-7 and DEBUG ROOM wait: the tutorial corridor or the first
@@ -168,6 +199,8 @@ static func _fresh() -> Dictionary:
 	(raw.settings as Dictionary)["tutorial_done"] = not tutorial_due()
 	(raw.settings as Dictionary)["has_seen_intro"] = not intro_due()   # M139
 	(raw.settings as Dictionary)["first_run_done"] = not first_run_due()   # M146
+	for key: String in coach_keys():   # M146.1: the coach lines as they stand
+		(raw.settings as Dictionary)[key] = bool(Settings.get_value(key))
 	return raw
 
 

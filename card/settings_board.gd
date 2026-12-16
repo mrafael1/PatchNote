@@ -3,7 +3,7 @@ extends Node2D
 ## M114 (mockup v29, owner 2026-12-11): the SETTINGS screen, a circuit board of the machine (the
 ## module tower's teal PCB): mounting holes, two chips, a power LED, gold fingers on its bottom edge.
 ## Three silk-screened groups, SOUND (master, SFX, UI, mute when unfocused), DISPLAY (window, window
-## scale, vsync, FPS cap) and COMFORT (screen shake, reduce flashing). A volume is an LED meter with
+## scale, vsync, FPS cap) and COMFORT (screen shake, reduce flashing; M146.1 SYSOP TIPS). A volume is an LED meter with
 ## an LCD number, an on / off a slide switch with its LED, a choice an LCD readout between two push
 ## buttons (dark while the row is off: WINDOW SCALE outside WINDOWED).
 ##
@@ -36,15 +36,18 @@ const DISPLAY := [
 const COMFORT := [
 	["shake", "SCREEN SHAKE", "v", []],
 	["reduce_flashing", "REDUCE FLASHING", "t", []],
+	["sysop_tips", "SYSOP TIPS", "t", []],   # M146.1 (PLAN 0.21.4): the first-time coach lines
 ]
 const GROUPS := [["SOUND", SOUND], ["DISPLAY", DISPLAY], ["COMFORT", COMFORT]]
 const W := 300
-const H := 276                 ## The board; its edge connector hangs 9 px under it, its shadow 3 px (M145.2: H + 12 fits the 288 px room again with M140's 12 rows)
+## M140: +2 rows (MUSIC, AMBIENCE); M145.2 rows 14 -> 13 so the board fits the 288 px room again;
+## M146.1: +1 (SYSOP TIPS): TOP 36 -> 35 and GAP 13 -> 11 keep H 276 (H + 12 fits the room, the 13th row clears the legend).
+const H := 276                 ## the board; its edge connector hangs 9 px under it, its shadow 3 px
 const GX := 16                 ## a group's box
 const GW := W - 32
-const TOP := 36                ## the first group's top
-const ROW := 13                ## M145.2: 14 -> 13 (M140's MUSIC and AMBIENCE rows pushed the board out of the room)
-const GAP := 13                ## M145.2: the space between two groups' boxes (was 15)
+const TOP := 35                ## the first group's top
+const ROW := 13
+const GAP := 11                ## between two groups' boxes
 const TITLE := "SETTINGS"
 
 var sel := 0
