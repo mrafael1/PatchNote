@@ -256,6 +256,36 @@ func test_an_inert_profile_says_and_stores_nothing() -> void:
 	assert_eq(CardProfile.writes, writes, "nothing written")
 
 
+func test_the_corridors_parry_leaves_the_chip_line_due_for_the_run() -> void:
+	# M146.1 review: a new save plays the corridor; taking Parry there must not store coach_chip,
+	# or BOOT SECTOR's first floor chip never gets its line and arrow.
+	_new_profile()
+	CardGame.next_seed = 7
+	CardGame.next_tutorial = true
+	game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
+	add_child(game)
+	await wait_physics_frames(3)
+	assert_not_null(game.tutorial, "the corridor")
+	game.enter_room(CardTutorial.MODULE, "w")
+	await wait_physics_frames(3)
+	for e in get_tree().get_nodes_in_group(&"enemy"):
+		if not e.is_queued_for_deletion() and e.has_meta(CardGame.CARRY_META):
+			var h := Component.find(e, Health) as Health
+			h.kill(DamageInfo.make(999.0, &"projectile", &"player", (e as Node2D).global_position))
+	await wait_physics_frames(3)
+	var at := -1
+	for i in game.dropped.size():
+		if String(game.dropped[i]["id"]) == "parry":
+			at = i
+	assert_gt(at, -1, "Parry on the floor")
+	game.player.global_position = Vector2(game.dropped[at]["spot"])
+	await wait_physics_frames(1)
+	assert_true(game.take_drop(at), "E takes it")
+	assert_true(game.card.has("parry"))
+	assert_false(bool(Settings.get_value("coach_chip")), "the corridor taught it: not stored")
+	assert_true(CardCoach.due("chip"), "still due for the run's first floor chip")
+
+
 # --- the first death and the hub ------------------------------------------------------------------
 
 func test_the_first_death_says_what_the_run_did_not_do_on_the_end_card() -> void:

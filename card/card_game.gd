@@ -3583,8 +3583,8 @@ func take_drop(i: int) -> bool:
 	card.slot_in(id, bay if bay >= 0 and bay < card.size() and card.at(bay) == null else -1, int(d.get("state", 0)))
 	tower.fly_from = Vector2.ZERO
 	_forget_drop(id)
-	if coach != null:
-		coach.done("chip")   # M146.1: a chip taken from the floor (the corridor's Parry too)
+	if coach != null and tutorial == null:
+		coach.done("chip")   # M146.1: a chip taken from the floor (M146.1 review: not the corridor's Parry, so the run's first floor chip still gets its line and arrow)
 	return true
 
 
