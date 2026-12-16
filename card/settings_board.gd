@@ -40,14 +40,14 @@ const COMFORT := [
 ]
 const GROUPS := [["SOUND", SOUND], ["DISPLAY", DISPLAY], ["COMFORT", COMFORT]]
 const W := 300
-## M140: +2 rows (MUSIC, AMBIENCE). M146.1: +1 (SYSOP TIPS) and the rows and groups packed tighter
-## (ROW 14 -> 13, GAP 15 -> 11), so the board (H + 9 with its connector) fits the 300 px frame.
-const H := 289                 ## the board; its edge connector hangs 9 px under it, its shadow 3 px
+## M140: +2 rows (MUSIC, AMBIENCE); M145.2 rows 14 -> 13 so the board fits the 288 px room again;
+## M146.1: +1 (SYSOP TIPS): TOP 36 -> 35 and GAP 13 -> 11 keep H 276 (H + 12 fits the room, the 13th row clears the legend).
+const H := 276                 ## the board; its edge connector hangs 9 px under it, its shadow 3 px
 const GX := 16                 ## a group's box
 const GW := W - 32
-const TOP := 38                ## the first group's top
+const TOP := 35                ## the first group's top
 const ROW := 13
-const GAP := 11                ## M146.1: between two groups' boxes
+const GAP := 11                ## between two groups' boxes
 const TITLE := "SETTINGS"
 
 var sel := 0

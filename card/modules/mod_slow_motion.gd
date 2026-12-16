@@ -67,6 +67,12 @@ func on_state_changed() -> void:
 		_stop()
 
 
+## M145.2: knocked offline mid-slow, time runs again (no tick would end it until the bay is back).
+func on_offline(on: bool) -> void:
+	if on and active:
+		_stop()
+
+
 func _start() -> void:
 	active = true
 	used += 1
@@ -134,6 +140,8 @@ func tick(delta: float) -> void:
 	var want := held or Input.is_action_pressed(&"dash")
 	if game.card.dash_owner() != self:
 		want = false   # M73 / M78a: a dash module higher on the tower owns the key
+	if dash_eaten():
+		want = false   # M145.2: the beast's leap took the press (a slow running stops)
 	if game.turn_fight():
 		# M128 STRATEGY MODE: a turn fight; the slow sleeps (its meter rests) and the key does nothing.
 		if active:

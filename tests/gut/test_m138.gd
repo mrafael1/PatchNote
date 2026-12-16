@@ -131,6 +131,14 @@ func _beat(n: int) -> void:
 	q.advance_to(q.test_t)
 
 
+## Steps `d` right on beat `n`, then runs its window closing. Polish 2026-12-15 (owner): only a beat
+## you acted on fires the gun, so the gun tests act on each beat they want a shot from.
+func _act_beat(n: int, d := Vector2i(1, 0)) -> void:
+	var q := game.quantize
+	assert_ne(q.step(d, n * CardQuantize.period()), "miss", "the step is on beat %d" % n)
+	_beat(n)
+
+
 # --- 1. the combo -----------------------------------------------------------------------------
 
 func test_quantize_is_a_card_wide_legendary_of_timer_clock_and_infinite_ammo() -> void:
@@ -272,16 +280,19 @@ func test_the_gun_fires_once_a_tick_and_not_on_a_missed_beat() -> void:
 	_put(f, Vector2i(6, 6), Vector2i(20, 12), CardQuantize.CHASE)
 	var n := q.ticked + 1
 	var shots0 := q.auto_shots
-	_beat(n)
+	_act_beat(n)
 	assert_eq(q.auto_shots, shots0 + 1, "one shot on the tick")
-	_beat(n + 1)
+	_act_beat(n + 1)
 	assert_eq(q.auto_shots, shots0 + 2)
 	assert_eq(q.step(Vector2i(1, 0), (n + 2) * p - 0.3), "miss")
+	assert_eq(q.step(Vector2i(1, 0), (n + 2) * p), "used", "the missed beat takes no action")
 	_beat(n + 2)
 	assert_eq(q.auto_shots, shots0 + 2, "the missed beat's shot is skipped")
 	assert_false((n + 2) in q.shot_beats)
-	_beat(n + 3)
+	_act_beat(n + 3)
 	assert_eq(q.auto_shots, shots0 + 3, "the next beat fires again")
+	_beat(n + 4)
+	assert_eq(q.auto_shots, shots0 + 3, "a beat with no action fires nothing (polish 2026-12-15)")
 
 
 func test_the_beats_shot_lands_at_once_on_the_enemy_in_its_line() -> void:
@@ -292,7 +303,7 @@ func test_the_beats_shot_lands_at_once_on_the_enemy_in_its_line() -> void:
 	q.pointer = CardQuantize.center(Vector2i(12, 8))
 	var h := Component.find(f["node"], Health) as Health
 	var hp0 := h.hp()
-	_beat(q.ticked + 1)
+	_act_beat(q.ticked + 1)   # a step right: still in the enemy's line
 	await wait_physics_frames(2)   # CardGame's tick lands the beat's shots
 	assert_lt(h.hp(), hp0, "the shot hit the enemy on the tick, the world still held")
 	assert_true(RunState.is_paused_for(CardQuantize.PAUSE))
@@ -315,7 +326,8 @@ func test_the_combo_multiplies_the_shot_x2_from_4_and_x3_from_8() -> void:
 	EventBus.projectile_fired.connect(grab, CONNECT_DEFERRED)
 	var n := q.ticked + 1
 	for c: int in [0, 4, 8]:
-		q.combo = c
+		assert_ne(q.step(Vector2i(1, 0), n * CardQuantize.period()), "miss")   # only an acted beat fires
+		q.combo = c   # after the step (it counts one)
 		_beat(n)
 		n += 1
 		await wait_physics_frames(1)

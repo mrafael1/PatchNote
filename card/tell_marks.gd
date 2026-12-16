@@ -57,8 +57,14 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 
+## M145.2: the marks' 8 Hz phase (pin bob, dot and dash swap); 0 (held still) under
+## reduce_flashing.
+static func phase() -> int:
+	return 0 if SaveGame.reduce_flashing() else int(RunState.real_time() * 8.0)
+
+
 func _draw() -> void:
-	var k := int(RunState.real_time() * 8.0)
+	var k := phase()
 	var red := KitCard.tell_color()
 	var player := get_tree().get_first_node_in_group(&"player") as Node2D
 	for m in marks():

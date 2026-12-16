@@ -472,7 +472,11 @@ func _hold_tick() -> void:
 
 func _unlock() -> void:
 	if _locking and is_instance_valid(game.player):
-		game.player.set(&"fire_locked", _lock_was)
+		# M145.2: what the card says now (Auto-fire may have come or gone during the hold), not the
+		# snapshot, as Transform._end does; a beast form or the open terminal keeps the guns quiet
+		# (the rule CardTerminal._lock uses on close).
+		var term_open := game.terminal != null and bool(game.terminal.is_open)
+		game.player.set(&"fire_locked", game.beast() or term_open or game.card.find("auto_fire") >= 0)
 	_locking = false
 
 

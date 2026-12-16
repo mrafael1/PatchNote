@@ -64,6 +64,8 @@ func _run() -> void:
 	await _shot("1_title")
 	_game.title.take()
 	await _wait(3)
+	_game._unhandled_input(_key(KEY_ENTER))   # M141: the settings menu, VIDEO & SOUND lit first
+	await _wait(3)
 	_game._unhandled_input(_key(KEY_LEFT))
 	_game._unhandled_input(_key(KEY_LEFT))
 	await _wait(3)
@@ -74,13 +76,15 @@ func _run() -> void:
 	var z := board.get_region(Rect2i(Vector2i(o + at * k), Vector2i(303 * k, 150 * k)))
 	z.resize(z.get_width() * 5 / k, z.get_height() * 5 / k, Image.INTERPOLATE_NEAREST)
 	z.save_png("%s/5_board_zoom.png" % _dir)
-	for i in 4:
+	for i in 6:   # M140: MUSIC and AMBIENCE sit above WINDOW
 		_game._unhandled_input(_key(KEY_DOWN))
 	_game._unhandled_input(_key(KEY_RIGHT))   # BORDERLESS -> WINDOWED (a tool: the window stays)
 	_game._unhandled_input(_key(KEY_DOWN))
 	await _wait(3)
 	await _shot("3_board_window")
 	_game._unhandled_input(_key(KEY_ESCAPE))
+	_game._unhandled_input(_key(KEY_ESCAPE))   # M141: the settings menu's BACK
+	await _wait(3)
 	_game.close_title()
 	await _wait(10)
 	_game.open_menu()

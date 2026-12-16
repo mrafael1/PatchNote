@@ -303,7 +303,9 @@ func test_the_way_out_hands_over_to_boot_sector_in_place() -> void:
 	game.kills = 5
 	var t := game.tutorial
 	t.finish()
-	assert_eq(_streams(), plain, "BOOT SECTOR's streams start as a corridor-less run's")
+	# M147: pick_rng parts ways: the corridor was the west wing, so the start room makes no carrier
+	# offer for the west classic room (a plain run's first pick_rng draw). The other three match.
+	assert_eq(_streams().slice(0, 3), plain.slice(0, 3), "BOOT SECTOR's streams start as a corridor-less run's")
 	assert_eq(game.restarts, 0, "no reload")
 	assert_null(game.tutorial)
 	assert_true(t.done and t.paid)

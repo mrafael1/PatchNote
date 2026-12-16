@@ -35,6 +35,8 @@ const KEYS: Array[String] = ["tutorial_done", "difficulty", "recompile_taught", 
 	"vol_master", "vol_sfx", "vol_ui", "mute_unfocused", "window_mode", "window_scale", "vsync",
 	"fps_cap", "shake", "reduce_flashing",
 	"has_seen_intro",   ## M139: the hub's intro (absent: seen; false in a brand-new save)
+	"vol_music", "vol_ambience",   ## M145.2: M140's MUSIC and AMBIENCE rows (were never saved)
+	"pad_layout", "pad_dead", "pad_assist",   ## M145.2: M141's CONTROLLER page (were never saved)
 	"first_run_done",   ## M146: the first run ended (absent: done; false in a brand-new save)
 	"sysop_tips",   ## M146.1: SETTINGS > COMFORT > SYSOP TIPS
 	## M146.1: the coach lines (CardCoach; absent: said; false in a brand-new or first-run save)
@@ -208,13 +210,17 @@ static func store(key: String, value: Variant) -> bool:
 
 
 ## M114: keeps every key of `values` in memory and patches them all into the file in one write
-## (the SETTINGS board on close). An unknown key or a bad value leaves everything as it was.
-static func store_many(values: Dictionary) -> bool:
+## (the SETTINGS board on close). An unknown key or a bad value is dropped (with a warning); the
+## rest are kept (M145.2: one key missing from KEYS once threw away a whole visit's changes).
+static func store_many(values_in: Dictionary) -> bool:
+	var values := {}
+	for key: String in values_in:
+		if key in KEYS and valid(key, values_in[key]):
+			values[key] = values_in[key]
+		else:
+			push_warning("Profile: %s is not a profile setting (or a bad value); not kept" % key)
 	if values.is_empty():
 		return false
-	for key: String in values:
-		if not key in KEYS or not valid(key, values[key]):
-			return false
 	for key: String in values:
 		_mirror(key, _coerce(key, values[key]))
 	if not on() or not writable:

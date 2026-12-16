@@ -121,7 +121,9 @@ func test_the_six_looks_map_onto_existing_behaviours() -> void:
 # --- the run -----------------------------------------------------------------------------------
 
 func test_the_game_boots_into_the_card_run_and_leaves_the_save_alone() -> void:
-	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), "res://card/card_game.tscn")
+	# M142: the main scene is our boot screen, which loads and hands over to the card run.
+	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), "res://card/boot_screen.tscn")
+	assert_eq(BootScreen.GAME, "res://card/card_game.tscn")
 	await _boot()
 	assert_false(SaveGame.persist, "the run never opens the save")
 	assert_eq(game.current, game.stage.start)
@@ -261,7 +263,8 @@ func test_the_tower_has_two_weapon_cards_and_four_empty_bays() -> void:
 	assert_gt(KitTower.weapon_card("pistol", true, 1, 1, 6, 6).count(), 1000)
 	assert_ne(KitTower.weapon_card("shotgun", true, 2, 1, 4, 4).img.get_data(), KitTower.weapon_card("shotgun", false, 2, 1, 4, 4).img.get_data(),
 			"held and in hand do not look the same")
-	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), "res://card/card_game.tscn")
+	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), "res://card/boot_screen.tscn")
+	assert_eq(BootScreen.GAME, "res://card/card_game.tscn", "the boot screen hands over to the card run")
 
 
 func test_every_kit_sprite_draws_in_palette_colours() -> void:
