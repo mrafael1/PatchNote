@@ -8,7 +8,9 @@ extends SceneTree
 ## not paid). Room 1 dark, at the firewall, lit; room 2's sleeping bugs, the aim hint; room 3's
 ## carrier, its Parry chip on the floor, a slow shot and the parry; room 4's INSTALLER.EXE idle,
 ## filling, its ring, stuck at 99% in phase 2, its way out; then BOOT SECTOR's start room after the
-## handoff. A hard timer quits the tool whatever happens.
+## handoff. M147: that start room a moment later (KEYS 1/2, the lit west trace, the shut west door,
+## the minimap), the west door bumped, and a plain run's start room. A hard timer quits the tool
+## whatever happens.
 
 const HARD_QUIT := 240.0
 var _dir := "res://.check/m146"
@@ -155,4 +157,20 @@ func _run() -> void:
 	tut.call(&"finish")
 	await _wait(60)
 	await _shot("05_boot_after_handoff")
+	# M147: the corridor was the west wing: KEYS 1/2, the mint trace lit, the west door shut.
+	await _wait(120)
+	await _shot("05b_boot_west_done")
+	_game.call(&"try_door", "w")
+	await _wait(8)
+	await _shot("05c_boot_west_door_bumped")
+	# M147: a plain run's start room of the same seed, for comparison (two keys, every door open).
+	root.get_node("RunState").invincible = false
+	_game.free()
+	script.next_tutorial = false
+	script.next_seed = 7
+	_game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
+	root.add_child(_game)
+	current_scene = _game
+	await _wait(180)
+	await _shot("06_plain_start")
 	quit(0)

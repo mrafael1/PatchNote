@@ -37,7 +37,7 @@ extends Node2D
 ## way out swaps BOOT SECTOR in place (_corridor_to_run): no reload, the run goes on.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M145.2"
+const BUILD := "M147"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -438,6 +438,11 @@ var upgrade_drops := 0
 ## trace the start room has shown lit (the light-up plays once, on the first view).
 var keys_from: Array[String] = []
 var _wires_shown := {}
+## M147 (owner 2026-12-16, the "smart move"): this BOOT SECTOR's west wing is the tutorial corridor
+## (a first run's handoff): its two rooms count as visited and cleared, its stage key is held from
+## the start, and the start room's west door (the corridor's way in) stays shut. Each stage's swap
+## sets it (_swap_in).
+var corridor_wing := false
 
 
 ## M85: the stage number the player sees for stage `n` (the KEY STAGE 0 is STAGE 1).
@@ -1189,6 +1194,11 @@ func _doors(r: StageRoom) -> void:
 		room_view.key_sign = {r.exit_side: [keys, stage.keys_needed]}
 		if not stage.keys_open:
 			room_view.set_door(r.exit_side, "boss")
+	room_view.sealed_sides = []
+	var sealed := sealed_side(r)
+	if sealed != "":
+		room_view.set_door(sealed, "locked")   # M147: the corridor's way in, shut behind the player
+		room_view.sealed_sides = [sealed]
 	if r.kind == StageRoom.BOSS and not r.cleared:
 		for side: String in r.sides():
 			room_view.set_door(side, "locked")
@@ -2469,12 +2479,15 @@ func _corridor_to_run() -> void:
 	var h := Component.find(player, Health) as Health if is_instance_valid(player) else null
 	if h != null:
 		h.heal(h.max_hp())   # INSTALLER's hits stopped at one heart: the run starts whole
-	_swap_in(StageGen.generate(RunState.director_rng, -1, stage_no), "w")
+	_swap_in(StageGen.generate(RunState.director_rng, -1, stage_no), "w", true)   # M147: the corridor was the west wing
 	_wipe(Tuning.card_door_swap)   # after the swap: the wipe wears BOOT SECTOR's look
+	if corridor_wing:
+		hud.pop_key()   # M147: the west key, held: the slot reads 1/2
 	apply_upgrades()   # the 5th bay, BACKUP SAVE, the kit and the locker on BOOT SECTOR's start room
 	var line := InputSetup.expand_caps(CardTutorial.L_TAB)
 	if stage.keys_needed > 0:
-		line += " TWO EPIC BUGS HOLD THE ARMORY KEYS."   # as _build says it at a run's start
+		# M147: the corridor was the west wing (its key is held): the east epic holds the other one.
+		line += " ONE EPIC BUG HOLDS THE LAST KEY." if corridor_wing else " TWO EPIC BUGS HOLD THE ARMORY KEYS."
 	perch.say(line, KitArt.BLOB_HAPPY)
 
 
@@ -4574,6 +4587,8 @@ func try_door(side: String) -> bool:
 	elif is_keys:
 		hud.want_key()
 		perch.say("LOCKED. KEYS %d/%d." % [keys, stage.keys_needed])
+	elif side == sealed_side(r):
+		perch.say("THE WEST WING'S DONE. EAST.")   # M147: the corridor is behind that door
 	elif tutorial != null:
 		tutorial.bump(side)
 	return false
@@ -4873,7 +4888,7 @@ func next_stage() -> void:
 ## M146 (from next_stage, same order): stage `s` in place of the one played: the key card, the
 ## boss, the chips left on the floor and the rooms' memory go; the player in the middle of its start
 ## room, entered from `from` ("" the middle). No draw here.
-func _swap_in(s: Stage, from := "") -> void:
+func _swap_in(s: Stage, from := "", west_done := false) -> void:
 	stage = s
 	CardOffers.mark(stage)   # M106: the carrier rooms
 	key = &"none"
@@ -4899,6 +4914,9 @@ func _swap_in(s: Stage, from := "") -> void:
 	memo = {}
 	core = {}
 	floor_items = {}   # M79d: the last stage's bits and hearts stay behind
+	corridor_wing = west_done and stage.biome == "boot"
+	if corridor_wing:
+		_corridor_wing(stage)
 	for e in get_tree().get_nodes_in_group(&"pickup"):
 		if e.get_parent() != null:
 			e.get_parent().remove_child(e)
@@ -4918,6 +4936,38 @@ func _swap_in(s: Stage, from := "") -> void:
 	player.velocity = Vector2.ZERO
 	prewarm()
 	enter_room(current, from)
+
+
+## M147 (owner 2026-12-16): a first run's BOOT SECTOR, entered from the tutorial corridor: the
+## corridor was its west wing. The wing's rooms (StageRoom.wing "w": the classic room and the epic)
+## count as visited and cleared (the minimap shows the west side done; no carrier, no Path deal, no
+## fight), and the west epic's stage key is held (granted here, never on a floor: a rushed door cannot
+## lose it), its mint trace lit. The stage itself was generated as any run's (no draw added or
+## skipped). Before the start room is entered: its key plate, trace and minimap read 1 of 2 at once.
+func _corridor_wing(s: Stage) -> void:
+	for r in s.rooms:
+		if r.wing == "w":
+			r.visited = true
+			r.cleared = true
+			r.carry_done = true   # the hardware wing's offer: the corridor's Parry stands in for it
+	keys = 1
+	keys_dropped = 1
+	keys_from = ["w"]
+
+
+## M147: the start room's west door on a corridor-wing run: the corridor's way in, shut behind the
+## player ("" when there is none).
+func sealed_side(r: StageRoom) -> String:
+	if corridor_wing and stage != null and r.index == stage.start and r.doors.has("w") \
+			and stage.rooms[int(r.doors["w"])].wing == "w":
+		return "w"
+	return ""
+
+
+## M147: a room the player can never walk into this stage (the corridor wing's rooms on a first
+## run: the corridor stood in for them and the start room's west door stays shut).
+func sealed_room(r: StageRoom) -> bool:
+	return corridor_wing and r.wing == "w"
 
 
 # --- M116: the wipe and the teleport ------------------------------------------------------------
