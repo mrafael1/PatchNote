@@ -47,6 +47,10 @@ const SPEC := {
 	## M139: the hub's intro was seen (ended or skipped). Absent reads as seen (an old save never
 	## plays it); CardProfile writes false into a brand-new save, true once it ends.
 	"has_seen_intro": [TYPE_BOOL, true],
+	## M146: the save's first run ended (any ending). Absent reads as done (an old save is never
+	## locked); CardProfile writes false into a brand-new save, true at the first run's end. The hub
+	## keeps UPGRADES, CODEX and RUN 1-7 locked until then.
+	"first_run_done": [TYPE_BOOL, true],
 	## M141 (owner: controller settings): the gamepad. pad_layout: 0 AUTO (a Switch pad confirms with
 	## its right button, labelled A; any other pad with the bottom one), 1 XBOX (the bottom button
 	## confirms), 2 NINTENDO (the right one does: A and B swapped). pad_dead: the sticks' dead zone (low / normal / high). InputSetup reads them.

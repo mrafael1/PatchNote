@@ -1,8 +1,9 @@
 extends GutTest
-## M117 (mockup v35; the owner's mini-boss pick A): the first-run tutorial, six fixed rooms that
-## light up as their lessons are done (POWER ON, FIRST MODULE, LINKS, FIRST FIGHT, WORKSHOP,
-## MINI-BOSS), INSTALLER.EXE, the one-heart floor, and the way out (the run, or the hub when the
-## hub's TUTORIAL folder opened it). Every disk test uses a scratch path.
+## M117 (mockup v35; the owner's mini-boss pick A): the first-run tutorial, its fixed rooms that
+## light up as their lessons are done, INSTALLER.EXE, the one-heart floor, and the way out (the run,
+## or the hub when the hub's TUTORIAL folder opened it). M146: four rooms now (POWER ON, FIRST BLOOD,
+## FIRST MODULE, MINI-BOSS; rooms 2 and 3 in test_m146), and the way out hands over to BOOT SECTOR
+## in place. Every disk test uses a scratch path.
 
 const TEST_DIR := "user://m117_check"
 const TEST_SAVE := "user://m117_check/save.json"
@@ -94,21 +95,6 @@ func _kill_all() -> void:
 	await wait_physics_frames(1)
 
 
-## Every queued tutorial line said (the bubbles skipped), every beat's NEXT pressed (M117.3).
-func _flush_lines() -> void:
-	for i in 16:
-		game.perch.line = ""
-		game.tutorial.next()
-		game.tutorial._pump()
-
-
-func _take_offer() -> void:
-	game.player.global_position = game.offer_spot
-	await wait_physics_frames(1)
-	assert_true(game.take_offer(), "the offer is taken")
-	await wait_physics_frames(2)
-
-
 func _put(at: Vector2) -> void:
 	game.player.global_position = at
 	game.player.velocity = Vector2.ZERO
@@ -117,6 +103,13 @@ func _put(at: Vector2) -> void:
 
 func _mover() -> Mover:
 	return Component.find(game.player, Mover) as Mover
+
+
+## Every queued tutorial line said (the console's bubbles skipped).
+func _flush_lines() -> void:
+	for i in 16:
+		game.perch.line = ""
+		game.tutorial._pump()
 
 
 ## Room 1 done: walked, then a dash through the firewall.
@@ -129,62 +122,25 @@ func _room1() -> void:
 	await _put(Vector2(CardTutorial.beam_x() + 30.0, y))
 
 
-## Room 2 done: Grapple taken, the gap crossed on its zip.
-func _room2() -> void:
-	game.enter_room(CardTutorial.MODULE, "w")
-	await wait_physics_frames(2)
-	await _take_offer()
-	var hook := GrappleHook.new()
-	hook.phase = "zip"
-	game.card.module("grapple").set(&"hook", hook)
-	await _put(Vector2(CardTutorial.gap_span().y + 20.0, game.player.global_position.y))
-	game.card.module("grapple").set(&"hook", null)
-	hook.free()
-
-
-## M117.3: room 3's chip `id` taken from the floor.
-func _take_chip(id: String) -> void:
-	var i := game.tutorial._drop_of(id)
-	assert_gt(i, -1, "%s lies in room 3" % id)
-	game.player.global_position = Vector2(game.dropped[i]["spot"])
-	await wait_physics_frames(1)
-	assert_true(game.take_drop(i), "%s taken" % id)
-	await wait_physics_frames(2)
-
-
-## Room 3 done: three modules (their edges told first), then the swap makes RAPID LINK.
-func _room3() -> void:
-	game.enter_room(CardTutorial.LINKS, "w")
-	await wait_physics_frames(2)
-	_flush_lines()
-	for id in CardTutorial.MODULES_3:
-		await _take_chip(id)
-	await wait_physics_frames(3)
-	assert_true(game.swap_units(3, 2), "Auto-fire next to Infinite ammo")
-	await wait_physics_frames(2)
-	game.tutorial._slot_at -= 5000
-	await wait_physics_frames(2)
-
-
 # --- the map --------------------------------------------------------------------------------------
 
-func test_the_map_is_six_fixed_rooms_and_draws_nothing() -> void:
+func test_the_map_is_four_fixed_rooms_and_draws_nothing() -> void:
 	var states := [RunState.director_rng.state, RunState.gameplay_rng.state, RunState.loot_rng.state, RunState.pick_rng.state]
 	var a := CardTutorial.stage()
 	var b := CardTutorial.stage()
 	assert_eq(a.text(), b.text(), "hand-built: the same every time")
 	assert_eq([RunState.director_rng.state, RunState.gameplay_rng.state, RunState.loot_rng.state, RunState.pick_rng.state], states,
 		"no stream is drawn")
-	assert_eq(a.rooms.size(), 6)
-	assert_eq(a.grid, Vector2i(6, 1))
+	assert_eq(a.rooms.size(), 4)
+	assert_eq(a.grid, Vector2i(4, 1))
 	assert_true(a.connected())
-	for i: int in [CardTutorial.POWER, CardTutorial.MODULE, CardTutorial.LINKS, CardTutorial.WORKSHOP]:
-		assert_eq(a.rooms[i].spawns.size(), 0, "room %d: no enemies" % (i + 1))
-	assert_eq(a.rooms[CardTutorial.FIGHT_ROOM].spawns.size(), CardTutorial.FOES.size(), "room 4: a short fight")
-	for s: Array in a.rooms[CardTutorial.FIGHT_ROOM].spawns:
-		assert_true(String(s[0]) in CardFoes.IDS, "stage-1 commons only: %s" % s[0])
-	assert_eq(a.rooms[CardTutorial.BOSS_ROOM].spawns, [[CardTutorial.BOSS_ID, StageRoom.cols / 2, 5]], "room 6: the mini-boss alone")
-	assert_eq(a.rooms[CardTutorial.BOSS_ROOM].exit_side, "e", "room 6's east wall is the way out")
+	assert_eq(a.rooms[CardTutorial.POWER].spawns.size(), 0, "room 1: no enemies")
+	assert_eq(a.rooms[CardTutorial.FIGHT_ROOM].spawns.size(), CardTutorial.FOES.size(), "room 2: a short fight")
+	for i: int in [CardTutorial.FIGHT_ROOM, CardTutorial.MODULE]:
+		for s: Array in a.rooms[i].spawns:
+			assert_true(String(s[0]) in CardFoes.IDS, "stage-1 commons only: %s" % s[0])
+	assert_eq(a.rooms[CardTutorial.BOSS_ROOM].spawns, [[CardTutorial.BOSS_ID, StageRoom.cols / 2, 5]], "room 4: the mini-boss alone")
+	assert_eq(a.rooms[CardTutorial.BOSS_ROOM].exit_side, "e", "room 4's east wall is the way out")
 	assert_eq(a.keys_needed, 0)
 	assert_eq(a.boss, -1, "no boss room: the run's boss beats (key, terminal, core) stay out")
 
@@ -215,155 +171,16 @@ func test_room_1_a_walk_is_held_at_the_firewall_and_a_dash_goes_through() -> voi
 	await _put(Vector2(x + 30.0, y))
 	assert_true(game.tutorial.beam_crossed, "a dash goes through")
 	assert_false(game.room_view.door_shut("e"), "the door opens")
+	_flush_lines()
+	var beam := InputSetup.expand_caps(CardTutorial.L_BEAM)
+	assert_eq(game.tutorial.said.filter(func(l: String) -> bool: return l != beam),
+			[CardTutorial.walk_line(), InputSetup.expand_caps(CardTutorial.L_DASH)],
+			"M146 review: two lines in room 1 (the walk's L_BEAM aside)")
 	await wait_physics_frames(60)
 	assert_almost_eq(game.room_view.light.lesson, 1.0, 0.01, "the room is lit")
 
 
-# --- room 2: FIRST MODULE -------------------------------------------------------------------------
-
-func test_room_2_gives_grapple_and_only_its_zip_crosses_the_gap() -> void:
-	await _boot()
-	await _room1()
-	game.enter_room(CardTutorial.MODULE, "w")
-	await wait_physics_frames(2)
-	assert_eq(String(game.offer.get("id", "")), "grapple", "Grapple through the offer")
-	assert_lt(game.offer_spot.x, CardTutorial.gap_span().x, "on this side of the gap")
-	var y := game.player.global_position.y
-	await _put(Vector2(CardTutorial.gap_span().x + 20.0, y))
-	assert_lt(game.player.global_position.x, CardTutorial.gap_span().x, "the gap holds a walk back")
-	await _take_offer()
-	assert_true(game.card.has("grapple"))
-	assert_eq(game.tutorial.step, CardTutorial.GAP)
-	_flush_lines()
-	assert_true(CardTutorial.L_GRAPPLE_IN in game.tutorial.said)
-	_mover().dash(Vector2(600, 0), 0.08)
-	await _put(Vector2(CardTutorial.gap_span().y + 20.0, y))
-	assert_false(game.tutorial.gap_crossed, "a dash does not fly")
-	var hook := GrappleHook.new()
-	hook.phase = "zip"
-	game.card.module("grapple").set(&"hook", hook)
-	await _put(Vector2(CardTutorial.gap_span().y + 20.0, y))
-	assert_true(game.tutorial.gap_crossed, "the zip to the far wall crosses it")
-	assert_false(game.room_view.door_shut("e"), "the door opens")
-	game.card.module("grapple").set(&"hook", null)
-	hook.free()
-	# The bridge: on the door row the gap can be walked back over; off it, still not.
-	var bridge := CardTutorial.bridge_span()
-	await _put(Vector2(CardTutorial.gap_span().x - 20.0, (bridge.x + bridge.y) / 2.0))
-	assert_lt(game.player.global_position.x, CardTutorial.gap_span().x, "back over the bridge")
-	await _put(Vector2(CardTutorial.gap_span().x + 40.0, StageRoom.floor_rect().position.y + 30.0))
-	assert_lt(game.player.global_position.x, CardTutorial.gap_span().x, "off the bridge: held")
-
-
-# --- rooms 3 and 4: LINKS, FIRST FIGHT ------------------------------------------------------------
-
-func test_room_3_teaches_the_snap_and_room_4_is_a_fight() -> void:
-	await _boot()
-	await _room1()
-	await _room2()
-	await _room3()
-	assert_eq(game.card.combos(), [["RAPID LINK", 1, 2]])
-	_flush_lines()
-	assert_true(CardTutorial.L_CHART in game.tutorial.said, "the link sends the player to the chart")
-	assert_false(game.room_view.door_shut("e"), "the snap, then the bar told, opens the door")
-	game.enter_room(CardTutorial.FIGHT_ROOM, "w")
-	await wait_physics_frames(4)
-	assert_eq(_foes().size(), CardTutorial.FOES.size(), "a few commons")
-	assert_lt(game.room_view.light.lesson, 0.0, "a fight room lights as the run's")
-	assert_true(game.room_view.door_shut("e"))
-	await _kill_all()
-	await wait_physics_frames(3)
-	assert_true(game.offer.is_empty(), "no offer in the tutorial")
-	assert_eq(game.tutorial.focus(), "bits", "clean: the bits are told first (M117.4)")
-	_flush_lines()
-	await wait_physics_frames(1)
-	assert_false(game.room_view.door_shut("e"), "then the door opens")
-
-
-## M117.3: the three chips land together and cannot be taken before their edges are told.
-func test_room_3_throws_three_chips_locked_until_their_edges_are_told() -> void:
-	await _boot()
-	await _room1()
-	await _room2()
-	game.enter_room(CardTutorial.LINKS, "w")
-	await wait_physics_frames(2)
-	assert_true(game.offer.is_empty(), "no one-by-one offer")
-	assert_eq(game.drops_in(CardTutorial.LINKS).size(), CardTutorial.MODULES_3.size(), "all three on the floor at once")
-	assert_eq(game.tutorial.step, CardTutorial.EDGES)
-	assert_true(game.tutorial.chips_locked())
-	var i := game.tutorial._drop_of("crates")
-	game.player.global_position = Vector2(game.dropped[i]["spot"])
-	await wait_physics_frames(1)
-	assert_eq(game.drop_near(), -1, "locked: not in reach for E")
-	assert_eq(game.tutorial.bump("e"), true)
-	# The beats wait for NEXT: lines that time out are shown again, the chips stay locked.
-	assert_true(game.tutorial.waiting_next())
-	assert_eq(game.tutorial.focus(), "chips")
-	for k in 3:
-		game.perch.line = ""
-		game.tutorial._pump()
-		await wait_physics_frames(1)
-	assert_eq(game.tutorial.beat, 0, "no NEXT: still the first beat")
-	assert_eq(game.perch.line, CardTutorial.L_THROW, "its line stays up")
-	assert_true(game.tutorial.chips_locked())
-	game.tutorial.next()
-	assert_eq(game.tutorial.focus(), "top", "the middle chip's top bar")
-	var r: Rect2 = game.tutorial.bar_box("crates", false)
-	var c: Rect2 = game.tutorial.chip_box("crates")
-	assert_almost_eq(r.position.y, c.position.y, 0.5, "the top bar sits on the chip's top border")
-	game.tutorial.next()
-	assert_eq(game.tutorial.focus(), "bottom")
-	assert_almost_eq(game.tutorial.bar_box("crates", true).end.y, c.end.y, 2.5, "the bottom bar on its bottom border")
-	game.tutorial.next()
-	assert_eq(game.tutorial.focus(), "match")
-	assert_true(game.tutorial.chips_locked(), "locked to the last beat")
-	game.tutorial.next()
-	_flush_lines()
-	var said := game.tutorial.said
-	var at := said.find(InputSetup.expand_caps(CardTutorial.L_GRAB))
-	for line: String in [CardTutorial.L_THROW, CardTutorial.L_EDGE_TOP, CardTutorial.L_EDGE_BOTTOM, CardTutorial.L_EDGE_MATCH]:
-		assert_between(said.find(line), 0, at - 1, line + " before the grab")
-	assert_false(game.tutorial.chips_locked(), "then they unlock")
-	assert_eq(game.tutorial.step, CardTutorial.AUTO)
-	assert_gt(game.drop_near(), -1, "in reach now")
-
-
-## M117.3: a pickup that snaps on its own skips the swap; the passives bar and the secret combos
-## are told before the door opens.
-func test_room_3_tells_the_passives_bar_and_secret_combos_before_the_door() -> void:
-	await _boot()
-	await _room1()
-	await _room2()
-	game.enter_room(CardTutorial.LINKS, "w")
-	await wait_physics_frames(2)
-	_flush_lines()
-	for id: String in ["crates", "infinite_ammo", "auto_fire"]:   # crates over ammo: red meets red
-		await _take_chip(id)
-	await wait_physics_frames(3)
-	game.tutorial._slot_at -= 5000   # the snap's sound may come late: its wait is over
-	await wait_physics_frames(2)
-	assert_false(game.card.combos().is_empty(), "linked on pickup")
-	assert_eq(game.tutorial.step, CardTutorial.PASSIVES, "no swap lesson needed")
-	assert_false(CardTutorial.L_SWAP_2 in game.tutorial.said)
-	assert_true(game.room_view.door_shut("e"), "shut while the bar is told")
-	assert_eq(game.tutorial.focus(), "chart", "first: the chart")
-	game.tutorial.chart_closed()
-	assert_eq(game.tutorial.focus(), "secret")
-	game.tutorial.next()
-	assert_eq(game.tutorial.focus(), "codex", "M126.2: then the CODEX")
-	game.open_links()
-	assert_not_null(game.links_chart.codex, "the chart opens on CODEX")
-	game.close_links()
-	assert_eq(game.tutorial.focus(), "bar", "then where the chart lives")
-	assert_true(game.room_view.door_shut("e"), "still shut: no NEXT on the last beat yet")
-	_flush_lines()
-	for line: String in [CardTutorial.L_CHART, CardTutorial.L_SECRET, CardTutorial.L_CODEX, CardTutorial.L_ANYTIME]:
-		assert_true(line in game.tutorial.said, line)
-	assert_true(game.card.has_combo(CardCombos.YEET), "the secret combo told is on the card")
-	assert_eq(game.tutorial.step, CardTutorial.TO_ROOM4)
-	await wait_physics_frames(1)
-	assert_false(game.room_view.door_shut("e"), "then the door opens")
-
+# --- room 2: FIRST BLOOD (M146; its sleepers and room 3's Parry: test_m146) -----------------------
 
 func test_normal_does_not_crowd_the_tutorial_fight() -> void:
 	CardGame.next_difficulty = Difficulty.NORMAL
@@ -373,46 +190,9 @@ func test_normal_does_not_crowd_the_tutorial_fight() -> void:
 	assert_eq(_foes().size(), CardTutorial.FOES.size())
 
 
-# --- room 5: WORKSHOP -----------------------------------------------------------------------------
+# --- room 4: INSTALLER.EXE ------------------------------------------------------------------------
 
-func test_room_5_a_free_core_then_the_recompile_then_the_door() -> void:
-	await _boot()
-	await _room1()
-	await _room2()
-	await _room3()
-	assert_false(game.can_recompile(), "no recompile before the workshop")
-	game.enter_room(CardTutorial.WORKSHOP, "w")
-	await wait_physics_frames(2)
-	assert_false(game.core.is_empty(), "a free core lies there")
-	assert_true(game.room_view.door_shut("e"))
-	assert_false(game.can_recompile(), "the core first")
-	game.core["lock"] = 0
-	var before := game.card.upgradable(CardModule.ONE).size()
-	await _put(Vector2(game.core["spot"]))
-	await wait_physics_frames(2)
-	assert_true(game.core.is_empty(), "taken")
-	game.tower.time_shift += 5000
-	for i in 40:
-		if game.card.upgradable(CardModule.ONE).size() < before:
-			break
-		await wait_seconds(0.1)
-	assert_eq(game.card.upgradable(CardModule.ONE).size(), before - 1, "one module went up to V1.0")
-	assert_eq(game.tutorial.step, CardTutorial.RECOMPILE)
-	assert_true(game.can_recompile(), "SYSOP's antenna is on")
-	assert_eq(game.perch.recompile_max, Tuning.card_recompiles, "its plate shows")
-	assert_true(game.recompile(0), "a module dropped on SYSOP")
-	assert_eq(game.dropped.size(), CardGame.RECOMPILE_N, "three chips on the floor")
-	assert_true(game.room_view.door_shut("e"), "one is taken first")
-	assert_true(game.take_drop(0))
-	await wait_physics_frames(2)
-	assert_false(game.room_view.door_shut("e"), "then the door opens")
-	await wait_physics_frames(60)
-	assert_almost_eq(game.room_view.light.lesson, 1.0, 0.01, "the workshop is lit")
-
-
-# --- room 6: INSTALLER.EXE ------------------------------------------------------------------------
-
-func test_room_6_installer_fills_its_bar_then_fires_and_cannot_kill() -> void:
+func test_room_4_installer_fills_its_bar_then_fires_and_cannot_kill() -> void:
 	await _boot()
 	game.enter_room(CardTutorial.BOSS_ROOM, "w")
 	await wait_physics_frames(3)
@@ -462,6 +242,7 @@ func test_installer_stalls_at_99_in_phase_2_then_fires_twice() -> void:
 
 func test_the_boss_down_opens_the_way_out_with_no_core_and_leads_into_the_run() -> void:
 	await _boot()
+	game.tutorial.said.clear()   # room 1's line said at boot
 	game.enter_room(CardTutorial.BOSS_ROOM, "w")
 	await wait_physics_frames(3)
 	await _kill_all()
@@ -469,11 +250,17 @@ func test_the_boss_down_opens_the_way_out_with_no_core_and_leads_into_the_run() 
 	assert_true(game.core.is_empty(), "no core in the tutorial")
 	assert_false(game.room_view.door_shut("e"), "the way out opens")
 	_flush_lines()
-	assert_true(CardTutorial.L_TO_RUN in game.tutorial.said and CardTutorial.L_EMPTY in game.tutorial.said)
+	assert_true(CardTutorial.L_TO_RUN in game.tutorial.said)
+	assert_eq(game.tutorial.said, [CardTutorial.L_BOSS, CardTutorial.L_TO_RUN], "M146 review: two lines in room 4")
+	var ends: Array = []
+	game.tutorial.finished.connect(func(skipped: bool) -> void: ends.append(skipped))
 	var gap := StageRoom.door_gap("e")
 	await _put(Vector2(gap.position.x + Tuning.TILE * 0.8, gap.get_center().y))
 	await wait_physics_frames(1)
-	assert_true(game.tutorial.done, "the door ends the tutorial")
+	assert_eq(ends, [false], "the door ends the tutorial")
+	assert_null(game.tutorial, "M146: handed over in place (the node is freed)")
+	assert_eq(game.stage.biome, "boot", "BOOT SECTOR's start room")
+	assert_eq(game.restarts, 0, "no reload")
 	assert_false(CardGame.next_tutorial, "the real run next")
 	assert_false(CardGame.next_hub)
 
@@ -522,7 +309,7 @@ func test_sysops_line_shows_on_the_room_too() -> void:
 	assert_ne(line, "", "SYSOP talks")
 	assert_eq(game.tutorial.banner_line, line, "the banner shows the console's line")
 	assert_true(game.tutorial.banner.visible and game.tutorial.banner.is_inside_tree())
-	var art := CardTutorial.banner_art(CardTutorial.L_GRAPPLE_IN)
+	var art := CardTutorial.banner_art(CardTutorial.L_PARRY % "SPACE")
 	assert_lte(art.w, CardTutorial.BANNER_W + 10, "wrapped to the banner's width")
 	var long := CardTutorial.banner_art("WORD " .repeat(60))
 	assert_gt(long.h, 20, "a long line takes more rows")
@@ -531,61 +318,20 @@ func test_sysops_line_shows_on_the_room_too() -> void:
 	assert_eq(game.tutorial.banner_line, "", "gone with the console's line")
 
 
-# --- M117.2: the post, the hints, the chart, the gold SYSOP -----------------------------------------
-
-## M117.3: a zip that ends over the gap (a side wall hooked) puts the player back on solid floor,
-## and the bridge holds the body's bottom too.
-func test_room_2_no_floating_over_the_gap_after_a_zip_or_off_the_bridge() -> void:
-	await _boot()
-	await _room1()
-	await _room2()
-	assert_true(game.tutorial.gap_crossed)
-	var span := CardTutorial.gap_span()
-	var b := CardTutorial.bridge_span()
-	var east := Vector2(span.y + 60.0, b.x - 3.0 * Tuning.TILE)
-	await _put(east)
-	await wait_physics_frames(2)
-	# A zip to the north wall ends over the gap.
-	var hook := GrappleHook.new()
-	hook.phase = "zip"
-	game.card.module("grapple").set(&"hook", hook)
-	await _put(Vector2((span.x + span.y) / 2.0, b.x - 2.0 * Tuning.TILE))
-	game.card.module("grapple").set(&"hook", null)
-	hook.free()
-	await wait_physics_frames(2)
-	assert_false(game.tutorial.over_void(game.player.global_position), "put back on solid floor")
-	assert_almost_eq(game.player.global_position.x, east.x, 1.0, "where it last stood")
-	# The bridge's bottom edge: the body's middle on it, its bottom off it.
-	var mid_x := (span.x + span.y) / 2.0
-	assert_false(game.tutorial.over_void(Vector2(mid_x, (b.x + b.y) / 2.0)), "on the bridge")
-	assert_true(game.tutorial.over_void(Vector2(mid_x, b.y - 2.0)), "half off its bottom is over the void")
-
-
-func test_room_2_has_a_post_past_the_gap_for_the_hook() -> void:
-	var s := CardTutorial.stage()
-	var post: Array = s.rooms[CardTutorial.MODULE].blocks[0]
-	assert_eq(post[0], CardTutorial.post_col())
-	assert_gt(post[0] * Tuning.TILE, CardTutorial.gap_span().y, "past the gap")
-	assert_gt(post[0] * Tuning.TILE - Tuning.card_hook_wall_stop - CardTutorial.BODY_HALF, CardTutorial.gap_span().y + 4.0, "far enough that the zip's stop leaves the whole body past the gap")
-	assert_lt(CardTutorial.post_center().x - CardTutorial.gap_span().x, Tuning.card_hook_range, "in the hook's reach from the gap's edge")
-
+# --- M117.2: the hints, the gold SYSOP ---------------------------------------------------------------
 
 func test_a_hint_points_after_a_pause_and_sysop_sits_by_the_line() -> void:
 	await _boot()
 	await _room1()
-	game.enter_room(CardTutorial.MODULE, "w")
-	await wait_physics_frames(2)
-	assert_false(game.perch.visible, "SYSOP leaves its spot in the lesson rooms")
+	game.enter_room(CardTutorial.FIGHT_ROOM, "w")
+	await wait_physics_frames(3)
+	assert_false(game.perch.visible, "SYSOP leaves its spot in the corridor")
 	assert_true(game.tutorial.face_shown())
 	game.tutorial.idle = 0.0
 	assert_true(game.tutorial.hint().is_empty(), "no hint while the player is busy")
 	game.tutorial.idle = CardTutorial.HINT_IDLE + 0.1
-	assert_true(game.tutorial.hint().has("at"), "then an arrow at the offer")
-	await _take_offer()
-	game.tutorial.idle = CardTutorial.HINT_IDLE + 0.1
 	var h := game.tutorial.hint()
-	assert_true(h.has("aim"), "the hook's aim at the post")
-	assert_almost_eq((h["aim"][1] as Vector2).x, (CardTutorial.post_center() / CardGame.WORLD_PX).round().x, 0.5)
+	assert_true(h.has("at") and h.has("aim"), "M146: then the aim at the nearest sleeping bug")
 
 
 func test_sysop_glows_gold_while_a_reroll_is_ready() -> void:

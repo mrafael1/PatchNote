@@ -279,7 +279,8 @@ func test_the_controls_card_and_the_tutorial_show_the_pad() -> void:
 	assert_true(ControlsCard.text().contains("CONTROLLER"), "the pad played: it opens on CONTROLLER")
 	assert_true(CardTutorial.hint_art(5, true).w > 0)
 	assert_ne(CardTutorial.hint_art(5, true).w, CardTutorial.hint_art(5, false).w, "HOLD Y, not HOLD ENTER")
-	assert_ne(CardTutorial.next_art(true).w, CardTutorial.next_art(false).w, "Y: NEXT")
+	assert_false(CardTutorial.blood_line().contains("CLICK"), "M146: the pad shoots with its trigger")
+	assert_true(CardTutorial.blood_line().contains("RT"))
 
 
 func test_a_switch_pad_shows_its_own_names() -> void:

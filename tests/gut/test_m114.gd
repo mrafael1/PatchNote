@@ -313,13 +313,12 @@ func test_module_keys_read_the_layout() -> void:
 
 func test_blobs_lines_name_the_players_keys() -> void:
 	await _boot()   # the run makes `interact`
-	assert_eq(InputSetup.expand_caps(CardTutorial.L_GRAPPLE), "A MODULE! WALK TO IT, PRESS E.")
-	assert_eq(InputSetup.expand_caps(CardTutorial.L_DASH), "A FIREWALL. DASH THROUGH IT: SHIFT.")
-	assert_eq(InputSetup.expand_caps(CardTutorial.L_MORE), "NEXT ONE. E AGAIN.")
-	for line: String in [CardTutorial.L_DASH, CardTutorial.L_GRAPPLE, CardTutorial.L_MORE]:
+	assert_eq(InputSetup.expand_caps(CardTutorial.L_CHIP), "A MODULE! WALK TO IT, PRESS E.")   # M146: L_GRAPPLE's text
+	assert_eq(InputSetup.expand_caps(CardTutorial.L_DASH), "A FIREWALL. DASH THROUGH IT: SHIFT. MID-DASH, NOTHING HITS YOU.")
+	for line: String in [CardTutorial.L_DASH, CardTutorial.L_CHIP, CardTutorial.L_RELOAD, CardTutorial.L_TAB]:
 		assert_false(InputSetup.expand_caps(line).contains("{"), "no token left")
 	InputSetup.test_layout = func(p: Key) -> Key: return KEY_R if p == KEY_E else p
-	assert_eq(InputSetup.expand_caps(CardTutorial.L_MORE), "NEXT ONE. R AGAIN.", "a layout with another letter there")
+	assert_eq(InputSetup.expand_caps(CardTutorial.L_CHIP), "A MODULE! WALK TO IT, PRESS R.", "a layout with another letter there")
 
 
 # --- M114.1: the veil and the boards ---------------------------------------------------------------

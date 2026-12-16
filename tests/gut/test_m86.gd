@@ -97,7 +97,7 @@ func _boot(tut := false, seed_n := 7) -> void:
 	RunState.invincible = true
 
 
-# M117: the tutorial's rooms are test_m117's (six rooms now).
+# M117: the tutorial's rooms are test_m117's and test_m146's (M146: four rooms now).
 
 
 func test_holding_enter_skips_and_a_death_replays_the_tutorial() -> void:
@@ -114,11 +114,15 @@ func test_holding_enter_skips_and_a_death_replays_the_tutorial() -> void:
 	enter.keycode = KEY_ENTER
 	enter.pressed = true
 	Input.parse_input_event(enter)
+	var ends: Array = []   # M146: the skip hands over in place (the tutorial node is freed)
+	game.tutorial.finished.connect(func(skipped: bool) -> void: ends.append(skipped))
 	await wait_seconds(CardTutorial.HOLD_SKIP + 0.3)
 	var up := enter.duplicate() as InputEventKey
 	up.pressed = false
 	Input.parse_input_event(up)
-	assert_true(game.tutorial.done and game.tutorial.skipped, "held Enter skips")
+	assert_eq(ends, [true], "held Enter skips")
+	assert_null(game.tutorial, "M146: handed over to BOOT SECTOR")
+	assert_eq(game.bytes_run, 0, "a skip pays no BYTES")
 	assert_false(CardGame.next_tutorial, "into the real run")
 	assert_true(bool(_read_raw().settings.get("tutorial_done", false)), "a skip marks the save too")
 	assert_gt(CardTutorial.hint_art(5).count(), 100, "the hint is drawn")

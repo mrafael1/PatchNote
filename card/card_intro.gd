@@ -4,7 +4,7 @@ extends RefCounted
 ## a fresh save. SYSOP opens WEBSPIDER, searches FREE BITS GENERATOR, takes the first result (an AD),
 ## downloads FREE_BITS.EXE and runs it: a freeze, the browser tears out, the exe cracks and 9 bugs
 ## burst into the drives (exactly the hub's), the drives turn red; SYSOP panics and wakes the robot,
-## the antivirus, which walks to TUTORIAL: it ends on today's fresh-save hub. About 23 s; Esc, Enter,
+## the antivirus, which walks to RUN 1-4 (M146; CardHub.first_sel): it ends on today's fresh-save hub. About 23 s; Esc, Enter,
 ## Space or a click skips to that end. The mockup's script (intro.html) ported as it is: script
 ## times in seconds, HOLDS pauses for reading (the world idles, SYSOP's line keeps typing).
 ## The hub owns one while it plays (CardHub.intro) and calls these from its _draw. Looks only: no
@@ -29,7 +29,7 @@ const LINES := [
 	[11.1, "NO NO NO NO! THOSE ARE BUGS!", "panic"],
 	[12.35, "THEY ARE IN THE SECTORS! ANTIVIRUS, WAKE UP!", "panic"],
 	[14.5, "PHEW. THAT'S YOU: THE ANTIVIRUS.", "happy"],
-	[15.6, "CLEAN UP MY MESS. START WITH THE TUTORIAL.", "happy"],
+	[15.6, "CLEAN UP MY MESS. START WITH RUN 1-4.", "happy"],   # M146
 ]
 ## SYSOP's pointer: [script s, where] (eased between). Where: a layout point or a named spot.
 const PTR := [[0.0, Vector2(277, 166)], [0.6, Vector2(277, 166)], [1.5, "web"], [2.45, "web"], [2.95, Vector2(209, 103)],
@@ -191,13 +191,10 @@ func tag(i: int) -> Array:
 	match id:
 		CardHub.RUN, CardHub.RUN_QUICK:
 			return ["CLEAN", "mint"] if ct() < float(hit.get(i, 0.0)) else ["INFECTED", "red"]
-		CardHub.TUTORIAL:
-			if hub.tutorial_due:
-				return ["NEW", "gold"] if ct() >= float(hit.get(i, 99.0)) else ["", ""]
-	return []
+	return []   # M146: TUTORIAL is open, not highlighted (no NEW tag)
 
 
-## The folder chosen while it plays (-1: none; TUTORIAL as the robot gets there).
+## The folder chosen while it plays (-1: none; RUN 1-4 as the robot gets there, CardHub.first_sel).
 func sel() -> int:
 	return hub.first_sel() if ct() >= WALK.y else -1
 

@@ -109,18 +109,11 @@ func install(i: int) -> bool:
 	return true
 
 
-## M139.1 (owner 2026-12-15: "upgrade folder (for playtest 2.0 => 5th slot unlock from the start with
-## animation)"): the first visit installs a free upgrade (CardUpgrades.FREE: the EXPANSION BAY) with
-## the install's own animation, nothing paid; Enter / a click / Esc skip it like any install.
-func gift(id: String) -> bool:
-	var i := CardUpgrades.IDS.find(id)
-	if installing() or i < 0:
-		return false
-	sel = i
-	Sound.ui(&"ws_install")   # M140
-	inst = {"i": i, "id": id, "p": 0.0, "old": -1, "cost": 0, "gift": true}
-	queue_redraw()
-	return true
+## M146 (PLAN 0.21.3; replaces M139.1's first-visit gift): a free upgrade (CardUpgrades.FREE: the
+## EXPANSION BAY) came with a real profile (CardProfile.free_on): no animation: its
+## hologram reads FOR THE PLAYTEST and SYSOP INSTALLED FOR THE PLAYTEST. A test's or a tool's profile has none.
+static func playtest_free(id: String) -> bool:
+	return CardProfile.free_on and id in CardUpgrades.FREE
 
 
 ## Ends the install now (the part is on).
@@ -408,6 +401,9 @@ static func holo_buf(id: String, lv: int, can: bool, sel: bool, phase: int) -> K
 		var bx := floori(HW / 2.0 - w / 2.0)
 		_byte(b, bx, 93, _c("cyan", 3) if can else _c("red", 2))
 		_text(b, s, bx + 14, 92, _c("cyan", 4) if can else _c("red", 3))
+	elif playtest_free(id):
+		var s3 := "FOR THE PLAYTEST"   # M146: one line under the ON badge (two ran into it)
+		_text(b, s3, roundi(HW / 2.0 - _tw(s3) / 2.0), 92, _c("gold", 3))
 	else:
 		var s2 := "INSTALLED" if single else "MAXED"
 		_text(b, s2, roundi(HW / 2.0 - _tw(s2) / 2.0), 92, _c("gold", 3))
@@ -466,7 +462,7 @@ static func card_buf(id: String, lv: int, bytes: int, blink: int) -> KitBuf:
 	var ic := icon_buf(id, lv)
 	_blit_s(b, ic, 7, 7, 1.0, 0.5 if lv < 0 else 1.0)
 	_text(b, String(d.get("name", "")), 68, 6, _c("grey", 3) if lv < 0 else _c("bone", 4), 2)
-	var tag := "NOT INSTALLED" if lv < 0 else ("INSTALLED" if single else CardUpgrades.STATES[lv])
+	var tag := "NOT INSTALLED" if lv < 0 else ("INSTALLED" if single else CardUpgrades.STATES[lv])   # M146: the panel says FOR THE PLAYTEST (the long tag ran into the name)
 	_text(b, tag, w - 8 - _tw(tag), 6, _c("grey", 2) if lv < 0 else (_c("gold", 3) if single else vcol(lv)))
 	var lines: Array = d.get("lines", [])
 	for i in lines.size():
@@ -777,7 +773,7 @@ func _draw() -> void:
 	var blink := 0 if calm else int(t * 3.0) % 2
 	if clv != 2 or CardUpgrades.single(cid):
 		blink = 0
-	draw_texture(KitArt.tex_of("ws_card|%s|%d|%d|%d" % [cid, clv, bytes, blink], func() -> KitBuf: return card_buf(cid, clv, bytes, blink)), Vector2(CARD_AT))
+	draw_texture(KitArt.tex_of("ws_card|%s|%d|%d|%d|%s" % [cid, clv, bytes, blink, playtest_free(cid)], func() -> KitBuf: return card_buf(cid, clv, bytes, blink)), Vector2(CARD_AT))
 	_draw_say(cid, clv, bytes)
 
 
@@ -792,7 +788,7 @@ func _draw_holo(i: int, on: bool, levels: Dictionary, bytes: int) -> void:
 	var lv := int(levels[id])
 	var can := bytes >= CardUpgrades.price(id, lv)
 	var phase := 0 if on or calm else int(t * 8.0) % 4
-	var pic := KitArt.tex_of("ws_holo|%s|%d|%s|%s|%d" % [id, lv, can, on, phase], func() -> KitBuf: return holo_buf(id, lv, can, on, phase))
+	var pic := KitArt.tex_of("ws_holo|%s|%d|%s|%s|%d|%s" % [id, lv, can, on, phase, playtest_free(id)], func() -> KitBuf: return holo_buf(id, lv, can, on, phase))
 	var glitch := not on and not calm and int(t * 4.0 + hc) % 13 == 0
 	if glitch:
 		var gy := 20 + (int(t * 4.0) * 37 + hc) % 60
@@ -828,10 +824,13 @@ func _draw_say(id: String, lv: int, bytes: int) -> void:
 	var l2 := ""
 	var col := _c("mint", 1)
 	if installing():
-		l1 = "A GIFT FOR YOUR FIRST VISIT: A 5TH BAY. ON THE HOUSE." if inst.get("gift", false) else "HOLD STILL. THIS DOES NOT HURT. MUCH."
+		l1 = "HOLD STILL. THIS DOES NOT HURT. MUCH."
 		l2 = "ENTER: SKIP"
 	elif nx >= CardUpgrades.steps(id):
-		l2 = "INSTALLED. IT IS ON YOU FOR GOOD." if CardUpgrades.single(id) else "FULLY OVERCLOCKED."
+		if playtest_free(id):
+			l2 = "INSTALLED FOR THE PLAYTEST. ON THE HOUSE."   # M146
+		else:
+			l2 = "INSTALLED. IT IS ON YOU FOR GOOD." if CardUpgrades.single(id) else "FULLY OVERCLOCKED."
 	else:
 		var pr := CardUpgrades.price(id, lv)
 		var can := bytes >= pr

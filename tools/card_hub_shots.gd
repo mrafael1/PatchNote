@@ -4,7 +4,7 @@
 ##   godot --path . -s tools/card_hub_shots.gd -- [out_dir]
 ##
 ## Real window. Never opens the save (a tool run: CardProfile is off). At 1602 x 900 (art 534 x 300):
-## 1_hub (RUN 1-7 chosen), 1b_quick (M120.1: RUN 1-4 chosen; 5_deploy goes into it), 2_tutorial (TUTORIAL chosen, the robot beside it), 3_tray (SHUT DOWN lit),
+## 1_hub (RUN 1-7 chosen), 1c_locked (M146: before a first run's end), 1b_quick (M120.1: RUN 1-4 chosen; 5_deploy goes into it), 2_tutorial (TUTORIAL chosen, the robot beside it), 3_tray (SHUT DOWN lit),
 ## 5_deploy (the bars closed), 6_settings (the board over
 ## the hub); then at 1920 x 1080 (art 640 x 360): 7_hub_wide; then PLAY's push landing on the hub:
 ## 8_push_30 / 8_push_60 / 8_push_100, 9_back_50 (SHUT DOWN's pull out), 10_quit_to_hub (a boot after
@@ -77,6 +77,12 @@ func _run() -> void:
 	var hub: Node2D = _game.hub
 	await _wait(80)
 	await _shot("1_hub")
+	# M146: a save before its first run's end: UPGRADES, CODEX, RUN 1-7 and DEBUG locked, RUN 1-4 chosen.
+	hub.set(&"run_due", true)
+	hub.set_sel(hub.call(&"first_sel"))
+	await _wait(90)
+	await _shot("1c_locked")
+	hub.set(&"run_due", false)
 	hub.set_sel(3)   # M120.1: RUN 1-4 (the icons: TUTORIAL, UPGRADES, DEBUG, RUN 1-4, RUN 1-7, SETTINGS, SHUT DOWN)
 	await _wait(90)
 	await _shot("1b_quick")

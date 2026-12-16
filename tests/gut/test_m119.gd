@@ -157,13 +157,13 @@ func test_a_tutorial_left_mid_way_writes_its_line_once() -> void:
 func test_a_finished_tutorial_logs_done_not_quit() -> void:
 	CardRunLog.force = true
 	await _boot(true)
-	game.enter_room(5, "w")
+	game.enter_room(3, "w")
 	game._log_tutorial("done")
-	game._log_on_leave()   # the reload into the run
+	game._log_on_leave()   # the window closed
 	var lines := _lines()
 	assert_eq(lines.size(), 1)
 	assert_eq(lines[0].result, "done")
-	assert_eq(int(lines[0].rooms), 6)
+	assert_eq(int(lines[0].rooms), 4, "M146: the corridor's four rooms")
 
 
 # --- the feedback panel ---------------------------------------------------------------------------

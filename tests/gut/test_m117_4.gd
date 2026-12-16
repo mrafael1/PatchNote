@@ -211,54 +211,7 @@ func test_page_1_floor_chip_wears_its_edge_bars() -> void:
 	assert_eq(b.at(x + 2, b.h - 1), KitArt.c(String(e[1]), 2), "its bottom bar")
 
 
-## Tutorial room 3: the last passives beat points at the bar and ends when the chart has been opened
-## and closed; the door opens then.
-func test_tutorial_chart_beat_ends_when_the_chart_closes() -> void:
-	await _boot(true)
-	var tut := game.tutorial
-	assert_eq(CardTutorial.PASSIVE_BEATS[0], [CardTutorial.L_CHART, "chart"], "the link's first beat is the chart")
-	game.enter_room(CardTutorial.LINKS, "w")
-	await wait_physics_frames(2)
-	tut.step = CardTutorial.PASSIVES
-	tut.beat = 0
-	tut._beat_said = -1   # room 3's first edge beat was beat 0 too: this one is said fresh
-	tut._show_beat()
-	assert_eq(tut.focus(), "chart")
-	assert_true(game.links_ok(), "the chart may open in the tutorial")
-	_press(KEY_TAB)
-	assert_true(is_instance_valid(game.links_chart))
-	assert_eq(tut.step, CardTutorial.PASSIVES, "open: the beat waits")
-	_press(KEY_ESCAPE)
-	assert_eq(tut.focus(), "secret", "closed: the beat is done")
-	tut.next()
-	assert_eq(tut.focus(), "codex", "M126.2: the CODEX beat")
-	tut.chart_closed()
-	tut.next()
-	assert_eq(tut.step, CardTutorial.TO_ROOM4, "then the door")
-	assert_true(CardTutorial.L_CHART in tut.said)
-
-
-## Owner 2026-12-13: room 4's fight ends on two beats pointing at the status bar's bits (a
-## currency); the door opens after them.
-func test_room_4_points_at_the_bits_then_opens() -> void:
-	await _boot(true)
-	var tut := game.tutorial
-	game.enter_room(CardTutorial.FIGHT_ROOM, "w")
-	await wait_physics_frames(2)
-	assert_eq(tut.step, CardTutorial.FIGHT)
-	tut.on_cleared(game.stage.rooms[CardTutorial.FIGHT_ROOM])
-	assert_eq(tut.step, CardTutorial.BITS)
-	assert_eq(tut.focus(), "bits")
-	assert_true(CardTutorial.L_BITS_1 in tut.said)
-	assert_true(game.room_view.door_shut("e"), "shut while the bits are told")
-	var box := Rect2(game.hud.bits_box())
-	assert_gt(box.size.x, 0.0, "the bits' box has a size")
-	tut.next()
-	assert_true(CardTutorial.L_BITS_2 in tut.said)
-	tut.next()
-	assert_eq(tut.step, CardTutorial.TO_ROOM5)
-	await wait_physics_frames(1)
-	assert_false(game.room_view.door_shut("e"), "then the door opens")
+# M146: the tutorial's chart and bits beats went with its links room (no NEXT stop in the corridor).
 
 
 ## Owner 2026-12-13: the controls card lists the chart's key.
