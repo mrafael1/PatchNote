@@ -11,9 +11,9 @@ const SLOW_DRONE := true         ## the low drone while slow motion is held
 const BIT_CHAIN_MS := 450        ## bits picked up closer than this climb in pitch
 const BIT_STEP := 0.06
 const BIT_STEPS := 12
-const TRACE_PITCH: Array[float] = [1.0, 1.26, 1.5]
 const FLIP_PITCH: Array[float] = [1.0, 1.19, 1.41]
-const CHIP_PITCH: Array[float] = [0.9, 1.0, 1.06]   ## M147.2: chip_take by the chip's state
+const DONE_PITCH: Array[float] = [0.94, 1.0, 1.06]   ## M152: the done chord by the chip's state
+const VERDICT: Array[StringName] = [&"chip_proto", &"chip_v1", &"chip_oc"]   ## M152: ...and its verdict
 const GOLD_META := &"card_gold"     ## the Gold module's mark on an enemy
 const ELITE_WINDUP := 1            ## CardElite.Burst.WINDUP (the script has no class name)
 const SMALL: Array[String] = ["beetle", "worm", "glitch"]
@@ -127,33 +127,24 @@ func bit_pitch() -> float:
 
 
 func _on_slotted(index: int, id: String) -> void:
-	# M147.2 (owner 2026-12-17): the chip's state is heard: a prototype's pluck a little lower,
-	# 1.0 adds a clean ding, OVERCLOCKED a hot spark-up.
-	var m := game.card.at(index)
-	var st := m.base_state if m != null else CardModule.PROTOTYPE
-	play(&"chip_take", 0.0, CHIP_PITCH[st])
-	if st == CardModule.ONE:
-		play(&"chip_v1", 0.0)
-	elif st >= CardModule.OVERCLOCKED:
-		play(&"chip_oc", 0.0)
+	play(&"chip_take", 0.0)   # M152: the same pluck for every chip; the state is the install's verdict
 	_score(index, id)
 
 
 ## The install's score for bay `index` (a slot's, or M78a.1 a swap's landing), beat by beat on
-## the tower's clock.
+## the tower's clock (its _since stops at IN_TIME: no beat after it). M152 (owner 2026-12-17, mockup v55b C1): "the end of the sound gives the
+## verdict": the whirr, the CLUNK (tower.seated), the sweep, then the family chord pitched by the
+## chip's state and the state's own verdict over it. The trace ticks and relay clicks are gone.
 func _score(index: int, id: String) -> void:
-	var plain := SaveGame.reduce_flashing()
+	var m := game.card.at(index)
+	var st := clampi(m.base_state if m != null else CardModule.PROTOTYPE, 0, VERDICT.size() - 1)
 	var done := StringName("inst_done_" + CardModules.tag_of(id).to_lower())
-	if plain:
-		_beats.append([index, Tower.PLAIN_TIME, done, 1.0])
-		return
-	_beats.append([index, 0.0, &"inst_fly", 1.0])
-	for i in 3:
-		_beats.append([index, Tower.TRACE_AT + 0.06 * i, &"inst_trace", TRACE_PITCH[i]])
-	for at: float in [Tower.FRAME_AT, Tower.PANELS_AT, Tower.BLINK_AT]:
-		_beats.append([index, at, &"inst_build", 1.0])
-	_beats.append([index, Tower.SWEEP_AT, &"inst_sweep", 1.0])
-	_beats.append([index, Tower.IN_TIME, done, 1.0])
+	var end := Tower.PLAIN_TIME if SaveGame.reduce_flashing() else Tower.IN_TIME
+	if not SaveGame.reduce_flashing():
+		_beats.append([index, 0.0, &"inst_fly", 1.0])
+		_beats.append([index, Tower.SWEEP_AT, &"inst_sweep", 1.0])
+	_beats.append([index, end, done, DONE_PITCH[st]])
+	_beats.append([index, end, VERDICT[st], 1.0])   # each verdict opens on 40 ms of silence: just after the chord
 
 
 func _on_picked(index: int) -> void:

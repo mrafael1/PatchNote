@@ -17,6 +17,9 @@ const KNEE := 0.6            ## the limiter is linear under this and never passe
 ## Keys that loop while something lasts (CardSound starts and stops them).
 const LOOPS: Array[StringName] = [&"slow_drone", &"term_hum", &"boss_pulse"]
 ## Big stings: while one rings, what starts on the SFX bus starts DUCK_DB lower for DUCK_MS.
+## M152: keys nothing plays any more (mockup v55b C1 dropped the install's ticks). Kept: their
+## players are unnamed, and removing them would move the card hash's auto-named nodes (M108).
+const RETIRED: Array[StringName] = [&"inst_trace", &"inst_build"]
 const STINGS: Array[StringName] = [&"inst_seat", &"boss_phase", &"keycard", &"boss_intro", &"boss_death"]
 ## Asked for before the sounds are rendered, these play as soon as they are.
 const STINGS_KEPT: Array[StringName] = [&"run_start"]
@@ -125,10 +128,13 @@ const CARD := {
 		"l": [[SI, 0, 0.04, 700, 1000, 0.3, {"c": 1.6}]]},
 	&"chip_take": {"d": 0.1, "db": -10.0, "gap": 100, "poly": 1, "bus": "S", "when": "a chip is taken (E)", "desc": "pluck: triangle 660>990 Hz, noise tick",
 		"l": [[TR, 0, 0.1, 660, 990, 0.32, {"c": 1.6}], [NO, 0, 0.015, 0, 0, 0.2, {"c": 2.0, "hp": 0.5}]]},
-	# M147.2 (owner 2026-12-17): the chip's state, heard over chip_take (a prototype plays chip_take alone, a little lower).
-	&"chip_v1": {"d": 0.16, "db": -13.0, "gap": 100, "poly": 1, "bus": "S", "when": "a 1.0 chip is taken (over chip_take)", "desc": "clean certified ding: sine 1319 Hz with a 1976 Hz overtone",
+	# M147.2 (owner 2026-12-17): the chip's state. M152 (mockup v55b C1): heard as the install's verdict,
+	# over its family chord at the end, no longer at the pickup.
+	&"chip_proto": {"d": 0.28, "db": -12.0, "gap": 100, "poly": 1, "bus": "S", "when": "install verdict: a prototype (over the done chord)", "desc": "unfinished: triangle 523 Hz, then a falling minor third 440>415 Hz, low-passed",
+		"l": [[TR, 0.04, 0.09, 523, 523, 0.3, {"c": 1.6, "lp": 0.5}], [TR, 0.13, 0.14, 440, 415, 0.3, {"c": 1.4, "lp": 0.45}]]},
+	&"chip_v1": {"d": 0.16, "db": -13.0, "gap": 100, "poly": 1, "bus": "S", "when": "install verdict: a 1.0 chip (over the done chord)", "desc": "clean certified ding: sine 1319 Hz with a 1976 Hz overtone",
 		"l": [[SI, 0.04, 0.12, 1319, 1319, 0.28, {"c": 2.0}], [SI, 0.04, 0.1, 1976, 1976, 0.1, {"c": 2.4}]]},
-	&"chip_oc": {"d": 0.24, "db": -11.0, "gap": 100, "poly": 1, "bus": "S", "when": "an OVERCLOCKED chip is taken (over chip_take)", "desc": "hot spark-up: square 25% duty 1047-1568-2093 Hz, a crackle and a 2637 Hz ring",
+	&"chip_oc": {"d": 0.24, "db": -11.0, "gap": 100, "poly": 1, "bus": "S", "when": "install verdict: an OVERCLOCKED chip (over the done chord)", "desc": "hot spark-up: square 25% duty 1047-1568-2093 Hz, a crackle and a 2637 Hz ring",
 		"l": [[SQ, 0.04, 0.035, [1047.0, 1568.0, 2093.0], 0, 0.18, {"duty": 0.25, "c": 0.8}], [NO, 0.04, 0.05, 0, 0, 0.12, {"c": 2.0, "hp": 0.5, "step": 3}], [SI, 0.14, 0.1, 2637, 2637, 0.1, {"c": 2.2}]]},
 	&"inst_fly": {"d": 0.26, "db": -12.0, "gap": 100, "poly": 1, "bus": "S", "when": "install: the chip flies to its bay", "desc": "whirr: square 180>720 Hz with 38 Hz vibrato, low-passed",
 		"l": [[SQ, 0, 0.26, 180, 720, 0.45, {"a": 0.02, "vib": 38.0, "vibd": 0.05, "lp": 0.35, "c": 0.6}]]},
