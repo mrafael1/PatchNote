@@ -37,7 +37,7 @@ extends Node2D
 ## way out swaps BOOT SECTOR in place (_corridor_to_run): no reload, the run goes on.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M152"
+const BUILD := "M153"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -385,6 +385,8 @@ var _last_msec := -1
 var memo := {}
 var reload_mult := 1.0
 var _sealed: Array[String] = []
+var behind := ""                       ## M153: the door shut behind the player until the room is clear
+var behind_locks := 0                  ## ...how many times one shut (CardSound, tests)
 ## M74: `endless`: the Infinite ammo module is slotted (no rounds row, no reload, R is free).
 ## Luck draws made through luck_roll and how many the Lucky 7 module made better. Module
 ## upgrades given (the terminal's, a boss's) and the bay of the last one.
@@ -1121,6 +1123,7 @@ func enter_room(index: int, from: String) -> void:
 	if tutorial != null:
 		tutorial_reached = maxi(tutorial_reached, index + 1)   # M119: the log's tutorial rooms
 	_sealed = []
+	behind = ""
 	current = index
 	_restore_floor(index)
 	_show_drops()
@@ -1189,6 +1192,7 @@ func enter_room(index: int, from: String) -> void:
 	_spawned_frame = Engine.get_physics_frames()
 	perch.on_room_entered(not r.cleared, r.kind == StageRoom.BOSS or tutorial != null)   # M116.1: a boss or the tutorial talks through the fight
 	card.each(&"on_room_entered", [r])
+	_lock_behind(r, from)   # M153: after Locked room's seal, which counts the doors it shut
 	if hotfix != null:
 		hotfix.on_room_entered(r)   # M137: HOTFIX's card (after Mutation's rule is on); the last room's line ends
 	_offers_ahead(r)
@@ -1405,6 +1409,7 @@ func _physics_process(delta: float) -> void:
 		rooms_cleared += 1
 		if room_view.contam.cleanse(last_kill_at):   # M148: the cleanse runs out from the last kill
 			sound.play(&"cleanse", 0.0)
+		_unlock_behind()
 		_end_gravity()   # M81a: the floor settles with the fight
 		room_view.queue_redraw()
 		card.each(&"on_room_cleared", [r])
@@ -5668,6 +5673,31 @@ func drop_bits(at: Vector2, n: int, reach := 30.0) -> void:
 
 func drop_heart(at: Vector2) -> void:
 	_drop(&"heal", _clamp(at, StageRoom.floor_rect().grow(-12.0)))
+
+
+## M153 (owner 2026-12-18, door-camping): walking into a fight room not cleared yet, the door the
+## player came through shuts behind them until the room is clear (no standing in the doorway to
+## shoot in, no stepping out to reset the fight). Not the boss's arena (all its doors shut already),
+## not the tutorial (its own doors), not at a run's start (no door came through), not a door
+## something else already shut (Locked room's seal opens its own).
+func _lock_behind(r: StageRoom, from: String) -> void:
+	behind = ""
+	if from == "" or r.cleared or r.kind == StageRoom.BOSS or tutorial != null:
+		return
+	if not r.doors.has(from) or room_view.door_kind(from) != "open":
+		return
+	room_view.set_door(from, "locked")
+	behind = from
+	behind_locks += 1
+
+
+## ...the room is clear: it slides open again.
+func _unlock_behind() -> void:
+	if behind != "" and room_view.door_kind(behind) == "locked":
+		room_view.set_door(behind, "open", true)
+		if not SaveGame.reduce_flashing():
+			_door_hold = Time.get_ticks_msec() + RoomView.OPEN_MS
+	behind = ""
 
 
 ## Locked room: every open door of the room shown shuts (a door with a lock of its own keeps

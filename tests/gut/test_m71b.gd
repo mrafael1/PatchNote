@@ -423,7 +423,9 @@ func test_offer_only_after_a_clear_take_and_decline() -> void:
 	assert_eq(game.tower.widget_of(game.card.find(id)), id, "its widget is on the tower")
 	await wait_process_frames(2)
 	assert_eq(game.tower.preview, "")
-	# Walking out declines.
+	# Walking out declines (M153: once the clear's door has slid open behind the player).
+	while Time.get_ticks_msec() < game._door_hold:
+		await wait_process_frames(1)
 	game._show_offer(game.offers.debug_next(game.card))
 	var other := String(game.offer["id"])
 	await _go(Stage.OPPOSITE[side])

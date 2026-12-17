@@ -301,6 +301,8 @@ func _rooms() -> void:
 		play(&"room_clear", 0.0)
 		if game.room().kind != StageRoom.BOSS:
 			play(&"door_open")
+	if _grew("behind", game.behind_locks):
+		play(&"room_seal", 0.0, 1.12)   # M153: the door shuts behind the player
 	if _grew("bumps", game.locked_bumps):
 		play(&"door_bump")
 	if _rose("boss_open", game.stage.boss_open):

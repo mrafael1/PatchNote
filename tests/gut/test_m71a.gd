@@ -213,7 +213,11 @@ func test_an_uncleared_room_respawns_its_whole_list() -> void:
 	var side: String = game.room().doors.keys()[0]
 	await _go(side)
 	var n := game.room().spawns.size()
+	var fight := game.current
 	await _go(Stage.OPPOSITE[side])
+	assert_eq(game.current, fight, "M153: the way in is shut behind the player mid-fight")
+	game.enter_room(game.stage.start, "")   # left another way (a jump): the fight is not kept
+	await wait_physics_frames(3)
 	assert_eq(game.enemies_left(), 0, "the start room is empty")
 	await _go(side)
 	assert_eq(game.enemies_left(), n)
