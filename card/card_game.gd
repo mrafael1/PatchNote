@@ -37,7 +37,7 @@ extends Node2D
 ## way out swaps BOOT SECTOR in place (_corridor_to_run): no reload, the run goes on.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M147.2"
+const BUILD := "M148"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -253,6 +253,8 @@ var _blade_shake_at := -100000         ## msec: the last one began
 var _blade_shake_dir := Vector2.ZERO
 var _blade_shake_px := 0.0
 var _kill_shake_at := -100000          ## M124: msec the last kill's small camera kick began
+var last_kill_at := Vector2.ZERO       ## M148: where the last foe died (world px): the cleanse runs from there
+var props_broken := 0                  ## M148: floor props broken this run (tests)
 const KILL_SHAKE_MS := 120             ## M124: a kill's kick lasts this long...
 const KILL_SHAKE_PX := 1.0             ## ...from this many art px (times the shake setting)
 ## M143 (owner 2026-12-15: "boss deaths feel small"): the boss's death weight: a flash (BossFlash),
@@ -1120,6 +1122,7 @@ func enter_room(index: int, from: String) -> void:
 	if r.spawns.is_empty():
 		r.cleared = true
 	_doors(r)
+	room_view.contaminate(not r.cleared, depth_level(r))   # M148
 	if is_instance_valid(station):
 		station.queue_free()
 	station = null
@@ -1380,6 +1383,8 @@ func _physics_process(delta: float) -> void:
 	if not r.cleared and Engine.get_physics_frames() > _spawned_frame + 1 and enemies_left() == 0:
 		r.cleared = true
 		rooms_cleared += 1
+		if room_view.contam.cleanse(last_kill_at):   # M148: the cleanse runs out from the last kill
+			sound.play(&"cleanse", 0.0)
 		_end_gravity()   # M81a: the floor settles with the fight
 		room_view.queue_redraw()
 		card.each(&"on_room_cleared", [r])
@@ -4367,6 +4372,7 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 		quantize.on_kill(enemy)   # M138: the combo's bits
 	card.each(&"on_enemy_died", [enemy])
 	var at := (enemy as Node2D).global_position if enemy is Node2D else Vector2.ZERO
+	last_kill_at = at
 	var inside := StageRoom.floor_rect().grow(-12.0)
 	# M143: what it leaves on the floor, at its feet (kept for the stage; no stream).
 	room_view.mark_kill(at + Vector2(0, _feet(enemy)), FloorMarks.kind_for(CardFoes.look_of(enemy), enemy.get(&"card_boss") == true,
@@ -6322,10 +6328,70 @@ func _on_shot_hit(projectile: Node, target: Node, pos: Vector2) -> void:
 
 func _on_shot_hit_wall(_projectile: Node, pos: Vector2, _normal: Vector2) -> void:
 	KitFx.play(world, "fx_spark", pos, 20.0)
+	_cover_hit(pos)
 
 
 func _on_explosion(pos: Vector2, radius: float) -> void:
 	KitFx.blast(world, pos, radius)
+	if room_view != null and room_view.props_break() and not (terminal != null and terminal.is_open):
+		var r := room()
+		for i in r.props.size():
+			if not i in r.broken and r.prop_rect(i).get_center().distance_to(pos) <= radius + COVER_REACH:
+				break_prop(i)
+
+
+# --- M148: THE BOOT SECTOR's floor props are cover that breaks ---------------------------------
+## (owner 2026-12-17, mockup v52: "the current props that are indestructible can become
+## destroyable"). Any shot that stops on a standing prop (the player's or a foe's) chips it: a crate
+## takes COVER_CRATE_HP, a canister COVER_CAN_HP; a blast breaks the ones it reaches. A broken prop
+## stays broken for the stage (StageRoom.broken): its body goes (RoomView.prop_broken), it bursts in
+## pieces (PropDebris) and leaves scraps on the floor (FloorMarks SCRAP). No stream: the props are the
+## stage's data and the shots decide.
+const COVER_CRATE_HP := 3
+const COVER_CAN_HP := 2
+const COVER_REACH := 5.0      ## world px round a prop's body a shot's stop still counts
+
+
+func _cover_hit(pos: Vector2) -> void:
+	if room_view == null or not room_view.props_break() or (terminal != null and terminal.is_open):
+		return
+	var r := room()
+	for i in r.props.size():
+		if i in r.broken or not r.prop_rect(i).grow(COVER_REACH).has_point(pos):
+			continue
+		var hits := int(r.prop_hits.get(i, 0)) + 1
+		var hp := COVER_CRATE_HP if String(r.props[i][0]).begins_with("crate") else COVER_CAN_HP
+		if hits >= hp:
+			break_prop(i)
+		else:
+			r.prop_hits[i] = hits
+			room_view.prop_hit(i)
+		return
+
+
+## Floor prop `i` of the shown room breaks.
+func break_prop(i: int) -> void:
+	var r := room()
+	if i < 0 or i >= r.props.size() or i in r.broken:
+		return
+	r.broken.append(i)
+	r.prop_hits.erase(i)
+	props_broken += 1
+	var q: Array = r.props[i]
+	room_view.prop_broken()
+	var debris := PropDebris.new()
+	debris.setup(String(q[0]), r.wing, Vector2(int(q[1]) - 1, int(q[2]) - 1) * RoomView.PX)
+	world.add_child(debris)
+	room_view.mark_kill(r.prop_rect(i).get_center(), FloorMarks.SCRAP)
+	sound.play(&"prop_break")
+
+
+## M148: room `r`'s depth in its stage, 0 (the start) to 1 (the deepest room).
+func depth_level(r: StageRoom) -> float:
+	var deepest := 1
+	for q in stage.rooms:
+		deepest = maxi(deepest, q.depth)
+	return clampf(float(r.depth) / float(deepest), 0.0, 1.0)
 
 
 # --- M78a: the drag-swap (PLAN 0.17, v16) -------------------------------------------------------

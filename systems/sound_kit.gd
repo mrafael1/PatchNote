@@ -106,6 +106,11 @@ const CARD := {
 		"l": [[SQ, 0, 0.16, 220, 440, 0.42, {"lp": 0.3, "c": 1.0}], [NO, 0.16, 0.03, 0, 0, 0.25, {"c": 2.0, "hp": 0.3}]]},
 	&"room_clear": {"d": 0.3, "db": -8.0, "gap": 300, "poly": 1, "bus": "S", "when": "the last enemy of a room dies", "desc": "short positive sting: triangle 523-659-784 Hz, square octave tick",
 		"l": [[TR, 0, 0.07, [523.0, 659.0, 784.0], 0, 0.3, {"c": 0.8}], [SQ, 0.14, 0.14, 1568, 1568, 0.1, {"duty": 0.25, "c": 2.0}]]},
+	# M148 (owner 2026-12-17, mockup v52): THE BOOT SECTOR's living rooms.
+	&"cleanse": {"d": 0.7, "db": -12.0, "gap": 400, "poly": 1, "bus": "S", "when": "the cleanse runs out from the last kill (a contaminated room is cleared)", "desc": "rising wash: sine 320>1400 Hz with a high-passed noise swell, after the clear sting",
+		"l": [[SI, 0.18, 0.5, 320, 1400, 0.3, {"a": 0.05, "c": 0.9}], [NO, 0.18, 0.45, 0, 0, 0.14, {"a": 0.12, "c": 1.4, "hp": 0.5}]]},
+	&"prop_break": {"d": 0.16, "db": -9.0, "gap": 60, "poly": 2, "bus": "S", "when": "a floor prop breaks (cover in THE BOOT SECTOR)", "desc": "crunch: low-passed crushed noise, square 200>80 Hz thud, a high-passed rattle",
+		"l": [[NO, 0, 0.12, 0, 0, 0.4, {"c": 1.8, "lp": 0.5, "step": 2}], [SQ, 0, 0.08, 200, 80, 0.2, {"c": 2.0}], [NO, 0.05, 0.08, 0, 0, 0.2, {"c": 2.0, "hp": 0.5}]]},
 	&"door_bump": {"d": 0.14, "db": -9.0, "gap": 300, "poly": 1, "bus": "S", "when": "a push at a shut door", "desc": "dull bump: sine 110>60 Hz, metal rattle (noise, band-limited)",
 		"l": [[SI, 0, 0.12, 110, 60, 0.5, {"c": 1.8}], [NO, 0, 0.1, 0, 0, 0.2, {"c": 2.0, "lp": 0.4, "step": 3}]]},
 	&"boss_door": {"d": 0.62, "db": -6.0, "gap": 500, "poly": 1, "bus": "S", "when": "the key card opens the boss door", "desc": "unlock sequence: three lock clicks rising, a 80>50 Hz sine slide as the door goes, final chord 392+587 Hz",

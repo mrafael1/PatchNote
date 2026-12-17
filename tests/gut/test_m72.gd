@@ -936,6 +936,25 @@ func test_m147_2_a_chip_is_heard_by_its_state() -> void:
 	assert_eq(_n(&"chip_v1"), 1)
 
 
+## M148: THE BOOT SECTOR's cover breaks with a crunch; a contaminated room's clear plays the cleanse.
+func test_m148_a_prop_breaks_and_the_room_is_cleansed() -> void:
+	CardGame.next_stage_no = 0
+	await _boot()
+	var i := -1
+	for r: StageRoom in game.stage.rooms:
+		if not r.spawns.is_empty() and r.kind == StageRoom.NORMAL and not r.props.is_empty():
+			i = r.index
+			break
+	assert_gt(i, -1)
+	game.enter_room(i, "")
+	await _frames(3)
+	game.break_prop(0)
+	assert_eq(_n(&"prop_break"), 1)
+	game.room_view.contam.show_room(game.room(), true, 1.0, -1, null)   # THE BOARD has none: turned on by hand
+	await _kill_all()
+	assert_eq(_n(&"cleanse"), 1)
+
+
 func test_zz_every_key_was_reached_by_a_moment() -> void:
 	var missing: Array[String] = []
 	for key: StringName in SoundKit.CARD:
