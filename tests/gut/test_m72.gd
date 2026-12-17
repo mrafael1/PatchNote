@@ -922,6 +922,20 @@ func test_danger_and_the_backup_are_heard() -> void:
 	assert_eq(_n(&"backup_restore"), 1)
 
 
+func test_m147_2_a_chip_is_heard_by_its_state() -> void:
+	await _boot()
+	await _kill_all()
+	game.card.slot_in("booster", -1, CardModule.PROTOTYPE)
+	assert_eq(_n(&"chip_take"), 1)
+	assert_eq(_n(&"chip_v1") + _n(&"chip_oc"), 0, "a prototype plays the plain pluck only")
+	game.card.slot_in("magnet", -1, CardModule.ONE)
+	assert_eq(_n(&"chip_v1"), 1, "1.0: the ding")
+	assert_eq(_n(&"chip_oc"), 0)
+	game.card.slot_in("level_up", -1, CardModule.OVERCLOCKED)
+	assert_eq(_n(&"chip_oc"), 1, "OVERCLOCKED: the spark-up")
+	assert_eq(_n(&"chip_v1"), 1)
+
+
 func test_zz_every_key_was_reached_by_a_moment() -> void:
 	var missing: Array[String] = []
 	for key: StringName in SoundKit.CARD:
@@ -929,3 +943,4 @@ func test_zz_every_key_was_reached_by_a_moment() -> void:
 			missing.append(String(key))
 	missing.sort()
 	assert_eq(missing, [] as Array[String], "keys no moment of this file played")
+

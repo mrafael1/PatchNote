@@ -115,6 +115,13 @@ var preview := "":
 		if v != preview:
 			preview = v
 			queue_redraw()
+## M147.2 (owner 2026-12-17): the previewed chip's state (CardModule.PROTOTYPE..OVERCLOCKED): its
+## ghost shows the widget it would really install, not always 1.0.
+var preview_state := 0:
+	set(v):
+		if v != preview_state:
+			preview_state = v
+			queue_redraw()
 ## Where the next slotted chip flies from (art px; ZERO: from just beside its bay).
 var fly_from := Vector2.ZERO
 var _base: Texture2D
@@ -808,8 +815,9 @@ func _draw_unit(i: int, t: float, dy := 0) -> void:
 		_anims.erase(i)
 		if preview != "" and not swap_on and i == game_card.free_slot():
 			var pid := preview
-			draw_texture(KitArt.tex_of("ghost|%s" % pid, func() -> KitBuf: return KitCard.widget_off(pid, {}, false)), Vector2(mount.position))
-			draw_texture(_bay_tex(pid, CardModules.tag_of(pid), i, 4 if blink else 5, "hl", blink), bay_at_px)
+			var pst := preview_state
+			draw_texture(KitArt.tex_of("ghost|%s|%d" % [pid, pst], func() -> KitBuf: return KitCard.widget_off(pid, {}, false, pst)), Vector2(mount.position))
+			draw_texture(_bay_tex(pid, CardModules.tag_of(pid), i, 4 if blink else 5, "hl", blink, pst), bay_at_px)
 			return
 		if mark != "":
 			draw_texture(_bay_tex("", "", i, 0, mark, blink), bay_at_px)

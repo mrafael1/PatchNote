@@ -37,7 +37,7 @@ extends Node2D
 ## way out swaps BOOT SECTOR in place (_corridor_to_run): no reload, the run goes on.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M147.1"
+const BUILD := "M147.2"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -1529,12 +1529,14 @@ func _process(delta: float) -> void:
 			perch.say(CardOffers.FULL, KitArt.BLOB_THINKING)   # M74f: from the ledge
 		offer_view.full = full
 	tower.preview = String(offer["id"]) if offer_near() and not CardOffers.is_upgrade(offer) else ""
+	tower.preview_state = int(offer.get("state", CardModule.PROTOTYPE))   # M147.2: the ghost shows the chip's own state
 	var fusion := card.module("fusion")   # M77: the FUSE prompt between the weapon cards
 	tower.fuse_ready = fusion != null and bool(fusion.call(&"ready"))
 	tower.fuse_cap = module_key_label("fusion") if fusion != null else "G"
 	tower.fuse_result = String(fusion.call(&"result")) if tower.fuse_ready else ""
 	if terminal.is_open and terminal.sel == terminal.module_index() and terminal.module_id != "" and not terminal.module_sold:
 		tower.preview = terminal.module_id
+		tower.preview_state = CardModule.PROTOTYPE   # the Shop sells prototypes
 	if kit != null:
 		var w := loadout().current()
 		kit.gun = CardGuns.look_of(w)   # M77: "@evo" when it evolved

@@ -13,6 +13,7 @@ const BIT_STEP := 0.06
 const BIT_STEPS := 12
 const TRACE_PITCH: Array[float] = [1.0, 1.26, 1.5]
 const FLIP_PITCH: Array[float] = [1.0, 1.19, 1.41]
+const CHIP_PITCH: Array[float] = [0.9, 1.0, 1.06]   ## M147.2: chip_take by the chip's state
 const GOLD_META := &"card_gold"     ## the Gold module's mark on an enemy
 const ELITE_WINDUP := 1            ## CardElite.Burst.WINDUP (the script has no class name)
 const SMALL: Array[String] = ["beetle", "worm", "glitch"]
@@ -126,7 +127,15 @@ func bit_pitch() -> float:
 
 
 func _on_slotted(index: int, id: String) -> void:
-	play(&"chip_take")
+	# M147.2 (owner 2026-12-17): the chip's state is heard: a prototype's pluck a little lower,
+	# 1.0 adds a clean ding, OVERCLOCKED a hot spark-up.
+	var m := game.card.at(index)
+	var st := m.base_state if m != null else CardModule.PROTOTYPE
+	play(&"chip_take", 0.0, CHIP_PITCH[st])
+	if st == CardModule.ONE:
+		play(&"chip_v1", 0.0)
+	elif st >= CardModule.OVERCLOCKED:
+		play(&"chip_oc", 0.0)
 	_score(index, id)
 
 
