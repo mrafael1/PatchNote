@@ -136,6 +136,20 @@ var _ring_cue_at := -100000
 var _flash := 0.0
 var _hit := 0.0
 var stepping := false        ## Polish (owner 2026-12-15): a QUANTIZE step or hop glides now (the run frames)
+## M149 (mockup v53 section 1): a shot's flight on its present heading (world px; a bounce or a
+## stop starts it again), where it was last frame (INF until its first), its velocity then, the
+## heading it flies (kept while a mod holds it) and the trail cells it has grown (0..6: one more
+## each 2 art px of that flight).
+var _flown := 0.0
+var _last_at := Vector2.INF
+var _vel_was := Vector2.ZERO
+var _heading := 0.0
+var _shot_trail := 0
+## M149: the meta a boss's heavy shot carries (CardFoes.HEAVY's value: KitActor stays free of CardFoes).
+const HEAVY := &"card_heavy"
+const ORBS: Array[String] = ["orb", "orb_heavy"]
+## M149: the metas of the later stages' own enemy shot shapes (no orb on them).
+const STAGED: Array[StringName] = [&"card_shard", &"card_frag", &"card_ring", &"card_glyph", &"card_warn", &"card_packet"]
 var _trail: Array[Dictionary] = []   ## M102.3: the dash's afterimages: {at (world), tex, t (msec)}
 var _trail_node: Node2D
 var _trail_at := -100000
@@ -227,10 +241,15 @@ func animate(delta: float, place := true) -> void:
 			_frame = k % _frames()
 			lift = [0.0, 2.0, 3.0, 1.0][k % 4] if look != "heart" else 1.0
 		_:
-			_frame = k % 2
+			# M149: the orb's 2-frame pulse; none under reduce_flashing.
+			_frame = 0 if SaveGame.reduce_flashing() and look in ORBS else k % 2
+			_track_shot(body, place)
 	var torn: Variant = body.get(&"glitch") if mode == &"enemy" else null
 	glitch = float(torn) if torn != null and not SaveGame.reduce_flashing() else 0.0
 	var key := "%s|%d|%d|%d|%d|%d" % [look, _frame, int(_flash > 0.0), int(_flip), int(_dash_ready() * 44.0), int(gold) + 2 * int(ghost) + 4 * int(horde)]
+	if mode == &"shot":
+		# M149: the trail grows, the bolt turns; the body's own turn is undone in the draw (redrawn when it turns).
+		key += "|%d|%d|%d" % [_shot_trail, KitArt.bolt_step(_heading), roundi(body.global_rotation * 100.0)]
 	if mode == &"enemy" and body.get(&"kit_badge") != null:
 		key += "|" + String(body.get(&"kit_badge"))   # M79a: a badge over its head
 	if key != _key or mode == &"player" or glitch > 0.0 or _jolt_t < JOLT_TIME + 0.05 or bar or look == "keycard" or look == KitStage.STAGE_KEY:
@@ -453,62 +472,13 @@ func _draw_carry_chip(at: Vector2, size: Vector2, crowned: bool) -> void:
 
 
 func _draw() -> void:
+	if mode == &"shot":
+		_draw_shot()
+		return
 	var tex := _tex()
 	if tex == null:
 		return
 	var size := tex.get_size() * px
-	if mode == &"shot":
-		# M74f: a big round (Time-reload overclocked, the revolver's dead-eye) is drawn bigger.
-		var body := get_parent()
-		if body != null and body.has_meta(&"card_big"):
-			size = (size * float(body.get_meta(&"card_big"))).round()
-		if body != null and body.has_meta(&"card_shard"):
-			# M81a: stage 3's enemies fire diamond shards.
-			var sh := KitArt.tex("shard", _frame % 2)
-			var shs := sh.get_size() * px
-			draw_texture_rect(sh, Rect2(-shs / 2.0, shs), false)
-			return
-		if body != null and body.has_meta(&"card_frag"):
-			# M110a: stage 4's enemies fire triangle fragments.
-			var fg := KitArt.tex("frag", _frame % 2)
-			var fgs := fg.get_size() * px
-			draw_set_transform(Vector2.ZERO, PI / 2.0)   # the sprite points up; the shot turns with its way
-			draw_texture_rect(fg, Rect2(-fgs / 2.0, fgs), false)
-			draw_set_transform(Vector2.ZERO)
-			return
-		if body != null and body.has_meta(&"card_ring"):
-			# M111a: stage 5's enemies fire hollow rings.
-			var rg := KitArt.tex("pingring", _frame % 2)
-			var rgs := rg.get_size() * px
-			draw_texture_rect(rg, Rect2(-rgs / 2.0, rgs), false)
-			return
-		if body != null and (body.has_meta(&"card_glyph") or body.has_meta(&"card_warn")):
-			# M112a: stage 6's enemies fire glyph key-caps; a DEPRECATED bursts into warning
-			# triangles. Both stand upright whatever way they fly.
-			var gname: String = KitSource.GLYPHS.get(String(body.get_meta(&"card_glyph", ";")), "glyph_semi") if body.has_meta(&"card_glyph") else "warntri"
-			var gl := KitArt.tex(gname, _frame % 2)
-			var gls := gl.get_size() * px
-			draw_set_transform(Vector2.ZERO, -global_rotation)
-			draw_texture_rect(gl, Rect2(-gls / 2.0, gls), false)
-			draw_set_transform(Vector2.ZERO)
-			return
-		if body != null and body.has_meta(&"card_packet"):
-			# M79a: stage 2's enemies fire square packets (the shape says which stage fired).
-			var pk := KitArt.tex("packet", _frame % 2)
-			var ps := pk.get_size() * px
-			draw_texture_rect(pk, Rect2(-ps / 2.0, ps), false)
-			return
-		var look2 := CardGuns.shot_look(body)   # M77: the new guns' shots
-		if look2 != "" and look2 != "bullet":
-			var lf := _frame % 2
-			var st := KitArt.tex_of("gunshot|%s|%d" % [look2, lf], func() -> KitBuf: return KitGuns.shot(look2, lf))
-			var ss := st.get_size() * px
-			if body.has_meta(&"card_big"):
-				ss = (ss * float(body.get_meta(&"card_big"))).round()
-			draw_texture_rect(st, Rect2(-ss / 2.0, ss), false)
-			return
-		draw_texture_rect(tex, Rect2(-size / 2.0, size), false)
-		return
 	var at := Vector2(-roundf(size.x / 2.0), ground - size.y + px - lift * px) + _jolt()
 	var armed := mode == &"player" and gun != "" and beast == ""   # M109: the beast holds no gun
 	if armed and gun_behind():
@@ -602,6 +572,137 @@ func _draw() -> void:
 		_draw_perfect(top)
 	if mode == &"player" and charge > 0.0:
 		_draw_charge(top - (9.0 * PX if ammo_max > 0 else 0.0))
+
+
+## M149: a shot's flight (see _flown) and, with `place`, the kit on the middle of the art cell its
+## body is in, every frame: the shot glides on the art grid (cell by cell, never between two).
+func _track_shot(body: Node2D, place: bool) -> void:
+	var v: Variant = body.get(&"velocity")
+	var at := body.global_position
+	var vel: Vector2 = v if v is Vector2 else (at - _last_at if _last_at != Vector2.INF else Vector2.ZERO)
+	if _last_at == Vector2.INF:
+		_last_at = at
+		_heading = vel.angle() if vel != Vector2.ZERO else body.global_rotation
+	if vel == Vector2.ZERO:
+		_flown = 0.0   # held where it is (a sticky shot): no flight, no trail; it keeps its heading
+	elif _vel_was != Vector2.ZERO and vel.normalized().dot(_vel_was.normalized()) < 0.95:
+		_flown = 0.0   # a bounce: the trail grows again from the wall
+		_heading = vel.angle()
+	else:
+		_flown += at.distance_to(_last_at)
+		_heading = vel.angle()
+	_vel_was = vel
+	_last_at = at
+	_shot_trail = mini(KitArt.BOLT_TRAIL.size(), floori(_flown / px / 2.0))
+	if place:
+		global_position = ((at / px).floor() + Vector2(0.5, 0.5)) * px
+
+
+## A shot's look. M149 (owner 2026-12-17, mockup v53 section 1: "the distinction between enemy and
+## player shots is much clearer now"): an enemy's plain shot is a ringed orb (a boss's heavy shot
+## the bigger one, HEAVY), upright and on the art grid; the player's plain shot is a gold
+## bolt turned on the art grid with a stepped gold-to-mint trail; every other player shot (the new
+## guns' looks) keeps its look and gains the same trail. The later stages' enemy shapes (packets,
+## shards, frags, rings, glyphs) stay as they are: red, inked, no trail. The kit sits on the middle
+## of an art cell (_track_shot): the upright looks and the trail are drawn cell for cell round it; a
+## big round (`card_big`) is its sprite scaled on the art grid (KitArt.scaled), not bigger cells.
+func _draw_shot() -> void:
+	var body := get_parent() as Node2D
+	if body == null:
+		return
+	var big := float(body.get_meta(&"card_big", 1.0))
+	var bk := "%.2f" % big
+	var look2 := CardGuns.shot_look(body) if look == "bolt" else ""   # M77: the new guns' shots
+	if look2 != "" and look2 != "bullet":
+		var lf := _frame % 2
+		var st := KitArt.tex_of("gunshot|%s|%d|%s" % [look2, lf, bk], func() -> KitBuf: return KitArt.scaled(KitGuns.shot(look2, lf), big))
+		var ss := st.get_size() * px
+		if look2 != "wave":   # the Katana's sword wave is a cut, not a round: no trail
+			_draw_trail_cells(ceili(st.get_size().x / 2.0))
+		draw_texture_rect(st, Rect2(-ss / 2.0, ss), false)   # it turns with its flight
+		return
+	if look == "bolt":
+		_draw_trail_cells(roundi(KitArt.BOLT_TRAIL_FROM * big))
+		var step := KitArt.bolt_step(_heading)
+		_draw_upright(KitArt.tex_of("bolt|%d|%s" % [step, bk], func() -> KitBuf: return KitArt.bolt(step, big)))
+		return
+	if look in ORBS and not _staged(body):
+		var name := "orb_heavy" if look == "orb_heavy" or body.has_meta(HEAVY) else "orb"
+		var of := _frame % 2
+		_draw_upright(KitArt.tex(name, of) if big == 1.0 else KitArt.tex_of("orb|%s|%d|%s" % [name, of, bk], func() -> KitBuf: return KitArt.scaled(KitArt.sprite(name, of), big)))
+		return
+	var tex := _tex()
+	if tex == null:
+		return
+	var size := tex.get_size() * px
+	# M74f: a big round (Time-reload overclocked, the revolver's dead-eye) is drawn bigger.
+	if body.has_meta(&"card_big"):
+		size = (size * big).round()
+	if body.has_meta(&"card_shard"):
+		# M81a: stage 3's enemies fire diamond shards.
+		var sh := KitArt.tex("shard", _frame % 2)
+		var shs := sh.get_size() * px
+		draw_texture_rect(sh, Rect2(-shs / 2.0, shs), false)
+		return
+	if body.has_meta(&"card_frag"):
+		# M110a: stage 4's enemies fire triangle fragments.
+		var fg := KitArt.tex("frag", _frame % 2)
+		var fgs := fg.get_size() * px
+		draw_set_transform(Vector2.ZERO, PI / 2.0)   # the sprite points up; the shot turns with its way
+		draw_texture_rect(fg, Rect2(-fgs / 2.0, fgs), false)
+		draw_set_transform(Vector2.ZERO)
+		return
+	if body.has_meta(&"card_ring"):
+		# M111a: stage 5's enemies fire hollow rings.
+		var rg := KitArt.tex("pingring", _frame % 2)
+		var rgs := rg.get_size() * px
+		draw_texture_rect(rg, Rect2(-rgs / 2.0, rgs), false)
+		return
+	if body.has_meta(&"card_glyph") or body.has_meta(&"card_warn"):
+		# M112a: stage 6's enemies fire glyph key-caps; a DEPRECATED bursts into warning
+		# triangles. Both stand upright whatever way they fly.
+		var gname: String = KitSource.GLYPHS.get(String(body.get_meta(&"card_glyph", ";")), "glyph_semi") if body.has_meta(&"card_glyph") else "warntri"
+		var gl := KitArt.tex(gname, _frame % 2)
+		var gls := gl.get_size() * px
+		draw_set_transform(Vector2.ZERO, -global_rotation)
+		draw_texture_rect(gl, Rect2(-gls / 2.0, gls), false)
+		draw_set_transform(Vector2.ZERO)
+		return
+	if body.has_meta(&"card_packet"):
+		# M79a: stage 2's enemies fire square packets (the shape says which stage fired).
+		var pk := KitArt.tex("packet", _frame % 2)
+		var ps := pk.get_size() * px
+		draw_texture_rect(pk, Rect2(-ps / 2.0, ps), false)
+		return
+	draw_texture_rect(tex, Rect2(-size / 2.0, size), false)
+
+
+## M149: a shot drawn upright cell for cell: the body's turn undone, its middle cell (the sprite's
+## floor(size / 2)) on the kit, which sits on the middle of an art cell.
+func _draw_upright(t: Texture2D) -> void:
+	var s := t.get_size()
+	draw_set_transform(Vector2.ZERO, -global_rotation)
+	draw_texture_rect(t, Rect2(-((s / 2.0).floor() + Vector2(0.5, 0.5)) * px, s * px), false)
+	draw_set_transform(Vector2.ZERO)
+
+
+## M149: the stepped trail behind a player's shot (KitArt.bolt_trail along its heading), `from` art
+## px behind its middle cell, upright, cell for cell.
+func _draw_trail_cells(from: int) -> void:
+	if _shot_trail <= 0:
+		return
+	draw_set_transform(Vector2.ZERO, -global_rotation)
+	for c: Array in KitArt.bolt_trail(_heading, _shot_trail, from):
+		draw_rect(Rect2((Vector2(c[0]) - Vector2(0.5, 0.5)) * px, Vector2(px, px)), c[1])
+	draw_set_transform(Vector2.ZERO)
+
+
+## M149: an enemy shot a later stage dresses in its own shape (no orb).
+static func _staged(body: Node) -> bool:
+	for m: StringName in STAGED:
+		if body.has_meta(m):
+			return true
+	return false
 
 
 ## M117.6: the reload bar's texture (cached by the marker's cell).

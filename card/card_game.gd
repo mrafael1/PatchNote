@@ -37,7 +37,7 @@ extends Node2D
 ## way out swaps BOOT SECTOR in place (_corridor_to_run): no reload, the run goes on.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M148"
+const BUILD := "M149"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -255,6 +255,19 @@ var _blade_shake_px := 0.0
 var _kill_shake_at := -100000          ## M124: msec the last kill's small camera kick began
 var last_kill_at := Vector2.ZERO       ## M148: where the last foe died (world px): the cleanse runs from there
 var props_broken := 0                  ## M148: floor props broken this run (tests)
+## M149 (owner 2026-12-17, the feel pass): each shot of a held gun kicks the camera against the aim by
+## its gun's weight (RECOIL_PX, art px; 1 if unlisted; 0 none), easing back over RECOIL_MS. A new
+## shot sets the kick to the larger of what is left and its weight, never past RECOIL_CAP: auto-fire
+## holds it, never stacks it. Times the shake setting (which reduce_flashing caps). Looks only.
+const RECOIL_MS := 80
+const RECOIL_CAP := 3.0
+const RECOIL_PX := {"pistol": 1.0, "packet_smg": 1.0, "bit_gun": 1.0, "tesla_gun": 1.0, "firewall": 1.0,
+	"revolver": 1.5, "glitch_gun": 1.5, "laser": 1.5, "shotgun": 2.0, "launcher": 2.5, "ram_launcher": 2.5,
+	"overflow_rail": 3.0, "katana": 0.0}
+var shot_kicks := 0                    ## M149: shot recoils started (tests)
+var _recoil_at := -100000              ## msec the last one began
+var _recoil_px := 0.0
+var _recoil_dir := Vector2.ZERO
 const KILL_SHAKE_MS := 120             ## M124: a kill's kick lasts this long...
 const KILL_SHAKE_PX := 1.0             ## ...from this many art px (times the shake setting)
 ## M143 (owner 2026-12-15: "boss deaths feel small"): the boss's death weight: a flash (BossFlash),
@@ -1613,7 +1626,7 @@ func _process(delta: float) -> void:
 	_tick_instability()
 	camera.offset = (Vector2(0, WORLD_PX) if Time.get_ticks_msec() < _kick_until else Vector2.ZERO) \
 			+ (hurt_fx.shake(Time.get_ticks_msec()) + blade_shake(Time.get_ticks_msec()) + kill_shake(Time.get_ticks_msec())
-			+ perfect_shake(Time.get_ticks_msec()) + boss_shake(Time.get_ticks_msec())) * WORLD_PX
+			+ perfect_shake(Time.get_ticks_msec()) + boss_shake(Time.get_ticks_msec()) + shot_recoil(Time.get_ticks_msec())) * WORLD_PX
 
 
 ## M135.1: the mouse on the art frame, art px (INF: never seen).
@@ -1685,6 +1698,36 @@ func kill_shake(now: int) -> Vector2:
 		return Vector2.ZERO
 	var amp := KILL_SHAKE_PX * (1.0 - float(a) / KILL_SHAKE_MS) * Settings.shake_mult()
 	return (Vector2(1, -0.5) * amp * (1.0 if (a / 30) % 2 == 0 else -1.0)).round()
+
+
+## M149: the camera's kick for gun `id` (art px before the shake setting; 1 for a gun not listed).
+static func recoil_weight(id: String) -> float:
+	return float(RECOIL_PX.get(id, 1.0))
+
+
+## M149: a shot of a gun of `weight` left along `dir` at `now` (msec; -1: the clock): the camera
+## kicks the other way (see RECOIL_PX).
+func shot_recoil_start(dir: Vector2, weight: float, now := -1) -> void:
+	if weight <= 0.0 or dir == Vector2.ZERO:
+		return
+	if now < 0:
+		now = Time.get_ticks_msec()
+	_recoil_px = minf(RECOIL_CAP, maxf(_recoil_left(now), weight))
+	_recoil_dir = -dir.normalized()
+	_recoil_at = now
+	shot_kicks += 1
+
+
+func _recoil_left(now: int) -> float:
+	var a := now - _recoil_at
+	if a < 0 or a >= RECOIL_MS:
+		return 0.0
+	return _recoil_px * (1.0 - float(a) / RECOIL_MS)
+
+
+## M149: the shot recoil's camera offset at `now`, whole art px.
+func shot_recoil(now: int) -> Vector2:
+	return (_recoil_dir * _recoil_left(now) * Settings.shake_mult()).round()
 
 
 ## M117.6 (owner: "improve the feel when reloading at the right time"): a perfect reload landed:
@@ -4311,10 +4354,10 @@ func _dress(entity: Node) -> void:
 				_boss_phase = 1
 		&"player_projectile":
 			actor.mode = &"shot"
-			actor.look = "bullet"
+			actor.look = "bolt"   # M149: a gold bolt with a stepped trail (the new guns keep their looks)
 		&"enemy_projectile":
 			actor.mode = &"shot"
-			actor.look = "bullet_enemy"
+			actor.look = "orb"    # M149: a ringed orb (a boss's heavy shot: the bigger one)
 		&"pickup":
 			actor.mode = &"pickup"
 			actor.look = "heart" if StringName(entity.get(&"pickup_kind")) == &"heal" else "bit"
@@ -6316,6 +6359,10 @@ func _on_shot(projectile: Node) -> void:
 			tip = player.global_position + dir * held.gun_out()   # the flash at the drawn barrel's tip
 	var fx := KitFx.play(world, "fx_muzzle", tip, 24.0, false, false)
 	fx.rotation = dir.angle()
+	if SaveGame.reduce_flashing():
+		fx.frames.pop_front()   # M149: no white-hot first frame under reduce_flashing (the burst, then its smoke)
+	if gun != null:
+		shot_recoil_start(dir, recoil_weight(String(gun.src_id())))   # M149: the camera kicks against the aim
 
 
 func _on_shot_hit(projectile: Node, target: Node, pos: Vector2) -> void:

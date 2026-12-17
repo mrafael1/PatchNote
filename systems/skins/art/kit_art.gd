@@ -64,8 +64,16 @@ const FRAMES := {
 	"cache": 2, "loot_crate": 2, "crown": 1,
 	# M102: the LINK CHIP pickup, one per link colour (frame 1: its plus in the colour's light).
 	"linkchip_red": 2, "linkchip_orange": 2, "linkchip_cyan": 2, "linkchip_violet": 2, "linkchip_mint": 2,
+	# M149 (owner 2026-12-17, mockup v53 section 1): an enemy shot is a ringed orb (frame 1: the core
+	# swells), a boss's heavy shot the bigger one. Their ink ring is drawn in, not outlined.
+	"orb": 2, "orb_heavy": 2,
 }
-const NO_OUTLINE: Array[String] = ["fx_muzzle", "fx_spark", "fx_poof", "fx_glint"]
+const NO_OUTLINE: Array[String] = ["fx_muzzle", "fx_spark", "fx_poof", "fx_glint", "orb", "orb_heavy"]
+## M149: the player's bolt is turned on the art grid in this many steps a full turn.
+const BOLT_STEPS := 32
+## M149: the bolt's trail, art px behind its middle, back to front: 2 gold, 2 mint, 2 dithered mint.
+const BOLT_TRAIL: Array[Array] = [["gold", 3], ["gold", 3], ["mint", 3], ["mint", 3], ["mint", 2], ["mint", 2]]
+const BOLT_TRAIL_FROM := 6   ## the trail's first px, art px behind the bolt's middle (under its ink)
 const ANIM_PLAYER := {"idle": [0, 1], "run": [2, 3, 4, 5], "dash": [6], "hit": [7]}
 ## The six common enemies of the pivot, in the design page's order.
 const ENEMIES: Array[String] = ["beetle", "worm", "trojan", "glitch", "spy", "bomb"]
@@ -167,6 +175,68 @@ static func link_chip(colour: String, f: int) -> KitBuf:
 	if f == 1:
 		rows = rows.map(func(r: String) -> String: return r.replace("w", "5"))
 	return _g(rows, [colour, "gold"], 11, 7)
+
+
+## M149 (owner 2026-12-17, mockup v53 section 1): the player's bolt, 11 x 3 pointing right (white
+## tip), turned to `step` of BOLT_STEPS on the art grid (nearest neighbour), then inked: the ring
+## stays whole at every angle. Square, its middle cell the shot's middle. Looks only. `big` (a big
+## round's scale): the body scaled on the art grid before the turn (the ink stays 1 px).
+static func bolt(step: int, big := 1.0) -> KitBuf:
+	var body := scaled(_g(["..23344w...", "1233445wwww", "..23344w..."], ["gold"], 11, 3), big)
+	return turned(body, TAU * posmod(step, BOLT_STEPS) / BOLT_STEPS).outlined(ink())
+
+
+## M149: `s` scaled by `k` on the art grid (nearest neighbour, whole art px): a big round stays on
+## the grid instead of drawing bigger cells. `s` itself at 1.
+static func scaled(s: KitBuf, k: float) -> KitBuf:
+	if is_equal_approx(k, 1.0) or k <= 0.0:
+		return s
+	var w := maxi(1, roundi(s.w * k))
+	var h := maxi(1, roundi(s.h * k))
+	var o := KitBuf.new(w, h)
+	for y in h:
+		for x in w:
+			var col := s.at(mini(s.w - 1, floori((x + 0.5) * s.w / w)), mini(s.h - 1, floori((y + 0.5) * s.h / h)))
+			if col.a > 0.0:
+				o.put(x, y, col)
+	return o
+
+
+## The bolt step nearest to a heading (radians).
+static func bolt_step(angle: float) -> int:
+	return posmod(roundi(angle / TAU * BOLT_STEPS), BOLT_STEPS)
+
+
+## `s` turned by `ang` about its middle on the art grid (nearest neighbour, the mockup's rot()):
+## a (2R + 1) square, R the half diagonal plus one.
+static func turned(s: KitBuf, ang: float) -> KitBuf:
+	var cx := (s.w - 1) / 2.0
+	var cy := (s.h - 1) / 2.0
+	var r := ceili(sqrt(float(s.w * s.w + s.h * s.h)) / 2.0) + 1
+	var o := KitBuf.new(2 * r + 1, 2 * r + 1)
+	var cs := cos(-ang)
+	var sn := sin(-ang)
+	for j in range(-r, r + 1):
+		for i in range(-r, r + 1):
+			var col := s.at(floori(cs * i - sn * j + cx + 0.5), floori(sn * i + cs * j + cy + 0.5))
+			if col.a > 0.0:
+				o.put(i + r, j + r, col)
+	return o
+
+
+## M149: the bolt's stepped trail behind a shot heading `angle`: up to `n` (of 6) cells, each
+## [Vector2i art px from the shot's middle, Color], from `from` art px back. No alpha: gold, then
+## mint, the last two on a checker (dithered).
+static func bolt_trail(angle: float, n: int, from := BOLT_TRAIL_FROM) -> Array:
+	var out: Array = []
+	var u := Vector2.from_angle(angle)
+	for i in mini(n, BOLT_TRAIL.size()):
+		var d := float(from + i)
+		var at := Vector2i(floori(-u.x * d + 0.5), floori(-u.y * d + 0.5))
+		if i >= 4 and ((at.x + at.y) & 1) != 0:
+			continue
+		out.append([at, c(String(BOLT_TRAIL[i][0]), int(BOLT_TRAIL[i][1]))])
+	return out
 
 
 static func _g(rows: Array, ramps: Array, w := 0, h := 0) -> KitBuf:
@@ -289,6 +359,19 @@ static func _draw_sprite(name: String, f: int) -> KitBuf:
 			if f == 0:
 				return _g([".343.", "35w53", "4www4", "35w53", ".343."], ["gold"], 5, 5)
 			return _g(["...343.", "B235w53", "AB4www4", "B235w53", "...343."], ["gold", "gold", "orange"], 7, 5)
+		"orb":
+			# M149: ink ring, magenta rim (r q s), red body, white core; frame 1 swells the core.
+			if f == 0:
+				return _g(["...kkk...", ".kkrrrkk.", ".kr434rk.", "kr43w34rk", "kr3www3rk", "kr43w34rk", ".kq333qk.",
+					".kkqqqkk.", "...kkk..."], ["red", "red", "red", "magenta"], 9, 9)
+			return _g(["...kkk...", ".kkrsrkk.", ".kr454rk.", "kr45w54rk", "ks5www5sk", "kr45w54rk", ".kq454qk.",
+				".kkqqqkk.", "...kkk..."], ["red", "red", "red", "magenta"], 9, 9)
+		"orb_heavy":
+			if f == 0:
+				return _g(["....kkk....", "..kkrrrkk..", ".krr343rrk.", ".kr34443rk.", "kr3445443rk", "kr344w443rk",
+					"kr3445443rk", ".kq34443qk.", ".kqq333qqk.", "..kkqqqkk..", "....kkk...."], ["red", "red", "red", "magenta"], 11, 11)
+			return _g(["....kkk....", "..kkrsrkk..", ".krr454rrk.", ".kr45w54rk.", "kr45www54rk", "ks4wwwww4sk",
+				"kr45www54rk", ".kq45w54qk.", ".kqq454qqk.", "..kkqqqkk..", "....kkk...."], ["red", "red", "red", "magenta"], 11, 11)
 		"bullet_enemy":
 			if f == 0:
 				# M124.7 (owner: "a tiny more pronounced"): the white core's outer layer turns red: a 2 px

@@ -148,11 +148,17 @@ var beat := 0.0            ## M136: the CLOCK module's pulse now (0..1; 0 withou
 
 ## What tick() gathered, for the shader and RoomView: lights as Vector4(x, y, radius, strength)
 ## in art px; trace segments as Vector4(ax, ay, bx, by) with seg_i their strengths; halos as
-## [art px (Vector2), radius (int), colour, alpha].
+## [art px (Vector2), radius (int), colour, alpha] and, M149, an optional hole radius (int, art px):
+## nothing is added inside it (a shot's own halo rings it, its sprite keeps its true colours).
 var points := PackedVector4Array()
 var segs := PackedVector4Array()
 var seg_i := PackedFloat32Array()
 var halos: Array = []
+## M149: a shot's halo radius and the holes over its sprite (art px): a bolt reaches 6 from its
+## middle (its ink), an orb 4 (a heavy orb 5).
+const SHOT_HALO := 9
+const SHOT_HOLE_BOLT := 6
+const SHOT_HOLE_ORB := 5
 
 
 ## A room is shown: its buses (KitBoot.light_buses), asleep if it still has a fight.
@@ -833,16 +839,18 @@ func _gather(view: RoomView) -> void:
 	for m: Array in _muzzles:
 		_light(m[0], 18.0, 0.35)
 		halos.append([m[0], 10, gold, 0.4 if SaveGame.reduce_flashing() else 1.0])
+	# M149: a shot's halo rings it (SHOT_HALO, a hole over its sprite, on its art cell as KitActor
+	# draws it): the added light no longer washes the bolt's gold or the orb's red out.
 	for s in tree.get_nodes_in_group(&"player_projectile"):
 		if s is Node2D:
 			var at := (s as Node2D).global_position / px_w
 			_light(at, 10.0, 0.22)
-			halos.append([at, 6, gold, 0.9])
+			halos.append([at.floor(), SHOT_HALO, gold, 0.9, SHOT_HOLE_BOLT])
 	for s in tree.get_nodes_in_group(&"enemy_projectile"):
 		if s is Node2D:
 			var at := (s as Node2D).global_position / px_w
 			_light(at, 10.0, 0.18)
-			halos.append([at, 6, red, 0.9])
+			halos.append([at.floor(), SHOT_HALO, red, 0.9, SHOT_HOLE_ORB])
 	for n in tree.get_nodes_in_group(&"card_trace"):
 		# M131: the Trace module's copper lights the floor along it (TraceFx.light_chains).
 		for row: Array in n.call(&"light_chains"):

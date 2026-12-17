@@ -127,9 +127,16 @@ func _aim_at_pointer() -> void:
 	elif not _stick_aim_active:
 		var parent := get_parent() as Node2D
 		if parent:
-			var to_mouse := parent.get_global_mouse_position() - parent.global_position
+			var to_mouse := pointer_world(parent) - parent.global_position
 			if to_mouse.length() > 1.0:
 				aim_dir = to_mouse.normalized()
+
+
+## M149 review: the pointer in the world as if the camera stood still: its offset (only the shakes
+## and kicks: a shot's recoil, a hurt, a kill...) moves the view, never the aim.
+static func pointer_world(on: CanvasItem) -> Vector2:
+	var cam := on.get_viewport().get_camera_2d()
+	return on.get_global_mouse_position() - (cam.offset if cam != null else Vector2.ZERO)
 
 
 ## M141.1 (owner 2026-12-15: "a subtle magnetism cone (3-5 degrees) for ranged weapons on twin-stick

@@ -825,19 +825,20 @@ func _draw_glow() -> void:
 	for h: Array in light.halos:
 		var r := int(h[1])
 		var col: Color = h[2]
-		var tex := KitArt.tex_of("halo|%d|%s" % [r, col.to_html()], func() -> KitBuf: return halo(r, col))
+		var hole := int(h[4]) if h.size() > 4 else 0   # M149: a shot's halo leaves its sprite alone
+		var tex := KitArt.tex_of("halo|%d|%s|%d" % [r, col.to_html(), hole], func() -> KitBuf: return halo(r, col, hole))
 		var at := (Vector2(h[0]) - Vector2(r, r)).round()
 		_glow.draw_texture_rect(tex, Rect2(at * PX, tex.get_size() * PX), false, Color(1, 1, 1, clampf(float(h[3]), 0.0, 1.0)))
 
 
 ## M124: a halo of radius `r` in `col`: three flat discs (alpha 0.10, then 0.23, then 0.41 at the
-## middle), to be added.
-static func halo(r: int, col: Color) -> KitBuf:
+## middle), to be added. M149: none within `hole` art px of the middle (a shot's sprite).
+static func halo(r: int, col: Color, hole := 0) -> KitBuf:
 	var g := KitBuf.new(2 * r + 1, 2 * r + 1)
 	for y in 2 * r + 1:
 		for x in 2 * r + 1:
 			var d := Vector2(x - r, y - r).length()
-			if d > r + 0.5:
+			if d > r + 0.5 or (hole > 0 and d <= hole + 0.5):
 				continue
 			var a := 0.10
 			if d <= r * 0.64 + 0.5:

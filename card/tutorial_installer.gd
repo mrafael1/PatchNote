@@ -207,7 +207,7 @@ func _fire() -> void:
 ## A ring of Tuning.tut_boss_ring slots, less two gaps (CardBoss's), centred on `gap` and opposite.
 func _throw(gap: float, turn: float) -> void:
 	for a in ring_angles(gap, turn):
-		CardFoes.shoot(global_position + Vector2(0, 6), Vector2.from_angle(a), Tuning.tut_boss_bullet_speed, 56.0)
+		CardFoes.shoot(global_position + Vector2(0, 6), Vector2.from_angle(a), Tuning.tut_boss_bullet_speed, 56.0, true)   # M149: heavy (its look)
 
 
 static func ring_angles(gap: float, turn: float) -> Array[float]:
