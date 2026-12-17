@@ -631,20 +631,16 @@ static func room(cols: int, rows: int, doors: Array, blocks: Array, salt := 0) -
 		if x > n_span.x and x < n_span.y:
 			continue
 		b.put(x, T, KitArt.WHITE).rect(x, T + 1, 1, 13, u[2]).rect(x, T + 14, 1, 2, u[0])
-	var tx := T + 4
-	var n2 := 0
-	while tx < x1 - 50:
-		var s := TABS[n2 % TABS.size()]
-		var w2 := KitArt.text_width(s) + 12
-		if not (tx + w2 > n_span.x and tx < n_span.y):
-			var act := n2 == 1
-			b.rect(tx, T + 3, w2, 13, i0).rect(tx + 1, T + 4, w2 - 2, 12, f[1] if act else u[1])
-			if act:
-				b.rect(tx + 1, T + 4, w2 - 2, 1, KitArt.c("cyan", 3))
-			KitArt.text(b, s, tx + 4, T + 6, KitArt.c("bone", 4) if act else u[3])
-			b.rect(tx + w2 - 6, T + 9, 2, 2, KitArt.c("bone", 2) if act else u[2])
-		tx += w2 + 2
-		n2 += 1
+	for q: Array in tabs(cols, doors):
+		var tx: int = q[0]
+		var w2: int = q[1]
+		var s: String = q[2]
+		var act := int(q[3]) == 1
+		b.rect(tx, T + 3, w2, 13, i0).rect(tx + 1, T + 4, w2 - 2, 12, f[1] if act else u[1])
+		if act:
+			b.rect(tx + 1, T + 4, w2 - 2, 1, KitArt.c("cyan", 3))
+		KitArt.text(b, s, tx + 4, T + 6, KitArt.c("bone", 4) if act else u[3])
+		b.rect(tx + w2 - 6, T + 9, 2, 2, KitArt.c("bone", 2) if act else u[2])
 	# Contact shadows, as the board's.
 	var sh := KitArt.SHADE
 	b.tint(T, 2 * T, (cols - 2) * T, 4, sh).tint(T, 2 * T + 4, 4, (rows - 3) * T - 4, sh)
@@ -668,6 +664,34 @@ static func room(cols: int, rows: int, doors: Array, blocks: Array, salt := 0) -
 			for cy: int in [mr * T - 4, mr * T + 32]:
 				b.rect(lx, cy, 6, 4, i0).rect(lx + 1, cy + 1, 4, 1, u[4]).rect(lx + 1, cy + 2, 4, 1, u[2])
 	return b
+
+
+## The tab bar's tabs: [x, width, name, n] each (n: its place in the bar, the second one active),
+## off the north door. M150: the open files take the bar's left half (were all of it), so its right
+## end is bare face for the room's status plate and the stage's wall details (KitLive.wall_bits).
+static func tabs(cols: int, doors: Array) -> Array:
+	var x1 := (cols - 1) * T
+	var mc := KitArt.door_col(cols)
+	var n_span := Vector2i(mc * T - 6, mc * T + 38) if "n" in doors else Vector2i(-1, -1)
+	var out: Array = []
+	var tx := T + 4
+	var n2 := 0
+	while tx < mini(x1 - 50, cols * T / 2 - 20):
+		var s := TABS[n2 % TABS.size()]
+		var w2 := KitArt.text_width(s) + 12
+		if not (tx + w2 > n_span.x and tx < n_span.y):
+			out.append([tx, w2, s, n2])
+		tx += w2 + 2
+		n2 += 1
+	return out
+
+
+## Where the tab bar's last tab ends (art px; T + 4 with none).
+static func tabs_end(cols: int, doors: Array) -> int:
+	var end := T + 4
+	for q: Array in tabs(cols, doors):
+		end = maxi(end, int(q[0]) + int(q[1]))
+	return end
 
 
 ## Dresses a baked source room in place: the stage's floor props (StageRoom.props: they block the

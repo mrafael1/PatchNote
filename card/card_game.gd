@@ -37,7 +37,7 @@ extends Node2D
 ## way out swaps BOOT SECTOR in place (_corridor_to_run): no reload, the run goes on.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M149"
+const BUILD := "M150"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -799,6 +799,7 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 	# M85: stage 0, the KEY STAGE. M86: the tutorial's fixed map instead (no draw at all).
 	stage = CardTutorial.stage() if tut else (CardTraining.stage() if train else StageGen.generate(RunState.director_rng, -1, stage_no))
 	room_view.biome = stage.biome   # M115: the first stage's look too (the BOOT SECTOR's)
+	room_view.live = not tut and not train   # M150: a run's rooms are live (not the tutorial's, the training ground's)
 	if not tut and not train:
 		CardOffers.mark(stage)   # M106: the carrier rooms
 	current = stage.start
@@ -5012,6 +5013,7 @@ func _swap_in(s: Stage, from := "", west_done := false) -> void:
 	hud.forget_map()
 	room_view.forget()
 	room_view.biome = stage.biome
+	room_view.live = true   # M150: a drawn stage (the corridor's handoff too)
 	if room_view.signs != null:
 		room_view.signs = stage
 	current = stage.start
@@ -6393,9 +6395,14 @@ func _on_explosion(pos: Vector2, radius: float) -> void:
 ## takes COVER_CRATE_HP, a canister COVER_CAN_HP; a blast breaks the ones it reaches. A broken prop
 ## stays broken for the stage (StageRoom.broken): its body goes (RoomView.prop_broken), it bursts in
 ## pieces (PropDebris) and leaves scraps on the floor (FloorMarks SCRAP). No stream: the props are the
-## stage's data and the shots decide.
+## stage's data and the shots decide. M150: every stage's props (RoomView.props_break: not the
+## tutorial's or the training ground's).
 const COVER_CRATE_HP := 3
 const COVER_CAN_HP := 2
+## M150 (every stage's props break): the two lighter ones. THE HEAP's freed-block stack (its
+## "crate_cyan": three hollow blocks) takes 2; THE KERNEL's broken HUD shard (its "can_orange":
+## a cracked heart frame) 1. The rest: a crate kind COVER_CRATE_HP, a canister kind COVER_CAN_HP.
+const COVER_HP_OF := {"heap|crate_cyan": 2, "kernel|can_orange": 1}
 const COVER_REACH := 5.0      ## world px round a prop's body a shot's stop still counts
 
 
@@ -6407,13 +6414,21 @@ func _cover_hit(pos: Vector2) -> void:
 		if i in r.broken or not r.prop_rect(i).grow(COVER_REACH).has_point(pos):
 			continue
 		var hits := int(r.prop_hits.get(i, 0)) + 1
-		var hp := COVER_CRATE_HP if String(r.props[i][0]).begins_with("crate") else COVER_CAN_HP
+		var hp := cover_hp(room_view.biome, String(r.props[i][0]))
 		if hits >= hp:
 			break_prop(i)
 		else:
 			r.prop_hits[i] = hits
 			room_view.prop_hit(i)
 		return
+
+
+## M150: the shots floor prop `kind` takes in a stage of look `biome` before it breaks.
+static func cover_hp(biome: String, kind: String) -> int:
+	var key := "%s|%s" % [biome, kind]
+	if COVER_HP_OF.has(key):
+		return int(COVER_HP_OF[key])
+	return COVER_CRATE_HP if kind.begins_with("crate") else COVER_CAN_HP
 
 
 ## Floor prop `i` of the shown room breaks.
@@ -6427,9 +6442,9 @@ func break_prop(i: int) -> void:
 	var q: Array = r.props[i]
 	room_view.prop_broken()
 	var debris := PropDebris.new()
-	debris.setup(String(q[0]), r.wing, Vector2(int(q[1]) - 1, int(q[2]) - 1) * RoomView.PX)
+	debris.setup(room_view.biome, String(q[0]), r.wing, (Vector2(int(q[1]), int(q[2])) - Vector2(KitLive.PAD)) * RoomView.PX)
 	world.add_child(debris)
-	room_view.mark_kill(r.prop_rect(i).get_center(), FloorMarks.SCRAP)
+	room_view.mark_scrap(r.prop_rect(i).get_center())
 	sound.play(&"prop_break")
 
 

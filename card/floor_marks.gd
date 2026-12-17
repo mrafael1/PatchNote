@@ -67,6 +67,14 @@ func add(index: int, at: Vector2, kind: String, look := "") -> void:
 		queue_redraw()
 
 
+## M150: a broken floor prop's scraps (SCRAP) at `at` (world px), its chunks in `ramp` (the stage's
+## props' look: KitLive.scrap_ramp).
+func add_scrap(index: int, at: Vector2, ramp: String) -> void:
+	add(index, at, SCRAP)
+	var list: Array = rooms[index]
+	list[-1][3] = ramp
+
+
 func marks_of(index: int) -> Array:
 	return rooms.get(index, [])
 
@@ -130,7 +138,7 @@ func _draw() -> void:
 				_scorch(x, y, 8, 5, false)
 				_flecks(x, y, FLECKS, 12)
 			SCRAP:
-				_scrap(x, y)
+				_scrap(x, y, String(m[3]))
 			_:
 				_remains(x, y, String(m[3]), 1)
 				_flecks(x, y, FLECKS, 11)
@@ -219,10 +227,11 @@ func _flecks(x: int, y: int, n: int, r: int) -> void:
 		_px(x + dx, y + dy, col if k % 2 == 0 else dim, 1 + int((h >> 20) % 4 == 0), 1)
 
 
-## M148: a broken prop's scraps: a faint dark smudge and a few grey chunks round it.
-func _scrap(x: int, y: int) -> void:
+## M148: a broken prop's scraps: a faint dark smudge and a few grey chunks round it. M150: the
+## chunks in the stage's props' ramp (`ramp`; grey in THE BOARD and THE BOOT SECTOR).
+func _scrap(x: int, y: int, ramp := "grey") -> void:
 	_px(x - 5, y - 1, KitArt.alpha(KitArt.ink(), 0.3), 11, 4)
-	var gr := KitArt.ramp("grey")
+	var gr := KitArt.ramp(ramp)
 	for k in 6:
 		var h := KitArt.hash3(x, y, 160 + k)
 		var dx := int(h % 15) - 7

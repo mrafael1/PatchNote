@@ -104,7 +104,7 @@ static func room(cols: int, rows: int, doors: Array, blocks: Array, salt := 0) -
 ## in the start room: its key traces take their place), the floor's POST line and its SAFE MODE
 ## corners. Returns the racks' x positions.
 ## M148 (owner 2026-12-17, mockup v52): the floor props are no longer baked (they can break: RoomView
-## draws the standing ones, `prop_tex`); a few bare north-wall slots get a wall detail (a fuse box, a
+## draws the standing ones, KitLive.prop_buf since M150); a few bare north-wall slots get a wall detail (a fuse box, a
 ## hazard sticker, a cable bundle, `wall_bits`) and one is kept for the room's status plate: its x is
 ## put in `plate` (nothing put: no slot free).
 static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, props: Array, salt: int, kind: String,
@@ -172,14 +172,6 @@ static func wall_bits(g: KitBuf, cols: int, bare: Array, salt: int, plate: Array
 						g.put(x + 2 + i, 27 + c + sag, cols3[c])
 				for cx: int in [x + 1, x + 22]:
 					g.rect(cx, 26, 3, 5, k).rect(cx + 1, 27, 1, 3, gr[3])
-
-
-## M148: a floor prop on its own (`kind` and `wing` as floor_prop), with its shadow: what RoomView
-## draws for a standing prop. Its top-left is the prop's (x, y) minus (1, 1).
-static func prop_buf(kind: String, wing: String) -> KitBuf:
-	var b := KitBuf.new(20, 21)
-	floor_prop(b, kind, 1, 1, wing)
-	return b
 
 
 ## Where a text line `wd` wide clears every floor prop and interior block: from (x, y), sliding right

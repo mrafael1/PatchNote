@@ -21,7 +21,8 @@ const DELAY := 0.18         ## s between the last kill and the ring
 const PLAIN_TIME := 0.7     ## s the corruption takes to dissolve under reduce_flashing
 const TEAR_EVERY := 5       ## a tear shows one time slice in this many
 const PLATE_Y := 16         ## art px: the plate's top, under the HUD's top bar and over the wall's pipe
-const RAMPS := {"boot": "mint", "heap": "cyan", "kernel": "violet", "raster": "orange", "network": "lime", "source": "gold"}
+## The cleanse's ring and the plate's OK, in the stage's own current (M150: THE BOARD's gold power).
+const RAMPS := {"boot": "mint", "": "gold", "heap": "cyan", "kernel": "violet", "raster": "orange", "network": "lime", "source": "gold"}
 const BAYER: Array[float] = [0.03125, 0.53125, 0.15625, 0.65625, 0.78125, 0.28125, 0.90625, 0.40625,
 	0.21875, 0.71875, 0.09375, 0.59375, 0.96875, 0.46875, 0.84375, 0.34375]
 const GLYPHS := {"E": ["111", "100", "110", "100", "111"], "R": ["110", "101", "110", "101", "101"],
@@ -413,7 +414,7 @@ func _draw_plate(now: float, t: float, plain: bool) -> void:
 	draw_rect(Rect2(Vector2(x + 1, y + 1) * PX, Vector2(15, 7) * PX), KitArt.c("ink", 1))
 	var ok := not active or (cleansing and _gone(_plate_mid(), t))
 	if ok:
-		_text("OK", x + 5, y + 2, KitArt.c("mint", 3))
+		_text("OK", x + 5, y + 2, KitArt.c(String(RAMPS.get(biome, "mint")), 3))
 	elif plain or int(now * 2.5) % 2 == 0:
 		_text("ERR", x + 3, y + 2, KitArt.c("magenta", 3))
 

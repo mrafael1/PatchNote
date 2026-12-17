@@ -17,12 +17,13 @@ var _age := 0.0
 var _foot := Vector2.ZERO    ## art px, the prop's foot middle (the dust's centre)
 
 
-## `kind` and `wing` the prop's (KitBoot.prop_buf), `at` its sprite's top-left in world px.
-func setup(kind: String, wing: String, at: Vector2) -> void:
+## `biome`, `kind` and `wing` the prop's (KitLive.prop_buf: M150, every stage's look), `at` its
+## sprite's top-left in world px.
+func setup(biome: String, kind: String, wing: String, at: Vector2) -> void:
 	position = at
 	z_index = -5
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var img := KitBoot.prop_buf(kind, wing).img
+	var img := KitLive.prop_buf(biome, kind, wing).img
 	var w := img.get_width()
 	var h := img.get_height()
 	var bottom := 0

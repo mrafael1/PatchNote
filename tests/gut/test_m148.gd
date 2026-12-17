@@ -2,8 +2,8 @@ extends GutTest
 ## M148 (owner 2026-12-17, mockup v52 "living rooms"): THE BOOT SECTOR's fight rooms are contaminated
 ## (Contamination: blooms, veins, spores, tears, an ERR plate), more the deeper the room; the clear
 ## cleanses it from the last kill (the plate reads OK); its floor props are cover that breaks (a crate
-## takes 3 shots, a canister 2, a blast breaks them) and stays broken for the stage. Other stages keep
-## solid props and no contamination. All fail on M147.2 (no Contamination, no StageRoom.broken, no
+## takes 3 shots, a canister 2, a blast breaks them) and stays broken for the stage. M150: the other
+## stages are live too (test_m150). All fail on M147.2 (no Contamination, no StageRoom.broken, no
 ## CardGame.break_prop).
 
 var game: CardGame
@@ -118,19 +118,21 @@ func test_the_clear_cleanses_from_the_last_kill() -> void:
 	assert_false(c.active)
 
 
-func test_no_contamination_and_solid_props_in_other_stages() -> void:
+## M150: THE BOARD (and every later stage, test_m150) is live too: was "no contamination and solid
+## props in other stages".
+func test_other_stages_are_live_too() -> void:
 	await _boot(1)
 	await _go(_fight_room())
-	assert_false(game.room_view.contam.active, "THE BOARD keeps its look")
+	assert_true(game.room_view.contam.active, "THE BOARD's fight room is contaminated (M150)")
 	var i := _fight_room(true)
 	if i < 0:
 		pass_test("no props on this board")
 		return
 	await _go(i)
 	var r := game.room()
-	for k in 6:
+	for k in CardGame.cover_hp("", String(r.props[0][0])):
 		_hit(r.prop_rect(0).get_center())
-	assert_true(r.broken.is_empty(), "its props do not break")
+	assert_eq(r.broken, [0] as Array[int], "its props break (M150)")
 
 
 func test_a_crate_takes_three_shots_a_blast_breaks_the_rest() -> void:

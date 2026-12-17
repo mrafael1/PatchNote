@@ -73,6 +73,11 @@ var contam: Contamination
 ## M148: the shown room's status plate, the x of its north-wall slot (-1: none; KitBoot.wall_bits).
 var plate_x := -1
 var _prop_hit := {}      ## M148: prop index -> msec its hit wobble ends
+## M150 (owner 2026-12-17): every stage's rooms are live as THE BOOT SECTOR's (M148): contaminated
+## fights, floor props that break, the north wall's details and status plate. False for the
+## tutorial and the training ground (their rooms bake and show as before). The game sets it with
+## the stage, before its rooms are baked.
+var live := true
 const PROP_WOBBLE_MS := 90
 
 
@@ -199,6 +204,12 @@ func mark_kill(at: Vector2, kind: String, look := "") -> void:
 		marks.add(room.index, at, kind, look)
 
 
+## M150: a broken floor prop's scraps at `at` (world px), in the stage's scrap ramp.
+func mark_scrap(at: Vector2) -> void:
+	if room != null and marks != null:
+		marks.add_scrap(room.index, at, KitLive.scrap_ramp(biome))
+
+
 ## M124: a foe died at `at` (world px): its pulse runs to the nearest door.
 func light_kill(at: Vector2) -> void:
 	if light != null and visible:
@@ -296,10 +307,20 @@ func _step(job: Array) -> bool:
 		var racks: Array[int] = []
 		var lamps: Array = []   # M124.1: the lamps and monitors the room's light comes from
 		var plate: Array = []   # M148: the status plate's wall slot
+		# M150: a live stage's floor props are not baked (RoomView draws the standing ones).
+		var props: Array = [] if live else r.props
 		if biome == "boot":
 			racks = KitBoot.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0, r.wing, lamps, plate)   # M115
+		elif biome == "":
+			var bare: Array = []   # M150: THE BOARD's bare wall slots
+			racks = KitProps.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, props, r.salt, r.kind, bands == 0, true, lamps, bare)
+			if live:
+				KitLive.wall_bits(buf, biome, StageRoom.cols, bare, r.salt, plate)
 		else:
-			racks = KitProps.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0, true, lamps) if biome == "" 					else KitHeap.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0, biome, r.depth)
+			racks = KitHeap.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, props, r.salt, r.kind, bands == 0, biome, r.depth)
+			if live:   # M150: the later stages hang nothing on the north wall: every slot is bare
+				var from := KitSource.tabs_end(StageRoom.cols, sides) + 4 if biome == "source" else 0
+				KitLive.wall_bits(buf, biome, StageRoom.cols, KitLive.slots(StageRoom.cols, sides, r.kind, from), r.salt, plate)
 		FloorMarks.details(buf, r, biome)   # M143: a few low-contrast details in the room's middle
 		_baked[r.index] = [buf.texture(), racks, lamps, int(plate[0]) if not plate.is_empty() else -1]
 		return true
@@ -643,33 +664,35 @@ func _draw_floor() -> void:
 	_floor.draw_texture_rect(_tex, Rect2(Vector2.ZERO, _tex.get_size() * PX), false)
 	if props_break():
 		# M148: the standing floor props (no longer baked: they break), lit like the floor.
+		# M150: every stage's, in its own look (KitLive.prop_buf).
 		var now := Time.get_ticks_msec()
+		var look := biome
 		for i in room.props.size():
 			if i in room.broken:
 				continue
 			var q: Array = room.props[i]
 			var kind := String(q[0])
 			var wing := room.wing
-			var tex := KitArt.tex_of("bprop|%s|%s" % [kind, wing], func() -> KitBuf: return KitBoot.prop_buf(kind, wing))
-			var at := Vector2(int(q[1]) - 1, int(q[2]) - 1)
+			var tex := KitArt.tex_of("lprop|%s|%s|%s" % [look, kind, wing], func() -> KitBuf: return KitLive.prop_buf(look, kind, wing))
+			var at := Vector2(int(q[1]), int(q[2])) - Vector2(KitLive.PAD)
 			if int(_prop_hit.get(i, 0)) > now:
 				at.x += 1.0 if int(now / 30.0) % 2 == 0 else -1.0
 			_floor.draw_texture_rect(tex, Rect2(at * PX, tex.get_size() * PX), false)
 
 
-## M148: the shown room's contamination (THE BOOT SECTOR only): `on` a fight still to win, `level`
-## its depth in the stage (0..1). The status plate shows in every BOOT SECTOR room that has a slot.
+## M148: the shown room's contamination: `on` a fight still to win, `level` its depth in the stage
+## (0..1). The status plate shows in every room that has a slot. M150: every stage's (was THE BOOT
+## SECTOR's only); none in the tutorial or the training ground (`live` false).
 func contaminate(on: bool, level: float) -> void:
 	if contam == null or room == null:
 		return
-	var boot := biome == "boot"
-	contam.show_room(room, on and boot, level, plate_x if boot else -1, _tex, biome)
+	contam.show_room(room, on and live, level, plate_x if live else -1, _tex, biome)
 
 
-## M148: the shown room's floor props are cover that breaks (THE BOOT SECTOR; elsewhere they stay
-## baked and solid).
+## M148: the shown room's floor props are cover that breaks. M150: in every stage (was THE BOOT
+## SECTOR only); the tutorial's and the training ground's stay baked and solid.
 func props_break() -> bool:
-	return biome == "boot" and room != null
+	return live and room != null
 
 
 ## M148: floor prop `i` took a shot: it wobbles a moment.
