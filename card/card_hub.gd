@@ -25,6 +25,10 @@ extends Node2D
 ## (the host remembers it). Four small files sit out of the folders' way (FILES): WEBSPIDER,
 ## NOTES.TXT, TRASH and FREE_BITS.EXE; the mouse finds them (the arrows only walk the folders), a
 ## click makes SYSOP say a line, a double-click on FREE_BITS.EXE plays the intro again.
+## M151 (mockup v53 section 3): `auto_codex` (the host sets it when HUB was picked on the report of a
+## run that found new combos): once the hub is quiet (no purge, unlock or coach line still going) the
+## cursor goes to CODEX on its own (AUTO_PICK s), the robot walks there and goes in (`chosen` CODEX;
+## the host opens the board with its reveal). Keys and clicks wait meanwhile.
 
 signal chosen(id: String)
 signal intro_over                         ## M139: the intro ended or was skipped
@@ -87,6 +91,9 @@ const UNLOCKS: Array[String] = [UPGRADES, PATCH_NOTES, RUN]
 const UNLOCK_STAGGER := 0.35
 const UNLOCK_EACH := 0.6                  ## s one folder's effect lasts
 const UNLOCK_TIME := 1.3                  ## the last one's end (2 x UNLOCK_STAGGER + UNLOCK_EACH)
+const AUTO_PICK := 0.4                    ## M151: s of a quiet hub before the cursor goes to CODEX
+const AUTO_GO := 0.5                      ## ...and at least this long on it before the robot goes in
+const AUTO_COACH := 1.6                   ## ...longer after a coach line (it is read first)
 
 var frame := Vector2i(KitHub.FW, KitHub.FH)
 var tutorial_due := false
@@ -132,6 +139,9 @@ var fsel := ""                            ## M139: the file under the mouse ("" 
 var win := ""                             ## Polish: the file window open ("" none)
 var win_t := 0.0                          ## how long it has been open
 var _click_ms := -10000                   ## M139: the last click on FREE_BITS.EXE (a double-click replays)
+var auto_codex := false                   ## M151: the cursor goes to CODEX on its own and the robot goes in
+var auto_t := 0.0                         ## ...the quiet hub's clock
+var _coached := false                     ## M146.1's coach line was said on this hub
 
 
 func _init() -> void:
@@ -275,6 +285,7 @@ func _coach() -> void:
 	sel = _icon_of(UPGRADES)
 	say(coach_line)
 	coach_line = ""
+	_coached = true   # M151: an auto CODEX waits for it to be read
 
 
 ## s the unlock waits for a purge playing now (it goes after it).
@@ -379,7 +390,7 @@ func offset() -> Vector2:
 ## Polish (owner 2026-12-16): the folder the player should take next, -1 none: RUN 1-4 while the
 ## first run locks the rest, then UPGRADES until it is first opened (after its unlock plays).
 func guide_icon() -> int:
-	if intro != null or not live or mode != "desk":
+	if intro != null or not live or mode != "desk" or auto_codex:
 		return -1
 	if run_due:
 		return _icon_of(RUN_QUICK)
@@ -637,7 +648,9 @@ func step(dt: float) -> void:
 		return
 	match mode:
 		"desk":
-			_walk(bot, stand(sel), WALK, dt)
+			var there := _walk(bot, stand(sel), WALK, dt)
+			if auto_codex:
+				_auto(dt, there)
 		"enter":
 			var r := icon_rect(target)
 			if _walk(bot, Vector2(r.get_center().x, r.end.y - 6), 240.0, dt):
@@ -654,6 +667,23 @@ func step(dt: float) -> void:
 				_sent = true
 				chosen.emit(String(ICONS[target].id))
 	queue_redraw()
+
+
+## M151: the auto CODEX on a quiet hub: the cursor goes to it, then the robot goes in once there.
+func _auto(dt: float, there: bool) -> void:
+	if not live or (purge_t >= 0.0 and purge_t < PURGE_TIME) or (unlocking and unlock_t < UNLOCK_TIME):
+		return
+	auto_t += dt
+	var wait := AUTO_PICK + (AUTO_COACH if _coached else 0.0)
+	var i := _icon_of(PATCH_NOTES)
+	if auto_t < wait:
+		return
+	if sel != i:
+		set_sel(i)
+		return
+	if there and auto_t >= wait + AUTO_GO:
+		auto_codex = false
+		confirm()
 
 
 ## M140 (mockup v48): hub_step when the robot's foot lands (every other walk frame), hub_type every
@@ -706,6 +736,8 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 				finish_intro()
 		elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
 			finish_intro()
+		return true
+	if auto_codex:   # M151: the cursor is on its way to CODEX: nothing else is taken
 		return true
 	if win != "":   # Polish: a file window is open: Esc, Enter, Space, E or a click closes it
 		if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:

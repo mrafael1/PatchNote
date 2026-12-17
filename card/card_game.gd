@@ -37,7 +37,7 @@ extends Node2D
 ## way out swaps BOOT SECTOR in place (_corridor_to_run): no reload, the run goes on.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M150"
+const BUILD := "M151"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -105,6 +105,9 @@ static var next_tutorial := false
 ## M88 (owner 2026-12-06): SPACE on the end screen boots the next scene on the start screen.
 static var next_title := false
 static var next_hub := false   ## M123: the next boot lands on the hub (the title zoomed in under it)
+## M151: HUB was picked on the report of a run that found new combos: the next hub opens the CODEX by
+## itself and reveals them (RUN AGAIN and the pause menu's QUIT never set it).
+static var reveal_next := false
 ## M117: the tutorial was opened from the hub's TUTORIAL folder: its way out (or its skip) goes back
 ## to the hub, not into the run (M146: a first run's corridor hands over to BOOT SECTOR in place).
 static var tutorial_to_hub := false
@@ -329,6 +332,7 @@ var dummy: TargetDummy                 ## M84: the armory's target dummy while i
 var controls: ControlsCard             ## M87: the controls card while it is up (null: none)
 var links_chart: LinksChart            ## M117.4: the LINKS chart while it is up (null: none)
 var patch_board: PatchBoard            ## M118: the Patch Notes board while it is up (null: none)
+var reveal_due := false                ## M151: this boot's hub reveals the new combos on the board
 var workshop: CardWorkshop             ## M126: the UPGRADES workshop while it is up (null: none)
 var whats_new: WhatsNew                ## M118: the WHAT'S NEW card while it is up (null: none)
 var feedback: FeedbackPanel            ## M87: the end-of-run feedback panel while it is up (null: none)
@@ -520,6 +524,8 @@ func _ready() -> void:
 	next_title = false
 	var hub_next := next_hub and show_title
 	next_hub = false
+	reveal_due = reveal_next and hub_next   # M151
+	reveal_next = false
 	# M114 (owner 2026-12-11): the pick shows Easy only; a real boot plays EASY whatever was saved
 	# (NORMAL stays in the code, `-- --difficulty=normal` and tests).
 	RunState.difficulty = Difficulty.EASY if real and next_difficulty < 0 else maxi(0, next_difficulty)
@@ -2328,6 +2334,9 @@ func open_hub(glass := false, instant := false) -> void:
 	hub.intro_due = CardProfile.intro_due()   # M139: a fresh save sees SYSOP infect its desktop first
 	if not hub.intro_due:
 		hub.coach_line = CardCoach.hub_line(CardProfile.bytes, CardHub.unlock_coming(hub.run_due))   # M146.1: UPGRADES after the first run (not over M146's unlock line)
+	hub.auto_codex = reveal_due and not hub.run_due and not hub.intro_due and hub.combos.z > 0   # M151
+	if not hub.auto_codex:
+		reveal_due = false
 	hub.z_index = 49
 	hub.chosen.connect(_on_hub)
 	hub.intro_over.connect(_on_intro_over)
@@ -3851,6 +3860,7 @@ func _finish(how: StringName) -> void:
 	end_card.z_index = 47   # as _end (M97): under the title and the panels it opens
 	end_card.chosen.connect(func(which: StringName) -> void:
 		if which == &"hub":
+			reveal_next = not codex_new.is_empty()   # M151: the CODEX reveals them (RUN AGAIN: they keep their NEW flags)
 			to_hub()   # M123: the hub, not the desk
 		else:
 			restart())
@@ -4056,9 +4066,19 @@ func open_patch_board() -> void:
 	patch_board.name = "PatchBoard"
 	patch_board.calm = SaveGame.reduce_flashing()
 	patch_board.keyl = PatchBoard.q_label()
+	patch_board.quiet = reveal_due   # M151: the reveal has its own sounds
 	patch_board.setup(BUILD)
 	var cs := fit_full(patch_board, Vector2(KitBoard.W, KitBoard.H))
 	patch_board.frame = Rect2(-patch_board.position / cs, Vector2(art) / cs)
+	if reveal_due:   # M151: HUB after a run that found new combos: they link one by one, out of the folder
+		reveal_due = false
+		var from := Rect2()
+		for i in CardHub.ICONS.size():
+			if is_instance_valid(hub) and String(CardHub.ICONS[i].id) == CardHub.PATCH_NOTES:
+				var r := hub.icon_rect(i)
+				from = Rect2((hub.position + r.position - patch_board.position) / cs, r.size / cs)
+		if not patch_board.start_reveal(CardProfile.fresh_combos(), from):
+			Sound.ui(&"codex_new")   # none to link after all: the board as it opens today
 	patch_board.z_index = 54
 	patch_board.closed.connect(close_patch_board)
 	_ui.add_child(patch_board)

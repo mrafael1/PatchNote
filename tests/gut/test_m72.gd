@@ -955,6 +955,28 @@ func test_m148_a_prop_breaks_and_the_room_is_cleansed() -> void:
 	assert_eq(_n(&"cleanse"), 1)
 
 
+## M151: the CODEX reveal snaps each link, then chimes once all are on the board.
+func test_m151_the_codex_reveal_snaps_each_link() -> void:
+	await _boot()
+	CardProfile.clear_discovered()
+	CardProfile.discover("combos", CardCombos.YEET)
+	CardProfile.discover("combos", CardCombos.HOT_LOOP)
+	game.reveal_due = true
+	game.open_patch_board()
+	assert_true(game.patch_board.revealing())
+	assert_eq(game.patch_board.reveal.size(), 2)
+	game.patch_board.set_process(false)
+	var before := _n(&"codex_new")
+	for i in 150:
+		game.patch_board._process(1.0 / 60.0)
+		if i % 30 == 29:
+			OS.delay_msec(130)   # the keys' gaps are real milliseconds: the test runs faster than that
+	assert_eq(_n(&"codex_snap"), 2, "a SNAP a link")
+	assert_eq(_n(&"codex_new") - before, 1, "the chime once all are shown")
+	game.close_patch_board()
+	CardProfile.clear_discovered()
+
+
 func test_zz_every_key_was_reached_by_a_moment() -> void:
 	var missing: Array[String] = []
 	for key: StringName in SoundKit.CARD:
