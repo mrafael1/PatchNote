@@ -286,6 +286,10 @@ func test_no_banks_in_the_boss_arena() -> void:
 	await _boot(5, "cloud")
 	game.dev_room("boss")
 	await wait_physics_frames(2)
+	# M164: the arena has none of its own; NIMBUS brings its two (test_m164). Without the boss: none.
+	for e in get_tree().get_nodes_in_group(&"enemy"):
+		e.queue_free()
+	game.drift.enter(game.room())
 	assert_eq(game.drift.banks.size(), 0)
 
 
