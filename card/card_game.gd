@@ -37,7 +37,7 @@ extends Node2D
 ## way out swaps BOOT SECTOR in place (_corridor_to_run): no reload, the run goes on.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M159c"
+const BUILD := "M159d"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -438,6 +438,7 @@ var stage_event: StageEvent
 var greybox: SandboxDrops   ## M159a: SANDBOX's GREYBOX (null in any other stage)
 var drift: CloudDrift       ## M159b: THE CLOUD's DRIFT (null in any other stage)
 var arcs: PsuArcs           ## M159c: POWER SUPPLY's ARC (null in any other stage)
+var restore: BinRestore     ## M159d: RECYCLE BIN's RESTORE (null in any other stage)
 var raster_marks: RasterMarks
 var tear_said := false
 ## M111a: stage 5's floor marks (the echo lines, the link beams, a marked ghost) and whether Blob
@@ -1195,6 +1196,8 @@ func enter_room(index: int, from: String) -> void:
 			var foe := CardFoes.spawn(s[0], at, stage.stage_no)
 			if foe != null:
 				foe.set_meta(SPAWN_KEY, foe_key)
+				if restore != null:
+					foe.set_meta(BinRestore.ID_META, String(s[0]))   # M159d: what its file restores
 				if String(s[0]) != "boss" and foe.get(&"card_boss") != true:   # M117: no boss sleeps (the tutorial's INSTALLER.EXE)
 					# M105: it goes about its business a moment before it aggroes (EnemyCommon.asleep).
 					# M146: the corridor's sleepers sleep until shot (CardTutorial.sleep_for), set
@@ -1222,6 +1225,8 @@ func enter_room(index: int, from: String) -> void:
 		drift.enter(r)   # M159b: its cloud banks
 	if arcs != null:
 		arcs.enter(r)   # M159c: its capacitors
+	if restore != null:
+		restore.enter(r)   # M159d: no file carries over
 	if key == &"floor" and r.kind == StageRoom.ELITE and (key_room < 0 or key_room == current):
 		_drop_key(key_spot)   # left behind: it waits where it fell
 	if r.kind == StageRoom.BOSS and r.cleared:
@@ -1426,7 +1431,8 @@ func _physics_process(delta: float) -> void:
 	if _carrier_pending and Engine.get_physics_frames() > _spawned_frame:
 		_carrier_pending = false
 		_pick_carrier(r)
-	if not r.cleared and Engine.get_physics_frames() > _spawned_frame + 1 and enemies_left() == 0:
+	if not r.cleared and Engine.get_physics_frames() > _spawned_frame + 1 and enemies_left() == 0 \
+			and (restore == null or restore.pending() == 0):   # M159d: a deleted file still waits
 		r.cleared = true
 		rooms_cleared += 1
 		if room_view.contam.cleanse(last_kill_at):   # M148: the cleanse runs out from the last kill
@@ -3605,6 +3611,8 @@ func _end_event() -> void:
 		greybox.stop()   # M159a: GREYBOX ends with the fight
 	if arcs != null:
 		arcs.stop()   # M159c: so does ARC
+	if restore != null:
+		restore.stop()   # M159d: and RESTORE
 	if is_instance_valid(stage_event):
 		stage_event.queue_free()
 	stage_event = null
@@ -4469,6 +4477,8 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 	card.each(&"on_enemy_died", [enemy])
 	var at := (enemy as Node2D).global_position if enemy is Node2D else Vector2.ZERO
 	last_kill_at = at
+	if restore != null:
+		restore.on_kill(enemy, at)   # M159d: its deleted file
 	var inside := StageRoom.floor_rect().grow(-12.0)
 	# M143: what it leaves on the floor, at its feet (kept for the stage; no stream).
 	room_view.mark_kill(at + Vector2(0, _feet(enemy)), FloorMarks.kind_for(CardFoes.look_of(enemy), enemy.get(&"card_boss") == true,
@@ -5104,6 +5114,14 @@ func _swap_in(s: Stage, from := "", west_done := false) -> void:
 		arcs.name = "Arcs"
 		arcs.game = self
 		world.add_child(arcs)
+	if restore != null:
+		restore.queue_free()
+		restore = null
+	if stage.variant == "bin":
+		restore = BinRestore.new()   # M159d: RESTORE, for this stage
+		restore.name = "Restore"
+		restore.game = self
+		world.add_child(restore)
 	if room_view.signs != null:
 		room_view.signs = stage
 	current = stage.start

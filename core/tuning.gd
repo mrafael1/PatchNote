@@ -750,6 +750,12 @@ var psu_arc_snap := 0.3              # ...and the arc lasts this long
 var psu_arc_width := 14.0            # px from the arc's line a body's feet are hit
 var psu_arc_damage := 1.0            # the player on it
 var psu_arc_foe := 6.0               # an enemy on it
+# M159d RESTORE (mockup v60): RECYCLE BIN's deleted files, in its normal rooms' fights.
+var bin_restore_s := 4.0             # a file restores its enemy this long after the kill...
+var bin_files_max := 4               # ...at most this many files at once (a kill past it leaves none)
+var bin_shred_reach := 26.0          # px from a file the player shreds it...
+var bin_shred_bits := 2              # ...and it drops this many bits
+var bin_restore_nap := 0.5           # a restored enemy sleeps this long first
 # M110b (v21 stages_design.md 3): stage 4's elite and boss. First guesses, to tune by play.
 var raster_throttler_hp := 44.0      # THE THROTTLER (the Keylogger has 36)
 var raster_throttler_speed := 85.0   # it walks at the player between pulses

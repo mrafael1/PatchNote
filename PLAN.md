@@ -501,6 +501,7 @@ top-level keys (`card_discovered`, `combos_seen`, `last_build`, `card_bytes`, `c
 | M159a | **Stage variants; SANDBOX (mockup v60)** | owner 2026-12-18 on v60: all four stages ("I like the 4 ideas"); a slot draws its variant or the original half and half by seed; slot enemies, elite and boss kept (own elite / boss later); no KERNEL / SOURCE variants; THE CLOUD stays bright | see 2.109 |
 | M159b | **THE CLOUD and DRIFT (mockup v60)** | owner 2026-12-18 on v60 (as M159a); THE CLOUD stays bright | see 2.110 |
 | M159c | **POWER SUPPLY and ARC (mockup v60)** | owner 2026-12-18 on v60 (as M159a) | see 2.111 |
+| M159d | **RECYCLE BIN and RESTORE (mockup v60)** | owner 2026-12-18 on v60 (as M159a) | see 2.112 |
 | M130 | **The MAGNET module and its four pairs** | owner picks 2026-12-14 (FUTURE_MODULES "New modules"): Magnet (LOOT, teeth mint / violet): every pickup the room drops flies to you; 1.0 bends enemy shots coming at you; OC far bits orbit you and hit; evolved through walls + floor guns slide to the feet; pairs POLARITY (Grapple), COLD STORAGE (Bank), LIGHTNING ROD (Parry), SCRAPYARD (Crates), card-wide (built: 2.56) | new test_m130 (14); test_m73 / m109 / m117_5 / m74 / m74d / m75 / m77 / m80 / m94 / m118 counts; captures `.check/m130` |
 | M129 | **Nine secret pairs and two legendaries on today's modules** | owner picks 2026-12-14 (FUTURE_MODULES "Ideas the owner liked, 2026-12-13"): SPIN CYCLE, LAST CALL, HIVE MIND, PATIENT ZERO, RICOCHET, PIGGYBACK, TIME BOMB, DOUBLE OR NOTHING, SPEED LOADER (pairs, card-wide) and the legendaries STAMPEDE (Trainer + Swarm + Grapple) and BLADE DANCE (Katana + Parry + Slow motion), card-wide, with their showcase; the CODEX holds them on two boards (built: 2.55) | new test_m129 (16); test_m80 / m118 / m127 counts; captures `.check/m129` |
 | M128.3 | **STRATEGY DECK: the hand's cards side by side** | owner rule (the key shows on each card; `.check/m128_2/11_hand.png` hid the 3 and 4 and cut HITS NOW): cards 52 px wide, 55 px apart (no overlap; the selected one's brackets in the 3 px gap), the panel still fits the 27-column room (built: 2.54) | test_m128_2 +1 (12); captures `.check/m128_3` |
@@ -2168,7 +2169,18 @@ Owner 2026-12-18 on mockup v60: (1) all four stages, (2) each slot that has one 
 
 **Numbers.** test_m159 24/24 (M159c's 7 fail before it: no PsuArcs); test_lint 6/6. Card hash: 0 failures (72 lines) against ref_m153, no ref changed (the hashed stage-1 dev boot plays THE BOARD: a dev boot without `--variant` plays the originals). Captures (`.check/m159c`): the start room (POWER SUPPLY under the map, the stage line), a fight room with two pairs, a pair charging, the arc, a burst capacitor (its pair dead, the room's terminal ERR), the cleared room. Found from the captures: the charge tell was too faint (now brighter, wider and creeping).
 
+### 2.112 As built (M159d): RECYCLE BIN and RESTORE (mockup v60)
+
+- **RECYCLE BIN** (`KitBin`, ramps `binpaper`, `binmesh`, `folder`): THE HEAP's slot (shown as STAGE 3). A floor of flattened paper sheets (staggered 28 x 22 sheets, lighter or darker, creased at some edges, fold lines and shredded strips), walls of the bin's dark green mesh; blocks are manila folders (a tab, a sheet poking out); props a stack of paper and a crumpled ball; wall details a bin sign, a sticky note, a hanging page. Unlit. Its kinds, elite, boss and rooms are THE HEAP's.
+- **RESTORE** (`card/bin/bin_restore.gd`): in a normal fight a common enemy killed leaves its deleted file where it fell (a white page with a red cross, at most `Tuning.bin_files_max` 4 at once). A ring of 25 lime dots fills round it over `bin_restore_s` (4 s); when it closes the enemy comes back there (the same spawn id, through `CardFoes.spawn`, asleep `bin_restore_nap` 0.5 s), and a restored enemy leaves no file. Walk within `bin_shred_reach` (26 px) of a file to shred it: it drops `bin_shred_bits` (2) bits and leaves strips a moment. The room is not clear while a file waits (the clear test asks `pending()`). Not the elite, the boss, a champion. Held while Slow-mo freezes the room. CardGame tags a RECYCLE BIN stage's spawns with their id (`bin_id`).
+
+**Deviations.** The mockup shows a ghost of the enemy inside the ring; here only the ring (no ghost art per kind). A restored enemy drops its bits again when killed (one more fight, one more pay).
+
+**Numbers.** test_m159 29/29 (M159d's 5 fail before it: no BinRestore); test_lint 6/6. Card hash: 0 failures (72 lines) against ref_m153, no ref changed. Captures (`.check/m159d`): the start room (RECYCLE BIN under the map, the stage line), a fight room, three files waiting, one restored (a HEAP bug back where it fell), one shredded (its bits picked up), the cleared room. Found from the captures: the ring's unlit dots were too faint (now solid dark lime, the lit ones brighter).
+
 ## 3. Still open (each with a proposed default)
+
+- **M159d (2.112):** my defaults: 4 s to restore, shred by walking over (2 bits), the room waits for its files, a restored enemy pays its bits again. Right?
 
 - **M159c (2.111):** my defaults: capacitors only in normal fight rooms; only the player's shots burst one; an arc deals 1 heart to you, 6 to an enemy. Right?
 

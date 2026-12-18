@@ -103,6 +103,8 @@ func _variant(v: String) -> void:
 			await _cloud()
 		"psu":
 			await _psu()
+		"bin":
+			await _bin()
 	await _clear()
 	await _wait(40)
 	await _shot("%s_09_fight_room_cleared" % v)
@@ -192,3 +194,34 @@ func _psu() -> void:
 	await _wait(2)
 	await _shot("psu_05_arc_reduce_flashing")
 	_settings()["reduce_flashing"] = false
+
+
+func _bin() -> void:
+	var rs: Node = _game.get(&"restore")
+	var fr: Rect2 = (load("res://card/stage_room.gd") as GDScript).call(&"floor_rect")
+	# Three kills: two files waiting (one nearly restored), one being shredded under the player.
+	var foes: Array = []
+	for e in root.get_tree().get_nodes_in_group(&"enemy"):
+		if e.has_meta(&"bin_id"):
+			foes.append(e)
+	var spots: Array[Vector2] = [fr.position + fr.size * Vector2(0.3, 0.4), fr.position + fr.size * Vector2(0.55, 0.3), fr.position + fr.size * Vector2(0.7, 0.65)]
+	_game.player.global_position = fr.position + fr.size * Vector2(0.15, 0.8)
+	for i in mini(3, foes.size()):
+		var e: Node2D = foes[i]
+		e.global_position = spots[i]
+		await _wait(1)
+		var hp: Node = (load("res://core/component.gd") as GDScript).call(&"find", e, load("res://components/health.gd"))
+		hp.call(&"take", (load("res://core/damage_info.gd") as GDScript).call(&"make", 999.0, &"projectile", &"player", spots[i]))
+		await _wait(2)
+	var files: Array = rs.get(&"files")
+	if files.size() > 0:
+		files[0]["left"] = 0.4
+	await _wait(10)
+	await _shot("bin_02_files")
+	if files.size() > 0:
+		await _wait(30)
+		await _shot("bin_03_restored")
+	if files.size() > 0:
+		_game.player.global_position = files[files.size() - 1]["at"]
+		await _wait(4)
+		await _shot("bin_04_shredded")

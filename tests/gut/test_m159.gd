@@ -422,3 +422,118 @@ func test_the_arcs_stop_with_the_fight() -> void:
 	await wait_physics_frames(4)
 	assert_false(a.active)
 	assert_eq(a.arcs, 0, "no arc once the fight is over")
+
+
+# --- M159d RECYCLE BIN and RESTORE ------------------------------------------------------------
+
+func test_a_bin_boot_wears_the_bin_and_runs_restore() -> void:
+	await _boot(2, "bin")
+	assert_eq(game.stage.variant, "bin")
+	assert_eq(game.room_view.biome, "bin")
+	assert_eq(game.stage.biome, "heap", "its gameplay is THE HEAP's")
+	assert_not_null(game.restore)
+	assert_null(game.arcs)
+
+
+func _one_foe() -> Node2D:
+	for e in get_tree().get_nodes_in_group(&"enemy"):
+		if e.has_meta(BinRestore.ID_META):
+			return e as Node2D
+	return null
+
+
+func _kill(foe: Node2D) -> void:
+	(Component.find(foe, Health) as Health).take(DamageInfo.make(999.0, &"projectile", &"player", foe.global_position))
+	await wait_physics_frames(2)
+
+
+func test_a_kill_leaves_a_file_that_restores_its_enemy() -> void:
+	await _boot(2, "bin")
+	_normal_room()
+	await wait_physics_frames(3)
+	var rs := game.restore
+	assert_true(rs.active)
+	var foe := _one_foe()
+	assert_not_null(foe, "the room's spawns carry their id")
+	var id := String(foe.get_meta(BinRestore.ID_META))
+	game.player.global_position = StageRoom.floor_rect().position + Vector2(30, 30)
+	foe.global_position = StageRoom.middle()
+	await wait_physics_frames(1)
+	await _kill(foe)
+	assert_eq(rs.pending(), 1, "its deleted file")
+	rs.files[0]["left"] = 0.02
+	await wait_physics_frames(3)
+	assert_eq(rs.restored, 1, "back")
+	assert_eq(rs.pending(), 0)
+	await wait_physics_frames(2)
+	var back: Node2D = null
+	for e in get_tree().get_nodes_in_group(&"enemy"):
+		if e.has_meta(BinRestore.RESTORED):
+			back = e
+	assert_not_null(back)
+	assert_eq(String(back.get_meta(BinRestore.ID_META)), id, "the same kind")
+	await _kill(back)
+	assert_eq(rs.pending(), 0, "a restored enemy leaves no file")
+
+
+func test_walking_over_a_file_shreds_it_for_bits() -> void:
+	await _boot(2, "bin")
+	_normal_room()
+	await wait_physics_frames(3)
+	var rs := game.restore
+	var foe := _one_foe()
+	game.player.global_position = StageRoom.floor_rect().position + Vector2(30, 30)
+	foe.global_position = StageRoom.middle()
+	await wait_physics_frames(1)
+	await _kill(foe)
+	assert_eq(rs.pending(), 1)
+	var serial := int(game.get(&"_serial"))
+	game.player.global_position = rs.files[0]["at"]
+	await wait_physics_frames(3)
+	assert_eq(rs.shredded, 1)
+	assert_eq(rs.pending(), 0)
+	assert_eq(rs.restored, 0, "shredded, it never comes back")
+	assert_eq(int(game.get(&"_serial")), serial + Tuning.bin_shred_bits, "it drops bits")
+
+
+func test_the_room_is_not_clear_while_a_file_waits() -> void:
+	await _boot(2, "bin")
+	var r := _normal_room()
+	await wait_physics_frames(3)
+	var rs := game.restore
+	game.player.global_position = StageRoom.floor_rect().position + Vector2(30, 30)
+	var foes := get_tree().get_nodes_in_group(&"enemy")
+	for e in foes:
+		(e as Node2D).global_position = StageRoom.middle()
+	await wait_physics_frames(1)
+	for e in foes:
+		if is_instance_valid(e):
+			(Component.find(e, Health) as Health).take(DamageInfo.make(999.0, &"projectile", &"player", StageRoom.middle()))
+	await wait_physics_frames(4)
+	assert_gt(rs.pending(), 0)
+	assert_eq(game.enemies_left(), 0)
+	assert_false(r.cleared, "a file still waits")
+	game.player.global_position = rs.files[0]["at"]
+	for f in rs.files:
+		f["at"] = rs.files[0]["at"]
+	await wait_physics_frames(4)
+	assert_eq(rs.pending(), 0)
+	assert_true(r.cleared, "all shredded: clear")
+	assert_false(rs.active, "RESTORE stops with the fight")
+
+
+func test_no_files_past_the_cap_or_outside_a_normal_fight() -> void:
+	await _boot(2, "bin")
+	var rs := game.restore
+	assert_false(rs.active, "the start room")
+	game.dev_room(StageRoom.ELITE)
+	await wait_physics_frames(3)
+	assert_false(rs.active, "nor the elite's room")
+	_normal_room()
+	await wait_physics_frames(3)
+	var fake := Node2D.new()
+	fake.set_meta(BinRestore.ID_META, "racer")
+	for i in Tuning.bin_files_max + 2:
+		rs.on_kill(fake, StageRoom.middle())
+	assert_eq(rs.pending(), Tuning.bin_files_max)
+	fake.free()

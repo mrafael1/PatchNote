@@ -22,7 +22,7 @@ const PLAIN_TIME := 0.7     ## s the corruption takes to dissolve under reduce_f
 const TEAR_EVERY := 5       ## a tear shows one time slice in this many
 const PLATE_Y := 16         ## art px: the plate's top, under the HUD's top bar and over the wall's pipe
 ## The cleanse's ring and the plate's OK, in the stage's own current (M150: THE BOARD's gold power).
-const RAMPS := {"boot": "mint", "": "gold", "heap": "cyan", "kernel": "violet", "raster": "orange", "network": "lime", "source": "gold", "sandbox": "gold", "cloud": "cyan", "psu": "gold"}
+const RAMPS := {"boot": "mint", "": "gold", "heap": "cyan", "kernel": "violet", "raster": "orange", "network": "lime", "source": "gold", "sandbox": "gold", "cloud": "cyan", "psu": "gold", "bin": "lime"}
 const BAYER: Array[float] = [0.03125, 0.53125, 0.15625, 0.65625, 0.78125, 0.28125, 0.90625, 0.40625,
 	0.21875, 0.71875, 0.09375, 0.59375, 0.96875, 0.46875, 0.84375, 0.34375]
 const GLYPHS := {"E": ["111", "100", "110", "100", "111"], "R": ["110", "101", "110", "101", "101"],
