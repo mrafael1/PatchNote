@@ -63,6 +63,20 @@ var _glow: Node2D
 var _floor_mat: ShaderMaterial
 var _lit_tex: Texture2D   ## M124: the shown room's buses, powered (built when it is shown)
 const LIGHT_SHADER := preload("res://card/room_light.gdshader")
+const APPLY_SHADER := preload("res://card/room_light_apply.gdshader")
+## Mobile Port Phase 1 (the floor light's cost): the light's loops (up to 64 points, 24 segments, 48
+## rects, 3 rings) ran for every SCREEN pixel of the floor, ~2M at 1080p. Now they run once per ART
+## pixel (~100k): room_light.gdshader's level pass draws the room's light step into LitFloor (a
+## SubViewport the room's art size) and the Floor child colours the baked room at screen size from it
+## (room_light_apply.gdshader: one texel read, the same expression), so the pixels are the old path's
+## (tools/card_light_diff.gd: 0 px differ). The floor props stay on the Props child through the full
+## shader at screen size (their light reads their own UV). False: the old path (the pixel diff).
+static var art_light := true
+var _lit_vp: SubViewport
+var _lit_draw: Node2D
+var _level_mat: ShaderMaterial   ## the level pass's copy of the light (level_out)
+var _apply_mat: ShaderMaterial   ## the Floor's: the steps into colours
+var _props: Node2D
 const GLOW_Z := 22        ## M124: the halos' layer, over the shots (KitFx at 20-21)
 ## M143: the fight's marks on the floor (kept per room for the stage), over the baked floor and
 ## under the doors, traces and every body.
@@ -92,6 +106,11 @@ func _ready() -> void:
 	_floor.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_floor.draw.connect(_draw_floor)
 	add_child(_floor)
+	_props = Node2D.new()
+	_props.name = "Props"
+	_props.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_props.draw.connect(_draw_props)
+	_floor.add_child(_props)
 	marks = FloorMarks.new()
 	marks.name = "Marks"
 	marks.show_behind_parent = true
@@ -136,12 +155,14 @@ func show_room(p_room: StageRoom) -> void:
 ## M124: the shown room's light: on in THE BOOT SECTOR (its buses, asleep while it has a fight),
 ## off elsewhere (the floor drawn as baked).
 func _light_room() -> void:
-	_floor.queue_redraw()   # the Floor child draws the room's baked art: a new room, a new picture
+	_redraw_floor()   # the Floor child draws the room's baked art: a new room, a new picture
 	if not biome in RoomLight.BIOMES:
 		light = null
 		_lit_tex = null
 		_floor.material = null
-		_floor.queue_redraw()
+		_props.material = null
+		_lit_off()
+		_redraw_floor()
 		_glow.queue_redraw()
 		return
 	if light == null:
@@ -149,15 +170,26 @@ func _light_room() -> void:
 	if _floor_mat == null:
 		_floor_mat = ShaderMaterial.new()
 		_floor_mat.shader = LIGHT_SHADER
+		_level_mat = ShaderMaterial.new()
+		_level_mat.shader = LIGHT_SHADER
+		_level_mat.set_shader_parameter("level_out", true)
+		_apply_mat = ShaderMaterial.new()
+		_apply_mat.shader = APPLY_SHADER
 	var lift := KitArt.c({"boot": "bios", "heap": "heap", "kernel": "kernel", "raster": "raster", "network": "network", "source": "source"}.get(biome, "floor"), 4)
-	_floor_mat.set_shader_parameter("lift", Vector3(lift.r, lift.g, lift.b))
-	_floor.material = _floor_mat
+	_light_param("lift", Vector3(lift.r, lift.g, lift.b))
+	_apply_mat.set_shader_parameter("lift", Vector3(lift.r, lift.g, lift.b))
+	_props.material = _floor_mat
 	light.show(room, biome)
 	var size := _tex.get_size()
-	_floor_mat.set_shader_parameter("art_size", size)
+	if art_light:
+		_lit_on(Vector2i(size))
+	else:
+		_floor.material = _floor_mat
+		_lit_off()
+	_light_param("art_size", size)
 	var fr := StageRoom.floor_rect()
-	_floor_mat.set_shader_parameter("floor_rect", Vector4(fr.position.x / PX, fr.position.y / PX, fr.size.x / PX, fr.size.y / PX))
-	_floor_mat.set_shader_parameter("seg_r", RoomLight.SEG_R)
+	_light_param("floor_rect", Vector4(fr.position.x / PX, fr.position.y / PX, fr.size.x / PX, fr.size.y / PX))
+	_light_param("seg_r", RoomLight.SEG_R)
 	_lit_tex = null
 	if not light.buses.is_empty():
 		var c := light.ramp
@@ -174,27 +206,86 @@ func _light_room() -> void:
 	_push_light()
 
 
+## Mobile Port Phase 1: the lit room drawn once per art pixel into LitFloor (made the first time).
+func _lit_on(size: Vector2i) -> void:
+	if _lit_vp == null:
+		_lit_vp = SubViewport.new()
+		_lit_vp.name = "LitFloor"
+		_lit_vp.transparent_bg = true
+		_lit_vp.disable_3d = true
+		_lit_vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+		_lit_draw = Node2D.new()
+		_lit_draw.name = "Draw"
+		_lit_draw.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_lit_draw.draw.connect(func() -> void:
+			if _tex != null:
+				_lit_draw.draw_texture(_tex, Vector2.ZERO))
+		_lit_vp.add_child(_lit_draw)
+		add_child(_lit_vp)
+	_lit_vp.size = size
+	_lit_draw.material = _level_mat
+	_lit_draw.queue_redraw()
+	_lit_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_apply_mat.set_shader_parameter("level_tex", _lit_vp.get_texture())
+	_floor.material = _apply_mat
+
+
+## ...and no longer (a room the light skips, or the old path).
+func _lit_off() -> void:
+	if _lit_vp != null:
+		_lit_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+
+## Switches the shown lit room between the two paths, its light as it is (the pixel diff tool).
+func use_art_light(on: bool) -> void:
+	art_light = on
+	if light == null or _floor_mat == null or _tex == null:
+		return
+	if on:
+		_lit_on(Vector2i(_tex.get_size()))
+	else:
+		_floor.material = _floor_mat
+		_lit_off()
+	_redraw_floor()
+
+
+## The light's loops run once per art px now (the Floor colours from LitFloor's steps).
+func lit_by_art() -> bool:
+	return _lit_vp != null and _floor.material == _apply_mat and _lit_vp.render_target_update_mode != SubViewport.UPDATE_DISABLED
+
+
+## A light uniform, on the full shader (the props, the old path) and the level pass alike.
+func _light_param(key: String, v: Variant) -> void:
+	_floor_mat.set_shader_parameter(key, v)
+	_level_mat.set_shader_parameter(key, v)
+
+
+func _redraw_floor() -> void:
+	_floor.queue_redraw()
+	_props.queue_redraw()
+
+
 ## M124: what RoomLight gathered, into the floor shader.
 func _push_light() -> void:
-	_floor_mat.set_shader_parameter("ambient", light.ambient())
-	_floor_mat.set_shader_parameter("point_count", light.points.size())
-	_floor_mat.set_shader_parameter("seg_count", light.segs.size())
+	_light_param("ambient", light.ambient())
+	_light_param("point_count", light.points.size())
+	_light_param("seg_count", light.segs.size())
 	if not light.points.is_empty():
-		_floor_mat.set_shader_parameter("points", light.points)
+		_light_param("points", light.points)
 	if not light.segs.is_empty():
-		_floor_mat.set_shader_parameter("segs", light.segs)
-		_floor_mat.set_shader_parameter("seg_i", light.seg_i)
-	_floor_mat.set_shader_parameter("ring_count", light.rings.size())
+		_light_param("segs", light.segs)
+		_light_param("seg_i", light.seg_i)
+	_light_param("ring_count", light.rings.size())
 	if not light.rings.is_empty():
-		_floor_mat.set_shader_parameter("rings", PackedVector4Array(light.rings))
+		_light_param("rings", PackedVector4Array(light.rings))
 		var ri := PackedFloat32Array()
 		for k in light.ring_k:
 			ri.append(k * RoomLight.RING_I)
-		_floor_mat.set_shader_parameter("ring_i", ri)
-	_floor_mat.set_shader_parameter("rect_count", light.rects.size())
+		_light_param("ring_i", ri)
+	_light_param("rect_count", light.rects.size())
 	if not light.rects.is_empty():
-		_floor_mat.set_shader_parameter("rects", light.rects)
-		_floor_mat.set_shader_parameter("rect_i", light.rect_i)
+		_light_param("rects", light.rects)
+		_light_param("rect_i", light.rect_i)
 
 
 ## M143: a foe died at `at` (world px, its feet) in the shown room: its mark stays on the floor
@@ -551,7 +642,7 @@ func _process(delta: float) -> void:
 	if not _jobs.is_empty():
 		_bake_some()   # M75b: the stage's rooms, a few ms a frame
 	if not _prop_hit.is_empty():
-		_floor.queue_redraw()   # M148: a prop's wobble
+		_redraw_floor()   # M148: a prop's wobble
 		var now := Time.get_ticks_msec()
 		for i: int in _prop_hit.keys():
 			if int(_prop_hit[i]) <= now:
@@ -662,6 +753,12 @@ func _draw_floor() -> void:
 	if room == null or _tex == null:
 		return
 	_floor.draw_texture_rect(_tex, Rect2(Vector2.ZERO, _tex.get_size() * PX), false)
+
+
+## M148: the standing floor props (Mobile Port Phase 1: their own child, still through the light).
+func _draw_props() -> void:
+	if room == null or _tex == null:
+		return
 	if props_break():
 		# M148: the standing floor props (no longer baked: they break), lit like the floor.
 		# M150: every stage's, in its own look (KitLive.prop_buf).
@@ -677,7 +774,7 @@ func _draw_floor() -> void:
 			var at := Vector2(int(q[1]), int(q[2])) - Vector2(KitLive.PAD)
 			if int(_prop_hit.get(i, 0)) > now:
 				at.x += 1.0 if int(now / 30.0) % 2 == 0 else -1.0
-			_floor.draw_texture_rect(tex, Rect2(at * PX, tex.get_size() * PX), false)
+			_props.draw_texture_rect(tex, Rect2(at * PX, tex.get_size() * PX), false)
 
 
 ## M148: the shown room's contamination: `on` a fight still to win, `level` its depth in the stage
@@ -698,14 +795,14 @@ func props_break() -> bool:
 ## M148: floor prop `i` took a shot: it wobbles a moment.
 func prop_hit(i: int) -> void:
 	_prop_hit[i] = Time.get_ticks_msec() + PROP_WOBBLE_MS
-	_floor.queue_redraw()
+	_redraw_floor()
 
 
 ## M148: a floor prop broke: the walls are built again without it and the floor drawn again.
 func prop_broken() -> void:
 	_prop_hit.clear()
 	_build_walls()
-	_floor.queue_redraw()
+	_redraw_floor()
 
 
 ## M124: the powered part of the buses (from each door inward, RoomLight.power), then the pulses
