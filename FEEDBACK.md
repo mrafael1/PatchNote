@@ -3,6 +3,18 @@
 Raw notes from playtests, newest first. Not decisions: each item becomes work only once the owner
 picks it (then PLAN.md gets the milestone). Logs named here stay outside the repo.
 
+## 2026-12-18: owner playtest notes after M153
+
+Source: owner notes, 2026-12-18. Not built yet; each becomes work once picked (PLAN.md "Still open" lists them).
+
+1. **A shield that leaves and does not come back (visual):** at the end of its animation the shield starts to go and is never shown again, which reads as a bug; a friend thought the hitbox was broken. Likely Flask's OVERCLOCKED shield ring (`kit_actor.gd` `shield`, `mod_flask.gd` `_shield_look`): to check which shield and make its end read as an end.
+2. **The pointer is sometimes not where the aim is:** now and then the mouse pointer does not match the real aim position, mostly during the "délestage" (to confirm with the owner: the shot recoil kick, a dash, a slow-down?), maybe with one gun. Suspect M149's recoil camera kick (`pointer_world` ignores the camera offset; the drawn pointer may not) or a screen shake.
+3. **Locked room needs a rework:** with M153's door shut behind you, Locked room's seal adds little and can leave you stuck. Idea: replace the sealed doors with a chest that gives bonuses when you kill every enemy of the room.
+4. **Weapon damage and late-game balance (to study):** the armory upgrades no weapons, only passives and links; the only damage raises are Fusion, Level-up and the Booster (plus the red link). Without those modules it gets frustrating. Idea: weapon upgrades (+1, +2, +3) for a bit more damage, with harder mob scaling in the last stages so the content does not go by too fast. (Owner's own idea: it lifts the old "only Level-up ranks" rule for this study.)
+5. **Weapons need more difference, the commons most:** the enemy and allied shots look great (M149); the guns should read more apart, starting with the commons (the pistol, shotgun and revolver shots are the same bolt now). Not to fix right away.
+6. **Rewards for clearing rooms (to study):** the rooms cleanse and the polish works; what a clear gives as a reward is to study.
+7. **Liked:** the intro, the game and the end; the enemy shots and the allied bolts; the cleansing rooms.
+
 ## 2026-12-15: owner picks on the second round of pairs
 
 Source: owner picks, 2026-12-15. All built as M138.2 (PLAN 2.75).
