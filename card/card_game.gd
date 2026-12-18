@@ -37,7 +37,7 @@ extends Node2D
 ## way out swaps BOOT SECTOR in place (_corridor_to_run): no reload, the run goes on.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M154"
+const BUILD := "M155"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -4492,8 +4492,10 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 			_drop(&"gem", _clamp(at + Vector2(cos(a), sin(a)) * 44.0, inside))
 		# M77: now and then a gun on the floor (a luck draw on loot_rng; the gun on pick_rng).
 		# M77e (owner playtest): its rarity is drawn by stage (it was always an epic).
-		if gun_chance(Tuning.card_elite_gun_chance, at):
-			drop_gun(at)
+		# M155: the armory sells no gun now: in the late stages the elite drops one more often and rarer.
+		var late: Variant = Tuning.card_elite_late_weights.get(stage_no)
+		if gun_chance(Tuning.card_elite_gun_chance if late == null else Tuning.card_elite_late_gun_chance, at):
+			drop_gun(at, Vector2(0, 70), drop_weights() if late == null else (late as Array))
 	if enemy.get(&"card_no_bits") == true:
 		return   # M79a: a fork's thread drops nothing
 	var hoard := int(enemy.get(&"heap_bits")) if enemy.get(&"heap_bits") != null else 0
@@ -5599,8 +5601,9 @@ func drop_weights() -> Array[int]:
 ## M77e: a gun the hand lacks, its rarity drawn by stage (CardGuns.draw: the tier through the luck
 ## helper, then the gun, on pick_rng), lands on the floor near `at` (world px), `off` from it, in
 ## the room on screen (the elite's and the champion's drop). Returns its id ("": none left).
-func drop_gun(at: Vector2, off := Vector2(0, 70)) -> String:
-	var id := CardGuns.draw(self, RunState.pick_rng, drop_weights(), [], at)
+## M155: `weights` overrides the stage's (the late elites', Tuning.card_elite_late_weights).
+func drop_gun(at: Vector2, off := Vector2(0, 70), weights: Array = []) -> String:
+	var id := CardGuns.draw(self, RunState.pick_rng, drop_weights() if weights.is_empty() else weights, [], at)
 	if id == "":
 		return ""
 	var spot := free_spot(_clamp(at + off, StageRoom.floor_rect().grow(-70.0)))

@@ -2,7 +2,7 @@ class_name KitTerm
 extends RefCounted
 ## M71c (PLAN 0.16.6): the diagnostic terminal's art. M74b (owner 2026-12-03, the v14 mockup's
 ## armory, scenes 5a-5d): the terminal is a room the player walks in. A wall of machines along
-## the top (the computer with the two weapon offers and the heart, each with its price; the
+## the top (the computer with the gun bench (M155; two weapon offers before) and the heart, each with its price; the
 ## bits count and the hearts under it; the module socket with its hatch; the STAGE n / DEPLOY
 ## plate), a free floor under it, and the upgrade machine standing on the floor's right (one
 ## socket, a CONFIRM button at 250 bits, a RANDOM dice at 100). Art px of the room (the game
@@ -52,6 +52,12 @@ static func crt_rect(_w := REF_W, _h := 288) -> Rect2i:
 static func weapon_rect(slot: int) -> Rect2i:
 	var c := crt_rect()
 	return Rect2i(c.position.x + 6 + slot * 58, c.position.y + 1, 50, 72)
+
+
+## M155: the gun bench: the two weapon cards' place (the gun in hand, its +N, the next step, its price).
+static func bench_rect() -> Rect2i:
+	var c := crt_rect()
+	return Rect2i(c.position.x + 6, c.position.y + 1, 108, 72)
 
 
 static func heal_rect() -> Rect2i:
@@ -253,9 +259,10 @@ static func room_bg(w: int, h: int) -> KitBuf:
 
 ## The wall's machines as the armory stands now (one buffer, w x WALL_H). `st` (plain values):
 ## bits, deny (the count flashes red), minus (bits being spent, shown beside the count), hearts,
-## max, weapons [{gun, price, can, sold, rank, pips, mag}], heal {price, can, full}, module
-## {id, tag, title, price, can, sold} ({}: none), near (the item the player stands at: "weapon0",
-## "weapon1", "heal", "module" or ""). M74e: the door is not on it (exit_door: it moves).
+## max, bench {gun (its look), tier, plus, max, price, can, rank, pips, open, mag, step, blink} ({}: no gun
+## in hand; M155, it replaced the two weapon cards), heal {price, can, full}, module {id, tag, title, price,
+## can, sold} ({}: none), near (the item the player stands at: "bench", "heal", "module" or ""). M74e: the
+## door is not on it (exit_door: it moves).
 static func wall(w: int, st: Dictionary) -> KitBuf:
 	var g := KitBuf.new(w, WALL_H)
 	var k := KitArt.ink()
@@ -276,20 +283,8 @@ static func wall(w: int, st: Dictionary) -> KitBuf:
 	g.rect(sx, sy, sw, sh, SCREEN)
 	for q: Array in [[sx - 7, sy - 7], [sx + sw + 5, sy - 7], [sx - 7, sy + sh + 5], [sx + sw + 5, sy + sh + 5]]:
 		g.rect(q[0], q[1], 2, 2, k).put(q[0], q[1], gy[4])
-	var weapons: Array = st.get("weapons", [])
-	for i in weapons.size():
-		var wp: Dictionary = weapons[i]
-		var r := weapon_rect(i)
-		var sold := bool(wp.get("sold", false))
-		var mag := int(wp.get("mag", 6))
-		var card := KitTower.weapon_card(String(wp.get("gun", "")), not sold, 0, int(wp.get("rank", 1)), mag, mag, false, int(wp.get("pips", 5)), false, false, int(wp.get("open", 99)),
-				false, CardGuns.tier(String(wp.get("gun", ""))))   # M77: the plate shows the rarity
-		g.blit(card, r.position.x + 3 - KitTower.CARD_PAD.x, r.position.y + 1 - KitTower.CARD_PAD.y)
-		if sold:
-			label_pill(g, r.position.x + 3, r.position.y + 57, 44, "SOLD")
-		else:
-			pill(g, r.position.x + 3, r.position.y + 57, 44, int(wp.get("price", 0)), bool(wp.get("can", false)))
-	g.rect(sx + 59, sy + 6, 1, 62, m[1]).rect(sx + 117, sy + 6, 1, 62, m[1])
+	bench(g, st.get("bench", {}))
+	g.rect(sx + 117, sy + 6, 1, 62, m[1])
 	var hr := heal_rect()
 	var heal: Dictionary = st.get("heal", {})
 	_blit_s(g, KitArt.sprite("heart"), hr.position.x + 14, hr.position.y + 10, 3)
@@ -301,9 +296,8 @@ static func wall(w: int, st: Dictionary) -> KitBuf:
 		pill(g, hr.position.x + 6, hr.position.y + 57, 44, int(heal.get("price", 0)), bool(heal.get("can", false)))
 	for y in range(sy + 1, sy + sh, 2):
 		g.tint(sx, y, sw, 1, KitArt.alpha(m[3], 0.05))
-	for i in weapons.size():
-		if near == "weapon%d" % i:
-			brackets(g, weapon_rect(i).grow(1), Color.WHITE)
+	if near == "bench":
+		brackets(g, bench_rect().grow(1), Color.WHITE)
 	if near == "heal":
 		brackets(g, heal_rect().grow(1), Color.WHITE)
 	# The wiring between the wall's readouts (nothing floats: the computer feeds the bits count
@@ -341,6 +335,54 @@ static func wall(w: int, st: Dictionary) -> KitBuf:
 	# The PASSIVES display over the door (its lit slots are the node's: they change every frame).
 	passives_frame(g, pa.x, pa.y)
 	return g
+
+
+## M155 (mockup v56b): the gun bench on the computer's glass. Left, the gun in hand as the HUD's card
+## (its rarity plate) over its price (MAX at the cap); right, UPGRADE, three pips (gold: bought; the
+## newest blinks white while `blink` is 1), +N, the next step's damage in gold and what the gun has now
+## in bone on a solid ink strip (owner: the mockup's grey on the dither read poorly). No gun: EMPTY HAND.
+static func bench(g: KitBuf, b: Dictionary) -> void:
+	var r := bench_rect()
+	var x0 := r.position.x
+	var y0 := r.position.y
+	var k := KitArt.ink()
+	var gd := KitArt.ramp("gold")
+	var m := KitArt.ramp("mint")
+	var bone := KitArt.ramp("bone")
+	if b.is_empty():
+		KitArt.text(g, "EMPTY HAND", x0 + (r.size.x - KitArt.text_width("EMPTY HAND")) / 2, y0 + 30, m[2])
+		return
+	var plus := int(b.get("plus", 0))
+	var top := int(b.get("max", 3))
+	var step := int(b.get("step", 15))
+	var mag := int(b.get("mag", 6))
+	var card := KitTower.weapon_card(String(b.get("gun", "")), true, 0, int(b.get("rank", 1)), mag, mag, false, int(b.get("pips", 5)), false, false,
+			int(b.get("open", 99)), false, int(b.get("tier", 0)))
+	g.blit(card, x0 + 3 - KitTower.CARD_PAD.x, y0 + 1 - KitTower.CARD_PAD.y)
+	if plus >= top:
+		label_pill(g, x0 + 3, y0 + 57, 44, "MAX")
+	else:
+		pill(g, x0 + 3, y0 + 57, 44, int(b.get("price", 0)), bool(b.get("can", false)))
+	var x1 := x0 + 54
+	KitArt.text(g, "UPGRADE", x1, y0 + 3, m[3])
+	var blink := int(b.get("blink", -1))
+	for i in top:
+		var px := x1 + i * 12
+		var py := y0 + 15
+		g.rect(px, py, 10, 10, k)
+		if i < plus:
+			var white := blink == 1 and i == plus - 1
+			g.rect(px + 1, py + 1, 8, 8, Color.WHITE if white else gd[3]).rect(px + 1, py + 1, 8, 2, Color.WHITE if white else gd[4])
+		else:
+			g.rect(px + 1, py + 1, 8, 8, KitArt.c("grey", 0)).rect(px + 1, py + 7, 8, 2, KitArt.c("grey", 1))
+	KitArt.text(g, "MAX" if plus >= top else "+%d" % plus, x1 + top * 12 + 1, y0 + 16, gd[4] if plus >= top else bone[3])
+	if plus < top:
+		KitArt.text(g, "+%d%% DMG" % step, x1, y0 + 31, gd[4])
+	else:
+		KitArt.text(g, "MAXED", x1, y0 + 31, gd[4])
+	var now := "NOW +%d%%" % (step * plus)
+	g.rect(x1 - 2, y0 + 42, KitArt.text_width(now) + 4, 11, k)
+	KitArt.text(g, now, x1, y0 + 43, bone[4] if plus > 0 else bone[2])
 
 
 # --- the wall's electronics --------------------------------------------------------------------------

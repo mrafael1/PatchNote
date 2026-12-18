@@ -5,6 +5,11 @@ extends Node2D
 ## each; a full hand asks which slot it replaces), a heart (Tuning.card_term_heal_price, while
 ## one is missing), the module in the socket (a prototype, Tuning.card_term_module_price), the
 ## two module upgrades, DEPLOY. No weapon rank is sold: Level-up is the only source.
+## M155 (owner 2026-12-18, mockup v56b): the wall sells no gun now. In the two weapon cards' place,
+## the GUN BENCH: the gun in hand +1 / +2 / +3 (Tuning.card_gun_plus_prices; each step
+## Tuning.card_gun_plus_step more damage on that gun, Weapon.card_plus). It shows whatever gun is in
+## hand (Q / the wheel switches it), MAX at +3; no cap a visit, the price is the limit. Damage only:
+## Level-up keeps the ranks. The wall is a choice of three: the bench, the module, the heart.
 ##
 ## M74b (owner 2026-12-03, the v14 armory): the terminal is a ROOM the player walks in, with no
 ## pause. This node lives in the world (under the player), scaled to art px: its origin is the
@@ -77,19 +82,18 @@ var sel := -1                ## the item the player stands at (-1 none): rows, t
 var module_id := ""          ## the module in the socket ("" none)
 var module_sold := false
 var stage_no := 1
-var bought: Array[String] = []   ## what was bought, in order ("weapon:laser", "heal", "module:gold", "upgrade:gold")
+var bought: Array[String] = []   ## what was bought, in order ("gun_up:pistol:1", "heal", "module:gold", "upgrade:gold")
 var size := Vector2i(432, 288)   ## the room, art px
-var weapon_ids: Array[String] = []   ## the two weapons on sale (fewer when the pool is short)
-var weapon_sold: Array[bool] = []
+## M155: the wall's offers before the heart (the gun bench): rows()[0] is the bench, rows()[OFFERS] the heart.
+const OFFERS := 1
+const PLUS_FX := 0.6         ## M155: a bought step's pip blinks this long (reduce_flashing: lit at once)
+var _plus_at := -100000      ## M155: when the last step was bought (msec, _now)
 var loaded := {}             ## CHOOSE: {bay, id, state} the chip waiting in the socket ({} none)
 var dragging := {}           ## {bay, id, state, at (art px)} the chip under the mouse ({} none)
 var flashing := {}           ## {bay, id, state (before), t0, pulled} the upgrade running ({} none)
 var done := {}               ## {id, state (before), t0} the result on the screen
 var top: Node2D              ## the game's overlay on the machine's art layer (the dragged chip)
 var time_shift := 0          ## msec (tests)
-var weapon_id: String:       ## the first weapon on sale ("" none)
-	get:
-		return weapon_ids[0] if not weapon_ids.is_empty() else ""
 var _walls: Node2D
 var _happy := false
 var _deny_at := -100000
@@ -147,7 +151,7 @@ func _now() -> int:
 	return Time.get_ticks_msec() + time_shift
 
 
-## Opens on the run as it is. The module in the socket and both weapons: one draw from `rng`.
+## Opens on the run as it is. The module in the socket: one draw from `rng` (M155: no gun draws).
 func open(p_game: CardGame, rng: RandomNumberGenerator, p_stage_no := 1, p_by_door := false) -> void:
 	game = p_game
 	by_door = p_by_door
@@ -165,19 +169,7 @@ func open(p_game: CardGame, rng: RandomNumberGenerator, p_stage_no := 1, p_by_do
 			cands.append(id)
 	module_id = cands[roll % cands.size()] if not cands.is_empty() else ""
 	module_sold = false
-	weapon_ids = []
-	weapon_sold = []
-	# M77: the two weapons by rarity (CardGuns.draw: a tier, then a gun in it; Lucky 7 raises it).
-	# M154: the later armories lean to the rarer guns (Tuning.card_armory_weights), still rank 1.
-	var weights: Array = Tuning.card_armory_weights.get(stage_no, Tuning.card_rarity_weights)
-	var first := CardGuns.draw(game, rng, weights)
-	if first != "":
-		weapon_ids.append(first)
-		var second := CardGuns.draw(game, rng, weights, [first])
-		if second != "":
-			weapon_ids.append(second)
-	for id in weapon_ids:
-		weapon_sold.append(false)
+	_plus_at = -100000
 	loaded = {}
 	dragging = {}
 	flashing = {}
@@ -285,14 +277,15 @@ func _health() -> Health:
 
 # --- what is on sale -----------------------------------------------------------------------------
 
-## The things to buy, as KitTerm and the tests read them: the weapons on sale, the heart, the
-## machine's RANDOM dice ("up_random") and its CONFIRM ("up_pick").
+## The things to buy, as KitTerm and the tests read them: the gun bench ("gun_up", M155), the heart,
+## the machine's RANDOM dice ("up_random") and its CONFIRM ("up_pick").
 func rows() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for i in weapon_ids.size():
-		var sold := weapon_sold[i] or game.loadout().held(StringName(weapon_ids[i])) != null
-		out.append({"kind": "weapon", "gun": weapon_ids[i], "price": -1 if sold else gun_price(weapon_ids[i]), "sold": sold,
-			"can": not sold and game.bits >= gun_price(weapon_ids[i])})
+	var w := hand()
+	var plus := w.card_plus if w != null else 0
+	var price := plus_price(plus) if w != null else -1
+	out.append({"kind": "gun_up", "gun": String(w.def.id) if w != null else "", "plus": plus, "price": price,
+		"can": price >= 0 and game.bits >= price})
 	var h := _health()
 	var missing := roundi(h.max_hp()) - ceili(h.hp() - 0.001)
 	out.append({"kind": "heal", "hearts": ceili(h.hp() - 0.001), "max": roundi(h.max_hp()), "price": Tuning.card_term_heal_price if missing > 0 else -1,
@@ -333,19 +326,37 @@ func module_index() -> int:
 
 
 func random_index() -> int:
-	return weapon_ids.size() + 1
+	return OFFERS + 1
 
 
 func pick_index() -> int:
-	return weapon_ids.size() + 2
+	return OFFERS + 2
+
+
+## M155: the gun the bench works on: the one in hand (null: none).
+func hand() -> Weapon:
+	var lo := game.loadout() if game != null and is_instance_valid(game.player) else null
+	return lo.current() if lo != null else null
+
+
+## M155: the price of the step after +`plus` (-1: at the cap).
+static func plus_price(plus: int) -> int:
+	var prices := Tuning.card_gun_plus_prices
+	return prices[plus] if plus >= 0 and plus < prices.size() else -1
+
+
+## M155: the bought step's blink, 0..1 (1: over, or reduce_flashing).
+func plus_fx_u() -> float:
+	if SaveGame.reduce_flashing():
+		return 1.0
+	return clampf((_now() - _plus_at) / (PLUS_FX * 1000.0), 0.0, 1.0)
 
 
 ## Item `i`'s rect, art px of the room.
 func item_rect(i: int) -> Rect2:
-	var n := weapon_ids.size()
-	if i < n:
-		return Rect2(KitTerm.weapon_rect(i))
-	if i == n:
+	if i == 0:
+		return Rect2(KitTerm.bench_rect())
+	if i == OFFERS:
 		return Rect2(KitTerm.heal_rect())
 	if i == random_index():
 		return Rect2(KitTerm.dice_rect(size.x))
@@ -669,17 +680,17 @@ func buy(i: int) -> bool:
 		return false
 	var price := int(r["price"])
 	match String(r["kind"]):
-		"weapon":
-			# M77c (owner 2026-12-04): paid now, the gun drops onto the armory's floor under its
-			# screen, as a bought module drops out of the hatch; E there takes it (the free slot, or
-			# a swap with the gun in hand, which drops in its place). No "which slot" panel.
-			var gun := String(r["gun"])
+		"gun_up":
+			# M155: the gun in hand, one step up, at once (it stays on that gun).
+			var w := hand()
+			if w == null:
+				return false
 			_spend_to(i)
-			_weapon_paid(i, gun)
-			var px := CardGame.WORLD_PX
-			# Out of E's reach from the wall (REACH), so the next E there still buys.
-			var under := Vector2(item_rect(i).get_center().x * px, floor_world().position.y + (REACH + 40.0) * px)
-			game.floor_guns.place(gun, CardGame.TERMINAL_ROOM, game.free_spot(under), item_rect(i).get_center() * px)
+			game.bits -= price
+			w.card_plus += 1
+			_plus_at = _now()
+			bought.append("gun_up:%s:%d" % [String(w.def.id), w.card_plus])
+			game.perch.say("%s +%d: DAMAGE +%d%%." % [w.def.title.to_upper(), w.card_plus, roundi(Tuning.card_gun_plus_step * 100.0 * w.card_plus)], KitArt.BLOB_HAPPY)
 		"up_random":
 			var roll := RunState.pick_rng.randi_range(0, 9999)
 			var open_bays := game.card.upgradable()
@@ -704,20 +715,6 @@ func buy(i: int) -> bool:
 	_happy = true
 	queue_redraw()
 	return true
-
-
-## M77: a weapon's price here, by its rarity (Tuning.card_term_weapon_prices).
-static func gun_price(gun: String) -> int:
-	var prices := Tuning.card_term_weapon_prices
-	return prices[clampi(CardGuns.tier(gun), 0, prices.size() - 1)]
-
-
-func _weapon_paid(i: int, gun: String) -> void:
-	game.bits -= gun_price(gun)
-	weapon_sold[i] = true
-	bought.append("weapon:%s" % gun)
-	_happy = true
-	queue_redraw()
 
 
 ## The socket's module: paid, it drops out of the hatch onto the floor as a prototype chip.
@@ -989,9 +986,9 @@ func _process(_delta: float) -> void:
 func _near_name() -> String:
 	if sel < 0:
 		return ""
-	if sel < weapon_ids.size():
-		return "weapon%d" % sel
-	if sel == weapon_ids.size():
+	if sel == 0:
+		return "bench"
+	if sel == OFFERS:
 		return "heal"
 	if sel == module_index():
 		return "module"
@@ -1039,16 +1036,21 @@ func _draw() -> void:
 	var k := int(now / 125.0)
 	# The wall of machines, rebuilt when what it shows changes.
 	var r := rows()
-	var weapons: Array = []
-	for i in weapon_ids.size():
-		weapons.append({"gun": weapon_ids[i], "price": int(r[i]["price"]), "can": bool(r[i]["can"]), "sold": bool(r[i]["sold"]),
-			"rank": 1, "pips": game.cells_open() if game.card.module("level_up") != null else 0, "open": game.cells_open(), "mag": CardGame.mag_of(StringName(weapon_ids[i]))})
-	var heal := r[weapon_ids.size()]
+	# M155: the gun bench shows the gun in hand as the HUD's card does (its rank, its rarity).
+	var bench := {}
+	var w := hand()
+	if w != null:
+		var u := plus_fx_u()
+		bench = {"gun": CardGuns.look_of(w), "tier": CardGuns.tier(String(w.def.id)), "plus": w.card_plus, "max": Tuning.card_gun_plus_prices.size(),
+			"price": int(r[0]["price"]), "can": bool(r[0]["can"]), "rank": w.rank, "pips": game.cells_open() if game.card.module("level_up") != null else 0,
+			"open": game.cells_open(), "mag": CardGame.mag_of(w.def.id), "step": roundi(Tuning.card_gun_plus_step * 100.0),
+			"blink": -1 if u >= 1.0 else int(int(u * 8.0) % 2 == 0)}
+	var heal := r[OFFERS]
 	var minus := 0
 	if spending():
 		minus = Tuning.card_term_up_pick_price if bought.size() > 0 and String(bought.back()).begins_with("upgrade") and flashing.get("pulled", true) == false else 0
 	var near := _near_name()
-	var st := {"bits": game.bits, "deny": denied(), "minus": minus, "hearts": int(heal["hearts"]), "max": int(heal["max"]), "weapons": weapons,
+	var st := {"bits": game.bits, "deny": denied(), "minus": minus, "hearts": int(heal["hearts"]), "max": int(heal["max"]), "bench": bench,
 		"heal": {"price": Tuning.card_term_heal_price, "can": bool(heal["can"]), "full": int(heal["price"]) < 0},
 		"module": module_state(), "near": near if near != "deploy" else ""}
 	var key_s := str(st) + str(size)

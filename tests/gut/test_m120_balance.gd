@@ -84,11 +84,13 @@ func test_the_stage_ramp_grows_a_quarter_slower() -> void:
 	var ramp: Array[float] = Tuning.card_stage_hp
 	assert_eq(ramp.size(), OLD_STAGE_HP.size(), "one value per stage, shown STAGE 1-7")
 	for i in ramp.size():
-		assert_almost_eq(ramp[i], 1.0 + 0.15 * i, 0.0001, "shown STAGE %d: x%.2f" % [i + 1, 1.0 + 0.15 * i])
-		if i > 0:
+		if i < 3:   # M155 (owner 2026-12-18, v56b) raised shown STAGE 4-7 to 1.5, 1.7, 2.05, 2.3
+			assert_almost_eq(ramp[i], 1.0 + 0.15 * i, 0.0001, "shown STAGE %d: x%.2f" % [i + 1, 1.0 + 0.15 * i])
+		if i > 0 and i < 3:
 			assert_lt(ramp[i], OLD_STAGE_HP[i], "shown STAGE %d is lower than before" % (i + 1))
 			assert_almost_eq(ramp[i] - 1.0, (OLD_STAGE_HP[i] - 1.0) * 0.75, 0.0001, "the growth is cut by 25%")
 		assert_almost_eq(CardFoes.common_hp(i), Tuning.card_hp_all * ramp[i], 0.0001)
+	assert_eq(ramp.slice(3), [1.5, 1.7, 2.05, 2.3] as Array[float], "M155: the late stages")
 
 
 func test_the_ladybug_and_the_troy_horse_have_less_base_hp() -> void:

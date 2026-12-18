@@ -328,8 +328,8 @@ func test_enemy_shots_are_a_step_faster_and_are_glyph_key_caps() -> void:
 func test_stage_6_numbers() -> void:
 	assert_eq(Tuning.card_s6_enemies, 2.1)
 	assert_eq(Tuning.card_s6_enemies_max, 13)
-	assert_eq(Tuning.card_stage_hp[6], 1.9)   # M120: the flatter ramp (2.2 before)
-	assert_eq(Tuning.card_stage_hp.slice(0, 6), [1.0, 1.15, 1.3, 1.45, 1.6, 1.75] as Array[float], "the earlier stages' ramp (M120: the flatter one)")
+	assert_eq(Tuning.card_stage_hp[6], 2.3)   # M120: the flatter ramp (2.2 before); M155: 1.9 -> 2.3
+	assert_eq(Tuning.card_stage_hp.slice(0, 6), [1.0, 1.15, 1.3, 1.5, 1.7, 2.05] as Array[float], "the earlier stages' ramp (M120: the flatter one; M155)")
 	assert_eq(Tuning.card_stage_rooms.slice(0, 5), [9, 11, 13, 13, 13] as Array[int])
 	await _boot(7, 6)
 	await _clear()

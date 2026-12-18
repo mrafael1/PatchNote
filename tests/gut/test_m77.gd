@@ -223,22 +223,13 @@ func test_the_tier_draw_follows_the_weights() -> void:
 			"a tier with nothing left weighs nothing")
 
 
-func test_the_armory_offers_two_new_guns_priced_by_rarity() -> void:
+## M155: the armory sells no gun now (its bench upgrades the one in hand; test_m155.gd).
+func test_the_armory_offers_no_gun() -> void:
 	await _boot()
 	assert_true(game.dev_room("terminal"))
 	await wait_physics_frames(2)
-	var t := game.terminal
-	assert_eq(t.weapon_ids.size(), 2)
-	assert_ne(t.weapon_ids[0], t.weapon_ids[1])
-	for g in t.weapon_ids:
-		assert_true(g in CardGuns.POOL)
-		assert_null(_lo().held(StringName(g)))
-	for r: Dictionary in t.rows():
-		if String(r.get("kind", "")) == "weapon":
-			assert_eq(int(r["price"]), CardTerminal.gun_price(String(r["gun"])))
-	assert_eq(CardTerminal.gun_price("pistol"), 40)
-	assert_eq(CardTerminal.gun_price("laser"), 60)
-	assert_eq(CardTerminal.gun_price("firewall"), 90)
+	for r: Dictionary in game.terminal.rows():
+		assert_ne(String(r.get("kind", "")), "weapon")
 
 
 func test_lucky_7_overclocked_raises_the_draw_to_the_top_tier() -> void:

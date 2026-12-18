@@ -203,6 +203,7 @@ static func fuse(lo: Loadout, state: int) -> Weapon:
 	w.card_mods = a.card_mods.duplicate(true)
 	keep_mods(w, b)
 	w.shots = a.shots + b.shots
+	w.card_plus = maxi(a.card_plus, b.card_plus)   # M155: the higher +N of the two
 	if a.card_endless or b.card_endless:
 		w.card_endless = true
 	lo.slots = [w]
@@ -319,6 +320,7 @@ static func infuse(lo: Loadout, charges := 1) -> Weapon:
 	_keep_six(legend, six)
 	keep_mods(legend, other)   # M117.6: the absorbed gun's bullet mods stay too
 	legend.shots += other.shots
+	legend.card_plus = maxi(legend.card_plus, other.card_plus)   # M155: the higher +N of the two
 	if other.card_endless:
 		legend.card_endless = true
 	legend.set_meta(&"card_infused", six)

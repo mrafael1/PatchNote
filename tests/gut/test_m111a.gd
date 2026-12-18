@@ -305,9 +305,9 @@ func test_enemy_shots_are_a_step_faster_than_the_rasters() -> void:
 func test_stage_5_numbers() -> void:
 	assert_eq(Tuning.card_s5_enemies, 2.0)
 	assert_eq(Tuning.card_s5_enemies_max, 13)
-	assert_eq(Tuning.card_stage_hp[5], 1.75)   # M120: the flatter ramp (2.0 before)
+	assert_eq(Tuning.card_stage_hp[5], 2.05)   # M120: the flatter ramp (2.0 before); M155: 1.75 -> 2.05
 	assert_eq(Tuning.card_s5_share, [50, 25, 15] as Array[int])
-	assert_eq(Tuning.card_stage_hp.slice(0, 5), [1.0, 1.15, 1.3, 1.45, 1.6] as Array[float], "the earlier stages' ramp (M120: the flatter one)")
+	assert_eq(Tuning.card_stage_hp.slice(0, 5), [1.0, 1.15, 1.3, 1.5, 1.7] as Array[float], "the earlier stages' ramp (M120: the flatter one; M155)")
 	assert_eq(Tuning.card_shot_speed.slice(0, 5), [1.0, 1.0, 1.0, 1.0, 1.1] as Array[float])
 	await _boot(7, 5)
 	await _clear()

@@ -135,32 +135,21 @@ func test_e_buys_both_weapons_the_heart_and_the_module_onto_the_floor() -> void:
 	assert_eq(t.near_item(), -1, "the entry is near nothing")
 	game.press(&"interact")
 	assert_eq(game.bits, 1000, "E in the middle buys nothing")
-	# M77c: both weapons drop on the armory's floor, paid at once (no "which slot" panel).
+	# M155: the gun bench: E there upgrades the gun in hand, twice in a visit (the price is the limit).
 	_under(0)
 	assert_eq(t.near_item(), 0)
-	var first := t.weapon_ids[0]
 	game.press(&"interact")
-	assert_eq(lo.slots.size(), 1, "on the floor, not in the hand")
-	assert_eq(game.bits, 1000 - CardTerminal.gun_price(first))
-	_under(1)
-	var second := t.weapon_ids[1]
+	assert_eq(lo.current().card_plus, 1)
+	assert_eq(game.bits, 1000 - Tuning.card_gun_plus_prices[0])
 	game.press(&"interact")
-	assert_eq(game.panels.mode, &"")
-	assert_eq(game.bits, 1000 - CardTerminal.gun_price(first) - CardTerminal.gun_price(second))
-	assert_eq(game.floor_guns.count_in(CardGame.TERMINAL_ROOM), 2)
-	# E on the first fills the free slot; E on the second swaps it with the gun in hand.
-	game.floor_guns.take(0)
-	assert_eq(String(lo.slots[1].def.id), first)
-	lo.active = 1
-	game.floor_guns.take(0)
-	assert_eq(String(lo.slots[1].def.id), second)
-	assert_eq(String(game.floor_guns.guns[0]["gun"]), first, "the gun in hand dropped")
-	game.floor_guns.clear()
+	assert_eq(lo.current().card_plus, 2)
+	assert_eq(game.bits, 1000 - Tuning.card_gun_plus_prices[0] - Tuning.card_gun_plus_prices[1])
+	assert_eq(game.floor_guns.count_in(CardGame.TERMINAL_ROOM), 0, "no gun on the floor")
 	# The heart, while one is missing.
 	var h := Component.find(game.player, Health) as Health
 	h.hp_ratio = (h.max_hp() - 1.0) / h.max_hp()
 	var hearts := _hearts()
-	_under(t.weapon_ids.size())
+	_under(CardTerminal.OFFERS)
 	game.press(&"interact")
 	assert_eq(_hearts(), hearts + 1)
 	assert_true("heal" in t.bought)
@@ -196,7 +185,7 @@ func test_e_buys_both_weapons_the_heart_and_the_module_onto_the_floor() -> void:
 func test_a_price_too_high_is_refused_and_flashes_the_count() -> void:
 	await _boot()
 	var t := game.terminal
-	var price := CardTerminal.gun_price(t.weapon_ids[0])
+	var price := CardTerminal.plus_price(0)
 	game.bits = price - 1
 	_under(0)
 	assert_false(t.interact())
@@ -212,8 +201,7 @@ func test_a_price_too_high_is_refused_and_flashes_the_count() -> void:
 	assert_eq(game.floor_guns.guns.size(), 0)
 	_under(0)
 	assert_true(t.click(t.item_rect(0).get_center()))
-	assert_eq(game.floor_guns.guns.size(), 1, "M77c: bought onto the floor")
-	game.floor_guns.clear()
+	assert_eq(game.loadout().current().card_plus, 1, "M155: the bench's step, on the gun in hand")
 	# Keys 1-7 are gone.
 	assert_false(t.key(_key(KEY_1)))
 	assert_false(t.key(_key(KEY_1 + t.deploy_index())))
@@ -316,11 +304,11 @@ func test_drag_drop_then_confirm_costs_200_cancel_is_free_overclocked_is_refused
 	assert_false(t.load_bay(1))
 	assert_true(t.denied())
 	assert_eq(game.tower.hold_bay, -1)
-	# CONFIRM (a click on it): 200 (M113.6), the flash, the chip back in its bay one state up.
+	# CONFIRM (a click on it): 150 (M155), the flash, the chip back in its bay one state up.
 	assert_true(t.load_bay(2))
 	assert_true(t.click(Vector2(KitTerm.confirm_rect(w).get_center())))
 	assert_eq(game.bits, 1000 - Tuning.card_term_up_pick_price)
-	assert_eq(Tuning.card_term_up_pick_price, 200)   # M113.6: 150 -> 200
+	assert_eq(Tuning.card_term_up_pick_price, 150)   # M113.6: 150 -> 200; M155: -> 150
 	assert_false(game.card.has("booster"))
 	assert_false(t.flashing.is_empty())
 	t.finish_flash()

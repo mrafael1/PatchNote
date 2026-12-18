@@ -133,10 +133,10 @@ func test_the_mascot_offers_no_core_without_a_prototype() -> void:
 	assert_true(CardOffers.is_upgrade(o), "a prototype: the stage's owed core")
 
 
-func test_the_armory_still_overclocks_at_150_and_200() -> void:
+func test_the_armory_still_overclocks_at_100_and_150() -> void:
 	await _boot()
-	assert_eq(Tuning.card_term_up_random_price, 150)
-	assert_eq(Tuning.card_term_up_pick_price, 200)
+	assert_eq(Tuning.card_term_up_random_price, 100)   # M155 (owner 2026-12-18): 150 -> 100
+	assert_eq(Tuning.card_term_up_pick_price, 150)   # M155: 200 -> 150
 	game.card.slot_in("gold", 0, CardModule.ONE)
 	assert_eq(game.card.upgradable(), [0] as Array[int], "the armory's draw keeps 1.0 modules")
 	assert_eq(game.upgrade_random(), 0)

@@ -437,7 +437,7 @@ func test_the_teleporter_after_the_boss_opens_the_terminal() -> void:
 func test_terminal_heal_and_module() -> void:
 	await _boot(7, "terminal")
 	var t := game.terminal
-	var heal := t.weapon_ids.size()   # M74: the rows are the weapons on sale, the heart, the two upgrades
+	var heal := CardTerminal.OFFERS   # M155: the rows are the gun bench, the heart, the two upgrades
 	assert_eq(String(t.rows()[heal]["kind"]), "heal")
 	game.bits = 500
 	assert_false(t.buy(heal), "no heart missing")
@@ -726,39 +726,29 @@ func test_the_reel_pops_over_the_kill_and_its_result_goes_where_it_applies() -> 
 	assert_almost_eq(Tuning.card_gold_spin_s, ReelPop.SPIN, 0.001, "the widget's reel stops when the room's does")
 
 
-func test_the_terminal_sells_a_second_weapon_and_shows_a_price_too_high() -> void:
+## M155: the wall sells no gun: its bench upgrades the gun in hand (it was: a second weapon on sale).
+func test_the_terminal_upgrades_the_gun_in_hand_and_shows_a_price_too_high() -> void:
 	await _boot(7, "terminal")
 	var t := game.terminal
 	var lo := game.loadout()
 	assert_eq(lo.slots.size(), 1)
 	var rows := t.rows()
-	assert_eq(String(rows[1]["kind"]), "weapon", "slot 2 is empty: a weapon is on sale")
-	var gun := String(rows[1]["gun"])
-	assert_ne(gun, "pistol")
-	assert_eq(int(rows[1]["price"]), Tuning.card_term_weapon_price)
-	game.bits = Tuning.card_term_weapon_price - 1
-	assert_false(t.buy(1))
+	assert_eq(String(rows[0]["kind"]), "gun_up")
+	assert_eq(String(rows[0]["gun"]), "pistol", "the gun in hand")
+	assert_eq(int(rows[0]["price"]), Tuning.card_gun_plus_prices[0])
+	game.bits = Tuning.card_gun_plus_prices[0] - 1
+	assert_false(t.buy(0))
 	assert_true(t.denied(), "the count flashes")
-	assert_eq(lo.slots.size(), 1)
-	assert_eq(game.bits, Tuning.card_term_weapon_price - 1)
+	assert_eq(lo.slots[0].card_plus, 0)
 	game.bits = 100
-	assert_true(t.buy(1))
+	assert_true(t.buy(0))
 	assert_true(t.spending(), "the bits fly to the row")
-	# M77c: the gun bought drops on the armory's floor; E there (take) puts it in the free slot.
-	assert_eq(lo.slots.size(), 1)
-	assert_eq(game.floor_guns.count_in(CardGame.TERMINAL_ROOM), 1, "it lies on the armory's floor")
-	assert_true(game.floor_guns.take(0))
-	assert_eq(lo.slots.size(), 2)
-	assert_eq(String(lo.slots[1].def.id), gun)
-	assert_eq(lo.slots[1].rank, 1)
-	assert_eq(game.bits, 100 - Tuning.card_term_weapon_price)
-	assert_true("weapon:%s" % gun in t.bought)
+	assert_eq(lo.slots.size(), 1, "no gun on sale, none bought")
+	assert_eq(lo.slots[0].card_plus, 1)
+	assert_eq(game.bits, 100 - Tuning.card_gun_plus_prices[0])
+	assert_true("gun_up:pistol:1" in t.bought)
 	rows = t.rows()
-	# M74: no rank rows; the weapon rows stay (a sold one says so), then the heart and the upgrades.
-	assert_eq([String(rows[0]["kind"]), String(rows[1]["kind"]), String(rows[2]["kind"])], ["weapon", "weapon", "heal"])
-	assert_true(bool(rows[1]["sold"]))
-	assert_eq(int(rows[1]["price"]), -1)
-	assert_false(t.buy(1), "sold once")
+	assert_eq([String(rows[0]["kind"]), String(rows[1]["kind"])], ["gun_up", "heal"])
 	# M74b: the computer is a small machine on the armory's wall; the floor is the room's.
 	var crt := KitTerm.crt_rect(t.size.x, t.size.y)
 	assert_lt(float(crt.size.x) / t.size.x, 0.5)
