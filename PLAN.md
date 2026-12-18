@@ -338,7 +338,7 @@ Approved as shown ("everything is perfect"; one note, done in the mockup: NIMBUS
 
 Defaults of mine that stand (the owner approved the page without answering its questions one by one): a variant keeps two of its slot's enemies and adds its two; NOCLIP and UPLINK break their stage's rule on purpose; the elite layer and the boss themes are for these four stages only for now.
 
-Split: **M161** the music (built, 2.115). **M162** the four elites (today's elite plus one attack each; built, 2.116). **M163** the eight monsters. **M164a-d** the bosses, one a milestone: THE BIN, OVERVOLT, DEFAULT CUBE, NIMBUS. M162 on change play: each needs a new hash ref only if the default (no-variant) hashed run moves, which it should not.
+Split: **M161** the music (built, 2.115). **M162** the four elites (today's elite plus one attack each; built, 2.116). **M163** the eight monsters (built, 2.117). **M164a-d** the bosses, one a milestone: THE BIN, OVERVOLT, DEFAULT CUBE, NIMBUS. M162 on change play: each needs a new hash ref only if the default (no-variant) hashed run moves, which it should not.
 
 ## 1. Contracts
 
@@ -523,6 +523,7 @@ top-level keys (`card_discovered`, `combos_seen`, `last_build`, `card_bytes`, `c
 | M160.1 | **Polish: hot rounds pierce, boss bar placement** | owner 2026-12-18 bug pass | see 2.114 |
 | M161 | **The new stages' own music (mockup v61)** | owner 2026-12-18 on v61 ("everything is perfect, stage / bosses / music"): 0.22 | see 2.115 |
 | M162 | **The new stages' own elites (mockup v61)** | 0.22: THE BREAKER, UNDELETE, NOCLIP, THUNDERHEAD | see 2.116 |
+| M163 | **The new stages' own monsters (mockup v61)** | 0.22: FUSE, SURGE, TEMP, CRUMPLE, T-POSE, GIZMO, DRIZZLE, UPLINK | see 2.117 |
 | M130 | **The MAGNET module and its four pairs** | owner picks 2026-12-14 (FUTURE_MODULES "New modules"): Magnet (LOOT, teeth mint / violet): every pickup the room drops flies to you; 1.0 bends enemy shots coming at you; OC far bits orbit you and hit; evolved through walls + floor guns slide to the feet; pairs POLARITY (Grapple), COLD STORAGE (Bank), LIGHTNING ROD (Parry), SCRAPYARD (Crates), card-wide (built: 2.56) | new test_m130 (14); test_m73 / m109 / m117_5 / m74 / m74d / m75 / m77 / m80 / m94 / m118 counts; captures `.check/m130` |
 | M129 | **Nine secret pairs and two legendaries on today's modules** | owner picks 2026-12-14 (FUTURE_MODULES "Ideas the owner liked, 2026-12-13"): SPIN CYCLE, LAST CALL, HIVE MIND, PATIENT ZERO, RICOCHET, PIGGYBACK, TIME BOMB, DOUBLE OR NOTHING, SPEED LOADER (pairs, card-wide) and the legendaries STAMPEDE (Trainer + Swarm + Grapple) and BLADE DANCE (Katana + Parry + Slow motion), card-wide, with their showcase; the CODEX holds them on two boards (built: 2.55) | new test_m129 (16); test_m80 / m118 / m127 counts; captures `.check/m129` |
 | M128.3 | **STRATEGY DECK: the hand's cards side by side** | owner rule (the key shows on each card; `.check/m128_2/11_hand.png` hid the 3 and 4 and cut HITS NOW): cards 52 px wide, 55 px apart (no overlap; the selected one's brackets in the 3 px gap), the panel still fits the 27-column room (built: 2.54) | test_m128_2 +1 (12); captures `.check/m128_3` |
@@ -2243,7 +2244,24 @@ Owner 2026-12-18 on mockup v60: (1) all four stages, (2) each slot that has one 
 
 **Review.** Captures (`tools/card_variant_elite_shots.gd`, `.check/m162`): each elite idle, mid-tell and after. THE BREAKER's lever is down in the tell and both pairs show their dotted charge line after. UNDELETE's red lines reach both files. NOCLIP faces the player with its cone. THUNDERHEAD's bank is grey next to a white one; its mark is a faint violet disc with red dots (readable, not strong on the blue floor).
 
+### 2.117 As built (M163): the new stages' own monsters
+
+- **How they get in.** The slot's layout and spawn list do not change (no draw moves). At spawn time `VariantFoes.swap(variant, id)` turns some of the slot's kinds into the variant's two (a fixed table, `VariantFoes.SWAP`): POWER SUPPLY worm, bomb -> FUSE and glitch -> SURGE (keeps beetle, spy, trojan); RECYCLE BIN collector -> TEMP and racers, fork -> CRUMPLE (keeps leak, pointer); SANDBOX overheat, z-fighter -> T-POSE and shader, raytracer -> GIZMO (keeps tear, dead pixel); THE CLOUD ping, lag spike, reroute -> DRIZZLE and botnet, phisher -> UPLINK (keeps firewall, scanner). Kinds of older stages mixed into a slot stay.
+- **FUSE** (3 HP): a walker; 0.45 s after it dies a ring of sparks hits within 54 px. **SURGE** (4 HP): walks to the nearest live capacitor and plugs in within 46 px; that pair's calm time runs twice as fast (`PsuArcs.plugged`); no attack.
+- **TEMP** (2 HP, slow): four a spawn; each leaves its own file (`temp1` restores one). **CRUMPLE** (5 HP): 0.5 s lane tell, rolls at 330 px/s, three bounces, rests 1.4 s; its roll hurts; it shreds files within 30 px of its roll (`BinRestore.shred_near`, no bits).
+- **T-POSE** (7 HP): slides on one axis at 120 px/s, may turn every 0.9 s, no collision with the world, contact within 36 px. **GIZMO** (5 HP): keeps away; every 5 s marks the free spot nearest the player for 1.4 s, then the room's nearest box (none: a new one) lands there (`SandboxDrops.relocate`, crushes like a drop). Killed first, the box stays.
+- **DRIZZLE** (4 HP): floats over everything to 150 px above the player, one shot straight down every 1.3 s. **UPLINK** (5 HP): stays far; every 3.2 s a gold ring on the player, the shot lands 1 s later within 42 px; no line of sight needed (banks do not hide you).
+- **Shared.** `SkyStrike` (a marked ring, then a hit: FUSE's blast, UPLINK's landing). Sprites in `KitVariants` (same generator). Numbers in Tuning (`psu_fuse_*`, `psu_surge_*`, `bin_temp_*`, `bin_crumple_*`, `sandbox_tpose_*`, `sandbox_gizmo_*`, `cloud_drizzle_*`, `cloud_uplink_*`).
+
+**Deviations.** (1) "Keeps two of its slot's enemies": POWER SUPPLY keeps three (the rare trojan stays). (2) FUSE's blast has a 0.45 s tell (the mockup text says it blows when it dies): a melee kill would otherwise always cost a heart. (3) SURGE speeds the pair's calm time only, not its tell. (4) A GIZMO with no box in the room brings a new one in. (5) No CODEX entries or trainer rows for the eight kinds yet.
+
+**Numbers.** test_m163 11/11 (new; each fails without M163). Card hash and check.ps1: run once at the end of M164.
+
+**Review.** Captures (`tools/card_variant_foe_shots.gd`, `.check/m163`): two moments a stage plus FUSE's ring. FUSEs walk at the player, a SURGE stands plugged next to a capacitor (its cord is dark on the dark floor: hard to see). TEMPs in a group, two CRUMPLEs. A T-POSE on its line, two GIZMOs, a dotted mark under the player. Two DRIZZLEs raining over the player, an UPLINK far off. Fixed after the look: two T-POSEs stacked on one spot (they now push apart), SkyStrike's ring dots doubled in size.
+
 ## 3. Still open (each with a proposed default)
+
+- **M163 (2.117):** which slot kinds each new monster replaces (the table above), the HP and timings, FUSE's 0.45 s blast tell, SURGE's cord colour (dark, hard to see on POWER SUPPLY's floor). Right?
 
 - **M162 (2.116):** my numbers (lever every 6 s, restore every 5 s, fan every 3.5 s, lightning every 4 s, dark bank 1 heart per 0.8 s). THUNDERHEAD's mark is faint on the blue floor: a stronger mark? Right?
 

@@ -42,6 +42,22 @@ func stop() -> void:
 	queue_redraw()
 
 
+## M163: a CRUMPLE rolls over the files within `r` of `at`: shredded (no bits: it was not the player). How many.
+func shred_near(at: Vector2, r: float) -> int:
+	var n := 0
+	var i := files.size() - 1
+	while i >= 0:
+		if (files[i]["at"] as Vector2).distance_to(at) <= r:
+			shreds.append({"at": files[i]["at"], "t": 1.5})
+			files.remove_at(i)
+			shredded += 1
+			n += 1
+		i -= 1
+	if n > 0:
+		queue_redraw()
+	return n
+
+
 ## M162: UNDELETE's attack: every waiting file restores on the next tick. The files it hurried.
 func restore_all() -> int:
 	for f in files:

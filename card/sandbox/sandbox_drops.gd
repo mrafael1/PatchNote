@@ -64,6 +64,32 @@ func stop() -> void:
 	queue_redraw()
 
 
+## M163: a GIZMO's drag ends: the box `from` (size zero: none, it brings a new one) lands on `to`.
+func relocate(from: Rect2i, to: Rect2i) -> void:
+	var list: Array = boxes.get(room_index, [])
+	var i := list.find(from)
+	if i >= 0:
+		list.remove_at(i)
+		boxes[room_index] = list
+		if i < _bodies.size():
+			_bodies[i].queue_free()
+			_bodies.remove_at(i)
+		_dust.erase(from)
+	land(to)
+
+
+## M163: the free spot nearest `at` (size zero: none); a GIZMO's target. No draw.
+func spot_near(at: Vector2) -> Rect2i:
+	var best := Rect2i()
+	var bd := 1e9
+	for q in spots():
+		var d := world_rect(q).get_center().distance_to(at)
+		if d < bd:
+			bd = d
+			best = q
+	return best
+
+
 func room_boxes() -> Array:
 	return boxes.get(room_index, [])
 
@@ -250,6 +276,12 @@ func _draw() -> void:
 			if u < 1.0 and not calm:
 				var c := world_rect(q).grow(u * 18.0)
 				draw_rect(c, KitArt.alpha(KitArt.c("grey", 4), 0.6 * (1.0 - u)), false, PX)
+	for g in get_tree().get_nodes_in_group(&"sandbox_gizmo"):   # M163: where a GIZMO's box will land
+		var t: Rect2i = g.get(&"target")
+		if t.size != Vector2i.ZERO and not g.is_queued_for_deletion():
+			var gb := not calm and float(g.get(&"drag_left")) < 0.35 and int(now / 80.0) % 2 == 0
+			var gt := KitArt.tex_of("sandbox_mark|%d|%d|%d" % [t.size.x, t.size.y, int(gb)], func() -> KitBuf: return KitSandbox.mark(t.size.x * 16, t.size.y * 16, gb))
+			draw_texture_rect(gt, Rect2(Vector2(t.position) * Tuning.TILE, gt.get_size() * PX), false)
 	if spot.size != Vector2i.ZERO:
 		var blink := not calm and left < 0.35 and int(now / 80.0) % 2 == 0
 		var key := "sandbox_mark|%d|%d|%d" % [spot.size.x, spot.size.y, int(blink)]

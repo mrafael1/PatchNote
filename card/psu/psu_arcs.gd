@@ -27,6 +27,9 @@ var _hit: Array[Dictionary] = []           ## per pair: who this arc hurt (insta
 var arcs := 0                              ## arcs snapped (tests)
 var hurt := 0                              ## bodies an arc hurt (tests)
 var _bodies: Array[StaticBody2D] = []
+## M163: pair -> RunState.game_time until which a SURGE is plugged into it (its calm time runs
+## Tuning.psu_surge_mult times as fast). The SURGE renews it each tick.
+var plugged := {}
 
 
 func _ready() -> void:
@@ -222,7 +225,7 @@ func _physics_process(delta: float) -> void:
 	for p in state.size():
 		if not pair_live(p):
 			continue
-		left[p] -= delta
+		left[p] -= delta * (Tuning.psu_surge_mult if state[p] == Arc.CALM and is_plugged(p) else 1.0)
 		if left[p] > 0.0:
 			if state[p] == Arc.SNAP:
 				_zap(p)
@@ -242,6 +245,20 @@ func _physics_process(delta: float) -> void:
 			Arc.SNAP:
 				state[p] = Arc.CALM
 				left[p] = Tuning.psu_arc_every
+
+
+## M163: true while a SURGE is plugged into pair `p`.
+func is_plugged(p: int) -> bool:
+	return float(plugged.get(p, 0.0)) > RunState.game_time
+
+
+## M163: the live capacitor nearest `at` (-1: none).
+func nearest_cap(at: Vector2) -> int:
+	var best := -1
+	for i in caps.size():
+		if not is_burst(i) and pair_live(i / 2) and (best < 0 or caps[i].distance_squared_to(at) < caps[best].distance_squared_to(at)):
+			best = i
+	return best
 
 
 func _held() -> bool:

@@ -194,7 +194,10 @@ static func spawn(id: String, at: Vector2, stage_no := 1, variant := "") -> Node
 		if stage_no == 6:
 			return SourceFoes.spawn("compiler", at)   # M112b: stage 6's boss, THE COMPILER
 		return RunState.spawn(BOSS_SCENE, at, {&"from_spawner": true})
+	id = VariantFoes.swap(variant, id)   # M163: a variant stage's own two kinds stand in for some of its slot's
 	var ramp := 1.0 if id == "trojan" else common_hp(stage_no)   # M103: every common enemy, by stage (M103.1 owner: not the trojan, it had plenty)
+	if VariantFoes.has(id):
+		return VariantFoes.spawn(id, at, {&"hp_mult": ramp})   # M163 (mockup v61)
 	if SourceFoes.has(id):
 		# M112a: stage 6's kinds. A DEPRECATED is a stage 1 kind with the stage's HP (SourceFoes.deprecated);
 		# the TODO's wireframe and the loop's bugs keep their own HP (their scripts say).
