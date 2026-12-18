@@ -259,7 +259,9 @@ Hacking module (V0.1 hacks devices, the armory and traps; V1 +1 recompile a stag
 reads 0/2; overclocked: Root Access, pick an exact module or weapon once a stage); the Wizard /
 Arcane.exe module (homing elemental shots that scale with active links); the secret combo Grapple
 + Katana (grapple to a wall + slash = a 360 degree cut); legendary 3-module combos (CHEATING: Shop +
-Gold + Lucky 7, the slot machine always pays). Out of scope: Normal difficulty tuning, a story
+Gold + Lucky 7, the slot machine always pays). Music for the four new stages (SANDBOX, THE
+CLOUD, POWER SUPPLY, RECYCLE BIN, M159) and for each one's own epic (elite) and boss, which are
+also to build later (owner 2026-12-18). Out of scope: Normal difficulty tuning, a story
 mode, a pre-run loadout, meta-progression, full key remapping. **(M126, owner 2026-12-13: meta is IN
 after all: four permanent upgrades bought with BYTES in the hub's UPGRADES workshop, 2.49.)**
 
