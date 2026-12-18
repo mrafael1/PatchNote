@@ -756,6 +756,11 @@ var bin_files_max := 4               # ...at most this many files at once (a kil
 var bin_shred_reach := 26.0          # px from a file the player shreds it...
 var bin_shred_bits := 2              # ...and it drops this many bits
 var bin_restore_nap := 0.5           # a restored enemy sleeps this long first
+# M160 FULL STAGE CLEAR (owner 2026-12-18): every fight room of a stage cleared (not the boss's), once.
+var card_full_clear_bits_base := 40          # bits...
+var card_full_clear_bits_per_stage := 15     # ...plus this many a stage in (stage_no: THE BOOT SECTOR 0)
+var card_full_clear_hearts := 1.0            # healed...
+var card_full_clear_full_hp_bonus := 15      # ...or, at full health, this many bits more
 # M110b (v21 stages_design.md 3): stage 4's elite and boss. First guesses, to tune by play.
 var raster_throttler_hp := 44.0      # THE THROTTLER (the Keylogger has 36)
 var raster_throttler_speed := 85.0   # it walks at the player between pulses

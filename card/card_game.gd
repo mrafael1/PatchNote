@@ -37,7 +37,7 @@ extends Node2D
 ## way out swaps BOOT SECTOR in place (_corridor_to_run): no reload, the run goes on.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M159d"
+const BUILD := "M160"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -439,6 +439,7 @@ var greybox: SandboxDrops   ## M159a: SANDBOX's GREYBOX (null in any other stage
 var drift: CloudDrift       ## M159b: THE CLOUD's DRIFT (null in any other stage)
 var arcs: PsuArcs           ## M159c: POWER SUPPLY's ARC (null in any other stage)
 var restore: BinRestore     ## M159d: RECYCLE BIN's RESTORE (null in any other stage)
+var full_clear_done := false   ## M160: this stage's FULL STAGE CLEAR has paid (once a stage)
 var raster_marks: RasterMarks
 var tear_said := false
 ## M111a: stage 5's floor marks (the echo lines, the link beams, a marked ghost) and whether Blob
@@ -1471,6 +1472,7 @@ func _physics_process(delta: float) -> void:
 			_last_hits = room_hits
 			_last_secs = (Engine.get_physics_frames() - _spawned_frame) / 60.0
 			offers.cleared += 1
+			full_clear()   # M160: the stage's last fight room
 	for action: StringName in [&"open_pack", &"reload", &"interact", FUSE]:
 		if (action == &"reload" or action == &"open_pack" or action == FUSE) and turn_fight():
 			continue   # M128.2: in a turn fight R is the panel's RELOAD (an action on your turn), never a timed reload; M134.1: PACK and FUSE too
@@ -5124,6 +5126,8 @@ func _swap_in(s: Stage, from := "", west_done := false) -> void:
 		world.add_child(restore)
 	if room_view.signs != null:
 		room_view.signs = stage
+	full_clear_done = false   # M160: a new stage, a new 100%
+	hud.full_clear_at = -1
 	current = stage.start
 	player.global_position = StageRoom.floor_rect().get_center()
 	player.velocity = Vector2.ZERO
@@ -5810,6 +5814,55 @@ func unseal_room() -> void:
 
 func room_sealed() -> bool:
 	return not _sealed.is_empty()
+
+
+## M160 (owner 2026-12-18): FULL STAGE CLEAR. The rooms of the stage that hold a fight (every room
+## with spawns but the boss's arena: normal, elite, cache, event rooms).
+func fight_rooms() -> Array[StageRoom]:
+	var out: Array[StageRoom] = []
+	if stage == null:
+		return out
+	for r in stage.rooms:
+		if r.kind != StageRoom.BOSS and not r.spawns.is_empty():
+			out.append(r)
+	return out
+
+
+## M160: when the last of the stage's fight rooms is cleared, once a stage (not the tutorial, not
+## the training ground, not a stage with no fight room): Tuning.card_full_clear_bits_base +
+## card_full_clear_bits_per_stage a stage in, and card_full_clear_hearts healed (at full health
+## card_full_clear_full_hp_bonus more bits instead). The beat: FullClearFx. No draw. True when it paid.
+func full_clear() -> bool:
+	if full_clear_done or tutorial != null or training != null or stage == null:
+		return false
+	var rooms := fight_rooms()
+	if rooms.is_empty():
+		return false
+	for r in rooms:
+		if not r.cleared:
+			return false
+	full_clear_done = true
+	var n := Tuning.card_full_clear_bits_base + Tuning.card_full_clear_bits_per_stage * stage_no
+	var hp := Component.find(player, Health) as Health if is_instance_valid(player) else null
+	var healed := false
+	if hp != null and hp.hp() < hp.max_hp():
+		hp.heal(Tuning.card_full_clear_hearts)
+		healed = true
+	else:
+		n += Tuning.card_full_clear_full_hp_bonus
+	par_fx(n, "100%")
+	hud.full_clear_at = Time.get_ticks_msec()
+	var fx := FullClearFx.new()
+	fx.name = "FullClear"
+	fx.bits = n
+	fx.healed = healed
+	fx.position = combo_banner.position + Vector2(0, 2)
+	_ui.add_child(fx)
+	if is_instance_valid(player):
+		FullClearFx.pulse(world, player.global_position)
+	sound.play(&"full_clear", 0.0)
+	perch.say("SECTOR 100% CLEAN. BONUS WIRED.", KitArt.BLOB_HAPPY)
+	return true
 
 
 ## M74f: the Timer's par beaten: `bits` are added now (and counted as found), and the beat plays

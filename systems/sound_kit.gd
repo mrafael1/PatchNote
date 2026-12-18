@@ -112,6 +112,8 @@ const CARD := {
 	# M148 (owner 2026-12-17, mockup v52): THE BOOT SECTOR's living rooms.
 	&"cleanse": {"d": 0.7, "db": -12.0, "gap": 400, "poly": 1, "bus": "S", "when": "the cleanse runs out from the last kill (a contaminated room is cleared)", "desc": "rising wash: sine 320>1400 Hz with a high-passed noise swell, after the clear sting",
 		"l": [[SI, 0.18, 0.5, 320, 1400, 0.3, {"a": 0.05, "c": 0.9}], [NO, 0.18, 0.45, 0, 0, 0.14, {"a": 0.12, "c": 1.4, "hp": 0.5}]]},
+	&"full_clear": {"d": 0.95, "db": -6.0, "gap": 800, "poly": 1, "bus": "S", "when": "M160: FULL STAGE CLEAR (the stage's last fight room cleared)", "desc": "a rising chime: triangle 523-659-784-1047-1319 Hz steps an octave under a 25% square, then a long high sine ring",
+		"l": [[TR, 0, 0.09, [523.0, 659.0, 784.0, 1047.0, 1319.0], 0, 0.2, {"c": 0.8}], [SQ, 0, 0.09, [1047.0, 1319.0, 1568.0, 2093.0, 2637.0], 0, 0.07, {"duty": 0.25, "c": 0.8}], [SI, 0.36, 0.55, 2637, 2637, 0.14, {"c": 1.8}]]},
 	&"prop_break": {"d": 0.16, "db": -9.0, "gap": 60, "poly": 2, "bus": "S", "when": "a floor prop breaks (cover in THE BOOT SECTOR)", "desc": "crunch: low-passed crushed noise, square 200>80 Hz thud, a high-passed rattle",
 		"l": [[NO, 0, 0.12, 0, 0, 0.4, {"c": 1.8, "lp": 0.5, "step": 2}], [SQ, 0, 0.08, 200, 80, 0.2, {"c": 2.0}], [NO, 0.05, 0.08, 0, 0, 0.2, {"c": 2.0, "hp": 0.5}]]},
 	&"door_bump": {"d": 0.14, "db": -9.0, "gap": 300, "poly": 1, "bus": "S", "when": "a push at a shut door", "desc": "dull bump: sine 110>60 Hz, metal rattle (noise, band-limited)",
