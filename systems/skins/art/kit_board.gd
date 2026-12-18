@@ -401,7 +401,10 @@ static func readout(e: Dictionary, d: Dictionary) -> KitBuf:
 		line = "PLUG THEM ON ONE CARD%s TO FIND IT." % (", BAYS TOUCHING," if bool(e.get("run", false)) else "")
 	KitLinks.text(b, line, tx, 33, KitArt.c("mint", 3) if found else KitArt.c("mint", 1))
 	var back := String(d.get("back", "ESC: BACK"))
-	KitLinks.text(b, back, READ.size.x - 8 - KitArt.text_width(back), 6, KitArt.c("grey", 2))
+	var touch := bool(d.get("touch", false))   # a phone: BACK is a bright tap target, no key hints
+	KitLinks.text(b, back, READ.size.x - 8 - KitArt.text_width(back), 6, KitArt.c("bone", 4) if touch else KitArt.c("grey", 2))
+	if touch:
+		return b
 	var keys := "ARROWS / MOUSE"
 	if int(d.get("pages", 1)) > 1:
 		keys += "   %s / E: BOARD" % String(d.get("keyl", "Q"))

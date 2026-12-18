@@ -144,7 +144,7 @@ func test_the_tab_opens_the_scaled_drawer_and_a_fight_collapses_it() -> void:
 	await wait_process_frames(2)
 	assert_true(game.tower.visible)
 	var s := game.mobile.drawer_scale()
-	assert_between(s, 1.6, 2.0, "the drawer is 1.6x to 2x")
+	assert_between(s, 1.25, MobileLayout.DRAWER_SCALE, "the drawer is scaled up as far as its bays fit the height")
 	assert_eq(fmod(s * game.k, 1.0), 0.0, "a tower art px is whole screen px")
 	assert_eq(game.tower.scale, Vector2(s, s))
 	assert_true(HumanInput.drawer_open)
@@ -287,10 +287,9 @@ func _check_layout(size: Vector2i, pill_in_margin: bool) -> void:
 	await _boot(true, 1, size)
 	var t := game.touch
 	var screen := Rect2(Vector2.ZERO, Vector2(size))
-	var links := _rect_of(t.button("links"), t)
-	assert_false(links.intersects(t.map_rect()), "%s: LINKS is off the minimap" % size)
-	assert_true(screen.encloses(links), "%s: LINKS is whole on the screen" % size)
-	assert_false(links.intersects(_rect_of(t.button("pause"), t)), "%s: LINKS clear of pause" % size)
+	assert_true(t.button("links").is_empty(), "%s: no LINKS button on the screen" % size)
+	assert_false(_rect_of(t.button("pause"), t).intersects(t.map_rect()), "%s: pause is off the minimap" % size)
+	assert_false(t.pill_rect().intersects(Rect2(game.frame_rect().position + (game.hud.position + Vector2(game.hud.status_at)) * game.k, Vector2(game.hud.status.size()) * game.k)), "%s: the pill is off the status bar" % size)
 	var r: Dictionary = t.button("reload")
 	assert_gt(Vector2(r["at"]).y, size.y / 2.0, "%s: R is in the lower half" % size)
 	assert_gt(Vector2(r["at"]).x, size.x * 0.6, "%s: ...on the right thumb's side" % size)
@@ -314,22 +313,68 @@ func test_the_phone_hud_does_not_overlap_at_16_9() -> void:
 	await _check_layout(Vector2i(1280, 720), true)
 
 
-func test_a_phone_hides_the_status_bar_and_the_tab_button() -> void:
+func test_a_phone_keeps_the_status_bar_and_drops_the_tab_button() -> void:
 	await _boot(true)
 	await wait_physics_frames(2)
-	assert_false(game.hud.status.visible, "the hearts and bits are on the pill only")
-	assert_false(game.hud_links.visible)
-	assert_true(game.buff_bar.no_button, "no TAB button: LINKS is a touch button")
+	assert_true(game.hud.status.visible, "the hearts, bits and key stay on the status bar")
+	assert_true(game.buff_bar.no_button, "no TAB button")
 	assert_eq(game.buff_bar.button_rect().size.x, 0.0)
-	assert_eq(game.buff_bar.position, game.hud.position + Vector2(game.hud.status_at), "the passives take the status bar's place")
-	assert_true(game.touch.button("e").is_empty(), "no floating E button")
+	var t := game.touch
+	assert_true(t.button("e").is_empty(), "no floating E button")
+	assert_true(t.button("links").is_empty(), "no LINKS button")
+	# The pill is the gun only: shorter than a heart row plus a bits row plus a gun row.
+	assert_lt(t._pill_buf().h, 20, "the pill holds the gun, its rounds and +N only")
+	# The pause button carries the TAB button's "!".
+	game.buff_bar.nudge = true
+	assert_true(t.unread())
+	game.buff_bar.nudge = false
+	assert_false(t.unread())
+
+
+func test_a_phones_pause_menu_opens_links_and_codex() -> void:
+	await _boot(true)
+	game.open_menu()
+	assert_true(CardTitle.LINKS in game.menu.ids, "LINKS / CODEX is in the pause menu")
+	assert_eq(CardTitle.caption(CardTitle.LINKS, 0), "LINKS / CODEX")
+	game._on_menu(CardTitle.LINKS)
+	await wait_physics_frames(2)
+	assert_true(is_instance_valid(game.links_chart), "the chart is open")
+	assert_false(is_instance_valid(game.menu), "the menu closed")
+	# Centred on the whole screen.
+	var c := game.links_chart
+	var mid := game.frame_rect().position.x + (c.position.x + KitLinks.W * c.scale.x / 2.0) * game.k
+	assert_almost_eq(mid, get_tree().root.size.x / 2.0, float(game.k) + 1.0, "the chart is centred on the screen")
+	game.close_links()
+
+
+func test_a_desktop_pause_menu_has_no_links_entry() -> void:
+	await _boot(false)
+	game.open_menu()
+	assert_false(CardTitle.LINKS in game.menu.ids)
+	game.close_menu()
+
+
+func test_every_bay_fits_the_open_drawer_without_scrolling() -> void:
+	for size: Vector2i in [Vector2i(2712, 1220)]:
+		await _boot(true, 1, size)
+		var m := game.mobile
+		m.set_open(true)
+		m.slide = 1.0
+		m.tick()
+		var s := m.drawer_scale()
+		var top := game.frame_rect().position.y + (m.drawer_at(1.0).y + KitTower.unit_y(0) * s) * game.k
+		var bottom := game.frame_rect().position.y + (m.drawer_at(1.0).y + (KitTower.unit_y(KitTower.units - 1) + KitTower.WH) * s) * game.k
+		assert_gte(top, 0.0, "the first bay's top is on the screen")
+		assert_lte(bottom, float(size.y), "the last bay's bottom is on the screen")
+		assert_gte(s, 1.0)
+		m.pan_by(-50.0)
+		assert_eq(m.pan, 0.0, "the drawer does not scroll")
 
 
 func test_a_desktop_keeps_the_status_bar_and_the_tab_button() -> void:
 	await _boot(false)
 	await wait_physics_frames(2)
 	assert_true(game.hud.status.visible)
-	assert_true(game.hud_links.visible)
 	assert_false(game.buff_bar.no_button)
 	assert_gt(game.buff_bar.button_rect().size.x, 0.0)
 

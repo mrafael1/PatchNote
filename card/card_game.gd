@@ -2240,6 +2240,10 @@ func _on_menu(id: String) -> void:
 	match id:
 		CardTitle.RESUME:
 			close_menu()
+		CardTitle.LINKS:   # a phone's pause menu
+			close_menu()
+			if card != null and ended == &"" and buff_bar != null:
+				open_links()
 		CardTitle.SETTINGS:
 			open_settings()
 		CardTitle.CONTROLS:
@@ -4164,6 +4168,12 @@ func open_links() -> void:
 	links_chart.calm = SaveGame.reduce_flashing()
 	var cs := fit_full(links_chart, Vector2(KitLinks.W, KitLinks.H))
 	links_chart.frame = Rect2(-links_chart.position / cs, Vector2(art) / cs)
+	if mobile != null:
+		# A phone's frame is placed for the room, not the screen: the chart is centred on the screen
+		# and its dim covers all of it.
+		var screen := Rect2(-frame_rect().position / k, Vector2(get_tree().root.size) / k)   # in the frame's art px
+		links_chart.position = ((screen.get_center() - Vector2(KitLinks.W, KitLinks.H) * cs / 2.0) * k).floor() / k
+		links_chart.frame = Rect2((screen.position - links_chart.position) / cs, screen.size / cs)
 	links_chart.bar = Rect2((buff_bar.position - links_chart.position) / cs, Vector2(buff_bar.size()) / cs)
 	links_chart.z_index = 54
 	links_chart.closed.connect(close_links)
@@ -7309,12 +7319,7 @@ func _place_buff_bar() -> void:
 	var sz := Vector2(KitReadout.status_size(hud.hearts_max(), bits, hud.keys_needed))
 	buff_bar.position = at + Vector2(sz.x + HudLinks.GAP, 0)
 	if mobile != null:
-		# A phone: the hearts, the bits and the key are on the combat pill and LINKS is a touch
-		# button, so the status bar, its leads and the TAB button go; the passives take its place.
-		hud.status.visible = false
-		hud_links.visible = false
-		buff_bar.no_button = true
-		buff_bar.position = at
+		buff_bar.no_button = true   # a phone: no TAB button (LINKS / CODEX is in the pause menu)
 	# M116.2: the Timer's par clock right of the buff bar, centred on the status bar's height.
 	par_tag_at = Vector2(buff_bar.button_rect().end.x + PAR_GAP, buff_bar.position.y + floorf((sz.y - KitMods.PAR_H) / 2.0))   # Polish: past the LINKS button
 	hud_links.status = Rect2(at, sz)

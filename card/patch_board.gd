@@ -146,6 +146,9 @@ func setup(p_build: String, table: Array = CardCombos.TABLE, p_found: Variant = 
 		Sound.ui(&"codex_new" if not fresh.is_empty() else &"ui_open")   # M140: a NEW combo shown, else the panel opens
 	_data = {"entries": entries, "found": found, "fresh": fresh, "pages": pages, "build": build, "keyl": keyl,
 		"mods": mods_of(entries), "desc": CardCombos.DESC, "sections": sections, "back": "TAB: BACK" if sections else "ESC: BACK"}
+	if Mobile.is_mobile():   # a phone: no keys to name; BACK is a tap on that corner
+		_data["back"] = "BACK"
+		_data["touch"] = true
 	queue_redraw()
 
 

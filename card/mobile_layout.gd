@@ -75,9 +75,28 @@ func centred() -> bool:
 	return is_instance_valid(game.title) or is_instance_valid(game.hub)
 
 
-## The drawer's scale: DRAWER_SCALE snapped to whole screen px a tower art px.
+## Phone fix (owner 2026-12-18: "all 4 bays at once, zero scrolling"): the drawer shows the tower
+## from just over its first bay to just under its last (the gun cards stay above the screen: the
+## weapon pill has them), as big as fits the safe area's height, snapped to whole screen px a tower
+## art px (5 at k 4 on a 305 px frame). A full hand's replace panel is answered on the gun cards:
+## the whole tower then, at the frame's own scale.
+const VIEW_PAD := 8            ## tower art px kept over the first bay and under the last
+
+
+## The tower rows the drawer shows (tower art px): x the top, y the bottom.
+func view_span() -> Vector2:
+	if game.panels != null and game.panels.mode == &"replace":
+		return Vector2(0.0, game.tower.height)
+	var top := maxf(0.0, KitTower.WY0 - VIEW_PAD)
+	var bottom := minf(game.tower.height, KitTower.unit_y(KitTower.units - 1) + KitTower.WH + VIEW_PAD)
+	return Vector2(top, maxf(top + 1.0, bottom))
+
+
+## The drawer's scale: its rows fitted to the safe area's height, never over DRAWER_SCALE.
 func drawer_scale() -> float:
-	return maxf(1.0, roundf(game.k * DRAWER_SCALE)) / game.k
+	var span := view_span()
+	var fit := minf(DRAWER_SCALE, safe_ui().size.y / (span.y - span.x))
+	return maxf(1.0, floorf(game.k * fit)) / game.k
 
 
 ## The safe area on the art frame (art px).
@@ -137,7 +156,9 @@ func drawer_at(u: float) -> Vector2:
 	var s := drawer_scale()
 	var shown_x := safe.position.x
 	var hidden_x := safe.position.x - KitTower.W * s - 2.0
-	return Vector2(lerpf(hidden_x, shown_x, u), safe.position.y + pan)
+	var span := view_span()
+	var y := safe.position.y + maxf(0.0, (safe.size.y - (span.y - span.x) * s) / 2.0) - span.x * s
+	return Vector2(lerpf(hidden_x, shown_x, u), roundf(y * game.k) / game.k)
 
 
 ## The drawer's rect on the art frame (art px).
@@ -146,10 +167,9 @@ func drawer_rect() -> Rect2:
 	return Rect2(drawer_at(slide), Vector2(KitTower.W, game.tower.height) * s)
 
 
-func pan_by(dy: float) -> void:
-	var s := drawer_scale()
-	var lo := minf(0.0, safe_ui().size.y - game.tower.height * s)
-	pan = clampf(pan + dy, lo, 0.0)
+## The drawer no longer scrolls (every bay is in view): kept for its callers.
+func pan_by(_dy: float) -> void:
+	pan = 0.0
 
 
 ## A point of the art frame (art px) as the tower's handlers read it: on the drawer, the tower's own

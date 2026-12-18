@@ -44,6 +44,7 @@ const TO_TITLE := "to_title"            ## M114: the pause menu's
 const WHATS_NEW := "whats_new"          ## M118: a click on the sticky note by the screen (the host opens WHAT'S NEW)
 const IDS: Array[String] = [PLAY, SETTINGS, FEEDBACK, QUIT]   ## M122 (v31): four rows
 const PAUSE_IDS: Array[String] = [RESUME, SETTINGS, CONTROLS, TO_TITLE]
+const LINKS := "links"                  ## a phone's pause menu: the LINKS chart and CODEX (no TAB key, no button)
 ## M141 (owner 2026-12-15: "settings on title menu should open a hub menu section with video settings
 ## & controls"): the title's SETTINGS opens this board: the SETTINGS board (video, sound, comfort), the
 ## CONTROLS card (keyboard and controller), BACK.
@@ -98,6 +99,10 @@ static func desk_screen(art_frame: Vector2i, build := "") -> CardTitle:
 static func pause_menu() -> CardTitle:
 	var t := CardTitle.new()
 	t.ids = PAUSE_IDS
+	if Mobile.is_mobile():
+		var ids: Array[String] = [RESUME, LINKS]
+		ids.append_array(PAUSE_IDS.slice(1))
+		t.ids = ids
 	t.heading = PAUSE_TITLE
 	t.foot = PAUSE_FOOT
 	t.board = true
@@ -264,6 +269,8 @@ static func caption(id: String, lvl: int) -> String:
 			return "SETTINGS"
 		RESUME:
 			return "RESUME"
+		LINKS:
+			return "LINKS / CODEX"
 		TO_TITLE:
 			return "QUIT TO HUB"
 		VIDEO:

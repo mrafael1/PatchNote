@@ -125,7 +125,8 @@ func pill_rect() -> Rect2:
 	var s := safe()
 	var pu := pill_u()
 	var size := Vector2(_pill_buf().w, _pill_buf().h) * pu
-	return Rect2(s.position + Vector2(PILL_PAD, PILL_PAD) * pu, size)
+	# In the left margin, just over the pull-tab (clear of the status bar at the room's top-left).
+	return Rect2(Vector2(s.position.x + PILL_PAD * pu, tab_rect().position.y - size.y - 4 * pu), size)
 
 
 ## The room on the screen (screen px).
@@ -163,9 +164,7 @@ func buttons() -> Array[Dictionary]:
 	# Rewire overlay) the overlay's own LEAVE card is the way back.
 	var top := s.position.y + (PAD_R + SMALL_R) * uu
 	out.append({"id": "pause", "at": Vector2(s.end.x - (PAD_R + SMALL_R) * uu, top), "r": SMALL_R})
-	# LINKS under pause, in the margin (it sat on the minimap); its "!" is the TAB button's.
-	var lw := _word_tex("LINKS", "bone").get_width() / 2.0   # half the plate (art px)
-	out.append({"id": "links", "at": Vector2(s.end.x - (PAD_R + lw) * uu, top + (SMALL_R + 4 + E_SIZE.y / 2.0) * uu), "r": SMALL_R, "wide": lw})
+	# No LINKS button: LINKS / CODEX is in the pause menu, and pause carries the TAB button's "!".
 	return out
 
 
@@ -562,26 +561,71 @@ func _draw() -> void:
 		if b.has("word"):
 			_blit_c(_word_tex(String(b["word"]), "gold"), b["at"], 0.95)
 			continue
-		if id == "links":
-			_blit_c(_word_tex("LINKS", "bone"), b["at"], a)
-			if game.buff_bar != null and game.buff_bar.nudge:   # the TAB button's first-run "!"
-				_blit_c(BuffBar.badge_tex(), Vector2(b["at"]) + Vector2(float(b["wide"]) - 2, -E_SIZE.y / 2.0) * uu, 1.0)
-			continue
 		var col := "gold" if id == "dash" else ("cyan" if id.begins_with("mod") else "bone")
 		_blit_c(_disc_tex(int(b["r"]), col, held), b["at"], a)
 		match id:
 			"dash":
-				_blit_c(_text_tex("DASH", "gold", false), b["at"], a + 0.1)
+				_blit_c(_glyph_tex("dash"), b["at"], a + 0.1)
 			"pause":
 				_blit_c(_text_tex("II", "bone"), b["at"], a + 0.1)
+				if unread():   # the TAB button's "!": something new in LINKS / CODEX
+					_blit_c(BuffBar.badge_tex(), Vector2(b["at"]) + Vector2(SMALL_R - 2, -SMALL_R + 2) * uu, 1.0)
 			"reload":
-				_blit_c(_text_tex("R", "bone"), b["at"], a + 0.1)
+				_blit_c(_glyph_tex("reload"), b["at"], a + 0.1)
 			_:
 				var mid := String(b["module"])
 				var m := game.card.module(mid)
 				var cooling := m != null and ((m.get(&"cool_left") != null and float(m.get(&"cool_left")) > 0.0) \
 						or (mid == "fusion" and not bool(m.call(&"ready"))))
 				_blit_c(_icon_tex(mid), b["at"], 0.4 if cooling else a + 0.15)
+
+
+## The pause button's "!": the desktop TAB button's nudge (the chart never opened on this save).
+func unread() -> bool:
+	return game != null and game.buff_bar != null and game.buff_bar.nudge
+
+
+## DASH's and reload's icons (art px, inked): a double chevron with speed lines; a round arrow.
+static func _glyph_tex(id: String) -> Texture2D:
+	return KitArt.tex_of("touch|glyph|" + id, func() -> KitBuf:
+		var rows: Array[String] = []
+		var col := "gold"
+		if id == "dash":
+			rows = [
+				"......X.....X......",
+				"......XX....XX.....",
+				".XXXX..XX....XX....",
+				"........XX....XX...",
+				"..XXXXX..XX....XX..",
+				"..........XX....XX.",
+				".XXXXXX....XX....XX",
+				"..........XX....XX.",
+				"..XXXXX..XX....XX..",
+				"........XX....XX...",
+				".XXXX..XX....XX....",
+				"......XX....XX.....",
+				"......X.....X......"]
+		else:
+			col = "bone"
+			rows = [
+				"....XXXXX....",
+				"..XXX...XXX.X",
+				".XX.......XXX",
+				".X.......XXXX",
+				"XX...........",
+				"XX...........",
+				"XX...........",
+				"XX.........XX",
+				".X.........X.",
+				".XX.......XX.",
+				"..XXX...XXX..",
+				"....XXXXX...."]
+		var w := rows[0].length()
+		var g := KitBuf.new(w + 2, rows.size() + 2)
+		for o: Vector2i in [Vector2i(0, 1), Vector2i(2, 1), Vector2i(1, 0), Vector2i(1, 2)]:
+			g.grid(rows, {"X": KitArt.ink()}, o.x, o.y)
+		g.grid(rows, {"X": KitArt.c(col, 4)}, 1, 1)
+		return g)
 
 
 func _finger(kind: String) -> Dictionary:
@@ -735,46 +779,30 @@ func _tab_buf(locked: bool, out: bool) -> Texture2D:
 ## The combat pill's art: hearts, bits, the gun in hand, its rounds and its +N (one buffer, cached by
 ## what it shows).
 func _pill_buf() -> KitBuf:
-	var hearts := game.hud.hearts() if game != null and game.hud != null else 0
-	var hmax := game.hud.hearts_max() if game != null and game.hud != null else 0
-	var bits := game.bits if game != null else 0
+	# The gun in hand, its rounds and its +N only: the hearts, the bits and the key are on the
+	# status bar (a phone keeps it).
 	var w := game.loadout().current() if game != null and game.player != null else null
 	var c: Dictionary = game.tower.card(game.loadout().active) if w != null and is_instance_valid(game.tower) else {}
 	var look := String(c.get("look", ""))
 	var rounds := int(c.get("rounds", 0))
 	var max_r := int(c.get("max_rounds", 0))
-	var endless := bool(c.get("endless", false)) or game.endless
+	var endless := bool(c.get("endless", false)) or (game != null and game.endless)
 	var plus := int(c.get("plus", 0))
-	var keys := game.hud.status.keys_held() if game != null and game.hud != null and game.hud.status != null else 0
-	var key := "touch|pill|%d|%d|%d|%s|%d|%d|%d|%d|%d" % [hearts, hmax, bits, look, rounds, max_r, int(endless), plus, keys]
+	var key := "touch|pill|%s|%d|%d|%d|%d" % [look, rounds, max_r, int(endless), plus]
 	if _pill_cache.has(key):
 		return _pill_cache[key]
 	_pill_cache.clear()
 	var gun := KitForge.gun_small(look) if look != "" else null
-	var bits_s := str(bits)
-	var row1 := maxi(1, hmax) * 8 - 1
-	var key_buf := KitReadout.key(true) if keys > 0 else null   # the status bar's key card, held
-	var row2 := 6 + 2 + KitArt.text_width(bits_s, true) + ((4 + key_buf.w) * keys if key_buf != null else 0)
 	var gun_w := (gun.w if gun != null else 0)
 	var pips := mini(max_r, 12)
-	var row3 := gun_w + 3 + maxi(pips * 3, KitArt.text_width("%d/%d" % [rounds, max_r]) if max_r > 12 else 0) + (10 if plus > 0 else 0)
-	var bw := maxi(maxi(row1, row2), row3) + 10
+	var ammo_w := KitArt.text_width("INF") if endless else (KitArt.text_width("%d/%d" % [rounds, max_r]) if max_r > 12 else pips * 3)
+	var plus_w := (KitArt.text_width("+%d" % plus) + 3) if plus > 0 else 0
+	var bw := 5 + gun_w + 3 + ammo_w + plus_w + 5
 	var gh := gun.h if gun != null else 7
-	var bh := 5 + 7 + 3 + 11 + 3 + maxi(gh, 7) + 5
+	var bh := 4 + maxi(gh, 7) + 4
 	var g := KitBuf.new(bw, bh)
 	KitArt.panel(g, 0, 0, bw, bh, "plum")
-	var y := 5
-	for i in hmax:
-		if i < hearts:
-			KitCard.heart_icon(g, 5 + i * 8, y)
-		else:
-			g.grid([".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."], {"X": KitArt.c("ink", 1)}, 5 + i * 8, y)
-	y += 10
-	g.blit(KitArt.sprite("bit", 0), 5, y + 2)
-	KitArt.text(g, bits_s, 13, y, KitArt.c("gold", 4), true, Color.WHITE, KitArt.ink())
-	for i in keys:
-		g.blit(key_buf, 13 + KitArt.text_width(bits_s, true) + 4 + i * (key_buf.w + 4), y + 3)
-	y += 14
+	var y := 4
 	if gun != null:
 		g.blit(gun, 5, y)
 	var px := 5 + gun_w + 3
@@ -786,9 +814,8 @@ func _pill_buf() -> KitBuf:
 	else:
 		for i in pips:
 			g.rect(px + i * 3, py, 2, 4, KitArt.c("gold", 3) if i < rounds else KitArt.c("ink", 1))
-		px += pips * 3
 	if plus > 0:
-		KitArt.text(g, "+%d" % plus, bw - 13, py - 2, KitArt.c("gold", 4))
+		KitArt.text(g, "+%d" % plus, px + ammo_w + 3, py - 2, KitArt.c("gold", 4))
 	_pill_cache[key] = g
 	_pill_tex = null
 	return g
