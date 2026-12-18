@@ -375,6 +375,10 @@ var _slow_ids := {}            ## M74e: modules acquired from an offer whose sea
 var _mouse_ui := Vector2.INF   ## M74d: the mouse on the art frame (INF: never seen)
 var pointer: GamePointer       ## M135.1: the game's own mouse pointer (set A)
 var pad: PadCursor            ## M141: the gamepad drives the pointer (null in tool runs)
+## Mobile Port Phase 1 (Mobile.is_mobile(): a phone, or `-- --mobile` on a desktop): the frame and the
+## tower's drawer (MobileLayout), the thumbs' layer (TouchControls). Both null on a desktop.
+var mobile: MobileLayout
+var touch: TouchControls
 var boss: Node                         ## the boss while it lives
 var boss_dead := false
 var reward := ""                       ## the boss's module ("" before it is drawn)
@@ -508,7 +512,11 @@ func _ready() -> void:
 		_window_set = true
 		Settings.window_owned = true   # M89.5: the boot's deferred Settings.apply() keeps this choice
 		# A real boot: the saved WINDOW (borderless by default), or a window when asked for (not saved).
-		if "--windowed" in args or int(Settings.get_value("window_mode")) == 0:
+		if Mobile.is_mobile():
+			# Mobile Port Phase 1: a phone's screen is the OS's; the desktop preview opens a 20:9 window.
+			if not Mobile.native():
+				target = _fit_preview()
+		elif "--windowed" in args or int(Settings.get_value("window_mode")) == 0:
 			art = ART_MIN
 			target = _fit_window()
 		else:
@@ -582,6 +590,8 @@ func _ready() -> void:
 	_boot_variant = "-"
 	if boot_room != "":
 		dev_room(boot_room)
+	if Mobile.is_mobile():
+		_make_touch()
 	root.size_changed.connect(_layout)
 	_layout()
 	pointer = GamePointer.new()   # M135.1: the game's own mouse pointer (mockup v45, set A)
@@ -719,8 +729,50 @@ func _fit_window() -> Vector2i:
 	return size
 
 
+## Mobile Port Phase 1: the desktop preview of a phone: a 20:9 window (Mobile.preview_size()),
+## centred, never fullscreen.
+func _fit_preview() -> Vector2i:
+	var screen := DisplayServer.screen_get_usable_rect()
+	var size := Mobile.preview_size()
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	DisplayServer.window_set_size(size)
+	DisplayServer.window_set_position(screen.position + (screen.size - size) / 2)
+	return size
+
+
+## Mobile Port Phase 1: the phone's layers (the tower's drawer, the dim, the thumbs' controls).
+func _make_touch() -> void:
+	mobile = MobileLayout.new(self)
+	mobile.setup(_ui)
+	var layer := CanvasLayer.new()
+	layer.name = "Touch"
+	layer.layer = 6
+	add_child(layer)
+	touch = TouchControls.new()
+	touch.name = "TouchControls"
+	touch.game = self
+	touch.layout = mobile
+	layer.add_child(touch)
+
+
+## Mobile Port Phase 1: the frame placed again (MobileLayout: the title or the hub came or went).
+func relayout() -> void:
+	_layout()
+
+
+## A screen point on the art frame (art px), as the tower's handlers read it (MobileLayout.map_ui on
+## a phone: the drawer's points in the tower's own px; on a desktop the frame's px as ever).
+func ui_point(p: Vector2) -> Vector2:
+	var ui := (p - _ui.position) / k
+	return mobile.map_ui(ui) if mobile != null else ui
+
+
 ## F11 / Alt+Enter: windowed <-> borderless. M114: it is the WINDOW setting now, kept in the save.
+## Mobile Port Phase 1: never on a phone (nor its preview).
 func toggle_fullscreen() -> void:
+	if Mobile.is_mobile():
+		return
 	var windowed := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED
 	Settings.set_value("window_mode", 2 if windowed else 0)
 	CardProfile.store("window_mode", 2 if windowed else 0)
@@ -731,7 +783,7 @@ func toggle_fullscreen() -> void:
 
 ## M114: the window as WINDOW and WINDOW SCALE say (a real window only: never headless or in a tool).
 func apply_window() -> void:
-	if not Settings.window_applies():
+	if not Settings.window_applies() or Mobile.is_mobile():
 		return
 	var mode := int(Settings.get_value("window_mode"))
 	if mode == 0:
@@ -1070,8 +1122,8 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 
 func _layout() -> void:
 	var size := Vector2i(get_tree().root.size)
-	k = maxi(1, mini(size.x / art.x, size.y / art.y))
-	var origin := Vector2i((size.x - art.x * k) / 2, (size.y - art.y * k) / 2)
+	k = maxi(1, mini(size.x / art.x, size.y / art.y)) if mobile == null else mobile.scale_for(size)
+	var origin := Vector2i((size.x - art.x * k) / 2, (size.y - art.y * k) / 2) if mobile == null else mobile.origin_for(size, k)
 	if _ui == null:
 		return
 	_ui.position = Vector2(origin)
@@ -1653,6 +1705,8 @@ func _process(delta: float) -> void:
 	if (not offer_held.is_empty() and not can_rearrange()) or (not held.is_empty() and not can_swap_units()):
 		cancel_held()   # M78a: an enemy appeared (or a panel opened): the layout stays as it was (M138.1: CURSOR keeps a chip held)
 	update_hover()
+	if mobile != null:
+		mobile.tick()   # Mobile Port Phase 1: the frame's place, the drawer, a fight's collapse
 	hud.map_covered = map_covered()
 	# M93: a press on the module rack, or while a chip is held, is not a shot (HumanInput latches it).
 	HumanInput.over_hud = pointer_over_hud()
@@ -1987,7 +2041,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var pressed := event as InputEventKey
-		if pressed.keycode == KEY_F11 or (pressed.keycode == KEY_ENTER and pressed.alt_pressed):
+		if (pressed.keycode == KEY_F11 or (pressed.keycode == KEY_ENTER and pressed.alt_pressed)) and not Mobile.is_mobile():
 			toggle_fullscreen()
 			return
 		# M72: - / = turn the master volume, M mutes. M114: the MASTER VOLUME setting, kept in the save.
@@ -2087,14 +2141,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	# M75: the Shop module's SELL kiosk takes a chip dragged from the tower.
 	var shop := card.module("shop") if card != null else null
 	if shop != null and event is InputEventMouse and ended == &"" and not get_tree().paused:
-		var ui := ((event as InputEventMouse).position - _ui.position) / k
+		var ui := ui_point((event as InputEventMouse).position)
 		if bool(shop.call(&"mouse", event, ui, ui - Vector2(room_at))):
 			get_viewport().set_input_as_handled()
 			return
 	# M77: a click on the FUSE prompt fuses the two guns (as G does).
 	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT \
 			and ended == &"" and not get_tree().paused and tower.fuse_ready:
-		var at := ((event as InputEventMouseButton).position - _ui.position) / k - tower.position
+		var at := ui_point((event as InputEventMouseButton).position) - tower.position + tower.base
 		if tower.fuse_rect().has_point(at):
 			var fusion := card.module("fusion")
 			if fusion != null:
@@ -2997,7 +3051,7 @@ func _on_slotted(index: int, id: String) -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:
-		_mouse_ui = ((event as InputEventMouse).position - _ui.position) / k
+		_mouse_ui = ui_point((event as InputEventMouse).position)
 
 
 ## M74d: the module unit under the mouse shows its plate beside its bay (whole at once, its
@@ -4005,6 +4059,28 @@ func _stage_entry() -> Dictionary:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_log_on_leave()
+	elif (what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_GO_BACK_REQUEST) and Mobile.is_mobile():
+		backgrounded()
+
+
+## Mobile Port Phase 1: the app went to the background (or Android's back): the thumbs let go, the
+## run stops under the pause menu, and what an open SETTINGS board or CONTROLLER page changed is
+## written now (the OS may kill a backgrounded app; CardProfile writes every other key at once, and
+## an inert save writes nothing). The run itself has no mid-run save to flush.
+func backgrounded() -> void:
+	if touch != null:
+		touch.release_all()
+	if mobile != null:
+		mobile.set_open(false)
+	for board: Variant in [settings, controls]:
+		if is_instance_valid(board):
+			var values := {}
+			for key: String in board.get(&"touched"):
+				values[key] = SettingsBoard.value_of(key)
+			if not values.is_empty():
+				CardProfile.store_many(values)
+	if ended == &"" and card != null and not get_tree().paused and not is_instance_valid(title) and not is_instance_valid(hub):
+		open_menu()
 
 
 ## The controls card over the room (opened from the start screen, or before the first tutorial room).
@@ -6389,7 +6465,7 @@ func crate_fx(at: Vector2, kind: String) -> void:
 ## Esc gives it back too. True when the event was the armory's (other keys go on: pause, volume).
 func _terminal_input(event: InputEvent) -> bool:
 	if event is InputEventMouse:
-		var ui := ((event as InputEventMouse).position - _ui.position) / k
+		var ui := ui_point((event as InputEventMouse).position)
 		var at := ui - Vector2(room_at)
 		if event is InputEventMouseMotion:
 			terminal.pointer(at)
@@ -6833,7 +6909,7 @@ func _rearrange_input(event: InputEvent) -> bool:
 		return false
 	if not (event is InputEventMouse):
 		return false
-	var ui := ((event as InputEventMouse).position - _ui.position) / k
+	var ui := ui_point((event as InputEventMouse).position)
 	if event is InputEventMouseMotion:
 		tower.hover_gap = tower.gap_at(ui) if held.is_empty() and offer_held.is_empty() else -1
 		tower.tags_out = can_rearrange()   # M83: in a fight a hover tag stays over the tower

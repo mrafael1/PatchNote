@@ -1,0 +1,674 @@
+class_name TouchControls
+extends Node2D
+## Mobile Port Phase 1 (owner 2026-12-18; the study's touch layout, .check/mobile_study): the thumbs'
+## layer over the card run on a phone (Mobile.is_mobile(); never made on a desktop). Screen px, on its
+## own CanvasLayer over the machine; drawn in the art's pixels at `u` screen px an art px (the run's
+## k times 1.5, whole) so a button reads as the game's own hardware. It presses the run's existing
+## actions, so Player, Loadout, Weapon and RunState see a pad-like player and change nothing:
+## - MOVE: a floating stick where the left thumb lands (the bottom-left zone and the left margin):
+##   `move_*` through Input.action_press(action, strength);
+## - AIM + FIRE: a floating stick where the right thumb lands (the bottom-right zone): `aim_*` (so
+##   HumanInput's stick aim and its M141.1 AIM ASSIST cone run as for a pad), and `shoot` held while
+##   the stick is past FIRE_AT;
+## - DASH (big, by the aim stick); E (the context button: only while E would take or use something);
+##   the module buttons (`card_key_%d`, one per KEYED module held, in bay order, its chip's glyph,
+##   dimmed while it cools) on an arc over the aim stick; R, LINKS and II (pause) top right;
+## - the pull-tab on the left edge (MobileLayout: red LED in a fight, mint when the drawer may open;
+##   a tap or a swipe right from the edge opens it) and the combat pill top left (the hearts, the
+##   bits, the gun in hand, its rounds and its +N; a tap switches guns, as the wheel does).
+## The aim's reticle is drawn in the room, where the aim points (there is no pointer on a phone).
+## A finger is also Godot's emulated mouse (the first finger): the mouse buttons leave shoot, dash and
+## the weapon switch while this layer lives (InputSetup.touch_mode), and an emulated click that lands
+## on a stick or a button is eaten here so the room under it never takes it. In the desktop preview the
+## real mouse plays the part of one finger.
+## Looks and input only: no RNG, nothing a hashed or bot run reads.
+
+const MOUSE := 99              ## the preview's mouse, as a finger's index
+const STICK_R := 30            ## art px: a stick's travel (its ring)
+const KNOB_R := 11
+const FIRE_AT := 0.35          ## the aim stick past this fires (HumanInput aims past 0.3)
+const DASH_R := 17
+const BTN_R := 12              ## a module button
+const SMALL_R := 9             ## R, LINKS, II
+const E_SIZE := Vector2i(38, 18)
+const TAB_SIZE := Vector2i(8, 40)
+const EDGE_W := 12             ## art px: a touch this close to the left edge may swipe the drawer out
+const SWIPE := 14              ## art px right that opens it
+const TAP := 6                 ## art px a tap may wander
+const PAD := 6                 ## art px from the safe area's edges
+const IDLE_A := 0.45           ## a control not touched
+const HELD_A := 0.9
+const RETICLE_MS := 600        ## the reticle stays this long after the aim stick lets go
+const RETICLE_D := 54.0        ## world px from the player's middle
+const ARC_FROM := 200.0        ## degrees (screen, y down): the module arc's first button...
+const ARC_TO := 290.0          ## ...and its last (5 buttons; fewer spread over the same arc)
+
+var game: CardGame
+var layout: MobileLayout
+var move := Vector2.ZERO        ## the move stick now (unit disc)
+var aim := Vector2.ZERO         ## the aim stick now (unit disc)
+var _held := {}                 ## finger index -> {kind, id, start, last, base}
+var _pressed := {}              ## action -> true: what this layer holds down
+var _mouse_claim := false       ## an emulated (or the preview's) mouse press this layer took
+var _aim_seen := -100000        ## msec the aim stick was last held
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	InputSetup.touch_mode(true)
+	HumanInput.touch = true
+
+
+func _exit_tree() -> void:
+	release_all()
+	InputSetup.touch_mode(false)
+	HumanInput.touch = false
+	HumanInput.drawer_open = false
+
+
+## Screen px an art px of this layer (the run's k times 1.5, whole; 3 at k 2, 4 at k 3).
+func u() -> int:
+	return maxi(2, floori(game.k * 1.5)) if game != null else 3
+
+
+func safe() -> Rect2:
+	return Mobile.safe_rect(Vector2i(get_tree().root.size))
+
+
+# --- where things are (screen px) ---------------------------------------------------------------
+
+func move_rest() -> Vector2:
+	var s := safe()
+	return Vector2(s.position.x + (PAD + TAB_SIZE.x + STICK_R + 4) * u(), s.end.y - (PAD + STICK_R) * u())
+
+
+func aim_rest() -> Vector2:
+	var s := safe()
+	return Vector2(s.end.x - (PAD + STICK_R) * u(), s.end.y - (PAD + STICK_R) * u())
+
+
+## On the left edge; with the drawer out, on the drawer's right edge (the tab pulls it).
+func tab_rect() -> Rect2:
+	var s := safe()
+	var x := s.position.x
+	if layout != null and layout.slide > 0.0:
+		var r := layout.drawer_rect()
+		x = maxf(x, game.frame_rect().position.x + r.end.x * game.k)
+	return Rect2(x, s.get_center().y - TAB_SIZE.y * u() / 2.0, TAB_SIZE.x * u(), TAB_SIZE.y * u())
+
+
+## The tab's hit area: wider than it looks (a thumb).
+func tab_hit() -> Rect2:
+	return tab_rect().grow_individual(0, 6 * u(), 14 * u(), 6 * u())
+
+
+func pill_rect() -> Rect2:
+	var s := safe()
+	var size := Vector2(_pill_buf().w, _pill_buf().h) * u()
+	return Rect2(s.position + Vector2(PAD, PAD) * u(), size)
+
+
+## Every button shown now: [{id, at (centre), r (art px), action or call}].
+func buttons() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var s := safe()
+	var a := aim_rest()
+	var uu := u()
+	var dash_at := Vector2(a.x - (STICK_R + DASH_R + 8) * uu, s.end.y - (PAD + DASH_R) * uu)
+	out.append({"id": "dash", "at": dash_at, "r": DASH_R, "action": &"dash"})
+	var word := interact_word()
+	if word != "":
+		var ew := _word_tex("E " + word, "gold").get_width()
+		out.append({"id": "e", "at": dash_at - Vector2((DASH_R + 5 + ew / 2.0) * uu, 0), "r": ew / 2, "action": &"interact", "word": word})
+	var keyed := module_buttons()
+	var n := keyed.size()
+	for i in n:
+		var t := 0.5 if n == 1 else float(i) / float(n - 1)
+		var deg := lerpf(ARC_FROM, ARC_TO, t) if n > 1 else 245.0
+		var at := a + Vector2.from_angle(deg_to_rad(deg)) * (STICK_R + BTN_R + 10) * uu
+		out.append({"id": "mod%d" % i, "at": at, "r": BTN_R, "action": keyed[i]["action"], "module": keyed[i]["id"]})
+	var top := s.position.y + (PAD + SMALL_R) * uu
+	var right := s.end.x - (PAD + SMALL_R) * uu
+	out.append({"id": "pause", "at": Vector2(right, top), "r": SMALL_R})
+	out.append({"id": "links", "at": Vector2(right - (SMALL_R * 2 + 6) * uu - 8 * uu, top), "r": SMALL_R, "wide": 16})
+	out.append({"id": "reload", "at": Vector2(right, top + (SMALL_R * 2 + 6) * uu), "r": SMALL_R, "action": &"reload"})
+	return out
+
+
+## The keyed modules held, in bay order: [{id, action}] (the same order MODULE_KEYS gives them).
+func module_buttons() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if game == null or game.card == null:
+		return out
+	for id: String in game.card.ids():
+		if id in CardGame.KEYED:
+			var act := game.module_action(id)
+			if act != &"":
+				out.append({"id": id, "action": act})
+	return out
+
+
+func button(id: String) -> Dictionary:
+	for b in buttons():
+		if String(b["id"]) == id:
+			return b
+	return {}
+
+
+func _button_hit(b: Dictionary, p: Vector2) -> bool:
+	var uu := u()
+	if b.has("word") or b.has("wide"):
+		var half := Vector2((float(b["r"]) if b.has("word") else float(b["wide"])), E_SIZE.y / 2.0 if b.has("word") else float(b["r"])) * uu
+		return Rect2(Vector2(b["at"]) - half, half * 2.0).grow(3 * uu).has_point(p)
+	return p.distance_to(b["at"]) <= (float(b["r"]) + 3.0) * uu
+
+
+# --- what shows ---------------------------------------------------------------------------------
+
+## The sticks and the buttons: a run in play, nothing over it, the drawer in.
+func controls_shown() -> bool:
+	if game == null or game.card == null or game.ended != &"" or layout == null or layout.centred():
+		return false
+	if get_tree().paused or game.panels.mode != &"" or is_instance_valid(game.route):
+		return false
+	if game.legend_show != null and game.legend_show.on:
+		return false
+	return layout.slide <= 0.0 and not layout.open
+
+
+## The tab: a run in play (the drawer out or in), nothing paused over it.
+func tab_shown() -> bool:
+	if game == null or game.card == null or game.ended != &"" or layout == null or layout.centred():
+		return false
+	return not get_tree().paused and game.panels.mode == &""
+
+
+## What E would do now ("" nothing): the context button's word.
+func interact_word() -> String:
+	if game == null or game.card == null or game.terminal == null:
+		return ""
+	var g := game
+	if g.terminal.rewire:
+		return "BACK"
+	if g.offer_near() or g.drop_near() >= 0 or (g.floor_guns != null and g.floor_guns.near() >= 0):
+		return "TAKE"
+	if g.station_near():
+		return "USE"
+	if g.training != null and g.training.near_cable():
+		return "USE"
+	if g.terminal.is_open and g.terminal.near_item() >= 0:
+		return "BUY"
+	for id: String in ["locked_room", "path"]:
+		var m := g.card.module(id)
+		if m != null and ((m.has_method(&"cache_near") and bool(m.call(&"cache_near"))) or (m.has_method(&"gun_near") and bool(m.call(&"gun_near")))):
+			return "OPEN"
+	var shop := g.card.module("shop")
+	if shop != null and is_instance_valid(shop.get(&"stalls")) and ((shop.has_method(&"near_slots") and bool(shop.call(&"near_slots"))) or (shop.has_method(&"near") and bool(shop.call(&"near")))):
+		return "SHOP"
+	return ""
+
+
+# --- the actions --------------------------------------------------------------------------------
+
+func _press(action: StringName, on: bool, strength := 1.0) -> void:
+	if not InputMap.has_action(action):
+		return
+	if on:
+		Input.action_press(action, strength)
+		_pressed[action] = true
+	elif _pressed.has(action):
+		Input.action_release(action)
+		_pressed.erase(action)
+
+
+## The move stick at `v` (the unit disc): its four actions' strengths.
+func set_move(v: Vector2) -> void:
+	move = v.limit_length(1.0)
+	_axis(&"move_left", &"move_right", move.x)
+	_axis(&"move_up", &"move_down", move.y)
+
+
+## The aim stick at `v`: its four actions, and the trigger past FIRE_AT.
+func set_aim(v: Vector2) -> void:
+	aim = v.limit_length(1.0)
+	_axis(&"aim_left", &"aim_right", aim.x)
+	_axis(&"aim_up", &"aim_down", aim.y)
+	_press(&"shoot", aim.length() > FIRE_AT)
+	if aim != Vector2.ZERO:
+		_aim_seen = Time.get_ticks_msec()
+
+
+func _axis(neg: StringName, pos: StringName, x: float) -> void:
+	_press(neg, x < -0.001, absf(minf(x, 0.0)))
+	_press(pos, x > 0.001, maxf(x, 0.0))
+
+
+## Everything this layer holds goes up (a menu opened over the fight, the scene's exit).
+func release_all() -> void:
+	for a: StringName in _pressed.keys():
+		if InputMap.has_action(a):
+			Input.action_release(a)
+	_pressed.clear()
+	_held.clear()
+	move = Vector2.ZERO
+	aim = Vector2.ZERO
+	_mouse_claim = false
+
+
+func _button_down(b: Dictionary) -> void:
+	match String(b["id"]):
+		"pause":
+			game.open_menu()
+		"links":
+			if game.links_ok():
+				game.open_links()
+		_:
+			if b.has("action"):
+				_press(StringName(b["action"]), true)
+
+
+func _button_up(b: Dictionary) -> void:
+	if b.has("action"):
+		_press(StringName(b["action"]), false)
+
+
+# --- the fingers --------------------------------------------------------------------------------
+
+## What a press at `p` lands on: "tab", "pill", "button", "edge", "move", "aim", "drawer", "room" or "".
+func hit(p: Vector2) -> String:
+	var s := safe()
+	if tab_shown() and tab_hit().has_point(p):
+		return "tab"
+	if layout != null and (layout.open or layout.slide > 0.0):
+		var ui := (p - game.frame_rect().position) / game.k
+		return "drawer" if layout.drawer_rect().has_point(ui) else "room"
+	if not controls_shown():
+		return ""
+	if pill_rect().grow(2 * u()).has_point(p):
+		return "pill"
+	for b in buttons():
+		if _button_hit(b, p):
+			return "button"
+	if p.x < s.position.x + EDGE_W * u() and layout.can_open():
+		return "edge"
+	var low := p.y > s.position.y + s.size.y * 0.3
+	if low and p.x < s.position.x + s.size.x * 0.42:
+		return "move"
+	if low and p.x > s.position.x + s.size.x * 0.58:
+		return "aim"
+	return ""
+
+
+## A finger went down (`down`) or up at `p`. True when this layer took it.
+func touch(i: int, p: Vector2, down: bool) -> bool:
+	if down:
+		var kind := hit(p)
+		var h := {"kind": kind, "start": p, "last": p, "base": p}
+		match kind:
+			"":
+				return false
+			"button":
+				for b in buttons():
+					if _button_hit(b, p):
+						h["id"] = b["id"]
+						h["b"] = b
+						_button_down(b)
+						break
+			"pill":
+				_press(&"weapon_next", true)
+			"move", "aim":
+				h["base"] = _clamp_base(p)
+		_held[i] = h
+		return kind != "drawer" and kind != "room"
+	if not _held.has(i):
+		return false
+	var held: Dictionary = _held[i]
+	_held.erase(i)
+	match String(held["kind"]):
+		"tab":
+			layout.toggle()
+		"pill":
+			_press(&"weapon_next", false)
+		"button":
+			_button_up(held["b"])
+		"move":
+			set_move(Vector2.ZERO)
+		"aim":
+			set_aim(Vector2.ZERO)
+		"room":
+			if (Vector2(held["start"]) - p).length() <= TAP * u() and game.held.is_empty() and game.offer_held.is_empty():
+				layout.set_open(false)   # a tap on the dimmed room puts the drawer back
+			return false
+		"drawer":
+			return false
+	return true
+
+
+## A finger moved to `p`. True when this layer took it.
+func drag(i: int, p: Vector2) -> bool:
+	if not _held.has(i):
+		return false
+	var h: Dictionary = _held[i]
+	var last: Vector2 = h["last"]
+	h["last"] = p
+	match String(h["kind"]):
+		"move":
+			set_move((p - Vector2(h["base"])) / (STICK_R * u()))
+		"aim":
+			set_aim((p - Vector2(h["base"])) / (STICK_R * u()))
+		"edge":
+			if p.x - Vector2(h["start"]).x > SWIPE * u():
+				layout.set_open(true)
+				h["kind"] = "done"
+		"drawer":
+			# A drag on the drawer that holds no chip pans it (the tower is taller than the screen).
+			if game.held.is_empty() and game.offer_held.is_empty():
+				layout.pan_by((p.y - last.y) / game.k)
+			return false
+		"room":
+			return false
+	return String(h["kind"]) != ""
+
+
+## A floating stick's base: where the thumb landed, kept so its ring stays on the screen.
+func _clamp_base(p: Vector2) -> Vector2:
+	var s := safe()
+	var r := (STICK_R + 2) * u()
+	return Vector2(clampf(p.x, s.position.x + r, s.end.x - r), clampf(p.y, s.position.y + r, s.end.y - r))
+
+
+func _input(event: InputEvent) -> void:
+	if game == null or not is_instance_valid(game):
+		return
+	var used := false
+	if event is InputEventScreenTouch:
+		var t := event as InputEventScreenTouch
+		used = touch(t.index, t.position, t.pressed)
+	elif event is InputEventScreenDrag:
+		var d := event as InputEventScreenDrag
+		used = drag(d.index, d.position)
+	elif event is InputEventMouse:
+		used = _mouse(event as InputEventMouse)
+	if used:
+		get_viewport().set_input_as_handled()
+
+
+## A mouse event. A finger's emulated one: eaten while its press was ours (the touch itself plays it).
+## The preview's real mouse: one finger (MOUSE).
+func _mouse(m: InputEventMouse) -> bool:
+	var emulated := m.device == -1   # InputEvent.DEVICE_ID_EMULATION
+	var b := m as InputEventMouseButton
+	if b != null and b.button_index != MOUSE_BUTTON_LEFT:
+		if not emulated and b.pressed and layout != null and layout.slide > 0.0 \
+				and (b.button_index == MOUSE_BUTTON_WHEEL_UP or b.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+			layout.pan_by(12.0 if b.button_index == MOUSE_BUTTON_WHEEL_UP else -12.0)
+			return true
+		return false
+	if emulated:
+		if b != null and b.pressed:
+			var kind := hit(m.position)
+			_mouse_claim = kind != "" and kind != "drawer" and kind != "room"
+		var claimed := _mouse_claim
+		if b != null and not b.pressed:
+			_mouse_claim = false
+		return claimed
+	if b != null:
+		var used := touch(MOUSE, m.position, b.pressed)
+		if b.pressed:
+			_mouse_claim = used
+		var claimed := used or _mouse_claim
+		if not b.pressed:
+			_mouse_claim = false
+		return claimed
+	return drag(MOUSE, m.position) and _mouse_claim
+
+
+func _process(_delta: float) -> void:
+	if game == null or not is_instance_valid(game):
+		return
+	if not controls_shown():
+		# A menu or the drawer came up under the thumbs: they let go (the tab's own finger stays).
+		for i: int in _held.keys():
+			var kind := String(_held[i]["kind"])
+			if kind in ["move", "aim", "button", "pill", "edge"]:
+				_held.erase(i)
+		if move != Vector2.ZERO:
+			set_move(Vector2.ZERO)
+		if aim != Vector2.ZERO:
+			set_aim(Vector2.ZERO)
+		for a: StringName in _pressed.keys():
+			_press(a, false)
+	queue_redraw()
+
+
+# --- the look -----------------------------------------------------------------------------------
+
+func _draw() -> void:
+	if game == null or not is_instance_valid(game) or layout == null:
+		return
+	var uu := u()
+	if tab_shown():
+		_blit(_tab_buf(layout.locked(), layout.open), tab_rect().position, 1.0)
+	if not controls_shown():
+		return
+	_draw_reticle()
+	_blit(_pill_texture(), pill_rect().position, 0.92)
+	# The sticks: a faint ring at rest, the live one under the thumb.
+	for kind: String in ["move", "aim"]:
+		var finger := _finger(kind)
+		var base := Vector2(finger["base"]) if not finger.is_empty() else (move_rest() if kind == "move" else aim_rest())
+		var v := move if kind == "move" else aim
+		var col := "mint" if kind == "move" else ("red" if aim.length() > FIRE_AT else "orange")
+		var ring := _disc_tex(STICK_R, col, false)
+		_blit_c(ring, base, HELD_A if not finger.is_empty() else IDLE_A * 0.6)
+		var knob := _disc_tex(KNOB_R, col, true)
+		_blit_c(knob, base + v * STICK_R * uu, HELD_A if not finger.is_empty() else IDLE_A)
+	for b in buttons():
+		var held := _button_held(String(b["id"]))
+		var a := HELD_A if held else IDLE_A + 0.15
+		var id := String(b["id"])
+		if b.has("word"):
+			_blit_c(_word_tex("E " + String(b["word"]), "gold"), b["at"], 0.95)
+			continue
+		if id == "links":
+			_blit_c(_word_tex("LINKS", "bone"), b["at"], a)
+			continue
+		var col := "gold" if id == "dash" else ("cyan" if id.begins_with("mod") else "bone")
+		_blit_c(_disc_tex(int(b["r"]), col, held), b["at"], a)
+		match id:
+			"dash":
+				_blit_c(_text_tex("DASH", "gold", false), b["at"], a + 0.1)
+			"pause":
+				_blit_c(_text_tex("II", "bone"), b["at"], a + 0.1)
+			"reload":
+				_blit_c(_text_tex("R", "bone"), b["at"], a + 0.1)
+			_:
+				var mid := String(b["module"])
+				var m := game.card.module(mid)
+				var cooling := m != null and ((m.get(&"cool_left") != null and float(m.get(&"cool_left")) > 0.0) \
+						or (mid == "fusion" and not bool(m.call(&"ready"))))
+				_blit_c(_icon_tex(mid), b["at"], 0.4 if cooling else a + 0.15)
+
+
+func _finger(kind: String) -> Dictionary:
+	for i: int in _held:
+		if String(_held[i]["kind"]) == kind:
+			return _held[i]
+	return {}
+
+
+func _button_held(id: String) -> bool:
+	for i: int in _held:
+		if String(_held[i]["kind"]) == "button" and String(_held[i].get("id", "")) == id:
+			return true
+	return false
+
+
+## The aim's reticle in the room (four gold ticks round a dot), where a shot goes now.
+func _draw_reticle() -> void:
+	if not is_instance_valid(game.player) or Time.get_ticks_msec() - _aim_seen > RETICLE_MS:
+		return
+	var input: Variant = game.player.get(&"input")
+	if not (input is PlayerInput) or (input as PlayerInput).aim_dir == Vector2.ZERO:
+		return
+	var at := game.world_to_screen(game.player.global_position + (input as PlayerInput).aim_dir * RETICLE_D)
+	var tex := KitArt.tex_of("touch|reticle", func() -> KitBuf:
+		var g := KitBuf.new(9, 9)
+		var gold := KitArt.c("gold", 3)
+		for q: Array in [[4, 0, 1, 2], [4, 7, 1, 2], [0, 4, 2, 1], [7, 4, 2, 1]]:
+			g.rect(q[0], q[1], q[2], q[3], gold)
+		g.put(4, 4, Color.WHITE)
+		return g.outlined(KitArt.ink()))
+	var size := Vector2(tex.get_size()) * game.k
+	draw_texture_rect(tex, Rect2((at - size / 2.0).round(), size), false)
+
+
+func _blit(tex: Texture2D, at: Vector2, a: float) -> void:
+	draw_texture_rect(tex, Rect2(at.round(), Vector2(tex.get_size()) * u()), false, Color(1, 1, 1, a))
+
+
+func _blit_c(tex: Texture2D, centre: Vector2, a: float) -> void:
+	var size := Vector2(tex.get_size()) * u()
+	draw_texture_rect(tex, Rect2((centre - size / 2.0).round(), size), false, Color(1, 1, 1, a))
+
+
+## A round plate `r` art px: an ink rim, a ring in `col`; `full` filled (a knob, a pressed button).
+static func _disc_tex(r: int, col: String, full: bool) -> Texture2D:
+	return KitArt.tex_of("touch|disc|%d|%s|%d" % [r, col, int(full)], func() -> KitBuf:
+		var n := r * 2 + 1
+		var g := KitBuf.new(n, n)
+		var ramp := KitArt.ramp(col)
+		for y in n:
+			for x in n:
+				var d := Vector2(x - r, y - r).length()
+				if d > r + 0.5:
+					continue
+				if d > r - 0.5:
+					g.put(x, y, KitArt.ink())
+				elif d > r - 2.0:
+					g.put(x, y, ramp[3] if y < r else ramp[2])
+				elif full:
+					g.put(x, y, ramp[1] if d > r * 0.6 else ramp[2])
+				else:
+					g.put(x, y, KitArt.alpha(KitArt.c("ink", 1), 0.55))
+		return g)
+
+
+static func _text_tex(s: String, col: String, big := true) -> Texture2D:
+	return KitArt.tex_of("touch|text|%s|%s|%d" % [s, col, int(big)], func() -> KitBuf:
+		return KitArt.text_buf(s, KitArt.c(col, 4), big, Color.WHITE if big else null, KitArt.ink()))
+
+
+## A module's 16 x 16 icon (its chip's glyph), ink-outlined, for its button.
+static func _icon_tex(id: String) -> Texture2D:
+	return KitArt.tex_of("touch|icon|%s" % id, func() -> KitBuf:
+		return KitCard.icon(id, CardModules.tag_of(id)).outlined(KitArt.ink()))
+
+
+## A word on a little plate (E TAKE, LINKS).
+static func _word_tex(s: String, col: String) -> Texture2D:
+	return KitArt.tex_of("touch|word|%s|%s" % [s, col], func() -> KitBuf:
+		var w := KitArt.text_width(s, true) + 8
+		var g := KitBuf.new(maxi(w, E_SIZE.x), E_SIZE.y)
+		KitArt.panel(g, 0, 0, g.w, g.h, "plum")
+		var ramp := KitArt.ramp(col)
+		g.rect(1, 1, g.w - 2, 1, ramp[3])
+		KitArt.text(g, s, (g.w - KitArt.text_width(s, true)) / 2, 4, ramp[4], true, Color.WHITE, KitArt.ink())
+		return g)
+
+
+## The pull-tab: a slim plate on the left edge, its lock LED red (a fight: M153's shut door) or mint,
+## a chevron that points the way it will slide.
+static func _tab_buf_tex(locked: bool, out: bool) -> Texture2D:
+	return KitArt.tex_of("touch|tab|%d|%d" % [int(locked), int(out)], func() -> KitBuf:
+		var g := KitBuf.new(TAB_SIZE.x, TAB_SIZE.y)
+		var dark := KitArt.ramp("ink")
+		g.rect(0, 0, g.w, g.h, KitArt.ink()).rect(0, 1, g.w - 1, g.h - 2, dark[2]).rect(0, 1, g.w - 2, 1, dark[4])
+		var led := KitArt.ramp("red" if locked else "mint")
+		g.rect(1, 4, 5, 5, KitArt.ink()).rect(2, 5, 3, 3, led[2]).put(2, 5, led[4])
+		if not locked:
+			var ch := KitArt.c("mint", 3)
+			for k in 3:
+				var y := 18 + k * 5
+				if out:
+					g.put(4, y, ch).put(3, y + 1, ch).put(4, y + 2, ch)
+				else:
+					g.put(2, y, ch).put(3, y + 1, ch).put(2, y + 2, ch)
+		else:
+			var grey := KitArt.c("ink", 4)
+			g.rect(2, 20, 3, 1, grey).rect(2, 26, 3, 1, grey).rect(2, 32, 3, 1, grey)
+		return g)
+
+
+func _tab_buf(locked: bool, out: bool) -> Texture2D:
+	return _tab_buf_tex(locked, out)
+
+
+## The combat pill's art: hearts, bits, the gun in hand, its rounds and its +N (one buffer, cached by
+## what it shows).
+func _pill_buf() -> KitBuf:
+	var hearts := game.hud.hearts() if game != null and game.hud != null else 0
+	var hmax := game.hud.hearts_max() if game != null and game.hud != null else 0
+	var bits := game.bits if game != null else 0
+	var w := game.loadout().current() if game != null and game.player != null else null
+	var c: Dictionary = game.tower.card(game.loadout().active) if w != null and is_instance_valid(game.tower) else {}
+	var look := String(c.get("look", ""))
+	var rounds := int(c.get("rounds", 0))
+	var max_r := int(c.get("max_rounds", 0))
+	var endless := bool(c.get("endless", false)) or game.endless
+	var plus := int(c.get("plus", 0))
+	var key := "touch|pill|%d|%d|%d|%s|%d|%d|%d|%d" % [hearts, hmax, bits, look, rounds, max_r, int(endless), plus]
+	if _pill_cache.has(key):
+		return _pill_cache[key]
+	_pill_cache.clear()
+	var gun := KitForge.gun_small(look) if look != "" else null
+	var bits_s := str(bits)
+	var row1 := maxi(1, hmax) * 8 - 1
+	var row2 := 6 + 2 + KitArt.text_width(bits_s, true)
+	var gun_w := (gun.w if gun != null else 0)
+	var pips := mini(max_r, 12)
+	var row3 := gun_w + 3 + maxi(pips * 3, KitArt.text_width("%d/%d" % [rounds, max_r]) if max_r > 12 else 0) + (10 if plus > 0 else 0)
+	var bw := maxi(maxi(row1, row2), row3) + 10
+	var gh := gun.h if gun != null else 7
+	var bh := 5 + 7 + 3 + 11 + 3 + maxi(gh, 7) + 5
+	var g := KitBuf.new(bw, bh)
+	KitArt.panel(g, 0, 0, bw, bh, "plum")
+	var y := 5
+	for i in hmax:
+		if i < hearts:
+			KitCard.heart_icon(g, 5 + i * 8, y)
+		else:
+			g.grid([".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."], {"X": KitArt.c("ink", 1)}, 5 + i * 8, y)
+	y += 10
+	g.blit(KitArt.sprite("bit", 0), 5, y + 2)
+	KitArt.text(g, bits_s, 13, y, KitArt.c("gold", 4), true, Color.WHITE, KitArt.ink())
+	y += 14
+	if gun != null:
+		g.blit(gun, 5, y)
+	var px := 5 + gun_w + 3
+	var py := y + maxi(0, gh - 4) / 2
+	if endless:
+		KitArt.text(g, "INF", px, py - 2, KitArt.c("mint", 4))
+	elif max_r > 12:
+		KitArt.text(g, "%d/%d" % [rounds, max_r], px, py - 2, KitArt.c("bone", 4))
+	else:
+		for i in pips:
+			g.rect(px + i * 3, py, 2, 4, KitArt.c("gold", 3) if i < rounds else KitArt.c("ink", 1))
+		px += pips * 3
+	if plus > 0:
+		KitArt.text(g, "+%d" % plus, bw - 13, py - 2, KitArt.c("gold", 4))
+	_pill_cache[key] = g
+	_pill_tex = null
+	return g
+
+
+var _pill_cache := {}
+var _pill_tex: Texture2D
+
+
+func _pill_texture() -> Texture2D:
+	var g := _pill_buf()
+	if _pill_tex == null:
+		_pill_tex = g.texture()
+	return _pill_tex

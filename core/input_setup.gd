@@ -342,6 +342,33 @@ static func apply_pad() -> void:
 	HumanInput.assist_on = int(Settings.get_value("pad_assist")) != 0   # M141.1
 
 
+## Mobile Port Phase 1: the thumbs play (TouchControls). A finger is also an emulated mouse (Godot's
+## emulate_mouse_from_touch, the first finger), so the mouse buttons leave `shoot`, `dash` and the
+## wheel's weapon switch while touch plays: a thumb on a stick or a button is never a shot. They come
+## back as they were with `on` false (the scene's exit). The keys and the pad keep every binding.
+const TOUCH_TAKES: Array[StringName] = [&"shoot", &"dash", &"weapon_prev", &"weapon_next"]
+static var _touch_lent := {}   ## action -> the mouse events taken from it
+
+
+static func touch_mode(on: bool) -> void:
+	if on:
+		for action in TOUCH_TAKES:
+			if not InputMap.has_action(action) or _touch_lent.has(action):
+				continue
+			var taken: Array[InputEvent] = []
+			for ev in InputMap.action_get_events(action):
+				if ev is InputEventMouseButton:
+					InputMap.action_erase_event(action, ev)
+					taken.append(ev)
+			_touch_lent[action] = taken
+		return
+	for action: StringName in _touch_lent.keys():
+		if InputMap.has_action(action):
+			for ev: InputEvent in _touch_lent[action]:
+				InputMap.action_add_event(action, ev)
+	_touch_lent.clear()
+
+
 ## A pad button bound at runtime (CardGame's interact) at its place after the layout.
 static func pad_event(b: JoyButton) -> InputEventJoypadButton:
 	var e := InputEventJoypadButton.new()
