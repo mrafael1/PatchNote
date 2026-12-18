@@ -259,7 +259,7 @@ Hacking module (V0.1 hacks devices, the armory and traps; V1 +1 recompile a stag
 reads 0/2; overclocked: Root Access, pick an exact module or weapon once a stage); the Wizard /
 Arcane.exe module (homing elemental shots that scale with active links); the secret combo Grapple
 + Katana (grapple to a wall + slash = a 360 degree cut); legendary 3-module combos (CHEATING: Shop +
-Gold + Lucky 7, the slot machine always pays). Music for the four new stages (SANDBOX, THE
+Gold + Lucky 7, the slot machine always pays). ~~Music for the four new stages~~ (built M161; their own monsters, elites and bosses: 0.22) (SANDBOX, THE
 CLOUD, POWER SUPPLY, RECYCLE BIN, M159) and for each one's own epic (elite) and boss, which are
 also to build later (owner 2026-12-18). Out of scope: Normal difficulty tuning, a story
 mode, a pre-run loadout, meta-progression, full key remapping. **(M126, owner 2026-12-13: meta is IN
@@ -324,6 +324,21 @@ and 13 NEXT stops before the first real fight, and never teaches shooting.
 
 Split: M146 the corridor, the run start and the hub lock; M146.1 the coach lines; M146.2 the run-1
 bias.
+
+### 0.22 The new stages' own music, monsters, elites and bosses (owner 2026-12-18, mockup v61)
+
+Approved as shown ("everything is perfect"; one note, done in the mockup: NIMBUS's rack merges into its cloud). Sources: `.check/mockups/v61` (sprites.py: the sixteen sprites; art.py: the scenes; tracks.js: the music; build.py: each unit's behaviour text).
+
+| Stage | Monsters | Elite | Boss |
+|---|---|---|---|
+| POWER SUPPLY | FUSE (blows a spark ring on death), SURGE (plugs into a capacitor: its pair charges twice as fast) | THE BREAKER (its lever drops: every pair charges at once) | OVERVOLT (plants a square of capacitors, arcs round it, one side resting) |
+| RECYCLE BIN | TEMP (weak, in groups, each leaves a file), CRUMPLE (rolls, bounces three times, shreds files it rolls over) | UNDELETE (restores every deleted file at once) | THE BIN (throws rubbish in arcs, swallows deleted files to heal, lid shut in phase 2) |
+| SANDBOX | T-POSE (slides in straight lines, clips through boxes), GIZMO (drags a box to a marked spot) | NOCLIP (floats through boxes, shoots through cover) | DEFAULT CUBE (drops copies of itself, shoves them) |
+| THE CLOUD | DRIZZLE (floats, rains a column down), UPLINK (its shot lands from the sky; banks do not hide you) | THUNDERHEAD (its bank turns dark, lightning tiles) | NIMBUS (rain curtains with a gap, banks, an outage in phase 2) |
+
+Defaults of mine that stand (the owner approved the page without answering its questions one by one): a variant keeps two of its slot's enemies and adds its two; NOCLIP and UPLINK break their stage's rule on purpose; the elite layer and the boss themes are for these four stages only for now.
+
+Split: **M161** the music (built, 2.115). **M162** the four elites (today's elite plus one attack each). **M163** the eight monsters. **M164a-d** the bosses, one a milestone: THE BIN, OVERVOLT, DEFAULT CUBE, NIMBUS. M162 on change play: each needs a new hash ref only if the default (no-variant) hashed run moves, which it should not.
 
 ## 1. Contracts
 
@@ -506,6 +521,7 @@ top-level keys (`card_discovered`, `combos_seen`, `last_build`, `card_bytes`, `c
 | M159d | **RECYCLE BIN and RESTORE (mockup v60)** | owner 2026-12-18 on v60 (as M159a) | see 2.112 |
 | M160 | **FULL STAGE CLEAR** | owner spec 2026-12-18 (Option 1: scaled bits, a heart top-up, "light is current" beat) | see 2.113 |
 | M160.1 | **Polish: hot rounds pierce, boss bar placement** | owner 2026-12-18 bug pass | see 2.114 |
+| M161 | **The new stages' own music (mockup v61)** | owner 2026-12-18 on v61 ("everything is perfect, stage / bosses / music"): 0.22 | see 2.115 |
 | M130 | **The MAGNET module and its four pairs** | owner picks 2026-12-14 (FUTURE_MODULES "New modules"): Magnet (LOOT, teeth mint / violet): every pickup the room drops flies to you; 1.0 bends enemy shots coming at you; OC far bits orbit you and hit; evolved through walls + floor guns slide to the feet; pairs POLARITY (Grapple), COLD STORAGE (Bank), LIGHTNING ROD (Parry), SCRAPYARD (Crates), card-wide (built: 2.56) | new test_m130 (14); test_m73 / m109 / m117_5 / m74 / m74d / m75 / m77 / m80 / m94 / m118 counts; captures `.check/m130` |
 | M129 | **Nine secret pairs and two legendaries on today's modules** | owner picks 2026-12-14 (FUTURE_MODULES "Ideas the owner liked, 2026-12-13"): SPIN CYCLE, LAST CALL, HIVE MIND, PATIENT ZERO, RICOCHET, PIGGYBACK, TIME BOMB, DOUBLE OR NOTHING, SPEED LOADER (pairs, card-wide) and the legendaries STAMPEDE (Trainer + Swarm + Grapple) and BLADE DANCE (Katana + Parry + Slow motion), card-wide, with their showcase; the CODEX holds them on two boards (built: 2.55) | new test_m129 (16); test_m80 / m118 / m127 counts; captures `.check/m129` |
 | M128.3 | **STRATEGY DECK: the hand's cards side by side** | owner rule (the key shows on each card; `.check/m128_2/11_hand.png` hid the 3 and 4 and cut HITS NOW): cards 52 px wide, 55 px apart (no overlap; the selected one's brackets in the 3 px gap), the panel still fits the 27-column room (built: 2.54) | test_m128_2 +1 (12); captures `.check/m128_3` |
@@ -2199,7 +2215,21 @@ Owner 2026-12-18 on mockup v60: (1) all four stages, (2) each slot that has one 
 
 **Numbers.** test_m160_1 3/3 (the pierce and the bar tests fail before); test_m71b, m74, m74f, m77d, m78a, m156, m117 pass. Card hash 0 failures against ref_m153 (the hashed card has no Time-reload). Capture `.check/m160_1/boss_bar.png`: VIRUS.EXE's bar whole on the north wall, clear of the passives bar and the map.
 
+### 2.115 As built (M161): the new stages' own music
+
+- **Data.** `SoundMenus.STAGES` gains four rows (`psu`, `bin`, `sandbox`, `cloud`), generated from `.check/mockups/v61/tracks.js` by `gen.js`. Each has the old shape (bed, dots, calm voices, `fight`) plus two new keys: `elite` (voices and a sequence, its own `db`) and `boss` (its own `bpm`, `db`, bed, dots, voices, sequence).
+- **MusicBox.** `stage(biome, variant)`: a variant in `VARIANTS` plays its own loops, anything else the slot's as before. Two new slots: `elite` (starts silent with the stage loop, in step with it; `elite(on)` fades it in 0.6 s and out 2 s) and `boss` (`boss(on)`: the boss loop fades in while the stage loop fades to silence, and back over 2 s). `boss()` returns false on a stage without a boss loop. The boss loop is queued for rendering when the stage starts.
+- **CardSound.** `_music` passes `Stage.variant`, turns the elite layer on while any enemy with `card_elite` lives, and the boss loop on under a live boss (not while QUANTIZE's track plays). The `boss_pulse` loop stays off under a boss loop.
+
+**Deviations.** (1) The elites and bosses of v61 are not built yet (M162, M164): the elite layer follows the slot's elite, the boss theme the slot's boss. (2) The three quiet elite layers play 7 dB over their stage loop (a guess; THE CLOUD's at the loop's level).
+
+**Numbers.** test_m161 5/5 (new; each fails without M161: no VARIANTS, no elite / boss slot, no rows). Presentation only: no RNG, no gameplay read. Card hash and check.ps1: see the commit.
+
+**Review.** Nothing to capture (sound). Not heard by the builder: the loops are checked for length, level and data shape only. The owner approved them by ear on the mockup page, which uses the same data.
+
 ## 3. Still open (each with a proposed default)
+
+- **M161 (2.115):** the elite layer plays 7 dB over the stage loop on POWER SUPPLY, RECYCLE BIN and SANDBOX: loud enough in the game, too loud? The boss pulse is off under a boss theme: right? 0.22's defaults (two slot enemies kept, the rule-breakers, themes for these four stages only): right?
 
 - **M160 (2.113):** the numbers as given (40 + 15 a stage, +1 heart or +15 bits); every room with spawns but the boss's counts (caches and event rooms too). Right?
 

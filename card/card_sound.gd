@@ -30,6 +30,7 @@ var _flips := 0
 var _station: CardStation       ## the station watched last frame (a new room has a new one)
 var track: QuantizeTrack        ## M138.1: QUANTIZE's track (made the first time QUANTIZE is on the card)
 var _track_room := -1           ## ...the room its fight snapped in
+var boss_theme := false         ## M161: the stage's own boss loop plays (no boss pulse under it)
 
 
 func _ready() -> void:
@@ -184,10 +185,18 @@ func _music() -> void:
 		else:
 			m.screen("title")
 		return
-	m.stage(game.stage.biome if game.stage != null else "")
+	m.stage(game.stage.biome if game.stage != null else "", game.stage.variant if game.stage != null else "")
 	var boss := is_instance_valid(game.boss) and not game.boss_dead
 	var snapped := game.quantize != null and game.quantize.snapped
 	m.fight(game.ended == &"" and not boss and not snapped and game.enemies_left() > 0)
+	# M161 (mockup v61): an M159 stage's elite layer while its elite lives, its boss loop under its boss.
+	var elite := false
+	for e in get_tree().get_nodes_in_group(&"enemy"):
+		if e.get(&"card_elite") == true and not e.is_queued_for_deletion():
+			elite = true
+			break
+	m.elite(game.ended == &"" and not snapped and elite)
+	boss_theme = m.boss(game.ended == &"" and boss and not snapped)
 
 
 ## True when `name` changed since the last frame; the new value is remembered.
@@ -538,7 +547,7 @@ func _fights() -> void:
 		_prev["boss_phase"] = 1
 		_prev["boss_tell"] = false
 	if AMBIENCE:
-		sound.loop(&"boss_pulse", alive and game.ended == &"")
+		sound.loop(&"boss_pulse", alive and game.ended == &"" and not boss_theme)   # M161: a boss loop replaces the pulse
 	if alive:
 		var attack := String(boss.get(&"attack"))
 		# M79b: DEFRAG says when it tells and which VIRUS sound each of its attacks borrows.

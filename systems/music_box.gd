@@ -19,7 +19,10 @@ const DUCK_DB := -7.0
 ## M140 (owner: "music was a bit low"): every loop 3 dB over the mockup's (title / hub then sit about
 ## 1 dB under the card sounds' median, the stage beds a few dB lower: they stay behind the play).
 const LOOP_GAIN_DB := 3.0
-const SLOTS: Array[String] = ["music", "room", "calm", "fight"]
+const SLOTS: Array[String] = ["music", "room", "calm", "fight", "elite", "boss"]
+## M161 (mockup v61): the M159 stages that have loops of their own (the others play their slot's).
+const VARIANTS: Array[String] = ["psu", "bin", "sandbox", "cloud"]
+const BOSS_OUT := 2.0
 
 static var main: MusicBox
 static var _cache := {}      ## loop key -> AudioStreamWAV
@@ -80,17 +83,49 @@ func screen(track: String) -> void:
 	_point("room", track + "_room", FADE)
 	_point("calm", "", FADE)
 	_point("fight", "", FADE)
+	_point("elite", "", FADE)
+	_point("boss", "", FADE)
 
 
 ## A stage's loops by its biome (StageGen's: "boot", "" the board, "heap" ... "source"); the themes
 ## fade out. The fight layer starts silent (fight()).
-func stage(biome: String) -> void:
-	var id := stage_id(biome)
+## M161: `variant` (Stage.variant) picks an M159 stage's own loops; its elite layer starts silent too
+## (elite()), its boss loop when the boss does (boss()).
+func stage(biome: String, variant := "") -> void:
+	var id := stage_id(biome, variant)
 	_point("music", "", FADE)
 	_point("room", "", FADE)
 	if now.get("calm", "") != "stage_" + id:
 		_point("calm", "stage_" + id, FADE)
 		_point("fight", "stage_%s_fight" % id, 0.0, 0.0)
+		_point("elite", "stage_%s_elite" % id if _stage_of("stage_" + id).has("elite") else "", 0.0, 0.0)
+		_point("boss", "", FADE)
+		if not silent and _stage_of("stage_" + id).has("boss"):
+			request("stage_%s_boss" % id)   # rendered ahead: the boss door is rooms away
+
+
+## M161: the elite layer in while the stage's elite lives (a stage without one: nothing).
+func elite(on: bool) -> void:
+	if now.get("elite", "") == "":
+		return
+	var t := 1.0 if on else 0.0
+	if not is_equal_approx(float(_target["elite"]), t):
+		_target["elite"] = t
+		_rate["elite"] = 1.0 / (FIGHT_IN if on else FIGHT_OUT)
+
+
+## M161: the stage's boss loop while its boss lives: the calm loop and its layers give way to it and
+## come back when it dies. False when the stage has none (the caller keeps the boss pulse).
+func boss(on: bool) -> bool:
+	var key := String(now.get("calm", "")) + "_boss"
+	if _stage_of(key).is_empty() or not _stage_of(key).has("boss"):
+		return false
+	if on == (String(now.get("boss", "")) == key):
+		return true
+	_point("boss", key if on else "", FADE if on else BOSS_OUT)
+	_target["calm"] = 0.0 if on else 1.0
+	_rate["calm"] = 1.0 / (FADE if on else BOSS_OUT)
+	return true
 
 
 ## The fight layer in (a room's enemies live) or out.
@@ -124,7 +159,9 @@ func stop(seconds := FADE) -> void:
 		_point(s, "", seconds)
 
 
-static func stage_id(biome: String) -> String:
+static func stage_id(biome: String, variant := "") -> String:
+	if variant in VARIANTS:
+		return variant
 	match biome:
 		"boot", "heap", "kernel", "raster", "network", "source":
 			return biome
@@ -172,10 +209,10 @@ func _process(delta: float) -> void:
 				p.stream = _cache[key]
 				_db[s] = loop_db(key)
 				_target[s] = float(p.get_meta(&"next_gain", 1.0))
-				_rate[s] = 1.0 / FADE if s != "fight" else 1.0 / FIGHT_IN
+				_rate[s] = 1.0 / FADE if s != "fight" and s != "elite" else 1.0 / FIGHT_IN
 				if not silent:
 					p.play()
-					if s == "fight" and _players["calm"].playing:
+					if (s == "fight" or s == "elite") and _players["calm"].playing:
 						p.seek(_players["calm"].get_playback_position())   # the two layers keep in step
 		if g <= 0.0 and String(now.get(s, "")) == "" and p.playing:
 			p.stop()
@@ -212,6 +249,8 @@ static func loop_db(key: String) -> float:
 	if SoundMenus.TRACKS.has(key):
 		return float(SoundMenus.TRACKS[key]["db"]) + LOOP_GAIN_DB
 	var st := _stage_of(key)
+	if key.ends_with("_elite") or key.ends_with("_boss"):
+		st = st.get(key.get_slice("_", 2), {})
 	return float(st.get("db", -14.0)) + LOOP_GAIN_DB
 
 
@@ -219,11 +258,14 @@ static func _stage_of(key: String) -> Dictionary:
 	for st: Dictionary in SoundMenus.STAGES:
 		if key == "stage_" + String(st["id"]) or key == "stage_%s_fight" % st["id"]:
 			return st
+		if (key == "stage_%s_elite" % st["id"] and st.has("elite")) or (key == "stage_%s_boss" % st["id"] and st.has("boss")):
+			return st
 	return {}
 
 
 ## Loop `key`'s samples: "title" / "title_room" / "hub" / "hub_room" (SoundMenus.TRACKS),
-## "stage_<id>" (a stage's bed, calm layer and dots) or "stage_<id>_fight".
+## "stage_<id>" (a stage's bed, calm layer and dots), "stage_<id>_fight", or (M161) "stage_<id>_elite"
+## / "stage_<id>_boss".
 static func render(key: String) -> PackedFloat32Array:
 	if SoundMenus.TRACKS.has(key):
 		var tr: Dictionary = SoundMenus.TRACKS[key]
@@ -232,6 +274,12 @@ static func render(key: String) -> PackedFloat32Array:
 	if st.is_empty():
 		return PackedFloat32Array()
 	var tr := {"bpm": st["bpm"], "bars": 8}
+	if key.ends_with("_elite"):
+		var e: Dictionary = st["elite"]
+		return render_loop(String(st["id"]) + "_elite", tr, e["voices"], e["seq"], [], [])
+	if key.ends_with("_boss"):
+		var b: Dictionary = st["boss"]
+		return render_loop(String(st["id"]) + "_boss", {"bpm": b["bpm"], "bars": 8}, b["voices"], b["seq"], b.get("bed", []), b.get("dots", []))
 	if key.ends_with("_fight"):
 		var f: Dictionary = st["fight"]
 		return render_loop(String(st["id"]) + "_fight", tr, f["voices"], f["seq"], [], [])
