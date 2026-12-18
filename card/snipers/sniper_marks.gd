@@ -49,6 +49,10 @@ func _ray(m: Dictionary, blink: bool) -> void:
 	var ramp: Array = KitArt.ramp(String(m["ramp"]))
 	var u := clampf(float(m.get("u", 0.0)), 0.0, 1.0)
 	var col: Color = ramp[2] if u > 0.66 else ramp[1]
+	if bool(m.get("solid", false)):
+		draw_line(from, to, KitArt.ink(), 3.0 * PX)
+		draw_line(from, to, ramp[3], PX)
+		return
 	var d := from.distance_to(to)
 	var dir := (to - from) / maxf(d, 0.001)
 	var step := 3.0 * PX

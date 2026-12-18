@@ -7,7 +7,7 @@ extends RefCounted
 ## M111b: the stage's elite ("mitm"), its boss ("ddos", which moves itself: no Mover) and the
 ## boss's wall nodes ("node").
 
-const IDS: Array[String] = ["ping", "botnet", "firewall", "phisher", "lagspike"]
+const IDS: Array[String] = ["ping", "botnet", "firewall", "phisher", "lagspike", "scanner", "reroute"]
 const SCRIPTS := {
 	"ping": "res://card/network/network_ping.gd",
 	"botnet": "res://card/network/network_botnet.gd",
@@ -15,6 +15,8 @@ const SCRIPTS := {
 	"firewall": "res://card/network/network_firewall.gd",
 	"phisher": "res://card/network/network_phisher.gd",
 	"lagspike": "res://card/network/network_lagspike.gd",
+	"scanner": "res://card/network/network_scanner.gd",   # M158b: the sniper dish
+	"reroute": "res://card/network/network_reroute.gd",   # M158c: the hopping relay
 	"mitm": "res://card/network/network_mitm.gd",    # M111b: the elite
 	"ddos": "res://card/network/network_ddos.gd",    # M111b: the boss
 	"node": "res://card/network/network_node.gd",    # M111b: one of the boss's four wall nodes
@@ -22,7 +24,7 @@ const SCRIPTS := {
 ## The body's box in world px (3 world px to the art px; the sprite is drawn by KitActor).
 const BOX := {
 	"ping": Vector2(33, 33), "botnet": Vector2(54, 48), "bot": Vector2(27, 27), "firewall": Vector2(84, 54),
-	"phisher": Vector2(42, 42), "lagspike": Vector2(36, 54),
+	"phisher": Vector2(42, 42), "lagspike": Vector2(36, 54), "scanner": Vector2(48, 42), "reroute": Vector2(33, 30),
 	"mitm": Vector2(84, 78), "ddos": Vector2(156, 186), "node": Vector2(54, 48),
 }
 

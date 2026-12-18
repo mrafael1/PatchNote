@@ -113,3 +113,89 @@ func test_a_snipe_breaks_the_prop_it_stops_on() -> void:
 	assert_false(0 in r.broken, "a plain shot chips it")
 	game.call(&"_cover_hit", at, true)
 	assert_true(0 in r.broken, "a sniper's shot breaks it")
+
+
+# --- M158b PORT SCANNER ------------------------------------------------------------------------
+
+func test_the_snipers_join_networks_kinds_with_their_own_spots() -> void:
+	for id: String in ["scanner", "reroute"]:
+		assert_true(id in NetworkPlan.KINDS, "%s: a NETWORK kind (SOURCE draws it too)" % id)
+		assert_false(id in NetworkPlan.ONE_EACH or id in NetworkPlan.TWO_EACH, "no cap a room")
+	assert_eq(NetworkPlan.relay_rows(StageRoom.rows), KitNetwork.tray_rows(StageRoom.rows), "the relays' rows are the trays'")
+	assert_eq(NetworkPlan.relay_cols(StageRoom.cols), KitNetwork.tray_cols(StageRoom.cols), "the relays' columns are the trays'")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	for i in 20:
+		assert_eq(Sniper.pick("scanner", rng).y, 3, "the scanner: the north row")
+		var c := Sniper.pick("reroute", rng)
+		assert_true(c.x in NetworkPlan.relay_cols(StageRoom.cols) and c.y in NetworkPlan.relay_rows(StageRoom.rows), "the relay: a crossing")
+
+
+func test_the_scanner_sweeps_opens_on_the_player_and_bursts_where_they_stood() -> void:
+	await _boot(5)
+	var fr := StageRoom.floor_rect()
+	var sc := CardFoes.spawn("scanner", Vector2(fr.get_center().x, fr.position.y + 60.0), 5) as Node2D
+	assert_not_null(sc)
+	var p := game.player
+	p.global_position = Vector2(fr.position.x + 40.0, fr.end.y - 40.0)   # out of its swing at first
+	var a0 := float(sc.get(&"angle"))
+	for f in 30:
+		await wait_physics_frames(1)
+	assert_ne(float(sc.get(&"angle")), a0, "the cone sweeps")
+	assert_eq(int(sc.get(&"scan")), 0)
+	p.global_position = sc.call(&"eye") + Vector2.from_angle(float(sc.get(&"angle"))) * 300.0
+	var spot := p.global_position
+	await wait_physics_frames(2)
+	assert_eq(int(sc.get(&"scan")), 1, "found in the cone: PORT OPEN")
+	assert_eq(sc.get(&"target"), spot, "the reticle closes on where the player stood")
+	p.global_position = spot + Vector2(160, 0)
+	for f in int((KernelFoe.ktell(Tuning.network_scanner_lock) + 0.6) * 60.0):
+		await wait_physics_frames(1)
+		if int(sc.get(&"rings")) >= Tuning.network_scanner_rings:
+			break
+	assert_eq(int(sc.get(&"rings")), Tuning.network_scanner_rings, "the burst")
+	assert_eq(_snipes(), Tuning.network_scanner_rings, "sniper shots")
+	await wait_physics_frames(2)
+	assert_eq(int(sc.get(&"scan")), 3, "then the cone goes dark")
+	assert_eq((sc.call(&"sniper_marks") as Array).size(), 0, "no cone while it cools")
+
+
+# --- M158c REROUTE -----------------------------------------------------------------------------
+
+func test_the_relay_stands_on_a_crossing_fires_then_hops_far_from_the_player() -> void:
+	await _boot(5)
+	var fr := StageRoom.floor_rect()
+	var re := CardFoes.spawn("reroute", fr.position + fr.size * Vector2(0.3, 0.3), 5) as Node2D
+	assert_not_null(re)
+	await wait_physics_frames(2)
+	var crossings: Array = re.call(&"crossings")
+	assert_true(re.global_position in crossings, "snapped onto a crossing")
+	var p := game.player
+	p.global_position = re.global_position + Vector2(Tuning.network_reroute_near + 200.0, 60.0)
+	for f in int((Tuning.network_reroute_rest + KernelFoe.ktell(Tuning.network_reroute_charge) + 0.5) * 60.0):
+		await wait_physics_frames(1)
+		if int(re.get(&"shots")) > 0:
+			break
+	assert_eq(int(re.get(&"shots")), 1, "one shot after its charge")
+	assert_eq(int(re.get(&"hops")), 1, "then it hops")
+	for f in 120:
+		await wait_physics_frames(1)
+		if int(re.get(&"hop")) != 1:
+			break
+	var far: Vector2 = re.global_position
+	assert_true(far in crossings, "onto another crossing")
+	for c: Vector2 in crossings:
+		assert_true(c.distance_to(p.global_position) <= far.distance_to(p.global_position) + 0.5, "the one furthest from the player")
+	assert_eq(int(re.get(&"hop")), 2, "REROUTING: no shot for a moment")
+
+
+func test_the_relay_hops_early_when_the_player_closes_in() -> void:
+	await _boot(5)
+	var fr := StageRoom.floor_rect()
+	var re := CardFoes.spawn("reroute", fr.position + fr.size * Vector2(0.3, 0.3), 5) as Node2D
+	for f in int((Tuning.network_reroute_rest + 0.1) * 60.0):
+		await wait_physics_frames(1)
+	game.player.global_position = re.global_position + Vector2(40, 0)
+	await wait_physics_frames(2)
+	assert_eq(int(re.get(&"hops")), 1, "too close: it hops")
+	assert_eq(int(re.get(&"shots")), 0, "without a shot")

@@ -14,7 +14,7 @@ extends RefCounted
 ##     (a botnet counts BOTNET bodies, a dead pixel cluster 3, a pair of racers 2).
 ##   - LAG rooms: StageGen.event_rooms.
 
-const KINDS: Array[String] = ["ping", "botnet", "firewall", "phisher", "lagspike"]
+const KINDS: Array[String] = ["ping", "botnet", "firewall", "phisher", "lagspike", "scanner", "reroute"]   # M158b-c: + the snipers (no cap a room: owner 2026-12-18)
 const ONE_EACH: Array[String] = ["botnet", "phisher"]
 const TWO_EACH: Array[String] = ["ping", "firewall", "lagspike"]
 const MAX_KINDS := 4
