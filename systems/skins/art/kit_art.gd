@@ -44,6 +44,8 @@ const PAL := {
 	# M159a (mockup v60): SANDBOX's flat dev-grid grey (THE RASTER's variant).
 	"greybox": ["#30333a", "#3d4149", "#4c515b", "#626875", "#858c9b"],
 	# M159b (mockup v60): THE CLOUD's sky floor and its white cloud walls (THE NETWORK's variant).
+	# M159c (mockup v60): POWER SUPPLY's black steel (THE BOARD's variant).
+	"psu": ["#15161b", "#202229", "#2c2f38", "#3c404b", "#5a5f6c"],
 	"sky": ["#1c3354", "#244270", "#2f558e", "#4572ad", "#6e98cc"],
 	"cloud": ["#8aa6c8", "#b4c8e0", "#d4e2f0", "#eaf2fa", "#ffffff"],
 }

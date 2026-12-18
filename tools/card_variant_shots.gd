@@ -101,6 +101,8 @@ func _variant(v: String) -> void:
 			await _sandbox()
 		"cloud":
 			await _cloud()
+		"psu":
+			await _psu()
 	await _clear()
 	await _wait(40)
 	await _shot("%s_09_fight_room_cleared" % v)
@@ -156,3 +158,37 @@ func _cloud() -> void:
 	_game.player.global_position = fr.position + fr.size * Vector2(0.15, 0.85)
 	await _wait(40)
 	await _shot("cloud_03_banks_drifting")
+
+
+func _psu() -> void:
+	var arcs: Node = _game.get(&"arcs")
+	var place: GDScript = load("res://card/psu/psu_arcs.gd")
+	# A room with two pairs (else one), entered with its fight on.
+	var best := -1
+	for r in _game.stage.rooms:
+		var n: int = (place.call(&"place", r) as Array).size()
+		if r.kind == "normal" and n >= 2 and (best < 0 or n > (place.call(&"place", _game.stage.rooms[best]) as Array).size()):
+			best = r.index
+	_game.enter_room(best, String(_game.stage.rooms[best].doors.keys()[0]))
+	await _wait(30)
+	var st: Array = arcs.get(&"state")
+	var lf: Array = arcs.get(&"left")
+	# Pair 0 charging, pair 1 (if any) calm.
+	st[0] = 1
+	lf[0] = 0.9
+	await _wait(2)
+	await _shot("psu_02_charging")
+	lf[0] = 0.0
+	await _wait(2)
+	await _shot("psu_03_arc")
+	await _wait(30)
+	var caps: Array = arcs.get(&"caps")
+	arcs.call(&"burst_cap", caps.size() - 1)
+	await _wait(10)
+	await _shot("psu_04_burst")
+	_settings()["reduce_flashing"] = true
+	st[0] = 1
+	lf[0] = 0.0
+	await _wait(2)
+	await _shot("psu_05_arc_reduce_flashing")
+	_settings()["reduce_flashing"] = false

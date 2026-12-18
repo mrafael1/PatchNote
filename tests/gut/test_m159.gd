@@ -293,3 +293,132 @@ func test_the_player_draws_over_the_banks() -> void:
 	await _boot(5, "cloud")
 	await wait_physics_frames(2)
 	assert_gt(game.player.z_index, game.drift.z_index, "you always read yourself")
+
+
+# --- M159c POWER SUPPLY and ARC ---------------------------------------------------------------
+
+func test_a_psu_boot_wears_the_supply_and_runs_arc() -> void:
+	await _boot(1, "psu")
+	assert_eq(game.stage.variant, "psu")
+	assert_eq(game.room_view.biome, "psu")
+	assert_eq(game.stage.biome, "", "its gameplay is THE BOARD's")
+	assert_not_null(game.arcs)
+	assert_null(game.drift)
+	assert_eq(game.arcs.caps.size(), 0, "no capacitors in the start room")
+
+
+func test_capacitor_pairs_stand_off_the_lanes_and_clear_of_blocks() -> void:
+	await _boot(1, "psu")
+	var lc := StageGen.lane_cols()
+	var lr := StageGen.lane_rows()
+	var n := 0
+	for r in game.stage.rooms:
+		var caps := PsuArcs.place(r)
+		if r.kind != StageRoom.NORMAL:
+			assert_eq(caps.size(), 0, "only normal rooms")
+			continue
+		assert_eq(caps.size() % 2, 0, "in pairs")
+		n += caps.size() / 2
+		for c in caps:
+			var t := Vector2i((c / Tuning.TILE).floor())
+			assert_false(t.x >= lc.x and t.x < lc.y, "off the lane columns")
+			assert_false(t.y >= lr.x and t.y < lr.y, "off the lane rows")
+			for q: Array in r.blocks:
+				assert_false(Rect2i(int(q[0]), int(q[1]), int(q[2]), int(q[3])).has_point(t), "not on a block")
+		assert_eq(PsuArcs.place(r), caps, "the same each time (the room's salt)")
+	assert_gt(n, 0, "the stage has some")
+
+
+func _arc_room() -> StageRoom:
+	for r in game.stage.rooms:
+		if r.kind == StageRoom.NORMAL and PsuArcs.place(r).size() >= 2:
+			game.enter_room(r.index, String(r.doors.keys()[0]))
+			return r
+	return null
+
+
+func test_a_pair_charges_then_its_arc_hurts_the_player_on_it_once() -> void:
+	await _boot(1, "psu")
+	var r := _arc_room()   # its foes stay (the fight is what runs the arcs)
+	assert_not_null(r)
+	await wait_physics_frames(2)
+	var a := game.arcs
+	assert_true(a.active)
+	RunState.invincible = false
+	RunState.set(&"_grace_until", -1.0)
+	var mid := (a.top(0) + a.top(1)) / 2.0
+	game.player.global_position = mid
+	a.left[0] = 0.02
+	await wait_physics_frames(3)
+	assert_eq(a.state[0], PsuArcs.Arc.CHARGE, "it charges first (the tell)")
+	assert_eq(a.hurt, 0, "the tell hurts no one")
+	var hp := (Component.find(game.player, Health) as Health).hp()
+	game.player.global_position = mid
+	a.left[0] = 0.02
+	await wait_physics_frames(3)
+	game.player.global_position = mid
+	await wait_physics_frames(6)
+	assert_eq(a.arcs, 1, "it snapped")
+	assert_gte(a.hurt, 1, "the player on it (once)")
+	assert_eq((Component.find(game.player, Health) as Health).hp(), hp - Tuning.psu_arc_damage)
+
+
+func test_an_arc_hurts_an_enemy_on_it() -> void:
+	await _boot(1, "psu")
+	_arc_room()
+	await wait_physics_frames(2)
+	var a := game.arcs
+	game.player.global_position = a.top(0) + Vector2(0, 200)
+	var foe := CardFoes.spawn("beetle", (a.top(0) + a.top(1)) / 2.0, 1) as Node2D
+	await wait_physics_frames(1)
+	var hp := Component.find(foe, Health) as Health
+	var before := hp.hp()
+	a.state[0] = PsuArcs.Arc.CHARGE
+	a.left[0] = 0.0
+	foe.global_position = (a.top(0) + a.top(1)) / 2.0
+	await wait_physics_frames(2)
+	assert_true(not is_instance_valid(foe) or hp.hp() < before, "the arc hurts an enemy too")
+
+
+func test_a_shot_bursts_a_capacitor_and_its_pair_never_arcs_again() -> void:
+	await _boot(1, "psu")
+	var r := _arc_room()
+	await wait_physics_frames(2)
+	var a := game.arcs
+	assert_false(a.on_wall_hit(a.caps[0] - Vector2(0, 10), false), "an enemy's shot does not")
+	assert_true(a.on_wall_hit(a.caps[0] - Vector2(0, 10), true), "a player's shot does")
+	assert_true(a.is_burst(0))
+	assert_false(a.pair_live(0))
+	a.left[0] = 0.0
+	await wait_physics_frames(4)
+	assert_eq(a.state[0], PsuArcs.Arc.CALM, "a burst pair stays calm")
+	await wait_physics_frames(2)
+	var hit := game.get_world_2d().direct_space_state.intersect_point(_point(a.caps[0] - Vector2(0, PsuArcs.BODY.y / 2.0)))
+	assert_true(hit.is_empty(), "no wall left where it stood")
+	# Back in the room later: still burst.
+	game.enter_room(game.stage.start, "")
+	await wait_physics_frames(2)
+	game.enter_room(r.index, String(r.doors.keys()[0]))
+	await wait_physics_frames(2)
+	assert_true(game.arcs.is_burst(0), "burst for the stage")
+
+
+func test_a_blast_bursts_the_capacitors_in_it() -> void:
+	await _boot(1, "psu")
+	_arc_room()
+	await wait_physics_frames(2)
+	var a := game.arcs
+	a.on_blast(a.caps[1], 30.0)
+	assert_true(a.is_burst(1))
+
+
+func test_the_arcs_stop_with_the_fight() -> void:
+	await _boot(1, "psu")
+	_arc_room()
+	await wait_physics_frames(2)
+	var a := game.arcs
+	a.stop()
+	a.left[0] = 0.0
+	await wait_physics_frames(4)
+	assert_false(a.active)
+	assert_eq(a.arcs, 0, "no arc once the fight is over")

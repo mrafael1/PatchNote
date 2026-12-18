@@ -416,6 +416,8 @@ static func room(cols: int, rows: int, doors: Array, blocks: Array, salt := 0, b
 		return KitSandbox.room(cols, rows, doors, blocks, salt)   # M159a: THE RASTER's variant
 	if biome == "cloud":
 		return KitCloud.room(cols, rows, doors, blocks, salt)   # M159b: THE NETWORK's variant
+	if biome == "psu":
+		return KitPsu.room(cols, rows, doors, blocks, salt)   # M159c: THE BOARD's variant
 	var kernel := biome == "kernel"
 	var b := KitBuf.new(cols * T, rows * T)
 	if kernel:
@@ -665,6 +667,8 @@ static func dress(g: KitBuf, cols: int, rows: int, doors: Array, _blocks: Array,
 		return KitSandbox.dress(g, cols, rows, props, salt, kind)   # M159a
 	if biome == "cloud":
 		return KitCloud.dress(g, cols, rows, props, salt, kind)   # M159b
+	if biome == "psu":
+		return KitPsu.dress(g, cols, rows, props, salt, kind)   # M159c
 	if kind == "elite" or kind == "fountain" or (kind == "boss" and biome != "kernel"):
 		KitStage.floor_of(g, kind, cols, rows, moody)
 	if kind == "boss" and biome == "heap":

@@ -37,7 +37,7 @@ extends Node2D
 ## way out swaps BOOT SECTOR in place (_corridor_to_run): no reload, the run goes on.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M159b"
+const BUILD := "M159c"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -437,6 +437,7 @@ var gravity_said := false
 var stage_event: StageEvent
 var greybox: SandboxDrops   ## M159a: SANDBOX's GREYBOX (null in any other stage)
 var drift: CloudDrift       ## M159b: THE CLOUD's DRIFT (null in any other stage)
+var arcs: PsuArcs           ## M159c: POWER SUPPLY's ARC (null in any other stage)
 var raster_marks: RasterMarks
 var tear_said := false
 ## M111a: stage 5's floor marks (the echo lines, the link beams, a marked ghost) and whether Blob
@@ -1219,6 +1220,8 @@ func enter_room(index: int, from: String) -> void:
 		greybox.enter(r)   # M159a: its boxes stand; a fight drops more
 	if drift != null:
 		drift.enter(r)   # M159b: its cloud banks
+	if arcs != null:
+		arcs.enter(r)   # M159c: its capacitors
 	if key == &"floor" and r.kind == StageRoom.ELITE and (key_room < 0 or key_room == current):
 		_drop_key(key_spot)   # left behind: it waits where it fell
 	if r.kind == StageRoom.BOSS and r.cleared:
@@ -3600,6 +3603,8 @@ func _event_room(r: StageRoom) -> void:
 func _end_event() -> void:
 	if greybox != null:
 		greybox.stop()   # M159a: GREYBOX ends with the fight
+	if arcs != null:
+		arcs.stop()   # M159c: so does ARC
 	if is_instance_valid(stage_event):
 		stage_event.queue_free()
 	stage_event = null
@@ -5091,6 +5096,14 @@ func _swap_in(s: Stage, from := "", west_done := false) -> void:
 		drift.name = "Drift"
 		drift.game = self
 		world.add_child(drift)
+	if arcs != null:
+		arcs.queue_free()
+		arcs = null
+	if stage.variant == "psu":
+		arcs = PsuArcs.new()   # M159c: ARC, for this stage (burst capacitors stay burst)
+		arcs.name = "Arcs"
+		arcs.game = self
+		world.add_child(arcs)
 	if room_view.signs != null:
 		room_view.signs = stage
 	current = stage.start
@@ -6519,11 +6532,15 @@ func _on_shot_hit(projectile: Node, target: Node, pos: Vector2) -> void:
 
 func _on_shot_hit_wall(projectile: Node, pos: Vector2, _normal: Vector2) -> void:
 	KitFx.play(world, "fx_spark", pos, 20.0)
+	if arcs != null and is_instance_valid(projectile):
+		arcs.on_wall_hit(pos, projectile.is_in_group(&"player_projectile"))   # M159c: a shot bursts a capacitor
 	_cover_hit(pos, Sniper.is_snipe(projectile))
 
 
 func _on_explosion(pos: Vector2, radius: float) -> void:
 	KitFx.blast(world, pos, radius)
+	if arcs != null:
+		arcs.on_blast(pos, radius)   # M159c
 	if room_view != null and room_view.props_break() and not (terminal != null and terminal.is_open):
 		var r := room()
 		for i in r.props.size():

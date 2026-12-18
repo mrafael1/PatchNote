@@ -741,6 +741,15 @@ var sandbox_crush_foe := 999.0       # an enemy under it: crushed
 # M159b DRIFT (mockup v60): THE CLOUD's banks, in every room but the boss's.
 var cloud_banks := 2                 # banks a room...
 var cloud_drift_speed := 26.0        # ...drifting this fast (x0.75..1.25 each, px/s)
+# M159c ARC (mockup v60): POWER SUPPLY's capacitor pairs, in its normal rooms' fights.
+var psu_arc_pairs := 2               # pairs a room (where they fit)
+var psu_arc_lead := 2.0              # the first charge this long after the fight starts (the second pair half a cycle later)...
+var psu_arc_every := 3.5             # ...then calm this long between arcs...
+var psu_arc_tell := 1.2              # ...charging this long first (both tops lit, a dashed line)...
+var psu_arc_snap := 0.3              # ...and the arc lasts this long
+var psu_arc_width := 14.0            # px from the arc's line a body's feet are hit
+var psu_arc_damage := 1.0            # the player on it
+var psu_arc_foe := 6.0               # an enemy on it
 # M110b (v21 stages_design.md 3): stage 4's elite and boss. First guesses, to tune by play.
 var raster_throttler_hp := 44.0      # THE THROTTLER (the Keylogger has 36)
 var raster_throttler_speed := 85.0   # it walks at the player between pulses

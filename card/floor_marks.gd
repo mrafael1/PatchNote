@@ -253,10 +253,11 @@ const MOTIFS := {
 	"source": ["code", "stray", "crack"],
 	"sandbox": ["stray", "crack", "pads"],   # M159a
 	"cloud": ["stray", "cable", "port"],   # M159b
+	"psu": ["stray", "cable", "crack"],   # M159c
 }
 ## The floor ramp the light motifs are drawn in (RoomView's floor lift).
 const FLOOR_RAMP := {"boot": "bios", "": "floor", "heap": "heap", "kernel": "kernel", "raster": "raster",
-	"network": "network", "source": "source", "sandbox": "greybox", "cloud": "sky"}
+	"network": "network", "source": "source", "sandbox": "greybox", "cloud": "sky", "psu": "psu"}
 const DETAIL_GAP := 56        ## art px between two details' corners
 const KEEP_OUT := 10          ## art px kept clear round a block
 const MOTIF_BOX := Vector2(56, 18)   ## art px: the biggest motif's box from its corner
