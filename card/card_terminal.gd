@@ -689,6 +689,11 @@ func buy(i: int) -> bool:
 			game.bits -= price
 			w.card_plus += 1
 			_plus_at = _now()
+			# M155.1 (owner): the HUD's card shows it too: a band across it and its +N tag blinks.
+			if game.tower != null:
+				var slot := game.loadout().active
+				game.tower.stamp(slot)
+				game.tower.plus_flash(slot)
 			bought.append("gun_up:%s:%d" % [String(w.def.id), w.card_plus])
 			game.perch.say("%s +%d: DAMAGE +%d%%." % [w.def.title.to_upper(), w.card_plus, roundi(Tuning.card_gun_plus_step * 100.0 * w.card_plus)], KitArt.BLOB_HAPPY)
 		"up_random":

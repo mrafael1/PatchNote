@@ -69,6 +69,20 @@ const GUNS := {
 }
 
 
+## M155.1 (owner: "the weapon in its slot doesn't have a little plus one"): the armory's +N on a
+## weapon card, a gold tag in ink (11 x 9: a 3 px cross and an LCD digit). `lit`: the step just
+## bought, the plate white for a blink.
+static func plus_tag(n: int, lit := false) -> KitBuf:
+	var gd := KitArt.ramp("gold")
+	var k := KitArt.ink()
+	var g := KitBuf.new(11, 9)
+	g.rect(0, 0, 11, 9, k).rect(1, 1, 9, 7, Color.WHITE if lit else gd[3]).rect(1, 1, 9, 1, Color.WHITE if lit else gd[4])
+	g.rect(1, 7, 9, 1, gd[4] if lit else gd[1])
+	g.rect(2, 4, 3, 1, k).rect(3, 3, 1, 3, k)
+	KitArt.digits(g, str(clampi(n, 0, 9)), 6, 2, k)
+	return g
+
+
 ## M74f: a rank cell's width (with its gap) on a weapon card holding `pips` cells.
 static func pip_w(pips: int) -> int:
 	return 9 if pips <= 3 else (7 if pips <= 5 else 6)

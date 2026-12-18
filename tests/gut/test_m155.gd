@@ -152,3 +152,29 @@ func test_the_wall_draws_the_bench_in_each_state() -> void:
 		assert_eq(g.w, KitTerm.REF_W)
 	var empty := KitTerm.wall(KitTerm.REF_W, {"bench": {}, "heal": {"full": true}})
 	assert_eq(empty.h, KitTerm.WALL_H, "no gun in hand: EMPTY HAND")
+
+
+## M155.1 (owner, playing M155: "the weapon in its slot doesn't have a little plus one"): the HUD's
+## weapon card carries the gun's +N, and a buy blinks it.
+func test_the_hud_card_shows_the_plus_and_a_buy_blinks_it() -> void:
+	await _boot()
+	var t := game.terminal
+	assert_eq(int(game.tower.card(0)["plus"]), 0, "no tag before a buy")
+	assert_false(game.tower.plus_flashing(0))
+	game.bits = 1000
+	assert_true(t.buy(0))
+	assert_eq(int(game.tower.card(0)["plus"]), 1, "the card's +1")
+	assert_true(game.tower.plus_flashing(0), "the tag blinks after the buy")
+	assert_true(t.buy(0))
+	assert_eq(int(game.tower.card(0)["plus"]), 2)
+
+
+func test_the_plus_tag_draws_its_number() -> void:
+	var one := KitTower.plus_tag(1).img.get_data()
+	assert_ne(one, KitTower.plus_tag(2).img.get_data(), "+1 and +2 differ")
+	assert_ne(one, KitTower.plus_tag(1, true).img.get_data(), "the blink differs")
+	(SaveGame.state().settings as Dictionary)["reduce_flashing"] = true
+	await _boot()
+	game.bits = 1000
+	assert_true(game.terminal.buy(0))
+	assert_false(game.tower.plus_flashing(0), "no blink under reduce_flashing")

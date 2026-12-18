@@ -142,6 +142,7 @@ var hot_opt := -1
 var _state_at := {}      ## M74: bay -> msec its module changed state
 var core_lock := false   ## M113.6: a core lies in the stage: the 1.0+ chips show a lock by their pips
 var _rank_at := {}       ## M74: slot -> msec its new rank cell starts to blink
+var _plus_at := {}       ## M155.1: slot -> msec the armory raised its gun's +N (the tag blinks)
 ## M74b, the armory's upgrade machine: `hold_bay` is the bay whose chip the mouse took or that
 ## waits in the machine's socket (its bay shows empty with white corners, its widget dimmed;
 ## -1 none). `pull_to` (art px, ZERO none): the next eject flies its chip there (the socket)
@@ -280,6 +281,18 @@ func rank_flash(i: int, delay_ms := 0) -> void:
 	queue_redraw()
 
 
+## M155.1: the armory just raised the +N of card `i`'s gun: its tag blinks (not under reduce_flashing).
+func plus_flash(i: int) -> void:
+	_plus_at[i] = Time.get_ticks_msec()
+	queue_redraw()
+
+
+## True while card `i`'s +N tag blinks.
+func plus_flashing(i: int) -> bool:
+	var since := (Time.get_ticks_msec() + time_shift - int(_plus_at.get(i, -100000))) / 1000.0
+	return since >= 0.0 and since < RANK_FLASH * 2.0 and not SaveGame.reduce_flashing()
+
+
 ## True while card `i`'s newest rank cell blinks.
 func rank_flashing(i: int) -> bool:
 	var since := (Time.get_ticks_msec() + time_shift - int(_rank_at.get(i, -100000))) / 1000.0
@@ -353,7 +366,8 @@ func card(i: int) -> Dictionary:
 		"rounds": w.mag_left if w.has_magazine() else 0, "max_rounds": w.magazine(), "mods": mods, "endless": w.card_endless,
 		"look": CardGuns.look_of(w), "rarity": CardGuns.tier(String(w.def.id)), "evo": CardGuns.evolved(w),   # M77
 		"blade": _blade_step(w),   # M108: the Katana's blade: its edge's cells lit (-1: a gun)
-		"inside": CardGuns.inside(w)}   # M117.6: the guns a fused gun holds (its card shows them)
+		"inside": CardGuns.inside(w),   # M117.6: the guns a fused gun holds (its card shows them)
+		"plus": w.card_plus}   # M155.1: the armory's +N (a gold tag on the card)
 
 
 ## M108 / M108.3: how far the Katana's edge has recovered (0..8 cells; 8: a slash is ready) when `w`
@@ -603,6 +617,16 @@ func _draw_weapons(t: float) -> void:
 				# corner, held or holstered (the dimmed drawing alone read as the plain gun).
 				var pip := KitArt.tex_of("evo_pip", func() -> KitBuf: return KitForge.evo_pip())
 				draw_texture(pip, face + Vector2(KitTower.CARD_W - pip.get_width() - 2, 2))
+			# M155.1 (owner): the armory's +N, a gold tag in the window's top-right corner (left of
+			# an evolved gun's fold); it blinks white a moment after a buy.
+			var plus := int(c.get("plus", 0))
+			if plus > 0:
+				var lit := plus_flashing(i) and int(Time.get_ticks_msec() / 90.0) % 2 == 0
+				var tag := KitArt.tex_of("plus_tag|%d|%d" % [plus, int(lit)], func() -> KitBuf: return KitTower.plus_tag(plus, lit))
+				var tx := KitTower.CARD_W - tag.get_width() - 2 - (10 if look.ends_with(KitGuns.EVO) else 0)
+				draw_texture(tag, face + Vector2(tx, 2), Color.WHITE if active else Color(1, 1, 1, 0.75))
+			if plus_flashing(i):
+				_hot = true
 			# M74: the gun's bullet mods, small tiles in the window's top-right corner.
 			var mods: Array = c.get("mods", [])
 			for j in mods.size():
