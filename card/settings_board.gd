@@ -60,10 +60,21 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
+## Mobile Port Phase 2: the groups shown: GROUPS; on a phone (or its preview) without the rows the OS
+## owns there (Settings.PHONE_SKIPS: WINDOW, WINDOW SCALE, VSYNC). Phase 1 showed them dark.
+static func groups() -> Array:
+	if not Mobile.is_mobile():
+		return GROUPS
+	var out := []
+	for g: Array in GROUPS:
+		out.append([g[0], (g[1] as Array).filter(func(r: Array) -> bool: return not String(r[0]) in Settings.PHONE_SKIPS)])
+	return out
+
+
 ## Every row in order, [key, label, kind, options].
 static func rows() -> Array:
 	var out := []
-	for g: Array in GROUPS:
+	for g: Array in groups():
 		out.append_array(g[1])
 	return out
 
@@ -117,7 +128,7 @@ static func readout(r: Array) -> String:
 static func row_y(i: int) -> int:
 	var y := TOP
 	var n := 0
-	for g: Array in GROUPS:
+	for g: Array in groups():
 		var count: int = (g[1] as Array).size()
 		if i < n + count:
 			return y + 13 + (i - n) * ROW
@@ -422,7 +433,7 @@ static func art(s: int) -> KitBuf:
 	var m := KitArt.ramp("mint")
 	var y := TOP
 	var n := 0
-	for g: Array in GROUPS:
+	for g: Array in groups():
 		var grows: Array = g[1]
 		var gh := grows.size() * ROW + 6
 		group_box(b, GX, y, GW, gh, String(g[0]))

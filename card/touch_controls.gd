@@ -40,6 +40,11 @@ const IDLE_A := 0.45           ## a control not touched
 const HELD_A := 0.9
 const RETICLE_MS := 600        ## the reticle stays this long after the aim stick lets go
 const RETICLE_D := 54.0        ## world px from the player's middle
+## Mobile Port Phase 2: with CURSOR or PORT FORWARDING on the card the reticle is their pointer: it
+## reaches from RETICLE_D out to REACH_FAR with the aim stick's throw, and stays where it was left
+## (the right thumb lets go of the stick to press the module's button).
+const REACH_FAR := 6.0 * 48.0  ## world px at the stick's full throw
+const POINTER_MODULES: Array[String] = ["cursor", "port_forwarding"]
 ## The right thumb's cluster, art px from the aim stick's rest: all of it stays in a 20:9 phone's
 ## side margin (88 art px at k 2), stacked over the stick, never out over the room.
 const DASH_OFF := Vector2(-33, -38)
@@ -55,6 +60,7 @@ var _held := {}                 ## finger index -> {kind, id, start, last, base}
 var _pressed := {}              ## action -> true: what this layer holds down
 var _mouse_claim := false       ## an emulated (or the preview's) mouse press this layer took
 var _aim_seen := -100000        ## msec the aim stick was last held
+var _reticle_off := Vector2.ZERO   ## the reticle from the player's middle (world px), as last aimed
 
 
 func _ready() -> void:
@@ -119,9 +125,13 @@ func buttons() -> Array[Dictionary]:
 	var s := safe()
 	var a := aim_rest()
 	var uu := u()
-	out.append({"id": "dash", "at": a + DASH_OFF * uu, "r": DASH_R, "action": &"dash"})
+	var turn := turn_held()
+	if not turn:
+		out.append({"id": "dash", "at": a + DASH_OFF * uu, "r": DASH_R, "action": &"dash"})
 	var top_y := DASH_OFF.y - DASH_R   # the cluster's top so far (art px from the stick)
-	var keyed := module_buttons()
+	var keyed: Array[Dictionary] = []
+	if not turn:
+		keyed = module_buttons()
 	for i in mini(keyed.size(), MOD_OFF.size()):
 		out.append({"id": "mod%d" % i, "at": a + MOD_OFF[i] * uu, "r": BTN_R, "action": keyed[i]["action"], "module": keyed[i]["id"]})
 		top_y = minf(top_y, MOD_OFF[i].y - BTN_R)
@@ -168,11 +178,39 @@ func _button_hit(b: Dictionary, p: Vector2) -> bool:
 
 # --- what shows ---------------------------------------------------------------------------------
 
+## Mobile Port Phase 2: a screen is up over the run (the LINKS chart, the board, a menu, a dialogue,
+## the feedback box...): every tap is that screen's, none a stick's, a button's or the tab's.
+func covered() -> bool:
+	var g := game
+	for n: Variant in [g.menu, g.pick, g.setmenu, g.links_chart, g.patch_board, g.workshop, g.settings, g.controls, g.feedback, g.whats_new]:
+		if is_instance_valid(n):
+			return true
+	if g.hotfix != null and g.hotfix.is_open():
+		return true
+	if g.training != null and g.training.panel_open():
+		return true
+	var shop := g.card.module("shop") if g.card != null else null
+	var panel: Variant = shop.get(&"panel") if shop != null else null
+	return is_instance_valid(panel) and not bool(panel.get(&"done"))
+
+
+## Mobile Port Phase 2: STRATEGY MODE holds the world (your turn, the squad's): a tap on the room is
+## the turn's target tile; the armory's Rewire overlay holds the body and takes taps on its cards.
+## Either way the sticks, DASH and the module buttons step aside (pause, LINKS, E, the pill and the
+## tab stay).
+func turn_held() -> bool:
+	if game == null:
+		return false
+	if game.terminal != null and game.terminal.rewire:
+		return true
+	return game.strategy != null and game.strategy.holding()
+
+
 ## The sticks and the buttons: a run in play, nothing over it, the drawer in.
 func controls_shown() -> bool:
 	if game == null or game.card == null or game.ended != &"" or layout == null or layout.centred():
 		return false
-	if get_tree().paused or game.panels.mode != &"" or is_instance_valid(game.route):
+	if get_tree().paused or game.panels.mode != &"" or is_instance_valid(game.route) or covered():
 		return false
 	if game.legend_show != null and game.legend_show.on:
 		return false
@@ -183,7 +221,7 @@ func controls_shown() -> bool:
 func tab_shown() -> bool:
 	if game == null or game.card == null or game.ended != &"" or layout == null or layout.centred():
 		return false
-	return not get_tree().paused and game.panels.mode == &""
+	return not get_tree().paused and game.panels.mode == &"" and not covered()
 
 
 ## What E would do now ("" nothing): the context button's word.
@@ -294,6 +332,8 @@ func hit(p: Vector2) -> String:
 			return "button"
 	if p.x < s.position.x + EDGE_W * u() and layout.can_open():
 		return "edge"
+	if turn_held():
+		return ""   # the turn's own panel and its target tiles take the tap
 	var low := p.y > s.position.y + s.size.y * 0.3
 	if low and p.x < s.position.x + s.size.x * 0.42:
 		return "move"
@@ -458,6 +498,8 @@ func _draw() -> void:
 	_blit(_pill_texture(), pill_rect().position, 0.92)
 	# The sticks: a faint ring at rest, the live one under the thumb.
 	for kind: String in ["move", "aim"]:
+		if turn_held():
+			continue
 		var finger := _finger(kind)
 		var base := Vector2(finger["base"]) if not finger.is_empty() else (move_rest() if kind == "move" else aim_rest())
 		var v := move if kind == "move" else aim
@@ -507,14 +549,48 @@ func _button_held(id: String) -> bool:
 	return false
 
 
+## Mobile Port Phase 2: CURSOR or PORT FORWARDING is on the card: the reticle is their pointer.
+func pointer_held() -> bool:
+	if game == null or game.card == null:
+		return false
+	for id in POINTER_MODULES:
+		if game.card.module(id) != null:
+			return true
+	return false
+
+
+## The reticle's place (world px; INF: no player): the player's middle plus where the aim stick last
+## pointed (the aim's own direction, AIM ASSIST and all). RETICLE_D out; with a pointer module, out to
+## REACH_FAR with the stick's throw. What CURSOR and PORT FORWARDING read as their pointer on a phone.
+func reticle_world() -> Vector2:
+	if game == null or not is_instance_valid(game.player):
+		return Vector2.INF
+	_track_reticle()
+	return game.player.global_position + _reticle_off
+
+
+func _track_reticle() -> void:
+	var input: Variant = game.player.get(&"input")
+	var dir := (input as PlayerInput).aim_dir if input is PlayerInput else Vector2.ZERO
+	var throw := aim.length()
+	if throw > 0.3 and dir != Vector2.ZERO:
+		var d := RETICLE_D
+		if pointer_held():
+			d = lerpf(RETICLE_D, REACH_FAR, clampf((throw - 0.3) / 0.7, 0.0, 1.0))
+		_reticle_off = dir.normalized() * d
+	elif _reticle_off == Vector2.ZERO or not pointer_held():
+		_reticle_off = (dir.normalized() if dir != Vector2.ZERO else Vector2.RIGHT) * RETICLE_D
+
+
 ## The aim's reticle in the room (four gold ticks round a dot), where a shot goes now.
 func _draw_reticle() -> void:
-	if not is_instance_valid(game.player) or Time.get_ticks_msec() - _aim_seen > RETICLE_MS:
+	var pointer := pointer_held()
+	if not is_instance_valid(game.player) or (Time.get_ticks_msec() - _aim_seen > RETICLE_MS and not pointer):
 		return
 	var input: Variant = game.player.get(&"input")
 	if not (input is PlayerInput) or (input as PlayerInput).aim_dir == Vector2.ZERO:
 		return
-	var at := game.world_to_screen(game.player.global_position + (input as PlayerInput).aim_dir * RETICLE_D)
+	var at := game.world_to_screen(reticle_world())
 	var tex := KitArt.tex_of("touch|reticle", func() -> KitBuf:
 		var g := KitBuf.new(9, 9)
 		var gold := KitArt.c("gold", 3)

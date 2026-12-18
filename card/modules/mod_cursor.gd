@@ -108,6 +108,8 @@ func _show_fx() -> void:
 func pointer_now() -> Vector2:
 	if pointer != Vector2.INF:
 		return pointer
+	if game != null and game.touch != null:
+		return game.touch.reticle_world()   # Mobile Port Phase 2: a phone has no pointer: the aim's reticle
 	if game == null or game._mouse_ui == Vector2.INF or game.get_viewport() == null:
 		return Vector2.INF
 	return game.screen_to_world(game.get_viewport().get_mouse_position())

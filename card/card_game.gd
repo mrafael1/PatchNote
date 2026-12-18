@@ -1706,6 +1706,7 @@ func _process(delta: float) -> void:
 		cancel_held()   # M78a: an enemy appeared (or a panel opened): the layout stays as it was (M138.1: CURSOR keeps a chip held)
 	update_hover()
 	if mobile != null:
+		_tap_tick(delta)
 		mobile.tick()   # Mobile Port Phase 1: the frame's place, the drawer, a fight's collapse
 	hud.map_covered = map_covered()
 	# M93: a press on the module rack, or while a chip is held, is not a shot (HumanInput latches it).
@@ -3059,8 +3060,12 @@ func _input(event: InputEvent) -> void:
 ## after it leaves. None while a chip is dragged or a panel is open.
 func update_hover() -> void:
 	var bay := tower.bay_at(_mouse_ui) if _mouse_ui != Vector2.INF and is_instance_valid(tower) else -1
+	if mobile != null and not (pad != null and pad.rack_on):
+		bay = tap_sel   # Mobile Port Phase 2: no hover on a phone: the tapped chip's plate
 	var m := card.at(bay) if bay >= 0 else null
 	var dragging := terminal.drag_active() or not held.is_empty() or tower.swapping()   # M78a: the drag-swap too
+	if mobile != null and not held.is_empty() and not bool(held.get("moved", false)):
+		dragging = terminal.drag_active() or tower.swapping()   # a tap's press is no drag yet: the plate stays
 	if m == null or dragging or bay == tower.hold_bay or panels.mode != &"" or ended != &"" or (legend_show != null and legend_show.on) \
 			or (is_instance_valid(install_fx) and install_fx.bay == bay and not install_fx.done()):
 		if is_instance_valid(hover_fx):
@@ -3150,6 +3155,8 @@ func open_swap() -> void:
 	tower.swap_on = true
 	panels.open_swap(0)
 	_on_swap_chosen(-1)
+	if mobile != null:
+		perch.say("TAP A BAY, TAP IT AGAIN TO SWAP. TAP THE ROOM TO KEEP.", KitArt.BLOB_THINKING)   # Mobile Port Phase 2
 
 
 ## The swap: `index` < 0 the choice only moved; else bay `index` gives up its module.
@@ -3848,20 +3855,26 @@ func _panel_input(event: InputEvent) -> void:
 	var at := Vector2.ZERO
 	if event is InputEventMouse:
 		at = ((event as InputEventMouse).position - _ui.position) / k
+	# Mobile Port Phase 2: the tower's own points on a phone's drawer (ui_point; a desktop's are `at`).
+	var tat := ui_point((event as InputEventMouse).position) if event is InputEventMouse and mobile != null else at
 	if event is InputEventMouseMotion:
 		panels.hover(at)
-		tower.hot_opt = tower.opt_at(at) if panels.mode == &"replace" else -1
+		tower.hot_opt = tower.opt_at(tat) if panels.mode == &"replace" else -1
 	elif event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		if panels.mode == &"swap":
-			var bay := tower.bay_at(at)
+			var bay := tower.bay_at(tat)
 			if bay >= 0 and bay == panels.sel:
 				_on_swap_chosen(bay)
 			elif bay >= 0:
 				panels.sel = bay
 				_on_swap_chosen(-1)
+			elif mobile != null and not mobile.drawer_rect().has_point(at):
+				close_swap()   # a phone has no Esc: a tap on the room calls the swap off
 		elif panels.mode == &"replace":
-			if tower.opt_at(at) >= 0:
-				_on_replaced(tower.opt_at(at))
+			if tower.opt_at(tat) >= 0:
+				_on_replaced(tower.opt_at(tat))
+			elif mobile != null and not mobile.drawer_rect().has_point(at):
+				_on_replaced(-1)   # a tap on the room: the gun stays on the floor
 		else:
 			panels.click(at)
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -6834,8 +6847,10 @@ func _held_view() -> void:
 	var ui: Vector2 = held["at"]
 	var shop := card.module("shop")
 	var room := ui.x >= KitTower.W and (terminal.drag_active() or (shop != null and not (shop.get(&"dragging") as Dictionary).is_empty()))
-	tower.lift = {"bay": bay, "at": ui - (held["grab"] as Vector2) + Vector2(0, -1), "shown": not room}
+	tower.lift = {"bay": bay, "at": ui - (held["grab"] as Vector2) + Vector2(0, -1) + _touch_lift(), "shown": not room}
 	var over := _swap_bay(ui)
+	if mobile != null:
+		tower.touch_sel = over if over != bay and bool(held.get("moved", false)) else tap_sel   # the drop target
 	perch.lure = 0 if not can_recompile() else (2 if perch_rect().has_point(ui) else 1)   # M113
 	tower.hint = CardCombos.preview(card.ids(), bay, over) if over >= 0 and over != bay else {}
 	tower.hint_names = CardCombos.preview_names(card.ids(), CardCombos.moved(card.ids(), bay, over)) if over >= 0 and over != bay else {}
@@ -6872,6 +6887,8 @@ func swap_units(from: int, to: int, at := Vector2.INF) -> bool:
 
 func _clear_held() -> void:
 	held = {}
+	if mobile != null:
+		tower.touch_sel = tap_sel
 	perch.lure = 0
 	tower.lift = {}
 	tower.hint = {}
@@ -6914,6 +6931,7 @@ func _rearrange_input(event: InputEvent) -> bool:
 		tower.hover_gap = tower.gap_at(ui) if held.is_empty() and offer_held.is_empty() else -1
 		tower.tags_out = can_rearrange()   # M83: in a fight a hover tag stays over the tower
 		drag_offer(ui)
+		_tap_moved((event as InputEventMouse).position)
 		drag_to(ui)
 		return false   # the armory's and the Shop's chip follow the pointer too
 	var b := event as InputEventMouseButton
@@ -6931,11 +6949,20 @@ func _rearrange_input(event: InputEvent) -> bool:
 		return true
 	if b.pressed:
 		var bay := _swap_bay(ui)
+		if mobile != null:
+			_tap = {"bay": bay, "at": b.position, "last": b.position, "moved": false}   # Mobile Port Phase 2: a tap, until it moves
 		if bay >= 0:
 			grab(bay, ui)   # in a fight a grab does nothing at all
 		return false        # the armory's and the Shop's chip drag start from the same press
+	if mobile != null and not _tap.is_empty():
+		var tap := _tap
+		_tap = {}
+		if not bool(tap["moved"]) and int(tap["bay"]) >= 0 and _swap_bay(ui) == int(tap["bay"]):
+			return tap_bay(int(tap["bay"]))
 	if held.is_empty():
 		return false
+	if mobile != null:
+		tap_select(-1)   # a drag's drop: the tap's pick is over
 	if perch_rect().has_point(ui):
 		var from := int(held["bay"])
 		_clear_held()
@@ -6952,6 +6979,101 @@ func _rearrange_input(event: InputEvent) -> bool:
 		return true
 	_clear_held()
 	return false   # the socket and the SELL kiosk take their drop as before; elsewhere it goes back
+
+
+# --- Mobile Port Phase 2: the drawer's taps ------------------------------------------------------
+
+## A phone only (owner 2026-12-18): a TAP on a bay of the drawer, not a drag. The first tap on a chip
+## picks it (its bay lit, its info plate beside it); a tap on another bay while one is picked trades
+## the two at once (swap_units, the drag's and the pad rack's own swap; an empty bay takes the chip);
+## a tap on the picked chip puts it down. With the armory's Rewire overlay open, a tap sends the chip
+## to its socket (CHOOSE without a drag). A press that moves past TAP_PX is the hold-and-drag as ever.
+const TAP_PX := 6.0            ## art px (of the frame) a tap's finger may wander
+var tap_sel := -1              ## the bay a tap picked (-1 none)
+var _tap := {}                 ## the press under way: {bay, at (screen px), last (screen px), moved}
+const EDGE_PAN := 26.0         ## art px from the screen's top or bottom where a dragged chip pans the drawer
+const EDGE_PAN_SPEED := 110.0  ## art px a second
+
+
+## The finger moved to screen point `p`: past TAP_PX the press is a drag (the chip lifts off).
+func _tap_moved(p: Vector2) -> void:
+	if not _tap.is_empty():
+		_tap["last"] = p
+	if _tap.is_empty() or bool(_tap["moved"]) or (p - (_tap["at"] as Vector2)).length() <= TAP_PX * k:
+		return
+	_tap["moved"] = true
+	if not held.is_empty():
+		held["moved"] = true
+
+
+## A phone: a dragged chip rides over the finger, not under it (tower art px; ZERO on a desktop and
+## until the press has moved).
+const TOUCH_LIFT := Vector2(0, -12)
+func _touch_lift() -> Vector2:
+	return TOUCH_LIFT if mobile != null and bool(held.get("moved", false)) else Vector2.ZERO
+
+
+## The tap's pick is bay `bay` now (-1: none): its corners light, its plate shows (update_hover).
+func tap_select(bay: int) -> void:
+	tap_sel = bay
+	if is_instance_valid(tower):
+		tower.touch_sel = bay
+
+
+## A tap landed on bay `bay`. True when it did something (picked, put down, swapped, socketed).
+func tap_bay(bay: int) -> bool:
+	_clear_held()
+	if mobile == null or bay < 0 or bay >= mini(card.size(), KitTower.units) or not can_swap_units() or tower.busy():
+		_end_other_drags()
+		return false
+	if terminal.rewire and card.at(bay) != null:
+		# The Rewire overlay: the tapped chip goes into the socket, and the drawer gets out of its way.
+		tap_select(-1)
+		if terminal.drag_active():
+			terminal.cancel()
+		if terminal.load_bay(bay):
+			Sound.ui(&"ui_click")
+			mobile.set_open(false)
+		return true
+	_end_other_drags()
+	if tap_sel < 0 or card.at(tap_sel) == null:
+		if card.at(bay) == null:
+			tap_select(-1)
+			return false
+		tap_select(bay)
+		Sound.ui(&"ui_click")
+		return true
+	if bay == tap_sel:
+		tap_select(-1)
+		Sound.ui(&"ui_back")
+		return true
+	var from := tap_sel
+	tap_select(-1)
+	if swap_units(from, bay):
+		Sound.ui(&"ui_click")
+	return true
+
+
+## Every frame on a phone: the tap's pick goes with the drawer, a fight, or its chip.
+func _tap_tick(delta := 0.0) -> void:
+	if tap_sel >= 0 and (not mobile.open or not can_swap_units() or card.at(tap_sel) == null):
+		tap_select(-1)
+	if not _tap.is_empty() and not mobile.open and held.is_empty():
+		_tap = {}   # the drawer went in under the finger: no tap to finish
+	# A dragged chip near the screen's top or bottom pans the drawer under it (the scaled tower is
+	# taller than the screen): the bays past the edge come to the finger.
+	if not held.is_empty() and bool(held.get("moved", false)) and _tap.has("last"):
+		var safe := Mobile.safe_rect(Vector2i(get_tree().root.size))
+		var p: Vector2 = _tap["last"]
+		var dir := 0.0
+		if p.y > safe.end.y - EDGE_PAN * k:
+			dir = -1.0
+		elif p.y < safe.position.y + EDGE_PAN * k:
+			dir = 1.0
+		if dir != 0.0:
+			mobile.pan_by(dir * EDGE_PAN_SPEED * delta)
+			tower.base = mobile.drawer_at(mobile.slide)
+			drag_to(ui_point(p))
 
 
 # --- M78b: the full-card offer, dropped on a bay -------------------------------------------------

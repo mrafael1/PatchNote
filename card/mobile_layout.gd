@@ -35,6 +35,7 @@ var dim: Node2D
 var collapses := 0             ## drawers closed by a fight starting (tests)
 var opens := 0                 ## drawers opened (tests)
 var _centred := false          ## the frame is centred (the title, the hub) rather than its room
+var _forced := false           ## Mobile Port Phase 2: a panel that needs the tower holds the drawer out
 
 
 func _init(g: CardGame) -> void:
@@ -93,6 +94,13 @@ func can_open() -> bool:
 ## The tab's LED: mint when the drawer may come out, red in a fight (M153's shut door).
 func locked() -> bool:
 	return not can_open()
+
+
+## Mobile Port Phase 2: the full card's swap panel (pick the bay that gives way) and a full hand's
+## replace panel (pick the gun's slot) are answered on the tower: while one is up the drawer is out,
+## at once, whatever the room says. (Phase 1 left the tower hidden there: no finger could answer.)
+func forced() -> bool:
+	return game.panels != null and (game.panels.mode == &"swap" or game.panels.mode == &"replace")
 
 
 func set_open(on: bool) -> void:
@@ -166,6 +174,17 @@ func tick() -> void:
 		if game.enemies_left() > 0 or (is_instance_valid(game.boss) and not game.boss_dead):
 			collapses += 1   # the room locked: the tower slides off
 		set_open(false)
+	var f := forced()
+	if f != _forced:
+		_forced = f
+		if tween != null and tween.is_valid():
+			tween.kill()
+		tween = null
+		if f:
+			pan = 0.0
+		slide = 1.0 if f or open else 0.0   # at once: the run is paused under the panel
+	elif f:
+		slide = 1.0
 	var tower := game.tower
 	var s := drawer_scale()
 	tower.base = drawer_at(slide)
@@ -184,6 +203,16 @@ func tick() -> void:
 		game.hover_fx.visible = out
 		game.hover_fx.z_index = TOWER_Z + 2
 	HumanInput.drawer_open = open or out
+	if game.panels != null:
+		var dock := Vector2.INF
+		if f and game.panels.mode == &"swap":
+			var r := drawer_rect()
+			var safe := safe_ui()
+			dock = Vector2(r.end.x + 8.0, clampf(r.position.y + (KitTower.unit_y(game.panels.sel) - 6.0) * s, safe.position.y + 4.0, safe.end.y - 76.0)).round()
+		game.panels.dock = dock
+	if f and dim != null:
+		dim.visible = false   # the panel has its own veil
+		return
 	if dim != null:
 		dim.visible = out
 		dim.modulate = Color(1, 1, 1, slide)

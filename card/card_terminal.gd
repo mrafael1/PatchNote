@@ -518,7 +518,7 @@ func _click_rewire(p: Vector2) -> bool:
 	if Rect2(KitRewire.confirm_rect(w)).has_point(p):
 		if loaded.is_empty():
 			if flashing.is_empty():
-				_say("DRAG A CHIP FROM YOUR RACK INTO THE SOCKET FIRST.")
+				_say("TAP THE SOCKET TO PICK A CHIP FIRST." if Mobile.is_mobile() else "DRAG A CHIP FROM YOUR RACK INTO THE SOCKET FIRST.")
 			return false
 		return buy(pick_index())
 	if Rect2(KitRewire.dice_rect(w)).has_point(p):
@@ -526,6 +526,12 @@ func _click_rewire(p: Vector2) -> bool:
 	for i in link_offers.size():
 		if Rect2(KitRewire.link_rect(w, i)).has_point(p):
 			return buy_link(i)
+	if Mobile.is_mobile() and Rect2(KitRewire.socket_rect(w)).grow(6.0).has_point(p):
+		# Mobile Port Phase 2: no drag needed on a phone: each tap on the socket loads the next chip
+		# that can go a tier up (the pad's up / down); a tap on a chip in the drawer loads that one.
+		_pad_load(1)
+		pad_hot = ""
+		return true
 	if Rect2(KitRewire.socket_rect(w)).has_point(p) and not loaded.is_empty():
 		return cancel()   # a click on the waiting chip gives it back
 	return false

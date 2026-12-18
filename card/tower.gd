@@ -108,6 +108,13 @@ var pad_sel := -1:
 	set(v):
 		pad_sel = v
 		queue_redraw()
+## Mobile Port Phase 2: the bay a tap picked in the drawer, or the bay a dragged chip is over (its
+## drop target): the same "hl" corners (-1: none; never set on a desktop).
+var touch_sel := -1:
+	set(v):
+		if v != touch_sel:
+			touch_sel = v
+			queue_redraw()
 ## M71b.1: the offered module while the player stands by its chip ("" none): the bay it would
 ## take is lit and its widget shows dimmed there (a full card: every bay could give way).
 var preview := "":
@@ -814,7 +821,7 @@ func _draw_unit(i: int, t: float, dy := 0) -> void:
 	var mark := ""
 	if swap_on:
 		mark = "hl" if i == swap_sel else "swap"
-	elif i == pad_sel:
+	elif i == pad_sel or i == touch_sel:
 		mark = "hl"
 	var blink := int(t * 3.0) % 2 == 1
 	if mark == "" and preview != "" and game_card.full():

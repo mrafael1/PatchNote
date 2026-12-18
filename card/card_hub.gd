@@ -447,7 +447,8 @@ func open_file(id: String) -> void:
 			queue_redraw()
 		"exe":
 			var now := Time.get_ticks_msec()
-			if now - _click_ms < DOUBLE_MS:
+			# Mobile Port Phase 2: one tap on a phone (a double-tap is a mouse's habit).
+			if Mobile.is_mobile() or now - _click_ms < DOUBLE_MS:
 				_click_ms = -10000
 				play_intro()
 				return

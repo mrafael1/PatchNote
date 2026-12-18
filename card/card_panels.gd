@@ -35,6 +35,13 @@ var sel := 0                 ## the swap's chosen bay
 var lose := {}
 var gain := {}
 var view := Rect2()          ## the room on the art frame (the panels sit in it)
+## Mobile Port Phase 2: where the swap's lose / gain panel sits on a phone (art px; INF: beside the
+## tower, as on a desktop): right of the drawer, level with the chosen bay (MobileLayout sets it).
+var dock := Vector2.INF:
+	set(v):
+		if v != dock:
+			dock = v
+			queue_redraw()
 var held: Dictionary = {}    ## the card waiting for its slot (&"replace")
 var time_shift := 0          ## msec added to the panel's clock (tests)
 var _opened := 0
@@ -347,6 +354,11 @@ func _draw() -> void:
 		var g := gain
 		var panel := KitArt.tex_of("swap|%s|%s" % [str(l), str(g)], func() -> KitBuf: return KitCard.swap_panel(l, g))
 		var y := clampf(KitTower.unit_y(sel) - 6.0, view.position.y + 4.0, view.end.y - 72.0)
+		if dock != Vector2.INF:
+			draw_texture(panel, dock)
+			for i in 5:
+				draw_rect(Rect2(dock.x - 5 + i, dock.y + 36 - i, 1, 1 + i * 2), KitArt.c("ink", 3))
+			return
 		draw_texture(panel, Vector2(view.position.x + 8, y))
 		# The pointer from the panel to the chosen bay.
 		for i in 5:

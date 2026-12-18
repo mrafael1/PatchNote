@@ -127,6 +127,12 @@ func close() -> void:
 	closed.emit()
 
 
+## Mobile Port Phase 2: the BACK plate on a phone, over the frame's "TAB: BACK" (chart px).
+static func back_rect() -> Rect2:
+	var w := KitArt.text_width(KitLinks.FOOT) + 4
+	return Rect2(614 - w, 10, w, 18)
+
+
 ## One input event (`at`: the pointer in this node's px). True: ours (every key and click is: the
 ## run waits under the chart).
 func handle(event: InputEvent, at := Vector2.INF) -> bool:
@@ -171,9 +177,11 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 				close()
 			return true
 		for i in KitLinks.PAGES.size():
-			if Rect2(KitLinks.tab_rect(i)).has_point(at):
+			if Rect2(KitLinks.tab_rect(i)).grow(2.0 if Mobile.is_mobile() else 0.0).has_point(at):
 				set_page(i)
 				return true
+		if Mobile.is_mobile() and back_rect().grow(4.0).has_point(at):
+			close()   # Mobile Port Phase 2: no Tab or Esc on a phone: the BACK plate
 		return true   # M118: the chart covers the bar now (Tab or Esc close it)
 	if section == 1 and event is InputEventMouseMotion and at != Vector2.INF:
 		codex.handle(event, at)
@@ -191,3 +199,8 @@ func _draw() -> void:
 	draw_rect(f, KitArt.alpha(KitArt.ink(), 0.8))
 	if section == 0:
 		draw_texture(page_tex(page), Vector2.ZERO)   # M118: CODEX's board is a child, drawn over
+		if Mobile.is_mobile():
+			var r := back_rect()
+			draw_rect(r, KitArt.ink().lerp(KitArt.c("ink", 1), 0.6))   # over "TAB: BACK"
+			var plate := TouchControls._word_tex("BACK", "bone")
+			draw_texture(plate, Vector2(r.end.x - plate.get_width(), r.position.y))
