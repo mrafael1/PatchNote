@@ -23,6 +23,7 @@ const REMAINS := "remains"
 const SCORCH := "scorch"
 const BOSS := "boss"
 const ELITE := "elite"
+const SCRAP := "scrap"        ## M148: what a broken floor prop leaves (grey chunks, a dark smudge)
 const FLECKS := 3             ## stray bits a kill leaves
 
 var rooms := {}               ## room index -> Array of marks [x, y, kind, ramp] (art px)
@@ -64,6 +65,14 @@ func add(index: int, at: Vector2, kind: String, look := "") -> void:
 	added += 1
 	if index == shown:
 		queue_redraw()
+
+
+## M150: a broken floor prop's scraps (SCRAP) at `at` (world px), its chunks in `ramp` (the stage's
+## props' look: KitLive.scrap_ramp).
+func add_scrap(index: int, at: Vector2, ramp: String) -> void:
+	add(index, at, SCRAP)
+	var list: Array = rooms[index]
+	list[-1][3] = ramp
 
 
 func marks_of(index: int) -> Array:
@@ -128,6 +137,8 @@ func _draw() -> void:
 			SCORCH:
 				_scorch(x, y, 8, 5, false)
 				_flecks(x, y, FLECKS, 12)
+			SCRAP:
+				_scrap(x, y, String(m[3]))
 			_:
 				_remains(x, y, String(m[3]), 1)
 				_flecks(x, y, FLECKS, 11)
@@ -214,6 +225,19 @@ func _flecks(x: int, y: int, n: int, r: int) -> void:
 		var dx := int(h % (2 * r + 1)) - r
 		var dy := (int((h >> 9) % (2 * r + 1)) - r) * 2 / 3
 		_px(x + dx, y + dy, col if k % 2 == 0 else dim, 1 + int((h >> 20) % 4 == 0), 1)
+
+
+## M148: a broken prop's scraps: a faint dark smudge and a few grey chunks round it. M150: the
+## chunks in the stage's props' ramp (`ramp`; grey in THE BOARD and THE BOOT SECTOR).
+func _scrap(x: int, y: int, ramp := "grey") -> void:
+	_px(x - 5, y - 1, KitArt.alpha(KitArt.ink(), 0.3), 11, 4)
+	var gr := KitArt.ramp(ramp)
+	for k in 6:
+		var h := KitArt.hash3(x, y, 160 + k)
+		var dx := int(h % 15) - 7
+		var dy := int((h >> 8) % 7) - 3
+		_px(x + dx, y + dy, KitArt.ink(), 2 + int((h >> 16) % 2), 2)
+		_px(x + dx, y + dy, gr[1 + int((h >> 18) % 2)], 1 + int((h >> 16) % 2), 1)
 
 
 # --- the floor details ----------------------------------------------------------------------

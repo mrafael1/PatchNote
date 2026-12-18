@@ -313,14 +313,22 @@ static func look_of(enemy: Node) -> String:
 	return "beetle"
 
 
+## M149: the meta a boss's shot carries (`heavy` below): KitActor draws it as the big orb. A look
+## only: nothing reads it for play.
+const HEAVY := &"card_heavy"
+
+
 ## M71c: one enemy bullet from `from` along `dir` (the shooter's projectile, through RunState.spawn
-## and under its caps), `out` px ahead of the point. Returns it (null at the cap).
-static func shoot(from: Vector2, dir: Vector2, speed: float, out := 0.0) -> Node:
+## and under its caps), `out` px ahead of the point. Returns it (null at the cap). M149: `heavy` (a
+## boss's slow ring) marks it HEAVY for its look; its play is the same.
+static func shoot(from: Vector2, dir: Vector2, speed: float, out := 0.0, heavy := false) -> Node:
 	if dir == Vector2.ZERO:
 		return null
 	var aim := dir.normalized()
 	var shot := RunState.spawn(Shooter.PROJECTILE, from + aim * out, {&"kind": &"enemy_projectile", &"faction": &"enemy",
 		&"velocity": aim * speed, &"damage": 1.0})
 	if shot != null:
+		if heavy:
+			shot.set_meta(HEAVY, true)
 		EventBus.projectile_fired.emit(shot)
 	return shot

@@ -37,7 +37,7 @@ extends Node2D
 ## way out swaps BOOT SECTOR in place (_corridor_to_run): no reload, the run goes on.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M147.1"
+const BUILD := "M153"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -105,6 +105,9 @@ static var next_tutorial := false
 ## M88 (owner 2026-12-06): SPACE on the end screen boots the next scene on the start screen.
 static var next_title := false
 static var next_hub := false   ## M123: the next boot lands on the hub (the title zoomed in under it)
+## M151: HUB was picked on the report of a run that found new combos: the next hub opens the CODEX by
+## itself and reveals them (RUN AGAIN and the pause menu's QUIT never set it).
+static var reveal_next := false
 ## M117: the tutorial was opened from the hub's TUTORIAL folder: its way out (or its skip) goes back
 ## to the hub, not into the run (M146: a first run's corridor hands over to BOOT SECTOR in place).
 static var tutorial_to_hub := false
@@ -253,6 +256,21 @@ var _blade_shake_at := -100000         ## msec: the last one began
 var _blade_shake_dir := Vector2.ZERO
 var _blade_shake_px := 0.0
 var _kill_shake_at := -100000          ## M124: msec the last kill's small camera kick began
+var last_kill_at := Vector2.ZERO       ## M148: where the last foe died (world px): the cleanse runs from there
+var props_broken := 0                  ## M148: floor props broken this run (tests)
+## M149 (owner 2026-12-17, the feel pass): each shot of a held gun kicks the camera against the aim by
+## its gun's weight (RECOIL_PX, art px; 1 if unlisted; 0 none), easing back over RECOIL_MS. A new
+## shot sets the kick to the larger of what is left and its weight, never past RECOIL_CAP: auto-fire
+## holds it, never stacks it. Times the shake setting (which reduce_flashing caps). Looks only.
+const RECOIL_MS := 80
+const RECOIL_CAP := 3.0
+const RECOIL_PX := {"pistol": 1.0, "packet_smg": 1.0, "bit_gun": 1.0, "tesla_gun": 1.0, "firewall": 1.0,
+	"revolver": 1.5, "glitch_gun": 1.5, "laser": 1.5, "shotgun": 2.0, "launcher": 2.5, "ram_launcher": 2.5,
+	"overflow_rail": 3.0, "katana": 0.0}
+var shot_kicks := 0                    ## M149: shot recoils started (tests)
+var _recoil_at := -100000              ## msec the last one began
+var _recoil_px := 0.0
+var _recoil_dir := Vector2.ZERO
 const KILL_SHAKE_MS := 120             ## M124: a kill's kick lasts this long...
 const KILL_SHAKE_PX := 1.0             ## ...from this many art px (times the shake setting)
 ## M143 (owner 2026-12-15: "boss deaths feel small"): the boss's death weight: a flash (BossFlash),
@@ -314,6 +332,7 @@ var dummy: TargetDummy                 ## M84: the armory's target dummy while i
 var controls: ControlsCard             ## M87: the controls card while it is up (null: none)
 var links_chart: LinksChart            ## M117.4: the LINKS chart while it is up (null: none)
 var patch_board: PatchBoard            ## M118: the Patch Notes board while it is up (null: none)
+var reveal_due := false                ## M151: this boot's hub reveals the new combos on the board
 var workshop: CardWorkshop             ## M126: the UPGRADES workshop while it is up (null: none)
 var whats_new: WhatsNew                ## M118: the WHAT'S NEW card while it is up (null: none)
 var feedback: FeedbackPanel            ## M87: the end-of-run feedback panel while it is up (null: none)
@@ -366,6 +385,8 @@ var _last_msec := -1
 var memo := {}
 var reload_mult := 1.0
 var _sealed: Array[String] = []
+var behind := ""                       ## M153: the door shut behind the player until the room is clear
+var behind_locks := 0                  ## ...how many times one shut (CardSound, tests)
 ## M74: `endless`: the Infinite ammo module is slotted (no rounds row, no reload, R is free).
 ## Luck draws made through luck_roll and how many the Lucky 7 module made better. Module
 ## upgrades given (the terminal's, a boss's) and the bay of the last one.
@@ -505,6 +526,8 @@ func _ready() -> void:
 	next_title = false
 	var hub_next := next_hub and show_title
 	next_hub = false
+	reveal_due = reveal_next and hub_next   # M151
+	reveal_next = false
 	# M114 (owner 2026-12-11): the pick shows Easy only; a real boot plays EASY whatever was saved
 	# (NORMAL stays in the code, `-- --difficulty=normal` and tests).
 	RunState.difficulty = Difficulty.EASY if real and next_difficulty < 0 else maxi(0, next_difficulty)
@@ -784,6 +807,7 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 	# M85: stage 0, the KEY STAGE. M86: the tutorial's fixed map instead (no draw at all).
 	stage = CardTutorial.stage() if tut else (CardTraining.stage() if train else StageGen.generate(RunState.director_rng, -1, stage_no))
 	room_view.biome = stage.biome   # M115: the first stage's look too (the BOOT SECTOR's)
+	room_view.live = not tut and not train   # M150: a run's rooms are live (not the tutorial's, the training ground's)
 	if not tut and not train:
 		CardOffers.mark(stage)   # M106: the carrier rooms
 	current = stage.start
@@ -1099,6 +1123,7 @@ func enter_room(index: int, from: String) -> void:
 	if tutorial != null:
 		tutorial_reached = maxi(tutorial_reached, index + 1)   # M119: the log's tutorial rooms
 	_sealed = []
+	behind = ""
 	current = index
 	_restore_floor(index)
 	_show_drops()
@@ -1120,6 +1145,7 @@ func enter_room(index: int, from: String) -> void:
 	if r.spawns.is_empty():
 		r.cleared = true
 	_doors(r)
+	room_view.contaminate(not r.cleared, depth_level(r))   # M148
 	if is_instance_valid(station):
 		station.queue_free()
 	station = null
@@ -1166,6 +1192,7 @@ func enter_room(index: int, from: String) -> void:
 	_spawned_frame = Engine.get_physics_frames()
 	perch.on_room_entered(not r.cleared, r.kind == StageRoom.BOSS or tutorial != null)   # M116.1: a boss or the tutorial talks through the fight
 	card.each(&"on_room_entered", [r])
+	_lock_behind(r, from)   # M153: after Locked room's seal, which counts the doors it shut
 	if hotfix != null:
 		hotfix.on_room_entered(r)   # M137: HOTFIX's card (after Mutation's rule is on); the last room's line ends
 	_offers_ahead(r)
@@ -1380,6 +1407,9 @@ func _physics_process(delta: float) -> void:
 	if not r.cleared and Engine.get_physics_frames() > _spawned_frame + 1 and enemies_left() == 0:
 		r.cleared = true
 		rooms_cleared += 1
+		if room_view.contam.cleanse(last_kill_at):   # M148: the cleanse runs out from the last kill
+			sound.play(&"cleanse", 0.0)
+		_unlock_behind()
 		_end_gravity()   # M81a: the floor settles with the fight
 		room_view.queue_redraw()
 		card.each(&"on_room_cleared", [r])
@@ -1529,12 +1559,14 @@ func _process(delta: float) -> void:
 			perch.say(CardOffers.FULL, KitArt.BLOB_THINKING)   # M74f: from the ledge
 		offer_view.full = full
 	tower.preview = String(offer["id"]) if offer_near() and not CardOffers.is_upgrade(offer) else ""
+	tower.preview_state = int(offer.get("state", CardModule.PROTOTYPE))   # M147.2: the ghost shows the chip's own state
 	var fusion := card.module("fusion")   # M77: the FUSE prompt between the weapon cards
 	tower.fuse_ready = fusion != null and bool(fusion.call(&"ready"))
 	tower.fuse_cap = module_key_label("fusion") if fusion != null else "G"
 	tower.fuse_result = String(fusion.call(&"result")) if tower.fuse_ready else ""
 	if terminal.is_open and terminal.sel == terminal.module_index() and terminal.module_id != "" and not terminal.module_sold:
 		tower.preview = terminal.module_id
+		tower.preview_state = CardModule.PROTOTYPE   # the Shop sells prototypes
 	if kit != null:
 		var w := loadout().current()
 		kit.gun = CardGuns.look_of(w)   # M77: "@evo" when it evolved
@@ -1606,7 +1638,7 @@ func _process(delta: float) -> void:
 	_tick_instability()
 	camera.offset = (Vector2(0, WORLD_PX) if Time.get_ticks_msec() < _kick_until else Vector2.ZERO) \
 			+ (hurt_fx.shake(Time.get_ticks_msec()) + blade_shake(Time.get_ticks_msec()) + kill_shake(Time.get_ticks_msec())
-			+ perfect_shake(Time.get_ticks_msec()) + boss_shake(Time.get_ticks_msec())) * WORLD_PX
+			+ perfect_shake(Time.get_ticks_msec()) + boss_shake(Time.get_ticks_msec()) + shot_recoil(Time.get_ticks_msec())) * WORLD_PX
 
 
 ## M135.1: the mouse on the art frame, art px (INF: never seen).
@@ -1678,6 +1710,36 @@ func kill_shake(now: int) -> Vector2:
 		return Vector2.ZERO
 	var amp := KILL_SHAKE_PX * (1.0 - float(a) / KILL_SHAKE_MS) * Settings.shake_mult()
 	return (Vector2(1, -0.5) * amp * (1.0 if (a / 30) % 2 == 0 else -1.0)).round()
+
+
+## M149: the camera's kick for gun `id` (art px before the shake setting; 1 for a gun not listed).
+static func recoil_weight(id: String) -> float:
+	return float(RECOIL_PX.get(id, 1.0))
+
+
+## M149: a shot of a gun of `weight` left along `dir` at `now` (msec; -1: the clock): the camera
+## kicks the other way (see RECOIL_PX).
+func shot_recoil_start(dir: Vector2, weight: float, now := -1) -> void:
+	if weight <= 0.0 or dir == Vector2.ZERO:
+		return
+	if now < 0:
+		now = Time.get_ticks_msec()
+	_recoil_px = minf(RECOIL_CAP, maxf(_recoil_left(now), weight))
+	_recoil_dir = -dir.normalized()
+	_recoil_at = now
+	shot_kicks += 1
+
+
+func _recoil_left(now: int) -> float:
+	var a := now - _recoil_at
+	if a < 0 or a >= RECOIL_MS:
+		return 0.0
+	return _recoil_px * (1.0 - float(a) / RECOIL_MS)
+
+
+## M149: the shot recoil's camera offset at `now`, whole art px.
+func shot_recoil(now: int) -> Vector2:
+	return (_recoil_dir * _recoil_left(now) * Settings.shake_mult()).round()
 
 
 ## M117.6 (owner: "improve the feel when reloading at the right time"): a perfect reload landed:
@@ -2277,6 +2339,9 @@ func open_hub(glass := false, instant := false) -> void:
 	hub.intro_due = CardProfile.intro_due()   # M139: a fresh save sees SYSOP infect its desktop first
 	if not hub.intro_due:
 		hub.coach_line = CardCoach.hub_line(CardProfile.bytes, CardHub.unlock_coming(hub.run_due))   # M146.1: UPGRADES after the first run (not over M146's unlock line)
+	hub.auto_codex = reveal_due and not hub.run_due and not hub.intro_due and hub.combos.z > 0   # M151
+	if not hub.auto_codex:
+		reveal_due = false
 	hub.z_index = 49
 	hub.chosen.connect(_on_hub)
 	hub.intro_over.connect(_on_intro_over)
@@ -3800,6 +3865,7 @@ func _finish(how: StringName) -> void:
 	end_card.z_index = 47   # as _end (M97): under the title and the panels it opens
 	end_card.chosen.connect(func(which: StringName) -> void:
 		if which == &"hub":
+			reveal_next = not codex_new.is_empty()   # M151: the CODEX reveals them (RUN AGAIN: they keep their NEW flags)
 			to_hub()   # M123: the hub, not the desk
 		else:
 			restart())
@@ -4005,9 +4071,19 @@ func open_patch_board() -> void:
 	patch_board.name = "PatchBoard"
 	patch_board.calm = SaveGame.reduce_flashing()
 	patch_board.keyl = PatchBoard.q_label()
+	patch_board.quiet = reveal_due   # M151: the reveal has its own sounds
 	patch_board.setup(BUILD)
 	var cs := fit_full(patch_board, Vector2(KitBoard.W, KitBoard.H))
 	patch_board.frame = Rect2(-patch_board.position / cs, Vector2(art) / cs)
+	if reveal_due:   # M151: HUB after a run that found new combos: they link one by one, out of the folder
+		reveal_due = false
+		var from := Rect2()
+		for i in CardHub.ICONS.size():
+			if is_instance_valid(hub) and String(CardHub.ICONS[i].id) == CardHub.PATCH_NOTES:
+				var r := hub.icon_rect(i)
+				from = Rect2((hub.position + r.position - patch_board.position) / cs, r.size / cs)
+		if not patch_board.start_reveal(CardProfile.fresh_combos(), from):
+			Sound.ui(&"codex_new")   # none to link after all: the board as it opens today
 	patch_board.z_index = 54
 	patch_board.closed.connect(close_patch_board)
 	_ui.add_child(patch_board)
@@ -4304,10 +4380,10 @@ func _dress(entity: Node) -> void:
 				_boss_phase = 1
 		&"player_projectile":
 			actor.mode = &"shot"
-			actor.look = "bullet"
+			actor.look = "bolt"   # M149: a gold bolt with a stepped trail (the new guns keep their looks)
 		&"enemy_projectile":
 			actor.mode = &"shot"
-			actor.look = "bullet_enemy"
+			actor.look = "orb"    # M149: a ringed orb (a boss's heavy shot: the bigger one)
 		&"pickup":
 			actor.mode = &"pickup"
 			actor.look = "heart" if StringName(entity.get(&"pickup_kind")) == &"heal" else "bit"
@@ -4365,6 +4441,7 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 		quantize.on_kill(enemy)   # M138: the combo's bits
 	card.each(&"on_enemy_died", [enemy])
 	var at := (enemy as Node2D).global_position if enemy is Node2D else Vector2.ZERO
+	last_kill_at = at
 	var inside := StageRoom.floor_rect().grow(-12.0)
 	# M143: what it leaves on the floor, at its feet (kept for the stage; no stream).
 	room_view.mark_kill(at + Vector2(0, _feet(enemy)), FloorMarks.kind_for(CardFoes.look_of(enemy), enemy.get(&"card_boss") == true,
@@ -4961,6 +5038,7 @@ func _swap_in(s: Stage, from := "", west_done := false) -> void:
 	hud.forget_map()
 	room_view.forget()
 	room_view.biome = stage.biome
+	room_view.live = true   # M150: a drawn stage (the corridor's handoff too)
 	if room_view.signs != null:
 		room_view.signs = stage
 	current = stage.start
@@ -5595,6 +5673,31 @@ func drop_bits(at: Vector2, n: int, reach := 30.0) -> void:
 
 func drop_heart(at: Vector2) -> void:
 	_drop(&"heal", _clamp(at, StageRoom.floor_rect().grow(-12.0)))
+
+
+## M153 (owner 2026-12-18, door-camping): walking into a fight room not cleared yet, the door the
+## player came through shuts behind them until the room is clear (no standing in the doorway to
+## shoot in, no stepping out to reset the fight). Not the boss's arena (all its doors shut already),
+## not the tutorial (its own doors), not at a run's start (no door came through), not a door
+## something else already shut (Locked room's seal opens its own).
+func _lock_behind(r: StageRoom, from: String) -> void:
+	behind = ""
+	if from == "" or r.cleared or r.kind == StageRoom.BOSS or tutorial != null:
+		return
+	if not r.doors.has(from) or room_view.door_kind(from) != "open":
+		return
+	room_view.set_door(from, "locked")
+	behind = from
+	behind_locks += 1
+
+
+## ...the room is clear: it slides open again.
+func _unlock_behind() -> void:
+	if behind != "" and room_view.door_kind(behind) == "locked":
+		room_view.set_door(behind, "open", true)
+		if not SaveGame.reduce_flashing():
+			_door_hold = Time.get_ticks_msec() + RoomView.OPEN_MS
+	behind = ""
 
 
 ## Locked room: every open door of the room shown shuts (a door with a lock of its own keeps
@@ -6308,6 +6411,10 @@ func _on_shot(projectile: Node) -> void:
 			tip = player.global_position + dir * held.gun_out()   # the flash at the drawn barrel's tip
 	var fx := KitFx.play(world, "fx_muzzle", tip, 24.0, false, false)
 	fx.rotation = dir.angle()
+	if SaveGame.reduce_flashing():
+		fx.frames.pop_front()   # M149: no white-hot first frame under reduce_flashing (the burst, then its smoke)
+	if gun != null:
+		shot_recoil_start(dir, recoil_weight(String(gun.src_id())))   # M149: the camera kicks against the aim
 
 
 func _on_shot_hit(projectile: Node, target: Node, pos: Vector2) -> void:
@@ -6320,10 +6427,83 @@ func _on_shot_hit(projectile: Node, target: Node, pos: Vector2) -> void:
 
 func _on_shot_hit_wall(_projectile: Node, pos: Vector2, _normal: Vector2) -> void:
 	KitFx.play(world, "fx_spark", pos, 20.0)
+	_cover_hit(pos)
 
 
 func _on_explosion(pos: Vector2, radius: float) -> void:
 	KitFx.blast(world, pos, radius)
+	if room_view != null and room_view.props_break() and not (terminal != null and terminal.is_open):
+		var r := room()
+		for i in r.props.size():
+			if not i in r.broken and r.prop_rect(i).get_center().distance_to(pos) <= radius + COVER_REACH:
+				break_prop(i)
+
+
+# --- M148: THE BOOT SECTOR's floor props are cover that breaks ---------------------------------
+## (owner 2026-12-17, mockup v52: "the current props that are indestructible can become
+## destroyable"). Any shot that stops on a standing prop (the player's or a foe's) chips it: a crate
+## takes COVER_CRATE_HP, a canister COVER_CAN_HP; a blast breaks the ones it reaches. A broken prop
+## stays broken for the stage (StageRoom.broken): its body goes (RoomView.prop_broken), it bursts in
+## pieces (PropDebris) and leaves scraps on the floor (FloorMarks SCRAP). No stream: the props are the
+## stage's data and the shots decide. M150: every stage's props (RoomView.props_break: not the
+## tutorial's or the training ground's).
+const COVER_CRATE_HP := 3
+const COVER_CAN_HP := 2
+## M150 (every stage's props break): the two lighter ones. THE HEAP's freed-block stack (its
+## "crate_cyan": three hollow blocks) takes 2; THE KERNEL's broken HUD shard (its "can_orange":
+## a cracked heart frame) 1. The rest: a crate kind COVER_CRATE_HP, a canister kind COVER_CAN_HP.
+const COVER_HP_OF := {"heap|crate_cyan": 2, "kernel|can_orange": 1}
+const COVER_REACH := 5.0      ## world px round a prop's body a shot's stop still counts
+
+
+func _cover_hit(pos: Vector2) -> void:
+	if room_view == null or not room_view.props_break() or (terminal != null and terminal.is_open):
+		return
+	var r := room()
+	for i in r.props.size():
+		if i in r.broken or not r.prop_rect(i).grow(COVER_REACH).has_point(pos):
+			continue
+		var hits := int(r.prop_hits.get(i, 0)) + 1
+		var hp := cover_hp(room_view.biome, String(r.props[i][0]))
+		if hits >= hp:
+			break_prop(i)
+		else:
+			r.prop_hits[i] = hits
+			room_view.prop_hit(i)
+		return
+
+
+## M150: the shots floor prop `kind` takes in a stage of look `biome` before it breaks.
+static func cover_hp(biome: String, kind: String) -> int:
+	var key := "%s|%s" % [biome, kind]
+	if COVER_HP_OF.has(key):
+		return int(COVER_HP_OF[key])
+	return COVER_CRATE_HP if kind.begins_with("crate") else COVER_CAN_HP
+
+
+## Floor prop `i` of the shown room breaks.
+func break_prop(i: int) -> void:
+	var r := room()
+	if i < 0 or i >= r.props.size() or i in r.broken:
+		return
+	r.broken.append(i)
+	r.prop_hits.erase(i)
+	props_broken += 1
+	var q: Array = r.props[i]
+	room_view.prop_broken()
+	var debris := PropDebris.new()
+	debris.setup(room_view.biome, String(q[0]), r.wing, (Vector2(int(q[1]), int(q[2])) - Vector2(KitLive.PAD)) * RoomView.PX)
+	world.add_child(debris)
+	room_view.mark_scrap(r.prop_rect(i).get_center())
+	sound.play(&"prop_break")
+
+
+## M148: room `r`'s depth in its stage, 0 (the start) to 1 (the deepest room).
+func depth_level(r: StageRoom) -> float:
+	var deepest := 1
+	for q in stage.rooms:
+		deepest = maxi(deepest, q.depth)
+	return clampf(float(r.depth) / float(deepest), 0.0, 1.0)
 
 
 # --- M78a: the drag-swap (PLAN 0.17, v16) -------------------------------------------------------

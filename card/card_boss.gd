@@ -138,7 +138,7 @@ func _physics_process(delta: float) -> void:
 				attacks_done.append(CHARGE)
 				# M102.2: where the rush ends it throws a small ring: dodging the lane is not the whole answer.
 				for i in Tuning.card_boss_charge_burst:
-					CardFoes.shoot(global_position, _charge_dir.rotated(TAU * (i + 0.5) / Tuning.card_boss_charge_burst), Tuning.card_boss_bullet_speed, 56.0)
+					CardFoes.shoot(global_position, _charge_dir.rotated(TAU * (i + 0.5) / Tuning.card_boss_charge_burst), Tuning.card_boss_bullet_speed, 56.0, true)
 				_charges_left -= 1
 				if _charges_left > 0:
 					_begin_tell(CHARGE, player.global_position - global_position, RECHARGE)
@@ -286,7 +286,7 @@ func _recover() -> void:
 
 func _throw(angles: Array[float]) -> void:
 	for a in angles:
-		CardFoes.shoot(global_position, Vector2.from_angle(a), Tuning.card_boss_bullet_speed, 56.0)
+		CardFoes.shoot(global_position, Vector2.from_angle(a), Tuning.card_boss_bullet_speed, 56.0, true)   # M149: heavy (its look)
 
 
 func _tick_later(delta: float) -> void:

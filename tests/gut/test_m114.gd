@@ -107,15 +107,15 @@ func _read_save() -> Dictionary:
 func test_the_board_has_three_groups_and_twelve_rows() -> void:
 	assert_eq(SettingsBoard.GROUPS.size(), 3)
 	assert_eq(SettingsBoard.keys(), ["vol_master", "vol_sfx", "vol_ui", "vol_music", "vol_ambience", "mute_unfocused",
-			"window_mode", "window_scale", "vsync", "fps_cap", "shake", "reduce_flashing"] as Array[String],
-			"M140: MUSIC and AMBIENCE")
+			"window_mode", "window_scale", "vsync", "fps_cap", "shake", "reduce_flashing", "sysop_tips"] as Array[String],
+			"M140: MUSIC and AMBIENCE; M146.1: SYSOP TIPS last")
 	for key in SettingsBoard.keys():
 		assert_true(key in CardProfile.KEYS, "%s is kept in the save" % key)
 	assert_false("text_speed" in SettingsBoard.keys(), "the old game's keys stay hidden")
 	var b := SettingsBoard.art(0)
 	assert_eq(b.img.get_size(), Vector2i(SettingsBoard.W + 3, SettingsBoard.H + 12))
 	assert_lte(SettingsBoard.H + 12, StageRoom.art_size().y, "the board fits in the room")
-	assert_lt(SettingsBoard.row_y(11) + 13, SettingsBoard.H - 24, "the last row clears the legend")
+	assert_lt(SettingsBoard.row_y(12) + 13, SettingsBoard.H - 24, "the last row clears the legend")
 
 
 func test_the_readouts_and_the_defaults() -> void:
@@ -160,7 +160,9 @@ func test_keys_move_and_change_and_skip_a_dead_row() -> void:
 	assert_eq(float(Settings.get_value("window_scale")), 1.0, "FIT -> X1")
 	for i in 8:
 		b.handle(_key(KEY_UP))
-	assert_eq(b.sel, 11, "up wraps to REDUCE FLASHING")
+	assert_eq(b.sel, 12, "up wraps to SYSOP TIPS (M146.1)")
+	b.handle(_key(KEY_UP))
+	assert_eq(b.sel, 11, "REDUCE FLASHING")
 	b.handle(_key(KEY_SPACE))
 	assert_true(SaveGame.reduce_flashing(), "SaveGame's own key flips too")
 	assert_eq(seen, ["vol_master", "vol_master", "vol_master", "mute_unfocused", "window_mode", "window_scale",

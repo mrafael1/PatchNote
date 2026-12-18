@@ -359,10 +359,11 @@ static func shot(look: String, f := 0) -> KitBuf:
 			var c := KitArt.ramp("cyan")
 			return KitBuf.new(14, 4).rect(0, 0, 14, 4, k).rect(1, 1, 12, 2, c[3]).rect(4, 1, 9, 1, Color.WHITE)
 		"flame":
+			# M149: orange round a gold heart (was red round orange): a player's shot never reads as theirs.
 			var o := KitArt.ramp("orange")
-			var r := KitArt.ramp("red")
+			var gd := KitArt.ramp("gold")
 			var g := KitBuf.new(6, 6)
-			g.disc(3, 3, 2.6, r[2]).disc(3 + (f % 2), 3, 1.8, o[3]).put(3 + (f % 2), 2, KitArt.c("gold", 4))
+			g.disc(3, 3, 2.6, o[2]).disc(3 + (f % 2), 3, 1.8, gd[3]).put(3 + (f % 2), 2, gd[4])
 			return g
 		"bit0", "bit1":
 			var l := KitArt.ramp("lime")

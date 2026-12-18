@@ -244,7 +244,10 @@ func test_the_stage_bake_is_spread_over_frames_with_the_same_pixels() -> void:
 		while not rv._step(job):
 			pass
 		var one := KitArt.room(StageRoom.cols, StageRoom.rows, r.sides(), r.blocks, r.salt)
-		KitProps.dress(one, StageRoom.cols, StageRoom.rows, r.sides(), r.blocks, r.props, r.salt, r.kind)
+		# M150: a live room's props are drawn standing (not baked) and its bare wall slots dressed.
+		var bare: Array = []
+		KitProps.dress(one, StageRoom.cols, StageRoom.rows, r.sides(), r.blocks, [], r.salt, r.kind, true, true, [], bare)
+		KitLive.wall_bits(one, "", StageRoom.cols, bare, r.salt, [])
 		FloorMarks.details(one, r, "")   # M143: the room's floor details, baked in its last step
 		assert_eq((job[2] as KitBuf).img.get_data(), one.img.get_data(), "%s: the same pixels" % r.kind)
 		rv.free()

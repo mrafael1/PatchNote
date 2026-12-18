@@ -67,6 +67,18 @@ const GLOW_Z := 22        ## M124: the halos' layer, over the shots (KitFx at 20
 ## M143: the fight's marks on the floor (kept per room for the stage), over the baked floor and
 ## under the doors, traces and every body.
 var marks: FloorMarks
+## M148 (owner 2026-12-17, mockup v52): THE BOOT SECTOR's contamination, over the marks, under the
+## doors and every body (Contamination; the game turns it on for a fight room and cleanses it).
+var contam: Contamination
+## M148: the shown room's status plate, the x of its north-wall slot (-1: none; KitBoot.wall_bits).
+var plate_x := -1
+var _prop_hit := {}      ## M148: prop index -> msec its hit wobble ends
+## M150 (owner 2026-12-17): every stage's rooms are live as THE BOOT SECTOR's (M148): contaminated
+## fights, floor props that break, the north wall's details and status plate. False for the
+## tutorial and the training ground (their rooms bake and show as before). The game sets it with
+## the stage, before its rooms are baked.
+var live := true
+const PROP_WOBBLE_MS := 90
 
 
 func _ready() -> void:
@@ -84,6 +96,10 @@ func _ready() -> void:
 	marks.name = "Marks"
 	marks.show_behind_parent = true
 	add_child(marks)
+	contam = Contamination.new()
+	contam.name = "Contam"
+	contam.show_behind_parent = true
+	add_child(contam)
 	_glow = Node2D.new()
 	_glow.name = "Glow"
 	_glow.z_as_relative = false
@@ -108,6 +124,8 @@ func show_room(p_room: StageRoom) -> void:
 	_tex = _baked[room.index][0]
 	_racks = _baked[room.index][1]
 	_lamps = _baked[room.index][2]
+	plate_x = int(_baked[room.index][3]) if (_baked[room.index] as Array).size() > 3 else -1
+	_prop_hit.clear()
 	_build_walls()
 	_light_room()
 	if marks != null:
@@ -184,6 +202,12 @@ func _push_light() -> void:
 func mark_kill(at: Vector2, kind: String, look := "") -> void:
 	if room != null and marks != null:
 		marks.add(room.index, at, kind, look)
+
+
+## M150: a broken floor prop's scraps at `at` (world px), in the stage's scrap ramp.
+func mark_scrap(at: Vector2) -> void:
+	if room != null and marks != null:
+		marks.add_scrap(room.index, at, KitLive.scrap_ramp(biome))
 
 
 ## M124: a foe died at `at` (world px): its pulse runs to the nearest door.
@@ -282,12 +306,23 @@ func _step(job: Array) -> bool:
 		var buf: KitBuf = job[2]
 		var racks: Array[int] = []
 		var lamps: Array = []   # M124.1: the lamps and monitors the room's light comes from
+		var plate: Array = []   # M148: the status plate's wall slot
+		# M150: a live stage's floor props are not baked (RoomView draws the standing ones).
+		var props: Array = [] if live else r.props
 		if biome == "boot":
-			racks = KitBoot.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0, r.wing, lamps)   # M115
+			racks = KitBoot.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0, r.wing, lamps, plate)   # M115
+		elif biome == "":
+			var bare: Array = []   # M150: THE BOARD's bare wall slots
+			racks = KitProps.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, props, r.salt, r.kind, bands == 0, true, lamps, bare)
+			if live:
+				KitLive.wall_bits(buf, biome, StageRoom.cols, bare, r.salt, plate)
 		else:
-			racks = KitProps.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0, true, lamps) if biome == "" 					else KitHeap.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, r.props, r.salt, r.kind, bands == 0, biome, r.depth)
+			racks = KitHeap.dress(buf, StageRoom.cols, StageRoom.rows, sides, r.blocks, props, r.salt, r.kind, bands == 0, biome, r.depth)
+			if live:   # M150: the later stages hang nothing on the north wall: every slot is bare
+				var from := KitSource.tabs_end(StageRoom.cols, sides) + 4 if biome == "source" else 0
+				KitLive.wall_bits(buf, biome, StageRoom.cols, KitLive.slots(StageRoom.cols, sides, r.kind, from), r.salt, plate)
 		FloorMarks.details(buf, r, biome)   # M143: a few low-contrast details in the room's middle
-		_baked[r.index] = [buf.texture(), racks, lamps]
+		_baked[r.index] = [buf.texture(), racks, lamps, int(plate[0]) if not plate.is_empty() else -1]
 		return true
 	job[1] = step + 1
 	return false
@@ -515,6 +550,12 @@ func _body(r: Rect2, layer: int) -> StaticBody2D:
 func _process(delta: float) -> void:
 	if not _jobs.is_empty():
 		_bake_some()   # M75b: the stage's rooms, a few ms a frame
+	if not _prop_hit.is_empty():
+		_floor.queue_redraw()   # M148: a prop's wobble
+		var now := Time.get_ticks_msec()
+		for i: int in _prop_hit.keys():
+			if int(_prop_hit[i]) <= now:
+				_prop_hit.erase(i)
 	var t := int(RunState.real_time() * 8.0)
 	if t != _tick or _hot or glitching() or not _shake.is_empty() or not _opening.is_empty():
 		_tick = t
@@ -621,6 +662,50 @@ func _draw_floor() -> void:
 	if room == null or _tex == null:
 		return
 	_floor.draw_texture_rect(_tex, Rect2(Vector2.ZERO, _tex.get_size() * PX), false)
+	if props_break():
+		# M148: the standing floor props (no longer baked: they break), lit like the floor.
+		# M150: every stage's, in its own look (KitLive.prop_buf).
+		var now := Time.get_ticks_msec()
+		var look := biome
+		for i in room.props.size():
+			if i in room.broken:
+				continue
+			var q: Array = room.props[i]
+			var kind := String(q[0])
+			var wing := room.wing
+			var tex := KitArt.tex_of("lprop|%s|%s|%s" % [look, kind, wing], func() -> KitBuf: return KitLive.prop_buf(look, kind, wing))
+			var at := Vector2(int(q[1]), int(q[2])) - Vector2(KitLive.PAD)
+			if int(_prop_hit.get(i, 0)) > now:
+				at.x += 1.0 if int(now / 30.0) % 2 == 0 else -1.0
+			_floor.draw_texture_rect(tex, Rect2(at * PX, tex.get_size() * PX), false)
+
+
+## M148: the shown room's contamination: `on` a fight still to win, `level` its depth in the stage
+## (0..1). The status plate shows in every room that has a slot. M150: every stage's (was THE BOOT
+## SECTOR's only); none in the tutorial or the training ground (`live` false).
+func contaminate(on: bool, level: float) -> void:
+	if contam == null or room == null:
+		return
+	contam.show_room(room, on and live, level, plate_x if live else -1, _tex, biome)
+
+
+## M148: the shown room's floor props are cover that breaks. M150: in every stage (was THE BOOT
+## SECTOR only); the tutorial's and the training ground's stay baked and solid.
+func props_break() -> bool:
+	return live and room != null
+
+
+## M148: floor prop `i` took a shot: it wobbles a moment.
+func prop_hit(i: int) -> void:
+	_prop_hit[i] = Time.get_ticks_msec() + PROP_WOBBLE_MS
+	_floor.queue_redraw()
+
+
+## M148: a floor prop broke: the walls are built again without it and the floor drawn again.
+func prop_broken() -> void:
+	_prop_hit.clear()
+	_build_walls()
+	_floor.queue_redraw()
 
 
 ## M124: the powered part of the buses (from each door inward, RoomLight.power), then the pulses
@@ -763,19 +848,20 @@ func _draw_glow() -> void:
 	for h: Array in light.halos:
 		var r := int(h[1])
 		var col: Color = h[2]
-		var tex := KitArt.tex_of("halo|%d|%s" % [r, col.to_html()], func() -> KitBuf: return halo(r, col))
+		var hole := int(h[4]) if h.size() > 4 else 0   # M149: a shot's halo leaves its sprite alone
+		var tex := KitArt.tex_of("halo|%d|%s|%d" % [r, col.to_html(), hole], func() -> KitBuf: return halo(r, col, hole))
 		var at := (Vector2(h[0]) - Vector2(r, r)).round()
 		_glow.draw_texture_rect(tex, Rect2(at * PX, tex.get_size() * PX), false, Color(1, 1, 1, clampf(float(h[3]), 0.0, 1.0)))
 
 
 ## M124: a halo of radius `r` in `col`: three flat discs (alpha 0.10, then 0.23, then 0.41 at the
-## middle), to be added.
-static func halo(r: int, col: Color) -> KitBuf:
+## middle), to be added. M149: none within `hole` art px of the middle (a shot's sprite).
+static func halo(r: int, col: Color, hole := 0) -> KitBuf:
 	var g := KitBuf.new(2 * r + 1, 2 * r + 1)
 	for y in 2 * r + 1:
 		for x in 2 * r + 1:
 			var d := Vector2(x - r, y - r).length()
-			if d > r + 0.5:
+			if d > r + 0.5 or (hole > 0 and d <= hole + 0.5):
 				continue
 			var a := 0.10
 			if d <= r * 0.64 + 0.5:

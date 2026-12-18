@@ -35,6 +35,11 @@ var blocks: Array = []             ## interior walls, [[col, row, w, h]] in tile
 var props: Array = []              ## floor props against the walls, [[kind, x, y]] in art px
 var spawns: Array = []             ## [[enemy id, col, row]], in spawn order
 var salt := 0                      ## varies what is only looked at (the dressing)
+## M148 (owner 2026-12-17): THE BOOT SECTOR's floor props are cover that breaks. The ones broken
+## (indexes into `props`; they stay broken for the stage) and the shots each standing one took
+## (index -> hits). Not in text(): the generated digest does not change by them.
+var broken: Array[int] = []
+var prop_hits := {}
 ## M115: its wing of the BOOT SECTOR (the KEY STAGE): "w" the hardware wing, "e" the weapons
 ## wing, "s" the pit stop ("" elsewhere, the start too). Not in text(): no digest changes by it.
 var wing := ""
@@ -189,11 +194,18 @@ func wall_rects() -> Array[Rect2]:
 		out.append(Rect2(q[0] * t, q[1] * t, q[2] * t, q[3] * t))
 	if kind == FOUNTAIN:
 		out.append(station_rect())
-	var px := t / 16.0
-	for q: Array in props:
-		var size := Vector2(16, 17) if String(q[0]).begins_with("crate") else Vector2(10, 15)
-		out.append(Rect2(Vector2(q[1], q[2] + 4) * px, (size - Vector2(0, 4)) * px))
+	for i in props.size():
+		if not i in broken:
+			out.append(prop_rect(i))
 	return out
+
+
+## Floor prop `i`'s body, world px (what blocks the way: its footprint less its top 4 art px).
+func prop_rect(i: int) -> Rect2:
+	var q: Array = props[i]
+	var px := Tuning.TILE / 16.0
+	var size := Vector2(16, 17) if String(q[0]).begins_with("crate") else Vector2(10, 15)
+	return Rect2(Vector2(q[1], q[2] + 4) * px, (size - Vector2(0, 4)) * px)
 
 
 func _wall(out: Array[Rect2], side: String, r: Rect2) -> void:

@@ -17,6 +17,9 @@ const KNEE := 0.6            ## the limiter is linear under this and never passe
 ## Keys that loop while something lasts (CardSound starts and stops them).
 const LOOPS: Array[StringName] = [&"slow_drone", &"term_hum", &"boss_pulse"]
 ## Big stings: while one rings, what starts on the SFX bus starts DUCK_DB lower for DUCK_MS.
+## M152: keys nothing plays any more (mockup v55b C1 dropped the install's ticks). Kept: their
+## players are unnamed, and removing them would move the card hash's auto-named nodes (M108).
+const RETIRED: Array[StringName] = [&"inst_trace", &"inst_build"]
 const STINGS: Array[StringName] = [&"inst_seat", &"boss_phase", &"keycard", &"boss_intro", &"boss_death"]
 ## Asked for before the sounds are rendered, these play as soon as they are.
 const STINGS_KEPT: Array[StringName] = [&"run_start"]
@@ -106,6 +109,11 @@ const CARD := {
 		"l": [[SQ, 0, 0.16, 220, 440, 0.42, {"lp": 0.3, "c": 1.0}], [NO, 0.16, 0.03, 0, 0, 0.25, {"c": 2.0, "hp": 0.3}]]},
 	&"room_clear": {"d": 0.3, "db": -8.0, "gap": 300, "poly": 1, "bus": "S", "when": "the last enemy of a room dies", "desc": "short positive sting: triangle 523-659-784 Hz, square octave tick",
 		"l": [[TR, 0, 0.07, [523.0, 659.0, 784.0], 0, 0.3, {"c": 0.8}], [SQ, 0.14, 0.14, 1568, 1568, 0.1, {"duty": 0.25, "c": 2.0}]]},
+	# M148 (owner 2026-12-17, mockup v52): THE BOOT SECTOR's living rooms.
+	&"cleanse": {"d": 0.7, "db": -12.0, "gap": 400, "poly": 1, "bus": "S", "when": "the cleanse runs out from the last kill (a contaminated room is cleared)", "desc": "rising wash: sine 320>1400 Hz with a high-passed noise swell, after the clear sting",
+		"l": [[SI, 0.18, 0.5, 320, 1400, 0.3, {"a": 0.05, "c": 0.9}], [NO, 0.18, 0.45, 0, 0, 0.14, {"a": 0.12, "c": 1.4, "hp": 0.5}]]},
+	&"prop_break": {"d": 0.16, "db": -9.0, "gap": 60, "poly": 2, "bus": "S", "when": "a floor prop breaks (cover in THE BOOT SECTOR)", "desc": "crunch: low-passed crushed noise, square 200>80 Hz thud, a high-passed rattle",
+		"l": [[NO, 0, 0.12, 0, 0, 0.4, {"c": 1.8, "lp": 0.5, "step": 2}], [SQ, 0, 0.08, 200, 80, 0.2, {"c": 2.0}], [NO, 0.05, 0.08, 0, 0, 0.2, {"c": 2.0, "hp": 0.5}]]},
 	&"door_bump": {"d": 0.14, "db": -9.0, "gap": 300, "poly": 1, "bus": "S", "when": "a push at a shut door", "desc": "dull bump: sine 110>60 Hz, metal rattle (noise, band-limited)",
 		"l": [[SI, 0, 0.12, 110, 60, 0.5, {"c": 1.8}], [NO, 0, 0.1, 0, 0, 0.2, {"c": 2.0, "lp": 0.4, "step": 3}]]},
 	&"boss_door": {"d": 0.62, "db": -6.0, "gap": 500, "poly": 1, "bus": "S", "when": "the key card opens the boss door", "desc": "unlock sequence: three lock clicks rising, a 80>50 Hz sine slide as the door goes, final chord 392+587 Hz",
@@ -120,6 +128,14 @@ const CARD := {
 		"l": [[SI, 0, 0.04, 700, 1000, 0.3, {"c": 1.6}]]},
 	&"chip_take": {"d": 0.1, "db": -10.0, "gap": 100, "poly": 1, "bus": "S", "when": "a chip is taken (E)", "desc": "pluck: triangle 660>990 Hz, noise tick",
 		"l": [[TR, 0, 0.1, 660, 990, 0.32, {"c": 1.6}], [NO, 0, 0.015, 0, 0, 0.2, {"c": 2.0, "hp": 0.5}]]},
+	# M147.2 (owner 2026-12-17): the chip's state. M152 (mockup v55b C1): heard as the install's verdict,
+	# over its family chord at the end, no longer at the pickup.
+	&"chip_proto": {"d": 0.28, "db": -12.0, "gap": 100, "poly": 1, "bus": "S", "when": "install verdict: a prototype (over the done chord)", "desc": "unfinished: triangle 523 Hz, then a falling minor third 440>415 Hz, low-passed",
+		"l": [[TR, 0.04, 0.09, 523, 523, 0.3, {"c": 1.6, "lp": 0.5}], [TR, 0.13, 0.14, 440, 415, 0.3, {"c": 1.4, "lp": 0.45}]]},
+	&"chip_v1": {"d": 0.16, "db": -13.0, "gap": 100, "poly": 1, "bus": "S", "when": "install verdict: a 1.0 chip (over the done chord)", "desc": "clean certified ding: sine 1319 Hz with a 1976 Hz overtone",
+		"l": [[SI, 0.04, 0.12, 1319, 1319, 0.28, {"c": 2.0}], [SI, 0.04, 0.1, 1976, 1976, 0.1, {"c": 2.4}]]},
+	&"chip_oc": {"d": 0.24, "db": -11.0, "gap": 100, "poly": 1, "bus": "S", "when": "install verdict: an OVERCLOCKED chip (over the done chord)", "desc": "hot spark-up: square 25% duty 1047-1568-2093 Hz, a crackle and a 2637 Hz ring",
+		"l": [[SQ, 0.04, 0.035, [1047.0, 1568.0, 2093.0], 0, 0.18, {"duty": 0.25, "c": 0.8}], [NO, 0.04, 0.05, 0, 0, 0.12, {"c": 2.0, "hp": 0.5, "step": 3}], [SI, 0.14, 0.1, 2637, 2637, 0.1, {"c": 2.2}]]},
 	&"inst_fly": {"d": 0.26, "db": -12.0, "gap": 100, "poly": 1, "bus": "S", "when": "install: the chip flies to its bay", "desc": "whirr: square 180>720 Hz with 38 Hz vibrato, low-passed",
 		"l": [[SQ, 0, 0.26, 180, 720, 0.45, {"a": 0.02, "vib": 38.0, "vibd": 0.05, "lp": 0.35, "c": 0.6}]]},
 	&"inst_seat": {"d": 0.24, "db": -4.0, "gap": 100, "poly": 1, "bus": "S", "when": "install: the chip seats (the hit-stop)", "desc": "CLUNK: noise clack, square 160>70 Hz, sine 85>38 Hz low thump",

@@ -390,8 +390,7 @@ func test_the_install_is_scored_beat_by_beat_and_its_chord_is_the_tags() -> void
 	assert_eq(_n(&"inst_seat"), 0, "not seated yet")
 	await _tower(Tower.IN_TIME + 0.25)
 	assert_eq(_n(&"inst_seat"), 1, "the CLUNK")
-	assert_eq(_n(&"inst_trace"), 3, "three traces")
-	assert_eq(_n(&"inst_build"), 3)
+	assert_eq(_n(&"inst_trace") + _n(&"inst_build"), 0, "M152: no ticks or relay clicks")
 	assert_eq(_n(&"inst_sweep"), 1)
 	assert_eq(_n(&"inst_done_loot"), 1, "the Booster is LOOT")
 	assert_eq(_n(&"link_click"), 0)
@@ -399,6 +398,7 @@ func test_the_install_is_scored_beat_by_beat_and_its_chord_is_the_tags() -> void
 	assert_lt(at, game.sound.played.find(&"inst_seat"), "in order")
 	assert_lt(game.sound.played.find(&"inst_seat"), game.sound.played.find(&"inst_sweep"))
 	assert_lt(game.sound.played.find(&"inst_sweep"), game.sound.played.find(&"inst_done_loot"))
+	assert_lt(game.sound.played.find(&"inst_done_loot"), game.sound.played.find(&"chip_proto"), "M152: the verdict ends it")
 	# Every tag has its own chord.
 	var seen := {}
 	for id in CardModules.ids():
@@ -922,10 +922,71 @@ func test_danger_and_the_backup_are_heard() -> void:
 	assert_eq(_n(&"backup_restore"), 1)
 
 
+## M152 (mockup v55b C1): the pickup is one pluck for all; the install's end gives the verdict.
+func test_m152_the_install_ends_on_the_chips_verdict() -> void:
+	await _boot()
+	await _kill_all()
+	game.card.slot_in("booster", -1, CardModule.PROTOTYPE)
+	assert_eq(_n(&"chip_take"), 1)
+	assert_eq(_n(&"chip_proto") + _n(&"chip_v1") + _n(&"chip_oc"), 0, "nothing said at the pickup")
+	await _tower(Tower.IN_TIME + 0.25)
+	assert_eq(_n(&"chip_proto"), 1, "a prototype: the falling third")
+	assert_eq(_n(&"chip_v1") + _n(&"chip_oc"), 0)
+	game.card.slot_in("magnet", -1, CardModule.ONE)
+	await _tower(Tower.IN_TIME + 0.25)
+	assert_eq(_n(&"chip_v1"), 1, "1.0: the ding")
+	game.card.slot_in("level_up", -1, CardModule.OVERCLOCKED)
+	await _tower(Tower.IN_TIME + 0.25)
+	assert_eq(_n(&"chip_oc"), 1, "OVERCLOCKED: the spark-up")
+	assert_eq(_n(&"chip_proto"), 1)
+
+
+## M148: THE BOOT SECTOR's cover breaks with a crunch; a contaminated room's clear plays the cleanse.
+func test_m148_a_prop_breaks_and_the_room_is_cleansed() -> void:
+	CardGame.next_stage_no = 0
+	await _boot()
+	var i := -1
+	for r: StageRoom in game.stage.rooms:
+		if not r.spawns.is_empty() and r.kind == StageRoom.NORMAL and not r.props.is_empty():
+			i = r.index
+			break
+	assert_gt(i, -1)
+	game.enter_room(i, "")
+	await _frames(3)
+	game.break_prop(0)
+	assert_eq(_n(&"prop_break"), 1)
+	game.room_view.contam.show_room(game.room(), true, 1.0, -1, null)   # THE BOARD has none: turned on by hand
+	await _kill_all()
+	assert_eq(_n(&"cleanse"), 1)
+
+
+## M151: the CODEX reveal snaps each link, then chimes once all are on the board.
+func test_m151_the_codex_reveal_snaps_each_link() -> void:
+	await _boot()
+	CardProfile.clear_discovered()
+	CardProfile.discover("combos", CardCombos.YEET)
+	CardProfile.discover("combos", CardCombos.HOT_LOOP)
+	game.reveal_due = true
+	game.open_patch_board()
+	assert_true(game.patch_board.revealing())
+	assert_eq(game.patch_board.reveal.size(), 2)
+	game.patch_board.set_process(false)
+	var before := _n(&"codex_new")
+	for i in 150:
+		game.patch_board._process(1.0 / 60.0)
+		if i % 30 == 29:
+			OS.delay_msec(130)   # the keys' gaps are real milliseconds: the test runs faster than that
+	assert_eq(_n(&"codex_snap"), 2, "a SNAP a link")
+	assert_eq(_n(&"codex_new") - before, 1, "the chime once all are shown")
+	game.close_patch_board()
+	CardProfile.clear_discovered()
+
+
 func test_zz_every_key_was_reached_by_a_moment() -> void:
 	var missing: Array[String] = []
 	for key: StringName in SoundKit.CARD:
-		if not heard.has(key) and not (key in SoundKit.LOOPS):
+		if not heard.has(key) and not (key in SoundKit.LOOPS) and not (key in SoundKit.RETIRED):
 			missing.append(String(key))
 	missing.sort()
 	assert_eq(missing, [] as Array[String], "keys no moment of this file played")
+

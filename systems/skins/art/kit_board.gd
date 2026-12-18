@@ -238,7 +238,7 @@ static func _header(b: KitBuf, page: int, d: Dictionary) -> void:
 	for i in entries.size():
 		var e: Dictionary = entries[i]
 		var on := found.has(String(e["name"]))
-		var x := hx + i * pitch
+		var x := hx + i * pitch   # M151: led_x says the same (the reveal lights them one by one)
 		b.rect(x - 1, 21, 6, 6, k).rect(x, 22, 4, 4, KitArt.c("gold", 2) if on else KitArt.c("ink", 3 if int(e["page"]) == page else 2))
 		if on:
 			b.rect(x, 22, 4, 1, KitArt.c("gold", 4))
@@ -254,6 +254,17 @@ static func _header(b: KitBuf, page: int, d: Dictionary) -> void:
 	var n := "%02d/%d" % [found.size(), entries.size()]
 	var tb := KitArt.text_buf(n, KitArt.c("lime", 4))
 	KitLinks.blit_s(b, tb, 606 - KitArt.text_width(n) * 2, 13, 2)
+
+
+## M151: the x of entry `i`'s header light on board `page` (its 4 x 4 lit square; _header's layout,
+## not in the Tab chart's header).
+static func led_x(i: int, page: int, d: Dictionary) -> int:
+	var hx := 164
+	var pages := int(d.get("pages", 1))
+	var w := KitArt.text_width("BOARD %d/%d" % [page + 1, pages])
+	var stop := (486 - w - 34 if pages > 1 else 496) - 4
+	var pitch := clampi((stop - hx) / maxi((d["entries"] as Array).size(), 1), 5, 7)
+	return hx + i * pitch
 
 
 ## Polish (owner 2026-12-15: "clicking the arrows by BOARD x/2 should turn the board too"): the board
@@ -395,6 +406,132 @@ static func readout(e: Dictionary, d: Dictionary) -> KitBuf:
 	if int(d.get("pages", 1)) > 1:
 		keys += "   %s / E: BOARD" % String(d.get("keyl", "Q"))
 	KitLinks.text(b, keys, READ.size.x - 8 - KitArt.text_width(keys), 33, KitArt.c("grey", 1))
+	return b
+
+
+# --- M151: the CODEX reveal (mockup v53 section 3) ------------------------------------------------
+# PatchBoard links each new combo on the board after a run: the sockets' legs light, copper traces
+# grow leg to leg and SNAP, the chips' art comes in through a Bayer dither, the name types in. These
+# are the still pieces and the cell geometry it draws with (board px).
+
+const DITHER_STEPS := 8
+const BAYER4: Array[int] = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+const ART_ROWS := 37                      ## a cell's part above the drop to its plate (y - 7 .. y + 29)
+const LEG_ROWS := 9                       ## a socket's legs, every 3 px from y + 3
+const LOCK_TEXT := "???"
+const SKIP_TEXT := "ANY KEY: SKIP"
+
+
+## The board px a cell's reveal repaints: its NEW flag (y - 7) down to its name plate (y + 46).
+static func reveal_rect(e: Dictionary) -> Rect2i:
+	var box: Rect2i = e["box"]
+	return Rect2i(box.position.x, int(e["y"]) - 7, box.size.x, 54)
+
+
+## The cell's left edge (its first socket's x).
+static func cell_x(e: Dictionary) -> int:
+	return int(e["cx"]) - cell_w(e) / 2
+
+
+## The gaps the link grows across (each gap's left x; the OR plate's gap is not one).
+static func link_gaps(e: Dictionary) -> Array[int]:
+	var out: Array[int] = []
+	var ids := sockets(e)
+	for i in range(1, ids.size()):
+		if String(e.get("alt", "")) != "" and i == ids.size() - 1:
+			continue
+		out.append(cell_x(e) + sx(e, i) - gap_at(e, i))
+	return out
+
+
+## Every socket's leg columns (3 px each): left ones at x - 2, right ones at x + SW - 1.
+static func leg_cols(e: Dictionary) -> Array[int]:
+	var out: Array[int] = []
+	for i in sockets(e).size():
+		var x := cell_x(e) + sx(e, i)
+		out.append(x - 2)
+		out.append(x + SW - 1)
+	return out
+
+
+## `src`'s region `r` shown through a 4 x 4 Bayer mask at `level` (1 .. DITHER_STEPS; the mask runs
+## on board px, so the steps line up across cells). No alpha: a pixel is there or not.
+static func dithered(src: KitBuf, r: Rect2i, level: int) -> KitBuf:
+	var o := KitBuf.new(r.size.x, r.size.y)
+	var cut := level * 16 / DITHER_STEPS
+	for j in r.size.y:
+		for i in r.size.x:
+			var x := r.position.x + i
+			var y := r.position.y + j
+			if BAYER4[(y & 3) * 4 + (x & 3)] < cut:
+				o.img.set_pixel(i, j, src.at(x, y))
+	return o
+
+
+## An unrevealed new combo's plate: "???" on a dark plate over its U number (board under its edges).
+static func locked_plate() -> KitBuf:
+	var w := KitArt.text_width(LOCK_TEXT) + 8
+	var b := KitBuf.new(w + 12, 12)
+	var ink := KitArt.ramp("ink")
+	b.rect(0, 0, w + 12, 12, col("board"))
+	b.rect(7, 1, w - 2, 11, KitArt.ink()).rect(6, 2, w, 9, KitArt.ink())
+	b.rect(7, 2, w - 2, 9, ink[2]).rect(7, 2, w - 2, 1, ink[3])
+	KitArt.text(b, LOCK_TEXT, 10, 3, KitArt.c("bone", 2))
+	return b
+
+
+## Where locked_plate sits for `e`.
+static func locked_at(e: Dictionary) -> Vector2i:
+	var w := KitArt.text_width(LOCK_TEXT) + 8
+	return Vector2i(int(e["cx"]) - w / 2 - 6, int(e["y"]) + 32)
+
+
+## The name plate of a found `e`: its left x, its width (as _cell draws it), its top row.
+static func plate_of(e: Dictionary) -> Vector3i:
+	var tw := KitArt.text_width(String(e["name"])) + 13
+	return Vector3i(int(e["cx"]) - tw / 2, tw, int(e["y"]) + 34)
+
+
+## The header's counter, "nn/total" in its lime window (drawn at COUNTER_AT over the board's).
+const COUNTER_AT := Vector2i(540, 11)
+static func counter(n: int, total: int) -> KitBuf:
+	var b := KitBuf.new(70, 17)
+	b.rect(0, 0, 70, 17, KitArt.c("lime", 0))
+	var s := "%02d/%d" % [n, total]
+	KitLinks.blit_s(b, KitArt.text_buf(s, KitArt.c("lime", 4)), 606 - KitArt.text_width(s) * 2 - COUNTER_AT.x, 13 - COUNTER_AT.y, 2)
+	return b
+
+
+## The gold "NEW: n" plate by the CODEX title ("NEW: 3+k" past the cap), drawn at NEW_AT.
+const NEW_AT := Vector2i(90, 12)
+static func new_plate(s: String) -> KitBuf:
+	var w := KitArt.text_width(s) + 8
+	var b := KitBuf.new(w, 13)
+	var g := KitArt.ramp("gold")
+	b.rect(1, 0, w - 2, 13, KitArt.ink()).rect(0, 1, w, 11, KitArt.ink())
+	b.rect(1, 1, w - 2, 11, g[3]).rect(1, 1, w - 2, 1, g[4]).rect(1, 11, w - 2, 1, g[1])
+	KitArt.text(b, s, 4, 2, KitArt.ink())
+	return b
+
+
+## "ANY KEY: SKIP" on the readout's screen, over its ESC: BACK (drawn at skip_at()).
+static func skip_prompt() -> KitBuf:
+	var w := KitArt.text_width(SKIP_TEXT)
+	var b := KitBuf.new(w + 7, 12)
+	b.rect(0, 0, w + 7, 12, col("screen"))
+	KitArt.text(b, SKIP_TEXT, 3, 1, KitArt.c("bone", 4))
+	return b
+
+
+static func skip_at() -> Vector2i:
+	return Vector2i(READ.end.x - 8 - KitArt.text_width(SKIP_TEXT) - 3, READ.position.y + 3)
+
+
+## SYSOP's readout while the first combo links (nothing named yet: no spoiler).
+static func linking_readout() -> KitBuf:
+	var b := KitBuf.new(READ.size.x, READ.size.y)
+	KitLinks.text(b, "LINKING NEW COMBOS", 44, 5, KitArt.c("bone", 3), 2)
+	KitLinks.text(b, "THE BOARD WIRES WHAT YOU FOUND.", 44, 33, KitArt.c("mint", 1))
 	return b
 
 

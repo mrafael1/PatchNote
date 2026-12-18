@@ -423,7 +423,9 @@ func test_offer_only_after_a_clear_take_and_decline() -> void:
 	assert_eq(game.tower.widget_of(game.card.find(id)), id, "its widget is on the tower")
 	await wait_process_frames(2)
 	assert_eq(game.tower.preview, "")
-	# Walking out declines.
+	# Walking out declines (M153: once the clear's door has slid open behind the player).
+	while Time.get_ticks_msec() < game._door_hold:
+		await wait_process_frames(1)
 	game._show_offer(game.offers.debug_next(game.card))
 	var other := String(game.offer["id"])
 	await _go(Stage.OPPOSITE[side])
@@ -681,3 +683,18 @@ func test_rounds_are_bullets_and_the_reload_is_a_bar() -> void:
 	await wait_process_frames(2)
 	assert_eq(kit.ammo_kind, "shotgun")
 	assert_false(kit.reload_bar_shown())
+
+
+func test_m147_2_the_preview_ghost_shows_the_chips_own_state() -> void:
+	await _boot()
+	var side: String = game.room().doors.keys()[0]
+	await _go(side)
+	await _kill_all()
+	await wait_physics_frames(4)
+	for st in [CardModule.PROTOTYPE, CardModule.OVERCLOCKED, CardModule.ONE]:
+		game._show_offer(game.offers.debug_next(game.card))
+		game.offer["state"] = st
+		game.player.global_position = game.offer_spot + Vector2(Tuning.TILE * 1.9, 0)
+		await wait_process_frames(2)
+		assert_eq(game.tower.preview, String(game.offer["id"]))
+		assert_eq(game.tower.preview_state, st, "the ghost is the chip's state, not always 1.0")

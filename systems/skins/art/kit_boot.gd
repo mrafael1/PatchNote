@@ -102,10 +102,16 @@ static func room(cols: int, rows: int, doors: Array, blocks: Array, salt := 0) -
 
 ## Dresses a baked boot room in place: the board's wall dressing and floor marks (no door buses
 ## in the start room: its key traces take their place), the floor's POST line and its SAFE MODE
-## corners, then the floor props by the room's wing. Returns the racks' x positions.
+## corners. Returns the racks' x positions.
+## M148 (owner 2026-12-17, mockup v52): the floor props are no longer baked (they can break: RoomView
+## draws the standing ones, KitLive.prop_buf since M150); a few bare north-wall slots get a wall detail (a fuse box, a
+## hazard sticker, a cable bundle, `wall_bits`) and one is kept for the room's status plate: its x is
+## put in `plate` (nothing put: no slot free).
 static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, props: Array, salt: int, kind: String,
-		moody: bool, wing: String, lights: Array = []) -> Array[int]:
-	var racks := KitProps.dress(g, cols, rows, doors, blocks, [], salt, kind, moody, kind != "start", lights)
+		moody: bool, wing: String, lights: Array = [], plate: Array = []) -> Array[int]:
+	var bare: Array = []
+	var racks := KitProps.dress(g, cols, rows, doors, blocks, [], salt, kind, moody, kind != "start", lights, bare)
+	wall_bits(g, cols, bare, salt, plate)
 	var txt := KitArt.c("bios", 4)
 	var w := cols * T
 	var y1 := (rows - 1) * T
@@ -126,9 +132,46 @@ static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, 
 		var sp := _clear_at(w - T - 6 - sw, int(at[0]), sw, props, blocks, int(at[1]), w - T - 6)
 		if sp.x >= 0:
 			KitArt.text(g, sm, sp.x, sp.y, txt)
-	for q: Array in props:
-		floor_prop(g, String(q[0]), int(q[1]), int(q[2]), wing)
 	return racks
+
+
+## M148: the bare north-wall slots (KitProps.dress's `empties`, each 24 px): the one nearest the
+## wall's middle-right keeps the status plate (its x into `plate`); of the others, by the room's salt,
+## a fuse box with three LEDs, a hazard sticker, a cable bundle sagging under the pipe, or nothing.
+static func wall_bits(g: KitBuf, cols: int, bare: Array, salt: int, plate: Array) -> void:
+	if bare.is_empty():
+		return
+	var w := cols * T
+	var best := -1
+	for x: int in bare:
+		if best < 0 or absi(x - w * 3 / 5) < absi(best - w * 3 / 5):
+			best = x
+	plate.append(best)
+	var k := KitArt.ink()
+	var gr := KitArt.ramp("grey")
+	for x: int in bare:
+		if x == best:
+			continue
+		match KitArt.hash3(salt, x, 60) % 4:
+			0:   # a fuse box, three LEDs
+				g.rect(x + 7, 13, 10, 12, k).rect(x + 8, 14, 8, 10, gr[2]).rect(x + 8, 14, 8, 1, gr[3]).rect(x + 15, 14, 1, 10, gr[1])
+				g.rect(x + 9, 16, 6, 3, k).put(x + 10, 17, KitArt.c("red", 3)).put(x + 12, 17, KitArt.c("lime", 3)).put(x + 14, 17, KitArt.c("lime", 2))
+				g.rect(x + 9, 20, 6, 1, gr[1]).rect(x + 9, 22, 6, 1, gr[1])
+			1:   # a hazard sticker
+				g.rect(x + 5, 16, 14, 7, k)
+				for j in 5:
+					for i in 12:
+						if ((i + j) >> 1) % 2 == 0:
+							g.put(x + 6 + i, 17 + j, KitArt.c("gold", 3))
+			2:   # a cable bundle between two clips, under the pipe
+				var cols3: Array = [gr[2], KitArt.c("red", 1), KitArt.c("cyan", 1)]
+				for c in 3:
+					for i in 21:
+						var u := i / 20.0
+						var sag := roundi(4.0 * u * (1.0 - u) * (1.0 + c * 0.6))
+						g.put(x + 2 + i, 27 + c + sag, cols3[c])
+				for cx: int in [x + 1, x + 22]:
+					g.rect(cx, 26, 3, 5, k).rect(cx + 1, 27, 1, 3, gr[3])
 
 
 ## Where a text line `wd` wide clears every floor prop and interior block: from (x, y), sliding right

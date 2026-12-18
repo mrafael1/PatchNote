@@ -89,12 +89,14 @@ func _capture(m: Dictionary, k: int) -> void:
 	_dashes(tip, b, v[3], k, 0)
 	var held := int(m.get("held", 0))
 	if held > 0:
-		var bt := KitArt.tex("bullet", k % maxi(1, KitArt.frames("bullet")))
+		# M149: your own shots, caught: your gold bolts, pointing into the funnel.
+		var step := KitArt.bolt_step((-dir).angle())
+		var bt := KitArt.tex_of("bolt|%d|1.00" % step, func() -> KitBuf: return KitArt.bolt(step))
 		var bs := bt.get_size() * PX
 		var side := dir.orthogonal()
 		for i in mini(held, 8):
-			var p := tip + dir * (12.0 + (i / 2) * 15.0) + side * (9.0 if i % 2 == 0 else -9.0)
-			draw_texture_rect(bt, Rect2((p - bs / 2.0).round(), bs), false)
+			var p := tip + dir * (21.0 + (i / 2) * 36.0) + side * (12.0 if i % 2 == 0 else -12.0)   # a bolt is 11 art px long
+			draw_texture_rect(bt, Rect2(((p / PX).round() - (bt.get_size() / 2.0).floor()) * PX, bs), false)
 
 
 ## M111b: a cable on the floor through `points`: an ink bed and a line in the ramp `col` (a live

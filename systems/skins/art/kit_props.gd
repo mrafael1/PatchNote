@@ -344,8 +344,10 @@ static func _hits(r: Rect2i, blocks: Array, grow := 3) -> bool:
 ## M115: `buses` false: no traces from the doors (the BOOT SECTOR's start room draws its key traces).
 ## M124.1: `lights` (when given) gets each lamp and monitor drawn: [x, y, colour] at its glow, art px
 ## (RoomLight lights the floor from them).
+## M148: `empties` (optional) gets the x of each north-wall slot left bare (no rack, monitor, lamp or
+## vent; off the minimap's and the hearts' corners), for a stage's own wall details.
 static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, props: Array, salt: int, kind := "normal", moody := true,
-		buses := true, lights: Array = []) -> Array[int]:
+		buses := true, lights: Array = [], empties: Array = []) -> Array[int]:
 	var w := cols * T
 	var hgt := rows * T
 	var racks: Array[int] = []
@@ -412,6 +414,8 @@ static func dress(g: KitBuf, cols: int, rows: int, doors: Array, blocks: Array, 
 				lights.append([x + 8, 18, lamp_col])
 			elif roll == 9:
 				vent(g, x + 3, 15)
+			else:
+				empties.append(x)
 	# One cable drops from the first rack onto the floor, when the way is clear.
 	if not racks.is_empty():
 		var cx := racks[0] + 8
