@@ -28,7 +28,7 @@ func _ready() -> void:
 
 
 func live_baits() -> Array[Node]:
-	baits = baits.filter(func(b: Node) -> bool: return is_instance_valid(b) and not b.is_queued_for_deletion())
+	baits.assign(baits.filter(func(b: Variant) -> bool: return is_instance_valid(b) and not (b as Node).is_queued_for_deletion()))   # M153.1: freed ones are not Nodes
 	return baits
 
 

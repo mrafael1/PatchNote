@@ -37,7 +37,7 @@ extends Node2D
 ## way out swaps BOOT SECTOR in place (_corridor_to_run): no reload, the run goes on.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M153"
+const BUILD := "M153.1"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -6849,7 +6849,7 @@ func _strategy_views() -> void:
 ## M138: QUANTIZE's three views, made the first time a room snaps or a boss fight runs with it (never in
 ## a run without it: a node made here would shift the auto-named nodes the card hash reads).
 func _quantize_views() -> void:
-	quantize_views = quantize_views.filter(func(v: QuantizeView) -> bool: return is_instance_valid(v))
+	quantize_views.assign(quantize_views.filter(func(v: Variant) -> bool: return is_instance_valid(v)))   # M153.1: freed ones are not QuantizeViews
 	if quantize == null or not quantize_views.is_empty() or not (quantize.snapped or quantize.boss_real_time()):
 		return
 	for layer: int in [QuantizeView.FLOOR, QuantizeView.MARKS, QuantizeView.UI]:

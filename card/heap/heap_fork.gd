@@ -23,7 +23,8 @@ func _ready() -> void:
 
 
 func alive_threads() -> int:
-	threads = threads.filter(func(t: Node) -> bool: return is_instance_valid(t) and not t.is_queued_for_deletion())
+	# M153.1: a freed child cannot be passed as a Node (the filter failed every frame): Variant, then assign.
+	threads.assign(threads.filter(func(t: Variant) -> bool: return is_instance_valid(t) and not (t as Node).is_queued_for_deletion()))
 	return threads.size()
 
 

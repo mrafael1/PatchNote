@@ -242,6 +242,13 @@ func test_fork_forks_threads_that_die_with_it() -> void:
 	assert_eq(n, Tuning.heap_fork_threads)
 	var threads: Array = (fork.get(&"threads") as Array).duplicate()
 	assert_true(bool(threads[0].get(&"card_no_bits")), "a thread drops nothing")
+	# M153.1 (owner's log): a thread killed and freed is dropped from the count (a freed node made the
+	# filter fail every frame, and the dead thread kept counting).
+	_kill(threads[0])
+	await wait_physics_frames(3)
+	assert_false(is_instance_valid(threads[0]), "freed")
+	assert_eq(int(fork.call(&"alive_threads")), n - 1, "a freed thread no longer counts")
+	threads = (fork.get(&"threads") as Array).duplicate()
 	var before := _bits()
 	_kill(fork)
 	await wait_physics_frames(3)
