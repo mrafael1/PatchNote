@@ -529,8 +529,8 @@ static func boss_bar(filled: int, mark: int, flash: bool) -> KitBuf:
 ## reads on any biome's north wall (THE RASTER's light fins hid it). The text stands where it did.
 const NAME_PAD := 3
 
-static func boss_name(stage_no := 1) -> KitBuf:
-	var t := KitArt.text_buf(boss_title(stage_no), KitArt.c("bone", 4)).outlined(KitArt.ink())
+static func boss_name(stage_no := 1, title := "") -> KitBuf:   # M164: `title`, a variant's own boss
+	var t := KitArt.text_buf(title if title != "" else boss_title(stage_no), KitArt.c("bone", 4)).outlined(KitArt.ink())
 	var b := KitBuf.new(t.w + 2 * NAME_PAD, t.h + 1)
 	b.rect(1, 0, b.w - 2, b.h, KitArt.ink()).rect(0, 0, b.w, b.h - 1, KitArt.ink())
 	return b.blit(t, NAME_PAD, 0)
