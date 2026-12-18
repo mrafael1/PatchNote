@@ -27,6 +27,9 @@ var _hit: Array[Dictionary] = []           ## per pair: who this arc hurt (insta
 var arcs := 0                              ## arcs snapped (tests)
 var hurt := 0                              ## bodies an arc hurt (tests)
 var _bodies: Array[StaticBody2D] = []
+## M163: pair -> RunState.game_time until which a SURGE is plugged into it (its calm time runs
+## Tuning.psu_surge_mult times as fast). The SURGE renews it each tick.
+var plugged := {}
 
 
 func _ready() -> void:
@@ -39,7 +42,7 @@ func _ready() -> void:
 ## tiles across or 4-6 down, its two ends on free floor off the lanes, its line clear of blocks.
 static func place(r: StageRoom) -> Array[Vector2]:
 	var out: Array[Vector2] = []
-	if r.kind != StageRoom.NORMAL:
+	if r.kind != StageRoom.NORMAL and r.kind != StageRoom.ELITE:   # M162: THE BREAKER's room has them too
 		return out
 	var walls: Array[Rect2] = []
 	for q: Array in r.blocks:
@@ -133,8 +136,30 @@ func enter(r: StageRoom) -> void:
 	for i in caps.size():
 		if not is_burst(i):
 			_add_body(i)
-	active = not r.cleared and r.kind == StageRoom.NORMAL
+	active = not r.cleared and (r.kind == StageRoom.NORMAL or r.kind == StageRoom.ELITE)
 	queue_redraw()
+
+
+## M162: THE BREAKER's lever: every live pair that is calm starts charging now. The pairs charged.
+func charge_all() -> int:
+	var n := 0
+	if not active:
+		return n
+	for p in state.size():
+		if pair_live(p) and state[p] == Arc.CALM:
+			state[p] = Arc.CHARGE
+			left[p] = Tuning.psu_arc_tell
+			n += 1
+	return n
+
+
+## M162: live pairs that are calm (what the lever would charge).
+func calm_pairs() -> int:
+	var n := 0
+	for p in state.size():
+		if active and pair_live(p) and state[p] == Arc.CALM:
+			n += 1
+	return n
 
 
 func stop() -> void:
@@ -200,7 +225,7 @@ func _physics_process(delta: float) -> void:
 	for p in state.size():
 		if not pair_live(p):
 			continue
-		left[p] -= delta
+		left[p] -= delta * (Tuning.psu_surge_mult if state[p] == Arc.CALM and is_plugged(p) else 1.0)
 		if left[p] > 0.0:
 			if state[p] == Arc.SNAP:
 				_zap(p)
@@ -222,6 +247,20 @@ func _physics_process(delta: float) -> void:
 				left[p] = Tuning.psu_arc_every
 
 
+## M163: true while a SURGE is plugged into pair `p`.
+func is_plugged(p: int) -> bool:
+	return float(plugged.get(p, 0.0)) > RunState.game_time
+
+
+## M163: the live capacitor nearest `at` (-1: none).
+func nearest_cap(at: Vector2) -> int:
+	var best := -1
+	for i in caps.size():
+		if not is_burst(i) and pair_live(i / 2) and (best < 0 or caps[i].distance_squared_to(at) < caps[best].distance_squared_to(at)):
+			best = i
+	return best
+
+
 func _held() -> bool:
 	if game.card == null:
 		return false
@@ -238,7 +277,7 @@ func _zap(p: int) -> void:
 		bodies.append(game.player)
 	for n in bodies:
 		var body := n as Node2D
-		if body == null or body.is_queued_for_deletion():
+		if body == null or body.is_queued_for_deletion() or body.get(&"psu_immune") == true:   # M162: THE BREAKER
 			continue
 		var key := str(body.get_path())
 		if _hit[p].has(key):

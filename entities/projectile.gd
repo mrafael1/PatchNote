@@ -13,6 +13,8 @@ const MAX_CONTACTS_PER_TICK := 4
 const TRAIL_SECONDS := 0.035   ## a trail is as long as this much of the flight
 const TRAIL_MAX := 34.0
 
+const NOCLIP := &"noclip"         ## M162: a Rect2 meta: the shot ignores walls and ends outside the rect
+
 var kind: StringName = &"player_projectile"
 var faction: StringName = &"player"
 var velocity := Vector2.ZERO
@@ -96,6 +98,12 @@ func _physics_process(delta: float) -> void:
 
 	# Before the session has `hits` (M39.2) the player's shots pass through enemies.
 	var mask := Tuning.LAYER_WORLD
+	if has_meta(NOCLIP):
+		# M162: NOCLIP's shots pass through cover; they end where they leave the floor (the meta's rect).
+		mask = 0
+		if not (get_meta(NOCLIP) as Rect2).has_point(global_position):
+			_despawn()
+			return
 	if not is_player:
 		mask |= Tuning.LAYER_PLAYER_BODY
 	elif Unlocks.has_basic(&"hits"):

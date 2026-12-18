@@ -19,6 +19,12 @@ var game: CardGame
 var room_index := -1
 var banks: Array[Dictionary] = []     ## {"seed", "y" (world px), "x0", "v" (px/s)}
 var _from := 0.0                      ## RunState.game_time the room was shown
+## M162 (mockup v61): THUNDERHEAD's bank. While `storm_until` is ahead (the elite renews it each tick)
+## bank `storm` is drawn storm grey and hurts the player standing in it, once every Tuning.cloud_storm_tick.
+var storm := -1
+var storm_until := 0.0
+var storm_hits := 0                   ## times the dark bank hurt the player (tests)
+var _storm_in := 0.0
 
 
 func _ready() -> void:
@@ -44,6 +50,17 @@ func enter(r: StageRoom) -> void:
 		var x0 := fr.position.x + fr.size.x * float((h >> 8) % 100) / 100.0
 		var v := Tuning.cloud_drift_speed * (0.75 + float((h >> 16) % 50) / 100.0) * (1.0 if i % 2 == 0 else -1.0)
 		banks.append({"seed": r.salt * 7 + i, "y": y, "x0": x0, "v": v})
+	queue_redraw()
+
+
+## M164: NIMBUS brings `n` banks into its arena (the room has none of its own).
+func add_banks(salt: int, n: int) -> void:
+	var fr := StageRoom.floor_rect()
+	for i in n:
+		var h := KitArt.hash3(salt, i, 977)
+		var y := fr.position.y + fr.size.y * (0.35 + 0.5 * (float(i) + 0.5) / float(maxi(n, 1)))
+		var v := Tuning.cloud_drift_speed * (0.75 + float((h >> 16) % 50) / 100.0) * (1.0 if i % 2 == 0 else -1.0)
+		banks.append({"seed": salt * 7 + i, "y": y, "x0": fr.position.x + fr.size.x * float((h >> 8) % 100) / 100.0, "v": v})
 	queue_redraw()
 
 
@@ -106,6 +123,36 @@ static func hides(node: Node, a: Vector2, b: Vector2) -> bool:
 	return d != null and d.cuts(a, b)
 
 
+## M162: the bank nearest `at` (-1: none).
+func nearest(at: Vector2) -> int:
+	var best := -1
+	for i in banks.size():
+		if best < 0 or centre(i).distance_squared_to(at) < centre(best).distance_squared_to(at):
+			best = i
+	return best
+
+
+## M162: true while bank `i` is THUNDERHEAD's.
+func is_storm(i: int) -> bool:
+	return i == storm and RunState.game_time < storm_until
+
+
+func _physics_process(delta: float) -> void:
+	if game == null or storm < 0 or storm >= banks.size() or not is_storm(storm) or not is_instance_valid(game.player):
+		_storm_in = 0.0
+		return
+	var d := (game.player.global_position - centre(storm)) / (HALF * PX)
+	if d.length_squared() > 1.0:
+		_storm_in = 0.0
+		return
+	_storm_in += delta
+	if _storm_in >= Tuning.cloud_storm_tick:
+		_storm_in = 0.0
+		var hp := Component.find(game.player, Health) as Health
+		if hp != null and hp.take(DamageInfo.make(Tuning.cloud_storm_damage, &"slam", &"enemy", game.player.global_position)):
+			storm_hits += 1
+
+
 func _process(_delta: float) -> void:
 	if not banks.is_empty():
 		queue_redraw()
@@ -122,4 +169,4 @@ func _draw() -> void:
 		for k in 3:
 			var hw := HALF.x * (0.55 if k != 1 else 0.7)
 			draw_rect(Rect2(Vector2(floorf(c.x / PX - hw), floorf(sy + k)) * PX, Vector2(floorf(hw * 2.0), 1.0) * PX), KitArt.SHADE)
-		draw_texture_rect(tex, Rect2(at, Vector2(ART) * PX), false, Color(1, 1, 1, 0.9))
+		draw_texture_rect(tex, Rect2(at, Vector2(ART) * PX), false, KitArt.alpha(KitArt.c("storm", 3), 0.95) if is_storm(i) else Color(1, 1, 1, 0.9))

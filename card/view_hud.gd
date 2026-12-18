@@ -284,7 +284,8 @@ func _draw_rest(calm: bool, now: int) -> void:
 		var bar := KitArt.tex_of("bossbar|%d|%d|%d" % [filled, mark, int(flash)], func() -> KitBuf: return KitStage.boss_bar(filled, mark, flash))
 		draw_texture(bar, Vector2(boss_bar_at()))
 		var sn := stage.stage_no if stage != null else 1
-		var name_tex := KitArt.tex_of("bossname|%d" % sn, func() -> KitBuf: return KitStage.boss_name(sn))
+		var vt := VariantBosses.title(stage.variant) if stage != null else ""   # M164: a variant's own boss
+		var name_tex := KitArt.tex_of("bossname|%d|%s" % [sn, vt], func() -> KitBuf: return KitStage.boss_name(sn, vt))
 		draw_texture(name_tex, Vector2(boss_bar_at()) + Vector2(18 + (KitStage.BAR_W - name_tex.get_width()) / 2, 16))
 	if not dps.is_empty():
 		var dv := [snappedf(float(dps.get("dps", 0.0)), 0.1), roundi(float(dps.get("peak", 0.0)) * 10.0) / 10.0, roundi(float(dps.get("total", 0.0)))]

@@ -52,6 +52,8 @@ const PAL := {
 	"folder": ["#4a3416", "#6e4e1e", "#9a7030", "#c49a4a", "#e8c878"],
 	"sky": ["#1c3354", "#244270", "#2f558e", "#4572ad", "#6e98cc"],
 	"cloud": ["#8aa6c8", "#b4c8e0", "#d4e2f0", "#eaf2fa", "#ffffff"],
+	# M162 (mockup v61): THE CLOUD's storm grey (THUNDERHEAD, its dark bank).
+	"storm": ["#1b1430", "#2e2a48", "#474a60", "#6a7090", "#9aa2be"],
 }
 const T := 16                                   ## a tile, in art px
 const WHITE := Color.WHITE
@@ -320,7 +322,7 @@ static func _shade_right(b: KitBuf, x0: int) -> KitBuf:
 # --- sprites -----------------------------------------------------------------------------
 
 static func frames(name: String) -> int:
-	return int(FRAMES.get(name, KitHeap.FRAMES.get(name, KitKernel.FRAMES.get(name, KitRoot.FRAMES.get(name, KitRaster.FRAMES.get(name, KitNetwork.FRAMES.get(name, KitSource.FRAMES.get(name, KitTutorial.FRAMES.get(name, 0)))))))))
+	return int(FRAMES.get(name, KitHeap.FRAMES.get(name, KitKernel.FRAMES.get(name, KitRoot.FRAMES.get(name, KitRaster.FRAMES.get(name, KitNetwork.FRAMES.get(name, KitSource.FRAMES.get(name, KitTutorial.FRAMES.get(name, KitVariants.FRAMES.get(name, 0))))))))))
 
 
 ## A sprite frame as a buffer (outlined unless it is an effect). `flash` is the white hit
@@ -483,6 +485,8 @@ static func _draw_sprite(name: String, f: int) -> KitBuf:
 		return KitNetwork.draw(name, f)   # M111a: stage 5's actors
 	if KitSource.FRAMES.has(name):
 		return KitSource.draw(name, f)   # M112a: stage 6's actors
+	if KitVariants.FRAMES.has(name):
+		return KitVariants.draw(name, f)   # M162: the M159 stages' own actors (mockup v61)
 	if KitTutorial.FRAMES.has(name):
 		return KitTutorial.draw(name, f)   # M117: the tutorial's INSTALLER.EXE
 	return KitBuf.new(8, 8).rect(0, 0, 8, 8, Color.MAGENTA)
