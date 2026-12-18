@@ -5,7 +5,7 @@ extends SceneTree
 ##
 ## Never opens the save (the run scene does not). The bench at +0 standing by it, the blink of a
 ## step just bought, +2 with too few bits (red price), +3 MAX, the shotgun switched to hand (its own
-## +0), and an empty hand.
+## +0), and an empty hand. M155.1: the shotgun bought to +3 beside the holstered +3 pistol (08).
 
 const HARD_QUIT := 120.0
 var _dir := "res://.check/m155"
@@ -81,6 +81,12 @@ func _run() -> void:
 	_game.bits = 90
 	await _wait(20)
 	await _shot("06_bench_shotgun_in_hand")
+	# M155.1: a long barrel at +3 in hand, the pistol's +3 holstered beside it (the HUD's tags).
+	_game.bits = 400
+	for n in 3:
+		t.buy(0)
+	await _wait(60)
+	await _shot("08_bench_shotgun_plus3")
 	lo.call(&"clear")
 	await _wait(20)
 	await _shot("07_bench_empty_hand")

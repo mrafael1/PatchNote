@@ -135,6 +135,7 @@ var _last_msec := -1
 const GILD_TIME := 0.4   ## M71c.1: the sweep over a card that just reached the rank cap
 const STATE_FLASH := 0.6 ## M74: a module that changed state: its bay and pips blink this long
 const RANK_FLASH := 0.45 ## M74: a rank Level-up just gave: its cell blinks this long
+const PLUS_TAG_Y := -6    ## M155.1: the +N tag's top over the card's face (its ink foot meets the window's rim)
 ## `replace_on`: a new weapon asks for a slot (both cards blink in brackets). `hot_opt`: the
 ## card under the cursor (0 / 1). (M74: a level is no choice any more: no level options here.)
 var replace_on := false
@@ -617,16 +618,6 @@ func _draw_weapons(t: float) -> void:
 				# corner, held or holstered (the dimmed drawing alone read as the plain gun).
 				var pip := KitArt.tex_of("evo_pip", func() -> KitBuf: return KitForge.evo_pip())
 				draw_texture(pip, face + Vector2(KitTower.CARD_W - pip.get_width() - 2, 2))
-			# M155.1 (owner): the armory's +N, a gold tag in the window's top-right corner (left of
-			# an evolved gun's fold); it blinks white a moment after a buy.
-			var plus := int(c.get("plus", 0))
-			if plus > 0:
-				var lit := plus_flashing(i) and int(Time.get_ticks_msec() / 90.0) % 2 == 0
-				var tag := KitArt.tex_of("plus_tag|%d|%d" % [plus, int(lit)], func() -> KitBuf: return KitTower.plus_tag(plus, lit))
-				var tx := KitTower.CARD_W - tag.get_width() - 2 - (10 if look.ends_with(KitGuns.EVO) else 0)
-				draw_texture(tag, face + Vector2(tx, 2), Color.WHITE if active else Color(1, 1, 1, 0.75))
-			if plus_flashing(i):
-				_hot = true
 			# M74: the gun's bullet mods, small tiles in the window's top-right corner.
 			var mods: Array = c.get("mods", [])
 			for j in mods.size():
@@ -640,6 +631,16 @@ func _draw_weapons(t: float) -> void:
 			if not inside.is_empty():
 				var tab := KitArt.tex_of("inside_tab|" + "+".join(inside), func() -> KitBuf: return KitForge.inside_tab(inside))
 				draw_texture(tab, face + Vector2(roundf((KitTower.CARD_W - tab.get_width()) / 2.0) + 2, -4))
+			# M155.1 (owner): the armory's +N, a gold tag on the card's top edge, right-aligned: the
+			# slot key's mirror, above the window (off the gun's drawing and an evolved gun's fold;
+			# over a fused gun's tab). It blinks white a moment after a buy.
+			var plus := int(c.get("plus", 0))
+			if plus > 0:
+				var lit := plus_flashing(i) and int(Time.get_ticks_msec() / 90.0) % 2 == 0
+				var tag := KitArt.tex_of("plus_tag|%d|%d" % [plus, int(lit)], func() -> KitBuf: return KitTower.plus_tag(plus, lit))
+				draw_texture(tag, face + Vector2(KitTower.CARD_W - tag.get_width(), PLUS_TAG_Y), Color.WHITE if active else Color(1, 1, 1, 0.75))
+			if plus_flashing(i):
+				_hot = true
 			# M90: Quick-draw charges nothing any more (a switch boosts at once): the M75 ring on the
 			# holstered gun's card is gone.
 			if bool(c.get("locked", false)):

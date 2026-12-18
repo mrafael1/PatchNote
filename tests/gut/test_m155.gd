@@ -178,3 +178,15 @@ func test_the_plus_tag_draws_its_number() -> void:
 	game.bits = 1000
 	assert_true(game.terminal.buy(0))
 	assert_false(game.tower.plus_flashing(0), "no blink under reduce_flashing")
+
+
+## M155.1 (owner review of the bench): the E key cap sits in the bench's own socket, clear of the
+## white brackets round it; the HUD's +N tag sits above the card's window, off the gun's drawing.
+func test_the_bench_key_clears_the_brackets_and_the_tag_clears_the_window() -> void:
+	await _boot()
+	var r := Rect2(KitTerm.bench_rect())
+	var cap := Rect2(game.terminal._cap_at(0), Vector2(KitCard.KEY))
+	assert_true(cap.position.x >= r.position.x + 2, "the cap is right of the left brackets")
+	assert_true(cap.end.y <= r.end.y - 2, "the cap is above the bottom brackets")
+	assert_true(r.encloses(cap), "inside the bench")
+	assert_lte(Tower.PLUS_TAG_Y + KitTower.plus_tag(3).h, 3, "the tag ends on the window's rim (its inside starts at 3)")

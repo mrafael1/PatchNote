@@ -1222,6 +1222,8 @@ func _cap_at(i: int) -> Vector2:
 		return Vector2(r.position.x - 11, r.position.y + 67)
 	if i == module_index():
 		return Vector2(r.position.x + 12, r.position.y + 80)
+	if i == 0:   # M155.1: the bench's own socket, inside its brackets
+		return Vector2(r.position.x + 3, KitTerm.bench_row().y)
 	return Vector2(r.position.x - 7, r.position.y + 57)
 
 

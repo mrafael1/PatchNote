@@ -338,9 +338,12 @@ static func wall(w: int, st: Dictionary) -> KitBuf:
 
 
 ## M155 (mockup v56b): the gun bench on the computer's glass. Left, the gun in hand as the HUD's card
-## (its rarity plate) over its price (MAX at the cap); right, UPGRADE, three pips (gold: bought; the
-## newest blinks white while `blink` is 1), +N, the next step's damage in gold and what the gun has now
-## in bone on a solid ink strip (owner: the mockup's grey on the dither read poorly). No gun: EMPTY HAND.
+## (its rarity plate); right, UPGRADE, a recessed gauge of three bars climbing in height (gold: bought;
+## the newest blinks white while `blink` is 1; the next one outlined in mint when it is affordable,
+## static), +N, the next step's damage in gold (at +3 the total instead) and what the gun has now in
+## bone with an ink shadow. M155.1 (owner review): the bottom row is a socket for the E key cap
+## (inside the bench, clear of the brackets) and one price plate across the rest; MAX shows there
+## only. No gun: EMPTY HAND.
 static func bench(g: KitBuf, b: Dictionary) -> void:
 	var r := bench_rect()
 	var x0 := r.position.x
@@ -356,33 +359,52 @@ static func bench(g: KitBuf, b: Dictionary) -> void:
 	var top := int(b.get("max", 3))
 	var step := int(b.get("step", 15))
 	var mag := int(b.get("mag", 6))
+	var can := bool(b.get("can", false))
 	var card := KitTower.weapon_card(String(b.get("gun", "")), true, 0, int(b.get("rank", 1)), mag, mag, false, int(b.get("pips", 5)), false, false,
 			int(b.get("open", 99)), false, int(b.get("tier", 0)))
 	g.blit(card, x0 + 3 - KitTower.CARD_PAD.x, y0 + 1 - KitTower.CARD_PAD.y)
+	# The bottom row: the key cap's socket, then the price plate to the bench's right edge.
+	var row := bench_row()
+	g.rect(x0 + 3, row.y, KitCard.KEY.x, KitCard.KEY.y, k).rect(x0 + 4, row.y + 1, KitCard.KEY.x - 2, KitCard.KEY.y - 2, KitArt.c("ink", 1))
 	if plus >= top:
-		label_pill(g, x0 + 3, y0 + 57, 44, "MAX")
+		label_pill(g, row.x, row.y, x0 + r.size.x - 3 - row.x, "MAX")
 	else:
-		pill(g, x0 + 3, y0 + 57, 44, int(b.get("price", 0)), bool(b.get("can", false)))
+		pill(g, row.x, row.y, x0 + r.size.x - 3 - row.x, int(b.get("price", 0)), can)
 	var x1 := x0 + 54
 	KitArt.text(g, "UPGRADE", x1, y0 + 3, m[3])
+	# The gauge: a recessed bezel, bars 5 / 8 / 11 px tall on one floor.
 	var blink := int(b.get("blink", -1))
+	var gx := x1 - 1
+	var gy := y0 + 14
+	var gw := top * 9 + 3
+	g.rect(gx, gy, gw, 15, k).rect(gx + 1, gy + 1, gw - 2, 13, KitArt.c("ink", 0)).rect(gx + 1, gy + 1, gw - 2, 1, KitArt.c("ink", 1))
+	g.rect(gx + 1, gy + 13, gw - 2, 1, KitArt.c("grey", 1))
+	var floor_y := gy + 12
 	for i in top:
-		var px := x1 + i * 12
-		var py := y0 + 15
-		g.rect(px, py, 10, 10, k)
+		var bh := 5 + i * 3
+		var bx := gx + 2 + i * 9
+		var by := floor_y - bh + 1
 		if i < plus:
 			var white := blink == 1 and i == plus - 1
-			g.rect(px + 1, py + 1, 8, 8, Color.WHITE if white else gd[3]).rect(px + 1, py + 1, 8, 2, Color.WHITE if white else gd[4])
+			g.rect(bx, by, 7, bh, Color.WHITE if white else gd[3]).rect(bx, by, 7, 1, Color.WHITE if white else gd[4]).rect(bx + 6, by + 1, 1, bh - 1, Color.WHITE if white else gd[2])
+		elif i == plus and can:
+			g.rect(bx, by, 7, bh, m[3]).rect(bx + 1, by + 1, 5, bh - 2, KitArt.c("ink", 1))
 		else:
-			g.rect(px + 1, py + 1, 8, 8, KitArt.c("grey", 0)).rect(px + 1, py + 7, 8, 2, KitArt.c("grey", 1))
-	KitArt.text(g, "MAX" if plus >= top else "+%d" % plus, x1 + top * 12 + 1, y0 + 16, gd[4] if plus >= top else bone[3])
+			g.rect(bx, by, 7, bh, KitArt.c("grey", 0)).rect(bx, by, 7, 1, KitArt.c("grey", 1))
+	KitArt.text(g, "+%d" % plus, gx + gw + 3, y0 + 17, gd[4] if plus > 0 else bone[3])
 	if plus < top:
-		KitArt.text(g, "+%d%% DMG" % step, x1, y0 + 31, gd[4])
+		KitArt.text(g, "+%d%% DMG" % step, x1, y0 + 32, gd[4])
+		var now := "NOW +%d%%" % (step * plus)
+		KitArt.text(g, now, x1, y0 + 43, bone[4] if plus > 0 else bone[3], false, null, k)
 	else:
-		KitArt.text(g, "MAXED", x1, y0 + 31, gd[4])
-	var now := "NOW +%d%%" % (step * plus)
-	g.rect(x1 - 2, y0 + 42, KitArt.text_width(now) + 4, 11, k)
-	KitArt.text(g, now, x1, y0 + 43, bone[4] if plus > 0 else bone[2])
+		KitArt.text(g, "+%d%% DMG" % (step * plus), x1, y0 + 32, gd[4], false, null, k)
+
+
+## M155.1: the bench's bottom row: where the price plate starts and its top (the E key cap's socket
+## sits at the bench's left, `KitCard.KEY` wide, 3 px in).
+static func bench_row() -> Vector2i:
+	var r := bench_rect()
+	return Vector2i(r.position.x + 3 + KitCard.KEY.x + 3, r.position.y + 57)
 
 
 # --- the wall's electronics --------------------------------------------------------------------------
