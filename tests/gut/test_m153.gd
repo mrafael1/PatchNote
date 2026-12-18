@@ -139,3 +139,11 @@ func test_not_in_the_boss_arena_and_reduce_flashing_opens_at_once() -> void:
 			await _go(r.index, String(r.doors.keys()[0]))
 			assert_eq(game.behind, "", "the arena shuts its own doors")
 			break
+
+
+## M153.1 (owner's log): the pad cursor asked a pointer that had left the tree (a scene change) if a
+## menu was up: get_tree() was null. Out of the tree it answers "a menu" with no error.
+func test_a_pointer_out_of_the_tree_says_menu() -> void:
+	var p := GamePointer.new()
+	assert_true(p.menu_up())
+	p.free()

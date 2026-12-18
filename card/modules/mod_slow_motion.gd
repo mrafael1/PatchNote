@@ -128,12 +128,16 @@ func on_shot(shot: Node2D) -> void:
 
 ## The shots hanging now (tests).
 func hung() -> Array[Node]:
-	return _hung.filter(func(n: Node) -> bool: return is_instance_valid(n))
+	var out: Array[Node] = []
+	out.assign(_hung.filter(func(n: Variant) -> bool: return is_instance_valid(n)))   # M153.1: freed ones are not Nodes
+	return out
 
 
 ## The enemies and shots it holds still now (tests).
 func frozen() -> Array[Node]:
-	return _frozen.filter(func(n: Node) -> bool: return is_instance_valid(n))
+	var out: Array[Node] = []
+	out.assign(_frozen.filter(func(n: Variant) -> bool: return is_instance_valid(n)))
+	return out
 
 
 func tick(delta: float) -> void:

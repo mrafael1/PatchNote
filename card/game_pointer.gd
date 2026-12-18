@@ -167,6 +167,8 @@ func foe_at(at: Vector2) -> bool:
 ## A menu, a panel or a screen is over the run (the run waits, or it ended).
 func menu_up() -> bool:
 	var g := game
+	if not is_inside_tree() or g == null or not is_instance_valid(g):
+		return true   # M153.1: the pointer left the tree (a scene change) while the pad cursor still asked
 	# M141 (owner 2026-12-15: "during quantize with controller, aim cursor is removed"): QUANTIZE holds
 	# the tree between beats; that alone is play (the aim reticle, the pad's right stick), not a menu.
 	var held := get_tree().paused and not RunState.paused_only_for(CardQuantize.PAUSE)

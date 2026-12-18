@@ -33,7 +33,7 @@ func _ready() -> void:
 
 
 func alive_bots() -> int:
-	bots = bots.filter(func(t: Node) -> bool: return is_instance_valid(t) and not t.is_queued_for_deletion())
+	bots.assign(bots.filter(func(t: Variant) -> bool: return is_instance_valid(t) and not (t as Node).is_queued_for_deletion()))   # M153.1: freed ones are not Nodes
 	return bots.size()
 
 
