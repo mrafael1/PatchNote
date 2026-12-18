@@ -34,6 +34,16 @@ static func debuts(stage: Stage, rng: RandomNumberGenerator) -> Dictionary:
 	return out
 
 
+## M158c: the relay crossings' rows and columns (tiles): where KitNetwork draws the cable trays
+## (test_m158 holds the two the same; gameplay never reads the skins).
+static func relay_rows(rows: int) -> Array:
+	return range(4, rows - 2, 5)
+
+
+static func relay_cols(cols: int) -> Array:
+	return range(6, cols - 3, 9)
+
+
 static func bodies(id: String) -> int:
 	return BOTNET if id == "botnet" else RasterPlan.bodies(id)
 
@@ -66,7 +76,7 @@ static func spawns(room: StageRoom, rng: RandomNumberGenerator, debut: String) -
 	for id in ids:
 		var spot := Vector2i(-1, -1)
 		for attempt in 60:
-			var c := Vector2i(rng.randi_range(3, StageRoom.cols - 4), rng.randi_range(4, StageRoom.rows - 4))
+			var c := Sniper.pick(id, rng) if Sniper.places(id) else Vector2i(rng.randi_range(3, StageRoom.cols - 4), rng.randi_range(4, StageRoom.rows - 4))   # M158: a sniper's own spots
 			if StageGen._free(room, c, taken) and (room.kind != StageRoom.ELITE or Vector2(c - mid).length() >= 5.0):
 				spot = c
 				break

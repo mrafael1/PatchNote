@@ -702,6 +702,14 @@ var raster_tear_tell := 0.7          # ...a LANE across the whole room at its ro
 var raster_tear_frags := 4           # ...then this many fragments run the strip each way...
 var raster_tear_gap := 0.12          # ...one every this many seconds
 var raster_tear_width := 0.5 * TILE  # the LANE's half width (the mark's)
+# M158a RAYTRACER (mockup v58): a static sniper turret.
+var raster_raytracer_hp := 10.0
+var raster_raytracer_lag := 0.35      # its ray follows the player this far behind...
+var raster_raytracer_charge := 1.2    # ...this long with the player in sight: LOCK...
+var raster_raytracer_lock := 0.75     # ...the red ray holds this long (x kernel_tell: about 0.5 s)...
+var raster_raytracer_shot := 1100.0   # ...then one fragment this fast down it
+var raster_raytracer_cool := 1.0      # ...then it cools (x card_ranged_cd_mult)
+var raster_raytracer_range := 16.0 * TILE
 var raster_deadpx_hp := 3.0          # DEAD PIXEL: static, in clusters
 var raster_deadpx_speed := 0.0
 var raster_deadpx_knockback_scale := 0.0   # ...nothing pushes it

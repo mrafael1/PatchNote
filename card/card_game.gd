@@ -986,6 +986,9 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 	network_marks = NetworkMarks.new()   # M111a: stage 5's floor marks (it finds nothing before)
 	network_marks.name = "NetworkMarks"
 	world.add_child(network_marks)
+	var sniper_marks := SniperMarks.new()   # M158: the snipers' rays, cones and reticles
+	sniper_marks.name = "SniperMarks"
+	world.add_child(sniper_marks)
 	source_marks = SourceMarks.new()   # M112a: stage 6's floor marks and its caret (it finds nothing before)
 	source_marks.name = "SourceMarks"
 	world.add_child(source_marks)
@@ -6468,9 +6471,9 @@ func _on_shot_hit(projectile: Node, target: Node, pos: Vector2) -> void:
 		card.each(&"on_shot_hit", [projectile, target, pos])   # M84: never the armory's dummy (Bank's crypto mines nothing there)
 
 
-func _on_shot_hit_wall(_projectile: Node, pos: Vector2, _normal: Vector2) -> void:
+func _on_shot_hit_wall(projectile: Node, pos: Vector2, _normal: Vector2) -> void:
 	KitFx.play(world, "fx_spark", pos, 20.0)
-	_cover_hit(pos)
+	_cover_hit(pos, Sniper.is_snipe(projectile))
 
 
 func _on_explosion(pos: Vector2, radius: float) -> void:
@@ -6499,7 +6502,8 @@ const COVER_HP_OF := {"heap|crate_cyan": 2, "kernel|can_orange": 1}
 const COVER_REACH := 5.0      ## world px round a prop's body a shot's stop still counts
 
 
-func _cover_hit(pos: Vector2) -> void:
+## M158: a sniper's shot (`snipe`) breaks the prop it stops on outright.
+func _cover_hit(pos: Vector2, snipe := false) -> void:
 	if room_view == null or not room_view.props_break() or (terminal != null and terminal.is_open):
 		return
 	var r := room()
@@ -6508,7 +6512,7 @@ func _cover_hit(pos: Vector2) -> void:
 			continue
 		var hits := int(r.prop_hits.get(i, 0)) + 1
 		var hp := cover_hp(room_view.biome, String(r.props[i][0]))
-		if hits >= hp:
+		if hits >= hp or snipe:
 			break_prop(i)
 		else:
 			r.prop_hits[i] = hits
