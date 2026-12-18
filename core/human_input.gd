@@ -35,6 +35,11 @@ static var turn_hold := false
 static var pad_pointer := false
 static var pad_warps := false
 static var pad_hold := false
+## Mobile Port Phase 1 (TouchControls): `touch`: the thumbs play (the aim is the touch aim stick's
+## alone; a finger's emulated mouse never aims). `drawer_open`: the module tower's drawer is out over
+## the room: the body stands still and nothing fires, as under pad_hold. Both false on a desktop.
+static var touch := false
+static var drawer_open := false
 
 
 ## M93: the latch, from the shoot button's state this tick. Returns whether the press is a shot.
@@ -51,6 +56,7 @@ static func release_hud() -> void:
 	over_hud = false
 	dragging_module = false
 	ui_press = false
+	drawer_open = false
 
 
 func _physics_process(_delta: float) -> void:
@@ -81,9 +87,10 @@ func _physics_process(_delta: float) -> void:
 		reload_pressed = false
 		_aim_at_pointer()
 		return
-	move = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down") if not pad_hold else Vector2.ZERO
-	fire = not pad_hold and shot_allowed(Input.is_action_pressed(&"shoot"), Input.is_action_just_pressed(&"shoot"))
-	dash_pressed = Input.is_action_just_pressed(&"dash")
+	var hold := pad_hold or drawer_open
+	move = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down") if not hold else Vector2.ZERO
+	fire = not hold and shot_allowed(Input.is_action_pressed(&"shoot"), Input.is_action_just_pressed(&"shoot"))
+	dash_pressed = Input.is_action_just_pressed(&"dash") and not drawer_open
 	jump_pressed = Input.is_action_just_pressed(&"jump")
 	jump_held = Input.is_action_pressed(&"jump")
 	wait_pressed = Input.is_action_just_pressed(&"wait")
@@ -124,7 +131,7 @@ func _aim_at_pointer() -> void:
 	if stick.length() > 0.3 and not pad_pointer:
 		_stick_aim_active = true
 		aim_dir = assisted(stick.normalized(), get_parent() as Node2D)
-	elif not _stick_aim_active:
+	elif not _stick_aim_active and not touch:
 		var parent := get_parent() as Node2D
 		if parent:
 			var to_mouse := pointer_world(parent) - parent.global_position
@@ -201,7 +208,7 @@ func _slot_held() -> bool:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
-		if not pad_warps:
+		if not pad_warps and not touch:
 			_stick_aim_active = false
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
 		# The wheel presses and releases in one frame: a physics-tick read can miss it.

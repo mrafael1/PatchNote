@@ -124,6 +124,9 @@ var preview_state := 0:
 			queue_redraw()
 ## Where the next slotted chip flies from (art px; ZERO: from just beside its bay).
 var fly_from := Vector2.ZERO
+## Mobile Port Phase 1 (MobileLayout): the tower's rest on the art frame, under its shake: ZERO on a
+## desktop; on a phone it slides off the left edge in a fight and out as the drawer (scaled).
+var base := Vector2.ZERO
 var _base: Texture2D
 var _tick := -1
 var _anims := {}     ## bay -> {t0 (msec), into, plain, from, out: {id, tag} or absent, seated}
@@ -502,9 +505,9 @@ func _process(_delta: float) -> void:
 	if not lift.is_empty() or not _fires.is_empty() or _gap_busy() or not _rewards.is_empty():
 		_hot = true
 	var shaking := _now() < _shake_until
-	position = Vector2([1, -1, 0, 1][int(_now() / 30.0) % 4], [0, 1, -1, 0][int(_now() / 30.0) % 4]) if shaking else Vector2.ZERO
+	position = base + (Vector2([1, -1, 0, 1][int(_now() / 30.0) % 4], [0, 1, -1, 0][int(_now() / 30.0) % 4]) if shaking else Vector2.ZERO)
 	if slam and not shaking:
-		position = Vector2(0, 1)   # M83: the slam drops the tower 1 px for one frame
+		position = base + Vector2(0, 1)   # M83: the slam drops the tower 1 px for one frame
 	var t := int(_now() / (33.0 if not _anims.is_empty() else 66.0))
 	if t != _tick or _hot:
 		_tick = t

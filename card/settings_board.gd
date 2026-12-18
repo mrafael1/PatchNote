@@ -82,8 +82,11 @@ static func value_of(key: String) -> Variant:
 	return Settings.get_value(key)
 
 
-## A row can change: WINDOW SCALE only in WINDOWED.
+## A row can change: WINDOW SCALE only in WINDOWED. Mobile Port Phase 1: WINDOW, WINDOW SCALE and
+## VSYNC never on a phone (or its desktop preview): they show dark.
 static func live(key: String) -> bool:
+	if key in Settings.PHONE_SKIPS and Mobile.is_mobile():
+		return false
 	if key == "window_scale":
 		return int(Settings.get_value("window_mode")) == 0
 	return true
