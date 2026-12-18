@@ -802,6 +802,7 @@ func _draw_raster() -> void:
 
 
 ## M124.5: NETWORK's packets: a bright 4 x 2 streak on their tray, a dimmer tail behind.
+## M157: in the tray's colour, not white (a white streak read as a shot).
 func _draw_packets() -> void:
 	for p: Dictionary in light.packets:
 		var at: Variant = light.packet_at(p)
@@ -809,11 +810,11 @@ func _draw_packets() -> void:
 			continue
 		var horiz: bool = light.trays[int(p["tray"])][0]
 		var back := Vector2(-signf(float(p["v"])), 0) if horiz else Vector2(0, -signf(float(p["v"])))
-		var c := KitArt.c("cyan", 4) if horiz else KitArt.c("lime", 4)
+		var ramp: Array = KitArt.ramp("cyan" if horiz else "lime")
 		var sz := Vector2(4, 2) if horiz else Vector2(2, 4)
 		var o: Vector2 = (at as Vector2).floor() - sz / 2.0
-		draw_rect(Rect2((o + back * 4.0) * PX, sz * PX), KitArt.alpha(c, 0.35))
-		draw_rect(Rect2(o * PX, sz * PX), Color.WHITE)
+		draw_rect(Rect2((o + back * 4.0) * PX, sz * PX), KitArt.alpha(ramp[2], 0.45))
+		draw_rect(Rect2(o * PX, sz * PX), ramp[3])
 
 
 ## M124.6: SOURCE: the lines being run, their words redrawn bright by the line's light (not under

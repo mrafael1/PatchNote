@@ -493,25 +493,26 @@ static func room(cols: int, rows: int, doors: Array, blocks: Array, salt := 0) -
 			var px := cl * T
 			var py := r * T
 			for q: Array in [[2, 2], [12, 2], [2, 12], [12, 12]]:
-				b.rect(px + q[0], py + q[1], 2, 2, f[0]).put(px + q[0], py + q[1], f[4])
-			match KitArt.hash3(cl + salt * 131, r, 71) % 13:
+				b.rect(px + q[0], py + q[1], 2, 2, f[0]).put(px + q[0], py + q[1], f[3])
+			# M157 (readability): half as many stamps, in the floor's own ramp (blue digits read as text).
+			match KitArt.hash3(cl + salt * 131, r, 71) % 26:
 				0:
-					b.rect(px + 5, py + 7, 6, 2, f[4]).rect(px + 9, py + 5, 2, 6, f[4])
+					b.rect(px + 5, py + 7, 6, 2, f[3]).rect(px + 9, py + 5, 2, 6, f[3])
 				1:
-					KitArt.digits(b, bytes[KitArt.hash3(cl, r, 5 + salt) % 4], px + 4, py + 5, KitArt.c("cyan", 1))
+					KitArt.digits(b, bytes[KitArt.hash3(cl, r, 5 + salt) % 4], px + 4, py + 5, f[3])
 	# The cable trays: one every 5 rows, one every 9 columns, clamps along them.
 	var fw := (cols - 2) * T
 	var fh := (rows - 3) * T
 	for r: int in tray_rows(rows):
 		var ty := r * T + 5
 		b.rect(T, ty, fw, 6, i0).rect(T, ty + 1, fw, 1, KitArt.c("cyan", 1)).rect(T, ty + 3, fw, 1, KitArt.c("lime", 1)).rect(T, ty + 4, fw, 1, f[3])
-		for x in range(T + 6, x1 - 3, 18):
-			b.rect(x, ty - 1, 3, 8, f[4]).rect(x, ty - 1, 3, 1, KitArt.c("grey", 3))
+		for x in range(T + 6, x1 - 3, 36):   # M157: half the clamps, dimmer (they read as a fence)
+			b.rect(x, ty - 1, 3, 8, f[3]).rect(x, ty - 1, 3, 1, f[4])
 	for cl: int in tray_cols(cols):
 		var tx := cl * T + 5
 		b.rect(tx, 2 * T, 6, fh, i0).rect(tx + 1, 2 * T, 1, fh, KitArt.c("cyan", 1)).rect(tx + 3, 2 * T, 1, fh, KitArt.c("violet", 1))
-		for y in range(2 * T + 8, y1 - 3, 18):
-			b.rect(tx - 1, y, 8, 3, f[4]).rect(tx - 1, y, 8, 1, KitArt.c("grey", 3))
+		for y in range(2 * T + 8, y1 - 3, 36):
+			b.rect(tx - 1, y, 8, 3, f[3]).rect(tx - 1, y, 8, 1, f[4])
 	# The north face: rack units with ports and LEDs.
 	for x in range(T, x1):
 		if x > n_span.x and x < n_span.y:
