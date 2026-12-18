@@ -307,7 +307,7 @@ func test_the_settings_board_drops_the_window_rows_on_a_phone() -> void:
 		assert_true(k in desk, "%s on a desktop" % k)
 	Mobile.force = 1
 	var phone := SettingsBoard.keys()
-	assert_eq(phone.size(), 10, "three rows fewer")
+	assert_eq(phone.size(), 11, "three rows fewer, and HAPTICS")
 	for k: String in Settings.PHONE_SKIPS:
 		assert_false(k in phone, "%s is the OS's on a phone: no row" % k)
 	assert_true("fps_cap" in phone, "the battery's row stays")

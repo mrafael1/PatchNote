@@ -53,6 +53,9 @@ const SPEC := {
 	"first_run_done": [TYPE_BOOL, true],
 	## M146.1 (PLAN 0.21.4): SETTINGS > COMFORT > SYSOP TIPS, SYSOP's first-time coach lines (on).
 	"sysop_tips": [TYPE_BOOL, true],
+	## Mobile port: SETTINGS > COMFORT > HAPTICS, a short buzz on dash, reload, interact and the gun
+	## swap (a phone only: the row is not on a desktop's board, and nothing reads it there).
+	"haptics": [TYPE_BOOL, true],
 	## M146.1: each coach line was said (or its thing done) on this save (CardCoach). Absent reads as
 	## said (an existing save); CardProfile mirrors them false for a brand-new save or one whose first
 	## run is still to come, and writes them with the first run's end.

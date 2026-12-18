@@ -38,6 +38,8 @@ const COMFORT := [
 	["reduce_flashing", "REDUCE FLASHING", "t", []],
 	["sysop_tips", "SYSOP TIPS", "t", []],   # M146.1 (PLAN 0.21.4): the first-time coach lines
 ]
+const HAPTICS_ROW := ["haptics", "HAPTICS", "t", []]   ## a phone only: the last of its COMFORT rows
+const GAP_TOUCH := 9           ## between two groups on a phone (its taller rows need the room)
 const GROUPS := [["SOUND", SOUND], ["DISPLAY", DISPLAY], ["COMFORT", COMFORT]]
 const W := 300
 ## M140: +2 rows (MUSIC, AMBIENCE); M145.2 rows 14 -> 13 so the board fits the 288 px room again;
@@ -47,7 +49,7 @@ const GX := 16                 ## a group's box
 const GW := W - 32
 const TOP := 35                ## the first group's top
 const ROW := 13
-const ROW_TOUCH := 16          ## a phone's rows: its ten fill the board (a finger's target, not a pointer's)
+const ROW_TOUCH := 15          ## a phone's rows: its ten fill the board (a finger's target, not a pointer's)
 const BACK_W := 96             ## a phone's BACK plate in the legend strip
 const GAP := 11                ## between two groups' boxes
 const TITLE := "SETTINGS"
@@ -65,12 +67,19 @@ func _ready() -> void:
 ## Mobile Port Phase 2: the groups shown: GROUPS; on a phone (or its preview) without the rows the OS
 ## owns there (Settings.PHONE_SKIPS: WINDOW, WINDOW SCALE, VSYNC). Phase 1 showed them dark.
 static func groups() -> Array:
-	if not Mobile.is_mobile():
-		return GROUPS
+	var phone := Mobile.is_mobile()
 	var out := []
 	for g: Array in GROUPS:
-		out.append([g[0], (g[1] as Array).filter(func(r: Array) -> bool: return not String(r[0]) in Settings.PHONE_SKIPS)])
+		var list: Array = (g[1] as Array).filter(func(r: Array) -> bool: return not (phone and String(r[0]) in Settings.PHONE_SKIPS))
+		if phone and String(g[0]) == "COMFORT":
+			list.append(HAPTICS_ROW)
+		out.append([g[0], list])
 	return out
+
+
+## The gap between two groups' boxes.
+static func gap() -> int:
+	return GAP_TOUCH if Mobile.is_mobile() else GAP
 
 
 ## A row's height: ROW, or a phone's taller ROW_TOUCH (its board has three rows fewer).
@@ -139,7 +148,7 @@ static func row_y(i: int) -> int:
 		var count: int = (g[1] as Array).size()
 		if i < n + count:
 			return y + 13 + (i - n) * row_h()
-		y += count * row_h() + 6 + GAP
+		y += count * row_h() + 6 + gap()
 		n += count
 	return -100
 
@@ -466,7 +475,7 @@ static func art(s: int) -> KitBuf:
 				frame_row(b, GX + 5, ry, GW - 10, rh)
 			KitArt.text(b, String(grows[i][1]), GX + 10, ry + 3 + off, KitArt.c("gold", 4) if on else (KitArt.c("bone", 3) if lv else m[2]))
 			_hw(b, grows[i], GX + GW - 9, ry + 3 + off, on)
-		y += gh + GAP
+		y += gh + gap()
 		n += grows.size()
 	return finish(b, w, h)
 

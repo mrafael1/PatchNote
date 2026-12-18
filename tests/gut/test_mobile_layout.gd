@@ -538,7 +538,7 @@ func test_the_gun_indicator_is_the_gun_alone() -> void:
 	var b := t._pill_buf()
 	assert_eq(Vector2i(b.w, b.h), Vector2i(gun.w + 2, maxi(gun.h, 7) + 2), "the gun's own sprite: no plate, no rounds")
 	assert_eq(b.img.get_pixel(0, 0).a, 0.0, "no box behind it")
-	assert_eq(t.hit(t.pill_rect().get_center() + Vector2(0, t.pill_rect().size.y)), "pill", "a generous tap area")
+	assert_eq(t.hit(t.pill_rect().get_center() + Vector2(t.pill_rect().size.x * 0.75, 0)), "pill", "a generous tap area")
 
 
 func test_a_phones_settings_board_is_for_fingers() -> void:
@@ -549,7 +549,7 @@ func test_a_phones_settings_board_is_for_fingers() -> void:
 	assert_does_not_have(SettingsBoard.keys(), "vsync")
 	var last := SettingsBoard.keys().size() - 1
 	assert_lt(SettingsBoard.row_y(last) + SettingsBoard.row_h(), SettingsBoard.H - 24, "every row over the BACK strip")
-	assert_eq(SettingsBoard.row_at(Vector2(100, SettingsBoard.row_y(2) + 15)), 2, "a row takes a tap over its whole height")
+	assert_eq(SettingsBoard.row_at(Vector2(100, SettingsBoard.row_y(2) + SettingsBoard.row_h() - 1)), 2, "a row takes a tap over its whole height")
 	assert_gte(SettingsBoard.back_rect().size.x, 90.0, "a wide BACK plate")
 	game.open_menu()
 	game.open_settings()
@@ -577,9 +577,6 @@ func test_the_room_is_centred_on_the_whole_screen_beside_a_cutout() -> void:
 	assert_almost_eq(room.position.x, view.x - room.end.x, 1.0, "the same margin left and right")
 	assert_gte(StageRoom.art_size().x * game.k * Mobile.zoom / 2400.0, 0.9, "the room fills the whole width")
 	var cut := 110.0 / Mobile.zoom
-	assert_gte(game.touch.status_rect().position.x, cut, "the status bar is off the cutout")
-	assert_gte(game.touch.pill_rect().position.x, cut)
-	assert_gte(game.touch.tab_rect().position.x, cut - 0.01, "the tab is on the safe edge")
 	assert_gte(game.touch.move_rest().x - TouchControls.STICK_R * game.touch.u(), cut)
 
 
@@ -597,3 +594,47 @@ func test_the_pull_tab_has_four_bays_and_no_fifth_square() -> void:
 			runs += 1
 		was = ink
 	assert_eq(runs, 4 + 2, "four bay sockets between the board's top and bottom ink edges, no status square")
+
+
+## Final polish (owner 2026-12-19): the tab and the status bar are plugged into the screen's left
+## edge, the tab between the gun and the west door.
+func test_the_tab_and_the_status_bar_are_flush_on_the_left_edge() -> void:
+	CardGame.force_art = Vector2i.ZERO
+	Mobile.test_safe = Rect2(110, 0, 2290, 1080)
+	await _boot(true, 1, Vector2i(2400, 1080))
+	await wait_process_frames(30)
+	var t := game.touch
+	assert_eq(t.tab_rect().position.x, 0.0, "the tab at x 0, cutout or not")
+	var bar := t.status_rect()
+	assert_between(bar.position.x, -float(game.k), 0.0, "the status bar starts on the left edge")
+	assert_gte(t.tab_rect().position.y, t.pill_rect().end.y, "the tab is under the gun")
+	var door_top: float = game.world_to_screen(StageRoom.door_gap("w").position).y
+	assert_lte(t.tab_rect().end.y, door_top, "...and over the west door")
+	assert_eq(t.hit(t.tab_rect().get_center()), "tab")
+
+
+func test_haptics_is_a_phone_setting_and_buzzes_on_the_thumbs_actions() -> void:
+	await _boot(true)
+	var t := game.touch
+	assert_has(SettingsBoard.keys(), "haptics")
+	assert_true(bool(Settings.get_value("haptics")), "on by default")
+	assert_lt(SettingsBoard.row_y(SettingsBoard.keys().size() - 1) + SettingsBoard.row_h(), SettingsBoard.H - 24, "every row over the BACK strip")
+	var n := t.buzzes
+	t._button_down(t.button("dash"))
+	t._button_up(t.button("dash"))
+	t._button_down(t.button("reload"))
+	t._button_up(t.button("reload"))
+	t.tap_interact()
+	assert_eq(t.buzzes, n + 3, "dash, reload, interact")
+	var at := t.pill_rect().get_center()
+	t.touch(3, at, true)
+	t.touch(3, at, false)
+	assert_eq(t.buzzes, n + 4, "the gun swap")
+	Settings.set_value("haptics", false)
+	t.tap_interact()
+	assert_eq(t.buzzes, n + 4, "off: no buzz")
+	Settings.set_value("haptics", true)
+	Mobile.force = 0
+	assert_does_not_have(SettingsBoard.keys(), "haptics", "a desktop's board has no HAPTICS row")
+	t.haptic()
+	assert_eq(t.buzzes, n + 4, "a desktop never buzzes")

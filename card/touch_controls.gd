@@ -31,10 +31,14 @@ const DASH_R := 17
 const BTN_R := 12              ## a module button
 const SMALL_R := 9             ## R, LINKS, II
 const E_SIZE := Vector2i(38, 18)
-const TAB_SIZE := Vector2i(14, 60)   ## the pull-tab: a mini module card (art px)
+const TAB_SIZE := Vector2i(14, 44)   ## the pull-tab: a mini module card (art px)
 const EDGE_W := 12             ## art px: a touch this close to the left edge may swipe the drawer out
 const SWIPE := 14              ## art px right that opens it
 const TAP := 6                 ## art px a tap may wander
+const HAPTIC_MS := 12
+const REST_A := 0.2            ## a stick's ring at rest: barely there until a thumb lands
+const BTN_A := 0.65            ## a button at rest
+const PRESS_SCALE := 0.92      ## a pressed button (not under reduce_flashing)
 const GUN_SCALE := 1.5         ## the bare gun under the status bar, over the HUD's own scale
 const PAD := 6                 ## art px from the safe area's edges
 const IDLE_A := 0.45           ## a control not touched
@@ -108,19 +112,19 @@ func aim_rest() -> Vector2:
 	return Vector2(s.end.x - (PAD_R + STICK_R) * u(), s.end.y - (PAD_R + STICK_R) * u())
 
 
-## On the left edge; with the drawer out, on the drawer's right edge (the tab pulls it).
+## Plugged into the screen's left edge (x 0: a cartridge in the bezel), under the gun and over the
+## west door; with the drawer out, on the drawer's right edge (the tab pulls it).
 func tab_rect() -> Rect2:
-	var s := safe()
-	var x := s.position.x
+	var x := 0.0
 	if layout != null and layout.slide > 0.0:
 		var r := layout.drawer_rect()
 		x = maxf(x, game.frame_rect().position.x + r.end.x * game.k)
-	return Rect2(x, s.get_center().y - TAB_SIZE.y * u() / 2.0, TAB_SIZE.x * u(), TAB_SIZE.y * u())
+	return Rect2(x, pill_rect().end.y + 2 * u(), TAB_SIZE.x * u(), TAB_SIZE.y * u())
 
 
 ## The tab's hit area: wider than it looks (a thumb).
 func tab_hit() -> Rect2:
-	return tab_rect().grow_individual(0, 6 * u(), 14 * u(), 6 * u())
+	return tab_rect().grow_individual(0, 0, 14 * u(), 6 * u())   # not upward: the gun is there
 
 
 ## The gun pill: docked right under the status bar, on its left edge, at the HUD's own scale (one
@@ -328,7 +332,16 @@ var _tap_until := 0             ## msec the tap's `interact` is let go
 
 
 ## The aim stick's quick tap: E, held TAP_HOLD_MS.
+## A short buzz under the thumb (a phone, SETTINGS > HAPTICS on).
+func haptic() -> void:
+	if not Mobile.is_mobile() or not bool(Settings.get_value("haptics")):
+		return
+	buzzes += 1
+	Input.vibrate_handheld(HAPTIC_MS)
+
+
 func tap_interact() -> void:
+	haptic()
 	taps += 1
 	_press(&"interact", true)
 	_tap_until = Time.get_ticks_msec() + TAP_HOLD_MS
@@ -342,6 +355,8 @@ func _button_down(b: Dictionary) -> void:
 			if game.links_ok():
 				game.open_links()
 		_:
+			if String(b["id"]) in ["dash", "reload"]:
+				haptic()
 			if b.has("action"):
 				_press(StringName(b["action"]), true)
 
@@ -396,6 +411,7 @@ func touch(i: int, p: Vector2, down: bool) -> bool:
 						_button_down(b)
 						break
 			"pill":
+				haptic()
 				_press(&"weapon_next", true)
 			"move", "aim":
 				h["base"] = _clamp_base(p)
@@ -556,15 +572,17 @@ func _draw() -> void:
 		var word := interact_word() if kind == "aim" and aim.length() < DEAD else ""
 		var col := "mint" if kind == "move" else ("gold" if word != "" else ("red" if aim.length() > FIRE_AT else "orange"))
 		var ring := _disc_tex(STICK_R, col, false)
-		_blit_c(ring, base, HELD_A if not finger.is_empty() or word != "" else IDLE_A * 0.6)
+		var live := not finger.is_empty() or word != ""
+		_blit_c(ring, base, HELD_A if live else REST_A)
 		var knob := _disc_tex(KNOB_R, col, true)
-		_blit_c(knob, base + v * STICK_R * uu, HELD_A if not finger.is_empty() or word != "" else IDLE_A)
+		_blit_c(knob, base + v * STICK_R * uu, HELD_A if live else REST_A)
 		if word != "":
 			_blit_c(_text_tex(word, "gold"), base + v * STICK_R * uu - Vector2(0, (KNOB_R + 7) * uu), 1.0)
 	for b in buttons():
 		var held := _button_held(String(b["id"]))
-		var a := HELD_A if held else IDLE_A + 0.15
+		var a := HELD_A if held else BTN_A
 		var id := String(b["id"])
+		_scale = PRESS_SCALE if held and not SaveGame.reduce_flashing() else 1.0
 		if b.has("word"):
 			_blit_c(_word_tex(String(b["word"]), "gold"), b["at"], 0.95)
 			continue
@@ -586,6 +604,7 @@ func _draw() -> void:
 				var cooling := m != null and ((m.get(&"cool_left") != null and float(m.get(&"cool_left")) > 0.0) \
 						or (mid == "fusion" and not bool(m.call(&"ready"))))
 				_blit_c(_icon_tex(mid), b["at"], 0.4 if cooling else a + 0.15)
+	_scale = 1.0
 
 
 ## The pause button's "!": the desktop TAB button's nudge (the chart never opened on this save).
@@ -707,8 +726,12 @@ func _blit(tex: Texture2D, at: Vector2, a: float) -> void:
 	draw_texture_rect(tex, Rect2(at.round(), Vector2(tex.get_size()) * u()), false, Color(1, 1, 1, a))
 
 
+var _scale := 1.0   ## _blit_c's extra scale (a pressed button)
+var buzzes := 0     ## haptic buzzes asked for (tests)
+
+
 func _blit_c(tex: Texture2D, centre: Vector2, a: float) -> void:
-	var size := Vector2(tex.get_size()) * u()
+	var size := Vector2(tex.get_size()) * u() * _scale
 	draw_texture_rect(tex, Rect2((centre - size / 2.0).round(), size), false, Color(1, 1, 1, a))
 
 
@@ -790,8 +813,8 @@ func _tab_buf() -> Texture2D:
 			g.rect(w - 4, y, 3, 2, gold[3]).put(w - 4, y, gold[4])   # the gold edge pins
 		var bays: Array = st["bays"]
 		var links: Array = st["links"]
-		var step := 11 if bays.size() <= 4 else 9
-		var y0 := 4
+		var step := 8 if bays.size() <= 4 else 7
+		var y0 := 3
 		for i in bays.size():
 			var y := y0 + i * step
 			g.rect(2, y, 7, 6, KitArt.ink())
@@ -802,7 +825,7 @@ func _tab_buf() -> Texture2D:
 				g.rect(3, y + 1, 5, 4, r[2]).rect(3, y + 1, 5, 1, r[4]).rect(3, y + 4, 5, 1, r[1])
 			if i < links.size() and bool(links[i]):
 				g.rect(4, y + 6, 3, step - 6, gold[4])   # linked to the bay under it
-		var cy := h - 8
+		var cy := h - 7
 		if bool(st["locked"]):
 			# A fight: a red padlock where the chevron was.
 			var red := KitArt.ramp("red")

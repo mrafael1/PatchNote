@@ -145,14 +145,13 @@ func pin_hud() -> void:
 	var down := maxf(0.0, fr.end.y - safe.end.y) if not _centred else 0.0
 	if game.hud != null:
 		game.hud.position.y = game.room_at.y - CardGame.BAR_MIN + up / game.k
-		# The status bar steps right of a camera cutout on the left edge.
+		# The status bar is plugged into the screen's left edge (owner 2026-12-19: no floating gap).
 		if _bar_x < 0:
 			_bar_x = game.hud.status_at.x
-		var room_left := fr.position.x + (game.hud.position.x + _bar_x) * game.k
-		var in_x := 0 if _centred else maxi(0, ceili((safe.position.x + game.k - room_left) / game.k))
-		if game.hud.status_at.x != _bar_x + in_x:
-			game.hud.status_at.x = _bar_x + in_x
-			game.hud.status.position.x = game.hud.status_at.x
+		var at_x := _bar_x if not zoomed() else floori(-fr.position.x / game.k - game.hud.position.x)
+		if game.hud.status_at.x != at_x:
+			game.hud.status_at.x = at_x
+			game.hud.status.position.x = at_x
 			game.hud.queue_redraw()
 		# The minimap steps left of the pause button (and of a cutout) when the room reaches under it.
 		var shift := 0
