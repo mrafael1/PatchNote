@@ -54,6 +54,8 @@ func in_stance() -> bool:
 
 
 func on_eject() -> void:
+	if stance_left > 0.0:
+		game.parry_fx_end()   # M156.1: the arc goes with the stance
 	stance_left = 0.0
 	cool_left = 0.0
 	overdrive_left = 0.0
@@ -111,6 +113,7 @@ func turn_stance() -> bool:
 func _end() -> void:
 	turn_once = false
 	stance_left = 0.0
+	game.parry_fx_end()   # M156.1: the arc goes the moment the stance does (no full-ring fade after it)
 	if not _hit:
 		misses += 1
 		cool_left = Tuning.card_parry_miss_s

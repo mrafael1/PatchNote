@@ -37,7 +37,7 @@ extends Node2D
 ## way out swaps BOOT SECTOR in place (_corridor_to_run): no reload, the run goes on.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M156"
+const BUILD := "M156.1"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -5963,26 +5963,54 @@ func cut_fx(at: Vector2, big := false) -> void:
 		KitFx.play(world, "fx_glint", at + Vector2(0, -20), 12.0)
 
 
-## M108: Parry's stance: the arc around the player for `window` seconds (white while active, then
-## it fades in two frames). It follows the player. Under reduce_flashing the arc is violet, steady.
+## M108: Parry's stance: the arc around the player while the stance lasts (white; under
+## reduce_flashing violet, steady). It follows the player. M156.1 (owner 2026-12-18: "when parry
+## ends, the visual is still present before disappearing, creating confusion"): the arc no longer
+## runs on its own clock with two full-ring fade frames after the stance; it holds the active look a
+## little past `window` and `parry_fx_end` (the stance's end) takes it down at once.
+const PARRY_ARC_SPARE := 0.25   ## seconds of active frames past the window (the stance ends it first)
+
+
 func parry_fx(window: float) -> void:
 	if not is_instance_valid(player):
 		return
-	for c in player.get_children():
-		if c is KitFx and c.has_meta(&"parry_arc"):
-			c.queue_free()
+	_drop_parry_arcs()
 	var calm := SaveGame.reduce_flashing()
 	var r := roundi(Tuning.card_parry_arc / KitFx.PX)
 	var fx := KitFx.new()
 	fx.fps = 30.0
-	for i in maxi(1, roundi(window * fx.fps)):
+	for i in maxi(1, roundi((window + PARRY_ARC_SPARE) * fx.fps)):
 		fx.frames.append(KitArt.tex_of("parryarc|%d|%d" % [r, 2 if calm else 0], func() -> KitBuf: return KitMods3.parry_arc(r, 2 if calm else 0)))
-	for f in [1, 2, 3]:
-		fx.frames.append(KitArt.tex_of("parryarc|%d|%d" % [r, f], func() -> KitBuf: return KitMods3.parry_arc(r, f)))
 	fx.set_meta(&"parry_arc", true)
 	fx.z_index = 20
 	player.add_child(fx)
 	sound.play(&"parry_stance", 0.0)
+
+
+## M156.1: the stance just ended: its arc goes at once, and one dim dithered frame (KitMods3.parry_arc
+## frame 3, never a whole ring) shows it broke. Nothing more under reduce_flashing.
+func parry_fx_end() -> void:
+	if not is_instance_valid(player):
+		return
+	if not _drop_parry_arcs() or SaveGame.reduce_flashing():
+		return
+	var r := roundi(Tuning.card_parry_arc / KitFx.PX)
+	var fx := KitFx.new()
+	fx.fps = 30.0
+	fx.frames.append(KitArt.tex_of("parryarc|%d|3" % r, func() -> KitBuf: return KitMods3.parry_arc(r, 3)))
+	fx.set_meta(&"parry_end", true)
+	fx.z_index = 20
+	player.add_child(fx)
+
+
+## M156.1: frees the stance arcs on the player; true when one was there.
+func _drop_parry_arcs() -> bool:
+	var any := false
+	for c in player.get_children():
+		if c is KitFx and c.has_meta(&"parry_arc") and not c.is_queued_for_deletion():
+			c.queue_free()
+			any = true
+	return any
 
 
 ## M108: a parry landed at `at`: a white ring, a glint (nothing under reduce_flashing), its sound.
