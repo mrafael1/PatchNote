@@ -211,15 +211,20 @@ func _run() -> void:
 
 	if _want("3c_links"):
 		await _boot("", ["parry", "flask"])
-		var links: Dictionary = _game.touch.call(&"button", "links")
-		_game.touch.call(&"touch", 0, links["at"], true)   # the thumbs' LINKS button
-		_game.touch.call(&"touch", 0, links["at"], false)
+		_game.call(&"open_menu")   # no LINKS button: the pause menu's LINKS / CODEX entry
+		await _wait(10)
+		await _shot("3c_pause_menu")
+		_game.call(&"_on_menu", "links")
 		await _wait(20)
 		print("[mobile_p2] links: %s" % [is_instance_valid(_game.links_chart)])
 		if is_instance_valid(_game.links_chart):
 			_game.links_chart.call(&"set_page", 1)
 		await _wait(6)
 		await _shot("3c_links")
+		if is_instance_valid(_game.links_chart):
+			_game.links_chart.call(&"set_section", 1)
+		await _wait(10)
+		await _shot("3c_codex")
 		_game.call(&"close_links")
 
 	if _want("3d_strategy"):
