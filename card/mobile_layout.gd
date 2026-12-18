@@ -36,6 +36,7 @@ var collapses := 0             ## drawers closed by a fight starting (tests)
 var opens := 0                 ## drawers opened (tests)
 var _centred := false          ## the frame is centred (the title, the hub) rather than its room
 var cam := 0.0                 ## screen px the zoomed frame is pushed up (the room follows the body)
+var _bar_x := -1                ## the status bar's own x in the HUD (art px), before a cutout moved it
 var _cam_px := 0               ## the push the frame was last laid out with
 var _cam_room := -1            ## the room the push last followed (a new one: no glide)
 var _forced := false           ## Mobile Port Phase 2: a panel that needs the tower holds the drawer out
@@ -79,7 +80,9 @@ func zoom_for(size: Vector2i) -> float:
 	# A frame shorter than the screen (a height that is no whole multiple) grows to it first: the cap
 	# counts from there.
 	var free := maxf(1.0, safe.size.y / float(game.art.y * fit))
-	var z := clampf(safe.size.x / room_w, 1.0, free * ZOOM_CAP)
+	# The room goes by the whole screen's width (its walls may sit beside a camera cutout: only the
+	# HUD and the thumbs keep to the safe area).
+	var z := clampf(float(size.x) / room_w, 1.0, free * ZOOM_CAP)
 	return z if z >= ZOOM_MIN else 1.0
 
 
@@ -130,7 +133,7 @@ func origin_for(size: Vector2i, k: int) -> Vector2i:
 		_cam_px = roundi(cam)
 		y = int(safe.position.y) - _cam_px
 	var mid := game.room_at.x + StageRoom.art_size().x / 2.0
-	return Vector2i(roundi(safe.get_center().x - mid * k), y)
+	return Vector2i(roundi(size.x / 2.0 - mid * k), y)   # centred on the whole screen: the same margin left and right
 
 
 ## The status bar and the mascot's band stay on the screen's top and bottom edges while the zoomed
@@ -142,7 +145,16 @@ func pin_hud() -> void:
 	var down := maxf(0.0, fr.end.y - safe.end.y) if not _centred else 0.0
 	if game.hud != null:
 		game.hud.position.y = game.room_at.y - CardGame.BAR_MIN + up / game.k
-		# The minimap steps left of the pause button when the room reaches under it.
+		# The status bar steps right of a camera cutout on the left edge.
+		if _bar_x < 0:
+			_bar_x = game.hud.status_at.x
+		var room_left := fr.position.x + (game.hud.position.x + _bar_x) * game.k
+		var in_x := 0 if _centred else maxi(0, ceili((safe.position.x + game.k - room_left) / game.k))
+		if game.hud.status_at.x != _bar_x + in_x:
+			game.hud.status_at.x = _bar_x + in_x
+			game.hud.status.position.x = game.hud.status_at.x
+			game.hud.queue_redraw()
+		# The minimap steps left of the pause button (and of a cutout) when the room reaches under it.
 		var shift := 0
 		var t := game.touch
 		if t != null and is_instance_valid(t) and t.is_inside_tree() and t.layout != null and not _centred:

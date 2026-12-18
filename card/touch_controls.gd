@@ -788,12 +788,10 @@ func _tab_buf() -> Texture2D:
 		g.rect(w - 4, 1, 3, h - 2, board[0])   # the connector strip
 		for y in range(3, h - 4, 4):
 			g.rect(w - 4, y, 3, 2, gold[3]).put(w - 4, y, gold[4])   # the gold edge pins
-		var led := KitArt.ramp("red" if bool(st["locked"]) else "mint")
-		g.rect(2, 3, 6, 6, KitArt.ink()).rect(3, 4, 4, 4, led[2]).rect(3, 4, 2, 2, led[4])
 		var bays: Array = st["bays"]
 		var links: Array = st["links"]
-		var step := 9 if bays.size() <= 4 else 7
-		var y0 := 13
+		var step := 11 if bays.size() <= 4 else 9
+		var y0 := 4
 		for i in bays.size():
 			var y := y0 + i * step
 			g.rect(2, y, 7, 6, KitArt.ink())
@@ -806,8 +804,10 @@ func _tab_buf() -> Texture2D:
 				g.rect(4, y + 6, 3, step - 6, gold[4])   # linked to the bay under it
 		var cy := h - 8
 		if bool(st["locked"]):
-			var grey := KitArt.c("ink", 4)
-			g.rect(3, cy, 5, 1, grey).rect(3, cy + 2, 5, 1, grey).rect(3, cy + 4, 5, 1, grey)
+			# A fight: a red padlock where the chevron was.
+			var red := KitArt.ramp("red")
+			g.rect(4, cy - 1, 3, 1, red[2]).put(3, cy, red[2]).put(7, cy, red[2]).put(3, cy + 1, red[2]).put(7, cy + 1, red[2])
+			g.rect(2, cy + 2, 7, 4, red[2]).rect(2, cy + 2, 7, 1, red[3]).put(5, cy + 3, KitArt.ink()).put(5, cy + 4, KitArt.ink())
 		else:
 			var ch := KitArt.c("mint", 4)
 			for t in 3:   # a chevron, three px thick

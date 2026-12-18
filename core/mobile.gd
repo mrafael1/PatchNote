@@ -39,6 +39,8 @@ static func preview_size() -> Vector2i:
 ## The canvas is then root.size / zoom wide: every phone layout reads view() and safe_rect(view()),
 ## never root.size.
 static var zoom := 1.0
+## Tests: a device's safe area in real px (a camera cutout); an empty rect asks the display.
+static var test_safe := Rect2()
 
 
 ## The canvas's size (what the layout calls the screen): the window's px over the zoom.
@@ -58,6 +60,8 @@ static func set_zoom(root: Window, z: float) -> void:
 ## the preview. Real px: the zoom is not in it.
 static func safe_px(size: Vector2i) -> Rect2:
 	var whole := Rect2(Vector2.ZERO, Vector2(size))
+	if test_safe.size.x > 0.0:
+		return whole.intersection(test_safe)
 	if not native():
 		return whole
 	var out := whole.intersection(Rect2(DisplayServer.get_display_safe_area()))
@@ -67,8 +71,8 @@ static func safe_px(size: Vector2i) -> Rect2:
 ## The part of the canvas (`size`: view()) the HUD and the thumbs may use: the safe area, in canvas px.
 static func safe_rect(size: Vector2i) -> Rect2:
 	var whole := Rect2(Vector2.ZERO, Vector2(size))
-	if not native():
+	if test_safe.size.x <= 0.0 and not native():
 		return whole
-	var safe := Rect2(DisplayServer.get_display_safe_area())
+	var safe := test_safe if test_safe.size.x > 0.0 else Rect2(DisplayServer.get_display_safe_area())
 	var out := whole.intersection(Rect2(safe.position / zoom, safe.size / zoom))
 	return out if out.size.x > 0.0 and out.size.y > 0.0 else whole

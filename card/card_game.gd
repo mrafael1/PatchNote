@@ -919,7 +919,7 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 	# The case around the room: its side strips, then the bars above and under it.
 	for x: int in [TOWER_W, room_at.x + room_px.x]:
 		var strip := ColorRect.new()
-		strip.color = KitArt.c("brick", 0)
+		strip.color = KitArt.c("ink", 0) if Mobile.is_mobile() else KitArt.c("brick", 0)   # a phone: black beside the room, into the bezel
 		strip.position = Vector2(x, 0)
 		strip.size = Vector2(maxi(0, room_at.x - TOWER_W if x == TOWER_W else art.x - x), art.y)
 		strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1151,10 +1151,7 @@ func _draw_bars() -> void:
 	var size := Vector2(get_tree().root.size) if mobile == null else Vector2(Mobile.view(get_tree().root)) + Vector2.ONE
 	var a := _ui.position
 	var b := a + Vector2(art * k)
-	# A phone in a run: the case's own tone to the screen's edges (no black side bars).
-	var col := KitArt.c("brick", 0) if mobile != null and mobile.zoomed() else KitArt.c("ink", 0)
-	if mobile != null and mobile.zoomed():
-		_bars.draw_rect(Rect2(a.x, a.y, TOWER_W * k, art.y * k), col)   # the hidden tower's strip
+	var col := KitArt.c("ink", 0)
 	_bars.draw_rect(Rect2(0, 0, size.x, a.y), col)
 	_bars.draw_rect(Rect2(0, b.y, size.x, size.y - b.y), col)
 	_bars.draw_rect(Rect2(0, 0, a.x, size.y), col)

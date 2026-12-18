@@ -31,6 +31,7 @@ func after_each() -> void:
 		game.free()
 	game = null
 	Mobile.force = -1
+	Mobile.test_safe = Rect2()
 	if _size_was != Vector2i.ZERO:
 		get_tree().root.size = _size_was
 		_size_was = Vector2i.ZERO
@@ -561,3 +562,38 @@ func test_a_phones_settings_board_is_for_fingers() -> void:
 	Mobile.force = 0
 	assert_eq(SettingsBoard.row_h(), SettingsBoard.ROW, "a desktop's rows are as they were")
 	assert_has(SettingsBoard.keys(), "vsync")
+
+
+## A punch-hole phone: the room is centred on the whole screen (the same margin left and right), the
+## status bar and the thumbs keep off the cutout.
+func test_the_room_is_centred_on_the_whole_screen_beside_a_cutout() -> void:
+	CardGame.force_art = Vector2i.ZERO
+	Mobile.test_safe = Rect2(110, 0, 2290, 1080)
+	await _boot(true, 1, Vector2i(2400, 1080))
+	await wait_process_frames(4)
+	assert_gt(Mobile.zoom, 1.0)
+	var view := Vector2(Mobile.view(get_tree().root))
+	var room := game.touch.room_rect()
+	assert_almost_eq(room.position.x, view.x - room.end.x, 1.0, "the same margin left and right")
+	assert_gte(StageRoom.art_size().x * game.k * Mobile.zoom / 2400.0, 0.9, "the room fills the whole width")
+	var cut := 110.0 / Mobile.zoom
+	assert_gte(game.touch.status_rect().position.x, cut, "the status bar is off the cutout")
+	assert_gte(game.touch.pill_rect().position.x, cut)
+	assert_gte(game.touch.tab_rect().position.x, cut - 0.01, "the tab is on the safe edge")
+	assert_gte(game.touch.move_rest().x - TouchControls.STICK_R * game.touch.u(), cut)
+
+
+func test_the_pull_tab_has_four_bays_and_no_fifth_square() -> void:
+	await _boot(true)
+	var t := game.touch
+	assert_eq((t.tab_state()["bays"] as Array).size(), 4)
+	var img := t._tab_buf().get_image()
+	# Count the inked sockets down the tab's bay column (x 2: each bay's left ink edge).
+	var runs := 0
+	var was := false
+	for y in img.get_height():
+		var ink := img.get_pixel(2, y).is_equal_approx(KitArt.ink())
+		if ink and not was:
+			runs += 1
+		was = ink
+	assert_eq(runs, 4 + 2, "four bay sockets between the board's top and bottom ink edges, no status square")
