@@ -47,10 +47,18 @@ const REACH_FAR := 6.0 * 48.0  ## world px at the stick's full throw
 const POINTER_MODULES: Array[String] = ["cursor", "port_forwarding"]
 ## The right thumb's cluster, art px from the aim stick's rest: all of it stays in a 20:9 phone's
 ## side margin (88 art px at k 2), stacked over the stick, never out over the room.
-const DASH_OFF := Vector2(-33, -38)
-const MOD_OFF: Array[Vector2] = [Vector2(8, -47), Vector2(-12, -64), Vector2(-38, -69), Vector2(14, -73), Vector2(-12, -90)]
-const CLUSTER_L := -50.0       ## the E plate's left and right limits
-const CLUSTER_R := 30.0
+## Phone fix (a real 2712 x 1220 phone runs k 4, u 6: its side margin is ~40 art px of this layer,
+## not 88): the cluster hugs the right and bottom edges. Art px from the safe area's bottom-right
+## corner: DASH over the stick on the edge, R in the pocket left of it, the modules in two columns
+## above (none on the east door's row by the wall), LINKS under pause at the top.
+const PAD_R := 3               ## the right cluster's gap to the safe area's edges
+const DASH_OFF := Vector2(-20, -83)
+const RELOAD_OFF := Vector2(-49, -71)
+const MOD_OFF: Array[Vector2] = [Vector2(-17, -114), Vector2(-17, -140), Vector2(-43, -134), Vector2(-47, -160), Vector2(-48, -186)]
+const TAP_MS := 250            ## a touch on the aim stick this short, never past the dead zone, is E
+const TAP_HOLD_MS := 80        ## how long that tap holds `interact`
+const DEAD := 0.3              ## the aim stick's dead zone (HumanInput aims past it)
+const PILL_PAD := 3
 
 var game: CardGame
 var layout: MobileLayout
@@ -95,7 +103,7 @@ func move_rest() -> Vector2:
 
 func aim_rest() -> Vector2:
 	var s := safe()
-	return Vector2(s.end.x - (PAD + STICK_R) * u(), s.end.y - (PAD + STICK_R) * u())
+	return Vector2(s.end.x - (PAD_R + STICK_R) * u(), s.end.y - (PAD_R + STICK_R) * u())
 
 
 ## On the left edge; with the drawer out, on the drawer's right edge (the tab pulls it).
@@ -115,36 +123,49 @@ func tab_hit() -> Rect2:
 
 func pill_rect() -> Rect2:
 	var s := safe()
-	var size := Vector2(_pill_buf().w, _pill_buf().h) * u()
-	return Rect2(s.position + Vector2(PAD, PAD) * u(), size)
+	var pu := pill_u()
+	var size := Vector2(_pill_buf().w, _pill_buf().h) * pu
+	return Rect2(s.position + Vector2(PILL_PAD, PILL_PAD) * pu, size)
+
+
+## The room on the screen (screen px).
+func room_rect() -> Rect2:
+	return Rect2(game.frame_rect().position + Vector2(game.room_at) * game.k, Vector2(StageRoom.art_size()) * game.k)
+
+
+## The minimap on the screen (screen px).
+func map_rect() -> Rect2:
+	var r := game.hud.map_rect()
+	return Rect2(game.frame_rect().position + (game.hud.position + r.position) * game.k, r.size * game.k)
+
+
+## Screen px an art px of the pill: `u`, less when the left margin (the safe area's edge to the
+## room) is too narrow for it, so the pill stays in the margin, off the room.
+func pill_u() -> int:
+	var avail := room_rect().position.x - safe().position.x
+	return clampi(floori(avail / (_pill_buf().w + PILL_PAD * 2.0)), 2, u())
 
 
 ## Every button shown now: [{id, at (centre), r (art px), action or call}].
 func buttons() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var s := safe()
-	var a := aim_rest()
 	var uu := u()
+	var corner := s.end
 	var turn := turn_held()
 	if not turn:
-		out.append({"id": "dash", "at": a + DASH_OFF * uu, "r": DASH_R, "action": &"dash"})
-	var top_y := DASH_OFF.y - DASH_R   # the cluster's top so far (art px from the stick)
-	var keyed: Array[Dictionary] = []
-	if not turn:
-		keyed = module_buttons()
-	for i in mini(keyed.size(), MOD_OFF.size()):
-		out.append({"id": "mod%d" % i, "at": a + MOD_OFF[i] * uu, "r": BTN_R, "action": keyed[i]["action"], "module": keyed[i]["id"]})
-		top_y = minf(top_y, MOD_OFF[i].y - BTN_R)
-	var word := interact_word()
-	if word != "":   # the E plate sits on top of the cluster, inside the margin
-		var ew := _word_tex("E " + word, "gold").get_width()
-		var ex := clampf(-10.0, CLUSTER_L + ew / 2.0, maxf(CLUSTER_L + ew / 2.0, CLUSTER_R - ew / 2.0))
-		out.append({"id": "e", "at": a + Vector2(ex, top_y - 4 - E_SIZE.y / 2.0) * uu, "r": ew / 2, "action": &"interact", "word": word})
-	var top := s.position.y + (PAD + SMALL_R) * uu
-	var right := s.end.x - (PAD + SMALL_R) * uu
-	out.append({"id": "pause", "at": Vector2(right, top), "r": SMALL_R})
-	out.append({"id": "links", "at": Vector2(right - (SMALL_R * 2 + 6) * uu - 8 * uu, top), "r": SMALL_R, "wide": 16})
-	out.append({"id": "reload", "at": Vector2(right, top + (SMALL_R * 2 + 6) * uu), "r": SMALL_R, "action": &"reload"})
+		out.append({"id": "dash", "at": corner + DASH_OFF * uu, "r": DASH_R, "action": &"dash"})
+		out.append({"id": "reload", "at": corner + RELOAD_OFF * uu, "r": SMALL_R, "action": &"reload"})
+		var keyed := module_buttons()
+		for i in mini(keyed.size(), MOD_OFF.size()):
+			out.append({"id": "mod%d" % i, "at": corner + MOD_OFF[i] * uu, "r": BTN_R, "action": keyed[i]["action"], "module": keyed[i]["id"]})
+	# E has no button: it is a quick tap on the aim stick (tap_interact). With the sticks away (the
+	# Rewire overlay) the overlay's own LEAVE card is the way back.
+	var top := s.position.y + (PAD_R + SMALL_R) * uu
+	out.append({"id": "pause", "at": Vector2(s.end.x - (PAD_R + SMALL_R) * uu, top), "r": SMALL_R})
+	# LINKS under pause, in the margin (it sat on the minimap); its "!" is the TAB button's.
+	var lw := _word_tex("LINKS", "bone").get_width() / 2.0   # half the plate (art px)
+	out.append({"id": "links", "at": Vector2(s.end.x - (PAD_R + lw) * uu, top + (SMALL_R + 4 + E_SIZE.y / 2.0) * uu), "r": SMALL_R, "wide": lw})
 	return out
 
 
@@ -296,6 +317,17 @@ func release_all() -> void:
 	_mouse_claim = false
 
 
+var taps := 0                   ## aim-stick taps that pressed E (tests)
+var _tap_until := 0             ## msec the tap's `interact` is let go
+
+
+## The aim stick's quick tap: E, held TAP_HOLD_MS.
+func tap_interact() -> void:
+	taps += 1
+	_press(&"interact", true)
+	_tap_until = Time.get_ticks_msec() + TAP_HOLD_MS
+
+
 func _button_down(b: Dictionary) -> void:
 	match String(b["id"]):
 		"pause":
@@ -361,6 +393,8 @@ func touch(i: int, p: Vector2, down: bool) -> bool:
 				_press(&"weapon_next", true)
 			"move", "aim":
 				h["base"] = _clamp_base(p)
+				h["at"] = Time.get_ticks_msec()
+				h["peak"] = 0.0
 		_held[i] = h
 		return kind != "drawer" and kind != "room"
 	if not _held.has(i):
@@ -378,6 +412,9 @@ func touch(i: int, p: Vector2, down: bool) -> bool:
 			set_move(Vector2.ZERO)
 		"aim":
 			set_aim(Vector2.ZERO)
+			# A quick tap that never left the dead zone is E (it aimed at nothing and fired nothing).
+			if float(held.get("peak", 1.0)) < DEAD and Time.get_ticks_msec() - int(held.get("at", 0)) <= TAP_MS and interact_word() != "":
+				tap_interact()
 		"room":
 			if (Vector2(held["start"]) - p).length() <= TAP * u() and game.held.is_empty() and game.offer_held.is_empty():
 				layout.set_open(false)   # a tap on the dimmed room puts the drawer back
@@ -398,7 +435,9 @@ func drag(i: int, p: Vector2) -> bool:
 		"move":
 			set_move((p - Vector2(h["base"])) / (STICK_R * u()))
 		"aim":
-			set_aim((p - Vector2(h["base"])) / (STICK_R * u()))
+			var v := (p - Vector2(h["base"])) / (STICK_R * u())
+			h["peak"] = maxf(float(h.get("peak", 0.0)), v.length())
+			set_aim(v)
 		"edge":
 			if p.x - Vector2(h["start"]).x > SWIPE * u():
 				layout.set_open(true)
@@ -469,6 +508,9 @@ func _mouse(m: InputEventMouse) -> bool:
 func _process(_delta: float) -> void:
 	if game == null or not is_instance_valid(game):
 		return
+	if _tap_until > 0 and Time.get_ticks_msec() >= _tap_until:
+		_tap_until = 0
+		_press(&"interact", false)
 	if not controls_shown():
 		# A menu or the drawer came up under the thumbs: they let go (the tab's own finger stays).
 		for i: int in _held.keys():
@@ -495,7 +537,8 @@ func _draw() -> void:
 	if not controls_shown():
 		return
 	_draw_reticle()
-	_blit(_pill_texture(), pill_rect().position, 0.92)
+	var pr := pill_rect()
+	draw_texture_rect(_pill_texture(), Rect2(pr.position.round(), pr.size), false, Color(1, 1, 1, 0.92))
 	# The sticks: a faint ring at rest, the live one under the thumb.
 	for kind: String in ["move", "aim"]:
 		if turn_held():
@@ -503,20 +546,26 @@ func _draw() -> void:
 		var finger := _finger(kind)
 		var base := Vector2(finger["base"]) if not finger.is_empty() else (move_rest() if kind == "move" else aim_rest())
 		var v := move if kind == "move" else aim
-		var col := "mint" if kind == "move" else ("red" if aim.length() > FIRE_AT else "orange")
+		# Something in reach: the aim stick at rest goes gold and names what a tap does.
+		var word := interact_word() if kind == "aim" and aim.length() < DEAD else ""
+		var col := "mint" if kind == "move" else ("gold" if word != "" else ("red" if aim.length() > FIRE_AT else "orange"))
 		var ring := _disc_tex(STICK_R, col, false)
-		_blit_c(ring, base, HELD_A if not finger.is_empty() else IDLE_A * 0.6)
+		_blit_c(ring, base, HELD_A if not finger.is_empty() or word != "" else IDLE_A * 0.6)
 		var knob := _disc_tex(KNOB_R, col, true)
-		_blit_c(knob, base + v * STICK_R * uu, HELD_A if not finger.is_empty() else IDLE_A)
+		_blit_c(knob, base + v * STICK_R * uu, HELD_A if not finger.is_empty() or word != "" else IDLE_A)
+		if word != "":
+			_blit_c(_text_tex(word, "gold"), base + v * STICK_R * uu - Vector2(0, (KNOB_R + 7) * uu), 1.0)
 	for b in buttons():
 		var held := _button_held(String(b["id"]))
 		var a := HELD_A if held else IDLE_A + 0.15
 		var id := String(b["id"])
 		if b.has("word"):
-			_blit_c(_word_tex("E " + String(b["word"]), "gold"), b["at"], 0.95)
+			_blit_c(_word_tex(String(b["word"]), "gold"), b["at"], 0.95)
 			continue
 		if id == "links":
 			_blit_c(_word_tex("LINKS", "bone"), b["at"], a)
+			if game.buff_bar != null and game.buff_bar.nudge:   # the TAB button's first-run "!"
+				_blit_c(BuffBar.badge_tex(), Vector2(b["at"]) + Vector2(float(b["wide"]) - 2, -E_SIZE.y / 2.0) * uu, 1.0)
 			continue
 		var col := "gold" if id == "dash" else ("cyan" if id.begins_with("mod") else "bone")
 		_blit_c(_disc_tex(int(b["r"]), col, held), b["at"], a)
@@ -696,14 +745,16 @@ func _pill_buf() -> KitBuf:
 	var max_r := int(c.get("max_rounds", 0))
 	var endless := bool(c.get("endless", false)) or game.endless
 	var plus := int(c.get("plus", 0))
-	var key := "touch|pill|%d|%d|%d|%s|%d|%d|%d|%d" % [hearts, hmax, bits, look, rounds, max_r, int(endless), plus]
+	var keys := game.hud.status.keys_held() if game != null and game.hud != null and game.hud.status != null else 0
+	var key := "touch|pill|%d|%d|%d|%s|%d|%d|%d|%d|%d" % [hearts, hmax, bits, look, rounds, max_r, int(endless), plus, keys]
 	if _pill_cache.has(key):
 		return _pill_cache[key]
 	_pill_cache.clear()
 	var gun := KitForge.gun_small(look) if look != "" else null
 	var bits_s := str(bits)
 	var row1 := maxi(1, hmax) * 8 - 1
-	var row2 := 6 + 2 + KitArt.text_width(bits_s, true)
+	var key_buf := KitReadout.key(true) if keys > 0 else null   # the status bar's key card, held
+	var row2 := 6 + 2 + KitArt.text_width(bits_s, true) + ((4 + key_buf.w) * keys if key_buf != null else 0)
 	var gun_w := (gun.w if gun != null else 0)
 	var pips := mini(max_r, 12)
 	var row3 := gun_w + 3 + maxi(pips * 3, KitArt.text_width("%d/%d" % [rounds, max_r]) if max_r > 12 else 0) + (10 if plus > 0 else 0)
@@ -721,6 +772,8 @@ func _pill_buf() -> KitBuf:
 	y += 10
 	g.blit(KitArt.sprite("bit", 0), 5, y + 2)
 	KitArt.text(g, bits_s, 13, y, KitArt.c("gold", 4), true, Color.WHITE, KitArt.ink())
+	for i in keys:
+		g.blit(key_buf, 13 + KitArt.text_width(bits_s, true) + 4 + i * (key_buf.w + 4), y + 3)
 	y += 14
 	if gun != null:
 		g.blit(gun, 5, y)

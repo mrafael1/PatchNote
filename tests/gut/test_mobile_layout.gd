@@ -59,11 +59,11 @@ func after_all() -> void:
 			ResourceLoader.load_threaded_get(path)
 
 
-func _boot(phone: bool, stage_no := 1) -> void:
+func _boot(phone: bool, stage_no := 1, size := Mobile.PREVIEW) -> void:
 	Mobile.force = 1 if phone else 0
 	if phone:
 		_size_was = Vector2i(get_tree().root.size)
-		get_tree().root.size = Mobile.PREVIEW   # headless runs a tiny window: the 20:9 preview's
+		get_tree().root.size = size   # headless runs a tiny window: the 20:9 preview's
 	CardGame.next_seed = 7
 	CardGame.next_stage_no = stage_no
 	game = (load("res://card/card_game.tscn") as PackedScene).instantiate()
@@ -273,3 +273,98 @@ func test_the_floor_light_is_drawn_per_art_pixel() -> void:
 	RoomView.art_light = false
 	game.room_view.show_room(game.room())
 	assert_false(game.room_view.lit_by_art(), "the old per-screen-px path")
+
+
+# --- the phone HUD fixes (a real 2712 x 1220 phone, owner 2026-12-18) ----------------------------
+
+func _rect_of(b: Dictionary, t: TouchControls) -> Rect2:
+	var half := Vector2(float(b.get("wide", b["r"])), TouchControls.E_SIZE.y / 2.0 if b.has("wide") else float(b["r"])) * t.u()
+	return Rect2(Vector2(b["at"]) - half, half * 2.0)
+
+
+## LINKS off the minimap, the pill off the room, R under the right thumb, nothing past the screen.
+func _check_layout(size: Vector2i, pill_in_margin: bool) -> void:
+	await _boot(true, 1, size)
+	var t := game.touch
+	var screen := Rect2(Vector2.ZERO, Vector2(size))
+	var links := _rect_of(t.button("links"), t)
+	assert_false(links.intersects(t.map_rect()), "%s: LINKS is off the minimap" % size)
+	assert_true(screen.encloses(links), "%s: LINKS is whole on the screen" % size)
+	assert_false(links.intersects(_rect_of(t.button("pause"), t)), "%s: LINKS clear of pause" % size)
+	var r: Dictionary = t.button("reload")
+	assert_gt(Vector2(r["at"]).y, size.y / 2.0, "%s: R is in the lower half" % size)
+	assert_gt(Vector2(r["at"]).x, size.x * 0.6, "%s: ...on the right thumb's side" % size)
+	if pill_in_margin:
+		assert_false(t.pill_rect().intersects(t.room_rect()), "%s: the pill is in the left margin, off the room" % size)
+	assert_true(screen.encloses(t.pill_rect()))
+	for id: String in ["dash", "reload", "pause"]:
+		assert_true(screen.encloses(_rect_of(t.button(id), t)), "%s: %s is whole on the screen" % [size, id])
+	assert_gt(Vector2(t.button("dash")["at"]).x, t.room_rect().end.x - 30 * t.u(), "%s: DASH hugs the right edge" % size)
+
+
+func test_the_phone_hud_does_not_overlap_at_the_phones_own_size() -> void:
+	await _check_layout(Vector2i(2712, 1220), true)
+
+
+func test_the_phone_hud_does_not_overlap_at_20_9_small() -> void:
+	await _check_layout(Vector2i(1200, 540), true)
+
+
+func test_the_phone_hud_does_not_overlap_at_16_9() -> void:
+	await _check_layout(Vector2i(1280, 720), true)
+
+
+func test_a_phone_hides_the_status_bar_and_the_tab_button() -> void:
+	await _boot(true)
+	await wait_physics_frames(2)
+	assert_false(game.hud.status.visible, "the hearts and bits are on the pill only")
+	assert_false(game.hud_links.visible)
+	assert_true(game.buff_bar.no_button, "no TAB button: LINKS is a touch button")
+	assert_eq(game.buff_bar.button_rect().size.x, 0.0)
+	assert_eq(game.buff_bar.position, game.hud.position + Vector2(game.hud.status_at), "the passives take the status bar's place")
+	assert_true(game.touch.button("e").is_empty(), "no floating E button")
+
+
+func test_a_desktop_keeps_the_status_bar_and_the_tab_button() -> void:
+	await _boot(false)
+	await wait_physics_frames(2)
+	assert_true(game.hud.status.visible)
+	assert_true(game.hud_links.visible)
+	assert_false(game.buff_bar.no_button)
+	assert_gt(game.buff_bar.button_rect().size.x, 0.0)
+
+
+func test_a_quick_tap_on_the_aim_stick_is_e_and_a_drag_is_not() -> void:
+	await _boot(true)
+	var t := game.touch
+	var a := t.aim_rest()
+	# Nothing in reach: a tap does nothing.
+	assert_eq(t.interact_word(), "")
+	t.touch(1, a, true)
+	t.touch(1, a, false)
+	assert_eq(t.taps, 0, "nothing in reach: no E")
+	# An offer by the player.
+	game.call(&"_show_offer", game.offers.call(&"debug_next", game.card))
+	await wait_physics_frames(2)
+	game.player.global_position = game.offer_spot + Vector2(-40, 20)
+	await wait_physics_frames(2)
+	assert_eq(t.interact_word(), "TAKE")
+	# A drag past the dead zone aims and fires, and is never E.
+	t.touch(1, a, true)
+	t.drag(1, a + Vector2(-1, 0) * TouchControls.STICK_R * t.u())
+	assert_true(Input.is_action_pressed(&"shoot"))
+	t.drag(1, a)
+	t.touch(1, a, false)
+	assert_eq(t.taps, 0, "a drag is an aim, not E")
+	assert_false(Input.is_action_pressed(&"interact"))
+	# A quick tap inside the dead zone: E, and no shot.
+	t.touch(1, a, true)
+	assert_false(Input.is_action_pressed(&"shoot"))
+	t.touch(1, a, false)
+	assert_eq(t.taps, 1, "a tap is E")
+	assert_true(Input.is_action_pressed(&"interact"))
+	assert_false(Input.is_action_pressed(&"shoot"), "and fires nothing")
+	var until := Time.get_ticks_msec() + TouchControls.TAP_HOLD_MS + 60   # the hold is real time
+	while Time.get_ticks_msec() < until:
+		await wait_physics_frames(1)
+	assert_false(Input.is_action_pressed(&"interact"), "let go again")

@@ -46,10 +46,13 @@ const BTN_PAD := 6
 const BTN_TIP := "LINKS + CODEX"
 const PULSE_S := 0.5          ## s a pulse frame holds
 var nudge := false
+var no_button := false        ## a phone: its own LINKS button stands in (TouchControls)
 
 
 ## The button's box in this node's parent's art px.
 func button_rect() -> Rect2:
+	if no_button:
+		return Rect2(position + Vector2(size().x, 0), Vector2(0, KitRoute.BUFF_H))
 	return Rect2(position + Vector2(size().x + BTN_GAP, 0), Vector2(button_w(), KitRoute.BUFF_H))
 
 
@@ -410,6 +413,8 @@ func _process(_delta: float) -> void:
 
 ## Polish (owner 2026-12-16): the LINKS button, its first-run nudge, its tag when hovered.
 func _draw_button() -> void:
+	if no_button:
+		return
 	var hot := button_hot()
 	var calm := SaveGame.reduce_flashing()
 	var lit := nudge and not calm and int(Time.get_ticks_msec() / (PULSE_S * 1000.0)) % 2 == 1

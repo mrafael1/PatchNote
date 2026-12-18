@@ -7308,6 +7308,13 @@ func _place_buff_bar() -> void:
 	var at := hud.position + Vector2(hud.status_at)
 	var sz := Vector2(KitReadout.status_size(hud.hearts_max(), bits, hud.keys_needed))
 	buff_bar.position = at + Vector2(sz.x + HudLinks.GAP, 0)
+	if mobile != null:
+		# A phone: the hearts, the bits and the key are on the combat pill and LINKS is a touch
+		# button, so the status bar, its leads and the TAB button go; the passives take its place.
+		hud.status.visible = false
+		hud_links.visible = false
+		buff_bar.no_button = true
+		buff_bar.position = at
 	# M116.2: the Timer's par clock right of the buff bar, centred on the status bar's height.
 	par_tag_at = Vector2(buff_bar.button_rect().end.x + PAR_GAP, buff_bar.position.y + floorf((sz.y - KitMods.PAR_H) / 2.0))   # Polish: past the LINKS button
 	hud_links.status = Rect2(at, sz)
