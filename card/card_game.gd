@@ -37,7 +37,7 @@ extends Node2D
 ## way out swaps BOOT SECTOR in place (_corridor_to_run): no reload, the run goes on.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M156.1"
+const BUILD := "M160.1"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -89,6 +89,10 @@ static var no_carriers := false        ## M106: a test turns the carriers off (o
 ## KEY STAGE (shown as STAGE 1); 1 is the old first stage (THE BOARD, shown as STAGE 2), 2 THE HEAP,
 ## 3 THE KERNEL. Content keeps its stage numbers; only the shown number is one more (shown_stage).
 static var next_stage_no := 0
+## M159 (mockup v60): the variant a dev boot's stage plays ("": the slot's own; `-- --variant=` too).
+## A dev boot (next_stage_no, --stage=) never draws one by the seed: its stages play what this says.
+static var next_variant := ""
+var _boot_variant := "-"   ## M159: "-": next_stage picks by the seed; else the dev boot's variant
 ## M84: a test or a tool sets the run's difficulty (-1: `-- --difficulty=easy|normal`, else EASY; a
 ## real boot reads the last choice, M86: the start screen changes it).
 static var next_difficulty := -1
@@ -431,6 +435,11 @@ var gravity_said := false
 ## M110a: the map event of a stage past THE KERNEL running in the room shown (StageRoom.event; null
 ## none), stage 4's over-the-bodies marks, and whether Blob spoke of the first tear.
 var stage_event: StageEvent
+var greybox: SandboxDrops   ## M159a: SANDBOX's GREYBOX (null in any other stage)
+var drift: CloudDrift       ## M159b: THE CLOUD's DRIFT (null in any other stage)
+var arcs: PsuArcs           ## M159c: POWER SUPPLY's ARC (null in any other stage)
+var restore: BinRestore     ## M159d: RECYCLE BIN's RESTORE (null in any other stage)
+var full_clear_done := false   ## M160: this stage's FULL STAGE CLEAR has paid (once a stage)
 var raster_marks: RasterMarks
 var tear_said := false
 ## M111a: stage 5's floor marks (the echo lines, the link beams, a marked ghost) and whether Blob
@@ -555,12 +564,18 @@ func _ready() -> void:
 			boot_room = a.trim_prefix("--room=")
 		elif a.begins_with("--stage="):
 			next_stage_no = int(a.trim_prefix("--stage="))
+		elif a.begins_with("--variant="):
+			next_variant = a.trim_prefix("--variant=")
 	var boot_stage := next_stage_no
 	next_stage_no = 0
+	if boot_stage > 0:
+		_boot_variant = next_variant   # M159: the dev boot's stage plays this, the ones before it their own
+	next_variant = ""
 	# M110a: a dev boot (--stage=N, a tool's or a test's next_stage_no) may go past the run's last
 	# stage, up to the last one built (Tuning.card_stages_built: stage 4, THE RASTER).
 	while stage_no < mini(boot_stage, maxi(Tuning.card_stages, Tuning.card_stages_built)):
 		next_stage()   # the stages before it are built and thrown away: the streams stay in step
+	_boot_variant = "-"
 	if boot_room != "":
 		dev_room(boot_room)
 	root.size_changed.connect(_layout)
@@ -806,7 +821,7 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 
 	# M85: stage 0, the KEY STAGE. M86: the tutorial's fixed map instead (no draw at all).
 	stage = CardTutorial.stage() if tut else (CardTraining.stage() if train else StageGen.generate(RunState.director_rng, -1, stage_no))
-	room_view.biome = stage.biome   # M115: the first stage's look too (the BOOT SECTOR's)
+	room_view.biome = stage.look()   # M115: the first stage's look too (the BOOT SECTOR's)
 	room_view.live = not tut and not train   # M150: a run's rooms are live (not the tutorial's, the training ground's)
 	if not tut and not train:
 		CardOffers.mark(stage)   # M106: the carrier rooms
@@ -986,6 +1001,9 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 	network_marks = NetworkMarks.new()   # M111a: stage 5's floor marks (it finds nothing before)
 	network_marks.name = "NetworkMarks"
 	world.add_child(network_marks)
+	var sniper_marks := SniperMarks.new()   # M158: the snipers' rays, cones and reticles
+	sniper_marks.name = "SniperMarks"
+	world.add_child(sniper_marks)
 	source_marks = SourceMarks.new()   # M112a: stage 6's floor marks and its caret (it finds nothing before)
 	source_marks.name = "SourceMarks"
 	world.add_child(source_marks)
@@ -1179,6 +1197,8 @@ func enter_room(index: int, from: String) -> void:
 			var foe := CardFoes.spawn(s[0], at, stage.stage_no)
 			if foe != null:
 				foe.set_meta(SPAWN_KEY, foe_key)
+				if restore != null:
+					foe.set_meta(BinRestore.ID_META, String(s[0]))   # M159d: what its file restores
 				if String(s[0]) != "boss" and foe.get(&"card_boss") != true:   # M117: no boss sleeps (the tutorial's INSTALLER.EXE)
 					# M105: it goes about its business a moment before it aggroes (EnemyCommon.asleep).
 					# M146: the corridor's sleepers sleep until shot (CardTutorial.sleep_for), set
@@ -1200,6 +1220,14 @@ func enter_room(index: int, from: String) -> void:
 	_carrier_pending = (tutorial == null or not r.carry.is_empty()) and not no_carriers and r.offer and not r.cleared and not r.carry_done
 	_gravity_room(r)
 	_event_room(r)
+	if greybox != null:
+		greybox.enter(r)   # M159a: its boxes stand; a fight drops more
+	if drift != null:
+		drift.enter(r)   # M159b: its cloud banks
+	if arcs != null:
+		arcs.enter(r)   # M159c: its capacitors
+	if restore != null:
+		restore.enter(r)   # M159d: no file carries over
 	if key == &"floor" and r.kind == StageRoom.ELITE and (key_room < 0 or key_room == current):
 		_drop_key(key_spot)   # left behind: it waits where it fell
 	if r.kind == StageRoom.BOSS and r.cleared:
@@ -1404,7 +1432,8 @@ func _physics_process(delta: float) -> void:
 	if _carrier_pending and Engine.get_physics_frames() > _spawned_frame:
 		_carrier_pending = false
 		_pick_carrier(r)
-	if not r.cleared and Engine.get_physics_frames() > _spawned_frame + 1 and enemies_left() == 0:
+	if not r.cleared and Engine.get_physics_frames() > _spawned_frame + 1 and enemies_left() == 0 \
+			and (restore == null or restore.pending() == 0):   # M159d: a deleted file still waits
 		r.cleared = true
 		rooms_cleared += 1
 		if room_view.contam.cleanse(last_kill_at):   # M148: the cleanse runs out from the last kill
@@ -1443,6 +1472,7 @@ func _physics_process(delta: float) -> void:
 			_last_hits = room_hits
 			_last_secs = (Engine.get_physics_frames() - _spawned_frame) / 60.0
 			offers.cleared += 1
+			full_clear()   # M160: the stage's last fight room
 	for action: StringName in [&"open_pack", &"reload", &"interact", FUSE]:
 		if (action == &"reload" or action == &"open_pack" or action == FUSE) and turn_fight():
 			continue   # M128.2: in a turn fight R is the panel's RELOAD (an action on your turn), never a timed reload; M134.1: PACK and FUSE too
@@ -1540,7 +1570,8 @@ func _process(delta: float) -> void:
 	slow_veil.on = slow_now != null and bool(slow_now.get(&"active"))
 	slow_veil.meter = float(slow_now.get(&"meter")) if slow_now != null else 1.0
 	# While the room is washed out the player and its shots draw above the wash.
-	var above := 2 if slow_veil.shown() or slow_veil.on else 0
+	# M159b: in THE CLOUD the player and its shots draw over the cloud banks (z 1) too.
+	var above := 2 if slow_veil.shown() or slow_veil.on or drift != null else 0
 	if is_instance_valid(player) and player.z_index != above:
 		player.z_index = above
 	if above > 0 or _shots_raised:
@@ -3578,6 +3609,12 @@ func _event_room(r: StageRoom) -> void:
 
 
 func _end_event() -> void:
+	if greybox != null:
+		greybox.stop()   # M159a: GREYBOX ends with the fight
+	if arcs != null:
+		arcs.stop()   # M159c: so does ARC
+	if restore != null:
+		restore.stop()   # M159d: and RESTORE
 	if is_instance_valid(stage_event):
 		stage_event.queue_free()
 	stage_event = null
@@ -4442,6 +4479,8 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 	card.each(&"on_enemy_died", [enemy])
 	var at := (enemy as Node2D).global_position if enemy is Node2D else Vector2.ZERO
 	last_kill_at = at
+	if restore != null:
+		restore.on_kill(enemy, at)   # M159d: its deleted file
 	var inside := StageRoom.floor_rect().grow(-12.0)
 	# M143: what it leaves on the floor, at its feet (kept for the stage; no stream).
 	room_view.mark_kill(at + Vector2(0, _feet(enemy)), FloorMarks.kind_for(CardFoes.look_of(enemy), enemy.get(&"card_boss") == true,
@@ -4495,7 +4534,8 @@ func _on_enemy_killed(enemy: Node, info: RefCounted) -> void:
 		# M155: the armory sells no gun now: in the late stages the elite drops one more often and rarer.
 		var late: Variant = Tuning.card_elite_late_weights.get(stage_no)
 		if gun_chance(Tuning.card_elite_gun_chance if late == null else Tuning.card_elite_late_gun_chance, at):
-			drop_gun(at, Vector2(0, 70), drop_weights() if late == null else (late as Array))
+			# M156.2: the elite's own line (its key, or why there is none) stays: the gun is on the floor.
+			drop_gun(at, Vector2(0, 70), drop_weights() if late == null else (late as Array), true)
 	if enemy.get(&"card_no_bits") == true:
 		return   # M79a: a fork's thread drops nothing
 	var hoard := int(enemy.get(&"heap_bits")) if enemy.get(&"heap_bits") != null else 0
@@ -4990,10 +5030,21 @@ func next_stage() -> void:
 	stage_log.append(_stage_entry())   # M119: before the stage number moves (recompile_used() reads it)
 	_stage_from_msec = play_msec
 	stage_no += 1
-	_swap_in(StageGen.generate(RunState.director_rng, -1, stage_no))   # M79a: stage 2 is THE HEAP
-	perch.say("STAGE %d. STAY SHARP." % shown_stage(stage_no))
+	var s := StageGen.generate(RunState.director_rng, -1, stage_no)   # M79a: stage 2 is THE HEAP
+	s.variant = variant_for(stage_no, s)   # M159: no draw: the seed's pick, or the dev boot's
+	_swap_in(s)
+	var vname := StageVariants.title(s.variant)
+	perch.say("STAGE %d. STAY SHARP." % shown_stage(stage_no) if vname == "" else "STAGE %d: %s. STAY SHARP." % [shown_stage(stage_no), vname])
 	if reroll_back:
 		perch.on_reroll_reset(STAGE_WIPE * 0.6)   # Polish (owner 2026-12-15): "REROLL RESET" over the terminal, once the wipe is in
+
+
+## M159: the variant stage `no` (`s`, just drawn) plays: a dev boot's (its own stage only), else the
+## seed's pick (StageVariants.pick).
+func variant_for(no: int, _s: Stage) -> String:
+	if _boot_variant != "-":
+		return _boot_variant if StageVariants.OF.get(no, "") == _boot_variant else ""
+	return StageVariants.pick(RunState.run_seed, no)
 
 
 ## M146 (from next_stage, same order): stage `s` in place of the one played: the key card, the
@@ -5039,10 +5090,44 @@ func _swap_in(s: Stage, from := "", west_done := false) -> void:
 	hud.boss_frac = -1.0
 	hud.forget_map()
 	room_view.forget()
-	room_view.biome = stage.biome
+	room_view.biome = stage.look()   # M159: a variant's look
 	room_view.live = true   # M150: a drawn stage (the corridor's handoff too)
+	if greybox != null:
+		greybox.queue_free()
+		greybox = null
+	if stage.variant == "sandbox":
+		greybox = SandboxDrops.new()   # M159a: GREYBOX, for this stage (its boxes stay with it)
+		greybox.name = "Greybox"
+		greybox.game = self
+		world.add_child(greybox)
+	if drift != null:
+		drift.queue_free()
+		drift = null
+	if stage.variant == "cloud":
+		drift = CloudDrift.new()   # M159b: DRIFT, for this stage
+		drift.name = "Drift"
+		drift.game = self
+		world.add_child(drift)
+	if arcs != null:
+		arcs.queue_free()
+		arcs = null
+	if stage.variant == "psu":
+		arcs = PsuArcs.new()   # M159c: ARC, for this stage (burst capacitors stay burst)
+		arcs.name = "Arcs"
+		arcs.game = self
+		world.add_child(arcs)
+	if restore != null:
+		restore.queue_free()
+		restore = null
+	if stage.variant == "bin":
+		restore = BinRestore.new()   # M159d: RESTORE, for this stage
+		restore.name = "Restore"
+		restore.game = self
+		world.add_child(restore)
 	if room_view.signs != null:
 		room_view.signs = stage
+	full_clear_done = false   # M160: a new stage, a new 100%
+	hud.full_clear_at = -1
 	current = stage.start
 	player.global_position = StageRoom.floor_rect().get_center()
 	player.velocity = Vector2.ZERO
@@ -5087,7 +5172,7 @@ func sealed_room(r: StageRoom) -> bool:
 ## The room view goes dark now and the raster wipe clears it over `seconds` (real time).
 func _wipe(seconds: float, raster := false) -> void:
 	_swap_left = seconds
-	_veil.cover(seconds, stage.biome if stage != null else "", raster)
+	_veil.cover(seconds, stage.look() if stage != null else "", raster)
 
 
 func _player_kit() -> KitActor:
@@ -5602,13 +5687,16 @@ func drop_weights() -> Array[int]:
 ## helper, then the gun, on pick_rng), lands on the floor near `at` (world px), `off` from it, in
 ## the room on screen (the elite's and the champion's drop). Returns its id ("": none left).
 ## M155: `weights` overrides the stage's (the late elites', Tuning.card_elite_late_weights).
-func drop_gun(at: Vector2, off := Vector2(0, 70), weights: Array = []) -> String:
+## M156.2: `quiet`: SYSOP does not call the gun out (an elite's key line said just before stays).
+func drop_gun(at: Vector2, off := Vector2(0, 70), weights: Array = [], quiet := false) -> String:
 	var id := CardGuns.draw(self, RunState.pick_rng, drop_weights() if weights.is_empty() else weights, [], at)
 	if id == "":
 		return ""
 	var spot := free_spot(_clamp(at + off, StageRoom.floor_rect().grow(-70.0)))
 	floor_guns.place(id, current, spot, at)
 	var t := CardGuns.tier(id)
+	if quiet:
+		return id
 	perch.say("AN EPIC GUN!" if t >= CardGuns.EPIC else "A RARE GUN!" if t == CardGuns.RARE else "A GUN!",
 			KitArt.BLOB_SURPRISED if t >= CardGuns.RARE else KitArt.BLOB_HAPPY)
 	return id
@@ -5726,6 +5814,55 @@ func unseal_room() -> void:
 
 func room_sealed() -> bool:
 	return not _sealed.is_empty()
+
+
+## M160 (owner 2026-12-18): FULL STAGE CLEAR. The rooms of the stage that hold a fight (every room
+## with spawns but the boss's arena: normal, elite, cache, event rooms).
+func fight_rooms() -> Array[StageRoom]:
+	var out: Array[StageRoom] = []
+	if stage == null:
+		return out
+	for r in stage.rooms:
+		if r.kind != StageRoom.BOSS and not r.spawns.is_empty():
+			out.append(r)
+	return out
+
+
+## M160: when the last of the stage's fight rooms is cleared, once a stage (not the tutorial, not
+## the training ground, not a stage with no fight room): Tuning.card_full_clear_bits_base +
+## card_full_clear_bits_per_stage a stage in, and card_full_clear_hearts healed (at full health
+## card_full_clear_full_hp_bonus more bits instead). The beat: FullClearFx. No draw. True when it paid.
+func full_clear() -> bool:
+	if full_clear_done or tutorial != null or training != null or stage == null:
+		return false
+	var rooms := fight_rooms()
+	if rooms.is_empty():
+		return false
+	for r in rooms:
+		if not r.cleared:
+			return false
+	full_clear_done = true
+	var n := Tuning.card_full_clear_bits_base + Tuning.card_full_clear_bits_per_stage * stage_no
+	var hp := Component.find(player, Health) as Health if is_instance_valid(player) else null
+	var healed := false
+	if hp != null and hp.hp() < hp.max_hp():
+		hp.heal(Tuning.card_full_clear_hearts)
+		healed = true
+	else:
+		n += Tuning.card_full_clear_full_hp_bonus
+	par_fx(n, "100%")
+	hud.full_clear_at = Time.get_ticks_msec()
+	var fx := FullClearFx.new()
+	fx.name = "FullClear"
+	fx.bits = n
+	fx.healed = healed
+	fx.position = combo_banner.position + Vector2(0, 2)
+	_ui.add_child(fx)
+	if is_instance_valid(player):
+		FullClearFx.pulse(world, player.global_position)
+	sound.play(&"full_clear", 0.0)
+	perch.say("SECTOR 100% CLEAN. BONUS WIRED.", KitArt.BLOB_HAPPY)
+	return true
 
 
 ## M74f: the Timer's par beaten: `bits` are added now (and counted as found), and the beat plays
@@ -6464,13 +6601,17 @@ func _on_shot_hit(projectile: Node, target: Node, pos: Vector2) -> void:
 		card.each(&"on_shot_hit", [projectile, target, pos])   # M84: never the armory's dummy (Bank's crypto mines nothing there)
 
 
-func _on_shot_hit_wall(_projectile: Node, pos: Vector2, _normal: Vector2) -> void:
+func _on_shot_hit_wall(projectile: Node, pos: Vector2, _normal: Vector2) -> void:
 	KitFx.play(world, "fx_spark", pos, 20.0)
-	_cover_hit(pos)
+	if arcs != null and is_instance_valid(projectile):
+		arcs.on_wall_hit(pos, projectile.is_in_group(&"player_projectile"))   # M159c: a shot bursts a capacitor
+	_cover_hit(pos, Sniper.is_snipe(projectile))
 
 
 func _on_explosion(pos: Vector2, radius: float) -> void:
 	KitFx.blast(world, pos, radius)
+	if arcs != null:
+		arcs.on_blast(pos, radius)   # M159c
 	if room_view != null and room_view.props_break() and not (terminal != null and terminal.is_open):
 		var r := room()
 		for i in r.props.size():
@@ -6495,7 +6636,8 @@ const COVER_HP_OF := {"heap|crate_cyan": 2, "kernel|can_orange": 1}
 const COVER_REACH := 5.0      ## world px round a prop's body a shot's stop still counts
 
 
-func _cover_hit(pos: Vector2) -> void:
+## M158: a sniper's shot (`snipe`) breaks the prop it stops on outright.
+func _cover_hit(pos: Vector2, snipe := false) -> void:
 	if room_view == null or not room_view.props_break() or (terminal != null and terminal.is_open):
 		return
 	var r := room()
@@ -6504,7 +6646,7 @@ func _cover_hit(pos: Vector2) -> void:
 			continue
 		var hits := int(r.prop_hits.get(i, 0)) + 1
 		var hp := cover_hp(room_view.biome, String(r.props[i][0]))
-		if hits >= hp:
+		if hits >= hp or snipe:
 			break_prop(i)
 		else:
 			r.prop_hits[i] = hits

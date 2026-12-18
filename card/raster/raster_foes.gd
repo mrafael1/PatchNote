@@ -7,20 +7,21 @@ extends RefCounted
 ## draw) and returns its first pixel, as "racers" returns the pair's lead.
 ## M110b: the stage's elite ("throttler") and boss ("vsync", which moves itself: no Mover).
 
-const IDS: Array[String] = ["overheat", "zfighter", "tear", "deadpx", "shader"]
+const IDS: Array[String] = ["overheat", "zfighter", "tear", "deadpx", "shader", "raytracer"]
 const SCRIPTS := {
 	"overheat": "res://card/raster/raster_overheat.gd",
 	"zfighter": "res://card/raster/raster_zfighter.gd",
 	"tear": "res://card/raster/raster_tear.gd",
 	"deadpx": "res://card/raster/raster_deadpx.gd",
 	"shader": "res://card/raster/raster_shader.gd",
+	"raytracer": "res://card/raster/raster_raytracer.gd",   # M158a: the sniper turret
 	"throttler": "res://card/raster/raster_throttler.gd",   # M110b: the elite
 	"vsync": "res://card/raster/raster_vsync.gd",           # M110b: the boss
 }
 ## The body's box in world px (3 world px to the art px; the sprite is drawn by KitActor).
 const BOX := {
 	"overheat": Vector2(54, 48), "zfighter": Vector2(45, 45), "tear": Vector2(72, 36), "deadpx": Vector2(30, 30),
-	"shader": Vector2(42, 42), "throttler": Vector2(102, 96), "vsync": Vector2(204, 132),
+	"shader": Vector2(42, 42), "raytracer": Vector2(42, 48), "throttler": Vector2(102, 96), "vsync": Vector2(204, 132),
 }
 ## Where a cluster's pixels stand from its spawn point (world px), in order.
 const CLUSTER: Array[Vector2] = [Vector2(0, 0), Vector2(36, 0), Vector2(0, 36), Vector2(36, 36), Vector2(-36, 0)]

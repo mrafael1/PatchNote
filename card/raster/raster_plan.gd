@@ -14,7 +14,7 @@ extends RefCounted
 ##     (a dead pixel cluster counts CLUSTER bodies, a pair of racers 2).
 ##   - V-SYNC TEAR rooms: StageGen.event_rooms.
 
-const KINDS: Array[String] = ["overheat", "zfighter", "tear", "deadpx", "shader"]
+const KINDS: Array[String] = ["overheat", "zfighter", "tear", "deadpx", "shader", "raytracer"]   # M158a: + the sniper turret (no cap a room: owner 2026-12-18)
 const OLD := [["beetle", 34], ["bomb", 12], ["glitch", 12]]
 const ONE_EACH: Array[String] = ["deadpx", "shader"]
 const TWO_EACH: Array[String] = ["overheat", "zfighter", "tear"]
@@ -67,7 +67,7 @@ static func spawns(room: StageRoom, rng: RandomNumberGenerator, debut: String) -
 	for id in ids:
 		var spot := Vector2i(-1, -1)
 		for attempt in 60:
-			var c := Vector2i(rng.randi_range(3, StageRoom.cols - 4), rng.randi_range(4, StageRoom.rows - 4))
+			var c := Sniper.pick(id, rng, attempt) if Sniper.places(id) else Vector2i(rng.randi_range(3, StageRoom.cols - 4), rng.randi_range(4, StageRoom.rows - 4))   # M158: a sniper's own spots
 			if StageGen._free(room, c, taken) and (room.kind != StageRoom.ELITE or Vector2(c - mid).length() >= 5.0):
 				spot = c
 				break

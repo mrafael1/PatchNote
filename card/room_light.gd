@@ -79,10 +79,11 @@ const BEAM_CLEAR_S := 3.2  ## ...and once clear
 const BEAM_I := 0.2        ## its light
 const PHOSPHOR_S := 1.1    ## a triad's flare fades over this
 const LINE_S := 0.35       ## a kill's redrawn row
-const PACKET_EVERY := 0.16 ## M124.5: s between packets in a fight...
+const PACKET_EVERY := 0.3  ## M124.5: s between packets in a fight (M157: was 0.16)...
 const PACKET_CLEAR := 0.55 ## ...and once clear
 const PACKET_V := 150.0    ## art px/s (a boss's flood: twice that)
-const MAX_PACKETS := 28
+const MAX_PACKETS := 14   ## M157: was 28
+const PACKET_LIGHT := 0.16 ## M157: a packet's floor light, NETWORK's one light (was 0.26, with tray glow and a halo)
 const STEP_S := 0.1        ## M124.6: s per executed line in a fight...
 const STEP_CLEAR_S := 0.28 ## ...and once clear
 const TRACE := [1.0, 0.55, 0.3, 0.12]   ## the line run now, then the ones before it
@@ -706,21 +707,13 @@ func packet_at(p: Dictionary) -> Variant:
 func _gather_network() -> void:
 	if biome != "network":
 		return
-	var glow := (0.35 if clear_t >= 0.0 or not wake else 0.25 * power()) * (1.0 - boss_k)
-	for tr: Array in trays:
-		var a := Vector2(float(tr[2]), float(tr[1])) if bool(tr[0]) else Vector2(float(tr[1]), float(tr[2]))
-		var b := Vector2(float(tr[3]), float(tr[1])) if bool(tr[0]) else Vector2(float(tr[1]), float(tr[3]))
-		if segs.size() < MAX_SEGS:
-			segs.append(Vector4(a.x, a.y, b.x, b.y))
-			seg_i.append(SEG_I * glow)
-	var cyan := KitArt.c("cyan", 4)
-	var lime := KitArt.c("lime", 4)
+	# M157 (owner: "less light, one effect"): the packets' own small pool is the stage's one light;
+	# the trays no longer glow and a packet wears no halo (it read as a shot).
 	for p: Dictionary in packets:
 		var at: Variant = packet_at(p)
 		if at == null:
 			continue
-		_light(at, 14.0, 0.26)
-		halos.append([at, 5, cyan if bool(trays[int(p["tray"])][0]) else lime, 0.9])
+		_light(at, 12.0, PACKET_LIGHT)
 
 
 func _gather_raster() -> void:

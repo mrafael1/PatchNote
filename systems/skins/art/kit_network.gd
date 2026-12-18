@@ -17,7 +17,8 @@ const T := 16
 const FRAMES := {"ping": 3, "botmaster": 3, "bot": 3, "firewall": 3, "phisher": 3, "lagspike": 3, "pingring": 2,
 	# M111b: the elite, the boss (its tower, its cable ball, each with its face off) and its four nodes.
 	"mitm": 3, "ddos": 3, "ddos_off": 1, "ddos_ball": 3, "ddos_ball_off": 1,
-	"node_ping": 3, "node_bots": 3, "node_wall": 3, "node_lag": 3}
+	"node_ping": 3, "node_bots": 3, "node_wall": 3, "node_lag": 3,
+	"scanner": 3, "reroute": 3}   # M158b-c: the snipers (mockup v58)
 const NO_OUTLINE := ["pingring"]
 
 static var _tiles := {}
@@ -49,12 +50,54 @@ static func draw(name: String, f: int) -> KitBuf:
 			return ddos_ball(f)
 		"ddos_ball_off":
 			return ddos_ball(0, true)
+		"scanner":
+			return scanner(f)
+		"reroute":
+			return reroute(f)
 	if name.begins_with("node_"):
 		return node(f, name.trim_prefix("node_"))
 	return KitBuf.new(8, 8).rect(0, 0, 8, 8, Color.MAGENTA)
 
 
 # --- the enemies ----------------------------------------------------------------------------------
+
+## M158b PORT SCANNER (mockup v58): a rack box with LEDs and a grey dish on a mast, the dish's
+## feed cyan. Its tell (PORT OPEN): the LEDs and the feed red. Frame 1 walks the LEDs.
+static func scanner(f: int) -> KitBuf:
+	var r := KitArt.ramp("rack")
+	var c := KitArt.ramp("cyan")
+	var gr := KitArt.ramp("grey")
+	var rd := KitArt.ramp("red")
+	var b := KitBuf.new(22, 22)
+	var tell := f == 2
+	b.rect(3, 12, 16, 9, r[3]).rect(3, 12, 16, 1, r[4]).rect(4, 14, 14, 1, r[1]).rect(4, 18, 14, 1, r[1])
+	for i in 4:
+		var on := (i + f) % 2 == 0
+		b.put(5 + i * 3, 16, rd[3] if tell else (KitArt.c("lime", 3) if on else c[3]))
+	b.rect(10, 8, 2, 4, r[4])
+	for x in range(3, 19):
+		var dy := int(round(pow(absf(x - 10.5) / 7.5, 2.0) * 4.0))
+		b.put(x, 7 - (4 - dy), gr[3] if x < 11 else gr[2])
+		b.put(x, 8 - (4 - dy), gr[1])
+	b.rect(10, 2, 2, 3, gr[4])
+	b.rect(10, 1, 2, 2, rd[3] if tell else c[4])
+	return b
+
+
+## M158c REROUTE (mockup v58): a small relay box on the cable trays, two antennas, an eye in a
+## dark slot that brightens to white as it charges (its tell).
+static func reroute(f: int) -> KitBuf:
+	var r := KitArt.ramp("rack")
+	var l := KitArt.ramp("lime")
+	var b := KitBuf.new(16, 16)
+	var tell := f == 2
+	b.rect(3, 6, 10, 8, r[3]).rect(3, 6, 10, 1, r[4]).rect(3, 13, 10, 1, r[1])
+	b.rect(4, 3 - f % 2, 1, 3 + f % 2, r[4]).put(4, 2 - f % 2, l[3])
+	b.rect(11, 3, 1, 3, r[4]).put(11, 2, l[3])
+	b.rect(5, 8, 6, 3, KitArt.ink())
+	b.rect(6, 9, 4, 1, KitArt.WHITE if tell else l[2])
+	b.rect(4, 12, 8, 1, l[1])
+	return b
 
 ## PING (cyan: it shoots; it is the shot): a ball that bounces wall to wall, two sound bars behind it.
 static func ping(f: int) -> KitBuf:
@@ -493,25 +536,26 @@ static func room(cols: int, rows: int, doors: Array, blocks: Array, salt := 0) -
 			var px := cl * T
 			var py := r * T
 			for q: Array in [[2, 2], [12, 2], [2, 12], [12, 12]]:
-				b.rect(px + q[0], py + q[1], 2, 2, f[0]).put(px + q[0], py + q[1], f[4])
-			match KitArt.hash3(cl + salt * 131, r, 71) % 13:
+				b.rect(px + q[0], py + q[1], 2, 2, f[0]).put(px + q[0], py + q[1], f[3])
+			# M157 (readability): half as many stamps, in the floor's own ramp (blue digits read as text).
+			match KitArt.hash3(cl + salt * 131, r, 71) % 26:
 				0:
-					b.rect(px + 5, py + 7, 6, 2, f[4]).rect(px + 9, py + 5, 2, 6, f[4])
+					b.rect(px + 5, py + 7, 6, 2, f[3]).rect(px + 9, py + 5, 2, 6, f[3])
 				1:
-					KitArt.digits(b, bytes[KitArt.hash3(cl, r, 5 + salt) % 4], px + 4, py + 5, KitArt.c("cyan", 1))
+					KitArt.digits(b, bytes[KitArt.hash3(cl, r, 5 + salt) % 4], px + 4, py + 5, f[3])
 	# The cable trays: one every 5 rows, one every 9 columns, clamps along them.
 	var fw := (cols - 2) * T
 	var fh := (rows - 3) * T
 	for r: int in tray_rows(rows):
 		var ty := r * T + 5
 		b.rect(T, ty, fw, 6, i0).rect(T, ty + 1, fw, 1, KitArt.c("cyan", 1)).rect(T, ty + 3, fw, 1, KitArt.c("lime", 1)).rect(T, ty + 4, fw, 1, f[3])
-		for x in range(T + 6, x1 - 3, 18):
-			b.rect(x, ty - 1, 3, 8, f[4]).rect(x, ty - 1, 3, 1, KitArt.c("grey", 3))
+		for x in range(T + 6, x1 - 3, 36):   # M157: half the clamps, dimmer (they read as a fence)
+			b.rect(x, ty - 1, 3, 8, f[3]).rect(x, ty - 1, 3, 1, f[4])
 	for cl: int in tray_cols(cols):
 		var tx := cl * T + 5
 		b.rect(tx, 2 * T, 6, fh, i0).rect(tx + 1, 2 * T, 1, fh, KitArt.c("cyan", 1)).rect(tx + 3, 2 * T, 1, fh, KitArt.c("violet", 1))
-		for y in range(2 * T + 8, y1 - 3, 18):
-			b.rect(tx - 1, y, 8, 3, f[4]).rect(tx - 1, y, 8, 1, KitArt.c("grey", 3))
+		for y in range(2 * T + 8, y1 - 3, 36):
+			b.rect(tx - 1, y, 8, 3, f[3]).rect(tx - 1, y, 8, 1, f[4])
 	# The north face: rack units with ports and LEDs.
 	for x in range(T, x1):
 		if x > n_span.x and x < n_span.y:

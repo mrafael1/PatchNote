@@ -133,8 +133,10 @@ func _physics_process(delta: float) -> void:
 		if _mods_hit_wall(pos, normal):
 			return
 		if blast_radius > 0.0:
-			explode(pos, -1.0, null, normal, true)
-			return
+			if not (hot and _can_bounce(is_player, normal)):
+				explode(pos, -1.0, null, normal, true)
+				return
+			_blast(pos, -1.0)   # M160.1: a hot round that bounces blasts and flies on (the wall event below)
 		EventBus.projectile_hit_wall.emit(self, pos, normal)
 		if _dead:
 			return
@@ -158,6 +160,13 @@ func _hit_entity(target: Node, pos: Vector2, dir: Vector2, rid := RID()) -> bool
 		if m.hit_entity(self, target, pos):
 			return false   # a mod took the hit (sticky)
 	if blast_radius > 0.0:
+		if hot and pierce_left > 0 and not _dead:
+			# M160.1 (owner 2026-12-18: hot rounds cut the damage): a hot round (a perfect reload's)
+			# keeps its gun's pierce: it blasts on each body it passes and flies on; the last one ends it.
+			_blast(pos, -1.0, target)
+			pierce_left -= 1
+			_pierced.append(rid)
+			return true
 		explode(pos, -1.0, target)
 		return false
 	var health := Component.find(target, Health) as Health
@@ -236,6 +245,12 @@ func despawn() -> void:
 ## neither: none, as sticky's timed blast), then each mod's blasted(), then the despawn.
 ## M50.3b: each mod's blasting() runs first (Cluster's point blank sets the damage there).
 func explode(pos: Vector2, radius := -1.0, target: Node = null, normal := Vector2.ZERO, wall := false) -> void:
+	_blast(pos, radius, target, normal, wall)
+	_despawn()
+
+
+## The blast of explode() without the despawn (M160.1: a hot round blasts and flies on).
+func _blast(pos: Vector2, radius := -1.0, target: Node = null, normal := Vector2.ZERO, wall := false) -> void:
 	for m in _mods:
 		m.blasting(self, pos)
 	Explosion.blast(pos, blast_radius if radius < 0.0 else radius, damage, blast_knockback, &"blast",
@@ -246,7 +261,12 @@ func explode(pos: Vector2, radius := -1.0, target: Node = null, normal := Vector
 		EventBus.projectile_hit_wall.emit(self, pos, normal)
 	for m in _mods:
 		m.blasted(self, pos)
-	_despawn()
+
+
+## The shot bounces off this wall (the rules' bounces, then the weapon's own).
+func _can_bounce(is_player: bool, normal: Vector2) -> bool:
+	return is_player and normal != Vector2.ZERO \
+			and (bounces_used < RunState.rules.projectile_max_bounces or bounces_left > 0)
 
 
 func clear_pierced() -> void:

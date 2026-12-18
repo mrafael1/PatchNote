@@ -982,6 +982,17 @@ func test_m151_the_codex_reveal_snaps_each_link() -> void:
 	CardProfile.clear_discovered()
 
 
+## M160: FULL STAGE CLEAR plays its rising chime, once.
+func test_m160_a_full_stage_clear_chimes() -> void:
+	await _boot()
+	var rooms := game.fight_rooms()
+	for r in rooms:
+		r.cleared = true
+	assert_true(game.full_clear())
+	assert_false(game.full_clear())
+	assert_eq(_n(&"full_clear"), 1)
+
+
 func test_zz_every_key_was_reached_by_a_moment() -> void:
 	var missing: Array[String] = []
 	for key: StringName in SoundKit.CARD:

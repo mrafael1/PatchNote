@@ -41,6 +41,17 @@ const PAL := {
 	# M115 (owner 2026-12-10, mockup look A): stage 1's BIOS POST-screen blue floor (its walls wear "grey").
 	"bios": ["#050a52", "#081283", "#0b1fa8", "#2238cc", "#4a64f0"],
 	"olive": ["#2a2a14", "#4a4a24", "#6b6b34", "#8f8f4a", "#b8b874"],   # M115: the weapons wing's cases and cans
+	# M159a (mockup v60): SANDBOX's flat dev-grid grey (THE RASTER's variant).
+	"greybox": ["#30333a", "#3d4149", "#4c515b", "#626875", "#858c9b"],
+	# M159b (mockup v60): THE CLOUD's sky floor and its white cloud walls (THE NETWORK's variant).
+	# M159c (mockup v60): POWER SUPPLY's black steel (THE BOARD's variant).
+	"psu": ["#15161b", "#202229", "#2c2f38", "#3c404b", "#5a5f6c"],
+	# M159d (mockup v60): RECYCLE BIN's paper floor, its mesh walls and its manila folders.
+	"binpaper": ["#26261c", "#36362a", "#4a4a3a", "#64644e", "#86866a"],
+	"binmesh": ["#121610", "#1e2616", "#2c3822", "#3c4a2e", "#566a40"],
+	"folder": ["#4a3416", "#6e4e1e", "#9a7030", "#c49a4a", "#e8c878"],
+	"sky": ["#1c3354", "#244270", "#2f558e", "#4572ad", "#6e98cc"],
+	"cloud": ["#8aa6c8", "#b4c8e0", "#d4e2f0", "#eaf2fa", "#ffffff"],
 }
 const T := 16                                   ## a tile, in art px
 const WHITE := Color.WHITE

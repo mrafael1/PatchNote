@@ -10,7 +10,7 @@ extends Node2D
 const BAR := 6               ## art px a raster bar is high
 const SPREAD := 54.0         ## art px between a bar that starts to go and one that is gone
 const TIP := 3               ## art px of a bar's lit tip
-const RAMPS := {"boot": "mint", "heap": "cyan", "kernel": "violet", "raster": "orange", "network": "lime", "source": "gold"}
+const RAMPS := {"boot": "mint", "heap": "cyan", "kernel": "violet", "raster": "orange", "network": "lime", "source": "gold", "sandbox": "gold", "cloud": "cyan", "psu": "gold", "bin": "lime"}
 
 var size := Vector2.ZERO
 var ramp := "cyan"

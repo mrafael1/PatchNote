@@ -13,7 +13,8 @@ extends RefCounted
 
 const T := 16
 const FRAMES := {"overheat": 3, "zfighter": 3, "tear": 3, "deadpx": 3, "shader": 3, "frag": 2,
-	"throttler": 3, "vsync": 3, "vsync_off": 1}   # M110b: the elite, the boss, its screen off
+	"throttler": 3, "vsync": 3, "vsync_off": 1,   # M110b: the elite, the boss, its screen off
+	"raytracer": 3}   # M158a: the sniper turret (mockup v58)
 const NO_OUTLINE := ["frag"]
 
 static var _tiles := {}
@@ -39,10 +40,33 @@ static func draw(name: String, f: int) -> KitBuf:
 			return vsync(f)
 		"vsync_off":
 			return vsync(0, true)
+		"raytracer":
+			return raytracer(f)
 	return KitBuf.new(8, 8).rect(0, 0, 8, 8, Color.MAGENTA)
 
 
 # --- the enemies ----------------------------------------------------------------------------------
+
+## M158a RAYTRACER (mockup v58): a lens on a tripod. A grey housing, a magenta lens with a pale
+## pupil; its tell (the LOCK) turns the lens red with a white core. Frame 1 shifts the glint.
+static func raytracer(f: int) -> KitBuf:
+	var fin := KitArt.ramp("fin")
+	var m := KitArt.ramp("magenta")
+	var rd := KitArt.ramp("red")
+	var b := KitBuf.new(20, 22)
+	var tell := f == 2
+	for i in 7:
+		b.put(10 - i, 14 + i, fin[1]).put(10 + i, 14 + i, fin[1])
+	b.rect(10, 14, 1, 7, fin[2])
+	b.rect(8, 12, 5, 3, fin[2]).rect(8, 12, 5, 1, fin[3])
+	b.ball(10, 7, 6.5, 6.0, fin)
+	b.disc(10, 7, 4.2, m[1])
+	b.disc(10, 7, 3.2, rd[2] if tell else m[2])
+	b.disc(10, 7, 1.6, KitArt.WHITE if tell else m[3])
+	b.put(8 + f % 2, 5, KitArt.WHITE if not tell else rd[4])
+	b.rect(3, 6, 1, 3, fin[4]).rect(16, 6, 1, 3, fin[1])
+	return b
+
 
 ## Two white eyes, `gap` apart, `s` px a side; the pupils look inward, red on the tell.
 static func _eyes(b: KitBuf, x: int, y: int, tell: bool, gap := 4, s := 2) -> void:

@@ -12,6 +12,9 @@ const OPPOSITE := {"n": "s", "e": "w", "s": "n", "w": "e"}
 var stage_no := 1
 var grid := GRID
 var biome := ""
+## M159 (mockup v60): the stage standing in this slot ("": the slot's own; StageVariants). Set by the
+## game after the stage is drawn: not in text(), so the generator's digest does not see it.
+var variant := ""
 var rooms: Array[StageRoom] = []
 var links: Array = []              ## [[a, b]] room indexes, a < b
 var start := 0
@@ -131,6 +134,11 @@ func event_rooms() -> Array[int]:
 		if r.event != "":
 			out.append(r.index)
 	return out
+
+
+## M159: the look the stage wears: its variant's, else its slot's (biome).
+func look() -> String:
+	return variant if variant != "" else biome
 
 
 ## The rooms the player has been in, as indexes.

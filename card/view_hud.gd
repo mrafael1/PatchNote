@@ -50,6 +50,7 @@ const MAP_FADE := 0.12
 const MAP_PAD := 6.0                  ## art px around the map that count as "behind it" (a sprite's half)
 var map_covered := false
 var map_alpha := 1.0
+var full_clear_at := -1   ## M160: msec FULL STAGE CLEAR fired this stage (-1: not yet)
 var _fade_msec := -1
 ## M92: a heart was just lost: it flashes white and shakes, then lies empty (LOSS_MS in all).
 const LOSS_MS := 420
@@ -191,8 +192,10 @@ func boss_bar_shown() -> bool:
 	return boss_frac >= 0.0
 
 
+## M160.1 (owner 2026-12-18: the boss bar was under the passives bar): the boss bar sits under the
+## top row (the status bar, the passives, the map's top), on the room's north wall.
 func boss_bar_at() -> Vector2i:
-	return Vector2i((view_w - KitStage.BAR_W - 22) / 2, 4)
+	return Vector2i((view_w - KitStage.BAR_W - 22) / 2, status_at.y + KitReadout.BAR_H + 1)
 
 
 func map_origin() -> Vector2i:
@@ -249,6 +252,8 @@ func _process(_delta: float) -> void:
 	_sync_status()
 	if boss_frac >= 0.0 and boss_frac < _boss_shown - 0.0005:
 		_boss_hit_at = now
+	if full_clear_at >= 0 and now - full_clear_at < 700:
+		moved = true   # M160: the map lights gold
 	if moved or now - _lost_at < LOSS_MS + 60 or t != _tick or absf(boss_frac - _boss_shown) > 0.0005 or now - _key_pop < 300 or now - _refill_at < 2200 or now - _boss_hit_at < 120:
 		_tick = t
 		_boss_shown = boss_frac
@@ -317,6 +322,15 @@ func _draw_rest(calm: bool, now: int) -> void:
 				[gate[0], stage.boss] if gate.size() == 2 else [], stage.boss_open, key, grav, events).texture()
 	var at := Vector2(map_origin())
 	draw_texture(_map, at, Color(1, 1, 1, map_alpha))   # M92: see-through while something plays behind it
+	if stage.variant != "":
+		# M159 (mockup v60): a variant stage's name under the map, right-aligned to it.
+		var vn := StageVariants.title(stage.variant)
+		var tag := KitArt.tex_of("variant_tag|" + vn, func() -> KitBuf:
+			return KitArt.text_buf(vn, KitArt.c("gold", 3), false, null, KitArt.ink()))
+		var msz := Vector2(KitProps.minimap_size(stage.grid.x, stage.grid.y))
+		draw_texture(tag, at + Vector2(msz.x - tag.get_size().x, msz.y + 2), Color(1, 1, 1, map_alpha))
+	if full_clear_at >= 0:
+		_draw_full_clear(at, calm, now)
 	# M106: an offer room seen on the map shows the default module pip (which module: Anticipation's
 	# door sign) until its carrier dropped the chip.
 	for r in stage.rooms:
@@ -353,3 +367,36 @@ func _draw_buff(i: int, b: Array, calm: bool) -> void:
 	var fill := maxf(1.0, roundf(frac * BUFF_BAR))
 	draw_rect(Rect2(bar.position + Vector2.ONE, Vector2(fill, 2)), KitArt.c("red", 4) if low else KitArt.c("mint", 3))
 	draw_rect(Rect2(bar.position + Vector2.ONE, Vector2(fill, 1)), KitArt.c("red", 4) if low else KitArt.c("mint", 4))
+
+
+## M160 FULL STAGE CLEAR on the map: the fight rooms' pips light gold by depth (0-0.45 s), then a
+## gold frame closes round the map with a "100%" tag on it (kept for the stage). Under
+## reduce_flashing: all of it at once.
+const CLEAR_PIPS_S := 0.45
+func _draw_full_clear(at: Vector2, calm: bool, now: int) -> void:
+	var k := 9.0 if calm else (now - full_clear_at) / 1000.0
+	var deep := 1
+	for r in stage.rooms:
+		deep = maxi(deep, r.depth)
+	var gd := KitArt.ramp("gold")
+	for r in stage.rooms:
+		if r.kind == StageRoom.BOSS or r.spawns.is_empty() or not stage.seen(r.index):
+			continue
+		if k < CLEAR_PIPS_S * float(r.depth) / float(deep):
+			continue
+		var c := Vector2(KitProps.minimap_cell(r.cell)) + at + Vector2(KitProps.MAP_CW / 2 - 2, KitProps.MAP_CH / 2 - 2)
+		draw_rect(Rect2(c, Vector2(5, 5)), KitArt.alpha(KitArt.ink(), map_alpha))
+		draw_rect(Rect2(c + Vector2.ONE, Vector2(3, 3)), KitArt.alpha(gd[3], map_alpha))
+		draw_rect(Rect2(c + Vector2.ONE, Vector2.ONE), KitArt.alpha(gd[4], map_alpha))
+	if k < CLEAR_PIPS_S:
+		return
+	var msz := Vector2(KitProps.minimap_size(stage.grid.x, stage.grid.y))
+	var fr := Rect2(at - Vector2(2, 2), msz + Vector2(4, 4))
+	draw_rect(fr, KitArt.alpha(gd[2], map_alpha), false, 1.0)
+	draw_rect(fr.grow(1.0), KitArt.alpha(KitArt.ink(), map_alpha), false, 1.0)
+	var tag := KitArt.tex_of("full_clear_tag", func() -> KitBuf:
+		var b := KitBuf.new(KitArt.text_width("100%") + 6, 12)
+		b.rect(0, 0, b.w, b.h, KitArt.ink()).rect(1, 1, b.w - 2, b.h - 2, gd[2]).rect(1, 1, b.w - 2, 1, gd[4])
+		KitArt.text(b, "100%", 3, 2, KitArt.ink())
+		return b)
+	draw_texture(tag, fr.position + Vector2(-1, msz.y + 3), Color(1, 1, 1, map_alpha))

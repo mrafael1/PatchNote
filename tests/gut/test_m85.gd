@@ -187,7 +187,9 @@ func test_each_epic_drops_a_key_and_both_open_the_armory_door() -> void:
 	assert_true(game.stage.boss >= 0 and game.stage.elite >= 0, "with its elite and its boss")
 	assert_eq(game.stage.keys_needed, 0)
 	assert_eq(game.keys, 0, "the keys stay behind")
-	assert_eq(game.perch.line, "STAGE 2. STAY SHARP.", "shown as STAGE 2")
+	# M159: the seed may play the slot's variant (its name in the line).
+	var vn := StageVariants.title(game.stage.variant)
+	assert_eq(game.perch.line, "STAGE 2. STAY SHARP." if vn == "" else "STAGE 2: %s. STAY SHARP." % vn, "shown as STAGE 2")
 
 
 func test_a_key_left_on_the_floor_waits_in_its_room() -> void:

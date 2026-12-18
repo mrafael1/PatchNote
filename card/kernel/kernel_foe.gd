@@ -72,6 +72,8 @@ var _strafe := 1.0
 func in_sight(a: Vector2, b: Vector2) -> bool:
 	if not is_inside_tree():
 		return false
+	if CloudDrift.hides(self, a, b):
+		return false   # M159b: THE CLOUD's banks break sight both ways
 	var q := PhysicsRayQueryParameters2D.create(a, b, Tuning.LAYER_WORLD)
 	q.exclude = [get_rid()]
 	return get_world_2d().direct_space_state.intersect_ray(q).is_empty()
