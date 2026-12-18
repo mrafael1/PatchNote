@@ -327,9 +327,9 @@ func test_enemy_shots_are_faster_from_stage_4_and_untouched_before() -> void:
 func test_stage_4_numbers() -> void:
 	assert_eq(Tuning.card_s4_enemies, 1.9)
 	assert_eq(Tuning.card_s4_enemies_max, 12)
-	assert_eq(Tuning.card_stage_hp[4], 1.6)   # M120: the flatter ramp (1.8 before)
+	assert_eq(Tuning.card_stage_hp[4], 1.7)   # M120: the flatter ramp (1.8 before); M155: 1.6 -> 1.7
 	assert_eq(Tuning.card_s4_share, [50, 25, 15] as Array[int])
-	assert_eq(Tuning.card_stage_hp.slice(0, 4), [1.0, 1.15, 1.3, 1.45] as Array[float], "the earlier stages' ramp (M120: the flatter one)")
+	assert_eq(Tuning.card_stage_hp.slice(0, 4), [1.0, 1.15, 1.3, 1.5] as Array[float], "the earlier stages' ramp (M120: the flatter one; M155)")
 	await _boot(7, 4)
 	await _clear()
 	var b3 := CardFoes.spawn("beetle", _mid() + Vector2(0, 100), 3)

@@ -323,7 +323,7 @@ var card_room_enemies_per_depth := 1 # ...plus this many per room further from i
 var card_room_enemies_max := 7
 # M103 (owner 2026-12-09: enemies die too fast; shown STAGE 2 and later still easy). Inside numbers.
 var card_hp_all := 1.3               # every common enemy's HP times this (elites and bosses keep their own)
-var card_stage_hp: Array[float] = [1.0, 1.15, 1.3, 1.45, 1.6, 1.75, 1.9]   # M120 (owner balance pass: the growth cut 25%, 0.2 to 0.15 a stage; was 1.0-2.2) ...then times this by stage (KEY STAGE, BOARD, HEAP, KERNEL; M110a: RASTER; M111a: NETWORK; M112a: SOURCE)
+var card_stage_hp: Array[float] = [1.0, 1.15, 1.3, 1.5, 1.7, 2.05, 2.3]   # M155 (owner 2026-12-18, mockup v56b: the gun bench lifts damage, the late stages answer; was 1.45, 1.6, 1.75, 1.9 from stage 4). M120 (owner balance pass: the growth cut 25%, 0.2 to 0.15 a stage; was 1.0-2.2) ...then times this by stage (KEY STAGE, BOARD, HEAP, KERNEL; M110a: RASTER; M111a: NETWORK; M112a: SOURCE)
 var card_beetle_hp := 0.7           # M120 (owner balance pass: the Ladybug, CardFoes' beetle, base HP -30%, every stage)
 var card_s1_enemies := 1.15          # THE BOARD's fight rooms: enemies times this (its cap one more)
 var card_aggro_delay := 0.4          # M105: a room's enemies go about their business this long after the player comes in (or until hurt)
@@ -1089,8 +1089,12 @@ var card_mod_spark_damage := 0.5     # ...for this share of the shot's damage
 var card_mod_mag := 0.5              # big magazine: +50% rounds (gold: +100%)
 var card_mod_mag_gold := 1.0
 var card_cache_size := Vector2(48, 36)   # the data cache's body, world px (it blocks the player and shots)
-var card_term_up_random_price := 150 # ...upgrade a random slotted module (M113.6, owner 2026-12-10: 100 -> 150, flat)
-var card_term_up_pick_price := 200   # ...upgrade a slotted module you choose (owner 2026-12-08: 250 was not worth it; M113.6: 150 -> 200)
+var card_term_up_random_price := 100 # ...upgrade a random slotted module (M113.6, owner 2026-12-10: 100 -> 150, flat; M155, owner 2026-12-18: back to 100, the gun bench competes for the bits)
+var card_term_up_pick_price := 150   # ...upgrade a slotted module you choose (owner 2026-12-08: 250 was not worth it; M113.6: 150 -> 200; M155: 200 -> 150)
+## M155 (owner 2026-12-18, mockup v56b): the wall's gun bench upgrades the gun in hand (+1 / +2 / +3) in place of
+## selling two guns. Damage only: Level-up keeps the ranks, Fusion the recipes. The +N stays on that gun.
+var card_gun_plus_step := 0.25      # ...each step: x(1 + this x N) damage on that gun (M155.3, owner: +45% at +3 felt too weak; 0.15 left +1..+3 on the same hit count for THE BOARD's commons)
+var card_gun_plus_prices: Array[int] = [80, 100, 120]   # ...the price of +1, +2, +3 (its size is the cap)
 var card_term_link_price := 50       # the serpent's LINK BOOST: one card (the late-game bit sink)
 var card_term_link_step := 0.01      # ...raises that link colour's boost by this much, per seam, for the run
 # M74d (owner playtest): the acquiring plate stays readable (presentation; real seconds).
@@ -1202,9 +1206,11 @@ var card_pit_stop_hearts := 2       # M115: the BOOT SECTOR's pit stop: its rest
 var card_path_elite_bits := 15      # ...an ELITE room's elite, when the stage's key card is already found: this bounty instead
 var card_path_weights: Array[int] = [4, 3, 2, 2]   # ...how often each card is dealt: FIGHT, CACHE, ELITE, RESTORE (pick_rng)
 # M77 (weapons: rarity, three epic guns, the Fusion and Evolve modules). First guesses.
-## M154 (owner 2026-12-18: "the armory needs to give better weapons in stages 5 & 6"): the armory's
-## weights by the stage it ends (it leads into stage_no + 1): into RASTER, NETWORK, SOURCE. Others: card_rarity_weights.
-var card_armory_weights := {3: [30, 50, 20], 4: [10, 50, 40], 5: [0, 40, 60]}
+## M155 (owner 2026-12-18, v56b): the armory sells no gun now, so M154's late odds (armories into RASTER 30/50/20,
+## NETWORK 10/50/40, SOURCE 0/40/60) moved to the elites' drops, by the stage the elite is on (stage_no 4 RASTER,
+## 5 NETWORK, 6 SOURCE), never below card_drop_weights' last row. The champions keep card_drop_weights.
+var card_elite_late_weights := {4: [10, 50, 40], 5: [10, 50, 40], 6: [0, 40, 60]}
+var card_elite_late_gun_chance := 0.5   # ...and an elite there drops a gun this often (card_elite_gun_chance elsewhere)
 var card_rarity_weights: Array[int] = [60, 32, 8]   # the armory / shop / cache weapon draw by rarity: common, rare, epic (pick_rng)
 var card_term_weapon_prices: Array[int] = [40, 60, 90]   # ...the armory sells a weapon at this price by its rarity (common, rare, epic)
 var card_shop_weapon_rarity: Array[float] = [1.0, 1.5, 2.25]   # ...the Shop's weapon price times this by rarity

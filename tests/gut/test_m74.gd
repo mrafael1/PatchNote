@@ -824,7 +824,7 @@ func test_with_infinite_ammo_time_reload_the_ring_reloads_by_itself() -> void:
 
 # --- the terminal --------------------------------------------------------------------------------
 
-func test_the_terminal_rows_and_the_two_weapons_from_one_draw() -> void:
+func test_the_terminal_rows_and_the_module_from_one_draw() -> void:
 	var twin := _rng(1)
 	RunState.reset(1)
 	await _boot(7, "terminal")
@@ -832,63 +832,21 @@ func test_the_terminal_rows_and_the_two_weapons_from_one_draw() -> void:
 	var kinds: Array[String] = []
 	for r in t.rows():
 		kinds.append(String(r["kind"]))
-	assert_eq(kinds, ["weapon", "weapon", "heal", "up_random", "up_pick"] as Array[String])
-	assert_eq(t.count(), 8, "then the socket, DEPLOY and (M96) the serpent's Rewire")
-	assert_eq(t.weapon_ids.size(), 2)
-	assert_ne(t.weapon_ids[0], t.weapon_ids[1], "two different weapons")
-	for id in t.weapon_ids:
-		assert_null(game.loadout().held(StringName(id)), "neither is held")
-		assert_true(id in CardTerminal.POOL)
-	# One draw makes the socket's module; M77: then each weapon by rarity (CardGuns.draw: a tier,
-	# then a gun in it), the second never the first.
+	assert_eq(kinds, ["gun_up", "heal", "up_random", "up_pick"] as Array[String], "M155: the gun bench, no guns on sale")
+	assert_eq(t.count(), 7, "then the socket, DEPLOY and (M96) the serpent's Rewire")
+	# One draw makes the socket's module (M155: the two guns' draws are gone).
 	twin.state = RunState.pick_rng.state
 	var before := twin.state
 	t.open(game, twin, 1)
 	var after_one := _rng(1)
 	after_one.state = before
 	after_one.randi_range(0, 9999)
-	var first := CardGuns.draw(game, after_one, Tuning.card_rarity_weights)
-	var second := CardGuns.draw(game, after_one, Tuning.card_rarity_weights, [first])
-	assert_eq(t.weapon_ids, [first, second] as Array[String], "the same draws")
-	assert_eq(twin.state, after_one.state, "the same draws")
-	assert_eq(int(t.rows()[0]["price"]), CardTerminal.gun_price(first))
-	assert_eq(int(t.rows()[3]["price"]), -1, "nothing to upgrade on an empty card")
-	assert_eq(Tuning.card_term_up_random_price, 150)   # M113.6: 100 -> 150
-	assert_eq(Tuning.card_term_up_pick_price, 200)   # owner 2026-12-08: 250 -> 150; M113.6: -> 200
+	assert_eq(twin.state, after_one.state, "one draw")
+	assert_eq(int(t.rows()[0]["price"]), Tuning.card_gun_plus_prices[0], "the bench's +1")
+	assert_eq(int(t.rows()[t.random_index()]["price"]), -1, "nothing to upgrade on an empty card")
+	assert_eq(Tuning.card_term_up_random_price, 100)   # M113.6: 100 -> 150; M155: back to 100
+	assert_eq(Tuning.card_term_up_pick_price, 150)   # owner 2026-12-08: 250 -> 150; M113.6: -> 200; M155: -> 150
 	assert_eq(t.module_state()["price"], Tuning.card_term_module_price)
-
-
-## M77c: a weapon bought drops on the armory's floor (paid at once); E there fills the free slot,
-## else swaps it with the gun in hand, which drops with its ranks and mods (no "which slot" panel).
-func test_a_terminal_weapon_is_rank_one_and_a_full_hand_swaps_the_gun_in_hand() -> void:
-	await _boot(7, "terminal")
-	var t := game.terminal
-	var lo := game.loadout()
-	lo.set_weapon(&"pistol", 3)
-	CardBullets.give(lo.slots[0], "pierce", false)
-	game.bits = 1000
-	var first := t.weapon_ids[0]
-	assert_true(t.buy(0))
-	assert_eq(game.bits, 1000 - CardTerminal.gun_price(first))
-	assert_false(t.buy(0), "sold")
-	assert_true(game.floor_guns.take(0))
-	assert_eq(lo.slots.size(), 2)
-	assert_eq(String(lo.slots[1].def.id), first)
-	assert_eq(lo.slots[1].rank, 1, "rank 1 whatever the stage")
-	var second := t.weapon_ids[1]
-	assert_true(t.buy(1))
-	assert_eq(game.panels.mode, &"", "no panel")
-	lo.active = 0
-	assert_true(game.floor_guns.take(0))
-	assert_eq(String(lo.slots[0].def.id), second, "the gun in hand is swapped")
-	assert_eq(lo.slots[0].rank, 1)
-	var old: Weapon = game.floor_guns.guns[0]["weapon"]
-	assert_eq(String(old.def.id), "pistol", "the pistol dropped")
-	assert_eq(old.rank, 3, "with its ranks")
-	assert_eq(old.card_mods.size(), 1, "and its bullet mods")
-	assert_eq(game.bits, 1000 - CardTerminal.gun_price(first) - CardTerminal.gun_price(second))
-	assert_true("weapon:%s" % second in t.bought)
-	assert_true(bool(t.rows()[1]["sold"]))
 
 
 ## M74b: the upgrades are the upgrade machine's now (its chip pops out onto the floor one state
@@ -899,8 +857,8 @@ func test_the_terminal_upgrades_a_random_module_or_the_one_you_choose() -> void:
 	_slot("gold")
 	_slot("timer", 2)
 	_slot("booster")
-	var up_random := 3
-	var up_pick := 4
+	var up_random := t.random_index()   # M155: 2 (the bench, the heart before it)
+	var up_pick := t.pick_index()
 	assert_eq(String(t.rows()[up_random]["kind"]), "up_random")
 	game.bits = Tuning.card_term_up_random_price - 1
 	assert_false(t.buy(up_random), "too dear")

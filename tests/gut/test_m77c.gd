@@ -159,32 +159,6 @@ func test_the_locked_room_cache_gun_swaps_too() -> void:
 	assert_gt(_floor("pistol"), -1, "the gun in hand dropped where the cache's lay")
 
 
-func test_the_armory_drops_a_bought_gun_on_its_floor() -> void:
-	await _boot()
-	game.open_terminal()
-	await wait_physics_frames(3)
-	var t := game.terminal
-	_hand(["pistol", "shotgun"])
-	game.bits = 1000
-	var gun := t.weapon_ids[0]
-	if _lo().held(StringName(gun)) != null:
-		gun = t.weapon_ids[1]
-	var i := t.weapon_ids.find(gun)
-	assert_true(t.buy(i))
-	assert_eq(game.panels.mode, &"", "no panel")
-	assert_eq(game.bits, 1000 - CardTerminal.gun_price(gun), "paid on purchase")
-	var at := _floor(gun)
-	assert_gt(at, -1, "it lies on the armory's floor")
-	assert_eq(int(game.floor_guns.guns[at]["room"]), CardGame.TERMINAL_ROOM)
-	assert_true(game.terminal.floor_world().has_point(Vector2(game.floor_guns.guns[at]["spot"])))
-	game.player.global_position = game.floor_guns.guns[at]["spot"]
-	_unlock()
-	await wait_physics_frames(2)
-	await _key(KEY_E)
-	assert_not_null(_lo().held(StringName(gun)), "E takes it")
-	assert_gt(_floor("pistol"), -1, "the pistol in hand dropped")
-
-
 func test_the_shop_drops_a_bought_gun_under_its_kiosk() -> void:
 	await _boot()
 	_hand(["pistol", "shotgun"])

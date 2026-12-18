@@ -38,7 +38,8 @@ below it. The armory (swap, upgrade, test range), the bank, the shop and the ter
 - **Every tween and flash respects `reduce_flashing`.**
 - **Only Level-up ranks things up** (owner 2026-12-15): no combo, module or reward raises a gun's
   rank or lifts a module's state. A new pair adds a new verb, not an interaction the two modules
-  already have side by side.
+  already have side by side. One exception (owner 2026-12-18, v56b, M155): the armory's gun bench
+  sells +1 / +2 / +3 on the gun in hand, pure damage; ranks and what they unlock stay Level-up's.
 - **Light is current** (owner 2026-12-12, "Living light" mockup; not a torch-lit dungeon): a stage
   lights itself. Every light has a source in the machine (traces, LEDs, locks, racks, pulses,
   shots); light means something (red lock, mint open, gold yours, red theirs); light moves (a kill
@@ -488,6 +489,10 @@ top-level keys (`card_discovered`, `combos_seen`, `last_build`, `card_bytes`, `c
 | M153 | **The door shuts behind you** | owner 2026-12-18 (door-camping; "until the room is clear"): walking into a fight room not cleared yet shuts the door you came through (red lock, a seal sound); the clear slides it open; not the boss's arena, the tutorial, a run's start or a door already shut; Locked room unchanged | test_m153 (new), test_m71a, test_m71b; card hash moved, new ref_m153 |
 | M153.1 | **Two error spams fixed** | owner's log 2026-12-18: the FORK's (and BOTNET's, PHISHER's, Slow motion's, QUANTIZE views') filters failed on freed nodes every frame; the pad cursor asked a pointer that had left the tree | test_m79a, test_m153 |
 | M154 | **QUANTIZE's katana and NULL, the later armories** | owner feedback 2026-12-18: under QUANTIZE the beat cuts with a katana in hand (in place); SOURCE's NULL stays off QUANTIZE's grid and closes at once when alone in a snapped room; the armories into RASTER / NETWORK / SOURCE lean to rare and epic guns | not run (owner) |
+| M155 | **The armory upgrades your gun** | owner 2026-12-18 (mockup v56b, the brief that night): the wall's two guns give way to a GUN BENCH for the gun in hand, +1 / +2 / +3 at 80 / 100 / 120 bits, +15% damage a step, kept on the gun (a fusion keeps the higher); module upgrades RANDOM 100 / CHOOSE 150; stage HP 1.0-2.3; the late elites drop rarer guns more often | see 2.100 |
+| M155.1 | **The +N on the HUD's gun card** | owner 2026-12-18, playing M155: "the weapon in its slot doesn't have a little plus one": a gold +N tag on the weapon card, blinking after a buy | see 2.101 |
+| M155.2 | **The bench, cleaned up** | owner review 2026-12-18 of the M155.1 captures: the bench's three squares become a recessed gauge of rising bars (the next one outlined in mint when affordable), MAX said once, the NOW line without its ink box, the E key in the bench's own socket with one price plate across; the HUD's +N tag moves onto the card's top edge, off the gun's drawing | see 2.102 |
+| M155.3 | **A bigger gun step** | owner 2026-12-18, testing +3 guns on stage 2: "the damage difference isn't big enough; not stomping, but a bit more": the bench's step +15% -> +25% (+75% at +3) | see 2.103 |
 | M130 | **The MAGNET module and its four pairs** | owner picks 2026-12-14 (FUTURE_MODULES "New modules"): Magnet (LOOT, teeth mint / violet): every pickup the room drops flies to you; 1.0 bends enemy shots coming at you; OC far bits orbit you and hit; evolved through walls + floor guns slide to the feet; pairs POLARITY (Grapple), COLD STORAGE (Bank), LIGHTNING ROD (Parry), SCRAPYARD (Crates), card-wide (built: 2.56) | new test_m130 (14); test_m73 / m109 / m117_5 / m74 / m74d / m75 / m77 / m80 / m94 / m118 counts; captures `.check/m130` |
 | M129 | **Nine secret pairs and two legendaries on today's modules** | owner picks 2026-12-14 (FUTURE_MODULES "Ideas the owner liked, 2026-12-13"): SPIN CYCLE, LAST CALL, HIVE MIND, PATIENT ZERO, RICOCHET, PIGGYBACK, TIME BOMB, DOUBLE OR NOTHING, SPEED LOADER (pairs, card-wide) and the legendaries STAMPEDE (Trainer + Swarm + Grapple) and BLADE DANCE (Katana + Parry + Slow motion), card-wide, with their showcase; the CODEX holds them on two boards (built: 2.55) | new test_m129 (16); test_m80 / m118 / m127 counts; captures `.check/m129` |
 | M128.3 | **STRATEGY DECK: the hand's cards side by side** | owner rule (the key shows on each card; `.check/m128_2/11_hand.png` hid the 3 and 4 and cut HITS NOW): cards 52 px wide, 55 px apart (no overlap; the selected one's brackets in the 3 px gap), the panel still fits the 27-column room (built: 2.54) | test_m128_2 +1 (12); captures `.check/m128_3` |
@@ -2006,7 +2011,68 @@ A 14-slice bug hunt (each slice checked by an adversarial verifier: 34 reports, 
 
 **Numbers.** Not run (owner 2026-12-18: "ne run pas de test"). The card hash should not move (its run is stage 1, no QUANTIZE, no armory).
 
+### 2.100 As built (M155): the armory upgrades your gun
+
+Owner brief 2026-12-18 on mockup v56b (`.check/mockups/v56/`).
+
+- **The gun bench** (`card/card_terminal.gd`, `systems/skins/art/kit_term.gd` `bench`, `bench_rect`): the wall's two weapon cards are one cell for the gun in hand: its HUD card, UPGRADE, three pips (gold bought, the newest blinks white for 0.6 s; lit at once under reduce_flashing), +N, the next step (`+15% DMG`, MAXED at +3) and `NOW +N%` in bone on a solid ink strip (the mockup's grey on dither read poorly), the price pill under the card (red when short, MAX at +3). E or a click buys a step at once; SYSOP says `PISTOL +2: DAMAGE +30%.`; the buy sound is the wall's. Q / the wheel switch the gun shown. No cap a visit. The rows are now bench, heart, RANDOM, CHOOSE (`CardTerminal.OFFERS` = 1); `bought` logs `gun_up:<id>:<n>`.
+- **The +N** (`weapons/weapon.gd` `card_plus`): damage x(1 + `Tuning.card_gun_plus_step` x N) in `value()`, after an evolution's factor and before the snap boosts. It is on the Weapon object, so it stays through switches, drops and pick-ups (the floor keeps the object); `CardGuns.fuse` and `infuse` keep the higher of the two. Ranks are untouched (PLAN 0.3 notes the exception).
+- **Prices** (`core/tuning.gd`): `card_gun_plus_prices` 80 / 100 / 120; RANDOM 150 -> 100, CHOOSE 200 -> 150; the module 50, LINK BOOST 50 and the heart 15 unchanged.
+- **Stage HP** `card_stage_hp` [1.0, 1.15, 1.3, 1.5, 1.7, 2.05, 2.3] (was ... 1.45, 1.6, 1.75, 1.9).
+- **Late gun drops** (`card/card_game.gd` elite kill, `drop_gun(at, off, weights)`): the armory draws no gun now (one `pick_rng` draw an armory instead of three: later armories' rolls shift). `card_armory_weights` is gone; an elite on stage_no 4 / 5 / 6 (RASTER / NETWORK / SOURCE) drops a gun at `card_elite_late_gun_chance` 0.5 (0.35 elsewhere) with `card_elite_late_weights` 10/50/40, 10/50/40, 0/40/60: M154's armory odds, never below today's drop row. Champions keep `card_drop_weights`.
+- **Captures tool** `tools/card_bench_shots.gd` (new).
+
+**Deviations.** None from the brief. The late elite weights are my reading of "move M154's odds onto elite drops" (M154's RASTER row 30/50/20 would have made RASTER's drops worse than today, so the drop row's 10/50/40 stays there) plus the mockup's "raise the elites' gun drop in stages 5-7" (0.35 -> 0.5): Still open.
+
+**Numbers.** GUT: test_m155 7/7 (new: the numbers, +1..+3 to MAX at x1.15 a step with no rank, the bench follows the gun in hand and each gun keeps its +N, a drop and pick-up keeps it, a fusion keeps the higher, the late elite weights and an override, the wall draws every state); updated and passing: test_lint 6/6, test_m71c 27/27, test_m72 24/24, test_m74 24/24, test_m74c 10/10, test_m77 29/29, test_m77c 14/14, test_m113_6 7/7, test_m120_balance 11/11, test_armory_serpent 11/11, test_m89_3 3/3, test_m110a 24/24, test_m111a 25/25, test_m112a 29/29 (two gun-sale tests removed: the armory sells none; the floor swap keeps its own test in test_m77c). Card hash: `summary: 0 failures` against ref_m153 (no ref changed). Full GUT and check.ps1 not run (owner's standing rule; at the next milestone end).
+
+**Review.** Captures (`godot --path . -s tools/card_bench_shots.gd -- .check/m155`, 1280x720, the armory into STAGE 5): +0 with the price 80 and the E cap; the bought step's pip white; +2 with 40 bits, the 120 pill red; +3 MAX (pill MAX, MAXED, NOW +45%); the shotgun switched to hand reads +0 at 80 while the pistol keeps +3; the NOW line readable on its ink strip. Not seen: EMPTY HAND (the loadout's clear gives back a fresh pistol; drawn in test_m155).
+
+### 2.101 As built (M155.1): the +N on the HUD's gun card
+
+Owner 2026-12-18, playing M155: the bench looks good, but the weapon card in its slot shows nothing after an upgrade. This answers M155's default "the +N shows only on the armory wall": the HUD shows it too.
+
+- **The tag** (`systems/skins/art/kit_tower.gd` `plus_tag`): 11 x 9, gold plate in ink, a 3 px cross and the LCD digit. `card/tower.gd` draws it in the window's top-right corner of any card whose gun has `card_plus` > 0 (the card dict's new `plus`), 10 px further left on an evolved gun (its lime fold keeps the corner), dimmed with a holstered card.
+- **The buy** (`card/card_terminal.gd`): a bench step stamps the card in hand (its band sweep, the M74 card-changed beat) and `Tower.plus_flash` blinks the tag white for 0.9 s; nothing blinks under reduce_flashing.
+
+**Deviations.** None.
+
+**Numbers.** GUT: test_m155 9/9 (two new: the card's `plus` and the blink after a buy; the tag's drawing per number and lit, no blink under reduce_flashing); test_m71a 16/16, test_m74f 16/16, test_m77 29/29 unchanged. Presentation only: the card hash cannot move (no RNG, nothing in the run reads the tag); not run (owner's standing rule). Full GUT and check.ps1 not run.
+
+**Review.** Captures `godot --path . -s tools/card_bench_shots.gd -- res://.check/m155_1` plus a 4x crop (`zoom.png`): +1 gold after a buy with the band sweeping, white in its blink frame, +3 at MAX, +3 dimmed on the holstered pistol while the shotgun is in hand. The tag touches the pistol's barrel tip by a pixel, as the evolved fold does.
+
+### 2.102 As built (M155.2): the bench, cleaned up
+
+Owner review 2026-12-18 of the M155.1 captures (five points).
+
+- **The gauge** (`kit_term.gd` `bench`): the three flat squares are three bars 5 / 8 / 11 px tall on one floor in a recessed ink bezel (its lit top, its grey sill); bought gold (the newest white in the buy's blink); the next bar is outlined in mint when its price is affordable, static (so nothing new blinks under reduce_flashing); +N beside it, always a number.
+- **MAX once:** at +3 the label reads +3, the line under it the total (`+45% DMG` in gold), no NOW line, and MAX only on the price plate.
+- **The NOW line** sits on the glass with a one-pixel ink shadow (the ink box is gone); `NOW +0%` in bone[3].
+- **The bottom row** (`KitTerm.bench_row`): a key cap socket 3 px inside the bench's left edge, then one price plate to 3 px from its right edge; `CardTerminal._cap_at(0)` puts the E there, clear of the white brackets.
+- **The HUD tag** (`card/tower.gd`, `Tower.PLUS_TAG_Y` -6): on the card's top edge, right-aligned inside the card (the slot key's mirror; slot 2's key keeps its gap), its ink foot on the window's rim: off the gun's drawing and the evolved fold; drawn over a fused gun's tab.
+
+**Deviations.** The next bar's highlight is static in every mode (the owner's note asked for a static one under reduce_flashing; a pulse would rebuild the whole wall texture a few times a second). Not touched: the heart's E cap still sits over its own left brackets (same old placement, not in the notes).
+
+**Numbers.** GUT: test_m155 10/10 (new: the bench's key clears the brackets and the tag ends on the window's rim), test_m71a 16/16, test_m71c 27/27, test_m74 24/24, test_m74c 10/10. Presentation only, the card hash cannot move; not run (owner's standing rule), nor full GUT and check.ps1.
+
+**Review.** Captures `godot --path . -s tools/card_bench_shots.gd -- res://.check/m155_1` (new shot 08: the shotgun bought to +3 beside the holstered +3 pistol) with crops `bench_zoom.png` (+0 with the mint next bar, +1 short of bits, +2, +3 MAX, the blink, the shotgun at +3) and `zoom.png` (the HUD: +1, +2, the blink, the shotgun's +3 by the dimmed pistol's +3): no tag touches a barrel, MAX once, the E inside the brackets.
+
+### 2.103 As built (M155.3): a bigger gun step
+
+Owner 2026-12-18, a +3 pistol and shotgun on stage 2: the difference with +0 is not big enough ("you shouldn't be totally stomping the stage, but a bit more").
+
+- **Why +15% read as nothing:** hits to kill are whole numbers. On THE BOARD (common HP x1.3 x1.15) the pistol (1 damage) needs worm 5/4/4/4, spy and bomb 3/3/3/3, ladybug 4/3/3/3 shots at +0/+1/+2/+3: +2 and +3 changed no count.
+- **The change** (`core/tuning.gd` `card_gun_plus_step` 0.15 -> 0.25): +3 is +75%. The same table: worm 5/4/3/3, spy and bomb 3/3/2/2, ladybug 4/3/3/2, trojan 14/11/9/8; every step moves a count somewhere, nothing dies in one pistol hit. Prices and the stage HP ramp unchanged.
+
+**Deviations.** None. The late stages' HP (x2.05 / x2.3) was set against +45%; it stays (see Still open).
+
+**Numbers.** GUT: test_m155 10/10 (its step asserts now 0.25). The card hash cannot move (its run has no armory). Full GUT and check.ps1 not run (owner rule).
+
+**Review.** No captures: the bench's text reads the step from Tuning (`+25% DMG`, `NOW +50%`, `+75% DMG` at MAX), same layout as M155.2.
+
 ## 3. Still open (each with a proposed default)
+- **M155.3 (2.103):** the gun step is +25% (+75% at +3); the late stages keep x2.05 / x2.3 HP, set when +3 was +45%. Raise them if stages 6-7 now go too fast?
+- **M155 (2.100):** my defaults: late elites drop a gun half the time on RASTER / NETWORK / SOURCE (0.35 elsewhere) at 10/50/40, 10/50/40, 0/40/60 (the HUD's +N: owner asked for it, M155.1); no SYSOP line beyond the buy. Right?
 - **Owner notes 2026-12-18 (FEEDBACK.md), to plan:** (1) a shield (likely Flask's ring) that starts to leave at its animation's end and never comes back reads as a hitbox bug; (2) under QUANTIZE the beat's shot is sometimes not on the cursor (suspects: `aim_point` snapping to a body near the pointer; `pointer_world` without the recoil / shake offset); (3) Locked room rework: with M153's lock behind, swap the sealed doors for a chest paying bonuses when the room is fully killed; (4) study weapon upgrades (+1/+2/+3) and harder last-stage mob scaling (damage today only from Fusion, Level-up, the Booster and the red link); (5) more difference between guns, the commons first (not now); (6) study what a room clear rewards; (7) too many chasers: add more "sniper" types (keep distance, aim, telegraphed long shots); (8) weapon upgrades +1/+2/+3 REPLACE the armory's two guns (owner pick on mockup v56b), open: +15% a step, 50/80/120 bits, stage 6-7 HP x2.05/x2.3, late gun odds to elite drops.
 - **M154 (2.99):** my defaults: the QUANTIZE beat's cut has no lunge and no combo multiplier on its damage; a lone NULL closes at once while snapped (no 2 s grace); armory weights 30/50/20, 10/50/40, 0/40/60 by the stage it ends. Untested (owner's call): GUT and the hash at the next check.
 - **Shot looks per gun (owner 2026-12-18, not built, "ne corrige pas tout de suite"):** the M149 bolts are the same for the pistol, the shotgun and the revolver; each should read a little differently.

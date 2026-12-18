@@ -76,6 +76,10 @@ var card_six: Array[StringName] = []
 var card_parents: Array[StringName] = []
 var card_evo := {}
 var card_charge := 0.0
+## M155 (the armory's gun bench, owner 2026-12-18): the +N bought on this gun (0-3): its damage times
+## 1 + Tuning.card_gun_plus_step x N. It belongs to this Weapon object, so it stays through a swap, a drop
+## and an evolution; a fusion keeps the higher of its parents'. Runtime only, never saved. 0: the old gun.
+var card_plus := 0
 ## M77: `card_hold` a gun that fires on the trigger's release (the railgun: the card run sets it);
 ## Loadout.try_fire refuses it unless `card_release` is set for that one call (CardGuns.rail_tick).
 var card_hold := false
@@ -216,6 +220,8 @@ func value(field: StringName) -> Variant:
 		v = float(v) * float(card_evo[field]) if field == &"damage" else float(v) + float(card_evo[field])
 		if field == &"pellets" or field == &"pierce" or field == &"bounces":
 			v = roundi(float(v))
+	if card_plus > 0 and field == &"damage":   # M155: the armory's +N
+		v = float(v) * (1.0 + Tuning.card_gun_plus_step * card_plus)
 	if not launch.is_empty() and launch.has(field):
 		v = launch[field]
 	if not parts.is_empty() and parts.has(field):   # M68: the run's gun parts
