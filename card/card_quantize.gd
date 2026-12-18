@@ -245,6 +245,7 @@ func tick(delta: float) -> void:
 		_poll_stick()
 		advance_to(now())
 		_land_all()
+		_close_nulls()
 		if snapped and game.enemies_left() == 0:
 			unsnap(true)
 		return
@@ -643,6 +644,8 @@ func _adopt() -> void:
 		known[f["node"]] = true
 	var fresh: Array[Node2D] = []
 	for e in game.get_tree().get_nodes_in_group(&"enemy"):
+		if e is SourceNull:
+			continue   # M154: a NULL is a hole in the floor, not a foe on the grid (it chased and bit)
 		if e is Node2D and not e.is_queued_for_deletion() and not known.has(e) and e.get(&"card_boss") != true:
 			fresh.append(e as Node2D)
 	fresh.sort_custom(func(a: Node2D, b: Node2D) -> bool:
@@ -1080,6 +1083,17 @@ func aim_point() -> Vector2:
 	return out
 
 
+## M154 (owner 2026-12-18: "black hole in stage 7 stayed under infinitely"): a NULL closes on its
+## own clock once it is alone, but that clock stops on the snapped room's paused tree, and the NULL
+## counts as an enemy: the room never unsnapped. Snapped, a NULL alone in the room closes at once.
+func _close_nulls() -> void:
+	for e in game.get_tree().get_nodes_in_group(&"enemy"):
+		if e is SourceNull and not e.is_queued_for_deletion():
+			var hole := e as SourceNull
+			if hole.others() == 0 and not hole.health.dead:
+				hole.health.kill(DamageInfo.make(999.0, &"chain", &"enemy", hole.global_position))
+
+
 ## Tick `n`'s shot: the held gun fires once at the pointer (its real shots; they land at once).
 func _auto_fire(n: int) -> void:
 	if not is_instance_valid(game.player):
@@ -1087,11 +1101,24 @@ func _auto_fire(n: int) -> void:
 	var lo := game.loadout()
 	var w := lo.current() if lo != null else null
 	var blade := game.card.module("katana")
-	if w == null or (blade != null and bool(blade.call(&"in_hand"))):
-		return
 	var dir := aim_point() - game.player.global_position
 	if dir.length() < 1.0:
 		dir = Vector2.RIGHT
+	if blade != null and bool(blade.call(&"in_hand")):
+		# M154 (owner 2026-12-18: "katana couldn't attack"): the beat's attack is the blade's cut, in
+		# place (no lunge: the snapped body moves a tile a beat); its own slash waits on the paused tree.
+		var kb: Variant = blade.get(&"blade")
+		if kb is Weapon:
+			(kb as Weapon).ready_in = 0.0
+		_firing = true
+		_fire_mult = mult()
+		blade.call(&"swing", dir.normalized(), false)
+		_firing = false
+		auto_shots += 1
+		shot_beats.append(n)
+		return
+	if w == null:
+		return
 	w.ready_in = 0.0
 	if w.card_hold:
 		w.card_charge = 1.0   # the railgun: a full charge, fired now

@@ -1202,6 +1202,9 @@ var card_pit_stop_hearts := 2       # M115: the BOOT SECTOR's pit stop: its rest
 var card_path_elite_bits := 15      # ...an ELITE room's elite, when the stage's key card is already found: this bounty instead
 var card_path_weights: Array[int] = [4, 3, 2, 2]   # ...how often each card is dealt: FIGHT, CACHE, ELITE, RESTORE (pick_rng)
 # M77 (weapons: rarity, three epic guns, the Fusion and Evolve modules). First guesses.
+## M154 (owner 2026-12-18: "the armory needs to give better weapons in stages 5 & 6"): the armory's
+## weights by the stage it ends (it leads into stage_no + 1): into RASTER, NETWORK, SOURCE. Others: card_rarity_weights.
+var card_armory_weights := {3: [30, 50, 20], 4: [10, 50, 40], 5: [0, 40, 60]}
 var card_rarity_weights: Array[int] = [60, 32, 8]   # the armory / shop / cache weapon draw by rarity: common, rare, epic (pick_rng)
 var card_term_weapon_prices: Array[int] = [40, 60, 90]   # ...the armory sells a weapon at this price by its rarity (common, rare, epic)
 var card_shop_weapon_rarity: Array[float] = [1.0, 1.5, 2.25]   # ...the Shop's weapon price times this by rarity
