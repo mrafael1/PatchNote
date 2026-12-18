@@ -268,11 +268,15 @@ var props_broken := 0                  ## M148: floor props broken this run (tes
 ## holds it, never stacks it. Times the shake setting (which reduce_flashing caps). Looks only.
 const RECOIL_MS := 80
 const RECOIL_CAP := 3.0
-const RECOIL_PX := {"pistol": 1.0, "packet_smg": 1.0, "bit_gun": 1.0, "tesla_gun": 1.0, "firewall": 1.0,
-	"revolver": 1.5, "glitch_gun": 1.5, "laser": 1.5, "shotgun": 2.0, "launcher": 2.5, "ram_launcher": 2.5,
+## M160.2 (feel tweak): the flamethrower no kick, the SMG half (no buzz at 16 Hz), the revolver 2.0,
+## the laser 1.0; heavy guns settle slower (RECOIL_MS_BY).
+const RECOIL_PX := {"pistol": 1.0, "packet_smg": 0.5, "bit_gun": 1.0, "tesla_gun": 1.0, "firewall": 0.0,
+	"revolver": 2.0, "glitch_gun": 1.5, "laser": 1.0, "shotgun": 2.0, "launcher": 2.5, "ram_launcher": 2.5,
 	"overflow_rail": 3.0, "katana": 0.0}
+const RECOIL_MS_BY := {"launcher": 120, "ram_launcher": 120, "overflow_rail": 130}   ## else RECOIL_MS
 var shot_kicks := 0                    ## M149: shot recoils started (tests)
 var _recoil_at := -100000              ## msec the last one began
+var _recoil_ms := RECOIL_MS            ## the last one's settle time
 var _recoil_px := 0.0
 var _recoil_dir := Vector2.ZERO
 const KILL_SHAKE_MS := 120             ## M124: a kill's kick lasts this long...
@@ -1748,9 +1752,14 @@ static func recoil_weight(id: String) -> float:
 	return float(RECOIL_PX.get(id, 1.0))
 
 
+## M160.2: how long gun `id`'s kick takes to settle (msec).
+static func recoil_ms(id: String) -> int:
+	return int(RECOIL_MS_BY.get(id, RECOIL_MS))
+
+
 ## M149: a shot of a gun of `weight` left along `dir` at `now` (msec; -1: the clock): the camera
 ## kicks the other way (see RECOIL_PX).
-func shot_recoil_start(dir: Vector2, weight: float, now := -1) -> void:
+func shot_recoil_start(dir: Vector2, weight: float, now := -1, settle_ms := RECOIL_MS) -> void:
 	if weight <= 0.0 or dir == Vector2.ZERO:
 		return
 	if now < 0:
@@ -1758,14 +1767,15 @@ func shot_recoil_start(dir: Vector2, weight: float, now := -1) -> void:
 	_recoil_px = minf(RECOIL_CAP, maxf(_recoil_left(now), weight))
 	_recoil_dir = -dir.normalized()
 	_recoil_at = now
+	_recoil_ms = maxi(1, settle_ms)
 	shot_kicks += 1
 
 
 func _recoil_left(now: int) -> float:
 	var a := now - _recoil_at
-	if a < 0 or a >= RECOIL_MS:
+	if a < 0 or a >= _recoil_ms:
 		return 0.0
-	return _recoil_px * (1.0 - float(a) / RECOIL_MS)
+	return _recoil_px * (1.0 - float(a) / _recoil_ms)
 
 
 ## M149: the shot recoil's camera offset at `now`, whole art px.
@@ -6582,7 +6592,7 @@ func _on_shot(projectile: Node) -> void:
 	if SaveGame.reduce_flashing():
 		fx.frames.pop_front()   # M149: no white-hot first frame under reduce_flashing (the burst, then its smoke)
 	if gun != null:
-		shot_recoil_start(dir, recoil_weight(String(gun.src_id())))   # M149: the camera kicks against the aim
+		shot_recoil_start(dir, recoil_weight(String(gun.src_id())), -1, recoil_ms(String(gun.src_id())))   # M149: the camera kicks against the aim
 		# M156 (mockup v57): the revolver's report leaves a bone ring at the muzzle, the launcher a
 		# puff of smoke (looks only; its white first frame dropped under reduce_flashing).
 		var ring_of := {"revolver": [5, "bone"], "launcher": [7, "grey"]}
