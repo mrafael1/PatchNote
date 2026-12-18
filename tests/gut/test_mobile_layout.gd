@@ -289,12 +289,15 @@ func _check_layout(size: Vector2i, pill_in_margin: bool) -> void:
 	var screen := Rect2(Vector2.ZERO, Vector2(size))
 	assert_true(t.button("links").is_empty(), "%s: no LINKS button on the screen" % size)
 	assert_false(_rect_of(t.button("pause"), t).intersects(t.map_rect()), "%s: pause is off the minimap" % size)
-	assert_false(t.pill_rect().intersects(Rect2(game.frame_rect().position + (game.hud.position + Vector2(game.hud.status_at)) * game.k, Vector2(game.hud.status.size()) * game.k)), "%s: the pill is off the status bar" % size)
+	var bar := t.status_rect()
+	assert_eq(t.pill_rect().position.x, bar.position.x, "%s: the gun pill is on the status bar's left edge" % size)
+	assert_between(t.pill_rect().position.y - bar.end.y, 0.0, 2.0 * game.k, "%s: ...directly below it" % size)
+	assert_false(t.pill_rect().intersects(bar), "%s: ...and not on it" % size)
 	var r: Dictionary = t.button("reload")
 	assert_gt(Vector2(r["at"]).y, size.y / 2.0, "%s: R is in the lower half" % size)
 	assert_gt(Vector2(r["at"]).x, size.x * 0.6, "%s: ...on the right thumb's side" % size)
-	if pill_in_margin:
-		assert_false(t.pill_rect().intersects(t.room_rect()), "%s: the pill is in the left margin, off the room" % size)
+	assert_true(pill_in_margin)
+	assert_eq(Vector2i(StageRoom.cols, StageRoom.rows), CardGame.room_tiles(game.art), "%s: the room's tiles are the frame's" % size)
 	assert_true(screen.encloses(t.pill_rect()))
 	for id: String in ["dash", "reload", "pause"]:
 		assert_true(screen.encloses(_rect_of(t.button(id), t)), "%s: %s is whole on the screen" % [size, id])
@@ -413,3 +416,35 @@ func test_a_quick_tap_on_the_aim_stick_is_e_and_a_drag_is_not() -> void:
 	while Time.get_ticks_msec() < until:
 		await wait_physics_frames(1)
 	assert_false(Input.is_action_pressed(&"interact"), "let go again")
+
+
+func test_the_pull_tab_shows_the_bays_their_links_and_the_lock() -> void:
+	await _boot(true)
+	var t := game.touch
+	var st := t.tab_state()
+	assert_eq((st["bays"] as Array).size(), KitTower.units, "one LED per bay")
+	assert_false(bool(st["locked"]), "the start room: the status LED is mint")
+	var ids: Array = game.card.ids()
+	for i in KitTower.units:
+		var want := CardModules.tag_of(String(ids[i])) if i < ids.size() else ""
+		assert_eq(String(st["bays"][i]), want, "bay %d shows its module's tag (empty: a dark socket)" % i)
+	assert_eq((st["links"] as Array).size(), KitTower.units - 1, "one tick per gap")
+	for g in KitTower.units - 1:
+		assert_eq(bool(st["links"][g]), g < game.tower.gap_count() and game.tower.link_shown(g))
+	var before := t._tab_buf()
+	# A fight locks it: the state and the art change.
+	game.mobile.open = false
+	var was := game.card.ids().size()
+	assert_eq(was, ids.size())
+	var locked_tex := KitArt.tex_of("touch|pcbtab|%s" % [{"locked": true, "out": false, "bays": st["bays"], "links": st["links"]}], func() -> KitBuf: return null)
+	assert_ne(locked_tex, before, "a locked tab is its own art")
+
+
+## The art frame adapts to the screen (as on a desktop): on the phone it fills the whole height at a
+## whole scale, so a fractional scale would add nothing; the room's tiles are that frame's.
+func test_the_phones_frame_fills_the_screens_height() -> void:
+	CardGame.force_art = Vector2i.ZERO
+	await _boot(true, 1, Vector2i(2712, 1220))
+	assert_eq(game.k, 4)
+	assert_eq(game.art.y * game.k, 1220, "the frame is the screen's full height")
+	assert_eq(Vector2i(StageRoom.cols, StageRoom.rows), CardGame.room_tiles(game.art), "the room's tiles are the frame's")

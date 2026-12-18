@@ -31,7 +31,7 @@ const DASH_R := 17
 const BTN_R := 12              ## a module button
 const SMALL_R := 9             ## R, LINKS, II
 const E_SIZE := Vector2i(38, 18)
-const TAB_SIZE := Vector2i(8, 40)
+const TAB_SIZE := Vector2i(14, 60)   ## the pull-tab: a mini module card (art px)
 const EDGE_W := 12             ## art px: a touch this close to the left edge may swipe the drawer out
 const SWIPE := 14              ## art px right that opens it
 const TAP := 6                 ## art px a tap may wander
@@ -98,7 +98,7 @@ func safe() -> Rect2:
 
 func move_rest() -> Vector2:
 	var s := safe()
-	return Vector2(s.position.x + (PAD + TAB_SIZE.x + STICK_R + 4) * u(), s.end.y - (PAD + STICK_R) * u())
+	return Vector2(s.position.x + (PAD + 8 + STICK_R + 4) * u(), s.end.y - (PAD + STICK_R) * u())
 
 
 func aim_rest() -> Vector2:
@@ -121,12 +121,19 @@ func tab_hit() -> Rect2:
 	return tab_rect().grow_individual(0, 6 * u(), 14 * u(), 6 * u())
 
 
+## The gun pill: docked right under the status bar, on its left edge, at the HUD's own scale (one
+## block with the hearts, the bits and the passives).
 func pill_rect() -> Rect2:
-	var s := safe()
 	var pu := pill_u()
 	var size := Vector2(_pill_buf().w, _pill_buf().h) * pu
-	# In the left margin, just over the pull-tab (clear of the status bar at the room's top-left).
-	return Rect2(Vector2(s.position.x + PILL_PAD * pu, tab_rect().position.y - size.y - 4 * pu), size)
+	var bar := status_rect()
+	return Rect2(Vector2(bar.position.x, bar.end.y + pu), size)
+
+
+## The status bar on the screen (screen px).
+func status_rect() -> Rect2:
+	var at := game.hud.position + Vector2(game.hud.status_at)
+	return Rect2(game.frame_rect().position + at * game.k, Vector2(game.hud.status.size()) * game.k)
 
 
 ## The room on the screen (screen px).
@@ -140,11 +147,9 @@ func map_rect() -> Rect2:
 	return Rect2(game.frame_rect().position + (game.hud.position + r.position) * game.k, r.size * game.k)
 
 
-## Screen px an art px of the pill: `u`, less when the left margin (the safe area's edge to the
-## room) is too narrow for it, so the pill stays in the margin, off the room.
+## Screen px an art px of the pill: the HUD's (the frame's k).
 func pill_u() -> int:
-	var avail := room_rect().position.x - safe().position.x
-	return clampi(floori(avail / (_pill_buf().w + PILL_PAD * 2.0)), 2, u())
+	return maxi(1, game.k)
 
 
 ## Every button shown now: [{id, at (centre), r (art px), action or call}].
@@ -356,7 +361,7 @@ func hit(p: Vector2) -> String:
 		return "drawer" if layout.drawer_rect().has_point(ui) else "room"
 	if not controls_shown():
 		return ""
-	if pill_rect().grow(2 * u()).has_point(p):
+	if pill_rect().grow(4 * u()).has_point(p):   # a thumb-sized target round the small plate
 		return "pill"
 	for b in buttons():
 		if _button_hit(b, p):
@@ -532,7 +537,7 @@ func _draw() -> void:
 		return
 	var uu := u()
 	if tab_shown():
-		_blit(_tab_buf(layout.locked(), layout.open), tab_rect().position, 1.0)
+		_blit(_tab_buf(), tab_rect().position, 1.0)
 	if not controls_shown():
 		return
 	_draw_reticle()
@@ -562,6 +567,7 @@ func _draw() -> void:
 			_blit_c(_word_tex(String(b["word"]), "gold"), b["at"], 0.95)
 			continue
 		var col := "gold" if id == "dash" else ("cyan" if id.begins_with("mod") else "bone")
+		_blit_c(_disc_tex(int(b["r"]), "ink", true), b["at"], 0.55)   # a dark backing under every ring
 		_blit_c(_disc_tex(int(b["r"]), col, held), b["at"], a)
 		match id:
 			"dash":
@@ -749,31 +755,66 @@ static func _word_tex(s: String, col: String) -> Texture2D:
 		return g)
 
 
-## The pull-tab: a slim plate on the left edge, its lock LED red (a fight: M153's shut door) or mint,
-## a chevron that points the way it will slide.
-static func _tab_buf_tex(locked: bool, out: bool) -> Texture2D:
-	return KitArt.tex_of("touch|tab|%d|%d" % [int(locked), int(out)], func() -> KitBuf:
+## What the pull-tab shows: {locked, out, bays: one tag per bay ("" empty), links: one bool per gap}.
+func tab_state() -> Dictionary:
+	var bays: Array[String] = []
+	var links: Array[bool] = []
+	var ids: Array = game.card.ids() if game != null and game.card != null else []
+	var n := KitTower.units
+	for i in n:
+		bays.append(CardModules.tag_of(String(ids[i])) if i < ids.size() else "")
+	for g in maxi(0, n - 1):
+		links.append(is_instance_valid(game.tower) and g < game.tower.gap_count() and game.tower.link_shown(g))
+	return {"locked": layout.locked(), "out": layout.open, "bays": bays, "links": links}
+
+
+## The pull-tab: a mini module card on the left edge. A teal board with gold edge pins down its rim,
+## its status LED (mint: the drawer may open; red: a fight, M153's shut door), one LED per bay in its
+## module's tag colour (a dark socket when empty), a lit tick between two linked bays, and the pull
+## chevron (the way it will slide).
+func _tab_buf() -> Texture2D:
+	var st := tab_state()
+	var key := "touch|pcbtab|%s" % [st]
+	return KitArt.tex_of(key, func() -> KitBuf:
 		var g := KitBuf.new(TAB_SIZE.x, TAB_SIZE.y)
-		var dark := KitArt.ramp("ink")
-		g.rect(0, 0, g.w, g.h, KitArt.ink()).rect(0, 1, g.w - 1, g.h - 2, dark[2]).rect(0, 1, g.w - 2, 1, dark[4])
-		var led := KitArt.ramp("red" if locked else "mint")
-		g.rect(1, 4, 5, 5, KitArt.ink()).rect(2, 5, 3, 3, led[2]).put(2, 5, led[4])
-		if not locked:
-			var ch := KitArt.c("mint", 3)
-			for k in 3:
-				var y := 18 + k * 5
-				if out:
-					g.put(4, y, ch).put(3, y + 1, ch).put(4, y + 2, ch)
-				else:
-					g.put(2, y, ch).put(3, y + 1, ch).put(2, y + 2, ch)
-		else:
+		var board := KitArt.ramp("mint")   # the tower's teal board
+		var gold := KitArt.ramp("gold")
+		var w := g.w
+		var h := g.h
+		g.rect(0, 0, w - 1, h, KitArt.ink()).rect(w - 1, 1, 1, h - 2, KitArt.ink())
+		g.rect(0, 1, w - 1, h - 2, board[1]).rect(0, 1, w - 3, 1, board[2]).rect(0, h - 2, w - 3, 1, board[0])
+		g.rect(w - 4, 1, 3, h - 2, board[0])   # the connector strip
+		for y in range(3, h - 4, 4):
+			g.rect(w - 4, y, 3, 2, gold[3]).put(w - 4, y, gold[4])   # the gold edge pins
+		var led := KitArt.ramp("red" if bool(st["locked"]) else "mint")
+		g.rect(2, 3, 6, 6, KitArt.ink()).rect(3, 4, 4, 4, led[2]).rect(3, 4, 2, 2, led[4])
+		var bays: Array = st["bays"]
+		var links: Array = st["links"]
+		var step := 9 if bays.size() <= 4 else 7
+		var y0 := 13
+		for i in bays.size():
+			var y := y0 + i * step
+			g.rect(2, y, 7, 6, KitArt.ink())
+			if String(bays[i]) == "":
+				g.rect(3, y + 1, 5, 4, KitArt.c("ink", 1))   # an empty socket
+			else:
+				var r := KitCard.tag_ramp(String(bays[i]))
+				g.rect(3, y + 1, 5, 4, r[2]).rect(3, y + 1, 5, 1, r[4]).rect(3, y + 4, 5, 1, r[1])
+			if i < links.size() and bool(links[i]):
+				g.rect(4, y + 6, 3, step - 6, gold[4])   # linked to the bay under it
+		var cy := h - 8
+		if bool(st["locked"]):
 			var grey := KitArt.c("ink", 4)
-			g.rect(2, 20, 3, 1, grey).rect(2, 26, 3, 1, grey).rect(2, 32, 3, 1, grey)
+			g.rect(3, cy, 5, 1, grey).rect(3, cy + 2, 5, 1, grey).rect(3, cy + 4, 5, 1, grey)
+		else:
+			var ch := KitArt.c("mint", 4)
+			for t in 3:   # a chevron, three px thick
+				var x := 3 + t
+				if bool(st["out"]):
+					g.put(x + 2, cy, ch).put(x + 1, cy + 1, ch).put(x, cy + 2, ch).put(x + 1, cy + 3, ch).put(x + 2, cy + 4, ch)
+				else:
+					g.put(x, cy, ch).put(x + 1, cy + 1, ch).put(x + 2, cy + 2, ch).put(x + 1, cy + 3, ch).put(x, cy + 4, ch)
 		return g)
-
-
-func _tab_buf(locked: bool, out: bool) -> Texture2D:
-	return _tab_buf_tex(locked, out)
 
 
 ## The combat pill's art: hearts, bits, the gun in hand, its rounds and its +N (one buffer, cached by
