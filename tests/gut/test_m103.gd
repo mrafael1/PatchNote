@@ -73,7 +73,7 @@ func test_jammer_boots_then_reaches_from_across_the_room() -> void:
 
 func test_common_enemies_tougher_by_stage() -> void:
 	assert_almost_eq(CardFoes.common_hp(0), 1.3, 0.0001, "every common x1.3")
-	assert_almost_eq(CardFoes.common_hp(3), 1.3 * 1.45, 0.0001, "the KERNEL's ramp (M120: 1.6 to 1.45)")
+	assert_almost_eq(CardFoes.common_hp(3), 1.3 * 1.5, 0.0001, "the KERNEL's ramp (M120: 1.6 to 1.45; M155: 1.5)")
 	await _boot(7, 3)
 	await _clear()
 	var mid := StageRoom.floor_rect().get_center()
