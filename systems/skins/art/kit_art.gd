@@ -186,6 +186,46 @@ static func bolt(step: int, big := 1.0) -> KitBuf:
 	return turned(body, TAU * posmod(step, BOLT_STEPS) / BOLT_STEPS).outlined(ink())
 
 
+## M156 (owner 2026-12-18, mockup v57): the four guns that fired the pistol's bolt get their own
+## round, pointing right, turned and inked as `bolt`: the shotgun's diamond pellet, the revolver's
+## heavy bone-and-gold slug, the laser's white needle in a cyan jacket, the launcher's finned rocket
+## (its warhead white on frame 1; callers pass 0 under reduce_flashing). Looks only.
+const SHOT_ROWS := {
+	"pellet": [[".d45.", "dd45w", ".d45."], ["gold", "orange"]],
+	"slug": [["....d445......", "..dd44555444..", "dd445DDwwwwwDw", "..dd44555444..", "....d445......"], ["gold", "orange", "bone"]],
+	"needle": [[".4444555555555..", "5555wwwwwwwwwwww", ".4444ddddddddd.."], ["cyan", "mint"]],
+	"rocket": [["4d..........", ".dsDDDD444d.", ".dDDDDD445Td", ".dsDDDD444d.", "4d.........."], ["gold", "orange", "bone", "grey"]],
+}
+## M156: each round's trail (as BOLT_TRAIL) and the cell from which it dithers: the pellet a short
+## amber-to-smoke tail, the slug a crisp bone-gold-mint contrail, the needle a solid cyan beam, the
+## rocket gold exhaust then puffs of smoke.
+const SHOT_TRAILS := {
+	"bolt": [BOLT_TRAIL, 4],
+	"pellet": [[["orange", 3], ["grey", 2], ["grey", 1]], 2],
+	"slug": [[["bone", 4], ["bone", 4], ["gold", 3], ["gold", 3], ["mint", 3], ["mint", 2]], 99],
+	"needle": [[["cyan", 4], ["cyan", 4], ["cyan", 3], ["cyan", 3], ["mint", 2], ["mint", 2]], 99],
+	"rocket": [[["gold", 3], ["grey", 3], ["grey", 3], ["grey", 2], ["grey", 2], ["grey", 1]], 1],
+}
+
+
+## M156: the round of `kind` ("bolt" or a SHOT_ROWS key) at `step`, `big` and frame `f`.
+static func shot_round(kind: String, step: int, big := 1.0, f := 0) -> KitBuf:
+	if not SHOT_ROWS.has(kind):
+		return bolt(step, big)
+	var rows: Array = SHOT_ROWS[kind][0]
+	if kind == "rocket":
+		rows = rows.map(func(r: String) -> String: return r.replace("T", "w" if f == 1 else "5"))
+	var body := scaled(_g(rows, SHOT_ROWS[kind][1]), big)
+	return turned(body, TAU * posmod(step, BOLT_STEPS) / BOLT_STEPS).outlined(ink())
+
+
+## M156: how far behind its middle a round's trail starts (art px): its half length, past the ink.
+static func shot_trail_from(kind: String, big := 1.0) -> int:
+	if not SHOT_ROWS.has(kind):
+		return roundi(BOLT_TRAIL_FROM * big)
+	return roundi(String(SHOT_ROWS[kind][0][0]).length() / 2.0 * big) + 1
+
+
 ## M149: `s` scaled by `k` on the art grid (nearest neighbour, whole art px): a big round stays on
 ## the grid instead of drawing bigger cells. `s` itself at 1.
 static func scaled(s: KitBuf, k: float) -> KitBuf:
@@ -227,15 +267,17 @@ static func turned(s: KitBuf, ang: float) -> KitBuf:
 ## M149: the bolt's stepped trail behind a shot heading `angle`: up to `n` (of 6) cells, each
 ## [Vector2i art px from the shot's middle, Color], from `from` art px back. No alpha: gold, then
 ## mint, the last two on a checker (dithered).
-static func bolt_trail(angle: float, n: int, from := BOLT_TRAIL_FROM) -> Array:
+static func bolt_trail(angle: float, n: int, from := BOLT_TRAIL_FROM, kind := "bolt") -> Array:
 	var out: Array = []
 	var u := Vector2.from_angle(angle)
-	for i in mini(n, BOLT_TRAIL.size()):
+	var spec: Array = SHOT_TRAILS.get(kind, SHOT_TRAILS["bolt"])   # M156: each round its own trail
+	var cells: Array = spec[0]
+	for i in mini(n, cells.size()):
 		var d := float(from + i)
 		var at := Vector2i(floori(-u.x * d + 0.5), floori(-u.y * d + 0.5))
-		if i >= 4 and ((at.x + at.y) & 1) != 0:
+		if i >= int(spec[1]) and ((at.x + at.y) & 1) != 0:
 			continue
-		out.append([at, c(String(BOLT_TRAIL[i][0]), int(BOLT_TRAIL[i][1]))])
+		out.append([at, c(String(cells[i][0]), int(cells[i][1]))])
 	return out
 
 

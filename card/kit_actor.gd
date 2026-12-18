@@ -622,9 +622,12 @@ func _draw_shot() -> void:
 		draw_texture_rect(st, Rect2(-ss / 2.0, ss), false)   # it turns with its flight
 		return
 	if look == "bolt":
-		_draw_trail_cells(roundi(KitArt.BOLT_TRAIL_FROM * big))
+		# M156 (mockup v57): the shotgun, revolver, laser and launcher fire their own round.
+		var kind := CardGuns.round_of(body)
+		_draw_trail_cells(KitArt.shot_trail_from(kind, big), kind)
 		var step := KitArt.bolt_step(_heading)
-		_draw_upright(KitArt.tex_of("bolt|%d|%s" % [step, bk], func() -> KitBuf: return KitArt.bolt(step, big)))
+		var rf := _frame % 2 if kind == "rocket" and not SaveGame.reduce_flashing() else 0
+		_draw_upright(KitArt.tex_of("bolt|%s|%d|%s|%d" % [kind, step, bk, rf], func() -> KitBuf: return KitArt.shot_round(kind, step, big, rf)))
 		return
 	if look in ORBS and not _staged(body):
 		var name := "orb_heavy" if look == "orb_heavy" or body.has_meta(HEAVY) else "orb"
@@ -688,11 +691,11 @@ func _draw_upright(t: Texture2D) -> void:
 
 ## M149: the stepped trail behind a player's shot (KitArt.bolt_trail along its heading), `from` art
 ## px behind its middle cell, upright, cell for cell.
-func _draw_trail_cells(from: int) -> void:
+func _draw_trail_cells(from: int, kind := "bolt") -> void:
 	if _shot_trail <= 0:
 		return
 	draw_set_transform(Vector2.ZERO, -global_rotation)
-	for c: Array in KitArt.bolt_trail(_heading, _shot_trail, from):
+	for c: Array in KitArt.bolt_trail(_heading, _shot_trail, from, kind):
 		draw_rect(Rect2((Vector2(c[0]) - Vector2(0.5, 0.5)) * px, Vector2(px, px)), c[1])
 	draw_set_transform(Vector2.ZERO)
 

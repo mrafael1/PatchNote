@@ -37,7 +37,7 @@ extends Node2D
 ## way out swaps BOOT SECTOR in place (_corridor_to_run): no reload, the run goes on.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M155.3"
+const BUILD := "M156"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -6418,6 +6418,14 @@ func _on_shot(projectile: Node) -> void:
 		fx.frames.pop_front()   # M149: no white-hot first frame under reduce_flashing (the burst, then its smoke)
 	if gun != null:
 		shot_recoil_start(dir, recoil_weight(String(gun.src_id())))   # M149: the camera kicks against the aim
+		# M156 (mockup v57): the revolver's report leaves a bone ring at the muzzle, the launcher a
+		# puff of smoke (looks only; its white first frame dropped under reduce_flashing).
+		var ring_of := {"revolver": [5, "bone"], "launcher": [7, "grey"]}
+		var rg: Variant = ring_of.get(String(gun.src_id()))
+		if rg != null:
+			var ring := KitFx.ring(world, tip + dir * 9.0, int(rg[0]), String(rg[1]))
+			if SaveGame.reduce_flashing():
+				ring.frames.pop_front()
 
 
 func _on_shot_hit(projectile: Node, target: Node, pos: Vector2) -> void:
