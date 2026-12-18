@@ -144,6 +144,17 @@ func _run() -> void:
 		_report("cleared")
 		if _want("2_cleared"):
 			await _shot("2_cleared")
+		# The play zoom: the body by the north wall, then by the south wall (the frame follows).
+		if _want("5_top") or _want("6_bottom"):
+			var home: Vector2 = _game.player.global_position
+			var room_h: float = float(_game.touch.call(&"room_rect").size.y) / _game.k * 3.0
+			for south: bool in [false, true]:
+				_game.player.global_position.y = room_h * (0.82 if south else 0.2)
+				await _wait(60)
+				print("[mobile_shots] k %d cam %.1f" % [_game.k, _game.mobile.cam])
+				await _shot("6_bottom" if south else "5_top")
+			_game.player.global_position = home
+			await _wait(30)
 		# The drawer: tap the tab, then a press on bay 1's chip (its plate).
 		var tab: Vector2 = (t.call(&"tab_rect") as Rect2).get_center()
 		t.call(&"touch", 5, tab, true)

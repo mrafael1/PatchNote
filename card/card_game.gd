@@ -1137,6 +1137,8 @@ func _layout() -> void:
 		instability.k = k   # M145
 	if boot_fx != null:
 		boot_fx.k = k
+	if mobile != null:
+		mobile.pin_hud()
 	_bars.queue_redraw()
 
 
@@ -1145,7 +1147,10 @@ func _draw_bars() -> void:
 	var size := Vector2(get_tree().root.size)
 	var a := _ui.position
 	var b := a + Vector2(art * k)
-	var col := KitArt.c("ink", 0)
+	# A phone in a run: the case's own tone to the screen's edges (no black side bars).
+	var col := KitArt.c("brick", 0) if mobile != null and mobile.zoomed() else KitArt.c("ink", 0)
+	if mobile != null and mobile.zoomed():
+		_bars.draw_rect(Rect2(a.x, a.y, TOWER_W * k, art.y * k), col)   # the hidden tower's strip
 	_bars.draw_rect(Rect2(0, 0, size.x, a.y), col)
 	_bars.draw_rect(Rect2(0, b.y, size.x, size.y - b.y), col)
 	_bars.draw_rect(Rect2(0, 0, a.x, size.y), col)
@@ -2266,6 +2271,11 @@ func open_settings() -> void:
 	settings.changed.connect(_on_setting)
 	settings.closed.connect(close_settings)
 	_ui.add_child(settings)
+	if mobile != null:
+		# A phone: the board on the middle of the whole screen (the frame back at its fit scale).
+		mobile.follow()
+		var mid := (Vector2(get_tree().root.size) / 2.0 - frame_rect().position) / k
+		settings.position = (mid - Vector2(SettingsBoard.W, SettingsBoard.H + 9) / 2.0).round()
 	Sound.ui(&"ui_open")   # M140
 	RunState.set_pause(SETTINGS_PAUSE, true)
 

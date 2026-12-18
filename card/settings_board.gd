@@ -47,6 +47,8 @@ const GX := 16                 ## a group's box
 const GW := W - 32
 const TOP := 35                ## the first group's top
 const ROW := 13
+const ROW_TOUCH := 16          ## a phone's rows: its ten fill the board (a finger's target, not a pointer's)
+const BACK_W := 96             ## a phone's BACK plate in the legend strip
 const GAP := 11                ## between two groups' boxes
 const TITLE := "SETTINGS"
 
@@ -69,6 +71,11 @@ static func groups() -> Array:
 	for g: Array in GROUPS:
 		out.append([g[0], (g[1] as Array).filter(func(r: Array) -> bool: return not String(r[0]) in Settings.PHONE_SKIPS)])
 	return out
+
+
+## A row's height: ROW, or a phone's taller ROW_TOUCH (its board has three rows fewer).
+static func row_h() -> int:
+	return ROW_TOUCH if Mobile.is_mobile() else ROW
 
 
 ## Every row in order, [key, label, kind, options].
@@ -131,8 +138,8 @@ static func row_y(i: int) -> int:
 	for g: Array in groups():
 		var count: int = (g[1] as Array).size()
 		if i < n + count:
-			return y + 13 + (i - n) * ROW
-		y += count * ROW + 6 + GAP
+			return y + 13 + (i - n) * row_h()
+		y += count * row_h() + 6 + GAP
 		n += count
 	return -100
 
@@ -143,13 +150,15 @@ static func row_at(at: Vector2) -> int:
 		return -1
 	for i in rows().size():
 		var y := row_y(i)
-		if at.y >= y and at.y < y + 13:
+		if at.y >= y and at.y < y + row_h():
 			return i
 	return -1
 
 
 ## The ESC cap's box in the legend (a click there closes).
 static func back_rect() -> Rect2:
+	if Mobile.is_mobile():
+		return Rect2((W - BACK_W) / 2, H - 24, BACK_W, 18)   # the BACK plate: the whole strip's height
 	var w := legend_width(LEGEND)
 	var x := (W - w) / 2
 	for g: Array in LEGEND:
@@ -283,7 +292,7 @@ func _draw() -> void:
 	var vals := []
 	for r: Array in rows():
 		vals.append(readout(r) + ("" if live(String(r[0])) else "~"))
-	var tex := KitArt.tex_of("settings_board|%d|%s" % [sel, ",".join(vals)], func() -> KitBuf: return art(sel))
+	var tex := KitArt.tex_of("settings_board|%d|%d|%s" % [int(Mobile.is_mobile()), sel, ",".join(vals)], func() -> KitBuf: return art(sel))
 	draw_texture(tex, Vector2.ZERO)
 
 
@@ -429,24 +438,34 @@ static func _legend(b: KitBuf, w: int, y: int, legend: Array) -> void:
 static func art(s: int) -> KitBuf:
 	var w := W
 	var h := H
-	var b := shell(w, h, TITLE, LEGEND)
+	var phone := Mobile.is_mobile()
+	var b := shell(w, h, TITLE, [] if phone else LEGEND)
 	var m := KitArt.ramp("mint")
+	if phone:
+		# No keyboard on a phone: one BACK plate to tap, in the legend strip.
+		var br := Rect2i(back_rect())
+		var gd := KitArt.ramp("gold")
+		b.rect(br.position.x, br.position.y + 2, br.size.x, br.size.y - 4, KitArt.ink())
+		b.rect(br.position.x + 1, br.position.y + 3, br.size.x - 2, br.size.y - 6, m[1]).rect(br.position.x + 1, br.position.y + 3, br.size.x - 2, 1, gd[3])
+		KitArt.text(b, "BACK", br.position.x + (br.size.x - KitArt.text_width("BACK")) / 2, br.position.y + 6, gd[4])
+	var rh := row_h()
+	var off := (rh - ROW) / 2
 	var y := TOP
 	var n := 0
 	for g: Array in groups():
 		var grows: Array = g[1]
-		var gh := grows.size() * ROW + 6
+		var gh := grows.size() * rh + 6
 		group_box(b, GX, y, GW, gh, String(g[0]))
 		for i in grows.size():
-			var ry := y + 13 + i * ROW
+			var ry := y + 13 + i * rh
 			var on := n + i == s
 			var lv := live(String(grows[i][0]))
-			wire(b, w, GX, GW, ry)
+			wire(b, w, GX, GW, ry + off)
 			if on:
-				b.rect(GX + 5, ry, GW - 10, 13, m[1])
-				frame_row(b, GX + 5, ry, GW - 10, 13)
-			KitArt.text(b, String(grows[i][1]), GX + 10, ry + 3, KitArt.c("gold", 4) if on else (KitArt.c("bone", 3) if lv else m[2]))
-			_hw(b, grows[i], GX + GW - 9, ry + 3, on)
+				b.rect(GX + 5, ry, GW - 10, rh, m[1])
+				frame_row(b, GX + 5, ry, GW - 10, rh)
+			KitArt.text(b, String(grows[i][1]), GX + 10, ry + 3 + off, KitArt.c("gold", 4) if on else (KitArt.c("bone", 3) if lv else m[2]))
+			_hw(b, grows[i], GX + GW - 9, ry + 3 + off, on)
 		y += gh + GAP
 		n += grows.size()
 	return finish(b, w, h)

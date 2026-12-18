@@ -87,7 +87,8 @@ func _exit_tree() -> void:
 
 ## Screen px an art px of this layer (the run's k times 1.5, whole; 3 at k 2, 4 at k 3).
 func u() -> int:
-	return maxi(2, floori(game.k * 1.5)) if game != null else 3
+	# The thumbs' size goes by the screen's fit scale: the play zoom does not grow them.
+	return maxi(2, floori(layout.fit_k(Vector2i(get_tree().root.size)) * 1.5)) if game != null and layout != null else 3
 
 
 func safe() -> Rect2:
@@ -361,7 +362,7 @@ func hit(p: Vector2) -> String:
 		return "drawer" if layout.drawer_rect().has_point(ui) else "room"
 	if not controls_shown():
 		return ""
-	if pill_rect().grow(4 * u()).has_point(p):   # a thumb-sized target round the small plate
+	if pill_rect().grow(6 * u()).has_point(p):   # a thumb-sized target round the small plate
 		return "pill"
 	for b in buttons():
 		if _button_hit(b, p):
@@ -820,43 +821,25 @@ func _tab_buf() -> Texture2D:
 ## The combat pill's art: hearts, bits, the gun in hand, its rounds and its +N (one buffer, cached by
 ## what it shows).
 func _pill_buf() -> KitBuf:
-	# The gun in hand, its rounds and its +N only: the hearts, the bits and the key are on the
-	# status bar (a phone keeps it).
+	# The gun in hand and its gold +N, nothing else: no plate, no rounds (the ammo bar is over the
+	# body's head; the hearts, the bits and the key are on the status bar).
 	var w := game.loadout().current() if game != null and game.player != null else null
 	var c: Dictionary = game.tower.card(game.loadout().active) if w != null and is_instance_valid(game.tower) else {}
 	var look := String(c.get("look", ""))
-	var rounds := int(c.get("rounds", 0))
-	var max_r := int(c.get("max_rounds", 0))
-	var endless := bool(c.get("endless", false)) or (game != null and game.endless)
 	var plus := int(c.get("plus", 0))
-	var key := "touch|pill|%s|%d|%d|%d|%d" % [look, rounds, max_r, int(endless), plus]
+	var key := "touch|gun|%s|%d" % [look, plus]
 	if _pill_cache.has(key):
 		return _pill_cache[key]
 	_pill_cache.clear()
 	var gun := KitForge.gun_small(look) if look != "" else null
-	var gun_w := (gun.w if gun != null else 0)
-	var pips := mini(max_r, 12)
-	var ammo_w := KitArt.text_width("INF") if endless else (KitArt.text_width("%d/%d" % [rounds, max_r]) if max_r > 12 else pips * 3)
-	var plus_w := (KitArt.text_width("+%d" % plus) + 3) if plus > 0 else 0
-	var bw := 5 + gun_w + 3 + ammo_w + plus_w + 5
+	var gun_w := gun.w if gun != null else 8
 	var gh := gun.h if gun != null else 7
-	var bh := 4 + maxi(gh, 7) + 4
-	var g := KitBuf.new(bw, bh)
-	KitArt.panel(g, 0, 0, bw, bh, "plum")
-	var y := 4
+	var plus_w := (KitArt.text_width("+%d" % plus) + 2) if plus > 0 else 0
+	var g := KitBuf.new(1 + gun_w + plus_w + 1, maxi(gh, 7) + 2)
 	if gun != null:
-		g.blit(gun, 5, y)
-	var px := 5 + gun_w + 3
-	var py := y + maxi(0, gh - 4) / 2
-	if endless:
-		KitArt.text(g, "INF", px, py - 2, KitArt.c("mint", 4))
-	elif max_r > 12:
-		KitArt.text(g, "%d/%d" % [rounds, max_r], px, py - 2, KitArt.c("bone", 4))
-	else:
-		for i in pips:
-			g.rect(px + i * 3, py, 2, 4, KitArt.c("gold", 3) if i < rounds else KitArt.c("ink", 1))
+		g.blit(gun, 1, 1 + (g.h - 2 - gh) / 2)
 	if plus > 0:
-		KitArt.text(g, "+%d" % plus, px + ammo_w + 3, py - 2, KitArt.c("gold", 4))
+		KitArt.text(g, "+%d" % plus, 1 + gun_w + 2, 1 + (g.h - 2 - 5) / 2, KitArt.c("gold", 4))
 	_pill_cache[key] = g
 	_pill_tex = null
 	return g

@@ -326,7 +326,7 @@ func test_a_phone_keeps_the_status_bar_and_drops_the_tab_button() -> void:
 	assert_true(t.button("e").is_empty(), "no floating E button")
 	assert_true(t.button("links").is_empty(), "no LINKS button")
 	# The pill is the gun only: shorter than a heart row plus a bits row plus a gun row.
-	assert_lt(t._pill_buf().h, 20, "the pill holds the gun, its rounds and +N only")
+	assert_lt(t._pill_buf().h, 20, "the gun alone")
 	# The pause button carries the TAB button's "!".
 	game.buff_bar.nudge = true
 	assert_true(t.unread())
@@ -440,11 +440,92 @@ func test_the_pull_tab_shows_the_bays_their_links_and_the_lock() -> void:
 	assert_ne(locked_tex, before, "a locked tab is its own art")
 
 
-## The art frame adapts to the screen (as on a desktop): on the phone it fills the whole height at a
-## whole scale, so a fractional scale would add nothing; the room's tiles are that frame's.
-func test_the_phones_frame_fills_the_screens_height() -> void:
+## Phone zoom (owner 2026-12-18, option A). Under a menu the frame is at the screen's fit scale (on
+## the phone the whole height, 4x); a room in play is zoomed to its width (5x, capped), the frame
+## follows the body up and down inside its own edges, the HUD stays on the screen, and a screen point
+## still maps to its world point.
+func test_a_room_in_play_is_zoomed_to_the_screens_width() -> void:
 	CardGame.force_art = Vector2i.ZERO
-	await _boot(true, 1, Vector2i(2712, 1220))
-	assert_eq(game.k, 4)
-	assert_eq(game.art.y * game.k, 1220, "the frame is the screen's full height")
+	var size := Vector2i(2712, 1220)
+	await _boot(true, 1, size)
+	await wait_process_frames(3)
+	var m := game.mobile
+	assert_eq(m.fit_k(size), 4, "the fit scale: the frame is the screen's height")
+	assert_eq(game.art.y * m.fit_k(size), 1220)
+	assert_eq(game.k, 5, "in play: zoomed")
+	assert_lte(float(game.k) / m.fit_k(size), 1.34, "capped")
+	var room_w := StageRoom.art_size().x * game.k
+	assert_between(float(room_w) / size.x, 0.95, 1.0, "the room fills the screen's width, both side walls on it")
 	assert_eq(Vector2i(StageRoom.cols, StageRoom.rows), CardGame.room_tiles(game.art), "the room's tiles are the frame's")
+	assert_eq(game.touch.u(), 6, "the thumbs keep the fit scale's size")
+	# The body at the north wall, then at the south wall: the frame stops at its own edges.
+	var bar_y := 0.0
+	for south: bool in [false, true]:
+		game.player.global_position.y = StageRoom.art_size().y * CardGame.WORLD_PX * (0.8 if south else 0.2)
+		await wait_process_frames(90)
+		var fr := game.frame_rect()
+		assert_lte(fr.position.y, 0.0, "no void over the frame")
+		assert_gte(fr.end.y, float(size.y), "no void under it")
+		assert_almost_eq(m.cam, m.cam_max(size, game.k) if south else 0.0, 0.01, "south %s: the push is clamped" % south)
+		var bar := game.touch.status_rect()
+		if south:
+			assert_eq(bar.position.y, bar_y, "the status bar stays on the screen")
+			assert_almost_eq(game.frame_rect().position.y + game.perch.position.y * game.k, float(size.y) - game.k, 0.01, "the mascot's band stays on the bottom edge")
+		bar_y = bar.position.y
+		for p: Vector2 in [Vector2(0, 0), Vector2(300, 411), game.player.global_position]:
+			assert_almost_eq(game.screen_to_world(game.world_to_screen(p)), p, Vector2(0.001, 0.001), "a tap maps back to its world point")
+		# The camera shows the world where the frame says the room is.
+		var shown: Vector2 = game.camera.get_canvas_transform() * game.player.global_position
+		assert_almost_eq(shown, game.world_to_screen(game.player.global_position), Vector2(0.01, 0.01), "the camera agrees")
+	# A menu: back to the fit scale, the whole frame on the screen.
+	game.open_menu()
+	await wait_process_frames(2)
+	assert_eq(game.k, 4, "paused: the fit scale")
+	assert_eq(game.frame_rect().position.y, 0.0)
+	game.close_menu()
+	await wait_process_frames(2)
+	assert_eq(game.k, 5, "resumed: zoomed again")
+
+
+func test_a_small_or_desktop_screen_is_not_zoomed() -> void:
+	await _boot(true, 1, Vector2i(1600, 720))
+	await wait_process_frames(3)
+	assert_eq(game.k, game.mobile.fit_k(Vector2i(1600, 720)), "2x has no whole zoom under the cap")
+	game.free()
+	await _boot(false)
+	await wait_process_frames(3)
+	assert_null(game.mobile, "a desktop: no phone layout, no zoom")
+
+
+func test_the_gun_indicator_is_the_gun_alone() -> void:
+	await _boot(true)
+	var t := game.touch
+	var look := String(game.tower.card(game.loadout().active).get("look", ""))
+	var gun := KitForge.gun_small(look)
+	var b := t._pill_buf()
+	assert_eq(Vector2i(b.w, b.h), Vector2i(gun.w + 2, maxi(gun.h, 7) + 2), "the gun's own sprite: no plate, no rounds")
+	assert_eq(b.img.get_pixel(0, 0).a, 0.0, "no box behind it")
+	assert_eq(t.hit(t.pill_rect().get_center() + Vector2(0, t.pill_rect().size.y)), "pill", "a generous tap area")
+
+
+func test_a_phones_settings_board_is_for_fingers() -> void:
+	await _boot(true)
+	assert_eq(SettingsBoard.row_h(), SettingsBoard.ROW_TOUCH)
+	assert_does_not_have(SettingsBoard.keys(), "window_mode")
+	assert_does_not_have(SettingsBoard.keys(), "window_scale")
+	assert_does_not_have(SettingsBoard.keys(), "vsync")
+	var last := SettingsBoard.keys().size() - 1
+	assert_lt(SettingsBoard.row_y(last) + SettingsBoard.row_h(), SettingsBoard.H - 24, "every row over the BACK strip")
+	assert_eq(SettingsBoard.row_at(Vector2(100, SettingsBoard.row_y(2) + 15)), 2, "a row takes a tap over its whole height")
+	assert_gte(SettingsBoard.back_rect().size.x, 90.0, "a wide BACK plate")
+	game.open_menu()
+	game.open_settings()
+	await wait_process_frames(2)
+	var mid: Vector2 = game.frame_rect().position + (game.settings.position + Vector2(SettingsBoard.W, SettingsBoard.H + 9) / 2.0) * game.k
+	assert_almost_eq(mid, Vector2(get_tree().root.size) / 2.0, Vector2(game.k, game.k), "centred on the screen")
+	game.settings.click(SettingsBoard.back_rect().get_center())
+	await wait_process_frames(2)
+	assert_false(is_instance_valid(game.settings), "BACK closes it")
+	Mobile.force = 0
+	assert_eq(SettingsBoard.row_h(), SettingsBoard.ROW, "a desktop's rows are as they were")
+	assert_has(SettingsBoard.keys(), "vsync")
