@@ -1093,7 +1093,7 @@ var card_term_up_random_price := 100 # ...upgrade a random slotted module (M113.
 var card_term_up_pick_price := 150   # ...upgrade a slotted module you choose (owner 2026-12-08: 250 was not worth it; M113.6: 150 -> 200; M155: 200 -> 150)
 ## M155 (owner 2026-12-18, mockup v56b): the wall's gun bench upgrades the gun in hand (+1 / +2 / +3) in place of
 ## selling two guns. Damage only: Level-up keeps the ranks, Fusion the recipes. The +N stays on that gun.
-var card_gun_plus_step := 0.15      # ...each step: x(1 + this x N) damage on that gun
+var card_gun_plus_step := 0.25      # ...each step: x(1 + this x N) damage on that gun (M155.3, owner: +45% at +3 felt too weak; 0.15 left +1..+3 on the same hit count for THE BOARD's commons)
 var card_gun_plus_prices: Array[int] = [80, 100, 120]   # ...the price of +1, +2, +3 (its size is the cap)
 var card_term_link_price := 50       # the serpent's LINK BOOST: one card (the late-game bit sink)
 var card_term_link_step := 0.01      # ...raises that link colour's boost by this much, per seam, for the run

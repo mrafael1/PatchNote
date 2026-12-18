@@ -62,7 +62,7 @@ func _hand(ids: Array) -> void:
 
 func test_the_numbers() -> void:
 	assert_eq(Tuning.card_gun_plus_prices, [80, 100, 120] as Array[int])
-	assert_almost_eq(Tuning.card_gun_plus_step, 0.15, 0.0001)
+	assert_almost_eq(Tuning.card_gun_plus_step, 0.25, 0.0001, "M155.3: +25% a step (+75% at +3)")
 	assert_eq(Tuning.card_term_up_random_price, 100)
 	assert_eq(Tuning.card_term_up_pick_price, 150)
 	assert_eq(Tuning.card_term_module_price, 50, "unchanged")
@@ -84,7 +84,7 @@ func test_the_bench_raises_the_gun_in_hand_to_max() -> void:
 		paid += Tuning.card_gun_plus_prices[n]
 		assert_eq(w.card_plus, n + 1)
 		assert_eq(game.bits, 1000 - paid)
-		assert_almost_eq(float(w.value(&"damage")), base * (1.0 + 0.15 * (n + 1)), 0.0001, "+15% a step")
+		assert_almost_eq(float(w.value(&"damage")), base * (1.0 + 0.25 * (n + 1)), 0.0001, "+25% a step")
 	assert_eq(int(t.rows()[0]["price"]), -1, "MAX: nothing more on sale")
 	assert_false(t.buy(0), "refused at +3")
 	assert_eq(game.bits, 1000 - paid)
