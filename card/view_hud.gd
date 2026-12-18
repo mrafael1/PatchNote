@@ -192,8 +192,10 @@ func boss_bar_shown() -> bool:
 	return boss_frac >= 0.0
 
 
+## M160.1 (owner 2026-12-18: the boss bar was under the passives bar): the boss bar sits under the
+## top row (the status bar, the passives, the map's top), on the room's north wall.
 func boss_bar_at() -> Vector2i:
-	return Vector2i((view_w - KitStage.BAR_W - 22) / 2, 4)
+	return Vector2i((view_w - KitStage.BAR_W - 22) / 2, status_at.y + KitReadout.BAR_H + 1)
 
 
 func map_origin() -> Vector2i:
