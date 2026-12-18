@@ -414,6 +414,8 @@ static func room(cols: int, rows: int, doors: Array, blocks: Array, salt := 0, b
 		return KitSource.room(cols, rows, doors, blocks, salt)   # M112a: stage 6
 	if biome == "sandbox":
 		return KitSandbox.room(cols, rows, doors, blocks, salt)   # M159a: THE RASTER's variant
+	if biome == "cloud":
+		return KitCloud.room(cols, rows, doors, blocks, salt)   # M159b: THE NETWORK's variant
 	var kernel := biome == "kernel"
 	var b := KitBuf.new(cols * T, rows * T)
 	if kernel:
@@ -661,6 +663,8 @@ static func dress(g: KitBuf, cols: int, rows: int, doors: Array, _blocks: Array,
 		return KitSource.dress(g, cols, rows, props, salt, kind)   # M112a: stage 6 keeps its code lines in every room
 	if biome == "sandbox":
 		return KitSandbox.dress(g, cols, rows, props, salt, kind)   # M159a
+	if biome == "cloud":
+		return KitCloud.dress(g, cols, rows, props, salt, kind)   # M159b
 	if kind == "elite" or kind == "fountain" or (kind == "boss" and biome != "kernel"):
 		KitStage.floor_of(g, kind, cols, rows, moody)
 	if kind == "boss" and biome == "heap":

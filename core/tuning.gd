@@ -738,6 +738,9 @@ var sandbox_drop_near := 3.0 * TILE  # its spot: this far from the player at lea
 var sandbox_drop_far := 8.0 * TILE   # ...and at most (the nearest free spot further if none)
 var sandbox_crush_damage := 1.0      # the player under it: one heart, pushed out
 var sandbox_crush_foe := 999.0       # an enemy under it: crushed
+# M159b DRIFT (mockup v60): THE CLOUD's banks, in every room but the boss's.
+var cloud_banks := 2                 # banks a room...
+var cloud_drift_speed := 26.0        # ...drifting this fast (x0.75..1.25 each, px/s)
 # M110b (v21 stages_design.md 3): stage 4's elite and boss. First guesses, to tune by play.
 var raster_throttler_hp := 44.0      # THE THROTTLER (the Keylogger has 36)
 var raster_throttler_speed := 85.0   # it walks at the player between pulses

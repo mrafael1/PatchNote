@@ -99,6 +99,8 @@ func _variant(v: String) -> void:
 	match v:
 		"sandbox":
 			await _sandbox()
+		"cloud":
+			await _cloud()
 	await _clear()
 	await _wait(40)
 	await _shot("%s_09_fight_room_cleared" % v)
@@ -134,3 +136,23 @@ func _sandbox() -> void:
 	await _wait(2)
 	await _shot("sandbox_05_marked_reduce_flashing")
 	_settings()["reduce_flashing"] = false
+
+
+func _cloud() -> void:
+	await _clear()
+	var d: Node = _game.get(&"drift")
+	var foes: GDScript = load("res://card/card_foes.gd")
+	var fr: Rect2 = (load("res://card/stage_room.gd") as GDScript).call(&"floor_rect")
+	# The player in the first bank; a PORT SCANNER on the north row looking down at it.
+	d.set(&"_from", root.get_node("RunState").game_time)
+	var c: Vector2 = d.call(&"centre", 0)
+	_game.player.global_position = c
+	foes.spawn("scanner", Vector2(c.x - 140.0, fr.position.y + 30.0), 5)
+	foes.spawn("ping", fr.position + fr.size * Vector2(0.8, 0.7), 5)
+	await _wait(70)
+	_game.player.global_position = d.call(&"centre", 0)
+	await _wait(2)
+	await _shot("cloud_02_player_in_a_bank")
+	_game.player.global_position = fr.position + fr.size * Vector2(0.15, 0.85)
+	await _wait(40)
+	await _shot("cloud_03_banks_drifting")

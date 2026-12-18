@@ -18,7 +18,9 @@ static func ray_end(by: CollisionObject2D, from: Vector2, dir: Vector2, reach: f
 	var q := PhysicsRayQueryParameters2D.create(from, to, Tuning.LAYER_WORLD)
 	q.exclude = [by.get_rid()]
 	var hit := by.get_world_2d().direct_space_state.intersect_ray(q)
-	return hit["position"] if not hit.is_empty() else to
+	var end: Vector2 = hit["position"] if not hit.is_empty() else to
+	var drift := CloudDrift.of(by.get_tree())
+	return drift.clip(from, end) if drift != null else end   # M159b: a cloud bank stops it as a wall does
 
 
 static func is_snipe(shot: Node) -> bool:

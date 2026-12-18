@@ -102,7 +102,13 @@ func test_a_dev_boot_plays_the_variant_asked_and_only_in_its_slot() -> void:
 	assert_eq(game.room_view.biome, "sandbox", "the room view wears SANDBOX")
 	assert_eq(game.stage.biome, "raster", "the slot is still THE RASTER's (its foes, its events)")
 	assert_not_null(game.greybox, "GREYBOX runs in SANDBOX")
-	assert_eq(game.variant_for(5, null), "", "the dev boot's variant is its own slot's only")
+	assert_eq(game.variant_for(5, null), StageVariants.pick(RunState.run_seed, 5), "after the boot, the seed picks again")
+
+
+func test_a_dev_boot_variant_of_another_slot_is_not_played() -> void:
+	await _boot(5, "sandbox")
+	assert_eq(game.stage.variant, "", "SANDBOX is not THE NETWORK's variant")
+	assert_eq(game.room_view.biome, "network")
 
 
 func test_a_dev_boot_without_a_variant_plays_the_original() -> void:
@@ -209,3 +215,81 @@ func test_no_drops_outside_a_normal_fight() -> void:
 	game.enter_room(game.stage.start, "")
 	await wait_physics_frames(2)
 	assert_false(game.greybox.active, "not in the start room")
+
+
+# --- M159b THE CLOUD and DRIFT ----------------------------------------------------------------
+
+func test_the_cloud_stands_in_the_networks_slot_half_and_half() -> void:
+	var on := 0
+	for s in range(1, 201):
+		if StageVariants.pick(s, 5) == "cloud":
+			on += 1
+	assert_between(on, 70, 130, "about half of 200 seeds play THE CLOUD: %d" % on)
+
+
+func test_a_cloud_boot_wears_the_cloud_and_runs_drift() -> void:
+	await _boot(5, "cloud")
+	assert_eq(game.stage.variant, "cloud")
+	assert_eq(game.room_view.biome, "cloud")
+	assert_eq(game.stage.biome, "network")
+	assert_not_null(game.drift)
+	assert_null(game.greybox)
+	assert_eq(game.drift.banks.size(), Tuning.cloud_banks, "the start room has its banks")
+
+
+func test_a_bank_drifts_and_wraps_round() -> void:
+	await _boot(5, "cloud")
+	var d := game.drift
+	var a := d.centre(0)
+	await wait_physics_frames(30)
+	var b := d.centre(0)
+	assert_ne(a.x, b.x, "it drifts")
+	assert_eq(a.y, b.y, "along its row")
+	var fr := StageRoom.floor_rect()
+	d.set(&"_from", RunState.game_time - 1000.0)
+	var c := d.centre(0)
+	assert_between(c.x, fr.position.x - CloudDrift.HALF.x * CloudDrift.PX - 1.0, fr.end.x + CloudDrift.HALF.x * CloudDrift.PX + 1.0, "it wraps round, never leaves the room for good")
+
+
+func test_a_bank_breaks_sight_both_ways() -> void:
+	await _boot(5, "cloud")
+	var d := game.drift
+	var c := d.centre(0)
+	var left := c - Vector2(CloudDrift.HALF.x * CloudDrift.PX + 60.0, 0)
+	var right := c + Vector2(CloudDrift.HALF.x * CloudDrift.PX + 60.0, 0)
+	assert_true(d.cuts(left, right), "across the bank")
+	assert_true(d.cuts(right, left), "both ways")
+	assert_true(d.cuts(c, right), "from inside it")
+	assert_true(d.inside(c))
+	var above := c - Vector2(0, CloudDrift.HALF.y * CloudDrift.PX + 80.0)
+	assert_false(d.cuts(above + Vector2(-300, 0), above + Vector2(300, 0)) and not d.inside(above), "a line clear of it is seen")
+	var clip := d.clip(left, right)
+	assert_lt(clip.distance_to(left), left.distance_to(c), "a ray stops at the bank's edge")
+
+
+func test_a_sniper_cannot_see_the_player_in_a_bank() -> void:
+	await _boot(5, "cloud")
+	for e in get_tree().get_nodes_in_group(&"enemy"):
+		e.queue_free()
+	await wait_physics_frames(2)
+	var d := game.drift
+	d.set(&"_from", RunState.game_time)
+	var c := d.centre(0)
+	var foe := CardFoes.spawn("reroute", c + Vector2(CloudDrift.HALF.x * CloudDrift.PX + 200.0, 0), 5) as KernelFoe
+	await wait_physics_frames(2)
+	assert_false(foe.in_sight(foe.global_position, c), "the bank hides the player")
+	var clear := c + Vector2(0, CloudDrift.HALF.y * CloudDrift.PX + 140.0)
+	assert_eq(foe.in_sight(foe.global_position, clear), not d.cuts(foe.global_position, clear), "outside the banks, as before")
+
+
+func test_no_banks_in_the_boss_arena() -> void:
+	await _boot(5, "cloud")
+	game.dev_room("boss")
+	await wait_physics_frames(2)
+	assert_eq(game.drift.banks.size(), 0)
+
+
+func test_the_player_draws_over_the_banks() -> void:
+	await _boot(5, "cloud")
+	await wait_physics_frames(2)
+	assert_gt(game.player.z_index, game.drift.z_index, "you always read yourself")

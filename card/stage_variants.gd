@@ -9,7 +9,7 @@ extends RefCounted
 ## The slot (Stage.stage_no) -> its variant.
 const OF := {1: "psu", 2: "bin", 4: "sandbox", 5: "cloud"}
 ## The variants in the game so far (a slot whose variant is not built always plays the original).
-const BUILT: Array[String] = ["sandbox"]
+const BUILT: Array[String] = ["sandbox", "cloud"]
 const NAMES := {"psu": "POWER SUPPLY", "bin": "RECYCLE BIN", "sandbox": "SANDBOX", "cloud": "THE CLOUD"}
 
 

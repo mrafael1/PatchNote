@@ -37,7 +37,7 @@ extends Node2D
 ## way out swaps BOOT SECTOR in place (_corridor_to_run): no reload, the run goes on.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M159a"
+const BUILD := "M159b"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -436,6 +436,7 @@ var gravity_said := false
 ## none), stage 4's over-the-bodies marks, and whether Blob spoke of the first tear.
 var stage_event: StageEvent
 var greybox: SandboxDrops   ## M159a: SANDBOX's GREYBOX (null in any other stage)
+var drift: CloudDrift       ## M159b: THE CLOUD's DRIFT (null in any other stage)
 var raster_marks: RasterMarks
 var tear_said := false
 ## M111a: stage 5's floor marks (the echo lines, the link beams, a marked ghost) and whether Blob
@@ -1216,6 +1217,8 @@ func enter_room(index: int, from: String) -> void:
 	_event_room(r)
 	if greybox != null:
 		greybox.enter(r)   # M159a: its boxes stand; a fight drops more
+	if drift != null:
+		drift.enter(r)   # M159b: its cloud banks
 	if key == &"floor" and r.kind == StageRoom.ELITE and (key_room < 0 or key_room == current):
 		_drop_key(key_spot)   # left behind: it waits where it fell
 	if r.kind == StageRoom.BOSS and r.cleared:
@@ -1556,7 +1559,8 @@ func _process(delta: float) -> void:
 	slow_veil.on = slow_now != null and bool(slow_now.get(&"active"))
 	slow_veil.meter = float(slow_now.get(&"meter")) if slow_now != null else 1.0
 	# While the room is washed out the player and its shots draw above the wash.
-	var above := 2 if slow_veil.shown() or slow_veil.on else 0
+	# M159b: in THE CLOUD the player and its shots draw over the cloud banks (z 1) too.
+	var above := 2 if slow_veil.shown() or slow_veil.on or drift != null else 0
 	if is_instance_valid(player) and player.z_index != above:
 		player.z_index = above
 	if above > 0 or _shots_raised:
@@ -5079,6 +5083,14 @@ func _swap_in(s: Stage, from := "", west_done := false) -> void:
 		greybox.name = "Greybox"
 		greybox.game = self
 		world.add_child(greybox)
+	if drift != null:
+		drift.queue_free()
+		drift = null
+	if stage.variant == "cloud":
+		drift = CloudDrift.new()   # M159b: DRIFT, for this stage
+		drift.name = "Drift"
+		drift.game = self
+		world.add_child(drift)
 	if room_view.signs != null:
 		room_view.signs = stage
 	current = stage.start
