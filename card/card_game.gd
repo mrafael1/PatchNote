@@ -37,7 +37,7 @@ extends Node2D
 ## way out swaps BOOT SECTOR in place (_corridor_to_run): no reload, the run goes on.
 
 ## M100 (cleanup): the build name, moved here from the old main.gd (the run log and the boot line).
-const BUILD := "M158"
+const BUILD := "M159a"
 ## M110b (v21 stages_design.md 1): the mascot's armory line before the stage of this number.
 const ARMORY_LINES := {4: "IT GOT OUT THROUGH THE SCREEN.\nDO NOT TRUST WHAT YOU SEE.",
 	5: "IT IS ON THE WIRE NOW.\nEVERYTHING OUT THERE IS LATE.",   # M111b
@@ -89,6 +89,10 @@ static var no_carriers := false        ## M106: a test turns the carriers off (o
 ## KEY STAGE (shown as STAGE 1); 1 is the old first stage (THE BOARD, shown as STAGE 2), 2 THE HEAP,
 ## 3 THE KERNEL. Content keeps its stage numbers; only the shown number is one more (shown_stage).
 static var next_stage_no := 0
+## M159 (mockup v60): the variant a dev boot's stage plays ("": the slot's own; `-- --variant=` too).
+## A dev boot (next_stage_no, --stage=) never draws one by the seed: its stages play what this says.
+static var next_variant := ""
+var _boot_variant := "-"   ## M159: "-": next_stage picks by the seed; else the dev boot's variant
 ## M84: a test or a tool sets the run's difficulty (-1: `-- --difficulty=easy|normal`, else EASY; a
 ## real boot reads the last choice, M86: the start screen changes it).
 static var next_difficulty := -1
@@ -431,6 +435,7 @@ var gravity_said := false
 ## M110a: the map event of a stage past THE KERNEL running in the room shown (StageRoom.event; null
 ## none), stage 4's over-the-bodies marks, and whether Blob spoke of the first tear.
 var stage_event: StageEvent
+var greybox: SandboxDrops   ## M159a: SANDBOX's GREYBOX (null in any other stage)
 var raster_marks: RasterMarks
 var tear_said := false
 ## M111a: stage 5's floor marks (the echo lines, the link beams, a marked ghost) and whether Blob
@@ -555,12 +560,18 @@ func _ready() -> void:
 			boot_room = a.trim_prefix("--room=")
 		elif a.begins_with("--stage="):
 			next_stage_no = int(a.trim_prefix("--stage="))
+		elif a.begins_with("--variant="):
+			next_variant = a.trim_prefix("--variant=")
 	var boot_stage := next_stage_no
 	next_stage_no = 0
+	if boot_stage > 0:
+		_boot_variant = next_variant   # M159: the dev boot's stage plays this, the ones before it their own
+	next_variant = ""
 	# M110a: a dev boot (--stage=N, a tool's or a test's next_stage_no) may go past the run's last
 	# stage, up to the last one built (Tuning.card_stages_built: stage 4, THE RASTER).
 	while stage_no < mini(boot_stage, maxi(Tuning.card_stages, Tuning.card_stages_built)):
 		next_stage()   # the stages before it are built and thrown away: the streams stay in step
+	_boot_variant = "-"
 	if boot_room != "":
 		dev_room(boot_room)
 	root.size_changed.connect(_layout)
@@ -806,7 +817,7 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 
 	# M85: stage 0, the KEY STAGE. M86: the tutorial's fixed map instead (no draw at all).
 	stage = CardTutorial.stage() if tut else (CardTraining.stage() if train else StageGen.generate(RunState.director_rng, -1, stage_no))
-	room_view.biome = stage.biome   # M115: the first stage's look too (the BOOT SECTOR's)
+	room_view.biome = stage.look()   # M115: the first stage's look too (the BOOT SECTOR's)
 	room_view.live = not tut and not train   # M150: a run's rooms are live (not the tutorial's, the training ground's)
 	if not tut and not train:
 		CardOffers.mark(stage)   # M106: the carrier rooms
@@ -1203,6 +1214,8 @@ func enter_room(index: int, from: String) -> void:
 	_carrier_pending = (tutorial == null or not r.carry.is_empty()) and not no_carriers and r.offer and not r.cleared and not r.carry_done
 	_gravity_room(r)
 	_event_room(r)
+	if greybox != null:
+		greybox.enter(r)   # M159a: its boxes stand; a fight drops more
 	if key == &"floor" and r.kind == StageRoom.ELITE and (key_room < 0 or key_room == current):
 		_drop_key(key_spot)   # left behind: it waits where it fell
 	if r.kind == StageRoom.BOSS and r.cleared:
@@ -3581,6 +3594,8 @@ func _event_room(r: StageRoom) -> void:
 
 
 func _end_event() -> void:
+	if greybox != null:
+		greybox.stop()   # M159a: GREYBOX ends with the fight
 	if is_instance_valid(stage_event):
 		stage_event.queue_free()
 	stage_event = null
@@ -4994,10 +5009,21 @@ func next_stage() -> void:
 	stage_log.append(_stage_entry())   # M119: before the stage number moves (recompile_used() reads it)
 	_stage_from_msec = play_msec
 	stage_no += 1
-	_swap_in(StageGen.generate(RunState.director_rng, -1, stage_no))   # M79a: stage 2 is THE HEAP
-	perch.say("STAGE %d. STAY SHARP." % shown_stage(stage_no))
+	var s := StageGen.generate(RunState.director_rng, -1, stage_no)   # M79a: stage 2 is THE HEAP
+	s.variant = variant_for(stage_no, s)   # M159: no draw: the seed's pick, or the dev boot's
+	_swap_in(s)
+	var vname := StageVariants.title(s.variant)
+	perch.say("STAGE %d. STAY SHARP." % shown_stage(stage_no) if vname == "" else "STAGE %d: %s. STAY SHARP." % [shown_stage(stage_no), vname])
 	if reroll_back:
 		perch.on_reroll_reset(STAGE_WIPE * 0.6)   # Polish (owner 2026-12-15): "REROLL RESET" over the terminal, once the wipe is in
+
+
+## M159: the variant stage `no` (`s`, just drawn) plays: a dev boot's (its own stage only), else the
+## seed's pick (StageVariants.pick).
+func variant_for(no: int, _s: Stage) -> String:
+	if _boot_variant != "-":
+		return _boot_variant if StageVariants.OF.get(no, "") == _boot_variant else ""
+	return StageVariants.pick(RunState.run_seed, no)
 
 
 ## M146 (from next_stage, same order): stage `s` in place of the one played: the key card, the
@@ -5043,8 +5069,16 @@ func _swap_in(s: Stage, from := "", west_done := false) -> void:
 	hud.boss_frac = -1.0
 	hud.forget_map()
 	room_view.forget()
-	room_view.biome = stage.biome
+	room_view.biome = stage.look()   # M159: a variant's look
 	room_view.live = true   # M150: a drawn stage (the corridor's handoff too)
+	if greybox != null:
+		greybox.queue_free()
+		greybox = null
+	if stage.variant == "sandbox":
+		greybox = SandboxDrops.new()   # M159a: GREYBOX, for this stage (its boxes stay with it)
+		greybox.name = "Greybox"
+		greybox.game = self
+		world.add_child(greybox)
 	if room_view.signs != null:
 		room_view.signs = stage
 	current = stage.start
@@ -5091,7 +5125,7 @@ func sealed_room(r: StageRoom) -> bool:
 ## The room view goes dark now and the raster wipe clears it over `seconds` (real time).
 func _wipe(seconds: float, raster := false) -> void:
 	_swap_left = seconds
-	_veil.cover(seconds, stage.biome if stage != null else "", raster)
+	_veil.cover(seconds, stage.look() if stage != null else "", raster)
 
 
 func _player_kit() -> KitActor:

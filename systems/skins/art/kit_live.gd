@@ -17,7 +17,7 @@ const PROP_W := 24
 const PROP_H := 25
 ## The ramp a broken prop's scraps take (FloorMarks SCRAP), by the stage's look ("" THE BOARD).
 const SCRAP := {"": "grey", "boot": "grey", "heap": "grey", "kernel": "bone", "raster": "fin",
-	"network": "grey", "source": "gutter"}
+	"network": "grey", "source": "gutter", "sandbox": "grey"}
 
 
 ## A floor prop of the stage's look on its own, with its shadow (`kind` as StageRoom.props, `wing`
@@ -39,6 +39,8 @@ static func prop_buf(biome: String, kind: String, wing := "") -> KitBuf:
 			KitNetwork.floor_prop(b, kind, x, y)
 		"source":
 			KitSource.floor_prop(b, kind, x, y)
+		"sandbox":
+			KitSandbox.floor_prop(b, kind, x, y)   # M159a
 		_:
 			KitProps.floor_prop(b, kind, x, y)
 	return b
@@ -114,6 +116,8 @@ static func wall_bits(g: KitBuf, biome: String, cols: int, bare: Array, salt: in
 				_network_bit(g, x, pick)
 			"source":
 				_source_bit(g, x, pick)
+			"sandbox":
+				KitSandbox.wall_bit(g, x, pick)   # M159a
 			_:
 				_board_bit(g, x, pick)
 

@@ -41,6 +41,8 @@ const PAL := {
 	# M115 (owner 2026-12-10, mockup look A): stage 1's BIOS POST-screen blue floor (its walls wear "grey").
 	"bios": ["#050a52", "#081283", "#0b1fa8", "#2238cc", "#4a64f0"],
 	"olive": ["#2a2a14", "#4a4a24", "#6b6b34", "#8f8f4a", "#b8b874"],   # M115: the weapons wing's cases and cans
+	# M159a (mockup v60): SANDBOX's flat dev-grid grey (THE RASTER's variant).
+	"greybox": ["#30333a", "#3d4149", "#4c515b", "#626875", "#858c9b"],
 }
 const T := 16                                   ## a tile, in art px
 const WHITE := Color.WHITE

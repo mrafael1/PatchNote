@@ -317,6 +317,13 @@ func _draw_rest(calm: bool, now: int) -> void:
 				[gate[0], stage.boss] if gate.size() == 2 else [], stage.boss_open, key, grav, events).texture()
 	var at := Vector2(map_origin())
 	draw_texture(_map, at, Color(1, 1, 1, map_alpha))   # M92: see-through while something plays behind it
+	if stage.variant != "":
+		# M159 (mockup v60): a variant stage's name under the map, right-aligned to it.
+		var vn := StageVariants.title(stage.variant)
+		var tag := KitArt.tex_of("variant_tag|" + vn, func() -> KitBuf:
+			return KitArt.text_buf(vn, KitArt.c("gold", 3), false, null, KitArt.ink()))
+		var msz := Vector2(KitProps.minimap_size(stage.grid.x, stage.grid.y))
+		draw_texture(tag, at + Vector2(msz.x - tag.get_size().x, msz.y + 2), Color(1, 1, 1, map_alpha))
 	# M106: an offer room seen on the map shows the default module pip (which module: Anticipation's
 	# door sign) until its carrier dropped the chip.
 	for r in stage.rooms:
