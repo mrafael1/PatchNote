@@ -120,7 +120,7 @@ func test_a_phone_boot_centres_the_room_and_hides_the_tower() -> void:
 	assert_eq(StageRoom.cols, CardGame.room_tiles(game.art).x, "the room's tiles are the desktop's")
 	assert_eq(StageRoom.rows, CardGame.room_tiles(game.art).y)
 	var room_mid := game.frame_rect().position.x + (game.room_at.x + StageRoom.art_size().x / 2.0) * game.k
-	assert_almost_eq(room_mid, get_tree().root.size.x / 2.0, float(game.k), "the room centred on the screen")
+	assert_almost_eq(room_mid, Mobile.view(get_tree().root).x / 2.0, float(game.k), "the room centred on the screen")
 	assert_false(game.tower.visible, "the tower is off the left edge")
 	assert_lt(game.tower.position.x * game.k + game.frame_rect().position.x, 0.0)
 	assert_false(game.mobile.locked(), "the start room: no fight, the tab is mint")
@@ -286,7 +286,9 @@ func _rect_of(b: Dictionary, t: TouchControls) -> Rect2:
 func _check_layout(size: Vector2i, pill_in_margin: bool) -> void:
 	await _boot(true, 1, size)
 	var t := game.touch
-	var screen := Rect2(Vector2.ZERO, Vector2(size))
+	await wait_process_frames(3)
+	var view := Vector2(Mobile.view(get_tree().root))   # the canvas: the window's px over the play zoom
+	var screen := Rect2(Vector2.ZERO, view)
 	assert_true(t.button("links").is_empty(), "%s: no LINKS button on the screen" % size)
 	assert_false(_rect_of(t.button("pause"), t).intersects(t.map_rect()), "%s: pause is off the minimap" % size)
 	var bar := t.status_rect()
@@ -294,8 +296,8 @@ func _check_layout(size: Vector2i, pill_in_margin: bool) -> void:
 	assert_between(t.pill_rect().position.y - bar.end.y, 0.0, 2.0 * game.k, "%s: ...directly below it" % size)
 	assert_false(t.pill_rect().intersects(bar), "%s: ...and not on it" % size)
 	var r: Dictionary = t.button("reload")
-	assert_gt(Vector2(r["at"]).y, size.y / 2.0, "%s: R is in the lower half" % size)
-	assert_gt(Vector2(r["at"]).x, size.x * 0.6, "%s: ...on the right thumb's side" % size)
+	assert_gt(Vector2(r["at"]).y, view.y / 2.0, "%s: R is in the lower half" % size)
+	assert_gt(Vector2(r["at"]).x, view.x * 0.6, "%s: ...on the right thumb's side" % size)
 	assert_true(pill_in_margin)
 	assert_eq(Vector2i(StageRoom.cols, StageRoom.rows), CardGame.room_tiles(game.art), "%s: the room's tiles are the frame's" % size)
 	assert_true(screen.encloses(t.pill_rect()))
@@ -440,61 +442,91 @@ func test_the_pull_tab_shows_the_bays_their_links_and_the_lock() -> void:
 	assert_ne(locked_tex, before, "a locked tab is its own art")
 
 
-## Phone zoom (owner 2026-12-18, option A). Under a menu the frame is at the screen's fit scale (on
-## the phone the whole height, 4x); a room in play is zoomed to its width (5x, capped), the frame
-## follows the body up and down inside its own edges, the HUD stays on the screen, and a screen point
-## still maps to its world point.
-func test_a_room_in_play_is_zoomed_to_the_screens_width() -> void:
-	CardGame.force_art = Vector2i.ZERO
-	var size := Vector2i(2712, 1220)
-	await _boot(true, 1, size)
-	await wait_process_frames(3)
+## Phone zoom (owner 2026-12-18, option A). Under a menu the frame is at the screen's fit scale; a
+## room in play is magnified (the window's content scale, a fraction) so the room fills the width,
+## the frame follows the body up and down inside its own edges, the HUD stays on the screen, and a
+## screen point still maps to its world point.
+func _check_zoom(size: Vector2i, least: float) -> void:
 	var m := game.mobile
-	assert_eq(m.fit_k(size), 4, "the fit scale: the frame is the screen's height")
-	assert_eq(game.art.y * m.fit_k(size), 1220)
-	assert_eq(game.k, 5, "in play: zoomed")
-	assert_lte(float(game.k) / m.fit_k(size), 1.34, "capped")
-	var room_w := StageRoom.art_size().x * game.k
-	assert_between(float(room_w) / size.x, 0.95, 1.0, "the room fills the screen's width, both side walls on it")
+	var root := get_tree().root
+	var fit := m.fit_k(size)
+	assert_eq(game.k, fit, "%s: the frame keeps its fit scale" % size)
+	assert_gt(Mobile.zoom, 1.0, "%s: in play: zoomed" % size)
+	assert_lte(Mobile.zoom, MobileLayout.ZOOM_CAP, "capped")
+	assert_almost_eq(root.content_scale_factor, Mobile.zoom, 0.0001, "the window's content scale")
+	var room_w := StageRoom.art_size().x * fit * Mobile.zoom
+	assert_between(room_w / size.x, least, 1.0001, "%s: the room fills the screen's width, both side walls on it" % size)
 	assert_eq(Vector2i(StageRoom.cols, StageRoom.rows), CardGame.room_tiles(game.art), "the room's tiles are the frame's")
-	assert_eq(game.touch.u(), 6, "the thumbs keep the fit scale's size")
-	# The body at the north wall, then at the south wall: the frame stops at its own edges.
+	var view := Vector2(Mobile.view(root))
 	var bar_y := 0.0
 	for south: bool in [false, true]:
 		game.player.global_position.y = StageRoom.art_size().y * CardGame.WORLD_PX * (0.8 if south else 0.2)
 		await wait_process_frames(90)
 		var fr := game.frame_rect()
 		assert_lte(fr.position.y, 0.0, "no void over the frame")
-		assert_gte(fr.end.y, float(size.y), "no void under it")
-		assert_almost_eq(m.cam, m.cam_max(size, game.k) if south else 0.0, 0.01, "south %s: the push is clamped" % south)
+		assert_gte(fr.end.y, view.y, "no void under it")
+		assert_gt(m.cam_max(Vector2i(view), game.k), 0.0, "the frame is taller than the screen")
+		assert_almost_eq(m.cam, m.cam_max(Vector2i(view), game.k) if south else 0.0, 0.01, "south %s: the push is clamped" % south)
 		var bar := game.touch.status_rect()
 		if south:
 			assert_eq(bar.position.y, bar_y, "the status bar stays on the screen")
-			assert_almost_eq(game.frame_rect().position.y + game.perch.position.y * game.k, float(size.y) - game.k, 0.01, "the mascot's band stays on the bottom edge")
+			assert_almost_eq(game.frame_rect().position.y + game.perch.position.y * game.k, view.y - game.k, 1.0, "the mascot's band stays on the bottom edge")
 		bar_y = bar.position.y
 		for p: Vector2 in [Vector2(0, 0), Vector2(300, 411), game.player.global_position]:
 			assert_almost_eq(game.screen_to_world(game.world_to_screen(p)), p, Vector2(0.001, 0.001), "a tap maps back to its world point")
-		# The camera shows the world where the frame says the room is.
 		var shown: Vector2 = game.camera.get_canvas_transform() * game.player.global_position
 		assert_almost_eq(shown, game.world_to_screen(game.player.global_position), Vector2(0.01, 0.01), "the camera agrees")
-	# A menu: back to the fit scale, the whole frame on the screen.
+	# Reload is clear of the aim stick's ring.
+	var t := game.touch
+	var r: Dictionary = t.button("reload")
+	assert_gt((r["at"] as Vector2).distance_to(t.aim_rest()), (TouchControls.STICK_R + int(r["r"]) + 4.0) * t.u(), "%s: reload is off the aim ring" % size)
+	assert_true(Rect2(Vector2.ZERO, view).has_point(r["at"]))
+
+
+func test_a_room_in_play_is_zoomed_to_the_screens_width() -> void:
+	CardGame.force_art = Vector2i.ZERO
+	var size := Vector2i(2712, 1220)
+	await _boot(true, 1, size)
+	await wait_process_frames(3)
+	await _check_zoom(size, 0.95)
+	# A menu: no zoom, the whole frame on the screen.
 	game.open_menu()
 	await wait_process_frames(2)
-	assert_eq(game.k, 4, "paused: the fit scale")
+	assert_eq(Mobile.zoom, 1.0, "paused: no zoom")
 	assert_eq(game.frame_rect().position.y, 0.0)
 	game.close_menu()
 	await wait_process_frames(2)
-	assert_eq(game.k, 5, "resumed: zoomed again")
-
-
-func test_a_small_or_desktop_screen_is_not_zoomed() -> void:
-	await _boot(true, 1, Vector2i(1600, 720))
-	await wait_process_frames(3)
-	assert_eq(game.k, game.mobile.fit_k(Vector2i(1600, 720)), "2x has no whole zoom under the cap")
+	assert_gt(Mobile.zoom, 1.0, "resumed: zoomed again")
 	game.free()
+	await wait_process_frames(1)
+	assert_eq(get_tree().root.content_scale_factor, 1.0, "the scene takes its zoom with it")
+
+
+## The real-device bug: a whole 5x no longer fitted beside a camera cutout, so the phone never
+## zoomed. A fraction always fits: 96% of a 2712 px screen less a 130 px cutout is still a zoom.
+func test_the_zoom_is_a_fraction_of_the_usable_width() -> void:
+	CardGame.force_art = Vector2i.ZERO
+	await _boot(true, 1, Vector2i(2582, 1220))
+	await wait_process_frames(3)
+	assert_between(Mobile.zoom, 1.15, 1.3, "2582 px usable: about 1.22, not 1.0")
+
+
+## A 2400 x 1080 phone that wakes in portrait and turns: the resize lays the zoom out.
+func test_a_2400_x_1080_phone_zooms_after_turning_to_landscape() -> void:
+	CardGame.force_art = Vector2i.ZERO
+	await _boot(true, 1, Vector2i(1080, 2400))
+	await wait_process_frames(3)
+	get_tree().root.size = Vector2i(2400, 1080)
+	await wait_process_frames(4)
+	await _check_zoom(Vector2i(2400, 1080), 0.9)
+
+
+func test_a_desktop_screen_is_not_zoomed() -> void:
 	await _boot(false)
 	await wait_process_frames(3)
 	assert_null(game.mobile, "a desktop: no phone layout, no zoom")
+	assert_eq(Mobile.zoom, 1.0)
+	assert_eq(get_tree().root.content_scale_factor, 1.0)
 
 
 func test_the_gun_indicator_is_the_gun_alone() -> void:

@@ -35,12 +35,40 @@ static func preview_size() -> Vector2i:
 	return PREVIEW
 
 
-## The part of a `size` px window the HUD and the thumbs may use: the display's safe area (notch,
-## rounded corners) on a device, the whole window in the preview.
+## Phone zoom: the window's content scale while a room is in play (MobileLayout sets it; 1.0: none).
+## The canvas is then root.size / zoom wide: every phone layout reads view() and safe_rect(view()),
+## never root.size.
+static var zoom := 1.0
+
+
+## The canvas's size (what the layout calls the screen): the window's px over the zoom.
+static func view(root: Window) -> Vector2i:
+	return Vector2i((Vector2(root.size) / zoom).floor())
+
+
+## Set the zoom (the root's content scale factor; a size_changed follows, so the scene lays out).
+static func set_zoom(root: Window, z: float) -> void:
+	if is_equal_approx(z, zoom) and is_equal_approx(root.content_scale_factor, z):
+		return
+	zoom = z
+	root.content_scale_factor = z
+
+
+## The safe area of a window `size` real px (notch, rounded corners) on a device, the whole window in
+## the preview. Real px: the zoom is not in it.
+static func safe_px(size: Vector2i) -> Rect2:
+	var whole := Rect2(Vector2.ZERO, Vector2(size))
+	if not native():
+		return whole
+	var out := whole.intersection(Rect2(DisplayServer.get_display_safe_area()))
+	return out if out.size.x > 0.0 and out.size.y > 0.0 else whole
+
+
+## The part of the canvas (`size`: view()) the HUD and the thumbs may use: the safe area, in canvas px.
 static func safe_rect(size: Vector2i) -> Rect2:
 	var whole := Rect2(Vector2.ZERO, Vector2(size))
 	if not native():
 		return whole
 	var safe := Rect2(DisplayServer.get_display_safe_area())
-	var out := whole.intersection(safe)
+	var out := whole.intersection(Rect2(safe.position / zoom, safe.size / zoom))
 	return out if out.size.x > 0.0 and out.size.y > 0.0 else whole

@@ -35,6 +35,7 @@ const TAB_SIZE := Vector2i(14, 60)   ## the pull-tab: a mini module card (art px
 const EDGE_W := 12             ## art px: a touch this close to the left edge may swipe the drawer out
 const SWIPE := 14              ## art px right that opens it
 const TAP := 6                 ## art px a tap may wander
+const GUN_SCALE := 1.5         ## the bare gun under the status bar, over the HUD's own scale
 const PAD := 6                 ## art px from the safe area's edges
 const IDLE_A := 0.45           ## a control not touched
 const HELD_A := 0.9
@@ -53,7 +54,7 @@ const POINTER_MODULES: Array[String] = ["cursor", "port_forwarding"]
 ## above (none on the east door's row by the wall), LINKS under pause at the top.
 const PAD_R := 3               ## the right cluster's gap to the safe area's edges
 const DASH_OFF := Vector2(-20, -83)
-const RELOAD_OFF := Vector2(-49, -71)
+const RELOAD_OFF := Vector2(-55, -77)
 const MOD_OFF: Array[Vector2] = [Vector2(-17, -114), Vector2(-17, -140), Vector2(-43, -134), Vector2(-47, -160), Vector2(-48, -186)]
 const TAP_MS := 250            ## a touch on the aim stick this short, never past the dead zone, is E
 const TAP_HOLD_MS := 80        ## how long that tap holds `interact`
@@ -88,11 +89,11 @@ func _exit_tree() -> void:
 ## Screen px an art px of this layer (the run's k times 1.5, whole; 3 at k 2, 4 at k 3).
 func u() -> int:
 	# The thumbs' size goes by the screen's fit scale: the play zoom does not grow them.
-	return maxi(2, floori(layout.fit_k(Vector2i(get_tree().root.size)) * 1.5)) if game != null and layout != null else 3
+	return maxi(1, roundi(maxi(2, floori(layout.fit_k(Vector2i(get_tree().root.size)) * 1.5)) / Mobile.zoom)) if game != null and layout != null else 3
 
 
 func safe() -> Rect2:
-	return Mobile.safe_rect(Vector2i(get_tree().root.size))
+	return Mobile.safe_rect(Mobile.view(get_tree().root))
 
 
 # --- where things are (screen px) ---------------------------------------------------------------
@@ -126,7 +127,7 @@ func tab_hit() -> Rect2:
 ## block with the hearts, the bits and the passives).
 func pill_rect() -> Rect2:
 	var pu := pill_u()
-	var size := Vector2(_pill_buf().w, _pill_buf().h) * pu
+	var size := (Vector2(_pill_buf().w, _pill_buf().h) * pu * GUN_SCALE).round()
 	var bar := status_rect()
 	return Rect2(Vector2(bar.position.x, bar.end.y + pu), size)
 
@@ -362,7 +363,7 @@ func hit(p: Vector2) -> String:
 		return "drawer" if layout.drawer_rect().has_point(ui) else "room"
 	if not controls_shown():
 		return ""
-	if pill_rect().grow(6 * u()).has_point(p):   # a thumb-sized target round the small plate
+	if pill_rect().grow(9 * u()).has_point(p):   # a thumb-sized target round the small plate
 		return "pill"
 	for b in buttons():
 		if _button_hit(b, p):

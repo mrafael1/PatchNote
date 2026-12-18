@@ -36,7 +36,6 @@ var collapses := 0             ## drawers closed by a fight starting (tests)
 var opens := 0                 ## drawers opened (tests)
 var _centred := false          ## the frame is centred (the title, the hub) rather than its room
 var cam := 0.0                 ## screen px the zoomed frame is pushed up (the room follows the body)
-var _zoomed := false           ## the frame is at its play zoom (zoom_k), not the screen's fit
 var _cam_px := 0               ## the push the frame was last laid out with
 var _cam_room := -1            ## the room the push last followed (a new one: no glide)
 var _forced := false           ## Mobile Port Phase 2: a panel that needs the tower holds the drawer out
@@ -56,44 +55,51 @@ func setup(ui: Node2D) -> void:
 	ui.add_child(dim)
 
 
-const ZOOM_CAP := 1.34         ## the play zoom over the fit scale, at most (4 -> 5, 3 -> 4; never 2 -> 3)
-const FOLLOW := 10.0           ## how fast the zoomed frame glides after the body (1 / s)
+const ZOOM_CAP := 1.4           ## the play zoom, at most (a 2400 x 1080 phone's room then fills 92% of its width)
+const ZOOM_MIN := 1.03          ## under this the zoom is not worth its uneven pixels
+const FOLLOW := 10.0            ## how fast the zoomed frame glides after the body (1 / s)
 
 
-## The whole art scale that fits a window of `size` px: the safe area's, as the desktop's is the
-## window's. Every menu, panel and overlay is laid out at this one.
+## The whole art scale that fits a window of `size` real px: its safe area's, as the desktop's is the
+## window's. The frame is always drawn at this one; the play zoom is the window's content scale.
 func fit_k(size: Vector2i) -> int:
-	var safe := Mobile.safe_rect(size)
+	var safe := Mobile.safe_px(size)
 	return maxi(1, mini(int(safe.size.x) / game.art.x, int(safe.size.y) / game.art.y))
 
 
-## Phone zoom (owner 2026-12-18, "option A"): the whole scale a room in play is shown at: the biggest
-## that still holds the room's width (so both side doors show), ZOOM_CAP over the fit at most. The
-## frame is then taller than the screen: it follows the body up and down (cam), never past its own
-## top or bottom edge. A whole scale, so every art px stays a square of whole screen px.
-func zoom_k(size: Vector2i) -> int:
+## Phone zoom (owner 2026-12-18, "option A"): how much a room in play is magnified, so the room
+## fills the safe area's width (both side walls on it), ZOOM_CAP at most. A fraction: the first build
+## kept whole scales (4x -> 5x) and a real phone's camera cutout took the fifth away, so it never
+## zoomed there. The canvas is then shorter than the frame: the frame follows the body up and down
+## (cam), never past its own top or bottom edge.
+func zoom_for(size: Vector2i) -> float:
 	var fit := fit_k(size)
-	var fill := int(Mobile.safe_rect(size).size.x) / StageRoom.art_size().x
-	return clampi(fill, fit, maxi(fit, floori(fit * ZOOM_CAP)))
+	var safe := Mobile.safe_px(size)
+	var room_w := float(StageRoom.art_size().x * fit)
+	# A frame shorter than the screen (a height that is no whole multiple) grows to it first: the cap
+	# counts from there.
+	var free := maxf(1.0, safe.size.y / float(game.art.y * fit))
+	var z := clampf(safe.size.x / room_w, 1.0, free * ZOOM_CAP)
+	return z if z >= ZOOM_MIN else 1.0
 
 
-## The room is in play with nothing over it (the drawer may be out): the play zoom. A menu, a panel,
-## the LINKS chart, the map, the end: the fit scale, where each of them was laid out.
+## The room is in play with nothing over it: the play zoom. The drawer, a menu, a panel, the LINKS
+## chart, the map, the end: no zoom, the whole frame on the screen as each was laid out.
 func zoom_wanted() -> bool:
 	var t := game.touch
 	if t == null or not is_instance_valid(t) or t.layout == null or not t.is_inside_tree() or not game.is_inside_tree():
 		return false
-	return t.controls_shown() or ((open or slide > 0.0) and t.tab_shown())
+	return t.controls_shown()
 
 
-## The frame was last laid out at its play zoom.
+## The frame is at its play zoom.
 func zoomed() -> bool:
-	return _zoomed and not _centred
+	return Mobile.zoom > 1.0 and not _centred
 
 
-## The art scale on a window of `size` px.
-func scale_for(size: Vector2i) -> int:
-	return zoom_k(size) if zoom_wanted() else fit_k(size)
+## The art scale: the window's fit (`_view` is the canvas, smaller under a zoom; the window decides).
+func scale_for(_view: Vector2i) -> int:
+	return fit_k(Vector2i(game.get_tree().root.size))
 
 
 ## The most the frame may be pushed up at scale `k` (screen px; 0: it fits).
@@ -116,7 +122,6 @@ func origin_for(size: Vector2i, k: int) -> Vector2i:
 	var safe := Mobile.safe_rect(size)
 	var y := int(safe.position.y + (safe.size.y - game.art.y * k) / 2.0)
 	_centred = centred()
-	_zoomed = zoom_wanted()
 	if _centred:
 		return Vector2i(int(safe.position.x + (safe.size.x - game.art.x * k) / 2.0), y)
 	var over := cam_max(size, k)
@@ -131,12 +136,22 @@ func origin_for(size: Vector2i, k: int) -> Vector2i:
 ## The status bar and the mascot's band stay on the screen's top and bottom edges while the zoomed
 ## frame slides under them (art px: the frame's own rows, moved against its push).
 func pin_hud() -> void:
-	var safe := Mobile.safe_rect(Vector2i(game.get_tree().root.size))
+	var safe := Mobile.safe_rect(Mobile.view(game.get_tree().root))
 	var fr := game.frame_rect()
 	var up := maxf(0.0, safe.position.y - fr.position.y) if not _centred else 0.0
 	var down := maxf(0.0, fr.end.y - safe.end.y) if not _centred else 0.0
 	if game.hud != null:
 		game.hud.position.y = game.room_at.y - CardGame.BAR_MIN + up / game.k
+		# The minimap steps left of the pause button when the room reaches under it.
+		var shift := 0
+		var t := game.touch
+		if t != null and is_instance_valid(t) and t.is_inside_tree() and t.layout != null and not _centred:
+			var pause_left := safe.end.x - (TouchControls.PAD_R + 2 * TouchControls.SMALL_R + 3) * t.u()
+			var map_right := fr.position.x + (game.hud.position.x + game.hud.view_w - ViewHud.MAP_MARGIN.x + ViewHud.MAP_PAD) * game.k
+			shift = maxi(0, ceili((map_right - pause_left) / game.k))
+		if shift != game.hud.map_shift:
+			game.hud.map_shift = shift
+			game.hud.queue_redraw()
 	if game.perch != null:
 		game.perch.position.y = game.art.y - 1 - down / game.k
 
@@ -144,10 +159,13 @@ func pin_hud() -> void:
 ## Every frame: the zoom's on / off, and the push gliding after the body (at once on a new room, a
 ## zoom change, or under reduce_flashing).
 func follow() -> void:
-	var size := Vector2i(game.get_tree().root.size)
-	var snap := centred() != _centred or zoom_wanted() != _zoomed
-	if zoom_wanted():
-		var to := cam_target(size, zoom_k(size))
+	var root := game.get_tree().root
+	var z := zoom_for(Vector2i(root.size)) if zoom_wanted() else 1.0
+	var snap := centred() != _centred or not is_equal_approx(z, Mobile.zoom)
+	Mobile.set_zoom(root, z)   # a change lays the scene out (size_changed)
+	var size := Mobile.view(root)
+	if z > 1.0:
+		var to := cam_target(size, game.k)
 		if snap or game.current != _cam_room or SaveGame.reduce_flashing():
 			cam = to
 		else:
@@ -155,7 +173,7 @@ func follow() -> void:
 			if absf(cam - to) < 0.5:
 				cam = to
 		_cam_room = game.current
-	if snap or (_zoomed and roundi(cam) != _cam_px):
+	if snap or (z > 1.0 and roundi(cam) != _cam_px):
 		game.relayout()
 
 
@@ -169,6 +187,7 @@ func centred() -> bool:
 ## weapon pill has them), as big as fits the safe area's height, snapped to whole screen px a tower
 ## art px (5 at k 4 on a 305 px frame). A full hand's replace panel is answered on the gun cards:
 ## the whole tower then, at the frame's own scale.
+const TOP_PAD := 6              ## ...over the first bay: none of the gun cards' feet show
 const VIEW_PAD := 8            ## tower art px kept over the first bay and under the last
 
 
@@ -176,7 +195,7 @@ const VIEW_PAD := 8            ## tower art px kept over the first bay and under
 func view_span() -> Vector2:
 	if game.panels != null and game.panels.mode == &"replace":
 		return Vector2(0.0, game.tower.height)
-	var top := maxf(0.0, KitTower.WY0 - VIEW_PAD)
+	var top := maxf(0.0, KitTower.WY0 - TOP_PAD)
 	var bottom := minf(game.tower.height, KitTower.unit_y(KitTower.units - 1) + KitTower.WH + VIEW_PAD)
 	return Vector2(top, maxf(top + 1.0, bottom))
 
@@ -190,7 +209,7 @@ func drawer_scale() -> float:
 
 ## The safe area on the art frame (art px).
 func safe_ui() -> Rect2:
-	var safe := Mobile.safe_rect(Vector2i(game.get_tree().root.size))
+	var safe := Mobile.safe_rect(Mobile.view(game.get_tree().root))
 	return Rect2((safe.position - game.frame_rect().position) / game.k, safe.size / game.k)
 
 
@@ -246,7 +265,7 @@ func drawer_at(u: float) -> Vector2:
 	var shown_x := safe.position.x
 	var hidden_x := safe.position.x - KitTower.W * s - 2.0
 	var span := view_span()
-	var y := safe.position.y + maxf(0.0, (safe.size.y - (span.y - span.x) * s) / 2.0) - span.x * s
+	var y := safe.position.y - span.x * s   # the span's top on the screen's top: nothing over it shows
 	return Vector2(lerpf(hidden_x, shown_x, u), roundf(y * game.k) / game.k)
 
 
@@ -329,5 +348,5 @@ func tick() -> void:
 
 func _draw_dim() -> void:
 	var safe := safe_ui()
-	var whole := Rect2(-game.frame_rect().position / game.k, Vector2(game.get_tree().root.size) / game.k)
+	var whole := Rect2(-game.frame_rect().position / game.k, Vector2(Mobile.view(game.get_tree().root)) / game.k)
 	dim.draw_rect(whole.merge(safe), KitArt.alpha(KitArt.ink(), DIM_ALPHA))

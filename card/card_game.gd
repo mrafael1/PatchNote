@@ -501,6 +501,8 @@ func _ready() -> void:
 	_prev_scale = [root.content_scale_mode, root.content_scale_aspect, root.content_scale_size]
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	var target := Vector2i(root.size)
+	if Mobile.is_mobile():
+		target = Vector2i(maxi(target.x, target.y), mini(target.x, target.y))   # a phone that wakes in portrait: the frame is still the landscape one
 	var args := OS.get_cmdline_user_args()
 	# M114: the profile (the save's settings keys) before the window: a real boot opens on the saved
 	# WINDOW and WINDOW SCALE, and the volumes, vsync and FPS cap apply.
@@ -624,6 +626,8 @@ func _exit_tree() -> void:
 		pad.queue_free()   # M141: it lives under the root; a restart makes its own
 	_log_on_leave()   # M87: before the card lets go of its modules
 	var root := get_tree().root
+	if mobile != null:
+		Mobile.set_zoom(root, 1.0)   # the phone's play zoom is this scene's
 	if _prev_scale.size() == 3:
 		root.content_scale_mode = _prev_scale[0]
 		root.content_scale_aspect = _prev_scale[1]
@@ -1121,7 +1125,7 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 
 
 func _layout() -> void:
-	var size := Vector2i(get_tree().root.size)
+	var size := Vector2i(get_tree().root.size) if mobile == null else Mobile.view(get_tree().root)
 	k = maxi(1, mini(size.x / art.x, size.y / art.y)) if mobile == null else mobile.scale_for(size)
 	var origin := Vector2i((size.x - art.x * k) / 2, (size.y - art.y * k) / 2) if mobile == null else mobile.origin_for(size, k)
 	if _ui == null:
@@ -1144,7 +1148,7 @@ func _layout() -> void:
 
 ## Whatever the window shows beyond the art grid is the case's darkest tone.
 func _draw_bars() -> void:
-	var size := Vector2(get_tree().root.size)
+	var size := Vector2(get_tree().root.size) if mobile == null else Vector2(Mobile.view(get_tree().root)) + Vector2.ONE
 	var a := _ui.position
 	var b := a + Vector2(art * k)
 	# A phone in a run: the case's own tone to the screen's edges (no black side bars).
@@ -2274,7 +2278,7 @@ func open_settings() -> void:
 	if mobile != null:
 		# A phone: the board on the middle of the whole screen (the frame back at its fit scale).
 		mobile.follow()
-		var mid := (Vector2(get_tree().root.size) / 2.0 - frame_rect().position) / k
+		var mid := (Vector2(Mobile.view(get_tree().root)) / 2.0 - frame_rect().position) / k
 		settings.position = (mid - Vector2(SettingsBoard.W, SettingsBoard.H + 9) / 2.0).round()
 	Sound.ui(&"ui_open")   # M140
 	RunState.set_pause(SETTINGS_PAUSE, true)
@@ -4181,7 +4185,7 @@ func open_links() -> void:
 	if mobile != null:
 		# A phone's frame is placed for the room, not the screen: the chart is centred on the screen
 		# and its dim covers all of it.
-		var screen := Rect2(-frame_rect().position / k, Vector2(get_tree().root.size) / k)   # in the frame's art px
+		var screen := Rect2(-frame_rect().position / k, Vector2(Mobile.view(get_tree().root)) / k)   # in the frame's art px
 		links_chart.position = ((screen.get_center() - Vector2(KitLinks.W, KitLinks.H) * cs / 2.0) * k).floor() / k
 		links_chart.frame = Rect2((screen.position - links_chart.position) / cs, screen.size / cs)
 	links_chart.bar = Rect2((buff_bar.position - links_chart.position) / cs, Vector2(buff_bar.size()) / cs)
@@ -7083,7 +7087,7 @@ func _tap_tick(delta := 0.0) -> void:
 	# A dragged chip near the screen's top or bottom pans the drawer under it (the scaled tower is
 	# taller than the screen): the bays past the edge come to the finger.
 	if not held.is_empty() and bool(held.get("moved", false)) and _tap.has("last"):
-		var safe := Mobile.safe_rect(Vector2i(get_tree().root.size))
+		var safe := Mobile.safe_rect(Mobile.view(get_tree().root))
 		var p: Vector2 = _tap["last"]
 		var dir := 0.0
 		if p.y > safe.end.y - EDGE_PAN * k:
