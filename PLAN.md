@@ -2117,7 +2117,7 @@ Owner 2026-12-18: "stage clarity for network, less light one effect & improve sc
 - `card/room_view.gd`: a packet's head is its tray's colour (cyan 3 on rows, lime 3 on columns, tail ramp 2), not white.
 - `systems/skins/art/kit_network.gd`: the floor stamps (bytes, plus marks) half as often (1 tile in 26, was 13) and in the floor's own ramp (`network` 3, was cyan 1 for the bytes and `network` 4 for the plus); the bolts' lit pixel `network` 3 (was 4); the tray clamps every 36 px (was 18) in `network` 3/4 (was 4 and grey 3).
 
-**Numbers.** test_m157 1/1 (17 asserts; fails on M156.2 with 28 failed asserts), test_m124 12/12, test_m111a 25/25, test_m111b 21/21, test_m150 7/7, test_lint 6/6. Card hash: 0 failures (72 lines) against ref_m153, no ref changed. Captures (`.check/m157/before` and `after`, seeds 11 and 23, fight and clear): enemies, their red orbs and pickups now stand out against the floor; packets show as small cyan or lime streaks on their trays.
+**Numbers.** test_m157 1/1 (17 asserts; fails on M156.2 with 28 failed asserts), test_m124 12/12, test_m111a 25/25, test_m111b 21/21, test_m150 7/7, test_lint 6/6. check.ps1 (with M156.2): CHECK PASSED, GUT 1548/1548. Card hash: 0 failures (72 lines) against ref_m153, no ref changed. Captures (`.check/m157/before` and `after`, seeds 11 and 23, fight and clear): enemies, their red orbs and pickups now stand out against the floor; packets show as small cyan or lime streaks on their trays.
 
 **Deviations.** None. Still open: whether the packets should go dark entirely during a fight (default: no, they are the stage's identity).
 
