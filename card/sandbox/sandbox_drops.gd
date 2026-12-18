@@ -78,6 +78,39 @@ func relocate(from: Rect2i, to: Rect2i) -> void:
 	land(to)
 
 
+## M164: DEFAULT CUBE shoves a copy: the box `q` leaves the floor (it slides; `relocate` lands it).
+func take(q: Rect2i) -> void:
+	var list: Array = boxes.get(room_index, [])
+	var i := list.find(q)
+	if i < 0:
+		return
+	list.remove_at(i)
+	boxes[room_index] = list
+	if i < _bodies.size():
+		_bodies[i].queue_free()
+		_bodies.remove_at(i)
+	_dust.erase(q)
+	queue_redraw()
+
+
+## M164: true when a box could stand on `q` (on the floor, clear of walls, props and the other
+## boxes; `skip`: the box that is moving). Lanes do not count: a slide crosses them.
+func can_stand(q: Rect2i, skip := Rect2i()) -> bool:
+	if q.position.x < 1 or q.position.y < 2 or q.end.x > StageRoom.cols - 1 or q.end.y > StageRoom.rows - 1:
+		return false
+	var r := game.room()
+	for w in r.wall_rects():
+		if _tiles_of(w).intersects(q):
+			return false
+	for i in r.props.size():
+		if not i in r.broken and _tiles_of(r.prop_rect(i)).intersects(q):
+			return false
+	for b: Rect2i in room_boxes():
+		if b != skip and b.intersects(q):
+			return false
+	return true
+
+
 ## M163: the free spot nearest `at` (size zero: none); a GIZMO's target. No draw.
 func spot_near(at: Vector2) -> Rect2i:
 	var best := Rect2i()

@@ -183,6 +183,8 @@ static func spawn(id: String, at: Vector2, stage_no := 1, variant := "") -> Node
 	if id == "installer":
 		return InstallerBoss.spawn(at)   # M117: the tutorial's mini-boss
 	if id == "boss":
+		if VariantBosses.has(variant):
+			return VariantBosses.spawn(variant, at)   # M164 (mockup v61): an M159 stage's own boss
 		if stage_no == 2:
 			return HeapFoes.spawn("defrag", at)   # M79b: stage 2's boss
 		if stage_no == 3:

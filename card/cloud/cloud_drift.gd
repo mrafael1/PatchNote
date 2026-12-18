@@ -53,6 +53,17 @@ func enter(r: StageRoom) -> void:
 	queue_redraw()
 
 
+## M164: NIMBUS brings `n` banks into its arena (the room has none of its own).
+func add_banks(salt: int, n: int) -> void:
+	var fr := StageRoom.floor_rect()
+	for i in n:
+		var h := KitArt.hash3(salt, i, 977)
+		var y := fr.position.y + fr.size.y * (0.35 + 0.5 * (float(i) + 0.5) / float(maxi(n, 1)))
+		var v := Tuning.cloud_drift_speed * (0.75 + float((h >> 16) % 50) / 100.0) * (1.0 if i % 2 == 0 else -1.0)
+		banks.append({"seed": salt * 7 + i, "y": y, "x0": fr.position.x + fr.size.x * float((h >> 8) % 100) / 100.0, "v": v})
+	queue_redraw()
+
+
 ## Bank `i`'s middle now (world px): it runs off one side wall and comes back in at the other.
 func centre(i: int) -> Vector2:
 	var b := banks[i]
