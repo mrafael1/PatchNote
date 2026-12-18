@@ -39,7 +39,7 @@ func _ready() -> void:
 ## tiles across or 4-6 down, its two ends on free floor off the lanes, its line clear of blocks.
 static func place(r: StageRoom) -> Array[Vector2]:
 	var out: Array[Vector2] = []
-	if r.kind != StageRoom.NORMAL:
+	if r.kind != StageRoom.NORMAL and r.kind != StageRoom.ELITE:   # M162: THE BREAKER's room has them too
 		return out
 	var walls: Array[Rect2] = []
 	for q: Array in r.blocks:
@@ -133,8 +133,30 @@ func enter(r: StageRoom) -> void:
 	for i in caps.size():
 		if not is_burst(i):
 			_add_body(i)
-	active = not r.cleared and r.kind == StageRoom.NORMAL
+	active = not r.cleared and (r.kind == StageRoom.NORMAL or r.kind == StageRoom.ELITE)
 	queue_redraw()
+
+
+## M162: THE BREAKER's lever: every live pair that is calm starts charging now. The pairs charged.
+func charge_all() -> int:
+	var n := 0
+	if not active:
+		return n
+	for p in state.size():
+		if pair_live(p) and state[p] == Arc.CALM:
+			state[p] = Arc.CHARGE
+			left[p] = Tuning.psu_arc_tell
+			n += 1
+	return n
+
+
+## M162: live pairs that are calm (what the lever would charge).
+func calm_pairs() -> int:
+	var n := 0
+	for p in state.size():
+		if active and pair_live(p) and state[p] == Arc.CALM:
+			n += 1
+	return n
 
 
 func stop() -> void:
@@ -238,7 +260,7 @@ func _zap(p: int) -> void:
 		bodies.append(game.player)
 	for n in bodies:
 		var body := n as Node2D
-		if body == null or body.is_queued_for_deletion():
+		if body == null or body.is_queued_for_deletion() or body.get(&"psu_immune") == true:   # M162: THE BREAKER
 			continue
 		var key := str(body.get_path())
 		if _hit[p].has(key):

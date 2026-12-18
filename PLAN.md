@@ -338,7 +338,7 @@ Approved as shown ("everything is perfect"; one note, done in the mockup: NIMBUS
 
 Defaults of mine that stand (the owner approved the page without answering its questions one by one): a variant keeps two of its slot's enemies and adds its two; NOCLIP and UPLINK break their stage's rule on purpose; the elite layer and the boss themes are for these four stages only for now.
 
-Split: **M161** the music (built, 2.115). **M162** the four elites (today's elite plus one attack each). **M163** the eight monsters. **M164a-d** the bosses, one a milestone: THE BIN, OVERVOLT, DEFAULT CUBE, NIMBUS. M162 on change play: each needs a new hash ref only if the default (no-variant) hashed run moves, which it should not.
+Split: **M161** the music (built, 2.115). **M162** the four elites (today's elite plus one attack each; built, 2.116). **M163** the eight monsters. **M164a-d** the bosses, one a milestone: THE BIN, OVERVOLT, DEFAULT CUBE, NIMBUS. M162 on change play: each needs a new hash ref only if the default (no-variant) hashed run moves, which it should not.
 
 ## 1. Contracts
 
@@ -522,6 +522,7 @@ top-level keys (`card_discovered`, `combos_seen`, `last_build`, `card_bytes`, `c
 | M160 | **FULL STAGE CLEAR** | owner spec 2026-12-18 (Option 1: scaled bits, a heart top-up, "light is current" beat) | see 2.113 |
 | M160.1 | **Polish: hot rounds pierce, boss bar placement** | owner 2026-12-18 bug pass | see 2.114 |
 | M161 | **The new stages' own music (mockup v61)** | owner 2026-12-18 on v61 ("everything is perfect, stage / bosses / music"): 0.22 | see 2.115 |
+| M162 | **The new stages' own elites (mockup v61)** | 0.22: THE BREAKER, UNDELETE, NOCLIP, THUNDERHEAD | see 2.116 |
 | M130 | **The MAGNET module and its four pairs** | owner picks 2026-12-14 (FUTURE_MODULES "New modules"): Magnet (LOOT, teeth mint / violet): every pickup the room drops flies to you; 1.0 bends enemy shots coming at you; OC far bits orbit you and hit; evolved through walls + floor guns slide to the feet; pairs POLARITY (Grapple), COLD STORAGE (Bank), LIGHTNING ROD (Parry), SCRAPYARD (Crates), card-wide (built: 2.56) | new test_m130 (14); test_m73 / m109 / m117_5 / m74 / m74d / m75 / m77 / m80 / m94 / m118 counts; captures `.check/m130` |
 | M129 | **Nine secret pairs and two legendaries on today's modules** | owner picks 2026-12-14 (FUTURE_MODULES "Ideas the owner liked, 2026-12-13"): SPIN CYCLE, LAST CALL, HIVE MIND, PATIENT ZERO, RICOCHET, PIGGYBACK, TIME BOMB, DOUBLE OR NOTHING, SPEED LOADER (pairs, card-wide) and the legendaries STAMPEDE (Trainer + Swarm + Grapple) and BLADE DANCE (Katana + Parry + Slow motion), card-wide, with their showcase; the CODEX holds them on two boards (built: 2.55) | new test_m129 (16); test_m80 / m118 / m127 counts; captures `.check/m129` |
 | M128.3 | **STRATEGY DECK: the hand's cards side by side** | owner rule (the key shows on each card; `.check/m128_2/11_hand.png` hid the 3 and 4 and cut HITS NOW): cards 52 px wide, 55 px apart (no overlap; the selected one's brackets in the 3 px gap), the panel still fits the 27-column room (built: 2.54) | test_m128_2 +1 (12); captures `.check/m128_3` |
@@ -2227,7 +2228,24 @@ Owner 2026-12-18 on mockup v60: (1) all four stages, (2) each slot that has one 
 
 **Review.** Nothing to capture (sound). Not heard by the builder: the loops are checked for length, level and data shape only. The owner approved them by ear on the mockup page, which uses the same data.
 
+### 2.116 As built (M162): the new stages' own elites
+
+- **Shared.** `card/variants/`: `VariantElites` (scene built in code from the virus elite's parts; `CardFoes.spawn(id, at, stage_no, variant)` makes one in place of the slot's elite when `Stage.variant` has one) and `VariantElite` (the virus elite plus one more attack on its own clock: a tell with the kit's tell frame, then the attack; no dice). All four keep `card_elite` (the boss key card, the M161 elite layer). HP is the slot's elite's: 30, 30, 44, 48.
+- **THE BREAKER (POWER SUPPLY).** Holds the middle of its room. `PsuArcs` now places capacitors and runs in ELITE rooms. Every 6 s its lever drops for 1 s, then every calm pair charges at once (`charge_all`). It waits when no pair is calm. Its own arcs pass it (`psu_immune`).
+- **UNDELETE (RECYCLE BIN).** `BinRestore` now runs in ELITE rooms (its adds leave files). Every 5 s, when a file waits: a line to every file for 1 s, then all restore at once (`restore_all`).
+- **NOCLIP (SANDBOX).** No collision with the world (kept on the floor). Every 3.5 s: a cone at the player for 0.8 s, then 3 shots over 26 degrees at 300 px/s that pass walls and boxes (a `CardFoes.NOCLIP` meta on the shot: `projectile.gd` skips the world and ends the shot off the floor).
+- **THUNDERHEAD (THE CLOUD).** The bank nearest to it is storm grey and deals 1 heart every 0.8 s to the player standing in it (`CloudDrift.storm`). Every 4 s it marks where the player stands and where their run leads in 0.6 s; after 1 s lightning hits within 48 px of each mark.
+- **Art.** `KitVariants` (generated from the mockup's sprites.py by `.check/mockups/v61/gen_kit.py`), a `storm` ramp in `KitArt.PAL`.
+
+**Deviations.** (1) The mockup's THUNDERHEAD marks "two tiles"; built as two round marks (one on the player, one ahead of their run). (2) The mark's radius went from 30 to 48 px after the first capture: 30 px hid under the player. (3) GREYBOX stays off in NOCLIP's room (as in every elite room).
+
+**Numbers.** test_m162 9/9 (new; each fails without M162), test_m159 29/29 (two asserts changed on purpose: capacitors and RESTORE in ELITE rooms), test_m161 5/5. The numbers above are in Tuning (`psu_breaker_*`, `bin_undelete_*`, `sandbox_noclip_*`, `cloud_thunder_*`, `cloud_storm_*`). Card hash and check.ps1: run once at the end of M164 (owner 2026-12-18).
+
+**Review.** Captures (`tools/card_variant_elite_shots.gd`, `.check/m162`): each elite idle, mid-tell and after. THE BREAKER's lever is down in the tell and both pairs show their dotted charge line after. UNDELETE's red lines reach both files. NOCLIP faces the player with its cone. THUNDERHEAD's bank is grey next to a white one; its mark is a faint violet disc with red dots (readable, not strong on the blue floor).
+
 ## 3. Still open (each with a proposed default)
+
+- **M162 (2.116):** my numbers (lever every 6 s, restore every 5 s, fan every 3.5 s, lightning every 4 s, dark bank 1 heart per 0.8 s). THUNDERHEAD's mark is faint on the blue floor: a stronger mark? Right?
 
 - **M161 (2.115):** the elite layer plays 7 dB over the stage loop on POWER SUPPLY, RECYCLE BIN and SANDBOX: loud enough in the game, too loud? The boss pulse is off under a boss theme: right? 0.22's defaults (two slot enemies kept, the rule-breakers, themes for these four stages only): right?
 

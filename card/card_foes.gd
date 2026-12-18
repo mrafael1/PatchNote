@@ -25,6 +25,8 @@ const PLUG_LAYER := 1 << 5
 ## and standing by a fan is what THE LINTER's first rule forbids. A pair elite carries no key card
 ## (NO_KEY; its sprite's card is greyed: "nokey_<look>").
 const PAIR_ELITES: Array[String] = ["warden", "keylogger", "mitm"]
+## M162: a Rect2 meta on an enemy shot: it passes walls and ends outside the rect (entities/projectile.gd).
+const NOCLIP := &"noclip"
 const NO_KEY := &"card_no_key"
 ## M84 (PLAN 0.18, Normal): a common enemy of a crowded room carries its share of the room's bits
 ## (a float, base commons / all commons); CardGame pays per_kill times it, the fractions carried.
@@ -157,10 +159,12 @@ static func _floor(room: StageRoom, c: Vector2i) -> bool:
 
 ## Spawns one enemy of the stage's id at a world point (through RunState.spawn, under the caps).
 ## M79a: stage 2's kinds (HeapFoes); `stage_no` 2 gives stage 1's kinds Tuning.card_s2_hp HP.
-static func spawn(id: String, at: Vector2, stage_no := 1) -> Node:
+static func spawn(id: String, at: Vector2, stage_no := 1, variant := "") -> Node:
 	if id in PAIR_ELITES:
 		return pair_elite(id, at)
 	if id == KitStage.ELITE:
+		if VariantElites.has(variant):
+			return VariantElites.spawn(variant, at)   # M162 (mockup v61): an M159 stage's own elite
 		if stage_no == 2:
 			return HeapFoes.spawn("warden", at)   # M79b: stage 2's elite
 		if stage_no == 3:

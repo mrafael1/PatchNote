@@ -314,8 +314,8 @@ func test_capacitor_pairs_stand_off_the_lanes_and_clear_of_blocks() -> void:
 	var n := 0
 	for r in game.stage.rooms:
 		var caps := PsuArcs.place(r)
-		if r.kind != StageRoom.NORMAL:
-			assert_eq(caps.size(), 0, "only normal rooms")
+		if r.kind != StageRoom.NORMAL and r.kind != StageRoom.ELITE:   # M162: THE BREAKER's room has them too
+			assert_eq(caps.size(), 0, "only fight rooms")
 			continue
 		assert_eq(caps.size() % 2, 0, "in pairs")
 		n += caps.size() / 2
@@ -528,7 +528,7 @@ func test_no_files_past_the_cap_or_outside_a_normal_fight() -> void:
 	assert_false(rs.active, "the start room")
 	game.dev_room(StageRoom.ELITE)
 	await wait_physics_frames(3)
-	assert_false(rs.active, "nor the elite's room")
+	assert_true(rs.active, "M162: UNDELETE's room runs RESTORE too")
 	_normal_room()
 	await wait_physics_frames(3)
 	var fake := Node2D.new()

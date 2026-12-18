@@ -25,13 +25,14 @@ var shredded := 0                     ## files shredded (tests)
 func _ready() -> void:
 	z_index = -3
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_to_group(&"bin_restore")   # M162: UNDELETE finds it
 
 
 ## Room `r` is shown: no file carries over; its fight (a normal room not cleared) runs RESTORE.
 func enter(r: StageRoom) -> void:
 	files.clear()
 	shreds.clear()
-	active = not r.cleared and r.kind == StageRoom.NORMAL
+	active = not r.cleared and (r.kind == StageRoom.NORMAL or r.kind == StageRoom.ELITE)   # M162: UNDELETE's room too
 	queue_redraw()
 
 
@@ -39,6 +40,13 @@ func stop() -> void:
 	active = false
 	files.clear()
 	queue_redraw()
+
+
+## M162: UNDELETE's attack: every waiting file restores on the next tick. The files it hurried.
+func restore_all() -> int:
+	for f in files:
+		f["left"] = 0.0
+	return files.size()
 
 
 ## Files still waiting (the room is not clear while one does).

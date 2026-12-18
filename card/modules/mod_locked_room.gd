@@ -304,7 +304,7 @@ func _second_opening() -> bool:
 		var r := StageRoom.floor_rect().grow(-60.0)
 		var spot := at + Vector2(0, -110)
 		spot = Vector2(clampf(spot.x, r.position.x, r.end.x), clampf(spot.y, r.position.y, r.end.y))
-		var foe := CardFoes.spawn(StageRoom.ELITE, spot, game.stage.stage_no if game.stage != null else 1)
+		var foe := CardFoes.spawn(StageRoom.ELITE, spot, game.stage.stage_no if game.stage != null else 1, game.stage.variant if game.stage != null else "")
 		if foe != null:
 			foe.set_meta(CardFoes.NO_KEY, true)
 		game.perch.say("NOTHING. SOMETHING CLIMBS OUT.", KitArt.BLOB_SURPRISED)
