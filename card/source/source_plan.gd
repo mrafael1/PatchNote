@@ -21,6 +21,9 @@ const ONE_EACH: Array[String] = ["null", "loop"]
 const TWO_EACH: Array[String] = ["merge", "todo"]
 const FILLER := "deprecated"
 const MAX_KINDS := 4
+## M158: the NETWORK kinds SOURCE draws: all but REROUTE (it lives on NETWORK's cable trays; the
+## two static snipers come back here, owner 2026-12-18).
+const NET_KINDS: Array[String] = ["ping", "botnet", "firewall", "phisher", "lagspike", "scanner"]
 const LOOP := 6                      ## what a loop counts for in a room's enemies (the core and its bugs)
 const MERGE := 2                     ## ...and a merge conflict (its two halves)
 
@@ -78,7 +81,7 @@ static func spawns(room: StageRoom, rng: RandomNumberGenerator, debut: String) -
 	for id in ids:
 		var spot := Vector2i(-1, -1)
 		for attempt in 60:
-			var c := Sniper.pick(id, rng) if Sniper.places(id) else Vector2i(rng.randi_range(3, StageRoom.cols - 4), rng.randi_range(4, StageRoom.rows - 4))   # M158: a sniper's own spots
+			var c := Sniper.pick(id, rng, attempt) if Sniper.places(id) else Vector2i(rng.randi_range(3, StageRoom.cols - 4), rng.randi_range(4, StageRoom.rows - 4))   # M158: a sniper's own spots
 			if StageGen._free(room, c, taken) and (room.kind != StageRoom.ELITE or Vector2(c - mid).length() >= 5.0):
 				spot = c
 				break
@@ -111,7 +114,7 @@ static func mixed(rng: RandomNumberGenerator, n: int) -> Array[String]:
 		if roll < share[0]:
 			id = OWN[rng.randi_range(0, OWN.size() - 1)]
 		elif roll < share[0] + share[1]:
-			id = NetworkPlan.KINDS[rng.randi_range(0, NetworkPlan.KINDS.size() - 1)]
+			id = NET_KINDS[rng.randi_range(0, NET_KINDS.size() - 1)]
 		elif roll < share[0] + share[1] + share[2]:
 			id = RasterPlan.KINDS[rng.randi_range(0, RasterPlan.KINDS.size() - 1)]
 		else:

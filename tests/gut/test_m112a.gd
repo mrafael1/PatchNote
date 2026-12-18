@@ -259,7 +259,8 @@ func test_spawn_rules_debuts_and_the_mix() -> void:
 		raster = raster or id in RasterPlan.KINDS
 		assert_false(id in KernelPlan.KINDS or id in KernelPlan.HEAP_KINDS or id in CardFoes.IDS, "no KERNEL, HEAP or plain BOARD kind: %s" % id)
 	assert_true(network and raster, "NETWORK and RASTER kinds stay in the mix")
-	assert_between(float(own_n) / float(all_n), 0.28, 0.55, "about 45 in 100 are the stage's own")
+	# M158: an uncapped sniper counts one body (a botnet four): rooms hold a few more earlier ids.
+	assert_between(float(own_n) / float(all_n), 0.25, 0.55, "about 45 in 100 are the stage's own")
 	assert_between(float(dep_n) / float(all_n), 0.15, 0.5, "DEPRECATED has its own share (and fills in)")
 	assert_eq(SourcePlan.bodies("loop"), 6, "a loop counts its bugs")
 	assert_eq(SourcePlan.bodies("merge"), 2, "a merge conflict counts both halves")

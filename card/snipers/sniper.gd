@@ -6,6 +6,7 @@ extends RefCounted
 ## charge bars are `sniper_marks()` (SniperMarks draws them).
 
 const SNIPE := &"card_snipe"
+const OWN_TRIES := 40
 const BAR := Vector2(0, -60)          ## a charge bar, from the body (world px): over the sprite
 
 
@@ -32,9 +33,12 @@ static func places(id: String) -> bool:
 ## A candidate spawn tile for sniper `id` (the plan checks it is free, as any spot): RAYTRACER by a
 ## wall (one tile in from any side's spawn band), PORT SCANNER on the north row under the rack
 ## face, REROUTE on a relay crossing (NetworkPlan.relay_rows / relay_cols: the cable trays).
-static func pick(id: String, rng: RandomNumberGenerator) -> Vector2i:
+## From try OWN_TRIES on (a room whose own spots are all taken: blocks, doors), any spot.
+static func pick(id: String, rng: RandomNumberGenerator, attempt := 0) -> Vector2i:
 	var cols := StageRoom.cols
 	var rows := StageRoom.rows
+	if attempt >= OWN_TRIES:
+		return Vector2i(rng.randi_range(3, cols - 4), rng.randi_range(4, rows - 4))
 	match id:
 		"raytracer":
 			match rng.randi_range(0, 3):

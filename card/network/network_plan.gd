@@ -76,7 +76,7 @@ static func spawns(room: StageRoom, rng: RandomNumberGenerator, debut: String) -
 	for id in ids:
 		var spot := Vector2i(-1, -1)
 		for attempt in 60:
-			var c := Sniper.pick(id, rng) if Sniper.places(id) else Vector2i(rng.randi_range(3, StageRoom.cols - 4), rng.randi_range(4, StageRoom.rows - 4))   # M158: a sniper's own spots
+			var c := Sniper.pick(id, rng, attempt) if Sniper.places(id) else Vector2i(rng.randi_range(3, StageRoom.cols - 4), rng.randi_range(4, StageRoom.rows - 4))   # M158: a sniper's own spots
 			if StageGen._free(room, c, taken) and (room.kind != StageRoom.ELITE or Vector2(c - mid).length() >= 5.0):
 				spot = c
 				break
