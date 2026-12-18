@@ -135,8 +135,8 @@ static func number_row_label(physical: Key, label: Key) -> Key:
 static func layout_label(physical: Key) -> Key:
 	if test_layout.is_valid():
 		return test_layout.call(physical)
-	if DisplayServer.get_name() == "headless":
-		return physical
+	if DisplayServer.get_name() == "headless" or OS.has_feature("mobile"):
+		return physical   # a phone's display server has no keyboard layout (it logs an error a call)
 	return DisplayServer.keyboard_get_label_from_physical(physical)
 
 

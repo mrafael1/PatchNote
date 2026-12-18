@@ -550,14 +550,23 @@ static func limit(x: float) -> float:
 	return signf(x) * (KNEE + (1.0 - KNEE) * tanh((a - KNEE) / (1.0 - KNEE)) * 0.98)
 
 
+## A loop's data ends with LOOP_GUARD samples of its own start: the mixer's interpolation reads a
+## little past `loop_end`, and with the data ending right there it read past the buffer (a crash in
+## the audio thread on Android, where the next page may not be readable).
+const LOOP_GUARD := 16
+
+
 static func wav(samples: PackedFloat32Array, loop := false) -> AudioStreamWAV:
 	var data := PackedByteArray()
-	data.resize(samples.size() * 2)
+	var guard := LOOP_GUARD if loop and not samples.is_empty() else 0
+	data.resize((samples.size() + guard) * 2)
 	for i in samples.size():
 		var x := samples[i]
 		if x > KNEE or x < -KNEE:
 			x = limit(x)
 		data.encode_s16(i * 2, int(x * 32767.0))
+	for i in guard:   # the loop's first samples again, after its end
+		data.encode_s16((samples.size() + i) * 2, data.decode_s16((i % samples.size()) * 2))
 	var w := AudioStreamWAV.new()
 	w.format = AudioStreamWAV.FORMAT_16_BITS
 	w.mix_rate = RATE
@@ -575,6 +584,8 @@ static func samples_of(stream: AudioStreamWAV) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	var data := stream.data  ## once: each stream.data read copies the whole array
 	var n := data.size() / 2
+	if stream.loop_mode != AudioStreamWAV.LOOP_DISABLED and stream.loop_end > 0:
+		n = mini(n, stream.loop_end)   # not the loop's guard samples
 	out.resize(n)
 	for i in n:
 		out[i] = data.decode_s16(i * 2) / 32767.0

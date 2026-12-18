@@ -491,3 +491,15 @@ func test_the_rewire_overlay_takes_the_taps_the_sticks_would() -> void:
 	assert_false(t.button("pause").is_empty(), "pause stays")
 	game.terminal.close_rewire()
 	assert_eq(t.hit(t.aim_rest()), "aim", "shut: the sticks are back")
+
+
+## The device crash (a SIGSEGV in the audio thread at a loop's end): a looped stream's data runs past
+## `loop_end`, so the mixer's read-ahead stays inside the buffer; its samples read back unchanged.
+func test_a_looped_stream_keeps_guard_samples_past_its_loop_end() -> void:
+	var s := PackedFloat32Array([0.1, -0.2, 0.3, -0.4])
+	var w := SoundKit.wav(s, true)
+	assert_eq(w.loop_end, 4, "the loop ends at its last sample")
+	assert_eq(w.data.size(), (4 + SoundKit.LOOP_GUARD) * 2, "guard samples after it")
+	assert_eq(w.data.decode_s16(4 * 2), w.data.decode_s16(0), "the guard is the loop's start again")
+	assert_eq(SoundKit.samples_of(w).size(), 4, "read back without the guard")
+	assert_eq(SoundKit.wav(s).data.size(), 8, "a one-shot is unchanged")
