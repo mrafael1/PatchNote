@@ -10,9 +10,9 @@ extends Node2D
 ## - AIM + FIRE: a floating stick where the right thumb lands (the bottom-right zone): `aim_*` (so
 ##   HumanInput's stick aim and its M141.1 AIM ASSIST cone run as for a pad), and `shoot` held while
 ##   the stick is past FIRE_AT;
-## - DASH (big, by the aim stick); E (the context button: only while E would take or use something);
+## - DASH (big, up and left of the aim stick); E (the context button: only while E would take or use something);
 ##   the module buttons (`card_key_%d`, one per KEYED module held, in bay order, its chip's glyph,
-##   dimmed while it cools) on an arc over the aim stick; R, LINKS and II (pause) top right;
+##   dimmed while it cools) stacked over the aim stick, in the side margin; R, LINKS and II (pause) top right;
 ## - the pull-tab on the left edge (MobileLayout: red LED in a fight, mint when the drawer may open;
 ##   a tap or a swipe right from the edge opens it) and the combat pill top left (the hearts, the
 ##   bits, the gun in hand, its rounds and its +N; a tap switches guns, as the wheel does).
@@ -40,8 +40,12 @@ const IDLE_A := 0.45           ## a control not touched
 const HELD_A := 0.9
 const RETICLE_MS := 600        ## the reticle stays this long after the aim stick lets go
 const RETICLE_D := 54.0        ## world px from the player's middle
-const ARC_FROM := 200.0        ## degrees (screen, y down): the module arc's first button...
-const ARC_TO := 290.0          ## ...and its last (5 buttons; fewer spread over the same arc)
+## The right thumb's cluster, art px from the aim stick's rest: all of it stays in a 20:9 phone's
+## side margin (88 art px at k 2), stacked over the stick, never out over the room.
+const DASH_OFF := Vector2(-33, -38)
+const MOD_OFF: Array[Vector2] = [Vector2(8, -47), Vector2(-12, -64), Vector2(-38, -69), Vector2(14, -73), Vector2(-12, -90)]
+const CLUSTER_L := -50.0       ## the E plate's left and right limits
+const CLUSTER_R := 30.0
 
 var game: CardGame
 var layout: MobileLayout
@@ -115,19 +119,17 @@ func buttons() -> Array[Dictionary]:
 	var s := safe()
 	var a := aim_rest()
 	var uu := u()
-	var dash_at := Vector2(a.x - (STICK_R + DASH_R + 8) * uu, s.end.y - (PAD + DASH_R) * uu)
-	out.append({"id": "dash", "at": dash_at, "r": DASH_R, "action": &"dash"})
-	var word := interact_word()
-	if word != "":
-		var ew := _word_tex("E " + word, "gold").get_width()
-		out.append({"id": "e", "at": dash_at - Vector2((DASH_R + 5 + ew / 2.0) * uu, 0), "r": ew / 2, "action": &"interact", "word": word})
+	out.append({"id": "dash", "at": a + DASH_OFF * uu, "r": DASH_R, "action": &"dash"})
+	var top_y := DASH_OFF.y - DASH_R   # the cluster's top so far (art px from the stick)
 	var keyed := module_buttons()
-	var n := keyed.size()
-	for i in n:
-		var t := 0.5 if n == 1 else float(i) / float(n - 1)
-		var deg := lerpf(ARC_FROM, ARC_TO, t) if n > 1 else 245.0
-		var at := a + Vector2.from_angle(deg_to_rad(deg)) * (STICK_R + BTN_R + 10) * uu
-		out.append({"id": "mod%d" % i, "at": at, "r": BTN_R, "action": keyed[i]["action"], "module": keyed[i]["id"]})
+	for i in mini(keyed.size(), MOD_OFF.size()):
+		out.append({"id": "mod%d" % i, "at": a + MOD_OFF[i] * uu, "r": BTN_R, "action": keyed[i]["action"], "module": keyed[i]["id"]})
+		top_y = minf(top_y, MOD_OFF[i].y - BTN_R)
+	var word := interact_word()
+	if word != "":   # the E plate sits on top of the cluster, inside the margin
+		var ew := _word_tex("E " + word, "gold").get_width()
+		var ex := clampf(-10.0, CLUSTER_L + ew / 2.0, maxf(CLUSTER_L + ew / 2.0, CLUSTER_R - ew / 2.0))
+		out.append({"id": "e", "at": a + Vector2(ex, top_y - 4 - E_SIZE.y / 2.0) * uu, "r": ew / 2, "action": &"interact", "word": word})
 	var top := s.position.y + (PAD + SMALL_R) * uu
 	var right := s.end.x - (PAD + SMALL_R) * uu
 	out.append({"id": "pause", "at": Vector2(right, top), "r": SMALL_R})
