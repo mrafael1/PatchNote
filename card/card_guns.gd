@@ -399,6 +399,17 @@ static func on_shot(game: CardGame, w: Weapon, p: Node2D) -> void:
 			p.call(&"add_mod", spark)
 
 
+## M156 (owner 2026-12-18, mockup v57): the round a plain player shot is drawn as: the gun that
+## fired it ("card_src"; a Glitch gun's turn is its parent's), "bolt" for the pistol and the rest.
+const ROUNDS := {"shotgun": "pellet", "revolver": "slug", "laser": "needle", "launcher": "rocket"}
+
+
+static func round_of(p: Node) -> String:
+	if p == null or not p.has_meta(&"card_src"):
+		return "bolt"
+	return String(ROUNDS.get(String(p.get_meta(&"card_src")), "bolt"))
+
+
 ## The look a player's shot is drawn with ("" the plain bullet): read when the shot is dressed.
 static func shot_look(p: Node) -> String:
 	if p == null or not p.has_meta(&"card_src"):
