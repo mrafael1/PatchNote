@@ -277,13 +277,13 @@ func lunge_len(from: Vector2, dir: Vector2) -> float:
 
 ## One slash toward `dir`: the lunge, then every enemy in the cone within the reach of it is cut.
 ## Returns the enemies it cut.
-func swing(dir: Vector2) -> int:
+func swing(dir: Vector2, lunge := true) -> int:
 	if blade == null or not is_instance_valid(game.player):
 		return 0
 	var body := game.player
 	var dmg := cut_damage()
 	var from: Vector2 = body.global_position
-	var far := lunge_len(from, dir)
+	var far := lunge_len(from, dir) if lunge else 0.0   # M154: QUANTIZE's beat cuts in place
 	var reach := Tuning.card_katana_reach + far
 	var arc := deg_to_rad(Tuning.card_katana_arc_deg)
 	if far >= 4.0:

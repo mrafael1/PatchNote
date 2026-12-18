@@ -168,10 +168,12 @@ func open(p_game: CardGame, rng: RandomNumberGenerator, p_stage_no := 1, p_by_do
 	weapon_ids = []
 	weapon_sold = []
 	# M77: the two weapons by rarity (CardGuns.draw: a tier, then a gun in it; Lucky 7 raises it).
-	var first := CardGuns.draw(game, rng, Tuning.card_rarity_weights)
+	# M154: the later armories lean to the rarer guns (Tuning.card_armory_weights), still rank 1.
+	var weights: Array = Tuning.card_armory_weights.get(stage_no, Tuning.card_rarity_weights)
+	var first := CardGuns.draw(game, rng, weights)
 	if first != "":
 		weapon_ids.append(first)
-		var second := CardGuns.draw(game, rng, Tuning.card_rarity_weights, [first])
+		var second := CardGuns.draw(game, rng, weights, [first])
 		if second != "":
 			weapon_ids.append(second)
 	for id in weapon_ids:

@@ -3,6 +3,20 @@
 Raw notes from playtests, newest first. Not decisions: each item becomes work only once the owner
 picks it (then PLAN.md gets the milestone). Logs named here stay outside the repo.
 
+## 2026-12-18: owner playtest notes after M153
+
+Source: owner notes, 2026-12-18. Not built yet; each becomes work once picked (PLAN.md "Still open" lists them).
+
+1. **A shield that leaves and does not come back (visual):** at the end of its animation the shield starts to go and is never shown again, which reads as a bug; a friend thought the hitbox was broken. Likely Flask's OVERCLOCKED shield ring (`kit_actor.gd` `shield`, `mod_flask.gd` `_shield_look`): to check which shield and make its end read as an end.
+2. **Under QUANTIZE the beat's shot is sometimes not on the cursor** (owner, same day: "during quantize, sometimes shot wasn't on cursor"). Suspects: `CardQuantize.aim_point` sends the shot to the middle of a body whose tile or drawn sprite is under the pointer (the 2026-12-15 hitbox polish), so a cursor near an enemy fires at that enemy instead; and `CardQuantize.pointer_world` reads the mouse from `room_at` without the M149 recoil kick / shake offset.
+3. **Locked room needs a rework:** with M153's door shut behind you, Locked room's seal adds little and can leave you stuck. Idea: replace the sealed doors with a chest that gives bonuses when you kill every enemy of the room.
+4. **Weapon damage and late-game balance (to study):** the armory upgrades no weapons, only passives and links; the only damage raises are Fusion, Level-up and the Booster (plus the red link). Without those modules it gets frustrating. Idea: weapon upgrades (+1, +2, +3) for a bit more damage, with harder mob scaling in the last stages so the content does not go by too fast. (Owner's own idea: it lifts the old "only Level-up ranks" rule for this study.)
+5. **Weapons need more difference, the commons most:** the enemy and allied shots look great (M149); the guns should read more apart, starting with the commons (the pistol, shotgun and revolver shots are the same bolt now). Not to fix right away.
+6. **Rewards for clearing rooms (to study):** the rooms cleanse and the polish works; what a clear gives as a reward is to study.
+8. **Too many chasers:** a lot of the enemies run at you; the stages need more "sniper" types (keep their distance, aim, long telegraphed shots) to vary the fights.
+9. **Weapon upgrades replace the armory's guns** (owner, same night, on mockup v56): the +1 / +2 / +3 upgrade of the gun in hand takes the place of the two guns on the armory wall (v56b: https://claude.ai/artifact/KF8ZKWvEqK7GKCzP8grLXw). Open: +15% a step, 50 / 80 / 120 bits, stage 6-7 HP x2.05 / x2.3, M154's late gun odds moved to the elites' drops.
+7. **Liked:** the intro, the game and the end; the enemy shots and the allied bolts; the cleansing rooms.
+
 ## 2026-12-15: owner picks on the second round of pairs
 
 Source: owner picks, 2026-12-15. All built as M138.2 (PLAN 2.75).
