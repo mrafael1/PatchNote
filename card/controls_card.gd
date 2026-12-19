@@ -100,16 +100,16 @@ static func rows() -> Array:
 ## rows. A keycap is a button drawn on the screen under that name.
 static func touch_rows() -> Array:
 	return [
-		["MOVE", ["LEFT THUMB", "~A STICK UNDER IT"]],
-		["AIM", ["RIGHT THUMB", "~THE SAME"]],
-		["SHOOT", ["~PUSH THE AIM STICK OUT"]],
+		["MOVE", ["LEFT STICK"]],
+		["AIM", ["RIGHT STICK"]],
+		["SHOOT", ["~PUSH THE RIGHT STICK OUT"]],
 		["DASH", ["DASH"]],
-		["TAKE / USE", ["E", "~SHOWS WHEN IN REACH"]],
-		["SWAP GUN", ["~TAP THE GUN PLATE, TOP LEFT"]],
-		["RELOAD", ["R"]],
+		["TAKE / USE", ["~TAP THE RIGHT STICK"]],
+		["SWAP GUN", ["~TAP THE GUN ICON, TOP LEFT"]],
+		["RELOAD", ["~THE RELOAD BUTTON"]],
 		["MODULE KEYS", ["~THE ROUND CHIPS BY", "DASH"]],
 		["MODULES", ["~LEFT TAB, THEN TAP 2 CHIPS"]],
-		["LINKS CHART", ["LINKS"]],
+		["LINKS CHART", ["~PAUSE MENU, THEN", "LINKS"]],
 		["PAUSE", ["II"]],
 	]
 

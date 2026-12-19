@@ -180,6 +180,8 @@ static func expand_keys(text: String, to_label := Callable()) -> String:
 			break
 		var action := out.substr(at + 5, close - at - 5)
 		var label := pad_label(StringName(action)) if pad_used and not to_label.is_valid() else ""   # M141
+		if Mobile.is_mobile() and not to_label.is_valid():
+			label = String(Mobile.TOUCH_KEYS.get(action, ""))   # a phone: the thumb's control, never a key
 		if label == "":
 			label = key_label(StringName(action), to_label)
 		if label == "":

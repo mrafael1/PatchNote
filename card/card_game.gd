@@ -673,7 +673,7 @@ func _bind_interact() -> void:
 		# M141: the pad's confirm button takes and uses (A; a Switch pad's A on the NINTENDO layout).
 		InputMap.action_add_event(&"interact", InputSetup.pad_event(JOY_BUTTON_A))
 		_made_interact = true
-	KitCard.use_key = InputSetup.cap(&"interact", "E")   # M114: the interact caps, on the player's layout
+	KitCard.use_key = KitCard.TOUCH_CAP if Mobile.is_mobile() else InputSetup.cap(&"interact", "E")   # M114: the interact caps, on the player's layout
 	# M109.2: the module keys (module_key): one action a key, made here, gone with the scene.
 	for i in MODULE_KEYS.size():
 		var act := StringName(MODULE_ACTION % i)
@@ -1103,6 +1103,8 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 		tutorial.can_skip = not (CardProfile.on() and CardProfile.tutorial_due())   # M126.2: a new player's first one is played through
 		_tut_first = CardProfile.tutorial_due()   # M119: the log line's "first"
 		tutorial.position = Vector2(room_at + StageRoom.art_size() - Vector2i(20, 34))   # the skip hint: the floor's bottom right
+		if Mobile.is_mobile():   # a phone: the SKIP plate at the floor's bottom middle, clear of both thumbs
+			tutorial.position.x = room_at.x + StageRoom.art_size().x / 2 + int(CardTutorial.skip_rect().size.x / 2.0) - 6
 		tutorial.z_index = 45
 		tutorial.finished.connect(_on_tutorial_done)
 		_ui.add_child(tutorial)
@@ -1435,7 +1437,7 @@ func _module_keys_tick() -> void:
 			caps[id] = module_key_label(id)
 			used += 1
 	KitCard.mod_keys = caps
-	KitCard.use_key = InputSetup.cap(&"interact", "E")   # M141: the pad's button while the pad is played
+	KitCard.use_key = KitCard.TOUCH_CAP if Mobile.is_mobile() else InputSetup.cap(&"interact", "E")   # M141: the pad's button while the pad is played
 	_lend_q(used >= 2)
 	if module_key_pressed("booster"):
 		press(&"open_pack")
@@ -2632,7 +2634,7 @@ func _on_tutorial_done(skipped: bool) -> void:
 func _corridor_to_run() -> void:
 	var t := tutorial
 	var paid := t != null and t.paid
-	var tab_line := InputSetup.expand_caps(CardTutorial.L_TAB)
+	var tab_line := InputSetup.expand_caps(CardTutorial.touch(CardTutorial.L_TAB))
 	var tab_said := t != null and t.said.has(tab_line)   # Polish (owner 2026-12-16): said after the boss
 	tutorial = null
 	if is_instance_valid(t):
@@ -4428,7 +4430,7 @@ func end_rows() -> Array:
 	var head: Array = ["%s PATCHED" % KitStage.boss_title(stage_no)] if shipped and ended == &"clean" else []
 	return head + ["ROOMS CLEANED %d" % int(sum["rooms"]), "BUGS REMOVED %d" % int(sum["kills"]), "BITS FOUND %d" % int(sum["bits"]),
 		"BYTES EARNED %d" % bytes_run,   # M126: for the UPGRADES workshop
-		"TIME %d:%02d" % [secs / 60, secs % 60], "MODULES %d" % (sum["modules"] as Array).size(), "", "SPACE: HUB", "ENTER: RUN AGAIN"]
+		"TIME %d:%02d" % [secs / 60, secs % 60], "MODULES %d" % (sum["modules"] as Array).size()] + ([] if Mobile.is_mobile() else ["", "SPACE: HUB", "ENTER: RUN AGAIN"])
 
 
 ## M113 (owner 2026-12-10): the passives the run ended with, for the end screen: the buff bar's
@@ -4467,7 +4469,7 @@ func _draw_end() -> void:
 	var title := "PAUSED" if paused else ("V1.0 SHIPPED" if shipped and ended == &"clean" else ("STAGE CLEAN" if ended == &"clean" else "CRASHED"))
 	var sum := summary()
 	var mods: Array = sum["modules"]
-	var rows: Array = ["ESC TO GO ON", "ALT+F4 TO QUIT"] if paused else end_rows()
+	var rows: Array = (["TAP RESUME TO GO ON"] if Mobile.is_mobile() else ["ESC TO GO ON", "ALT+F4 TO QUIT"]) if paused else end_rows()
 	var pas: Array = [] if paused else end_passives()
 	var chips := 0 if paused or mods.is_empty() else KitCard.CHIP.y + 8
 	var pas_h := KitTerm.PASSIVE_SLOT_H + KitTerm.PASSIVE_LEVEL_H + 9   # M113: the passives' row

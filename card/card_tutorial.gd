@@ -82,6 +82,18 @@ const L_TAB := "PRESS {key:patch_history} ANY TIME: SEE HOW YOUR MODULES LINK."
 const L_SHUT := "NOT YET. BUGS FIRST."
 const HINT := "HOLD ENTER: SKIP TUTORIAL"
 const PAD_HINT := "HOLD %s: SKIP TUTORIAL"   ## M141
+## Mobile: the corridor's lines for thumbs (touch()): no key, no mouse. The skip hint is a plate to tap.
+const TOUCH_WALK := "LEFT STICK"
+const TOUCH_HINT := "SKIP TUTORIAL"
+const TOUCH := {
+	L_DASH: "A FIREWALL. DASH THROUGH IT: THE DASH BUTTON. MID-DASH, NOTHING HITS YOU.",
+	L_BEAM: "WALKING WON'T DO. PRESS THE DASH BUTTON.",
+	L_BLOOD: "SLEEPING BUGS. RIGHT STICK: AIM AND SHOOT.",
+	L_RELOAD: "EMPTY. THE RELOAD BUTTON RELOADS.",
+	L_CHIP: "A MODULE! WALK TO IT, TAP THE RIGHT STICK.",
+	L_PARRY: "PARRY: ITS MODULE BUTTON AS A SHOT ARRIVES. IT FLIES BACK WHERE YOU AIM.",
+	L_TAB: "PAUSE MENU, THEN LINKS: SEE HOW YOUR MODULES LINK.",
+}
 
 var game: CardGame
 var step := WALK
@@ -89,6 +101,7 @@ var walked := 0.0                        ## world px walked in room 1
 var beam_crossed := false
 var done := false
 var skipped := false
+var _tap_was := false                    ## Mobile: a finger was already down last frame (the SKIP plate takes a fresh tap)
 var paid := false                        ## M146: finish() paid the corridor's BYTES (CardGame adds them to the run's)
 var to_hub := false                      ## the way out leads back to the hub (CardGame sets it)
 var can_skip := true                     ## M126.2: false on a new player's first tutorial (no hold-to-skip, no hint)
@@ -197,7 +210,7 @@ func _exit_tree() -> void:
 ## Queues a line: SYSOP says it once the line before it is gone. M114: its key tokens as the
 ## player's keys.
 func say(line: String) -> void:
-	_queue.append(InputSetup.expand_caps(line))
+	_queue.append(InputSetup.expand_caps(touch(line)))
 	_pump()
 
 
@@ -219,6 +232,8 @@ func _say_now(line: String) -> void:
 ## M87 review: the walk line names the move keys printed on the player's keyboard (ZQSD on AZERTY, as
 ## the controls card), "WASD" on QWERTY and headless.
 static func walk_line() -> String:
+	if Mobile.is_mobile():
+		return L_WALK % TOUCH_WALK
 	var keys := ""
 	for pair: Array in [[&"move_up", "W"], [&"move_left", "A"], [&"move_down", "S"], [&"move_right", "D"]]:
 		var k := InputSetup.key_label(pair[0])
@@ -226,13 +241,22 @@ static func walk_line() -> String:
 	return L_WALK % keys
 
 
+## Mobile: line `tpl` as a phone says it (TOUCH), itself anywhere else.
+static func touch(tpl: String) -> String:
+	return String(TOUCH.get(tpl, tpl)) if Mobile.is_mobile() else tpl
+
+
 ## Room 2's line: the mouse, or the pad's trigger and stick while the pad is played (M141).
 static func blood_line() -> String:
+	if Mobile.is_mobile():
+		return TOUCH[L_BLOOD]
 	return PAD_BLOOD % InputSetup.pad_name("RT") if InputSetup.pad_used else L_BLOOD
 
 
 ## Room 3's parry line, with Parry's module key as the card holds it now.
 func parry_line() -> String:
+	if Mobile.is_mobile():
+		return TOUCH[L_PARRY]
 	var k := game.module_key_label(PARRY_ID) if game != null else ""
 	return L_PARRY % (k if k != "" else "SPACE")
 
@@ -276,7 +300,7 @@ func bump(_side: String) -> bool:
 			line = L_CHIP
 		PARRY:
 			line = parry_line()
-	line = InputSetup.expand_caps(line)
+	line = InputSetup.expand_caps(touch(line))
 	if game.perch.line != line and not line in _queue:
 		say(line)
 	return true
@@ -458,7 +482,7 @@ func _hold_back(x: float, line: String) -> void:
 	var now := Time.get_ticks_msec()
 	if now - _bump_at >= BUMP_MS:
 		_bump_at = now
-		var l := InputSetup.expand_caps(line)
+		var l := InputSetup.expand_caps(touch(line))
 		if game.perch.line != l and not l in _queue:
 			say(l)
 
@@ -511,6 +535,7 @@ func _process(delta: float) -> void:
 	if done:
 		return
 	_pump()
+	_pin_phone()
 	_banner_tick(delta)
 	_guide_tick(delta)
 	var held := Input.is_physical_key_pressed(KEY_ENTER) or Input.is_physical_key_pressed(KEY_KP_ENTER) or pad_held(JOY_BUTTON_Y)
@@ -522,6 +547,15 @@ func _process(delta: float) -> void:
 		held = false
 	if not can_skip:
 		held = false   # M126.2: the first tutorial is played through
+	elif Mobile.is_mobile():
+		# A phone: one tap on the SKIP plate (no key to hold).
+		var down := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		var on := down and skip_rect().has_point(get_local_mouse_position())
+		if on and not _tap_was and not (game != null and is_instance_valid(game.controls)):
+			finish(true)
+			return
+		_tap_was = down
+		held = false
 	var was := _hold
 	_hold = minf(HOLD_SKIP, _hold + delta) if held and not Input.is_key_pressed(KEY_ALT) else 0.0
 	if _hold != was:
@@ -530,22 +564,51 @@ func _process(delta: float) -> void:
 		finish(true)
 
 
+## Mobile: the room is zoomed and follows the body, so the line and the SKIP plate are pinned to the
+## screen (the line under the status bar, the plate at the bottom middle, between the thumbs).
+func _pin_phone() -> void:
+	if not Mobile.is_mobile() or not is_inside_tree() or not (get_parent() is CanvasItem):
+		return
+	var view := Vector2(Mobile.view(get_tree().root))
+	var inv := (get_parent() as CanvasItem).get_global_transform().affine_inverse()
+	var k := 1.0 / maxf(inv.get_scale().x, 0.001)   # screen px per art px
+	var w := skip_rect().size.x - 12.0
+	position = (inv * Vector2(view.x / 2.0 + w * k / 2.0, view.y - 22.0 * k)).round()
+	if is_instance_valid(banner) and game != null and game.current != BOSS_ROOM:
+		banner.position = (inv * Vector2(view.x / 2.0, 30.0 * k)).round()
+
+
 ## The skip hint at the floor's bottom right (the node's origin is its top-right corner), a bar filling while Enter is held (no blink).
 func _draw() -> void:
 	if not can_skip:
 		return
 	var fill := int(roundf(_hold / HOLD_SKIP * 10.0))
 	var pad := InputSetup.pad_used
-	var tex := KitArt.tex_of("tut_hint|%d|%d|%s" % [fill, int(pad), InputSetup.pad_kind], func() -> KitBuf: return hint_art(fill, pad))
+	var phone := Mobile.is_mobile()
+	var tex := KitArt.tex_of("tut_hint|%d|%d|%s|%d" % [fill, int(pad), InputSetup.pad_kind, int(phone)], func() -> KitBuf: return hint_art(fill, pad))
 	draw_texture(tex, Vector2(-tex.get_width(), 0))
 
 
+## Mobile: the SKIP plate's box (this node's px; its origin is the plate's top-right corner), a thumb wide.
+static func skip_rect() -> Rect2:
+	var w := KitArt.text_width(TOUCH_HINT) + 10
+	return Rect2(-w, 0, w, 15).grow(6.0)
+
+
+static func hint_text(pad := false) -> String:
+	if Mobile.is_mobile():
+		return TOUCH_HINT
+	return PAD_HINT % InputSetup.pad_name("Y") if pad else HINT
+
+
 static func hint_art(fill: int, pad := false) -> KitBuf:
-	var hint := PAD_HINT % InputSetup.pad_name("Y") if pad else HINT
+	var hint := hint_text(pad)
 	var w := KitArt.text_width(hint) + 10
 	var b := KitBuf.new(w, 15)
 	b.tint(0, 0, w, 15, KitArt.SHADE)
 	KitArt.text(b, hint, 5, 3, KitArt.c("bone", 4))
+	if Mobile.is_mobile():   # a plate to tap: a gold rule under its word
+		b.rect(5, 12, w - 10, 1, KitArt.c("gold", 3))
 	if fill > 0:
 		b.rect(5, 12, (w - 10) * fill / 10, 1, KitArt.c("gold", 4))
 	return b
@@ -740,7 +803,7 @@ static func cap_buf(label: String) -> KitBuf:
 ## Parry's line (its module key), the walk line (one cap per move key). {} for any other line.
 func banner_caps(line: String) -> Dictionary:
 	var out := {}
-	if line == "":
+	if line == "" or Mobile.is_mobile():   # a phone's lines name no key: no cap
 		return out
 	if line == walk_line():
 		var keys := line.split(" ")[0]

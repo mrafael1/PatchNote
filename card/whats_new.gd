@@ -24,6 +24,14 @@ const ROWS: Array = [
 ]
 
 const OPEN_TIME := 0.3
+
+
+## The rows as this device says them (a phone opens the LINKS chart from its pause menu).
+static func rows() -> Array:
+	var out: Array = []
+	for r: Array in ROWS:
+		out.append([r[0], r[1], Mobile.copy(String(r[2]), "IN THE PAUSE MENU") if String(r[0]) == "tab" else r[2]])
+	return out
 const CLOSE_TIME := 0.45
 
 var build := ""
@@ -116,7 +124,7 @@ func _draw() -> void:
 		draw_rect(frame, KitArt.alpha(KitArt.ink(), 0.62 * q))
 	var b := build
 	var tex := KitArt.tex_of("whats_new|" + b, func() -> KitBuf:
-		return KitBoard.news(ROWS, b, PatchBoard.mods_of([{"mem": ["grapple", "crates", "shop", "gold"], "alt": ""}])))
+		return KitBoard.news(rows(), b, PatchBoard.mods_of([{"mem": ["grapple", "crates", "shop", "gold"], "alt": ""}])))
 	if q >= 1.0 or note.size == Vector2.ZERO:
 		draw_texture(tex, Vector2.ZERO)
 		return

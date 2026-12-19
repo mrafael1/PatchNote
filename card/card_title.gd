@@ -61,6 +61,10 @@ const TITLE := "PATCH NOTES"
 const FOOT := "ARROWS + ENTER, OR CLICK."
 const PAUSE_TITLE := "PAUSED"
 const PAUSE_FOOT := "ESC TO GO ON."
+## Mobile: the same, for a finger.
+const FOOT_TOUCH := "TAP A BUTTON."
+const PAUSE_FOOT_TOUCH := "TAP RESUME TO GO ON."
+const TOUCH_LEGEND := [["TAP", "OK"]]
 ## M114.1: the board's layout (the pause menu).
 const BOARD_W := 220
 const BOARD_BTN := Vector2i(150, 15)
@@ -74,7 +78,7 @@ var sel := 0
 var level := Difficulty.EASY             ## shown on the DIFFICULTY button
 var ids: Array[String] = IDS             ## M114: the buttons (the pause menu has its own)
 var heading := TITLE
-var foot := FOOT
+var foot := Mobile.copy(FOOT, FOOT_TOUCH)
 var board := false                       ## M114.1: drawn on the circuit board (the pause menu)
 var desk := false                        ## M122: the full-frame computer on a desk (the start screen)
 var frame := Vector2i(KitDesk.FW, KitDesk.FH)   ## M122: the art frame the desk fills
@@ -104,7 +108,7 @@ static func pause_menu() -> CardTitle:
 		ids.append_array(PAUSE_IDS.slice(1))
 		t.ids = ids
 	t.heading = PAUSE_TITLE
-	t.foot = PAUSE_FOOT
+	t.foot = Mobile.copy(PAUSE_FOOT, PAUSE_FOOT_TOUCH)
 	t.board = true
 	return t
 
@@ -414,7 +418,7 @@ func _draw() -> void:
 static func art_board(s: int, list: Array[String], title: String) -> KitBuf:
 	var w := BOARD_W
 	var h := board_h(list.size())
-	var b := SettingsBoard.shell(w, h, title, SETTINGS_LEGEND if BACK in list else PAUSE_LEGEND)
+	var b := SettingsBoard.shell(w, h, title, TOUCH_LEGEND if Mobile.is_mobile() else (SETTINGS_LEGEND if BACK in list else PAUSE_LEGEND))
 	var m := KitArt.ramp("mint")
 	SettingsBoard.group_box(b, 16, BOARD_Y - 14, w - 32, list.size() * BOARD_STEP + 2, "SYSTEM")
 	for i in list.size():

@@ -1231,6 +1231,8 @@ const TEXT_ROWS := 7          ## the small font's capitals (KitArt: rows 0-6)
 
 ## The key cap of a button (the layout's own label).
 static func key_cap(id: Variant) -> String:
+	if Mobile.is_mobile():
+		return ""   # a phone: the button itself is tapped
 	if id is int:
 		return InputSetup.physical_cap([KEY_1, KEY_2, KEY_3, KEY_4][clampi(int(id), 0, 3)])
 	match String(id):
@@ -1251,16 +1253,22 @@ static func key_cap(id: Variant) -> String:
 
 ## The toggle's key cap ("T" on QWERTY).
 static func toggle_cap() -> String:
+	if Mobile.is_mobile():
+		return ""
 	return InputSetup.physical_cap(TOGGLE_KEY)
 
 
 ## A key cap's width (art px): the small font's text and 7.
 static func cap_w(cap: String) -> float:
+	if cap == "":
+		return -3.0   # no cap: the label starts where the cap would
 	return KitArt.text_width(cap) + 7.0
 
 
 ## M132.4: the big key cap's width (T's): the display font's glyph, TAG_KEY_PAD each side, the rim.
 static func tag_cap_w(cap: String) -> float:
+	if cap == "":
+		return 0.0
 	return KitArt.text_width(cap, true) + TAG_KEY_PAD * 2.0 + 2.0
 
 

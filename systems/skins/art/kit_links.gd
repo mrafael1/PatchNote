@@ -173,7 +173,7 @@ static func _edges(b: KitBuf, d: Dictionary) -> void:
 	var below := top + fc.h * s
 	dot_lead(b, [Vector2i(bar_c, below + 1), Vector2i(bar_c, below + 9), Vector2i(452, below + 9), Vector2i(452, t_bot),
 		Vector2i(471, t_bot)], KitArt.c(String(e[1]), 3))
-	centred(b, "DRAG MODULES ON THE RACK TO MATCH", 320, 330, KitArt.c("bone", 3))
+	centred(b, Mobile.copy("DRAG MODULES ON THE RACK TO MATCH", "SWAP MODULES IN THE LEFT TAB TO MATCH"), 320, 330, KitArt.c("bone", 3))
 
 
 # --- page 2: COLOURS ----------------------------------------------------------------------------

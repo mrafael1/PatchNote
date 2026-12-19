@@ -105,6 +105,7 @@ static var mod_keys := {}
 ## M114: the interact key's cap ("E" on QWERTY and AZERTY; the layout's letter at that spot): CardGame
 ## writes it from the input map at its boot, every "take / use" cap draws it.
 static var use_key := "E"
+const TOUCH_CAP := "TAP"   ## Mobile: use_key on a phone; key() draws it as a tap
 
 
 static func mod_key(id: String, fallback: String) -> String:
@@ -115,6 +116,9 @@ static func mod_key(id: String, fallback: String) -> String:
 static func key(g: KitBuf, x: int, y: int, ch: String, lit: bool) -> void:
 	g.rect(x, y, KEY.x, KEY.y, KitArt.ink()).rect(x + 1, y + 1, 7, 9, KitArt.c("gold", 4) if lit else KitArt.c("bone", 3)).rect(x + 1, y + 1, 7, 1, Color.WHITE)
 	g.rect(x + 1, y + 10, 7, 1, KitArt.c("gold", 1) if lit else KitArt.c("bone", 1)).rect(x + 1, y + 9, 7, 1, KitArt.c("gold", 2) if lit else KitArt.c("bone", 2))
+	if ch == TOUCH_CAP:   # a phone: a fingertip's ring in place of the key's letter
+		g.grid([".XXX.", "X...X", "X.X.X", "X...X", ".XXX."], {"X": KitArt.ink()}, x + 2, y + 3)
+		return
 	if ch.length() > 1:
 		g.rect(x + 2, y + 6, 5, 1, KitArt.ink()).put(x + 2, y + 5, KitArt.ink()).put(x + 6, y + 5, KitArt.ink())
 		return

@@ -605,8 +605,9 @@ static func static_buf(sel: int) -> KitBuf:
 	var sh := SAY.size.y
 	b.rect(sx + 1, sy, sw - 2, sh, k).rect(sx, sy + 1, sw, sh - 2, k)
 	b.rect(sx + 1, sy + 1, sw - 2, sh - 2, _c("heap", 0).lerp(k, 0.4)).rect(sx + 1, sy + 1, sw - 2, 1, _c("mint", 0))
-	_text(b, "ARROWS / MOUSE", sx + 8, sy + 69, _c("grey", 1))
-	_text(b, "ESC: BACK", sx + sw - 8 - _tw("ESC: BACK"), sy + 69, _c("grey", 2))
+	var back := Mobile.copy("ESC: BACK", "X: BACK")
+	_text(b, Mobile.copy("ARROWS / MOUSE", "TAP A PART"), sx + 8, sy + 69, _c("grey", 1))
+	_text(b, back, sx + sw - 8 - _tw(back), sy + 69, _c("grey", 2))
 	return b
 
 
@@ -825,7 +826,7 @@ func _draw_say(id: String, lv: int, bytes: int) -> void:
 	var col := _c("mint", 1)
 	if installing():
 		l1 = "HOLD STILL. THIS DOES NOT HURT. MUCH."
-		l2 = "ENTER: SKIP"
+		l2 = Mobile.copy("ENTER: SKIP", "TAP: SKIP")
 	elif nx >= CardUpgrades.steps(id):
 		if playtest_free(id):
 			l2 = "INSTALLED FOR THE PLAYTEST. ON THE HOUSE."   # M146
@@ -834,7 +835,7 @@ func _draw_say(id: String, lv: int, bytes: int) -> void:
 	else:
 		var pr := CardUpgrades.price(id, lv)
 		var can := bytes >= pr
-		l2 = "ENTER / CLICK: INSTALL FOR %d BYTES." % pr if can else "%d BYTES SHORT." % (pr - bytes)
+		l2 = Mobile.copy("ENTER / CLICK: INSTALL FOR %d BYTES.", "TAP: INSTALL FOR %d BYTES.") % pr if can else "%d BYTES SHORT." % (pr - bytes)
 		col = _c("gold", 3) if can else _c("red", 3)
 	_t("INSTALLING..." if installing() else String(d.get("name", "")), tx, y + 8, _c("gold", 3), 2)
 	var ls := wrap_text(l1, int(w) - 52)

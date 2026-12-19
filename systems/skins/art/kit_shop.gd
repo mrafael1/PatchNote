@@ -163,6 +163,8 @@ static func frame(line: String, page: String, tabs: Array = [], keys: Array = []
 		KitArt.text(g, name, tx + (TAB.x - KitArt.text_width(name)) / 2, TABS_AT.y + 2, KitArt.ink() if on else KitArt.c("ink", 4))
 	# The keys: E buys (sells), Q flips the page, ESC leaves.
 	var rows: Array = keys if not keys.is_empty() else [[KitCard.use_key, "SELL" if page == "sell" else "BUY"], ["Q", "BUY" if page == "sell" else "SELL"], ["", "ESC LEAVE"]]
+	if keys.is_empty() and Mobile.is_mobile():   # a phone: the tap, the tabs, the room behind (no key)
+		rows = [[KitCard.use_key, "SELL" if page == "sell" else "BUY"], ["", "TAP A TAB"], ["", "OUTSIDE: LEAVE"]]
 	for i in rows.size():
 		var y := KEYS_AT.y + i * 15
 		var cap := String(rows[i][0])

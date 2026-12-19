@@ -367,7 +367,7 @@ func test_the_controls_card_shows_the_thumbs_on_a_phone() -> void:
 	Mobile.force = 1
 	var phone := ControlsCard.text(ControlsCard.KEYBOARD)
 	assert_true(phone.contains("TOUCH"), "the page's name")
-	assert_true(phone.contains("LEFT THUMB"))
+	assert_true(phone.contains("LEFT STICK"))
 	assert_true(phone.contains("TAP 2 CHIPS"))
 	assert_false(phone.contains("LEFT CLICK"), "no mouse")
 	assert_false(phone.contains("KEYBOARD"))

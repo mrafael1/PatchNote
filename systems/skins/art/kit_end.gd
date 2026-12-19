@@ -309,9 +309,10 @@ static func buttons(sel: int, caps: Array = ["ENTER", "SPACE"]) -> KitBuf:
 			g.rect(x + 1, 1, bw - 2, 14, grey[1]).rect(x + 1, 1, bw - 2, 1, grey[2]).rect(x + 1, 14, bw - 2, 1, grey[0])
 		var key := String(caps[i])
 		var lab := "RUN AGAIN" if i == 0 else "HUB"
-		var kw := SettingsBoard.keycap_w(key)
+		var kw := SettingsBoard.keycap_w(key) if key != "" else -4   # no cap: the label alone, centred
 		var tw := kw + 4 + KitArt.text_width(lab)
 		var kx := x + (bw - tw) / 2
-		SettingsBoard.keycap(g, kx, 2, key)
+		if key != "":
+			SettingsBoard.keycap(g, kx, 2, key)
 		KitArt.text(g, lab, kx + kw + 4, 4, KitHub.col("white") if on else KitArt.c("bone", 3))
 	return g

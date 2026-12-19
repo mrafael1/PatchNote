@@ -32,6 +32,7 @@ func after_each() -> void:
 	game = null
 	Mobile.force = -1
 	Mobile.test_safe = Rect2()
+	KitCard.use_key = "E"   # a phone boot leaves the tap cap behind
 	if _size_was != Vector2i.ZERO:
 		get_tree().root.size = _size_was
 		_size_was = Vector2i.ZERO
@@ -638,3 +639,62 @@ func test_haptics_is_a_phone_setting_and_buzzes_on_the_thumbs_actions() -> void:
 	assert_does_not_have(SettingsBoard.keys(), "haptics", "a desktop's board has no HAPTICS row")
 	t.haptic()
 	assert_eq(t.buzzes, n + 4, "a desktop never buzzes")
+
+
+# --- touch copy: a phone's lines name no key and no mouse ----------------------------------------
+
+func _desk_word(s: String) -> String:
+	var re := RegEx.new()
+	re.compile("\\b(WASD|ZQSD|ARROWS?|CLICK|MOUSE|ESC|SHIFT|SCROLL|ENTER|SPACE|F11)\\b|TAB:|HOLD ENTER")
+	var m := re.search(s.to_upper())
+	return m.get_string() if m != null else ""
+
+
+func _phone_copy() -> Array:
+	var out: Array = [CardTutorial.walk_line(), CardTutorial.blood_line(), CardTutorial.hint_text(), EndCard.hint(), KitBoard.skip_text(),
+		InputSetup.expand_caps("A RESTORE POINT. {key:interact} TO PATCH UP."), InputSetup.expand_caps("{key:dash} {key:reload} {key:patch_history}"),
+		Mobile.copy(CardTitle.FOOT, CardTitle.FOOT_TOUCH), Mobile.copy(DifficultyPick.FOOT_START, DifficultyPick.FOOT_TOUCH),
+		Mobile.copy(FeedbackPanel.FOOT, FeedbackPanel.FOOT_TOUCH)]
+	for tpl: String in [CardTutorial.L_DASH, CardTutorial.L_BEAM, CardTutorial.L_BLOOD, CardTutorial.L_RELOAD, CardTutorial.L_CHIP,
+			CardTutorial.L_PARRY, CardTutorial.L_TAB, CardTutorial.L_DOOR, CardTutorial.L_BOSS]:
+		out.append(InputSetup.expand_caps(CardTutorial.touch(tpl)))
+	for id: String in CardCoach.LINES:
+		out.append(CardCoach.line_of(id))
+	for row: Array in ControlsCard.rows():
+		out.append(String(row[0]) + " " + " ".join(PackedStringArray(row[1])))
+	for row: Array in ControlsCard.legend_of(0):
+		out.append(" ".join(PackedStringArray(row)))
+	for row: Array in WhatsNew.rows():
+		out.append(String(row[2]))
+	var menu := CardTitle.pause_menu()
+	out.append(menu.foot)
+	menu.free()
+	return out
+
+
+func test_a_phones_copy_names_no_key_and_no_mouse() -> void:
+	Mobile.force = 1
+	for line: String in _phone_copy():
+		assert_eq(_desk_word(line), "", "a phone says: %s" % line)
+	assert_eq(CardStrategy.key_cap(CardStrategy.MOVE), "", "a strategy button carries no key cap")
+	assert_eq(CardStrategy.toggle_cap(), "", "nor does the REAL TIME tag")
+	assert_string_contains(CardTutorial.walk_line(), "LEFT STICK")
+	assert_string_contains(CardCoach.line_of("chip"), "TAP THE RIGHT STICK")
+	assert_true(CardTutorial.skip_rect().size.y >= 24.0, "the SKIP plate takes a thumb")
+	await _boot(true)
+	assert_eq(KitCard.use_key, KitCard.TOUCH_CAP, "the take cap in the room is a tap, not a key")
+
+
+func test_a_desktops_copy_keeps_its_keys() -> void:
+	Mobile.force = 0
+	assert_string_contains(CardTutorial.walk_line(), "WASD")
+	assert_eq(CardTutorial.hint_text(), CardTutorial.HINT)
+	assert_eq(CardTutorial.touch(CardTutorial.L_BEAM), CardTutorial.L_BEAM)
+	assert_eq(CardTutorial.blood_line(), CardTutorial.L_BLOOD)
+	assert_eq(CardCoach.line_of("link_ready"), String(CardCoach.LINES["link_ready"]))
+	assert_eq(EndCard.hint(), "ARROWS + ENTER. SPACE: HUB.")
+	assert_eq(KitBoard.skip_text(), KitBoard.SKIP_TEXT)
+	assert_ne(InputSetup.expand_caps("{key:dash}"), "THE DASH BUTTON")
+	assert_ne(CardStrategy.toggle_cap(), "")
+	assert_eq(WhatsNew.rows(), WhatsNew.ROWS, "WHAT'S NEW is as written")
+

@@ -23,6 +23,7 @@ var done := false
 ## M86: the line at the foot (the start screen's pick keeps the choice; it starts nothing).
 const FOOT_START := "ARROWS OR CLICK. ENTER TO START."
 const FOOT_KEEP := "ARROWS OR CLICK. ENTER TO KEEP."
+const FOOT_TOUCH := "TAP A LEVEL."   ## Mobile: a tap picks and takes it
 var foot := FOOT_START
 
 
@@ -101,7 +102,8 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 
 
 func _draw() -> void:
-	var tex := KitArt.tex_of("difficulty_pick|%d|%d|%s" % [level, int(done), foot], func() -> KitBuf: return art(level, foot))
+	var ft := Mobile.copy(foot, FOOT_TOUCH)
+	var tex := KitArt.tex_of("difficulty_pick|%d|%d|%s" % [level, int(done), ft], func() -> KitBuf: return art(level, ft))
 	draw_texture(tex, Vector2.ZERO)
 
 

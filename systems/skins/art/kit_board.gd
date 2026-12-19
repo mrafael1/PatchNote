@@ -423,6 +423,11 @@ const ART_ROWS := 37                      ## a cell's part above the drop to its
 const LEG_ROWS := 9                       ## a socket's legs, every 3 px from y + 3
 const LOCK_TEXT := "???"
 const SKIP_TEXT := "ANY KEY: SKIP"
+const SKIP_TOUCH := "TAP: SKIP"   ## Mobile
+
+
+static func skip_text() -> String:
+	return Mobile.copy(SKIP_TEXT, SKIP_TOUCH)
 
 
 ## The board px a cell's reveal repaints: its NEW flag (y - 7) down to its name plate (y + 46).
@@ -519,15 +524,15 @@ static func new_plate(s: String) -> KitBuf:
 
 ## "ANY KEY: SKIP" on the readout's screen, over its ESC: BACK (drawn at skip_at()).
 static func skip_prompt() -> KitBuf:
-	var w := KitArt.text_width(SKIP_TEXT)
+	var w := KitArt.text_width(skip_text())
 	var b := KitBuf.new(w + 7, 12)
 	b.rect(0, 0, w + 7, 12, col("screen"))
-	KitArt.text(b, SKIP_TEXT, 3, 1, KitArt.c("bone", 4))
+	KitArt.text(b, skip_text(), 3, 1, KitArt.c("bone", 4))
 	return b
 
 
 static func skip_at() -> Vector2i:
-	return Vector2i(READ.end.x - 8 - KitArt.text_width(SKIP_TEXT) - 3, READ.position.y + 3)
+	return Vector2i(READ.end.x - 8 - KitArt.text_width(skip_text()) - 3, READ.position.y + 3)
 
 
 ## SYSOP's readout while the first combo links (nothing named yet: no spoiler).
@@ -572,7 +577,8 @@ static func news(rows: Array, build: String, mods: Dictionary) -> KitBuf:
 	var by := h - 24
 	b.rect(bx2 + 1, by - 1, bw - 2, 15, k).rect(bx2, by, bw, 13, k)
 	b.rect(bx2 + 1, by, bw - 2, 12, KitArt.c("gold", 2)).rect(bx2 + 1, by, bw - 2, 1, KitArt.c("gold", 4))
-	KitArt.text(b, "ENTER: OK", w / 2 - KitArt.text_width("ENTER: OK") / 2, by + 3, k)
+	var ok := Mobile.copy("ENTER: OK", "TAP: OK")
+	KitArt.text(b, ok, w / 2 - KitArt.text_width(ok) / 2, by + 3, k)
 	return b
 
 

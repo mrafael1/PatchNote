@@ -267,6 +267,17 @@ func _run() -> void:
 		await _wait(10)
 		print("[mobile_p2] swap: after a room tap mode '%s' slide %.1f" % [_game.panels.mode, _game.mobile.slide])
 
+	if _want("9_tutorial"):
+		var cg: GDScript = load("res://card/card_game.gd")
+		cg.next_tutorial = true
+		await _boot("", [])
+		cg.next_tutorial = false
+		await _wait(90)
+		_game.tutorial.call(&"_say_now", _game.tutorial.call(&"walk_line"))
+		await _wait(40)
+		print("[mobile_p2] tutorial: skip %s line '%s' controls %s" % [_game.tutorial.can_skip, _game.tutorial.banner_line, is_instance_valid(_game.controls)])
+		await _shot("9_tutorial")
+
 	if _want("4_settings") or _want("4b_controls") or _want("5_feedback"):
 		await _boot("", ["parry"])
 		_game.open_menu()

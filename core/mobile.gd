@@ -14,6 +14,15 @@ static var force := -1
 const PREVIEW := Vector2i(1600, 720)
 
 
+## Touch copy: a hint's wording on a phone (`touch`), the desktop's own anywhere else.
+static func copy(desk: String, touch: String) -> String:
+	return touch if is_mobile() else desk
+
+
+## A "{key:<action>}" token on a phone: the thumb's control for that action (InputSetup.expand_keys).
+const TOUCH_KEYS := {"interact": "TAP", "dash": "THE DASH BUTTON", "reload": "THE RELOAD BUTTON", "patch_history": "LINKS"}
+
+
 static func is_mobile() -> bool:
 	if force >= 0:
 		return force == 1

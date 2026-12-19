@@ -53,7 +53,7 @@ static func card(rows: Array, ver: String, rule: String, danger: int, sel: int) 
 			var sx := rx + d * 7
 			b.rect(sx + 2, y + 2, 1, 5, KitArt.c("red", 2)).rect(sx, y + 4, 5, 1, KitArt.c("red", 2)).rect(sx + 1, y + 3, 3, 3, KitArt.c("red", 2))
 		y += 14
-	var foot := "PRESS 1 / 2 / 3 OR CLICK A LINE"
+	var foot := Mobile.copy("PRESS 1 / 2 / 3 OR CLICK A LINE", "TAP A LINE")
 	KitArt.text(b, foot, W / 2 - KitArt.text_width(foot) / 2, y + 6, bone[1])
 	return b
 

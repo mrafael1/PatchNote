@@ -33,6 +33,7 @@ const NOTE_W := 196
 const NOTE_MAX := 40
 const TITLE := "QUICK FEEDBACK"
 const FOOT := "ARROWS, ENTER. ESC SKIPS. OPTIONAL."
+const FOOT_TOUCH := "TAP AN ANSWER. OPTIONAL."   ## Mobile
 
 var heading := ""                         ## the run's end ("CRASHED", "V1.0 SHIPPED"), over the title
 var row := 0                              ## the row the keys work on
@@ -290,5 +291,6 @@ static func art(head: String, cur: int, chosen: Array, text: String) -> KitBuf:
 			var big := ROWS[r] == "send"
 			var tc: Color = KitArt.c("gold", 4) if lit else (KitArt.c("bone", 3) if ROWS[r] == "send" or int(chosen[r]) < 0 else KitArt.c("ink", 4))
 			KitArt.text(b, cap, x + (w - KitArt.text_width(cap, big)) / 2, oy + (4 if big else 4), tc, big, null, KitArt.ink() if big else null)
-	KitArt.text(b, FOOT, (W - KitArt.text_width(FOOT)) / 2, H - 15, KitArt.c("bone", 3))
+	var foot := Mobile.copy(FOOT, FOOT_TOUCH)
+	KitArt.text(b, foot, (W - KitArt.text_width(foot)) / 2, H - 15, KitArt.c("bone", 3))
 	return b
