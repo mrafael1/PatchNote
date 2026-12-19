@@ -94,6 +94,7 @@ func _exit_tree() -> void:
 	HumanInput.touch = false
 	HumanInput.drawer_open = false
 	HumanInput.touch_auto = false
+	HumanInput.touch_calm = false
 
 
 ## Screen px an art px of this layer (the run's k times 1.5, whole; 3 at k 2, 4 at k 3).
@@ -574,6 +575,8 @@ func _mouse(m: InputEventMouse) -> bool:
 func _process(_delta: float) -> void:
 	if game == null or not is_instance_valid(game):
 		return
+	# Out of a fight the body faces the way the left stick walks it (HumanInput).
+	HumanInput.touch_calm = game.stage != null and game.enemies_left() == 0 and not (is_instance_valid(game.boss) and not game.boss_dead)
 	if _tap_until > 0 and Time.get_ticks_msec() >= _tap_until:
 		_tap_until = 0
 		_press(&"interact", false)

@@ -45,6 +45,8 @@ static var drawer_open := false
 ## Mobile (owner 2026-12-19): the aim stick's middle is held with nothing in reach to take
 ## (TouchControls sets it): the aim goes to the nearest enemy by itself.
 static var touch_auto := false
+## Mobile: no enemy lives in the room (TouchControls sets it): the body faces the way it walks.
+static var touch_calm := false
 
 
 ## The unit direction from `body` to the enemy a held aim-stick middle shoots at: the nearest live,
@@ -92,6 +94,7 @@ static func release_hud() -> void:
 	ui_press = false
 	drawer_open = false
 	touch_auto = false
+	touch_calm = false
 
 
 func _physics_process(_delta: float) -> void:
@@ -178,6 +181,10 @@ func _aim_at_pointer() -> void:
 		if to != Vector2.ZERO:
 			_stick_aim_active = true
 			aim_dir = to
+	elif touch and touch_calm and move.length() > 0.25:
+		# Mobile, out of a fight: the body looks where the left stick walks it (owner 2026-12-19).
+		_stick_aim_active = true
+		aim_dir = move.normalized()
 	elif not _stick_aim_active and not touch:
 		var parent := get_parent() as Node2D
 		if parent:
