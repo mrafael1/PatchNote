@@ -164,12 +164,26 @@ func _first_on(p: int) -> int:
 	return 0
 
 
+## Mobile: the big arrow toward board `dir`, outside the frame's left / right edge, at mid height (board px).
+const OUT_GAP := 10
+
+
+static func out_arrow_rect(dir: int) -> Rect2:
+	var s := Vector2(KitBoard.OUT_ARROW)
+	return Rect2(Vector2(-OUT_GAP - s.x if dir < 0 else KitBoard.W + OUT_GAP, (KitBoard.H - s.y) / 2.0), s)
+
+
+## ...its tap area: a thumb's.
+static func out_arrow_hit(dir: int) -> Rect2:
+	return out_arrow_rect(dir).grow_individual(14, 30, 14, 30)
+
+
 func _key() -> String:
 	var f: Array = found.keys()
 	f.sort()
 	var n: Array = fresh.keys()
 	n.sort()
-	return "%s|%s|%s|%s|%d|%s" % [build, keyl, ",".join(f), ",".join(n), entries.size(), sections]
+	return "%s|%s|%s|%s|%d|%s|%d" % [build, keyl, ",".join(f), ",".join(n), entries.size(), sections, int(Mobile.is_mobile())]
 
 
 func board_tex(p: int) -> Texture2D:
@@ -576,7 +590,8 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 			close()
 		elif click.button_index == MOUSE_BUTTON_LEFT:
 			for dir: int in [-1, 1]:
-				if Rect2(KitBoard.arrow_rect(dir)).grow(5).has_point(at) and flip(dir):
+				var side := out_arrow_hit(dir) if Mobile.is_mobile() else Rect2(KitBoard.arrow_rect(dir)).grow(5)
+				if side.has_point(at) and flip(dir):
 					return true
 				# Polish (owner 2026-12-15): the board plate's arrows turn the board too.
 				if pages > 1 and Rect2(KitBoard.pager_rect(dir, page, pages)).grow(4).has_point(at) and flip(dir):
@@ -638,7 +653,15 @@ func _draw_board(p: int, o: Vector2, live: bool) -> void:
 		return
 	# Polish (owner 2026-12-15): the side arrows' chevrons tap 1 px toward their board for 0.25 s every
 	# 1.6 s (still under reduce_flashing: the board's baked arrows).
-	if not calm and fmod(t, ARROW_EVERY) < ARROW_TAP:
+	if Mobile.is_mobile():
+		if pages > 1:
+			for dir: int in [-1, 1]:
+				var way := (dir < 0 and p > 0) or (dir > 0 and p < pages - 1)
+				draw_texture(KitArt.tex_of("pboard_out|%d" % dir, func() -> KitBuf: return KitBoard.out_arrow(dir)),
+						o + out_arrow_rect(dir).position, Color(1, 1, 1, 1.0 if way else 0.22))
+		if sections:
+			KitLinks.breathe(self, 1, o, t, calm)
+	elif not calm and fmod(t, ARROW_EVERY) < ARROW_TAP:
 		for dir: int in [-1, 1]:
 			if (dir < 0 and p > 0) or (dir > 0 and p < pages - 1):
 				var ar := KitBoard.arrow_rect(dir)

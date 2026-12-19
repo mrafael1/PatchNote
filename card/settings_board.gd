@@ -39,6 +39,8 @@ const COMFORT := [
 	["sysop_tips", "SYSOP TIPS", "t", []],   # M146.1 (PLAN 0.21.4): the first-time coach lines
 ]
 const HAPTICS_ROW := ["haptics", "HAPTICS", "t", []]   ## a phone only: the last of its COMFORT rows
+const STICKS_ROW := ["mobile_fixed_sticks", "JOYSTICKS", "c", [[false, "FLOATING"], [true, "LOCKED"]]]   ## a phone only
+const PHONE_HIDES: Array[String] = ["mute_unfocused"]   ## a phone's OS pauses the app out of focus: no row for it
 const GAP_TOUCH := 9           ## between two groups on a phone (its taller rows need the room)
 const GROUPS := [["SOUND", SOUND], ["DISPLAY", DISPLAY], ["COMFORT", COMFORT]]
 const W := 300
@@ -70,9 +72,10 @@ static func groups() -> Array:
 	var phone := Mobile.is_mobile()
 	var out := []
 	for g: Array in GROUPS:
-		var list: Array = (g[1] as Array).filter(func(r: Array) -> bool: return not (phone and String(r[0]) in Settings.PHONE_SKIPS))
+		var list: Array = (g[1] as Array).filter(func(r: Array) -> bool: return not (phone and (String(r[0]) in Settings.PHONE_SKIPS or String(r[0]) in PHONE_HIDES)))
 		if phone and String(g[0]) == "COMFORT":
 			list.append(HAPTICS_ROW)
+			list.append(STICKS_ROW)
 		out.append([g[0], list])
 	return out
 

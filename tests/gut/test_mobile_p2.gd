@@ -307,20 +307,21 @@ func test_the_settings_board_drops_the_window_rows_on_a_phone() -> void:
 		assert_true(k in desk, "%s on a desktop" % k)
 	Mobile.force = 1
 	var phone := SettingsBoard.keys()
-	assert_eq(phone.size(), 11, "three rows fewer, and HAPTICS")
+	assert_eq(phone.size(), 11, "the window's three rows and MUTE WHEN UNFOCUSED fewer; HAPTICS and JOYSTICKS more")
+	assert_false("mute_unfocused" in phone)
 	for k: String in Settings.PHONE_SKIPS:
 		assert_false(k in phone, "%s is the OS's on a phone: no row" % k)
 	assert_true("fps_cap" in phone, "the battery's row stays")
 	assert_eq(SettingsBoard.groups().size(), 3, "the three groups stay")
-	assert_eq(SettingsBoard.row_at(Vector2(60, SettingsBoard.row_y(6) + 5)), 6)
-	assert_eq(String(SettingsBoard.rows()[6][0]), "fps_cap", "FPS CAP moved up to DISPLAY's first row")
-	assert_gt(SettingsBoard.art(6).count(), 10000, "the board draws")
+	assert_eq(SettingsBoard.row_at(Vector2(60, SettingsBoard.row_y(5) + 5)), 5)
+	assert_eq(String(SettingsBoard.rows()[5][0]), "fps_cap", "FPS CAP moved up to DISPLAY's first row")
+	assert_gt(SettingsBoard.art(5).count(), 10000, "the board draws")
 	var b := SettingsBoard.new()
 	add_child_autofree(b)
-	b.sel = 5
+	b.sel = 4
 	b.move(1)
-	assert_eq(b.sel, 6)
-	b.change(6, 1)
+	assert_eq(b.sel, 5)
+	b.change(5, 1)
 	assert_true("fps_cap" in b.touched)
 	Settings.set_value("fps_cap", 0)
 

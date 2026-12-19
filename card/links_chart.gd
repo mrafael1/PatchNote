@@ -192,6 +192,12 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 	return event is InputEventMouse or event is InputEventJoypadButton
 
 
+## Mobile: the open section's underline breathes (KitLinks.breathe): a redraw a frame, on a phone only.
+func _process(_delta: float) -> void:
+	if Mobile.is_mobile() and section == 0 and not calm:
+		queue_redraw()
+
+
 func _draw() -> void:
 	# M118 (owner: "links should be fullscreen"): both sections fill the 640 x 360 frame; the run
 	# round it (a frame wider than the chart) is dimmed. The passives bar's lit hole is gone (covered).
@@ -200,6 +206,7 @@ func _draw() -> void:
 	if section == 0:
 		draw_texture(page_tex(page), Vector2.ZERO)   # M118: CODEX's board is a child, drawn over
 		if Mobile.is_mobile():
+			KitLinks.breathe(self, 0, Vector2.ZERO, Time.get_ticks_msec() / 1000.0, calm)
 			var r := back_rect()
 			draw_rect(r, KitArt.ink().lerp(KitArt.c("ink", 1), 0.6))   # over "TAB: BACK"
 			var plate := TouchControls._word_tex("BACK", "bone")

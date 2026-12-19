@@ -66,6 +66,23 @@ static func section_rect(i: int, y := SECTION_Y) -> Rect2i:
 	return Rect2i()
 
 
+## Mobile: the open section's underline (board / chart px).
+static func underline_rect(i: int, y := SECTION_Y) -> Rect2:
+	var r := section_rect(i, y)
+	return Rect2(r.position.x + 6, r.position.y + r.size.y - 2, KitArt.text_width(SECTIONS[i]) * 2, 2)
+
+
+## Mobile: the open section's underline breathes (a brighter mint fading in and out over it; `calm`,
+## reduce_flashing: it stays as baked), so it reads as a tab to switch.
+static func breathe(on: CanvasItem, active: int, at: Vector2, t: float, calm: bool) -> void:
+	if calm:
+		return
+	var r := underline_rect(active)
+	var a := 0.5 + 0.5 * sin(t * 2.6)
+	on.draw_rect(Rect2(at + r.position, r.size), KitArt.alpha(KitArt.c("mint", 4), a))
+	on.draw_rect(Rect2(at + r.position + Vector2(0, -1), Vector2(r.size.x, 1)), KitArt.alpha(KitArt.c("mint", 3), a * 0.35))
+
+
 ## M118: the two section tabs, `active` lit (mint), the other dark; their tops at `y`.
 static func section_tabs(b: KitBuf, active: int, y: int) -> void:
 	# Polish (owner 2026-12-15: "underline the current section"): no boxes (a filled box read as a

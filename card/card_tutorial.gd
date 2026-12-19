@@ -574,7 +574,7 @@ func _pin_phone() -> void:
 	var k := 1.0 / maxf(inv.get_scale().x, 0.001)   # screen px per art px
 	var w := skip_rect().size.x - 12.0
 	position = (inv * Vector2(view.x / 2.0 + w * k / 2.0, view.y - 22.0 * k)).round()
-	if is_instance_valid(banner) and game != null and game.current != BOSS_ROOM:
+	if is_instance_valid(banner):
 		banner.position = (inv * Vector2(view.x / 2.0, 30.0 * k)).round()
 
 
@@ -672,7 +672,7 @@ func _draw_banner() -> void:
 	var size := tex.get_size() * BANNER_SCALE
 	var lead := KitSysop.W + FACE_GAP
 	var y := 0.0
-	if banner_low():
+	if banner_low() and not Mobile.is_mobile():   # a phone pins it top centre (_pin_phone)
 		y = StageRoom.art_size().y - BANNER_LOW - BANNER_TOP - maxf(size.y, KitSysop.H)
 	var a := 1.0 if SaveGame.reduce_flashing() else clampf(_banner_t / BANNER_FADE, 0.0, 1.0)
 	var x := -roundf((size.x + lead) / 2.0 / BANNER_SCALE) * BANNER_SCALE + lead

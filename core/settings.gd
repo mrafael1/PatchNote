@@ -56,6 +56,7 @@ const SPEC := {
 	## Mobile port: SETTINGS > COMFORT > HAPTICS, a short buzz on dash, reload, interact and the gun
 	## swap (a phone only: the row is not on a desktop's board, and nothing reads it there).
 	"haptics": [TYPE_BOOL, true],
+	"mobile_fixed_sticks": [TYPE_BOOL, false],   ## a phone: the sticks stay on their rest spots (JOYSTICKS: LOCKED)
 	## M146.1: each coach line was said (or its thing done) on this save (CardCoach). Absent reads as
 	## said (an existing save); CardProfile mirrors them false for a brand-new save or one whose first
 	## run is still to come, and writes them with the first run's end.

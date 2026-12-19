@@ -199,7 +199,7 @@ static func board(page: int, d: Dictionary) -> KitBuf:
 			for dd in range(0, SH, 4):
 				b.rect(x, y + dd, 1, 2, col("dead")).rect(x + SW - 1, y + dd, 1, 2, col("dead"))
 	var pages := int(d.get("pages", 1))
-	if pages > 1:
+	if pages > 1 and not Mobile.is_mobile():   # a phone: big arrows outside the frame (PatchBoard.out_arrow_rect)
 		if page > 0:
 			_side_arrow(b, -1)
 		if page < pages - 1:
@@ -289,6 +289,24 @@ static func _via(b: KitBuf, x: int, y: int) -> void:
 static func _side_arrow(b: KitBuf, dir: int) -> void:
 	var r := arrow_rect(dir)
 	b.blit(side_arrow(dir, 0), r.position.x - 1, r.position.y - 1)
+
+
+## Mobile: the big arrow outside the frame toward board `dir`: a gold chevron, inked (OUT_ARROW).
+const OUT_ARROW := Vector2i(16, 30)
+
+
+static func out_arrow(dir: int) -> KitBuf:
+	var g := KitBuf.new(OUT_ARROW.x, OUT_ARROW.y)
+	var mid := (OUT_ARROW.y - 1) / 2.0
+	for pass_i in 2:
+		for y in OUT_ARROW.y:
+			var d := int(absf(y - mid) * 0.5)   # 0 at the tip's row .. 7 at the ends
+			var x := d if dir < 0 else OUT_ARROW.x - 8 - d
+			if pass_i == 0:
+				g.rect(x, y, 8, 1, KitArt.ink())
+			elif y > 0 and y < OUT_ARROW.y - 1:
+				g.rect(x + 1, y, 6, 1, KitArt.c("gold", 4) if y < mid else KitArt.c("gold", 3))
+	return g
 
 
 ## The side arrow toward board `dir` with its ink edge (9 x 27; drawn at arrow_rect's position - 1).

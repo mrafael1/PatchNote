@@ -21,7 +21,7 @@ extends RefCounted
 
 const SLIDE := 0.18            ## seconds the drawer takes to slide in or out
 const DRAWER_SCALE := 1.8      ## the drawer's scale, before the whole-px snap
-const DIM_ALPHA := 0.6
+const DIM_ALPHA := 0.45          ## a veil, not a curtain: the zoomed room still reads under the drawer
 const OFF := -100000.0         ## an x no tower or room handler takes (the hidden tower's area)
 const TOWER_Z := 44            ## the drawer over the room's beats, the armory top (40), the dim (43)
 const DIM_Z := 43
@@ -92,7 +92,8 @@ func zoom_wanted() -> bool:
 	var t := game.touch
 	if t == null or not is_instance_valid(t) or t.layout == null or not t.is_inside_tree() or not game.is_inside_tree():
 		return false
-	return t.controls_shown()
+	# The drawer slides over the room as it is: no change of zoom under it (owner 2026-12-19).
+	return t.play_shown()
 
 
 ## The frame is at its play zoom.
@@ -215,7 +216,9 @@ func view_span() -> Vector2:
 func drawer_scale() -> float:
 	var span := view_span()
 	var fit := minf(DRAWER_SCALE, safe_ui().size.y / (span.y - span.x))
-	return maxf(1.0, floorf(game.k * fit)) / game.k
+	# Whole real px a tower art px (the zoom counts: the drawer is as big over a zoomed room).
+	var kz := game.k * Mobile.zoom
+	return maxf(1.0, floorf(kz * fit)) / kz
 
 
 ## The safe area on the art frame (art px).
@@ -273,8 +276,9 @@ func _slide_to(to: float) -> void:
 func drawer_at(u: float) -> Vector2:
 	var safe := safe_ui()
 	var s := drawer_scale()
-	var shown_x := safe.position.x
-	var hidden_x := safe.position.x - KitTower.W * s - 2.0
+	# Flush on the screen's left edge (x 0), whatever a cutout takes there: no black gap beside it.
+	var shown_x := -game.frame_rect().position.x / game.k
+	var hidden_x := shown_x - KitTower.W * s - 2.0
 	var span := view_span()
 	var y := safe.position.y - span.x * s   # the span's top on the screen's top: nothing over it shows
 	return Vector2(lerpf(hidden_x, shown_x, u), roundf(y * game.k) / game.k)

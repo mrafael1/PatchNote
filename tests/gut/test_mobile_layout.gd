@@ -32,6 +32,7 @@ func after_each() -> void:
 	game = null
 	Mobile.force = -1
 	Mobile.test_safe = Rect2()
+	(SaveGame.state().settings as Dictionary).erase("mobile_fixed_sticks")
 	KitCard.use_key = "E"   # a phone boot leaves the tap cap behind
 	if _size_was != Vector2i.ZERO:
 		get_tree().root.size = _size_was
@@ -146,8 +147,8 @@ func test_the_tab_opens_the_scaled_drawer_and_a_fight_collapses_it() -> void:
 	await wait_process_frames(2)
 	assert_true(game.tower.visible)
 	var s := game.mobile.drawer_scale()
-	assert_between(s, 1.25, MobileLayout.DRAWER_SCALE, "the drawer is scaled up as far as its bays fit the height")
-	assert_eq(fmod(s * game.k, 1.0), 0.0, "a tower art px is whole screen px")
+	assert_between(s * Mobile.zoom, 1.25, MobileLayout.DRAWER_SCALE, "the drawer is scaled up as far as its bays fit the height")
+	assert_almost_eq(fmod(s * game.k * Mobile.zoom + 0.0005, 1.0), 0.0, 0.001, "a tower art px is whole screen px (the zoom counted)")
 	assert_eq(game.tower.scale, Vector2(s, s))
 	assert_true(HumanInput.drawer_open)
 	# A point on the drawer is the tower's own art px (what the chip handlers read).
@@ -217,7 +218,7 @@ func test_the_thumbs_press_move_aim_shoot_and_dash() -> void:
 	assert_true(_input_of().fire)
 	assert_gt(_input_of().aim_dir.dot(Vector2(-1, -1).normalized()), 0.99, "the stick aims")
 	t.drag(1, a + Vector2(-2, 0) * uu)
-	assert_false(Input.is_action_pressed(&"shoot"), "inside the dead zone: no fire")
+	assert_true(Input.is_action_pressed(&"shoot"), "back on the middle, nothing to take: it still fires, where the body faces")
 	t.touch(1, a, false)
 	assert_eq(Input.get_action_strength(&"aim_left"), 0.0)
 	var dash: Dictionary = t.button("dash")
@@ -373,7 +374,7 @@ func test_every_bay_fits_the_open_drawer_without_scrolling() -> void:
 		var bottom := game.frame_rect().position.y + (m.drawer_at(1.0).y + (KitTower.unit_y(KitTower.units - 1) + KitTower.WH) * s) * game.k
 		assert_gte(top, 0.0, "the first bay's top is on the screen")
 		assert_lte(bottom, float(size.y), "the last bay's bottom is on the screen")
-		assert_gte(s, 1.0)
+		assert_gte(s * Mobile.zoom, 1.0)
 		m.pan_by(-50.0)
 		assert_eq(m.pan, 0.0, "the drawer does not scroll")
 
@@ -697,4 +698,151 @@ func test_a_desktops_copy_keeps_its_keys() -> void:
 	assert_ne(InputSetup.expand_caps("{key:dash}"), "THE DASH BUTTON")
 	assert_ne(CardStrategy.toggle_cap(), "")
 	assert_eq(WhatsNew.rows(), WhatsNew.ROWS, "WHAT'S NEW is as written")
+
+
+# --- the playtest pass (owner 2026-12-19): the drawer over the zoomed room, the aim stick's middle,
+# --- JOYSTICKS, the right edge's room ---------------------------------------------------------------
+
+func test_the_drawer_slides_over_the_zoomed_room_from_x_0() -> void:
+	_flash(true)
+	Mobile.test_safe = Rect2(130, 0, 2582, 1220)   # a camera cutout on the left
+	await _boot(true, 1, Vector2i(2712, 1220))
+	await wait_process_frames(3)
+	var z := Mobile.zoom
+	var at := game.room_at
+	var k := game.k
+	var frame := game.frame_rect()
+	assert_gt(z, 1.0, "the room is zoomed before the drawer")
+	game.mobile.set_open(true)
+	await wait_process_frames(3)
+	assert_true(game.mobile.open)
+	assert_eq(Mobile.zoom, z, "the drawer changes no zoom")
+	assert_eq(game.room_at, at, "nor where the room sits on the frame")
+	assert_eq(game.k, k)
+	assert_eq(game.frame_rect().position.x, frame.position.x, "nor the frame on the screen")
+	var left := game.frame_rect().position.x + game.mobile.drawer_rect().position.x * game.k
+	assert_almost_eq(left, 0.0, 0.01, "the drawer is flush on the screen's left edge, cutout or not")
+	assert_almost_eq(game.touch.tab_rect().position.x, game.frame_rect().position.x + game.mobile.drawer_rect().end.x * game.k, 0.01, "the tab on its right edge")
+	assert_false(game.touch.controls_shown(), "the thumbs step aside under it")
+	game.mobile.set_open(false)
+	await wait_process_frames(3)
+	assert_eq(Mobile.zoom, z, "and none on its way back")
+
+
+func test_the_aim_sticks_middle_fires_the_facing_unless_something_is_in_reach() -> void:
+	await _boot(true)
+	var t := game.touch
+	var a := t.aim_rest()
+	assert_eq(t.interact_word(), "", "nothing to take at the start")
+	t.touch(1, a, true)
+	assert_true(Input.is_action_pressed(&"shoot"), "a thumb on the middle fires")
+	assert_eq(Input.get_action_strength(&"aim_left") + Input.get_action_strength(&"aim_right"), 0.0, "and aims nowhere new: the facing")
+	var taps := t.taps
+	t.touch(1, a, false)
+	assert_false(Input.is_action_pressed(&"shoot"), "let go: it stops")
+	assert_eq(t.taps, taps, "no interact")
+	# A chip on the floor by the body: the same tap takes it, and fires nothing.
+	game.drop_at("flask", game.here(), 0, game.player.global_position + Vector2(10, 0))
+	(game.dropped.back() as Dictionary)["lock"] = 0   # takeable now
+	await wait_physics_frames(3)
+	assert_eq(t.interact_word(), "TAKE", "a chip in reach")
+	t.touch(1, a, true)
+	assert_false(Input.is_action_pressed(&"shoot"), "something in reach: the middle does not fire")
+	t.touch(1, a, false)
+	assert_eq(t.taps, taps + 1, "the quick tap is the interact")
+	assert_false(Input.is_action_pressed(&"shoot"))
+
+
+func test_joysticks_floating_or_locked() -> void:
+	Mobile.force = 1
+	assert_has(SettingsBoard.keys(), "mobile_fixed_sticks")
+	assert_false(TouchControls.sticks_locked(), "floating by default")
+	var row: Array = SettingsBoard.rows()[SettingsBoard.keys().find("mobile_fixed_sticks")]
+	assert_eq(SettingsBoard.readout(row), "FLOATING")
+	await _boot(true)
+	var t := game.touch
+	var uu := float(t.u())
+	var off := Vector2(-12, -9) * uu
+	var p := t.move_rest() + off
+	t.touch(0, p, true)
+	assert_eq(Vector2(t._held[0]["base"]), p, "floating: the stick centres where the thumb lands")
+	assert_eq(t.move, Vector2.ZERO)
+	t.touch(0, p, false)
+	var b := SettingsBoard.new()
+	add_child_autofree(b)
+	b.change(SettingsBoard.keys().find("mobile_fixed_sticks"), 1)
+	assert_true(TouchControls.sticks_locked())
+	assert_eq(SettingsBoard.readout(row), "LOCKED")
+	t.touch(0, p, true)
+	assert_eq(Vector2(t._held[0]["base"]), t.move_rest(), "locked: the stick stays on its rest spot")
+	assert_almost_eq(t.move, off / (TouchControls.STICK_R * uu), Vector2(0.01, 0.01), "and reads the thumb from there, at once")
+	t.touch(0, p, false)
+	var q := t.aim_rest() + Vector2(-20, 0) * uu
+	t.touch(1, q, true)
+	assert_eq(Vector2(t._held[1]["base"]), t.aim_rest())
+	assert_gt(Input.get_action_strength(&"aim_left"), 0.6, "the aim stick too")
+	t.touch(1, q, false)
+	b.change(SettingsBoard.keys().find("mobile_fixed_sticks"), 1)
+	assert_false(TouchControls.sticks_locked(), "and back")
+	Mobile.force = 0
+	assert_does_not_have(SettingsBoard.keys(), "mobile_fixed_sticks", "a desktop's board has no JOYSTICKS row")
+	assert_has(SettingsBoard.keys(), "mute_unfocused")
+
+
+func test_the_right_cluster_keeps_clear_of_the_right_edge() -> void:
+	for size: Vector2i in [Vector2i(1200, 540), Vector2i(2712, 1220)]:
+		await _boot(true, 1, size)
+		await wait_process_frames(3)
+		var t := game.touch
+		var view := Vector2(Mobile.view(get_tree().root))
+		var room := view.x * TouchControls.RIGHT_ROOM
+		assert_between(room / view.x, 0.02, 0.03, "2-3% of the screen's width")
+		var uu := float(t.u())
+		var right := t.aim_rest().x + TouchControls.STICK_R * uu
+		assert_lte(right, t.safe().end.x - room + 1.0, "%s: the aim stick's ring" % size)
+		for id: String in ["dash", "reload"]:
+			var bt: Dictionary = t.button(id)
+			assert_lte(Vector2(bt["at"]).x + float(bt["r"]) * uu, t.safe().end.x - room + 1.0, "%s: %s" % [size, id])
+		game.free()
+		game = null
+
+
+func test_codex_turns_its_boards_on_arrows_outside_the_frame() -> void:
+	Mobile.force = 1
+	var board := Rect2(0, 0, KitBoard.W, KitBoard.H)
+	var left := PatchBoard.out_arrow_rect(-1)
+	var right := PatchBoard.out_arrow_rect(1)
+	assert_lt(left.end.x, 0.0, "the left arrow is outside the frame")
+	assert_gt(right.position.x, board.end.x, "the right one too")
+	assert_almost_eq(left.get_center().y, board.get_center().y, 1.0, "at mid height")
+	assert_gte(PatchBoard.out_arrow_hit(1).size.x, 40.0, "a thumb's target")
+	assert_gt(KitBoard.out_arrow(1).count(), 100)
+	var b := PatchBoard.new()
+	add_child_autofree(b)
+	b.calm = true
+	b.setup("TEST")
+	if b.pages < 2:
+		pending("one board only")
+		return
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	assert_eq(b.page, 0)
+	b.handle(click, Vector2(KitBoard.arrow_rect(1).get_center()))
+	assert_eq(b.page, 0, "the desktop's arrow inside the border is gone")
+	b.handle(click, right.get_center())
+	assert_eq(b.page, 1, "> turns to the next board")
+	b.handle(click, right.get_center())
+	assert_eq(b.page, mini(2, b.pages - 1), "and no further than the last")
+	b.handle(click, left.get_center())
+	assert_eq(b.page, mini(2, b.pages - 1) - 1, "< turns back")
+	Mobile.force = 0
+	var d := PatchBoard.new()
+	add_child_autofree(d)
+	d.calm = true
+	d.setup("TEST")
+	d.handle(click, right.get_center())
+	assert_eq(d.page, 0, "a desktop has no arrow out there")
+	d.handle(click, Vector2(KitBoard.arrow_rect(1).get_center()))
+	assert_eq(d.page, 1, "its own arrow still turns")
 

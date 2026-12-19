@@ -57,6 +57,7 @@ const POINTER_MODULES: Array[String] = ["cursor", "port_forwarding"]
 ## corner: DASH over the stick on the edge, R in the pocket left of it, the modules in two columns
 ## above (none on the east door's row by the wall), LINKS under pause at the top.
 const PAD_R := 3               ## the right cluster's gap to the safe area's edges
+const RIGHT_ROOM := 0.022      ## ...and this much of the screen's width more: a thumb clear of the bezel and a case
 const DASH_OFF := Vector2(-20, -83)
 const RELOAD_OFF := Vector2(-55, -77)
 const MOD_OFF: Array[Vector2] = [Vector2(-17, -114), Vector2(-17, -140), Vector2(-43, -134), Vector2(-47, -160), Vector2(-48, -186)]
@@ -108,8 +109,19 @@ func move_rest() -> Vector2:
 
 
 func aim_rest() -> Vector2:
+	var c := cluster_corner()
+	return Vector2(c.x - (PAD_R + STICK_R) * u(), c.y - (PAD_R + STICK_R) * u())
+
+
+## The right thumb's cluster hangs from here: the safe area's bottom right, stepped in from the edge.
+func cluster_corner() -> Vector2:
 	var s := safe()
-	return Vector2(s.end.x - (PAD_R + STICK_R) * u(), s.end.y - (PAD_R + STICK_R) * u())
+	return s.end - Vector2(roundf(Mobile.view(get_tree().root).x * RIGHT_ROOM), 0.0)
+
+
+## SETTINGS > JOYSTICKS: LOCKED: a stick stays on its rest spot and reads the thumb from there.
+static func sticks_locked() -> bool:
+	return bool(Settings.get_value("mobile_fixed_sticks"))
 
 
 ## Plugged into the screen's left edge (x 0: a cartridge in the bezel), under the gun and over the
@@ -163,7 +175,7 @@ func buttons() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var s := safe()
 	var uu := u()
-	var corner := s.end
+	var corner := cluster_corner()
 	var turn := turn_held()
 	if not turn:
 		out.append({"id": "dash", "at": corner + DASH_OFF * uu, "r": DASH_R, "action": &"dash"})
@@ -239,13 +251,18 @@ func turn_held() -> bool:
 
 ## The sticks and the buttons: a run in play, nothing over it, the drawer in.
 func controls_shown() -> bool:
+	return play_shown() and layout.slide <= 0.0 and not layout.open
+
+
+## The room is in play with no screen over it (the drawer may be out over it): the play zoom's test.
+func play_shown() -> bool:
 	if game == null or game.card == null or game.ended != &"" or layout == null or layout.centred():
 		return false
 	if get_tree().paused or game.panels.mode != &"" or is_instance_valid(game.route) or covered():
 		return false
 	if game.legend_show != null and game.legend_show.on:
 		return false
-	return layout.slide <= 0.0 and not layout.open
+	return true
 
 
 ## The tab: a run in play (the drawer out or in), nothing paused over it.
@@ -305,9 +322,17 @@ func set_aim(v: Vector2) -> void:
 	aim = v.limit_length(1.0)
 	_axis(&"aim_left", &"aim_right", aim.x)
 	_axis(&"aim_up", &"aim_down", aim.y)
-	_press(&"shoot", aim.length() > FIRE_AT)
+	_press(&"shoot", aim.length() > FIRE_AT or _centre_fire())
 	if aim != Vector2.ZERO:
 		_aim_seen = Time.get_ticks_msec()
+
+
+## A thumb rests on the aim stick's middle with nothing in reach to take: it fires where the body faces.
+func _centre_fire() -> bool:
+	for h: Dictionary in _held.values():
+		if String(h["kind"]) == "aim" and bool(h.get("fire", false)):
+			return true
+	return false
 
 
 func _axis(neg: StringName, pos: StringName, x: float) -> void:
@@ -414,10 +439,19 @@ func touch(i: int, p: Vector2, down: bool) -> bool:
 				haptic()
 				_press(&"weapon_next", true)
 			"move", "aim":
-				h["base"] = _clamp_base(p)
+				var locked := sticks_locked()
+				h["base"] = (move_rest() if kind == "move" else aim_rest()) if locked else _clamp_base(p)
 				h["at"] = Time.get_ticks_msec()
 				h["peak"] = 0.0
+				# Nothing in reach to take: the press itself fires (the facing, until the thumb aims).
+				h["fire"] = kind == "aim" and interact_word() == ""
 		_held[i] = h
+		if kind == "move" and sticks_locked():
+			set_move((p - Vector2(h["base"])) / (STICK_R * u()))
+		elif kind == "aim":
+			var v := (p - Vector2(h["base"])) / (STICK_R * u()) if sticks_locked() else Vector2.ZERO
+			h["peak"] = v.length()
+			set_aim(v)
 		return kind != "drawer" and kind != "room"
 	if not _held.has(i):
 		return false
@@ -433,7 +467,7 @@ func touch(i: int, p: Vector2, down: bool) -> bool:
 		"move":
 			set_move(Vector2.ZERO)
 		"aim":
-			set_aim(Vector2.ZERO)
+			set_aim(Vector2.ZERO)   # (the thumb is already out of _held: the centre's fire lets go too)
 			# A quick tap that never left the dead zone is E (it aimed at nothing and fired nothing).
 			if float(held.get("peak", 1.0)) < DEAD and Time.get_ticks_msec() - int(held.get("at", 0)) <= TAP_MS and interact_word() != "":
 				tap_interact()
@@ -587,15 +621,17 @@ func _draw() -> void:
 			_blit_c(_word_tex(String(b["word"]), "gold"), b["at"], 0.95)
 			continue
 		var col := "gold" if id == "dash" else ("cyan" if id.begins_with("mod") else "bone")
+		if id == "pause":
+			# No ring: two inked bars (its tap area is still the round button's).
+			_blit_c(_pause_tex(), b["at"], minf(1.0, a + 0.25))
+			if unread():   # the TAB button's "!": something new in LINKS / CODEX
+				_blit_c(BuffBar.badge_tex(), Vector2(b["at"]) + Vector2(SMALL_R - 2, -SMALL_R + 2) * uu, 1.0)
+			continue
 		_blit_c(_disc_tex(int(b["r"]), "ink", true), b["at"], 0.55)   # a dark backing under every ring
 		_blit_c(_disc_tex(int(b["r"]), col, held), b["at"], a)
 		match id:
 			"dash":
 				_blit_c(_glyph_tex("dash"), b["at"], a + 0.1)
-			"pause":
-				_blit_c(_text_tex("II", "bone"), b["at"], a + 0.1)
-				if unread():   # the TAB button's "!": something new in LINKS / CODEX
-					_blit_c(BuffBar.badge_tex(), Vector2(b["at"]) + Vector2(SMALL_R - 2, -SMALL_R + 2) * uu, 1.0)
 			"reload":
 				_blit_c(_glyph_tex("reload"), b["at"], a + 0.1)
 			_:
@@ -605,6 +641,15 @@ func _draw() -> void:
 						or (mid == "fusion" and not bool(m.call(&"ready"))))
 				_blit_c(_icon_tex(mid), b["at"], 0.4 if cooling else a + 0.15)
 	_scale = 1.0
+
+
+## Pause: two bone bars, 1 px of ink round each (11 x 11 art px).
+static func _pause_tex() -> Texture2D:
+	return KitArt.tex_of("touch|pause", func() -> KitBuf:
+		var g := KitBuf.new(11, 11)
+		for x: int in [0, 6]:
+			g.rect(x, 0, 5, 11, KitArt.ink()).rect(x + 1, 1, 3, 9, KitArt.c("bone", 4)).rect(x + 1, 9, 3, 1, KitArt.c("bone", 2))
+		return g)
 
 
 ## The pause button's "!": the desktop TAB button's nudge (the chart never opened on this save).
