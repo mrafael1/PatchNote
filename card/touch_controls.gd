@@ -481,6 +481,8 @@ func touch(i: int, p: Vector2, down: bool) -> bool:
 				tap_interact()
 		"room":
 			if (Vector2(held["start"]) - p).length() <= TAP * u() and game.held.is_empty() and game.offer_held.is_empty():
+				if game.mobile_mascot_tap((p - game.frame_rect().position) / game.k):
+					return true   # the mascot beside the drawer: the picked chip's Recompile
 				layout.set_open(false)   # a tap on the dimmed room puts the drawer back
 			return false
 		"drawer":

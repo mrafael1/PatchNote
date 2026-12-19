@@ -3422,7 +3422,33 @@ func recompile_used() -> int:
 
 ## The mascot's spot for a drop (art px of the frame). M116.1: the terminal and its antenna's sign.
 func perch_rect() -> Rect2:
-	return Rect2(perch.position + Vector2(-KitSysop.W / 2.0, 1 - KitSysop.H - KitSysop.SIGN_TOP), Vector2(KitSysop.W, KitSysop.H + KitSysop.SIGN_TOP)) if perch != null else Rect2()
+	if perch == null:
+		return Rect2()
+	var s := perch.stage_scale   # Mobile: bigger, beside the open drawer (1 and ZERO anywhere else)
+	return Rect2(perch.position + perch.stage_at + Vector2(-KitSysop.W / 2.0, 1 - KitSysop.H - KitSysop.SIGN_TOP) * s, Vector2(KitSysop.W, KitSysop.H + KitSysop.SIGN_TOP) * s)
+
+
+## The pointer at `ui` (the tower's handlers' px) is on the mascot. Mobile: the drawer's px are the
+## tower's own, so the test goes by the finger's place on the frame (MobileLayout.raw).
+func _over_perch(ui: Vector2) -> bool:
+	return perch_rect().grow(6.0 if mobile != null else 0.0).has_point(mobile.raw if mobile != null else ui)
+
+
+## Mobile: a tap on the mascot beside the open drawer (`ui`: art px of the frame). With a chip picked
+## by a tap it is recompiled (the tap-to-swap flow's other target); true when the tap was the mascot's.
+func mobile_mascot_tap(ui: Vector2) -> bool:
+	if mobile == null or not perch_rect().grow(6.0).has_point(ui):
+		return false
+	var bay := tap_sel
+	if bay < 0 or card.at(bay) == null:
+		perch.say("TAP A CHIP, THEN ME: I RECOMPILE IT." if can_recompile() else "NO RECOMPILE NOW.", KitArt.BLOB_THINKING)
+		return true
+	tap_select(-1)
+	if can_recompile():
+		recompile(bay)
+	elif recompile_used() >= Tuning.card_recompiles:
+		perch.say("NO RECOMPILE LEFT THIS STAGE.", KitArt.BLOB_THINKING)
+	return true
 
 
 ## M116.1: the first time a recompile is ready with a module on the card, SYSOP says what its
@@ -3460,6 +3486,8 @@ func recompile(bay: int) -> bool:
 	recompiles += 1
 	_recompile_group += 1
 	tower.pull_to = perch.position + Vector2(-KitCard.CHIP.x / 2.0, -KitCard.CHIP.y / 2.0 - 4)   # M116.1: into the drive
+	if mobile != null and mobile.slide > 0.0:   # the drawer's own px: the big mascot beside it
+		tower.pull_to = (perch_rect().get_center() - mobile.drawer_rect().position) / mobile.drawer_scale() - Vector2(KitCard.CHIP) / 2.0
 	card.eject(bay)   # gone for good: what it was building goes with it
 	var picks: Array[String] = []
 	for i in mini(RECOMPILE_N, cands.size()):
@@ -3469,7 +3497,7 @@ func recompile(bay: int) -> bool:
 	var base := player.global_position if is_instance_valid(player) else floor_area().get_center()
 	for i in picks.size():
 		var spot := free_spot(base + Vector2((i - (picks.size() - 1) / 2.0) * 110.0, -110.0))
-		drop_at(picks[i], here(), st, spot, perch.position + Vector2(0, -16))
+		drop_at(picks[i], here(), st, spot, perch.position + perch.stage_at + Vector2(0, -16) * perch.stage_scale)
 		dropped.back()["reroll"] = _recompile_group
 	perch.on_recompiled()
 	perch.say("RECOMPILED! TAKE ONE.", KitArt.BLOB_HAPPY)
@@ -6899,7 +6927,7 @@ func _held_view() -> void:
 	var over := _swap_bay(ui)
 	if mobile != null:
 		tower.touch_sel = over if over != bay and bool(held.get("moved", false)) else tap_sel   # the drop target
-	perch.lure = 0 if not can_recompile() else (2 if perch_rect().has_point(ui) else 1)   # M113
+	perch.lure = 0 if not can_recompile() else (2 if _over_perch(ui) else 1)   # M113
 	tower.hint = CardCombos.preview(card.ids(), bay, over) if over >= 0 and over != bay else {}
 	tower.hint_names = CardCombos.preview_names(card.ids(), CardCombos.moved(card.ids(), bay, over)) if over >= 0 and over != bay else {}
 
@@ -7011,7 +7039,7 @@ func _rearrange_input(event: InputEvent) -> bool:
 		return false
 	if mobile != null:
 		tap_select(-1)   # a drag's drop: the tap's pick is over
-	if perch_rect().has_point(ui):
+	if _over_perch(ui):
 		var from := int(held["bay"])
 		_clear_held()
 		perch.lure = 0

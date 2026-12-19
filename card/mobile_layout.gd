@@ -256,6 +256,39 @@ func set_open(on: bool) -> void:
 	_slide_to(1.0 if on else 0.0)
 
 
+var raw := Vector2.INF        ## the last pointer on the frame (art px), before map_ui (the mascot's test)
+const MASCOT_SCALE := 1.75     ## the mascot beside the open drawer, before the whole-px snap
+var _perch_z := 0
+
+
+## The mascot stands big beside the open drawer (a drop and a tap target: Recompile); back on its
+## band, its own size, when the drawer goes in.
+func _place_mascot(on: bool) -> void:
+	var p := game.perch
+	if p == null:
+		return
+	if not on:
+		if p.stage_scale != 1.0 or p.stage_at != Vector2.ZERO:
+			p.stage_at = Vector2.ZERO
+			p.stage_scale = 1.0
+			p.z_index = _perch_z
+			p.queue_redraw()
+		return
+	if p.stage_scale == 1.0:
+		_perch_z = p.z_index
+	var kz := game.k * Mobile.zoom
+	var s := maxf(1.0, roundf(MASCOT_SCALE * kz)) / kz
+	var r := drawer_rect()
+	var safe := safe_ui()
+	var feet := Vector2(r.end.x + 14.0 + KitSysop.W * s / 2.0, safe.end.y - 20.0)
+	var at := (feet - p.position).round()
+	if at != p.stage_at or not is_equal_approx(s, p.stage_scale):
+		p.stage_at = at
+		p.stage_scale = s
+		p.queue_redraw()
+	p.z_index = TOWER_Z + 3
+
+
 ## A chip is being slotted: the drawer comes out for its install (auto_opens counts them).
 var auto_opens := 0
 
@@ -311,9 +344,12 @@ func pan_by(_dy: float) -> void:
 func map_ui(ui: Vector2) -> Vector2:
 	if ui == Vector2.INF:
 		return ui
+	raw = ui
 	if slide > 0.0:
 		var r := drawer_rect()
-		if r.has_point(ui):
+		# A chip in the hand keeps the drawer's px past the drawer's edge (owner 2026-12-19: it jumped
+		# there, the point turning from the tower's scaled px into the frame's as it left the rect).
+		if r.has_point(ui) or not game.held.is_empty():
 			return (ui - r.position) / drawer_scale()
 	if ui.x < CardGame.TOWER_W:
 		return Vector2(OFF, ui.y)
@@ -356,6 +392,7 @@ func tick() -> void:
 		game.hover_fx.visible = out
 		game.hover_fx.z_index = TOWER_Z + 2
 	HumanInput.drawer_open = open or out
+	_place_mascot(out and not f and game.perch != null and game.perch.visible)
 	if game.panels != null:
 		var dock := Vector2.INF
 		if f and game.panels.mode == &"swap":
