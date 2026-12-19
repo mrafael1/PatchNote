@@ -256,6 +256,17 @@ func set_open(on: bool) -> void:
 	_slide_to(1.0 if on else 0.0)
 
 
+## A chip is being slotted: the drawer comes out for its install (auto_opens counts them).
+var auto_opens := 0
+
+
+func show_install() -> void:
+	if open or not can_open():
+		return
+	auto_opens += 1
+	set_open(true)
+
+
 func toggle() -> void:
 	set_open(not open)
 

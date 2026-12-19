@@ -57,10 +57,14 @@ const POINTER_MODULES: Array[String] = ["cursor", "port_forwarding"]
 ## corner: DASH over the stick on the edge, R in the pocket left of it, the modules in two columns
 ## above (none on the east door's row by the wall), LINKS under pause at the top.
 const PAD_R := 3               ## the right cluster's gap to the safe area's edges
-const RIGHT_ROOM := 0.022      ## ...and this much of the screen's width more: a thumb clear of the bezel and a case
-const DASH_OFF := Vector2(-20, -83)
-const RELOAD_OFF := Vector2(-55, -77)
-const MOD_OFF: Array[Vector2] = [Vector2(-17, -114), Vector2(-17, -140), Vector2(-43, -134), Vector2(-47, -160), Vector2(-48, -186)]
+const RIGHT_ROOM := 0.03       ## ...and this much of the screen's width more: a thumb clear of the bezel and a case
+## Owner 2026-12-19: a wider arc round the aim stick (its middle at -33, -33): DASH over it, reload
+## in the pocket down its left, the modules on an outer arc, none stacked on DASH. BTN_GAP at least
+## between any two rims.
+const BTN_GAP := 8
+const DASH_OFF := Vector2(-27, -90)
+const RELOAD_OFF := Vector2(-78, -68)
+const MOD_OFF: Array[Vector2] = [Vector2(-86, -110), Vector2(-40, -134), Vector2(-116, -78), Vector2(-130, -120), Vector2(-84, -152)]
 const TAP_MS := 250            ## a touch on the aim stick this short, never past the dead zone, is E
 const TAP_HOLD_MS := 80        ## how long that tap holds `interact`
 const DEAD := 0.3              ## the aim stick's dead zone (HumanInput aims past it)

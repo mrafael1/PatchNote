@@ -306,7 +306,7 @@ func _check_layout(size: Vector2i, pill_in_margin: bool) -> void:
 	assert_true(screen.encloses(t.pill_rect()))
 	for id: String in ["dash", "reload", "pause"]:
 		assert_true(screen.encloses(_rect_of(t.button(id), t)), "%s: %s is whole on the screen" % [size, id])
-	assert_gt(Vector2(t.button("dash")["at"]).x, t.room_rect().end.x - 30 * t.u(), "%s: DASH hugs the right edge" % size)
+	assert_gt(Vector2(t.button("dash")["at"]).x, view.x * 0.8, "%s: DASH is by the right edge, clear of it" % size)
 
 
 func test_the_phone_hud_does_not_overlap_at_the_phones_own_size() -> void:
@@ -929,4 +929,84 @@ func test_the_aim_sticks_middle_aims_at_the_nearest_enemy() -> void:
 	assert_false(HumanInput.touch_auto)
 	t.touch(1, a, false)
 	assert_eq(t.taps, taps + 1, "the tap is the interact")
+
+
+# --- the right cluster's arc, the module caps, the drawer on a pickup (owner 2026-12-19) -------------
+
+func test_the_right_buttons_keep_clear_of_each_other_and_of_the_edge() -> void:
+	for size: Vector2i in [Vector2i(1200, 540), Vector2i(2712, 1220)]:
+		await _boot(true, 1, size)
+		for id: String in ["parry", "flask", "undo", "transform", "fusion"]:
+			game.card.slot_in(id)
+		await wait_physics_frames(3)
+		var t := game.touch
+		var uu := float(t.u())
+		var view := Vector2(Mobile.view(get_tree().root))
+		var list: Array[Dictionary] = t.buttons().filter(func(b: Dictionary) -> bool: return String(b["id"]) != "pause")
+		assert_gte(list.size(), 5, "DASH, reload and the module buttons")
+		var stick := {"id": "aim", "at": t.aim_rest(), "r": TouchControls.STICK_R}
+		for i in list.size():
+			var a: Dictionary = list[i]
+			var edge := view.x - (Vector2(a["at"]).x + float(a["r"]) * uu)
+			assert_gte(edge, view.x * 0.03 - 1.0, "%s: %s is 3%% of the width clear of the right edge" % [size, a["id"]])
+			assert_gte(Vector2(a["at"]).y - float(a["r"]) * uu, 0.0, "%s: %s is on the screen" % [size, a["id"]])
+			for b: Dictionary in list.slice(i + 1) + [stick]:
+				var gap := Vector2(a["at"]).distance_to(Vector2(b["at"])) / uu - float(a["r"]) - float(b["r"])
+				assert_gte(gap, float(TouchControls.BTN_GAP) if String(b["id"]) != "aim" else 2.0, "%s: %s and %s" % [size, a["id"], b["id"]])
+		var dash := Vector2(t.button("dash")["at"])
+		for b: Dictionary in list:
+			if String(b["id"]).begins_with("mod"):
+				assert_gt(absf(Vector2(b["at"]).x - dash.x), 10.0 * uu, "%s: %s is not stacked over DASH" % [size, b["id"]])
+		game.free()
+		game = null
+
+
+func test_a_phones_module_caps_name_no_key() -> void:
+	await _boot(true)
+	game.card.slot_in("parry")
+	await wait_physics_frames(3)
+	var cap := game.module_key_label("parry")
+	assert_eq(cap, KitCard.BUTTON_CAP, "a keyed module's cap is its round button")
+	assert_does_not_have(CardGame.MODULE_KEY_LABELS, cap)
+	assert_eq(String(KitCard.mod_keys.get("parry", "")), KitCard.BUTTON_CAP, "the widgets and the inspect plate draw that")
+	assert_eq(KitCard.mod_key("flask", "SPACE"), KitCard.BUTTON_CAP, "a module not on the card too: never SPACE")
+	assert_gt(KitCard.key_buf(KitCard.BUTTON_CAP, true).count(), 50)
+	assert_gt(InstallFx.plate_buf("parry", 3, false, 0).count(), 100, "its plate draws")
+	game.free()
+	game = null
+	await _boot(false)
+	game.card.slot_in("parry")
+	await wait_physics_frames(3)
+	assert_has(CardGame.MODULE_KEY_LABELS, game.module_key_label("parry"), "a desktop keeps its key")
+	assert_eq(KitCard.mod_key("flask", "SPACE"), "SPACE")
+
+
+func test_a_pickup_slides_the_drawer_out_and_waits_for_the_fight_to_end() -> void:
+	_flash(true)
+	await _boot(true)
+	var m := game.mobile
+	assert_false(m.open)
+	game.drop_at("flask", game.here(), 0, game.player.global_position + Vector2(10, 0))
+	(game.dropped.back() as Dictionary)["lock"] = 0
+	await wait_physics_frames(3)
+	assert_true(game.take_drop(game.drop_near()), "the chip is taken")
+	assert_true(game.card.has("flask"))
+	assert_true(m.open, "the drawer comes out for its install")
+	assert_eq(m.auto_opens, 1)
+	assert_eq(m.slide, 1.0)
+	await wait_process_frames(3)
+	assert_true(game.tower.visible)
+	m.set_open(false)
+	# A fight: no chip leaves the floor (the drawer could not show it).
+	var foe := _foe(game.player.global_position + Vector2(200, 0))
+	foe.set_script(null)
+	game.drop_at("undo", game.here(), 0, game.player.global_position + Vector2(10, 0))
+	(game.dropped.back() as Dictionary)["lock"] = 0
+	await wait_physics_frames(3)
+	if m.can_open():
+		pending("this room does not lock on a bare enemy node")
+		return
+	assert_false(game.take_drop(game.drop_near()), "not in a fight")
+	assert_false(game.card.has("undo"))
+	assert_false(m.open)
 

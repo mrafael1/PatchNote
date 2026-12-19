@@ -1401,6 +1401,8 @@ func module_key(id: String) -> int:
 ## keys are physical: "A", not "Q", on AZERTY).
 func module_key_label(id: String) -> String:
 	var i := module_key(id)
+	if mobile != null:
+		return KitCard.BUTTON_CAP if i >= 0 else ""   # a phone: its round button, drawn as one (no SPACE / Q / C)
 	if i >= 0 and InputSetup.pad_used:
 		return InputSetup.button_name(MODULE_PADS[i])   # M141: the d-pad / L3 while the pad is played
 	return InputSetup.physical_cap(MODULE_KEYS[i]) if i >= 0 else ""
@@ -3148,9 +3150,12 @@ func take_offer() -> bool:
 	if card.has(id):
 		_show_offer({})
 		return false
+	if not _mobile_may_take():
+		return false
 	if card.full():
 		open_swap()
 		return true
+	_mobile_show_install()
 	tower.fly_from = chip_at()
 	_slow_ids[id] = true
 	card.slot_in(id, -1, int(offer.get("state", 0)))
@@ -3158,6 +3163,22 @@ func take_offer() -> bool:
 	_offer_taken()
 	_show_offer({})
 	return true
+
+
+## Mobile (owner 2026-12-19): a chip is taken only when the drawer may come out (never in a locked
+## fight): its install is shown there. True on a desktop, always.
+func _mobile_may_take() -> bool:
+	if mobile == null or mobile.can_open():
+		return true
+	perch.say("BUGS FIRST. THEN THE CHIP.", KitArt.BLOB_THINKING)
+	return false
+
+
+## Mobile: the drawer slides out as a chip is slotted, so its fly-in, its seat and a combo's snap play
+## on the screen (a tap on the tab or the room puts it back).
+func _mobile_show_install() -> void:
+	if mobile != null:
+		mobile.show_install()
 
 
 ## The offer's module is on the card: the boss's reward is taken, the terminal's is paid.
@@ -3200,6 +3221,7 @@ func _swap_offer(index: int, from: Vector2) -> bool:
 	var id := String(offer["id"])
 	var out_id := card.at(index).id if card.at(index) != null else ""
 	var flavour := String(offer.get("flavour", ""))
+	_mobile_show_install()
 	tower.fly_from = from
 	if flavour != "drop":
 		_slow_ids[id] = true
@@ -3805,11 +3827,14 @@ func take_drop(i: int) -> bool:
 		dropped.remove_at(i)
 		_show_drops()
 		return false
+	if not _mobile_may_take():
+		return false
 	if card.full():
 		_offer_keep = offer
 		offer = {"id": id, "flavour": "drop", "spot": d["spot"], "line": CardOffers.FULL, "state": int(d.get("state", 0))}
 		open_swap()
 		return true
+	_mobile_show_install()
 	tower.fly_from = Vector2(room_at) + (Vector2(d["spot"]) / WORLD_PX).round() + Vector2(-KitCard.CHIP.x / 2.0, -KitCard.CHIP.y - 6.0)
 	# M74b: back into its own bay when that is still free (the upgrade machine's chip).
 	var bay := int(d.get("bay", -1))

@@ -267,6 +267,17 @@ func _run() -> void:
 		await _wait(10)
 		print("[mobile_p2] swap: after a room tap mode '%s' slide %.1f" % [_game.panels.mode, _game.mobile.slide])
 
+	if _want("10_pickup"):
+		await _boot("", ["parry"])
+		_game.drop_at("flask", _game.here(), 0, _game.player.global_position + Vector2(30, 0))
+		(_game.dropped.back() as Dictionary)["lock"] = 0
+		await _wait(6)
+		print("[mobile_p2] pickup: took %s drawer %s" % [_game.take_drop(_game.drop_near()), _game.mobile.open])
+		await _wait(24)
+		await _shot("10_pickup")
+		await _wait(90)
+		await _shot("10b_pickup_done")
+
 	if _want("9_tutorial"):
 		var cg: GDScript = load("res://card/card_game.gd")
 		cg.next_tutorial = true
