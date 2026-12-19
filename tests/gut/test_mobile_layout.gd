@@ -865,3 +865,68 @@ func test_a_stale_pointer_on_the_rack_swallows_no_shot_on_a_phone() -> void:
 	assert_false(_input_of().fire)
 	HumanInput.hud_drag = false
 
+
+# --- the aim stick's middle auto-aims (owner 2026-12-19) --------------------------------------------
+
+func _foe(at: Vector2) -> Node2D:
+	var foe := Node2D.new()
+	foe.add_to_group(&"enemy")
+	game.world.add_child(foe)
+	foe.global_position = at
+	return foe
+
+
+func test_the_aim_sticks_middle_aims_at_the_nearest_enemy() -> void:
+	await _boot(true)
+	var t := game.touch
+	var me: Vector2 = game.player.global_position
+	for e in get_tree().get_nodes_in_group(&"enemy"):
+		e.remove_from_group(&"enemy")
+	var a := t.aim_rest()
+	# No enemy: the facing.
+	var facing := _input_of().aim_dir
+	t.touch(1, a, true)
+	await wait_physics_frames(2)
+	assert_true(_input_of().fire, "no enemy: it fires")
+	assert_eq(_input_of().aim_dir, facing, "along the look it had")
+	t.touch(1, a, false)
+	# Two enemies: the nearer one.
+	var far := _foe(me + Vector2(260, 0))
+	var near := _foe(me + Vector2(0, -90))
+	t.touch(1, a, true)
+	await wait_physics_frames(2)
+	assert_true(HumanInput.touch_auto)
+	assert_true(_input_of().fire)
+	assert_gt(_input_of().aim_dir.dot(Vector2.UP), 0.99, "the nearest enemy is the aim")
+	assert_eq(Input.get_action_strength(&"aim_up"), 0.0, "the stick itself aims nowhere")
+	# The thumb drags out: its own aim, whatever is near.
+	t.drag(1, a + Vector2(1, 0) * TouchControls.STICK_R * t.u())
+	await wait_physics_frames(2)
+	assert_false(HumanInput.touch_auto, "past the dead zone the thumb aims")
+	assert_gt(_input_of().aim_dir.dot(Vector2.RIGHT), 0.95, "the stick's direction (its assist may lean it)")
+	assert_true(_input_of().fire)
+	t.touch(1, a, false)
+	assert_false(HumanInput.touch_auto)
+	# The nearest hides behind a wall: the one in sight is shot first.
+	near.global_position = Vector2(StageRoom.floor_rect().position.x - 3.0 * Tuning.TILE, me.y)
+	game.player.global_position = Vector2(StageRoom.floor_rect().position.x + 40.0, me.y)
+	far.global_position = game.player.global_position + Vector2(400, 0)
+	await wait_physics_frames(2)
+	assert_true(EnemyCommon.ray_hits_world(game.player, game.player.global_position, near.global_position), "a wall between")
+	assert_gt(HumanInput.auto_target(game.player).dot(Vector2.RIGHT), 0.99, "the enemy in sight, though farther")
+	far.remove_from_group(&"enemy")
+	assert_gt(HumanInput.auto_target(game.player).dot(Vector2.LEFT), 0.99, "all behind cover: the nearest all the same")
+	near.set_meta(&"card_ally", true)
+	assert_eq(HumanInput.auto_target(game.player), Vector2.ZERO, "an ally is no target")
+	# Something to take in reach: the quick tap takes it, no shot, no auto-aim.
+	near.remove_meta(&"card_ally")
+	game.drop_at("flask", game.here(), 0, game.player.global_position + Vector2(10, 0))
+	(game.dropped.back() as Dictionary)["lock"] = 0
+	await wait_physics_frames(3)
+	var taps := t.taps
+	t.touch(1, a, true)
+	assert_false(Input.is_action_pressed(&"shoot"))
+	assert_false(HumanInput.touch_auto)
+	t.touch(1, a, false)
+	assert_eq(t.taps, taps + 1, "the tap is the interact")
+

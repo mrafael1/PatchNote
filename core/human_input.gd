@@ -42,6 +42,40 @@ static var touch := false
 static var drawer_open := false
 
 
+## Mobile (owner 2026-12-19): the aim stick's middle is held with nothing in reach to take
+## (TouchControls sets it): the aim goes to the nearest enemy by itself.
+static var touch_auto := false
+
+
+## The unit direction from `body` to the enemy a held aim-stick middle shoots at: the nearest live,
+## targetable one with a clear line; all behind cover: the nearest of them. ZERO: no enemy (the body
+## keeps its facing). A Swarm ally is no target. A human's thumb only: no RNG, never in a hashed run.
+static func auto_target(body: Node2D) -> Vector2:
+	if body == null or not body.is_inside_tree():
+		return Vector2.ZERO
+	var from := body.global_position
+	var clear := Vector2.ZERO
+	var clear_d := INF
+	var any := Vector2.ZERO
+	var any_d := INF
+	for e in body.get_tree().get_nodes_in_group(&"enemy"):
+		var n := e as Node2D
+		if n == null or not EnemyCommon.targetable(n) or not n.visible or n.has_meta(&"card_ally"):
+			continue
+		var to := n.global_position - from
+		var d := to.length_squared()
+		if d < 1.0:
+			continue
+		if d < any_d:
+			any_d = d
+			any = to
+		if d < clear_d and not EnemyCommon.ray_hits_world(body, from, n.global_position):
+			clear_d = d
+			clear = to
+	var best := clear if clear != Vector2.ZERO else any
+	return best.normalized() if best != Vector2.ZERO else Vector2.ZERO
+
+
 ## M93: the latch, from the shoot button's state this tick. Returns whether the press is a shot.
 static func shot_allowed(down: bool, just: bool) -> bool:
 	if not down:
@@ -57,6 +91,7 @@ static func release_hud() -> void:
 	dragging_module = false
 	ui_press = false
 	drawer_open = false
+	touch_auto = false
 
 
 func _physics_process(_delta: float) -> void:
@@ -137,6 +172,12 @@ func _aim_at_pointer() -> void:
 	if stick.length() > 0.3 and not pad_pointer:
 		_stick_aim_active = true
 		aim_dir = assisted(stick.normalized(), get_parent() as Node2D)
+	elif touch and touch_auto:
+		# Mobile: a thumb rests on the aim stick's middle: the nearest enemy is the aim (none: the facing).
+		var to := auto_target(get_parent() as Node2D)
+		if to != Vector2.ZERO:
+			_stick_aim_active = true
+			aim_dir = to
 	elif not _stick_aim_active and not touch:
 		var parent := get_parent() as Node2D
 		if parent:

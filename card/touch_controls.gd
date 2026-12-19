@@ -89,6 +89,7 @@ func _exit_tree() -> void:
 	InputSetup.touch_mode(false)
 	HumanInput.touch = false
 	HumanInput.drawer_open = false
+	HumanInput.touch_auto = false
 
 
 ## Screen px an art px of this layer (the run's k times 1.5, whole; 3 at k 2, 4 at k 3).
@@ -323,6 +324,8 @@ func set_aim(v: Vector2) -> void:
 	_axis(&"aim_left", &"aim_right", aim.x)
 	_axis(&"aim_up", &"aim_down", aim.y)
 	_press(&"shoot", aim.length() > FIRE_AT or _centre_fire())
+	# On the middle, nothing to take: HumanInput aims at the nearest enemy; past the dead zone the thumb aims.
+	HumanInput.touch_auto = _centre_fire() and aim.length() <= DEAD
 	if aim != Vector2.ZERO:
 		_aim_seen = Time.get_ticks_msec()
 
@@ -350,6 +353,7 @@ func release_all() -> void:
 	move = Vector2.ZERO
 	aim = Vector2.ZERO
 	_mouse_claim = false
+	HumanInput.touch_auto = false
 
 
 var taps := 0                   ## aim-stick taps that pressed E (tests)
