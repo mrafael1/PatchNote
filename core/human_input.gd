@@ -89,7 +89,13 @@ func _physics_process(_delta: float) -> void:
 		return
 	var hold := pad_hold or drawer_open
 	move = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down") if not hold else Vector2.ZERO
-	fire = not hold and shot_allowed(Input.is_action_pressed(&"shoot"), Input.is_action_just_pressed(&"shoot"))
+	if touch:
+		# A phone: `shoot` is the aim stick's alone (the mouse buttons left it, InputSetup.touch_mode), so
+		# the mouse's HUD latches do not apply: the emulated pointer is wherever a finger last tapped,
+		# and a stale spot on the rack would swallow every shot.
+		fire = not hold and Input.is_action_pressed(&"shoot")
+	else:
+		fire = not hold and shot_allowed(Input.is_action_pressed(&"shoot"), Input.is_action_just_pressed(&"shoot"))
 	dash_pressed = Input.is_action_just_pressed(&"dash") and not drawer_open
 	jump_pressed = Input.is_action_just_pressed(&"jump")
 	jump_held = Input.is_action_pressed(&"jump")

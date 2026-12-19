@@ -846,3 +846,22 @@ func test_codex_turns_its_boards_on_arrows_outside_the_frame() -> void:
 	d.handle(click, Vector2(KitBoard.arrow_rect(1).get_center()))
 	assert_eq(d.page, 1, "its own arrow still turns")
 
+
+func test_a_stale_pointer_on_the_rack_swallows_no_shot_on_a_phone() -> void:
+	await _boot(true)
+	var t := game.touch
+	# The emulated mouse last sat on the drawer's rack (a chip was tapped there): the desktop's latches.
+	game._mouse_ui = Vector2(10, 100)
+	HumanInput.hud_drag = true
+	await wait_physics_frames(2)
+	assert_true(HumanInput.over_hud, "the pointer reads as on the HUD")
+	var a := t.aim_rest()
+	t.touch(1, a, true)
+	t.drag(1, a + Vector2(-1, 0) * TouchControls.STICK_R * t.u())
+	await wait_physics_frames(2)
+	assert_true(_input_of().fire, "the aim stick fires all the same")
+	t.touch(1, a, false)
+	await wait_physics_frames(2)
+	assert_false(_input_of().fire)
+	HumanInput.hud_drag = false
+
