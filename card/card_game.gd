@@ -375,6 +375,10 @@ var _slow_ids := {}            ## M74e: modules acquired from an offer whose sea
 var _mouse_ui := Vector2.INF   ## M74d: the mouse on the art frame (INF: never seen)
 var pointer: GamePointer       ## M135.1: the game's own mouse pointer (set A)
 var pad: PadCursor            ## M141: the gamepad drives the pointer (null in tool runs)
+## Mobile Port Phase 1 (Mobile.is_mobile(): a phone, or `-- --mobile` on a desktop): the frame and the
+## tower's drawer (MobileLayout), the thumbs' layer (TouchControls). Both null on a desktop.
+var mobile: MobileLayout
+var touch: TouchControls
 var boss: Node                         ## the boss while it lives
 var boss_dead := false
 var reward := ""                       ## the boss's module ("" before it is drawn)
@@ -497,6 +501,8 @@ func _ready() -> void:
 	_prev_scale = [root.content_scale_mode, root.content_scale_aspect, root.content_scale_size]
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	var target := Vector2i(root.size)
+	if Mobile.is_mobile():
+		target = Vector2i(maxi(target.x, target.y), mini(target.x, target.y))   # a phone that wakes in portrait: the frame is still the landscape one
 	var args := OS.get_cmdline_user_args()
 	# M114: the profile (the save's settings keys) before the window: a real boot opens on the saved
 	# WINDOW and WINDOW SCALE, and the volumes, vsync and FPS cap apply.
@@ -508,7 +514,11 @@ func _ready() -> void:
 		_window_set = true
 		Settings.window_owned = true   # M89.5: the boot's deferred Settings.apply() keeps this choice
 		# A real boot: the saved WINDOW (borderless by default), or a window when asked for (not saved).
-		if "--windowed" in args or int(Settings.get_value("window_mode")) == 0:
+		if Mobile.is_mobile():
+			# Mobile Port Phase 1: a phone's screen is the OS's; the desktop preview opens a 20:9 window.
+			if not Mobile.native():
+				target = _fit_preview()
+		elif "--windowed" in args or int(Settings.get_value("window_mode")) == 0:
 			art = ART_MIN
 			target = _fit_window()
 		else:
@@ -582,6 +592,8 @@ func _ready() -> void:
 	_boot_variant = "-"
 	if boot_room != "":
 		dev_room(boot_room)
+	if Mobile.is_mobile():
+		_make_touch()
 	root.size_changed.connect(_layout)
 	_layout()
 	pointer = GamePointer.new()   # M135.1: the game's own mouse pointer (mockup v45, set A)
@@ -614,6 +626,8 @@ func _exit_tree() -> void:
 		pad.queue_free()   # M141: it lives under the root; a restart makes its own
 	_log_on_leave()   # M87: before the card lets go of its modules
 	var root := get_tree().root
+	if mobile != null:
+		Mobile.set_zoom(root, 1.0)   # the phone's play zoom is this scene's
 	if _prev_scale.size() == 3:
 		root.content_scale_mode = _prev_scale[0]
 		root.content_scale_aspect = _prev_scale[1]
@@ -659,7 +673,7 @@ func _bind_interact() -> void:
 		# M141: the pad's confirm button takes and uses (A; a Switch pad's A on the NINTENDO layout).
 		InputMap.action_add_event(&"interact", InputSetup.pad_event(JOY_BUTTON_A))
 		_made_interact = true
-	KitCard.use_key = InputSetup.cap(&"interact", "E")   # M114: the interact caps, on the player's layout
+	KitCard.use_key = KitCard.TOUCH_CAP if Mobile.is_mobile() else InputSetup.cap(&"interact", "E")   # M114: the interact caps, on the player's layout
 	# M109.2: the module keys (module_key): one action a key, made here, gone with the scene.
 	for i in MODULE_KEYS.size():
 		var act := StringName(MODULE_ACTION % i)
@@ -719,8 +733,50 @@ func _fit_window() -> Vector2i:
 	return size
 
 
+## Mobile Port Phase 1: the desktop preview of a phone: a 20:9 window (Mobile.preview_size()),
+## centred, never fullscreen.
+func _fit_preview() -> Vector2i:
+	var screen := DisplayServer.screen_get_usable_rect()
+	var size := Mobile.preview_size()
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	DisplayServer.window_set_size(size)
+	DisplayServer.window_set_position(screen.position + (screen.size - size) / 2)
+	return size
+
+
+## Mobile Port Phase 1: the phone's layers (the tower's drawer, the dim, the thumbs' controls).
+func _make_touch() -> void:
+	mobile = MobileLayout.new(self)
+	mobile.setup(_ui)
+	var layer := CanvasLayer.new()
+	layer.name = "Touch"
+	layer.layer = 6
+	add_child(layer)
+	touch = TouchControls.new()
+	touch.name = "TouchControls"
+	touch.game = self
+	touch.layout = mobile
+	layer.add_child(touch)
+
+
+## Mobile Port Phase 1: the frame placed again (MobileLayout: the title or the hub came or went).
+func relayout() -> void:
+	_layout()
+
+
+## A screen point on the art frame (art px), as the tower's handlers read it (MobileLayout.map_ui on
+## a phone: the drawer's points in the tower's own px; on a desktop the frame's px as ever).
+func ui_point(p: Vector2) -> Vector2:
+	var ui := (p - _ui.position) / k
+	return mobile.map_ui(ui) if mobile != null else ui
+
+
 ## F11 / Alt+Enter: windowed <-> borderless. M114: it is the WINDOW setting now, kept in the save.
+## Mobile Port Phase 1: never on a phone (nor its preview).
 func toggle_fullscreen() -> void:
+	if Mobile.is_mobile():
+		return
 	var windowed := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED
 	Settings.set_value("window_mode", 2 if windowed else 0)
 	CardProfile.store("window_mode", 2 if windowed else 0)
@@ -731,7 +787,7 @@ func toggle_fullscreen() -> void:
 
 ## M114: the window as WINDOW and WINDOW SCALE say (a real window only: never headless or in a tool).
 func apply_window() -> void:
-	if not Settings.window_applies():
+	if not Settings.window_applies() or Mobile.is_mobile():
 		return
 	var mode := int(Settings.get_value("window_mode"))
 	if mode == 0:
@@ -863,7 +919,7 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 	# The case around the room: its side strips, then the bars above and under it.
 	for x: int in [TOWER_W, room_at.x + room_px.x]:
 		var strip := ColorRect.new()
-		strip.color = KitArt.c("brick", 0)
+		strip.color = KitArt.c("ink", 0) if Mobile.is_mobile() else KitArt.c("brick", 0)   # a phone: black beside the room, into the bezel
 		strip.position = Vector2(x, 0)
 		strip.size = Vector2(maxi(0, room_at.x - TOWER_W if x == TOWER_W else art.x - x), art.y)
 		strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1047,6 +1103,8 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 		tutorial.can_skip = not (CardProfile.on() and CardProfile.tutorial_due())   # M126.2: a new player's first one is played through
 		_tut_first = CardProfile.tutorial_due()   # M119: the log line's "first"
 		tutorial.position = Vector2(room_at + StageRoom.art_size() - Vector2i(20, 34))   # the skip hint: the floor's bottom right
+		if Mobile.is_mobile():   # a phone: the SKIP plate at the floor's bottom middle, clear of both thumbs
+			tutorial.position.x = room_at.x + StageRoom.art_size().x / 2 + int(CardTutorial.skip_rect().size.x / 2.0) - 6
 		tutorial.z_index = 45
 		tutorial.finished.connect(_on_tutorial_done)
 		_ui.add_child(tutorial)
@@ -1069,9 +1127,9 @@ func _build(seed_n: int, tut := false, train := false) -> void:
 
 
 func _layout() -> void:
-	var size := Vector2i(get_tree().root.size)
-	k = maxi(1, mini(size.x / art.x, size.y / art.y))
-	var origin := Vector2i((size.x - art.x * k) / 2, (size.y - art.y * k) / 2)
+	var size := Vector2i(get_tree().root.size) if mobile == null else Mobile.view(get_tree().root)
+	k = maxi(1, mini(size.x / art.x, size.y / art.y)) if mobile == null else mobile.scale_for(size)
+	var origin := Vector2i((size.x - art.x * k) / 2, (size.y - art.y * k) / 2) if mobile == null else mobile.origin_for(size, k)
 	if _ui == null:
 		return
 	_ui.position = Vector2(origin)
@@ -1085,12 +1143,14 @@ func _layout() -> void:
 		instability.k = k   # M145
 	if boot_fx != null:
 		boot_fx.k = k
+	if mobile != null:
+		mobile.pin_hud()
 	_bars.queue_redraw()
 
 
 ## Whatever the window shows beyond the art grid is the case's darkest tone.
 func _draw_bars() -> void:
-	var size := Vector2(get_tree().root.size)
+	var size := Vector2(get_tree().root.size) if mobile == null else Vector2(Mobile.view(get_tree().root)) + Vector2.ONE
 	var a := _ui.position
 	var b := a + Vector2(art * k)
 	var col := KitArt.c("ink", 0)
@@ -1341,6 +1401,8 @@ func module_key(id: String) -> int:
 ## keys are physical: "A", not "Q", on AZERTY).
 func module_key_label(id: String) -> String:
 	var i := module_key(id)
+	if mobile != null:
+		return KitCard.BUTTON_CAP if i >= 0 else ""   # a phone: its round button, drawn as one (no SPACE / Q / C)
 	if i >= 0 and InputSetup.pad_used:
 		return InputSetup.button_name(MODULE_PADS[i])   # M141: the d-pad / L3 while the pad is played
 	return InputSetup.physical_cap(MODULE_KEYS[i]) if i >= 0 else ""
@@ -1377,7 +1439,7 @@ func _module_keys_tick() -> void:
 			caps[id] = module_key_label(id)
 			used += 1
 	KitCard.mod_keys = caps
-	KitCard.use_key = InputSetup.cap(&"interact", "E")   # M141: the pad's button while the pad is played
+	KitCard.use_key = KitCard.TOUCH_CAP if Mobile.is_mobile() else InputSetup.cap(&"interact", "E")   # M141: the pad's button while the pad is played
 	_lend_q(used >= 2)
 	if module_key_pressed("booster"):
 		press(&"open_pack")
@@ -1653,6 +1715,9 @@ func _process(delta: float) -> void:
 	if (not offer_held.is_empty() and not can_rearrange()) or (not held.is_empty() and not can_swap_units()):
 		cancel_held()   # M78a: an enemy appeared (or a panel opened): the layout stays as it was (M138.1: CURSOR keeps a chip held)
 	update_hover()
+	if mobile != null:
+		_tap_tick(delta)
+		mobile.tick()   # Mobile Port Phase 1: the frame's place, the drawer, a fight's collapse
 	hud.map_covered = map_covered()
 	# M93: a press on the module rack, or while a chip is held, is not a shot (HumanInput latches it).
 	HumanInput.over_hud = pointer_over_hud()
@@ -1987,7 +2052,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var pressed := event as InputEventKey
-		if pressed.keycode == KEY_F11 or (pressed.keycode == KEY_ENTER and pressed.alt_pressed):
+		if (pressed.keycode == KEY_F11 or (pressed.keycode == KEY_ENTER and pressed.alt_pressed)) and not Mobile.is_mobile():
 			toggle_fullscreen()
 			return
 		# M72: - / = turn the master volume, M mutes. M114: the MASTER VOLUME setting, kept in the save.
@@ -2087,14 +2152,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	# M75: the Shop module's SELL kiosk takes a chip dragged from the tower.
 	var shop := card.module("shop") if card != null else null
 	if shop != null and event is InputEventMouse and ended == &"" and not get_tree().paused:
-		var ui := ((event as InputEventMouse).position - _ui.position) / k
+		var ui := ui_point((event as InputEventMouse).position)
 		if bool(shop.call(&"mouse", event, ui, ui - Vector2(room_at))):
 			get_viewport().set_input_as_handled()
 			return
 	# M77: a click on the FUSE prompt fuses the two guns (as G does).
 	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT \
 			and ended == &"" and not get_tree().paused and tower.fuse_ready:
-		var at := ((event as InputEventMouseButton).position - _ui.position) / k - tower.position
+		var at := ui_point((event as InputEventMouseButton).position) - tower.position + tower.base
 		if tower.fuse_rect().has_point(at):
 			var fusion := card.module("fusion")
 			if fusion != null:
@@ -2185,6 +2250,10 @@ func _on_menu(id: String) -> void:
 	match id:
 		CardTitle.RESUME:
 			close_menu()
+		CardTitle.LINKS:   # a phone's pause menu
+			close_menu()
+			if card != null and ended == &"" and buff_bar != null:
+				open_links()
 		CardTitle.SETTINGS:
 			open_settings()
 		CardTitle.CONTROLS:
@@ -2207,6 +2276,11 @@ func open_settings() -> void:
 	settings.changed.connect(_on_setting)
 	settings.closed.connect(close_settings)
 	_ui.add_child(settings)
+	if mobile != null:
+		# A phone: the board on the middle of the whole screen (the frame back at its fit scale).
+		mobile.follow()
+		var mid := (Vector2(Mobile.view(get_tree().root)) / 2.0 - frame_rect().position) / k
+		settings.position = (mid - Vector2(SettingsBoard.W, SettingsBoard.H + 9) / 2.0).round()
 	Sound.ui(&"ui_open")   # M140
 	RunState.set_pause(SETTINGS_PAUSE, true)
 
@@ -2562,7 +2636,7 @@ func _on_tutorial_done(skipped: bool) -> void:
 func _corridor_to_run() -> void:
 	var t := tutorial
 	var paid := t != null and t.paid
-	var tab_line := InputSetup.expand_caps(CardTutorial.L_TAB)
+	var tab_line := InputSetup.expand_caps(CardTutorial.touch(CardTutorial.L_TAB))
 	var tab_said := t != null and t.said.has(tab_line)   # Polish (owner 2026-12-16): said after the boss
 	tutorial = null
 	if is_instance_valid(t):
@@ -2997,7 +3071,7 @@ func _on_slotted(index: int, id: String) -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:
-		_mouse_ui = ((event as InputEventMouse).position - _ui.position) / k
+		_mouse_ui = ui_point((event as InputEventMouse).position)
 
 
 ## M74d: the module unit under the mouse shows its plate beside its bay (whole at once, its
@@ -3005,8 +3079,12 @@ func _input(event: InputEvent) -> void:
 ## after it leaves. None while a chip is dragged or a panel is open.
 func update_hover() -> void:
 	var bay := tower.bay_at(_mouse_ui) if _mouse_ui != Vector2.INF and is_instance_valid(tower) else -1
+	if mobile != null and not (pad != null and pad.rack_on):
+		bay = tap_sel   # Mobile Port Phase 2: no hover on a phone: the tapped chip's plate
 	var m := card.at(bay) if bay >= 0 else null
 	var dragging := terminal.drag_active() or not held.is_empty() or tower.swapping()   # M78a: the drag-swap too
+	if mobile != null and not held.is_empty() and not bool(held.get("moved", false)):
+		dragging = terminal.drag_active() or tower.swapping()   # a tap's press is no drag yet: the plate stays
 	if m == null or dragging or bay == tower.hold_bay or panels.mode != &"" or ended != &"" or (legend_show != null and legend_show.on) \
 			or (is_instance_valid(install_fx) and install_fx.bay == bay and not install_fx.done()):
 		if is_instance_valid(hover_fx):
@@ -3072,9 +3150,12 @@ func take_offer() -> bool:
 	if card.has(id):
 		_show_offer({})
 		return false
+	if not _mobile_may_take():
+		return false
 	if card.full():
 		open_swap()
 		return true
+	_mobile_show_install()
 	tower.fly_from = chip_at()
 	_slow_ids[id] = true
 	card.slot_in(id, -1, int(offer.get("state", 0)))
@@ -3082,6 +3163,22 @@ func take_offer() -> bool:
 	_offer_taken()
 	_show_offer({})
 	return true
+
+
+## Mobile (owner 2026-12-19): a chip is taken only when the drawer may come out (never in a locked
+## fight): its install is shown there. True on a desktop, always.
+func _mobile_may_take() -> bool:
+	if mobile == null or mobile.can_open():
+		return true
+	perch.say("BUGS FIRST. THEN THE CHIP.", KitArt.BLOB_THINKING)
+	return false
+
+
+## Mobile: the drawer slides out as a chip is slotted, so its fly-in, its seat and a combo's snap play
+## on the screen (a tap on the tab or the room puts it back).
+func _mobile_show_install() -> void:
+	if mobile != null:
+		mobile.show_install()
 
 
 ## The offer's module is on the card: the boss's reward is taken, the terminal's is paid.
@@ -3096,6 +3193,8 @@ func open_swap() -> void:
 	tower.swap_on = true
 	panels.open_swap(0)
 	_on_swap_chosen(-1)
+	if mobile != null:
+		perch.say("TAP A BAY, TAP IT AGAIN TO SWAP. TAP THE ROOM TO KEEP.", KitArt.BLOB_THINKING)   # Mobile Port Phase 2
 
 
 ## The swap: `index` < 0 the choice only moved; else bay `index` gives up its module.
@@ -3122,6 +3221,7 @@ func _swap_offer(index: int, from: Vector2) -> bool:
 	var id := String(offer["id"])
 	var out_id := card.at(index).id if card.at(index) != null else ""
 	var flavour := String(offer.get("flavour", ""))
+	_mobile_show_install()
 	tower.fly_from = from
 	if flavour != "drop":
 		_slow_ids[id] = true
@@ -3322,7 +3422,33 @@ func recompile_used() -> int:
 
 ## The mascot's spot for a drop (art px of the frame). M116.1: the terminal and its antenna's sign.
 func perch_rect() -> Rect2:
-	return Rect2(perch.position + Vector2(-KitSysop.W / 2.0, 1 - KitSysop.H - KitSysop.SIGN_TOP), Vector2(KitSysop.W, KitSysop.H + KitSysop.SIGN_TOP)) if perch != null else Rect2()
+	if perch == null:
+		return Rect2()
+	var s := perch.stage_scale   # Mobile: bigger, beside the open drawer (1 and ZERO anywhere else)
+	return Rect2(perch.position + perch.stage_at + Vector2(-KitSysop.W / 2.0, 1 - KitSysop.H - KitSysop.SIGN_TOP) * s, Vector2(KitSysop.W, KitSysop.H + KitSysop.SIGN_TOP) * s)
+
+
+## The pointer at `ui` (the tower's handlers' px) is on the mascot. Mobile: the drawer's px are the
+## tower's own, so the test goes by the finger's place on the frame (MobileLayout.raw).
+func _over_perch(ui: Vector2) -> bool:
+	return perch_rect().grow(6.0 if mobile != null else 0.0).has_point(mobile.raw if mobile != null else ui)
+
+
+## Mobile: a tap on the mascot beside the open drawer (`ui`: art px of the frame). With a chip picked
+## by a tap it is recompiled (the tap-to-swap flow's other target); true when the tap was the mascot's.
+func mobile_mascot_tap(ui: Vector2) -> bool:
+	if mobile == null or not perch_rect().grow(6.0).has_point(ui):
+		return false
+	var bay := tap_sel
+	if bay < 0 or card.at(bay) == null:
+		perch.say("TAP A CHIP, THEN ME: I RECOMPILE IT." if can_recompile() else "NO RECOMPILE NOW.", KitArt.BLOB_THINKING)
+		return true
+	tap_select(-1)
+	if can_recompile():
+		recompile(bay)
+	elif recompile_used() >= Tuning.card_recompiles:
+		perch.say("NO RECOMPILE LEFT THIS STAGE.", KitArt.BLOB_THINKING)
+	return true
 
 
 ## M116.1: the first time a recompile is ready with a module on the card, SYSOP says what its
@@ -3360,6 +3486,8 @@ func recompile(bay: int) -> bool:
 	recompiles += 1
 	_recompile_group += 1
 	tower.pull_to = perch.position + Vector2(-KitCard.CHIP.x / 2.0, -KitCard.CHIP.y / 2.0 - 4)   # M116.1: into the drive
+	if mobile != null and mobile.slide > 0.0:   # the drawer's own px: the big mascot beside it
+		tower.pull_to = (perch_rect().get_center() - mobile.drawer_rect().position) / mobile.drawer_scale() - Vector2(KitCard.CHIP) / 2.0
 	card.eject(bay)   # gone for good: what it was building goes with it
 	var picks: Array[String] = []
 	for i in mini(RECOMPILE_N, cands.size()):
@@ -3369,7 +3497,7 @@ func recompile(bay: int) -> bool:
 	var base := player.global_position if is_instance_valid(player) else floor_area().get_center()
 	for i in picks.size():
 		var spot := free_spot(base + Vector2((i - (picks.size() - 1) / 2.0) * 110.0, -110.0))
-		drop_at(picks[i], here(), st, spot, perch.position + Vector2(0, -16))
+		drop_at(picks[i], here(), st, spot, perch.position + perch.stage_at + Vector2(0, -16) * perch.stage_scale)
 		dropped.back()["reroll"] = _recompile_group
 	perch.on_recompiled()
 	perch.say("RECOMPILED! TAKE ONE.", KitArt.BLOB_HAPPY)
@@ -3727,11 +3855,14 @@ func take_drop(i: int) -> bool:
 		dropped.remove_at(i)
 		_show_drops()
 		return false
+	if not _mobile_may_take():
+		return false
 	if card.full():
 		_offer_keep = offer
 		offer = {"id": id, "flavour": "drop", "spot": d["spot"], "line": CardOffers.FULL, "state": int(d.get("state", 0))}
 		open_swap()
 		return true
+	_mobile_show_install()
 	tower.fly_from = Vector2(room_at) + (Vector2(d["spot"]) / WORLD_PX).round() + Vector2(-KitCard.CHIP.x / 2.0, -KitCard.CHIP.y - 6.0)
 	# M74b: back into its own bay when that is still free (the upgrade machine's chip).
 	var bay := int(d.get("bay", -1))
@@ -3794,20 +3925,26 @@ func _panel_input(event: InputEvent) -> void:
 	var at := Vector2.ZERO
 	if event is InputEventMouse:
 		at = ((event as InputEventMouse).position - _ui.position) / k
+	# Mobile Port Phase 2: the tower's own points on a phone's drawer (ui_point; a desktop's are `at`).
+	var tat := ui_point((event as InputEventMouse).position) if event is InputEventMouse and mobile != null else at
 	if event is InputEventMouseMotion:
 		panels.hover(at)
-		tower.hot_opt = tower.opt_at(at) if panels.mode == &"replace" else -1
+		tower.hot_opt = tower.opt_at(tat) if panels.mode == &"replace" else -1
 	elif event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		if panels.mode == &"swap":
-			var bay := tower.bay_at(at)
+			var bay := tower.bay_at(tat)
 			if bay >= 0 and bay == panels.sel:
 				_on_swap_chosen(bay)
 			elif bay >= 0:
 				panels.sel = bay
 				_on_swap_chosen(-1)
+			elif mobile != null and not mobile.drawer_rect().has_point(at):
+				close_swap()   # a phone has no Esc: a tap on the room calls the swap off
 		elif panels.mode == &"replace":
-			if tower.opt_at(at) >= 0:
-				_on_replaced(tower.opt_at(at))
+			if tower.opt_at(tat) >= 0:
+				_on_replaced(tower.opt_at(tat))
+			elif mobile != null and not mobile.drawer_rect().has_point(at):
+				_on_replaced(-1)   # a tap on the room: the gun stays on the floor
 		else:
 			panels.click(at)
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -4005,6 +4142,28 @@ func _stage_entry() -> Dictionary:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_log_on_leave()
+	elif (what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_GO_BACK_REQUEST) and Mobile.is_mobile():
+		backgrounded()
+
+
+## Mobile Port Phase 1: the app went to the background (or Android's back): the thumbs let go, the
+## run stops under the pause menu, and what an open SETTINGS board or CONTROLLER page changed is
+## written now (the OS may kill a backgrounded app; CardProfile writes every other key at once, and
+## an inert save writes nothing). The run itself has no mid-run save to flush.
+func backgrounded() -> void:
+	if touch != null:
+		touch.release_all()
+	if mobile != null:
+		mobile.set_open(false)
+	for board: Variant in [settings, controls]:
+		if is_instance_valid(board):
+			var values := {}
+			for key: String in board.get(&"touched"):
+				values[key] = SettingsBoard.value_of(key)
+			if not values.is_empty():
+				CardProfile.store_many(values)
+	if ended == &"" and card != null and not get_tree().paused and not is_instance_valid(title) and not is_instance_valid(hub):
+		open_menu()
 
 
 ## The controls card over the room (opened from the start screen, or before the first tutorial room).
@@ -4075,6 +4234,12 @@ func open_links() -> void:
 	links_chart.calm = SaveGame.reduce_flashing()
 	var cs := fit_full(links_chart, Vector2(KitLinks.W, KitLinks.H))
 	links_chart.frame = Rect2(-links_chart.position / cs, Vector2(art) / cs)
+	if mobile != null:
+		# A phone's frame is placed for the room, not the screen: the chart is centred on the screen
+		# and its dim covers all of it.
+		var screen := Rect2(-frame_rect().position / k, Vector2(Mobile.view(get_tree().root)) / k)   # in the frame's art px
+		links_chart.position = ((screen.get_center() - Vector2(KitLinks.W, KitLinks.H) * cs / 2.0) * k).floor() / k
+		links_chart.frame = Rect2((screen.position - links_chart.position) / cs, screen.size / cs)
 	links_chart.bar = Rect2((buff_bar.position - links_chart.position) / cs, Vector2(buff_bar.size()) / cs)
 	links_chart.z_index = 54
 	links_chart.closed.connect(close_links)
@@ -4318,7 +4483,7 @@ func end_rows() -> Array:
 	var head: Array = ["%s PATCHED" % KitStage.boss_title(stage_no)] if shipped and ended == &"clean" else []
 	return head + ["ROOMS CLEANED %d" % int(sum["rooms"]), "BUGS REMOVED %d" % int(sum["kills"]), "BITS FOUND %d" % int(sum["bits"]),
 		"BYTES EARNED %d" % bytes_run,   # M126: for the UPGRADES workshop
-		"TIME %d:%02d" % [secs / 60, secs % 60], "MODULES %d" % (sum["modules"] as Array).size(), "", "SPACE: HUB", "ENTER: RUN AGAIN"]
+		"TIME %d:%02d" % [secs / 60, secs % 60], "MODULES %d" % (sum["modules"] as Array).size()] + ([] if Mobile.is_mobile() else ["", "SPACE: HUB", "ENTER: RUN AGAIN"])
 
 
 ## M113 (owner 2026-12-10): the passives the run ended with, for the end screen: the buff bar's
@@ -4357,7 +4522,7 @@ func _draw_end() -> void:
 	var title := "PAUSED" if paused else ("V1.0 SHIPPED" if shipped and ended == &"clean" else ("STAGE CLEAN" if ended == &"clean" else "CRASHED"))
 	var sum := summary()
 	var mods: Array = sum["modules"]
-	var rows: Array = ["ESC TO GO ON", "ALT+F4 TO QUIT"] if paused else end_rows()
+	var rows: Array = (["TAP RESUME TO GO ON"] if Mobile.is_mobile() else ["ESC TO GO ON", "ALT+F4 TO QUIT"]) if paused else end_rows()
 	var pas: Array = [] if paused else end_passives()
 	var chips := 0 if paused or mods.is_empty() else KitCard.CHIP.y + 8
 	var pas_h := KitTerm.PASSIVE_SLOT_H + KitTerm.PASSIVE_LEVEL_H + 9   # M113: the passives' row
@@ -6389,7 +6554,7 @@ func crate_fx(at: Vector2, kind: String) -> void:
 ## Esc gives it back too. True when the event was the armory's (other keys go on: pause, volume).
 func _terminal_input(event: InputEvent) -> bool:
 	if event is InputEventMouse:
-		var ui := ((event as InputEventMouse).position - _ui.position) / k
+		var ui := ui_point((event as InputEventMouse).position)
 		var at := ui - Vector2(room_at)
 		if event is InputEventMouseMotion:
 			terminal.pointer(at)
@@ -6758,9 +6923,11 @@ func _held_view() -> void:
 	var ui: Vector2 = held["at"]
 	var shop := card.module("shop")
 	var room := ui.x >= KitTower.W and (terminal.drag_active() or (shop != null and not (shop.get(&"dragging") as Dictionary).is_empty()))
-	tower.lift = {"bay": bay, "at": ui - (held["grab"] as Vector2) + Vector2(0, -1), "shown": not room}
+	tower.lift = {"bay": bay, "at": ui - (held["grab"] as Vector2) + Vector2(0, -1) + _touch_lift(), "shown": not room}
 	var over := _swap_bay(ui)
-	perch.lure = 0 if not can_recompile() else (2 if perch_rect().has_point(ui) else 1)   # M113
+	if mobile != null:
+		tower.touch_sel = over if over != bay and bool(held.get("moved", false)) else tap_sel   # the drop target
+	perch.lure = 0 if not can_recompile() else (2 if _over_perch(ui) else 1)   # M113
 	tower.hint = CardCombos.preview(card.ids(), bay, over) if over >= 0 and over != bay else {}
 	tower.hint_names = CardCombos.preview_names(card.ids(), CardCombos.moved(card.ids(), bay, over)) if over >= 0 and over != bay else {}
 
@@ -6796,6 +6963,8 @@ func swap_units(from: int, to: int, at := Vector2.INF) -> bool:
 
 func _clear_held() -> void:
 	held = {}
+	if mobile != null:
+		tower.touch_sel = tap_sel
 	perch.lure = 0
 	tower.lift = {}
 	tower.hint = {}
@@ -6833,11 +7002,12 @@ func _rearrange_input(event: InputEvent) -> bool:
 		return false
 	if not (event is InputEventMouse):
 		return false
-	var ui := ((event as InputEventMouse).position - _ui.position) / k
+	var ui := ui_point((event as InputEventMouse).position)
 	if event is InputEventMouseMotion:
 		tower.hover_gap = tower.gap_at(ui) if held.is_empty() and offer_held.is_empty() else -1
 		tower.tags_out = can_rearrange()   # M83: in a fight a hover tag stays over the tower
 		drag_offer(ui)
+		_tap_moved((event as InputEventMouse).position)
 		drag_to(ui)
 		return false   # the armory's and the Shop's chip follow the pointer too
 	var b := event as InputEventMouseButton
@@ -6855,12 +7025,21 @@ func _rearrange_input(event: InputEvent) -> bool:
 		return true
 	if b.pressed:
 		var bay := _swap_bay(ui)
+		if mobile != null:
+			_tap = {"bay": bay, "at": b.position, "last": b.position, "moved": false}   # Mobile Port Phase 2: a tap, until it moves
 		if bay >= 0:
 			grab(bay, ui)   # in a fight a grab does nothing at all
 		return false        # the armory's and the Shop's chip drag start from the same press
+	if mobile != null and not _tap.is_empty():
+		var tap := _tap
+		_tap = {}
+		if not bool(tap["moved"]) and int(tap["bay"]) >= 0 and _swap_bay(ui) == int(tap["bay"]):
+			return tap_bay(int(tap["bay"]))
 	if held.is_empty():
 		return false
-	if perch_rect().has_point(ui):
+	if mobile != null:
+		tap_select(-1)   # a drag's drop: the tap's pick is over
+	if _over_perch(ui):
 		var from := int(held["bay"])
 		_clear_held()
 		perch.lure = 0
@@ -6876,6 +7055,101 @@ func _rearrange_input(event: InputEvent) -> bool:
 		return true
 	_clear_held()
 	return false   # the socket and the SELL kiosk take their drop as before; elsewhere it goes back
+
+
+# --- Mobile Port Phase 2: the drawer's taps ------------------------------------------------------
+
+## A phone only (owner 2026-12-18): a TAP on a bay of the drawer, not a drag. The first tap on a chip
+## picks it (its bay lit, its info plate beside it); a tap on another bay while one is picked trades
+## the two at once (swap_units, the drag's and the pad rack's own swap; an empty bay takes the chip);
+## a tap on the picked chip puts it down. With the armory's Rewire overlay open, a tap sends the chip
+## to its socket (CHOOSE without a drag). A press that moves past TAP_PX is the hold-and-drag as ever.
+const TAP_PX := 6.0            ## art px (of the frame) a tap's finger may wander
+var tap_sel := -1              ## the bay a tap picked (-1 none)
+var _tap := {}                 ## the press under way: {bay, at (screen px), last (screen px), moved}
+const EDGE_PAN := 26.0         ## art px from the screen's top or bottom where a dragged chip pans the drawer
+const EDGE_PAN_SPEED := 110.0  ## art px a second
+
+
+## The finger moved to screen point `p`: past TAP_PX the press is a drag (the chip lifts off).
+func _tap_moved(p: Vector2) -> void:
+	if not _tap.is_empty():
+		_tap["last"] = p
+	if _tap.is_empty() or bool(_tap["moved"]) or (p - (_tap["at"] as Vector2)).length() <= TAP_PX * k:
+		return
+	_tap["moved"] = true
+	if not held.is_empty():
+		held["moved"] = true
+
+
+## A phone: a dragged chip rides over the finger, not under it (tower art px; ZERO on a desktop and
+## until the press has moved).
+const TOUCH_LIFT := Vector2(0, -12)
+func _touch_lift() -> Vector2:
+	return TOUCH_LIFT if mobile != null and bool(held.get("moved", false)) else Vector2.ZERO
+
+
+## The tap's pick is bay `bay` now (-1: none): its corners light, its plate shows (update_hover).
+func tap_select(bay: int) -> void:
+	tap_sel = bay
+	if is_instance_valid(tower):
+		tower.touch_sel = bay
+
+
+## A tap landed on bay `bay`. True when it did something (picked, put down, swapped, socketed).
+func tap_bay(bay: int) -> bool:
+	_clear_held()
+	if mobile == null or bay < 0 or bay >= mini(card.size(), KitTower.units) or not can_swap_units() or tower.busy():
+		_end_other_drags()
+		return false
+	if terminal.rewire and card.at(bay) != null:
+		# The Rewire overlay: the tapped chip goes into the socket, and the drawer gets out of its way.
+		tap_select(-1)
+		if terminal.drag_active():
+			terminal.cancel()
+		if terminal.load_bay(bay):
+			Sound.ui(&"ui_click")
+			mobile.set_open(false)
+		return true
+	_end_other_drags()
+	if tap_sel < 0 or card.at(tap_sel) == null:
+		if card.at(bay) == null:
+			tap_select(-1)
+			return false
+		tap_select(bay)
+		Sound.ui(&"ui_click")
+		return true
+	if bay == tap_sel:
+		tap_select(-1)
+		Sound.ui(&"ui_back")
+		return true
+	var from := tap_sel
+	tap_select(-1)
+	if swap_units(from, bay):
+		Sound.ui(&"ui_click")
+	return true
+
+
+## Every frame on a phone: the tap's pick goes with the drawer, a fight, or its chip.
+func _tap_tick(delta := 0.0) -> void:
+	if tap_sel >= 0 and (not mobile.open or not can_swap_units() or card.at(tap_sel) == null):
+		tap_select(-1)
+	if not _tap.is_empty() and not mobile.open and held.is_empty():
+		_tap = {}   # the drawer went in under the finger: no tap to finish
+	# A dragged chip near the screen's top or bottom pans the drawer under it (the scaled tower is
+	# taller than the screen): the bays past the edge come to the finger.
+	if not held.is_empty() and bool(held.get("moved", false)) and _tap.has("last"):
+		var safe := Mobile.safe_rect(Mobile.view(get_tree().root))
+		var p: Vector2 = _tap["last"]
+		var dir := 0.0
+		if p.y > safe.end.y - EDGE_PAN * k:
+			dir = -1.0
+		elif p.y < safe.position.y + EDGE_PAN * k:
+			dir = 1.0
+		if dir != 0.0:
+			mobile.pan_by(dir * EDGE_PAN_SPEED * delta)
+			tower.base = mobile.drawer_at(mobile.slide)
+			drag_to(ui_point(p))
 
 
 # --- M78b: the full-card offer, dropped on a bay -------------------------------------------------
@@ -7110,6 +7384,8 @@ func _place_buff_bar() -> void:
 	var at := hud.position + Vector2(hud.status_at)
 	var sz := Vector2(KitReadout.status_size(hud.hearts_max(), bits, hud.keys_needed))
 	buff_bar.position = at + Vector2(sz.x + HudLinks.GAP, 0)
+	if mobile != null:
+		buff_bar.no_button = true   # a phone: no TAB button (LINKS / CODEX is in the pause menu)
 	# M116.2: the Timer's par clock right of the buff bar, centred on the status bar's height.
 	par_tag_at = Vector2(buff_bar.button_rect().end.x + PAR_GAP, buff_bar.position.y + floorf((sz.y - KitMods.PAR_H) / 2.0))   # Polish: past the LINKS button
 	hud_links.status = Rect2(at, sz)

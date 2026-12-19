@@ -39,6 +39,14 @@ const LINES := {
 	"core": "A CORE! WALK ONTO IT: IT LIFTS A PROTOTYPE CHIP TO 1.0, OR PAYS BITS.",
 	"combo": "A SECRET COMBO: TWO CHIPS THAT KNOW EACH OTHER. MY CODEX KEEPS EVERY ONE YOU FIND.",
 }
+## Mobile: the lines that name a key or the mouse, for thumbs (line_of).
+const TOUCH := {
+	"chip": "A CHIP ON THE FLOOR. WALK TO IT, TAP THE RIGHT STICK TO TAKE IT.",
+	"link_ready": "TWO OF YOUR CHIPS HAVE MATCHING TEETH. OPEN THE LEFT TAB, TAP TWO CHIPS TO SWAP THEM: SIDE BY SIDE, THEY LINK.",
+	"link": "LINKED! MATCHING TEETH BOOST BOTH. PAUSE MENU, THEN LINKS: EVERY LINK.",
+	"swap": "CARD FULL. TAP ON THE NEW CHIP, PICK A BAY: THE OLD CHIP DROPS HERE.",
+	"armory": "THE ARMORY: TAP BUYS FROM THE WALL. THE SERPENT UPGRADES CHIPS.",
+}
 ## The hub's line (CardHub says it; %d: the BYTES to spend).
 const HUB_LINE := "UPGRADES: OPEN! BYTES FROM RUNS BUY PARTS THAT STAY. %d TO SPEND."
 ## The first death's two rows on the end card, by what the run did not do (first that applies).
@@ -73,6 +81,14 @@ func _init(g: CardGame = null) -> void:
 ## The coach can talk: the profile is on and SYSOP TIPS is on.
 static func live() -> bool:
 	return CardProfile.on() and bool(Settings.get_value("sysop_tips"))
+
+
+## Line `id` as said: a phone's own wording when it has one, its keys as caps.
+static func line_of(id: String) -> String:
+	var tpl := String(LINES[id])
+	if Mobile.is_mobile():
+		tpl = String(TOUCH.get(id, tpl))
+	return InputSetup.expand_caps(tpl)
 
 
 static func key_of(id: String) -> String:
@@ -182,7 +198,7 @@ func relevant(id: String) -> bool:
 ## Says line `id` now and remembers it on the save.
 func say(id: String) -> void:
 	queue.erase(id)
-	shown = InputSetup.expand_caps(String(LINES[id]))
+	shown = line_of(id)
 	shown_id = id
 	said.append(id)
 	_said_visit = visit

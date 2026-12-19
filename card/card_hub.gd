@@ -447,7 +447,8 @@ func open_file(id: String) -> void:
 			queue_redraw()
 		"exe":
 			var now := Time.get_ticks_msec()
-			if now - _click_ms < DOUBLE_MS:
+			# Mobile Port Phase 2: one tap on a phone (a double-tap is a mouse's habit).
+			if Mobile.is_mobile() or now - _click_ms < DOUBLE_MS:
 				_click_ms = -10000
 				play_intro()
 				return
@@ -1216,10 +1217,10 @@ func _draw_bars(o: Vector2) -> void:
 	draw_texture(_txt("%02d:%02d" % [int(now.hour), int(now.minute)], "bone", 3), Vector2(499 + dx, ty + 7))
 	if intro != null:
 		if live:   # M139: the skip prompt, over the text box's line
-			var sk := _txt("ESC / CLICK TO SKIP", "grey", 3)
+			var sk := _txt(Mobile.copy("ESC / CLICK TO SKIP", "TAP TO SKIP"), "grey", 3)
 			draw_texture(sk, Vector2(fw - sk.get_width() - 6, fh - CardIntro.BOX.position.y - 13))
 	elif mode == "desk" and hint:
-		var ht := _txt("ARROWS + ENTER, OR CLICK A FOLDER.", "grey", 3)
+		var ht := _txt(Mobile.copy("ARROWS + ENTER, OR CLICK A FOLDER.", "TAP A FOLDER."), "grey", 3)
 		draw_texture(ht, Vector2(fw - ht.get_width() - 6, ty - 13))
 	draw_set_transform(Vector2.ZERO)
 

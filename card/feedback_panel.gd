@@ -33,6 +33,7 @@ const NOTE_W := 196
 const NOTE_MAX := 40
 const TITLE := "QUICK FEEDBACK"
 const FOOT := "ARROWS, ENTER. ESC SKIPS. OPTIONAL."
+const FOOT_TOUCH := "TAP AN ANSWER. OPTIONAL."   ## Mobile
 
 var heading := ""                         ## the run's end ("CRASHED", "V1.0 SHIPPED"), over the title
 var row := 0                              ## the row the keys work on
@@ -44,6 +45,7 @@ var finished := false
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_process(false)
 
 
 ## Option `i` of row `r` in this node's art px (the NOTE row: its one field, i 0).
@@ -94,12 +96,56 @@ func pick(r: int, i: int) -> void:
 
 func move(step: int) -> void:
 	row = clampi(row + step, 0, ROWS.size() - 1)
+	keyboard(ROWS[row] == "note" and kb_on)
 	queue_redraw()
+
+
+# --- Mobile Port Phase 2: the on-screen keyboard -------------------------------------------------
+
+var kb_on := false                        ## the phone's keyboard is asked for (the note row was tapped)
+var kb_asked := 0                         ## times it was asked for (tests)
+var _home_y := INF                        ## the panel's own y, while the keyboard pushes it up
+
+
+## A phone only: a tap on the NOTE row brings the OS keyboard up (its keys reach handle() as key
+## events, a letter's `unicode` and all); any other row, SEND or SKIP puts it away. While it is up the
+## panel rides above it (_process).
+func keyboard(on: bool) -> void:
+	if not Mobile.is_mobile() or on == kb_on:
+		return
+	kb_on = on
+	if on:
+		kb_asked += 1
+	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		if on:
+			DisplayServer.virtual_keyboard_show(note, Rect2(), DisplayServer.KEYBOARD_TYPE_DEFAULT, NOTE_MAX)
+		else:
+			DisplayServer.virtual_keyboard_hide()
+	set_process(true)
+
+
+func _exit_tree() -> void:
+	keyboard(false)
+
+
+func _process(_delta: float) -> void:
+	if _home_y == INF:
+		_home_y = position.y
+	var lift := 0.0
+	if kb_on and DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		var kb := float(DisplayServer.virtual_keyboard_get_height())
+		var s := get_global_transform().get_scale().y
+		var row_end := get_global_transform().origin.y - (position.y - _home_y) * s + (ROW_Y + ROWS.find("note") * ROW_STEP + OPT_H + 4) * s
+		lift = maxf(0.0, row_end - (get_viewport_rect().size.y - kb)) / maxf(s, 1.0)
+	position.y = roundf(_home_y - lift)
+	if not kb_on and lift == 0.0:
+		set_process(false)
 
 
 func send() -> void:
 	if finished:
 		return
+	keyboard(false)
 	finished = true
 	queue_redraw()
 	done.emit(answers(), false)
@@ -108,6 +154,7 @@ func send() -> void:
 func skip() -> void:
 	if finished:
 		return
+	keyboard(false)
 	finished = true
 	queue_redraw()
 	done.emit(answers(), true)
@@ -185,6 +232,7 @@ func handle(event: InputEvent, at := Vector2.INF) -> bool:
 			var h := hit(at)
 			if h.x >= 0:
 				row = h.x
+				keyboard(ROWS[h.x] == "note")   # Mobile Port Phase 2: the phone's keyboard for the note
 				if ROWS[h.x] == "send":
 					picks[h.x] = h.y
 					_take_send(h.y)
@@ -243,5 +291,6 @@ static func art(head: String, cur: int, chosen: Array, text: String) -> KitBuf:
 			var big := ROWS[r] == "send"
 			var tc: Color = KitArt.c("gold", 4) if lit else (KitArt.c("bone", 3) if ROWS[r] == "send" or int(chosen[r]) < 0 else KitArt.c("ink", 4))
 			KitArt.text(b, cap, x + (w - KitArt.text_width(cap, big)) / 2, oy + (4 if big else 4), tc, big, null, KitArt.ink() if big else null)
-	KitArt.text(b, FOOT, (W - KitArt.text_width(FOOT)) / 2, H - 15, KitArt.c("bone", 3))
+	var foot := Mobile.copy(FOOT, FOOT_TOUCH)
+	KitArt.text(b, foot, (W - KitArt.text_width(foot)) / 2, H - 15, KitArt.c("bone", 3))
 	return b

@@ -35,6 +35,47 @@ static var turn_hold := false
 static var pad_pointer := false
 static var pad_warps := false
 static var pad_hold := false
+## Mobile Port Phase 1 (TouchControls): `touch`: the thumbs play (the aim is the touch aim stick's
+## alone; a finger's emulated mouse never aims). `drawer_open`: the module tower's drawer is out over
+## the room: the body stands still and nothing fires, as under pad_hold. Both false on a desktop.
+static var touch := false
+static var drawer_open := false
+
+
+## Mobile (owner 2026-12-19): the aim stick's middle is held with nothing in reach to take
+## (TouchControls sets it): the aim goes to the nearest enemy by itself.
+static var touch_auto := false
+## Mobile: no enemy lives in the room (TouchControls sets it): the body faces the way it walks.
+static var touch_calm := false
+
+
+## The unit direction from `body` to the enemy a held aim-stick middle shoots at: the nearest live,
+## targetable one with a clear line; all behind cover: the nearest of them. ZERO: no enemy (the body
+## keeps its facing). A Swarm ally is no target. A human's thumb only: no RNG, never in a hashed run.
+static func auto_target(body: Node2D) -> Vector2:
+	if body == null or not body.is_inside_tree():
+		return Vector2.ZERO
+	var from := body.global_position
+	var clear := Vector2.ZERO
+	var clear_d := INF
+	var any := Vector2.ZERO
+	var any_d := INF
+	for e in body.get_tree().get_nodes_in_group(&"enemy"):
+		var n := e as Node2D
+		if n == null or not EnemyCommon.targetable(n) or not n.visible or n.has_meta(&"card_ally"):
+			continue
+		var to := n.global_position - from
+		var d := to.length_squared()
+		if d < 1.0:
+			continue
+		if d < any_d:
+			any_d = d
+			any = to
+		if d < clear_d and not EnemyCommon.ray_hits_world(body, from, n.global_position):
+			clear_d = d
+			clear = to
+	var best := clear if clear != Vector2.ZERO else any
+	return best.normalized() if best != Vector2.ZERO else Vector2.ZERO
 
 
 ## M93: the latch, from the shoot button's state this tick. Returns whether the press is a shot.
@@ -51,6 +92,9 @@ static func release_hud() -> void:
 	over_hud = false
 	dragging_module = false
 	ui_press = false
+	drawer_open = false
+	touch_auto = false
+	touch_calm = false
 
 
 func _physics_process(_delta: float) -> void:
@@ -81,9 +125,16 @@ func _physics_process(_delta: float) -> void:
 		reload_pressed = false
 		_aim_at_pointer()
 		return
-	move = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down") if not pad_hold else Vector2.ZERO
-	fire = not pad_hold and shot_allowed(Input.is_action_pressed(&"shoot"), Input.is_action_just_pressed(&"shoot"))
-	dash_pressed = Input.is_action_just_pressed(&"dash")
+	var hold := pad_hold or drawer_open
+	move = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down") if not hold else Vector2.ZERO
+	if touch:
+		# A phone: `shoot` is the aim stick's alone (the mouse buttons left it, InputSetup.touch_mode), so
+		# the mouse's HUD latches do not apply: the emulated pointer is wherever a finger last tapped,
+		# and a stale spot on the rack would swallow every shot.
+		fire = not hold and Input.is_action_pressed(&"shoot")
+	else:
+		fire = not hold and shot_allowed(Input.is_action_pressed(&"shoot"), Input.is_action_just_pressed(&"shoot"))
+	dash_pressed = Input.is_action_just_pressed(&"dash") and not drawer_open
 	jump_pressed = Input.is_action_just_pressed(&"jump")
 	jump_held = Input.is_action_pressed(&"jump")
 	wait_pressed = Input.is_action_just_pressed(&"wait")
@@ -124,7 +175,17 @@ func _aim_at_pointer() -> void:
 	if stick.length() > 0.3 and not pad_pointer:
 		_stick_aim_active = true
 		aim_dir = assisted(stick.normalized(), get_parent() as Node2D)
-	elif not _stick_aim_active:
+	elif touch and touch_auto:
+		# Mobile: a thumb rests on the aim stick's middle: the nearest enemy is the aim (none: the facing).
+		var to := auto_target(get_parent() as Node2D)
+		if to != Vector2.ZERO:
+			_stick_aim_active = true
+			aim_dir = to
+	elif touch and touch_calm and move.length() > 0.25:
+		# Mobile, out of a fight: the body looks where the left stick walks it (owner 2026-12-19).
+		_stick_aim_active = true
+		aim_dir = move.normalized()
+	elif not _stick_aim_active and not touch:
 		var parent := get_parent() as Node2D
 		if parent:
 			var to_mouse := pointer_world(parent) - parent.global_position
@@ -201,7 +262,7 @@ func _slot_held() -> bool:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
-		if not pad_warps:
+		if not pad_warps and not touch:
 			_stick_aim_active = false
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
 		# The wheel presses and releases in one frame: a physics-tick read can miss it.

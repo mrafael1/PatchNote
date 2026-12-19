@@ -400,6 +400,8 @@ static func cap(g: KitBuf, x: int, y: int, s: String) -> void:
 		g.grid(["...X...", "..XXX..", ".XX.XX.", "XX...XX"], {"X": k}, x + 3, y + 3)
 	elif s == "d":
 		g.grid(["XX...XX", ".XX.XX.", "..XXX..", "...X..."], {"X": k}, x + 3, y + 3)
+	elif s == KitCard.TOUCH_CAP:
+		g.grid([".XXX.", "X...X", "X.X.X", "X...X", ".XXX."], {"X": k}, x + 4, y + 3)
 	else:
 		KitArt.text(g, s, x + 4, y + 1, k)
 

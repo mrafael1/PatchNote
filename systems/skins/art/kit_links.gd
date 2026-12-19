@@ -66,6 +66,23 @@ static func section_rect(i: int, y := SECTION_Y) -> Rect2i:
 	return Rect2i()
 
 
+## Mobile: the open section's underline (board / chart px).
+static func underline_rect(i: int, y := SECTION_Y) -> Rect2:
+	var r := section_rect(i, y)
+	return Rect2(r.position.x + 6, r.position.y + r.size.y - 2, KitArt.text_width(SECTIONS[i]) * 2, 2)
+
+
+## Mobile: the open section's underline breathes (a brighter mint fading in and out over it; `calm`,
+## reduce_flashing: it stays as baked), so it reads as a tab to switch.
+static func breathe(on: CanvasItem, active: int, at: Vector2, t: float, calm: bool) -> void:
+	if calm:
+		return
+	var r := underline_rect(active)
+	var a := 0.5 + 0.5 * sin(t * 2.6)
+	on.draw_rect(Rect2(at + r.position, r.size), KitArt.alpha(KitArt.c("mint", 4), a))
+	on.draw_rect(Rect2(at + r.position + Vector2(0, -1), Vector2(r.size.x, 1)), KitArt.alpha(KitArt.c("mint", 3), a * 0.35))
+
+
 ## M118: the two section tabs, `active` lit (mint), the other dark; their tops at `y`.
 static func section_tabs(b: KitBuf, active: int, y: int) -> void:
 	# Polish (owner 2026-12-15: "underline the current section"): no boxes (a filled box read as a
@@ -173,7 +190,7 @@ static func _edges(b: KitBuf, d: Dictionary) -> void:
 	var below := top + fc.h * s
 	dot_lead(b, [Vector2i(bar_c, below + 1), Vector2i(bar_c, below + 9), Vector2i(452, below + 9), Vector2i(452, t_bot),
 		Vector2i(471, t_bot)], KitArt.c(String(e[1]), 3))
-	centred(b, "DRAG MODULES ON THE RACK TO MATCH", 320, 330, KitArt.c("bone", 3))
+	centred(b, Mobile.copy("DRAG MODULES ON THE RACK TO MATCH", "SWAP MODULES IN THE LEFT TAB TO MATCH"), 320, 330, KitArt.c("bone", 3))
 
 
 # --- page 2: COLOURS ----------------------------------------------------------------------------

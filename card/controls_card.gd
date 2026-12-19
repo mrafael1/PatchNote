@@ -76,6 +76,8 @@ static func key(action: StringName, fallback: String) -> String:
 ## The rows: [label, tokens]. A token is a keycap; one starting with "~" is a plain word between them.
 ## Read from the input map (InputSetup; `interact`, the card run's E, is made by CardGame).
 static func rows() -> Array:
+	if Mobile.is_mobile():
+		return touch_rows()
 	var move := [key(&"move_up", "W"), key(&"move_left", "A"), key(&"move_down", "S"), key(&"move_right", "D"), "~OR", "ARROWS"]
 	return [
 		["MOVE", move],
@@ -92,6 +94,29 @@ static func rows() -> Array:
 		# M117.4 (owner: "now that settings is here, remove fullscreen and sound"): the FULLSCREEN /
 		# VOLUME row went; SETTINGS holds them (F11, - / + / M still work).
 	]
+
+
+## Mobile Port Phase 2: the first page on a phone: the thumbs' layout (TouchControls), in the same
+## rows. A keycap is a button drawn on the screen under that name.
+static func touch_rows() -> Array:
+	return [
+		["MOVE", ["LEFT STICK"]],
+		["AIM", ["RIGHT STICK"]],
+		["SHOOT", ["~PUSH THE RIGHT STICK OUT"]],
+		["DASH", ["DASH"]],
+		["TAKE / USE", ["~TAP THE RIGHT STICK"]],
+		["SWAP GUN", ["~TAP THE GUN ICON, TOP LEFT"]],
+		["RELOAD", ["~THE RELOAD BUTTON"]],
+		["MODULE KEYS", ["~THE ROUND CHIPS BY", "DASH"]],
+		["MODULES", ["~LEFT TAB, THEN TAP 2 CHIPS"]],
+		["LINKS CHART", ["~PAUSE MENU, THEN", "LINKS"]],
+		["PAUSE", ["II"]],
+	]
+
+
+## A page's name on its tab (page 0 on a phone: TOUCH).
+static func page_name(pg: int) -> String:
+	return "TOUCH" if pg == KEYBOARD and Mobile.is_mobile() else String(PAGES[pg])
 
 
 ## The pad's button for `action` from the input map, else the Xbox name `xbox` at its place.
@@ -140,7 +165,7 @@ static func pad_status(now: Array) -> String:
 static func text(pg := -1) -> String:
 	if pg < 0:
 		pg = CONTROLLER if InputSetup.pad_used else KEYBOARD
-	var out: Array[String] = [TITLE, PAGES[pg]]
+	var out: Array[String] = [TITLE, page_name(pg)]
 	if pg == KEYBOARD:
 		for r: Array in rows():
 			out.append(String(r[0]))
@@ -207,8 +232,8 @@ func change(i: int, step: int) -> void:
 
 ## A tab's box, board px.
 static func tab_rect(pg: int) -> Rect2:
-	var w0 := KitArt.text_width(PAGES[0]) + 12
-	var w1 := KitArt.text_width(PAGES[1]) + 12
+	var w0 := KitArt.text_width(page_name(0)) + 12
+	var w1 := KitArt.text_width(page_name(1)) + 12
 	var x := (W - (w0 + 4 + w1)) / 2
 	return Rect2(x, TAB_Y, w0, 12) if pg == 0 else Rect2(x + w0 + 4, TAB_Y, w1, 12)
 
@@ -319,6 +344,8 @@ static func legend_of(_pg: int) -> Array:
 		# "=": letters, never the legend's arrows (a Switch pad's L / R, its B / A).
 		return [["=" + InputSetup.pad_name("LB"), "=" + InputSetup.pad_name("RB"), "PAGE"],
 				["=" + InputSetup.button_name(InputSetup.back_button()), "CLOSE"]]
+	if Mobile.is_mobile():
+		return [["TAP", "CLOSE"]]
 	return [["TAB", "PAGE"], ["ENTER", "ESC", "CLOSE"]]
 
 
@@ -348,7 +375,7 @@ static func _tabs(b: KitBuf, pg: int) -> void:
 		b.rect(r.position.x + 1, r.position.y + 1, r.size.x - 2, r.size.y - 2, m[1] if on else KitArt.c("ink", 1))
 		if on:
 			SettingsBoard.frame_row(b, int(r.position.x), int(r.position.y), int(r.size.x), int(r.size.y))
-		KitArt.text(b, PAGES[i], int(r.position.x) + 6, int(r.position.y) + 2, KitArt.c("gold", 4) if on else KitArt.c("bone", 2))
+		KitArt.text(b, page_name(i), int(r.position.x) + 6, int(r.position.y) + 2, KitArt.c("gold", 4) if on else KitArt.c("bone", 2))
 
 
 static func _tokens(b: KitBuf, tokens: Array, x: int, y: int) -> int:

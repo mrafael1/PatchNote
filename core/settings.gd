@@ -53,6 +53,10 @@ const SPEC := {
 	"first_run_done": [TYPE_BOOL, true],
 	## M146.1 (PLAN 0.21.4): SETTINGS > COMFORT > SYSOP TIPS, SYSOP's first-time coach lines (on).
 	"sysop_tips": [TYPE_BOOL, true],
+	## Mobile port: SETTINGS > COMFORT > HAPTICS, a short buzz on dash, reload, interact and the gun
+	## swap (a phone only: the row is not on a desktop's board, and nothing reads it there).
+	"haptics": [TYPE_BOOL, true],
+	"mobile_fixed_sticks": [TYPE_BOOL, false],   ## a phone: the sticks stay on their rest spots (JOYSTICKS: LOCKED)
 	## M146.1: each coach line was said (or its thing done) on this save (CardCoach). Absent reads as
 	## said (an existing save); CardProfile mirrors them false for a brand-new save or one whose first
 	## run is still to come, and writes them with the first run's end.
@@ -241,7 +245,14 @@ static func _apply_key(key: String) -> void:
 				_apply_window(key)
 
 
+## Mobile Port Phase 1: on a phone or tablet the OS owns the window and the swap interval: only the
+## FPS cap (the battery's) still applies there.
+const PHONE_SKIPS: Array[String] = ["window_mode", "window_scale", "vsync"]
+
+
 static func _apply_window(key: String) -> void:
+	if key in PHONE_SKIPS and Mobile.native():
+		return
 	match key:
 		"window_mode":
 			var mode := window_mode_of(int(get_value(key)))

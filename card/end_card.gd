@@ -199,6 +199,8 @@ func bytes_text(t: float) -> String:
 
 ## The controls hint on the status line, in the pad's names while the pad is played.
 static func hint() -> String:
+	if Mobile.is_mobile():
+		return "TAP A BUTTON."
 	if InputSetup.pad_used:
 		return "D-PAD + %s. %s: HUB." % [InputSetup.button_name(InputSetup.confirm_button()), InputSetup.button_name(InputSetup.back_button())]
 	return "ARROWS + ENTER. SPACE: HUB."
@@ -406,4 +408,5 @@ func _draw() -> void:
 	# The buttons.
 	if t >= float(b["btns"]):
 		var s2 := sel
-		draw_texture(_tex("btns|%d" % s2, func() -> KitBuf: return KitEnd.buttons(s2)), Vector2(KitEnd.PX, KitEnd.BTN_Y))
+		var caps: Array = ["", ""] if Mobile.is_mobile() else ["ENTER", "SPACE"]   # a phone: the buttons, no keycap
+		draw_texture(_tex("btns|%d|%s" % [s2, caps[0]], func() -> KitBuf: return KitEnd.buttons(s2, caps)), Vector2(KitEnd.PX, KitEnd.BTN_Y))

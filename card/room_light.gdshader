@@ -28,6 +28,10 @@ uniform float ring_i[3];
 uniform float ring_r = 10.0;
 uniform float vignette = 0.035;
 uniform vec3 lift = vec3(0.13, 0.22, 0.94);
+// Mobile Port Phase 1: the level pass (RoomView's LitFloor, one fragment per art pixel) writes the step
+// alone, lvl * 40 / 255 in red (exact in 8 bits); room_light_apply.gdshader turns it into the colour
+// at screen size with the very expression below, so the pixels are the per-screen-pixel path's.
+uniform bool level_out = false;
 
 const float MULT[6] = float[6](0.2, 0.48, 0.74, 1.0, 1.15, 1.3);
 const float LIFT[6] = float[6](0.0, 0.0, 0.0, 0.0, 0.06, 0.16);
@@ -89,5 +93,9 @@ void fragment() {
 	if (wall) {
 		lvl = clamp(lvl, 1, 4);
 	}
-	COLOR = vec4(base.rgb * MULT[lvl] + lift * LIFT[lvl], base.a);
+	if (level_out) {
+		COLOR = vec4(float(lvl) * (40.0 / 255.0), 0.0, 0.0, 1.0);
+	} else {
+		COLOR = vec4(base.rgb * MULT[lvl] + lift * LIFT[lvl], base.a);
+	}
 }

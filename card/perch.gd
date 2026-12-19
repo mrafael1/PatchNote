@@ -23,6 +23,10 @@ const BUSY_TIME := 0.9       ## M116.1: the drive's recompile turn
 const FACE_NAMES: Array[String] = ["happy", "thinking", "worried", "surprised"]
 
 var mood := KitArt.BLOB_HAPPY
+## Mobile (owner 2026-12-19): with the drawer out the terminal is drawn at stage_at (from the origin,
+## its feet's middle) and stage_scale times its size: a target a finger finds. ZERO / 1 anywhere else.
+var stage_at := Vector2.ZERO
+var stage_scale := 1.0
 var line := ""               ## the mascot's line: on the console, or waiting for the clear ("" = none)
 var waiting := false         ## M116.1: `line` waits for the room to be clear
 var fighting := false        ## M116.1: enemies live in this room
@@ -282,6 +286,8 @@ func _draw() -> void:
 	draw_texture(KitArt.tex_of("sysop_led|%d" % int(on), func() -> KitBuf: return KitSysop.led(on)), lcd + Vector2(lw + 4, 3))
 	if away:
 		return
+	# Mobile: beside the open drawer the terminal stands bigger (stage_at, stage_scale; the band stays).
+	draw_set_transform(stage_at, 0.0, Vector2(stage_scale, stage_scale))
 	var st := _state()
 	var face := _face(st, typing)
 	var f := maxi(_tick, 0) % 4

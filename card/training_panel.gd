@@ -90,13 +90,15 @@ func line() -> String:
 			return "ANY MODULE YOU FOUND. FREE."
 		"guns":
 			return "ANY GUN YOU FOUND. FREE."
-	return "LINK LEVELS. FREE. ESC LEAVES."
+	return Mobile.copy("LINK LEVELS. FREE. ESC LEAVES.", "LINK LEVELS. FREE.")
 
 
 ## Polish (owner 2026-12-15): the caps the player's layout prints at the keys handle() reads (physical
 ## keys: Q is A on AZERTY); the state's keys and ESC are on the row under the cells (strip).
 func keys() -> Array:
 	var n := training.cable_items().size() if training != null else 0
+	if Mobile.is_mobile():   # a phone: the tap, then the two plates to tap (no key)
+		return [[KitCard.use_key, "TAKE"], ["", "TAP A TAB"], ["", "PURGE %d" % n if n > 0 else "PURGE"]]
 	return [[KitCard.use_key, "TAKE"], [InputSetup.physical_cap(KEY_Q), "TAB"], [InputSetup.physical_cap(PURGE_KEY), "PURGE %d" % n if n > 0 else "PURGE"]]
 
 
@@ -430,7 +432,7 @@ static func strip(mods: bool, st: int, up: String, down: String) -> KitBuf:
 			if i < STATE_LABELS.size() - 1:
 				KitArt.text(g, ">", x, 2, KitArt.c("ink", 3))
 				x += KitArt.text_width(">") + 3
-	var esc := "ESC LEAVE"
+	var esc := Mobile.copy("ESC LEAVE", "TAP OUTSIDE: LEAVE")
 	KitArt.text(g, esc, g.w - KitArt.text_width(esc), 2, KitArt.c("ink", 4))
 	return g
 

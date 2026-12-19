@@ -399,7 +399,7 @@ func _draw() -> void:
 	if bh >= half * 2 - 12:
 		_draw_inside(e, ct, n, mods)
 		if t < T_DOCK:
-			var hint := "ENTER / CLICK: SKIP"
+			var hint := Mobile.copy("ENTER / CLICK: SKIP", "TAP: SKIP")
 			_text(hint, bx + bw - 10.0 - KitArt.text_width(hint), c.y + half - 20.0, KitArt.c("grey", 2))
 	# The chips that left their bays: the bays show empty until the band folds.
 	if t < T_DOCK + 0.2:

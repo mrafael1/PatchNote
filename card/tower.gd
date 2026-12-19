@@ -108,6 +108,13 @@ var pad_sel := -1:
 	set(v):
 		pad_sel = v
 		queue_redraw()
+## Mobile Port Phase 2: the bay a tap picked in the drawer, or the bay a dragged chip is over (its
+## drop target): the same "hl" corners (-1: none; never set on a desktop).
+var touch_sel := -1:
+	set(v):
+		if v != touch_sel:
+			touch_sel = v
+			queue_redraw()
 ## M71b.1: the offered module while the player stands by its chip ("" none): the bay it would
 ## take is lit and its widget shows dimmed there (a full card: every bay could give way).
 var preview := "":
@@ -124,6 +131,9 @@ var preview_state := 0:
 			queue_redraw()
 ## Where the next slotted chip flies from (art px; ZERO: from just beside its bay).
 var fly_from := Vector2.ZERO
+## Mobile Port Phase 1 (MobileLayout): the tower's rest on the art frame, under its shake: ZERO on a
+## desktop; on a phone it slides off the left edge in a fight and out as the drawer (scaled).
+var base := Vector2.ZERO
 var _base: Texture2D
 var _tick := -1
 var _anims := {}     ## bay -> {t0 (msec), into, plain, from, out: {id, tag} or absent, seated}
@@ -502,9 +512,9 @@ func _process(_delta: float) -> void:
 	if not lift.is_empty() or not _fires.is_empty() or _gap_busy() or not _rewards.is_empty():
 		_hot = true
 	var shaking := _now() < _shake_until
-	position = Vector2([1, -1, 0, 1][int(_now() / 30.0) % 4], [0, 1, -1, 0][int(_now() / 30.0) % 4]) if shaking else Vector2.ZERO
+	position = base + (Vector2([1, -1, 0, 1][int(_now() / 30.0) % 4], [0, 1, -1, 0][int(_now() / 30.0) % 4]) if shaking else Vector2.ZERO)
 	if slam and not shaking:
-		position = Vector2(0, 1)   # M83: the slam drops the tower 1 px for one frame
+		position = base + Vector2(0, 1)   # M83: the slam drops the tower 1 px for one frame
 	var t := int(_now() / (33.0 if not _anims.is_empty() else 66.0))
 	if t != _tick or _hot:
 		_tick = t
@@ -811,7 +821,7 @@ func _draw_unit(i: int, t: float, dy := 0) -> void:
 	var mark := ""
 	if swap_on:
 		mark = "hl" if i == swap_sel else "swap"
-	elif i == pad_sel:
+	elif i == pad_sel or i == touch_sel:
 		mark = "hl"
 	var blink := int(t * 3.0) % 2 == 1
 	if mark == "" and preview != "" and game_card.full():

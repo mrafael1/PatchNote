@@ -56,8 +56,21 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
+## Mobile Port Phase 1: on a phone there is no pointer (TouchControls draws the aim's reticle in the
+## room); the desktop preview (`-- --mobile`) keeps the OS arrow, the stand-in finger.
+var touch_off := false
+
+
 func _process(_delta: float) -> void:
 	if game == null or not is_instance_valid(game):
+		return
+	if Mobile.is_mobile():
+		if not touch_off:
+			touch_off = true
+			_key = ""
+			Input.set_custom_mouse_cursor(null)
+			if Mobile.native():
+				Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 		return
 	var n := RunState.count(&"player_projectile")
 	if n > _shots:

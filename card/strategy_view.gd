@@ -236,6 +236,8 @@ var _turn_at := 0
 ## M128.2: a key cap (cream, ink rim, a dark lip), its text in the small font; returns its width.
 func _cap(t: String, at: Vector2, dim := false) -> float:
 	var w := CardStrategy.cap_w(t)
+	if t == "":
+		return w
 	var bone := KitArt.ramp("bone")
 	var x := roundf(at.x)
 	var y := roundf(at.y)
@@ -252,6 +254,8 @@ func _cap(t: String, at: Vector2, dim := false) -> float:
 ## corners; CardStrategy.TAG_CAP_H rows. Returns its width.
 func _big_cap(t: String, at: Vector2) -> float:
 	var w := CardStrategy.tag_cap_w(t)
+	if t == "":
+		return w
 	var h := CardStrategy.TAG_CAP_H
 	var bone := KitArt.ramp("bone")
 	var x := roundf(at.x)

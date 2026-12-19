@@ -44,6 +44,7 @@ const TO_TITLE := "to_title"            ## M114: the pause menu's
 const WHATS_NEW := "whats_new"          ## M118: a click on the sticky note by the screen (the host opens WHAT'S NEW)
 const IDS: Array[String] = [PLAY, SETTINGS, FEEDBACK, QUIT]   ## M122 (v31): four rows
 const PAUSE_IDS: Array[String] = [RESUME, SETTINGS, CONTROLS, TO_TITLE]
+const LINKS := "links"                  ## a phone's pause menu: the LINKS chart and CODEX (no TAB key, no button)
 ## M141 (owner 2026-12-15: "settings on title menu should open a hub menu section with video settings
 ## & controls"): the title's SETTINGS opens this board: the SETTINGS board (video, sound, comfort), the
 ## CONTROLS card (keyboard and controller), BACK.
@@ -60,6 +61,10 @@ const TITLE := "PATCH NOTES"
 const FOOT := "ARROWS + ENTER, OR CLICK."
 const PAUSE_TITLE := "PAUSED"
 const PAUSE_FOOT := "ESC TO GO ON."
+## Mobile: the same, for a finger.
+const FOOT_TOUCH := "TAP A BUTTON."
+const PAUSE_FOOT_TOUCH := "TAP RESUME TO GO ON."
+const TOUCH_LEGEND := [["TAP", "OK"]]
 ## M114.1: the board's layout (the pause menu).
 const BOARD_W := 220
 const BOARD_BTN := Vector2i(150, 15)
@@ -73,7 +78,7 @@ var sel := 0
 var level := Difficulty.EASY             ## shown on the DIFFICULTY button
 var ids: Array[String] = IDS             ## M114: the buttons (the pause menu has its own)
 var heading := TITLE
-var foot := FOOT
+var foot := Mobile.copy(FOOT, FOOT_TOUCH)
 var board := false                       ## M114.1: drawn on the circuit board (the pause menu)
 var desk := false                        ## M122: the full-frame computer on a desk (the start screen)
 var frame := Vector2i(KitDesk.FW, KitDesk.FH)   ## M122: the art frame the desk fills
@@ -98,8 +103,12 @@ static func desk_screen(art_frame: Vector2i, build := "") -> CardTitle:
 static func pause_menu() -> CardTitle:
 	var t := CardTitle.new()
 	t.ids = PAUSE_IDS
+	if Mobile.is_mobile():
+		var ids: Array[String] = [RESUME, LINKS]
+		ids.append_array(PAUSE_IDS.slice(1))
+		t.ids = ids
 	t.heading = PAUSE_TITLE
-	t.foot = PAUSE_FOOT
+	t.foot = Mobile.copy(PAUSE_FOOT, PAUSE_FOOT_TOUCH)
 	t.board = true
 	return t
 
@@ -264,6 +273,8 @@ static func caption(id: String, lvl: int) -> String:
 			return "SETTINGS"
 		RESUME:
 			return "RESUME"
+		LINKS:
+			return "LINKS / CODEX"
 		TO_TITLE:
 			return "QUIT TO HUB"
 		VIDEO:
@@ -407,7 +418,7 @@ func _draw() -> void:
 static func art_board(s: int, list: Array[String], title: String) -> KitBuf:
 	var w := BOARD_W
 	var h := board_h(list.size())
-	var b := SettingsBoard.shell(w, h, title, SETTINGS_LEGEND if BACK in list else PAUSE_LEGEND)
+	var b := SettingsBoard.shell(w, h, title, TOUCH_LEGEND if Mobile.is_mobile() else (SETTINGS_LEGEND if BACK in list else PAUSE_LEGEND))
 	var m := KitArt.ramp("mint")
 	SettingsBoard.group_box(b, 16, BOARD_Y - 14, w - 32, list.size() * BOARD_STEP + 2, "SYSTEM")
 	for i in list.size():

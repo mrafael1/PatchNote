@@ -165,7 +165,7 @@ static func side(o: Dictionary) -> KitBuf:
 	var tick := int(o.get("k", 0))
 	if mode == "idle" or mode == "target":
 		var col: Color = m[4] if mode == "target" else m[2]
-		KitArt.text(g, "DRAG A\nCHIP\nHERE", 6, 2, col, false, null, k)
+		KitArt.text(g, Mobile.copy("DRAG A\nCHIP\nHERE", "TAP TO\nPICK A\nCHIP"), 6, 2, col, false, null, k)
 		for i in 3:
 			KitProps.chevron(g, 8 + i * 9, 38, 3, KitArt.WHITE if (tick >> 1) % 3 == 2 - i else col, 1)
 		return g

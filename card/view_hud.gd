@@ -11,6 +11,7 @@ const BUFF_STEP := 24                 ## M74f: art px from one buff's icon to th
 const BUFF_BAR := 12                  ## ...its timer bar's length (art px)
 const BUFF_DOOR := 24                 ## M77d review: the first buff's x past the view's middle (the north door)
 
+var map_shift := 0                     ## a phone: art px the minimap moves left, off the pause button (MobileLayout)
 var view_w := 432                     ## the room's width in art px (the game sets it)
 var health: Health
 var stage: Stage
@@ -201,7 +202,7 @@ func boss_bar_at() -> Vector2i:
 func map_origin() -> Vector2i:
 	var grid := stage.grid if stage != null else Stage.GRID   # M79a: stage 2's map is 5 x 3 (M81a: stage 3's 5 x 4)
 	var sz := KitProps.minimap_size(grid.x, grid.y)
-	return Vector2i(view_w - MAP_MARGIN.x - sz.x, MAP_MARGIN.y)
+	return Vector2i(view_w - MAP_MARGIN.x - sz.x - map_shift, MAP_MARGIN.y)
 
 
 ## M92: the minimap's box in this node's art px, grown by MAP_PAD: what is "behind the map".
@@ -291,7 +292,7 @@ func _draw_rest(calm: bool, now: int) -> void:
 		if str(dv) != _dps_key or _dps_tex == null:   # its own texture, not KitArt's cache (a new number every hit)
 			_dps_key = str(dv)
 			_dps_tex = KitProps.dps_meter(dv[0], dv[1], dv[2]).texture()
-		draw_texture(_dps_tex, Vector2(view_w - MAP_MARGIN.x - KitProps.DPS_W, MAP_MARGIN.y))
+		draw_texture(_dps_tex, Vector2(view_w - MAP_MARGIN.x - KitProps.DPS_W - map_shift, MAP_MARGIN.y))
 		return
 	if stage == null or map_ripped:
 		return

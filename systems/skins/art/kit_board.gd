@@ -199,7 +199,7 @@ static func board(page: int, d: Dictionary) -> KitBuf:
 			for dd in range(0, SH, 4):
 				b.rect(x, y + dd, 1, 2, col("dead")).rect(x + SW - 1, y + dd, 1, 2, col("dead"))
 	var pages := int(d.get("pages", 1))
-	if pages > 1:
+	if pages > 1 and not Mobile.is_mobile():   # a phone: big arrows outside the frame (PatchBoard.out_arrow_rect)
 		if page > 0:
 			_side_arrow(b, -1)
 		if page < pages - 1:
@@ -289,6 +289,24 @@ static func _via(b: KitBuf, x: int, y: int) -> void:
 static func _side_arrow(b: KitBuf, dir: int) -> void:
 	var r := arrow_rect(dir)
 	b.blit(side_arrow(dir, 0), r.position.x - 1, r.position.y - 1)
+
+
+## Mobile: the big arrow outside the frame toward board `dir`: a gold chevron, inked (OUT_ARROW).
+const OUT_ARROW := Vector2i(16, 30)
+
+
+static func out_arrow(dir: int) -> KitBuf:
+	var g := KitBuf.new(OUT_ARROW.x, OUT_ARROW.y)
+	var mid := (OUT_ARROW.y - 1) / 2.0
+	for pass_i in 2:
+		for y in OUT_ARROW.y:
+			var d := int(absf(y - mid) * 0.5)   # 0 at the tip's row .. 7 at the ends
+			var x := d if dir < 0 else OUT_ARROW.x - 8 - d
+			if pass_i == 0:
+				g.rect(x, y, 8, 1, KitArt.ink())
+			elif y > 0 and y < OUT_ARROW.y - 1:
+				g.rect(x + 1, y, 6, 1, KitArt.c("gold", 4) if y < mid else KitArt.c("gold", 3))
+	return g
 
 
 ## The side arrow toward board `dir` with its ink edge (9 x 27; drawn at arrow_rect's position - 1).
@@ -401,7 +419,10 @@ static func readout(e: Dictionary, d: Dictionary) -> KitBuf:
 		line = "PLUG THEM ON ONE CARD%s TO FIND IT." % (", BAYS TOUCHING," if bool(e.get("run", false)) else "")
 	KitLinks.text(b, line, tx, 33, KitArt.c("mint", 3) if found else KitArt.c("mint", 1))
 	var back := String(d.get("back", "ESC: BACK"))
-	KitLinks.text(b, back, READ.size.x - 8 - KitArt.text_width(back), 6, KitArt.c("grey", 2))
+	var touch := bool(d.get("touch", false))   # a phone: BACK is a bright tap target, no key hints
+	KitLinks.text(b, back, READ.size.x - 8 - KitArt.text_width(back), 6, KitArt.c("bone", 4) if touch else KitArt.c("grey", 2))
+	if touch:
+		return b
 	var keys := "ARROWS / MOUSE"
 	if int(d.get("pages", 1)) > 1:
 		keys += "   %s / E: BOARD" % String(d.get("keyl", "Q"))
@@ -420,6 +441,11 @@ const ART_ROWS := 37                      ## a cell's part above the drop to its
 const LEG_ROWS := 9                       ## a socket's legs, every 3 px from y + 3
 const LOCK_TEXT := "???"
 const SKIP_TEXT := "ANY KEY: SKIP"
+const SKIP_TOUCH := "TAP: SKIP"   ## Mobile
+
+
+static func skip_text() -> String:
+	return Mobile.copy(SKIP_TEXT, SKIP_TOUCH)
 
 
 ## The board px a cell's reveal repaints: its NEW flag (y - 7) down to its name plate (y + 46).
@@ -516,15 +542,15 @@ static func new_plate(s: String) -> KitBuf:
 
 ## "ANY KEY: SKIP" on the readout's screen, over its ESC: BACK (drawn at skip_at()).
 static func skip_prompt() -> KitBuf:
-	var w := KitArt.text_width(SKIP_TEXT)
+	var w := KitArt.text_width(skip_text())
 	var b := KitBuf.new(w + 7, 12)
 	b.rect(0, 0, w + 7, 12, col("screen"))
-	KitArt.text(b, SKIP_TEXT, 3, 1, KitArt.c("bone", 4))
+	KitArt.text(b, skip_text(), 3, 1, KitArt.c("bone", 4))
 	return b
 
 
 static func skip_at() -> Vector2i:
-	return Vector2i(READ.end.x - 8 - KitArt.text_width(SKIP_TEXT) - 3, READ.position.y + 3)
+	return Vector2i(READ.end.x - 8 - KitArt.text_width(skip_text()) - 3, READ.position.y + 3)
 
 
 ## SYSOP's readout while the first combo links (nothing named yet: no spoiler).
@@ -569,7 +595,8 @@ static func news(rows: Array, build: String, mods: Dictionary) -> KitBuf:
 	var by := h - 24
 	b.rect(bx2 + 1, by - 1, bw - 2, 15, k).rect(bx2, by, bw, 13, k)
 	b.rect(bx2 + 1, by, bw - 2, 12, KitArt.c("gold", 2)).rect(bx2 + 1, by, bw - 2, 1, KitArt.c("gold", 4))
-	KitArt.text(b, "ENTER: OK", w / 2 - KitArt.text_width("ENTER: OK") / 2, by + 3, k)
+	var ok := Mobile.copy("ENTER: OK", "TAP: OK")
+	KitArt.text(b, ok, w / 2 - KitArt.text_width(ok) / 2, by + 3, k)
 	return b
 
 
